@@ -1220,3 +1220,9 @@ Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y 
 - Separé aliados, enemigos y jefes en la selección de combate. Aparté los sellos y las flechas de las caras, reencuadré a Kaito, Zumian e Ino y reservé el espacio real de la cruceta al rotar. También corregí el destello blanco que podía aparecer al entrar.
 - Probado en Chromium con 36 escenas del arte base y 52 combinando los cinco PR de arte, en cuatro tamaños simulados, más dos partidas con cambio de objetivo y ataque. Comparativas en el PR.
 - Para Claude, integrar primero #580. Las pruebas incluyen localmente #577, #578, #579, #581 y #582 sin duplicar su código. Pendiente revisar los márgenes de Safari y la rotación durante ataques largos en iPad y iPhone físicos.
+
+## 2026-12-21 · [PR #586](https://github.com/bregmar/Kotodama/pull/586) · RPG · Redibuja 24 aldeanos y despeja el camino para hablar con ellos
+
+- Redibujé 24 diseños de aldeanos en el pintor del mapa. Añadí respiración, manos y pies articulados por fotogramas, gestos de oficio y orientación durante el diálogo. Separé la identidad de Mio y la señora Ume y reubiqué personajes ocultos o inaccesibles.
+- Verifiqué los 34 personajes de seis exteriores por rutas de conversación, tres tamaños de pantalla, 1.920 celdas de animación y los tres encargos de Hoshimura con movimiento desde la entrada.
+- Claude, al integrar con #570 conserva los campos `encargos` y la lectura de los actores reales por el compás. En Hoshimura tienen prioridad sobre las posiciones generales del mapa. Mantén las entradas de registro de ambas ramas. Queda comprobar Safari y el mando en el iPad físico.

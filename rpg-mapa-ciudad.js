@@ -160,30 +160,467 @@
     // ---------------------------------------------------------------- personajes de la ciudad
     const C = K.rpgPx.C || K.rpgPx._C; const PX = K.rpgPx.Px;
     const LOOK = { monje: { ki: '#2a2632', obi: '#2a2632', skin: '#f0c49c', hair: 'bald', kesa: '#e08a2a' }, nina: { ki: '#f08aa8', obi: '#f6d24a', skin: '#f6cca8', hair: 'kid', col: '#2a2232' }, herrero: { ki: '#4a5a7a', obi: '#2a2232', skin: '#d8a078', hair: 'man', apron: '#3a2a28', band: '#f2f0ea' }, abuela: { ki: '#7a6a9a', obi: '#d8c070', skin: '#eec0a0', hair: 'old', lean: -2, cane: 1 }, sachi: { ki: '#3a8a7a', obi: '#e8503a', skin: '#f6cca8', hair: 'bun' }, nino: { ki: '#5a8ac8', obi: '#2a2232', skin: '#f2c49c', hair: 'kid', col: '#3a2a22' } };
-    const person = (p, q, L) => { const X = 34, G = 66, b = q.bob || 0, s = q.step || 0, l = (q.lean || 0) + (L.lean || 0); const KI = ramp(L.ki), OB = ramp(L.obi), SK = ramp(L.skin), HR = ramp(L.hair === 'old' ? '#d8d4dc' : L.col || '#2a2232'), WH = ramp('#f2f0ea'), GE = ramp('#7a5a3a');
-      p.rr(X - 6 - s * 3, G - 4, 7, 3, 1, GE); p.rr(X + 1 + s * 3, G - 4, 7, 3, 1, GE); p.rr(X - 5 - s * 3, G - 6, 5, 3, 1, WH);
-      p.cap(X - 3 + l, G - 24 + b, X - 7 + l, G - 13 + b, 3, KI);
-      p.poly([[X - 8 + l, G - 30 + b], [X + 8 + l, G - 30 + b], [X + 10 + s, G - 4], [X - 10 - s, G - 4]], KI); p.line(X + 1 + l, G - 30 + b, X + 3 + s * .5, G - 5, KI[1]);
-      if (L.kesa) { p.poly([[X - 8 + l, G - 30 + b], [X - 3 + l, G - 30 + b], [X + 9 + s, G - 12], [X + 9 + s, G - 7]], ramp(L.kesa)); }
-      if (L.apron) p.rr(X - 4 + l, G - 22 + b, 13, 18, 1, ramp(L.apron));
-      p.poly([[X - 2 + l, G - 30 + b], [X + 5 + l, G - 30 + b], [X + 2 + l, G - 24 + b]], WH); p.rr(X - 8 + l, G - 21 + b, 17, 5, 1, OB); if (L.hair === 'bun' || L.hair === 'kid') p.ell(X - 9 + l, G - 19 + b, 3.5, 3.5, OB);
-      const hx = X + 2 + l, hy = G - 39 + b; p.ell(hx, hy, 9.5, 9, SK);
-      if (L.hair === 'bald') { p.set(hx - 3, hy - 6, SK[4]); p.set(hx - 2, hy - 6, SK[4]); p.set(hx - 3, hy - 5, SK[4]); }
-      else if (L.hair === 'kid') { p.ell(hx - 1, hy - 3, 10.5, 7.5, HR, { clip: (x, y) => y < hy - 1 || x < hx - 4 }); p.rr(hx - 10, hy - 4, 7, 12, 2, HR); }
-      else if (L.hair === 'man') { p.ell(hx - 1, hy - 4, 10, 6.5, HR, { clip: (x, y) => y < hy - 2 || x < hx - 6 }); if (L.band) p.rr(hx - 10, hy - 6, 20, 3, 1, ramp(L.band)); p.cap(hx - 3, hy - 11, hx + 1, hy - 12, 1.6, HR); }
-      else { p.ell(hx - 1, hy - 3, 10.5, 7.5, HR, { clip: (x, y) => y < hy - 1 || x < hx - 4 }); p.rr(hx - 10, hy - 4, 6, 9, 2, HR); p.ell(hx - 4, hy - 11, 5.5, 4.5, HR); if (L.hair === 'bun') { p.line(hx - 9, hy - 14, hx + 1, hy - 9, ramp('#e8b84a')[3]); p.ell(hx + 1, hy - 9, 1.5, 1.5, ramp('#e84a6a'), { flat: 0 }); } }
-      const ey = hy; if (q.face === 2 || L.hair === 'old') { p.set(hx + 3, ey + 1, [34, 22, 40]); p.set(hx + 4, ey, [34, 22, 40]); p.set(hx + 5, ey + 1, [34, 22, 40]); } else { p.rr(hx + 3, ey - 1, 2, 3, 0, [34, 22, 40], { flat: 1 }); p.set(hx + 3, ey - 1, [250, 246, 236]); }
-      p.set(hx + 2, hy + 3, [240, 150, 150]); p.set(hx + 3, hy + 3, [240, 150, 150]); p.set(hx + 6, hy + 5, [150, 70, 70]); p.set(hx + 8, hy + 2, SK[1]);
-      const a = q.arm == null ? 1.1 : q.arm; const sx = X + 2 + l, sy = G - 26 + b, ex = sx + Math.cos(a) * 8, ey2 = sy + Math.sin(a) * 8; p.cap(sx, sy, ex, ey2, 3.4, KI); p.poly([[sx - 2, sy + 2], [ex + 2, ey2], [ex, ey2 + 7], [sx - 3, sy + 7]], KI); p.ell(ex + 1, ey2 + 1, 2.2, 2.2, SK);
-      if (L.cane) p.line(ex + 2, ey2 + 2, ex + 4, G - 1, GE[2], 2); };
-    const NPCF = {}; const npcFrames = (key) => { if (NPCF[key]) return NPCF[key]; const L = LOOK[key] || LOOK.nino; const mk = (q) => { const p = new PX(72, 72); person(p, Object.assign({ bob: 0, step: 0 }, q), L); p.outline([22, 12, 34], .72); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = 72; fl.height = 72; const g = fl.getContext('2d'); g.translate(72, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
-      return (NPCF[key] = { idle: [mk({}), mk({ bob: 1 })], walk: Array.from({ length: 6 }, (_, i) => { const ph = i / 6 * 6.28; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph), arm: 1.1 + Math.sin(ph) * .4 }); }), talk: [mk({ face: 2, arm: .2 }), mk({ face: 2, arm: .5, bob: -1 })] }); };
-    return (KIT = { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, C, PX });
+    // También se puede entrar en un templo directamente, sin visitar primero
+    // la aldea que registra sus trajes. Los especialistas conservan su aspecto.
+    Object.assign(LOOK, {
+      hozan: { ...LOOK.abuela, ki: '#38324b', obi: '#743e34', kesa: '#ef902d', lean: 1 },
+      granjero: { ...LOOK.herrero, ki: '#637b43', obi: '#d49b48', band: '#375787', apron: null },
+      vendedor: { ...LOOK.herrero, ki: '#2c6096', obi: '#f4e4c7', apron: '#284875', band: '#e8492c' },
+      miko: { ...LOOK.sachi, ki: '#fff2de', obi: '#d63433', hair: 'long' },
+      monja: { ...LOOK.monje, ki: '#59516c', kesa: '#c08349', hair: 'veil' },
+      maiko: { ...LOOK.sachi, ki: '#d94c74', obi: '#ffd35b', skin: '#ffe7d9' },
+      yamabushi: { ...LOOK.monje, ki: '#d9c9a5', obi: '#5e4639', kesa: '#954738', cane: 1 },
+      tetsu: { ...LOOK.herrero, ki: '#854539', apron: '#483039', band: '#dfa851' },
+      daichi: { ...LOOK.herrero, ki: '#343365', obi: '#ea5e39', apron: null },
+      jinriki: { ...LOOK.herrero, ki: '#38324a', obi: '#e8492c', apron: null },
+      turista: { ...LOOK.sachi, ki: '#c8508a', obi: '#f6e070' },
+      sraUme: { ...LOOK.abuela, ki: '#cc6789', obi: '#8b3e57', apron: '#f5e7d3', cane: 0, lean: 0 },
+      haru: { ...LOOK.nino, ki: '#3566be', band: '#ee8742', obi: '#ed9746', tipo: 'nino' },
+      akane: { ...LOOK.sachi, ki: '#eedfe0', obi: '#af2342', col: '#392238', hair: 'long', tipo: 'miko' },
+      okami: { ...LOOK.sachi, ki: '#854462', obi: '#f69844' },
+      jokei: { ...LOOK.monje, ki: '#3b3f57', kesa: '#429589' },
+      yuki: { ...LOOK.abuela, ki: '#865698', obi: '#a6cfcb', kesa: '#378487' },
+      ume: { ...LOOK.nina, ki: '#e05a6a', obi: '#f6e070' }
+    });
+    const person = (p, q, L) => {
+      const giro = q.giro || 0, frente = giro === 2;
+      const rol = L.tipo || q.rol, chico = L.hair === 'kid', mayor = L.hair === 'old';
+      const flor = L.hair === 'bun' || rol === 'ume' || rol === 'nina' || rol === 'miko';
+      const maestro = rol === 'hozan', herrero = rol === 'herrero' || rol === 'tetsu';
+      const ancho = (herrero ? 12 : chico ? 8 : 10) + giro, corto = chico ? 6 : mayor ? 2 : 0;
+      const b = q.bob || 0, respirar = q.pecho || 0, andar = q.paso != null, gesto = q.gesto || 0;
+      const x = 34 + (frente ? 0 : L.lean || 0) + (andar ? 1 : 0), y = 32 + corto + b;
+      const hx = x + 2 - giro + (gesto === 2 ? 1 : 0), hy = y - 9 + (q.cabeza || 0);
+      const KI = ramp(L.ki), OB = ramp(L.obi), SK = ramp(L.skin);
+      const HR = ramp(mayor ? '#dcd6d1' : L.col || '#342237'), PA = ramp('#fff2dc'), BR = ramp('#945236');
+      const tinta = [46, 24, 49], claro = [255, 245, 205], oro = [255, 191, 71];
+      const plano = { flat: 1 }, trazo = (x0, y0, x1, y1, c) => p.line(x0, y0, x1, y1, c);
+      const rect = (x, y, w, h, c) => p.rr(x, y, w, h, 0, c, plano);
+      const petalos = (x, y, c) => {
+        rect(x - 2, y - 1, 5, 2, c); rect(x - 1, y - 2, 2, 5, c); p.set(x, y, claro);
+      };
+      // La planta se apoya durante media zancada. Sólo se levanta el pie en vuelo.
+      const pie = (fase, cerca) => {
+        const paso = 6 - 2 * Math.min(fase, 12 - fase);
+        const dx = andar ? (q.corto ? (cerca ? -2 : 2) + paso / 2 : paso) : cerca ? -4 : 4;
+        const px = 34 + dx, py = 65 - (andar && fase > 6 ? Math.round(4 * Math.sin((fase - 6) * Math.PI / 6)) : 0);
+        p.cap(34, 54, px, py - 3, 3.1, cerca ? KI : BR);
+        p.rr(px - 3, py - 6, 6, 5, 1, PA);
+        p.rr(px - 4, py - 3, 11, 4, 1, BR);
+        rect(px - 3, py, 9, 1, tinta); trazo(px, py - 4, px + 3, py - 2, OB[3]);
+        rect(px + 3, py - 3, 3, 1, oro);
+      };
+      pie((q.paso + 6) % 12, false); pie(q.paso, true);
+      const brazo = andar ? Math.round(Math.sin((q.paso - 3) * Math.PI / 6) * (q.corto ? 3 : 5)) : 0;
+      const mano = (px, py) => {
+        p.ell(px, py + 1, 3.5, 3.5, tinta, plano); p.ell(px, py, 3, 3, SK);
+        rect(px - 2, py - 1, 2, 1, SK[4]); trazo(px + 1, py, px + 2, py - 1, SK[1]);
+      };
+      const suelo = 58 + (andar ? b : 0), cintura = y + (chico ? 9 : 12);
+      const lejano = x + ancho + 1 - (L.cane ? 0 : herrero ? Math.round(brazo * .4) : brazo);
+      p.cap(x + 5, y + 2, lejano, cintura + 1, 4, KI);
+      p.cap(lejano - 2, cintura, lejano + 1, cintura + 1, 3.5, OB);
+      if (herrero) {
+        // El martillo se balancea desde el puño. Canto de acero y remache de bronce.
+        const H = ramp('#8491a2'), tx = lejano + 3 - gesto, ty = cintura + 12 - gesto;
+        p.line(lejano, cintura - 6, tx, ty, tinta, 4); p.line(lejano, cintura - 6, tx, ty, BR[3], 2);
+        p.rr(tx - 6, ty - 3, 14, 9, 1, tinta, plano);
+        p.rr(tx - 5, ty - 2, 12, 7, 1, H);
+        rect(tx - 4, ty - 2, 9, 1, claro); rect(tx - 2, ty, 5, 3, H[1]);
+        rect(tx, ty, 2, 2, oro); rect(tx + 5, ty - 1, 1, 5, PA[3]);
+      }
+      if (rol === 'okami') {
+        const taza = lejano + 2, borde = cintura - 7 - gesto;
+        p.rr(taza - 5, borde, 10, 8, 2, PA);
+        rect(taza - 4, borde, 8, 2, [103, 146, 65]);
+        rect(taza - 4, borde + 5, 8, 1, [58, 98, 129]);
+        trazo(taza, borde - 3, taza + 1 - gesto, borde - 5, claro);
+        p.set(taza - gesto, borde - 7, PA[3]);
+      }
+      if (rol === 'sachi' || rol === 'sraUme') {
+        // Dango tricolor del encargo de Ume y de la tienda de Gion.
+        const pincho = lejano + 4;
+        trazo(lejano + 1, cintura + 6, pincho, cintura - 10, BR[3]);
+        for (const [i, c] of ['#f884a2', '#fff5d1', '#8bbb58'].entries()) {
+          p.ell(pincho - i, cintura - 10 + i * 4, 2.7, 2.6, ramp(c));
+          p.set(pincho - i - 1, cintura - 11 + i * 4, claro);
+        }
+      }
+      mano(lejano + 1, cintura + 3);
+      // Kimono cruzado, ribete, pliegues de la falda y nudo del obi.
+      const I = x - ancho, D = x + ancho, borde = 23 - (q.vuelo || 0);
+      const falda = rol === 'miko' ? OB : KI;
+      p.poly([[I + 2, cintura], [D - 1, cintura], [46, suelo], [borde, suelo]], falda);
+      for (let i = 0; i < 3; i++) {
+        const px = 28 + i * 6;
+        trazo(x - 4 + i * 5, cintura + 3, px, suelo - 1, falda[1]);
+        trazo(px + 1, suelo - 4, px + 1, suelo - 2, falda[3]);
+      }
+      trazo(borde, suelo - 1, 45, suelo - 1, falda[0]);
+      trazo(borde + 1, suelo - 2, 44, suelo - 2, flor ? OB[4] : falda[3]);
+      p.rr(I, y - 2, ancho * 2, cintura - y + 6, 4, KI);
+      trazo(I + 3, y + 2, x - 2, y + 4, KI[4]);
+      trazo(D - 2, y + 3, x + 4, y + 12, KI[1]);
+      if (rol === 'granjero' || rol === 'jinriki') {
+        // Alforja de mimbre sujeta por dos correas de cáñamo.
+        p.rr(I - 7, cintura - 6, 8, 17, 2, BR);
+        for (let i = 0; i < 4; i++) rect(I - 6, cintura - 4 + i * 3, 6, 1, oro);
+        trazo(I - 4, cintura - 6, I - 3, cintura + 9, BR[1]);
+        trazo(I - 5, cintura - 5, I + 2, y + 1, BR[4]);
+        if (rol === 'granjero') for (let i = 0; i < 3; i++) {
+          trazo(I - 4, cintura - 5, I - 9 + i * 3, y - 2 + i, [141, 171, 63]);
+          p.ell(I - 9 + i * 3, y - 4 + i, 1.5, 3, GOLD);
+        }
+      }
+      p.poly([[x - 5, y], [x + 8, y], [x + 4, y + 9]], PA);
+      trazo(x - 5, y, x + 4, y + 9, KI[0]); trazo(x + 8, y, x + 1, y + 10, KI[0]);
+      trazo(x + 9, y, x + 3, y + 9, KI[4]);
+      if (L.kesa) {
+        const KR = ramp(L.kesa);
+        p.poly([[I, y], [I + 7, y], [D, cintura + 1], [D, suelo - 3], [D - 5, suelo - 6]], KR);
+        trazo(I + 6, y + 1, D, cintura + 3, oro);
+        trazo(I + 3, y + 1, D - 2, cintura + 4, KR[1]);
+        for (let i = 0; i < 3; i++) {
+          rect(I + 5 + i * 4, y + 3 + i * 3, 3, 2, KR[3]);
+          p.set(I + 6 + i * 4, y + 3 + i * 3, oro);
+        }
+      }
+      p.rr(I - 1, cintura - 1, 2 * ancho + 2, 6, 1, OB);
+      rect(I, cintura, 2 * ancho, 1, OB[4]); rect(I, cintura + 3, 2 * ancho, 1, OB[1]);
+      p.rr(x + 5, cintura, 4, 4, 1, GOLD); p.set(x + 6, cintura + 1, claro);
+      if (flor || chico) {
+        p.poly([[I + 2, cintura], [I - 6, cintura - 5], [I - 7, cintura + 1], [I, cintura + 4]], OB);
+        p.poly([[I, cintura + 1], [I - 6, cintura + 5], [I - 3 + (q.vuelo || 0), suelo], [I + 2, suelo - 4]], OB);
+        p.ell(I - 1, cintura + 1, 3, 3, OB);
+        if (flor) { petalos(39, suelo - 6, PA[3]); p.set(43, suelo - 8, oro); }
+        else {
+          p.poly([[I + 2, y + 1], [D, y + 1], [D - 4, y + 6]], ramp('#d24b37'));
+          trazo(I, y + 1, I - 6, y + 6 + (q.vuelo || 0), oro);
+        }
+      }
+      if (L.apron) {
+        const A = ramp(L.apron);
+        p.rr(x - 3, y + 5, 12, suelo - y - 5, 1, A); rect(x - 3, y + 5, 12, 1, A[4]);
+        trazo(x + 8, cintura + 1, x + 8, suelo - 2, BR[3]);
+        rect(x, suelo - 7, 6, 5, A[1]); rect(x, suelo - 7, 6, 1, A[4]);
+        if (herrero) {
+          rect(x + 5, y + 6, 2, 2, oro); rect(x - 2, y + 6, 2, 2, oro);
+          for (let i = 0; i < 3; i++) rect(x + 7, cintura + 1 + i * 4, 1, 2, BR[4]);
+          trazo(I, cintura, I - 3, suelo, BR[2]); rect(I - 5, suelo - 5, 6, 5, BR[3]);
+          rect(I - 5, suelo - 3, 6, 1, BR[1]);
+        } else petalos(x + 4, suelo - 5, PA[3]);
+      }
+      if (L.kesa) {
+        const faja = ramp(L.kesa);
+        p.poly([[D - 4, y], [D, y + 4], [x - 3, suelo - 1], [x - 9, suelo - 1]], faja);
+        trazo(D - 2, y + 2, x - 7, suelo - 2, oro);
+        for (let j = 0; j < 3; j++) rect(D - 4 - j * 4, y + 7 + j * 6, 3, 1, faja[4]);
+      }
+      if (rol === 'vendedor') {
+        // Paño plegado y caja de madera con dos inari-zushi.
+        p.line(D - 1, y + 2, D - 4, cintura - 2, PA[3], 3);
+        p.rr(D - 2, cintura - 1, 15, 5, 1, BR);
+        for (let i = 0; i < 2; i++) {
+          p.rr(D + i * 6, cintura - 5, 5, 4, 1, GOLD);
+          rect(D + 1 + i * 6, cintura - 5, 3, 1, PA[4]);
+        }
+        trazo(D - 1, cintura - 1, D + 11, cintura - 1, oro);
+      }
+      if (rol === 'turista' || rol === 'nino') {
+        trazo(I + 3, y + 1, D - 3, cintura, BR[1]);
+        trazo(I + 2, y + 1, D - 4, cintura, BR[4]);
+        p.rr(x + 2, cintura, 10, 8, 2, BR);
+        rect(x + 3, cintura + 3, 8, 1, BR[0]); rect(x + 6, cintura + 2, 2, 3, oro);
+        if (rol === 'turista') {
+          p.rr(I - 7, y + 1, 9, 15, 3, ramp('#487f91'));
+          trazo(I - 6, y + 4, I, y + 4, PA[3]); trazo(I - 5, y + 4, I - 3, y + 13, PA[3]);
+        }
+      }
+      if (rol === 'daichi') {
+        for (const dx of [-2, 2]) p.line(I + dx, cintura + 2, I - 5 + dx, y - 3, oro, 2);
+        p.rr(x + 3, cintura - 5, 13, 16, 4, RED);
+        for (let j = 0; j < 3; j++) rect(x + 4, cintura - 2 + j * 4, 9, 1, RED[1]);
+        p.ell(x + 15, cintura + 3, 6, 8, BR);
+        p.ell(x + 15, cintura + 3, 5, 6, PA);
+        p.ell(x + 15, cintura + 3, 2, 2, RED);
+      }
+      // Cara de tres cuartos. La sombra del pelo, las cejas y la mandíbula
+      // se separan de las mangas incluso al inclinar el cuerpo para contestar.
+      const radio = chico ? 12 : 11;
+      p.ell(hx - 1, hy + 1, radio + 1, 11, tinta, plano);
+      // Luz de tarde y rebote cálido. Reservar el tono más oscuro a la
+      // mandíbula y la sien para que siempre se lean ambos ojos y la boca.
+      const tez = mix(SK[3], [255, 222, 175], .26);
+      p.ell(hx, hy, radio, 10, mix(SK[3], [170, 76, 92], .58), plano);
+      p.ell(hx, hy - 1, radio - .5, 10, tez, plano);
+      p.ell(hx - 1, hy - 2, radio - 2, 9, mix(tez, [255, 241, 201], .45), plano);
+      p.ell(hx - 9, hy + 2, 3, 4, SK); trazo(hx - 10, hy + 1, hx - 9, hy + 3, SK[1]);
+      const calvo = L.hair === 'bald';
+      if (calvo) {
+        trazo(hx - 6, hy - 6, hx - 2, hy - 8, claro);
+        rect(hx - 7, hy - 5, 2, 1, SK[4]);
+        if (rol === 'yamabushi') p.rr(hx - 4, hy - 14, 9, 6, 1, DK);
+      } else {
+        const pelo = L.hair === 'veil' ? PA : HR;
+        if (L.hair === 'long' || L.hair === 'veil') p.rr(hx - 14, hy - 4, 6, 21, 2, pelo);
+        p.ell(hx - 1, hy - 4, radio + 1, 9, pelo, { clip: (u, v) => v < hy - 4 || u < hx - 6 });
+        p.cap(hx - 10, hy - 4, hx - 9, hy + 3, 3.1, pelo);
+        for (let j = 0; j < 3; j++) {
+          const xx = hx - 4 + j * 5;
+          p.poly([[xx - 2, hy - 8], [xx + 4, hy - 7], [xx - 1, hy - (j === 0 ? 1 : 3)]], pelo);
+          trazo(xx - 1, hy - 10, xx - 3, hy - 8, pelo[4]);
+        }
+        trazo(hx - 11, hy - 6, hx - 11, hy - 2, pelo[3]);
+        if (frente) p.rr(hx + 8, hy - 7, 4, 10, 2, pelo);
+        if (L.hair === 'man' || rol === 'nino') {
+          p.poly([[hx - 10, hy - 6], [hx - 14, hy - 11], [hx - 8, hy - 10],
+            [hx - 9, hy - 14], [hx - 2, hy - 12], [hx + 2, hy - 15], [hx + 5, hy - 12],
+            [hx + 12, hy - 12], [hx + 8, hy - 6]], HR);
+          trazo(hx - 10, hy - 10, hx - 6, hy - 9, HR[4]);
+          trazo(hx - 6, hy - 12, hx - 3, hy - 10, HR[3]);
+          trazo(hx - 3, hy - 10, hx + 1, hy - 12, HR[4]);
+          trazo(hx + 3, hy - 9, hx + 7, hy - 10, HR[3]);
+        }
+        if (rol === 'nina') {
+          p.ell(hx - 10, hy - 10, 5, 5, HR); p.ell(hx + 8, hy - 10, 4, 4, HR);
+          trazo(hx + 6, hy - 11, hx + 9, hy - 8, oro);
+        }
+        if (rol === 'miko') {
+          p.poly([[hx - 12, hy - 7], [hx - 19, hy - 10], [hx - 17, hy - 3], [hx - 12, hy - 2]], RED);
+          p.line(hx - 14, hy - 4, hx - 17 + (q.vuelo || 0), hy + 10, RED[3], 2);
+        }
+        if (rol === 'maiko') {
+          p.ell(hx - 11, hy - 4, 6, 7, HR);
+          for (let j = 0; j < 3; j++) {
+            trazo(hx - 11, hy - 5, hx - 16 + j * 4, hy - 14, oro);
+            p.ell(hx - 16 + j * 4, hy - 14, 1.7, 2, RED);
+          }
+        }
+        if (rol === 'ume') {
+          p.ell(hx - 12, hy + 1, 4, 6, HR);
+          p.rr(hx - 15, hy - 3, 5, 2, 1, OB);
+        }
+        if (mayor || L.hair === 'bun' || rol === 'ume') {
+          p.ell(hx - 7, hy - 12, 6, 5, HR);
+          trazo(hx - 10, hy - 15, hx - 7, hy - 16, HR[4]);
+          trazo(hx - 11, hy - 10, hx - 4, hy - 11, oro);
+        }
+        if (L.band) {
+          const B = ramp(L.band);
+          p.rr(hx - 12, hy - 8, 23, 4, 1, B); rect(hx - 10, hy - 8, 18, 1, B[4]);
+          p.poly([[hx - 11, hy - 8], [hx - 18, hy - 4 + (q.vuelo || 0)], [hx - 13, hy - 2]], B);
+          p.ell(hx - 12, hy - 5, 3, 3, B);
+          trazo(hx - 13, hy - 5, hx - 16, hy + 1 + (q.vuelo || 0), B[3]);
+        }
+        if (rol === 'granjero') {
+          const P = ramp('#daa553');
+          p.poly([[hx - 18, hy - 7], [hx - 2, hy - 16], [hx + 15, hy - 7]], P);
+          for (let i = -2; i <= 2; i++) trazo(hx - 2 + i, hy - 14, hx - 1 + i * 6, hy - 7, P[1]);
+          p.rr(hx - 18, hy - 8, 34, 3, 1, P); rect(hx - 15, hy - 8, 28, 1, claro);
+        }
+        if (flor) {
+          trazo(hx - 15, hy - 10, hx - 5, hy - 5, oro);
+          petalos(hx - 10, hy - 7, rol === 'ume' ? oro : [255, 95, 110]);
+          trazo(hx - 9, hy - 3, hx - 9, hy + 1, [116, 76, 110]);
+          if (rol === 'maiko' || rol === 'miko') {
+            trazo(hx - 13, hy - 6, hx - 13, hy + 2, oro); petalos(hx - 13, hy + 3, claro);
+          }
+        }
+      }
+      const ojo = (u, w) => {
+        const v = hy + (chico ? 1 : 0);
+        trazo(u - 1, v - 2 - (q.habla ? 1 : 0), u + w - 1, v - (herrero ? 1 : 3), mayor ? HR[1] : tinta);
+        if (q.cierra) { trazo(u - 1, v + 2, u + w - 1, v + 2, tinta); return; }
+        if (q.rie) { trazo(u - 1, v + 2, u + 1, v, tinta); trazo(u + 1, v, u + w - 1, v + 2, tinta); return; }
+        p.rr(u, v, w, mayor ? 3 : 5, 1, tinta, plano);
+        rect(u, v, w, 1, tinta); p.set(u + (mayor ? 0 : 1), v + 1, [255, 255, 246]);
+        if (!mayor) {
+          rect(u + 1, v + 3, w - 1, 1, [106, 77, 117]);
+          p.set(u - 1, v + 2, PA[4]);
+          if (flor) p.set(u - 1, v, tinta);
+        }
+      };
+      const centro = hx + 3 - Math.round(giro * 1.5);
+      ojo(centro - 6, 3); ojo(centro + 3, 3);
+      trazo(centro - 8, hy + 5, centro - 6, hy + 5, [240, 129, 113]);
+      p.set(centro + 6, hy + 5, [240, 129, 113]); p.set(centro + 1, hy + 4, SK[2]);
+      if (mayor || rol === 'tetsu') {
+        if (maestro || rol === 'tetsu') {
+          p.poly([[hx - 6, hy + 5], [hx + 3, hy + 7], [hx + 9, hy + 4], [hx + 6, hy + 12], [hx + 1, hy + 14]], HR);
+          trazo(hx - 5, hy + 5, hx + 2, hy + 4, HR[3]); trazo(hx + 2, hy + 4, hx + 8, hy + 5, HR[3]);
+        } else { trazo(hx - 5, hy + 3, hx - 3, hy + 3, SK[1]); p.set(hx + 9, hy + 3, SK[1]); }
+      }
+      if (rol === 'abuela') {
+        for (const dx of [-5, 4]) {
+          trazo(centro + dx - 2, hy + 3, centro + dx + 2, hy + 3, BR[2]);
+          p.set(centro + dx + 2, hy + 2, oro);
+        }
+        trazo(centro - 2, hy + 2, centro + 1, hy + 2, BR[2]);
+      }
+      if (q.habla) {
+        rect(centro - 1, hy + 6, 4, q.habla + 1, [117, 51, 64]); rect(centro, hy + 6 + q.habla, 2, 1, [255, 152, 136]);
+      } else { rect(centro - 1, hy + 7, 3, 1, [132, 58, 66]); p.set(centro + 2, hy + 6, [132, 58, 66]); }
+      // Manga y puño del lado visible. El bastón se apoya en el suelo
+      // mientras la mano se desliza por su empuñadura al respirar.
+      const ox = I + 2 - respirar, oy = y + 4 - respirar;
+      const mx = x + (L.kesa ? 0 : -4) - giro * 3 + brazo + gesto * (herrero ? 1 : 3);
+      const my = cintura + (L.kesa ? 2 : 4) - gesto * (herrero ? 4 : 3) - respirar;
+      p.cap(ox, oy, mx - 3, my, 5, tinta, plano);
+      p.cap(ox, oy, mx - 3, my - 1, 4.5, KI);
+      trazo(ox - 3, oy - 1, ox - 1, oy - 3, KI[4]);
+      trazo(mx - 7, my - 1, mx - 5, my - 3, KI[1]);
+      p.rr(mx - 6, my - 4, 5, 7, 1, PA); rect(mx - 6, my - 3, 1, 5, KI[1]);
+      if (L.cane) {
+        const asta = lejano + 2;
+        p.line(asta, 38, asta + 1, 65, BR[2], 2); trazo(asta, 41, asta + 1, 64, BR[4]);
+        if (maestro || rol === 'yamabushi') {
+          p.ell(asta, 35, 4, 5, GOLD); p.ell(asta, 35, 2, 3, BR);
+          rect(asta - 2, 40, 5, 2, oro);
+        } else p.rr(asta - 3, 40, 7, 3, 1, BR);
+        mano(asta - 1, cintura + 3);
+      }
+      if (rol === 'jokei') {
+        p.ell(mx, my + 7, 4, 4.5, GOLD);
+        rect(mx - 5, my + 8, 11, 2, GOLD[2]); rect(mx - 4, my + 8, 5, 1, claro);
+        p.set(mx, my + 11, oro);
+      } else if (L.kesa) {
+        for (let i = 0; i < 6; i++) p.ell(mx - 4 + i * 1.5, my + 2 + Math.sin(i * .63) * 6, 1.5, 1.5, BR);
+        rect(mx, my + 8, 2, 2, oro);
+      }
+      if (flor) petalos(ox - 1, oy + 1, OB[3]);
+      if (herrero) {
+        rect(mx - 6, my - 4, 5, 7, BR[2]);
+        trazo(mx - 6, my - 4, mx - 2, my - 4, oro); p.set(mx - 4, my, oro);
+      }
+      mano(mx, my);
+    };
+    const NPCF = {};
+    const npcFrames = key => {
+      const rol = LOOK[key] ? key : 'nino';
+      if (NPCF[rol]) return NPCF[rol];
+      const L = LOOK[rol];
+      // Sólo pintar una celda si se llega a mostrar. Por ejemplo, un monje
+      // quieto no reserva la caminata ni el otro perfil hasta necesitarlos.
+      const mk = pose => {
+        let cv, espejo;
+        return {
+          get r() {
+            if (!cv) {
+              const p = new PX(72, 72); p.personaje();
+              person(p, { rol, ...pose }, L); p.outline([25, 14, 38], .8);
+              cv = p.canvas();
+            }
+            return cv;
+          },
+          get l() {
+            if (!espejo) {
+              espejo = document.createElement('canvas'); espejo.width = espejo.height = 72;
+              const g = espejo.getContext('2d');
+              g.translate(68, 0); g.scale(-1, 1); g.drawImage(this.r, 0, 0);
+            }
+            return espejo;
+          }
+        };
+      };
+      // Los hombros se adelantan a la cabeza. La segunda exhalación
+      // termina con una mirada, una sonrisa o un gesto del oficio.
+      const tranquilo = L.kesa || L.cane;
+      const base = mk({}), uno = mk({ pecho: 1 }), dos = mk({ pecho: 1, bob: -1, vuelo: 1 });
+      const alto = mk({ pecho: 1, bob: -1, cabeza: -1, vuelo: 1 });
+      const baja = mk({ bob: -1 }), blink = mk({ cierra: true });
+      const saluda = mk({ gesto: 1, vuelo: 1 });
+      const gesto = mk({ gesto: 2, cabeza: tranquilo ? 1 : -1, rie: !L.apron, vuelo: 1 });
+      const idle = [base, base, uno, dos, alto, alto, dos, baja, base, base, blink, base, base,
+        uno, dos, alto, alto, dos, baja, base, saluda, gesto, gesto, saluda, base, base];
+      const voz = mk({ gesto: 1, habla: 1 }), enfasis = mk({ gesto: 2, habla: 2, bob: -1, vuelo: 1 });
+      const talk = [saluda, voz, enfasis, saluda, voz, saluda, gesto, base];
+      const zancada = corto => Array.from({ length: 12 }, (_, paso) => mk({ paso, corto,
+        bob: paso % 6 >= 2 && paso % 6 <= 4 ? -1 : 0,
+        pecho: paso === 0 || paso === 6 ? 1 : 0, vuelo: Math.round(Math.cos(paso * Math.PI / 6))
+      }));
+      const ojos = mk({ giro: 1, bob: 1 });
+      const centro = mk({ giro: 2, bob: 1 }), habla = mk({ giro: 2, habla: 2 });
+      const respira = mk({ giro: 2, pecho: 1 }), atento = mk({ giro: 2, bob: -1, pecho: 1, vuelo: 1 });
+      const pestaneo = mk({ giro: 2, bob: 1, cierra: true });
+      const reposo = [centro, centro, respira, atento, atento, respira, centro, centro,
+        pestaneo, centro, centro, respira, atento, respira, centro, centro];
+      return (NPCF[rol] = { idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
+        corto: { idle, walk: zancada(true), talk },
+        perfil: { idle: [ojos], walk: [ojos], talk: [ojos] },
+        frente: { idle: reposo, walk: [centro], talk: [centro, habla, centro] }
+      });
+    };
+    const oficios = { tetsu: 'tetsu', ume: 'sraUme', haru: 'haru', gen: 'yamabushi', akane: 'akane',
+      okami: 'okami', momo: 'maiko', daichi: 'daichi', jokei: 'jokei', yuki: 'yuki' };
+    const templo = { miko: 'miko', mikoI: 'miko', yamab: 'yamabushi', yamabushi: 'yamabushi', monjez: 'monja', monjaZ: 'monja' };
+    // El mapa gira bajo las figuras. Mirar hacia el héroe según la distancia
+    // en pantalla también cuando las coordenadas del mundo están de canto.
+    const horizontal = (dx, dy) => {
+      const ang = K.rpgMapa._dbg?.view?.a || 0;
+      return dx * Math.cos(ang) - dy * Math.sin(ang);
+    };
+    const conversarNpc = (a, hero) => {
+      a.talking = 1; a.moving = 0;
+      const lado = horizontal(hero.x - a.x, hero.y - a.y);
+      if (Math.abs(lado) > 3) hero.face = lado > 0 ? -1 : 1;
+    };
+    const prepararNpc = (a, dibujar) => {
+      const oficio = (a.ext ? oficios : templo)[a.id];
+      if (oficio) a.fr = npcFrames(oficio);
+      const fr = a.fr, desfase = a.t;
+      let desde = a.face, destino = a.face, inicio = -1;
+      a.distancia = 0;
+      a.draw = (g, sx, sy, t) => {
+        const h = K.rpgMapa._dbg?.hero;
+        const atento = h && (a.talking || (!a.moving && Math.hypot(h.x - a.x, h.y - a.y) < 70));
+        let lado = destino, corto = false;
+        if (atento) {
+          const dx = horizontal(h.x - a.x, h.y - a.y);
+          if (Math.abs(dx) > 5) lado = Math.sign(dx);
+          else if (Math.abs(dx) < 3) lado = 0;
+        } else if (a.moving) {
+          const dx = horizontal(a.ux, a.uy);
+          corto = Math.abs(dx) < .65;
+          lado = Math.abs(dx) > .15 ? Math.sign(dx) : destino || 1;
+        }
+        // Dos dibujos de transición. Ninguna escala horizontal durante el giro.
+        if (lado !== destino) { desde = destino; destino = lado; inicio = t; }
+        const dt = t - inicio;
+        a.face = (dt < .12 ? desde : destino) || 1;
+        const centro = dt < .06 ? !desde : dt < .16 || !destino;
+        a.fr = centro ? fr.frente : dt < .24 ? fr.perfil : corto ? fr.corto : fr;
+        // Durante una charla los itinerarios se detienen. La voz y los
+        // gestos usan el reloj de dibujo, que sí continúa en el diálogo.
+        a.t = dt < .24 ? 0 : a.talking ? t : a.moving ? a.distancia / 18 : (t + desfase) * fr.ritmo / 1.5;
+        dibujar.call(a, g, sx, sy, t);
+        a.fr = fr;
+      };
+    };
+    const moverNpc = (a, dt, hero) => {
+      a.moving = 0;
+      if (a.talking) return;
+      const cerca = Math.hypot(hero.x - a.x, hero.y - a.y);
+      if (!a.wander) return;
+      a.wt -= dt;
+      if (a.wt <= 0) {
+        const w = a.wander[Math.floor(Math.random() * a.wander.length)];
+        a.tx = w[0]; a.ty = w[1]; a.wt = rnd(3, 6);
+      }
+      const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+      if (d < .01 || cerca <= 26) return;
+      const avance = Math.min(d, 26 * dt);
+      a.x += dx / d * avance; a.y += dy / d * avance;
+      // Doce poses por 24 px de avance, dos píxeles por apoyo.
+      a.distancia = (a.distancia + avance) % 24;
+      a.moving = 1;
+      a.ux = dx / d; a.uy = dy / d;
+    };
+    return (KIT = { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, prepararNpc, moverNpc, conversarNpc, C, PX });
   };
   K.rpgMapa.towns.gion = (E) => {
     const { H, mkSpr, ramp, roof, SX } = E; const { HX, mix, clamp, bay, hash, sr, fbm, inPoly, rnd } = H;
     const TW = 1280, TH = 1060;
-    const { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, C, PX } = K.rpgMapa.kit(E);
+    const { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, prepararNpc, moverNpc, conversarNpc, C, PX } = K.rpgMapa.kit(E);
     // ---------------------------------------------------------------- suelo
     const N = TW * TH, D = new Uint8ClampedArray(N * 4), BL = new Uint8Array(N);
     const inR = (x, y, r) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
@@ -248,20 +685,20 @@
     const fen = ART.fence(120); [[250, 700], [250, 900], [1030, 900], [1030, 1010]].forEach(([x, y]) => { place(fen, x, y); block(x - 60, y - 6, x + 60, y); });
     place(ART.romon(), 640, TH + 6); block(480, TH - 40, 600, TH); block(680, TH - 40, 800, TH);
     const NPCS = [
-      { id: 'monje', name: 'Monje Ryōan', look: 'monje', x: 700, y: 410, lines: ['Bienvenido al templo de Gion. Aquí guardamos las palabras que la gente olvida.', 'Toca la campana grande si quieres que el templo te escuche.'] },
-      { id: 'nina', name: 'Hana', look: 'nina', x: 960, y: 700, wander: [[930, 700], [990, 690], [960, 720]], lines: ['¡Mira los koi! Dicen que el más grande se sabe tu nombre.'] },
-      { id: 'herrero', name: 'Tetsu el herrero', look: 'herrero', x: 470, y: 1004, lines: ['Mi fragua forja armas para quien camina con valor. Vuelve cuando la historia te traiga hierro bueno.'], shop: 'gion-herreria' },
+      { id: 'monje', name: 'Monje Ryōan', look: 'monje', x: 803, y: 387, lines: ['Bienvenido al templo de Gion. Aquí guardamos las palabras que la gente olvida.', 'Toca la campana grande si quieres que el templo te escuche.'] },
+      { id: 'nina', name: 'Hana', look: 'nina', x: 941, y: 570, wander: [[920, 562], [988, 585], [944, 595]], lines: ['¡Mira los koi! Dicen que el más grande se sabe tu nombre.'] },
+      { id: 'herrero', name: 'Tetsu el herrero', look: 'herrero', x: 315, y: 927, lines: ['Mi fragua forja armas para quien camina con valor. Vuelve cuando la historia te traiga hierro bueno.'], shop: 'gion-herreria' },
       { id: 'abuela', name: 'Abuela Fumi', look: 'abuela', x: 560, y: 590, wander: [[540, 590], [600, 600]], lines: ['Cuando yo era niña, el Silencio no se atrevía a cruzar el torii.', 'Si ves una roca enorme en el camino, alguien muy fuerte podrá moverla.'] },
-      { id: 'sachi', name: 'Sachi', look: 'sachi', x: 880, y: 800, lines: ['¡Dango recién hechos! Tres colores: primavera, invierno y verano.'], shop: 'gion-dango' },
+      { id: 'sachi', name: 'Sachi', look: 'sachi', x: 758, y: 797, lines: ['¡Dango recién hechos! Tres colores: primavera, invierno y verano.'], shop: 'gion-dango' },
       { id: 'nino', name: 'Ren pequeño', look: 'nino', x: 680, y: 870, wander: [[620, 860], [700, 900], [660, 940], [610, 900]], lines: ['¡Yo de grande quiero ser samurái como tú!'] }
     ];
-    const SPOTS = { templo: [700, 410], plaza: [560, 590], pozo: [800, 640], calle: [700, 860], tienda: [470, 1004], puente: [1000, 720] };
+    const SPOTS = { momo: [741, 555], okami: [972, 959], templo: [700, 410], plaza: [560, 590], pozo: [800, 640], calle: [700, 860], tienda: [470, 1004], puente: [1000, 720] };
     const extra = (() => { try { return K.rpgM && K.rpgM.npcs ? K.rpgM.npcs('gion') || [] : []; } catch (e) { return []; } })();
-    extra.forEach((n, i) => { const sp = SPOTS[n.spot] || [n.x, n.y]; NPCS.push({ id: n.id, name: n.name, look: n.look || ['nino', 'sachi', 'abuela', 'herrero'][i % 4], x: sp[0] || 640, y: sp[1] || 700, mark: n.mark, ext: 1 }); });
+    extra.forEach((n, i) => { const sp = SPOTS[n.id] || SPOTS[n.spot] || [n.x, n.y]; NPCS.push({ id: n.id, name: n.name || n.n, look: n.look || ['nino', 'sachi', 'abuela', 'herrero'][i % 4], x: sp[0] || 640, y: sp[1] || 700, mark: n.mark, ext: 1 }); });
     const AC = NPCS.map(n => Object.assign({ fr: npcFrames(n.look), face: -1, t: rnd(0, 3), tx: n.x, ty: n.y, hx: n.x, hy: n.y, wt: rnd(1, 4), talking: 0 }, n));
     const drawNpc = function (g, sx, sy, T2) { const a = this; const set = a.talking ? a.fr.talk : a.moving ? a.fr.walk : a.fr.idle; const f = set[Math.floor(a.t * (a.moving ? 9 : a.talking ? 6 : 1.5)) % set.length]; g.drawImage(a.face < 0 ? f.l : f.r, Math.round(sx - 34), Math.round(sy - 66));
       let mk = a.mark; try { if (a.ext && K.rpgM && K.rpgM.npcs) { const m = (K.rpgM.npcs('gion') || []).find(q => q.id === a.id); if (m) mk = m.mark; } } catch (e) { } if (mk) { const bx = Math.round(sx), by = Math.round(sy - 82 - Math.abs(Math.sin(T2 * 3)) * 3); g.fillStyle = '#1a0f22'; g.fillRect(bx - 4, by - 1, 9, 14); g.fillStyle = mk === '?' ? '#7fd8ff' : '#ffd27a'; if (mk === '?') { g.fillRect(bx - 2, by, 5, 2); g.fillRect(bx + 1, by + 2, 2, 3); g.fillRect(bx - 1, by + 5, 3, 2); g.fillRect(bx - 1, by + 9, 3, 2); } else { g.fillRect(bx - 1, by, 3, 8); g.fillRect(bx - 1, by + 9, 3, 3); } } };
-    AC.forEach(a => { a.draw = drawNpc.bind(a); });
+    AC.forEach(a => prepararNpc(a, drawNpc));
     // palomas que vuelan si te acercas
     const DOVES = Array.from({ length: 11 }, (_, i) => ({ x: 600 + rnd(-140, 160), y: 540 + rnd(-20, 80), hx: 0, hy: 0, fly: 0, vx: 0, vy: 0, z: 0, t: rnd(0, 5), peck: rnd(0, 3) })); DOVES.forEach(d => { d.hx = d.x; d.hy = d.y; });
     const KOI = Array.from({ length: 8 }, (_, i) => ({ a: rnd(0, 6.28), s: rnd(.15, .35) * (i % 2 ? 1 : -1), r: rnd(.3, .8), c: [['#ff7a2a', '#fff4e0'], ['#f4f0e8', '#e83a2a'], ['#ffb02a', '#ffffff'], ['#e83a2a', '#1a1a1a']][i % 4] }));
@@ -283,7 +720,7 @@
         AC.forEach(a => tr.push({ x: a.x, y: a.y, r: 14, talk: (say, hero) => talkTo(a, say, hero), label: 'Hablar' }));
         tr.push({ x: 640, y: 290, r: 34, talk: (say) => pray(say), label: 'Rezar' }); tr.push({ x: 300, y: 312, r: 36, talk: (say) => bell(say), label: 'Tocar la campana' }); tr.push({ x: 450, y: 420, r: 30, talk: (say) => purify(say), label: 'Purificarse' }); tr.push({ x: 830, y: 604, r: 26, talk: (say) => say('', 'El agua del pozo está fría y huele a piedra. Al fondo brilla algo… ¿una moneda?'), label: 'Mirar el pozo' });
         SH.forEach(h => tr.push({ x: h.x, y: h.y + 10, r: 22, talk: (say) => shop(h, say), label: 'Entrar' })); return tr; },
-      update(dt, T2, hero, PT) { AC.forEach(a => { a.t += dt; if (a.talking) { a.moving = 0; return; } if (a.wander) { a.wt -= dt; if (a.wt <= 0) { const w = a.wander[Math.floor(Math.random() * a.wander.length)]; a.tx = w[0]; a.ty = w[1]; a.wt = rnd(3, 6); } const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy); if (d > 2 && Math.hypot(hero.x - a.x, hero.y - a.y) > 26) { a.x += dx / d * 26 * dt; a.y += dy / d * 26 * dt; a.moving = 1; a.face = dx > 0 ? 1 : -1; } else a.moving = 0; } else if (Math.hypot(hero.x - a.x, hero.y - a.y) < 70) a.face = hero.x > a.x ? 1 : -1; });
+      update(dt, T2, hero, PT) { AC.forEach(a => moverNpc(a, dt, hero));
         DOVES.forEach(d => { d.t += dt; const dh = Math.hypot(hero.x - d.x, hero.y - d.y); if (!d.fly && dh < 46) { d.fly = 1; const a = Math.atan2(d.y - hero.y, d.x - hero.x) + rnd(-.5, .5); d.vx = Math.cos(a) * rnd(60, 90); d.vy = Math.sin(a) * 30; if (Math.random() < .4) SX.bird(); }
           if (d.fly === 1) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += 70 * dt; if (d.z > 260) { d.fly = 2; d.ret = rnd(4, 8); } } else if (d.fly === 2) { d.ret -= dt; if (d.ret <= 0 && Math.hypot(hero.x - d.hx, hero.y - d.hy) > 120) { d.x = d.hx; d.y = d.hy; d.z = 160; d.fly = 3; } } else if (d.fly === 3) { d.z = Math.max(0, d.z - 90 * dt); if (!d.z) d.fly = 0; } else if (Math.random() < dt * .3) { d.x += rnd(-4, 4); d.vx = rnd(-1, 1); } });
         // humo del incienso
@@ -301,7 +738,7 @@
       onEnter() { SX.enter(); }
     };
     // ---------------------------------------------------------------- acciones
-    const talkTo = async (a, say, hero) => { a.talking = 1; a.face = hero.x > a.x ? 1 : -1; hero.face = a.x > hero.x ? 1 : -1;
+    const talkTo = async (a, say, hero) => { conversarNpc(a, hero);
       if (a.ext && K.rpgM && K.rpgM.talk) { try { await K.rpgM.talk(a.id, { say, town: 'gion' }); } catch (e) { } a.talking = 0; return; }
       for (const l of a.lines) await say(a.name, l); if (a.shop && K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop(a.shop, { say }); } catch (e) { } } a.talking = 0; };
     const shop = async (h, say) => { if (K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop('gion-' + h.name.toLowerCase().split(' ')[0], { say, name: h.name }); return; } catch (e) { } } await say(h.name, h.name.startsWith('Herrer') ? 'El fuego de la fragua ruge. Aquí se venderán armas cuando tengas monedas ryō.' : h.name.startsWith('Dulces') ? 'Huele a azúcar tostado y a té verde.' : 'Las puertas de papel están cerradas. Se oyen risas adentro.'); };

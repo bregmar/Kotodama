@@ -68,14 +68,19 @@
     gctx.putImageData(new ImageData(D, TW, TH), 0, 0); if (S.paintOver) S.paintOver(gctx, T);
     // gente
     const LOOK = KT.LOOK; const AC2 = (S.npcs || []).map(n => Object.assign({ fr: KT.npcFrames(n.look in LOOK ? n.look : 'nino'), face: -1, t: rnd(0, 3), tx: n.x, ty: n.y, hx: n.x, hy: n.y, wt: rnd(1, 4), talking: 0 }, n));
-    const extra = (() => { try { return K.rpgM && K.rpgM.npcs ? K.rpgM.npcs(S.id) || [] : []; } catch (e) { return []; } })();
+    const extra = (() => { try { return K.rpgM && K.rpgM.npcs ? K.rpgM.npcs(S.id) || [] : []; } catch (e) { return []; } })()
+      .map(n => ({ ...n, name: n.name || n.n }));
     const SP = S.spots || {}; const spotList = Object.values(SP);
     extra.forEach((n, i) => { const sp = S.puestosNPC?.[n.id] || SP[n.spot] || (n.x != null ? [n.x, n.y] : spotList[i % Math.max(1, spotList.length)] || [S.start.x, S.start.y - 60]); AC2.push({ id: n.id, name: n.name, look: n.look, x: sp[0], y: sp[1], mark: n.mark, ext: 1, fr: KT.npcFrames(n.look in LOOK ? n.look : ['nino', 'sachi', 'abuela', 'herrero'][i % 4]), face: -1, t: rnd(0, 3), tx: sp[0], ty: sp[1], wt: 2, talking: 0 }); });
     const drawNpc = function (g, sx, sy, T2) { const a = this; const set = a.talking ? a.fr.talk : a.moving ? a.fr.walk : a.fr.idle; const f = set[Math.floor(a.t * (a.moving ? 9 : a.talking ? 6 : 1.5)) % set.length]; g.drawImage(a.face < 0 ? f.l : f.r, Math.round(sx - 34), Math.round(sy - 66));
       let mk = a.mark; try { if (a.ext && K.rpgM && K.rpgM.npcs) { const m = (K.rpgM.npcs(S.id) || []).find(q => q.id === a.id); if (m) mk = m.mark; } } catch (e) { }
       if (mk) { const bx = Math.round(sx), by = Math.round(sy - 82 - Math.abs(Math.sin(T2 * 3)) * 3); g.fillStyle = '#1a0f22'; g.fillRect(bx - 3, by - 1, 7, 13); g.fillStyle = mk === '?' ? '#8ad0ff' : '#ffd84a'; if (mk === '?') { g.fillRect(bx - 1, by, 3, 2); g.fillRect(bx + 1, by + 2, 2, 3); g.fillRect(bx, by + 5, 2, 2); g.fillRect(bx, by + 9, 2, 2); } else { g.fillRect(bx - 1, by, 3, 7); g.fillRect(bx - 1, by + 9, 3, 2); } } };
-    AC2.forEach(a => { a.draw = drawNpc.bind(a); });
-    const talkTo = async (a, say, hero) => { a.talking = 1; a.face = hero.x > a.x ? 1 : -1; hero.face = a.x > hero.x ? 1 : -1;
+    AC2.forEach(a => {
+      const puesto = a.ext && S.encargos?.[a.id];
+      if (puesto) { a.x = a.tx = puesto.x; a.y = a.ty = puesto.y; }
+      KT.prepararNpc(a, drawNpc);
+    });
+    const talkTo = async (a, say, hero) => { KT.conversarNpc(a, hero);
       if (a.ext && K.rpgM && K.rpgM.talk) { try { await K.rpgM.talk(a.id, { say, town: S.id }); } catch (e) { } a.talking = 0; return; }
       const lines = typeof a.lines === 'function' ? a.lines() : a.lines; for (const l of lines) await say(a.name, l); if (a.act) await a.act(say, hero); if (a.shop && K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop(a.shop, { say }); } catch (e) { } } a.talking = 0; };
     // palomas (opcional)
@@ -101,7 +106,7 @@
         (S.doors || []).forEach(d => { if (!d.if || d.if()) tr.push(Object.assign({ label: 'Entrar' }, d)); });
         AC2.forEach(a => tr.push({ x: a.x, y: a.y, r: 14, talk: (say, hero) => talkTo(a, say, hero), label: 'Hablar' }));
         (S.acts || []).forEach(q => { if (!q.if || q.if()) tr.push({ x: q.x, y: q.y, r: q.r || 26, label: q.label, talk: (say, hero) => q.talk(say, hero, scene) }); }); return tr; },
-      update(dt, T2, hero, PT) { AC2.forEach(a => { a.t += dt; if (a.talking) { a.moving = 0; return; } if (a.wander) { a.wt -= dt; if (a.wt <= 0) { const w = a.wander[Math.floor(Math.random() * a.wander.length)]; a.tx = w[0]; a.ty = w[1]; a.wt = rnd(3, 6); } const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy); if (d > 2 && Math.hypot(hero.x - a.x, hero.y - a.y) > 26) { a.x += dx / d * 26 * dt; a.y += dy / d * 26 * dt; a.moving = 1; a.face = dx > 0 ? 1 : -1; } else a.moving = 0; } else if (Math.hypot(hero.x - a.x, hero.y - a.y) < 70) a.face = hero.x > a.x ? 1 : -1; });
+      update(dt, T2, hero, PT) { AC2.forEach(a => KT.moverNpc(a, dt, hero));
         DOVES.forEach(d => { d.t += dt; const dh = Math.hypot(hero.x - d.x, hero.y - d.y); if (!d.fly && dh < 46) { d.fly = 1; const a = Math.atan2(d.y - hero.y, d.x - hero.x) + rnd(-.5, .5); d.vx = Math.cos(a) * rnd(60, 90); d.vy = Math.sin(a) * 30; if (Math.random() < .4) SX.bird(); }
           if (d.fly === 1) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += 70 * dt; if (d.z > 260) { d.fly = 2; d.ret = rnd(4, 8); } } else if (d.fly === 2) { d.ret -= dt; if (d.ret <= 0 && Math.hypot(hero.x - d.hx, hero.y - d.hy) > 120) { d.x = d.hx; d.y = d.hy; d.z = 160; d.fly = 3; } } else if (d.fly === 3) { d.z = Math.max(0, d.z - 90 * dt); if (!d.z) d.fly = 0; } });
         O.forEach(q => { if (q.smoke && Math.random() < dt * (q.smoke.n || 10)) smoke.push({ x: q.x + (q.smoke.dx || 0) + rnd(-q.smoke.w || -6, q.smoke.w || 6), y: q.y + q.smoke.dy, altura: q.smoke.altura, vy: -rnd(10, 18), life: rnd(2.2, 4), t: 0, c: q.smoke.c || '236,232,240', a: q.smoke.a || .5, big: q.smoke.big || 1 });
@@ -423,13 +428,15 @@
       doves: [[600, 560, 6, 50]],
       regionAt: (x, y) => ({ name: y < 530 ? 'Templo de Hōzan' : Math.abs(x - RIVX(y)) < 90 ? 'Río de las estrellas' : x < 460 && y > 780 && y < 940 ? 'Forja de la familia de Kaito' : x > 470 && x < 740 && y > 560 && y < 940 ? 'Calle del festival' : 'Arrozales de Hoshimura' }),
       doors: [{ x: 600, y: 332, r: 18, town: 'hondo-hoshimura', label: 'Entrar al templo' }].concat(K.rpgMapa.houseDoors ? K.rpgMapa.houseDoors('hoshimura') : []), // casas por dentro: rpg-casas.js
+      // Dejar libres las puertas, el eje de la calle y las dos caras del mostrador.
+      encargos: { tetsu: { x: 286, y: 892 }, ume: { x: 490, y: 782 }, haru: { x: 632, y: 781 } },
       npcs: [
-        { id: 'hozan', name: 'Maestro Hōzan', look: 'hozan', x: 660, y: 360, lines: ['Kaito. Cada cosa tiene un nombre verdadero. Una espada, un río… y tú también.', 'Si alguna vez olvidas quién eres, vuelve a escuchar la campana. Ella no olvida.'] },
+        { id: 'hozan', name: 'Maestro Hōzan', look: 'hozan', x: 820, y: 365, lines: ['Kaito. Cada cosa tiene un nombre verdadero. Una espada, un río… y tú también.', 'Si alguna vez olvidas quién eres, vuelve a escuchar la campana. Ella no olvida.'] },
         { id: 'padre', name: 'Tetsuo el herrero', look: 'herrero', x: 390, y: 892, lines: ['¿Otra vez practicando con Kotonoha? Esa espada no corta, hijo. Tiene que aprender a hablar.', 'Pásame el carbón. ¡Y cuida los dedos!'], act: async () => { K.rpgMapa.snd.anvil(); setTimeout(K.rpgMapa.snd.anvil, 380); } },
-        { id: 'ume', name: 'Ume', look: 'ume', x: 610, y: 700, wander: [[580, 660], [620, 760], [600, 840], [615, 620]], lines: ['¡Esta noche encendemos las linternas! Dicen que cada una lleva el nombre de alguien querido.'] },
+        { id: 'mio', name: 'Mio', look: 'ume', x: 594, y: 670, wander: [[580, 660], [598, 684], [603, 613], [615, 639]], lines: ['¡Esta noche encendemos las linternas! Dicen que cada una lleva el nombre de alguien querido.'] },
         { id: 'granjero', name: 'Don Genta', look: 'granjero', x: 930, y: 860, lines: ['El arroz de este año salió dorado. El río de las estrellas nunca nos falla.'] },
         { id: 'abuela', name: 'Abuela Chiyo', look: 'abuela', x: 290, y: 690, wander: [[290, 660], [300, 720]], lines: ['Cuando yo era joven, el templo tocaba la campana cada amanecer. Me gustaba contar los golpes.'] },
-        { id: 'nino', name: 'Taro', look: 'nino', x: 760, y: 820, wander: [[740, 790], [800, 810], [720, 840]], lines: ['¡Una carrera hasta el puente! …Bueno, mejor mañana.'] }
+        { id: 'nino', name: 'Taro', look: 'nino', x: 760, y: 820, wander: [[740, 790], [782, 787], [748, 811]], lines: ['¡Una carrera hasta el puente! …Bueno, mejor mañana.'] }
       ],
       acts: [
         { x: 290, y: 412, r: 34, label: 'Tocar la campana', talk: (say, h, sc) => { sc.scare(); return K.rpgMapa.acts.bell(say, '¡GOOONG! La campana de Hoshimura suena sobre los arrozales. Hasta los grillos se callan para escucharla.'); } },
@@ -498,7 +505,7 @@
       doors: [{ x: 600, y: 368, r: 18, town: 'hondo-asakusa', label: 'Entrar a Sensō-ji' }],
       npcs: [
         { id: 'vendedor', name: 'Señor Kenji', look: 'vendedor', x: 560, y: 1100, lines: ['¡Ningyō-yaki recién hechos! Pastelitos con forma de farol, de pagoda y de paloma.', 'Cuando el Silencio llegó, la calle se quedó muda. Pero mis pasteles siguieron oliendo rico.'] },
-        { id: 'jinriki', name: 'Goro el del carrito', look: 'jinriki', x: 930, y: 1410, lines: ['¿Un paseo junto al río? Hoy no puedo: la rueda se quedó sin nombre y no quiere girar.'] },
+        { id: 'jinriki', name: 'Goro el del carrito', look: 'jinriki', x: 835, y: 1507, lines: ['¿Un paseo junto al río? Hoy no puedo: la rueda se quedó sin nombre y no quiere girar.'] },
         { id: 'turista', name: 'Aya', look: 'turista', x: 660, y: 620, wander: [[640, 560], [520, 650], [680, 660]], lines: ['Dicen que si abanicas el humo hacia tu cabeza, te vuelves más listo. ¡Yo ya voy por la tercera vez!'] },
         { id: 'monje', name: 'Monje Kōun', look: 'monje', x: 700, y: 392, lines: ['La diosa Kannon de este templo nunca se muestra. Está guardada en un relicario de oro desde hace mil años.', 'Escucha con el corazón, no con los oídos.'] },
         { id: 'nina', name: 'Mei', look: 'nina', x: 610, y: 1400, wander: [[590, 1350], [610, 1460], [600, 1560]], lines: ['¡Mira el farol de la puerta! Es más grande que tres personas juntas.'] }
