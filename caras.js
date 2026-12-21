@@ -332,9 +332,10 @@
       dispose: () => { G.parent && G.parent.remove(G); if (rejilla) rubor.forEach(m => m.geometry.dispose()); G.traverse(o => o.material && o.material.dispose()); } }; };
   // ---------- brillo de los ojos ----------
   // Un solo plano por ojo para el reflejo principal, el punto y la luz del iris.
-  let SPT = null;
-  const spTex = () => {
-    if (SPT) return SPT;
+  let SPT = null, SPTFiesta = null;
+  const spTex = fiesta => {
+    const prev = fiesta ? SPTFiesta : SPT;
+    if (prev) return prev;
     const TH = T(), cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const g = cv.getContext('2d');
@@ -344,6 +345,21 @@
       for (const [at, color] of colors) gr.addColorStop(at, color);
       g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore();
     };
+    if (fiesta) {
+      // Cielo en la mitad inferior, reflejo de la ventana y una chispa.
+      // La zona oscura deja leer la pupila y el brillo ya pintado en el modelo.
+      light(64, 85, 41, 25, 0, [[0, '#76d6fc75'], [.59, '#4c9fd33c'], [1, '#609bdd00']]);
+      g.beginPath(); g.ellipse(64, 58, 38, 41, 0, .26 * Math.PI, .74 * Math.PI);
+      g.lineCap = 'round'; g.lineWidth = 4;
+      const reflejo = g.createLinearGradient(32, 98, 96, 98);
+      reflejo.addColorStop(0, '#9addff00'); reflejo.addColorStop(.48, '#bdedffba'); reflejo.addColorStop(1, '#99deff00');
+      g.strokeStyle = reflejo; g.stroke();
+      light(49, 47, 20, 17, -.43, [[0, '#ffffff'], [.43, '#fffff9fa'], [.61, '#fff8e6bf'], [1, '#f9eaff00']]);
+      light(75, 70, 7, 7, 0, [[0, '#ffffff'], [.49, '#eefcffff'], [1, '#dbf8ff00']]);
+      SPTFiesta = new TH.CanvasTexture(cv);
+      SPTFiesta.colorSpace = TH.SRGBColorSpace || SPTFiesta.colorSpace;
+      return SPTFiesta;
+    }
     light(66, 95, 44, 21, 0, [[0, '#99d8ff69'], [.52, '#76bcf738'], [1, '#69bfff00']]);
     light(46, 43, 23, 16, -.48, [[0, '#ffffff'], [.6, '#fffef9f8'], [.78, '#fffae9b0'], [1, '#fff9ee00']]);
     light(84, 79, 8, 8, 0, [[0, '#ffffff'], [.48, '#f6ffffdc'], [1, '#eefcff00']]);
@@ -351,26 +367,45 @@
     SPT.colorSpace = TH.SRGBColorSpace || SPT.colorSpace;
     return SPT;
   };
-  const sparkle = (e, EE, { par, inv }, fiesta) => {
+  // Medidas sobre las caras originales de Fiesta en radios del ojo.
+  // El centro de un párpado no siempre coincide con el del iris. Los
+  // valores son desplazamiento hacia la nariz, altura, ancho y alto.
+  // Tengu tiene el ojo derecho más cerca del pico y más alto que el otro.
+  const iris = {
+    tengu: [.44, -.09, .63, .68], tenguDer: [.035, -.14, .63, .67],
+    ryu: [.22, -.045, .75, .77],
+    kappa: [.14, -.035, .79, .83], kitsune: [.10, 0, .85, .83],
+    komaa: [.08, -.035, .78, .75], komaun: [.10, -.025, .80, .77],
+    neko: [.105, -.045, .85, .83], inoshishi: [.14, -.07, .81, .77],
+    grulla: [.09, -.01, .84, .83], raijin: [.08, -.05, .85, .81],
+    geisha: [.11, -.04, .86, .81], fenix: [.1, -.08, .79, .83]
+  };
+  const sparkle = (e, EE, { par, inv }, fiesta, key) => {
     const TH = T(), V = a => new TH.Vector3(...a);
     const c = V(e.c), N = V(EE[0].n).add(V(EE[1].n)).normalize();
     const U = new TH.Vector3().crossVectors(N, V(EE[1].c).sub(V(EE[0].c))).normalize();
     if (U.y < 0) U.negate();
     const R = new TH.Vector3().crossVectors(U, N).normalize();
     const [rx, ry] = e.r;
-    const center = c.clone().addScaledVector(N, Math.max(rx, ry) * .18).applyMatrix4(inv);
+    const perfil = fiesta && (key === 'fz:tengu' && e === EE[1] ? iris.tenguDer : iris[key.slice(3)]);
+    const [inset, lift, sx, sy] = fiesta ? perfil || [.07, -.02, .89, .88] : [0, 0, 1, 1];
+    const lado = fiesta ? Math.sign(V(EE[e === EE[0] ? 1 : 0].c).sub(c).dot(R)) : 0;
+    const center = c.clone().addScaledVector(N, Math.max(rx, ry) * (fiesta ? .11 : .18))
+      .addScaledVector(R, inset * lado * rx).addScaledVector(U, lift * ry).applyMatrix4(inv);
     const right = c.clone().addScaledVector(R, rx).applyMatrix4(inv).sub(c.clone().applyMatrix4(inv));
     const up = c.clone().addScaledVector(U, ry).applyMatrix4(inv).sub(c.clone().applyMatrix4(inv));
-    const corner = (x, y) => center.clone().addScaledVector(right, x).addScaledVector(up, y).toArray();
+    const corner = (x, y) => center.clone().addScaledVector(right, x * sx).addScaledVector(up, y * sy).toArray();
     const g = new TH.BufferGeometry();
     g.setAttribute('position', new TH.Float32BufferAttribute([
       ...corner(-1, -1), ...corner(1, -1), ...corner(1, 1),
       ...corner(-1, -1), ...corner(1, 1), ...corner(-1, 1)
     ], 3));
     g.setAttribute('uv', new TH.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
-    const m = new TH.MeshBasicMaterial({ map: spTex(), transparent: true, depthWrite: false, toneMapped: false,
+    const m = new TH.MeshBasicMaterial({ map: spTex(fiesta), transparent: true, depthWrite: false, toneMapped: false,
       side: TH.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     m.userData.rim = 1;
+    // El reflejo es un plano sin espesor. Sus dos caras no necesitan pasadas separadas.
+    if (fiesta) m.forceSinglePass = true;
     const me = new TH.Mesh(g, m);
     me.renderOrder = 4; me.frustumCulled = false; me.userData.cara = 1;
     par.add(me);
@@ -383,10 +418,10 @@
     me.onBeforeRender = (renderer, scene, cam) => {
       view.setFromMatrixPosition(cam.matrixWorld).sub(pos.copy(center).applyMatrix4(par.matrixWorld)).normalize();
       const facing = view.dot(axis.copy(normal).transformDirection(par.matrixWorld));
-      m.opacity = alpha * (fiesta ? sm(.46, .74, facing) : sm(.28, .6, facing));
-      m.depthTest = facing < (fiesta ? .74 : .55);
-      x = .12 * view.dot(axis.copy(right).transformDirection(par.matrixWorld));
-      y = .09 * view.dot(axis.copy(up).transformDirection(par.matrixWorld));
+      m.opacity = alpha * (fiesta ? sm(.46, .78, facing) : sm(.28, .6, facing));
+      m.depthTest = facing < (fiesta ? .54 : .55);
+      x = (fiesta ? .057 * sx : .12) * view.dot(axis.copy(right).transformDirection(par.matrixWorld));
+      y = (fiesta ? .05 * sy : .09) * view.dot(axis.copy(up).transformDirection(par.matrixWorld));
     };
     return {
       set: (op, k) => {
@@ -448,7 +483,7 @@
       const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
       // brillo en los ojos (Mario 2026-12-20, referencia Kirby: «los detalles de los ojos»): reflejo grande arriba, puntito abajo
       // y un degradado claro en la parte baja del iris. Va pegado al hueso de la cara y se apaga al parpadear o con ojos cerrados.
-      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta); } catch (er) { return null; } }).filter(Boolean);
+      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
