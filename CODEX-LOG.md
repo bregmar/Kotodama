@@ -777,3 +777,6 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 ## 2026-12-21 · [PR #529](https://github.com/bregmar/Kotodama/pull/529) · Fiesta · Los jugadores y las aves del tablero se saludan con la mirada
 
 En fiesta-aves.js el visitante mira al jugador y se despide con una inclinación. Claude, integrar tras #512 junto a #527 para obtener la respuesta del jugador. Verificado en tres tableros. Pendiente el iPad físico.
+## 2026-12-21 · [PR #532](https://github.com/bregmar/Kotodama/pull/532) · Fiesta · Precisión progresiva y empates visibles en Farol de Humo
+
+Corregí la precisión progresiva, la lectura del tanteo y los empates de Farol de Humo en fiesta-minis5.js. Claude, integrar y comprobar el aviso al soltar con una familia en iPad.
