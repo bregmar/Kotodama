@@ -334,6 +334,77 @@
       if (p.streak) { g.fillStyle = c; const n = 3; for (let i = 0; i < n; i++) g.fillRect(Math.round(p.x - p.vx * i * .8), Math.round(p.y - p.vy * i * .8), 1, 1); }
       else { g.fillStyle = c; g.fillRect(x - (s >> 1), y - (s >> 1), s, s); if (s >= 3 && f < .4) { g.fillStyle = P[0]; g.fillRect(x - (s >> 1) + 1, y - (s >> 1) + 1, 1, 1); } }
       g.globalAlpha = 1; };
+    // Motivos de curación. Se rasterizan una vez por combate al usarlos.
+    const motivos = {
+      koi: ['5d2447 ff7637 ffce4e fff7cf 212139', '1100001111000 1210113344110 0121233442311 0013334223511 0121233443310 1210113331100 1100001121000'],
+      hoja: ['214052 268663 84df62 fff5a4', '000111 011331 123431 124321 143210 111100'],
+      flor: ['833061 e65789 ffbdcc fff9b0', '0011100 0113310 1332331 1324231 0123210 0131310 0010100'],
+      gota: ['213568 237ddb 46efff ffffff', '0001000 0013100 0013100 0133210 1343321 1433321 1233221 0122210 0011100'],
+      pluma: ['872447 ff5643 ffa825 fff6a1', '000011 000131 001341 012431 012410 124310 142100 110000']
+    };
+    const sellos = {};
+    const motivo = nombre => {
+      if (sellos[nombre]) return sellos[nombre];
+      const [paleta, forma] = motivos[nombre], tonos = paleta.split(' '), filas = forma.split(' ');
+      const c = document.createElement('canvas');
+      c.width = filas[0].length; c.height = filas.length;
+      const ctx = c.getContext('2d');
+      filas.forEach((fila, y) => [...fila].forEach((v, x) => {
+        if (v !== '0') { ctx.fillStyle = '#' + tonos[v - 1]; ctx.fillRect(x, y, 1, 1); }
+      }));
+      return (sellos[nombre] = c);
+    };
+    FX2.sanar = (e, k) => {
+      const fx = e.fx, ave = fx === 'revive' || fx === 'ash', bosque = fx === 'moss' || fx === 'sap';
+      const t = movimiento ? k : .45;
+      const color = ave ? '#ffb449' : bosque ? '#96f577' : '#59ecfa';
+      g.save();
+      g.translate(Math.round(e.u.x + e.u.dx), Math.round(e.u.y + e.u.dy));
+      g.globalAlpha = Math.min(1, k * 9, (1 - k) * 4);
+      const sello = (id, x, y, rev = false) => {
+        const c = motivo(id);
+        if (rev) g.scale(-1, 1);
+        g.drawImage(c, Math.round((rev ? -x : x) - c.width / 2), Math.round(y - c.height / 2));
+        if (rev) g.scale(-1, 1);
+      };
+      // La luz recorre los pies. La cara y la cifra de vida quedan libres.
+      const r = Math.round(10 + 11 * (1 - (1 - t) ** 3));
+      for (let x = -r; x <= r; x++) {
+        const y = Math.round(Math.sqrt(1 - (x / r) ** 2) * 4);
+        g.fillStyle = Math.abs(x + r - 2 * r * t) < 3 ? '#fffce1' : color;
+        g.fillRect(x, y, 1, 1);
+        if (Math.abs(x) > 10) g.fillRect(x, -y, 1, 1);
+      }
+      if (fx === 'koi') {
+        const a = Math.PI * (1.5 * t - .16);
+        sello('koi', 19 * Math.sin(a), -4 + 6 * Math.cos(a) - 13 * t, Math.cos(a) < 0);
+      } else if (bosque) {
+        for (let i = 0; i < (fx === 'moss' ? 5 : 2); i++) {
+          const d = i % 2 ? -1 : 1, x = d * (12 + (i >> 1) * 4);
+          const h = Math.round((fx === 'moss' ? 8 : 22) * clamp(t * 2 - i * .15, 0, 1));
+          if (!h) continue;
+          g.fillStyle = '#3c9b5d'; g.fillRect(x, -h, 1, h);
+          sello('hoja', x + d * 2, -h + 1, d < 0);
+          if (t > .37 + i * .07) sello('flor', x, -h - 3);
+        }
+      } else if (ave) {
+        for (const d of [-1, 1]) for (let j = 0; j < (fx === 'revive' ? 5 : 3); j++) {
+          const x = 9 + j * 3 + 4 * Math.sin(Math.PI * t);
+          const y = fx === 'revive' ? -3 - j * 3 - 14 * t : 2 - 29 * ((t + j / 3) % 1);
+          sello('pluma', d * x, y, d < 0);
+        }
+      } else {
+        for (let i = 0; i < 6; i++) {
+          const d = i % 2 ? 1 : -1, u = (t + (i >> 1) / 3) % 1;
+          const x = d * (13 + (i >> 1) * 3);
+          if (fx === 'rain') {
+            g.fillStyle = i % 3 ? color : '#eeffff';
+            g.fillRect(x, Math.round(-33 + 29 * u), 1, 4);
+          } else sello('gota', x + d * 4 * Math.sin(u * Math.PI), -2 - u * 23);
+        }
+      }
+      g.restore();
+    };
     // ---------------- dibujo
     let last = performance.now(), T = 0, closed = false;
     const GLY = { A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'], X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'], Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'] };
@@ -724,10 +795,31 @@
         shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
         if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(180); if (shiko) await pasoSumo(true); a.anim = 'idle'; await sleep(shiko ? 310 : 520); return; }
       // curas y poderes a distancia de los héroes nuevos (rpg-heroes-px.js): curan al aliado más herido / lanzan un proyectil sin correr
-      if (!a.side && pw.k === 'heal') { a.anim = 'cast'; a.dy = -4; await sleep(220); a.dy = 0; const hs = heroes.filter(u => u.hp > 0);
-        if (kind === 'revive') { const dead = heroes.find(u => u.hp <= 0); if (dead) { reviveU(dead, .35 + p * .2); sparks(dead.x, dead.y - 16, '#ffd27a', 20, 1.8); } else { const t = hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]; healU(t, .2 * p); } }
-        else { const tg = pw.area === 'all' ? hs : [hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]]; for (const t of tg) { ringFx(t.x, t.y - 8, '#7dffa0', 18, .4); healU(t, (pw.area === 'all' ? .14 : .26) * p); await sleep(90); } }
-        a.ki = Math.min(KCOST, a.ki + KI.act); upd(); await sleep(500); a.anim = 'idle'; return; }
+      if (!a.side && pw.k === 'heal') {
+        const dead = kind === 'revive' && heroes.find(u => u.hp <= 0);
+        const hs = heroes.filter(u => u.hp > 0);
+        const tg = dead ? [dead] : pw.area === 'all' ? hs : [hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]];
+        const vuelo = a.id === 'fenix', planta = a.id === 'kodama';
+        a.anim = 'wind';
+        await tween(.28, k => {
+          if (k > .35) a.anim = 'cast';
+          if (!movimiento) return;
+          const impulso = Math.sin(k * Math.PI);
+          if (vuelo) a.dy = -9 * impulso;
+          else if (planta) a.dy = 2 * impulso;
+          else if (a.id === 'ryu') { a.dx = 5 * impulso; a.dy = -4 * Math.sin(2 * Math.PI * k); }
+          else a.dy = (k < .4 ? 3 : -4) * Math.sin(Math.PI * (k < .4 ? k / .4 : (k - .4) / .6));
+        });
+        a.dx = a.dy = 0;
+        for (const t of tg) {
+          if (dead) { reviveU(t, .35 + p * .2); sparks(t.x, t.y - 16, '#ffd27a', 20, 1.8); }
+          else healU(t, (kind === 'revive' ? .2 : pw.area === 'all' ? .14 : .26) * p);
+          FX.push({ k: 'sanar', fx: kind, u: t, t: 0, d: dead ? .86 : .68 });
+          if (tg.length > 1) await sleep(90);
+        }
+        a.ki = Math.min(KCOST, a.ki + KI.act);
+        upd(); await sleep(dead ? 820 : 610); a.anim = 'idle'; return;
+      }
       if (!a.side && pw.k === 'r' && !(sumo && kind === 'quake')) { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
         if (pw.area === 'all') tg = alive(foe); else if (pw.area === 'row') tg = alive(foe).filter(u => u.row === r0.row); else if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col);
         const t0 = tg[0]; const col = CLS(a.id).col; const el = EL_OF[kind]; a.anim = 'wind'; if (el) charge(el, a.x + 10, a.y - 28); await sleep(200); const tm = await timing(t0, 'atk'); a.anim = 'cast'; SX.slash();
