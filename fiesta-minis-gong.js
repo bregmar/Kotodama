@@ -15,7 +15,7 @@ const linkTo = (m, a, b) => { const TH = T(), d = b.clone().sub(a), l = d.length
 const rope = (r = .028, a, b) => { const TH = T(); return mesh(new TH.CylinderGeometry(r, r, 1, 8), cordMat(a || '#efe2b8', b || '#b9a576', 14)); };
 
 // ---------- acabado premium (pedido de Mario, 2026-12-19: nivel consola) ----------
-const ctex = (w, h, f, rep) => { const TH = T(), c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new TH.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = TH.RepeatWrapping; return t; };
+const ctex = (w, h, f, rep) => { const TH = T(), c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new TH.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = TH.RepeatWrapping ?? 1000; return t; };
 // torneado propio (el three recortado no trae Lathe): pts = [[radio, y, v?], ...]; sin v usa el largo del perfil
 const lathe = (pts, seg = 32) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length, Ls = [0];
   for (let j = 1; j < np; j++) Ls.push(Ls[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
@@ -134,14 +134,18 @@ const labelSprite = (txt, c = '#ffd23a', w = 512, sz = 96) => { const TH = T(), 
 const pop = (st, at, txt, color) => { const s = labelSprite(txt, color, 768, 88); s.scale.multiplyScalar(1.3); s.position.copy(at); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1000; s.position.y += dt * 1.1; s.material.opacity = k < .65 ? 1 : 1 - (k - .65) / .35; return k < 1; } }); };
 
 MINI.campana = { n: 'Columpio del Gong', e: '',
-  d: 'Cuando el aro de tu color alcance la marca dorada, pulsa una vez. Enciende un farol con un acierto y dos si es perfecto. Si fallas, pierdes uno. Con cuatro suena la campana. Gana quien consiga más gongs en 30 segundos.',
+  d: 'Cuando el aro de tu color alcance la marca dorada, pulsa una vez. Enciende un farol con un acierto y dos si es perfecto. Si fallas, pierdes uno. Con cuatro suena la campana. Gana quien consiga más golpes en 30 segundos. En empate cuentan los faroles encendidos.',
   how: () => 'Pulsa cuando coincidan los aros',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ff6a4d', '#ffae6b', '#ffe6bf'); st.setScene(sc); const n = S0.pl.length, D = 30;
     sc.fog = new TH.Fog(0xffb27a, 45, 160);
     const two = st.portrait && n > 2; // en vertical con 3-4: dos filas y la de atrás sobre una terraza alta (así nadie tapa a nadie)
     const W = 3.9, ZB = two ? -4.8 : 0, YB = two ? 3.1 : 0;
     // suelo de piedra con borde de musgo
-    G.FZM5.stoneFloor(sc); const moss = mesh(new TH.PlaneGeometry(80, 18), Mt(0x5aa64a, { roughness: 1 })); moss.rotation.x = -Math.PI / 2; moss.position.set(0, .01, ZB - 14); sc.add(moss);
+    const floor = G.FZM5.stoneFloor(sc);
+    // El paquete reducido de Three no exporta RepeatWrapping.
+    const paving = floor && floor.material.map;
+    if (paving) paving.wrapS = paving.wrapT = TH.RepeatWrapping ?? 1000;
+    const moss = mesh(new TH.PlaneGeometry(80, 18), Mt(0x5aa64a, { roughness: 1 })); moss.rotation.x = -Math.PI / 2; moss.position.set(0, .01, ZB - 14); sc.add(moss);
     const tick = scenery(st, sc, ZB - 3);
     if (two) { const tr = mesh(new TH.BoxGeometry(9.4, YB, 3), Mt(0xa89f8c, { roughness: 1 }), 0, YB / 2, ZB - .2); sc.add(tr); const lip = mesh(new TH.BoxGeometry(9.6, .18, 3.2), Mt(0x8c8372), 0, YB, ZB - .2); sc.add(lip);
       for (let k = 0; k < 4; k++) { const s = mesh(new TH.BoxGeometry(2.2, YB * (k + 1) / 5, .5), Mt(0xbdb4a2), 0, YB * (k + 1) / 10, ZB + 1.55 + (3 - k) * .5); sc.add(s); } // escalones al centro
@@ -273,5 +277,38 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
       });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.ring.visible = p.now.visible = false; }); await C.banner('¡Tiempo!', 1000);
-    const order = F.rankBy(n, i => P[i].gongs * 10 + P[i].pw); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(w.g.position.y + 4), 70); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].gongs * 10 + P[i].pw);
+    const winners = order.filter(i => P[i].gongs === P[order[0]].gongs && P[i].pw === P[order[0]].pw);
+    // Mantener order.sc para que Fiesta reparta los premios entre empates.
+    tg.rm();
+    const results = document.createElement('div');
+    results.style.cssText = 'position:absolute;bottom:calc(3% + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(92vw,460px);box-sizing:border-box;border:2px solid #ffcf77;border-radius:18px;background:linear-gradient(#322454f7,#161433fb);color:white;padding:8px 14px;font:800 clamp(14px,2vw,19px)/1.4 system-ui;box-shadow:0 5px 14px #16083966;pointer-events:none';
+    const layout = 'display:grid;grid-template-columns:minmax(0,1fr) clamp(56px,14vw,76px) clamp(72px,18vw,98px);align-items:center;text-align:center;gap:4px';
+    const title = winners.length > 1 ? 'Primer puesto compartido' : 'Resultado';
+    results.innerHTML = '<div style="'+layout+';color:#ffe29b;font-size:.86em"><span style="text-align:left">'+title+'</span><span>Golpes</span><span>Carga</span></div>';
+    let rank = 1;
+    order.forEach((i,j) => {
+      const p = P[i], prev = P[order[j-1]];
+      if (prev && (prev.gongs !== p.gongs || prev.pw !== p.pw)) rank = j+1;
+      const row = document.createElement('div');
+      row.style.cssText = layout + ';border-top:1px solid #ffffff30;padding:4px 0';
+      const name = C.esc(S0.pl[i].name || 'Jugador ' + (i+1));
+      row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border-left:5px solid ${C.COLS[i]};padding-left:7px"><b style="color:${rank===1?'#ffdc72':'#c7bffc'}">${rank}.º</b> ${name}</span>
+        <b>${p.gongs}</b><span style="position:relative;padding-bottom:4px;font-size:.88em">${p.pw} / 4
+        <i style="position:absolute;bottom:0;left:0;width:100%;height:4px;border-radius:4px;background:linear-gradient(90deg,#ffd45a ${25*p.pw}%,#756790 ${25*p.pw}%)"></i></span>`;
+      results.appendChild(row);
+    });
+    document.getElementById('fzov').appendChild(results);
+    try {
+      for (const i of winners) {
+        const w = P[i];
+        act(w.mon, 'dance', 3);
+        st.confetti(w.g.position.clone().setY(w.g.position.y + 4), Math.ceil(70 / winners.length));
+      }
+      C.sfx.fan();
+      await sleep(2400);
+    } finally { results.remove(); }
+    return order;
+  }
+};
 })();
