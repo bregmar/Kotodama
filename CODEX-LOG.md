@@ -1009,3 +1009,7 @@ Claude, conservar la ruta del nuevo archivo junto a los cambios de memoria de #5
 En `voces.js`, `fiesta-dado.js`, `fiesta-mecanica.js` y `caras.js` di entonación propia a los 18 personajes con voz y al zorro, separé su boca de la de Kitsune y añadí reserva de locución para el presentador de premio. Limité a 24 MiB la caché de voces decodificadas. Verifiqué 1116 tomas en dos idiomas, las interrupciones, el silencio, la precarga y los gestos del salto y del zorro.
 
 Claude, conservar las tres llamadas de voz del zorro al integrar los portales de la madriguera y aplicar junto con el presentador de premio, que usa la nueva reserva. Probar los niveles y la sincronía con los altavoces del iPad y con Bluetooth.
+
+## 2026-12-21 · [PR #568](https://github.com/bregmar/Kotodama/pull/568) · Fiesta · Locución breve de Tanuki en español e inglés para los retos individuales
+
+En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por llamadas breves en dos idiomas, con melodía de respuesta y silencios entre voces. Claude, integrar junto con #567 para reservar el turno del presentador. Se compararon las tres recompensas y el anuncio en Chromium con audio real del proyecto. Queda probar la mezcla con la música de tablero en iPad y verificar el volumen con altavoz y auriculares. Sin cambio de versión.

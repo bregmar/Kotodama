@@ -22,12 +22,79 @@ const ease = { out: (k) => 1 - Math.pow(1 - k, 3), back: (k) => { const c = 1.9;
 const ZONES = [0, .35, .7, 1]; // mismas fronteras que prizeSpace: r ≥ .7 oro, r ≥ .35 plata
 const MID = [(ZONES[0] + ZONES[1]) / 2, (ZONES[1] + ZONES[2]) / 2, (ZONES[2] + ZONES[3]) / 2];
 
-// ---------- voz de Tanuki (minimax speech-02-hd, voice Casual_Guy como la tienda) ----------
-const buf = {}, load = {};
-const getV = (k) => { const a = K.ac && K.ac(); if (!a) return Promise.resolve(null); if (buf[k]) return Promise.resolve(buf[k]); if (load[k]) return load[k];
-  load[k] = fetch(`snd/premio-tanuki/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => (buf[k] = b)).catch(() => { load[k] = null; return null; }); return load[k]; };
-const say = async (k, vol = 1) => { if (!ac()) return; const b = await getV(k); const a = ac(); if (!b || !a) return; const s = a.createBufferSource(), g = a.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g).connect(a.destination); s.start(); };
-const preload = () => ['premio', 'veamos', 'mayor', 'bien', 'casi'].forEach(getV);
+// Llamadas cortas de Tanuki. Montaje de las voces propias del juego en ambos idiomas.
+// Las tomas se alternan sin consumir el azar del tablero y se decodifican una sola vez.
+const idioma = () => K.VOZ?.lang?.() === 'en' ? 'en' : 'es';
+const conVoz = () => { try { return localStorage.kVoces !== '0'; } catch (_) { return true; } };
+const audios = new Map(), ultimas = new Map();
+const getV = (id, a) => {
+  if (!audios.has(id)) {
+    const tarea = fetch(`snd/premio-v2/${id}.mp3`).then(r => {
+      if (!r.ok) throw Error('Audio no disponible');
+      return r.arrayBuffer();
+    }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)))
+      .catch(() => { audios.delete(id); return null; });
+    audios.set(id, tarea);
+  }
+  return audios.get(id);
+};
+let llamada = null;
+const silencio = o => {
+  const v = llamada;
+  if (!v || (o && v.panel !== o)) return;
+  llamada = null;
+  K.VOZ?.reserva?.(0);
+  if (!v.src) return;
+  const t = v.src.context.currentTime;
+  v.gain.cancelScheduledValues(t);
+  v.gain.setTargetAtTime(0, t, .006);
+  v.src.stop(t + .028);
+};
+const say = async (k, vol = 1, panel = null) => {
+  silencio();
+  const a = ac();
+  if (!a || !conVoz() || document.hidden) return;
+  const lang = idioma(), base = lang + '-' + k;
+  const id = (k === 'premio' || k === 'mayor') && ultimas.get(base) === base ? base + '2' : base;
+  const v = llamada = { panel, inicio: performance.now() };
+  // Abrir un hueco antes de que el festejo de la ficha dispare su propia exclamación.
+  K.VOZ?.reserva?.(350);
+  try {
+    const b = await getV(id, a);
+    if (llamada !== v) return;
+    if (!b || !ac() || !conVoz() || idioma() !== lang || document.hidden ||
+        (panel && !panel.isConnected) || performance.now() - v.inicio > 330) {
+      silencio();
+      return;
+    }
+    // Primero el golpe de tambor. Las consonantes quedan libres del transitorio.
+    const retardo = Math.max(.034, (k === 'veamos' ? .08 : .20) - (performance.now() - v.inicio) / 1000);
+    const t = a.currentTime + retardo, fin = t + b.duration;
+    const src = v.src = a.createBufferSource(), g = a.createGain();
+    src.buffer = b;
+    v.gain = g.gain;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + .008);
+    g.gain.setValueAtTime(vol, fin - .035);
+    g.gain.linearRampToValueAtTime(0, fin);
+    src.connect(g).connect(a.destination);
+    src.onended = () => {
+      src.disconnect(); g.disconnect();
+      if (llamada === v) { llamada = null; K.VOZ?.reserva?.(0); }
+    };
+    const ms = (retardo + b.duration) * 1000;
+    K.VOZ?.reserva?.(ms);
+    K.MUS?.duck?.(ms, .48);
+    src.start(t);
+    ultimas.set(base, id);
+  } catch (_) { if (llamada === v) silencio(); } // el texto permite seguir sin audio
+};
+const preload = () => {
+  const a = ac();
+  if (!a || !conVoz()) return;
+  const lang = idioma();
+  for (const k of ['premio', 'premio2', 'veamos', 'mayor', 'mayor2', 'bien', 'casi']) getV(lang + '-' + k, a);
+};
 
 // ---------- texturas pintadas ----------
 let ENV = null; const envTex = () => { if (ENV) return ENV; const TH = T(), c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
@@ -140,11 +207,11 @@ const overlay = (p, top, low, title) => { const o = document.createElement('div'
   return o; };
 const typeIn = async (o, html, cps = 38) => { const p = o.querySelector('.fzpc-say p'); p.innerHTML = html; const txt = p.textContent; const tw = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); const nodes = []; while (tw.nextNode()) nodes.push([tw.currentNode, tw.currentNode.textContent]); nodes.forEach(([n]) => n.textContent = '');
   o.querySelector('.fzpc-tanu').classList.add('talk'); const tot = nodes.reduce((a, [, x]) => a + x.length, 0), t0 = performance.now(); let shown = -1;
-  while (o.isConnected) { const n = o._skip ? tot : Math.min(tot, Math.floor((performance.now() - t0) / 1000 * cps)); if (n !== shown) { let left = n; nodes.forEach(([nd, x]) => { nd.textContent = x.slice(0, Math.max(0, left)); left -= x.length; }); if (((n / 3) | 0) !== ((shown / 3) | 0)) tone(520 + (n % 5) * 40, 0, .03, 'square', .012); shown = n; } if (n >= tot) break; await sleep(30); }
+  while (o.isConnected) { const n = o._skip ? tot : Math.min(tot, Math.floor((performance.now() - t0) / 1000 * cps)); if (n !== shown) { let left = n; nodes.forEach(([nd, x]) => { nd.textContent = x.slice(0, Math.max(0, left)); left -= x.length; }); if (!llamada && ((n / 6) | 0) !== ((shown / 6) | 0)) tone(520 + (n % 5) * 40, 0, .042, 'sine', .008); shown = n; } if (n >= tot) break; await sleep(30); }
   o.querySelector('.fzpc-tanu').classList.remove('talk'); return txt; };
 const waitBtn = (o, label, i, cpuMs = 2200) => new Promise(res => { const go = o.querySelector('.fzpc-go'); if (!human(i)) { setTimeout(res, cpuMs); return; }
   go.innerHTML = `<button class="btn fzq-b fzpc-b">${label}</button>`; const b = go.querySelector('button'); b.onclick = () => { tone(880, 0, .12, 'sine', .06); res(); }; try { b.focus({ preventScroll: true }); } catch (e) { } });
-const close = async (o, st) => { o.classList.add('out'); await sleep(380); if (st) st.free(); o.remove(); };
+const close = async (o, st) => { silencio(o); o.classList.add('out'); await sleep(380); if (st) st.free(); o.remove(); };
 const camOn = (i) => { const s = S(); if (!s) return; const p = s.pl[i]; try { s.st.look(p.obj.position.clone().add(new (T().Vector3)(0, 1, 0)), 6.5, 3.2); } catch (e) { } };
 const setMeter = (o, v) => { o.querySelector('.fzpc-tr .fill').style.width = (v * 100) + '%'; o.querySelector('.fzpc-meter .mk').style.left = (v * 100) + '%'; };
 const litLbl = (o, k, on = true) => { const e = o.querySelector(`.fzpc-lbl .z${k}`), z = o.querySelector(`.fzpc-tr .z${k}`); e && e.classList.toggle('on', on); z && z.classList.toggle('on', on); };
@@ -152,10 +219,10 @@ const stamp = (o, ch, cls) => { const s = o.querySelector('.fzpc-seal'); s.class
 
 // ---------- antes: qué puedes ganar ----------
 const intro = async (i, top, low) => { const s = S(); if (!s) return; const p = s.pl[i]; preload(); camOn(i); const J = G.FZ_JUICE;
-  try { J.voice(i, 'yay'); G.FZK.act(p.obj, 'cheer', 1.6); } catch (e) { }
   const o = overlay(p, top, low, '¡Casilla de premio!'); const st = stage(o.querySelector('.fzpc-stage'), [coins3(), itemObj(low), itemObj(top)]);
-  taiko(0, .24); taiko(.18, .16); whoosh(.05); say('premio'); if (st) st.rise(250);
-  [0, 1, 2].forEach(k => setTimeout(() => bell([523, 659, 784][k], 0, .5, .05), 450 + k * 220)); await sleep(1100);
+  taiko(0, .24); taiko(.18, .16); whoosh(.05); say('premio', 1, o); if (st) st.rise(250);
+  try { G.FZK.act(p.obj, 'cheer', 1.6); } catch (e) { }
+  [0, 1, 2].forEach(k => setTimeout(() => bell([523, 659, 784][k], 0, .36, .024), 450 + k * 220)); await sleep(1100);
   // Tanuki explica (corto)
   const tx = typeIn(o, `<b>${esc(p.name)}</b>, este juego es solo tuyo. Si te va <i class="s">bien</i>, ganas <b>${esc(IT(low).n)}</b>. ¡Si te va <i class="g">muy bien</i>, te llevas <b>${esc(IT(top).n)}</b>!`);
   // la barra hace una pasada de muestra y enciende cada pedestal
@@ -168,27 +235,31 @@ const intro = async (i, top, low) => { const s = S(); if (!s) return; const p = 
 // ---------- después: la barra se llena, Tanuki felicita y entrega ----------
 const result = async (i, r, top, low) => { const s = S(); if (!s) return null; const p = s.pl[i], k = r >= .7 ? top : r >= .35 ? low : null, J = G.FZ_JUICE; camOn(i);
   const o = overlay(p, top, low, `¿Cómo te fue, ${esc(p.name)}?`); o.classList.add('fzpc-res'); const st = stage(o.querySelector('.fzpc-stage'), [coins3(), itemObj(low), itemObj(top)]); if (st) st.rise(0);
-  [0, 1, 2].forEach(z => st && st.light(z, .2)); say('veamos'); typeIn(o, 'Veamos… ¿cómo te fue?'); await sleep(1300);
+  [0, 1, 2].forEach(z => st && st.light(z, .2)); say('veamos', 1, o); typeIn(o, 'Veamos… ¿cómo te fue?'); await sleep(1300);
   const stop = J && J.drum ? J.drum() : () => { }; const goal = Math.max(.03, Math.min(1, r)), D = 1500 + goal * 2200, t0 = performance.now(); let last = -1, lastZ = -1;
-  await new Promise(res => { const f = () => { if (!o.isConnected) return res(); const q = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - q, 2.4), v = goal * e; setMeter(o, v); const n = Math.floor(v * 24); if (n !== last) { last = n; tone(380 + n * 34, 0, .05, 'square', .022); }
+  await new Promise(res => { const f = () => { if (!o.isConnected) return res(); const q = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - q, 2.4), v = goal * e; setMeter(o, v); const n = Math.floor(v * 24); if (n !== last) { last = n; tone(380 + n * 34, 0, .065, 'triangle', .018); }
       const z = v >= ZONES[2] ? 2 : v >= ZONES[1] ? 1 : 0; if (z !== lastZ) { if (lastZ >= 0) { st && st.light(lastZ, .25); litLbl(o, lastZ, false); } lastZ = z; st && st.light(z, 1); litLbl(o, z); if (z) { bell([659, 988][z - 1], 0, .7, .07); J && J.flash && J.flash(90, z === 2 ? '#fff3b0' : '#ffffff'); o.classList.remove('bump'); void o.offsetWidth; o.classList.add('bump'); } }
       if (q < 1) requestAnimationFrame(f); else res(); }; f(); });
   stop(); o.querySelector('.fzpc-meter').classList.add('done'); await sleep(690); const z = k ? (k === top ? 2 : 1) : 0;
   [0, 1, 2].forEach(j => { if (j !== z) { st && st.light(j, 0); litLbl(o, j, false); } }); st && st.focus(z);
   if (k) { const gold = z === 2; o.classList.add(gold ? 'fzpc-gold' : 'fzpc-silver'); J && J.flash && J.flash(160, gold ? '#fff3b0' : '#ffffff'); stamp(o, gold ? '見事' : '良', gold ? 'fzpc-sg' : 'fzpc-ss');
-    [523, 659, 784, 1047, 1319].forEach((f, j) => tone(f, j * .08, .35, 'triangle', .07)); J && J.sparkle && J.sparkle(); say(gold ? 'mayor' : 'bien');
-    try { J.voice(i, 'yay'); G.FZK.act(p.obj, 'cheer', 2); s.st.confetti && s.st.confetti(p.obj.position.clone().add(new (T().Vector3)(0, 3, 0)), gold ? 80 : 40); } catch (e) { }
+    // Dos notas de entrada, respuesta de campanas tras la palabra acentuada.
+    [523, 784].forEach((f, j) => tone(f, j * .085, .22, 'triangle', .055));
+    (gold ? [784, 988, 1175, 1568] : [659, 784, 1047]).forEach((f, j) =>
+      bell(f, (gold ? .97 : .75) + j * .08, .36, .034));
+    say(gold ? 'mayor' : 'bien', 1, o);
+    try { G.FZK.act(p.obj, 'cheer', 2); s.st.confetti && s.st.confetti(p.obj.position.clone().add(new (T().Vector3)(0, 3, 0)), gold ? 80 : 40); } catch (e) { }
     await typeIn(o, gold ? `¡Felicidades, <b>${esc(p.name)}</b>! ¡Lo hiciste increíble! Aquí tienes el premio mayor: <b>${esc(IT(k).n)}</b>.` : `¡Bien hecho, <b>${esc(p.name)}</b>! Te ganaste <b>${esc(IT(k).n)}</b>. ¡Aquí tienes!`);
     await waitBtn(o, 'Recibir premio', i, 1600); tone(1047, 0, .2, 'triangle', .06); whoosh(); if (st) await st.fly(z); }
-  else { o.classList.add('fzpc-try'); J && J.sad && J.sad(); say('casi'); try { J.voice(i, 'aw'); } catch (e) { }
+  else { o.classList.add('fzpc-try'); tone(494, 0, .24, 'triangle', .045, 440); bell(587, .98, .4, .032); say('casi', 1, o);
     await typeIn(o, `¡Uy, casi, <b>${esc(p.name)}</b>! Esta vez no alcanzó, pero te doy <b>3 fichas</b> ${coin} por intentarlo. ¡La próxima seguro lo logras!`);
     await waitBtn(o, 'Seguir', i, 1600); }
   o._skip = true; await close(o, st); return k; };
 
 // ---------- conectar ----------
 const hook = () => { const J = G.FZ_JUICE; if (!J || !J.prize) return false; if (J.prize._fzp) return true; const old = { intro: J.prize.intro, result: J.prize.result };
-  J.prize.intro = (...a) => off() || !T() ? old.intro(...a) : intro(...a).catch(e => { console.error('fzpc intro', e); document.querySelectorAll('.fzpc').forEach(x => x.remove()); });
-  J.prize.result = (...a) => off() || !T() ? old.result(...a) : result(...a).catch(e => { console.error('fzpc result', e); document.querySelectorAll('.fzpc').forEach(x => x.remove()); const r = a[1]; return r >= .7 ? a[2] : r >= .35 ? a[3] : null; });
+  J.prize.intro = (...a) => off() || !T() ? old.intro(...a) : intro(...a).catch(e => { silencio(); console.error('fzpc intro', e); document.querySelectorAll('.fzpc').forEach(x => x.remove()); });
+  J.prize.result = (...a) => off() || !T() ? old.result(...a) : result(...a).catch(e => { silencio(); console.error('fzpc result', e); document.querySelectorAll('.fzpc').forEach(x => x.remove()); const r = a[1]; return r >= .7 ? a[2] : r >= .35 ? a[3] : null; });
   J.prize._fzp = true; return true; };
 if (!hook()) { let n = 0; const t = setInterval(() => { if (hook() || ++n > 40) clearInterval(t); }, 250); }
 G.FZ_PREMIO = { intro, result, say };
