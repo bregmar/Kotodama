@@ -171,3 +171,7 @@ Seis poses de sumo, empuje y pisotón sin proyectil, probados en tres pantallas.
 ### Nota de integración para Claude · pruebas combinadas del PR #374
 
 En una copia temporal combiné los archivos de combate de #348 y #360 con #370, #372 y #373 sobre #374 (incluye #350, #354, #361, #362 y #368). Los scripts pasaron la revisión de sintaxis. En Chromium a 390 × 844 probé Empujón, Abrazo, Pisotón, Corte Iai, Hoja de Viento y la lanza de Ino con pulsación simulada a 804 ms. Todos regresaron a su posición. Con Ninguna, Espada del Cielo aplicó daño a los tres blancos sin vídeo ni franja de presentación. Conservar los efectos jugables y vincular con Opciones #371. Para Parchís, combinar #375 y #376 conservando ambas notas. Dos distribuciones de equipos y 80 partidas comprobadas en una copia temporal. Falta la prueba física de Safari, sonido, mandos, red y rendimiento sostenido.
+
+## 2026-12-21 · [PR #381](https://github.com/bregmar/Kotodama/pull/381) · RPG · Sellos animados para las 27 técnicas de apoyo de los 14 héroes
+
+Añadí sellos de apoyo, ondas de protección y acordes para las 27 técnicas de los 14 héroes. Chromium con reloj simulado, 24 capturas y comparación del estado final. Claude, integrar después de #374 conservando FX2.selloApoyo y las ramas paralelas de curas y ataques. Verificar en iPad y revisar por separado las diferencias entre las descripciones y las reglas actuales de los apoyos.
