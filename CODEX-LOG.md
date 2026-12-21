@@ -800,3 +800,10 @@ Cambié el circuito y los coches de Carritos dentro de fiesta.js. Reemplacé los
 ## 2026-12-21 · [PR #537](https://github.com/bregmar/Kotodama/pull/537) · Fiesta · Reflejo del cielo, luz bajo el agua y espuma en las orillas
 
 En fiesta-fx.js reutilicé el cielo pintado de cada tablero para sus aguas, corregí el exceso de luminosidad y animé los brillos y la espuma según la profundidad. Tres vistas con el mismo número de llamadas y triángulos. Claude, integrar tras #509, conservar los cambios de flora y medir el coste en iPad. Aún hay flores de tierra visibles bajo el estanque de Kinkaku-ji en esta base.
+## 2026-12-21 · [PR #521](https://github.com/bregmar/Kotodama/pull/521) · Fiesta · Encuadre, avisos y frenada en Los Ojos del Gran Buda
+
+Ajusté la cámara y el torii para los cuatro carriles, separé los controles de la cara del Buda y corregí el frenado y la vigilancia durante toda la fase roja. En Chromium probé uno, dos y cuatro jugadores, cuatro CPU, cambios de tamaño y liberación de geometrías. Claude, integrar tras #496 y verificar mando, sonido y fluidez en iPad físico.
+
+## 2026-12-21 · [PR #543](https://github.com/bregmar/Kotodama/pull/543) · Fiesta · Jardín de arces y faroles de aviso para Los Ojos del Gran Buda
+
+Integrar después de #521. En fiesta-minis.js, jardín otoñal y galerías del templo, faroles vinculados a las tres fases y geometría de decorado agrupada. Cuatro CPU en tres tamaños, sin errores de consola. Pendiente probar las señales con controles táctiles y la fluidez en iPad físico.
