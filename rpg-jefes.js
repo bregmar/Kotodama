@@ -473,21 +473,21 @@
   // ------------------------------------------------------------------ CAP 11 · ¿ZUMIAN? (sin nombre)
   foe('zumiank', { meta: { tint: ['#392377', .43], head: 50, half: 22, shw: 12, glow: [170, 90, 255] }, stat: { n: '¿Zumian?', hp: 150, atk: 17, def: 16, spd: 8, sk: [['Empuje Sin Nombre', 1.15, 'claw'], ['Pisotón Sin Nombre', .7, 'spore']], fcol: ['#8a7ab0', '#2a2440'] },
     seal: { w: ['palabra'], s: ['golpe', 'corte', 'dist'], nombre: '¡ZUMIAN!' },
-    paint: (p, q, X, G) => { const ox = p.ox, oy = p.oy; p.ox = X - GX; p.oy = G - GY; C.zumian(p, Object.assign({}, q, { face: q.face === 2 ? 0 : q.face })); p.ox = ox; p.oy = oy;
-      // El guardián vigila la entrada. Su nudo y las llamas del dohyō se mueven desfasados.
-      const hx = X + 3 + q.lean, hy = G - 37 + q.bob;
-      p.line(hx - 7, hy - 5, hx + 10, hy - 5, lila);
-      joya(p, hx - 5, hy - 5, hielo, 3);
+    paint: (p, q, X, G) => {
+      // Llamas detrás de los puños. La cara, incluido el parpadeo, sigue al
+      // pintor de Zumian para no dibujar ojos dobles cuando cambia su guardia.
+      const fuego = ramp('#974afb');
       for (const d of [-1, 1]) {
-        const x = hx + 5 + d * 3.5;
-        if (!cerrado(q)) {
-          p.rr(x - 2, hy - 2, 4, 5, 1, MOUTH, { flat: 1 });
-          p.line(x, hy - 1, x, hy + 1, WHITE);
-        }
-        const fx = X + d * (21 + q.aire * 2), fy = G - 22 + sw(q, 3) * d;
-        p.cap(fx, fy, fx - d * 3, fy - 8 - q.gesto * 4, 3, ramp('#974afb'), { r1: .5 });
+        const fx = X + d * (22 + q.aire * 2), fy = G - 22 + sw(q, 3) * d;
+        p.cap(fx, fy, fx - d * 3, fy - 9 - q.gesto * 4, 3, fuego, { r1: .5 });
+        p.cap(fx + d * 2, fy - 1, fx + d * 4, fy - 6 + sw(q), 1.7, fuego, { r1: .3 });
         p.ell(fx, fy, 1.6, 2, WHITE, { flat: 1 });
+        destello(p, fx - d, fy - 14, lila, q.aire * d);
       }
+      const ox = p.ox, oy = p.oy;
+      p.ox = X - GX; p.oy = G - GY;
+      C.zumian(p, { ...q, face: q.face === 2 ? 0 : q.face });
+      p.ox = ox; p.oy = oy;
     } });
 
   // ------------------------------------------------------------------ CAP 12 · EL SILENCIO (3 fases)
