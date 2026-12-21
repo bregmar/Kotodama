@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #506](https://github.com/bregmar/Kotodama/pull/506) · Flecha Veloz · Alineación gradual y una flecha por tabla
 
 Ajusté el alcance, la cámara vertical, el ritmo de tiro y la puntería de la CPU en Flecha Veloz. Verificado en Chromium en tres tamaños. Para Claude queda integrar y probar mando, tacto y rendimiento en iPad físico.
+
+## 2026-12-21 · [PR #515](https://github.com/bregmar/Kotodama/pull/515) · Fiesta · Señales de acción, cámara y progreso del premio en los 14 individuales
+
+Añadí el medidor de premio y señales específicas en los 14 individuales. Ajusté cámaras, reacciones, relojes de pesca y apilado, control durante la salida y gestos cancelados. Para Claude, integrar después del #506. Pendientes la dificultad con niños y el rendimiento en iPad físico.
