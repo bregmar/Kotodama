@@ -387,3 +387,10 @@ Yukigassen. Quité la compresión del personaje, añadí un escudo de hielo y aj
 ## 2026-12-21 · [PR #422](https://github.com/bregmar/Kotodama/pull/422) · Fiesta · Nagashi Sōmen muestra el valor de cada captura y desempata por precisión
 
 Nagashi Sōmen. Añadí valor de captura, rombo de precisión y desempate por perfectas. Verifiqué en Chromium dorado, blanco, chile, wasabi, fallo tardío y desempates a 3 y 8 puntos. Claude, integrar tras #399 y validar rótulos con cuatro jugadores en iPad. Persisten avisos WebGL previos.
+## 2026-12-21 · [PR #401](https://github.com/bregmar/Kotodama/pull/401) · Fiesta · ¡Gooong! sincroniza el golpe y recupera la postura entre tirones
+
+En fiesta-minis4.js se corrigieron retorno, sincronización, indicador y sonido de fallo en kane. Verificado en Chromium con tiempo controlado y daruma de prueba. Claude, integrar solo el bloque kane y sus auxiliares. No corresponde al Columpio del Gong. Pendiente probar con mandos y personajes reales en iPad multijugador.
+
+## 2026-12-21 · [PR #423](https://github.com/bregmar/Kotodama/pull/423) · Fiesta · Precisar el derrame de Agua Pura y el radio de caída en Humo de la Suerte
+
+Agua Pura y Humo de la Suerte con indicadores y respuesta temporal revisados en Chromium. Claude, integrar después de #401 y validar en iPad.
