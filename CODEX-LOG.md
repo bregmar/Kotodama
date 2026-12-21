@@ -670,3 +670,7 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 
 - En `fiesta-fx.js` y `fiesta-cesped.js`, luz y bruma por escenario, textura de hojas en las copas, pétalos locales y ráfagas coordinadas. Desactivar con `localStorage.kFzJardin='0'` y recargar.
 - Renderizados los diez escenarios de prueba en Chromium. Para Claude, integrar después de #491. Quedan medir en iPad físico el coste de los sombreadores y revisar el brillo en exteriores.
+
+## 2026-12-21 · [PR #537](https://github.com/bregmar/Kotodama/pull/537) · Fiesta · Reflejo del cielo, luz bajo el agua y espuma en las orillas
+
+En fiesta-fx.js reutilicé el cielo pintado de cada tablero para sus aguas, corregí el exceso de luminosidad y animé los brillos y la espuma según la profundidad. Tres vistas con el mismo número de llamadas y triángulos. Claude, integrar tras #509, conservar los cambios de flora y medir el coste en iPad. Aún hay flores de tierra visibles bajo el estanque de Kinkaku-ji en esta base.
