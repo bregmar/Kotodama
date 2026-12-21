@@ -95,7 +95,7 @@ const paisKendama = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on())
   const sm = Mt(0xffffff, { map: stoneTex(), roughness: .95 }); for (let k = 0; k < 7; k++) { const s = mesh(new TH.CylinderGeometry(rnd(.45, .6), rnd(.5, .65), .1, 9), sm, rnd(-.3, .3), .04, -4.5 - k * 1.7); s.scale.z = .7; sc.add(s); }
   V.flock({ n: 6, r: 160, h: 36 }); return V; };
 
-MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n: 'Kendama Hop', e: '🪀', d: 'La bola cuelga de la cuerda de tu kendama y se mece. La línea punteada te enseña dónde caería si tocas AHORA: toca cuando su punta llegue a la copa que brilla (se pone verde). Copa grande = 1, copa chica = 2 y la punta = 3. Si fallas, vuelves a la copa grande. 25 segundos.', how: () => '👆 Toca cuando la línea caiga en la copa verde',
+MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n: 'Kendama Hop', e: '🪀', d: 'La bola cuelga de la cuerda de tu kendama y se mece. La línea punteada te enseña dónde caería si tocas AHORA: toca cuando su punta llegue a la copa que brilla (se pone verde). Copa grande = 1, copa chica = 2 y la punta = 3. Si fallas, vuelves a la copa grande. Si empatan en puntos, ganan más series completas y después más copas de la serie en curso. 25 segundos.', how: () => '👆 Toca cuando la línea caiga en la copa verde',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9fe0c9', '#dcf7ee', '#fffbea'); st.setScene(sc); const n = S0.pl.length, W = 3.4, D = 25;
     F.floor(sc, 0x8fbf6a); if (!paisKendama(st, sc, n * W)) H5().templeBack(sc, -7, { pais: true }); // sin conos verdes
     const dotG = new TH.SphereGeometry(.045, 8, 6), endG = new TH.TorusGeometry(.14, .035, 6, 20), wood = Mt(0xd9b77a, { roughness: .55 }), woodD = Mt(0xb98d55, { roughness: .6 });
@@ -130,8 +130,8 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     fit();
     // marcador chico, a los pies (no tapa la bola ni la línea ni al vecino)
     const tg = F.tags(st, P.map(p => p.g), 'sm fz-tfoot fz-kdt'); P.forEach((p, i) => { p.g.userData.tagY = -.02; });
-    const pips = (p) => CUPS.map((c, k) => `<i class="${k < p.lv ? 'ok' : k === p.lv ? 'on' : ''}"></i>`).join('');
-    const show = (i) => { const p = P[i]; tg.set(i, `<b>⭐${p.pts}</b><span>${pips(p)}</span>`); }; P.forEach((p, i) => show(i));
+    const pips = (p) => CUPS.map((c, k) => `<i class="${p.complete || k < p.lv ? 'ok' : k === p.lv ? 'on' : ''}"></i>`).join('');
+    const show = (i) => { const p = P[i]; tg.set(i, `<b>${p.pts}</b><span>${pips(p)}</span><small>Series ${p.series || 0}</small>`); }; P.forEach((p, i) => show(i));
     const piv = V3(0, KY + PIV, ZF);
     // posición/velocidad de la bola colgando (péndulo: θ = A·sin(φ))
     const swingPV = (p, w) => { const th = p.A * Math.sin(p.ph), dth = p.A * Math.cos(p.ph) * w; p.th = th; return [piv.x + Math.sin(th) * L, piv.y - Math.cos(th) * L, Math.cos(th) * L * dth, Math.sin(th) * L * dth]; };
@@ -146,6 +146,8 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
       C.tone(260, 0, .07, 'square', .09, 180); C.tone(1500, 0, .05, 'sine', .05); K.noise && K.noise(0, .04, .12, 2600); C.sfx.coin(c[1]); // ¡kon! madera
       H5().pop(st, p.g.position.clone().add(V3(c[2], KY + 1.25, 0)), '+' + c[1] + (p.lv === 2 ? ' ¡Punta!' : ''), p.lv === 2 ? '#ffd23a' : '#fff');
       st.burst && st.burst(p.g.position.clone().add(V3(c[2], yLand(p), 0)), [X().COLS[i], '#fff', '#ffd23a'], p.lv === 2 ? 26 : 14, { spd: 2 });
+      p.complete = p.lv === 2;
+      if (p.complete) p.series = (p.series || 0) + 1;
       p.pts += c[1]; act(p.mon, 'cheer', .9); p.lv = (p.lv + 1) % 3; show(i); };
     const miss = (i, rim) => { const p = P[i]; if (rim) { C.tone(330, 0, .06, 'square', .06, 200); K.noise && K.noise(0, .03, .08, 1800); } C.sfx.bump(); act(p.mon, 'fall', .7); if (p.lv) { p.lv = 0; show(i); } };
     // cuando la cuerda se tensa en vuelo, la bola vuelve a ser péndulo conservando su movimiento
@@ -162,7 +164,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
             if (Math.abs(dx) <= c[4]) catchIt(i);
             else { p.noCatch = true; const near = [-.45, .45, 0].some(x => Math.abs(p.pos.x - x) < .28); miss(i, near); if (near) { p.vel.y = 2.4; p.vel.x = Math.sign(dx || 1) * 1.6; } } }
           if (p.s === 'fly') { const d = p.pos.distanceTo(piv); if (p.noCatch && d >= L && p.pos.clone().sub(piv).dot(p.vel) > 0) { p.pos.sub(piv).setLength(L).add(piv); toSwing(p); } if (p.pos.y < R) { p.pos.y = R; p.vel.y = Math.abs(p.vel.y) * .3; } } }
-        else if (p.s === 'sit') { p.tm -= dt; if (p.tm <= 0) { p.s = 'fly'; p.noCatch = true; p.vel.set(rnd(-.5, .5), 2.2, 0); C.sfx.hop(); } }
+        else if (p.s === 'sit') { p.tm -= dt; if (p.tm <= 0) { if (p.complete) { p.complete = false; show(i); } p.s = 'fly'; p.noCatch = true; p.vel.set(rnd(-.5, .5), 2.2, 0); C.sfx.hop(); } }
         b.position.copy(p.pos); const sq = p.sq > 0 ? (p.sq -= dt, Math.sin(p.sq / .18 * Math.PI) * .22) : 0; b.scale.set(1 + sq, 1 - sq, 1 + sq); b.rotation.z = -p.pos.x * 1.5;
         // cuerda: del nudo a la bola (floja = un poco más gruesa y caída si la bola está más cerca que L)
         const top = V3(0, p.ken.position.y + PIV, ZF), bp = p.pos, len = top.distanceTo(bp); p.str.position.copy(top).add(bp).multiplyScalar(.5); p.str.scale.y = Math.max(.01, len);
@@ -174,11 +176,11 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     step(0, 0); const pre = setInterval(() => step(0, .016), 16); // ya se mece durante la cuenta regresiva
     const off = C.pads(S0.pl, 'tap', tap); await sleep(60); fit(); await C.countdown(); clearInterval(pre); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); step(t, Math.min(dt, .05)); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.dots.forEach(d => d.visible = false); p.end.visible = false; }); await C.banner('⏱ ¡Tiempo!', 900);
-    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].lv); tg.place();
+    st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.dots.forEach(d => d.visible = false); p.end.visible = false; }); await C.banner('¡Tiempo!', 900);
+    const order = F.rankBy(n, i => P[i].pts * 1000 + (P[i].series || 0) * 3 + P[i].lv); tg.place();
     const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.mon.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // estilo del marcador: puntos + 3 lucecitas (copa grande, chica, punta)
-const css = document.createElement('style'); css.textContent = `.fz-tag.fz-kdt{display:flex;align-items:center;gap:6px;padding:2px 8px;font-size:15px}.fz-tag.fz-kdt span{display:flex;gap:3px}.fz-tag.fz-kdt i{width:8px;height:8px;border-radius:50%;background:#0002;display:block}.fz-tag.fz-kdt i.ok{background:var(--c)}.fz-tag.fz-kdt i.on{background:#3dff6a;box-shadow:0 0 0 2px #1a9a3a}`;
+const css = document.createElement('style'); css.textContent = `.fz-tag.fz-kdt{background:#182443;color:#fff5cd;display:flex;align-items:center;gap:6px;padding:2px 8px;font-size:15px}.fz-tag.fz-kdt span{display:flex;gap:3px}.fz-tag.fz-kdt i{width:8px;height:8px;border-radius:50%;background:#ffffff44;display:block}.fz-tag.fz-kdt i.ok{background:#ffda60;box-shadow:0 0 5px #ffd36e}.fz-tag.fz-kdt i.on{background:#3dff6a;box-shadow:0 0 0 2px #1a9a3a}`;
 document.head.appendChild(css);
 })();

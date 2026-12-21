@@ -221,7 +221,7 @@ const station = (st, sc, ZP, W2) => { const TH = T(), FX2 = G.FZ_FX2, C = X(), x
   const cg = new TH.CylinderGeometry(.34, .34, .1, 32); cg.rotateX(Math.PI / 2); const cm = Mt(0x2a2e34, { metalness: .5, roughness: .3 }), cf = new TH.MeshStandardMaterial({ map: ck, roughness: .3, emissive: 0xffffff, emissiveMap: ck, emissiveIntensity: .2 });
   const clock = new TH.Mesh(cg, [cm, cf, cf]); clock.position.set(4.6, 3.25, ZP + .6); sc.add(clock); };
 
-MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conductor del tren bala. MANTÉN tu botón para frenar y SUÉLTALO para seguir rodando. Deja la punta en la zona DORADA de tu vía. ¡Ojo con el reloj! 3 trenes: con guía, con lluvia y Súper Express.', how: () => '✋ Mantén = frenar · suelta = rodar',
+MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conductor del tren bala. MANTÉN tu botón para frenar y SUÉLTALO para seguir rodando. Deja la punta en la zona DORADA de tu vía. ¡Ojo con el reloj! 3 trenes: con guía, con lluvia y Súper Express.', how: () => 'Mantén = frenar · suelta = rodar',
   noDress: true,
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc);
     const n = S0.pl.length, LZ = 3.4, X0 = -150, W2 = (n * LZ) / 2, ZP = -W2 - 1.6; // ZP: andén detrás de la última vía
@@ -267,7 +267,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
       const gp = new TH.Mesh(new TH.ConeGeometry(.55, 1.1, 14), gm); gp.rotation.z = Math.PI; gp.position.y = 2.3; gd.add(gp); gd.add(mesh(new TH.CylinderGeometry(.07, .07, 1.8, 6), gm, 0, .9, 0)); gd.add(mesh(new TH.SphereGeometry(.4, 12, 8), gm, 0, 3.1, 0)); gd.position.z = z; gd.visible = false; sc.add(gd);
       const mon = await C.makeMon(S0.pl[i].c, .9); mon.position.set(-4.4, 1.78, 0); mon.rotation.y = Math.PI / 2; tr.add(mon); tr.userData.tagY = 2.9;
       P.push({ tr, mon, z, zn, gd, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), hold: false }); }
-    const tg = F.tags(st, P.map(p => p.tr), 'sm');
+    const tg = F.tags(st, P.map(p => p.tr), 'sm fz-fair');
     // cámara que SIEMPRE encuadra a todos los trenes y la meta (x = 0)
     const up = V3(0, 1, 0), dirL = V3(-.62, .6, .9).normalize(), dirP = V3(-1, 1.25, .3).normalize();
     const fit = (xs) => { const lo = Math.min(...xs), hi = Math.max(...xs), c = V3((lo + hi) / 2, .8, -.5), dir = st.portrait ? dirP : dirL, f = dir.clone().negate(), r = f.clone().cross(up).normalize(), u = r.clone().cross(f), tv = Math.tan(st.cam.fov * Math.PI / 360), ta = tv * st.cam.aspect;
@@ -278,37 +278,64 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
     P.forEach(p => { p.x = X0; });
     // presentación: primero la META de cerca, luego el tren lejos
     fit([-6, 6]); st.camP.copy(st.camT); tg.place();
-    const off = H5().holdPads(S0.pl, (i, d) => { const p = P[i]; p.hold = d; if (d && st._fzGo && !p.stop) C.tone(900, 0, .35, 'sawtooth', .015, 320); }, '✋ FRENA');
+    let practice = false;
+    const off = H5().holdPads(S0.pl, (i, d) => { const p = P[i];
+      if (practice) { if (d) p.trial = true; return; }
+      p.hold = d; if (d && st._fzGo && !p.stop) C.tone(900, 0, .35, 'sawtooth', .015, 320); }, 'FRENA');
     const intro = () => fit([-7, 7]); st.upd.push(intro); // la cámara se queda mirando la META mientras se explica
-    await C.banner('🎯 <b>Deja la punta en la zona dorada</b><small>✋ Mantén = frenar · suelta = seguir rodando</small>', 2800); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(intro));
-    const ROUNDS = [{ t: 'Tren 1 · con guía 👀', s: 'La marca de tu color dice dónde paras si frenas ya', v: 30, A: 15, guide: true },
-      { t: 'Tren 2 · ¡Lluvia! 🌧️', s: 'Los frenos resbalan: frena antes', v: 30, A: 10.5, rain: true },
-      { t: 'Tren 3 · ¡Súper Express! ⚡', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true }];
+    await C.banner('<b>Deja la punta en la zona dorada</b><small>Mantén = frenar · suelta = seguir rodando</small>', 2800); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(intro));
+    const ROUNDS = [{ t: 'Tren 1 · con guía', s: 'La marca de tu color dice dónde paras si frenas ya', v: 30, A: 15, guide: true },
+      { t: 'Tren 2 · ¡Lluvia!', s: 'Los frenos resbalan: frena antes', v: 30, A: 10.5, rain: true },
+      { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true }];
     const pop = (p, txt, c) => H5().pop(st, V3(p.x, 3.2, p.z), txt, c);
     for (let r = 0; r < 3; r++) { const R = ROUNDS[r], v0 = R.v + rnd(-2, 2), A = R.A, CO = .8; // CO: roce al rodar sin frenar
       const sd = v0 * v0 / (2 * A); near = Math.max(40, sd + 18); const TL = (-X0 - sd) / v0 + v0 / A + 2.4; // tiempo justo + margen
       P.forEach((p, i) => { Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, hold: false, brk: false });
-        const e = rnd(-1, 1) * G.FZ_K(p.cpu, 'b', R.rain ? 2.2 : 1.5); p.cpuAim = e; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, `⭐ ${p.pts}`); });
+        const e = rnd(-1, 1) * G.FZ_K(p.cpu, 'b', R.rain ? 2.2 : 1.5); p.cpuAim = e; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, `${p.pts} pts`); });
       rain.visible = !!R.rain; if (R.rain) rainAt(-40);
+      // Prueba de frenado sin puntos. Los dos topes salen de la misma velocidad del tren.
+      if (R.rain) {
+        const dry = v0 * v0 / (2 * ROUNDS[0].A);
+        P.forEach(p => { p.trial = false; p.x = -sd; p.tr.position.x = p.x; });
+        frame(); st.camP.copy(st.camT); tg.place();
+        await C.banner('Prueba sin puntos<small>Pulsa FRENA para comparar suelo seco y lluvia</small>', 1600);
+        practice = true;
+        await F.runLoop(st, (t, dt) => {
+          rainStep(dt, st.camAt.x);
+          P.forEach((p, i) => {
+            if (p.cpu || t >= 1.4) p.trial = true;
+            p.gd.visible = p.trial; p.gd.position.x = p.x + dry;
+            if (!p.preview && p.trial) {
+              p.preview = true;
+              tg.set(i, `Seco <b>${Math.round(dry)} m</b> · Lluvia <b>${Math.round(sd)} m</b>`);
+            }
+          });
+          tg.place(); return t >= 3;
+        });
+        practice = false;
+        P.forEach((p, i) => { p.x = X0; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, p.pts + ' pts'); });
+      }
       frame(); st.camP.copy(st.camT); tg.place(); await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);
-      await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); // ritmo: 3-2-1 completo solo en el primer tren st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
+      await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); // ritmo: 3-2-1 completo solo en el primer tren
+      st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
       const ck = F.clock(Math.ceil(TL)); let late = false;
       await F.runLoop(st, (t, dt) => { ck.set(t * Math.ceil(TL) / TL); if (!late && t >= TL) { late = true; P.forEach(p => { if (!p.stop) { p.emer = true; pop(p, '¡EMERGENCIA!', '#ff8a8a'); C.tone(240, 0, .6, 'sawtooth', .04, 120); } }); }
         P.forEach((p, i) => { if (p.stop) return; const pred = p.x + p.v * p.v / (2 * A);
           if (p.cpu || G._shkAuto) { const lag = p.cpu === 1 ? .25 : 0; if (pred + lag >= p.cpuAim) p.hold = true; else if (pred < p.cpuAim - .15) p.hold = false; }
-          const brk = p.emer || p.hold; const dec = p.emer ? A * 2.2 : brk ? A : CO; p.v = Math.max(0, p.v - dec * dt); p.x += p.v * dt; p.brk = brk;
+          const brk = p.emer || p.hold; const dec = p.emer ? A * 2.2 : brk ? A : CO; const travel = Math.min(dt, p.v / dec);
+          p.x += (p.v - dec * travel * .5) * travel; p.v = Math.max(0, p.v - dec * dt); p.brk = brk;
           if (p.v <= 0 || p.x > 30) { p.stop = true; p.v = 0; p.brk = false; }
           p.tr.position.x = p.x; p.gd.visible = !!R.guide && !p.stop && p.x > -90; p.gd.position.x = Math.min(30, pred);
           if (brk && p.v > 1.5) { p.sp -= dt; if (p.sp <= 0) { p.sp = .07; st.burst(V3(p.x - 1.8, RT, p.z + (Math.random() < .5 ? -.55 : .55)), ['#ffd27a', '#ff9a3a', '#fff'], 3, { spd: 2.2, size: .18, life: 300 }); }
             p.scr -= dt; if (p.scr <= 0 && !p.cpu) { p.scr = .22; C.tone(1300 + Math.random() * 300, 0, .2, 'square', .006, 1100); } }
-          tg.set(i, p.stop ? `⭐ ${p.pts}` : `${brk ? '🔴' : '🟢'} ${Math.round(p.v * 8)} km/h${p.x < -near ? ` · 🏁 ${Math.round(-p.x)} m` : ''}`); });
+          tg.set(i, p.stop ? `${p.pts} pts` : `${brk ? 'Freno' : 'Libre'} ${Math.round(p.v * 8)} km/h${p.x < -near ? ` · ${Math.round(-p.x)} m` : ''}`); });
         if (R.rain) rainStep(dt, st.camAt.x);
         frame(); st.camP.lerp(st.camT, 1 - Math.exp(-dt * 6)); tg.place(); return P.every(p => p.stop); });
       st._fzGo = false; ck.rm(); P.forEach(p => { p.gd.visible = false; p.hold = false; }); await sleep(450);
       let anyP = false;
       for (const [i, p] of P.entries()) { const d = p.x, ad = Math.abs(d); let s = ad < .4 ? 5 : ad < 1.2 ? 3 : ad < 2.5 ? 1 : 0; if (R.x2) s *= 2; p.pts += s; p.err += ad; if (G._shkAuto) console.log('SHK', r, i, d.toFixed(2), s, p.emer ? 'EMER' : '');
         const txt = ad < .4 ? '¡PERFECTO!' : ad < 1.2 ? '¡Bien!' : ad < 2.5 ? 'Cerca' : d > 0 ? '¡Te pasaste!' : '¡Muy corto!';
-        pop(p, `${txt} +${s}⭐`, ad < .4 ? '#ffd23a' : ad < 1.2 ? '#7cf29a' : ad < 2.5 ? '#9fd0ff' : '#ff8a8a'); tg.set(i, `⭐ ${p.pts}`);
+        pop(p, `${txt} +${s}`, ad < .4 ? '#ffd23a' : ad < 1.2 ? '#7cf29a' : ad < 2.5 ? '#9fd0ff' : '#ff8a8a'); tg.set(i, `${p.pts} pts`);
         if (ad < .4) { anyP = true; C.sfx.coin(3); act(p.mon, 'cheer', 1.4); st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', X().COLS[i]], 26, { spd: 3.5 }); p.zn.gold.material.color.set(0xffffff); setTimeout(() => p.zn.gold.material.color.set(0xffd23a), 400); }
         else if (ad < 1.2) { C.sfx.coin(1); act(p.mon, 'cheer', 1); } }
       if (anyP) hop(); tg.place(); await sleep(2000); }

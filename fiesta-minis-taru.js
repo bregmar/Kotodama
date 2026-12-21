@@ -1,6 +1,6 @@
 // Kotodama: «Salta los Barriles» rehecho (pedido de Mario, 2026-12-17). Reemplaza a MINI.taru de fiesta-minis7.js.
 // Ruedan barriles de sake de templo (komodaru / kazaridaru: envoltura de paja, etiqueta pintada y cuerdas) por la ladera
-// de terrazas de piedra. Vista de lado: cada quien mira hacia los barriles que vienen. Si uno te pega, tropiezas un
+// de terrazas de piedra. Vista de lado: cada quien mira hacia los barriles que vienen. En empate, cuenta alcanzar el punto más alto justo sobre el centro. Si uno te pega, tropiezas un
 // momento y sigues jugando. Punto por barril saltado (+2 si es perfecto). Diseño original.
 (function () {
 const G = K.games = K.games || {}, MINI = G.FZ_MINI = G.FZ_MINI || {};
@@ -110,7 +110,7 @@ const wallGeo = (TH, pts, yBot, z, u = .45) => { const P = [], U = [], I = []; p
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
 
 MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
-  d: 'Por las terrazas del templo bajan rodando barriles de sake. Toca para saltar justo cuando llegan: +1 por barril saltado y +2 si es un salto perfecto (bien alto encima del barril). Si uno te pega, tropiezas un momento y sigues. Gana quien sume más. 30 segundos.',
+  d: 'Por las terrazas del templo bajan rodando barriles de sake. Toca para saltar justo cuando llegan: +1 por barril saltado y +2 si es un salto perfecto (bien alto encima del barril). En empate, cuenta alcanzar el punto más alto justo sobre el centro. Si uno te pega, tropiezas un momento y sigues. Gana quien sume más. 30 segundos.',
   how: () => '👆 Toca para saltar',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d8f0ff', '#fff6e2'); st.setScene(sc);
     const n = S0.pl.length, D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
@@ -156,7 +156,9 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       const bb = new TH.Box3().setFromObject(mon), hh = Math.max(1, bb.max.y - bb.min.y); mon.userData.tagY = hh + .55;
       const stars = new TH.Group(); for (let k = 0; k < 3; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd84a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.32); stars.add(s); const c = mesh(new TH.IcosahedronGeometry(.07, 0), Mt(0xffd84a, { emissive: 0xffb000, emissiveIntensity: .8 })); s.userData.c = c; stars.add(c); }
       stars.visible = false; sc.add(stars);
-      const c = cpu(S0, i); P.push({ mon, hh, stars, y: 0, vy: 0, pts: 0, hits: 0, combo: 0, best: 0, stun: 0, inv: 0, cpu: c, skill: c ? G.FZ_K(c, 'g', rnd(.74, .86)) : 0, plan: null }); }
+      const shade = mesh(new TH.CircleGeometry(.43, 20), new TH.MeshBasicMaterial({ color: 0x211932, transparent: true, opacity: .36, depthWrite: false }), PX, yL(i) + .018, zL(i));
+      shade.rotation.x = -Math.PI / 2; sc.add(shade);
+      const c = cpu(S0, i); P.push({ mon, hh, stars, shade, centers: 0, y: 0, vy: 0, pts: 0, hits: 0, combo: 0, best: 0, stun: 0, inv: 0, cpu: c, skill: c ? G.FZ_K(c, 'g', rnd(.74, .86)) : 0, plan: null }); }
     // cámara: de frente, un poco alta; cabe a lo ancho y a lo alto según el aparato
     // cámara: de frente, un poco alta; cabe a lo ancho y a lo alto; el carril de abajo queda arriba de los botones
     const top = yL(n - 1) + 1.9 + dep, dd = Math.max(halfW / (tf * asp), top / 1.4 / tf, 7.5), Hh = 2 * dd * tf;
@@ -165,7 +167,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
     // marcador al lado de cada quien, en su propio carril (a media altura, entre el personaje y su banderín):
     // sobre la cabeza caía en el carril de arriba y tapaba al otro jugador (pedido de Mario)
     const anc = P.map((p, i) => { const a = new TH.Object3D(); a.position.set(PX + (tall ? 1.15 : 1.25), yL(i) + Math.min(.62, p.hh * .5), zL(i)); a.userData.tagY = .001; sc.add(a); return a; });
-    const tg = F.tags(st, anc, 'fz-tmid'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
+    const tg = F.tags(st, anc, 'fz-tmid fz-fair'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
     // ritmo de barriles: igual para todos (misma secuencia en cada carril)
     const plan = []; { let t = .6; while (t < D - 1.2) { const s = 6.2 + t * .13, big = t > 6 && Math.random() < .22, dbl = t > 9 && !big && Math.random() < .28; plan.push({ t, s, big, li: Math.floor(Math.random() * LABELS.length) }); if (dbl) plan.push({ t: t + rnd(.95, 1.1), s, big: false, li: Math.floor(Math.random() * LABELS.length) }); t += (dbl ? 1.25 : 0) + rnd(1.05, 1.9) * (1 - t / 75); } }
     plan.sort((a, b) => a.t - b.t);
@@ -185,18 +187,26 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
         // compu: salta cuando faltan cpuAt segundos para que llegue
         if (p.cpu && o.cpuAt != null && !o.cpuDone && (PX - o.x - o.rr) / o.s <= o.cpuAt) { o.cpuDone = true; if (o.cpuAt > .03 || Math.random() < .5) jump(o.i); }
         const dx = Math.abs(o.x - PX);
+        if (o.x >= PX && o.x - o.s * dt < PX) {
+          // Velocidad vertical interpolada en el instante en que el eje pasa bajo los pies.
+          const at = Math.max(0, dt - (o.x - PX) / o.s);
+          o.center = p.y > .3 && Math.abs(p.vy - 16 * at) <= 1.28;
+        }
         if (!o.hit && !o.scored && dx < o.rr + .22 && p.inv <= 0 && p.y < o.rr * 1.55) { // ¡golpe! tropieza y sigue
           o.hit = true; p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
           st.burst(p.mon.position.clone().setY(yL(o.i) + .9), ['#e4d29c', '#c49a52', '#fff'], 16, { spd: 3 }); p.stars.visible = true; tg.set(o.i, tagOf(p)); }
-        if (!o.hit && !o.scored && o.x > PX + o.rr + .1) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); p.pts += perf ? 2 : 1; p.combo++; p.best = Math.max(p.best, p.combo); C.tone(perf ? 880 : 660, 0, .08, 'sine', .04); if (perf) { C.tone(1320, .07, .1, 'sine', .04); st.burst(p.mon.position.clone().setY(yL(o.i) + p.y + 1.2), ['#ffd23a', '#fff'], 10, { spd: 2.2 }); } tg.set(o.i, tagOf(p)); } }
+        if (!o.hit && !o.scored && o.x > PX + o.rr + .1) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); p.pts += perf ? 2 : 1;
+            if (o.center) { p.centers++; C.tone(1648, .14, .1, 'sine', .045); }
+            p.combo++; p.best = Math.max(p.best, p.combo); C.tone(perf ? 880 : 660, 0, .08, 'sine', .04); if (perf) { C.tone(1320, .07, .1, 'sine', .04); st.burst(p.mon.position.clone().setY(yL(o.i) + p.y + 1.2), ['#ffd23a', '#fff'], 10, { spd: 2.2 }); } tg.set(o.i, tagOf(p)); } }
         if (dx < o.rr + .3) o.pk = Math.max(o.pk || 0, p.y);
         if (o.x > XR + 1) { o.done = true; sc.remove(o.b); } });
       P.forEach((p, i) => { p.stun -= dt; p.inv -= dt; p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.y = yL(i) + p.y;
+        p.shade.scale.setScalar(1 - p.y * .22); p.shade.material.opacity = .36 - p.y * .13;
         p.mon.visible = p.inv > 0 && p.stun <= 0 ? Math.floor(t * 14) % 2 === 0 : true;
         if (p.stun > 0) { p.stars.visible = true; p.stars.position.set(PX, yL(i) + p.hh + .15, zL(i)); p.stars.children.forEach((s, k) => { if (!s.isSprite) return; const a = t * 7 + k * TAU / 3; s.position.set(Math.cos(a) * .38, Math.sin(a * 2) * .05, Math.sin(a) * .38); s.userData.c.position.copy(s.position); s.userData.c.rotation.set(t * 5, t * 4, 0); }); }
         else p.stars.visible = false; });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); bars.forEach(o => sc.remove(o.b)); P.forEach(p => { p.stars.visible = false; p.mon.visible = true; }); await C.banner('¡Se acabaron los barriles!', 1000);
-    const order = F.rankBy(n, i => P[i].pts * 1000 - P[i].hits * 10 + P[i].best); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b>`)); tg.place();
+    const order = F.rankBy(n, i => P[i].pts * 10000 + P[i].centers * 100 + P[i].best); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b> · centros ${p.centers}`)); tg.place();
     const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.mon.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 })();
