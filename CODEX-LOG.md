@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #587](https://github.com/bregmar/Kotodama/pull/587) · RPG · Hoshimura entre arces centenarios, azules de río y luz de faroles
+
+- Redibujé en `rpg-mapa-pueblos.js` los árboles viejos, arbustos, camino, arrozales y río de Hoshimura. Añadí sombras de copa, luz de la fragua y faroles que aprovechan colisiones existentes.
+- Revisado en Chromium en tres tamaños con ocho giros y capturas comparadas. Se mantienen los 152 objetos, las máscaras de agua y de colisión, los personajes y las interacciones de v409.
+- Pendiente para Claude — conservar los ajustes de casas y aldeanos de sus PR, y comprobar luz y fluidez en iPad físico. Sin cambio de versión.
