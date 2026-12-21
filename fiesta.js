@@ -2252,8 +2252,67 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
     const arch = new TH.Group(); [-1, 1].forEach(sx => { const c = new TH.Mesh(new TH.CylinderGeometry(.25, .25, 5, 12), new TH.MeshStandardMaterial({ color: 0xff4d6d })); c.position.set(sx * (n * LW / 2 + .6), 2.5, -L); arch.add(c); }); const ab = new TH.Mesh(new TH.BoxGeometry(n * LW + 1.8, .9, .4), new TH.MeshStandardMaterial({ map: canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#ffc21a'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a3b00'; g.font = 'bold 44px system-ui'; g.textAlign = 'center'; g.fillText('META', w / 2, 48); }) })); ab.position.set(0, 5, -L); arch.add(ab); sc.add(arch);
     // rampas y charcos de lodo (iguales para todos)
     const ramps = [35, 72, 108], muds = [52, 90, 125];
-    ramps.forEach(z => { for (let i = 0; i < n; i++) { const r = new TH.Mesh(new TH.BoxGeometry(LW * .8, .6, 2.4), new TH.MeshStandardMaterial({ color: 0xffa21a, roughness: .5 })); r.position.set(laneX(i), .1, -z); r.rotation.x = .22; r.castShadow = r.receiveShadow = true; sc.add(r); } });
-    muds.forEach(z => { for (let i = 0; i < n; i++) { const m = new TH.Mesh(new TH.CircleGeometry(.9, 20), new TH.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 })); m.rotation.x = -Math.PI / 2; m.scale.x = 1.2; m.position.set(laneX(i), .015, -z); sc.add(m); } });
+    // Señales al nivel del asfalto, sin tapar los pilotos. Una sola tanda por material.
+    const serie = (geo, mat, posiciones, configurar) => {
+      const m = new TH.InstancedMesh(geo, mat, posiciones.length * n);
+      const o = new TH.Object3D();
+      posiciones.forEach((z, j) => {
+        for (let i = 0; i < n; i++) {
+          configurar(o, i); o.position.x = laneX(i); o.position.z = -z;
+          o.updateMatrix(); m.setMatrixAt(j * n + i, o.matrix);
+        }
+      });
+      sc.add(m);
+      if (sc.userData.kUp) sc.userData.kUp.add(m);
+      return m;
+    };
+    const salida = canvasTex(256, 256, c => {
+      c.strokeStyle = '#fff9db'; c.lineWidth = 9;
+      for (const x of [12, 244]) {
+        c.beginPath(); c.moveTo(x, 212); c.lineTo(x, 126); c.lineTo(x === 12 ? 58 : 198, 126); c.stroke();
+      }
+      c.fillStyle = '#fff8d2'; c.fillRect(6, 224, 244, 11);
+      c.fillStyle = '#72ffcf'; c.beginPath();
+      c.moveTo(128, 6); c.lineTo(205, 48); c.lineTo(128, 29); c.lineTo(51, 48); c.fill();
+    });
+    serie(new TH.PlaneGeometry(2.34, 7.9), new TH.MeshBasicMaterial({ map: salida, alphaTest: .5 }), [1.3],
+      o => { o.rotation.x = -Math.PI / 2; o.position.y = .015; });
+    const salto = canvasTex(256, 256, c => {
+      c.fillStyle = '#542052'; c.fillRect(0, 0, 256, 256);
+      const grad = c.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#ffbc30'); grad.addColorStop(1, '#ed451c');
+      c.fillStyle = grad; c.fillRect(8, 6, 240, 244);
+      for (const y of [18, 115]) {
+        c.fillStyle = '#fffad2'; c.beginPath();
+        c.moveTo(32, y + 57); c.lineTo(128, y); c.lineTo(224, y + 57);
+        c.lineTo(224, y + 97); c.lineTo(128, y + 42); c.lineTo(32, y + 97);
+        c.closePath(); c.fill();
+      }
+      c.fillStyle = '#ffe584'; c.fillRect(12, 230, 232, 12);
+    });
+    const rampas = serie(new TH.BoxGeometry(LW * .8, .6, 2.4), new TH.MeshStandardMaterial({ map: salto, roughness: .6 }), ramps,
+      o => { o.rotation.x = .22; o.position.y = .1; });
+    rampas.castShadow = rampas.receiveShadow = true;
+    const barro = canvasTex(256, 256, c => {
+      const poza = (r, dy, color) => {
+        c.fillStyle = color; c.beginPath();
+        for (let i = 0; i < 80; i++) {
+          const a = i * Math.PI / 40, b = r * (1 + .065 * Math.cos(a * 5) + .04 * Math.sin(a * 9));
+          c.lineTo(128 + b * Math.cos(a), 126 + dy + b * .92 * Math.sin(a));
+        }
+        c.closePath(); c.fill();
+      };
+      poza(106, 8, '#311c35'); poza(104, 0, '#ecab53'); poza(97, 1, '#8d472a');
+      poza(87, -3, '#542736'); poza(83, 4, '#a85932'); poza(62, 6, '#733b31');
+      for (const [x, y, r] of [[78,78,15],[108,68,8],[171,149,17],[188,119,5],[45,190,9],[199,41,8]]) {
+        c.fillStyle = '#733829'; c.beginPath(); c.arc(x,y,r,0,2*Math.PI); c.fill();
+        c.strokeStyle = '#ffe0a2'; c.lineWidth = 4; c.beginPath(); c.arc(x,y,r*.7,3.4,5.1); c.stroke();
+      }
+    });
+    serie(new TH.PlaneGeometry(2.45, 2.22), new TH.MeshBasicMaterial({ map: barro, alphaTest: .45 }), muds,
+      o => { o.rotation.x = -Math.PI / 2; o.position.y = .02; });
+    serie(new TH.SphereGeometry(.37, 12, 6), new TH.MeshStandardMaterial({ color: 0x935232, roughness: .27 }), muds,
+      o => { o.scale.set(1.35, .24, .89); o.position.y = .018; });
     for (let k = 0; k < 60; k++) { const side = k % 2 ? 1 : -1, z = -rnd(-10, L + 20), x = side * (n * LW / 2 + rnd(3, 25)); const g = new TH.Group(); const tr = new TH.Mesh(new TH.CylinderGeometry(.2, .3, 1.6, 8), new TH.MeshStandardMaterial({ color: 0x8a5a2b })); tr.position.y = .8; g.add(tr); const lf = new TH.Mesh(new TH.ConeGeometry(1.2, 2.6, 8), new TH.MeshStandardMaterial({ color: [0x2e9a5a, 0x3fae4a, 0x58c35a][k % 3], flatShading: true })); lf.position.y = 2.6; g.add(lf); g.traverse(o => o.castShadow = true); g.position.set(x, 0, z); sc.add(g); }
     const faroles = new TH.InstancedMesh(new TH.SphereGeometry(.45, 12, 10), new TH.MeshStandardMaterial({
       map: canvasTex(128, 128, (g, w, h) => {
@@ -2280,6 +2339,20 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
     if (sc.userData.kUp) for (const m of [rayas, faroles, postes]) sc.userData.kUp.add(m);
     const faro = new TH.SphereGeometry(.155, 12, 8), aro = new TH.MeshStandardMaterial({ color: 0x362c46 });
     const luz = new TH.MeshBasicMaterial({ color: 0xfff4c3 });
+    // Encajar los extremos del pelotón. El margen vertical reserva sitio para los
+    // botones y el horizontal incluye ruedas y saltos al girar el dispositivo.
+    let centro = 0, largo = 0;
+    const seguir = (cola, punta, dt) => {
+      const paso = 1 - Math.exp(-dt * 8);
+      centro += (cola + (punta - cola) * .25 - centro) * paso;
+      largo += (punta - cola - largo) * paso;
+      const campo = Math.tan(st.cam.fov * Math.PI / 360) * st.cam.aspect;
+      const d = Math.max(11.8 + largo * .56, 9.3 + largo * .72, 3.6 + n * LW / (1.78 * campo) + largo * .22);
+      st.camAt.set(0, 1.35, -centro - .8);
+      st.camT.set(0, 1.35 + d * .5, st.camAt.z + d * Math.sqrt(.75));
+      st.camP.copy(st.camT);
+    };
+    seguir(0, 0, 0);
     const P = [];
     for (let i = 0; i < n; i++) { const g = new TH.Group(); const body = new TH.Mesh(new TH.BoxGeometry(1.5, .5, 2.2), new TH.MeshStandardMaterial({ color: COLS[i], roughness: .3, metalness: .2 })); body.position.y = .55; body.castShadow = true; g.add(body);
       const nose = new TH.Mesh(new TH.SphereGeometry(.55, 16, 12), body.material); nose.scale.set(1.3, .6, .9); nose.position.set(0, .55, -1.05); g.add(nose);
@@ -2332,7 +2405,7 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
       st.camT.copy(st.camP);
     };
     const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
-    st.look(new TH.Vector3(0, 0, -4), 10, 6);
+    seguir(0, 0, 0);
     let t = 0, end = false, activo = false;
     const off = pads(S0.pl, 'tap', tap); await countdown(); activo = true; const order = [];
     const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < 1.15) mostrarFoto(dt); return; }
@@ -2350,7 +2423,9 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
         cinta.push({ t, z: P.map(p => p.z) });
         while (cinta.length > 2 && cinta[1].t < t - .55) cinta.shift();
       }
-      const lead = Math.max(...P.map(p => p.z)); st.look(new TH.Vector3(0, 0, -Math.min(L, lead) - 3), 9, 5.5);
+      let cola = Infinity, punta = 0;
+      for (const p of P) { cola = Math.min(cola, p.z); punta = Math.max(punta, p.z); }
+      seguir(cola, punta, dt);
       if (order.length === n || t > 45) {
         end = true;
         const lista = resultado(), ganador = lista[0], fin = P[ganador].done;
