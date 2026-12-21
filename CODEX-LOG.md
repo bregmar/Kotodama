@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #351](https://github.com/bregmar/Kotodama/pull/351) · RPG · Respetar los giros rápidos de L1 y R1 y estabilizar la cámara
+
+En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de sentido y la dependencia del seguimiento de cámara respecto a los FPS. Probé 84 combinaciones con mando simulado en Hoshimura, Gion y Asakusa entre 20 y 120 Hz, incluido R2. Claude, integrar conservando el registro paralelo y validar la respuesta y el encuadre en iPad con mando físico.
