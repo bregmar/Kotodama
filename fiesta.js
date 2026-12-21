@@ -1149,7 +1149,7 @@ const frontFace = (die) => { const v = S.st.cam.position.clone().sub(die.positio
 const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.copy(die.position); d.lookAt(S.st.cam.position); const [x, y, z, a] = DIE_Q[n]; return d.quaternion.clone().multiply(new TH.Quaternion().setFromAxisAngle(new TH.Vector3(x, y, z), a)); };
 // Una trayectoria para el objetivo y el ojo. Interpolar la distancia y el
 // ángulo evita atravesar al personaje al venir de la cara opuesta del mapa.
-const enlaceCamara = (st, ms, acompana) => {
+const enlaceCamara = (st, ms, acompana, arco = 0) => {
   const destino = st._last, fin = st.camAt.clone(), inicio = (st._la || st.camAt).clone();
   const ojo = st.camP.clone().sub(inicio), nuevo = st.camT.clone().sub(fin);
   ojo.y += st._lift || 0;
@@ -1160,7 +1160,7 @@ const enlaceCamara = (st, ms, acompana) => {
     if (st._last !== destino || st.dead) return;
     const angulo = a + giro * k, r = r0 + (r1 - r0) * k;
     st.camAt.lerpVectors(inicio, fin, k);
-    st.camT.set(Math.sin(angulo) * r, ojo.y + (nuevo.y - ojo.y) * k, Math.cos(angulo) * r).add(st.camAt);
+    st.camT.set(Math.sin(angulo) * r, ojo.y + (nuevo.y - ojo.y) * k + arco * 4 * k * (1 - k), Math.cos(angulo) * r).add(st.camAt);
     st.camP.copy(st.camT);
     if (st._la) st._la.copy(st.camAt);
     st._lift = 0;
@@ -1169,6 +1169,37 @@ const enlaceCamara = (st, ms, acompana) => {
   if (calmMini() || localStorage.kFzCam === '0') { cuadro(1); return Promise.resolve(); }
   cuadro(0);
   return st.tween(ms, cuadro, miniEase);
+};
+// Durante el saludo compartimos el encuadre con quien responde. Al aterrizar
+// queda aire sobre la cabeza para la moneda antes de que llegue al marcador.
+const planoFicha = (i, vecino, premio = false) => {
+  const st = S.st, o = S.pl[i].obj, orb = st.orb;
+  const manual = orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1);
+  if (!st.orbOn || manual || calmMini() || localStorage.kFzCam === '0' || st.s !== S.board) {
+    if (!premio) focus(i);
+    return;
+  }
+  const alto = o.userData.h || 1.5, centro = o.position.clone();
+  const recorrido = centro.distanceTo(st._la || st.camAt);
+  if (vecino) {
+    const d = centro.distanceTo(vecino.position);
+    centro.lerp(vecino.position, Math.min(.34, .66 / d));
+  }
+  centro.y = o.position.y + alto * (premio ? 1.21 : .64);
+  // El campo vertical cambia entre tableta y teléfono. Reservar espacio
+  // para los dos rostros en vertical y conservar la comprobación de laderas.
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  const ancho = vecino ? centro.distanceTo(vecino.position) + .55 : 1.18;
+  const fondo = Math.max((premio ? 2.65 : 2.37) / tan, ancho / (tan * st.cam.aspect * .91));
+  const lado = premio ? 1.35 : vecino ? Math.sign(vecino.position.x - o.position.x) * .64 : -.8;
+  st.look(centro, fondo / (st.portrait ? 1.3 : 1), (premio ? 3.25 : 1.74) / (st.portrait ? 1.25 : 1), lado, true);
+  const inicio = o.rotation.y;
+  const frente = angTo(inicio, Math.atan2(st.camT.x - o.position.x, st.camT.z - o.position.z));
+  const ms = premio ? 740 : 760 + Math.min(300, recorrido * 11);
+  const arco = Math.min(9, Math.max(0, recorrido - 5) * .29);
+  enlaceCamara(st, ms, k => {
+    if (!vecino) o.rotation.y = inicio + (frente - inicio) * k;
+  }, arco);
 };
 const separacionDado = 1.78;
 const planoDado = (i, nd, lento) => {
@@ -1971,19 +2002,22 @@ const saludoVecino = i => {
     if (t === 1 || S !== partida || S.cur !== i || jugador.parent !== st.s || vecino.parent !== st.s) return termina();
     anima(t); responde(t);
   });
-  return termina;
+  return { termina, vecino };
 };
 const turnOf = async (i) => {
-  S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
+  S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
-  const finSaludo = saludoVecino(i);
-  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb'); } finally { if (finSaludo) finSaludo(); }
+  const saludo = saludoVecino(i);
+  planoFicha(i, saludo?.vecino);
+  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb turno'); } finally { saludo?.termina(); }
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
   if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
-  const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
+  const t = S.forceTile || S.nodes[p.pos].k;
+  if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
+  await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
