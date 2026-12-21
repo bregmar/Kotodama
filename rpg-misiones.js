@@ -244,10 +244,10 @@
     // al jugador a la ciudad cuando el secreto está detrás o dentro.
     const pos = p.m ? dungeons().find(d => d.id === p.m) : K.rpgMapa?.pistaSecreta?.(p.scene, p.sec);
     const [x, y] = mundo(p.p);
-    return { id: q.id, name: q.t, step: p.texto, place: pos ? null : p.p,
+    return { id: q.id, name: q.t, step: p.texto, place: pos ? null : p.p, kind: p.k, secret: p.sec, dungeon: p.m,
       scene: pos ? p.scene || 'mundo' : null, x: pos ? pos.x : x, y: pos ? pos.y : y };
   };
-  const track = () => { const s = S(); const q = s.track && qById(s.track); if (!q || !cur(q)) return null; if (q.ruta) return pistaRuta(s, q); const p = cur(q), pl = stepPlace(q); let xy = mundo(pl); if (p.k === 'mazmorra') { const d = dungeons().find(d => d.id === p.m); if (d) xy = [d.x, d.y]; } return { id: q.id, name: q.t, step: stepTxt(p, q), place: pl, x: xy[0], y: xy[1], who: p.a || null }; };
+  const track = () => { const s = S(); const q = s.track && qById(s.track); if (!q || !cur(q)) return null; if (q.ruta) return pistaRuta(s, q); const p = cur(q), pl = stepPlace(q); let xy = mundo(pl); if (p.k === 'mazmorra') { const d = dungeons().find(d => d.id === p.m); if (d) xy = [d.x, d.y]; } return { id: q.id, name: q.t, step: stepTxt(p, q), place: pl, x: xy[0], y: xy[1], who: p.a || null, kind: p.k, it: p.it, dungeon: p.m, foe: p.f }; };
   // cosas que brillan en el suelo: una por cosa que se busca en ese lugar (más las que faltan)
   const pickups = (place) => { const s = S(), out = []; QS().forEach(q => { const p = cur(q); if (!p || p.k !== 'buscar' || p.p !== place) return; const falta = p.n - (s.bag[p.it] || 0); for (let i = 0; i < falta; i++) { const h = (q.id.length * 31 + i * 97) % 100; out.push({ it: p.it, q: q.id, i, fx: .12 + (h % 10) * .08, fy: .25 + ((h * 7) % 10) * .06, x: 0, y: 0 }); } }); out.forEach(o => { o.x = Math.round(o.fx * 1280); o.y = Math.round(o.fy * 1024); }); return out; };
   const pick = (place, i = 0) => { const pk = pickups(place)[i]; if (!pk) return null; const s = S(); s.bag[pk.it] = (s.bag[pk.it] || 0) + 1; SX.coin(); QS().forEach(check); save(); toast(`Encontraste: ${itemN(pk.it)}`); flush(); return pk.it; };
@@ -299,56 +299,311 @@
     talkEnd(); if (own) close(); };
 
   // ------------------------------------------------------------------ diario de encargos
-  const journal = (back) => new Promise(res => { let tab = 'activo', sel = S().track || null;
-    const draw = () => { const s = S(), L = D().LUGARES;
-      const list = QS().filter(q => tab === 'activo' ? (s.q[q.id] && s.q[q.id].st === 'activo') : tab === 'hecho' ? (s.q[q.id] && s.q[q.id].st === 'hecho') : avail(q));
-      // Al llegar a una zona, su correo queda a primera vista.
-      if (tab === 'nuevo') list.sort((a, b) => b.ch - a.ch || Number(!!b.ruta) - Number(!!a.ruta));
-      if (!list.find(q => q.id === sel)) sel = list[0] ? list[0].id : null; const q = sel && qById(sel);
-      const el = screen('pm-jr', `${top('Diario de encargos', 'Misiones secundarias')}
-        <div class="pm-tabs">${[['activo', 'En curso'], ['nuevo', 'Disponibles'], ['hecho', 'Cumplidos']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}<i>${QS().filter(q => k === 'activo' ? s.q[q.id] && s.q[q.id].st === 'activo' : k === 'hecho' ? s.q[q.id] && s.q[q.id].st === 'hecho' : avail(q)).length}</i></button>`).join('')}</div>
-        <div class="pm-two"><div class="pm-panel pm-list">${list.length ? list.map(o => `<button data-q="${o.id}" class="${o.id === sel ? 'on' : ''}"><span class="pm-seal" style="--c:${L[D().GENTE[o.de].p].c}">${L[D().GENTE[o.de].p].kan}</span><span><b>${esc(o.t)}</b><small><strong class="pm-lv">Nv. ${questLv(o)}</strong> ${esc(L[D().GENTE[o.de].p].n)}${s.track === o.id ? ' · siguiendo' : ''}</small></span></button>`).join('') : `<p class="pm-empty">${tab === 'nuevo' ? 'Habla con la gente que tiene un ! sobre la cabeza.' : 'Nada por aquí todavía.'}</p>`}</div>
-        <div class="pm-panel pm-det">${q ? detail(q) : '<p class="pm-empty">Elige un encargo.</p>'}</div></div>`);
-      onX(el, () => { res(); back ? back() : close(); });
-      el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SX.sel(); tab = b.dataset.t; sel = null; draw(); });
-      el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { SX.sel(); sel = b.dataset.q; draw(); });
-      for (const o of list) {
-        if (!o.ruta || tab === 'hecho') continue;
-        const label = el.querySelector('[data-q="' + o.id + '"] small');
-        if (label) label.prepend(tab === 'activo' && !pendiente(s, o) ? 'Por cobrar · ' : 'Carta · ');
+  // Diario de encargos. El registro es de solo lectura, incluso si se abre
+  // desde una partida anterior a la incorporación del diario de secretos.
+  const hallazgos = s => {
+    const vistos = new Map(), cofres = new Map();
+    const registrar = (id, estado) => {
+      // El cofre de Hoshimura tenía otro identificador en las primeras partidas.
+      if (id === 'casa-hoshi') id = 'cofre-casa-hoshi';
+      if (estado) vistos.set(id, Math.max(estado, vistos.get(id) || 0));
+    };
+    for (const [id, estado] of Object.entries(s.mapa?.secretos || {})) registrar(id, estado);
+    for (const n of s.cap?.pages || []) registrar('pag-' + n, 2);
+    for (const [key, abierto] of Object.entries(s.cofres || {})) {
+      if (!abierto) continue;
+      const id = key === 'sec-casa-hoshi' ? 'cofre-casa-hoshi' : key.replace(/^sec-/, '');
+      registrar(id, 2);
+      cofres.set(id, key);
+    }
+    if (s.mapa?.cofres?.['cofre-biwa']) registrar('cofre-biwa', 2);
+    // La entrada y el tesoro de una misma gruta forman un solo hallazgo.
+    for (const id of vistos.keys()) if (id.endsWith('-tesoro')) vistos.delete(id.slice(0, -7));
+    // El guardado conserva el identificador del cofre. COFRES solo contiene
+    // su botín mientras dure la sesión, así que recuperamos los objetos por id.
+    const objetos = {
+      'cueva-hoshi': ['inochi2'], 'jizo-hoshi': ['inochi2'], 'pozo-kurama': ['mamori2', 'tengu_w2'],
+      'cofre-cuervo': ['tengu_a2'], 'zorro-espalda': ['chie2'], 'callejon-gion': ['geisha_a2'],
+      'sotano-tambor': ['tamahagane'], 'cofre-ryugu': ['inochi3'], 'jizo-nieve': ['kaze3'],
+      'arbol-recuerda': ['tamahagane'], 'cueva-fuji': ['kaze4'], 'biblioteca-eco': ['fuerza4']
+    };
+    return Array.from(vistos, ([id, estado]) => {
+      const pagina = id.startsWith('pag-') ? Number(id.slice(4)) : 0;
+      const lugar = id.replace(/-tesoro$/, ''), hecho = estado === 2;
+      const info = K.rpgMapa?.nombreSecreto?.(lugar);
+      const nombre = id === 'cofre-biwa' ? 'Cofre del lago Biwa' : info?.name || lugar.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+      const botin = hecho && COFRES[cofres.get(id) || id];
+      const items = !hecho ? [] : botin ? [...(botin.it || []), ...(botin.om ? [botin.om] : [])] : objetos[id] || [];
+      const zona = D().LUGARES[info?.scene?.replace(/^hondo-/, '')]?.n;
+      return { id, pagina, hecho, items, botin, zona, t: pagina ? 'Diario de Ren · Página ' + pagina : nombre };
+    }).sort((a, b) => Number(b.hecho) - Number(a.hecho) || a.pagina - b.pagina);
+  };
+
+  // Estampa de apertura del diario. El sol, las montañas y el puente se
+  // dibujan una vez al abrir el libro, sin un segundo bucle de animación.
+  const estampa = () => {
+    if (!K.rpgPx) return '';
+    const p = P(192, 40), flat = { flat: true };
+    const tinta = HX('#492c53'), loma = HX('#905674'), nieve = HX('#fff4d6'), luz = HX('#ffbb77');
+    const franja = (x, y, ancho, tono) => p.line(x, y, x + ancho, y, tono);
+    const cielo = ['#fff3ce', '#ffe4aa', '#ffcd8c', '#ffb075', '#f78b65', '#b26773', '#745573'].map(HX);
+    for (let j = 0; j < 40; j++) franja(0, j, 191, cielo[Math.floor(j / 6)]);
+    p.ell(134, 15, 11, 11, nieve, flat);
+    for (const [x, y, ancho] of [[4, 12, 33], [27, 10, 21], [111, 17, 19], [142, 12, 28], [160, 10, 16]]) franja(x, y, ancho, nieve);
+    p.poly([[22, 31], [65, 14], [77, 5], [86, 5], [97, 13], [138, 31]], loma, flat);
+    p.poly([[38, 26], [76, 9], [81, 5], [66, 20]], HX('#c57875'), flat);
+    p.poly([[60, 16], [77, 5], [86, 5], [101, 15], [89, 11], [91, 15], [81, 10], [74, 16], [74, 12]], nieve, flat);
+    for (let j = 0; j < 192; j++) {
+      const y = Math.round(25 + Math.sin(j * .09) * 2 + Math.sin(j * .19) + Math.sin(j * .63));
+      p.line(j, y, j, 29, tinta);
+    }
+    for (let j = 0; j < 14; j++) franja(113 + (j * 7) % 28, 30 + j % 8, 3 + (j * 11) % 12, luz);
+    for (let j = 0; j < 68; j++) {
+      const y = 27 + Math.round(((j - 34) / 10) ** 2);
+      if (j % 6 === 0) p.line(19 + j, y - 5, 19 + j, y + 2, tinta);
+      p.line(19 + j, y, 19 + j, y + 1, tinta);
+      p.set(19 + j, y - 3, HX('#a33142'));
+    }
+    for (const [x, h] of [[4, 28], [11, 21], [21, 14], [164, 11], [172, 19], [181, 26], [189, 35]]) {
+      p.line(x, 39 - h, x, 39, tinta, 2);
+      for (let j = 0; j < 3; j++) {
+        const y = 39 - h + j * 5;
+        p.poly([[x, y], [x - 6 - j, y + 9], [x + 7 + j, y + 9]], tinta, flat);
       }
-      const carta = el.querySelector('[data-carta]');
-      if (carta) carta.onclick = async () => {
-        if (!carta.isConnected || carta.disabled) return;
-        carta.disabled = true;
-        if (avail(q)) {
-          accept(q);
-          tab = 'activo';
-          SX.fan();
-        } else if (cur(q) && !pendiente(s, q)) {
+    }
+    return `<img class="jr-estampa" src="${p.canvas().toDataURL()}" alt="">`;
+  };
+
+  const journal = back => new Promise(res => {
+    const s = S(), { LUGARES, GENTE } = D(), G = K.games || {};
+    const tabs = [['activo', 'En curso'], ['secretos', 'Secretos'], ['nuevo', 'Disponibles'], ['hecho', 'Cumplidos']];
+    let tab = 'activo', sel = s.track, lista = [], bloqueo = false, familia = '';
+    const marca = '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M20 2 15 22 10 14 2 10Z"/><path fill="#162a43" d="m18 5-7 8 3 5Z"/></svg>';
+    const el = screen('pm-jr', `
+      <header><button data-x>Volver</button><div><small>Misiones secundarias</small><b>Diario de viaje</b></div>
+        <span>${cvTag(icon('ryo', 3), 'sm')}${esc(s.ryo)}</span></header>
+      <nav aria-label="Secciones del diario"></nav>
+      <div class="jr-book"><div class="jr-list" aria-label="Lista del diario"></div>
+        <section><article aria-live="polite"></article><footer></footer></section>
+      </div>
+      <div class="jr-key"><span>${marca}Historia</span><span>${marca}Encargo marcado</span><small></small></div>`);
+    const vista = estampa();
+    const menu = el.querySelector('nav'), list = el.querySelector('.jr-list');
+    const ficha = el.querySelector('article'), pie = el.querySelector('footer');
+    const listo = q => q.ruta && !pendiente(s, q) && s.q[q.id]?.st === 'activo';
+    const sigue = q => tab === 'activo' && s.track === q.id && !listo(q);
+    const zona = q => {
+      const paso = tab === 'activo' && (q.ruta ? pendiente(s, q) : cur(q));
+      return LUGARES[paso?.p || GENTE[paso?.a]?.p || D().MAZMORRAS[paso?.m]?.p || GENTE[q.de].p];
+    };
+    const ruta = q => sigue(q) ? `<span class="jr-mark">${marca}Siguiendo</span>` : '';
+    const objeto = id => window.KRPG?.OMAMORI?.[id];
+    const pieza = id => objeto(id) ? cvTag(icon('om'), 'md') : icoTag(id, 'md');
+    const fila = q => {
+      const secreto = tab === 'secretos';
+      const sello = secreto ? pieza(q.items[0] || (q.pagina ? 'placa' : 'caja')) : cvTag(npcFace(q.de), 'md');
+      const lugar = secreto ? (q.hecho ? q.pagina ? 'Recogida' : 'Encontrado' : 'Visto · Falta investigar') :
+        (listo(q) ? 'Por cobrar' : (q.ruta ? 'Carta · ' : '') + esc(zona(q).n));
+      return `<button data-q="${esc(q.id)}" class="${sigue(q) ? 'jr-live' : ''}">
+        <i>${sello}</i><span><b>${esc(q.t)}</b>
+        <small>${secreto ? '' : '<strong>Nv. ' + questLv(q) + '</strong> '}${lugar}</small>${ruta(q)}</span></button>`;
+    };
+    const detalleSecreto = q => {
+      const texto = q.pagina && q.hecho && window.KRPGC?.DIARIO?.[q.pagina - 1];
+      const cuenta = lista.filter(o => o.pagina && o.hecho).length;
+      const estado = q.hecho ? (q.pagina ? 'Página recogida' : 'Secreto encontrado') : 'Visto · Falta investigar';
+      const dinero = q.botin && (q.botin.ryo || q.botin.xp) ?
+        `<div class="pm-rw"><div>${rewIcons({ ryo: q.botin.ryo, xp: q.botin.xp })}</div></div>` : '';
+      return `<small>${estado}${q.zona ? ' · ' + esc(q.zona) : ''}</small><h2 class="jr-name">${esc(q.t)}</h2>
+        <div class="jr-find">${pieza(q.items[0] || (q.pagina ? 'placa' : 'caja'))}</div>
+        ${q.hecho ? '' : '<p>Vuelve al lugar y gira la vista con <b data-giro>L1 o R1</b> para investigar.</p>'}
+        ${texto ? '<blockquote>«' + esc(texto) + '»</blockquote>' : ''}
+        ${q.pagina ? '<p>' + cuenta + ' de 24 páginas recogidas</p>' : ''}
+        ${q.items.length ? '<small>Objetos encontrados</small>' : ''}
+        ${q.items.map(id => `<div class="jr-item">${pieza(id)}<span><b>${esc(objeto(id)?.n || itemN(id))}</b>
+          ${esc(objeto(id)?.d || D().COSAS[id]?.d || gearLine(id))}</span></div>`).join('')}
+        ${dinero}`;
+    };
+    const detalle = q => {
+      const persona = GENTE[q.de], r = s.q[q.id], nuevo = !r, hecho = r?.st === 'hecho';
+      const paso = q.ruta ? pendiente(s, q) : cur(q);
+      const estado = p => hecho || (q.ruta ? resuelto(s, p) : r && q.pasos.indexOf(p) < r.paso);
+      const letrero = hecho ? 'Encargo cumplido' : nuevo ? 'Cómo empezar' : listo(q) ? 'Carta lista' :
+        paso ? 'Paso ' + (q.pasos.indexOf(paso) + 1) + ' de ' + q.pasos.length : 'Encargo';
+      let objetivo = hecho ? q.fin : nuevo ? (q.ruta ? 'Acepta la carta de ' + persona.n + ' en este diario.' :
+        'Habla con ' + persona.n + ' en ' + LUGARES[persona.p].n + '.') : listo(q) ? 'Envía tu respuesta para recibir la recompensa.' :
+        paso ? stepTxt(paso, q) : 'Vuelve a hablar con ' + persona.n + '.';
+      let progreso = '';
+      if (paso && !nuevo && !hecho && (paso.k === 'buscar' || paso.k === 'vencer')) {
+        const busca = paso.k === 'buscar', lleva = Math.min(paso.n, (busca ? s.bag[paso.it] : r.n) || 0);
+        objetivo = (busca ? 'Busca en ' : 'Vence en ') + zona(q).n;
+        const nombre = busca ? itemN(paso.it) : D().MALOS[paso.f]?.n || window.KRPG?.FOES?.[paso.f]?.n || paso.f;
+        progreso = `<div class="jr-count">${busca ? pieza(paso.it) : ''}<div>${esc(nombre)}
+          <progress max="${paso.n}" value="${Number(lleva)}"></progress></div><strong>${lleva} de ${paso.n}</strong></div>`;
+      }
+      const pista = paso?.sec && !nuevo && !hecho ? '<span>Gira la vista con <strong data-giro>L1 o R1</strong>.</span>' : '';
+      const pasos = q.pasos.map((p, i) => {
+        const ok = estado(p), actual = p === paso && !nuevo && !hecho;
+        if (actual) return '';
+        const texto = stepTxt(p, q).replace(/\s*\(\d+\/\d+\)$/, '');
+        return `<li class="${ok ? 'jr-done' : ''}"><i>${i + 1}</i>${esc(texto)}</li>`;
+      }).join('');
+      return `<small>${q.ruta ? 'Carta de ' : 'Encargo de '}${esc(persona.n)}</small><h2 class="jr-name">${esc(q.t)}</h2>
+        ${levelTag(questLv(q))}
+        <div class="jr-goal ${sigue(q) ? 'jr-live' : ''}"><small>${letrero}${ruta(q)}</small>
+          <b>${esc(objetivo)}</b>${progreso}${pista}</div>
+        <p>${esc(q.d)}</p>
+        ${q.pasos.length > 1 || nuevo ? '<ol>' + pasos + '</ol>' : ''}
+        <div class="pm-rw"><small>${hecho ? 'Recompensa recibida' : 'Recompensa'}</small><div>${rewIcons(q.rew)}</div></div>`;
+    };
+    const accion = q => {
+      if (!q && tab === 'activo') return '<button data-t="nuevo">Ver disponibles</button>';
+      if (!q || tab === 'secretos' || tab === 'hecho') return '';
+      if (listo(q)) return '<button data-carta>Enviar respuesta y cobrar</button>';
+      if (tab === 'nuevo') return q.ruta ? '<button data-carta>Aceptar carta</button>' : '';
+      if (!cur(q)) return '';
+      return `<button data-track aria-pressed="${sigue(q)}">${marca}${sigue(q) ? 'Dejar de seguir' : 'Seguir en el mapa'}</button>`;
+    };
+    const vacio = {
+      activo: 'No tienes encargos en curso. Habla con los vecinos o acepta una carta en Disponibles.',
+      secretos: 'Gira el mapa con L1 o R1. Aquí se guardan las páginas de Ren, los cofres y los lugares que descubras.',
+      nuevo: 'Vuelve al llegar a un lugar nuevo para ver más encargos.',
+      hecho: 'Aquí podrás recordar las misiones que termines.'
+    };
+    const ayuda = () => {
+      const boton = pie.querySelector('button'), V = G.FZ_GPSVG, giro = ficha.querySelector('[data-giro]');
+      if (giro) giro.textContent = ({ ns: 'L o R', xb: 'LB o RB', gen: 'los botones superiores' })[familia] || 'L1 o R1';
+      if (boton && familia && V?.one && !boton.querySelector('i')) {
+        const icono = document.createElement('i');
+        icono.innerHTML = V.one(0, familia);
+        boton.prepend(icono);
+      }
+      el.querySelector('.jr-key small').textContent = familia ? 'Arriba y abajo para elegir · A los lados para cambiar de pestaña' : '';
+    };
+    const elegir = id => {
+      if (bloqueo) return;
+      const q = lista.find(o => o.id === id) || lista[0];
+      sel = q?.id;
+      for (const b of list.querySelectorAll('[data-q]')) {
+        const actual = b.dataset.q === sel;
+        b.setAttribute('aria-pressed', actual);
+        if (actual) b.scrollIntoView({ block: 'nearest' });
+      }
+      const contenido = q ? tab === 'secretos' ? detalleSecreto(q) : detalle(q) : `<h2>${esc(vacio[tab])}</h2>`;
+      ficha.innerHTML = `<div class="jr-text">${contenido}</div><div class="jr-print">${vista}</div>`;
+      ficha.scrollTop = 0;
+      pie.innerHTML = accion(q);
+      ayuda();
+    };
+    const dibujar = () => {
+      const grupos = { activo: [], hecho: [], nuevo: [], secretos: hallazgos(s) };
+      for (const q of QS()) {
+        if (avail(q)) grupos.nuevo.push(q);
+        else if (s.q[q.id]) grupos[s.q[q.id].st]?.push(q);
+      }
+      grupos.nuevo.sort((a, b) => b.ch - a.ch || Number(!!b.ruta) - Number(!!a.ruta));
+      lista = grupos[tab];
+      menu.innerHTML = tabs.map(([id, nombre]) =>
+        `<button data-t="${id}" aria-pressed="${id === tab}">${nombre}<i>${grupos[id].length}</i></button>`).join('');
+      list.innerHTML = lista.map(fila).join('') || cvTag(icon(tab === 'secretos' ? 'caja' : 'farol'), 'xl');
+      elegir(sel);
+    };
+    const cambiar = destino => {
+      if (destino === tab || bloqueo) return;
+      tab = destino; sel = tab === 'activo' ? s.track : null; dibujar();
+    };
+    const ejecutar = async b => {
+      if (bloqueo || !b.isConnected || pausada()) return;
+      const q = lista.find(o => o.id === sel);
+      SX.sel();
+      if (b.hasAttribute('data-x')) { limpiar(); res(); back ? back() : close(); return; }
+      if (b.dataset.t) return cambiar(b.dataset.t);
+      if (b.dataset.q) return elegir(b.dataset.q);
+      if (!q || tab === 'secretos') return;
+      if (b.hasAttribute('data-track') && cur(q)) {
+        s.track = s.track === sel ? null : sel;
+        save();
+      } else if (b.hasAttribute('data-carta') && q.ruta) {
+        if (avail(q)) { accept(q); tab = 'activo'; SX.fan(); }
+        else if (listo(q)) {
+          bloqueo = true;
           finish(q);
           await flush();
+          bloqueo = false;
           tab = 'hecho';
         }
-        draw();
-      };
-      el.querySelector('[data-q].on')?.scrollIntoView({ block: 'nearest' });
-      const tb = el.querySelector('[data-track]'); if (tb) tb.onclick = () => { SX.sel(); s.track = s.track === sel ? null : sel; save(); draw(); }; };
-    const respuesta = (q, r, p) => {
-      if (r?.st === 'hecho') return '<p class="pm-hint">' + esc(q.fin) + '</p>';
-      const pista = p ? (p.m ? 'Sigue la marca azul hasta la mazmorra.' : 'Gira con L1 o R1 en la marca azul.') : 'Ya reuniste todas las pistas.';
-      const boton = !r ? 'Aceptar carta' : !p ? 'Enviar respuesta y cobrar' : '';
-      return (boton ? '<button class="pm-btn on" data-carta>' + boton + '</button>' : '') +
-        '<p class="pm-hint">' + pista + (p ? ' Cobra en el diario.' : '') + '</p>';
+      }
+      if (el.isConnected) dibujar();
     };
-    const detail = (q) => { const s = S(), r = s.q[q.id], G = D().GENTE[q.de];
-      const next = q.ruta && pendiente(s, q);
-      return `<div class="pm-dh"><div class="pm-face">${npcFace(q.de) ? `<img src="${npcFace(q.de).toDataURL()}" alt="">` : ''}</div><div><b>${esc(q.t)}</b><small>Lo pide ${esc(G.n)}</small>${levelTag(questLv(q))}</div></div><p class="pm-dd">${esc(q.d)}</p>
-        <ol class="pm-steps">${q.pasos.map((p, i) => { const st = q.ruta ? (resuelto(s, p) ? 'ok' : p === next ? 'now' : '') : !r ? '' : r.st === 'hecho' || i < r.paso ? 'ok' : i === r.paso ? 'now' : ''; return `<li class="${st}"><i></i>${esc(stepTxt(p, q))}</li>`; }).join('')}</ol>
-        <div class="pm-rw"><small>Recompensa</small><div>${rewIcons(q.rew)}</div></div>
-        ${r && r.st === 'activo' && (!q.ruta || next) ? `<button class="pm-btn ${s.track === q.id ? 'on' : ''}" data-track>${s.track === q.id ? 'Dejar de seguir' : 'Seguir en el mapa'}</button>` : ''}
-        ${q.ruta ? respuesta(q, r, next) : !r ? `<p class="pm-hint">Habla con ${esc(G.n)} en ${esc(D().LUGARES[G.p].n)} para aceptarlo.</p>` : ''}`; };
-    draw(); });
+    el.onclick = e => { const b = e.target.closest('button'); if (b) ejecutar(b); };
+
+    // La cruceta cambia de fila o sección. La palanca derecha lee la ficha.
+    // Las acciones recaen siempre sobre la ficha visible, sin un segundo cursor.
+    const mover = tecla => {
+      if (bloqueo || pausada()) return;
+      if (tecla === 1) return el.querySelector('[data-x]').click();
+      if (tecla === 0) return pie.querySelector('button')?.click();
+      if (tecla === 12 || tecla === 13) {
+        if (!lista.length) return;
+        const i = lista.findIndex(q => q.id === sel);
+        elegir(lista[(i + (tecla === 12 ? -1 : 1) + lista.length) % lista.length].id);
+      } else {
+        const i = tabs.findIndex(([id]) => id === tab);
+        cambiar(tabs[(i + (tecla === 14 ? -1 : 1) + tabs.length) % tabs.length][0]);
+      }
+      SX.sel();
+    };
+    const teclado = e => {
+      if (bloqueo || pausada()) return;
+      const t = { Escape: 1, Enter: 0, ' ': 0, ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15 }[e.key];
+      if (t == null) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (t === 0 && el.contains(document.activeElement) && document.activeElement.matches('button:focus-visible')) {
+        if (!e.repeat) document.activeElement.click();
+      } else if (!e.repeat || t >= 12) {
+        el.focus({ preventScroll: true }); mover(t);
+      }
+    };
+    const previo = G.GP_HOOK, pulsos = new Map();
+    const mando = (gp, k) => {
+      if (!el.isConnected) { limpiar(); return previo?.(gp, k); }
+      const b = j => gp.buttons[j]?.pressed || gp.buttons[j]?.value > .5;
+      const [x, y, , scroll] = gp.axes || [];
+      const t = b(1) ? 1 : b(0) ? 0 : b(12) || y < -.58 ? 12 : b(13) || y > .58 ? 13 :
+        b(14) || b(4) || x < -.58 ? 14 : b(15) || b(5) || x > .58 ? 15 : null;
+      const ant = pulsos.get(k), ahora = performance.now();
+      const toca = ant && t != null && (ant.t !== t || t >= 12 && ahora >= ant.repite);
+      if (!ant || ant.t !== t || toca) pulsos.set(k, { t, repite: ahora + (ant?.t === t ? 180 : 450) });
+      if (bloqueo) return previo?.(gp, k);
+      if (pausada()) return true;
+      const f = G.GP?.famOf?.(gp) || 'gen';
+      if ((!familia || toca) && familia !== f) { familia = f; pie.querySelector('i')?.remove(); ayuda(); }
+      if (Math.abs(scroll) > .35) ficha.scrollTop += scroll * 12;
+      if (toca) mover(t);
+      return true;
+    };
+    const desconectar = () => {
+      pulsos.clear();
+      familia = '';
+      pie.querySelector('i')?.remove();
+      ayuda();
+    };
+    const limpiar = () => {
+      if (G.GP_HOOK === mando) G.GP_HOOK = previo;
+      removeEventListener('keydown', teclado, true);
+      removeEventListener('gamepaddisconnected', desconectar);
+      cambios.disconnect();
+    };
+    const cambios = new MutationObserver(() => { if (!el.isConnected) limpiar(); });
+    cambios.observe(document.body, { childList: true });
+    cambios.observe(ROOT, { childList: true });
+    G.GP_HOOK = mando;
+    addEventListener('keydown', teclado, true);
+    addEventListener('gamepaddisconnected', desconectar);
+    el.tabIndex = -1;
+    dibujar();
+    el.focus({ preventScroll: true });
+  });
   const rewIcons = (rew) => { const a = []; if (rew.ryo) a.push(`<span>${cvTag(icon('ryo', 3), 'sm')}${rew.ryo}</span>`); if (rew.xp) a.push(`<span>${cvTag(icon('xp', 2), 'sm')}${rew.xp} exp</span>`); if (rew.om) a.push(`<span>${cvTag(icon('om', 1), 'sm')}Omamori</span>`); (rew.it || []).forEach(id => a.push(`<span title="${esc(itemN(id))}">${icoTag(id, 'sm')}${esc(itemN(id))}</span>`)); return a.join(''); };
 
   // ------------------------------------------------------------------ equipo
