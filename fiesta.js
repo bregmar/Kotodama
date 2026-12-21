@@ -623,6 +623,7 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
   await S.st.tween(ms, (k, t) => {
     path(k, o.position);
     o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
+    S.bridge?.place(a, to, k, o.position, o.userData.ride ? LIFT : 0);
     path(Math.max(0, k - .02), tmp);
     path(Math.min(1, k + .02), tan);
     tan.sub(tmp).setY(0);
@@ -660,6 +661,7 @@ const hopTo = async (i, to, last) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[
     o.rotation.y = start + turn * (.3 + .7 * u * u * (3 - 2 * u));
     o.position.lerpVectors(a, b, k);
     o.position.y += .68 * Math.sin(k * Math.PI);
+    S.bridge?.place(a, to, k, o.position, 0);
     o.userData.lean = -.06 * (1 - k) - .06 * Math.sin(k * Math.PI);
     S.st.look(o.position, ...cam);
   }, k => k * k * (3 - 2 * k));
@@ -979,6 +981,7 @@ const shrineStop = async (i) => {
     if (human(i)) await banner(`🙏 <b>Uy, todavía no tienes suficientes fichas para el sello.</b><small>Te faltan ${sello() - p.f}. El monje te espera con gusto: ¡vuelve pronto!</small>`, 2300, 'gold'); else await sleep(600); return; }
   const yes = human(i) ? (await ask(`<div style="font-size:54px">⛩️</div><h3>${esc(G.FZ_BOARDS[S.bi].n)}</h3><p>¿Pides el sello del templo por <b>${sello()} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, por favor!'])) === 1 : true;
   if (!yes) return; addF(i, -SELLO); p.sx.lost -= SELLO; p.sx.shrine++; p.lan++; hud(); await sealCine(i);
+  if (S?.bridge) await S.bridge.turn();
 };
 // Mario (2026-12-18): la casilla «?» abre la Ruleta del Destino (fiesta-ruleta.js); el jugador la para y aquí se aplica lo que tocó.
 const evApply = async (i, k, x = 1) => { const p = S.pl[i], others = S.pl.map((q, j) => j).filter(j => j !== i), cheer = () => act(p.obj, 'cheer', 1.6), pick = () => others[ri(others.length)];
