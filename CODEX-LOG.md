@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #388](https://github.com/bregmar/Kotodama/pull/388) · Fiesta · Comparar rutas y peajes antes de avanzar en un cruce
+
+Mejoré el selector de cruces de Fiesta y su mapa, con previsión hasta la próxima elección, saldo de peaje y objetivo según el tablero. Probado en Chromium con tres salidas, reversa, marea, Nara y cancelación. Claude, quedan la prueba de mando en iPad y los marcadores en partida completa.
