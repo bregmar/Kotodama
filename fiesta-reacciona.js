@@ -11,9 +11,27 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const KICK = { sensoji: [0xffb3d1, 0xff8fbf, 0xffffff], chureito: [0xffb3d1, 0x8fd16a, 0xffc4dc], katsuoji: [0xff7a1a, 0xe8331c, 0xffc21a], kinkakuji: [0xff8a1f, 0x7cc243, 0xffd23a], ginkakuji: [0x7cc243, 0xb5d98a, 0xffffff], yasaka: [0xffb3d1, 0xff9a2a, 0x8fd16a] };
 
 // criaturas creadas por fiesta-fx.js: se registran envolviendo sus constructores
-const CRIT = []; let wrapped = false;
-const wrap = () => { const FX = G.FZ_FX; if (!FX || wrapped) return; wrapped = true;
-  ['deer', 'heron', 'npc'].forEach(k => { const f = FX[k]; if (typeof f !== 'function') return; FX[k] = function (st, a, b, c, d, e, f2) { const g = f.apply(this, arguments); if (g && g.isObject3D) CRIT.push({ g, kind: k === 'npc' ? a : k, st }); return g; }; }); };
+const CRIT = new WeakMap();
+let wrapped = false;
+const wrap = () => {
+  const FX = G.FZ_FX;
+  if (!FX || wrapped) return;
+  wrapped = true;
+  ['deer', 'heron', 'npc'].forEach(k => {
+    const f = FX[k];
+    if (typeof f !== 'function') return;
+    FX[k] = function (st, a, ...rest) {
+      const g = f.call(this, st, a, ...rest);
+      if (g && g.isObject3D) {
+        if (!CRIT.has(st)) CRIT.set(st, []);
+        CRIT.get(st).push({ g, kind: k === 'npc' ? a : k });
+      }
+      return g;
+    };
+    // Conservar los constructores de respaldo, entre ellos FX.npc.old.
+    Object.assign(FX[k], f);
+  });
+};
 wrap(); document.addEventListener('DOMContentLoaded', wrap);
 
 G.FZ_REACT = (st, S, B) => { if (off()) return; const TH = T(), FX = G.FZ_FX; wrap(); const s = st.s;
@@ -36,7 +54,11 @@ G.FZ_REACT = (st, S, B) => { if (off()) return; const TH = T(), FX = G.FZ_FX; wr
     return null; };
   // ---- estado por personaje ----
   const PS = S.pl.map(() => ({ last: null, acc: 0, w: 0, mv: 0 }));
-  const bf = ((FX && FX._bf) || []).filter(b => b.parent === s); const crit = CRIT.filter(q => q.st === st).map(q => Object.assign(q, { base: q.g.position.clone(), ry: q.g.rotation.y, t: -9, cd: 0 }));
+  // La escena es la dueña de sus mariposas. Una lista global retenía los
+  // tableros antiguos enteros a través de la referencia a su objeto padre.
+  const bf = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? [] : s.children.filter(b => b.userData.mariposa);
+  const crit = (CRIT.get(st) || []).map(q => Object.assign(q, { base: q.g.position.clone(), ry: q.g.rotation.y, t: -9, cd: 0 }));
+  const base = new TH.Vector3(), tgt = new TH.Vector3();
   let last = performance.now();
   st.upd.push((t) => { const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now; const inMini = !!G.FZ_CURM;
     // personajes: movimiento, pasos y uniformes del pasto
@@ -56,8 +78,10 @@ G.FZ_REACT = (st, S, B) => { if (off()) return; const TH = T(), FX = G.FZ_FX; wr
     rings.forEach(q => { if (q.life <= 0) { q.r.visible = false; return; } q.life -= dt * .9; const k = 1 - q.life; q.r.scale.setScalar(1 + k * 3.2); q.r.material.opacity = q.life * .7; });
     // mariposas: se espantan, suben y vuelven despacio
     const near = (x, y, z, R) => { let best = 1e9, who = null; S.pl.forEach(p => { if (!p.obj || inMini) return; const d = Math.hypot(p.obj.position.x - x, p.obj.position.z - z); if (d < best) { best = d; who = p.obj.position; } }); return best < R ? who : null; };
-    bf.forEach(b => { const u = b.userData; u.off = u.off || new TH.Vector3(); const base = b.position.clone().sub(u.off); const w = near(base.x, base.y, base.z, 2.4);
-      const tgt = w ? new TH.Vector3(base.x - w.x, 0, base.z - w.z).normalize().multiplyScalar(2.2).setY(1.8) : new TH.Vector3(); u.off.lerp(tgt, Math.min(1, dt * (w ? 3 : .5))); u.scare = !!w; });
+    bf.forEach(b => { const u = b.userData; u.off = u.off || new TH.Vector3(); base.copy(b.position).sub(u.off); const w = near(base.x, base.y, base.z, 2.4);
+      if (w) tgt.set(base.x - w.x, 0, base.z - w.z).normalize().multiplyScalar(2.2).setY(1.8);
+      else tgt.set(0,0,0);
+      u.off.lerp(tgt, 1 - Math.exp(-dt * (w ? 3 : .5))); u.scare = !!w; });
     // venados, garzas y gente
     crit.forEach(q => { const g = q.g, b = q.base; q.cd -= dt; const w = near(b.x, b.y, b.z, q.kind === 'deer' ? 3.2 : q.kind === 'heron' ? 2.8 : 2.6);
       if (w && q.cd <= 0) { q.t = t; q.cd = 4; q.away = Math.atan2(b.x - w.x, b.z - w.z); q.face = Math.atan2(w.x - b.x, w.z - b.z); }

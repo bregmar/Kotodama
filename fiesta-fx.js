@@ -248,16 +248,147 @@ FX.birds = (st, n, cx, cz, R, y, col = 0x2a2a33) => { const TH = T(); const wm =
     const wings = [-1, 1].map(sd => { const w = new TH.Group(); const m = new TH.Mesh(new TH.PlaneGeometry(.55, .22), wm); m.rotation.x = -Math.PI / 2; m.position.x = sd * .3; w.add(m); b.add(w); return [w, sd]; });
     st.s.add(b); const ph = rnd(0, 6.28), r = R * rnd(.6, 1.1), sp = rnd(.12, .2), hy = y + rnd(-2, 2), fl = rnd(9, 13);
     st.upd.push((t) => { const a = ph + t * sp; b.position.set(cx + Math.cos(a) * r, hy + Math.sin(t * .6 + ph) * .8, cz + Math.sin(a) * r * .75); b.rotation.y = -a; b.rotation.z = -.25; wings.forEach(([w, sd]) => { w.rotation.z = sd * Math.sin(t * fl + ph) * .7; }); }); } };
-// mariposas que revolotean cerca del suelo
-FX.butterflies = (st, n, spot, cols = [0xffd23a, 0xff8ab0, 0xffffff, 0x7fd6ff, 0xff9a2a]) => { const TH = T();
-  for (let k = 0; k < n; k++) { const p = spot(k); if (!p) continue; const c = pick(cols), m = M(c, { side: 2, emissive: c, emissiveIntensity: .15 }), b = new TH.Group();
-    const wings = [-1, 1].map(sd => { const w = new TH.Group(); const q = new TH.Mesh(new TH.CircleGeometry(.13, 8), m); q.rotation.x = -Math.PI / 2; q.position.x = sd * .12; q.scale.set(1, 1.3, 1); w.add(q); b.add(w); return [w, sd]; });
-    st.s.add(b); const ph = rnd(0, 6.28); st.upd.push((t) => { const a = t * .4 + ph; b.position.set(p[0] + Math.sin(a * 1.3) * 1.8, p[1] + .7 + Math.abs(Math.sin(t * 2.2 + ph)) * .5, p[2] + Math.cos(a) * 1.4); b.rotation.y = a * 1.3; wings.forEach(([w, sd]) => { w.rotation.z = sd * (.2 + Math.abs(Math.sin(t * 14 + ph)) * (b.userData.scare ? 1.6 : 1.1)); }); if (b.userData.off) b.position.add(b.userData.off); }); (FX._bf = FX._bf || []).push(b); } };
-// libélulas sobre el agua
-FX.dragonflies = (st, n, cx, cz, r, y) => { const TH = T(); const wm = new TH.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: .55, side: 2 });
-  for (let k = 0; k < n; k++) { const b = new TH.Group(); const body = new TH.Mesh(new TH.CylinderGeometry(.025, .02, .42, 5), M(pick([0x2f8fd8, 0xd84a2a, 0x3fae4a]), { metalness: .3 })); body.rotation.x = Math.PI / 2; b.add(body);
-    [-.06, .06].forEach(z => [-1, 1].forEach(sd => { const w = new TH.Mesh(new TH.PlaneGeometry(.32, .07), wm); w.rotation.x = -Math.PI / 2; w.position.set(sd * .17, .02, z); b.add(w); }));
-    st.s.add(b); const ph = rnd(0, 6.28); let tx = cx, tz = cz, nx = 0; st.upd.push((t) => { if (t > nx) { nx = t + rnd(.8, 2.2); tx = cx + rnd(-r, r); tz = cz + rnd(-r, r) * .7; } b.position.x += (tx - b.position.x) * .04; b.position.z += (tz - b.position.z) * .04; b.position.y = y + .5 + Math.sin(t * 3 + ph) * .12; b.rotation.y = Math.atan2(tx - b.position.x, tz - b.position.z); }); } };
+// Dos lóbulos, venas y manchas claras. Una textura compartida por bandada.
+const ala = () => tex(128, 160, g => {
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(0, 71);
+  g.bezierCurveTo(20, 53, 91, -6, 116, 8);
+  g.bezierCurveTo(139, 21, 109, 74, 85, 85);
+  g.bezierCurveTo(123, 107, 83, 166, 54, 154);
+  g.bezierCurveTo(17, 143, 7, 103, 0, 88);
+  g.closePath();
+  const luz = g.createLinearGradient(0, 75, 113, 38);
+  luz.addColorStop(0, '#6c566f');
+  luz.addColorStop(.61, '#ffffff');
+  luz.addColorStop(1, '#afadcc');
+  g.fillStyle = luz;
+  g.fill();
+  g.clip();
+  g.lineWidth = 19;
+  g.strokeStyle = '#31243f';
+  g.stroke();
+  g.lineWidth = 3;
+  g.strokeStyle = '#473954a0';
+  for (const [x,z] of [[94,13],[115,41],[106,66],[89,85],[87,125],[48,147]]) {
+    g.beginPath(); g.moveTo(3,82); g.quadraticCurveTo(40,76,x,z); g.stroke();
+  }
+  for (const [x,z,r] of [[113,19,4],[115,33,3],[111,48,4],[103,62,3],[69,121,12],[43,139,3],[57,146,4]]) {
+    g.beginPath(); g.arc(x,z,r,0,2*Math.PI); g.fillStyle = r > 6 ? '#452343' : '#ffffff'; g.fill();
+  }
+  g.beginPath(); g.arc(71,119,6,0,2*Math.PI); g.fillStyle = '#fffacb'; g.fill();
+});
+const suave = x => x*x*(3-2*x);
+const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+FX.butterflies = (st, n, spot, cols = [0xffd23a, 0xff8ab0, 0xffffff, 0x7fd6ff, 0xff9a2a]) => {
+  const TH = T(), calma = quieto();
+  let mapa, geo;
+  for (let k = 0; k < n; k++) {
+    const p = spot(k); if (!p) continue;
+    if (!geo) { mapa = ala(); geo = new TH.PlaneGeometry(.29, .39); }
+    const c = pick(cols), b = new TH.Group(), ph = rnd(0, 6.28);
+    const m = M(c, { side: TH.DoubleSide, map: mapa, alphaTest: .46, emissive: c, emissiveIntensity: .09 });
+    const wings = [-1,1].map(sd => {
+      const w = new TH.Group(), q = new TH.Mesh(geo,m);
+      q.rotation.x = -Math.PI / 2;
+      q.position.x = .14; w.scale.x = sd;
+      w.add(q); b.add(w); return w;
+    });
+    b.userData.mariposa = true;
+    st.s.add(b);
+    let susto = 0;
+    st.upd.push((t, dt = 1/60) => {
+      const a = (calma ? 0 : t*.4) + ph;
+      susto += ((b.userData.scare && !calma ? 1 : 0) - susto) * (1 - Math.exp(-dt*7));
+      // Alternar tramos de aleteo y planeo con un ciclo lento de altura.
+      const vuelo = calma ? 0 : .5 + .5*Math.sin(t*2.2 + ph);
+      b.position.set(p[0] + Math.sin(a*1.3)*1.8, p[1] + .71 + vuelo*.46, p[2] + Math.cos(a)*1.4);
+      if (!calma && b.userData.off) b.position.add(b.userData.off);
+      b.rotation.y = Math.atan2(-2.34*Math.cos(a*1.3), 1.4*Math.sin(a));
+      const latido = .5 + .5*Math.sin(t*22 + ph);
+      const giro = calma ? .32 : .1 + (.61 + .35*vuelo + .3*susto)*latido;
+      wings[0].rotation.z = -giro;
+      wings[1].rotation.z = giro;
+    });
+  }
+};
+
+// Abdomen anillado, tórax y cabeza con ojos. Toda la libélula comparte
+// una malla de colores por vértice, salvo las dos alas articuladas.
+const cuerpoLibelula = (TH, tinte) => {
+  const pos = [], col = [], norm = [], idx = [];
+  const esfera = new TH.SphereGeometry(1, 8, 5);
+  const {position: p, normal: n} = esfera.attributes;
+  const elipse = (x,y,z,rx,ry,rz,tono) => {
+    const j = pos.length / 3, c = new TH.Color(tono);
+    for (let i = 0; i < p.count; i++) {
+      pos.push(x+p.getX(i)*rx, y+p.getY(i)*ry, z+p.getZ(i)*rz);
+      col.push(c.r,c.g,c.b);
+      const a = n.getX(i)/rx, b = n.getY(i)/ry, d = n.getZ(i)/rz;
+      const l = Math.hypot(a,b,d);
+      norm.push(a/l,b/l,d/l);
+    }
+    for (const i of esfera.index.array) idx.push(j+i);
+  };
+  elipse(0,0,-.12,.021,.021,.17,0x263858);
+  for (let i = 0; i < 4; i++) elipse(0,0,-.07-i*.057,.024,.024,.032,tinte);
+  elipse(0,0,.04,.047,.046,.105,tinte);
+  elipse(0,.01,.149,.059,.045,.048,0x163d53);
+  for (const sd of [-1,1]) {
+    elipse(.044*sd,.021,.158,.032,.036,.036,0x18304e);
+    elipse(.044*sd,.051,.165,.012,.009,.011,0xffffff);
+  }
+  esfera.dispose();
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new TH.Float32BufferAttribute(norm,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(col,3));
+  g.setIndex(idx);
+  return g;
+};
+// Libélulas. Las cuatro alas comparten una sola geometría por estanque.
+FX.dragonflies = (st, n, cx, cz, r, y) => {
+  const TH = T(), calma = quieto();
+  const wm = new TH.MeshBasicMaterial({ color: 0xd5faff, transparent: true, opacity: .66, side: TH.DoubleSide, depthWrite: false });
+  const alaG = new TH.BufferGeometry(), v = [];
+  for (const sd of [-1,1]) {
+    const a = [0,0,sd*.046], b = [.32,0,sd*.073], c = [.34,0,sd*.11], d = [.25,0,sd*.14];
+    v.push(...a,...b,...c,...a,...c,...d,...a,...d,.013,0,sd*.093);
+  }
+  alaG.setAttribute('position', new TH.Float32BufferAttribute(v,3));
+  const cuerpos = new Map(), bm = M(0xffffff,{vertexColors:true,metalness:.18});
+  for (let k = 0; k < n; k++) {
+    const b = new TH.Group(), c = pick([0x2f8fd8,0xd84a2a,0x3fae4a]);
+    if (!cuerpos.has(c)) cuerpos.set(c,cuerpoLibelula(TH,c));
+    b.add(new TH.Mesh(cuerpos.get(c),bm));
+    const wings = [-1,1].map(sd => {
+      const w = new TH.Mesh(alaG,wm); w.scale.x = sd; w.position.y = .024; b.add(w); return w;
+    });
+    st.s.add(b);
+    const ph = (k+.5)*Math.PI*2/n;
+    let x = cx + .55*r*Math.cos(ph), z = cz + .49*r*Math.sin(ph), tx = x, tz = z;
+    let inicio = -1, fin = 0, salida = k*.32;
+    st.upd.push((t, dt = 1/60) => {
+      if (t >= salida && !calma) {
+        x = tx; z = tz;
+        const ang = rnd(0,Math.PI*2), radio = rnd(.28,.87)*r;
+        tx = cx + Math.cos(ang)*radio; tz = cz + Math.sin(ang)*radio*.7;
+        inicio = t; fin = inicio + .42 + Math.hypot(tx-x,tz-z)*.084;
+        salida = fin + rnd(.4,1.6);
+      }
+      const progreso = suave(Math.max(0,Math.min(1,(t-inicio)/(fin-inicio))));
+      const impulso = 4*progreso*(1-progreso);
+      const altura = calma ? .5 : .5 + .08*Math.sin(t*3+ph) + .21*impulso;
+      b.position.set(x+(tx-x)*progreso, y+altura, z+(tz-z)*progreso);
+      const giro = Math.atan2(tx-x,tz-z) - b.rotation.y;
+      b.rotation.y += Math.atan2(Math.sin(giro), Math.cos(giro))*(1-Math.exp(-dt*12));
+      b.rotation.x = .19*impulso;
+      const ang = calma ? .18 : .12 + .34*Math.sin(t*36 + ph);
+      wings[0].rotation.z = -ang;
+      wings[1].rotation.z = ang;
+    });
+  }
+};
 // luciérnagas / motas de luz (un solo dibujo)
 FX.fireflies = (st, n, area, y0, y1, col = 0xfff2a0) => { const TH = T(), pos = new Float32Array(n * 3), P = [];
   for (let k = 0; k < n; k++) P.push([rnd(area[0], area[1]), rnd(y0, y1), rnd(area[2], area[3]), rnd(0, 6.28)]);
