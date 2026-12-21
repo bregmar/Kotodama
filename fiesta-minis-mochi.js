@@ -24,6 +24,28 @@ const woodTex = (base, dark, n = 70, rep = [1, 1]) => { const t = cv(256, 256, (
 const endTex = (base, dark) => cv(128, 128, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let r = 4; r < 64; r += rnd(3, 6)) { g.strokeStyle = `rgba(${dark},${rnd(.12, .3).toFixed(2)})`; g.lineWidth = rnd(.8, 2); g.beginPath(); g.arc(64 + rnd(-1, 1), 64 + rnd(-1, 1), r, 0, 7); g.stroke(); }
   g.strokeStyle = `rgba(${dark},.35)`; g.lineWidth = 1.2; for (let k = 0; k < 3; k++) { const a = rnd(0, 6.28); g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } });
 const mochiTex = () => cv(256, 128, (g, w, h) => { g.fillStyle = '#fffdf7'; g.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${rnd(0, 1) < .5 ? '235,226,206' : '255,255,255'},${rnd(.2, .6).toFixed(2)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(.6, 2.4), 0, 7); g.fill(); } });
+// El aviso comparte el umbral del golpe y se reconoce sin distinguir colores.
+const riesgo = p => p.hin > .25;
+const diametroMeta = .82;
+const avisoMano = () => cv(256, 256, g => {
+  g.translate(128, 128);
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i + .5) * PI / 4;
+    g.lineTo(Math.cos(a) * 109, Math.sin(a) * 109);
+  }
+  g.closePath();
+  g.fillStyle = 'rgba(108,12,36,.28)';
+  g.fill();
+  g.moveTo(-67, 67);
+  g.lineTo(67, -67);
+  g.lineJoin = g.lineCap = 'round';
+  for (const [w, c] of [[28, '#592035'], [21, '#fff1ce'], [13, '#ef394c']]) {
+    g.lineWidth = w;
+    g.strokeStyle = c;
+    g.stroke();
+  }
+});
 const ringTex = (c, w0 = 16) => cv(256, 256, (g) => { g.lineWidth = w0 + 10; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); g.lineWidth = w0 + 4; g.strokeStyle = '#fff'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); g.lineWidth = w0; g.strokeStyle = c; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); });
 const softTex = () => cv(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.5, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const kanjiTex = (txt, bg = '#d9b27a', fg = '#2a160c', w = 128, h = 256) => cv(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(80,40,10,.35)'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
@@ -175,8 +197,8 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       const fur = Mt(0x6b4a32, { roughness: .8 }), arm = mesh(new TH.CylinderGeometry(.04, .05, 1, 10), fur); sc.add(arm); const paw = new TH.Group(); const pm = Mt(0x3e2a1e, { roughness: .55 });
       const pb = mesh(new TH.SphereGeometry(.07, 16, 12), pm); pb.scale.set(1, .72, 1.2); paw.add(pb); for (let k = 0; k < 4; k++) paw.add(mesh(new TH.SphereGeometry(.026, 8, 6), pm, (k - 1.5) * .034, -.01, .075)); const pad = mesh(new TH.SphereGeometry(.04, 10, 8), Mt(0xd8a090, { roughness: .5 }), 0, -.045, .02); pad.scale.set(1, .4, 1); paw.add(pad); sc.add(paw);
       // anillo: blanco tenue = meta (el tamaño del mochi); de color = el que se cierra
-      const ringM = (c, o) => new TH.Sprite(new TH.SpriteMaterial({ map: ringTex(c), transparent: true, depthWrite: false, depthTest: false, opacity: o })); const tgt = ringM('#ffffff', .55), ring = ringM(X().COLS[i], 1), red = ringM('#ff3b3b', 0);
-      [tgt, ring, red].forEach((s, k) => { s.renderOrder = 20 + k; s.position.set(ux, MT - .02, uz + .05); s.scale.setScalar(.66); sc.add(s); });
+      const ringM = (c, o, map = ringTex(c)) => new TH.Sprite(new TH.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, opacity: o })); const tgt = ringM('#ffffff', .55), ring = ringM(X().COLS[i], 1), red = ringM(null, 0, avisoMano());
+      [tgt, ring, red].forEach((s, k) => { s.renderOrder = 20 + k; s.position.set(ux, MT - .02, uz + .05); s.scale.setScalar(diametroMeta); sc.add(s); });
       const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, depthTest: false, blending: TH.AdditiveBlending, opacity: 0 })); glow.renderOrder = 19; glow.position.copy(tgt.position); glow.scale.setScalar(.85); sc.add(glow);
       // vapor del mochi recién hecho
       const steam = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: soft, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { t: k / 7, x: rnd(-.1, .1), z: rnd(-.08, .08) }; sc.add(s); steam.push(s); }
@@ -219,8 +241,8 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * (.85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
     let T0 = 0, run = false;
     const swing = (p) => { p.sw = 0; p.cool = .34; };
-    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0) return; swing(p); const handIn = p.hin > .25;
-      if (handIn) { p.pts = Math.max(0, p.pts - 1); p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, '¡AY! −1', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
+    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0) return; swing(p); const handIn = riesgo(p);
+      if (handIn) { const pierde = p.pts > 0; if (pierde) p.pts--; p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, pierde ? '¡AY! −1' : '¡Cuidado!', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
       else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) { const perf = Math.abs(p.rt - p.rd) <= p.win * .4; p.pts++; p.hit = perf ? 'perf' : 'bien'; pop(p, perf ? '¡PETTAN! +1' : '¡YOISHO! +1', perf ? '#ffd23a' : '#ffffff'); p.glow.material.opacity = perf ? .8 : .5; newFold(p, T0, .32); }
       else { p.hit = 'fuera'; pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff'); newFold(p, T0, .32); }
       show(); };
@@ -253,8 +275,8 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
           else if (p.rt > p.rd + p.win) { pop(p, 'Se pasó', '#c8d8ff'); newFold(p, tt); } }
         // anillos: rojo grande cuando la mano está dentro; el de color se cierra hasta la meta
         const u = p.ph === 'ring' ? Math.max(-.25, 1 - p.rt / p.rd) : 1, inWin = p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win;
-        p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(.82 * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
-        p.red.material.opacity = Math.min(1, p.hin * 2.2); p.red.scale.setScalar(.82 * (1.05 + p.hin * .15));
+        p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
+        p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(diametroMeta * (1.05 + p.hin * .15));
         p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin ? 0xffe27a : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
         // compu: toca a su tiempo (con error según dificultad); a veces cae en la trampa de la mano
         if (p.cpu) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
