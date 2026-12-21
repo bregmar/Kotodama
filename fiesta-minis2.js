@@ -26,22 +26,85 @@ const nearest = (players, pos) => {
 };
 
 // ===================== 5) Pesca de koi (reflejos) =====================
+// Orilla, ribera del canal y jardín del fondo en una sola malla de colores.
+// El relieve de la ribera sigue un patrón local.
+function riberaKoi(sc) {
+  const B = G.FZ_FX2.B();
+  const ola = k => .5 + .5 * Math.sin(2.41 * k + .45 * Math.sin(k));
+  const piedras = [0x807677, 0x706975, 0x99918a, 0x766c68];
+  for (let k=0; k<34; k++) {
+    const a = k / 34 * 2 * Math.PI, r = rnd(.35,.6);
+    B.add('ico', Math.cos(a)*7.1, .03, Math.sin(a)*7.1, 1.7*r, .9*r, 1.95*r, piedras[k%4], rnd(0,6));
+  }
+  for (let i = 0; i < 72; i++) {
+    const a = i * Math.PI / 36, x = Math.cos(a), z = Math.sin(a);
+    const l = .63 + .19 * ola(i), y = .25 + .1 * ola(i * 5);
+    B.add('ico', x * 7, .02, z * 7, .87, y * 1.6, l, piedras[i%4], -a);
+    if (z > -.76 && i%3) {
+      B.add('ico', x * 7.23, .16, z * 7.23, .75, .2, .74, 0x6aab37, -a);
+      for (let j=0; j<4; j++) {
+        const b = a + .014 * (j - 2);
+        B.add('cone', 7.48*Math.cos(b), .25, 7.48*Math.sin(b), .1, .39*ola(j+i)+.24, .1, j%2 ? 0x95d03b : 0x518f29, -a, .45*j-.6);
+      }
+    }
+  }
+  for (let i = 0; i < 48; i++) {
+    const x = i * .8 - 19;
+    for (const z of [-10.55, -17.53]) {
+      B.add('ico', x, .04, z, 1.38, .35 + .21 * ola(i), .89, piedras[i%4], i);
+      B.add('ico', x, .16, z - .22, 1.28, .34, .86, i%2 ? 0x75b442 : 0x5a9826, i);
+    }
+    const z = -20 - i%3;
+    const altura = 2.9 + ola(i) * 4.35;
+    B.add('cyl', x, altura*.34, z, .42, altura*.72, .4, 0x623524);
+    const arce = i % 5 < 2;
+    for (let j = 0; j < 3; j++) {
+      const w = 3.9 - j*.92;
+      B.add(arce ? 'ico' : 'cone', x, altura*(.5 + .2*j), z, w, 2.65, w,
+        (arce ? [0xbc3624,0xf45821,0xffa532] : [0x125044,0x227454,0x539635])[j], i);
+    }
+    for (const s of [-1,1]) {
+      const l = 2 + .9 * ola(i);
+      B.add('ico', s * (10 + ola(i)), .5, -10 + i*.43, l, .96 + ola(i*7), l, i%2 ? 0x4da330 : 0x76be35, i);
+    }
+  }
+  for (let i=0; i<7; i++) {
+    B.add('ico', (i-3)*10, .4, -37 - i%2 * 4, 24, 13 + 15*ola(i), 21, i%2 ? 0x649896 : 0x557e8b, i);
+  }
+  sc.add(B.mesh({ao:.12}));
+}
 MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el flotador se hunda y aparezca «¡PICA!», toca lo más rápido que puedas. Si tocas antes de tiempo, se te enreda la línea en esa ronda. Son cinco rondas. En empate gana la mediana de reacción más rápida.', how: () => '👆 Toca cuando pique',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7cc8ff', '#d4f0ff', '#f6fff0'); st.setScene(sc); const n = S0.pl.length; const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { birds: true, land: [{ k: 'pagoda', a: -30, r: 55 }] });
-    F.floor(sc, 0x7fb069, 120); const pond = PA ? G.FZ_PAIS.water(new TH.CircleGeometry(7, 64), { r: 7 }) : mesh(new TH.CircleGeometry(7, 48), Mt(0x2f8fc4, { roughness: .1, metalness: .2 })); pond.rotation.x = -Math.PI / 2; pond.position.y = .03; sc.add(pond);
-    const rim = mesh(new TH.TorusGeometry(7, .35, 8, 48), Mt(0x9c978c)); rim.rotation.x = Math.PI / 2; rim.position.y = .1; sc.add(rim);
+    const jardin = PA && G.FZ_FX2 && localStorage.kFzAgua !== '0';
+    const vivo = jardin && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Un suelo macizo a cota cero cortaba los cuerpos sumergidos.
+    if (jardin) {
+      const tierra = mesh(new TH.RingGeometry(6.86, 90, 80), Mt(0x78b749, {roughness: 1}));
+      tierra.rotation.x = -Math.PI/2;
+      sc.add(tierra);
+    } else F.floor(sc, 0x7fb069, 120);
+    const pond = PA ? G.FZ_PAIS.water(new TH.CircleGeometry(7, 64), { r: 7, koi: vivo, boyas: true, deep: vivo ? '#095f75' : null, shallow: vivo ? '#4cd8b2' : null }) : mesh(new TH.CircleGeometry(7, 48), Mt(0x2f8fc4, { roughness: .1, metalness: .2 })); pond.rotation.x = -Math.PI / 2; pond.position.y = .03; sc.add(pond);
+    const rim = mesh(new TH.TorusGeometry(7, .35, 8, 48), Mt(0x9c978c)); rim.rotation.x = Math.PI / 2; rim.position.y = jardin ? -.16 : .1; sc.add(rim);
+    // Distribuye los lotos fuera del carril de las boyas y sus anillos.
+    const lotos = [[-5.48,-1.5],[-5.5,-.24],[-4.6,.48],[5.27,-2.65],[5.72,-1.49],[4.76,-.96],[-3.73,3.01],[-2.8,3.7],[-1.98,3.18],[4.01,2.39],[4.63,1.61]];
     if (PA) { // fondo del estanque, orilla de piedras, flores de loto y puente rojo detrás
-      const bed = mesh(new TH.CircleGeometry(7, 48), Mt(0x1d3a3a, { roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.position.y = -.55; sc.add(bed);
-      for (let k = 0; k < 34; k++) { const a = k / 34 * Math.PI * 2, r = mesh(new TH.IcosahedronGeometry(rnd(.35, .6), 0), Mt(k % 3 ? 0x8f8a80 : 0x7a766c, { flatShading: true }), Math.cos(a) * 7.2, .15, Math.sin(a) * 7.2); r.scale.y = .55; r.rotation.y = rnd(0, 6); sc.add(r); }
+      const bed = mesh(new TH.CircleGeometry(7, 48), Mt(0x1d3a3a, { roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.position.y = jardin ? -.83 : -.55; bed.scale.setScalar(jardin ? 1.28 : 1); sc.add(bed);
+      if (jardin) riberaKoi(sc);
+      else for (let k = 0; k < 34; k++) { const a = k / 34 * Math.PI * 2, r = mesh(new TH.IcosahedronGeometry(rnd(.35, .6), 0), Mt(k % 3 ? 0x8f8a80 : 0x7a766c, { flatShading: true }), Math.cos(a) * 7.2, .15, Math.sin(a) * 7.2); r.scale.y = .55; r.rotation.y = rnd(0, 6); sc.add(r); }
       for (let k = 0; k < 6; k++) { const f = new TH.Group(); for (let j = 0; j < 7; j++) { const pe = mesh(new TH.SphereGeometry(.12, 8, 6), Mt(j % 2 ? 0xffc2d8 : 0xff9ec2, { emissive: 0x3a0a1a })); const a = j / 7 * 6.28; pe.position.set(Math.cos(a) * .1, .08, Math.sin(a) * .1); pe.scale.set(.7, 1.6, .7); pe.rotation.set(Math.sin(a) * .6, 0, -Math.cos(a) * .6); f.add(pe); }
-        f.add(mesh(new TH.SphereGeometry(.06, 8, 6), Mt(0xffd45a), 0, .12, 0)); f.position.set(rnd(-5.5, 5.5), .06, rnd(-5.5, 1)); sc.add(f); }
-      const bri = G.FZ_PAIS.bridge(9, 1.8); bri.position.set(0, 0, -14); sc.add(bri); const pond2 = G.FZ_PAIS.water(new TH.PlaneGeometry(40, 7), { r: 30 }); pond2.rotation.x = -Math.PI / 2; pond2.position.set(0, .04, -14); sc.add(pond2); }
+        f.add(mesh(new TH.SphereGeometry(.06, 8, 6), Mt(0xffd45a), 0, .12, 0)); if (jardin) {
+          const [x,z] = lotos[[0,2,3,6,8,10][k]];
+          f.position.set(x + (x < 0 ? .34 : -.34), .06, z + .27);
+        } else f.position.set(rnd(-5.5, 5.5), .06, rnd(-5.5, 1));
+        sc.add(f); }
+      const bri = G.FZ_PAIS.bridge(9, 1.8); bri.position.set(jardin ? 2.65 : 0, 0, -14); if (jardin) bri.rotation.y = .94; sc.add(bri); const pond2 = G.FZ_PAIS.water(new TH.PlaneGeometry(40, 7), { r: 30, koi: vivo }); pond2.rotation.x = -Math.PI / 2; pond2.position.set(0, .04, -14); sc.add(pond2); }
     const prem = localStorage.kFzPrem !== '0';
     let padM = Mt(0x3e9a4a); if (prem) { // hojas de loto con muesca, nervaduras y brillo húmedo
       const tx = X().canvasTex ? X().canvasTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 10, 128, 128, 128); r.addColorStop(0, '#5fb84e'); r.addColorStop(.8, '#3a8f3c'); r.addColorStop(1, '#2c6e30'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(200,240,150,.45)'; g.lineWidth = 2.5; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; g.beginPath(); g.moveTo(128, 128); g.quadraticCurveTo(128 + Math.cos(a + .15) * 70, 128 + Math.sin(a + .15) * 70, 128 + Math.cos(a) * 126, 128 + Math.sin(a) * 126); g.stroke(); } g.fillStyle = 'rgba(255,255,255,.25)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(rnd(60, 200), rnd(60, 200), rnd(3, 7), 0, 7); g.fill(); } }) : null;
       padM = Mt(0xffffff, { map: tx, roughness: .35, side: 2 }); }
-    for (let k = 0; k < (prem ? 11 : 8); k++) { const r = prem ? rnd(.45, .8) : .6, pad = mesh(prem ? new TH.CircleGeometry(r, 28, .35, Math.PI * 2 - .35) : new TH.CircleGeometry(.6, 16), padM); pad.rotation.set(-Math.PI / 2, 0, rnd(0, 6)); pad.position.set(rnd(-5, 5), .05 + k * .001, rnd(-5, 2)); sc.add(pad);
+    for (let k = 0; k < (prem ? 11 : 8); k++) { const r = prem ? rnd(.45, .8) : .6, pad = mesh(prem ? new TH.CircleGeometry(r, 28, .35, Math.PI * 2 - .35) : new TH.CircleGeometry(.6, 16), padM); pad.rotation.set(-Math.PI / 2, 0, rnd(0, 6)); const [x,z] = jardin ? lotos[k] : [rnd(-5,5), rnd(-5,2)];
+      pad.position.set(x, .05 + k * .001, z); sc.add(pad);
       if (prem && k % 4 === 1) { const bud = new TH.Group(); for (let j = 0; j < 6; j++) { const pe = mesh(new TH.SphereGeometry(.1, 10, 8), Mt(j % 2 ? 0xffd2e2 : 0xffa8c8, { emissive: 0x3a0a1a, roughness: .5 })); const a = j / 6 * 6.28; pe.position.set(Math.cos(a) * .05, .14, Math.sin(a) * .05); pe.scale.set(.6, 1.7, .6); pe.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); bud.add(pe); } bud.position.copy(pad.position); sc.add(bud); } }
     const KF = prem && G.FZ_KOIFISH, swim = []; for (let k = 0; k < (KF ? 9 : 7); k++) { const f = KF ? G.FZ_KOIFISH(G.FZ_KOIPAT[k % G.FZ_KOIPAT.length]) : koi([0xff7a1a, 0xffffff, 0xd7261e, 0xffc21a][k % 4]); if (KF) f.scale.setScalar(rnd(1.2, 1.7)); f.position.y = -.1; sc.add(f); swim.push({ f, a: rnd(0, 6), r: rnd(2, 5.5), s: rnd(.3, .6) }); }
     const br = G.FZ_PARTS.torii(1.2, 0xe03a2a); br.position.set(0, 0, -10.5); sc.add(br);
@@ -60,14 +123,39 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         fl.add(mesh(new TH.CylinderGeometry(.13, .13, .02, 16), Mt(0x111111), 0, 0, 0)); fl.add(mesh(new TH.CylinderGeometry(.012, .012, .32, 6), Mt(col(i), { emissive: col(i), emissiveIntensity: .4 }), 0, .32, 0)); fl.add(mesh(new TH.SphereGeometry(.035, 8, 6), Mt(col(i), { emissive: col(i), emissiveIntensity: .5 }), 0, .49, 0)); }
       else { const fb = mesh(new TH.SphereGeometry(.16, 12, 8), Mt(0xffffff)); fl.add(fb); const ft = mesh(new TH.SphereGeometry(.12, 12, 8), Mt(col(i))); ft.position.y = .1; fl.add(ft); }
       fl.position.set(fx, .08, fz); sc.add(fl);
+      if (vivo) {
+        pond.material.uniforms.uBoyas.value[i].set(fx, fz);
+      }
+      if (jardin) mon.userData.tagY = 1.62;
       const lg = new TH.BufferGeometry().setFromPoints([tip, fl.position.clone()]), line = new TH.Line(lg, new TH.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); sc.add(line);
       P.push({ mon, fl, rod, tip, line, pts: 0, times: [], tangled: false, hit: null, cpu: G.FZ_CPU(S0.pl[i]) }); }
-    G.FZ_FIT(st, new TH.Vector3(0, .45, -3.65), 10.5, 7.5, 6.8, -3.8); st.camP.copy(st.camT);
+    G.FZ_FIT(st, new TH.Vector3(0, .45, -3.65), 10.5, 7.5, jardin && st.portrait ? 4.85 : 6.8, -3.8); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'ready', bite = 0, ripple = 0;
     // Una ola breve avisa del amago. Antes el bucle anulaba el movimiento en el siguiente cuadro.
     const catches = P.map(() => { const fish = koi(); fish.visible = false; sc.add(fish); return fish; });
     const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null) return; if (state === 'wait') { p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') { p.hit = performance.now() - bite; p.times.push(p.hit); p.mon.userData.hitK = .6; tg.set(i, signal(Math.round(p.hit) + ' ms')); tg.place(); } };
-    const off = C.pads(S0.pl, 'tap', tap); const swimF = (t, dt) => { swim.forEach(s => { s.a += s.s * dt; s.f.position.set(Math.cos(s.a) * s.r, -.05, Math.sin(s.a) * s.r * .8); s.f.rotation.y = -s.a; if (s.f.userData.wag) s.f.userData.wag(t + s.a, 7); else s.f.userData.tail.rotation.y = Math.sin(t * 8) * .4; }); P.forEach((p, i) => { p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - ripple - (state === 'bite' && p.hit == null ? .2 : 0); const a = p.line.geometry.attributes.position; a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true; }); return false; };
+    const off = C.pads(S0.pl, 'tap', tap);
+    const swimF = (t, dt) => {
+      if (vivo) {
+        const u = pond.material.uniforms;
+        u.uMordida.value = state === 'bite' ? (performance.now() - bite)/1000 : -1;
+        u.uAmago.value = ripple/.08;
+      }
+      swim.forEach(s => {
+        s.a += s.s * dt;
+        const x = Math.cos(s.a), z = Math.sin(s.a);
+        const y = jardin ? -.32 + .04 * Math.sin(1.3*t + s.a) : -.05;
+        s.f.position.set(x * s.r, y, z * s.r * .8);
+        s.f.rotation.y = Math.atan2(-z, .8*x);
+        if (s.f.userData.wag) s.f.userData.wag(t + s.a, 7);
+        else s.f.userData.tail.rotation.y = Math.sin(t * 8) * .4;
+      });
+      P.forEach((p, i) => {
+        p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - ripple - (state === 'bite' && p.hit == null ? .2 : 0);
+        const a = p.line.geometry.attributes.position;
+        a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true;
+      });
+    };
     F.runLoop(st, (t, dt) => { ripple = state === 'wait' ? Math.max(0, ripple - dt * .34) : 0; swimF(t, dt); return !S0.st || state === 'end'; });
     await C.countdown();
     for (let r = 0; r < 5; r++) { P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, p.pts + ' koi'); }); tg.place(); state = 'ready'; await C.banner(`Ronda ${r + 1} de 5`, 700); state = 'wait';

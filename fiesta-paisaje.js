@@ -172,7 +172,95 @@ const P = G.FZ_PAIS = (st, sc, pre = 'dia', opt = {}) => { if (localStorage.kFzP
 P.PRE = PRE;
 
 // ---------- agua de estanque: transparente al centro (se ven los koi), brillo del sol, ondas y reflejo del cielo ----------
+// Las cuatro boyas comparten el material del estanque. Cada una crea dos
+// frentes de onda en su sitio sin añadir geometría al morder el anzuelo.
+function aguaKoi(geo, U, o) {
+  const TH = T(), circular = !!o.boyas;
+  if (circular) {
+    U.uBoyas = { value: Array.from({length: 4}, () => new TH.Vector2(30, 30)) };
+    U.uMordida = { value: -1 };
+    U.uAmago = { value: 0 };
+  }
+  const m = new TH.Mesh(geo, new TH.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false,
+    defines: circular ? { KOI: 1 } : {},
+    vertexShader: `
+      varying vec2 vL;
+      varying vec3 vW;
+      void main(){
+        vec4 w = modelMatrix * vec4(position, 1.);
+        vL = position.xy;
+        vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      varying vec2 vL;
+      varying vec3 vW;
+      uniform vec3 uDeep, uShal, uSky, uSunC;
+      uniform float uT, uR;
+      #ifdef KOI
+        uniform vec2 uBoyas[4];
+        uniform float uMordida, uAmago;
+      #endif
+      void main(){
+        vec2 p = vW.xz;
+        #ifdef KOI
+          float radio = length(vL) / uR;
+          float d2 = 9.;
+          for (int i = 0; i < 4; i++) {
+            vec2 delta = p - uBoyas[i];
+            d2 = min(d2, dot(delta, delta));
+          }
+        #else
+          float radio = abs(vL.y) / 3.5;
+        #endif
+        vec2 remanso = sin(p * vec2(.92, 1.5) + vec2(.63, -.71) * uT);
+        vec2 ondas = sin(vec2(3.1, 4.3) * p + remanso.yx * 1.4 + uT * vec2(.89,-1.21));
+        float cresta = sin(dot(p, vec2(3.3, 16.2)) + 1.74 * ondas.x - 2.05 * uT + 1.19 * ondas.y);
+        float surco = abs(ondas.x + .76 * ondas.y - .29 * remanso.y);
+        float brillo = 1. - smoothstep(.018, .29, surco);
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 n = normalize(vec3(remanso.x * .11 + ondas.x * .08, 1., remanso.y * .11 + .067 * cresta));
+        float ras = 1. - max(dot(V, n), 0.);
+        float playa = smoothstep(.36, .96, radio);
+        vec3 c = mix(uDeep, uShal, .06 + .83 * playa);
+        c += uShal * (.15 * brillo + .095 * smoothstep(.28, .9, ondas.x * ondas.y));
+        c = mix(c, uSky, .048 + .57 * ras * ras);
+        float borde = radio + .011 * ondas.y + .018 * remanso.x;
+        float espuma = 1. - smoothstep(.003, .018, abs(borde - .918));
+        c = mix(c, vec3(.71,.96,1.), espuma * (.38 + .22 * ondas.x));
+        c += uSunC * .46 * smoothstep(.86, .999, cresta) * smoothstep(.75, 1.58, ondas.x + .71 * ondas.y + .55 * remanso.x);
+        float alfa = .82;
+        #ifdef KOI
+          alfa = .39 + .28 * playa + .16 * ras;
+          if (d2 < 1.7) {
+            float d = sqrt(d2);
+            // Un amago apenas agita la superficie. La doble onda nace en la
+            // misma transición que el aviso ¡PICA!, nunca antes.
+            float mordida = step(0., uMordida);
+            float edad = mix(fract(uT * .64), uMordida, mordida);
+            float frente = mix(.14 + .44 * edad, .14 + 1.19 * edad, mordida);
+            float f = d - frente - .012 * ondas.y;
+            float ancho = .024 + .023 * mordida + .55 * fwidth(d);
+            float crece = smoothstep(.0, .085, edad);
+            float aro = 1. - smoothstep(.005, ancho, abs(f));
+            aro += .65 * (1. - smoothstep(.002, ancho, abs(f + .205))) * smoothstep(.18, .5, frente);
+            float fuerza = mix(.41 + .35 * uAmago, 1., mordida);
+            float onda = aro * fuerza * crece * (1. - smoothstep(.29, .91, edad));
+            c *= .78 + .22 * smoothstep(.12, .36, d);
+            c = mix(c, mix(vec3(.78, .98, 1.), uSunC, mordida), onda);
+            alfa += .47 * onda;
+          }
+        #endif
+        gl_FragColor = vec4(c, alfa); ${OUT}
+      }`
+  }));
+  m.onBeforeRender = () => { U.uT.value = performance.now() / 1000; };
+  m.renderOrder = 2;
+  return m;
+}
 P.water = (geo, o = {}) => { const TH = T(), U = { uT: { value: 0 }, uDeep: { value: lin(o.deep || '#0f4a5e') }, uShal: { value: lin(o.shallow || '#3fa6a8') }, uSky: { value: lin(o.sky || '#cfe8ff') }, uSunC: { value: lin(o.sun || '#fff3d0') }, uR: { value: o.r || 7 } };
+  if (o.koi) return aguaKoi(geo, U, o);
   const m = new TH.Mesh(geo, new TH.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U,
     vertexShader: 'varying vec3 vW; varying vec2 vL; void main(){ vL = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: NOISE + `uniform vec3 uDeep, uShal, uSky, uSunC; uniform float uT, uR; varying vec3 vW; varying vec2 vL;
@@ -187,9 +275,9 @@ P.water = (geo, o = {}) => { const TH = T(), U = { uT: { value: 0 }, uDeep: { va
 // puente rojo arqueado (taikobashi)
 P.bridge = (len = 7, w = 1.6) => { const FX2 = G.FZ_FX2, B = FX2.B(), N = 14, H = len * .22, red = 0xd42a1e;
   for (let k = 0; k < N; k++) { const u0 = k / N, u1 = (k + 1) / N, y0 = Math.sin(u0 * Math.PI) * H, y1 = Math.sin(u1 * Math.PI) * H, x0 = (u0 - .5) * len, x1 = (u1 - .5) * len;
-    B.seg([x0, y0 + .1, 0], [x1, y1 + .1, 0], w / 2, 0, 0x8a6440, 'box'); [-1, 1].forEach(sd => B.seg([x0, y0 + .75, sd * w / 2], [x1, y1 + .75, sd * w / 2], .05, 0, red)); }
+    B.add('box', (x0 + x1) / 2, (y0 + y1) / 2 + .1, 0, Math.hypot(x1-x0,y1-y0) + .03, .19, w, k%2 ? 0xad6037 : 0xb57241, 0, 0, Math.atan2(y1-y0, x1-x0)); [-1, 1].forEach(sd => B.seg([x0, y0 + .75, sd * w / 2], [x1, y1 + .75, sd * w / 2], .05, 0, red)); }
   for (let k = 0; k <= 6; k++) { const u = k / 6, y = Math.sin(u * Math.PI) * H, x = (u - .5) * len; [-1, 1].forEach(sd => { B.add('cyl', x, y + .4, sd * w / 2, .1, .8, .1, red); if (k === 0 || k === 6) B.add('cone', x, y + .9, sd * w / 2, .14, .2, .14, 0xe8b72e); }); }
-  [-1, 1].forEach(sd => [-.35, .35].forEach(xx => B.add('cyl', xx * len, -.6, sd * w / 2, .16, 1.6, .16, 0x5a2a1e))); const g = new (T().Group)(); g.add(B.mesh({ noise: .04 })); return g; };
+  [-1, 1].forEach(sd => [-.35, .35].forEach(xx => B.add('cyl', xx * len, .13, sd * w / 2, .19, 1.93, .16, 0x5a2a1e))); const g = new (T().Group)(); g.add(B.mesh({ noise: .04 })); return g; };
 
 // ---------- escenarios cercanos (se ven detrás de los jugadores; no son «dz»: el bosque de FZ_DRESS los rodea) ----------
 // banderín nobori con kanji
