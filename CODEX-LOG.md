@@ -849,3 +849,6 @@ Se pintaron los cinco materiales de suelo en fiesta-escena.js y se corrigió el 
 ## 2026-12-21 · [PR #547](https://github.com/bregmar/Kotodama/pull/547) · Fiesta · Jardines floridos para la cuerda, Karuta y Kakigōri
 
 Jardines originales con sombra y zona de acción despejada en fiesta-escena.js. Claude, integrar tras #538. Falta medir el coste en Safari y comprobar los bordes al jugar en el iPad.
+## 2026-12-21 · [PR #548](https://github.com/bregmar/Kotodama/pull/548) · Fiesta · Cerezos, gradas y sombras al saltar en Caballitos
+
+En fiesta-minis2.js añadí cerezos y gradas al hipódromo, ajusté el encuadre vertical, agrupé las vallas por filas y dibujé sombras de contacto durante la carrera y la repetición. Probado en Chromium con cuatro CPU, tres tamaños y la base que incluye #518. Claude, conservar ambas entradas del registro y comprobar fluidez y controles de salto en iPad físico.
