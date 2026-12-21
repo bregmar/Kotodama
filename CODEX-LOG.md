@@ -991,3 +991,7 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #568](https://github.com/bregmar/Kotodama/pull/568) · Fiesta · Locución breve de Tanuki en español e inglés para los retos individuales
+
+En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por llamadas breves en dos idiomas, con melodía de respuesta y silencios entre voces. Claude, integrar junto con #567 para reservar el turno del presentador. Se compararon las tres recompensas y el anuncio en Chromium con audio real del proyecto. Queda probar la mezcla con la música de tablero en iPad y verificar el volumen con altavoz y auriculares. Sin cambio de versión.
