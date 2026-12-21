@@ -222,15 +222,15 @@
     ]
   };
   K.rpgMapa = K.rpgMapa || {}; K.rpgMapa.secretos = (id, list) => { SECRETS[id] = (SECRETS[id] || []).filter(q => !list.some(n => n.id === q.id)).concat(list); };
+  const mkSecrets = (id) => (SECRETS[id] || []).map(q => Object.assign({}, q, { spr: q.spr ? q.spr() : null }));
+  const REGION = { 1: 'Mar del Este', 2: 'Lago Biwa', 3: 'Playa de las conchas', 4: 'Llanura de Hoshimura', 5: 'Prado de flores', 6: 'Bosque de cedros', 7: 'Arboleda de robles', 8: 'Pinar de la costa', 9: 'Colina de los cerezos', 10: 'Valle de los arces', 11: 'Bambú susurrante', 13: 'Meseta de Kurama', 14: 'Ladera rocosa', 16: 'Arrozales', 17: 'Nieves de Zōjō-ji', 18: 'Aokigahara' };
+  const ZONE_OF = { 6: 'bosque', 11: 'bambu', 18: 'aokigahara', 13: 'kurama', 10: 'inari', 2: 'rio' };
   // La brújula de las cartas usa la posición real de la interacción, incluido
   // el desplazamiento que evita las puertas y entradas de los templos.
   K.rpgMapa.pistaSecreta = (scene, id) => {
     const q = (SECRETS[scene] || []).find(o => o.id === id);
     return q && { x: q.x, y: q.y + (q.dy || 8) };
   };
-  const mkSecrets = (id) => (SECRETS[id] || []).map(q => Object.assign({}, q, { spr: q.spr ? q.spr() : null }));
-  const REGION = { 1: 'Mar del Este', 2: 'Lago Biwa', 3: 'Playa de las conchas', 4: 'Llanura de Hoshimura', 5: 'Prado de flores', 6: 'Bosque de cedros', 7: 'Arboleda de robles', 8: 'Pinar de la costa', 9: 'Colina de los cerezos', 10: 'Valle de los arces', 11: 'Bambú susurrante', 13: 'Meseta de Kurama', 14: 'Ladera rocosa', 16: 'Arrozales', 17: 'Nieves de Zōjō-ji', 18: 'Aokigahara' };
-  const ZONE_OF = { 6: 'bosque', 11: 'bambu', 18: 'aokigahara', 13: 'kurama', 10: 'inari', 2: 'rio' };
 
   const genWorld = (onStep) => {
     const N = WW * WH; const T = new Uint8Array(N), RD = new Uint8Array(N);
