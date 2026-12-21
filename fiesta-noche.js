@@ -198,9 +198,55 @@ const lanTile = () => MEC.emblem('mec-toro', '#5a2a00', (g, emb) => { emb(() => 
 const bfs = (S, from, blocked) => { const N = S.nodes, adj = N.map(() => []); N.forEach((n, a) => n.nx.forEach(b => { adj[a].push(b); adj[b].push(a); })); const prev = new Map([[from, -1]]), q = [from]; while (q.length) { const a = q.shift(); for (const b of adj[a]) if (!prev.has(b) && !blocked(b)) { prev.set(b, a); q.push(b); } } return prev; };
 const pathTo = (prev, to) => { if (!prev.has(to)) return null; const out = []; let a = to; while (a !== -1 && a != null) { out.unshift(a); a = prev.get(a); } return out; };
 const leader = (S) => { const o = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f); if (o.length > 1 && S.pl[o[0]].lan === S.pl[o[1]].lan && S.pl[o[0]].f === S.pl[o[1]].f) return null; return o[0]; }; // null = empate arriba: nadie va ganando
+// Mantōrō. Dos hileras escalonadas rodean la lámpara sin tapar su color.
+const mantoro = st => {
+  const TH = T(), pose = new TH.Object3D();
+  const map = canvasTex(128, 128, c => {
+    const halo = c.createRadialGradient(64, 60, 10, 64, 60, 60);
+    halo.addColorStop(0, '#fff5ac'); halo.addColorStop(.48, '#ff92287a'); halo.addColorStop(1, '#ff781400');
+    c.fillStyle = halo; c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#ffd25b'; c.fillRect(62, 82, 4, 21);
+    c.fillStyle = '#b82e18'; c.fillRect(50, 29, 28, 62); c.fillRect(60, 96, 8, 10);
+    c.beginPath(); c.ellipse(64, 60, 23, 27, 0, 0, 2 * Math.PI); c.clip();
+    const silk = c.createRadialGradient(61, 58, 4, 64, 60, 27);
+    silk.addColorStop(0, '#ffffdf'); silk.addColorStop(.65, '#ffe171'); silk.addColorStop(1, '#ff5624');
+    c.fillStyle = silk; c.fillRect(38, 32, 52, 56);
+    c.fillStyle = '#be47164a';
+    for (let y = 36; y < 88; y += 6) c.fillRect(38, y, 52, 1.5);
+  });
+  const lights = new TH.InstancedMesh(new TH.PlaneGeometry(), new TH.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false
+  }), 8);
+  lights.renderOrder = 4; // después del mar y de los reflejos, respetando la profundidad de la escena
+  lights.visible = lights.frustumCulled = false;
+  st.s.add(lights);
+  let age;
+  st.upd.push((t, dt) => {
+    if (!lights.visible) return;
+    age += dt;
+    if (age >= 1.6) { lights.visible = false; return; }
+    for (let i = 0; i < lights.count; i++) {
+      const row = i >> 1, side = i % 2 ? 1 : -1;
+      const u = Math.max(0, Math.min(1, (age - row * .11 - (i % 2) * .06) / 1.21));
+      const drift = Math.sin(u * Math.PI);
+      pose.position.set(side * (.48 + (.9 + row * .52) * drift), 1.6 + 3 * u, .35 * Math.sin(i + u * 4));
+      pose.quaternion.copy(st.cam.quaternion);
+      pose.rotateZ(side * .13 * Math.sin(i + u * 6));
+      pose.scale.setScalar((1.35 - row * .13) * drift);
+      pose.updateMatrix();
+      lights.setMatrixAt(i, pose.matrix);
+    }
+    lights.instanceMatrix.needsUpdate = true;
+  });
+  return origin => {
+    if ((window.KCINE && window.KCINE.off()) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    age = 0; lights.position.copy(origin); lights.visible = true;
+  };
+};
+
 const DEF = {
   names: { toro: 'Gran linterna' },
-  setup(st, S) { const X = S.mecX, N = S.nodes; S.mec.lit = S.mec.lit || {}; X.L = {};
+  setup(st, S) { const X = S.mecX, N = S.nodes; S.mec.lit = S.mec.lit || {}; X.L = {}; X.mantoro = mantoro(st);
     U.spread(S, 3).forEach(at => { MEC.markTile(S, at, 'toro', 0xff9a3a, lanTile()); const p = U.besideTile(S, at, 2.3, 1.9, 1.5); if (!p) return; const g = bigLantern(); g.position.copy(p); g.scale.setScalar(.82); st.s.add(g); X.L[at] = g; });
     // el fantasma empieza en el punto más lejano de la salida
     if (S.mec.ob == null) { const prev = bfs(S, S.startAt, () => false); let far = S.startAt, fd = -1; N.forEach((n, k) => { const pth = pathTo(prev, k); if (pth && pth.length > fd && n.k !== 'shrine' && n.k !== 'mec') { fd = pth.length; far = k; } }); S.mec.ob = far; }
@@ -249,7 +295,7 @@ const DEF = {
       X.busy = 1; X.mood = 'scared'; A.act(p.obj, 'cheer', 1.4); U.bell(880, 0, .3, .07); await MEC.card(A, 'ばあ', '¡Le diste un susto!', `El fantasma le regala ${BOO_F} fichas a ${p.name} y sale volando`, '#3d8bff', 1500, 'estrella');
       await A.flowF(null, i, BOO_F, { src: X.ob }); await this.flee(S, A, i); X.mood = ''; X.busy = 0; return; }
     if (n.mec !== 'toro') return;
-    const g = X.L[at]; S.mec.lit[at] = i; if (g) { st.look(g.position.clone().setY(g.position.y + 2.5), 7, 3.5); await A.sleep(300); st.burst(g.position.clone().setY(g.position.y + 2.4), [COLS[i], '#ffffff', '#ffd08a'], 40, { spd: 3, size: .6 }); U.bell(659, 0, .5, .07); U.bell(988, .12, .6, .06); }
+    const g = X.L[at]; S.mec.lit[at] = i; if (g) { st.look(g.position.clone().setY(g.position.y + 2.5), 7, 3.5); await A.sleep(300); X.mantoro(g.position); st.burst(g.position.clone().setY(g.position.y + 2.4), [COLS[i], '#ffffff', '#ffd08a'], 40, { spd: 3, size: .6 }); U.bell(659, 0, .5, .07); U.bell(988, .12, .6, .06); }
     await A.banner(`<b>¡${p.name} encendió la gran linterna!</b><small>+${LIT_F} fichas · el fantasma no podrá pasar por aquí</small>`, 1600, 'gold'); A.addF(i, LIT_F);
     if (S.mec.ob !== at) { const d = pathTo(bfs(S, at, () => false), S.mec.ob); if (d && d.length <= 7) { X.busy = 1; X.mood = 'scared'; await A.banner(`<b>¡El fantasma le tiene miedo a la luz!</b><small>Sale huyendo lejos</small>`, 1300); await this.flee(S, A, i); X.mood = ''; X.busy = 0; } } A.focus(i); },
   // huye volando a la casilla más lejana del jugador
