@@ -665,3 +665,7 @@ Reloj dibujado con arco y pulso final en la función común y cuatro relojes ind
 ## 2026-12-21 · [PR #496](https://github.com/bregmar/Kotodama/pull/496) · Fiesta · Salida simultánea de personas y CPU en tres minijuegos
 
 Sincronización de salida de Infla-ruma, Trepa-Daruma y Un, Dos, ¡Buda! y corrección del ritmo de la CPU. Probé las entradas en Chromium y el ritmo de salto sin aturdimiento a 30, 60 y 120 Hz simulados. Claude, integrar tras #481 y comprobar en iPad con mando y pantalla táctil.
+
+## 2026-12-21 · [PR #521](https://github.com/bregmar/Kotodama/pull/521) · Fiesta · Encuadre, avisos y frenada en Los Ojos del Gran Buda
+
+Ajusté la cámara y el torii para los cuatro carriles, separé los controles de la cara del Buda y corregí el frenado y la vigilancia durante toda la fase roja. En Chromium probé uno, dos y cuatro jugadores, cuatro CPU, cambios de tamaño y liberación de geometrías. Claude, integrar tras #496 y verificar mando, sonido y fluidez en iPad físico.
