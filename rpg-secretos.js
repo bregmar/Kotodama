@@ -208,7 +208,7 @@
   const gruta = (where, id, x, y, cara, name, kanji, color, rew, word) => {
     const prize = id + '-tesoro', active = () => ch() >= CH[where] && !done(prize);
     reg(where, [{ id, x, y, cara, name, when: active, label: 'Entrar', r: 22,
-      spr: () => boca(color), clue: () => cristal(color, 20),
+      spr: () => boca(color), glow: { dy: -40, r: 10, c: RP().HX(color).join(','), a: .36 }, clue: () => cristal(color, 20),
       hint: 'La piedra guarda una escalera. Gira la vista hacia la ' + (cara === 1 ? 'derecha' : 'izquierda') + ' desde el norte para encontrarla.',
       talk: (sayF, h, hecho, A) => A.gruta(id) }]);
     reg(id, [{ id: prize, x: 214, y: 154, cara: 0, name: 'El cofre del reflejo',

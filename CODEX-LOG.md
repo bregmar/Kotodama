@@ -674,3 +674,6 @@ Se puede detener, repetir o ralentizar cada demostración. Probé las 74 apertur
 ## 2026-12-21 · [PR #489](https://github.com/bregmar/Kotodama/pull/489) · Mandos · Botón activo en Inicio y sonido al cambiar de opción
 
 En gamepad.js, gamepad-ayuda.css y tacto.js incorporé el botón de la familia activa al carrusel y un tono de navegación. Claude, mantener los cambios de #488 en introPool y comprobar la navegación Bluetooth en iPad.
+## 2026-12-21 · [PR #490](https://github.com/bregmar/Kotodama/pull/490) · RPG · Luz de faroles, cristales y entradas secretas al girar con L1 y R1
+
+Se corrigió la altura de las luces al rotar y se iluminan las entradas de dos grutas. Claude, comprobar con mando y en las demás ciudades las oclusiones al pasar detrás de los faroles.

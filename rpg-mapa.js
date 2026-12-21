@@ -552,6 +552,39 @@
     // ---- viento: base suave con ráfagas
     const windAt = (t) => { const gust = Math.max(0, Math.sin(t * .37) + Math.sin(t * .91 + 1.3) * .8 - .6); return .7 + Math.sin(t * .13) * .25 + gust * 1.6; };
     // ---- dibujar objeto con copa que se mece
+    // Las luces pertenecen al objeto, no al plano del suelo. Se proyecta el pie
+    // y sólo entonces se sube a la altura del farol, aun durante el giro.
+    const luces = new Map(), fija = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const farol = { dy: -57, r: 11, c: '255,183,75', a: .34 };
+    const luzObjeto = (o, x, y) => {
+      const l = o.glow || farol;
+      const r = l.r || 8, color = l.c || '255,210,120', clave = color + '/' + r;
+      const radio = Math.ceil(r * 2.2);
+      let halo = luces.get(clave);
+      if (!halo) {
+        halo = document.createElement('canvas');
+        halo.width = halo.height = radio * 2 + 1;
+        const z = halo.getContext('2d');
+        const grad = z.createRadialGradient(radio, radio, 0, radio, radio, radio);
+        grad.addColorStop(0, 'rgba(' + color + ',1)');
+        grad.addColorStop(.43, 'rgba(' + color + ',.46)');
+        grad.addColorStop(1, 'rgba(' + color + ',0)');
+        z.fillStyle = grad; z.fillRect(0, 0, halo.width, halo.height);
+        luces.set(clave, halo);
+      }
+      const pulso = fija ? 1 : 1 + .09 * Math.sin(5 * T + o.x) + .04 * Math.sin(11 * T + o.y);
+      const cx = Math.round(x), cy = Math.round(y + (l.dy ?? -57));
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = Math.min(.7, (l.a ?? .1) * pulso * (o.sec ?? 1));
+      g.drawImage(halo, cx - radio, cy - radio);
+      if (o.lamp) {
+        g.fillStyle = '#ffdf7a';
+        g.fillRect(cx - 2, cy - 1, 5, 4);
+        g.fillRect(cx + (pulso > 1 ? 0 : -1), cy - 3, 2, 2);
+      }
+      g.restore();
+    };
     const drawObj = (o, sx, sy) => { const s = o.spr, x0 = Math.round(sx - s.ax), y0 = Math.round(sy - s.ay);
       if (o.refl) { g.save(); g.globalAlpha = .32; for (let r = 0; r < s.h; r += 2) { const off = Math.round(Math.sin(T * 2.4 + r * .4) * 1.5); g.drawImage(s.cv, 0, s.h - r - 2, s.w, 2, x0 + off, y0 + s.h + r - 2, s.w, 2); } g.restore(); }
       if (o.k !== 'tree' || !s.cb) { g.drawImage(s.cv, x0, y0); if (s.drawDetail) s.drawDetail(g, x0, y0, T); return; }
@@ -738,19 +771,22 @@
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
       const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2) continue; vis.push(o); }
       if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (q.clue && fa < .98 && secOn(q)) vis.push({ x: q.x, y: q.y, spr: q.clue, k: 'static', sec: 1 - fa, fa: 0 });
-        if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, k: 'static', sec: al, fa, q });
+        if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, glow: q.glow, k: 'static', sec: al, fa, q });
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
       const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
       shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.base === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
+      const iluminar = o => {
+        if (o.lamp || o.glow) luzObjeto(o, Vx(o.x - cam.x, o.y - cam.y), Vy(o.x - cam.x, o.y - cam.y));
+      };
       for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
-        if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); continue; }
-        if (VM && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); continue; }
-        if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
+        if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
+        if (VM && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
+        if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
-        drawObj(o, o.x - cam.x, o.y - cam.y); }
+        drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); }
       if (VM) upT(hero.x - cam.x, hero.y - cam.y); drawActor(hero, hero.x - cam.x, hero.y - cam.y, .34); if (VM) g.setTransform(VM[0], VM[1], VM[2], VM[3], VM[4], VM[5]);
       // hojas, pétalos y partículas
       const lc = s.leafCol; if (lc && Math.random() < dt * 26 * (.4 + wind * .5)) { const cands = vis.filter(o => o.k === 'tree' && o.kind && lc[o.kind] && lc[o.kind].length); if (cands.length) { const o = cands[Math.floor(Math.random() * cands.length)]; const cols = lc[o.kind]; PT.push({ leaf: 1, x: o.x + rnd(-o.spr.w * .35, o.spr.w * .35), y: o.y - o.spr.h * rnd(.4, .85), gy: o.y + rnd(-6, 14), vx: rnd(4, 10), vy: rnd(5, 12), ph: rnd(0, 6), life: rnd(5, 9), c: cols[Math.floor(Math.random() * cols.length)], s: o.kind === 'sakura' ? 1 : 2 }); } }
