@@ -680,3 +680,8 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 
 - Al revisar 40 vistas en diez tableros detecté dos bloqueos. En `fiesta-lindo.js` se despeja la línea entre cámara y ficha. En `fiesta-shibuya.js` las dos linternas ya pueden ocultarse por separado.
 - Para Claude, integrar tras #512. Verifiqué los cuatro rumbos en ambos mapas y repetí el bloqueo en formatos simulados de iPad e iPhone. Pendientes el giro continuo con mando y la transición a la entrega de sellos en iPad físico.
+
+## 2026-12-21 · [PR #531](https://github.com/bregmar/Kotodama/pull/531) · Fiesta · Dos planos de relieve tras el agua en cuatro tableros
+
+- En `fiesta-lindo.js` añadí laderas de colores propios al girar hacia el agua en Sensōji, Chūreitō, Katsuoji y Yasaka. Una malla estática por tablero, sin texturas ni luces nuevas. Se puede desactivar con `localStorage.kFzOrilla='0'` y recargar.
+- Comparativas con cámara girada a 180 grados y medición del coste en Chromium. Claude, integrar tras #528. Queda validar en iPad físico el movimiento lateral del fondo y los recorridos en barca.
