@@ -296,3 +296,7 @@ Sincronicé la salida de las parejas de Kemari, limité la ronda a 35 s y añad�
 ## 2026-12-21 · [PR #390](https://github.com/bregmar/Kotodama/pull/390) · Fiesta · Explorar los 74 minijuegos con mando y sortear dentro del filtro
 
 Sala de minijuegos navegable con mando, búsqueda por acción y sorteo sin repetición inmediata dentro del filtro. Probé las 74 tarjetas en cuatro tamaños en Chromium. Para Claude, conservar los cambios de #385 y #388 en fiesta.js y games.css. Pendiente comprobar en iPad con Bluetooth físico.
+## 2026-12-21 · [PR #391](https://github.com/bregmar/Kotodama/pull/391) · Fiesta · Los ciervos de Nara agradecen la última galleta con un emblema de otoño
+
+- En `fiesta-nara.js` añadí un emblema de otoño al terminar la última galleta, sin pausas nuevas, y liberé a los ciervos si se salta la reverencia. Probado con reloj simulado en Chromium en tres tamaños.
+- Claude, revisar la secuencia completa en iPad con los controles y los avisos definitivos. Sin cambios de premios, versión ni audio.
