@@ -17,6 +17,52 @@
   const mkSpr = (w, h, fn, o) => M.mkSpr(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), (p) => fn(fixP(p)), o);
   const ramp = (h, k) => K.rpgPx.ramp(h, k);
 
+  // Una textura por modelo, compartida por todas sus instancias y ángulos.
+  // En planta los dos faldones llegan a la misma cumbrera. El hastial
+  // cierra el triángulo entre ellos y el muro corto.
+  const cubiertas = new Map();
+  const cubierta = (tipo, w, d, alto, margen, ancho, lateral) => {
+    if (cubiertas.has(tipo)) return cubiertas.get(tipo);
+    const teja = tipo === 'machiya', forja = tipo === 'forja', h = alto + d / 2;
+    const R = ramp(teja ? '#596887' : forja ? '#ac8156' : '#d9a75e');
+    const V = ramp(teja ? '#333143' : '#693d2d');
+    const faldon = mkSpr(w, h, p => {
+      // Haces de paja escalonados o hileras de tejas con reflejos de luz.
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const f = y / h;
+        if (teja) {
+          const i = x % 8, j = y % 7;
+          p.set(x, y, R[j === 6 || i === 0 ? 1 : i === 2 || j === 0 ? 3 : 2]);
+        } else {
+          const fila = Math.floor(y / 16), haz = Math.floor((x + fila * 4) / 9);
+          const v = hash(haz, fila), fibra = hash(x, y >> 3);
+          const t = .76 + v * .26 + fibra * .32 - f * .6 - (y + Math.floor(v * 3)) % 16 / 58;
+          p.set(x, y, R[t > .91 ? 3 : t > .46 ? 2 : 1]);
+        }
+      }
+      for (const x of [0, w - 3]) p.rr(x, 0, 3, h, 0, V);
+      p.rr(0, h - 4, w, 4, 0, V);
+      p.rr(0, 0, w, 6, 0, V);
+      for (let x = 4; x < w; x += 13) p.rr(x, 0, 3, 7, 0, V);
+      if (!teja && !forja && w > 120) {
+        p.rr(w / 2 - 15, 22, 30, 12, 0, V[0]);
+        for (let x = w / 2 - 12; x < w / 2 + 14; x += 4) p.line(x, 22, x, 32, V[3], 2);
+        p.rr(w / 2 - 18, 18, 36, 5, 1, V);
+      }
+    }, { outline: false });
+    const hastial = mkSpr(d, alto + 4, p => {
+      const mid = d / 2;
+      p.poly([[0, alto], [mid, 0], [d, alto]], teja ? ramp('#ded4be') : R);
+      p.poly([[mid - d * .18, alto - 3], [mid, 5], [mid + d * .18, alto - 3]], V[0]);
+      for (let i = -2; i <= 2; i++) p.line(mid + i * 4, 7 + Math.abs(i) * alto * .28, mid + i * 4, alto - 4, V[2], 2);
+      p.line(0, alto, mid, 0, V[1], 4); p.line(mid, 0, d, alto, V[1], 4);
+      p.rr(0, alto - 3, d, 7, 0, V);
+    }, { outline: false });
+    const modelo = { alto, margen, ancho, lateral, faldon: faldon.cv, hastial: hastial.cv };
+    cubiertas.set(tipo, modelo);
+    return modelo;
+  };
+
   // ------------------------------------------------------------------ caras perezosas + precalentado
   const WARM = []; let warmOn = 0;
   const warm = () => { if (warmOn) return; warmOn = 1; const step = () => { const t0 = performance.now(); while (WARM.length && performance.now() - t0 < 8) { const [c, k] = WARM.shift(); void c[k]; } if (WARM.length) (window.requestIdleCallback || ((f) => setTimeout(f, 40)))(step, { timeout: 400 }); else warmOn = 0; }; setTimeout(step, 600); };
@@ -121,7 +167,7 @@
         p.ell(scx + (k === 1 ? 12 : -12), g - 48, 6, 5, BRZ); p.cap(scx + (k === 1 ? 12 : -12), g - 44, scx + (k === 1 ? 10 : -10), g - 36, 2.4, BRZ); p.rr(10, g - 84, sw - 20, 4, 0, WOOD[1], { flat: 1 });
         tira(p, { cx: scx, half: sw / 2 - 1, yE: g - 84, rise: 26, L: 10, R: TILEG, kind: 'kiri', gable: ramp('#8a6040'), barge: WOOD, gold: GOLD, lattice: 0 }); }, { k: .6, ay: hh - 2 }); }); });
     // ----- casa de comerciante (machiya) 220×190, planta 212×70
-    wrap(A, 'machiya', (s, a) => { const w = 220, h = 190, seed = a[0] || 0, o = a[1] || {}; s.alero = 50; faces(s, 92, (k) => {
+    wrap(A, 'machiya', (s, a) => { const w = 220, h = 190, seed = a[0] || 0, o = a[1] || {}; s.alero = 50; s.fw = 212; s.tejado = cubierta('machiya', s.fw, 70, 19, 8, 204, 12); faces(s, 70, (k) => {
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(8, 64, w - 16, h - 66, 0, WOOD[1], { flat: 1 }); p.rr(14, 46, w - 28, 44, 0, WALL); [44, 150].forEach(x => { p.rr(x, 58, 26, 18, 1, WOOD[1]); for (let i = x + 2; i < x + 25; i += 4) p.line(i, 59, i, 75, WOOD[3]); });
         bigRoof(p, w / 2, 10, w + 8, 40, TILE, { ridge: TILE[1], sori: 6, top: .44 });
         for (let y = 92; y < h - 4; y++) for (let x = 14; x < w - 14; x++) { const sea = y < 150; p.set(x, y, sea ? (x % 6 === 0 ? WALL[2] : WALL[3]) : ((x >> 2) % 2 ? mix(DK[1], WOOD[1], .4) : DK[1])); }
@@ -185,7 +231,7 @@
   const kit2Caras = (KS, KT) => { if (KS._caras) return; KS._caras = 1; const { TILE, RED, WOOD, DK, GOLD, WALL, STONE, brackets, bigRoof } = KT; const thatchRoof = KS.thatchRoof, THATCH = KS.THATCH || ramp('#c8a060');
     const PLAST = ramp('#e8dcc0'), EARTH = ramp('#b89a74');
     // ----- casa de paja (minka) 200×170, planta 192×74
-    wrap(KS, 'minka', (s, a) => { const w = 200, h = 170, cx = 100, seed = a[0] || 0, o = a[1] || {}; s.alero = 94; faces(s, 100, (k) => {
+    wrap(KS, 'minka', (s, a) => { const w = 200, h = 170, cx = 100, seed = a[0] || 0, o = a[1] || {}; s.alero = 94; s.fw = 188; s.tejado = cubierta('minka', s.fw, 76, 48, 14, 172, 10); faces(s, 76, (k) => {
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(16, 88, w - 32, h - 92, 0, PLAST); for (let x = 16; x < w - 16; x += 36) p.rr(x, 88, 6, h - 92, 0, WOOD); p.rr(16, 88, w - 32, 6, 0, WOOD[1], { flat: 1 }); p.rr(16, h - 34, w - 32, 30, 0, WOOD); for (let x = 18; x < w - 16; x += 5) p.line(x, h - 33, x, h - 5, WOOD[1]);
         [[40, 106], [126, 106]].forEach(([x, y]) => { p.rr(x, y, 30, 20, 1, WOOD[1]); for (let i = x + 2; i < x + 29; i += 4) p.line(i, y + 1, i, y + 19, ramp('#c8b080')[3]); });
         if (seed % 2) { p.rr(w - 58, h - 30, 20, 26, 4, ramp('#8a5a3a')); p.rr(w - 58, h - 24, 20, 2, 0, DK[2], { flat: 1 }); } else for (let j = 0; j < 3; j++) for (let i = 0; i < 6 - j; i++) p.ell(34 + i * 9 + j * 4.5, h - 8 - j * 8, 4.5, 4, ramp('#a8784a'));
@@ -196,7 +242,7 @@
         if (o.kaki) for (let q = 0; q < 3; q++) { const x = scx - fr * 20 + q * 6; p.line(x, g - 80, x, g - 62, HX('#c8b080')); for (let j = 0; j < 3; j++) p.ell(x, g - 76 + j * 5, 2.5, 2.5, ramp('#f08a2a')); }
         tira(p, { cx: scx, half: sw / 2, yE: g - 80, rise: 66, L: 12, R: THATCH, kind: 'paja', ridge: WOOD, vent: ramp('#6a4a36') }); }, { k: .6, ay: hh - 2 }); }); });
     // ----- forja 230×180, planta ~60
-    wrap(KS, 'forja', (s) => { const w = 230, h = 180, cx = 115; s.alero = 78; faces(s, 100, (k) => { const TR = ramp('#a88a5a');
+    wrap(KS, 'forja', (s) => { const w = 230, h = 180, cx = 115; s.alero = 78; s.fw = 216; s.tejado = cubierta('forja', s.fw, 80, 34, 14, 202, 10); s.chimenea = { dx: 52 }; faces(s, 80, (k) => { const TR = ramp('#a88a5a');
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(14, 74, w - 28, h - 78, 0, EARTH); for (let y = 80; y < h - 4; y += 7) for (let x = 14; x < w - 14; x++) if (hash(x >> 3, y) > .6) p.set(x, y, EARTH[1]); p.rr(14, 74, w - 28, 6, 0, WOOD[1], { flat: 1 }); [14, 76, 150, w - 22].forEach(x => p.rr(x, 74, 8, h - 78, 0, WOOD));
         for (let j = 0; j < 4; j++) for (let i = 0; i < 8 - j; i++) p.ell(34 + i * 9 + j * 4.5, h - 8 - j * 8, 4.5, 4, ramp('#a8784a')); p.rr(150, 100, 30, 22, 1, WOOD[1]); for (let x = 152; x < 179; x += 4) p.line(x, 101, x, 121, DK[2]);
         thatchRoof(p, cx, 6, w + 4, 72, TR); p.rr(40, 4, 24, 46, 2, STONE); p.rr(38, 2, 28, 6, 1, STONE); p.rr(44, 2, 16, 3, 0, DK[0], { flat: 1 }); }, { k: .6 });
@@ -207,12 +253,12 @@
         // chimenea de piedra (está en el lado este del edificio)
         const chx = scx + (k === 1 ? -10 : 10); p.rr(chx - 12, 6, 24, 40, 2, STONE); p.rr(chx - 14, 4, 28, 6, 1, STONE); p.rr(chx - 8, 4, 16, 3, 0, DK[0], { flat: 1 }); }, { k: .6, ay: hh - 2 }); }); });
     // ----- molino de agua 140×150 y su rueda (de canto se ve como una tabla)
-    wrap(KS, 'molino', (s) => { s.alero = 68; faces(s, 76, (k) => { const w = 140, h = 150;
+    wrap(KS, 'molino', (s) => { s.alero = 68; s.fw = 110; s.tejado = cubierta('molino', s.fw, 60, 32, 30, 100, 8); faces(s, 60, (k) => { const w = 140, h = 150;
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(30, 60, 100, 86, 0, PLAST); for (let x = 30; x < 130; x += 25) p.rr(x, 60, 5, 86, 0, WOOD); p.rr(36, 90, 22, 18, 1, WOOD[1]); for (let x = 38; x < 57; x += 4) p.line(x, 91, x, 107, ramp('#c8b080')[3]); thatchRoof(p, 80, 6, 120, 62); }, { k: .6 });
       const sw = 90, hh = h; return mkSpr(sw, hh, (p) => { const g = hh - 2; p.rr(8, g - 86, sw - 16, 84, 0, PLAST); [8, 42, sw - 14].forEach(x => p.rr(x, g - 86, 6, 84, 0, WOOD)); p.rr(34, g - 40, 22, 38, 0, WOOD); p.line(45, g - 40, 45, g - 3, WOOD[0]); p.rr(36, g - 70, 18, 12, 1, WOOD[1]); for (let x = 38; x < 53; x += 3) p.line(x, g - 69, x, g - 59, ramp('#c8b080')[3]); tira(p, { cx: sw / 2, half: sw / 2, yE: g - 84, rise: 52, L: 6, R: THATCH, kind: 'paja', ridge: WOOD, vent: ramp('#6a4a36') }); }, { k: .6, ay: hh - 2 }); }); });
     wrap(KS, 'rueda', (s, a) => { const ph = a[0] || 0; faces(s, 8, (k) => { if (k === 2) return flipS(s); const W2 = ramp('#7a5434'); return mkSpr(20, 76, (p) => { p.rr(5, 4, 10, 68, 3, W2); p.line(7, 6, 7, 70, W2[3]); for (let q = 0; q < 6; q++) { const y = 38 + Math.sin(ph * 4 + q * 1.05) * 33; p.rr(2, y - 3, 16, 5, 1, W2); } p.rr(1, 34, 18, 8, 2, ramp('#4a3a30')); }, { k: .6, ay: 74 }); }); });
     // ----- puesto de festival (yatai) 110×110, planta 38
-    wrap(KS, 'yatai', (s, a) => { const col = a[1]; s.toldo = true; faces(s, 38, (k) => { const R = ramp(col || '#d8402e'); const w = 110, h = 110;
+    wrap(KS, 'yatai', (s, a) => { const col = a[1]; s.toldo = true; s.fw = 92; faces(s, 40, (k) => { const R = ramp(col || '#d8402e'); const w = 110, h = 110;
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(10, 62, 90, 40, 2, WOOD); for (let x = 12; x < 100; x += 6) p.line(x, 63, x, 100, WOOD[1]); [12, 92].forEach(x => p.rr(x, 18, 6, 84, 1, WOOD)); for (let x = 4; x < 106; x++) for (let y = 12; y < 34; y++) { const st = Math.floor((x - 4) / 10) % 2; p.set(x, y, st ? R[3] : [246, 240, 226]); } p.line(4, 12, 105, 12, R[1]); for (let k2 = 0; k2 < 3; k2++) p.rr(24 + k2 * 22, 70, 14, 26, 3, ramp('#8a5a3a')); [8, 102].forEach(x => { p.ell(x, 48, 4, 6, ramp('#ff8a3a')); }); }, { k: .6 });
       const sw = 56, hh = h; const fr = k === 1 ? -1 : 1; return mkSpr(sw, hh, (p) => { const g = hh - 2; p.rr(8, g - 40, sw - 16, 38, 2, WOOD); for (let x = 10; x < sw - 8; x += 6) p.line(x, g - 39, x, g - 4, WOOD[1]); [6, sw - 12].forEach(x => p.rr(x, g - 92, 6, 90, 1, WOOD));
         for (let y = 12; y < 34; y++) for (let x = 2; x < sw - 2; x++) { const st = Math.floor((x - 2) / 9) % 2; p.set(x, y, st ? R[3] : [246, 240, 226]); } p.line(2, 12, sw - 3, 12, R[1]); for (let x = 6; x < sw - 2; x += 9) p.ell(x, 35, 2, 2, R); p.rr(4, 36, sw - 8, 4, 0, WOOD[1], { flat: 1 });
