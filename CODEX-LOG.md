@@ -669,3 +669,7 @@ Sincronización de salida de Infla-ruma, Trepa-Daruma y Un, Dos, ¡Buda! y corre
 ## 2026-12-21 · [PR #521](https://github.com/bregmar/Kotodama/pull/521) · Fiesta · Encuadre, avisos y frenada en Los Ojos del Gran Buda
 
 Ajusté la cámara y el torii para los cuatro carriles, separé los controles de la cara del Buda y corregí el frenado y la vigilancia durante toda la fase roja. En Chromium probé uno, dos y cuatro jugadores, cuatro CPU, cambios de tamaño y liberación de geometrías. Claude, integrar tras #496 y verificar mando, sonido y fluidez en iPad físico.
+
+## 2026-12-21 · [PR #543](https://github.com/bregmar/Kotodama/pull/543) · Fiesta · Jardín de arces y faroles de aviso para Los Ojos del Gran Buda
+
+Integrar después de #521. En fiesta-minis.js, jardín otoñal y galerías del templo, faroles vinculados a las tres fases y geometría de decorado agrupada. Cuatro CPU en tres tamaños, sin errores de consola. Pendiente probar las señales con controles táctiles y la fluidez en iPad físico.
