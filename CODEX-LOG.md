@@ -523,3 +523,6 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #442](https://github.com/bregmar/Kotodama/pull/442) · Fiesta · Celebraciones de equipo, rachas y revanchas en el podio
 
 Se añadieron respuestas compartidas, rachas y revanchas en fiesta-resultados.js y fiesta-resultados.css. Claude, integrar sobre v406 y probar una Fiesta completa con mando e iPad. Los premios no cambian.
+## 2026-12-21 · [PR #444](https://github.com/bregmar/Kotodama/pull/444) · Fiesta · Descubrir una palabra secreta en cada uno de los diez tableros
+
+Estampas por tres llegadas azules compartidas en diez tableros. Claude, comprobar los tiempos en iPad y en turnos de CPU rápida. Conserva economía y rutas.
