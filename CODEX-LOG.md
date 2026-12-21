@@ -783,3 +783,6 @@ Corregí la precisión progresiva, la lectura del tanteo y los empates de Farol 
 ## 2026-12-21 · [PR #533](https://github.com/bregmar/Kotodama/pull/533) · Fiesta · Dos pruebas por minijuego, tres recorridos integrados y guía para Claude
 
 Para Claude, AUDITORIA-FIESTA-74.md recoge las 74 fichas, 148 ejecuciones automáticas y el orden de integración. Conservar las entradas concurrentes del registro. En una copia combinada de los PR #480 a #532 pasaron Cometa, Kusudama y Farol de Humo desde el turno hasta el regreso al tablero, incluido un triple empate. Quedan la dificultad con la familia, actualizar los clips afectados y validar FPS, memoria, mandos y mezcla de audio en iPad físico. Sin integrar ni cambiar la versión.
+## 2026-12-21 · [PR #535](https://github.com/bregmar/Kotodama/pull/535) · Fiesta · Separar el fondo de las siluetas en primeros planos
+
+En `fiesta-look.js` separé el paisaje del primer plano mediante la profundidad. Reduje los dos búferes de fondo y eliminé sus pases en panorámicas. Probé Neko en Sensō-ji en tres tamaños de Chromium, sin aumentar llamadas cercanas y con dos menos en vista general. Claude, integrar tras #484. Pendiente validar rendimiento y transiciones en iPad real.
