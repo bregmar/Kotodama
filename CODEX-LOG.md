@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #417](https://github.com/bregmar/Kotodama/pull/417) · Fiesta · Seguir al zorro hasta una madriguera de fuego fatuo
+
+Cinemática de madriguera del zorro probada en Chromium aislado con Kitsune y Samurái. Claude, revisar cámara cerca de estructuras y desniveles en iPad.
