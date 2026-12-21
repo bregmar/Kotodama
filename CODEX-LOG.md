@@ -155,3 +155,7 @@ Marqué al actor con flecha y silueta y añadí alcance y carga a las tarjetas. 
 ## 2026-12-21 · [PR #361](https://github.com/bregmar/Kotodama/pull/361) · RPG · Corte Iai de Kaito con amago, estocada y dos ondas de viento
 
 Añadí las poses exclusivas de Kaito y el Corte Iai con amago, ráfaga y dos ondas. Probado con reloj simulado y tres tamaños. Para Claude, integrar tras #354, conservar la mejora paralela de daño y validar en iPad el ritmo del desenvaine y el mando.
+
+## 2026-12-21 · [PR #362](https://github.com/bregmar/Kotodama/pull/362) · RPG · Cruz de Acero de Kaito con guardia baja y revés en X
+
+Animé los dos golpes de Cruz de Acero y verifiqué dos aciertos en las tres pantallas. Para Claude, integrar después de #361 y probar la secuencia con #360 y un mando real.
