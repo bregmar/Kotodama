@@ -869,21 +869,82 @@ const mapPeek = async (i) => { const TH = T(), p = S.pl[i], marks = []; const vi
 const roundBox = (s) => { const TH = T(), g = new TH.BoxGeometry(s, s, s, 6, 6, 6), P = g.attributes.position, v = new TH.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const n = v.clone().normalize().multiplyScalar(s * .72); v.lerp(n, .42); P.setXYZ(k, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 let fsF = null; const C0 = { tone: (...a) => tone(...a) };
 const KNUM = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
-const stepTex = (n, col) => canvasTex(256, 256, (g) => { // Mario: números de pasos bonitos, estilo japonés (sello redondo, cifra con pincel y su kanji)
+const paintSteps = (g, n, col) => { // Mario: números de pasos bonitos, estilo japonés (sello redondo, cifra con pincel y su kanji)
+  g.clearRect(0,0,256,256);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(128, 136, 112, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill();
   g.lineWidth = 10; g.strokeStyle = '#fff8e6'; g.stroke(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(128, 128, 94, 0, 7); g.stroke();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `${n > 9 ? 116 : 140}px KotoDice, "Baloo 2", system-ui, sans-serif`;
   g.lineWidth = 18; g.strokeStyle = '#1a1a1a'; g.strokeText(String(n), 128, 112); g.fillStyle = '#fff'; g.fillText(String(n), 128, 112);
-  g.font = '900 40px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; g.lineWidth = 8; g.strokeText(KNUM(n) + '歩', 128, 196); g.fillStyle = '#ffe27a'; g.fillText(KNUM(n) + '歩', 128, 196); });
-const stepBadge = (i, n, from) => { const TH = T(), p = S.pl[i], sp = new TH.Sprite(new TH.SpriteMaterial({ map: stepTex(n, COLS[i]), transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 20; sp.userData.s = 1.5; sp.scale.setScalar(.01); S.st.s.add(sp);
-  // Mario (2026-12-17): los pasos que faltan van sobre la cabeza (si viene del dado, baja volando desde donde reventó)
-  const t0 = performance.now(), tgt = new TH.Vector3(), fol = () => { const o = p.obj; if (!o || !sp.parent) return; const h = o.userData.h || 1.3; tgt.copy(o.position); tgt.y += 1.05 * h + 1.05; const k = from ? Math.min(1, (performance.now() - t0) / 420) : 1; if (k < 1) sp.position.lerpVectors(from, tgt, 1 - Math.pow(1 - k, 3)); else sp.position.copy(tgt); };
-  fol(); S.st.upd.push(fol); sp.userData.n = n;
-  sp.userData.set = (m) => { if (!sp.parent || m === sp.userData.n) return; sp.userData.n = m; const old = new TH.Sprite(new TH.SpriteMaterial({ map: sp.material.map, transparent: true, depthWrite: false, depthTest: false })); old.renderOrder = 19; old.position.copy(sp.position); old.scale.copy(sp.scale); S.st.s.add(old);
-    S.st.tween(450, (k) => { old.position.y = sp.position.y - k * 1.1; old.material.opacity = 1 - k; old.scale.setScalar(sp.userData.s * (1 - .35 * k)); }).then(() => { S && S.st.s.remove(old); old.material.map !== sp.material.map && old.material.dispose(); });
-    sp.material.map = stepTex(m, COLS[i]); S.st.tween(320, (k) => sp.scale.setScalar(sp.userData.s * (.55 + .45 * eBack(k)))); };
-  sp.userData.off = async () => { if (!sp.parent) return; await S.st.tween(500, (k) => { sp.scale.setScalar(sp.userData.s * (1 - k)); sp.material.opacity = 1 - k; }); if (!S) return; S.st.s.remove(sp); const j = S.st.upd.indexOf(fol); if (j >= 0) S.st.upd.splice(j, 1); };
-  S.st.tween(380, (k) => sp.scale.setScalar(sp.userData.s * eBack(k))); return sp; };
+  g.font = '900 40px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; g.lineWidth = 8; g.strokeText(KNUM(n) + '歩', 128, 196); g.fillStyle = '#ffe27a'; g.fillText(KNUM(n) + '歩', 128, 196);
+};
+const stepBadge = (i, n, from) => {
+  const TH = T(), { st, pts } = S, p = S.pl[i], tint = COLS[i];
+  const sprite = (map, order) => {
+    const s = new TH.Sprite(new TH.SpriteMaterial({ map, transparent:true, depthWrite:false, depthTest:false }));
+    s.renderOrder = order;
+    return s;
+  };
+  const sp = sprite(canvasTex(256,256,g=>paintSteps(g,n,tint)),20);
+  const pointer = sprite(canvasTex(128,128,g=>{
+    g.beginPath(); g.moveTo(64,12); g.lineTo(114,105); g.lineTo(64,85); g.lineTo(14,105); g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 19; g.strokeStyle = '#251634'; g.stroke();
+    g.lineWidth = 9; g.strokeStyle = '#fffaf0'; g.stroke();
+    const gold = g.createLinearGradient(0,15,0,100);
+    gold.addColorStop(0,'#fffeb9'); gold.addColorStop(.54,'#ffda38'); gold.addColorStop(1,'#f2891b');
+    g.fillStyle = gold; g.fill();
+  }),21);
+  // El pivote queda en el centro del sello. La punta gira fuera del número.
+  pointer.center.set(.5,-1.02); pointer.scale.setScalar(.42);
+  pointer.visible = false; sp.add(pointer); st.s.add(sp);
+  const data = sp.userData, start = performance.now(), target = new TH.Vector3();
+  const a = new TH.Vector3(), b = new TH.Vector3();
+  let origin, destination, pulse = -Infinity, closing = false;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const follow = () => {
+    const o = p.obj;
+    if (!o || !sp.parent) return;
+    const now = performance.now(), h = o.userData.h || 1.3;
+    target.copy(o.position); target.y += 1.05*h + 1.05;
+    const k = from && !reduced ? Math.min(1,(now-start)/420) : 1;
+    if (k < 1) sp.position.lerpVectors(from,target,1-Math.pow(1-k,3));
+    else sp.position.copy(target);
+    if (!closing) {
+      const beat = reduced ? 0 : Math.sin(Math.PI*Math.min(1,(now-pulse)/210));
+      sp.scale.setScalar(1.5*(1+.07*beat)*(reduced ? 1 : eBack(Math.min(1,(now-start)/320))));
+    }
+    if (pointer.visible) {
+      // Proyectar los dos extremos evita invertir la flecha al girar la cámara,
+      // y mantiene el rumbo al pasar de largo junto a otro jugador.
+      a.copy(origin).project(st.cam); b.copy(destination).project(st.cam);
+      const dx = (b.x-a.x)*st.cam.aspect, dy = b.y-a.y;
+      if (Math.hypot(dx,dy) > 1e-5) pointer.material.rotation = Math.atan2(-dx,dy);
+    }
+  };
+  data.n = n;
+  data.point = (at,to) => {
+    origin = pts[at]; destination = pts[to];
+    pointer.visible = !!(origin && destination && !closing);
+  };
+  data.set = m => {
+    pointer.visible = false;
+    if (closing || m === data.n) return;
+    data.n = m; pulse = performance.now();
+    const tex = sp.material.map;
+    paintSteps(tex.image.getContext('2d'),m,tint);
+    tex.needsUpdate = true;
+  };
+  data.off = async () => {
+    if (closing) return;
+    closing = true; pointer.visible = false;
+    if (!reduced && sp.parent) await st.tween(220,k=>{ sp.material.opacity = 1-k; });
+    const j = st.upd.indexOf(follow);
+    if (j >= 0) st.upd.splice(j,1);
+    sp.removeFromParent();
+    for (const s of [sp,pointer]) { s.material.map.dispose(); s.material.dispose(); }
+  };
+  follow(); st.upd.push(follow);
+  return sp;
+};
 const DIE_Q = { 3: [0, 1, 0, 0], 4: [0, 1, 0, Math.PI], 1: [0, 1, 0, -Math.PI / 2], 6: [0, 1, 0, Math.PI / 2], 2: [1, 0, 0, Math.PI / 2], 5: [1, 0, 0, -Math.PI / 2] };
 const frontFace = (die) => { const v = S.st.cam.position.clone().sub(die.position).applyQuaternion(die.quaternion.clone().invert()), a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], k = a.indexOf(Math.max(...a)); return [[1, 6], [2, 5], [3, 4]][k][[v.x, v.y, v.z][k] >= 0 ? 0 : 1]; }; // cara que mira a la cámara (orden de caras: +x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
 const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.copy(die.position); d.lookAt(S.st.cam.position); const [x, y, z, a] = DIE_Q[n]; return d.quaternion.clone().multiply(new TH.Quaternion().setFromAxisAngle(new TH.Vector3(x, y, z), a)); };
@@ -1186,9 +1247,8 @@ const eventSpace = async (i) => {
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
 };
 // elegir camino en un cruce
-const KLBL = { blue: 'azul (+3 🎉)', red: 'roja (−3 🎉)', evt: 'de evento ❓', shop: 'tienda 🏪', item: 'de artículo 🎁', jct: 'cruce', rev: 'remolino 🌀', fox: 'del zorro 🦊', start: 'salida', vs: 'VS ⚔️', prz: 'de premio 🏆', flip: 'reversa 🔄', bev: 'especial ⭐', shrine: 'del templo ⛩️' };
 // letrero del mapa (sin emoji): placa índigo con canto dorado, insignia de color con letra y dos líneas de texto
-const KNM = { blue: 'Azul: +3 fichas', red: 'Roja: −3 fichas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
+const KNM = { senbei: 'Puesto de galletas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
 const mapTag = (badge, col, t1, t2) => { const TH = T(); const tx = canvasTex(1024, 300, (g, w, h) => { const r = 70, x0 = 14, y0 = 14, W = w - 28, H = h - 28; const rr = () => { g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + W, y0, x0 + W, y0 + H, r); g.arcTo(x0 + W, y0 + H, x0, y0 + H, r); g.arcTo(x0, y0 + H, x0, y0, r); g.arcTo(x0, y0, x0 + W, y0, r); g.closePath(); };
     rr(); const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3b4fb8'); gr.addColorStop(.55, '#1f2a78'); gr.addColorStop(1, '#141b52'); g.fillStyle = gr; g.fill(); g.lineWidth = 14; const gd = g.createLinearGradient(0, 0, w, h); gd.addColorStop(0, '#fff4bf'); gd.addColorStop(.3, '#d4972a'); gd.addColorStop(.6, '#fff7d0'); gd.addColorStop(1, '#8f5d14'); g.strokeStyle = gd; g.stroke();
     const cx = 150, cy = h / 2; g.beginPath(); g.arc(cx, cy, 98, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
@@ -1202,18 +1262,57 @@ const choose = async (i, at, rem = 1) => {
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
   if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost); return want.b; }
   const TH = T(), n = S.pts[at], marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
-  // cada camino: los pasos que te quedan numerados, dónde quedarías (📍) y cuánto falta al templo ⛩️
-  opts.forEach((o, k) => { const path = [o.b]; while (path.length < rem) { const nx = S.nodes[path[path.length - 1]].nx; if (!nx.length) break; path.push(nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]); }
-    o.path = path; o.land = path[path.length - 1]; o.left = distTo(o.land, S.shrineAt); o.pass = path.includes(S.shrineAt);
+  // No decidir por la familia el siguiente cruce. La previsión termina donde toca elegir de nuevo.
+  const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
+  const goal = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
+  const pasos = n => n + (n === 1 ? ' paso' : ' pasos');
+  const price = b => S.rev ? 0 : S.nodes[b].cost || 0;
+  const open = (b, cash) => (!S.nodes[b].tide || S.tideLow) && price(b) <= cash;
+  // La distancia orientativa respeta el sentido actual y evita rutas cerradas.
+  const nearest = (start, cash) => {
+    const queue = [[start, cash, 0]], seen = new Map([[start, cash]]);
+    for (const [at, balance, steps] of queue) {
+      if (goals.includes(at)) return steps;
+      for (const b of nexts(at)) {
+        const left = balance - price(b);
+        if (!open(b, balance) || (seen.get(b) ?? -1) >= left) continue;
+        seen.set(b, left);
+        queue.push([b, left, steps + 1]);
+      }
+    }
+  };
+  const tile = kind => {
+    if (kind === 'red') return 'Roja · −' + (S.fin5?.red ? 1 : 3) + ' fichas';
+    if (['blue', 'start', 'jct'].includes(kind)) return 'Azul · +' + (S.fin5?.blue ? 6 : 3) + ' fichas';
+    return kind === 'shrine' && nara ? 'Venado' : KNM[kind] || 'Casilla';
+  };
+  opts.forEach((o, k) => {
+    const path = o.path = [o.b], cost = price(o.b), cash = p.f - cost;
+    while (!o.blocked && path.length < rem) {
+      const nx = nexts(path[path.length - 1]);
+      const valid = nx.length === 1 ? nx : nx.filter(b => open(b, cash));
+      if (valid.length !== 1) break;
+      path.push(valid[0]);
+    }
+    o.land = path[path.length - 1];
+    const step = path.findIndex(b => goals.includes(b)) + 1;
+    const near = step || o.blocked ? null : nearest(o.land, cash);
+    const fee = cost ? 'Peaje ' + cost + ' · quedan ' + cash : 'Sin peaje';
+    o.title = o.blocked ? 'Ruta cerrada' : path.length < rem ? 'Otro cruce en ' + pasos(path.length) : tile(S.nodes[o.land].k);
+    o.note = o.blocked ? (o.m.tide && !S.tideLow ? 'Marea alta' : 'Necesitas ' + cost + ' fichas')
+      : fee + (step ? ' · ' + goal + ' en ' + step : near == null ? '' : ' · ' + goal + ' ≈ ' + (near + path.length));
     const col = o.blocked ? '#888' : LC[k];
     path.forEach((c, s2) => { const q = S.pts[c], last = s2 === path.length - 1; const m = new TH.Mesh(new TH.RingGeometry(last ? 1.05 : .95, last ? 1.6 : 1.25, 32), new TH.MeshBasicMaterial({ color: col, transparent: true, opacity: last ? 1 : .85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(q.x, .45 + tileY(c), q.z); S.st.s.add(m); marks.push(m);
       if (s2 > 0 && !last) { const nn = emojiSprite(String(s2 + 1), 1.1, col); nn.position.set(q.x, 1.3 + tileY(c), q.z); nn.userData.fix = 1; S.st.s.add(nn); marks.push(nn); }
-      if (last) { const pin = emojiSprite('📍', 2.4); pin.position.set(q.x, 2.4 + tileY(c), q.z); pin.userData.base = 2.4 + tileY(c); S.st.s.add(pin); marks.push(pin); const lt = emojiSprite(LL[k], 1.3, col); lt.position.set(q.x + 1.3, 1.6 + tileY(c), q.z); S.st.s.add(lt); marks.push(lt); } });
-    const q = S.pts[o.b]; const sp = emojiSprite(o.blocked ? '🚫' : LL[k], 2, col); sp.position.set(q.x, 2.6, q.z); sp.userData.base = 2.6; S.st.s.add(sp); marks.push(sp);
+      if (last && s2) { const pin = emojiSprite(LL[k], 2.4, col); pin.position.set(q.x, 2.4 + tileY(c), q.z); pin.userData.base = 2.4 + tileY(c); S.st.s.add(pin); marks.push(pin); } });
+    const q = S.pts[o.b]; const sp = emojiSprite(LL[k], 2, col); sp.position.set(q.x, 2.6, q.z); sp.userData.base = 2.6; S.st.s.add(sp); marks.push(sp);
     const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: col })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); if (!G.FZ_JUICE) { S.st.s.add(ar); marks.push(ar); } });
   const pulse = (t) => marks.forEach((m, k) => { if (m.isSprite && m.userData.base != null) m.position.y = m.userData.base + Math.sin(t * 4 + k) * .25; }); S.st.upd.push(pulse);
   const mid = new TH.Vector3(n.x, 0, n.z); opts.forEach(o => { const q = S.pts[o.b]; mid.x += (q.x - n.x) * 1.2; mid.z += (q.z - n.z) * 1.2; }); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); // de cerca: las flechas del cruce y los caminos
-  let k; while (true) { k = await ask(`<b class="fz-fq">🔀 ¿Por dónde?</b>`, opts.map((o, k) => `<span class="fz-ab" style="--c:${LC[k]}">${LL[k]}</span><span class="fz-fo">${k === 0 ? 'Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? '🌊 cerrado: el agua está alta' : `${o.m.cost ? `🦊 peaje ${o.m.cost} · ` : ''}${o.pass ? '⛩️ ¡llegas al templo!' : `⛩️ a ${o.d + 1} · 📍 ${KLBL[S.nodes[o.land].k] || ''}`}`}</small></span>`).concat([G.FZ_JUICE && G.FZ_JUICE.mapBtn ? G.FZ_JUICE.mapBtn('todo el tablero y los caminos') : 'Ver mapa']), opts.map(o => o.blocked).concat([false]), 'fz-low fz-fork');
+  let k; while (true) {
+    const buttons = opts.map((o, j) => `<span class="fz-ab" style="--c:${LC[j]}">${LL[j]}</span><span class="fz-fo">${o.title}<small>${o.note}</small></span>`);
+    buttons.push(G.FZ_JUICE?.mapBtn?.('') || 'Mapa');
+    k = await ask(`<b class="fz-fq">${S.rev ? 'En reversa' : 'Elige ruta'} · ${pasos(rem)} · ${p.f} fichas</b>`, buttons, opts.map(o => o.blocked), 'fz-low fz-fork');
     if (k < opts.length) { const o = opts[k]; if (!o.m.cost || S.rev) break; // atajo con peaje: primero se pregunta si quieres pagar y quién cobra
       const who = G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje';
       const yes = await ask(`<b class="fz-fq">¿Pagas el peaje?</b><p style="margin:.4em 0 0">El atajo ${LL[k]} tiene peaje: <b>${who}</b> te cobra <b>${o.m.cost} fichas</b> para dejarte pasar.<br><small>Tienes ${p.f} fichas · te quedarían ${p.f - o.m.cost}</small></p>`, [`Sí, pago ${o.m.cost} fichas`, 'No, elijo otro camino']);
@@ -1222,13 +1321,13 @@ const choose = async (i, at, rem = 1) => {
     const ps = [S.pts[at], S.pts[S.shrineAt]].concat(...opts.map(o => o.path.map(c => S.pts[c]))).filter(Boolean), c0 = ps.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(ps.length), ex = Math.max(...ps.map(v => Math.hypot(v.x - c0.x, v.z - c0.z))); const kp = S.st.portrait ? 1.12 : 1, LA = [c0.setY(0).add(new TH.Vector3(0, 0, -ex * .22)), (ex * 1.15 + 5) * kp, (ex * 2.1 + 12) * kp]; S.st.look(...LA); let zt = 0, fr = 0; // la meta y los caminos un poco más abajo: arriba va el panel
     const tags = [], mv = (n) => `${n === 1 ? 'Falta' : 'Faltan'} ${n} ${n === 1 ? 'movimiento' : 'movimientos'}`, tw = Math.max(7, ex * .5) * (S.st.portrait ? 1.75 : 1);
     // carteles en la pantalla (no en 3D): se acomodan solos para no taparse entre ellos ni tapar las casillas del camino, con una línea a su casilla
-    const items = []; opts.forEach((o, k) => { if (o.blocked) return; const q = S.pts[o.land]; items.push({ at: o.land, c: LC[k], b: LL[k], t1: `Camino ${LL[k]}: caes aquí`, t2: o.pass ? 'pasas por el templo' : `${KNM[S.nodes[o.land].k] || 'Casilla'} · templo a ${o.left}` });
+    const items = []; opts.forEach((o, k) => { if (o.blocked) return; const q = S.pts[o.land]; items.push({ at: o.land, c: LC[k], b: LL[k], t1: o.title, t2: o.note });
       const rg = new TH.Mesh(new TH.TorusGeometry(1.22, .13, 8, 40), new TH.MeshBasicMaterial({ color: LC[k] })); rg.rotation.x = -Math.PI / 2; rg.position.set(q.x, tileY(o.land) + .42, q.z); tags.push(rg); });
-    { const q = S.pts[S.shrineAt]; if (q) { items.push({ at: S.shrineAt, c: '#ffd21a', b: '*', t1: 'META: el templo', t2: 'aquí te dan el sello', goal: 1 });
+    { const q = S.pts[S.shrineAt]; if (q) { items.push({ at: S.shrineAt, c: '#ffd21a', b: '*', t1: nara ? 'Venado' : 'Templo', t2: nara ? 'Dale una galleta' : 'Aquí consigues el sello', goal: 1 });
       const bm = new TH.Mesh(new TH.CylinderGeometry(.9, 1.3, 40, 24, 1, true), new TH.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: .28, depthWrite: false, side: 2 })); bm.position.set(q.x, tileY(S.shrineAt) + 20, q.z); tags.push(bm); } }
     const busy = [...new Set([at].concat(...opts.map(o => o.path || [])))];
     tags.forEach(t => { if (t.isSprite) t.scale.set(tw, tw * t.userData.ar, 1); t.visible = true; S.st.s.add(t); });
-    const hd = document.createElement('div'); hd.className = 'fz-maphud'; hd.innerHTML = `<div class="fz-mh-t">${mv(rem)}</div>${opts.map((o, k) => `<div class="fz-mh-r${o.blocked ? ' off' : ''}"><i style="--c:${o.blocked ? '#888' : LC[k]}">${LL[k]}</i><span>${o.blocked ? 'Cerrado' : o.pass ? 'Pasas por el <b>templo</b>' : `Caes en <b>${KNM[S.nodes[o.land].k] || 'casilla'}</b>`}</span>${o.blocked || o.pass ? '' : `<em>templo a ${o.left}</em>`}</div>`).join('')}<div class="fz-mh-r goal"><i style="--c:#ffd21a"><svg viewBox="0 0 40 40"><path d="M4 9h32l-2 5H6z M9 17h22v3H9z M11 9h4v27h-4z M25 9h4v27h-4z" fill="#7a1a10"/></svg></i><span>Meta: llegar al <b>templo</b></span></div>`; $('#fzov').appendChild(hd);
+    const hd = document.createElement('div'); hd.className = 'fz-maphud'; hd.innerHTML = `<div class="fz-mh-t">${mv(rem)}</div>${opts.map((o, k) => `<div class="fz-mh-r${o.blocked ? ' off' : ''}"><i style="--c:${o.blocked ? '#888' : LC[k]}">${LL[k]}</i><span>${o.title}</span><em>${o.note}</em></div>`).join('')}<div class="fz-mh-r goal"><i style="--c:#ffd21a"><svg viewBox="0 0 40 40"><path d="M4 9h32l-2 5H6z M9 17h22v3H9z M11 9h4v27h-4z M25 9h4v27h-4z" fill="#7a1a10"/></svg></i><span>Objetivo · <b>${goal}</b></span></div>`; $('#fzov').appendChild(hd);
     const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; { const sub = mv(rem); bk.innerHTML = G.FZ_JUICE && G.FZ_JUICE.backBtn ? G.FZ_JUICE.backBtn('Volver a elegir camino', sub) : `Volver a elegir camino<small>${sub}</small>`; } $('#fzov').appendChild(bk);
     const lab = document.createElement('div'); lab.className = 'fz-mtags'; lab.innerHTML = '<svg class="fz-mt-ln"></svg>'; const svg = lab.firstChild, TOR = '<svg viewBox="0 0 40 40"><path d="M4 9h32l-2 5H6z M9 17h22v3H9z M11 9h4v27h-4z M25 9h4v27h-4z" fill="#7a1a10"/></svg>';
     items.forEach(it => { const d = document.createElement('div'); d.className = 'fz-mt' + (it.goal ? ' goal' : ''); d.style.setProperty('--c', it.c); d.innerHTML = `<i>${it.b === '*' ? TOR : it.b}</i><span><b>${esc(it.t1)}</b><small>${esc(it.t2)}</small></span>`; lab.appendChild(d); it.el = d; });
@@ -1349,8 +1448,11 @@ const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
   if (p.out) await enterBoard(i, n > 0); // primer dado: de la plataforma a la casilla de salida
+  if (!num && n > 0) num = stepBadge(i,n); // también en los avances extra por viento
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
-  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
+  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k);
+    num?.userData.point?.(p.pos,nx);
+    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
@@ -1486,14 +1588,20 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
   if (p.items.length >= 3) { addF(i, IT[k].cost); await banner(`Tu bolsa está llena: te dan ${IT[k].cost} 🎉`, 1500); return; }
   p.items.push(k); act(p.obj, 'cheer', 2); hud(); await itemFx(i, k); };
 // remolino: una nubecita gris recoge al personaje y lo regresa casilla por casilla (pedido de Mario: antes flotaba hacia atrás)
-const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); const nube = back > 0 && p.obj && p.obj.userData.act; if (nube) { S._w0 = 1; S._wPrev = null; await cloudOn(i, 1); } for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1); } S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
+const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); const nube = back > 0 && p.obj && p.obj.userData.act; if (nube) { S._w0 = 1; S._wPrev = null; await cloudOn(i, 1); }
+  const badge = back ? stepBadge(i,back) : null;
+  for (let k = 0; k < back; k++) {
+    const prev = p.hist.pop(); badge.userData.point(p.pos,prev); p.pos = prev; S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1);
+    if (k+1 < back) badge.userData.set(back-k-1);
+  }
+  badge?.userData.off(); S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
-  await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
+  if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
   if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
   const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo

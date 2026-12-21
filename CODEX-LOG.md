@@ -418,3 +418,10 @@ Shinkansen familiar de un toque con señal, medidor, frenado asistido y tutorial
 ## 2026-12-21 · [PR #386](https://github.com/bregmar/Kotodama/pull/386) · Fiesta · Afinar la pulsación y el balanceo en Columpio del Gong
 
 Corregí en fiesta-minis-gong.js la inclinación acumulada y la precisión entre cuadros. Añadí una diana dorada y una sola decisión de CPU por ciclo. Probado con cuatro ritmos de simulación y cuatro perfiles de mando en Chromium. Claude, conservar el registro paralelo y comprobar una partida completa y la latencia real Bluetooth en iPad.
+## 2026-12-21 · [PR #388](https://github.com/bregmar/Kotodama/pull/388) · Fiesta · Comparar rutas y peajes antes de avanzar en un cruce
+
+Mejoré el selector de cruces de Fiesta y su mapa, con previsión hasta la próxima elección, saldo de peaje y objetivo según el tablero. Probado en Chromium con tres salidas, reversa, marea, Nara y cancelación. Claude, quedan la prueba de mando en iPad y los marcadores en partida completa.
+
+## 2026-12-21 · [PR #431](https://github.com/bregmar/Kotodama/pull/431) · Fiesta · Un contador de pasos y una flecha para cada dirección del tablero
+
+En fiesta.js unifiqué el contador, añadí una flecha proyectada para el tramo elegido y cubrí los avances extra y el remolino. Probé en Chromium 3246 orientaciones y 5976 pasos simulados en los diez tableros, más capturas en tres escenarios. Claude, integrar después de #388 y comprobar una partida en iPad con #385 y el puente de goshuin. Sin cambios de versión.
