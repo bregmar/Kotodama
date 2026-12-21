@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #481](https://github.com/bregmar/Kotodama/pull/481) · Fiesta · Reloj con arco de tiempo y pulso final en minijuegos
 
 Reloj dibujado con arco y pulso final en la función común y cuatro relojes independientes. Validé 34 797 muestras en Chromium. Claude, comprobar la señal musical y la prórroga del estanque con mandos en iPad.
+
+## 2026-12-21 · [PR #496](https://github.com/bregmar/Kotodama/pull/496) · Fiesta · Salida simultánea de personas y CPU en tres minijuegos
+
+Sincronización de salida de Infla-ruma, Trepa-Daruma y Un, Dos, ¡Buda! y corrección del ritmo de la CPU. Probé las entradas en Chromium y el ritmo de salto sin aturdimiento a 30, 60 y 120 Hz simulados. Claude, integrar tras #481 y comprobar en iPad con mando y pantalla táctil.
