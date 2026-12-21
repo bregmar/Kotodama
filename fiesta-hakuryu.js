@@ -269,11 +269,13 @@
       front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
       aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
-      const turn = Math.atan2(aim.x, aim.z) - yaw;
+      // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
+      const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
+      const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (tilt + .07 * voz - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (tilt + .07 * voz + (mirada?.alto || 0) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo

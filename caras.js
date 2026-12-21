@@ -409,7 +409,8 @@
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
-      let inicioRisa = 0;
+      const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let inicioRisa = 0, movimiento = null;
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -422,10 +423,38 @@
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
         morph: () => { try { MW = C.morph(root, d, opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
-        set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
-        act: (n, secs) => { const m = C.ACT[n]; if (m) ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); },
+        set: (n, secs) => { movimiento = null; if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
+        act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
+          // Al preparar un salto los ojos se entornan. En vuelo se abren y
+          // al aterrizar recobran el gesto neutro. El habla aún manda en la boca.
+          if (dinamica && MW && !C.SNAP && now < until) {
+            const tiempo = now - inicioRisa, duracion = until - inicioRisa;
+            const u = tiempo / Math.min(duracion, 1500);
+            const salida = 1 - sm(.64, 1, u);
+            const acento = sm(.06, .30, u) * (1 - sm(.39, .82, u));
+            if (cur === 'focus' || cur === 'effort') {
+              const salta = movimiento === 'jump';
+              const tension = salta ? 1 - sm(.09, .43, u) : .42 + .58 * acento;
+              WT[0] *= tension * salida;
+              WT[3] *= tension * salida;
+              if (!CL && salta) WT[4] = .43 * acento;
+              if (d.mouth) WT[jaw] = salta ? .28 * acento : WT[jaw] * (.24 + .76 * acento);
+            } else if (cur === 'smile') {
+              WT[1] *= .24 + .76 * acento;
+              WT[5] *= .56 + .44 * acento;
+              if (d.mouth) WT[jaw] *= acento;
+            } else if (cur === 'hurt') {
+              // Soltar la mueca tras el impacto. El ojo se vuelve a ver
+              // cuando desaparece también la marca dibujada por encima.
+              const relaja = sm(.18, .54, u);
+              WT[0] *= 1 - relaja;
+              WT[3] *= 1 - relaja;
+              if (!CL) WT[2] = .50 * relaja * salida;
+              if (d.mouth) WT[jaw] *= 1 - .85 * relaja;
+            }
+          }
           const voiced = voice && MW && K.VOZ?.mouth;
           const opening = voiced ? K.VOZ.mouth(voice) : null;
           const neutral = cur === 'idle' || cur === 'smile';
@@ -509,7 +538,9 @@
               }
             }
           }
-          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
+          const abre = dinamica && MW && !C.SNAP && cur === 'hurt' && now < until &&
+            now - inicioRisa > .32 * Math.min(1500, until - inicioRisa);
+          show(abre ? 0 : MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
           if (SP.length) {
             const closed = Math.max(W[0], bl, W[1], .5 * W[2], .55 * W[3]);
             const op = es > 0 ? 0 : 1 - sm(.12, .57, closed);

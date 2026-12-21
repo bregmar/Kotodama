@@ -427,8 +427,62 @@ const pjMonkCheer = (clips, model, TH) => {
     q.set(q.x * f, q.y * f, q.z * f, Math.cos(b)).premultiply(base).normalize().toArray(tr.values, i);
   }
 };
+// Actitud al observar el turno ajeno. Ángulo de cuello, inclinación,
+// latencia en segundos y respuesta al lanzamiento. En radianes locales.
+const miradas = {
+  neko: [.33, .105, .105, 'curioso'], kitsune: [.36, -.07, .17, 'listo'],
+  komaa: [.29, .042, .09, 'doble'], komaun: [.27, -.046, .24, 'asiente'],
+  kappa: [.32, -.10, .14, 'doble'], tengu: [.25, .045, .16, 'listo'],
+  raijin: [.31, -.035, .08, 'asiente'], ryu: [.29, .065, .25, 'solemne'],
+  inoshishi: [.26, .038, .12, 'doble'], zumian: [.215, -.028, .19, 'asiente'],
+  geisha: [.24, -.074, .23, 'solemne'], samurai: [.275, .016, .11, 'listo'],
+  grulla: [.225, .076, .215, 'curioso'], fenix: [.27, -.088, .1, 'doble'],
+  kodama: [.31, .115, .19, 'curioso'], buda: [.20, -.045, .3, 'solemne'],
+  monje: [.24, .032, .29, 'asiente'], hakuryu: [.39, 0, .205, 'solemne']
+};
+const observar = (g, k) => {
+  if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const [max, ladeo, espera, estilo] = miradas[k];
+  const estado = { giro: 0, alto: 0, lado: 0, cara: null };
+  let previo = null, dado = false, edad = 0;
+  return (dt, libre) => {
+    let giro = 0, alto = 0, lado = 0;
+    estado.cara = null;
+    const turno = S?.st && S.st.s === S.board && S.pl?.[S.cur];
+    const actor = turno && turno.obj;
+    const objetivo = libre && actor && actor !== g && actor.visible && actor.parent === S.board &&
+      g.parent === S.board && !G.FZ_CURM && !g.userData.gaze && S.pl.some(p => p.obj === g) ? actor : null;
+    const tirada = !!objetivo && objetivo.userData.gaze > .35;
+    if (objetivo !== previo || tirada !== dado) {
+      edad = 0; previo = objetivo; dado = tirada;
+    }
+    edad += dt;
+    if (objetivo) {
+      const dx = objetivo.position.x - g.position.x, dz = objetivo.position.z - g.position.z;
+      const ang = Math.atan2(dx, dz) - g.rotation.y;
+      const rumbo = Math.atan2(Math.sin(ang), Math.cos(ang)), d = Math.hypot(dx, dz);
+      // Fuera del campo visual, volver al reposo sin girar el peón ni forzar el cuello.
+      const peso = Math.max(0, Math.min(1, (2.1 - Math.abs(rumbo)) * 2, (10 - d) / 3, (d - .4) * 2));
+      const t = Math.max(0, edad - espera);
+      const fase = Math.min(1, t / (estilo === 'solemne' ? .94 : .66));
+      const pulso = Math.sin(Math.PI * fase) ** 2;
+      const eco = estilo === 'doble' ? Math.sin(Math.PI * 2 * fase) ** 2 : pulso;
+      const impulso = estilo === 'curioso' ? .063 : estilo === 'listo' ? -.034 : -.076;
+      giro = peso * Math.max(-max, Math.min(max, rumbo));
+      lado = peso * ladeo * eco;
+      const pendiente = (objetivo.position.y - g.position.y + (dado ? 1.65 : 0)) / Math.max(1, d);
+      alto = peso * (Math.max(-.11, Math.min(.17, pendiente)) + impulso * eco);
+      if (peso > .45 && t > .035 && fase < .88) estado.cara = estilo === 'listo' ? 'focus' : 'smile';
+    }
+    const a = 1 - Math.exp(-dt * (objetivo ? 1.85 / espera : 10));
+    estado.giro += (giro - estado.giro) * a;
+    estado.alto += (alto - estado.alto) * a;
+    estado.lado += (lado - estado.lado) * a;
+    return estado;
+  };
+};
 const pjMon = async (k, h) => {
-  if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) return d; } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
+  if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) { d.userData.observar = observar(d, k); return d; } } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
   const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
   if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
@@ -548,6 +602,7 @@ const pjMon = async (k, h) => {
     if (u === 1) blend = null;
   };
   const scale = new TH.Vector3(), gazeBefore = new TH.Quaternion(), gazeAfter = new TH.Quaternion();
+  const atencion = observar(g, k);
   let gazing = false;
   const A = { seen: 0, tick: (dt) => {
     g.getWorldPosition(W);
@@ -596,11 +651,31 @@ const pjMon = async (k, h) => {
     }
     relax(rest, range, Math.min(1, victoria)); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
-    A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7)); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); gazeBefore.copy(HB.quaternion); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); gazeAfter.copy(HB.quaternion); gazing = true; }
-    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : null);
+    const mirada = HB && atencion && atencion(dt, cur === acts.idle && idleT > .12);
+    A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
+    const vertical = A.gz * GZ + (mirada?.alto || 0);
+    if (HB && HB.parent && (Math.abs(vertical) > .002 || mirada &&
+        (Math.abs(mirada.giro) > .002 || Math.abs(mirada.lado) > .002))) {
+      HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2);
+      GQ.multiply(GQ2);
+      gazeBefore.copy(HB.quaternion);
+      // Pasar cada eje del peón al padre de la cabeza. El modelo interno
+      // no siempre mira al eje Z y una muñeca no debe seguir el giro.
+      GA.set(1, 0, 0).applyQuaternion(GQ);
+      HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, -vertical));
+      if (mirada) {
+        GA.set(0, 0, 1).applyQuaternion(GQ);
+        HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, mirada.lado));
+        GA.set(0, 1, 0).applyQuaternion(GQ);
+        HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, mirada.giro));
+      }
+      HB.quaternion.normalize();
+      gazeAfter.copy(HB.quaternion); gazing = true;
+    }
+    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : mirada?.cara);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
