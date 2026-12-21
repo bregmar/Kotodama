@@ -787,7 +787,9 @@ const doMove = async (si, id) => {
     if (r.n >= (op.vunit || op.max) * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
     faceIn(1 - si, op, op.hp > 0 && op.hp / op.max < .3 ? 'tired' : 'hurt', 1500);
     if (tq === 'p' && SC) SC.shake = Math.max(SC.shake || 0, .8);
-    await SC.hitMon(1 - si, r.crit || tq === 'p');
+    const emphatic = S.combo === 3 || tier >= 4 || op.hp === 0;
+    const strong = r.crit || tq === 'p';
+    await SC.hitMon(1 - si, strong, emphatic ? 155 : strong ? 105 : 50);
     if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
     if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
     if (op.hp > 0) {
@@ -797,7 +799,12 @@ const doMove = async (si, id) => {
       else { const bs = S.mons.filter((m, k) => k !== S.act && m.hp > 0 && (A.bk(m.c) || '').startsWith('st:')).map(m => A.bk(m.c).slice(3)); if (bs.length && RR(S) < .1 * stUp) st = bs[Math.floor(RR(S) * bs.length)]; }
       if (setStatus(O, op, st)) { await sleep(350); msg(`${A.STATUS[st].e} ¡${esc(op.name)} quedó ${A.STATUS[st].n.toLowerCase()}!`); floatTxt(1 - si, A.STATUS[st].e + ' ' + A.STATUS[st].n, 'st'); }
     }
-    hud(); await sleep(600); await SC.camHome(500);
+    // Repartir la lectura del daño entre el plano de impacto y el plano
+    // general. Dejar que la cámara se asiente antes de ceder la iniciativa.
+    hud();
+    await sleep(emphatic ? 420 : 260);
+    await SC.camHome(emphatic ? 600 : 500);
+    await sleep(180);
   } else {
     banner(mv, si, tier);
     if (mv.kig) { S.ki = Math.min(10, S.ki + mv.kig); floatTxt(si, '💎 +' + mv.kig + ' Ki', 'heal'); }
