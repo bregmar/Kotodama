@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #395](https://github.com/bregmar/Kotodama/pull/395) · Fiesta · Faroles del Sumida, grullas de Chureito y arces de Katsuō-ji
+
+En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos. El giro del Daruma depende de la distancia. Verifiqué los tres tableros en Chromium con tres tamaños de pantalla y la retirada de las mallas. Para Claude, comprobar en iPad físico el seguimiento durante la barca, el teleférico y el Daruma, y mantener intactas las duraciones y recompensas. Sin cambios de versión.
