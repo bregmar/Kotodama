@@ -23,8 +23,83 @@ const find = (ov, k) => k && pool(ov).find(el => keyOf(el) === k);
 const show = (ov, el) => { $$('.gp-focus').forEach(x => { if (x !== el) x.classList.remove('gp-focus'); }); if (!el) return; el.classList.add('gp-focus'); key = keyOf(el);
   // que se vea en la lista (sin mover toda la pantalla)
   const sc = el.closest('.fz-cards'); if (sc) { const r = el.getBoundingClientRect(), q = sc.getBoundingClientRect(); if (r.top < q.top) sc.scrollTop -= q.top - r.top + 10; else if (r.bottom > q.bottom) sc.scrollTop += r.bottom - q.bottom + 10; } };
-const cur = (ov) => { let el = find(ov, key); if (!el) { el = ov.querySelector('.fz-card.on') || ov.querySelector('.fz-card.azar') || ov.querySelector('#ok'); } return el; };
-const tick = (t) => { try { const s = G.FZK && G.FZK.sfx; if (G.FZK && G.FZK.tone) G.FZK.tone(t ? 760 : 520, 0, .05, 'triangle', .04); } catch (e) {} };
+const cur = (ov) => {
+  // Con la palanca en reposo no medir todas las tarjetas en cada cuadro.
+  const focus = ov.querySelector('.gp-focus');
+  if (focus && key && keyOf(focus) === key && vis(focus)) return focus;
+  let el = find(ov, key); if (!el) { el = ov.querySelector('.fz-card.on') || ov.querySelector('.fz-card.azar') || ov.querySelector('#ok'); } return el; };
+// Dos notas de madera en el límite, una al avanzar. No doblar el acorde de elección de fiesta.js.
+const tick = (stop, direction = 1) => {
+  if (K.sfx?.on === false || !G.FZK?.tone) return;
+  try {
+    if (stop) {
+      G.FZK.tone(294, 0, .085, 'triangle', .048, 247);
+      G.FZK.tone(220, .055, .1, 'sine', .042, 196);
+    } else {
+      const f = direction > 0 ? 659 : 523;
+      G.FZK.tone(f, 0, .08, 'sine', .06, f * .93);
+      G.FZK.tone(f * 2, 0, .038, 'triangle', .022);
+    }
+  } catch (e) {}
+};
+const pulse = (el, stop = false) => {
+  if (!el?.animate) return;
+  const color = stop ? '#ff7188' : '#ffdf67';
+  const frames = [0, 1, 0].map(a => ({
+    outline: '3px solid ' + color + (a ? 'ff' : '00'), outlineOffset: '-3px',
+    boxShadow: a ? 'inset 0 0 18px ' + color + '88' : 'inset 0 0 0 0 transparent'
+  }));
+  el.animate(frames, {duration: 310, easing:'ease-out'});
+};
+const blocked = el => el.classList.contains('resv') || !!el.querySelector('.fz-tk');
+// Selección con dedo y con mando comparten foco y confirmación, incluso si se regenera el panel.
+document.addEventListener('click', e => {
+  const ov = e.target.closest?.('.fz-cs');
+  const el = ov && e.target.closest('.fz-card,[data-tab],[data-sl]');
+  if (!el) return;
+  key = keyOf(el);
+  const denied = blocked(el);
+  if (denied) tick(true);
+  requestAnimationFrame(() => {
+    if (!ov.isConnected) return;
+    if (el.matches('.fz-card')) {
+      if (denied) pulse(el.querySelector('small'), true);
+      else pulse(ov.querySelector('.fz-cs-sl.on .fz-cs-inf'));
+    } else if (el.dataset.sl != null) {
+      pulse(ov.querySelector('[data-sl="' + el.dataset.sl + '"] .fz-cs-inf'));
+    } else pulse(ov.querySelector('[data-tab].on'));
+  });
+}, true);
+const labels = {
+  ns: ['L','R','ZL','ZR','+'], ps: ['L1','R1','L2','R2','OPTIONS'],
+  xb: ['LB','RB','LT','RT','Menú'], gen: ['5','6','7','8','10']
+};
+let family = '';
+addEventListener('kotodama-pad', () => {
+  const pads = [...navigator.getGamepads()].filter(Boolean);
+  family = pads.length ? G.GP.famOf(G.GP.activePad(pads)) : '';
+  if (!pads.length) {
+    Object.keys(st).forEach(k => delete st[k]);
+    document.querySelector('.fz-cs .fz-gph')?.remove();
+    document.querySelector('.fz-cs .gp-focus')?.classList.remove('gp-focus');
+  }
+});
+const legend = (ov, gp) => {
+  const f = family || G.GP?.famOf?.(gp) || 'gen';
+  let d = ov.querySelector('.fz-gph');
+  if (d && d.dataset.pad === f) return;
+  const bar = ov.querySelector('.fz-cs-bot');
+  if (!bar) return;
+  if (!d) { d = document.createElement('div'); d.className = 'fz-gph'; bar.appendChild(d); }
+  d.dataset.pad = f;
+  const [l,r,zl,zr,start] = labels[f];
+  const icon = j => G.FZ_GPSVG ? '<img alt="" src="data:image/svg+xml,' + encodeURIComponent(G.FZ_GPSVG.one(j, f)) + '">' : '<b>' + (j+1) + '</b>';
+  const pair = (a,b,t) => '<span><b>' + a + '</b><b>' + b + '</b>' + t + '</span>';
+  d.innerHTML = '<span>' + icon(0) + 'Elegir</span>' + pair(l,r,'Personaje') +
+    (ov.querySelectorAll('.human[data-sl]:not([data-dev])').length > 1 ? pair(zl,zr,'Jugador') : '') +
+    (ov.querySelector('[data-az]') ? '<span>' + icon(f === 'ns' ? 2 : 3) + 'Azar</span>' : '') +
+    '<span><b>' + start + '</b>Siguiente</span>';
+};
 // vecino en una dirección: primero lo que está en la misma fila/columna, luego lo más cercano
 const step = (ov, el, dx, dy) => { const [fx, fy, fr] = mid(el); let best = null, bd = 1e9;
   pool(ov).forEach(o => { if (o === el) return; const [x, y, r] = mid(o), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 6) return;
@@ -42,22 +117,32 @@ G.GP_SEL = (gp, k, now) => {
   // al entrar, no tomar como pulsación lo que ya venía apretado
   if (!c.on) { c.on = 1; for (let j = 0; j < 17; j++) c.held[j] = pressed(B[j]); }
   // leyenda de botones abajo (se vuelve a poner si la pantalla se redibuja)
-  if (!ov.querySelector('.fz-gph')) { const bar = ov.querySelector('.fz-cs-bot'); if (bar) { const d = document.createElement('div'); d.className = 'fz-gph'; d.innerHTML = '<span><b>L</b><b>R</b>Personaje</span><span><b>ZL</b><b>ZR</b>Jugador</span><span><b class="r">▲</b>Azar</span><span><b class="r">+</b>Siguiente</span>'; bar.appendChild(d); } }
+  legend(ov, gp);
   let el = cur(ov); if (el && !el.classList.contains('gp-focus')) show(ov, el);
   let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
   const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
-  if (dir && el) { const kk = dir.join(); if (c.nav !== kk || now - c.navT > 150) { if (c.nav !== kk) c.navT = now + 170; else c.navT = now; c.nav = kk; const nx = step(ov, el, dir[0], dir[1]); if (nx) { show(ov, nx); el = nx; tick(0); } } } else if (!dir) c.nav = null;
-  // A y B según la consola (gamepad.js G.GP.backIdx): en Switch B es el de abajo (0) y A el de la derecha (1); en PS5/Xbox al revés
+  if (dir && el) {
+    const kk = dir.join(), fresh = c.nav !== kk;
+    if (fresh || now - c.navT > 150) {
+      c.navT = fresh ? now + 170 : now;
+      c.nav = kk;
+      const nx = step(ov, el, dir[0], dir[1]);
+      if (nx) { show(ov, nx); el = nx; tick(false, dir[0] || -dir[1]); }
+      else if (fresh) { tick(true); pulse(el.querySelector('small') || el, true); }
+    }
+  } else if (!dir) c.nav = null;
+  // En iOS el Switch llega por letra y los demás por posición.
   const bi = G.GP && G.GP.backIdx ? G.GP.backIdx(gp) : 1, ai = bi === 0 ? 1 : 0;
-  const eA = edge(ai), eB = edge(bi), eX = edge(2), eY = edge(3), eL = edge(4), eR = edge(5), eZL = edge(6), eZR = edge(7), eMin = edge(8), ePlus = edge(9);
+  const ns = G.GP?.famOf?.(gp) === 'ns';
+  const eA = edge(ai), eB = edge(bi), eX = edge(ns ? 3 : 2), eY = edge(ns ? 2 : 3), eL = edge(4), eR = edge(5), eZL = edge(6), eZR = edge(7), eMin = edge(8), ePlus = edge(9);
   // A: elegir lo que está en el cuadro
   if (eA && el) { if (el.dataset.sl != null) { const who = el.querySelector('[data-who]'); if (who) click(who); } else click(el); }
   // B: volver (en la selección = salir al menú, como el ✕ de arriba)
   if (eB || eMin) { const bk = ov.querySelector('#bk'); if (bk) click(bk); return true; }
   // L / R: personaje anterior / siguiente, elegido al instante
-  if (eL || eR) { const cs = cards(ov); if (cs.length) { let i = cs.findIndex(x => keyOf(x) === key); if (i < 0) i = cs.findIndex(x => x.classList.contains('on')); i = ((i < 0 ? 0 : i) + (eR ? 1 : -1) + cs.length) % cs.length; key = keyOf(cs[i]); click(cs[i]); const n = find(ov, key); if (n) show(ov, n); } }
+  if (eL || eR) { const cs = cards(ov).filter(card => !blocked(card)); if (cs.length) { let i = cs.findIndex(x => keyOf(x) === key); if (i < 0) i = cs.findIndex(x => x.classList.contains('on')); i = ((i < 0 ? 0 : i) + (eR ? 1 : -1) + cs.length) % cs.length; key = keyOf(cs[i]); click(cs[i]); const n = find(ov, key); if (n) show(ov, n); } }
   // ZL / ZR: jugador anterior / siguiente (solo los que juegan en este aparato)
-  if (eZL || eZR) { const sl = $$('[data-sl]', ov).filter(x => x.classList.contains('human') && !x.dataset.dev); if (sl.length > 1) { let i = sl.findIndex(x => x.classList.contains('on')); i = ((i < 0 ? 0 : i) + (eZR ? 1 : -1) + sl.length) % sl.length; click(sl[i]); key = null; } else tick(1); }
+  if (eZL || eZR) { const sl = $$('[data-sl]', ov).filter(x => x.classList.contains('human') && !x.dataset.dev); if (sl.length > 1) { let i = sl.findIndex(x => x.classList.contains('on')); i = ((i < 0 ? 0 : i) + (eZR ? 1 : -1) + sl.length) % sl.length; click(sl[i]); key = null; } else { tick(true); pulse(ov.querySelector('.fz-cs-sl.on .fz-cs-inf'), true); } }
   // Y: Azar
   if (eY) { const az = ov.querySelector('[data-az]'); if (az) { key = 'az'; click(az); } }
   // X: dificultad de la compu en su placa
