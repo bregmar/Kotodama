@@ -123,20 +123,36 @@
     turn.setAttribute('aria-live', 'polite');
     hud.appendChild(turn);
     let upcoming = [];
+    // Un aturdimiento consume el turno, pero no adelanta la técnica del jefe.
+    const cicloJefe = 3;
+    const fichaTurno = (celda, u, etiqueta) => {
+      const jefe = u?.boss && !u.stun && E.BOSS?.special?.[u.id];
+      const carga = jefe ? 1 + (u.turns || 0) % cicloJefe : 0;
+      const aviso = u?.stun ? 'Aturdido' : carga === cicloJefe ? 'Especial'
+        : carga ? 'Carga ' + carga + '/' + cicloJefe : '';
+      const titulo = aviso ? etiqueta + ' · ' + aviso : etiqueta;
+      const nombre = u ? u.n : 'Nueva ronda';
+      // Las actualizaciones de vida también llaman a nextTurn. No repetir avisos
+      // al lector de pantalla ni reiniciar la animación si el turno sigue igual.
+      if (celda.firstChild.textContent !== titulo) celda.firstChild.textContent = titulo;
+      if (celda.lastChild.textContent !== nombre) celda.lastChild.textContent = nombre;
+      celda.classList.toggle('enemy', !!u?.side);
+      celda.classList.toggle('px-carga', carga > 0);
+      celda.classList.toggle('px-peligro', carga === cicloJefe);
+      celda.classList.toggle('px-aturdido', !!u?.stun);
+    };
     const showTurn = (a, order) => {
       hud.querySelector('.px-title').hidden = true;
       upcoming = order.slice(order.indexOf(a) + 1);
       turn.innerHTML = '<div><small>Ahora</small><strong></strong></div><div><small>Después</small><strong></strong></div>';
-      turn.firstChild.lastChild.textContent = a.n;
-      turn.firstChild.classList.toggle('enemy', !!a.side);
+      fichaTurno(turn.firstChild, a, 'Ahora');
       hud.querySelectorAll('.px-pc').forEach(e => e.classList.toggle('acting', U[+e.dataset.i] === a));
       nextTurn();
     };
     const nextTurn = () => {
       if (!turn.lastChild) return;
       const next = upcoming.find(u => u.hp > 0 && !u.stun);
-      turn.lastChild.lastChild.textContent = next ? next.n : 'Nueva ronda';
-      turn.lastChild.classList.toggle('enemy', !!next?.side);
+      fichaTurno(turn.lastChild, next, 'Después');
     };
     const upd = () => { nextTurn(); hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; e.querySelector('.px-hpb i').style.width = (u.hp / u.max * 100) + '%'; e.querySelector('.px-kib i').style.width = Math.min(100, u.ki) + '%'; e.querySelector('em').textContent = u.hp + ' / ' + u.max; e.classList.toggle('ko', u.hp <= 0); e.classList.toggle('low', u.hp > 0 && u.hp < u.max * .3); e.classList.toggle('kifull', u.ki >= KCOST); });
       const kz = hud.querySelector('.px-kiz'); kz.querySelector('i').style.width = kizuna + '%'; kz.classList.toggle('full', kizuna >= 100); };
@@ -1470,7 +1486,7 @@
     // ---------------- bucle
     (async () => { await sleep(300); await encounter(); const boss = U.find(u => u.boss); const BH = K.rpgPx.BOSS; if (boss && BH && BH.onIntro) { try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; } call('¡A pelear!', 'big'); await sleep(1300);
       let round = 0; while (alive(0).length && alive(1).length && round < 40) { round++; if (SEV.length) await storyRound(round); const order = U.filter(u => u.hp > 0).sort((a, b) => b.spd - a.spd);
-        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; showTurn(a, order); a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(a.boss ? 590 : 440); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % 3 === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
+        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; showTurn(a, order); a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(a.boss ? 590 : 440); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % cicloJefe === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
       turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
       const win = alive(0).length > 0; if (win) { await sleep(360); if (closed) return; heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
       if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();
