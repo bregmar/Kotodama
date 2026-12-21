@@ -625,11 +625,37 @@ const hito = (st, tipo) => {
 const ride = async (A, i, pts, veh, to, ms, seat = .3, tipo) => { const S = A.S, st = S.st, o = S.pl[i].obj; pts = [o.position.clone()].concat(pts); if (veh) { veh.traverse(m => { if (m.isMesh) m.castShadow = true; }); st.s.add(veh); }
   const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1])); const tot = L[L.length - 1] || 1;
   const at = (u) => { const d = u * tot; let k = 1; while (k < L.length - 1 && L[k] < d) k++; const t = (d - L[k - 1]) / ((L[k] - L[k - 1]) || 1); return [pts[k - 1].clone().lerp(pts[k], t), pts[k].clone().sub(pts[k - 1])]; };
-  const fx=hito(st,tipo);
   try {
-    await st.tween(ms, (q) => { const [pos, dir] = at(q); const ry = Math.atan2(dir.x, dir.z); if (veh) { veh.position.copy(pos); veh.rotation.y = ry; } o.position.copy(pos); o.position.y += veh ? seat : 0; o.rotation.y = ry; fx?.frame(o.position,q); st.look(o.position.clone(), 12, 8); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-  } finally { fx?.dispose(); }
-  const p = S.pl[i]; p.hist = []; await A.hopTo(i, to, true); p.pos = to; if (veh) { await st.tween(400, (k) => veh.scale.setScalar(1 - k * .95)); st.s.remove(veh); } A.placeAll(); A.focus(i); };
+    const fx = hito(st,tipo);
+    try {
+      await st.tween(ms, (q) => { const [pos, dir] = at(q); const ry = Math.atan2(dir.x, dir.z); if (veh) { veh.position.copy(pos); veh.rotation.y = ry; } o.position.copy(pos); o.position.y += veh ? seat : 0; o.rotation.y = ry; fx?.frame(o.position,q); st.look(o.position.clone(), 12, 8); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    } finally { fx?.dispose(); }
+    // Al bajar del vehículo se conserva el salto normal y sus saludos.
+    const p = S.pl[i], desde = o.position.clone(), hasta = S.pts[to].clone().setY(A.tileY(to)+.3);
+    const estrella = G.FZ_ESTRELLA?.transporte?.(st, desde, hasta, 0xffb082);
+    const seguir = () => estrella.frame(o.position);
+    if (estrella) st.upd.push(seguir);
+    p.hist = [];
+    try { await A.hopTo(i, to, true); }
+    finally {
+      const j = st.upd.indexOf(seguir);
+      if (j >= 0) st.upd.splice(j, 1);
+      estrella?.dispose();
+    }
+    p.pos = to;
+    if (veh) await st.tween(400, k => veh.scale.setScalar(1 - k * .95));
+  } finally {
+    // Barco, cabina y tina se construyen para este viaje y no se reutilizan.
+    if (veh) {
+      st.s.remove(veh);
+      veh.traverse(obj => {
+        obj.geometry?.dispose();
+        obj.material?.dispose();
+      });
+    }
+  }
+  A.placeAll(); A.focus(i);
+};
 const nodeOf = (S, pred) => S.nodes.findIndex(pred);
 const loopAt = (S, k) => { let a = S.startAt; for (let j = 0; j < k; j++) a = S.nodes[a].nx[0]; return a; };
 const EV = {};
