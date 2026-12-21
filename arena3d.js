@@ -423,7 +423,7 @@ A.Scene = class {
       this.charge(i, col, 1300); K.tone && K.tone(180, 0, 1.3, 'sawtooth', .05, 900);
       const dolly = this.camTo(hero(R * .85, me.h * .22), look.clone().setY(me.h * .62), 1300, 'io'); banner && banner(); await dolly;
       this.flash(col, 6, 250); this.shake = .35;
-      await this.camTo(mid.clone().addScaledVector(side, 13).setY(3.2), mid, 300, 'out');
+      await this.camTo(mid.clone().addScaledVector(side, cue && !cue.hit ? 17 : 13).setY(3.2), mid, 300, 'out');
     } else if (ult) {
       const back = me.g.position.clone().add(new TH.Vector3(i ? 2.5 : -2.5, me.h * .6, i ? -4 : 4.5));
       await this.camTo(back, me.g.position.clone().setY(me.h * .6), 500);
@@ -432,7 +432,7 @@ A.Scene = class {
       await this.camTo(new TH.Vector3(i ? 6 : -6, 4.5, i ? -3 : 8), new TH.Vector3((from.x + to.x) / 2, 1.4, (from.z + to.z) / 2), 380);
     } else if (tier >= 2 && me.glb) {
       await this.camTo(hero(R * 1.15, me.h * .4), look, 380, 'out'); banner && banner(); this.charge(i, col, 500); await sleep(450);
-      await this.camTo(mid.clone().addScaledVector(side, 11).setY(2.8), mid, 260, 'out');
+      await this.camTo(mid.clone().addScaledVector(side, cue && !cue.hit ? 17 : 11).setY(2.8), mid, 260, 'out');
     } else if (tier >= 2) {
       const over = me.g.position.clone().add(new TH.Vector3(i ? 3 : -3.2, 2.4, i ? -3.6 : 4.2));
       await this.camTo(over, to, 420); banner && banner();
@@ -450,6 +450,13 @@ A.Scene = class {
     // Una embestida cambia la posición del emisor durante la preparación.
     from.copy(me.g.position).setY(me.h * .55 + (me.dy || 0));
     const big = tier >= 3, n = ult ? 3 : 1, sz = ult ? 2 : big ? 1.4 : .9;
+    // Un ataque fallido no debe explotar en el blanco. La postura y el
+    // encuadre del emisor se conservan hasta que pase la estela.
+    if (cue && !cue.hit) {
+      await this.miss(j, { from, col, big });
+      cue.evaded = true;
+      return;
+    }
     const own = id && FX[id];
     if (own) await own(this, from, to, ground, me, tg, big);
     else switch (type) {
@@ -461,7 +468,6 @@ A.Scene = class {
       case 'espiritu': this.snd('ghost'); this.orbs(to, col, 850); await sleep(700); this.glowAt(to, '#b48cff', big ? 9 : 5, 700); this.burst(to, '#c7a6ff', big ? 90 : 45, { spd: 5, grav: -1.5, life: 1200, size: .55 }); break;
       default: this.snd('gold'); await this.projectile(from, to, '#ffd45a', sz * 1.2, 380, .8, 1); this.shockRing(ground, '#ffd45a', 10, 800); this.glowAt(to, '#fff0a0', 9, 700); this.burst(to, '#ffe28a', 100, { spd: 8, size: .5 }); this.flash('#ffe28a', 8);
     }
-    if (cue && !cue.hit) return;
     const combo = cue && cue.combo;
     this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo);
     this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
@@ -469,7 +475,58 @@ A.Scene = class {
   }
   async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
   async buff(i, color = '#ffd45a', id) { const m = this.mons[i]; this.snd('buff'); if (id && await this.selfFx(i, id)) return; this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
-  async miss(i) { const m = this.mons[i]; const x0 = m.g.position.x; await this.tween(380, (k) => { m.g.position.x = x0 + Math.sin(k * Math.PI) * (i ? .9 : -.9); }); m.g.position.x = x0; }
+  async miss(i, shot) {
+    const m = this.mons[i]; if (!m || m.gone) return;
+    const TH = T(), origin = m.g.position.clone(), u = m.away;
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dy = m.dy || 0, lean = m.lean || 0, spin = m.spin || 0;
+    // La sombra sigue anclada al suelo. El rival desvía el cuerpo mientras
+    // el poder cruza por debajo, sin estirar extremidades ni cambiar pesos.
+    const arc = shot ? Math.min(1.05, .42 * m.h) : .26;
+    const streaks = [], dir = new TH.Vector3(), pos = new TH.Vector3();
+    if (shot && !quiet) {
+      dir.subVectors(origin, shot.from).setY(0).normalize();
+      // Una estela de tres capas, sin ráfagas de partículas por fotograma.
+      for (const [map, color, length, height] of [[GLOW, shot.col, 3, .94], [DOT, shot.col, 1.9, .31], [DOT, '#ffffff', 1.3, .14]]) {
+        const sp = new TH.Sprite(new TH.SpriteMaterial({ map, color, transparent: true, depthWrite: false, opacity: 0 }));
+        const size = shot.big ? 1.18 : 1;
+        sp.scale.set(length * size, height * size, 1);
+        sp.center.x = .8;
+        streaks.push(sp);
+        this.s.add(sp);
+      }
+    }
+    try {
+      const fade = t => ease.io(Math.max(0, Math.min(1, t)));
+      await this.tween(quiet ? 340 : shot ? 770 : 480, k => {
+        const launch = Math.min(1, Math.max(0, (k - .12) / .6));
+        const jump = quiet ? 0 : 16 * launch * launch * (1 - launch) * (1 - launch);
+        const shift = fade((k - .1) / .35) - fade((k - .55) / .45);
+        const land = quiet ? 0 : fade((k - .59) / .13) - fade((k - .72) / .28);
+        const dist = shift * (quiet ? .12 : .55);
+        m.g.position.set(origin.x + u.x * dist, origin.y, origin.z + u.z * dist);
+        m.dy = dy + arc * jump;
+        m.lean = lean + (quiet ? 0 : .16 * jump - .09 * land);
+        m.spin = spin + (i ? -1 : 1) * .24 * jump;
+        if (!streaks.length) return;
+        const travel = Math.min(1, k / .46);
+        pos.lerpVectors(shot.from, origin, travel);
+        pos.y = .25 + (shot.from.y - .25) * (1 - travel) ** 2;
+        pos.addScaledVector(dir, Math.max(0, k - .46) * 16);
+        // Dirección en el plano de la cámara, incluso tras girar el iPad.
+        const e = this.cam.matrixWorld.elements;
+        const angle = Math.atan2(e[4] * dir.x + e[6] * dir.z, e[0] * dir.x + e[2] * dir.z);
+        for (const sp of streaks) {
+          sp.position.copy(pos);
+          sp.material.rotation = angle;
+          sp.material.opacity = fade(k / .16) - fade((k - .54) / .23);
+        }
+      }, 'lin');
+    } finally {
+      m.g.position.copy(origin); m.dy = dy; m.lean = lean; m.spin = spin;
+      for (const sp of streaks) { this.s.remove(sp); sp.material.dispose(); }
+    }
+  }
   // Golpe Final Kotodama: cámara lenta, órbita, ráfaga y el rival se deshace en luz
   async finisher(i, type) {
     const TH = T(), j = 1 - i, me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;

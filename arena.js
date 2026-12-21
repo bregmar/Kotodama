@@ -794,8 +794,15 @@ const doMove = async (si, id) => {
       const tm = B.tm = B.tm || { p: 0, g: 0, n: 0 }; if (si === 0) { tm.n++; if (tq === 'p') tm.p++; else if (tq === 'g') tm.g++; } else { tm.n++; if (gq === 'p') tm.p++; else if (gq === 'g') tm.g++; }
       if (tq === 'p' && !dodge) hit = true;
     }
-    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id, { hit, combo: (S.combo || 0) + 1 });
-    if (!hit) { S.combo = 0; call('miss'); if (dodge) setTimeout(() => msg(`🌀 ¡${esc(op.name)} se escurrió!`), 300); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
+    const cue = { hit, combo: (S.combo || 0) + 1 };
+    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id, cue);
+    if (!hit) {
+      S.combo = 0; call('miss');
+      floatTxt(1 - si, dodge ? '¡Esquiva!' : '¡Falló!', 'miss');
+      if (!cue.evaded) await SC.miss(1 - si); // escena plana o sin animación
+      msg(dodge ? '¡' + esc(op.name) + ' lo esquivó!' : '¡El ataque de ' + esc(me.name) + ' pasó de largo!');
+      await sleep(500); await SC.camHome(); return;
+    }
     const r = calc(S, O, mv); me.first = false;
     if (mv.hits) { const nh = mv.hits[0] + Math.floor(RR(S) * (mv.hits[1] - mv.hits[0] + 1)); r.n = Math.round(r.n * nh); r.hits = nh; }
     { const k = (tq === 'p' ? 1.25 : tq === 'g' ? 1.1 : 1) * (gq === 'p' ? .55 : gq === 'g' ? .8 : 1) * (foeP ? 1.2 : 1); if (k !== 1) r.n = Math.max(1, Math.round(r.n * k)); }

@@ -57,7 +57,7 @@ if (SP) {
   const _lunge = SP.lunge; SP.lunge = function (i) { sfx.whoosh(); return _lunge.call(this, i); };
   const _faint = SP.faint; SP.faint = function (i) { setTimeout(() => sfx.crowd(i ? 1 : -1), 500); { const bt = document.querySelector('.ar-bt'); if (bt) { const k = document.createElement('div'); k.className = 'ar-ko'; k.textContent = 'K.O.'; bt.appendChild(k); setTimeout(() => k.remove(), 1600); } } return _faint.call(this, i); };
   const _cheer = SP.cheer; SP.cheer = function (i) { sfx.applause(); return _cheer.call(this, i); };
-  const _miss = SP.miss; SP.miss = function (i) { sfx.dodge(); return _miss.call(this, i); };
+  const _miss = SP.miss; SP.miss = function (i, shot) { sfx.dodge(); return _miss.call(this, i, shot); };
   const _buff = SP.buff; SP.buff = function (...a) { sfx.powerUp(); return _buff.call(this, ...a); };
   const _heal = SP.heal; SP.heal = function (...a) { sfx.healS(); return _heal.call(this, ...a); };
 }
