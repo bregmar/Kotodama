@@ -991,3 +991,9 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #569](https://github.com/bregmar/Kotodama/pull/569) · Fiesta · El zorro entra por el camino y emerge bajo el torii de su madriguera
+
+En `fiesta-mecanica.js` apoyé el portal de fuga en el camino, nivelé el santuario junto a su joya y encuadré al guardián saliendo por el segundo portal. Probé Kinkaku-ji en Chromium con tres tamaños de pantalla y 160 combinaciones de lógica en diez mapas, también interrumpidas durante la salida.
+
+Para Claude queda integrar junto al PR #567 de voces conservando ambos cambios de `fiesta-mecanica.js` y ambas entradas de este registro. Comprobar en iPad físico el regreso desde las dos casillas de Kinkaku-ji con movimiento normal y reducido, la lectura del bote y el uso de memoria al repetir el evento.
