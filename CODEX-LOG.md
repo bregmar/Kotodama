@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #406](https://github.com/bregmar/Kotodama/pull/406) · Fiesta · Revelar cada Daruma con cámara suave y marcador de toques
 
 Daruma muestra los toques y acompaña la revelación. Clasificación 100 frente a 94 comprobada. Claude, revisar transiciones con cuatro jugadores en iPad.
+
+## 2026-12-21 · [PR #411](https://github.com/bregmar/Kotodama/pull/411) · Fiesta · Mostrar el récord de rama y anticipar la frenada del Buda
+
+Trepa-Daruma y Buda muestran récord y tiempo para frenar. Escenas aisladas en Chromium. Claude, integrar después de #406 y probar interacción en iPad.
