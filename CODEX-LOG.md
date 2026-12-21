@@ -862,3 +862,14 @@ En Carrera de Mikoshi corregí la rotación de la cubierta que desviaba las vara
 ## 2026-12-21 · [PR #551](https://github.com/bregmar/Kotodama/pull/551) · Fiesta · Encuadre del gigante y recorrido del mazo en Kanabō
 
 Corregí la superposición del marcador sobre la cara del gigante, di más margen a la plaza y suavicé el recorrido del mazo en Kanabō. Completadas tres partidas en Chromium. Para Claude, integrar tras #507 con #538. Validar en iPad físico con controles táctiles y mando.
+## 2026-12-21 · [PR #492](https://github.com/bregmar/Kotodama/pull/492) · Fiesta · Respetar empates y apuestas de los duelos al volver al tablero
+
+Corrección de resultados de duelo en fiesta.js. Con empate explícito nadie pierde fichas, tampoco se concede la apuesta si se interrumpe el duelo. Validé 1200 combinaciones en Chromium. Claude, comprobar Pum-Mochi con empate y una batalla por casilla en iPad, conservando los cambios paralelos en otras secciones de fiesta.js.
+
+## 2026-12-21 · [PR #516](https://github.com/bregmar/Kotodama/pull/516) · Fiesta · Duelos con puntería legible, encuadres adaptables y empates sin sorteo
+
+Revisión de 16 duelos. Ajusté la carga de Avioncitos y Trompos, el encuadre y la entrega de la última pieza en Kaiten Sushi, y los empates y cierres por inactividad. Nueve pruebas sin entrada y capturas antes y después en tres tamaños. Para Claude queda integrar primero #492, conservar los cambios paralelos de fiesta-minis-vs.js y probar mandos, tacto, audio, memoria y fluidez en iPad real.
+
+## 2026-12-21 · [PR #552](https://github.com/bregmar/Kotodama/pull/552) · Fiesta · Metas visibles e indicador del lazo en Tsunahiki
+
+En fiesta-minis3.js se corrigieron las metas ocultas bajo la lona y se añadió un indicador móvil alineado con el lazo. Claude, integrar tras #516. Pendiente comprobar visibilidad y respuesta con dos mandos en iPad.
