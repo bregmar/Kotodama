@@ -10,12 +10,8 @@
 const G = K.games = K.games || {};
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tone = (...a) => { try { K.sfx && K.sfx.on && K.tone && K.tone(...a); } catch (e) { } };
-const thump = (k) => { tone(110 - k * 8, 0, .3, 'sine', .16, 60); tone(660 + k * 90, 0, .09, 'triangle', .05); };
-// Un golpe por puesto y una sola cadencia de cierre, incluso con cuatro ganadores.
-// Cada nota comprueba que seguimos aquí por si se pulsó Seguir a mitad del acorde.
-const fanfare = o => [0, 4, 7, 12].forEach((s, j) => setTimeout(() => {
-  if (o.isConnected && !document.hidden) tone(523 * Math.pow(2, s / 12), 0, .35, 'triangle', .07);
-}, j * 85));
+// miniRound y teamRound ya tocan la fanfarria. Solo un acento corto por puesto.
+const accent = rank => tone([784, 523, 392, 330][rank] || 330, 0, rank ? .11 : .19, 'sine', rank ? .036 : .052);
 const img = (c) => G._fzImg ? G._fzImg(c) : '';
 const cut = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : null;
 // colores del número: oro, plata, bronce, acero
@@ -36,10 +32,18 @@ const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k);
   const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = skip || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const delay = rank => reduced ? 0 : 200 + 380 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 240 : 0);
   const shared = rows.filter(r => r.rank === 0).length > 1;
-  o.innerHTML = `<div class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2>RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
+  const tied = shared && (!head || rows.every(r => r.rank === 0));
+  const title = tied ? '¡EMPATE!' : '¡VICTORIA!';
+  const stamp = tied ? '同点' : '勝利';
+  const reveal = () => {
+    o.querySelector('.fzr-kj').textContent = stamp;
+    o.querySelector('h2').textContent = title;
+    o.classList.add('fzr-final');
+  };
+  o.innerHTML = `<div style="--result:${delay(0)}ms" class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
       return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(r.rank)}ms">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
@@ -52,12 +56,15 @@ const show = ({ rows, skip, dbl, head }) => {
   // pestaña se muestran los totales sin reproducir de golpe los sonidos atrasados.
   const labels = o.querySelectorAll('.fzr-pt b'), start = performance.now();
   const beats = places.map(rank => delay(rank) + 220);
-  let next = 0;
+  const showTitle = !skip && places.includes(0);
+  let next = 0, pending = showTitle;
+  if (reduced && pending) reveal();
   const tick = now => {
     if (!o.isConnected) return;
     const elapsed = now - start;
+    if (pending && elapsed >= delay(0)) { reveal(); pending = false; }
     while (next < beats.length && elapsed >= beats[next]) {
-      if (!document.hidden && elapsed - beats[next] < 150) thump(next);
+      if (!document.hidden && elapsed - beats[next] < 150) accent(places[next]);
       next++;
     }
     let counting = false;
@@ -72,9 +79,6 @@ const show = ({ rows, skip, dbl, head }) => {
     if (counting) requestAnimationFrame(tick);
   };
   if (!reduced) requestAnimationFrame(tick);
-  if (places.includes(0)) setTimeout(() => {
-    if (o.isConnected && !document.hidden) fanfare(o);
-  }, reduced ? 0 : delay(0) + 440);
   return o;
 };
 G.FZ_RES = { show, off };
