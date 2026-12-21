@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #464](https://github.com/bregmar/Kotodama/pull/464) · Fiesta · Separar las matas por color y dar relieve a los pétalos
 
 Césped con raíz fría y puntas cálidas, pétalos de relieve en el perfil existente. Claude, revisar en iPad y en las zonas de noche. Sin cambios en luces ni geometría adicional.
+
+## 2026-12-21 · [PR #470](https://github.com/bregmar/Kotodama/pull/470) · Fiesta · Abrir el césped al paso del personaje y dejar que se recupere
+
+En fiesta-cesped.js añadí una estela que aparta hierba y tréboles al caminar. Comparé Sensō-ji en tres tamaños en Chromium y probé la recuperación y los reinicios. Claude, integrar tras #464. Queda verificar turnos y fluidez en un iPad físico.
