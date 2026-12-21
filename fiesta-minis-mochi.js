@@ -24,6 +24,28 @@ const woodTex = (base, dark, n = 70, rep = [1, 1]) => { const t = cv(256, 256, (
 const endTex = (base, dark) => cv(128, 128, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let r = 4; r < 64; r += rnd(3, 6)) { g.strokeStyle = `rgba(${dark},${rnd(.12, .3).toFixed(2)})`; g.lineWidth = rnd(.8, 2); g.beginPath(); g.arc(64 + rnd(-1, 1), 64 + rnd(-1, 1), r, 0, 7); g.stroke(); }
   g.strokeStyle = `rgba(${dark},.35)`; g.lineWidth = 1.2; for (let k = 0; k < 3; k++) { const a = rnd(0, 6.28); g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } });
 const mochiTex = () => cv(256, 128, (g, w, h) => { g.fillStyle = '#fffdf7'; g.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${rnd(0, 1) < .5 ? '235,226,206' : '255,255,255'},${rnd(.2, .6).toFixed(2)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(.6, 2.4), 0, 7); g.fill(); } });
+// El aviso comparte el umbral del golpe y se reconoce sin distinguir colores.
+const riesgo = p => p.hin > .25;
+const diametroMeta = .82;
+const avisoMano = () => cv(256, 256, g => {
+  g.translate(128, 128);
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i + .5) * PI / 4;
+    g.lineTo(Math.cos(a) * 109, Math.sin(a) * 109);
+  }
+  g.closePath();
+  g.fillStyle = 'rgba(108,12,36,.28)';
+  g.fill();
+  g.moveTo(-67, 67);
+  g.lineTo(67, -67);
+  g.lineJoin = g.lineCap = 'round';
+  for (const [w, c] of [[28, '#592035'], [21, '#fff1ce'], [13, '#ef394c']]) {
+    g.lineWidth = w;
+    g.strokeStyle = c;
+    g.stroke();
+  }
+});
 const ringTex = (c, w0 = 16) => cv(256, 256, (g) => { g.lineWidth = w0 + 10; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); g.lineWidth = w0 + 4; g.strokeStyle = '#fff'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); g.lineWidth = w0; g.strokeStyle = c; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); });
 const softTex = () => cv(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(.5, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const kanjiTex = (txt, bg = '#d9b27a', fg = '#2a160c', w = 128, h = 256) => cv(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(80,40,10,.35)'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
@@ -158,8 +180,8 @@ const ICON = '<svg viewBox="0 0 64 64" width="1.15em" height="1.15em" style="ver
 
 // ---------- el duelo ----------
 DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDress() { return S3on(); }, noFace: true,
-  d: 'Mochitsuki de Año Nuevo: tú golpeas con el kine (el mazo de madera) y Tanuki voltea el mochi con la mano. Toca cuando el círculo se cierre sobre el mochi para ganar un punto. Si golpeas cuando la mano de Tanuki está dentro (círculo rojo), pierdes un punto. ¡Ojo: a veces la mano regresa de sorpresa! Gana quien tenga más puntos en 20 segundos.',
-  how: () => 'Toca cuando el círculo se cierre. Nunca con la mano dentro',
+  d: 'Golpea el mochi al coincidir los aros. Dos aciertos seguidos abren un golpe extra con aro dorado. Cada acierto suma un punto. Si aparece la señal de peligro, espera a que Tanuki retire la pata o perderás un punto. Gana quien sume más en 20 segundos.',
+  how: () => 'Haz coincidir los aros. Tras dos aciertos, golpea de nuevo al cerrarse el aro dorado.',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9cc6f0', '#e4effa', '#fff8ee'); st.setScene(sc); F.floor(sc, 0xb9a184, 80); const fancy = S3on(); if (fancy) premiumDeco(st, sc); yard(st, sc);
     const seed = Math.random() * 1000, rng = (n, s) => { const x = Math.sin((n + 1) * 127.1 + s * 311.7 + seed) * 43758.5453; return x - Math.floor(x); }; // azar igual para los dos (por número de vuelta)
     const UX = 1.75, US = .8, MT = US * (.55 + .31 * .44), P = [], soft = softTex(); // US: tamaño del usu (a la medida de los personajes); MT: altura de la cara de arriba del mochi
@@ -171,44 +193,111 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       const tp = new TH.Vector3(ux + f * .66, 0, uz - .5), td = new TH.Vector3(ux, 0, uz).sub(tp).normalize();
       let tan = null; try { tan = await C.makeMon({ pj: 'tanuki' }, .9); tan.userData.noFace = true; tan.userData.noTag = 1; tan.position.copy(tp); tan.rotation.y = Math.atan2(td.x, td.z); sc.add(tan); } catch (e) { tan = null; }
       const oke = okeMesh(); oke.position.set(ux + f * 1.08, 0, uz - .05); sc.add(oke);
-      // su brazo (Tanuki es una figura sin esqueleto): brazo peludo que se estira y pata con almohadillas
-      const fur = Mt(0x6b4a32, { roughness: .8 }), arm = mesh(new TH.CylinderGeometry(.04, .05, 1, 10), fur); sc.add(arm); const paw = new TH.Group(); const pm = Mt(0x3e2a1e, { roughness: .55 });
-      const pb = mesh(new TH.SphereGeometry(.07, 16, 12), pm); pb.scale.set(1, .72, 1.2); paw.add(pb); for (let k = 0; k < 4; k++) paw.add(mesh(new TH.SphereGeometry(.026, 8, 6), pm, (k - 1.5) * .034, -.01, .075)); const pad = mesh(new TH.SphereGeometry(.04, 10, 8), Mt(0xd8a090, { roughness: .5 }), 0, -.045, .02); pad.scale.set(1, .4, 1); paw.add(pad); sc.add(paw);
+      // El modelo de Tanuki no tiene huesos. Dos piezas rígidas salen de su pata
+      // exterior, con una articulación redonda y una manopla de cocina.
+      const arm = new TH.Group(), paw = new TH.Group(), fur = Mt(0x67391f), pm = Mt(0x42241a);
+      const len = .29, upper = mesh(new TH.CylinderGeometry(.066, .08, len, 12), fur);
+      const lower = mesh(new TH.CylinderGeometry(.055, .066, len, 12), fur);
+      const joint = mesh(new TH.SphereGeometry(.067, 12, 8), fur);
+      const cuff = mesh(new TH.CylinderGeometry(.067, .067, .046, 12), Mt(0xb22c23), 0, len / 2 - .04, 0);
+      lower.add(cuff); arm.add(upper, lower, joint); sc.add(arm);
+      arm.userData.parts = { upper, lower, joint, len };
+      const palm = mesh(new TH.SphereGeometry(.084, 16, 12), pm);
+      palm.scale.set(1, .8, 1.12); paw.add(palm);
+      for (let k = -1; k <= 1; k++) paw.add(mesh(new TH.SphereGeometry(.032, 10, 8), pm, k * .044, -.012, .073 - Math.abs(k) * .012));
+      sc.add(paw);
       // anillo: blanco tenue = meta (el tamaño del mochi); de color = el que se cierra
-      const ringM = (c, o) => new TH.Sprite(new TH.SpriteMaterial({ map: ringTex(c), transparent: true, depthWrite: false, depthTest: false, opacity: o })); const tgt = ringM('#ffffff', .55), ring = ringM(X().COLS[i], 1), red = ringM('#ff3b3b', 0);
-      [tgt, ring, red].forEach((s, k) => { s.renderOrder = 20 + k; s.position.set(ux, MT - .02, uz + .05); s.scale.setScalar(.66); sc.add(s); });
+      const ringM = (c, o, map = ringTex(c)) => new TH.Sprite(new TH.SpriteMaterial({ map, transparent: true, depthWrite: false, depthTest: false, opacity: o })); const tgt = ringM('#ffffff', .55), ring = ringM(X().COLS[i], 1), red = ringM(null, 0, avisoMano());
+      [tgt, ring, red].forEach((s, k) => { s.renderOrder = 20 + k; s.position.set(ux, MT - .02, uz + .05); s.scale.setScalar(diametroMeta); sc.add(s); });
       const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, depthTest: false, blending: TH.AdditiveBlending, opacity: 0 })); glow.renderOrder = 19; glow.position.copy(tgt.position); glow.scale.setScalar(.85); sc.add(glow);
       // vapor del mochi recién hecho
       const steam = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: soft, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { t: k / 7, x: rnd(-.1, .1), z: rnd(-.08, .08) }; sc.add(s); steam.push(s); }
-      const cpu = G.FZ_CPU(S0.pl[i]); P.push({ i, f, ux, uz, usu, mo, mon, tan, tp, td, oke, arm, paw, pm, tgt, ring, red, glow, steam, pts: 0, cpu, skill: G.FZ_K(cpu, 'g', rnd(.72, .86)), n: 0, ph: 'fold', t: 0, fd: .8, rd: 1, rt: 0, fAt: -1, feinted: false, hin: 0, hv: 0, wet: 0, sw: -1, cool: 0, sq: 0, ay: 0, lean: 0, k: 0, cpuAt: -1, cpuFake: -1 }); }
-    // kine: los personajes tienen brazos cortitos, así que las manos suben poco (arco corto frente al pecho) y el mango gira mucho:
-    // arriba la cabeza del kine queda sobre la cabeza del personaje; al bajar, el mango queda casi horizontal y la cara de abajo pega en el mochi.
-    // El mazo va un poco hacia la cámara (zo) para no atravesar la cabeza; las manos se pegan al mango con IK.
+      const cpu = G.FZ_CPU(S0.pl[i]); P.push({ i, f, ux, uz, usu, mo, mon, tan, tp, td, oke, arm, paw, pm, tgt, ring, red, glow, steam, pts: 0, racha: 0, extra: false, cpu, skill: G.FZ_K(cpu, 'g', rnd(.72, .86)), n: 0, ph: 'fold', t: 0, fd: .8, rd: 1, rt: 0, fAt: -1, feinted: false, hin: 0, hv: 0, wet: 0, sw: -1, cool: 0, sq: 0, ay: 0, lean: 0, k: 0, cpuAt: -1, cpuFake: -1 }); }
+    // Un mango en T permite que también los jugadores de hombros anchos
+    // sujeten el kine sin alargar los brazos ni cruzarlos por el pecho.
     const V3 = () => new TH.Vector3(); sc.updateMatrixWorld(true);
     P.forEach(p => { const L = armOf(p.mon, 'Left'), R = armOf(p.mon, 'Right'); p.arms = L && R ? [L, R] : null; p.spine = boneBy(p.mon, /(^|[:_])Spine0?2?$/i);
       let S = V3(), reach = .3; if (p.arms) { const a = p.arms[0].up.getWorldPosition(V3()), b = p.arms[1].up.getWorldPosition(V3()); S = a.clone().add(b).multiplyScalar(.5); const e = p.arms[0].fo.getWorldPosition(V3()), w = p.arms[0].ha.getWorldPosition(V3()); reach = a.distanceTo(e) + e.distanceTo(w); }
       else S.set(p.mon.position.x, .75, p.mon.position.z);
-      p.S0 = S.clone().sub(p.mon.position); p.R = clamp(reach * .9, .12, .45); p.zo = p.uz - p.mon.position.z - p.S0.z + .02; p.phI = .05; p.phUp = .95; p.thUp = 1.9;
+      p.S0 = S.clone().sub(p.mon.position); p.R = clamp(reach * .69, .09, .34);
+      p.mon.position.z = p.uz - p.S0.z; p.phI = .05; p.phUp = .32; p.thUp = .72;
+      if (p.arms) {
+        const span = p.arms[0].up.getWorldPosition(V3()).sub(p.arms[1].up.getWorldPosition(V3()));
+        span.y = 0; span.x *= .35;
+        if (span.lengthSq() < 1e-6) span.set(0, 0, -.2 * p.f);
+        p.half = span.multiplyScalar(.43);
+      }
       const gy = S.y + p.R * Math.sin(p.phI), dy = MT + .16 - gy, Lh = clamp(Math.hypot(.82, dy), .75, 1.1), dx = Math.sqrt(Math.max(.1, Lh * Lh - dy * dy));
-      p.Lh = Lh; p.thI = Math.atan2(dy, dx); const gx = p.ux - p.f * dx; p.mon.position.x = gx - p.f * p.R * Math.cos(p.phI) - p.S0.x; p.kine = kineMesh(Lh); sc.add(p.kine); });
-    const grip = V3(), dir = V3(), side = V3(), tA = V3(), tB = V3(), pole = V3(), zAx = new TH.Vector3(0, 0, 1);
+      p.Lh = Lh; p.thI = Math.atan2(dy, dx); const gx = p.ux - p.f * dx; p.mon.position.x = gx - p.f * p.R * Math.cos(p.phI) - p.S0.x; p.kine = kineMesh(Lh); sc.add(p.kine);
+      if (p.arms) {
+        const bar = mesh(new TH.CylinderGeometry(.032, .032, 2 * p.half.length() + .09, 12), Mt(0x8e4623));
+        bar.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), p.half.clone().normalize());
+        p.bar = bar; sc.add(bar);
+      }
+    });
+    const grip = V3(), side = V3(), tA = V3(), tB = V3(), pole = V3(), zAx = new TH.Vector3(0, 0, 1);
     // k: 0 = kine arriba, 1 = golpe (abajo)
     const pose = (p) => { const m = p.mon; m.updateMatrixWorld(true); const S = p.S0.clone().add(m.position), k = p.k, ph = p.phUp + (p.phI - p.phUp) * k, th = p.thUp + (p.thI - p.thUp) * k;
-      grip.set(S.x + p.f * p.R * Math.cos(ph), S.y + p.R * Math.sin(ph), S.z + p.zo); dir.set(p.f * Math.cos(th), Math.sin(th), 0);
+      grip.set(S.x + p.f * p.R * Math.cos(ph), S.y + p.R * Math.sin(ph), S.z);
       p.kine.position.copy(grip); p.kine.rotation.set(0, p.f > 0 ? 0 : PI, th);
-      if (!p.arms) return; tilt(p.spine, zAx, -p.f * p.lean * .35); // al golpear se inclina hacia el usu
+      if (!p.arms) return; p.bar.position.copy(grip); tilt(p.spine, zAx, -p.f * p.lean * .18); // al golpear se inclina hacia el usu
       p.arms.forEach((A, j) => { const sh = A.up.getWorldPosition(tA); side.set(0, 0, sh.z - S.z); if (side.lengthSq() < 1e-6) side.set(0, 0, j ? 1 : -1); side.normalize();
-        const tgt = tB.copy(grip).addScaledVector(dir, j ? .06 : -.03); pole.set(0, -1, 0).addScaledVector(side, 1.2).addScaledVector(dir, -.4); ik(A, tgt, pole); }); };
-    // la mano de Tanuki: descansa, se moja en la cubeta y entra al usu a voltear la masa
-    const UPV = new TH.Vector3(0, 1, 0), ZV = new TH.Vector3(0, 0, 1), nrm = V3();
-    const tanPose = (p, tt, dt) => { p.hv += (p.hin - p.hv) * Math.min(1, dt * 16); p.wet = Math.max(0, p.wet - dt * .4); nrm.set(-p.td.z, 0, p.td.x); if (nrm.z < 0) nrm.negate();
-      const sh = p.tp.clone().addScaledVector(p.td, .14).addScaledVector(nrm, .14).setY(.42), rest = p.tp.clone().addScaledVector(p.td, .3).addScaledVector(nrm, .16).setY(.28), inU = new TH.Vector3(p.ux, MT - .03, p.uz).addScaledVector(p.td, -.04), dip = p.oke.position.clone().setY(.16);
-      let tg; if (p.dipK > 0) tg = rest.clone().lerp(dip, Math.sin(PI * p.dipK)); else { tg = rest.clone().lerp(inU, ease(p.hv)); tg.y += Math.sin(p.hv * PI) * .12; } if (p.hv > .6) { tg.x += Math.sin(tt * 16) * .045 * p.hv; tg.z += Math.cos(tt * 16) * .03 * p.hv; } if (p.ay > 0) tg.y += Math.sin(p.ay * 40) * .05;
-      p.handAt = tg; const v = tg.clone().sub(sh), L = Math.max(.05, v.length()); p.arm.position.copy(sh).addScaledVector(v, .5); p.arm.quaternion.setFromUnitVectors(UPV, v.clone().normalize()); p.arm.scale.set(1, L, 1);
-      p.paw.position.copy(tg); p.paw.quaternion.setFromUnitVectors(ZV, v.clone().setY(v.y * .3).normalize()); p.pm.roughness = .55 - p.wet * .45; p.pm.metalness = p.wet * .25; };
+        const tgt = tB.copy(grip).addScaledVector(p.half, j ? -1 : 1); pole.set(-.4 * p.f * Math.cos(th), -1 - .4 * Math.sin(th), 0).addScaledVector(side, 1.2); ik(A, tgt, pole); }); };
+    // Resolver el agarre después del mezclador. Antes el idle borraba la pose
+    // calculada en st.upd y el mazo se movía solo.
+    P.forEach(p => {
+      pose(p); if (!p.arms) return;
+      p.beforeGrip = p.mon.userData.post;
+      p.mon.userData.post = dt => { if (p.beforeGrip) p.beforeGrip(dt); pose(p); };
+    });
+    const UPV = new TH.Vector3(0, 1, 0), ZV = new TH.Vector3(0, 0, 1);
+    const nrm = V3(), sh = V3(), wrist = V3(), axis = V3(), bend = V3(), delta = V3();
+    const segment = (part, from, to) => {
+      part.position.lerpVectors(from, to, .5);
+      part.quaternion.setFromUnitVectors(UPV, delta.subVectors(to, from).normalize());
+    };
+    const tanPose = (p, tt, dt) => {
+      p.hv += (p.hin - p.hv) * (1 - Math.exp(-19 * dt));
+      p.wet = Math.max(0, p.wet - dt * .4);
+      const u = ease(p.hv), dip = p.dipK > 0 ? Math.sin(PI * p.dipK) : 0;
+      nrm.set(-p.td.z, 0, p.td.x).multiplyScalar(-p.f);
+      if (p.tan) p.tan.rotation.set(.25 * u, Math.atan2(p.td.x, p.td.z), 0, 'YXZ');
+      sh.copy(p.tp).addScaledVector(p.td, .085 + .105 * u).addScaledVector(nrm, .235).setY(.425 - .03 * u);
+      wrist.copy(p.tp).addScaledVector(p.td, .32).addScaledVector(nrm, .235).setY(.32);
+      if (dip) {
+        wrist.lerp(p.oke.position, dip);
+        wrist.y += .17 * dip + .08 * Math.sin(PI * dip);
+      } else {
+        wrist.lerp(delta.set(p.ux, MT + .015, p.uz).addScaledVector(p.td, -.09), u);
+        wrist.y += .135 * Math.sin(PI * p.hv);
+        wrist.addScaledVector(nrm, .035 * Math.sin(tt * 12) * u);
+      }
+      if (p.ay > 0) wrist.y += Math.sin(p.ay * 40) * .05;
+      const { upper, lower, joint, len } = p.arm.userData.parts;
+      axis.subVectors(wrist, sh);
+      const distance = Math.min(2 * len - .002, axis.length());
+      axis.normalize();
+      wrist.copy(sh).addScaledVector(axis, distance);
+      // Intersección de dos esferas de radio fijo. El codo apunta hacia fuera.
+      // Al girar al cubo, guiar el codo por fuera antes de que el brazo
+      // cruce la dirección del polo. Evita invertir el pliegue en mitad del gesto.
+      bend.set(p.f * (.6 + 1.4 * dip), -.55 + .85 * dip, .8 - .5 * dip);
+      bend.addScaledVector(axis, -axis.dot(bend)).normalize();
+      const elbow = joint.position.lerpVectors(sh, wrist, .5).addScaledVector(bend, Math.sqrt(len * len - distance * distance / 4));
+      segment(upper, sh, elbow); segment(lower, elbow, wrist);
+      p.paw.position.copy(wrist);
+      p.paw.quaternion.setFromUnitVectors(ZV, delta.subVectors(wrist, elbow).normalize());
+      p.pm.roughness = .55 - p.wet * .45;
+    };
     // camara: los dos usus de frente, un poco arriba para ver adentro del mortero
     if (VERT) { const at = new TH.Vector3(-.42, .45, -.1); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.6, 3.3, 1.4, 1.7); else st.look(at, 7, 5.5); } else { const at = new TH.Vector3(0, .6, -.15); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.2, 1.4, 3.0, .4); else st.look(at, 4.8, 1.6); } st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.usu), 'sm'); P.forEach(p => { p.usu.userData.tagY = 1.6; }); const show = () => { P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b>`)); tg.place(); }; show();
+    const tg = F.tags(st, P.map(p => p.usu), 'sm'); P.forEach(p => { p.usu.userData.tagY = 1.6; }); const show = () => {
+      P.forEach((p, i) => {
+        const marca = p.extra ? 'Extra' : p.racha + '/2';
+        tg.set(i, `<b>${p.pts}</b> <span style="display:inline-block;border-radius:1em;padding:1px 6px;background:#382440;color:${p.extra ? '#ffda62' : '#fff'};font-size:.8em">${marca}</span>`);
+      });
+      tg.place();
+    }; show();
     const pop = (p, txt, c) => { const t = cv(1024, 200, (g) => { let fs = 120; g.font = `900 ${fs}px system-ui, sans-serif`; const w = g.measureText(txt).width; if (w > 960) { fs = Math.floor(fs * 960 / w); g.font = `900 ${fs}px system-ui, sans-serif`; } g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 20; g.strokeStyle = '#3b2412'; g.strokeText(txt, 512, 104); g.fillStyle = c; g.fillText(txt, 512, 104); });
       const sp = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 30; sp.scale.set(2.3, .45, 1); sp.position.set(p.ux, 1.05, p.uz + .35); sc.add(sp); const t0 = performance.now();
       st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1000; sp.position.y += dt * .5; const s2 = k < .12 ? .6 + k / .12 * .4 : 1; sp.scale.set(2.3 * s2, .45 * s2, 1); sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; if (k >= 1) t.dispose(); return k < 1; } }); };
@@ -216,13 +305,49 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     // reglas de cada vuelta (las dos estaciones usan la misma secuencia)
     const newRing = (p, tt) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'ring'; p.rt = 0; p.rd = (1.05 - .4 * k) * (.85 + rng(p.n, 1) * .3); p.feinted = false; p.fAt = rng(p.n, 2) < .2 + .3 * k && p.n > 1 ? p.rd * (.3 + rng(p.n, 3) * .4) : -1; p.win = .17 - .05 * k;
       if (p.cpu) { const e = (1 - p.skill) * .42; p.cpuAt = p.rd + (rng(p.n, 7 + p.i) - .5) * 2 * e; p.cpuFake = p.fAt > 0 && Math.random() < (1 - p.skill) * .9 ? p.fAt + .12 : -1; } };
-    const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * (.85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
+    const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.extra = false;
+      if (p.normalMap) p.ring.material.map = p.normalMap;
+      p.ring.material.color.setHex(0xffffff);
+      p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * (.85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
+    // El segundo golpe no adelanta la secuencia ni vuelve a meter la pata.
+    const rebote = p => {
+      p.extra = true;
+      p.ph = 'ring';
+      p.rt = 0;
+      p.rd = .94;
+      p.win = .155;
+      p.fAt = -1;
+      p.normalMap = p.ring.material.map;
+      p.ring.material.map = p.tgt.material.map;
+      p.ring.material.color.setHex(0xffc730);
+      if (p.cpu) p.cpuAt = p.rd + (rng(p.n, 10 + p.i) - .5) * (1 - p.skill) * .84;
+    };
     let T0 = 0, run = false;
-    const swing = (p) => { p.sw = 0; p.cool = .34; };
-    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0) return; swing(p); const handIn = p.hin > .25;
-      if (handIn) { p.pts = Math.max(0, p.pts - 1); p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, '¡AY! −1', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
-      else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) { const perf = Math.abs(p.rt - p.rd) <= p.win * .4; p.pts++; p.hit = perf ? 'perf' : 'bien'; pop(p, perf ? '¡PETTAN! +1' : '¡YOISHO! +1', perf ? '#ffd23a' : '#ffffff'); p.glow.material.opacity = perf ? .8 : .5; newFold(p, T0, .32); }
-      else { p.hit = 'fuera'; pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff'); newFold(p, T0, .32); }
+    const swing = (p) => { p.sw = 0; p.hitDone = false; p.cool = .64; };
+    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0) return; swing(p); const handIn = riesgo(p);
+      if (handIn) { p.racha = 0; const pierde = p.pts > 0; if (pierde) p.pts--; p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, pierde ? '¡AY! −1' : '¡Cuidado!', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
+      else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) {
+        const perf = Math.abs(p.rt - p.rd) <= p.win * .4;
+        p.pts++;
+        p.hit = perf ? 'perf' : 'bien';
+        p.glow.material.opacity = perf ? .8 : .5;
+        const doble = p.extra;
+        p.racha = doble ? 0 : p.racha + 1;
+        if (p.racha === 2 && DUR - T0 > 1.15) {
+          rebote(p);
+          C.tone(660, .15, .09, 'sine', .07);
+          C.tone(990, .27, .13, 'sine', .07);
+        } else {
+          if (p.racha >= 2) p.racha = 0;
+          newFold(p, T0, .32);
+        }
+        pop(p, doble ? '¡Extra! +1' : p.extra ? '¡Otra vez! +1' : perf ? '¡Perfecto! +1' : '¡Bien! +1', perf || p.extra || doble ? '#ffda62' : '#ffffff');
+      } else {
+        p.hit = 'fuera';
+        p.racha = 0;
+        pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff');
+        newFold(p, T0, .32);
+      }
       show(); };
     const impact = (p) => { const w = p.mo.getWorldPosition(V3()).setY(MT + .04); p.sq = 1; const good = p.hit === 'bien' || p.hit === 'perf'; thump(good);
       st.burst(w, good ? [0xffffff, 0xfff4d0, p.hit === 'perf' ? 0xffd23a : 0xffffff] : [0xffffff], good ? 16 : 6, { spd: good ? 3 : 1.6, size: .22, life: 420 }); p.steamK = 1.6; };
@@ -237,7 +362,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
           if (p.sw < a) k = -.12 * (p.sw / a); else if (p.sw < a + d1) { const q = (p.sw - a) / d1; k = -.12 + 1.12 * q * q; } else if (p.sw < a + d1 + hold) { if (!p.hitDone) { p.hitDone = true; impact(p); } k = 1 - Math.sin((p.sw - a - d1) / hold * PI) * .06; } else { const q = Math.min(1, (p.sw - a - d1 - hold) / upT); k = 1 - ease(q); if (q >= 1) { p.sw = -1; p.hitDone = false; } }
           p.k = k; p.lean = Math.max(0, k); } else { p.k = Math.sin(tt0 * 2.4 + p.i) * .03; p.lean = 0; }
         if (G._mczK != null) { p.k = G._mczK; p.lean = Math.max(0, p.k); }
-        pose(p);
+        if (!p.arms) pose(p);
         // mochi: se aplasta, tiembla y regresa; la mano lo dobla (bulto que sube y se hunde)
         p.sq = Math.max(0, p.sq - dt * 3.2); const s = p.sq, wob = Math.sin(s * 22) * s * .08; p.mo.scale.set(1 + s * .22 + wob, .44 - s * .16, 1 + s * .22 - wob);
         const lu = p.mo.userData.lump; const hv = p.hv || 0; lu.visible = hv > .2; if (lu.visible) { lu.position.set(p.f * .04, .1 * hv, -.14 + .08 * Math.sin(hv * PI)); lu.scale.set(1.2, .5 + .35 * Math.sin(hv * PI), .9); } p.mo.rotation.y += dt * hv * .8;
@@ -250,17 +375,17 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       P.forEach(p => { if (p.ph === 'fold') { p.t += dt; const k = Math.max(0, p.t) / p.fd; if (p.dipK > 0 && p.t >= 0) { p.dipK = Math.min(1, p.dipK + dt / .45); if (p.dipK >= 1) { p.dipK = 0; p.wet = 1; C.tone(1400, 0, .05, 'sine', .02, 900); } p.hin = 0; p.t = 0; } else p.hin = k < .3 ? k / .3 : k < .72 ? 1 : Math.max(0, 1 - (k - .72) / .28); if (k >= 1 && !p.dipK) { p.hin = 0; newRing(p, tt); } }
         else if (p.ph === 'feint') { p.t += dt; const k = p.t / .5; p.hin = k < .35 ? k / .35 : k < .6 ? 1 : Math.max(0, 1 - (k - .6) / .4); if (k >= 1) { p.hin = 0; p.ph = 'ring'; p.rt = 0; p.rd *= .8; if (p.cpu) p.cpuAt = p.rd + (Math.random() - .5) * (1 - p.skill) * .8; } }
         else if (p.ph === 'ring') { p.rt += dt; if (p.fAt > 0 && !p.feinted && p.rt >= p.fAt) { p.feinted = true; p.ph = 'feint'; p.t = 0; C.tone(330, 0, .12, 'triangle', .05, 520); }
-          else if (p.rt > p.rd + p.win) { pop(p, 'Se pasó', '#c8d8ff'); newFold(p, tt); } }
+          else if (p.rt > p.rd + p.win) { p.racha = 0; pop(p, 'Se pasó', '#c8d8ff'); newFold(p, tt); show(); } }
         // anillos: rojo grande cuando la mano está dentro; el de color se cierra hasta la meta
         const u = p.ph === 'ring' ? Math.max(-.25, 1 - p.rt / p.rd) : 1, inWin = p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win;
-        p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(.82 * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
-        p.red.material.opacity = Math.min(1, p.hin * 2.2); p.red.scale.setScalar(.82 * (1.05 + p.hin * .15));
-        p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin ? 0xffe27a : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
+        p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
+        p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;
+        p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
         // compu: toca a su tiempo (con error según dificultad); a veces cae en la trampa de la mano
         if (p.cpu) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
       return tt >= DUR; };
     P.forEach(p => newFold(p, 0)); await C.countdown(); run = true; await F.runLoop(st, loop); run = false; off();
-    P.forEach(p => { p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.remove(); await sleep(450);
+    P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.remove(); await sleep(450);
     const order = F.rankBy(2, i => P[i].pts); try { await finale(S0, st, sc, P, order, tg); } catch (e) { console.error('mochi final', e); } tg.rm(); return order; } };
 
 // ---------- cinemática del ganador: mesa de mochis tradicionales bajo la sombrilla roja ----------
@@ -273,7 +398,7 @@ const finale = async (S0, st, sc, P, order, tg) => { const C = X(), TH = T(), sc
   const mos = new TH.Mesh(new TH.BoxGeometry(4.2, .02, 2.4), Mt(0xb8141a, { roughness: .95 })); mos.position.set(0, .012, Z0 - .2); mos.receiveShadow = true; sc.add(mos);
   const lamp = new TH.PointLight(0xffe2b0, 3.2, 7, 1.6); lamp.position.set(0, 2.2, Z0 + 1.2); sc.add(lamp);
   st.post = null; // que nadie más mueva la cámara durante la cinemática
-  P.forEach(p => { p.kine.visible = false; p.arms = null; [p.usu, p.tan, p.oke, p.arm, p.paw, p.ring, p.red, p.tgt, p.glow, ...p.steam].forEach(o => { if (o) o.visible = false; }); p.done = true; }); // se suelta el kine y se quitan los usus: solo queda la mesa
+  P.forEach(p => { p.kine.visible = false; if (p.bar) { p.bar.visible = false; p.mon.userData.post = p.beforeGrip; } p.arms = null; [p.usu, p.tan, p.oke, p.arm, p.paw, p.ring, p.red, p.tgt, p.glow, ...p.steam].forEach(o => { if (o) o.visible = false; }); p.done = true; }); // se suelta el kine y se quitan los usus: solo queda la mesa
   ws.forEach((w, k) => { const m = P[w].mon; m.position.set(ws.length > 1 ? (k ? .55 : -.55) : 0, 0, Z0 - .75); m.rotation.y = 0; m.userData.noFace = true; });
   const lo = tie ? -1 : order[1]; if (lo >= 0) { const m = P[lo].mon; m.position.set(lo ? 1.45 : -1.45, 0, Z0 + .5); m.rotation.y = lo ? -.5 : .5; }
   // toma 1: macro deslizándose sobre los mochis

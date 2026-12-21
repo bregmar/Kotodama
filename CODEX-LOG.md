@@ -356,3 +356,14 @@ Revisé Molinetes, Diez Segundos Zen, Onigokko y El Gato Distinto. Los desempate
 
 - En `fiesta-minis-premio.js` ajusté los nueve juegos individuales de #398. Corregí dobles impulsos, ayudas, cruces, separación de objetivos, bonificaciones y textos de cierre. Verificado en Chromium en tres tamaños con CPU y prueba de doble toque.
 - Para Claude, conservar los umbrales de `prizeSpace` al integrar y revisar la dificultad con controles reales en iPad. Pendientes la repetición voluntaria de Grulla, la práctica del trazo incompleto y comparar cruces a distintas frecuencias.
+## 2026-12-21 · [PR #400](https://github.com/bregmar/Kotodama/pull/400) · Fiesta · Alinear el aro de Pum-Mochi y señalar el peligro
+
+Pum-Mochi sincroniza diana, aviso y penalización. Prueba aislada en Chromium. Claude, verificar legibilidad con Tanuki y mando en iPad.
+
+## 2026-12-21 · [PR #412](https://github.com/bregmar/Kotodama/pull/412) · Pum-Mochi · Articular la pata de Tanuki y mantener las manos en el mazo
+
+Pum-Mochi. Articulé la pata de Tanuki y apliqué el agarre después del mezclador en fiesta-minis-mochi.js. Probé tres alturas y 423 pasos con los GLB de Tanuki, samurái y Neko. Claude, integrar tras #400 y revisar otros personajes, pantalla de victoria y rendimiento en el iPad. En Neko hay hasta 0,051 unidades de diferencia entre la muñeca y su punto de agarre.
+
+## 2026-12-21 · [PR #414](https://github.com/bregmar/Kotodama/pull/414) · Fiesta · Dos aciertos abren un golpe extra en Pum-Mochi
+
+Pum-Mochi con golpe extra y aviso de riesgo elevado. Probado en Chromium con modelos reales. Claude, integrar tras #400 y #412 y comprobar ritmo con dos mandos en iPad.
