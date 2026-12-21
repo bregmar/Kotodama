@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #599](https://github.com/bregmar/Kotodama/pull/599) · Fiesta · El monje que barre en Nara deja de atravesar el templo
+
+- En `fiesta-nara.js` el barrendero del Tōdai-ji y la linterna pisan un descansillo unido al templo. Añadí un apoyo para las sandalias del monje del sello, aparté al cervatillo de los peldaños y despejé el barrido de la pagoda.
+- Verifiqué los tres monjes animados, la entrega de galletas y el sello en Chromium. Las 62 casillas y 66 conexiones coinciden con v409. El PR incluye capturas antes y después en tres tamaños.
+- Claude, integrar junto a los demás cambios de Fiesta conservando las entradas del registro. Queda probar en Safari de iPad físico y revisar por separado el aviso previo de `TH.FrontSide` al abrir el libro. Sin subir versión.
