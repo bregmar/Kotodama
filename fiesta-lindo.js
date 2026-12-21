@@ -162,7 +162,7 @@ LI.clouds = (st, S) => { const TH = T(), s = st.s, grp = new TH.Group(); grp.nam
 LI.occ = (st, S) => { const TH = T(), s = st.s, L = [], bx = new TH.Box3(), sp = new TH.Sphere(), skip = new Set((S.pl || []).map(p => p.obj).concat((S.tiles || []).map(t => t && t.g), [S.monk, S.lobby && S.lobby.g]).filter(Boolean));
   const bad = (o) => { let b = false; o.traverse(c => { if (c.isSkinnedMesh || c.isInstancedMesh || c.isLight || c.isSprite || c.isPoints || (c.userData && (c.userData.tile || c.userData.cara))) b = true; }); return b; };
   s.updateMatrixWorld(true);
-  s.children.forEach(o => { if (!o.visible || skip.has(o) || o === S.templeObj || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
+  s.children.forEach(o => { if (!o.visible || skip.has(o) || o === S.templeObj || S.sby?.faroles?.includes(o) || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
     L.push({ o, off: sp.center.clone().sub(o.position), r: sp.radius, hid: false }); });
   if (!L.length) return; let fr = 0; const C = new TH.Vector3(), Q = new TH.Vector3(), AB = new TH.Vector3();
   st.upd.push(() => { if ((fr++ & 3) !== 0) return; const on = st.s === S.board && !G.FZ_CURM && localStorage.kFzOcc !== '0';
@@ -225,6 +225,45 @@ const snowFinish = (st, S) => {
   });
 };
 
+// El gran salón de Nara queda fuera del filtro de piezas pequeñas.
+// En Shibuya el salón y las linternas quedan justo detrás de la salida.
+// Comprobar únicamente esos volúmenes fijos al orbitar alrededor de la ficha.
+const vistaSantuario = (st, S, id) => {
+  if ((id !== 'nara' && id !== 'shibuya') || localStorage.kFzOcc === '0') return;
+  const TH = T(), s = st.s, templo = S.templeObj?.children[0];
+  s.updateMatrixWorld(true);
+  const piezas = [templo, ...(S.sby?.faroles || [])].filter(Boolean).map(o =>
+    ({o, caja: new TH.Box3().setFromObject(o), oculta: false}));
+  // Rayo finito de la cámara al rostro. Un margen de salida evita que las
+  // piezas parpadeen en la esquina de una fachada. Sin vectores por cuadro.
+  const ejes = ['x', 'y', 'z'];
+  const cruza = (b, ojo, foco, margen) => {
+    let entrada = 0, salida = 1;
+    for (const eje of ejes) {
+      const p = ojo[eje], d = foco[eje] + (eje === 'y' ? 1 : 0) - p;
+      const min = b.min[eje] - margen, max = b.max[eje] + margen;
+      if (Math.abs(d) < .00001) {
+        if (p < min || p > max) return false;
+      } else {
+        const a = (min - p) / d, z = (max - p) / d;
+        entrada = Math.max(entrada, Math.min(a, z));
+        salida = Math.min(salida, Math.max(a, z));
+        if (salida < entrada) return false;
+      }
+    }
+    return salida < .99;
+  };
+  st.upd.push(() => {
+    const activo = st.s === s && !G.FZ_CURM && !st._noOcc && (st.orbOn || st.free);
+    const foco = st.free ? st.camAt : st._la || st.camAt;
+    for (const q of piezas) {
+      const tapa = activo && cruza(q.caja, st.cam.position, foco, q.oculta ? .38 : .22);
+      if (tapa && q.o.visible) { q.o.visible = false; q.oculta = true; }
+      else if (!tapa && q.oculta) { q.o.visible = true; q.oculta = false; }
+    }
+  });
+};
+
 // ---------- después de armar cada tablero ----------
 const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
@@ -232,6 +271,7 @@ LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
   if (localStorage.kFzAire !== '0') s.userData.paisaje = id;
   try { G.FZ_AVES?.visita?.(st, S, id); } catch (e) { console.warn('Visita del tablero', e); }
   if (id === 'zojoji') snowFinish(st, S);
+  vistaSantuario(st, S, id);
   try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.name === 'fz-borduras' || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
   const night = s.fog && s.fog.color && lum(s.fog.color) < .28; S.lindoNight = night;
   try { if (!night) LI.clouds(st, S); } catch (e) { console.warn('lindo nubes', e); }
