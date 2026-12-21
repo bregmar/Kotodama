@@ -10,6 +10,14 @@ const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(); Z().celebrar(st, P, order, 'dance', 2.5, obj); C.sfx.fan(); await sleep(1600); };
 
+// Durante la carga de cada ficha pueden dibujarse cuadros. Colocar la
+// cámara al preparar el escenario, antes del primer await de makeMon.
+const entrada7 = (st, centro, distancia, altura) => {
+  st.look(centro, distancia, altura);
+  st.camP.copy(st.camT);
+  if (st._la) st._la.copy(st.camAt);
+  st._lift = 0;
+};
 // Un solo remate antes del plano común de ganadores. Marcar todos los empates
 // con la misma insignia y reservar el baile largo y la fanfarria para el podio.
 const suave7 = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,6 +127,9 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
     const bg = takoBack(st, sc);
     // en vertical los carriles se acercan y el movimiento se dibuja más angosto (la mecánica no cambia)
     const a0 = (st.cam && st.cam.aspect) || 1.4, VX = a0 < 1 ? .72 : 1, LW = a0 < 1 ? 3.1 : 4.2;
+    // cámara que mete a todos (personajes de las orillas y cometas hasta arriba) según la forma de la pantalla
+    const tv = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), hw = (n - 1) * LW / 2 + 1.9 * VX + 1.3, dd = Math.max(hw / (tv * a0), 4.9 / tv) + 1.6;
+    entrada7(st, V3(0, 4.1 + (st.portrait ? Math.max(0, dd * tv - 5.7) * .45 : 0), 0), dd / (st.portrait ? 1.3 : 1), 1.4 / (st.portrait ? 1.25 : 1));
     const P = []; for (let i = 0; i < n; i++) { const cx = (i - (n - 1) / 2) * LW, g = new TH.Group(); g.position.set(cx, 0, 0); sc.add(g);
       const wt = windTex(); const zone = mesh(new TH.PlaneGeometry(1.5 * VX, 9), new TH.MeshBasicMaterial({ map: wt, transparent: true, opacity: .8, depthWrite: false, side: 2 }), 0, 6.5, -2.2); g.add(zone);
       const sparks = []; for (let k = 0; k < 6; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffe27a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.35); s.userData.o = rnd(0, 9); zone.add(s); sparks.push(s); }
@@ -132,9 +143,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
       const mat = mesh(new TH.CircleGeometry(.85, 24), Mt(col(i), { roughness: 1 }), 0, .03, 1.6); mat.rotation.x = -Math.PI / 2; g.add(mat);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, 1.6); g.add(mon);
       P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3, alt: 10, run: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.55, .9)), ix: 0, cool: 0, was: false }); }
-    // cámara que mete a todos (personajes de las orillas y cometas hasta arriba) según la forma de la pantalla
-    const tv = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), hw = (n - 1) * LW / 2 + 1.9 * VX + 1.3, dd = Math.max(hw / (tv * a0), 4.9 / tv) + 1.6;
-    st.look(V3(0, 4.1 + (st.portrait ? Math.max(0, dd * tv - 5.7) * .45 : 0), 0), dd / (st.portrait ? 1.3 : 1), 1.4 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.kite), 'sm fz-fair'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '10 m · 0 s'); });
+    const tg = F.tags(st, P.map(p => p.kite), 'sm fz-fair'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '10 m · 0 s'); });
     const press = (i, s) => {
       if (!st._fzGo) return;
       const p = P[i];
@@ -289,10 +298,11 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
     [0, 1, 2].forEach(k => { const tw = towel7(k % 2 ? mats.towel2 : mats.towel, .36, .26); tw.position.set(.5, k * .1, -.05); tw.rotation.y = k * .12; set2.add(tw); });
     // vapor: bocanadas que suben del agua (más con el calor)
     const ptx = puffTex7(C), puffs = []; for (let k = 0; k < 16; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: ptx, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { o: k / 16, x: rnd(-.8, .8), z: rnd(-.8, .7), sp: rnd(.16, .26) }; s.renderOrder = 3; sc.add(s); puffs.push(s); }
+    entrada7(st, V3(0, .6, .55), 6 + n * .7, 3.8);
     const P = []; for (let i = 0; i < n; i++) { const a = Math.PI * (1.15 + i / Math.max(1, n - 1) * .7) * (n > 1 ? 1 : 0) + (n > 1 ? 0 : Math.PI * 1.5); const hx = Math.cos(a) * R * .55, hz = -Math.sin(a) * R * .4;
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(hx, -.11, hz); mon.userData.tagY = 1.76; sc.add(mon); const towel = towel7(i % 2 ? mats.towel2 : mats.towel, .38, .28); towel.position.y = 1.12; towel.rotation.y = rnd(-.3, .3); mon.add(towel);
       const out = V3(hx * 1.38, .42, Math.sqrt(1 - (hx * 1.38 / R) ** 2) * R * EZ); /* salen cerca para que se vean completos */ P.push({ mon, home: V3(hx, -.11, hz), out, pts: 0, inW: true, cpu: cpu(S0, i), gut: G.FZ_K(cpu(S0, i), 'g', rnd(.6, 1)) }); }
-    st.look(V3(0, .6, .55), 6 + n * .7, 3.8); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm fz-fair');
+    const tg = F.tags(st, P.map(p => p.mon), 'sm fz-fair');
     let heatV = 0; const amb = (t, dt) => { WU.uT.value = t; WU.uHeat.value = heatV; stx.offset.y += dt * 2.2; nor.userData.pans.forEach((pv, k) => { pv.rotation.x = Math.sin(t * 1.1 + k * 1.3) * .05 - .02; pv.rotation.z = Math.sin(t * .7 + k) * .015; });
       puffs.forEach((s, k) => { const u = (t * s.userData.sp + s.userData.o) % 1; if (u < .02) { s.userData.x = rnd(-.85, .85); s.userData.z = rnd(-.8, .75); } s.position.set(s.userData.x * R + Math.sin(t + k) * .2 * u, .45 + u * (1.6 + heatV * 1.4), s.userData.z * R * EZ); s.scale.setScalar(.8 + u * (1.6 + heatV)); s.material.opacity = Math.sin(u * Math.PI) * (.22 + heatV * .5); }); };
     tick7(st, sc, amb);
@@ -442,6 +452,7 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
     if (G2) { const shelf = mesh(new TH.BoxGeometry(2 * GAP + 2, .4, 2.4), Mt(0x6b3a1e, { roughness: .6 })); shelf.position.set(0, ROWY - .55, .3); sc.add(shelf); const lip = mesh(new TH.BoxGeometry(2 * GAP + 2.1, .12, .1), Mt(0xffc928, { metalness: .6 })); lip.position.set(0, ROWY - .35, 1.5); sc.add(lip);
       for (const s of [-1, 1]) { const leg = mesh(new TH.BoxGeometry(.3, ROWY - .6, .3), Mt(0x6b3a1e)); leg.position.set(s * (GAP + .9), (ROWY - .6) / 2, -.6); sc.add(leg); } }
     const SL = [1, 3, 10, 3, 1], sw = BW / SL.length;
+    if (G2) entrada7(st, V3(.3, ROWY * .5 + 3.2, 0), 14.2, 1); else entrada7(st, V3(0, 2.6, 0), 4.8 + n * 2.8, 2.6);
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); if (G2) g.position.set(((i % 2) - .5) * GAP, .3 + (i < 2 ? 0 : ROWY), 0); else g.position.set((i - (n - 1) / 2) * GAP, .3, 0); sc.add(g);
       const env = env7('neon'), chrome = new TH.MeshStandardMaterial({ color: 0xf4f6fa, metalness: 1, roughness: .13, envMap: env, envMapIntensity: 1.3 });
       const cab = mesh(new TH.BoxGeometry(BW + .66, BH + .95, .44), new TH.MeshStandardMaterial({ color: col(i), roughness: .22, metalness: .4, envMap: env, envMapIntensity: .9 }), 0, BH / 2 + .1, -.3); g.add(cab);
@@ -484,7 +495,6 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       const trail = [0, 1, 2, 3].map(k => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xbfe0ff, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.32 - k * .05); g.add(s); return s; }); const hist = [];
       const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(BW / 2 + .2, -.3, 1.1); mon.rotation.y = -.5; g.add(mon);
       P.push({ g, pegs, pins, heads, pflash, slots, trayB, lights, jack, tul, neko, ball, halo, trail, hist, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.4, .85)), cool: 0, party: 0, hits: [] }); }
-    if (G2) st.look(V3(.3, ROWY * .5 + 3.2, 0), 14.2, 1); else st.look(V3(0, 2.6, 0), 4.8 + n * 2.8, 2.6); st.camP.copy(st.camT);
     // Anclar al gabinete, no al gato móvil. El primer toque ya parte de su pata.
     const tg = F.tags(st, P.map(p => {
       const borde = new TH.Group();
@@ -615,13 +625,14 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
     const alfombra = mesh(new TH.CircleGeometry(3.62, 56), new TH.MeshStandardMaterial({ map: suelo, roughness: .86 }), 0, .045, 0);
     alfombra.rotation.x = -Math.PI / 2; sc.add(alfombra);
     const env = env7('warm'), daisG = lathe7([[0, 0], [.8, 0], [.82, .015], [.82, .04], [.78, .06], [.72, .065], [0, .065]], 40), daisM = new TH.MeshStandardMaterial({ color: 0x1c1414, roughness: .25, metalness: .2, envMap: env, envMapIntensity: .7 }), topG = new TH.CircleGeometry(.7, 40), rimG = new TH.TorusGeometry(.71, .022, 8, 48);
+    entrada7(st, V3(0, 1.24, .2), (st.portrait ? 9.8 : 7.6) + n * .38, 6.35);
     const P = []; for (let i = 0; i < n; i++) { const a = angulos[i] * Math.PI, x = Math.cos(a) * R, z = Math.sin(a) * R * .8; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, z); mon.lookAt(0, 0, 0); sc.add(mon);
       sc.add(mesh(daisG, daisM, x, 0, z)); const mat = mesh(topG, new TH.MeshStandardMaterial({ map: crestTex7(C, ['祭', '福', '寿', '花'][i % 4]), color: col(i), roughness: .3, metalness: .1, envMap: env, envMapIntensity: .5 }), x, .067, z); mat.rotation.x = -Math.PI / 2; mat.rotation.z = -a - Math.PI / 2; sc.add(mat);
       const rimM = Mt(0xffc928, { metalness: .9, roughness: .25, envMap: env, envMapIntensity: 1, emissive: 0xff9a20, emissiveIntensity: 0 }), rim = mesh(rimG, rimM, x, .066, z); rim.rotation.x = Math.PI / 2; sc.add(rim);
       mon.userData.tagY = 2.9; P.push({ mon, mat, rimM, x, z, out: false, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.35, .8)) }); }
     const ball = new TH.Group(); sc.add(ball); const kz = kusudama7(C); ball.add(kz.g);
     const spark = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffa21a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); spark.position.y = .7; spark.scale.setScalar(.5); ball.add(spark); const fuse = mesh(new TH.CylinderGeometry(.02, .02, .3, 5), Mt(0x333333), 0, .55, 0); ball.add(fuse);
-    st.look(V3(0, 1.24, .2), (st.portrait ? 9.8 : 7.6) + n * .38, 6.35); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm fz-fair');
+    const tg = F.tags(st, P.map(p => p.mon), 'sm fz-fair');
     let hold = 0, target = -1, moving = false, outOrder = [], kNow = 0; tick7(st, sc, (t) => { kz.anim(t, kNow); P.forEach((p, i) => { p.rimM.emissiveIntensity = !p.out && i === (moving ? target : hold) && ball.visible ? .5 + .4 * Math.sin(t * 8) : 0; }); });
     const alive = () => P.map((p, i) => i).filter(i => !P[i].out); const nextOf = (i) => { const a = alive(); return a[(a.indexOf(i) + 1) % a.length]; };
     const quiet = suave7();
