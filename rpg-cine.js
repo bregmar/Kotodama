@@ -14,7 +14,8 @@
   // ------------------------------------------------------------------ sonido del video (WebAudio: en iPad el video va mudo)
   const loadAud = (src) => AUD[src] || (AUD[src] = fetch(src + '.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => { const a = E.ac(); if (!a) return no(); a.decodeAudioData(b, ok, no); })).catch(() => null));
   const playAud = (buf, at = 0) => { const a = E.ac(); if (!a || !buf) return null; try { if (a.state === 'suspended') a.resume(); const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; g.gain.value = .9; s.connect(g); g.connect(a.destination); s.start(0, at); return { stop: () => { try { g.gain.setTargetAtTime(0, a.currentTime, .08); s.stop(a.currentTime + .4); } catch (e) { } } }; } catch (e) { return null; } };
-  const vidOn = () => { try { return !new URLSearchParams(location.search).has('sinvideo') && localStorage.kRpgCine !== '0'; } catch (e) { return true; } };
+  const sinCine = () => E.modoCine && E.modoCine() === 'ninguna';
+  const vidOn = () => { if (sinCine()) return false; try { return !new URLSearchParams(location.search).has('sinvideo') && (localStorage.kRpgCine !== '0' || !!localStorage.getItem('koto.rpg.cine')); } catch (e) { return true; } };
 
   // ------------------------------------------------------------------ el video a pantalla completa, con franjas de cine
   const css = document.createElement('style'); css.textContent = `
@@ -325,6 +326,8 @@
   };
 
   const reg = (fx, spec) => { LIB[fx] = spec; E.ULT = E.ULT || {}; E.ULT[fx] = async (ctx, a, pw) => {
+      // Se conserva la acción en el campo, con todos los impactos y curaciones.
+      if (sinCine()) { a.anim = 'idle'; return (spec.game || GAME[fx])(ctx, a, pw); }
       // El sello prepara tanto el vídeo como la versión dibujada.
       ctx.darkTo(.7, .35); ctx.sfx.SX.ok && ctx.sfx.SX.ok(); await invocar(ctx, [a], [fx]);
       let shown = false; if (spec.vid && vidOn()) shown = await playVideo(ctx, spec, a, pw);
@@ -534,10 +537,12 @@
       k.glow = .8; ks.push(k); ctx.tween(.35, t => { k.a = t; }); ctx.sfx.tone(260 + i * 130, .5, 'triangle', .05); shock(ctx, x, ctx.gy, estilo(f)[1], 40, .5); await sleep(260); }
     ctx.call(n === 3 ? '¡Los tres kami juntos!' : '¡Kami unidos!', 'big'); await sleep(1100); ctx.flash('#fff6d0'); await ctx.tween(.4, t => ks.forEach(k => { k.a = 1 - t; })); ks.forEach(k => k.rm()); await ctx.tween(.3, t => { hole.a = 1 - t; }); hole.rm(); };
   const comboEpic = async (ctx, trio) => { const hs = trio.filter(h => kamiOf(h.id)); const key = trio.map(h => h.id).sort().join('+'); const cv = COMBO_VID[key]; ctx.darkTo(.75, .3);
-    await invocar(ctx, hs, hs.map(h => kamiOf(h.id).fx));
-    let shown = false; if (cv && vidOn()) { await ctx.darkTo(1, .3); shown = await playVideo(ctx, { vid: V + 'combo-' + key.replace(/\+/g, '-'), kan: cv[0] }, { n: trio.map(h => h.n).join(' · ') }, { n: cv[1] }); ctx.darkTo(.75, .2); }
-    if (!shown) await cutIn(ctx, hs.map(h => { const f = kamiOf(h.id).fx; return { img: kamiOf(h.id).img, vid: V + (VIDOF[f] || f), n: h.n }; }), cv ? cv[0] : '三神降臨', cv ? cv[1] : 'Descenso de los Tres Kami', '', 2800);
-    await together(ctx, hs);
+    if (!sinCine()) {
+      await invocar(ctx, hs, hs.map(h => kamiOf(h.id).fx));
+      let shown = false; if (cv && vidOn()) { await ctx.darkTo(1, .3); shown = await playVideo(ctx, { vid: V + 'combo-' + key.replace(/\+/g, '-'), kan: cv[0] }, { n: trio.map(h => h.n).join(' · ') }, { n: cv[1] }); ctx.darkTo(.75, .2); }
+      if (!shown) await cutIn(ctx, hs.map(h => { const f = kamiOf(h.id).fx; return { img: kamiOf(h.id).img, vid: V + (VIDOF[f] || f), n: h.n }; }), cv ? cv[0] : '三神降臨', cv ? cv[1] : 'Descenso de los Tres Kami', '', 2800);
+      await together(ctx, hs);
+    }
     const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
     for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) { if (!ctx.foes().length) break; const f = kamiOf(h.id).fx; const pw = { p: .75, n: '', area: 'all' }; if (KAMI[f]) await kamiGame(ctx, h, pw, f, { q: 1 }); else await GAME[f](ctx, h, pw, { q: 1 }); ctx.darkTo(.6, .15); }
     trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
@@ -626,7 +631,7 @@
     });
     return st;
   };
-  const bossIntro2 = async (ctx, b) => { const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
+  const bossIntro2 = async (ctx, b) => { if (sinCine()) return; const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
     if (!id) return bossIntroShort(ctx, b); ctx.darkTo(.85, .3); const hole = skyHole(ctx, { x: b.x, col: HX(BSP[id][4]) }); ctx.tween(1, k => { hole.open = k; }); ctx.shake(1); ctx.sfx.noise(1.4, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6);
     const x = ctx.camX + ctx.W * .51;
     const halo = eclipse(ctx, x, BSP[id][4]);

@@ -8,6 +8,13 @@
 (function () {
   const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
   const { Px, sprite, ramp, HX, clamp, rnd, GX, GY, FW, FH, portraitOf, sceneBosque, drawNum, SX, tone, noise } = E;
+  E.modoCine = () => {
+    try {
+      const modo = localStorage.getItem('koto.rpg.cine');
+      if (modo === 'ninguna' || modo === 'especiales' || modo === 'todas') return modo;
+      return localStorage.kRpgCine === '0' ? 'ninguna' : 'todas';
+    } catch (_) { return 'todas'; }
+  };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const ease = (k) => 1 - Math.pow(1 - k, 3);
 
@@ -662,10 +669,33 @@
     const comboKey = () => heroes.filter(u => u.hp > 0).map(u => u.id).sort().join('+');
 
     // ---------------- un ataque
+    // El primer plano acaba antes de abrir el aro, también en los ataques dobles.
+    const presentar = async (a, pw) => {
+      if (a.side || pw.k === 'summon' || E.modoCine() !== 'todas') {
+        call(pw.n, 'name'); await sleep(350); return;
+      }
+      const tira = document.createElement('div');
+      tira.className = 'px-corte';
+      tira.style.setProperty('--tinta', CLS(a.id).col);
+      const postura = pw.fx === 'iai' ? 'amaga' : pw.k === 'm' ? 'wind' : 'cast';
+      const foto = (a.spr[postura] || a.spr.idle)[0].cv;
+      const lienzo = document.createElement('canvas');
+      lienzo.width = 52; lienzo.height = 40;
+      lienzo.getContext('2d').drawImage(foto, GX - 26, GY - 57, 52, 40, 0, 0, 52, 40);
+      const texto = document.createElement('div');
+      const nombre = document.createElement('small');
+      nombre.textContent = a.n;
+      const poder = document.createElement('strong');
+      poder.textContent = pw.n;
+      texto.append(nombre, poder);
+      tira.append(lienzo, texto);
+      hud.appendChild(tira);
+      try { await sleep(750); } finally { tira.remove(); }
+    };
     const act = async (a, choice) => { curBtn = typeof choice === 'number' ? 'XYAB'[choice] : null; const foe = 1 - a.side; if (!alive(foe).length) return;
       if (!a.side && choice === 'combo') { const ext = K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]; const C = COMBOS[comboKey()]; if (ext || C) { kizuna = 0; comboUsed = true; upd(); if (ext) { await ext(ctx, heroes.filter(u => u.hp > 0)); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); } else await C.run(); } return; }
       let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
-      kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; call(pw.n, 'name'); await sleep(350);
+      kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; await presentar(a, pw);
       if (pw.k === 'summon') { a.ki = 0; a.ultOn = true; upd(); { const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); return; } const f = ULT[pw.fx]; if (f) await f(a, pw); } return; }
       if (pw.k === 'buff') { a.anim = 'cast'; a.dy = -6; await sleep(180); a.dy = 0; a.anim = 'idle'; shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
         if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(700); return; }
