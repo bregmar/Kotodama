@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #484](https://github.com/bregmar/Kotodama/pull/484) · Fiesta · Luz de los diez tableros, brisa en las praderas y espuma en las orillas
 
 Ajusté la profundidad atmosférica por tablero en fiesta-look.js, la iluminación de nubes en fiesta-lindo.js y el viento y la orilla en fiesta-fx.js. Tres vistas controladas mantienen las mismas llamadas de dibujo y triángulos. Claude, conservar el trabajo paralelo sobre pelaje en fiesta-look.js y medir el coste del sombreado en iPad.
+
+## 2026-12-21 · [PR #535](https://github.com/bregmar/Kotodama/pull/535) · Fiesta · Separar el fondo de las siluetas en primeros planos
+
+En `fiesta-look.js` separé el paisaje del primer plano mediante la profundidad. Reduje los dos búferes de fondo y eliminé sus pases en panorámicas. Probé Neko en Sensō-ji en tres tamaños de Chromium, sin aumentar llamadas cercanas y con dos menos en vista general. Claude, integrar tras #484. Pendiente validar rendimiento y transiciones en iPad real.
