@@ -175,19 +175,26 @@
       jinriki: { ...LOOK.herrero, ki: '#38324a', obi: '#e8492c', apron: null },
       turista: { ...LOOK.sachi, ki: '#c8508a', obi: '#f6e070' },
       sraUme: { ...LOOK.abuela, ki: '#cc6789', obi: '#8b3e57', apron: '#f5e7d3', cane: 0, lean: 0 },
-      haru: { ...LOOK.nino, ki: '#3566be', band: '#ee8742', obi: '#ed9746', tipo: 'nino' },
+      haru: { ...LOOK.nino, ki: '#3566be', band: '#ee8742', obi: '#ed9746' },
       akane: { ...LOOK.sachi, ki: '#eedfe0', obi: '#af2342', col: '#392238', hair: 'long', tipo: 'miko' },
       okami: { ...LOOK.sachi, ki: '#854462', obi: '#f69844' },
       jokei: { ...LOOK.monje, ki: '#3b3f57', kesa: '#429589' },
       yuki: { ...LOOK.abuela, ki: '#865698', obi: '#a6cfcb', kesa: '#378487' },
-      ume: { ...LOOK.nina, ki: '#e05a6a', obi: '#f6e070' }
+      ume: { ...LOOK.nina, ki: '#e05a6a', obi: '#f6e070' },
+      sabu: { ...LOOK.herrero, ki: '#627442', obi: '#ae623c', apron: null, band: '#a43d28' },
+      koji: { ...LOOK.herrero, ki: '#366887', obi: '#f0944d', apron: null, band: '#daf3f3' },
+      mori: { ...LOOK.herrero, ki: '#246158', obi: '#c59d51', apron: null, band: null },
+      fumiko: { ...LOOK.sachi, ki: '#ce4634', obi: '#493464', band: '#f3c44b', col: '#52333a' },
+      otohime: { ...LOOK.sachi, ki: '#ef6880', obi: '#3eccae', hair: 'long', col: '#21335b' },
+      kame: { ki: '#58ac93', obi: '#e8b65c', skin: '#78c87b', hair: 'caparazon' }
     });
     const person = (p, q, L) => {
       const giro = q.giro || 0, frente = giro === 2;
       const rol = L.tipo || q.rol, chico = L.hair === 'kid', mayor = L.hair === 'old';
       const flor = L.hair === 'bun' || rol === 'ume' || rol === 'nina' || rol === 'miko';
+      const tortuga = rol === 'kame', princesa = rol === 'otohime', kasa = ['granjero', 'koji', 'sabu', 'mori'].includes(rol);
       const maestro = rol === 'hozan', herrero = rol === 'herrero' || rol === 'tetsu';
-      const ancho = (herrero ? 12 : chico ? 8 : 10) + giro, corto = chico ? 6 : mayor ? 2 : 0;
+      const ancho = (herrero ? 12 : chico ? 8 : 10) + giro, corto = chico ? 6 : tortuga ? 8 : mayor ? 2 : 0;
       const b = q.bob || 0, respirar = q.pecho || 0, andar = q.paso != null, gesto = q.gesto || 0;
       const x = 34 + (frente ? 0 : L.lean || 0) + (andar ? 1 : 0), y = 32 + corto + b;
       const hx = x + 2 - giro + (gesto === 2 ? 1 : 0), hy = y - 9 + (q.cabeza || 0);
@@ -199,11 +206,43 @@
       const petalos = (x, y, c) => {
         rect(x - 2, y - 1, 5, 2, c); rect(x - 1, y - 2, 2, 5, c); p.set(x, y, claro);
       };
+      // Remo, hacha y capa caen detrás del hombro. El asa se ancla al torso.
+      const vela = q.vuelo || 0;
+      if (rol === 'koji' || rol === 'sabu') {
+        const tx = x - 19 + vela, ty = y - 8;
+        p.line(tx, ty, x + 5, 60, tinta, 4); p.line(tx, ty, x + 5, 60, BR[3], 2);
+        trazo(tx - 1, ty, x + 3, 57, BR[4]);
+        if (rol === 'koji') {
+          p.poly([[tx - 8, ty - 11], [tx - 2, ty - 13], [tx + 3, ty], [tx, ty + 4], [tx - 4, ty + 2]], BR);
+          trazo(tx - 6, ty - 10, tx - 2, ty + 1, BR[4]);
+          rect(tx - 2, ty, 5, 2, OB[3]);
+        } else {
+          p.poly([[tx - 7, ty - 2], [tx + 4, ty - 4], [tx + 5, ty], [tx - 8, ty + 7]], ramp('#8e9cb0'));
+          trazo(tx - 7, ty - 1, tx - 8, ty + 6, claro); rect(tx, ty - 2, 2, 2, oro);
+        }
+      }
+      if (tortuga) {
+        const mar = ramp('#2d7373');
+        p.ell(x - 6, y + 5, 16, 15, OB); p.ell(x - 7, y + 5, 14, 13, mar);
+        trazo(x - 19, y, x - 13, y + 4, OB[4]); trazo(x - 20, y + 9, x - 13, y + 4, OB[4]);
+        trazo(x - 13, y + 4, x - 12, y + 12, OB[4]);
+      }
+      if (princesa) {
+        p.rr(x - 15, y - 10, 23, 34, 7, HR);
+        p.poly([[x - 8, y], [x - 19, y - 4], [x - 22, y + 12 + vela], [x - 13, y + 20], [x - 5, y + 11]], OB);
+        trazo(x - 17, y - 2, x - 20, y + 12 + vela, PA[3]);
+      }
       // La planta se apoya durante media zancada. Sólo se levanta el pie en vuelo.
       const pie = (fase, cerca) => {
         const paso = 6 - 2 * Math.min(fase, 12 - fase);
         const dx = andar ? (q.corto ? (cerca ? -2 : 2) + paso / 2 : paso) : cerca ? -4 : 4;
         const px = 34 + dx, py = 65 - (andar && fase > 6 ? Math.round(4 * Math.sin((fase - 6) * Math.PI / 6)) : 0);
+        if (tortuga) {
+          p.cap(34, 54, px, py - 3, 3.5, KI);
+          p.rr(px - 4, py - 4, 10, 5, 2, SK);
+          for (const u of [-1, 2, 5]) rect(px + u, py - 1, 2, 2, claro);
+          return;
+        }
         p.cap(34, 54, px, py - 3, 3.1, cerca ? KI : BR);
         p.rr(px - 3, py - 6, 6, 5, 1, PA);
         p.rr(px - 4, py - 3, 11, 4, 1, BR);
@@ -220,6 +259,15 @@
       const lejano = x + ancho + 1 - (L.cane ? 0 : herrero ? Math.round(brazo * .4) : brazo);
       p.cap(x + 5, y + 2, lejano, cintura + 1, 4, KI);
       p.cap(lejano - 2, cintura, lejano + 1, cintura + 1, 3.5, OB);
+      if (rol === 'haru') {
+        // El pequeño farol de papel oscila bajo la varilla de Haru.
+        const fx = lejano + 8 + vela, fy = cintura + 2 - gesto;
+        trazo(lejano, cintura + 3, fx, fy - 6, BR[2]);
+        p.rr(fx - 5, fy - 4, 10, 12, 4, ramp('#fc6537'));
+        rect(fx - 3, fy - 5, 6, 2, tinta); rect(fx - 3, fy + 7, 6, 2, tinta);
+        rect(fx - 3, fy, 6, 3, oro); rect(fx - 1, fy - 2, 2, 7, claro);
+        trazo(fx, fy + 9, fx + vela, fy + 11, RED[3]);
+      }
       if (herrero) {
         // El martillo se balancea desde el puño. Canto de acero y remache de bronce.
         const H = ramp('#8491a2'), tx = lejano + 3 - gesto, ty = cintura + 12 - gesto;
@@ -298,6 +346,11 @@
           trazo(I, y + 1, I - 6, y + 6 + (q.vuelo || 0), oro);
         }
       }
+      if (tortuga) {
+        p.ell(x + 3, y + 8, 9, 11, ramp('#dcbc77'));
+        for (let j = 0; j < 3; j++) trazo(x - 2, y + 5 + j * 4, x + 9, y + 4 + j * 4, BR[3]);
+        trazo(x + 5, y, x + 4, y + 16, BR[4]);
+      }
       if (L.apron) {
         const A = ramp(L.apron);
         p.rr(x - 3, y + 5, 12, suelo - y - 5, 1, A); rect(x - 3, y + 5, 12, 1, A[4]);
@@ -326,12 +379,12 @@
         }
         trazo(D - 1, cintura - 1, D + 11, cintura - 1, oro);
       }
-      if (rol === 'turista' || rol === 'nino') {
+      if (rol === 'turista' || rol === 'nino' || rol === 'fumiko' || rol === 'mori') {
         trazo(I + 3, y + 1, D - 3, cintura, BR[1]);
         trazo(I + 2, y + 1, D - 4, cintura, BR[4]);
         p.rr(x + 2, cintura, 10, 8, 2, BR);
         rect(x + 3, cintura + 3, 8, 1, BR[0]); rect(x + 6, cintura + 2, 2, 3, oro);
-        if (rol === 'turista') {
+        if (rol === 'turista' || rol === 'fumiko' || rol === 'mori') {
           p.rr(I - 7, y + 1, 9, 15, 3, ramp('#487f91'));
           trazo(I - 6, y + 4, I, y + 4, PA[3]); trazo(I - 5, y + 4, I - 3, y + 13, PA[3]);
         }
@@ -344,22 +397,62 @@
         p.ell(x + 15, cintura + 3, 5, 6, PA);
         p.ell(x + 15, cintura + 3, 2, 2, RED);
       }
+      // Bordados y ribetes de cada familia, con siluetas grandes para el mapa.
+      if (flor || princesa) {
+        const hilo = princesa ? PA[3] : OB[4];
+        for (const u of [30, 36, 42]) {
+          trazo(u - 3, suelo - 3, u, suelo - 5, hilo);
+          trazo(u, suelo - 5, u + 3, suelo - 3, hilo);
+        }
+      }
+      if (L.kesa) {
+        for (let j = 0; j <= 5; j++) {
+          const u = x + j * 2, v = y + 7 - Math.round((j - 2) ** 2 * .5);
+          p.ell(u, v, 1.55, 1.55, tinta, plano); p.set(u, v - 1, j % 2 ? BR[4] : oro);
+        }
+      }
+      if (rol === 'mori' || rol === 'fumiko' || rol === 'haru' || princesa) {
+        const buf = princesa ? OB : rol === 'haru' ? ramp('#f07a34') : ramp('#e6bd57');
+        p.poly([[I, y], [D, y], [x + 3, y + 8], [I, y + 3]], buf);
+        trazo(I + 1, y + 1, x + 4, y + 5, buf[4]);
+        p.poly([[I + 1, y + 1], [I - 8, y + 11 + vela], [I - 10, y + 5 + vela]], buf);
+      }
       // Cara de tres cuartos. La sombra del pelo, las cejas y la mandíbula
       // se separan de las mangas incluso al inclinar el cuerpo para contestar.
-      const radio = chico ? 12 : 11;
+      const radio = chico ? 12 : herrero ? 12 : 11;
       p.ell(hx - 1, hy + 1, radio + 1, 11, tinta, plano);
       // Luz de tarde y rebote cálido. Reservar el tono más oscuro a la
       // mandíbula y la sien para que siempre se lean ambos ojos y la boca.
-      const tez = mix(SK[3], [255, 222, 175], .26);
-      p.ell(hx, hy, radio, 10, mix(SK[3], [170, 76, 92], .58), plano);
+      const tez = tortuga ? SK[3] : mix(SK[3], [255, 211, 153], .18);
+      const rubor = tortuga ? [86, 167, 99] : mix(SK[3], [216, 67, 96], .48);
+      p.ell(hx, hy, radio, 10, tortuga ? SK[1] : mix(SK[3], [155, 54, 80], .52), plano);
       p.ell(hx, hy - 1, radio - .5, 10, tez, plano);
-      p.ell(hx - 1, hy - 2, radio - 2, 9, mix(tez, [255, 241, 201], .45), plano);
+      p.ell(hx - 1, hy - 2, radio - 2, 9, mix(tez, [255, 241, 201], .34), plano);
+      // Luz del pómulo, sombra de las sienes y flequillo sobre la frente.
+      if (L.hair !== 'bald' && !tortuga) {
+        p.ell(hx - 1, hy - 4, radio - 1, 5, mix(tez, [174, 75, 96], .28),
+          { flat: 1, clip: (u, v) => v < hy - 3 || u < hx - 4 });
+        trazo(hx - 6, hy - 2, hx - 6, hy + 3, rubor);
+      }
       p.ell(hx - 9, hy + 2, 3, 4, SK); trazo(hx - 10, hy + 1, hx - 9, hy + 3, SK[1]);
       const calvo = L.hair === 'bald';
-      if (calvo) {
+      if (tortuga) {
+        // Rayas y motas de Kame. El hocico nace del mismo perfil que sus ojos.
+        p.ell(hx - 1, hy - 5, 10, 6, ramp('#379688'));
+        for (const u of [-6, -1, 4]) p.ell(hx + u, hy - 5, 1.7, 2, SK);
+        p.ell(hx + 4 - giro, hy + 6, 9, 5, [232, 212, 144], plano);
+        rect(hx - 11, hy + 1, 4, 1, oro); rect(hx - 10, hy + 3, 3, 1, oro);
+      } else if (calvo) {
         trazo(hx - 6, hy - 6, hx - 2, hy - 8, claro);
         rect(hx - 7, hy - 5, 2, 1, SK[4]);
-        if (rol === 'yamabushi') p.rr(hx - 4, hy - 14, 9, 6, 1, DK);
+        if (rol === 'yamabushi') {
+          p.rr(hx - 4, hy - 14, 9, 6, 1, DK);
+          trazo(hx - 4, hy - 10, hx - 9, hy, BR[2]); rect(hx - 3, hy - 13, 5, 1, BR[4]);
+        }
+        if (rol === 'jokei') {
+          trazo(hx - 9, hy - 3, hx + 2, hy - 10, PA[3]);
+          rect(hx - 10, hy - 4, 3, 3, OB[4]);
+        }
       } else {
         const pelo = L.hair === 'veil' ? PA : HR;
         if (L.hair === 'long' || L.hair === 'veil') p.rr(hx - 14, hy - 4, 6, 21, 2, pelo);
@@ -372,7 +465,7 @@
         }
         trazo(hx - 11, hy - 6, hx - 11, hy - 2, pelo[3]);
         if (frente) p.rr(hx + 8, hy - 7, 4, 10, 2, pelo);
-        if (L.hair === 'man' || rol === 'nino') {
+        if (L.hair === 'man' || rol === 'nino' || rol === 'haru') {
           p.poly([[hx - 10, hy - 6], [hx - 14, hy - 11], [hx - 8, hy - 10],
             [hx - 9, hy - 14], [hx - 2, hy - 12], [hx + 2, hy - 15], [hx + 5, hy - 12],
             [hx + 12, hy - 12], [hx + 8, hy - 6]], HR);
@@ -380,6 +473,34 @@
           trazo(hx - 6, hy - 12, hx - 3, hy - 10, HR[3]);
           trazo(hx - 3, hy - 10, hx + 1, hy - 12, HR[4]);
           trazo(hx + 3, hy - 9, hx + 7, hy - 10, HR[3]);
+        }
+        // Recoger las mechas en grupos a contraluz. Las canas son frías en
+        // sombra para separarlas de la piel y del cuello claro.
+        if (mayor) {
+          p.poly([[hx - 11, hy - 4], [hx - 7, hy - 11], [hx + 4, hy - 10], [hx - 5, hy - 4], [hx - 8, hy + 2]], HR);
+          trazo(hx - 10, hy - 4, hx - 7, hy - 8, PA[4]);
+          trazo(hx - 7, hy - 8, hx - 2, hy - 10, PA[4]);
+          trazo(hx - 5, hy - 5, hx, hy - 8, [152, 132, 161]);
+          if (rol === 'yuki') p.rr(hx - 14, hy - 10, 10, 3, 1, OB);
+        } else if (L.hair === 'veil') {
+          trazo(hx - 13, hy - 3, hx - 13 + vela, hy + 14, PA[4]);
+        } else {
+          const luz = mix(HR[3], [224, 146, 167], .38);
+          trazo(hx - 11, hy - 5, hx - 8, hy - 8, luz);
+          trazo(hx - 8, hy - 9, hx - 5, hy - 10, luz);
+          trazo(hx - 10, hy - 2, hx - 10, hy, luz);
+          p.poly([[hx - 8, hy - 7], [hx - 3, hy - 6], [hx - 6, hy + 2]], HR);
+          if (!L.band) {
+            trazo(hx - 5, hy - 8, hx - 2, hy - 9, HR[4]);
+            trazo(hx, hy - 8, hx + 3, hy - 9, luz);
+            trazo(hx + 5, hy - 8, hx + 7, hy - 7, HR[4]);
+          }
+        }
+        if (princesa) {
+          p.poly([[hx - 10, hy - 9], [hx - 9, hy - 15], [hx - 4, hy - 12], [hx, hy - 18],
+            [hx + 3, hy - 12], [hx + 7, hy - 15], [hx + 7, hy - 8]], GOLD);
+          p.ell(hx, hy - 11, 3, 3, OB); rect(hx - 1, hy - 12, 2, 1, claro);
+          for (let j = 0; j < 3; j++) p.ell(hx - 9, hy + j * 3, 1.6, 1.6, PA);
         }
         if (rol === 'nina') {
           p.ell(hx - 10, hy - 10, 5, 5, HR); p.ell(hx + 8, hy - 10, 4, 4, HR);
@@ -404,19 +525,36 @@
           p.ell(hx - 7, hy - 12, 6, 5, HR);
           trazo(hx - 10, hy - 15, hx - 7, hy - 16, HR[4]);
           trazo(hx - 11, hy - 10, hx - 4, hy - 11, oro);
+          if (rol === 'sraUme') {
+            petalos(hx - 10, hy - 8, [235, 78, 102]); p.set(hx - 9, hy - 8, oro);
+            trazo(hx - 12, hy - 6, hx - 13, hy - 3 + vela, OB[3]);
+          }
+          if (rol === 'okami') {
+            trazo(hx - 15, hy - 13, hx - 6, hy - 10, oro);
+            p.ell(hx - 14, hy - 13, 2.4, 2.4, ramp('#38b29d'));
+          }
         }
         if (L.band) {
           const B = ramp(L.band);
           p.rr(hx - 12, hy - 8, 23, 4, 1, B); rect(hx - 10, hy - 8, 18, 1, B[4]);
           p.poly([[hx - 11, hy - 8], [hx - 18, hy - 4 + (q.vuelo || 0)], [hx - 13, hy - 2]], B);
+          if (herrero || rol === 'daichi' || rol === 'haru') {
+            const nudo = hx + 3 - giro;
+            rect(nudo - 2, hy - 8, 5, 4, L.band === '#f2f0ea' ? RED[3] : BR[2]);
+            trazo(nudo - 1, hy - 6, nudo, hy - 7, claro); p.set(nudo + 1, hy - 6, claro);
+          }
           p.ell(hx - 12, hy - 5, 3, 3, B);
           trazo(hx - 13, hy - 5, hx - 16, hy + 1 + (q.vuelo || 0), B[3]);
         }
-        if (rol === 'granjero') {
-          const P = ramp('#daa553');
+        if (kasa) {
+          const P = ramp(rol === 'mori' ? '#ac803f' : '#daa553');
           p.poly([[hx - 18, hy - 7], [hx - 2, hy - 16], [hx + 15, hy - 7]], P);
           for (let i = -2; i <= 2; i++) trazo(hx - 2 + i, hy - 14, hx - 1 + i * 6, hy - 7, P[1]);
           p.rr(hx - 18, hy - 8, 34, 3, 1, P); rect(hx - 15, hy - 8, 28, 1, claro);
+          if (rol === 'mori') {
+            p.ell(hx - 12, hy - 12, 3.5, 2, KI); trazo(hx - 15, hy - 12, hx - 9, hy - 11, KI[4]);
+          }
+          if (rol === 'koji') trazo(hx - 12, hy - 10, hx + 9, hy - 10, KI[3]);
         }
         if (flor) {
           trazo(hx - 15, hy - 10, hx - 5, hy - 5, oro);
@@ -427,23 +565,43 @@
           }
         }
       }
-      const ojo = (u, w) => {
-        const v = hy + (chico ? 1 : 0);
-        trazo(u - 1, v - 2 - (q.habla ? 1 : 0), u + w - 1, v - (herrero ? 1 : 3), mayor ? HR[1] : tinta);
-        if (q.cierra) { trazo(u - 1, v + 2, u + w - 1, v + 2, tinta); return; }
-        if (q.rie) { trazo(u - 1, v + 2, u + 1, v, tinta); trazo(u + 1, v, u + w - 1, v + 2, tinta); return; }
-        p.rr(u, v, w, mayor ? 3 : 5, 1, tinta, plano);
-        rect(u, v, w, 1, tinta); p.set(u + (mayor ? 0 : 1), v + 1, [255, 255, 246]);
-        if (!mayor) {
-          rect(u + 1, v + 3, w - 1, 1, [106, 77, 117]);
-          p.set(u - 1, v + 2, PA[4]);
-          if (flor) p.set(u - 1, v, tinta);
-        }
-      };
       const centro = hx + 3 - Math.round(giro * 1.5);
-      ojo(centro - 6, 3); ojo(centro + 3, 3);
-      trazo(centro - 8, hy + 5, centro - 6, hy + 5, [240, 129, 113]);
-      p.set(centro + 6, hy + 5, [240, 129, 113]); p.set(centro + 1, hy + 4, SK[2]);
+      const iris = tortuga || rol === 'sachi' || princesa ? [25, 127, 130] :
+        mayor || herrero || chico ? [144, 73, 50] : [100, 82, 148];
+      const pupila = [35, 20, 47], blanco = [255, 252, 238];
+      const ojo = lado => {
+        const u = centro + (lado < 0 ? -5 : 4), v = hy + (chico ? 1 : 0);
+        const anchoOjo = lado === 1 && !frente ? 1 : 2;
+        const fuera = u + lado * anchoOjo, dentro = u - lado * anchoOjo;
+        const ceja = mayor ? [119, 86, 109] : tinta;
+        const yy = v - (q.habla ? 4 : 3);
+        trazo(fuera, yy + (herrero ? 0 : 1), u, yy, ceja);
+        trazo(u, yy, dentro, yy + (herrero || rol === 'yamabushi' ? 2 : 0), ceja);
+        if (herrero) trazo(fuera, yy + 1, u, yy + 1, ceja);
+        if (q.cierra || q.rie) {
+          const dy = q.rie ? -2 : 1;
+          trazo(fuera, v + 2, u, v + 2 + dy, pupila); trazo(u, v + 2 + dy, dentro, v + 2, pupila);
+          return;
+        }
+        const alto = mayor ? 3 : chico || flor || princesa ? 5 : 4;
+        rect(u - 2, v + 1, 4, alto - 2, blanco);
+        rect(u - 1, v, 3, alto, pupila);
+        rect(u, v + alto - 1, 2, 1, iris);
+        if (alto >= 4) p.set(u + 1, v + alto - 2, iris);
+        trazo(fuera, v, dentro, v, pupila);
+        if (flor || princesa) p.set(fuera + lado, v - 1, pupila);
+        p.set(u, v + 1, blanco);
+        if (alto >= 4) p.set(u, v + alto - 1, mix(iris, oro, .48));
+      };
+      ojo(-1); ojo(1);
+      if (tortuga) {
+        p.set(centro + 3, hy + 5, BR[2]); p.set(centro + 6, hy + 5, BR[2]);
+      } else {
+        trazo(centro - 8, hy + 5, centro - 6, hy + 5, rubor);
+        p.set(centro + 6, hy + 5, rubor);
+        p.set(centro + 1, hy + 4, SK[2]); p.set(centro, hy + 3, claro);
+        if (rol === 'haru' || rol === 'nina') for (const u of [-7, -5, 5]) p.set(centro + u, hy + 6, SK[1]);
+      }
       if (mayor || rol === 'tetsu') {
         if (maestro || rol === 'tetsu') {
           p.poly([[hx - 6, hy + 5], [hx + 3, hy + 7], [hx + 9, hy + 4], [hx + 6, hy + 12], [hx + 1, hy + 14]], HR);
@@ -457,9 +615,16 @@
         }
         trazo(centro - 2, hy + 2, centro + 1, hy + 2, BR[2]);
       }
+      const labio = maestro || rol === 'tetsu' ? [240, 155, 118] : rol === 'maiko' ? [211, 52, 81] : [116, 52, 63];
       if (q.habla) {
-        rect(centro - 1, hy + 6, 4, q.habla + 1, [117, 51, 64]); rect(centro, hy + 6 + q.habla, 2, 1, [255, 152, 136]);
-      } else { rect(centro - 1, hy + 7, 3, 1, [132, 58, 66]); p.set(centro + 2, hy + 6, [132, 58, 66]); }
+        rect(centro - 1, hy + 6, q.habla + 2, q.habla + 1, [90, 36, 55]);
+        if (q.habla === 2) rect(centro, hy + 6, 2, 1, claro);
+        rect(centro, hy + 6 + q.habla, q.habla, 1, [255, 139, 126]);
+      } else {
+        rect(centro - 1, hy + 7, 3, 1, labio);
+        if (!herrero || q.rie) p.set(centro + 2, hy + 6, labio);
+        if (q.rie || chico || rol === 'sraUme') p.set(centro - 2, hy + 6, labio);
+      }
       // Manga y puño del lado visible. El bastón se apoya en el suelo
       // mientras la mano se desliza por su empuñadura al respirar.
       const ox = I + 2 - respirar, oy = y + 4 - respirar;
@@ -487,7 +652,13 @@
         for (let i = 0; i < 6; i++) p.ell(mx - 4 + i * 1.5, my + 2 + Math.sin(i * .63) * 6, 1.5, 1.5, BR);
         rect(mx, my + 8, 2, 2, oro);
       }
-      if (flor) petalos(ox - 1, oy + 1, OB[3]);
+      if (flor || princesa) {
+        petalos(ox - 1, oy + 1, OB[3]);
+        p.set(ox - 3, oy + 3, oro); p.set(ox, oy + 5, OB[4]);
+      } else {
+        trazo(ox - 3, oy + 1, ox + 1, oy + 4, KI[4]);
+        trazo(ox - 3, oy + 3, ox, oy + 5, KI[1]);
+      }
       if (herrero) {
         rect(mx - 6, my - 4, 5, 7, BR[2]);
         trazo(mx - 6, my - 4, mx - 2, my - 4, oro); p.set(mx - 4, my, oro);
@@ -507,7 +678,7 @@
           get r() {
             if (!cv) {
               const p = new PX(72, 72); p.personaje();
-              person(p, { rol, ...pose }, L); p.outline([25, 14, 38], .8);
+              person(p, { rol, ...pose }, L); p.polish({ rim: .19 }); p.outline([25, 14, 38], .8);
               cv = p.canvas();
             }
             return cv;
@@ -524,16 +695,17 @@
       };
       // Los hombros se adelantan a la cabeza. La segunda exhalación
       // termina con una mirada, una sonrisa o un gesto del oficio.
-      const tranquilo = L.kesa || L.cane;
+      const tranquilo = L.kesa || L.cane || L.hair === 'old' || rol === 'kame';
       const base = mk({}), uno = mk({ pecho: 1 }), dos = mk({ pecho: 1, bob: -1, vuelo: 1 });
       const alto = mk({ pecho: 1, bob: -1, cabeza: -1, vuelo: 1 });
       const baja = mk({ bob: -1 }), blink = mk({ cierra: true });
-      const saluda = mk({ gesto: 1, vuelo: 1 });
+      const saluda = mk({ gesto: 1, vuelo: 1, cabeza: tranquilo ? -1 : 0 });
       const gesto = mk({ gesto: 2, cabeza: tranquilo ? 1 : -1, rie: !L.apron, vuelo: 1 });
       const idle = [base, base, uno, dos, alto, alto, dos, baja, base, base, blink, base, base,
         uno, dos, alto, alto, dos, baja, base, saluda, gesto, gesto, saluda, base, base];
       const voz = mk({ gesto: 1, habla: 1 }), enfasis = mk({ gesto: 2, habla: 2, bob: -1, vuelo: 1 });
-      const talk = [saluda, voz, enfasis, saluda, voz, saluda, gesto, base];
+      const talk = tranquilo ? [base, voz, enfasis, voz, saluda, blink, base, voz, saluda, gesto, saluda, base] :
+        [saluda, voz, enfasis, voz, saluda, base, voz, saluda, gesto, saluda, base, blink];
       const zancada = corto => Array.from({ length: 12 }, (_, paso) => mk({ paso, corto,
         bob: paso % 6 >= 2 && paso % 6 <= 4 ? -1 : 0,
         pecho: paso === 0 || paso === 6 ? 1 : 0, vuelo: Math.round(Math.cos(paso * Math.PI / 6))
@@ -544,7 +716,21 @@
       const pestaneo = mk({ giro: 2, bob: 1, cierra: true });
       const reposo = [centro, centro, respira, atento, atento, respira, centro, centro,
         pestaneo, centro, centro, respira, atento, respira, centro, centro];
-      return (NPCF[rol] = { idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
+      // Usar las mismas celdas en mapa, diálogo y diario. El retrato sólo se
+      // reserva si se muestra y se comparte entre vecinos del mismo oficio.
+      const caras = new Map(), poses = [base, voz, enfasis, blink, gesto, alto];
+      const busto = (fase = 0) => {
+        const celda = poses[fase] || base;
+        if (!caras.has(celda)) {
+          const c = document.createElement('canvas'); c.width = c.height = 36;
+          const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+          const dy = L.hair === 'kid' ? 6 : L.hair === 'old' ? 2 : rol === 'kame' ? 8 : 0;
+          g.drawImage(celda.r, 16 + (L.lean || 0), 2 + dy, 36, 36, 0, 0, 36, 36);
+          caras.set(celda, c);
+        }
+        return caras.get(celda);
+      };
+      return (NPCF[rol] = { busto, idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
         corto: { idle, walk: zancada(true), talk },
         perfil: { idle: [ojos], walk: [ojos], talk: [ojos] },
         frente: { idle: reposo, walk: [centro], talk: [centro, habla, centro] }
@@ -552,6 +738,10 @@
     };
     const oficios = { tetsu: 'tetsu', ume: 'sraUme', haru: 'haru', gen: 'yamabushi', akane: 'akane',
       okami: 'okami', momo: 'maiko', daichi: 'daichi', jokei: 'jokei', yuki: 'yuki' };
+    K.rpgMapa.retratoNpc = (id, fase) => {
+      const rol = oficios[id] || id;
+      return LOOK[rol] ? npcFrames(rol).busto(fase) : null;
+    };
     const templo = { miko: 'miko', mikoI: 'miko', yamab: 'yamabushi', yamabushi: 'yamabushi', monjez: 'monja', monjaZ: 'monja' };
     // El mapa gira bajo las figuras. Mirar hacia el héroe según la distancia
     // en pantalla también cuando las coordenadas del mundo están de canto.

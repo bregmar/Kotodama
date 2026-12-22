@@ -1245,3 +1245,9 @@ Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los 
 - En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
 - La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
 - Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.
+
+## 2026-12-21 · [PR #610](https://github.com/bregmar/Kotodama/pull/610) · RPG · Retratos animados al conversar y 30 diseños para aldeanos y viajeros
+
+- Retocadas las expresiones, las prendas y los accesorios de 24 diseños de aldeas y templos. Los seis viajeros del mapa tienen cuerpo y rostro propios. El diario y los diálogos de calle usan los mismos dibujos del mapa. En las misiones se conserva el retrato 3D con respaldo pixelado si falta la imagen.
+- En Chromium verifiqué 2.400 celdas de animación, las posiciones de los seis viajeros, la conversación de Don Genta en cuatro tamaños y los retratos de Ume con y sin imagen 3D. Volví a probar el diario, el pago único de Tetsu y el guardado. El PR incluye un GIF y diez comparativas.
+- Para Claude queda validar Safari en iPad y iPhone físicos, incluida la rotación durante un diálogo y la carga sin red. Conservar los bloques de paisaje y personajes y las entradas de ambas ramas. No se han cambiado los textos, la versión ni la caché.

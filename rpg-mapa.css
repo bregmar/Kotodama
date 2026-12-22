@@ -92,6 +92,12 @@
 .pm-hud>.pm-list button:hover,.pm-hud>.pm-list button:active{background:#f1d58a;color:#2a1640}
 /* diálogo */
 .pm-say{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);width:min(640px,calc(100% - 140px));padding:10px 18px 14px;opacity:0;transition:.18s steps(3)}
+.pm-say.pm-vecino{--busto:108px;box-sizing:border-box;width:min(710px,calc(100% - 340px));min-height:calc(var(--busto) + 14px);padding:14px 18px 16px calc(var(--busto) + 26px);background:linear-gradient(100deg,#393159fa,#241c3cf7 47%,#1b142ef7)}
+.pm-vecino canvas{position:absolute;bottom:0;left:6px;width:var(--busto);height:var(--busto);image-rendering:pixelated;image-rendering:crisp-edges;background:radial-gradient(ellipse at 46% 63%,#e69758aa,#b9435144 53%,transparent 72%)}
+@media(max-width:820px){
+  .pm-say.pm-vecino{--busto:72px;width:calc(100% - 224px);padding:12px 10px 16px 86px}
+  .pm-say.pm-vecino p{font-size:16px}
+}
 .pm-say.on{opacity:1;transform:translateX(-50%)}
 .pm-say b{display:inline-block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#2a1640;background:#f1d58a;padding:2px 10px;margin:-22px 0 4px -6px;box-shadow:0 0 0 3px #1a0f22}
 .pm-say p{margin:0;font-size:18px;line-height:1.35;text-shadow:2px 2px 0 #1a0f22;min-height:2.7em}
@@ -113,6 +119,12 @@
 @keyframes pmKanji{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
 .pm-port .pm-mini{transform:scale(.78);transform-origin:top right}
 .pm-port .pm-say{width:calc(100% - 28px);bottom:120px}
+.pm-port .pm-say.pm-vecino{width:min(710px,calc(100% - 28px));bottom:calc(176px + env(safe-area-inset-bottom))}
+.pm-port .pm-say.pm-vecino canvas{top:50%;transform:translateY(-50%)}
+@media(max-height:430px) and (orientation:landscape){
+  .pm-say.pm-vecino{--busto:72px;padding:9px 12px 14px 84px;width:calc(100% - 330px)}
+  .pm-say.pm-vecino p{font-size:15px}
+}
 .pm-port .pm-title small{font-size:28px}.pm-port .pm-title b{font-size:19px}
 .pm-port .pm-kanji b{font-size:110px}
 .pm-trans .pm-mini,.pm-trans .pm-goal,.pm-trans .pm-obj,.pm-trans .pm-a,.pm-trans .pm-zone,.pm-trans .pm-exit,.pm-trans .pm-fly{opacity:0!important;transition:opacity .15s}
