@@ -166,6 +166,15 @@
   K.rpgMapa.towns.kurama = (E) => { const { H } = E; const { clamp, hash, fbm, sr, mix, HX } = H; const KS = K.rpgMapa.kit2(E);
     const W = 1000, Hh = 1300; const P = [[500, 1300], [500, 1170], [380, 1060], [360, 930], [560, 820], [640, 700], [500, 600], [500, 440]]; const PLAZA = [300, 200, 700, 460];
     const STAIRS = [[1080, 1150], [880, 940], [600, 660]]; const fog = Array.from({ length: 7 }, (_, i) => ({ y: 200 + i * 170, ph: i * 1.7 }));
+    // Bancos ligeros de niebla entre troncos, con bordes irregulares.
+    const bruma=E.mkSpr(380,86,p => {
+      for (let y=1;y<85;y++) for (let x=1;x<379;x++) {
+        const u=x/190-1, v=y/43-1, densidad=1-u*u-v*v;
+        if (densidad<=0) continue;
+        const a=H.vn(x*.023,y*.084,70);
+        p.set(x,y,[173,224,216],Math.floor(densidad*a*147));
+      }
+    },{outline:false}).cv;
     return K.rpgMapa.buildTown(E, { id: 'kurama', name: 'Monte Kurama', kanji: '鞍馬', sub: 'Templo de los tengu', w: W, h: Hh, zoom: 360, light: 'rgba(170,230,200,.12)',
       start: { x: 500, y: Hh - 70 }, exitTo: { x: 500, y: Hh }, exits: [{ x: 500, y: Hh - 12, r: 30 }], fall: 'momiji', fallRate: 1.5, leafCol: { cedar: ['#5a8a4a', '#7a9a5a'], momiji: ['#e85030', '#f08a30'] },
       ground(x, y, o, TX) { const d = pathDist(P, x, y);
@@ -194,7 +203,14 @@
         place(ART.shoro(), 760, 420); block(690, 390, 830, 420); place(ART.incienso(), 500, 330, { smoke: { dy: -36, n: 10 } }); blockC(500, 326, 18);
         place(KS.omikujiRack(), 240, 420); block(200, 410, 280, 420); },
       miniBlocks: [[290, 190, 710, 300]],
-      over(g, cam, T2, W2, H2) { fog.forEach(f => { const y = f.y - cam.y; if (y < -60 || y > H2 + 60) return; const x = ((T2 * 8 + f.ph * 300) % (W + 600)) - 300 - cam.x; for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(230,240,240,${.05 + k * .012})`; g.fillRect(Math.round(x + k * 30), Math.round(y + Math.sin(T2 * .5 + k) * 4 - k * 3), 360 - k * 60, 14 + k * 3); } }); },
+      over(g,cam,T2,W2,H2) {
+        for (const f of fog) {
+          const y=f.y-cam.y-43;
+          if (y < -86 || y>H2) continue;
+          const x=((T2*8+f.ph*300)%(W+760))-380-cam.x;
+          if (x>-380 && x<W2) g.drawImage(bruma,Math.round(x),Math.round(y));
+        }
+      },
       marks: [{ x: 500, y: 280, k: 'templo' }, { x: 500, y: Hh - 20, k: 'aldea' }], spots: { templo: [560, 360], camino: [430, 900], puerta: [520, 1180] },
       regionAt: (x, y) => ({ name: y < 480 ? 'Sala principal de Kurama' : y > 1180 ? 'Puerta Niō' : 'Sendero de los cedros' }),
       doors: [{ x: 500, y: 312, r: 18, town: 'hondo-kurama', label: 'Entrar a la sala' }],
@@ -262,7 +278,13 @@
       start: { x: 550, y: Hh - 70 }, exitTo: { x: 550, y: Hh }, exits: [{ x: 550, y: Hh - 12, r: 30 }], fall: 'snow', fallRate: 22, leafCol: {},
       ground(x, y, o, TX) { const inR = (r) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
         if (x < 60 || x > W - 60 || y < 60) { o.b = 1; return mix(TX.SNOW[1], [120, 130, 160], .3); }
-        if (inR(PATH) || inR(PLAZA)) { const c = TX.paving(x, y, 4, 8, [[120, 118, 124], [140, 138, 146], [156, 154, 162], [172, 170, 178]]); const e = Math.min(Math.abs(x - 500), Math.abs(x - 600)); return (hash(x >> 2, y >> 2) > .7 || (inR(PATH) && !inR(PLAZA) && e < 6)) ? mix(c, [240, 244, 252], .7) : c; }
+        if (inR(PATH) || inR(PLAZA)) {
+          const c = TX.paving(x,y,4,8,[[80,77,111],[112,109,142],[134,133,159],[165,158,172]]);
+          const e = Math.min(Math.abs(x-500),Math.abs(x-600));
+          const monton = H.vn(x*.07,y*.045,19) + hash(x>>1,y>>1)*.21;
+          const nieve = inR(PATH) && !inR(PLAZA) && e<19*monton ? .88 : monton>.76 ? .68 : 0;
+          return nieve ? mix(c,[238,245,255],nieve) : c;
+        }
         if (inR(JZ)) return mix(TX.snow(x, y), TX.GRAV[2], .25);
         return TX.snow(x, y); },
       build(T) { const { place, block, blockC, ART, KT } = T; const r = sr(51);
