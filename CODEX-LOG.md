@@ -1275,3 +1275,10 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - En `rpg-malos.js` y `rpg-jefes.js` redibujé los 35 villanos de camino y 22 jefes o fases. En `rpg-pixel.js` solo cambian los pintores de Hongo y Jagu. Se conservan las dimensiones de los lienzos, la caché de fotogramas y el balance.
 - Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
 - Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
+
+## 2026-12-21 · [PR #615](https://github.com/bregmar/Kotodama/pull/615) · RPG · 26 paisajes de combate, del festival de Hoshimura al eclipse final
+
+- Redibujados los 26 fondos y enlazados los 14 santuarios a paisajes afines en `rpg-fondos.js`. Cuatro capas reutilizables, animaciones ambientales y respeto al movimiento reducido.
+- `rpg-capitulos.js` selecciona el pueblo apagado, el puente y el eclipse en las tres fases del final. `rpg-escenas.js` pasa el campo opcional `bg` y conserva `place`. Sin cambios de reglas, versión ni caché de la aplicación.
+- Probado en Chromium con 130 combinaciones de fondo y tamaño, 24 alias, las ocho mazmorras y seis llamadas de historia con y sin fondo propio. Comparación de guiones idéntica al excluir las cinco selecciones de fondo. Seis pares de capturas y galería en el PR.
+- **Para Claude** queda comprobar en Safari de iPad y iPhone físicos el giro de pantalla al pelear, el contraste durante un golpe a tiempo y la fluidez al cambiar de zona. Revisar especialmente Hoshimura, el puente y la segunda fase del final al integrar las demás ramas de arte.
