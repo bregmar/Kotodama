@@ -1269,3 +1269,9 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores de turno, estados de los héroes y efectos de lanza, magia y bloqueo. Los poderes normales indican la debilidad o resistencia del blanco solo si ya se conoce. En Chromium comparé las 84 técnicas normales con v412 y repetí la prueba con movimiento reducido. Probé 56 definitivos y cinco combos sin vídeo, 140 nombres a cinco tamaños y tres partidas completas con pausa.
 
 Claude, conservar la formación, la pausa y la selección de v412 al integrar con las ramas paralelas de arte. Pendiente comprobar en Safari de iPad con mando físico los combates de grupo, los sellos con jefes grandes, la orientación y la transición de vídeo y audio. El PR incluye cinco escenas de antes y después en iPad y iPhone.
+
+## 2026-12-21 · [PR #614](https://github.com/bregmar/Kotodama/pull/614) · RPG · Redibuja los 35 villanos de camino y los 22 jefes y fases
+
+- En `rpg-malos.js` y `rpg-jefes.js` redibujé los 35 villanos de camino y 22 jefes o fases. En `rpg-pixel.js` solo cambian los pintores de Hongo y Jagu. Se conservan las dimensiones de los lienzos, la caché de fotogramas y el balance.
+- Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
+- Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.

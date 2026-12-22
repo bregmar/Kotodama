@@ -797,7 +797,7 @@
 
   // HONGO SOMBRA: sombrero morado con lunares rosados, cuerpo oscuro y ojos que brillan
   C.hongo = (p, q) => {
-    const capa = ramp('#9242dd'), lunar = ramp('#ffadcd'), pie = ramp('#6d529e');
+    const capa = ramp('#9534d7'), lunar = ramp('#ff94be'), pie = ramp('#5a438d');
     const piel = ramp('#aa83cc'), laminas = ramp('#ffaca8'), oro = ramp('#ffae42');
     const X = GX, G = GY, l = q.lean || 0, s = q.step || 0;
     const quieto = q.an === 'idle' || q.an === 'fidget';
@@ -816,6 +816,12 @@
     p.ell(x, y + 7, 7, 3, pie, { b: -.22 });
     p.line(x - 4, y + 8, x + 5, y + 8, laminas[4]);
     p.ell(x + 2, y + 8, 2, 2, oro);
+    // El cuello de láminas se abre en los hombros.
+    for (const d of [-1, 1]) {
+      const u = x + d * 7;
+      p.poly([[u, y - 6], [u + d * 7, y + 2 + d * eco], [u + d * 4, y + 1], [u + d * 2, y + 4]], capa);
+      p.line(u, y - 4, u + d * 5, y + d * eco, lunar[3]);
+    }
     // Máscara de sombra y dos pequeños colmillos.
     p.rr(x - 6, y - 4, 14, 8, 3, [44,21,73], { flat:1 });
     for (const dx of [-4,3]) {
@@ -835,7 +841,21 @@
     const cx = x + eco, cy = y - 12 + (q.an === 'wind' ? 2 : 0);
     p.ell(cx, cy + 3, 17, 4, laminas);
     for (let k = -3; k <= 3; k++) p.line(cx + k * 5, cy + 2, cx + k * 4, cy + 5, laminas[0]);
-    p.ell(cx, cy, 18, 12, capa, {clip: (xx,yy) => yy < cy + 3});
+    // El sombrero tiene un reborde acampanado y una ramita con rocío.
+    const hoja = ramp('#30bc93');
+    // El sello queda centrado sobre la copa. Dejar libre la parte alta.
+    const tx = cx - 12 + eco;
+    p.cap(cx - 7,cy - 8,tx,cy - 13,1.5,hoja,{r1:1});
+    for (const d of [-1, 1]) {
+      const u = tx + d * 7, v = cy - 16 + d * eco * .5;
+      p.poly([[tx,cy-13],[u-d*3,v-1],[u,v],[u-d*2,v+5],[tx,cy-12]],hoja);
+      p.line(tx,cy-13,u-d,v+1,hoja[4]);
+    }
+    p.ell(tx-5,cy-11-eco*.5,2,2.5,oro);
+    p.ell(cx, cy, 17, 13, capa, {clip: (xx,yy) => yy < cy + 2});
+    p.rr(cx - 19, cy - 2, 38, 6, 3, capa);
+    p.line(cx-17,cy-2,cx-9,cy-3,capa[4]);
+    p.line(cx+8,cy+1,cx+17,cy+1,lunar[2]);
     p.line(cx - 15, cy + 2, cx + 15, cy + 2, capa[0]);
     p.line(cx - 14, cy + 1, cx + 4, cy + 1, lunar[4]);
     for (const [dx,dy,r] of [[-10,-4,3.2],[-2,-8,3],[7,-5,3.4],[13,-1,2],[-3,-2,1.6]]) {
@@ -845,17 +865,32 @@
     p.line(cx - 13, cy - 5, cx - 8, cy - 9, WH);
     const borla = cx - 14 + (quieto ? Math.round(Math.cos(q.sway || 0)*2) : 0);
     p.line(cx - 14, cy + 2, borla, cy + 7, oro[3]);
-    p.ell(borla, cy + 8, 2, 2.5, oro);
+    p.ell(borla, cy + 8, 2.6, 2.6, oro);
+    p.line(borla-1,cy+7,borla,cy+7,WH);
+    p.line(borla+1,cy+9,borla+2,cy+9,oro[0]);
   };
 
   // JAGUAR SIN NOMBRE: jaguar con lianas y flores; las sombras lo tiñen de violeta
-  C.jagu = (p, q) => { const E2 = K.rpgPx; if (E2.paintCat4) { const T = ['#2a1f55', .19]; const R = { fur: ramp('#e0a83a', T), belly: ramp('#f6e2b4', T), spot: ramp('#3a2418', T), nose: ramp('#d87a7a', T) }; const V = ramp('#4cba82', T), FL = ramp('#f8d84a');
+  C.jagu = (p, q) => { const E2 = K.rpgPx; if (E2.paintCat4) { const T = ['#2a1f55', .19]; const R = { fur: ramp('#ee9934', T), belly: ramp('#ffe2af', T), spot: ramp('#3a2418', T), nose: ramp('#d87a7a', T) }; const V = ramp('#1ab094', T), FL = ramp('#ff5067');
       return E2.paintCat4(p, q, GX - 2, GY, { R, jaguar: true, ear: 9, snout: 3.8, eye: [255, 226, 110], spots: [[-12, -20], [-7, -22], [-2, -21], [3, -22], [8, -21], [-9, -16], [0, -17], [6, -17], [12, -19]],
         extra: (p, q, X, G, hx, hy, b) => { for (let i = 0; i < 12; i++) { const x = X - 12 + i * 2.2, y = G - 24 + b + Math.sin(i * .9) * 1.6; if (p.a(x, y + 1)) p.set(x, y, V[i % 2 ? 2 : 3]); } p.cap(X + 6, G - 24 + b, X + 12, G - 19 + b, 1.1, V);
           p.line(X - 11, G - 24 + b, X + 4, G - 23 + b, V[1]);
           p.cap(X + 10, G - 22 + b, X + 14, G - 16 + b, 1.4, V);
-          p.ell(X - 5, G - 26 + b, 3, 1.5, V);
-          [[X - 10, G - 25 + b], [X + 13, G - 18 + b], [hx - 6, hy - 5]].forEach(([fx, fy]) => { for (let k = 0; k < 5; k++) { const a = k * 1.256; p.set(fx + Math.round(Math.cos(a) * 1.6), fy + Math.round(Math.sin(a) * 1.6), FL[3]); } p.set(fx, fy, [255, 150, 60]); }); } }); }
+          for (let j = 0; j < 3; j++) {
+            const x = X - 11 + j * 6, y = G - 24 + b, tx = x - 4 + q.eco;
+            p.poly([[x,y],[x-6,y-3],[tx,y-8+j%2*3],[x+1,y-6]], V);
+            p.line(x, y, tx, y-6+j%2*3, V[4]);
+          }
+          for (const [fx,fy] of [[X-8,G-26+b],[X+13,G-17+b],[hx-6,hy-5]]) {
+            for (const d of [-1,1]) {
+              p.ell(fx+d*2,fy,1.8,1.5,FL);
+              p.ell(fx,fy+d*2,1.5,1.8,FL);
+            }
+            p.ell(fx,fy,1.5,1.5,ramp('#ffcb37'));
+          }
+        }
+      });
+    }
     const T = ['#2a1f55', .58]; const R = { fur: ramp('#d9a23a', T), belly: ramp('#f2dcae', T), spot: ramp('#4a2a20', T), vine: ramp('#3f9a4a', T), flower: ramp('#f5d24a', ['#3a2a70', .35]), glow: [255, 236, 120], nose: ramp('#e7a39a', T) };
     const X = GX - 2, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
     // cola
