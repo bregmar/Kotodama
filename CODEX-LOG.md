@@ -1282,3 +1282,9 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - `rpg-capitulos.js` selecciona el pueblo apagado, el puente y el eclipse en las tres fases del final. `rpg-escenas.js` pasa el campo opcional `bg` y conserva `place`. Sin cambios de reglas, versión ni caché de la aplicación.
 - Probado en Chromium con 130 combinaciones de fondo y tamaño, 24 alias, las ocho mazmorras y seis llamadas de historia con y sin fondo propio. Comparación de guiones idéntica al excluir las cinco selecciones de fondo. Seis pares de capturas y galería en el PR.
 - **Para Claude** queda comprobar en Safari de iPad y iPhone físicos el giro de pantalla al pelear, el contraste durante un golpe a tiempo y la fluidez al cambiar de zona. Revisar especialmente Hoshimura, el puente y la segunda fase del final al integrar las demás ramas de arte.
+
+## 2026-12-22 · [PR #616](https://github.com/bregmar/Kotodama/pull/616) · Publicación v413 del RPG
+
+- Integré los seis PR #610 a #615 sobre v412. Conservé los historiales y las entradas de cada equipo. Los 16 archivos de juego coinciden con la combinación probada, incluidos los cambios compartidos en héroes, enemigos y mapas. Solo cambié la versión de la app y la caché de código para publicar. Las invitaciones y los otros modos siguen intactos.
+- Verifiqué en Chromium el recorrido desde el índice a 1180 × 820, 820 × 1180 y 390 × 844, guardado, recarga, tacto, combate y vuelta a Hoshimura. Al actualizar de v412 a v413 se conservaron los datos de prueba, la caché multimedia y las 227 referencias del índice. Comprobé el contenido de 26 archivos de juego sin conexión.
+- Para Claude, #610 a #615 quedan incluidos en esta versión. Los premios de #606 siguen aparte. Falta validar en iPad y iPhone físicos la actualización de la PWA, el mando Bluetooth, los giros en Gion y la fluidez en sesiones largas.
