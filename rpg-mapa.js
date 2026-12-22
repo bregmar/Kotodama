@@ -29,31 +29,141 @@
   const flatFix = (p) => { ['rr', 'ell', 'poly', 'cap'].forEach(m => { const f = p[m].bind(p); p[m] = (...a) => { const o = a[a.length - 1]; const ri = a.findIndex(v => Array.isArray(v) && Array.isArray(v[0]) && typeof v[0][0] === 'number' && v.length === 5); if (o && !Array.isArray(o) && o.flat && ri >= 0) a[ri] = a[ri][3]; return f(...a); }; }); return p; };
   const mkSpr = (w, h, fn, o = {}) => { const p = flatFix(new (RP().Px)(w, h)); fn(p); if (o.outline !== false) p.outline(o.dark || [24, 16, 30], o.k == null ? .68 : o.k); const cv = p.canvas(); return { cv, w, h, ax: o.ax == null ? Math.round(w / 2) : o.ax, ay: o.ay == null ? h - 2 : o.ay, cb: o.cb || 0 }; };
   const ramp = (h, k) => RP().ramp(h, k);
-  // textura de hojas: grumos de sombra abajo a la derecha y brillos arriba a la izquierda
-  const leafTex = (p, x0, y0, x1, y1, R, r, n, cx, cy) => { for (let i = 0; i < n; i++) { const x = Math.floor(x0 + r() * (x1 - x0)), y = Math.floor(y0 + r() * (y1 - y0)); if (!p.a(x, y) || !p.a(x + 1, y + 1)) continue; const l = (cx - x) * .55 + (cy - y) * .8 + (r() - .5) * 8; if (l > 5) { p.set(x, y, R[4]); if (r() < .5) p.set(x + 1, y, R[4]); } else if (l < -4) { p.set(x, y, R[1]); p.set(x + 1, y, R[1]); p.set(x, y + 1, R[0]); } else if (r() < .4) { p.set(x, y, R[2]); } } };
+  const paleta = s => s.split(' ').map(c => HX('#' + c));
+  const bosque = {
+    broad: paleta('182b40 16444b 176254 2c8651 68ab48 a5ca47 e4e467'),
+    sakura: paleta('422544 70305a a7466c d35c87 f48ba2 ffbdbe fff0d3'),
+    momiji: paleta('401f45 71233f a32e32 ce4122 f36622 ffa32b ffee7d'),
+    pine: paleta('142338 133646 164d4c 1c6956 419357 83b95c d3d777'),
+    cedro: paleta('101f36 133346 15484b 1d6555 328863 79a954 cedd78'),
+    oscuro: paleta('121631 182343 1b3652 154658 286265 429281 85c798'),
+    madera: paleta('24192e 372032 552d39 86413b b55e3e e9924d edc566')
+  };
+  // Manchas de hojas superpuestas en varios planos de luz, con un borde de hojas sueltas.
+  const follaje = (p, r, R, x, y, w, h, luz) => {
+    const flat = { flat: 1 };
+    p.ell(x, y, w * .92, h * .88, R[luz - 1], flat);
+    for (let i = 0; i < w * 2.1; i++) {
+      const a = i * 2.4, d = Math.sqrt(r()), u = d * Math.cos(a), v = d * Math.sin(a);
+      const X = x + u * w, Y = y + v * h, radio = w * (.12 + r() * .19);
+      const k = clamp(Math.round(luz - v * 1.5 - u * .67 - r() * .7), 0, 5);
+      p.ell(X, Y, radio, radio * .62, R[k], flat);
+      for (let j = 0; j < 3; j++) {
+        const xx = X + (r() - .5) * radio * 2, yy = Y - r() * radio * .85;
+        p.line(xx - 1, yy + 1, xx + radio * .25, yy, R[k + 1]);
+      }
+    }
+  };
+  // Las bifurcaciones y las raíces nacen en el centro de la misma base en ambas escalas.
+  const arbol = (seed, tipo, w, h, tonos) => mkSpr(w, h, p => {
+    const r = sr(seed * 1319 + 1471), R = tonos || bosque[tipo] || bosque.broad;
+    const pin = tipo === 'pine', lado = seed % 2 ? 1 : -1, B = bosque.madera;
+    const X = x => (.5 + x * lado / 60) * w, Y = y => h - 3 + y * h / 64;
+    const rama = (x, y, u, v, g) => {
+      const ancho = Math.max(1, Math.round(g * w / 60));
+      p.line(X(x), Y(y), X(u), Y(v), B[0], ancho + 1);
+      p.line(X(x) - 1, Y(y), X(u) - 1, Y(v), B[2], ancho);
+      p.line(X(x) - ancho * .4, Y(y), X(u) - ancho * .4, Y(v), B[4], Math.ceil(ancho / 4));
+      if (w>100) {
+        const r2=sr(211*seed+v*91);
+        for (let i=0;i<ancho;i++) {
+          const a=r2()*.7, b=a+r2()*.36, dx=(r2()-.5)*ancho;
+          p.line(X(x+(u-x)*a)+dx,Y(y+(v-y)*a),X(x+(u-x)*b)+dx-1,Y(y+(v-y)*b),B[dx<0 ? 3 : 1],2);
+        }
+      }
+    };
+    rama(0, -4, -10, 0, 2); rama(1, -5, 10, -1, 2);
+    rama(0, -2, 3, -15, 6); rama(3, -16, -4, -26, 5); rama(-4, -26, 1, -45, 3);
+    rama(2, -17, 16, -23, 3); rama(16, -23, 20, -32, 2);
+    rama(-3, -24, -15, -30, 3); rama(-15, -30, -19, -39, 2);
+    const grupos = pin ? [[-15,-33,10,5,2],[16,-27,10,5,2],[-1,-39,11,6,3],[10,-47,9,5,3],[0,-52,12,5,4]]
+      : [[0,-34,16,11,2],[-16,-34,9,7,2],[17,-30,9,7,2],[13,-40,10,7,3],
+         [-5,-32,11,6,2],[-13,-43,11,7,3],[5,-48,12,8,3],[-5,-51,11,6,4],[1,-40,11,6,3]];
+    for (const [x,y,an,al,l] of grupos) {
+      follaje(p,r,R,X(x + r()*3 - 1.5),Y(y + r()*5 - 2),an*w/60,al*h/64,l);
+    }
+    // Musgo entre las raíces.
+    for (let j=0;j<18;j++) p.ell(X(r()*18-9),Y(-r()*4),w*.026,h*.012,bosque.broad[1+(r()*4|0)],{flat:1});
+  }, { cb: Math.floor(h * .65), k: .42 });
+  const cedro = (seed, w, h, oscuro = false) => mkSpr(w,h,p => {
+    const r = sr(seed*2717+71), R = oscuro ? bosque.oscuro : bosque.cedro, B = bosque.madera;
+    const cx = w/2, base = h-3, alto = h*(.75 + r()*.19), punta = base-alto;
+    const grosor = Math.round(w*.065);
+    for (let i=-grosor;i<=grosor;i++) {
+      const c = i < -grosor*.5 ? B[4] : B[1+(r()*2|0)];
+      p.line(cx+i,base,cx+i*.6,punta+alto*.37,c);
+      p.line(cx+i,base-h*.1,cx+i*2.4,base,c,Math.max(1,grosor>>1));
+    }
+    // Cada rama cae por su peso y termina en grupos de agujas ascendentes.
+    const n = w<50 ? 8 : 11, paso = alto*.75/n;
+    for (let j=n;j>0;j--) {
+      const y = punta + (j-1)*paso, radio = w*(.09+.36*j/n);
+      for (const s of [-1,1]) {
+        const largo = radio*(.65+r()*.35), caida = paso*(.6+r()*.56);
+        for (let i=Math.ceil(largo);i>=0;i--) {
+          const t = i/largo, x = cx+s*i, yy = y + caida*t + r()*paso*.3;
+          const puntaRama = yy + (1-t*.45)*paso*(1.3+r()*.5);
+          const k = clamp(Math.floor((s<0 ? 3.6 : 2.5) + r() + t - j/n*1.7),1,5);
+          p.line(x,yy,x,puntaRama,R[Math.max(0,k-2)]);
+          p.line(x,yy,x,yy+(puntaRama-yy)*.63,R[k-1]);
+          p.line(x,yy,x+s*Math.max(1,w*.017),yy+paso*.38,R[k]);
+          if (r()>.76) p.line(x,yy,x+s,yy-paso*.23,R[k+1]);
+        }
+      }
+    }
+    p.line(cx,punta+paso,cx,punta-paso*.4,R[4]);
+  }, {cb:Math.floor(h*.8), k:.38});
+  const arbusto = (seed, w, h) => mkSpr(w,h,p => {
+    const r = sr(seed*179+1273), flor = paleta('ff908b 87c3fc fff8c9 ffc13c ee8cee')[seed%5];
+    for (const [x,y,l] of [[.24,.64,2],[.5,.36,3],[.75,.58,3],[.49,.73,2]]) {
+      follaje(p,r,bosque.broad,x*w,y*h,w*.18,h*.21,l);
+      if (seed%2 || w>30) for (let i=0;i<w/20;i++) {
+        const X=(x+r()*.22-.11)*w, Y=(y+r()*.25-.21)*h;
+        p.line(X-1,Y+1,X+1,Y+1,bosque.broad[1],2);
+        p.line(X-1,Y,X+1,Y,flor); p.set(X,Y-1,[255,244,189]);
+      }
+    }
+  },{k:.36});
   const ART = {
-    cedar(seed) { const r = sr(seed * 97 + 3); const R = ramp(['#2f6a48', '#2a5f45', '#386f4c', '#2b6250'][seed % 4]), TR = ramp('#6e4a36'); const w = 34, h = 80, cx = 17;
-      return mkSpr(w, h, (p) => { p.rr(cx - 2, 50, 4, 28, 1, TR); const tiers = 7; for (let t = 0; t < tiers; t++) { const ty = 62 - t * 7.6, wv = (1 - t / tiers) * 14 + 2.5 + r() * 1.5; p.poly([[cx - wv, ty], [cx + wv, ty], [cx + wv * .4, ty - 12], [cx - wv * .4, ty - 12]], R); }
-        p.poly([[cx - 2, 8], [cx + 2, 8], [cx, 2]], R); leafTex(p, 2, 4, w - 2, 62, R, r, 70, cx - 6, 20); }, { cb: 62 }); },
-    broad(seed, pal) { const r = sr(seed * 131 + 7); const R = ramp(pal || ['#4f9a44', '#5aa248', '#468f40', '#62a84c'][seed % 4]), TR = ramp('#6a4a3a'); const w = 54, h = 60, cx = 27;
-      return mkSpr(w, h, (p) => { p.cap(cx, 58, cx, 38, 3, TR, { r1: 2.2 }); p.cap(cx, 44, cx - 7, 34, 1.5, TR); p.cap(cx, 44, cx + 7, 33, 1.5, TR);
-        const cl = [[0, -2, 15, 12], [-11, 6, 11, 9], [11, 6, 11, 9], [-6, -10, 10, 8], [7, -10, 10, 8], [0, 10, 13, 7]]; cl.forEach(([dx, dy, rx, ry]) => p.ell(cx + dx + (r() - .5) * 3, 26 + dy + (r() - .5) * 3, rx, ry, R));
-        leafTex(p, 4, 6, w - 4, 42, R, r, 170, cx - 10, 14); }, { cb: 40 }); },
-    sakura(seed) { const r = sr(seed * 71 + 5); const R = ramp(['#f4a7c6', '#f7b6cf', '#efa0c0'][seed % 3]), TR = ramp('#4e3440'); const w = 56, h = 60, cx = 28;
-      return mkSpr(w, h, (p) => { p.cap(cx, 58, cx + 1, 40, 3.2, TR, { r1: 2.2 }); p.cap(cx + 1, 44, cx - 9, 34, 1.6, TR); p.cap(cx + 1, 44, cx + 10, 35, 1.6, TR);
-        [[0, -3, 16, 11], [-12, 5, 11, 9], [12, 5, 11, 9], [-6, -11, 10, 7], [7, -11, 10, 7], [0, 9, 14, 7]].forEach(([dx, dy, rx, ry]) => p.ell(cx + dx + (r() - .5) * 3, 26 + dy + (r() - .5) * 3, rx, ry, R));
-        leafTex(p, 4, 6, w - 4, 42, R, r, 160, cx - 10, 14); for (let i = 0; i < 26; i++) { const x = 6 + r() * (w - 12), y = 10 + r() * 30; if (p.a(x, y)) p.set(x, y, [255, 246, 250]); } p.cap(cx - 6, 38, cx - 11, 37, 1, TR); }, { cb: 41 }); },
-    momiji(seed) { const pals = ['#e0502c', '#ee7a2a', '#d23a30', '#f09a34']; return ART.broad(seed + 50, pals[seed % 4]); },
-    pine(seed) { const r = sr(seed * 53 + 11); const R = ramp('#2e5e3e'), TR = ramp('#6a4636'); const w = 56, h = 54;
-      return mkSpr(w, h, (p) => { const bx = 26 + (r() - .5) * 4; p.cap(bx, 52, bx + 4, 36, 2.8, TR, { r1: 2.2 }); p.cap(bx + 4, 36, bx - 2, 22, 2.2, TR, { r1: 1.6 }); p.cap(bx + 3, 38, bx + 15, 32, 1.4, TR); p.cap(bx, 30, bx - 12, 26, 1.3, TR);
-        [[bx + 16, 30, 11, 5], [bx - 13, 24, 11, 5], [bx - 1, 18, 13, 6], [bx + 6, 10, 9, 5], [bx + 8, 26, 8, 4]].forEach(([x, y, rx, ry]) => { p.ell(x, y, rx, ry, R); p.ell(x - 2, y - 2, rx * .7, ry * .5, R, { b: .25 }); });
-        for (let i = 0; i < 80; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * 36); if (p.a(x, y) && !p.a(x, y + 2)) p.set(x, y + 1, R[0]); else if (p.a(x, y) && r() < .3) p.set(x, y, R[r() < .5 ? 1 : 3]); } }, { cb: 34 }); },
-    bamboo(seed) { const r = sr(seed * 29 + 1); const R = ramp('#7cb04a'), L = ramp('#4f8a36'); const w = 40, h = 92;
-      return mkSpr(w, h, (p) => { const n = 6 + Math.floor(r() * 3); for (let s = 0; s < n; s++) { const x0 = 6 + s * (28 / n) + r() * 3, top = 4 + r() * 22, lean = (r() - .5) * 6; for (let y = h - 3; y > top; y--) { const k = (h - 3 - y) / (h - 3 - top); const x = x0 + lean * k * k; const node = (Math.floor(y + s * 3) % 10) === 0; p.set(x, y, node ? R[1] : R[3]); p.set(x + 1, y, node ? R[0] : R[2]); if (node) p.set(x - 1, y, R[1]); }
-          for (let k = 0; k < 5; k++) { const y = top + 4 + k * 7 + r() * 4; const x = x0 + lean * Math.pow((h - 3 - y) / (h - 3 - top), 2); const d = r() < .5 ? -1 : 1; for (let j = 0; j < 5; j++) { p.set(x + d * (j + 1), y + j * .5, L[j < 2 ? 3 : 2]); p.set(x + d * (j + 1), y + j * .5 + 1, L[1]); } } } }, { cb: 86 }); },
-    bush(seed) { const r = sr(seed * 17 + 2); const R = ramp(seed % 3 === 0 ? '#5a9a46' : '#4a8a40'), F = ramp(['#f07aa8', '#ffffff', '#f6d24a'][seed % 3]);
-      return mkSpr(26, 16, (p) => { p.ell(9, 9, 7, 5.5, R); p.ell(16, 9, 7, 6, R); p.ell(13, 6, 6, 4.5, R); if (seed % 2) for (let i = 0; i < 9; i++) { const x = 4 + r() * 18, y = 3 + r() * 9; if (p.a(x, y)) p.set(x, y, F[4]); } }, { cb: 0 }); },
-    rock(seed) { const r = sr(seed * 13 + 9); const R = ramp(seed % 2 ? '#9a948c' : '#8c8478'); return mkSpr(22, 14, (p) => { p.ell(11, 8, 8 + r() * 2, 5, R); p.ell(7, 9, 4, 3, R); p.set(9, 5, R[4]); p.set(10, 5, R[4]); }, { cb: 0 }); },
+    arbol, arbusto, cedro,
+    cedar: seed => cedro(seed,34,80,seed>=20),
+    broad: (seed,pal) => arbol(seed,'broad',54,60,pal && ramp(pal).concat([[212,224,138],[247,242,167]])),
+    sakura: seed => arbol(seed,'sakura',56,60),
+    momiji: seed => arbol(seed,'momiji',54,60),
+    pine: seed => arbol(seed,'pine',56,54),
+    bush: seed => arbusto(seed,26,16),
+    bamboo(seed) {
+      const r = sr(seed * 281 + 1473), R = bosque.broad;
+      return mkSpr(40,92,p => {
+        for (let i=0;i<5;i++) {
+          const x = 7+i*6, top = 6+r()*27, lean = (r()-.5)*8;
+          const X = y => x+lean*((89-y)/(89-top))**2;
+          for (let y=89;y>top;y--) {
+            const nudo = (y+i*3)%14, n = i%2 ? 1 : 0;
+            p.set(X(y),y,R[nudo ? n+3 : 1]); p.set(X(y)+1,y,R[nudo ? n+2 : 0]);
+            if (nudo===1) p.line(X(y)-1,y,X(y)+1,y,R[5]);
+          }
+          for (let j=0;j<4;j++) {
+            const y = top+j*9, u = X(y), d = r()<.5 ? -1 : 1;
+            for (let k=0;k<4;k++) {
+              const Y = y+k*2, a = u+d*(2+k), c = R[(j===0 ? 3 : 1)+(r()*3|0)];
+              p.line(u,Y,a,Y-3,c,2); p.line(a,Y-3,a+d*3,Y-2,c);
+            }
+          }
+        }
+      }, {cb:86,k:.35});
+    },
+    rock(seed) {
+      const R = paleta('2a2540 493956 67607a 978596 c4ac99 f9d491');
+      return mkSpr(22,14,p => {
+        const v = seed%3, f = {flat:1};
+        p.poly([[1,10],[5,5],[11,2+v],[16,4],[20,10],[17,12],[6,12]],R[1],f);
+        p.poly([[1,10],[5,5],[11,2+v],[16,4],[13,9],[6,11]],R[3],f);
+        p.poly([[5,5],[11,2+v],[16,4],[10,6]],R[4],f);
+        p.line(4,6,8,4,R[5]); p.line(15,6,17,10,R[2],2);
+        p.line(3,10,6,9,bosque.broad[3],2); p.line(4,9,6,8,bosque.broad[5]);
+      },{k:.5});
+    },
     // montaña: caras iluminada/sombra, cañadas verticales, nieve en vetas y pie irregular con pinitos
     mountain(seed, w, h, snow = .32, cols, fuji) { const r = sr(seed * 7919 + 1); const pk = fuji ? [[w / 2, 0]] : [[w * (.35 + r() * .3), 0]]; if (!fuji && r() < .75) pk.push([w * (r() < .5 ? .18 : .8), h * (.22 + r() * .2)]);
       const top = (x) => { if (fuji) { const dx = Math.abs(x - w / 2) / (w / 2); return h * (.05 + Math.pow(dx, 1.5) * .95) + (dx < .06 ? 3 : 0) + fbm(x * .08, 1, 9) * 3; } let y = 1e9; pk.forEach(([px, py]) => { y = Math.min(y, py + Math.abs(x - px) * (h / (w * .5)) * (1.05 + .22 * Math.sin(x * .07 + seed))); }); y += (fbm(x * .07, seed, 3) - .5) * 10; const e = Math.min(x, w - 1 - x) / (w * .2); return Math.max(y, e < 1 ? h * (1 - e) * .9 : 0); };
@@ -142,6 +252,127 @@
   };
 
   ['boulder', 'sombra', 'muelle', 'barca', 'nube', 'hokora', 'cofre', 'santuario'].forEach(k => { ART[k] = MINI[k]; });
+
+  // Luz y sombras fijas en el mismo lienzo del terreno. El giro no necesita
+  // cuatro texturas. Las salas y mazmorras conservan su propia iluminación.
+  const exteriores = new Set(['mundo','hoshimura','gion','asakusa','inari','kurama','zojoji']);
+  const ambiente = (() => { try { return localStorage.kRpgPaisaje !== '0'; } catch (e) { return true; } })();
+  H.ambientar = (id,D,w,h,O,T,RD) => {
+    if (!ambiente || !exteriores.has(id)) return;
+    const mundo = id==='mundo', nieve = id==='zojoji', aldea = id==='hoshimura';
+    const bosque = id==='kurama' || id==='inari', tarde = aldea || id==='asakusa';
+    const r = sr(2271), tinta = nieve ? [56,67,132] : [19,26,66];
+    const pintar = (x,y,c,k=1) => {
+      if (x<0 || y<0 || x>=w || y>=h) return;
+      const j = ((x|0)+(y|0)*w)*4;
+      D[j] += (c[0]-D[j])*k;
+      D[j+1] += (c[1]-D[j+1])*k;
+      D[j+2] += (c[2]-D[j+2])*k;
+    };
+    const mancha = (x,y,rx,ry,c,a,sesgo=0) => {
+      for (let v=-ry; v<=ry; v++) {
+        const l = 1-v*v/(ry*ry), ancho = Math.floor(Math.sqrt(l)*rx);
+        for (let u=-ancho;u<=ancho;u++) pintar(x+u+v*sesgo,y+v,c,a*(l-u*u/(rx*rx)));
+      }
+    };
+    // Bajo los cedros la luz se rompe en islas menores. Las franjas de sol
+    // coinciden con los reflejos en los surcos y las piedras al girar.
+    const sombra = nieve ? .32 : tarde ? .26 : bosque ? .28 : .12;
+    for (let y=0;y<h;y+=2) for (let x=0;x<w;x+=3) {
+      const u = x-y*.57;
+      const n = vn(u*.009,y*.006,8)*.6 + vn(u*.028,y*.043,2)*.3 + hash(x,y)*.1;
+      const sol = clamp((n-.56)*2.6,0,1), azul = clamp(sombra + (.48-n)*.95,0,.68);
+      for (let v=y;v<Math.min(y+2,h);v++) for (let j=(x+v*w)*4;j<(Math.min(x+3,w)+v*w)*4;j+=4) {
+        D[j] += (tinta[0]-D[j])*azul + sol*(nieve ? 16 : 51);
+        D[j+1] += (tinta[1]-D[j+1])*azul + sol*30;
+        D[j+2] += (tinta[2]-D[j+2])*azul + sol*7;
+      }
+    }
+    // Acentos pequeños de color por grupos, con un centro de camino despejado.
+    const verde = paleta('12454e 317d53 77ad47 bcd34f f3ec83');
+    const flores = paleta('f7d264 ffface fe8590 98dded');
+    for (let a=0; a<(mundo ? 23500 : 4800);a++) {
+      const x=r()*w|0, y=r()*h|0, i=x+w*y, j=i*4;
+      if (mundo ? (RD[i] || ![4,5,8,9,13].includes(T[i])) : (D[j+1]<D[j]+11 || D[j+2]>D[j+1] || aldea || nieve)) continue;
+      const flor = r() < (mundo && T[i]===5 ? .45 : .12) ? flores[r()*4|0] : null;
+      const claro = r()>.43, alto = 2+r()*3;
+      for (let k=0;k<6;k++) {
+        const xx=x+r()*13-7|0, yy=y+r()*5-2|0;
+        if (mundo && (RD[xx+yy*w] || T[xx+yy*w]!==T[i])) continue;
+        pintar(xx+1,yy+1,tinta,.48);
+        const n = alto*r()+1|0;
+        for (let b=0;b<n;b++) pintar(xx-(b>>1),yy-b,verde[claro ? 3 : 0],.7);
+        if (flor && k<3) {
+          pintar(xx-1,yy-n+1,[143,63,66]); pintar(xx-1,yy-n,flor);
+          pintar(xx,yy-n,flor); pintar(xx-1,yy-n-1,[255,251,188]);
+        }
+      }
+    }
+    // Los bancales y el borde del agua no terminan en un corte recto.
+    if (mundo) for (let j=2;j<h-2;j+=2) for (let k=2;k<w-2;k+=2) {
+      const i=j*w+k;
+      if (RD[i]) continue;
+      const agua = T[i]===2;
+      if (!agua && T[i]!==16 && T[i]!==19) continue;
+      if (T[i-2]===T[i] && T[i+2]===T[i] && T[i-2*w]===T[i] && T[i+2*w]===T[i]) continue;
+      if (r()>.53) continue;
+      const x=k+r()*3, y=j+r()*2;
+      mancha(x,y+1,5,2,tinta,.44);
+      for (let m=0;m<4;m++) {
+        const xx=x+r()*6-4, yy=y+r()*2;
+        const c=agua ? verde[2] : verde[1];
+        pintar(xx,yy,c); pintar(xx-1,yy-1,c);
+        pintar(xx-1,yy-2,verde[3]);
+        if (r()>.6) pintar(xx-2,yy-3,verde[4]);
+      }
+    }
+    // Sombra de contacto, silueta proyectada y luz derramada en la calle.
+    const hojas = paleta('f68424 d14530 ffbd48 fd947b ffb6c8 ffe5c9');
+    for (const o of O) {
+      const {spr:s,x,y} = o;
+      if (o.refl || o.arco || o.k==='mtn' || s.w<5 || s.w>550) continue;
+      const arbol = o.k==='tree', ancho = s.fw || s.w, alto = Math.min(s.h,200);
+      if (aldea && o.glow) {
+        mancha(x,y+5,74,57,[255,104,24],.32);
+        mancha(x,y+4,59,30,[255,186,65],.31);
+      }
+      if (!aldea) {
+        const fondo = arbol ? .21 : .1;
+        mancha(x+ancho*.07,y+1,ancho*.65,Math.ceil(ancho*fondo),tinta,.53);
+        mancha(x,y,ancho*.45,Math.ceil(ancho*fondo*.47),tinta,.53);
+        if (alto>25) mancha(x+alto*.26,y+alto*.13,ancho*.62,Math.ceil(alto*.15),tinta,.36,1.08);
+        if (o.lamp || o.glow || s.tejado) {
+          const radio = o.lamp ? 49 : s.tejado ? ancho*.57 : 66;
+          mancha(x,y+6,radio,47,[253,98,33],.43);
+          mancha(x,y+7,radio*.69,24,[255,208,91],.45);
+        }
+      }
+      if (arbol && (o.kind==='sakura' || o.kind==='momiji') && !aldea) {
+        for (let i=0;i<ancho;i++) {
+          const xx=x+(r()-.5)*ancho*1.47, yy=y+(r()-.5)*ancho*.59;
+          const k=(o.kind==='sakura' ? 3 : 0)+(r()*3|0);
+          pintar(xx,yy+1,tinta,.6); pintar(xx,yy,hojas[k]); pintar(xx+1,yy,hojas[k]);
+        }
+      }
+      if (!mundo && s.tejado) {
+        // Caminito de la veranda y brillo roto de los shōji en losas húmedas.
+        const izq = x-ancho*.47;
+        for (let j=0;j<3;j++) for (let u=0;u<ancho*.9;u+=18) {
+          const X=izq+u+5*(j%2), Y=y+4+j*6;
+          for (let k=0;k<5;k++) {
+            const d = Math.abs(k-2)+Math.floor(r()*2);
+            for (let b=d;b<17-d;b++) pintar(X+b,Y+k,k===4 ? tinta : [242,175,116],k===0 ? .49 : .27);
+          }
+        }
+        for (let u=0;u<95;u++) {
+          const xx = x+(r()-.5)*ancho*.82;
+          const yy = y+r()*39;
+          for (let k=0,n=3+r()*5;k<n;k++) pintar(xx+k,yy,[255,201,107],.41);
+        }
+      }
+    }
+  };
+
   // ------------------------------------------------------------------ el mundo
   const CELL = 48, MAP = [
     'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM',
@@ -276,26 +507,76 @@
       4: ['#5d8f3c', '#6f9f42', '#82b04a', '#9cc458'], 5: ['#64983f', '#76a846', '#8ab84e', '#a4cc5e'], 6: ['#2f5a34', '#3a6a38', '#46783e', '#558646'], 7: ['#3e7236', '#4a8038', '#58903e', '#68a046'], 8: ['#5e7e44', '#6e8e4a', '#7e9e52', '#90ae5e'], 9: ['#6a9a46', '#7aaa4e', '#8cb858', '#a2c868'], 10: ['#6a7a38', '#7a8a3e', '#8a9a46', '#9aa850'],
       11: ['#5a8a3a', '#6a9a42', '#7caa4a', '#90ba56'], 12: ['#5a5068', '#6a6074', '#7a7084', '#8a8094'], 13: ['#6aa04a', '#7cb050', '#90c05a', '#a8d06a'], 14: ['#8a7e6a', '#9a8e78', '#aa9e86', '#bcb098'], 17: ['#c8d0e8', '#dce2f2', '#eef2fa', '#ffffff'], 18: ['#243c30', '#2c4836', '#36543c', '#406044'], 3: ['#d8c08a', '#e4cc96', '#eed8a4', '#f6e4b6']
     }; Object.keys(P).forEach(k => P[k] = P[k].map(HX));
-    const D = new Uint8ClampedArray(N * 4); const SEA = ['#bdf0e8', '#7ad8d4', '#45b4cc', '#2e8cc0', '#246cb0', '#1d5096', '#183e7e'].map(HX), LAKE = ['#8ad0e8', '#56a8d8', '#3a88c8', '#2e6eb4'].map(HX);
-    const ROAD = ['#9a7450', '#b08a5e', '#c49e6c', '#d6b27e'].map(HX), BRIDGE = ramp('#9a6a44'), PAD_C = HX('#8ec8d8'), RICE = HX('#6aa848');
+    const D = new Uint8ClampedArray(N*4);
+    const SEA = paleta('b9f3d4 68d7bb 2ab6ae 168da3 145e93 183c74 202c5f');
+    const LAKE = paleta('152d53 174363 125b76 147d89 239a94 52bba2 9fdfb4 d8f3c6');
+    const ROAD = paleta('72543c 9c6339 c28347 d99c53 e1b269 f8d495');
+    const BRIDGE = paleta('4a2637 793936 a85333 db8443 f8c05c');
+    const paddy = paleta('1e5157 247576 4fa38d 74bab0 477d45 82a332 d3ac2c fdda57');
+    const prado = paleta('124b51 1a6557 378352 65a54b 92b943 b5ca48 d1d761');
+    const piedra = paleta('150f26 211733 30203e 483048 674251 8f5952 b87a5b d99764 f3c37c');
+    const arena = paleta('b37c58 d99e66 ecb975 fcd590 ffecbd');
     for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) { const i = y * WW + x, t = T[i]; let c; const n = hash(x >> 2, y >> 2), n1 = hash(x, y), L = field(LV, x, y), b = bay(x, y);
-      if (RD[i] && (t === 1 || t === 2)) { // puente/muelle de madera
-        const plank = ((x + y * 0) % 6 === 0) || (y % 7 === 0); c = BRIDGE[plank ? 1 : n1 > .7 ? 4 : 3]; }
-      else if (RD[i]) { const edge = !RD[i - 1] || !RD[i + 1] || !RD[i - WW] || !RD[i + WW] || !RD[i - 2] || !RD[i + 2]; let k = clamp(Math.floor(1.6 + (L - .5) * 2 + (n - .5) * 1.4 + b * .8), 0, 3); c = ROAD[edge ? 0 : k]; if (!edge && n1 > .985) c = HX('#e8d0a0'); else if (!edge && n1 < .012) c = HX('#7a5a40'); if (!edge && (t === 13 || t === 17) && (y % 6 === 0)) c = ROAD[0]; }
-      else if (t === 1) { const d = seaD(x, y); const f = d + (fbm(x * .03, y * .03 + 0, 11) - .5) * 6; let k = clamp(Math.floor(f / 5 + b * .9), 0, SEA.length - 1); c = SEA[k]; if (d <= 1 && n1 > .4) c = [236, 250, 246]; }
-      else if (t === 2) { const cd = CD[i]; let k = clamp(Math.floor(1 + (L - .5) * 2 + b * .9 + (n - .5)), 0, 3); c = LAKE[k]; if (cd >= 100) c = mix(LAKE[0], [255, 255, 255], .5); }
+      if (RD[i] && (t===1 || t===2)) {
+        const tabla = (x+Math.floor(y*.37))%5;
+        c = BRIDGE[tabla===0 ? 0 : tabla===1 ? 4 : n>.5 ? 2 : 3];
+      } else if (RD[i]) {
+        const borde = d => !RD[i-d] || !RD[i+d] || !RD[i-WW*d] || !RD[i+WW*d];
+        const k = borde(1) ? 0 : borde(3) ? 1 : borde(5) ? 2 : 3;
+        c = ROAD[clamp(k+Math.floor(L*1.6+n*.72+(n1-.5)*.74),0,5)];
+        if (k && n1>.975) c = ROAD[5];
+        if (k===0 && n1<.32) c = prado[2+Math.floor(n*3)];
+        if ((t===13 || t===17) && y%6===0) c = ROAD[1];
+      } else if (t===1) {
+        const d = seaD(x,y), onda = vn(x*.032,y*.068,12);
+        const f = d*.18 + (onda-.5)*1.8 + hash(x>>3,y)*.29;
+        c = SEA[clamp(Math.floor(f),0,6)];
+        if (d<=1 || (f>1.1 && f<1.28 && onda>.42)) c = n1>.2 ? [240,255,235] : SEA[0];
+        else if (hash(x>>3,y)>.974) c = SEA[clamp(Math.floor(f)-1,0,5)];
+      } else if (t===2) {
+        const orilla = d => T[i-d]!==2 || T[i+d]!==2 || T[i-d*WW]!==2 || T[i+d*WW]!==2;
+        const fondo = orilla(2) ? 1 : orilla(6) ? 3 : orilla(12) ? 2 : .8;
+        const ola = vn(x*.047,y*.11,27)*2.4 + hash(x>>3,y>>1)*.91;
+        c = LAKE[Math.floor(fondo+ola)];
+        if (hash(x>>3,y)>.96) c = LAKE[fondo>1 ? 6 : 4];
+        if (CD[i]>=100) c = LAKE[7];
+      }
       else if (t === CLIFF) { const k = CD[i]; const st = hash(x >> 1, 7) ; let base = k <= 1 ? HX('#a8c870') : k <= 2 ? HX('#5a7a3a') : mix(HX('#9a8a7a'), HX('#5a4e5a'), clamp((k - 2) / 11 + (st - .5) * .4, 0, 1)); if (k > 2 && (x + Math.floor(st * 4)) % 5 === 0) base = mix(base, HX('#3a3040'), .35); if (k > 2 && hash(x, y) > .93) base = mix(base, HX('#c8bcae'), .5); c = base; }
-      else if (t === 20) { let up = 0, dn = 0; while (up < 40 && T[i - (up + 1) * WW] === 20) up++; while (dn < 40 && T[i + (dn + 1) * WW] === 20) dn++; const st = hash(x >> 1, (y - up) >> 2);
-        if (up < 14) { const k = up / 14; c = mix(mix(HX('#a89a86'), HX('#5a4a52'), k), HX('#3a2a40'), k * k); if ((x + Math.floor(st * 5)) % 6 === 0) c = mix(c, HX('#2a1e30'), .4); if (up === 0) c = HX('#d8ccb0'); }
-        else { const k = Math.min(1, (up - 14) / 10); c = mix(HX('#3a2a40'), HX('#120a1a'), k); if (bay(x, y) > .82 && fbm(x * .05, y * .05, 33) > .55) c = HX('#4a2a6a'); }
-        if (dn === 0) c = HX('#6a5a4a'); else if (dn === 1) c = HX('#4a3a3a'); }
-      else if (t === PADDY) { const sky = clamp((fbm(x * .04, y * .015, 3) - .4) * 1.2, 0, .5); c = mix(PAD_C, HX('#ffffff'), sky); if (b > .8) c = mix(c, HX('#5a9ab0'), .4); if (x % 4 === 1 && y % 4 === 1) c = RICE; else if (x % 4 === 1 && y % 4 === 0) c = HX('#9ad060'); else if (x % 4 === 2 && y % 4 === 1) c = HX('#4a8a40'); }
-      else if (t === 19) { c = mix(HX('#8a8a4a'), HX('#6a8a3a'), hash(x >> 1, y >> 1)); if (n1 > .9) c = HX('#a8b060'); }
+      else if (t===20) {
+        // Pared de la grieta bajo Hoshimura. Los cortes de roca y la hierba
+        // cuelgan dentro del hueco para conservar el límite exacto del salto.
+        let up=0, dn=0;
+        while (up<40 && T[i-(up+1)*WW]===20) up++;
+        while (dn<40 && T[i+(dn+1)*WW]===20) dn++;
+        const fisura=vn(x*.12,y*.04,29), bloque=hash(x>>3,(y-(x>>1))>>3);
+        const repisa=Math.floor(2+fisura*5+n*2), h=up-repisa;
+        const hiedra=Math.floor(vn(x*.07,1,16)*4+hash(x>>1,2)*2+n1);
+        if (up<hiedra) c=prado[clamp(Math.floor(4.5+n*2-up*.8),0,6)];
+        else if (dn<=Math.floor(fisura*3)) c=prado[dn===0 ? 0 : Math.floor(n1*3)];
+        else if (up===hiedra) c=piedra[2];
+        else if (h>11+4*fisura) c=piedra[1+(b>.85 && n>.7 ? 1 : 0)];
+        else {
+          const cara=Math.floor(fisura*4+bloque*2), luz=h===1 || h===8 ? 1 : h===0 || h===7 ? -2 : 0;
+          c=piedra[clamp(Math.floor(3.6+cara+luz-up*.31+(n1>.94 ? 1 : 0)),1,8)];
+        }
+      }
+      else if (t===PADDY) {
+        const u=(x+((y>>2)&1)*3)%6, v=y%4;
+        c = paddy[(u===2 || (v<2 && (u===1 || u===4))) ? 7-v-(n>.48 ? 0 : 1) : n1>.97 ? 3 : 1+Math.round(L)];
+      } else if (t===19) {
+        c = paddy[hash(x>>2,y>>2)>.65 ? 5 : 4];
+      } else if (t===4 || t===5 || t===9 || t===13) {
+        const claro = L*5 + vn(x*.046,y*.08,31)*2 + (n-.5)*.68 + (t===5 ? .4 : 0);
+        c = prado[clamp(Math.floor(claro),0,6)];
+        if (RD[i-1] || RD[i+1] || RD[i-WW] || RD[i+WW]) c = prado[n1>.63 ? 4 : 1];
+        if (t===9 && n1>.985) c = [255,182,202];
+      } else if (t===3) {
+        const mojada = T[i+4*WW]===1 || T[i-4*WW]===1 || T[i+4]===1 || T[i-4]===1;
+        c = arena[mojada ? (n>.5 ? 1 : 0) : clamp(Math.floor(1+L*3+n*.8),1,4)];
+        if (n1>.993) c = [255,250,208];
+      }
       else { const pal = P[t] || P[4]; let k = clamp(Math.floor(1.5 + (L - .5) * 3 + (n - .5) * 1.3 + b * .9), 0, 3); c = pal[k];
-        if (t === 4 || t === 5 || t === 13 || t === 9) { if (n1 > .975) c = pal[3]; else if (n1 < .02) c = pal[0]; }
-        if (t === 5 && n1 > .993) c = [[255, 255, 255], [255, 224, 90], [255, 150, 190], [150, 190, 255]][(x * 7 + y) % 4];
-        if (t === 9 && n1 > .985) c = [255, 190, 214]; if (t === 10 && n1 > .975) c = [[226, 80, 44], [240, 140, 50], [200, 50, 40]][(x + y) % 3];
-        if (t === 3) { const d = seaD(x, y); if (d === 0) { let near = 0; for (let k2 = 1; k2 < 4; k2++) if (T[i + k2 * WW] === 1 || T[i - k2 * WW] === 1 || T[i + k2] === 1 || T[i - k2] === 1) { near = 1; break; } if (near) c = HX('#c8a878'); } if (n1 > .995) c = [255, 255, 255]; }
+        if (t===10 && n1>.975) c = [[226,80,44],[240,140,50],[200,50,40]][(x+y)%3];
         if (t === 12 && n1 > .9) c = pal[0]; if (t === 18 && n1 > .97) c = HX('#6a9a50'); }
       // orillas: bancos oscuros junto al agua dulce
       if (t !== 2 && t !== 1 && !RD[i] && (T[i - WW * 2] === 2 || T[i + WW * 2] === 2 || T[i - 2] === 2 || T[i + 2] === 2)) c = mix(c, HX('#3a4a2e'), .45);
@@ -371,9 +652,8 @@
   // ------------------------------------------------------------------ escena del mundo
   const buildWorld = (onStep) => {
     const W = genWorld(onStep); const { O, tufts, G } = placeWorld(W);
-    // sombras de los objetos horneadas en el suelo (sol arriba a la izquierda)
-    const D = W.D; const shade = (cx, cy, rx, ry, k) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { if (x < 0 || y < 0 || x >= WW || y >= WH) continue; const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; if (d > 1) continue; const kk = d > .7 ? k * .6 : k; const o = (y * WW + x) * 4; D[o] *= 1 - kk; D[o + 1] *= 1 - kk; D[o + 2] *= 1 - kk * .7; } };
-    O.forEach(o => { const s = o.spr; if (o.refl) return; if (o.k === 'tree') shade(o.x + s.w * .16, o.y - 1, s.w * .42, Math.max(3, s.w * .16), .3); else if (o.k === 'mtn') { } else shade(o.x + s.w * .1, o.y - 1, s.w * .45, Math.max(3, s.w * .12), .25); });
+    const D = W.D;
+    H.ambientar('mundo',D,WW,WH,O,W.T,W.RD);
     const ground = document.createElement('canvas'); ground.width = WW; ground.height = WH; ground.getContext('2d').putImageData(new ImageData(D, WW, WH), 0, 0);
     // minimapa (1 px = 8 px)
     const mm = document.createElement('canvas'); mm.width = WW / 8; mm.height = WH / 8; const mg = mm.getContext('2d'); mg.imageSmoothingEnabled = true; mg.drawImage(ground, 0, 0, mm.width, mm.height);
@@ -589,7 +869,67 @@
     };
     flyBtn.onclick = () => { if (busy && !flyList.classList.contains('on')) return; SX.sel(); const ids = Object.keys(PLACES).filter(k => ST.visto[k]); flyList.innerHTML = '<h3>Viajar en la nube</h3>' + ids.map(k => `<button data-k="${k}">${PLACES[k].name}</button>`).join('') + '<button data-k="">Cancelar</button>'; flyList.classList.add('on'); busy = 1; flyList.querySelectorAll('button').forEach(b => b.onclick = () => { flyList.classList.remove('on'); busy = 0; if (b.dataset.k) flyTo(b.dataset.k); }); };
     // ---- diálogos
-    let sayOpen = false; const say = (name, text) => new Promise(res => { const box = $('.pm-say'); box.querySelector('b').textContent = name || ''; const pEl = box.querySelector('p'); pEl.textContent = ''; box.classList.add('on'); sayOpen = true; let i = 0; aPress = 0; const tick = () => { if (closed) return; if (aPress && i < text.length) { aPress = 0; i = text.length; } if (i < text.length) { i++; pEl.textContent = text.slice(0, i); if (i % 3 === 0) SX.talk(); setTimeout(tick, 22); return; } pEl.textContent = text; box.classList.add('done'); const wait = () => { if (closed) return; if (aPress) { aPress = 0; box.classList.remove('on', 'done'); sayOpen = false; SX.sel(); res(); return; } requestAnimationFrame(wait); }; wait(); }; tick(); });
+    // Sólo los vecinos presentes tienen un retrato. La narración y los
+    // mensajes de objetos conservan todo el ancho del cuadro.
+    const caraDelVecino = (box, name) => {
+      const vecino = name && scene?.actors?.().find(a => a.talking && a.name === name);
+      const busto = vecino?.fr?.busto;
+      let cv = box.querySelector('canvas');
+      box.classList.toggle('pm-vecino', !!busto);
+      if (!busto) { cv?.remove(); return null; }
+      if (!cv) {
+        cv = document.createElement('canvas');
+        cv.width = cv.height = 36;
+        cv.setAttribute('aria-hidden', 'true');
+        box.prepend(cv);
+      }
+      const g = cv.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const inicio = performance.now();
+      let anterior = -1;
+      return (habla, fin) => {
+        const t = performance.now() - inicio;
+        // Los labios siguen el avance del texto. Mientras se espera la
+        // respuesta basta con respirar y pestañear, sin otro temporizador.
+        const fase = quieto ? 0 : habla ? [0, 1, 2, 1, 0, 1][Math.floor(t / 95) % 6]
+          : t % 3450 > 3280 ? 3 : fin === '!' && t < 2600 ? 4 : t % 2650 > 1780 ? 5 : 0;
+        if (anterior === fase) return;
+        anterior = fase;
+        g.clearRect(0, 0, 36, 36);
+        g.drawImage(busto(fase), 0, 0);
+      };
+    };
+    let sayOpen = false;
+    const say = (name, text) => new Promise(res => {
+      const box = $('.pm-say'), cara = caraDelVecino(box, name);
+      box.querySelector('b').textContent = name || '';
+      const pEl = box.querySelector('p');
+      pEl.textContent = ''; box.classList.add('on'); sayOpen = true;
+      let i = 0; aPress = 0;
+      const tick = () => {
+        if (closed) return;
+        if (aPress && i < text.length) { aPress = 0; i = text.length; }
+        if (i < text.length) {
+          i++; pEl.textContent = text.slice(0, i);
+          cara?.(!/[.,…!?]/.test(text[i - 1]));
+          if (i % 3 === 0) SX.talk();
+          setTimeout(tick, 22); return;
+        }
+        pEl.textContent = text; box.classList.add('done');
+        const wait = () => {
+          if (closed) return;
+          if (aPress) {
+            aPress = 0; box.classList.remove('on', 'done'); sayOpen = false;
+            SX.sel(); res(); return;
+          }
+          cara?.(false, text[text.length - 1]);
+          requestAnimationFrame(wait);
+        };
+        wait();
+      };
+      tick();
+    });
     // ---- cartel de zona y título de ciudad
     const zoneShow = (name, sub) => { if (name === zoneName) return; zoneName = name; if (opts.onZone) try { opts.onZone({ nombre: name, escena: mode === 'world' ? 'mundo' : scene.id, region: sub || '' }); } catch (e) { } const e = $('.pm-zone'); e.querySelector('b').textContent = name; e.querySelector('small').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     const titleCard = (kan, name, sub) => { const e = $('.pm-title'); e.querySelector('small').textContent = kan; e.querySelector('b').textContent = name; e.querySelector('em').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
@@ -653,12 +993,89 @@
       }
       g.restore();
     };
+    // Claros entre las ramas. Un solo dibujo de luz, con la base de los rayos
+    // en el terreno y la altura en pantalla, igual que los faroles.
+    let haz, recorte, nube;
+    const crearHaz = () => {
+      const luz = document.createElement('canvas'); luz.width=278; luz.height=302;
+      const c=luz.getContext('2d'), grad=c.createLinearGradient(0,0,0,300);
+      grad.addColorStop(0,'#fff4c800'); grad.addColorStop(.34,'#ffe092b0');
+      grad.addColorStop(.7,'#ffe09d82'); grad.addColorStop(1,'#ffd06900');
+      c.fillStyle=grad;
+      for (const [x,ancho,a] of [[0,120,.28],[16,19,.43],[39,5,.46],[47,48,.31],[57,19,.47],[101,6,.32],[113,4,.4]]) {
+        c.globalAlpha=a; c.beginPath(); c.moveTo(x,0); c.lineTo(x+ancho,0);
+        c.lineTo(x+ancho+158,300); c.lineTo(x+141,300); c.fill();
+      }
+      return luz;
+    };
+    const atmosfera = id => {
+      const noche = id==='zojoji', bosque = id==='kurama' || id==='inari';
+      const tarde = id==='hoshimura' || id==='asakusa';
+      const t = fija ? 0 : T;
+      g.save();
+      if (!noche) {
+        haz ||= crearHaz();
+        g.globalCompositeOperation = 'lighter';
+        const paso = bosque ? 190 : 245;
+        const cx=cam.x+W/2, cy=cam.y+Hh/2, d=Math.max(W,Hh)*.77+240;
+        for (let i=Math.floor((cx-d)/paso);i<=(cx+d)/paso;i++) {
+          for (let j=Math.floor((cy-d)/paso);j<=(cy+d)/paso;j++) {
+            const u=hash(i,j+1), v=hash(i+101,j);
+            const [x,y]=toScr((i+u*.63)*paso,(j+v*.68)*paso);
+            if (x<-75 || x>W+220 || y<0 || y>Hh+300) continue;
+            g.globalAlpha=(bosque ? .38 : tarde ? .22 : .27)*(.8+.18*Math.sin(t*.8+u*21));
+            g.drawImage(haz,Math.round(x-196),Math.round(y-299));
+            for (let k=0;k<9;k++) {
+              const fase=hash(i+k*57,j+70), altura=hash(j+k*111,i)*210;
+              const q=Math.sin(t*1.8+fase*21+u);
+              const xx=Math.round(x-altura*.52+(fase-.5)*98+q*6);
+              const yy=Math.round(y-altura+Math.sin(fase*27+t*.67)*11);
+              g.globalAlpha=.36+q*.34; g.fillStyle=k%2 ? '#fff19f' : '#ffa837';
+              g.fillRect(xx,yy,q>.86 ? 2 : 1,1);
+            }
+          }
+        }
+        g.globalCompositeOperation='source-over'; g.globalAlpha=1;
+      }
+      const lg=g.createLinearGradient(0,0,W*.56,Hh);
+      lg.addColorStop(0,noche ? '#7abef847' : bosque ? '#94ead538' : tarde ? '#ff8a3e46' : '#fff1a535');
+      lg.addColorStop(.54,noche ? '#334dbc15' : '#ffac6100');
+      lg.addColorStop(1,noche ? '#12184550' : tarde ? '#230e5654' : '#110f493e');
+      g.fillStyle=lg; g.fillRect(0,0,W,Hh);
+      g.restore();
+    };
+    // Detrás de torii, tejados y copas seguidas se pierde la silueta.
+    // Guardamos solo el entorno del jugador y lo recuperamos gradualmente
+    // a través de la primera línea de obstáculos, sin alterar sus posiciones.
+    const reservarFondo = (x,y) => {
+      if (!recorte) {
+        const lienzo=document.createElement('canvas');
+        lienzo.width=98; lienzo.height=108;
+        const z=lienzo.getContext('2d'), mascara=z.createRadialGradient(49,54,15,49,54,49);
+        mascara.addColorStop(0,'#000d'); mascara.addColorStop(.48,'#000b'); mascara.addColorStop(1,'#0000');
+        recorte={lienzo,z,mascara};
+      }
+      const {z,mascara}=recorte;
+      recorte.x=Math.round(x)-49; recorte.y=Math.round(y)-84;
+      z.globalCompositeOperation='copy'; z.drawImage(cv,-recorte.x,-recorte.y);
+      z.globalCompositeOperation='destination-in'; z.fillStyle=mascara; z.fillRect(0,0,98,108);
+    };
     const drawObj = (o, sx, sy) => { const s = o.spr, x0 = Math.round(sx - s.ax), y0 = Math.round(sy - s.ay);
       if (o.refl) { g.save(); g.globalAlpha = .32; for (let r = 0; r < s.h; r += 2) { const off = Math.round(Math.sin(T * 2.4 + r * .4) * 1.5); g.drawImage(s.cv, 0, s.h - r - 2, s.w, 2, x0 + off, y0 + s.h + r - 2, s.w, 2); } g.restore(); }
       if (o.k !== 'tree' || !s.cb) { g.drawImage(s.cv, x0, y0); if (s.drawDetail) s.drawDetail(g, x0, y0, T); return; }
       const off = (wind * 1.25 + Math.sin(T * 2.1 + o.x * .045 + o.y * .03) * (.45 + wind * .5)) * o.amp; const cb = s.cb;
-      if (cb < s.h) g.drawImage(s.cv, 0, cb, s.w, s.h - cb, x0, y0 + cb, s.w, s.h - cb);
-      for (let r = 0; r < cb; r += 3) { const k = (cb - r) / cb; const dx = Math.round(off * k * k * 1.3); const hh = Math.min(3, cb - r); g.drawImage(s.cv, 0, r, s.w, hh, x0 + dx, y0 + r, s.w, hh); } };
+      // Fundir bandas consecutivas de la copa con el mismo desplazamiento.
+      let inicio=0, dx=Math.round(off*1.3);
+      for (let r=3;r<cb;r+=3) {
+        const k=(cb-r)/cb, d=Math.round(off*k*k*1.3);
+        if (d===dx) continue;
+        g.drawImage(s.cv,0,inicio,s.w,r-inicio,x0+dx,y0+inicio,s.w,r-inicio);
+        inicio=r; dx=d;
+      }
+      if (dx && cb<s.h) g.drawImage(s.cv,0,cb,s.w,s.h-cb,x0,y0+cb,s.w,s.h-cb);
+      const alto=(dx ? cb : s.h)-inicio;
+      g.drawImage(s.cv,0,inicio,s.w,alto,x0+dx,y0+inicio,s.w,alto);
+    };
     const drawActor = (a, sx, sy, alpha = 1) => { if (a === hero && hero.jump) sy -= hero.jump; if (a === hero && scene.lift) sy -= scene.lift(hero.x, hero.y); if (a === hero && hero.ride) { const rs = hero.ride === 'nube' ? RIDE.nube : RIDE.barca; const bob = hero.ride === 'nube' ? Math.round(Math.sin(T * 3) * 2) - (hero.alt || 0) : Math.round(Math.sin(T * 2.2)); if (hero.ride === 'nube' && alpha === 1) { shadowAt(sx, sy + (hero.alt || 0) * .0, 14); for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx - 30 - k * 8 - (T * 40 % 8)), Math.round(sy - 4 + bob + k * 3), 6, 2); } } g.globalAlpha = alpha; g.drawImage(rs.cv, Math.round(sx - rs.ax), Math.round(sy + bob - rs.ay + 6)); g.globalAlpha = 1; sy += bob - (hero.ride === 'nube' ? 10 : 6); }
       const walking = a.moving && !(a === hero && a.ride);
       const set = walking ? a.fr.walk : a.fr.idle;
@@ -843,6 +1260,7 @@
       if (s.gB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.gB.length - 1, Math.floor((cam.y + Hh) / s.BK)); r++) for (const [x, y, ph, d] of s.gB[r]) { if (x < cam.x || x > cam.x + W) continue; const v = Math.sin(T * 1.6 + ph + x * .02); if (v < .55) continue; const sx = x - cam.x, sy = y - cam.y; g.fillStyle = d < 3 ? 'rgba(255,255,255,.9)' : v > .85 ? 'rgba(235,250,255,.85)' : 'rgba(190,235,255,.6)'; const L = d < 3 ? 3 : v > .85 ? 4 : 2; g.fillRect(sx - (L >> 1), sy, L, 1); }
       if (s.falls) for (const [x, y] of s.falls) { if (x < cam.x || x > cam.x + W || y < cam.y || y > cam.y + Hh) continue; const v = ((y - T * 60 + hash(x, 3) * 40) % 9 + 9) % 9; if (v < 3) { g.fillStyle = v < 1.5 ? '#ffffff' : '#d8f2ff'; g.fillRect(x - cam.x, y - cam.y, 1, 2); } }
       if (s.drawUnder) s.drawUnder(g, cam, T, W, Hh, wind);
+      if (s.puente) s.puente(g,cam,W,Hh,Vx,Vy);
       if (s.G) s.G.forEach(q => { if (q.kind === 'sombra' && !q.done) { for (let k = 0; k < 6; k++) { const a = T * .8 + k * 1.05, sx2 = q.x - cam.x + Math.cos(a) * 30, sy2 = q.y - 30 - cam.y + Math.sin(a * 1.3) * 16; g.fillStyle = k % 2 ? 'rgba(160,110,255,.5)' : 'rgba(60,20,90,.6)'; g.fillRect(Math.round(sx2), Math.round(sy2), 3, 2); } } if (q.kind !== 'remolino') return; const cx = q.wx - cam.x, cy = q.wy - cam.y; if (cx < -60 || cx > W + 60 || cy < -40 || cy > Hh + 40) return; for (let a = 0; a < 3; a++) for (let t2 = 0; t2 < 60; t2++) { const r2 = 4 + t2 * .45, an = -T * 3 + t2 * .22 + a * 2.09; g.fillStyle = t2 % 7 < 2 ? '#ffffff' : t2 < 20 ? '#123a6a' : '#7ad8f0'; g.fillRect(Math.round(cx + Math.cos(an) * r2 * 1.4), Math.round(cy + Math.sin(an) * r2 * .7), 2, 1); } if (can('buceo')) { const b = (T * 2) % 1; g.fillStyle = 'rgba(200,250,255,.9)'; g.fillRect(Math.round(cx + Math.sin(T * 4) * 6), Math.round(cy - b * 20), 2, 2); } });
       // hierba que se mece
       if (s.tufB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.tufB.length - 1, Math.floor((cam.y + Hh + 8) / s.BK)); r++) for (const [x, y, t, v] of s.tufB[r]) { if (x < cam.x - 4 || x > cam.x + W + 4) continue; const sx = Math.round(x - cam.x), sy = Math.round(y - cam.y); const bend = Math.round((wind * .9 + Math.sin(T * 3 + x * .08) * .8) * (.6 + v * .6)); const dk = t === 13 ? '#5e9a40' : t === 8 ? '#5a7a40' : '#4e8634', lt = t === 9 ? '#c8e07a' : '#b8d870';
@@ -860,14 +1278,47 @@
       const iluminar = o => {
         if (o.lamp || o.glow) luzObjeto(o, Vx(o.x - cam.x, o.y - cam.y), Vy(o.x - cam.x, o.y - cam.y));
       };
-      for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
-        if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
+      const exterior = ambiente && exteriores.has(s.id);
+      const px = Vx(hero.x-cam.x,hero.y-cam.y), py = Vy(hero.x-cam.x,hero.y-cam.y);
+      const tapa = o => {
+        if (!o.spr || o.sec!=null || o.spr.h<22) return false;
+        const caja = VM && isBox(o) ? boxGeo(o) : null;
+        const distancia = (caja ? caja.Y-.5 : Vy(o.x-cam.x,o.y-cam.y))-py;
+        const alto = caja ? Math.abs(VM[1])*caja.fw + Math.abs(VM[3])*caja.fd : 0;
+        if (distancia<0 || distancia>o.spr.h+alto+14) return false;
+        const ancho = caja ? .5*(Math.abs(VM[0])*caja.fw+Math.abs(VM[2])*caja.fd) : o.spr.w*.5;
+        return Math.abs((caja ? caja.X : Vx(o.x-cam.x,o.y-cam.y))-px)<ancho+20;
+      };
+      let delante=false, tapado=false;
+      const despejar = () => {
+        g.save(); g.setTransform(1,0,0,1,0,0);
+        g.drawImage(recorte.lienzo,recorte.x,recorte.y);
+        g.restore();
+        tapado=false;
+      };
+      for (const o of all) {
+        // El recorte sólo atraviesa el escenario. Los vecinos más cercanos
+        // conservan su opacidad, incluso si se cruzan con las ramas.
+        if (delante && !tapado && tapa(o)) {
+          reservarFondo(px,py-(hero.jump || 0)-(s.lift ? s.lift(hero.x,hero.y) : 0));
+          tapado=true;
+        }
+        if (tapado && (o.en || o.npc || o.sec!=null)) {
+          const a=o.en || o.npc || o;
+          if (Math.abs(Vx(a.x-cam.x,a.y-cam.y)-px)<75 && Math.abs(Vy(a.x-cam.x,a.y-cam.y)-py)<92) despejar();
+        }
+        if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
+        if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1);
+          delante=exterior && !hero.ride;
+          continue;
+        }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
         if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
         if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
         drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); }
+      if (tapado) despejar();
       if (VM) upT(hero.x - cam.x, hero.y - cam.y); drawActor(hero, hero.x - cam.x, hero.y - cam.y, .34); if (VM) g.setTransform(VM[0], VM[1], VM[2], VM[3], VM[4], VM[5]);
       // hojas, pétalos y partículas
       const lc = s.leafCol; if (lc && Math.random() < dt * 26 * (.4 + wind * .5)) { const cands = vis.filter(o => o.k === 'tree' && o.kind && lc[o.kind] && lc[o.kind].length); if (cands.length) { const o = cands[Math.floor(Math.random() * cands.length)]; const cols = lc[o.kind]; PT.push({ leaf: 1, x: o.x + rnd(-o.spr.w * .35, o.spr.w * .35), y: o.y - o.spr.h * rnd(.4, .85), gy: o.y + rnd(-6, 14), vx: rnd(4, 10), vy: rnd(5, 12), ph: rnd(0, 6), life: rnd(5, 9), c: cols[Math.floor(Math.random() * cols.length)], s: o.kind === 'sakura' ? 1 : 2 }); } }
@@ -883,12 +1334,33 @@
       // pájaros
       if (mode === 'world') { if (Math.random() < dt * .12 && BIRDS.length < 2) { const n = 3 + (Math.random() * 3 | 0); const y0 = cam.y + rnd(20, Hh * .6); for (let i = 0; i < n; i++) BIRDS.push({ x: cam.x - 20 - i * 9, y: y0 + Math.abs(i - n / 2) * 6, ph: i, t: 0 }); if (Math.random() < .7) SX.bird(); }
         for (let i = BIRDS.length - 1; i >= 0; i--) { const b = BIRDS[i]; b.t += dt; b.x += 46 * dt; b.y -= 4 * dt; if (b.x > cam.x + W + 30) { BIRDS.splice(i, 1); continue; } const sx = Math.round(b.x - cam.x), sy = Math.round(b.y - cam.y), fl = Math.sin(b.t * 12 + b.ph) > 0; g.fillStyle = 'rgba(20,20,40,.2)'; g.fillRect(sx + 18, sy + 38, 4, 1); g.fillStyle = '#2a2436'; g.fillRect(sx, sy, 1, 1); g.fillRect(sx - 2, sy + (fl ? -1 : 1), 2, 1); g.fillRect(sx + 1, sy + (fl ? -1 : 1), 2, 1); g.fillStyle = '#f4f0ea'; g.fillRect(sx, sy + 1, 1, 1); } }
-      if (s.drawOver) s.drawOver(g, cam, T, W, Hh, wind, Vx, Vy, view.z);
-      // sombras de nubes (solo en el mundo)
-      if (mode === 'world') { g.fillStyle = 'rgba(30,40,80,.16)'; for (let i = 0; i < 6; i++) { const cx = ((hash(i, 4) * WW + T * (10 + wind * 6)) % (WW + 400)) - 200, cy = hash(i, 5) * WH; const sx = cx - cam.x, sy = cy - cam.y; if (sx < -140 || sx > W + 140 || sy < -90 || sy > Hh + 90) continue; for (let k = 0; k < 4; k++) { const ex = sx + (k - 1.5) * 34, ey = sy + Math.sin(k * 2.1 + i) * 10, rx = 40 + hash(i, k) * 20, ry = 20 + hash(k, i) * 10; for (let y = -ry; y <= ry; y += 1) { const w2 = Math.round(rx * Math.sqrt(1 - (y / ry) ** 2)); const yy = Math.round(ey + y); if ((yy & 1) === 0) g.fillRect(Math.round(ex - w2), yy, w2 * 2, 1); else g.fillRect(Math.round(ex - w2 + 1), yy, w2 * 2 - 2, 1); } } } }
+      if (s.drawOver) s.drawOver(g, cam, T, W, Hh, wind, Vx, Vy, view.z, px, py);
+      // El viento arrastra una sombra tenue, sin oscurecer dos veces los solapes.
+      if (mode==='world' && ambiente && !fija) {
+        for (let i=0;i<6;i++) {
+          const x=((hash(i,4)*WW+T*(10+wind*6))%(WW+400))-200-cam.x;
+          const y=hash(i,5)*WH-cam.y;
+          if (x<-140 || x>W+140 || y<-90 || y>Hh+90) continue;
+          if (!nube) {
+            nube=mkSpr(280,168,p => {
+              for (let v=0;v<168;v++) for (let u=0;u<280;u++) {
+                const d=1-((v-84)/84)**2-((u-140)/140)**2;
+                if (d>0) p.set(u,v,[18,30,80],d*vn(u*.025,v*.032,65)*95);
+              }
+            },{outline:false}).cv;
+          }
+          g.drawImage(nube,Math.round(x)-140,Math.round(y)-84);
+        }
+      }
       // luz cálida y viñeta (de vuelta a la pantalla normal)
       if (VM) { W = W0; Hh = H0; cam.x = cx0; cam.y = cy0; g.setTransform(1, 0, 0, 1, 0, 0); }
-      const lg = g.createLinearGradient(0, 0, W, Hh); lg.addColorStop(0, s.light || 'rgba(255,214,150,.10)'); lg.addColorStop(1, 'rgba(60,40,120,.08)'); g.fillStyle = lg; g.fillRect(0, 0, W, Hh);
+      if (exterior) atmosfera(s.id);
+      else {
+        const lg = g.createLinearGradient(0, 0, W, Hh);
+        lg.addColorStop(0, s.light || 'rgba(255,214,150,.10)');
+        lg.addColorStop(1, 'rgba(60,40,120,.08)');
+        g.fillStyle = lg; g.fillRect(0, 0, W, Hh);
+      }
       const vg = g.createRadialGradient(W / 2, Hh / 2, Hh * .45, W / 2, Hh / 2, Math.max(W, Hh) * .78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(16,8,30,.38)'); g.fillStyle = vg; g.fillRect(0, 0, W, Hh);
       if (!busy && !sayOpen) drawGoalPins();
       if (T >= miniT || turning()) { miniT = T + .048; drawMini(); } };
@@ -966,10 +1438,7 @@
       const [x, y, look] = def;
       if (!modelos[n.id]) {
         const kit = K.rpgMapa.kit({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES });
-        const L = window.KRPGM?.GENTE[n.id]?.look;
-        const key = 'viajero_' + n.id;
-        if (L) kit.LOOK[key] = { ...kit.LOOK[look], ki: L.ropa, skin: L.piel, col: L.pelo || '#4a5537' };
-        modelos[n.id] = kit.npcFrames(L ? key : look);
+        modelos[n.id] = kit.npcFrames(kit.LOOK[n.id] ? n.id : look);
       }
       const fr = modelos[n.id];
       errands.push({ x, y, id: n.id, name: n.n, r: 14, label: 'Hablar', talk: () => K.rpgM.talk(n.id),
@@ -977,11 +1446,8 @@
           const f = fr.idle[Math.floor(t * 2) % fr.idle.length];
           const bx = Math.round(sx), by = Math.round(sy);
           c.drawImage(hero.x < x ? f.l : f.r, bx - 34, by - 66);
-          if (n.face && (n.id === 'kame' || n.id === 'otohime')) {
-            c.drawImage(n.face, 0, 0, 32, 25, bx - 16, by - 55, 32, 25);
-          }
           if (n.mark) {
-            c.save(); c.translate(Math.round(sx), Math.round(sy - 61 - Math.sin(t * 3) * 2));
+            c.save(); c.translate(Math.round(sx), Math.round(sy - 76 - Math.sin(t * 3) * 2));
             c.save(); sello(c, 'side', 7); c.restore();
             c.fillStyle = '#13243b'; c.fillRect(-1, -4, 2, 5); c.fillRect(-1, 2, 2, 2);
             if (n.mark === '?') { c.fillRect(-3, -4, 6, 2); c.fillRect(1, -2, 2, 2); }

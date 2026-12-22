@@ -9,17 +9,26 @@
   K.rpgMapa.kit = (E) => { if (KIT) return KIT;
     const { H, mkSpr, ramp, roof, SX } = E; const { HX, mix, clamp, bay, hash, sr, fbm, inPoly, rnd } = H;
     // ---------------------------------------------------------------- arte grande
-    const bigTree = (seed, kind, w, h) => { const r = sr(seed * 131 + 17); const pal = { sakura: ['#f4a7c6', '#4e3440'], broad: ['#4f9a44', '#5a4232'], momiji: ['#e0582e', '#5a3a2e'], dark: ['#3a7a44', '#4a3a30'] }[kind] || ['#4f9a44', '#5a4232']; const R = ramp(pal[0]), TR = ramp(pal[1]); const cx = w / 2, cy = h * .42;
-      return mkSpr(w, h, (p) => { p.cap(cx, h - 3, cx + 2, cy + h * .12, w * .06, TR, { r1: w * .035 }); p.cap(cx + 2, cy + h * .2, cx - w * .22, cy, w * .025, TR); p.cap(cx + 2, cy + h * .18, cx + w * .24, cy - h * .02, w * .025, TR); p.ell(cx, h - 4, w * .09, 3, TR, {});
-        const n = 9 + Math.floor(r() * 4); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r() * .4, rr = r() * .9; p.ell(cx + Math.cos(a) * w * .26 * rr, cy + Math.sin(a) * h * .17 * rr - h * .02, w * (.14 + r() * .08), h * (.1 + r() * .05), R); } p.ell(cx, cy - h * .08, w * .22, h * .14, R);
-        const cnt = Math.round(w * h / 14); for (let i = 0; i < cnt; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h * .8); if (!p.a(x, y) || !p.a(x + 2, y + 2) || !p.a(x - 2, y - 2)) continue; const l = (cx - x) * .5 + (cy - h * .1 - y) * .9 + (r() - .5) * 14; const blob = (c, s2) => { for (let a = 0; a < s2; a++) for (let b = 0; b < s2 - (a ? 1 : 0); b++) p.set(x + a, y + b, c); }; if (l > 12) blob(R[4], 2 + (r() * 2 | 0)); else if (l < -10) { blob(R[1], 3); p.set(x + 1, y + 3, R[0]); } else if (r() < .5) blob(R[2], 2); }
-        if (kind === 'sakura') for (let i = 0; i < w * 1.2; i++) { const x = r() * w, y = r() * h * .75; if (p.a(x, y)) p.set(x, y, [255, 246, 250]); } }, { cb: Math.round(cy + h * .3) }); };
-    const bigCedar = (seed, w, h) => { const r = sr(seed * 97 + 5); const R = ramp(['#2f6a48', '#2a5f45', '#386f4c'][seed % 3]), TR = ramp('#6e4a36'); const cx = w / 2;
-      return mkSpr(w, h, (p) => { p.rr(cx - w * .06, h * .55, w * .12, h * .44, 2, TR); const tiers = 9; for (let t = 0; t < tiers; t++) { const ty = h * .78 - t * h * .085, wv = (1 - t / tiers) * w * .45 + 3 + r() * 3; p.poly([[cx - wv, ty], [cx + wv, ty], [cx + wv * .4, ty - h * .14], [cx - wv * .4, ty - h * .14]], R); }
-        for (let i = 0; i < w * h / 16; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h * .8); if (p.a(x, y) && p.a(x, y + 3)) { const l = (cx - x) * .6 + (h * .2 - y) * .3 + (r() - .5) * 10; p.set(x, y, l > 6 ? R[4] : l < -6 ? R[1] : R[2]); } } }, { cb: Math.round(h * .78) }); };
-    const willow = (seed) => { const r = sr(seed + 3); const R = ramp('#7ab84e'), TR = ramp('#5a4a3a'); const w = 130, h = 170;
-      return mkSpr(w, h, (p) => { p.cap(65, h - 3, 62, 60, 7, TR, { r1: 4 }); p.cap(62, 70, 40, 40, 3, TR); p.cap(62, 66, 90, 38, 3, TR); p.ell(64, 42, 46, 26, R); p.ell(40, 50, 24, 16, R); p.ell(90, 48, 26, 16, R);
-        for (let i = 0; i < 46; i++) { const x0 = 18 + r() * 94, y0 = 30 + r() * 30, L = 60 + r() * 60; for (let y = 0; y < L; y++) { const x = x0 + Math.sin(y * .04) * 2; p.set(x, y0 + y, R[y % 9 < 6 ? 3 : 2]); if (y % 6 === 0) p.set(x + 1, y0 + y, R[4]); } } }, { cb: h - 30 }); };
+    const bigTree = E.ART.arbol;
+    const bigCedar = E.ART.cedro;
+    const willow = seed => mkSpr(130,170,p => {
+      const r=sr(seed*83+2), R=['#113545','#135046','#327c48','#639845','#abc544','#d1d953'].map(HX);
+      p.cap(66,165,60,88,7,ramp('#64343a'),{r1:4});
+      p.cap(60,93,71,39,5,ramp('#64343a'),{r1:3});
+      p.cap(61,79,35,51,4,ramp('#64343a'),{r1:1.3});
+      p.cap(63,78,99,46,4,ramp('#64343a'),{r1:1.3});
+      for (let i=0;i<49;i++) {
+        const x0=10+r()*109, y0=16+r()*12+Math.abs(x0-65)*.42, largo=59+r()*51;
+        p.ell(x0,y0+11,8,12,ramp('#568f3b'));
+        for (let j=0;j<largo;j++) {
+          const x=x0+Math.sin(j*.065+i)*3, y=y0+j;
+          const k=clamp(Math.floor(1+r()*2+(115-j)*.018),1,4);
+          p.set(x,y,R[k-1]);
+          if (j%3===1) p.line(x,y,x+(j%2 ? 2 : -2),y+3,R[k],2);
+          if (j%5===0) p.line(x-2,y,x,y+1,R[k+1]);
+        }
+      }
+    },{cb:132,k:.34});
     // ---------------------------------------------------------------- piezas del templo
     const TILE = ramp('#4a5068'), TILEG = ramp('#4e6a6a'), RED = ramp('#d0402e'), DRED = ramp('#9a2a26'), WOOD = ramp('#6a4232'), DK = ramp('#2a2236'), GOLD = ramp('#e8b84a'), WALL = ramp('#f2ece0'), STONE = ramp('#aaa59a'), PAPER = HX('#f6efdc'), BRZ = ramp('#5a8a7a');
     const bigRoof = (p, cx, y, w, h, R, o = {}) => { const pts = roof(p, cx, y, w, h, R, Object.assign({ col: 4 }, o)); for (let j = Math.floor(y + 3); j < y + h - 2; j += 6) for (let i = Math.floor(cx - w / 2); i < cx + w / 2; i++) if (inPoly(pts, i + .5, j + .5)) p.set(i, j, R[1]); // hiladas de tejas
@@ -151,7 +160,7 @@
           else { for (let x = 2; x < w - 2; x++) { const y = base - arch(x); p.set(x, y - 13, RED[3]); p.set(x, y - 12, RED[2]); p.set(x, y, RED[1]); p.set(x, y + 1, RED[0]); if (x % 26 === 2) { p.rr(x, y - 15, 4, 16, 1, RED); p.ell(x + 2, y - 17, 2.4, 2.4, GOLD); } }
             [.22, .5, .78].forEach(k => { const x = w * k; p.rr(x - 3, base - arch(x) + 2, 6, Math.max(4, arch(x) - 2), 1, RED); }); } }, { k: .6 }); },
       bench() { return mkSpr(70, 30, (p) => { p.rr(2, 10, 66, 8, 1, ramp('#d8302e')); p.rr(6, 18, 4, 10, 0, WOOD, {}); p.rr(60, 18, 4, 10, 0, WOOD, {}); }, { k: .6 }); },
-      shrub(seed) { const r = sr(seed + 5); const R = ramp(['#4e8a40', '#5a9a46', '#3e7a3e'][seed % 3]); const F = ramp(['#f07aa8', '#8aa8ff', '#ffffff', '#f6a03a', '#c88aff'][seed % 5]); return mkSpr(56, 34, (p) => { p.ell(17, 20, 14, 11, R); p.ell(38, 20, 15, 12, R); p.ell(27, 13, 14, 10, R); leafT(p, R, r); for (let i = 0; i < 26; i++) { const x = 6 + r() * 44, y = 4 + r() * 24; if (p.a(x, y) && p.a(x + 1, y + 1)) { p.set(x, y, F[4]); p.set(x + 1, y, F[3]); p.set(x, y + 1, F[2]); } } }, { k: .6 }); },
+      shrub: seed => E.ART.arbusto(seed,56,34),
       barrel() { const W2 = ramp('#8a5a3a'); return mkSpr(28, 34, (p) => { p.rr(3, 6, 22, 26, 6, W2); for (const y of [10, 26]) p.rr(3, y, 22, 2, 0, DK[2], { flat: 1 }); p.ell(14, 7, 10, 3, W2[3], { flat: 1 }); p.ell(14, 7, 8, 2, ramp('#3a5a8a')[2], { flat: 1 }); }, { k: .6 }); },
       fence(w) { const B = ramp('#b8a060'); return mkSpr(w, 34, (p) => { for (let x = 2; x < w - 2; x += 5) p.rr(x, 6, 3, 26, 1, B); p.rr(0, 12, w, 3, 1, ramp('#6a5a3a')); p.rr(0, 24, w, 3, 1, ramp('#6a5a3a')); }, { k: .6 }); },
       cat() { const R = ramp('#f0a050'); return mkSpr(30, 16, (p) => { p.ell(14, 10, 10, 5, R); p.ell(24, 8, 5, 4.5, R); p.poly([[21, 5], [22, 1], [24, 4]], R); p.poly([[25, 4], [27, 1], [28, 5]], R); p.line(23, 8, 25, 8, DK[1]); p.line(26, 8, 28, 8, DK[1]); p.cap(4, 12, 1, 7, 1.4, R); for (let k = 0; k < 3; k++) p.line(8 + k * 4, 6, 9 + k * 4, 9, R[1]); }, { k: .6 }); }
@@ -175,19 +184,26 @@
       jinriki: { ...LOOK.herrero, ki: '#38324a', obi: '#e8492c', apron: null },
       turista: { ...LOOK.sachi, ki: '#c8508a', obi: '#f6e070' },
       sraUme: { ...LOOK.abuela, ki: '#cc6789', obi: '#8b3e57', apron: '#f5e7d3', cane: 0, lean: 0 },
-      haru: { ...LOOK.nino, ki: '#3566be', band: '#ee8742', obi: '#ed9746', tipo: 'nino' },
+      haru: { ...LOOK.nino, ki: '#3566be', band: '#ee8742', obi: '#ed9746' },
       akane: { ...LOOK.sachi, ki: '#eedfe0', obi: '#af2342', col: '#392238', hair: 'long', tipo: 'miko' },
       okami: { ...LOOK.sachi, ki: '#854462', obi: '#f69844' },
       jokei: { ...LOOK.monje, ki: '#3b3f57', kesa: '#429589' },
       yuki: { ...LOOK.abuela, ki: '#865698', obi: '#a6cfcb', kesa: '#378487' },
-      ume: { ...LOOK.nina, ki: '#e05a6a', obi: '#f6e070' }
+      ume: { ...LOOK.nina, ki: '#e05a6a', obi: '#f6e070' },
+      sabu: { ...LOOK.herrero, ki: '#627442', obi: '#ae623c', apron: null, band: '#a43d28' },
+      koji: { ...LOOK.herrero, ki: '#366887', obi: '#f0944d', apron: null, band: '#daf3f3' },
+      mori: { ...LOOK.herrero, ki: '#246158', obi: '#c59d51', apron: null, band: null },
+      fumiko: { ...LOOK.sachi, ki: '#ce4634', obi: '#493464', band: '#f3c44b', col: '#52333a' },
+      otohime: { ...LOOK.sachi, ki: '#ef6880', obi: '#3eccae', hair: 'long', col: '#21335b' },
+      kame: { ki: '#58ac93', obi: '#e8b65c', skin: '#78c87b', hair: 'caparazon' }
     });
     const person = (p, q, L) => {
       const giro = q.giro || 0, frente = giro === 2;
       const rol = L.tipo || q.rol, chico = L.hair === 'kid', mayor = L.hair === 'old';
       const flor = L.hair === 'bun' || rol === 'ume' || rol === 'nina' || rol === 'miko';
+      const tortuga = rol === 'kame', princesa = rol === 'otohime', kasa = ['granjero', 'koji', 'sabu', 'mori'].includes(rol);
       const maestro = rol === 'hozan', herrero = rol === 'herrero' || rol === 'tetsu';
-      const ancho = (herrero ? 12 : chico ? 8 : 10) + giro, corto = chico ? 6 : mayor ? 2 : 0;
+      const ancho = (herrero ? 12 : chico ? 8 : 10) + giro, corto = chico ? 6 : tortuga ? 8 : mayor ? 2 : 0;
       const b = q.bob || 0, respirar = q.pecho || 0, andar = q.paso != null, gesto = q.gesto || 0;
       const x = 34 + (frente ? 0 : L.lean || 0) + (andar ? 1 : 0), y = 32 + corto + b;
       const hx = x + 2 - giro + (gesto === 2 ? 1 : 0), hy = y - 9 + (q.cabeza || 0);
@@ -199,11 +215,43 @@
       const petalos = (x, y, c) => {
         rect(x - 2, y - 1, 5, 2, c); rect(x - 1, y - 2, 2, 5, c); p.set(x, y, claro);
       };
+      // Remo, hacha y capa caen detrás del hombro. El asa se ancla al torso.
+      const vela = q.vuelo || 0;
+      if (rol === 'koji' || rol === 'sabu') {
+        const tx = x - 19 + vela, ty = y - 8;
+        p.line(tx, ty, x + 5, 60, tinta, 4); p.line(tx, ty, x + 5, 60, BR[3], 2);
+        trazo(tx - 1, ty, x + 3, 57, BR[4]);
+        if (rol === 'koji') {
+          p.poly([[tx - 8, ty - 11], [tx - 2, ty - 13], [tx + 3, ty], [tx, ty + 4], [tx - 4, ty + 2]], BR);
+          trazo(tx - 6, ty - 10, tx - 2, ty + 1, BR[4]);
+          rect(tx - 2, ty, 5, 2, OB[3]);
+        } else {
+          p.poly([[tx - 7, ty - 2], [tx + 4, ty - 4], [tx + 5, ty], [tx - 8, ty + 7]], ramp('#8e9cb0'));
+          trazo(tx - 7, ty - 1, tx - 8, ty + 6, claro); rect(tx, ty - 2, 2, 2, oro);
+        }
+      }
+      if (tortuga) {
+        const mar = ramp('#2d7373');
+        p.ell(x - 6, y + 5, 16, 15, OB); p.ell(x - 7, y + 5, 14, 13, mar);
+        trazo(x - 19, y, x - 13, y + 4, OB[4]); trazo(x - 20, y + 9, x - 13, y + 4, OB[4]);
+        trazo(x - 13, y + 4, x - 12, y + 12, OB[4]);
+      }
+      if (princesa) {
+        p.rr(x - 15, y - 10, 23, 34, 7, HR);
+        p.poly([[x - 8, y], [x - 19, y - 4], [x - 22, y + 12 + vela], [x - 13, y + 20], [x - 5, y + 11]], OB);
+        trazo(x - 17, y - 2, x - 20, y + 12 + vela, PA[3]);
+      }
       // La planta se apoya durante media zancada. Sólo se levanta el pie en vuelo.
       const pie = (fase, cerca) => {
         const paso = 6 - 2 * Math.min(fase, 12 - fase);
         const dx = andar ? (q.corto ? (cerca ? -2 : 2) + paso / 2 : paso) : cerca ? -4 : 4;
         const px = 34 + dx, py = 65 - (andar && fase > 6 ? Math.round(4 * Math.sin((fase - 6) * Math.PI / 6)) : 0);
+        if (tortuga) {
+          p.cap(34, 54, px, py - 3, 3.5, KI);
+          p.rr(px - 4, py - 4, 10, 5, 2, SK);
+          for (const u of [-1, 2, 5]) rect(px + u, py - 1, 2, 2, claro);
+          return;
+        }
         p.cap(34, 54, px, py - 3, 3.1, cerca ? KI : BR);
         p.rr(px - 3, py - 6, 6, 5, 1, PA);
         p.rr(px - 4, py - 3, 11, 4, 1, BR);
@@ -220,6 +268,15 @@
       const lejano = x + ancho + 1 - (L.cane ? 0 : herrero ? Math.round(brazo * .4) : brazo);
       p.cap(x + 5, y + 2, lejano, cintura + 1, 4, KI);
       p.cap(lejano - 2, cintura, lejano + 1, cintura + 1, 3.5, OB);
+      if (rol === 'haru') {
+        // El pequeño farol de papel oscila bajo la varilla de Haru.
+        const fx = lejano + 8 + vela, fy = cintura + 2 - gesto;
+        trazo(lejano, cintura + 3, fx, fy - 6, BR[2]);
+        p.rr(fx - 5, fy - 4, 10, 12, 4, ramp('#fc6537'));
+        rect(fx - 3, fy - 5, 6, 2, tinta); rect(fx - 3, fy + 7, 6, 2, tinta);
+        rect(fx - 3, fy, 6, 3, oro); rect(fx - 1, fy - 2, 2, 7, claro);
+        trazo(fx, fy + 9, fx + vela, fy + 11, RED[3]);
+      }
       if (herrero) {
         // El martillo se balancea desde el puño. Canto de acero y remache de bronce.
         const H = ramp('#8491a2'), tx = lejano + 3 - gesto, ty = cintura + 12 - gesto;
@@ -298,6 +355,11 @@
           trazo(I, y + 1, I - 6, y + 6 + (q.vuelo || 0), oro);
         }
       }
+      if (tortuga) {
+        p.ell(x + 3, y + 8, 9, 11, ramp('#dcbc77'));
+        for (let j = 0; j < 3; j++) trazo(x - 2, y + 5 + j * 4, x + 9, y + 4 + j * 4, BR[3]);
+        trazo(x + 5, y, x + 4, y + 16, BR[4]);
+      }
       if (L.apron) {
         const A = ramp(L.apron);
         p.rr(x - 3, y + 5, 12, suelo - y - 5, 1, A); rect(x - 3, y + 5, 12, 1, A[4]);
@@ -326,12 +388,12 @@
         }
         trazo(D - 1, cintura - 1, D + 11, cintura - 1, oro);
       }
-      if (rol === 'turista' || rol === 'nino') {
+      if (rol === 'turista' || rol === 'nino' || rol === 'fumiko' || rol === 'mori') {
         trazo(I + 3, y + 1, D - 3, cintura, BR[1]);
         trazo(I + 2, y + 1, D - 4, cintura, BR[4]);
         p.rr(x + 2, cintura, 10, 8, 2, BR);
         rect(x + 3, cintura + 3, 8, 1, BR[0]); rect(x + 6, cintura + 2, 2, 3, oro);
-        if (rol === 'turista') {
+        if (rol === 'turista' || rol === 'fumiko' || rol === 'mori') {
           p.rr(I - 7, y + 1, 9, 15, 3, ramp('#487f91'));
           trazo(I - 6, y + 4, I, y + 4, PA[3]); trazo(I - 5, y + 4, I - 3, y + 13, PA[3]);
         }
@@ -344,22 +406,62 @@
         p.ell(x + 15, cintura + 3, 5, 6, PA);
         p.ell(x + 15, cintura + 3, 2, 2, RED);
       }
+      // Bordados y ribetes de cada familia, con siluetas grandes para el mapa.
+      if (flor || princesa) {
+        const hilo = princesa ? PA[3] : OB[4];
+        for (const u of [30, 36, 42]) {
+          trazo(u - 3, suelo - 3, u, suelo - 5, hilo);
+          trazo(u, suelo - 5, u + 3, suelo - 3, hilo);
+        }
+      }
+      if (L.kesa) {
+        for (let j = 0; j <= 5; j++) {
+          const u = x + j * 2, v = y + 7 - Math.round((j - 2) ** 2 * .5);
+          p.ell(u, v, 1.55, 1.55, tinta, plano); p.set(u, v - 1, j % 2 ? BR[4] : oro);
+        }
+      }
+      if (rol === 'mori' || rol === 'fumiko' || rol === 'haru' || princesa) {
+        const buf = princesa ? OB : rol === 'haru' ? ramp('#f07a34') : ramp('#e6bd57');
+        p.poly([[I, y], [D, y], [x + 3, y + 8], [I, y + 3]], buf);
+        trazo(I + 1, y + 1, x + 4, y + 5, buf[4]);
+        p.poly([[I + 1, y + 1], [I - 8, y + 11 + vela], [I - 10, y + 5 + vela]], buf);
+      }
       // Cara de tres cuartos. La sombra del pelo, las cejas y la mandíbula
       // se separan de las mangas incluso al inclinar el cuerpo para contestar.
-      const radio = chico ? 12 : 11;
+      const radio = chico ? 12 : herrero ? 12 : 11;
       p.ell(hx - 1, hy + 1, radio + 1, 11, tinta, plano);
       // Luz de tarde y rebote cálido. Reservar el tono más oscuro a la
       // mandíbula y la sien para que siempre se lean ambos ojos y la boca.
-      const tez = mix(SK[3], [255, 222, 175], .26);
-      p.ell(hx, hy, radio, 10, mix(SK[3], [170, 76, 92], .58), plano);
+      const tez = tortuga ? SK[3] : mix(SK[3], [255, 211, 153], .18);
+      const rubor = tortuga ? [86, 167, 99] : mix(SK[3], [216, 67, 96], .48);
+      p.ell(hx, hy, radio, 10, tortuga ? SK[1] : mix(SK[3], [155, 54, 80], .52), plano);
       p.ell(hx, hy - 1, radio - .5, 10, tez, plano);
-      p.ell(hx - 1, hy - 2, radio - 2, 9, mix(tez, [255, 241, 201], .45), plano);
+      p.ell(hx - 1, hy - 2, radio - 2, 9, mix(tez, [255, 241, 201], .34), plano);
+      // Luz del pómulo, sombra de las sienes y flequillo sobre la frente.
+      if (L.hair !== 'bald' && !tortuga) {
+        p.ell(hx - 1, hy - 4, radio - 1, 5, mix(tez, [174, 75, 96], .28),
+          { flat: 1, clip: (u, v) => v < hy - 3 || u < hx - 4 });
+        trazo(hx - 6, hy - 2, hx - 6, hy + 3, rubor);
+      }
       p.ell(hx - 9, hy + 2, 3, 4, SK); trazo(hx - 10, hy + 1, hx - 9, hy + 3, SK[1]);
       const calvo = L.hair === 'bald';
-      if (calvo) {
+      if (tortuga) {
+        // Rayas y motas de Kame. El hocico nace del mismo perfil que sus ojos.
+        p.ell(hx - 1, hy - 5, 10, 6, ramp('#379688'));
+        for (const u of [-6, -1, 4]) p.ell(hx + u, hy - 5, 1.7, 2, SK);
+        p.ell(hx + 4 - giro, hy + 6, 9, 5, [232, 212, 144], plano);
+        rect(hx - 11, hy + 1, 4, 1, oro); rect(hx - 10, hy + 3, 3, 1, oro);
+      } else if (calvo) {
         trazo(hx - 6, hy - 6, hx - 2, hy - 8, claro);
         rect(hx - 7, hy - 5, 2, 1, SK[4]);
-        if (rol === 'yamabushi') p.rr(hx - 4, hy - 14, 9, 6, 1, DK);
+        if (rol === 'yamabushi') {
+          p.rr(hx - 4, hy - 14, 9, 6, 1, DK);
+          trazo(hx - 4, hy - 10, hx - 9, hy, BR[2]); rect(hx - 3, hy - 13, 5, 1, BR[4]);
+        }
+        if (rol === 'jokei') {
+          trazo(hx - 9, hy - 3, hx + 2, hy - 10, PA[3]);
+          rect(hx - 10, hy - 4, 3, 3, OB[4]);
+        }
       } else {
         const pelo = L.hair === 'veil' ? PA : HR;
         if (L.hair === 'long' || L.hair === 'veil') p.rr(hx - 14, hy - 4, 6, 21, 2, pelo);
@@ -372,7 +474,7 @@
         }
         trazo(hx - 11, hy - 6, hx - 11, hy - 2, pelo[3]);
         if (frente) p.rr(hx + 8, hy - 7, 4, 10, 2, pelo);
-        if (L.hair === 'man' || rol === 'nino') {
+        if (L.hair === 'man' || rol === 'nino' || rol === 'haru') {
           p.poly([[hx - 10, hy - 6], [hx - 14, hy - 11], [hx - 8, hy - 10],
             [hx - 9, hy - 14], [hx - 2, hy - 12], [hx + 2, hy - 15], [hx + 5, hy - 12],
             [hx + 12, hy - 12], [hx + 8, hy - 6]], HR);
@@ -380,6 +482,34 @@
           trazo(hx - 6, hy - 12, hx - 3, hy - 10, HR[3]);
           trazo(hx - 3, hy - 10, hx + 1, hy - 12, HR[4]);
           trazo(hx + 3, hy - 9, hx + 7, hy - 10, HR[3]);
+        }
+        // Recoger las mechas en grupos a contraluz. Las canas son frías en
+        // sombra para separarlas de la piel y del cuello claro.
+        if (mayor) {
+          p.poly([[hx - 11, hy - 4], [hx - 7, hy - 11], [hx + 4, hy - 10], [hx - 5, hy - 4], [hx - 8, hy + 2]], HR);
+          trazo(hx - 10, hy - 4, hx - 7, hy - 8, PA[4]);
+          trazo(hx - 7, hy - 8, hx - 2, hy - 10, PA[4]);
+          trazo(hx - 5, hy - 5, hx, hy - 8, [152, 132, 161]);
+          if (rol === 'yuki') p.rr(hx - 14, hy - 10, 10, 3, 1, OB);
+        } else if (L.hair === 'veil') {
+          trazo(hx - 13, hy - 3, hx - 13 + vela, hy + 14, PA[4]);
+        } else {
+          const luz = mix(HR[3], [224, 146, 167], .38);
+          trazo(hx - 11, hy - 5, hx - 8, hy - 8, luz);
+          trazo(hx - 8, hy - 9, hx - 5, hy - 10, luz);
+          trazo(hx - 10, hy - 2, hx - 10, hy, luz);
+          p.poly([[hx - 8, hy - 7], [hx - 3, hy - 6], [hx - 6, hy + 2]], HR);
+          if (!L.band) {
+            trazo(hx - 5, hy - 8, hx - 2, hy - 9, HR[4]);
+            trazo(hx, hy - 8, hx + 3, hy - 9, luz);
+            trazo(hx + 5, hy - 8, hx + 7, hy - 7, HR[4]);
+          }
+        }
+        if (princesa) {
+          p.poly([[hx - 10, hy - 9], [hx - 9, hy - 15], [hx - 4, hy - 12], [hx, hy - 18],
+            [hx + 3, hy - 12], [hx + 7, hy - 15], [hx + 7, hy - 8]], GOLD);
+          p.ell(hx, hy - 11, 3, 3, OB); rect(hx - 1, hy - 12, 2, 1, claro);
+          for (let j = 0; j < 3; j++) p.ell(hx - 9, hy + j * 3, 1.6, 1.6, PA);
         }
         if (rol === 'nina') {
           p.ell(hx - 10, hy - 10, 5, 5, HR); p.ell(hx + 8, hy - 10, 4, 4, HR);
@@ -404,19 +534,36 @@
           p.ell(hx - 7, hy - 12, 6, 5, HR);
           trazo(hx - 10, hy - 15, hx - 7, hy - 16, HR[4]);
           trazo(hx - 11, hy - 10, hx - 4, hy - 11, oro);
+          if (rol === 'sraUme') {
+            petalos(hx - 10, hy - 8, [235, 78, 102]); p.set(hx - 9, hy - 8, oro);
+            trazo(hx - 12, hy - 6, hx - 13, hy - 3 + vela, OB[3]);
+          }
+          if (rol === 'okami') {
+            trazo(hx - 15, hy - 13, hx - 6, hy - 10, oro);
+            p.ell(hx - 14, hy - 13, 2.4, 2.4, ramp('#38b29d'));
+          }
         }
         if (L.band) {
           const B = ramp(L.band);
           p.rr(hx - 12, hy - 8, 23, 4, 1, B); rect(hx - 10, hy - 8, 18, 1, B[4]);
           p.poly([[hx - 11, hy - 8], [hx - 18, hy - 4 + (q.vuelo || 0)], [hx - 13, hy - 2]], B);
+          if (herrero || rol === 'daichi' || rol === 'haru') {
+            const nudo = hx + 3 - giro;
+            rect(nudo - 2, hy - 8, 5, 4, L.band === '#f2f0ea' ? RED[3] : BR[2]);
+            trazo(nudo - 1, hy - 6, nudo, hy - 7, claro); p.set(nudo + 1, hy - 6, claro);
+          }
           p.ell(hx - 12, hy - 5, 3, 3, B);
           trazo(hx - 13, hy - 5, hx - 16, hy + 1 + (q.vuelo || 0), B[3]);
         }
-        if (rol === 'granjero') {
-          const P = ramp('#daa553');
+        if (kasa) {
+          const P = ramp(rol === 'mori' ? '#ac803f' : '#daa553');
           p.poly([[hx - 18, hy - 7], [hx - 2, hy - 16], [hx + 15, hy - 7]], P);
           for (let i = -2; i <= 2; i++) trazo(hx - 2 + i, hy - 14, hx - 1 + i * 6, hy - 7, P[1]);
           p.rr(hx - 18, hy - 8, 34, 3, 1, P); rect(hx - 15, hy - 8, 28, 1, claro);
+          if (rol === 'mori') {
+            p.ell(hx - 12, hy - 12, 3.5, 2, KI); trazo(hx - 15, hy - 12, hx - 9, hy - 11, KI[4]);
+          }
+          if (rol === 'koji') trazo(hx - 12, hy - 10, hx + 9, hy - 10, KI[3]);
         }
         if (flor) {
           trazo(hx - 15, hy - 10, hx - 5, hy - 5, oro);
@@ -427,23 +574,43 @@
           }
         }
       }
-      const ojo = (u, w) => {
-        const v = hy + (chico ? 1 : 0);
-        trazo(u - 1, v - 2 - (q.habla ? 1 : 0), u + w - 1, v - (herrero ? 1 : 3), mayor ? HR[1] : tinta);
-        if (q.cierra) { trazo(u - 1, v + 2, u + w - 1, v + 2, tinta); return; }
-        if (q.rie) { trazo(u - 1, v + 2, u + 1, v, tinta); trazo(u + 1, v, u + w - 1, v + 2, tinta); return; }
-        p.rr(u, v, w, mayor ? 3 : 5, 1, tinta, plano);
-        rect(u, v, w, 1, tinta); p.set(u + (mayor ? 0 : 1), v + 1, [255, 255, 246]);
-        if (!mayor) {
-          rect(u + 1, v + 3, w - 1, 1, [106, 77, 117]);
-          p.set(u - 1, v + 2, PA[4]);
-          if (flor) p.set(u - 1, v, tinta);
-        }
-      };
       const centro = hx + 3 - Math.round(giro * 1.5);
-      ojo(centro - 6, 3); ojo(centro + 3, 3);
-      trazo(centro - 8, hy + 5, centro - 6, hy + 5, [240, 129, 113]);
-      p.set(centro + 6, hy + 5, [240, 129, 113]); p.set(centro + 1, hy + 4, SK[2]);
+      const iris = tortuga || rol === 'sachi' || princesa ? [25, 127, 130] :
+        mayor || herrero || chico ? [144, 73, 50] : [100, 82, 148];
+      const pupila = [35, 20, 47], blanco = [255, 252, 238];
+      const ojo = lado => {
+        const u = centro + (lado < 0 ? -5 : 4), v = hy + (chico ? 1 : 0);
+        const anchoOjo = lado === 1 && !frente ? 1 : 2;
+        const fuera = u + lado * anchoOjo, dentro = u - lado * anchoOjo;
+        const ceja = mayor ? [119, 86, 109] : tinta;
+        const yy = v - (q.habla ? 4 : 3);
+        trazo(fuera, yy + (herrero ? 0 : 1), u, yy, ceja);
+        trazo(u, yy, dentro, yy + (herrero || rol === 'yamabushi' ? 2 : 0), ceja);
+        if (herrero) trazo(fuera, yy + 1, u, yy + 1, ceja);
+        if (q.cierra || q.rie) {
+          const dy = q.rie ? -2 : 1;
+          trazo(fuera, v + 2, u, v + 2 + dy, pupila); trazo(u, v + 2 + dy, dentro, v + 2, pupila);
+          return;
+        }
+        const alto = mayor ? 3 : chico || flor || princesa ? 5 : 4;
+        rect(u - 2, v + 1, 4, alto - 2, blanco);
+        rect(u - 1, v, 3, alto, pupila);
+        rect(u, v + alto - 1, 2, 1, iris);
+        if (alto >= 4) p.set(u + 1, v + alto - 2, iris);
+        trazo(fuera, v, dentro, v, pupila);
+        if (flor || princesa) p.set(fuera + lado, v - 1, pupila);
+        p.set(u, v + 1, blanco);
+        if (alto >= 4) p.set(u, v + alto - 1, mix(iris, oro, .48));
+      };
+      ojo(-1); ojo(1);
+      if (tortuga) {
+        p.set(centro + 3, hy + 5, BR[2]); p.set(centro + 6, hy + 5, BR[2]);
+      } else {
+        trazo(centro - 8, hy + 5, centro - 6, hy + 5, rubor);
+        p.set(centro + 6, hy + 5, rubor);
+        p.set(centro + 1, hy + 4, SK[2]); p.set(centro, hy + 3, claro);
+        if (rol === 'haru' || rol === 'nina') for (const u of [-7, -5, 5]) p.set(centro + u, hy + 6, SK[1]);
+      }
       if (mayor || rol === 'tetsu') {
         if (maestro || rol === 'tetsu') {
           p.poly([[hx - 6, hy + 5], [hx + 3, hy + 7], [hx + 9, hy + 4], [hx + 6, hy + 12], [hx + 1, hy + 14]], HR);
@@ -457,9 +624,16 @@
         }
         trazo(centro - 2, hy + 2, centro + 1, hy + 2, BR[2]);
       }
+      const labio = maestro || rol === 'tetsu' ? [240, 155, 118] : rol === 'maiko' ? [211, 52, 81] : [116, 52, 63];
       if (q.habla) {
-        rect(centro - 1, hy + 6, 4, q.habla + 1, [117, 51, 64]); rect(centro, hy + 6 + q.habla, 2, 1, [255, 152, 136]);
-      } else { rect(centro - 1, hy + 7, 3, 1, [132, 58, 66]); p.set(centro + 2, hy + 6, [132, 58, 66]); }
+        rect(centro - 1, hy + 6, q.habla + 2, q.habla + 1, [90, 36, 55]);
+        if (q.habla === 2) rect(centro, hy + 6, 2, 1, claro);
+        rect(centro, hy + 6 + q.habla, q.habla, 1, [255, 139, 126]);
+      } else {
+        rect(centro - 1, hy + 7, 3, 1, labio);
+        if (!herrero || q.rie) p.set(centro + 2, hy + 6, labio);
+        if (q.rie || chico || rol === 'sraUme') p.set(centro - 2, hy + 6, labio);
+      }
       // Manga y puño del lado visible. El bastón se apoya en el suelo
       // mientras la mano se desliza por su empuñadura al respirar.
       const ox = I + 2 - respirar, oy = y + 4 - respirar;
@@ -487,7 +661,13 @@
         for (let i = 0; i < 6; i++) p.ell(mx - 4 + i * 1.5, my + 2 + Math.sin(i * .63) * 6, 1.5, 1.5, BR);
         rect(mx, my + 8, 2, 2, oro);
       }
-      if (flor) petalos(ox - 1, oy + 1, OB[3]);
+      if (flor || princesa) {
+        petalos(ox - 1, oy + 1, OB[3]);
+        p.set(ox - 3, oy + 3, oro); p.set(ox, oy + 5, OB[4]);
+      } else {
+        trazo(ox - 3, oy + 1, ox + 1, oy + 4, KI[4]);
+        trazo(ox - 3, oy + 3, ox, oy + 5, KI[1]);
+      }
       if (herrero) {
         rect(mx - 6, my - 4, 5, 7, BR[2]);
         trazo(mx - 6, my - 4, mx - 2, my - 4, oro); p.set(mx - 4, my, oro);
@@ -507,7 +687,7 @@
           get r() {
             if (!cv) {
               const p = new PX(72, 72); p.personaje();
-              person(p, { rol, ...pose }, L); p.outline([25, 14, 38], .8);
+              person(p, { rol, ...pose }, L); p.polish({ rim: .19 }); p.outline([25, 14, 38], .8);
               cv = p.canvas();
             }
             return cv;
@@ -524,16 +704,17 @@
       };
       // Los hombros se adelantan a la cabeza. La segunda exhalación
       // termina con una mirada, una sonrisa o un gesto del oficio.
-      const tranquilo = L.kesa || L.cane;
+      const tranquilo = L.kesa || L.cane || L.hair === 'old' || rol === 'kame';
       const base = mk({}), uno = mk({ pecho: 1 }), dos = mk({ pecho: 1, bob: -1, vuelo: 1 });
       const alto = mk({ pecho: 1, bob: -1, cabeza: -1, vuelo: 1 });
       const baja = mk({ bob: -1 }), blink = mk({ cierra: true });
-      const saluda = mk({ gesto: 1, vuelo: 1 });
+      const saluda = mk({ gesto: 1, vuelo: 1, cabeza: tranquilo ? -1 : 0 });
       const gesto = mk({ gesto: 2, cabeza: tranquilo ? 1 : -1, rie: !L.apron, vuelo: 1 });
       const idle = [base, base, uno, dos, alto, alto, dos, baja, base, base, blink, base, base,
         uno, dos, alto, alto, dos, baja, base, saluda, gesto, gesto, saluda, base, base];
       const voz = mk({ gesto: 1, habla: 1 }), enfasis = mk({ gesto: 2, habla: 2, bob: -1, vuelo: 1 });
-      const talk = [saluda, voz, enfasis, saluda, voz, saluda, gesto, base];
+      const talk = tranquilo ? [base, voz, enfasis, voz, saluda, blink, base, voz, saluda, gesto, saluda, base] :
+        [saluda, voz, enfasis, voz, saluda, base, voz, saluda, gesto, saluda, base, blink];
       const zancada = corto => Array.from({ length: 12 }, (_, paso) => mk({ paso, corto,
         bob: paso % 6 >= 2 && paso % 6 <= 4 ? -1 : 0,
         pecho: paso === 0 || paso === 6 ? 1 : 0, vuelo: Math.round(Math.cos(paso * Math.PI / 6))
@@ -544,7 +725,21 @@
       const pestaneo = mk({ giro: 2, bob: 1, cierra: true });
       const reposo = [centro, centro, respira, atento, atento, respira, centro, centro,
         pestaneo, centro, centro, respira, atento, respira, centro, centro];
-      return (NPCF[rol] = { idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
+      // Usar las mismas celdas en mapa, diálogo y diario. El retrato sólo se
+      // reserva si se muestra y se comparte entre vecinos del mismo oficio.
+      const caras = new Map(), poses = [base, voz, enfasis, blink, gesto, alto];
+      const busto = (fase = 0) => {
+        const celda = poses[fase] || base;
+        if (!caras.has(celda)) {
+          const c = document.createElement('canvas'); c.width = c.height = 36;
+          const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+          const dy = L.hair === 'kid' ? 6 : L.hair === 'old' ? 2 : rol === 'kame' ? 8 : 0;
+          g.drawImage(celda.r, 16 + (L.lean || 0), 2 + dy, 36, 36, 0, 0, 36, 36);
+          caras.set(celda, c);
+        }
+        return caras.get(celda);
+      };
+      return (NPCF[rol] = { busto, idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
         corto: { idle, walk: zancada(true), talk },
         perfil: { idle: [ojos], walk: [ojos], talk: [ojos] },
         frente: { idle: reposo, walk: [centro], talk: [centro, habla, centro] }
@@ -552,6 +747,10 @@
     };
     const oficios = { tetsu: 'tetsu', ume: 'sraUme', haru: 'haru', gen: 'yamabushi', akane: 'akane',
       okami: 'okami', momo: 'maiko', daichi: 'daichi', jokei: 'jokei', yuki: 'yuki' };
+    K.rpgMapa.retratoNpc = (id, fase) => {
+      const rol = oficios[id] || id;
+      return LOOK[rol] ? npcFrames(rol).busto(fase) : null;
+    };
     const templo = { miko: 'miko', mikoI: 'miko', yamab: 'yamabushi', yamabushi: 'yamabushi', monjez: 'monja', monjaZ: 'monja' };
     // El mapa gira bajo las figuras. Mirar hacia el héroe según la distancia
     // en pantalla también cuando las coordenadas del mundo están de canto.
@@ -627,16 +826,25 @@
     const POND = { x: 1020, y: 760, rx: 150, ry: 92 };
     const STREET = [568, 560, 712, 1060], SANDO = [598, 220, 682, 520], PLAZA = [360, 500, 920, 640], LANE = [900, 600, 1110, 640], LANE2 = [200, 640, 568, 676];
     const DECK = [866, 744, 1174, 778];
-    const MOSS = ['#4e7a3a', '#5a8a40', '#669846', '#76a650'].map(HX), GRAV = ['#bdb8ac', '#cac6ba', '#d6d2c6', '#e4e0d4'].map(HX), STN = ['#8a8680', '#9c988e', '#aca89c', '#bcb8ac'].map(HX), WATER = ['#1e4a7a', '#2a6a9a', '#3a88b8', '#5aa8d0'].map(HX), DIRT = ['#9a7e5a', '#a88a64', '#b4966e', '#c2a47a'].map(HX), FOR = ['#2a4a30', '#325634', '#3a6238', '#446e3e'].map(HX);
+    const MOSS = ['#4e7a3a', '#5a8a40', '#669846', '#76a650'].map(HX), GRAV = ['#bdb8ac', '#cac6ba', '#d6d2c6', '#e4e0d4'].map(HX), STN = ['#8a8680', '#9c988e', '#aca89c', '#bcb8ac'].map(HX), WATER = ['#13355d', '#155b79', '#177777', '#349381','#4ab799','#84dbb8','#9be6cd'].map(HX), DIRT = ['#9a7e5a', '#a88a64', '#b4966e', '#c2a47a'].map(HX), FOR = ['#2a4a30', '#325634', '#3a6238', '#446e3e'].map(HX);
     const paving = (x, y, ox, oy) => { const ry = Math.floor((y - oy) / 12), yy = (y - oy) % 12; const off = (ry * 37) % 24; const sx = x - ox + off; let i0 = 0, acc = 0, wv = 0; // ancho de piedras variable por fila
       for (let k = 0; k < 60; k++) { wv = 16 + Math.floor(hash(ry, k) * 14); if (acc + wv > sx) { i0 = k; break; } acc += wv; } const xx = sx - acc; if (yy === 0 || xx === 0) return HX('#6a665e'); const base = STN[1 + Math.floor(hash(ry, i0 + 99) * 3) % 3]; if (yy === 1 || xx === 1) return mix(base, [255, 255, 255], .25); if (yy === 11 || xx === wv - 1) return mix(base, [40, 30, 40], .25); return hash(x, y) > .96 ? mix(base, [60, 60, 60], .15) : base; };
     for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const i = y * TW + x, b = bay(x, y), n = hash(x >> 2, y >> 2), n1 = hash(x, y); let c; const L = fbm(x * .01, y * .01, 7);
       const pd = ((x - POND.x) / POND.rx) ** 2 + ((y - POND.y) / POND.ry) ** 2 + (fbm(x * .03, y * .03, 2) - .5) * .25;
       if (x < 96 || x > TW - 96 || y < 96) { c = FOR[clamp(Math.floor(1.5 + (L - .5) * 3 + b), 0, 3)]; BL[i] = 1; }
-            else if (pd < 1) { const k = clamp(Math.floor((1 - pd) * 3.2 * -1 + 3.6 + b * .8 + (n - .5)), 0, 3); c = WATER[k]; if (pd > .86) c = mix(WATER[3], [220, 240, 250], .3); BL[i] = inR(x, y, DECK) ? 0 : 1; }
+      else if (pd<1) {
+        const onda = H.vn(x*.036,y*.11,81)*1.8 + hash(x>>3,y>>1)*.8;
+        const k = clamp(Math.floor(pd*4+onda-.6),0,6);
+        c = WATER[hash(x>>3,y)>.96 ? Math.min(6,k+2) : k];
+        if (pd>.965) c=WATER[n1>.2 ? 6 : 4];
+        BL[i] = inR(x,y,DECK) ? 0 : 1;
+      }
       else if (pd < 1.16) { const rock = fbm(x * .12, y * .12, 5); c = STN[clamp(Math.floor(rock * 4 + b * .6 - .4), 0, 3)]; if (rock < .4) c = MOSS[1]; BL[i] = rock > .45 && !inR(x, y, DECK) ? 1 : 0; }
       else if (inR(x, y, STREET) || inR(x, y, SANDO) || inR(x, y, PLAZA)) c = paving(x, y, 0, 0);
-      else if (inR(x, y, LANE) || inR(x, y, LANE2)) { c = DIRT[clamp(Math.floor(1.5 + (n - .5) * 2 + b * .8), 0, 3)]; if (n1 > .97) c = DIRT[0]; }
+      else if (inR(x, y, LANE) || inR(x, y, LANE2)) { c = DIRT[clamp(Math.floor(1.5 + (n - .5) * 2 + b * .8), 0, 3)]; if (n1 > .97) c = DIRT[0];
+        const L = y<640 ? LANE : LANE2;
+        if (Math.min(x-L[0],L[2]-x,y-L[1],L[3]-y)<H.vn(x*.091,y*.091,23)*8) c=MOSS[1+(n>.55 ? 1 : 0)];
+      }
       else if (y < 500) { // grava rastrillada del recinto
         const wave = Math.sin(x * .045) * 2; const line = ((y + wave) % 7 + 7) % 7; c = GRAV[line < 1 ? 0 : line < 2 ? 1 : clamp(Math.floor(2 + (n - .5) + b * .6), 1, 3)]; if (n1 > .985) c = GRAV[0]; }
       else { c = MOSS[clamp(Math.floor(1.5 + (L - .5) * 3 + (n - .5) * 1.2 + b * .9), 0, 3)]; if (n1 > .985) c = MOSS[3]; if (n1 < .006) c = [[255, 250, 240], [250, 200, 220]][(x + y) % 2]; }
@@ -669,7 +877,7 @@
     place(ART.bench(), 760, 640);
     const cat = place(ART.cat(), 762, 630, { cat: 1 });
     // estanque: puente rojo, sauce y faroles de nieve
-    place(ART.bridge(0), 1020, DECK[1] - 2); place(ART.bridge(1), 1020, DECK[3] + 2); place(willow(1), 1150, 690, { k: 'tree', kind: 'willow', amp: 2.2 }); blockC(1150, 684, 10);
+    place(ART.bridge(0), 1020, DECK[1] - 2, { arco: 1 }); place(ART.bridge(1), 1020, DECK[3] + 2, { arco: 1 }); place(willow(1), 1150, 690, { k: 'tree', kind: 'willow', amp: 2.2 }); blockC(1150, 684, 10);
     [[884, 840], [1160, 840], [900, 680]].forEach(([x, y]) => { place(ART.ishidoro(), x, y, { lamp: 1 }); blockC(x, y - 4, 13); });
     // calle de machiya
     const houses = [[450, 760, '#2e4a8a', 'Posada del Grulla', 0, 1], [450, 980, '#3a3a3a', 'Herrería Tetsu', 1, 1], [830, 760, '#c8302e', 'Dulces de Sachi', 2, 0], [830, 980, '#5a3a7a', 'Casa de té', 3, 0]];
@@ -704,14 +912,67 @@
     const KOI = Array.from({ length: 8 }, (_, i) => ({ a: rnd(0, 6.28), s: rnd(.15, .35) * (i % 2 ? 1 : -1), r: rnd(.3, .8), c: [['#ff7a2a', '#fff4e0'], ['#f4f0e8', '#e83a2a'], ['#ffb02a', '#ffffff'], ['#e83a2a', '#1a1a1a']][i % 4] }));
     const smoke = []; let bellSwing = 0;
     // ---------------------------------------------------------------- ensamblar
+    H.ambientar('gion',D,TW,TH,O);
     const ground = document.createElement('canvas'); ground.width = TW; ground.height = TH; ground.getContext('2d').putImageData(new ImageData(D, TW, TH), 0, 0);
     const mm = document.createElement('canvas'); mm.width = TW / 8; mm.height = TH / 8; const mg = mm.getContext('2d'); mg.imageSmoothingEnabled = true; mg.drawImage(ground, 0, 0, mm.width, mm.height); mg.fillStyle = '#3a4258'; [[430, 150, 850, 262], [925, 220, 1015, 300], [230, 250, 370, 300], [344, 690, 556, 760], [344, 910, 556, 980], [724, 690, 936, 760], [724, 910, 936, 980]].forEach(([a, b, c, d]) => mg.fillRect(a / 8, b / 8, (c - a) / 8, (d - b) / 8));
-    O.sort((a, b) => a.y - b.y); const BK = 64, buckets = Array.from({ length: Math.ceil(TH / BK) + 8 }, () => []); O.forEach(o => buckets[clamp(Math.floor(o.y / BK), 0, buckets.length - 1)].push(o)); let maxH = 0; O.forEach(o => maxH = Math.max(maxH, o.spr.h));
+    O.sort((a, b) => a.y - b.y); const BK = 64, buckets = Array.from({ length: Math.ceil(TH / BK) + 8 }, () => []); O.forEach(o => { if (!o.arco) buckets[clamp(Math.floor(o.y / BK), 0, buckets.length - 1)].push(o); }); let maxH = 0; O.forEach(o => maxH = Math.max(maxH, o.spr.h));
     O.forEach(o => { if (o.flip) { const c2 = document.createElement('canvas'); c2.width = o.spr.w; c2.height = o.spr.h; const g2 = c2.getContext('2d'); g2.translate(o.spr.w, 0); g2.scale(-1, 1); g2.drawImage(o.spr.cv, 0, 0); o.spr = Object.assign({}, o.spr, { cv: c2 }); } });
     const blocked = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= TW || y >= TH) return true; if (BL[y * TW + x]) return true; for (const a of AC) if (Math.abs(a.x - x) < 9 && Math.abs(a.y - y) < 5) return true; return false; };
     const nearHouse = (x, y) => SH.find(h => Math.abs(h.x - x) < 40 && y > h.y - 4 && y < h.y + 26);
-    const lift = (x, y) => inR(x, y, DECK) ? Math.sin(clamp((x - 1020 + 155) / 310, 0, 1) * Math.PI) * 30 : 0;
-    const scene = { id: 'gion', lift, zoom: 360, name: 'Gion', kanji: '祇園', sub: 'Ciudad del templo', w: TW, h: TH, ground, mini: mm, miniK: 8, buckets, BK, maxH, blocked, light: 'rgba(255,220,160,.12)',
+    // El tablero curvo mantiene la altura de los pies durante el giro. Las
+    // tablas pivotan sobre sus extremos y cada poste sigue de pie en su apoyo.
+    const largo = DECK[2]-DECK[0], fondo = DECK[3]-DECK[1];
+    const altura = x => Math.sin(clamp(x/largo,0,1)*Math.PI)*30;
+    const lift = (x,y) => inR(x,y,DECK) ? altura(x-DECK[0]) : 0;
+    const tablas = mkSpr(largo,fondo,p => {
+      const cedro = ['#351c37','#663138','#964032','#b75931','#d47b3e','#eeaa56','#ffce6b'].map(HX);
+      for (let i=0;i<largo;i++) for (let j=0;j<fondo;j++) {
+        const luz = hash(i>>3,1)*1.6 + hash(i,j>>3)*.8;
+        const v = i%8===0 ? 0 : i%8===1 ? 5 : 2+Math.floor(luz);
+        const k = j<3 || j>fondo-3 ? 1 : j<9 ? v-1 : v;
+        p.set(i,j,cedro[Math.max(0,k)]);
+        if (i%8===4 && (j===5 || j===fondo-5)) p.set(i,j,cedro[0]);
+      }
+    },{outline:false}).cv;
+    const poste = mkSpr(9,26,p => {
+      p.rr(2,6,5,19,1,RED); p.rr(1,21,7,4,0,DK);
+      p.rr(1,6,7,3,0,GOLD); p.ell(4,4,3,3,GOLD); p.set(3,3,[255,239,130]);
+    },{k:.6}).cv;
+    const puente = (g,cam,W,Hh,Vx,Vy) => {
+      const u=DECK[0]-cam.x, v=DECK[1]-cam.y;
+      if (u>W || u+largo<0 || v>Hh+52 || v+fondo<0) return;
+      const x0=Vx(u,v), y0=Vy(u,v);
+      const ax=Vx(u+1,v)-x0, ay=Vy(u+1,v)-y0, bx=Vx(u,v+1)-x0, by=Vy(u,v+1)-y0;
+      g.save();
+      const lado = (x,y,h=0) => g.setTransform(1,0,0,1,Math.round(x0+x*ax+y*bx),Math.round(y0+x*ay+y*by-h));
+      const seccion = (x,y,h=0) => {
+        const a=altura(x), pendiente=(altura(x+11)-a)/11;
+        g.setTransform(ax,ay-pendiente,bx,by,x0+x*ax+y*bx,y0+x*ay+y*by-a-h);
+      };
+      for (const x of [69,154,239]) for (const y of [0,fondo]) {
+        lado(x,y,altura(x));
+        g.fillStyle='#441832'; g.fillRect(-4,0,8,altura(x)+2);
+        g.fillStyle='#aa3523'; g.fillRect(-3,0,3,altura(x));
+      }
+      for (let x=0;x<largo;x+=11) {
+        seccion(x,0);
+        g.drawImage(tablas,x,0,11,fondo,0,0,11,fondo);
+      }
+      for (const y of [0,fondo-1]) {
+        for (let x=0;x<largo;x+=11) {
+          seccion(x,y); g.fillStyle='#53152b'; g.fillRect(0,-1,11,3);
+          seccion(x,y,13); g.fillStyle='#891527'; g.fillRect(0,-2,11,4);
+          g.fillStyle='#ff6740'; g.fillRect(0,-2,11,2);
+        }
+        for (let i=0;i<=12;i++) {
+          const x=largo*i/12;
+          lado(x,y,altura(x));
+          g.drawImage(poste,-4,-23);
+        }
+      }
+      g.restore();
+    };
+    const scene = { id: 'gion', lift, puente, zoom: 360, name: 'Gion', kanji: '祇園', sub: 'Ciudad del templo', w: TW, h: TH, ground, mini: mm, miniK: 8, buckets, BK, maxH, blocked, light: 'rgba(255,220,160,.12)',
       start: { x: 640, y: TH - 70 }, exitTo: { x: 640, y: TH }, leafCol: { sakura: ['#ffd0e0', '#f8a8c8', '#ffffff'], momiji: ['#e85030', '#f08a30'], broad: ['#7ab84e'], willow: ['#9ad060'] },
       marks: [{ x: 640, y: 240, k: 'templo' }, { x: 450, y: 980, k: 'ciudad' }, { x: 830, y: 760, k: 'ciudad' }, { x: 640, y: TH - 20, k: 'aldea' }],
       regionAt: (x, y) => ({ name: y < 520 ? 'Templo de Gion' : x > 900 && y < 900 ? 'Estanque de los koi' : y < 660 ? 'Plaza del cerezo' : 'Calle de las machiya' }),

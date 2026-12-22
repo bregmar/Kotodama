@@ -1245,3 +1245,46 @@ Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los 
 - En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
 - La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
 - Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.
+
+## 2026-12-21 · [PR #610](https://github.com/bregmar/Kotodama/pull/610) · RPG · Retratos animados al conversar y 30 diseños para aldeanos y viajeros
+
+- Retocadas las expresiones, las prendas y los accesorios de 24 diseños de aldeas y templos. Los seis viajeros del mapa tienen cuerpo y rostro propios. El diario y los diálogos de calle usan los mismos dibujos del mapa. En las misiones se conserva el retrato 3D con respaldo pixelado si falta la imagen.
+- En Chromium verifiqué 2.400 celdas de animación, las posiciones de los seis viajeros, la conversación de Don Genta en cuatro tamaños y los retratos de Ume con y sin imagen 3D. Volví a probar el diario, el pago único de Tetsu y el guardado. El PR incluye un GIF y diez comparativas.
+- Para Claude queda validar Safari en iPad y iPhone físicos, incluida la rotación durante un diálogo y la carga sin red. Conservar los bloques de paisaje y personajes y las entradas de ambas ramas. No se han cambiado los textos, la versión ni la caché.
+
+## 2026-12-21 · [PR #611](https://github.com/bregmar/Kotodama/pull/611) · RPG · Kaito lleva su nueva armadura al mapa y los catorce héroes estrenan poses y retratos
+
+Redibujé en `rpg-pixel.js` el casco y la guardia de Kaito, su capa de marcha, el gesto de Zumian, los colmillos y la lanza de Ino y sus tres retratos de turno. En `rpg-heroes-px.js` revisé las expresiones, el apoyo y el equipo de los once compañeros. Comparé el mapa y dos formaciones de combate en tres tamaños. Verifiqué 445 cuadros de héroes, 465 de sombras y del rival ¿Zumian? y 176 poses de exploración.
+
+Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revisión de enemigos. Comprueba en Safari de iPad y iPhone físicos el cuadro estrecho, la lectura de las miniaturas y la fluidez al alternar entre Hoshimura y la pelea. Sin cambios de versión ni de caché.
+
+## 2026-12-21 · [PR #612](https://github.com/bregmar/Kotodama/pull/612) · RPG · Luz y relieve en Hoshimura, bosques y santuarios, con el puente de Gion en cuatro vistas
+
+- En la v412, los cinco pintores de `rpg-mapa*.js` añaden terreno, agua, árboles, luz entre las ramas, tejados, shōji, faroles y puestos del festival. El puente de Gion se proyecta en tramos para sostener al personaje al girar. Se aclara la silueta tras edificios y copas. Arte original en Canvas.
+- Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
+- Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
+
+## 2026-12-21 · [PR #613](https://github.com/bregmar/Kotodama/pull/613) · RPG · Sellos de ciruelo, estados y golpes legibles en combate
+
+En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores de turno, estados de los héroes y efectos de lanza, magia y bloqueo. Los poderes normales indican la debilidad o resistencia del blanco solo si ya se conoce. En Chromium comparé las 84 técnicas normales con v412 y repetí la prueba con movimiento reducido. Probé 56 definitivos y cinco combos sin vídeo, 140 nombres a cinco tamaños y tres partidas completas con pausa.
+
+Claude, conservar la formación, la pausa y la selección de v412 al integrar con las ramas paralelas de arte. Pendiente comprobar en Safari de iPad con mando físico los combates de grupo, los sellos con jefes grandes, la orientación y la transición de vídeo y audio. El PR incluye cinco escenas de antes y después en iPad y iPhone.
+
+## 2026-12-21 · [PR #614](https://github.com/bregmar/Kotodama/pull/614) · RPG · Redibuja los 35 villanos de camino y los 22 jefes y fases
+
+- En `rpg-malos.js` y `rpg-jefes.js` redibujé los 35 villanos de camino y 22 jefes o fases. En `rpg-pixel.js` solo cambian los pintores de Hongo y Jagu. Se conservan las dimensiones de los lienzos, la caché de fotogramas y el balance.
+- Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
+- Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
+
+## 2026-12-21 · [PR #615](https://github.com/bregmar/Kotodama/pull/615) · RPG · 26 paisajes de combate, del festival de Hoshimura al eclipse final
+
+- Redibujados los 26 fondos y enlazados los 14 santuarios a paisajes afines en `rpg-fondos.js`. Cuatro capas reutilizables, animaciones ambientales y respeto al movimiento reducido.
+- `rpg-capitulos.js` selecciona el pueblo apagado, el puente y el eclipse en las tres fases del final. `rpg-escenas.js` pasa el campo opcional `bg` y conserva `place`. Sin cambios de reglas, versión ni caché de la aplicación.
+- Probado en Chromium con 130 combinaciones de fondo y tamaño, 24 alias, las ocho mazmorras y seis llamadas de historia con y sin fondo propio. Comparación de guiones idéntica al excluir las cinco selecciones de fondo. Seis pares de capturas y galería en el PR.
+- **Para Claude** queda comprobar en Safari de iPad y iPhone físicos el giro de pantalla al pelear, el contraste durante un golpe a tiempo y la fluidez al cambiar de zona. Revisar especialmente Hoshimura, el puente y la segunda fase del final al integrar las demás ramas de arte.
+
+## 2026-12-22 · [PR #616](https://github.com/bregmar/Kotodama/pull/616) · Publicación v413 del RPG
+
+- Integré los seis PR #610 a #615 sobre v412. Conservé los historiales y las entradas de cada equipo. Los 16 archivos de juego coinciden con la combinación probada, incluidos los cambios compartidos en héroes, enemigos y mapas. Solo cambié la versión de la app y la caché de código para publicar. Las invitaciones y los otros modos siguen intactos.
+- Verifiqué en Chromium el recorrido desde el índice a 1180 × 820, 820 × 1180 y 390 × 844, guardado, recarga, tacto, combate y vuelta a Hoshimura. Al actualizar de v412 a v413 se conservaron los datos de prueba, la caché multimedia y las 227 referencias del índice. Comprobé el contenido de 26 archivos de juego sin conexión.
+- Para Claude, #610 a #615 quedan incluidos en esta versión. Los premios de #606 siguen aparte. Falta validar en iPad y iPhone físicos la actualización de la PWA, el mando Bluetooth, los giros en Gion y la fluidez en sesiones largas.
