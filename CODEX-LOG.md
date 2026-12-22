@@ -1251,3 +1251,9 @@ Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los 
 - Retocadas las expresiones, las prendas y los accesorios de 24 diseños de aldeas y templos. Los seis viajeros del mapa tienen cuerpo y rostro propios. El diario y los diálogos de calle usan los mismos dibujos del mapa. En las misiones se conserva el retrato 3D con respaldo pixelado si falta la imagen.
 - En Chromium verifiqué 2.400 celdas de animación, las posiciones de los seis viajeros, la conversación de Don Genta en cuatro tamaños y los retratos de Ume con y sin imagen 3D. Volví a probar el diario, el pago único de Tetsu y el guardado. El PR incluye un GIF y diez comparativas.
 - Para Claude queda validar Safari en iPad y iPhone físicos, incluida la rotación durante un diálogo y la carga sin red. Conservar los bloques de paisaje y personajes y las entradas de ambas ramas. No se han cambiado los textos, la versión ni la caché.
+
+## 2026-12-21 · [PR #611](https://github.com/bregmar/Kotodama/pull/611) · RPG · Kaito lleva su nueva armadura al mapa y los catorce héroes estrenan poses y retratos
+
+Redibujé en `rpg-pixel.js` el casco y la guardia de Kaito, su capa de marcha, el gesto de Zumian, los colmillos y la lanza de Ino y sus tres retratos de turno. En `rpg-heroes-px.js` revisé las expresiones, el apoyo y el equipo de los once compañeros. Comparé el mapa y dos formaciones de combate en tres tamaños. Verifiqué 445 cuadros de héroes, 465 de sombras y del rival ¿Zumian? y 176 poses de exploración.
+
+Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revisión de enemigos. Comprueba en Safari de iPad y iPhone físicos el cuadro estrecho, la lectura de las miniaturas y la fluidez al alternar entre Hoshimura y la pelea. Sin cambios de versión ni de caché.
