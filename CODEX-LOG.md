@@ -59,6 +59,14 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-26 · [PR #652](https://github.com/bregmar/Kotodama/pull/652) · Fiesta · Una cuenta atrás que deja libre el primer movimiento
+
+- `fiesta.js` usa un solo tambor con tres luces para los pulsos. La señal de salida coincide con el sonido y la entrada del jugador. Se mantiene la cadencia de 770 ms y se siguen enviando los avisos a los mandos remotos.
+- `fiesta-ritmo.js` comparte la señal en las rondas sucesivas sin repetir la cuenta larga. Conserva el aviso corto de 800 ms.
+- `games.css` dibuja nubes y detalles de color, reserva sitio para las instrucciones del matcha y la guía del tren y respeta la preferencia de reducir movimiento. Los avisos dejan pasar el tacto.
+- Probé los avisos y su retirada en 1180×820, 820×1180, 390×844 y 844×390 en Chromium. En cada tamaño simulé 12 salidas alternando las dos duraciones y una cancelación. Con las cuatro mejoras de Fiesta juntas terminaron Shinkansen, Matcha, Onsen, Caballitos, Kanabō y Kendo. Sin errores de JavaScript ni controles residuales. Verifiqué el orden de las señales con reloj simulado.
+- Para Claude. Falta escuchar la salida en el iPad físico y comprobar dos dispositivos conectados en partida real. Comparativas en `docs/revision/fiesta-cuenta-salida/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #634](https://github.com/bregmar/Kotodama/pull/634) · Fiesta · Retratos completos y ejemplo ampliable antes de jugar
 
 - Ajusto el encuadre de los 18 bustos para que se vean orejas, cascos y hojas. Una marca dorada distingue a quien confirma su plaza.
