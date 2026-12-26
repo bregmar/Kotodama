@@ -2207,13 +2207,18 @@ const miniEase = t => t * t * t * (10 + t * (-15 + 6 * t));
 // ángulo más cercano que deje ver a cada uno, incluso en un teléfono vertical.
 const planoPodio = (st, mons) => {
   const TH = T(), centro = new TH.Vector3(), escala = new TH.Vector3();
+  const bajo = (st.host?.clientHeight || innerHeight) < 510;
   const grupo = mons.map(m => {
     m.getWorldScale(escala);
     const h = (m.userData.h || 1.5) * Math.abs(escala.y);
     const w = (m.userData.w || (m.userData.h || 1.5) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
     const pos = m.getWorldPosition(new TH.Vector3());
-    pos.y += h * .55; centro.add(pos);
-    return { pos, h, r: Math.max(.4, w * (m.userData.flyer ? .85 : .64)) };
+    const dragon = !!m.userData.flyer;
+    // Con el vuelo de saludo, el pecho está una altura sobre la base y el
+    // hocico avanza hacia el objetivo. Reservar sitio para crin y bigotes.
+    pos.y += h * (dragon ? .99 : bajo ? .39 : .46);
+    centro.add(pos);
+    return { pos, h, dragon, r: Math.max(.4, w * (dragon ? .68 : .64)) };
   });
   centro.divideScalar(grupo.length);
   const inicio = st.camP.clone().sub(centro);
@@ -2234,17 +2239,21 @@ const planoPodio = (st, mons) => {
   const frente = new TH.Vector3(Math.sin(angulo), 0, Math.cos(angulo));
   const eje = new TH.Vector3(frente.z, 0, -frente.x);
   const tan = Math.tan(st.cam.fov * Math.PI / 360);
-  let distancia = 3, alto = 0;
-  for (const { pos, h, r } of grupo) {
+  const solo = grupo.length === 1;
+  let distancia = 0, alto = 0;
+  for (const { pos, h, r, dragon } of grupo) {
     const delta = pos.sub(centro), lateral = Math.abs(delta.dot(eje)), cerca = delta.dot(frente);
     const horizontal = (lateral + r) / (.86 * tan * st.cam.aspect);
-    const vertical = (Math.abs(delta.y) + h * .8 + .13 * Math.abs(cerca)) / (.89 * tan);
-    distancia = Math.max(distancia, cerca + Math.max(horizontal, vertical) + r * .4);
+    const aire = solo && !dragon ? (bajo ? .69 : .60) : .79;
+    const vertical = (Math.abs(delta.y) + h * aire + .13 * Math.abs(cerca)) / (.89 * tan);
+    const avance = dragon ? h * .94 : r * .4;
+    distancia = Math.max(distancia, cerca + Math.max(horizontal, vertical) + avance);
     alto = Math.max(alto, h);
   }
+  if (solo && grupo[0].dragon) centro.addScaledVector(eje, -.23 * alto);
   st.camAt.copy(centro);
   st.camT.copy(centro).addScaledVector(frente, distancia);
-  st.camT.y += alto * .34 + distancia * .07;
+  st.camT.y += alto * (solo ? .23 : .34) + distancia * .07;
   return frente;
 };
 const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
@@ -2273,7 +2282,16 @@ const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.
     await banner(title + reward, 1800);
     return;
   }
-  const plata = segundos.map(i => pl[i].c);
+  const vuelos = mons.filter(m => m.userData.flyer).map(m => [m.userData, m.userData.hold]);
+  for (const [u] of vuelos) u.hold = true;
+  try {
+    await festejoMini(st, mons, segundos.map(i => pl[i].c), quiet, title, reward, gain);
+  } finally {
+    for (const [u, anterior] of vuelos) u.hold = anterior;
+  }
+};
+const festejoMini = async (st, mons, plata, quiet, title, reward, gain) => {
+  const TH = T();
   st.s.traverseVisible(o => {
     const u = o.userData;
     if (u.mood && u.pc) u.mood(mons.includes(o) ? 'win' : plata.includes(u.pc) ? 'smile' : 'sad', 3.5);
@@ -2283,7 +2301,9 @@ const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.
     const giros = mons.map(m => {
       const q = new TH.Quaternion();
       m.parent.getWorldQuaternion(q).invert();
-      const eje = lado.clone().applyQuaternion(q);
+      const eje = lado.clone();
+      if (m.userData.flyer) eje.applyAxisAngle(new TH.Vector3(0, 1, 0), -.24);
+      eje.applyQuaternion(q);
       const desde = m.rotation.y;
       return { desde, hasta: angTo(desde, Math.atan2(eje.x, eje.z)), libre: m.userData.noFace };
     });
@@ -2300,7 +2320,7 @@ const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.
   if (!S || S.st !== st) return;
   mons.forEach(m => {
     const u = m.userData;
-    const gesto = u.festejo?.(1) || (quiet ? 'orgullo' : u.pj === 'neko' ? 'triunfoL' : 'triunfoR');
+    const gesto = quiet ? 'orgullo' : u.flyer ? 'fist' : u.festejo?.(1) || (u.pj === 'neko' ? 'triunfoL' : 'triunfoR');
     if (u.has?.(gesto)) act(m, gesto, 1.6);
     else if (!quiet) act(m, 'cheer', 2.4);
   });
@@ -2308,11 +2328,8 @@ const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.
   // Dejar ver el inicio del gesto antes de presentar el nombre.
   await sleep(260);
   if (!S || S.st !== st) return;
-  const n = Math.min(14 * mons.length, (4 + (gain || 6)) * mons.length);
-  const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
-  else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
-      st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * Math.min(120, 1500 / n));
-  await banner(title + reward, ws.length > 1 ? 2860 : 2500);
+  if (!quiet && gain > 0) G.FZ_JUICE?.coin?.laurel?.(st, mons);
+  await banner(title + reward, mons.length > 1 ? 2860 : 2500, 'fz-victoria');
 };
 // Volver durante el barrido y completar el aterrizaje antes del nuevo turno.
 const boardBack = async (winners, skip, panel) => {
