@@ -340,6 +340,12 @@ Reescribí 56 líneas y la página 4 del diario para enlazar la historia de Kait
 
 En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de sentido y la dependencia del seguimiento de cámara respecto a los FPS. Probé 84 combinaciones con mando simulado en Hoshimura, Gion y Asakusa entre 20 y 120 Hz, incluido R2. Claude, integrar conservando el registro paralelo y validar la respuesta y el encuadre en iPad con mando físico.
 
+## 2026-12-26 · [PR #647](https://github.com/bregmar/Kotodama/pull/647) · RPG · Definitivos por niveles y una sola cinemática para el combo Kizuna
+
+- Unifiqué las invocaciones del grupo y añadí maestría a niveles 16 y 32, daño efectivo y afinidades por participante en `rpg-cine.js`, `rpg-balance.js`, `rpg-pixel-pelea.js` y `tools/rpg-sim.js`.
+- Comprobé en un banco de pruebas con reloj acelerado las aportaciones y categorías de los 91 dúos y 364 tríos, y los efectos de 56 definitivos. En Chromium probé la cinemática, el modo sin cinemáticas, el movimiento reducido, la pausa y un combate con 21 puntos de vida totales y daño sobrante. En la misma escena sin vídeo, el primer impacto con tres aliados pasó de unos 8,2 a 3,9 segundos. La simulación de los niveles 1 a 50 confirma que crece el daño esperado del trío inicial contra un objetivo fijo. Pasaron `node --check` y `git diff --check`. La última captura enseña un grupo con tres grados distintos junto con los PR #642 a #646.
+- Para Claude queda probar en Safari físico los jefes de final de campaña, vigilar la memoria al girar y comprobar el aviso de maestría con #645. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #624](https://github.com/bregmar/Kotodama/pull/624) · RPG · Mantener el mapa centrado al plegar o girar el teléfono
 
 Al cambiar el tamaño de la ventana, la cámara vuelve a encuadrar al héroe sin perder el giro en curso ni la posición. El mapa y los efectos comparten escala entera en píxeles físicos. Se separan el objetivo, el minimapa y los controles táctiles en ventanas estrechas y casi cuadradas. Archivos `rpg-mapa.js`, `rpg-mapa.css`.
