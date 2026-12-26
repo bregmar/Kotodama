@@ -221,27 +221,123 @@ const station = (st, sc, ZP, W2) => { const TH = T(), FX2 = G.FZ_FX2, C = X(), x
   const cg = new TH.CylinderGeometry(.34, .34, .1, 32); cg.rotateX(Math.PI / 2); const cm = Mt(0x2a2e34, { metalness: .5, roughness: .3 }), cf = new TH.MeshStandardMaterial({ map: ck, roughness: .3, emissive: 0xffffff, emissiveMap: ck, emissiveIntensity: .2 });
   const clock = new TH.Mesh(cg, [cm, cf, cf]); clock.position.set(4.6, 3.25, ZP + .6); sc.add(clock); };
 
-// Error en segundos equivalentes de marcha libre. Así el Express no exige
-// una pulsación más corta por viajar más deprisa. Los tres tramos son continuos.
-const brakeGuide = (x, speed, decel, help) => {
+// Una sola señal para todas las vías. La posición y los puntos salen de la
+// misma predicción física, tanto en el Express como con lluvia.
+const OPEN = -.5, CLOSE = .74; // entrada desde el verde, salida después del azul
+const brakeGuide = (x, speed, decel, gold) => {
   const miss = x + speed * speed / (2 * decel);
-  const t = miss / Math.max(.01, speed * (1 + help));
+  const t = miss / Math.max(.01, speed);
   const d = Math.abs(t);
-  const offset = d < .2 ? d * 2 : d < .5 ? .4 + (d - .2) * (.8 / .3) : 1.2 + (d - .5) * (1.3 / .3);
+  const offset = d < gold ? .4 * d / gold : d < .5 ? .4 + (d - gold) * .8 / (.5 - gold) : 1.2 + (d - .5) * 1.3 / (CLOSE - .5);
   return { t, x: Math.sign(t) * offset };
 };
 const scores = x => Math.abs(x) < .4 ? 5 : Math.abs(x) < 1.2 ? 3 : Math.abs(x) < 2.5 ? 1 : 0;
 const cab = document.createElement('style');
 cab.textContent = `
-.fz-tag.fz-cab{padding:5px 9px 7px;min-width:86px;background:linear-gradient(#253561,#10172f);border:2px solid var(--c);border-radius:12px;color:#fff;text-align:center;font:800 clamp(12px,1.5vw,17px)/1.15 system-ui;box-shadow:0 3px 0 #090d27,0 5px 11px #050b2138;font-variant-numeric:tabular-nums}
-.fz-cab b{color:#ffdc82}
-.fz-cab .shk-rail{width:clamp(75px,10vw,124px);height:9px;position:relative;display:block;margin:5px auto 0;border-radius:5px;background:linear-gradient(90deg,#56adff 18.75%,#40d99b 18.75% 37.5%,#ffd55b 37.5% 62.5%,#40d99b 62.5% 81.25%,#56adff 81.25%);box-shadow:inset 0 -2px #0002}
-.shk-rail:before{content:'';position:absolute;left:50%;height:100%;width:2px;background:#54310b}
-.shk-rail i{position:absolute;top:50%;left:var(--needle);transform:translate(-50%,-50%);width:5px;height:14px;background:#fff;box-shadow:0 0 0 2px #151d3b;border-radius:3px}
-.shk-now{display:block;background:#ffe077;color:#192143;border-radius:6px;margin:-2px -5px 0;padding:2px 5px;box-shadow:0 0 8px #ffd75888}
-@media(max-width:520px){.fz-tag.fz-cab{min-width:70px;padding:4px 6px 6px}.fz-cab .shk-rail{width:64px}}
+#fzov .fz-tag.fz-cab:not(:empty){padding:0;box-sizing:border-box;width:clamp(25px,4vmin,37px);aspect-ratio:1;border:2px solid white;border-radius:50%;background:radial-gradient(at 40% 20%,white,var(--c) 77%);box-shadow:0 0 0 2px var(--c),0 3px 4px #10214699}
+.fz-cab img{width:100%;height:100%;object-fit:contain}
+.fz-cab:after{content:'';position:absolute;bottom:-8px;left:calc(50% - 6px);border:6px solid transparent;border-top-color:var(--c);border-bottom:none}
+.shk-hud{position:absolute;top:calc(env(safe-area-inset-top) + 16px);left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;width:min(90vw,490px);color:white;text-align:center;font:900 clamp(15px,2.5vmin,22px)/1.1 system-ui;font-variant-numeric:tabular-nums}
+.shk-panel{padding:.42em .75em .68em;background:linear-gradient(155deg,#224581,#122047 75%);border:.14em solid #fff;border-radius:1em;box-shadow:inset 0 -4px #090e303d,0 4px 0 #0b1f40,0 8px 14px #13274744}
+.shk-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.shk-heading small{font-weight:800;font-size:.8em;color:#d5eaff}
+.shk-heading strong{font:inherit;padding:.2em .65em;background:#345997;border-radius:.65em}
+.shk-heading .shk-now{background:linear-gradient(#fff9a1,#ffc23e);color:#412106;box-shadow:0 0 13px #ffdc5a8a}
+.shk-rail{position:relative;margin-top:.68em;display:grid;grid-template-columns:1fr var(--green) var(--gold) var(--green) 1fr;height:1.28em;background:#59bcff;border-radius:.55em;box-shadow:0 0 0 3px #081834}
+.shk-rail b{display:grid;place-items:center;color:#112342;font-size:.84em;border-radius:inherit;background:linear-gradient(#fff6,transparent 48%,#0001)}
+.shk-rail b:first-child{background:#274574;color:#ccedff;border-radius:.55em 0 0 .55em;letter-spacing:.07em}
+.shk-rail b:nth-child(even){background-color:#52e5a7;border-radius:0}
+.shk-rail b:nth-child(3){color:#632900;font-size:1em;background-color:#ffcc3f;box-shadow:0 0 0 2px white,0 0 15px #ffc442;z-index:1;border-radius:.24em}
+.shk-rail i{position:absolute;z-index:2;top:-.2em;bottom:-.2em;width:4px;margin-left:-2px;border-radius:4px;background:white;box-shadow:0 0 0 2px #142041}
+.shk-rail i:before{content:'';position:absolute;width:0;height:0;left:50%;transform:translateX(-50%);top:-.42em;border-style:solid;border-width:.52em .38em 0;border-color:#fff transparent transparent;filter:drop-shadow(0 2px #142041)}
+.shk-results{display:flex;justify-content:center;gap:1.4%;margin-top:.5em}
+.shk-results div{flex:1;min-width:0;border:3px solid var(--c);border-radius:.8em;background:linear-gradient(#283e74,#132045);box-shadow:0 4px #0c1736;padding:.24em .1em .4em}
+.shk-results img{height:1.75em;width:1.75em;object-fit:contain;vertical-align:middle}
+.shk-results b{font-size:1.05em;color:#ffe074;vertical-align:middle}
+.shk-results small{display:block;font-size:.8em;margin-top:.24em}
+.shk-note{display:inline-block;padding:.4em .92em;color:#fff5ca}
+#fzov .fz-pad.tap[data-shk="go"]{box-shadow:0 0 0 6px #fff79c,0 0 22px 10px #ffb430}
+#fzov .fz-pad.tap[data-shk="go"]>b{background:#ffdb52;color:#331b08;text-shadow:none}
+#fzov .fz-pad.tap[data-shk="done"]{opacity:.65}
+#fzov .fz-pad.tap[data-shk="result"]{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+.shk-heading .shk-now,.shk-results div{animation:shk-pop .26s ease-out}
+@keyframes shk-pop{0%{transform:scale(.82)}65%{transform:scale(1.06)}}
+}
+@media(max-width:680px){.shk-hud{top:calc(env(safe-area-inset-top) + 55px)}}
+@media(max-height:520px){.shk-hud{width:min(55vw,375px);top:calc(env(safe-area-inset-top) + 8px);font-size:14px}}
+.shk-hud.shk-shared{left:calc(env(safe-area-inset-left) + 10px);width:min(36vw,390px);transform:none;font-size:clamp(14px,2vmin,18px);top:calc(env(safe-area-inset-top) + 54px)}
+@media(orientation:portrait){.shk-hud.shk-shared{left:50%;transform:translateX(-50%);width:min(90vw,450px);top:calc(env(safe-area-inset-top) + 21vh)}}
+@media(max-height:520px){.shk-hud.shk-shared .shk-heading small{display:none}.shk-hud.shk-shared .shk-heading{justify-content:center}}
 `;
 document.head.appendChild(cab);
+const cabView = (P, players) => {
+  const C = X(), root = document.getElementById('fzov'), box = document.createElement('div');
+  const humans = P.filter(p => !p.cpu);
+  const pads = root.querySelectorAll('.fz-pads:last-child .fz-pad');
+  P.forEach((p, i) => {
+    const c = players[i].c;
+    p.photo = c.pj ? C.pjCut(c.pj) : C.img(c);
+    if (!p.cpu) {
+      p.pad = pads[humans.indexOf(p)];
+      const img = p.pad?.querySelector('img');
+      if (img) img.src = p.photo;
+    }
+  });
+  box.className = 'shk-hud';
+  box.hidden = true;
+  root.appendChild(box);
+  let needle, message;
+  const note = (text, shared = false) => {
+    box.classList.toggle('shk-shared', shared && humans.length > 1);
+    box.innerHTML = '<div class="shk-panel shk-note"></div>';
+    box.firstChild.textContent = text;
+    box.hidden = false;
+  };
+  const begin = (title, x2, gold) => {
+    box.classList.toggle('shk-shared', humans.length > 1);
+    box.innerHTML = '<div class="shk-panel"><div class="shk-heading"><small>' + title + '</small><strong></strong></div>' +
+      '<div class="shk-rail"><b>›››</b>' + [3, 5, 3, 1].map(v => '<b>' + (x2 ? v * 2 : v) + '</b>').join('') + '<i></i></div></div>';
+    box.style.setProperty('--green', (0.5 - gold) * 50 / CLOSE + '%');
+    box.style.setProperty('--gold', gold * 100 / CLOSE + '%');
+    needle = box.querySelector('i');
+    message = box.querySelector('strong');
+    box.hidden = false;
+  };
+  const tick = (t, text, ready) => {
+    if (message.textContent !== text) message.textContent = text;
+    message.classList.toggle('shk-now', ready);
+    needle.style.left = Math.min(100, Math.max(0, 50 + t * 50 / CLOSE)) + '%';
+    humans.forEach(p => {
+      const state = p.target != null ? 'done' : ready ? 'go' : 'wait';
+      if (p.pad && p.pad.dataset.shk !== state) p.pad.dataset.shk = state;
+    });
+  };
+  const result = final => {
+    humans.forEach(p => { if (p.pad) p.pad.dataset.shk = 'result'; });
+    const p = humans[0];
+    const top = Math.max(...P.map(p => p.pts));
+    const tie = final && P.filter(p => p.pts === top).length > 1;
+    note(tie ? 'Desempate · Gana el menor error total' : humans.length !== 1 ? 'Puntos de la ronda' : p.emer ? 'Pulsa al ver ¡FRENA!' : scores(p.x) === 5 ? '¡Parada perfecta!' :
+      p.x < 0 ? '¡Casi! Espera un poco más' : '¡Casi! Pulsa un poco antes');
+    const row = document.createElement('div');
+    row.className = 'shk-results';
+    P.forEach((p, i) => {
+      const card = document.createElement('div'), img = new Image();
+      card.style.setProperty('--c', C.COLS[i]);
+      card.innerHTML = '<b>+' + p.gain + '</b><small>Total ' + p.pts + '</small>';
+      if (tie) {
+        const error = document.createElement('small');
+        error.textContent = p.err.toFixed(2).replace('.', ',') + ' m';
+        card.appendChild(error);
+      }
+      img.alt = players[i].name; img.src = p.photo;
+      card.prepend(img); row.appendChild(card);
+    });
+    box.appendChild(row);
+  };
+  return { begin, tick, result, note, hide: () => { box.hidden = true; }, rm: () => box.remove() };
+};
 MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. Cuando aparezca ¡FRENA!, toca una vez. El tren completa la frenada solo. El centro dorado vale 5 puntos, el verde 3 y el azul 1. Con lluvia, la señal aparece antes. El último tren vale doble.', how: () => 'Toca una vez al ver ¡FRENA! · Apunta al dorado',
   noDress: true,
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc);
@@ -296,140 +392,206 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
       const gd = new TH.Group(); const gm = new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .85, depthWrite: false }); const gb = new TH.Mesh(new TH.PlaneGeometry(.5, 1.7), gm); gb.rotation.x = -Math.PI / 2; gb.position.y = RT + .06; gd.add(gb);
       const gp = new TH.Mesh(new TH.ConeGeometry(.55, 1.1, 14), gm); gp.rotation.z = Math.PI; gp.position.y = 2.3; gd.add(gp); gd.add(mesh(new TH.CylinderGeometry(.07, .07, 1.8, 6), gm, 0, .9, 0)); gd.add(mesh(new TH.SphereGeometry(.4, 12, 8), gm, 0, 3.1, 0)); gd.position.z = z; gd.visible = false; sc.add(gd);
       const mon = await C.makeMon(S0.pl[i].c, .9); mon.position.set(-4.4, 1.78, 0); mon.rotation.y = Math.PI / 2; tr.add(mon); tr.userData.tagY = 2.9;
-      P.push({ tr, mon, z, zn, gd, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), hold: false }); }
+      P.push({ tr, mon, z, zn, gd, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), held: false }); }
     const tg = F.tags(st, P.map(p => p.tr), 'sm fz-cab');
     // cámara que SIEMPRE encuadra a todos los trenes y la meta (x = 0)
     const up = V3(0, 1, 0), dirL = V3(-.62, .6, .9).normalize(), dirP = V3(-1, 1.25, .3).normalize();
-    const fit = (xs) => { const lo = Math.min(...xs), hi = Math.max(...xs), c = V3((lo + hi) / 2, .8, -.5), dir = st.portrait ? dirP : dirL, f = dir.clone().negate(), r = f.clone().cross(up).normalize(), u = r.clone().cross(f), tv = Math.tan(st.cam.fov * Math.PI / 360), ta = tv * st.cam.aspect;
-      const pts = []; xs.forEach(x => [ZP - 1, W2 + 1.4].forEach(z => [0, 3].forEach(y => pts.push(V3(x, y, z))))); if (lo < 1 && hi > -1) pts.push(V3(-2.7, 6.6, W2 + 1.1), V3(2.7, 6.6, W2 + 1.1));
-      const ok = (d) => { const pos = c.clone().addScaledVector(dir, d); return pts.every(p => { const v = p.clone().sub(pos), zv = v.dot(f); return zv > 1 && Math.abs(v.dot(r) / (zv * ta)) < .86 && Math.abs(v.dot(u) / (zv * tv)) < .74; }); };
-      let a = 6, b = 260; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; if (ok(m)) b = m; else a = m; } st.camAt.copy(c); st.camT.copy(c).addScaledVector(dir, b); };
-    let near = 46; const frame = () => { const xs = []; let far = 0; P.forEach(p => { xs.push(p.x + 9, p.x - 11); far = Math.min(far, p.x); }); if (far > -near - 25) {
+    // Proyectar las esquinas una sola vez. Al alejar la cámara solo cambia
+    // la profundidad, así que el margen da la distancia sin búsquedas por fotograma.
+    const c = V3(), v = V3(), f = V3(), right = V3(), vertical = V3();
+    const fit = xs => {
+      const lo = Math.min(...xs), hi = Math.max(...xs), dir = st.portrait ? dirP : dirL;
+      c.set((lo + hi) / 2, .8, -.5);
+      f.copy(dir).negate(); right.crossVectors(f, up).normalize(); vertical.crossVectors(right, f);
+      const tv = Math.tan(st.cam.fov * Math.PI / 360), ta = tv * st.cam.aspect;
+      let distance = 6;
+      const include = (x, y, z) => {
+        v.set(x, y, z).sub(c);
+        const depth = Math.max(1, Math.abs(v.dot(right)) / (.86 * ta), Math.abs(v.dot(vertical)) / (.74 * tv));
+        distance = Math.max(distance, depth - v.dot(f));
+      };
+      for (const x of [lo, hi]) for (const z of [ZP - 1, W2 + 1.4]) {
+        include(x, 0, z); include(x, 3, z);
+      }
+      if (lo < 1 && hi > -1) {
+        include(-2.7, 6.6, W2 + 1.1); include(2.7, 6.6, W2 + 1.1);
+      }
+      st.camAt.copy(c); st.camT.copy(c).addScaledVector(dir, distance);
+    };
+    let near = 46; const frame = (zoom = 0) => { const xs = []; let far = 0; P.forEach(p => { xs.push(p.x + 9 - 5 * zoom, p.x - 11 + 4 * zoom); far = Math.min(far, p.x); }); if (far > -near - 25) {
         const u = Math.min(1, (far + near + 25) / 25), ease = u * u * (3 - 2 * u);
-        xs.push(far + 9 + (-far - 4) * ease);
+        xs.push(far + 9 + (-far - 4) * ease - 2 * zoom);
       }
       fit(xs); }; // lejos: sigue a los trenes; cerca: trenes + meta
     P.forEach(p => { p.x = X0; });
     // presentación: primero la META de cerca, luego el tren lejos
     fit([-6, 6]); st.camP.copy(st.camT); tg.place();
-    let practice = false, braking = false, decel = 15;
-    // Una pulsación breve entre fotogramas también queda registrada. No hay que
-    // mantener el mando mientras el tren recorre los últimos metros.
+    let practice = false, braking = false, decel = 15, gold = .25;
+    const point = p => brakeGuide(p.x, p.v, decel, gold);
     const lockBrake = (p, guide) => {
-      if (p.target != null || guide.t < -.8) return;
-      const late = guide.t > .62;
-      p.target = late ? 3 : Math.max(-2.45, guide.x);
-      p.emer = late;
+      if (p.target != null || guide.t < OPEN) return;
+      p.emer = guide.t >= CLOSE;
+      p.needle = Math.min(CLOSE, guide.t);
+      p.target = p.emer ? Math.max(3, p.x + 1) : guide.x;
       p.autoA = p.v * p.v / (2 * Math.max(.1, p.target - p.x));
-      p.hold = false;
-      if (!late) C.tone(740, 0, .11, 'sine', .045, 530);
+      if (!p.cpu && !p.emer) C.tone(740, 0, .11, 'sine', .045, 530);
     };
-    const display = (p, i, label, needle) => {
-      const gauge = needle != null;
-      if (p.label !== label || !!p.rail !== gauge) {
-        p.label = label;
-        tg.set(i, label + (gauge ? `<span class="shk-rail" id="shk-rail-${i}"><i></i></span>` : ''));
-        p.rail = gauge ? document.getElementById('shk-rail-' + i) : null;
-      }
-      if (p.rail) p.rail.style.setProperty('--needle', Math.max(0, Math.min(100, 50 + needle * 62.5)) + '%');
-    };
-    const off = H5().holdPads(S0.pl, (i, d) => { const p = P[i];
-      if (practice) { if (d) p.trial = true; return; }
+    // La señal abre la entrada. Una pulsación durante la cuenta o mantener
+    // pulsado desde la salida nunca gasta el intento de ese jugador.
+    const off = H5().holdPads(S0.pl, (i, down) => {
+      const p = P[i];
+      if (practice) { if (down) p.trial = true; return; }
       if (!braking || p.stop || p.target != null) return;
-      p.hold = d;
-      if (d) lockBrake(p, brakeGuide(p.x, p.v, decel, p.help)); }, 'FRENA');
-    const intro = () => fit([-7, 7]); st.upd.push(intro); // la cámara se queda mirando la META mientras se explica
-    await C.banner('<b>Deja la punta en la zona dorada</b><small>Un toque en ¡FRENA! · El tren termina de frenar solo</small>', 2800); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(intro));
-    const ROUNDS = [{ t: 'Tren 1 · Aprende a frenar', s: 'Azul 1 · Verde 3 · Dorado 5', v: 30, A: 15 },
-      { t: 'Tren 2 · ¡Lluvia!', s: 'La señal llega antes. Toca en ¡FRENA!', v: 30, A: 10.5, rain: true },
-      { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true }];
-    const pop = (p, txt, c) => H5().pop(st, V3(p.x, 3.2, p.z), txt, c);
-    for (let r = 0; r < 3; r++) { const R = ROUNDS[r], v0 = R.v + rnd(-2, 2), A = R.A, CO = .8; // CO: roce al rodar sin frenar
-      decel = A;
-      const sd = v0 * v0 / (2 * A); near = Math.max(40, sd + 18); const TL = (-X0 - sd) / v0 + v0 / A + 2.4; // tiempo justo + margen
-      P.forEach((p, i) => { Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, hold: false, brk: false, target: null, autoA: 0, rail: null, label: '', help: p.help || 0 });
-        const e = rnd(-1, 1) * G.FZ_K(p.cpu, 'b', R.rain ? 2.2 : 1.5); p.cpuAim = e; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, `${p.pts} pts`); });
-      rain.visible = !!R.rain; if (R.rain) rainAt(-40);
-      // Prueba de frenado sin puntos. Los dos topes salen de la misma velocidad del tren.
-      if (R.rain) {
-        const dry = v0 * v0 / (2 * ROUNDS[0].A);
-        P.forEach(p => { p.trial = false; p.x = -sd; p.tr.position.x = p.x; });
-        frame(); st.camP.copy(st.camT); tg.place();
-        await C.banner('Prueba sin puntos<small>Pulsa FRENA para comparar suelo seco y lluvia</small>', 1600);
-        practice = true;
-        await F.runLoop(st, (t, dt) => {
-          rainStep(dt, st.camAt.x);
-          P.forEach((p, i) => {
-            if (p.cpu || t >= 1.4) p.trial = true;
-            p.gd.visible = p.trial; p.gd.position.x = p.x + dry;
-            if (!p.preview && p.trial) {
-              p.preview = true;
-              tg.set(i, `Seco <b>${Math.round(dry)} m</b> · Lluvia <b>${Math.round(sd)} m</b>`);
-            }
-          });
-          tg.place(); return t >= 3;
-        });
-        practice = false;
-        P.forEach((p, i) => { p.x = X0; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, p.pts + ' pts'); });
-      }
-      frame(); st.camP.copy(st.camT); tg.place(); await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);
-      await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); // ritmo: 3-2-1 completo solo en el primer tren
-      braking = st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
-      let warned = false;
-      await F.runLoop(st, (t, dt) => {
-        let approach = 0;
+      p.held = down;
+      if (down) lockBrake(p, point(p));
+    }, 'FRENA');
+    const hud = cabView(P, S0.pl);
+    try {
+      const intro = () => fit([-7, 7]);
+      st.upd.push(intro);
+      try { await C.banner('<b>Deja la punta en la zona dorada</b><small>Un toque en ¡FRENA! · El tren termina de frenar solo</small>', 2800); }
+      finally { const i = st.upd.indexOf(intro); if (i >= 0) st.upd.splice(i, 1); }
+      const ROUNDS = [{ t: 'Tren 1 · Aprende a frenar', s: 'Azul 1 · Verde 3 · Dorado 5', v: 30, A: 15, label: '1/3 · Sakura' },
+        { t: 'Tren 2 · ¡Lluvia!', s: 'La señal llega antes. Toca en ¡FRENA!', v: 30, A: 10.5, rain: true, label: '2/3 · Lluvia' },
+        { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true, label: '3/3 · Doble' }];
+      const humans = P.filter(p => !p.cpu);
+      for (const [r, R] of ROUNDS.entries()) {
+        const v0 = R.v + rnd(-2, 2), A = R.A, CO = .8;
+        decel = A;
+        // Una franja más amplia al aprender o si costó la anterior. En
+        // multijugador todos ven la misma aguja y tienen el mismo margen.
+        gold = !r || humans.some(p => p.gain <= 1) ? .3 : .25;
+        const sd = v0 * v0 / (2 * A); near = Math.max(40, sd + 18);
+        const limit = (-X0 - sd) / v0 + v0 / A + 5.4;
         P.forEach((p, i) => {
-          if (p.stop) return;
-          const bot = p.cpu || G._shkAuto, guide = brakeGuide(p.x, p.v, A, p.help);
-          if (bot) {
-            const lag = p.cpu === 1 ? .25 : 0;
-            if (p.x + p.v * p.v / (2 * A) + lag >= p.cpuAim) p.hold = true;
-          } else if (p.target == null) {
-            if (guide.t > .62 || p.hold) lockBrake(p, guide);
-            if (!warned && guide.t >= -.5) {
-              warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
-            }
-          }
-          const brk = bot ? p.hold : p.target != null;
-          const dec = brk ? (bot ? A : p.autoA) : CO;
-          const travel = Math.min(dt, p.v / dec);
-          p.x += (p.v - dec * travel * .5) * travel; p.v = Math.max(0, p.v - dec * dt); p.brk = brk;
-          if (p.v <= 0 || p.x > 30 || t >= TL + 3) { p.stop = true; p.v = 0; p.brk = false; }
-          p.tr.position.x = p.x;
-          const aim = brakeGuide(p.x, p.v, A, p.help);
-          const target = bot ? p.x + p.v * p.v / (2 * A) : p.target ?? aim.x;
-          p.gd.visible = !p.stop && p.x > -near;
-          p.gd.position.x = Math.max(p.x, Math.min(8, target));
-          p.zn.arrows.forEach((m, k) => {
-            m.opacity = .58 + .4 * Math.cos(t * 6 + k * 1.45);
-            m.color.setHex(brk ? 0xffdc5b : 0xffffff);
-          });
-          if (!brk) approach = Math.max(approach, Math.min(1, Math.max(0, 1.5 + aim.t)));
-          if (brk && p.v > 1.5) { p.sp -= dt; if (p.sp <= 0) { p.sp = .07; st.burst(V3(p.x - 1.8, RT, p.z + (Math.random() < .5 ? -.55 : .55)), ['#ffd27a', '#ff9a3a', '#fff'], 3, { spd: 2.2, size: .18, life: 300 }); }
-            p.scr -= dt; if (p.scr <= 0 && !p.cpu) { p.scr = .22; C.tone(1300 + Math.random() * 300, 0, .2, 'square', .006, 1100); } }
-          if (p.stop) display(p, i, scores(p.x) ? '<b>En zona</b>' : 'En el andén');
-          else if (brk) display(p, i, p.emer ? 'Freno seguro' : 'Frenando', bot || p.emer ? null : p.needle);
-          else if (bot) display(p, i, Math.round(Math.max(0, -p.x)) + ' m');
-          else {
-            p.needle = aim.t;
-            if (aim.t < -1.6) display(p, i, Math.round(-p.x) + ' m');
-            else display(p, i, aim.t < -.5 ? 'Prepara' : '<span class="shk-now">¡FRENA!</span>', aim.t);
-          }
+          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, held: false, target: null, needle: null });
+          // Error de reacción en segundos, no en metros. La CPU utiliza
+          // exactamente el freno, los puntos y el límite de los jugadores.
+          const e = G.FZ_K(p.cpu, 'b', R.rain ? .65 : .58);
+          p.cpuAim = rnd(-Math.min(-OPEN, e), e);
+          p.tr.position.x = X0; p.gd.visible = false;
+          if (p.pad) p.pad.dataset.shk = 'wait';
+          tg.set(i, '');
         });
-        curtain.material.opacity = .16 + .24 * approach;
-        if (R.rain) rainStep(dt, st.camAt.x);
-        frame(); st.camP.lerp(st.camT, 1 - Math.exp(-dt * 6)); tg.place(); return P.every(p => p.stop); });
-      braking = st._fzGo = false; curtain.material.opacity = .22; P.forEach(p => { p.gd.visible = false; p.hold = false; }); await sleep(450);
-      let anyP = false;
-      for (const [i, p] of P.entries()) { const d = p.x, ad = Math.abs(d); let s = scores(d);
-        // Ayuda individual en el siguiente tren si el anterior quedó lejos del centro.
-        if (!p.cpu) p.help = s <= 1 ? .25 : 0;
-        if (R.x2) s *= 2; p.pts += s; p.err += ad; if (G._shkAuto) console.log('SHK', r, i, d.toFixed(2), s, p.emer ? 'EMER' : '');
-        const txt = ad < .4 ? '¡PERFECTO!' : ad < 1.2 ? '¡Bien!' : ad < 2.5 ? 'Cerca' : p.emer ? 'Toca antes' : d > 0 ? 'Un poco antes' : 'Un poco después';
-        pop(p, `${txt} +${s}`, ad < .4 ? '#ffd23a' : ad < 1.2 ? '#7cf29a' : ad < 2.5 ? '#9fd0ff' : '#ff8a8a'); tg.set(i, `<b>${p.pts} pts</b> · ${ad.toFixed(2)} m`);
-        if (ad < .4) { anyP = true; C.sfx.coin(3); act(p.mon, 'cheer', 1.4); st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', X().COLS[i]], 26, { spd: 3.5 }); p.zn.gold.material.color.set(0xffffff); setTimeout(() => p.zn.gold.material.color.set(0xffd23a), 400); }
-        else if (ad < 1.2) { C.sfx.coin(1); act(p.mon, 'cheer', 1); } }
-      if (anyP) hop(); tg.place(); await sleep(2000); }
-    rain.visible = false; off(); const order = F.rankBy(n, i => P[i].pts * 100 - P[i].err); await sleep(200);
-    const C2 = X(); F.celebrar(st, P, order, 'dance', 3, p => p.tr); C2.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+        rain.visible = !!R.rain;
+        if (R.rain) {
+          rainAt(-40);
+          const dry = v0 * v0 / (2 * ROUNDS[0].A);
+          P.forEach(p => { p.trial = false; p.x = -sd; p.tr.position.x = p.x; });
+          frame(); st.camP.copy(st.camT);
+          await C.banner('Prueba sin puntos<small>Pulsa FRENA para comparar suelo seco y lluvia</small>', 1600);
+          practice = true;
+          let shown = false;
+          await F.runLoop(st, (t, dt) => {
+            rainStep(dt, st.camAt.x);
+            if (!shown && (t >= 1.4 || humans.some(p => p.trial))) {
+              shown = true;
+              hud.note('Seco ' + Math.round(dry) + ' m · Lluvia ' + Math.round(sd) + ' m', true);
+            }
+            P.forEach(p => { p.gd.visible = shown; p.gd.position.x = p.x + dry; });
+            return t >= 3;
+          });
+          hud.hide();
+          practice = false;
+          P.forEach(p => { p.x = X0; p.tr.position.x = X0; p.gd.visible = false; });
+        }
+        frame(); st.camP.copy(st.camT);
+        await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);
+        await (r && G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown());
+        P.forEach((p, i) => {
+          const photo = new Image(); photo.src = p.photo; photo.alt = '';
+          tg.set(i, photo.outerHTML);
+        });
+        hud.begin(R.label, R.x2, gold);
+        braking = st._fzGo = true;
+        C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05);
+        let warned = false, finish = 0;
+        await F.runLoop(st, (t, dt) => {
+          let approach = 0;
+          P.forEach((p, i) => {
+            if (p.stop) return;
+            const brk = p.target != null, dec = brk ? p.autoA : CO;
+            const travel = Math.min(dt, p.v / dec);
+            p.x += (p.v - dec * travel * .5) * travel;
+            p.v = Math.max(0, p.v - dec * dt);
+            if (p.v <= 0 || p.x > 30 || t >= limit) {
+              p.stop = true; p.v = 0;
+              if (p.target != null) p.x = p.target;
+            }
+            p.tr.position.x = p.x;
+            if (!brk) {
+              const guide = point(p);
+              p.needle = guide.t;
+              if (guide.t >= CLOSE || ((p.cpu || G._shkAuto) && guide.t >= p.cpuAim)) lockBrake(p, guide);
+              p.gd.position.x = Math.max(p.x, Math.min(8, p.target ?? guide.x));
+              approach = Math.max(approach, Math.min(1, Math.max(0, 1.5 + guide.t)));
+            } else p.gd.position.x = p.target;
+            p.gd.visible = !p.stop && p.x > -near && p.v > 4;
+            p.zn.arrows.forEach((m, k) => {
+              m.opacity = .58 + .4 * Math.cos(t * 6 + k * 1.45);
+              m.color.setHex(brk ? 0xffdc5b : 0xffffff);
+            });
+            if (brk && p.v > 1.5) {
+              p.sp -= dt;
+              if (p.sp <= 0) {
+                p.sp = .08;
+                st.burst(V3(p.x - 1.8, RT, p.z + (Math.random() < .5 ? -.55 : .55)), ['#ffd27a', '#ff9a3a', '#fff'], 3, { spd: 2.2, size: .18, life: 300 });
+              }
+              p.scr -= dt;
+              if (p.scr <= 0 && !p.cpu) { p.scr = .22; C.tone(850 + p.v * 12, 0, .18, 'triangle', .012, 520); }
+            }
+          });
+          const drivers = humans.length ? humans : P;
+          const active = drivers.find(p => p.target == null);
+          const dial = active || drivers[0], ready = !!active && dial.needle >= OPEN;
+          if (ready && !warned) {
+            warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
+          }
+          const text = !active ? (dial.emer ? 'Freno seguro' : 'Frenando') :
+            dial.held && humans.length === 1 ? (ready ? 'Vuelve a pulsar' : 'Suelta') : ready ? '¡FRENA!' : dial.needle < -1.4 ? 'Espera' : 'Prepara';
+          hud.tick(dial.needle, text, ready);
+          curtain.material.opacity = .16 + .24 * approach;
+          if (R.rain) rainStep(dt, st.camAt.x);
+          if (P.every(p => p.target != null)) finish = Math.min(1, finish + dt * .7);
+          frame(sm(finish)); st.camP.lerp(st.camT, 1 - Math.exp(-dt * 6)); tg.place();
+          return P.every(p => p.stop);
+        });
+        braking = st._fzGo = false;
+        curtain.material.opacity = .22;
+        await sleep(300);
+        let best = 0;
+        for (const [i, p] of P.entries()) {
+          const s = scores(p.x);
+          best = Math.max(best, s);
+          p.gain = R.x2 ? s * 2 : s; p.pts += p.gain; p.err += Math.abs(p.x);
+          if (G._shkAuto) console.log('SHK', r, i, p.x.toFixed(2), p.gain, p.emer ? 'EMER' : '');
+          if (s === 5) {
+            act(p.mon, 'cheer', 1.4);
+            st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', C.COLS[i]], 26, { spd: 3.5 });
+            p.zn.gold.material.color.set(0xffffff);
+          } else if (s === 3) act(p.mon, 'cheer', 1);
+        }
+        if (best === 5) hop();
+        if (best >= 3) C.sfx.coin(best === 5 ? 3 : 1);
+        hud.result(R.x2);
+        await F.runLoop(st, (t, dt) => {
+          if (R.rain) rainStep(dt, st.camAt.x);
+          const k = sm(Math.min(1, t / .55));
+          P.forEach(p => { if (scores(p.x) === 5) p.zn.gold.material.color.setRGB(1, 1 - .36 * k, 1 - .96 * k); });
+          frame(1); tg.place();
+          return t >= 2.1;
+        });
+        if (!R.x2) hud.hide();
+      }
+      rain.visible = false;
+      // El desempate se decide con los mismos centímetros que muestra el panel.
+      const order = F.rankBy(n, i => P[i].pts * 100 - Math.round(P[i].err * 100) / 100);
+      F.celebrar(st, P, order, 'dance', 3, p => p.tr);
+      C.sfx.fan(); await sleep(1600);
+      return order;
+    } finally {
+      st._fzGo = false; off(); hud.rm(); tg.rm();
+    }
+  }
+};
 })();
