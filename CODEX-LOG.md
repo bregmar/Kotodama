@@ -299,6 +299,16 @@ Añadí reintento de vídeo con mando, foco visible, lectura del texto con palan
 ## 2026-12-20 · [PR #345](https://github.com/bregmar/Kotodama/pull/345) · Fiesta · Nieve de Zōjō-ji y luz en los jardines
 
 En fiesta-lindo.js y fiesta-paisaje.js ajusté el color de la nieve, las sombras junto a casillas y la iluminación del follaje sin añadir geometría. Verifiqué sintaxis y comparé Zōjō-ji, Kasuga y Sensō-ji en Chromium en tres tamaños. Para Claude, integrar sobre v405 conservando las entradas paralelas. Queda comprobar contraste y rendimiento en Safari de iPad durante una partida.
+## 2026-12-26 · [PR #635](https://github.com/bregmar/Kotodama/pull/635) · Fiesta · Primer plano de victoria sin perder la cabeza de Hakuryū
+
+- Corrijo la toma final compartida por los minijuegos. El dragón entra en vuelo frontal, posa, deja espacio para los bigotes y recupera su vuelo al salir. Ajusto distancia y altura de la cámara para cada silueta.
+- Las fichas de premio suben en dos arcos tras el ganador. Reutilizo materiales y geometría, con un máximo de 16 monedas entre todos los ganadores. La placa baja del premio queda separada del gesto y en movimiento reducido se omiten los arcos.
+- Mantengo puntajes, empates, duración, economía y reglas de los minijuegos. Archivos `fiesta.js`, `fiesta-dado.js`, `fiesta-cuadros.css`.
+
+Seis escenas con Chromium, WebGL y modelos 3D de Fiesta en Kendama y Nagashi Sōmen. Forcé el ganador o el empate al final del juego para repetir la misma toma, en 1180×820, 820×1180, 844×390 y 390×844. Cierres sin controles sobrantes ni errores de consola.
+
+Para Claude, probar en iPad físico con mandos, especialmente un empate de varios jugadores y el paso al tablero.
+
 ## 2026-12-20 · [PR #339](https://github.com/bregmar/Kotodama/pull/339) · Fiesta · Suavizar las uniones de las manos y los brazos durante el juego
 
 Suavicé los pesos de las muñecas y ajusté la amplitud por personaje y gesto en fiesta.js. Evalué 360 combinaciones de animación y personaje. Para Claude, integrar después de #337 y revisar en Safari de iPad el contacto de las mangas del Monje, los gestos de las banderas y el rendimiento del tablero durante una partida completa.
