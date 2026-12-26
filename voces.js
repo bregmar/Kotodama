@@ -18,7 +18,7 @@
   const NV = { objeto: 2, goshuin: 2 }; // tomas por momento (las demás, 3)
   const PRI = { entrada: 5, botin: 5, vacio: 5, premio: 5, hup: 2, elige: 6, gana: 5, goshuin: 5, objeto: 4, pierde: 4, turno: 3, festeja: 3, auch: 3, enojo: 2, wow: 2, feliz: 1 };
   // cada cuánto puede repetir el mismo momento un personaje (s): los pequeños no cansan
-  const CD = { feliz: 3, auch: 1.6, enojo: 2.2, wow: 2.2, festeja: 2, pierde: 1.8, turno: 4 };
+  const CD = { hup: .45, feliz: 3, auch: 1.6, enojo: 2.2, wow: 2.2, festeja: 2, pierde: 1.8, turno: 4 };
   const MOOD = { win: 'gana', happy: 'feliz', sad: 'pierde', cry: 'pierde', angry: 'enojo', hurt: 'auch', shock: 'auch', dizzy: 'auch', wow: 'wow' };
   const ACT = { cheer: 'festeja', banzai: 'festeja', dance: 'festeja', fist: 'festeja', fall: 'auch' };
   const off = () => { try { return localStorage.kVoces === '0'; } catch (e) { return false; } };
@@ -29,7 +29,7 @@
   const maxBytes = 24 * 1024 * 1024, bytes = b => b.length * b.numberOfChannels * 4;
   let total = 0;
   const get = id => {
-    if (off()) return Promise.resolve(null);
+    if (id === 'arena' ? !K.announcerOn() : off()) return Promise.resolve(null);
     if (buf.has(id)) {
       const b = buf.get(id); buf.delete(id); buf.set(id, b);
       return Promise.resolve(b);
@@ -37,10 +37,11 @@
     if (load.has(id)) return load.get(id);
     const a = ac();
     if (!a) return Promise.resolve(null);
-    const request = fetch(DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3').then(r => {
+    const url = id === 'arena' ? 'snd/arena-juez-v1.mp3' : DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3';
+    const request = fetch(url).then(r => {
       if (!r.ok) throw new Error('Voz ausente');
       return r.arrayBuffer();
-    }).then(data => new Promise((ok, no) => a.decodeAudioData(data, ok, no))).then(b => {
+    }).then(data => new Promise((ok, no) => a.decodeAudioData(data, ok, no)?.catch(no))).then(b => {
       total += bytes(b); buf.set(id, b);
       while (total > maxBytes && buf.size) {
         const oldest = buf.keys().next().value;
@@ -51,6 +52,75 @@
     load.set(id, request);
     return request;
   };
+  // Locuciones originales de Arena. Cada corte es [inicio, duración] en ms.
+  // Una descarga al entrar, dentro del mismo límite de memoria que Fiesta.
+  const juez = {
+    'Kotodama Arena! Ready... go!': [[0, 2985]],
+    'Super effective!': [[3105, 1403], [35286, 1401]],
+    'Critical hit!': [[4628, 1208], [33936, 1231]],
+    'Maximum damage!': [[5956, 1395]],
+    'Triple combo!': [[7471, 1273], [38177, 1338]],
+    'So close!': [[8864, 1276], [36808, 1249]],
+    'Knockout!': [[10260, 1089]],
+    'Final strike ready!': [[11469, 1321]],
+    'Kotodama finish!': [[12910, 1667]],
+    'Victory!': [[14696, 1242]],
+    'Perfect victory!': [[16059, 1453]],
+    'Good fight! Train and come back!': [[17632, 2422]],
+    'New creature unlocked!': [[20174, 1630]],
+    'Villain defeated!': [[21924, 1377]],
+    'Your partner is ready!': [[23421, 1528]],
+    'New creature discovered!': [[25069, 1580]],
+    'Level up!': [[26769, 916]],
+    'Legendary form!': [[27805, 1361]],
+    'Evolution complete!': [[29286, 1685]],
+    'Final strike!': [[31091, 1254]],
+    'Ultimate power!': [[32465, 1351]],
+  };
+  const siguiente = new Map();
+  let narrando = null;
+  const arena = async (text, vigente) => {
+    const cortes = juez[text];
+    if (!Array.isArray(cortes)) return false;
+    try {
+      const b = await get('arena');
+      if (!vigente()) return true;
+      const a = ac();
+      if (!a || !b || a.state !== 'running') return false;
+      const t = a.currentTime;
+      let start = t;
+      if (narrando && narrando.end > t) {
+        const { src, start: previsto, end } = narrando;
+        // Respetar la última sílaba, en especial entre el KO y la victoria.
+        // No encadenar una cola de avisos cuando llegan varios a la vez.
+        if (previsto > t) { src.stop(); start = previsto; }
+        else if (end - t <= .62) start = end + .055;
+        else {
+          narrando.gain.cancelScheduledValues(t);
+          narrando.gain.setTargetAtTime(0, t, .008);
+          src.stop(t + .04);
+          start += .04;
+        }
+      }
+      const i = siguiente.get(text) || 0, [offset, dur] = cortes[i];
+      const src = a.createBufferSource(), g = a.createGain();
+      src.buffer = b; src.connect(g).connect(a.destination);
+      const end = start + dur / 1000;
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(.84, start + .008);
+      g.gain.setValueAtTime(.84, end - .025);
+      g.gain.linearRampToValueAtTime(0, end);
+      src.onended = () => {
+        src.disconnect(); g.disconnect();
+        if (narrando?.src === src) { narrando = null; K.MUS?.frase?.(); }
+      };
+      src.start(start, offset / 1000, dur / 1000);
+      narrando = { src, start, end, gain: g.gain };
+      siguiente.set(text, (i + 1) % cortes.length);
+      K.MUS?.frase?.();
+      return true;
+    } catch (e) { return false; }
+  };
   // El zorro del santuario tiene una voz más saltarina y traviesa que la
   // Kitsune jugable. Seleccionar las sílabas de nuestras propias tomas en
   // los dos idiomas. El primer saludo termina en el silencio tras «kon kon».
@@ -60,14 +130,18 @@
     vacio: ['festeja3', 'wow1'],
     premio: ['festeja1', 'objeto2']
   };
-  // La sílaba de esfuerzo al saltar se elige por personaje, sin interrumpir
-  // sus frases. La de Kappa es «kuá», la de Tengu «ka» y la de Zumian «hup».
+  // Al golpear un dado: llamada propia, esfuerzo y sorpresa. Evitar «auch»
+  // y frases de derrota al saltar. Las tomas son las mismas en ambos idiomas.
   const salto = {
-    kitsune: 'auch3', komaa: 'feliz1', komaun: 'auch1', kappa: 'feliz1',
-    tengu: 'feliz3', raijin: 'feliz3', neko: 'auch1', ryu: 'feliz2',
-    inoshishi: 'auch1', zumian: 'auch3', samurai: 'feliz3', geisha: 'auch1',
-    grulla: 'auch3', fenix: 'feliz1', kodama: 'auch3', buda: 'auch1',
-    monje: 'auch1', hakuryu: 'feliz2'
+    kitsune: ['auch3','wow1','festeja1'], komaa: ['feliz1','auch2','feliz3'],
+    komaun: ['feliz1','auch1','auch2'], kappa: ['feliz1','auch1','wow1'],
+    tengu: ['feliz3','feliz1','auch3'], raijin: ['feliz1','feliz3','wow3'],
+    neko: ['feliz1','auch1','wow2'], ryu: ['feliz2','auch3','wow1'],
+    inoshishi: ['feliz3','auch1','auch3'], zumian: ['auch3','wow3','auch1'],
+    samurai: ['feliz1','feliz3','auch3'], geisha: ['auch1','auch3','feliz1'],
+    grulla: ['auch3','feliz2','feliz3'], fenix: ['feliz1','auch1','feliz3'],
+    kodama: ['wow3','auch3','auch1'], buda: ['auch1','wow1','feliz1'],
+    monje: ['feliz3','auch1','wow2'], hakuryu: ['feliz2','auch3','wow1']
   };
   // Repartir todas las tomas por personaje, momento e idioma. Una frase que
   // se descarta por prioridad o falta de red no consume su turno.
@@ -77,14 +151,17 @@
     let bag = takes.get(key);
     if (!bag) { bag = { left: [], last: 0 }; takes.set(key, bag); }
     if (!bag.left.length) {
-      const n = k === 'zorro' ? zorro[e].length : e === 'hup' ? 1 : NV[e] || 3;
+      const n = k === 'zorro' ? zorro[e].length : e === 'hup' ? salto[k].length : NV[e] || 3;
       for (let i = 1; i <= n; i++) bag.left.push(i);
     }
-    const choices = bag.left.filter(i => i !== bag.last);
+    const ruta = i => k === 'zorro' ? lang() + '/kitsune/' + zorro[e][i - 1] :
+      e === 'hup' ? lang() + '/' + k + '/' + salto[k][i - 1] : key + i;
+    // Una sílaba prestada para el salto no se repite justo al ver el resultado.
+    const libres = bag.left.filter(i => i !== bag.last);
+    const distintas = libres.filter(i => ruta(i) !== last[k]?.id);
+    const choices = distintas.length ? distintas : libres;
     const take = choices.length ? choices[Math.floor(Math.random() * choices.length)] : bag.left[0];
-    const id = k === 'zorro' ? lang() + '/kitsune/' + zorro[e][take - 1] :
-      e === 'hup' ? lang() + '/' + k + '/' + salto[k] : key + take;
-    return { id, bag, take };
+    return { id: ruta(take), bag, take };
   };
   // [velocidad base, amplitud melódica]. Las voces graves conservan su
   // registro. Las más juguetonas dan un pequeño impulso a la vocal tónica.
@@ -131,7 +208,7 @@
   let live = [];
   // El inicio y el final de una frase se mezclan en el reloj de render.
   // La corrección de latencia de salida solo corresponde a la imagen.
-  const hablando = () => live.some(v => {
+  const hablando = () => !!narrando || live.some(v => {
     const a = v.src.context;
     return a.state === 'running' && v.start <= a.currentTime + .08 && a.currentTime < v.end;
   });
@@ -154,6 +231,14 @@
         peak = Math.max(peak, levels[j]);
       }
     }
+    // Quitar solo el silencio de los extremos. La pausa interior de una
+    // risa y las consonantes suaves deben seguir allí.
+    let lo = 0, hi = levels.length - 1;
+    while (lo < hi && levels[lo] < peak * .02) lo++;
+    while (hi > lo && levels[hi] < peak * .02) hi--;
+    const hz = b.sampleRate / step;
+    const inicio = lo === hi ? 0 : Math.max(0, (lo - 2) / hz);
+    const fin = lo === hi ? b.duration : Math.min(b.duration, (hi + 5) / hz);
     let energy = 0, active = 0;
     for (let j = 0; j < levels.length; j++) {
       if (levels[j] > peak * .05) { energy += levels[j] ** 2; active++; }
@@ -164,7 +249,7 @@
     // tomas fuertes sin amplificar el ruido ni comprimir el fraseo.
     const rms = active ? Math.sqrt(energy / active) : 0;
     const trim = rms > .145 ? Math.max(.75, .145 / rms) : 1;
-    const env = { levels, hz: b.sampleRate / step, trim };
+    const env = { levels, hz, trim, inicio, fin };
     envelopes.set(b, env);
     return env;
   };
@@ -199,7 +284,7 @@
       const elapsed = heard - v.start;
       if (elapsed < 0) continue;
       const { levels, hz } = v.env;
-      const pos = avance(v, elapsed) * hz;
+      const pos = (v.offset + avance(v, elapsed)) * hz;
       const i = Math.floor(pos);
       if (i + 1 < levels.length) return levels[i] + (levels[i + 1] - levels[i]) * (pos - i);
     }
@@ -207,11 +292,11 @@
   };
   const ATTACK = .008, RELEASE = .024;
   let selection = 0, quietUntil = 0, reservadoHasta = 0;
-  const fade = ({ src, gain, start, level, undo }) => {
+  const fade = ({ src, gain, start, end, level, undo }) => {
     const t = src.context.currentTime;
     if (t <= start) { src.stop(); undo(); return; }
     // Safari también admite la rampa básica sin cancelAndHoldAtTime.
-    const current = level * Math.min(1, (t - start) / ATTACK);
+    const current = level * Math.min(1, (t - start) / ATTACK, Math.max(0, end - t) / RELEASE);
     gain.cancelScheduledValues(t);
     gain.setValueAtTime(current, t);
     gain.linearRampToValueAtTime(0, t + RELEASE);
@@ -247,11 +332,12 @@
     const src = a.createBufferSource(), g = a.createGain();
     src.buffer = b;
     const saludo = k === 'zorro' && e === 'entrada' && take === 1;
-    const len = saludo ? Math.min(.68, b.duration) : b.duration;
+    const env = envelope(b), offset = env.inicio;
+    const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
+    if (len <= ATTACK + RELEASE) return;
     const inflexion = entonar(src, start, len, k, e, o.rate);
     const { end } = inflexion;
     src.connect(g).connect(a.destination);
-    const env = envelope(b);
     const level = (o.vol ?? .95) * env.trim;
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
@@ -259,16 +345,14 @@
       live = live.filter(v => v.src !== src);
       K.MUS?.frase?.();
     };
-    if (saludo) {
-      g.gain.setValueAtTime(level, end - RELEASE);
-      g.gain.linearRampToValueAtTime(0, end);
-    }
-    src.start(start);
-    if (saludo) src.stop(end);
+    g.gain.setValueAtTime(level, end - RELEASE);
+    g.gain.linearRampToValueAtTime(0, end);
+    src.start(start, offset);
+    src.stop(end);
     const heard = audible(a);
     if (o.cut) labios = [];
     labios = labios.filter(v => v.a === a && v.end > heard).slice(-2);
-    labios.push({ k, a, start, env, ...inflexion });
+    labios.push({ k, a, start, env, offset, ...inflexion });
     const previous = bag.last;
     const undo = () => {
       if (bag.last !== take) return;
@@ -282,7 +366,7 @@
     bag.left = bag.left.filter(i => i !== take);
     bag.last = take;
     last[k + e] = t;
-    last[k] = { e, t };
+    last[k] = { e, t, id };
   };
   const resetPending = () => {
     selection++;
@@ -302,7 +386,7 @@
     if (t < reservadoHasta || off() || !PRI[e]) return;
     if (k === 'zorro' ? !zorro[e] : !PJS.includes(k) || zorro[e]) return;
     if (last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
-    const lk = last[k]; if (lk && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
+    const lk = last[k]; if (lk && lk.e !== 'hup' && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
     // lo pequeño espera un instante: si en el mismo momento llega algo más importante (ganar, objeto…), gana eso
     const p = pend[k]; if (p) { if (PRI[p.e] >= PRI[e] && !o.cut) return; clearTimeout(p.id); }
     // Una descarga anterior no debe volver a hablar tras cambiar la selección.
@@ -311,7 +395,7 @@
     const d = PRI[e] >= 4 || e === 'hup' ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token, t); }, d) }; };
   const onScene = (g) => { if (!g) return true; if (g.userData?.fox3d) return false; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
   K.VOZ = {
-    PJS, EV, say, lang, mouth, hablando, reserva,
+    PJS, EV, say, lang, mouth, hablando, reserva, off, arena, preArena: () => get('arena'),
     preZorro: () => {
       if (off()) return;
       for (const t of Object.values(zorro).flat()) get(lang() + '/kitsune/' + t);
@@ -337,7 +421,10 @@
     act: (k, n, g) => { const e = ACT[n]; if (e && onScene(g)) say(k, e); },
     pl: (p, e, o) => { const k = p && p.c && p.c.pj; if (k) say(k, e, o); },
     // precarga: primero lo que suena enseguida (elegir, turno, ganar/perder), luego lo demás
-    pre: (k) => { if (off() || !PJS.includes(k)) return; const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
+    pre: (k) => {
+      if (off() || !PJS.includes(k)) return;
+      salto[k].forEach(t => get(lang() + '/' + k + '/' + t));
+      const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
       ord.forEach((e, j) => setTimeout(() => { for (let v = 1; v <= (NV[e] || 3); v++) get(lang() + '/' + k + '/' + e + v); }, j * 120)); },
   };
 })();
