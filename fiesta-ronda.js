@@ -13,9 +13,38 @@ const kan = (n) => n <= 0 ? '〇' : n < 10 ? KN[n] : (n >= 20 ? KN[Math.floor(n 
 
 // ---------- voz: un mp3 corto por ronda, decodificado con WebAudio (en iOS suena sin clave de Azure) ----------
 const buf = {}, load = {};
-const get = (k) => { const a = ac(); if (!a) return null; if (buf[k] || load[k]) return load[k];
-  load[k] = fetch(`snd/ronda-anunciador/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { buf[k] = b; }).catch(() => { load[k] = null; }); return load[k]; };
-const play = (k, vol = 1) => { try { const a = ac(); if (!a || !buf[k]) return 0; const s = a.createBufferSource(), g = a.createGain(); g.gain.value = vol; s.buffer = buf[k]; s.connect(g).connect(a.destination); s.start(); return buf[k].duration; } catch (e) { return 0; } };
+const get = (k) => { if (K.VOZ?.off?.()) return null; const a = ac(); if (!a) return null; if (buf[k] || load[k]) return load[k];
+  load[k] = fetch(`snd/ronda-anunciador/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)?.catch(no))).then(b => { buf[k] = b; }).catch(() => { load[k] = null; }); return load[k]; };
+// Al saltarse el cartel, la locución no debe tapar el turno siguiente.
+let actual = null;
+const cerrarVoz = () => {
+  if (!actual) return;
+  const { src, g } = actual, t = src.context.currentTime;
+  actual = null;
+  g.gain.setTargetAtTime(0, t, .012);
+  src.stop(t + .06);
+  K.VOZ?.reserva?.(0);
+};
+const play = (k) => {
+  try {
+    if (K.VOZ?.off?.()) return 0;
+    const a = ac();
+    if (!a || !buf[k]) return 0;
+    cerrarVoz();
+    const src = a.createBufferSource(), g = a.createGain();
+    g.gain.value = .78;
+    src.playbackRate.value = 1.075;
+    src.buffer = buf[k]; src.connect(g).connect(a.destination);
+    const dur = buf[k].duration / src.playbackRate.value;
+    src.onended = () => {
+      src.disconnect(); g.disconnect();
+      if (actual?.src === src) actual = null;
+    };
+    src.start(); actual = { src, g };
+    K.VOZ?.reserva?.(dur * 1000);
+    return dur;
+  } catch (e) { return 0; }
+};
 const key = (n) => n >= 1 && n <= 30 ? 'r' + n : null;
 
 // tambor taiko + campanita (sintetizados)
@@ -43,11 +72,11 @@ G.FZ_RONDA = async (S, n, tot, subs = []) => { font();
     <div class="rd-sub">${last ? '<b>¡Última ronda!</b>' : `de ${tot}`}${subs.filter(Boolean).map(s => `<em>${s}</em>`).join('')}</div>`;
   ov.appendChild(d);
   let skip = false, wake = null; const nap = (ms) => new Promise(r => { const t = setTimeout(r, ms); wake = () => { clearTimeout(t); r(); }; });
-  d.addEventListener('pointerdown', (e) => { e.stopPropagation(); skip = true; wake && wake(); });
+  d.addEventListener('pointerdown', (e) => { e.stopPropagation(); skip = true; cerrarVoz(); wake && wake(); });
   taiko(0, .26); taiko(.16, .2);
   await nap(330); if (!skip) { taiko(0, .4); noise(0, .2, .06, 2600); }
   if (k && load[k]) await Promise.race([load[k], sleep(250)]);
-  if (!skip) { await nap(160); if (!skip) { const dur = play(k || '', 1); chime(.05); if (last && dur) setTimeout(() => { if (!skip) play('ult', 1); }, dur * 1000 + 150); } }
+  if (!skip) { await nap(160); if (!skip) { const dur = play(k || ''); chime(.05); if (last && dur) setTimeout(() => { if (!skip && d.isConnected) play('ult'); }, dur * 1000 + 150); } }
   if (!skip) await nap(last ? 2900 : 1800);
   d.classList.add('out'); await sleep(skip ? 260 : 420); d.remove();
 };

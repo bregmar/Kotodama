@@ -118,20 +118,40 @@ const anSynth = async (text) => {
   const cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion);
   cfg.speechSynthesisOutputFormat = SDK.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3;
   const x = (t) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-US"><voice name="en-US-DavisNeural"><mstts:express-as style="shouting" styledegree="2"><prosody pitch="-12%" rate="-6%">${x(text)}</prosody></mstts:express-as></voice></speak>`;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-US"><voice name="en-US-DavisNeural"><mstts:express-as style="cheerful" styledegree="1.2"><prosody pitch="+3%" rate="+3%">${x(text)}</prosody></mstts:express-as></voice></speak>`;
   const syn = new SDK.SpeechSynthesizer(cfg, null);
   const p = new Promise((res, rej) => syn.speakSsmlAsync(ssml, r => { syn.close(); r && r.audioData && r.audioData.byteLength ? res(URL.createObjectURL(new Blob([r.audioData], { type: 'audio/mpeg' }))) : rej(r && r.errorDetails); }, e => { syn.close(); rej(e); }));
   anCache.set(text, p); p.catch(() => anCache.delete(text)); return p;
 };
 K.announcerOn = () => K.state.settings.announcer !== false && K.sfx.on;
-K.announcePreload = (list) => { if (!K.announcerOn() || !(K.azureReady && K.azureReady()) || K.azOff > Date.now()) return; list.forEach(t => anSynth(t).catch(() => { })); };
+K.announcePreload = () => { if (K.announcerOn()) K.VOZ?.preArena?.(); };
+let anTurn = 0;
 K.announce = async (text) => {
-  if (!K.announcerOn() || !text) return;
+  const token = ++anTurn, time = performance.now();
+  const vigente = () => token === anTurn && K.announcerOn() && !document.hidden && performance.now() - time < 1200;
+  if (!text || !vigente()) return;
+  if (anPlayer) anPlayer.pause();
+  if (K.VOZ?.arena && await K.VOZ.arena(text, vigente)) return;
+  // Sin el banco local, conservar la voz configurada o la voz del aparato.
+  // Una respuesta tardía nunca debe anunciar la jugada anterior.
+  if (!vigente()) return;
   if (K.azureReady && K.azureReady() && !(K.azOff > Date.now())) {
-    try { const url = await anSynth(text); if (!anPlayer) { anPlayer = new Audio(); anPlayer.setAttribute('playsinline', ''); } anPlayer.pause(); anPlayer.src = url; anPlayer.volume = 1; await anPlayer.play(); return; } catch (e) { console.warn('announcer', e); }
+    try {
+      const url = await anSynth(text);
+      if (!vigente()) return;
+      if (!anPlayer) { anPlayer = new Audio(); anPlayer.setAttribute('playsinline', ''); }
+      anPlayer.src = url; anPlayer.volume = .84; await anPlayer.play(); return;
+    } catch (e) { /* sin conexión */ }
   }
-  if (!('speechSynthesis' in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = .45; u.rate = .92; u.volume = 1; const v = speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang) && /Daniel|Fred|Alex|Aaron|Guy|Male|David/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { }
+  if (!vigente() || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.pitch = 1.05; u.rate = 1.03; u.volume = .82;
+    const v = speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { }
 };
 // ---------- micrófono propio (para Azure) ----------
 // En iPhone/iPad el audio solo arranca si el AudioContext se activa dentro del toque del usuario. Por eso K.micPrime()
