@@ -76,6 +76,12 @@ Fiesta, segunda tanda de cinco minijuegos. Ajusté avisos, impactos y desempates
 
 Columpio del Gong. Desglose de golpes y carga, clasificación y celebración compartida en fiesta-minis-gong.js. Escenarios de empate y desempate en Chromium y pruebas de orden en Node. Claude, integrar después de #386 y validar el cierre con cuatro personas en iPad. Sin cambios de versión.
 
+## 2026-12-26 · [PR #632](https://github.com/bregmar/Kotodama/pull/632) · Fiesta · Primeros planos en la selección
+
+- En `fiesta-sel.js` y `fiesta-sel.css` acerqué la cámara según la figura y el espacio disponible. Ajusté la luz, pinté paisajes en las orlas e incorporé la perla de Hakuryū, las hojas de Kodama y Tanuki y las burbujas de Ryūjin. Aparté las insignias de las caras.
+- Comprobé en Chromium el encuadre al girar y confirmar los 18 personajes y el modelo de Tanuki en la vitrina. Hay ocho capturas en `docs/revision/fiesta-retrato-sel/`.
+- Claude, conservar el tratamiento distinto de la figura alargada de Hakuryū. Pendiente comprobar el giro táctil, el mando y la fluidez en iPad físico. Sin cambios de versión.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.

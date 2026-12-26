@@ -81,10 +81,78 @@ const insignias = {
   geisha: ['flor', 12], yukata: ['flor', 8], buda: ['loto', 16], monje: ['loto', 10],
   shafu: ['rombo', 10], abuelo: ['loto', 12], mono: ['flor', 10]
 };
+// Miniatura pintada en el propio lienzo de la orla. Se vuelve a dibujar
+// sólo al cambiar de figura. El horizonte queda por debajo de la cara.
+const fondos = {
+  agua: ['#153273','#41afe8','#96f0e4','#23598b'],
+  hoja: ['#153664','#26a392','#ddf28e','#166759'],
+  pluma: ['#69336f','#f86b5c','#ffe892','#913850'],
+  flor: ['#542979','#ea7aa8','#ffdbb2','#873865'],
+  rayo: ['#23285e','#725de0','#ffca91','#442c81'],
+  loto: ['#433164','#d75e60','#ffe19b','#672454'],
+  rombo: ['#2b235d','#5972bf','#fcbd78','#36327e']
+};
+const paisaje = (g, clase, id) => {
+  const [alto, medio, bajo, sombra] = fondos[id === 'tanuki' ? 'loto' : clase];
+  const tau = 2 * Math.PI;
+  const disco = (x,y,r,color) => {
+    g.beginPath(); g.arc(x,y,r,0,tau); g.fillStyle = color; g.fill();
+  };
+  const cielo = g.createLinearGradient(0,-178,0,124);
+  cielo.addColorStop(0,alto); cielo.addColorStop(.53,medio); cielo.addColorStop(1,bajo);
+  g.save();
+  disco(0,0,239,'#371e4b');
+  disco(0,0,234,alto);
+  disco(0,0,197,cielo); g.clip();
+  // Luna de pan de oro y nubes de tinta.
+  const luna = g.createRadialGradient(-108,-90,26,-108,-90,71);
+  luna.addColorStop(0,'#ffdc94af'); luna.addColorStop(1,'#ffecae00');
+  disco(-108,-90,71,luna); disco(-108,-90,28,'#fff3bd');
+  g.lineCap = 'round'; g.strokeStyle = '#fff4c687';
+  for (const [x,y,w,h] of [[-166,-74,60,7],[-118,-81,38,6],[-140,-67,90,6],[115,-91,79,8],[90,-82,78,9],[140,-100,58,7]]) {
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.lineWidth = h; g.stroke();
+  }
+  g.fillStyle = sombra;
+  if (clase === 'hoja') {
+    // Troncos y siluetas de las copas en dos planos.
+    for (const lado of [-1,1]) {
+      g.save(); g.scale(lado,1);
+      for (const [x,y,r] of [[124,-62,15],[148,-60,27],[173,-37,42],[194,-46,34],[183,-87,26],[144,-85,11]]) {
+        disco(x,y+(lado>0?-48:8),r,sombra+'90');
+      }
+      g.strokeStyle = sombra+'d0'; g.lineWidth = 12;
+      g.beginPath(); g.moveTo(169,110); g.quadraticCurveTo(158,24,178,-68); g.stroke();
+      g.lineWidth = 5; g.beginPath(); g.moveTo(166,12); g.lineTo(138,-49); g.stroke();
+      g.restore();
+    }
+  } else {
+    g.globalAlpha = .7; g.fill(new Path2D('M51 67 Q117 6 133 -34 L149 -34 Q166 7 221 35 L221 82Z'));
+    g.globalAlpha = 1; g.fillStyle = '#fffcdd';
+    g.fill(new Path2D('M119 -7 L133 -34 L149 -34 L161 -10 L150 -15 L146 -10 L137 -18 L132 -10 L128 -13Z'));
+  }
+  g.fillStyle = sombra+'ac';
+  g.fill(new Path2D('M-205 -1 Q-157 -2 -120 39 Q-77 24 15 78 Q127 36 201 4 L205 200 L-205 200Z'));
+  g.fillStyle = sombra;
+  g.fill(new Path2D('M-205 54 Q-105 59 -41 134 Q74 96 209 59 L209 207 L-205 207Z'));
+  if (clase === 'agua') {
+    g.strokeStyle = '#ddfffa88'; g.lineWidth = 2;
+    for (let y=72;y<196;y+=31) for (let x=-186+(y%2)*31;x<=186;x+=62) {
+      for (const r of [12,19,26,31]) { g.beginPath(); g.arc(x,y,r,Math.PI,tau); g.stroke(); }
+    }
+  }
+  // Luciérnagas y puntos de luz en el cielo. Posiciones fijas entre visitas.
+  for (let i=0;i<35;i++) {
+    const x=(i*127%383)-191, y=(i*113%273)-151;
+    disco(x,y,i%4 ? 1.4 : 2.6,'#fff3b5da');
+    if (!(i%4)) disco(x,y,7,'#fff4b526');
+  }
+  g.restore();
+};
 const drawCrest = (g, key) => {
   const [kind, n] = insignias[key] || ['rombo', 16];
   g.clearRect(0, 0, 512, 512);
   g.save(); g.translate(256, 256);
+  paisaje(g,kind,key);
   g.strokeStyle = '#ffdc91'; g.fillStyle = '#ffeac0';
   g.lineCap = 'round'; g.lineJoin = 'round';
   const arc = (x,y,r,a,b,w) => {
@@ -122,19 +190,36 @@ const drawCrest = (g, key) => {
 // Una firma por invitado. El vapor y las llamas comparten cuatro sprites
 // de la vitrina, sin texturas ni mallas adheridas a los modelos en caché.
 const firmas = (TH, s, keep, estrella) => {
-  const fuego = frio => keep(ctex(96, 128, c => {
+  const fuego = keep(ctex(96, 128, c => {
     const tono = c.createLinearGradient(48, 108, 48, 12);
-    tono.addColorStop(0, frio ? '#a3fff4' : '#ffda45');
-    tono.addColorStop(.6, frio ? '#3beaff' : '#ff7d27');
-    tono.addColorStop(1, frio ? '#927cff' : '#ff3f56');
-    c.shadowBlur = 10; c.shadowColor = frio ? '#28ceff' : '#ff9944';
+    tono.addColorStop(0, '#a3fff4');
+    tono.addColorStop(.6, '#3beaff');
+    tono.addColorStop(1, '#927cff');
+    c.shadowBlur = 10; c.shadowColor = '#28ceff';
     c.fillStyle = tono;
     c.fill(new Path2D('M49 114 C15 114 7 81 26 57 Q24 74 35 73 C19 32 64 32 54 11 C81 32 52 55 66 65 Q76 53 73 44 C99 82 78 115 49 114'));
     c.fillStyle = '#fffbe3';
     c.fill(new Path2D('M49 109 C19 108 44 78 47 58 Q61 70 56 85 Q65 82 64 78 Q71 105 49 109'));
   }));
+  // Cuatro sprites compartidos. La hoja sigue el gesto de Kodama y el
+  // dragón sopla una perla de agua con una estela de pequeñas burbujas.
+  const hoja = keep(ctex(96,96,c => {
+    const tono = c.createLinearGradient(20,20,78,78);
+    tono.addColorStop(0,'#fff99b'); tono.addColorStop(.6,'#aff85e'); tono.addColorStop(1,'#40ae61');
+    c.fillStyle=tono; c.fill(new Path2D('M14 77 Q9 19 81 13 Q79 85 14 77Z'));
+    c.strokeStyle='#fbffcf'; c.lineWidth=4; c.lineCap='round';
+    c.beginPath(); c.moveTo(11,80); c.lineTo(64,30); c.stroke();
+  }));
+  const perla = keep(ctex(96,96,c => {
+    const tono = c.createRadialGradient(40,37,3,48,48,38);
+    tono.addColorStop(0,'#ecffff'); tono.addColorStop(.46,'#91ecfff0'); tono.addColorStop(.82,'#4989d7'); tono.addColorStop(1,'#7bfff5');
+    c.shadowBlur=10; c.shadowColor='#6bfcff'; c.fillStyle=tono;
+    c.beginPath(); c.arc(48,48,37,0,Math.PI*2); c.fill();
+    c.shadowBlur=0; c.strokeStyle='#fffadb'; c.lineWidth=3; c.stroke();
+    c.beginPath(); c.arc(37,34,9,0,Math.PI*2); c.fillStyle='white'; c.fill();
+  }));
   const mapas = {
-    kitsune: fuego(true), hakuryu: fuego(false), samurai: estrella, neko: estrella,
+    kitsune: fuego, hakuryu: perla, ryu: perla, kodama: hoja, tanuki: hoja, samurai: estrella, neko: estrella,
     inoshishi: keep(ctex(96, 96, c => {
       const g = c.createLinearGradient(48, 15, 48, 80);
       g.addColorStop(0,'#fffdf2'); g.addColorStop(1,'rgba(229,246,255,.42)');
@@ -157,6 +242,14 @@ const firmas = (TH, s, keep, estrella) => {
     const u = cur.userData, k = u.pj;
     if (!mapas[k]) return;
     const dragon = k === 'hakuryu';
+    const hojas = k === 'kodama' || k === 'tanuki';
+    const flotan = hojas || k === 'ryu';
+    // La mirada acompaña la trayectoria del detalle. El rig amortigua
+    // el ángulo y mantiene el sombrero de Tanuki en su propio soporte.
+    if (k === 'kodama' || k === 'ryu') {
+      const paso = clamp((t-.10)/1.38,0,1);
+      u.gaze = Math.sin(paso*Math.PI) * (.46*paso - .18);
+    }
     if (dragon) {
       if (!u.retrato) return;
       u.retrato(centro, frente, boca);
@@ -166,11 +259,19 @@ const firmas = (TH, s, keep, estrella) => {
       const p = luces[i], m = p.material, lado = i % 2 ? 1 : -1;
       let a, r;
       if (dragon) {
-        a = (t - .30 - i*.097) / .59; r = .12 + .20*a;
-        p.position.copy(boca).addScaledVector(frente, .06 + a*.39);
-        p.position.y += .08*a*a - .13*a;
-        p.position.x += .20*a;
-        m.rotation = -.42 * frente.x + .22 * Math.sin(10*t+i);
+        a = (t - .32 - i*.116) / .77; r = i === 1 ? .25 : .115;
+        p.position.copy(boca).addScaledVector(frente,.04 + .29*a);
+        p.position.y += .19*a*a + .035*Math.sin(8*a+i);
+        m.rotation = -.2*a;
+      } else if (flotan) {
+        // Se mantiene fuera de la cara, incluso al girar con el mando.
+        const grande = k === 'tanuki', radio = grande ? .86 : .65;
+        a = (t - .1 - i*.18) / 1.10; r = i < 2 ? .155 : .102;
+        p.position.copy(cur.position);
+        p.position.x += lado * (radio + .1 * Math.sin(6*a+i));
+        p.position.y += .46 + a * 1.27 + .06*Math.sin(4*a+i);
+        p.position.z += .18 * Math.cos(5*a+i);
+        m.rotation = lado*(1.4*a+.45*Math.sin(8*a));
       } else if (k === 'kitsune') {
         if (i > 2) break;
         a = (t - .12 - i*.14) / 1.34; r = i === 2 ? .2 : .32;
@@ -193,7 +294,7 @@ const firmas = (TH, s, keep, estrella) => {
         m.rotation = a*1.8;
       }
       if (!(a > 0 && a < 1)) continue;
-      p.position.applyMatrix4(cur.matrixWorld);
+      if (!flotan) p.position.applyMatrix4(cur.matrixWorld);
       const f = Math.sin(a*Math.PI);
       p.visible = true;
       p.scale.setScalar(r*f*(k === 'inoshishi' ? .6 + a : 1));
@@ -248,10 +349,10 @@ S.stage = (TH, s, cam) => {
   const root = new TH.Group(); root.scale.setScalar(.74); s.add(root);
   cam.fov = 30; cam.position.set(0, 1.5, 4.75); cam.lookAt(0, .74, 0); cam.updateProjectionMatrix();
   // luces: llave cálida desde el frente, contraluz del color del jugador a los lados
-  const key = new TH.DirectionalLight(0xfff2e0, .9); key.position.set(.6, 4.6, 3.4); s.add(key);
+  const key = new TH.DirectionalLight(0xe8f6ff, 1.08); key.position.set(2.35, 2.55, 4.5); s.add(key);
   const rimL = new TH.PointLight(0xff4d6d, 2.2, 6, 1.2); rimL.position.set(-1.9, 1.6, -1.1); s.add(rimL);
   const rimR = new TH.PointLight(0xff4d6d, 1.6, 6, 1.2); rimR.position.set(1.9, 2.1, -1.2); s.add(rimR);
-  const under = new TH.PointLight(0xffd890, .9, 3, 1.5); under.position.set(0, .35, 1.4); s.add(under);
+  const under = new TH.PointLight(0xffddb6, .53, 3, 1.5); under.position.set(0, .35, 1.4); s.add(under);
   const gold = keep(new TH.MeshStandardMaterial({ color: 0xffc94a, metalness: .55, roughness: .28, emissive: 0x7a4a00, emissiveIntensity: .35 }));
   const lacq = keep(new TH.MeshStandardMaterial({ color: 0x2a1446, roughness: .22, metalness: .1, emissive: 0x12061f, emissiveIntensity: .4 }));
   const bt = keep(bandTex()); bt.wrapS = (TH.RepeatWrapping || 1000); bt.repeat.set(3, 1);
@@ -294,11 +395,12 @@ S.stage = (TH, s, cam) => {
   const haloM = keep(new TH.SpriteMaterial({ map: glowT, color: 0xff4d6d, transparent: true, opacity: .5, blending: TH.AdditiveBlending, depthWrite: false }));
   const halo = add(new TH.Sprite(haloM)); halo.position.set(0, 1.05, -1.6); halo.scale.set(4.6, 4.6, 1); halo.renderOrder = -1;
   // Reutilizar la textura al recorrer la lista. Una sola llamada de dibujo.
+  const retrato = localStorage.kFzRetrato !== '0';
   const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const crestTex = keep(ctex(512, 512, () => {}));
-  const crestMat = keep(new TH.SpriteMaterial({map: crestTex, transparent:true, depthWrite:false}));
+  const crestMat = keep(new TH.SpriteMaterial({map: crestTex, transparent:true, depthWrite:false, toneMapped:false}));
   const crest = add(new TH.Sprite(crestMat));
-  crest.position.set(0,.95,-1.45); crest.renderOrder = -2;
+  crest.position.set(0,.99,-1.45); crest.renderOrder = -2;
   let lastKey = '', age = 0;
   // chispas que suben
   const stT = keep(starTex()); const N = quiet ? 0 : 28; const sp = [];
@@ -326,7 +428,7 @@ S.stage = (TH, s, cam) => {
     tick: (t, cur) => {
       const dt = Math.min(.05, Math.max(0, t - tPrev)); tPrev = t;
       rt.offset.x = (t * .12) % 1; ringM.opacity = .8 + Math.sin(t * 3) * .2;
-      beamM.opacity = .36 + Math.sin(t * 1.7) * .07; haloM.opacity = .42 + Math.sin(t * 1.1) * .08; poolM.opacity = .28 + Math.sin(t * 2.3) * .07;
+      beamM.opacity = .12 + Math.sin(t * 1.7) * .035; haloM.opacity = .14 + Math.sin(t * 1.1) * .04; poolM.opacity = .28 + Math.sin(t * 2.3) * .07;
       for (const m of sp) { const u = m.userData; u.y += u.v * dt; if (u.y > 3.1) { u.y = 0; u.a = Math.random() * Math.PI * 2; u.r = .25 + Math.random() * .95; } const a = u.a + t * .35; m.position.set(Math.cos(a) * u.r * (1 - u.y * .12), u.y, Math.sin(a) * u.r * (1 - u.y * .12)); const f = Math.min(1, u.y * 3) * Math.min(1, (3.1 - u.y) * 1.5); m.scale.setScalar(u.s * (.6 + .4 * Math.sin(t * 5 + u.w)) * f + .001); }
       const key = cur && cur.userData.pj;
       crest.visible = !!key && !dieOn;
@@ -338,10 +440,22 @@ S.stage = (TH, s, cam) => {
         }
         age += dt;
         const enter = quiet ? 1 : eOut(age / .56);
-        crestMat.opacity = .48 * enter;
-        crestMat.rotation = quiet ? 0 : (enter - 1) * .16;
-        crest.scale.setScalar(3.61 + .22 * enter);
+        crestMat.opacity = .94 * enter;
+        crestMat.rotation = quiet ? 0 : (enter - 1) * .055;
+        crest.scale.setScalar((key === 'hakuryu' ? 3.42 : 3.57) + .19 * enter);
+      } else { lastKey = ''; age = 0; }
+      // La cámara se acerca sin escalar el modelo. Respetar la apertura
+      // del selector durante el salto y dejar aire para sombreros y manos.
+      let focal = 30;
+      if (crest.visible && retrato) {
+        const vuelo = key === 'hakuryu';
+        const amplio = /^(tanuki|grulla|fenix|raijin|zumian)$/.test(key);
+        const factor = vuelo ? clamp((cam.aspect-1.22)*.34,0,.18) : amplio ? .079 : .124;
+        const entrada = quiet ? 1 : eOut(age / .54);
+        const salto = clamp(cur.parent.position.y * 5, 0, 1);
+        focal /= 1 + factor * entrada * (1 - .46*salto);
       }
+      if (Math.abs(focal-cam.fov) > .001) { cam.fov = focal; cam.updateProjectionMatrix(); }
       // El salto del selector se anima en el padre. Leer la altura mundial
       // también cubre los modelos anteriores que movían directamente la raíz.
       if (cur) {

@@ -236,3 +236,42 @@ body:has(.fz-cs-sl[data-gp]) .fz-cs .fz-cs3d::after{content:"↻ Gira con el ded
   .fz-cs.fz-plano .fz-cstory{max-height:12vh}
   .fz-cs.fz-plano .fz-cs3d::after{left:0;max-width:21%;padding:4px;font-size:11px}
 }
+
+/* Los bustos dejan libre la cara para que el distintivo 1P no tape los ojos. */
+.fz-cs.fz-plano .fz-card.pjb.on img{
+  transform:translateY(-1px) scale(1.035);
+  filter:brightness(1.12) saturate(1.1) drop-shadow(0 3px 6px #33144088)
+}
+.fz-cs.fz-plano .fz-card.pjb.on::after{
+  top:0;left:0;width:28px;height:22px;font-size:12px;border-width:2px;
+  border-radius:11px 11px 11px 3px
+}
+.fz-cs.fz-plano .fz-card.pjb:not(.resv):not(.on) img,
+.fz-cs.fz-plano .fz-cs-med img{filter:brightness(1.16) saturate(1.13) drop-shadow(0 4px 4px #31174666)}
+.fz-cs.fz-plano .fz-cs-cv{
+  -webkit-mask-image:linear-gradient(#000 88%,#0000);
+  mask-image:linear-gradient(#000 88%,#0000)
+}
+.fz-cs.fz-plano .fz-cs3d::after{
+  border:1px solid #ffebbd99;background:#29153dbf;box-shadow:0 2px 4px #35194344;
+  color:#fff7e5;font-weight:800
+}
+@media(min-width:761px) and (max-width:1000px){
+  .fz-cs.fz-plano .fz-cs-em{left:5px;bottom:12px;width:57px;height:57px}
+  .fz-cs.fz-plano .fz-cs-em .fz-sico{width:42px;height:42px}
+}
+@media(max-width:760px) and (min-height:501px){
+  .fz-cs.fz-plano .fz-cs-pl{padding-top:21px;padding-bottom:6px}
+  .fz-cs.fz-plano .fz-cs-sl{padding-top:42px}
+  .fz-cs.fz-plano .fz-cs-med{top:-13px;left:55%;width:56px;height:56px}
+  .fz-cs.fz-plano .fz-cs-em{top:-8px;left:55%;width:46px;height:46px}
+  .fz-cs.fz-plano .fz-cs-p{top:-10px;padding-inline:4px}
+  .fz-cs.fz-plano .fz-cs-right{height:40vh}
+  .fz-cs.fz-plano .fz-cs3d::after{top:8%;left:1%;font-size:11px}
+  .fz-cs.fz-plano .fz-name{margin-top:-12px;max-width:100%;padding-inline:16px}
+  .fz-cs.fz-plano .fz-name b{font-size:clamp(16px,5vw,22px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .fz-cs.fz-plano .fz-card.pjb.on::before,.fz-cs.fz-plano .fz-card.pjb.on::after,
+  .fz-cs.fz-plano .fz-cs-sl.on .fz-cs-med img{animation:none}
+}
