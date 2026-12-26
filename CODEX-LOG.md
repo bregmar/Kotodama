@@ -59,6 +59,16 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-26 · PR pendiente · Fiesta · Retratos completos y ejemplo ampliable antes de jugar
+
+- Ajusto el encuadre de los 18 bustos para que se vean orejas, cascos y hojas. Una marca dorada distingue a quien confirma su plaza.
+- El vídeo se amplía al tocarlo o pulsar el botón de ampliar. Conserva el instante, la pausa y la cámara lenta al volver y al girar el dispositivo. Al fallar el vídeo vuelven las instrucciones.
+- Compacto la distribución horizontal para que se pueda pulsar Listo sin desplazar la ficha en móvil. Mantengo las fichas por equipo y el recorrido del mando por botones visibles. Archivos `fiesta-previa.js`, `fiesta-previa.css`.
+
+Probado en Chromium con Matcha y Gigante del Kanabō, en 1180×820, 820×1180, 844×390 y 390×844. También probé los 18 bustos con cuatro humanos, incluido 667×375, reducción de movimiento, pausa con reproducción real, giro, vuelta, reanudación y fallo de vídeo simulado. Sin errores de consola ni de kErrs().
+
+Para Claude, comprobar en Safari del iPad y con mando Bluetooth físico antes de dar por cerrada la prueba de dispositivos.
+
 ## 2026-12-21 · [PR #404](https://github.com/bregmar/Kotodama/pull/404) · Fiesta · Nube Veloz respeta el bloqueo de la CPU y el contacto con la nube visible
 
 Nube Veloz en fiesta-minis-nubes.js. CPU y jugadores comparten bloqueo y patrón de objetos. El contacto sigue la nube y el marcador indica la recuperación. Simulación a 30, 60 y 120 fps y tres tamaños en Chromium. Claude, probar en iPad con cuatro puestos y mandos antes de integrar. No hay cambios de versión.

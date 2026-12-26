@@ -8,7 +8,9 @@
   if (localStorage.kFzPrevia === '0') return;
   const BUSTO = 'buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tengu zumian'.split(' ');
   const face = (c, img) => c && c.pj ? (G.FZ_SEL && G.FZ_SEL.bust ? G.FZ_SEL.bust(c.pj) : BUSTO.includes(c.pj) ? 'img/fiesta/pj-busto/' + c.pj + '.webp' : img(c)) : img(c);
-  const zoomed = (c) => !!(c && c.pj && BUSTO.includes(c.pj)); // el busto se acerca a la cara; las criaturas de la Arena van completas
+  // Solo los bustos del reparto salen por arriba del aro. Las criaturas
+  // coleccionables conservan el encuadre de cuerpo entero.
+  const busto = c => BUSTO.includes(c?.pj) ? c.pj : '';
   const kind = (tag) => /EQUIPOS/i.test(tag) ? 'Equipos · ' + (tag.match(/\d CONTRA \d/i) || [''])[0].toLowerCase() : /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
   const P = G.FZ_PREVIA = (M, pl, tag, x) => {
     const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = M.clip || (G.FZ_CLIP ? G.FZ_CLIP(M) : ''), test = /PRUEBA/i.test(tag);
@@ -18,7 +20,10 @@
     const player = k => { const p = pl[k]; const h = p.kind === 'human', ay = R && R.can && R.can(p), tt = tOf(k), tq = tt >= 0 && EQ ? ` fq-t" data-tk="${tp.teams[tt].length === 1 ? '独' : EQ.SIDE[tp.cols[tt]].kj}" style="--tc:${EQ.SIDE[tp.cols[tt]].c};--c:${col(p)}` : '';
       return (!bands && tp && k === tp.teams[1][0] ? '<i class="fq-vsdiv">VS</i>' : '') + `<div class="fz-mp-p ${h ? 'hum' : 'cpu'} ${ready[k] ? 'rd' : ''}${tq ? tq : `" style="--c:${col(p)}`}" title="${esc(p.name)}">
         <img class="fz-mp-key" src="${img(p.c)}" alt="" hidden>
-        <div class="fz-mp-face ${zoomed(p.c) ? 'zoom' : ''}"><img src="${face(p.c, img)}" alt="${esc(p.name)}" draggable="false"><i class="fz-mp-ok" aria-hidden="true"></i></div>
+        <div class="fz-mp-face" data-busto="${busto(p.c)}">
+          <span class="fz-mp-retrato"><img src="${face(p.c, img)}" alt="${esc(p.name)}" draggable="false"></span>
+          <i class="fz-mp-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.6 4.5L19 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+        </div>
         ${bands ? `<span class="fz-bando-name">${esc(p.name)}</span>` : ''}
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
         ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
@@ -63,6 +68,7 @@
               <button type="button" data-film="inicio" aria-label="Ver desde el principio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 8M4 4v6h6"/></svg></button>
               <button type="button" data-film="pausa" aria-label="Pausar ejemplo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/><path d="M7 5l11 7-11 7z"/></svg></button>
               <button type="button" data-film="lento" aria-label="Cámara lenta" aria-pressed="false">1×</button>
+              <button type="button" data-film="ampliar" aria-expanded="false" aria-label="Ampliar ejemplo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span>Volver</span></button>
             </div>` : ''}
           </div>
         </div>
@@ -97,6 +103,23 @@
       const player = o.querySelector('.fz-mp-player');
       const pause = player.querySelector('[data-film="pausa"]');
       const slow = player.querySelector('[data-film="lento"]');
+      // El mismo vídeo al ampliar conserva el instante, la pausa y la
+      // velocidad. No abrir otro reproductor ni salir de la aplicación en iOS.
+      const ampliar = player.querySelector('[data-film="ampliar"]');
+      let scroll = 0;
+      const cine = on => {
+        if (on === modal.classList.contains('fz-mp-cine')) return;
+        if (on) scroll = modal.scrollTop;
+        modal.classList.toggle('fz-mp-cine',on);
+        modal.scrollTop = on ? 0 : scroll;
+        ampliar.setAttribute('aria-expanded',String(on));
+        ampliar.setAttribute('aria-label',on ? 'Volver a las instrucciones' : 'Ampliar ejemplo');
+        if (on) document.addEventListener('keydown', escape);
+        else document.removeEventListener('keydown', escape);
+      };
+      const escape = e => { if (e.key === 'Escape') { e.preventDefault(); cine(false); } };
+      ampliar.onclick = () => cine(!modal.classList.contains('fz-mp-cine'));
+      v.onclick = () => { if (!player.hidden) ampliar.click(); };
       let attempt = 0, stopped = false;
       const state = paused => {
         stopped = paused;
@@ -109,7 +132,7 @@
           retry.textContent = 'Reintentar';
           cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
         }
-        clearTimeout(timer); player.hidden = true; retry.hidden = false; cl.classList.add('wait');
+        cine(false); clearTimeout(timer); player.hidden = true; retry.hidden = false; cl.classList.add('wait');
       };
       const play = () => {
         if (disposed || document.hidden) return;
@@ -160,6 +183,7 @@
         if (o.isConnected) return;
         disposed = true; ob.disconnect(); clearTimeout(timer);
         document.removeEventListener('visibilitychange', visibility);
+        document.removeEventListener('keydown', escape);
         removeEventListener('kotodama-pad', refresh);
         v.pause(); v.removeAttribute('src'); v.load();
       }).observe(document.body, { childList: true });

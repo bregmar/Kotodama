@@ -57,18 +57,51 @@
 .ar-ov .fz-mp .fz-ctl.fz-mp-pl{display:flex;gap:clamp(8px,1.6vw,18px);margin:0;padding:0;flex-wrap:wrap;justify-content:flex-start;grid-template-columns:none}
 .ar-ov .fz-mp .fz-ctl .fz-mp-p{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;min-width:0}
 .ar-ov .fz-mp .fz-ctl .fz-mp-face{display:block;padding:0;border:0;border-radius:50%}
-.fz-mp-face{position:relative;width:clamp(56px,min(11vh,18vw),104px);height:clamp(56px,min(11vh,18vw),104px);border-radius:50%;overflow:hidden;
-  background:radial-gradient(circle at 50% 35%,#fff,color-mix(in srgb,var(--c) 45%,#fff) 60%,var(--c));
-  box-shadow:0 0 0 4px var(--c),0 0 0 7px var(--fq-ink),0 6px 0 7px #0006;transition:transform .2s}
-.ar-ov .fz-mp .fz-ctl .fz-mp-face img{max-width:none;max-height:none;position:absolute;left:50%;top:50%;width:100%;height:100%;object-fit:contain;transform:translate(-50%,-50%)}
-.ar-ov .fz-mp .fz-ctl .fz-mp-face.zoom img{width:150%;height:150%;top:58%;object-position:50% 30%}
-.fz-mp-p.cpu .fz-mp-face{filter:saturate(.8)}
-.fz-mp-ok{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s;
-  background:radial-gradient(circle at 50% 50%,#0000 58%,#fff7 60%,#0000 64%)}
-.fz-mp-p.rd .fz-mp-ok{opacity:1}
-.fz-mp-p.rd .fz-mp-face{box-shadow:0 0 0 4px var(--c),0 0 0 7px #ffd45a,0 0 22px 8px #ffd45a88,0 6px 0 7px #0006}
-.fz-mp-p.pop .fz-mp-face{animation:fzmpPop .45s cubic-bezier(.2,1.8,.4,1)}
-@keyframes fzmpPop{0%{transform:scale(1)}40%{transform:scale(1.07) rotate(-2deg)}100%{transform:none}}
+.fz-mp-face{
+  position:relative;width:clamp(56px,min(11vh,18vw),104px);height:clamp(56px,min(11vh,18vw),104px);
+  border-radius:50%;isolation:isolate;flex:none;
+  background:radial-gradient(ellipse at 48% 68%,#fffae9 8%,transparent 62%),
+    linear-gradient(145deg,color-mix(in srgb,var(--c) 64%,white),color-mix(in srgb,var(--c) 74%,#191338));
+  box-shadow:inset 0 2px 4px #20133466,0 0 0 2px #fff6dc,0 0 0 5px var(--c),0 5px 0 6px #110e36;
+  transition:box-shadow .2s
+}
+/* El aro recorta los hombros en la base. Se reserva espacio por arriba para
+   que el casco, la hoja y las orejas puedan sobresalir sin cortar su silueta. */
+.fz-mp-retrato{
+  position:absolute;inset:-13% 0 0;overflow:hidden;
+  border-radius:20% 20% 50% 50% / 20% 20% 44% 44%;
+  pointer-events:none
+}
+.ar-ov .fz-mp .fz-ctl .fz-mp-retrato img{
+  display:block;position:absolute;max-width:none;max-height:none;
+  width:var(--busto,115%);height:auto;aspect-ratio:1;object-fit:contain;
+  left:var(--centro,50%);top:var(--alto,0%);transform:translateX(-50%);
+  filter:drop-shadow(0 2px 2px #25133254)
+}
+.fz-mp-face[data-busto=""]{--busto:96%;--alto:13%}
+.fz-mp-face[data-busto=hakuryu]{--busto:100%;--alto:11%}
+.fz-mp-face[data-busto=kodama]{--busto:126%;--centro:46%;--alto:-5%}
+.fz-mp-face[data-busto=samurai]{--busto:114%;--alto:-3%}
+.fz-mp-face:is([data-busto=neko],[data-busto=kitsune],[data-busto=ryu]){--busto:108%;--alto:4%}
+.fz-mp-face:is([data-busto=fenix],[data-busto=tengu],[data-busto=komaun]){--busto:105%;--centro:47%}
+.fz-mp-face[data-busto=monje]{--busto:108%}
+.fz-mp-ok{
+  position:absolute;display:grid;place-items:center;right:-4%;bottom:0;
+  width:30%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#fff8b0,#ffbf25);
+  color:#442040;box-shadow:0 0 0 2px #35214c,0 2px 0 2px #14092f55;pointer-events:none;
+  transform:scale(.65);opacity:0;transition:transform .19s ease-out,opacity .18s
+}
+.fz-mp-ok svg{width:86%}
+.fz-mp-p.hum.rd .fz-mp-ok{opacity:1;transform:none}
+.fz-mp-p.hum.rd .fz-mp-face{box-shadow:0 0 0 2px #fffde5,0 0 0 5px #ffc044,0 0 18px 6px #ffd76170,0 5px 0 6px #110e36}
+@media(prefers-reduced-motion:no-preference){
+  .fz-mp-p.pop .fz-mp-retrato img{animation:fzmpPop .48s ease-in-out}
+}
+@keyframes fzmpPop{
+  20%{transform:translate(-50%,4%) rotate(-1deg)}
+  55%{transform:translate(-50%,-2%) rotate(2deg)}
+  80%{transform:translate(-50%,1%)}
+}
 .ar-ov .fz-mp .fz-ready{margin:6px 0 0;min-width:clamp(78px,11vh,108px);padding:5px 12px 4px;border-radius:999px;border:0;cursor:pointer;
   background:linear-gradient(#ffffff,#dcd3c2);color:#2a1a0c;font:900 clamp(13px,1.9vh,16px)/1.2 system-ui,sans-serif;box-shadow:0 0 0 2.5px var(--c),0 4px 0 #0007}
 .ar-ov .fz-mp .fz-ready.on{background:linear-gradient(color-mix(in srgb,var(--c) 70%,#fff),var(--c));color:#fff;text-shadow:0 1px 0 #0006}
@@ -199,7 +232,6 @@
 .ar-ov .fz-mp .fz-bando .fz-ctl .fz-mp-p{width:clamp(70px,8.6vw,100px);gap:3px}
 .fz-bando .fz-mp-p.fq-t::after{display:none}
 .ar-ov .fz-mp .fz-bando .fz-mp-face{width:70px;height:70px;box-shadow:0 0 0 3px #fff6d9,0 4px 0 3px #0004}
-.ar-ov .fz-mp .fz-bando .fz-mp-face.zoom img{width:100%;height:100%;top:50%;object-position:center}
 .fz-bando-name{display:block;margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 14px/1.2 system-ui,sans-serif;color:white;text-shadow:0 1px 3px #0009}
 .ar-ov .fz-mp .fz-bando .fz-ready{width:100%;min-width:0;padding:3px 0;margin-top:2px;box-shadow:0 2px 0 1px #0006;border:2px solid #1b1636}
 .ar-ov .fz-mp .fz-bando .fz-ready.on{background:#126246}
@@ -270,4 +302,60 @@
   }
   .fz-bando .fz-mp-p:not(:only-child) .fz-bando-name{grid-row:2;grid-column:1;font-size:10px}
   .ar-ov .fz-mp .fz-bando .fz-mp-ayu{font-size:9px;min-height:18px}
+}
+
+/* Ver la acción de cerca. El mando recorre únicamente los controles visibles. */
+.fz-mp-player [data-film=ampliar] span{display:none}
+.fz-mp :is(.fz-mp-player button,video){cursor:pointer}
+.fz-mp-clip video{touch-action:manipulation}
+.ar-ov .modal.fz-mp.fz-mp-cine{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:none;
+  width:min(97vw,calc((100dvh - 116px)*16/9 + 48px));max-width:100%!important;
+  padding:14px;animation:none
+}
+.fz-mp-cine :is(.fz-mp-tag,.fz-mp-h,.fz-mp-how,.fz-mp-foot,.fz-mp-sk,.fz-mp-keys){display:none!important}
+.fz-mp-cine .fz-mp-body{display:contents}
+.ar-ov .fz-mp.fz-mp-cine .fz-mp-demo{grid-area:auto;width:100%;max-width:none}
+.fz-mp-cine .fz-mp-tools{margin-top:12px;justify-content:center}
+.fz-mp-cine .fz-mp-player{gap:clamp(5px,1.5vw,16px)}
+.fz-mp-cine [data-film=ampliar]{width:auto;padding:0 14px;background:linear-gradient(#ffeb9f,#ffb931);color:#432317}
+.fz-mp-cine [data-film=ampliar] svg{display:none}
+.fz-mp-cine [data-film=ampliar] span{display:block}
+@media(prefers-reduced-motion:no-preference){
+  .fz-mp-cine .fz-mp-demo{animation:mpAcercar .24s ease-out}
+}
+@keyframes mpAcercar{from{transform:scale(.95);opacity:.7}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .fz-mp-ok,.fz-mp-face{transition:none}
+}
+@media(max-width:500px){
+  .fz-mp .fz-mp-tools{gap:4px}
+  .fz-mp .fz-mp-player:not([hidden]){gap:3px}
+  .fz-mp .fz-mp-keys{gap:2px;font-size:11px}
+  .fz-mp .fz-mp-keys .fzm-g{width:1.8em;height:1.8em}
+  .fz-mp .fz-mp-foot{gap:12px}
+  .fz-mp .fz-mp-how{margin-bottom:5px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .ar-ov .modal.fz-mp:not(.fz-mp-bandos,.fz-mp-cine){
+    padding:6px 12px 10px;gap:7px;grid-template-columns:minmax(0,1fr)
+  }
+  .fz-mp:not(.fz-mp-bandos) .fz-mp-tag{display:none}
+  .fz-mp:not(.fz-mp-bandos) .fz-mp-h{font-size:20px;margin:0}
+  .fz-mp:not(.fz-mp-bandos,.fz-mp-cine) .fz-mp-body{
+    grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)
+  }
+  .fz-mp:not(.fz-mp-bandos,.fz-mp-cine) .fz-mp-clip{
+    max-width:calc((100dvh - 212px)*16/9);margin:auto
+  }
+  .fz-mp:not(.fz-mp-bandos) .fz-mp-how{max-height:calc(100dvh - 158px);box-sizing:border-box}
+  .fz-mp:not(.fz-mp-bandos) .fz-mp-foot{flex-direction:row;flex-wrap:nowrap;gap:8px;align-items:center}
+  .ar-ov .fz-mp:not(.fz-mp-bandos) .fz-ctl.fz-mp-pl{gap:10px;flex-wrap:nowrap}
+  .ar-ov .fz-mp:not(.fz-mp-bandos) .fz-ctl .fz-mp-face{width:46px;height:46px}
+  .ar-ov .fz-mp:not(.fz-mp-bandos) .fz-ctl .fz-mp-p{flex-direction:row;gap:7px}
+  .ar-ov .fz-mp:not(.fz-mp-bandos) .fz-ready,.fz-mp:not(.fz-mp-bandos) .fz-mp-cpu{margin:0;min-width:0;padding-inline:6px}
+  .ar-ov .fz-mp:not(.fz-mp-bandos) .fz-mp-btns .btn{min-width:0;padding-inline:12px;white-space:nowrap}
+  .fz-mp:not(.fz-mp-cine) .fz-mp-tools{gap:4px}
+  .fz-mp:not(.fz-mp-cine) .fz-mp-keys{font-size:11px;gap:2px}
+  .fz-mp:not(.fz-mp-cine) .fz-mp-keys .fzm-g{width:1.8em;height:1.8em}
 }
