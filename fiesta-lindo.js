@@ -80,6 +80,11 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
         '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
     };
     const N = Math.round(n * 1.5), im = new TH.InstancedMesh(tuft(), m, N), o = new TH.Object3D(), c = new TH.Color(); let k = 0; const cs = cols.map(vivid);
+    const estacion = st.s.userData.estacion;
+    if (estacion) {
+      const tinte = new TH.Color(estacion.hierba);
+      cs.forEach(color => color.lerp(tinte, .32));
+    }
     for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0] + rnd(-.12, .12), p[1] - .03, p[2] + rnd(-.12, .12)); o.rotation.set(0, rnd(0, 6.28), 0); const s = rnd(.75, 1.25) * scale; o.scale.set(s * 1.68, s * rnd(.85, 1.2), s * 1.68); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
       // Manchas de color continuas en el terreno, calculadas solo al plantar.
       const sol = .5 * (Math.sin(p[0] * 1.3 + p[2] * .6) + Math.cos(p[2] * 1.7 - p[0] * .45));
@@ -105,12 +110,15 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       return lote;
     });
     const B = new TH.InstancedMesh(cen, mc, N), o = new TH.Object3D(), c = new TH.Color(); let k = 0;
-    // más rosas y blancas, como en la foto; el resto de colores del mapa en menor cantidad
-    const pal = cols.concat([0xff9ec8, 0xff9ec8, 0xffffff, 0xffb3d4]);
+    // Manchones de flores hermanas alrededor del sendero, con alguna flor local.
+    const familia = st.s.userData.estacion?.flores;
+    const pal = familia ? cols : cols.concat([0xff9ec8, 0xff9ec8, 0xffffff, 0xffb3d4]);
     for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0], p[1] - .02, p[2]); o.rotation.set(rnd(-.15, .15), rnd(0, 6.28), rnd(-.15, .15)); o.scale.setScalar(rnd(.8, 1.25)); o.updateMatrix();
       const lote = flores[k % 2], j = lote.count++;
       lote.setMatrixAt(j, o.matrix);
-      lote.setColorAt(j, c.set(pick(pal)));
+      const flor = pick(pal);
+      const zona = Math.sin(p[0]*.8 + p[2]*.43) + Math.cos(p[2]*1.3 - p[0]*.6);
+      lote.setColorAt(j, c.set(familia && k % 4 ? familia[zona < -.5 ? 0 : zona > .5 ? 2 : 1] : flor));
       B.setMatrixAt(k++, o.matrix); }
     B.count = k;
     if (prado) [...flores, B].forEach(im => { im.userData.corola = true; });

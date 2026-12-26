@@ -193,6 +193,19 @@
   };
 
   // ---------- el personaje ----------
+  // Inclinación del hocico, arco de los bigotes y apertura sin voz.
+  // La mirada se resuelve con la columna existente, sin escalar la cara.
+  const ANIMO = {
+    idle: [0,0,0], smile: [.045,.07,.06], happy: [.087,.12,.14],
+    win: [.135,.15,.23], ilusion: [.093,.096,.15], wow: [.122,.154,.39],
+    focus: [-.07,-.04,0], angry: [-.091,.074,.08],
+    sad: [-.15,-.165,0], cry: [-.165,-.18,.09], hurt: [-.103,-.093,.24]
+  };
+  const REACCION = {
+    jump: 'happy', cheer: 'win', banzai: 'win', fist: 'win', wave: 'smile',
+    dance: 'happy', bow: 'smile', hurt: 'hurt', fall: 'sad', dizzy: 'wow',
+    punch: 'focus', throw: 'focus', push: 'focus'
+  };
   const ACT = { jump: 1.3, cheer: 2.6, banzai: 2.6, fist: 2.2, dance: 4, spin: 2, wave: 2, bow: 2.4, fall: 2.2, hurt: 1, dizzy: 2, throw: 1.2, punch: .9, push: 1.4, skip: 2 };
   const mon = async (h = 1.4) => {
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
@@ -241,9 +254,26 @@
       if (ondular && z > .846 && y > .084 && Math.abs(x) > .05)
         bigotes[x > 0 ? 1 : 0].push(i, smooth((Math.abs(x) - .05) / .034));
     }
+    let fija = null, emocion = null, hasta = 0;
+    let saludo = 0, arco = 0, apertura = 0;
+    const mood = (n, secs) => {
+      const gesto = Object.hasOwn(ANIMO,n) && n !== 'idle' ? ANIMO[n] : null;
+      if (secs === 0) fija = gesto;
+      else { emocion = gesto; hasta = t + (secs || 1.65); }
+    };
+    const expresar = (dt, mirada) => {
+      const evento = t < hasta && emocion;
+      const pose = evento || (act && ANIMO[REACCION[act.n]]) ||
+        (mirada && ANIMO[mirada.cara]) || fija || ANIMO.idle;
+      // Hocico, bigotes y mandíbula llegan por separado al nuevo gesto.
+      // Un segundo acontecimiento parte del gesto visible, incluso a mitad de vuelo.
+      saludo += (pose[0] - saludo) * (1 - Math.exp(-dt*7));
+      arco += (pose[1] - arco) * (1 - Math.exp(-dt*5));
+      apertura += (pose[2] - apertura) * (1 - Math.exp(-dt*11));
+    };
     const ondula = (l, lado) => {
       if (!l.length) return;
-      const a = lado * (.058 + .028 * activity) * Math.sin(t * 3.8 + lado * .43);
+      const a = lado * (arco + (.058 + .028 * activity) * Math.sin(t * 3.8 + lado * .43));
       const c = Math.cos(a) - 1, s = Math.sin(a);
       for (let j = 0; j < l.length; j += 2) {
         const i = l[j], w = l[j+1], ix = i*3;
@@ -256,7 +286,8 @@
     };
     let voz = 0;
     const hablar = dt => {
-      const volumen = K.VOZ?.mouth?.('hakuryu') || 0;
+      const sonido = K.VOZ?.mouth?.('hakuryu') || 0;
+      const volumen = sonido || (apertura > .001 ? apertura : 0);
       if (!volumen && !voz) return;
       voz += (volumen - voz) * (1 - Math.exp(-dt * (volumen > voz ? 29 : 16)));
       if (voz < .001) voz = 0;
@@ -362,11 +393,12 @@
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
       const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
+      if (vuelo) expresar(dt, mirada);
       const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (tilt + .07 * voz + (mirada?.alto || 0) - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (Math.max(-.38, Math.min(.38, tilt + saludo + .07 * voz + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
@@ -455,7 +487,7 @@
     const startAct = (n, secs) => { if (n === 'idle' || n === 'walk' || n === 'run') { act = null; return; } act = { n, t0: t, d: secs || ACT[n] || 2 }; if (K.VOZ) try { K.VOZ.act('hakuryu', n, g); } catch (e) { } };
     g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); mesh.material = mesh.material.clone(); if (mesh.geometry.attributes.placa) nacar(mesh.material); mesh.material.transparent = true; mesh.material.depthWrite = true; };
     Object.assign(g.userData, {
-      act: (n, secs) => startAct(n, secs), mood: () => null, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
+      act: (n, secs) => startAct(n, secs), mood, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
       force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
       snap: (tt = 2) => { init = false; for (let k = 0; k < Math.round(tt * 60); k++) tick(1 / 60); } }); // arma la pose sin esperar (fotos, selección)
     // primera pose ya enroscada (la caja de medidas no queda como dragón recto)

@@ -405,6 +405,30 @@ const zenDeco = (st, sc, N) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2,
   S3.rays(st, sc, { n: 6, dir: [.18, -1, .42], pts: [[-9, 15, -16], [-3, 16, -18], [4, 15, -17], [9, 15, -15], [-13, 14, -10], [13, 14, -9]], len: [20, 28], w: [1.6, 3.2], col: '#ffd9a0', a: .13 }); };
 
 // ===================== Rastrillo Zen: pinta la arena con tu color =====================
+// La CPU mueve el mismo rastrillo que una persona. Buscar entre las cuatro
+// casillas cercanas sin ordenar el tablero entero cada vez que pinta.
+const zenAim = (p, free, i, dt) => {
+  const pos = p.mon.position;
+  p.tt -= dt;
+  if (p.tt <= 0 || !p.tgt || p.tgt.own === i) {
+    const near = [];
+    for (const cell of free) {
+      if (cell.own === i) continue;
+      const d = Math.hypot(cell.x - pos.x, cell.z - pos.z) + (cell.own >= 0 ? .8 : 0);
+      if (near.length === 4 && d >= near[3].d) continue;
+      let j = near.length;
+      while (j && near[j - 1].d > d) j--;
+      near.splice(j, 0, { cell, d });
+      if (near.length > 4) near.pop();
+    }
+    p.tgt = near.length ? near[ri(near.length)].cell : null;
+    p.tt = G.FZ_T(p.cpu, rnd(.5, .9));
+  }
+  if (!p.tgt) { p.ix = p.iz = 0; return; }
+  const dx = p.tgt.x - pos.x, dz = p.tgt.z - pos.z;
+  const scale = p.stick / (Math.hypot(dx, dz) || 1);
+  p.ix = dx * scale; p.iz = dz * scale;
+};
 MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'En el jardín zen del templo, cada quien tiene un rastrillo de su color. Muévete con tu palanca: donde pasas, la arena se pinta de tu color. ¡Puedes pintar encima del color de los demás! Gana quien tenga más arena al final. 25 segundos.', how: () => '🕹️ Muévete con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#bfe3ff', '#e6f4ff', '#fff8ea'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;
     const S3 = G.FZ_SCN3, fancy = S3 && S3.on(); const N = 10, H = N / 2; const ROCKS = [[-1.6, 1.4, .9], [2.2, -1.8, .75], [.4, 2.6, .55]];
@@ -417,10 +441,16 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
     const START = [[-H + .7, H - .7], [H - .7, -H + .7], [H - .7, H - .7], [-H + .7, -H + .7]];
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(START[i][0], .3, START[i][1]); sc.add(mon);
       mon.add(zenRakeTool(hexOf(COLS[i])));
-      P.push({ mon, tint: BD.tint(hexOf(COLS[i])), vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null, tt: 0 }); }
+      const cpu = G.FZ_CPU(S0.pl[i]);
+      mon.rotation.y = Math.atan2(-mon.position.x, -mon.position.z);
+      P.push({ mon, tint: BD.tint(hexOf(COLS[i])), vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0,
+        cpu, stick: Math.min(1, G.FZ_K(cpu, 'f', .8)), tgt: null, tt: 0 }); }
     G.FZ_FIT(st, ...CAM, 5.4, 4.3); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const pct = (i) => Math.round(P[i].cnt / total * 100);
-    const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
+    const off = C.pads(S0.pl, 'stick', (i, x, y) => {
+      const l = Math.max(1, Math.hypot(x, y));
+      P[i].ix = x / l; P[i].iz = y / l;
+    });
     const touched = [];
     const claim = (cell, i, x, z) => {
       if (!cell || cell.rock) return;
@@ -430,10 +460,11 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       else if (d > cell.dist) return;
       cell.pick = i; cell.dist = d; cell.tie = false;
     };
-    const ck = F.clock(25); await C.countdown(); let sndT = 0;
+    await C.countdown();
+    const ck = F.clock(25); let sndT = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); sndT -= dt;
-      P.forEach((p, i) => { if (p.cpu) { p.tt -= dt; if (p.tt <= 0 || !p.tgt || p.tgt.own === i) { p.tt = rnd(.5, .9); const cand = free.filter(c => c.own !== i); cand.sort((a, b) => (Math.hypot(a.x - p.mon.position.x, a.z - p.mon.position.z) - (a.own >= 0 ? -.8 : 0)) - (Math.hypot(b.x - p.mon.position.x, b.z - p.mon.position.z) - (b.own >= 0 ? -.8 : 0))); p.tgt = cand[ri(Math.min(4, cand.length))]; }
-          if (p.tgt) { const dx = p.tgt.x - p.mon.position.x, dz = p.tgt.z - p.mon.position.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; } }
+      P.forEach((p, i) => {
+        if (p.cpu) zenAim(p, free, i, dt);
         const SP = 3.3; p.vx += (p.ix * SP - p.vx) * Math.min(1, dt * 8); p.vz += (p.iz * SP - p.vz) * Math.min(1, dt * 8);
         let nx = p.mon.position.x + p.vx * dt, nz = p.mon.position.z + p.vz * dt; nx = Math.max(-H + .3, Math.min(H - .3, nx)); nz = Math.max(-H + .3, Math.min(H - .3, nz));
         ROCKS.forEach(([x, z, r]) => { const dx = nx - x, dz = nz - z, d = Math.hypot(dx, dz), m = r + .35; if (d < m) { nx = x + dx / (d || 1) * m; nz = z + dz / (d || 1) * m; } });
@@ -444,7 +475,10 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       touched.length = 0;
       P.forEach((p, i) => {
         const pos = p.mon.position;
-        const fx = pos.x + Math.sin(p.mon.rotation.y) * .45, fz = pos.z + Math.cos(p.mon.rotation.y) * .45;
+        // En reposo la punta no pinta una segunda casilla solo por quedar
+        // mirando al interior del tablero desde uno de los puestos del fondo.
+        const reach = Math.hypot(p.vx, p.vz) > .3 ? .45 : 0;
+        const fx = pos.x + Math.sin(p.mon.rotation.y) * reach, fz = pos.z + Math.cos(p.mon.rotation.y) * reach;
         const foot = Math.floor(pos.z + H) * N + Math.floor(pos.x + H);
         const c = Math.floor(fx + H), r = Math.floor(fz + H);
         claim(cells[foot], i, fx, fz);
@@ -465,8 +499,8 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       P.forEach((p, i) => {
         if (p.shown === p.cnt) return;
         p.shown = p.cnt;
-        tg.set(i, '<b>' + pct(i) + '%</b> · ' + p.cnt);
-      }); tg.place(); return t > 25; });
+        tg.set(i, '<b>' + p.cnt + (p.cnt === 1 ? ' zona' : ' zonas') + '</b> · ' + pct(i) + '%');
+      }); tg.place(); return t >= 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
     const order = F.rankBy(n, i => P[i].cnt); const oro = F.primeros(order);
     for (const i of oro) {
@@ -506,12 +540,32 @@ const kasaDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, P
   S3.motes(st, sc, { kind: 'glow', n: 40, box: [0, 6, -10, 30, 10, 14], cols: ['#ffb060'], size: .09, fall: -.25, sway: .4, a: .7 }); };
 
 // ===================== ¿Dónde está Tanuki? sombreros que se revuelven =====================
+// Cada rival sigue un sombrero desde la presentación, igual que el jugador.
+// Si pierde la pista en un cruce, se queda mirando la posición anterior.
+// No conoce la posición de Tanuki al elegir.
+const seguirSombrero = (p, a, b, ronda) => {
+  if (!p.cpu || (p.track !== a && p.track !== b)) return;
+  const error = G.FZ_K(p.cpu, 'b', .08 + .04 * ronda);
+  if (Math.random() >= error) p.track = p.track === a ? b : a;
+};
 // botones 1-2-3 por jugador, en su esquina
 const pads3 = (players, onPick) => { const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
   const els = {}; hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad2 ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]); el.innerHTML = [0, 1, 2].map(j => `<button data-s="${j}" style="font:900 26px system-ui">${j + 1}</button>`).join(''); box.appendChild(el); els[i] = el;
     el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); onPick(i, +b.dataset.s); })); });
   const kd = (e) => { if (e.repeat || hs[0] == null) return; const j = ['1', '2', '3'].indexOf(e.key); if (j >= 0) onPick(hs[0], j); }; addEventListener('keydown', kd); ov().appendChild(box);
-  return { mark: (i, j) => { const el = els[i]; if (!el) return; el.querySelectorAll('button').forEach((b, k) => { b.style.opacity = j == null || k === j ? 1 : .35; b.style.outline = k === j ? '4px solid #fff' : ''; }); }, off: () => { box.remove(); removeEventListener('keydown', kd); } }; };
+  const activo = ready => Object.values(els).forEach(el => {
+    el.style.opacity = ready ? '1' : '.56';
+    el.setAttribute('aria-disabled', String(!ready));
+    el.style.boxShadow = ready ? '0 0 0 3px #fff,0 3px 16px #ffe179' : '';
+  });
+  activo(false);
+  // El contenedor superior gira media vuelta. Deja el botón de cada
+  // número al mismo lado de la pantalla que su sombrero. Los índices del
+  // mando y el orden del DOM se conservan.
+  queueMicrotask(() => {
+    for (const el of Object.values(els)) if (el.closest('.fz-e-t')) el.style.flexDirection = 'row-reverse';
+  });
+  return { activo, mark: (i, j) => { const el = els[i]; if (!el) return; el.querySelectorAll('button').forEach((b, k) => { b.style.opacity = j == null || k === j ? 1 : .35; b.style.outline = k === j ? '4px solid #fff' : ''; }); }, off: () => { box.remove(); removeEventListener('keydown', kd); } }; };
 MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'Tanuki se esconde debajo de uno de los 3 sombreros de paja… ¡y los sombreros se revuelven! No le quites el ojo. Cuando paren, elige 1, 2 o 3 con tus botones. Se revuelven cada vez más rápido, ¡hasta volverse locos! 4 rondas: gana quien más veces encuentre a Tanuki.', how: () => '👆 Elige 1, 2 o 3',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd9a8', '#ffeed6', '#fff8ec'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;
     F.floor(sc, 0xcfc6b4, 90); const KCAM = G.FZ_SCN3 && G.FZ_SCN3.on() ? [new TH.Vector3(0, 2, .6), 9.4, 2.1] : [new TH.Vector3(0, 1.3, .6), 8.8, 3.2]; if (G.FZ_SCN3 && G.FZ_SCN3.on()) kasaDeco(st, sc); else { const hl = PT.hall(7, 3.4); hl.position.set(0, 0, -6); sc.add(hl); [-4.5, 4.5].forEach(x => { const l = PT.lanternStone(1.1); l.position.set(x, 0, -2.5); sc.add(l); }); for (let k = 0; k < 4; k++) { const t = PT.tree(k % 2 === 0, 1.5); t.position.set((k < 2 ? -1 : 1) * (7 + (k % 2) * 2.2), 0, -3 - k % 2); sc.add(t); } }
@@ -531,21 +585,46 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       });
       tg.place();
     }; upd(); const placer = () => tg.place(); st.upd.push(placer);
-    let open = false, t0 = 0; const pad = pads3(S0.pl, (i, j) => { if (!open || P[i].pick != null) return; P[i].pick = j; P[i].at = performance.now() - t0; pad.mark(i, j); C.tone(600 + j * 120, 0, .06, 'sine', .05); });
+    // La pausa y el ritmo infantil afectan a todos por igual. Un botón o
+    // una decisión de CPU solo cuentan durante el reloj activo de la ronda.
+    let open = false, elapsed = 0;
+    const choose = (i, j) => {
+      const p = P[i];
+      if (!open || window.kPause?.paused || elapsed >= 5 || p.pick != null) return;
+      p.pick = j; p.at = Math.round(elapsed * 1000);
+      if (!p.cpu) { pad.mark(i, j); C.tone(600 + j * 120, 0, .06, 'sine', .05); }
+    };
+    const pad = pads3(S0.pl, choose);
     const lift = (k, up, ms = 350) => { const h = H3[slot[k]]; return st.tween(ms, e => { h.position.y = 1 + (up ? e : 1 - e) * 1.25; h.rotation.z = (up ? e : 1 - e) * .25; }); };
     const swap = (a, b, ms) => { const ha = H3[slot[a]], hb = H3[slot[b]], xa = SX[a], xb = SX[b]; const r = Math.abs(xb - xa) / 2 * .6; C.tone(300 + ri(150), 0, .05, 'triangle', .03);
       return st.tween(ms, e => { ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; }); };
-    const ROUNDS = [[5, 400], [7, 300], [9, 220], [12, 165]]; // Mario: cada vez más rápido (y dentro de cada ronda también acelera) await C.countdown();
+    const ROUNDS = [[5, 400], [7, 330], [9, 270], [12, 230]];
     for (let r = 0; r < ROUNDS.length; r++) { const [sw, ms] = ROUNDS[r]; let pos = ri(3); // posición de Tanuki
+      P.forEach((p, i) => { p.track = pos; p.pick = null; pad.mark(i, null); });
       tanu.visible = true; tanu.position.set(SX[pos], 1.35, 0);
       const rule = r ? '' : '<small>En empate gana quien tarde menos en total al acertar.</small>';
       await C.banner(`Ronda ${r + 1} · Tanuki está en el <b>${pos + 1}</b>${rule}`, r ? 900 : 2200); await lift(pos, true, 250); await sleep(500); await lift(pos, false, 250); tanu.visible = false;
       const tH = slot[pos]; // sombrero que tapa a Tanuki
-      for (let k = 0; k < sw; k++) { const a = ri(3), b = (a + 1 + ri(2)) % 3; await swap(a, b, Math.max(110, ms * (1 - .4 * k / sw))); }
-      pos = slot.indexOf(tH); P.forEach((p, i) => { p.pick = null; pad.mark(i, null); });
-      await C.banner('<b>¿Dónde está Tanuki?</b><small>Elige 1, 2 o 3</small>', 700); open = true; t0 = performance.now();
-      P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (open && p.pick == null) { p.pick = Math.random() < .7 - r * .11 ? pos : (pos + 1 + ri(2)) % 3; p.at = performance.now() - t0; } }, rnd(700, 2600)); });
-      const ck = F.clock(5); await F.runLoop(st, t => { ck.set(t); return t > 5 || P.every(p => p.pick != null); }); ck.rm(); open = false;
+      for (let k = 0; k < sw; k++) {
+        const a = ri(3), b = (a + 1 + ri(2)) % 3;
+        await swap(a, b, Math.max(185, ms * (1 - .4 * k / sw)));
+        P.forEach(p => seguirSombrero(p, a, b, r));
+      }
+      pos = slot.indexOf(tH);
+      for (const p of P) if (p.cpu) p.react = G.FZ_T(p.cpu, rnd(.82, 1.85) + r * .12);
+      elapsed = 0; open = true; pad.activo(true);
+      C.tone(790, 0, .12, 'sine', .06);
+      const aviso = C.banner('<b>¿Dónde está Tanuki?</b><small>Elige ahora · 1, 2 o 3</small>', 700);
+      const ck = F.clock(5);
+      await F.runLoop(st, t => {
+        elapsed = t; ck.set(t);
+        P.forEach((p, i) => {
+          if (p.cpu && p.pick == null && t >= p.react) choose(i, p.track);
+        });
+        return t >= 5 || P.every(p => p.pick != null);
+      });
+      open = false; pad.activo(false); ck.rm();
+      await aviso;
       P.forEach((p, i) => { if (p.pick != null) { const d = new TH.Mesh(new TH.SphereGeometry(.115, 12, 8), Mt(hexOf(C.COLS[i]))); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
       await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true; Z().drum && Z().drum(500); await sleep(500); await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
       st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;

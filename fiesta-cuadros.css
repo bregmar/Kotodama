@@ -404,3 +404,30 @@
   #fzov .fz-hitbox{justify-content:space-between}
   #fzov .fz-hitbox .fz-hit{max-width:36vw}
 }
+
+/* Final de un minijuego. Cartela baja con dos alas de laca y el premio
+   en relieve. Los nombres largos y los empates pueden ocupar dos líneas. */
+#fzov .fz-ban.fzb.fz-victoria{
+  width:max-content;max-width:min(88vw,740px);padding:10px clamp(22px,4vw,52px) 12px;
+  min-width:min(30vw,320px);border-radius:40px 10px;
+  font-size:clamp(22px,3.2vw,34px);line-height:1.1;font-weight:800;
+  background:var(--fq-wave) padding-box,linear-gradient(175deg,#483997,#211750 58%,#170f38) padding-box,var(--fq-gold) border-box!important;
+  color:#fffcea!important;text-shadow:0 2px #221043;overflow-wrap:anywhere;
+}
+#fzov .fz-victoria .fzb-t small{
+  font-size:clamp(16px,2vw,21px)!important;font-weight:800!important;
+  color:#ffdd78!important;line-height:1.14!important
+}
+#fzov .fz-victoria::before,#fzov .fz-victoria::after{
+  content:"";position:absolute;width:15px;height:15px;left:-10px;top:calc(50% - 9px);
+  border:2px solid #fff1af;background:linear-gradient(135deg,#ffdc71,#ec7806);
+  box-shadow:0 0 0 3px #271348,0 0 15px #ffca44;transform:rotate(45deg)
+}
+#fzov .fz-victoria::after{left:auto;right:-10px}
+@media(max-height:510px){
+  #fzov .fz-ban.fzb.fz-victoria{bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:20px;padding:6px 26px;border-radius:26px 9px}
+  #fzov .fz-victoria .fzb-t small{margin-top:1px;font-size:15px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #fzov .fz-ban.fz-victoria{animation:none}
+}

@@ -162,6 +162,54 @@ const build = () => { const TH = T(); if (res) return res;
   const glint = J._star || (J._star = Z().canvasTex(128, 128, (g2) => { g2.translate(64, 64); const gr = g2.createRadialGradient(0, 0, 0, 0, 0, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, r = k % 2 ? 9 : 62; g2.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g2.closePath(); g2.fill(); }));
   return res = { g, mat, glint }; };
 C.mesh = (s = 1) => { const TH = T(), R = build(), m = new TH.Mesh(R.g, R.mat); m.castShadow = true; m.scale.setScalar(s); m.userData.noDispose = 1; return m; };
+// Dos arcos detrás de la silueta. Las monedas no caen sobre la cara ni
+// dependen de la altura del suelo. El centro se fija al terminar el giro.
+C.laurel = (st, ganadores) => {
+  const TH = T(), escena = st.s, lista = [];
+  const lateral = new TH.Vector3(1,0,0).applyQuaternion(st.cam.quaternion);
+  const atras = new TH.Vector3(0,0,-1).applyQuaternion(st.cam.quaternion);
+  const pares = ganadores.length === 1 ? 4 : 2;
+  for (const actor of ganadores) {
+    const u = actor.userData, origen = actor.getWorldPosition(new TH.Vector3());
+    const h = (u.h || 1.5) * actor.getWorldScale(new TH.Vector3()).y;
+    origen.addScaledVector(atras, .34*h);
+    if (u.flyer) {
+      origen.y += .5*h;
+      origen.addScaledVector(lateral, -.23*h);
+    }
+    for (let i = 0; i < pares; i++) for (const lado of [-1,1]) {
+      const m = C.mesh();
+      m.visible = m.castShadow = false;
+      escena.add(m);
+      lista.push({ m, origen, h, lado, i });
+    }
+  }
+  const inicio = performance.now();
+  let timbre = -1;
+  const paso = () => {
+    const t = (performance.now() - inicio) / 1000;
+    if (st.dead || st.s !== escena || t >= 1.96) {
+      for (const {m} of lista) escena.remove(m);
+      const k = st.upd.indexOf(paso);
+      if (k >= 0) st.upd.splice(k,1);
+      return;
+    }
+    for (const {m, origen, h, lado, i} of lista) {
+      const p = (t - .20*i) / 1.32;
+      m.visible = p > 0 && p < 1;
+      if (!m.visible) continue;
+      const arco = Math.sin(Math.PI*p);
+      m.position.copy(origen).addScaledVector(lateral,lado*h*(.42+.27*arco));
+      m.position.y += h*(.06 + 1.12*p + .09*arco);
+      m.quaternion.copy(st.cam.quaternion);
+      m.rotateY(lado*(p*7 + .12*i));
+      m.rotateZ(lado*(p-.5));
+      m.scale.setScalar(h*.222*Math.min(1,arco*1.8));
+      if (i > timbre && p > .29) { timbre = i; C.ding(i); }
+    }
+  };
+  st.upd.push(paso);
+};
 const glintAt = (st, at, col = '#fff6c8', size = 1.1, ms = 320) => { const TH = T(), sp = new TH.Sprite(new TH.SpriteMaterial({ map: build().glint, color: col, transparent: true, depthWrite: false, depthTest: false, blending: TH.AdditiveBlending })); sp.renderOrder = 40; sp.position.copy(at); st.s.add(sp); const t0 = performance.now(), sp0 = rnd(-3, 3);
   const f = () => { const k = (performance.now() - t0) / ms; if (k >= 1 || !sp.parent) { st.s.remove(sp); sp.material.dispose(); const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); return; } sp.scale.setScalar(size * Math.sin(k * Math.PI)); sp.material.rotation = sp0 * k; }; st.upd.push(f); };
 const wp = (t, v) => t && t.isObject3D ? t.getWorldPosition(v) : v.copy(t);

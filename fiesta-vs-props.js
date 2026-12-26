@@ -22,40 +22,157 @@ const V = {};
 const PHYS = (o) => { const TH = T(), q = Object.assign({}, o); const cc = q.clearcoat; ['clearcoat', 'clearcoatRoughness', 'sheen', 'transmission'].forEach(k => delete q[k]); if (cc) { q.roughness = Math.min(q.roughness ?? .5, .22); q.metalness = q.metalness ?? .08; } return new TH.MeshStandardMaterial(q); };
 
 // ---------- Avioncito de papel (kami hikōki) con papel chiyogami de color ----------
-const chiyo = (col, k) => tex(256, 256, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); const lt = shade(col, 1.35), dk = shade(col, .72);
-  if (k % 2 === 0) { // seigaiha (olas)
-    for (let y = -1; y < 10; y++) for (let x = -1; x < 10; x++) { const cx = x * 32 + (y % 2 ? 16 : 0), cy = y * 16; for (let r = 16; r > 2; r -= 5) { g.beginPath(); g.arc(cx, cy + 16, r, Math.PI, 0); g.fillStyle = r % 2 ? lt : col; g.fill(); g.strokeStyle = dk; g.lineWidth = 1.5; g.stroke(); } } }
-  else { // asanoha (hoja de cáñamo)
-    g.strokeStyle = lt; g.lineWidth = 2; const s = 32; for (let y = 0; y <= h + s; y += s) for (let x = 0; x <= w + s; x += s) { const cx = x + (Math.floor(y / s) % 2 ? s / 2 : 0); for (let a = 0; a < 6; a++) { g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + Math.cos(a * Math.PI / 3) * s * .58, y + Math.sin(a * Math.PI / 3) * s * .58); g.stroke(); } } }
-  g.fillStyle = 'rgba(255,240,200,.35)'; for (let k2 = 0; k2 < 14; k2++) { g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 4, 0, 7); g.fill(); } // flores de oro
-  noise(g, w, h, 2500, .1, ['#fff', '#000']); });
-V.plane = (col, k = 0) => { const TH = T(), grp = new TH.Group();
-  // dardo clásico: dos alas con aleta doblada hacia arriba y quilla de dos capas; cada cara plana marca el doblez
-  const N = [0, .02, -.62], Tc = [0, .02, .34], Lm = [-.27, .02, .34], Lt = [-.36, .1, .34], Rm = [.27, .02, .34], Rt = [.36, .1, .34], Kb = [0, -.13, .34], Kn = [0, -.015, -.42];
-  const tris = [[N, Lm, Tc], [N, Lt, Lm], [N, Tc, Rm], [N, Rm, Rt], [Kn, Tc, Kb], [Kn, Kb, Tc], [N, Tc, Kn]];
-  const pos = [], uv = []; tris.forEach(t => t.forEach(p => { pos.push(...p); uv.push(p[0] + .5, p[2] + .6); }));
-  const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
-  const m = new TH.Mesh(geo, new TH.MeshStandardMaterial({ map: chiyo(hex(col), k), side: 2, roughness: .85, flatShading: true })); m.castShadow = true; grp.add(m);
-  grp.userData.dispose = () => { geo.dispose(); m.material.map.dispose(); m.material.dispose(); }; return grp; };
-// estela de viento (cinta que sigue al avión)
-V.trail = (col, n = 14) => { const TH = T(), pts = Array.from({ length: n }, () => new TH.Vector3()), pos = new Float32Array(n * 2 * 3), al = new Float32Array(n * 2); const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  const g = new TH.BufferGeometry(); g.setIndex(idx); const pa = new TH.Float32BufferAttribute(n * 6, 3); g.setAttribute('position', pa); for (let i = 0; i < n; i++) al[i * 2] = al[i * 2 + 1] = 1 - i / (n - 1);
-  const m = new TH.Mesh(g, new TH.MeshBasicMaterial({ color: col, transparent: true, opacity: .45, side: 2, depthWrite: false, blending: TH.AdditiveBlending })); m.frustumCulled = false;
-  m.userData.reset = (p) => pts.forEach(q => q.copy(p)); m.userData.push = (p, w = .07) => { for (let i = n - 1; i > 0; i--) pts[i].copy(pts[i - 1]); pts[0].copy(p); for (let i = 0; i < n; i++) { const k = w * (1 - i / n); pa.array.set([pts[i].x - k, pts[i].y, pts[i].z, pts[i].x + k, pts[i].y, pts[i].z], i * 6); } g.attributes.position.needsUpdate = true; };
-  return m; };
+// La punta de la hoja está en el borde superior. Las crestas quedan dentro
+// del ala, sin superponer planos que parpadeen al inclinarse el avión.
+const chiyo = (col, k) => tex(256, 256, (g, w, h) => {
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, shade(col, 1.38)); grad.addColorStop(.47, col);
+  grad.addColorStop(1, shade(col, .76)); g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#fffcbd65'; g.lineWidth = 1.6;
+  for (let j = 0; j < 16; j++) for (let i = -1; i < 9; i++) {
+    const x = i * 36 + j % 2 * 18, y = j * 18;
+    if (!k) { // seigaiha
+      for (let r = 5; r <= 18; r += 6) {
+        g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.stroke();
+      }
+    } else { // asanoha
+      g.beginPath();
+      for (let a = 0; a < 6; a++) {
+        g.moveTo(x, y); g.lineTo(x + Math.cos(a * Math.PI / 3) * 12, y + Math.sin(a * Math.PI / 3) * 12);
+      }
+      g.stroke();
+    }
+  }
+  g.translate(128, 0);
+  for (const side of [-1, 1]) {
+    g.save(); g.scale(side, 1);
+    const banda = (a, b, ink) => {
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(a, 256); g.lineTo(b, 256); g.closePath();
+      g.fillStyle = ink; g.fill();
+    };
+    banda(0, 28, '#59173175'); banda(0, 21, '#fff6df'); banda(0, 8, '#ffd66d');
+    banda(95, 128, '#fff4dc'); banda(99, 108, '#ffbc36'); banda(108, 120, shade(col, .8));
+    g.fillStyle = '#ffcb58'; g.fillRect(0, 238, 128, 4);
+    g.fillStyle = '#fff7de'; g.fillRect(0, 242, 128, 14);
+    g.translate(48, 194);
+    // Sellos de ciruelo y de sol. También distinguen carriles sin depender del color.
+    for (const [r, ink] of [[22,'#53234988'],[20,'#ffcc63'],[17,'#fff9e6']]) {
+      g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fillStyle = ink; g.fill();
+    }
+    g.fillStyle = shade(col, .72);
+    if (k) { g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); }
+    else for (let i = 0; i < 5; i++) {
+      g.rotate(Math.PI * .4); g.beginPath(); g.arc(0, -7, 6, 0, 7); g.fill();
+    }
+    g.fillStyle = '#ffe177'; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
+    g.restore();
+  }
+});
+V.plane = (col, k = 0) => {
+  const TH = T(), grp = new TH.Group(), pos = [], uv = [], tint = [];
+  // De la quilla al alerón. Una sola malla, con un pequeño valle a cada
+  // lado del lomo y el canto levantado para atrapar la luz al virar.
+  const perfil = [[0,-.125,.32,.65],[.018,.07,.39,1],[.073,.008,.36,.77],
+    [.33,.038,.39,1],[.385,.076,.405,.95],[.445,.165,.42,1]];
+  for (const lado of [-1, 1]) for (let i = 1; i < perfil.length; i++) {
+    const a = perfil[i - 1], b = perfil[i];
+    for (const [x,y,z,brillo] of [[0,.028,-.69,1],a,b]) {
+      pos.push(lado * x,y,z); uv.push(.5 + lado * x * 1.09, .986 - (z + .69) * .87);
+      tint.push(brillo, brillo, brillo);
+    }
+  }
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new TH.Float32BufferAttribute(tint, 3)); geo.computeVertexNormals();
+  const mat = new TH.MeshStandardMaterial({ map: chiyo(hex(col), k), vertexColors: true, side: 2, roughness: .74 });
+  const m = new TH.Mesh(geo, mat); m.castShadow = true; grp.add(m);
+  grp.userData.dispose = () => { geo.dispose(); mat.map.dispose(); mat.dispose(); }; return grp;
+};
+// Dos hilos de viento bajo los alerones, en una sola malla. La duración se
+// mide en fase de vuelo, no en fotogramas: también funciona a 30 Hz.
+V.trail = col => {
+  const TH = T(), n = 20, pos = new TH.Float32BufferAttribute(n * 12, 3);
+  const g = new TH.BufferGeometry(), indices = [], color = [];
+  const ink = new TH.Color(col), a = new TH.Vector3(), b = new TH.Vector3();
+  const prev = [a.clone(), b.clone()];
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1);
+    for (let j = 0; j < 4; j++) color.push(1 + (ink.r-1)*k, 1 + (ink.g-1)*k, 1 + (ink.b-1)*k, 1-k);
+    if (i) for (const j of [4*i,4*i+2]) indices.push(j-4,j-3,j,j-3,j,j+1);
+  }
+  g.setIndex(indices); g.setAttribute('position', pos);
+  g.setAttribute('color', new TH.Float32BufferAttribute(color, 4));
+  const m = new TH.Mesh(g, new TH.MeshBasicMaterial({ vertexColors: true, transparent: true, side: 2, depthWrite: false }));
+  m.frustumCulled = false;
+  let last, next;
+  const sample = (s, p) => {
+    const w = .03;
+    pos.setXYZ(s, p.x - w, p.y, p.z); pos.setXYZ(s+1, p.x + w, p.y, p.z);
+  };
+  m.userData.reset = () => { last = -1; };
+  m.userData.push = (pl, t) => {
+    a.set(-.385,.076,.405).multiplyScalar(pl.scale.x).applyQuaternion(pl.quaternion).add(pl.position);
+    b.set(.385,.076,.405).multiplyScalar(pl.scale.x).applyQuaternion(pl.quaternion).add(pl.position);
+    if (last < 0) {
+      for (let i = 0; i < n; i++) { sample(i*4,a); sample(i*4+2,b); }
+      next = t + .007;
+    }
+    while (next <= t) {
+      pos.array.copyWithin(12, 0, pos.array.length - 12);
+      const f = (next - last) / (t - last);
+      sample(4, prev[0].lerp(a, f)); sample(6, prev[1].lerp(b, f));
+      last = next; next += .007;
+    }
+    sample(0, a); sample(2, b); prev[0].copy(a); prev[1].copy(b); last = t;
+    pos.needsUpdate = true;
+  };
+  return m;
+};
+// Un solo lote de hojas y tréboles en los bordes de ambas pistas.
+V.meadow = rand => {
+  const TH = T(), pos = [], ink = [], c = new TH.Color();
+  const triangle = (a,b,d,col) => {
+    pos.push(...a,...b,...d); c.set(col);
+    for (let i = 0; i < 3; i++) ink.push(c.r,c.g,c.b);
+  };
+  const flores = [0xff8ba4,0xffefd9,0xffc936,0xffadc9,0xfffbe5];
+  for (let i = 0; i < 420; i++) {
+    const x = i % 5 ? (i % 2 ? 1 : -1) * (4 + rand() * 2.8) : (rand() - .5) * .56;
+    const z = -.5 - 27 * rand(), r = .065 + rand() * .085;
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.26 + i, dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+      triangle([x+.25*dz,.01,z-.25*dx],[x+dx,.05+r*rand(),z+dz],[x-.25*dz,.01,z+.25*dx],
+        j % 2 ? 0x529a45 : 0x83bf43);
+    }
+    if (i % 3) continue;
+    const y = .07 + r, col = flores[i % flores.length];
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.26 + i, dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+      const edge = [x+dx,y+.04,z+dz], center = [x,y,z];
+      triangle(center, [x+dx*.65+dz*.38,y+.03,z+dz*.65-dx*.38], edge, col);
+      triangle(center, edge, [x+dx*.65-dz*.38,y+.03,z+dz*.65+dx*.38], col);
+    }
+    triangle([x-r*.32,y+.015,z-r*.24],[x+r*.32,y+.015,z-r*.24],[x,y+.03,z+r*.38],0xff9933);
+  }
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position', new TH.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color', new TH.Float32BufferAttribute(ink,3)); geo.computeVertexNormals();
+  return new TH.Mesh(geo,new TH.MeshStandardMaterial({ vertexColors:true, side:2, roughness:1 }));
+};
 // diana de tiro: tabla de hinoki con aros pintados, orilla dorada y cuerda de paja trenzada
 V.target = () => { const TH = T(), grp = new TH.Group();
-  const face = once('tgFace', () => tex(512, 512, (g, w) => { const c = w / 2, R = c - 2, rs = [[1.5, '#fbf6ea'], [1.27, '#fbf6ea'], [1.05, '#2f6fe0'], [.82, '#2f6fe0'], [.6, '#ffd23a'], [.42, '#ffd23a'], [.25, '#e0262e']];
-    rs.forEach(([r, col], k) => { g.beginPath(); g.arc(c, c, R * r / 1.5, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = k === 1 || k === 3 || k === 5 ? 2 : 5; g.strokeStyle = k % 2 ? 'rgba(0,0,0,.18)' : '#1d1a16'; g.stroke(); });
+  const face = once('tgFace', () => tex(512, 512, (g, w) => { const c = w / 2, R = c, rs = [[1.6, '#fffae7'], [1.34, '#fff5d6'], [1.1, '#1971e9'], [.89, '#378ffa'], [.7, '#ffb427'], [.49, '#ffd94c'], [.3, '#f52946']];
+    rs.forEach(([r, col], k) => { g.beginPath(); g.arc(c, c, R * r / 1.6, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = k === 1 || k === 3 || k === 5 ? 2 : 5; g.strokeStyle = k % 2 ? 'rgba(0,0,0,.18)' : '#1d1a16'; g.stroke(); });
     g.fillStyle = '#fff'; g.beginPath(); g.arc(c, c, 8, 0, 7); g.fill(); g.font = '900 44px serif'; g.fillStyle = '#c8202a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('的', c, c - R * .87);
     noise(g, w, w, 5000, .1, ['#000', '#fff']); }));
   const sideT = once('tgSide', () => woodTex('#c89a5c', '#6a4422', 256, 32));
-  const geo = once('tgGeo', () => new TH.CylinderGeometry(1.5, 1.56, .12, 64));
+  const geo = once('tgGeo', () => new TH.CylinderGeometry(1.6, 1.65, .12, 64));
   const mats = once('tgMats', () => [new TH.MeshStandardMaterial({ map: sideT, roughness: .7 }), new TH.MeshStandardMaterial({ map: face, roughness: .65 }), new TH.MeshStandardMaterial({ color: 0x6a4422 })]);
   const disk = new TH.Mesh(geo, mats); disk.position.y = .08; disk.receiveShadow = true; disk.castShadow = true; grp.add(disk);
-  const rope = new TH.Mesh(once('tgRope', () => new TH.TorusGeometry(1.6, .075, 10, 72)), once('tgRopeM', () => new TH.MeshStandardMaterial({ map: tex(256, 32, (g, w, h) => { g.fillStyle = '#d8b864'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a6a2a'; g.lineWidth = 3; for (let x = -h; x < w; x += 10) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.stroke(); } noise(g, w, h, 600, .2, ['#fff7c8', '#5a4010']); }, [24, 1]), roughness: 1 })));
+  const rope = new TH.Mesh(once('tgRope', () => new TH.TorusGeometry(1.67, .075, 10, 72)), once('tgRopeM', () => new TH.MeshStandardMaterial({ map: tex(256, 32, (g, w, h) => { g.fillStyle = '#d8b864'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a6a2a'; g.lineWidth = 3; for (let x = -h; x < w; x += 10) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.stroke(); } noise(g, w, h, 600, .2, ['#fff7c8', '#5a4010']); }, [24, 1]), roughness: 1 })));
   rope.rotation.x = Math.PI / 2; rope.position.y = .14; grp.add(rope);
-  const gold = once('gold', () => new TH.MeshStandardMaterial({ color: 0xe8b84a, metalness: .85, roughness: .28 })), gr = new TH.Mesh(once('tgGold', () => new TH.TorusGeometry(1.5, .025, 6, 72)), gold); gr.rotation.x = Math.PI / 2; gr.position.y = .145; grp.add(gr);
+  const gold = once('gold', () => new TH.MeshStandardMaterial({ color: 0xe8b84a, metalness: .85, roughness: .28 })), gr = new TH.Mesh(once('tgGold', () => new TH.TorusGeometry(1.6, .025, 6, 72)), gold); gr.rotation.x = Math.PI / 2; gr.position.y = .145; grp.add(gr);
   // banderines de esquina (hojas de washi)
   [[-1, 1], [1, 1]].forEach(([s]) => { const pole = new TH.Mesh(once('tgPole', () => new TH.CylinderGeometry(.025, .03, 1.1, 6)), once('tgPoleM', () => new TH.MeshStandardMaterial({ color: 0x3a2a1a, roughness: .6 }))); pole.position.set(s * 1.85, .55, -.6); grp.add(pole);
     const fl = new TH.Mesh(once('tgFlag', () => new TH.PlaneGeometry(.4, .26, 4, 1)), once('tgFlagM', () => new TH.MeshStandardMaterial({ color: 0xe0262e, side: 2, roughness: .9 }))); fl.position.set(s * 1.85 + .2, .96, -.6); grp.add(fl); });

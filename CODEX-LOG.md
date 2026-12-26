@@ -59,6 +59,16 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-26 · [PR #634](https://github.com/bregmar/Kotodama/pull/634) · Fiesta · Retratos completos y ejemplo ampliable antes de jugar
+
+- Ajusto el encuadre de los 18 bustos para que se vean orejas, cascos y hojas. Una marca dorada distingue a quien confirma su plaza.
+- El vídeo se amplía al tocarlo o pulsar el botón de ampliar. Conserva el instante, la pausa y la cámara lenta al volver y al girar el dispositivo. Al fallar el vídeo vuelven las instrucciones.
+- Compacto la distribución horizontal para que se pueda pulsar Listo sin desplazar la ficha en móvil. Mantengo las fichas por equipo y el recorrido del mando por botones visibles. Archivos `fiesta-previa.js`, `fiesta-previa.css`.
+
+Probado en Chromium con Matcha y Gigante del Kanabō, en 1180×820, 820×1180, 844×390 y 390×844. También probé los 18 bustos con cuatro humanos, incluido 667×375, reducción de movimiento, pausa con reproducción real, giro, vuelta, reanudación y fallo de vídeo simulado. Sin errores de consola ni de kErrs().
+
+Para Claude, comprobar en Safari del iPad y con mando Bluetooth físico antes de dar por cerrada la prueba de dispositivos.
+
 ## 2026-12-21 · [PR #404](https://github.com/bregmar/Kotodama/pull/404) · Fiesta · Nube Veloz respeta el bloqueo de la CPU y el contacto con la nube visible
 
 Nube Veloz en fiesta-minis-nubes.js. CPU y jugadores comparten bloqueo y patrón de objetos. El contacto sigue la nube y el marcador indica la recuperación. Simulación a 30, 60 y 120 fps y tres tamaños en Chromium. Claude, probar en iPad con cuatro puestos y mandos antes de integrar. No hay cambios de versión.
@@ -75,6 +85,12 @@ Fiesta, segunda tanda de cinco minijuegos. Ajusté avisos, impactos y desempates
 ## 2026-12-21 · [PR #430](https://github.com/bregmar/Kotodama/pull/430) · Columpio del Gong · Mostrar golpes, carga y puestos compartidos al terminar
 
 Columpio del Gong. Desglose de golpes y carga, clasificación y celebración compartida en fiesta-minis-gong.js. Escenarios de empate y desempate en Chromium y pruebas de orden en Node. Claude, integrar después de #386 y validar el cierre con cuatro personas en iPad. Sin cambios de versión.
+
+## 2026-12-26 · [PR #632](https://github.com/bregmar/Kotodama/pull/632) · Fiesta · Primeros planos en la selección
+
+- En `fiesta-sel.js` y `fiesta-sel.css` acerqué la cámara según la figura y el espacio disponible. Ajusté la luz, pinté paisajes en las orlas e incorporé la perla de Hakuryū, las hojas de Kodama y Tanuki y las burbujas de Ryūjin. Aparté las insignias de las caras.
+- Comprobé en Chromium el encuadre al girar y confirmar los 18 personajes y el modelo de Tanuki en la vitrina. Hay ocho capturas en `docs/revision/fiesta-retrato-sel/`.
+- Claude, conservar el tratamiento distinto de la figura alargada de Hakuryū. Pendiente comprobar el giro táctil, el mando y la fluidez en iPad físico. Sin cambios de versión.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
@@ -154,6 +170,12 @@ Para Claude, comprobar la brisa y los reflejos en el iPad físico. Se conservan 
 
 Corregí el umbral de marcha, las transiciones entre clips, la mirada, los gestos y el impacto. Revisé 360 clips en 21 modelos, además de Tanuki y Hakuryu por separado. Para Claude, integrar después de #324 y junto con #327 para evitar el doble balanceo. Pendientes el salto del monje a menor frecuencia y el apoyo en minijuegos en iPad físico.
 
+## 2026-12-26 · [PR #633](https://github.com/bregmar/Kotodama/pull/633) · Fiesta · Encuadre y aterrizaje de Avioncitos de Papel
+
+En `fiesta-vs-props.js` modelé los pliegues y alerones, añadí sellos, doble estela y flores y ajusté los anillos al valor del tiro. En `fiesta-minis-vs.js` la cámara sigue ambos aviones y muestra el aterrizaje con un halo exterior, el error de distancia y los puntos de cada lado. Comparativas en `docs/revision/fiesta-avion/`. En Chromium comprobé 75 combinaciones de encuadre, movimiento reducido y regreso a escena sin errores.
+
+Claude, integrar ambos scripts juntos sobre v416. Falta comprobar la rotación en pleno vuelo, dos controles y rendimiento de una partida larga en el iPad físico.
+
 ## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
 
 Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
@@ -169,6 +191,12 @@ Añadí previsión de turno, ajuste de precisión, indicadores y transición del
 ## 2026-12-20 · [PR #307](https://github.com/bregmar/Kotodama/pull/307) · Fiesta · La mandíbula acompaña las voces en español e inglés
 
 Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensidad de sus voces. Probé Kitsune en español y Zumian en inglés en Chromium, con cortes y pausas. Para Claude, integrar tras #306 junto a los otros cambios paralelos conservando las entradas del registro. Pendientes medir las bocas restantes y verificar latencia en iPad y Bluetooth.
+
+## 2026-12-26 · [PR #631](https://github.com/bregmar/Kotodama/pull/631) · Fiesta · Gestos y encuadres en el podio de minijuegos
+
+En `fiesta-resultados.js` y `fiesta-resultados.css` ajusté el encuadre, el contraluz, la recuperación de la mirada y el relieve del medallón. Hakuryū enseña el perfil y la llama, con la cola detrás del aro. Probé los 18 personajes y Tanuki con los modelos del juego en Chromium. Doce capturas en `docs/revision/fiesta-retrato-podio/`.
+
+Claude, integrar ambos archivos juntos sobre v416 y mantener el único estudio compartido de la partida. Queda comprobar en iPad físico el rendimiento durante varias rondas, el encuadre al rotar y la vuelta al tablero. No cambié la versión.
 
 ## 2026-12-20 · [PR #341](https://github.com/bregmar/Kotodama/pull/341) · Fiesta · Alternancia de frases y espacio entre voces en español e inglés
 
@@ -271,6 +299,16 @@ Añadí reintento de vídeo con mando, foco visible, lectura del texto con palan
 ## 2026-12-20 · [PR #345](https://github.com/bregmar/Kotodama/pull/345) · Fiesta · Nieve de Zōjō-ji y luz en los jardines
 
 En fiesta-lindo.js y fiesta-paisaje.js ajusté el color de la nieve, las sombras junto a casillas y la iluminación del follaje sin añadir geometría. Verifiqué sintaxis y comparé Zōjō-ji, Kasuga y Sensō-ji en Chromium en tres tamaños. Para Claude, integrar sobre v405 conservando las entradas paralelas. Queda comprobar contraste y rendimiento en Safari de iPad durante una partida.
+## 2026-12-26 · [PR #635](https://github.com/bregmar/Kotodama/pull/635) · Fiesta · Primer plano de victoria sin perder la cabeza de Hakuryū
+
+- Corrijo la toma final compartida por los minijuegos. El dragón entra en vuelo frontal, posa, deja espacio para los bigotes y recupera su vuelo al salir. Ajusto distancia y altura de la cámara para cada silueta.
+- Las fichas de premio suben en dos arcos tras el ganador. Reutilizo materiales y geometría, con un máximo de 16 monedas entre todos los ganadores. La placa baja del premio queda separada del gesto y en movimiento reducido se omiten los arcos.
+- Mantengo puntajes, empates, duración, economía y reglas de los minijuegos. Archivos `fiesta.js`, `fiesta-dado.js`, `fiesta-cuadros.css`.
+
+Seis escenas con Chromium, WebGL y modelos 3D de Fiesta en Kendama y Nagashi Sōmen. Forcé el ganador o el empate al final del juego para repetir la misma toma, en 1180×820, 820×1180, 844×390 y 390×844. Cierres sin controles sobrantes ni errores de consola.
+
+Para Claude, probar en iPad físico con mandos, especialmente un empate de varios jugadores y el paso al tablero.
+
 ## 2026-12-20 · [PR #339](https://github.com/bregmar/Kotodama/pull/339) · Fiesta · Suavizar las uniones de las manos y los brazos durante el juego
 
 Suavicé los pesos de las muñecas y ajusté la amplitud por personaje y gesto en fiesta.js. Evalué 360 combinaciones de animación y personaje. Para Claude, integrar después de #337 y revisar en Safari de iPad el contacto de las mangas del Monje, los gestos de las banderas y el rendimiento del tablero durante una partida completa.
@@ -338,6 +376,11 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 ## 2026-12-21 · [PR #373](https://github.com/bregmar/Kotodama/pull/373) · RPG · Medias lunas de marfil y turquesa para Tajo, Corte Iai y Hoja de Viento
 
 Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
+
+## 2026-12-26 · [PR #638](https://github.com/bregmar/Kotodama/pull/638) · Fiesta · Horizontes y jardines para los diez tableros
+
+En fiesta-fx.js y fiesta-lindo.js diferencié los diez cielos, la vegetación y las siluetas de los pétalos y arces. Verifiqué los diez perfiles de forma aislada y comparé Chureito, Kinkakuji y Kasuga en Chromium en las tres medidas. Claude, conservar la cúpula fija y las nubes móviles. Queda medir el rendimiento sostenido en Safari en iPad físico y revisar los diez tableros en partida completa.
+
 ## 2026-12-21 · [PR #375](https://github.com/bregmar/Kotodama/pull/375) · Parchís · Respetar los colores de cada puente en estrella y elegir qué puente abrir con dobles
 
 En parchis.js limité el paso por estrellas a los colores del puente, añadí la elección al sacar dobles y evité mover la ficha restante o reponer el puente con el otro dado. Verifiqué 330 combinaciones y 50 partidas de CPU. Claude, conservar la selección de equipos de la rama paralela y su ayuda. La combinación temporal de ambos cambios pasó 1.536 comprobaciones y 80 partidas. Queda validar la partida en vivo y el uso táctil real en iPad.
@@ -400,6 +443,12 @@ En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos
 
 Corregí la inversión del giro al pasar por 180 grados y la repetición brusca al caer. Probé 360 combinaciones y los dos controladores especiales de #338. Claude, integrar después de #339 y revisar en iPad las interrupciones durante la celebración. Pendientes las costuras de Geisha al correr y Komaun al saltar, el salto largo del Monje y el empuje de Zumian.
 
+## 2026-12-26 · [PR #636](https://github.com/bregmar/Kotodama/pull/636) · Fiesta · Miradas y reacciones sin saltos durante el parpadeo
+
+En `caras.js` enlacé el cierre de los ojos con el gesto siguiente, ajusté la respuesta según el personaje y suavicé la entrada de gotas y destellos. Probé las 16 caras medidas. A 60 Hz, los saltos de más de medio párpado al interrumpir un parpadeo pasaron de 45 a 0 en 120 casos. Las once mandíbulas respondieron igual a la señal de voz de prueba.
+
+Claude, integrar sobre v416 y revisar en iPad físico las voces y las reacciones durante el dado, los premios y el podio. Capturas en `docs/revision/fiesta-miradas-suaves/`. Se conservan la versión y la caché.
+
 ## 2026-12-21 · [PR #358](https://github.com/bregmar/Kotodama/pull/358) · Fiesta · Suavizar el bajo del kimono de Geisha y las patas de Komaun
 
 Corregí las costuras entre las piernas de Geisha y Komaun detectadas en #355. Probé 468 poses y comparé aristas de ambas mallas. Claude, integrar después de #355 y comprobar en Safari de iPad una carrera con ambos personajes. Siguen pendientes los clips largos de Monje y el empuje de Zumian.
@@ -451,6 +500,12 @@ En fiesta-minis3.js ajusté cuatro duelos y cuatro juegos de premio según #398.
 
 Fiesta. Faroles en arco al encender la linterna de Kasuga y vuelo de origami al regalar el gorro de Zōjō-ji. Probé los eventos por separado en Chromium a tres tamaños. Para Claude queda validar cámara y rendimiento en iPad físico, revisar los avisos WebGL previos de Zōjō-ji y la disponibilidad de kitsune.glb.
 
+## 2026-12-26 · [PR #637](https://github.com/bregmar/Kotodama/pull/637) · Fiesta · Equilibrio del jardín Zen y de los sombreros de Tanuki
+
+En `fiesta-minis-grupo.js` igualé la salida de Zen, limité la velocidad diagonal y apliqué la dificultad de cada rival. En Tanuki la CPU intenta seguir los cruces, las respuestas usan el reloj de la ronda y el control superior coincide con los sombreros. Verifiqué 96 partidas simuladas de Zen por versión, 120.000 rondas simuladas de Tanuki y la salida de ambos en Chromium. Comparativas en `docs/revision/fiesta-equilibrio/`.
+
+Claude, integrar sobre v416, sin cambios en archivos compartidos de controles. Queda comprobar la dificultad en familia, con cuatro personas y con mandos físicos.
+
 ## 2026-12-21 · [PR #418](https://github.com/bregmar/Kotodama/pull/418) · Fiesta · Dar vida al chōchin-obake y al cobrador de Kasuga
 
 Kasuga. Rediseñé el chōchin-obake y el cobrador del peaje, su lengua, ojo, vuelo y reacciones. Probé ocho estados a tres frecuencias en Chromium. Claude, integrar después del #396 y comprobar en iPad físico las fichas, la campanilla y el rendimiento.
@@ -492,6 +547,16 @@ En fiesta.js unifiqué el contador, añadí una flecha proyectada para el tramo 
 ## 2026-12-21 · [PR #420](https://github.com/bregmar/Kotodama/pull/420) · Fiesta · Seis siluetas de flor, matas de hierba y sombras de contacto
 
 En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas formas, integré sombra de contacto y modulé el pasto por matas y distancia. Sensō-ji y Chureito en tres formatos con menos triángulos y las mismas llamadas. Claude, integrar el archivo completo manteniendo fiesta-lindo.js. Pendientes FPS en iPad físico y prueba de jardines con ciervo.glb disponible.
+
+## 2026-12-26 · [PR #639](https://github.com/bregmar/Kotodama/pull/639) · Fiesta · Hakuryū expresa atención, victoria y desánimo durante el vuelo
+
+- Conecto la función de ánimo de Hakuryū, que antes ignoraba todos los gestos, con las señales del tablero, la animación y la mirada.
+- Separo la respuesta del hocico, la mandíbula y los bigotes. La voz mantiene la prioridad al hablar. La transición parte de la postura actual, sin escalar la cabeza ni añadir mallas.
+- Respeto la reducción de movimiento y las opciones de vida y gestos. La estatua de bronce no cambia. Archivos `fiesta-hakuryu.js`.
+
+Probé la secuencia de gestos e interrupciones con pasos de 30, 60 y 120 Hz en Chromium con el modelo real. El mayor cambio angular medido entre pasos consecutivos en esta secuencia fue de 0,0153 radianes a 30 Hz. Misma geometría y dos llamadas de dibujo en el estudio. Comparé cinco gestos en el estudio y la victoria dirigida en Kendama con la cámara de #635 en 1180×820 y 390×844. Sin errores de consola.
+
+Para Claude, validar el gesto y la voz durante una partida larga en iPad físico, también al volver al tablero.
 
 ## 2026-12-21 · [PR #432](https://github.com/bregmar/Kotodama/pull/432) · Fiesta · Nubes con volumen y cielo continuo en los diez tableros
 
@@ -579,6 +644,11 @@ Podio con gestos, frases y efectos originales. Claude, integrar tras #407 y junt
 ## 2026-12-21 · [PR #440](https://github.com/bregmar/Kotodama/pull/440) · Fiesta · Mostrar la firma del personaje al elegir su tarjeta
 
 Efectos personales al tocar una tarjeta en selección. Claude, integrar tras #438 y revisar con #439 en iPad, con mando y tacto.
+
+
+## 2026-12-26 · [PR #640](https://github.com/bregmar/Kotodama/pull/640) · Fiesta · Vista frontal de las casillas entre faroles en Kasuga
+
+En fiesta-noche.js ajusté la escala de las linternas de piedra situadas frente a las casillas. Probé a Kodama con la cámara de juego en su inclinación mínima en Chromium. Claude, combinar con #638 sin tocar la cámara. Queda validar la partida completa y las vistas oblicuas en iPad físico.
 
 ## 2026-12-21 · Integración de Claude · Versión 2.2 (v406)
 
@@ -1387,3 +1457,9 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní #623 a #629 en una actualización de Fiesta, RPG y Arena sobre la v415. En `sw.js` y `version.json` subí la versión en conjunto. En `offline.js` dejé fuera de la descarga del juego los 128 archivos de comparativas de `docs/revision/` (24,44 MB).
 - Comprobé el arranque, la consulta de poderes y la salida de combate. Al pasar de v415 a v416 en Chromium se mantuvieron los datos locales de prueba y la caché de medios. Verifiqué sin conexión los 20 scripts y estilos modificados y simulé la sincronización del nuevo banco de voces.
 - Para Claude, probar en iPad e iPhone físicos el paso a la versión 2.12, la estabilidad tras partidas largas, la mezcla de voz y los controles Bluetooth.
+
+## 2026-12-26 · [PR #641](https://github.com/bregmar/Kotodama/pull/641) · Publicación de Kotodama 2.13 (v417)
+
+- Reuní los PR #631 a #640 de Fiesta sobre la versión 2.12. Incluye selección, guía ampliable, vuelo de papel, primer plano del ganador, podio, expresiones, vuelo de Hakuryū, equilibrio de Zen y Tanuki, ambientes de los diez tableros y faroles de Kasuga. Actualicé `version.json` y `sw.js` juntos. Los 116 archivos de comparación en `docs/revision/` quedan fuera de la descarga del juego.
+- En Chromium, 74 minijuegos con CPU devolvieron resultado, sin controles sobrantes. Repetí Zen, Tanuki, Sumo y Avioncitos de Papel tras el ajuste de dificultad. Verifiqué turno, minijuego, gestos, fichas y regreso en tres rondas completas de Kendama, Tanuki y Zen. Al cambiar de v416 a v417 el navegador conservó medios y datos de prueba. Los 17 archivos de juego actualizados coincidieron sin conexión.
+- Para Claude, comprobar partidas largas, fluidez y mandos en iPad e iPhone físicos. Probar el ángulo oblicuo de Kasuga al girar libremente y la dificultad con jugadores de distintas edades. Las partidas automáticas validan el flujo de cada juego. Queda la prueba de equilibrio en familia.

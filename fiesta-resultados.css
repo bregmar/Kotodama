@@ -244,7 +244,31 @@
    de la cintura el disco recupera su recorte circular. */
 .fzr .fzr-p:not(.flat) .fzr-pop.fzr-vivo{
   --busto:linear-gradient(#000,#000) 0 0/100% 57% no-repeat,
-    radial-gradient(ellipse calc(var(--s) * .65) calc(var(--s) * .52) at 50% 53%,#000 98%,#0000 100%),
+    radial-gradient(ellipse calc(var(--s) * .675) calc(var(--s) * .54) at 50% 53%,#000 98%,#0000 100%),
+    radial-gradient(ellipse calc(var(--s) * .61) calc(var(--s) * .315) at 50% 69%,#000 98%,#0000 100%),
     radial-gradient(circle calc(var(--s) * .436) at 50% 68.75%,#000 98%,#0000 100%);
   -webkit-mask:var(--busto);mask:var(--busto);
 }
+
+/* El hocico y los bigotes salen por la izquierda. A la derecha la
+   cola desaparece detrás del marco, sin un corte recto fuera del disco. */
+.fzr .fzr-p:not(.flat) .fzr-pop.fzr-vivo.fzr-alado{
+  --busto:linear-gradient(#000,#000) 0 0/53% 59% no-repeat,
+    radial-gradient(ellipse calc(var(--s) * .5) calc(var(--s) * .51) at 45% 35%,#000 98%,#0000 100%),
+    radial-gradient(circle calc(var(--s) * .436) at 50% 68.75%,#000 98%,#0000 100%);
+}
+
+/* Bisel y pequeños cortes radiales en el metal, detrás del retrato. */
+.fzr .fzr-disc{
+  box-shadow:0 0 0 2px #28143e,0 5px 0 var(--a3),0 7px 0 #251338,
+    0 11px 19px #08041f99,inset 0 2px 0 #fffbe3, inset 0 -2px 1px var(--a3);
+}
+.fzr .fzr-disc::after{
+  inset:1.2%;background:linear-gradient(148deg,#fff8dfbb,transparent 35%,#2c112327 69%,#fff9d566),
+    repeating-conic-gradient(transparent 0 5deg,#6c36324a 5deg 5.8deg,#fff9d888 5.8deg 6.6deg,transparent 6.6deg 10deg);
+  -webkit-mask:radial-gradient(closest-side,#0000 91%,#000 92% 98%,#0000 99%);
+  mask:radial-gradient(closest-side,#0000 91%,#000 92% 98%,#0000 99%);
+}
+.fzr .fzr-disc::before{box-shadow:0 0 0 1.5px var(--a3),inset 0 0 0 2px #210c3340,inset 0 -9px 15px #210c3370}
+.fzr .r1 .fzr-disc{outline:1.5px solid #ffe89e;outline-offset:3px}
+.fzr .fzr-voz{margin-top:.73em}
