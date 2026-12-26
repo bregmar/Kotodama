@@ -1399,6 +1399,12 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 - Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
 - Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
 
+## 2026-12-26 · [PR #645](https://github.com/bregmar/Kotodama/pull/645) · RPG · Celebración de equipo y fuerza ganada al subir de nivel
+
+- Reemplacé el recuento sucesivo por una celebración de equipo con los valores y poderes de la próxima pelea en `rpg-pixel-pelea.js` y `rpg-pixel.css`.
+- En Chromium comprobé a los 14 héroes, una victoria sin subida, el salto de nivel 1 a 12 y el tope de 50 con partidas de prueba. Verifiqué un guardado por resultado, pausa, toque, teclado y mando simulado. Pasaron `node --check` y `git diff --check`.
+- Para Claude queda validar lectura y tiempos de la celebración en iPhone y iPad físicos. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #626](https://github.com/bregmar/Kotodama/pull/626) · RPG · Compara los poderes antes de gastar el turno
 
 Añadí la guía de combate de los 14 héroes. Muestra objetivos, daño estimado con sellos conocidos, curaciones, duración y Ki. Zumian distingue entre atraer golpes con Shiko y proteger al equipo con Puñado de Sal. Revisé los textos de 140 poderes, los mandos simulados, el tacto y el regreso tras una pelea automática. Capturas de ambas orientaciones en `docs/revision/rpg-poderes-claros/`.
