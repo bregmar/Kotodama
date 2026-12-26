@@ -202,10 +202,33 @@
 .px-rr .np{display:table}
 
 /* Cruceta en combate. El eje iluminado corresponde al gesto en el mando. */
-.px-selector:not([hidden]){position:absolute;display:flex;gap:8px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 88px);left:max(12px,env(safe-area-inset-left))}
-.px-selector button:not([hidden]){--tinta:#ffe297;display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 12px;border:2px solid var(--tinta);border-radius:3px;color:var(--tinta);background:linear-gradient(#402957,#1c132f);box-shadow:0 0 0 2px #170e25,inset 0 0 0 2px #78538b,0 4px 0 2px #170e25aa;text-align:left;font:800 10px/1.2 system-ui;text-transform:uppercase;letter-spacing:.09em}
-.px-selector button+button:not([hidden]){--tinta:#ffadcb}
-.px-selector b{display:block;color:#fff7e7;font-size:15px;letter-spacing:0;text-transform:none;min-width:6em;max-width:26vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.px-selector:not([hidden]){
+  position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));
+  display:flex;justify-content:space-between;gap:10px
+}
+.px-selector button:not([hidden]){
+  --tinta:#ffde8c;--fondo:#744053;--barra:#59e9bc;
+  display:flex;align-items:center;gap:10px;width:min(27vw,265px);min-width:0;padding:7px 10px;
+  border:2px solid var(--tinta);border-radius:3px;color:var(--tinta);cursor:pointer;
+  background:linear-gradient(112deg,var(--fondo),transparent 58%),linear-gradient(#3d2951,#1b112d);
+  box-shadow:0 0 0 2px #170e25,inset 0 0 0 2px #78538b,0 4px 0 2px #170e25aa;
+  text-align:left;font:800 11px/1.2 system-ui;text-transform:uppercase;letter-spacing:.09em
+}
+.px-selector button+button:not([hidden]){--tinta:#ffb0c8;--fondo:#772b5a;--barra:#ff7394}
+.px-selector button:disabled{cursor:default;opacity:1}
+.px-selector button:disabled i{display:none}
+.px-selector canvas{
+  width:58px;height:58px;image-rendering:pixelated;flex:none;
+  background:radial-gradient(ellipse at 55% 75%,var(--tinta),var(--fondo) 66%,#29132e);
+  box-shadow:0 0 0 1px var(--tinta),0 0 0 3px #27162f
+}
+.px-selector button>span{min-width:0;flex:1}
+.px-selector small{display:flex;align-items:center;gap:6px;font:inherit}
+.px-selector em{font-style:normal;letter-spacing:.02em}
+.px-selector b{display:block;color:#fff7e7;font-size:16px;letter-spacing:0;text-transform:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.px-selector .px-reserva{display:block;height:7px;margin:4px 0;background:#140f26;box-shadow:0 0 0 1px #905475}
+.px-reserva span{display:block;height:100%;width:var(--vida);background:linear-gradient(#ffffff80 0 38%,transparent 38% 78%,#29084855 78%),var(--barra)}
+.px-selector strong{display:block;font:800 12px/1 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:#fff7dc}
 .px-selector i{position:relative;flex:none;width:26px;height:26px;
   background:linear-gradient(to bottom,transparent 0 8px,var(--tinta) 8px 18px,transparent 18px),linear-gradient(90deg,transparent 0 8px,#9586ad 8px 18px,transparent 18px);
   filter:drop-shadow(0 2px #110c22)}
@@ -217,15 +240,42 @@
 .px-pc.disponible.acting{transform:translateY(-5px)}
 .px-pc.disponible:not(.acting){border-color:#c7a7e0}
 @media(orientation:portrait){
-  .px-selector:not([hidden]){left:50%;transform:translateX(-50%);bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 98px)}
+  .px-selector:not([hidden]){top:calc(max(14px,env(safe-area-inset-top)) + 98px);justify-content:center}
+  .px-selector button:not([hidden]){width:min(47%,252px)}
 }
-@media(max-width:760px){
-  .px-selector button:not([hidden]){padding:4px 7px;gap:6px}
+@media(max-width:540px),(orientation:landscape) and (max-width:990px){
+  .px-selector button:not([hidden]){font-size:9px;gap:6px;padding:6px;letter-spacing:.04em}
+  .px-selector canvas{width:37px;height:37px}
   .px-selector b{font-size:13px}
+  .px-selector strong{font-size:11px}
+  .px-selector .px-reserva{height:5px;margin:3px 0}
+  .px-selector i{zoom:.8}
 }
-@media(orientation:landscape) and (max-height:500px){
-  .px-selector:not([hidden]){top:max(12px,env(safe-area-inset-top));bottom:auto;flex-direction:column}
-  .px-selector button:not([hidden]){min-height:44px}
+@media(orientation:landscape) and (max-width:900px){
+  .px-root .px-turn:not(:empty){width:32vw}
+  .px-selector button:not([hidden]){width:28vw}
+}
+@media(max-width:370px),(orientation:landscape) and (max-width:690px){
+  .px-selector canvas{display:none}
+}
+/* En campaña la pausa comparte la banda de turnos. Reservar ambos
+   extremos también en pantallas con el recorte de cámara a la derecha. */
+@media(orientation:portrait) and (max-width:485px){
+  body:has(.rj-mbtn) .px-root .px-turn:not(:empty){width:min(320px,100vw - 130px)}
+}
+@media(orientation:landscape) and (max-width:900px),(max-width:485px){
+  .px-turn strong{font-size:12px}
+}
+@media(orientation:landscape){
+  body:has(.rj-mbtn) .px-selector:not([hidden]){left:calc(max(9px,env(safe-area-inset-left)) + 62px);right:calc(max(9px,env(safe-area-inset-right)) + 62px)}
+  body:has(.rj-mbtn) .px-selector button:not([hidden]){width:min(265px,32vw - 78px)}
+}
+@media(orientation:landscape) and (max-width:780px){
+  body:has(.rj-mbtn) .px-selector canvas{display:none}
+}
+@media(max-width:540px),(orientation:landscape) and (max-width:990px){
+  .px-selector button:not([hidden]){min-height:74px}
+  .px-selector b{font-size:12px;line-height:1.05;white-space:normal;max-height:2.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 }
 .px-selector[hidden],.px-selector button[hidden]{display:none}
 .px-pc.espera{border-color:#a594b9}

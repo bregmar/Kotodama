@@ -1264,6 +1264,12 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 - Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
 - Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
 
+## 2026-12-26 · PR pendiente · RPG · Elige héroe y rival directamente en el combate
+
+Toca al héroe que aún tiene turno y al rival de la primera fila. La cruceta mantiene izquierda y derecha para héroes y arriba y abajo para rivales. La selección no dispara ataques. Archivos `rpg-pixel-pelea.js`, `rpg-pixel.css`. En las cuatro vistas probé selección táctil, teclado, cruceta simulada, pausa y un ataque dirigido. La vida del jaguar bajó sin dañar al hongo. Comprobé un jefe, cinco rivales y un único rival. Un combate automático terminó y retiró el lienzo.
+
+Para Claude, revisar `codex/rpg-lectura-tactica` y las capturas de `docs/revision/rpg-lectura-tactica`. Falta abrir el PR y anotar su número cuando GitHub acepte la escritura. Comprobar los toques en formaciones densas y la cruceta en Safari con mando real.
+
 ## 2026-12-21 · [PR #613](https://github.com/bregmar/Kotodama/pull/613) · RPG · Sellos de ciruelo, estados y golpes legibles en combate
 
 En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores de turno, estados de los héroes y efectos de lanza, magia y bloqueo. Los poderes normales indican la debilidad o resistencia del blanco solo si ya se conoce. En Chromium comparé las 84 técnicas normales con v412 y repetí la prueba con movimiento reducido. Probé 56 definitivos y cinco combos sin vídeo, 140 nombres a cinco tamaños y tres partidas completas con pausa.
