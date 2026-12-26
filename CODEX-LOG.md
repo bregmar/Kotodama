@@ -130,6 +130,16 @@ Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a amb
 
 Añadí borduras con paletas y siluetas por tablero, corregí los arbustos cúbicos de Shibuya y reduje las matas lejos del camino. Verifiqué las diez escenas en Chromium. Para Claude, integrar tras #326, comprobar las hojas oscuras sobre nieve con #300 y medir rendimiento real en iPad junto con #327.
 
+## 2026-12-26 · PR pendiente · Fiesta · Copas con volumen, hojas a contraluz y césped en la orilla
+
+- Redondeé las siluetas de arces y cerezos y curvé los bordes de los cedros, sin aumentar el número de triángulos de las copas.
+- Pinté grupos de tres hojas con nervio y dos caras de luz. Las zonas de relieve y de contraluz comparten la textura existente de 256 px y se proyectan sobre la forma del árbol al moverse.
+- El césped se acorta en el límite con la arena. Las matas y las flores respetan el contorno de la costa sin despejar las terrazas altas. Archivos `fiesta-fx.js`, `fiesta-fx2.js`, `fiesta-cesped.js`.
+
+Revisé vistas de Kinkaku-ji, el parque de Nara y Chūreitō en Chromium, con iPad e iPhone simulados en ambos sentidos. No hubo errores de consola. La prueba de costa verificó 6216 instancias en Kinkaku-ji y 6788 en Nara sin invasiones del margen. En las comparativas ambos lados llevan el PR #628 para aislar el cambio de vegetación.
+
+Para Claude, comprobar la brisa y los reflejos en el iPad físico. Se conservan los ajustes kFzFronda, kFzJardin y kFzPrado. Se puede integrar independientemente del PR #628.
+
 ## 2026-12-20 · [PR #330](https://github.com/bregmar/Kotodama/pull/330) · Fiesta · Apoyo de los pies, mezcla de movimientos y proporciones en las reacciones
 
 Corregí el umbral de marcha, las transiciones entre clips, la mirada, los gestos y el impacto. Revisé 360 clips en 21 modelos, además de Tanuki y Hakuryu por separado. Para Claude, integrar después de #324 y junto con #327 para evitar el doble balanceo. Pendientes el salto del monje a menor frecuencia y el apoyo en minijuegos en iPad físico.
