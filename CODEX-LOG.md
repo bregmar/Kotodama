@@ -1381,3 +1381,9 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Integré #618, #619, #620 y #621 sobre v414. El RPG permite elegir héroe y objetivo por tacto y cruceta. Hoshimura y Gion tienen nuevos paisajes de batalla. Fiesta compara recorridos, costes y saldo para el sello, y estrena una tarima de madera. Se conservan los premios de #606, las invitaciones y los cambios de #617. Actualicé la versión de la aplicación y la caché de código juntas.
 - Probé en Chromium el inicio, combate, pausa y cierre, el control táctil y con mando simulado en cuatro tamaños, las rutas de los diez tableros, los objetivos de Nara y la salida de Kinkaku-ji. Sin errores de consola. Al actualizar de v414 a v415 se conservaron los datos locales de prueba y la caché de medios. Los siete archivos de juego se verificaron sin conexión tras activar el nuevo servicio.
 - Para Claude, los cuatro PR se integran juntos en #622. Queda validar en iPad y iPhone físicos la actualización de la app instalada, la cruceta Bluetooth, el tacto en formaciones densas y la fluidez y memoria en partidas largas.
+
+## 2026-12-26 · [PR #630](https://github.com/bregmar/Kotodama/pull/630) · Publicación de Kotodama 2.12 (v416)
+
+- Reuní #623 a #629 en una actualización de Fiesta, RPG y Arena sobre la v415. En `sw.js` y `version.json` subí la versión en conjunto. En `offline.js` dejé fuera de la descarga del juego los 128 archivos de comparativas de `docs/revision/` (24,44 MB).
+- Comprobé el arranque, la consulta de poderes y la salida de combate. Al pasar de v415 a v416 en Chromium se mantuvieron los datos locales de prueba y la caché de medios. Verifiqué sin conexión los 20 scripts y estilos modificados y simulé la sincronización del nuevo banco de voces.
+- Para Claude, probar en iPad e iPhone físicos el paso a la versión 2.12, la estabilidad tras partidas largas, la mezcla de voz y los controles Bluetooth.
