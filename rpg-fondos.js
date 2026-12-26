@@ -462,9 +462,13 @@
         const t = (T * (3 + i % 3) / piso + hash(2, i)) % .55;
         const x = round(W * (.15 + .7 * hash(17, i)) + 4 * sin(T * .47 + i));
         const y = round(piso * (.54 - t));
-        g.globalAlpha = min(1, t * 13);
-        g.fillStyle = '#ff8344'; g.fillRect(x - 1, y, 3, 4);
-        g.fillStyle = '#ffefaa'; g.fillRect(x, y + 1, 1, 2);
+        const brillo = min(1, t * 13) * (.89 + .1 * sin(T * 2 + i));
+        g.globalAlpha = .18 * brillo;
+        g.fillStyle = '#ff9c59'; g.fillRect(x - 3, y-1, 7, 6); g.fillRect(x - 2, y-2, 5, 8);
+        g.globalAlpha = brillo;
+        g.fillStyle = '#ee5043'; g.fillRect(x - 1, y-1, 3, 6);
+        g.fillStyle = '#ff9837'; g.fillRect(x - 1, y, 3, 4);
+        g.fillStyle = '#ffefaa'; g.fillRect(x, y+1, 1, 2);
       }
       if (agua || tipo === 'aves') for (let i = 0; i < 5; i++) {
         const x = round((T * 13 + i * 9 + W * .22) % (W + 40)) - 20;
@@ -506,11 +510,80 @@
 
   // Hoshimura y Gion comparten tejados. En la plaza quedan abiertos los
   // puestos y el yagura. La calle de Gion se estrecha entre las machiya.
+  // Paseo del río. Los reflejos y los puestos se pintan una vez en la
+  // capa del pueblo. No hay un lienzo adicional ni filtros por fotograma.
+  function ribera(p, z, calle, ancho) {
+    const { piso:h, centro:c, W, WW } = z, rnd = sr(417);
+    const agua = pal(calle ? '19224a 354879 3287a0 3f8e99' : '381f48 6f4165 493465 2e214c');
+    const y = h-ancho;
+    p.caja(0,y-3,WW,3,tinta);
+    p.caja(0,y-3,WW,1,calle ? turquesa[2] : lacre[2]);
+    p.franja(y,ancho,agua);
+    for (let j=0;j<WW;j+=3) {
+      const t=rnd();
+      p.caja(j, y+ancho*t, 1+rnd()*6, 1, agua[floor(rnd()*4)]);
+    }
+    const luces = calle ? [turquesa[4],sakura[3],papel[3]] : [papel[2],papel[4],lacre[3]];
+    for (let j=0;j<WW;j+=19) {
+      const x = round(j + rnd()*10), color = luces[floor(rnd()*3)];
+      p.luz(x,y+3,9,ancho*1.4,color,.43);
+      for (let v=0;v<ancho;v+=2) {
+        const u = x + round((rnd()-.5)*6);
+        p.caja(u-1,y+v,2+floor(rnd()*4),1,mix(agua[1],color,(1-v/ancho)*.75));
+      }
+    }
+    // Orilla de piedra y postes de cobre. El centro queda despejado.
+    for (let i=0;i<WW;i+=17) {
+      p.caja(i,h-3,17,3,piedra[0]); p.caja(i,h-3,16,1,piedra[3]);
+      p.caja(i,h-2,16,1,piedra[1]);
+    }
+    for (const d of lados) for (let i=0;i<4;i++) {
+      const x=round(c+d*(W*.19+i*47));
+      p.caja(x-2,h-11,5,10,lacre[0]); p.caja(x-1,h-11,3,9,lacre[2]);
+      p.caja(x-2,h-11,1,9,lacre[4]); p.caja(x-3,h-12,7,3,tinta);
+      p.mancha(x+.5,h-13,2.3,2.6,papel[2]); p.set(x-1,h-14,crema);
+      p.caja(x+(d<0?-47:0),h-9,47,2,vino);
+      p.caja(x+(d<0?-47:0),h-9,47,1,lacre[3]);
+    }
+  }
+
+  // Faroles de piedra tallada con dos planos de luz y flores a contraluz.
+  function orla(p,z,calle) {
+    const {H,W,centro:c} = z, rnd = sr(93);
+    const ramo = calle ? pal('301933 8b386a ee77a2 ffbeb8 fff0bb') : pal('241b3a 782750 da4545 ff9854 ffdd93');
+    for (const d of lados) {
+      const x=round(c+d*(W*.5-10)), y=round(H*.81);
+      p.caja(x-5,y,10,25,piedra[0]); p.caja(x-3,y,5,23,piedra[2]);
+      p.caja(x-9,y-2,18,4,tinta); p.caja(x-8,y-2,16,1,piedra[4]);
+      p.caja(x-7,y-15,14,13,piedra[1]); p.caja(x-6,y-14,12,11,papel[1]);
+      p.caja(x-5,y-11,10,7,papel[3]); p.caja(x-4,y-9,8,4,papel[4]);
+      for (const a of [-3,3]) p.caja(x+a,y-14,1,11,vino);
+      p.caja(x-10,y-16,20,2,tinta);
+      alero(p,x,y-17,23,7,añil);
+      p.mancha(x,y-26,3,3,piedra[1]); p.caja(x-1,y-30,2,4,piedra[2]);
+      p.luz(x,y-7,24,23,papel[1],.44);
+      for (let i=0;i<14;i++) {
+        const u=x-round(d*(rnd()*W*.13-6)), v=y+floor(rnd()*18)+4;
+        p.line(u-d*4,v+10,u,v,pino[1],2);
+        p.mancha(u-3*d,v+4,4,2,pino[3]);
+        p.mancha(u+2*d,v+6,3,1.5,pino[2]);
+        const r=1+rnd()*2;
+        for (let j=0;j<5;j++) {
+          const a=j*PI*.4, b=u+cos(a)*r, f=v+sin(a)*r*.8;
+          p.mancha(b,f,r*.85,r*.75,ramo[f>v ? 1 : 3]);
+          p.set(round(b),round(f-1),ramo[f>v ? 2 : 4]);
+        }
+        p.set(u,v,crema);
+      }
+    }
+  }
+
   function pueblo(z) {
     const { W, WW, piso: h, escala: e, centro: c, capa, id } = z;
     const vivo = id !== 'gris', calle = id === 'gion';
     const plaza = calle ? .085 : .156, tejado = calle ? turquesa : añil;
     const torre = calle ? c + W * .02 : c - W * .035;
+    const orilla = vivo ? clamp(round(h * .13), 8, 26) : 0;
     capa(0, p => {
       cielo(p, h, calle ? '0b1937 103c63 1b728b dd7298 ffb399' : '0b103b 232363 6953a5 e76786 ffaa73', 125);
       nubes(p, h, calle ? '2c3e7a 3c5389 6773a3 b585b1' : '433678 63438b 975897 e889a3');
@@ -524,9 +597,22 @@
       }
     });
     capa(.34, p => {
+      // Elevar la calle para abrir el canal delante de la primera línea.
+      const h = z.piso - orilla;
       const foco = vivo ? papel[2] : piedra[1];
       if (calle) pagoda(p, torre, h - 2, 34 * e, 5, lacre, añil, foco);
-      else {
+      else if (vivo) {
+        const ancho = clamp(h*.35,25,55);
+        p.luz(torre,h-25,ancho*1.2,ancho*1.5,lacre[3],.36);
+        const follaje = pal('2f1838 562041 b7424b f98556');
+        for (const d of lados) {
+          const u=torre+d*ancho*.97;
+          masa(p,u,h-12,ancho*.49,13,follaje,72+d,true);
+          p.luz(u,h-9,ancho*.48,19,papel[1],.29);
+        }
+        pagoda(p,torre,h-3,ancho,4,lacre,añil,papel[3]);
+        for (const d of lados) farol(p,torre+d*ancho*.33,h-7,3);
+      } else {
         const v = h - round(20 * e);
         for (const s of lados) {
           p.caja(torre + s * 10 - 1, v - 2, 3, h - v + 2, lacre[1]);
@@ -568,15 +654,36 @@
         }
         const inicio = torre + 15 * d;
         guirnalda(p, inicio, h - 31, d * W * .46, 8, 2.5, vivo);
+        if (vivo) {
+          const x = c + d * W * .22;
+          p.caja(x-1,h-40,2,40,tinta);
+          p.caja(x-2,h-40,1,40,lacre[3]);
+          farol(p,x,h-32,5);
+          p.caja(x-4,h-10,8,10,piedra[0]);
+          p.caja(x-5,h-10,10,2,piedra[3]);
+        }
       }
     });
     capa(1, p => {
+      if (vivo) ribera(p,z,calle,orilla);
       suelo(p, z, calle ? '61507a 3a3860 131d37 2f2640 a583bb' : '8a5874 554169 221936 2f2640 e4937c', 'losa');
       if (vivo) for (const d of lados) {
         reflejo(p, c + d * W * .326, h, h * .83, 19, papel[1], d + 64);
         reflejo(p, c + d * W * .19, h, h * .61, 11, papel[3], d + 19);
       }
-      if (vivo) reflejo(p, torre, h, h, 14, papel[2], 223);
+      if (vivo) {
+        reflejo(p, torre, h, h, 14, papel[2], 223);
+        // Pétalos arrastrados a las juntas, fuera de la franja de combate.
+        const rnd = sr(252), petalo = calle ? sakura : arce;
+        for (const d of lados) for (let i=0;i<4;i++) {
+          const x = c + d*W*(.15+rnd()*.34), y = h + (z.H-h)*(.45+rnd()*.48);
+          for (let j=0;j<5;j++) {
+            const u = x+rnd()*25, v = y+rnd()*5;
+            p.caja(u,v+1,3,1,piedra[0]); p.caja(u,v,2,1,petalo[2]);
+            p.set(u+j%2,v-1,petalo[3]);
+          }
+        }
+      }
     });
     capa(1.26, p => {
       for (const d of lados) {
@@ -589,6 +696,7 @@
         }
       }
       flores(p, z, pino, sakura[2]);
+      if (vivo) orla(p,z,calle);
     });
     return vivo ? calle ? 'pétalo' : 'festival' : 'ceniza';
   }

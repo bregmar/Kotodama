@@ -1276,6 +1276,12 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
 - Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
 
+## 2026-12-26 · PR pendiente · RPG · Faroles, canal y pagoda en Hoshimura y Gion
+
+Redibujé las vistas de combate de Hoshimura y Gion con un canal, reflejos, muelles y una pagoda de cuatro pisos en Hoshimura. Archivos `rpg-fondos.js`. Capturé ambas escenas en las cuatro vistas de Chromium. También abrí el combate desde la app con la selección táctil incorporada y comprobé el cierre sin errores en kErrs().
+
+Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision/rpg-festival-luces`. Falta abrir el PR y anotar su número cuando GitHub acepte la escritura. Validar la luminosidad en pantalla física, sobre todo al jugar de noche.
+
 ## 2026-12-21 · [PR #615](https://github.com/bregmar/Kotodama/pull/615) · RPG · 26 paisajes de combate, del festival de Hoshimura al eclipse final
 
 - Redibujados los 26 fondos y enlazados los 14 santuarios a paisajes afines en `rpg-fondos.js`. Cuatro capas reutilizables, animaciones ambientales y respeto al movimiento reducido.
