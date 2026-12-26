@@ -255,7 +255,7 @@
         bigotes[x > 0 ? 1 : 0].push(i, smooth((Math.abs(x) - .05) / .034));
     }
     let fija = null, emocion = null, hasta = 0;
-    let saludo = 0, arco = 0, apertura = 0;
+    let saludo = 0, arco = 0, apertura = 0, dado = 0;
     const mood = (n, secs) => {
       const gesto = Object.hasOwn(ANIMO,n) && n !== 'idle' ? ANIMO[n] : null;
       if (secs === 0) fija = gesto;
@@ -264,6 +264,7 @@
     const expresar = (dt, mirada) => {
       const evento = t < hasta && emocion;
       const pose = evento || (act && ANIMO[REACCION[act.n]]) ||
+        (dado > .45 && ANIMO.ilusion) || (g.userData.gaze < -.5 && ANIMO.sad) ||
         (mirada && ANIMO[mirada.cara]) || fija || ANIMO.idle;
       // Hocico, bigotes y mandíbula llegan por separado al nuevo gesto.
       // Un segundo acontecimiento parte del gesto visible, incluso a mitad de vuelo.
@@ -324,6 +325,13 @@
         const a = tt * .8;
         out.set(Math.sin(a) * h * .85, HOV + Math.sin(a * 2 + 1) * h * .12, Math.cos(a) * h * .55 + h * .2);
       }
+      // El hocico queda justo bajo el dado. Conservar la onda del lomo
+      // y el desfase de los bigotes durante la entrada y la salida del plano.
+      if (dado > 0) {
+        out.x += (-.23 * h - out.x) * dado;
+        out.z += (.18 * h - out.z) * dado;
+        out.y += (h * (.83 + .045 * Math.sin(tt * 3)) - out.y) * dado;
+      }
       effort = trailTarget = 0;
       if (!act) return;
       const p = Math.min(1, (tt - act.t0) / act.d), n = act.n;
@@ -376,6 +384,11 @@
       else { g.matrixWorld.decompose(wp, wq, ws); inv.copy(g.matrixWorld).invert(); }
       const S = ws.x || 1;
       if (lastP) { const d = Math.hypot(wp.x - lastP.x, wp.z - lastP.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 6); } lastP = (lastP || new TH.Vector3()).copy(wp);
+      const tirando = vuelo && !local && g.userData.gaze > .3 && g.userData.lean > 0;
+      if (tirando || dado) {
+        dado += ((tirando ? 1 : 0) - dado) * (1 - Math.exp(-dt * 7));
+        if (!tirando && dado < .001) dado = 0;
+      }
       path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; if (!local) g.localToWorld(tgt); const SOL = local ? null : solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
       if (!init) { init = true; head.copy(tgt);
         front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
@@ -394,11 +407,12 @@
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
       const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
       if (vuelo) expresar(dt, mirada);
+      if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
       const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (Math.max(-.38, Math.min(.38, tilt + saludo + .07 * voz + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + .07 * voz + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo

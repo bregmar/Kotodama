@@ -449,6 +449,14 @@ En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos
 
 Corregí la inversión del giro al pasar por 180 grados y la repetición brusca al caer. Probé 360 combinaciones y los dos controladores especiales de #338. Claude, integrar después de #339 y revisar en iPad las interrupciones durante la celebración. Pendientes las costuras de Geisha al correr y Komaun al saltar, el salto largo del Monje y el empuje de Zumian.
 
+## 2026-12-26 · [PR #649](https://github.com/bregmar/Kotodama/pull/649) · Fiesta · Los personajes anticipan la tirada y Hakuryū se coloca bajo el dado
+
+- `fiesta-anim.js` gradúa el movimiento de los brazos y los hombros para 17 personajes. Cada uno prepara el salto según su postura, su mano dominante y sus accesorios.
+- `caras.js` abre los ojos, transforma la sorpresa en sonrisa y recupera el parpadeo cuando el jugador espera.
+- `fiesta-hakuryu.js` recoge el vuelo del dragón para que el hocico y el cuerpo queden bajo el dado durante la espera.
+- Probé los 18 personajes jugables y revisé por separado a Tanuki como anfitrión. En 21.131 pasos simulados a 30, 60 y 120 Hz no detecté cambios de escala ni giros residuales en manos o pies. Probé la tirada en Sensō-ji y la salida al menú en Chromium, además de dos y tres dados en iPad vertical. Sin errores de consola. Las capturas de control usan renderizado por software sin posprocesado ni mapa de sombras.
+- Para Claude. Falta comprobar en iPad físico el encuadre de la tirada triple y el ritmo con sombras activadas. Comparativas en `docs/revision/fiesta-interpretacion/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #636](https://github.com/bregmar/Kotodama/pull/636) · Fiesta · Miradas y reacciones sin saltos durante el parpadeo
 
 En `caras.js` enlacé el cierre de los ojos con el gesto siguiente, ajusté la respuesta según el personaje y suavicé la entrada de gotas y destellos. Probé las 16 caras medidas. A 60 Hz, los saltos de más de medio párpado al interrumpir un parpadeo pasaron de 45 a 0 en 120 casos. Las once mandíbulas respondieron igual a la señal de voz de prueba.
