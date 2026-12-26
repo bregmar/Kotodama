@@ -60,6 +60,95 @@ const plaque = () => texOf(256, 340, (c, w, h) => { const g = c.createLinearGrad
   c.fillStyle = '#ffd45a'; c.shadowColor = '#7a4a00'; c.shadowBlur = 6; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 118px ${JP}`; c.fillText('出', w / 2, h * .32); c.fillText('発', w / 2, h * .68); });
 const flagTex = (col) => texOf(128, 384, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#fff8ea'; c.fillRect(0, 0, w, 34); c.fillRect(0, h - 22, w, 22); c.fillStyle = '#fff'; c.beginPath(); c.arc(w / 2, h * .42, 34, 0, Math.PI * 2); c.fill(); c.fillStyle = col; c.font = `900 46px ${JP}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('祭', w / 2, h * .42 + 2); c.fillStyle = '#fff'; c.font = `900 40px ${JP}`; ['出', '発'].forEach((t, k) => c.fillText(t, w / 2, h * .66 + k * 44)); });
 
+// El suelo entero usa una textura local, en vez de cruzar la tarima con
+// listones de geometría que sobresalen del círculo. Sin animación de CPU.
+const tarima = (TH, puestos, gap, noche) => {
+  const radio = R + .34;
+  const tex = texOf(512, 512, c => {
+    const aro = (x, y, r, ancho, color) => {
+      c.strokeStyle = color; c.lineWidth = ancho;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+    };
+    const flor = (x, y, r, color, ang) => {
+      c.save(); c.translate(x, y); c.rotate(ang); c.scale(r,r); c.fillStyle = color;
+      for (let i=0; i<5; i++) {
+        c.beginPath(); c.moveTo(0,-.12);
+        c.bezierCurveTo(-.22,-.28,-.57,-.79,-.13,-1);
+        c.lineTo(0,-.84); c.lineTo(.13,-1);
+        c.bezierCurveTo(.57,-.79,.22,-.28,0,-.12); c.fill();
+        c.rotate(Math.PI * .4);
+      }
+      c.restore();
+    };
+    const madera = noche ? ['#935041','#a25b43','#9b5139','#af6449'] :
+      ['#d28a51','#e19a5a','#da9150','#e6a560'];
+    // Vetas largas y nudos. La semilla es local para no alterar los dados.
+    let seed = 21;
+    const azar = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296;
+    for (let y = 0; y < 512; y += 32) {
+      c.fillStyle = madera[Math.floor(azar()*4)]; c.fillRect(0,y,512,32);
+      for (let i=0;i<18;i++) {
+        const x = azar()*550-90, v = y+azar()*30;
+        c.strokeStyle = i%2 ? '#59243727' : '#ffeca936'; c.lineWidth=.6+azar();
+        c.beginPath(); c.moveTo(x,v); c.bezierCurveTo(x+32,v-4,x+68,v+4,x+90+80*azar(),v); c.stroke();
+      }
+      const nudo = 52+azar()*400;
+      for (let j=1;j<4;j++) {
+        c.beginPath(); c.ellipse(nudo,y+16,j*8,j*1.6,.02,0,Math.PI*2);
+        c.strokeStyle='#6f351929'; c.lineWidth=1; c.stroke();
+      }
+      c.fillStyle='#713023'; c.fillRect(0,y,512,1.5);
+      c.fillStyle='#ffe399'; c.fillRect(0,y+1.5,512,1);
+    }
+    const lacre = noche ? '#253566' : '#b63228', oro = '#ffce62';
+    // Mon de cinco pétalos en el espacio de Tanuki.
+    const cx=256, cy=327;
+    aro(cx,cy,54,3,'#8739239c'); aro(cx,cy,50,2,'#ffdb87');
+    flor(cx,cy,43,'#9a372ab0',0); flor(cx,cy,33,'#ffe9a5',0);
+    aro(cx,cy,8,6,'#c55831');
+    for (let j=0;j<10;j++) {
+      const a = j * Math.PI / 5;
+      flor(cx+65*Math.cos(a),cy+65*Math.sin(a),5,'#ffdc94',a);
+    }
+    // La sombra de los pedestales queda bajo el esmalte aunque el iPad
+    // haya apagado las sombras dinámicas.
+    for (const {x,z} of puestos) {
+      const u=256+256*x/radio, v=256+256*z/radio;
+      const sombra=c.createRadialGradient(u,v+4,34,u,v+4,63);
+      sombra.addColorStop(0,'#421323d4'); sombra.addColorStop(.6,'#53222a90'); sombra.addColorStop(1,'#51252b00');
+      c.fillStyle=sombra; c.fillRect(u-64,v-60,128,128);
+      aro(u,v,49,1.5,'#fff2bf');
+    }
+    // Cenefa de laca y latón, con un chevrón hacia la primera casilla.
+    aro(256,256,235,41,lacre);
+    aro(256,256,216,5,'#722327'); aro(256,256,219,3,oro);
+    aro(256,256,223,1.5,'#ffeeb1'); aro(256,256,251,3,oro);
+    for (let j=0;j<40;j++) {
+      const a=gap+j*Math.PI/20;
+      c.save(); c.translate(256,256); c.rotate(a);
+      if (j===0 || j===1 || j===39) {
+        c.beginPath(); c.moveTo(228,-8); c.lineTo(237,0); c.lineTo(228,8);
+        c.strokeStyle='#ffeaaa'; c.lineWidth=5; c.stroke();
+      } else if (j%2===0) flor(237,0,11,'#ffdda0',a);
+      else { c.translate(237,0); c.rotate(Math.PI/4); c.fillStyle=oro; c.fillRect(-3,-3,6,6); }
+      c.restore();
+    }
+  });
+  const forma = new TH.CylinderGeometry(radio,radio+.01,.17,72);
+  const {position,uv,normal} = forma.attributes;
+  for (let i=0;i<position.count;i++) {
+    if (normal.getY(i)>.9) uv.setXY(i,.5+position.getX(i)/(2*radio),.5-position.getZ(i)/(2*radio));
+    else uv.setXY(i,.5,position.getY(i)>0 ? .038 : .009);
+  }
+  const piso = new TH.Mesh(forma,new TH.MeshStandardMaterial({map:tex,roughness:.72}));
+  piso.position.y=-.078; piso.receiveShadow=piso.castShadow=true;
+  return piso;
+};
+const puestosDe = n => Array.from({length:n},(_,k)=>{
+  const u=n===1 ? 0 : k/(n-1)*2-1;
+  return {x:u*(n>2?1.95:1.1), z:-.55-(1-u*u)*.35+(n>2?Math.abs(u)*.25:0)};
+});
+
 const build = (S, at, gap, cols) => { const TH = T(), FX2 = G.FZ_FX2, g = new TH.Group(), A = { anim: [], tall: [] };
   const crease = (geo, deg) => { const C = G.FZ_PUL && G.FZ_PUL.crease; if (C) C(geo, deg); return geo; };
   const vm = (o) => new TH.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .62 }, o || {}));
@@ -73,17 +162,22 @@ const build = (S, at, gap, cols) => { const TH = T(), FX2 = G.FZ_FX2, g = new TH
   g.add(meshOf(Bc, { deg: 20, noise: .02, m: { roughness: .85 } }));
   const cord = new TH.Mesh(new TH.TorusGeometry(R + .36, .045, 6, 64), new TH.MeshStandardMaterial({ color: gold, metalness: .55, roughness: .35 })); cord.rotation.x = Math.PI / 2; cord.position.y = -.12; g.add(cord);
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + gap + Math.PI / 8; if (Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))) < .5) continue; const ts = new TH.Mesh(new TH.SphereGeometry(.11, 10, 8), cord.material); ts.position.set(Math.cos(a) * (R + .38), -.2, Math.sin(a) * (R + .38)); g.add(ts); const tl = new TH.Mesh(new TH.ConeGeometry(.07, .34, 8), new TH.MeshStandardMaterial({ color: red, roughness: .7 })); tl.position.set(ts.position.x, -.42, ts.position.z); tl.rotation.x = Math.PI; g.add(tl); }
-  // piso de tablones con canto rojo laqueado
-  const Bd = FX2.B(); Bd.add('cyl', 0, -.11, 0, (R + .12) * 2, .2, (R + .12) * 2, red).add('cyl', 0, -.06, 0, R * 2, .14, R * 2, wood);
-  for (let z = -R + .3; z < R - .1; z += .44) { const hw = Math.sqrt(Math.max(0, R * R - z * z)) * .985; if (hw < .3) continue; Bd.add('box', 0, .012, z, hw * 2, .02, .035, 0x9a6c3e); }
-  const deck = meshOf(Bd, { deg: 25, noise: .06, m: { roughness: .7 } }); g.add(deck);
+  A.puestos = puestosDe(cols.length);
+  g.add(tarima(TH, A.puestos, gap, !!(S.sby || G.FZ_BOARDS[S.bi]?.id==='kasuga')));
   // círculos de cada jugador (brillan en su turno)
   A.rings = cols.map((col, k) => { const m = new TH.Mesh(new TH.CylinderGeometry(.56, .6, .05, 28), new TH.MeshStandardMaterial({ color: new TH.Color(col), emissive: new TH.Color(col), emissiveIntensity: .25, roughness: .4 })); const r2 = new TH.Mesh(new TH.TorusGeometry(.6, .05, 6, 32), new TH.MeshStandardMaterial({ color: 0xfff4d0, metalness: .4, roughness: .3 })); r2.rotation.x = Math.PI / 2; r2.position.y = .03; m.add(r2); m.receiveShadow = true; g.add(m); return m; });
   // barandal: postes rojos con remate dorado; abierto hacia la casilla de salida, con escalones
   const Br = FX2.B(), nP = 16, post = (a) => [Math.cos(a) * (R - .08), Math.sin(a) * (R - .08)], inGap = (a) => Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))) < .42;
-  for (let k = 0; k < nP; k++) { const a = k / nP * Math.PI * 2 + gap + Math.PI / nP, b = (k + 1) / nP * Math.PI * 2 + gap + Math.PI / nP; if (inGap(a)) continue; const [px, pz] = post(a); Br.add('cyl', px, .34, pz, .12, .68, .12, red).add('sph', px, .72, pz, .17, .17, .17, gold);
+  for (let k = 0; k < nP; k++) { const a = k / nP * Math.PI * 2 + gap + Math.PI / nP, b = (k + 1) / nP * Math.PI * 2 + gap + Math.PI / nP; if (inGap(a)) continue; const [px, pz] = post(a); Br.add('cyl',px,.065,pz,.19,.13,.19,0x461e27).add('cyl',px,.14,pz,.17,.045,.17,gold);
+    Br.add('cyl', px, .34, pz, .12, .68, .12, red).add('sph', px, .72, pz, .17, .17, .17, gold);
     if (!inGap(b)) { const [qx, qz] = post(b); Br.seg([px, .6, pz], [qx, .6, qz], .045, .045, red, 'cyl').seg([px, .3, pz], [qx, .3, qz], .035, .035, red, 'cyl'); } }
-  const gx = Math.cos(gap), gz = Math.sin(gap); for (let k = 0; k < 3; k++) { const r = R + .25 + k * .42, y = -.12 - k * .2 - .1; Br.add('box', gx * r, y, gz * r, .45, .2 + k * .4, 1.5, k % 2 ? 0xb07e4c : wood, -gap); }
+  const gx = Math.cos(gap), gz = Math.sin(gap);
+  for (let k = 0; k < 3; k++) {
+    const r = R + .49 + k * .39, y = -.135 - k * .11;
+    Br.add('box', gx*r, y-.16, gz*r, .42,.30,1.54, dark, -gap);
+    Br.add('box', gx*r, y, gz*r, .45,.08,1.62, wood, -gap);
+    Br.add('box', gx*(r+.23), y-.015, gz*(r+.23), .02,.045,1.61, gold, -gap);
+  }
   g.add(meshOf(Br, { deg: 40 }));
   // torii detrás de los jugadores con la placa 出発 y dos faroles que se mecen
   const back = -Math.PI / 2, tx = 0, tz = -R + .35, TW = R * 1.5, TH2 = 3.15; const Bt = FX2.B();
@@ -115,7 +209,10 @@ G.FZ_SALIDA = {
     dirty.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     const n = Math.max(1, Math.min(4, cols.length)), P = build(S, at, gap, cols.slice(0, n)), g = P.g; g.position.set(at.x, at.top, at.z); st.s.add(g); g.userData.fzSalida = 1;
     // lugares: en fila curva al fondo (Tanuki habla al frente); la cámara mira desde +z
-    const slots = []; for (let k = 0; k < n; k++) { const u = n === 1 ? 0 : (k / (n - 1)) * 2 - 1, x = u * (n > 2 ? 1.95 : 1.1), z = -.55 - (1 - u * u) * .35 + (n > 2 ? Math.abs(u) * .25 : 0); slots.push(new TH.Vector3(at.x + x, at.top + .06, at.z + z)); /* pies sobre su círculo (antes .3: flotaban un palmo encima) */ P.A.rings[k].position.set(x, .03, z); }
+    const slots = P.A.puestos.map(({x,z},k) => {
+      P.A.rings[k].position.set(x,.03,z);
+      return new TH.Vector3(at.x+x,at.top+.06,at.z+z);
+    });
     // escalones de piedra (tobi-ishi) de la plataforma a la casilla de salida
     const ex = at.x + Math.cos(gap) * (R + 1.3), ez = at.z + Math.sin(gap) * (R + 1.3), L = Math.hypot(s0.x - ex, s0.z - ez), stones = new TH.Group(), sm = new TH.MeshStandardMaterial({ color: 0xa8a294, roughness: .9 });
     for (let d = .2; d < L - 1.1; d += .85) { const x = ex + (s0.x - ex) * d / L, z = ez + (s0.z - ez) * d / L; if (S.nodes.some((m, j) => j !== S.startAt && Math.hypot(m.x - x, m.z - z) < 1.2)) continue; let y = gH(S, x, z); if (y == null || !isFinite(y)) y = at.gmin; const s = new TH.Mesh(new TH.CylinderGeometry(.42, .48, .16, 9), sm); s.position.set(x + (Math.random() - .5) * .2, y + .05, z + (Math.random() - .5) * .2); s.rotation.y = Math.random() * 3; s.receiveShadow = s.castShadow = true; stones.add(s); }
@@ -126,7 +223,7 @@ G.FZ_SALIDA = {
     let fr = 0; const fade = () => { const c = st.cam.position; let hide = false; const q = g.position; (S.pl || []).forEach(p => { if (hide || !p.obj || p.out) return; const t = p.obj.position, abx = t.x - c.x, aby = t.y + 1 - c.y, abz = t.z - c.z, L2 = abx * abx + aby * aby + abz * abz || 1;
         for (const up of [1.6, 2.6, 3.2]) { const qy = q.y + up, qz = q.z - R + .35, k = ((q.x - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2; if (k <= 0 || k >= .97) continue; const ex2 = c.x + abx * k - q.x, ey = c.y + aby * k - qy, ez2 = c.z + abz * k - qz; if (Math.abs(ex2) < R * .9 && ey * ey + ez2 * ez2 < 1.2) { hide = true; break; } } }); L0.want = hide ? .2 : 1; };
     L0.upd = (t, dt) => { dt = Math.min(dt || .016, .1); if (!S.st || G.FZ_CURM) return; if ((fr++ & 3) === 0) fade(); L0.anim.forEach(f => f(t, dt));
-      L0.rings.forEach((r, k) => { const p = S.pl[k], on = p && p.out && S.cur === k && S.who === k; r.material.emissiveIntensity = p && p.out ? (on ? .55 + Math.sin(t * 6) * .3 : .25) : .05; r.position.y = .03 + (on ? Math.abs(Math.sin(t * 3)) * .03 : 0); });
+      L0.rings.forEach((r, k) => { const p = S.pl[k], on = p && p.out && S.cur === k && S.who === k; r.material.emissiveIntensity = p && p.out ? (on ? .55 + Math.sin(t * 6) * .3 : .25) : .05; });
       if (Math.abs(L0.op - L0.want) > .01) { L0.op += (L0.want - L0.op) * Math.min(1, dt * 8); mats.forEach(m => { const on = L0.op < .99; m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 == null ? 1 : m.userData.op0) * L0.op; m.depthWrite = !on; m.needsUpdate = true; }); } };
     st.upd.push(L0.upd); G._fzSalidaMs = performance.now() - t0; return L0; },
   R };
