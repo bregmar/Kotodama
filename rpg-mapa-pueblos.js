@@ -83,7 +83,7 @@
     });
     const talkTo = async (a, say, hero) => { KT.conversarNpc(a, hero);
       if (a.ext && K.rpgM && K.rpgM.talk) { try { await K.rpgM.talk(a.id, { say, town: S.id }); } catch (e) { } a.talking = 0; return; }
-      const lines = typeof a.lines === 'function' ? a.lines() : a.lines; for (const l of lines) await say(a.name, l); if (a.act) await a.act(say, hero); if (a.shop && K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop(a.shop, { say }); } catch (e) { } } a.talking = 0; };
+      await KT.dialogoNpc(a, say); if (a.act) await a.act(say, hero); if (a.shop && K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop(a.shop, { say }); } catch (e) { } } a.talking = 0; };
     // palomas (opcional)
     const DOVES = (S.doves || []).flatMap(([x, y, n, sp]) => Array.from({ length: n }, () => { const d = { x: x + rnd(-sp, sp), y: y + rnd(-sp * .4, sp * .4), fly: 0, vx: 0, vy: 0, z: 0, t: rnd(0, 5), peck: rnd(0, 3) }; d.hx = d.x; d.hy = d.y; return d; }));
     const doveAct = (d) => ({ y: d.y + (d.fly ? 40 : 0), x: d.x, shadow: false, draw: (g, sx, sy, T2) => { const fl = d.fly && Math.sin(T2 * 30 + d.t) > 0; const yy = Math.round(sy - d.z); const X = Math.round(sx); g.fillStyle = 'rgba(20,16,40,.25)'; if (d.z < 60) g.fillRect(X - 2, Math.round(sy) + 1, 5, 1); g.fillStyle = '#6a6a7a'; g.fillRect(X - 2, yy - 3, 5, 3); g.fillStyle = '#8a8a9a'; g.fillRect(X - 1, yy - 4, 3, 1); g.fillStyle = '#5a5a6a'; const hx = d.vx < 0 ? -3 : 3; g.fillRect(X + hx, yy - 5 + (d.fly ? 0 : Math.round(Math.max(0, Math.sin(T2 * 3 + d.peck)) * 2)), 2, 2); g.fillStyle = '#9ad0a0'; g.fillRect(X + hx, yy - 3, 1, 1); if (d.fly) { g.fillStyle = '#b8b8c8'; g.fillRect(X - 5, yy - (fl ? 6 : 3), 4, 1); g.fillRect(X + 2, yy - (fl ? 6 : 3), 4, 1); } } });
@@ -159,7 +159,7 @@
       const sag = 14 + Math.sin(T2 * 1.3 + x0) * 1.5; const ax = Vx(x0 - cam.x, y0 - cam.y), ay = Vy(x0 - cam.x, y0 - cam.y);
       const bx = Vx(x1 - cam.x, y1 - cam.y), by = Vy(x1 - cam.x, y1 - cam.y);
       const pt = t => [ax + (bx - ax) * t, ay + (by - ay) * t - (h - Math.sin(t * Math.PI) * sag) * z];
-      const distancia = (x,y) => Math.max(Math.abs(x-px)-15, Math.abs(y-py+35)-25);
+      const distancia = (x,y) => Math.max(Math.abs(x-px)-25, Math.abs(y-py+34)-33);
       const nudos = Math.ceil(Math.max(Math.abs(bx-ax), Math.abs(by-ay))+sag*4);
       g.fillStyle='#32182d';
       for (let i=0;i<=nudos;i++) {
@@ -167,7 +167,7 @@
         if (distancia(x,y)>1) g.fillRect(Math.round(x),Math.round(y),1,1);
       }
       for (let k = 1; k < n; k++) { const t = k / n; const [x, y] = pt(t); const sw = Math.round(Math.sin(T2 * 2 + k + x0 * .1) * (wind * .8)); const X = Math.round(x + sw), Y = Math.round(y); const c = (cols || ['#e8402e', '#f6e8c8'])[k % (cols || [0, 0]).length];
-        g.globalAlpha=clamp(.17+distancia(X,Y+6)*.06,.17,1);
+        g.globalAlpha=clamp(.05+distancia(X,Y+6)*.06,.05,1);
         g.drawImage(farol(c),X-23,Y-16);
         g.globalAlpha=1;
       }
@@ -346,8 +346,63 @@
           p.line(x,91,x+(x<20 ? 24 : -24),68,WOOD[3],2);
         }
         p.rr(10,96,90,6,0,DK[1],plano); p.line(11,95,99,95,GOLD[2],2);
-        // productos
-        const g = goods || 'dango'; for (let k = 0; k < 7; k++) { const x = 18 + k * 11; if (g === 'dango') { p.line(x + 3, 54, x + 3, 66, HX('#c8a060')); [[245, 170, 190], [250, 250, 240], [150, 200, 120]].forEach((c, j) => p.ell(x + 3, 56 + j * 3.5, 2.8, 2.6, ramp(c))); } else if (g === 'masks') { const M = ramp(['#ffffff', '#e8402e', '#f6c84a', '#4a8ad8'][k % 4]); p.ell(x + 4, 56, 4.5, 5, M); p.set(x + 2, 55, [30, 20, 30]); p.set(x + 5, 55, [30, 20, 30]); } else if (g === 'fish') { p.ell(x + 4, 60, 4.5, 2.5, ramp('#e8a04a')); p.line(x + 2, 60, x + 6, 60, HX('#8a4a2a')); } else if (g === 'fans') { p.poly([[x, 64], [x + 9, 64], [x + 4.5, 54]], ramp(['#e8402e', '#4a8ad8', '#f6c84a'][k % 3])); } else if (g === 'goldfish') { p.rr(x, 54, 10, 10, 2, ramp('#8ad0f0')); p.ell(x + 5, 59, 2, 1.5, ramp('#ff6a2a')); } else if (g === 'senbei') { p.ell(x + 4, 60, 4, 4, ramp('#c88a4a')); p.set(x + 3, 59, [90, 50, 30]); } else if (g === 'ningyo') { p.ell(x + 4, 54, 3, 3, ramp('#f6d6c0')); p.rr(x + 1, 57, 7, 8, 2, ramp(['#e8402e', '#4a6ad8', '#8a4ac8'][k % 3])); } }
+        // Paño del mostrador. Las olas se solapan de abajo arriba.
+        p.rr(32,69,46,24,1,R[0],plano);
+        for (let j=0;j<2;j++) for (let i=0;i<3-j;i++) {
+          const x=41+i*14+j*7, y=89-j*6;
+          for (let d=6;d>0;d-=2) {
+            p.ell(x,y,d,d,lienzo,plano);
+            p.ell(x,y,d-1,d-1,R[1],plano);
+          }
+        }
+        p.rr(32,90,46,4,0,R[0],plano); p.line(32,92,77,92,lienzo);
+        p.rr(7,65,96,4,1,WOOD); p.line(8,65,101,65,lienzo);
+        // Cuatro piezas de cerámica, papel o pastelería por puesto.
+        const blanco=[255,244,207], rojo=[209,50,47];
+        for (let k=0;k<4;k++) {
+          const x=25+k*20, M=ramp(['#ffdeac','#e0503a','#ffc447','#56add0'][k]);
+          p.ell(x,64,9,1,tinta,plano);
+          if (goods==='masks') {
+            for (const d of [-1,1]) {
+              p.poly([[x+d*7,57],[x+d*7,48],[x+d,54]],M);
+              p.line(x+d*6,51,x+d*5,54,rojo,2);
+            }
+            p.ell(x,58,7,6,M);
+            for (const d of [-1,1]) {
+              p.line(x+d*5,56,x+d*2,57,tinta,2);
+              p.line(x+d*5,59,x+d*3,60,rojo);
+            }
+            p.ell(x,61,1,1,tinta,plano); p.line(x,53,x,55,rojo);
+          } else if (goods==='goldfish') {
+            p.ell(x,58,8,6,ramp('#64bad6'));
+            p.ell(x,53,7,2,ramp('#d3f9ec'));
+            p.ell(x,53,5,1,HX('#5394bc'),plano);
+            const d=k%2?1:-1;
+            p.poly([[x+d,58],[x+d*5,56],[x+d*5,61]],ramp('#f66329'));
+            p.ell(x-d,58,3,2,ramp('#ff7426')); p.set(x-2*d,58,tinta);
+            p.line(x-6,56,x-6,58,blanco); p.set(x-4,55,blanco);
+          } else if (goods==='fish') {
+            const masa=ramp('#ec923a');
+            p.poly([[x+2,59],[x+9,54],[x+8,63]],masa);
+            p.ell(x-2,59,6,5,masa); p.ell(x-5,58,1,1,tinta,plano);
+            for (let j=-1;j<3;j+=2) p.line(x+j-1,57,x+j+1,60,WOOD[1]);
+          } else if (goods==='fans') {
+            p.poly([[x,64],[x-9,55],[x-5,52],[x,51],[x+5,52],[x+9,55]],M);
+            for (let j=-2;j<=2;j++) p.line(x,64,x+j*3,54+Math.abs(j),lienzo);
+            p.ell(x,62,2,2,GOLD);
+          } else if (goods==='ningyo') {
+            p.rr(x-5,55,11,9,3,M); p.line(x-4,61,x+4,61,lienzo,2);
+            p.ell(x,53,6,6,tinta,plano); p.ell(x,54,4,4,ramp('#ffce9b'));
+            p.line(x-4,51,x+3,51,tinta,2); p.ell(x+4,50,2,2,M);
+            p.set(x-2,54,tinta); p.set(x+2,54,tinta);
+          } else if (goods==='senbei') {
+            p.ell(x,58,7,6,ramp('#d78d39'));
+            p.rr(x-4,59,9,5,0,ramp('#383943'));
+          } else {
+            p.line(x-3,64,x+3,49,WOOD[2],2);
+            ['#ff8597','#ffecd2','#8fc454'].forEach((c,j)=>p.ell(x+2-j*2,51+j*5,4,3,ramp(c)));
+          }
+        }
         // farolitos a los lados
         [8, 102].forEach(x => { p.ell(x, 48, 4, 6, ramp('#ff8a3a')); p.set(x - 1, 46, [255, 240, 200]); }); }, { k: .6 }); },
       // cuerda de farolitos: poste
@@ -793,7 +848,8 @@
         place(ART.cat(), 470, 960, {}); place(ART.bench(), 700, 1120);
         jardin(T, RIVX); },
       miniBlocks: [[390, 210, 810, 320], [220, 370, 360, 400], [212, 790, 428, 868], [960, 700, 1070, 758]],
-      strings: [[530, 600, 670, 600, 76, 8], [530, 760, 670, 760, 76, 8], [530, 900, 670, 900, 76, 8], [530, 600, 530, 900, 76, 12, ['#ffd27a', '#e8402e']], [670, 600, 670, 900, 76, 12, ['#ffd27a', '#e8402e']], [470, 540, 730, 540, 96, 10, ['#f6e8c8']]],
+      // Los faroles cruzan de alero a alero sin tapar los mostradores.
+      strings: [[560, 600, 640, 600, 76, 5], [560, 760, 640, 760, 76, 5], [560, 900, 640, 900, 76, 5], [470, 540, 730, 540, 96, 10, ['#f6e8c8']]],
       marks: [{ x: 600, y: 300, k: 'templo' }, { x: 320, y: 860, k: 'ciudad' }, { x: 600, y: Hh - 20, k: 'aldea' }],
       // Las coordenadas genéricas de misiones dejaban a Tetsu en el río y a Haru en el mostrador.
       puestosNPC: { tetsu: [286, 892], haru: [632, 744] },
@@ -804,12 +860,12 @@
       // Dejar libres las puertas, el eje de la calle y las dos caras del mostrador.
       encargos: { tetsu: { x: 286, y: 892 }, ume: { x: 490, y: 782 }, haru: { x: 632, y: 781 } },
       npcs: [
-        { id: 'hozan', name: 'Maestro Hōzan', look: 'hozan', x: 820, y: 365, lines: ['Kaito. Cada cosa tiene un nombre verdadero. Una espada, un río… y tú también.', 'Si alguna vez olvidas quién eres, vuelve a escuchar la campana. Ella no olvida.'] },
-        { id: 'padre', name: 'Tetsuo el herrero', look: 'herrero', x: 390, y: 892, lines: ['¿Otra vez practicando con Kotonoha? Esa espada no corta, hijo. Tiene que aprender a hablar.', 'Pásame el carbón. ¡Y cuida los dedos!'], act: async () => { K.rpgMapa.snd.anvil(); setTimeout(K.rpgMapa.snd.anvil, 380); } },
-        { id: 'mio', name: 'Mio', look: 'ume', x: 594, y: 670, wander: [[580, 660], [598, 684], [603, 613], [615, 639]], lines: ['¡Esta noche encendemos las linternas! Dicen que cada una lleva el nombre de alguien querido.'] },
-        { id: 'granjero', name: 'Don Genta', look: 'granjero', x: 930, y: 860, lines: ['El arroz de este año salió dorado. El río de las estrellas nunca nos falla.'] },
-        { id: 'abuela', name: 'Abuela Chiyo', look: 'abuela', x: 290, y: 690, wander: [[290, 660], [300, 720]], lines: ['Cuando yo era joven, el templo tocaba la campana cada amanecer. Me gustaba contar los golpes.'] },
-        { id: 'nino', name: 'Taro', look: 'nino', x: 760, y: 820, wander: [[740, 790], [782, 787], [748, 811]], lines: ['¡Una carrera hasta el puente! …Bueno, mejor mañana.'] }
+        { id: 'hozan', name: 'Maestro Hōzan', look: 'hozan', x: 820, y: 365, lines: ['Kaito, si el Silencio se llevara tu nombre, ¿cómo sabrías quién eres?', { kaito: 'Papá me reconocería por el ruido de mis pasos.' }, 'Bien. Si alguna vez lo olvidas, ven a escuchar la campana. También ella te conoce.'] },
+        { id: 'padre', name: 'Tetsuo el herrero', look: 'herrero', x: 390, y: 892, lines: ['Cuando doy dos golpes en el yunque, hasta el río se calla. ¿Sabes por qué, hijo?', { kaito: 'Espera a que yo dé el tercero.' }, 'Yo también. Así sé que has vuelto a casa.'], act: async () => { K.rpgMapa.snd.anvil(); setTimeout(K.rpgMapa.snd.anvil, 380); } },
+        { id: 'mio', name: 'Mio', look: 'ume', x: 594, y: 670, wander: [[580, 660], [598, 684], [603, 613], [615, 639]], lines: ['Escribí tu nombre en mi farol. Ahora te toca escribir el mío.', { kaito: 'Mio… ¿Por qué tiemblas?' }, 'Ayer se me olvidó cómo se escribía. Solo un segundo. No se lo digas a nadie.'] },
+        { id: 'granjero', name: 'Don Genta', look: 'granjero', x: 930, y: 860, lines: ['Este arroz brilla como el oro. Mi nieta dice que las estrellas se bañan río arriba.', { kaito: '¿Y tú qué dices?' }, 'Que si es verdad, mañana nos toca madrugar para verlas.'] },
+        { id: 'abuela', name: 'Abuela Chiyo', look: 'abuela', x: 290, y: 690, wander: [[290, 660], [300, 720]], lines: ['Antes contaba las campanadas cada amanecer. Un día sonó una de más.', { kaito: '¿Fuiste a ver quién tocaba?' }, 'Claro. Encontré a tu padre de puntillas, colgado de la cuerda.'] },
+        { id: 'nino', name: 'Taro', look: 'nino', x: 760, y: 820, wander: [[740, 790], [782, 787], [748, 811]], lines: ['¿Ves mi escondite desde aquí? ¡A que no!', { kaito: '¿Y si giro para mirar detrás de las casas?' }, '¡Oye! ¡Así me encuentras siempre!'] }
       ],
       acts: [
         { x: 290, y: 412, r: 34, label: 'Tocar la campana', talk: (say, h, sc) => { sc.scare(); return K.rpgMapa.acts.bell(say, '¡GOOONG! La campana de Hoshimura suena sobre los arrozales. Hasta los grillos se callan para escucharla.'); } },
@@ -877,11 +933,11 @@
       regionAt: (x, y) => ({ name: y < 372 ? 'Sensō-ji' : y < 790 ? 'Plaza del incensario' : y < 870 ? 'Puerta Hōzōmon' : x > 900 ? 'Orilla del Sumida' : y > 1620 ? 'Kaminarimon' : 'Calle Nakamise' }),
       doors: [{ x: 600, y: 368, r: 18, town: 'hondo-asakusa', label: 'Entrar a Sensō-ji' }],
       npcs: [
-        { id: 'vendedor', name: 'Señor Kenji', look: 'vendedor', x: 560, y: 1100, lines: ['¡Ningyō-yaki recién hechos! Pastelitos con forma de farol, de pagoda y de paloma.', 'Cuando el Silencio llegó, la calle se quedó muda. Pero mis pasteles siguieron oliendo rico.'] },
-        { id: 'jinriki', name: 'Goro el del carrito', look: 'jinriki', x: 835, y: 1507, lines: ['¿Un paseo junto al río? Hoy no puedo: la rueda se quedó sin nombre y no quiere girar.'] },
-        { id: 'turista', name: 'Aya', look: 'turista', x: 660, y: 620, wander: [[640, 560], [520, 650], [680, 660]], lines: ['Dicen que si abanicas el humo hacia tu cabeza, te vuelves más listo. ¡Yo ya voy por la tercera vez!'] },
+        { id: 'vendedor', name: 'Señor Kenji', look: 'vendedor', x: 560, y: 1100, lines: ['Me quedan dos pastelitos de paloma. ¡Y un ala!', { kaito: '¿Solo un ala?' }, 'Las palomas de verdad han descubierto el puesto.'] },
+        { id: 'jinriki', name: 'Goro el del carrito', look: 'jinriki', x: 835, y: 1507, lines: ['Mi rueda olvidó su nombre. Llevo toda la mañana probando palabras.', { kaito: '¿Y si la llamas por el ruido que hacía?' }, '¡Traqueteo! Mira, samurái… Acaba de dar media vuelta.'] },
+        { id: 'turista', name: 'Aya', look: 'turista', x: 660, y: 620, wander: [[640, 560], [520, 650], [680, 660]], lines: ['Dicen que si te echas el humo del incienso en la cabeza te vuelves más lista.', { kaito: '¿Y funciona?' }, 'Hoy me acordé de cerrar los ojos. ¡Eso ya es un avance!'] },
         { id: 'monje', name: 'Monje Kōun', look: 'monje', x: 700, y: 392, lines: ['La diosa Kannon de este templo nunca se muestra. Está guardada en un relicario de oro desde hace mil años.', 'Escucha con el corazón, no con los oídos.'] },
-        { id: 'nina', name: 'Mei', look: 'nina', x: 610, y: 1400, wander: [[590, 1350], [610, 1460], [600, 1560]], lines: ['¡Mira el farol de la puerta! Es más grande que tres personas juntas.'] }
+        { id: 'nina', name: 'Mei', look: 'nina', x: 610, y: 1400, wander: [[590, 1350], [610, 1460], [600, 1560]], lines: ['¿Te has fijado en el farol de la puerta? Es más alto que tres personas juntas.', { kaito: '¿Cómo lo has medido?' }, 'Nos subimos uno encima del otro. La próxima vez me toca arriba.'] }
       ],
       acts: [
         { x: 600, y: 612, r: 36, label: 'Incienso', talk: (say) => K.rpgMapa.acts.incense(say) },

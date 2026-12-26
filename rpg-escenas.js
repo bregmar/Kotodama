@@ -30,6 +30,7 @@
   const noise = (d, v, hp) => { try { PX().noise && PX().noise(d, v, hp); } catch (e) { } };
   const SND = {
     blip: () => tone(520 + Math.random() * 60, .03, 'square', .012), narr: () => tone(300, .05, 'triangle', .012),
+    hierro: () => { noise(.055, .08, 1900); tone(1175, .44, 'sine', .055); },
     toc: () => { noise(.05, .08, 500); setTimeout(() => noise(.05, .07, 500), 180); }, campana: () => { tone(392, 1.6, 'sine', .05); tone(588, 1.2, 'sine', .02); },
     agua: () => noise(1.2, .03, 2500), risa: () => [880, 988, 1175, 988, 1318].forEach((f, i) => setTimeout(() => tone(f, .09, 'sine', .025), i * 90)),
     zumbido: () => tone(140, .8, 'sawtooth', .02, 1.05), campanas: () => [300, 410, 520].forEach((f, i) => setTimeout(() => tone(f, .5, 'square', .025, .7), i * 120)),
@@ -96,6 +97,17 @@
 .ce-b:active,.ce-b.f{background:#f1d58a;color:#2a1640;box-shadow:inset 0 0 0 2px #fff6d0,0 2px 0 #000a;transform:translateY(2px)}
 .ce-b span{display:inline-grid;place-items:center;width:24px;height:24px;transform:rotate(45deg);background:#1a0f22;border:2px solid #f1d58a;font-size:12px}
 .ce-b span b{transform:rotate(-45deg)}
+.ce-card.ce-respuesta{place-items:end center;padding:0 0 max(24px,env(safe-area-inset-bottom));background:linear-gradient(transparent 56%,#100a2377 74%,#080411e8)}
+.ce-respuesta .ce-panel{width:min(94vw,840px);max-width:94vw;padding:12px 14px 16px;border-width:2px;background:linear-gradient(115deg,#221732f7,#130f22f7)}
+.ce-respuesta .ce-panel h2{font-size:clamp(19px,2.45vw,28px);line-height:1.13;text-wrap:balance}
+.ce-respuesta .ce-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.ce-respuesta .ce-b{min-width:0;min-height:56px;padding:10px 9px;gap:12px;font:700 clamp(15px,2vw,20px)/1.15 system-ui;background:linear-gradient(110deg,#4f3371,#291f48)}
+.ce-respuesta .ce-b:last-child{background:linear-gradient(110deg,#1d4963,#1c2c48);box-shadow:inset 0 0 0 2px #5188a7,0 4px 0 #000a}
+.ce-respuesta .ce-b:active{filter:brightness(1.35)}
+.ce-respuesta .ce-b span{flex:none}
+.ce-respuesta .ce-b em{font:500 clamp(13px,1.7vw,17px)/1.25 system-ui;color:#ffe9b2;opacity:1;margin-top:4px}
+@media(max-width:600px){.ce-respuesta .ce-btns{grid-template-columns:1fr;gap:6px}.ce-respuesta .ce-b{justify-content:flex-start;padding:9px 20px;gap:18px;text-align:left}.ce-respuesta .ce-b em{margin-top:2px}}
+@media(max-height:650px){.ce-card.ce-respuesta{place-items:center;padding:0;background:#08041191}}
 .ce-b.ok{background:#2e8a4a}.ce-b.bad{background:#8a2e3a}
 .ce-title{position:absolute;inset:0;display:grid;place-items:center;background:#05030a;opacity:0;transition:opacity .6s;pointer-events:auto}
 .ce-title.on{opacity:1}
@@ -199,7 +211,7 @@
   const BIG = { olvidra: 1.5, enredo: 1.5, ruidon: 1.6, mudoni: 1.4, silencio: 2, reybrote: 1.5, zumbido: 1.4, ryu: 1.3, fenix: 1.2, padre: 1.05, tortuga: 1.1 };
   const spr = (id) => { if (SPRC[id]) return SPRC[id]; const P = PX(); regNPC(); let key = null;
     if (P.C && P.C[id] && P.sprite) key = id; else if (P.C && P.C['esc_' + id]) key = 'esc_' + id;
-    if (key) { try { const s = P.sprite(key); return (SPRC[id] = { px: s, gx: P.GX, gy: P.GY, sc: 1 }); } catch (e) { } }
+    if (key) { try { const s = P.sprite(key); return (SPRC[id] = { px: s, gx: s.meta?.gx ?? P.GX, gy: s.meta?.gy ?? P.GY, sc: 1 }); } catch (e) { } }
     // respaldo: retrato 3D de la Fiesta pixelado
     const W = (D() && D().WHO[id]) || {}; const o = { img: null, sc: 1, fb: 1 }; SPRC[id] = o; const im = new Image(); im.onload = () => { o.img = pixelize(im, Math.round(52 * (BIG[id] || 1))); }; const pj = W.pj || 'tanuki'; im.src = K.games?.FZK?.pjCut?.(pj) || 'img/fiesta/pj-cut/' + (pj === 'kodama' ? 'kodama-v2' : pj) + '.webp'; return o; };
   const EMO_ANIM = { happy: 'win', wow: 'win', sad: 'hurt', cry: 'hurt', shock: 'hurt', angry: 'wind', focus: 'idle' };
@@ -307,7 +319,12 @@
   const open = (opts) => { style(); if (S) return S; const root = document.createElement('div'); root.className = 'ce-root'; document.body.appendChild(root); const cv = document.createElement('canvas'); cv.className = 'ce-cv'; root.appendChild(cv); const ui = document.createElement('div'); ui.className = 'ce-ui'; root.appendChild(ui);
     ui.innerHTML = `<div class="ce-box"><div class="ce-pf"><img alt=""></div><canvas class="ce-face" width="30" height="30"></canvas><div class="ce-txt"><div class="ce-name"></div><div class="ce-line"></div></div><i class="ce-next"></i></div><button class="ce-skip"><em>${K.rpgOn ? 'Y' : '+'}</em>Saltar</button>`;
     S = { root, cv, g: cv.getContext('2d'), ui, box: ui.querySelector('.ce-box'), face: ui.querySelector('.ce-face'), pf: ui.querySelector('.ce-pf'), pfi: ui.querySelector('.ce-pf img'), nm: ui.querySelector('.ce-name'), ln: ui.querySelector('.ce-line'), cast: {}, parts: [], fx: [], bg: null, place: null, bgo: {}, opts, skipping: false, adv: null, t0: performance.now(), shake: 0, flash: 0, grey: 0, closed: false, pads: {} };
-    const fit = () => { const sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 190 : 240))); S.SC = SC; S.W = Math.ceil(sw / SC); S.H = Math.ceil(sh / SC); cv.width = S.W; cv.height = S.H; cv.style.width = S.W * SC + 'px'; cv.style.height = S.H * SC + 'px'; S.portrait = portrait; S.gy = Math.round(S.H * (portrait ? .6 : .7)); S.g.imageSmoothingEnabled = false; if (S.place) S.bg = makeBG(S.place, S.bgo, S.W, S.H, S.gy); };
+    const fit = () => { const sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 190 : 240))); S.SC = SC; S.W = Math.ceil(sw / SC); S.H = Math.ceil(sh / SC); cv.width = S.W; cv.height = S.H; cv.style.width = S.W * SC + 'px'; cv.style.height = S.H * SC + 'px'; S.portrait = portrait; S.gy = Math.round(S.H * (portrait ? .6 : .7)); S.g.imageSmoothingEnabled = false;
+      for (const c of Object.values(S.cast)) {
+        c.x = sx(c.xf);
+        if (c.mv) { c.mv.x0 = c.x; c.mv.x1 = sx(c.mv.destino); }
+      }
+      if (S.place) S.bg = makeBG(S.place, S.bgo, S.W, S.H, S.gy); };
     S.fit = fit; fit(); addEventListener('resize', fit);
     // La pausa también bloquea los botones de decisiones, vídeo y práctica.
     root.addEventListener('click', e => { if (pausada()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -354,7 +371,7 @@
     weather(g, t, W, H);
     // personajes (de atrás hacia adelante por y)
     const cs = Object.values(S.cast).sort((a, b) => a.z - b.z);
-    for (const c of cs) drawChar(g, c, now, t);
+    if (!S.duelo) for (const c of cs) drawChar(g, c, now, t);
     for (const f of S.fx) f.draw && f.draw(g, now); S.fx = S.fx.filter(f => !f.dead);
     if (S.grey > 0) { g.globalCompositeOperation = 'saturation'; g.fillStyle = `rgba(128,128,128,${S.grey})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
     if (S.flash > 0) { g.fillStyle = `rgba(255,252,240,${S.flash})`; g.fillRect(0, 0, W, H); S.flash = Math.max(0, S.flash - .05); }
@@ -379,12 +396,20 @@
     let jx = 0, jy = 0, sq = 1; if (c.act) { const k = (now - c.act.t0) / c.act.ms; if (k >= 1) c.act = null; else { const a = c.act.k; if (a === 'jump') jy = -Math.sin(k * Math.PI) * 10; else if (a === 'shake') jx = Math.round(Math.sin(k * 40) * 2); else if (a === 'bow') sq = 1 - Math.sin(k * Math.PI) * .12; } }
     if (c.float) jy += Math.round(Math.sin(t * 2 + c.ph) * 2) - 6; if (c.ko) { alpha *= .9; }
     let img = null; if (s.px) { const an = c.mv ? 'run' : (c.pose || 'idle'); const fr = s.px[an] || s.px.idle; const f = fr[Math.floor(t * (an === 'run' ? 10 : 3) + c.ph) % fr.length]; img = f.cv; } else if (s.img) { img = s.img; if (!c.mv) jy += (Math.floor(t * 1.5 + c.ph) % 2); else jy -= Math.abs(Math.sin(t * 12)) * 2; }
-    if (!img) return; if (c.grey) img = greyOf(img, c.grey === 2); const gx = s.px ? s.gx : img.width / 2, gyy = s.px ? s.gy : img.height - 1; const sc = big * (s.px ? 1 : 1);
+    if (!img) return; if (c.grey) img = greyOf(img, c.grey === 2); const gx = s.px ? s.gx : img.width / 2, gyy = s.px ? s.gy : img.height - 1; // Los jefes ya tienen cuadros propios de hasta más de 100 px.
+    const sc = s.px?.meta ? Math.min(1, S.gy * .89 / gyy, S.W * .46 / img.width) : big;
     // sombra
     g.fillStyle = 'rgba(10,5,20,.35)'; g.fillRect(Math.round(x - 10 * sc), Math.round(S.gy + c.dy), Math.round(20 * sc), 2);
     g.save(); g.globalAlpha = alpha; g.translate(Math.round(x + jx), Math.round(y + jy)); if (c.dir < 0) g.scale(-1, 1); if (c.ko) g.rotate(-1.3); g.scale(sc, sc * sq); g.drawImage(img, -gx, -gyy); g.restore();
     if (c.glow > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const r = 26; const gr = g.createRadialGradient(x, y - 22, 2, x, y - 22, r); gr.addColorStop(0, `rgba(255,230,150,${.5 * c.glow})`); gr.addColorStop(1, 'rgba(255,200,100,0)'); g.fillStyle = gr; g.fillRect(x - r, y - 22 - r, r * 2, r * 2); g.restore(); c.glow = Math.max(0, c.glow - .006); }
-    if (c.emote) { const k = (now - c.emote.t0) / 1600; if (k >= 1) c.emote = null; else drawEmote(g, c.emote.k, Math.round(x + (c.dir < 0 ? -8 : 8)), Math.round(y - (s.px ? 52 : (img.height * sc)) - 6 - (k < .15 ? (1 - k / .15) * 4 : 0)), k, t); } };
+    if (c.emote) {
+      const k = (now - c.emote.t0) / 1600;
+      const alto = s.px ? (s.px.meta?.head ?? gyy) : img.height;
+      if (k >= 1) c.emote = null;
+      else drawEmote(g, c.emote.k, Math.round(x + (c.dir < 0 ? -8 : 8)),
+        Math.max(7, Math.round(y + jy - alto * sc - 6 - (k < .15 ? (1 - k / .15) * 4 : 0))), k, t);
+    }
+  };
   // globos de emoción en pixel (sin emojis)
   const ICO = { alerta: ['..#..', '..#..', '..#..', '.....', '..#..'], duda: ['.###.', '#...#', '...#.', '.....', '..#..'], puntos: ['.....', '.....', '#.#.#', '.....', '.....'], nota: ['..##', '..#.', '..#.', '###.', '##..'], corazon: ['.#.#.', '#####', '#####', '.###.', '..#..'], enojo: ['#.#..', '.#...', '#.#..', '...#.', '..#.#'], gota: ['..#..', '.###.', '#####', '#####', '.###.'] };
   const drawEmote = (g, k, x, y, prog, t) => { if (k === 'lagrima') { g.fillStyle = '#8ad0ff'; for (let i = 0; i < 2; i++) { const yy = y + 18 + ((t * 30 + i * 9) % 14); g.fillRect(x - 6 + i * 6, yy, 1, 2); } return; } if (k === 'gota') { g.fillStyle = '#8ad0ff'; g.fillRect(x + 2, y + 6, 2, 3); g.fillRect(x + 1, y + 7, 4, 2); return; }
@@ -454,8 +479,63 @@
     S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); let done = false; const pick = (k) => { if (done) return; done = true; S.choiceKey = null; const ok = k === wk; e.querySelectorAll('[data-k]').forEach(b => { b.disabled = true; if (b.dataset.k === wk) b.classList.add('ok'); else if (b.dataset.k === k) b.classList.add('bad'); }); SX(ok ? 'ok' : 'hit');
       (S.state.words || (S.state.words = { n: 0, ok: 0 })).n++; if (ok) S.state.words.ok++; guardar(); setTimeout(() => { e.remove(); res(ok); }, ok ? 900 : 1900); };
     e.querySelectorAll('[data-k]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); pick(b.dataset.k); }); S.choiceKey = (btn) => pick(btn === 'a' ? opts[0] : opts[1]); if (S.opts.auto) setTimeout(() => pick(wk), 900); });
-  const choice = (q, list, decidir) => new Promise(res => { hideBox(); const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel"><small>Tú decides</small><h2>${fmt(q)}</h2><div class="ce-btns">${list.map(([t], i) => `<button class="ce-b" data-i="${i}"><span><b>${'AB'[i] || 'X'}</b></span>${esc(t)}</button>`).join('')}</div></div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on'));
-    let done = false; const pick = (i) => { if (done) return; done = true; S.choiceKey = null; decidir?.(list[i][1]); SND.ok(); e.classList.remove('on'); setTimeout(() => { e.remove(); res(list[i][1]); }, 300); }; e.querySelectorAll('[data-i]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); pick(+b.dataset.i); }); S.choiceKey = (b) => pick(b === 'a' ? 0 : 1); if (S.opts.auto) setTimeout(() => pick(0), 1200); });
+  // Las dos pinceladas que quedan suspendidas hasta que Kaito responde.
+  const selloIncompleto = dorado => {
+    const inicio = performance.now();
+    const f = { draw(g, ahora) {
+      if (f.dead || S.gy < 134) return;
+      const t = (ahora - inicio) / 1000;
+      g.save();
+      g.translate(Math.round(S.W / 2), Math.round(S.gy - (S.portrait ? 120 : 99) + Math.sin(t * 2) * 2));
+      g.globalAlpha = clamp(t * 4, 0, 1);
+      const aro = dorado ? '#ffdc86' : '#e6a4ff';
+      const halo = g.createRadialGradient(0,0,5,0,0,41);
+      halo.addColorStop(0, dorado ? '#eba248aa' : '#ae50f7aa'); halo.addColorStop(1,'#9c4dff00');
+      g.fillStyle = halo; g.fillRect(-41,-41,82,82);
+      g.fillStyle = '#130c27ed'; g.beginPath(); g.arc(0,0,21,0,Math.PI*2); g.fill();
+      for (let i = 0; i < 8; i++) {
+        const ang = t * .22 + i * Math.PI / 4;
+        g.strokeStyle = aro; g.lineWidth = .7;
+        g.beginPath(); g.arc(0,0,23,ang,ang+.68); g.stroke();
+        g.fillStyle = i % 2 ? aro : '#fff7db';
+        g.fillRect(Math.round(Math.cos(ang)*27)-1, Math.round(Math.sin(ang)*27)-1, 2, 2);
+      }
+      for (const [y,w] of [[-6,10],[5,15]]) {
+        if (y > 0 && t < .23) continue;
+        g.fillStyle = aro; g.beginPath(); g.moveTo(-w,y); g.lineTo(w-4,y-3);
+        g.lineTo(w,y); g.lineTo(-w+2,y+2); g.fill();
+      }
+      g.restore();
+    } };
+    S.fx.push(f);
+    return f;
+  };
+  const choice = (q, list, decidir, key) => new Promise(res => {
+    hideBox();
+    const duelo = key === 'ren' || key === 'puente';
+    if (duelo) for (const c of Object.values(S.cast)) c.emote = null;
+    const sello = duelo && localStorage.kRpgCine !== '0' && selloIncompleto(key === 'ren');
+    const e = document.createElement('div');
+    e.className = duelo ? 'ce-card ce-respuesta' : 'ce-card';
+    const botones = list.map(([t, , ayuda], i) => `<button class="ce-b" data-i="${i}"><span><b>${'AB'[i] || 'X'}</b></span><strong>${esc(t)}${ayuda ? '<em>' + esc(ayuda) + '</em>' : ''}</strong></button>`);
+    e.innerHTML = `<div class="ce-panel"><small>Tú decides</small><h2>${fmt(q)}</h2><div class="ce-btns">${botones.join('')}</div></div>`;
+    S.ui.appendChild(e);
+    requestAnimationFrame(() => e.classList.add('on'));
+    let done = false;
+    const pick = i => {
+      if (done) return;
+      done = true;
+      if (sello) sello.dead = true;
+      S.choiceKey = null;
+      decidir?.(list[i][1]);
+      SND.ok();
+      e.classList.remove('on');
+      setTimeout(() => { e.remove(); res(list[i][1]); }, 300);
+    };
+    e.querySelectorAll('[data-i]').forEach(b => b.onclick = ev => { ev.stopPropagation(); pick(+b.dataset.i); });
+    S.choiceKey = b => pick(b === 'a' ? 0 : 1);
+    if (S.opts.auto) setTimeout(() => pick(0), 1200);
+  });
   const DON = { roca: ['岩', 'Romper rocas', 'El empuje de Zumian parte las rocas grandes que tapan los caminos.'], viento: ['風', 'Salto del viento', 'La pluma de Kurogane te lleva sobre grietas y abismos.'], barca: ['舟', 'Barca de Kōji', 'Ya puedes navegar los ríos y el lago Biwa.'], luz: ['狐火', 'Luz de zorro', 'El kitsunebi de Hoshi ilumina las cuevas oscuras.'], buceo: ['泡', 'Buceo', 'La burbuja de Ryūjin te deja bajar por el remolino hasta el fondo del mar.'], nube: ['雲', 'Nube Shiun', 'La nube morada puede subir hasta el cielo sobre el Fuji.'] };
   const joinCard = (id, leave) => { const w = who(id), pc = portrait(id); (leave ? SND.triste : SND.join)(); const pr = card(`<small>${leave ? 'Deja el equipo' : 'Se une al equipo'}</small><canvas class="ce-jc" width="${pc ? pc.width : 1}" height="${pc ? pc.height : 1}"></canvas><h2 style="color:${w.c}">${esc(w.n)}</h2>`, { ms: 2200 });
     const cv = S.ui.querySelector('.ce-card:last-child .ce-jc'); if (cv && pc) cv.getContext('2d').drawImage(leave ? greyOf(pc) : pc, 0, 0); return pr; };
@@ -487,6 +567,7 @@
   // ------------------------------------------------------------------ pelea
   const battle = async (b, chI, punto) => {
     const pelea = punto ? (punto.fight ||= {}) : {};
+    const yaGanada = pelea.ganada;
     if (!pelea.team) {
       if (b.intro && !await play(b.intro, pelea.intro ||= { step: 0 })) return false;
       let team = (b.team || []).slice(); const av = avail(); if (!team.length) { team = ['kaito']; for (const id of (S.opts.team || []).concat(av)) if (team.length < 3 && !team.includes(id) && av.includes(id)) team.push(id); }
@@ -505,7 +586,14 @@
       pelea.vistos = events.map(ev => !!ev._shown);
     };
     const fo = { place: b.place || S.place, bg: b.bg, foes: b.foes, boss: b.boss ? b.foes[0] : 0, team: pelea.team, title: b.title, sub: b.sub, ch: chI + 1, fase: b.fase, phase: b.phase, blank: b.blank, voices: b.voices, tutorial: b.tutorial, mode: S.opts.mode, from: 'historia', save: S.opts.saveBattle,
-      story: { events, ganada, play: (steps) => playOver(steps) } };
+      story: { events, ganada, recuerdos: b.final === 'nombre', play: async (steps, i) => {
+        // El turno y la decisión se guardan juntos. Continuar durante la respuesta
+        // no vuelve a preguntar ni repite el ataque que alcanzó el umbral.
+        if (i == null) return playOver(steps);
+        const curso = (pelea.interludios ||= {});
+        await playOver(steps, curso[i] ||= { step: 0 });
+        return S.state.choices[events[i].decision];
+      } } };
     while (!pelea.ganada) {
       S.root.style.visibility = 'hidden';
       let r = { win: true };
@@ -521,20 +609,35 @@
         saveState();
         break;
       }
+      delete pelea.interludios;
       const v = await choice('Perdiste la pelea. ¿Qué hacemos?', [['Reintentar', 'otra'], ['Volver al mapa', 'salir']]);
       if (v === 'salir') return false;
     }
     // Una partida guardada en resultados o durante este diálogo continúa sin volver a luchar.
     const despues = [];
     if (!pelea.storyDone) events.forEach((ev, i) => {
-      if (!pelea.vistos?.[i] && ev.steps) despues.push(...ev.steps);
+      if (!pelea.vistos?.[i] && ev.steps) {
+        // Los guardados de v417 en resultados no necesitan una ventaja tras la victoria.
+        const anterior = ev.remate && !S.opts.noBattle && yaGanada;
+        despues.push(...(anterior ? ev.remate : ev.steps));
+      }
       if (ev.join) despues.push(['join', ev.join]);
     });
     if (b.after) despues.push(...b.after);
     return play(despues, pelea.after ||= { step: 0 });
   };
   // pasos dentro de una pelea (la pelea puede pedir que se muestren encima)
-  const playOver = async (steps) => { if (!S) return; const vis = S.root.style.visibility; S.root.style.visibility = ''; S.root.style.background = 'transparent'; S.cv.style.display = 'none'; try { await play(steps); } finally { hideBox(); S.cv.style.display = ''; S.root.style.background = ''; S.root.style.visibility = vis; } };
+  const playOver = async (steps, punto) => {
+    if (!S) return;
+    const escena = S, vis = S.root.style.visibility, saltando = S.skipping;
+    // En el interludio la pelea queda oculta. Mostrar el escenario y el reparto,
+    // incluidos los actores necesarios para responder al ataque.
+    S.root.style.visibility = '';
+    try { await play(steps, punto); }
+    finally {
+      if (S === escena) { hideBox(); S.skipping = saltando; S.root.style.visibility = vis; }
+    }
+  };
   const doJoin = async (id, guardar) => {
     const st = S.state;
     if (st.join.includes(id) && !st.gone.includes(id)) return;
@@ -570,10 +673,11 @@
     switch (k) {
       case 'bg': S.musica = null; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); } catch (e) { } S.place = a; S.bgo = b2 || {}; S.parts = []; S.bg = makeBG(a, S.bgo, S.W, S.H, S.gy); try { dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: a, t: S.bgo.t, ch: CUR.ch } })); } catch (e) { } if (!S.skipping) { S.fade = 1; for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } } S.fade = null; break;
       case 'music': S.musica = a; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(a || null); } catch (e) { } break;
+      case 'sequence': return rama(a);
       case 'cast': castSet(a); break;
       case 'add': addC(a, b2, c2); break;
       case 'del': delete S.cast[a]; break;
-      case 'move': { const c = S.cast[a]; if (!c) break; const x1 = sx(b2); if (S.skipping) { c.x = x1; c.xf = b2; break; } if (x1 !== c.x) c.dir = x1 > c.x ? 1 : -1; c.mv = { x0: c.x, x1, t0: now, ms: c2 || 800 }; if (Math.abs(x1 - c.x) > 2) SX('step'); await sleep(Math.min(c2 || 800, 900)); c.xf = b2; break; }
+      case 'move': { const c = S.cast[a]; if (!c) break; const x1 = sx(b2); if (S.skipping) { c.mv = null; c.x = x1; c.xf = b2; break; } if (x1 !== c.x) c.dir = x1 > c.x ? 1 : -1; c.mv = { x0: c.x, x1, destino: b2, t0: now, ms: c2 || 800 }; if (Math.abs(x1 - c.x) > 2) SX('step'); await sleep(Math.min(c2 || 800, 900)); c.xf = b2; break; }
       case 'turn': { const c = S.cast[a]; if (c) c.dir = b2; break; }
       case 'say': await say(a, b2, c2); break;
       case 'narr': await say('monje', a, null, 'narr'); break;
@@ -588,7 +692,7 @@
       case 'word': if (punto?.quiz) await quiz(a, guardar); else await wordCard(a, punto, guardar); break;
       case 'quiz': if (S.opts.mode === 'idioma' && !S.skipping) await quiz(a, guardar); break;
       case 'only': if ((S.opts.mode || 'jugar') === a) await rama(b2); break;
-      case 'choice': { S.skipping = false; await choice(b2, c2, v => { S.state.choices[a] = v; guardar(); }); break; }
+      case 'choice': { S.skipping = false; await choice(b2, c2, v => { S.state.choices[a] = v; guardar(); }, a); break; }
       case 'if': if (S.state.choices[a] === b2) await rama(c2); break;
       case 'join': await doJoin(a, guardar); break;
       case 'leave': { const st = S.state; if (!st.gone.includes(a)) st.gone.push(a); guardar(); if (!S.skipping) await joinCard(a, 1); break; }
@@ -597,8 +701,109 @@
       case 'goshuin': await goshuin(a, CUR.t, guardar); break;
       case 'battle': { S.skipping = false; const ok = await battle(a, CUR.ch, punto); if (!ok) return false; break; }
     } };
+  // Dos trazos de tinta y un tercero que parte del acero. Se repite la misma
+  // anticipación en los tres encuentros para que se reconozca antes del golpe.
+  const tercerTrazo = async modo => {
+    const escena = S, k = S.cast.kaito, m = S.cast.mugon;
+    if (!k || !m || S.skipping || localStorage.kRpgCine === '0') return;
+    hideBox();
+    const t0 = performance.now(), cae = modo === 'caida' || modo === 'recaida', muro = modo === 'muro';
+    const luz = cae ? '#d69cff' : muro ? '#7efaff' : '#ffe493';
+    const tinta = cae ? '#2d1044' : muro ? '#276fbb' : '#de652c';
+    S.duelo = true;
+    const efecto = { draw(g, now) {
+      if (efecto.dead) return;
+      const t = now - t0, u = clamp((t - 890) / 630, 0, 1);
+      // Un plano corto de los dos rivales. No mover sus coordenadas guardadas.
+      const centro = S.W / 2, zoom = clamp(S.W / 255, 1, 1.55);
+      const avance = cae ? -10 * Math.sin(u * Math.PI) : 5 * Math.sin(u * Math.PI);
+      const izq = centro - 46 + avance, der = centro + 50;
+      const x = izq + (muro ? 26 : 20), y = S.gy - 27, fin = der - 12, alto = S.gy - 45;
+      g.save();
+      const velo = g.createLinearGradient(0, 0, 0, S.H);
+      velo.addColorStop(0,'#080314d9'); velo.addColorStop(.48,'#1e0c3c77'); velo.addColorStop(1,'#050216e6');
+      g.fillStyle = velo; g.fillRect(0, 0, S.W, S.H);
+      g.translate(centro, S.gy); g.scale(zoom, zoom); g.translate(-centro, -S.gy);
+      const brillo = (x, y, radio, color) => {
+        const luz = g.createRadialGradient(x,y,0,x,y,radio);
+        luz.addColorStop(0,color); luz.addColorStop(1,color.slice(0,7)+'00');
+        g.fillStyle = luz; g.fillRect(x-radio,y-radio,radio*2,radio*2);
+      };
+      brillo(der, alto, 68, '#a551ffc9');
+      brillo(izq, y, 52, cae ? '#744ebd99' : luz+'af');
+      drawChar(g, {...m, x:der, mv:null, grey:0, pose:u > 0 && !cae ? 'hurt' : 'cast'}, now, t/1000);
+      drawChar(g, {...k, x:izq, mv:null, dir:1}, now, t/1000);
+      g.globalAlpha = clamp(t / 180, 0, 1) * (1 - u * u);
+      // Pincel con borde de luz, sin filtros ni texturas.
+      const pincel = (puntos, grosor, base, filo) => {
+        for (const [color, ancho] of [[base, grosor], [filo, grosor * .44], ['#fffbe1', 1]]) {
+          g.beginPath(); g.strokeStyle = color; g.lineWidth = ancho;
+          puntos.forEach(([a,b], i) => i ? g.lineTo(a,b) : g.moveTo(a,b));
+          g.stroke();
+        }
+      };
+      for (let j = 0; j < 2; j++) {
+        const f = clamp((t - 80 - j * 305) / 265, 0, 1), signo = j ? -1 : 1;
+        if (!f) continue;
+        const puntos = [];
+        for (let i = 0; i <= 24; i++) {
+          const v = f * i / 24;
+          puntos.push([fin + (x - fin) * v, alto + (y - alto) * v + signo * (Math.sin(v * Math.PI) * (15 + 28*u) + u*12)]);
+        }
+        pincel(puntos, 6, '#1a092d', '#b05bee');
+      }
+      if (u > 0) {
+        if (muro) {
+          const puntos = [];
+          for (let i = -16; i <= 16; i++) {
+            const a = i / 16 * Math.min(1, u * 5) * 1.35;
+            puntos.push([x - 20 + 35 * Math.cos(a), y - 4 + 41 * Math.sin(a)]);
+          }
+          pincel(puntos, 9, tinta, luz);
+        } else {
+          const destino = cae ? izq - 30 : der + 31;
+          const f = Math.min(1, u * 5), dx = (destino - x) * f, dy = (cae ? 24 : -34) * f;
+          for (let i=0; i<3; i++) {
+            const ancho = [7,4,1.5][i] * (1-u);
+            g.fillStyle = [tinta,luz,'#fffce6'][i]; g.beginPath();
+            g.moveTo(x,y); g.quadraticCurveTo(x+dx*.35,y+dy*.45-ancho*2,x+dx,y+dy);
+            g.quadraticCurveTo(x+dx*.32,y+dy*.5+ancho*2,x,y); g.fill();
+          }
+          brillo(x+dx*.8,y+dy*.8,20,luz+'bd');
+        }
+        brillo(x,y,28,luz+'99');
+        const radio = 9 + u * 30;
+        g.strokeStyle = luz; g.lineWidth = 1;
+        for (let j = 0; j < 8; j++) {
+          const a = j * Math.PI / 4 + u;
+          g.beginPath(); g.arc(x,y,radio,a,a+.57); g.stroke();
+          g.fillStyle = '#fffadd'; g.fillRect(Math.round(x+Math.cos(a)*radio),Math.round(y+Math.sin(a)*radio),2,2);
+        }
+        for (let i = 0; i < 36; i++) {
+          const a = i * 2.4, d = (8 + (i % 9) * 6) * Math.sqrt(u);
+          g.fillStyle = i % 3 ? luz : '#fffbe1';
+          g.fillRect(Math.round(x + Math.cos(a)*d), Math.round(y + Math.sin(a)*d + u*u*15), 1+i%3, 2);
+        }
+      }
+      g.restore();
+    } };
+    S.fx.push(efecto);
+    const pasos = [[0, 'wind', 'zumbido'], [390, 'amaga', 'clac'], [765, cae ? 'strike' : 'guardiaBaja', 'shing'],
+      [890, cae ? 'hurt' : muro ? 'cast' : 'revés', cae ? 'golpe' : 'hierro'], [1100, cae ? 'ko' : 'follow'], [1520, 'idle']];
+    for (const [ms, pose, sonido] of pasos) {
+      await sleep(Math.max(0, t0 + ms - performance.now()));
+      if (S !== escena || escena.skipping) break;
+      k.pose = pose;
+      if (sonido) SND[sonido]();
+      if (ms === 890) { S.shake = cae ? 5 : 2; if (!cae) k.glow = .8; }
+    }
+    k.pose = modo === 'caida' && !escena.skipping ? 'ko' : 'idle';
+    escena.duelo = false; efecto.dead = true;
+  };
+
   const fx = async (k, a) => { const c = a && S.cast[a];
     switch (k) {
+      case 'trazo': await tercerTrazo(a); break;
       case 'shake': S.shake = 7; SND.golpe(); break; case 'flash': S.flash = .9; break;
       case 'fade': for (let f = 0; f <= 1; f += .1) { S.fade = f; await sleep(30); } for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } S.fade = null; break;
       case 'gris': if (c) { c.grey = 1; if (!S.skipping) { SND.triste(); await sleep(400); } } break; case 'piedra': if (c) { c.grey = 2; S.shake = 3; SND.golpe(); if (!S.skipping) await sleep(600); } break;

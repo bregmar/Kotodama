@@ -12,7 +12,7 @@ function fight(L, FL, perf, boss) { const H = Object.entries(HB).map(([id, [b, c
   const F = (boss ? ['jagu'] : ['hongo', 'jagu', 'hongo']).map(f => foeStats(FB[f], FL, boss)); F.forEach(f => f.max = f.hp); let rounds = 0, hitsTaken = 0, ults = 0;
   while (H.some(h => h.hp > 0) && F.some(f => f.hp > 0) && rounds < 60) { rounds++;
     for (const h of H) { if (h.hp <= 0) continue; const t = F.filter(f => f.hp > 0)[0]; if (!t) break;
-      if (ULT && h.ki >= 100) { h.ki = 0; ults++; for (const f of F) if (f.hp > 0) { const d = DMG(h.atk, f.def, ULT_P * ULTX); f.hp -= d; if (boss) ultPct.push(d / f.max); } continue; }
+      if (ULT && h.ki >= 100) { h.ki = 0; ults++; for (const f of F) if (f.hp > 0) { const d = DMG(h.atk, f.def, ULT_P * ULTX * B.potencia(L)); f.hp -= d; if (boss) ultPct.push(d / f.max); } continue; }
       const pf = Math.random() < perf; const weak = Math.random() < .3 ? 1.5 : 1; t.hp -= DMG(h.atk, t.def, 1.1) * (pf ? 1.5 : 1) * weak; h.ki = Math.min(100, h.ki + (pf ? KI.perf : KI.act)); }
     for (const f of F) { if (f.hp <= 0) continue; const al = H.filter(h => h.hp > 0); if (!al.length) break; const t = al[Math.floor(Math.random() * al.length)]; const pb = Math.random() < perf; t.hp -= DMG(f.atk, t.def, 1) * (pb ? .3 : 1); t.ki = Math.min(100, t.ki + (pb ? KI.block : KI.hurt)); hitsTaken++; } }
   const h0 = H.find(h => h.id === 'kaito'); const oneHit = DMG(F[0].atk, h0.def, 1) / h0.max;
@@ -26,3 +26,22 @@ const kiN = avg(10, 10, .3).r; console.log(`Ki por pelea normal (30 % perfectos)
 if (ultPct.length) console.log('definitivo contra jefe: quita en promedio', Math.round(ultPct.reduce((a, b) => a + b, 0) / ultPct.length * 100) + ' % de su vida');
 // recorrido por zonas: 10 peleas normales (3 malos, 2 en las primeras zonas) en cada zona, en el orden de la historia
 { let xp = 0; const out = []; for (const [z, ch] of Object.entries(B.ZONE_CH)) { if (z === 'hoshimura' || z === 'gion') continue; const FL = B.FOE_LV(ch); const L0 = B.lvOf(xp).lv; for (let i = 0; i < 10; i++) { const L = B.lvOf(xp).lv; xp += (FL <= 5 ? 2 : 3) * B.xpFoe(FL) * B.xpMult(L, FL); } out.push(`${z} (malos nv ${FL}): llega nv ${L0} → sale nv ${B.lvOf(xp).lv}`); } console.log('recorrido, 10 peleas por zona:\n  ' + out.join('\n  ')); }
+
+// Valores sin azar ni afinidades para comparar la maestría contra un mismo
+// objetivo. También comprueba que ningún ascenso reduzca el ataque esperado.
+if (process.env.MAESTRIA) {
+  const jefe = foeStats(FB.jagu, 32, true);
+  const danoMedio = (atk, p) => p * atk * atk / (atk + jefe.def);
+  console.log('Nivel | grado | definitivo medio de Kaito | Kizuna de Kaito, Zumian e Ino');
+  let anterior = 0;
+  for (let nivel = 1; nivel <= 50; nivel++) {
+    const ataques = Object.values(HB).map(([b, c]) => B.stats(b, c, nivel).atk);
+    const combo = ataques.reduce((s, atk) => s + danoMedio(atk, B.aporteKizuna(nivel)), 0);
+    if (combo <= anterior) throw Error('El daño conjunto dejó de crecer en el nivel ' + nivel);
+    anterior = combo;
+    if ([1, 15, 16, 31, 32, 50].includes(nivel)) {
+      const especial = danoMedio(ataques[0], ULT_P * ULTX * B.potencia(nivel));
+      console.log([nivel, B.maestria(nivel).grado, especial.toFixed(1), combo.toFixed(1)].join(' | '));
+    }
+  }
+}
