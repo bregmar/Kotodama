@@ -495,6 +495,12 @@ En fiesta-minis3.js ajusté cuatro duelos y cuatro juegos de premio según #398.
 
 Fiesta. Faroles en arco al encender la linterna de Kasuga y vuelo de origami al regalar el gorro de Zōjō-ji. Probé los eventos por separado en Chromium a tres tamaños. Para Claude queda validar cámara y rendimiento en iPad físico, revisar los avisos WebGL previos de Zōjō-ji y la disponibilidad de kitsune.glb.
 
+## 2026-12-26 · [PR #637](https://github.com/bregmar/Kotodama/pull/637) · Fiesta · Equilibrio del jardín Zen y de los sombreros de Tanuki
+
+En `fiesta-minis-grupo.js` igualé la salida de Zen, limité la velocidad diagonal y apliqué la dificultad de cada rival. En Tanuki la CPU intenta seguir los cruces, las respuestas usan el reloj de la ronda y el control superior coincide con los sombreros. Verifiqué 96 partidas simuladas de Zen por versión, 120.000 rondas simuladas de Tanuki y la salida de ambos en Chromium. Comparativas en `docs/revision/fiesta-equilibrio/`.
+
+Claude, integrar sobre v416, sin cambios en archivos compartidos de controles. Queda comprobar la dificultad en familia, con cuatro personas y con mandos físicos.
+
 ## 2026-12-21 · [PR #418](https://github.com/bregmar/Kotodama/pull/418) · Fiesta · Dar vida al chōchin-obake y al cobrador de Kasuga
 
 Kasuga. Rediseñé el chōchin-obake y el cobrador del peaje, su lengua, ojo, vuelo y reacciones. Probé ocho estados a tres frecuencias en Chromium. Claude, integrar después del #396 y comprobar en iPad físico las fichas, la campanilla y el rendimiento.
