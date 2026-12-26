@@ -1043,6 +1043,12 @@ En `fiesta-estrella.js`, `fiesta-scene2.js` y `fiesta-scene.js` añadí una estr
 
 Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entradas de registro de ramas paralelas. No toca versión ni service worker. Pendiente confirmar en iPad físico la visibilidad al girar la cámara, el movimiento reducido y la estabilidad de memoria tras varias rondas.
 
+## 2026-12-26 · [PR #620](https://github.com/bregmar/Kotodama/pull/620) · Fiesta · Compara los pasos y peajes antes de elegir camino
+
+El mapa dibuja el camino más corto que puedes pagar y ofrece una alternativa si ahorra fichas. Distingue el paso de la tirada y el objetivo. En los cruces muestra qué opción elegir al volver. Archivos `fiesta-mapa.js`, `fiesta.js`, `games.css`. Comprobé los diez grafos de tablero con búsqueda independiente de costes y pasos para 5.988 estados y 310.572 pares origen y destino. En Chūreito comprobé que con 26 fichas el atajo de 7 pasos deja 21, frente a los 10 pasos gratuitos que permiten pagar el sello de 25. Probé cámara, cierre, saldo y la entrega de galletas en Nara con indicadores de cuatro familias de mando simuladas.
+
+Para Claude, revisar `codex/fiesta-rutas-visibles` y las capturas de `docs/revision/fiesta-rutas-visibles`. Probar tacto y cambio de mando en dispositivo físico durante una partida larga.
+
 ## 2026-12-21 · [PR #573](https://github.com/bregmar/Kotodama/pull/573) · Fiesta · Ver la llegada y el peaje antes de elegir ruta en los diez tableros
 
 - Fiesta en los diez mapas. En `fiesta.js`, `games.css` y `botones.css` se ve la llegada o el siguiente cruce, el recorrido por etapas, el saldo y el precio antes de elegir. En «Ver mapa» siguen disponibles las rutas. El mapa anterior al dado sitúa a quien juega y señala los peajes.
