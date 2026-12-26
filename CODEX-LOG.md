@@ -282,7 +282,7 @@ Reescribí 56 líneas y la página 4 del diario para enlazar la historia de Kait
 
 En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de sentido y la dependencia del seguimiento de cámara respecto a los FPS. Probé 84 combinaciones con mando simulado en Hoshimura, Gion y Asakusa entre 20 y 120 Hz, incluido R2. Claude, integrar conservando el registro paralelo y validar la respuesta y el encuadre en iPad con mando físico.
 
-## 2026-12-26 · PR pendiente · RPG · Mantener el mapa centrado al plegar o girar el teléfono
+## 2026-12-26 · [PR #624](https://github.com/bregmar/Kotodama/pull/624) · RPG · Mantener el mapa centrado al plegar o girar el teléfono
 
 Al cambiar el tamaño de la ventana, la cámara vuelve a encuadrar al héroe sin perder el giro en curso ni la posición. El mapa y los efectos comparten escala entera en píxeles físicos. Se separan el objetivo, el minimapa y los controles táctiles en ventanas estrechas y casi cuadradas. Archivos `rpg-mapa.js`, `rpg-mapa.css`.
 
