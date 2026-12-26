@@ -494,3 +494,11 @@
  .px-podio{position:absolute;top:-6px;right:-1px}
  .px-rr:before{right:0;width:88px;top:-2px}
 }
+
+/* Al llegar al grado II o III importa más el premio recién ganado.
+   En pantallas cortas la ficha reserva esa línea para la maestría. */
+@media(max-width:580px),(max-height:500px){
+ .px-grado + .px-proximo{display:none}
+ .px-ficha .px-grado{background:#193747;border-color:var(--luz)}
+ .px-ficha .px-grado small{display:block;color:var(--luz)}
+}

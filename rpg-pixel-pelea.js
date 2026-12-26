@@ -1556,6 +1556,11 @@
         return;
       }
       if (consultar && e.key.toLowerCase() === 'i') { e.preventDefault(); if (!e.repeat) consultar(); return; }
+      if (resGo && flechas[e.key]) {
+        e.preventDefault();
+        hud.querySelector('.px-premios').scrollTop += flechas[e.key][1] * 120;
+        return;
+      }
       if (navegar && flechas[e.key]) {
         e.preventDefault();
         if (!e.repeat) navegar(...flechas[e.key]);
@@ -1598,6 +1603,7 @@
           else if (!antes.dir && dy) fichas.scrollTop += dy * 110;
           continue;
         }
+        if (resGo && !antes.dir && dy) hud.querySelector('.px-premios').scrollTop += dy * 120;
         if (consultar && (pulso & 192)) { consultar(); continue; }
         if (navegar && !antes.dir && (dx || dy)) navegar(dx, dx ? 0 : dy);
         const nuevo = pulso & 63;
@@ -1780,7 +1786,7 @@
       const aprende = nuevos.map(p => `<div class="px-nueva"><canvas width="20" height="20"></canvas><div><small>Nuevo poder</small><b>${p.n}</b><span>${efectoAprendido(p)}</span></div></div>`).join('');
       const grado = B.maestria?.(o1.lv);
       const mejora = grado && grado.extra > B.maestria(o0.lv).extra
-        ? `<div class="px-nueva"><div><small>Maestría · Grado ${grado.grado}</small><b>+${grado.extra} % de potencia</b><span>En definitivos y en tu golpe de Kizuna.</span></div></div>` : '';
+        ? `<div class="px-nueva px-grado"><div><small>Grado ${grado.grado} · +${grado.extra} %</small><b>Definitivos y Kizuna</b></div></div>` : '';
       const siguiente = sig ? `<div class="px-proximo"><canvas width="20" height="20"></canvas><div><small>${sig.lv ? 'Próximo · Nivel ' + sig.lv : sig.def}</small><b>${sig.n}</b></div></div>` : '';
       el.innerHTML = `<canvas class="px-podio" width="88" height="88"></canvas>
         <div class="px-ficha">
