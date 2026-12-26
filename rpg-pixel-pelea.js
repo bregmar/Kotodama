@@ -290,7 +290,7 @@
       }
       // Si la flecha lateral señalaría otra cara, apuntar a la planta del pie.
       for (const u of U) {
-        const x = u.hx + (u.side ? 1 : -1) * (META(u).half + 6), y = u.hy - META(u).head * .29;
+        const x = u.hx + (u.side ? 1 : -1) * (META(u).half + 8), y = u.hy - META(u).head * .29;
         u.flechaAbajo = u.hy + 14 < sueloHUD && U.some(v => v !== u &&
           Math.abs(v.hx - x) < META(v).half + 6 && y > v.hy - META(v).gy && y < v.hy + 6);
       }
@@ -381,7 +381,7 @@
       const kz = hud.querySelector('.px-kiz'); kz.querySelector('i').style.width = kizuna + '%'; kz.classList.toggle('full', kizuna >= 100); };
     SAVE.tut = SAVE.tut || {}; let tipOn = null; const tipQ = [];
     const TIPS = {
-      pad: ['Tu turno', 'Con la cruceta, cambia de héroe a izquierda o derecha y de objetivo arriba o abajo. También puedes tocar los retratos. Pulsa o toca un poder para actuar. Cada héroe tiene un turno por ronda.'],
+      pad: ['Tu turno', 'Con la cruceta, cambia de héroe a izquierda o derecha y de objetivo arriba o abajo. También puedes tocar a un héroe y a un rival de la primera fila. Elige un poder para actuar. Cada héroe tiene un turno por ronda.'],
       atk: ['Golpe a tiempo', 'Al atacar aparece un aro dorado que se cierra sobre el botón del poder que elegiste. Presiona ese mismo botón (o toca la pantalla) justo cuando el aro llegue a su tamaño: golpe perfecto ×1.5. Si te adelantas, te pasas o presionas otro botón, el golpe es normal.'],
       def: ['Bloqueo a tiempo', 'Cuando una sombra te ataque, aparece un aro azul. Presiona cualquier botón (o toca la pantalla) justo cuando se cierre y el golpe casi no te hará daño.'],
       sello: ['Los sellos', 'Cada sombra tiene un sello de 5 pétalos: 刃 corte, 拳 golpe, 矢 distancia, 術 magia y 言 palabra. Al usar un tipo de ataque, su pétalo se descubre: rojo si es su debilidad (×1.5), azul si lo resiste.'],
@@ -1014,7 +1014,10 @@
       else { g.fillStyle = c; g.fillRect(x - (s >> 1), y - (s >> 1), s, s); if (s >= 3 && f < .4) { g.fillStyle = P[0]; g.fillRect(x - (s >> 1) + 1, y - (s >> 1) + 1, 1, 1); } }
       g.globalAlpha = 1; };
     // Motivos de curación y estados. Se rasterizan una vez por combate al usarlos.
+    const punta = '11000000000 14110000000 15441100000 01454110000 10145441100 13115444410 15434444441 13213333310 10143221100 01432110000 14321100000 12110000000 11000000000';
     const motivos = {
+      guia: ['21132f b53c32 ff922d ffdf66 fffde1', punta],
+      mira: ['220f33 a31a60 f24481 ff9fbc fff7ed', punta],
       escudo: ['1d1233 175bac 4ed6ff fff9cf', '111111111 144444441 143333241 143432241 143332241 014322410 001424100 000141000 000010000'],
       inmune: ['213568 5b7cd9 87f8ff ffffff', '000010000 001141100 013444310 013343310 134444431 013343310 013444310 001141100 000010000'],
       atraer: ['45174a c53048 ff9552 fff8a0', '000111000 011434110 014333410 143111341 133141331 143111341 014333410 011434110 000111000'],
@@ -1397,7 +1400,8 @@
         g.save();
         try { g.translate(sx, sy); pinta(g, dt, T); } finally { g.restore(); }
       }
-      g.save(); g.translate(Math.round(-camX + sx), sy);
+      vistaX = Math.round(-camX + sx); vistaY = sy;
+      g.save(); g.translate(vistaX, vistaY);
       const list = U.filter(u => u.hp > 0 || (u.koT || 0) < 1.2).sort((a, b) => a.y - b.y);
       for (const u of list) sombra(u);
       for (const u of list) {
@@ -1422,9 +1426,9 @@
         const opacidad = u.hp <= 0 ? clamp(1.2 - (u.koT || 0), 0, 1) : 1;
         g.globalAlpha = opacidad;
         // La silueta distingue al actor incluso si se solapan dos compañeros.
-        if (u.sel && u.hp > 0) {
+        if ((u.sel || u === objetivo) && u.hp > 0) {
           const sx = x - META(u).gx, sy = y - META(u).gy;
-          g.globalAlpha = .84;
+          g.globalAlpha = u.side ? .68 : .84;
           g.drawImage(f.white, sx - 1, sy);
           g.drawImage(f.white, sx + 1, sy);
           g.drawImage(f.white, sx, sy - 1);
@@ -1469,25 +1473,14 @@
       for (const u of U) if ((u.sel || u === objetivo) && u.hp > 0) {
         const dir = u.side ? -1 : 1;
         const pulse = movimiento ? Math.round(1.5 * Math.sin(T * 4)) : 0;
-        const x = clamp(Math.round(u.x + u.dx) - dir * (META(u).half + 6 - pulse), 2, W - 3);
+        const x = clamp(Math.round(u.x + u.dx) - dir * (META(u).half + 8 - pulse), 1, W - 2);
         const y = Math.round(u.y + u.dy - META(u).head * .29);
         g.save();
         if (u.flechaAbajo && !u.busy) {
           g.translate(Math.round(u.x), Math.round(u.y + u.dy + 13 - pulse));
           g.rotate(-Math.PI / 2);
         } else { g.translate(x, y); g.scale(dir, 1); }
-        for (let j = 0; j < 10; j++) {
-          const r = Math.min(6, 9 - j);
-          g.fillStyle = '#21142e';
-          g.fillRect(j, -r, 1, 2 * r + 1);
-          if (!j || !r) continue;
-          g.fillStyle = u.side ? '#dc3980' : '#ff902e';
-          g.fillRect(j, 1 - r, 1, 2 * r - 1);
-          g.fillStyle = u.side ? '#ffa0db' : '#ffe466';
-          g.fillRect(j, 1 - r, 1, r);
-          g.fillStyle = '#fffce2';
-          g.fillRect(j, 1 - r, 1, 1);
-        }
+        g.drawImage(motivo(u.side ? 'mira' : 'guia'), 0, -6);
         g.restore();
       }
       // objetos gigantes de las cinemáticas
@@ -1524,7 +1517,29 @@
     }; // otro botón = falla (el primero decide)
     root.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; E.ac(); tap(); });
     let resGo = null; let pick = null; // función que espera la elección de poder
-    let navegar = null, objetivo = null;
+    let navegar = null, objetivo = null, vistaX = 0, vistaY = 0;
+    // El lienzo puede desbordar un píxel lógico al centrarlo. Restar también
+    // el desplazamiento del último cuadro, no el destino de la cámara.
+    cv.addEventListener('pointerdown', e => {
+      if (!navegar || closed || tipOn || K.rpgPausa?.pausada || e.button !== 0) return;
+      const r = cv.getBoundingClientRect();
+      const x = (e.clientX - r.left) * W / r.width - vistaX;
+      const y = (e.clientY - r.top) * H / r.height - vistaY;
+      let elegido, distancia = Infinity;
+      for (const u of U) {
+        if (u.hp <= 0) continue;
+        const m = META(u);
+        const dx = (x - u.x - u.dx) / Math.max(22 / SC, m.half + 2);
+        const dy = (y - u.y - u.dy + m.head / 2) / Math.max(22 / SC, m.head / 2 + 3);
+        const d = dx * dx + dy * dy;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || d >= distancia) continue;
+        elegido = u; distancia = d;
+      }
+      if (!elegido) return;
+      e.stopPropagation();
+      E.ac();
+      navegar(0, 0, elegido);
+    });
     const flechas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const key = (e) => {
       if (closed || K.rpgPausa?.pausada) return;
@@ -2201,7 +2216,32 @@
     FX2.selloApoyo = selloApoyo;
     const selector = document.createElement('div');
     selector.className = 'px-selector';
-    selector.innerHTML = '<button type="button"><i></i><span>Héroe<b></b></span></button><button type="button"><i></i><span>Objetivo<b></b></span></button>';
+    selector.innerHTML = ['Héroe', 'Objetivo'].map(t =>
+      '<button type="button"><canvas aria-hidden="true"></canvas><span><small>' + t +
+      ' <em></em></small><b></b><span class="px-reserva"><span></span></span><strong></strong></span><i></i></button>').join('');
+    // Una estampa por selección. Usar el encuadre real del monstruo, incluso
+    // cuando ocupa más de una celda o comparte nombre con otro de la fila.
+    const retratoTactico = (el, u, lista) => {
+      const cv = el.querySelector('canvas');
+      const foto = u.side ? u.spr.idle[0].cv : party.querySelector(`.px-pc[data-i="${U.indexOf(u)}"] canvas`);
+      const m = META(u);
+      const lado = Math.ceil(Math.max(m.half * 2, m.head) + 4);
+      cv.width = u.side ? lado : foto.width;
+      cv.height = u.side ? lado : foto.height;
+      const ctx = cv.getContext('2d');
+      if (u.side) {
+        ctx.translate(lado, 0); ctx.scale(-1, 1);
+        ctx.drawImage(foto, Math.round(lado / 2 - m.gx), Math.round((lado + m.head) / 2 - m.gy));
+      } else ctx.drawImage(foto, 0, 0);
+      const varios = lista.length > 1;
+      el.disabled = !varios;
+      el.querySelector('em').textContent = varios ? (lista.indexOf(u) + 1) + '/' + lista.length : '';
+      el.querySelector('b').textContent = u.n;
+      el.querySelector('strong').textContent = u.hp + ' / ' + u.max;
+      el.style.setProperty('--vida', (100 * u.hp / u.max) + '%');
+      el.setAttribute('aria-label', (u.side ? 'Objetivo ' : 'Héroe ') + u.n + ', ' + u.hp + ' de ' +
+        u.max + ' de vida' + (varios ? '. Cambiar con ' + (u.side ? 'arriba o abajo' : 'izquierda o derecha') : ''));
+    };
     selector.hidden = true;
     selector.setAttribute('aria-live', 'polite');
     hud.appendChild(selector);
@@ -2249,7 +2289,7 @@
         });
       };
       const pintar = () => {
-        cambio.querySelector('b').textContent = a.n;
+        if (!auto) retratoTactico(cambio, a, opciones);
         pad.querySelectorAll('.px-pb').forEach((b, i) => { b.classList.toggle('off', a.slots[i] == null); if (a.slots[i] == null) return; const pw = PW(a.id, a.slots[i]); const ult = pw.k === 'summon'; const ok = !ult || a.ki >= KCOST; b.classList.toggle('ult', ult); b.classList.toggle('lock', !ok); b.style.setProperty('--c', CLS(a.id).col); b.style.setProperty('--ki', (ult ? Math.min(100, a.ki) : 100) + '%');
           const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0);
           b.querySelector('.px-name').textContent = pw.n;
@@ -2264,26 +2304,29 @@
       };
       const apuntar = u => {
         objetivo = u;
-        mira.querySelector('b').textContent = u.n;
+        retratoTactico(mira, u, blancos);
       };
       const mover = (lista, actual, delta) => lista[(lista.indexOf(actual) + delta + lista.length) % lista.length];
       if (!auto) {
-        cambio.hidden = opciones.length < 2;
-        mira.hidden = blancos.length < 2;
-        selector.hidden = cambio.hidden && mira.hidden;
-        if (!mira.hidden) apuntar(blancos.reduce((x, y) => x.hp <= y.hp ? x : y));
+        selector.hidden = false;
+        mira.hidden = !blancos.length;
+        if (blancos.length) apuntar(blancos.reduce((x, y) => x.hp <= y.hp ? x : y));
         party.querySelectorAll('.px-pc').forEach(el => {
           const h = U[+el.dataset.i];
-          el.classList.toggle('disponible', !cambio.hidden && opciones.includes(h));
+          el.classList.toggle('disponible', opciones.length > 1 && opciones.includes(h));
           if (h.hp > 0 && !opciones.includes(h)) {
             el.classList.add('espera');
             el.querySelector('small').textContent = h.stun ? 'Aturdido' : 'Ya actuó';
           }
         });
         navegar = (dx, dy, elegido) => {
-          if (dy && !mira.hidden) {
-            apuntar(mover(blancos, objetivo, dy)); consultarSello(); SX.sel();
-          } else if ((dx || elegido) && !cambio.hidden) {
+          if (tipOn || closed || K.rpgPausa?.pausada) return;
+          if (dy || elegido?.side) {
+            if (elegido && !blancos.includes(elegido)) { call('Primero la fila delantera', 'miss'); return; }
+            if (blancos.length < 2 || elegido === objetivo) return;
+            apuntar(elegido || mover(blancos, objetivo, dy)); consultarSello(); SX.sel();
+          } else if (dx || elegido) {
+            if (elegido && !opciones.includes(elegido)) { call(elegido.stun ? 'Aturdido' : 'Ya actuó', 'miss'); return; }
             const h = elegido || mover(opciones, a, dx);
             if (a === h) return;
             a.sel = 0; a = h; a.sel = 1;
@@ -2310,7 +2353,7 @@
           el.querySelector('small').textContent = CLS(U[+el.dataset.i].id).n;
         });
         SX.sel();
-        res({ v, blanco: objetivo });
+        res({ v, blanco: blancos.length > 1 ? objetivo : null });
         objetivo = null;
       };
       pick = done;

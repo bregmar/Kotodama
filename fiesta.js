@@ -1061,6 +1061,8 @@ class Stage {
 const SELLO = 20; // fichas que cuesta el sello del templo
 const SELLOS = [20, 25, 30, 35, 40, 45]; // sube con la dificultad del tablero
 const sello = () => S ? (feedB() ? G.FZ_NARA.price : Math.min(SELLOS[S.bi] || 20, S.rounds <= 10 ? 30 : S.rounds <= 15 ? 35 : 45) - (S.fin5 && S.fin5.cheap ? 5 : 0)) : SELLO;
+// El plano pregunta al mismo cálculo que la compra, incluido el descuento final.
+G.FZ_PRECIO_SELLO = s => s === S ? sello() : null;
 // tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
 const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
 const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();

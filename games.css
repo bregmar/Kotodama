@@ -1241,3 +1241,60 @@ box-shadow:inset 0 2px 0 #d8b35c88,inset 0 -6px 12px #0008,0 10px 30px #000c,0 0
  #kmdmap .fm-guia b{border:0;padding:0}
 }
 body:has(#fzov.kmd-map-on) > .ar-ov{visibility:hidden!important;pointer-events:none!important}
+
+/* Fiesta · caminos al destino. La bandeja deja libre el tablero. */
+#kmdmap .fm-bandeja,#kmdmap .fm-rutas{display:flex;gap:10px;align-items:stretch;justify-content:center}
+#kmdmap .fm-bandeja{max-width:100%}
+#kmdmap .fm-rutas:empty,#kmdmap .fm-ruta em:empty{display:none}
+#kmdmap .fm-bandeja .fm-lectura{width:auto;min-width:min(450px,44vw);padding-left:13px}
+#kmdmap .fm-lectura>div{flex:1}
+#kmdmap .fm-insignia{flex:none;border:2px solid #ffec99;border-radius:50%;width:50px;height:50px;display:grid;place-items:center;background:linear-gradient(150deg,#fff9df,#ffbe49);box-shadow:0 3px 0 #170e2b}
+body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
+#kmdmap .fm-plano .fm-ruta{gap:9px;background:linear-gradient(170deg,#fff9c8 0%,#ffde79 44%,#ffcb54 45%,#ffb52e);border-color:#fff5c8;color:#25173a;box-shadow:inset 0 -4px 0 #cf6628,0 3px 0 #211937,0 6px 14px #15133554}
+#kmdmap .fm-ruta em{min-width:26px;padding:5px 4px;border:1px solid #6e481b;border-radius:10px 10px 6px 6px;font:900 15px/1 system-ui;background:#fff9e8;box-shadow:0 2px 0 #80571e}
+#kmdmap .fm-ruta b,#kmdmap .fm-ruta small{display:block}
+#kmdmap .fm-ruta b{font-size:20px}
+#kmdmap .fm-ruta small{font-size:15px;margin-top:4px}
+#kmdmap .fm-plano .fm-ruta[aria-pressed=true]{background:linear-gradient(#7af9e2,#30d6bd);box-shadow:inset 0 -4px 0 #188786,0 0 0 3px #342549,0 5px 14px #13142a66}
+#kmdmap .fm-borde,#kmdmap .fm-luz{display:none}
+#kmdmap .fm-cinta{stroke:#fff;stroke-width:4}
+#kmdmap .fm-siguiendo .fm-via{opacity:.36}
+#kmdmap .fm-siguiendo [data-casilla]:not(.fm-en-ruta)>:is(circle,text:first-of-type){opacity:.55}
+#kmdmap .fm-siguiendo .fm-en-ruta circle{stroke:#341935;stroke-width:3}
+#kmdmap .fm-siguiendo .fm-borde{display:block;stroke:#271634;stroke-width:15}
+#kmdmap .fm-siguiendo .fm-cinta{stroke:#ffad33;stroke-width:10}
+#kmdmap .fm-siguiendo .fm-luz{display:block;stroke:#fffbd4;stroke-width:5;stroke-dasharray:7 14}
+#kmdmap .fm-siguiendo .fm-lectura small{color:#ffe7ac}
+#kmdmap .fm-lectura small.fm-falta{color:#ffadbc}
+#kmdmap .fm-siguiendo .fm-en-ruta.fm-caida circle{stroke:#fff;stroke-width:4;fill:#30215a}
+#kmdmap .fm-siguiendo .fm-en-ruta.fm-caida text:first-of-type{fill:white}
+@media(prefers-reduced-motion:no-preference){
+ #kmdmap .fm-siguiendo .fm-luz{animation:fmPasos .64s linear 4}
+ @keyframes fmPasos{to{stroke-dashoffset:-21}}
+}
+@media(max-width:950px){
+ #kmdmap .fm-bandeja{flex-direction:column;width:min(100%,536px);gap:7px}
+ #kmdmap .fm-rutas .fm-ruta{flex:1;justify-content:center;padding:6px;min-height:54px}
+ #kmdmap .fm-ruta b{font-size:17px}
+ #kmdmap .fm-ruta small{font-size:13px;margin-top:2px}
+}
+@media(max-width:540px),(max-height:510px){
+ #kmdmap .fm-plano header button{flex:none}
+ #kmdmap .fm-titulo{min-width:0}
+ #kmdmap .fm-insignia{width:36px;height:36px}
+ #kmdmap .fm-insignia svg{width:33px;height:33px}
+ #kmdmap .fm-bandeja .fm-lectura{gap:6px;padding:8px}
+ #kmdmap .fm-ruta em{font-size:12px;min-width:20px;padding:5px 2px}
+ #kmdmap .fm-rutas{gap:6px}
+ #kmdmap .fm-rutas .fm-ruta{gap:5px;padding:6px 4px;border-radius:20px}
+ #kmdmap .fm-siguiendo .fm-borde{stroke-width:10}
+ #kmdmap .fm-siguiendo .fm-cinta{stroke-width:7}
+ #kmdmap .fm-siguiendo .fm-luz{stroke-width:3}
+}
+@media(max-height:510px) and (min-aspect-ratio:3/2){
+ #kmdmap .fm-bandeja,#kmdmap .fm-rutas{flex-direction:column;gap:7px}
+ #kmdmap .fm-bandeja .fm-lectura{min-width:0;width:100%}
+ #kmdmap .fm-insignia,#kmdmap .fm-guia b{display:none}
+ #kmdmap .fm-plano footer{gap:8px}
+ #kmdmap .fm-guia{padding:5px 12px;gap:2px}
+}

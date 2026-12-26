@@ -116,6 +116,12 @@ Ajusté el rebote de luz, los materiales y la separación del fondo en Fiesta. P
 
 Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma de dados y la reacción de casilla. Verifiqué una tirada triple aislada en Sensō-ji a tres tamaños. Para Claude, integrar tras #318 y revisar el ritmo de partidas completas con sonido y mando en iPad físico.
 
+## 2026-12-26 · [PR #621](https://github.com/bregmar/Kotodama/pull/621) · Fiesta · Tarima de salida con madera, laca y emblema floral
+
+Sustituí los listones que sobresalían por una tarima circular con vetas, nudos, cenefa lacada, un emblema floral y flechas que señalan la entrada al tablero. La madera se genera con una semilla propia sin consumir aleatoriedad del dado. Archivos `fiesta-salida.js`. Comparé el mismo encuadre de Kinkaku-ji a tres tamaños en Chromium con WebGL por software. En 1180 × 820 el pase principal mantuvo 121 llamadas de dibujo. La tarima añade una textura de 512 × 512. Al salir se retiró el lienzo. El ajuste kFzSalida sigue disponible.
+
+Para Claude, revisar `codex/fiesta-butai` y las capturas de `docs/revision/fiesta-butai`. Medir el tiempo por cuadro y la memoria en iPad físico y recorrer la entrada de los tableros nocturnos.
+
 ## 2026-12-20 · [PR #326](https://github.com/bregmar/Kotodama/pull/326) · Fiesta · La puerta de Sensō-ji deja libre la salida
 
 Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a ambos lados. Probé las tres vistas en Chromium. Para Claude, integrar tras #324 y revisar con la nube y las cuatro fichas en iPad.
@@ -1043,6 +1049,12 @@ En `fiesta-estrella.js`, `fiesta-scene2.js` y `fiesta-scene.js` añadí una estr
 
 Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entradas de registro de ramas paralelas. No toca versión ni service worker. Pendiente confirmar en iPad físico la visibilidad al girar la cámara, el movimiento reducido y la estabilidad de memoria tras varias rondas.
 
+## 2026-12-26 · [PR #620](https://github.com/bregmar/Kotodama/pull/620) · Fiesta · Compara los pasos y peajes antes de elegir camino
+
+El mapa dibuja el camino más corto que puedes pagar y ofrece una alternativa si ahorra fichas. Distingue el paso de la tirada y el objetivo. En los cruces muestra qué opción elegir al volver. Archivos `fiesta-mapa.js`, `fiesta.js`, `games.css`. Comprobé los diez grafos de tablero con búsqueda independiente de costes y pasos para 5.988 estados y 310.572 pares origen y destino. En Chūreito comprobé que con 26 fichas el atajo de 7 pasos deja 21, frente a los 10 pasos gratuitos que permiten pagar el sello de 25. Probé cámara, cierre, saldo y la entrega de galletas en Nara con indicadores de cuatro familias de mando simuladas.
+
+Para Claude, revisar `codex/fiesta-rutas-visibles` y las capturas de `docs/revision/fiesta-rutas-visibles`. Probar tacto y cambio de mando en dispositivo físico durante una partida larga.
+
 ## 2026-12-21 · [PR #573](https://github.com/bregmar/Kotodama/pull/573) · Fiesta · Ver la llegada y el peaje antes de elegir ruta en los diez tableros
 
 - Fiesta en los diez mapas. En `fiesta.js`, `games.css` y `botones.css` se ve la llegada o el siguiente cruce, el recorrido por etapas, el saldo y el precio antes de elegir. En «Ver mapa» siguen disponibles las rutas. El mapa anterior al dado sitúa a quien juega y señala los peajes.
@@ -1269,6 +1281,12 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 - Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
 - Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
 
+## 2026-12-26 · [PR #618](https://github.com/bregmar/Kotodama/pull/618) · RPG · Elige héroe y rival directamente en el combate
+
+Toca al héroe que aún tiene turno y al rival de la primera fila. La cruceta mantiene izquierda y derecha para héroes y arriba y abajo para rivales. La selección no dispara ataques. Archivos `rpg-pixel-pelea.js`, `rpg-pixel.css`. En las cuatro vistas probé selección táctil, teclado, cruceta simulada, pausa y un ataque dirigido. La vida del jaguar bajó sin dañar al hongo. Comprobé un jefe, cinco rivales y un único rival. Un combate automático terminó y retiró el lienzo.
+
+Para Claude, revisar `codex/rpg-lectura-tactica` y las capturas de `docs/revision/rpg-lectura-tactica`. Comprobar los toques en formaciones densas y la cruceta en Safari con mando real.
+
 ## 2026-12-21 · [PR #613](https://github.com/bregmar/Kotodama/pull/613) · RPG · Sellos de ciruelo, estados y golpes legibles en combate
 
 En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores de turno, estados de los héroes y efectos de lanza, magia y bloqueo. Los poderes normales indican la debilidad o resistencia del blanco solo si ya se conoce. En Chromium comparé las 84 técnicas normales con v412 y repetí la prueba con movimiento reducido. Probé 56 definitivos y cinco combos sin vídeo, 140 nombres a cinco tamaños y tres partidas completas con pausa.
@@ -1280,6 +1298,12 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - En `rpg-malos.js` y `rpg-jefes.js` redibujé los 35 villanos de camino y 22 jefes o fases. En `rpg-pixel.js` solo cambian los pintores de Hongo y Jagu. Se conservan las dimensiones de los lienzos, la caché de fotogramas y el balance.
 - Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
 - Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
+
+## 2026-12-26 · [PR #619](https://github.com/bregmar/Kotodama/pull/619) · RPG · Faroles, canal y pagoda en Hoshimura y Gion
+
+Redibujé las vistas de combate de Hoshimura y Gion con un canal, reflejos, muelles y una pagoda de cuatro pisos en Hoshimura. Archivos `rpg-fondos.js`. Capturé ambas escenas en las cuatro vistas de Chromium. También abrí el combate desde la app con la selección táctil incorporada y comprobé el cierre sin errores en kErrs().
+
+Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision/rpg-festival-luces`. Validar la luminosidad en pantalla física, sobre todo al jugar de noche.
 
 ## 2026-12-21 · [PR #615](https://github.com/bregmar/Kotodama/pull/615) · RPG · 26 paisajes de combate, del festival de Hoshimura al eclipse final
 
@@ -1297,3 +1321,9 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 ## 2026-12-26 · Integración de Claude · Versión 2.10 (v414)
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
+
+## 2026-12-26 · [PR #622](https://github.com/bregmar/Kotodama/pull/622) · Publicación de Kotodama 2.11 (v415)
+
+- Integré #618, #619, #620 y #621 sobre v414. El RPG permite elegir héroe y objetivo por tacto y cruceta. Hoshimura y Gion tienen nuevos paisajes de batalla. Fiesta compara recorridos, costes y saldo para el sello, y estrena una tarima de madera. Se conservan los premios de #606, las invitaciones y los cambios de #617. Actualicé la versión de la aplicación y la caché de código juntas.
+- Probé en Chromium el inicio, combate, pausa y cierre, el control táctil y con mando simulado en cuatro tamaños, las rutas de los diez tableros, los objetivos de Nara y la salida de Kinkaku-ji. Sin errores de consola. Al actualizar de v414 a v415 se conservaron los datos locales de prueba y la caché de medios. Los siete archivos de juego se verificaron sin conexión tras activar el nuevo servicio.
+- Para Claude, los cuatro PR se integran juntos en #622. Queda validar en iPad y iPhone físicos la actualización de la app instalada, la cruceta Bluetooth, el tacto en formaciones densas y la fluidez y memoria en partidas largas.
