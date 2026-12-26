@@ -12,9 +12,63 @@ FX.tex = tex;
 
 // ---------- luz, cielo y ambiente ----------
 // o = { sky:[arriba, medio, horizonte], sun:color, sunI, hemi:[cielo, suelo], hemiI, fill:color, fillI, fog:[color, cerca, lejos], exp, sunPos:[x,y,z], glow:[x,y] (posición del sol en el cielo 0..1) }
+// Una paleta desde el último plano hasta el borde del camino. No mutar MOOD
+// ni las paletas originales de los terrenos al cambiar de tablero.
+const estaciones = {
+  sensoji:   { sky:['#2783cf','#a0e5ff','#ffefd2'], fondo:'#628cb2', tipo:'barrio', hierba:0x81bc40, flores:[0xe93b47,0xfff5de,0xffbb24] },
+  chureito:  { sky:['#258be1','#9edffd','#ffdbef'], fondo:'#758acc', tipo:'lago', hierba:0x46b672, flores:[0xff499a,0xffa1c5,0xfff8ef] },
+  katsuoji:  { sky:['#a24875','#ff9955','#fff0b5'], fondo:'#95405f', tipo:'arce', hierba:0xd9912b, flores:[0xff4d2f,0xffb52e,0xbd3052] },
+  kinkakuji: { sky:['#2698ad','#c4f1da','#ffeda1'], fondo:'#529694', tipo:'arce', hierba:0xb3b739, flores:[0xff980e,0xffd735,0xfff5d0] },
+  ginkakuji: { sky:['#427ea5','#b9e1e0','#ecfff7'], fondo:'#38717c', tipo:'cedro', hierba:0x38976b, flores:[0x7876e8,0xf0ffff,0x74bffa] },
+  yasaka:    { sky:['#773988','#ff796c','#ffdb79'], fondo:'#853957', tipo:'barrio', hierba:0xb3a436, flores:[0xff8742,0xffc946,0xcc367e] },
+  nara:      { sky:['#389aca','#bdeef0','#fff5b3'], fondo:'#639989', tipo:'colina', hierba:0x9ccf44, flores:[0xffc21c,0xfffbea,0x6c8eed] },
+  shibuya:   { sky:['#39277e','#eb63ad','#ffae86'], fondo:'#432775', tipo:'neon', hierba:0x4b9f98, flores:[0xff3c88,0x37edf9,0xac66fc] },
+  kasuga:    { sky:['#13174a','#4550aa','#fd9b72'], fondo:'#201e57', tipo:'cedro', hierba:0x317679, flores:[0xff8929,0xffce68,0xc3bcff] },
+  zojoji:    { sky:['#557ad3','#bce5ff','#fff0f9'], fondo:'#778fca', tipo:'nieve', hierba:0xb0d7ee, flores:[0xe9f9ff,0x78a6f9,0xe43257] }
+};
+// Dos planos de tinta en el lienzo del cielo, también visibles en el agua.
+// Ondas con periodos enteros para empalmar los extremos en una vuelta completa.
+function paisaje(g, w, h, perfil, random) {
+  const { tipo, fondo, sky } = perfil;
+  const ciudad = tipo === 'barrio' || tipo === 'neon';
+  const altura = { barrio: .032, neon: .064, colina: .042, lago: .037, cedro: .072, arce: .063, nieve: .084 }[tipo];
+  g.save();
+  for (let i = 0; i < 2; i++) {
+    const y0 = (.485 + .031 * i) * h;
+    const velo = g.createLinearGradient(0, y0 - altura*h, 0, y0 + .028*h);
+    velo.addColorStop(0, fondo); velo.addColorStop(1, sky[2]);
+    g.globalAlpha = i ? .75 : .42;
+    g.fillStyle = velo;
+    g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 2) {
+      const a = 2 * Math.PI * x / w;
+      const cresta = .62 + .27*Math.sin(6*a+i*4) + .14*Math.cos(13*a-i) + .04*Math.sin(35*a+i);
+      const y = y0 - altura*h*cresta;
+      if (ciudad && x % 8 === 0 && x < w) {
+        const techo = y - random()*h*altura;
+        g.lineTo(x, techo); g.lineTo(x+8, techo);
+      } else if (!ciudad) {
+        g.lineTo(x, y);
+        if (tipo === 'cedro' && i && x < w) {
+          g.lineTo(x+1, y-3-random()*11); g.lineTo(x+2, y);
+        }
+      }
+    }
+    g.lineTo(w,h); g.closePath(); g.fill();
+    if (tipo === 'neon' && i) {
+      g.save(); g.clip();
+      for (let x = 0; x < w; x += 8) {
+        g.fillStyle = random() < .5 ? '#7ce5ff' : '#ffc79a';
+        for (let y = .39*h; y < .48*h; y += 4) if (random() > .48) g.fillRect(x+2,y,4,1);
+      }
+      g.restore();
+    }
+  }
+  g.restore();
+}
 // Cielo pintado una sola vez sobre la textura de la cúpula. Las nubes
 // cercanas de fiesta-lindo siguen en 3D y se mueven a un ritmo distinto.
-const paintSky = (g, w, h, o, board, day) => {
+const paintSky = (g, w, h, o, board, day, perfil) => {
   const top = o.sky[0], mid = o.sky[1], horizon = o.sky[2];
   const warm = day && parseInt(mid.slice(1, 3), 16) > parseInt(mid.slice(5, 7), 16);
   const sky = g.createLinearGradient(0, 0, 0, h);
@@ -77,6 +131,7 @@ const paintSky = (g, w, h, o, board, day) => {
       }
     }
   }
+  if (perfil) paisaje(g, w, h, perfil, random);
 };
 // Alinear el foco a los texeles de sombra con la dirección propia de cada templo.
 // Mantener constante la dirección al subir escaleras o montarse en una nube.
@@ -123,6 +178,9 @@ const matiz = (st, S, fill) => {
 };
 FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   const air = localStorage.kFzCielo !== '0', day = air && (o.sunI || 2.4) > 1.5;
+  const perfil = air && estaciones[G.FZ_BOARDS?.[S.bi]?.id];
+  if (perfil) o = { ...o, sky: perfil.sky };
+  s.userData.estacion = perfil;
   s.traverse(l => { if (l.isHemisphereLight) { l.color.set(o.hemi[0]); l.groundColor.set(o.hemi[1]); l.intensity = o.hemiI || 1.1; } });
   const sun = s.userData.sun; if (sun) { s.userData.sun = null; sun.color.set(o.sun); sun.intensity = o.sunI || 2.4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sp = o.sunPos || [12, 24, 10]; if (air) boardShadow(st, sun, sp); else st.upd.push(() => { sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]); sun.target.position.copy(st.camAt); }); }
   const fill = new TH.DirectionalLight(o.fill || 0x9fc8ff, o.fillI || .55); fill.position.set(-20, 14, -18); s.add(fill);
@@ -141,12 +199,12 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   // cúpula de cielo con degradado, resplandor del sol y nubes pintadas
   const sk = o.sky, gl = o.glow || [.7, .62];
   const t = tex(1024, 512, (g, w, h) => {
-    if (air) { paintSky(g, w, h, o, S.bi, day); return; }
+    if (air) { paintSky(g, w, h, o, S.bi, day, perfil); return; }
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, sk[0]); gr.addColorStop(.5, sk[1]); gr.addColorStop(.62, sk[2]); gr.addColorStop(1, sk[2]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const rg = g.createRadialGradient(gl[0] * w, gl[1] * h, 0, gl[0] * w, gl[1] * h, h * .55); rg.addColorStop(0, o.sunGlow || 'rgba(255,244,214,.95)'); rg.addColorStop(.12, 'rgba(255,236,200,.45)'); rg.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 26; k++) { const x = Math.random() * w, y = h * rnd(.18, .55), r = rnd(30, 90); for (let j = 0; j < 6; j++) { const cg = g.createRadialGradient(x + j * r * .5, y + Math.sin(j) * r * .15, 0, x + j * r * .5, y, r * rnd(.5, .9)); cg.addColorStop(0, o.cloud || 'rgba(255,255,255,.55)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(x - r * 2, y - r, r * 6, r * 2); } } });
   if (air) t.wrapS = 1000; // RepeatWrapping en el Three recortado
-  const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false })); dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null; st.upd.push((tt) => { dome.position.copy(st.cam.position); dome.rotation.y = -Math.PI / 2 + tt * .002; });
+  const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false })); dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null; st.upd.push((tt) => { dome.position.copy(st.cam.position); if (!perfil) dome.rotation.y = -Math.PI / 2 + tt * .002; });
   s.userData.boardSky = air;
   if (air) cielosDeAgua.set(s, { mapa: t, cielo: o });
   FX.vignette(st, o.grade);
@@ -421,7 +479,24 @@ FX.pondGeo = (cx, cz, rim) => { const TH = T(), pos = [cx, 0, cz], e = [0], idx 
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('edge', new TH.Float32BufferAttribute(e, 1)); g.setIndex(idx); return g; };
 
 // ---------- hojas o pétalos que caen (una sola malla instanciada) ----------
-FX.leaves = (st, cols, n = 180, area = [-28, 28, -22, 22]) => { const TH = T(); if (!TH.InstancedMesh) return false; const g = new TH.PlaneGeometry(.24, .17);
+// Pétalo bilobulado o arce de cinco puntas. Centro elevado para que
+// cambie el brillo al girar. Un solo abanico compartido entre las 200 hojas.
+function hoja(TH, perfil) {
+  if (!perfil) return new TH.PlaneGeometry(.24, .17);
+  const borde = perfil.tipo === 'arce'
+    ? [[0,13],[-2,5],[-9,9],[-5,2],[-12,1],[-6,-3],[-8,-6],[-1,-5],[0,-10],[1,-5],[8,-6],[6,-3],[12,1],[5,2],[9,9],[2,5]]
+    : [[0,7],[-3,10],[-7,8],[-8,3],[-6,-4],[0,-11],[6,-4],[8,3],[7,8],[3,10]];
+  const g = new TH.BufferGeometry(), pos = [0,0,.023], indices = [];
+  borde.forEach(([x,y], i) => {
+    pos.push(x*.01,y*.01,Math.abs(x)*.001);
+    indices.push(0,i+1,(i+1)%borde.length+1);
+  });
+  g.setAttribute('position', new TH.Float32BufferAttribute(pos,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+FX.leaves = (st, cols, n = 180, area = [-28, 28, -22, 22]) => { const TH = T(); if (!TH.InstancedMesh) return false; const g = hoja(TH, st.s.userData.estacion);
   const im = new TH.InstancedMesh(g, new TH.MeshStandardMaterial({ side: 2, roughness: .7 }), n), o = new TH.Object3D(), c = new TH.Color(), P = [];
   for (let k = 0; k < n; k++) { P.push({ x: rnd(area[0], area[1]), y: rnd(0, 16), z: rnd(area[2], area[3]), v: rnd(.5, 1.1), w: rnd(0, 6), s: rnd(1.5, 3) }); im.setColorAt(k, c.set(pick(cols))); }
   if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; st.s.add(im);
