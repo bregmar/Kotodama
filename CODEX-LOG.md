@@ -1321,3 +1321,9 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 ## 2026-12-26 · Integración de Claude · Versión 2.10 (v414)
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
+
+## 2026-12-26 · [PR #622](https://github.com/bregmar/Kotodama/pull/622) · Publicación de Kotodama 2.11 (v415)
+
+- Integré #618, #619, #620 y #621 sobre v414. El RPG permite elegir héroe y objetivo por tacto y cruceta. Hoshimura y Gion tienen nuevos paisajes de batalla. Fiesta compara recorridos, costes y saldo para el sello, y estrena una tarima de madera. Se conservan los premios de #606, las invitaciones y los cambios de #617. Actualicé la versión de la aplicación y la caché de código juntas.
+- Probé en Chromium el inicio, combate, pausa y cierre, el control táctil y con mando simulado en cuatro tamaños, las rutas de los diez tableros, los objetivos de Nara y la salida de Kinkaku-ji. Sin errores de consola. Al actualizar de v414 a v415 se conservaron los datos locales de prueba y la caché de medios. Los siete archivos de juego se verificaron sin conexión tras activar el nuevo servicio.
+- Para Claude, los cuatro PR se integran juntos en #622. Queda validar en iPad y iPhone físicos la actualización de la app instalada, la cruceta Bluetooth, el tacto en formaciones densas y la fluidez y memoria en partidas largas.
