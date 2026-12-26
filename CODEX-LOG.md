@@ -271,7 +271,7 @@ Añadí reintento de vídeo con mando, foco visible, lectura del texto con palan
 ## 2026-12-20 · [PR #345](https://github.com/bregmar/Kotodama/pull/345) · Fiesta · Nieve de Zōjō-ji y luz en los jardines
 
 En fiesta-lindo.js y fiesta-paisaje.js ajusté el color de la nieve, las sombras junto a casillas y la iluminación del follaje sin añadir geometría. Verifiqué sintaxis y comparé Zōjō-ji, Kasuga y Sensō-ji en Chromium en tres tamaños. Para Claude, integrar sobre v405 conservando las entradas paralelas. Queda comprobar contraste y rendimiento en Safari de iPad durante una partida.
-## 2026-12-26 · PR pendiente · Fiesta · Primer plano de victoria sin perder la cabeza de Hakuryū
+## 2026-12-26 · [PR #635](https://github.com/bregmar/Kotodama/pull/635) · Fiesta · Primer plano de victoria sin perder la cabeza de Hakuryū
 
 - Corrijo la toma final compartida por los minijuegos. El dragón entra en vuelo frontal, posa, deja espacio para los bigotes y recupera su vuelo al salir. Ajusto distancia y altura de la cámara para cada silueta.
 - Las fichas de premio suben en dos arcos tras el ganador. Reutilizo materiales y geometría, con un máximo de 16 monedas entre todos los ganadores. La placa baja del premio queda separada del gesto y en movimiento reducido se omiten los arcos.
