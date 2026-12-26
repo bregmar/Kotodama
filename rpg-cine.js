@@ -691,7 +691,7 @@
   for (const fx in KAMI) reg(fx, { vid: V + fx, kan: KAMI[fx][0], game: (ctx, a, pw) => kamiGame(ctx, a, pw, fx) });
 
 
-  // ------------------------------------------------------------------ combos épicos: 10 tríos con video propio; cualquier otro trío, corte con los videos de sus tres kami
+  // Se conservan los nombres propios de los diez tríos y el catálogo público.
   const COMBO_VID = { 'ino+kaito+zumian': ['三神降臨', 'Descenso de los Tres Kami'], 'kitsune+raijin+ryu': ['天変地異', 'Cataclismo Celestial'], 'fenix+kappa+kodama': ['万物再生', 'Renacer de Todo'], 'komaa+komaun+zumian': ['金剛不壊', 'Muralla Inquebrantable'], 'geisha+kitsune+neko': ['百鬼夜行', 'Desfile de la Noche'], 'kaito+neko+tengu': ['疾風迅雷', 'Viento y Relámpago'], 'fenix+raijin+ryu': ['炎雷龍舞', 'Danza de Fuego, Trueno y Dragón'], 'geisha+kappa+kodama': ['花鳥風月', 'Flor, Ave, Viento y Luna'], 'ino+komaun+raijin': ['雷猪突進', 'Embestida del Trueno'], 'fenix+kaito+kitsune': ['暁天剣舞', 'Danza de Espadas del Alba'] };
   // Cada participante conserva un encuadre incluso con la pantalla estrecha.
   // La versión de equipo comparte un reloj y no decodifica vídeos en paralelo.
@@ -837,6 +837,7 @@
         const lado = i - (n - 1) / 2;
         if (u < 0) arco(h.x - ctx.camX, h.y - 20, x, y, -25 + lado * 23, reloj / carga, color, 2);
         if (u > 0 && u < 1.36) for (const f of enemigos) {
+          if (f.hp <= 0 && u < 1) continue;
           arco(x, y, f.x - ctx.camX, f.y - 16, lado * 24 - 7, u * u, color, grado + 1);
         }
         g.globalAlpha = salida * Math.min(1, reloj / carga);
@@ -862,7 +863,7 @@
         // un cuadro o se reanuda la partida tras una pausa.
         fichas.forEach((q, i) => {
           const t = reloj - carga - i * paso;
-          if (t >= 0 && !q.sale) {
+          if (t >= 0 && !q.sale && enemigos.some(e => e.hp > 0)) {
             q.sale = true; q.h.anim = q.h.id === 'zumian' ? 'oshi' : 'strike';
             ctx.sfx.noise(.19, .055, 600 + i * 170);
           }
@@ -870,9 +871,9 @@
           q.llega = true;
           const ultimo = i === n - 1;
           puntos[i].classList.add('activo');
-          if (ultimo && !quieto) ctx.enfocar?.({ x: ctx.centerOf(enemigos), y: ctx.gy });
-          for (const e of enemigos) {
-            if (e.hp <= 0) continue;
+          const vivos = enemigos.filter(e => e.hp > 0);
+          if (ultimo && !quieto && vivos.length) ctx.enfocar?.({ x: ctx.centerOf(vivos), y: ctx.gy });
+          for (const e of vivos) {
             const antes = e.hp;
             const valor = ctx.hit(q.h, e, window.KRPGB?.aporteKizuna?.(q.h.lv) || .8,
               { kizuna: true, cat: window.KRPGB?.catOf(q.kami.fx), elemento: q.el, big: ultimo });
