@@ -104,7 +104,7 @@ Ajusté las pausas del duelo, premio, estrella y campeón, las ondas de luz, el 
 
 En fiesta.js y fiesta-gente.js suavicé las salidas, frenadas, giros y el seguimiento de cámara del tablero. Revisé la escala de fichas, la trayectoria a tres frecuencias simuladas y las vistas de Sensō-ji en Chromium. Para Claude, conservar esta entrada y las demás al integrar tras #306. Pendiente una partida completa con cruces, nubes y mandos en iPad físico.
 
-## 2026-12-26 · PR pendiente · Fiesta · Casillas de laca, flechas de cruce y senderos continuos
+## 2026-12-26 · [PR #628](https://github.com/bregmar/Kotodama/pull/628) · Fiesta · Casillas de laca, flechas de cruce y senderos continuos
 
 - Redibujé las casillas de los diez tableros con base de laca, doble filete dorado y flores de ciruelo. La textura se comparte y los símbolos originales conservan sus colores.
 - Las flechas de los cruces tienen borde oscuro y se separan según el ángulo de las salidas, incluidas las dos a 12 grados en Chūreitō.
