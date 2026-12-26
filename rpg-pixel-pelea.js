@@ -387,7 +387,7 @@
       sello: ['Los sellos', 'Cada sombra tiene un sello de 5 pétalos: 刃 corte, 拳 golpe, 矢 distancia, 術 magia y 言 palabra. Al usar un tipo de ataque, su pétalo se descubre: rojo si es su debilidad (×1.5), azul si lo resiste.'],
       debil: ['¡Debilidad!', 'Cada golpe a su debilidad agrieta el sello. Con 3 grietas la sombra queda aturdida y pierde su turno.'],
       ki: ['Ki lleno', 'La barra dorada bajo tu retrato es el Ki. Se llena despacio con cada acción y más con los golpes y bloqueos perfectos. Lleno, el botón dorado lanza tu definitivo.'],
-      combo: ['Combo Kizuna', 'Los perfectos de todo el equipo llenan 絆 Kizuna (arriba). Lleno, aparece el botón Combo: los tres atacan juntos.'],
+      combo: ['Combo Kizuna', 'Los perfectos de todo el equipo llenan 絆 Kizuna (arriba). Lleno, aparece el botón Combo: atacan juntos los aliados en pie.'],
       nombre: ['Nombre verdadero', 'Descubriste los 5 pétalos: la sombra recupera su nombre, pierde su resistencia y recibe más daño.'] };
     const tip = (k) => { if (auto || SAVE.tut[k] || !TIPS[k] || opts.noTips) return Promise.resolve(); SAVE.tut[k] = 1; store(); return new Promise(res => { const [t, d] = TIPS[k]; const e = document.createElement('div'); e.className = 'px-tip'; e.innerHTML = `<div><small>Cómo se juega</small><b>${t}</b><p>${d}</p><button>Entendido <em>A</em></button></div>`; hud.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); SX.sel();
       const fin = () => { if (!tipOn) return; tipOn = null; e.classList.remove('on'); SX.ok(); setTimeout(() => e.remove(), 250); res(); }; setTimeout(() => { tipOn = fin; }, 500); e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); tipOn = tipOn || fin; fin(); }; }); };
@@ -1661,23 +1661,24 @@
     // La estimación de la ficha usa la misma defensa y los mismos efectos activos.
     // Nunca llama a hit ni consulta los sellos que aún no se conocen.
     const factor = (a, t, p, opt, maximo) => {
+      if (maximo) p *= B?.potencia?.(a.lv) || 1;
       const bf = (u, k) => u.buf?.[k]?.m ?? 1;
       return p * bf(a, 'atk') / bf(t, 'def') * (opt.tm ? 1.5 : 1) * (opt.bl ? .3 : 1)
         * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (maximo ? ULTX : 1);
     };
     const dano = (a, t, m, azar) => Math.max(1, Math.round(m * a.atk * a.atk / (a.atk + t.def) * azar));
-    const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } let m = factor(a, t, p, opt, a.ultOn && !a.side);
+    const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } let m = factor(a, t, p, opt, a.ultOn && !a.side && !opt.kizuna);
       // sellos: tipo de daño del héroe contra los pétalos de la sombra
       let seal = 0; const cat = opt.cat || curCat; if (!a.side && t.side && cat && B) { const S = B.SEAL[t.id] || { w: [], s: [] }; const seen = SAVE.seen[t.id] || (SAVE.seen[t.id] = []); const nuevo = !seen.includes(cat); if (nuevo) { seen.push(cat); store(); }
         if (S.w.includes(cat)) { seal = 1; m *= 1.5; t.grieta++; } else if (S.s.includes(cat) && !t.named) { seal = -1; m *= .5; } if (t.named) m *= 1.2;
         if (nuevo) { t.petal = { cat, t: 0 }; tipLater('sello'); } if (!t.named && seen.length >= 5) setTimeout(() => nameFoe(t), 500); }
       const crit = opt.tm || opt.big || seal > 0 || Math.random() < .06; const d = dano(a, t, m, rnd(.9, 1.1));
       if (seal > 0) tipLater('debil'); if (seal > 0) { call(t.grieta >= 3 ? '¡Sello roto! Aturdido' : '¡Débil!', 'ok atk'); if (t.grieta >= 3) { t.stun = 1; t.grieta = 0; } } else if (seal < 0) call('Duro', 'miss');
-      if (opt.big || opt.tm) enfocar(t);
+      if (!opt.kizuna && (opt.big || opt.tm)) enfocar(t);
       if (opt.bl) bloquear(t, a);
       t.hp = Math.max(0, t.hp - d); t.flash = .22; t.anim = 'hurt'; shake = Math.max(shake, crit ? .9 : .5); if (crit && !opt.big) hold = .07; else if (!opt.big) hold = Math.max(hold, .035); if (!opt.bl && !opt.elemento) impact(t.x, t.y - 18, a.side ? '#c080ff' : '#ffe9a0', crit); t.sv = (t.sv || 0) + (crit ? 4 : 2.5); SX.hit(crit); sparks(t.x, t.y - 16, opt.bl ? '#7eeaff' : STAR_C[opt.elemento] || (a.side ? '#c080ff' : '#ffd27a'), crit ? 20 : 12, crit ? 2.6 : 2);
       num(t, d, opt.bl ? '#74edff' : t.side ? '#ffd27a' : '#ff7a8a', crit); const dir = t.side ? 1 : -1; tween(.3, (k) => { t.dx = dir * Math.sin(k * Math.PI) * 5; }).then(() => { t.dx = 0; if (t.hp > 0) t.anim = 'idle'; });
-      if (!a.side && !a.ultOn && !a.kiDone) { a.kiDone = 1; a.ki = Math.min(KCOST, a.ki + (opt.tm ? KI.perf : KI.act)); } else if (a.side && !t.side) t.ki = Math.min(KCOST, t.ki + (opt.bl ? KI.block : KI.hurt)); upd();
+      if (!a.side && !opt.kizuna && !a.ultOn && !a.kiDone) { a.kiDone = 1; a.ki = Math.min(KCOST, a.ki + (opt.tm ? KI.perf : KI.act)); } else if (a.side && !t.side) t.ki = Math.min(KCOST, t.ki + (opt.bl ? KI.block : KI.hurt)); upd();
       if (t.hp <= 0) setTimeout(() => { t.anim = 'ko'; SX.ko(); sparks(t.x, t.y - 10, t.side ? '#a070ff' : '#ffffff', 24, 1.6); }, 200); return d; };
     // apoyo para cinemáticas externas: curar, revivir, proteger, subir atributos y efectos de varios turnos
     const healU = (u, f) => { if (!u || u.hp <= 0) return 0; const h = Math.max(1, Math.round(u.max * f)); const v = Math.min(u.max - u.hp, h); u.hp += v; num(u, '+' + v, '#7dffa0'); sparks(u.x, u.y - 16, '#9effc8', 14, 1.6); SX.ok(); upd(); return v; };
@@ -2346,7 +2347,7 @@
         return 'Cura un ' + pct(frac) + ' de vida al aliado más herido. Ahora es ' + tg[0].n + '.';
       }
       const ult = k === 'summon';
-      const { equipo, continuo, cielo } = ult && K.rpgCine?.efecto?.(fx) || {};
+      const { equipo, continuo, cielo } = ult && K.rpgCine?.efecto?.(fx, a.lv) || {};
       if (equipo) {
         if (equipo.guard) return 'Los golpes no hacen daño a tu equipo durante ' + equipo.guard + ' turnos.';
         return 'Cura un ' + pct(equipo.heal) + ' de vida a tu equipo.' +
@@ -2381,7 +2382,7 @@
       guia.querySelector('small').textContent = 'Poderes  ·  ' + Math.floor(a.ki) + '/' + KCOST + ' Ki';
       guia.querySelector('strong').textContent = a.n;
       guia.querySelector('footer').textContent = 'Consultar no usa tu turno.' +
-        (combo ? ' El combo usa todo el Kizuna una vez por batalla.' : ' Acertar el aro de ataque aumenta el daño un 50 %.');
+        (combo ? ' Cada aliado en pie golpea a todos con su elemento. Usa Kizuna una vez por batalla.' : ' Acertar el aro de ataque aumenta el daño un 50 %.');
       fichas.replaceChildren();
       pad.querySelectorAll('.px-pb').forEach((b, i) => {
         if (a.slots[i] == null) return;
@@ -2395,7 +2396,12 @@
         f.querySelector('small').textContent = ult
           ? KCOST + ' Ki' + (a.ki < KCOST ? ' · faltan ' + Math.ceil(KCOST - a.ki) : '')
           : '+' + (pw.k === 'buff' ? KI.perf : KI.act) + ' Ki' + (['m', 'r'].includes(pw.k) ? ' / +' + KI.perf + ' con aro' : '');
-        f.querySelector('p').textContent = explicar(a, pw, t, b.dataset.sello, varios);
+        const grado = ult && B?.maestria?.(a.lv);
+        const guarda = ult && K.rpgCine?.efecto?.(pw.fx)?.equipo?.guard;
+        const mejora = !grado || guarda ? '' : ' Grado ' + grado.grado +
+          (grado.extra ? ' (+' + grado.extra + ' % incluido)' : '') +
+          (grado.siguiente ? ' · Mejora en el nivel ' + grado.siguiente : ' · Máximo') + '.';
+        f.querySelector('p').textContent = explicar(a, pw, t, b.dataset.sello, varios) + mejora;
         fichas.appendChild(f);
       });
       guia.hidden = false;
