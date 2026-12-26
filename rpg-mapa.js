@@ -341,7 +341,7 @@
         mancha(x+ancho*.07,y+1,ancho*.65,Math.ceil(ancho*fondo),tinta,.53);
         mancha(x,y,ancho*.45,Math.ceil(ancho*fondo*.47),tinta,.53);
         if (alto>25) mancha(x+alto*.26,y+alto*.13,ancho*.62,Math.ceil(alto*.15),tinta,.36,1.08);
-        if (o.lamp || o.glow || s.tejado) {
+        if (o.lamp || o.glow || (s.tejado && !s.tejado.mini)) {
           const radio = o.lamp ? 49 : s.tejado ? ancho*.57 : 66;
           mancha(x,y+6,radio,47,[253,98,33],.43);
           mancha(x,y+7,radio*.69,24,[255,208,91],.45);
@@ -594,11 +594,18 @@
     // lugares primero (reservan espacio)
     const place = (spr, x, y, o = {}) => { const ob = Object.assign({ x, y, spr, k: 'static' }, o); O.push(ob); return ob; };
     const L = PLACES;
-    const mini = (k, x, y, foot, o) => { const s = MINI[k](); keep.push([x, y - 10, foot]); return place(s, x, y, Object.assign({ foot: [x - foot, y - 26, x + foot, y + 2], label: o && o.label }, o || {})); };
-    mini('gion', L.gion.x, L.gion.y + 4, 84, { place: 'gion', gate: [L.gion.x, L.gion.y + 8] });
-    { const hp = MINI.hoshimuraPartes && MINI.hoshimuraPartes(); const ob = mini('hoshimura', L.hoshimura.x, L.hoshimura.y - 6, 86, { place: 'hoshimura' });
-      // aldea partida en casas sueltas: cada casa gira como su propia caja al girar la vista (rpg-mapa-caras.js)
-      if (hp) { ob.spr = hp.fondo; ob.y += hp.fondoDy; hp.casas.forEach(c => place(c.spr, ob.x + c.dx, L.hoshimura.y - 6 + c.dy, c.o || {})); } }
+    const poblado = (k, x, y, o) => {
+      const partes = MINI.poblado && MINI.poblado(k);
+      const ancla = partes ? partes.fondo : MINI[k === 'inari' ? 'kurama' : k]();
+      place(ancla, x, y, o);
+      if (partes) for (const c of partes.casas) place(c.spr, x+c.dx, y+c.dy, c.o);
+    };
+    const mini = (k,x,y,foot,o) => {
+      keep.push([x,y-10,foot]);
+      poblado(k,x,y,{foot:[x-foot,y-26,x+foot,y+2],place:k,...o});
+    };
+    mini('gion',L.gion.x,L.gion.y+4,84,{gate:[L.gion.x,L.gion.y+8]});
+    mini('hoshimura',L.hoshimura.x,L.hoshimura.y-6,86);
     mini('asakusa', L.asakusa.x, L.asakusa.y - 4, 74, { place: 'asakusa' });
     mini('kurama', L.kurama.x, L.kurama.y, 42, { place: 'kurama' });
     mini('zojoji', L.zojoji.x, L.zojoji.y, 48, { place: 'zojoji' });
@@ -607,7 +614,7 @@
     place(MINI.torii(1.5), ISLAND.x - 100, ISLAND.y + 26, { refl: 1, foot: [0, 0, 0, 0] });
     // túnel de torii de Fushimi Inari
     const ip = ROADS[2]; const small = MINI.torii(.62, '#e8502a'); for (let s = 2; s < ip.length - 1; s++) { const [x0, y0] = ip[s], [x1, y1] = ip[s + 1]; const Ld = Math.hypot(x1 - x0, y1 - y0); for (let t = 0; t < Ld; t += 16) place(small, x0 + (x1 - x0) * t / Ld, y0 + (y1 - y0) * t / Ld + 4, { arch: 1 }); }
-    place(MINI.kurama(), L.inari.x, L.inari.y - 6, { place: 'inari', foot: [L.inari.x - 40, L.inari.y - 30, L.inari.x + 40, L.inari.y - 6] }); keep.push([L.inari.x, L.inari.y - 10, 44]);
+    poblado('inari', L.inari.x, L.inari.y - 6, { place: 'inari', foot: [L.inari.x - 40, L.inari.y - 30, L.inari.x + 40, L.inari.y - 6] }); keep.push([L.inari.x, L.inari.y - 10, 44]);
     // faroles de piedra y letreros junto a los caminos
     const lan = MINI.lantern(); [[1268, 730], [1332, 730], [1180, 760], [905, 200], [878, 200], [1426, 190], [1458, 190]].forEach(([x, y]) => place(lan, x, y));
     const sg = MINI.sign(); [[668, 872], [1236, 744], [1484, 308], [600, 960]].forEach(([x, y]) => place(sg, x, y, { k: 'static' }));
@@ -1171,7 +1178,7 @@
       // La altura se proyecta en vertical; ambas dimensiones de la planta giran
       // con el suelo. También en las cuatro paradas, sin sustituir el volumen
       // por una lámina cuando queda un solo muro de frente.
-      const drawBuilding = (s, G, vis, SW, SE, NW) => {
+      const drawBuilding = (s, G, vis, SW, SE, NW, nivel = 0) => {
         const { fw, fd } = G, z = view.z, roof = s.tejado;
         const wall = roof ? s.ay - s.alero : 96;
         const ux = (SE[0] - SW[0]) / fw, uy = (SE[1] - SW[1]) / fw;
@@ -1186,9 +1193,9 @@
           for (let y = 9; y < fd; y += 8) g.fillRect(2, y, fw - 4, 1);
         }
         for (const { k, A, B } of vis) {
-          const q = k === 0 ? s : G.F[k], side = k % 2, w = side ? fd : fw;
+          const q = k === 0 ? s : (s.caras || G.F)[k], side = k % 2, w = side ? fd : fw;
           if (!q) continue;
-          g.setTransform((B[0] - A[0]) / w, (B[1] - A[1]) / w, 0, z, A[0], A[1]);
+          g.setTransform((B[0] - A[0]) / w, (B[1] - A[1]) / w, 0, z, A[0], A[1] - nivel*z);
           if (s.toldo) {
             g.fillStyle = '#462839'; g.fillRect(0, -46, w, 46);
             const m = side ? 3 : 4;
@@ -1206,7 +1213,10 @@
               g.scale(sw / w, 1);
             }
             g.fillStyle = '#33203677'; g.fillRect(0, -wall, w, 5);
-            if (side) g.drawImage(roof.hastial, 0, -wall - roof.alto);
+            if (k === 1 || k === 2) {
+              g.fillStyle = k === 1 ? '#20103940' : '#29183824';
+              g.fillRect(0, -wall, w, wall);
+            }
           }
         }
         if (s.toldo) {
@@ -1216,19 +1226,63 @@
           g.fillStyle = '#ffdfaf55'; g.fillRect(0, 1, fw, 3);
           g.fillStyle = '#29173833'; g.fillRect(0, fd - 6, fw, 6);
         } else {
-          const x = (SW[0] + NW[0]) / 2, y = (SW[1] + NW[1]) / 2 - (wall + roof.alto) * z;
-          for (const sign of [-1, 1]) {
-            const dx = sign * vx * fd / 2, dy = sign * vy * fd / 2 + roof.alto * z;
-            // Producto vectorial: omitir solo el faldón que mira hacia abajo.
-            if (sign * (ux * dy - uy * dx) <= 0) continue;
-            const h = roof.faldon.height;
-            g.setTransform(ux, uy, dx / h, dy / h, x, y);
-            g.drawImage(roof.faldon, -1, -1, fw + 2, h + 2);
-            if (sign < 0) { g.fillStyle = '#341f4460'; g.fillRect(-1, -1, fw + 2, h + 2); }
+          // Los bordes exteriores sobresalen de los muros en las dos direcciones.
+          // Cada plano va desde la cumbrera a SU borde. La normal proyectada
+          // permite ver también el faldón lejano cuando la cámara sube.
+          const { vuelo, alto, corte, teja } = roof;
+          const mini = roof.mini;
+          const grosor = mini ? 2 : 5;
+          const ancho = fw + 2 * vuelo, fondo = fd + 2 * vuelo;
+          const x = SW[0] - vuelo * ux + vuelo * vx;
+          const y = SW[1] - vuelo * uy + vuelo * vy - (wall + grosor + nivel) * z;
+          const esquinas = [[x,y], [x+ancho*ux,y+ancho*uy],
+            [x+ancho*ux-fondo*vx,y+ancho*uy-fondo*vy], [x-fondo*vx,y-fondo*vy]];
+          // Canto del alero, con espesor aun al pasar por un perfil exacto.
+          for (const { k } of vis) {
+            const [ax,ay] = esquinas[k], [bx,by] = esquinas[(k+1)%4];
+            const largo = k%2 ? fondo : ancho;
+            g.setTransform((bx-ax)/largo,(by-ay)/largo,0,z,ax,ay);
+            g.fillStyle = teja ? '#211c36' : '#3b1f30'; g.fillRect(-.5,-1,largo+1,grosor+1);
+            g.fillStyle = teja ? '#424365' : '#764035'; g.fillRect(0,1,largo,grosor-1);
+          }
+          for (let k=0; k<4; ++k) {
+            const { cv, avance, borde } = roof.caras[k];
+            const [ax,ay] = esquinas[k], [bx,by] = esquinas[(k+1)%4];
+            const tx = (bx-ax)/cv.width, ty = (by-ay)/cv.width;
+            const dx = (k%2 ? ux : vx) * (k<2 ? avance : -avance);
+            const dy = (k%2 ? uy : vy) * (k<2 ? avance : -avance) + alto*z;
+            if (tx*dy-ty*dx <= .001) continue;
+            // Una base opaca evita rendijas subpíxel entre dos texturas
+            // de muestreo vecino al girar, incluso en cubiertas muy pequeñas.
+            g.setTransform(1,0,0,1,0,0);
+            g.beginPath(); g.moveTo(ax,ay); g.lineTo(bx,by);
+            g.lineTo(bx-dx-borde*tx,by-dy-borde*ty);
+            g.lineTo(ax-dx+borde*tx,ay-dy+borde*ty); g.closePath();
+            g.fillStyle = teja ? '#282640' : '#492534'; g.fill();
+            g.setTransform(tx,ty,dx/cv.height,dy/cv.height,ax-dx,ay-dy);
+            g.drawImage(cv,0,0);
+          }
+          const rx = x - vx*fondo/2, ry = y - vy*fondo/2 - alto*z;
+          // La viga corre por la arista, no por el borde de la pantalla.
+          const radio = mini ? 1 : 3;
+          g.setTransform(1,0,0,1,0,0);
+          g.lineCap = 'round';
+          const viga = (color,altoViga,offset) => {
+            g.strokeStyle = color; g.lineWidth = altoViga*z;
+            g.beginPath(); g.moveTo(rx+ux*corte,ry+uy*corte-offset*z);
+            g.lineTo(rx+ux*(ancho-corte),ry+uy*(ancho-corte)-offset*z); g.stroke();
+          };
+          viga(teja ? '#231d37' : '#482339',radio*2+1,radio);
+          viga(teja ? '#95a8b0' : '#e89551',radio,radio*1.6);
+          if (s.aguja) {
+            g.setTransform(z,0,0,z,rx+ux*ancho/2,ry+uy*ancho/2);
+            g.fillStyle='#302036'; g.fillRect(-1,-15,2,15);
+            g.fillStyle='#ffbf52'; g.fillRect(0,-16,1,15);
+            for (let j=4;j<=12;j+=3) g.fillRect(-2,-j,5,1);
           }
           if (s.chimenea) {
-            const t = fw / 2 + s.chimenea.dx;
-            g.setTransform(z, 0, 0, z, x + ux * t, y + uy * t);
+            const t = ancho / 2 + s.chimenea.dx;
+            g.setTransform(z, 0, 0, z, rx + ux*t, ry + uy*t);
             g.drawImage(s.cv, 164, 2, 28, 22, -14, -18, 28, 22);
           }
         }
@@ -1242,7 +1296,11 @@
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
         const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > (s0.tejado || s0.toldo ? .0001 : .02)).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
-        if (s0.tejado || s0.toldo) { drawBuilding(s0, G, vis, SW, SE, NW); return; }
+        if (s0.tejado || s0.toldo) {
+          drawBuilding(s0, G, vis, SW, SE, NW);
+          if (s0.pisos) s0.pisos.forEach((p,i) => drawBuilding(p,G,vis,SW,SE,NW,15+i*13));
+          return;
+        }
         for (const f of vis) { const q = f.k === 0 ? s0 : G.F[f.k] || autoFace(s0, f.k, fd); const lx0 = sx - q.ax; const a = (f.B[0] - f.A[0]) / q.w, b = (f.B[1] - f.A[1]) / q.w;
           g.setTransform(a, b, 0, view.z, f.A[0] - a * lx0, f.A[1] - b * lx0 - view.z * sy); o.spr = q; drawObj(o, sx, sy); }
         o.spr = s0; };
@@ -1254,7 +1312,7 @@
       const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
       // Al mirar al norte las cubiertas entran en pantalla antes que sus cimientos.
-      const margenTecho = VM && VM[3] < 0 ? Math.ceil(-VM[3] * s.maxH) : 0;
+      const margenTecho = VM && VM[3] < 0 ? Math.ceil(-Math.cos(view.a) * s.maxH / view.tilt) : 0;
       const r0 = Math.max(0, Math.floor((cam.y - 4 - margenTecho) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
       // agua animada
       if (s.gB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.gB.length - 1, Math.floor((cam.y + Hh) / s.BK)); r++) for (const [x, y, ph, d] of s.gB[r]) { if (x < cam.x || x > cam.x + W) continue; const v = Math.sin(T * 1.6 + ph + x * .02); if (v < .55) continue; const sx = x - cam.x, sy = y - cam.y; g.fillStyle = d < 3 ? 'rgba(255,255,255,.9)' : v > .85 ? 'rgba(235,250,255,.85)' : 'rgba(190,235,255,.6)'; const L = d < 3 ? 3 : v > .85 ? 4 : 2; g.fillRect(sx - (L >> 1), sy, L, 1); }
@@ -1267,7 +1325,22 @@
         const hy = Math.round(hero.y - cam.y), hx = Math.round(hero.x - cam.x); const push = Math.abs(sx - hx) < 10 && Math.abs(sy - hy) < 5 ? (sx < hx ? -2 : 2) : 0;
         g.fillStyle = dk; g.fillRect(sx, sy - 1, 1, 2); g.fillRect(sx + 2, sy - 1, 1, 2); g.fillStyle = lt; g.fillRect(sx + Math.round(bend * .5) + push, sy - 3, 1, 2); g.fillRect(sx + 2 + bend + push, sy - 4, 1, 3); g.fillRect(sx - 1 + Math.round(bend * .7) + push, sy - 2, 1, 1); }
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
-      const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2 - (o.spr.tejado || o.spr.toldo ? margenTecho : 0)) continue; vis.push(o); }
+      const vis = [];
+      for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) {
+        if ((o.gate && o.gate.done) || (o.cofre && ST.cofres[o.cofre])) continue;
+        const sp = o.spr;
+        if (sp.tejado) {
+          // A 90° la longitud está en el eje vertical. La fachada por sí
+          // sola no es un límite válido para descartar el edificio entero.
+          const { X,Y,fw,fd } = boxGeo(o);
+          const holgura = 2*sp.tejado.vuelo + 8;
+          const mitad = VM ? (Math.abs(VM[0])*fw + Math.abs(VM[2])*fd)/2 : fw/2;
+          const fondo = VM ? Math.abs(VM[1])*fw + Math.abs(VM[3])*fd : fd;
+          const altura = sp.pisos ? 104 : sp.h;
+          if (X+mitad+holgura<0 || X-mitad-holgura>W0 || Y+holgura<0 || Y-fondo-altura-holgura>H0) continue;
+        } else if (o.x+sp.w<cam.x || o.x-sp.w>cam.x+W || o.y-sp.h>cam.y+Hh || o.y<cam.y-2-(sp.toldo?margenTecho:0)) continue;
+        vis.push(o);
+      }
       if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (q.clue && fa < .98 && secOn(q)) vis.push({ x: q.x, y: q.y, spr: q.clue, k: 'static', sec: 1 - fa, fa: 0 });
         if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, glow: q.glow, k: 'static', sec: al, fa, q });
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }

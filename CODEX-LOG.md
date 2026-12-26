@@ -1176,6 +1176,14 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Pruebas en Chromium a tres tamaños, ocho giros, entrada y salida de la casa de los Hayashi y comprobación de las seis puertas sobre el mapa de colisiones. Capturas comparativas en el PR.
 - Para Claude queda validar en Safari de iPad con mando. Desde el puente, girar en ambos sentidos, entrar y salir de la casa junto al río y comprobar el jizō tras la casa del oeste. La rama no cambia la versión ni el servicio de caché.
 
+## 2026-12-26 · [PR #623](https://github.com/bregmar/Kotodama/pull/623) · RPG · Casas con planta y tejados a cuatro aguas durante el giro
+
+Separé las miniaturas del mapa en construcciones que conservan su sitio al girar. Las paredes comparten aristas con cuatro faldones de textura pixelada y una cumbrera. Los edificios grandes de Hoshimura, Gion y Asakusa ganan aleros con grosor y sombra lateral. Ajusté el descarte de casas en los bordes de la pantalla. Archivos `rpg-mapa-caras.js`, `rpg-mapa.js`.
+
+Simulé 72 giros con L1 y R1 en nueve ubicaciones, comparé colisiones antes y después, verifiqué las seis puertas y cargué sus interiores. Capturas a 1180 × 820, 820 × 1180 y 390 × 844. Sin errores en la consola de Chromium.
+
+Para Claude, revisar la cámara por el río y la lectura en un iPad físico al enlazar giros. Esta rama conserva versión, guardado y caché.
+
 ## 2026-12-21 · [PR #575](https://github.com/bregmar/Kotodama/pull/575) · RPG · Elige quién ataca y a quién apuntar con la cruceta
 
 En `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js` activé izquierda/derecha para elegir un aliado pendiente y arriba/abajo para apuntar en la primera línea. Retratos táctiles, poderes y turno se actualizan juntos. En mandos Nintendo sigo la lectura por letra documentada para iPad en gamepad.js. Solo al confirmar se intercambian las plazas de los aliados. Se mantienen las plazas enemigas y una acción por héroe y ronda. Verifiqué en Chromium dos mandos simulados, palanca, teclado, toque, daño individual físico, a distancia y definitivo, estados, la batalla automática y cinco tamaños de pantalla.
