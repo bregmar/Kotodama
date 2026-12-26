@@ -59,7 +59,7 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
-## 2026-12-26 · PR pendiente · Fiesta · Retratos completos y ejemplo ampliable antes de jugar
+## 2026-12-26 · [PR #634](https://github.com/bregmar/Kotodama/pull/634) · Fiesta · Retratos completos y ejemplo ampliable antes de jugar
 
 - Ajusto el encuadre de los 18 bustos para que se vean orejas, cascos y hojas. Una marca dorada distingue a quien confirma su plaza.
 - El vídeo se amplía al tocarlo o pulsar el botón de ampliar. Conserva el instante, la pausa y la cámara lenta al volver y al girar el dispositivo. Al fallar el vídeo vuelven las instrucciones.
