@@ -1787,6 +1787,7 @@
       const grado = B.maestria?.(o1.lv);
       const mejora = grado && grado.extra > B.maestria(o0.lv).extra
         ? `<div class="px-nueva px-grado"><div><small>Grado ${grado.grado} · +${grado.extra} %</small><b>Definitivos y Kizuna</b></div></div>` : '';
+      if (mejora) el.classList.add('px-con-grado');
       const siguiente = sig ? `<div class="px-proximo"><canvas width="20" height="20"></canvas><div><small>${sig.lv ? 'Próximo · Nivel ' + sig.lv : sig.def}</small><b>${sig.n}</b></div></div>` : '';
       el.innerHTML = `<canvas class="px-podio" width="88" height="88"></canvas>
         <div class="px-ficha">

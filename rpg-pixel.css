@@ -499,6 +499,7 @@
    En pantallas cortas la ficha reserva esa línea para la maestría. */
 @media(max-width:580px),(max-height:500px){
  .px-grado + .px-proximo{display:none}
+ .px-con-grado .px-ficha{padding-block:7px;gap:4px}
  .px-ficha .px-grado{background:#193747;border-color:var(--luz)}
  .px-ficha .px-grado small{display:block;color:var(--luz)}
 }
