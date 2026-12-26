@@ -28,7 +28,7 @@ const R = G.FZ_RITMO = {
   ayuda(p) { const l = R.can(p); return l && R.on(p.pid) ? l : 0; },
   pl: null, // jugadores del minijuego que corre ahora
   // cuenta corta para la 2.ª y 3.ª ronda de un mismo minijuego (el 3-2-1 completo va solo la primera vez)
-  go: async () => { const C = G.FZK; C.sfx.beep && C.sfx.beep(); await C.banner('<b class="big">¡Listos!</b>', 550, 'cd'); C.sfx.go && C.sfx.go(); C.banner('<b class="big">¡YA!</b>', 600, 'cd'); },
+  go: () => G.FZK.countdown('corta'),
   dur: () => { try { return JSON.parse(localStorage.kFzDur || '{}'); } catch (e) { return {}; } },
 };
 

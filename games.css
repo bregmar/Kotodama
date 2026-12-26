@@ -273,6 +273,42 @@ body.pz-on .ar-ov{z-index:220}
 .fz-ban{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:8;background:linear-gradient(135deg,#fff,#fff3d6);color:#3b2a00;border-radius:22px;padding:14px 24px;font-size:22px;text-align:center;box-shadow:0 10px 30px #0006;border:4px solid #ffc21a;animation:fzIn .45s cubic-bezier(.2,1.6,.4,1);pointer-events:none;max-width:88%}
 .fz-ban small{display:block;font-size:15px;opacity:.8;margin-top:4px}.fz-ban.out{animation:fzOut .35s forwards}.fz-ban.bad{border-color:#ff4d6d}.fz-ban.gold{border-color:#ffd45a;background:linear-gradient(135deg,#ffe58a,#ffb347)}
 .fz-ban.cd{background:none;border:0;box-shadow:none;max-width:96%}.fz-ban .big{font-size:min(110px,15vw,18vh);white-space:nowrap;display:inline-block;line-height:1.1;color:#fff;-webkit-text-stroke:5px #ff4d6d;text-shadow:0 8px 0 #9b1a33}
+/* Salida de los minijuegos. Las nubes y las luces mantienen la cuenta visible entre golpes. */
+.fz-salida{position:absolute;left:50%;top:29%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;font-size:min(18vh,31vw,146px);width:1em;height:1em;font-family:"Baloo 2",system-ui,sans-serif;line-height:1;color:#ff3843;animation:fzTaikoIn .34s both}
+.fz-salida>svg{position:absolute;top:29%;right:73%;width:.7em;height:.54em;filter:drop-shadow(0 .024em 0 #251942)}
+.fz-salida>svg+svg{left:73%;transform:scaleX(-1)}
+.fz-taiko,.fz-salida>span{background:linear-gradient(#fffadb 2%,#ffdf62 29%,#ffac29 72%,#ffe16a);border:.028em solid #21183e;box-shadow:0 .042em 0 #201333,0 .08em .06em #28101d44}
+.fz-taiko{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;box-sizing:border-box}
+.fz-taiko:before{content:"";position:absolute;inset:.052em;border-radius:inherit;border:.025em solid #451537;background:radial-gradient(ellipse 75% 33% at 50% 0,#fff8,transparent),repeating-conic-gradient(from 7deg,#fff1 0deg 11deg,transparent 11deg 22deg),linear-gradient(currentColor 28%,#980f3d);box-shadow:inset 0 .025em 0 #ffecba99,inset 0 -.045em 0 #4c153666}
+.fz-taiko b{display:block;position:relative;transform:translateY(-.017em) rotate(-5deg);font:800 .84em/1 "Baloo 2",system-ui,sans-serif;color:#fffdf0;white-space:nowrap;-webkit-text-stroke:.07em #401530;paint-order:stroke fill;text-shadow:0 .045em #ffd583,0 .077em #401530}
+.fz-taiko b span{display:block;animation:fzLatido .35s both}
+.fz-salida>span{box-sizing:border-box;position:absolute;left:19%;bottom:-8%;width:62%;border-radius:1em;display:flex;justify-content:space-evenly;padding:.018em 0}
+.fz-salida i{border-radius:50%;width:.113em;height:.113em;background:#442044;border:.016em solid #251942}
+.fz-salida i.on{background:radial-gradient(circle at 33% 30%,#fff 14%,#fff582 20%,#ffb20d 75%);animation:fzLatido .28s both}
+.fz-salida.ya{top:max(18%,calc(env(safe-area-inset-top) + .43em));width:1.62em;height:.72em;color:#00ce94;animation:fzYa .6s both}
+.fz-salida.ya .fz-taiko{border-radius:.42em}
+.fz-salida.ya .fz-taiko:before{border-color:#163656;background:linear-gradient(#86ffe4,currentColor 18%,#007e85 85%,#15425f)}
+.fz-salida.ya .fz-taiko b{font-size:.55em;transform:rotate(-4deg);-webkit-text-stroke-color:#1c2140;text-shadow:0 .045em #ffd665,0 .09em #1c2140}
+.fz-salida.ya>span{display:none}
+.fz-salida.ya>svg{right:88%;top:14%}
+.fz-salida.ya>svg+svg{left:88%}
+.fz-salida.corta:not(.ya){width:1.95em;height:.71em}
+.fz-salida.corta .fz-taiko{border-radius:.46em}
+.fz-salida.corta:not(.ya) b{font-size:.45em;transform:rotate(-3deg)}
+.fz-salida.corta>span{display:none}
+.fz-salida.corta>svg{right:86%;top:14%}
+.fz-salida.corta>svg+svg{left:86%}
+/* Reservar la franja de instrucciones y de frenado desde el primer toque. */
+.mt-guia~.fz-salida,.shk-hud~.fz-salida{top:max(29%,calc(env(safe-area-inset-top) + 154px + .52em))}
+@media(max-height:540px){.mt-guia~.fz-salida,.shk-hud~.fz-salida{top:max(31%,calc(env(safe-area-inset-top) + 90px + .54em))}}
+@media(orientation:portrait){.shk-hud.shk-shared~.fz-salida.ya{top:calc(env(safe-area-inset-top) + 21% + 96px + .43em)}}
+@media(min-height:780px) and (orientation:landscape){
+  .mt-guia~.fz-salida.corta,.mt-guia~.fz-salida.ya{font-size:min(11vh,110px);top:max(21.5%,calc(env(safe-area-inset-top) + 140px + .4em))}
+}
+@keyframes fzTaikoIn{from{transform:translate(-50%,-50%) scale(.7);opacity:0}65%{transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes fzLatido{from{transform:scale(.72)}48%{transform:scale(1.12)}}
+@keyframes fzYa{0%{transform:translate(-50%,-28%) scale(.86)}24%{transform:translate(-50%,-53%) scale(1.04)}45%,76%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(-50%,-70%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.fz-salida,.fz-salida.ya,.fz-salida i.on,.fz-taiko b span{animation:none}}
 .fz-ban .dot{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:6px;vertical-align:middle;border:2px solid #fff}
 @keyframes fzIn{from{transform:translate(-50%,-50%) scale(.4);opacity:0}}@keyframes fzOut{to{transform:translate(-50%,-70%) scale(.9);opacity:0}}
 .fz-roll{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 28px);transform:translateX(-50%);z-index:8;border:0;border-radius:24px;padding:16px 34px;font:900 24px system-ui;color:#fff;background:linear-gradient(135deg,#ff4d6d,#ff9a3d);box-shadow:0 8px 0 #b3263f,0 14px 30px #0006;animation:fzPulse 1s ease-in-out infinite}

@@ -600,7 +600,7 @@
       // La misma personalidad que modula la risa determina el tiempo de reacción.
       const ritmo = risa ? cl(1 + (165 - risa[0]) / 680, .85, 1.12) : 1;
       const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let inicioRisa = 0, movimiento = null;
+      let inicioRisa = 0, movimiento = null, esperaDado = 0;
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -616,7 +616,19 @@
         set: (n, secs) => { movimiento = null; if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
+          // El dado suspendido atrae la atención, sin la gota de sudor de
+          // un susto. Abrir los ojos primero y luego sonreír. Si el jugador
+          // tarda en saltar, recuperar el parpadeo en lugar de quedar fijo.
+          const dado = dinamica && MW && !C.SNAP && now > until && auto === 'wow' &&
+            root.parent?.parent?.userData.lean > 0;
+          esperaDado = dado ? esperaDado + dt * ritmo : 0;
+          if (dado) cur = 'ilusion';
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
+          if (dado) {
+            WT[4] *= 1 - .74 * sm(.2, .85, esperaDado);
+            WT[5] *= sm(.09, .36, esperaDado);
+            WT[jaw] *= .18 + .82 * (sm(0, .17, esperaDado) - sm(.22, .64, esperaDado));
+          }
           if (fiesta && CL) WT[0] = 0; // El monje ya los tiene cerrados en su textura.
           if (fiesta && !CL) {
             if (cur === 'shock') WT[4] = 1;

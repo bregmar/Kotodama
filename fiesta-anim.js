@@ -382,11 +382,25 @@ const porte = {
   monje: [.03, .04, 5.7], buda: [.05, .035, 6.3], mono: [.036, .065, 2.7],
   shafu: [.063, .08, 3.3], yukata: [.042, .055, 4.4], abuelo: [.034, .06, 5.2]
 };
+// Al esperar el dado, el brazo dominante se abre primero. El otro
+// equilibra la pose. Grados de hombro, codo y proporción del brazo libre.
+// Las alas abren en pareja. La manga y el abanico necesitan menos arco.
+const tirada = {
+  neko: [38, 25, .31], kitsune: [36, 20, .40], inoshishi: [26, 21, .79],
+  komaa: [26, 24, .72], komaun: [33, 23, .50], ryu: [29, 22, .72],
+  grulla: [24, 6, .92], fenix: [25, 8, .94], tengu: [25, 10, .43],
+  kappa: [29, 24, .33], kodama: [49, 10, .43], raijin: [36, 27, .58],
+  zumian: [18, 25, .85], geisha: [13, 12, .36], samurai: [31, 20, .43],
+  monje: [6, 6, .9], buda: [8, 6, .9]
+};
+const entradaDado = t => Math.sin(Math.min(1, Math.max(0, t * 3.8)) * Math.PI / 2) ** 2;
 A.porte = (m, id, actos) => {
   const perfil = porte[id];
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
   const [caida, codo, periodo] = perfil;
+  const ficha = m.parent?.parent?.userData;
+  const dado = tirada[id], [, mano, , , demora] = perfilVictoria(id);
   const abanico = m.userData.fan, inicio = abanico?.quaternion.clone(), detalles = [];
   m.updateWorldMatrix(true, true);
   m.traverse(b => {
@@ -406,6 +420,7 @@ A.porte = (m, id, actos) => {
     brazos.push({ b, lado, eje: eje.applyQuaternion(inv), antes: b.quaternion.clone(),
       despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
   });
+  let espera = 0;
   let aplicado = false, tiempo = 0, compas = 0, abanicar = 0;
   const undo = () => {
     if (!aplicado) return;
@@ -435,12 +450,31 @@ A.porte = (m, id, actos) => {
     }
     compas += (balance - compas) * (1 - Math.exp(-dt * 15));
     const fase = tiempo * Math.PI * 2 / periodo;
+    // Durante el plano del dado, el jugador mira arriba, recoge los
+    // brazos antes de saltar y al aterrizar vuelve a esperar el resultado.
+    // Se mezcla sólo con el reposo para ceder al salto incluso si se
+    // interrumpe enseguida. Una mala tirada hace caer los hombros.
+    const mira = ficha?.gaze || 0;
+    const listo = dado && mira > .5 && ficha.lean > 0;
+    espera = listo ? espera + dt : 0;
+    // Retrasar el segundo brazo según la personalidad. La respiración
+    // continúa durante una espera larga sin repetir la preparación.
+    const impulso = listo ? .91 + .13 * Math.sin(Math.PI * Math.min(1, espera * 1.55)) ** 2 : 0;
+    const primero = listo ? impulso * entradaDado(espera) : 0;
+    const segundo = listo ? impulso * entradaDado(espera - demora) * dado[2] : 0;
+    const baja = dado && mira < -.5;
     for (const pieza of brazos) {
       const { b, lado, flexion, eje, antes, despues } = pieza;
       const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
       const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
       const andando = flexion ? codo * (.8 - lado * compas * .72) : caida * (.55 + lado * compas * .28);
-      const meta = quieto * pausa + andando * paso;
+      let meta = quieto * pausa + andando * paso;
+      if ((listo || baja) && pausa) {
+        const brazo = lado === mano ? primero : segundo;
+        const abre = (flexion ? dado[1] : dado[0]) * DEG;
+        const gesto = listo ? brazo * (1 + aire * .09) : -.19;
+        meta += (flexion ? abre : -abre) * pausa * gesto;
+      }
       pieza.giro += (meta - pieza.giro) * (1 - Math.exp(-dt * (flexion ? 11 : 17)));
       antes.copy(b.quaternion);
       b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();

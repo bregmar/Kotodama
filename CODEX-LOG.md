@@ -59,6 +59,14 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-26 · [PR #652](https://github.com/bregmar/Kotodama/pull/652) · Fiesta · Una cuenta atrás que deja libre el primer movimiento
+
+- `fiesta.js` usa un solo tambor con tres luces para los pulsos. La señal de salida coincide con el sonido y la entrada del jugador. Se mantiene la cadencia de 770 ms y se siguen enviando los avisos a los mandos remotos.
+- `fiesta-ritmo.js` comparte la señal en las rondas sucesivas sin repetir la cuenta larga. Conserva el aviso corto de 800 ms.
+- `games.css` dibuja nubes y detalles de color, reserva sitio para las instrucciones del matcha y la guía del tren y respeta la preferencia de reducir movimiento. Los avisos dejan pasar el tacto.
+- Probé los avisos y su retirada en 1180×820, 820×1180, 390×844 y 844×390 en Chromium. En cada tamaño simulé 12 salidas alternando las dos duraciones y una cancelación. Con las cuatro mejoras de Fiesta juntas terminaron Shinkansen, Matcha, Onsen, Caballitos, Kanabō y Kendo. Sin errores de JavaScript ni controles residuales. Verifiqué el orden de las señales con reloj simulado.
+- Para Claude. Falta escuchar la salida en el iPad físico y comprobar dos dispositivos conectados en partida real. Comparativas en `docs/revision/fiesta-cuenta-salida/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #634](https://github.com/bregmar/Kotodama/pull/634) · Fiesta · Retratos completos y ejemplo ampliable antes de jugar
 
 - Ajusto el encuadre de los 18 bustos para que se vean orejas, cascos y hojas. Una marca dorada distingue a quien confirma su plaza.
@@ -383,6 +391,14 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 
 Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
 
+## 2026-12-26 · [PR #651](https://github.com/bregmar/Kotodama/pull/651) · Fiesta · Roca y musgo en Chureito y Katsuō-ji, con las escaleras despejadas
+
+- `fiesta-scene.js` añade roca con vetas y musgo a los dos tableros montañosos. Recorta el terreno visual bajo los peldaños y asienta los darumas en los pretiles. Los que cuelgan del arce se ocultan junto con sus ramas.
+- `fiesta-cesped.js` y `fiesta-paisaje.js` evitan que las plantas crezcan suspendidas en paredes a plomo. Los nodos, las alturas de juego y las salidas se mantienen.
+- El relieve usa una textura propia de 256×256 por tablero montañoso y se puede desactivar con `localStorage.kFzRoca='0'`.
+- En los 16 tramos de escaleras de Sensō-ji, Chureito y Katsuō-ji, las muestras con terreno por encima del escalón pasaron de 600 a 0 de 2.805. Las llamadas de dibujo de las tomas se mantuvieron en 588, 580 y 574 para Katsuō-ji y 494 para Chureito. Comprobé en Chromium que se libera la textura al salir. Sin errores de consola.
+- Para Claude. Queda medir la fluidez en un iPad físico con una partida larga y revisar la cascada al girar la cámara. Comparativas en `docs/revision/fiesta-paisaje-vivo/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #638](https://github.com/bregmar/Kotodama/pull/638) · Fiesta · Horizontes y jardines para los diez tableros
 
 En fiesta-fx.js y fiesta-lindo.js diferencié los diez cielos, la vegetación y las siluetas de los pétalos y arces. Verifiqué los diez perfiles de forma aislada y comparé Chureito, Kinkakuji y Kasuga en Chromium en las tres medidas. Claude, conservar la cúpula fija y las nubes móviles. Queda medir el rendimiento sostenido en Safari en iPad físico y revisar los diez tableros en partida completa.
@@ -449,6 +465,14 @@ En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos
 
 Corregí la inversión del giro al pasar por 180 grados y la repetición brusca al caer. Probé 360 combinaciones y los dos controladores especiales de #338. Claude, integrar después de #339 y revisar en iPad las interrupciones durante la celebración. Pendientes las costuras de Geisha al correr y Komaun al saltar, el salto largo del Monje y el empuje de Zumian.
 
+## 2026-12-26 · [PR #649](https://github.com/bregmar/Kotodama/pull/649) · Fiesta · Los personajes anticipan la tirada y Hakuryū se coloca bajo el dado
+
+- `fiesta-anim.js` gradúa el movimiento de los brazos y los hombros para 17 personajes. Cada uno prepara el salto según su postura, su mano dominante y sus accesorios.
+- `caras.js` abre los ojos, transforma la sorpresa en sonrisa y recupera el parpadeo cuando el jugador espera.
+- `fiesta-hakuryu.js` recoge el vuelo del dragón para que el hocico y el cuerpo queden bajo el dado durante la espera.
+- Probé los 18 personajes jugables y revisé por separado a Tanuki como anfitrión. En 21.131 pasos simulados a 30, 60 y 120 Hz no detecté cambios de escala ni giros residuales en manos o pies. Probé la tirada en Sensō-ji y la salida al menú en Chromium, además de dos y tres dados en iPad vertical. Sin errores de consola. Las capturas de control usan renderizado por software sin posprocesado ni mapa de sombras.
+- Para Claude. Falta comprobar en iPad físico el encuadre de la tirada triple y el ritmo con sombras activadas. Comparativas en `docs/revision/fiesta-interpretacion/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #636](https://github.com/bregmar/Kotodama/pull/636) · Fiesta · Miradas y reacciones sin saltos durante el parpadeo
 
 En `caras.js` enlacé el cierre de los ojos con el gesto siguiente, ajusté la respuesta según el personaje y suavicé la entrada de gotas y destellos. Probé las 16 caras medidas. A 60 Hz, los saltos de más de medio párpado al interrumpir un parpadeo pasaron de 45 a 0 en 120 casos. Las once mandíbulas respondieron igual a la señal de voz de prueba.
@@ -505,6 +529,14 @@ En fiesta-minis3.js ajusté cuatro duelos y cuatro juegos de premio según #398.
 ## 2026-12-21 · [PR #396](https://github.com/bregmar/Kotodama/pull/396) · Fiesta · Faroles de Mantōrō en Kasuga y grulla de papel en Zōjō-ji
 
 Fiesta. Faroles en arco al encender la linterna de Kasuga y vuelo de origami al regalar el gorro de Zōjō-ji. Probé los eventos por separado en Chromium a tres tamaños. Para Claude queda validar cámara y rendimiento en iPad físico, revisar los avisos WebGL previos de Zōjō-ji y la disponibilidad de kitsune.glb.
+
+## 2026-12-26 · [PR #650](https://github.com/bregmar/Kotodama/pull/650) · Fiesta · Frena el Shinkansen con una señal de puntos y una llegada de cerca
+
+- `fiesta-minis-shinkansen.js` reúne una señal fija, una aguja y los puntos de cada franja. El botón se ilumina cuando se puede frenar. Permite corregir una pulsación demasiado temprana.
+- Los jugadores y la CPU usan la misma predicción física de frenado. Se amplía el margen de aprendizaje y se diferencia la frenada sobre vía mojada.
+- La cámara se acerca a la estación y muestra el resultado por jugador, el total acumulado y la distancia de desempate al centímetro.
+- Verifiqué 74.784 frenadas a 24, 30, 60 y 120 Hz y 2.416 comparaciones del cálculo de cámara. Probé tres rondas en Chromium con tacto simulado y teclado, en 1180×820, 390×844 y con cuatro participantes en 844×390. Sin errores de JavaScript. El desempate distinguió 0,84 m de 0,96 m.
+- Para Claude. Queda comprobar con el mando y el iPad físicos la lectura de la señal y la dificultad con lluvia. Comparativas en `docs/revision/fiesta-shinkansen/`. Rama sobre v418 sin publicar.
 
 ## 2026-12-26 · [PR #637](https://github.com/bregmar/Kotodama/pull/637) · Fiesta · Equilibrio del jardín Zen y de los sombreros de Tanuki
 
@@ -1506,3 +1538,9 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní las mejoras del RPG #642 a #647. Incluyen la historia de Mugon, mercados y conversaciones, escenarios y entradas de combate, celebración al subir de nivel, grados de maestría y relevos de Kizuna. Conservé la portada actual y las invitaciones. La única actualización de versión está en `version.json` y `sw.js`.
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
+
+## 2026-12-26 · [PR #653](https://github.com/bregmar/Kotodama/pull/653) · Publicación de Kotodama 2.15 (v419)
+
+- Reuní las mejoras de Fiesta de los PR #649, #650, #651 y #652. Incluyen la preparación del salto al dado, el vuelo de Hakuryū, el frenado del Shinkansen, las laderas y escalinatas, y la salida de los minijuegos. Actualicé juntos `version.json` y `sw.js`. Conservé la portada vigente, las invitaciones y el RPG. La portada antigua #252 sigue aparte.
+- En Chromium probé el arranque y ambos avisos de salida en 1180×820, 820×1180 y 390×844. Terminaron las partidas automáticas de Shinkansen, Matcha, Onsen, Caballitos, Kanabō y Kendo. La actualización local desde v418 mantuvo los datos de prueba y la caché de medios. Los diez archivos de juego cambiados coincidieron sin conexión con los de la versión preparada.
+- Para Claude queda validar con el iPad y los mandos físicos la tirada triple, la guía del tren con lluvia, el sonido de salida y el rendimiento de una partida larga en Katsuō-ji y Chureito. Las 44 capturas de antes y después están en los cuatro PR.
