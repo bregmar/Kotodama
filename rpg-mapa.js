@@ -698,10 +698,11 @@
       });
       const respira = (i, face = 0) => mk({ an: 'idle', i, face, sway: i * Math.PI / 4 }, glow);
       const ciclo = Array.from({ length: 8 }, (_, i) => respira(i));
-      // Dos respiraciones y un parpadeo. Solo hace falta pintar un cuadro más.
+      // Dos respiraciones y un parpadeo. La charla reutiliza los cuadros de reposo.
       const idle = ciclo.concat(ciclo);
       idle[13] = respira(5, 3);
-      return (HERO[id] = { walk, idle });
+      const habla = [idle[0], respira(1, 5), respira(2, 2), idle[13], respira(0, 4), idle[4]];
+      return (HERO[id] = { walk, idle, habla });
     }
     const out = { walk: Array.from({ length: 8 }, (_, i) => { const ph = i / 8 * Math.PI * 2; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph) * .9, lean: 1, arm: .9 + Math.sin(ph) * .4, sway: ph }, glow); }), idle: Array.from({ length: 4 }, (_, i) => mk({ bob: [0, 0, 1, 1][i], sway: i * 1.57 }, glow)) };
     return (HERO[id] = out); };
@@ -729,7 +730,7 @@
       <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i><i class="pm-needle pm-n2"></i></div></div>
       <div class="pm-goal"><div class="pm-g2"><small>Encargo</small><em></em><b></b><p></p></div><div class="pm-g1"><small>Historia</small><em></em><b></b><p></p></div></div><div class="pm-obj"><small>Objetivo</small><b></b><p></p></div>
       <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>L1</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
-      <div class="pm-say"><b></b><p></p><i></i></div><div class="pm-title"><small></small><b></b><em></em></div><div class="pm-kanji"><b></b><small></small></div></div>`);
+      <div class="pm-say"><b></b><em></em><div class="pm-frase"><span aria-hidden="true"></span><p></p></div></div><div class="pm-title"><small></small><b></b><em></em></div><div class="pm-kanji"><b></b><small></small></div></div>`);
     const $ = (s) => root.querySelector(s);
     const mcv = $('.pm-mini canvas'), mgc = mcv.getContext('2d'); mcv.width = 120; mcv.height = 120;
     let W = 0, Hh = 0, SC = 1, closed = false, scene = null, mode = 'world';
@@ -895,11 +896,13 @@
     };
     flyBtn.onclick = () => { if (busy && !flyList.classList.contains('on')) return; SX.sel(); const ids = Object.keys(PLACES).filter(k => ST.visto[k]); flyList.innerHTML = '<h3>Viajar en la nube</h3>' + ids.map(k => `<button data-k="${k}">${PLACES[k].name}</button>`).join('') + '<button data-k="">Cancelar</button>'; flyList.classList.add('on'); busy = 1; flyList.querySelectorAll('button').forEach(b => b.onclick = () => { flyList.classList.remove('on'); busy = 0; if (b.dataset.k) flyTo(b.dataset.k); }); };
     // ---- diálogos
-    // Sólo los vecinos presentes tienen un retrato. La narración y los
+    // Kaito y los vecinos presentes tienen retrato. La narración y los
     // mensajes de objetos conservan todo el ancho del cuadro.
     const caraDelVecino = (box, name) => {
       const vecino = name && scene?.actors?.().find(a => a.talking && a.name === name);
-      const busto = vecino?.fr?.busto;
+      const responde = name === 'Kaito';
+      const busto = responde ? fase => heroFrames().habla[fase].l : vecino?.fr?.busto;
+      box.classList.toggle('pm-kaito', responde);
       let cv = box.querySelector('canvas');
       box.classList.toggle('pm-vecino', !!busto);
       if (!busto) { cv?.remove(); return null; }
@@ -923,14 +926,20 @@
         if (anterior === fase) return;
         anterior = fase;
         g.clearRect(0, 0, 36, 36);
-        g.drawImage(busto(fase), 0, 0);
+        if (responde) g.drawImage(busto(fase), 20, 2, 36, 36, 0, 0, 36, 36);
+        else g.drawImage(busto(fase), 0, 0);
       };
     };
     let sayOpen = false;
-    const say = (name, text) => new Promise(res => {
+    const say = (name, text, pagina) => new Promise(res => {
       const box = $('.pm-say'), cara = caraDelVecino(box, name);
       box.querySelector('b').textContent = name || '';
-      const pEl = box.querySelector('p');
+      const pEl = box.querySelector('p'), accion = $('.pm-a small');
+      // Reservar toda la frase desde el primer cuadro evita desplazar el retrato al escribir.
+      box.querySelector('span').textContent = text;
+      box.querySelector('em').textContent = pagina?.total > 1 ? pagina.n + ' / ' + pagina.total : '';
+      accion.textContent = 'Mostrar';
+      root.classList.add('pm-charla');
       pEl.textContent = ''; box.classList.add('on'); sayOpen = true;
       let i = 0; aPress = 0;
       const tick = () => {
@@ -943,10 +952,12 @@
           setTimeout(tick, 22); return;
         }
         pEl.textContent = text; box.classList.add('done');
+        accion.textContent = pagina?.ultima ? 'Cerrar' : 'Seguir';
         const wait = () => {
           if (closed) return;
           if (aPress) {
             aPress = 0; box.classList.remove('on', 'done'); sayOpen = false;
+            root.classList.remove('pm-charla'); accion.textContent = '';
             SX.sel(); res(); return;
           }
           cara?.(false, text[text.length - 1]);
@@ -1119,7 +1130,7 @@
         flyBtn.classList.toggle('on', mode === 'world' && can('volar'));
       }
       wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
-      stepView(dt); padPoll(); if (!busy) update(dt); render(dt); };
+      stepView(dt); padPoll(); if (!busy) update(dt); else if (sayOpen) hero.t += dt; render(dt); };
     // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
     // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
     const padPoll = () => { if (pausada()) return; const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;

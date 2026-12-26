@@ -151,11 +151,25 @@
   // arte de la deidad (recorte del cuadro de Nano Banana) llevado a pixel art del tamaño justo del juego:
   // se reduce con suavizado al tamaño en pixeles internos y se cuantiza (colores, alfa duro, contorno), así se ve nítido y no en bloques
   const IMG = {}; const img = (src) => IMG[src] || (IMG[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }));
-  const PXC = new Map(); const pixelize = (im, h, o = {}) => { const key = im.src + h + (o.soft ? 's' : ''); if (PXC.has(key)) return PXC.get(key); const w = Math.max(1, Math.round(im.width * h / im.height)); const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 1, 1, w, h);
-    let d; try { d = g.getImageData(0, 0, w + 2, h + 2); } catch (e) { PXC.set(key, c); return c; } const a = d.data, q = 14, A = new Uint8Array((w + 2) * (h + 2));
+  // Cota de píxeles para que girar la pantalla y usar distintos poderes
+  // no deje retenidas en iPad todas las escalas de todas las invocaciones.
+  const PXC = new Map();
+  let pixeles = 0;
+  const guardarArte = (key, c) => {
+    const n = c.width * c.height;
+    if (n > 3200000) return c;
+    while (pixeles + n > 3200000) {
+      const [id, viejo] = PXC.entries().next().value;
+      PXC.delete(id); pixeles -= viejo.width * viejo.height;
+    }
+    pixeles += n; PXC.set(key, c);
+    return c;
+  };
+  const pixelize = (im, h, o = {}) => { const key = im.src + h + (o.soft ? 's' : ''); if (PXC.has(key)) return PXC.get(key); const w = Math.max(1, Math.round(im.width * h / im.height)); const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 1, 1, w, h);
+    let d; try { d = g.getImageData(0, 0, w + 2, h + 2); } catch (e) { return guardarArte(key, c); } const a = d.data, q = 14, A = new Uint8Array((w + 2) * (h + 2));
     for (let i = 0; i < A.length; i++) { const al = a[i * 4 + 3]; if (o.soft) { A[i] = al > 30 ? 1 : 0; a[i * 4 + 3] = al < 30 ? 0 : Math.min(255, Math.round(al / 64) * 64 + 63); } else { A[i] = al > 110 ? 1 : 0; a[i * 4 + 3] = A[i] ? 255 : 0; } for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.round(a[i * 4 + k] / q) * q; }
     if (!o.soft) for (let y = 0; y < h + 2; y++) for (let x = 0; x < w + 2; x++) { const i = y * (w + 2) + x; if (A[i]) continue; if ((x > 0 && A[i - 1]) || (x < w + 1 && A[i + 1]) || (y > 0 && A[i - w - 2]) || (y < h + 1 && A[i + w + 2])) { a[i * 4] = 26; a[i * 4 + 1] = 15; a[i * 4 + 2] = 34; a[i * 4 + 3] = 255; } }
-    g.putImageData(d, 0, 0); PXC.set(key, c); return c; };
+    g.putImageData(d, 0, 0); return guardarArte(key, c); };
 
   // espada colosal (la del juego, más grande y detallada que la de la pelea)
   let SWORD = null; const swordSpr = (h = 260) => {
@@ -185,6 +199,9 @@
     p.outline([60, 40, 20], .6, [255, 230, 140]); return (SWORD = p.canvas()); };
 
   const V = 'img/rpg/cine/';
+  const encuadre = (ctx, im, alto) => Math.round(Math.min(alto, ctx.gy * 1.05,
+    im ? ctx.W * .9 * im.height / im.width : alto));
+  const ajustarX = (ctx, x, ancho) => Math.round(clamp(x - ctx.camX - ancho / 2, 1, Math.max(1, ctx.W - ancho - 1)));
   // ------------------------------------------------------------------ remates dentro del juego
   const GAME = {
     // la espada exageradamente enorme baja entre las nubes y se clava en medio de los malos
@@ -192,8 +209,8 @@
       const S = Math.max(1, Math.floor(gy / 200));
       const sw = swordSpr(clamp(Math.round((gy + 6) / S), 145, 260)); const SW = sw.width * S, SH = sw.height * S;
       ctx.darkTo(.55, .01); const hole = skyHole(ctx, { x: cx }); hole.open = 1; ctx.flash('#ffffff');
-      const dio = await img(V + 'tenken-diosa.webp'); const dh = Math.round(ctx.H * .55), dart = dio ? pixelize(dio, dh, { soft: 1 }) : null; const dv = { a: 0 };
-      const rmD = fondo(ctx, (g, dt, T) => { if (!dart || dv.a <= 0) return; g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'lighter'; g.globalAlpha = dv.a * (.75 + Math.sin(T * 3) * .1); g.drawImage(dart, Math.round(cx - ctx.camX - dart.width / 2), Math.round(-dh * .08 + Math.sin(T * 1.5) * 2)); });
+      const dio = await img(V + 'tenken-diosa.webp'); const dh = encuadre(ctx, dio, ctx.H * .55), dart = dio ? pixelize(dio, dh, { soft: 1 }) : null; const dv = { a: 0 };
+      const rmD = fondo(ctx, (g, dt, T) => { if (!dart || dv.a <= 0) return; g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'lighter'; g.globalAlpha = dv.a * (.75 + Math.sin(T * 3) * .1); g.drawImage(dart, ajustarX(ctx, cx, dart.width), Math.round(3 + Math.sin(T * 1.5) * 2)); });
       await ctx.tween(.35, k => { dv.a = k; });
       const b = { y: -SH, a: 1, glow: 0, trail: [] }; const tipY = gy + 14;
       const rm = fondo(ctx, (g, dt, T) => { const x = Math.round(cx - ctx.camX - SW / 2); g.imageSmoothingEnabled = false;
@@ -218,8 +235,8 @@
     // el Yokozuna celestial: el dios del sumo cae del cielo sobre el campo y todo tiembla
     giantstomp: async (ctx, a, pw, o = {}) => { const fs = ctx.foes(); const cx = ctx.centerOf(fs), gy = ctx.gy; const im = await img(V + 'yokozuna-dios.webp');
       ctx.darkTo(.5, .01); const hole = skyHole(ctx, { x: cx, col: [255, 210, 120] }); hole.open = 1; ctx.flash('#ffffff');
-      const h = Math.round(ctx.H * .8), art = im ? pixelize(im, h) : null; const b = { y: -h - 20, a: 1, sq: 0, glow: 0 };
-      const rm = fondo(ctx, (g, dt, T) => { if (!art) return; const sw = art.width * (1 + b.sq * .035), sh = art.height * (1 - b.sq * .03); const x = Math.round(cx - ctx.camX - sw / 2), y = Math.round(b.y + art.height - sh); g.imageSmoothingEnabled = false;
+      const h = encuadre(ctx, im, ctx.H * .8), art = im ? pixelize(im, h) : null; const b = { y: -h - 20, a: 1, sq: 0, glow: 0 };
+      const rm = fondo(ctx, (g, dt, T) => { if (!art) return; const sw = art.width * (1 + b.sq * .035), sh = art.height * (1 - b.sq * .03); const x = ajustarX(ctx, cx, sw), y = Math.round(b.y + art.height - sh); g.imageSmoothingEnabled = false;
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.18 + b.glow * .35) * b.a; g.drawImage(art, x - 3, y - 2, sw + 6, sh + 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = b.a; g.drawImage(art, x, y, Math.round(sw), Math.round(sh));
         // polvo del suelo tapa la parte baja
         const fg = g.createLinearGradient(0, gy - 30, 0, gy + 20); fg.addColorStop(0, 'rgba(216,192,160,0)'); fg.addColorStop(1, `rgba(216,192,160,${.85 * b.a})`); g.fillStyle = fg; g.fillRect(x - 20, gy - 30, sw + 40, 60); });
@@ -237,8 +254,8 @@
     // el jabalí de la montaña: viene desde el horizonte, crece hasta llenar la pantalla y arrolla a todos
     giantboar: async (ctx, a, pw, o = {}) => { const fs = ctx.foes(); const gy = ctx.gy, W = ctx.W, H = ctx.H; const cx = ctx.centerOf(fs); const im = await img(V + 'inoyama-jabali.webp');
       ctx.darkTo(.55, .01); ctx.flash('#ffd0a0'); const FL = [];
-      const sizes = [.25, .4, .6, .85, 1.15, 1.5, 2, 2.7].map(f => Math.round(H * f)); const arts = im ? sizes.map(h => pixelize(im, h)) : null; const b = { s: .2, a: 1, x: cx + W * .25 };
-      const rm = fondo(ctx, (g, dt, T) => { if (!arts) return; const hh = H * b.s; let k = 0; while (k < sizes.length - 1 && sizes[k] < hh) k++; const art = arts[k]; const sc = hh / art.height; const w = art.width * sc, x = b.x - ctx.camX - w / 2, y = gy + 6 - hh + Math.sin(T * 30) * 2 * b.s; g.imageSmoothingEnabled = false;
+      const art = im ? pixelize(im, Math.min(512, Math.round(H * 1.25))) : null; const b = { s: .2, a: 1, x: cx + W * .25 };
+      const rm = fondo(ctx, (g, dt, T) => { if (!art) return; const hh = H * b.s; const sc = hh / art.height; const w = art.width * sc, x = b.x - ctx.camX - w / 2, y = gy + 6 - hh + Math.sin(T * 30) * 2 * b.s; g.imageSmoothingEnabled = false;
         if (Math.random() < .95) for (let i = 0; i < 5; i++) FL.push({ x: b.x + rnd(-w * .4, w * .4), y: y + rnd(0, hh * .7), l: rnd(.3, .8), v: rnd(.5, 1.8) });
         g.globalCompositeOperation = 'lighter'; for (const p of FL) { p.l -= dt; p.y -= p.v; if (p.l <= 0) continue; g.globalAlpha = clamp(p.l * 1.5, 0, 1); g.fillStyle = p.l > .5 ? '#ffe07a' : p.l > .25 ? '#ff8a2a' : '#c83a1a'; const s = p.l > .5 ? 3 : 2; g.fillRect(Math.round(p.x - ctx.camX), Math.round(p.y), s, s); }
         for (let i = FL.length - 1; i >= 0; i--) if (FL[i].l <= 0) FL.splice(i, 1);
@@ -270,14 +287,16 @@
       : modo === 'charge' || modo === 'pierce' ? 'lanza' : modo === 'fall' ? 'escudo' : modo === 'wave' ? 'ala' : 'flor';
     return [icon, color || '#ffdc84'];
   };
+  const gradoDe = u => window.KRPGB?.maestria?.(u.lv)?.grado || 'I';
+  const rangoVisual = u => ({ I: 1, II: 2, III: 3 })[gradoDe(u)];
   const invocar = async (ctx, heroes, poderes) => {
     const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const trio = heroes.length > 1;
     const fichas = heroes.map((u, i) => {
       const [icon, color] = estilo(poderes[i]);
       u.anim = 'cast';
-      return { u, icon: sellos[icon], color };
-    });
+      return { u, icon: sellos[icon], color, grado: gradoDe(u) };
+    }).sort((a, b) => a.u.x - b.u.x);
     // Carga, lectura en reposo y retirada. El último sello dispone del
     // mismo tiempo de lectura que en una invocación individual.
     const paso = quieto ? 0 : .15;
@@ -285,9 +304,10 @@
     const duracion = carga + lectura + salida + paso * (fichas.length - 1);
     let reloj = 0;
     const borrar = fondo(ctx, (g) => {
-
+      let alto = ctx.H;
+      for (const h of heroes) alto = Math.min(alto, h.y);
       for (let i = 0; i < fichas.length; i++) {
-        const { u, icon, color } = fichas[i];
+        const { u, icon, color, grado } = fichas[i];
         const x = Math.round(u.x - ctx.camX), y = Math.round(u.y);
         const edad = reloj - paso * i;
         if (edad <= 0) continue;
@@ -304,9 +324,24 @@
         }
         // Los carriles de la pelea se solapan en vertical. Elevamos los
         // símbolos en una fila por encima del héroe de la última fila.
-        const cy = Math.max(24, Math.round(ctx.gy - 82 - k * 16));
+        const cy = Math.max(22, Math.round(alto - 61 - k * 15));
         const altura = y - cy;
-        const cx = trio ? clamp(Math.round(ctx.W * .32) + (u.col - 1) * 34, 15, ctx.W - 15) : x;
+        const cx = trio ? clamp(Math.round(ctx.W * .32) + (i - (fichas.length - 1) / 2) * 38, 18, ctx.W - 18) : x;
+        // Un arco por grado. Los de nivel alto ganan una órbita y después
+        // una corona, sin ampliar el área que ocupan los demás sellos.
+        if (grado !== 'I') {
+          for (let j = 0; j < 36; j++) {
+            if (j % 9 > 6) continue;
+            const ang = j * Math.PI / 18 + (quieto ? 0 : edad * 1.8);
+            const px = cx + Math.round(Math.cos(ang) * 16), py = cy + Math.round(Math.sin(ang) * 16);
+            g.fillStyle = grado === 'III' ? '#ffda85' : color;
+            g.fillRect(px, py, 1, 1);
+            if (grado === 'III' && j % 9 === 0) {
+              g.fillStyle = '#fffde8'; g.fillRect(px - 2, py, 5, 1); g.fillRect(px, py - 2, 1, 5);
+            }
+          }
+          g.fillStyle = color;
+        }
         for (const s of [-1, 1]) for (let j = 0; j < 3; j++) {
           const a = x + s * (r - j * 3), l = Math.round(altura * (.85 - .16 * j));
           g.globalAlpha = fuerza * .22;
@@ -364,52 +399,13 @@
 
   // El piso conserva el color del impacto aunque la criatura esté en el aire.
   // Cada técnica presta su propio contexto. Ninguna cambia el hit de la siguiente.
-  const resonancia = (ctx, color, equipo, foco) => {
+  const resonancia = (ctx, color, grado = 1) => {
     if (!ctx.addGround || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return ctx;
     const c = Object.create(ctx), zonas = new Map();
     let quitar, edad = 0;
-    const aliados = equipo && !sinCine() ? equipo.filter(h => h !== foco && h.hp > 0) : [];
-    const hilos = aliados.map(h => ({ h, col: estilo(kamiOf(h.id).fx)[1] }));
     const pintar = (g, dt) => {
       edad += dt;
       g.globalCompositeOperation = 'lighter';
-      // Trenzar las dos afinidades de los compañeros hacia el héroe que toma el relevo.
-      if (edad < 1.05 && hilos.length) {
-        const x = foco.x - ctx.camX, y = foco.y - 6;
-        for (let j = 0; j < hilos.length; j++) {
-          const { h, col } = hilos[j], t = (edad - j * .09) / .86;
-          if (t <= 0 || t >= 1) continue;
-          const desde = h.x - ctx.camX, alto = h.y - 8;
-          const vuelo = Math.min(79 + j * 10, Math.min(alto, y) - 9);
-          const arco = (j % 2 ? 1 : -1) * Math.min(49, ctx.W * .21, j % 2 ? ctx.W - Math.max(x, desde) - 7 : Math.min(x, desde) - 7);
-          const pasos = Math.ceil(Math.abs(x - desde)) + 176;
-          for (let i = Math.max(0, Math.ceil((t - .45) * pasos)); i <= t * pasos; i++) {
-            const k = i / pasos, p = 1 - (t - k) / .45;
-            const curva = 4 * k * (1 - k);
-            const px = Math.round(desde + (x - desde) * k + arco * curva);
-            const py = Math.round(alto + (y - alto) * k - vuelo * curva);
-            g.globalAlpha = p * .42 * Math.min(1, (1 - t) * 8);
-            g.fillStyle = col;
-            g.fillRect(px - 1, py - 1, 3, 3);
-            g.fillStyle = p > .83 ? '#fff3c4' : color;
-            g.fillRect(px, py, 1, 1);
-            if (i % 17 === 0) {
-              g.fillStyle = '#fff4b8';
-              const lado = i % 2 ? 1 : -1;
-              const brillo = 5 + Math.round((1 - p) * 6);
-              g.fillRect(px + lado * brillo, py - 1, 1, 3);
-              g.fillRect(px + lado * brillo - 1, py, 3, 1);
-            }
-            if (i === Math.floor(t * pasos)) {
-              g.fillStyle = '#fff4b8';
-              g.globalAlpha = .9;
-              g.fillRect(px - 1, py - 3, 3, 7);
-              g.fillRect(px, py - 6, 1, 13);
-              g.fillRect(px - 4, py, 9, 1);
-            }
-          }
-        }
-      }
       // Destello en perspectiva y fragmentos que se desprenden de la cresta.
       for (const [u, inicio] of zonas) {
         const p = (edad - inicio) / .88;
@@ -417,6 +413,20 @@
         const x = Math.round(u.x - ctx.camX), y = Math.round(u.y + 2);
         const r = (u.boss ? 62 : 39) * (1 - (1 - p) ** 2);
         const luz = Math.min(1, p * 9) * (1 - p);
+        // La onda interior se divide en lunas. En grado III las puntas
+        // dejan un segundo trazo de oro bajo los pies de cada objetivo.
+        for (let capa = 1; capa < grado; capa++) {
+          g.fillStyle = capa === 2 ? '#ffce6c' : '#fff6ce';
+          g.globalAlpha = luz * .86;
+          for (let i = 0; i < 54; i++) {
+            if (i % 18 > 12) continue;
+            const angulo = i * Math.PI / 27 + p * (capa === 1 ? 4 : -4);
+            const ox = Math.round(Math.cos(angulo) * r * (1 - capa * .25));
+            const oy = Math.round(Math.sin(angulo) * (7 - capa));
+            g.fillRect(x + ox, y + oy, 2, 1);
+            if (i % 18 === 0) g.fillRect(x + ox, y + oy - 2, 1, 5);
+          }
+        }
         g.fillStyle = color;
         for (let j = -7; j <= 7; j++) {
           const ancho = Math.round(r * Math.sqrt(1 - j * j / 50));
@@ -435,21 +445,12 @@
           g.fillRect(px, py - 1, 1, 3);
         }
       }
-      if (!zonas.size && (!hilos.length || edad >= 1.05)) { quitar(); quitar = null; }
+      if (!zonas.size) { quitar(); quitar = null; }
     };
     const pulso = u => {
       zonas.set(u, edad);
       if (!quitar) quitar = ctx.addGround(pintar);
     };
-    if (hilos.length) {
-      // Esperar la carga del kami y colocar el relevo delante de su lámina,
-      // pero debajo de todos los personajes. No sumar tiempo al ataque.
-      c.tween = (...args) => {
-        if (!quitar) quitar = ctx.addGround(pintar);
-        delete c.tween;
-        return ctx.tween(...args);
-      };
-    }
     c.hit = (a, t, ...args) => {
       const d = ctx.hit(a, t, ...args);
       if (d > 0) pulso(t);
@@ -469,14 +470,23 @@
   };
 
   const reg = (fx, spec) => { LIB[fx] = spec; E.ULT = E.ULT || {}; E.ULT[fx] = async (ctx, a, pw) => {
-      ctx = resonancia(ctx, estilo(fx)[1]);
+      ctx = resonancia(ctx, estilo(fx)[1], rangoVisual(a));
       // Se conserva la acción en el campo, con todos los impactos y curaciones.
       if (sinCine()) { a.anim = 'idle'; return (spec.game || GAME[fx])(ctx, a, pw); }
-      // El sello prepara tanto el vídeo como la versión dibujada.
-      ctx.darkTo(.7, .35); ctx.sfx.SX.ok && ctx.sfx.SX.ok(); await invocar(ctx, [a], [fx]);
-      let shown = false; if (spec.vid && vidOn()) shown = await playVideo(ctx, spec, a, pw);
-      if (!shown) ctx.title(spec.kan || '', pw.n, a.n);
-      a.anim = 'idle'; await (spec.game || GAME[fx])(ctx, a, pw); };
+      ctx.hud.classList.add('rc-solo');
+      try {
+        ctx.title(spec.kan || '', pw.n, a.n + ' · Grado ' + gradoDe(a));
+        // El sello prepara tanto el vídeo como la versión dibujada.
+        ctx.darkTo(.6, .35); ctx.sfx.SX.ok?.();
+        await invocar(ctx, [a], [fx]);
+        if (spec.vid && vidOn()) await playVideo(ctx, spec, a, pw);
+        a.anim = 'idle';
+        await (spec.game || GAME[fx])(ctx, a, pw);
+      } finally {
+        ctx.hud.querySelector('.px-sum')?.classList.remove('on');
+        ctx.hud.classList.remove('rc-solo');
+      }
+    };
     if (spec.pre) { if (window.requestIdleCallback) requestIdleCallback(() => prefetch(fx)); else setTimeout(() => prefetch(fx), 3000); } };
   K.rpgCine = { reg, LIB, GAME, prefetch, playVideo, tools: { skyHole, cracks, shock, launch, rise, tint, swordSpr } };
 
@@ -509,12 +519,7 @@
   const HERO_KAMI = { kaito: { img: V + 'tenken-k.webp', fx: 'skysword' }, zumian: { img: V + 'yokozuna-k.webp', fx: 'giantstomp' }, ino: { img: V + 'inoyama-k.webp', fx: 'giantboar' } };
   // el kami de cada héroe = su primer definitivo (KRPGX)
   const kamiOf = (id) => { if (HERO_KAMI[id]) return HERO_KAMI[id]; const X = window.KRPGX, h = X && X.HEROES[id]; if (!h) return null; for (const k in h.pw) if (h.pw[k].k === 'summon' && KAMI[h.pw[k].fx] && KAMI[h.pw[k].fx][1] !== 'heal') return { img: V + h.pw[k].fx + '-k.webp', fx: h.pw[k].fx }; return null; };
-  const comboKami = async (ctx, trio) => { const hs = trio.filter(h => kamiOf(h.id)); ctx.darkTo(.75, .3); hs.forEach(h => { h.anim = 'cast'; ctx.ring(h.x, h.y, '#ffe27a', 24, .6); });
-    await cutIn(ctx, hs.map(h => ({ img: kamiOf(h.id).img, n: h.n })), '三神降臨', 'Descenso de los Tres Kami', '', 2500);
-    // el que embiste primero, luego el que aplasta, al final el que cae del cielo
-    const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
-    for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) { if (!ctx.foes().length) break; const f = kamiOf(h.id).fx; const pw = { p: .75, n: '', area: 'all' }; if (KAMI[f]) await kamiGame(ctx, h, pw, f, { q: 1 }); else await GAME[f](ctx, h, pw, { q: 1 }); ctx.darkTo(.6, .15); }
-    trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
+  const comboKami = (ctx, trio) => comboEpic(ctx, trio);
 
   // ------------------------------------------------------------------ jefes: entrada épica y ataque especial cada 3 turnos
   const bossSeen = id => { try { const o = JSON.parse(localStorage.kRpgJefe || '{}'); if (o[id]) return 1; o[id] = 1; localStorage.kRpgJefe = JSON.stringify(o); } catch (e) {} return 0; };
@@ -611,7 +616,13 @@
     spring2: { rev: .6, heal: .3 }, gate: { guard: 2 }, stonewall: { guard: 2 }, dawn: { rev: .6, heal: .6 } };
   const DOT = { eternal: .08, eternalfire: .08 };
   // La guía de combate consulta las mismas cantidades que aplica kamiGame.
-  K.rpgCine.efecto = fx => ({ equipo: HEAL[fx], continuo: DOT[fx], cielo: KAMI[fx]?.[1] === 'sky' });
+  const apoyo = (fx, nivel) => {
+    const base = HEAL[fx], m = window.KRPGB?.potencia?.(nivel) || 1;
+    if (!base?.heal || m === 1) return base;
+    const subir = f => Math.min(1, Math.round(f * m * 100) / 100);
+    return { ...base, heal: subir(base.heal), rev: base.rev && subir(base.rev) };
+  };
+  K.rpgCine.efecto = (fx, nivel) => ({ equipo: apoyo(fx, nivel), continuo: DOT[fx], cielo: KAMI[fx]?.[1] === 'sky' });
   // partículas del elemento
   // con la pelea nueva (rpg-pixel-pelea.js) fuego, agua, rayo, viento y hojas usan partículas vivas (color por edad, humo, gotas, chispas)
   const ELX = { fire: 'fire', foxfire: 'blue', water: 'water', thunder: 'thunder', wind: 'wind', leaf: 'leaf', petal: 'petal', light: 'light', gold: 'light', shadow: 'shadow', ghost: 'shadow', steel: 'steel', diamond: 'ice', rock: 'rock' };
@@ -623,8 +634,8 @@
   // un rayo quebrado de pixeles
   const bolt = (ctx, x, y0, y1, col, w = 2) => { const pts = []; let px = x; for (let y = y0; y < y1; y += 6) { px += rnd(-5, 5); pts.push([px, y]); } pts.push([x, y1]); const st = { a: 1 }; const rm = ctx.addDraw((g) => { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; const s = Math.max(1, Math.hypot(bx - ax, by - ay)); for (let t = 0; t <= s; t++) { const X = Math.round(ax + (bx - ax) * t / s - ctx.camX), Y = Math.round(ay + (by - ay) * t / s); g.fillStyle = col; g.fillRect(X - w, Y, w * 2 + 1, 1); g.fillStyle = '#fff'; g.fillRect(X, Y, 1, 1); } } }); ctx.tween(.35, k => { st.a = 1 - k; }).then(rm); };
   // el kami en el cielo (o detrás del campo), pixelado al tamaño del juego
-  const showKami = async (ctx, fx, o) => { const im = await img(V + fx + '-dios.webp'); const h = Math.round(ctx.H * (o.h || .7)), art = im ? pixelize(im, h, { soft: o.soft }) : null; const st = { a: 0, x: o.x, y: o.y, s: 1, glow: 0 };
-    const rm = fondo(ctx, (g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const w = art.width * st.s, hh = art.height * st.s, x = Math.round(st.x - ctx.camX - w / 2), y = Math.round(st.y + Math.sin(T * 1.6) * 2 * (o.bob == null ? 1 : o.bob));
+  const showKami = async (ctx, fx, o) => { const im = await img(V + fx + '-dios.webp'); const h = encuadre(ctx, im, ctx.H * (o.h || .7)), art = im ? pixelize(im, h, { soft: o.soft }) : null; const st = { a: 0, x: o.x, y: o.bob === 0 ? o.y : Math.max(4, ctx.gy - h), s: 1, glow: 0 };
+    const rm = fondo(ctx, (g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const w = art.width * st.s, hh = art.height * st.s, x = ajustarX(ctx, st.x, w), y = Math.round(st.y + Math.sin(T * 1.6) * 2 * (o.bob == null ? 1 : o.bob));
       if (o.add) g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a * (o.alpha || 1); g.drawImage(art, x, y, Math.round(w), Math.round(hh));
       if (st.glow > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, x - 2, y - 2, Math.round(w) + 4, Math.round(hh) + 4); } }); st.rm = rm; st.art = art; return st; };
   const targetsOf = (ctx, pw) => {
@@ -645,8 +656,8 @@
       await ctx.tween(.45, t => { k.y = -H + (landY + H) * easeIn(t); ctx.shake(.3 + t); }); ctx.hold(.25); ctx.flash('#fff6d0'); ctx.shake(3.4); ctx.sfx.noise(1.1, .26, 70); ctx.sfx.tone(44, 1, 'square', .1, .3); k.glow = 1;
       const cr = cracks(ctx, cx, gy, col, 13, 1.6); shock(ctx, cx, gy, '#ffffff', W * .6, .5); shock(ctx, cx, gy, col, W, .9); ctx.debris(cx, gy, 80); burst(ctx, cx, gy - 10, el, 70, 4.5); dmgAll(1, 34);
       await sleep(o.q ? 400 : 900); cr.fade(.6); await ctx.tween(.6, t => { k.y = landY - t * H * 1.4; k.a = 1 - t * .7; }); k.rm(); return end(200); }
-    if (mode === 'charge') { const im = await img(V + fx + '-dios.webp'); const sizes = [.25, .4, .6, .85, 1.15, 1.5, 2, 2.7].map(f => Math.round(H * f)); const arts = im ? sizes.map(h => pixelize(im, h)) : null; const b = { s: .2, x: cx + W * .25 }; const FL = [];
-      const rm = fondo(ctx, (g, dt, T) => { if (!arts) return; const hh = H * b.s; let i = 0; while (i < sizes.length - 1 && sizes[i] < hh) i++; const art = arts[i]; const sc = hh / art.height; const w = art.width * sc, x = b.x - ctx.camX - w / 2, y = gy + 6 - hh + Math.sin(T * 26) * 2 * b.s; g.imageSmoothingEnabled = false;
+    if (mode === 'charge') { const im = await img(V + fx + '-dios.webp'); const art = im ? pixelize(im, Math.min(512, Math.round(H * 1.25))) : null; const b = { s: .2, x: cx + W * .25 }; const FL = [];
+      const rm = fondo(ctx, (g, dt, T) => { if (!art) return; const hh = H * b.s; const sc = hh / art.height; const w = art.width * sc, x = b.x - ctx.camX - w / 2, y = gy + 6 - hh + Math.sin(T * 26) * 2 * b.s; g.imageSmoothingEnabled = false;
         for (let j = 0; j < 4; j++) FL.push({ x: b.x + rnd(-w * .45, w * .45), y: y + rnd(0, hh * .8), l: rnd(.3, .7), v: rnd(.5, 1.6), c: C[j % 3] }); g.globalCompositeOperation = 'lighter';
         for (const q of FL) { q.l -= dt; q.y -= q.v; if (q.l <= 0) continue; g.globalAlpha = clamp(q.l * 1.6, 0, 1); g.fillStyle = q.c; g.fillRect(Math.round(q.x - ctx.camX), Math.round(q.y), 2, 2); } for (let j = FL.length - 1; j >= 0; j--) if (FL[j].l <= 0) FL.splice(j, 1);
         g.globalAlpha = .35; g.drawImage(art, Math.round(x - 3), Math.round(y - 2), Math.round(w + 6), Math.round(hh + 4)); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(art, Math.round(x), Math.round(y), Math.round(w), Math.round(hh)); });
@@ -658,7 +669,7 @@
       if (mode === 'sky') { for (let r = 0; r < 3; r++) { for (const t of tg) { if (t.hp <= 0) continue; const x0 = t.x + rnd(-10, 10); if (el === 'thunder') { bolt(ctx, x0, 0, t.y - 6, col, 2); ctx.flash('#fff8c0'); ctx.sfx.noise(.3, .2, 400); } else { const m = { y: -10 }; const r2 = ctx.addDraw((g) => { g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { g.globalAlpha = .5 - i * .07; g.fillStyle = C[i % 3]; g.fillRect(Math.round(x0 - ctx.camX - 3 + i * .3), Math.round(m.y - i * 7), 7 - i, 7 - i); } }); ctx.tween(.3, kk => { m.y = -10 + (t.y - 4) * easeIn(kk); }).then(r2); ctx.sfx.noise(.12, .1, 1200); }
           setTimeout(() => { if (t.hp > 0) { ctx.hit(a, t, p / 3, { big: 1 }); burst(ctx, t.x, t.y - 10, el, 16, 2.6); ctx.shake(1.2); } }, el === 'thunder' ? 0 : 300); await sleep(110); } await sleep(380); }
         for (const t of tg) if (t.hp > 0) launch(ctx, t, 24, .6); if (DOT[fx] && ctx.dot) for (const t of tg) if (t.hp > 0) ctx.dot(t, { frac: DOT[fx], turns: 3, col }); if (fx === 'box' && ctx.buff) for (const t of tg) if (t.hp > 0) { ctx.buff(t, 'atk', .7, 3); ctx.buff(t, 'def', .7, 3); } }
-      else { const hv = HEAL[fx] || { heal: .4 }; const team = ctx.all ? ctx.all() : ctx.heroes; ctx.sfx.tone(523, .6, 'triangle', .05); setTimeout(() => ctx.sfx.tone(784, .8, 'triangle', .05), 160); setTimeout(() => ctx.sfx.tone(1046, 1, 'triangle', .04), 320);
+      else { const hv = apoyo(fx, a.lv) || { heal: .4 }; const team = ctx.all ? ctx.all() : ctx.heroes; ctx.sfx.tone(523, .6, 'triangle', .05); setTimeout(() => ctx.sfx.tone(784, .8, 'triangle', .05), 160); setTimeout(() => ctx.sfx.tone(1046, 1, 'triangle', .04), 320);
         const pil = team.map(h => ({ h, a: 0 })); const rp = ctx.addDraw((g, dt, T) => { g.globalCompositeOperation = 'lighter'; for (const q of pil) { const x = Math.round(q.h.x - ctx.camX); for (let i = -9; i <= 9; i++) { g.globalAlpha = q.a * .22 * (1 - Math.abs(i) / 10); g.fillStyle = col; g.fillRect(x + i, 0, 1, q.h.y); } if (Math.random() < .6) ctx.sparks(q.h.x + rnd(-8, 8), q.h.y - rnd(0, 30), C[0], 1, .8); } });
         await ctx.tween(.6, t => pil.forEach(q => { q.a = t; }));
         for (const h of team) { if (h.hp <= 0 && hv.rev && ctx.revive) ctx.revive(h, hv.rev); else if (h.hp > 0) { if (hv.heal && ctx.heal) ctx.heal(h, hv.heal); if (hv.guard && ctx.guard) ctx.guard(h, hv.guard); if (hv.buff && ctx.buff) ctx.buff(h, 'atk', hv.buff, 3); if (hv.dot && ctx.dot) ctx.dot(h, { frac: hv.dot, turns: 3, heal: true, col }); } burst(ctx, h.x, h.y - 16, el, 24, 2); await sleep(160); }
@@ -680,41 +691,232 @@
   for (const fx in KAMI) reg(fx, { vid: V + fx, kan: KAMI[fx][0], game: (ctx, a, pw) => kamiGame(ctx, a, pw, fx) });
 
 
-  // ------------------------------------------------------------------ combos épicos: 10 tríos con video propio; cualquier otro trío, corte con los videos de sus tres kami
+  // Se conservan los nombres propios de los diez tríos y el catálogo público.
   const COMBO_VID = { 'ino+kaito+zumian': ['三神降臨', 'Descenso de los Tres Kami'], 'kitsune+raijin+ryu': ['天変地異', 'Cataclismo Celestial'], 'fenix+kappa+kodama': ['万物再生', 'Renacer de Todo'], 'komaa+komaun+zumian': ['金剛不壊', 'Muralla Inquebrantable'], 'geisha+kitsune+neko': ['百鬼夜行', 'Desfile de la Noche'], 'kaito+neko+tengu': ['疾風迅雷', 'Viento y Relámpago'], 'fenix+raijin+ryu': ['炎雷龍舞', 'Danza de Fuego, Trueno y Dragón'], 'geisha+kappa+kodama': ['花鳥風月', 'Flor, Ave, Viento y Luna'], 'ino+komaun+raijin': ['雷猪突進', 'Embestida del Trueno'], 'fenix+kaito+kitsune': ['暁天剣舞', 'Danza de Espadas del Alba'] };
-  const DIOS = { skysword: 'tenken-diosa', giantstomp: 'yokozuna-dios', giantboar: 'inoyama-jabali' };
-  const VIDOF = { skysword: 'tenken', giantstomp: 'yokozuna', giantboar: 'inoyama' };
-  const together = async (ctx, hs) => { const W = ctx.W, H = ctx.H; const fs = ctx.foes(); const cx = fs.length ? ctx.centerOf(fs) : W * .7 + ctx.camX; const n = hs.length; const ks = [];
-    const hole = skyHole(ctx, { x: cx - W * .1, col: [255, 226, 122] }); ctx.tween(.5, t => { hole.open = t; }); ctx.flash('#ffffff'); ctx.shake(2); ctx.sfx.tone(130, 1.6, 'sawtooth', .05, .8); ctx.sfx.noise(1.2, .12, 300);
-    for (let i = 0; i < n; i++) { const f = kamiOf(hs[i].id).fx; const name = DIOS[f] ? null : f; const x = ctx.camX + W * (.5 + (i - (n - 1) / 2) * .3);
-      const k = name ? await showKami(ctx, name, { x, y: -H * .02, h: .88, soft: 1, alpha: .97 }) : await (async () => { const im = await img(V + DIOS[f] + '.webp'); const st = { a: 0, x, y: -H * .02, glow: .7 }; const art = im ? pixelize(im, Math.round(H * .88), { soft: 1 }) : null; st.rm = fondo(ctx, (g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const xx = Math.round(st.x - ctx.camX - art.width / 2), yy = Math.round(st.y + Math.sin(T * 1.6 + i) * 2); g.globalAlpha = st.a; g.drawImage(art, xx, yy); g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, xx - 2, yy - 2, art.width + 4, art.height + 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }); return st; })();
-      ks.push(k);
-      ctx.sfx.tone(260 + i * 130, .5, 'triangle', .05);
-      shock(ctx, x, ctx.gy, estilo(f)[1], 40, .5);
-      // Espera a que cada figura se asiente antes de presentar la siguiente.
-      await ctx.tween(.34, t => {
-        k.a = t * t * (3 - 2 * t);
-        k.glow = .36 + .48 * Math.sin(Math.PI * t);
+  // Cada participante conserva un encuadre incluso con la pantalla estrecha.
+  // La versión de equipo comparte un reloj y no decodifica vídeos en paralelo.
+  css.textContent += `
+.rc-vinculo{position:absolute;inset:0;z-index:50;pointer-events:none;overflow:hidden;background:#0d0c21;
+  display:flex;flex-direction:column;justify-content:center;gap:4px;color:#fff7db;opacity:0}
+.rc-vinculo section{position:relative;flex:1 1 0;min-height:0;isolation:isolate;overflow:hidden;
+  border-block:2px solid #ffda8c;background:linear-gradient(104deg,#180f29,var(--hilo),#130e28)}
+.rc-vinculo section::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,
+  #100e24 2%,#18112ac9 24%,transparent 49%,transparent 86%,#120e2b99),
+  repeating-linear-gradient(-7deg,transparent 0 16px,#fff2 16px 17px,transparent 18px 37px)}
+.rc-vinculo section i{position:absolute;z-index:-2;inset:-4% -3% -4% 26%;background-size:cover;background-position:50% 25%;mask-image:linear-gradient(90deg,transparent,#000 23%)}
+.rc-vinculo section div{height:100%;display:flex;align-items:center;gap:1vw;padding-left:max(3vw,env(safe-area-inset-left))}
+.rc-vinculo canvas{flex:none;image-rendering:pixelated;width:144px;height:144px;filter:drop-shadow(0 3px 0 #120c26)}
+.rc-vinculo b{display:block;font-size:clamp(20px,4.3vw,48px);font-weight:950;line-height:1;color:#fff9e6;
+  text-shadow:0 3px #150e29,0 0 10px #1a0d24;letter-spacing:-.03em}
+.rc-vinculo small{display:block;font-size:clamp(12px,1.7vw,17px);letter-spacing:.08em;margin-top:.55em;color:#ffe3a3;
+  text-transform:uppercase;text-shadow:1px 2px #140922}
+.rc-vinculo footer{flex:none;text-align:center;position:relative;padding:10px 6px max(14px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at top,#513058,transparent 75%);text-shadow:0 3px #100926}
+.rc-vinculo footer strong{display:block;font-size:clamp(22px,3.6vw,40px);line-height:1.15;font-weight:950;text-wrap:balance}
+.rc-vinculo footer small{margin:0 0 4px;font-weight:900;letter-spacing:.21em}
+@media(orientation:portrait){
+  .rc-vinculo section div{flex-direction:column;justify-content:center;align-items:flex-start;gap:0;padding-left:5vw}
+  .rc-vinculo section i{left:11%;background-position:56% 28%}
+  .rc-vinculo section::before{background:linear-gradient(95deg,#110c24 0,#120e27ae 24%,transparent 60%),linear-gradient(0deg,#130c25aa,transparent 42%)}
+  .rc-vinculo b{font-size:clamp(22px,5.2vw,40px)}
+  .rc-vinculo small{margin-top:.35em}
+}
+@media(max-width:550px),(max-height:660px){
+  .rc-vinculo canvas{width:72px;height:72px}
+}
+@media(max-height:510px){
+  .rc-vinculo footer{padding:4px 0 max(8px,env(safe-area-inset-bottom))}
+  .rc-vinculo footer small{margin:0 0 2px}
+  .rc-vinculo footer strong,.rc-vinculo b{font-size:22px}
+  .rc-vinculo small{font-size:12px}
+}
+@media(min-aspect-ratio:17/10){
+  .rc-vinculo section i{left:auto;right:4%;aspect-ratio:3.3;background-position:50% 12%;
+    mask-image:linear-gradient(90deg,transparent,#000 29% 78%,transparent)}
+}
+.rc-unidos .px-kiz,.rc-unidos .px-turn,.rc-unidos .px-call,.rc-solo .px-kiz,.rc-solo .px-turn,.rc-solo .px-call{visibility:hidden}
+.rc-solo .px-sum.on{box-sizing:border-box;left:max(10px,env(safe-area-inset-left));right:auto;top:max(10px,env(safe-area-inset-top));
+  display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;align-items:center;
+  max-width:min(90vw,360px);padding:7px 12px;color:#fff4cd;border-left:3px solid #ffdf94;
+  background:linear-gradient(100deg,#241636,#16132be8 85%,#16132b99);animation:none;opacity:1;transform:none}
+.rc-solo .px-sum i{grid-row:1 / 3;letter-spacing:0;font-size:clamp(20px,3.3vw,34px);text-shadow:1px 2px 0 #1a0f22}
+.rc-solo .px-sum b{background:none;padding:0;font-size:clamp(15px,2vw,21px);line-height:1.1}
+.rc-solo .px-sum small{margin:0;font-size:clamp(11px,1.4vw,14px);letter-spacing:.08em}
+@media(max-width:520px){.rc-solo .px-sum.on{max-width:62vw;grid-template-columns:1fr;gap:2px;padding:6px 8px}.rc-solo .px-sum i{display:none}}
+.rc-cuenta{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  white-space:nowrap;gap:8px;border:2px solid #ffdf94;color:#fff7d8;background:linear-gradient(100deg,#39214a,#14142e);
+  padding:6px 15px;border-radius:4px;font-size:clamp(14px,2vw,22px);font-weight:900;box-shadow:0 0 0 3px #160c23,0 4px 0 3px #0b081898}
+.rc-cuenta b{font-size:.72em;letter-spacing:.12em;color:#ffe0a6;text-transform:uppercase;margin-right:2px}
+.rc-cuenta span{min-width:7em;text-align:center;font-variant-numeric:tabular-nums}
+.rc-cuenta i{display:block;width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--hilo);background:#17112b}
+.rc-cuenta i.activo{background:var(--hilo);box-shadow:0 0 7px var(--hilo),inset 2px 2px 0 #fff9}`;
+  const unir = async (ctx, fichas, nombre, quieto) => {
+    const escena = document.createElement('div');
+    escena.className = 'rc-vinculo';
+    const bandas = fichas.map(({ h, kami, color }) => {
+      const panel = document.createElement('section');
+      panel.style.setProperty('--hilo', color);
+      panel.innerHTML = '<i></i><div><canvas width="72" height="72"></canvas><b></b></div>';
+      const arte = panel.querySelector('i'), b = panel.querySelector('b');
+      arte.style.backgroundImage = 'url("' + kami.img + '")';
+      b.textContent = h.n;
+      const grado = document.createElement('small');
+      grado.textContent = 'Grado ' + gradoDe(h);
+      b.append(grado);
+      const g = panel.querySelector('canvas').getContext('2d');
+      g.imageSmoothingEnabled = false;
+      const pasos = h.id === 'zumian' ? ['sonkyo', 'alza', 'shiko'] : ['wind', 'cast', 'strike'];
+      const poses = pasos.map(p => (h.spr[p] || h.spr.idle)[0].cv);
+      escena.append(panel);
+      return { panel, arte, g, poses, anterior: -1 };
+    });
+    const titulo = document.createElement('footer');
+    titulo.innerHTML = '<small>Kizuna</small><strong></strong>';
+    titulo.querySelector('strong').textContent = nombre;
+    escena.append(titulo); ctx.root.append(escena);
+    try {
+      await ctx.tween(quieto ? 1.05 : 1.45, t => {
+        escena.style.opacity = Math.min(1, t * 9, (1 - t) * 6);
+        bandas.forEach((b, i) => {
+          const f = quieto ? .5 : clamp((t - i * .065) * 1.22, 0, 1);
+          const pose = f < .19 ? 0 : f < .83 ? 1 : 2;
+          if (pose !== b.anterior) {
+            b.anterior = pose;
+            b.g.clearRect(0, 0, 72, 72); b.g.drawImage(b.poses[pose], 0, 0);
+          }
+          if (quieto) return;
+          const fase = ease(Math.min(1, f * 4.7));
+          b.panel.style.transform = 'translateX(' + (i % 2 ? -1 : 1) * (1 - fase) * 16 + '%)';
+          b.panel.style.opacity = fase;
+          b.arte.style.transform = 'scale(' + (1 + f * .06) + ')';
+        });
       });
+    } finally { escena.remove(); }
+  };
+
+  // La luz de cada guardián nace en su héroe, converge en el sello y
+  // llega a cada objetivo. Los personajes se dibujan delante de las estelas.
+  const descarga = async (ctx, fichas, rapido, quieto) => {
+    const enemigos = ctx.foes();
+    if (!enemigos.length) return;
+    const n = fichas.length, paso = rapido ? .19 : .33;
+    const carga = rapido ? .12 : .64, vuelo = rapido ? .17 : .39;
+    const tiempo = carga + paso * (n - 1) + vuelo + (rapido ? .55 : .88);
+    const marcador = document.createElement('div');
+    marcador.className = 'rc-cuenta';
+    marcador.innerHTML = '<b>Kizuna</b>';
+    const puntos = fichas.map(q => {
+      const gema = document.createElement('i');
+      gema.style.setProperty('--hilo', q.color);
+      marcador.append(gema);
+      return gema;
+    });
+    const total = document.createElement('span');
+    total.textContent = n === 2 ? 'Dos aliados' : 'Tres aliados';
+    marcador.append(total); ctx.hud.append(marcador);
+    let reloj = 0, acumulado = 0;
+    const borrar = fondo(ctx, g => {
+      const x = Math.round(ctx.W * .52), y = Math.max(40, Math.round(ctx.gy - 89));
+      const punto = (x, y, r, c) => {
+        g.fillStyle = c; g.fillRect(Math.round(x) - r, Math.round(y) - r, r * 2 + 1, r * 2 + 1);
+      };
+      const arco = (a, b, c, d, curva, t, color, grosor) => {
+        if (t <= 0 || t >= 1.36 || quieto) return;
+        const pasos = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) + Math.abs(curva) * 2));
+        for (let j = Math.max(0, Math.floor((t - .36) * pasos)); j <= Math.min(pasos, t * pasos); j++) {
+          const u = j / pasos, m = 1 - (t - u) / .36;
+          const px = a + (c - a) * u, py = b + (d - b) * u + curva * 4 * u * (1 - u);
+          g.globalAlpha = Math.max(0, m);
+          punto(px, py, Math.round(grosor * m), color);
+          if (m > .5) punto(px, py, m > .86 ? 1 : 0, '#fff8cb');
+        }
+      };
+      const salida = Math.min(1, (tiempo - reloj) / .35);
+      for (let i = 0; i < n; i++) {
+        const { h, color, grado } = fichas[i], u = (reloj - carga - paso * i) / vuelo;
+        const lado = i - (n - 1) / 2;
+        if (u < 0) arco(h.x - ctx.camX, h.y - 20, x, y, -25 + lado * 23, reloj / carga, color, 2);
+        if (u > 0 && u < 1.36) for (const f of enemigos) {
+          if (f.hp <= 0 && u < 1) continue;
+          arco(x, y, f.x - ctx.camX, f.y - 16, lado * 24 - 7, u * u, color, grado + 1);
+        }
+        g.globalAlpha = salida * Math.min(1, reloj / carga);
+        const base = Math.PI * 2 / n, ang = i * base + (quieto ? 0 : reloj * 2.4);
+        const r = (14 + grado * 2) * (quieto ? 1 : ease(Math.min(1, reloj / carga)));
+        for (let j = 0; j < 36; j++) {
+          const a = ang + base * j / 39;
+          punto(x + Math.cos(a) * r, y + Math.sin(a) * r, j < 4 ? 1 : 0, color);
+        }
+      }
+      g.globalAlpha = salida * Math.min(1, reloj / carga);
+      const k = quieto ? 6 : 5 + Math.round(3 * Math.sin(reloj * 13));
+      for (let j = -k; j <= k; j++) {
+        const r = Math.floor((k - Math.abs(j)) ** 2 / k);
+        g.fillStyle = '#fff2a2'; g.fillRect(x - r, y + j, r * 2 + 1, 1);
+      }
+      punto(x, y, 2, '#fffef3');
+    });
+    try {
+      await ctx.tween(tiempo, f => {
+        reloj = f * tiempo;
+        // El cruce de un umbral se procesa una vez, incluso si se pierde
+        // un cuadro o se reanuda la partida tras una pausa.
+        fichas.forEach((q, i) => {
+          const t = reloj - carga - i * paso;
+          if (t >= 0 && !q.sale && enemigos.some(e => e.hp > 0)) {
+            q.sale = true; q.h.anim = q.h.id === 'zumian' ? 'oshi' : 'strike';
+            ctx.sfx.noise(.19, .055, 600 + i * 170);
+          }
+          if (t < vuelo || q.llega) return;
+          q.llega = true;
+          const ultimo = i === n - 1;
+          puntos[i].classList.add('activo');
+          const vivos = enemigos.filter(e => e.hp > 0);
+          if (ultimo && !quieto && vivos.length) ctx.enfocar?.({ x: ctx.centerOf(vivos), y: ctx.gy });
+          for (const e of vivos) {
+            const antes = e.hp;
+            const valor = ctx.hit(q.h, e, window.KRPGB?.aporteKizuna?.(q.h.lv) || .8,
+              { kizuna: true, cat: window.KRPGB?.catOf(q.kami.fx), elemento: q.el, big: ultimo });
+            if (!valor) continue;
+            acumulado += antes - e.hp;
+            ctx.impact(e.x, e.y - 16, q.color, ultimo);
+            if (!quieto) ctx.elBurst(e.x, e.y - 18, q.el, ultimo ? 18 : 8, ultimo ? 3 : 2);
+            if (ultimo && !quieto) shock(ctx, e.x, e.y, q.color, 30, .42);
+          }
+          total.textContent = acumulado + ' de daño';
+          q.h.anim = 'follow';
+        });
+      });
+    } finally { borrar(); marcador.remove(); }
+  };
+  const comboEpic = async (ctx, trio) => {
+    const fichas = [];
+    for (const h of trio) {
+      const kami = kamiOf(h.id);
+      if (!kami || h.hp <= 0) continue;
+      const el = ELX[KAMI[kami.fx]?.[2]] || (kami.fx === 'giantboar' ? 'fire' : kami.fx === 'skysword' ? 'steel' : 'light');
+      fichas.push({ h, kami, el, color: estilo(kami.fx)[1], grado: rangoVisual(h) });
     }
-    ctx.call(n === 3 ? '¡Los tres kami juntos!' : '¡Kami unidos!', 'big'); await sleep(1100); ctx.flash('#fff6d0'); await ctx.tween(.4, t => ks.forEach(k => { k.a = 1 - t; })); ks.forEach(k => k.rm()); await ctx.tween(.3, t => { hole.a = 1 - t; }); hole.rm(); };
-  const comboEpic = async (ctx, trio) => { const hs = trio.filter(h => kamiOf(h.id)); const key = trio.map(h => h.id).sort().join('+'); const cv = COMBO_VID[key]; ctx.darkTo(.75, .3);
-    if (!sinCine()) {
-      await invocar(ctx, hs, hs.map(h => kamiOf(h.id).fx));
-      let shown = false; if (cv && vidOn()) { await ctx.darkTo(1, .3); shown = await playVideo(ctx, { vid: V + 'combo-' + key.replace(/\+/g, '-'), kan: cv[0] }, { n: trio.map(h => h.n).join(' · ') }, { n: cv[1] }); ctx.darkTo(.75, .2); }
-      if (!shown) await cutIn(ctx, hs.map(h => { const f = kamiOf(h.id).fx; return { img: kamiOf(h.id).img, vid: V + (VIDOF[f] || f), n: h.n }; }), cv ? cv[0] : '三神降臨', cv ? cv[1] : 'Descenso de los Tres Kami', '', 2800);
-      await together(ctx, hs);
+    if (fichas.length < 2) return;
+    const key = fichas.map(q => q.h.id).sort().join('+');
+    const nombre = COMBO_VID[key]?.[1] || (fichas.length === 2 ? 'Pacto de los dos kami' : 'Descenso de los tres kami');
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rapido = sinCine();
+    ctx.hud.classList.add('rc-unidos');
+    try {
+      if (!rapido) {
+        for (const q of fichas) img(q.kami.img);
+        ctx.darkTo(.55, .32);
+        await invocar(ctx, fichas.map(q => q.h), fichas.map(q => q.kami.fx));
+        await unir(ctx, fichas, nombre, quieto);
+      }
+      await descarga(ctx, fichas, rapido, quieto);
+    } finally {
+      ctx.hud.classList.remove('rc-unidos');
+      for (const q of fichas) q.h.anim = 'idle';
+      if (!rapido) await ctx.darkTo(0, .26);
     }
-    const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
-    for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) {
-      if (!ctx.foes().length) break;
-      const f = kamiOf(h.id).fx, pw = { p: .75, n: '', area: 'all' };
-      const relevo = resonancia(ctx, estilo(f)[1], hs, h);
-      if (KAMI[f]) await kamiGame(relevo, h, pw, f, { q: 1 });
-      else await GAME[f](relevo, h, pw, { q: 1 });
-      ctx.darkTo(.6, .15);
-    }
-    trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
+  };
   E.COMBO = new Proxy({}, { get: (o, k) => o[k] || (typeof k === 'string' && k.split('+').filter(kamiOf).length >= 2 ? comboEpic : undefined) });
 
   // ------------------------------------------------------------------ jefes: video propio la primera vez y ataque especial propio con su forma colosal

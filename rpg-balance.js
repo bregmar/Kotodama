@@ -35,6 +35,16 @@
   };
   const stats = (base, clase, L) => { const g = GROW[clase] || GROW.espada, o = {}; for (const k of ['hp', 'atk', 'def', 'mag', 'spd']) o[k] = Math.round((base[k] || base.atk) * (1 + g[k] * (L - 1))); return o; };
   const POW_LV = [1, 2, 5, 10, 16, 24];
+  // El ataque de clase ya crece cada nivel. La maestría añade dos hitos
+  // pequeños, también al aporte individual de Kizuna, nunca al total otra vez.
+  const GRADOS = [
+    { grado: 'I', extra: 0, siguiente: 16 },
+    { grado: 'II', extra: 6, siguiente: 32 },
+    { grado: 'III', extra: 12, siguiente: 0 }
+  ];
+  const maestria = lv => GRADOS[lv >= 32 ? 2 : lv >= 16 ? 1 : 0];
+  const potencia = lv => 1 + maestria(lv).extra / 100;
+  const aporteKizuna = lv => .8 * potencia(lv);
   // tipo de daño de cada efecto
   const CATS = { corte: ['刃', 'Corte'], golpe: ['拳', 'Golpe'], dist: ['矢', 'Distancia'], magia: ['術', 'Magia'], palabra: ['言', 'Palabra'] };
   const CAT_ORDER = ['corte', 'golpe', 'dist', 'magia', 'palabra'];
@@ -54,5 +64,5 @@
   const ZONE_CH = { llanura: 0, hoshimura: 0, bosque: 1, rio: 2, bambu: 3, inari: 4, gion: 4, kurama: 5, asakusa: 6, zojoji: 7, ryugu: 8, aokigahara: 9, fuji: 11 };
   const ZONE_LV = (place) => (place in ZONE_CH ? FOE_LV(ZONE_CH[place]) : null);
   const BOSS_XP = 5; // un jefe da tanta experiencia como 5 malos de su nivel
-  window.KRPGB = { need, xpFoe, xpMult, lvOf, GROW, stats, POW_LV, CATS, CAT_ORDER, catOf, SEAL, FOE_LV, ZONE_CH, ZONE_LV, BOSS_XP };
+  window.KRPGB = { need, xpFoe, xpMult, lvOf, GROW, stats, POW_LV, maestria, potencia, aporteKizuna, CATS, CAT_ORDER, catOf, SEAL, FOE_LV, ZONE_CH, ZONE_LV, BOSS_XP };
 })();

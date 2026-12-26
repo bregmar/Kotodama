@@ -19,6 +19,52 @@
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const ease = (k) => 1 - Math.pow(1 - k, 3);
 
+  // Turnarse al hablar da espacio a los compañeros, sin escribir en la partida
+  // ni consumir azar de la pelea. Un se expresa con el cuerpo, como en el templo.
+  let turnoVoz = 0;
+  const voces = {
+    kaito: ['Una sombra. Un solo corte.', '¡Juntos! Que no nos separen.', 'Respira. Espera el hueco.'],
+    zumian: ['¡A ver si me mueves de aquí!', '¡Detrás de mí! Yo aguanto.', 'Los pies firmes. Como en casa.'],
+    ino: ['¡Esa sombra es mía!', '¡Yo abro paso!', '¡Apuesto a que llego primero!'],
+    tengu: ['El viento te delata.', '¡Las hojas! Nos rodean.', 'Ni una pluma contra el viento.'],
+    kappa: ['Ni una gota voy a perder.', 'Traigo agua para todos.', 'Cuenco lleno. Pulso firme.'],
+    kitsune: ['¿Ya has contado mis colas?', '¿Cuántos son? Yo veo el doble.', 'Hoy le toca mentir al fuego.'],
+    geisha: ['Te cedo el primer paso.', '¡Al ritmo de mi abanico!', 'Una vuelta. Y otra.'],
+    neko: ['Te oí antes de verte.', 'Yo cubro la retaguardia.', '¡Las garras fuera!'],
+    raijin: ['Escucha bien el primer golpe.', '¡A tres golpes de tambor!', '¿Quién pidió tormenta?'],
+    ryu: ['Hasta aquí llega la marea.', '¡Juntos contra la corriente!', 'El mar también lucha aquí.'],
+    kodama: ['Esa raíz acaba de temblar.', '¡Cuidado con las raíces!', 'Oigo pasos bajo tierra.'],
+    komaa: ['¡Prueba a cruzar la puerta!', '¡Que nadie cruce el umbral!', 'Hoy guardo este camino.'],
+    komaun: ['Un baja la cabeza y espera.', 'Un se planta frente al grupo.', 'Un clava las garras en la tierra.'],
+    fenix: ['Aún queda una brasa.', '¡Mis alas nos cubren a todos!', 'Un destello antes del alba.']
+  };
+  const avisos = {
+    brote: '¡El brote se mueve solo!', lodo: '¡Ese barro acaba de pestañear!',
+    chispa: '¡Algo zumba ahí delante!', roca: 'Esa piedra acaba de respirar.',
+    hongo: '¡Cuidado con las esporas!', jagu: 'Dos ojos en la hierba…'
+  };
+  const gritos = {
+    kaito: ['¡Aquí!', '¡Sin dudar!'], zumian: ['¡Fuera del círculo!', '¡Con todo!'],
+    ino: ['¡Paso!', '¡De frente!'], tengu: ['¡Al viento!', '¡Más alto!'],
+    kappa: ['¡Al agua!', '¡Allá va!'], kitsune: ['¡Mira bien!', '¿Me ves?'],
+    geisha: ['¡A compás!', '¡Media vuelta!'], neko: ['¡Por detrás!', '¡Sin ruido!'],
+    raijin: ['¡Que truene!', '¡Un redoble!'], ryu: ['¡Sube, marea!', '¡Ruge, mar!'],
+    kodama: ['¡Que broten!', '¡Raíces, venid!'], komaa: ['¡Alto ahí!', '¡Por el templo!'],
+    komaun: ['', ''], fenix: ['¡Arde!', '¡Vuela!']
+  };
+  const replica = (a, pw, aliados) => {
+    if (a.id === 'komaun') return '';
+    if (pw.k === 'heal') {
+      if (pw.fx === 'revive' && aliados.some(u => !u.hp)) return '¡Vuelve!';
+      return aliados.some(u => u.hp && u.hp < u.max / 3) ? '¡Resiste!' : '¡Toma aliento!';
+    }
+    if (pw.k === 'buff') return pw.fx === 'stomp' ? '¡Ven por mí!' : pw.area === 'all' ? '¡Juntos!' : '¡En guardia!';
+    if (pw.fx === 'cross') return '¡Uno, dos!';
+    if (pw.fx === 'iai') return '¡En un suspiro!';
+    a.grito = a.grito ? 0 : 1;
+    return gritos[a.id]?.[1 - a.grito] || '';
+  };
+
   // ------------------------------------------------------------------ iconos de poderes (pixel art 18x18)
   const ICON = {};
   const icon = (fx, col) => { const key = fx + col; if (ICON[key]) return ICON[key]; const p = new Px(20, 20); const R = ramp(col), S = ramp('#dfe6f2'), Gd = ramp('#f0c04a'), Wd = ramp('#8a5a32'), Sk = ramp('#f3c49c');
@@ -157,7 +203,8 @@
     // Solo datos de juego. Las posiciones, retratos y efectos se reconstruyen para
     // el tamaño actual. El índice distingue enemigos con el mismo identificador.
     const SEV = opts.story?.events || [];
-    SEV.forEach(ev => { delete ev._shown; });
+    SEV.forEach(ev => { delete ev._shown; delete ev._fallo; });
+    const jefeHistoria = SEV.some(ev => ev.at > 0) && U.find(u => u.boss);
     const encuentro = JSON.stringify([opts.from, opts.place, opts.ch, opts.fase, opts.phase, opts.lv || 0,
       !!opts.boss, !!opts.show, TEAM, FOES, SEV.map(e => [e.round,e.join])]);
     const campos = ['lv','max','hp','atk','def','spd','ki','grieta','stun','guard','shield','immune','turns','siguiente'];
@@ -197,7 +244,8 @@
           (!p.ronda && p.orden.length) || new Set(p.orden).size !== p.orden.length ||
           !entero(p.kizuna,100) || typeof p.comboUsado !== 'boolean' ||
           !Array.isArray(p.vistos) || p.vistos.length !== SEV.length ||
-          !p.vistos.every((v,i) => typeof v === 'boolean' && (!v || (SEV[i].round > 0 && SEV[i].round <= p.ronda))) ||
+          !p.vistos.every((v,i) => typeof v === 'boolean' && (!v || (SEV[i].round > 0 && SEV[i].round <= p.ronda) ||
+            (jefeHistoria && SEV[i].at > 0 && p.ronda > 0))) ||
           !Array.isArray(p.unidades) || p.unidades.length > 8) return null;
       const extra = [];
       for (const ev of SEV.filter((_,k) => p.vistos[k]).sort((a,b) => a.round-b.round)) {
@@ -226,6 +274,15 @@
       return { ronda:p.ronda, indice:p.indice, orden:p.orden.map(i => U[i]), kizuna:p.kizuna, comboUsado:p.comboUsado };
     };
     const retomada = retomarPunto(opts.retomar);
+    // Las dos peleas dobles de la ladera liberan los recuerdos de Ren. Usar
+    // el mismo sello dorado que al descubrir el nombre por las cinco familias.
+    const ren = opts.story?.recuerdos && jefeHistoria;
+    if (ren) {
+      ren.named = true;
+      ren.kage = false;
+      ren.n = B?.SEAL?.[ren.id]?.nombre || ren.n;
+      if (!retomada) for (const u of U) if (!u.side) u.ki = KCOST;
+    }
     // Separar las siluetas sin cambiar el orden táctico (row/col) ni los
     // destinatarios del ataque. Sólo se calcula al entrar, rotar o reclutar.
     const esGrande = u => u.side && META(u).w > FW;
@@ -387,7 +444,7 @@
       sello: ['Los sellos', 'Cada sombra tiene un sello de 5 pétalos: 刃 corte, 拳 golpe, 矢 distancia, 術 magia y 言 palabra. Al usar un tipo de ataque, su pétalo se descubre: rojo si es su debilidad (×1.5), azul si lo resiste.'],
       debil: ['¡Debilidad!', 'Cada golpe a su debilidad agrieta el sello. Con 3 grietas la sombra queda aturdida y pierde su turno.'],
       ki: ['Ki lleno', 'La barra dorada bajo tu retrato es el Ki. Se llena despacio con cada acción y más con los golpes y bloqueos perfectos. Lleno, el botón dorado lanza tu definitivo.'],
-      combo: ['Combo Kizuna', 'Los perfectos de todo el equipo llenan 絆 Kizuna (arriba). Lleno, aparece el botón Combo: los tres atacan juntos.'],
+      combo: ['Combo Kizuna', 'Los perfectos de todo el equipo llenan 絆 Kizuna (arriba). Lleno, aparece el botón Combo: atacan juntos los aliados en pie.'],
       nombre: ['Nombre verdadero', 'Descubriste los 5 pétalos: la sombra recupera su nombre, pierde su resistencia y recibe más daño.'] };
     const tip = (k) => { if (auto || SAVE.tut[k] || !TIPS[k] || opts.noTips) return Promise.resolve(); SAVE.tut[k] = 1; store(); return new Promise(res => { const [t, d] = TIPS[k]; const e = document.createElement('div'); e.className = 'px-tip'; e.innerHTML = `<div><small>Cómo se juega</small><b>${t}</b><p>${d}</p><button>Entendido <em>A</em></button></div>`; hud.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); SX.sel();
       const fin = () => { if (!tipOn) return; tipOn = null; e.classList.remove('on'); SX.ok(); setTimeout(() => e.remove(), 250); res(); }; setTimeout(() => { tipOn = fin; }, 500); e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); tipOn = tipOn || fin; fin(); }; }); };
@@ -1177,6 +1234,17 @@
         g.fillRect(x + d * (r - 2) - 1, y + 2, 3, 1);
         g.fillRect(x + d * Math.round(r * .47 + pulso * 1.6) - 2, y + 4, 5, 1);
       }
+      // Una incrustación por técnica de nivel aprendida. Los enemigos
+      // conservan el aro rosa para distinguirlos incluso en una pantalla pequeña.
+      if (u.side) return;
+      const gemas = u.gemas ??= (B?.POW_LV || []).filter(lv => lv > 1 && lv <= u.lv).length;
+      for (let j = 0; j < gemas; j++) {
+        const px = x + (j * 2 - gemas + 1) * 3;
+        const py = y + 6 - Math.round((px - x) ** 2 / (r * r) * 2);
+        g.fillStyle = '#29142d'; g.fillRect(px - 2, py - 1, 5, 3);
+        g.fillStyle = '#ffdf87'; g.fillRect(px - 1, py - 1, 3, 3);
+        g.fillStyle = KIC(u); g.fillRect(px, py, 1, 1);
+      }
     };
     FX2.sanar = (e, k) => {
       const fx = e.fx, ave = fx === 'revive' || fx === 'ash', bosque = fx === 'moss' || fx === 'sap';
@@ -1370,6 +1438,7 @@
       g.restore();
     };
     // El primer RAF puede venir fechado antes de la preparación de los sprites.
+    let podio = null;
     const draw = (now) => { let dt = clamp((now - last) / 1000, 0, .05); last = now; if (hold > 0) { hold -= dt; dt *= .06; } T += dt; pollPad();
       const fase = acento ? Math.max(0, (now - acento.inicio) / acento.ms) : 1;
       if (fase >= 1) acento = null;
@@ -1393,6 +1462,11 @@
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
       const LAY = BG.L; for (let i = 0; i < LAY.length - 1; i++) { const l = LAY[i]; g.drawImage(l.c, Math.round(-BG.PAD - camX * l.f + sx * l.f), Math.round(sy * l.f)); }
       if (BG.rays !== null) { g.save(); g.globalCompositeOperation = 'lighter'; const sxp = BG.sunX - BG.PAD - camX * .1; for (let i = 0; i < 5; i++) { const a = -.2 + i * .28 + Math.sin(T * .3 + i) * .04; const al = .035 + Math.sin(T * .7 + i * 2) * .015; g.fillStyle = `rgba(${BG.rays || '255,190,120'},${al})`; g.beginPath(); g.moveTo(sxp, BG.sunY); g.lineTo(sxp + Math.cos(a) * H * 2, BG.sunY + Math.sin(a + .9) * H * 2); g.lineTo(sxp + Math.cos(a + .07) * H * 2, BG.sunY + Math.sin(a + .97) * H * 2); g.fill(); } g.restore(); }
+      if (podio) {
+        podio(now);
+        if (!closed) requestAnimationFrame(draw);
+        return;
+      }
       // oscurecer para las cinemáticas
       if (dark > 0) { g.fillStyle = `rgba(12,6,30,${dark})`; g.fillRect(0, 0, W, H); }
       if (beam) { g.save(); g.globalCompositeOperation = 'lighter'; const bx = Math.round(beam.x - camX); for (let i = 0; i < beam.w; i++) { const a = beam.a * (1 - Math.abs(i - beam.w / 2) / (beam.w / 2)); g.fillStyle = `rgba(255,236,170,${a})`; g.fillRect(bx - beam.w / 2 + i, 0, 1, beam.y); } g.restore(); }
@@ -1550,6 +1624,11 @@
         return;
       }
       if (consultar && e.key.toLowerCase() === 'i') { e.preventDefault(); if (!e.repeat) consultar(); return; }
+      if (resGo && flechas[e.key]) {
+        e.preventDefault();
+        hud.querySelector('.px-premios').scrollTop += flechas[e.key][1] * 120;
+        return;
+      }
       if (navegar && flechas[e.key]) {
         e.preventDefault();
         if (!e.repeat) navegar(...flechas[e.key]);
@@ -1592,6 +1671,7 @@
           else if (!antes.dir && dy) fichas.scrollTop += dy * 110;
           continue;
         }
+        if (resGo && !antes.dir && dy) hud.querySelector('.px-premios').scrollTop += dy * 120;
         if (consultar && (pulso & 192)) { consultar(); continue; }
         if (navegar && !antes.dir && (dx || dy)) navegar(dx, dx ? 0 : dy);
         const nuevo = pulso & 63;
@@ -1661,23 +1741,24 @@
     // La estimación de la ficha usa la misma defensa y los mismos efectos activos.
     // Nunca llama a hit ni consulta los sellos que aún no se conocen.
     const factor = (a, t, p, opt, maximo) => {
+      if (maximo) p *= B?.potencia?.(a.lv) || 1;
       const bf = (u, k) => u.buf?.[k]?.m ?? 1;
       return p * bf(a, 'atk') / bf(t, 'def') * (opt.tm ? 1.5 : 1) * (opt.bl ? .3 : 1)
-        * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (maximo ? ULTX : 1);
+        * (a === ren ? .75 : 1) * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (maximo ? ULTX : 1);
     };
     const dano = (a, t, m, azar) => Math.max(1, Math.round(m * a.atk * a.atk / (a.atk + t.def) * azar));
-    const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } let m = factor(a, t, p, opt, a.ultOn && !a.side);
+    const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } let m = factor(a, t, p, opt, a.ultOn && !a.side && !opt.kizuna);
       // sellos: tipo de daño del héroe contra los pétalos de la sombra
       let seal = 0; const cat = opt.cat || curCat; if (!a.side && t.side && cat && B) { const S = B.SEAL[t.id] || { w: [], s: [] }; const seen = SAVE.seen[t.id] || (SAVE.seen[t.id] = []); const nuevo = !seen.includes(cat); if (nuevo) { seen.push(cat); store(); }
         if (S.w.includes(cat)) { seal = 1; m *= 1.5; t.grieta++; } else if (S.s.includes(cat) && !t.named) { seal = -1; m *= .5; } if (t.named) m *= 1.2;
         if (nuevo) { t.petal = { cat, t: 0 }; tipLater('sello'); } if (!t.named && seen.length >= 5) setTimeout(() => nameFoe(t), 500); }
       const crit = opt.tm || opt.big || seal > 0 || Math.random() < .06; const d = dano(a, t, m, rnd(.9, 1.1));
       if (seal > 0) tipLater('debil'); if (seal > 0) { call(t.grieta >= 3 ? '¡Sello roto! Aturdido' : '¡Débil!', 'ok atk'); if (t.grieta >= 3) { t.stun = 1; t.grieta = 0; } } else if (seal < 0) call('Duro', 'miss');
-      if (opt.big || opt.tm) enfocar(t);
+      if (!opt.kizuna && (opt.big || opt.tm)) enfocar(t);
       if (opt.bl) bloquear(t, a);
       t.hp = Math.max(0, t.hp - d); t.flash = .22; t.anim = 'hurt'; shake = Math.max(shake, crit ? .9 : .5); if (crit && !opt.big) hold = .07; else if (!opt.big) hold = Math.max(hold, .035); if (!opt.bl && !opt.elemento) impact(t.x, t.y - 18, a.side ? '#c080ff' : '#ffe9a0', crit); t.sv = (t.sv || 0) + (crit ? 4 : 2.5); SX.hit(crit); sparks(t.x, t.y - 16, opt.bl ? '#7eeaff' : STAR_C[opt.elemento] || (a.side ? '#c080ff' : '#ffd27a'), crit ? 20 : 12, crit ? 2.6 : 2);
       num(t, d, opt.bl ? '#74edff' : t.side ? '#ffd27a' : '#ff7a8a', crit); const dir = t.side ? 1 : -1; tween(.3, (k) => { t.dx = dir * Math.sin(k * Math.PI) * 5; }).then(() => { t.dx = 0; if (t.hp > 0) t.anim = 'idle'; });
-      if (!a.side && !a.ultOn && !a.kiDone) { a.kiDone = 1; a.ki = Math.min(KCOST, a.ki + (opt.tm ? KI.perf : KI.act)); } else if (a.side && !t.side) t.ki = Math.min(KCOST, t.ki + (opt.bl ? KI.block : KI.hurt)); upd();
+      if (!a.side && !opt.kizuna && !a.ultOn && !a.kiDone) { a.kiDone = 1; a.ki = Math.min(KCOST, a.ki + (opt.tm ? KI.perf : KI.act)); } else if (a.side && !t.side) t.ki = Math.min(KCOST, t.ki + (opt.bl ? KI.block : KI.hurt)); upd();
       if (t.hp <= 0) setTimeout(() => { t.anim = 'ko'; SX.ko(); sparks(t.x, t.y - 10, t.side ? '#a070ff' : '#ffffff', 24, 1.6); }, 200); return d; };
     // apoyo para cinemáticas externas: curar, revivir, proteger, subir atributos y efectos de varios turnos
     const healU = (u, f) => { if (!u || u.hp <= 0) return 0; const h = Math.max(1, Math.round(u.max * f)); const v = Math.min(u.max - u.hp, h); u.hp += v; num(u, '+' + v, '#7dffa0'); sparks(u.x, u.y - 16, '#9effc8', 14, 1.6); SX.ok(); upd(); return v; };
@@ -1712,52 +1793,174 @@
       const poder = normal || poderes.find(([clave, p]) => p.k === 'summon' && !ownDef(id, clave));
       return poder && poder[1];
     };
-    const pistaPoder = (row, id, lv) => {
-      const poder = proxima(id, lv);
-      if (!poder) return;
-      const banda = document.createElement('div'), dibujo = document.createElement('canvas');
-      const imagen = icon(poder.fx, poder.ult ? '#f0c04a' : CLS(id).col);
-      dibujo.width = imagen.width; dibujo.height = imagen.height;
-      dibujo.getContext('2d').drawImage(imagen, 0, 0);
-      const nombre = document.createElement('span'), meta = document.createElement('small');
-      nombre.textContent = poder.n;
-      meta.textContent = poder.lv ? 'Al llegar al nivel ' + poder.lv : poder.def;
-      nombre.appendChild(meta);
-      banda.className = 'px-aprendizaje';
-      banda.append(dibujo, nombre);
-      row.querySelector('p').after(banda);
+    // Una figura por héroe. El lienzo tiene margen para las armas en alto y
+    // mantiene las proporciones de los cuadros del combate al celebrar.
+    const celebrar = (fila, ms, fase) => {
+      const { pincel: c, h, sube, indice } = fila;
+      const t = movimiento ? Math.max(0, ms) / 1000 : 0;
+      const salto = movimiento && sube ? Math.sin(Math.PI * clamp((ms - 360) / 380, 0, 1)) : 0;
+      const pico = Math.round(7 * salto);
+      c.clearRect(0, 0, 88, 88);
+      const ovalo = (y, rx, ry, color) => {
+        c.fillStyle = color;
+        for (let j = -ry; j <= ry; j++) {
+          const w = Math.round(rx * Math.sqrt(1 - (j / (ry + .5)) ** 2));
+          c.fillRect(44 - w, y + j, w * 2, 1);
+        }
+      };
+      ovalo(80, 32, 6, '#100c20');
+      ovalo(79, 31, 6, '#513055');
+      ovalo(77, 32, 6, sube ? '#fbb360' : '#69c7c8');
+      ovalo(76, 32, 6, sube ? '#fff2ac' : '#bdf4e6');
+      ovalo(76, 29, 5, sube ? '#873947' : '#245369');
+      ovalo(76, 18 - pico, 3, '#180f2c');
+      const pasos = fase < .6 ? h.spr.idle : h.spr.win || h.spr.idle;
+      const fr = pasos[Math.floor(t * 3 + indice) % pasos.length].cv;
+      c.drawImage(fr, 44 - GX, 76 - GY - pico);
+      if (!sube || fase < .6) return;
+      for (let j = 0; j < 12; j++) {
+        const a = j * 2.4 + indice;
+        const x = 44 + Math.round(Math.sin(a) * 37);
+        const y = 73 - Math.floor((j * 29 + t * 18) % 66);
+        const d = 1 + Math.round(Math.sin(a + t * 4));
+        c.fillStyle = j % 2 ? '#ffe491' : '#fffbe2';
+        c.fillRect(x - d, y, d * 2 + 1, 1); c.fillRect(x, y - d, 1, d * 2 + 1);
+      }
     };
-    const results = () => new Promise(async (done) => {
-      if (closed) return done();
+    // El texto describe el efecto que realmente aplica act. Algunos nombres
+    // tradicionales, como Shiko, no explican por sí solos qué hará el luchador.
+    const efectoAprendido = pw => {
+      if (pw.k === 'buff') return pw.fx === 'stomp'
+        ? 'Atrae golpes y recibe un 40 % menos de daño.'
+        : 'Reduce un 30 % el daño a todo el grupo.';
+      if (pw.k === 'heal') return pw.fx === 'revive' ? 'Revive a un aliado o cura al más herido.'
+        : pw.area === 'all' ? 'Cura a todo el equipo.' : 'Cura al aliado más herido.';
+      if (pw.fx === 'iai') return 'Desenvaina y corta a un rival.';
+      if (pw.fx === 'cross') return 'Da dos cortes al mismo rival.';
+      return pw.desc;
+    };
+    const fichaPremio = (r, indice) => {
+      const { h, o0, o1, s0, s1, nuevos } = r;
+      const sube = o1.lv > o0.lv, sig = proxima(h.id, o1.lv);
+      const el = document.createElement('article');
+      el.className = 'px-rr';
+      el.dataset.r = indice;
+      el.style.setProperty('--clase', CLS(h.id).col);
+      const atributos = [['hp', 'Vida'], ['atk', 'Ataque'], ['def', 'Defensa'], ['spd', 'Velocidad']];
+      const cambios = atributos.map(([k, n]) => {
+        const d = s1[k] - s0[k];
+        return `<div><small>${n}</small><b>${s1[k]}</b>${d ? `<em>+${d}</em>` : ''}</div>`;
+      }).join('');
+      const faltan = o1.lv === 50 ? 'Nivel máximo' : `${o1.need - o1.rest} EXP para el nivel ${o1.lv + 1}`;
+      const aprende = nuevos.map(p => `<div class="px-nueva"><canvas width="20" height="20"></canvas><div><small>Nuevo poder</small><b>${p.n}</b><span>${efectoAprendido(p)}</span></div></div>`).join('');
+      const grado = B.maestria?.(o1.lv);
+      const mejora = grado && grado.extra > B.maestria(o0.lv).extra
+        ? `<div class="px-nueva px-grado"><div><small>Grado ${grado.grado} · +${grado.extra} %</small><b>Definitivos y Kizuna</b></div></div>` : '';
+      if (mejora) el.classList.add('px-con-grado');
+      const siguiente = sig ? `<div class="px-proximo"><canvas width="20" height="20"></canvas><div><small>${sig.lv ? 'Próximo · Nivel ' + sig.lv : sig.def}</small><b>${sig.n}</b></div></div>` : '';
+      el.innerHTML = `<canvas class="px-podio" width="88" height="88"></canvas>
+        <div class="px-ficha">
+          <header><b>${h.n}</b><strong><span>Nv. </span><span class="lv">${o0.lv}</span></strong></header>
+          <div class="px-reparto"><b>${o0.lv === 50 ? 'Nivel máximo' : '+' + r.gain + ' EXP'}</b><span>${o0.lv === 50 ? '' : faltan}</span></div>
+          <span class="px-xpb"><i></i></span>
+          <div class="px-atributos">${cambios}</div>
+          ${aprende}${mejora}${siguiente}
+        </div>`;
+      el.querySelectorAll('.px-ficha canvas').forEach((cv, i) => {
+        const pw = nuevos[i] || sig;
+        cv.getContext('2d').drawImage(icon(pw.fx, pw.ult ? '#ffe187' : CLS(h.id).col), 0, 0);
+      });
+      const pincel = el.querySelector('.px-podio').getContext('2d');
+      pincel.imageSmoothingEnabled = false;
+      return { ...r, el, indice, sube, pincel, barra: el.querySelector('.px-xpb i'), lv: el.querySelector('.lv') };
+    };
+    const mostrarPremios = rows => new Promise(done => {
+      const e = document.createElement('section'), filas = rows.map(fichaPremio);
+      const cuantos = filas.filter(r => r.sube).length;
+      e.className = 'px-res';
+      e.setAttribute('aria-label', 'Resultados del combate');
+      const titulo = cuantos === 1 ? filas.find(r => r.sube).h.n + ' sube de nivel'
+        : cuantos ? (cuantos === filas.length ? '¡Todo el equipo sube de nivel!' : cuantos + ' héroes suben de nivel') : 'Experiencia del equipo';
+      e.innerHTML = `<div class="px-trofeo"><h3>¡Victoria!</h3><b>${titulo}</b></div>
+        <div class="px-premios"></div><button type="button"><span>Ver todo</span><em>A</em></button>`;
+      const premios = e.querySelector('.px-premios'), boton = e.querySelector('button');
+      premios.append(...filas.map(r => r.el));
+      hud.appendChild(e);
+      hud.classList.add('px-fin');
+      const inicio = performance.now();
+      let completo = false, cerrado = false, ultimo = -1;
+      const avanzar = () => {
+        if (cerrado || K.rpgPausa?.pausada) return;
+        if (!completo) { pintar(performance.now(), true); return; }
+        cerrado = true;
+        resGo = null;
+        e.remove(); hud.classList.remove('px-fin');
+        done();
+      };
+      const pintar = (now, saltar = false) => {
+        if (cerrado || closed) return;
+        const t = now - inicio;
+        // Tras repartir, las figuras siguen celebrando a 12 fps con el reloj de pausa.
+        if (completo && (!movimiento || Math.floor(t / 83) === ultimo)) return;
+        ultimo = Math.floor(t / 83);
+        let listo = true;
+        for (const r of filas) {
+          const ms = t - 155 * r.indice, f = completo || saltar || !movimiento ? 1 : clamp(ms / 820, 0, 1);
+          if (!completo) {
+            const antes = porcentaje(r.o0), despues = porcentaje(r.o1);
+            // Si se cruzan varios niveles mostramos el primero y el último.
+            const pct = !r.sube ? antes + (despues - antes) * ease(f)
+              : f < .6 ? antes + (100 - antes) * ease(f / .6) : despues * ease((f - .6) / .4);
+            r.barra.style.width = pct + '%';
+            if (!r.visible && f >= .6) {
+              r.visible = true;
+              r.el.classList.add('px-listo');
+              if (r.sube) {
+                r.lv.textContent = r.o0.lv + ' → ' + r.o1.lv;
+                r.el.classList.add('up');
+                if (!saltar && movimiento) SX.ok();
+              }
+            }
+            if (f < 1) listo = false;
+          }
+          celebrar(r, ms, f);
+        }
+        if (listo && !completo) {
+          completo = true;
+          boton.querySelector('span').textContent = 'Seguir';
+          if (auto) setTimeout(avanzar, 3200);
+        }
+      };
+      boton.onclick = ev => { ev.stopPropagation(); avanzar(); };
+      setTimeout(() => { if (!cerrado) resGo = avanzar; }, 250);
+      pintar(inicio);
+      podio = pintar;
+    });
+    const results = async () => {
+      if (closed) return;
       punto = null;
       if (opts.story?.ganada) opts.story.ganada();
       else opts.alGanar?.();
       try { K.rpgM?.onWin?.(U.filter(u => u.side).map(u => u.id)); } catch (e) { }
-      if (!B) return done();
+      if (!B) return;
       const foes = U.filter(u => u.side); const rows = [];
-      for (const h of heroes) { const L0 = B.lvOf(SAVE.xp[h.id]).lv; let gain = 0; for (const f of foes) gain += B.xpFoe(f.lv) * B.xpMult(L0, f.lv) * (f.boss ? (B.BOSS_XP || 5) : 1); gain = Math.round(gain * (h.hp > 0 ? 1 : .5)); const x0 = SAVE.xp[h.id]; SAVE.xp[h.id] += gain; const o0 = B.lvOf(x0), o1 = B.lvOf(SAVE.xp[h.id]);
-        const cl = KRPGX.HEROES[h.id].clase, s0 = B.stats(STAT[h.id], cl, o0.lv), s1 = B.stats(STAT[h.id], cl, o1.lv); const nuevos = Object.values(KRPGX.HEROES[h.id].pw).filter(p => p.lv && p.lv > o0.lv && p.lv <= o1.lv).map(p => p.n);
-        rows.push({ h, gain, o0, o1, s0, s1, nuevos }); } if (!opts.show) { SAVE.ki = SAVE.ki || {}; for (const h of heroes) SAVE.ki[h.id] = Math.round(h.ki); } store();
-      let skip = false; const e = document.createElement('div'); e.className = 'px-res'; e.innerHTML = `<h3>Experiencia</h3>${rows.map((r, i) => `<div class="px-rr" data-r="${i}"><canvas></canvas><div><b>${r.h.n} <small>Nv <span class="lv">${r.o0.lv}</span></small><em>+${r.gain} exp</em></b><span class="px-xpb"><i style="width:${porcentaje(r.o0)}%"></i></span><p></p></div></div>`).join('')}<button>Seguir <em>A</em></button>`; hud.appendChild(e); let gone = false; const go = () => { if (gone) return; if (!skip) { skip = true; return; } gone = true; resGo = null; e.remove(); done(); }; e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); go(); }; setTimeout(() => { resGo = go; }, 300);
-      // Preparar las tres filas antes de revelar los premios mantiene Seguir en su sitio.
-      e.querySelectorAll('.px-rr').forEach((el, i) => {
-        const r = rows[i], c = el.querySelector('canvas');
-        const foto = r.h.spr.win?.[0]?.cv || r.h.spr.idle[0].cv;
-        c.width = foto.width; c.height = foto.height;
-        c.getContext('2d').drawImage(foto, 0, 0);
-        if (r.o1.lv > r.o0.lv) { const d = ['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: 'Vida', atk: 'Ataque', def: 'Defensa', spd: 'Velocidad' }[k]} +${r.s1[k] - r.s0[k]}`).join(' · '); el.querySelector('p').innerHTML = `<span class="st">¡Nivel ${r.o1.lv}! ${d}</span>${r.nuevos.map(n => `<span class="np">Nuevo poder: ${n}</span>`).join('')}`; }
-        else if (r.o1.lv === 50) el.querySelector('p').textContent = 'Nivel máximo';
-        else el.querySelector('p').innerHTML = `<span class="st">Faltan ${r.o1.need - r.o1.rest} exp para el nivel ${r.o1.lv + 1}</span>`;
-        pistaPoder(el, r.h.id, r.o1.lv);
-      });
-      await sleep(500);
-      const zz = (ms) => skip ? Promise.resolve() : sleep(ms);
-      for (const [i, r] of rows.entries()) { const el = e.querySelector(`[data-r="${i}"]`), bar = el.querySelector('i'); tone(520, .08, 'square', .03);
-        for (let L = r.o0.lv; L < r.o1.lv; L++) { bar.style.width = '100%'; await zz(350); bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = ''; el.querySelector('.lv').textContent = L + 1; el.classList.add('up'); SX.ok(); }
-        bar.style.width = porcentaje(r.o1) + '%';
-        el.classList.add('px-listo');
-        await zz(450); }
-      skip = true; if (auto) setTimeout(go, 3200); });
+      for (const h of heroes) {
+        const o0 = B.lvOf(SAVE.xp[h.id]);
+        let gain = 0;
+        for (const f of foes) gain += B.xpFoe(f.lv) * B.xpMult(o0.lv, f.lv) * (f.boss ? (B.BOSS_XP || 5) : 1);
+        gain = Math.round(gain * (h.hp > 0 ? 1 : .5));
+        SAVE.xp[h.id] += gain;
+        const o1 = B.lvOf(SAVE.xp[h.id]);
+        const cl = KRPGX.HEROES[h.id].clase, s0 = B.stats(STAT[h.id], cl, o0.lv), s1 = B.stats(STAT[h.id], cl, o1.lv); const nuevos = Object.values(KRPGX.HEROES[h.id].pw).filter(p => p.lv && p.lv > o0.lv && p.lv <= o1.lv);
+        rows.push({ h, gain, o0, o1, s0, s1, nuevos });
+      }
+      if (!opts.show) {
+        SAVE.ki = SAVE.ki || {};
+        for (const h of heroes) SAVE.ki[h.id] = Math.round(h.ki);
+      }
+      store();
+      await mostrarPremios(rows);
+    };
     const centerOf = (l) => l.reduce((s, u) => s + u.x, 0) / Math.max(1, l.length);
 
     // ---------------- cinemáticas de definitivos (estilo Golden Sun)
@@ -1815,27 +2018,46 @@
         : pw.fx === 'cross' ? ['wind', 'guardiaBaja', 'revés']
         : pw.k === 'm' ? ['idle', 'wind', 'strike'] : ['idle', 'wind', 'cast'];
       const lienzo = document.createElement('canvas');
-      lienzo.width = FW; lienzo.height = FH - 12;
-      const z = lienzo.getContext('2d');
+      // Tres cuadros con el mismo pivote. El sol, las nubes y el arco se
+      // pintan sólo con cada cambio de pose, sin otro bucle de animación.
+      lienzo.width = 128; lienzo.height = 80;
+      const z = lienzo.getContext('2d'), tinta = KIC(a);
+      const cielo = pw.k === 'heal' ? ['#ffffdc', '#dcff99', '#63e2ac', '#248f86']
+        : pw.k === 'buff' ? ['#ffffff', '#b1ebff', '#5bb7f1', '#5354bb']
+        : pw.k === 'r' ? ['#fff3ea', '#fdc8ef', '#c892ff', '#6844a8']
+        : ['#fffad1', '#ffde85', '#ffa357', '#e76352'];
       z.imageSmoothingEnabled = false;
-      // Las poses comparten pivote. Conservamos la anchura de las armas y
-      // recortamos sólo por debajo de la cintura al salir de la banda.
       const pintar = i => {
         const foto = (a.spr[pasos[i]] || a.spr.idle)[0].cv;
-        z.clearRect(0, 0, FW, FH);
-        if (i > 0) {
-          z.save();
-          z.translate(GX, GY - 34);
-          z.fillStyle = CLS(a.id).col;
-          z.globalAlpha = .65;
-          const r = 18 + 5 * i;
-          for (let j = 0; j < 24; j++) {
-            const ang = j * Math.PI / 12, dx = Math.cos(ang), dy = Math.sin(ang);
-            for (let d = r; d < r + (j % 2 ? 4 : 9); d++) z.fillRect(Math.round(d * dx), Math.round(d * dy), 2, 2);
-          }
-          z.restore();
+        z.clearRect(0, 0, 128, 80);
+        for (let y = -35; y <= 35; y++) {
+          const w = Math.round(Math.sqrt(1225 - y * y));
+          z.fillStyle = cielo[y < -21 ? 0 : y < -4 ? 1 : y < 14 ? 2 : 3];
+          z.fillRect(63 - w, 39 + y, 2 * w + 1, 1);
         }
-        z.drawImage(foto, 0, 0);
+        for (let j = 0; j < 9; j++) {
+          const x = (j * 43 + i * 5) % 111 - 6, y = 13 + (j * 31) % 54;
+          z.fillStyle = j % 2 ? cielo[0] : tinta;
+          z.fillRect(x, y, 30, 1); z.fillRect(x + 8, y - 2, 12, 2);
+          z.fillRect(x + 3, y + 3, 13, 1);
+        }
+        if (i) {
+          const guarda = pw.k === 'buff' || pw.k === 'heal';
+          for (let j = 0; j < 150; j++) {
+            const t = j / 149, ang = -2.7 + (guarda ? 5.4 : 3.3) * t;
+            const x = 62 + Math.round(Math.cos(ang) * (38 + i * 8));
+            const y = 41 + Math.round(Math.sin(ang) * 27 - Math.cos(ang) * 12);
+            const ancho = Math.round(6 * Math.sin(t * Math.PI));
+            z.fillStyle = tinta; z.fillRect(x, y, 2, ancho + 2);
+            z.fillStyle = '#fffbe1'; z.fillRect(x, y, 2, ancho);
+          }
+        }
+        for (let j = 0; j < 10; j++) {
+          const x = 4 + (j * 47 + i * 11) % 118, y = 8 + (j * 23) % 64;
+          z.fillStyle = '#fffde2'; z.fillRect(x - 2, y, 5, 1); z.fillRect(x, y - 2, 1, 5);
+        }
+        z.fillStyle = '#471f40'; z.fillRect(40, 69, 42, 2); z.fillRect(34, 71, 54, 2);
+        z.drawImage(foto, 60 - GX, 71 - GY);
       };
       pintar(movimiento ? 0 : 2);
       const texto = document.createElement('div');
@@ -1844,11 +2066,19 @@
       const poder = document.createElement('strong');
       poder.textContent = pw.n;
       texto.append(nombre, poder);
+      const frase = replica(a, pw, heroes);
+      if (frase) {
+        const voz = document.createElement('span');
+        voz.textContent = frase;
+        texto.appendChild(voz);
+      }
       tira.append(lienzo, texto);
+      hud.classList.add('px-tecnica');
       hud.appendChild(tira);
       // Los cambios de pose no acumulan esperas ni desplazan el aro.
       const poses = movimiento ? [setTimeout(() => pintar(1), 144), setTimeout(() => pintar(2), 392)] : [];
-      try { await sleep(750); } finally { poses.forEach(clearTimeout); tira.remove(); }
+      try { await sleep(850); }
+      finally { poses.forEach(clearTimeout); tira.remove(); hud.classList.remove('px-tecnica'); }
     };
     // Ataques de contacto. La trayectoria termina al cerrar el aro incluso
     // cuando se pulsa antes. El segundo arañazo parte del primer apoyo.
@@ -2346,7 +2576,7 @@
         return 'Cura un ' + pct(frac) + ' de vida al aliado más herido. Ahora es ' + tg[0].n + '.';
       }
       const ult = k === 'summon';
-      const { equipo, continuo, cielo } = ult && K.rpgCine?.efecto?.(fx) || {};
+      const { equipo, continuo, cielo } = ult && K.rpgCine?.efecto?.(fx, a.lv) || {};
       if (equipo) {
         if (equipo.guard) return 'Los golpes no hacen daño a tu equipo durante ' + equipo.guard + ' turnos.';
         return 'Cura un ' + pct(equipo.heal) + ' de vida a tu equipo.' +
@@ -2381,7 +2611,7 @@
       guia.querySelector('small').textContent = 'Poderes  ·  ' + Math.floor(a.ki) + '/' + KCOST + ' Ki';
       guia.querySelector('strong').textContent = a.n;
       guia.querySelector('footer').textContent = 'Consultar no usa tu turno.' +
-        (combo ? ' El combo usa todo el Kizuna una vez por batalla.' : ' Acertar el aro de ataque aumenta el daño un 50 %.');
+        (combo ? ' Cada aliado en pie golpea a todos con su elemento. Usa Kizuna una vez por batalla.' : ' Acertar el aro de ataque aumenta el daño un 50 %.');
       fichas.replaceChildren();
       pad.querySelectorAll('.px-pb').forEach((b, i) => {
         if (a.slots[i] == null) return;
@@ -2395,7 +2625,12 @@
         f.querySelector('small').textContent = ult
           ? KCOST + ' Ki' + (a.ki < KCOST ? ' · faltan ' + Math.ceil(KCOST - a.ki) : '')
           : '+' + (pw.k === 'buff' ? KI.perf : KI.act) + ' Ki' + (['m', 'r'].includes(pw.k) ? ' / +' + KI.perf + ' con aro' : '');
-        f.querySelector('p').textContent = explicar(a, pw, t, b.dataset.sello, varios);
+        const grado = ult && B?.maestria?.(a.lv);
+        const guarda = ult && K.rpgCine?.efecto?.(pw.fx)?.equipo?.guard;
+        const mejora = !grado || guarda ? '' : ' Grado ' + grado.grado +
+          (grado.extra ? ' (+' + grado.extra + ' % incluido)' : '') +
+          (grado.siguiente ? ' · Mejora en el nivel ' + grado.siguiente : ' · Máximo') + '.';
+        f.querySelector('p').textContent = explicar(a, pw, t, b.dataset.sello, varios) + mejora;
         fichas.appendChild(f);
       });
       guia.hidden = false;
@@ -2523,11 +2758,37 @@
 
     // ---------------- entrada de las sombras (pedido de Mario: como cuando aparece un enemigo al azar)
     const sting = () => { [392, 466, 554, 659, 784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, .07, 'square', .045), i * 42)); setTimeout(() => { tone(98, .5, 'sawtooth', .07, .5); noise(.35, .12, 600); }, 330); setTimeout(() => { tone(147, .18, 'square', .05); setTimeout(() => tone(139, .35, 'square', .05), 170); }, 620); };
+    const reto = async (foes, names) => {
+      const turno = turnoVoz++, u = heroes[turno % heroes.length];
+      const vuelta = Math.floor(turno / heroes.length);
+      const grupo = heroes.length > 1 && foes.length > 1;
+      const pista = u.id === 'kaito' && !(vuelta % 2) && avisos[foes[0].id];
+      const frase = pista || voces[u.id]?.[vuelta % 2 ? 2 : grupo ? 1 : 0];
+      if (!frase) return banner('¡A pelear!', names.join(' · '));
+      const caja = document.createElement('div');
+      caja.className = 'px-reto';
+      caja.style.setProperty('--tinta', KIC(u));
+      const foto = portraitOf(u.id), texto = document.createElement('div');
+      const quien = document.createElement('b'), linea = document.createElement('strong'), rivales = document.createElement('small');
+      quien.textContent = u.n;
+      linea.textContent = frase;
+      rivales.textContent = names.join('  ·  ');
+      texto.append(quien, linea, rivales);
+      caja.append(foto, texto);
+      // Las fichas vuelven antes del primer turno. El diálogo nunca intercepta
+      // el mando ni ocupa el centro, donde acaban de llegar los enemigos.
+      hud.classList.add('px-dialogando');
+      hud.appendChild(caja);
+      try { await sleep(2050); }
+      finally { caja.remove(); hud.classList.remove('px-dialogando'); }
+    };
     const encounter = async () => { if (opts.noEncounter) return; const foes = U.filter(u => u.side); foes.forEach(f => { f.busy = 1; f.x = f.hx + W * .8; });
       const e = document.createElement('div'); e.className = 'px-enc'; e.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '<b>!</b>'; root.appendChild(e); sting(); shake = Math.max(shake, .8);
       requestAnimationFrame(() => e.classList.add('in')); await sleep(auto ? 450 : 750); e.classList.add('out'); setTimeout(() => e.remove(), 900);
       foes.forEach((f, i) => setTimeout(() => runTo(f, f.hx, f.hy, 300).then(() => { f.busy = 0; f.anim = 'idle'; }), i * 170)); await sleep(500 + foes.length * 170);
-      const names = [...new Set(foes.map(f => f.n))]; const bo = foes.find(f => f.boss); call(''); await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!', bo ? 'Jefe' : names.join(' · ')); };
+      const names = [...new Set(foes.map(f => f.n))]; const bo = foes.find(f => f.boss); call('');
+      if (!bo && !auto && heroes.length && E.modoCine() !== 'ninguna') return reto(foes, names);
+      await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!', bo ? 'Jefe' : names.join(' · ')); };
     // pasos de historia dentro de la pelea (opts.story.events: {round, steps, join}); los que se muestran aquí no se repiten al final
     const storyRound = async (round) => { for (const ev of SEV) { if (ev.round !== round || ev._shown) continue; ev._shown = 1;
       if (ev.steps && opts.story.play && !auto) { root.style.visibility = 'hidden'; try { await opts.story.play(ev.steps); } catch (e) { console.warn(e); } root.style.visibility = ''; }
@@ -2536,6 +2797,30 @@
         await runTo(u, u.hx, u.hy, 260); u.busy = 0; u.anim = 'win'; SX.win(); sparks(u.x, u.y - 20, '#ffe9a8', 26, 2); upd(); await banner('¡' + u.n + ' se une!', 'Ahora pelean juntos'); u.anim = 'idle'; }
       registrar(round);
     } };
+    // Entre acciones completas, nunca entre los impactos de un combo. El punto
+    // guardado ya apunta al siguiente actor, incluso al retomar el interludio.
+    const interludio = async (round, order, i) => {
+      for (const [n, ev] of SEV.entries()) {
+        if (!ev.at || ev._shown || ev._fallo || jefeHistoria.hp > jefeHistoria.max * ev.at || !opts.story.play) continue;
+        const pasos = !jefeHistoria.hp && ev.remate ? ev.remate : ev.steps;
+        let respuesta;
+        root.style.visibility = 'hidden';
+        try { respuesta = await opts.story.play(pasos, n); }
+        catch (e) { ev._fallo = true; console.warn('Interludio de historia', e); continue; }
+        finally { root.style.visibility = ''; }
+        if (closed) return;
+        ev._shown = true;
+        const efecto = jefeHistoria.hp && ev.efectos?.[respuesta];
+        if (efecto === 'aturdir') jefeHistoria.stun = 1;
+        if (efecto === 'escudo') for (const u of alive(0)) u.shield = Math.max(u.shield || 0, 2);
+        registrar(round, order, i);
+        if (efecto) {
+          upd();
+          if (efecto === 'escudo') for (const u of alive(0)) ringFx(u.x, u.y - 12, '#8aebff', 20);
+          await banner(efecto === 'aturdir' ? '¡Mugon pierde su turno!' : '¡Escudo de tinta!', efecto === 'escudo' ? 'El equipo recibe un 30 % menos de daño' : '');
+        }
+      }
+    };
     const iniciarTurno = async u => {
       u.kiDone = 0; u.ultOn = false;
       await tickU(u);
@@ -2558,7 +2843,8 @@
           try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); }
           BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0;
         }
-        call('¡A pelear!', 'big'); await sleep(1300);
+        if (ren) await banner('Los cuatro recuerdos', 'Ki al máximo · Ren golpea un 25 % más suave');
+        else { call('¡A pelear!', 'big'); await sleep(1300); }
       } else registrar(inicio.ronda, inicio.orden, inicio.indice);
       while (!closed && alive(0).length && alive(1).length && round < 40) {
         round++;
@@ -2576,6 +2862,7 @@
           // Antes de tickU: el daño, la curación y la duración de los estados
           // se descuentan una sola vez aunque se vuelva a cargar este turno.
           registrar(round, order, i);
+          if (jefeHistoria) { await interludio(round, order, i); if (closed) return; }
           const opciones = a.side || a.stun || auto ? [a] : pendientes(order, i);
           if (opciones.length === 1) await iniciarTurno(a);
           if (a.hp <= 0) continue;
@@ -2594,7 +2881,10 @@
           await act(a, ch, blanco);
           if (closed) return;
         }
-        if (!alive(0).length || !alive(1).length || round === 40) registrar(round,order,order.length);
+        if (!alive(0).length || !alive(1).length || round === 40) {
+          registrar(round,order,order.length);
+          if (jefeHistoria && alive(0).length) await interludio(round,order,order.length);
+        }
       }
       if (closed) return;
       turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
@@ -2604,7 +2894,7 @@
         if (closed) return;
         heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; });
         SX.win();
-        await banner('¡Victoria!', '');
+        if (B) await sleep(650); else await banner('¡Victoria!', '');
         if (closed) return;
         await results();
         if (closed) return;

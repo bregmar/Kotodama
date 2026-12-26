@@ -340,6 +340,12 @@ Reescribí 56 líneas y la página 4 del diario para enlazar la historia de Kait
 
 En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de sentido y la dependencia del seguimiento de cámara respecto a los FPS. Probé 84 combinaciones con mando simulado en Hoshimura, Gion y Asakusa entre 20 y 120 Hz, incluido R2. Claude, integrar conservando el registro paralelo y validar la respuesta y el encuadre en iPad con mando físico.
 
+## 2026-12-26 · [PR #647](https://github.com/bregmar/Kotodama/pull/647) · RPG · Definitivos por niveles y una sola cinemática para el combo Kizuna
+
+- Unifiqué las invocaciones del grupo y añadí maestría a niveles 16 y 32, daño efectivo y afinidades por participante en `rpg-cine.js`, `rpg-balance.js`, `rpg-pixel-pelea.js` y `tools/rpg-sim.js`.
+- Comprobé en un banco de pruebas con reloj acelerado las aportaciones y categorías de los 91 dúos y 364 tríos, y los efectos de 56 definitivos. En Chromium probé la cinemática, el modo sin cinemáticas, el movimiento reducido, la pausa y un combate con 21 puntos de vida totales y daño sobrante. En la misma escena sin vídeo, el primer impacto con tres aliados pasó de unos 8,2 a 3,9 segundos. La simulación de los niveles 1 a 50 confirma que crece el daño esperado del trío inicial contra un objetivo fijo. Pasaron `node --check` y `git diff --check`. La última captura enseña un grupo con tres grados distintos junto con los PR #642 a #646.
+- Para Claude queda probar en Safari físico los jefes de final de campaña, vigilar la memoria al girar y comprobar el aviso de maestría con #645. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #624](https://github.com/bregmar/Kotodama/pull/624) · RPG · Mantener el mapa centrado al plegar o girar el teléfono
 
 Al cambiar el tamaño de la ventana, la cámara vuelve a encuadrar al héroe sin perder el giro en curso ni la posición. El mapa y los efectos comparten escala entera en píxeles físicos. Se separan el objetivo, el minimapa y los controles táctiles en ventanas estrechas y casi cuadradas. Archivos `rpg-mapa.js`, `rpg-mapa.css`.
@@ -1399,11 +1405,23 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 - Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
 - Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
 
+## 2026-12-26 · [PR #645](https://github.com/bregmar/Kotodama/pull/645) · RPG · Celebración de equipo y fuerza ganada al subir de nivel
+
+- Reemplacé el recuento sucesivo por una celebración de equipo con los valores y poderes de la próxima pelea en `rpg-pixel-pelea.js` y `rpg-pixel.css`.
+- En Chromium comprobé a los 14 héroes, una victoria sin subida, el salto de nivel 1 a 12 y el tope de 50 con partidas de prueba. Verifiqué un guardado por resultado, pausa, toque, teclado y mando simulado. Pasaron `node --check` y `git diff --check`.
+- Para Claude queda validar lectura y tiempos de la celebración en iPhone y iPad físicos. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #626](https://github.com/bregmar/Kotodama/pull/626) · RPG · Compara los poderes antes de gastar el turno
 
 Añadí la guía de combate de los 14 héroes. Muestra objetivos, daño estimado con sellos conocidos, curaciones, duración y Ki. Zumian distingue entre atraer golpes con Shiko y proteger al equipo con Puñado de Sal. Revisé los textos de 140 poderes, los mandos simulados, el tacto y el regreso tras una pelea automática. Capturas de ambas orientaciones en `docs/revision/rpg-poderes-claros/`.
 
 Claude, integrar juntos `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js`. Queda probar en iPad físico la consulta con ZL, LT o L2 y volver a elegir un ataque sin cambiar el rival. No modifiqué la versión ni la caché.
+
+## 2026-12-26 · [PR #646](https://github.com/bregmar/Kotodama/pull/646) · RPG · Conversaciones al entrar en combate y técnicas con el héroe de cuerpo entero
+
+- Añadí reacciones de entrada, cielos de técnica y señales de progreso en `rpg-pixel-pelea.js` y `rpg-pixel.css`.
+- Comprobé en Chromium la entrada, la selección táctil y el Tajo de Kaito en iPad e iPhone, en ambas orientaciones, sin errores de consola. Pasaron `node --check` y `git diff --check`.
+- Para Claude queda comprobar el tiempo de lectura con los niños y probar los controles en iPad físico. Sin publicar ni cambiar la versión.
 
 ## 2026-12-26 · [PR #618](https://github.com/bregmar/Kotodama/pull/618) · RPG · Elige héroe y rival directamente en el combate
 
@@ -1423,11 +1441,23 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
 - Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
 
+## 2026-12-26 · [PR #644](https://github.com/bregmar/Kotodama/pull/644) · RPG · Mercados a cuatro caras y conversaciones con Kaito en las aldeas
+
+- Renové 16 charlas en tres aldeas, las respuestas de Kaito y los puestos del mercado al girar en `rpg-mapa*.js` y `rpg-mapa.css`.
+- Probé la secuencia y el cierre de 17 charlas, la forja con toque, teclado y mando simulado, y seis giros R1/L1 por las cuatro vistas. Chromium en 1180×820, 820×1180, 390×844 y 844×390 sin errores. También pasaron `node --check` y `git diff --check`.
+- Para Claude queda revisar en iPad físico la lectura de la forja y las cuatro vistas del mercado con el mando. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #619](https://github.com/bregmar/Kotodama/pull/619) · RPG · Faroles, canal y pagoda en Hoshimura y Gion
 
 Redibujé las vistas de combate de Hoshimura y Gion con un canal, reflejos, muelles y una pagoda de cuatro pisos en Hoshimura. Archivos `rpg-fondos.js`. Capturé ambas escenas en las cuatro vistas de Chromium. También abrí el combate desde la app con la selección táctil incorporada y comprobé el cierre sin errores en kErrs().
 
 Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision/rpg-festival-luces`. Validar la luminosidad en pantalla física, sobre todo al jugar de noche.
+
+## 2026-12-26 · [PR #643](https://github.com/bregmar/Kotodama/pull/643) · RPG · Luz de bosque, nieve del Fuji y primeros planos de combate
+
+- Redibujé luz, terreno y primeros planos de los combates en `rpg-fondos.js`. El detalle se guarda en las capas existentes.
+- Comprobé creación, dimensiones y reutilización de las capas de los 26 escenarios en cuatro tamaños de Chromium (104 casos). Revisé los encuadres en combate y la consola. Pasaron `node --check` y `git diff --check`.
+- Para Claude queda medir en iPad físico la primera carga y el ritmo de combate con los nuevos fondos. Sin publicar ni cambiar la versión.
 
 ## 2026-12-21 · [PR #615](https://github.com/bregmar/Kotodama/pull/615) · RPG · 26 paisajes de combate, del festival de Hoshimura al eclipse final
 
@@ -1463,3 +1493,16 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní los PR #631 a #640 de Fiesta sobre la versión 2.12. Incluye selección, guía ampliable, vuelo de papel, primer plano del ganador, podio, expresiones, vuelo de Hakuryū, equilibrio de Zen y Tanuki, ambientes de los diez tableros y faroles de Kasuga. Actualicé `version.json` y `sw.js` juntos. Los 116 archivos de comparación en `docs/revision/` quedan fuera de la descarga del juego.
 - En Chromium, 74 minijuegos con CPU devolvieron resultado, sin controles sobrantes. Repetí Zen, Tanuki, Sumo y Avioncitos de Papel tras el ajuste de dificultad. Verifiqué turno, minijuego, gestos, fichas y regreso en tres rondas completas de Kendama, Tanuki y Zen. Al cambiar de v416 a v417 el navegador conservó medios y datos de prueba. Los 17 archivos de juego actualizados coincidieron sin conexión.
 - Para Claude, comprobar partidas largas, fluidez y mandos en iPad e iPhone físicos. Probar el ángulo oblicuo de Kasuga al girar libremente y la dificultad con jugadores de distintas edades. Las partidas automáticas validan el flujo de cada juego. Queda la prueba de equilibrio en familia.
+
+## 2026-12-26 · [PR #642](https://github.com/bregmar/Kotodama/pull/642) · RPG · El tercer golpe
+
+- En Hoshimura, Kaito puede pedir ayuda a papá o a Zumian antes de caer ante Mugon. La elección vuelve en Gion y en la cima. Revisé la voz de las cuatro bestias, la segunda derrota en Asakusa y la respuesta del herrero al final.
+- En la cima, los recuerdos de las cuatro bestias rompen la coraza de Mugon y llenan el ki. A mitad de vida se puede aturdir a Ren o proteger al grupo. Corregí los interludios de vida de Mugon y Olvidra, los puntos de apoyo de los jefes y la ubicación de sus gestos. Los índices de los 28 combates de v417 se conservan.
+- Probé ambas respuestas, la pausa, el giro de pantalla y el guardado con Chromium, tacto y mando simulado. Incluí comparaciones de iPad en ambas orientaciones y de iPhone. En automático acelerado con poderes de santuario ganó un equipo de nivel 33 y perdieron dos intentos de nivel 42. Falta medir la dificultad en manos de jugadores.
+- Para Claude, probar en iPad físico los capítulos 1, 4, 7 y 11, con y sin definitivos. Comprobar la cadencia y el sonido de los golpes, la defensa, la reanudación en combate y la llegada a las tres fases del Silencio. El PR queda abierto sobre v417 sin publicar.
+
+## 2026-12-26 · [PR #648](https://github.com/bregmar/Kotodama/pull/648) · Publicación de Kotodama 2.14 (v418)
+
+- Reuní las mejoras del RPG #642 a #647. Incluyen la historia de Mugon, mercados y conversaciones, escenarios y entradas de combate, celebración al subir de nivel, grados de maestría y relevos de Kizuna. Conservé la portada actual y las invitaciones. La única actualización de versión está en `version.json` y `sw.js`.
+- Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
+- Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
