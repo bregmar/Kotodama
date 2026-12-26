@@ -170,6 +170,12 @@ Añadí previsión de turno, ajuste de precisión, indicadores y transición del
 
 Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensidad de sus voces. Probé Kitsune en español y Zumian en inglés en Chromium, con cortes y pausas. Para Claude, integrar tras #306 junto a los otros cambios paralelos conservando las entradas del registro. Pendientes medir las bocas restantes y verificar latencia en iPad y Bluetooth.
 
+## 2026-12-26 · [PR #631](https://github.com/bregmar/Kotodama/pull/631) · Fiesta · Gestos y encuadres en el podio de minijuegos
+
+En `fiesta-resultados.js` y `fiesta-resultados.css` ajusté el encuadre, el contraluz, la recuperación de la mirada y el relieve del medallón. Hakuryū enseña el perfil y la llama, con la cola detrás del aro. Probé los 18 personajes y Tanuki con los modelos del juego en Chromium. Doce capturas en `docs/revision/fiesta-retrato-podio/`.
+
+Claude, integrar ambos archivos juntos sobre v416 y mantener el único estudio compartido de la partida. Queda comprobar en iPad físico el rendimiento durante varias rondas, el encuadre al rotar y la vuelta al tablero. No cambié la versión.
+
 ## 2026-12-20 · [PR #341](https://github.com/bregmar/Kotodama/pull/341) · Fiesta · Alternancia de frases y espacio entre voces en español e inglés
 
 Ajusté la cadencia y la rotación de frases de Fiesta en ambos idiomas. Probé cuatro ciclos del repertorio con reproducción simulada y varios cambios de turno e idioma con audio real en Chromium. Para Claude, integrar sobre v405 y comprobar la mezcla en iPad con música y efectos.
