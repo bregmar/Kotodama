@@ -22,17 +22,17 @@
   const fichas = n => n === 1 ? '1 ficha' : n + ' fichas';
   // Por capas, a igualdad de pasos gana el trayecto más barato. Si una vuelta
   // más larga ahorra fichas, también puede abrir el segundo peaje.
-  function rutas(s, i, at) {
+  function rutas(s, i, at, baratas = []) {
     const inicio = { pasos: 0, coste: 0, camino: [] }, dinero = s.pl[i].f;
-    const lista = s.nodes.map(() => null), minimo = s.nodes.map(() => Infinity);
-    lista[at] = inicio; minimo[at] = 0;
+    const lista = s.nodes.map(() => null);
+    lista[at] = baratas[at] = inicio;
     const cola = [[at, inicio]];
     for (const [a, prev] of cola) {
       for (const b of salidas(s, a)) {
         const coste = prev.coste + precio(s, b);
-        if (cerrado(s, b) || coste > dinero || coste >= minimo[b]) continue;
-        minimo[b] = coste;
+        if (cerrado(s, b) || coste > dinero || coste >= (baratas[b]?.coste ?? Infinity)) continue;
         const ruta = { pasos: prev.pasos + 1, coste, camino: [...prev.camino, b] };
+        baratas[b] = ruta;
         if (!lista[b] || lista[b].pasos >= ruta.pasos) lista[b] = ruta;
         cola.push([b, ruta]);
       }
@@ -83,19 +83,59 @@
     item:'Artículo', start:'Salida', shop:'Tienda', senbei:'Galletas', fox:'Zorro', rev:'Remolino',
     prz:'Premio', flip:'Reversa', bev:'Especial', shrine:'Templo' };
 
+  // Los dos extremos de la búsqueda. Para el puesto de Nara puede salir
+  // ganando un destino diferente en cada recorrido.
+  function propuestas(metas, rapidas, baratas) {
+    const elegir = (lista, cmp) => metas.map(k => lista[k]).filter(Boolean).sort(cmp)[0];
+    const corta = elegir(rapidas, (a,b) => a.pasos-b.pasos || a.coste-b.coste);
+    const ahorro = elegir(baratas, (a,b) => a.coste-b.coste || a.pasos-b.pasos);
+    if (!corta?.pasos) return [];
+    return ahorro.coste < corta.coste ? [corta, ahorro] : [corta];
+  }
+
+  // Insignias del destino. El borde oscuro sigue siendo legible sobre el oro.
+  function insignia(el, meta) {
+    const sello = svg(el,'svg',{viewBox:'0 0 48 48',width:44,height:44,'aria-hidden':true,
+      stroke:'#321e3c','stroke-width':2.2,'stroke-linejoin':'round','stroke-linecap':'round'});
+    const trazo = (d,fill='none',stroke='#321e3c') => svg(sello,'path',{d,fill,stroke});
+    if (meta === 'Galletas') {
+      for (const [cx, cy] of [[19,19],[29,29]]) {
+        svg(sello,'circle',{cx,cy,r:14,fill:'#d67539'});
+        svg(sello,'circle',{cx,cy:cy-2,r:13,fill:'#ffc759'});
+        trazo('M'+(cx-9)+' '+(cy-6)+'q2 -4 7 -5','none','#fff2b2');
+        trazo('M'+(cx-6)+' '+(cy-1)+'l2 1m6 -5l-1 2m4 6l-2 1','none','#973d22');
+      }
+    } else if (meta === 'Venado') {
+      trazo('M19 19 Q7 10 14 4 M12 11 L6 8 M29 19 Q41 10 34 4 M36 11 L42 8');
+      trazo('M13 25 Q4 25 3 15 Q10 13 16 18 Q24 13 32 18 Q38 13 45 15 Q44 25 35 25 Q39 42 24 43 Q9 42 13 25Z','#ee9951');
+      svg(sello,'ellipse',{cx:24,cy:36,rx:9,ry:6,stroke:'none',fill:'#fff1c1'});
+      trazo('M17 27v2 M31 27v2 M22 34h4l-2 2Z','#321e3c');
+      trazo('M21 21h.5 M27 21h.5','none','#fff4cf');
+    } else {
+      trazo('M12 11H18L16 42H9ZM30 11H36L39 42H32Z','#fa5541');
+      trazo('M6 18H42V23H6ZM3 5Q24 10 45 5L42 12Q24 16 6 12Z','#ed3f38');
+      trazo('M3 5Q24 10 45 5L44 8Q24 13 4 8Z','#345166');
+      trazo('M20 12h8v12h-8Z','#ffca4f');
+      trazo('M9 38h7v4H9ZM32 38h7v4h-7Z','#453358');
+    }
+  }
+
   function crear(s, box, opt, volver, libreCam, pista) {
     const i = opt.i ?? s.cur ?? 0, p = s.pl[i], at = opt.at ?? p.pos;
-    const datos = rutas(s, i, at), cruce = opt.opts || [];
+    const baratas = [], datos = rutas(s, i, at, baratas), cruce = opt.opts || [];
     const nara = G.FZ_BOARDS[s.bi].feed && G.FZ_NARA;
     const metas = nara ? nara.goals(s, p) : [s.shrineAt];
     const meta = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
+    const opciones = propuestas(metas, datos, baratas);
+    const valor = nara ? (p.senbei ? 0 : nara.price) : G.FZ_PRECIO_SELLO?.(s);
+    let guia = -1;
     const ov = document.createElement('section');
     ov.className = 'fm-plano';
     ov.setAttribute('aria-label','Mapa de casillas');
     box.appendChild(ov);
     ov.innerHTML = `<header><button class="fm-volver">Volver</button><div class="fm-titulo"><strong></strong><span></span></div><button class="fm-libre">Cámara</button></header>
       <svg class="fm-grafo" aria-hidden="true"></svg>
-      <footer><section class="fm-lectura" aria-live="polite"><div><b></b><small></small></div><strong></strong></section>
+      <footer><div class="fm-bandeja"><section class="fm-lectura" aria-live="polite"><span class="fm-insignia"></span><div><b></b><small></small></div><strong></strong></section><div class="fm-rutas"></div></div>
         <div class="fm-guia"><span>Gratis</span><span>Peaje</span><span>Cerrado</span><b></b></div></footer>`;
     const $ = sel => ov.querySelector(sel);
     const dibujo = $('.fm-grafo'), cab = $('header'), pie = $('footer');
@@ -113,6 +153,50 @@
       if (nodos[k].k === 'mec') return G.FZ_MECA?.name?.(s,k) || 'Especial';
       return clase[nodos[k].k] || 'Casilla';
     };
+    // La guía es una vista previa. No modifica la ficha, el dado ni la elección.
+    const botones = opciones.map((r, j) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fm-ruta';
+      b.innerHTML = '<em></em><span><b></b><small></small></span>';
+      b.querySelector('b').textContent = opciones.length === 1 ? 'Ver ruta' : j ? 'Ahorrar' : 'Más corta';
+      b.querySelector('small').textContent = pasos(r.pasos) + ' · ' + (r.coste ? 'Peaje ' + r.coste : 'Gratis');
+      b.setAttribute('aria-label', meta + '. ' + b.querySelector('b').textContent + ', ' + b.querySelector('small').textContent);
+      $('.fm-rutas').appendChild(b);
+      b.onclick = () => guiar(j);
+      return b;
+    });
+    const ilustracion = $('.fm-insignia');
+    insignia(ilustracion, meta);
+    function guiar(j) {
+      const r = opciones[j];
+      if (!r) return;
+      if (guia === j) return ir(at);
+      guia = j; ruta = r; falta = 0;
+      sel = r.camino[r.camino.length-1];
+      info();
+    }
+    function indicar() {
+      const on = guia >= 0;
+      ov.classList.toggle('fm-siguiendo', on);
+      botones.forEach((b,j) => b.setAttribute('aria-pressed', String(j === guia)));
+      $('.fm-lectura small').classList.remove('fm-falta');
+      if (!on) return;
+      const rama = cruce.find(o => o.b === ruta.camino[0]);
+      const quedan = p.f - ruta.coste;
+      const objeto = nara ? meta : 'Sello';
+      const alcanza = quedan >= valor;
+      const ayuda = valor == null ? 'Quedan ' + fichas(quedan)
+        : !valor ? 'Lleva tus galletas' : objeto + ' ' + valor + ' · ' +
+          (alcanza ? 'Te alcanza' : (valor-quedan === 1 ? 'Falta 1' : 'Faltan ' + (valor-quedan)));
+      $('.fm-lectura b').textContent = (rama ? 'Ruta ' + rama.letter + ' · ' : '') + meta + ' en ' + pasos(ruta.pasos);
+      $('.fm-lectura small').textContent = ayuda;
+      $('.fm-lectura small').classList.toggle('fm-falta', !alcanza);
+      const coste = $('.fm-lectura strong');
+      coste.textContent = ruta.coste ? 'Peaje ' + ruta.coste : 'Gratis';
+      coste.style.setProperty('--fm-color', ruta.coste ? pago : libre);
+      $('.fm-guia b').textContent = rama ? rama.letter + ' · ' + rama.title : 'Con tus fichas de ahora';
+    }
     const info = () => {
       const importe = ruta?.coste ?? precio(s,sel), marcado = s.marks?.[sel];
       const final = cruce.filter(r => r.land === sel && (!ruta || r.path.every((k,j) => ruta.camino[j]===k)));
@@ -133,15 +217,19 @@
       ].filter(Boolean).join(' · ');
       $('.fm-lectura strong').textContent = sel===at && cruce.length ? pasos(opt.rem) : estado;
       $('.fm-lectura strong').style.setProperty('--fm-color', !ruta ? bloqueo : importe ? pago : libre);
+      $('.fm-guia b').textContent = familia ? 'Palanca o cruceta' : 'Toca una casilla';
+      indicar();
       if (!puntos) return;
       // En el tramo elegido, la cifra cuenta ese recorrido aunque haya un atajo.
       const ver = [at, ...(ruta?.camino || [])];
-      for (const {k,t,normal} of cifras) {
+      for (const {k,t,normal,fin} of cifras) {
         const paso = ver.indexOf(k);
-        const valor = String(paso>0 ? paso : normal);
+        const valor = String(paso>0 && (!fin || guia>=0) ? paso : normal);
         if (t.textContent !== valor) t.textContent = valor;
       }
-      sendero.setAttribute('points',ver.map(k=>puntos[k].x+','+puntos[k].y).join(' '));
+      const lineaPuntos = ver.map(k=>puntos[k].x+','+puntos[k].y).join(' ');
+      for (const linea of sendero) linea.setAttribute('points', lineaPuntos);
+      puntosSvg.forEach((grupo,k) => grupo.classList.toggle('fm-en-ruta', guia>=0 && ver.includes(k)));
       if (foco) foco.classList.remove('fm-elegida');
       foco = puntosSvg[sel]; foco.classList.add('fm-elegida');
       cursor.setAttribute('transform','translate('+puntos[sel].x+' '+puntos[sel].y+')');
@@ -151,9 +239,10 @@
     function pintar() {
       cifras.length=0;
       dibujo.replaceChildren();
-      const fondo = svg(dibujo,'g',{'stroke-linecap':'round'});
-      const vias = svg(dibujo,'g',{}), flechas = svg(dibujo,'g',{});
-      sendero = svg(dibujo,'polyline',{fill:'none',stroke:'#fff', 'stroke-width':4, 'stroke-linecap':'round','stroke-linejoin':'round'});
+      const fondo = svg(dibujo,'g',{class:'fm-via','stroke-linecap':'round'});
+      const vias = svg(dibujo,'g',{class:'fm-via'}), flechas = svg(dibujo,'g',{class:'fm-via'});
+      const capa = svg(dibujo,'g',{'pointer-events':'none','stroke-linecap':'round','stroke-linejoin':'round'});
+      sendero = ['borde','cinta','luz'].map(clase=>svg(capa,'polyline',{fill:'none',class:'fm-'+clase}));
       let min = Infinity;
       const separacion = puntos.map(() => Infinity);
       puntos.forEach((a,k) => {
@@ -189,7 +278,8 @@
         const txt = inicio ? 'Tú' : fin.length ? fin.map(r=>r.letter).join('·') : tramo ? tramo.path.indexOf(k)+1 : datos[k]?.pasos ?? '×';
         const t = svg(grupo,'text',{y:rr*.36,'font-size':Math.min(rr*1.23,rr*1.56/String(txt).length*1.52)});
         t.textContent=String(txt);
-        if (!inicio && !fin.length) cifras.push({k,t,normal:txt});
+        if (fin.length) grupo.classList.add('fm-caida');
+        if (!inicio) cifras.push({k,t,normal:txt,fin:!!fin.length});
         if (destino || (precio(s,k) && k !== at) || cerrado(s,k)) {
           const sign = destino ? meta : cerrado(s,k) ? 'Cerrado' : 'Peaje '+precio(s,k);
           etiqueta(guias,grupo,k,sign,destino ? '#ffe3a5' : color(k));
@@ -240,7 +330,9 @@
         familia=fam;
         $('.fm-volver').innerHTML=pista(1)+'Volver';
         $('.fm-libre').innerHTML=pista(3)+'Cámara';
-        $('.fm-guia b').textContent=fam?'Palanca o cruceta':'Toca una casilla';
+        const gatillos = fam==='ps' ? ['L1','R1'] : fam==='xb' ? ['LB','RB'] : ['L','R'];
+        botones.forEach((b,j) => b.querySelector('em').textContent = fam ? gatillos[j] : '');
+        info();
       }
       const w=box.clientWidth, h=box.clientHeight, t=cab.offsetHeight, b=pie.offsetHeight;
       const key=[w,h,t,b].join('/');
@@ -256,7 +348,7 @@
 
     function ir(k, local=false) {
       if (local && k===sel) return;
-      falta = 0;
+      guia = -1; falta = 0;
       const oferta = !local && cruce.filter(o => o.path.includes(k))
         .sort((a,b)=>Number(a.blocked)-Number(b.blocked) || a.cost-b.cost)[0];
       const camino=ruta ? [at,...ruta.camino] : [];
@@ -298,6 +390,8 @@
         mover(x/d,y/d); repetir=ahora+(ang===direccion?195:380);
       }
       direccion=ang;
+      if (edge(4)) return guiar(0);
+      if (edge(5)) return guiar(1);
       if (edge(0)) { const sig=salidas(s,sel)[0]; if (sig!=null) ir(sig,true); }
       if (edge(2)) ir(at);
     }
@@ -317,6 +411,7 @@
       if (ov.hidden) return;
       const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if (d) mover(...d);
+      else if (e.key==='1' || e.key==='2') { if (!e.repeat) guiar(+e.key-1); }
       else if (e.key==='Escape') volver();
       else return;
       e.preventDefault();e.stopImmediatePropagation();
