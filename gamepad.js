@@ -98,7 +98,7 @@
   // botones fijos en la pantalla (Inicio abajo a la izquierda): no le ganan a lo que sigue al bajar
   const fixedEl = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === 'fixed' || ps === 'sticky') return !p.matches(LAYER); } return false; };
   // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
-  const MAIN = ['.fz-test [data-ft].on', '.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kh-g.on', '.kh-go', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
+  const MAIN = ['.lg-cer #lgOk', '.lg-ov .lg-get', '.fz-test [data-ft].on', '.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kh-g.on', '.kh-go', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
   const primary = () => { const all = reachable(); const cur = window.K && K.state && K.state.current; all.forEach(b => { if (b.classList.contains('pl')) b.classList.toggle('gp-last', b.dataset.who === cur); }); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   // dentro de la selección (.fz-cs, overflow oculto) scrollIntoView corre toda la pantalla: ahí solo se desplaza la lista que lo contiene
   const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), far = !el.closest('#fzov') && (r.top < 70 || r.bottom > innerHeight - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
@@ -326,11 +326,19 @@
     if (!h) { h = hints[name] = document.createElement('i'); h.className = 'gp-bkh gp-h-' + name; h.setAttribute('aria-hidden', 'true'); document.body.appendChild(h); }
     const key = f + j; if (h.dataset.k !== key) { h.dataset.k = key; h.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(V.one(j, f))}")`; }
     const r = el.getBoundingClientRect(), x = side ? r.right - 18 : r.left - 12; h.hidden = false; h.style.left = Math.max(2, Math.min(innerWidth - 32, x)) + 'px'; h.style.top = Math.max(2, Math.min(innerHeight - 32, r.top - 12)) + 'px'; };
+  // El botón superior abre los premios de la tarjeta enfocada. Confirmar
+  // conserva la acción original de entrar a jugar.
+  const premioEnFoco = () => {
+    if (!focus?.matches('.kx-hub .kh-g,.kx-hub .kh-go') || topLayer()) return null;
+    const tile = focus.matches('.kh-go') ? focus.closest('.kh-hero') : focus.closest('.lg-tile');
+    return tile?.querySelector('.lg-gift');
+  };
   const backHint = (gps) => { const t = performance.now(); if (t - hT < 150) return; hT = t;
     const V = G.FZ_GPSVG, busy = !gps.length || !V || $$('#fzov .fz-pads > *').some(visible) || (G.GP_SELON && G.GP_SELON()); /* en pleno minijuego A y B son botones del juego */
     if (busy) return hideHints();
     const gp = activePad(gps), f = famOf(gp);
     const hub = focus?.matches('.kx-hub .kh-g,.kx-hub .kh-go');
+    putHint('premio', hub && premioEnFoco(), 3, f, V, 0);
     const main = hub ? focus : document.querySelector('.fzr-ok,.fz-el-go');
     // Solo se marca la acción real. Ventajas e idioma tienen su propio foco.
     const onMain = focus === main || (!focus && main?.matches('.fzr-ok'));
@@ -442,7 +450,10 @@
       const bk = backTarget(); if (bk) return goBack(bk);
       // En el inicio o una decisión del RPG volver nunca confirma la acción principal.
       if (top ? top.matches('.rj-root,.pm-root,.fzr,.fzr-ov') : document.querySelector('.kx-hub')) return; }
-    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')) || reachable().find(b => b.id === 'bk' && b.closest('.ar-ov')); /* Arena: Y / △ = Volver */ if (pk) { setFocus(pk); press(); } return; }
+    if (e3 === 1) {
+      const premio = premioEnFoco();
+      if (premio) { premio.click(); return; }
+      const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')) || reachable().find(b => b.id === 'bk' && b.closest('.ar-ov')); /* Arena: Y / △ = Volver */ if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
     if (dir) {
       const key = dir.join();
