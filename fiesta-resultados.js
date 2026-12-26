@@ -209,6 +209,24 @@ const aliento = (ctx, lado, p, boca, hocico) => {
   }
   ctx.restore();
 };
+// Cada toma deja libre la parte alta de la silueta. Las medidas son
+// proporciones de la altura del peón, independientes del tamaño del tablero.
+// Distancia relativa, altura adicional del centro y giro al posar.
+const planos = {
+  kodama: [.91, -.009, .115], tanuki: [1.01, -.026, -.14],
+  ryu: [1.03, -.018, .098], kitsune: [1.008, -.012, -.092],
+  neko: [.986, -.009, .104], kappa: [.97, -.012, -.12],
+  geisha: [.95, -.026, .09], zumian: [.99, -.02, -.14],
+  komaa: [.957, -.018, .12], komaun: [.957, -.018, -.12],
+  fenix: [1.02, -.005, .08], grulla: [.98, -.014, -.08],
+  inoshishi: [.98, -.013, .08], raijin: [1, -.018, -.09],
+  samurai: [1.005, -.014, .085], tengu: [1, -.01, -.11],
+  monje: [1, -.01, .075], buda: [1, -.01, -.075]
+};
+const neutro = [1, 0, 0];
+// Una óptica más larga mantiene la proporción entre los puños y el rostro.
+const focal = 24;
+const retroceso = Math.tan(31 * Math.PI / 360) / Math.tan(focal * Math.PI / 360);
 // Three registra callbacks en los materiales de las fichas del tablero.
 // Un renderer nuevo en cada ronda dejaba esos callbacks vivos hasta salir.
 // Conservar una sola superficie de retrato durante la partida, incluida su escena.
@@ -221,10 +239,12 @@ const estudio = (st, TH, lado) => {
     try {
       r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
       r.setClearColor(0, 0);
-      const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(31, 1, .01, 200);
-      const sol = new TH.DirectionalLight(0xffeed3, 2.1);
-      escena.add(sol, new TH.HemisphereLight(0xfff9ed, 0xe2cbff, 1.75));
-      vista = st.podio = { r, escena, cam, sol };
+      const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(focal, 1, .01, 200);
+      // El contraluz pertenece al estudio, nunca entra en la escena del tablero.
+      const sol = new TH.DirectionalLight(0xffefd7, 1.93);
+      const borde = new TH.DirectionalLight(0xffdf9f, 1.48);
+      escena.add(sol, borde, new TH.HemisphereLight(0xfffbf4, 0xdecfff, 1.72));
+      vista = st.podio = { r, escena, cam, sol, borde };
     } catch (_) {
       r?.dispose();
       r?.forceContextLoss?.();
@@ -254,11 +274,14 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
     lista.push({ modelo, u, caja, canvas, ctx, gesto, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
-  const lado = innerWidth < 600 ? 176 : 240;
+  // Medir sin la escala de entrada. Muestreo extra limitado a cuatro
+  // lienzos 2D y una sola superficie WebGL compartida, incluso en Retina.
+  const ancho = Math.max(...lista.map(f => f.caja.offsetWidth));
+  const lado = Math.min(352, Math.max(192, Math.ceil(ancho * Math.min(2, window.devicePixelRatio || 1))));
   const volumen = 1 / Math.sqrt(Math.max(1, lista.filter(f => f.gesto === 'gana').length));
   const vista = estudio(partida.st, TH, lado);
   if (!vista) return;
-  const { r, escena, cam, sol } = vista;
+  const { r, escena, cam, sol, borde } = vista;
   const boca = new TH.Vector3(), hocico = new TH.Vector3();
   const centro = new TH.Vector3(), frente = new TH.Vector3();
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -316,28 +339,38 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
           f.animo = true;
           u.mood?.('smile',.9);
         }
-        u.gaze = gana ? -.13*prep+.4*saludo : saluda ? -.38*saludo : -.74*arco;
+        // Asentir después del saludo y recuperar la mirada tras el disgusto.
+        // Solo se anima la intención de la mirada a través del rig de cada peón.
+        const responde = Math.sin(Math.PI * curva((t - .83) / .65));
+        u.gaze = gana ? -.17*prep + .38*saludo - .12*responde :
+          saluda ? -.38*saludo + .17*responde : -.74*arco + .32*responde;
+        const [ajuste, alza, perfil] = planos[u.pj] || neutro;
         const h = (u.h || 1.4) * modelo.scale.y;
         modelo.getWorldPosition(centro);
         centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : gana ? .65 + .043 * saludo : saluda ? .62 : .62 - .026 * arco);
         frente.set(0, 0, 1).transformDirection(modelo.matrixWorld);
         if (u.flyer && u.retrato) {
           u.retrato(centro, frente, boca);
-          centro.y += h * (-.038 - (gana ? .017 : saluda ? -.012 : -.044) * saludo);
+          // La toma sigue a la cabeza. La llama tiene sitio a
+          // la izquierda y la cresta queda justo por debajo de la corona.
+          centro.y += h * (-.132 - (gana ? .014 : saluda ? -.012 : -.036) * saludo);
         }
-        const giro = (f.sentido || 1)*(.18*(1-entrada)-.045*arco);
-        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .30+.042*arco : giro);
+        if (!u.flyer) centro.y += h * (alza - .012 * responde);
+        const giro = perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
+        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco : giro);
         if (gana && !u.flyer) {
           const margen = h * .045 * (f.sentido || 1) * arco;
           centro.x += Math.cos(angulo) * margen;
           centro.z -= Math.sin(angulo) * margen;
         }
-        const distancia = h * (.055*prep + (u.flyer ? 2.23-.36*entrada-.08*vuelve :
-          gana ? 2.44-.20*entrada-.21*vuelve :
-          saluda ? 2.52-.20*entrada-.23*vuelve : 2.49-.15*entrada-.19*vuelve));
+        const distancia = h * retroceso * ajuste * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
+          gana ? 2.39-.19*entrada-.20*vuelve :
+          saluda ? 2.47-.18*entrada-.22*vuelve : 2.44-.13*entrada-.20*vuelve));
         cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * .1 + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
-        sol.position.set(Math.sin(angulo - .8), 1.25, Math.cos(angulo - .8));
+        sol.position.set(Math.sin(angulo - .69), 1.05, Math.cos(angulo - .69));
+        borde.position.set(Math.sin(angulo + 2.29), .64, Math.cos(angulo + 2.29));
+        borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo);
         escena.children.push(modelo);
         try { r.render(escena, cam); } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
@@ -368,6 +401,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
         }
         if (!canvas.parentNode) {
           caja.appendChild(canvas);
+          if (u.flyer) caja.classList.add('fzr-alado');
           caja.classList.add('fzr-vivo');
         }
         f.fin = t >= (gana ? 1.78 : 1.58);
