@@ -5,7 +5,8 @@
 // Estado: K.offline.st  ({state:'listo'|'bajando'|'pendiente'|'sin-soporte', done, total, mb, totalMb})
 (() => {
   const REPO = 'bregmar/Kotodama', M = 'kotodama-media', MAPA = 'offline-mapa.json';
-  const SKIP = /^(tools\/|\.github\/)|\.(md|py|tmp|txt)$|^\.|\/\./i;
+  // Las comparativas de los PR se consultan en GitHub. El juego no las usa.
+  const SKIP = /^(docs\/revision\/|tools\/|\.github\/)|\.(md|py|tmp|txt)$|^\.|\/\./i;
   const CODE = /^[^/]+\.(js|css)$|^(index\.html|version\.json)$/i; // eso lo guarda sw.js por versión
   const O = (window.K = window.K || {}).offline = { st: { state: 'pendiente', done: 0, total: 0, mb: 0, totalMb: 0 } };
   const ok = location.protocol === 'https:' && 'caches' in window && 'serviceWorker' in navigator && !/claude|claudeusercontent/.test(location.host) && window.crypto && crypto.subtle;
