@@ -355,9 +355,22 @@
     if (!rejilla) { F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06))); }
     const sw0 = at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
     const V = new TH.Vector3(); let siguiente = 0, t = 0, em = 0, blush = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
-    return { tick: (dt, list, fiesta) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
+    // Los adornos acompañan la expresión aunque se interrumpa el gesto.
+    // Un único valor por grupo, con los mismos materiales y texturas.
+    let gota = 0, mareo = 0, chispa = 0, edadGota = 0;
+    const mezclar = (v, activo, paso) => cl(v + (activo ? paso : -paso), 0, 1);
+    return { tick: (dt, list, fiesta, suave) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
       on(F.vein, has('vein')); if (has('vein')) { const k = 1 + .22 * Math.abs(Math.sin(t * 9)); F.vein.scale.setScalar(F.vein.userData.s * k); }
-      on(F.sweat, has('sweat')); if (has('sweat')) { const k = (t * .7) % 1; F.sweat.position.copy(L(sw0.clone().addScaledVector(U, -k * .35 * ED))); F.sweat.material.opacity = k < .8 ? 1 : (1 - k) * 5; }
+      const paso = suave ? dt * 9 : 1;
+      if (!gota) edadGota = 0;
+      gota = mezclar(gota, has('sweat'), paso);
+      on(F.sweat, gota > 0);
+      if (gota > 0) {
+        edadGota += dt;
+        const k = ((suave ? edadGota : t) * .7) % 1;
+        F.sweat.position.copy(V.copy(sw0).addScaledVector(U, -k * .35 * ED).applyMatrix4(Minv));
+        F.sweat.material.opacity = sm(0, 1, gota) * (k < .8 ? 1 : (1 - k) * 5);
+      }
       on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
       if (fiesta) {
         const target = has('blush') ? (fiesta === 'neko' || fiesta === 'zumian' ? .14 : .24) : 0;
@@ -367,8 +380,22 @@
           cheek.material.opacity = blush;
         }
       } else on(F.blush, has('blush'));
-      on(F.stars, has('stars')); if (has('stars')) F.stars.forEach((m, i) => { const a = t * 4 + i * 2.094; m.position.copy(L(at(mid, Math.cos(a) * .55, .95 + ry / ED * 1.6, Math.sin(a) * .45))); });
-      on(F.spark, has('spark')); if (has('spark')) F.spark.forEach((m, i) => { const ph = t * 3 + i * 2.1, k = Math.max(0, Math.sin(ph)); m.scale.setScalar(m.userData.s * (.3 + k)); m.position.copy(L(at(mid, [-.85, .9, .1][i], [.55, .7, 1.1][i], .3))); });
+      mareo = mezclar(mareo, has('stars'), paso);
+      chispa = mezclar(chispa, has('spark'), paso);
+      on(F.stars, mareo > 0);
+      if (mareo > 0) F.stars.forEach((m, i) => {
+        const a = t * 4 + i * 2.094;
+        m.material.opacity = sm(0, 1, mareo);
+        m.position.copy(V.copy(mid).addScaledVector(Rr, Math.cos(a) * .55 * ED)
+          .addScaledVector(U, .95 * ED + ry * 1.6).addScaledVector(N, Math.sin(a) * .45 * ED).applyMatrix4(Minv));
+      });
+      on(F.spark, chispa > 0);
+      if (chispa > 0) F.spark.forEach((m, i) => {
+        const ph = t * 3 + i * 2.1, k = Math.max(0, Math.sin(ph));
+        m.material.opacity = sm(0, 1, chispa);
+        m.scale.setScalar(m.userData.s * (.3 + k));
+        m.position.copy(L(at(mid, [-.85, .9, .1][i], [.55, .7, 1.1][i], .3)));
+      });
       // En Fiesta las lágrimas nacen en el extremo inferior del ojo y
       // caen por gravedad. Desfasadas, para leer la cara entre sollozos.
       if (fiesta) {
@@ -570,6 +597,8 @@
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
       const perfil = voice && rasgos[voice];
+      // La misma personalidad que modula la risa determina el tiempo de reacción.
+      const ritmo = risa ? cl(1 + (165 - risa[0]) / 680, .85, 1.12) : 1;
       const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       let inicioRisa = 0, movimiento = null;
       let lastSound = -Infinity, listenUntil = -Infinity;
@@ -598,7 +627,8 @@
           }
           // Al preparar un salto los ojos se entornan. En vuelo se abren y
           // al aterrizar recobran el gesto neutro. El habla aún manda en la boca.
-          if (dinamica && MW && !C.SNAP && now < until) {
+          const suave = dinamica && MW && !C.SNAP;
+          if (suave && now < until) {
             const tiempo = now - inicioRisa, duracion = until - inicioRisa;
             const u = tiempo / Math.min(duracion, 1500);
             const salida = 1 - sm(.64, 1, u);
@@ -694,7 +724,10 @@
           }
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0;
-          if (!CL && WT[0] < .5 && WT[1] < .5) {
+          // Un golpe o una risa en pleno parpadeo no debe reabrir los ojos
+          // un solo cuadro. El párpado termina el recorrido y cede al gesto.
+          const libre = WT[0] < .5 && WT[1] < .5 && (!suave || WT[4] < .21);
+          if (!CL && (libre || (suave && blinkT >= 0))) {
             if (blinkT < 0 && now > blinkAt) blinkT = now;
             if (blinkT >= 0) {
               const t = now - blinkT;
@@ -702,21 +735,29 @@
               bl = (dbl ? .78 : 1) * (sm(0, 72, t) - sm(99, 225, t));
               if (t >= 225) {
                 blinkT = -1;
-                dbl = !dbl && Math.random() < .18 ? 1 : 0;
+                dbl = libre && !dbl && Math.random() < .18 ? 1 : 0;
                 blinkAt = now + (dbl ? 140 : 2200 + Math.random() * 3800);
               }
             }
           } else if (blinkT >= 0) { blinkT = -1; dbl = 0; blinkAt = now + 2200; }
           const k = C.SNAP ? 1 : 1 - Math.exp(-dt * 11);
+          // Los ojos se adelantan a la sonrisa. Al relajarse la cara, la boca
+          // conserva el gesto un instante más. La voz mantiene su propio reloj.
+          const reaccion = suave ? 1 - Math.exp(-dt * 17 * ritmo) : k;
+          const reposo = suave ? 1 - Math.exp(-dt * 8 * ritmo) : k;
           for (let i = 0; i < MT.length; i++) {
             if (i === jaw && d.mouth && (opening != null || release < 100)) {
               const speed = WT[i] > W[i] ? 40 : 24;
               W[i] += (WT[i] - W[i]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * speed));
-            } else W[i] += (WT[i] - W[i]) * k;
+            } else {
+              const paso = WT[i] < W[i] ? reposo : i <= 4 ? reaccion : k;
+              W[i] += (WT[i] - W[i]) * paso;
+            }
           }
           // blink y happyE comprimen la misma piel. Al parpadear se cede
           // progresivamente el párpado a blink sin modificar los pesos en memoria.
-          const lid = Math.min(1, Math.max(W[0], bl));
+          // Unir ambos cierres sin sobrepasar la piel ni sumar deformaciones.
+          const lid = suave ? W[0] + bl * (1 - W[0]) : Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
           const balance = mover && MW ? mover(dt,(now-born)/1000) : 0;
           if (MW) for (const it of MW) {
@@ -735,9 +776,9 @@
             }
           }
           if (!fiesta) show(MW ? f.o : f.o0 != null ? f.o0 : f.o);
-          FX.tick(dt, f.fx, voice);
+          FX.tick(dt, f.fx, voice, suave);
           if (SP.length) {
-            const closed = Math.max(W[0], bl, W[1], .5 * W[2], .55 * W[3]);
+            const closed = Math.max(lid, W[1], .5 * W[2], .55 * W[3]);
             const op = es > 0 ? 0 : 1 - sm(.12, .57, closed);
             for (const q of SP) q.set(op, k);
           } },
