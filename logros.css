@@ -17,10 +17,9 @@
 .lg-ttl small{font-size:14px;font-weight:800;color:#ffd98a}
 .lg-ring{--p:0;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffc93d calc(var(--p)*1%),rgba(255,255,255,.14) 0);box-shadow:0 4px 0 rgba(0,0,0,.3)}
 .lg-ring b{width:44px;height:44px;border-radius:50%;background:#2a1330;display:grid;place-items:center;font-size:14px;font-weight:900}
-.lg-all{position:relative;border:0;border-radius:999px;padding:12px 22px;font-weight:900;font-size:17px;color:#4a2600;background:linear-gradient(#ffe98a,#ffb830);box-shadow:0 5px 0 #a86a00,0 8px 18px rgba(255,190,60,.35);animation:lgPulse 1.4s ease-in-out infinite}
+.lg-all{position:relative;border:0;border-radius:999px;padding:12px 22px;font-weight:900;font-size:17px;color:#4a2600;background:linear-gradient(#ffe98a,#ffb830);box-shadow:0 5px 0 #a86a00,0 8px 18px rgba(255,190,60,.35)}
 .lg-all i{font-style:normal;display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:6px;border-radius:999px;background:#d93a2f;color:#fff;font-size:13px;padding:0 6px}
 .lg-all:active{transform:translateY(4px);box-shadow:0 1px 0 #a86a00}
-@keyframes lgPulse{50%{transform:scale(1.05)}}
 .lg-tabs{display:flex;gap:6px;padding:4px 14px 6px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
 .lg-tabs::-webkit-scrollbar{display:none}
 .lg-tabs button{position:relative;flex-shrink:0;border:0;border-radius:999px;background:rgba(0,0,0,.32);color:#f1e4ff;font-weight:900;font-size:clamp(13px,1.8vw,16px);padding:9px 16px;transition:background .2s,color .2s,transform .15s}
@@ -92,3 +91,38 @@
 .lg-toast em{font-style:normal;font-size:12px;font-weight:700;opacity:.8}
 @media (prefers-reduced-motion:reduce){.lg-ov,.lg-cer,.lg-cer *,.lg-card,.lg-medal,.lg-all,.lg-rays{animation:none!important}}
 @media (max-width:600px){.lg-legend{display:none}.lg-head{gap:8px}.lg-ring{width:50px;height:50px}.lg-ring b{width:38px;height:38px;font-size:12px}}
+
+/* Inicio. El número es un botón separado y no desplaza la tarjeta del juego. */
+.lg-tile{display:grid;flex:0 0 auto;scroll-snap-align:center;isolation:isolate}
+.lg-tile>.kh-g,.lg-tile>.kh-art,.lg-gift{grid-area:1/1}
+.kx-hub.kh .lg-tile>.kh-g{width:var(--w);box-sizing:border-box}
+.lg-gift{align-self:end;justify-self:end;position:relative;z-index:2;margin:0 2px 3.1em 0;border:0;min-width:48px;min-height:48px;display:grid;place-items:center;background:none;padding:0 2px;cursor:pointer;font:900 clamp(14px,1.45vw,18px)/1 "M PLUS Rounded 1c",system-ui,sans-serif;color:#fff;touch-action:manipulation}
+.lg-lang .lg-gift{margin:0 9% 8% 0;font-size:19px}
+.lg-gift span{display:flex;align-items:center;justify-content:center;gap:2px;padding:1px 7px 2px 3px;min-width:2.65em;box-sizing:border-box;background:linear-gradient(#fc4656,#c61030 84%);border:2px solid #fff5da;border-radius:3em;box-shadow:inset 0 2px 0 #ff98a0,0 2px 0 #801528,0 4px 7px #29114166;text-shadow:0 1px 2px #8c1330;transition:transform .15s}
+.lg-gift svg{width:1.33em;height:1.33em}
+.lg-gift:active span{transform:translateY(2px) scale(.96)}
+.lg-gift:focus-visible span,.lg-gift.gp-focus span{outline:3px solid #ffdf50;outline-offset:2px}
+.lg-local{margin:6px 14px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(14px,1.8vw,18px)}
+.lg-local>b{color:#ffdc8b}
+.lg-local button{min-height:44px;background:#302448;border:1px solid #bda8d6;border-radius:22px;color:white;padding:4px 16px;font-weight:800;white-space:nowrap}
+.lg-tabs .lg-cuenta{display:inline-grid;place-items:center;padding:1px 5px;min-width:20px;box-sizing:border-box;margin-left:6px;border-radius:12px;background:#c50f2b;color:white;font-size:13px;font-weight:900;font-style:normal}
+.lg-amigo{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 3px #28102b50)}
+.lg-mw .lg-amigo{width:64px;height:72px}
+.lg-big .lg-amigo{width:clamp(128px,23svh,210px);height:clamp(128px,23svh,210px)}
+.lg-ov .lg-home,.lg-ov .lg-get{min-height:44px}
+.lg-cer{box-sizing:border-box;overflow-y:auto;justify-content:safe center}
+.lg-cer>*{flex-shrink:0}
+@media(max-width:600px){
+  .lg-head{gap:8px;padding-inline:10px}
+  .lg-head .lg-home{padding:6px 10px 6px 6px}
+  .lg-head .lg-ttl{min-width:90px}
+  .lg-head .lg-ttl b{font-size:18px}
+  .lg-head .lg-ttl small{font-size:12px}
+  .lg-head .lg-ring{display:none}
+  .lg-head .lg-all{font-size:14px;padding:10px 12px}
+  .lg-local{margin-inline:10px}
+  .lg-local button{padding-inline:12px}
+  .lg-card{gap:8px}
+  .lg-card .lg-get{padding:10px;font-weight:800}
+}
+@media(max-height:650px){.lg-cer .lg-paper{display:none}}
