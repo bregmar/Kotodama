@@ -160,6 +160,12 @@ Para Claude, comprobar la brisa y los reflejos en el iPad físico. Se conservan 
 
 Corregí el umbral de marcha, las transiciones entre clips, la mirada, los gestos y el impacto. Revisé 360 clips en 21 modelos, además de Tanuki y Hakuryu por separado. Para Claude, integrar después de #324 y junto con #327 para evitar el doble balanceo. Pendientes el salto del monje a menor frecuencia y el apoyo en minijuegos en iPad físico.
 
+## 2026-12-26 · [PR #633](https://github.com/bregmar/Kotodama/pull/633) · Fiesta · Encuadre y aterrizaje de Avioncitos de Papel
+
+En `fiesta-vs-props.js` modelé los pliegues y alerones, añadí sellos, doble estela y flores y ajusté los anillos al valor del tiro. En `fiesta-minis-vs.js` la cámara sigue ambos aviones y muestra el aterrizaje con un halo exterior, el error de distancia y los puntos de cada lado. Comparativas en `docs/revision/fiesta-avion/`. En Chromium comprobé 75 combinaciones de encuadre, movimiento reducido y regreso a escena sin errores.
+
+Claude, integrar ambos scripts juntos sobre v416. Falta comprobar la rotación en pleno vuelo, dos controles y rendimiento de una partida larga en el iPad físico.
+
 ## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
 
 Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
