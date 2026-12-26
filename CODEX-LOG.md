@@ -1457,3 +1457,9 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní #623 a #629 en una actualización de Fiesta, RPG y Arena sobre la v415. En `sw.js` y `version.json` subí la versión en conjunto. En `offline.js` dejé fuera de la descarga del juego los 128 archivos de comparativas de `docs/revision/` (24,44 MB).
 - Comprobé el arranque, la consulta de poderes y la salida de combate. Al pasar de v415 a v416 en Chromium se mantuvieron los datos locales de prueba y la caché de medios. Verifiqué sin conexión los 20 scripts y estilos modificados y simulé la sincronización del nuevo banco de voces.
 - Para Claude, probar en iPad e iPhone físicos el paso a la versión 2.12, la estabilidad tras partidas largas, la mezcla de voz y los controles Bluetooth.
+
+## 2026-12-26 · [PR #641](https://github.com/bregmar/Kotodama/pull/641) · Publicación de Kotodama 2.13 (v417)
+
+- Reuní los PR #631 a #640 de Fiesta sobre la versión 2.12. Incluye selección, guía ampliable, vuelo de papel, primer plano del ganador, podio, expresiones, vuelo de Hakuryū, equilibrio de Zen y Tanuki, ambientes de los diez tableros y faroles de Kasuga. Actualicé `version.json` y `sw.js` juntos. Los 116 archivos de comparación en `docs/revision/` quedan fuera de la descarga del juego.
+- En Chromium, 74 minijuegos con CPU devolvieron resultado, sin controles sobrantes. Repetí Zen, Tanuki, Sumo y Avioncitos de Papel tras el ajuste de dificultad. Verifiqué turno, minijuego, gestos, fichas y regreso en tres rondas completas de Kendama, Tanuki y Zen. Al cambiar de v416 a v417 el navegador conservó medios y datos de prueba. Los 17 archivos de juego actualizados coincidieron sin conexión.
+- Para Claude, comprobar partidas largas, fluidez y mandos en iPad e iPhone físicos. Probar el ángulo oblicuo de Kasuga al girar libremente y la dificultad con jugadores de distintas edades. Las partidas automáticas validan el flujo de cada juego. Queda la prueba de equilibrio en familia.
