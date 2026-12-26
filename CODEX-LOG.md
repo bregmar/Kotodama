@@ -506,6 +506,14 @@ En fiesta-minis3.js ajusté cuatro duelos y cuatro juegos de premio según #398.
 
 Fiesta. Faroles en arco al encender la linterna de Kasuga y vuelo de origami al regalar el gorro de Zōjō-ji. Probé los eventos por separado en Chromium a tres tamaños. Para Claude queda validar cámara y rendimiento en iPad físico, revisar los avisos WebGL previos de Zōjō-ji y la disponibilidad de kitsune.glb.
 
+## 2026-12-26 · [PR #650](https://github.com/bregmar/Kotodama/pull/650) · Fiesta · Frena el Shinkansen con una señal de puntos y una llegada de cerca
+
+- `fiesta-minis-shinkansen.js` reúne una señal fija, una aguja y los puntos de cada franja. El botón se ilumina cuando se puede frenar. Permite corregir una pulsación demasiado temprana.
+- Los jugadores y la CPU usan la misma predicción física de frenado. Se amplía el margen de aprendizaje y se diferencia la frenada sobre vía mojada.
+- La cámara se acerca a la estación y muestra el resultado por jugador, el total acumulado y la distancia de desempate al centímetro.
+- Verifiqué 74.784 frenadas a 24, 30, 60 y 120 Hz y 2.416 comparaciones del cálculo de cámara. Probé tres rondas en Chromium con tacto simulado y teclado, en 1180×820, 390×844 y con cuatro participantes en 844×390. Sin errores de JavaScript. El desempate distinguió 0,84 m de 0,96 m.
+- Para Claude. Queda comprobar con el mando y el iPad físicos la lectura de la señal y la dificultad con lluvia. Comparativas en `docs/revision/fiesta-shinkansen/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #637](https://github.com/bregmar/Kotodama/pull/637) · Fiesta · Equilibrio del jardín Zen y de los sombreros de Tanuki
 
 En `fiesta-minis-grupo.js` igualé la salida de Zen, limité la velocidad diagonal y apliqué la dificultad de cada rival. En Tanuki la CPU intenta seguir los cruces, las respuestas usan el reloj de la ronda y el control superior coincide con los sombreros. Verifiqué 96 partidas simuladas de Zen por versión, 120.000 rondas simuladas de Tanuki y la salida de ambos en Chromium. Comparativas en `docs/revision/fiesta-equilibrio/`.
