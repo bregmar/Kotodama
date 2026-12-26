@@ -1,4 +1,4 @@
-// Kotodama: acabado de juguete para los 6 tableros de la Fiesta (G.FZ_PULIDO).
+// Kotodama: acabado de juguete para los tableros de la Fiesta (G.FZ_PULIDO).
 // Se llama una vez al armar el tablero: casillas gruesas con borde redondeado y cara de caramelo (anillo blanco),
 // copas de árboles, arbustos y rocas con sombreado suave (sin facetas), destellos sobre las casillas especiales
 // y casillas que respiran. Todo con mallas compartidas: casi no suma draw calls (pensado para iPad).
@@ -19,9 +19,80 @@ const lathe = (prof, seg = 48) => { const TH = T(), pos = [], nor = [], col = []
 const C3 = (hex) => { const c = new (T().Color)(hex); return [c.r, c.g, c.b]; };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const GC = {};
-// base de la casilla: disco grueso de cerámica crema con canto redondeado (más oscuro abajo)
-const baseGeo = (big) => GC['b' + big] || (GC["b" + big] = lathe([[0, -.17], [1.1, -.17], [1.17, -.13], [1.2, -.04], [1.195, .08], [1.165, .16], [1.11, .205], [1.02, .225], [0, .225]]
-  .map(([r, y]) => [r * big, y, mix([.62, .58, .55], [1, 1, 1], Math.max(0, Math.min(1, (y + .17) / .3)))]), 56));
+// Canto de laca, filete dorado y corona de marfil. El dibujo circular
+// se proyecta desde arriba, sin costura y con el mismo ancho relativo en el templo.
+const baseGeo = (big) => {
+  const id = 'b' + big;
+  if (GC[id]) return GC[id];
+  const perfil = [
+    [0,-.17,0x36233f],[1.1,-.17,0x36233f],[1.16,-.06,0x562749],
+    [1.17,.024,0x913441],[1.2,.055,0xe47929],[1.2,.095,0xffd46a],
+    [1.175,.135,0xfff2ba],[1.12,.196,0xfffcf3],[1.04,.217,0xffffff],
+    [.89,.217,0xffffff],[0,.217,0xffffff]
+  ];
+  const g = lathe(perfil.map(([r,y,k]) => [r * big,y,C3(k)]), 44);
+  const a = g.attributes.position, uv = new Float32Array(a.count * 2);
+  for (let i = 0; i < a.count; i++) {
+    uv[2*i] = .5 + a.getX(i) / (2.4 * big);
+    uv[2*i+1] = .5 + a.getZ(i) / (2.4 * big);
+  }
+  g.setAttribute('uv', new (T().Float32BufferAttribute)(uv,2));
+  return GC[id] = g;
+};
+const corona = () => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 512;
+  const g = cv.getContext('2d');
+  if (!g) return null;
+  g.translate(256,256);
+  const disco = (x,y,r,c) => {
+    g.fillStyle = c; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+  };
+  // Dos hilos de oro, una sombra bajo el esmalte y ocho flores de ciruelo.
+  for (const [r,c] of [[366,'#fffdf4'],[245,'#bf702d'],[241,'#ffe595'],
+                       [238,'#fff7df'],[208,'#faca68'],[204,'#a25130'],[199,'#623343']]) {
+    disco(0,0,r,c);
+  }
+  for (let j = 0; j < 8; j++) {
+    g.rotate(Math.PI/4);
+    g.save(); g.translate(0,223);
+    for (let i = 0; i < 5; i++) {
+      g.rotate(Math.PI*2/5);
+      disco(0,7,5.4,'#d99039'); disco(0,6,4.6,'#ffc967');
+    }
+    disco(0,0,4,'#fffbee'); g.restore();
+    for (let k = 0; k < 2; k++) {
+      g.beginPath(); g.arc(0,0,222,.09+k*.32,.375+k*.32);
+      g.lineWidth=3; g.strokeStyle='#e9ae52'; g.stroke();
+    }
+  }
+  const t = new (T().CanvasTexture)(cv);
+  t.colorSpace = 'srgb'; t.anisotropy = 4;
+  return t;
+};
+
+// La punta blanca del cono se perdía sobre los senderos claros. Esta flecha
+// tiene un perfil ancho, bisel de oro e interior claro dentro del mismo dibujo.
+const flecha = () => {
+  if (GC.flecha) return GC.flecha;
+  const TH = T(), pos = [], col = [], idx = [];
+  const contorno = [[0,.33],[-.41,-.006],[-.41,-.32],[0,-.095],[.41,-.32],[.41,-.006]];
+  for (const [esc,y,tono] of [[1,0,0x392038],[1,.055,0x482742],[.82,.08,0xffbe40],[.63,.105,0xfffbdc]]) {
+    const color = C3(tono), ini = pos.length / 3;
+    contorno.forEach(([x,z],i) => {
+      pos.push(x*esc,y,z*esc); col.push(...color);
+      if (!ini) return;
+      const a = ini+i, b = ini+(i+1)%6;
+      idx.push(a-6,b-6,a,a,b-6,b);
+    });
+  }
+  idx.push(18,19,20,18,20,21,18,21,22,18,22,23);
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(pos,3));
+  g.setAttribute('color', new TH.Float32BufferAttribute(col,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return GC.flecha = g;
+};
 // cara de color: domo bajo de caramelo, centro más claro, anillo blanco y orilla más oscura
 const topGeo = (hex, big) => { const id = 't' + hex + '_' + big; if (GC[id]) return GC[id]; const c = C3(hex), W = [1, 1, 1], lt = mix(c, W, .14), dk = mix(c, [0, 0, 0], .18);
   const P = [[0, .075, lt], [.3, .072, mix(lt, c, .3)], [.55, .062, c], [.69, .052, c], [.7, .051, mix(c, W, .85)], [.77, .046, mix(c, W, .85)], [.78, .045, c], [.86, .03, c], [.91, .005, dk], [.93, -.03, dk]];
@@ -79,11 +150,40 @@ const icoTex = (k, hex) => { if (ICO[k]) return ICO[k]; const cv = document.crea
   const t = new TH.CanvasTexture(cv); t.colorSpace = TH.SRGBColorSpace || 'srgb'; t.anisotropy = 4; return ICO[k] = t; };
 
 // ---------- casillas de juguete ----------
-let baseM = null, seaM = null;
-const tiles = (st, S) => { const TH = T(); if (!S.tiles) return; baseM = baseM || new TH.MeshStandardMaterial({ color: 0xfff4e2, vertexColors: true, roughness: .38, metalness: 0 }); seaM = seaM || new TH.MeshStandardMaterial({ color: 0x9aa0a8, vertexColors: true, roughness: .5 });
+let baseM = null, seaM = null, flechaM = null;
+const tiles = (st, S) => {
+  const TH = T(); if (!S.tiles) return;
+  if (!baseM) {
+    baseM = new TH.MeshStandardMaterial({ map:corona(), vertexColors:true, roughness:.42, metalness:.09 });
+    seaM = baseM.clone(); seaM.color.set(0xbacfeb);
+    flechaM = new TH.MeshBasicMaterial({ vertexColors:true, side:TH.DoubleSide });
+  }
   const live = [];
   S.tiles.forEach((t, i) => { const n = S.nodes[i], g = t.g, big = n.k === 'shrine' ? 1.5 : 1, base = g.children[0], top = t.top; if (!base || !top || !top.material) return;
     base.geometry = baseGeo(big); base.material = n.sea ? seaM : baseM;
+    if (n.k === 'jct' || n.nx.length > 1) {
+      const salidas = g.children.filter(c => c.isGroup && c.children[0]?.geometry?.type === 'ConeGeometry');
+      for (const soporte of salidas) {
+        const punta = soporte.children[0];
+        punta.geometry = flecha(); punta.material = flechaM;
+        punta.rotation.set(0,0,0);
+        // Limitar la anchura al sector disponible entre dos salidas próximas.
+        // Se conservan el eje y el orden de las rutas, también con cámara girada.
+        let ancho = 1, lado = 0;
+        for (const otra of salidas) if (otra !== soporte) {
+          const delta = soporte.rotation.y - otra.rotation.y;
+          const libre = 1.92 * Math.abs(Math.sin(delta/2));
+          if (libre < ancho) {
+            ancho = libre;
+            lado = Math.sign(Math.sin(delta));
+          }
+        }
+        // En Chūreitō hay dos salidas a 12 grados. Desplazar las puntas
+        // en paralelo para conservar su legibilidad en la pantalla pequeña.
+        punta.scale.set(Math.max(.48,ancho),1,.9);
+        punta.position.set(lado * Math.max(0,.48-ancho) * .55,0,.09);
+      }
+    }
     const m = top.material, hex = m.color.getHex(); top.geometry = topGeo(hex, big); m.color.set(0xffffff); m.vertexColors = true; m.roughness = .26; m.emissiveIntensity = Math.min(m.emissiveIntensity, n.k === 'shrine' ? .45 : .1); m.needsUpdate = true;
     const icm = g.children.find(c => c !== base && c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm) { icm.position.y = .345; icm.renderOrder = 2; if (!G.FZ_PUL_NOICO) { const tx = icoTex(n.k, hex); if (tx) { icm.material.map = tx; icm.material.needsUpdate = true; icm.scale.setScalar(1); } } }
     if (['evt', 'bev', 'shop', 'item', 'prz', 'vs', 'shrine', 'start', 'fox', 'flip', 'rev', 'senbei'].includes(n.k) && icm) live.push([icm, i * .7, n.k === 'bev' || n.k === 'shrine' ? .09 : .05]); });

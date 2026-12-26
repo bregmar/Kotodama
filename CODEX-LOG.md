@@ -104,6 +104,16 @@ Ajusté las pausas del duelo, premio, estrella y campeón, las ondas de luz, el 
 
 En fiesta.js y fiesta-gente.js suavicé las salidas, frenadas, giros y el seguimiento de cámara del tablero. Revisé la escala de fichas, la trayectoria a tres frecuencias simuladas y las vistas de Sensō-ji en Chromium. Para Claude, conservar esta entrada y las demás al integrar tras #306. Pendiente una partida completa con cruces, nubes y mandos en iPad físico.
 
+## 2026-12-26 · PR pendiente · Fiesta · Casillas de laca, flechas de cruce y senderos continuos
+
+- Redibujé las casillas de los diez tableros con base de laca, doble filete dorado y flores de ciruelo. La textura se comparte y los símbolos originales conservan sus colores.
+- Las flechas de los cruces tienen borde oscuro y se separan según el ángulo de las salidas, incluidas las dos a 12 grados en Chūreitō.
+- El camino de Kinkaku-ji lleva grava rastrillada y bambú ajustado a la longitud real de cada tramo. En Nara, Kasuga, Zōjō-ji, Ginkaku-ji y Yasaka hay piedra con relieve pintado y base continua. La sombra se calcula solo al crear los caminos. Archivos `fiesta-pulido.js`, `fiesta-scene2.js`.
+
+Comparé en Chromium las 499 casillas de los diez tableros con main. Coinciden posición, tipo, conexiones y precio. Verifiqué la separación de las 84 flechas sobre los planos, el modo kFzPul=0 y la salida de la escena. Capturas en cuatro tableros con iPad e iPhone simulados. En las vistas medidas de Kinkaku-ji las llamadas de dibujo quedaron por debajo de 800, sin añadir luces ni pasadas de renderizado.
+
+Para Claude, probar en iPad físico, sobre todo el cruce de la colina en Kinkaku-ji y el de Chūreitō. El rendimiento de la GPU del dispositivo está pendiente. No cambia la versión.
+
 ## 2026-12-20 · [PR #318](https://github.com/bregmar/Kotodama/pull/318) · Fiesta · Cielo y profundidad de los tableros con sombras estables
 
 Cielo diurno, bruma por distancia, estabilización de las sombras y corrección de avisos WebGL. Para Claude, integrar tras #310. Probé Sensō-ji con el césped de #301. La combinación independiente con #300 mostró reversos de hojas negros que requieren alinear las normales. Pendientes los demás templos y rendimiento en iPad físico.
