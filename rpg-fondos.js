@@ -151,18 +151,38 @@
       anterior = cima;
     }
   }
+  // Los barrancos se abren cuesta abajo. Las vertientes de nieve comparten
+  // su perfil con la roca, con crestas iluminadas desde la izquierda.
   function volcán(p, x, y, h, colores) {
     const [sombra, sol, nieve, hielo] = pal(colores);
-    for (let i = -2 * h; i <= 2 * h; i++) {
-      const d = abs(i), t = max(0, d - h * .11);
-      const j = max(0, t * .77 - t * t * .13 / h) + hash(i >> 1, 9) * 1.6;
-      for (let z = floor(j); z < h; z++) {
-        const roca = hash(floor(i / (1 + z * .055)), 17);
-        const luz = i < 0 ? roca > .21 : roca > .74;
-        const alto = h * (.29 + roca * .135) + 1.6 * sin(i * 1.3);
-        const c = z <= alto ? (luz ? nieve : hielo) : luz ? sol : sombra;
-        p.set(x + i, y - h + z, c);
+    const roca = [sombra, mix(sombra, sol, .54), sol, mix(sol, hielo, .5)];
+    const capa = [mix(hielo, sombra, .23), hielo, mix(hielo, nieve, .62), nieve];
+    const ruido = sr(632);
+    const radio = Math.ceil(h * .111) + 32;
+    const loma = Array.from({length: radio * 2 + 1}, () => ruido());
+    x = round(x);
+    for (let j = 0; j < h; j++) {
+      const f = j / h, ancho = round(h * (.111 + f * .93 + f * f * .78));
+      const escala = 1.6 + f * h * .115, curva = sin(f * 9) * 1.7;
+      for (let i = -ancho; i <= ancho; i++) {
+        const u = (i + curva) / escala + radio, a = floor(u), dx = u - a;
+        const surco = loma[a] * (1 - dx) + loma[a + 1] * dx;
+        const rumbo = i < 0 ? 2 : 1;
+        const filo = dx < .23 + .31 * surco ? 1 : (surco < .53 ? -1 : 0);
+        const lado = clamp(rumbo + filo + (surco < .22 ? -1 : 0), 0, 3);
+        const nivel = .24 + surco * .24 + .027 * sin(i * .74 + j * .61) - (i > 0 ? .04 : 0);
+        let tono = f <= nivel ? capa[lado] : roca[lado];
+        if (abs(i) === ancho || j === 0) tono = i < 0 ? nieve : hielo;
+        else if (f < nivel + .13 && surco > .71 && dx < .24) tono = capa[lado];
+        p.set(x + i, y - h + j, tono);
       }
+    }
+    // Bruma junto al pie, nubes largas que atraviesan la ladera.
+    p.luz(x, y, h * 2, h * .87, sol, .44);
+    for (let i = 0; i < 8; i++) {
+      const u = x + (ruido() - .5) * h * 2.56, v = y - h * (.21 + ruido() * .25);
+      p.luz(u, v, (ruido() + .39) * h, 2 + ruido() * 6, hielo, .52);
+      p.luz(u + 5, v - 2, h * .42, 1.22, nieve, .45);
     }
   }
   function cedro(p, x, y, h, tonos, nevado = false) {
@@ -323,43 +343,203 @@
     p.mancha(x, y - 18 * s, 1.6 * s, 1.6 * s, piedra[2]);
   }
 
+  // Senderos de color en bandas. La perspectiva achata las manchas lejanas.
+  // Las cuadrículas se calculan una sola vez por escenario, nunca en amb().
+  function veta(w, h, dx, dy, semilla) {
+    const ancho = 2 + floor(w / dx), rnd = sr(semilla);
+    const campo = Float32Array.from({ length: ancho * (2 + floor(h / dy)) }, rnd);
+    return (x, y) => {
+      const u = x / dx, v = y / dy, a = floor(u), b = floor(v);
+      const i = b * ancho + a, j = i + ancho, f = u - a, g = v - b;
+      return (campo[i] + (campo[i + 1] - campo[i]) * f) * (1 - g)
+        + (campo[j] + (campo[j + 1] - campo[j]) * f) * g;
+    };
+  }
+
+  // Corolas de cinco pétalos, con un lado a contraluz.
+  function flor(p, x, y, tamaño, R, tono) {
+    const s = tamaño, d = x % 2 ? 1 : -1;
+    p.line(x - d, y + s * 4, x, y, R[0], 2);
+    p.line(x, y + s * 4, x, y, R[2]);
+    for (const k of lados) {
+      p.line(x, y + s * 3, x + k * s * 2, y + s, R[1], s);
+      p.line(x, y + s * 3 - 1, x + k * s * 2, y + s - 1, R[3]);
+    }
+    const sombra = mix(tono, vino, .42), claro = mix(tono, blanco, .52);
+    for (let i = 0; i < 5; i++) {
+      const a = i * PI * .4 - 1.57;
+      const u = x + cos(a) * s * 1.35, v = y + sin(a) * s;
+      p.mancha(u, v + 1, s * .95, s * .93, sombra);
+      p.mancha(u, v, s * .95, s * .88, i === 0 || i === 4 ? claro : tono);
+    }
+    p.mancha(x, y + .35, .86 * s, .72 * s, miel);
+    p.set(x - 1, y - 1, blanco);
+  }
+
+  function camino(p, z, R) {
+    const { piso, H, W, centro: c, id } = z, largo = H - piso;
+    const bosque = id === 'bosque', musgo = id === 'aokigahara' || id === 'cedro';
+    const hierba = bosque || musgo || id === 'llanura' || id === 'bambu';
+    const nieve = id === 'zojoji' || id === 'cerezo', mar = id === 'ryugu' || id === 'marea';
+    const roca = id === 'fuji' || id === 'cueva' || id === 'orochi' || id === 'manantial';
+    const agua = mar || id === 'manantial', grano = sr(591);
+    const margen = hierba ? pal(musgo ? '0f2335 163d42 316650 67a960 9ddb77'
+      : id === 'llanura' ? '21373f 426b42 80a044 bacc52 fff6a6'
+      : bosque ? '222438 494737 85723c d2a442 ffd765'
+      : '152f38 315646 679443 adbb4d f8ee80') : R;
+    const mancha = veta(p.w, largo, 36, 12, 240), mus = veta(p.w, largo, 8, 4, 818);
+    const tonos = [R[2], R[1], R[0], R[4]];
+    const luz = Array.from({length: 33}, (_, i) => entre(tonos, i / 32));
+    const pasto = Array.from({length: 28}, (_, i) => entre(margen, i / 27));
+    const ancho = t => W * (.115 + t * .31);
+    const eje = j => c + sin(j * .041) * W * .025;
+    for (let j = 0; j < largo; j++) {
+      const t = j / largo, y = piso + j, cx = eje(j), lado = ancho(t);
+      const fuga = j * (1.71 - t * .76);
+      const cielo = .64 - t * .48, foco = j * .41 + W * .18;
+      for (let x = 0; x < p.w; x++) {
+        const u = x - cx, v = abs(u) / W;
+        const a = mancha(x, fuga), b = mus(x, fuga), manchon = a * .6 + b * .4 - .5;
+        // El claro permanece tranquilo. El material gana contraste fuera de los pies.
+        const pendiente = abs(u) - lado + manchon * .21 * W;
+        const sol = max(0, 1 - abs(u + W * .08 - j * .19) / foco);
+        const brillo = cielo + sol * .21 - v * .24 + floor(manchon * 9) * .038;
+        let banda = round(brillo * 32);
+        if (hierba && pendiente > 0) {
+          const i = round(21 - t * 13 - v * 6 + manchon * 13 + (pendiente < 4 ? 3 : 0));
+          p.set(x, y, pasto[clamp(i, 0, 27)]);
+        } else {
+          if (agua) {
+            const onda = sin(.096 * x + sin(j * .25)) + sin(.268 * j + 3.8 * a);
+            if (abs(onda) < .11) banda += 3;
+          }
+          p.set(x, y, luz[clamp(banda, 0, 32)]);
+        }
+      }
+    }
+    // Motas de piedra, hierba en grupos y hojas de arce caídas.
+    for (let n = 0; n < p.w * 1.2; n++) {
+      const t = grano(), j = floor(t * largo), x = floor(grano() * p.w), y = piso + j;
+      const u = abs(x - eje(j)) / W, i = (y * p.w + x) * 4;
+      const base = [p.d[i], p.d[i + 1], p.d[i + 2]];
+      const lejos = u + .16 * grano() < .21 + t * .28;
+      const alt = nieve ? blanco : R[4], brillo = mix(base, alt, lejos ? .17 : .38);
+      const sombra = mix(base, tinta, lejos ? .16 : .36);
+      if (hierba && u > .11 + t * .31 && !lejos) {
+        const tam = 2 + t * 5, filo = mix(brillo, margen[4], .31);
+        for (let b = -2; b <= 2; b++) {
+          const dx = b * tam * .42, altura = (1 - abs(b) * .2) * tam * (.52 + grano());
+          p.line(x + b, y, x + dx, y - altura, b > 0 ? base : sombra);
+          p.line(x + b, y - 1, x + dx - 1, y - altura, b === 2 ? filo : brillo);
+        }
+        if (n % 13 === 0 && u > .36 && u < .54) flor(p, x, y - 4, 1, margen, n % 2 ? crema : sakura[2]);
+      } else if (roca && !lejos) {
+        const r = 2 + t * 8;
+        peña(p, x, y, r, r * .44, [sombra, base, brillo, mix(brillo, alt, .47)]);
+      } else {
+        const w = 1 + round(grano() * (3 + 5 * t));
+        p.caja(x, y, w, 1, sombra);
+        p.caja(x + 1, y - 1, w * .67, 1, brillo);
+        if (n % 4 === 0) p.caja(x - 2, y + 2, 2, 1, brillo);
+      }
+      if ((bosque || id === 'rio' || id === 'cerezo') && n % 9 === 0 && !lejos) {
+        const hojas = bosque ? arce : sakura;
+        p.caja(x - 3, y + 1, 6, 1, sombra);
+        p.line(x - 2, y, x + 2, y - 2, hojas[2]);
+        p.line(x, y, x - 1, y - 2, hojas[3]); p.set(x + 1, y, hojas[1]);
+      }
+    }
+    for (const d of lados) p.luz(c + d * W * .61, H * .85, W * .58, largo, tinta, .6);
+  }
+
+  // Luz filtrada entre las ramas. Cada franja nace de la misma abertura
+  // que el contraluz detrás de las copas y alcanza el suelo en perspectiva.
+  function haces(p, z, foco, alto, color, k) {
+    const seed = sr(134), { piso, H, W } = z;
+    for (let i = 0; i < 8; i++) {
+      const pendiente = (i - 3) * .35 + seed() * .19, ancho = seed() * .13 + .027;
+      const hasta = piso + (H - piso) * (.2 + seed() * .55);
+      const fuerza = k * (.42 + seed() * .67);
+      for (let y = round(alto); y < hasta; y++) {
+        const t = (y - alto) / (hasta - alto);
+        const x = foco + pendiente * (y - alto), r = (y - alto + 10) * ancho;
+        const brillo = fuerza * (1 - t * t);
+        const pixels = p.d;
+        for (let j = max(0, floor(x - r)); j < min(p.w, x + r); j++) {
+          const f = brillo * clamp((1 - abs(j - x) / r) * 3, 0, 1);
+          const v = 4 * (y * p.w + j);
+          if (f <= 0) continue;
+          const op = f + pixels[v + 3] / 255 * (1 - f), peso = f / op;
+          for (let a = 0; a < 3; a++) pixels[v + a] += (color[a] - pixels[v + a]) * peso;
+          pixels[v + 3] = op * 255;
+        }
+      }
+      if (abs(pendiente) < .82) p.luz(foco + (hasta - alto) * pendiente, hasta, W * .17, 11, color, fuerza);
+    }
+  }
+
+  // Incrustaciones de pétalos de ciruelo y metal batido. Todo queda bajo
+  // las figuras, en la capa del firme. Las juntas del enlosado siguen visibles.
+  function emblema(p, z, R, flores, lado) {
+    const { W, centro: c, H, piso } = z, alto = H - piso;
+    const x = c, y = piso + alto * .36;
+    const a = min(W * .278, alto * .9), b = min(a * .35, alto * .17);
+    const oscuro = mix(R[1], tinta, .32), oro = mix(R[1], lado, .52);
+    const laton = mix(oro, R[1], .55), luz = mix(oro, crema, .44);
+    function arco(r, desde, hasta, tono, dy = 0) {
+      let u = x + cos(desde) * r * a, v = y + sin(desde) * r * b;
+      const n = max(1, round((hasta - desde) * a * r * .6));
+      for (let j = 1; j <= n; j++) {
+        const f = desde + (hasta - desde) * j / n;
+        const X = x + cos(f) * r * a, Y = y + sin(f) * r * b;
+        p.line(u, v + dy, X, Y + dy, tono); u = X; v = Y;
+      }
+    }
+    arco(1, 0, PI * 2, oscuro, 1);
+    arco(1, 0, PI * 2, oro);
+    arco(.88, 0, PI * 2, laton);
+    arco(.145, 0, PI * 2, oro);
+    for (let j = 0; j < flores; j++) {
+      const f = 2 * PI * j / flores - PI * .5;
+      const xy = (u, v) => [x + a * (u * cos(f) - v * sin(f)), y + b * (u * sin(f) + v * cos(f))];
+      const pts = [[.14,0],[.48,-.21],[.64,-.18],[.75,-.09],[.66,0],[.75,.09],[.64,.18],[.48,.21]].map(q => xy(...q));
+      for (let i = 0; i < pts.length; i++) p.line(...pts[i], ...pts[(i+1)%pts.length], laton);
+      p.line(...xy(.14, 0), ...xy(.49, 0), oro);
+      const [u,v] = xy(.94,0);
+      p.mancha(u,v,2.4,1.5,oscuro); p.caja(u-1,v-1,2,2,luz);
+      arco(.94, f + .09, f + PI * .63 / flores, laton);
+    }
+  }
+
   // La calle conserva la fuga durante el desplazamiento. Los reflejos rotos
   // siguen juntas y charcos. El área de los pies se deja en medios tonos.
   function suelo(p, zona, colores, tipo = 'tierra') {
     const { centro, W, piso: y, H } = zona;
     const R = pal(colores), largo = H - y;
-    const sendero = tipo === 'tierra', madera = tipo === 'madera';
-    const rnd = sr(614), paso = max(20, W * .17);
+    if (tipo === 'tierra') return camino(p, zona, R);
+    const madera = tipo === 'madera';
+    const rnd = sr(614);
     p.franja(y, largo, R.slice(0, 3));
     for (let j = y, fila = 0; j < H; fila++) {
       const t = (j - y) / largo, h = round(3 + t * 14), ancho = round(10 + t * 38);
       const base = entre(R.slice(0, 3), t);
       if (madera) p.caja(0, j, p.w, 1, mix(base, tinta, .36));
-      const lado = paso + (j - y) * 1.65;
       for (let i = -ancho * 2; i < p.w; i += madera ? ancho * 3 : ancho) {
         const x = i + (fila % 2 ? ancho * .51 : 0), w = madera ? ancho * 3 : ancho;
-        const borde = abs(x - centro) > lado + rnd() * 13;
         const centroLuz = max(0, .69 - abs(x - centro) / W);
-        const color = sendero && borde ? mix(R[3], R[2], min(1, t * 1.4 + rnd() * .23))
-          : mix(base, rnd() > .6 ? R[4] : R[2], .19 * rnd());
+        const color = mix(base, rnd() > .6 ? R[4] : R[2], .19 * rnd());
         const c = mix(color, R[4], centroLuz * .21), hi = mix(c, R[4], .24), lo = mix(c, R[2], .29);
-        if (!sendero && !madera) {
+        if (!madera) {
           p.caja(x, j, w, h, lo);
           p.caja(x + 1, j + 1, w - 1, h - 1, c);
           p.caja(x + 2, j + 1, rnd() * (w - 3), 1, hi);
           p.caja(x + w - 3, j + h - 2, 2, 2, lo);
           p.set(x + 1, j + h - 2, lo);
           if (rnd() > .83) p.line(x + 4, j, x + 2, j + 2, lo);
-        } else if (madera) {
+        } else {
           p.caja(x, j + 1, w - 1, h - 1, c);
           p.caja(x, j + 1, w - 1, 1, hi);
           p.caja(x + 2, j + 2, 1, 1, lo);
-        } else {
-          p.mancha(x, j + h * .61, w * (.4 + rnd()), h * (.25 + rnd()), c);
-          if (borde) for (let b = 0; b < 5; b++) {
-            const a = x + rnd() * w - w / 2, v = j + rnd() * h;
-            p.line(a, v, a + rnd() * 3 - 1, v - 1 - 3 * t, hi);
-          }
         }
         for (let k = 0; k < (madera ? 7 : 3); k++) {
           const a = x + rnd() * .69 * w, v = j + rnd() * h;
@@ -370,6 +550,10 @@
     }
     // Penumbra de los bordes y manchas de luz reflejada.
     for (const s of lados) p.luz(centro + s * W * .68, H * .87, W * .72, largo, tinta, .63);
+    const fiesta = zona.id === 'hoshimura' || zona.id === 'gion';
+    if (fiesta || zona.id === 'inari' || zona.id === 'lluvia' || zona.id === 'trueno') {
+      emblema(p, zona, R, fiesta ? 5 : 6, fiesta ? papel[3] : R[4]);
+    }
     p.luz(centro, y + largo * .14, W * .62, largo * .67, R[4], .14);
   }
 
@@ -405,11 +589,8 @@
         const u = x - d * i * .022 * z.W, y = z.H * (.81 + i * .04);
         masa(p, u, y, 20 + rnd() * 13, 12, R, i + 124, true);
         for (let j = 0; j < 9; j++) {
-          const v = u + rnd() * 30 - 15, b = y - rnd() * 27;
-          p.line(v, y, v - 3 * d, b + 1, R[2]);
-          p.line(v, b + 7, v - 8 * d, b + 4, R[3], 2);
-          p.caja(v - 3 * d - 2, b - 1, 4, 2, corola);
-          p.set(v - 3 * d, b, crema);
+          const v = round(u + rnd() * 34 - 17), b = round(y - rnd() * 22);
+          flor(p, v, b, 1 + (j % 4 === 0 ? 1 : 0), R, j % 3 ? corola : crema);
         }
       }
     }
@@ -587,7 +768,7 @@
     capa(0, p => {
       cielo(p, h, calle ? '0b1937 103c63 1b728b dd7298 ffb399' : '0b103b 232363 6953a5 e76786 ffaa73', 125);
       nubes(p, h, calle ? '2c3e7a 3c5389 6773a3 b585b1' : '433678 63438b 975897 e889a3');
-      astro(p, round(c + W * (calle ? -.164 : .14)), round(h * (calle ? .22 : .32)), round(e * 12), pal('ffb4aa')[0], true);
+      astro(p, round(c + W * (calle ? -.215 : .223)), round(h * (z.H > W ? .49 : .359)), round(e * (z.H > W ? 9 : 11)), pal('ffb4aa')[0], true);
       cordillera(p, h, h * .39, '533672 603774 9b567d');
       cordillera(p, h, h * .29, '2e2455 3e2c60 664779', 103);
       for (let i = 0; i < WW; i += 19) {
@@ -788,16 +969,16 @@
     capa(0, p => {
       cielo(p, h, '202457 76457d e47376 ffaf61 ffe494', 29);
       nubes(p, h, '9c4f75 d3616a ee8366 ffc582');
-      astro(p, sol, h * (movil ? .597 : .46), (movil ? 7 : 12) * e, miel);
-      volcán(p, c + W * .164, h, round(h * .58), '785075 b05c74 ffe29c e89586');
-      cordillera(p, h, h * .44, '7b4762 9c5671 ea9274');
-      cordillera(p, h, h * .29, '493853 5e4061 ae5965', 140);
+      astro(p, sol, h * (movil ? .713 : .49), (movil ? 7 : 12) * e, miel);
+      volcán(p, c + W * .164, h, round(h * (movil ? .31 : .56)), '785075 b05c74 ffe29c e89586');
+      cordillera(p, h, h * (movil ? .18 : .44), '7b4762 9c5671 ea9274');
+      cordillera(p, h, h * (movil ? .13 : .29), '493853 5e4061 ae5965', 140);
       arboleda(p, z, pal('452e51 583455 854055 c76b61'), .025, h * .54);
       p.luz(sol, h * .66, W * .44, h, papel[2], .55);
     });
     capa(.38, p => {
       arboleda(p, z, pino, .17, h * .96);
-      if (!puente) torii(p, c + 4, h + 2, round(h * .37), lacre);
+      if (!puente) torii(p, c + 4, h + 2, round(h * (movil ? .285 : .37)), lacre);
       for (const d of lados) {
         tronco(p, c + d * W * .443, h + 2, round(13 * e), d, piedra, oro);
         for (let i = 0; i < 5; i++) {
@@ -816,6 +997,7 @@
         maleza(p, z, jade, miel);
         for (const d of lados) toro(p, c + d * W * .22, h + 3, 1.16);
       }
+      haces(p, z, sol, h * (movil ? .713 : .49), crema, .178);
       for (let j = 0; j < 16; j++) {
         const x = c + (hash(j, 4) - .5) * W * 1.24;
         const y = h + hash(j, 8) * h * .88;
@@ -831,6 +1013,55 @@
   }
   lugar('bosque', 'Bosque de cedros', 'Capítulo 2', bosque);
   lugar('puente', 'Puente del barranco', 'Capítulo 2', bosque);
+
+  // Los contrafuertes del gran cedro se ensanchan a ras de suelo. Las
+  // estrías siguen la curva de cada raíz hasta la abertura del santuario.
+  function cedroSagrado(p, z, corteza, musgo, luz) {
+    const { piso: h, centro: c, W } = z;
+    const ancho = min(W * .32, h * 1.55);
+    const R = pal('0b1b31 1e3142 355046 537752 98cb69');
+    const cuerda = pal('522d31 b57e43 f4c56e fff6d6');
+    for (const d of lados) {
+      const rnd = sr(622 + d);
+      for (let j = 0; j < h; j++) {
+        const t = j / h, u = t * t, q = sin(9 * t + d);
+        const base = c + d * ancho * (.045 + .26 * t + .7 * u * u + .04 * q);
+        const radio = ancho * (.13 + .09 * u - .05 * q) + 1.1 * sin(j * .26);
+        const borde = base - d * radio;
+        p.caja(base - radio, j, 2 * radio, 1, corteza[0]);
+        for (let k = 0; k < 6; k++) {
+          const a = borde + d * radio * (.08 + k * .31 + .04 * sin(13 * t + k));
+          const n = k < 2 ? 2 : 1;
+          const b = radio * (.22 + .09 * cos(17 * t + k));
+          p.caja(a, j, b, 1, R[n]);
+          if (sin(21 * t + k * 6.6) > -.6) p.caja(a, j, b * .33, 1, R[n + 1]);
+        }
+        p.caja(borde, j, 1 + rnd() * 2, 1, R[t > .47 ? 3 : 2]);
+        if (j % 7 === 0 && t > .3 && t < .92) {
+          const x = base + radio * (.28 + .57 * rnd()) * d;
+          masa(p, x, j, 6 + rnd() * 6, 5, musgo, j + d);
+          p.line(x, j, x, j + rnd() * 12, musgo[1], 1);
+        }
+      }
+      masa(p, c + 9 * d, 9, 31, 18, musgo, 71 + d, true);
+    }
+    // Cuerda ceremonial trenzada y tiras de papel dobladas.
+    const r = round(ancho * .47);
+    for (let i = -r; i <= r; i++) {
+      const u = i / r, y = round(h * (.69 - .13 * u * u));
+      p.caja(c + i, y, 1, 4, cuerda[0]);
+      p.caja(c + i, y, 1, 3, cuerda[1]);
+      p.caja(c + i, y + (i + r) % 3, 1, 1, cuerda[2]);
+    }
+    for (const k of [-2,-1,0,1,2]) {
+      const u = k * .36, x = round(c + r * u), y = round(h * (.69 - .13 * u * u)) + 2;
+      for (let j = 0; j < 3; j++) {
+        const a = x + (j % 2 ? -1 : 1);
+        p.line(a, y + j * 3, a - 1, y + j * 3 + 3, cuerda[3], 2);
+      }
+    }
+    p.luz(c, h - 5, ancho * .85, h * .64, luz, .61);
+  }
 
   function selva(z) {
     const { piso: h, centro: c, escala: e, W, WW, capa, id } = z;
@@ -857,14 +1088,9 @@
           tronco(p, x, h, 7 + i, d, corteza, i % 2 ? null : musgo);
         }
         tronco(p, c + d * W * .39, h, 25 * e, d, corteza, musgo);
-        if (raiz) {
-          const a = c + d * W * .35;
-          p.cap(a, h, c + 10 * d, -1, 11, corteza[1], { flat: true, r1: 17 });
-          p.line(a - 6 * d, h, c - 3 * d, 0, corteza[2], 4);
-          masa(p, c + 9 * d, 9, 31, 18, musgo, 71, true);
-        }
       }
-      if (!raiz) {
+      if (raiz) cedroSagrado(p, z, corteza, musgo, luz);
+      else {
         torii(p, c + 3, h, h * .36, piedra, false);
         p.luz(c, h - 22, 36, 28, luz, .58);
       }
@@ -872,6 +1098,7 @@
     });
     capa(1, p => {
       suelo(p, z, raiz ? '95664d 655044 151b2c 284135 dca65a' : '48876b 326158 10172b 15383c a4ce77');
+      haces(p, z, c - W * .038, h * .35, luz, .197);
       maleza(p, z, musgo, luz);
       for (let i = 0; i < 27; i++) {
         const u = c + (hash(i, 6) - .5) * W;
@@ -929,6 +1156,7 @@
     });
     capa(1, p => {
       suelo(p, z, 'cfa961 94754c 292a35 326141 ffdf88');
+      haces(p, z, c + W * .034, h * .46, crema, .23);
       maleza(p, z, jade, crema);
       for (const d of lados) for (let i = 0; i < 4; i++) toro(p, c + d * (.16 + i * .096) * W, h + i * 4, .6 + i * .27);
     });
@@ -1020,15 +1248,16 @@
     const rio = id === 'rio';
     const trigo = pal('466039 809341 bfbb43 f6db6b');
     const roca = pal('36223c 523151 815062 d28a67');
-    const orillaY = round(h * .67), sx = c + W * .137;
+    const movil = z.H > 1.72 * W;
+    const orillaY = round(h * (movil ? .872 : .69)), sx = c + W * .137;
     capa(0, p => {
       cielo(p, h, rio ? '392d70 b15586 f58064 ffce68 fff5aa' : '1676af 40c2cc a2e5cd fffbc5');
       nubes(p, h, rio ? '9c4471 db6068 f89670 ffd084' : '79cadd a9e6df d9f6e5 fffada');
       if (rio) {
-        astro(p, sx, h * .52, 13 * e, miel);
+        astro(p, sx, h * (movil ? .731 : .52), (movil ? 6 : 13) * e, miel);
         cordillera(p, orillaY, h * .26, '8b4967 a85265 ea7563');
-      } else volcán(p, c - W * .146, orillaY + 2, round(h * .42), '4179a3 639cb0 fdf7da d3ebe6');
-      cordillera(p, orillaY, h * .19, rio ? '503053 60335a aa5c6b' : '2d6f70 428477 83b461', 172);
+      } else volcán(p, c - W * .146, orillaY + 2, round(h * (movil ? .20 : .39)), '4179a3 639cb0 fdf7da d3ebe6');
+      cordillera(p, orillaY, h * (movil ? .09 : .19), rio ? '503053 60335a aa5c6b' : '2d6f70 428477 83b461', 172);
       for (let i = 0; i < WW; i += 22) {
         const y = orillaY - 5 - hash(21, i) * 7;
         if (rio) {
@@ -1036,7 +1265,7 @@
           alero(p, i, y, 24, 5, añil);
         } else masa(p, i, y + 7, 18, 6, jade, 6 + i);
       }
-      pagoda(p, c + W * (rio ? -.13 : .18), orillaY, 23 * e, 4, rio ? vinoCasa : piedra, añil, rio ? miel : crema);
+      pagoda(p, c + W * (rio ? -.13 : .18), orillaY, movil ? 20 : 23 * e, movil ? 3 : 4, rio ? vinoCasa : piedra, añil, rio ? miel : crema);
     });
     capa(.42, p => {
       agua(p, orillaY, h - orillaY + 4, pal(rio ? 'ffaf72 b56178 574369' : 'f1de8c 85cdb0 4a9996'));
@@ -1050,11 +1279,18 @@
           guirnalda(p, x - 33, orillaY, 66, 2, 2);
         }
       } else {
-        for (let i = 0; i < 4; i++) {
-          const y = orillaY + (h - orillaY) * i * .25;
+        const grano = sr(902);
+        const filas = movil ? 2 : 4;
+        for (let i = 0; i < filas; i++) {
+          const y = orillaY + (h - orillaY) * i / filas;
           p.caja(0, y, WW, 2 + i, trigo[1]);
           p.caja(0, y, WW, 1, trigo[3]);
-          for (let j = 0; j < WW; j += 4) p.line(j, y + 2, j + 1, y - 2 - hash(i, j) * 3, trigo[2]);
+          for (let j = 0; j < WW; j += 2) {
+            const v = y - 1 - grano() * 3.4 + sin(j * .14 + i);
+            p.line(j, y + 1, j + 2, v, trigo[1]);
+            p.line(j, y, j - 2, v + 1, trigo[2]);
+            p.caja(j + 1, v, 2, 1, i % 2 ? trigo[3] : crema);
+          }
         }
       }
       for (const d of lados) tronco(p, c + W * d * .48, h, 12 * e, d, rio ? añil : piedra, rio ? sakura : jade);
@@ -1063,7 +1299,10 @@
       suelo(p, z, rio ? 'd78e65 925063 33293e 503756 ffcd85' : 'e7b35c b8824e 3e542c 8ba644 ffe894');
       if (rio) {
         for (let i = 0; i < WW; i += 11) peña(p, i, h + 1, 10, 2 + hash(i, 11) * 6, roca);
-      } else maleza(p, z, trigo, crema);
+      } else {
+        maleza(p, z, trigo, crema);
+        haces(p, z, c + W * .15, h * .53, crema, .12);
+      }
     });
     capa(1.23, p => {
       for (const d of lados) rama(p, c + d * W * .51, 4, -d, W * .18, rio ? sakura : jade);
@@ -1321,20 +1560,23 @@
   function amanecer(z) {
     const { piso: h, centro: c, W, escala: e, capa } = z;
     const roca = pal('211637 482647 933e53 fa965b');
-    const ascua = pal('57183a a72a3f f45523 ffa12e fffda4');
+    const ascua = pal('371631 711c42 b1273b f46023 fffda4');
+    const movil = z.H > 1.72 * W;
+    const sol = c - W * .174, alto = h * (movil ? .723 : .57);
     capa(0, p => {
       cielo(p, h, '352364 8d3971 ef6547 ffb740 fff9b8', 32);
       nubes(p, h, 'af3761 e25643 ff9744 ffce55');
-      astro(p, c - W * .151, h * .515, 18 * e, papel[2]);
-      volcán(p, c + W * .088, h, round(h * .73), '5b2a56 b44361 ffdb8c ef8061');
-      cordillera(p, h, h * .34, '6e274d 99334c f47e3b', 60);
+      astro(p, sol, alto, (movil ? 6 : 16) * e, papel[2]);
+      volcán(p, c + W * (movil ? .069 : .088), h, round(h * (movil ? .34 : .56)), '5b2a56 b44361 ffdb8c ef8061');
+      cordillera(p, h, h * (movil ? .115 : .34), '6e274d 99334c f47e3b', 60);
     });
     capa(.42, p => {
       nubes(p, h, '924356 c75e54 f78f45 ffd468', true);
       for (const d of lados) {
         const x = c + W * d * .334;
-        peña(p, x, h + 4, 69 * e, h * (d > 0 ? .26 : .23), roca);
-        torii(p, x, h * .76, 27 * e, ascua);
+        const altoRoca = h * (d > 0 ? .26 : .23);
+        peña(p, x, h + 4, movil ? W * .18 : 69 * e, altoRoca, roca);
+        torii(p, x, h + 5 - altoRoca, movil ? 16 : 31 * e, ascua);
         for (let i = 0; i < 8; i++) {
           const u = x + d * 12 * i, alto = h * (.18 + hash(i, d) * i * .092);
           peña(p, u, h + 7, 14 + i * 3, alto, roca);
@@ -1344,6 +1586,7 @@
     });
     capa(1, p => {
       suelo(p, z, 'b15a53 7d3852 2e1539 612247 f68948');
+      haces(p, z, sol, alto, papel[3], .17);
       for (let x = 0; x < p.w; x += 14) {
         const t = abs(x - c) / W;
         peña(p, x, h + 6 * hash(4, x), 16, 5 + t * hash(x, 4) * 27, roca);
