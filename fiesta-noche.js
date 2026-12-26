@@ -257,11 +257,26 @@ const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = s
   X.swapTemple(S, honden()); X.placeTemple(S, w, 0, -21.2, 0);
   X.life(st, S, w, { area: [-30, 30, -23, 23], grass: 4200, flowers: 60, gcols: [0x2f5a3a, 0x3a6a44, 0x2a5034, 0x46704a], fcols: [0xbfc8ff, 0xffffff], bf: 0, birds: 0 });
   const R = X.Merge(), LB = FX2.B(), lit = []; LB.fire = FX2.B();
+  // Faroles bajos de jardín en las ventanas de visión de la cámara frontal.
+  // Con la inclinación mínima, el rayo a los pies sube ~0.36 por unidad
+  // horizontal. Reservar margen para el borde de la casilla y el tejadillo.
+  // Calcular una sola vez. Piedra, llama y halo conservan el mismo centro.
+  const ponerFarol = (x, z, escala) => {
+    const y = H(x, z);
+    for (const n of N) {
+      const dz = z - n.z;
+      if (dz <= 0 || dz > 8 || Math.abs(x - n.x) > 1.05) continue;
+      const altura = H(n.x, n.z) + .23 + .29 * dz - y;
+      escala = Math.min(escala, Math.max(.22, altura / 2.48));
+    }
+    stoneLantern(LB, x, y, z, escala, X.sR(0, 1));
+    lit.push([x, y + 1.66 * escala, z]);
+  };
   // cientos de linternas de piedra a ambos lados de todos los caminos
   N.forEach((n, ni) => n.nx.forEach(bi => { const m = N[bi], dx = m.x - n.x, dz = m.z - n.z, L = Math.hypot(dx, dz) || 1; if (n.br || m.br) return;
-    for (let d = .7; d < L - .5; d += 1.35) [-1, 1].forEach(sd => { const x = n.x + dx * d / L - dz / L * 1.9 * sd, z = n.z + dz * d / L + dx / L * 1.9 * sd; if (N.some(q => Math.hypot(q.x - x, q.z - z) < 1.7)) return; if (!X.clear(w, N, x, z, 1.6, 1.3)) return; const y = H(x, z), sc = X.sR(.8, 1); stoneLantern(LB, x, y, z, sc, X.sR(0, 1)); lit.push([x, y + 1.66 * sc, z]); }); }));
+    for (let d = .7; d < L - .5; d += 1.35) [-1, 1].forEach(sd => { const x = n.x + dx * d / L - dz / L * 1.9 * sd, z = n.z + dz * d / L + dx / L * 1.9 * sd; if (N.some(q => Math.hypot(q.x - x, q.z - z) < 1.7)) return; if (!X.clear(w, N, x, z, 1.6, 1.3)) return; ponerFarol(x, z, X.sR(.8, 1)); }); }));
   // bosque de linternas fuera del camino (filas como en el sandō de verdad)
-  X.scatter(st, S, w, (x, z) => { const y = H(x, z), sc = X.sR(.75, 1.05); stoneLantern(LB, x, y, z, sc, X.sR(0, 1)); lit.push([x, y + 1.66 * sc, z]); return 1; }, 70, [-31, 31, -23, 23], { rn: 1.8, re: 1.5, tr: 3 });
+  X.scatter(st, S, w, (x, z) => { ponerFarol(x, z, X.sR(.75, 1.05)); return 1; }, 70, [-31, 31, -23, 23], { rn: 1.8, re: 1.5, tr: 3 });
   s.add(LB.mesh({ noise: .05 })); s.add(new TH.Mesh(LB.fire.geometry(), new TH.MeshBasicMaterial({ vertexColors: true })));
   // corredor colgante al norte del santuario: las linternas de bronce brillan
   const tp = S.templeObj.position; for (let k = 0; k < 12; k++) lit.push([tp.x - 5.5 + k, tp.y + 2.4, tp.z + 1.3]);
