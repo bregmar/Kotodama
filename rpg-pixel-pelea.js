@@ -1778,6 +1778,9 @@
       }).join('');
       const faltan = o1.lv === 50 ? 'Nivel máximo' : `${o1.need - o1.rest} EXP para el nivel ${o1.lv + 1}`;
       const aprende = nuevos.map(p => `<div class="px-nueva"><canvas width="20" height="20"></canvas><div><small>Nuevo poder</small><b>${p.n}</b><span>${efectoAprendido(p)}</span></div></div>`).join('');
+      const grado = B.maestria?.(o1.lv);
+      const mejora = grado && grado.extra > B.maestria(o0.lv).extra
+        ? `<div class="px-nueva"><div><small>Maestría · Grado ${grado.grado}</small><b>+${grado.extra} % de potencia</b><span>En definitivos y en tu golpe de Kizuna.</span></div></div>` : '';
       const siguiente = sig ? `<div class="px-proximo"><canvas width="20" height="20"></canvas><div><small>${sig.lv ? 'Próximo · Nivel ' + sig.lv : sig.def}</small><b>${sig.n}</b></div></div>` : '';
       el.innerHTML = `<canvas class="px-podio" width="88" height="88"></canvas>
         <div class="px-ficha">
@@ -1785,7 +1788,7 @@
           <div class="px-reparto"><b>${o0.lv === 50 ? 'Nivel máximo' : '+' + r.gain + ' EXP'}</b><span>${o0.lv === 50 ? '' : faltan}</span></div>
           <span class="px-xpb"><i></i></span>
           <div class="px-atributos">${cambios}</div>
-          ${aprende}${siguiente}
+          ${aprende}${mejora}${siguiente}
         </div>`;
       el.querySelectorAll('.px-ficha canvas').forEach((cv, i) => {
         const pw = nuevos[i] || sig;
