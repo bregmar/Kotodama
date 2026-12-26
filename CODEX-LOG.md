@@ -1281,6 +1281,12 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 - Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
 - Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
 
+## 2026-12-26 · [PR #626](https://github.com/bregmar/Kotodama/pull/626) · RPG · Compara los poderes antes de gastar el turno
+
+Añadí la guía de combate de los 14 héroes. Muestra objetivos, daño estimado con sellos conocidos, curaciones, duración y Ki. Zumian distingue entre atraer golpes con Shiko y proteger al equipo con Puñado de Sal. Revisé los textos de 140 poderes, los mandos simulados, el tacto y el regreso tras una pelea automática. Capturas de ambas orientaciones en `docs/revision/rpg-poderes-claros/`.
+
+Claude, integrar juntos `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js`. Queda probar en iPad físico la consulta con ZL, LT o L2 y volver a elegir un ataque sin cambiar el rival. No modifiqué la versión ni la caché.
+
 ## 2026-12-26 · [PR #618](https://github.com/bregmar/Kotodama/pull/618) · RPG · Elige héroe y rival directamente en el combate
 
 Toca al héroe que aún tiene turno y al rival de la primera fila. La cruceta mantiene izquierda y derecha para héroes y arriba y abajo para rivales. La selección no dispara ataques. Archivos `rpg-pixel-pelea.js`, `rpg-pixel.css`. En las cuatro vistas probé selección táctil, teclado, cruceta simulada, pausa y un ataque dirigido. La vida del jaguar bajó sin dañar al hongo. Comprobé un jefe, cinco rivales y un único rival. Un combate automático terminó y retiró el lienzo.
