@@ -734,8 +734,27 @@
     const mcv = $('.pm-mini canvas'), mgc = mcv.getContext('2d'); mcv.width = 120; mcv.height = 120;
     let W = 0, Hh = 0, SC = 1, closed = false, scene = null, mode = 'world';
     let resguardo = null;
-    const fit = () => { resguardo = null; const dpr = Math.min(3, window.devicePixelRatio || 1), sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const target = (portrait ? 250 : 300) * ((scene && scene.zoom ? scene.zoom : 300) / 300); const dev = Math.max(1, Math.round(Math.min(sw, sh) * dpr / target)); W = Math.ceil(sw * dpr / dev); Hh = Math.ceil(sh * dpr / dev); SC = dev / dpr; [cv, fxc].forEach(c => { c.width = W; c.height = Hh; c.style.width = (W * SC) + 'px'; c.style.height = (Hh * SC) + 'px'; }); g.imageSmoothingEnabled = false; fg.imageSmoothingEnabled = false; root.classList.toggle('pm-port', portrait); };
-    fit(); addEventListener('resize', fit);
+    // Medir la ventana real de juego, también al cambiar de pantalla sin
+    // cambiar de orientación. Los dos lienzos conservan el mismo píxel físico.
+    const fit = () => {
+      const sw = root.clientWidth, sh = root.clientHeight;
+      if (!sw || !sh) return false;
+      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const portrait = sh > sw * 1.1;
+      const target = (portrait ? 250 : 300) * ((scene?.zoom || 300) / 300);
+      const dev = Math.max(1, Math.round(Math.min(sw,sh) * dpr / target));
+      const w = Math.ceil(sw * dpr / dev), h = Math.ceil(sh * dpr / dev);
+      root.classList.toggle('pm-port',portrait);
+      if (W === w && Hh === h && SC === dev / dpr) return false;
+      resguardo = null; W = w; Hh = h; SC = dev / dpr;
+      for (const c of [cv,fxc]) {
+        c.width = W; c.height = Hh;
+        c.style.width = (W * SC) + 'px'; c.style.height = (Hh * SC) + 'px';
+      }
+      g.imageSmoothingEnabled = fg.imageSmoothingEnabled = false;
+      return true;
+    };
+    fit();
     // ---- estado
     const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stride: 0, pace: 0 };
     const cam = { x: 0, y: 0 };
@@ -1892,8 +1911,20 @@
       }
       return false;
     };
+    // Al plegar en mitad de un giro no se vuelve a iniciar el mapa ni
+    // se pierde el ángulo. Reencuadrar antes de mostrar el lienzo nuevo.
+    const reencuadrar = () => {
+      if (closed || !fit() || !scene) return;
+      if (stick) up({pointerId:stick.id});
+      camTo(true);
+      miniT = 0;
+      if (!hold) render(0);
+    };
+    const medida = window.ResizeObserver && new ResizeObserver(reencuadrar);
+    medida?.observe(root);
+    addEventListener('resize',reencuadrar);
     // ---- cerrar
-    const close = () => { if (closed) return; closed = true; dejarPausa?.(); cancelAnimationFrame(raf); clearTimeout(secT); windStop(); removeEventListener('resize', fit); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode, posicion: posicion() }); };
+    const close = () => { if (closed) return; closed = true; dejarPausa?.(); cancelAnimationFrame(raf); clearTimeout(secT); windStop(); medida?.disconnect(); removeEventListener('resize',reencuadrar); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode, posicion: posicion() }); };
     K.rpgMapa._close = close;
     // ---- arranque (pintar el mundo lleva un momento)
     K.rpgMapa._dbg = { view, turn, ST, can, gateAct, flyTo, hero, cam, ENS, get scene() { return scene; }, enterTown, exitTown, fight, transBattle, iris, shoji, say, posicion, reanudarEncuentro,
