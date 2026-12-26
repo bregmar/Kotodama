@@ -130,7 +130,7 @@ Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a amb
 
 Añadí borduras con paletas y siluetas por tablero, corregí los arbustos cúbicos de Shibuya y reduje las matas lejos del camino. Verifiqué las diez escenas en Chromium. Para Claude, integrar tras #326, comprobar las hojas oscuras sobre nieve con #300 y medir rendimiento real en iPad junto con #327.
 
-## 2026-12-26 · PR pendiente · Fiesta · Copas con volumen, hojas a contraluz y césped en la orilla
+## 2026-12-26 · [PR #629](https://github.com/bregmar/Kotodama/pull/629) · Fiesta · Copas con volumen, hojas a contraluz y césped en la orilla
 
 - Redondeé las siluetas de arces y cerezos y curvé los bordes de los cedros, sin aumentar el número de triángulos de las copas.
 - Pinté grupos de tres hojas con nervio y dos caras de luz. Las zonas de relieve y de contraluz comparten la textura existente de 256 px y se proyectan sobre la forma del árbol al moverse.
