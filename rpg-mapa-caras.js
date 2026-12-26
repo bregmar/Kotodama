@@ -326,7 +326,27 @@
     wrap(KS, 'yatai', (s, a) => { const col = a[1]; s.toldo = true; s.fw = 92; faces(s, 40, (k) => { const R = ramp(col || '#d8402e'); const w = 110, h = 110;
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(10, 62, 90, 40, 2, WOOD); for (let x = 12; x < 100; x += 6) p.line(x, 63, x, 100, WOOD[1]); [12, 92].forEach(x => p.rr(x, 18, 6, 84, 1, WOOD)); for (let x = 4; x < 106; x++) for (let y = 12; y < 34; y++) { const st = Math.floor((x - 4) / 10) % 2; p.set(x, y, st ? R[3] : [246, 240, 226]); } p.line(4, 12, 105, 12, R[1]); for (let k2 = 0; k2 < 3; k2++) p.rr(24 + k2 * 22, 70, 14, 26, 3, ramp('#8a5a3a')); [8, 102].forEach(x => { p.ell(x, 48, 4, 6, ramp('#ff8a3a')); }); }, { k: .6 });
       const sw = 56, hh = h; const fr = k === 1 ? -1 : 1; return mkSpr(sw, hh, (p) => { const g = hh - 2; p.rr(8, g - 40, sw - 16, 38, 2, WOOD); for (let x = 10; x < sw - 8; x += 6) p.line(x, g - 39, x, g - 4, WOOD[1]); [6, sw - 12].forEach(x => p.rr(x, g - 92, 6, 90, 1, WOOD));
-        for (let y = 12; y < 34; y++) for (let x = 2; x < sw - 2; x++) { const st = Math.floor((x - 2) / 9) % 2; p.set(x, y, st ? R[3] : [246, 240, 226]); } p.line(2, 12, sw - 3, 12, R[1]); for (let x = 6; x < sw - 2; x += 9) p.ell(x, 35, 2, 2, R); p.rr(4, 36, sw - 8, 4, 0, WOOD[1], { flat: 1 });
+        const crema=[251,218,148], tinta=[58,27,53], plano={flat:1};
+        p.rr(4,36,sw-8,4,0,WOOD[1],plano);
+        // Costado del mismo toldo. La cortina queda del lado del mostrador.
+        for (let i=0;i<6;i++) {
+          const x=1+i*9, base=i%2 ? R[3] : crema;
+          for (let u=0;u<9;u++) {
+            const c=mix(base,tinta,[.35,.2,.06,0,0,.05,.12,.19,.26][u]);
+            p.line(x+u,12,x+u,33,c);
+            p.set(x+u,13,mix(base,crema,.45));
+            p.set(x+u,29,tinta);
+          }
+          p.ell(x+4,33,4,4,R[1],plano); p.ell(x+4,32,4,3,base,plano);
+          p.line(x+2,34,x+6,34,crema);
+        }
+        const cx=fr<0 ? 20 : 36;
+        p.rr(cx-8,40,17,17,1,R[1],plano);
+        for (let j=-2;j<=2;j++) p.line(cx,52,cx+j*2,43+Math.abs(j),crema);
+        p.line(cx-7,55,cx+7,55,crema);
+        p.rr(5,65,46,4,1,WOOD); p.line(6,65,49,65,crema);
+        for (const d of [-1,1]) p.line(28+d*16,98,28-d*16,71,WOOD[3],3);
+        p.rr(7,98,42,5,1,WOOD); p.line(7,98,48,98,crema);
         p.ell(fr < 0 ? 6 : sw - 6, g - 62, 4, 6, ramp('#ff8a3a')); }, { k: .6, ay: hh - 2 }); }); });
     // ----- Kaminarimon 320×270 y Hōzōmon 300×300: puertas de dos pisos
     wrap(KS, 'kaminarimon', (s) => { const w = 320, h = 270, cx = 160; faces(s, 104, (k) => {
