@@ -493,7 +493,7 @@ En fiesta.js unifiqué el contador, añadí una flecha proyectada para el tramo 
 
 En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas formas, integré sombra de contacto y modulé el pasto por matas y distancia. Sensō-ji y Chureito en tres formatos con menos triángulos y las mismas llamadas. Claude, integrar el archivo completo manteniendo fiesta-lindo.js. Pendientes FPS en iPad físico y prueba de jardines con ciervo.glb disponible.
 
-## 2026-12-26 · PR pendiente · Fiesta · Hakuryū expresa atención, victoria y desánimo durante el vuelo
+## 2026-12-26 · [PR #639](https://github.com/bregmar/Kotodama/pull/639) · Fiesta · Hakuryū expresa atención, victoria y desánimo durante el vuelo
 
 - Conecto la función de ánimo de Hakuryū, que antes ignoraba todos los gestos, con las señales del tablero, la animación y la mirada.
 - Separo la respuesta del hocico, la mandíbula y los bigotes. La voz mantiene la prioridad al hablar. La transición parte de la postura actual, sin escalar la cabeza ni añadir mallas.
