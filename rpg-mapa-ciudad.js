@@ -763,6 +763,19 @@
       const lado = horizontal(hero.x - a.x, hero.y - a.y);
       if (Math.abs(lado) > 3) hero.face = lado > 0 ? -1 : 1;
     };
+    // Las misiones conservan sus propios diálogos. Para los vecinos del mapa
+    // una réplica de Kaito alterna el retrato y deja al interlocutor escuchando.
+    const dialogoNpc = async (a, say) => {
+      const lines = typeof a.lines === 'function' ? a.lines() : a.lines;
+      for (let i = 0; i < lines.length; i++) {
+        const respuesta = lines[i].kaito;
+        a.talking = respuesta ? 0 : 1;
+        await say(respuesta ? 'Kaito' : a.name, respuesta || lines[i], {
+          n: i + 1, total: lines.length, ultima: i + 1 === lines.length && !a.act && !a.shop
+        });
+      }
+      a.talking = 1;
+    };
     const prepararNpc = (a, dibujar) => {
       const oficio = (a.ext ? oficios : templo)[a.id];
       if (oficio) a.fr = npcFrames(oficio);
@@ -814,7 +827,7 @@
       a.moving = 1;
       a.ux = dx / d; a.uy = dy / d;
     };
-    return (KIT = { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, prepararNpc, moverNpc, conversarNpc, C, PX });
+    return (KIT = { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, prepararNpc, moverNpc, conversarNpc, dialogoNpc, C, PX });
   };
   K.rpgMapa.towns.gion = (E) => {
     const { H, mkSpr, ramp, roof, SX } = E; const { HX, mix, clamp, bay, hash, sr, fbm, inPoly, rnd } = H;
@@ -893,12 +906,12 @@
     const fen = ART.fence(120); [[250, 700], [250, 900], [1030, 900], [1030, 1010]].forEach(([x, y]) => { place(fen, x, y); block(x - 60, y - 6, x + 60, y); });
     place(ART.romon(), 640, TH + 6); block(480, TH - 40, 600, TH); block(680, TH - 40, 800, TH);
     const NPCS = [
-      { id: 'monje', name: 'Monje Ryōan', look: 'monje', x: 803, y: 387, lines: ['Bienvenido al templo de Gion. Aquí guardamos las palabras que la gente olvida.', 'Toca la campana grande si quieres que el templo te escuche.'] },
-      { id: 'nina', name: 'Hana', look: 'nina', x: 941, y: 570, wander: [[920, 562], [988, 585], [944, 595]], lines: ['¡Mira los koi! Dicen que el más grande se sabe tu nombre.'] },
-      { id: 'herrero', name: 'Tetsu el herrero', look: 'herrero', x: 315, y: 927, lines: ['Mi fragua forja armas para quien camina con valor. Vuelve cuando la historia te traiga hierro bueno.'], shop: 'gion-herreria' },
-      { id: 'abuela', name: 'Abuela Fumi', look: 'abuela', x: 560, y: 590, wander: [[540, 590], [600, 600]], lines: ['Cuando yo era niña, el Silencio no se atrevía a cruzar el torii.', 'Si ves una roca enorme en el camino, alguien muy fuerte podrá moverla.'] },
-      { id: 'sachi', name: 'Sachi', look: 'sachi', x: 758, y: 797, lines: ['¡Dango recién hechos! Tres colores: primavera, invierno y verano.'], shop: 'gion-dango' },
-      { id: 'nino', name: 'Ren pequeño', look: 'nino', x: 680, y: 870, wander: [[620, 860], [700, 900], [660, 940], [610, 900]], lines: ['¡Yo de grande quiero ser samurái como tú!'] }
+      { id: 'monje', name: 'Monje Ryōan', look: 'monje', x: 803, y: 387, lines: ['En Gion guardamos las palabras que la gente olvida. ¿Quieres oír una?', { kaito: '¿Dónde la guardáis?' }, 'Toca la campana grande. Escucha justo cuando creas que ya se ha callado.'] },
+      { id: 'nina', name: 'Hana', look: 'nina', x: 941, y: 570, wander: [[920, 562], [988, 585], [944, 595]], lines: ['¡Mira! Ese koi se sabe tu nombre.', { kaito: '¿Y cómo lo dice?' }, 'Abre la boca. «Kai». Sopla una burbuja. «To».'] },
+      { id: 'herrero', name: 'Tetsu el herrero', look: 'herrero', x: 315, y: 927, lines: ['Veo que cuidas el filo. A ver esas manos… Bien. Vamos a buscarte algo que aguanten.'], shop: 'gion-herreria' },
+      { id: 'abuela', name: 'Abuela Fumi', look: 'abuela', x: 560, y: 590, wander: [[540, 590], [600, 600]], lines: ['De niña me escondía del Silencio detrás del torii. Hace años que no me cabe ni un codo.', { kaito: '¿Y detrás de esa roca enorme?' }, '¡Ni hablar! Un amigo fuerte podría moverla. Y adiós escondite.'] },
+      { id: 'sachi', name: 'Sachi', look: 'sachi', x: 758, y: 797, lines: ['¡Dango de tres colores! Rosa por las flores, blanco por la nieve y verde por los brotes.'], shop: 'gion-dango' },
+      { id: 'nino', name: 'Ren pequeño', look: 'nino', x: 680, y: 870, wander: [[620, 860], [700, 900], [660, 940], [610, 900]], lines: ['He practicado tu paso de samurái. ¡Mira!', { kaito: 'Lo haces mejor que yo. ¿Cuál es el truco?' }, 'Los zapatos de mi hermano. Me van dos tallas grandes.'] }
     ];
     const SPOTS = { momo: [741, 555], okami: [972, 959], templo: [700, 410], plaza: [560, 590], pozo: [800, 640], calle: [700, 860], tienda: [470, 1004], puente: [1000, 720] };
     const extra = (() => { try { return K.rpgM && K.rpgM.npcs ? K.rpgM.npcs('gion') || [] : []; } catch (e) { return []; } })();
@@ -1001,7 +1014,7 @@
     // ---------------------------------------------------------------- acciones
     const talkTo = async (a, say, hero) => { conversarNpc(a, hero);
       if (a.ext && K.rpgM && K.rpgM.talk) { try { await K.rpgM.talk(a.id, { say, town: 'gion' }); } catch (e) { } a.talking = 0; return; }
-      for (const l of a.lines) await say(a.name, l); if (a.shop && K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop(a.shop, { say }); } catch (e) { } } a.talking = 0; };
+      await KIT.dialogoNpc(a, say); if (a.shop && K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop(a.shop, { say }); } catch (e) { } } a.talking = 0; };
     const shop = async (h, say) => { if (K.rpgM && K.rpgM.shop) { try { await K.rpgM.shop('gion-' + h.name.toLowerCase().split(' ')[0], { say, name: h.name }); return; } catch (e) { } } await say(h.name, h.name.startsWith('Herrer') ? 'El fuego de la fragua ruge. Aquí se venderán armas cuando tengas monedas ryō.' : h.name.startsWith('Dulces') ? 'Huele a azúcar tostado y a té verde.' : 'Las puertas de papel están cerradas. Se oyen risas adentro.'); };
     const pray = async (say) => { const a = (f, d, delay, v = .05) => setTimeout(() => SX.bird && null, 0); try { const ac = new (window.AudioContext || window.webkitAudioContext)(); const ring = (f, t0) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.0001, ac.currentTime + t0); g.gain.exponentialRampToValueAtTime(.05, ac.currentTime + t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t0 + .6); o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t0); o.stop(ac.currentTime + t0 + .7); }; [0, .08, .16, .3, .38].forEach((t, i) => ring(1800 + i * 120, t)); const clap = (t0) => { const b = ac.createBuffer(1, ac.sampleRate * .08, ac.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length) ** 3; const n = ac.createBufferSource(); n.buffer = b; const g = ac.createGain(); g.gain.value = .25; n.connect(g); g.connect(ac.destination); n.start(ac.currentTime + t0); }; clap(1.1); clap(1.45); } catch (e) { }
       await say('', 'Kaito echa una moneda, hace sonar la campana y junta las manos dos veces.'); await say('', 'Por un momento, el viento trae un murmullo de palabras antiguas.'); };
