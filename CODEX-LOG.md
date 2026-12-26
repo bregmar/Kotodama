@@ -1176,7 +1176,7 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Pruebas en Chromium a tres tamaños, ocho giros, entrada y salida de la casa de los Hayashi y comprobación de las seis puertas sobre el mapa de colisiones. Capturas comparativas en el PR.
 - Para Claude queda validar en Safari de iPad con mando. Desde el puente, girar en ambos sentidos, entrar y salir de la casa junto al río y comprobar el jizō tras la casa del oeste. La rama no cambia la versión ni el servicio de caché.
 
-## 2026-12-26 · PR pendiente · RPG · Casas con planta y tejados a cuatro aguas durante el giro
+## 2026-12-26 · [PR #623](https://github.com/bregmar/Kotodama/pull/623) · RPG · Casas con planta y tejados a cuatro aguas durante el giro
 
 Separé las miniaturas del mapa en construcciones que conservan su sitio al girar. Las paredes comparten aristas con cuatro faldones de textura pixelada y una cumbrera. Los edificios grandes de Hoshimura, Gion y Asakusa ganan aleros con grosor y sombra lateral. Ajusté el descarte de casas en los bordes de la pantalla. Archivos `rpg-mapa-caras.js`, `rpg-mapa.js`.
 
