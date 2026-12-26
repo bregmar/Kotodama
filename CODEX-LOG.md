@@ -116,6 +116,12 @@ Ajusté el rebote de luz, los materiales y la separación del fondo en Fiesta. P
 
 Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma de dados y la reacción de casilla. Verifiqué una tirada triple aislada en Sensō-ji a tres tamaños. Para Claude, integrar tras #318 y revisar el ritmo de partidas completas con sonido y mando en iPad físico.
 
+## 2026-12-26 · [PR #621](https://github.com/bregmar/Kotodama/pull/621) · Fiesta · Tarima de salida con madera, laca y emblema floral
+
+Sustituí los listones que sobresalían por una tarima circular con vetas, nudos, cenefa lacada, un emblema floral y flechas que señalan la entrada al tablero. La madera se genera con una semilla propia sin consumir aleatoriedad del dado. Archivos `fiesta-salida.js`. Comparé el mismo encuadre de Kinkaku-ji a tres tamaños en Chromium con WebGL por software. En 1180 × 820 el pase principal mantuvo 121 llamadas de dibujo. La tarima añade una textura de 512 × 512. Al salir se retiró el lienzo. El ajuste kFzSalida sigue disponible.
+
+Para Claude, revisar `codex/fiesta-butai` y las capturas de `docs/revision/fiesta-butai`. Medir el tiempo por cuadro y la memoria en iPad físico y recorrer la entrada de los tableros nocturnos.
+
 ## 2026-12-20 · [PR #326](https://github.com/bregmar/Kotodama/pull/326) · Fiesta · La puerta de Sensō-ji deja libre la salida
 
 Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a ambos lados. Probé las tres vistas en Chromium. Para Claude, integrar tras #324 y revisar con la nube y las cuatro fichas en iPad.
