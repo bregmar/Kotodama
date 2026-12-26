@@ -144,9 +144,11 @@ const copa = (tipo, variante) => {
   const cedro = tipo === 'cone', pino = tipo === 'sph';
   // Conservar el presupuesto de 180 triángulos del arce/cerezo y 140 del pino.
   const n = cedro ? 12 : pino ? 14 : 18;
+  // El reborde de los cedros se curva sobre sí mismo. Las copas redondas
+  // se ensanchan bajo el ecuador y se vuelven a cerrar en la base.
   const perfil = cedro
-    ? [[.25,-.39,.62], [.48,-.31,.88], [.24,-.012,1.14]]
-    : [[.265,-.392,.75], [.425,-.234,.84], [.491,-.06,.98], [.428,.222,1.08], [.241,.414,1.16]];
+    ? [[.22,-.36,.59], [.478,-.30,.9], [.295,-.052,1.11]]
+    : [[.22,-.397,.61], [.433,-.26,.8], [.48,.017,.96], [.395,.27,1.09], [.207,.424,1.16]];
   const fase = variante * 1.36;
   const vert = (a, r, y, luz) => [Math.cos(a)*r, y, Math.sin(a)*r, luz];
   const tri = (...pts) => {
@@ -156,15 +158,15 @@ const copa = (tipo, variante) => {
     const fila = [];
     for (let j = 0; j < n; j++) {
       const a = j * Math.PI * 2 / n;
-      const ola = Math.cos((cedro ? 6 : pino ? 4 : 5)*a + (cedro ? 0 : fase + .13*k));
+      const ola = Math.cos((cedro ? 4 : pino ? 3 : 4)*a + fase + .17*k);
       const irregular = Math.sin(3*a + fase) + .5*Math.cos(2*a + fase);
-      const radio = r * (1 + .116*ola + .088*irregular);
-      const alto = y + .056*irregular + (cedro ? -.067 : .057)*ola;
-      fila.push(vert(a, radio, alto, luz + .105*ola + .065*irregular));
+      const radio = r * (1 + (cedro ? .102 : .083)*ola + .07*irregular);
+      const alto = y + .039*irregular + (cedro ? -.065 : .026)*ola;
+      fila.push(vert(a, radio, alto, luz + .119*ola + .04*irregular));
     }
     return fila;
   });
-  const pie = [0,-.48,0,.66], cima = vert(fase, .053, .51, 1.19);
+  const pie = [0,-.46,0,.62], cima = vert(fase, .037, .493, 1.19);
   const baja = franjas[0], alta = franjas[franjas.length-1];
   for (let i = 0; i < n; i++) {
     const j = (i+1)%n;

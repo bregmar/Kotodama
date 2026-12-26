@@ -171,23 +171,35 @@ const hojas = () => {
   if (!g) return null;
   let seed = 1287;
   const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
-  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
-  // Pares de hojas lanceoladas, una cara en sombra y otra a contraluz.
-  for (let i = 0; i < 87; i++) {
-    const x = 256 * rnd(), y = 256 * rnd(), a = rnd() * 6.28, s = .65 + rnd() * .7;
-    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
-      if (x + dx < -31 || x + dx > 287 || y + dy < -31 || y + dy > 287) continue;
-      for (const side of [-1, 1]) {
-        g.save(); g.translate(x + dx, y + dy); g.rotate(a + side * .63);
-        g.scale(s * (side > 0 ? 1 : .82), s);
-        g.fillStyle = '#545454';
-        g.beginPath(); g.moveTo(0, 2); g.quadraticCurveTo(11, 13, 20, 0);
-        g.quadraticCurveTo(6, -8, 0, 2); g.fill();
-        g.fillStyle = side === 1 ? '#ededed' : '#bebebe';
-        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(7, -13, 20, -2);
-        g.quadraticCurveTo(11, -3, 0, 0); g.fill();
-        g.restore();
-      }
+  // En rojo, el relieve de cada hoja. En verde, la luz que atraviesa las
+  // puntas. La misma muestra contiene las dos señales, sin otro mapa.
+  g.fillStyle = '#800000'; g.fillRect(0, 0, 256, 256);
+  const brote = (x,y,a,s) => {
+    g.save(); g.translate(x,y); g.rotate(a); g.scale(s,s);
+    for (const [angulo,l] of [[-.94,.74],[.83,.85],[-.16,1]]) {
+      g.save(); g.rotate(angulo); g.scale(l,l);
+      // La cara inferior cae en sombra. El nervio divide las dos caras.
+      g.fillStyle = '#390000';
+      g.beginPath(); g.moveTo(-3,2); g.quadraticCurveTo(3,13,23,0);
+      g.quadraticCurveTo(9,-10,-3,2); g.fill();
+      g.fillStyle = '#9d1000';
+      g.beginPath(); g.moveTo(-1,0); g.quadraticCurveTo(7,8,22,-1);
+      g.quadraticCurveTo(12,-5,-1,0); g.fill();
+      g.fillStyle = '#df8400';
+      g.beginPath(); g.moveTo(-1,0); g.quadraticCurveTo(8,-14,22,-1);
+      g.quadraticCurveTo(12,-5,-1,0); g.fill();
+      g.fillStyle = '#fff000';
+      g.beginPath(); g.moveTo(7,-6); g.quadraticCurveTo(14,-9,22,-1);
+      g.quadraticCurveTo(15,-6,7,-6); g.fill();
+      g.restore();
+    }
+    g.restore();
+  };
+  for (let i=0; i<114; i++) {
+    const x = 256*rnd(), y = 256*rnd(), a = rnd()*6.28, s = .55+rnd()*.71;
+    for (const dx of [-256,0,256]) for (const dy of [-256,0,256]) {
+      const u = x+dx, v = y+dy;
+      if (u>=-32 && u<=288 && v>=-32 && v<=288) brote(u,v,a,s);
     }
   }
   follaje = new (T().CanvasTexture)(c);
@@ -207,17 +219,21 @@ const copa = (sh, mapa) => {
   // las hojitas en los costados y que patinen durante una ráfaga.
   const vary = 'varying vec4 vCopa; varying vec3 vPeso;\n';
   sh.vertexShader = vary + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-    vCopa = vec4(position * .74, smoothstep(.92, 1.52, position.y) *
+    vCopa = vec4(position * .51, smoothstep(.75, 1.4, position.y) *
       (1. - smoothstep(8., 24., distance(wpW.xyz, cameraPosition))));
-    vPeso = normal * normal;`);
+    vec3 pesos = normal * normal;
+    // Predomina el lado más de frente sin marcar costuras en las esquinas.
+    pesos *= pesos;
+    vPeso = pesos / max(dot(pesos, vec3(1.)), .001);`);
   sh.fragmentShader = 'uniform sampler2D uHojas;\n' + vary + sh.fragmentShader
     .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 papel = vec3(texture2D(uHojas, vCopa.yz).r,
-                        texture2D(uHojas, vCopa.xz).r,
-                        texture2D(uHojas, vCopa.xy).r);
-      float hoja = dot(papel - .53, vPeso) * vCopa.w;
-      diffuseColor.rgb *= 1. + hoja * vec3(.82,.62,.55);
-      diffuseColor.rgb += max(hoja, 0.) * vec3(.104,.072,.028);`);
+      vec2 papel = texture2D(uHojas, vCopa.yz).rg * vPeso.x
+                 + texture2D(uHojas, vCopa.xz).rg * vPeso.y
+                 + texture2D(uHojas, vCopa.xy).rg * vPeso.z;
+      float hoja = (papel.r - .54) * vCopa.w;
+      float luzHoja = max(0., papel.g - .15) * vCopa.w;
+      diffuseColor.rgb *= 1. + hoja * vec3(.87,.83,.68);
+      diffuseColor.rgb += luzHoja * vec3(.26,.19,.052);`);
 };
 FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); const PL = FX.PL = FX.PL || { value: new Float32Array([0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0]) };
   const arbol = /^(sakura|tree)/.test(key), jardinActivo = jardin && brisa;
