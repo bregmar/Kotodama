@@ -2851,7 +2851,41 @@ const pads = (players, kind, onInput) => {
   if (sticks.length) raf = requestAnimationFrame(tick);
   $('#fzov').appendChild(box); return () => { cancelAnimationFrame(raf); box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('pointermove', wl[0]); for (let k = 0; k < wl.length; k += 2) { removeEventListener('pointermove', wl[k]); removeEventListener('pointerup', wl[k + 1]); } };
 };
-const countdown = async () => { for (const t of ['3', '2', '1']) { sfx.beep(); await banner(`<b class="big">${t}</b>`, 520, 'cd'); } sfx.go(); banner('<b class="big">¡YA!</b>', 600, 'cd'); };
+// Un solo tambor durante los tres pulsos. La salida libera el centro y el control
+// en el mismo instante que suena, incluso en los juegos con mandos remotos.
+const countdown = async (mode) => {
+  const short = mode === 'corta';
+  const ov = $('#fzov'), game = S, drum = document.createElement('div');
+  drum.className = short ? 'fz-salida corta' : 'fz-salida';
+  drum.setAttribute('role', 'status');
+  drum.setAttribute('aria-atomic', 'true');
+  const nube = `<svg aria-hidden="true" viewBox="0 0 94 72" fill="none" stroke-linejoin="round">
+    <path fill="#fffbee" stroke="#251942" stroke-width="5" d="M92 62H38c-11 0-12-14-2-16H14C1 46 1 29 14 29h14C23 11 50 2 60 17c6-10 18-12 32-9Z"/>
+    <path fill="#6adad7" d="M91 60H38q-8-1-6-7h27q13-1 12-13 11 2 20-7ZM11 38h30q13 0 9-12 9 3 5 12-2 6-12 6H14q-5 0-6-6Z"/>
+    <path stroke="#ffc646" stroke-width="4" stroke-linecap="round" d="M25 34h14m-1-10a9 9 0 0 1 15-5"/>
+  </svg>`;
+  drum.innerHTML = nube + nube + '<div class="fz-taiko"><b></b></div><span aria-hidden="true"><i></i><i></i><i></i></span>';
+  const face = drum.querySelector('b'), lamps = drum.querySelectorAll('i');
+  ov.appendChild(drum);
+  try {
+    for (let n = short ? 1 : 3; n >= 0; n--) {
+      if (!drum.isConnected || game !== S || game?.st?.dead) return;
+      const label = !n ? '¡YA!' : short ? '¡Listos!' : String(n);
+      if (!n) drum.classList.add('ya');
+      else if (!short) lamps[3 - n].classList.add('on');
+      // Reiniciar solo la cifra, sin forzar una lectura de layout en cada pulso.
+      const digit = document.createElement('span');
+      digit.textContent = label;
+      face.replaceChildren(digit);
+      if (n) sfx.beep(); else sfx.go();
+      G.FZ_NET?.msg(`<b class="big">${label}</b>`);
+      if (n) await sleep(short ? 800 : 770); // Misma cadencia que el aviso anterior (520 + 250 ms).
+    }
+  } finally {
+    if (drum.classList.contains('ya')) setTimeout(() => drum.remove(), 630);
+    else drum.remove();
+  }
+};
 
 // 1) Plataforma giratoria: todos sobre una pelota, gana el último que quede arriba
 MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota sobre una plataforma que gira y se encoge. ¡Empuja a los demás y sé el último arriba!', how: () => '🕹️ Mueve tu palanca',
