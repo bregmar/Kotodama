@@ -46,6 +46,14 @@
   const platinum = (P) => { try { return K.VIT ? K.VIT.tiers(P).filter(o => o.t >= 4).length : 0; } catch (e) { return 0; } };
   const gotN = (P) => Object.keys(LG(P).got).filter(id => !(BY[id] && BY[id].meta)).length;
 
+  // Cada premio tiene un único destino. Los logros que abarcan varias
+  // mesas o colecciones se quedan en el botón general de Logros.
+  const juegos = { path: 'Idiomas', arena: 'Arena', fiesta: 'Fiesta', rpg: 'RPG',
+    parchis: 'Parchís', domino: 'Dominó', chess: 'Ajedrez', liar: 'Dados mentirosos' };
+  const mesas = { pz: 'parchis', dm: 'domino', ch: 'chess', ld: 'liar' };
+  const destino = (cat, pre) => cat === 'mesa' ? mesas[pre] :
+    cat === 'idioma' || cat === 'escuela' ? 'path' : cat;
+
   // ---------- catálogo ----------
   // [umbral, kanji, nombre, descripción, dificultad 1-4, id viejo de K.ACH (opcional)]
   const CAT = [
@@ -53,10 +61,11 @@
     { id: 'fiesta', n: 'Fiesta', c: '#f0a020' }, { id: 'mesa', n: 'Juegos de mesa', c: '#2fa76a' }, { id: 'rpg', n: 'RPG', c: '#5b6fd6' }, { id: 'col', n: 'Colección', c: '#c8902a' }
   ];
   const L = [], BY = {};
-  const ser = (cat, pre, v, u, rows, o = {}) => rows.forEach(([t, k, n, d, dif, old]) => { const id = old || pre + t; const x = Object.assign({ id, cat, k, n, d: d || '', dif, v, t, u, ach: old || null }, o); L.push(x); BY[id] = x; });
+  const ser = (cat, pre, v, u, rows, o = {}) => rows.forEach(([t, k, n, d, dif, old]) => { const id = old || pre + t; const x = Object.assign({ id, cat, juego: destino(cat, pre), k, n, d: d || '', dif, v, t, u, ach: old || null }, o); L.push(x); BY[id] = x; });
 
   // Idioma
   ser('idioma', 'les', P => st(P, 'lessons'), 'lecciones', [
+    [3, '学', 'Tres lecciones', 'Completa tres lecciones', 1],
     [1, '始', 'Primer paso', 'Completa tu primera lección', 1, 'first'], [10, '進', 'Diez lecciones', 'Completa 10 lecciones', 1, 'l10'], [25, '歩', 'En marcha', 'Completa 25 lecciones', 2],
     [50, '道', 'Cincuenta lecciones', 'Completa 50 lecciones', 2, 'l50'], [100, '百', 'Cien lecciones', 'Completa 100 lecciones', 3], [250, '師', 'Aprendiz de sabio', 'Completa 250 lecciones', 3],
     [500, '聖', 'Leyenda del Camino', 'Completa 500 lecciones', 4]]);
@@ -134,6 +143,11 @@
     [1, '珠', 'Esfera misteriosa', 'Encuentra una esfera hōju', 2], [7, '宝', 'Las siete esferas', 'Reúne las 7 esferas', 4]], { sec: 1 });
   ser('fiesta', 'hak', P => (FZ(P).hakuryu ? 1 : 0), 'dragón', [[1, '白', 'El dragón blanco', 'Despierta a Hakuryū', 4]], { sec: 1 });
 
+  // Completar una partida también cuenta aunque no se gane.
+  for (const [k, juego] of Object.entries(mesas)) {
+    ser('mesa', 'partida' + k, P => gm(P, k, 'n'), 'partidas terminadas',
+      [[1, '遊', 'Debut en ' + juegos[juego], 'Termina una partida de ' + juegos[juego], 1]], { juego });
+  }
   // Juegos de mesa
   ser('mesa', 'pz', P => gm(P, 'pz'), 'partidas de parchís ganadas', [[1, '駒', 'Parchís: primera', 'Gana una partida de parchís', 1], [10, '双', 'Parchís: diez', 'Gana 10 partidas de parchís', 2], [50, '盤', 'Rey del parchís', 'Gana 50 partidas de parchís', 3]]);
   ser('mesa', 'dm', P => gm(P, 'dm'), 'partidas de dominó ganadas', [[1, '牌', 'Dominó: primera', 'Gana una partida de dominó', 1], [10, '骨', 'Dominó: diez', 'Gana 10 partidas de dominó', 2], [50, '石', 'Rey del dominó', 'Gana 50 partidas de dominó', 3]]);
@@ -145,8 +159,8 @@
   // RPG
   ser('rpg', 'cap', P => num(RP(P).ch), 'capítulos terminados', [
     [1, '序', 'Primer capítulo', 'Termina el capítulo 1 del RPG', 1], [4, '夜', 'Primera noche', 'Termina 4 capítulos', 2], [8, '月', 'Segunda noche', 'Termina 8 capítulos', 3], [99, '静', 'El Nombre del Silencio', 'Termina toda la historia', 4]]);
-  ser('rpg', 'bat', P => Object.keys(RP(P).won || {}).length, 'batallas del RPG ganadas', [[1, '刃', 'Primera batalla', 'Gana una batalla del RPG', 1], [25, '剣', 'Espada veterana', 'Gana 25 batallas', 2], [75, '侍', 'Samurái', 'Gana 75 batallas', 3]]);
-  ser('rpg', 'hlv', P => maxOf(Object.values(RP(P).xp || {}), rpgLv), 'nivel de tu mejor héroe', [[10, '武', 'Héroe nivel 10', 'Un héroe llega a nivel 10', 2], [30, '豪', 'Héroe nivel 30', 'Un héroe llega a nivel 30', 3]]);
+  ser('rpg', 'bat', P => Math.max(num(LG(P).c.bat), Object.keys(RP(P).won || {}).length), 'batallas del RPG ganadas', [[1, '刃', 'Primera batalla', 'Gana una batalla del RPG', 1], [25, '剣', 'Espada veterana', 'Gana 25 batallas', 2], [75, '侍', 'Samurái', 'Gana 75 batallas', 3]]);
+  ser('rpg', 'hlv', P => Math.max(maxOf(Object.values(RP(P).xp || {}), rpgLv), maxOf(Object.values(RP(P).px?.xp || {}), xp => window.KRPGB?.lvOf(xp).lv || rpgLv(xp))), 'nivel de tu mejor héroe', [[10, '武', 'Héroe nivel 10', 'Un héroe llega a nivel 10', 2], [30, '豪', 'Héroe nivel 30', 'Un héroe llega a nivel 30', 3]]);
   ser('rpg', 'rpw', P => num((RP(P).words || {}).ok), 'palabras contestadas en batalla', [[100, '言', 'Palabras de poder', 'Contesta 100 palabras en las batallas', 2], [1000, '魂', 'Alma de las palabras', 'Contesta 1000 palabras en las batallas', 3]]);
   ser('rpg', 'ryo', P => num(RP(P).ryo), 'ryō', [[2000, '両', 'Bolsa de ryō', 'Junta 2000 ryō', 2]]);
 
@@ -157,15 +171,37 @@
   ser('col', 'ess', P => num(P.essTot), 'Esencia ganada', [[1000, '精', 'Mil de Esencia', 'Gana 1000 de Esencia en total', 1], [10000, '霊', 'Río de Esencia', 'Gana 10 000 de Esencia en total', 3]]);
   ser('col', 'lgr', gotN, 'logros recibidos', [[25, '星', 'Cazador de logros', 'Recibe 25 logros', 2], [60, '彗', 'Estrella fugaz', 'Recibe 60 logros', 3], [120, '宇', 'Universo Kotodama', 'Recibe 120 logros', 4]], { meta: 1 });
 
+  // Un único compañero adicional. Se respeta el huevo inicial, las especies
+  // de la Torre y la progresión de lecciones. Sin sorteo al abrir el premio.
+  const premioId = 'lgViaje3';
+  const siguiente = P => {
+    const A = window.ARENA;
+    if (!A?.giveBonus || !A.unlockOrderFor || !coll(P).length || AR(P).coll[premioId]) return null;
+    const tengo = new Set(coll(P).map(c => c.sp));
+    return A.unlockOrderFor(P).find(s => !tengo.has(s.id)) || null;
+  };
+  ser('arena', 'viaje', gotN, 'premios recibidos', [
+    [3, '友', 'Compañero de viaje', 'Recibe 3 premios de cualquier juego o de idiomas y elige tu primera criatura en Arena', 2]
+  ], { meta: true, compañero: true });
+
   // umbrales «todos» que dependen de los datos cargados
   const tgt = (x) => x.id === 'fzc99' ? boards() : x.id === 'cap99' ? chapters() : x.t;
 
   // ---------- premios ----------
   const DIF = [null, { n: 'Fácil', c: '#d08a4e', g: 1, e: 25, f: 0 }, { n: 'Normal', c: '#c9d3e2', g: 1, e: 60, f: 15 }, { n: 'Difícil', c: '#ffc93d', g: 2, e: 150, f: 40 }, { n: 'Legendario', c: '#b8f2ff', g: 3, e: 400, f: 100 }];
   const val = (P, x) => { try { return num(x.v(P)); } catch (e) { return 0; } };
-  const state = (P, x) => { const l = LG(P); if (l.got[x.id] || (x.ach && P.ach && P.ach[x.ach])) return 'got'; return val(P, x) >= tgt(x) ? 'ready' : 'lock'; };
+  const state = (P, x) => { const l = LG(P); if (l.got[x.id] || (x.ach && P.ach && P.ach[x.ach])) return 'got'; if (x.compañero && !coll(P).length) return 'lock';
+    return val(P, x) >= tgt(x) ? 'ready' : 'lock'; };
   const readyList = (P) => L.filter(x => state(P, x) === 'ready');
   const give = (P, x) => { const l = LG(P), d = DIF[x.dif], out = { g: 0, e: 0, f: 0, st: [] }; if (state(P, x) !== 'ready') return out;
+    if (x.compañero) {
+      const sp = siguiente(P);
+      if (sp) {
+        window.ARENA.giveBonus(P, sp.id, premioId);
+        P.arena.bonus = num(P.arena.bonus) + 1;
+        out.sp = sp;
+      }
+    }
     l.got[x.id] = today(); if (x.ach) { P.ach = P.ach || {}; P.ach[x.ach] = P.ach[x.ach] || today(); }
     P.stamps = P.stamps || [];
     for (let i = 0; i < d.g; i++) { const s = { k: x.k, t: `Logro: ${x.n}${d.g > 1 ? ` · sello ${i + 1}` : ''}`, d: x.d, kind: 'logro', lg: x.id, date: today(), sub: '実績' }; P.stamps.push(s); out.st.push(s); out.g++; }
@@ -196,60 +232,120 @@
 
   // ---------- pantalla ----------
   let filt = 'todo';
+  const retrato = sp => `<img class="lg-amigo" src="${esc(window.ARENA.img({ sp: sp.id, f: 0 }))}" alt="">`;
   const cardHTML = (P, x) => { const s = state(P, x), v = val(P, x), t = tgt(x), hid = x.sec && s === 'lock', p = Math.min(1, v / t), d = DIF[x.dif];
+    const sp = x.compañero && s !== 'got' && siguiente(P);
+    const extra = !x.compañero || s === 'got' ? '' : !coll(P).length ? 'Elige primero tu criatura inicial en Arena' :
+      sp ? 'Nueva criatura para tu colección de Arena' : 'Tu colección está completa. Recibe los premios de abajo.';
     return `<div class="lg-card ${s}" data-id="${x.id}" style="--dc:${d.c};--cc:${CAT.find(c => c.id === x.cat).c}">
-      <div class="lg-mw">${medal(x, s)}${s === 'got' ? '<i class="lg-hanko">達成</i>' : ''}</div>
-      <div class="lg-tx"><b>${hid ? 'Logro secreto' : esc(x.n)}</b><small>${hid ? 'Sigue jugando para descubrirlo' : esc(x.d)}</small>
+      <div class="lg-mw">${sp ? retrato(sp) : medal(x, s)}${s === 'got' ? '<i class="lg-hanko">達成</i>' : ''}</div>
+      <div class="lg-tx"><b>${hid ? 'Logro secreto' : esc(sp ? sp.forms[0] : x.n)}</b><small>${hid ? 'Sigue jugando para descubrirlo' : esc(extra || x.d)}</small>
+        ${x.compañero && s === 'lock' ? '<small>Recibe 3 premios de juegos o idiomas</small>' : ''}
         ${s === 'lock' && !hid ? `<div class="lg-bar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><em class="lg-num">${fmt(Math.min(v, t))} / ${fmt(t)}</em>` : ''}
         <div class="lg-foot"><span class="lg-dif">${d.n}</span>${rewHTML(x)}</div></div>
       ${s === 'ready' ? `<button class="lg-get" data-get="${x.id}">Recibir</button>` : s === 'got' ? `<span class="lg-ok">${esc(fmtDate(LG(P).got[x.id] || (P.ach || {})[x.ach]))}</span>` : `<span class="lg-lk">${ICO.lock}</span>`}</div>`; };
   const fmtDate = (d) => { if (!d) return 'Recibido'; const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(d); return m ? `${+m[3]}/${+m[2]}/${m[1].slice(2)}` : 'Recibido'; };
   const order = (P, a) => { const w = { ready: 0, lock: 1, got: 2 }; return a.map(x => ({ x, s: state(P, x), p: val(P, x) / tgt(x) })).sort((A, B) => w[A.s] - w[B.s] || (A.s === 'lock' ? B.p - A.p : 0)).map(o => o.x); };
   const render = (el, P, opts = {}) => { if (!el || !P) return;
-    const tot = L.length, got = L.filter(x => state(P, x) === 'got').length, rd = readyList(P), pct = Math.round(got / tot * 100);
-    const list = filt === 'todo' ? L : filt === 'listos' ? rd : L.filter(x => x.cat === filt);
-    el.innerHTML = `<div class="lg-head">${opts.back ? `<button class="lg-home" data-back>${ICO.back}<small>Inicio</small></button>` : ''}
-        <div class="lg-ttl"><b>Logros</b><small>${got} de ${tot} conseguidos</small></div>
+    const juego = opts.juego;
+    const grupo = juego ? L.filter(x => x.juego === juego) : L;
+    const tot = grupo.length, got = grupo.filter(x => state(P, x) === 'got').length;
+    const rd = grupo.filter(x => state(P, x) === 'ready'), pct = Math.round(got / tot * 100);
+    const list = juego ? grupo : filt === 'todo' ? L : filt === 'listos' ? rd : L.filter(x => x.cat === filt);
+    el.innerHTML = `<div class="lg-head">${opts.back ? `<button class="lg-home" data-back>${ICO.back}<small>Volver</small></button>` : ''}
+        <div class="lg-ttl"><b>${juegos[juego] || 'Logros'}</b><small>${got} de ${tot} recibidos</small></div>
         <div class="lg-ring" style="--p:${pct}"><b>${pct}%</b></div>
-        ${rd.length ? `<button class="lg-all" data-all>Recibir todo <i>${rd.length}</i></button>` : ''}</div>
+        ${rd.length ? `<button class="lg-all" data-all>${juego ? 'Recibir' : 'Recibir todo'} <i>${rd.length}</i></button>` : ''}</div>
+      ${juego ? `<div class="lg-local"><b>${rd.length ? rd.length === 1 ? 'Un premio disponible' : rd.length + ' premios disponibles' : 'Premios recogidos'}</b><button data-ver>Todos los logros</button></div>` : `
       <div class="lg-tabs">${[['todo', 'Todos'], ...(rd.length ? [['listos', 'Listos']] : []), ...CAT.map(c => [c.id, c.n])].map(([id, n]) => { const cnt = id === 'todo' ? rd.length : id === 'listos' ? rd.length : rd.filter(x => x.cat === id).length;
-        return `<button class="${filt === id ? 'on' : ''}" data-f="${id}" ${CAT.find(c => c.id === id) ? `style="--cc:${CAT.find(c => c.id === id).c}"` : ''}>${n}${cnt && id !== 'todo' && id !== 'listos' ? '<i class="lg-dot"></i>' : ''}</button>`; }).join('')}</div>
-      <div class="lg-legend">${DIF.slice(1).map(d => `<span style="--dc:${d.c}"><b>${d.n}</b>${ICO.seal.replace('<svg', '<svg width="16" height="16"')}×${d.g} · ${d.e} Esencia${d.f ? ` · ${d.f} fichas` : ''}</span>`).join('')}</div>
+        return `<button class="${filt === id ? 'on' : ''}" data-f="${id}" ${CAT.find(c => c.id === id) ? `style="--cc:${CAT.find(c => c.id === id).c}"` : ''}>${n}${cnt && id !== 'todo' && id !== 'listos' ? `<i class="lg-cuenta">${cnt}</i>` : ''}</button>`; }).join('')}</div>
+      <div class="lg-legend">${DIF.slice(1).map(d => `<span style="--dc:${d.c}"><b>${d.n}</b>${ICO.seal.replace('<svg', '<svg width="16" height="16"')}×${d.g} · ${d.e} Esencia${d.f ? ` · ${d.f} fichas` : ''}</span>`).join('')}</div>`}
       <div class="lg-grid">${order(P, list).map(x => cardHTML(P, x)).join('') || '<p class="lg-empty">¡No hay premios pendientes!</p>'}</div>`;
     el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S('tap'); filt = b.dataset.f; render(el, P, opts); el.querySelector('.lg-grid') && (el.querySelector('.lg-grid').scrollTop = 0); });
     el.querySelectorAll('[data-get]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); claim(P, [BY[b.dataset.get]], () => { if (filt === 'listos' && !readyList(P).length) filt = 'todo'; render(el, P, opts); }); });
-    const ab = el.querySelector('[data-all]'); if (ab) ab.onclick = () => claim(P, readyList(P), () => { if (filt === 'listos') filt = 'todo'; render(el, P, opts); });
+    const ver = el.querySelector('[data-ver]');
+    if (ver) ver.onclick = () => { S('tap'); filt = 'todo'; render(el, P, { back: opts.back }); };
+    const ab = el.querySelector('[data-all]'); if (ab) ab.onclick = () => claim(P, rd, () => { if (filt === 'listos') filt = 'todo'; render(el, P, opts); });
     const bk = el.querySelector('[data-back]'); if (bk) bk.onclick = () => { S('tap'); opts.back(); };
     el.querySelectorAll('.lg-card.lock,.lg-card.got').forEach(c => c.onclick = () => { c.classList.remove('lg-wig'); void c.offsetWidth; c.classList.add('lg-wig'); S('tap'); });
   };
-  const open = (P, f) => { P = P || (K.cur && K.cur()); if (!P) return; if (f) filt = f; else if (readyList(P).length) filt = 'listos';
-    const o = document.createElement('div'); o.className = 'lg-ov'; o.innerHTML = '<div class="lg-bg"></div><div class="lg-in"></div>'; document.body.appendChild(o);
-    const close = () => { o.classList.add('out'); setTimeout(() => { o.remove(); refreshHub(P); }, 240); };
-    render(o.querySelector('.lg-in'), P, { back: close }); return o; };
+  const open = (P, f, juego) => { P = P || (K.cur && K.cur()); if (!P) return; filt = f || (readyList(P).length ? 'listos' : 'todo');
+    const o = document.createElement('div'); o.className = 'lg-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', juegos[juego] || 'Logros'); o.innerHTML = '<div class="lg-bg"></div><div class="lg-in"></div>'; document.body.appendChild(o);
+    const close = () => { if (o.classList.contains('out')) return; o.classList.add('out'); setTimeout(() => { o.remove(); refreshHub(P); }, 240); };
+    render(o.querySelector('.lg-in'), P, { back: close, juego }); return o; };
 
   // ---------- ceremonia de premio ----------
-  const claim = (P, list, done) => { list = list.filter(x => x && state(P, x) === 'ready'); if (!list.length) return done && done();
-    const tot = { g: 0, e: 0, f: 0, st: [] }; list.forEach(x => { const r = give(P, x); tot.g += r.g; tot.e += r.e; tot.f += r.f; tot.st.push(...r.st); });
-    // recibir puede completar otros (logros recibidos, goshuin en el libro, Esencia ganada): se reciben en la misma ceremonia
-    let more = readyList(P), guard = 0; while (more.length && guard++ < 6) { more.forEach(x => { const r = give(P, x); tot.g += r.g; tot.e += r.e; tot.f += r.f; tot.st.push(...r.st); list.push(x); }); more = readyList(P); }
+  const claim = (P, list, done) => {
+    list = [...new Set(list)].filter(x => x && state(P, x) === 'ready'); if (!list.length) return done && done();
+    // Cobrar únicamente lo que se mostró. Los logros que se desbloqueen
+    // ahora siguen disponibles para que el jugador decida cuándo abrirlos.
+    const tot = { g: 0, e: 0, f: 0, st: [] };
+    for (const x of list) {
+      const r = give(P, x);
+      tot.g += r.g; tot.e += r.e; tot.f += r.f; tot.st.push(...r.st);
+      if (r.sp) tot.sp = r.sp;
+    }
     try { K.save && K.save(P.id); } catch (e) { }
-    const x0 = list.slice().sort((a, b) => b.dif - a.dif)[0], d = DIF[x0.dif];
-    const o = document.createElement('div'); o.className = 'lg-cer'; o.style.setProperty('--dc', d.c);
-    o.innerHTML = `<div class="lg-rays"></div><small class="lg-kick">${list.length > 1 ? `¡${list.length} logros!` : '¡Logro conseguido!'}</small>
-      <div class="lg-big">${medal(x0, 'got', 150)}</div><h2>${esc(x0.n)}</h2><p>${esc(x0.d)}${list.length > 1 ? ` <span class="lg-more">y ${list.length - 1} más</span>` : ''}</p>
+    refreshHub(P);
+    const x0 = list.find(x => x.compañero) || list.slice().sort((a, b) => b.dif - a.dif)[0], d = DIF[x0.dif];
+    const o = document.createElement('div'); o.className = 'lg-cer'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Premio recibido'); o.style.setProperty('--dc', d.c);
+    o.innerHTML = `<div class="lg-rays"></div><small class="lg-kick">${tot.sp ? 'Nueva criatura en Arena' : list.length > 1 ? `¡${list.length} logros!` : '¡Logro conseguido!'}</small>
+      <div class="lg-big">${tot.sp ? retrato(tot.sp) : medal(x0, 'got', 150)}</div><h2>${esc(tot.sp ? tot.sp.forms[0] : x0.n)}</h2><p>${tot.sp ? 'Ya está en tu colección' : esc(x0.d)}${list.length > 1 ? ` <span class="lg-more">y ${list.length - 1} más</span>` : ''}</p>
       <div class="lg-paper">${tot.st[0] && K.goshuinSVG ? K.goshuinSVG(tot.st[0], false) : ''}</div>
       <div class="lg-prize"><span><i>${ICO.seal}</i><b data-n="${tot.g}">+0</b><small>goshuin</small></span><span><i>${ICO.ess}</i><b data-n="${tot.e}">+0</b><small>Esencia</small></span>${tot.f ? `<span><i>${ICO.ficha}</i><b data-n="${tot.f}">+0</b><small>fichas</small></span>` : ''}</div>
       <button class="lg-big-btn" id="lgOk">¡Genial!</button>`;
     document.body.appendChild(o); S('fanfare'); if (x0.dif >= 3) [0, 4, 7, 12, 16].forEach((s, j) => tone(523 * Math.pow(2, s / 12), j * .08, .5, 'triangle', .07));
-    setTimeout(() => { S('stamp'); try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch (e) { } }, RM ? 0 : 1300);
-    setTimeout(() => { o.classList.add('rew'); o.querySelectorAll('[data-n]').forEach((el, k) => { const n = +el.dataset.n, t0 = performance.now() + k * 220; const step = () => { const p = Math.max(0, Math.min(1, (performance.now() - t0) / 700)); el.textContent = '+' + Math.round(n * (1 - Math.pow(1 - p, 3))); if (p > 0 && p < 1 && Math.random() < .3) tone(1200 + p * 800, 0, .03, 'square', .02); if (p < 1) requestAnimationFrame(step); else S('coin'); }; requestAnimationFrame(step); }); }, RM ? 0 : 2300);
+    setTimeout(() => { if (!o.isConnected) return; S('stamp'); try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch (e) { } }, RM ? 0 : 1300);
+    setTimeout(() => { if (!o.isConnected) return; o.classList.add('rew'); o.querySelectorAll('[data-n]').forEach((el, k) => { const n = +el.dataset.n, t0 = performance.now() + k * 220; const step = () => { if (!o.isConnected) return; const p = RM ? 1 : Math.max(0, Math.min(1, (performance.now() - t0) / 700)); el.textContent = '+' + Math.round(n * (1 - Math.pow(1 - p, 3))); if (p > 0 && p < 1 && Math.random() < .3) tone(1200 + p * 800, 0, .03, 'square', .02); if (p < 1) requestAnimationFrame(step); else S('coin'); }; requestAnimationFrame(step); }); }, RM ? 0 : 2300);
     if (K.petals && x0.dif >= 3) setTimeout(() => K.petals(50), 400);
-    o.querySelector('#lgOk').onclick = () => { S('tap'); o.classList.add('out'); setTimeout(() => { o.remove(); done && done(); }, 220); }; };
+    o.querySelector('#lgOk').onclick = () => { if (o.classList.contains('out')) return; S('tap'); o.classList.add('out'); setTimeout(() => { o.remove(); done && done(); }, 220); }; };
 
   // ---------- aviso en el Inicio y botón temporal ----------
   const busy = () => document.querySelector('.ov,.ar-ov,.kx-title,.modal,.vt,.vt-gift,.vt-rev,.fz,#fzov,.les,.lg-ov,.lg-cer');
+  const regalo = `<svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="#7c2616" stroke-width="1.8" stroke-linejoin="round">
+    <path d="M18 13C-2 12 10-5 18 11C26-5 38 12 18 13Z" fill="#ffd033"/>
+    <path d="M5 15H31V30Q31 33 28 33H8Q5 33 5 30Z" fill="#ffbe34"/>
+    <path d="M6 18H30V22H6Z" fill="#e27a22" stroke="none"/>
+    <rect x="3" y="12" width="30" height="7" rx="2" fill="#ffe889"/>
+    <path d="M15 12H21V33H15Z" fill="#e93846"/><path d="M7 14H13M24 14H29" stroke="#fff"/>
+  </svg>`;
+  const premiosInicio = (P, list) => {
+    const root = document.querySelector('.kx-hub');
+    if (!root || K.cur?.() !== P) return;
+    const counts = {};
+    for (const x of list) if (x.juego) counts[x.juego] = (counts[x.juego] || 0) + 1;
+    root.querySelectorAll('.kh-art[data-kx], .kh-g[data-kx]').forEach(tile => {
+      const juego = tile.dataset.kx, n = counts[juego] || 0;
+      let cell = tile.closest('.lg-tile'), b = cell?.querySelector('.lg-gift');
+      if (!n) { b?.remove(); return; }
+      // Botones hermanos. Cobrar nunca dispara la apertura del juego.
+      if (!cell) {
+        cell = document.createElement('div');
+        cell.className = 'lg-tile' + (juego === 'path' ? ' lg-lang' : '');
+        tile.before(cell); cell.appendChild(tile);
+      }
+      if (!b) {
+        b = document.createElement('button'); b.type = 'button';
+        b.className = 'lg-gift'; b.dataset.premios = juego;
+        b.innerHTML = `<span>${regalo}<b></b></span>`;
+        b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); };
+        b.onclick = () => {
+          if (K.cur?.() !== P || busy() || root.querySelector('.kx-go')) return;
+          S('select'); open(P, null, juego);
+        };
+        cell.appendChild(b);
+      }
+      b.querySelector('b').textContent = n;
+      b.setAttribute('aria-label', juegos[juego] + ', ' + n + (n === 1 ? ' premio disponible' : ' premios disponibles'));
+    });
+  };
   const seen = {}; // por sesión: un aviso por logro
-  const refreshHub = (P) => { if (!P) return; const n = readyList(P).length; document.querySelectorAll('[data-lg-badge]').forEach(b => { let i = b.querySelector('.kx-badge'); if (!n) { i && i.remove(); return; } if (!i) { i = document.createElement('i'); i.className = 'kx-badge'; (b.querySelector('.kx-rbi') || b).appendChild(i); } i.textContent = n; }); };
+  const refreshHub = (P) => {
+    if (!P || K.cur?.() !== P) return;
+    const list = readyList(P), n = list.length;
+    premiosInicio(P, list);
+    K.dock?.badges();
+    document.querySelectorAll('[data-lg-badge]').forEach(b => { let i = b.querySelector('.kx-badge'); if (!n) { i && i.remove(); return; } if (!i) { i = document.createElement('i'); i.className = 'kx-badge'; (b.querySelector('.kx-rbi') || b).appendChild(i); } i.textContent = n; }); };
   const addHubButton = (P) => { if (K.LOGROS_TAB) { document.querySelectorAll('.lg-hb').forEach(b => b.remove()); return; }
     const rbs = document.querySelector('.kx-hub .kx-rbs'); if (!rbs || rbs.querySelector('.lg-hb')) return;
     const b = document.createElement('button'); b.className = 'kx-rb lg-hb'; b.setAttribute('aria-label', 'Logros'); b.setAttribute('data-lg-badge', ''); b.innerHTML = `<span class="kx-rbi">${ICO.hub}</span><small>Logros</small>`;
@@ -258,9 +354,9 @@
   const toast = (P, x, n) => { const t = document.createElement('button'); t.className = 'lg-toast'; t.style.setProperty('--dc', DIF[x.dif].c);
     t.innerHTML = `${medal(x, 'got', 46)}<span><small>${n > 1 ? `¡${n} logros nuevos!` : '¡Logro nuevo!'}</small><b>${esc(x.n)}</b><em>Toca para recibir tu premio</em></span>`;
     document.body.appendChild(t); S('levelup'); const bye = () => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }; const tm = setTimeout(bye, 5200);
-    t.onclick = () => { clearTimeout(tm); t.remove(); open(P, 'listos'); }; };
+    t.onclick = () => { clearTimeout(tm); t.remove(); if (K.cur?.() === P && !busy()) open(P, 'listos'); }; };
   const scan = (P) => { if (!P) return []; const rd = readyList(P), fresh = rd.filter(x => !seen[P.id + x.id]); fresh.forEach(x => seen[P.id + x.id] = 1); return fresh; };
-  const auto = (P) => { if (!P || !document.querySelector('.kx-hub')) return; if (busy()) return setTimeout(() => auto(P), 1800);
+  const auto = (P) => { if (!P || K.cur?.() !== P || !document.querySelector('.kx-hub')) return; if (busy()) return setTimeout(() => auto(P), 1800);
     addHubButton(P); refreshHub(P); const l = LG(P);
     // la primera vez en este perfil no se avisa uno por uno (ya traía mucho avance): solo se marca el número en el botón
     if (!l.seeded) { l.seeded = 1; readyList(P).forEach(x => seen[P.id + x.id] = 1); try { K.save && K.save(P.id); } catch (e) { } return; }
@@ -270,6 +366,16 @@
 
   // ---------- contadores que llenan otros juegos ----------
   const bump = (P, o) => { if (!P || !o) return; const c = LG(P).c; for (const [k, n] of Object.entries(o)) c[k] = num(c[k]) + num(n); };
+
+  // La pelea pixel usa el evento del RPG. Las partidas antiguas conservaron
+  // sus victorias en P.rpg.won y no deben empezar desde cero.
+  K.rpgJ?.on?.('fin-pelea', resultado => {
+    const P = K.cur?.();
+    if (!resultado?.win || !P || K.rpgJ.state() !== P.rpg) return;
+    const c = LG(P).c;
+    c.bat = Math.max(num(c.bat), Object.keys(RP(P).won || {}).length) + 1;
+    K.save(P.id);
+  });
 
   // ---------- sincronización: unir P.lg y no duplicar goshuin de logro ----------
   if (K.mergeP) { const m0 = K.mergeP; K.mergeP = (x, y) => { const out = m0(x, y); try { const a = x.lg || {}, b = y.lg || {}; if (a.got || b.got || a.c || b.c) { const l = out.lg = { got: Object.assign({}, b.got || {}, a.got || {}), c: {}, seeded: a.seeded || b.seeded };
