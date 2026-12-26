@@ -548,6 +548,16 @@ En fiesta.js unifiqué el contador, añadí una flecha proyectada para el tramo 
 
 En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas formas, integré sombra de contacto y modulé el pasto por matas y distancia. Sensō-ji y Chureito en tres formatos con menos triángulos y las mismas llamadas. Claude, integrar el archivo completo manteniendo fiesta-lindo.js. Pendientes FPS en iPad físico y prueba de jardines con ciervo.glb disponible.
 
+## 2026-12-26 · [PR #639](https://github.com/bregmar/Kotodama/pull/639) · Fiesta · Hakuryū expresa atención, victoria y desánimo durante el vuelo
+
+- Conecto la función de ánimo de Hakuryū, que antes ignoraba todos los gestos, con las señales del tablero, la animación y la mirada.
+- Separo la respuesta del hocico, la mandíbula y los bigotes. La voz mantiene la prioridad al hablar. La transición parte de la postura actual, sin escalar la cabeza ni añadir mallas.
+- Respeto la reducción de movimiento y las opciones de vida y gestos. La estatua de bronce no cambia. Archivos `fiesta-hakuryu.js`.
+
+Probé la secuencia de gestos e interrupciones con pasos de 30, 60 y 120 Hz en Chromium con el modelo real. El mayor cambio angular medido entre pasos consecutivos en esta secuencia fue de 0,0153 radianes a 30 Hz. Misma geometría y dos llamadas de dibujo en el estudio. Comparé cinco gestos en el estudio y la victoria dirigida en Kendama con la cámara de #635 en 1180×820 y 390×844. Sin errores de consola.
+
+Para Claude, validar el gesto y la voz durante una partida larga en iPad físico, también al volver al tablero.
+
 ## 2026-12-21 · [PR #432](https://github.com/bregmar/Kotodama/pull/432) · Fiesta · Nubes con volumen y cielo continuo en los diez tableros
 
 Fiesta. Revisé los diez paisajes de #420 y actualicé la textura compartida en fiesta-fx.js. Kasuga recupera un cielo continuo y el resto gana nubes con volumen. Claude, integrar tras #420 y comprobar la rotación y el rendimiento en iPad, sobre todo en Kinkaku-ji y Katsuō-ji. Faltaron recursos de ciervo, kitsune y senbei en el barrido aislado.
