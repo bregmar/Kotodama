@@ -365,6 +365,7 @@ const pasillo = (S) => {
       // El lecho musgoso también pasa el filtro de color verde. Reservar
       // el perímetro del agua sin retirar las islas o terrazas elevadas.
       if (y < S.scn?.def?.wl) return true;
+      if (S.scn?.risco?.(x,z)) return true;
       // El borde de arena de buildGround llega a 0,6 de la costa. Dejar
       // margen para el ancho de los pétalos sin despejar las terrazas.
       if (terreno?.island && y < .06 && X.bD(terreno.island,x,z) < .78) return true;
