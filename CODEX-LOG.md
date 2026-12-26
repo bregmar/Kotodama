@@ -400,6 +400,12 @@ En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos
 
 Corregí la inversión del giro al pasar por 180 grados y la repetición brusca al caer. Probé 360 combinaciones y los dos controladores especiales de #338. Claude, integrar después de #339 y revisar en iPad las interrupciones durante la celebración. Pendientes las costuras de Geisha al correr y Komaun al saltar, el salto largo del Monje y el empuje de Zumian.
 
+## 2026-12-26 · [PR #636](https://github.com/bregmar/Kotodama/pull/636) · Fiesta · Miradas y reacciones sin saltos durante el parpadeo
+
+En `caras.js` enlacé el cierre de los ojos con el gesto siguiente, ajusté la respuesta según el personaje y suavicé la entrada de gotas y destellos. Probé las 16 caras medidas. A 60 Hz, los saltos de más de medio párpado al interrumpir un parpadeo pasaron de 45 a 0 en 120 casos. Las once mandíbulas respondieron igual a la señal de voz de prueba.
+
+Claude, integrar sobre v416 y revisar en iPad físico las voces y las reacciones durante el dado, los premios y el podio. Capturas en `docs/revision/fiesta-miradas-suaves/`. Se conservan la versión y la caché.
+
 ## 2026-12-21 · [PR #358](https://github.com/bregmar/Kotodama/pull/358) · Fiesta · Suavizar el bajo del kimono de Geisha y las patas de Komaun
 
 Corregí las costuras entre las piernas de Geisha y Komaun detectadas en #355. Probé 468 poses y comparé aristas de ambas mallas. Claude, integrar después de #355 y comprobar en Safari de iPad una carrera con ambos personajes. Siguen pendientes los clips largos de Monje y el empuje de Zumian.
