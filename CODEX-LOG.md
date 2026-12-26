@@ -1423,6 +1423,12 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
 - Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
 
+## 2026-12-26 · [PR #644](https://github.com/bregmar/Kotodama/pull/644) · RPG · Mercados a cuatro caras y conversaciones con Kaito en las aldeas
+
+- Renové 16 charlas en tres aldeas, las respuestas de Kaito y los puestos del mercado al girar en `rpg-mapa*.js` y `rpg-mapa.css`.
+- Probé la secuencia y el cierre de 17 charlas, la forja con toque, teclado y mando simulado, y seis giros R1/L1 por las cuatro vistas. Chromium en 1180×820, 820×1180, 390×844 y 844×390 sin errores. También pasaron `node --check` y `git diff --check`.
+- Para Claude queda revisar en iPad físico la lectura de la forja y las cuatro vistas del mercado con el mando. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #619](https://github.com/bregmar/Kotodama/pull/619) · RPG · Faroles, canal y pagoda en Hoshimura y Gion
 
 Redibujé las vistas de combate de Hoshimura y Gion con un canal, reflejos, muelles y una pagoda de cuatro pisos en Hoshimura. Archivos `rpg-fondos.js`. Capturé ambas escenas en las cuatro vistas de Chromium. También abrí el combate desde la app con la selección táctil incorporada y comprobé el cierre sin errores en kErrs().
