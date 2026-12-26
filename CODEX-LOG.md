@@ -1429,6 +1429,12 @@ Redibujé las vistas de combate de Hoshimura y Gion con un canal, reflejos, muel
 
 Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision/rpg-festival-luces`. Validar la luminosidad en pantalla física, sobre todo al jugar de noche.
 
+## 2026-12-26 · [PR #643](https://github.com/bregmar/Kotodama/pull/643) · RPG · Luz de bosque, nieve del Fuji y primeros planos de combate
+
+- Redibujé luz, terreno y primeros planos de los combates en `rpg-fondos.js`. El detalle se guarda en las capas existentes.
+- Comprobé creación, dimensiones y reutilización de las capas de los 26 escenarios en cuatro tamaños de Chromium (104 casos). Revisé los encuadres en combate y la consola. Pasaron `node --check` y `git diff --check`.
+- Para Claude queda medir en iPad físico la primera carga y el ritmo de combate con los nuevos fondos. Sin publicar ni cambiar la versión.
+
 ## 2026-12-21 · [PR #615](https://github.com/bregmar/Kotodama/pull/615) · RPG · 26 paisajes de combate, del festival de Hoshimura al eclipse final
 
 - Redibujados los 26 fondos y enlazados los 14 santuarios a paisajes afines en `rpg-fondos.js`. Cuatro capas reutilizables, animaciones ambientales y respeto al movimiento reducido.
