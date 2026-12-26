@@ -366,6 +366,7 @@ const borders = (st, S, id) => {
         }
         keep++;
         if (centers.length >= 54 || d2 < 3.7 || d2 > 9 || Math.abs(m[off + 5]) < .78) continue;
+        if (S.scn?.risco?.(x,z)) continue;
         if (centers.some(p => (x - p[0]) ** 2 + (z - p[2]) ** 2 < 3.5)) continue;
         if (S.nodes.some(a => a.nx.some(j => {
           const b = S.nodes[j], dx = b.x - a.x, dz = b.z - a.z;

@@ -68,6 +68,91 @@ const makeH = (def) => (x, z) => { const r = Math.hypot(x / def.rx, z / def.rz) 
 
 const TK = G.FZ_TK = { rng, fbm, ss, lerp, M, tex, layout, makeH, PATH_TEX, pathTex };
 
+// Roca de las dos rutas de montaña. Un relieve repetible para toda la
+// ladera, sin añadir piedras individuales ni cambiar los pasos del tablero.
+const roca = () => {
+  const lado = 256, nx = 7, ny = 10, azar = rng(781);
+  const celdas = Array.from({ length: nx * ny }, () =>
+    ({ x:.13 + .74*azar(), y:.13 + .74*azar(), tono:azar(), hierba:azar() }));
+  const c = document.createElement('canvas');
+  c.width = c.height = lado;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const mapa = g.createImageData(lado,lado), pixels = mapa.data;
+  for (let y = 0, i = 0; y < lado; y++) {
+    const v = y/lado * Math.PI * 2;
+    for (let x = 0; x < lado; x++) {
+      const u = x/lado * Math.PI * 2;
+      // Vetas onduladas y bloques de distintos tamaños. Las dos orillas
+      // de cada eje comparten los mismos centros y la misma ondulación.
+      const px = nx*x/lado + .17*Math.sin(2*v + u) + .035*Math.cos(8*v - 4*u);
+      const py = ny*y/lado + .26*Math.sin(2*u + v) + .062*Math.cos(6*u - 3*v) + .014*Math.cos(21*u + 7*v);
+      const a = Math.floor(px), b = Math.floor(py);
+      let d = 10, d2 = 10, arriba = 0, bloque;
+      for (let k = b-1; k <= b+1; k++) for (let j = a-1; j <= a+1; j++) {
+        const f = celdas[(k+ny)%ny*nx + (j+nx)%nx];
+        const dx = px-j-f.x, dy = py-k-f.y;
+        const r = dx*dx + dy*dy - .47*Math.min(dx*dx,dy*dy);
+        if (r < d) { d2 = d; d = r; bloque = f; arriba = dy; }
+        else if (r < d2) d2 = r;
+      }
+      const borde = d2-d, bisel = 1-ss(.035,.29,borde);
+      const mota = Math.sin(32*u + 12*v)*Math.cos(36*v - 8*u);
+      // R = modelado, G = cara soleada, B = musgo.
+      pixels[i++] = 255*ss(-.01,.082,borde)*(.74 + .22*bloque.tono - .16*bisel + .04*mota + .025*Math.sin(2*u + 25*v));
+      pixels[i++] = 255*ss(.05,.42,arriba)*(.32 + .68*bisel)*ss(0,.06,borde);
+      pixels[i++] = 255*ss(.53,.9, arriba+.5*bloque.hierba+.14*mota)*ss(0,.07,borde);
+      pixels[i++] = 255;
+    }
+  }
+  g.putImageData(mapa,0,0);
+  return c;
+};
+
+const acantilado = (scn, otono) => {
+  const TH = T();
+  if (!TH.CanvasTexture || localStorage.kFzRoca === '0') return;
+  const c = roca();
+  if (!c) return;
+  const terr = scn.terr, mat = terr.material, geo = terr.geometry;
+  const {width, height, widthSegments: nx, heightSegments: nz} = geo.parameters;
+  // Reutilizar las normales del suelo para que plantas y adornos se
+  // apoyen sobre terrazas transitables, no suspendidos en los cortados.
+  scn.risco = (x,z) => {
+    const ix = Math.round((x/width+.5)*nx), iz = Math.round((z/height+.5)*nz);
+    return ix>=0 && ix<=nx && iz>=0 && iz<=nz && geo.attributes.normal.getY(ix + iz*(nx+1)) < .77;
+  };
+  const musgo = new TH.Color(otono ? 0x879431 : 0x6b913a);
+  mat.customProgramCacheKey = () => 'fz-acantilado1';
+  mat.onBeforeCompile = sh => {
+    // El césped clona el material. Añadir la textura al material definitivo
+    // para que Stage la libere al salir, incluso cuando se apaga el césped.
+    if (!terr.material.kRoca) {
+      const t = terr.material.kRoca = new TH.CanvasTexture(c);
+      t.wrapS = t.wrapT = TH.RepeatWrapping ?? 1000;
+      t.flipY = false;
+    }
+    sh.uniforms.uRoca = { value: terr.material.kRoca };
+    sh.uniforms.uMusgo = { value: musgo };
+    const varying = 'varying vec4 vRisco; varying float vCota;\n';
+    sh.vertexShader = varying + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // Dos caras verticales, sin estiramiento sobre los cortes a plomo.
+      float peso = smoothstep(-.32,.32,abs(normal.x)-abs(normal.z));
+      vRisco = vec4(position.xz*.111, position.y*.145, peso);
+      vCota = (1. - smoothstep(.53,.89,normal.y))*smoothstep(-.15,.43,position.y);`);
+    sh.fragmentShader = 'uniform sampler2D uRoca; uniform vec3 uMusgo;\n' + varying + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      if (vCota > .001) {
+        vec4 veta = mix(texture2D(uRoca, vRisco.xz),texture2D(uRoca, vRisco.yz),vRisco.w);
+        vec3 piedra = mix(vec3(.09,.051,.076),vec3(.295,.197,.153),veta.r*veta.r);
+        piedra += veta.g * vec3(.29,.23,.145);
+        vec3 cubierta = uMusgo * (.61 + .75*veta.g + .2*veta.r);
+        float liquen = smoothstep(.13,.92,veta.b + (1. - vCota)*.42);
+        diffuseColor.rgb = mix(diffuseColor.rgb,mix(piedra,cubierta,liquen),vCota);
+      }`);
+  };
+};
+
 // Construye todo el suelo del tablero: terreno, agua, camino con material, escaleras, puentes y cascadas.
 TK.ground = (st, S, B, def) => {
   const TH = T(), s = st.s; R = rng(def.seed || 7); const H = makeH(def), N = S.nodes, wl = def.wl; S.scn = { def, H }; TK._st = st;
@@ -87,6 +172,23 @@ TK.ground = (st, S, B, def) => {
   const geo = new TH.PlaneGeometry(W, D, sx, sz); geo.rotateX(-Math.PI / 2); const P = geo.attributes.position, cols = new Float32Array(P.count * 3);
   const C = def.col, cg1 = rgb(C.g1), cg2 = rgb(C.g2), cdi = rgb(C.dirt), cro = rgb(C.rock), csa = rgb(C.sand), cbe = rgb(C.bed || 0x3a8fa8), tmp = new TH.Color();
   const hs = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { const h = ground(P.getX(i), P.getZ(i)); hs[i] = h; P.setY(i, h); }
+  // La escalinata salva el desnivel entre bordes de las casillas. El
+  // terreno lógico va de centro a centro y atravesaba los peldaños bajos.
+  // Vaciar sólo la malla visual bajo cada escalera, sin alterar ni H ni S.pts.
+  for (const { a, b, len, stairs } of E) {
+    if (!stairs || len <= 2) continue;
+    const lo = a.y < b.y ? a : b, hi = lo === a ? b : a;
+    const dx = (hi.x-lo.x)/len, dz = (hi.z-lo.z)/len;
+    const margen = (def.pathW || 1.05)/2 + .55;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i)-lo.x, z = P.getZ(i)-lo.z;
+      if (Math.abs(x*dz-z*dx) > margen) continue;
+      const d = x*dx + z*dz;
+      if (d < .53 || d > len-.56) continue;
+      const y = lerp(lo.y,hi.y,Math.max(0,(d-1)/(len-2))) - .19;
+      if (hs[i] > y) { hs[i] = y; P.setY(i,y); }
+    }
+  }
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), h = hs[i], ix = i % (sx + 1), iz = (i / (sx + 1)) | 0;
     const hx = hs[Math.min(sx, ix + 1) + iz * (sx + 1)] - hs[Math.max(0, ix - 1) + iz * (sx + 1)], hz = hs[ix + Math.min(sz, iz + 1) * (sx + 1)] - hs[ix + Math.max(0, iz - 1) * (sx + 1)]; const slope = Math.hypot(hx, hz) / (2 * W / sx);
     const nz = fbm(x * .35, z * .35); tmp.copy(cg1).lerp(cg2, ss(.35, .65, nz)); tmp.lerp(cdi, ss(.62, .8, fbm(x * .2 + 7, z * .2)) * .55);
@@ -96,6 +198,7 @@ TK.ground = (st, S, B, def) => {
     cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b; }
   geo.setAttribute('color', new TH.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const terr = new TH.Mesh(geo, new TH.MeshStandardMaterial({ vertexColors: true, roughness: .92, flatShading: false })); terr.receiveShadow = true; s.add(terr); S.scn.terr = terr;
+  if (B.id === 'katsuoji' || B.id === 'chureito') acantilado(S.scn, B.id === 'katsuoji');
   // agua (lago, ríos y mar alrededor): con G.FZ_FX2 = sombreador con olas, fresnel, espuma en la orilla y niebla lejana
   const FX2 = G.FZ_FX2;
   if (G.FZ_FX && FX2) { const wm = FX2.waterMat(st, { deep: def.deep || 0x0e74c4, shallow: def.shallow || 0x3fdcec, sky: def.skyW || 0xbfe6ff, op: .86 });
@@ -233,9 +336,22 @@ const buildPaths = (st, S, def, E, ground) => {
   if (def.curb && !prem) im(new TH.IcosahedronGeometry(.16, 0), M(def.curbCol || 0x9a948a, { roughness: .9, flatShading: true }), curbs, (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.set(p[3], p[3] * 2, 0); o.scale.set(1.2, .7, 1); });
   // escalones de piedra
   const stairTex = pathTex(def.stairTex || 'slab'); const stM = M(def.stair || 0xb8b2a6, { roughness: .85, map: stairTex });
-  im(new TH.BoxGeometry(1, 1, 1), stM, steps, (o, p) => { o.position.set(p.x, (p.top + p.bot) / 2, p.z); o.rotation.set(0, p.ang, 0); o.scale.set(pw + .25, p.top - p.bot, p.d); });
+  const escalon = new TH.BoxGeometry(1, 1, 1);
+  if (S.scn.risco && def.stairTex === 'cobble') {
+    // Los peldaños son losas macizas. Dar luz al labio frontal y
+    // sombra al encuentro con la contrahuella, sin repetir el adoquinado.
+    stM.map = null; stM.vertexColors = true;
+    const {position, normal} = escalon.attributes, tonos = [];
+    for (let i=0; i<position.count; i++) {
+      const luz = normal.getY(i) > .5 ? (position.getZ(i)<0 ? 1.28 : .61) : .78;
+      tonos.push(luz,luz,luz);
+    }
+    escalon.setAttribute('color',new TH.Float32BufferAttribute(tonos,3));
+  }
+  im(escalon, stM, steps, (o, p) => { o.position.set(p.x, (p.top + p.bot) / 2, p.z); o.rotation.set(0, p.ang, 0); o.scale.set(pw + .25, p.top - p.bot, p.d); });
   // muros laterales de la escalera
   const walls = []; steps.forEach((p, i) => { if (i % 2) return; [-1, 1].forEach(sd => walls.push({ x: p.x + Math.cos(p.ang) * sd * (pw / 2 + .28), z: p.z - Math.sin(p.ang) * sd * (pw / 2 + .28), top: p.top + .22, bot: p.bot, ang: p.ang, d: p.d * 2.05 })); });
+  if (S.scn.risco) S.scn.muros = walls;
   im(new TH.BoxGeometry(1, 1, 1), M(def.stairWall || 0x8f897e, { roughness: .9 }), walls, (o, p) => { o.position.set(p.x, (p.top + p.bot) / 2, p.z); o.rotation.set(0, p.ang, 0); o.scale.set(.26, p.top - p.bot, p.d); });
   // puentes
   const bcol = def.bridgeCol || 0xd7261e, plank = pathTex('planks');
@@ -280,9 +396,12 @@ TK.inst = (s, proto, list, o = {}) => { const TH = T(); if (!list.length) return
 // lo que tapa la cámara (árboles) se esconde mientras estorba, como en los juegos de consola
 TK.occl = (st, ims, list, rad = 2.4) => { const TH = T(), base = ims.map(im => list.map((p, i) => { const m = new TH.Matrix4(); im.getMatrixAt(i, m); return m; })), zero = new TH.Matrix4().makeScale(0, 0, 0), hid = list.map(() => false); let fr = 0;
   st.upd.push(() => { if ((fr++ & 3) !== 0) return; const c = st.cam.position, a = st.camAt, abx = a.x - c.x, aby = a.y - c.y, abz = a.z - c.z, L2 = abx * abx + aby * aby + abz * abz || 1; let ch = false;
-    list.forEach((p, i) => { const q = p.oc || p, qx = q.x, qz = q.z, sc = p.oc ? p.oc.s || 1 : p.s || 1, R2 = Math.pow(rad * sc, 2); let h = false;
+    list.forEach((p, i) => { const qx = p.x, qz = p.z, sc = p.s || 1, R2 = Math.pow(rad * sc, 2);
+      // Los darumas colgados comparten la oclusión de su arce. Al ocultar
+      // la copa antes quedaban los muñecos suspendidos delante del salto.
+      let h = p.oc ? !!p.oc.tapado : false;
       // mira el tronco y la copa: con la cámara alta al caminar, la copa es la que tapa
-      for (const up of p.oc ? [0] : [1.8, 3.4]) { const qy = (q.y || 0) + up * (p.s || 1), k = Math.max(0, Math.min(1, ((qx - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2)); const dx = c.x + abx * k - qx, dy = c.y + aby * k - qy, dz = c.z + abz * k - qz; if (k < .93 && dx * dx + dy * dy + dz * dz < R2) { h = true; break; } } if (h !== hid[i]) { hid[i] = h; ch = true; ims.forEach((im, j) => im.setMatrixAt(i, h ? zero : base[j][i])); } });
+      if (!p.oc) for (const up of [1.8, 3.4]) { const qy = (p.y || 0) + up * sc, k = Math.max(0, Math.min(1, ((qx - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2)); const dx = c.x + abx * k - qx, dy = c.y + aby * k - qy, dz = c.z + abz * k - qz; if (k < .93 && dx * dx + dy * dy + dz * dz < R2) { h = true; break; } } if (h !== hid[i]) { p.tapado = hid[i] = h; ch = true; ims.forEach((im, j) => im.setMatrixAt(i, h ? zero : base[j][i])); } });
     if (ch) ims.forEach(im => { im.instanceMatrix.needsUpdate = true; }); }); };
 // lugares libres sobre el terreno (lejos del camino, del agua y de zonas reservadas)
 TK.spots = (S, n, f) => { const { def, ground, E } = S.scn, out = []; f = Object.assign({ clear: 1.9, minH: def.wl + .35, rx: def.rx * .97, rz: def.rz * .97, area: null, avoid: [] }, f);
@@ -290,7 +409,8 @@ TK.spots = (S, n, f) => { const { def, ground, E } = S.scn, out = []; f = Object
     if (Math.hypot(x / f.rx, z / f.rz) > 1) continue; const h = ground(x, z); if (h < f.minH || (f.maxH != null && h > f.maxH)) continue;
     let ok = true; for (const e of E) { if (segD(x, z, e.a.x, e.a.z, e.b.x, e.b.z)[0] < f.clear) { ok = false; break; } } if (!ok) continue;
     for (const a of f.avoid) if (Math.hypot(x - a[0], z - a[1]) < a[2]) { ok = false; break; } if (!ok) continue;
-    if (f.sep && out.some(p => Math.hypot(p.x - x, p.z - z) < f.sep)) continue; out.push({ x, y: h, z, ry: R() * 6.28, s: rr(f.s0 || .85, f.s1 || 1.2) }); } return out; };
+    if (f.sep && out.some(p => Math.hypot(p.x - x, p.z - z) < f.sep)) continue; out.push({ x, y: h, z, ry: R() * 6.28, s: rr(f.s0 || .85, f.s1 || 1.2) }); }
+  return S.scn.risco && f.llano ? out.filter(p => !S.scn.risco(p.x,p.z)) : out; };
 // a lo largo del camino, a los lados
 TK.alongPath = (S, every, off, f = {}) => { const { ground, E } = S.scn, out = []; E.forEach(e => { if (e.wet && !f.wet) return; if (e.stairs && f.noStairs) return; const n = Math.floor(e.len / every); for (let k = 1; k < n; k++) { const t = k / n; if (e.len * t < 1.3 || e.len * (1 - t) < 1.3) continue; const dx = (e.b.x - e.a.x) / e.len, dz = (e.b.z - e.a.z) / e.len;
   [1, -1].forEach(sd => { if (f.side && f.side !== sd) return; const o = off + (f.jit ? rr(-f.jit, f.jit) : 0), x = lerp(e.a.x, e.b.x, t) - dz * sd * o, z = lerp(e.a.z, e.b.z, t) + dx * sd * o; const y = e.stairs ? lerp(e.a.y, e.b.y, t) + .1 : ground(x, z); out.push({ x, y, z, ry: Math.atan2(-dz * sd, dx * sd) * 0 + Math.atan2(dz * sd, -dx * sd) + Math.PI / 2 * 0, s: 1, sd, e }); }); } }); return out; };
@@ -454,7 +574,7 @@ G.FZ_SCENE.chureito = {
     // pasarela: barandal ya incluido. Sakura en la ladera, pinos arriba, bosque junto a la cascada
     { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5]] }); if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
     TK.inst(s, nw ? X2.cedar(0x2a6e43) : P.pine(0x2a8f4e), TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } }), { occ: 2.4 });
-    TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3 })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9 }), { shadow: false });
+    TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3, llano:true })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9, llano:true }), { shadow: false });
     TK.inst(s, nw ? X2.rocks(0x8e8478) : P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1 }));
     // torii rojos en la subida y faroles de papel
     TK.inst(s, P.toro(0xe8453c), TK.alongPath(S, 99, 0).length ? S.scn.E.filter(e => e.stairs).map(e => ({ x: lerp(e.a.x, e.b.x, .5), y: Math.min(e.a.y, e.b.y) + .1 + Math.abs(e.b.y - e.a.y) * .45, z: lerp(e.a.z, e.b.z, .5), ry: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), s: 2.1 })) : []); // altos: el personaje en su nube pasa por dentro
@@ -505,20 +625,37 @@ G.FZ_SCENE.katsuoji = {
     const dar = [], tdar = [], DC = [0xd7261e, 0xd7261e, 0xd7261e, 0xe8331c, 0xffffff, 0xd4a017, 0xff7aa8, 0x2a2a2a];
     groups.forEach((list, k) => { const pr = nw ? X2.maple(mcols[k]) : P.maple(mcols[k]); TK.inst(s, pr, list, { occ: 2.5 }); const top = pr.userData.top;
       list.forEach(p => { const n = 3 + Math.floor(R() * 4); for (let j = 0; j < n; j++) { const b = top[Math.floor(R() * top.length)], a = R() * 6.28, el = rr(.15, .9), rad = b[3] * .95 * p.s; const lx = b[0] * p.s + Math.cos(a) * Math.cos(el) * rad, lz = b[2] * p.s + Math.sin(a) * Math.cos(el) * rad, ly = b[1] * p.s + Math.sin(el) * rad;
-        const c = Math.cos(p.ry), sn = Math.sin(p.ry); tdar.push({ x: p.x + lx * c + lz * sn, y: p.y + ly - .12, z: p.z - lx * sn + lz * c, ry: Math.atan2(lx * c + lz * sn, -lx * sn + lz * c), s: rr(.16, .26), col: pick(DC), oc: { x: p.x, y: p.y + 1.8 * p.s, z: p.z, s: p.s * 2.5 / 2.4 } }); } }); });
+        const c = Math.cos(p.ry), sn = Math.sin(p.ry); tdar.push({ x: p.x + lx * c + lz * sn, y: p.y + ly - .12, z: p.z - lx * sn + lz * c, ry: Math.atan2(lx * c + lz * sn, -lx * sn + lz * c), s: rr(.16, .26), col: pick(DC), oc: p }); } }); });
     TK.inst(s, P.daruma(), tdar, { occ: 2.4 });
     // darumas en fila a los lados del camino, en las escaleras y alrededor del templo
-    TK.alongPath(S, .75, .95, { jit: .12 }).forEach(p => { if (R() < .82) dar.push({ x: p.x, y: p.y + (p.e.stairs ? .1 : 0), z: p.z, ry: rr(-.6, .6) + Math.atan2(S.nodes[S.shrineAt].x - p.x, S.nodes[S.shrineAt].z - p.z) * 0, s: rr(.2, .34), col: pick(DC) }); });
-    TK.spots(S, 110, { clear: 1.25, sep: .55, area: { x: 0, z: -15.5, rx: 16, rz: 5.5 }, s0: .25, s1: .45 }).forEach(p => dar.push(Object.assign(p, { col: pick(DC) })));
-    TK.spots(S, 80, { clear: 1.2, sep: .5, s0: .2, s1: .4 }).forEach(p => dar.push(Object.assign(p, { col: pick(DC) })));
+    TK.alongPath(S, .75, .95, { jit: .12 }).forEach(p => {
+      if (R() >= .82) return;
+      const d = { x:p.x, y:p.y + (p.e.stairs ? .1 : 0), z:p.z, ry:rr(-.6,.6), s:rr(.2,.34), col:pick(DC) };
+      if (p.e.stairs && S.scn.muros) {
+        // El muñeco descansa sobre el pretil real de su peldaño.
+        const m = S.scn.muros.find(q => Math.hypot(q.x-p.x,q.z-p.z)<.4);
+        if (!m) return;
+        d.x = m.x; d.z = m.z; d.y = m.top;
+      } else if (S.scn.risco?.(p.x,p.z)) return;
+      dar.push(d);
+    });
+    const plantar = p => {
+      p.col = pick(DC);
+      if (!S.scn.risco?.(p.x,p.z)) dar.push(p);
+    };
+    TK.spots(S, 110, { clear: 1.25, sep: .55, area: { x: 0, z: -15.5, rx: 16, rz: 5.5 }, s0: .25, s1: .45 }).forEach(plantar);
+    TK.spots(S, 80, { clear: 1.2, sep: .5, s0: .2, s1: .4 }).forEach(plantar);
     // montoncitos de darumas (pirámides) junto a las casillas
     S.nodes.forEach((n, i) => { if (i % 3 || n.br || n.k === 'shrine') return; const nb = S.nodes[n.nx[0]]; const a = Math.atan2(nb.x - n.x, nb.z - n.z) + Math.PI / 2, d = 1.75; const cx = n.x + Math.sin(a) * d, cz = n.z + Math.cos(a) * d, y0 = g(cx, cz);
-      [[0, 0, 0], [.34, 0, 0], [-.34, 0, 0], [0, 0, .3], [.17, .36, .1], [-.17, .36, .1], [0, .72, .05]].forEach(([x, y, z]) => dar.push({ x: cx + x * Math.cos(a) + z * Math.sin(a), y: y0 + y, z: cz - x * Math.sin(a) + z * Math.cos(a), ry: a - Math.PI / 2 + rr(-.3, .3), s: .34, col: pick(DC) })); });
+      const pila = [[0, 0, 0], [.34, 0, 0], [-.34, 0, 0], [0, 0, .3], [.17, .36, .1], [-.17, .36, .1], [0, .72, .05]].map(([x, y, z]) => ({ x: cx + x * Math.cos(a) + z * Math.sin(a), y: y0 + y, z: cz - x * Math.sin(a) + z * Math.cos(a), ry: a - Math.PI / 2 + rr(-.3, .3), s: .34, col: pick(DC) }));
+      if (!S.scn.risco || pila.slice(0,4).every(p =>
+        !S.scn.risco(p.x,p.z) && Math.abs(g(p.x,p.z)-y0)<.13)) dar.push(...pila);
+    });
     // los darumas miran hacia el camino más cercano o al frente
     dar.forEach(d => { if (d.ry == null) d.ry = R() * 6.28; }); TK.inst(s, P.daruma(), dar); S.darumaCount = dar.length + tdar.length;
     // faroles de piedra y estanque con koi
     TK.inst(s, P.lantern(), TK.alongPath(S, 5, 1.6, { noStairs: true }).filter((p, i) => i % 2 === 0).map(p => Object.assign(p, { s: .75 })));
-    TK.inst(s, nw ? X2.bush(0xa0a83a, 0xe8331c) : P.bush(0x9cb83a), TK.spots(S, 20, { clear: 1.5, sep: 1.4 })); TK.inst(s, nw ? X2.rocks(0x8a8076) : P.rock(0x8a8076), TK.spots(S, 16, { clear: 1.5, minH: -1 }));
+    TK.inst(s, nw ? X2.bush(0xa0a83a, 0xe8331c) : P.bush(0x9cb83a), TK.spots(S, 20, { clear: 1.5, sep: 1.4, llano:true })); TK.inst(s, nw ? X2.rocks(0x8a8076) : P.rock(0x8a8076), TK.spots(S, 16, { clear: 1.5, minH: -1 }));
     TK.inst(s, nw ? X2.pine(0x3a6a34) : P.pine(0x3a7d3e), TK.spots(S, 12, { clear: 2.6, sep: 3, area: { x: 19, z: -12, rx: 7, rz: 8 } }));
     const kp = [0, 1, 2, 3, 4, 5].map(k => ({ x: 0, y: 0, z: 0, s: .9, col: [0xff6a00, 0xffffff, 0xff3a1a, 0xffc21a, 0xff6a00, 0xffffff][k] })); const koi = TK.inst(s, P.koi(), kp, { shadow: false }); const o = new TH.Object3D(), locs = koi.map(im => { const m = new TH.Matrix4(); im.getMatrixAt(0, m); const p = new TH.Vector3(), q = new TH.Quaternion(), sc = new TH.Vector3(); m.decompose(p, q, sc); return null; });
     // la puerta del templo con muchos darumas y la gran pagoda roja

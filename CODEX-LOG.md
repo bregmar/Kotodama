@@ -383,6 +383,14 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 
 Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
 
+## 2026-12-26 · [PR #651](https://github.com/bregmar/Kotodama/pull/651) · Fiesta · Roca y musgo en Chureito y Katsuō-ji, con las escaleras despejadas
+
+- `fiesta-scene.js` añade roca con vetas y musgo a los dos tableros montañosos. Recorta el terreno visual bajo los peldaños y asienta los darumas en los pretiles. Los que cuelgan del arce se ocultan junto con sus ramas.
+- `fiesta-cesped.js` y `fiesta-paisaje.js` evitan que las plantas crezcan suspendidas en paredes a plomo. Los nodos, las alturas de juego y las salidas se mantienen.
+- El relieve usa una textura propia de 256×256 por tablero montañoso y se puede desactivar con `localStorage.kFzRoca='0'`.
+- En los 16 tramos de escaleras de Sensō-ji, Chureito y Katsuō-ji, las muestras con terreno por encima del escalón pasaron de 600 a 0 de 2.805. Las llamadas de dibujo de las tomas se mantuvieron en 588, 580 y 574 para Katsuō-ji y 494 para Chureito. Comprobé en Chromium que se libera la textura al salir. Sin errores de consola.
+- Para Claude. Queda medir la fluidez en un iPad físico con una partida larga y revisar la cascada al girar la cámara. Comparativas en `docs/revision/fiesta-paisaje-vivo/`. Rama sobre v418 sin publicar.
+
 ## 2026-12-26 · [PR #638](https://github.com/bregmar/Kotodama/pull/638) · Fiesta · Horizontes y jardines para los diez tableros
 
 En fiesta-fx.js y fiesta-lindo.js diferencié los diez cielos, la vegetación y las siluetas de los pétalos y arces. Verifiqué los diez perfiles de forma aislada y comparé Chureito, Kinkakuji y Kasuga en Chromium en las tres medidas. Claude, conservar la cúpula fija y las nubes móviles. Queda medir el rendimiento sostenido en Safari en iPad físico y revisar los diez tableros en partida completa.
