@@ -19,6 +19,52 @@
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const ease = (k) => 1 - Math.pow(1 - k, 3);
 
+  // Turnarse al hablar da espacio a los compañeros, sin escribir en la partida
+  // ni consumir azar de la pelea. Un se expresa con el cuerpo, como en el templo.
+  let turnoVoz = 0;
+  const voces = {
+    kaito: ['Una sombra. Un solo corte.', '¡Juntos! Que no nos separen.', 'Respira. Espera el hueco.'],
+    zumian: ['¡A ver si me mueves de aquí!', '¡Detrás de mí! Yo aguanto.', 'Los pies firmes. Como en casa.'],
+    ino: ['¡Esa sombra es mía!', '¡Yo abro paso!', '¡Apuesto a que llego primero!'],
+    tengu: ['El viento te delata.', '¡Las hojas! Nos rodean.', 'Ni una pluma contra el viento.'],
+    kappa: ['Ni una gota voy a perder.', 'Traigo agua para todos.', 'Cuenco lleno. Pulso firme.'],
+    kitsune: ['¿Ya has contado mis colas?', '¿Cuántos son? Yo veo el doble.', 'Hoy le toca mentir al fuego.'],
+    geisha: ['Te cedo el primer paso.', '¡Al ritmo de mi abanico!', 'Una vuelta. Y otra.'],
+    neko: ['Te oí antes de verte.', 'Yo cubro la retaguardia.', '¡Las garras fuera!'],
+    raijin: ['Escucha bien el primer golpe.', '¡A tres golpes de tambor!', '¿Quién pidió tormenta?'],
+    ryu: ['Hasta aquí llega la marea.', '¡Juntos contra la corriente!', 'El mar también lucha aquí.'],
+    kodama: ['Esa raíz acaba de temblar.', '¡Cuidado con las raíces!', 'Oigo pasos bajo tierra.'],
+    komaa: ['¡Prueba a cruzar la puerta!', '¡Que nadie cruce el umbral!', 'Hoy guardo este camino.'],
+    komaun: ['Un baja la cabeza y espera.', 'Un se planta frente al grupo.', 'Un clava las garras en la tierra.'],
+    fenix: ['Aún queda una brasa.', '¡Mis alas nos cubren a todos!', 'Un destello antes del alba.']
+  };
+  const avisos = {
+    brote: '¡El brote se mueve solo!', lodo: '¡Ese barro acaba de pestañear!',
+    chispa: '¡Algo zumba ahí delante!', roca: 'Esa piedra acaba de respirar.',
+    hongo: '¡Cuidado con las esporas!', jagu: 'Dos ojos en la hierba…'
+  };
+  const gritos = {
+    kaito: ['¡Aquí!', '¡Sin dudar!'], zumian: ['¡Fuera del círculo!', '¡Con todo!'],
+    ino: ['¡Paso!', '¡De frente!'], tengu: ['¡Al viento!', '¡Más alto!'],
+    kappa: ['¡Al agua!', '¡Allá va!'], kitsune: ['¡Mira bien!', '¿Me ves?'],
+    geisha: ['¡A compás!', '¡Media vuelta!'], neko: ['¡Por detrás!', '¡Sin ruido!'],
+    raijin: ['¡Que truene!', '¡Un redoble!'], ryu: ['¡Sube, marea!', '¡Ruge, mar!'],
+    kodama: ['¡Que broten!', '¡Raíces, venid!'], komaa: ['¡Alto ahí!', '¡Por el templo!'],
+    komaun: ['', ''], fenix: ['¡Arde!', '¡Vuela!']
+  };
+  const replica = (a, pw, aliados) => {
+    if (a.id === 'komaun') return '';
+    if (pw.k === 'heal') {
+      if (pw.fx === 'revive' && aliados.some(u => !u.hp)) return '¡Vuelve!';
+      return aliados.some(u => u.hp && u.hp < u.max / 3) ? '¡Resiste!' : '¡Toma aliento!';
+    }
+    if (pw.k === 'buff') return pw.fx === 'stomp' ? '¡Ven por mí!' : pw.area === 'all' ? '¡Juntos!' : '¡En guardia!';
+    if (pw.fx === 'cross') return '¡Uno, dos!';
+    if (pw.fx === 'iai') return '¡En un suspiro!';
+    a.grito = a.grito ? 0 : 1;
+    return gritos[a.id]?.[1 - a.grito] || '';
+  };
+
   // ------------------------------------------------------------------ iconos de poderes (pixel art 18x18)
   const ICON = {};
   const icon = (fx, col) => { const key = fx + col; if (ICON[key]) return ICON[key]; const p = new Px(20, 20); const R = ramp(col), S = ramp('#dfe6f2'), Gd = ramp('#f0c04a'), Wd = ramp('#8a5a32'), Sk = ramp('#f3c49c');
@@ -1177,6 +1223,17 @@
         g.fillRect(x + d * (r - 2) - 1, y + 2, 3, 1);
         g.fillRect(x + d * Math.round(r * .47 + pulso * 1.6) - 2, y + 4, 5, 1);
       }
+      // Una incrustación por técnica de nivel aprendida. Los enemigos
+      // conservan el aro rosa para distinguirlos incluso en una pantalla pequeña.
+      if (u.side) return;
+      const gemas = u.gemas ??= (B?.POW_LV || []).filter(lv => lv > 1 && lv <= u.lv).length;
+      for (let j = 0; j < gemas; j++) {
+        const px = x + (j * 2 - gemas + 1) * 3;
+        const py = y + 6 - Math.round((px - x) ** 2 / (r * r) * 2);
+        g.fillStyle = '#29142d'; g.fillRect(px - 2, py - 1, 5, 3);
+        g.fillStyle = '#ffdf87'; g.fillRect(px - 1, py - 1, 3, 3);
+        g.fillStyle = KIC(u); g.fillRect(px, py, 1, 1);
+      }
     };
     FX2.sanar = (e, k) => {
       const fx = e.fx, ave = fx === 'revive' || fx === 'ash', bosque = fx === 'moss' || fx === 'sap';
@@ -1949,27 +2006,46 @@
         : pw.fx === 'cross' ? ['wind', 'guardiaBaja', 'revés']
         : pw.k === 'm' ? ['idle', 'wind', 'strike'] : ['idle', 'wind', 'cast'];
       const lienzo = document.createElement('canvas');
-      lienzo.width = FW; lienzo.height = FH - 12;
-      const z = lienzo.getContext('2d');
+      // Tres cuadros con el mismo pivote. El sol, las nubes y el arco se
+      // pintan sólo con cada cambio de pose, sin otro bucle de animación.
+      lienzo.width = 128; lienzo.height = 80;
+      const z = lienzo.getContext('2d'), tinta = KIC(a);
+      const cielo = pw.k === 'heal' ? ['#ffffdc', '#dcff99', '#63e2ac', '#248f86']
+        : pw.k === 'buff' ? ['#ffffff', '#b1ebff', '#5bb7f1', '#5354bb']
+        : pw.k === 'r' ? ['#fff3ea', '#fdc8ef', '#c892ff', '#6844a8']
+        : ['#fffad1', '#ffde85', '#ffa357', '#e76352'];
       z.imageSmoothingEnabled = false;
-      // Las poses comparten pivote. Conservamos la anchura de las armas y
-      // recortamos sólo por debajo de la cintura al salir de la banda.
       const pintar = i => {
         const foto = (a.spr[pasos[i]] || a.spr.idle)[0].cv;
-        z.clearRect(0, 0, FW, FH);
-        if (i > 0) {
-          z.save();
-          z.translate(GX, GY - 34);
-          z.fillStyle = CLS(a.id).col;
-          z.globalAlpha = .65;
-          const r = 18 + 5 * i;
-          for (let j = 0; j < 24; j++) {
-            const ang = j * Math.PI / 12, dx = Math.cos(ang), dy = Math.sin(ang);
-            for (let d = r; d < r + (j % 2 ? 4 : 9); d++) z.fillRect(Math.round(d * dx), Math.round(d * dy), 2, 2);
-          }
-          z.restore();
+        z.clearRect(0, 0, 128, 80);
+        for (let y = -35; y <= 35; y++) {
+          const w = Math.round(Math.sqrt(1225 - y * y));
+          z.fillStyle = cielo[y < -21 ? 0 : y < -4 ? 1 : y < 14 ? 2 : 3];
+          z.fillRect(63 - w, 39 + y, 2 * w + 1, 1);
         }
-        z.drawImage(foto, 0, 0);
+        for (let j = 0; j < 9; j++) {
+          const x = (j * 43 + i * 5) % 111 - 6, y = 13 + (j * 31) % 54;
+          z.fillStyle = j % 2 ? cielo[0] : tinta;
+          z.fillRect(x, y, 30, 1); z.fillRect(x + 8, y - 2, 12, 2);
+          z.fillRect(x + 3, y + 3, 13, 1);
+        }
+        if (i) {
+          const guarda = pw.k === 'buff' || pw.k === 'heal';
+          for (let j = 0; j < 150; j++) {
+            const t = j / 149, ang = -2.7 + (guarda ? 5.4 : 3.3) * t;
+            const x = 62 + Math.round(Math.cos(ang) * (38 + i * 8));
+            const y = 41 + Math.round(Math.sin(ang) * 27 - Math.cos(ang) * 12);
+            const ancho = Math.round(6 * Math.sin(t * Math.PI));
+            z.fillStyle = tinta; z.fillRect(x, y, 2, ancho + 2);
+            z.fillStyle = '#fffbe1'; z.fillRect(x, y, 2, ancho);
+          }
+        }
+        for (let j = 0; j < 10; j++) {
+          const x = 4 + (j * 47 + i * 11) % 118, y = 8 + (j * 23) % 64;
+          z.fillStyle = '#fffde2'; z.fillRect(x - 2, y, 5, 1); z.fillRect(x, y - 2, 1, 5);
+        }
+        z.fillStyle = '#471f40'; z.fillRect(40, 69, 42, 2); z.fillRect(34, 71, 54, 2);
+        z.drawImage(foto, 60 - GX, 71 - GY);
       };
       pintar(movimiento ? 0 : 2);
       const texto = document.createElement('div');
@@ -1978,11 +2054,19 @@
       const poder = document.createElement('strong');
       poder.textContent = pw.n;
       texto.append(nombre, poder);
+      const frase = replica(a, pw, heroes);
+      if (frase) {
+        const voz = document.createElement('span');
+        voz.textContent = frase;
+        texto.appendChild(voz);
+      }
       tira.append(lienzo, texto);
+      hud.classList.add('px-tecnica');
       hud.appendChild(tira);
       // Los cambios de pose no acumulan esperas ni desplazan el aro.
       const poses = movimiento ? [setTimeout(() => pintar(1), 144), setTimeout(() => pintar(2), 392)] : [];
-      try { await sleep(750); } finally { poses.forEach(clearTimeout); tira.remove(); }
+      try { await sleep(850); }
+      finally { poses.forEach(clearTimeout); tira.remove(); hud.classList.remove('px-tecnica'); }
     };
     // Ataques de contacto. La trayectoria termina al cerrar el aro incluso
     // cuando se pulsa antes. El segundo arañazo parte del primer apoyo.
@@ -2657,11 +2741,37 @@
 
     // ---------------- entrada de las sombras (pedido de Mario: como cuando aparece un enemigo al azar)
     const sting = () => { [392, 466, 554, 659, 784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, .07, 'square', .045), i * 42)); setTimeout(() => { tone(98, .5, 'sawtooth', .07, .5); noise(.35, .12, 600); }, 330); setTimeout(() => { tone(147, .18, 'square', .05); setTimeout(() => tone(139, .35, 'square', .05), 170); }, 620); };
+    const reto = async (foes, names) => {
+      const turno = turnoVoz++, u = heroes[turno % heroes.length];
+      const vuelta = Math.floor(turno / heroes.length);
+      const grupo = heroes.length > 1 && foes.length > 1;
+      const pista = u.id === 'kaito' && !(vuelta % 2) && avisos[foes[0].id];
+      const frase = pista || voces[u.id]?.[vuelta % 2 ? 2 : grupo ? 1 : 0];
+      if (!frase) return banner('¡A pelear!', names.join(' · '));
+      const caja = document.createElement('div');
+      caja.className = 'px-reto';
+      caja.style.setProperty('--tinta', KIC(u));
+      const foto = portraitOf(u.id), texto = document.createElement('div');
+      const quien = document.createElement('b'), linea = document.createElement('strong'), rivales = document.createElement('small');
+      quien.textContent = u.n;
+      linea.textContent = frase;
+      rivales.textContent = names.join('  ·  ');
+      texto.append(quien, linea, rivales);
+      caja.append(foto, texto);
+      // Las fichas vuelven antes del primer turno. El diálogo nunca intercepta
+      // el mando ni ocupa el centro, donde acaban de llegar los enemigos.
+      hud.classList.add('px-dialogando');
+      hud.appendChild(caja);
+      try { await sleep(2050); }
+      finally { caja.remove(); hud.classList.remove('px-dialogando'); }
+    };
     const encounter = async () => { if (opts.noEncounter) return; const foes = U.filter(u => u.side); foes.forEach(f => { f.busy = 1; f.x = f.hx + W * .8; });
       const e = document.createElement('div'); e.className = 'px-enc'; e.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '<b>!</b>'; root.appendChild(e); sting(); shake = Math.max(shake, .8);
       requestAnimationFrame(() => e.classList.add('in')); await sleep(auto ? 450 : 750); e.classList.add('out'); setTimeout(() => e.remove(), 900);
       foes.forEach((f, i) => setTimeout(() => runTo(f, f.hx, f.hy, 300).then(() => { f.busy = 0; f.anim = 'idle'; }), i * 170)); await sleep(500 + foes.length * 170);
-      const names = [...new Set(foes.map(f => f.n))]; const bo = foes.find(f => f.boss); call(''); await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!', bo ? 'Jefe' : names.join(' · ')); };
+      const names = [...new Set(foes.map(f => f.n))]; const bo = foes.find(f => f.boss); call('');
+      if (!bo && !auto && heroes.length && E.modoCine() !== 'ninguna') return reto(foes, names);
+      await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!', bo ? 'Jefe' : names.join(' · ')); };
     // pasos de historia dentro de la pelea (opts.story.events: {round, steps, join}); los que se muestran aquí no se repiten al final
     const storyRound = async (round) => { for (const ev of SEV) { if (ev.round !== round || ev._shown) continue; ev._shown = 1;
       if (ev.steps && opts.story.play && !auto) { root.style.visibility = 'hidden'; try { await opts.story.play(ev.steps); } catch (e) { console.warn(e); } root.style.visibility = ''; }

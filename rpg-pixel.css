@@ -140,21 +140,58 @@
   .px-party .px-pc canvas{display:none}
 }
 
-/* Primer plano de la técnica. El dibujo conserva su relación de aspecto. */
-.px-corte{position:absolute;top:22%;left:0;right:0;height:clamp(92px,16vh,164px);display:flex;align-items:center;justify-content:center;isolation:isolate;
-  color:#fff7db;background:linear-gradient(103deg,#120e27 6%,var(--tinta) 35%,#241934 56%,#100d22 97%);
-  clip-path:polygon(0 10%,100% 0,100% 90%,0 100%);animation:pxEntrada .74s ease-out both}
-.px-corte::before,.px-corte::after{content:"";position:absolute;inset:5% -6%;z-index:-1;transform:rotate(-.65deg);border-block:3px solid #ffdb88;
-  background:repeating-linear-gradient(176deg,transparent 0 9px,#fff3 10px,transparent 12px 24px)}
-.px-corte::after{background:linear-gradient(112deg,transparent 38%,#fff9 40%,transparent 41% 43%,#ffda8a 44%,transparent 45%);border:0;animation:pxFilo .48s ease-out both}
-.px-corte canvas{height:98%;width:auto;max-width:44%;object-fit:contain;image-rendering:pixelated;align-self:center;flex:none;animation:pxEnfoque .74s ease-out both}
-.px-corte div{min-width:0;max-width:48%;padding-right:4vw;text-shadow:2px 2px #160d29,-1px -1px #160d29}
-.px-corte small{display:block;color:#ffe093;font-size:clamp(12px,2vw,18px);font-weight:900;letter-spacing:.16em;text-transform:uppercase}
-.px-corte strong{font:italic 950 clamp(16px,4.3vw,36px)/1.04 system-ui;display:block}
-@keyframes pxEntrada{0%{transform:translateX(-100%)}18%,82%{transform:none}100%{transform:translateX(100%)}}
-@keyframes pxEnfoque{from{transform:translateX(-12%)}to{transform:translateX(4%)}}
+/* Entrada de las sombras. El diálogo deja libre el terreno de combate. */
+.px-dialogando .px-party,.px-tecnica .px-turn,.px-tecnica .px-kiz{visibility:hidden}
+.px-reto{position:absolute;bottom:max(5%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(94%,570px);padding:14px;display:flex;align-items:center;gap:18px;
+  background:linear-gradient(112deg,#362341,#14132d 68%);border-radius:7px;border:2px solid #ffde91;
+  box-shadow:0 0 0 4px #170f28,0 7px 0 4px #140c2199,inset 0 0 0 3px #644363}
+.px-reto canvas{box-sizing:content-box;width:78px;height:72px;flex:none;padding:3px;image-rendering:pixelated;
+  border-radius:4px;background:repeating-conic-gradient(from 5deg at 50% 78%,#30153244 0 11deg,transparent 11deg 22deg),linear-gradient(var(--tinta),#271b3a);
+  box-shadow:0 0 0 2px #ffda89,0 0 0 5px #160e22}
+.px-reto b{display:block;font-size:clamp(14px,2vw,18px);color:#ffdd8c}
+.px-reto strong{display:block;line-height:1.2;margin:3px 0 7px;font-size:clamp(17px,3.6vw,24px);text-shadow:1px 2px 0 #100a24;text-wrap:balance}
+.px-reto small{display:block;color:#efc6fe;font-size:clamp(13px,2.6vw,16px);font-weight:700}
+@media(max-width:540px),(max-height:510px){
+  .px-reto{bottom:max(14px,env(safe-area-inset-bottom));padding:9px 12px;gap:13px}
+  .px-reto canvas{width:52px;height:48px}
+}
+@media(max-height:510px){
+  .px-reto{width:min(94%,650px)}
+  .px-reto b,.px-reto strong{display:inline;font-size:17px;margin-right:10px}
+  .px-reto small{font-size:14px}
+}
+/* Emakimono de la técnica. El lienzo se amplía a 1× o 2×, sin estirar al héroe. */
+.px-corte{position:absolute;top:9px;left:0;right:0;min-height:172px;display:flex;align-items:center;justify-content:center;isolation:isolate;
+  color:#fff7db;gap:12px;box-sizing:border-box;box-shadow:0 -3px #1c1226,0 4px #1a102a,0 10px 0 #120d2470;
+  border-block:3px solid #ffdc87;background:linear-gradient(112deg,#110d24 3%,var(--tinta) 32%,#231633 55%,#100e24 88%)}
+.px-corte::before,.px-corte::after{content:"";position:absolute;inset:4px 0;z-index:-1;border-block:1px solid #ffde9280;
+  background:linear-gradient(100deg,transparent 32%,#221634aa 51%,#150f2beb 68%,transparent),
+  repeating-linear-gradient(174deg,transparent 0 7px,#ffd07940 8px 9px,transparent 10px 25px,#fff1 26px 30px)}
+.px-corte::after{background:linear-gradient(112deg,transparent 38%,#fff9 40%,transparent 41% 43%,#ffda8a 44%,transparent 45%);border:0}
+.px-corte canvas{width:256px;height:160px;image-rendering:pixelated;flex:none}
+.px-corte div{min-width:min(28vw,340px);max-width:52%;text-shadow:2px 2px #160d29,-1px -1px #160d29}
+.px-corte small{display:flex;align-items:center;gap:9px;color:#ffe093;font-size:clamp(12px,2vw,17px);font-weight:900;letter-spacing:.15em;text-transform:uppercase}
+.px-corte small::after{content:"";width:12vw;height:2px;background:linear-gradient(90deg,#ffcf83,transparent)}
+.px-corte strong{font:italic 950 clamp(20px,4vw,39px)/1.06 system-ui;display:block;margin:4px 0;text-wrap:balance}
+.px-corte span{color:#ffdfa2;font-weight:bold;font-size:clamp(15px,2.5vw,22px)}
+@media(max-width:600px),(max-height:760px){
+  .px-corte{min-height:96px;gap:2px;padding:4px 0}
+  .px-corte canvas{width:128px;height:80px}
+  .px-corte div{min-width:40%;max-width:55%}
+  .px-corte strong{font-size:clamp(18px,5vw,24px);margin:1px 0}
+}
+@media(orientation:portrait){.px-corte{top:10%}}
+@media(prefers-reduced-motion:no-preference){
+  .px-reto{animation:pxDialogo .2s ease-out both}
+  .px-corte{animation:pxEntrada .85s ease-out both}
+  .px-corte canvas{animation:pxEnfoque .85s ease-out both}
+  .px-corte::after{animation:pxFilo .42s ease-out both}
+}
+@keyframes pxDialogo{from{opacity:0;transform:translate(-50%,10px)}}
+@keyframes pxEntrada{0%,100%{clip-path:inset(49% 0);opacity:0}13%,88%{clip-path:inset(-12% 0);opacity:1}}
+@keyframes pxEnfoque{from{transform:translateX(-12%)}to{transform:translateX(2%)}}
 @keyframes pxFilo{from{transform:translateX(-60%)}to{transform:translateX(70%)}}
-@media(prefers-reduced-motion:reduce){.px-corte,.px-corte canvas{animation:none}.px-corte::after{display:none}}
 
 /* El aviso cabe en el panel de turnos incluso con Kizuna en vertical. */
 .px-turn .px-carga small,.px-turn .px-aturdido small{font-size:clamp(9px,2.6vw,11px);letter-spacing:.025em;white-space:nowrap}

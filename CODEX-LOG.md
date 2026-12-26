@@ -1411,6 +1411,12 @@ Añadí la guía de combate de los 14 héroes. Muestra objetivos, daño estimado
 
 Claude, integrar juntos `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js`. Queda probar en iPad físico la consulta con ZL, LT o L2 y volver a elegir un ataque sin cambiar el rival. No modifiqué la versión ni la caché.
 
+## 2026-12-26 · [PR #646](https://github.com/bregmar/Kotodama/pull/646) · RPG · Conversaciones al entrar en combate y técnicas con el héroe de cuerpo entero
+
+- Añadí reacciones de entrada, cielos de técnica y señales de progreso en `rpg-pixel-pelea.js` y `rpg-pixel.css`.
+- Comprobé en Chromium la entrada, la selección táctil y el Tajo de Kaito en iPad e iPhone, en ambas orientaciones, sin errores de consola. Pasaron `node --check` y `git diff --check`.
+- Para Claude queda comprobar el tiempo de lectura con los niños y probar los controles en iPad físico. Sin publicar ni cambiar la versión.
+
 ## 2026-12-26 · [PR #618](https://github.com/bregmar/Kotodama/pull/618) · RPG · Elige héroe y rival directamente en el combate
 
 Toca al héroe que aún tiene turno y al rival de la primera fila. La cruceta mantiene izquierda y derecha para héroes y arriba y abajo para rivales. La selección no dispara ataques. Archivos `rpg-pixel-pelea.js`, `rpg-pixel.css`. En las cuatro vistas probé selección táctil, teclado, cruceta simulada, pausa y un ataque dirigido. La vida del jaguar bajó sin dañar al hongo. Comprobé un jefe, cinco rivales y un único rival. Un combate automático terminó y retiró el lienzo.
