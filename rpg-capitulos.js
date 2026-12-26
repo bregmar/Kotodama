@@ -2,7 +2,7 @@
 // Fuente: Claude Doc «Kotodama: El Nombre del Silencio — La historia». Lo reproduce rpg-escenas.js (K.rpgEsc).
 // window.KRPGC = { NIGHTS, CHAPTERS, EPILOGUE, TRUE_END, DIARIO, WORDS, WHO }
 //
-// Pasos de escena (arrays):
+// Pasos de escena. ['sequence', pasos] conserva el índice de las partidas al ampliar un momento.
 //  ['bg', lugar, {t:'noche'|'dia'|'tarde'|'alba', nieve, lluvia, hojas, faroles, niebla}]   fondo pixel del lugar
 //  ['cast', [[id, x, dir], ...]]  pone a los personajes (x de -1 izquierda a 1 derecha; dir 1 mira a la derecha, -1 a la izquierda)
 //  ['add', id, x, dir] · ['del', id] · ['move', id, x, ms] · ['turn', id, dir]
@@ -13,7 +13,7 @@
 //  ['fx', nombre, objetivo]  shake, flash, fade, gris, piedra, color, plumas, nombres, silencio, sonido, luz, kanji, rayo, burbujas, nube
 //  ['title', t, sub] · ['night', n] · ['video', id] (img/rpg/vid/<id>.mp4) · ['wait', ms]
 //  ['word', clave]           tarjeta de la palabra del capítulo  ·  ['quiz', clave]  práctica corta (solo modo idioma)
-//  ['choice', clave, pregunta, [[texto, valor], ...]]  ·  ['if', clave, valor, [pasos]]   (decisiones en state.choices)
+//  ['choice', clave, pregunta, [[texto, valor, ayudaOpcional], ...]]  ·  ['if', clave, valor, [pasos]]   (decisiones en state.choices)
 //  ['join', id] · ['leave', id] · ['don', id] · ['page', n] (página del diario de Ren) · ['goshuin', palabra]
 //  ['battle', { place, foes:[ids], boss, team, guest, title, sub, intro:[pasos], events:[{round|at, steps, join}], after:[pasos], mustWin }]
 //  ['only', 'idioma'|'jugar', [pasos]]   pasos solo para un modo  ·  ['music', 'triste'|'misterio'|null]  tema de rpg-musica.js (cada fondo nuevo lo suelta)
@@ -118,13 +118,30 @@
         ['say', 'hozan', '…Ren. Eras tú. Mi mejor alumno.', 'sad'],
         ['say', 'mugon', 'Ese nombre ya no existe. Soy Mugon, el que no tiene palabras.'],
         ['emote', 'mugon', 'puntos'], ['narr', 'Antes de abrir el libro, Mugon miró mi espada. Solo un segundo. Lo noté yo. Nadie más.'],
-        ['say', 'mugon', 'Hoshimura. Un nombre pequeño. Pesa tan poco.', 'angry'],
+        ['say', 'mugon', 'Hoshimura. Un pueblo entero. Para borrarlo me bastan tres trazos.', 'angry'],
         ['fx', 'nombres', 'borrar'], ['fx', 'gris', 'ume'], ['fx', 'gris', 'hozan'], ['del', 'hozan'],
-        ['say', 'kaito', '¡Señora Ume! ¡Maestro! ¡Se están volviendo grises!', 'shock'],
-        ['move', 'padre', -.3, 500], ['act', 'kaito', 'shake'], ['move', 'kaito', -.75, 400],
+        ['sequence', [
+          ['say', 'kaito', '¡Señora Ume! ¡Maestro!', 'shock'],
+          ['cast', [['kaito', -.43, 1], ['mugon', .49, -1]]],
+          ['narr', 'Mugon trazó dos rayas en el aire. En el puente, la sombra de mi espada se partió en dos.'],
+          ['say', 'mugon', 'Ahora, el tercero. Suelta esa espada, niño.'],
+          ['choice', 'puente', 'La espada pesa demasiado. ¿A quién llamas?', [['A papá', 'padre'], ['A Zumian', 'zumian']]],
+          ['if', 'puente', 'padre', [
+            ['add', 'padre', -1.15, 1], ['move', 'kaito', -.17, 200], ['move', 'padre', -.75, 340], ['say', 'padre', 'Afloja los dedos, hijo. Si aprietas tanto, no sentirás el hierro.'],
+            ['fx', 'sonido', 'toc'], ['narr', 'Papá golpeó dos veces la hoja con su anillo. Me tocaba contestar.']]],
+          ['if', 'puente', 'zumian', [
+            ['add', 'zumian', -1.15, 1], ['move', 'kaito', -.15, 200], ['move', 'zumian', -.76, 320], ['say', 'zumian', '¿Puedo ir contigo? ¿Aunque me tiemblen las piernas?', 'shock'],
+            ['say', 'kaito', 'Sí. ¡Ven!', 'focus'], ['fx', 'sonido', 'toc'],
+            ['narr', 'Zumian plantó los pies como en el sumo. Un talón. El otro. Apoyó la espalda en la mía.']]],
+          ['cast', [['kaito', -.43, 1], ['mugon', .49, -1]]], ['fx', 'trazo', 'caida'],
+          ['narr', 'Ataqué antes de tiempo. El tercer trazo me dejó de rodillas. Quise levantar la espada. La sombra de Mugon la sujetaba contra el suelo.'],
+          ['say', 'mugon', 'Por fin. Llevo años buscando este hierro.'],
+          ['cast', [['padre', -.8, 1], ['kaito', -.1, 1], ['mugon', .62, -1]]]
+        ]],
+        ['move', 'padre', -.18, 400], ['act', 'kaito', 'shake'], ['move', 'kaito', -.8, 380],
         ['say', 'padre', '¡Kaito! Tu espada no tiene filo… pero tiene nombre. ¡Cuídalo!', 'angry'],
         ['fx', 'piedra', 'padre'], ['music', 'triste'], ['say', 'kaito', '¡PAPÁ!', 'cry'],
-        ['narr', 'Mi padre me empujó fuera del puente antes de volverse piedra. Fue lo último que hizo por mí. Lo último que me dijo.'],
+        ['narr', 'Papá me empujó fuera del puente. Caí con la espada en las manos. Tardé mucho en preguntarme por qué aquella sombra me había soltado.'],
         ['fx', 'faroles', 'caen'],
         ['battle', { place: 'hoshimura', bg: 'gris', title: 'Huir del pueblo que se apaga', team: ['kaito'], foes: ['brote', 'hongo'],
           intro: [['say', 'kaito', 'Corre, Zumian. ¡Corre y no te pares!', 'shock']] }],
@@ -274,11 +291,15 @@
         ['join', 'kappa'],
         ['battle', { place: 'rio', title: 'Lodo en la orilla', foes: ['lodo', 'nessi', 'lodo'] }],
         ['fx', 'shake'], ['add', 'olvidra', .7, -1], ['fx', 'gris', 'olvidra'],
-        ['say', 'olvidra', 'Glub… ¿Quiénes son ustedes? No importa. En un rato, ni ustedes lo sabrán.', 'angry'],
+        ['say', 'olvidra', 'Me comí el camino del río. Ahora voy a comerme el camino de vuelta a tu casa. ¿De qué color era la puerta?', 'angry'],
         ['say', 'tengu', 'Es la primera de las cuatro bestias de Mugon. Las escribe en su libro con páginas de recuerdos.', 'focus'],
         ['battle', { place: 'rio', title: 'Olvidra', sub: 'La Bestia del Olvido', boss: 1, foes: ['olvidra', 'lodo', 'lodo'], mustWin: 1,
           intro: [['only', 'idioma', [['narr', 'Olvidra borra palabras que ya aprendiste. Si las recuerdas, no puede tocarte.']]]],
-          events: [{ at: .5, steps: [['say', 'kaito', '¡Ino, por la izquierda! ¡Zumian, cúbrenos! ¡Nosotros podemos!', 'focus'], ['emote', 'ino', 'nota'], ['narr', 'Dije «nosotros» sin darme cuenta. Ino sí se dio cuenta. No dijo nada. Pero sonrió.']] }] }],
+          events: [{ at: .5, steps: [
+            ['cast', [['ino', -.8, 1], ['kaito', -.23, 1], ['olvidra', .56, -1]]],
+            ['say', 'olvidra', 'Ya no te acuerdas. Pobrecito. ¿Cómo vas a volver solo?'],
+            ['say', 'kaito', '¡Ino, por la izquierda! ¡Zumian, cúbrenos! ¡Nosotros podemos!', 'focus'],
+            ['emote', 'ino', 'nota'], ['narr', 'Dije «nosotros» sin darme cuenta. Ino sí se dio cuenta. No dijo nada. Pero sonrió.']] }] }],
         ['bg', 'rio', { t: 'tarde' }], ['cast', [['kaito', -.45, 1], ['zumian', -.7, 1], ['ino', -.2, 1], ['tengu', -.95, 1], ['kappa', .25, -1]]],
         ['fx', 'color'], ['fx', 'sonido', 'agua'],
         ['narr', 'El río suspiró, se acordó del mar y echó a correr. Las ranas cantaron todas a la vez, desafinadas y felices.'],
@@ -361,8 +382,15 @@
         ['join', 'geisha'], ['page', 2],
         ['word', 'kioku'],
         ['fx', 'shake'], ['add', 'enredo', .75, -1], ['fx', 'gris', 'enredo'],
-        ['say', 'enredo', '¿Quién dijo qué? ¿Qué dijo quién? ¡Todo lo que dicen sale al revés!', 'angry'],
-        ['say', 'tengu', 'Enredo, el Dragón de las Frases. Cuidado: con él, los botones dicen lo contrario de lo que hacen.', 'focus'],
+        ['sequence', [
+          ['say', 'enredo', '«Para eso no vengas». Mira, grandote. Esa frase ni siquiera tuve que torcerla.', 'angry'],
+          ['say', 'zumian', 'Te falta algo.'],
+          ['say', 'enredo', '¡Yo no me como las palabras!'],
+          ['if', 'puente', 'padre', [['say', 'zumian', 'Se quedó en el puente. Me dio tiempo a salir.']]],
+          ['if', 'puente', 'zumian', [['say', 'zumian', 'Me dijo «ven». Y me hizo sitio.']]],
+          ['say', 'zumian', 'Te falta mi respuesta. Voy con él.', 'focus']
+        ]],
+        ['say', 'tengu', 'Enredo, el Dragón de las Frases. Puede hablar con la voz de cualquiera. Hasta con la tuya.', 'focus'],
         ['battle', { place: 'gion', title: 'Enredo', sub: 'El Dragón de las Frases', boss: 1, foes: ['enredo', 'chispa', 'zumbi'], mustWin: 1,
           intro: [['only', 'idioma', [['narr', 'Enredo revuelve las palabras de las preguntas. Ordénalas para golpearlo.']]]] }],
         ['fx', 'color'], ['narr', 'Enredo cayó. Se oyó una risa de niña. Entre los faroles, Tama buscó algo por el suelo. «¿Qué se me habrá perdido?», murmuró.'],
@@ -379,7 +407,11 @@
         ['say', 'zumian', '¿Por qué grita tanto?', 'shock'], ['say', 'raijin', '¡¡NO ESTOY GRITANDO!!', 'angry'],
         ['battle', { place: 'asakusa', title: 'Tormenta en Kaminarimon', foes: ['zumbi', 'chispa', 'roca'] }],
         ['fx', 'shake'], ['add', 'ruidon', .75, -1], ['fx', 'gris', 'ruidon'], ['fx', 'sonido', 'campanas'],
-        ['say', 'ruidon', '¡CLANG! ¡CLANG! ¡NADIE SE ESCUCHA! ¡NADIE SE ESCUCHA NUNCA!', 'angry'],
+        ['sequence', [
+          ['say', 'ruidon', '¡CLANG! ¡CLANG! ¿Oyen esa vocecita entre golpe y golpe?', 'angry'],
+          ['say', 'zumian', 'Hay una niña ahí dentro. Se está riendo.', 'shock'],
+          ['say', 'ruidon', '¡ME MANDÓ TOCAR HASTA QUE NO PUDIERA OÍRLA!', 'angry']
+        ]],
         ['battle', { place: 'asakusa', title: 'Ruidón', sub: 'El Gólem del Ruido', boss: 1, foes: ['ruidon', 'roca', 'chispa'], mustWin: 1,
           intro: [['narr', 'En la pelea contra Ruidón nadie se escucha. El aro del golpe a tiempo tiembla: guíate por su color.']] }],
         ['bg', 'asakusa', { t: 'noche' }], ['cast', [['kaito', -.4, 1], ['zumian', -.65, 1], ['ino', -.15, 1], ['tengu', -.9, 1], ['raijin', .2, -1]]],
@@ -388,9 +420,9 @@
         ['move', 'tengu', .3, 1200],
         ['say', 'tengu', 'Ren. Mírate. Eras el que mejor hablaba con el viento.', 'sad'],
         ['say', 'mugon', 'El viento no dice nada. Nadie dice nada. Solo ruido que duele.'],
-        ['say', 'mugon', 'Hijo del herrero. ¿Todavía recuerdas la cara de tu padre?', 'angry'],
-        ['act', 'kaito', 'run'], ['move', 'kaito', .55, 350], ['fx', 'flash'], ['act', 'kaito', 'ko'], ['move', 'kaito', -.1, 300],
-        ['narr', 'Lo ataqué con rabia, sin pensar. Mugon me dejó caer con un dedo. Ni siquiera me miró.'],
+        ['say', 'mugon', '¿Te acuerdas del puente, hijo del herrero? A ver si ahora eres más rápido.', 'angry'],
+        ['act', 'kaito', 'run'], ['move', 'kaito', .05, 320], ['fx', 'trazo', 'recaida'], ['turn', 'kaito', 1], ['move', 'kaito', -.1, 280],
+        ['narr', 'Esta vez alcancé a cortar las dos rayas. El tercer trazo salió de la punta de mi propia espada.'],
         ['say', 'mugon', 'Tu nombre primero, niño. Antes que ningún otro.', 'angry'],
         ['fx', 'luz', 'tengu'], ['move', 'tengu', .1, 300],
         ['say', 'tengu', '¡SOY KUROGANE DEL MONTE KURAMA! ¡Y ESTE NIÑO ES MI ALUMNO!', 'angry'],
@@ -462,7 +494,7 @@
         ['fx', 'silencio'], ['add', 'mudoni', .75, -1], ['fx', 'gris', 'mudoni'],
         ['emote', 'ino', 'alerta'], ['say', 'ino', 'Nos estaba esperando. Sabía por qué puerta entraríamos. Y a qué hora.', 'focus'],
         ['turn', 'ino', -1], ['emote', 'kitsune', 'gota'], ['narr', 'Ino se volvió hacia Hoshi. Hoshi no lo miró.'],
-        ['say', 'mudoni', 'Mi amo quiere tu nombre, Kaito. Antes que ningún otro.', 'angry'],
+        ['say', 'mudoni', 'Kaito. ¿Quién te llama así más veces al día? A ver… Tú, el de las piernas que tiemblan.', 'angry'],
         ['fx', 'rayo', 'negro'],
         ['say', 'zumian', '¡KAITO, AGÁCHATE!', 'angry'], ['move', 'zumian', -.35, 250], ['move', 'kaito', -.7, 250],
         ['fx', 'flash'], ['video', 'zumian'],
@@ -543,7 +575,11 @@
         ['title', 'Capítulo 11', 'La cima del Silencio'],
         ['narr', 'En la ladera del Fuji, las cuatro bestias se levantaron otra vez.'],
         ['add', 'olvidra', .45, -1], ['add', 'enredo', .75, -1], ['fx', 'gris', 'olvidra'], ['fx', 'gris', 'enredo'],
-        ['say', 'olvidra', 'Mi amo nos volvió a escribir. Con páginas nuevas. Páginas de su hija.', 'angry'],
+        ['sequence', [
+          ['say', 'olvidra', 'Mi amo volvió a escribirnos. A mí me tocó el día que su hija aprendió a nadar.'],
+          ['say', 'enredo', 'A mí, su primera palabra. ¿Quieres saber cuál fue?', 'angry'],
+          ['say', 'kaito', 'No se la digas a nadie. Guárdasela a él.', 'sad']
+        ]],
         ['emote', 'kaito', 'alerta'], ['say', 'kaito', 'Cada vez que las escribe gasta un recuerdo de Sora… y cada vez que caen, ese recuerdo se pierde para siempre.', 'shock'],
         ['narr', 'Desde ahí ya no peleamos para ganar. Peleamos para que Mugon dejara de romperse a sí mismo.'],
         ['battle', { place: 'fuji', title: 'Olvidra y Enredo', sub: 'Pelea doble en la ladera', boss: 1, foes: ['olvidra', 'enredo'], mustWin: 1 }],
@@ -552,18 +588,40 @@
         ['emote', 'neko', 'alerta'], ['say', 'neko', '¡El abanico! Yo… yo iba a buscarle el abanico.', 'shock'],
         ['narr', 'Tama era la gata de Sora. Ren le había borrado el recuerdo de su amiga. Pero las patas de Tama sabían el camino de vuelta a casa.'],
         ['bg', 'fuji', { t: 'noche', nieve: 1, rayos: 1 }], ['add', 'ruidon', .45, -1], ['add', 'mudoni', .75, -1], ['fx', 'gris', 'ruidon'], ['fx', 'gris', 'mudoni'],
-        ['say', 'raijin', '¡Ahora sí grito! ¡¡RAYOS, CAIGAN DONDE YO DIGA!!', 'angry'], ['fx', 'rayo'],
+        ['sequence', [
+          ['say', 'ruidon', 'Cuando acabe de tocar, ¿seguiré oyendo su risa?'],
+          ['say', 'mudoni', 'No se lo preguntes. Si te contesta, voy a tener que quitártela.'],
+          ['say', 'raijin', 'Entonces escucha bien, grandulón. Esta vez toco yo.', 'focus'], ['fx', 'rayo']
+        ]], ['wait', 240],
         ['battle', { place: 'fuji', title: 'Ruidón y Mudoni', sub: 'Pelea doble en la cima', boss: 1, foes: ['ruidon', 'mudoni'], mustWin: 1 }],
-        ['bg', 'cima', { t: 'noche', viento: 1 }], ['cast', [['kaito', -.45, 1], ['ino', -.7, 1], ['mugon', .5, -1], ['zumian', .8, -1]]],
+        ['bg', 'cima', { t: 'noche', viento: 1 }], ['cast', [['kaito', -.29, 1], ['ino', -.87, 1], ['mugon', .26, -1], ['zumian', .85, -1]]],
         ['fx', 'gris', 'mugon'], ['fx', 'gris', 'zumian'],
         ['say', 'mugon', 'Mira a tu amigo. Ya no tiene que ser valiente. ¿No lo ves más tranquilo?'],
         ['say', 'kaito', 'No está tranquilo. Está vacío. No es lo mismo.', 'angry'],
         ['battle', { place: 'cima', title: 'Mugon', sub: 'El Sin Nombre', boss: 1, foes: ['mugon'], mustWin: 1, final: 'nombre',
-          events: [{ at: .5, steps: [
-            ['narr', 'A mitad de la pelea recordé la promesa a Ryūjin. Respiré antes de golpear.'],
-            ['choice', 'ren', '¿Qué haces?', [['Decir su nombre: «Ren»', 'ren'], ['Atacar', 'atacar']]],
-            ['if', 'ren', 'atacar', [['say', 'ino', 'Kaito. Respira. Lo prometiste.', 'sad'], ['narr', 'Ino tenía razón. Bajé la espada.']]],
-            ['say', 'kaito', 'Ren.', 'focus'], ['say', 'kaito', 'Sora.', 'sad']], end: 1 }] }],
+          intro: [
+            ['narr', 'Las cuatro bestias habían caído. Sus huellas se juntaron en la nieve, letra a letra, hasta escribir un nombre. Ren.'],
+            ['fx', 'color', 'mugon'],
+            ['say', 'ino', '¡La coraza de tinta se abrió! Kaito, siento el ki de las cuatro bestias en las manos.', 'focus']
+          ],
+          events: [{ at: .5, decision: 'ren', efectos: { ren: 'aturdir', atacar: 'escudo' },
+            remate: [['narr', 'Esta vez llegué antes que el tercer trazo. Respiré y golpeé el hierro con los nudillos.'], ['fx', 'trazo', 'eco']],
+            steps: [
+            ['cast', [['kaito', -.43, 1], ['mugon', .49, -1]]],
+            ['say', 'mugon', 'Una raya. Dos. Vamos, Kaito. Corta.', 'angry'],
+            ['narr', 'La punta de mi espada empezó a escribir sola. Esta vez hice lo que le prometí a Ryūjin. Respiré.'],
+            ['if', 'puente', 'padre', [['narr', 'Aflojé los dedos. Sentí los dos golpecitos del anillo de papá. Seguían en el hierro.']]],
+            ['if', 'puente', 'zumian', [['narr', 'Tras Mugon, un talón. Luego el otro. Zumian seguía gris, pero sus piernas se acordaban de mí.']]],
+            ['fx', 'sonido', 'toc'], ['say', 'kaito', 'El tercer golpe me toca a mí.', 'focus'],
+            ['choice', 'ren', '¿Cómo respondes al tercer trazo?', [['Llamar a Ren', 'ren', 'Pierde su próximo turno'], ['Desviar la tinta', 'atacar', 'Escudo para todo el equipo']]],
+            ['if', 'ren', 'ren', [['say', 'kaito', '¡Ren! ¡Aquí estoy!', 'focus'], ['fx', 'trazo', 'eco'],
+              ['say', 'mugon', 'Esa voz… ¿Cómo me has llamado?', 'shock']]],
+            ['if', 'ren', 'atacar', [['say', 'kaito', '¡Ino, conmigo!', 'focus'], ['fx', 'trazo', 'muro'],
+              ['say', 'ino', '¡La tinta se quedó de nuestro lado! Todos detrás de Kaito.', 'happy']]]
+          ] }],
+          after: [['narr', 'El libro cayó abierto en la nieve. Quedaba media página en blanco. Mugon me tendió el pincel.'],
+            ['say', 'mugon', 'Termina. Táchame.'],
+            ['say', 'kaito', 'Ren.', 'focus'], ['say', 'kaito', 'Sora.', 'sad']] }],
         ['cast', [['kaito', -.35, 1], ['ino', -.6, 1], ['ren', .4, -1], ['zumian', .8, -1]]], ['fx', 'gris', 'zumian'], ['fx', 'luz', 'ren'],
         ['say', 'ren', 'Me llamo… Ren.', 'cry'],
         ['say', 'ren', 'Me llamo Ren, y tengo una hija que se llama Sora. Lo diré mil veces para no volver a olvidarlo.', 'cry'],
@@ -596,7 +654,11 @@
         ['battle', { place: 'cielo', title: 'Escalera de las Estrellas', foes: ['estrella', 'estrella', 'sinnombre'], guest: 'ren' }],
         ['add', 'silencio', .7, -1], ['fx', 'silencio'],
         ['say', 'silencio', '…'],
-        ['say', 'voz', 'Kaito. Hijo. Aquí dentro no duele nada. Ven.'],
+        ['sequence', [
+          ['say', 'voz', 'Kaito. Hijo. Aquí dentro no duele nada. Ven.'],
+          ['fx', 'sonido', 'toc'], ['wait', 310], ['fx', 'sonido', 'hierro'],
+          ['narr', 'La voz dio los tres golpes. Los tres.']
+        ]],
         ['emote', 'kaito', 'alerta'], ['say', 'kaito', '…¿Papá?', 'shock'],
         ['say', 'ren', '¡No! ¡Así me llamó a mí! ¡Esa no es su voz, Kaito!', 'angry'],
         ['say', 'kaito', 'Papá me habría dejado dar el tercer golpe. Esa voz ni siquiera espera a que conteste.', 'focus'],
@@ -631,7 +693,12 @@
         ['say', 'ren', '…Maestro.', 'cry'],
         ['cast', [['padre', .35, -1], ['kaito', -.2, 1]]], ['fx', 'color', 'padre'],
         ['say', 'padre', '¡Qué bueno verte, muchacho! ¿Me ayudas? Tenía que terminar una espada para… para…', 'happy'],
-        ['narr', 'Nadie recordaba mi nombre. Ni él. Ni yo. Papá dio dos golpes en el yunque. Cuando di el tercero, me abrazó tan fuerte que se me cayó el martillo.'],
+        ['sequence', [
+          ['narr', 'Nadie recordaba mi nombre. Ni él. Ni yo. Papá dejó un martillo pequeño en el yunque.'],
+          ['fx', 'sonido', 'toc'], ['wait', 540], ['narr', 'Y esperó.'],
+          ['fx', 'sonido', 'hierro'], ['move', 'padre', .07, 460],
+          ['narr', 'Cuando di el tercer golpe, me abrazó tan fuerte que se me cayó el martillo.']
+        ]],
         ['word', 'kotodama'],
         ['goshuin', 'kotodama']
       ] }

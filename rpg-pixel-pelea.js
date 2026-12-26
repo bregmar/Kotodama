@@ -157,7 +157,8 @@
     // Solo datos de juego. Las posiciones, retratos y efectos se reconstruyen para
     // el tamaño actual. El índice distingue enemigos con el mismo identificador.
     const SEV = opts.story?.events || [];
-    SEV.forEach(ev => { delete ev._shown; });
+    SEV.forEach(ev => { delete ev._shown; delete ev._fallo; });
+    const jefeHistoria = SEV.some(ev => ev.at > 0) && U.find(u => u.boss);
     const encuentro = JSON.stringify([opts.from, opts.place, opts.ch, opts.fase, opts.phase, opts.lv || 0,
       !!opts.boss, !!opts.show, TEAM, FOES, SEV.map(e => [e.round,e.join])]);
     const campos = ['lv','max','hp','atk','def','spd','ki','grieta','stun','guard','shield','immune','turns','siguiente'];
@@ -197,7 +198,8 @@
           (!p.ronda && p.orden.length) || new Set(p.orden).size !== p.orden.length ||
           !entero(p.kizuna,100) || typeof p.comboUsado !== 'boolean' ||
           !Array.isArray(p.vistos) || p.vistos.length !== SEV.length ||
-          !p.vistos.every((v,i) => typeof v === 'boolean' && (!v || (SEV[i].round > 0 && SEV[i].round <= p.ronda))) ||
+          !p.vistos.every((v,i) => typeof v === 'boolean' && (!v || (SEV[i].round > 0 && SEV[i].round <= p.ronda) ||
+            (jefeHistoria && SEV[i].at > 0 && p.ronda > 0))) ||
           !Array.isArray(p.unidades) || p.unidades.length > 8) return null;
       const extra = [];
       for (const ev of SEV.filter((_,k) => p.vistos[k]).sort((a,b) => a.round-b.round)) {
@@ -226,6 +228,15 @@
       return { ronda:p.ronda, indice:p.indice, orden:p.orden.map(i => U[i]), kizuna:p.kizuna, comboUsado:p.comboUsado };
     };
     const retomada = retomarPunto(opts.retomar);
+    // Las dos peleas dobles de la ladera liberan los recuerdos de Ren. Usar
+    // el mismo sello dorado que al descubrir el nombre por las cinco familias.
+    const ren = opts.story?.recuerdos && jefeHistoria;
+    if (ren) {
+      ren.named = true;
+      ren.kage = false;
+      ren.n = B?.SEAL?.[ren.id]?.nombre || ren.n;
+      if (!retomada) for (const u of U) if (!u.side) u.ki = KCOST;
+    }
     // Separar las siluetas sin cambiar el orden táctico (row/col) ni los
     // destinatarios del ataque. Sólo se calcula al entrar, rotar o reclutar.
     const esGrande = u => u.side && META(u).w > FW;
@@ -1663,7 +1674,7 @@
     const factor = (a, t, p, opt, maximo) => {
       const bf = (u, k) => u.buf?.[k]?.m ?? 1;
       return p * bf(a, 'atk') / bf(t, 'def') * (opt.tm ? 1.5 : 1) * (opt.bl ? .3 : 1)
-        * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (maximo ? ULTX : 1);
+        * (a === ren ? .75 : 1) * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (maximo ? ULTX : 1);
     };
     const dano = (a, t, m, azar) => Math.max(1, Math.round(m * a.atk * a.atk / (a.atk + t.def) * azar));
     const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } let m = factor(a, t, p, opt, a.ultOn && !a.side);
@@ -2536,6 +2547,30 @@
         await runTo(u, u.hx, u.hy, 260); u.busy = 0; u.anim = 'win'; SX.win(); sparks(u.x, u.y - 20, '#ffe9a8', 26, 2); upd(); await banner('¡' + u.n + ' se une!', 'Ahora pelean juntos'); u.anim = 'idle'; }
       registrar(round);
     } };
+    // Entre acciones completas, nunca entre los impactos de un combo. El punto
+    // guardado ya apunta al siguiente actor, incluso al retomar el interludio.
+    const interludio = async (round, order, i) => {
+      for (const [n, ev] of SEV.entries()) {
+        if (!ev.at || ev._shown || ev._fallo || jefeHistoria.hp > jefeHistoria.max * ev.at || !opts.story.play) continue;
+        const pasos = !jefeHistoria.hp && ev.remate ? ev.remate : ev.steps;
+        let respuesta;
+        root.style.visibility = 'hidden';
+        try { respuesta = await opts.story.play(pasos, n); }
+        catch (e) { ev._fallo = true; console.warn('Interludio de historia', e); continue; }
+        finally { root.style.visibility = ''; }
+        if (closed) return;
+        ev._shown = true;
+        const efecto = jefeHistoria.hp && ev.efectos?.[respuesta];
+        if (efecto === 'aturdir') jefeHistoria.stun = 1;
+        if (efecto === 'escudo') for (const u of alive(0)) u.shield = Math.max(u.shield || 0, 2);
+        registrar(round, order, i);
+        if (efecto) {
+          upd();
+          if (efecto === 'escudo') for (const u of alive(0)) ringFx(u.x, u.y - 12, '#8aebff', 20);
+          await banner(efecto === 'aturdir' ? '¡Mugon pierde su turno!' : '¡Escudo de tinta!', efecto === 'escudo' ? 'El equipo recibe un 30 % menos de daño' : '');
+        }
+      }
+    };
     const iniciarTurno = async u => {
       u.kiDone = 0; u.ultOn = false;
       await tickU(u);
@@ -2558,7 +2593,8 @@
           try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); }
           BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0;
         }
-        call('¡A pelear!', 'big'); await sleep(1300);
+        if (ren) await banner('Los cuatro recuerdos', 'Ki al máximo · Ren golpea un 25 % más suave');
+        else { call('¡A pelear!', 'big'); await sleep(1300); }
       } else registrar(inicio.ronda, inicio.orden, inicio.indice);
       while (!closed && alive(0).length && alive(1).length && round < 40) {
         round++;
@@ -2576,6 +2612,7 @@
           // Antes de tickU: el daño, la curación y la duración de los estados
           // se descuentan una sola vez aunque se vuelva a cargar este turno.
           registrar(round, order, i);
+          if (jefeHistoria) { await interludio(round, order, i); if (closed) return; }
           const opciones = a.side || a.stun || auto ? [a] : pendientes(order, i);
           if (opciones.length === 1) await iniciarTurno(a);
           if (a.hp <= 0) continue;
@@ -2594,7 +2631,10 @@
           await act(a, ch, blanco);
           if (closed) return;
         }
-        if (!alive(0).length || !alive(1).length || round === 40) registrar(round,order,order.length);
+        if (!alive(0).length || !alive(1).length || round === 40) {
+          registrar(round,order,order.length);
+          if (jefeHistoria && alive(0).length) await interludio(round,order,order.length);
+        }
       }
       if (closed) return;
       turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
