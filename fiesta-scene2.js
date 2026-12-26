@@ -93,6 +93,71 @@ const ribbon = (pts, w, mat) => { const TH = T(), pos = [], uv = [], idx = []; l
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return new TH.Mesh(g, mat); };
 
 // ---------- suelo, agua, caminos ----------
+// Kinkaku-ji. Cuatro tramos de grava rastrillada, con las mismas coordenadas
+// de textura que usan las losas. Semilla local para no desplazar la vegetación.
+const senderosTex = {};
+const surcos = (tipo) => {
+  if (senderosTex[tipo]) return senderosTex[tipo];
+  const grava = tipo === 'grava';
+  let seed = 358;
+  const azar = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d'); if (!g) return null;
+  const grad = g.createLinearGradient(0,0,256,0);
+  for (const [p,c] of [[0,'#ac8062'],[.09,'#ffe6c0'],[.5,'#fffcf4'],[.91,'#ffe6c0'],[1,'#ac8062']]) grad.addColorStop(p,c);
+  g.fillStyle = grad; g.fillRect(0,0,256,256);
+  if (!grava) {
+    // Piedra de grano fino, sin teñir el tono propio de cada parque.
+    const piedra = g.createLinearGradient(0,0,0,64);
+    for (const [p,c] of [[0,'#aba49d'],[.07,'#fffdf5'],[.18,'#ffffff'],[.89,'#fcf9f2'],[1,'#8e8082']]) piedra.addColorStop(p,c);
+    for (let fila=0; fila<4; fila++) {
+      g.save(); g.translate(0,64*fila);
+      g.fillStyle = piedra; g.fillRect(0,0,256,64);
+      g.fillStyle = '#89675f31'; g.fillRect(0,0,6,64); g.fillRect(250,0,6,64);
+      for (let j=0; j<10; j++) {
+        const x=azar()*256, y=12+azar()*40;
+        g.fillStyle = '#8e725a16';
+        g.beginPath(); g.moveTo(x-14,y); g.lineTo(x+4,y-6); g.lineTo(x+23,y+1);
+        g.lineTo(x+6,y+3); g.fill();
+      }
+      g.restore();
+    }
+  } else for (let x = 8; x < 256; x += 15) {
+    for (const d of [0,3]) {
+      g.beginPath(); g.moveTo(x+d,0);
+      for (let f = 0; f < 4; f++) {
+        const a = f*64, v = (azar()-.5)*12;
+        g.bezierCurveTo(x+d+v,a+28,x+d-v,a+36,x+d,a+64);
+      }
+      g.lineWidth = 3; g.strokeStyle = d ? '#ffffffc0' : '#99473535'; g.stroke();
+    }
+  }
+  for (let i = 0; i < 3200; i++) {
+    const r = azar()*2+.5;
+    g.fillStyle = i%2 ? '#fffdfbd0' : '#65372144';
+    g.fillRect(azar()*256,azar()*256,r,r*.72);
+  }
+  const jardinTex = new (T().CanvasTexture)(cv);
+  jardinTex.colorSpace = 'srgb'; jardinTex.anisotropy = 4;
+  return senderosTex[tipo] = jardinTex;
+};
+// Ajustar el lecho y los bordes de bambú al largo real, incluso en las
+// uniones en diagonal. Los elementos siguen dentro de la malla del camino.
+const sendero = (M,a,b,L,ry,dy,libre) => {
+  const ux = Math.sin(ry), uz = Math.cos(ry), pitch = -Math.atan2(dy,L);
+  const ini = .8, largo = L-2*ini;
+  const num = Math.max(1, Math.round(largo/.5)), paso = largo/num;
+  for (let j=0; j<num; j++) {
+    const d = ini + (j+.5)*paso, x = a.x+ux*d, z = a.z+uz*d, y = a.y+dy*d/L;
+    M.add('box',x,y-.034,z,1.69,.15,paso/Math.cos(pitch),0xffefd5,ry,pitch);
+    for (const lado of [-1,1]) {
+      const px = x+uz*.84*lado, pz = z-ux*.84*lado;
+      if (!libre(px,pz)) continue;
+      M.add('cyl',px,y+.055,pz,.13,paso/Math.cos(pitch)+.01,.13,0xe6b85f,ry,Math.PI/2+pitch);
+      M.add('cyl',px,y+.055,pz,.144,.043,.144,0x9f552c,ry,Math.PI/2+pitch);
+    }
+  }
+};
 const PATHS = {
   // grava clara rastrillada con borde de bambú (Kinkaku-ji)
   grava: { step: .5, piece: (M, x, y, z, ry) => { M.add('box', x, y - .02, z, 1.5, .08, .52, pick([0xe9e2cf, 0xe2dac4, 0xeee8d8]), ry); for (let k = 0; k < 3; k++) M.add('ico', x + sR(-.6, .6), y + .03, z + sR(-.22, .22), .1, .06, .1, pick([0xcfc6b0, 0xbdb5a0, 0xf6f2e6]), sR(0, 6)); },
@@ -146,6 +211,14 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
         const bot = pts[Math.min(pts.length - 1, i)]; foam(st, bot[0], bot[1] + .1, bot[2], r.w); if (FX) FX.mist(st, bot[0], bot[1] + .2, bot[2], r.w); i0 = -1; } } });
   // caminos con material, escaleras y puentes
   const PM = PATHS[w.path], M = Merge(), BR = Merge();
+  const grava = w.path === 'grava';
+  const parque = ['nara','kasuga','zojoji','tobi','adoquin'].includes(w.path);
+  let talla;
+  if (grava || parque) {
+    let activo = true;
+    try { activo = localStorage.kFzPul !== '0'; } catch (_) {}
+    if (activo) talla = surcos(grava ? 'grava' : 'piedra');
+  }
   const SEGS = []; N.forEach((a, ai) => a.nx.forEach(bi => SEGS.push([ai, bi])));
   const nearN = (x, z, r) => N.some(n => Math.hypot(n.x - x, n.z - z) < r), nearE = (x, z, r, ai, bi) => SEGS.some(([p, q]) => !((p === ai && q === bi) || (p === bi && q === ai)) && segD(x, z, N[p].x, N[p].z, N[q].x, N[q].z)[0] < r);
   N.forEach((a, ai) => a.nx.forEach((bi) => { const b = N[bi], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry = Math.atan2(ux, uz), ry2 = ry;
@@ -156,11 +229,42 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
           M.add('box', x, top - hh / 2 + .02, z, 1.6, hh, run * 1.04, k % 2 ? PM.stair : shade(PM.stair, .04), ry2); M.add('box', x, top + .03, z, 1.62, .06, run * 1.06, PM.stairTop, ry2);
           [-1, 1].forEach(sd => M.add('box', x + Math.cos(ry2) * sd * .9, top - hh / 2 + .12, z - Math.sin(ry2) * sd * .9, .22, hh + .2, run * 1.05, w.wall || 0x7d7a72, ry2)); }
       return; }
+    if (talla && grava) {
+      sendero(M,a,b,L,ry,dy,(x,z) => !nearN(x,z,1.28) && !nearE(x,z,.9,ai,bi));
+      return;
+    }
+    if (talla && parque) {
+      // Franja inferior entre las dos bases. Evita cortes de hierba cuando
+      // el último adoquín no alcanza el borde redondo o la vía es oblicua.
+      const tono = {nara:0xaa8052,kasuga:0x63534b,zojoji:0x908987,tobi:0xc7bca3,adoquin:0x923c2c}[w.path];
+      const pitch = -Math.atan2(dy,L);
+      M.add('box',(a.x+b.x)/2,(a.y+b.y)/2-.066,(a.z+b.z)/2,w.path==='adoquin'?1.38:1.68,.11,(L-1.62)/Math.cos(pitch),tono,ry,pitch);
+    }
     for (let d = r0; d <= r1; d += PM.step) { const x = a.x + ux * d, z = a.z + uz * d, y = lerp(a.y, b.y, d / L) + .02; if (nearN(x, z, 1.02)) continue; PM.piece(M, x, y, z, ry, d / L);
       // orillas: nunca sobre una casilla ni metidas en otro camino (antes se cruzaban en los cruces y tapaban casillas)
       if (PM.side && sr() < (PM.sideP || .7)) [-1, 1].forEach(sd => { const sx = x + Math.cos(ry) * sd * .95, sz = z - Math.sin(ry) * sd * .95; if (nearN(sx, sz, 1.3) || nearE(sx, sz, .9, ai, bi)) return; PM.side(M, sx, y, sz, ry); }); } }));
   const lv0 = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9); N.forEach(n => { if (!n.br || n.br === 'stones') return; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const hb = n.y - lv0 + .2; BR.add('box', n.x + a * .72, n.y - hb / 2, n.z + b * .72, .2, hb, .2, n.br === 'arch' ? 0xb0201a : 0x5a3a1e); }); });
-  if (M.n) s.add(M.mesh()); if (BR.n) s.add(BR.mesh());
+  if (M.n) {
+    const camino = M.mesh(talla ? { talla } : undefined);
+    if (talla) {
+      // Sombra suave bajo los bordes de las casillas. Se hornea sobre los
+      // vértices compartidos una sola vez, sin planos ni luces adicionales.
+      const { position, color } = camino.geometry.attributes;
+      for (const n of N) {
+        const radio = n.k === 'shrine' ? 1.8 : 1.2, alcance = radio + .48;
+        for (let i=0; i<position.count; i++) {
+          const dx = position.getX(i)-n.x;
+          if (Math.abs(dx)>alcance) continue;
+          const dz = position.getZ(i)-n.z;
+          if (Math.abs(dz)>alcance || Math.abs(position.getY(i)-n.y)>.35) continue;
+          const k = .52 + .48*sstep(radio-.1,alcance,Math.sqrt(dx*dx+dz*dz));
+          color.setXYZ(i,color.getX(i)*k,color.getY(i)*k,color.getZ(i)*k);
+        }
+      }
+    }
+    s.add(camino);
+  }
+  if (BR.n) s.add(BR.mesh());
   // olas en la orilla
   if (seaFx) return;
   const waves = []; for (let k = 0; k < 3; k++) { const wv = new TH.Mesh(new TH.RingGeometry(.98, 1, 96), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5 })); wv.rotation.x = -Math.PI / 2; wv.position.set(w.island.cx, -.86, w.island.cz); s.add(wv); waves.push(wv); }

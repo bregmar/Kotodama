@@ -610,6 +610,8 @@
   const HEAL = { diamond: { guard: 2 }, spring: { rev: .5, heal: .5 }, healmist: { heal: .2, dot: .15 }, hanami: { heal: .35, buff: 1.3 }, forest: { heal: .3, dmg: 1 },
     spring2: { rev: .6, heal: .3 }, gate: { guard: 2 }, stonewall: { guard: 2 }, dawn: { rev: .6, heal: .6 } };
   const DOT = { eternal: .08, eternalfire: .08 };
+  // La guía de combate consulta las mismas cantidades que aplica kamiGame.
+  K.rpgCine.efecto = fx => ({ equipo: HEAL[fx], continuo: DOT[fx], cielo: KAMI[fx]?.[1] === 'sky' });
   // partículas del elemento
   // con la pelea nueva (rpg-pixel-pelea.js) fuego, agua, rayo, viento y hojas usan partículas vivas (color por edad, humo, gotas, chispas)
   const ELX = { fire: 'fire', foxfire: 'blue', water: 'water', thunder: 'thunder', wind: 'wind', leaf: 'leaf', petal: 'petal', light: 'light', gold: 'light', shadow: 'shadow', ghost: 'shadow', steel: 'steel', diamond: 'ice', rock: 'rock' };

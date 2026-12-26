@@ -367,3 +367,51 @@
 .px-kiz{background:linear-gradient(#39203e,#201331);box-shadow:0 0 0 1px #9b6b81,inset 0 0 0 1px #664260}
 .px-kiz.full{animation:none;box-shadow:0 0 0 1px #ffde72,inset 0 0 0 1px #f88591}
 .px-kiz.full b{color:#ffe990}
+
+/* Consulta durante el turno. Las cartas usan los píxeles de los botones reales. */
+.px-guia-btn,.px-guia button{-webkit-tap-highlight-color:transparent;border:2px solid #94edda;color:#e6fff2;box-shadow:inset 0 2px #ffffff30,0 3px 0 1px #120d29;background:linear-gradient(#28677b,#193459);border-radius:9px;font:800 14px/1 system-ui;min-height:44px;cursor:pointer}
+.px-guia-btn:not([hidden]){position:absolute;right:0;top:6px;width:25%;display:flex;align-items:center;justify-content:center;gap:5px;padding:0}
+.px-guia-btn kbd{border:1.5px solid;border-radius:6px;min-width:18px;line-height:18px;font:900 12px/18px system-ui;background:#0e223b}
+.px-guia-btn[data-tecla="i"] kbd{border-radius:50%;font-family:serif;font-size:16px}
+.px-guia-btn:active,.px-guia button:active{filter:brightness(1.22)}
+.px-guia:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;z-index:29;pointer-events:auto;background:#100c28ab;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.px-guia section{box-sizing:border-box;max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;width:min(100%,600px);border:3px solid #f8d596;border-radius:12px;background:#1d1633;box-shadow:0 0 0 3px #1b1027,0 12px 35px #140e2988;font:600 16px/1.36 system-ui;color:#faf4ff}
+.px-guia header{display:flex;align-items:center;gap:13px;padding:13px 18px;background:linear-gradient(115deg,#933952 0 13%,#662f50 13% 16%,#402341 16%,#261937 67%);border-bottom:2px solid #f8d596}
+.px-guia header canvas{width:55px;height:52px;background:linear-gradient(#ffec9c,#db704a);border:2px solid #ffd48c;border-radius:4px}
+.px-guia canvas{image-rendering:pixelated}
+.px-guia header small{display:block;color:#ffdf96;letter-spacing:.06em;font-weight:800;text-transform:uppercase}
+.px-guia strong{font-size:23px}
+.px-guia button{margin-left:auto;padding:0 17px}
+.px-fichas{display:grid;gap:7px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px}
+.px-fichas article{display:grid;grid-template-columns:47px 1fr;align-items:center;gap:12px;padding:13px;background:linear-gradient(115deg,#403654,#302747);border:1px solid #645275;border-radius:7px}
+.px-fichas article.maximo{border-color:#c4885f;background:linear-gradient(115deg,#653750,#3f243e)}
+.px-fichas article>div:first-child{position:relative}
+.px-fichas canvas{display:block;width:100%;background:#1f1633;border-radius:6px;box-shadow:0 0 0 2px #e4b97e}
+.px-fichas b{position:absolute;left:-8px;top:-10px;border:2px solid #f7d69a;border-radius:50%;background:#191331;color:#fff4df;text-align:center;width:21px;font:900 14px/21px system-ui}
+.px-fichas h3{display:flex;gap:3px 7px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0;font-size:18px;color:#ffe7aa}
+.px-fichas small{font-size:13px;font-weight:750;color:#91e9d1}
+.px-fichas .maximo small{color:#ffcf86}
+.px-fichas p{margin:4px 0 0}
+.px-guia footer{padding:0 15px 12px;text-align:center;color:#d1c0df;font-size:14px}
+@media(max-width:460px),(max-height:540px){
+  .px-guia-btn:not([hidden]){font-size:12px;gap:3px;top:3px;width:27%}
+  .px-guia section{font-size:14px}
+  .px-guia header{padding:8px 10px;gap:10px}
+  .px-guia header canvas{width:40px;height:39px}
+  .px-guia header small{letter-spacing:0;font-size:11px}
+  .px-guia strong{font-size:18px}
+  .px-guia button{padding:0 10px}
+  .px-fichas{padding:8px;gap:6px}
+  .px-fichas article{padding:11px 9px;grid-template-columns:32px 1fr;gap:10px}
+  .px-fichas b{width:17px;font-size:11px;line-height:17px}
+  .px-fichas h3{font-size:15px}
+  .px-fichas small{font-size:12px}
+  .px-guia footer{font-size:12px;padding:0 12px 9px}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .px-guia-btn:not([hidden]){width:88px;top:auto;bottom:calc(100% + 9px)}
+  .px-guia section{width:min(100%,815px)}
+  .px-guia header{padding:5px 10px}
+  .px-fichas{grid-template-columns:1fr 1fr}
+  .px-fichas article{padding-block:7px}
+}

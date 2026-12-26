@@ -10,21 +10,52 @@
 // kit de interiores) las pinta rpg-mapa-caras-templos.js.
 (function () {
   const K = window.K || (window.K = {}); const M = K.rpgMapa; if (!M || !M.mkSpr) return;
-  const { HX, mix, clamp, hash, sr, inPoly, fbm } = M.H; const roof = M.roof;
+  const { HX, mix, clamp, hash, sr } = M.H;
   // un color suelto (no rampa) se pinta plano: así se puede escribir p.rr(..., WOOD[1]) sin { flat: 1 }
   const solo = (v) => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number';
   const fixP = (p) => { ['rr', 'ell', 'poly', 'cap'].forEach(m => { const f = p[m].bind(p); p[m] = (...a) => { if (a.some(solo)) { const o = a[a.length - 1]; if (o && typeof o === 'object' && !Array.isArray(o)) a[a.length - 1] = Object.assign({}, o, { flat: 1 }); else a.push({ flat: 1 }); } return f(...a); }; }); return p; };
   const mkSpr = (w, h, fn, o) => M.mkSpr(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), (p) => fn(fixP(p)), o);
   const ramp = (h, k) => K.rpgPx.ramp(h, k);
 
-  // Una textura por modelo, compartida por todas sus instancias y ángulos.
-  // En planta los dos faldones llegan a la misma cumbrera. El hastial
-  // cierra el triángulo entre ellos y el muro corto.
+  // Cuatro faldones comparten cumbrera y alero. Recortamos las texturas una
+  // sola vez en píxeles enteros. Las paredes y el tejado usan el mismo eje.
+  const planos = (cv, w, d, alto, vuelo, corte, teja) => {
+    const ancho = w + vuelo * 2, fondo = d + vuelo * 2;
+    const caras = [];
+    for (let k = 0; k < 4; ++k) {
+      const lado = k % 2, base = lado ? fondo : ancho;
+      const avance = lado ? corte : fondo / 2;
+      const h = Math.ceil(alto + avance), borde = lado ? fondo / 2 : corte;
+      const c = document.createElement('canvas');
+      c.width = base; c.height = h;
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      const sw = Math.min(base, cv.width);
+      g.drawImage(cv, 0, 0, sw, cv.height, 0, 0, base, h);
+      const sombra = [0, .31, .41, .12][k];
+      if (sombra) {
+        g.fillStyle = 'rgba(29,14,52,' + sombra + ')';
+        g.fillRect(0, 0, base, h);
+      }
+      // Limatesas de teja o de paja atada. Un píxel de solape tapa la unión.
+      const faja = w > 95 ? 3 : 1;
+      for (let y = 0; y < h; y++) {
+        const x = Math.max(0, Math.floor(borde * (1 - (y + .5) / h)) - 1);
+        g.clearRect(0, y, x, 1); g.clearRect(base-x, y, x, 1);
+        g.fillStyle = teja ? '#24213e' : '#532b32';
+        g.fillRect(x, y, faja, 1); g.fillRect(base-x-faja, y, faja, 1);
+        g.fillStyle = teja ? '#929eb0' : '#e3954d';
+        g.fillRect(x+faja, y, 1, 1); g.fillRect(base-x-faja, y, 1, 1);
+      }
+      caras.push({ cv:c, avance, borde });
+    }
+    return { caras, vuelo, corte, alto, teja };
+  };
+
   const cubiertas = new Map();
   const cubierta = (tipo, w, d, alto, margen, ancho, lateral) => {
     if (cubiertas.has(tipo)) return cubiertas.get(tipo);
     const teja = tipo === 'machiya', forja = tipo === 'forja', h = alto + d / 2;
-    const R = ramp(teja ? '#596887' : forja ? '#ac8156' : '#d9a75e');
     const V = ramp(teja ? '#333143' : '#693d2d');
     const colores = (teja ? ['#141832','#20223f','#2c3450','#394968','#586f87','#87a7ad','#c5ddc6']
       : forja ? ['#381d30','#593044','#6d3b35','#894c33','#b66c37','#d98f47','#f2c266']
@@ -62,15 +93,7 @@
         p.rr(w / 2 - 18, 18, 36, 5, 1, V);
       }
     }, { outline: false });
-    const hastial = mkSpr(d, alto + 4, p => {
-      const mid = d / 2;
-      p.poly([[0, alto], [mid, 0], [d, alto]], teja ? ramp('#ded4be') : R);
-      p.poly([[mid - d * .18, alto - 3], [mid, 5], [mid + d * .18, alto - 3]], V[0]);
-      for (let i = -2; i <= 2; i++) p.line(mid + i * 4, 7 + Math.abs(i) * alto * .28, mid + i * 4, alto - 4, V[2], 2);
-      p.line(0, alto, mid, 0, V[1], 4); p.line(mid, 0, d, alto, V[1], 4);
-      p.rr(0, alto - 3, d, 7, 0, V);
-    }, { outline: false });
-    const modelo = { alto, margen, ancho, lateral, faldon: faldon.cv, hastial: hastial.cv };
+    const modelo = { margen, ancho, lateral, ...planos(faldon.cv, w, d, alto, 6, teja ? 24 : Math.round(w*.16), teja) };
     cubiertas.set(tipo, modelo);
     return modelo;
   };
@@ -191,6 +214,20 @@
       const sw = 100, scx = 50, hh = h; const fr = k === 1 ? -1 : 1; return mkSpr(sw, hh, (p) => { const g = hh - 2;
         p.rr(12, g - 140, sw - 24, 140, 0, WALL); for (let y = g - 64; y < g - 4; y++) for (let x = 12; x < sw - 12; x++) p.set(x, y, (x % 5 === 0) ? DK[0] : mix(DK[1], WOOD[1], .35)); p.line(12, g - 64, sw - 13, g - 64, WOOD[1]); p.rr(12, g - 6, sw - 24, 4, 0, STONE, {});
         p.rr(12, g - 140, 5, 140, 0, WOOD[1], { flat: 1 }); p.rr(sw - 17, g - 140, 5, 140, 0, WOOD[1], { flat: 1 }); p.rr(scx - 9, g - 118, 18, 14, 1, WOOD[1]); for (let x = scx - 7; x < scx + 8; x += 3) p.line(x, g - 117, x, g - 105, HX('#ffcf78'), 2);
+        // El entablado continúa hasta la esquina, aun mirando de perfil.
+        for (const yy of [g-133,g-94,g-68,g-9]) {
+          p.rr(12,yy,76,5,0,WOOD); p.line(12,yy+5,87,yy+5,DK[0]);
+        }
+        for (const xx of [31,66]) p.rr(xx,g-130,3,64,0,WOOD);
+        p.rr(35,g-120,29,22,0,DK[0]);
+        for (let xx=37;xx<62;xx+=4) {
+          p.rr(xx,g-118,2,17,0,HX('#faad5b'));
+          p.rr(xx,g-111,2,9,0,HX('#ffdd8d'));
+        }
+        p.rr(32,g-101,35,4,0,WOOD);
+        p.rr(24,g-60,52,30,0,DK[0]);
+        for (let xx=26;xx<74;xx+=5) p.rr(xx,g-58,3,26,0,WOOD[2]);
+        p.rr(21,g-33,58,4,0,WOOD);
         // alero bajo del frente (hisashi) visto de canto
         const hx = fr < 0 ? 0 : sw - 22; p.poly(fr < 0 ? [[hx, g - 88], [hx + 22, g - 100], [hx + 22, g - 94], [hx + 2, g - 82]] : [[hx, g - 100], [hx + 22, g - 88], [hx + 20, g - 82], [hx, g - 94]], TILE);
         if (o.noren) { const NR = ramp(o.noren); const nx = fr < 0 ? 2 : sw - 8; p.rr(nx, g - 82, 6, 28, 0, NR); }
@@ -352,95 +389,132 @@
     return toriiLado(h + 4, Math.max(2, 3 * sc), R, K2, { kas0: 3 * sc, kas1: 8 * sc, shi1: 9.5 * sc, nuk0: 13 * sc, nuk1: 13 * sc + Math.max(2, 3 * sc), gak0: 9 * sc, gak1: 14 * sc, pil0: 8 * sc }, k); }); });
   // montañas: desde otro lado se ve otra ladera (otra semilla del mismo tamaño); el Fuji es igual por todos lados
   const mtn = ART.mountain; if (mtn && !mtn._caras) { const g = function (seed, w, h, snow, cols, fuji) { const s = mtn.apply(this, arguments); try { if (fuji) faces(s, Math.round(w * .7), () => s); else faces(s, Math.round(w * .7), (k) => mtn(seed * 31 + k * 7 + 3, w, h, snow, cols, false)); } catch (e) { console.warn('caras mtn', e); } return s; }; g._caras = 1; ART.mountain = g; }
-  // pueblos en miniatura del mapa: desde otros lados se ve el mismo pueblo con otro acomodo
-  const miniPueblo = (name, w, h, fd, paint) => // fd: fondo visual del pueblo (el choque sigue siendo el del mapa)
-    wrap(MINI, name, (s) => faces(s, fd, (k) => mkSpr(w, h, (p) => paint(p, k), { k: .6 })));
-  const TL = () => ramp('#4a4e68'), RD = () => ramp('#d23a2e');
-  const casita = (p, x, y, ww, R, wall) => { p.rr(x - ww / 2 + 2, y, ww - 4, 14, 0, wall || ramp('#f2ece0')); p.rr(x - ww / 2 + 5, y + 4, 6, 9, 0, ramp('#6a4232')[1], { flat: 1 }); roof(p, x, y - 11, ww + 6, 13, R, { sori: 3 }); };
-  miniPueblo('gion', 184, 136, 130, (p, k) => { const r = sr(77 + k), TILE = TL(), RED = RD(), WALL = ramp('#f2ece0'), WOOD = ramp('#6a4232'), GOLD = ramp('#e8b84a'), PINK = ramp('#f4a7c6');
-    for (let i = 0; i < 14; i++) p.ell(8 + i * 12.5 + r() * 4, 40 + r() * 8, 9, 8, ramp('#3e7a48'));
-    if (k === 2) { // por detrás: la muralla norte, la sala de espaldas y la pagoda al otro lado
-      p.rr(54, 58, 76, 26, 1, WOOD); for (let i = 0; i < 9; i++) p.rr(56 + i * 8.4, 60, 2, 24, 0, RED, { flat: 1 }); p.rr(60, 64, 64, 10, 0, WALL, { flat: 1 }); roof(p, 92, 26, 104, 34, TILE, { ridge: TILE[1], col: 3 });
-      const px = 26; p.rr(px - 1, 2, 2, 14, 0, GOLD, { flat: 1 }); for (let f = 0; f < 5; f++) { const y = 74 - f * 13, ww = 30 - f * 3.4; p.rr(px - ww * .32, y - 6, ww * .64, 7, 0, RED); roof(p, px, y - 13, ww, 8, TILE, { sori: 3, top: .12 }); }
-      [[150, 72], [170, 90], [40, 92], [64, 100], [124, 96]].forEach(([x, y]) => casita(p, x, y, 26, TILE)); [[146, 64], [16, 100], [100, 100]].forEach(([x, y]) => { p.ell(x, y, 9, 7, PINK); p.ell(x + 4, y - 3, 6, 5, PINK, { b: .2 }); });
-      p.rr(2, 110, 180, 18, 0, WALL); p.rr(0, 106, 184, 5, 1, TILE); for (let x = 4; x < 180; x += 3) p.set(x, 107, TILE[1]); for (let x = 6; x < 184; x += 22) p.rr(x, 113, 2, 14, 0, WALL[1], { flat: 1 }); p.rr(84, 112, 16, 16, 0, WOOD); return; }
-    // de lado: la muralla corre hacia arriba, la sala de canto y la pagoda delante
-    const fr = k === 1 ? -1 : 1; const hx = 92 - fr * 10; p.rr(hx - 22, 54, 44, 30, 1, WOOD); for (let i = 0; i < 5; i++) p.rr(hx - 20 + i * 9.5, 58, 2, 26, 0, RED, { flat: 1 }); p.rr(hx - 16, 62, 32, 10, 0, WALL, { flat: 1 });
-    roof(p, hx, 18, 60, 40, TILE, { ridge: TILE[1], top: .06, col: 3 }); p.poly([[hx - 12, 34], [hx + 12, 34], [hx, 20]], WALL); p.ell(hx, 28, 2, 2, GOLD);
-    
-    const px = 92 + fr * 52; p.rr(px - 1, 2, 2, 14, 0, GOLD, { flat: 1 }); for (let f = 0; f < 5; f++) { const y = 84 - f * 13, ww = 30 - f * 3.4; p.rr(px - ww * .32, y - 6, ww * .64, 7, 0, RED); roof(p, px, y - 13, ww, 8, TILE, { sori: 3, top: .12 }); }
-    [[92 - fr * 56, 70], [92 - fr * 44, 96], [92 + fr * 10, 104], [92 - fr * 4, 120]].forEach(([x, y]) => casita(p, x, y, 26, TILE)); [[92 + fr * 20, 90], [92 - fr * 70, 104]].forEach(([x, y]) => { p.ell(x, y, 9, 7, PINK); p.ell(x + 4, y - 3, 6, 5, PINK, { b: .2 }); });
-    // muralla del costado (este u oeste) con su puerta pequeña
-    p.rr(2, 112, 180, 16, 0, WALL); p.rr(0, 108, 184, 5, 1, TILE); for (let x = 4; x < 180; x += 3) p.set(x, 109, TILE[1]); for (let x = 10; x < 184; x += 22) p.rr(x, 115, 2, 12, 0, WALL[1], { flat: 1 });
-    const gx = 92 + fr * 40; p.rr(gx - 12, 104, 24, 24, 0, RED); p.rr(gx - 7, 112, 14, 16, 0, WOOD[1], { flat: 1 }); roof(p, gx, 94, 34, 12, TILE, { ridge: TILE[1] }); });
-  miniPueblo('hoshimura', 190, 118, 120, (p, k) => { const r = sr(31 + k * 5); const TH = ramp('#c09a5c'), WOOD = ramp('#6e4a36'), WALL = ramp('#ece2ca'), TR = ramp('#4e8a44');
-    for (let i = 0; i < 11; i++) p.ell(10 + i * 17 + r() * 6, 26 + r() * 10, 11, 9, TR);
-    const casa = (x, y, ww, side) => { p.rr(x - ww * .38, y, ww * .76, 20, 0, WALL); for (let i = 0; i < 4; i++) p.rr(x - ww * .38 + i * ww * .25, y, 2, 20, 0, WOOD, { flat: 1 }); if (!side) p.rr(x - 8, y + 6, 16, 8, 0, WOOD[1], { flat: 1 });
-      const top = y - ww * .52; p.poly([[x - ww / 2 - 3, y + 3], [x + ww / 2 + 3, y + 3], [x + ww * (side ? .04 : .22), top], [x - ww * (side ? .04 : .22), top]], TH); for (let i = 0; i < ww; i += 2) p.line(x - ww / 2 + i, y + 2, x - ww * .1 + i * .2, top + 4, TH[2]); for (let j = 1; j < 4; j++) p.line(x - ww / 2 + j * 5, y + 2 - j * ww * .13, x + ww / 2 - j * 5, y + 2 - j * ww * .13, TH[1]); p.rr(x - ww * (side ? .08 : .25), top - 4, ww * (side ? .16 : .5), 6, 2, WOOD); if (side) { p.poly([[x - 6, top + 10], [x + 6, top + 10], [x, top + 2]], ramp('#6a4a36')); } };
-    const sd = k !== 2; const L = k === 2 ? [[60, 52, 60], [150, 50, 56], [96, 88, 58], [30, 94, 42], [168, 94, 40]] : [[40, 54, 44], [96, 46, 40], [150, 56, 46], [70, 90, 46], [132, 92, 44]];
-    L.forEach(([x, y, ww]) => casa(k === 3 ? 190 - x : x, y, ww, sd));
-    const mx = k === 1 ? 14 : k === 3 ? 176 : 20; if (k === 2) { p.ell(mx, 70, 12, 12, WOOD); p.ell(mx, 70, 7, 7, WOOD[1], { flat: 1 }); for (let a = 0; a < 6.28; a += .52) p.line(mx, 70, mx + Math.cos(a) * 12, 70 + Math.sin(a) * 12, WOOD[3]); } else p.rr(mx - 3, 56, 6, 26, 2, WOOD); });
-  // Hoshimura del mundo partida en casas sueltas (el mundo las pone con MINI.hoshimuraPartes): cada casa de paja es su caja
-  const casaPaja = (ww, k, seed) => { const WOOD = ramp('#6e4a36'), WALL = ramp('#ece2ca'), DK = ramp('#2a2236'); const side = k === 1 || k === 3; const W = side ? Math.round(ww * .62) : ww; const cx = W / 2 + 4, y = Math.ceil(ww * .52) + 8, Hh = y + 22;
-    return mkSpr(W + 8, Hh, (p) => { const wl = side ? W * .4 : W * .38; p.rr(cx - wl, y, wl * 2, 20, 0, WALL); const nb = side ? 3 : 4; for (let i = 0; i < nb; i++) p.rr(cx - wl + i * (wl * 2 - 2) / (nb - 1), y, 2, 20, 0, WOOD, { flat: 1 });
-      if (k === 0) { p.rr(cx - 6, y + 6, 12, 14, 0, DK[1], { flat: 1 }); p.rr(cx + W * .16, y + 6, 7, 6, 0, mix(HX('#ffd27a'), WOOD[2], .3), { flat: 1 }); }
-      else if (k === 2) { p.rr(cx - W * .24, y + 6, 9, 6, 0, WOOD[1], { flat: 1 }); p.rr(cx + W * .1, y + 6, 9, 6, 0, WOOD[1], { flat: 1 }); if (seed % 2) for (let i = 0; i < 4; i++) p.ell(cx - 10 + i * 6, y + 18, 3, 2.5, ramp('#a8784a')); }
-      else { p.rr(cx - 5, y + 5, 10, 7, 0, WOOD[1], { flat: 1 }); for (let x = cx - 4; x < cx + 5; x += 3) p.line(x, y + 6, x, y + 11, ramp('#c8b080')[3]); }
-      const top = y - ww * .52, tw = side ? .05 : .22;
-      const paja = ['#472135','#873338','#aa5032','#d06e32','#f7a648','#ffdf78'].map(HX);
-      const tabla = WOOD[0], oro = [255,185,63];
-      p.line(cx-wl,y+19,cx+wl,y+19,tabla,2);
-      p.line(cx-wl,y+4,cx+wl,y+4,tabla,2);
-      if (k===0) {
-        const x0=cx+W*.16, noren = seed%2 ? [56,92,148] : [184,42,42];
-        p.rr(cx-6,y+4,13,6,0,noren);
-        for (let x=-6;x<7;x+=4) p.line(cx+x,y+8,cx+x,y+10,tabla);
-        p.rr(x0-1,y+6,9,8,0,tabla); p.rr(x0,y+7,7,6,0,oro);
-        p.line(x0+3,y+6,x0+3,y+13,tabla);
-        p.line(x0,y+8,x0+2,y+8,[255,245,147]);
-        p.line(cx-11,y+4,cx-11,y+13,tabla);
-        p.ell(cx-10,y+10,2.5,3.4,ramp('#f14222')); p.set(cx-11,y+9,oro);
+  // El icono de cada pueblo se descompone en edificios con coordenadas fijas.
+  // La planta se mide en píxeles del mundo. Las puertas y los choques siguen
+  // en el ancla original del pueblo, incluso al mirar desde atrás.
+  const tejadoMini = (tipo, w, d, alto, vuelo) => {
+    const paja = tipo === 'paja', nieve = tipo === 'nieve';
+    const key = [tipo,w,d,alto,vuelo].join('/');
+    if (cubiertas.has(key)) return cubiertas.get(key);
+    const pal = (paja ? ['#4c2634','#8b3b2f','#b34c2a','#de732b','#ef9837','#ffba58','#ffda84']
+      : nieve ? ['#252035','#424765','#8c9cb9','#b7cde1','#dfedf3','#fff9ea','#ffffff']
+      : tipo === 'verde' ? ['#171c32','#1f3042','#205052','#31716a','#479484','#7eb29c','#cbe1ac']
+      : ['#17142b','#27233c','#313552','#424969','#566381','#788e9b','#c1c6b0']).map(HX);
+    const W = w+2*vuelo, H = alto+d/2+vuelo;
+    const tex = mkSpr(W,H,p => {
+      for (let y=0; y<H; ++y) for (let x=0; x<W; ++x) {
+        const fila = paja ? (y+Math.floor(hash(x,3)*2))%6 : y%5;
+        const relieve = fila===0 ? -1.6 : fila===1 ? .9 : 0;
+        const luz = paja ? hash(x>>2,y/6|0)+hash(x,0) : (x%4===0 ? -1 : x%4===1 ? 1.6 : 0);
+        const k = Math.floor(4.1-2*y/H+relieve+luz);
+        p.set(x,y,pal[clamp(k,0,6)]);
       }
-      if (k!==0) {
-        p.rr(cx-wl,y+14,wl*2,4,0,WOOD);
-        for (const x of (side ? [cx-4] : [cx-W*.24+1,cx+W*.1+1])) {
-          p.rr(x,y+7,7,5,0,[247,175,68]); p.line(x+3,y+7,x+3,y+11,tabla);
-        }
-      }
-      for (let v=0;v<y+4-top;v++) {
-        const f=v/(y+4-top), ancho=W*tw+(W*(.5-tw)+2)*f;
-        for (let u=-ancho|0;u<=ancho;u++) {
-          const luz = (1-f)*1.86 + hash(Math.round(u/ancho*16),v>>3) + (u<0 ? 1 : .5);
-          const fila = (v+Math.round(hash(u,seed)*1.5))%8;
-          const n = fila===0 || f>.95 ? -1.5 : fila>5 ? .55 : 0;
-          p.set(cx+u,top+v,paja[clamp(Math.floor(1.25+luz+n),0,5)]);
-        }
-      }
-      if (side) { p.poly([[cx - 5, top + 12], [cx + 5, top + 12], [cx, top + 4]], WOOD); p.rr(cx - 3, top - 3, 6, 5, 1, WOOD); } else { p.rr(cx - W * .25, top - 4, W * .5, 6, 2, WOOD); for (let j = 0; j < 3; j++) p.rr(cx - W * .18 + j * W * .17, top - 6, 3, 3, 0, WOOD[1], { flat: 1 }); } }, { k: .6, ay: Hh - 2 }); };
-  MINI.hoshimuraPartes = () => { const r = sr(31); const fondo = empty();
-    const arb = ['broad','momiji','broad'].map((tipo,i) => M.ART.arbol(i,tipo,36,43));
-    const arboles = []; for (let i = 0; i < 11; i++) { const x = 10 + i * 17 + r() * 6, y = 26 + r() * 10; arboles.push({ spr: arb[i % 3], dx: x - 95, dy: y + 7 - 116, o: { k: 'tree', amp: .4 } }); }
-    const casas = [[44, 52, 60], [134, 48, 64], [90, 86, 58], [162, 92, 44], [20, 96, 42]].map(([x, y, ww], i) => { const s = casaPaja(ww, 0, i); faces(s, Math.round(ww * .6), (k) => casaPaja(ww, k, i)); return { spr: s, dx: x - 95, dy: y + 20 - 116 }; });
+      p.rr(0,H-2,W,2,0,pal[1]);
+      for (let x=1;x<W;x+=4) p.rr(x,H-2,2,1,0,pal[5]);
+    },{outline:false});
+    const corte = Math.min(Math.round(W*.28), Math.ceil(d/2)+1);
+    const r = { mini:true, margen:0, lateral:0, ancho:w, ...planos(tex.cv,w,d,alto,vuelo,corte,!paja) };
+    cubiertas.set(key,r);
+    return r;
+  };
+
+  const edificio = (tipo,w,d,h,alto,vuelo,seed=0) => {
+    const techo = tejadoMini(tipo,w,d,alto,vuelo);
+    const torreon = tipo==='piso', templo = !['paja','tienda','muro'].includes(tipo);
+    const madera = ramp(templo ? '#cc4027' : '#794230');
+    const fondo = HX('#2a1b31'), papel = HX('#ffe7b8'), oro = HX('#ffc058');
+    const alero = alto+d/2+vuelo+5;
+    const frente = k => {
+      const l=k%2 ? d : w, cx=l/2;
+      return mkSpr(l,h+alero+2,p=>{
+        const y=alero;
+        p.rr(0,y,l,h,0,fondo);
+        p.rr(1,y+1,l-2,h-3,0,templo ? madera : ramp('#ead3ac'));
+        if (tipo!=='muro') {
+          const n = Math.max(1,Math.floor(l/(templo?9:14)));
+          for (let i=0;i<n;i++) {
+            const u=Math.round(l*i/n), fin=Math.round(l*(i+1)/n);
+            p.rr(u,y,2,h-1,0,madera);
+            if (h<10 || fin-u<7) continue;
+            const top=y+Math.floor(h*.28), altoV=Math.floor(h*.42);
+            p.rr(u+2,top,fin-u-3,altoV,0,fondo);
+            for(let x=u+3;x<fin-1;x+=3) {
+              p.rr(x,top+1,2,altoV-2,0,(i+k+seed)%3 ? oro : papel);
+              p.set(x,top+1,papel);
+            }
+            p.rr(u+1,top+altoV,fin-u-1,1,0,madera[1]);
+          }
+          if (k===0 && !torreon) {
+            const a = tipo==='puerta' ? 10 : l>36 ? 6 : 4;
+            p.rr(cx-a,y+2,2*a,h-2,0,fondo);
+            p.rr(cx-a-2,y+1,2,h-2,0,madera);
+            p.rr(cx+a,y+1,2,h-2,0,madera);
+            if (tipo==='puerta') {
+              p.ell(cx,y+12,6,9,ramp('#ed3920'));
+              for (let u=-5;u<=5;u+=3) p.line(cx-4,y+12+u,cx+4,y+12+u,madera[1]);
+              p.rr(cx-3,y+10,2,4,0,oro);
+            } else {
+              const tela=ramp(seed%2 ? '#364d91' : '#cc3425');
+              for(let i=0;i<3;i++) p.rr(cx-a+i*2*a/3,y+3,2*a/3-.6,5,0,tela);
+              p.set(cx,y+5,papel);
+            }
+          }
+          if (l>27 && h>13 && k===0) {
+            p.ell(cx-11,y+9,2,3,ramp('#ee3823')); p.set(cx-12,y+8,oro);
+          }
+        } else for(let x=3;x<l;x+=10)p.rr(x,y,1,h,0,madera[3]);
+        p.rr(l-2,y,2,h,0,madera[1]); p.rr(0,y+1,l,2,0,madera[1]);
+        p.rr(0,y+h-3,l,2,0,madera[1]); p.rr(1,y+h-3,l-2,1,0,madera[3]);
+      },{outline:false});
+    };
+    const s=faces(frente(0),d,frente,w);
+    s.alero=alero; s.tejado=techo;
+    return s;
+  };
+
+  MINI.hoshimuraPartes = () => {
+    const r=sr(31), casas=[];
+    const arb=['broad','momiji','broad'].map((tipo,i)=>M.ART.arbol(i,tipo,36,43));
+    for(let i=0;i<11;i++) casas.push({spr:arb[i%3],dx:10+i*17+r()*6-95,dy:26+r()*10+7-116,o:{k:'tree',amp:.4}});
+    for (const [i,[x,y,w]] of [[44,52,60],[134,48,64],[90,86,58],[162,92,44],[20,96,42]].entries()) {
+      const casa=edificio('paja',w-10,Math.round(w*.23)*2,20,Math.round(w*.31),5,i);
+      casas.push({spr:casa,dx:x-95,dy:y+20-116});
+    }
     const WOOD = ramp('#6e4a36'); const rueda = mkSpr(30, 30, (p) => { p.ell(15, 15, 12, 12, WOOD); p.ell(15, 15, 7, 7, WOOD[1], { flat: 1 }); for (let a = 0; a < 6.28; a += .52) p.line(15, 15, 15 + Math.cos(a) * 12, 15 + Math.sin(a) * 12, WOOD[3]); }, { k: .6, ay: 28 });
     faces(rueda, 8, (k) => k === 2 ? flipS(rueda) : mkSpr(10, 30, (p) => { p.rr(2, 2, 6, 26, 2, WOOD); for (let y = 4; y < 27; y += 5) p.rr(0, y, 10, 2, 0, WOOD[1], { flat: 1 }); }, { k: .6, ay: 28 }));
-    casas.push({ spr: rueda, dx: 176 - 95, dy: 78 - 116 }); return { fondo, fondoDy: 0, casas: arboles.concat(casas) }; };
-  miniPueblo('asakusa', 160, 120, 110, (p, k) => { const TILE = ramp('#3e4258'), RED = ramp('#d02a2a'), WALL = ramp('#f2ece0'), DK = ramp('#2a2236'), LAN = ramp('#e63a2e');
-    for (let i = 0; i < 12; i++) p.ell(8 + i * 13, 44, 9, 8, ramp('#3e7a48'));
-    if (k === 2) { p.rr(36, 50, 70, 26, 0, RED); p.rr(42, 56, 58, 10, 0, WALL, { flat: 1 }); roof(p, 71, 22, 96, 30, TILE, { ridge: TILE[1] }); const px = 22; for (let f = 0; f < 5; f++) { const y = 82 - f * 14, ww = 28 - f * 3; p.rr(px - ww * .3, y - 6, ww * .6, 7, 0, RED); roof(p, px, y - 14, ww, 9, TILE, { sori: 3, top: .12 }); } p.rr(px - 1, 2, 2, 12, 0, ramp('#e8b84a'), { flat: 1 });
-      [[132, 84], [40, 94]].forEach(([x, y]) => { p.rr(x - 16, y, 32, 14, 0, WALL); roof(p, x, y - 10, 38, 12, TILE, { sori: 2 }); }); p.rr(84, 88, 44, 30, 0, RED); p.rr(92, 96, 28, 22, 0, DK[0], { flat: 1 }); roof(p, 106, 74, 62, 16, TILE, { ridge: TILE[1] }); p.ell(106, 104, 8, 10, ramp('#2a2230')); return; }
-    const fr = k === 1 ? -1 : 1; const hx = 80 - fr * 4; p.rr(hx - 18, 48, 36, 28, 0, RED); roof(p, hx, 16, 50, 34, TILE, { ridge: TILE[1], top: .06 }); p.poly([[hx - 10, 30], [hx + 10, 30], [hx, 18]], WALL);
-    const px = 80 + fr * 50; for (let f = 0; f < 5; f++) { const y = 84 - f * 14, ww = 28 - f * 3; p.rr(px - ww * .3, y - 6, ww * .6, 7, 0, RED); roof(p, px, y - 14, ww, 9, TILE, { sori: 3, top: .12 }); } p.rr(px - 1, 4, 2, 12, 0, ramp('#e8b84a'), { flat: 1 });
-    for (let q = 0; q < 4; q++) { const x = 80 - fr * 40, y = 70 + q * 12; p.rr(x - 9, y, 18, 10, 0, WALL); p.rr(x - 9, y + 2, 18, 3, 0, RED[3], { flat: 1 }); roof(p, x, y - 7, 24, 8, TILE, { sori: 2, top: .1 }); }
-    const gx = 80 + fr * 4; p.rr(gx - 14, 88, 28, 30, 0, RED); roof(p, gx, 72, 36, 18, TILE, { ridge: TILE[1], top: .06 }); p.ell(gx, 104, 9, 11, LAN); for (let j = -7; j <= 7; j += 3) p.line(gx - 8, 104 + j, gx + 8, 104 + j, LAN[1]); });
-  miniPueblo('kurama', 96, 84, 70, (p, k) => { const TILE = ramp('#3e5a5a'), RED = ramp('#d0402e'), WOOD = ramp('#7a4a34'), ST = ramp('#a8a49a');
-    if (k === 2) { p.rr(18, 40, 60, 22, 0, RED); p.rr(24, 44, 48, 6, 0, ramp('#f2ece0'), { flat: 1 }); roof(p, 48, 14, 84, 28, TILE, { ridge: TILE[1] }); for (let i = 0; i < 6; i++) p.ell(10 + i * 15, 70, 9, 8, ramp('#3e6a48')); return; }
-    p.rr(28, 40, 40, 22, 0, RED); p.rr(32, 46, 32, 12, 0, WOOD[1], { flat: 1 }); roof(p, 48, 12, 58, 30, TILE, { ridge: TILE[1], top: .06 }); p.poly([[40, 26], [56, 26], [48, 14]], ramp('#f2ece0'));
-    const fr = k === 1 ? -1 : 1; for (let s2 = 0; s2 < 6; s2++) p.rr(48 + fr * 20 - 8 - s2, 62 + s2 * 3, 16 + s2 * 2, 3, 0, ST); for (let i = 0; i < 3; i++) p.ell(48 - fr * 30, 56 + i * 9, 8, 7, ramp('#3e6a48')); });
-  miniPueblo('zojoji', 110, 90, 76, (p, k) => { const TILE = ramp('#5a5a6e'), WOOD = ramp('#8a3a2e'), SN = HX('#f6f8ff');
-    if (k === 2) { p.rr(20, 46, 70, 26, 0, WOOD); p.rr(26, 50, 58, 8, 0, ramp('#f2ece0'), { flat: 1 }); const pts = roof(p, 55, 16, 98, 32, TILE, { ridge: TILE[1] }); for (let j = 16; j < 34; j++) for (let i = 10; i < 100; i++) if (inPoly(pts, i + .5, j + .5) && hash(i, j) > .25) p.set(i, j, j < 20 ? [255, 255, 255] : SN); for (let i = 0; i < 6; i++) p.ell(10 + i * 18, 78, 9, 8, ramp('#2e5e4a')); return; }
-    p.rr(32, 44, 46, 28, 0, WOOD); p.rr(36, 50, 38, 16, 0, ramp('#2a2236')[1], { flat: 1 }); const pts = roof(p, 55, 12, 70, 34, TILE, { ridge: TILE[1], top: .06 }); for (let j = 12; j < 46; j++) for (let i = 18; i < 92; i++) if (inPoly(pts, i + .5, j + .5) && hash(i, j) > .3) p.set(i, j, j < 18 ? [255, 255, 255] : SN);
-    const fr = k === 1 ? -1 : 1; for (let s2 = 0; s2 < 5; s2++) p.rr(55 + fr * 22 - 8 - s2, 72 + s2 * 3, 16 + s2 * 2, 3, 0, ramp('#b8b8c4')); });
-  // piedras grandes, cuevas y altares: desde atrás la cueva no muestra la entrada
+    casas.push({spr:rueda,dx:81,dy:-38});
+    return {fondo:empty(),fondoDy:0,casas};
+  };
+
+  MINI.poblado = id => {
+    if (id==='hoshimura') return MINI.hoshimuraPartes();
+    const casas=[];
+    const poner=(spr,dx,dy)=>casas.push({spr,dx,dy});
+    const ciudad=id==='gion' || id==='asakusa';
+    if (ciudad) {
+      const gion=id==='gion', signo=gion ? 1 : -1;
+      poner(edificio('sala',gion?82:70,34,30,17,7),-12*signo,-51);
+      const pagoda=edificio('piso',14,14,13,4,9);
+      // Planta común para que los pisos no intercambien su orden de dibujo.
+      pagoda.pisos=Array.from({length:4},(_,i)=>edificio('piso',14,14,10,4,8-i*2));
+      pagoda.pisos[3].aguja=true;
+      poner(pagoda,signo*55,-64);
+      for(const lado of [-1,1]) {
+        poner(edificio('tienda',30,16,16,7,3,1),lado*53,-27);
+        if (lado!==signo) poner(edificio('tienda',24,14,14,6,3),lado*69,-51);
+        if (gion) poner(edificio('muro',64,6,14,3,1),lado*55,-2);
+        const flor=M.ART.arbol(lado+2,gion?'sakura':'momiji',32,39);
+        poner(flor,lado*35,-36);
+      }
+      poner(edificio('puerta',gion?44:52,18,26,9,5),0,0);
+    } else {
+      const nieve=id==='zojoji', inari=id==='inari';
+      poner(edificio(nieve?'nieve':inari?'sala':'verde',nieve?74:60,32,25,15,7),0,-8);
+      for(const lado of [-1,1]) poner(M.ART.arbol(1+lado,nieve?'pine':'momiji',24,33),lado*39,-16);
+    }
+    return {fondo:empty(),fondoDy:0,casas};
+  };
+
   wrap(MINI, 'cave', (s) => faces(s, 30, (k) => { const R = ramp('#7a7068'); if (k !== 2) return null; return mkSpr(44, 34, (p) => { p.ell(22, 22, 20, 14, R); p.ell(12, 16, 9, 8, R); p.ell(32, 14, 10, 9, R); for (let i = 0; i < 12; i++) p.set(8 + (i * 7) % 28, 10 + (i * 5) % 14, ramp('#6a9a48')[2]); }); }));
   wrap(MINI, 'hokora', (s) => faces(s, 30, (k) => { const R = ramp('#d0402e'), S2 = ramp('#a8a298'); if (k === 2) return mkSpr(40, 46, (p) => { p.rr(6, 34, 28, 10, 1, S2); p.rr(10, 18, 20, 17, 0, ramp('#8a5a3a')); for (let x = 12; x < 30; x += 4) p.line(x, 19, x, 34, ramp('#8a5a3a')[1]); p.poly([[2, 20], [38, 20], [32, 10], [8, 10]], ramp('#4a5068')); p.rr(4, 36, 3, 8, 0, R); p.rr(33, 36, 3, 8, 0, R); });
     return mkSpr(30, 56, (p) => { const g = 54; p.rr(4, g - 10, 22, 10, 1, S2); p.rr(8, g - 28, 14, 18, 0, ramp('#8a5a3a')); p.rr(k === 1 ? 6 : 20, g - 12, 3, 10, 0, R); tira(p, { cx: 15, half: 14, yE: g - 28, rise: 10, L: 14, R: ramp('#4a5068'), kind: 'kiri', gable: ramp('#8a5a3a'), barge: ramp('#3a2a2a'), noShadow: 1 }); }, { ay: 54 }); }));

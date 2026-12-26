@@ -381,7 +381,7 @@
       const kz = hud.querySelector('.px-kiz'); kz.querySelector('i').style.width = kizuna + '%'; kz.classList.toggle('full', kizuna >= 100); };
     SAVE.tut = SAVE.tut || {}; let tipOn = null; const tipQ = [];
     const TIPS = {
-      pad: ['Tu turno', 'Con la cruceta, cambia de héroe a izquierda o derecha y de objetivo arriba o abajo. También puedes tocar a un héroe y a un rival de la primera fila. Elige un poder para actuar. Cada héroe tiene un turno por ronda.'],
+      pad: ['Tu turno', 'Con la cruceta, cambia de héroe a izquierda o derecha y de objetivo arriba o abajo. También puedes tocar a un héroe y a un rival de la primera fila. Toca Poderes para comparar antes de elegir o pulsa el gatillo izquierdo. Cada héroe tiene un turno por ronda.'],
       atk: ['Golpe a tiempo', 'Al atacar aparece un aro dorado que se cierra sobre el botón del poder que elegiste. Presiona ese mismo botón (o toca la pantalla) justo cuando el aro llegue a su tamaño: golpe perfecto ×1.5. Si te adelantas, te pasas o presionas otro botón, el golpe es normal.'],
       def: ['Bloqueo a tiempo', 'Cuando una sombra te ataque, aparece un aro azul. Presiona cualquier botón (o toca la pantalla) justo cuando se cierre y el golpe casi no te hará daño.'],
       sello: ['Los sellos', 'Cada sombra tiene un sello de 5 pétalos: 刃 corte, 拳 golpe, 矢 distancia, 術 magia y 言 palabra. Al usar un tipo de ataque, su pétalo se descubre: rojo si es su debilidad (×1.5), azul si lo resiste.'],
@@ -1516,7 +1516,7 @@
       }
     }; // otro botón = falla (el primero decide)
     root.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; E.ac(); tap(); });
-    let resGo = null; let pick = null; // función que espera la elección de poder
+    let resGo = null; let pick = null, consultar = null; // función que espera la elección de poder
     let navegar = null, objetivo = null, vistaX = 0, vistaY = 0;
     // El lienzo puede desbordar un píxel lógico al centrarlo. Restar también
     // el desplazamiento del último cuadro, no el destino de la cámara.
@@ -1543,6 +1543,13 @@
     const flechas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const key = (e) => {
       if (closed || K.rpgPausa?.pausada) return;
+      if (!guia.hidden) {
+        e.preventDefault();
+        if (flechas[e.key]) fichas.scrollTop += flechas[e.key][1] * 100;
+        else if (!e.repeat && ['i','escape','enter',' ','b'].includes(e.key.toLowerCase())) cerrarGuia();
+        return;
+      }
+      if (consultar && e.key.toLowerCase() === 'i') { e.preventDefault(); if (!e.repeat) consultar(); return; }
       if (navegar && flechas[e.key]) {
         e.preventDefault();
         if (!e.repeat) navegar(...flechas[e.key]);
@@ -1557,6 +1564,13 @@
     const pollPad = () => {
       if (closed || K.rpgPausa?.pausada) { prevPad.clear(); return; }
       const pads = navigator.getGamepads?.() || [];
+      if (consultar) {
+        let primero;
+        for (const gp of pads) if (gp) { primero = gp.id; break; }
+        atajo(primero);
+      }
+      // Un segundo mando no debe confirmar al cerrar la ficha en este mismo cuadro.
+      const leyendo = !guia.hidden;
       for (const i of prevPad.keys()) if (!pads[i]) prevPad.delete(i);
       for (const gp of pads) {
         if (!gp) continue;
@@ -1569,11 +1583,18 @@
         };
         const dx = eje(0, 14, 15), dy = eje(1, 12, 13);
         let mask = 0;
-        for (let j = 0; j < 6; j++) if (down(j)) mask |= 1 << j;
+        for (let j = 0; j < 8; j++) if (down(j)) mask |= 1 << j;
         prevPad.set(gp.index, { mask, dir: !!(dx || dy) });
         if (!antes) continue;
+        const pulso = mask & ~antes.mask;
+        if (leyendo || !guia.hidden) {
+          if (pulso) cerrarGuia();
+          else if (!antes.dir && dy) fichas.scrollTop += dy * 110;
+          continue;
+        }
+        if (consultar && (pulso & 192)) { consultar(); continue; }
         if (navegar && !antes.dir && (dx || dy)) navegar(dx, dx ? 0 : dy);
-        const nuevo = mask & ~antes.mask;
+        const nuevo = pulso & 63;
         if (!nuevo) continue;
         // Posición física de abajo hacia arriba en la API estándar.
         const b = [0, 1, 2, 3, 4, 5].find(j => nuevo & (1 << j));
@@ -1637,12 +1658,20 @@
     };
     const alive = (s) => U.filter(u => u.side === s && u.hp > 0);
     const front = (s) => { const a = alive(s), f = a.filter(u => u.row === 0); return f.length ? f : a; };
-    const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } const bf = (u, k) => (u.buf && u.buf[k] ? u.buf[k].m : 1); let m = p * bf(a, 'atk') / bf(t, 'def') * (opt.tm ? 1.5 : 1) * (opt.bl ? .3 : 1) * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (a.ultOn && !a.side ? ULTX : 1);
+    // La estimación de la ficha usa la misma defensa y los mismos efectos activos.
+    // Nunca llama a hit ni consulta los sellos que aún no se conocen.
+    const factor = (a, t, p, opt, maximo) => {
+      const bf = (u, k) => u.buf?.[k]?.m ?? 1;
+      return p * bf(a, 'atk') / bf(t, 'def') * (opt.tm ? 1.5 : 1) * (opt.bl ? .3 : 1)
+        * (t.guard ? .6 : 1) * (t.shield ? .7 : 1) * (maximo ? ULTX : 1);
+    };
+    const dano = (a, t, m, azar) => Math.max(1, Math.round(m * a.atk * a.atk / (a.atk + t.def) * azar));
+    const hit = (a, t, p, opt = {}) => { if (t.hp <= 0) return 0; if (t.immune > 0) { bloquear(t, a); call('Protegido', 'ok def'); ringFx(t.x, t.y - 12, '#bfe8ff', 18); SX.guard(); return 0; } let m = factor(a, t, p, opt, a.ultOn && !a.side);
       // sellos: tipo de daño del héroe contra los pétalos de la sombra
       let seal = 0; const cat = opt.cat || curCat; if (!a.side && t.side && cat && B) { const S = B.SEAL[t.id] || { w: [], s: [] }; const seen = SAVE.seen[t.id] || (SAVE.seen[t.id] = []); const nuevo = !seen.includes(cat); if (nuevo) { seen.push(cat); store(); }
         if (S.w.includes(cat)) { seal = 1; m *= 1.5; t.grieta++; } else if (S.s.includes(cat) && !t.named) { seal = -1; m *= .5; } if (t.named) m *= 1.2;
         if (nuevo) { t.petal = { cat, t: 0 }; tipLater('sello'); } if (!t.named && seen.length >= 5) setTimeout(() => nameFoe(t), 500); }
-      const crit = opt.tm || opt.big || seal > 0 || Math.random() < .06; const d = Math.max(1, Math.round(m * a.atk * a.atk / (a.atk + t.def) * rnd(.9, 1.1)));
+      const crit = opt.tm || opt.big || seal > 0 || Math.random() < .06; const d = dano(a, t, m, rnd(.9, 1.1));
       if (seal > 0) tipLater('debil'); if (seal > 0) { call(t.grieta >= 3 ? '¡Sello roto! Aturdido' : '¡Débil!', 'ok atk'); if (t.grieta >= 3) { t.stun = 1; t.grieta = 0; } } else if (seal < 0) call('Duro', 'miss');
       if (opt.big || opt.tm) enfocar(t);
       if (opt.bl) bloquear(t, a);
@@ -1652,6 +1681,13 @@
       if (t.hp <= 0) setTimeout(() => { t.anim = 'ko'; SX.ko(); sparks(t.x, t.y - 10, t.side ? '#a070ff' : '#ffffff', 24, 1.6); }, 200); return d; };
     // apoyo para cinemáticas externas: curar, revivir, proteger, subir atributos y efectos de varios turnos
     const healU = (u, f) => { if (!u || u.hp <= 0) return 0; const h = Math.max(1, Math.round(u.max * f)); const v = Math.min(u.max - u.hp, h); u.hp += v; num(u, '+' + v, '#7dffa0'); sparks(u.x, u.y - 16, '#9effc8', 14, 1.6); SX.ok(); upd(); return v; };
+    const destinoCura = pw => {
+      const dead = pw.fx === 'revive' && heroes.find(u => u.hp <= 0);
+      const hs = heroes.filter(u => u.hp > 0);
+      const tg = dead ? [dead] : pw.area === 'all' ? hs : [hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]];
+      const frac = dead ? .35 + pw.p * .2 : (pw.fx === 'revive' ? .2 : pw.area === 'all' ? .14 : .26) * pw.p;
+      return { dead, tg, frac };
+    };
     const reviveU = (u, f) => { if (!u || u.hp > 0) return 0; u.hp = Math.max(1, Math.round(u.max * f)); u.koT = 0; u.anim = 'idle'; u.x = u.hx; u.y = u.hy; u.dy = 0; ringFx(u.x, u.y, '#ffe9a8', 26, .6); sparks(u.x, u.y - 20, '#fff6c0', 30, 2); num(u, '+' + u.hp, '#7dffa0'); SX.win(); upd(); return u.hp; };
     const guardU = (u, n) => { if (!u) return; u.immune = Math.max(u.immune || 0, n); ringFx(u.x, u.y - 10, '#bfe8ff', 20, .5); upd(); };
     const buffU = (u, k, m, n) => { if (!u) return; u.buf = u.buf || {}; u.buf[k] = { m, n }; ringFx(u.x, u.y, '#ffd27a', 18, .5); upd(); };
@@ -1944,9 +1980,7 @@
         if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(180); if (shiko) await pasoSumo(true); a.anim = 'idle'; await sleep(shiko ? 310 : 520); return; }
       // curas y poderes a distancia de los héroes nuevos (rpg-heroes-px.js): curan al aliado más herido / lanzan un proyectil sin correr
       if (!a.side && pw.k === 'heal') {
-        const dead = kind === 'revive' && heroes.find(u => u.hp <= 0);
-        const hs = heroes.filter(u => u.hp > 0);
-        const tg = dead ? [dead] : pw.area === 'all' ? hs : [hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]];
+        const { dead, tg, frac } = destinoCura(pw);
         const vuelo = a.id === 'fenix', planta = a.id === 'kodama';
         a.anim = 'wind';
         await tween(.28, k => {
@@ -1960,8 +1994,8 @@
         });
         a.dx = a.dy = 0;
         for (const t of tg) {
-          if (dead) { reviveU(t, .35 + p * .2); sparks(t.x, t.y - 16, '#ffd27a', 20, 1.8); }
-          else healU(t, (kind === 'revive' ? .2 : pw.area === 'all' ? .14 : .26) * p);
+          if (dead) { reviveU(t, frac); sparks(t.x, t.y - 16, '#ffd27a', 20, 1.8); }
+          else healU(t, frac);
           FX.push({ k: 'sanar', fx: kind, u: t, t: 0, d: dead ? .86 : .68 });
           if (tg.length > 1) await sleep(90);
         }
@@ -2249,6 +2283,128 @@
     cambio.onclick = () => navegar?.(1, 0);
     mira.onclick = () => navegar?.(0, 1);
     const party = hud.querySelector('.px-party');
+    // Guía de consulta. Leer no ejecuta act(), descubre sellos ni avanza el turno.
+    const ayuda = document.createElement('button');
+    ayuda.className = 'px-guia-btn';
+    ayuda.type = 'button';
+    ayuda.setAttribute('aria-haspopup', 'dialog');
+    ayuda.innerHTML = '<kbd>i</kbd>Poderes';
+    pad.appendChild(ayuda);
+    const guia = document.createElement('div');
+    guia.hidden = true;
+    guia.className = 'px-guia';
+    guia.innerHTML = '<section role="dialog" aria-modal="true" aria-label="Guía de poderes">' +
+      '<header><canvas></canvas><div><small></small><strong></strong></div><button type="button">Volver</button></header>' +
+      '<div class="px-fichas"></div><footer></footer></section>';
+    hud.appendChild(guia);
+    const fichas = guia.querySelector('.px-fichas'), volver = guia.querySelector('button');
+    const cerrarGuia = () => {
+      if (guia.hidden || K.rpgPausa?.pausada) return;
+      guia.hidden = true;
+      pad.inert = party.inert = selector.inert = false;
+      ayuda.focus({ preventScroll: true });
+      SX.sel();
+    };
+    volver.onclick = cerrarGuia;
+    guia.onclick = e => { if (e.target === guia) cerrarGuia(); };
+    ayuda.onclick = () => consultar?.();
+    const gatillo = id => /057e|nintendo|switch|joy[ -]?con|pro controller/i.test(id) ? 'ZL'
+      : /045e|xbox|xinput/i.test(id) ? 'LT' : 'L2';
+    const atajo = id => {
+      const texto = id ? gatillo(id) : 'i';
+      if (texto === ayuda.dataset.tecla) return;
+      ayuda.dataset.tecla = texto;
+      ayuda.querySelector('kbd').textContent = texto;
+      ayuda.setAttribute('aria-label', 'Consultar poderes sin usar el turno. ' + texto);
+    };
+    const pct = n => (Math.round(1000 * n) / 10 + ' %').replace('.', ',');
+    // Refleja los blancos de act y targetsOf. Un golpe cuerpo a cuerpo solo
+    // alcanza a otro rival si atraviesa una columna.
+    const zona = (pw, varios) => {
+      if (pw.k === 'm' && pw.area !== 'lane') return 'one';
+      if (pw.k === 'summon' && pw.area === 'lane' && !varios) return 'row';
+      return pw.area;
+    };
+    const selloConocido = (t, pw) => {
+      if (!t || !B || pw.k === 'buff' || pw.k === 'heal' || K.rpgCine?.efecto?.(pw.fx).equipo) return '';
+      const cat = B.catOf(pw.fx), s = B.SEAL[t.id];
+      if (!s || !(SAVE.seen[t.id] || []).includes(cat)) return '';
+      if (s.w.includes(cat)) return 'Débil';
+      return !t.named && s.s.includes(cat) ? 'Duro' : '';
+    };
+    const explicar = (a, pw, t, sello, varios) => {
+      const { k, fx, p } = pw;
+      if (k === 'buff') return fx === 'stomp'
+        ? 'Durante 2 turnos, ' + a.n + ' atrae los golpes directos y recibe un 40 % menos de daño.'
+        : 'Todo tu equipo recibe un 30 % menos de daño durante 2 turnos. Útil contra ataques en grupo.';
+      if (k === 'heal') {
+        const { tg, dead, frac } = destinoCura(pw);
+        if (dead) return 'Revive a ' + dead.n + ' con el ' + pct(frac) + ' de su vida.';
+        if (pw.area === 'all') return 'Recupera un ' + pct(frac) + ' de la vida de cada aliado en pie.';
+        if (fx === 'revive') return 'Revive a un caído. Como nadie ha caído, cura un ' + pct(frac) + ' de vida a ' + tg[0].n + '.';
+        if (tg[0].hp === tg[0].max) return 'Cura un ' + pct(frac) + ' al aliado más herido. Todos tienen la vida completa.';
+        return 'Cura un ' + pct(frac) + ' de vida al aliado más herido. Ahora es ' + tg[0].n + '.';
+      }
+      const ult = k === 'summon';
+      const { equipo, continuo, cielo } = ult && K.rpgCine?.efecto?.(fx) || {};
+      if (equipo) {
+        if (equipo.guard) return 'Los golpes no hacen daño a tu equipo durante ' + equipo.guard + ' turnos.';
+        return 'Cura un ' + pct(equipo.heal) + ' de vida a tu equipo.' +
+          (equipo.rev ? ' Revive a los caídos con el ' + pct(equipo.rev) + ' de vida.' : '') +
+          (equipo.dot ? ' Recupera otro ' + pct(equipo.dot) + ' por turno durante 3 turnos.' : '') +
+          (equipo.buff ? ' Sube su ataque un ' + pct(equipo.buff - 1) + ' durante 3 turnos.' : '') +
+          (equipo.dmg ? ' También golpea a todos los rivales.' : '');
+      }
+      const area = zona(pw, varios);
+      const contra = { all: 'todos los rivales', row: 'la primera fila', lane: 'la columna del objetivo', one: t?.n || 'un rival' }[area];
+      const veces = fx === 'claw' || fx === 'cross' ? 2 : fx === 'giantstomp' || cielo ? 3 : 1;
+      const golpe = (veces === 1 ? 'Golpea a ' : 'Da ' + veces + ' golpes a ') + contra + '. ';
+      if (continuo) return golpe + 'Pierden un ' + pct(continuo) + ' de vida por turno durante 3 turnos.';
+      if (fx === 'box') return golpe + 'Baja su ataque y defensa un 30 % durante 3 turnos.';
+      if (!t) return golpe;
+      if (t.immune) return golpe + t.n + ' es inmune en este turno.';
+      let m = factor(a, t, p, {}, ult);
+      if (sello === 'Débil') m *= 1.5;
+      if (sello === 'Duro') m *= .5;
+      if (t.named && B?.catOf(fx)) m *= 1.2;
+      const base = fraccion => dano(a, t, m * fraccion, 1);
+      const total = veces === 2 ? base(1) + base(.8) : fx === 'giantstomp' ? base(.6) + 2 * base(.2)
+        : cielo ? 3 * base(1 / 3) : base(1);
+      const ventaja = sello ? (sello === 'Débil' ? ' Es débil a este ataque (+50 %).' : ' Resiste este ataque (−50 %).') : '';
+      return golpe + 'Unos ' + total + ' puntos de daño' + (area === 'one' ? '' : ' a ' + t.n) + '.' + ventaja;
+    };
+    const mostrarGuia = (a, t, varios, combo) => {
+      if (!guia.hidden || !pick || tipOn || closed || K.rpgPausa?.pausada) return;
+      const cv = guia.querySelector('canvas'), foto = cambio.querySelector('canvas');
+      cv.width = foto.width; cv.height = foto.height;
+      cv.getContext('2d').drawImage(foto, 0, 0);
+      guia.querySelector('small').textContent = 'Poderes  ·  ' + Math.floor(a.ki) + '/' + KCOST + ' Ki';
+      guia.querySelector('strong').textContent = a.n;
+      guia.querySelector('footer').textContent = 'Consultar no usa tu turno.' +
+        (combo ? ' El combo usa todo el Kizuna una vez por batalla.' : ' Acertar el aro de ataque aumenta el daño un 50 %.');
+      fichas.replaceChildren();
+      pad.querySelectorAll('.px-pb').forEach((b, i) => {
+        if (a.slots[i] == null) return;
+        const pw = PW(a.id, a.slots[i]), ult = pw.k === 'summon';
+        const f = document.createElement('article');
+        f.classList.toggle('maximo', ult);
+        f.innerHTML = '<div><canvas width="20" height="20"></canvas><b></b></div><div><h3><span></span><small></small></h3><p></p></div>';
+        f.querySelector('canvas').getContext('2d').drawImage(b.querySelector('canvas'), 0, 0);
+        f.querySelector('b').textContent = b.querySelector('em').textContent;
+        f.querySelector('span').textContent = pw.n;
+        f.querySelector('small').textContent = ult
+          ? KCOST + ' Ki' + (a.ki < KCOST ? ' · faltan ' + Math.ceil(KCOST - a.ki) : '')
+          : '+' + (pw.k === 'buff' ? KI.perf : KI.act) + ' Ki' + (['m', 'r'].includes(pw.k) ? ' / +' + KI.perf + ' con aro' : '');
+        f.querySelector('p').textContent = explicar(a, pw, t, b.dataset.sello, varios);
+        fichas.appendChild(f);
+      });
+      guia.hidden = false;
+      fichas.scrollTop = 0;
+      volver.focus({ preventScroll: true });
+      pad.inert = party.inert = selector.inert = true;
+      SX.sel();
+    };
+
     party.onclick = e => {
       const el = e.target.closest('.px-pc.disponible');
       if (el) navegar?.(0, 0, U[+el.dataset.i]);
@@ -2282,10 +2438,8 @@
         pad.querySelectorAll('.px-pb').forEach((b, i) => {
           delete b.dataset.sello;
           if (!t || !B || !a.slots[i]) return;
-          const pw = PW(a.id, a.slots[i]), cat = B.catOf(pw.fx), s = B.SEAL[t.id];
-          if (!s || !['r', 'm'].includes(pw.k) || !(SAVE.seen[t.id] || []).includes(cat)) return;
-          if (s.w.includes(cat)) b.dataset.sello = 'Débil';
-          else if (!t.named && s.s.includes(cat)) b.dataset.sello = 'Duro';
+          const sello = selloConocido(t, PW(a.id, a.slots[i]));
+          if (sello) b.dataset.sello = sello;
         });
       };
       const pintar = () => {
@@ -2294,9 +2448,13 @@
           const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0);
           b.querySelector('.px-name').textContent = pw.n;
           const cat = B && ['m','r'].includes(pw.k) && B.CATS?.[B.catOf(pw.fx)];
-          b.querySelector('small').textContent = ok
-            ? [cat ? cat[1] : tipo[pw.k], alcance[pw.area]].filter(Boolean).join(' · ')
-            : 'Ki ' + Math.floor(a.ki) + '/' + KCOST;
+          const apoyo = ult && K.rpgCine?.efecto?.(pw.fx).equipo;
+          const area = zona(pw, blancos.length > 1);
+          let texto = [cat ? cat[1] : tipo[pw.k], alcance[area]].filter(Boolean).join(' · ');
+          if (pw.k === 'buff') texto = pw.fx === 'stomp' ? 'Atrae · −40 %' : 'Equipo · −30 %';
+          if (pw.k === 'heal') texto = pw.fx === 'revive' ? 'Revive o cura' : pw.area === 'all' ? 'Cura al equipo' : 'Cura a uno';
+          if (apoyo) texto = apoyo.guard ? 'Inmunidad' : apoyo.rev ? 'Cura y revive' : apoyo.dmg ? 'Cura y golpea' : 'Cura al equipo';
+          b.querySelector('small').textContent = ok ? texto : 'Ki ' + Math.floor(a.ki) + '/' + KCOST;
           b.setAttribute('aria-disabled', String(!ok));
         });
         consultarSello();
@@ -2308,6 +2466,8 @@
       };
       const mover = (lista, actual, delta) => lista[(lista.indexOf(actual) + delta + lista.length) % lista.length];
       if (!auto) {
+        consultar = () => mostrarGuia(a, objetivo, blancos.length > 1, kz);
+        ayuda.hidden = false;
         selector.hidden = false;
         mira.hidden = !blancos.length;
         if (blancos.length) apuntar(blancos.reduce((x, y) => x.hp <= y.hp ? x : y));
@@ -2320,7 +2480,7 @@
           }
         });
         navegar = (dx, dy, elegido) => {
-          if (tipOn || closed || K.rpgPausa?.pausada) return;
+          if (!guia.hidden || tipOn || closed || K.rpgPausa?.pausada) return;
           if (dy || elegido?.side) {
             if (elegido && !blancos.includes(elegido)) { call('Primero la fila delantera', 'miss'); return; }
             if (blancos.length < 2 || elegido === objetivo) return;
@@ -2335,9 +2495,10 @@
           }
         };
       }
+      if (auto) ayuda.hidden = true;
       pintar();
       const done = v => {
-        if (tipOn || pick !== done) return;
+        if (tipOn || !guia.hidden || pick !== done) return;
         if (v === 'combo') { if (!kz) return; }
         else {
           if (a.slots[v] == null) return;
@@ -2346,7 +2507,7 @@
           }
         }
         intercambiar(order);
-        pick = navegar = null;
+        pick = navegar = consultar = null;
         pad.classList.remove('on'); selector.hidden = true;
         party.querySelectorAll('.disponible, .espera').forEach(el => {
           el.classList.remove('disponible', 'espera');

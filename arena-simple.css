@@ -55,7 +55,8 @@ body.as-on #app>.top{position:relative;z-index:3}
 .as-sb{overflow:auto;padding:6px 14px 18px;-webkit-overflow-scrolling:touch}
 .as-sb>*+*{margin-top:10px}
 @keyframes asIn{from{opacity:0;transform:translateY(30px) scale(.6)}to{opacity:1;transform:none}}
-@keyframes asBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.97)}}
+@keyframes asBreath{0%,100%{transform:scale(1)}41%{transform:scale(1.031)}}
+@media(prefers-reduced-motion:reduce){.as-mon img{animation:none}}
 @keyframes asPulse{0%,100%{scale:1}50%{scale:1.04}}
 @keyframes asUp{from{transform:translateY(100%)}to{transform:none}}
 @media (max-width:699px){.as-main{margin-bottom:78px}.as-chip>small{display:none}.as-top h1{min-width:0}.as-go{padding:8px 26px 8px 10px}.as-goi{width:46px;height:46px}}

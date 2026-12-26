@@ -144,3 +144,26 @@
 @keyframes pmSec{0%{opacity:0;transform:translate(-50%,-10px) scale(.8)}10%{opacity:1;transform:translate(-50%,0) scale(1.08)}16%{transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0}}
 .pm-trans .pm-rot{opacity:0!important;transition:opacity .15s}
 .pm-port .pm-rot{bottom:calc(max(26px,env(safe-area-inset-bottom)) + 92px)}
+
+/* Una ventana casi cuadrada deja espacio a cada lado del personaje.
+   En la pantalla exterior se reservan las esquinas para tocar y girar. */
+@media (max-width:960px) and (max-height:960px) {
+  .pm-root .pm-rot button{min-height:44px}
+  .pm-root .pm-exit{width:44px;height:44px}
+  .pm-root .pm-fly{left:calc(max(14px,env(safe-area-inset-left)) + 56px)}
+  .pm-root .pm-hud>.pm-a small{max-width:calc(100vw - 220px - env(safe-area-inset-left) - env(safe-area-inset-right));white-space:normal;line-height:1.2;text-align:right}
+}
+@media (min-width:601px) and (max-width:960px) and (max-height:960px) {
+  .pm-root .pm-hud>.pm-goal{left:max(16px,env(safe-area-inset-left));right:auto;top:max(16px,env(safe-area-inset-top));width:min(248px,37vw)}
+  .pm-root .pm-hud>.pm-zone,.pm-root .pm-hud>.pm-secret{top:calc(max(16px,env(safe-area-inset-top)) + 156px)}
+}
+@media (max-width:380px) {
+  .pm-root .pm-hud>.pm-mini{transform:scale(.62)}
+  .pm-root .pm-hud>.pm-goal{width:calc(100vw - 132px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  .pm-root .pm-hud>.pm-goal small,.pm-root .pm-hud>.pm-goal em{font-size:10px}
+}
+@media (max-height:360px) {
+  .pm-root .pm-hud>.pm-mini{transform:scale(.58)}
+  .pm-root .pm-rot{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
+  .pm-root .pm-hud>.pm-a{bottom:max(14px,env(safe-area-inset-bottom));width:62px;height:62px}
+}

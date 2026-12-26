@@ -224,21 +224,21 @@ A.Scene = class {
       // El peso se apoya en el suelo. Al iniciar una acción cede el movimiento de reposo.
       const lift = m.baseY + (m.dy || 0);
       const idle = 1 / (1 + 8 * Math.abs(m.lean || 0) + 4 * Math.abs(m.sq || 0) + Math.abs(lift));
-      const breath = Math.sin(t * 2.3 + m.ph) * idle;
+      const breath = K.pulsoArena ? K.pulsoArena(m, dt, idle) : Math.sin(t * 2.3 + m.ph) * idle;
       const lean = (m.lean || 0) * .78, compression = (m.sq || 0) * .15;
-      const scale = compression + breath * (.005 + .003 * m.fatigue);
+      const zoom = m.soft ? 1 : 1 + breath * .016;
       const u = m.away;
       m.spr.position.y = lift;
       if (m.glb) {
         const weight = Math.sin(t * .92 + m.ph) * .016 * idle;
         const tilt = lean - .045 * m.fatigue * idle;
-        m.spr.scale.set(m.sx * (1 - scale * .5), m.h * (1 + scale), m.sz * (1 - scale * .5));
+        m.spr.scale.set(m.sx * (1 - compression * .5), m.h * (1 + compression), m.sz * (1 - compression * .5)).multiplyScalar(zoom);
         m.spr.rotation.x = tilt * u.z + weight * u.x;
         m.spr.rotation.z = -tilt * u.x + weight * u.z;
         m.spr.rotation.y = m.face + .045 * Math.sin(t * .92 + m.ph - .4) * idle + (m.spin || 0);
-        if (m.soft && this.syncBody) this.syncBody(m, t);
+        if (m.soft && this.syncBody) this.syncBody(m, t, breath);
       } else {
-        m.spr.scale.set(m.w * (1 - scale * .5), m.h * (1 + scale), 1);
+        m.spr.scale.set(m.w * (1 - compression * .5) * zoom, m.h * (1 + compression) * zoom, 1);
         m.spr.material.rotation = Math.sin(t * .9 + m.ph) * .016 * idle - lean * u.x * .6;
       }
       const altitude = Math.min(1, Math.max(0, lift / m.h));
@@ -369,6 +369,7 @@ A.Scene = class {
       }
       spr.scale.set(h, h, h);
     } else {
+      if (tex && A.figuraLimpia) tex.image = A.figuraLimpia(tex.image);
       const ar = tex ? tex.image.width / tex.image.height : 1; w = h * ar;
       spr = new TH.Sprite(new TH.SpriteMaterial({ map: tex || crest(A.sp(c.sp).t), transparent: true, alphaTest: .05 }));
       spr.center.set(.5, .03); spr.scale.set(w, h, 1); g.add(spr);

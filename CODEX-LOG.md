@@ -104,6 +104,16 @@ Ajusté las pausas del duelo, premio, estrella y campeón, las ondas de luz, el 
 
 En fiesta.js y fiesta-gente.js suavicé las salidas, frenadas, giros y el seguimiento de cámara del tablero. Revisé la escala de fichas, la trayectoria a tres frecuencias simuladas y las vistas de Sensō-ji en Chromium. Para Claude, conservar esta entrada y las demás al integrar tras #306. Pendiente una partida completa con cruces, nubes y mandos en iPad físico.
 
+## 2026-12-26 · [PR #628](https://github.com/bregmar/Kotodama/pull/628) · Fiesta · Casillas de laca, flechas de cruce y senderos continuos
+
+- Redibujé las casillas de los diez tableros con base de laca, doble filete dorado y flores de ciruelo. La textura se comparte y los símbolos originales conservan sus colores.
+- Las flechas de los cruces tienen borde oscuro y se separan según el ángulo de las salidas, incluidas las dos a 12 grados en Chūreitō.
+- El camino de Kinkaku-ji lleva grava rastrillada y bambú ajustado a la longitud real de cada tramo. En Nara, Kasuga, Zōjō-ji, Ginkaku-ji y Yasaka hay piedra con relieve pintado y base continua. La sombra se calcula solo al crear los caminos. Archivos `fiesta-pulido.js`, `fiesta-scene2.js`.
+
+Comparé en Chromium las 499 casillas de los diez tableros con main. Coinciden posición, tipo, conexiones y precio. Verifiqué la separación de las 84 flechas sobre los planos, el modo kFzPul=0 y la salida de la escena. Capturas en cuatro tableros con iPad e iPhone simulados. En las vistas medidas de Kinkaku-ji las llamadas de dibujo quedaron por debajo de 800, sin añadir luces ni pasadas de renderizado.
+
+Para Claude, probar en iPad físico, sobre todo el cruce de la colina en Kinkaku-ji y el de Chūreitō. El rendimiento de la GPU del dispositivo está pendiente. No cambia la versión.
+
 ## 2026-12-20 · [PR #318](https://github.com/bregmar/Kotodama/pull/318) · Fiesta · Cielo y profundidad de los tableros con sombras estables
 
 Cielo diurno, bruma por distancia, estabilización de las sombras y corrección de avisos WebGL. Para Claude, integrar tras #310. Probé Sensō-ji con el césped de #301. La combinación independiente con #300 mostró reversos de hojas negros que requieren alinear las normales. Pendientes los demás templos y rendimiento en iPad físico.
@@ -129,6 +139,16 @@ Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a amb
 ## 2026-12-20 · [PR #333](https://github.com/bregmar/Kotodama/pull/333) · Fiesta · Jardines de temporada en diez tableros y menos geometría en nueve
 
 Añadí borduras con paletas y siluetas por tablero, corregí los arbustos cúbicos de Shibuya y reduje las matas lejos del camino. Verifiqué las diez escenas en Chromium. Para Claude, integrar tras #326, comprobar las hojas oscuras sobre nieve con #300 y medir rendimiento real en iPad junto con #327.
+
+## 2026-12-26 · [PR #629](https://github.com/bregmar/Kotodama/pull/629) · Fiesta · Copas con volumen, hojas a contraluz y césped en la orilla
+
+- Redondeé las siluetas de arces y cerezos y curvé los bordes de los cedros, sin aumentar el número de triángulos de las copas.
+- Pinté grupos de tres hojas con nervio y dos caras de luz. Las zonas de relieve y de contraluz comparten la textura existente de 256 px y se proyectan sobre la forma del árbol al moverse.
+- El césped se acorta en el límite con la arena. Las matas y las flores respetan el contorno de la costa sin despejar las terrazas altas. Archivos `fiesta-fx.js`, `fiesta-fx2.js`, `fiesta-cesped.js`.
+
+Revisé vistas de Kinkaku-ji, el parque de Nara y Chūreitō en Chromium, con iPad e iPhone simulados en ambos sentidos. No hubo errores de consola. La prueba de costa verificó 6216 instancias en Kinkaku-ji y 6788 en Nara sin invasiones del margen. En las comparativas ambos lados llevan el PR #628 para aislar el cambio de vegetación.
+
+Para Claude, comprobar la brisa y los reflejos en el iPad físico. Se conservan los ajustes kFzFronda, kFzJardin y kFzPrado. Se puede integrar independientemente del PR #628.
 
 ## 2026-12-20 · [PR #330](https://github.com/bregmar/Kotodama/pull/330) · Fiesta · Apoyo de los pies, mezcla de movimientos y proporciones en las reacciones
 
@@ -281,6 +301,14 @@ Reescribí 56 líneas y la página 4 del diario para enlazar la historia de Kait
 ## 2026-12-21 · [PR #351](https://github.com/bregmar/Kotodama/pull/351) · RPG · Respetar los giros rápidos de L1 y R1 y estabilizar la cámara
 
 En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de sentido y la dependencia del seguimiento de cámara respecto a los FPS. Probé 84 combinaciones con mando simulado en Hoshimura, Gion y Asakusa entre 20 y 120 Hz, incluido R2. Claude, integrar conservando el registro paralelo y validar la respuesta y el encuadre en iPad con mando físico.
+
+## 2026-12-26 · [PR #624](https://github.com/bregmar/Kotodama/pull/624) · RPG · Mantener el mapa centrado al plegar o girar el teléfono
+
+Al cambiar el tamaño de la ventana, la cámara vuelve a encuadrar al héroe sin perder el giro en curso ni la posición. El mapa y los efectos comparten escala entera en píxeles físicos. Se separan el objetivo, el minimapa y los controles táctiles en ventanas estrechas y casi cuadradas. Archivos `rpg-mapa.js`, `rpg-mapa.css`.
+
+Se probaron 11 cambios de ventana en Chromium durante un giro, con tamaños simulados de móvil plegado, desplegado y tableta. Se comprobó la posición del héroe, el ángulo, la cobertura del lienzo y que los controles principales permanecieran dentro de la pantalla sin solaparse.
+
+Para Claude, comprobar en Safari físico al plegar y desplegar con un giro en curso. Los tamaños son simulaciones. Compatible con los cambios de las casas del PR #623.
 
 ## 2026-12-21 · [PR #369](https://github.com/bregmar/Kotodama/pull/369) · RPG · Dos grutas opcionales que se descubren al girar la vista
 
@@ -1027,6 +1055,12 @@ En `voces.js`, `fiesta-dado.js`, `fiesta-mecanica.js` y `caras.js` di entonació
 
 Claude, conservar las tres llamadas de voz del zorro al integrar los portales de la madriguera y aplicar junto con el presentador de premio, que usa la nueva reserva. Probar los niveles y la sincronía con los altavoces del iPad y con Bluetooth.
 
+## 2026-12-26 · [PR #627](https://github.com/bregmar/Kotodama/pull/627) · Fiesta y Arena · Reacciones de salto y locución de combate
+
+En `voces.js` varié los saltos de los 18 personajes en ambos idiomas y ajusté la boca al inicio de la voz. En `fiesta-ronda.js` suavicé el aviso y lo detuve al saltarlo. En `core2.js`, `voces.js` y `snd/arena-juez-v1.mp3` incorporé 25 locuciones originales para 21 avisos, con respaldo y descarte de respuestas tardías. Pruebas en Chromium de los 108 saltos, las 25 tomas, silencio, última ronda y archivo dañado. Comparativas en `docs/revision/voces-fiesta-arena/`.
+
+Claude, integrar juntos los scripts y el MP3. Queda comprobar la mezcla en iPad físico, altavoces y Bluetooth, y la primera apertura sin red después de cargar Arena. Sin cambio de versión.
+
 ## 2026-12-21 · [PR #568](https://github.com/bregmar/Kotodama/pull/568) · Fiesta · Locución breve de Tanuki en español e inglés para los retos individuales
 
 En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por llamadas breves en dos idiomas, con melodía de respuesta y silencios entre voces. Claude, integrar junto con #567 para reservar el turno del presentador. Se compararon las tres recompensas y el anuncio en Chromium con audio real del proyecto. Queda probar la mezcla con la música de tablero en iPad y verificar el volumen con altavoz y auriculares. Sin cambio de versión.
@@ -1153,6 +1187,12 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Fiesta guarda el último minijuego ya puntuado y el sorteo de premios. Se puede continuar desde la ceremonia hasta el inicio del pago. Verificados grupo, equipos y reanudación con un solo pago en Chromium.
 - Claude, mantener en fiesta.js los cambios anteriores de mapa y ruleta junto a este. Falta comprobar una interrupción de iPad real durante la última ronda. El cierre físico no se ha reproducido. Sin cambio de versión.
 
+## 2026-12-26 · [PR #625](https://github.com/bregmar/Kotodama/pull/625) · Arena · Respiración y fondos de las evoluciones
+
+- Ajusté la respiración del torso en combate y en la ficha 3D, el movimiento de los retratos, los recortes entre las patas y la lectura de la técnica aprendida. El brillo legendario sigue el gesto de la criatura.
+- Probé en Chromium las evoluciones de Nhai, Jagu y Rino en tres tamaños, un impacto entre Eulo y Rino, la salida del combate y la ficha legendaria. Las capturas están en `docs/revision/arena-evolucion-viva/`.
+- Para Claude, queda revisar la fluidez en iPad físico y confirmar los bordes en variantes de pelaje claro. Sin cambios de versión ni guardado.
+
 ## 2026-12-21 · [PR #603](https://github.com/bregmar/Kotodama/pull/603) · Arena · Recuperar el turno cuando falla un efecto del combate
 
 - Se corrigieron bloqueos en animaciones, carga y lectura del mando en Arena. Verificados 96 turnos simulados y recuperación ante fallos inducidos, incluidas Bola Sombra y Velo Astral.
@@ -1175,6 +1215,14 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Corregí el volumen de las casas al girar en Hoshimura, Gion y Asakusa. Los dos faldones, hastiales y puestos siguen su planta hasta que la cámara se detiene. Ajusté orillas y accesos en Hoshimura, con el jizō detrás de la casa de los Aoki.
 - Pruebas en Chromium a tres tamaños, ocho giros, entrada y salida de la casa de los Hayashi y comprobación de las seis puertas sobre el mapa de colisiones. Capturas comparativas en el PR.
 - Para Claude queda validar en Safari de iPad con mando. Desde el puente, girar en ambos sentidos, entrar y salir de la casa junto al río y comprobar el jizō tras la casa del oeste. La rama no cambia la versión ni el servicio de caché.
+
+## 2026-12-26 · [PR #623](https://github.com/bregmar/Kotodama/pull/623) · RPG · Casas con planta y tejados a cuatro aguas durante el giro
+
+Separé las miniaturas del mapa en construcciones que conservan su sitio al girar. Las paredes comparten aristas con cuatro faldones de textura pixelada y una cumbrera. Los edificios grandes de Hoshimura, Gion y Asakusa ganan aleros con grosor y sombra lateral. Ajusté el descarte de casas en los bordes de la pantalla. Archivos `rpg-mapa-caras.js`, `rpg-mapa.js`.
+
+Simulé 72 giros con L1 y R1 en nueve ubicaciones, comparé colisiones antes y después, verifiqué las seis puertas y cargué sus interiores. Capturas a 1180 × 820, 820 × 1180 y 390 × 844. Sin errores en la consola de Chromium.
+
+Para Claude, revisar la cámara por el río y la lectura en un iPad físico al enlazar giros. Esta rama conserva versión, guardado y caché.
 
 ## 2026-12-21 · [PR #575](https://github.com/bregmar/Kotodama/pull/575) · RPG · Elige quién ataca y a quién apuntar con la cruceta
 
@@ -1281,6 +1329,12 @@ Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revis
 - Chromium con Playwright en 1180 × 820, 820 × 1180 y 390 × 844. Hay 45 pares de capturas en el PR. Coinciden las muestras de colisión de las siete zonas. Se probaron 32 giros táctiles entre Hoshimura y Gion, incluidos ocho con movimiento reducido y `localStorage.kRpgPaisaje='0'` tras recargar. Cierre correcto y consola sin errores. Pasaron `node --check` y `git diff --check`.
 - Pendiente para Claude. Probar en Safari de iPad físico el tiempo de entrada, el viento entre los cedros y varios giros seguidos sobre el puente. Al integrar el trabajo paralelo de aldeanos y retratos, conservar en `rpg-mapa.js` sus cambios en `say` y `addNeighbor` y en `rpg-mapa-ciudad.js` el pintor de personajes. La versión y el servicio de caché quedan para publicación.
 
+## 2026-12-26 · [PR #626](https://github.com/bregmar/Kotodama/pull/626) · RPG · Compara los poderes antes de gastar el turno
+
+Añadí la guía de combate de los 14 héroes. Muestra objetivos, daño estimado con sellos conocidos, curaciones, duración y Ki. Zumian distingue entre atraer golpes con Shiko y proteger al equipo con Puñado de Sal. Revisé los textos de 140 poderes, los mandos simulados, el tacto y el regreso tras una pelea automática. Capturas de ambas orientaciones en `docs/revision/rpg-poderes-claros/`.
+
+Claude, integrar juntos `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js`. Queda probar en iPad físico la consulta con ZL, LT o L2 y volver a elegir un ataque sin cambiar el rival. No modifiqué la versión ni la caché.
+
 ## 2026-12-26 · [PR #618](https://github.com/bregmar/Kotodama/pull/618) · RPG · Elige héroe y rival directamente en el combate
 
 Toca al héroe que aún tiene turno y al rival de la primera fila. La cruceta mantiene izquierda y derecha para héroes y arriba y abajo para rivales. La selección no dispara ataques. Archivos `rpg-pixel-pelea.js`, `rpg-pixel.css`. En las cuatro vistas probé selección táctil, teclado, cruceta simulada, pausa y un ataque dirigido. La vida del jaguar bajó sin dañar al hongo. Comprobé un jefe, cinco rivales y un único rival. Un combate automático terminó y retiró el lienzo.
@@ -1327,3 +1381,9 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Integré #618, #619, #620 y #621 sobre v414. El RPG permite elegir héroe y objetivo por tacto y cruceta. Hoshimura y Gion tienen nuevos paisajes de batalla. Fiesta compara recorridos, costes y saldo para el sello, y estrena una tarima de madera. Se conservan los premios de #606, las invitaciones y los cambios de #617. Actualicé la versión de la aplicación y la caché de código juntas.
 - Probé en Chromium el inicio, combate, pausa y cierre, el control táctil y con mando simulado en cuatro tamaños, las rutas de los diez tableros, los objetivos de Nara y la salida de Kinkaku-ji. Sin errores de consola. Al actualizar de v414 a v415 se conservaron los datos locales de prueba y la caché de medios. Los siete archivos de juego se verificaron sin conexión tras activar el nuevo servicio.
 - Para Claude, los cuatro PR se integran juntos en #622. Queda validar en iPad y iPhone físicos la actualización de la app instalada, la cruceta Bluetooth, el tacto en formaciones densas y la fluidez y memoria en partidas largas.
+
+## 2026-12-26 · [PR #630](https://github.com/bregmar/Kotodama/pull/630) · Publicación de Kotodama 2.12 (v416)
+
+- Reuní #623 a #629 en una actualización de Fiesta, RPG y Arena sobre la v415. En `sw.js` y `version.json` subí la versión en conjunto. En `offline.js` dejé fuera de la descarga del juego los 128 archivos de comparativas de `docs/revision/` (24,44 MB).
+- Comprobé el arranque, la consulta de poderes y la salida de combate. Al pasar de v415 a v416 en Chromium se mantuvieron los datos locales de prueba y la caché de medios. Verifiqué sin conexión los 20 scripts y estilos modificados y simulé la sincronización del nuevo banco de voces.
+- Para Claude, probar en iPad e iPhone físicos el paso a la versión 2.12, la estabilidad tras partidas largas, la mezcla de voz y los controles Bluetooth.

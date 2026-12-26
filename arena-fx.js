@@ -3,6 +3,103 @@
 (function () {
 const A = window.ARENA, T = () => window.THREE;
 
+// Algunos retratos conservan el plano de estudio entre las patas o una peana
+// clara. Sólo se examina la franja afectada de las familias revisadas. No se
+// cambia el src: de él dependen el modelo 3D, los gestos y la caché sin conexión.
+const peana = /^(?:anka.|alci[45]|alpi5|baghi[0-4]|chispa.|drako[1-4]|duma5|fenni5|gobi[0-3]|hongo.|hoo.|jagu5|kangu.|khepri[0-3]|kiwi.|komo.|koral[0-4]|levi[1-5]|lodo.|loto[0-3]|lundi[0-3]|manti[0-4]|mayu.|mudoni.|nhai.|ori.|pandi.|pari.|reybrote.|rino.|roca.|trolli.|vesu[0-3]|zumbi.)$/;
+// Inicio del hueco en porcentaje de la altura. El umbral es mucho más
+// restrictivo que el de la peana para respetar plumas, espuma y pelaje.
+const hueco = {
+  alci0: 67, alci3: 70, alci4: 71, alci5: 60, alpi5: 65, aurora0: 82, aurora1: 72, aurora2: 67, aurora3: 63,
+  basti2: 70, basti3: 69, baghi1: 77, baghi2: 75, baghi3: 75, baghi4: 75, drako1: 77, duma2: 65, duma3: 70, galo5: 74,
+  gobi1: 54, gobi2: 52, gobi3: 52, jagu2: 57, jagu3: 60, jagu4: 60, jagu5: 59,
+  khepri0: 67, khepri1: 65, khepri2: 58, khepri3: 50,
+  kirin0: 74, kirin1: 70, kirin2: 70, kirin3: 70, kirin4: 69,
+  linci1: 70, linci2: 70, linci3: 70, loto1: 68, loto2: 68, loto3: 68,
+  nhai1: 66, nhai3: 39, nhai4: 38, nhai5: 37, ori5: 78,
+  pegi0: 65, pegi1: 61, pegi2: 63, pegi3: 59, pegi4: 50,
+  rai0: 82, rai1: 71, rai2: 68, rai5: 70, reybrote0: 67,
+  rino0: 71, rino1: 68, rino2: 68, rino3: 68, rino4: 68,
+  seti2: 74, seti3: 66, takhi0: 69, takhi1: 71, takhi2: 67, takhi3: 68,
+  thundi0: 75, thundi2: 74, thundi3: 73, thundi4: 74,
+  twiga0: 69, twiga1: 70, twiga2: 70, twiga3: 70, twiga4: 70,
+  vesu1: 72, vesu2: 72, vesu3: 71, vesu4: 71, zunzu1: 77
+};
+const recorte = (img, mascara) => {
+  const id = /(?:^|\/)arena\/(?:expr\/)?(([a-z]+)\d)(?:_(\w+))?\.webp$/.exec(img.src);
+  if (!id) return null;
+  const base = peana.test(id[1]), inicio = hueco[id[1]] || 100;
+  if (!base && inicio === 100) return null;
+  const cv = document.createElement('canvas'), n = Math.min(mascara ? 320 : 720, img.naturalWidth);
+  cv.width = cv.height = n;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  if (!ctx || !n) return null;
+  // La peana a veces deja un margen transparente por debajo de los pies.
+  const pie = Math.floor(n * (id[3] ? .895 : /^(anka|hoo)$/.test(id[2]) ? .82 : .868));
+  const y = Math.min(pie, Math.floor(n * inicio / 100));
+  ctx.drawImage(img, 0, 0, n, n);
+  const banda = ctx.getImageData(0, y, n, n - y), d = banda.data;
+  const suelo = base ? (pie - y) * n * 4 : d.length;
+  const alfa = new Uint8Array(d.length / 4);
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const min = Math.min(d[i], d[i + 1], d[i + 2]), max = Math.max(d[i], d[i + 1], d[i + 2]);
+    const fondo = inicio < 100 ? (min - 221) / 21 : 0;
+    const claro = i < suelo ? fondo : Math.max(fondo, Math.min((min - 116) / 31, (68 - max + min) / 17));
+    if (claro > 0) alfa[i >> 2] = Math.min(255, 255 * claro);
+  }
+  // Suavizar también los bordes donde se mezclan el blanco y el pelaje.
+  for (let j = 0; j < alfa.length; j++) {
+    let a = alfa[j];
+    if (j > n && j < alfa.length - n && j % n && (j + 1) % n) {
+      a = Math.max(a, .82 * Math.max(alfa[j - n], alfa[j + n], alfa[j - 1], alfa[j + 1]));
+    }
+    d[4 * j + 3] *= 1 - a / 255;
+  }
+  ctx.putImageData(banda, 0, y);
+  return cv;
+};
+A.figuraLimpia = img => recorte(img, false) || img;
+// Una sola máscara alfa por retrato, incluso para el brillo legendario.
+// Caché acotada: ni lienzos persistentes ni lectura de píxeles por fotograma.
+const mascaras = new Map();
+document.addEventListener('load', e => {
+  const img = e.target;
+  if (img.tagName !== 'IMG' || !img.src.includes('/img/arena/') || !img.isConnected || !img.closest('.kp, .ar-team, .as-mon, .ar-pic, .ar-fm')) return;
+  const brillo = img.parentElement.querySelector(':scope > .shine');
+  let mask = mascaras.get(img.src);
+  if (!mask) {
+    const cv = recorte(img, true);
+    if (cv) {
+      const g = cv.getContext('2d');
+      g.globalCompositeOperation = 'source-in';
+      g.fillRect(0, 0, cv.width, cv.height);
+      mask = 'url(' + cv.toDataURL() + ')';
+      if (mascaras.size >= 24) mascaras.delete(mascaras.keys().next().value);
+      mascaras.set(img.src, mask);
+    }
+  }
+  if (!mask && !img.dataset.recorte && !brillo) return;
+  if (mask) img.dataset.recorte = '1';
+  img.style.webkitMaskImage = img.style.maskImage = mask || '';
+  if (mask) {
+    img.style.webkitMaskSize = img.style.maskSize = 'contain';
+    img.style.webkitMaskRepeat = img.style.maskRepeat = 'no-repeat';
+    img.style.webkitMaskPosition = img.style.maskPosition = 'center';
+  }
+  if (brillo) brillo.style.webkitMaskImage = brillo.style.maskImage = mask || 'url(' + img.src + ')';
+}, true);
+
+// Inspiración algo más breve que la espiración. La fase avanza con dt: ni
+// cambiar de postura ni quedarse con poca vida provoca un salto de ritmo.
+const reducir = window.matchMedia('(prefers-reduced-motion: reduce)');
+K.pulsoArena = (m, dt, reposo = 1) => {
+  const fatiga = m.fatigue || 0;
+  m.fase = (m.fase ?? m.ph) + Math.min(.1, dt) * (2.52 - .12 * (m.c?.f || 0) + .45 * fatiga);
+  const a = m.fase;
+  return reducir.matches ? 0 : Math.sin(a + .19 * Math.sin(a)) * reposo * (1 + .26 * fatiga);
+};
+
 // ---------- esqueleto virtual: la figura se dobla desde los pies, respira, la cabeza va con retraso y acompaña los gestos de ataque ----------
 const DEFORM = `
   vec4 kwp = modelMatrix * vec4(transformed, 1.0);
@@ -13,8 +110,17 @@ const DEFORM = `
   koff += uSide * (sin(uT * 1.7 + uPh - 0.9) * 0.03 * uAmp * smoothstep(0.62, 1.0, khh) * uH);
   vec2 krc = kwp.xz - uC.xz;
   float kbm = smoothstep(0.12, 0.5, khh) * (1.0 - smoothstep(0.7, 1.0, khh));
+  #ifdef KOTO_ARENA
+  // Expansión localizada. A partir del cuello la cabeza sube en bloque
+  // con los ojos y las orejas. La planta de los pies no se mueve.
+  float pecho = smoothstep(0.14, 0.39, khh) * (1.0 - smoothstep(0.46, 0.66, khh));
+  koff.xz += krc * (0.025 * uAire * pecho);
+  koff.y += 0.019 * uAire * smoothstep(0.10, 0.60, khh) * uH;
+  #else
+  // Las figuras de Fiesta siguen con sus parámetros de movimiento.
   koff.xz += krc * (sin(uT * 2.3 + uPh) * 0.04 * uAmp * kbm);
   koff.y += sin(uT * 2.3 + uPh - 0.6) * 0.02 * uAmp * smoothstep(0.55, 1.0, khh) * uH;
+  #endif
   koff += uBend * kh2 * uH;
   koff.xz += vec2(sin(khh * 13.0 - uT * 32.0), cos(khh * 11.0 - uT * 29.0)) * uHit * 0.025 * uH * khh;
   // poderes (arena-poderes.js): torsión, ondulación, inflarse y estirar la cabeza hacia delante
@@ -25,30 +131,32 @@ const DEFORM = `
   koff += uFwd * (uRe * smoothstep(0.45, 1.0, khh) * uH * 0.3);
   kwp.xyz += koff;
   transformed = (inverse(modelMatrix) * kwp).xyz;`;
-K.softBody = (root) => {
+K.softBody = (root, arena = false) => {
   const TH = T(); if (!TH || !root) return null;
-  const U = { uT: { value: 0 }, uBase: { value: 0 }, uH: { value: 1 }, uPh: { value: Math.random() * 6.28 }, uAmp: { value: 1 }, uHit: { value: 0 }, uTw: { value: 0 }, uWv: { value: 0 }, uPf: { value: 0 }, uRe: { value: 0 },
+  const U = { uT: { value: 0 }, uBase: { value: 0 }, uH: { value: 1 }, uPh: { value: Math.random() * 6.28 }, uAmp: { value: arena ? .14 : 1 }, uAire: { value: 0 }, uHit: { value: 0 }, uTw: { value: 0 }, uWv: { value: 0 }, uPf: { value: 0 }, uRe: { value: 0 },
     uSide: { value: new TH.Vector3(1, 0, 0) }, uFwd: { value: new TH.Vector3(0, 0, 1) }, uC: { value: new TH.Vector3() }, uBend: { value: new TH.Vector3() } };
   root.traverse(o => { if (!o.isMesh || !o.material) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach(mt => { mt.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'uniform float uT, uBase, uH, uPh, uAmp, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
-      mt.customProgramCacheKey = () => 'kotoSoft2'; mt.needsUpdate = true; }); });
+      if (arena) sh.defines.KOTO_ARENA = 1;
+      sh.vertexShader = 'uniform float uT, uBase, uH, uPh, uAmp, uAire, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
+      mt.customProgramCacheKey = () => arena ? 'kotoSoft3' : 'kotoSoft2'; mt.needsUpdate = true; }); });
   return U;
 };
 
 const SP = A.Scene && A.Scene.prototype;
 if (SP) {
   const _set = SP.setMon;
-  SP.setMon = async function (i, c, opt) { const r = await _set.call(this, i, c, opt); const m = this.mons[i]; if (m && m.glb && !m.soft) { const pv = m.spr.children[0]; m.soft = K.softBody(pv); } return r; };
+  SP.setMon = async function (i, c, opt) { const r = await _set.call(this, i, c, opt); const m = this.mons[i]; if (m && m.glb && !m.soft) { const pv = m.spr.children[0]; m.soft = K.softBody(pv, true); } return r; };
   // Después de la pose y antes del render. El eje del cuerpo viaja con la figura,
   // también al saltar: la altura del suelo no debe retorcer las patas en el aire.
-  SP.syncBody = function (m, t) {
+  SP.syncBody = function (m, t, aire = 0) {
     const U = m.soft, u = m.away;
     U.uT.value = t; U.uH.value = m.h;
     U.uC.value.copy(m.g.position).add(m.spr.position);
     U.uBase.value = U.uC.value.y;
     U.uFwd.value.set(-u.x, 0, -u.z); U.uSide.value.set(u.z, 0, -u.x);
-    U.uAmp.value = .14 + .05 * m.fatigue;
+    U.uAire.value = aire;
+    U.uAmp.value = reducir.matches ? 0 : .14 + .05 * m.fatigue;
     U.uTw.value = (m.tw || 0) * .24; U.uWv.value = (m.wv || 0) * .18;
     U.uPf.value = (m.pf || 0) * .2; U.uRe.value = (m.re || 0) * .21;
     const bend = (m.lean || 0) * .075;

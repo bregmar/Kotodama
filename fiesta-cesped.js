@@ -74,7 +74,7 @@ vec3 cspTint(vec2 p){ float a = cspN(p * .055) * .55 + cspN(p * .17 + 3.7) * .45
   // Las matas más húmedas conservan un verde frío en las hondonadas.
   return t * mix(vec3(.61, .79, 1.08), vec3(1.16, 1.16, .87), b); }
 // cuánto es pasto: verde y mirando hacia arriba
-float cspGreen(vec3 c, float ny){ float g = max(c.g, .02); return smoothstep(.2, .3, (c.g - c.b) / g) * smoothstep(-.14, -.06, (c.g - c.r) / g) * smoothstep(.5, .78, ny); }
+float cspGreen(vec3 c, float ny){ float g = max(c.g, .02); return smoothstep(.2, .3, (c.g - c.b) / g) * smoothstep(-.17, .18, (c.g - c.r) / g) * smoothstep(.5, .78, ny); }
 `;
 const MASKU = `uniform sampler2D uCsM; uniform vec4 uCsB;`;
 const muv = 'clamp((vWpC.xz - uCsB.xy) / uCsB.zw, 0., 1.)';
@@ -217,7 +217,10 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
     sh.uniforms.uCspPaso = M.paso;
     if (M.fibras) sh.uniforms.uFibras = { value: M.fibras };
     sh.fragmentShader = (M.fibras ? 'uniform sampler2D uFibras;\n' : '') + PASO + VAR + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { if (vLay > vZn.w) discard; float gm = cspGreen(diffuseColor.rgb, vNyC); if (gm < .5) discard;
+      { if (vLay > vZn.w) discard; float gm = cspGreen(diffuseColor.rgb, vNyC);
+        // La altura cae con la cobertura de césped. La última capa se
+        // deshace en hebras en vez de dibujar los lados de la rejilla.
+        if (gm < ${M.fibras ? '.18' : '.5'}) discard;
         vec4 mk = texture2D(uCsM, ${muv}); if (mk.r > .35) discard;
         // La base queda anclada. Desplazar las coordenadas de muestreo
         // en sentido contrario al movimiento aparente de las puntas.
@@ -228,7 +231,7 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
           vec2 rumbo = vec2(cos(vZn.z), sin(vZn.z));
           vec2 uv = (raiz + rumbo * (.041*vLay*vLay)) * .32;
           vec3 f = texture2D(uFibras, uv).rgb;
-          float hh = f.r * vZn.y * (1. - 1.4*mk.r) * (1. - .65*dot(paso,paso));
+          float hh = gm * f.r * vZn.y * (1. - 1.4*mk.r) * (1. - .65*dot(paso,paso));
           if (vLay > hh) discard;
           tn *= mix(vec3(.48,.71,1.15), vec3(1.28,1.16,.81), f.g);
           tn *= 1. + vec3(.21,.15,.09) * f.b * vLay;
@@ -355,12 +358,16 @@ const pasillo = (S) => {
     const inv = 1 / (dx * dx + dz * dz || 1);
     tramos.push({ x: a.x, z: a.z, dx, dz, inv });
   }));
-  const X = G.FZ_S2, estanques = X?.W?.[G.FZ_BOARDS?.[S.bi]?.id]?.ponds || [];
+  const X = G.FZ_S2, terreno = X?.W?.[G.FZ_BOARDS?.[S.bi]?.id];
+  const estanques = terreno?.ponds || [];
   return (x, z, y) => {
     if (prado) {
       // El lecho musgoso también pasa el filtro de color verde. Reservar
       // el perímetro del agua sin retirar las islas o terrazas elevadas.
       if (y < S.scn?.def?.wl) return true;
+      // El borde de arena de buildGround llega a 0,6 de la costa. Dejar
+      // margen para el ancho de los pétalos sin despejar las terrazas.
+      if (terreno?.island && y < .06 && X.bD(terreno.island,x,z) < .78) return true;
       for (const p of estanques) if (y < p.lvl + .07 && X.bD(p.b, x, z) > -.7) return true;
     }
     for (const e of tramos) {
