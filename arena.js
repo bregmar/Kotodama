@@ -103,8 +103,13 @@ A.st = (P) => {
   a.team = a.team.filter((u, i, t) => a.coll[u] && t.indexOf(u) === i).slice(0, 5); if (!a.team.length) { const f = Object.keys(a.coll)[0]; if (f) a.team.push(f); }
   return a;
 };
-const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today(), gid: uid }; if (a.team.length < 5) a.team.push(uid); return uid; };
-A.giveBonus = (P, sp) => give(P, sp, 5 + Math.min(20, Object.keys(A.st(P).coll).length));
+const give = (P, sp, lv = 5, premio) => { const a = A.st(P); const uid = premio || 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today(), gid: uid }; if (a.team.length < 5) a.team.push(uid); return uid; };
+// Un premio único usa la misma clave al sincronizar dos dispositivos.
+A.giveBonus = (P, sp, premio) => {
+  const a = A.st(P);
+  if (premio && a.coll[premio]) return premio;
+  return give(P, sp, 5 + Math.min(20, Object.keys(a.coll).length), premio);
+};
 const owns = (P, sp) => Object.values(A.st(P).coll).some(c => c.sp === sp);
 // países (unidades) completados del Camino: 1 criatura por país; después del Camino, 1 cada 3 lecciones infinitas
 A.unitsDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.unitsDone1({ lang: l, node: K.courseOf(P, l).node })));

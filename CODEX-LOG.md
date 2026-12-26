@@ -1,5 +1,10 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #606](https://github.com/bregmar/Kotodama/pull/606) · Premios por juego en Inicio
+
+- Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
+- Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
+
 ## 2026-12-21 · [PR #486](https://github.com/bregmar/Kotodama/pull/486) · Arena · Carga, apoyo y reacción del Golpe Final con siete sellos elementales
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
@@ -1288,3 +1293,7 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - Integré los seis PR #610 a #615 sobre v412. Conservé los historiales y las entradas de cada equipo. Los 16 archivos de juego coinciden con la combinación probada, incluidos los cambios compartidos en héroes, enemigos y mapas. Solo cambié la versión de la app y la caché de código para publicar. Las invitaciones y los otros modos siguen intactos.
 - Verifiqué en Chromium el recorrido desde el índice a 1180 × 820, 820 × 1180 y 390 × 844, guardado, recarga, tacto, combate y vuelta a Hoshimura. Al actualizar de v412 a v413 se conservaron los datos de prueba, la caché multimedia y las 227 referencias del índice. Comprobé el contenido de 26 archivos de juego sin conexión.
 - Para Claude, #610 a #615 quedan incluidos en esta versión. Los premios de #606 siguen aparte. Falta validar en iPad y iPhone físicos la actualización de la PWA, el mando Bluetooth, los giros en Gion y la fluidez en sesiones largas.
+
+## 2026-12-26 · Integración de Claude · Versión 2.10 (v414)
+
+Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
