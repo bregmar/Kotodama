@@ -1613,12 +1613,36 @@
             }
           }
         }
-        if (s.toldo) {
-          g.setTransform(ux, uy, vx, vy, NW[0], NW[1] - wall * z);
-          g.fillStyle = '#462839'; g.fillRect(-1, -1, fw + 2, fd + 2);
-          g.drawImage(s.cv, 4, 12, 102, 19, 0, 0, fw, fd);
-          g.fillStyle = '#ffdfaf55'; g.fillRect(0, 1, fw, 3);
-          g.fillStyle = '#29173833'; g.fillRect(0, fd - 6, fw, 6);
+        if (s.tapa) {
+          // Tapa abombada. Cada capa se apoya sobre la anterior. Las bandas
+          // de latón permanecen alineadas con los herrajes de ambas caras.
+          for(let j=0;j<6;j++){
+            const m=[0,0,1,1,2,4][j];
+            g.setTransform(ux,uy,vx,vy,NW[0],NW[1]-(wall+j)*z);
+            g.drawImage(s.tapa,0,m,fw,fd-2*m,0,m,fw,fd-2*m);
+          }
+        } else if (s.toldo && !s.toldo.width) {
+          g.setTransform(ux,uy,vx,vy,NW[0],NW[1]-wall*z);
+          g.drawImage(s.cv,4,12,102,19,0,0,fw,fd);
+        } else if (s.toldo) {
+          const x=NW[0], y=NW[1]-wall*z, alto=12*z;
+          // Cerrar los dos testeros antes de apoyar la lona inclinada.
+          for(const i of [0, fw]){
+            g.setTransform(vx,vy,0,z,x+ux*i,y+uy*i);
+            g.fillStyle='#582838';
+            g.beginPath(); g.moveTo(0,1); g.lineTo(fd/2,-12); g.lineTo(fd,1); g.closePath(); g.fill();
+            g.fillStyle='#ffc368'; g.fillRect(fd/2-1,-11,2,10);
+          }
+          const X=x+vx*fd/2, Y=y+vy*fd/2-alto;
+          for (const lado of [-1,1]) {
+            const pendiente=vy+lado*alto/(fd/2);
+            if (ux*pendiente-uy*vx<=.001) continue;
+            g.setTransform(ux,uy,vx,pendiente,X,Y);
+            g.drawImage(s.toldo,0,lado<0?0:24,100,24,-2,lado<0?-fd/2-1:0,fw+4,fd/2+1);
+          }
+          g.setTransform(ux,uy,0,z,X,Y);
+          g.fillStyle='#532535'; g.fillRect(-3,-2,fw+6,3);
+          g.fillStyle='#ffc768'; g.fillRect(-3,-2,fw+6,1);
         } else {
           // Los bordes exteriores sobresalen de los muros en las dos direcciones.
           // Cada plano va desde la cumbrera a SU borde. La normal proyectada
@@ -1814,7 +1838,11 @@
           continue;
         }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
-        if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
+        if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) {
+          if (o.sec != null) g.globalAlpha=o.sec;
+          drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o);
+          g.globalAlpha=1; continue;
+        }
         if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }

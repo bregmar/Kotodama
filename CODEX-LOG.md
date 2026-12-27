@@ -42,6 +42,12 @@
 - Pasaron los 20 programas de prueba de Fiesta y 96 secuencias faciales en Chromium. La instalación sobre v430 conservó la partida de la ronda 16 de 25 y la caché multimedia. Sin conexión coincidieron el archivo `caras.js` y los tramos de los dos clips de prueba.
 - Claude, la prioridad es validar en iPad físico la sincronización con voces reales y la reanudación de una partida larga con mando y pantalla táctil. Las pruebas faciales de esta entrega simulan la apertura de la boca durante el habla.
 
+## 2026-12-27 · [PR #736](https://github.com/bregmar/Kotodama/pull/736) · RPG · Santuario y cofre de Biwa, toldos de Hoshimura y Asakusa
+
+- Redibujé en código el santuario, el cofre y los toldos con sus caras superiores y traseras en `rpg-mapa.js` y `rpg-mapa-caras.js`. Se respeta la transparencia al descubrir secretos.
+- Comprobé tres elementos en 72 orientaciones cada uno en V8. Seis comparaciones de los pintores en `docs/revision/rpg-biwa-433/`.
+- Claude, falta la verificación de la partida completa en iPad e iPhone. Revisar el giro frente a los puestos, el cofre y la llegada en barca. No se modifica la versión.
+
 ## 2026-12-27 · [PR #723](https://github.com/bregmar/Kotodama/pull/723) · Fiesta · Saludos de turno y mirada a Tanuki
 
 - En `fiesta.js`, `fiesta-anim.js` y `fiesta-hakuryu.js` los vecinos se miran y se responden con 18 gestos durante el rótulo. El dragón sigue a su compañero con el hocico y los jugadores cercanos miran a Tanuki cuando aparece.
