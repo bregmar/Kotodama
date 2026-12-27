@@ -852,7 +852,9 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
 ` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; });
+    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : '');
+    K.CARA?.iris?.(o);
+    m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {
     let model;
     obj.traverse(o => { if (!model && o.isSkinnedMesh) model = o; });
