@@ -379,8 +379,10 @@ const cabView = (P, players) => {
     const left = Math.min(100, Math.max(0, 50 + t * 50 / CLOSE)) + '%';
     if (needle.style.left !== left) needle.style.left = left;
     humans.forEach(p => {
-      if (p.target != null) pad(p, 'done', p.emer ? 'Seguro' : '+' + scores(p.target) * (double ? 2 : 1) + ' pts');
-      else if (p.held) pad(p, 'early', 'Suelta');
+      if (p.target != null) {
+        const gain = scores(p.target) * (double ? 2 : 1);
+        pad(p, 'done', p.emer ? 'Seguro' : '+' + gain + (gain === 1 ? ' pt' : ' pts'));
+      } else if (p.held) pad(p, 'early', 'Suelta');
       else if (ready) pad(p, 'go', '¡FRENA!');
       else if (p.early > 0) pad(p, 'early', 'Aún no');
       else pad(p, 'wait', t < OPEN - 1.04 ? 'Espera' : 'Prepara');
@@ -400,7 +402,7 @@ const cabView = (P, players) => {
       const card = document.createElement('div'), img = new Image();
       card.style.setProperty('--c', C.COLS[i]);
       if (final && p.pts === top && Math.round(p.err * 100) === closest) card.dataset.win = '';
-      const advice = p.emer ? 'Sin tocar' : scores(p.x) === 5 ? '¡Perfecto!' : p.x < 0 ? 'Pronto' : 'Tarde';
+      const advice = p.emer ? 'Sin tocar' : scores(p.x) === 5 ? '¡Perfecto!' : p.x < 0 ? 'Muy pronto' : 'Tarde';
       const error = Math.round((tie ? p.err : Math.abs(p.x)) * 100);
       card.innerHTML = '<b> +' + p.gain + '</b><span>' + (tie ? error + ' cm' : advice) + '</span>' +
         '<strong>Total ' + p.pts + '</strong>';
