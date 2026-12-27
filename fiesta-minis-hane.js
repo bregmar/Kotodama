@@ -343,6 +343,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
     if (st.dead || st.s !== sc) return order;
     sh.visible = false; trail.forEach(s => s.visible = false);
     P.forEach(p => { p.enJuego = false; p.pad.visible = false; });
+    if (G.FZV?.cierreDuelo) return G.FZV.cierreDuelo('hane',st,P,order,1250,{elevacion:.24});
     if (order.sc[0] === order.sc[1]) {
       await C.banner('¡Empate!<small>Los dos conservan sus fichas</small>', 1250);
       return order;

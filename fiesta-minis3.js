@@ -19,9 +19,10 @@ const relojDuelo = st => {
     leer() { return t + Math.max(0, Math.min(50, performance.now()-cuadro)) * (st.pace || 1) / 1000; }
   };
 };
-const cierre = async (st, P, ms, opciones) => {
+const cierre = async (id, st, P, ms, opciones) => {
   const orden = end(Z(), P);
   if (st.dead) return orden;
+  if (G.FZV?.cierreDuelo) return G.FZV.cierreDuelo(id,st,P,orden,ms,opciones);
   if (orden.sc[0] === orden.sc[1]) {
     await X().banner('¡Empate!<small>Los dos conservan sus fichas</small>', 1250);
     return orden;
@@ -299,7 +300,7 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
       p.sw.rotation.x = -.35 * (1 - k);
       p.sw.position.y = HY + (.12 - HY) * k;
     });
-    try { return await cierre(st, P, 1300, { tags:tg, recoger, elevacion:.27 }); }
+    try { return await cierre('kendo', st, P, 1300, { tags:tg, recoger, elevacion:.27 }); }
     finally { tg.rm(); } } };
 
 // ===================== DUELO 2) Tsunahiki: jalar la cuerda =====================
@@ -378,7 +379,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     const w = pulls === 0 ? await precision(S0,P) : pulls > 0 ? 1 : 0;
     if (w >= 0) { P[w].pts = 1; C.sfx.fan(); }
     const recoger = k => { rope.position.y = rib.position.y = .9 - .76*k*k; };
-    return cierre(st, P, 1600, { recoger, elevacion:.38 }); } };
+    return cierre('cuerda', st, P, 1600, { recoger, elevacion:.38 }); } };
 
 // ===================== DUELO 3) Mochitsuki =====================
 DUEL.mochi = { n: 'Mochitsuki', e: '🍡', d: 'El mazo sube y baja solo. Toca cuando el mazo esté abajo, sobre el mochi, para golpearlo. ¡Pero si la mano del ayudante está dentro, no golpees! 15 segundos.', how: () => '👆 Toca con el mazo abajo',
@@ -493,7 +494,7 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
         }));
       } else await C.banner(aciertos.every(Number.isFinite) ? '¡Al mismo tiempo! · Nadie suma' : W[1] + ' · ' + W[2], 1100); }
     box.remove();
-    try { return await cierre(st, P, 1250, { tags:tg, elevacion:.43 }); }
+    try { return await cierre('karuta', st, P, 1250, { tags:tg, elevacion:.43 }); }
     finally { tg.rm(); } } };
 
 // ===================== DUELO 6) Daruma otoshi =====================
@@ -537,7 +538,7 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
     done = true; off(); box.remove();
     const w = P[0].left === P[1].left ? await precision(S0,P) : P[0].left < P[1].left ? 0 : 1;
     if (w >= 0) P[w].pts = 1;
-    try { return await cierre(st, P, 1200, { tags:tg, elevacion:.32, espacio:w ? -.26 : .26 }); }
+    try { return await cierre('otoshi', st, P, 1200, { tags:tg, elevacion:.32, espacio:w ? -.26 : .26 }); }
     finally { tg.rm(); } } };
 
 // ===================== SOLO: escena para uno =====================

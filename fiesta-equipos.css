@@ -139,3 +139,45 @@
   #fzov .fz-spush:is([data-fase="ya"],[data-fase="peligro"]) small { animation:fqAviso .24s ease-out }
   @keyframes fqAviso { 50% { transform:translateX(-50%) translateY(-5px) scale(1.08) } }
 }
+
+/* Abanico y cinta de laca. Los extremos del pliegue respetan el área útil
+   del teléfono y dejan el centro de la imagen para la jugada. */
+#fzov .fq-sello {
+  --papel: #fff3bd;
+  position:absolute; z-index:9; pointer-events:none; box-sizing:border-box;
+  left:50%; bottom:calc(env(safe-area-inset-bottom) + clamp(16px,5vh,54px));
+  transform:translateX(-50%); isolation:isolate;
+  display:flex; align-items:center; gap:.68em;
+  max-width:calc(100% - 65px); width:max-content; min-width:min(218px,65vw);
+  padding:.48em 1.65em .5em .35em;
+  font:800 clamp(16px,2.1vmin,22px)/1.07 "Baloo 2",system-ui,sans-serif;
+  color:white; background:linear-gradient(180deg,#383355,#211c3a 75%);
+  border:2px solid #ffdb77;border-radius:1em .36em .9em .36em;
+  box-shadow:inset 0 2px 0 #ffffff35,0 3px 0 #8e3f27,0 7px 12px #280e2940;
+  animation:fqEntrega .32s cubic-bezier(.16,.88,.25,1.12) both;
+}
+#fzov .fq-sello::after {
+  content:""; position:absolute; inset:.19em; z-index:-1;
+  background:linear-gradient(107deg,#fff1,transparent 58%),
+    repeating-radial-gradient(circle at 115% 150%, transparent 0 .36em,#ffd88514 .38em .42em);
+  border:1px solid #ffe39475; border-radius:inherit;
+}
+#fzov .fq-sello i {
+  display:block; flex:none; margin:-.5em 0 -.5em -.95em; width:3.85em; height:3.85em;
+  border-radius:50%;border:3px solid #ffe07d;
+  background:linear-gradient(150deg,#ffffff33,#1b0c3277),var(--tono);
+  box-shadow:inset 0 0 0 3px #37103565,0 3px 0 #853224,0 4px 8px #170e3066;
+}
+#fzov .fq-sello svg{height:100%;width:100%;display:block}
+#fzov .fq-sello div{min-width:0}
+#fzov .fq-sello strong,#fzov .fq-sello small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fzov .fq-sello strong{font-size:1.35em;color:var(--papel);text-shadow:0 2px #783128;letter-spacing:-.02em}
+#fzov .fq-sello small{font-size:.92em;line-height:1.2;font-weight:700}
+@keyframes fqEntrega {
+  from{transform:translate(-50%,.95em) scale(.94);opacity:0}
+  to{transform:translate(-50%,0) scale(1);opacity:1}
+}
+@media (max-height:500px){
+  #fzov .fq-sello{bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){#fzov .fq-sello{animation:none}}
