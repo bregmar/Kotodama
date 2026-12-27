@@ -17,7 +17,7 @@ Se comparó el [árbol de 2.18](https://github.com/bregmar/Kotodama/tree/6389b41
 4. Demostraciones. Relacionar cada grabación con la versión del juego y comprobar el permiso de las imágenes y el audio que contiene. Verificar por separado las animaciones CC0.
 5. Audio. Verificar en privado los derechos de cada voz, el plan de generación y los términos sobre el uso en videojuegos. La incorporación de una pista al repositorio no acredita proveedor ni contrato.
 
-Generar una hoja de trabajo local desde la raíz, redirigiendo la salida a una carpeta privada fuera del proyecto. El archivo contiene un grupo por familia, estado y revisión, con las decisiones inicialmente pendientes. No añadir contratos, nombres de cuenta ni facturas a este repositorio público.
+[Descargar la plantilla vacía de 2.18](plantilla.csv) y completar una copia privada. Para regenerar una hoja de trabajo local desde la raíz, redirigiendo la salida a una carpeta privada fuera del proyecto. El archivo contiene un grupo por familia, estado y revisión, con las decisiones inicialmente pendientes. No añadir contratos, nombres de cuenta ni facturas a este repositorio público.
 
 ```sh
 python3 tools/inventario-apple.py --expediente > "$HOME/kotodama-derechos.csv"
