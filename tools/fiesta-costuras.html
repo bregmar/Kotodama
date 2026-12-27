@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Prueba de costuras</title>
+<style>
+  body{font:16px/1.45 system-ui;background:#161b38;color:#f6f5fe;max-width:52em;margin:auto;padding:2rem}
+  h1,output{color:#ffdf98} pre{white-space:pre-wrap;color:#b4f1da}
+</style>
+<h1>Fiesta · Prueba de costuras</h1>
+<p>Se miden las aristas reales de la malla en siete fases de cada animación. El porcentaje indica cuánto se alargó la peor arista respecto a la altura del personaje. Tanuki y Hakuryū tienen pruebas independientes.</p>
+<output id="estado">Cargando los modelos</output>
+<pre id="informe"></pre>
+<script>window.K = {};</script>
+<script src="vendor/three.js"></script>
+<script src="caras.js"></script>
+<script src="fiesta-boards.js"></script>
+<script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script>
+<script src="fiesta-hakuryu.js"></script>
+<script src="fiesta-anim.js"></script>
+<script src="tanuki-host.js"></script>
+<script>
+'use strict';
+const G = K.games, T = THREE, estado = document.querySelector('#estado'), informe = document.querySelector('#informe');
+const nombres = 'abuelo buda fenix geisha grulla inoshishi kappa kitsune kodama komaa komaun monje mono neko raijin ryu samurai shafu tengu yukata zumian'.split(' ');
+const acciones = 'idle walk run wave bow jump cheer dance fall hurt dizzy punch push push2 throw skip squat shiko banzai fist spin triunfoL triunfoR orgullo'.split(' ');
+const exige = (cond, msg) => { if (!cond) throw Error(msg); };
+
+function medirMalla(m, altura) {
+  const { position, skinWeight } = m.geometry.attributes;
+  const indices = m.geometry.index.array;
+  let error = 0;
+  const v = Array.from({ length: position.count }, (_, i) => {
+    const suma = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i);
+    error = Math.max(error, Math.abs(1 - suma));
+    return new T.Vector3().fromBufferAttribute(position, i);
+  });
+  // El espacio local del GLB y el de applyBoneTransform tienen distinta escala.
+  // La primera transformación de reposo da la conversión entre ambos espacios.
+
+  const sk = m.skeleton;
+  const base = m.bindMatrixInverse.clone().multiply(sk.bones[0].matrixWorld).multiply(sk.boneInverses[0]).multiply(m.bindMatrix);
+  const factor = new T.Vector3().setFromMatrixScale(base).x;
+  const escala = new T.Vector3().setFromMatrixScale(m.matrixWorld).x / altura;
+  const aristas = new Set(), desde = [], hasta = [], largo = [];
+  for (let i = 0; i < indices.length; i++) {
+    const a = indices[i], b = indices[i % 3 === 2 ? i - 2 : i + 1];
+    const clave = Math.min(a, b) * v.length + Math.max(a, b);
+    if (a === b || aristas.has(clave)) continue;
+    aristas.add(clave);
+    desde.push(a); hasta.push(b); largo.push(factor * v[a].distanceTo(v[b]));
+  }
+  const medir = () => {
+    for (let i = 0; i < v.length; i++) m.applyBoneTransform(i, v[i].fromBufferAttribute(position, i));
+    let pico = 0;
+    for (let i = 0; i < largo.length; i++) {
+      pico = Math.max(pico, v[desde[i]].distanceTo(v[hasta[i]]) - largo[i]);
+    }
+    return pico * escala * 100;
+  };
+  return { medir, error };
+}
+
+function pesos(modelo) {
+  const partes = [];
+  modelo.traverse(m => {
+    if (!m.isSkinnedMesh) return;
+    const g = m.geometry;
+    partes.push(g.attributes.skinWeight.array, g.attributes.skinIndex.array, g.index.array);
+  });
+  return partes;
+}
+
+async function revisar(id) {
+  const modelo = await G._fzPjMon(id, 1.4);
+  const mallas = [];
+  modelo.updateMatrixWorld(true);
+  modelo.traverse(m => { if (m.isSkinnedMesh) mallas.push(medirMalla(m, 1.4)); });
+  exige(mallas.length > 0, id + ' sin malla');
+  let pico = 0, gesto = '', poses = 0;
+  for (const n of acciones) {
+    if (!modelo.userData.has(n)) continue;
+    for (const t of [0, .16, .32, .48, .64, .8, .96]) {
+      exige(modelo.userData.pose(n, t), id + ' sin ' + n);
+      modelo.updateMatrixWorld(true);
+      const max = Math.max(...mallas.map(m => m.medir()));
+      exige(Number.isFinite(max), id + ' con puntos inválidos en ' + n);
+      if (max > pico) { pico = max; gesto = n; }
+      poses++;
+    }
+  }
+  exige(poses > 0, id + ' sin animaciones');
+  informe.textContent += id + ' · ' + poses + ' poses · ' + pico.toFixed(2) + ' % en ' + gesto + '\n';
+  return { id, pico, poses, base: id === 'kappa' ? pesos(modelo).map(a => a.slice()) : null, error: Math.max(...mallas.map(m => m.error)) };
+}
+
+async function especiales() {
+  const tanuki = await G.FZ_TANUKI3D(1.4), rig = tanuki.userData.rig;
+  exige(rig, 'Falta el controlador de Tanuki');
+  const espera = () => new Promise(r => requestAnimationFrame(r));
+  for (const gesto of ['wave', 'bow', 'point', 'present', 'dance', 'cheer', 'jump']) {
+    if (gesto === 'point' || gesto === 'wave') rig[gesto](1, 1);
+    else rig.act(gesto, 1);
+    for (let i = 0; i < 12; i++) {
+      await espera(); rig.tick(); tanuki.updateMatrixWorld(true);
+      for (const canal of Object.values(rig.ch)) exige(Number.isFinite(canal.x), 'Tanuki · ' + gesto);
+      tanuki.traverse(o => exige(o.matrixWorld.elements.every(Number.isFinite), 'Matriz de Tanuki'));
+    }
+  }
+  informe.textContent += 'Tanuki · 7 gestos con resortes y matrices finitos\n';
+  const dragon = await G._fzPjMon('hakuryu', 1.4);
+  exige(dragon.userData.flyer, 'Falta el controlador de Hakuryū');
+  const escena = new T.Scene(); escena.add(dragon);
+  let n = 0;
+  for (const gesto of acciones) if (dragon.userData.has(gesto)) {
+    dragon.userData.act(gesto, 1);
+    dragon.userData.snap(.35);
+    dragon.traverse(o => {
+      if (o.isMesh) exige(o.geometry.attributes.position.array.every(Number.isFinite), 'Hakuryū · ' + gesto);
+    });
+    n++;
+  }
+  escena.remove(dragon); dragon.userData.dispose();
+  exige(n >= 18, 'Faltan movimientos de Hakuryū');
+  informe.textContent += 'Hakuryū · ' + n + ' movimientos con vértices finitos\n';
+}
+
+(async () => {
+  const filas = [];
+  for (const id of nombres) {
+    estado.textContent = 'Midiendo ' + id;
+    filas.push(await revisar(id));
+    await new Promise(r => setTimeout(r, 0));
+  }
+  estado.textContent = 'Comprobando los dos controladores especiales';
+  await especiales();
+  const base = filas.find(r => r.id === 'kappa').base;
+  const copia = pesos(await G._fzPjMon('kappa', 1.4));
+  exige(base.length === copia.length && base.every((a, i) =>
+    a.length === copia[i].length && a.every((n, j) => n === copia[i][j])
+  ), 'La copia memorizada de Kappa difiere');
+  informe.textContent += 'Kappa repetido desde caché · mismos pesos e índices\n';
+  // Límites de regresión del conjunto medido. No sustituyen la revisión visual.
+  const limites = { kappa: 6, kodama: 4, inoshishi: 4, raijin: 4, monje: 6, samurai: 6.5 };
+  const fallos = filas.filter(r => r.pico > (limites[r.id] ?? 9) || !(r.error < 1e-5));
+  exige(!fallos.length, 'Revisar costuras en ' + fallos.map(r => r.id).join(', '));
+  estado.textContent = 'Correcto · ' + filas.reduce((n, r) => n + r.poses, 0) + ' poses y dos controladores especiales';
+  estado.dataset.fin = 'ok';
+})().catch(e => { estado.textContent = e.message; estado.dataset.fin = 'error'; });
+</script>
+</html>
