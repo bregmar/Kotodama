@@ -12,6 +12,84 @@
   // coleccionables conservan el encuadre de cuerpo entero.
   const busto = c => BUSTO.includes(c?.pj) ? c.pj : '';
   const kind = (tag) => /EQUIPOS/i.test(tag) ? 'Equipos · ' + (tag.match(/\d CONTRA \d/i) || [''])[0].toLowerCase() : /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
+  // Sincronizar por tiempo del medio. Con pausa, repetición y reproducción
+  // lenta sigue visible la instrucción del fotograma que está en pantalla.
+  const guiar = (o,v,M) => {
+    let tomas = G.FZ_ENSAYO?.(M);
+    if (!tomas) return;
+    const pista = document.createElement('div');
+    pista.className = 'fz-mp-pista';
+    pista.setAttribute('aria-hidden','true');
+    v.after(pista);
+    // El jinete del ejemplo se aleja al adelantar a sus rivales. La marca
+    // sigue su trayectoria en la película, incluso al ampliar o retroceder.
+    const carrera = M === G.FZ_MINI?.caballitos;
+    if (!carrera) pista.classList.add('fz-mp-arriba');
+    const marca = carrera && document.createElement('div');
+    if (marca) {
+      marca.className = 'fz-mp-jinete';
+      marca.innerHTML = '<svg viewBox="0 0 32 26" aria-hidden="true"><path d="M3 3H29L16 23Z" fill="#ffbd2c" stroke="#522344" stroke-linejoin="round" stroke-width="5"/><path d="M3 3H29L16 23Z" fill="#ffbd2c" stroke="#fff9de" stroke-linejoin="round" stroke-width="2.5"/></svg>';
+      v.after(marca);
+    }
+    const recorrido = [[0,22,40],[10,27,39],[24,29.5,39],[55,31.5,39],[118,32.6,39],
+      [128,32.8,34],[139,33,31],[150,33.6,33],[161,35.6,39],[178,38.5,38]];
+    let anterior, frame, flechas;
+    const pintar = t => {
+      let actual = tomas[0];
+      for (const toma of tomas) if (t + .001 >= toma.inicio) actual = toma;
+      if (anterior !== actual) {
+        anterior = actual;
+        pista.dataset.estado = actual.estado;
+        pista.innerHTML = actual.html;
+        flechas = pista.querySelector('.fzm-alterna');
+        o.querySelectorAll('.fzm-steps li').forEach((li,i) =>
+          li.classList.toggle('fz-mp-paso', i + 1 === actual.paso));
+      }
+      if (marca) {
+        const n = Math.min(t*24,178);
+        let i = 1;
+        while (i < recorrido.length-1 && n > recorrido[i][0]) i++;
+        const [a,x,y] = recorrido[i-1], [b,x2,y2] = recorrido[i];
+        const f = (n-a)/(b-a);
+        marca.style.transform = `translate(${x+(x2-x)*f}%,${y+(y2-y)*f}%)`;
+        // Una entrada cada 13 pasos de 60 Hz, a 24 cuadros/s al arrancar.
+        if (flechas) flechas.classList.toggle('derecha', Math.floor((n*2.5-2)/13)%2 === 1);
+      }
+    };
+    const ver = () => pintar(v.currentTime);
+    const parar = () => {
+      if (frame != null) v.cancelVideoFrameCallback?.(frame);
+      frame = null;
+    };
+    const seguir = () => {
+      if (v.paused || frame != null || !v.requestVideoFrameCallback) return;
+      frame = v.requestVideoFrameCallback((_,datos) => {
+        frame = null;
+        pintar(datos.mediaTime);
+        seguir();
+      });
+    };
+    if (!v.requestVideoFrameCallback) v.addEventListener('timeupdate', ver);
+    v.addEventListener('playing', seguir);
+    v.addEventListener('seeked', ver);
+    v.addEventListener('pause', parar);
+    v.addEventListener('playing', ver);
+    return {
+      refrescar() { tomas = G.FZ_ENSAYO(M); if (anterior) ver(); },
+      ocultar() {
+        parar(); anterior = null;
+        o.querySelector('.fz-mp-paso')?.classList.remove('fz-mp-paso');
+      },
+      fin() {
+        parar();
+        v.removeEventListener('playing', seguir);
+        v.removeEventListener('playing', ver);
+        v.removeEventListener('pause', parar);
+        v.removeEventListener('seeked', ver);
+        v.removeEventListener('timeupdate', ver);
+      }
+    };
+  };
   const P = G.FZ_PREVIA = (M, pl, tag, x) => {
     const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = M.clip || (G.FZ_CLIP ? G.FZ_CLIP(M) : ''), test = /PRUEBA/i.test(tag);
     const tp = x.tp, EQ = G.FZ_EQ, tOf = (k) => tp ? (tp.teams[0].includes(k) ? 0 : 1) : -1, ordK = tp ? tp.teams[0].concat(tp.teams[1]) : pl.map((p, k) => k);
@@ -47,6 +125,7 @@
       } else how.innerHTML = instructions();
       how.scrollTop = top;
       o.querySelector('.fz-mp-keys').innerHTML = controls();
+      guia?.refrescar();
     };
     o.innerHTML = `<div class="modal fz-mi fz-mp${bands ? ' fz-mp-bandos' : ''}">
       <small class="fz-mp-tag">${test ? 'Prueba · ' : ''}${kind(tag)}</small>
@@ -97,6 +176,7 @@
     document.body.appendChild(o);
     addEventListener('kotodama-pad', refresh);
     const v = o.querySelector('video'), cl = o.querySelector('.fz-mp-clip');
+    const guia = v && guiar(o,v,M);
     let timer, disposed = false;
     if (v) {
       const retry = cl.querySelector('.fz-mp-retry'), bar = cl.querySelector('.fz-mp-progress');
@@ -132,6 +212,7 @@
           retry.textContent = 'Reintentar';
           cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
         }
+        guia?.ocultar();
         cine(false); clearTimeout(timer); player.hidden = true; retry.hidden = false; cl.classList.add('wait');
       };
       const play = () => {
@@ -185,7 +266,7 @@
       // Al cerrar se libera el decodificador y se evita que una promesa tardía lo reactive.
       new MutationObserver((_, ob) => {
         if (o.isConnected) return;
-        disposed = true; ob.disconnect(); clearTimeout(timer);
+        disposed = true; guia?.fin(); ob.disconnect(); clearTimeout(timer);
         document.removeEventListener('visibilitychange', visibility);
         document.removeEventListener('keydown', escape);
         removeEventListener('kotodama-pad', refresh);

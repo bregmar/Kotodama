@@ -91,6 +91,11 @@
   // en pantalla (gamepad-ayuda G.FZ_GPPOS: izquierda = Y, centro/abajo = B, derecha = A, arriba = X en Switch). Sin botones en la tabla = lugar estándar.
   const STD = ['D', 'R', 'L', 'U'];
   const glyph = (t, M) => { const S = G.FZ_GPSVG, f = G.FZ_GPFAM && G.FZ_GPFAM();
+    if (!f && M && M === G.FZ_SOLO?.yabusame && t === 'A') return glyph('DEDO', M);
+    if (!f && M && M === G.FZ_MINI?.caballitos) {
+      if (t === 'A') return '<svg class="fzm-g" viewBox="0 0 32 32" role="img" aria-label="salto central"><circle cx="16" cy="16" r="15" fill="#007455" stroke="#eaffae" stroke-width="2"/><path d="M8 23Q8 10 23 10M17 6L23 10L18 16" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if (t === 'LR') return '<b class="fzm-t fzm-alterna" aria-label="izquierda y derecha"><i></i><i></i></b>';
+    }
     const j = LET.indexOf(t); if (j >= 0) { if (!S) return `<b class="fzm-t">${t}</b>`; let P = null; try { const L = M && G.FZ_GPPOS ? G.FZ_GPPOS(M) : null; P = L && L.length ? L[j] || null : G.FZ_GPMODEL && (G.FZ_GPMODEL(M) || {}).p4 ? STD[j] : '*'; /* sin botones propios (cuadro amarillo): el principal */ } catch (e) { }
       const positions = { U: 'arriba', D: 'abajo', L: 'izquierda', R: 'derecha', '*': 'tu botón' };
       if (!f) {
@@ -158,6 +163,12 @@
   const instructions = M => {
     const key = keyOf(M), lines = C[key] || auto(M);
     if (padSteps[key] && G.FZ_GPFAM?.() && G.FZ_GPMAP?.[key]?.b?.length) return [lines[0], ...padSteps[key]];
+    if (key === 's:yabusame' && !G.FZ_GPFAM?.()) return [
+      lines[0], 'Con la mira azul, espera. Cuando se vuelva dorada, toca el botón de tu personaje {A}.', lines[2]
+    ];
+    if (key === 'g:caballitos' && !G.FZ_GPFAM?.()) return [
+      lines[0], 'Alterna las dos flechas {LR} al ritmo del galope para acelerar.', 'Al ver «¡Salta!», toca el botón del centro {A}. Si pasas la valla, ganas impulso.'
+    ];
     if (key === 'g:ojos') return [lines[0], lines[1], lines[3]];
     return lines;
   };
@@ -196,8 +207,39 @@
     // Si los símbolos ya llevan su lugar escrito, no duplicar «izquierda izquierda».
     const step = p => fill(G.FZ_GPFAM && G.FZ_GPFAM() ? p : p.replace(/\{[ABXY]\} (?=izquierda|derecha|arriba|abajo|centro)/g, ''), M);
     return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${step(p)}</span></li>`).join('')}</ol>`; };
-  // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
-  G.FZ_CLIP = (M) => { const k = keyOf(M); if (k === 'g:matcha') return 'img/fiesta/clips/g-matcha-v2.mp4'; return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
+  // Rodajes de la versión 427, a 24 fotogramas/s. El cambio de ritmo
+  // está en la película, la simulación de la partida no se modifica.
+  const ejemplos = {
+    'g:caballitos': [
+      [0, 1, 'ritmo', 'Alterna', 'LR'],
+      [88, 2, 'espera', 'Prepárate'],
+      [108, 2, 'accion', '¡Salta!', 'A'],
+      [118, 2, 'vuelo', 'Sobre la valla'],
+      [139, 2, 'premio', '¡Impulso!']
+    ],
+    's:yabusame': [
+      [0, 1, 'ritmo', 'Busca la tabla'],
+      [74, 1, 'espera', 'Espera el oro'],
+      [96, 1, 'accion', '¡Dispara!', 'A'],
+      [110, 2, 'vuelo', 'Flecha en vuelo'],
+      [144, 2, 'premio', '¡Centro! +1,25']
+    ]
+  };
+  G.FZ_CLIP = M => {
+    const k = keyOf(M);
+    if (!k) return '';
+    const v2 = k === 'g:matcha' || ejemplos[k];
+    return 'img/fiesta/clips/' + k.replace(':','-') + (v2 ? '-v2' : '') + '.mp4';
+  };
+  // Se vuelve a montar al cambiar de mando, sin tocar el vídeo ni el foco.
+  G.FZ_ENSAYO = M => {
+    const tomas = ejemplos[keyOf(M)];
+    if (!tomas || M.clip) return null;
+    return tomas.map(([cuadro,paso,estado,texto,tecla]) => ({
+      inicio:cuadro / 24, paso, estado,
+      html: (tecla ? glyph(tecla,M) : '') + '<span>' + texto + '</span>'
+    }));
+  };
 })();
 
 // El mismo juego conserva su clave de controles y renueva solo la grabación.

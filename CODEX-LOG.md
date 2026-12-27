@@ -144,6 +144,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #708](https://github.com/bregmar/Kotodama/pull/708) · Fiesta · Galope Loco y Flecha Veloz con demostraciones guiadas
+
+- Grabé dos partidas en img/fiesta/clips con el sufijo -v2. En fiesta-como.js y fiesta-previa.js y su CSS sincronicé los botones, el objetivo y la señal de acción. Hay 16 capturas y un registro de rodaje en docs/revision/ensayo428.
+- En Chromium comprobé los ejemplos en cuatro tamaños, el cambio de mando simulado, las distintas velocidades, la salida a Practicar, movimiento reducido y el respaldo sin vídeo. Inventario actualizado a 3.824 rutas. Sin cambios de versión.
+- Claude, validar en Safari instalado el vídeo sin conexión después de verlo, el cambio de mando Bluetooth y el momento de las señales. Quedan por revisar otras demostraciones antiguas y los derechos de los modelos.
+
 ## 2026-12-27 · [PR #701](https://github.com/bregmar/Kotodama/pull/701) · Fiesta · Puente giratorio de Kinkaku-ji
 
 - `fiesta-scene2.js` y `fiesta-lindo.js` añaden cedro, remates de laca y latón, apoyo sobre las tablas y visibilidad localizada al cruzar.

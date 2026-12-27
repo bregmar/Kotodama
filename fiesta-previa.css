@@ -359,3 +359,30 @@
   .fz-mp:not(.fz-mp-cine) .fz-mp-keys{font-size:11px;gap:2px}
   .fz-mp:not(.fz-mp-cine) .fz-mp-keys .fzm-g{width:1.8em;height:1.8em}
 }
+
+/* Pistas sincronizadas con el ejemplo. No reciben toques ni tapan al jinete. */
+.fz-mp-clip.wait .fz-mp-pista{display:none}
+.fz-mp-pista{
+  position:absolute;bottom:5%;left:50%;transform:translateX(-50%);z-index:1;pointer-events:none;
+  display:flex;gap:.4em;align-items:center;white-space:nowrap;min-height:1.85em;
+  padding:.15em .82em;border:2px solid #ffe6a0;border-radius:3em;
+  background:linear-gradient(#433565,#201634);color:#fff7dc;box-shadow:0 3px 0 #21132e,0 5px 9px #0005;
+  font:800 clamp(14px,1.8vw,21px)/1.05 'Baloo 2',system-ui
+}
+.fz-mp-cine .fz-mp-pista{font-size:clamp(16px,3vw,30px)}
+.fz-mp-pista[data-estado=espera]{background:#153f68;border-color:#95f5ff}
+.fz-mp-pista[data-estado=accion]{background:linear-gradient(#fff5a2,#ffb52c);color:#412013;border-color:#fff8e2}
+.fz-mp-pista[data-estado=premio]{background:#006145;border-color:#afffb0}
+.fz-mp-pista .fzm-g{width:1.55em;height:1.55em;margin:0}
+.fz-mp-pista .fzm-t:not(.fzm-alterna){font-size:.85em;padding:.2em .5em}
+.fz-mp-pista .fzm-alterna{background:none}
+.fzm-t.fzm-alterna{display:inline-flex;gap:.48em;align-items:center;vertical-align:middle;padding:.32em .4em}
+.fzm-alterna i{width:0;height:0;border:.51em solid transparent;border-right:.66em solid #ffe28b;border-left:0}
+.fzm-alterna i+i{transform:rotate(180deg)}
+.fz-mp-clip.wait .fz-mp-jinete{display:none}
+.fz-mp-jinete{position:absolute;inset:0;pointer-events:none}
+.fz-mp-jinete svg{display:block;width:6%;transform:translate(-50%,-100%);filter:drop-shadow(0 2px 1px #391631aa)}
+.fz-mp-pista .fzm-alterna:not(.derecha) i+i,.fz-mp-pista .fzm-alterna.derecha i:first-child{opacity:.42}
+.fz-mp .fz-mp-paso .fzm-n{background:#00664c;color:white;box-shadow:0 0 0 2px #ffbd29,0 0 0 4px #00664c30}
+
+.fz-mp-pista.fz-mp-arriba{bottom:auto;top:5%}
