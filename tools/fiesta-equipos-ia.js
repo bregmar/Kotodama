@@ -21,7 +21,14 @@ for (const n of ['equipos','eq-ninja','eq-kanabo','eq-taue','eq-daruma']) {
 const src = leer('fiesta');
 new Function('G',src.slice(src.indexOf('const LVL = [['),src.indexOf('G.FZK = { localRect')))(G);
 const E = G.FZ_EQ;
-E.pop = E.cierre = nada;
+E.pop = nada;
+E.cierre = (st,grupo,ms,terminar)=>{
+  const mazo = st.s.getObjectByName('kanabo');
+  if (!mazo) return;
+  for (let i=0;i<=30;i++) terminar(i*ms/30000);
+  const caja = new T.Box3().setFromObject(mazo);
+  assert(Math.abs(caja.min.y)<1e-5 && caja.min.x>1.8);
+};
 E.env = ()=>null;
 E.score = ()=>({set:nada,finish:nada,rm:nada});
 E.stickPads = ()=>({el:{},btns:{},off:nada,cd:nada,aviso:nada});
