@@ -7,6 +7,11 @@
 - Capturas de Kinkaku-ji en WebGL y de las pantallas de confirmación y resultados en docs/revision/fiesta-v436. Al cerrar el ensayo WebGL, Three registró cero texturas y geometrías.
 - Claude, faltan las 25 rondas reales en iPad con ?rendimiento=1, el audio por Bluetooth y la lectura de los puentes al acercar la cámara. El ensayo acelerado omite el dibujo continuo y el sonido.
 
+## 2026-12-27 · [PR #764](https://github.com/bregmar/Kotodama/pull/764) · Fiesta · Corrige la mano de Neko y anima la espera de 21 perfiles
+
+- Se separan los huesos de la mano y de la cola de Neko. Los bípedos alternan 42 gestos de espera, con mirada anticipada, sonrisa y prioridad para voces y eventos.
+- Pendiente para Claude y pruebas en dispositivo. Comprobar el cambio entre espera, tirada y premio con voces en ambos idiomas en un iPad físico.
+
 ## 2026-12-27 · [PR #752](https://github.com/bregmar/Kotodama/pull/752) · Publicación de Kotodama 2.31 (v435) · Fiesta
 
 - Integré los cambios de Fiesta de los PR #740 a #751, incluidos sus registros y comparativas. Actualicé `version.json` y `sw.js` a 435. Se mantienen los medios, las invitaciones, la portada y los guardados.
