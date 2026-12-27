@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<base href="../">
+<title>Fiesta · Prueba de sonido</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;color:#f2f6ff;background:#101931;margin:auto;padding:clamp(16px,4vw,46px);max-width:1024px}
+small{letter-spacing:.2em;color:#ffd38a;font-weight:700}h1{font-size:clamp(25px,5vw,40px);margin:4px 0}
+p{color:#b5cbe6;margin:2px 0 17px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:12px}
+button{color:inherit;text-align:left;font:bold 17px system-ui;border:1px solid #41526e;border-radius:16px;background:#192a47;padding:15px;cursor:pointer}
+span{float:right;font:14px system-ui;color:#f2cf86}canvas{display:block;width:100%;height:56px;margin-top:10px}
+button:focus-visible,button:hover{outline:2px solid #7ce5d3}button:disabled{cursor:default;color:#bdc7d6}
+output{display:block;margin-top:12px;font-size:15px}
+</style>
+<small>KOTODAMA · FIESTA</small>
+<h1>La grada y el tablero</h1>
+<p>Toca una onda para oírla. Cada muestra dura dos segundos y usa la misma escala.</p>
+<main></main><output>Preparando el audio…</output>
+<script>window.K={sfx:{on:true}};</script>
+<script src="fiesta-boards.js"></script>
+<script src="fiesta.js"></script>
+<script src="fiesta-oido.js"></script>
+<script>
+'use strict';
+const G = K.games, sonido = G.FZ_OIDO, salida = document.querySelector('output');
+const muestras = new Map();
+let audio, fuente;
+function escuchar(buffer) {
+  audio ||= new AudioContext();
+  audio.resume();
+  fuente?.stop();
+  fuente = audio.createBufferSource();
+  fuente.buffer = buffer;
+  fuente.connect(audio.destination);
+  fuente.start();
+}
+async function ensayo(tipo, habla = false) {
+  const a = new OfflineAudioContext(2, 48000, 24000);
+  K.ac = () => a;
+  K.VOZ = { hablando: () => habla };
+  const mapa = tipo.startsWith('mapa');
+  const st = { s:{}, upd:[], camAt:{x:0,z:0}, camP:{distanceTo:()=>7} };
+  const bi = mapa ? +tipo.slice(4) : 0;
+  G.FZ_CURM = mapa ? null : {};
+  sonido.paisaje({st, board:st.s, bi});
+  const tick = st.upd[0];
+  if (!tick) throw Error('Sin paisaje para ' + tipo);
+  const puntos = (x,y) => sonido.marcador?.([{sc:x}, {sc:y}]);
+  if (mapa) tick(0);
+  else if (['igualan','adelantan','simultáneo'].includes(tipo)) {
+    puntos(1,0); tick(0);
+    puntos(1,tipo === 'igualan' ? 1 : 2);
+    if (tipo === 'simultáneo') puntos(3,2);
+    tick(.2);
+  } else sonido.evento('premio',tipo);
+  const b = await a.startRendering();
+  sonido.salir();
+  if (st.upd.length) throw Error('Actualización residual');
+  return b;
+}
+function pico(b, inicio, fin) {
+  let max = 0;
+  for (let c=0;c<2;c++) {
+    const v = b.getChannelData(c);
+    for (let i=inicio;i<fin;i++) max = Math.max(max, Math.abs(v[i]));
+  }
+  return max;
+}
+function tarjeta(nombre, b) {
+  const btn = document.createElement('button'), lienzo = document.createElement('canvas');
+  lienzo.width = 720; lienzo.height = 112;
+  const ctx = lienzo.getContext('2d');
+  const max = pico(b, 0, b.length);
+  btn.disabled = !max;
+  btn.innerHTML = '<span>' + (max ? (20*Math.log10(max)).toFixed(1)+' dBFS' : 'Silencio') + '</span>' + nombre;
+  btn.onclick = () => escuchar(b);
+  ctx.fillStyle='#445d7e';ctx.fillRect(0,55,720,2);
+  ctx.fillStyle='#86ead4';
+  for (let x=0;x<180;x++) {
+    const h = Math.min(56, pico(b, Math.floor(b.length*x/180), Math.floor(b.length*(x+1)/180))*800);
+    ctx.fillRect(4*x,56-h,3,2*h);
+  }
+  btn.appendChild(lienzo);
+  document.querySelector('main').appendChild(btn);
+}
+async function probar() {
+  for (const [tipo, nombre] of Object.entries({
+    igualan:'Igualan el marcador', adelantan:'Cambio de líder', empate:'Empate final',
+    revancha:'Revancha', equipo:'Victoria en equipo', racha:'Racha de victorias',
+    mapa1:'Brisa en Chūreitō', mapa3:'Agua en Kinkaku-ji'
+  })) {
+    const b = await ensayo(tipo);
+    muestras.set(tipo,b);
+    tarjeta(nombre,b);
+  }
+  if (sonido.marcador) {
+    const peak = b => pico(b,0,b.length);
+    for (const [k,b] of muestras) if (!(peak(b)>0 && peak(b)<.3)) throw Error('Nivel inesperado en '+k);
+    if (peak(await ensayo('simultáneo'))) throw Error('Adelantamiento momentáneo');
+    const relacion = peak(await ensayo('racha',true))/peak(muestras.get('racha'));
+    if (relacion>.35 || relacion<.15) throw Error('La voz no tiene prioridad');
+    const podios = ['racha','revancha','empate','equipo'].map(k => muestras.get(k).getChannelData(0));
+    podios.forEach((v,i) => {
+      if (podios.slice(0,i).some(w => v.every((x,j)=>x===w[j]))) throw Error('Respuestas idénticas');
+    });
+  }
+  salida.textContent = 'Ocho muestras listas. Sin música ni voces.';
+}
+probar().catch(e => { salida.textContent = e.message; throw e; });
+</script>
+</html>

@@ -448,6 +448,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           stun(p, 2); act(p.mon, 'dizzy', 1.9);
         } else p.result.textContent = hit ? '+' + points : 'Tarde · 0';
       });
+      G.FZ_OIDO?.marcador?.(P);
       if (sound || !humans) {
         C.tone(880, 0, .12, 'sine', .07);
         C.tone(type === 'oro' ? 1760 : 1320, .075, .12, 'sine', .055);
