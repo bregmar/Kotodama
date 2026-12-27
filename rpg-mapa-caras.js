@@ -99,8 +99,48 @@
   };
 
   // ------------------------------------------------------------------ caras perezosas + precalentado
-  const WARM = []; let warmOn = 0;
-  const warm = () => { if (warmOn) return; warmOn = 1; const step = () => { const t0 = performance.now(); while (WARM.length && performance.now() - t0 < 8) { const [c, k] = WARM.shift(); void c[k]; } if (WARM.length) (window.requestIdleCallback || ((f) => setTimeout(f, 40)))(step, { timeout: 400 }); else warmOn = 0; }; setTimeout(step, 600); };
+  const WARM = [];
+  let pendiente = null, leer = 0, generacion = 0;
+  const cancelarPreparacion = () => {
+    generacion++;
+    if (pendiente) pendiente();
+    pendiente = null;
+    WARM.length = leer = 0;
+  };
+  const warm = () => {
+    if (pendiente) return;
+    const turno = generacion;
+    const esperar = ms => {
+      const id = window.setTimeout(step,ms);
+      pendiente = () => window.clearTimeout(id);
+    };
+    const step = limite => {
+      if (turno !== generacion) return;
+      const mapa = M._dbg;
+      // No competir con los giros, el menú de pausa o una pestaña oculta.
+      if (document.hidden || K.rpgPausa?.pausada || mapa?.view?.t < 1) {
+        esperar(120); return;
+      }
+      const inicio = performance.now();
+      // Una cara demasiado costosa puede agotar por sí sola el margen.
+      // Nunca se comienza otra si el navegador necesita recuperar el hilo.
+      for (let n=0; leer<WARM.length && n<6; n++) {
+        if (performance.now()-inicio >= 2) break;
+        if (limite && limite.timeRemaining()<1 && (n || !limite.didTimeout)) break;
+        const [c,k]=WARM[leer];
+        WARM[leer++]=null;
+        void c[k];
+      }
+      if (leer === WARM.length) {
+        pendiente=null;
+        WARM.length=leer=0;
+      } else if (window.requestIdleCallback && window.cancelIdleCallback) {
+        const id=window.requestIdleCallback(step,{timeout:400});
+        pendiente=()=>window.cancelIdleCallback(id);
+      } else esperar(40);
+    };
+    esperar(600);
+  };
   // mk(k) → sprite de la cara k (o null). fd: fondo de la planta; fw: ancho de la planta (si no, spr.w)
   const faces = (spr, fd, mk, fw) => { if (!spr || spr.caras) return spr; const cache = {}, c = {};
     [1, 2, 3].forEach(k => { Object.defineProperty(c, k, { enumerable: true, get() { if (!(k in cache)) { try { cache[k] = mk(k) || null; } catch (e) { console.warn('caras', e); cache[k] = null; } } return cache[k] || undefined; } }); WARM.push([c, k]); });
@@ -551,5 +591,5 @@
   // ------------------------------------------------------------------ enganche con los kits (se arman al entrar a un pueblo)
   const kit0 = M.kit; if (kit0 && !kit0._caras) { const kw = function (E) { const KT = kit0.apply(this, arguments); try { kitCaras(KT); } catch (e) { console.warn('caras kit', e); } return KT; }; kw._caras = 1; M.kit = kw; }
   const k20 = M.kit2; if (k20 && !k20._caras) { const kw = function (E) { const KS = k20.apply(this, arguments); try { kit2Caras(KS, M.kit(E)); } catch (e) { console.warn('caras kit2', e); } return KS; }; kw._caras = 1; M.kit2 = kw; }
-  M.caras = { faces, tira, frontón, pared, flipS, toriiLado, wrap, empty };
+  M.caras = { cancelarPreparacion, faces, tira, frontón, pared, flipS, toriiLado, wrap, empty };
 })();
