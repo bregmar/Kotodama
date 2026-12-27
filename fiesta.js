@@ -1259,7 +1259,7 @@ const walkStart = t => {
   return .5 * u * u * u * (1 - .5 * u);
 };
 const walkStop = t => 1 - walkStart(1 - t);
-const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
+const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
   const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj && !r.out), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
   if (!last && others.length) others.forEach(r => { const ro = r.obj; faceTo(ro, a.x, a.z, 250); act(ro, Math.random() < .5 ? 'wave' : 'cheer', 1.4); const r0 = ro.position.clone(); S.st.tween(700, (k) => { ro.position.copy(r0).addScaledVector(side, -.45 * Math.sin(k * Math.PI)); }); });
   // camino suave: curva por las casillas (antes, ahora, la que sigue), paso tranquilo y cámara lateral fija que lo sigue
@@ -1271,7 +1271,8 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
   const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
   // La tangente recoge también el rodeo. Sin impulso lateral al entrar o salir.
   const path = (k, v) => {
-    cr(pv, a, b, c3, k, v);
+    if (salida) salida(a, b, k, v);
+    else cr(pv, a, b, c3, k, v);
     if (swerve) v.addScaledVector(side, swerve * Math.sin(k * Math.PI) ** 2);
   };
   // La curva no se recorre a velocidad constante si se usa el tiempo
@@ -1330,7 +1331,7 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
       if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
       await sleep(900); } }
   if (last) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
-const hopTo = async (i, to, last) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
+const hopTo = async (i, to, last, salida) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last, salida); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
   const start = o.rotation.y, turn = angTo(start, Math.atan2(b.x - a.x, b.z - a.z)) - start;
   const cam = walkCam();
   sfx.hop();
@@ -1339,7 +1340,8 @@ const hopTo = async (i, to, last) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[
   await S.st.tween(520, k => {
     const u = Math.min(1, k * 2);
     o.rotation.y = start + turn * (.3 + .7 * u * u * (3 - 2 * u));
-    o.position.lerpVectors(a, b, k);
+    if (salida) salida(a, b, k, o.position);
+    else o.position.lerpVectors(a, b, k);
     o.position.y += .68 * Math.sin(k * Math.PI);
     S.bridge?.place(a, to, k, o.position, 0);
     o.userData.lean = -.06 * (1 - k) - .06 * Math.sin(k * Math.PI);
@@ -2182,7 +2184,7 @@ const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a
   const s0 = dice.map(d => d.scale.x); dice.forEach(d => d.material.forEach(m => { m.transparent = true; }));
   await S.st.tween(650, (k) => dice.forEach((d, j) => { d.scale.setScalar(s0[j] * (1 - .6 * k)); d.position.y += .012; d.material.forEach(m => { m.opacity = 1 - k; }); }));
   if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 }); S.st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
-const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 0; if (!L || !p.obj) return; sfx.coin && sfx.coin(1); S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 1.2), [COLS[i], '#fff', '#ffd45a'], 22, { spd: 3.5, size: .5 }); S._w0 = 1; S._wPrev = null; await hopTo(i, S.startAt, !more); S._wPrev = null; };
+const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 0; if (!L || !p.obj) return; sfx.coin && sfx.coin(1); S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 1.2), [COLS[i], '#fff', '#ffd45a'], 22, { spd: 3.5, size: .5 }); S._w0 = 1; S._wPrev = null; await hopTo(i, S.startAt, !more, L.salida); S._wPrev = null; };
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
   if (p.out) await enterBoard(i, n > 0); // primer dado: de la plataforma a la casilla de salida

@@ -391,6 +391,10 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 
 Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
 
+## 2026-12-27 · [PR #655](https://github.com/bregmar/Kotodama/pull/655) · Fiesta · Salida al lago de Chureito
+
+En fiesta-salida.js, fiesta-scene.js y fiesta.js alineé los puestos, la pasarela y la salida. Comprobé en Chromium los cuatro puestos, cruce del torii y conteo del primer paso, con control en otro mapa. Claude, queda probar en iPad físico y publicar junto a la próxima versión de Fiesta.
+
 ## 2026-12-26 · [PR #651](https://github.com/bregmar/Kotodama/pull/651) · Fiesta · Roca y musgo en Chureito y Katsuō-ji, con las escaleras despejadas
 
 - `fiesta-scene.js` añade roca con vetas y musgo a los dos tableros montañosos. Recorta el terreno visual bajo los peldaños y asienta los darumas en los pretiles. Los que cuelgan del arce se ocultan junto con sus ramas.
