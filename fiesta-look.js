@@ -146,6 +146,7 @@ void main() {
     (texture2D(tC, vUv + uD * 3.231) + texture2D(tC, vUv - uD * 3.231)) * .070;
 }`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
+uniform vec2 uPixel;
 uniform float uBloom, uSat, uVig, uDof, uNight, uCerca;
 uniform vec3 uFoc, uOrigen;
 uniform vec4 uBruma, uClaro;
@@ -157,6 +158,20 @@ varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
   vec3 c = texture2D(tC, vUv).rgb;
+  // El lienzo Retina ya contiene varias muestras por píxel CSS. En esa
+  // ruta suavizar solo los bordes de contraste, antes de añadir la luz.
+  // Los pesos dependen de la luminancia local, no del tamaño de la pantalla.
+  if (uPixel.x > 0.) {
+    float luma = dot(c, vec3(.2126,.7152,.0722));
+    vec2 grad = vec2(dFdx(luma), dFdy(luma));
+    float contraste = max(abs(grad.x), abs(grad.y));
+    float borde = smoothstep(.16, .64, contraste / (.12 + luma));
+    if (borde > 0.) {
+      vec2 paso = .52 * uPixel * grad / max(.001, contraste);
+      vec3 vecinos = .5 * (texture2D(tC, vUv + paso).rgb + texture2D(tC, vUv - paso).rgb);
+      c = mix(c, vecinos, .63 * borde);
+    }
+  }
   if (uDof > 0.) {
     float d = texture2D(tD, vUv).x;
     float z = uFoc.y * uFoc.z / (uFoc.z - d * (uFoc.z - uFoc.y));
@@ -479,8 +494,16 @@ const contactos = st => {
 // ---------- posproceso ----------
 const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMaterial) return null;
   const sz = new TH.Vector2(); r.getDrawingBufferSize(sz);
-  const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, { type: TH.HalfFloatType, samples: ms || 0, depthBuffer: !!ms });
-  const P = { main: mk(sz.x, sz.y, 4), a: mk(1, 1), b: mk(1, 1), fa: mk(1, 1), fb: mk(1, 1), w: 0, h: 0 };
+  // Un destino HDR 4x de 3,2 Mpx puede necesitar otros 153,6 MB solo
+  // para sus muestras de color y profundidad. Conservar la resolución nativa
+  // y el mapa de profundidad, y prescindir de esa copia en pantallas densas.
+  const ahorro = localStorage.kFzAhorro !== '0';
+  const muestras = () => ahorro && sz.x * sz.y >= 1200000 &&
+    (r.getPixelRatio?.() || 1) >= 1.35 ? 0 : 4;
+  const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, {
+    type: TH.HalfFloatType, samples: ms || 0, depthBuffer: ms != null
+  });
+  const P = { main: mk(sz.x, sz.y, muestras()), a: mk(1, 1), b: mk(1, 1), fa: mk(1, 1), fb: mk(1, 1), w: 0, h: 0 };
   if (TH.DepthTexture && L.dof !== false && localStorage.kFzDof !== '0') { try { P.main.depthTexture = new TH.DepthTexture(sz.x, sz.y); P.dofOK = 1; } catch (e) { P.dofOK = 0; } }
   const quad = new TH.Mesh(new TH.PlaneGeometry(2, 2)); quad.frustumCulled = false; const sc = new TH.Scene(); sc.add(quad);
   const sh = (fs, u, tm) => new TH.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: !!tm });
@@ -495,6 +518,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
   P.comp.uniforms.uCerca = { value: 0 };
+  P.comp.uniforms.uPixel = { value: new TH.Vector2() };
   P.fondo = sh(FONDO, { tC: { value: null }, tD: { value: null }, uRango: { value: new TH.Vector2() }, uD: { value: new TH.Vector2() } });
   P.vertical = sh(VERTICAL, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
@@ -507,12 +531,24 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   P.escala = 1;
   P.size = () => {
     r.getDrawingBufferSize(sz);
+    // Elegir sobre el búfer físico. Bajar la escala temporalmente no debe
+    // reactivar MSAA precisamente en el tramo más exigente de la partida.
+    const ms = muestras();
     // El lienzo, el HUD y el pase final mantienen la resolución de pantalla.
     if (P.escala < 1 && sz.x * sz.y >= 1e6) {
       sz.x = Math.round(sz.x * P.escala);
       sz.y = Math.round(sz.y * P.escala);
     }
-    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh);
+    const mismo = sz.x === P.w && sz.y === P.h;
+    if (mismo && ms === P.main.samples) return;
+    // setSize descarta los búferes de la resolución anterior. Un cambio
+    // solo de densidad (por ejemplo al conectar una pantalla) también lo exige.
+    if (mismo) P.main.dispose();
+    else P.main.setSize(sz.x, sz.y);
+    P.main.samples = ms;
+    P.w = sz.x; P.h = sz.y;
+    P.comp.uniforms.uPixel.value.set(ms ? 0 : 1/P.w, ms ? 0 : 1/P.h);
+    const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh);
     // Un tercio por eje para el fondo. Reducirlo solo con la escala adaptativa.
     const fw = Math.max(1, Math.round(sz.x / 3)), fh = Math.max(1, Math.round(sz.y / 3));
     P.fa.setSize(fw, fh); P.fb.setSize(fw, fh);
