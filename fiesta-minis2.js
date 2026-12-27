@@ -128,7 +128,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
       }
       if (jardin) mon.userData.tagY = 1.62;
       const lg = new TH.BufferGeometry().setFromPoints([tip, fl.position.clone()]), line = new TH.Line(lg, new TH.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); sc.add(line);
-      P.push({ mon, fl, rod, tip, line, pts: 0, times: [], tangled: false, hit: null, cpu: G.FZ_CPU(S0.pl[i]) }); }
+      P.push({ mon, fl, rod, tip, line, base, rumbo: Math.atan2(dir.x, dir.z), inclinacion: Math.asin(dir.y), pts: 0, times: [], tangled: false, hit: null, cpu: G.FZ_CPU(S0.pl[i]) }); }
     G.FZ_FIT(st, new TH.Vector3(0, .45, -3.65), 10.5, 7.5, jardin && st.portrait ? 4.85 : 6.8, -3.8); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'ready', bite = 0, ripple = 0;
     // Una ola breve avisa del amago. Antes el bucle anulaba el movimiento en el siguiente cuadro.
@@ -195,8 +195,21 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
       } else await C.banner('Nadie atrapó al koi…', 800);
       await sleep(900); }
     state = 'end'; off(); P.forEach((p, i) => tg.set(i, p.pts + ' koi' + (p.times.length ? ' · ' + Math.round(medianMs(p.times)) + ' ms' : ''))); tg.place(); const order = F.rankBy(n, i => P[i].pts * 10 - Math.round(medianMs(P[i].times)) / 1000);
-    if (order.sc[0] > 0) F.celebrar(st, P, order, 'cheer', 1.65);
-    await sleep(1300); tg.rm(); return order;
+    // Depositar las cañas en la orilla antes de acercarse a las caras.
+    // El sedal sigue unido a la punta y el bambú mantiene su longitud.
+    const recoger = k => {
+      for (const { base, rumbo, inclinacion, rod, tip, line } of P) {
+        const angulo = inclinacion * (1 - k), largo = 2.6 * Math.cos(angulo);
+        const y = base.y - k * (base.y - .19);
+        tip.set(base.x + largo * Math.sin(rumbo), y + 2.6 * Math.sin(angulo), base.z + largo * Math.cos(rumbo));
+        rod.position.set(base.x, y, base.z).lerp(tip, .5);
+        rod.lookAt(tip); rod.rotateX(Math.PI / 2);
+        const hilo = line.geometry.attributes.position;
+        hilo.setXYZ(0, tip.x, tip.y, tip.z); hilo.needsUpdate = true;
+      }
+    };
+    await F.remate(st, P, order, 1300, { tags: tg, recoger, festejo: order.sc[0] > 0 });
+    tg.rm(); return order;
   } };
 
 // ===================== 6) Tambores taiko (ritmo) =====================
@@ -301,8 +314,8 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
         if (p.cpu) p.notes.forEach(q => { if (q.plan == null) q.plan = Math.random() < G.FZ_P(p.cpu, .92) ? q.tn + rnd(-p.skill, p.skill) : -1; if (q.plan > 0 && t >= q.plan) { q.plan = -1; if (!q.done) tap(i); } }); });
       tg.place(); jg.place(); return t > 21; });
     off(); ck.rm(); jg.rm(); P.forEach((p, i) => tg.set(i, `<b>${p.sc}</b> pts · ${p.cnt[0]} perfectos`)); tg.place(); const order = F.rankBy(n, i => P[i].sc);
-    if (order.sc[0] > 0) F.celebrar(st, P, order, 'cheer', 1.65);
-    await sleep(1600); tg.rm(); return order;
+    await F.remate(st, P, order, 1600, { tags: tg, festejo: order.sc[0] > 0 });
+    tg.rm(); return order;
   } };
 
 // ===================== 7) Carrera de caballitos (alternar) =====================
@@ -840,8 +853,8 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
       });
       tg.place(); return t >= D; });
     off(); ck.rm(); drops.forEach(d => { sc.remove(d.o); sc.remove(d.sh); }); const order = F.rankBy(n, i => P[i].sc);
-    if (order.sc[0] > 0) F.celebrar(st, P, order, 'cheer', 1.65);
-    await sleep(1200); tg.rm(); return order;
+    await F.remate(st, P, order, 1200, { tags: tg, festejo: order.sc[0] > 0 });
+    tg.rm(); return order;
   } };
 
 // 9) El sumo ahora vive en fiesta-minis-sumo.js («¡Hakkeyoi! Gran Sumo», dohyō completo)
@@ -920,11 +933,11 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
     const rim = mesh(new TH.TorusGeometry(1.12, .05, 8, 40), Mt(0xffd45a, { metalness: .4 })); rim.rotation.x = Math.PI / 2; rim.position.set(0, .3, -3.4); sc.add(rim);
     let tan = G.FZ_TANUKI3D ? await G.FZ_TANUKI3D(1.7).catch(() => null) : null; if (!tan) tan = G.FZ_TANUKI(); if (tan.userData.props) tan.userData.props.forEach(o => o.visible = false);
     const troot = new TH.Group(); troot.position.set(0, .3, -3.4); troot.add(tan); sc.add(troot);
-    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2); mon.rotation.y = Math.PI; sc.add(mon);
+    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, PREM && G.FZ_FX2 ? .265 : .075, 2); mon.rotation.y = Math.PI; sc.add(mon);
       if (PREM && G.FZ_FX2) memDais(sc, x, 2, col(i)); else { const ring = mesh(new TH.CylinderGeometry(.75, .75, .05, 28), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .75 })); ring.position.set(x, .05, 2); sc.add(ring); }
       const mini = LAN.map((L, s) => { if (PREM) { const l = chochin(L, .16, st.glow); l.position.set(x + L.x * .24, 2.55 + L.y * .24, 2); l.userData.glow.scale.setScalar(.9); l.remove(l.userData.lt); sc.add(l); l.material = l.userData.mat; return l; } const l = mesh(new TH.SphereGeometry(.17, 14, 10), Mt(L.col, { emissive: L.col, emissiveIntensity: .1 })); l.scale.y = 1.25; l.position.set(x + L.x * .24, 2.55 + L.y * .24, 2); sc.add(l); return l; });
       if (PREM && G.FZ_FX2) memYoke(sc, x, 2);
-      mon.userData.tagY = PREM ? 3.62 : 3.3; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
+      mon.userData.tagY = (PREM ? 3.62 : 3.3) - mon.position.y; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
     G.FZ_FIT(st, new TH.Vector3(0, 3.3, -1), 9 + n * .5, 2.6, (n - 1) / 2 * W + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
     let bob = 0, mirada = 0; const tanUpd = (t, dt) => { troot.rotation.y += (mirada - troot.rotation.y) * (1 - Math.exp(-dt * 17)); bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35; };
     st.upd && st.upd.push && st.upd.push(tanUpd);
@@ -966,7 +979,7 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
       const alive = P.filter(p => p.alive).length; if (alive <= 1 && n > 1) break; if (!alive) break; }
     off(); if (st.upd && st.upd.indexOf) { const k = st.upd.indexOf(tanUpd); if (k >= 0) st.upd.splice(k, 1); }
     P.forEach((p, i) => tg.set(i, p.alive ? p.best + ' aciertos' : p.partial + ' de ' + p.outAt)); tg.place(); const order = F.rankBy(n, i => (P[i].alive ? 100 : 0) + P[i].best + (P[i].partial || 0) / 16);
-    if (order.sc[0] > 0) F.celebrar(st, P, order, 'cheer', 1.65);
-    await sleep(1300); tg.rm(); return order;
+    await F.remate(st, P, order, 1300, { tags: tg, festejo: order.sc[0] > 0 });
+    tg.rm(); return order;
   } };
 })();
