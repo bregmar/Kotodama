@@ -77,8 +77,15 @@ const faceTex = (th, n, W = 320) => Z().canvasTex(W, W, (g) => {
   g.font = `900 ${Math.round(W * .085)}px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = W * .02; g.strokeStyle = 'rgba(0,0,0,.45)'; g.strokeText(KAN[n], cx, W * .815); g.fillStyle = th.kan; g.fillText(KAN[n], cx, W * .815); });
 // dado del tablero: mismo tamaño y orden de caras que el de fiesta.js (+x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
 D.make = (th) => { const TH = T(), C = Z(); th = th || D.theme();
-  const lit = th.lit || (D.night() ? .5 : 0); // luz propia: la cara se ilumina con su misma textura
-  const die = new TH.Mesh(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => { const map = faceTex(th, n); return new TH.MeshStandardMaterial(lit ? { map, roughness: th.rough, metalness: th.metal, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: lit } : { map, roughness: th.rough, metalness: th.metal, emissive: 0x000000 }); })); die.castShadow = true;
+  // El metal de la cara frontal queda en sombra durante casi todo el plano.
+  // Reutilizar su color como emisión mantiene legibles tanto la tinta como el oro.
+  const lit = th.lit || (D.night() ? .5 : .13 + .38 * th.metal);
+  const die = new TH.Mesh(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => {
+    const map = faceTex(th, n);
+    return new TH.MeshStandardMaterial({ map, roughness: th.rough, metalness: th.metal,
+      emissive: 0xffffff, emissiveMap: map, emissiveIntensity: lit });
+  }));
+  die.castShadow = true;
   die.userData.lit = lit;
   if (th.caps) { const geo = tx.capG || (tx.capG = new TH.SphereGeometry(.12, 12, 8)), ck = 'capM' + th.caps + (lit ? 'L' : ''), mat = tx[ck] || (tx[ck] = new TH.MeshStandardMaterial({ color: th.caps, roughness: .25, metalness: lit ? .3 : .55, emissive: th.caps, emissiveIntensity: lit ? .3 : .12 }));
     for (let k = 0; k < 8; k++) { const m = new TH.Mesh(geo, mat); m.position.set(k & 1 ? .54 : -.54, k & 2 ? .54 : -.54, k & 4 ? .54 : -.54); m.scale.set(1, 1, 1); die.add(m); } }
@@ -125,31 +132,59 @@ const SND = {
 D.sound = (th, k = 0) => { const p = Math.pow(2, k * 2 / 12); tone(120, 0, .2, 'sine', .22, 55); noise(0, .07, .22, 1600); (SND[th.snd] || SND.lacquer)(p); };
 
 // ---------- golpe: congelado de un instante, destello del dado, zoom de la cámara, rebote físico, partículas ----------
-D.kick = (die, amp = 1, tilt = 1) => { die.userData.kick = { t0: performance.now(), amp, tilt, ax: rnd(-.35, .35) }; };
-// desplazamiento del rebote (lo usa rollDice0 cada cuadro): sube por el golpe, baja y se asienta como resorte, girando un poco hacia la cámara
-D.kickOff = (die) => { const K0 = die.userData.kick; if (!K0) return null; const k = (performance.now() - K0.t0) / 1000; if (k > 1.6) { die.userData.kick = null; return null; }
-  const e = Math.exp(-k * 4.2), TH = T(), [r] = camAxes(); const y = K0.amp * .62 * e * Math.sin(k * 10.5), ang = K0.tilt * .75 * Math.exp(-k * 4.8) * Math.sin(k * 12.5);
-  return { y, q: new TH.Quaternion().setFromAxisAngle(r.add(new TH.Vector3(0, 0, K0.ax)).normalize(), -ang) }; };
+// Tres trazos de oro y rombos de papel alrededor del dado que admite el golpe.
+// Mismo sprite que el halo y una sola textura para todos los turnos.
+D.corona = () => ctex('corona', 256, 256, g => {
+  g.translate(128, 128);
+  const luz = g.createRadialGradient(0, 0, 38, 0, 0, 128);
+  luz.addColorStop(0, '#ffba36cc'); luz.addColorStop(.61, '#ffd66380'); luz.addColorStop(1, '#ffc34200');
+  g.fillStyle = luz; g.fillRect(-128, -128, 256, 256);
+  const oro = g.createLinearGradient(0, -108, 0, 108);
+  oro.addColorStop(0, '#fffbd6'); oro.addColorStop(.52, '#ffca44'); oro.addColorStop(1, '#fffce7');
+  g.lineJoin = 'round'; g.strokeStyle = '#88452b88'; g.lineWidth = 1.5;
+  for (let j = 0; j < 3; j++) {
+    g.rotate(Math.PI * 2 / 3);
+    g.fillStyle = oro; g.beginPath(); g.arc(0, 0, 101, .12, 1.89);
+    g.arc(0, 0, 94, 1.89, .12, true); g.closePath(); g.stroke(); g.fill();
+    g.beginPath(); g.arc(0, 0, 108, .27, 1.34);
+    g.lineWidth = 2; g.strokeStyle = '#fffde3'; g.stroke();
+    g.strokeStyle = '#88452b88'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(80, 0); g.quadraticCurveTo(96, -2, 99, -13);
+    g.quadraticCurveTo(102, -2, 118, 0); g.quadraticCurveTo(102, 2, 99, 13);
+    g.quadraticCurveTo(96, 2, 80, 0); g.stroke(); g.fill();
+    g.beginPath(); g.arc(99, 0, 3.5, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  }
+});
+D.kick = (die, amp = 1, tilt = 1) => {
+  const TH = T();
+  die.userData.kick = { t0: performance.now(), amp, tilt, ax: rnd(-.35, .35),
+    eje: new TH.Vector3(), q: new TH.Quaternion(), y: 0 };
+};
+// Reutilizar el eje, la rotación y la respuesta mientras dure el rebote.
+D.kickOff = die => {
+  const b = die.userData.kick;
+  if (!b) return null;
+  const k = (performance.now() - b.t0) / 1000;
+  if (k > 1.6) { die.userData.kick = null; return null; }
+  b.eje.set(1, 0, 0).applyQuaternion(S().st.cam.quaternion);
+  b.eje.z += b.ax;
+  b.y = b.amp * .62 * Math.exp(-k * 4.2) * Math.sin(k * 10.5);
+  b.q.setFromAxisAngle(b.eje.normalize(), -b.tilt * .75 * Math.exp(-k * 4.8) * Math.sin(k * 12.5));
+  return b;
+};
 D.impact = (die, o, k = 0, nd = 1, dice = []) => { if (!on()) return; const TH = T(), st = S().st, th = die.userData.th || D.theme(), at = die.position.clone(), pow = 1 + k * .3;
   D.sound(th, k);
   // un instante congelado (hitstop): las partículas y el mundo se detienen ~85 ms y siguen
   const p0 = st.pace || 1; st.pace = .03; setTimeout(() => { if (st.pace === .03) st.pace = p0; }, 85);
-  // el dado brilla blanco y se apaga
-  const lit = die.userData.lit || 0, peak = lit ? lit + .9 : .9; // si el dado tiene luz propia, el destello vuelve a esa luz (no a negro)
-  die.material.forEach(m => { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = peak; }); st.tween(320, (q) => die.material.forEach(m => { m.emissiveIntensity = lit + (peak - lit) * (1 - q); }), (q) => q).then(() => die.material.forEach(m => { if (lit) { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = lit; } else m.emissive && m.emissive.set('#000000'); }));
-  // Acento de ida y vuelta. Si giran el dispositivo, conservar el nuevo FOV.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const cam = st.cam, f0 = cam.fov, aspecto = cam.aspect;
-    st.tween(320, q => {
-      if (cam.aspect !== aspecto) return;
-      const fase = q < .25 ? q * 4 : (1 - q) / .75;
-      cam.fov = f0 - 1.35 * pow * fase * fase * (3 - 2 * fase);
-      cam.updateProjectionMatrix();
-    }, q => q);
-    const J = G.FZ_JUICE || {};
-    J.shake && J.shake(.065 * pow, 170);
-    J.flash && J.flash(90, th.glow);
-  }
+  // El acento se queda en la tinta del dado. No sacudir la cámara ni cambiar
+  // el campo de visión al pulsar, especialmente con varios dados o en vertical.
+  const lit = die.userData.lit;
+  const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  st.tween(320, q => {
+    const brillo = lit + (reducido ? .19 : .72) * (1 - q);
+    for (const m of die.material) m.emissiveIntensity = brillo;
+  }, t => t);
+  if (reducido) return;
   enso(at, th.glow, 3 * pow); enso(at, '#ffffff', 2.2 * pow, 380); streaks(at, 10 + k * 3, '#ffffff'); D.burst(th, at, Math.round(14 * pow), pow);
   st.burst(at, ['#ffffff', th.glow, th.fxC[0]], 14, { spd: 6, size: .4, life: 420 });
   D.kick(die, 1 + k * .15, 1); dice.forEach(d2 => { if (d2 !== die && d2.parent) setTimeout(() => { D.kick(d2, .28, .35); tone(700 + rnd(0, 200), 0, .05, 'triangle', .04); }, 60); }); };
