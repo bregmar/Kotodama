@@ -3618,7 +3618,8 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
     const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
     seguir(0, 0, 0);
     let t = 0, end = false, activo = false;
-    const off = pads(S0.pl, 'tap', tap); await countdown(); activo = true; const order = [];
+    const off = pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
+    await countdown(); activo = true; const order = [];
     const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < 1.15) mostrarFoto(dt); return; }
       const grabar = repetir && !order.length && dt > 0;
       t += dt;
@@ -3628,10 +3629,16 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         ramps.forEach(rz => { if (z0 < rz - 1 && p.z >= rz - 1 && p.y <= 0) { if (p.v > 13) { p.vy = 5 + p.v * .18; sfx.jump(); p.mon.userData.hitK = .6; } else { p.v *= .45; sfx.bump(); } } });
         muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) { p.vy = 0; sfx.land(); st.burst(new TH.Vector3(p.g.position.x, .2, -p.z), '#fff', 8, { spd: 3, size: .4, life: 400, g: 3 }); } }
+        const rampa = ramps.some(rz => rz - 1 > p.z && rz - 1 - p.z < 18);
+        if (p.done != null) pulso(i, '¡Meta!', 'acierto', 1);
+        else if (p.y > 0) pulso(i, '¡Salto!', 'acierto', 1);
+        else pulso(i, rampa ? (p.v > 13 ? '¡Listo!' : '¡Rampa!') : '¡Acelera!', p.v > 13 ? 'acierto' : rampa ? 'aviso' : 'toca', p.v / 13);
         p.huella.position.z = -p.z;
         const suelo = 1 - Math.min(.32, p.y * .09);
         p.huella.scale.set(3*suelo,1,4.2*suelo);
-        p.g.position.set(p.g.position.x, p.y, -p.z); p.g.rotation.x = p.vy * .03; p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
+        p.g.position.set(p.g.position.x, p.y, -p.z); const inclinacion = p.vy * .03 * (p.vy < 0 ? Math.min(1, p.y / 1.35) : 1);
+        p.g.rotation.x += (inclinacion - p.g.rotation.x) * (1 - Math.exp(-dt * (p.y ? 17 : 30)));
+        p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
         if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
       if (grabar && P.some(p => p.z >= L - 14)) {
         cinta.push({ t, z: P.map(p => p.z) });

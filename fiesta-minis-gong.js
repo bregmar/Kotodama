@@ -235,7 +235,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
     // (premium) el tronco y sus cuerdas ya cuelgan en su lugar durante la cuenta regresiva (antes salían hasta empezar)
     P.forEach(p => { const c = logAt(p, -p.A * Math.cos(p.th)); p.log.position.copy(c); linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));
       const hand = p.mon.position.clone().add(new TH.Vector3(.22, .78, .05)); linkTo(p.pull, hand, c.clone().add(new TH.Vector3(-HL, 0, 0))); p.ptas.position.copy(hand).add(new TH.Vector3(-.04, -.04, 0)); p.ring.visible = false; });
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
+    const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); tick(t, dt);
       P.forEach((p, i) => { p.cool -= dt; const m0 = ((p.th % TAU) + TAU) % TAU; p.th += dt * p.om; const m1 = ((p.th % TAU) + TAU) % TAU;
         if (m0 < Math.PI && m1 >= Math.PI) { if (!p.pushed && p.pw < 4) { p.idle++; if (p.idle >= 2) { p.idle = 0; p.pw = Math.max(0, p.pw - 1); lit(p); } } p.pushed = false; } // pasó adelante: nuevo ciclo
@@ -251,7 +251,10 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
         // anillo: se cierra en la mitad de ciclo antes del punto de atrás
         const m = ((p.th % TAU) + TAU) % TAU, rem = TAU - m, back = logAt(p, -AMP(Math.min(4, p.pw))); p.tgt.position.copy(back); p.ring.position.copy(back); p.now.position.copy(back).add(new TH.Vector3(0, .85, .2));
         const showR = !p.armed && !p.pushed && rem < Math.PI; const u = showR ? rem / Math.PI : 0; p.ring.visible = showR; p.ring.scale.setScalar(1.27 + Math.max(0, rem - p.win) / (Math.PI - p.win) * 2); p.ring.material.opacity = showR ? Math.min(1, (1 - u) * 2.2) : 0;
-        p.tgt.visible = !p.armed; p.tgt.scale.setScalar(.95); const inW = !p.armed && !p.pushed && phaseTo(p) < p.win; p.tgt.material.opacity = inW ? 1 : .6;
+        p.tgt.visible = !p.armed; p.tgt.scale.setScalar(.95); const inW = !p.armed && !p.pushed && p.cool <= 0 && phaseTo(p) < p.win; p.tgt.material.opacity = inW ? 1 : .6;
+        if (p.armed || p.pushed) pulso(i, p.pw + '/4', 'acierto', p.pw / 4);
+        else if (p.cool > 0) pulso(i, 'Pausa', 'aviso', 1 - p.cool / .4);
+        else pulso(i, inW ? '¡Tira!' : 'Espera', inW ? 'toca' : 'espera', 1 - phaseTo(p) / Math.PI);
         if (inW) {
           const perfect = phaseTo(p) < p.win * .38;
           p.ring.visible = true; p.ring.material.opacity = 1;

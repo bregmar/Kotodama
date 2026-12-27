@@ -55,7 +55,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     if (!acumula || cls === 'big') return;
     const texto = el.textContent.trim();
     const total = texto.match(/^[^0-9+−-]*(\d{1,5})(?:\s*(?:pts?|puntos?))?$/i);
-    const principal = duelo === 'mochi' && el.querySelector('b');
+    const principal = (duelo === 'mochi' || tipo === 'taiko') && el.querySelector('b');
     const valor = principal ? Number(principal.textContent) : total ? Number(total[1]) : NaN;
     if (!Number.isFinite(valor)) {
       el.classList.remove('fz-total');
@@ -259,9 +259,15 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     let activo = false;
     // El último fotograma solo cuenta hasta el límite. La tolerancia evita perder un toque por redondeo.
-    const off = C.pads(S0.pl, 'tap', i => activo && tap(i));
+    const off = C.pads(S0.pl, 'tap', i => activo && tap(i)), pulso = G.FZ_COMPAS(S0.pl);
     await C.countdown(); activo = true; const D = 10, ck = clock(D); // ritmo: antes 8
-    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
+    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } }
+        // Cada diez bombeos se cierra un ciclo. No se revela el tamaño de los demás.
+        const ciclo = p.taps ? (p.taps - 1) % 10 + 1 : 0;
+        pulso(i, p.taps ? 'Toca · ' + p.taps : '¡Infla!', ciclo === 10 ? 'acierto' : 'toca', ciclo / 10);
+        p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
+        p.cloth.rotation.z = (.5 - i % 2) * .24 * (1.1 - p.rod.position.y);
+        p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
     // La talla se limita para que el daruma quepa en cámara. La puntuación no.
@@ -393,12 +399,19 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     const off = pads2(S0.pl, (i, s) => activo && hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */
     await C.countdown(); activo = true; const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { p.t = t; p.busy -= dt; if (p.stun > 0) { p.stun -= dt; p.mon.rotation.y += dt * 14; } else p.mon.rotation.y += ((p.side ? -.5 : .5) - p.mon.rotation.y) * Math.min(1, dt * 10);
+      P.forEach((p, i) => { p.t = t; p.busy -= dt;
+        p.stun = Math.max(0, p.stun - dt);
+        const giro = (p.side ? -.5 : .5) + .7 * Math.sin(p.stun * 3 * Math.PI) * p.stun;
+        p.mon.rotation.y += (giro - p.mon.rotation.y) * (1 - Math.exp(-dt * 14));
+        p.mon.rotation.z = .14 * Math.sin(p.stun * 4 * Math.PI) * p.stun;
         if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc + 1e-9 >= 1) { p.acc -= 1; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
-        const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
+        const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.max(0, Math.min(1, (.13 - p.busy) / .13)) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
-        if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; d.position.set(sd ? 1.5 : -1.5, k * H + .26, .05); d.rotation.y = sd ? -.35 : .35; }); }
-        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); const marca = marcaRama(p);
+        if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; const siguiente = k === p.lv + 1 ? .5 + .5 * Math.sin(t * 6) : 0;
+          d.position.set(sd ? 1.5 : -1.5, k * H + .26 + .14 * siguiente, .05); d.rotation.y = sd ? -.35 : .35; }); }
+        // Acompañar el salto de rama sin trasladar la cámara de golpe.
+        p.desfase = (p.desfase || 0) + ((p.side ? .6 : -.6) - (p.desfase || 0)) * (1 - Math.exp(-dt * 9));
+        p.cam.position.set(p.g.position.x + p.desfase, p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); const marca = marcaRama(p);
         if (marca !== p.ultimaMarca) { tg.set(i, marca); p.ultimaMarca = marca; } });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
     off(); ck.rm();
@@ -756,7 +769,10 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
         #fzov .fz-e-t .fz-pad2.fz-buda img {position:absolute;left:-30px;top:44px;z-index:2}
       }`;
     eyeBox.appendChild(estilo);
-    document.querySelectorAll('#fzov .fz-pads .fz-pad2').forEach(el => {
+    const teclas = [...document.querySelectorAll('#fzov .fz-pads .fz-pad2')];
+    const botones = S0.pl.map(p => p.kind === 'human' ? teclas.shift() : null);
+    botones.forEach(el => {
+      if (!el) return;
       el.classList.add('fz-buda');
       el.querySelectorAll('button').forEach((btn, i) => btn.style.setProperty('--bc', i ? '#078170' : '#bf380e'));
     });
@@ -829,7 +845,14 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       encuadre(dt);
       P.forEach((p, i) => {
         const peligro = state === 'warn' && p.v > .5;
-        ids.set(i, p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida : 'J' + (i + 1) + (peligro ? ' !' : ''));
+        const indicacion = p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida :
+          peligro ? '¡Frena!' : state !== 'closed' ? 'Quieto' : 'J' + (i + 1);
+        if (p.indicacion === indicacion) return;
+        p.indicacion = indicacion; ids.set(i, indicacion);
+        if (botones[i]) botones[i].querySelectorAll('button').forEach((btn, j) => {
+          const activo = p.done == null && p.stone <= 0 && (j ? state === 'closed' : peligro);
+          btn.style.outline = activo ? '4px solid #ffed8d' : '';
+        });
       });
       ids.place();
       return t >= D || llegaron === n;
@@ -878,5 +901,37 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
     await sleep(800);
     return rankBy(n, i => P[i].done != null ? -P[i].done : -D - 1 - Math.max(0, P[i].z + GOAL));
   } };
+// Compás de acción para los controles de un toque. Los intervalos son del
+// juego, sin temporizadores paralelos. Cada control desaparece con sus pads.
+G.FZ_COMPAS = jugadores => {
+  const pads = [...document.querySelectorAll('#fzov .fz-pads .fz-pad.tap')];
+  const tonos = { espera: '#a4e7ff', toca: '#ffdb58', acierto: '#72ffd4', aviso: '#ffac92' };
+  let k = 0;
+  const controles = jugadores.map(p => {
+    if (p.kind !== 'human') return;
+    const el = pads[k++], titulo = el && el.querySelector(':scope > b');
+    if (!titulo || titulo.childElementCount) return;
+    const foto = el.querySelector(':scope > img:not(.fz-gl)');
+    if (foto && p.c.pj && G.FZK.pjCut) {
+      const original = foto.src;
+      foto.onerror = () => { foto.onerror = null; foto.src = original; };
+      foto.src = G.FZK.pjCut(p.c.pj);
+      foto.style.objectFit = 'contain';
+    }
+    el.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true" viewBox="0 0 100 100" style="position:absolute;inset:2%;width:96%;height:96%;pointer-events:none" fill="none">
+      <circle cx="50" cy="50" r="43" stroke="#180f35" opacity=".65" stroke-width="8"/>
+      <circle cx="50" cy="50" r="43" stroke="var(--compas)" stroke-width="5" stroke-linecap="round" transform="rotate(-90 50 50)" pathLength="100" stroke-dasharray="0 101"/></svg>`);
+    titulo.style.cssText += ';background:#211c41;color:white;border:2px solid var(--compas,#fff);padding:3px 9px;letter-spacing:0;z-index:1';
+    return { el, titulo, arco: el.firstElementChild.lastElementChild };
+  });
+  return (i, texto, tono, avance) => {
+    const c = controles[i];
+    if (!c) return;
+    const paso = Math.round(Math.max(0, Math.min(1, avance)) * 40);
+    if (c.paso !== paso) { c.paso = paso; c.arco.setAttribute('stroke-dasharray', (paso * 2.5) + ' 101'); }
+    if (c.tono !== tono) { c.tono = tono; c.el.style.setProperty('--compas', tonos[tono]); }
+    if (c.texto !== texto) { c.texto = texto; c.titulo.textContent = texto; }
+  };
+};
 G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();

@@ -199,10 +199,16 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         let powered = false;
         P.forEach((p,i) => {
           const seconds = p.alive && p.pw ? Math.ceil(p.pwT) : 0;
-          if (seconds) { powered = true; p.g.userData.tagY = 2.12 * p.sc + .18; }
-          if (seconds === p.seconds && p.lastPower === p.pw) return;
+          // Avisar antes de llegar a la cornisa, según la velocidad hacia fuera.
+          const { x, z } = p.g.position, radio = Math.hypot(x,z);
+          const salida = (x * p.v.x + z * p.v.z) / Math.max(.01, radio);
+          const riesgo = p.alive && !p.cpu && radio + .24 * Math.max(0, salida) > R + .25 * p.sc - (p.riesgo ? 1.45 : 1.1);
+          if (seconds || riesgo) { powered = true; p.g.userData.tagY = 2.12 * p.sc + .18; }
+          if (seconds === p.seconds && p.lastPower === p.pw && riesgo === p.riesgo) return;
+          p.riesgo = riesgo;
           p.seconds = seconds; p.lastPower = p.pw;
-          powerTags.set(i, seconds ? '<b style="color:' + (seconds <= 2 ? '#a92d21' : '#332158') + '">' + POW[p.pw].t + ' · ' + seconds + ' s</b>' : '');
+          powerTags.set(i, riesgo ? '<b style="background:#82223b;color:#fff;border-radius:1em;padding:0 .4em">¡Al centro!' +
+            (seconds ? ' · ' + seconds + ' s' : '') + '</b>' : seconds ? '<b style="color:' + (seconds <= 2 ? '#a92d21' : '#332158') + '">' + POW[p.pw].t + ' · ' + seconds + ' s</b>' : '');
         });
         if (powered) powerTags.place();
         const alive = P.map((p, i) => i).filter(i => P[i].alive); if (G._bolaDbg && Math.floor(t) !== Math.floor(t - dt)) console.log('BOLA t=' + t.toFixed(1) + ' R=' + R + ' ' + P.map(p => p.alive ? Math.hypot(p.g.position.x, p.g.position.z).toFixed(1) + (p.pw || '') : 'x').join(' '));

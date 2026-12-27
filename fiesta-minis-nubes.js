@@ -169,12 +169,13 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
     const tg = F.tags(st, P.map(p => p.g), 'sm');
     const mark = (p, i) => {
       const wait = Math.ceil(p.stun * 10);
-      if (p.markWait === wait && p.markPts === p.pts) return;
+      if (p.markWait === wait && p.markPts === p.pts && p.alarma === p.riesgo) return;
+      p.alarma = p.riesgo;
       p.markWait = wait; p.markPts = p.pts;
       const icon = wait
         ? '<path d="M5 9V7a5 5 0 0 1 10 0v2" fill="none" stroke="#542a86" stroke-width="3"/><rect x="2" y="8" width="16" height="11" rx="3" fill="#542a86"/><circle cx="10" cy="13" r="2" fill="white"/>'
         : '<path d="M9 1H17L12 8H18L5 19L8 11H3Z" fill="#ffca30" stroke="#81441a" stroke-width="1.3"/>';
-      const bar = wait ? '<i style="display:block;height:4px;background:#d9cdeb;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;background:#622db5;width:'+wait*10+'%"></i></i>' : '';
+      const bar = p.alarma && !wait ? '<strong style="display:block;background:#74263b;color:white;border-radius:1em;padding:0 .36em;font-size:.82em">¡Sal!</strong>' : wait ? '<i style="display:block;height:4px;background:#d9cdeb;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;background:#622db5;width:'+wait*10+'%"></i></i>' : '';
       tg.set(i, '<span style="display:flex;align-items:center;gap:4px;min-width:2em"><svg width="17" height="17" viewBox="0 0 20 20" aria-label="'+(wait ? 'Bloqueo temporal' : 'Rayos')+'">'+icon+'</svg>'+p.pts+'</span>'+bar);
     };
     let playing = false;
@@ -217,8 +218,11 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         p.prevX = p.x;
         p.x += (p.lane - 1 - p.x) * slide;
         p.g.position.x = p.cx + p.x;
-        p.cl.rotation.z = (p.lane - 1 - p.x) * -.4;
-        p.mon.rotation.z = Math.sin(t * 24) * .12 * p.stun;
+        // Inclinar la nube con el cambio de carril, sin latigazo si se
+        // pulsa dos veces seguidas. El personaje compensa con el cuerpo.
+        const balance = Math.max(-.32, Math.min(.32, (1 + p.x - p.lane) * .52));
+        p.cl.rotation.z += (balance - p.cl.rotation.z) * (1 - Math.exp(-dt * 14));
+        p.mon.rotation.z = Math.sin(t * 24) * .12 * p.stun - .4 * p.cl.rotation.z;
       });
       objs.forEach(ob => {
         const p = P[ob.i], pos = ob.o.position, z0 = pos.z;
@@ -243,7 +247,12 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         if (want !== p.lane) move(p, Math.sign(want - p.lane));
       });
       // No reconstruir etiquetas ni forzar la medición de texto en cada cuadro.
-      P.forEach(mark);
+      P.forEach((p,i) => {
+        // La nube oscura de tu carril está a menos de medio segundo.
+        p.riesgo = !p.cpu && objs.some(o => o.on && o.i === i && o.bad &&
+          o.lane === p.lane && o.o.position.z < 1.5 && (1.5 - o.o.position.z) < (8 + t * .25) * .48);
+        mark(p,i);
+      });
       if (t >= labelTime) { tg.place(); labelTime = t + 1/30; }
       return t >= 25;
     });

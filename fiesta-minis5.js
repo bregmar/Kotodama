@@ -155,11 +155,13 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     const RATE = .42, H = 2.3, BRAKE = RATE / .45, DRIFT = RATE * .45 / 2; // nivel 1 = tope del farol
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.v = RATE; p.mon.userData.lean = 0; act(p.mon, 'idle'); K.noise && K.noise(0, .3, .05, 1600); /* «pff»: el humo sale */ };
     const off = holdPads(S0.pl, (i, d) => { const p = P[i]; if (p.done || !st._fzGo) return; if (d && !p.hold && p.lvl === 0) { p.hold = true; C.tone(300, 0, .2, 'sine', .04, 500); } else if (!d) release(i); });
+    const pulso = G.FZ_COMPAS(S0.pl);
     for (let r = 0; r < 3; r++) {
       const margin = [.055, .045, .035][r], overflow = margin + .01;
       const finalTag = (p, txt = 'Tiempo', pts = 0) => tagH('star', p.pts,
         `<small style="display:block;font-size:.83em;color:${pts ? '#075842' : '#942843'}">${txt} +${pts}</small>`);
       const tgt = [.55, .7, .62][r] + rnd(-.06, .06); P.forEach((p, i) => { Object.assign(p, { lvl: 0, v: 0, hold: false, done: false, tgt, settle: 0 }); p.fill.scale.y = .001; p.fill.position.y = .38; p.cap.visible = p.guide.visible = false; p.mon.userData.lean = 0; p.line.position.y = .38 + tgt * H; p.cough = 0; tg.set(i, tagH('star', p.pts));
+        pulso(i, 'Espera', 'espera', 0);
         p.cue = '';
         p.plan = tgt - DRIFT + G.FZ_K(p.cpu, 'b', rnd(-.083, .067)); });
       tg.place(); st._fzGo = false; await C.banner(`Turno ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; const t0 = performance.now();
@@ -189,6 +191,8 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           p.guide.material.color.setHex(diff > overflow ? 0xff6c61 : perfect ? 0x62ffad : 0x67eaff);
           p.guide.scale.setScalar(perfect ? 1.12 : 1);
           const cue = p.hold && !p.cpu ? (diff > overflow ? 'Te pasaste' : perfect ? '¡Suelta!' : '') : '';
+          pulso(i, p.v > 0 ? 'Frenando' : p.hold && (perfect || diff > 0) ? '¡Suelta!' : 'Mantén',
+            diff > overflow ? 'aviso' : perfect ? 'acierto' : 'espera', forecast / p.tgt);
           if (cue === '¡Suelta!' && p.cue !== cue) C.tone(660, 0, .09, 'sine', .045);
           if (p.cue !== cue) { p.cue = cue; tg.set(i,tagH('star',p.pts,cue ? ' · '+cue : '')); }
           p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.cap.position.y = .381 + p.lvl * H; p.cap.visible = p.lvl > .005; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
@@ -196,9 +200,10 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
             if (d > overflow) { pts = 0; txt = '¡Cof, cof!'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
             else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = ['¡Poquito!', '¡Bien!', 'Muy bien', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
             p.pts += pts;
+            pulso(i, '+' + pts, pts ? 'acierto' : 'aviso', pts / 3);
             tg.set(i, finalTag(p, txt, pts)); } });
         tg.place(); return P.every(p => p.done) || (performance.now() - t0) > 9000; });
-      P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; tg.set(i, finalTag(p)); } }); await sleep(1300); }
+      P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; pulso(i, 'Tiempo', 'aviso', 0); tg.set(i, finalTag(p)); } }); await sleep(1300); }
     off(); clearInterval(bigSmoke); alive = false; st._fzGo = false;
     // Un desborde en el último farol no puede decidir un empate.
     const order = F.rankBy(n, i => P[i].pts);
@@ -382,18 +387,22 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
       else { p.stun = .8; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#2fb7ff', '#bfe8ff'], 18, { spd: 3, size: .32 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Splash!', '#9cf'); }
       p.ready = false; p.cue = null;
     };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
+    const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
+    await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => {
         const prev = p.x - p.st4[p.step].position.x;
         p.cool -= dt;
-        if (p.stun > 0) { p.stun -= dt; p.lad.rotation.z = Math.sin(t * 40) * .3; }
+        if (p.stun > 0) { p.stun = Math.max(0,p.stun - dt); p.lad.rotation.z = Math.sin(p.stun * 31) * .38 * p.stun; }
         else p.lad.rotation.z = 0;
         p.x = ladX(t); // mismo camino para todos (aunque estés mareado, el cucharón sigue)
         p.dip = Math.max(0, p.dip - dt * 5); p.lad.position.x = p.x; p.lad.position.y = R0 + Math.sin(t * 6 + p.wob) * .04 - p.dip * .25;
         p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * (1-Math.exp(-9.75*dt)); s.position.y = PY + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
           const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .35 : 0; u.o.rotation.z = on ? Math.sin(t * 2.3) * .06 : 0; u.face.material.color.setScalar(on ? 1 : .72); });
         p.ready = check(p,prev,dt);
+        if (p.stun > 0) pulso(i, 'Pausa', 'aviso', 1 - p.stun / .8);
+        else pulso(i, p.ready ? '¡Vierte!' : 'Espera', p.ready ? 'toca' : 'espera',
+          p.ready ? 1 : 1 - Math.abs(p.x - p.st4[p.step].position.x) / 1.9);
         const active = p.st4[p.step].userData;
         active.ring.material.emissiveIntensity = p.ready ? 1.75 : p.stun > 0 ? .15 : .9;
         if (p.ready) active.glow.material.opacity = .95;
@@ -694,10 +703,10 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
     const hud = document.createElement('div');
     hud.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);pointer-events:none;z-index:6;white-space:nowrap;color:white;background:#211933ed;border:2px solid #ffda82;box-shadow:0 3px 8px #220f2c55;border-radius:24px;padding:5px 14px;font:900 clamp(14px,2vw,19px) system-ui';
     $ov().appendChild(hud);
-    const labels = [...$ov().querySelectorAll('.fz-pad.tap > b')].filter(el=>!el.childElementCount);
+    const pulso = G.FZ_COMPAS(S0.pl);
     for (let r = 0; r < N; r++) {
       const prompt = (text,color='#211933ed',action='ESPERA') => {
-        labels.forEach(el=>{ if (!el.childElementCount) el.textContent = action; });
+        P.forEach((p,i) => pulso(i, action, action === 'ALTO' ? 'aviso' : action === 'ESPERA' ? 'espera' : 'toca', action === 'ESPERA' ? 0 : 1));
         hud.style.background = color;
         hud.innerHTML = `<span style="color:#ffdc87">Ronda ${r+1}/${N}</span> · ${text}`;
       };
@@ -745,7 +754,15 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
         if (ok) setTimeout(() => { if (cur === round && round.open >= .6) tap(i); }, (p.rt + rnd(0, .35)) * 1000 + 200);
       });
       await st.tween(200, k=>slide(k)); seam.visible = false;
-      await F.runLoop(st, t => { face.userData.pose(1,t+.2); tg.place(); return t > show; });
+      await F.runLoop(st, t => {
+        face.userData.pose(1,t+.2);
+        P.forEach((p,i) => {
+          if (round.hit.includes(i)) pulso(i, oni ? '¡Bien!' : 'Fallo', oni ? 'acierto' : 'aviso', 1);
+          else if (performance.now() < p.readyAt) pulso(i, 'Antes', 'aviso', 0);
+          else pulso(i, oni ? '¡Pulsa!' : 'Alto', oni ? 'toca' : 'aviso', 1 - t / show);
+        });
+        tg.place(); return t > show;
+      });
       if (oni && cur.hit.length) await st.tween(220,k=>{
         if (!reduced) face.rotation.z = Math.sin(k*Math.PI*2)*.09;
       });
