@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="328" viewBox="0 0 850 328">
+  <rect width="850" height="328" fill="#181a34" rx="20"/>
+  <g font-family="sans-serif" font-size="17" fill="#fff4d5">
+    <text x="38" y="40" font-weight="bold">Kanabō · Altura de la figura al terminar el tiempo en pleno salto</text>
+    <text x="38" y="68">Simulación de la posición vertical · 1,1 segundos de celebración</text>
+    <path d="M100 96V258H805" fill="none" stroke="#a4aac5"/>
+    <path d="M100 130.524H805" fill="none" stroke="#ffb371" stroke-width="3"/>
+    <path d="M100 130.52 L117.6 122.74 L135.2 117.41 L152.8 114.52 L170.4 114.09 L188 116.11 L205.60000000000002 120.57 L223.20000000000002 127.49 L240.8 136.86 L258.4 148.68 L276 162.95 L293.6 179.67 L311.20000000000005 198.83 L328.8 220.45 L346.40000000000003 244.52 L364 258.00 L381.6 258.00 L399.20000000000005 258.00 L416.8 258.00 L434.40000000000003 258.00 L452 258.00 L469.6 258.00 L487.20000000000005 258.00 L504.8 258.00 L522.4000000000001 258.00 L540 258.00 L557.6 258.00 L575.2 258.00 L592.8000000000001 258.00 L610.4000000000001 258.00 L628 258.00 L645.6 258.00 L663.2 258.00 L680.8000000000001 258.00 L698.4000000000001 258.00 L716 258.00 L733.6 258.00 L751.2 258.00 L768.8000000000001 258.00 L786.4000000000001 258.00 L804 258.00" fill="none" stroke="#4de3c0" stroke-width="4"/>
+    <text x="34" y="139">0,71</text><text x="34" y="264">Suelo</text>
+    <text x="520" y="116" fill="#ffb371">Antes · Queda en el aire</text>
+    <text x="520" y="244" fill="#4de3c0">Después · Aterriza</text>
+    <text x="100" y="298">0 s</text><text x="744" y="298">1,1 s</text>
+  </g>
+</svg>

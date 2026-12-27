@@ -90,6 +90,38 @@ EQ.kit = (S0) => { const tp = { teams: S0.teams, cols: S0.tcols || [0, 1] }; con
   return { teams: S0.teams, teamOf, col: (t) => SIDE[tp.cols[t]].c, hex: (t) => parseInt(SIDE[tp.cols[t]].c.slice(1), 16), kj: (t) => S0.teams[t].length === 1 ? '独' : SIDE[tp.cols[t]].kj,
     nm: (t) => S0.teams[t].length === 1 ? S0.pl[S0.teams[t][0]].name : 'Equipo ' + SIDE[tp.cols[t]].nm }; };
 // marcador de equipos arriba al centro: «赤 12 · 9 青» (sin emojis)
+// El premio ya se decidió. Usar el tiempo del festejo para acercar la
+// cámara al grupo ganador, sin cambiar la dirección ni enfocar eliminados.
+// En empate se conserva el plano general. Las figuras terminan su salto
+// incluso si se desactiva el movimiento de cámara.
+EQ.cierre = (st, grupo, ms, terminar) => {
+  const mueve = grupo.length && localStorage.kFzCam !== '0' &&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const ojo = st.camP.clone(), centro = st.camAt.clone();
+  const destino = centro.clone(), camara = ojo.clone();
+  if (mueve) {
+    const foco = centro.clone().set(0,0,0);
+    for (const o of grupo) foco.add(o.position);
+    foco.multiplyScalar(1 / grupo.length);
+    foco.y = centro.y;
+    const distancia = centro.distanceTo(ojo);
+    // Limitar el desplazamiento y la ampliación cuando los compañeros
+    // acaban en esquinas opuestas o el teléfono está en vertical.
+    const radio = grupo.reduce((r,o) => Math.max(r, foco.distanceTo(o.position)), 0);
+    const margen = distancia * Math.tan(st.cam.fov * Math.PI / 360) * Math.min(1, st.cam.aspect);
+    const ancho = Math.max(0, Math.min(1, 1 - radio / Math.max(.01,margen)));
+    destino.lerp(foco, Math.min(.32, distancia * .085 / Math.max(.01, centro.distanceTo(foco))));
+    camara.sub(centro).multiplyScalar(1 - .105 * ancho).add(destino);
+  }
+  return st.tween(ms, k => {
+    if (terminar) terminar(k * ms * .001);
+    if (!mueve) return;
+    const u = Math.min(1, k / .83), paso = u*u*(3-2*u);
+    st.camAt.lerpVectors(centro, destino, paso);
+    st.camP.lerpVectors(ojo, camara, paso);
+    st.camT.copy(st.camP);
+  }, k => k);
+};
 EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement('div'); el.className = 'fq-score' + (opt.cls ? ' ' + opt.cls : '');
   el.innerHTML = [0, 1].map(t => `<div class="fq-sc t${t}" style="--c:${k.col(t)}"><i>${k.kj(t)}</i><b>0</b><small>${esc(opt.lbl ? opt.lbl(t) : '')}</small></div>`).join('<em>VS</em>');
   (document.getElementById('fzov') || document.body).appendChild(el); const bs = el.querySelectorAll('.fq-sc b'), sm = el.querySelectorAll('.fq-sc small');
