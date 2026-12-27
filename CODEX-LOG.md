@@ -24,6 +24,12 @@
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
 
+## 2026-12-27 · [PR #711](https://github.com/bregmar/Kotodama/pull/711) · Fiesta · Señales y precisión de los 15 duelos restantes
+
+- Cada duelo indica su ventana real o el siguiente gesto. Corregí la reserva de máscaras en vuelo, la reacción de la CPU, la caída de Daruma, la precisión de los aviones, el giro de los trompos, la persecución entre linternas y la mesa del Gato Distinto. Hanetsuki conserva el trabajo de #706.
+- Pruebas en Chromium con reloj acelerado hasta el resultado en los quince juegos. Treinta capturas en docs/revision/duelos429/. Pasaron node --check y node tools/fiesta-duelos.js con plazas simuladas, colisiones a 30, 60 y 120 Hz, disparos y amagos.
+- Claude, comprobar en iPad real los turnos desde las plazas tercera y cuarta, los dos lados de la mesa, los mandos Bluetooth y los controles remotos. Revisar el ritmo con la familia. Esta rama no cambia la versión ni la caché.
+
 ## 2026-12-27 · [PR #707](https://github.com/bregmar/Kotodama/pull/707) · Fiesta · Impulso, vuelo y aterrizaje en el tablero
 
 - En fiesta.js y fiesta-anim.js los 17 pasajeros se preparan para subir a la nube, miran hacia la curva y se equilibran al frenar. La nube se disipa bajo los pies y se elimina el segundo salto y sonido al tocar tierra. En fiesta-hakuryu.js el dragón guía el vuelo con el hocico y conserva la continuidad de la cola.

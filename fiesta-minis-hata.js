@@ -215,14 +215,23 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
     let want = null, open = false, fake = false, first = -1, playing = false, sudden = false;
     const faults = [0, 0];
     let rounds = 0, decision = -1;
-    const cpuPress = (i, pick, delay) => {
-      const n = rounds, wasFake = fake;
-      setTimeout(() => { if (n === rounds && (wasFake ? fake : open)) press(i, pick()); }, delay);
+    // Cada amago tiene su propia ventana de respuesta. Ninguna reacción
+    // puede sobrevivir al amago y colarse en el siguiente.
+    let cueId = 0;
+    const cpuPress = (i,pick,delay) => {
+      const id = cueId;
+      F.runLoop(st, t => {
+        if (id !== cueId || !playing || P[i].lock) return true;
+        if (t*1000 < delay) return false;
+        if (fake || open) press(i,pick());
+        return true;
+      });
     };
     const press = (i, s) => { const p = P[i]; if (!playing || p.lock) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 240), 650));
-      if (!open) { if (fake || want === null) { p.lock = true; faults[i]++; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
-      if (s === want) { if (first < 0) { first = i; if (!sudden) open = false; } else if (sudden && first !== i) first = 2; p.lock = true; } else { p.lock = true; C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
+      if (!open) { if (fake || want === null) { p.lock = true; aviso(i,'Bloqueo','alto'); faults[i]++; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
+      if (s === want) { aviso(i,'¡Bien!','bien'); if (first < 0) { first = i; if (!sudden) open = false; } else if (sudden && first !== i) first = 2; p.lock = true; } else { p.lock = true; aviso(i,'Otro color','alto'); C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
     const off = vsPads(S0, [{ t: RED + '<b>ROJA</b>', cls: 'red hf hf-r' }, { t: WHITE + '<b>BLANCA</b>', cls: 'white hf hf-w' }], press);
+    const aviso = G.FZ_AVISO_DUELO(S0);
     const btnsOf = (s) => [...document.querySelectorAll('#fzov .fzv-pad button.' + (s ? 'hf-w' : 'hf-r'))];
     btnsOf(0).forEach(b => { b.dataset.d = 'L'; }); btnsOf(1).forEach(b => { b.dataset.d = 'R'; });
     const cue = (s) => btnsOf(s).forEach(b => { b.classList.remove('cue'); void b.offsetWidth; b.classList.add('cue'); });
@@ -235,14 +244,14 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
     await C.countdown();
     const SAY = ['Aka age!', 'Shiro age!'], FAKES = ['peek', 'peek', 'high', 'body', 'call', 'both'];
     // amago: la bandera (o el cuerpo) se mueve sin subir del todo; quien toca pierde un punto
-    const feint = async (kind, s, lv) => { fake = true; const cpuP = { peek: .12, high: .3, body: .07, call: .16, both: .18 }[kind];
+    const feint = async (kind, s, lv) => { cueId++; fake = true; const cpuP = { peek: .12, high: .3, body: .07, call: .16, both: .18 }[kind];
       P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, cpuP)) cpuPress(i, () => Math.random() < .8 ? s : 1 - s, G.FZ_T(p.cpu, rnd(260, 480))); });
       if (kind === 'peek') { act(tan, 'wave', .8); await to(TF[s], .36, 200); C.tone(520, 0, .07, 'sine', .05); await sleep(240); await to(TF[s], 0, 240); }
       else if (kind === 'high') { await to(TF[s], .74, 140 - 30 * lv); C.tone(600, 0, .06, 'square', .04); await sleep(130); await to(TF[s], 0, 200); }
       else if (kind === 'body') { act(tan, 'jump', .6); await Promise.all([to(TF[0], .22, 160), to(TF[1], .22, 160)]); await sleep(160); await Promise.all([to(TF[0], 0, 200), to(TF[1], 0, 200)]); }
       else if (kind === 'call') { say(s ? '¡Blan…!' : '¡Ro…!', 'fk'); await to(TF[s], .25, 180); await sleep(380); say('…¡nada!', 'fk'); await to(TF[s], 0, 200); }
       else { await Promise.all([to(TF[0], .5, 170), to(TF[1], .5, 170)]); C.tone(480, 0, .07, 'sine', .05); await sleep(220); await Promise.all([to(TF[0], 0, 220), to(TF[1], 0, 220)]); }
-      await sleep(420); fake = false; };
+      await sleep(420); fake = false; cueId++; };
     let silent = 0;
     try { while (P[0].pts < TGT && P[1].pts < TGT && rounds <= 70) {
       sudden = rounds === 70;
@@ -251,7 +260,7 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
         playing = false; say('Desempate · Sin amagos', 'mp'); await sleep(1400);
       }
       rounds++; first = -1; open = false; fake = false; want = null;
-      P.forEach(p => p.lock = false); hush(); playing = true;
+      P.forEach((p,i) => { p.lock = false; aviso(i,'Mira'); }); hush(); playing = true;
       const lv = Math.max(P[0].pts, P[1].pts) / TGT; await sleep(rnd(650, 1500) * (1 - .3 * lv));
       const s = ri(2), r = Math.random(), fp = sudden || rounds <= 2 ? 0 : .3 + .22 * lv;
       if (r < fp) { // ronda de amague (a veces dos seguidos)
@@ -259,12 +268,15 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
         if (lv > .4 && Math.random() < .35) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
         if (Math.random() < .5) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
         await sleep(rnd(120, 420)); } // …y a veces sube de verdad justo después del amago
-      want = s; open = true; to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd'); if (sudden || rounds <= 3) cue(s);
+      want = s; open = true; cueId++;
+      P.forEach((p,i) => { if (!p.lock) aviso(i,'¡Arriba!','ya'); });
+      to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd'); if (sudden || rounds <= 3) cue(s);
       rays.material.color.setHex(s ? 0xffffff : 0xff3040); st.tween(500, (k) => { rays.material.opacity = Math.sin(k * Math.PI) * .9; rays.material.rotation = k * .6; rays.scale.setScalar(4 + k * 2); });
       st.burst(new TH.Vector3(TS[s] * 1.1, 3.6, SZ + .3), s ? ['#fff', '#cfe8ff', '#ffd45a'] : ['#ff4d6d', '#ffd45a', '#fff'], 18, { spd: 3.4 });
       if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05); C.tone(110, 0, .18, 'sine', .12, 60);
       P.forEach((p, i) => { if (p.cpu) cpuPress(i, () => Math.random() < G.FZ_P(p.cpu, .88) ? s : 1 - s, G.FZ_T(p.cpu, rnd(420, 760) * (1 - .15 * lv))); });
-      await F.runLoop(st, (t) => !open || first >= 0 || t > 2.2 - .5 * lv || P.every(p => p.lock)); open = false; playing = false; await sleep(650); to(TF[s], 0, 300);
+      await F.runLoop(st, (t) => !open || first >= 0 || t > 2.2 - .5 * lv || P.every(p => p.lock)); open = false; playing = false; cueId++;
+      P.forEach((p,i) => { if (!p.lock) aviso(i,'Espera'); }); await sleep(650); to(TF[s], 0, 300);
       // Los amagos sin señal real no cuentan como rondas inactivas.
       silent = P.some(p => p.lock) ? 0 : silent + 1;
       if (silent >= 3) { say('Sin pulsaciones · Fin del duelo', 'mp'); await sleep(1100); break; }
