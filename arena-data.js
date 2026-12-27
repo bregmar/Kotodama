@@ -361,7 +361,110 @@ A.sp = (id) => A.SPECIES.find(s => s.id === id) || A.MINIONS.find(s => s.id === 
 A.movesFor = (c) => { const p = pools[A.sp(c.sp).t]; const n = [2, 3, 4, 5, 5, 5][c.f]; const ms = p.slice(0, n).map(m => m.id); if (c.dojo) ms.push(c.dojo); if (c.secret) ms.push(c.secret); return ms; };
 A.stats = (c) => { const s = A.sp(c.sp), k = A.FORM_MULT[c.f] * (1 + c.lv / 18); return { hp: Math.round(s.base.hp * 1.6 * k + 15), atk: Math.round(s.base.atk * k), def: Math.round(s.base.def * k), spd: Math.round(s.base.spd * k) }; };
 A.xpNext = (lv) => 20 + lv * 9;
-A.face = (c, e) => `img/arena/expr/${c.sp}${A.MINIONS.some(m => m.id === c.sp) ? 0 : c.f}_${e}.webp`;
+// Dos evoluciones sin láminas de reacción. Dibujar su silueta completa para
+// los poderes y dejar los ojos en la zona superior del recorte de combate.
+// Solo se generan al pedirlas. Los ocho dibujos no hacen peticiones de red.
+const gestosArena = new Map();
+const gestoPropio = (id, gesto) => {
+  const llave = id + gesto;
+  if (gestosArena.has(llave)) return gestosArena.get(llave);
+  const dragon = id === 'drako2', golpe = gesto === 'atk', feliz = gesto === 'joy';
+  const dolor = gesto === 'hurt', cansado = gesto === 'tired';
+  const contorno = dragon ? '#512037' : '#372456';
+  const giro = feliz ? -7 : dolor ? 9 : golpe ? 6 : -4;
+  const alza = feliz ? -4 : dolor ? 4 : cansado ? 8 : 0;
+  const brazo = feliz ? -71 : golpe ? -32 : dolor ? 19 : 52;
+  const grad = (id,a,b,c) => '<linearGradient id="'+id+'" x2="32%" y2="100%"><stop stop-color="'+a+'"/><stop offset=".55" stop-color="'+b+'"/><stop offset="1" stop-color="'+c+'"/></linearGradient>';
+  const d = (p, color, borde=contorno, ancho=1.65) =>
+    '<path d="'+p+'" fill="'+color+'" stroke="'+borde+'" stroke-width="'+ancho+'"/>';
+  const el = (x,y,rx,ry,c) => '<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'"/>';
+  const grupo = (t, hijos) => '<g transform="'+t+'">'+hijos+'</g>';
+  const par = fn => [1,-1].map(lado => grupo('translate(80 0) scale('+lado+' 1)',fn(lado))).join('');
+  const piel = 'url(#piel)', oro = 'url(#oro)', marfil = 'url(#marfil)';
+  const fondo = grad('piel',...(dragon ? ['#ff9c50','#ee4326','#a3123c'] : ['#f8e5ff','#b99ae3','#7360aa'])) +
+    grad('oro','#fff7ad','#f5aa38','#b65324') + grad('marfil','#fffdf5','#ffdf8f','#e98a3c') +
+    grad('ala','#fff7aa','#ff9b35','#cc3437') + grad('cuerno','#88525b','#402538','#251a31') +
+    grad('rosa','#ffecff','#ff9dbe','#c65e9d') + grad('iris','#1c1429','#412242',dragon?'#f89324':'#b278ff');
+  const luz = '#fffaf0';
+  const ojo = par(lado => {
+    const x=20, y=57;
+    let ojo;
+    if (feliz || (dolor && lado===1)) {
+      ojo = d(feliz ? 'M11 59Q19 43 29 58Q20 51 11 61Z' : 'M12 52L28 56L12 62L21 56Z',contorno);
+    } else if (cansado) {
+      ojo = d('M10 56Q18 63 29 56Q18 69 10 56',contorno) + d('M14 64q5 3 10 0','none','#8e5675',1);
+    } else {
+      ojo = el(x,y,10.8,12,'#572343') + el(x,y,9.8,10.8,luz) +
+        el(x-1.5,y,7.6,10.4,'url(#iris)') + el(x-1.2,y-1,5.6,7.5,'#211527') +
+        el(x-1.5-2.6*lado,y-4.3,3.2,3.3,'white') + el(x-2.1+2.7*lado,y+3.1,1.25,1.35,'#fff3af');
+    }
+    const ceja = golpe ? 'M6 52Q14 42 32 40L30 43Q17 46 8 55Z' :
+      feliz ? 'M12 45Q20 36 28 43Q19 40 12 46Z' : 'M9 41Q20 50 29 46Q19 52 9 44Z';
+    return el(26,70,8,3.7,dragon?'#f85c50':'#fa97b0') + ojo + d(ceja,contorno,contorno,.8);
+  });
+  const boca = cansado ? d('M73 83Q80 77 87 83','none',contorno,2.3) :
+    dolor ? d('M69 81Q78 72 91 80L89 85Q78 80 69 84Z',luz) :
+    d('M63 77Q80 83 97 77Q94 95 80 95Q65 94 63 77Z','#481929') +
+    d('M70 89Q80 82 90 89Q80 98 70 89Z','#ff8898','none') +
+    d('M66 78l3 7 4-5M87 80l4 5 3-7',luz,'none');
+  const patas = par(lado => grupo('translate(20 '+(feliz&&lado<0?'-5':'0')+')',
+    d('M-14 121Q0 111 10 124L13 138Q22 149 8 151H-9Q-17 149-13 141Z',piel) +
+    [0,6,12].map(x=>el(x-3,146,2.7,3.1,marfil)).join('')));
+  const cuerpo = d('M45 124Q45 94 76 83Q114 85 115 124Q113 145 80 146Q46 145 45 124Z',piel);
+  const brazos = par(lado => grupo('translate(27 108) rotate('+(brazo + (lado>0&&golpe?18:0))+')',
+    d('M-3-9Q9-12 18-9C27-13 31-6 29 0Q31 12 18 10L2 9Q-4 4-3-9',piel) +
+    [-5,0,5].map(y=>el(25,y,2.25,1.75,marfil)).join('') +
+    (dragon ? d('M4-6Q14-9 18-5','none','#ffad65',2) : d('M13-9Q18 0 13 9L18 10Q23 0 18-9Z',oro))));
+  let cara, silueta;
+  if (dragon) {
+    const cola = d('M65 125Q29 146 17 112Q17 143 54 145L72 140Z',piel) +
+      d('M16 119Q0 112 12 95Q12 104 16 103Q23 94 15 82Q37 97 25 114Z','url(#ala)') +
+      d('M15 117Q9 112 18 104Q17 109 22 108Q23 113 18 118Z',luz,'none');
+    const alas = par(()=>grupo('translate(38 99) rotate('+(feliz?-18:cansado?17:1)+')',
+      d('M-9 13Q5-18 32-38Q28-5 39 10Q23 3 18 18Q9 8 0 20Z',piel) +
+      d('M1 13Q15-12 29-30Q28-4 35 6Q22 2 18 14Q10 6 1 13Z','url(#ala)','#af3540',1) +
+      d('M18 14Q20-9 29-30','none','#ac3544',1.6)));
+    silueta = cola + alas + patas + cuerpo + d('M70 101Q52 136 78 143Q104 139 90 101Z',marfil) +
+      [113,123,133].map(y=>d('M66 '+y+'q13 5 26 0','none','#d27d43',1.4)).join('') + brazos;
+    cara = par(()=>d('M23 46Q31 21 48 21Q58 20 54 9Q74 27 50 32Q39 32 38 47Z','url(#cuerno)') +
+      d('M36 40Q50 30 63 35L56 44L62 45Q52 61 33 57Z',piel) +
+      d('M36 49Q46 39 56 39Q50 51 39 52Z','url(#ala)','none')) +
+      d('M38 67Q35 44 54 33L48 25L66 29L74 12L84 24L95 16L98 30Q129 35 121 70Q116 93 81 95Q48 95 38 67Z',piel) +
+      d('M72 28L75 20L81 27L89 25Q81 34 80 42Z',oro,'none') +
+      d('M49 73Q54 61 68 66Q80 60 92 66Q110 62 111 77Q106 99 80 99Q55 98 49 73Z',marfil) +
+      ojo + el(74,71,2,1.5,'#953d29') + el(86,71,2,1.5,'#953d29') + boca;
+  } else {
+    const orejas = par(()=>grupo('translate(32 48) rotate('+(feliz?-15:cansado?22:0)+')',
+      d('M-4-12Q18-40 39-21Q50-6 38 20Q24 45 2 32L-10 10Z',piel) +
+      d('M-2-4Q16-30 34-18Q47-1 29 22Q18 37 1 21Z','url(#rosa)','#805398',1) +
+      d('M11-6Q24-17 34-9M14 0Q28-7 34-1','none','#ffdbeb',2)));
+    silueta = patas + cuerpo + brazos + d('M47 101Q80 129 113 101L111 113Q80 141 49 113Z',oro) +
+      par(()=>[11,21].map((x,i)=>el(x,128-i*5,3,4,i?'#ff8889':'#90f2fd')).join('')) +
+      d('M72 124L80 116L88 124L80 137Z','url(#rosa)');
+    const trompa = feliz ? 'M71 71Q67 36 76 31Q87 22 90 33Q91 39 83 41L88 73Z' :
+      golpe ? 'M71 72Q67 98 101 89Q111 86 111 98Q103 110 77 99Q64 92 71 72L89 72Z' :
+      'M70 69Q72 116 90 112Q103 108 95 98Q87 98 88 103L90 69Z';
+    cara = orejas + d('M39 56Q38 22 80 19Q120 20 121 55L117 79Q107 100 80 100Q42 97 39 56Z',piel) +
+      d('M57 28Q80 18 103 28L99 32Q80 27 61 32Z',oro) +
+      d('M67 30Q80 32 80 42Q79 33 93 30Q91 43 80 45Q69 43 67 30Z',oro) +
+      d('M73 29L80 14L87 29L80 38Z','url(#rosa)') + el(78,26,2.4,3,luz) +
+      ojo + boca + par(()=>d('M19 77Q26 102 34 70Q35 100 21 92Q15 88 15 79Z',oro)) +
+      d(trompa,piel) + (feliz ? el(81,32,4,2.5,'#79447f') :
+        d('M76 79Q81 81 86 78M77 85Q82 87 87 84','none','#9167b2',1.4));
+  }
+  const animo = cansado || dolor ? d('M128 31Q112 51 127 52Q138 51 128 31Z','#73deff') + el(125,46,2,2,luz) :
+    par(()=>d('M47 65L49 72L55 74L49 77L47 84L45 77L39 74L45 72Z',oro,'none'));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 160 160" stroke-linejoin="round" stroke-linecap="round"><defs>'+fondo+'</defs>'+
+    silueta + grupo('translate(0 '+alza+') rotate('+giro+' 80 70)',cara) + animo + '</svg>';
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg).replace(/'/g,'%27');
+  gestosArena.set(llave,url);
+  return url;
+};
+A.face = (c, e) => {
+  const id = c.sp + (A.MINIONS.some(m=>m.id===c.sp) ? 0 : c.f);
+  if ((id === 'drako2' || id === 'loto3') && ['atk','hurt','joy','tired'].includes(e)) return gestoPropio(id,e);
+  return `img/arena/expr/${id}_${e}.webp`;
+};
 A.img = (c) => `img/arena/${c.sp}${A.MINIONS.some(m => m.id === c.sp) ? 0 : c.f}.webp`;
 A.imgOf = (sp, f) => `img/arena/${sp}${f}.webp`;
 A.kOf = (c) => A.FORM_MULT[c.f] * (1 + c.lv / 18);

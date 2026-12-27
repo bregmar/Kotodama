@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arena · Gestos en combate</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#352951,#13162b 85%);color:#fff4d8;font:600 17px/1.2 system-ui}
+main{width:min(1040px,96vw);padding:20px 4px}
+h1{font-size:clamp(22px,3vw,36px);margin:0 0 10px}
+h2{font-size:clamp(18px,2.3vw,24px);margin:14px 0 8px;color:var(--oro)}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+figure{margin:0;box-shadow:inset 0 0 0 1px #ffffff2b;text-align:center;border-radius:16px;padding:7px 0 12px;background:radial-gradient(ellipse at 50% 25%,var(--luz),#24213b 86%)}
+img{display:block;width:100%;aspect-ratio:1;object-fit:contain;max-height:clamp(120px,26vh,235px)}
+figcaption{color:white;font-size:clamp(12px,1.6vw,18px)}
+@media(max-width:540px){section{grid-template-columns:repeat(2,1fr)}img{height:14vh}figure{padding:2px 0 6px}}
+</style>
+<main><h1>Arena · Gestos en combate</h1></main>
+<script src="../arena-data.js"></script>
+<script>
+// Las caras que no cargan muestran el mismo retrato de respaldo que la técnica.
+const A = window.ARENA, panel = document.querySelector('main');
+const dibujos = [];
+for (const [sp,f,oro,luz] of [['drako',2,'#ffb274','#743b33'],['loto',3,'#dfb8ff','#5e4888']]) {
+  const c = {sp,f}, nombre = A.sp(sp).forms[f], h = document.createElement('h2');
+  h.style.setProperty('--oro',oro); h.textContent = nombre;
+  const lista = document.createElement('section');
+  lista.style.setProperty('--luz',luz);
+  panel.append(h,lista);
+  for (const [tipo,texto] of [['atk','Ataque'],['hurt','Dolor'],['joy','Alegría'],['tired','Cansancio']]) {
+    const ficha = document.createElement('figure'), im = new Image(), pie = document.createElement('figcaption');
+    im.alt = nombre; pie.textContent = texto;
+    ficha.append(im,pie);lista.append(ficha);
+    dibujos.push(new Promise(ok=>{
+      let fallo = false;
+      im.onload=()=>ok(!fallo);
+      im.onerror=()=>{fallo=true;im.onerror=()=>ok(false);im.src='../'+A.img(c);};
+      const src=A.face(c,tipo);
+      im.src=src.startsWith('data:')?src:'../'+src;
+    }));
+  }
+}
+Promise.all(dibujos).then(ok=>window.muestras=ok.filter(Boolean).length);
+</script>
