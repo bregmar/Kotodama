@@ -30,6 +30,12 @@
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
 
+## 2026-12-27 · [PR #716](https://github.com/bregmar/Kotodama/pull/716) · Fiesta · Reacciones del reparto ante los premios
+
+- Coordiné cara y brazos al recibir monedas, perderlas, examinar objetos y conseguir sellos. Los testigos reaccionan con retraso si ven la entrega. Hakuryū sigue el premio con el hocico y los bigotes. Sin cambios de reglas, versión ni caché.
+- Pasaron los ensayos de recepción, espera, apoyos y viaje. Probé los 18 perfiles del tablero a 30, 60 y 120 Hz simulados, las 17 mallas articuladas en Chromium y los controladores propios de Tanuki y Hakuryū. Seis capturas en `docs/revision/gesto430/`.
+- Claude, conservar el campo `inicio` de `notarPremio` y el paso de `mirada?.recibe` a `porte.tick` al integrar las otras ramas de Fiesta. Revisar en iPad físico la fluidez de las entregas múltiples, los gestos tras el salto y la lectura de pérdidas en modelos que llevan la sonrisa pintada.
+
 ## 2026-12-27 · [PR #711](https://github.com/bregmar/Kotodama/pull/711) · Fiesta · Señales y precisión de los 15 duelos restantes
 
 - Cada duelo indica su ventana real o el siguiente gesto. Corregí la reserva de máscaras en vuelo, la reacción de la CPU, la caída de Daruma, la precisión de los aviones, el giro de los trompos, la persecución entre linternas y la mesa del Gato Distinto. Hanetsuki conserva el trabajo de #706.
