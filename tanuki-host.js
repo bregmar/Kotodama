@@ -295,13 +295,28 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       espera = libre ? espera + dt : 0;
       if (espera > 1.3) {
         const u = (espera - 1.3) % 7.5;
-        const mirar = bump(u, 0, .48) - bump(u, .73, 1.21);
-        const ofrecer = bump(u, .15, .72) - bump(u, 1.12, 1.66);
-        const vuelta = bump(u, .81, 1.18) - bump(u, 1.32, 1.7);
-        t.hy += .38 * mirar; t.hx += .21 * mirar - .06 * vuelta;
-        t.hz += .12 * vuelta; t.ty += .06 * mirar;
-        t.lz += (lanP?.visible ? .31 : .41) * ofrecer;
-        t.ly -= .34 * ofrecer; t.rz += .08 * mirar;
+        if ((espera - 1.3) % 15 >= 7.5) {
+          // En la segunda pausa escucha a un lado y contesta con dos
+          // asentimientos. Con farol lo mantiene bajo y deja libre la cara.
+          const oye = bump(u,0,.46) - bump(u,.72,1.23);
+          const asiente = bump(u,.76,1.06) - bump(u,1.06,1.37);
+          const eco = bump(u,1.26,1.51) - bump(u,1.51,1.9);
+          const abre = bump(u,.91,1.32) - bump(u,1.63,2.17);
+          t.hy -= .34 * oye; t.hz -= .15 * oye;
+          t.hx += .17 * asiente + .093 * eco - .056 * oye;
+          t.ty -= .08 * oye; t.tx += .06 * asiente;
+          t.rz += (btP?.visible ? .12 : .34) * abre;
+          t.ry += .17 * abre; t.lz += .065 * asiente;
+          t.cy += .18 * (asiente - eco);
+        } else {
+          const mirar = bump(u, 0, .48) - bump(u, .73, 1.21);
+          const ofrecer = bump(u, .15, .72) - bump(u, 1.12, 1.66);
+          const vuelta = bump(u, .81, 1.18) - bump(u, 1.32, 1.7);
+          t.hy += .38 * mirar; t.hx += .21 * mirar - .06 * vuelta;
+          t.hz += .12 * vuelta; t.ty += .06 * mirar;
+          t.lz += (lanP?.visible ? .31 : .41) * ofrecer;
+          t.ly -= .34 * ofrecer; t.rz += .08 * mirar;
+        }
       }
       // Contrapeso con retraso. El sombrero sigue unido a la cabeza,
       // las patas al suelo y el farol sigue colgando del mismo punto.
