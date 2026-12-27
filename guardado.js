@@ -10,10 +10,14 @@
   const snd = (k) => { try { const f = K.sfx && (K.sfx[k] || K.sfx.tap); f && f.call(K.sfx); } catch (e) { } };
   const key = (pid, g, n) => `${PRE}${pid}_${g}_${n}`;
   const read = (k) => { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); return o && o.v === VER ? o : null; } catch (e) { return null; } };
-  const write = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); return true; } catch (e) { console.warn('guardado', e); return false; } };
+  const put = (k, text) => { try { localStorage.setItem(k, text); return localStorage.getItem(k) === text; } catch (e) { return false; } };
+  const write = (k, o) => { try { return put(k, JSON.stringify(o)); } catch (e) { return false; } };
   const del = (k) => { try { localStorage.removeItem(k); } catch (e) { } };
   const P = {};
-  P.get = (pid, g, n) => read(key(pid, g, n));
+  P.get = (pid, g, n) => {
+    const r = read(key(pid, g, n));
+    return r && r.g === g && r.own === pid && r.data != null ? r : null;
+  };
   P.list = (pid, g) => [...Array(NS)].map((_, i) => P.get(pid, g, i + 1));
   P.count = (pid, g) => P.list(pid, g).filter(Boolean).length;
   const ownerOf = (S) => (S && S.P && S.P.id) || (K.cur && K.cur() && K.cur().id) || 'anon';
@@ -23,24 +27,80 @@
   P.reg = (id, def) => { GAMES[id] = def; if (def.ov) OVID[def.ov] = id; };
   P.games = GAMES;
 
-  // autoguardado: se llama cada vez que cambia la partida. Las partidas en vivo de invitados no se guardan aquí (ya vuelven a su mesa).
+  // Un punto por mesa, no por juego. Reintentar conserva la fase exacta (p. ej.
+  // antes del minijuego) aunque ya se hayan movido fichas o repartido monedas.
+  const puntos = new WeakMap(), ultimo = {};
+  const coincide = (a, b) => !!a && !!b && a.g === b.g && a.own === b.own && a.t === b.t;
+  const olvida = (rec) => { if (coincide(read(RUN), rec)) del(RUN); };
+  P.inicio = (g, S, rec) => {
+    cur[g] = null;
+    ultimo[g] = null;
+    if (GAMES[g]?.skip?.(S)) return;
+    S._own = rec?.own || ownerOf(S);
+    const auto = P.get(S._own, g, 'auto');
+    if (!rec || rec.g !== g) { puntos.set(S, { inicio: true, base: auto }); return; }
+    cur[g] = rec;
+    const manual = !coincide(auto, rec);
+    if (!manual) ultimo[g] = rec;
+    puntos.set(S, { rec, texto: JSON.stringify(rec), manual, base: auto, anterior: manual ? null : rec });
+  };
+  const persistir = (p) => {
+    const { rec, texto } = p, { own, g, t } = rec;
+    if (!put(key(own, g, 'auto'), texto)) return false;
+    // «Continuar» funciona incluso si solo falta espacio para el aviso al arrancar.
+    write(RUN, { v: VER, own, g, t });
+    ultimo[g] = p.base = p.anterior = rec;
+    return true;
+  };
   P.auto = (g, S, extra) => {
-    const D = GAMES[g]; if (!D || !S || S.dead) return;
-    if (D.skip && D.skip(S)) return;
-    const own = S._own || (S._own = ownerOf(S));
+    const D = GAMES[g]; if (!D || !S || S.dead || D.skip?.(S)) return;
+    const own = S._own || (S._own = ownerOf(S)), previo = puntos.get(S);
+    if (previo?.fin && g === 'fz') return;
+    const p = { anterior: previo?.anterior, base: previo?.base };
     try {
       if (D.over(S)) { P.end(g, S); return; }
-      const rec = { v: VER, g, own, t: Date.now(), data: D.snap(S, extra), meta: D.meta ? D.meta(S, extra) : {} };
-      cur[g] = rec; write(key(own, g, 'auto'), rec); write(RUN, { v: VER, own, g, t: rec.t });
-    } catch (e) { console.warn('autoguardado ' + g, e); }
+      p.texto = JSON.stringify({ v: VER, g, own, t: Date.now(), data: D.snap(S, extra), meta: D.meta ? D.meta(S, extra) : {} });
+      p.rec = JSON.parse(p.texto);
+      p.fallo = !persistir(p);
+    } catch (e) { p.fallo = true; console.warn('autoguardado ' + g, e); }
+    puntos.set(S, p);
+    cur[g] = p.rec || null;
+    if (p.fallo && !previo?.fallo) K.toast?.(g === 'fz' ? 'No se guardó el último avance. Abre Pausa para revisarlo.' : 'No se guardó la última jugada. Revisa el espacio disponible.', 4600);
+    return !p.fallo;
   };
-  // la partida terminó: se borra el autoguardado (las 5 ranuras se quedan)
-  P.end = (g, S) => { const own = (S && S._own) || ownerOf(S); del(key(own, g, 'auto')); cur[g] = null; const r = read(RUN); if (r && r.g === g) del(RUN); };
-  // salir con ✕: la partida queda en «Continuar» pero ya no se ofrece al abrir la app
-  P.closed = (g) => { const r = read(RUN); if (r && r.g === g) del(RUN); };
+  P.estado = (g, S) => {
+    const p = puntos.get(S);
+    if (!S || GAMES[g]?.skip?.(S)) return { tipo: 'practica' };
+    if (p?.fin) return { tipo: 'fin' };
+    if (!p || p.inicio) return { tipo: 'inicio' };
+    const auto = P.get(S._own, g, 'auto');
+    if (p.manual) return { tipo: P.list(S._own, g).some(r => coincide(r, p.rec)) ? 'manual' : 'pendiente' };
+    if (p.rec && coincide(p.rec, auto) && JSON.stringify(auto) === p.texto) return { tipo: 'listo', auto };
+    const anterior = coincide(p.anterior, auto) ? auto : null;
+    return { tipo: 'pendiente', auto: anterior, reintento: !!p.rec && (!auto || coincide(p.base, auto)) };
+  };
+  P.reintentar = (g, S) => {
+    if (!P.estado(g, S).reintento) return false;
+    const p = puntos.get(S);
+    p.fallo = !persistir(p);
+    return !p.fallo;
+  };
+  // Las cinco ranuras manuales sobreviven al final de la partida.
+  P.end = (g, S) => {
+    const own = (S && S._own) || ownerOf(S);
+    const auto = P.get(own, g, 'auto'), punto = puntos.get(S);
+    // Una partida manual o una pestaña anterior no debe borrar una Fiesta ajena.
+    if (g !== 'fz' || !punto || coincide(punto.anterior, auto)) {
+      olvida(auto);
+      del(key(own, g, 'auto'));
+    }
+    cur[g] = ultimo[g] = null;
+    if (S) puntos.set(S, { fin: true });
+  };
+  P.closed = (g) => { olvida(ultimo[g]); ultimo[g] = cur[g] = null; };
 
   const load = (Q, rec) => { const D = GAMES[rec.g]; if (!D) return; $$('.gs-ov').forEach(o => o.remove());
-    try { cur[rec.g] = rec; D.open(rec.data, Q, rec); } catch (e) { console.error(e); K.toast && K.toast('No se pudo abrir esa partida'); } };
+    try { cur[rec.g] = rec; D.open(JSON.parse(JSON.stringify(rec.data)), Q, rec); } catch (e) { console.error(e); K.toast && K.toast('No se pudo abrir esa partida'); } };
 
   // ---------- presentación ----------
   const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -76,15 +136,15 @@
       o.innerHTML = `<div class="gs-box"><div class="gs-head"><div class="gs-hi">${icon(D)}</div><div><small>${mode === 'save' ? 'GUARDAR PARTIDA' : 'PARTIDAS GUARDADAS'}</small><h2>${esc(D.n)}</h2><span>${esc(nameOf(pid))} · ${list.filter(Boolean).length} de ${NS} ranuras</span></div><button class="gs-x" id="gsx" aria-label="Cerrar"></button></div>
         ${mode === 'load' && auto ? `<div class="gs-sec">Autoguardado</div>${card(D, auto, 'auto')}` : ''}
         <div class="gs-sec">${mode === 'save' ? 'Elige dónde guardar' : 'Ranuras'}</div><div class="gs-list">${list.map((r, i) => card(D, r, i + 1)).join('')}</div>
-        <p class="gs-tip">${mode === 'save' ? 'La partida también se guarda sola en cada jugada.' : 'Cada jugada se guarda sola: si la app se cierra, sigues donde te quedaste.'}</p></div>`;
+        <p class="gs-tip">${mode === 'save' ? 'Guardas una copia del último punto de la partida.' : 'Elige una partida para volver al último punto guardado.'}</p></div>`;
       $('#gsx', o).onclick = () => close();
       $$('.gs-slot', o).forEach((b, i) => { b.style.setProperty('--i', i); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') snd('move'); }); b.addEventListener('focus', () => snd('move'));
         b.onclick = () => { snd('select'); const n = b.dataset.n, rec = n === 'auto' ? P.get(pid, g, 'auto') : P.get(pid, g, +n); actions(n, rec); }; });
     };
     const actions = (n, rec) => {
       if (mode === 'save') {
-        const now = cur[g]; if (!now) { K.toast && K.toast('Juega una jugada y luego guarda'); return; }
-        const doit = () => { const r = Object.assign({}, now, { t: Date.now() }); if (write(key(pid, g, n), r)) { snd('hanko'); flash(n); setTimeout(() => close(false), 650); } else K.toast && K.toast('No hay espacio para guardar'); };
+        const now = cur[g]; if (!now || now.own !== pid) { K.toast && K.toast('Juega una jugada y luego guarda'); return; }
+        const doit = () => { const r = Object.assign({}, now, { t: Date.now() }); if (write(key(pid, g, n), r)) { snd('hanko'); flash(n); setTimeout(() => close(false), 650); } else ask('No se pudo guardar', 'Revisa el espacio disponible y vuelve a intentarlo.', [['Volver', 'gold', null]]); };
         if (rec) ask(`¿Sobrescribir la ranura ${String(n).padStart(2, '0')}?`, `Se reemplaza la partida del ${when(rec.t)}.`, [['Sobrescribir', 'gold', doit], ['Cancelar', 'ghost', null]]); else doit();
         return; }
       if (!rec) { snd('back'); return; }
@@ -128,10 +188,14 @@
 
   // ---------- al abrir la app: si una partida se cortó, ofrecer seguir ----------
   const offer = () => { const r = read(RUN); if (!r) return; const rec = P.get(r.own, r.g, 'auto'), D = GAMES[r.g];
-    if (!rec || !D || Date.now() - rec.t > 7 * 864e5) { del(RUN); return; }
+    if (!coincide(r, rec) || !D || Date.now() - rec.t > 7 * 864e5) { del(RUN); return; }
     let tries = 0; const t = setInterval(() => { tries++; if (tries > 240) return clearInterval(t);
       if (!K.state || !K.cur || !K.cur()) return; if (document.querySelector('.ar-ov,.gs-ov,.ti-press,.kt,#pzov,#dmov,#ldov,#chov,#fzov') || K.inLesson) return;
-      clearInterval(t); del(RUN); const Q = K.state.profiles[rec.own] || K.cur(), m = rec.meta || {};
+      clearInterval(t);
+      if (!coincide(read(RUN), rec) || !coincide(P.get(rec.own, rec.g, 'auto'), rec)) return;
+      const Q = K.state.profiles[rec.own], m = rec.meta || {};
+      if (!Q || Q.id !== K.cur().id) return;
+      del(RUN);
       const o = document.createElement('div'); o.className = 'gs-ov gs-resume'; document.body.appendChild(o);
       o.innerHTML = `<div class="gs-box"><div class="gs-head"><div class="gs-hi">${icon(D)}</div><div><small>PARTIDA INTERRUMPIDA</small><h2>${esc(D.n)}</h2><span>${esc(nameOf(rec.own))} · ${when(rec.t)}</span></div></div>
         <button class="gs-cont big" id="gsgo"><div class="gs-th">${thumb(D, m)}</div><div class="gs-info"><small>CONTINUAR DONDE QUEDÓ</small><b>${esc(m.t || D.n)}</b><span>${esc(m.sub || '')}</span><div class="gs-chips">${chips(m)}</div></div><i class="gs-play"></i></button>

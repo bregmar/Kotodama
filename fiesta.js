@@ -102,7 +102,7 @@ const music = { on: false, t: null, step: 0, mel: [],
     const id = this.bk(), melodia = frasesNoche[id];
     this.step = 0; this.enMini = false;
     const bpm = id === 'kasuga' ? 82 : id === 'zojoji' ? 102 : 96, sp = 60 / bpm / 2; let deg = 5;
-    this.t = setInterval(() => { if (!S || document.hidden || this.enMini || G.FZ_CURM || (K.MUS && !K.MUS.on) || !ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+    this.t = setInterval(() => { if (!S || document.hidden || window.kPause?.paused || this.enMini || G.FZ_CURM || (K.MUS && !K.MUS.on) || !ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
       if (melodia) {
         if (document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo')) return;
         const deg = melodia[bar % 4][beat], final = S.rounds - S.round < 3;
@@ -226,14 +226,17 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  // Las telas y bases continuas tienen caras compartidas por ambas piernas.
-  // Difundir a través de la unión sin cortar triángulos ni juntar pies separados.
-  const joined = noCut && /^(geisha|komaun|monje|fenix|neko|buda|ryu|zumian)$/.test(PJK);
+  // Las telas y las patas de los personajes rearmados pueden compartir
+  // triángulos. Suavizar a través de esas aristas sin conectar pies separados.
+  const joined = noCut || PJK === 'yukata';
   const lower = B.map(b => /Leg|Foot|Toe/.test(b.name));
-  // Conservar la transición estrecha donde un área mayor arrastra el puño.
-  const ancho = !/^(kappa|shafu|kodama|yukata)$/.test(PJK);
+  const ancho = !/^(kappa|shafu|kodama)$/.test(PJK);
   const brazos = B.map(b => /Arm|Hand/.test(b.name));
-  const puente = brazos.map((arm, i) => arm || (PJK === 'zumian' || PJK === 'abuelo') && lower[i]);
+  // En una costura la cadera puede ser dominante en ambos extremos y
+  // ocultar un salto brusco en el peso de la pierna. Respetar los bajos
+  // manuales de Monje, el cinturón de Zumian y la separación de los pies.
+  const telaInferior = (joined && !armsOnly) || PJK === 'zumian' || PJK === 'abuelo';
+  const puente = brazos.map((arm, i) => (ancho && arm) || (telaInferior && lower[i]));
   const sides = B.map((_, i) => side(i));
   const dominante = new Int32Array(m), tela = new Uint8Array(m);
   let cur = W;
@@ -243,7 +246,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
     for (let i = 0; i < m; i++) {
       dominante[i] = top(cur[i]);
       tela[i] = 0;
-      if (ancho) for (const [b, w] of cur[i]) if (puente[b] && w > .008) { tela[i] = 1; break; }
+      for (const [b, w] of cur[i]) if (puente[b] && w > .008) { tela[i] = 1; break; }
     }
     const nx = cur.map((M, v) => {
       const d = dominante[v];
@@ -279,7 +282,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
         if (listo[v]) continue;
         listo[v] = 1;
         const y = pos.getY(i), x = pos.getX(i);
-        const tela = curva((-.58 - y) / .24) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
+        // La transición de la cadera llega hasta el bajo. Si termina antes
+        // de la rodilla, la túnica se pliega de golpe durante la reverencia.
+        const tela = curva((-.58 - y) / .36) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
         if (!tela) continue;
         const izq = curva((x + .35) / .70), pie = .16 * curva((-.78 - y) / .13);
         const M = cur[v], suma = [...M.values()].reduce((a, b) => a + b, 0) || 1;
@@ -322,9 +327,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
   // (solo los del hueco entre las piernas, cerca del centro: dentro de una misma pierna nunca se quita nada, o quedaba un hueco)
-  if (ix && !noCut) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])), mid = (t) => xHip == null || Math.abs(pos.getX(ix.getX(t)) - xHip) < .06; let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R') && (mid(t) || mid(t + 1) || mid(t + 2))) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
+  if (ix && !joined) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])), mid = (t) => xHip == null || Math.abs(pos.getX(ix.getX(t)) - xHip) < .06; let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R') && (mid(t) || mid(t + 1) || mid(t + 2))) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Mano y antebrazo amarrados a medias a la cadera o a las piernas (samurái): al subir el brazo esos puntos se quedaban atrás
-// y salía una punta roja. Cada punto se queda entero con el brazo o entero con el cuerpo, según qué pese más.
+// y salía una punta roja. La mano va con el brazo. En la manga se conserva una transición suave.
 const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, ix = g.index, B = o.skeleton.bones; if (!si || !sw || !ix) return 0;
   const arm = B.map(b => /^(Left|Right)(Arm|ForeArm|Hand)/.test(b.name)), deep = B.map(b => /ForeArm|Hand/.test(b.name)), low = B.map(b => /Hips|UpLeg|Leg$|Foot|Toe/.test(b.name)), N = si.count;
   // fracción «brazo» de cada punto que mezcla antebrazo/mano con cadera/piernas (-1 = no se toca)
@@ -336,7 +341,18 @@ const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIn
   let F = new Float32Array(M), C = new Float32Array(M); for (let i = 0; i < N; i++) { let wa = 0, wl = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) wa += w; else wl += w; } F[id[i]] += wa / (wa + wl || 1); C[id[i]]++; } for (let q = 0; q < M; q++) F[q] /= C[q] || 1;
   for (let it = 0; it < 3; it++) { const F2 = new Float32Array(M); for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } F = F2; }
   let n = 0; const W = [0, 0, 0, 0];
-  for (let i = 0; i < N; i++) { if (f[i] < 0) continue; const keepArm = (f[i] + F[id[i]]) / 2 >= .5; let t = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); W[k] = sw.getComponent(i, k); if (keepArm ? low[b] : arm[b]) W[k] = 0; t += W[k]; }
+  for (let i = 0; i < N; i++) {
+    if (f[i] < 0) continue;
+    const keepArm = (f[i] + F[id[i]]) / 2 >= .5;
+    let t = 0, mano = 0;
+    for (let k = 0; k < 4; k++) {
+      if (deep[si.getComponent(i, k)]) mano += sw.getComponent(i, k);
+    }
+    // En la sisa del samurái unas pocas centésimas de peso del antebrazo
+    // arrastraban toda la tela. Reducir el anclaje al torso gradualmente
+    // hasta que el antebrazo y la mano controlan al menos un 13 %.
+    const mezcla = keepArm ? Math.max(0, 1 - mano / .13) : 0;
+    for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); W[k] = sw.getComponent(i, k); if (keepArm ? low[b] : arm[b]) W[k] *= mezcla; t += W[k]; }
     if (t <= 0) continue; for (let k = 0; k < 4; k++) sw.setComponent(i, k, W[k] / t); n++; }
   // triángulos que pegan el antebrazo o la mano al cuerpo (malla fundida): se quitan, si no se estiran como una punta al mover el brazo
   const aw = (i) => { let wa = 0, dp = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) { wa += w; if (deep[b]) dp += w; } } return dp > .02 ? 2 : wa > .02 ? 1 : 0; };
@@ -350,7 +366,22 @@ let PJK = null; const PJ_MEMO = new Map(); G.FZ_PJ_MEMO = PJ_MEMO;
 const pjMemo = (ck, g, run) => { const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ix = g.index, M = ck && PJ_MEMO.get(ck);
   if (M && si && sw && M.si.length === si.array.length && M.sw.length === sw.array.length && (!M.ix) === (!ix) && (!ix || M.ix.length === ix.array.length)) {
     si.array.set(M.si); sw.array.set(M.sw); si.needsUpdate = true; sw.needsUpdate = true; if (ix) { ix.array.set(M.ix); ix.needsUpdate = true; } return; }
-  run(); if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
+  run();
+  // Las cuatro influencias se redondean por separado al escribirlas en
+  // la malla de 8 bits. Absorber el residuo en la influencia más fuerte
+  // evita que un vértice se mueva menos que su vecino al trasladar un hueso.
+  if (sw?.normalized && !sw.isInterleavedBufferAttribute && sw.itemSize === 4 && sw.array instanceof Uint8Array) {
+    const a = sw.array;
+    for (let i = 0; i < a.length; i += 4) {
+      const resto = 255 - a[i] - a[i + 1] - a[i + 2] - a[i + 3];
+      if (!resto || Math.abs(resto) > 2) continue;
+      let mayor = i;
+      for (let j = i + 1; j < i + 4; j++) if (a[j] > a[mayor]) mayor = j;
+      a[mayor] += resto;
+    }
+    sw.needsUpdate = true;
+  }
+  if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
 const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK ? PJK + '|' + (PJW ? 1 : 0) + '|' + (m.userData.rigFixed || m.userData.noCut ? 1 : 0) + '|' : null;
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const ck = ckBase && ckBase + (mi++) + '|' + o.geometry.attributes.position.count; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
     if (PJK === 'monje' || o.userData.pjw) {
@@ -1054,7 +1085,8 @@ class Stage {
     this.lk?.dispose();
     // Las fichas y sus mapas pueden sobrevivir en la caché del personaje.
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
-    const recursos = new Set([this.glow]);
+    const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
+    this.gestosDado?.clear();
     for (const sc of new Set([...this.keep, this.s])) {
       resOf(sc, recursos);
       sc.traverse(o => {
@@ -1702,7 +1734,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (hl) { hl.position.set(px, py + ky, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
-    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
       const st = S.st;
@@ -1747,9 +1779,9 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else dice.forEach(die => { if (DZ) DZ.burst(dth, die.position.clone(), 12, .9); J.shatter(die, dth ? dth.chip : dcol); });
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
-  if (dbl || avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, '✨'); J.voice(i, 'yay'); }
-  else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
-  else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
+  if (dbl || avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, 'luz'); J.voice(i, 'yay'); }
+  else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, 'gotas'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
+  else { act(o0, 'jump', 1); J.emote(o0, 'nota', 1000); J.voice(i, 'ok'); }
   if (dbl) addF(i, bonus); // bendición del dragón
   // Aprovechar la reacción para abrir hacia el recorrido, sin añadir esperas.
   const pos = o0.position.clone();
@@ -3472,6 +3504,8 @@ const leave = () => { if (!S) return; G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
 G.FZ_FULL = fullOn;
+G.FZ_SALIR = leave;
+G.FZ_VISTA_MAPA = (bi) => G.FZ_BOARDS[bi]?.map || `img/fiesta/maps/${bi}.webp`;
 // partida guardada (guardado.js): solo datos simples de cada jugador; los sellos de casilla se vuelven a poner después
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
 const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
@@ -3479,18 +3513,23 @@ const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x &
   bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
 const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5 ? { red: true, cheap: true } : null; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
-G.FZ_RESUME = (r) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r); };
+G.FZ_RESUME = (r, rec) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r, rec); };
 G.FZ_SNAP = (x) => S && fzSnap(S, x);
-const open = async (players, rounds, bi = 0, test = null, res = null) => { fullOn();
+const open = async (players, rounds, bi = 0, test = null, res = null, rec = null) => { fullOn();
   document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx" aria-label="Salir">×</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">${hudIcon('spark')}</button> <button class="pz-x" id="fzm" aria-label="Música">${hudIcon('music')}</button></span></div><button class="fz-rc" id="fzrc" hidden>Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
   S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; st.calm = () => S && S.st === st && st.s === S.board && !G.FZ_CURM && !st.render2; buildBoard(st, S); try { const c0 = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length || 1); st.look(c0, 34, 26); st.camP.copy(st.camT); st.camAt.copy(c0); } catch (e) { } /* mientras cargan los personajes, la cámara mira el mapa desde arriba (antes se iba al centro y atravesaba techos y personajes) */ try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); try { G.FZ_MARCAS && G.FZ_MARCAS(st, S); } catch (e) { console.warn('marcas', e); } G.FZ_MECA && G.FZ_MECA.setup(st, S); try { G.FZ_HOJU && G.FZ_HOJU.setup(st, S); } catch (e) { console.warn('hoju', e); } try { S.lobby = !test && G.FZ_SALIDA ? G.FZ_SALIDA.build(st, S, S.pl.map((p, i) => COLS[i])) : null; } catch (e) { console.warn('salida', e); S.lobby = null; } try { G.FZ_CESPED && G.FZ_CESPED(st, S); } catch (e) { console.warn('cesped', e); } if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt); if (res) fzRestore(res); S.pl.forEach(p => { p.out = S.lobby && (res ? p.out && p.pos === S.startAt : 1) ? 1 : 0; });
+  K.partidas?.inicio?.('fz', S, rec);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); st.lk && st.lk.track(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   if (res && S.marks0) { for (const [at, i] of Object.entries(S.marks0)) { try { if (S.tiles[at] && S.pl[i]) await putSeal(+i, +at); } catch (e) { console.warn('sello', e); } } S.marks0 = null; }
-  $('#fzx').onclick = () => { if (window.confirm(K.partidas && !test ? '¿Salir de la fiesta? La partida queda guardada en «Continuar».' : '¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
+  $('#fzx').onclick = () => {
+    if (G.FZ_MANDO?.salir?.()) return;
+    const guardada = K.partidas?.estado?.('fz', S)?.tipo === 'listo';
+    if (window.confirm(guardada ? '¿Salir de la Fiesta? Volverás al último punto guardado.' : '¿Salir de la Fiesta? Podrías perder el último avance.')) leave();
+  };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
   { const b = $('#fzlk'), L = G.FZ_LOOK; if (!L) b.remove(); else { const up = () => { b.style.opacity = L.on ? 1 : .45; }; up(); b.onclick = () => { L.set(!L.on); up(); K.toast && K.toast(L.on ? '✨ Gráficas consola: encendidas' : 'Gráficas normales'); }; } }
   const musicButton = $('#fzm');
@@ -3843,7 +3882,7 @@ const fiestaMain = async (P, how, test = null) => {
   const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 6.1 6.6.7-4.9 4.5 1.4 6.5L12 17.1l-5.9 3.3 1.4-6.5L2.6 9.4l6.6-.7z"/></svg>';
   const LOCK = '<svg viewBox="0 0 24 24"><path d="M7 10V7.5a5 5 0 0110 0V10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="2.6"/><circle cx="12" cy="15.2" r="1.7" fill="#0006"/></svg>';
   const CHEV = (d) => `<svg viewBox="0 0 24 24"><path d="${d ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const mapImg = (k) => (G.FZ_BOARDS[k] && G.FZ_BOARDS[k].map) || `img/fiesta/maps/${k}.webp`; // un tablero puede traer su propia foto (B.map)
+  const mapImg = G.FZ_VISTA_MAPA; // un tablero puede traer su propia foto (B.map)
   const elBg = (k) => `<div class="fz-el-bg"><div style="background-image:url(${mapImg(k)})"></div></div><div class="fz-el-vig"></div><div class="fz-el-dust">${Array.from({ length: 16 }, () => `<i style="--x:${ri(100)}%;--d:${(Math.random() * 8).toFixed(1)}s;--s:${(6 + Math.random() * 7).toFixed(1)}s"></i>`).join('')}</div>`;
   const noEm = (t) => String(t).replace(/\p{Extended_Pictographic}\uFE0F?\s?/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
   const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0) && !K.tester(P), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
@@ -3888,13 +3927,22 @@ const fiestaMain = async (P, how, test = null) => {
       <div class="fz-el-top"><button class="fz-el-bk" id="bk" title="Volver">${CHEV(0)}</button><div class="fz-el-h"><small>Paso 3 de 3</small><h2>¿Cuántas rondas?</h2></div>${steps3(3)}</div>
       <div class="fz-el-rs">${ROUNDS.map(([r, t, d, c], k) => `<button class="fz-el-rc ${c} ${rounds === r ? 'on' : ''}" data-r="${r}" style="--i:${k}"><div class="fz-el-rn">${ring(r)}<b>${r}</b><small>rondas</small></div><h3>${t}</h3><p>${d}</p>${prize(r) ? `<span class="fz-el-pz"><i>${STAR}</i>${prize(r)}</span>` : ''}</button>`).join('')}</div>
       <div class="fz-el-sum"><div class="fz-el-sb"><span class="fz-el-sm" style="background-image:url(${mapImg(bi)})"></span><span><small>Tablero</small><b>${esc(Bk.n)}</b></span></div><div class="fz-el-pls">${pls}</div></div>
-      <div class="fz-el-bot"><p class="fz-el-note">Toca debajo de cada jugador para darle <b>ventaja al empezar</b>: dos objetos o un goshuin. En las últimas 5 rondas llega la <b>recta final</b>.</p>${K.VOZ ? `<div class="fz-el-vl" role="group" aria-label="Idioma de las voces"><small>Voces</small>${[['es', 'Español'], ['en', 'English']].map(([l, t]) => `<button data-vl="${l}" class="${K.VOZ.lang() === l ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}<button class="fz-el-go fz-el-start" id="go"><b>¡Empezar la fiesta!</b>${CHEV(1)}</button></div></div>`;
+      <div class="fz-el-bot"><p class="fz-el-note">Toca debajo de cada jugador para darle <b>ventaja al empezar</b>: dos objetos o un goshuin. En las últimas 5 rondas llega la <b>recta final</b>.</p>${K.VOZ ? `<div class="fz-el-vl" role="group" aria-label="Voces de los personajes"><small>Voces</small>${[['es', 'Español'], ['en', 'English'], ['off', 'Sin voz']].map(([l,t]) => {
+        const activo = (K.VOZ.off() ? 'off' : K.VOZ.lang()) === l;
+        return `<button data-vl="${l}" aria-pressed="${activo}" class="${activo ? 'on' : ''}">${t}</button>`;
+      }).join('')}</div>` : ''}<button class="fz-el-go fz-el-start" id="go"><b>¡Empezar la fiesta!</b>${CHEV(1)}</button></div></div>`;
     $('#bk', ov).onclick = () => { ks('back'); wipe(() => mapScreen(), '図'); };
     $$('[data-r]', ov).forEach(b => b.onclick = () => { rounds = +b.dataset.r; ks('move'); const k = ROUNDS.findIndex(x => x[0] === rounds); [523, 659, 784, 1047].slice(0, k + 1).forEach((f, j) => tone(f, j * .06, .18, 'triangle', .05)); $$('[data-r]', ov).forEach(x => x.classList.toggle('on', x === b)); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
     $$('[data-hc]', ov).forEach(b => b.onclick = () => { const Q = K.state.profiles[b.dataset.hc]; if (!Q) return; const v = (hcOf(Q) + 1) % 3; hcSet[Q.id] = v; HC0[Q.id] = v; try { localStorage.kFzHc = JSON.stringify(HC0); } catch (_) {} ks('move'); tone([520, 700, 880][v], 0, .09, 'triangle', .05, v ? 1100 : 0);
       b.classList.remove('h0', 'h1', 'h2', 'pop'); b.classList.add('h' + v); b.innerHTML = `<span>${hcIco(v)}</span><small>${HC_TXT[v]}</small>`; void b.offsetWidth; b.classList.add('pop'); });
     // Mario 2026-12-20: voces de los personajes en español o en inglés (se recuerda en el aparato); al cambiar, el personaje del primer jugador lo dice
-    $$('[data-vl]', ov).forEach(b => b.onclick = () => { K.VOZ.setLang(b.dataset.vl); ks('move'); $$('[data-vl]', ov).forEach(x => x.classList.toggle('on', x === b));
+    $$('[data-vl]', ov).forEach(b => b.onclick = () => { K.VOZ.setLang(b.dataset.vl); ks('move');
+      const actual = K.VOZ.off() ? 'off' : K.VOZ.lang();
+      $$('[data-vl]', ov).forEach(x => {
+        const on = x.dataset.vl === actual;
+        x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on));
+      });
+      if (actual === 'off') return;
       const s0 = slots.find(s => s.kind === 'human'), Q = s0 && K.state.profiles[s0.pid], c = Q && myC(Q); if (c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true }); });
     $('#go', ov).onclick = () => { ks('start'); startGame(); }; };
   const startGame = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; const hc = test ? 0 : hcOf(Q); pl.push(Object.assign({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q), dev: s.dev || null }, hc === 1 ? { hc, items: ['dado2', 'azar'] } : hc === 2 ? { hc, lan: 1 } : {})); } else { const taken = pl.map(x => x.c && x.c.pj).concat(humans().map(([s2]) => String(chosen[s2.pid] || '').replace('pj:', ''))), free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')); const c = free.length ? (k => ({ pj: k, nick: PJ[k] }))(free[ri(free.length)]) : pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { pj: 'kitsune', nick: PJ.kitsune }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c, lvl: s.lvl ?? 1 }); } });
@@ -3912,7 +3960,7 @@ G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return
 G.FZK = { localRect, wipe, host, img, pjCut, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
-  meta: (s, x) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: x?.ph === 'podio' ? 'Premios y ganador' : `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
-  open: (d) => G.FZ_RESUME(d) });
+  meta: (s, x) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: x?.ph === 'podio' ? 'Premios y ganador' : `Ronda ${s.round} de ${s.rounds}`, map: G.FZ_VISTA_MAPA(s.bi), pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
+  open: (d, Q, rec) => G.FZ_RESUME(d, rec) });
 G._fz = () => S; G._fzOpen = (pl, r, bi, test) => open(pl, r, bi, test); G._fzMecA = () => mecA(); G._fzClash = (i) => clashSpace(i); G._fzRev = (i) => revBack(i); G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzEvt = (i) => eventSpace(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzTeamRound = (k) => { S.forceTeam = k; return miniRound().finally(() => { if (S) S.forceTeam = null; }); }; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();

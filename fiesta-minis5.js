@@ -102,7 +102,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     jo.add(mesh(lathe([[.0, 4.02], [.2, 4.02], [.24, 4.1], [.14, 4.16], [.2, 4.3], [.16, 4.44], [.06, 4.58], [0, 4.66]], 16), goldJ));
     const ash = mesh(new TH.CircleGeometry(1.32, 32), Mt(0xc9c2b4, { roughness: 1 }), 0, 1.79, 0); ash.rotation.x = -Math.PI / 2; jo.add(ash);
     { const FX2 = G.FZ_FX2; if (FX2) { const B = FX2.B(); for (let k = 0; k < 22; k++) { const a = Math.random() * 7, r = Math.random() * .95; B.seg([Math.cos(a) * r, 1.78, Math.sin(a) * r], [Math.cos(a) * r + rnd(-.12, .12), 2.4, Math.sin(a) * r + rnd(-.12, .12)], .02, .02, k % 3 ? 0x8a3a20 : 0x3f6a2a); } jo.add(B.mesh({ m: { roughness: .8 } })); } }
-    const bigSmoke = setInterval(() => st.burst(new TH.Vector3(rnd(-.6, .6), 2.4, -4 + rnd(-.5, .5)), ['#ffffff', '#e9e4dc'], 2, { spd: .5, up: 1.5, g: -1.2, size: 1.2, life: 2200 }), 160);
+    const bigSmoke = setInterval(() => !window.kPause?.paused && st.burst(new TH.Vector3(rnd(-.6, .6), 2.4, -4 + rnd(-.5, .5)), ['#ffffff', '#e9e4dc'], 2, { spd: .5, up: 1.5, g: -1.2, size: 1.2, life: 2200 }), 160);
     // materiales compartidos de los faroles (se crean una vez por partida)
     const FM = { stone: new TH.MeshStandardMaterial({ map: granTex(), color: 0xd8d2c6, roughness: .92 }), bronze, gold: goldJ,
       lacq: new TH.MeshStandardMaterial({ color: 0xc0281c, roughness: .32, metalness: .1 }), roof: roofJ,

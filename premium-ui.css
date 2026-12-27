@@ -272,3 +272,8 @@ body.kd-on .kd-dock,.kd-sheet .kd-card{
   .kx-hub.kh .kh-g{--w:min(calc((100vw - 120px) / 7),22svh)}
   .kx-hub.kh .kh-g b{font-size:clamp(16px,1.55vw,20px)}
 }
+
+/* El destino del audio se explica antes de pulsar, también sin conexión. */
+.mic-info{display:flex;align-items:center;gap:10px;max-width:min(96%,440px);box-sizing:border-box;margin:8px auto;padding:10px 14px;text-align:left;background:#e6f6f4;color:#154555;border:1px solid #87cbc5;border-radius:16px;font:600 13px/1.32 system-ui,sans-serif}
+.mic-info svg{color:#0b766c;flex:none}.mic-info b,.mic-info span{display:block}.mic-info b{font-size:14px;font-weight:850}
+.talk-in #tmic svg{width:28px;height:28px;vertical-align:middle}

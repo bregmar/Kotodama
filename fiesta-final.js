@@ -344,7 +344,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();
     cfI = setInterval(() => {
       if (st.dead || S.finCtx !== ctx || st.s !== ctx.sc) { clearInterval(cfI); return; }
-      cf();
+      if (!window.kPause?.paused) cf();
     }, 1500);
     act(wm, 'dance', 11); await U.wait(1900); U.champ(null);
     const c = wp.clone().setY(wp.y + .95), R = 4.65; await orbit(st, c, R, 1.4, -.84, U.skip ? 60 : 3200, wm); await orbit(st, c, R, 1.4, .84, U.skip ? 60 : 4200, wm); // vuelta por delante (atrás está el biombo)

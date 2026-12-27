@@ -17,7 +17,6 @@ const AVG = new WeakMap();
 const baseCol = (m) => { const TH = T(), c = (m.color || new TH.Color(1, 1, 1)).clone(); const tx = m.map, im = tx && tx.image; if (!im) return c;
   if (!AVG.has(tx)) { let a = null; try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4, L = (v) => { v /= 255 * n; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; a = [L(r), L(g), L(b)]; } catch (e) {} AVG.set(tx, a); }
   const a = AVG.get(tx); if (a) { c.r *= a[0]; c.g *= a[1]; c.b *= a[2]; } return c; };
-const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const U = { t: { value: 0 } };
 
 // El viento ya aparta las matas al contacto. Su estela sigue los pies del
@@ -138,7 +137,7 @@ const buildMask = (st, S, grounds, B, Y) => { const TH = T(), r = st.r, s = st.s
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = ((N - 1 - y) * N + x) * 4; im.data[j] = cov[i] * 255; im.data[j + 1] = Math.min(255, ao[i] * 255 * 1.25); im.data[j + 2] = 0; im.data[j + 3] = 255; }
   cx.putImageData(im, 0, 0);
   const tx = new TH.CanvasTexture(cv); tx.generateMipmaps = false; tx.minFilter = tx.magFilter = 1006; tx.wrapS = tx.wrapT = 1001; tx.needsUpdate = true;
-  return { tx, cov, ao, gy, at: (x, z) => { const u = Math.floor((x - B.x) / B.z * N), v = Math.floor((z - B.y) / B.w * N); if (u < 0 || v < 0 || u >= N || v >= N) return -1; return v * N + u; } };
+  return { tx, cov, gy, at: (x, z) => { const u = Math.floor((x - B.x) / B.z * N), v = Math.floor((z - B.y) / B.w * N); if (u < 0 || v < 0 || u >= N || v >= N) return -1; return v * N + u; } };
 };
 
 // ---------- parche del suelo: manchas de color, raíz oscura bajo el pelo y sombra de contacto ----------
@@ -151,6 +150,9 @@ const groundPatch = (mesh, M) => { const m0 = mesh.material, m = m0.clone(); con
         vec3 tn = cspTint(vWpC.xz); vec3 gc = diffuseColor.rgb * tn * mix(.65, .89, far) * mix(1., .67, mk.g) * (1. - .44 * mk.b);
         diffuseColor.rgb = mix(diffuseColor.rgb * mix(1., .8, mk.g * smoothstep(.2, .7, vNyC)), gc, gm); }`);
     sh.uniforms.uCsL = { value: 1 }; };
+  // El uniforme se enlaza en onBeforeCompile. Stage rastrea las propiedades
+  // directas del material para liberar su textura al abandonar el tablero.
+  m.kPrado = M.tx;
   m.customProgramCacheKey = () => 'csp-g|' + pk; mesh.material = m; mesh.userData.cspG = 1; };
 
 // Altura y reflejo de la hierba corta. Una textura repetible por tablero
@@ -408,15 +410,19 @@ const flowers = (st, S, M, grounds, B, n, enCamino) => { const TH = T(); const F
       if (!isG(cc[0], cc[1], cc[2])) continue;
       area += a; tris.push(area, va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z); } });
   const nt = tris.length / 10; if (!nt) return [];
-  const sample = () => { const r = Math.random() * area; let lo = 0, hi = nt - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (tris[md * 10] < r) lo = md + 1; else hi = md; } const k = lo * 10; let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+  // Una partida restaurada recupera su mismo jardín. Las flores no consumen
+  // las tiradas de azar de los personajes ni de los minijuegos.
+  const azar = G.FZ_TK?.rng?.(127 * S.bi + 7129) || Math.random;
+  const rnd = (a,b) => a + azar() * (b-a);
+  const sample = () => { const r = azar() * area; let lo = 0, hi = nt - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (tris[md * 10] < r) lo = md + 1; else hi = md; } const k = lo * 10; let u = azar(), v = azar(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
     return [tris[k + 1] + (tris[k + 4] - tris[k + 1]) * u + (tris[k + 7] - tris[k + 1]) * v, tris[k + 2] + (tris[k + 5] - tris[k + 2]) * u + (tris[k + 8] - tris[k + 2]) * v, tris[k + 3] + (tris[k + 6] - tris[k + 3]) * u + (tris[k + 9] - tris[k + 3]) * v]; };
   const free = (x, y, z) => { const i = M.at(x, z); if (i < 0) return false; if (M.cov[i] > 0 || Math.abs(M.gy[i] - y) > .4) return false; // tapado o bajo otra cosa
     const d = Math.round(.35 / (B.z / N)); for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const j = i + dz * N + dx; if (j >= 0 && j < N * N && M.cov[j] > 0) return false; } return true; };
   // las casillas no llevan flores encima ni pegadas
   const tiles = (S.pts || []).map(v => [v.x, v.z]); const nearTile = (x, z) => tiles.some(([a, b]) => (a - x) * (a - x) + (b - z) * (b - z) < 1.3);
   const per = KINDS.map(() => []); let made = 0, tries = 0;
-  while (made < n && tries++ < n * 4) { const c = sample(); const kd = Math.floor(Math.random() * KINDS.length); const cnt = 2 + Math.floor(Math.random() * 6); const sp = rnd(.25, .6);
-    for (let j = 0; j < cnt && made < n; j++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * sp, x = c[0] + Math.cos(a) * rr, z = c[2] + Math.sin(a) * rr; const i = M.at(x, z); if (i < 0) continue; const y = M.gy[i]; if (y < -1e3 || !free(x, y, z) || nearTile(x, z)) continue; per[kd].push([x, y, z]); made++; } }
+  while (made < n && tries++ < n * 4) { const c = sample(); const kd = Math.floor(azar() * KINDS.length); const cnt = 2 + Math.floor(azar() * 6); const sp = rnd(.25, .6);
+    for (let j = 0; j < cnt && made < n; j++) { const a = azar() * 6.283, rr = Math.sqrt(azar()) * sp, x = c[0] + Math.cos(a) * rr, z = c[2] + Math.sin(a) * rr; const i = M.at(x, z); if (i < 0) continue; const y = M.gy[i]; if (y < -1e3 || !free(x, y, z) || nearTile(x, z)) continue; per[kd].push([x, y, z]); made++; } }
   // Aprovechar el canal azul libre del mapa de contacto. Un solo sello reutilizable,
   // sin sombras dinámicas, sin añadir una textura al sombreador.
   const ctx = M.tx.image.getContext('2d'), stamp = document.createElement('canvas');
@@ -473,9 +479,13 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
   if (prado) st.s.traverse(o => {
     if (o.isInstancedMesh && (o.userData.tuft || o.userData.corola)) despejar(o, enCamino);
   });
-  // suelos: mallas grandes, con buena parte verde y mirando hacia arriba
+  // Las islas ya indican su suelo. Los montes lejanos cumplen también
+  // la prueba de área verde, pero al incluirlos se diluye la máscara de
+  // caminos y las flores se sortean casi todas fuera de la zona jugable.
+  const suelo = S.scn?.terr || S.terrain;
   const grounds = []; st.s.updateMatrixWorld(true);
-  st.s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.csp) return; const m = o.material; if (!m || Array.isArray(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.transparent) return;
+  G.FZ_CESPED.dbg = [];
+  const examinar = o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.csp) return; const m = o.material; if (!m || Array.isArray(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.transparent) return;
     const g = o.geometry; if (!g || !g.attributes.position || !g.attributes.normal) return; if (!g.boundingBox) g.computeBoundingBox(); const bb = new TH.Box3().copy(g.boundingBox).applyMatrix4(o.matrixWorld);
     if (bb.max.x - bb.min.x < 12 || bb.max.z - bb.min.z < 12 || bb.max.x - bb.min.x > 200) return;
     // área (vista desde arriba) de triángulos verdes que miran hacia arriba: el suelo tiene mucha, un árbol o arbusto poca
@@ -488,7 +498,12 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
       const cy = uz * vx - ux * vz, cx = uy * vz - uz * vy, cz = ux * vy - uy * vx, A = Math.hypot(cx, cy, cz) / 2; if (A <= 0) continue; ta += A; if (Math.abs(cy) / (2 * A) < .75) continue;
       const cr = (c ? (c.getX(a) + c.getX(b) + c.getX(d)) / 3 : 1) * mc.r, cg = (c ? (c.getY(a) + c.getY(b) + c.getY(d)) / 3 : 1) * mc.g, cb = (c ? (c.getZ(a) + c.getZ(b) + c.getZ(d)) / 3 : 1) * mc.b;
       if (isG(cr, cg, cb)) { ga += Math.abs(cy) / 2; gn += stp; } }
-    ga *= stp; (G.FZ_CESPED.dbg = G.FZ_CESPED.dbg || []).push([p.count, ga | 0, gn, (ga / Math.max(1, gn)).toFixed(3)]); if (ga > 90 && ga / Math.max(1, gn) > .03) grounds.push(o); });
+    ga *= stp;
+    G.FZ_CESPED.dbg.push([p.count, ga | 0, gn, (ga / Math.max(1, gn)).toFixed(3)]);
+    if (ga > 90 && ga / Math.max(1, gn) > .03) grounds.push(o);
+  };
+  if (suelo?.isMesh && suelo.parent) examinar(suelo);
+  else st.s.traverse(examinar); // compatibilidad con tableros sin suelo declarado
   if (!grounds.length) return;
   const BB = new TH.Box3(); grounds.forEach(o => BB.union(new TH.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)));
   const pad = 2, B = { x: BB.min.x - pad, y: BB.min.z - pad, z: Math.max(BB.max.x - BB.min.x, BB.max.z - BB.min.z) + pad * 2 }; B.w = B.z;
@@ -509,6 +524,12 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
   let fr = 0, acc = 0, last = performance.now(), cut = 0;
   st.upd.push(() => { const now = performance.now(), dt = now - last; last = now; if (G.FZ_CURM || dt > 250) return; fr++; acc += dt; if (fr < 90) return; const fps = 1000 / (acc / fr); fr = 0; acc = 0;
     if (fps < 36 && cut < 2) { cut++; const nl = Math.min(M.L.value, Math.max(4, Math.round(M.L.value * .65))); sh.forEach(im => { im.count = nl; }); M.L.value = nl; } });
+  // Los dos mapas de CPU solo se necesitan para plantar. Desde aquí se
+  // dibuja con la máscara de GPU. Soltar 2 × 1024² flotantes (8 MiB).
+  M.cov = M.gy = null;
+  M.tx.addEventListener('dispose', () => {
+    if (G.FZ_CESPED.last?.M === M) G.FZ_CESPED.last = null;
+  });
   G.FZ_CESPED.last = { grounds: grounds.length, shells: sh.length, L, flowers: fl.reduce((a, m) => a + m.count, 0), ms: Math.round(performance.now() - t0), B, M };
 };
 })();

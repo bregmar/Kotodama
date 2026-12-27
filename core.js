@@ -176,7 +176,16 @@ K.listen = (lang, onPartial, opt = {}) => {
     }, 250);
     stopFn = () => { mine = true; setTimeout(finish, hold ? 700 : 350); try { r.stop(); } catch (e) { } };
   });
-  return { promise: p, stop: () => stopFn() };
+  const ocultar = () => { if (document.hidden) stopFn(); };
+  const salir = () => stopFn();
+  const limpiar = () => {
+    document.removeEventListener('visibilitychange', ocultar);
+    window.removeEventListener('pagehide', salir);
+  };
+  document.addEventListener('visibilitychange', ocultar);
+  window.addEventListener('pagehide', salir);
+  p.then(limpiar, limpiar);
+  return { promise: p, stop: salir };
 };
 
 // ---------- comparación de pronunciación ----------
@@ -339,13 +348,26 @@ K.order = () => PEOPLE.map(p => p.id);
 K.blankProfile = (id) => blankProfile(PEOPLE.find(p => p.id === id));
 K.cur = () => K.state && K.state.profiles[K.state.current];
 let saveT = null; const dirty = new Set();
-// guarda en localStorage; si el aparato se quedó sin espacio, borra primero lo que se puede rehacer
-// (registro de errores, autoguardados de partidas y luego ranuras viejas) para que el avance nunca se pierda
-K.lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { }
-  try { const ks = Object.keys(localStorage), t = (x) => { try { return JSON.parse(localStorage.getItem(x)).t || 0; } catch (_) { return 0; } };
-    const drop = ['kErrLog'].concat(ks.filter(x => /^kSave_.*_auto$/.test(x)).sort((a, b) => t(a) - t(b)), ks.filter(x => /^kSave_/.test(x) && !/_auto$/.test(x) && x !== 'kSave_run').sort((a, b) => t(a) - t(b)));
-    for (const x of drop) { if (x === k) continue; localStorage.removeItem(x); try { localStorage.setItem(k, v); console.warn('espacio liberado: ' + x); return true; } catch (_) { } } } catch (e) { }
-  return false; };
+// Un fallo al guardar el perfil no autoriza a borrar las partidas de la familia.
+let avisoEspacio = false;
+K.lsSet = (k, v) => {
+  try {
+    try { localStorage.setItem(k, v); }
+    catch (e) {
+      if (e.name !== 'QuotaExceededError' || !localStorage.getItem('kErrLog')) throw e;
+      localStorage.removeItem('kErrLog');
+      localStorage.setItem(k, v);
+    }
+    avisoEspacio = false;
+    return true;
+  } catch (e) {
+    if (!avisoEspacio && document.body) {
+      avisoEspacio = true;
+      K.toast('No se pudo guardar el perfil en este dispositivo. Revisa el espacio disponible.', 5200);
+    }
+    return false;
+  }
+};
 K.save = (id) => {
   const now = Date.now();
   if (id === '_settings') K.state.settings.t = now; else if (id) K.state.profiles[id].t = now;

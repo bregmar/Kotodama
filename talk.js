@@ -8,13 +8,13 @@ const TURNS = 6, PASS = 60;
 K.hearStop = () => { K.capStop && K.capStop(); if (K._hearH) K._hearH.stop(); };
 K.hear = async (lang, onPartial, hold) => {
   if (K.azureReady()) {
-    K.micPrime(); K._capStop = false; const SDK = await K.loadAzure();
+    const { SDK, toma } = await K.micAzure();
     const { cfg, push, audio } = K.azRecognizer(SDK, lang);
     const rec = new SDK.SpeechRecognizer(cfg, audio);
     rec.recognizing = (_, e) => onPartial && onPartial(e.result.text);
     const heard = new Promise((res, rej) => rec.recognizeOnceAsync(r => { rec.close(); res((r && r.text) || ''); }, e => { rec.close(); rej(e); }));
-    const cap = K.capture(push, K._onLevel, hold).catch(e => { try { push.close(); } catch (x) { } throw e; });
-    return (await Promise.all([heard, cap]))[0];
+    const cap = K.capture(push, K._onLevel, hold, toma).catch(e => { try { push.close(); } catch (x) { } throw e; });
+    try { return (await Promise.all([heard, cap]))[0]; } finally { K.micFin(toma); }
   }
   if (K.canListen()) { const h = K._hearH = K.listen(lang, onPartial, { hold }); const alts = await h.promise; K._hearH = null; return alts[0] || ''; }
   return null;
@@ -137,7 +137,8 @@ K.runTalk = (P, node, done) => {
   const ov = document.createElement('div'); ov.className = 'talk-ov';
   ov.innerHTML = `<div class="talk-top">${window.mascot('baku', 'idle', 64)}<div style="flex:1"><b>Conversación con Baku</b><small>${esc(x.topics.join(' · '))} · ${mode === 'guided' ? 'práctica guiada' : 'con Claude'}</small></div><div class="talk-dots">${Array.from({ length: TURNS }, (_, k) => `<i data-d="${k}"></i>`).join('')}</div></div>
     <div class="talk-log" id="tlog"></div>
-    <div class="talk-in"><button class="talk-mic" id="tmic" aria-label="Hablar">🎤</button><input id="ttx" placeholder="Escribe en ${esc(x.L.low)}…" autocomplete="off" autocapitalize="off"><button class="btn" id="tsend">Enviar</button></div>`;
+    <div class="mic-info" id="talk-info">${K.micInfo(K.azureReady())}</div>
+    <div class="talk-in"><button class="talk-mic" id="tmic" aria-label="Mantén pulsado para hablar" aria-describedby="talk-info">${K.ic.mic}</button><input id="ttx" placeholder="Escribe en ${esc(x.L.low)}…" autocomplete="off" autocapitalize="off"><button class="btn" id="tsend">Enviar</button></div>`;
   document.body.appendChild(ov);
   const log = $('#tlog', ov);
   const add = (html, cls) => { const d = document.createElement('div'); d.className = 'tb ' + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
@@ -198,12 +199,13 @@ K.runTalk = (P, node, done) => {
   $('#ttx', ov).onkeydown = (e) => { if (e.key === 'Enter') send(e.target.value); };
   const mic = $('#tmic', ov);
   // mantener presionado mientras hablas
-  let held = false, downAt = 0;
+  let held = false, downAt = 0, escuchando = false;
   mic.addEventListener('pointerdown', async (ev) => {
-    ev.preventDefault(); if (busy || held) return; held = true; downAt = Date.now(); try { mic.setPointerCapture(ev.pointerId); } catch (e) { }
+    ev.preventDefault(); if (busy || held || escuchando) return; escuchando = held = true; downAt = Date.now(); try { mic.setPointerCapture(ev.pointerId); } catch (e) { }
     try { speechSynthesis.cancel(); } catch (e) { } mic.classList.add('rec'); const inp = $('#ttx', ov); inp.placeholder = 'Te escucho… suelta al terminar';
-    try { const t = await K.hear(x.lang, p => { inp.value = p; }, true); mic.classList.remove('rec'); inp.placeholder = ''; if (t == null) { K.toast('Aquí no hay micrófono: escribe tu respuesta'); return; } if (t) send(t); else K.toast(Date.now() - downAt < 600 ? 'Mantén presionado el micrófono mientras hablas' : 'No te escuché bien, intenta otra vez'); }
-    catch (e) { mic.classList.remove('rec'); inp.placeholder = ''; K.toast(e && e.code === 'not-allowed' ? 'Permite el micrófono para hablar' : 'No pude escuchar; puedes escribir'); }
+    try { const t = await K.hear(x.lang, p => { inp.value = p; }, true); if (!mic.isConnected) return; mic.classList.remove('rec'); inp.placeholder = ''; if (t == null) { K.toast('Aquí no hay micrófono: escribe tu respuesta'); return; } if (t) send(t); else K.toast(Date.now() - downAt < 600 ? 'Mantén presionado el micrófono mientras hablas' : 'No te escuché bien, intenta otra vez'); }
+    catch (e) { if (!mic.isConnected) return; mic.classList.remove('rec'); inp.placeholder = ''; K.toast(e && e.code === 'not-allowed' ? 'Permite el micrófono para hablar' : 'No pude escuchar. Puedes escribir.'); }
+    finally { escuchando = false; }
   });
   const up = () => { if (!held) return; held = false; K.hearStop(); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => mic.addEventListener(e, up));
