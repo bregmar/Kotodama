@@ -74,6 +74,76 @@ const crest = type => {
     }
   }));
 };
+// Una pincelada elemental se enrolla en el aire al cargar y se abre sobre la
+// piedra al acertar. La textura conserva su color incluso sobre fondos claros.
+const tinta = {
+  agua:     ['#193fb3', '#22d7ff', '#caffff'],
+  fuego:    ['#ad1938', '#ff6d15', '#ffea79'],
+  planta:   ['#096444', '#7cd632', '#efff95'],
+  tierra:   ['#77362e', '#d88b42', '#ffe291'],
+  rayo:     ['#c05d1c', '#ffc900', '#fff9ac'],
+  espiritu: ['#592399', '#b371ff', '#f9cfff'],
+  neutro:   ['#a0472d', '#ffbe40', '#fff0b8']
+};
+const pincel = (sc, tipo) => {
+  const id = Object.prototype.hasOwnProperty.call(tinta, tipo) ? tipo : 'neutro';
+  const mapas = sc.pinceles || (sc.pinceles = new Map());
+  if (!mapas.has(id)) mapas.set(id, canvasTex(512, 128, g => {
+    const [sombra, vivo, luz] = tinta[id];
+    g.lineJoin = g.lineCap = 'round';
+    const trazo = (d, color, ancho, brillo = 0) => {
+      g.lineWidth = ancho; g.strokeStyle = color;
+      g.shadowBlur = brillo; g.shadowColor = vivo;
+      g.stroke(d);
+    };
+    const cola = new Path2D('M6 101 Q95 43 220 68 C284 82 343 79 404 54 S474 35 486 42');
+    const cuerpo = new Path2D('M7 102 Q118 30 220 61 C304 84 347 59 404 39 Q453 21 498 38 Q454 41 435 60 C362 102 299 102 220 77 Q112 54 7 102');
+    g.fillStyle = vivo; g.shadowColor = vivo; g.shadowBlur = 18;
+    g.fill(cuerpo); g.fill(cuerpo);
+    trazo(cuerpo, sombra, 2.8);
+    trazo(cola, luz, 10, 8); trazo(cola, '#fffbea', 4);
+    trazo(new Path2D('M73 97 Q147 61 213 87 T376 93 M94 49 Q157 29 239 53 T405 27'), luz, 3, 6);
+    const sello = new Path2D(emblems[id]);
+    for (const [x,y,k] of [[133,52,.85],[198,44,1.13],[338,114,.86],[428,94,1.22],[466,72,.73]]) {
+      g.save(); g.translate(x, y); g.scale(k, k);
+      trazo(sello, sombra, 4); g.fillStyle = luz; g.fill(sello);
+      trazo(sello, '#fffdf0', 1.4); g.restore();
+    }
+    const estrella = new Path2D('M0 -16 Q2 -2 13 0 Q2 2 0 16 Q-2 2 -13 0 Q-2 -2 0 -16');
+    for (const [x,y,k] of [[49,62,.54],[163,94,.74],[265,34,.56],[392,62,1.06],[462,25,.49]]) {
+      g.save(); g.translate(x, y); g.scale(k, k);
+      g.shadowBlur = 7; g.fillStyle = '#fff'; g.fill(estrella); g.restore();
+    }
+  }));
+  return mapas.get(id);
+};
+// Dos trazos ahusados en una sola malla. Los vértices son fijos durante
+// toda la animación. El material y la geometría los retira Scene.loop.
+const cintas = (sc, tipo, suelo) => {
+  const TH = T(), geo = new TH.BufferGeometry(), pos = [], uv = [], idx = [];
+  const pasos = 44;
+  for (let lado = 0; lado < 2; lado++) {
+    for (let j = 0; j <= pasos; j++) {
+      const u = j / pasos, a = (u * (suelo ? 1.03 : 1.24) + lado) * Math.PI;
+      const x = Math.sin(a), z = Math.cos(a), n = pos.length / 3;
+      if (suelo) pos.push(.48 * x, 0, .48 * z, x, 0, z);
+      else {
+        const y = (u - .5) * .19 + (lado ? .044 : -.044);
+        pos.push(x, y - .153, z, x, y + .153, z);
+      }
+      uv.push(u, 0, u, 1);
+      if (j < pasos) idx.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+    }
+  }
+  geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const mat = new TH.MeshBasicMaterial({ map: pincel(sc, tipo), transparent: true, opacity: 0,
+    side: TH.DoubleSide, depthWrite: false, toneMapped: false });
+  mat.forceSinglePass = true;
+  const obj = new TH.Mesh(geo, mat); obj.renderOrder = 2;
+  return obj;
+};
 const texInit = () => {
   if (DOT) return;
   DOT = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -227,7 +297,7 @@ A.Scene = class {
       }
       // El peso se apoya en el suelo. Al iniciar una acción cede el movimiento de reposo.
       const lift = m.baseY + (m.dy || 0);
-      const idle = 1 / (1 + 8 * Math.abs(m.lean || 0) + 4 * Math.abs(m.sq || 0) + Math.abs(lift));
+      const idle = 1 / (1 + 8 * Math.abs(m.lean || 0) + 4 * Math.abs(m.sq || 0) + Math.abs(lift) + 12 * Math.abs(m.soft?.uCarga?.value.x || 0));
       const breath = K.pulsoArena ? K.pulsoArena(m, dt, idle) : Math.sin(t * 2.3 + m.ph) * idle;
       const lean = (m.lean || 0) * .78, compression = (m.sq || 0) * .15;
       const zoom = m.soft ? 1 : 1 + breath * .016;
@@ -486,22 +556,88 @@ A.Scene = class {
     const t0 = performance.now();
     this.fx.push({ obj: grp, update: (now) => { const k = (now - t0) / ms; os.forEach((s, i) => { const a = i / n * Math.PI * 2 + k * 8, r = 2.4 * (1 - ease.in(k)); s.position.set(at.x + Math.cos(a) * r, at.y + Math.sin(k * 6 + i) * .4, at.z + Math.sin(a) * r); s.material.opacity = 1 - Math.max(0, k - .85) / .15; }); return k < 1; } });
   }
-  charge(i, color, ms = 900) {
-    const m = this.mons[i], c = m.g.position.clone().setY(m.h * .5), TH = T(); const n = 70; const pos = new Float32Array(n * 3); const st = [];
-    for (let j = 0; j < n; j++) { const a = Math.random() * Math.PI * 2, e = (Math.random() - .5) * 2, r = 4 + Math.random() * 3; st.push([Math.cos(a) * r, e * 3, Math.sin(a) * r, Math.random() * .4]); }
-    const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
-    const pts = new TH.Points(geo, new TH.PointsMaterial({ map: DOT, color, size: .45, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); this.s.add(pts); const t0 = performance.now();
-    this.fx.push({ obj: pts, update: (now) => { const k = (now - t0) / ms; const p = geo.attributes.position; for (let j = 0; j < n; j++) { const q = Math.max(0, Math.min(1, (k - st[j][3]) / .6)), f = 1 - ease.in(q); p.setXYZ(j, c.x + st[j][0] * f, c.y + st[j][1] * f, c.z + st[j][2] * f); } p.needsUpdate = true; return k < 1; } });
-    this.glowAt(c, color, m.h * 2.2, ms);
+  charge(i, color, ms = 900, tipo, tecnica) {
+    const m = this.mons[i], TH = T();
+    if (!window.Path2D || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.glowAt(m.g.position.clone().setY(m.h * .43), color, m.h * 1.25, ms);
+      return;
+    }
+    const h = m.h, ancho = Math.max(.85 * h, m.w), signo = i ? -1 : 1;
+    const cinta = cintas(this, tipo, false);
+    const grupo = new TH.Group();
+    grupo.add(cinta);
+    // El lado cercano siempre pasa junto a los pies. El lejano sube hasta
+    // los hombros. Al rodear al actor la cinta queda detrás de su silueta.
+    const n = ms < 700 ? 20 : 36;
+    const geo = new TH.BufferGeometry();
+    const pos = new TH.Float32BufferAttribute(new Float32Array(n * 3), 3);
+    geo.setAttribute('position', pos);
+    const motas = new TH.Points(geo, new TH.PointsMaterial({ map: DOT, color,
+      size: h * .095, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending }));
+    motas.frustumCulled = false;
+    grupo.add(motas);
+    const estilo = A.MOVE_BODY?.[tecnica];
+    const salto = ['leap', 'pounce', 'dig', 'stomp', 'dash', 'headbutt'].includes(estilo);
+    const gesto = (id, segundos) => {
+      try { m.cara?.set(id, segundos); }
+      catch (err) { m.cara = null; window.kLogErr?.(err, 'arena-gesto'); }
+    };
+    const apoyo = m.soft?.uCarga?.value;
+    if (tecnica) gesto('focus', ms / 1000);
+    let decidido = false;
+    addFx(this, grupo, ms, k => {
+      const recoger = ease.io(Math.min(1, k / .71)), soltar = ease.io(Math.max(0, (k - .71) / .29));
+      const tension = recoger - soltar;
+      // El Golpe Final ya tiene anticipación propia. En el resto se apoyan
+      // los pies, se gira la parte alta y se recoge el gesto antes de atacar.
+      if (tecnica) {
+        const fuerza = tension * (salto ? 1 : .76);
+        const giro = k < 1 ? signo * (tension * .13 - .042 * Math.sin(Math.PI * soltar)) : 0;
+        apoyo?.set(-.064 * fuerza, -.045 * fuerza, giro);
+        if (!decidido && k >= .72) {
+          decidido = true;
+          gesto('effort', .4 + ms * .00027);
+        }
+      }
+      const r = ancho * Math.min(1, .60 + .45 * this.cam.aspect) * (.82 - .23 * recoger + .22 * soltar);
+      const alpha = Math.min(1, k * 6, (1 - k) * 5);
+      const fase = signo * (k * 2.3 + recoger * 1.6 + soltar * .65) + .3;
+      grupo.position.copy(m.g.position);
+      grupo.rotation.y = Math.atan2(this.cam.position.x - grupo.position.x, this.cam.position.z - grupo.position.z);
+      cinta.rotation.set(.24 * h / r, fase, 0, 'XYZ');
+      cinta.scale.set(r, h, r);
+      cinta.position.y = h * (.36 + .09 * recoger - .09 * soltar);
+      cinta.material.opacity = alpha;
+      for (let j = 0; j < n; j++) {
+        const u = (j * .618 + k * .68) % 1, a = j * 2.4 + fase * .77;
+        const d = r * (1.25 - .45 * u);
+        pos.setXYZ(j, Math.sin(a) * d, h * (u * .85 + .06 - .19 * Math.cos(a)), Math.cos(a) * d);
+      }
+      pos.needsUpdate = true;
+      motas.material.opacity = alpha * .9;
+    });
+  }
+  ondaElemento(m, tipo, grande) {
+    if (!window.Path2D || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const origen = m.g.position, onda = cintas(this, tipo, true);
+    const radio = Math.min(3.5, m.w * .42 + (grande ? 2.15 : 1.1));
+    onda.position.copy(origen); onda.position.y = .09;
+    addFx(this, onda, grande ? 780 : 540, k => {
+      const avance = ease.out(k);
+      onda.scale.setScalar(.44 + (radio - .44) * avance);
+      onda.rotation.y = avance * 1.12;
+      onda.material.opacity = Math.min(1, k * 12) * (1 - ease.io(k));
+    });
   }
   async hitMon(i, crit, hold = 50, guard) {
     const m = this.mons[i], start = m.spr.position.clone();
     const power = guard === 'p' ? .32 : guard ? .6 : 1;
-    this.shake = Math.max(this.shake, crit ? .55 : .3) * power;
+    const apoyo = m.soft?.uCarga?.value;
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!quiet) this.shake = Math.max(this.shake, crit ? .55 : .3) * power;
     // Una sola curva para la traslación y la postura. La pausa pertenece al
     // contacto, sin detener partículas, cámara ni el reloj de los controles.
     const attack = 85, release = 390, total = attack + hold + release;
-    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     await this.tween(total, k => {
       const ms = k * total;
       const recoil = ms < attack ? ease.out(ms / attack)
@@ -509,14 +645,23 @@ A.Scene = class {
       // Si se cubre, apoya el peso hacia el golpe y recupera el equilibrio.
       const settle = Math.max(0, (ms - attack - hold) / release);
       const support = quiet ? 0 : Math.sin(Math.PI * settle) ** 2 * settle * power;
-      m.lean = (guard ? -.12 : crit ? .29 : .19) * recoil + (guard ? .09 : -.14) * support;
-      m.sq = -.2 * recoil - .08 * support;
-      const d = recoil * (crit ? .21 : .12) * power;
-      m.spr.position.x = start.x + m.away.x * d;
-      m.spr.position.z = start.z + m.away.z * d;
+      // Con patas apoyadas sólo ceden los hombros. La guardia se inclina
+      // hacia el escudo y el golpe libre hace girar el torso hacia fuera.
+      if (!quiet && apoyo) {
+        const peso = recoil * power;
+        apoyo.set((guard ? .048 : crit ? -.115 : -.08) * peso + (guard ? -.02 : .03) * support,
+          -.04 * peso - .022 * support, (i ? -1 : 1) * (guard ? .05 : .145) * (peso - .36 * support));
+      } else if (!quiet) {
+        m.lean = (guard ? -.12 : crit ? .29 : .19) * recoil + (guard ? .09 : -.14) * support;
+        m.sq = -.2 * recoil - .08 * support;
+        const d = recoil * (crit ? .21 : .12) * power;
+        m.spr.position.x = start.x + m.away.x * d;
+        m.spr.position.z = start.z + m.away.z * d;
+      }
       if (guard) m.spr.material.color.setRGB(1 - .18 * recoil, 1, 1);
       else m.spr.material.color.setRGB(1, 1 - .5 * recoil, 1 - .5 * recoil);
     }, 'lin');
+    apoyo?.set(0, 0, 0);
   }
   async lunge(i) {
     const m = this.mons[i]; if (!m || m.gone) return;
@@ -537,6 +682,7 @@ A.Scene = class {
   remate(to, col, tier) {
     if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ult = tier >= 4, ms = ult ? 640 : tier >= 3 ? 480 : 340;
+    this.impulsoAmbiente?.(to, ult ? 1 : tier >= 3 ? .76 : .42);
     this.golpe = { fin: performance.now() + ms, ms, foco: to.clone(), mira: to.clone(),
       fuerza: ult ? .13 : tier >= 3 ? .095 : .07 };
     if (tier >= 2) {
@@ -583,18 +729,18 @@ A.Scene = class {
     const hero = (r, y) => me.g.position.clone().addScaledVector(d, r * .85).addScaledVector(side, r * .62).setY(y);
     if (ult && me.glb) {
       await this.camTo(hero(R * 1.35, me.h * .46), look, 420, 'out', i);
-      this.charge(i, col, 1300); K.tone && K.tone(180, 0, 1.3, 'sawtooth', .05, 900);
+      this.charge(i, col, 1300, type, id); K.tone && K.tone(180, 0, 1.3, 'sawtooth', .05, 900);
       const dolly = this.camTo(hero(R * .85, me.h * .43), look.clone().setY(me.h * .51), 1300, 'io', i); banner && banner(); await dolly;
       this.flash(col, 6, 250); this.shake = .35;
       await this.camTo(mid.clone().addScaledVector(side, cue && (cue.guard || !cue.hit) ? 17 : 13).setY(3.2), mid, 300, 'out');
     } else if (ult) {
       const back = me.g.position.clone().add(new TH.Vector3(i ? 2.5 : -2.5, me.h * .6, i ? -4 : 4.5));
       await this.camTo(back, me.g.position.clone().setY(me.h * .55), 500, 'io', i);
-      this.charge(i, col, 1100); K.tone && K.tone(180, 0, 1.1, 'sawtooth', .05, 900);
+      this.charge(i, col, 1100, type, id); K.tone && K.tone(180, 0, 1.1, 'sawtooth', .05, 900);
       banner && banner(); await sleep(1100);
       await this.camTo(new TH.Vector3(i ? 6 : -6, 4.5, i ? -3 : 8), new TH.Vector3((from.x + to.x) / 2, 1.4, (from.z + to.z) / 2), 380);
     } else if (tier >= 2 && me.glb) {
-      await this.camTo(hero(R * 1.15, me.h * .46), look, 380, 'out', i); banner && banner(); this.charge(i, col, 500); await sleep(450);
+      await this.camTo(hero(R * 1.15, me.h * .46), look, 380, 'out', i); banner && banner(); this.charge(i, col, 500, type, id); await sleep(450);
       await this.camTo(mid.clone().addScaledVector(side, cue && (cue.guard || !cue.hit) ? 17 : 11).setY(2.8), mid, 260, 'out');
     } else if (tier >= 2) {
       const over = me.g.position.clone().add(new TH.Vector3(i ? 3 : -3.2, 2.4, i ? -3.6 : 4.2));
@@ -651,7 +797,8 @@ A.Scene = class {
     const combo = cue && cue.combo;
     this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo, false, type);
     this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
-    if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash(col, 5, 460); this.shake = .82; }
+    if (tier >= 2) this.ondaElemento(tg, type, big);
+    if (ult) { this.flash(col, 5, 460); this.shake = .82; }
   }
   async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
   async buff(i, color = '#ffd45a', id) { const m = this.mons[i]; this.snd('buff'); if (id && await this.selfFx(i, id)) return; this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
@@ -780,7 +927,7 @@ A.Scene = class {
       const badge = new TH.Sprite(new TH.SpriteMaterial({ map: crest(element), transparent: true, depthWrite: false }));
       badge.userData.insignia = true;
       badge.position.copy(from).addScaledVector(side, -.35 * size);
-      this.charge(i, col, 1560);
+      this.charge(i, col, 1560, element);
       this.spiral(home, col, 90, me.h * 1.45, 1580);
       addFx(this, badge, 1560, k => {
         const ready = ease.io(k);
@@ -835,7 +982,8 @@ A.Scene = class {
     const signature = type === 'agua' || type === 'planta' ? 'spin' : type === 'espiritu' || type === 'fuego' ? 'cast' : 'stomp';
     if (!quiet) {
       this.accent(to, Math.max(tg.w, tg.h), col, signature, 4, 0, true, element);
-      this.shockRing(tp, col, 15, 1000); this.shockRing(tp, '#ffffff', 10, 780);
+      this.impulsoAmbiente?.(tp, 1);
+      this.ondaElemento(tg, element, true); this.shockRing(tp, col, 10, 780);
       this.burst(to, col, 70, { spd: 9, up: 2, size: .27 });
       if (type === 'tierra') this.rocks(tp, '#c79a5b', true);
       if (type === 'planta' || type === 'agua') this.spiral(tp, type === 'agua' ? '#bfe8ff' : '#7be07f', 90, 5, 1000);
@@ -887,7 +1035,9 @@ A.Scene = class {
       whoosh: () => { n(0, .7, .3, 1800); t(900, 0, .6, 'sine', .05, 120); },
       slam: () => { n(0, 1.2, .6, 120); t(60, 0, 1.2, 'sine', .45, 28); [523, 659, 784, 1047, 1319].forEach((f, k) => t(f, .35 + k * .07, .6, 'triangle', .07)); } }[k] || (() => { }))();
   }
-  dispose() { this.dead = true; window.removeEventListener('resize', this.onR); this.tvSize?.disconnect(); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
+  dispose() { this.dead = true; window.removeEventListener('resize', this.onR); this.tvSize?.disconnect();
+    this.pinceles?.forEach(t => t.dispose()); this.pinceles?.clear();
+    try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 };
 // ---------- animación propia de cada poder ----------
 const SP = A.Scene.prototype;
@@ -1125,7 +1275,7 @@ const SELF = {
   p3: (s, m, p) => { s.beam(p, '#ffe9a0'); s.rain(p, '#9bff8a', 30, { tex: LEAF, normal: 1, size: .5, h: m.h + 3 }); },
   f3: (s, m, p) => { s.spiral(p, '#ff7a2e', 120, m.h * 1.3, 1000); s.shockRing(p, '#ff5a1f', 5, 800); },
   t3: (s, m, p) => { s.spikes(p, '#8b6a45', 8, { r: 1.9, h: m.h * .9, w: .45, ms: 1300 }); },
-  r3: (s, m, p) => { s.lightning(p.clone(), '#ffe14a'); s.glowAt(p.clone().setY(m.h * .5), '#fff19a', m.h * 2.4, 800); s.charge(s.mons.indexOf(m), '#ffe14a', 700); },
+  r3: (s, m, p) => { s.lightning(p.clone(), '#ffe14a'); s.glowAt(p.clone().setY(m.h * .5), '#fff19a', m.h * 2.4, 800); s.charge(s.mons.indexOf(m), '#ffe14a', 700, 'rayo'); },
   e3: (s, m, p) => { s.orbs(p.clone().setY(m.h * .5), '#c7a6ff', 1000); s.sigil(p, '#9a5bff', 4, 1000); },
   s_talk: (s, m, p) => { for (let i = 0; i < 3; i++) setTimeout(() => s.shockRing(p, '#ffd45a', 4 + i * 2, 600), i * 180); s.burst(p.clone().setY(.3), '#ffe28a', 60, { spd: 2, grav: -4, life: 1100, size: .45 }); s.spiral(p, '#8dff9c', 60, m.h * 1.2, 1000); }
 };

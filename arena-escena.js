@@ -49,12 +49,20 @@ const hn = (x, z) => Math.sin(x * .11 + Math.sin(z * .07) * 2) * .5 + Math.sin(z
 const gpuParts = (n, o) => { const TH = T(), pos = new Float32Array(n * 3), sd = new Float32Array(n);
   for (let k = 0; k < n; k++) { pos[k * 3] = rnd(o.box[0], o.box[1]); pos[k * 3 + 1] = rnd(0, o.h); pos[k * 3 + 2] = rnd(o.box[2], o.box[3]); sd[k] = Math.random(); }
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('seed', new TH.Float32BufferAttribute(sd, 1));
-  const U = { uT: { value: 0 }, uC: { value: new TH.Color(o.col || 0xffffff) }, uS: { value: o.size || 6 }, uV: { value: o.fall || 1 }, uW: { value: new TH.Vector2(o.wind ? o.wind[0] : 0, o.wind ? o.wind[1] : 0) }, uH: { value: o.h }, uY0: { value: o.y0 || 0 }, uO: { value: o.op || .9 }, uM: { value: o.mode || 0 }, uPR: { value: 1 } };
+  const U = { uT: { value: 0 }, uC: { value: new TH.Color(o.col || 0xffffff) }, uS: { value: o.size || 6 }, uV: { value: o.fall || 1 }, uW: { value: new TH.Vector2(o.wind ? o.wind[0] : 0, o.wind ? o.wind[1] : 0) }, uH: { value: o.h }, uY0: { value: o.y0 || 0 }, uO: { value: o.op || .9 }, uM: { value: o.mode || 0 }, uPR: { value: 1 }, uImpacto: { value: new Float32Array(4) } };
   const m = new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: o.add ? TH.AdditiveBlending : TH.NormalBlending,
-    vertexShader: `attribute float seed; uniform float uT, uS, uV, uH, uY0, uPR; uniform vec2 uW; varying float vA, vR, vSd;
+    vertexShader: `attribute float seed; uniform float uT, uS, uV, uH, uY0, uPR; uniform vec2 uW; uniform vec4 uImpacto; varying float vA, vR, vSd;
       void main(){ vec3 p = position; float t = uT * (0.6 + seed * 0.8);
         p.y = uY0 + mod(p.y - t * uV, uH); p.x += uW.x * mod(t, 60.0) * 0.6 + sin(t * 0.9 + seed * 40.0) * 0.5; p.z += uW.y * mod(t, 60.0) * 0.6 + cos(t * 0.7 + seed * 30.0) * 0.4;
         p.x = mod(p.x + 40.0, 80.0) - 40.0; p.z = mod(p.z + 40.0, 80.0) - 40.0;
+        if (uImpacto.w > 0.0) {
+          vec2 delta = p.xz - uImpacto.xy;
+          float d = length(delta), fase = uImpacto.z - d * 0.041;
+          float onda = uImpacto.w * smoothstep(0.0, 0.12, fase) * (1.0 - smoothstep(0.12, 0.68, fase))
+            * (1.0 - smoothstep(3.0, 11.0, p.y)) * (1.0 - smoothstep(6.0, 14.0, d));
+          p.xz += (delta + vec2(-delta.y, delta.x) * 0.26) / max(0.4, d) * onda * (0.75 + 0.68 * seed);
+          p.y += onda * (0.56 + 0.64 * seed);
+        }
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
         gl_PointSize = uS * uPR * (0.6 + seed * 0.8) * (12.0 / max(1.0, -mv.z));
         float yy = (p.y - uY0) / uH; vA = smoothstep(0.0, 0.08, yy) * smoothstep(1.0, 0.85, yy) * smoothstep(70.0, 30.0, -mv.z); vR = t * (1.0 + seed * 2.0) + seed * 6.28; vSd = seed; }`,
@@ -399,6 +407,11 @@ P.buildWeather = function (wx, o) { const TH = T(), s = this.s, E = this.esc;
   }
 };
 
+// Una sola onda aparta los pétalos, el polvo y la nieve junto al impacto.
+// Usa los vértices del ambiente y el material del tatami de la escena.
+P.impulsoAmbiente = function (pos, fuerza) {
+  if (this.esc) this.esc.impulso = { desde: performance.now(), x: pos.x, z: pos.z, fuerza };
+};
 P.loop = function (now) {
   // El bucle principal programa el cuadro siguiente. Una incidencia del
   // decorado nunca debe impedir que se resuelva el turno de combate.
@@ -408,7 +421,13 @@ P.loop = function (now) {
     E.t = t; E.U.uT.value = t;
     const FX = G().FZ_FX; if (FX) FX.T.value = t;
     const ratio = this.r.getPixelRatio();
+    const edad = E.impulso ? (now - E.impulso.desde) * .001 : 0;
+    if (edad > 1.3) E.impulso = null;
+    const pulso = E.impulso;
     for (const p of E.parts) {
+      const onda = p.userData.U.uImpacto.value;
+      if (pulso) { onda[0] = pulso.x; onda[1] = pulso.z; onda[2] = edad; onda[3] = pulso.fuerza; }
+      else onda[3] = 0;
       p.userData.U.uT.value = t;
       p.userData.U.uPR.value = ratio;
     }
@@ -417,6 +436,7 @@ P.loop = function (now) {
       catch (err) { E.upd.splice(i--, 1); window.kLogErr?.(err, 'arena-decorado'); }
     }
     if (E.topM) E.topM.emissiveIntensity = (this.th.night ? .45 : .18) * (.85 + .15 * Math.sin(t * 1.3));
+    if (pulso && E.topM && edad < .64) E.topM.emissiveIntensity += .48 * pulso.fuerza * Math.sin(Math.PI * edad / .64) ** 2;
   } catch (err) {
     E.ready = false;
     window.kLogErr?.(err, 'arena-ambiente');
