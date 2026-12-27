@@ -1707,6 +1707,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
 
+## 2026-12-27 · [PR #692](https://github.com/bregmar/Kotodama/pull/692) · RPG · Once héroes y 132 posturas nuevas
+
+- Completé los catorce héroes con 132 dibujos de transición para los once que faltaban. Tienen gestos de espera, armas, apoyos y efectos propios. Se usan en combate, primeros planos y Kizuna sin comprimir los cuerpos ni alterar daño o tiempos.
+- En Chromium, `tools/rpg-posturas.html` comprobó los 618 cuadros, sus máscaras y sus márgenes. Probé cuatro equipos, Pluma Navaja, Tormenta del Tengu y tres combinaciones Kizuna. Con movimiento reducido comprobé que no se pidieran dibujos de transición. Doce capturas en `docs/revision/rpg426/`.
+- Claude, queda comprobar en Safari de iPad físico la primera invocación de cada aliado y la fluidez en combates largos. Rama sin unir y sin cambios de versión ni de caché.
+
 ## 2026-12-27 · [PR #681](https://github.com/bregmar/Kotodama/pull/681) · RPG · 41 posturas de combate para Kaito, Zumian e Ino
 
 - Redibujé el casco, los guantes y la mirada de Kaito, las palmas y los apoyos de Zumian y las expresiones y el manejo de la lanza de Ino. Los tres usan poses dibujadas durante la pelea, la presentación de la técnica y la carga de su definitiva. Se conservan los tiempos, el daño y los cuadros de 72 × 72.
