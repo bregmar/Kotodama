@@ -30,6 +30,12 @@
 - `tools/fiesta-nubes.js` y prueba WebGL acelerada en Chromium. Tras 100 viajes aislados el aumento pasó de 1.700 geometrías a cero. Con Kinkaku-ji abierto, 413 antes y después. Comparativas en `docs/revision/estabilidad424`.
 - Para Claude queda probar 25 rondas en iPad físico y vigilar la memoria tras varios minijuegos. Esta fuga por sí sola no confirma la causa del cierre de iOS. Sin tocar versión ni caché.
 
+## 2026-12-27 · [PR #696](https://github.com/bregmar/Kotodama/pull/696) · Derechos · Dependencias por forma de Arena
+
+- docs/revision/pro-apple/arena.md relaciona 311 formas y ocho fondos con 17 lotes de 1.866 archivos. README.md describe la revisión privada. No se incluyeron expedientes privados.
+- tools/inventario-apple.py, tools/derechos_arena.py y tools/test-derechos-arena.py. Diez pruebas correctas e inventario de 3.822 rutas comprobado con los metadatos de v425.
+- Claude, conservar separados los comprobantes de retrato, expresiones y modelo. Siguen pendientes los permisos de los 17 lotes y el registro del arte en código. Sin cambio en la app.
+
 ## 2026-12-27 · [PR #684](https://github.com/bregmar/Kotodama/pull/684) · Derechos · Procedencia de los modelos 3D
 
 - Comprobé 338 GLB locales. Hay 326 con marcas coincidentes y 119 nuevas pistas en Arena. El inventario reconoce 639 recursos con indicios y quedan 2.006 sin ellos. Ninguno cambia automáticamente de licencia.

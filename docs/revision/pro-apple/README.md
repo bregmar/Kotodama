@@ -8,6 +8,8 @@ Mantener la distribución familiar mientras se prepara una edición de prueba co
 
 ## Derechos y procedencia
 
+[Mapa de los 17 lotes de Arena](arena.md) · [Cómo documentar sus permisos](#permisos-de-arena)
+
 [Revisión de los 338 modelos y animaciones GLB](modelos.md) · [Relación por archivo](modelos.tsv)
 
 [Detalle de las 30 revisiones y licencias tipográficas](rastreo.md). El archivo de trabajo privado se obtiene con `python3 tools/inventario-apple.py --expediente`. Guardar el resultado fuera del repositorio.
@@ -63,3 +65,23 @@ python3 tools/inventario-apple.py > docs/revision/pro-apple/inventario.md
 - El listado JSON incluye cada ruta, objeto Git, bytes, familia, categoría y referencias. La huella del informe cambia incluso al sustituir un archivo por otro de igual tamaño. Revisar las diferencias antes de actualizar la tabla y este resumen. Un resultado correcto de `--check` solo indica que la tabla coincide con el inventario calculado.
 - Se cuentan las rutas en `img/`, `snd/`, `fonts/` y `vendor/`, más formatos multimedia reconocidos en otras ubicaciones y el procesador de audio de la raíz. Se omiten documentación, herramientas y archivos de licencia como recursos. El script lee metadatos de Git y textos de referencia locales. Las dos copias del procesador cuentan por separado.
 - Las reglas enlazan créditos explícitos por ruta, listas y patrones de producción, o indicios en comentarios y textos de carpeta. Se expanden las abreviaturas de la primera columna de la tabla de música, incluidos los prefijos de temas del RPG. No se inspecciona el contenido de los binarios, medios incrustados, código artístico o musical de la app, servicios remotos ni dependencias internas de cada paquete. Contrastar con lo que finalmente se distribuye.
+
+## Permisos de Arena
+
+La [tabla](arena.md) conecta 311 formas y ocho fondos con 1.866 archivos. Para cada forma cotejar por separado el modelo, el retrato y las expresiones. Un permiso sobre un modelo solo cubre sus imágenes de origen si así consta expresamente. En `kiwi4` las expresiones pertenecen a dos revisiones distintas. En `drako2` y `loto3` faltan archivos WebP de expresiones. Documentar aparte cualquier dibujo generado en código.
+
+1. Regenerar el mapa público con `python3 tools/inventario-apple.py --arena`. La lista de formas procede de `img/arena3d/lista.json`. Las revisiones de [lotes.tsv](lotes.tsv) solo cuentan si coinciden ruta y objeto en HEAD. Los dos archivos JSON quedan fuera de los 1.866 medios.
+2. Crear la hoja una vez con `python3 tools/inventario-apple.py --arena-privado /ruta/privada/arena.csv`. Usar una carpeta local protegida fuera de Git. Conservar las cuatro primeras columnas exactas. En la hoja solo anotar referencias a la documentación, nunca datos de cuenta. Cada conjunto se identifica por las rutas y objetos de todos sus archivos.
+3. Mantener `Pendiente` o `Excluir` hasta cotejar autor o proveedor, plan activo y fecha de creación, derechos sobre insumos, distribución, atribución, referencia de prueba y responsable. Marcar `Documentado` solo si el respaldo cubre **todos** los archivos del conjunto. Si hace falta, adjuntar varios comprobantes en el archivo privado. En los campos que no correspondan, explicar el motivo.
+4. Ejecutar `python3 tools/inventario-apple.py --arena-revisar /ruta/privada/arena.csv`. Una forma sigue pendiente si falta cualquiera de sus lotes. La herramienta devuelve un error si hay pendientes, exclusiones, campos obligatorios vacíos o cambios de archivos. En ese caso revisar los cambios y migrar las referencias aún válidas a una hoja nueva. La comprobación solo verifica cobertura documental. La autorización comercial exige revisar los documentos.
+
+### Clones parciales
+
+El mapa de Arena y la plantilla por lotes funcionan sin leer los medios. Se necesitan los documentos de referencia de HEAD. Si el inventario general carece de tamaños locales, se pueden proporcionar los metadatos del árbol publicado con GitHub CLI.
+
+```sh
+gh api "repos/bregmar/Kotodama/git/trees/$(git rev-parse HEAD)?recursive=1" > /tmp/kotodama-arbol.json
+python3 tools/inventario-apple.py --check --metadatos /tmp/kotodama-arbol.json
+```
+
+Solo se completan tamaños ausentes para la misma ruta y objeto. Se rechazan respuestas truncadas, duplicadas o con tamaños inválidos. Estos datos no asignan licencias.
