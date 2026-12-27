@@ -9,6 +9,48 @@ const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const end = (F, P) => F.rankBy(P.length, i => P[i].pts);
+// Una señal por participante. Conserva los botones y sus textos de dirección
+// (mando y mesa girada). Solo se actualiza al cambiar de fase.
+G.FZ_AVISO_DUELO = S0 => {
+  if (!document.getElementById('fz-avisos-duelo')) {
+    const css = document.createElement('style'); css.id = 'fz-avisos-duelo';
+    css.textContent = `
+      #fzov [data-aviso]{--tinta:#fff8dc;--borde:#ffe3a0;--fondo:#252441}
+      #fzov [data-fase="ya"]{--tinta:#102442;--borde:#fff4bc;--fondo:#ffd15a}
+      #fzov [data-fase="alto"]{--tinta:white;--borde:#ffbc98;--fondo:#992e4b}
+      #fzov [data-fase="bien"]{--tinta:white;--borde:#bfffd5;--fondo:#08716a}
+      #fzov [data-aviso]:is(.fzv-pad,.stick)::after,#fzov .fz-pad.tap[data-aviso]>b{
+        background:var(--fondo);color:var(--tinta);border:2px solid var(--borde);box-shadow:0 3px 0 #18132d66;
+        font:900 clamp(15px,2.2vmin,19px)/1.15 system-ui;letter-spacing:0;text-shadow:none;
+        padding:4px 8px;border-radius:18px;white-space:nowrap;pointer-events:none}
+      #fzov [data-aviso]:is(.fzv-pad,.stick)::after{
+        content:attr(data-aviso);position:absolute;bottom:calc(100% - 10px);left:50%;transform:translateX(-50%);z-index:4}
+      #fzov .fz-pad.tap[data-aviso]>b{bottom:0}
+      #fzov .fz-pad.tap[data-aviso] img:not(.fz-gl){width:68%;height:68%;margin-top:-8%}
+      #fzov [data-fase="ya"].fz-pad.tap,#fzov [data-fase="ya"].fzv-pad>button:only-of-type{
+        outline:3px solid #ffe58e;outline-offset:2px}
+    `; document.head.appendChild(css);
+  }
+  const pads = [...document.querySelectorAll('#fzov .fz-pads .fz-pad,#fzov .fz-pads .fzv-pad')];
+  const item = S0.pl.map(p => {
+    if (p.kind !== 'human') return null;
+    const pad = pads.shift();
+    const face = pad?.querySelector('img:not(.fz-gl)');
+    // El mando remoto identifica al jugador por el atributo src original.
+    if (face && p.c?.pj && X().pjCut) face.srcset = X().pjCut(p.c.pj);
+    const seat = Object.getPrototypeOf(S0)?.pl?.indexOf(p) ?? -1;
+    if (pad && seat >= 0) pad.style.setProperty('--c', X().COLS[seat]);
+    return pad && {pad, label:pad.querySelector(':scope.tap > b')};
+  });
+  return (i, text, phase = 'espera') => {
+    const a = item[i]; if (!a) return;
+    if (a.text !== text) {
+      a.text = text; a.pad.dataset.aviso = text;
+      if (a.label) a.label.textContent = text;
+    }
+    if (a.phase !== phase) { a.phase = phase; a.pad.dataset.fase = phase; }
+  };
+};
 // Un único intento por jugador. La misma aguja y la misma ventana para ambos lados.
 const precision = async (S0, P) => {
   const C = X(), F = Z(), box = document.createElement('div');
@@ -20,13 +62,13 @@ const precision = async (S0, P) => {
   let elapsed = 0, active = false;
   const pick = i => {
     if (!active || errors[i] !== Infinity) return;
-    errors[i] = Math.abs(elapsed - target);
+    errors[i] = Math.abs(elapsed - target); aviso(i,'Hecho','bien');
     const mark = document.createElement('i');
     mark.style.cssText = `position:absolute;left:${elapsed / (2*target) * 100}%;top:${i ? 8 : -6}px;width:10px;height:10px;border-radius:50%;background:${C.COLS[i]};border:2px solid white;transform:translateX(-50%)`;
     needle.parentElement.appendChild(mark);
     C.tone(560+i*110,0,.08,'sine',.06);
   };
-  const off = C.pads(S0.pl,'tap',pick);
+  const off = C.pads(S0.pl,'tap',pick), aviso = G.FZ_AVISO_DUELO(S0);
   try {
     do {
       const aim = P.map(p => target + G.FZ_T(p.cpu, rnd(-.24,.24)));
@@ -36,7 +78,11 @@ const precision = async (S0, P) => {
       await F.runLoop(S0.st,t=>{
         elapsed = Math.min(2*target,t);
         needle.style.left = elapsed / (2*target) * 100 + '%';
-        P.forEach((p,i)=>{ if (p.cpu && elapsed >= aim[i]) pick(i); });
+        const zone = Math.abs(elapsed - target) < target*.16;
+        P.forEach((p,i)=>{
+          if (errors[i] === Infinity) aviso(i, zone ? '¡Centro!' : 'Espera', zone ? 'ya' : 'espera');
+          if (p.cpu && elapsed >= aim[i]) pick(i);
+        });
         return elapsed >= 2*target || errors.every(Number.isFinite);
       });
       active = false;
@@ -160,22 +206,49 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
     const swUpd = () => P.forEach((p, i) => { const dir = i ? -1 : 1, m = p.mon.position; p.sw.position.set(m.x + dir * HZ, m.y + HY, m.z + .12 * dir); p.sw.rotation.set(0, 0, 0, 'YXZ'); p.sw.rotation.y = dir * Math.PI / 2 + p.side * dir; p.sw.rotation.x = -p.ang; });
     P.forEach(p => p.sw.rotation.order = 'YXZ'); st.upd.push(swUpd); swUpd();
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'show', t0 = 0;
-    const tap = (i) => { const p = P[i]; if (state === 'show' || p.done) return; p.done = true; if (state === 'wait') { p.foul = true; C.sfx.lose(); tg.set(i, 'Falta · antes de la señal'); tg.place(); } else if (state === 'go') { p.t = performance.now() - t0; } };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
+    const tap = i => {
+      const p = P[i]; if (state === 'show' || p.done) return;
+      p.done = true;
+      if (state === 'wait') {
+        p.foul = true; C.sfx.lose(); tg.set(i, 'Falta · antes de la señal'); tg.place(); aviso(i,'Falta','alto');
+      } else {
+        p.t = performance.now() - t0; aviso(i,'¡MEN!','bien');
+      }
+    };
+    const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
+    const espera = seconds => F.runLoop(st, t => {
+      if (t < .12) tg.place();
+      return t >= seconds || P.some(p => p.foul);
+    });
+    P.forEach((_,i) => aviso(i,'Espera')); await C.countdown();
     let silent = 0;
-    while (P[0].pts < 2 && P[1].pts < 2) { P.forEach((p, i) => { p.done = false; p.foul = false; p.t = null; tg.set(i, p.pts + ' / 2'); }); tg.place(); state = 'wait'; await sleep(rnd(1300, 3600));
-      if (Math.random() < .4) { C.tone(330, 0, .12, 'sine', .1); C.banner('Espera…', 500); P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .08)) tap(i); }); await sleep(rnd(700, 1500)); }
-      if (!P.some(p => p.foul)) { state = 'go'; t0 = performance.now(); const start = t0; Z().drum(300); C.banner('<b class="big">¡MEN!</b>', 600, 'cd'); P.forEach((p, i) => { if (p.cpu && !p.done) setTimeout(() => { if (state === 'go' && t0 === start) tap(i); }, G.FZ_T(p.cpu, rnd(300, 560))); }); await sleep(1100); }
+    while (P[0].pts < 2 && P[1].pts < 2) {
+      P.forEach((p, i) => { p.done = false; p.foul = false; p.t = null; tg.set(i, p.pts + ' / 2'); aviso(i,'Espera'); });
+      tg.place(); state = 'wait'; await espera(rnd(1.3, 3.6));
+      if (!P.some(p => p.foul) && Math.random() < .4) {
+        C.tone(330, 0, .12, 'sine', .1); C.banner('Espera…', 500);
+        P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .08)) tap(i); });
+        await espera(rnd(.7, 1.5));
+      }
+      if (!P.some(p => p.foul)) {
+        state = 'go'; t0 = performance.now(); Z().drum(300); C.banner('<b class="big">¡MEN!</b>', 600, 'cd');
+        const times = P.map((p,i) => { aviso(i,'¡MEN!','ya'); return p.cpu ? G.FZ_T(p.cpu,rnd(.3,.56)) : Infinity; });
+        await F.runLoop(st, t => {
+          times.forEach((when,i) => { if (t >= when) tap(i); });
+          return P.every(p => p.done) || t >= 1.1;
+        });
+      }
       state = 'show';
+      P.forEach((p,i) => { if (!p.foul) aviso(i, p.t == null ? 'Espera' : 'Hecho', p.done ? 'bien' : 'espera'); });
       silent = P.every(p => !p.done) ? silent + 1 : 0;
       if (silent >= 3) { await C.banner('Sin pulsaciones · Fin del duelo', 1050); break; }
       if (P.every(p=>p.foul)) { await C.banner('Doble falta · Repetimos', 950); continue; }
       let w = -1; const f = P.findIndex(p => p.foul); if (f >= 0) w = 1 - f; else { const ok = [0, 1].filter(i => P[i].t != null).sort((a, b) => P[a].t - P[b].t); if (ok.length === 2 && P[0].t === P[1].t) { await C.banner('¡Al mismo tiempo! Repetimos', 900); continue; } if (ok.length) w = ok[0]; }
       if (w >= 0) { const p = P[w], q = P[1 - w], x0 = p.mon.position.x, dir = w ? -1 : 1; P[w].pts++;
         // el que pega: alza la espada (furikaburi) y da un paso largo (fumikomi) hasta quedar a distancia de golpe, sin chocar con el rival
-        const hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
+        const y0 = p.mon.position.y, hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
         await st.tween(150, k => { p.ang = .35 + (1.9 - .35) * k; q.side = .55 * k; q.ang = .35 - .45 * k; });
-        await st.tween(170, k => { p.mon.position.x = x0 + (x1 - x0) * k; p.ang = 1.9 + (hitAng - 1.9) * k; });
+        await st.tween(170, k => { p.mon.position.x = x0 + (x1 - x0) * k; p.mon.position.y = y0 + .055 * Math.sin(k * Math.PI); p.ang = 1.9 + (hitAng - 1.9) * k; });
         C.sfx.hit(); Z().drum && Z().drum(160); st.burst(q.mon.position.clone().setY(1.45), ['#fff', '#ffd45a'], 18, { spd: 4 }); act(q.mon, 'fall', 1.4); q.mon.userData.hitK = 1; C.banner('<b class="big">¡MEN!</b>', 450, 'cd');
         await sleep(350); await st.tween(380, k => { p.mon.position.x = x1 + (x0 - x1) * k; p.ang = hitAng + (.35 - hitAng) * k; q.side = .55 * (1 - k); q.ang = -.1 + .45 * k; }); act(p.mon, 'cheer', 1.4); tg.set(w, 'Punto · ' + p.pts + ' / 2'); tg.place(); }
       else await C.banner('Nadie tocó…', 700); await sleep(1000); }
@@ -231,14 +304,27 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
         pole.add(mesh(new TH.CylinderGeometry(.04, .05, 2.6, 8), bam, 0, 1.3, 0)); for (let k = 1; k < 5; k++) pole.add(mesh(new TH.CylinderGeometry(.055, .055, .04, 8), Mt(0x5f7a2a), 0, k * .55, 0));
         const fl = mesh(new TH.BoxGeometry(.55, 1.3, .03), Mt(c, { roughness: .6 }), -sd * .33, 1.75, 0); pole.add(fl); pole.add(mesh(new TH.BoxGeometry(.06, 1.3, .035), Mt(0xffffff), -sd * .07, 1.75, 0)); { const bar = mesh(new TH.CylinderGeometry(.015, .015, .66, 5), bam, -sd * .33, 2.42, 0); bar.rotation.z = Math.PI / 2; pole.add(bar); }
         const tw = mesh(new TH.CylinderGeometry(.26, .26, .5, 14), Mt(0xc9a76a, { roughness: 1 }), sd * .6, .25, -.2); tw.rotation.z = Math.PI / 2; pole.add(tw); [-.18, 0, .18].forEach(dx => { const r = mesh(new TH.TorusGeometry(.265, .02, 5, 16), Mt(0x6a4a2a), sd * .6 + dx, .25, -.2); r.rotation.y = Math.PI / 2; pole.add(r); }); }); }
-    let x = 0, pulls = 0, done = true;
-    const tap = (i) => { if (done) return; pulls += i ? 1 : -1; P[i].pull = .19; P[i].mon.userData.hitK = .3; C.tone(220 + ri(40), 0, .05, 'sine', .04); };
-    const off = C.pads(S0.pl, 'tap', tap); const ck = F.clock(12); await C.countdown(); done = false; const rate = P.map(p => rnd(6.2, 8.6));
-    await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu && Math.random() < rate[i] * dt) tap(i); }); x = Math.max(-1, Math.min(1, pulls * .045)); marker.position.x = rib.position.x = rope.position.x = x * 2;
+    let x = 0, pulls = 0, done = true, elapsed = 0;
+    const tap = i => {
+      const p = P[i];
+      if (done || elapsed - p.lastPull < .07) return;
+      p.lastPull = elapsed; pulls += i ? 1 : -1; p.pull = .19;
+      p.count++; aviso(i,'¡Tira! ' + p.count,'ya');
+      C.tone(220 + ri(40), 0, .05, 'sine', .04);
+    };
+    const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
+    const ck = F.clock(12);
+    P.forEach((p,i) => { aviso(i,'¡Tira!'); p.count = p.acc = 0; p.lastPull = -1; p.rate = G.FZ_K(p.cpu,'f',rnd(5.4,6.8)); });
+    await C.countdown(); done = false;
+    await F.runLoop(st, (t, dt) => {
+      elapsed = t; ck.set(t);
+      P.forEach((p, i) => { if (p.cpu && (p.acc += p.rate*dt) >= 1) { p.acc--; tap(i); } });
+      x += (Math.max(-1,Math.min(1,pulls*.045)) - x) * (1 - Math.exp(-24*dt));
+      marker.position.x = rib.position.x = rope.position.x = x * 2;
       P.forEach((p, i) => { p.mon.position.x = (i ? 2.6 : -2.6) + x * 2; p.pull = Math.max(0,(p.pull || 0) - dt);
         const lean = Math.sin(Math.PI * p.pull / .19);
         p.mon.rotation.z = (i ? -1 : 1) * (.10 + lean * .12);
-        p.mon.position.y = .015; }); return t > 12 || Math.abs(x) >= 1; });
+        p.mon.position.y = .015; }); return t >= 12 || Math.abs(pulls) * .045 >= 1; });
     done = true; ck.rm(); off();
     for (const p of P) p.mon.rotation.z = 0;
     const w = pulls === 0 ? await precision(S0,P) : pulls > 0 ? 1 : 0;
@@ -291,10 +377,13 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
     const box = document.createElement('div'); box.className = 'fz-pads'; document.getElementById('fzov').appendChild(box); const hs = [0, 1].filter(i => !P[i].cpu); const corners = [['l', 'b'], ['r', 'b']];
     const els = hs.map((i, k) => { const el = document.createElement('div'); el.className = `fz-kar ${corners[k][0]} ${corners[k][1]}`; { const all = (Object.getPrototypeOf(S0) || {}).pl || S0.pl, bi = all.indexOf(S0.pl[i]); el.style.setProperty('--c', C.COLS[bi >= 0 ? bi : i]); } el.classList.add('kp'); el.innerHTML = '<button></button>'.repeat(4); box.appendChild(el); return [i, el]; });
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let ans = null, open = false, lock = [false, false], won = -1;
-    const pick = (i, e) => { if (!open || lock[i]) return; if (e === ans) { open = false; won = i; } else { lock[i] = true; C.sfx.lose(); tg.set(i, 'Espera'); tg.place(); } };
+    const pick = (i, e) => { if (!open || lock[i]) return; if (e === ans) { open = false; won = i; } else { lock[i] = true; C.sfx.lose();
+      const rack = els.find(a => a[0] === i);
+      if (rack) rack[1].style.opacity = '.5';
+      tg.set(i, 'Espera'); tg.place(); } };
     await C.countdown();
     let empty = 0;
-    while (P[0].pts < 4 && P[1].pts < 4) { const W = KARUTA[ri(KARUTA.length)]; ans = W[0];
+    while (P[0].pts < 4 && P[1].pts < 4) { const pool = KARUTA.filter(w => w[0] !== ans), W = pool[ri(pool.length)]; ans = W[0];
       // Si la palabra falta en el tatami, reutiliza una textura sin crear otra malla.
       let card = cards.find(c=>c.userData.word === W);
       if (!card) {
@@ -302,11 +391,30 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
         const tx = card.material[2].map; tx.image = karCanvas(W); tx.needsUpdate = true;
       }
       const opts = [W, ...KARUTA.filter(x => x !== W).sort(() => Math.random() - .5).slice(0, 3)];
-      els.forEach(([i, el]) => { el.innerHTML = opts.slice().sort(() => Math.random() - .5).map(o => `<button data-e="${o[0]}"><img src="${karUrl(o)}" alt="${o[1]}" draggable="false"></button>`).join(''); /* cartas de verdad, sin emojis */ el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, b.dataset.e); })); }); dispatchEvent(new Event('resize'));
+      els.forEach(([i, el]) => { el.style.opacity = ''; el.innerHTML = opts.slice().sort(() => Math.random() - .5).map(o => `<button data-e="${o[0]}"><img src="${karUrl(o)}" alt="${o[1]}" draggable="false"></button>`).join(''); /* cartas de verdad, sin emojis */ el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, b.dataset.e); })); }); dispatchEvent(new Event('resize'));
       lock = [false, false]; won = -1; tg.set(0, P[0].pts + ' / 4'); tg.set(1, P[1].pts + ' / 4'); tg.place(); await C.banner(`<b class="big">${W[1]}</b><small>${KAR_KANA[W[1]] || ''} · ${W[2]}</small>`, 1400, 'cd'); if (K.speak) try { K.speak(W[1], 'ja'); } catch (e) { }
-      open = true; const round = lock; P.forEach((p, i) => { if (p.cpu) setTimeout(() => lock === round && pick(i, Math.random() < G.FZ_P(p.cpu, .82) ? ans : opts[1 + ri(3)][0]), G.FZ_T(p.cpu, rnd(1300, 2600))); });
-      await F.runLoop(st, (t) => !open || t > 6 || (lock[0] && lock[1]));
+      open = true;
+      els.forEach(([,el]) => {
+        const word = document.createElement('b'); word.textContent = W[1] + ' · ' + W[2];
+        word.style.cssText = 'pointer-events:none;position:absolute;bottom:calc(100% - 6px);left:50%;transform:translateX(-50%);background:#272041;color:#ffedb7;font:900 16px/1.2 system-ui;border:2px solid #ffdb8a;padding:5px 8px;border-radius:16px;width:max-content;max-width:145px;text-align:center';
+        el.appendChild(word);
+      });
+      const times = P.map(p => p.cpu ? G.FZ_T(p.cpu, rnd(1.3, 2.6)) : Infinity);
+      await F.runLoop(st, t => {
+        if (t < .12) tg.place();
+        times.forEach((when,i) => {
+          if (t >= when && !lock[i]) pick(i, Math.random() < G.FZ_P(P[i].cpu,.82) ? ans : opts[1 + ri(3)][0]);
+        });
+        return !open || t > 6 || lock.every(Boolean);
+      });
       open = false;
+      els.forEach(([,el]) => {
+        el.style.opacity = '';
+        el.querySelectorAll('button').forEach(b => {
+          if (b.dataset.e === ans) b.style.outline = '4px solid #ffe169';
+          else b.style.opacity = '.44';
+        });
+      });
       empty = won >= 0 || lock.some(Boolean) ? 0 : empty + 1;
       if (empty >= 3) { await C.banner('Sin pulsaciones · Fin del duelo', 1050); break; }
       if (won >= 0) { P[won].pts++; C.sfx.coin(2); act(P[won].mon, 'jump', 1); tg.set(won, W[1] + ' · ' + P[won].pts + ' / 4'); tg.place();
@@ -339,14 +447,24 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
       Object.assign(p, { g, d, pv, ph: rnd(0, 6), miss: 0, left: 5 }); });
     // golpe del mazo: entra rápido, pega a la pieza de abajo y regresa (k de 0 a 1 dentro del mismo tween)
     const swing = (p, k, miss) => { const r = p.pv.userData.rest, hit = miss ? -r * .35 : 0; p.pv.rotation.y = k < .3 ? r + (hit - r) * Math.pow(k / .3, 2) : hit + (r - hit) * Math.min(1, (k - .3) / .7); };
-    const box = document.createElement('div'); box.className = 'fz-meters fz-ot'; box.innerHTML = P.map((p, i) => `<div class="fz-otw ${i ? 'r' : 'l'}" style="--c:${C.COLS[i]}"><div class="fz-otn"><img src="${C.img(S0.pl[i].c)}" alt=""><span>${C.esc(S0.pl[i].name)}</span><em>${i ? '▶' : '◀'}</em></div><div class="fz-meter"><i></i><b></b></div></div>`).join(''); /* Mario: cada barra con la cara y el nombre, del lado de su personaje */ document.getElementById('fzov').appendChild(box); const needles = [...box.querySelectorAll('b')];
-    const tg = F.tags(st, P.map(p => p.g), 'sm'); const val = (p) => (Math.sin(p.ph) + 1) / 2, ok = (p) => Math.abs(val(p) - .5) < .085; /* Mario: zona verde más chica (antes .12) */ let done = true;
+    const box = document.createElement('div'); box.className = 'fz-meters fz-ot'; box.innerHTML = P.map((p, i) => `<div class="fz-otw ${i ? 'r' : 'l'}" style="--c:${C.COLS[i]}"><div class="fz-otn"><img src="${S0.pl[i].c.pj && C.pjCut ? C.pjCut(S0.pl[i].c.pj) : C.img(S0.pl[i].c)}" alt=""><span>${C.esc(S0.pl[i].name)}</span><em>${i ? '▶' : '◀'}</em></div><div class="fz-meter"><i></i><b></b></div></div>`).join(''); /* Mario: cada barra con la cara y el nombre, del lado de su personaje */ document.getElementById('fzov').appendChild(box); const needles = [...box.querySelectorAll('b')];
+    const tg = F.tags(st, P.map(p => p.g), 'sm'); // La aguja frena al cruzar el verde, sin ensanchar la zona de acierto.
+    const val = p => { const v = Math.sin(p.ph); return .5 + .5*v*(.42+.58*v*v); }, ok = (p) => Math.abs(val(p) - .5) < .085; /* Mario: zona verde más chica (antes .12) */ let done = true;
     const score = (p,i) => tg.set(i,(5-p.left) + ' / 5' + (p.miss ? ' · Un fallo' : ''));
-    const tap = async (i) => { const p = P[i]; if (done || p.busy || p.left === 0) return; p.busy = true; if (ok(p)) { const b = p.blocks[5 - p.left]; p.left--; C.sfx.hit(); const x0 = b.position.x; await st.tween(260, k => { swing(p, k); const kb = Math.max(0, (k - .25) / .75); b.position.x = x0 + (i ? 1 : -1) * 3 * kb; b.rotation.z = (i ? -1 : 1) * kb * 2.4; }); p.g.remove(b); p.blocks.slice(5 - p.left).forEach(o => o.position.y -= .29); p.d.position.y -= .29; score(p,i); }
-      else { p.miss++; C.tone(160, 0, .15, 'sine', .1); await st.tween(400, k => { swing(p, k, 1); p.g.rotation.z = Math.sin(k * Math.PI * 4) * .08 * (1 - k); }); if (p.miss >= 2) { p.miss = 0; if (p.left < 5) { p.left++; const b = block(CL[5 - p.left]); p.g.add(b); p.blocks[5 - p.left] = b; p.blocks.slice(5 - p.left).forEach((o, k) => o.position.y = .14 + k * .29); p.d.position.y = p.left * .29 + DY; } act(p.mon, 'fall', 1); } score(p,i); }
+    const tap = async (i) => { const p = P[i]; if (done || p.busy || p.left === 0) return; p.busy = true; if (ok(p)) { const b = p.blocks[5 - p.left]; p.left--; C.sfx.hit(); const x0 = b.position.x;
+        const above = p.blocks.slice(5 - p.left).concat(p.d), base = above.map(o => o.position.y);
+        await st.tween(290, k => {
+          const fall = Math.max(0,(k-.48)/.52);
+          above.forEach((o,j) => { o.position.y = base[j] - .29*fall*fall; });
+          swing(p, k); const kb = Math.max(0, (k - .25) / .75); b.position.x = x0 + (i ? 1 : -1) * 3 * kb; b.rotation.z = (i ? -1 : 1) * kb * 2.4; }); b.visible = false; score(p,i); }
+      else { p.miss++; C.tone(160, 0, .15, 'sine', .1); await st.tween(400, k => { swing(p, k, 1); p.g.rotation.z = Math.sin(k * Math.PI * 4) * .08 * (1 - k); }); if (p.miss >= 2) { p.miss = 0; if (p.left < 5) { p.left++; const b = p.blocks[5 - p.left]; b.visible = true; b.position.x = b.rotation.z = 0; p.blocks.slice(5 - p.left).forEach((o, k) => o.position.y = .14 + k * .29); p.d.position.y = p.left * .29 + DY; } act(p.mon, 'fall', 1); } score(p,i); }
       tg.place(); p.busy = false; };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); done = false;
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.ph += dt * (3 + (5 - p.left) * .5); needles[i].style.left = (val(p) * 100) + '%'; if (p.cpu && !p.busy && Math.random() < dt * 4 && (ok(p) || Math.random() < G.FZ_P(p.cpu, .12))) tap(i); }); if (P.some(p=>p.left === 0) || t >= 40) done = true;
+    const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
+    P.forEach((p,i) => { score(p,i); aviso(i,'Espera'); }); tg.place();
+    await C.countdown(); done = false;
+    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.ph += dt * (3 + (5 - p.left) * .5); needles[i].style.left = (val(p) * 100) + '%'; const ready = !done && !p.busy && ok(p);
+      aviso(i, ready ? '¡Golpea!' : 'Espera', ready ? 'ya' : 'espera');
+      if (p.cpu && !p.busy && Math.random() < dt * 4 && (ok(p) || Math.random() < G.FZ_P(p.cpu, .12))) tap(i); }); if (P.some(p=>p.left === 0) || t >= 40) done = true;
       return done && !P.some(p=>p.busy); });
     done = true; off(); box.remove();
     const w = P[0].left === P[1].left ? await precision(S0,P) : P[0].left < P[1].left ? 0 : 1;
