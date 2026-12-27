@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #690](https://github.com/bregmar/Kotodama/pull/690) · Publicación de Kotodama 2.21 (v425)
+
+- Integré #681 a #689. Actualicé `sw.js` y `version.json` sin modificar portada ni invitaciones. Hay 78 capturas en `docs/revision/`.
+- Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
+- Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
+
 ## 2026-12-27 · [PR #685](https://github.com/bregmar/Kotodama/pull/685) · Fiesta · Ráfagas de luz en sesiones largas
 
 - Agrupé destellos y corregí el retiro de efectos que nacen dentro de otros en `fiesta.js`. `tools/fiesta-rafagas.js` cubre 100 ráfagas, la ruta individual y efectos anidados.
