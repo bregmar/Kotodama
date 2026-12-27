@@ -72,7 +72,7 @@ async function masks() {
   const window = {kind:'oni',open:1,face:new TH.Group()};
   const p = {wins:[window],mon:new TH.Group(),h:new TH.Group(),pts:0,stun:0,cool:0};
   const {hit,flights} = fixture('-vs','const flights = new Set();','const windows =','({hit,flights})',{
-    run:true,P:[p], TH, mesh:(g,m)=>new TH.Mesh(g,m), Mt:()=>new TH.MeshBasicMaterial(),
+    run:true,P:[p], G:{}, TH, mesh:(g,m)=>new TH.Mesh(g,m), Mt:()=>new TH.MeshBasicMaterial(),
     sc:new TH.Scene(), st:{tween:async (ms,f)=>f(1),burst:noop}, rnd:()=>0, act:noop,
     tags:{set:noop,place:noop}, C:{tone:noop,sfx:{lose:noop}}
   });
@@ -83,7 +83,10 @@ async function masks() {
   hit(0,0); window.kind='good'; window.open=1;
   await Promise.all(flights);
   assert.equal(p.pts,1); assert.equal(p.stun,0);
-  p.cool=0; hit(0,0);
+  p.cool=0; window.spin=.5; hit(0,0);
+  await Promise.all(flights);
+  assert.equal(p.pts,1); assert.equal(p.stun,0);
+  p.cool=0; window.spin=0; hit(0,0);
   await Promise.all(flights);
   assert.equal(p.pts,0); assert(p.stun > 0);
 }

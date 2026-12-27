@@ -76,20 +76,39 @@ const faceTex = (th, n, W = 320) => Z().canvasTex(W, W, (g) => {
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(-W * .3, -W * .2, W * .6, W * .1); g.restore();
   g.font = `900 ${Math.round(W * .085)}px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = W * .02; g.strokeStyle = 'rgba(0,0,0,.45)'; g.strokeText(KAN[n], cx, W * .815); g.fillStyle = th.kan; g.fillText(KAN[n], cx, W * .815); });
 // dado del tablero: mismo tamaño y orden de caras que el de fiesta.js (+x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
-D.make = (th) => { const TH = T(), C = Z(); th = th || D.theme();
+D.make = (th, st) => { const TH = T(), C = Z(); th = th || D.theme();
   // El metal de la cara frontal queda en sombra durante casi todo el plano.
   // Reutilizar su color como emisión mantiene legibles tanto la tinta como el oro.
   const lit = th.lit || (D.night() ? .5 : .13 + .38 * th.metal);
-  const die = new TH.Mesh(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => {
-    const map = faceTex(th, n);
+  // Un único molde con seis caras por partida. El brillo y la opacidad sí
+  // pertenecen a cada dado. Fuera del tablero se mantiene la vida independiente.
+  const caras = [1, 6, 2, 5, 3, 4];
+  if (st && !st.dead && !st.moldeDado) {
+    st.moldeDado = { th, geo: C.roundBox(1.2), mapas: caras.map(n => faceTex(th, n)) };
+  }
+  const molde = st && !st.dead && st.moldeDado.th === th ? st.moldeDado : null;
+  const die = new TH.Mesh(molde ? molde.geo : C.roundBox(1.2), caras.map((n, i) => {
+    const map = molde ? molde.mapas[i] : faceTex(th, n);
     return new TH.MeshStandardMaterial({ map, roughness: th.rough, metalness: th.metal,
       emissive: 0xffffff, emissiveMap: map, emissiveIntensity: lit });
   }));
   die.castShadow = true;
   die.userData.lit = lit;
+  die.userData.compartido = !!molde;
   if (th.caps) { const geo = tx.capG || (tx.capG = new TH.SphereGeometry(.12, 12, 8)), ck = 'capM' + th.caps + (lit ? 'L' : ''), mat = tx[ck] || (tx[ck] = new TH.MeshStandardMaterial({ color: th.caps, roughness: .25, metalness: lit ? .3 : .55, emissive: th.caps, emissiveIntensity: lit ? .3 : .12 }));
     for (let k = 0; k < 8; k++) { const m = new TH.Mesh(geo, mat); m.position.set(k & 1 ? .54 : -.54, k & 2 ? .54 : -.54, k & 4 ? .54 : -.54); m.scale.set(1, 1, 1); die.add(m); } }
   die.userData.th = th; return die; };
+
+D.retirar = die => {
+  if (die.userData.retirado) return;
+  die.userData.retirado = true;
+  die.parent?.remove(die);
+  for (const m of die.material) {
+    if (!die.userData.compartido) m.map?.dispose();
+    m.dispose();
+  }
+  if (!die.userData.compartido) die.geometry.dispose();
+};
 
 // ---------- partículas propias del golpe ----------
 const PTX = {
@@ -435,7 +454,7 @@ D.dragon = async (o) => { if (!on()) return null; const s = S(), st = s.st, TH =
     st.camT.copy(cp); camAt.lerp(ct, Math.min(1, dt * 5)); st.camAt.copy(camAt);
     // momentos
     if (!ev.crack && t > .9) { ev.crack = 1; lightning(1); DS.crack(); J.shake && J.shake(.18, 300); }
-    if (!ev.gong && t > 1.5) { ev.gong = 1; DS.gong(); J.flash && J.flash(160, '#fff6d0'); dice.forEach(d => { st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); d.geometry.dispose(); }); st.burst(rise0.clone().addScaledVector(up, .6), [dc.aura, '#ffffff', dc.glow], 30, { spd: 6, size: .5, life: 700 }); enso(rise0.clone().addScaledVector(up, .6), dc.aura, 4.5, 700); }
+    if (!ev.gong && t > 1.5) { ev.gong = 1; DS.gong(); J.flash && J.flash(160, '#fff6d0'); dice.forEach(d => { D.retirar(d); }); st.burst(rise0.clone().addScaledVector(up, .6), [dc.aura, '#ffffff', dc.glow], 30, { spd: 6, size: .5, life: 700 }); enso(rise0.clone().addScaledVector(up, .6), dc.aura, 4.5, 700); }
     if (!ev.emerge && t > 1.8) { ev.emerge = 1; DS.koto(0, 1); DS.whoosh(0, 1.2); const at = crv.at(LS + 6, new TH.Vector3()); at.y = C.y + .3; for (let k = 0; k < 18; k++) { const sp = new TH.Sprite(keep(new TH.SpriteMaterial({ map: PTX.puff(), color: k % 3 ? '#d9d6ea' : dc.glow, transparent: true, depthWrite: false }))); sp.renderOrder = RO + 1; const v = new TH.Vector3(rnd(-1, 1), rnd(.2, 1.2), rnd(-1, 1)).multiplyScalar(rnd(2, 4)), s0 = rnd(1.2, 2.4); sp.position.copy(at); fx(sp, rnd(1300, 1900), (q, d2) => { sp.position.addScaledVector(v, d2); v.multiplyScalar(Math.exp(-d2 * 1.5)); sp.scale.setScalar(s0 * (1 + q * 1.5)); sp.material.opacity = .85 * (1 - q); }); } J.shake && J.shake(.2, 400); }
     if (!ev.thunder && t > 3.2) { ev.thunder = 1; lightning(0); DS.thunder(0, .6); }
     if (!ev.roar && t > 5) { ev.roar = 1; DS.roar(); J.shake && J.shake(.35, 900); lightning(1); setTimeout(() => lightning(0), 260); }
@@ -447,7 +466,7 @@ D.dragon = async (o) => { if (!on()) return null; const s = S(), st = s.st, TH =
   await new Promise(res => { const chk = () => { if (!on()) return res(); if (skip || t >= 8.45) return res(); setTimeout(chk, 50); }; chk(); });
   if (skip && !ev.bless) { DS.bless(); C0.act && C0.act(pl, 'cheer', 1.4); }
   done = true; { const j = st.upd.indexOf(step); if (j >= 0) st.upd.splice(j, 1); }
-  dice.forEach(d => { if (d.parent) { st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); d.geometry.dispose(); } });
+  dice.forEach(d => { if (d.parent) { D.retirar(d); } });
   st.s.remove(root); bag.forEach(x => { try { x.dispose && x.dispose(); } catch (e) { } }); spikes.dispose && spikes.dispose(); ov.remove(); hint.remove(); tit.remove(); pl.userData.gaze = 0;
   return C.clone().addScaledVector(up, 3); };
 G._fzDragonTest = (i = 0, vals = [3, 3]) => { const s = S(); if (!s) return; const th = D.theme(), dice = vals.map((v, j) => { const d = D.make(th); d.position.copy(s.pl[i].obj.position).add(new (T().Vector3)((j - (vals.length - 1) / 2) * 1.4, 3.6, 0)); s.st.s.add(d); return d; }); return D.dragon({ i, dice, vals, th }); };

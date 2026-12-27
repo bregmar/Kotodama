@@ -2,7 +2,7 @@
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
-const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const TAU = Math.PI * 2;
@@ -245,7 +245,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     await C.countdown(); st._fzGo = true;
     const ck = F.clock(D);
     await F.runLoop(st, (_, paso) => {
-      const dt = paso / (st.pace || 1);
+      // El último cuadro no regala distancia al ninja ni exposición al foco.
+      const dt = Math.min(D - elapsed, paso / (st.pace || 1));
       elapsed += dt; ck.set(elapsed);
       guard.cd = Math.max(0, guard.cd - dt); guard.flash = Math.max(0, guard.flash - dt);
       if (guard.cpu) vigilar(guard, N, ZG, dt, flash);
@@ -302,7 +303,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     st._fzGo = false; radio.visible = false; pads.off(); ck.rm();
     const win = won ? 0 : 1;
     N.forEach(p => {
-      p.meter.visible = false; luz(p, false);
+      p.meter.visible = p.base.visible = false; luz(p, false);
+      p.mon.userData.lean = 0;
       if (won && !p.out) act(p.mon, 'cheer', 2);
     });
     if (won) {
@@ -311,7 +313,16 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       st.burst(V3(0, 1, ZG), ['#ffd25a', '#fff'], 22, { spd: 3 });
     } else act(guard.mon, 'cheer', 2);
     scb.finish(win, won ? '¡Botín!' : caught === N.length ? '¡Todos fuera!' : '¡A salvo!');
-    await sleep(1100); scb.rm(); return { win, sc: [won ? 1 : 0, caught] };
+    const equipo = won ? N.filter(p => !p.out).map(p => p.mon) : [guard.mon];
+    const brillo = pool.intensity, foco = circ.material.opacity, haz = beam.material.opacity;
+    await E.cierre(st, equipo, 1100, t => {
+      const queda = Math.max(0, 1-t/.32);
+      pool.intensity = brillo * queda;
+      circ.material.opacity = foco * queda;
+      beam.material.opacity = haz * queda;
+      edge.visible = queda > 0;
+      for (const p of N) if (p.out) p.mon.visible = elapsed + t < p.hasta;
+    }); scb.rm(); return { win, sc: [won ? 1 : 0, caught] };
   }
 };
 })();

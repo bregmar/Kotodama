@@ -229,7 +229,11 @@ const apoyos = new WeakMap();
 const piesDe = o => {
   if (!apoyos.has(o)) {
     const par = [];
-    o.traverse(b => { if (b.isBone && /^(Left|Right)Foot$/.test(b.name)) par.push(b); });
+    o.traverse(pie => {
+      if (!pie.isBone || !/^(Left|Right)Foot$/.test(pie.name)) return;
+      const punta = pie.getObjectByName(pie.name.replace('Foot', 'ToeBase'));
+      par.push({ pie, punta: punta?.isBone ? punta : null });
+    });
     apoyos.set(o, par);
   }
   return apoyos.get(o);
@@ -237,6 +241,7 @@ const piesDe = o => {
 const contactos = st => {
   const TH = T(), pose = new TH.Object3D(), tinta = new TH.Color();
   const centro = new TH.Vector3(), punto = new TH.Vector3(), escala = new TH.Vector3();
+  const dedo = new TH.Vector3();
   const capacidad = 36;
   const turno = new Float32Array(4), reflejo = new TH.Vector2(1, 0);
   const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -309,10 +314,10 @@ const contactos = st => {
     m.name = 'fz-contacto'; m.userData.lookBlob = true;
     return m;
   };
-  const marcar = (x, y, z, rx, rz, fuerza, jugador = 0, foco = 0) => {
+  const marcar = (x, y, z, rx, rz, fuerza, jugador = 0, foco = 0, rumbo = 0) => {
     if (n >= capacidad || fuerza < .01) return;
     pose.position.set(x, y, z); pose.scale.set(rx, 1, rz);
-    pose.rotation.y = jugador ? giro : 0;
+    pose.rotation.y = jugador ? giro : rumbo;
     pose.updateMatrix();
     lote.setMatrixAt(n, pose.matrix);
     lote.setColorAt(n++, tinta.setRGB(fuerza, foco, jugador));
@@ -336,14 +341,41 @@ const contactos = st => {
     if (salto > 1.45 || centro.y < y - .12) return;
     const difusa = u.flyer || u.ride;
     const radio = Math.min(1.48, ancho * (.81 + salto * .42));
-    marcar(centro.x, y, centro.z, radio, radio * .87, (difusa ? .28 : .52) / (1 + 3 * salto));
-    if (difusa || salto > .24) return;
-    // Seguir solo los tobillos apoyados. Un pie levantado pierde peso de
-    // forma continua. Si el modelo no tiene esos huesos, queda la penumbra.
-    for (const pie of piesDe(o)) {
+    // La sombra ancha pierde contraste al subir. Suavizar también la
+    // salida de los saltos altos, sin cambiar el aro ni añadir instancias.
+    const fin = Math.max(0, Math.min(1, (1.45 - salto) / .38));
+    const pies = difusa ? null : piesDe(o);
+    const densidad = difusa ? .28 : pies.length ? .43 : .52;
+    marcar(centro.x, y, centro.z, radio, radio * .87, densidad * fin * fin * (3 - 2 * fin) / (1 + 3 * salto));
+    if (!pies || salto > .26) return;
+    // Proyectar talón y puntera en el plano real. Al despegar el talón
+    // el apoyo viaja hacia la punta en vez de seguir al tobillo suspendido.
+    for (const {pie, punta} of pies) {
       pie.getWorldPosition(punto);
-      const k = Math.max(0, Math.min(1, 1.6 - (punto.y - y) * 7 / alto));
-      if (k > 0) marcar(punto.x, y, punto.z, ancho * .29, ancho * .31, .65 * k);
+      let x = punto.x, z = punto.z, rumbo = 0;
+      let distancia = (punto.y - y) / alto - .072;
+      let rx = ancho * .29, rz = ancho * .31;
+      if (punta) {
+        punta.getWorldPosition(dedo);
+        const dx = dedo.x - x, dz = dedo.z - z;
+        const largo = Math.hypot(dx,dz);
+        if (largo > .0001 * alto && largo < .36 * alto) {
+          const alzar = (dedo.y - y) / alto - .033;
+          const t = Math.max(.16, Math.min(.82, .44 + 4 * (distancia - alzar)));
+          x += t * dx;
+          z += t * dz;
+          distancia = Math.min(distancia, alzar);
+          rumbo = Math.atan2(dx,dz);
+          rx = Math.min(.245 * ancho, .18 * alto);
+          rz = rx + Math.min(.74 * largo, .19 * alto);
+        }
+      }
+      // Una planta en el aire ocupa más superficie y pesa menos. Con un
+      // esqueleto sin dedos se conserva el apoyo redondo del tobillo.
+      const u = Math.max(0, Math.min(1, distancia / .165));
+      const suelta = u * u * (3 - 2 * u);
+      const difusion = 1 + .46 * suelta;
+      marcar(x, y, z, rx * difusion, rz * difusion, .71 * (1 - suelta), 0, 0, rumbo);
     }
   };
   // Una pasada al terminar la carga inicial reconoce también modelos
@@ -952,9 +984,24 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           float filo = smoothstep(.30,.98,edge)*(.28+.72*sky)*(1.-oc);
           outgoingLight += (vec3(.075)+base*.30)*filo*mix(vec3(.73,.88,1.),rim,luz);
 ` : ''}
+          ${kind ? `// La fibra recoge luz en un arco ancho. La seda y la
+          // escama tienen un destello más estrecho al girar el personaje.
+          float sesgo = dot(normal, vec3(-.79, .57, .21));
+          float reflejo = smoothstep(${['', '.45', '.31', '.14', '.72', '.64'][kind]}, .99, sesgo);
+          float frente = edge * (1. - edge);
+          vec3 tela = mix(vec3(.84,.85,1.02), vec3(.71,.83,1.04), uNight);
+          vec3 luzFibra = mix(tela, rim, reflejo);
+          outgoingLight += uRim * base * luzFibra * frente *
+            (.04 + reflejo * ${['', '.42', '.68', '.32', '1.06', '.89'][kind]});
+          // Comprimir el pico manteniendo la proporción RGB para conservar
+          // el color del hilo en los blancos. Pendiente continua en el umbral.
+          float pico = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+          float exceso = max(0., pico - ${kind === 3 ? '.66' : '.75'});
+          outgoingLight *= 1. - uRim * exceso * exceso /
+            (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra2-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {

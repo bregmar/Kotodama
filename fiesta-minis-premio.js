@@ -245,14 +245,14 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
       else { miss++; C.tone(170, 0, .15, 'sine', .08); st.burst(ladle.position.clone(), ['#9fd8ff'], 8, { spd: 1.5, size: .25 }); tg.set(0, 'Paso incorrecto'); tg.place(); await sleep(350); }
       show(); busy = false; if (laps >= 3) done = true; };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(45); await C.countdown(); ready = true; const spd = .75;
-    await F.runLoop(st, (t, dt) => { ck.set(t); if (!busy) path += dt * spd * (1 + laps * .15); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
+    await F.runLoop(st, (t, dt) => { ck.set(Math.min(45,t)); if (t >= 45) ready = false; if (!busy) path += dt * spd * (1 + laps * .15); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
       const atGoal = !done && ready && !busy && taken !== Math.round(path) && near() === want;
       focus.visible = !busy && !done;
       focus.position.copy(sp[want].position);
       focus.scale.setScalar(sp[want].scale.x * (atGoal ? 1 : 1.12 + .06 * Math.sin(t * 5)));
       focus.material.color.setHex(atGoal ? 0x58ffb8 : 0xffcd48);
       premio((ok + (clean - miss) * .5) / 18, atGoal ? (want ? '¡Vierte!' : '¡Llena!') : busy ? 'Un momento' : want ? TZ[want - 1][1] : 'Al agua', atGoal);
-      if (bot(S0) && !busy && near() === want && Math.random() < dt * 4) tap(); if (bot(S0) && !busy && near() >= 0 && near() !== want && Math.random() < dt * .3) tap(); if (t >= 45) ready = false; return done || (!ready && !busy); });
+      if (bot(S0) && !busy && near() === want && Math.random() < dt * 4) tap(); if (bot(S0) && !busy && near() >= 0 && near() !== want && Math.random() < dt * .3) tap(); return done || (!ready && !busy); });
     ck.rm(); off(); steps.remove(); tg.rm(); const sc0 = (ok + (clean - miss) * .5) / 18;
     return finish(C, mon, sc0, `${ok}/18 pasos · ${count(clean, 'ritual', 'rituales')} sin fallos · ${count(miss, 'error', 'errores')}`); } };
 
@@ -437,6 +437,13 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
     st.look(new TH.Vector3(-.30, 1.1, 0), 5.6 * espacio(st, .65), 2.6); st.camP.copy(st.camT);
     const big = div('fzp-big', ''); big.style.display = 'none'; let inp = null, open = false;
     const pad = buttons(DIRS.map((d, k) => PA ? PA.ICO.arrow(k) : d[0]), (k) => { if (open && inp == null) inp = k; }, PA ? 'fzpa-lac' : ''); pad.box.style.gap = '14px'; if (PA) big.className = 'fzpa-show';
+    // El dibujo SVG no tiene texto. Preservar la dirección que reconoce
+    // gamepad.js tanto antes como después de convertir los glifos.
+    if (PA) pad.btns.forEach((b,i) => {
+      b.setAttribute('aria-label', ['Izquierda','Arriba','Derecha','Abajo'][i]);
+      const dir = document.createElement('span');
+      dir.hidden = true; dir.textContent = DIRS[i][0]; b.appendChild(dir);
+    });
     const LENS = [3, 4, 4, 5, 6], TOT = LENS.reduce((a, b) => a + b, 0); let good = 0, cranes = 0, replay = true; const tg = F.tags(st, [mon], 'sm fzp-score'); const upd = () => { tg.set(0, `${PA ? PA.ICO.crane : '🕊️'} ${cranes}/5${replay ? ' · 1 repaso' : ''}`); tg.place(); }; upd();
     const fold = (k, n) => { if (PF) return PF.set((k + 1) / n); const f = (k + 1) / n; sheet.scale.set(1 - f * .55, 1 - f * .3, 1); paper.rotation.y = f * Math.PI / 2; paper.position.y = .7 + f * .08; sheet.rotation.z = Math.sin(k * 1.7) * .25; };
     await C.countdown();
@@ -454,9 +461,24 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
         big.innerHTML = (correction ? 'Faltaba' : '¡Tu turno!') + '<div class="fzp-folds">' + strip + '</div>';
         big.style.display = '';
       };
-      for (let k = 0; k < n; k++) { memory(k); premio(good / (TOT - 2), 'Repite ' + (k + 1) + '/' + n, true);
-        inp = null; open = true; if (bot(S0)) setTimeout(() => { if (open) inp = Math.random() < .9 - r * .05 ? seq[k] : ri(4); }, rnd(450, 900));
-        await F.runLoop(st, (t, dt) => { PF && PF.tick(dt); return inp != null || t > 8; }); open = false;
+      for (let k = 0; k < n; k++) {
+        memory(k);
+        inp = null; open = true;
+        // La respuesta y el reloj usan el mismo tiempo de juego. Al pausar
+        // no queda una pulsación pendiente para la siguiente flecha.
+        const think = bot(S0) ? rnd(.45, .9) : Infinity;
+        let shown;
+        await F.runLoop(st, (t, dt) => {
+          PF && PF.tick(dt);
+          const sec = Math.max(0, Math.ceil(8 - t));
+          if (shown !== sec) {
+            shown = sec;
+            premio(good / (TOT - 2), 'Repite ' + (k + 1) + '/' + n + ' · ' + sec + ' s', true);
+          }
+          if (t >= think && t < 8 && inp == null) inp = Math.random() < .9 - r * .05 ? seq[k] : ri(4);
+          return inp != null || t >= 8;
+        });
+        open = false;
         // Una segunda lectura automática sin botón adicional, también con mando.
         if (replay && k === 0 && inp !== seq[k]) {
           replay = false; upd(); big.style.display = 'none';
@@ -801,11 +823,40 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el t
 
 // El marcador sigue la fracción que usa prizeSpace, incluso si hay penalizaciones.
 // No participa en la escena 3D ni añade un segundo bucle de animación.
+// Los minijuegos reciben una lista de longitud uno. El índice del tablero
+// puede ser 1, 2 o 3. gamepad.js identifica los controles por el color --c.
+const plazaPremio = (S0, id) => {
+  const player = S0.pl[0], i = (G._fz?.() || S0).pl.indexOf(player);
+  if (i < 0) return;
+  if (['grulla','bandeja','omikuji'].includes(id)) {
+    // Los botones sin retrato se ofrecen a todos los mandos de la mesa.
+    // Conservamos la pausa y el tacto, pero sólo juega el dueño del turno.
+    const previo = G._gpOwn;
+    const reservar = j => j !== i || !!previo?.(j);
+    G._gpOwn = reservar;
+    return () => { if (G._gpOwn === reservar) G._gpOwn = previo; };
+  }
+  if (!i || bot(S0) || id === 'bonsai' || id === 'shodo') return;
+  const color = G._fzCOLS?.[i], host = ov();
+  if (!color || !host || !window.MutationObserver) return;
+  // Se inserta después de preparar la escena, antes de la cuenta atrás.
+  // No sondear el DOM en cada fotograma de la partida.
+  const observer = new MutationObserver(() => {
+    const pad = host.querySelector('.fz-pads .fz-pad.tap, .fz-pads .fz-pad2');
+    if (!pad) return;
+    pad.style.setProperty('--c', color);
+    observer.disconnect();
+  });
+  observer.observe(host, { childList: true });
+  return () => observer.disconnect();
+};
+
 for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu', 'temizu', 'mochimaki', 'omikuji', 'toro', 'grulla', 'bonsai', 'shodo', 'bandeja']) {
   const game = SOLO[id];
   if (!game) continue;
-  const run = game.run;
+  const run = game.run, propio = game.ownEnd;
   game.run = async function (S0) {
+    game.ownEnd = propio;
     let hud, label, tier, rail, last, level, action, key;
     const update = (score, text, active = false) => {
       if (!hud) {
@@ -846,8 +897,15 @@ for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu
       tier.textContent = score >= .7 ? 'Premio mayor' : score >= .35 ? 'Premio menor' : 'Busca el premio';
     };
     const mando = id === 'bonsai' || id === 'shodo' ? mandoDe(S0) : null;
-    try { return await run.call(this, S0, update, mando); }
-    finally {
+    const soltar = plazaPremio(S0, id);
+    try {
+      const score = await run.call(this, S0, update, mando);
+      // playSub festeja cualquier valor positivo. Bajo el umbral del
+      // premio menor ya hubo cierre propio. Conservar el resultado exacto.
+      if (score > 0 && score < .35) game.ownEnd = true;
+      return score;
+    } finally {
+      soltar?.();
       if (hud) hud.remove();
       if (mando) mando.close();
     }

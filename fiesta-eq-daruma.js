@@ -6,7 +6,7 @@
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
-const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const TAU = Math.PI * 2, JF = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
@@ -28,7 +28,7 @@ const bagMats = {}; const bagMat = (col) => bagMats[col] || (bagMats[col] = (() 
   return EQ().M(0xffffff, { map: tx, roughness: .85 }); })());
 const otedama = (col) => { const TH = T(), E = EQ(), g = new TH.Group(); const b = E.mesh(new TH.SphereGeometry(.2, 14, 10), bagMat(col)); b.scale.set(1, .78, 1); g.add(b); const k = E.mesh(new TH.TorusGeometry(.12, .03, 6, 14), E.M(0xf2e6c8), 0, .14, 0); k.rotation.x = Math.PI / 2; g.add(k); return g; };
 
-TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
+TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
   d: 'Uno cuida su gran daruma con un abanico gigante que gira con la palanca; la RÁFAGA regresa las bolsitas de su lado. Los demás lanzan bolsitas otedama desde el borde. Si el equipo pega suficientes veces antes de 30 segundos, gana; si no, gana el guardián.',
   how: (k, pl, S0) => S0 && S0.teams && S0.teams[1].includes(k) ? 'Gira el abanico con la palanca · Ráfaga' : 'Muévete por el borde · Lanzar',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#5a9be8', '#ffe2c8', '#fff4e6'); st.setScene(sc);
@@ -65,8 +65,10 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
     const turnRate = Gd.cpu ? [4.95, 5.4, 5.75][Gd.cpu - 1] : 6.2;
     const throwB = (p) => { if (!st._fzGo || p.cd > 0) return; p.cd = 1.05; const b = otedama(['#ff5a7a', '#ffc21a', '#5ad1ff', '#7ee08a', '#c39bff'][Math.floor(Math.random() * 5)]); const from = posA(p.a, RA - .4); b.position.set(from.x, 1, from.z); sc.add(b);
       bags.push({ b, a: p.a, r: RA - .4, st: 'in', react: reaction + rnd(-.045, .045), p, spin: V3(rnd(-8, 8), rnd(-8, 8), 0), vy: 0, y: 1 }); act(p.mon, 'throw', .5); C.tone(420, 0, .08, 'triangle', .04, 600); };
+    // Una bolsa que ya rebasó el abanico tampoco admite una ráfaga manual.
+    const alcanzable = q => q.st === 'in' && q.r > RS - .3 && Math.abs(angD(q.a, Gd.a)) < 1;
     const gust = () => { if (!st._fzGo || Gd.cd > 0) return; Gd.cd = 4.5; Gd.gust = .45; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
-      bags.forEach(q => { if (q.st === 'in' && Math.abs(angD(q.a, Gd.a)) < 1.0) { q.st = 'out'; q.vy = 3; Gd.blocks++; } }); scb.set(1, Gd.blocks); };
+      bags.forEach(q => { if (alcanzable(q)) { q.st = 'out'; q.vy = 3; Gd.blocks++; } }); scb.set(1, Gd.blocks); };
     // El guardián se compromete con una trayectoria visible. Conserva la
     // puntería hasta que la bolsa rebota o rebasa el arco del abanico.
     const guardar = (dt) => {
@@ -150,7 +152,7 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
       const steps = Math.max(1, Math.ceil(dt * 60));
       for (let n = 0; n < steps && !won; n++) simular(dt / steps);
       pads.cd(gI, 1 - Gd.cd / 4.5);
-      const alcance = !Gd.cd && bags.some(q => q.st === 'in' && Math.abs(angD(q.a, Gd.a)) < 1);
+      const alcance = !Gd.cd && bags.some(alcanzable);
       pads.aviso(gI, Gd.cd ? 'espera' : alcance ? 'ya' : 'mueve', Gd.cd ? Math.ceil(Gd.cd) + ' s' : alcance ? '¡Sopla!' : 'Ráfaga');
       // Una sola sacudida por ráfaga, con entrada y salida suaves.
       const cast = 1 - Gd.gust / .45;
@@ -178,5 +180,6 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
     st._fzGo = false; pads.off(); ck.rm(); bags.forEach(q => sc.remove(q.b)); const win = won ? 0 : 1;
     if (win === 0) A.forEach(p => act(p.mon, 'cheer', 3)); else act(gm, 'cheer', 3);
     scb.finish(win, win === 0 ? '¡Objetivo!' : '¡A salvo!');
-    await sleep(1100); scb.rm(); return { win, sc: [hits, Gd.blocks] }; } };
+    A.forEach(p => p.line.visible = false);
+    await E.cierre(st, win === 0 ? A.map(p => p.mon) : [gm], 1100); scb.rm(); return { win, sc: [hits, Gd.blocks] }; } };
 })();

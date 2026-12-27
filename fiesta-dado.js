@@ -101,7 +101,9 @@ J.shatter = (die, col = '#e8453c') => { if (!on() || !die || !die.parent) return
     const v = m.position.clone().sub(at).normalize().multiplyScalar(rnd(4, 7.5)).add(new TH.Vector3(0, rnd(1.5, 3.5), 0)), w = new TH.Vector3(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), s0 = rnd(.6, 1.1);
     fx(m, rnd(700, 1000), (q, dt) => { m.position.addScaledVector(v, dt); v.y -= 13 * dt; m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; m.scale.setScalar(s0 * (q < .6 ? 1 : 1 - (q - .6) / .4)); }); }
   J.shock(at, '#ffffff', 4.6, 460); J.shock(at, col, 3, 380); J.stars(at, 14, ['#ffd45a', '#ffffff', col]); st.burst(at, ['#ffd45a', '#ffffff', col], 26, { spd: 7, size: .55, life: 650, g: 4 });
-  st.s.remove(die); die.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); die.geometry.dispose(); J.pop(); };
+  if (G.FZ_DADOS?.retirar) G.FZ_DADOS.retirar(die);
+  else { st.s.remove(die); die.material.forEach(m => { m.map?.dispose(); m.dispose(); }); die.geometry.dispose(); }
+  J.pop(); };
 
 // ---------- interfaz mínima ----------
 // qué botón mostrar: el del control si hay uno conectado, si no la mano (toque)
@@ -135,7 +137,7 @@ const LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'];
 const chevGeo = (k) => { const TH = T(), P = [[0, .5], [.62, -.12], [.62, -.46], [0, .06], [-.62, -.46], [-.62, -.12]].map(([x, z]) => [x * k, z * k]), I = [0, 1, 3, 1, 2, 3, 0, 3, 5, 3, 4, 5], v = [];
   I.forEach(i => v.push(P[i][0], 0, P[i][1])); const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
 const nx = (s, at) => s.rev ? s.prv[at] : s.nodes[at].nx;
-J.forkOff = () => { const s = S(), F = J._fk; J._fk = null; if (!F) return; if (s) { const j = s.st.upd.indexOf(F.f); if (j >= 0) s.st.upd.splice(j, 1); F.objs.forEach(o => s.st.s.remove(o)); } F.objs.forEach(o => o.traverse(c => { c.geometry && c.geometry.dispose(); c.material && c.material.dispose(); })); };
+J.forkOff = () => { const s = S(), F = J._fk; J._fk = null; if (!F) return; if (s) { const j = s.st.upd.indexOf(F.f); if (j >= 0) s.st.upd.splice(j, 1); F.objs.forEach(o => s.st.s.remove(o)); } F.objs.forEach(o => o.traverse(c => { if (!c.isSprite) c.geometry?.dispose(); c.material?.dispose(); })); };
 J.forkAhead = (i, steps) => { const s = S(); if (!s || steps <= 0) { J.forkOff(); return; } const p = s.pl[i]; let at = p.pos, d = 0, J0 = null;
   while (d < steps) { const o = nx(s, at) || []; if (o.length > 1) { J0 = at; break; } if (!o.length) break; at = o[0]; d++; }
   if (J0 == null) { J.forkOff(); return; } if (J._fk && J._fk.at === J0) return; J.forkOff();

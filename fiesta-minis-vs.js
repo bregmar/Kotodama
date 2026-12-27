@@ -89,15 +89,34 @@ const sprite = (e, s, x, y, z) => { const o = X().emojiSprite(e, s); o.position.
 const fade = (o, op) => { o.material.transparent = true; o.material.opacity = op; };
 const vlook = (st, at, d, h) => { const a = st.cam.aspect || 1.5, k = a < 1.25 ? Math.max(1, Math.min(1.8, 1.1 / a) / (st.portrait ? 1.3 : 1)) : 1; st.look(at, d * k, h * (1 + (k - 1) * .6)); };
 const VP = () => G.FZ_VSP, ICO = (k) => (G.FZ_VSP && G.FZ_VSP.svg[k]) || '';
-const winFx = async (st, P, w) => {
-  const C = X();
+// Cerrar dentro del tiempo que ya ocupaba el festejo. El último plano
+// del podio lo sigue haciendo Fiesta, con el mismo ganador y sus fichas.
+const planos = {
+  // Elevación, desplazamiento hacia el objeto de juego (en alturas).
+  avion: [.19, .16], mame: [.28, 0], tronco: [.39, 0],
+  sushi: [.43, .24], koma: [.36, .29], kaze: [.23, .32],
+  zen: [.18, 0], oni: [.56, 0], maneki: [.26, 0], hata: [.34, .12]
+};
+const winFx = async (st, P, w, tags, juego) => {
+  if (st.dead) return;
+  const C = X(), quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (w < 0) {
-    P.forEach(p => act(p.mon, 'wave', 1.6));
+    if (!quieto) P.forEach(p => act(p.mon, 'wave', 1.6));
     C.tone(523, 0, .18, 'sine', .06); C.tone(659, .1, .24, 'sine', .05);
     await C.banner('¡Empate!<small>Los dos conservan sus monedas</small>', 1500);
     return;
   }
-  act(P[w].mon, 'cheer', 2.2); act(P[1 - w].mon, 'fall', 1.6); C.sfx.fan(); st.confetti(P[w].mon.getWorldPosition(new (T().Vector3)()).setY(3), 50); await sleep(1700); };
+  const [elevacion, lateral] = planos[juego] || [.32, 0];
+  const ganador = P[w].mon, rival = P[1 - w].mon;
+  // El rival saluda al campeón sin interrumpir su voz con otro lamento.
+  // El plano se mide con las figuras en su lugar, también sobre el tronco.
+  rival.userData.mood?.('smile', .82);
+  C.sfx.fan();
+  await Z().remate(st, P, outcome(w), 1700, {
+    tags, elevacion, espacio: ganador.position.x > 0 ? -lateral : lateral,
+    gesto: 'propio', altura: (ganador.userData.h || 1.3) * 1.48
+  });
+};
 
 // ===================== VS 1) Avioncitos de papel (mantener y soltar) =====================
 // Mientras los jugadores miran el aterrizaje, separar los puntos del tiro de
@@ -333,13 +352,14 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
       await glidePaper(st, P, LX, lz, () => {
         P.forEach((p, i) => { const d = Math.abs(p.error); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.hit = s; p.pts += s; tags.set(i, ICO('star') + ' ' + p.pts);
           if (s >= 3) act(p.mon, 'cheer', 1.4); });
+        G.FZ_OIDO?.marcador?.(P, 'pts');
         const best = Math.max(...P.map(p => p.hit));
         if (best) C.sfx.coin(best);
         return paperScore(P, r + 1);
       });
       tags.place(); await sleep(980);
     }
-    off(); bars.forEach(b => b.remove()); const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
+    off(); bars.forEach(b => b.remove()); const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, tags, 'avion'); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
 
 // ===================== VS 2) Mamemaki: ¡fuera oni! (tres ventanas) =====================
 DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los oni rojos y azules se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la Otafuku, la máscara blanca de la buena suerte, no le tires! Cada vez salen más rápido: unos solo se asoman y se esconden, otros se mueven o se dan la vuelta. Los dos ven exactamente lo mismo. Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
@@ -409,7 +429,9 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los
       p.cool = .18; p.mon.userData.lean = .3;
       const W = p.wins[w], from = p.mon.position.clone().setY(1.2);
       // Reserva al ocupante visible, nunca a quien entre durante el vuelo.
-      const target = W.open > .5 && !W.pending && (W.kind === 'oni' || W.kind === 'good') ? W.kind : null;
+      // Si la máscara está de canto no se distingue la cara. Nadie
+      // gana puntos ni recibe un bloqueo por tocar durante ese instante.
+      const target = W.open > .5 && Math.abs((W.spin || 0) - .5) >= .15 && !W.pending && (W.kind === 'oni' || W.kind === 'good') ? W.kind : null;
       if (target) W.pending = true;
       const to = p.h.position.clone().add(new TH.Vector3([-1.3, 0, 1.3][w], 1.25, .4));
       for (let k = 0; k < 3; k++) {
@@ -435,6 +457,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los
             p.pts -= loss; p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9);
             tags.set(i, (loss ? '−' + loss : 'Bloqueo') + ' · ' + p.pts);
           } else C.tone(200, 0, .05, 'sine', .03);
+          if (target) G.FZ_OIDO?.marcador?.(P, 'pts');
           tags.place();
         });
         flights.add(shot);
@@ -505,7 +528,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los
       return t >= 20; });
     run = false; ck.rm(); off(); await Promise.all(flights);
     const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1;
-    await winFx(st, P, w); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tags.rm(); return end(P); } };
+    await winFx(st, P, w, tags, 'mame'); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tags.rm(); return end(P); } };
 
 // ===================== VS 3) El tronco del estanque (equilibrio) =====================
 // carpa koi estilo anime: cuerpo redondito, aletas de velo, ojos grandes y manchas (kohaku, sanke, showa, ogon…). Mira hacia +z
@@ -531,11 +554,12 @@ const leafTex = (kind) => X().canvasTex(128, 128, (c) => { c.translate(64, 64);
     const pts = []; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; pts.push([Math.cos(a) * 58, Math.sin(a) * 58 + 8], [Math.cos(a + .31) * 24, Math.sin(a + .31) * 24 + 8]); }
     c.moveTo(0, 14); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#7a1a0a'; c.lineWidth = 2.5; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; c.beginPath(); c.moveTo(0, 14); c.lineTo(Math.cos(a) * 50, Math.sin(a) * 50 + 8); c.stroke(); } c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 56); c.lineWidth = 4; c.stroke(); } });
 // Misma decisión para caída, celebración y premio. Un empate real abre otra ráfaga.
-const pondOrder = (P, limit) => {
+const pondOrder = (P, limit, extra = false) => {
   if (P[0].cross !== P[1].cross) return P[0].cross > P[1].cross ? [0, 1] : [1, 0];
   if (!limit && !Number.isFinite(P[0].cross)) return null;
   const wob = P[0].wob - P[1].wob;
-  return Math.abs(wob) < 1e-8 ? [] : wob < 0 ? [0, 1] : [1, 0];
+  if (Math.abs(wob) < 1e-8) return extra ? outcome(-1) : [];
+  return wob < 0 ? [0, 1] : [1, 0];
 };
 DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos. Si empatan, hay una ráfaga extra.', how: () => '◀ ▶ No te caigas',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#4ab4ff', '#c8ecff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x6cc23a, 120); backdrop(sc, -10);
@@ -587,7 +611,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       kois.forEach(k => { k.a += k.w * dt; const x = Math.cos(k.a) * k.R, z = k.cz + Math.sin(k.a) * k.R * .8, vx = -Math.sin(k.a) * k.R * k.w, vz = Math.cos(k.a) * k.R * .8 * k.w; k.f.position.set(x, k.y + Math.sin(t * 2 + k.R) * .02, z); k.f.rotation.y = Math.atan2(vx, vz); k.f.userData.wag(t, k.sp); }); // siempre de frente hacia donde nadan
       const wx = on ? g.dir * (2.5 + g.str * 2) : .5; leaves.forEach(l => { const u = l.userData; l.position.x += (wx + Math.sin(t + u.s) * .4) * dt; l.position.y -= u.fall * dt * (on ? .4 : 1); l.position.z += Math.cos(t * .7 + u.s) * .3 * dt; l.rotation.set(t * u.r[0] + u.s, t * u.r[1], t * u.r[2]);
         if (l.position.y < .35 || l.position.x > 13 || l.position.x < -13) { l.position.set(wx > 0 ? rnd(-13, -6) : rnd(6, 13), rnd(3, 6.5), rnd(-8, 5)); } });
-      P.forEach((p, i) => { grip(p, dt); const prev = p.a, f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
+      P.forEach((p, i) => { grip(p, dt); const prev = p.a, f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
         // la compu juega de verdad: ve tarde, se equivoca a veces y puede caerse
         if (p.cpu) { p.cd -= dt; if (p.cd <= 0) { const sk = p.skill, see = p.a + p.v * (.2 + sk * .25) + (on ? g.dir * .08 * sk : 0) + rnd(-.18, .18) * (1.2 - sk); if (Math.abs(see) > rnd(.1, .28) && Math.random() >= (1 - sk) * .25) { const k = Math.random() < (1 - sk) * .12 ? -1 : 1; p.v -= k * Math.sign(see) * .55; C.tone(k > 0 ? 480 : 300, 0, .04, 'sine', .02); } p.cd = rnd(.2, .4) * (1.55 - sk); } }
         const prediction = p.a + .34*p.v + f*.06;
@@ -601,7 +625,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
         const tilt = Math.round(50 + Math.max(-1, Math.min(1, p.a)) * 50);
         if (p.tilt !== tilt) { p.tilt = tilt; p.track.style.setProperty('--tilt', tilt + '%'); }
       });
-      tags.place(); order = pondOrder(P, t >= seconds); return !!order;
+      tags.place(); order = pondOrder(P, t >= seconds, seconds === 3); return !!order;
     };
     do {
       P.forEach((p, i) => {
@@ -614,13 +638,22 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
         gusts.splice(0, gusts.length, { t: 1, len: 1, dir: rand() < .5 ? -1 : 1, str: 1.6 });
         P.forEach((p, i) => {
           p.a = p.v = p.wob = p.cd = p.piv.rotation.z = p.mon.userData.lean = 0;
-          p.tilt = null; grip(p, 1); tags.set(i, 'Empate');
+          p.correction = 0; p.tilt = null; grip(p, 1); tags.set(i, 'Empate');
         });
         tags.place(); await C.banner('¡Empate!<small>Otra ráfaga · 3 segundos</small>', 1300);
       }
     } while (order && !order.length);
     wind.remove(); clock.rm(); off();
     if (!order) { tags.rm(); throw new Error('Duelo del estanque interrumpido'); }
+    if (order.sc) {
+      P.forEach((p, i) => {
+        p.pole.visible = false; p.piv.rotation.z = p.mon.userData.lean = 0;
+        tags.set(i, 'Empate');
+      });
+      tags.place();
+      await winFx(st, P, -1, tags, 'tronco');
+      tags.rm(); return order;
+    }
     const [w, l] = order, loser = P[l], fallen = Number.isFinite(loser.cross);
     P.forEach(p => { p.pole.visible = false; });
     tags.set(w, ''); tags.set(l, '');
@@ -639,7 +672,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
     } else {
       await C.banner(`¡Los dos aguantaron!<small>${C.esc(S0.pl[w].name)} se tambaleó menos</small>`, 1500);
     }
-    await settle; tags.set(w, '¡Victoria!'); tags.place(); await winFx(st, P, w); tags.rm(); return order; } };
+    await settle; tags.set(w, '¡Victoria!'); tags.place(); await winFx(st, P, w, tags, 'tronco'); tags.rm(); return order; } };
 
 // ===================== VS 4) Kaiten sushi (armar la tabla en orden y entregarla) =====================
 // Cada quien arma su tabla de sushi EN ORDEN: atrapa con 🥢 el sushi que sigue cuando pasa por su círculo.
@@ -714,7 +747,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
     P.forEach(p => newBoard(p)); showOrd(); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const pen = (i) => { const v = P[i].mon.getWorldPosition(new TH.Vector3()).setY(2.4).project(st.cam), r = G.FZK.localRect(st.r.domElement); const d = document.createElement('div'); d.className = 'fzsu-pen'; d.textContent = '−2 s'; d.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; d.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; ov().appendChild(d); setTimeout(() => d.remove(), 1300); };
     let run = false, spawnT = 0, tb = 0, extra = null;
-    const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.got = 0; p.done++; p.pts = p.done; C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
+    const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.got = 0; p.done++; p.pts = p.done; G.FZ_OIDO?.marcador?.(P, 'done'); C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
       const a = b.g.position.clone(), z = new TH.Vector3((i ? 1 : -1) * .9, 1.75, -6.2); tags.set(i, `${ICO('geta')} ¡Tabla ${p.done}!`); tags.place();
       await st.tween(650, (k) => { b.g.position.lerpVectors(a, z, k); b.g.position.y += Math.sin(k * Math.PI) * 2.2; b.g.rotation.y = k * Math.PI * 2; });
       // Solo al completar la comanda. No alterar el reloj ni las señales de juego.
@@ -726,8 +759,10 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
     const grab = (i) => {
       if (extra) {
         if (extra.open && extra.error[i] === Infinity) {
-          extra.error[i] = Math.abs(extra.z - ZR); aviso(i,'Hecho','bien'); C.sfx.hit();
-          tags.set(i, extra.error[i] < .5 ? '¡Dentro!' : 'Fuera del aro'); tags.place();
+          // La unidad que se anuncia también resuelve el desempate.
+          extra.error[i] = Math.round(Math.abs(extra.z - ZR) * 100);
+          aviso(i,'Hecho','bien'); C.sfx.hit();
+          tags.set(i, extra.error[i] ? extra.error[i] + ' cm del centro' : '¡Centro!'); tags.place();
         }
         return;
       }
@@ -814,7 +849,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
     off();
     const win = advantage ? (advantage > 0 ? 0 : 1) : -1;
     if (win >= 0) await C.banner(`${C.esc(S0.pl[win].name)} gana ${reason}`, 1400);
-    await winFx(st, P, win); tags.rm(); P.forEach(p => p.conv && p.conv.userData.dispose()); return outcome(win); } };
+    await winFx(st, P, win, tags, 'sushi'); tags.rm(); P.forEach(p => p.conv && p.conv.userData.dispose()); return outcome(win); } };
 
 // ===================== VS 5) Trompos de festival (palanca, empujar fuera) =====================
 // Fracción exacta del paso en que el centro cruza la circunferencia o se agota el giro.
@@ -825,6 +860,7 @@ const topExit = (p, R) => {
   const stop = p.spin <= 0 ? p.spin0 / (p.spin0 - p.spin) : Infinity;
   p.exit = Math.min(edge, stop); p.fell = edge < stop;
 };
+const giroVisible = p => Math.max(0, Math.round(p.spin * 1000));
 DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero lanza tu trompo: toca cuando la barra esté en lo verde para que gire con más fuerza. Luego muévelo con ◀ ▶ y choca al otro para sacarlo del plato. Pierde quien salga del plato o se quede sin vueltas.', how: () => '◀ ▶ Empuja al otro',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#2a1a4a', '#6b4aa8', '#ffcf8a'); st.setScene(sc); F.floor(sc, 0x5a3a2a, 80);
     if (!VP()) { for (let k = -5; k <= 5; k++) sc.add(lantern(k * 1.6, 3.8 + Math.cos(k * .5) * .4, -4, .9)); for (let k = 0; k < 14; k++) sc.add(sprite('✨', .4, rnd(-10, 10), rnd(5, 9), rnd(-12, -6))); }
@@ -910,7 +946,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
         else aviso(i,'Dirige');
         p.g.rotation.y += dt * (8 + p.spin * 30); const wob = Math.max(0, .35 - p.spin) * 1.6;
         p.g.rotation.z = Math.sin(t * 9) * wob; p.g.rotation.x = Math.cos(t * 9) * wob; p.g.position.set(p.x, .52, p.z);
-        const pct = Math.max(0, p.spin * 100).toFixed(1);
+        const pct = (giroVisible(p) / 10).toFixed(1);
         tags.set(i, `${ICO('koma')} ${pct}%${Math.hypot(p.x, p.z) > R * .86 ? ' · Borde' : ''}`);
         p.g.userData.fx && p.g.userData.fx(p.spin, t);
       });
@@ -918,7 +954,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
       const crossing = Number.isFinite(Math.min(a.exit, b.exit));
       if (!crossing && t < 30) return false;
       const simultaneous = !crossing || Math.abs(a.exit - b.exit) < 1e-7;
-      const diff = simultaneous ? a.spin - b.spin : a.exit - b.exit;
+      const diff = simultaneous ? giroVisible(a) - giroVisible(b) : a.exit - b.exit;
       loser = diff ? (diff < 0 ? 0 : 1) : -1;
       if (simultaneous) {
         if (diff) C.banner('Decide el giro restante', 1000);
@@ -936,7 +972,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
       }
       return true;
     });
-    ck.rm(); off(); phase = 'end'; if (loser >= 0) P[1 - loser].pts = 1; P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0)); await sleep(600); await winFx(st, P, loser < 0 ? -1 : 1 - loser); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
+    ck.rm(); off(); phase = 'end'; if (loser >= 0) P[1 - loser].pts = 1; P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0)); await sleep(600); await winFx(st, P, loser < 0 ? -1 : 1 - loser, tags, 'koma'); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================
 DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',
@@ -1011,7 +1047,7 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
       if (first >= 0) { P[first].pts++; C.sfx.coin(P[first].pts); act(P[first].mon, 'jump', .9); st.burst(P[first].mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); tags.set(first, '⭐ ' + P[first].pts); tags.set(1 - first, '⭐ ' + P[1 - first].pts); tags.place(); }
       await sleep(600); P.forEach((p, i) => tags.set(i, '⭐ ' + p.pts)); tags.place(); } }
     finally { off(); sayEl.remove(); const k = st.upd.indexOf(poser); if (k >= 0) st.upd.splice(k, 1); }
-    const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
+    const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, tags, 'hata'); tags.rm(); return end(P); } };
 // ayudas compartidas con fiesta-minis-vs2.js
 G.FZV = { outcome, vsPads, el, backdrop, lantern, sprite, fade, winFx, vlook, colOf, end, cpu, seeded, act, KEYS };
 })();

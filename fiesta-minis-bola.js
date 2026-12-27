@@ -64,7 +64,26 @@ const pads = (players, onStick, onPush) => {
     off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); for (let k = 0; k < wl.length; k += 2) { removeEventListener('pointermove', wl[k]); removeEventListener('pointerup', wl[k + 1]); } } };
 };
 
-MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota sobre la cabeza del Gran Buda de Nara. La orilla es de hielo: ¡ahí resbalas! y poco a poco se rompe. Caen burbujas ❓ con un poder al azar: 🔼 bola gigante que empuja mucho, o 🔽 bola mini que sale volando con cualquier golpe. Toca 💨 para dar un empujón hacia donde apuntas. ¡Saca a los demás y sé el último arriba!', how: () => '🕹️ Muévete · 💨 Empujón',
+// La posición dentro del array no decide una caída en el mismo fotograma.
+// En tiempo agotado gana la bola más próxima al centro, a la centésima.
+const ordenBola = (P, F) => F.rankBy(P.length, i => {
+  const p = P[i], {x,z} = p.g.position;
+  return p.alive ? -Math.round(Math.hypot(x,z)*100) : -100000 + p.salida;
+});
+const receptorBola = (P, b) => {
+  if (b.y >= b.gy + 1.5) return -1;
+  let elegido = -1, mejor = Infinity;
+  for (let i=0; i<P.length; i++) {
+    const p = P[i];
+    if (!p.alive) continue;
+    const pos = p.g.position, d = Math.hypot(pos.x-b.x, pos.z-b.z);
+    if (d >= BR*p.sc+.55) continue;
+    if (d < mejor - .0001) { mejor = d; elegido = i; }
+    else if (Math.abs(d-mejor) <= .0001) elegido = -1;
+  }
+  return elegido;
+};
+MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota sobre la cabeza del Gran Buda de Nara. La orilla es de hielo: ¡ahí resbalas! y poco a poco se rompe. Caen burbujas ❓ con un poder al azar: 🔼 bola gigante que empuja mucho, o 🔽 bola mini que sale volando con cualquier golpe. Toca 💨 para dar un empujón hacia donde apuntas. ¡Sé el último arriba! A los 50 segundos gana quien esté más cerca del centro.', how: () => '🕹️ Muévete · 💨 Empujón',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ff9a6a', '#ffd2b0', '#fff1e0'); st.setScene(sc); sc.fog = new TH.Fog(0xffd2b0, 30, 95); const n = S0.pl.length;
     // --- cabeza del Buda: coronilla de bronce con moño y rizos ---
@@ -137,7 +156,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
       let [dx, dz] = dirOf(p.in); let l = Math.hypot(dx, dz); if (l < .15) { dx = Math.sin(p.face); dz = Math.cos(p.face); l = 1; } dx /= l; dz /= l;
       const m = p.pw ? POW[p.pw].m : 1; const kick = 7.5 / Math.pow(m, .25); p.v.x += dx * kick; p.v.z += dz * kick; p.cd = 1.5; p.face = Math.atan2(dx, dz); p.mon.userData.hitK = .7;
       C.sfx.whoosh ? C.sfx.whoosh() : C.sfx.boost(); const at = p.g.position.clone(); for (let k = 0; k < 3; k++) st.burst(at.clone().add(new TH.Vector3(-dx * (k * .5 + .6), 0, -dz * (k * .5 + .6))), ['#ffffff', '#cfefff'], 6, { spd: 1.6, size: .55 * p.sc, life: 420, g: 0 }); };
-    let end = false; const done = [];
+    let end = false;
     const ctl = pads(S0.pl, (i, x, y) => {
       const p = P[i]; p.in = [x, y];
       if (p.pending && !aligned(p.pending,x,y)) p.pending = null;
@@ -156,7 +175,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         // burbujas
         if (t > nextB && bubbles.length < 2) { spawnBubble(); nextB = t + rnd(4.5, 7); }
         for (let k = bubbles.length - 1; k >= 0; k--) { const b = bubbles[k]; b.t += dt; b.y = Math.max(b.gy, b.y - dt * 3.2); b.g.position.set(b.x + Math.sin(b.t * 2) * .15, b.y + Math.sin(b.t * 3) * .12, b.z); b.g.children[0].scale.set(1 + Math.sin(b.t * 5) * .05, 1 - Math.sin(b.t * 5) * .05, 1); b.sh.material.opacity = .15 + .25 * (1 - (b.y - b.gy) / 11);
-          let got = -1; if (b.y < b.gy + 1.5) P.forEach((p, i) => { if (got < 0 && p.alive && Math.hypot(p.g.position.x - b.x, p.g.position.z - b.z) < BR * p.sc + .55) got = i; });
+          const got = receptorBola(P,b);
           if (got >= 0 || b.t > b.life) { if (got >= 0) givePower(got); else C.tone(900, 0, .12, 'sine', .04, 1400); st.burst(b.g.position.clone(), ['#ffffff', '#c58aff', '#8fd8ff'], 16, { spd: 3, size: .4, life: 400 }); sc.remove(b.g); sc.remove(b.sh); bubbles.splice(k, 1); } }
         P.forEach((p, i) => { const pos = p.g.position; if (!p.alive) { p.vy -= 20 * dt; pos.y += p.vy * dt; pos.x += p.v.x * dt; pos.z += p.v.z * dt; return; }
           // poder: tamaño y peso
@@ -188,7 +207,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           if (sp > .3) p.face = Math.atan2(p.v.x, p.v.z); C.turnTo(p.mon, p.face, dt); p.mon.userData.lean = -Math.min(.3, sp * .05);
           if (onIce && sp > 2.5 && Math.random() < dt * 8) st.burst(new TH.Vector3(pos.x, hAt(r) + .1, pos.z), ['#ffffff', '#d6f2ff'], 2, { spd: 1.2, size: .35, life: 380, g: 1 });
           const r2 = Math.hypot(pos.x, pos.z); pos.y = hAt(Math.min(r2, R)) + BR * p.sc;
-          if (r2 > R + .25 * p.sc) { if (G._bolaDbg) console.log('BOLA cae ' + i + ' t=' + t.toFixed(2) + ' r=' + r2.toFixed(1) + ' v=' + p.v.x.toFixed(1) + ',' + p.v.z.toFixed(1) + ' ' + (p.pw || '')); p.alive = false; p.vy = 2.5; done.push(i); C.sfx.fall(); st.burst(pos.clone(), [C.COLS[i], '#fff'], 20, { spd: 4 }); } });
+          if (r2 > R + .25 * p.sc) { if (G._bolaDbg) console.log('BOLA cae ' + i + ' t=' + t.toFixed(2) + ' r=' + r2.toFixed(1) + ' v=' + p.v.x.toFixed(1) + ',' + p.v.z.toFixed(1) + ' ' + (p.pw || '')); p.alive = false; p.vy = 2.5; p.salida = Math.round(t * 1000); C.sfx.fall(); st.burst(pos.clone(), [C.COLS[i], '#fff'], 20, { spd: 4 }); } });
         // choques: el más pesado empuja más (impulso con masa)
         for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const A = P[a], B = P[b]; if (!A.alive || !B.alive) continue; const d = A.g.position.clone().sub(B.g.position); d.y = 0; const l = d.length(), rr = BR * (A.sc + B.sc);
           if (l < rr && l > 0) { d.divideScalar(l); const mA = A.pw ? POW[A.pw].m : 1, mB = B.pw ? POW[B.pw].m : 1, iA = 1 / mA, iB = 1 / mB; const rv = A.v.clone().sub(B.v).dot(d);
@@ -212,8 +231,26 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         });
         if (powered) powerTags.place();
         const alive = P.map((p, i) => i).filter(i => P[i].alive); if (G._bolaDbg && Math.floor(t) !== Math.floor(t - dt)) console.log('BOLA t=' + t.toFixed(1) + ' R=' + R + ' ' + P.map(p => p.alive ? Math.hypot(p.g.position.x, p.g.position.z).toFixed(1) + (p.pw || '') : 'x').join(' '));
-        if (alive.length <= 1 || t > 50) { end = true; const rest = alive.sort((a, b) => Math.hypot(P[a].g.position.x, P[a].g.position.z) - Math.hypot(P[b].g.position.x, P[b].g.position.z)); setTimeout(() => resolve(rest.concat(done.slice().reverse())), 1600); if (alive.length) { st.confetti(P[alive[0]].g.position.clone().setY(3), 70); C.sfx.fan(); } } };
+        if (alive.length <= 1 || t >= 50) {
+          end = true;
+          resolve(ordenBola(P,G.FZM));
+        }
+      };
       st.upd.push(f); S0.miniF = f; }).then(r => { S0.order = r; });
-    powerTags.rm(); ctl.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return S0.order;
+    powerTags.rm(); ctl.off();
+    const idx = st.upd.indexOf(S0.miniF);
+    if (idx >= 0) st.upd.splice(idx,1);
+    S0.miniF = null;
+    const oro = G.FZM.primeros(S0.order);
+    // El último impacto puede haber derribado a ambos. La cámara no persigue
+    // al vacío a quien acaba de caer. El podio conserva el empate.
+    if (!P[oro[0]].alive) { await C.sleep(700); return S0.order; }
+    for (const p of P) if (!p.alive) p.g.visible = false;
+    const apoyos = P.map(p => p.mon.userData.lean || 0);
+    C.sfx.fan();
+    return G.FZM.remate(st, P, S0.order, 1500, {
+      gesto:'propio', altura:1.55, elevacion:.4,
+      recoger(k) { P.forEach((p,i) => { p.mon.userData.lean = apoyos[i]*(1-k); }); }
+    });
   } };
 })();

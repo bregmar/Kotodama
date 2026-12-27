@@ -6,7 +6,7 @@
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
-const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const TAU = Math.PI * 2, JF = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
@@ -32,7 +32,7 @@ const plaza = (R) => { const TH = T(), E = EQ(), g = new TH.Group();
   const f = E.mesh(new TH.CircleGeometry(R, 72), E.M(0xffffff, { map: tx, roughness: .9 }), 0, .02, 0, false); f.rotation.x = -Math.PI / 2; g.add(f);
   const rim = E.mesh(new TH.TorusGeometry(R + .1, .16, 8, 80), E.M(0x6a6258, { roughness: .9 }), 0, .05, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .5; g.add(rim); return g; };
 
-TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
+TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
   d: 'Uno se vuelve gigante y golpea la plaza con su kanabō: mueve la mira y pulsa GOLPE. Los demás corren y saltan para esquivar la onda. Quien recibe el golpe sale volando. Si alguien queda en pie a los 30 segundos, gana el equipo.',
   how: (k, pl, S0) => S0 && S0.teams && S0.teams[1].includes(k) ? 'Gigante: mueve la mira · Golpe' : 'Corre con la palanca · Salto esquiva la onda',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#4c7fd0', '#f8d2b0', '#fff0e0'); st.setScene(sc);
@@ -184,6 +184,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
     const pads = E.stickPads(S0.pl, (i, x, y) => { if (i === gI) { O.ix = x; O.iz = y; } else if (byI[i]) { byI[i].ix = x; byI[i].iz = y; } }, (i, d) => { if (!d) return; if (i === gI) slam(); else if (byI[i]) jump(byI[i]); }, (i) => i === gI ? 'GOLPE' : 'SALTO');
     window._kbD = { O, P };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let shake = 0;
+    const impacto = localStorage.kFzCam !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     await F.runLoop(st, (t, dt) => {
       // Al agotarse el tiempo solo se completa una expulsión ya decidida.
       if (O.tt >= D) {
@@ -225,12 +226,27 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
           else pads.aviso(p.i, 'mueve', 'Saltar');
         }
       });
-      if (shake > 0) { shake -= dt; st.camP.x += rnd(-.12, .12) * shake * 3; st.camP.y += rnd(-.12, .12) * shake * 3; }
+      if (impacto && shake > 0) {
+        // Oscilación amortiguada desde el encuadre base. El temblor no
+        // consume azar de los rivales ni se acumula al subir los FPS.
+        shake = Math.max(0, shake - dt);
+        const u = 1 - shake / .35, amplitud = .115 * (1-u) ** 2;
+        st.camP.x = st.camT.x + amplitud * Math.sin(u * TAU * 2);
+        st.camP.y = st.camT.y - amplitud * Math.sin(u * TAU * 2.5);
+      }
       return (t >= D || !P.some(p => !p.out)) && !P.some(p => p.fly); });
     if (window._kbD?.P === P) delete window._kbD;
     st._fzGo = false; pads.off(); ck.rm(); const left = P.filter(p => !p.out); const win = left.length ? 0 : 1;
     for (const p of left) p.mon.userData.lean = 0;
     if (win === 0) left.forEach(p => act(p.mon, 'cheer', 3)); else act(giant, 'cheer', 3);
     scb.finish(win, win === 0 ? '¡En pie!' : '¡Derribo!');
-    await sleep(1100); scb.rm(); return { win, sc: [left.length, P.length - left.length] }; } };
+    ret.visible = wave.visible = crack.visible = false;
+    const origen = club.position.clone(), rx = club.rotation.x, rz = club.rotation.z;
+    await E.cierre(st, win === 0 ? left.map(p => p.mon) : [giant], 1100, t => {
+      // Si sonó el tiempo en pleno salto, completar solo la caída.
+      for (const p of left) p.mon.position.y = Math.max(0, p.y + p.vy*t - 9*t*t);
+      const u = Math.min(1, t / .4), v = u*u*(3-2*u);
+      club.position.lerpVectors(origen, pivot, v);
+      club.rotation.set(rx + (-.4-rx)*v, 0, rz + (.5-rz)*v);
+    }); scb.rm(); return { win, sc: [left.length, P.length - left.length] }; } };
 })();

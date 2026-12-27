@@ -5,7 +5,7 @@
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
-const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const TAU = Math.PI * 2;
@@ -27,7 +27,7 @@ const kakashi = () => { const TH = T(), E = EQ(), g = new TH.Group(), wood = E.M
   const hat = E.mesh(new TH.ConeGeometry(.42, .22, 16), straw, 0, 1.98, 0); g.add(hat); const face = E.mesh(new TH.CircleGeometry(.12, 16), E.M(0x2a2018), 0, 1.76, .19, false); face.scale.set(1, .3, 1); g.add(face);
   [-.75, .75].forEach(x => g.add(E.mesh(new TH.ConeGeometry(.12, .3, 6), straw, x, 1.32, 0))); return g; };
 
-TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noFit: true, noDress: true,
+TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFit: true, noDress: true,
   d: 'Planten arroz del color de su equipo en el arrozal: donde pisas, brotan plantitas tuyas. Si pisas lo del otro equipo, lo vuelves tuyo. Salpicar planta todo alrededor. Gana la pareja con más cuadros plantados en 35 segundos.',
   how: () => 'Camina con la palanca · Salpicar planta alrededor',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#5fb4ff', '#d4efff', '#fff6e6'); st.setScene(sc);
@@ -107,6 +107,19 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
       if (k) E.pop(st, V3(p.x, 2.2, p.z), '+' + k, kt.col(p.t)); };
     const byI = {}; P.forEach(p => byI[p.i] = p);
     const pads = E.stickPads(S0.pl, (i, x, y) => { const p = byI[i]; if (p) { p.ix = x; p.iz = y; } }, (i, down) => { if (down && byI[i]) splash(byI[i]); }, 'SALPICAR');
+    // Tomar las cuatro posiciones antes de adjudicar. Si pisan rivales
+    // la misma parcela, mantiene su dueño hasta que uno se retire.
+    const ocupada = new Uint8Array(NC);
+    const pisadas = () => {
+      ocupada.fill(0);
+      for (const p of P) {
+        p.casilla = cellAt(p.x, p.z);
+        if (p.casilla >= 0) ocupada[p.casilla] |= 1 << p.t;
+      }
+      for (const p of P) if (ocupada[p.casilla] === (1 << p.t) && plant(p.casilla,p.t)) {
+        if (Math.random() < .5) C.tone(700 + rnd(0,200), 0, .04, 'sine', .025);
+      }
+    };
     window._tuD = { P, own, cnt };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
     await F.runLoop(st, (t, dt) => { ck.set(t);
@@ -121,7 +134,8 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
         const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(x0 + .3, Math.min(-x0 - .3, p.x + p.ix / l * s * dt)); p.z = Math.max(z0 + .3, Math.min(-z0 - .3, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = (p.mon.userData.lean || 0) + (.15 - (p.mon.userData.lean || 0)) * (1 - Math.exp(-dt * 14));
           p.wake -= dt; if (p.wake <= 0) { p.wake = .18; st.burst(V3(p.x, .12, p.z), ['#cfefff', '#ffffff'], 3, { spd: 1.2, up: .8, size: .22, life: 400 }); } }
         else p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.exp(-dt * 14);
-        p.mon.position.set(p.x, -.08, p.z); const c = cellAt(p.x, p.z); if (st._fzGo && plant(c, p.t)) { if (Math.random() < .5) C.tone(700 + rnd(0, 200), 0, .04, 'sine', .025); } });
+        p.mon.position.set(p.x, -.08, p.z); });
+      if (st._fzGo) pisadas();
       for (const p of P) if (p.marco) {
         p.marco.visible = !p.cd;
         const k = p.cd ? 0 : parcela(p);
@@ -136,5 +150,5 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
     const win = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
     P.forEach(p => act(p.mon, win < 0 ? 'wave' : p.t === win ? 'cheer' : 'fall', win < 0 ? 1 : 1.8));
     scb.finish(win, '¡Cosecha!');
-    await sleep(1100); scb.rm(); return { win, sc: cnt.slice() }; } };
+    await E.cierre(st, P.filter(p => p.t === win).map(p => p.mon), 1100); scb.rm(); return { win, sc: cnt.slice() }; } };
 })();

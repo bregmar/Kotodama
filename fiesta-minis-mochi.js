@@ -324,7 +324,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     };
     let T0 = 0, run = false;
     const swing = (p) => { p.sw = 0; p.hitDone = false; p.cool = .64; };
-    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0) return; swing(p); const handIn = riesgo(p);
+    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0 || window.kPause?.paused) return; swing(p); const handIn = riesgo(p);
       if (handIn) { p.racha = 0; const pierde = p.pts > 0; if (pierde) p.pts--; p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, pierde ? '¡AY! −1' : '¡Cuidado!', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
       else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) {
         const perf = Math.abs(p.rt - p.rd) <= p.win * .4;
@@ -348,6 +348,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff');
         newFold(p, T0, .32);
       }
+      G.FZ_OIDO?.marcador?.(P, 'pts');
       show(); };
     const impact = (p) => { const w = p.mo.getWorldPosition(V3()).setY(MT + .04); p.sq = 1; const good = p.hit === 'bien' || p.hit === 'perf'; thump(good);
       st.burst(w, good ? [0xffffff, 0xfff4d0, p.hit === 'perf' ? 0xffd23a : 0xffffff] : [0xffffff], good ? 16 : 6, { spd: good ? 3 : 1.6, size: .22, life: 420 }); p.steamK = 1.6; };
@@ -386,36 +387,99 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;
         p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
         // compu: toca a su tiempo (con error según dificultad); a veces cae en la trampa de la mano
-        if (p.cpu) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
+        if (p.cpu && tt <= DUR) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
       return tt >= DUR; };
     P.forEach(p => newFold(p, 0)); await C.countdown(); run = true; await F.runLoop(st, loop); run = false; off();
     P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.rm(); await sleep(450);
-    const order = F.rankBy(2, i => P[i].pts); try { await finale(S0, st, sc, P, order, tg); } catch (e) { console.error('mochi final', e); } tg.rm(); return order; } };
+    const order = F.rankBy(2, i => P[i].pts);
+    try { await finale(S0, st, sc, P, order, tg); }
+    catch (e) {
+      // El resultado ya está cerrado. Un fallo del plano no borra los puntos.
+      console.error('mochi final', e);
+      if (!st.dead && st.s === sc) {
+        const title = order.sc[0] === order.sc[1] ? 'Empate' : 'Gana ' + C.esc(S0.pl[order[0]].name);
+        await C.banner(title + '<small>' + order.sc.join(' a ') + '</small>', 1400);
+      }
+    } finally {
+      if (G._mcz?.sc === sc) delete G._mcz;
+      tg.rm();
+    }
+    return order; } };
 
 // ---------- cinemática del ganador: mesa de mochis tradicionales bajo la sombrilla roja ----------
-const finale = async (S0, st, sc, P, order, tg) => { const C = X(), TH = T(), sc0 = order.sc || [], tie = sc0[0] === sc0[1], ws = tie ? [0, 1] : [order[0]];
+const finale = async (S0, st, sc, P, order, tg) => {
+  const C = X(), TH = T(), w = order[0], lo = order[1];
+  const sigue = () => !st.dead && st.s === sc;
+  if (!sigue()) return;
+  const puntos = P[w].pts + ' a ' + P[lo].pts;
+  if (P[w].pts === P[lo].pts) {
+    await C.banner('¡Empate!<small>' + puntos + ' · Los dos conservan sus fichas</small>', 1550);
+    return;
+  }
+  const titulo = '¡' + C.esc(S0.pl[w].name) + ' gana!';
+  const ficha = () => C.banner(titulo + '<small>Maestro del mochi · ' + puntos + '</small>', 1650);
+  if (localStorage.kFzCam === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.KCINE?.off?.()) {
+    P[w].mon.userData.mood?.('smile', 1.4);
+    return ficha();
+  }
   document.querySelectorAll('#fzov .fz-pads, #fzov .fz-tags').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   C.banner('<b class="big">¡TIEMPO!</b>', 1100, 'cd'); C.tone(784, 0, .5, 'sine', .08); C.tone(1175, .12, .7, 'sine', .07); await sleep(1200);
   // la mesa aparece donde estaban los usus: se apartan los morteros y los personajes van detrás de la mesa
-  const bars = document.createElement('div'); bars.className = 'mcz-bars'; bars.innerHTML = '<i></i><i></i>'; document.getElementById('fzov').appendChild(bars); requestAnimationFrame(() => bars.classList.add('on'));
-  const Z0 = -2.6, tb = mochiTable(); tb.position.set(0, 0, Z0); sc.add(tb); const um = kasa(); um.position.set(-1.9, 0, Z0 - .9); um.rotation.z = .08; sc.add(um);
-  const mos = new TH.Mesh(new TH.BoxGeometry(4.2, .02, 2.4), Mt(0xb8141a, { roughness: .95 })); mos.position.set(0, .012, Z0 - .2); mos.receiveShadow = true; sc.add(mos);
-  const lamp = new TH.PointLight(0xffe2b0, 3.2, 7, 1.6); lamp.position.set(0, 2.2, Z0 + 1.2); sc.add(lamp);
-  st.post = null; // que nadie más mueva la cámara durante la cinemática
-  P.forEach(p => { p.kine.visible = false; if (p.bar) { p.bar.visible = false; p.mon.userData.post = p.beforeGrip; } p.arms = null; [p.usu, p.tan, p.oke, p.arm, p.paw, p.ring, p.red, p.tgt, p.glow, ...p.steam].forEach(o => { if (o) o.visible = false; }); p.done = true; }); // se suelta el kine y se quitan los usus: solo queda la mesa
-  ws.forEach((w, k) => { const m = P[w].mon; m.position.set(ws.length > 1 ? (k ? .55 : -.55) : 0, 0, Z0 - .75); m.rotation.y = 0; m.userData.noFace = true; });
-  const lo = tie ? -1 : order[1]; if (lo >= 0) { const m = P[lo].mon; m.position.set(lo ? 1.45 : -1.45, 0, Z0 + .5); m.rotation.y = lo ? -.5 : .5; }
-  // toma 1: macro deslizándose sobre los mochis
-  const tz = Z0, a0 = new TH.Vector3(-1.1, .62, tz), a1 = new TH.Vector3(.9, .62, tz); let skip = false; const sk = () => { skip = true; }; addEventListener('pointerdown', sk);
-  C.tone(523, 0, .9, 'sine', .05); C.tone(659, .15, .9, 'sine', .05); C.tone(784, .3, 1.2, 'sine', .05);
-  await st.tween(2300, (e) => { if (skip) return; const at = a0.clone().lerp(a1, e); st.camAt.copy(at); st.camT.set(at.x - .3, .95, tz + 1.05); st.camP.copy(st.camT); });
-  // toma 2: la cámara sube y se aleja: el ganador detrás de la mesa, con la sombrilla y la casa al fondo
-  const win = ws.map(w => P[w].mon); win.forEach(m => act(m, 'cheer', 3)); const tgt = new TH.Vector3(0, .9, Z0 - .3), p0 = st.camP.clone(), aA = st.camAt.clone(), p1 = new TH.Vector3(.3, 1.5, Z0 + (st.portrait ? 4.4 : 2.9));
-  for (let k = 0; k < 3; k++) setTimeout(() => st.burst(new TH.Vector3(rnd(-1, 1), 1.6, Z0 - .4), [0xffd45a, 0xffffff, 0xff8ab0, 0xf7a8c0], 26, { spd: 3.4, size: .26, life: 900 }), 200 + k * 380);
-  C.sfx.fan && C.sfx.fan();
-  await st.tween(skip ? 500 : 1700, (e) => { const k = ease(e); st.camAt.lerpVectors(aA, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.copy(st.camT); });
-  if (lo >= 0) act(P[lo].mon, 'fall', 1.6);
-  const tO = performance.now(); await new Promise(res => { const tick = () => { const e = (performance.now() - tO) / 1000; if (st.s === sc) { st.camT.set(p1.x + Math.sin(e * .5) * .5, p1.y, p1.z); st.camP.copy(st.camT); } if (e > 1.8 || (skip && e > .5)) res(); else requestAnimationFrame(tick); }; tick(); });
-  const card = window.KCINE && window.KCINE.card ? window.KCINE.card({ e: 'premio', kanji: '餅', title: tie ? '¡Empate de maestros del mochi!' : `¡${S0.pl[ws[0]].name} gana!`, sub: tie ? `${P[0].pts} a ${P[1].pts}` : `Maestro del mochi · ${P[ws[0]].pts} a ${P[lo].pts}`, color: '#ffb800', ms: 2300 }) : C.banner(tie ? '¡Empate!' : `¡${X().esc(S0.pl[ws[0]].name)} gana!`, 2000);
-  await card; removeEventListener('pointerdown', sk); bars.classList.remove('on'); setTimeout(() => bars.remove(), 500); };
+  if (!sigue()) return;
+  const bars = document.createElement('div'); bars.className = 'mcz-bars'; bars.innerHTML = '<i></i><i></i>';
+  document.getElementById('fzov').appendChild(bars);
+  requestAnimationFrame(() => bars.classList.add('on'));
+  let skip = false;
+  const sk = () => { if (!window.kPause?.paused) skip = true; };
+  addEventListener('pointerdown', sk);
+  // El mismo reloj que el juego. Un toque termina el plano en el
+  // siguiente cuadro, sin temporizadores de confeti tras volver al mapa.
+  const plano = (segundos, fn) => Z().runLoop(st, t => {
+    if (skip || !sigue()) return true;
+    fn(ease(Math.min(1, t / segundos)), t);
+    return t >= segundos;
+  });
+  try {
+    const Z0 = -2.6, tb = mochiTable(); tb.position.set(0, 0, Z0); sc.add(tb); const um = kasa(); um.position.set(-1.9, 0, Z0 - .9); um.rotation.z = .08; sc.add(um);
+    const mos = new TH.Mesh(new TH.BoxGeometry(4.2, .02, 2.4), Mt(0xb8141a, { roughness: .95 })); mos.position.set(0, .012, Z0 - .2); mos.receiveShadow = true; sc.add(mos);
+    // Conservar las luces del escenario y evitar recompilar materiales en iPad.
+    st.post = null; // que nadie más mueva la cámara durante la cinemática
+    P.forEach(p => { p.kine.visible = false; if (p.bar) { p.bar.visible = false; p.mon.userData.post = p.beforeGrip; } p.arms = null; [p.usu, p.tan, p.oke, p.arm, p.paw, p.ring, p.red, p.tgt, p.glow, ...p.steam].forEach(o => { if (o) o.visible = false; }); p.done = true; }); // se suelta el kine y se quitan los usus: solo queda la mesa
+    const m = P[w].mon, rival = P[lo].mon;
+    m.position.set(0, 0, Z0 - .75); m.rotation.y = 0; m.userData.noFace = true;
+    rival.position.set(lo ? 1.45 : -1.45, 0, Z0 + .5); rival.rotation.y = lo ? -.5 : .5;
+    const a0 = new TH.Vector3(-1.1, .62, Z0), a1 = new TH.Vector3(.9, .62, Z0);
+    C.tone(523, 0, .9, 'sine', .05); C.tone(659, .15, .9, 'sine', .05); C.tone(784, .3, 1.2, 'sine', .05);
+    await plano(2.3, k => {
+      st.camAt.lerpVectors(a0, a1, k);
+      st.camT.set(st.camAt.x - .3, .95, Z0 + 1.05); st.camP.copy(st.camT);
+    });
+    if (!sigue()) return;
+    const tgt = new TH.Vector3(0, .9, Z0 - .3), p0 = st.camP.clone(), aA = st.camAt.clone();
+    const p1 = new TH.Vector3(.3, 1.5, Z0 + (st.portrait ? 4.4 : 2.9));
+    if (!skip) {
+      const pose = m.userData.festejo?.(0);
+      act(m, pose && m.userData.has?.(pose) ? pose : 'cheer', 2);
+      C.sfx.fan?.();
+      let golpe = 0;
+      await plano(1.7, (k, t) => {
+        st.camAt.lerpVectors(aA, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.copy(st.camT);
+        if (golpe < 3 && t >= .2 + .38*golpe) {
+          golpe++;
+          st.burst(new TH.Vector3(rnd(-1, 1), 1.6, Z0 - .4), [0xffd45a, 0xffffff, 0xff8ab0, 0xf7a8c0], 26, { spd: 3.4, size: .26, life: 900 });
+        }
+      });
+      if (!skip && sigue()) await plano(1.3, k => {
+        st.camT.set(p1.x + Math.sin(k * Math.PI)*.16, p1.y, p1.z); st.camP.copy(st.camT);
+      });
+    }
+    if (!sigue()) return;
+    st.camAt.copy(tgt); st.camP.copy(p1); st.camT.copy(p1);
+    if (skip || !window.KCINE?.card) await ficha();
+    else await window.KCINE.card({ e:'premio', kanji:'餅', title:titulo, sub:'Maestro del mochi · ' + puntos, color:'#ffb800', ms:2300 });
+  } finally {
+    removeEventListener('pointerdown', sk);
+    bars.remove();
+  }
+};
 })();

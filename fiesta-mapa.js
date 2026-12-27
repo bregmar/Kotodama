@@ -120,6 +120,44 @@
     }
   }
 
+  // El dado termina donde se acaba la tirada, incluso al pedir una guía
+  // que pasa por otro cruce. Sólo cuenta los peajes del tramo marcado.
+  function alcance(s, opt, ruta) {
+    if (!ruta || !opt.rem || !ruta.pasos) return null;
+    const n = Math.min(opt.rem, ruta.pasos);
+    const tramo = ruta.camino.slice(0, n);
+    return {
+      parada: tramo[n - 1], quedan: opt.rem - n, despues: ruta.pasos - n,
+      coste: tramo.reduce((total, k) => total + precio(s,k), 0)
+    };
+  }
+
+  function marcarDado(lineas, resto, anillo, puntos, ver, turno) {
+    const corte = turno?.despues ? ver.length - turno.despues : ver.length;
+    const trazo = tramo => tramo.map(k=>puntos[k].x+','+puntos[k].y).join(' ');
+    const ahora = trazo(ver.slice(0,corte));
+    const luego = turno?.despues ? trazo(ver.slice(corte-1)) : '';
+    for (const linea of lineas) linea.setAttribute('points', ahora);
+    for (const linea of resto) linea.setAttribute('points', luego);
+    const q = turno && !turno.quedan && puntos[turno.parada];
+    anillo.setAttribute('display', q ? 'inline' : 'none');
+    if (q) anillo.setAttribute('transform','translate('+q.x+' '+q.y+')');
+  }
+
+  function marcaGrafica(capa, dibujo, radio) {
+    const resto = [tinta, '#fffbe2'].map((stroke,i) => svg(capa,'polyline',{
+      fill:'none', stroke, 'stroke-dasharray':'5 9', 'stroke-width':i ? 3 : 7
+    }));
+    const anillo = svg(dibujo,'g',{'pointer-events':'none'});
+    const r = radio+4.5;
+    svg(anillo,'circle',{r,fill:'none',stroke:tinta,'stroke-width':7});
+    svg(anillo,'circle',{r,fill:'none',stroke:'#ffdb45','stroke-width':4});
+    // Un rombo lateral distingue la parada del cursor blanco incluso sin color.
+    const escala = Math.min(1, radio/17);
+    svg(anillo,'path',{d:'M-7 0L0 -7L7 0L0 7Z',transform:'translate('+r+' 0) scale('+escala+')',fill:'#ffdb45',stroke:tinta,'stroke-width':2});
+    return {resto,anillo};
+  }
+
   function crear(s, box, opt, volver, libreCam, pista) {
     const i = opt.i ?? s.cur ?? 0, p = s.pl[i], at = opt.at ?? p.pos;
     const baratas = [], datos = rutas(s, i, at, baratas), cruce = opt.opts || [];
@@ -128,7 +166,7 @@
     const meta = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
     const opciones = propuestas(metas, datos, baratas);
     const valor = nara ? (p.senbei ? 0 : nara.price) : G.FZ_PRECIO_SELLO?.(s);
-    let guia = -1;
+    let guia = -1, marca;
     const ov = document.createElement('section');
     ov.className = 'fm-plano';
     ov.setAttribute('aria-label','Mapa de casillas');
@@ -176,7 +214,7 @@
       sel = r.camino[r.camino.length-1];
       info();
     }
-    function indicar() {
+    function indicar(turno) {
       const on = guia >= 0;
       ov.classList.toggle('fm-siguiendo', on);
       botones.forEach((b,j) => b.setAttribute('aria-pressed', String(j === guia)));
@@ -190,35 +228,42 @@
         : !valor ? 'Lleva tus galletas' : objeto + ' ' + valor + ' · ' +
           (alcanza ? 'Te alcanza' : (valor-quedan === 1 ? 'Falta 1' : 'Faltan ' + (valor-quedan)));
       $('.fm-lectura b').textContent = (rama ? 'Ruta ' + rama.letter + ' · ' : '') + meta + ' en ' + pasos(ruta.pasos);
-      $('.fm-lectura small').textContent = ayuda;
-      $('.fm-lectura small').classList.toggle('fm-falta', !alcanza);
+      $('.fm-lectura small').textContent = turno?.despues
+        ? 'Dado · ' + nombre(turno.parada) + ' · ' + (turno.coste ? 'Pagas ' + turno.coste : 'Gratis')
+        : turno?.quedan ? 'Pasas y sigues ' + pasos(turno.quedan) + ' · ' + ayuda
+        : turno ? 'Caes aquí · ' + ayuda : ayuda;
+      $('.fm-lectura small').classList.toggle('fm-falta', !alcanza && !turno?.despues);
       const coste = $('.fm-lectura strong');
-      coste.textContent = ruta.coste ? 'Peaje ' + ruta.coste : 'Gratis';
+      coste.textContent = ruta.coste ? (turno?.despues ? 'Total ' : 'Peaje ') + ruta.coste : 'Gratis';
       coste.style.setProperty('--fm-color', ruta.coste ? pago : libre);
-      $('.fm-guia b').textContent = rama ? rama.letter + ' · ' + rama.title : 'Con tus fichas de ahora';
+      $('.fm-guia b').textContent = turno?.despues ? ayuda : rama ? rama.letter + ' · ' + rama.title : 'Con tus fichas de ahora';
     }
     const info = () => {
       const importe = ruta?.coste ?? precio(s,sel), marcado = s.marks?.[sel];
       const final = cruce.filter(r => r.land === sel && (!ruta || r.path.every((k,j) => ruta.camino[j]===k)));
       const comunes = cruce.filter(r => r.land === sel);
+      const turno = alcance(s, opt, ruta);
       const comparar = sel === at && cruce.length || comunes.length > 1;
       const tarifas = (sel === at ? cruce : comunes).map(o => o.letter + ' · ' +
-        (o.blocked ? 'Cerrado' : o.cost ? 'Peaje ' + o.cost : 'Gratis')).join('   /   ');
+        (o.blocked ? (cerrado(s,o.b) ? 'Marea' : (o.cost-p.f===1 ? 'Falta 1' : 'Faltan '+(o.cost-p.f))) : o.cost ? 'Peaje ' + o.cost : 'Gratis')).join('   /   ');
       const quien = s.pl.filter((q,j) => j !== i && q.pos === sel && !q.out).map(q=>q.name).join(', ');
-      const estado = cerrado(s,sel) ? 'Marea alta' : falta ? 'Faltan ' + fichas(falta) : !ruta ? (importe > p.f ? 'Faltan ' + fichas(importe - p.f) : 'Ruta cerrada')
-        : importe ? 'Peaje ' + fichas(importe) : 'Sin peaje';
-      const linea = sel === at && cruce.length ? 'Elige al volver' : final.length ? final.map(o => 'Ruta ' + o.letter).join(' / ') + ' · ' + final[0].title
+      const faltan = falta || (!ruta && importe > p.f ? importe - p.f : 0);
+      const estado = cerrado(s,sel) ? 'Marea alta' : faltan ? (faltan===1 ? 'Falta ' : 'Faltan ') + fichas(faltan) : !ruta ? 'Ruta cerrada'
+        : importe ? (turno?.despues ? 'Total ' : 'Peaje ') + fichas(importe) : 'Sin peaje';
+      const linea = sel === at && cruce.length ? 'Explora antes de elegir' : final.length ? final.map(o => 'Ruta ' + o.letter).join(' / ') + ' · ' + final[0].title
         : (sel === at ? 'Estás aquí' : nombre(sel));
       $('.fm-lectura b').textContent = linea;
       $('.fm-lectura small').textContent = comparar ? tarifas : [
-        ruta ? pasos(ruta.pasos) : 'No puedes pasar',
+        turno?.despues ? 'Dado · ' + nombre(turno.parada) :
+        turno?.quedan ? 'Sigues ' + pasos(turno.quedan) :
+        turno ? 'Caes aquí' : ruta ? pasos(ruta.pasos) : 'No puedes pasar',
         marcado && marcado.i !== i ? 'Sello rival' : quien,
-        ruta && importe ? 'Quedan ' + fichas(p.f - importe) : ''
+        turno?.despues ? 'Luego ' + pasos(turno.despues) : ruta && importe ? 'Quedan ' + fichas(p.f - importe) : ''
       ].filter(Boolean).join(' · ');
       $('.fm-lectura strong').textContent = sel===at && cruce.length ? pasos(opt.rem) : estado;
       $('.fm-lectura strong').style.setProperty('--fm-color', !ruta ? bloqueo : importe ? pago : libre);
       $('.fm-guia b').textContent = familia ? 'Palanca o cruceta' : 'Toca una casilla';
-      indicar();
+      indicar(turno);
       if (!puntos) return;
       // En el tramo elegido, la cifra cuenta ese recorrido aunque haya un atajo.
       const ver = [at, ...(ruta?.camino || [])];
@@ -227,8 +272,7 @@
         const valor = String(paso>0 && (!fin || guia>=0) ? paso : normal);
         if (t.textContent !== valor) t.textContent = valor;
       }
-      const lineaPuntos = ver.map(k=>puntos[k].x+','+puntos[k].y).join(' ');
-      for (const linea of sendero) linea.setAttribute('points', lineaPuntos);
+      marcarDado(sendero,marca.resto,marca.anillo,puntos,ver,turno);
       puntosSvg.forEach((grupo,k) => grupo.classList.toggle('fm-en-ruta', guia>=0 && ver.includes(k)));
       if (foco) foco.classList.remove('fm-elegida');
       foco = puntosSvg[sel]; foco.classList.add('fm-elegida');
@@ -258,7 +302,7 @@
       puntos.forEach((a,k) => salidas(s,k).forEach(j => {
         const b = puntos[j], dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
         const r = cruce.find(o=>o.path.some((v,t)=>v===j && (t ? o.path[t-1] : at)===k));
-        const col = r && !r.blocked ? r.col : color(j);
+        const col = r ? r.col : color(j);
         const attrs = {x1:a.x,y1:a.y,x2:b.x,y2:b.y};
         svg(fondo,'line',{...attrs,stroke:tinta,'stroke-width':grosor+4});
         svg(vias,'line',{...attrs,stroke:col,'stroke-width':grosor});
@@ -271,7 +315,7 @@
       puntosSvg = puntos.map(({x,y},k) => {
         const inicio = k===at, fin = cruce.filter(o=>o.land===k);
         const tramo = cruce.find(o=>o.path.includes(k)), destino = metas.includes(k);
-        const col = inicio ? '#fff' : tramo && !tramo.blocked ? tramo.col : color(k);
+        const col = inicio ? '#fff' : tramo ? tramo.col : color(k);
         const grupo = svg(dibujo,'g',{transform:'translate('+x+' '+y+')','data-casilla':k});
         const rr = Math.min(separacion[k]*.46, inicio || fin.length ? radio*1.12 : radio);
         svg(grupo,'circle',{r:rr,fill:col,stroke:tinta,'stroke-width':2});
@@ -290,6 +334,7 @@
       svg(cursor,'circle',{r:radio+4.5,stroke:tinta,'stroke-width':6,fill:'none'});
       svg(cursor,'circle',{r:radio+4.5,stroke:'#fff','stroke-width':3,fill:'none'});
       svg(cursor,'path',{d:'M-9 -14 H9 L0 -2 Z', transform:'translate(0 -'+(radio+5)+')',fill:'#fff',stroke:tinta,'stroke-width':2});
+      marca = marcaGrafica(capa,dibujo,radio);
       info();
     }
     // Los rótulos se apartan de todas las casillas, incluidas las otras ramas.

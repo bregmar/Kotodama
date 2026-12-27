@@ -408,18 +408,31 @@
 
   // Cada toque del mando conserva su pointerId hasta soltarse. Si Safari
   // pierde el mando, avisar también a los juegos que escuchan en window.
+  const cancelarToque = (el, pid) => {
+    el.classList.remove('gp-hit');
+    const target = el.isConnected ? el : window;
+    const [x,y] = el.isConnected ? mid(el) : [0,0];
+    ptr(target, 'pointercancel', x, y, pid);
+  };
+  // La pausa puede consumir el evento de soltar un botón. Cancelar entonces
+  // su toque virtual antes de entregar el control al panel de pausa o al mapa.
+  const soltarPad = (c, k) => {
+    if (c.stick) {
+      const el = c.stick.el;
+      c.stick = null;
+      cancelarToque(el, 70 + k);
+    }
+    for (const key in c.act) {
+      const { el, pid } = c.act[key];
+      delete c.act[key];
+      cancelarToque(el, pid);
+    }
+  };
   const cancelPad = k => {
     const c = st[k];
     if (!c) return;
     delete st[k];
-    const cancel = (el, pid) => {
-      el.classList.remove('gp-hit');
-      const target = el.isConnected ? el : window;
-      const [x,y] = el.isConnected ? mid(el) : [0,0];
-      ptr(target, 'pointercancel', x, y, pid);
-    };
-    if (c.stick) cancel(c.stick.el, 70 + k);
-    for (const { el, pid } of Object.values(c.act)) cancel(el, pid);
+    soltarPad(c, k);
   };
   const clearPads = () => {
     st.forEach((_, k) => cancelPad(k));
@@ -431,7 +444,7 @@
   });
 
   // ---------- un control ----------
-  const run = (gp, k, n, now) => { const B = gp.buttons, A = gp.axes; const c = st[k] || (st[k] = { index: gp.index, held: Object.fromEntries(Array.from(B, (b, j) => [j, pressed(b)])), stick: null, act: {} }); /* lo que ya venía apretado al aparecer el control (p. ej. la A que empezó la portada) no cuenta como pulsación nueva */
+  const run = (gp, k, n, now) => { let B = gp.buttons; const A = gp.axes; const c = st[k] || (st[k] = { index: gp.index, held: Object.fromEntries(Array.from(B, (b, j) => [j, pressed(b)])), stick: null, act: {} }); /* lo que ya venía apretado al aparecer el control (p. ej. la A que empezó la portada) no cuenta como pulsación nueva */
     // No volver a enviar una confirmación durante el cambio de pantalla.
     if (document.querySelector('.fz-cs,.fzr-ov') && document.querySelector('.kc-wipe,.fz-wipe')) {
       B.forEach((b, j) => { c.held[j] = pressed(b); });
@@ -453,19 +466,41 @@
     if (B.some(pressed)) c.used = performance.now(); /* para navAllowed: este control está en uso */
     const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };
     // Fiesta: − (Create, panel táctil de PS5, Vista) = recorrer el mapa; + (Options, Menú) = pausa. Mientras están abiertos, fiesta-mando.js lee el control.
-    if (G.FZ_MANDO && document.querySelector('#fzov') && (G.FZ_MANDO.busy() || G.FZ_MANDO.pad(gp, k))) { for (let j = 0; j < B.length; j++) c.held[j] = pressed(B[j]); if (focus) setFocus(null); return; }
-    let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
+    if (G.FZ_MANDO && document.querySelector('#fzov') && (G.FZ_MANDO.busy() || G.FZ_MANDO.pad(gp, k))) {
+      soltarPad(c, k);
+      c.nav = null;
+      c.ejePausa = Math.abs(A[0] || 0) > .5 || Math.abs(A[1] || 0) > .5;
+      c.ignorar = 0;
+      for (let j = 0; j < Math.min(B.length, 16); j++) if (pressed(B[j])) c.ignorar |= 1 << j;
+      for (let j = 0; j < B.length; j++) c.held[j] = pressed(B[j]);
+      if (focus) setFocus(null);
+      return;
+    }
+    // Retener sólo el botón o el eje que cerró el panel hasta soltarlo.
+    // El resto de los controles responde desde el primer cuadro.
+    if (c.ignorar) {
+      B = Array.from(B, (b,j) => {
+        if (j >= 16 || !(c.ignorar & (1 << j))) return b;
+        if (!pressed(b)) c.ignorar &= ~(1 << j);
+        return null;
+      });
+    }
+    if (c.ejePausa && Math.abs(A[0] || 0) <= .5 && Math.abs(A[1] || 0) <= .5) c.ejePausa = false;
+    let ax = c.ejePausa ? 0 : A[0] || 0, ay = c.ejePausa ? 0 : A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
     const s = S(), i = s ? playerOf(k) : null;
     const preview = document.querySelector('.fz-mi.fz-mp');
     if (preview) {
       // Una confirmación o un aviso por encima conserva el control.
       const top = topLayer();
-      if (top === preview || preview.classList.contains('fz-mp-out')) return previewPad(preview, gp, k, i, c, ax, ay, now);
+      if (top === preview || preview.classList.contains('fz-mp-out')) {
+        soltarPad(c, k);
+        return previewPad(preview, gp, k, i, c, ax, ay, now);
+      }
     }
     const T = !preview && i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
     // minijuegos que leen el control ellos mismos (Ojito de Daruma: la palanca mueve el pincel): aquí no se toca nada
-    if (i != null && G._gpOwn && G._gpOwn(i)) { for (let j = 0; j < 16; j++) edge(j); return; }
+    if (i != null && G._gpOwn && G._gpOwn(i)) { soltarPad(c, k); for (let j = 0; j < 16; j++) edge(j); return; }
     const legacyIntro = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length && document.querySelector('.fz-mi:not(.fz-mp) #pr')?.closest('.fz-mi');
     const pool = legacyIntro ? introPool(legacyIntro, introReady(legacyIntro, i)) : null;
     if (pool && pool.length) { const e0 = edge(0), e1 = edge(1), e2 = edge(2), e9 = edge(9); [3, 4, 5, 6, 7].forEach(edge);
@@ -475,9 +510,22 @@
       if ((e0 === 1 || e1 === 1 || e2 === 1 || e9 === 1) && focus && !focus.disabled) press();
       return; }
     const mine = T.stick || T.btns.length || Object.keys(T.arw).length;
+    // Si una fase sustituye los mandos táctiles, no arrastrar una pulsación
+    // al botón nuevo ni lanzar un click sobre un control de la fase anterior.
+    for (const key in c.act) {
+      const { el, pid } = c.act[key];
+      if (!T.btns.includes(el) && !Object.values(T.arw).includes(el)) {
+        delete c.act[key];
+        cancelarToque(el, pid);
+      }
+    }
     // palanca del jugador
     const sk = T.stick, id = 70 + k;
-    if (c.stick && (c.stick.el !== sk || (!ax && !ay))) { const [x, y] = mid(c.stick.el); if (document.body.contains(c.stick.el)) ptr(c.stick.el, 'pointerup', x, y, id); c.stick = null; }
+    if (c.stick && c.stick.el !== sk) {
+      cancelarToque(c.stick.el, id);
+      c.stick = null;
+    }
+    if (c.stick && !ax && !ay) { const [x, y] = mid(c.stick.el); if (document.body.contains(c.stick.el)) ptr(c.stick.el, 'pointerup', x, y, id); c.stick = null; }
     if (sk && (ax || ay)) { const [x, y, r] = mid(sk), R = Math.max(60, r.width * .6); if (!c.stick) { c.stick = { el: sk }; ptr(sk, 'pointerdown', x, y, id); } ptr(sk, 'pointermove', x + ax * R, y + ay * R, id); }
     // botones del jugador: A/B/X/Y = el botón en pantalla del mismo lugar (btnFor); R/ZR y L/ZL solo si hay un único botón
     const map = [[0, 0], [7, 0], [5, 0], [1, 1], [2, 2], [3, 3], [6, 1], [4, 1]];
@@ -494,7 +542,7 @@
       // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
-    Object.keys(c.act).forEach(key => { c.act[key].el.classList.remove('gp-hit'); delete c.act[key]; });
+    soltarPad(c, k);
     // menús y tablero (simple): palanca/cruceta = mover el cuadro amarillo; B (Switch, abajo) / ○ (PS5) / B (Xbox) = volver si hay a dónde; los demás = aceptar/golpear; Y o △ = ver el mapa. Gatillos no hacen nada.
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;

@@ -15,24 +15,24 @@ const firstTap = async (S0, P) => {
   const H = V(), C = X();
   await C.banner('¡Siguen empatados!<small>Al ver «¡Ya!», pulsa antes que tu rival</small>', 1600);
   const taps = [Infinity, Infinity];
-  let start = 0, active = false;
-  const off = H.vsPads(S0, [{ t: tapIcon }], i => { if (active && !Number.isFinite(taps[i])) taps[i] = Math.round(now() - start); });
+  let base = 0, last = 0, active = false;
+  const off = H.vsPads(S0, [{ t: tapIcon }], i => { if (active && !window.kPause?.paused && !Number.isFinite(taps[i])) taps[i] = Math.round(base + Math.max(0, Math.min(50, now() - last))); });
   const signal = H.el('fzs-signal', 'Espera');
   try {
     await sleep(rnd(750, 1450)); signal.textContent = '¡Ya!'; C.tone(1046, 0, .13, 'sine', .09);
-    active = true; start = now();
+    active = true; last = now();
     const delays = P.map(p => p.cpu ? Math.round(G.FZ_T(p.cpu, rnd(360, 680))) : Infinity);
     await Z().runLoop(S0.st, t => {
-      const elapsed = now() - start;
-      delays.forEach((d,i) => { if (elapsed >= d) taps[i] = d; });
+      base = t * 1000; last = now();
+      delays.forEach((d,i) => { if (base >= d) taps[i] = d; });
       return taps.some(Number.isFinite) || t >= 5;
     });
     return compare(taps[1], taps[0]);
   } finally { active = false; off(); signal.remove(); }
 };
-const podium = async (S0, P, tags, winner) => {
+const podium = async (S0, P, tags, winner, juego) => {
   const w = winner < 0 ? await firstTap(S0, P) : winner;
-  await V().winFx(S0.st, P, w);
+  await V().winFx(S0.st, P, w, tags, juego);
   tags.rm(); return V().outcome(w);
 };
 const compare = (a, b) => a === b ? -1 : a > b ? 0 : 1;
@@ -190,7 +190,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
         const dx = [0, .8, 0, -.8][d], dy = [.8, 0, -.8, 0][d]; for (let q = 0; q < 3; q++) { const leaf = new TH.Mesh(leafG, LEAF); leaf.position.set(w.position.x - dx + (Math.random() - .5) * .3, w.position.y - dy + (Math.random() - .5) * .3, .55 + q * .05); leaf.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); sc.add(leaf); const l0 = leaf.position.clone(), sp = 1 + q * .25;
           st.tween(420 + q * 60, k => { leaf.position.set(l0.x + dx * k * 1.5 * sp, l0.y + dy * k * 1.5 * sp + Math.sin(k * 6) * .08, l0.z); leaf.rotation.x += .2; leaf.rotation.z += .15; leaf.scale.setScalar(1 - k * .7); }).then(() => sc.remove(leaf)); }
         if (p.s >= seqs[p.k].length) { p.k++; p.s = 0; p.spin = 0; C.sfx.coin(p.k); tags.set(i, medal(`${p.k}/5`)); tags.place(); w.userData.done = true; st.tween(400, k => w.scale.setScalar(.5 + .22 * Math.sin(k * Math.PI))); st.burst(w.position.clone(), ['#fff', '#ffd45a', '#3dd6ff'], 16, { spd: 3 });
-          H.act(p.mon, 'jump', .7); if (p.k >= 5 && win < 0) win = i; } }
+          G.FZ_OIDO?.marcador?.(P, 'k'); H.act(p.mon, 'jump', .7); if (p.k >= 5 && win < 0) win = i; } }
       else { p.stun = .7; p.spin = 0; C.sfx.lose(); boxes[i].classList.remove('bad'); void boxes[i].offsetWidth; boxes[i].classList.add('bad'); }
       show(i); };
     // zonas para deslizar (una por jugador humano) + teclado: flechas jugador 1, WASD jugador 2
@@ -237,10 +237,17 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
       await C.banner('¡Empate!<small>Una flecha para los dos. Desliza primero.</small>', 1600);
       finalArrow = ri(4);
       boxes.forEach(b => { b.innerHTML = `<span class="nx">${KZ_SVG.arrow(finalArrow)}</span>`; });
-      P.forEach(p => { p.stun = 0; p.cd = G.FZ_T(p.cpu, rnd(550, 950)) / 1000; });
+      P.forEach(p => { p.stun = 0; p.cd = p.cpu ? G.FZ_T(p.cpu, rnd(550, 950)) / 1000 : Infinity; });
       run = true;
       await F.runLoop(st, (t, dt) => {
-        mine(); P.forEach((p, i) => { p.stun -= dt; p.guide?.(); if (p.cpu && t >= p.cd) stroke(i, finalArrow); });
+        mine(); P.forEach(p => { p.stun -= dt; p.guide?.(); });
+        // Dos CPU pueden reaccionar en el mismo cuadro. Decide el instante
+        // de cada una, nunca la posición en la lista de jugadores.
+        const primero = compare(P[1].cd, P[0].cd);
+        if (t >= Math.min(P[0].cd, P[1].cd)) {
+          if (primero < 0) return true;
+          stroke(primero, finalArrow);
+        }
         return win >= 0 || t >= 6;
       });
       run = false;
@@ -252,7 +259,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
       await C.banner(p.k === 5 ? `¡Los 5 molinetes de ${name} giran!` :
         `¡Gana ${name}!<small>${finalArrow !== null ? 'Acertó la flecha de desempate' : 'Mayor avance al terminar el tiempo'}</small>`, 1200);
     }
-    return podium(S0, P, tags, win); } };
+    return podium(S0, P, tags, win, 'kaze'); } };
 
 // ===================== VS 8) Diez Segundos Zen: reloj interno =====================
 DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo zen se medita en silencio. El reloj cuenta en voz alta los primeros segundos y luego se esconde. Toca tu botón cuando creas que llegó exactamente al número de la ronda. ¡Gana quien se acerque más! Son 3 rondas.', how: () => '🧘 Toca al llegar al número',
@@ -312,6 +319,7 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
         aviso(i, p.tap == null ? 'Sin toque' : d[i] === 0 ? '¡Exacto!' : delta > 0 ? 'Tarde' : 'Pronto', i === w ? 'bien' : 'espera');
         tags.set(i, i === w ? medal(label) : label);
       });
+      G.FZ_OIDO?.marcador?.(P, 'pts');
       tags.place(); clk.textContent = goal.toFixed(2);
       await sleep(2400); clk.style.opacity = 0;
     }
@@ -319,7 +327,7 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
     const tied = P[0].pts === P[1].pts;
     P.forEach((p, i) => tags.set(i, tied ? `${(p.tot / 100).toFixed(2)} s` : `${p.pts}/3`)); tags.place();
     if (tied) await C.banner('Menor error acumulado<small>Sin toque se suma la meta más un segundo</small>', 1800);
-    return podium(S0, P, tags, tied ? compare(P[1].tot, P[0].tot) : compare(P[0].pts, P[1].pts)); } };
+    return podium(S0, P, tags, tied ? compare(P[1].tot, P[0].tot) : compare(P[0].pts, P[1].pts), 'zen'); } };
 
 // ===================== VS 9) Onigokko: las traes (perseguir y escapar) =====================
 DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego de "las traes" de Japón. Uno lleva la máscara de oni y persigue; el otro escapa por el jardín usando las linternas de piedra para esconderse. Luego cambian. ¡Gana quien aguante más tiempo sin que lo atrapen! (máximo 15 segundos)', how: () => '🕹️ Palanca para correr',
@@ -371,14 +379,25 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
         O.wall = Rn.wall = null;
         tags.set(oi, ONI_SVG + '¡Atrapa!'); tags.set(ri2, RUN_SVG + '¡Escapa!'); tags.place(); await C.banner(`${limit === 15 ? 'Ronda' : 'Desempate'} ${r + 1} de 2<small>${C.esc(S0.pl[oi].name)} lleva la máscara de oni · ${C.esc(S0.pl[ri2].name)} escapa</small>`, 2000); await C.countdown();
         const ck = F.clock(limit); let caught = false;
-        await F.runLoop(st, (t, dt) => { const elapsed = t*1000, e = t; ck.set(e); if (e >= limit) { Rn.surv[r] = limit; return true; }
+        await F.runLoop(st, (t, dt) => { const e = Math.min(t, limit); ck.set(e);
+          // Solo se juega la parte del último cuadro anterior al límite.
+          const paso = Math.max(0, dt - (t - e));
+          const distancia = Math.hypot(O.x - Rn.x, O.z - Rn.z);
           if (O.cpu) { const tx = Rn.x, tz = Rn.z; const dx = tx - O.x, dz = tz - O.z, l = Math.hypot(dx, dz) || 1; O.ix = dx / l * .95; O.iz = dz / l * .95; }
           if (Rn.cpu) { let fx = Rn.x - O.x, fz = Rn.z - O.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const rr = Math.hypot(Rn.x, Rn.z); if (rr > R - 1.2) { fx -= Rn.x / rr * 1.1; fz -= Rn.z / rr * 1.1; } const side = Math.sin(e * 1.3) * .5; Rn.ix = fx - fz * side; Rn.iz = fz + fx * side; const m = Math.hypot(Rn.ix, Rn.iz) || 1; Rn.ix /= m; Rn.iz /= m; }
           around(O); around(Rn);
-          const near = Math.hypot(O.x-Rn.x,O.z-Rn.z) < 1.5;
+          const near = distancia < 1.5;
           aviso(ri2,near ? '¡Esquiva!' : 'Escapa', near ? 'alto' : 'espera');
-          move(O, dt, 2.65); move(Rn, dt, 2.35); tags.place();
-          if (Math.hypot(O.x - Rn.x, O.z - Rn.z) < .75) { caught = true; Rn.surv[r] = Math.floor(elapsed / 10) / 100; return true; } return false; });
+          move(O, paso, 2.65); move(Rn, paso, 2.35); tags.place();
+          const fin = Math.hypot(O.x - Rn.x, O.z - Rn.z);
+          if (fin < .75) {
+            caught = true;
+            const parte = Math.max(0, (distancia - .75) / (distancia - fin));
+            Rn.surv[r] = Math.floor((e - paso * (1 - parte)) * 100) / 100;
+            return true;
+          }
+          if (e >= limit) { Rn.surv[r] = limit; return true; }
+          return false; });
         ck.rm(); if (caught) { C.sfx.hit(); H.act(O.mon, 'cheer', 1.2); H.act(Rn.mon, 'fall', 1.2); st.burst(Rn.mon.position.clone().setY(1), ['#ff4d6d', '#fff'], 20, { spd: 4 }); await C.banner(`¡Atrapado a los ${Rn.surv[r].toFixed(2)} s!`, 1300, 'bad'); }
         else { C.sfx.fan(); H.act(Rn.mon, 'cheer', 1.4); await C.banner(`¡${C.esc(S0.pl[ri2].name)} aguantó los ${limit} segundos!`, 1400); } tags.set(ri2, RUN_SVG + `${Rn.surv[r].toFixed(2)} s`); tags.place(); await sleep(600); }
       P.forEach((p, i) => { p.mask.visible = false; p.pts = p.surv[1 - i]; p.mon.userData.lean = 0; tags.set(i, RUN_SVG + medal(p.pts.toFixed(2) + ' s')); });
@@ -390,7 +409,7 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
       await C.banner('¡Final de foto!<small>Dos carreras de 6 segundos, una por papel</small>', 1800);
       winner = await chase(6);
     }
-    off(); return podium(S0, P, tags, winner); } };
+    off(); return podium(S0, P, tags, winner, 'oni'); } };
 
 // ===================== VS 10) ¡El Gato Distinto! (buscar el diferente) =====================
 // Dibujos propios (canvas, sin emojis). El distinto cambia en un detalle pequeño, y cada ronda es más sutil.
@@ -484,7 +503,8 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
         if (t < .12) tags.place();
         P.forEach((p, i) => {
           const left = Math.max(0,Math.ceil(11-t)), g = grids[i];
-          const text = p.stun > 0 ? 'Espera' : 'Busca · ' + left + ' s';
+          const text = p.stun > 0 ? 'Espera · ' + Math.ceil(p.stun * 10) / 10 + ' s' : 'Busca · ' + left + ' s';
+          if (left <= 3 && !g.classList.contains('prisa')) g.classList.add('prisa');
           if (g.dataset.reloj !== text) g.dataset.reloj = text;
           if (open && t >= bots[i]) {
             bots[i] = Infinity;
@@ -499,17 +519,18 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       });
       open = false;
       grids.forEach((g,i) => {
-        g.classList.remove('off');
+        g.classList.remove('off', 'prisa');
         g.dataset.reloj = won === i ? '¡Acierto!' : 'Aquí estaba';
       });
       hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach(el => el.style.setProperty('--v', '0%'))); hs.forEach((i, k) => { const b = grids[k].querySelectorAll('button')[odd[i]]; if (b) b.classList.add('show'); });
       silent = answered ? 0 : silent + 1;
       if (silent >= 3) { await C.banner('Sin pulsaciones · Fin de la búsqueda', 1050); break; }
-      if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, MK_SVG + medal(P[won].pts + '/5')); tags.set(1 - won, MK_SVG + P[1 - won].pts + '/5'); }
+      if (won >= 0) { P[won].pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, MK_SVG + medal(P[won].pts + '/5')); tags.set(1 - won, MK_SVG + P[1 - won].pts + '/5'); }
       else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(1100); }
-    gbox.remove(); return podium(S0, P, tags, compare(P[0].pts, P[1].pts)); } };
+    gbox.remove(); return podium(S0, P, tags, compare(P[0].pts, P[1].pts), 'maneki'); } };
 if (!document.getElementById('fzodd-css')) { const s = document.createElement('style'); s.id = 'fzodd-css'; s.textContent = `
 .fzs-grid.fzs-img[data-reloj]::before{position:absolute;content:attr(data-reloj);left:50%;transform:translateX(-50%);bottom:calc(100% - 8px);padding:4px 10px;white-space:nowrap;color:#fff5ca;background:#22213d;border:2px solid #f5cc7b;border-radius:15px;font:900 15px/1.2 system-ui;pointer-events:none;z-index:2}
+.fzs-grid.fzs-img.prisa[data-reloj]::before{background:#8b3710;color:#fff}
 .fzs-grid.fzs-img.off[data-reloj]::before{background:#7d2032}
 .fzs-img button{position:relative;overflow:hidden;background:#fff8ea}
 .fzs-img button img{width:100%;height:100%;object-fit:contain;pointer-events:none}

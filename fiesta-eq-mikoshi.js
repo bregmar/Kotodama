@@ -5,7 +5,7 @@
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
-const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const TAU = Math.PI * 2, JF = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
@@ -137,7 +137,7 @@ const street = (st, sc, L) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh =
   for (let x = 20; x < L; x += 20) { const s = mesh(new TH.BoxGeometry(.35, .7, .35), E.M(0x8f8a80, { roughness: .95 }), x, .35, 4.2); sc.add(s); }
 };
 
-TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
+TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
   d: 'Cada pareja carga su mikoshi por la calle del festival. Toquen POR TURNOS, uno y luego el otro: ¡Wa-sshoi! Si tocas dos veces seguidas, el mikoshi se tambalea. Gana la pareja que cruce primero el gran torii.',
   how: (k, pl, S0) => 'Toca cuando brille tu botón · alterna con tu compañero',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#ffb36b', '#ffd9b0', '#fff2e0'); st.setScene(sc);
@@ -218,6 +218,10 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
         const [a,b] = TM.map(tm => tm.done ? tm.tFin : Infinity);
         winT = a === b ? -1 : a < b ? 0 : 1;
         endAt = t + 1.4;
+        // La entrada en meta cierra ambos turnos. El carro conserva su
+        // inercia, pero nadie recibe una penalización tras el veredicto.
+        st._fzGo = false;
+        TM.forEach(tm => tm.ring.visible = false);
         C.sfx.fan();
         TM.forEach(tm => {
           if (tm.t !== winT && winT !== -1) return;
@@ -229,7 +233,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
       // Un solo intento por pareja en el cuadro. El relevo no recibe el mismo dt dos veces.
       TM.forEach(tm => {
         const p = P[tm.mem[tm.turn]];
-        if (!p || !p.cpu || tm.done) return;
+        if (!st._fzGo || !p || !p.cpu || tm.done) return;
         if (!p.period) p.period = rnd(.85, 1.2) / p.rate;
         p.wait += dt;
         if (p.wait < p.period) return;
@@ -257,8 +261,8 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
     }
     if (winT < 0) {
       P.forEach(p => act(p.mon, 'wave', 1));
-      await sleep(500); bar.remove(); return { win: -1 };
+      await E.cierre(st, [], 500); bar.remove(); return { win: -1 };
     }
     TM[winT].mem.forEach(i => act(P[i].mon, 'cheer', 3)); TM[1 - winT].mem.forEach(i => act(P[i].mon, 'fall', 1.2));
-    await sleep(500); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
+    await E.cierre(st, TM[winT].mem.map(i => P[i].mon), 500); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
 })();

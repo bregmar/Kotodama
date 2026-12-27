@@ -790,13 +790,16 @@ const pjMon = async (k, h) => {
     if (victorias.has(cur) && (cur.time >= 1.5 || cur.time < .06)) cur.paused = true;
     if (victorias.has(a)) a.paused = false;
     cur = a;
-    blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight()]) } : null;
+    blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight(), clip.timeScale]) } : null;
   };
   const blendStep = dt => {
     if (!blend) return;
     const u = blend.fade ? Math.min(1, (blend.age += dt) / blend.fade) : 1;
     const k = u * u * (3 - 2 * u);
-    for (const [clip, start] of blend.weights) {
+    for (const [clip, start, ritmo] of blend.weights) {
+      // Apagar también el avance del último paso. Así la planta no sigue
+      // caminando en el sitio mientras el cuerpo ya recupera el equilibrio.
+      if (cur === acts.idle && gait(clip)) clip.timeScale = ritmo * (1 - k);
       if (u === 1 && clip !== cur) { clip.stop(); active.delete(clip); }
       else clip.setEffectiveWeight(start + ((clip === cur ? 1 : 0) - start) * k);
     }
@@ -1275,6 +1278,13 @@ class Stage {
     const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
     if (this.destellos) recursos.add(this.destellos);
     this.gestosDado?.clear();
+    // Incluir las caras aunque se cierre entre tiradas. El Set cubre también
+    // el cierre en mitad de un lanzamiento con varios dados en pantalla.
+    if (this.moldeDado) {
+      recursos.add(this.moldeDado.geo);
+      for (const mapa of this.moldeDado.mapas) recursos.add(mapa);
+      this.moldeDado = null;
+    }
     // Al salir durante un fundido, freeScene ya no se ejecutará. Recoger
     // aquí también lo subido a WebGL y eliminado del árbol (carteles,
     // explosiones, etc.). El Set evita destruir dos veces una ficha común.
@@ -1678,7 +1688,9 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
   let plano = planoRuta(o, first, last, q, others);
   const seconds = ms * RIT() / 1000;
-  const viaje = (o.userData.ride || o.userData.flyer) ? o.userData.viaje : null;
+  const viaje = o.userData.viaje;
+  // A pie ya hay contrapeso en las caderas y los brazos del clip.
+  const respuesta = o.userData.ride || o.userData.flyer ? 1 : .46;
   await S.st.tween(ms, (k, t) => {
     const u = atDistance(k);
     path(u, o.position);
@@ -1705,7 +1717,8 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
         const arranca = first ? Math.max(0, 1 - t / parte) : 0;
         const para = last ? Math.max(0, 1 - (1 - t) / parte) : 0;
         const v = Math.max(0, 1 - arranca - para);
-        viaje.paso(v, 4 * v * arranca, 4 * v * para, lado * v);
+        const intensidad = v * respuesta;
+        viaje.paso(intensidad, 4 * intensidad * arranca, 4 * intensidad * para, lado * intensidad);
       }
     }
     if (plano?.sigue(t, tan)) return;
@@ -1723,6 +1736,7 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
     contador?.userData.off?.();
   }
   if (last && o.userData.flyer) viaje?.apoyar();
+  else if (last && !o.userData.ride) viaje?.plantar?.();
   const aterriza = last && !!o.userData.ride;
   if (aterriza) await cloudOff(i, plano);
   if (last) {
@@ -1768,7 +1782,47 @@ const hopTo = async (i, to, last, salida, contador) => {
   sfx.land(); o.userData.hitK = .25; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
   await S.st.tween(160, k => { o.userData.lean = .035 * Math.sin(k * Math.PI); });
   o.userData.lean = 0; };
-const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); G.FZ_CUADRO && G.FZ_CUADRO.ask(o); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
+// Safari puede entregar el toque completo y omitir el click al volver
+// del mapa o de una interrupción. Esperar al click normal antes de suplirlo.
+const toqueBolsa = (b, elegir) => {
+  let toque = null, intento = 0;
+  b.addEventListener('pointerdown', e => {
+    intento++;
+    toque = e.isTrusted && e.pointerType === 'touch' && e.isPrimary ?
+      { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  });
+  const mismo = e => toque && toque.id === e.pointerId;
+  const cerca = e => Math.hypot(e.clientX - toque.x, e.clientY - toque.y) <= 14;
+  b.addEventListener('pointermove', e => { if (mismo(e) && !cerca(e)) toque = null; });
+  b.addEventListener('pointercancel', () => { toque = null; intento++; });
+  b.addEventListener('pointerup', e => {
+    if (!mismo(e)) return;
+    const vale = cerca(e), id = intento;
+    toque = null;
+    if (!vale || document.hidden || !b.contains(document.elementFromPoint(e.clientX,e.clientY))) return;
+    (window.kPause?.setTimeout || setTimeout)(() => {
+      if (id !== intento || !b.isConnected || b.disabled || document.hidden ||
+          window.kPause?.paused || G.FZ_MANDO?.busy()) return;
+      const r = b.getBoundingClientRect();
+      if (b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) elegir();
+    }, 100);
+  });
+};
+const ask = (html, btns, dis = [], cls = '') => new Promise(res => {
+  const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls);
+  G.FZ_CUADRO && G.FZ_CUADRO.ask(o);
+  let hecho = false;
+  $$('[data-k]', o).forEach(b => {
+    const elegir = () => {
+      if (hecho || b.disabled) return;
+      hecho = true;
+      o.remove();
+      res(+b.dataset.k);
+    };
+    b.onclick = elegir;
+    if (cls === 'fz-bolsa') toqueBolsa(b, elegir);
+  });
+});
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
 const teleport = async (i, to) => { const p = S.pl[i]; p.out = 0; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
@@ -2138,7 +2192,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (st._la) st._la.copy(st.camAt);
   };
   o0.userData.gaze = 1; o0.userData.lean = .1;
-  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
+  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth, st) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
@@ -2564,8 +2618,8 @@ const choose = async (i, at, rem = 1) => {
     if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
     if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
     const fuji = S.mec?.fuji;
-    if (k === 'red') return 'Roja · −' + (S.fin5?.red ? 2 : 3) * (fuji === 0 ? 2 : 1);
-    if (['blue', 'start', 'jct'].includes(k)) return 'Azul · +' + (k === 'blue' && fuji ? 2 : 1);
+    if (k === 'red') return 'Roja · pierdes ' + (S.fin5?.red ? 2 : 3) * (fuji === 0 ? 2 : 1);
+    if (['blue', 'start', 'jct'].includes(k)) return 'Azul · ganas ' + (k === 'blue' && fuji ? 2 : 1);
     return k === 'shrine' && nara ? 'Venado' : KNM[k] || 'Casilla';
   };
   opts.forEach((o,k) => {
@@ -2588,8 +2642,17 @@ const choose = async (i, at, rem = 1) => {
     const mark = !another && S.marks?.[o.land];
     const sealed = mark && mark.i !== i;
     o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : sealed ? 'Sin peaje' : 'Gratis';
-    o.note = o.blocked ? 'Ruta cerrada' : another ? 'Vuelves a elegir' : sealed ? 'Sello · hasta 10 fichas' :
-      step ? goal + ' en ' + pasos(step) : near == null ? '' : goal + ' a unos ' + pasos(near + path.length);
+    // No prometer un destino final si hay otro cruce. Al pasar por una
+    // meta se ofrece la compra, pero aún queda parte del dado por andar.
+    const left = rem - path.length;
+    const sigue = left === 1 ? 'queda 1 paso' : 'quedan ' + pasos(left);
+    const pasa = step && step < rem;
+    o.note = o.blocked ? (tide ? 'Espera a que baje' : 'Elige otra ruta') :
+      sealed ? 'Sello rival · pagas hasta 10' :
+      another ? (pasa ? goal : 'Elige otra vez') + ' · ' + sigue :
+      pasa ? goal + ' al pasar · ' + pasos(step) :
+      step ? 'Llegas en ' + pasos(step) :
+      near == null ? 'Caes en ' + pasos(path.length) : goal + ' a unos ' + pasos(near + path.length);
   });
   // El saldo se compara en el cruce. Ningún premio, compra o robo futuro
   // se adelanta al cálculo. En Nara el sello requiere comida, no otro pago.
@@ -2633,7 +2696,8 @@ const choose = async (i, at, rem = 1) => {
     const o = opts[k];
     if (o.cost) {
       const who = G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje';
-      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p>Pagas <b>${o.cost} fichas</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${o.cost} fichas`, 'Volver al cruce']);
+      const pago = o.cost + (o.cost === 1 ? ' ficha' : ' fichas');
+      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p><b>${o.title}</b><br>${o.note}</p><p>Pagas <b>${pago}</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${pago}`, 'Volver al cruce']);
       if (yes !== 0) continue;
     }
     focus(i);
@@ -2715,7 +2779,11 @@ const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at]
   const mid = opts.reduce((a, o) => a.add(S.pts[o[0]]), new TH.Vector3()).divideScalar(opts.length); S.st.look(mid, 8, 9);
   const KN = { blue: 'azul', red: 'roja', evt: 'de evento', shop: 'tienda', item: 'de artículo', jct: 'cruce', rev: 'remolino', fox: 'zorro', start: 'salida', vs: 'VS', prz: 'premio', flip: 'reversa', bev: 'especial' };
   const r = await ask(`<div style="font-size:44px;color:#c8201a">㊞</div><h3>¿Dónde pones tu sello?</h3><p class="small">Quien caiga ahí te paga 10 🎉 el resto del juego.</p>`, opts.map(([k, e, l]) => `${e} ${l}<small>casilla ${KN[S.nodes[k].k] || ''}</small>`));
-  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => S.st.s.remove(m)); return opts[r][0]; };
+  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => {
+    m.parent?.remove(m);
+    m.material.map.dispose();
+    m.material.dispose();
+  }); return opts[r][0]; };
 // alguien cae en una casilla sellada: paga 10 al dueño (monedas que vuelan)
 const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos]; if (!mk || mk.i === i) return; const o = S.pl[mk.i], TH = T();
   S.st.look(p.obj.position.clone(), 7, 6.5); await sleep(400); sfx.event();
@@ -2732,7 +2800,10 @@ G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzS
 const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a andar
   const s0 = dice.map(d => d.scale.x); dice.forEach(d => d.material.forEach(m => { m.transparent = true; }));
   await S.st.tween(650, (k) => dice.forEach((d, j) => { d.scale.setScalar(s0[j] * (1 - .6 * k)); d.position.y += .012; d.material.forEach(m => { m.opacity = 1 - k; }); }));
-  if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 }); S.st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
+  if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 });
+    if (G.FZ_DADOS?.retirar) G.FZ_DADOS.retirar(d);
+    else { S.st.s.remove(d); d.material.forEach(m => { m.map?.dispose(); m.dispose(); }); d.geometry.dispose(); }
+  }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
 const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 0; if (!L || !p.obj) return; sfx.coin && sfx.coin(1); S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 1.2), [COLS[i], '#fff', '#ffd45a'], 22, { spd: 3.5, size: .5 }); S._w0 = 1; S._wPrev = null; await hopTo(i, S.startAt, !more, L.salida); S._wPrev = null; };
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
@@ -2750,7 +2821,14 @@ const walk = async (i, n, num) => {
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
   let k;
-  if (human(i)) { const r = await ask(`<h3>🎒 ¿Usas un artículo?</h3>`, ['No, solo el dado'].concat(p.items.map(k2 => `${G.FZ_ICO(k2, 'sm')} ${IT[k2].n}<small>${IT[k2].d}</small>`))); if (!r) return 1; k = p.items.splice(r - 1, 1)[0]; }
+  if (human(i)) {
+    const partida = S;
+    const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
+    const r = await ask('<h3>¿Cómo quieres jugar?</h3>',
+      ['Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
+    if (!r || S !== partida) return 1;
+    k = p.items.splice(r - 1, 1)[0];
+  }
   else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
@@ -3374,12 +3452,29 @@ const repartirEmpates = (pts, rk) => {
     i = fin;
   }
 };
+// Barajar cada juego una vez. Entre dos vueltas basta evitar que el
+// último salga de inmediato. Se conserva la bolsa de las partidas guardadas.
+const bolsaGrupo = (ids, anterior, azar = Math.random) => {
+  const bolsa = ids.slice();
+  for (let j = bolsa.length - 1; j > 0; j--) {
+    const k = Math.floor(azar() * (j + 1));
+    [bolsa[j], bolsa[k]] = [bolsa[k], bolsa[j]];
+  }
+  const fin = bolsa.length - 1;
+  if (fin > 0 && bolsa[fin] === anterior) {
+    const k = Math.floor(azar() * fin);
+    [bolsa[fin], bolsa[k]] = [bolsa[k], bolsa[fin]];
+  }
+  return bolsa;
+};
 const miniRound = async () => {
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
-  if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
+  if (S.bag?.length && !MINI[S.bag[S.bag.length - 1]]) S.bag = S.bag.filter(k => MINI[k]);
+  if (!S.bag?.length) S.bag = bolsaGrupo(Object.keys(MINI), S.lastMini);
+  const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
   let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
-  const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
+  const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
   guardarPodio();
   const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
