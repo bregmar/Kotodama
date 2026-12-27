@@ -111,8 +111,11 @@ const DEFORM = `
   vec2 krc = kwp.xz - uC.xz;
   float kbm = smoothstep(0.12, 0.5, khh) * (1.0 - smoothstep(0.7, 1.0, khh));
   #ifdef KOTO_ARENA
-  // Expansión localizada. A partir del cuello la cabeza sube en bloque
-  // con los ojos y las orejas. La planta de los pies no se mueve.
+  // Apoyo desde la cadera. La planta queda fija y, por encima de los
+  // hombros, la cara gira en bloque sin separar los ojos del modelo.
+  float apoyo = smoothstep(.12, .62, khh);
+  koff += uFwd * uCarga.x * apoyo * uH;
+  koff.y += uCarga.y * apoyo * uH;
   float pecho = smoothstep(0.14, 0.39, khh) * (1.0 - smoothstep(0.46, 0.66, khh));
   koff.xz += krc * (0.025 * uAire * pecho);
   koff.y += 0.019 * uAire * smoothstep(0.10, 0.60, khh) * uH;
@@ -124,7 +127,11 @@ const DEFORM = `
   koff += uBend * kh2 * uH;
   koff.xz += vec2(sin(khh * 13.0 - uT * 32.0), cos(khh * 11.0 - uT * 29.0)) * uHit * 0.025 * uH * khh;
   // poderes (arena-poderes.js): torsión, ondulación, inflarse y estirar la cabeza hacia delante
-  vec2 krt = kwp.xz + koff.xz - uC.xz; float kta = uTw * khh, kcs = cos(kta), ksn = sin(kta);
+  vec2 krt = kwp.xz + koff.xz - uC.xz; float kta = uTw * khh;
+  #ifdef KOTO_ARENA
+  kta += uCarga.z * apoyo;
+  #endif
+  float kcs = cos(kta), ksn = sin(kta);
   koff.xz += vec2(krt.x * kcs - krt.y * ksn, krt.x * ksn + krt.y * kcs) - krt;
   koff += uSide * (sin(khh * 7.0 - uT * 18.0) * uWv * 0.09 * uH * khh);
   koff.xz += krc * (uPf * kbm); koff.y += uPf * kbm * 0.12 * uH;
@@ -135,11 +142,12 @@ K.softBody = (root, arena = false) => {
   const TH = T(); if (!TH || !root) return null;
   const U = { uT: { value: 0 }, uBase: { value: 0 }, uH: { value: 1 }, uPh: { value: Math.random() * 6.28 }, uAmp: { value: arena ? .14 : 1 }, uAire: { value: 0 }, uHit: { value: 0 }, uTw: { value: 0 }, uWv: { value: 0 }, uPf: { value: 0 }, uRe: { value: 0 },
     uSide: { value: new TH.Vector3(1, 0, 0) }, uFwd: { value: new TH.Vector3(0, 0, 1) }, uC: { value: new TH.Vector3() }, uBend: { value: new TH.Vector3() } };
+  if (arena) U.uCarga = { value: new TH.Vector3() };
   root.traverse(o => { if (!o.isMesh || !o.material) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach(mt => { mt.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
       // También los materiales sin defines (p. ej. las capas de la cara).
-      sh.vertexShader = (arena ? '#define KOTO_ARENA 1\n' : '') + 'uniform float uT, uBase, uH, uPh, uAmp, uAire, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
-      mt.customProgramCacheKey = () => arena ? 'kotoSoft3' : 'kotoSoft2'; mt.needsUpdate = true; }); });
+      sh.vertexShader = (arena ? '#define KOTO_ARENA 1\nuniform vec3 uCarga;\n' : '') + 'uniform float uT, uBase, uH, uPh, uAmp, uAire, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
+      mt.customProgramCacheKey = () => arena ? 'kotoSoft4' : 'kotoSoft2'; mt.needsUpdate = true; }); });
   return U;
 };
 
