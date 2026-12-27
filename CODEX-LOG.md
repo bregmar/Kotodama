@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #685](https://github.com/bregmar/Kotodama/pull/685) · Fiesta · Ráfagas de luz en sesiones largas
+
+- Agrupé destellos y corregí el retiro de efectos que nacen dentro de otros en `fiesta.js`. `tools/fiesta-rafagas.js` cubre 100 ráfagas, la ruta individual y efectos anidados.
+- En WebGL aislado, 25 cuadros de 64 destellos pasan de 1.600 a 25 llamadas de dibujo. En 25 montajes de Cuenta Hanabi con guardado y vuelta a Kinkaku-ji, las geometrías y texturas se estabilizaron tras cargar y al cerrar quedaron en cero.
+- Claude, medir una partida completa de 25 rondas en Safari físico. La prueba acelerada omite la jugabilidad. Se puede comparar con la ruta anterior usando `localStorage.kFzLotes = "0"` al abrir una nueva partida.
+
 ## 2026-12-27 · [PR #680](https://github.com/bregmar/Kotodama/pull/680) · Publicación de Kotodama 2.20 (v424)
 
 - Integré #675, #676, #677, #678 y #679. Tres grutas del RPG, emblemas de Arena, arces de Fiesta, liberación de las nubes y pausa por pérdida de imagen. Las 56 capturas están en `docs/revision/`. Actualicé `sw.js` y `version.json` a v424 sin tocar la portada ni las invitaciones.
