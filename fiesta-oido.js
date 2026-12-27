@@ -109,6 +109,40 @@ function soplo(a) {
   soplos.set(a, b);
   return b;
 }
+// Dos filas de público, cada una con su propio pulso. Una única muestra
+// por fila combina varias palmas y reflejos cortos. Evita arrancar un nodo
+// de Web Audio por persona en el instante más cargado del resultado.
+const palmas = new WeakMap();
+function fila(a, derecha) {
+  let banco = palmas.get(a);
+  if (!banco) palmas.set(a, banco=[]);
+  const j = derecha ? 1 : 0;
+  if (banco[j]) return banco[j];
+  const sr = a.sampleRate, b = a.createBuffer(1, Math.ceil(sr*1.35), sr);
+  const data = b.getChannelData(0);
+  let semilla = derecha ? 3391 : 761;
+  const azar = () => (semilla = Math.imul(48271,semilla) >>> 0) / 4294967296;
+  for (let i=0; i<9; i++) {
+    let inicio = azar()*.22;
+    const periodo = .19 + azar()*.17;
+    const f = 2*Math.PI*(720+azar()*680)/sr;
+    const eco = Math.round((.025+azar()*.057)*sr);
+    for (let k=0;k<4;k++) {
+      const base = Math.round(inicio*sr), amp = (.16+azar()*.14)*(1-k*.13);
+      let anterior = 0;
+      for (let h=0; h<sr*.068 && base+h<data.length;h++) {
+        const t=h/sr, ruido = azar()*2-1;
+        const pulso = Math.exp(-t*92) + .47*Math.exp(-Math.abs(t-.009)*420);
+        const x = amp * Math.min(1,t*1900)*pulso*(.67*ruido-.39*anterior+.33*Math.sin(f*h));
+        anterior=ruido;
+        data[base+h]+=x;
+        if (base+h+eco<data.length) data[base+h+eco]+=x*.27;
+      }
+      inicio += periodo + (azar()-.5)*.064;
+    }
+  }
+  return banco[j]=b;
+}
 function mezcla(a) {
   const bus = a.createGain(), fuentes = new Set();
   bus.gain.value = 0;
@@ -119,13 +153,19 @@ function mezcla(a) {
     g.gain.linearRampToValueAtTime(volumen, t + ataque);
     g.gain.exponentialRampToValueAtTime(.00001, t + dur);
     salida.connect(g);
+    let pan;
     if (lado && a.createStereoPanner) {
-      const pan = a.createStereoPanner();
+      pan = a.createStereoPanner();
       pan.pan.value = lado;
       g.connect(pan).connect(bus);
     } else g.connect(bus);
     fuentes.add(src);
-    src.onended = () => fuentes.delete(src);
+    src.onended = () => {
+      fuentes.delete(src);
+      src.disconnect?.();
+      if (src !== salida) salida.disconnect?.();
+      g.disconnect?.(); pan?.disconnect?.();
+    };
     src.start(t); src.stop(t + dur);
   }
   function silbo(f, fin, dt, dur, vol, lado, ataque=.012) {
@@ -141,6 +181,12 @@ function mezcla(a) {
     src.connect(filtro);
     emitir(src, filtro, dt, dur, ataque, vol, lado);
   }
+  function ovacion(dt,vol,lado,tasa) {
+    const src = a.createBufferSource();
+    src.buffer=fila(a,lado>0);
+    src.playbackRate.value=tasa;
+    emitir(src,src,dt,1.3/tasa,.11,vol,lado);
+  }
   function cerrar() {
     const t = a.currentTime;
     bus.gain.cancelScheduledValues(t);
@@ -148,7 +194,7 @@ function mezcla(a) {
     for (const src of fuentes) src.stop(t + .12);
     fuentes.clear();
   }
-  return { a, bus, silbo, roce, cerrar };
+  return { a, bus, silbo, roce, ovacion, cerrar };
 }
 // La grada sigue al reloj real del juego, sin temporizadores propios.
 // Las palmadas se escalonan para que no compitan con la primera sílaba.
@@ -166,17 +212,20 @@ function grada(m, intensidad, premio) {
 }
 // Aplausos en dos gradas. Un empate se responde de lado a lado. En
 // una revancha el murmullo crece antes de que entre la segunda fila.
-function aplauso(m, motivo) {
+function aplauso(m, motivo, variacion) {
   const doble = motivo === 'empate', equipo = motivo === 'equipo';
   const vuelta = motivo === 'revancha';
   const fuerte = motivo === 'racha' || vuelta;
   m.roce(vuelta ? 440 : 630, 0, 1.55, .059, -.44, vuelta ? .36 : .15, .86);
   m.roce(fuerte ? 1150 : 840, doble ? .26 : .1, 1.43, .057, .46, .21, 1.1);
-  const tiempos = doble ? [0,.06,.1,.19, .38,.42,.51,.59] :
-    equipo ? [0,.035,.225,.252,.445,.482,.675,.704] :
-    fuerte ? [0,.06,.11,.26,.3,.36,.54,.57,.62,.72] : [0,.08,.16,.26,.32,.51];
+  const entrada = vuelta ? .29 : .08;
+  const v = fuerte ? .26 : equipo ? .235 : .201;
+  m.ovacion(entrada,v,-.57,.92+variacion);
+  m.ovacion(entrada+(doble ? .39 : equipo ? .028 : .112),v,.57,1.05-variacion*.54);
+  const tiempos = doble ? [0,.13,.38,.51] : equipo ? [0,.225,.445,.675] :
+    fuerte ? [0,.06,.26,.34,.54,.62] : [0,.16,.32,.51];
   tiempos.forEach((dt,i) => {
-    const lado = doble ? (i < 4 ? -.57 : .57) : (i%2 ? .49 : -.49);
+    const lado = doble ? (i < 2 ? -.57 : .57) : (i%2 ? .49 : -.49);
     m.roce(1010 + (i*227)%850, (vuelta ? .3 : .14) + dt, .145,
       .075 - .004*i, lado, .005, .77 + (i*7%11)*.052);
   });
@@ -268,7 +317,7 @@ function paisaje(S, musica = {}) {
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
-  let anterior, aviso = 0;
+  let anterior, aviso = 0, campana = 0, toma = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
@@ -336,7 +385,7 @@ function paisaje(S, musica = {}) {
         ultimoPremio = a.currentTime;
       } else if (a.currentTime - ultimo < 2.4) return;
       ultimo = a.currentTime;
-      if (tipo === 'premio') aplauso(publico, motivo);
+      if (tipo === 'premio') aplauso(publico, motivo, (++toma%5)*.027);
       else grada(publico, premio ? .9 : queda ? .73 : .46, premio);
     }
     ajustarGrada();
@@ -427,6 +476,27 @@ function paisaje(S, musica = {}) {
           m.silbo(hz * .74, hz * 1.58, .58 + .17 * fase, .14, .012 * v, orilla);
           m.silbo(hz * .93, hz * 1.74, .73 + .23 * fase, .11, .009 * v, orilla);
         }
+      }
+    }
+    // Los fūrin comparten la fase del viento con el dibujo del jardín.
+    // Buscar solo el más cercano. Al pasar al mapa o al empezar una frase
+    // se omite el roce, sin dejar sonidos pendientes para la vuelta.
+    const sitios = st.s.userData?.furin;
+    if (sitios && t >= campana && !llegada && !voz && !leer && plano !== 'mapa' && t < detalle) {
+      let mejor=30, x=0, z=0;
+      for (const pos of sitios) {
+        const dx=pos[0]-st.camAt.x, dz=pos[2]-st.camAt.z, dist=dx*dx+dz*dz;
+        if (dist >= mejor || Math.sin(t*.73+pos[0]*.31+pos[2]*.22)<.97) continue;
+        mejor=dist; x=dx; z=dz;
+      }
+      if (mejor<30) {
+        const lado=paneo(st,x*2,z*2);
+        const f=mapas[id][1]*1.63, v=.018*(1-mejor/46);
+        m.silbo(f,f*.999,0,1.37,v,lado,.009);
+        m.silbo(f*2.39,f*2.38,0,.61,v*.33,lado,.004);
+        m.silbo(f*1.012,f*1.009,.143,.94,v*.58,lado,.011);
+        campana=t+10.5;
+        detalle=Math.max(detalle,t+2);
       }
     }
     if ((!llegada && t < detalle) || voz || leer || plano === 'mapa') return;
