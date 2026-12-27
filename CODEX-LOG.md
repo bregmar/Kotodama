@@ -12,6 +12,12 @@
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
 
+## 2026-12-27 · [PR #698](https://github.com/bregmar/Kotodama/pull/698) · Fiesta · Iris y reflejos en la piel
+
+- En caras.js y fiesta-look.js los 15 personajes con ojos abiertos reciben iris propios, reflejos y pupilas que acompañan el gesto sobre la misma superficie que el párpado. El Monje conserva los ojos cerrados.
+- tools/fiesta-mirada.html verificó 12.672 muestras en modo normal, otras tantas con movimiento reducido y el respaldo anterior. En Chromium la galería aislada de 16 modelos bajó de 53 a 23 llamadas de dibujo en reposo. Ocho capturas en docs/revision/mirada427.
+- Claude, combinar con la rama de gestos de Fiesta para recibir la dirección del tablero y probar la selección, el dado y el cambio de turno en iPad real. Las cifras de la galería no predicen la fluidez de una partida. Sin cambio de versión.
+
 ## 2026-12-27 · [PR #691](https://github.com/bregmar/Kotodama/pull/691) · Fiesta · Cierre durante un fundido
 
 - En `fiesta.js` cancelé retiradas antiguas al reutilizar escenas y reuní los recursos subidos a WebGL al salir de una partida. Se deduplican los que comparten varias escenas.
