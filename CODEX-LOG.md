@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #678](https://github.com/bregmar/Kotodama/pull/678) · Fiesta · Memoria al viajar en nube
+
+- En `fiesta.js` las nubes normales y grises comparten la esfera entre sus 15 volúmenes. Al aterrizar se liberan el seguimiento, las geometrías y los materiales propios, también al cambiar de escena.
+- `tools/fiesta-nubes.js` y prueba WebGL acelerada en Chromium. Tras 100 viajes aislados el aumento pasó de 1.700 geometrías a cero. Con Kinkaku-ji abierto, 413 antes y después. Comparativas en `docs/revision/estabilidad424`.
+- Para Claude queda probar 25 rondas en iPad físico y vigilar la memoria tras varios minijuegos. Esta fuga por sí sola no confirma la causa del cierre de iOS. Sin tocar versión ni caché.
+
 ## 2026-12-27 · [PR #674](https://github.com/bregmar/Kotodama/pull/674) · Publicación de Kotodama 2.19 (v423)
 
 - Reuní #672 y #673. Fiesta compara el peaje con el precio del objetivo y deja espacio al camino en horizontal. El expediente registra la procedencia de los recursos por lote e incorpora los avisos de las dos fuentes. Sin cambios en la portada ni las invitaciones. Actualicé `version.json` y `sw.js` a v423.
