@@ -51,7 +51,7 @@
   const padList = () => {
     if (!G.GP) return '';
     const all = pads(), active = G.GP.activePad(all);
-    return all.map((gp, i) => `<span class="${gp === active ? 'active' : ''}">J${i + 1} · ${G.GP.familyName[G.GP.famOf(gp)]}</span>`).join('');
+    return all.map((gp, i) => `<span class="${gp === active ? 'active' : ''}">J${(G.GP.seatOf?.(i) ?? i) + 1} · ${G.GP.familyName[G.GP.famOf(gp)]}</span>`).join('');
   };
 
   // ---------- estilos ----------
@@ -329,6 +329,7 @@
   const syncHeld = (gp, k) => { const h = held[k] || (held[k] = {}); for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); };
   G.FZ_MANDO = {
     busy: () => !!mode,
+    sincronizar: () => pads().forEach(syncHeld),
     pad(gp, k) { if (mode) return true; // bordes con su propia memoria (la de gamepad.js no sabe que aquí se cerró algo con ese mismo botón)
       const h = held[k] || (held[k] = {}), e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
       const previos = soltando.get(gp.index);

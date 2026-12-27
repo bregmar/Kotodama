@@ -245,3 +245,6 @@
   .ktv-on .vt-gmsg{font-size:17px;bottom:56px}
   .ktv-on .vt-later{bottom:4px}
 }
+
+/* La indicación de reconexión queda dentro del menú, junto a las plazas. */
+#kmdpz .gp-reconectar{padding:9px 13px;margin:9px 0;border-radius:14px;border:1px solid #a5f4dd77;color:#e4fff7;background:#135653;text-align:left;font:750 14px/1.32 system-ui,sans-serif}
