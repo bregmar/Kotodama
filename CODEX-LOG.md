@@ -1510,6 +1510,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 - Probado en Chromium con 130 combinaciones de fondo y tamaño, 24 alias, las ocho mazmorras y seis llamadas de historia con y sin fondo propio. Comparación de guiones idéntica al excluir las cinco selecciones de fondo. Seis pares de capturas y galería en el PR.
 - **Para Claude** queda comprobar en Safari de iPad y iPhone físicos el giro de pantalla al pelear, el contraste durante un golpe a tiempo y la fluidez al cambiar de zona. Revisar especialmente Hoshimura, el puente y la segunda fase del final al integrar las demás ramas de arte.
 
+## 2026-12-27 · [PR #665](https://github.com/bregmar/Kotodama/pull/665) · Fiesta · Cómo jugar en familia
+
+- Añadí una práctica opcional en la portada. Tanuki recoge fichas, compara un peaje con el jardín gratis, pide un sello y reta a la familia a elegir quién gana. No modifica partidas ni recompensas.
+- Probé ambas decisiones, la repetición y la salida en Chromium a cuatro tamaños, con tacto, teclado y mandos simulados de Switch, PlayStation, Xbox y genérico. Confirmé que se conserva el requisito de conseguir una criatura. Hay 19 capturas en `docs/revision/pro-familias/`.
+- Claude, al integrar queda comprobar con el iPad físico y Bluetooth si una familia nueva entiende el peaje y el desempate sin ayuda. La entrada aparece en la portada de consola de Fiesta. El menú antiguo queda intacto.
+
 ## 2026-12-22 · [PR #616](https://github.com/bregmar/Kotodama/pull/616) · Publicación v413 del RPG
 
 - Integré los seis PR #610 a #615 sobre v412. Conservé los historiales y las entradas de cada equipo. Los 16 archivos de juego coinciden con la combinación probada, incluidos los cambios compartidos en héroes, enemigos y mapas. Solo cambié la versión de la app y la caché de código para publicar. Las invitaciones y los otros modos siguen intactos.
