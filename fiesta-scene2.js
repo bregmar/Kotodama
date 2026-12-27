@@ -307,7 +307,80 @@ const occl = (st, S, o) => { if (!S.occ) { S.occ = []; const TH = T(), v = new T
   S.occ.push(o); };
 const shadowAll = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 const one = (fn, wind = .045) => { const M = G.FZ_FX2?.follaje?.() || Merge(); fn(M); const m = M.mesh({ ao: true, mat: G.FZ_FX ? G.FZ_FX.vmat('tree', { flatShading: true, roughness: .85 }, wind) : null }); const g = new (T().Group)(); g.add(m); return g; };
-const maple = (s = 1, cols = [0xe0401f, 0xf07a1e, 0xd42a1a, 0xf5a623]) => one(M => { M.add('cyl', 0, .7 * s, 0, .32 * s, 1.4 * s, .32 * s, 0x5e3a22); for (let k = 0; k < 6; k++) { const r = sR(1.1, 1.6) * s; M.add('ico1', sR(-.6, .6) * s, (1.5 + sR(0, .8)) * s, sR(-.6, .6) * s, r, r * .75, r, pick(cols), sR(0, 6)); } });
+// Momiji. Un racimo cerrado con tres hojas plegadas en su contorno.
+// Una plantilla por color de las paletas del tablero. addG lee los atributos
+// en CPU, solo la malla combinada se envía a la GPU.
+const racimos = new Map();
+const racimo = base => {
+  if (racimos.has(base)) return racimos.get(base);
+  const TH = T(), P = [], C = [], tono = base % 17;
+  const color = new TH.Color(base), sol = new TH.Color(0xffd560);
+  const pal = [color.clone().multiplyScalar(.79), color, color.clone().lerp(sol, .11), color.clone().lerp(sol, .54)];
+  const vert = (x, y, z, c) => [x, y, z, pal[c].r, pal[c].g, pal[c].b];
+  const tri = (a, b, c) => {
+    for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); C.push(v[3], v[4], v[5]); }
+  };
+  const n = 9, pie = vert(0, -.66, 0, 0), cima = vert(.14, .76, -.1, 2);
+  const bandas = [[.55, -.54], [.91, -.29], [1, .12], [.74, .48]].map(([r, h], k) =>
+    Array.from({ length: n }, (_, j) => {
+      const a = j * Math.PI * 2 / n, l = Math.cos(3 * a + tono) + .55 * Math.sin(5 * a + 1);
+      const d = r + .075 * l;
+      return vert(d * Math.cos(a), h + l * .067, d * Math.sin(a), Math.max(0, k - 1));
+    }));
+  const [baja, , media, alta] = bandas;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tri(pie, baja[i], baja[j]); tri(cima, alta[j], alta[i]);
+    for (let k = 0; k < bandas.length - 1; k++) {
+      const a = bandas[k], b = bandas[k + 1];
+      tri(a[i], b[i], b[j]); tri(a[i], b[j], a[j]);
+    }
+  }
+  // Abanicos de cinco puntas, con la nervadura sobre la franja media.
+  const borde = [[0,-.56],[.83,-.32],[.43,-.06],[.94,.51],[.31,.32],[0,1],[-.31,.32],[-.94,.51],[-.43,-.06],[-.83,-.32]];
+  for (const i of [0, 3, 6]) {
+    const a = i * Math.PI * 2 / n, x = Math.cos(a), z = Math.sin(a);
+    const p = media[i], t = .92 * Math.sin(i + tono), c = Math.cos(t), s = Math.sin(t);
+    const hoja = (u, v, luz) => {
+      const du = .27 * (u * c - v * s), dv = .27 * (u * s + v * c);
+      const d = .045 - dv * .45 - .06 * Math.abs(u);
+      return vert(p[0] + x * d + z * du, p[1] + .013 + dv, p[2] + z * d - x * du, luz);
+    };
+    const centro = hoja(0, 0, 1), filo = borde.map(([u, v], j) => hoja(u, v, j % 2 ? 3 : 2));
+    for (let j = 0; j < filo.length; j++) tri(centro, filo[j], filo[(j + 1) % filo.length]);
+  }
+  const g = { attributes: { position: new TH.Float32BufferAttribute(P, 3), color: new TH.Float32BufferAttribute(C, 3) } };
+  racimos.set(base, g);
+  return g;
+};
+const maple = (s = 1, cols) => one(M => {
+  // Respaldo para kFzFronda=0 y para la carga sin fiesta-fx2.js.
+  if (!M.addG) {
+    const pal = cols || [0xe0401f, 0xf07a1e, 0xd42a1a, 0xf5a623];
+    M.add('cyl', 0, .7 * s, 0, .32 * s, 1.4 * s, .32 * s, 0x5e3a22);
+    for (let k = 0; k < 6; k++) {
+      const r = sR(1.1, 1.6) * s;
+      M.add('ico1', sR(-.6, .6) * s, (1.5 + sR(0, .8)) * s, sR(-.6, .6) * s, r, r * .75, r, pick(pal), sR(0, 6));
+    }
+    return;
+  }
+  // Cinco ramas bajas, tres racimos intermedios y una cima. En total,
+  // 9 × 102 triángulos de copa + 192 de madera (antes eran 1112).
+  const giro = sR(0, 6.28), oro = sr() < .3, nudo = [.11 * s, .74 * s, 0];
+  const gama = cols || (oro ? [0xee5215, 0xff8324, 0xffb937] : [0xd50f27, 0xef2416, 0xff6616]);
+  M.seg([0, -.08 * s, 0], nudo, .204 * s, 0, 0x88503a);
+  M.seg(nudo, [-.13 * s, 1.94 * s, .06 * s], .11 * s, 0, 0x80402e, 'cyl6');
+  // Las mismas 36 muestras del generador del tablero (2 + 8×4 + 2).
+  for (let i = 0; i < 8; i++) {
+    const bajo = i < 5, a = giro + i * 2 * Math.PI / (bajo ? 5 : 3) + sR(-.12, .12);
+    const d = (bajo ? .71 : .45) * s, x = d * Math.cos(a), z = d * Math.sin(a);
+    const h = ((bajo ? 1.55 : 1.99) + sR(-.18, .18)) * s, r = sR(.54, .65) * s;
+    const tono = cols ? pick(cols) : gama[(bajo ? 0 : 1) + (sr() < .31 ? 1 : 0)];
+    if (bajo) M.seg(nudo, [x, h, z], .085 * s, 0, 0x874732);
+    M.addG(racimo(tono), x, h, z, -a + h * 3, null, r);
+  }
+  M.addG(racimo(gama[2] ?? gama[0]), -.12 * s, sR(2.22, 2.38)*s, .06 * s, giro, null, sR(.59, .68)*s);
+});
 const pine2 = (s = 1) => one(M => { M.add('cyl', 0, .5 * s, 0, .3 * s, 1 * s, .3 * s, 0x6b4423); for (let k = 0; k < 3; k++) M.add('cone', 0, (1.3 + k * .6) * s, 0, (2.2 - k * .56) * s, 1.3 * s, (2.2 - k * .56) * s, shade(0x2f7d4a, k * .03), sR(0, 6)); });
 const niwaki = (s = 1) => one(M => { M.add('cyl', 0, 1.1 * s, 0, .28 * s, 2.2 * s, .28 * s, 0x5a3d26, 0, 0, .12); [[0, 2.4, 0, .9], [.8, 1.7, .2, .65], [-.7, 1.3, -.2, .6], [.3, 1, .7, .5]].forEach(([x, y, z, r]) => { M.add('sph', x * s, y * s, z * s, r * 2 * s, r * .9 * s, r * 2 * s, shade(0x2f7a3e, sR(-.03, .03))); if (x) M.add('cyl', x / 2 * s, y * s - .05, z / 2 * s, .1 * s, Math.hypot(x, z) * s, .1 * s, 0x5a3d26, -Math.atan2(z, x), 0, Math.PI / 2); }); });
 const bamboo = (n = 7) => one(M => { for (let k = 0; k < n; k++) { const h = sR(4, 6.5), x = sR(-1, 1), z = sR(-1, 1); M.add('cyl6', x, h / 2, z, .15, h, .15, 0x7fb046); M.add('ico', x, h, z, 1.2, .6, 1.2, 0x9ccf5a, sR(0, 6)); } });
