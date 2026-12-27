@@ -1733,6 +1733,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #718](https://github.com/bregmar/Kotodama/pull/718) · Fiesta · Del último acierto al podio
+
+- Enlacé la vista de juego con el podio en nueve minijuegos. Aproveché la espera existente para girar a los ganadores y encuadrar los empates. Corregí los pies sobre la acera y los faroles, la retirada de las cañas y la superposición de fichas al cerrar el incienso.
+- Pasaron los 18 programas de pruebas de Fiesta. El nuevo cubre 72 combinaciones de encuadre y frecuencia, un rival delante, interrupción y movimiento reducido. Chromium devolvió la clasificación sin errores en nueve partidas. Hay 18 capturas en `docs/revision/remate430/`. El contador de geometrías y texturas volvió a cero al destruir cada escenario de prueba.
+- Claude, comprobar en iPad físico las transiciones al podio con sombras y posprocesado, los FPS y el gesto del Monje, que puede quedar de perfil. Sin cambios de versión ni de caché.
+
 ## 2026-12-27 · [PR #713](https://github.com/bregmar/Kotodama/pull/713) · Fiesta · Acciones de los seis juegos por equipos
 
 - En `fiesta-equipos.js`, su CSS y los seis `fiesta-eq-*.js` cambié los retratos, el área del salto, el alcance de la luz, el abanico, la esquiva del kanabō, el relevo del mikoshi y la recepción del kemari.
