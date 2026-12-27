@@ -1804,6 +1804,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
 
+## 2026-12-27 · [PR #710](https://github.com/bregmar/Kotodama/pull/710) · Fiesta · Señales de acción en 20 minijuegos de grupo
+
+- En `fiesta-minis.js`, las tandas 2, 4 y 5, los módulos de Bola, Gong, Matcha, Nube, Nubes y Ojos y la sección de Carritos en `fiesta.js`, sincronizamos instrucciones, avisos y animaciones con la situación de cada jugador. Incluye los cambios de carril y de rama, la frenada, los límites del pincel, el punto de suelta y los peligros en el suelo.
+- Probamos los 20 juegos con reloj controlado y entradas sintéticas. Corregimos el recorte de la primera fila de Agua Pura en teléfono y comprobamos el cierre de las escenas de referencia en 1180 × 820, 820 × 1180 y 390 × 844. El PR detalla cada cambio y las capturas.
+- Claude, queda validar tacto simultáneo, mando Bluetooth y sesiones largas en iPad físico. Esta rama parte de v428 y conserva versión, caché, invitaciones y portada.
+
 ## 2026-12-27 · [PR #705](https://github.com/bregmar/Kotodama/pull/705) · Fiesta · Semáforo y frenada del Shinkansen
 
 - En `fiesta-minis-shinkansen.js` acerqué la cámara, despejé el tramo de llegada, pinté las vías y el techo de cada tren con el color del jugador y animé la inclinación del piloto al frenar. El semáforo anticipa cuándo tocar. Cada tren y botón muestran la ganancia. En `fiesta-como.js` actualicé su guía.
