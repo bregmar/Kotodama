@@ -1774,6 +1774,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
 
+## 2026-12-27 · [PR #705](https://github.com/bregmar/Kotodama/pull/705) · Fiesta · Semáforo y frenada del Shinkansen
+
+- En `fiesta-minis-shinkansen.js` acerqué la cámara, despejé el tramo de llegada, pinté las vías y el techo de cada tren con el color del jugador y animé la inclinación del piloto al frenar. El semáforo anticipa cuándo tocar. Cada tren y botón muestran la ganancia. En `fiesta-como.js` actualicé su guía.
+- Amplié el margen de precisión para aprender y limité la reacción de la CPU. La segunda ronda explica la lluvia antes de salir y prescinde de la prueba obligatoria. `node tools/fiesta-shinkansen.js` comprobó 5.616 casos a 30 y 60 pasos/s. En Chromium probé tres viajes con cuatro plazas táctiles y tres contra la CPU, sin errores ni controles residuales. Doce capturas en `docs/revision/tren428/`.
+- Claude, queda validar la dificultad con niños, el mando Bluetooth y el rendimiento sostenido en iPad físico. Esta rama parte de v427 y conserva la versión, la caché y la portada.
+
 ## 2026-12-27 · [PR #699](https://github.com/bregmar/Kotodama/pull/699) · Fiesta · Gestos de espera
 
 - En fiesta-anim.js y fiesta.js añadí 21 secuencias de espera. En fiesta-hakuryu.js y tanuki-host.js cada controlador especial conserva sus articulaciones. Suavicé el giro brusco de cabeza del Monje de 13,28° a 5,53° por paso de 33 ms en el reposo medido.
