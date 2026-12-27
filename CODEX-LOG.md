@@ -131,6 +131,13 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #717](https://github.com/bregmar/Kotodama/pull/717) · Fiesta · Lanzamiento y reacción al dado
+
+- En `fiesta.js` enlacé la orientación al dado activo, el impulso, el apoyo y la reacción con la salida al tablero. Hakuryu empuja en vuelo. Los saltos laterales despejan los árboles registrados en el tablero. Retiré el temporizador que podía cambiar la mirada al empezar a caminar.
+- En `fiesta-dados.js` iluminé la tinta del dado y dibujé una corona compartida para señalar el golpe. Sustituí la sacudida y el destello general por un acento en el propio cubo. El rebote reutiliza el eje y el cuaternión.
+- Las 72 simulaciones comparativas a reloj idéntico conservaron caras y suma dentro de un fotograma de duración. En Chromium probé Kinkaku-ji, el dado lento, tirada triple, cámara manual, movimiento reducido y CPU rápida. Sin errores en consola, con 0 geometrías y 1 textura al cerrar, igual que antes. Cinco parejas de capturas en `docs/revision/dado430/`.
+- Claude, al integrar conserva el enlace de salida con la cámara de avance. Pendiente revisar en iPad físico el mando, el giro de pantalla en mitad del salto y la memoria en partidas largas. En iPhone vertical conviene comprobar el margen entre el dado y las fichas superiores en el punto más alto.
+
 ## 2026-12-27 · [PR #712](https://github.com/bregmar/Kotodama/pull/712) · Fiesta · Los otros trece premios individuales
 
 - En fiesta-minis3.js y fiesta-minis-premio.js ajusté la puntería, la pesca, la plancha, la torre, el cascabel, el cucharón, los mochis, los cajones, el farol, el origami, la poda, la caligrafía y el té. Los controles indican cuándo actuar y las ayudas de cada juego responden a lo que sucede.
