@@ -93,18 +93,6 @@
 .px-tip p{margin:0 0 14px;font-size:17px;line-height:1.45}
 .px-tip button{float:right;font:inherit;font-size:16px;font-weight:700;color:#1a0f22;background:linear-gradient(#ffe9a8,#f0c04a);border:0;border-radius:2px;padding:9px 18px;box-shadow:0 0 0 3px #1a0f22,0 4px 0 3px #0008;cursor:pointer}
 .px-tip button em{display:inline-block;margin-left:8px;width:22px;height:22px;line-height:22px;border-radius:50%;background:#e0303a;color:#fff;font-style:normal;text-align:center;font-size:13px}
-/* entrada de las sombras: franjas que cierran la pantalla, destello y «!» */
-.px-enc{position:absolute;inset:0;z-index:25;pointer-events:none;overflow:hidden}
-.px-enc::before{content:"";position:absolute;inset:0;background:#fff;opacity:0;animation:pxEncF .35s ease-out}
-.px-enc i{position:absolute;left:0;right:0;height:10.5%;top:calc(var(--i) * 10%);background:linear-gradient(90deg,#0a0612,#2a1040 50%,#0a0612);transform:translateX(-105%);transition:transform .28s cubic-bezier(.6,0,.3,1) calc(var(--i) * 22ms)}
-.px-enc i:nth-child(even){transform:translateX(105%)}
-.px-enc.in i{transform:none}
-.px-enc.out i{transform:translateX(105%)}
-.px-enc.out i:nth-child(even){transform:translateX(-105%)}
-.px-enc b{position:absolute;left:50%;top:50%;font-size:120px;font-weight:900;color:#ffd24a;text-shadow:0 0 0 #1a0f22,6px 6px 0 #1a0f22,0 0 40px #ff6a2a;transform:translate(-50%,-50%) scale(0);transition:transform .22s cubic-bezier(.3,1.6,.5,1) .3s}
-.px-enc.in b{transform:translate(-50%,-50%) scale(1)}
-.px-enc.out b{transform:translate(-50%,-50%) scale(0);transition-delay:0s}
-@keyframes pxEncF{0%{opacity:.95}100%{opacity:0}}
 /* El orden ocupa el espacio del título de zona durante la ronda. */
 .px-turn:not(:empty){position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;width:min(320px,78vw);background:linear-gradient(#37234c,#19122e);border:2px solid #edc880;box-shadow:0 0 0 2px #190f25,0 4px #130d2288}
 .px-turn div{width:50%;text-align:center;padding:5px 0}
@@ -349,7 +337,7 @@
   .px-pb[data-sello]::after{font-size:10px;padding:0 4px 1px;top:-5px;right:4px}
 }
 @media(prefers-reduced-motion:reduce){
-  .px-flash.on,.px-enc::before{animation:none}
+  .px-flash.on{animation:none}
   .px-pad,.px-pc,.px-kiz i,.px-hpb i,.px-kib i{transition:none}
 }
 

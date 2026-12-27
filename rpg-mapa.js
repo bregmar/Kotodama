@@ -1967,29 +1967,62 @@
         g.restore();
       }
     };
-    // ---- transición épica de pelea: tajo de katana, la pantalla se parte y estalla en pixeles
-    const snap = () => { const c = document.createElement('canvas'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+    // ---- entrada y vuelta de la pelea con el reloj de pausa del mapa
     const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const st = (now) => { const k = Math.min(1, (now - t0) / ms); fn(k, now - t0); if (k < 1 && !closed) requestAnimationFrame(st); else res(); }; requestAnimationFrame(st); });
     const kanji = (k, sub) => { const e = $('.pm-kanji'); e.querySelector('b').textContent = k; e.querySelector('small').textContent = sub; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
-    const transBattle = async (en) => { root.classList.add('pm-trans'); const shot = snap(); SX.battle(); const HP = toScr(hero.x, hero.y), EP = en ? toScr(en.x, en.y) : null; const hx = HP[0], hy = HP[1] - 30; const ex = EP ? EP[0] : hx + 20, ey = EP ? EP[1] - 24 : hy; const cx = (hx + ex) / 2, cy = (hy + ey) / 2;
-      fg.setTransform(1, 0, 0, 1, 0, 0);
-      // 1) congelar: destellos en negativo
-      await anim(380, (k) => { fg.clearRect(0, 0, W, Hh); fg.drawImage(shot, 0, 0); const f = Math.floor(k * 6); if (f % 2 === 0) { fg.globalCompositeOperation = 'difference'; fg.fillStyle = '#fff'; fg.fillRect(0, 0, W, Hh); fg.globalCompositeOperation = 'source-over'; } fg.fillStyle = `rgba(20,0,30,${k * .4})`; fg.fillRect(0, 0, W, Hh); });
-      // 2) tajo diagonal de katana
-      const ang = -.42, dx = Math.cos(ang), dy = Math.sin(ang); const L = Math.hypot(W, Hh);
-      await anim(240, (k) => { fg.clearRect(0, 0, W, Hh); fg.drawImage(shot, 0, 0); fg.fillStyle = 'rgba(20,0,30,.4)'; fg.fillRect(0, 0, W, Hh); const x0 = cx - dx * L, y0 = cy - dy * L; const len = L * 2 * k; for (let t = 0; t < len; t += 1) { const x = x0 + dx * t, y = y0 + dy * t; const w = Math.max(1, 5 * Math.sin(t / (L * 2) * Math.PI)); fg.fillStyle = '#fff'; fg.fillRect(Math.round(x), Math.round(y - w / 2), 1, Math.ceil(w)); fg.fillStyle = 'rgba(255,210,122,.5)'; fg.fillRect(Math.round(x), Math.round(y - w), 1, 1); fg.fillRect(Math.round(x), Math.round(y + w), 1, 1); } });
-      // 3) se parte en dos y estalla en cuadritos que giran hacia afuera
-      const P2 = []; const B = 12; for (let y = 0; y < Hh; y += B) for (let x = 0; x < W; x += B) { const side = ((x + B / 2 - cx) * -dy + (y + B / 2 - cy) * dx) > 0 ? 1 : -1; const d = Math.hypot(x - cx, y - cy); P2.push({ x, y, side, d, vx: (x - cx) / (d + 1) * rnd(80, 200), vy: (y - cy) / (d + 1) * rnd(80, 200) - rnd(0, 60), rot: rnd(-6, 6) }); }
-      kanji('戦', '¡Combate!');
-      await anim(760, (k, ms) => { fg.setTransform(1, 0, 0, 1, 0, 0); const bg = fg.createRadialGradient(cx, cy, 2, cx, cy, L * .7); bg.addColorStop(0, '#5a0a2a'); bg.addColorStop(.5, '#1a0420'); bg.addColorStop(1, '#05020a'); fg.fillStyle = bg; fg.fillRect(0, 0, W, Hh);
-        // espiral de rayos rojos
-        fg.save(); fg.translate(cx, cy); fg.rotate(k * 2); for (let i = 0; i < 14; i++) { fg.rotate(Math.PI * 2 / 14); fg.fillStyle = i % 2 ? 'rgba(255,90,110,.18)' : 'rgba(255,210,122,.12)'; fg.beginPath(); fg.moveTo(0, 0); fg.lineTo(L, -14); fg.lineTo(L, 14); fg.fill(); } fg.restore();
-        const t = ms / 1000; for (const p of P2) { const sep = Math.min(1, k * 4) * 10; const del = clamp((t - .12 - p.d / 900), 0, 2); const ox = -dy * p.side * sep + p.vx * del * del * 2.2, oy = dx * p.side * sep + p.vy * del * del * 2.2 + 120 * del * del; const sc = Math.max(0, 1 - del * 1.6); if (sc <= 0) continue; fg.save(); fg.translate(p.x + B / 2 + ox, p.y + B / 2 + oy); fg.rotate(p.rot * del); fg.scale(sc, sc); fg.drawImage(shot, p.x, p.y, B, B, -B / 2, -B / 2, B, B); fg.restore(); } });
-      await anim(260, (k) => { fg.fillStyle = `rgba(255,250,240,${k})`; fg.fillRect(0, 0, W, Hh); }); root.classList.remove('pm-trans'); };
-    // abrir en círculo desde el héroe (al volver de la pelea)
-    const iris = async (open) => { const hx = hero.x - cam.x, hy = hero.y - cam.y - 30; const L = Math.hypot(W, Hh); render(0);
-      await anim(620, (k) => { fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); fg.fillStyle = '#0a0612'; const r = (open ? k : 1 - k) * L; fg.beginPath(); fg.rect(0, 0, W, Hh); for (let a = 0; a <= 64; a++) { const an = -a / 64 * Math.PI * 2; const rr = r + (a % 2 ? 0 : Math.min(8, r * .1)); fg.lineTo(hx + Math.cos(an) * rr, hy + Math.sin(an) * rr); } fg.fill('evenodd'); });
-      fg.clearRect(0, 0, W, Hh); };
+    const transBattle = async en => {
+      const E = RP(), marca = $('.pm-kanji');
+      const corte = E?.corteEncuentro && E.modoCine?.() !== 'ninguna' &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      root.classList.add('pm-trans');
+      try {
+        SX.battle();
+        if (corte) {
+          marca.style.animationDuration = '740ms';
+          kanji('戦', '¡Combate!');
+        }
+        await anim(corte ? 820 : 145, t => {
+          const k = clamp(t, 0, 1);
+          fg.setTransform(1,0,0,1,0,0);
+          fg.clearRect(0,0,W,Hh);
+          fg.fillStyle = corte ? 'rgba(17,6,32,' + Math.min(.56, k * 1.45) + ')'
+            : 'rgba(10,6,18,' + k + ')';
+          fg.fillRect(0,0,W,Hh);
+          if (!corte) return;
+          const a = toScr(hero.x,hero.y);
+          const b = en && Number.isFinite(en.x) && Number.isFinite(en.y) ? toScr(en.x,en.y) : a;
+          const x = clamp((a[0]+b[0])/2,0,W), y = clamp((a[1]+b[1])/2-26,0,Hh);
+          const fase = clamp((k-.32)/.64,0,1);
+          E.corteEncuentro(fg,W,Hh,x,y,fase*fase*(3-2*fase));
+        });
+      } finally {
+        marca.classList.remove('on');
+        marca.style.animationDuration = '';
+        root.classList.remove('pm-trans');
+      }
+    };
+    // El iris de vuelta debe nacer en la cara proyectada, también tras L1/R1.
+    const iris = async open => {
+      render(0);
+      const suave = RP()?.modoCine?.() === 'ninguna' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      await anim(suave ? 145 : 510, t => {
+        const k = clamp(t,0,1), avance = open ? k : 1-k;
+        const [x,y] = toScr(hero.x,hero.y);
+        fg.setTransform(1,0,0,1,0,0);
+        fg.clearRect(0,0,W,Hh);
+        fg.fillStyle = suave ? 'rgba(10,6,18,' + (1-avance) + ')' : '#0a0612';
+        fg.fillRect(0,0,W,Hh);
+        if (suave || avance <= 0) return;
+        const radio = Math.hypot(Math.max(x,W-x),Math.max(y-30,Hh-y+30)) + 1;
+        fg.save();
+        fg.globalCompositeOperation = 'destination-out';
+        fg.beginPath();
+        fg.arc(x,y-30,radio*avance*avance*(3-2*avance),0,Math.PI*2);
+        fg.fill();
+        fg.restore();
+      });
+      fg.clearRect(0,0,W,Hh);
+    };
     // ---- puertas de shōji que se cierran y se abren (entrar y salir de ciudades)
     const shojiTex = (() => { const p = new (RP().Px)(64, 96); const WD = ramp('#7a4e34'), PA = HX('#f6efe0'), PA2 = HX('#e6dcc6'); for (let y = 0; y < 96; y++) for (let x = 0; x < 64; x++) { let c = (x + y) % 7 === 0 ? PA2 : PA; if (x < 3 || x > 60 || y < 3 || y > 92) c = WD[x < 2 || y < 2 ? 4 : 2]; else if ((x - 3) % 15 < 2 || (y - 3) % 18 < 2) c = WD[(x - 3) % 15 === 0 || (y - 3) % 18 === 0 ? 3 : 1]; p.set(x, y, c); } p.ell(54, 48, 3, 6, WD, {}); p.ell(54, 48, 1.5, 4, WD[0], { flat: 1 }); return p.canvas(); })();
     const shoji = async (close, mid) => { SX.shoji(); root.classList.toggle('pm-trans', close); await anim(close ? 520 : 600, (k) => { const e = close ? 1 - Math.pow(1 - k, 3) : 1 - (k < .15 ? 0 : Math.pow((k - .15) / .85, 2)); fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); const half = Math.ceil(W / 2); const off = Math.round((1 - e) * half); const ph = Math.ceil(Hh / 96) + 1, pw = Math.ceil(half / 64) + 1; for (let side = 0; side < 2; side++) { const x0 = side ? half + off : -off; for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) fg.drawImage(shojiTex, side ? x0 + i * 64 : x0 + half - (i + 1) * 64, j * 96); fg.fillStyle = 'rgba(30,14,10,.35)'; fg.fillRect(side ? x0 : x0 + half - 3, 0, 3, Hh); } }); if (mid) await mid(); };
