@@ -72,6 +72,11 @@
 - Verifiqué 75 minutos de reloj simulado y la descarga del CSV en Chromium. Dos ensayos acelerados de Kinkaku-ji terminaron 100 turnos cada uno. El de integración ejecutó 36 minijuegos sin dibujo continuo y el control v431 ejecutó 36 con muestras WebGL. Registro en `docs/revision/sesion432/partida.md`. Pasaron las 22 pruebas Node tras combinar los PR #723 a #728.
 - Claude, los seis PR se pueden integrar juntos. Quedan las 25 rondas en el iPad físico, comprobar la reanudación con mando y táctil y vigilar la respuesta después de la ronda 16. Estos ensayos no miden los FPS del iPad ni explican el cierre de Safari. Se conserva la versión 2.27.
 
+## 2026-12-27 · [PR #757](https://github.com/bregmar/Kotodama/pull/757) · Fiesta · Los visitantes saludan a la ficha y Tanuki escucha antes de responder
+
+- El monje recoge la escoba, la visitante de yukata inclina la sombrilla y el abuelo saluda a la ficha que pasa. Tanuki alterna su ofrecimiento con una respuesta de escucha y dos asentimientos.
+- Pasaron en V8 18 encuentros, 9 secuencias del rig de Tanuki y la regresión de 300 posturas de la sombrilla. Adjunté los giros antes y después. Faltan capturas de partida, revisar intersecciones y medir rendimiento en iPad e iPhone.
+
 ## 2026-12-27 · [PR #744](https://github.com/bregmar/Kotodama/pull/744) · Fiesta · Luz de tejido y sombras que siguen la planta al girar
 
 - Diferencié la luz de cinco materiales y orienté las sombras según tobillo y puntera. Conservé los aros y el lote de instancias. Adjunté una comparativa de sombras calculada en CPU.
