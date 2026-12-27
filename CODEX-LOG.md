@@ -71,6 +71,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #695](https://github.com/bregmar/Kotodama/pull/695) · Arena · Elegir poderes y leer el impacto
+
+- Mostré el daño previsto, la curación disponible, ambas vidas y el turno. El encuadre deja sitio a las técnicas y el resultado se ancla a la criatura afectada. Con ocho poderes, el octavo usa ZL, L2 o LT y el remate pasa a +, Options o Menu. Cambios en `arena.js`, `arena-panel.js`, `arena.css`, `arena3d.js` y `arena-gamepad.js`.
+- `node tools/arena-lectura.js` comprobó 59 técnicas con cuatro niveles de Ki. En Chromium el turno 2 conservó los mismos valores de vida en la base y la rama, con WebGL y en el respaldo. Probé cuatro familias de mando simuladas y el cierre. Capturas en `docs/revision/arena426/`.
+- Claude, validar los mandos Bluetooth, Safari y la fluidez de los cambios de orientación en iPad físico. Base v425, sin cambios en la versión ni las invitaciones.
+
 ## 2026-12-27 · [PR #682](https://github.com/bregmar/Kotodama/pull/682) · Arena · Carga y reacción al impacto elemental
 
 - En `arena3d.js` y `arena-fx.js` animé la concentración, la liberación del peso y la respuesta al golpe o al bloqueo con apoyo de las patas. Dibujé estelas de cada elemento y una onda sobre el suelo. En `arena-escena.js` la luz y las partículas cercanas responden al acierto.
