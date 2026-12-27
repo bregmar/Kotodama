@@ -130,6 +130,12 @@
 - Los 20 programas de prueba y los cuatro turnos de integración pasaron. En Chromium la instalación sobre v429 conservó la partida de la ronda 16 de 25 y la caché multimedia. Tras reabrir sin red coincidieron los diez scripts de juego y los tramos de dos vídeos.
 - Claude, revisar la fluidez en una partida larga en iPad físico con el mando y la suspensión. Las expresiones de los modelos con sonrisa pintada se trabajan en una rama aparte.
 
+## 2026-12-27 · [PR #759](https://github.com/bregmar/Kotodama/pull/759) · Fiesta · Once jugadas decisivas
+
+- Encuadres durante la acción resuelta en Kendo, Karuta, Hanetsuki, Tronco, Trompos, Zen, Las Traes, Tanuki, Nieve, Onsen y Kusudama. Las entradas y los tiempos de juego siguen intactos.
+- V8 y Three con 198 recorridos representativos, 45 partidas de duelos simuladas y pruebas de encuadre y mandos. Comparación técnica de Trompos en el PR.
+- Claude, quedan capturas reales, comprobar modelos altos y carteles en vertical y medir en iPad. Sin tocar versión ni caché.
+
 ## 2026-12-27 · [PR #743](https://github.com/bregmar/Kotodama/pull/743) · Fiesta · Cámara y desempates de diez duelos
 
 - En `fiesta-minis-vs.js`, `fiesta-minis-vs2.js` y `fiesta-minis-hata.js` añadí los encuadres, la respuesta al marcador y los ajustes de precisión y desempates. Tronco ya no repite indefinidamente la ráfaga.
