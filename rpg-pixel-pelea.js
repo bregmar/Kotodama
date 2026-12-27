@@ -1496,11 +1496,11 @@
         const fr = u.spr[an] || u.spr.idle; const n = fr.length; const sp = FPS[an] || 4; const fi = an === 'run' && u.paso != null ? Math.floor(u.paso * n) % n : an === 'fidget' ? Math.min(n - 1, Math.floor((u.fgT || 0) * 8)) : ((Math.floor(u.t * sp) % n) + n) % n;
         // El primer cuadro visible arranca la acción. Se usa el mismo tiempo
         // que el golpe para no perder el gesto durante la pausa de impacto.
-        const marcial = !u.side && (u.id === 'kaito' || u.id === 'zumian' || u.id === 'ino');
+        const marcial = !u.side && E.tieneTecnica?.(u.id);
         if (marcial && u.poseAnterior !== an) { u.poseAnterior = an; u.inicioPose = T; }
         const gesto = marcial && movimiento && E.cuadroMarcial?.(u.id, an, (T - u.inicioPose) * 1000);
         const f = gesto || fr[fi] || u.spr.idle[0];
-        // En el trío el impulso se dibuja en pies y articulaciones, sin
+        // En los héroes el impulso se dibuja en pies y articulaciones, sin
         // comprimir armadura, lanza o cara. El resto conserva su resorte.
         if (movimiento && !marcial) {
           const tq = SQZ[u.anim] || 0;
@@ -1511,7 +1511,7 @@
             u.sq = (u.sq || 0) + u.sv * h2;
           }
         }
-        const hop = u.anim === 'win' && u.hp > 0 ? -Math.round(Math.abs(Math.sin(u.t * 5.5)) * 5) : 0;
+        const hop = movimiento && u.anim === 'win' && u.hp > 0 ? -Math.round(Math.abs(Math.sin(u.t * 5.5)) * 5) : 0;
         const x = Math.round(u.x + u.dx), y = Math.round(u.y + u.dy) + hop;
         g.save(); const mirror = u.side ? !u.flip : !!u.flip; if (mirror) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); }
         const sq = movimiento && !marcial ? clamp((u.sq || 0) * .25, -.035, .035) : 0; if (Math.abs(sq) > .015) { g.translate(x, y); g.scale(1 + sq * .55, 1 - sq); g.translate(-x, -y); }

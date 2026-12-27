@@ -973,6 +973,7 @@ class Stage {
       this.tvSize = new ResizeObserver(this.resize);
       this.tvSize.observe(host);
     }
+    this.retiros = new Map();
     this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.s.userData.kUp = null; upTrack = null; this.resize(); requestAnimationFrame(this.loop);
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
@@ -994,7 +995,24 @@ class Stage {
     try { r.dispose(); r.forceContextLoss?.(); } catch (_) {}
     r.domElement.remove();
   }
-  setScene(s) { const old = this.s; this.s = s; this.mons = []; upTrack = this.keep && this.keep.has(s) ? null : (s.userData.kUp = s.userData.kUp || new Set()); if (old && old !== s && !this.keep.has(old)) setTimeout(() => freeScene(this, old), 400); }
+  setScene(s) {
+    if (this.dead) return;
+    const old = this.s;
+    this.s = s; this.mons = [];
+    // Si la transición vuelve a la escena anterior, su temporizador ya
+    // no debe retirarla durante la siguiente salida.
+    if (this.retiros.has(s)) {
+      clearTimeout(this.retiros.get(s));
+      this.retiros.delete(s);
+    }
+    upTrack = this.keep.has(s) ? null : (s.userData.kUp = s.userData.kUp || new Set());
+    if (old && old !== s && !this.keep.has(old)) {
+      this.retiros.set(old, setTimeout(() => {
+        this.retiros.delete(old);
+        freeScene(this, old);
+      }, 400));
+    }
+  }
   resize() {
     if (this.dead) return;
     const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight;
@@ -1186,7 +1204,15 @@ class Stage {
     const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
     if (this.destellos) recursos.add(this.destellos);
     this.gestosDado?.clear();
-    for (const sc of new Set([...this.keep, this.s])) {
+    // Al salir durante un fundido, freeScene ya no se ejecutará. Recoger
+    // aquí también lo subido a WebGL y eliminado del árbol (carteles,
+    // explosiones, etc.). El Set evita destruir dos veces una ficha común.
+    const escenas = new Set([...this.keep, this.s, ...this.retiros.keys()]);
+    for (const timer of this.retiros.values()) clearTimeout(timer);
+    this.retiros.clear();
+    for (const sc of escenas) {
+      sc.userData.kUp?.forEach(x => recursos.add(x));
+      sc.userData.kUp = null;
       resOf(sc, recursos);
       sc.traverse(o => {
         if (o.isSkinnedMesh && o.skeleton?.boneTexture) recursos.add(o.skeleton);

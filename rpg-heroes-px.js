@@ -45,7 +45,13 @@
       } else if (q.face === 5) {
         detalle(p,cx-2,y,'.kkk.','kwwwk','kwknk','kwwwk','.kkk.');
       } else {
-        if (i) detalle(p,cx-1,y,'kkk','kwk','knk','.kk');
+        // En el retrato de 24 px se conserva el dibujo más pequeño.
+        if (q.id && !cejas) {
+          if (i) detalle(p,cx-1,y-1,'.kk.','kkkn','kwkk','knkk','.nk.');
+          else detalle(p,cx-2,y-1,'.kkk.','kkkkn','kwwkn','wnkkn','.ink.');
+          p.set(cx-1,y+2,mix(iris,EYE,.46));
+          p.set(cx,y+4,EYE);
+        } else if (i) detalle(p,cx-1,y,'kkk','kwk','knk','.kk');
         else detalle(p,cx-2,y,'kkkk','kwkn','wnkk','.knk');
         if (cejas) {
           p.line(cx-lado,y+1,cx+lado*2,y-1,EYE,2);
@@ -94,7 +100,7 @@
     const a = (q.arm ?? def) + (q.armD || 0);
     // Al extender el brazo se adelanta el hombro y se abre el codo.
     const impulso = q.an === 'strike' ? 3 : q.an === 'follow' || q.an === 'cast' ? 2 : 0;
-    if (q.id !== 'tengu') len += impulso;
+    if (q.id !== 'tengu') len += q.alcance ?? impulso;
     return { a, hx: sx + Math.cos(a) * len, hy: sy + Math.sin(a) * len, ba: q.angulo ?? a + (q.blade ?? -1.25) };
   };
   const dirp = (ang, d) => [Math.cos(ang) * d, Math.sin(ang) * d];
@@ -125,11 +131,120 @@
     ryu: [.65, 0, 5, .52, -.06], kodama: [.88, -.45, 2, .68, -.18], komaa: [.43, 0, 7, 1.08, -.42],
     komaun: [1.1, 0, 3, .56, -.29], fenix: [.83, -.59, 4, 1.13, -.53]
   };
+  // Dos dibujos de paso por acción. El primero mueve el peso y el segundo
+  // resuelve el gesto de la mano. La pose de destino sigue siendo stance.
+  // Columnas de cada dibujo: lean, bob, paso, brazo, arma, tela, hombro,
+  // nuca, expresión, extensión de codo y elevación del talón trasero.
+  const preparar = (id, tiempos, dibujos) => {
+    const [brazo, angulo, , , victoria] = guardia[id];
+    // Al encajar un golpe cede la rodilla antes de caer el arma. En el
+    // saludo el arma queda rezagada un instante al incorporarse el héroe.
+    dibujos.hurt = [[-1,1,.5,brazo-.3,angulo,-1,-1,-1,5], [-3,2,.6,brazo+.26,angulo+.35,-1.6,1,0,1]];
+    dibujos.win = [[0,2,.25,brazo+.22,angulo+.1,-.6,1,1,3], [1,0,.3,victoria-.12,angulo-.36,.7,-1,0,2]];
+    const secuencia = {};
+    for (const [an, par] of Object.entries(dibujos)) {
+      const fin = tiempos[an] || (an === 'hurt' ? 138 : 212);
+      secuencia[an] = par.map((trazo, fase) => [fase ? fin : Math.round(fin * .43), {trazo, fase}]);
+    }
+    E.registrarTecnica?.(id, secuencia);
+  };
+  // Kurogane toma altura con las alas y cruza el bastón en diagonal.
+  preparar('tengu', {wind:146, strike:87, follow:131, cast:161}, {
+    wind: [[-1,2,.3,.24,-.57,-.2,1,1,3], [-2,2,.5,-.22,-.68,-.7,-1,1]],
+    strike: [[0,1,.5,-.55,-.77,-1,-1,0,4,0,1], [2,0,.7,-.13,-.45,-.45,-1,-1,4,0,2]],
+    follow: [[3,0,.8,.26,.04,.6,0,0,4,0,1], [3,1,.8,.55,.32,.87,1,0]],
+    cast: [[-2,1,.4,.13,-.47,-.5,1,1,3], [-1,0,.3,-.31,-.66,.5,-1,0]]
+  });
+  // Kawatarō recoge agua junto al vientre y lanza con las palmas.
+  preparar('kappa', {wind:140, strike:90, follow:145, cast:176}, {
+    wind: [[0,1,.3,.7,0,-.4,0,1], [-1,2,.4,1.2,0,-.8,1,1]],
+    strike: [[0,2,.5,.94,0,-1,1,0,4,0,1], [2,1,.6,.22,0,-.5,0,-1,4,2,2]],
+    follow: [[3,0,.6,-.04,0,.6,0,0,4,2,1], [2,1,.5,.23,0,.85,1,0,4,2]],
+    cast: [[-1,2,.4,1,0,-.6,1,1,3], [0,1,.3,.05,0,.4,0,-1,2,1]]
+  });
+  // Hoshi gira la muñeca, con el contrapeso de sus colas.
+  preparar('kitsune', {wind:126, strike:77, follow:124, cast:174}, {
+    wind: [[0,0,.2,.54,-.95,.1,0,0], [-1,1,.25,.71,-1,.52,1,0,3]],
+    strike: [[0,1,.3,.45,-.77,.4,-1,0,4,1,1], [2,0,.5,.02,-.5,-.43,-1,0,4,2,2]],
+    follow: [[2,0,.5,.28,-.19,-1,0,0,4,3,1], [1,1,.4,.44,-.31,-.8,1,0,4,2]],
+    cast: [[-1,1,.3,.64,-.45,-.3,1,1,3], [-1,0,.25,.11,-.68,.46,-1,0,3,1]]
+  });
+  // Kiyo conduce el abanico desde el obi y lo abre por encima de la cara.
+  preparar('geisha', {wind:152, strike:91, follow:154, cast:178}, {
+    wind: [[0,0,.1,.49,-.93,.1,-1,0], [-1,1,.2,.65,-1.28,.4,0,1,3]],
+    strike: [[0,1,.2,.33,-1.19,.46,-1,0,4,1,1], [1,0,.4,-.07,-.88,-.36,-1,-1,4,2,1]],
+    follow: [[2,0,.5,-.07,-.31,-1,0,0,4,3], [2,1,.4,.27,-.06,-.7,1,0,4,2]],
+    cast: [[-1,1,.2,.65,-1.13,-.4,1,1,3], [0,0,.2,.07,-1.26,.5,-1,0,3,1]]
+  });
+  // Tama acecha y descarga el kunai casi paralelo al suelo.
+  preparar('neko', {wind:118, strike:68, follow:110, cast:139}, {
+    wind: [[0,2,.4,.69,-.45,.2,0,1], [-1,3,.5,1.18,-.33,.45,1,0]],
+    strike: [[1,3,.7,.7,-.12,.6,0,0,4,1,2], [3,2,.9,.01,-.08,-.5,-1,-1,4,3,3]],
+    follow: [[4,1,.9,-.05,.13,-1,0,0,4,3,2], [3,2,.8,.16,.4,-.85,1,0,4,2,1]],
+    cast: [[-2,2,.4,1.27,-.2,-.3,1,1,3], [-1,2,.5,.45,-.69,.7,-1,-1,4,1]]
+  });
+  // Raijin alza el mazo desde el codo y rebota tras el golpe.
+  preparar('raijin', {wind:148, strike:93, follow:138, cast:171}, {
+    wind: [[-1,2,.35,.19,-.45,-.2,1,1], [-2,1,.5,-.43,-.79,-.58,-1,0]],
+    strike: [[0,0,.5,-.59,-.95,-1,-1,-1,4,1,1], [2,1,.6,-.13,-.31,-.4,0,0,4,2,2]],
+    follow: [[3,2,.7,.73,.59,.72,1,1,4,3,1], [2,2,.6,.66,.46,.86,0,1,4,2]],
+    cast: [[-1,2,.4,.26,-.25,-.6,1,1,3], [0,1,.4,-.16,-.61,.6,-1,0,4,1]]
+  });
+  // Ryūjin barre de abajo arriba como una ola.
+  preparar('ryu', {wind:144, strike:90, follow:154, cast:176}, {
+    wind: [[0,1,.3,.82,0,-.2,1,0], [-1,2,.4,1.15,0,-.65,1,1,3]],
+    strike: [[0,1,.5,.84,0,-1,1,0,4,1,1], [2,1,.7,.21,0,-.42,0,0,4,2,2]],
+    follow: [[3,0,.7,-.29,0,.61,-1,0,4,3,1], [2,0,.6,-.48,0,.83,-1,0,4,2]],
+    cast: [[-1,1,.4,.77,0,-.66,1,1,3], [0,0,.4,.08,0,.4,0,0,3,1]]
+  });
+  // Kodama sacude la rama con una pequeña reverencia.
+  preparar('kodama', {wind:135, strike:81, follow:146, cast:179}, {
+    wind: [[0,1,.2,1,-.49,-.22,1,1,3], [-1,2,.2,.92,-.66,-.54,0,1]],
+    strike: [[0,1,.2,.41,-.96,-1,-1,0,4,1,1], [1,0,.3,.16,-.68,-.37,-1,0,4,2,2]],
+    follow: [[2,1,.4,.46,-.08,.52,1,1,4,3,1], [1,1,.4,.71,.04,.87,1,0,4,2]],
+    cast: [[-1,2,.2,.86,-.63,-.4,1,1,3], [0,0,.3,.19,-.73,.67,-1,0,2,1]]
+  });
+  // A ruge y araña desde arriba, Un se planta y empuja con el hombro.
+  preparar('komaa', {wind:130, strike:79, follow:131, cast:163}, {
+    wind: [[0,1,.3,.25,0,.2,0,1], [-1,2,.5,-.44,0,.45,-1,0]],
+    strike: [[0,1,.7,-.64,0,.73,-1,0,4,1,1], [3,0,.8,-.38,0,-.46,-1,-1,4,3,3]],
+    follow: [[4,0,.8,.18,0,-1,0,0,4,3,2], [3,1,.7,.52,0,-.82,1,1,4,2,1]],
+    cast: [[-1,2,.4,.53,0,-.4,1,1,3], [0,1,.4,-.22,0,.62,-1,0,4,1]]
+  });
+  preparar('komaun', {wind:160, strike:94, follow:165, cast:187}, {
+    wind: [[0,1,.4,.81,0,-.2,1,0,3], [-1,2,.6,1.04,0,-.67,1,1]],
+    strike: [[0,2,.7,.83,0,-1,1,0,4,1], [1,1,.8,.35,0,-.41,0,0,4,2]],
+    follow: [[2,1,.8,.04,0,.61,0,0,4,3], [1,1,.7,-.16,0,.9,-1,0,4,2]],
+    cast: [[-1,2,.6,1.11,0,-.35,1,1,3], [0,2,.5,.37,0,-.73,0,0,3,1]]
+  });
+  // Hōō repliega las alas y eleva la pluma en un solo arco.
+  preparar('fenix', {wind:148, strike:88, follow:155, cast:171}, {
+    wind: [[0,1,.3,.99,-.22,-.27,1,1], [-1,2,.4,.94,.08,-.61,1,0]],
+    strike: [[0,1,.5,.63,.02,-1,1,0,4,1,1], [2,0,.6,.08,-.17,-.51,0,0,4,2,2]],
+    follow: [[3,0,.7,-.54,-.68,.66,-1,0,4,3,2], [2,0,.6,-.74,-.91,.82,-1,0,4,2,1]],
+    cast: [[-1,1,.4,.86,-.12,-.4,1,1,3], [0,0,.4,.05,-.61,.63,-1,0,4,1]]
+  });
   // Separación de pies y giro del tronco en guardia. Tama acecha,
   // Hoshi y Kiyo se sostienen erguidas, los guardianes aguantan el peso.
   const planta = {
     tengu:[6,0], kappa:[6,1], kitsune:[5,-1], geisha:[4,0], neko:[8,2],
     raijin:[7,0], ryu:[7,1], kodama:[4,-1], komaa:[8,1], komaun:[7,-1], fenix:[6,1]
+  };
+  // Gesto de espera de ocho cuadros. La primera fila regula la amplitud
+  // del brazo, la segunda los párpados y la última la flexión de rodilla.
+  // Cada gesto vuelve a cero para empatar con la respiración.
+  const esperas = {
+    tengu:   [[0,.24,.68,1,.93,.54,.2,0], [0,0,4,4,4,3,0,0], [0,1,0,0,0,0,0,0]],
+    kappa:   [[0,.15,.43,.8,1,.9,.5,0], [0,0,0,5,2,2,0,0], [0,0,1,0,0,0,0,0]],
+    kitsune: [[0,.11,.51,.91,.78,1,.64,0], [0,0,3,0,2,2,0,0], [0,0,0,0,0,0,0,0]],
+    geisha:  [[0,.25,.71,.97,.62,.78,.4,0], [0,0,2,2,3,2,0,0], [0,0,1,2,2,1,0,0]],
+    neko:    [[0,.57,1,.63,.33,.58,.31,0], [0,5,0,4,4,3,0,0], [0,0,-1,0,1,1,0,0]],
+    raijin:  [[0,.48,.96,.31,.88,.36,.09,0], [0,0,2,2,2,2,0,0], [0,0,-1,1,-1,1,0,0]],
+    ryu:     [[0,.1,.37,.79,1,.79,.37,0], [0,0,3,3,3,0,0,0], [0,1,1,0,0,0,0,0]],
+    kodama:  [[0,.31,.68,.87,1,.75,.34,0], [0,0,5,5,2,2,0,0], [0,1,2,0,-1,0,0,0]],
+    komaa:   [[0,.46,.91,.96,.57,.78,.32,0], [0,4,4,2,2,2,0,0], [0,1,0,-1,0,0,1,0]],
+    komaun:  [[0,.14,.26,.6,.83,.77,.45,0], [0,0,3,3,0,4,0,0], [0,0,1,2,2,1,0,0]],
+    fenix:   [[0,.2,.56,.9,1,.7,.3,0], [0,3,2,2,2,2,0,0], [0,1,0,-1,-1,0,0,0]]
   };
   const poseFight = (q, id) => {
     // El mapa envía las poses de marcha sin nombre, con la fase en sway.
@@ -146,9 +261,15 @@
     const nuca = quieto || gesto ? -Math.round(.87 * Math.cos(t - 1.32)) : 0;
     const [base, giro] = planta[id];
     q = { ...q, id, base, pulso, hombro, nuca, vuelo: Math.round(Math.sin(q.sway || 0) * 1.5) };
+    if (q.trazo) {
+      const [lean,bob,step,arm,angulo,sway,hombro,nuca,face=4,alcance=0,talon=0] = q.trazo;
+      return {...q,lean,bob,step,arm,armD:0,angulo,sway,vuelo:Math.round(1.5*Math.sin(sway)),hombro,nuca,face,alcance,talon};
+    }
     if (quieto || gesto) {
-      const subir = gesto ? [0,.18,.54,.9,1,.76,.37,0][q.i % 8] : 0;
-      return { ...q, lean: (q.lean || 0) + giro, bob: id === 'neko' ? 2 : 0, sway: t - 1.6, vuelo: Math.round(1.5 * Math.sin(t - 1.6)),
+      const [mano, cara, flexion] = esperas[id], i = q.i % 8;
+      const subir = gesto ? mano[i] : 0;
+      return { ...q, lean: (q.lean || 0) + giro, bob: (id === 'neko' ? 2 : 0) + (gesto ? flexion[i] : 0),
+        face: gesto ? cara[i] : q.face, sway: t - 1.6, vuelo: Math.round(1.5 * Math.sin(t - 1.6)),
         arm: brazo - subir * saludo - .08*Math.cos(t - 1), armD: 0,
         angulo: angulo - subir * .27 + Math.sin(t - 1.65) * .064 };
     }
@@ -160,11 +281,11 @@
     const i = ['wind', 'strike', 'follow', 'cast'].indexOf(q.an);
     if (i < 0) return q;
     const [lean, bob, step, arm, angle, sway] = stance[id][i];
-    return { ...q, lean, bob, step, arm, blade: angle - arm, sway, face: 4 };
+    return { ...q, lean, bob, step, arm, blade: angle - arm, sway, vuelo:Math.round(1.5*Math.sin(sway)), face: 4 };
   };
   // Las seis fases alternan contacto, transferencia de peso e impulso del pie libre.
   const zancada = [-2, 6, 8, 2, -6, -8], despeje = [4, 2, 0, 0, 0, 2];
-  const apoyo = (q, delante) => q.an === 'run' ? despeje[(q.i + (delante ? 0 : 3)) % 6] : 0;
+  const apoyo = (q, delante) => q.an === 'run' ? despeje[(q.i + (delante ? 0 : 3)) % 6] : delante ? 0 : q.talon || 0;
   const paso = q => q.an === 'run' ? zancada[q.i % 6] : Math.round(q.base + (q.step || 0) * 4);
   const pierna = (p, q, delante, piel, bota, ancho = 3) => {
     const d = delante ? 1 : -1;
@@ -195,6 +316,10 @@
     p.line(x - 1, y, x + 1, y, color); p.line(x, y - 2, x, y + 2, color);
     p.set(x, y, [255, 252, 215]);
   };
+  // Se anima con el propio cuadro, también en las viñetas de invocación.
+  // En el mapa y con movimiento reducido solo se pinta la posición final.
+  const faseDe = q => q.fase ?? 2;
+  const flor = (p,x,y) => detalle(p,x-2,y-2,'.pFp.','pFwFp','FwGwF','pFhFp','.p.p.');
   const casting = (q) => q.an === 'cast' || q.an === 'win' || (!q.an && q.face === 2 && q.arm < -1.3);
 
   // ------------------------------------------------------------------ KUROGANE: maestro tengu (cuervo), haori rojo, alas negras, shakujō y abanico de plumas
@@ -202,7 +327,8 @@
     q = poseFight(q, 'tengu');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, sw = q.sway || 0, fl = Math.round(Math.sin(sw) * 2);
     // ala de atrás (se abre un poco al correr y al lanzar)
-    const op = q.an === 'wind' ? 3 : q.an === 'strike' ? 2 : casting(q) ? 4 : 1;
+    const op = Math.min(5 + l, q.an === 'wind' ? 1 + faseDe(q) :
+      q.an === 'strike' ? 4 - faseDe(q) : casting(q) ? 2 + faseDe(q) : 1);
     p.poly([[X - 4 + l, G - 28 + b], [X - 22 + l - op, G - 36 + b - fl - op], [X - 24 + l - op, G - 28 + b - fl], [X - 20 + l - op, G - 20 + b], [X - 14 + l, G - 14 + b], [X - 5 + l, G - 16 + b]], R.blk);
     // Rémiges escalonadas. Las puntas tardan más en seguir al hombro.
     for (let k = 0; k < 5; k++) {
@@ -289,6 +415,7 @@
     detalle(p,hx+2,hy+1,'...vvVVvvn..','..iVCwwVVvin','.iVviiivvvvin','nviviiiiiiiivn',
       '.nnnnnnnnnnnnn','..iivvvvvvnnn.','...nnnnnnn....');
     if (q.face===2) detalle(p,hx+5,hy+6,'drrrdd','drppd.');
+    if (q.an==='strike' && faseDe(q)) detalle(p,hx+5,hy+5,'kkkkkkkk','ddrrrdd.','.rpppd..','..nnn...');
     shakuOf(p, q, R, X, G, b, l); };
   // El bastón se inclina hacia fuera al celebrar para despejar el pico.
   function shakuOf(p, q, R, X, G, b, l) {
@@ -304,7 +431,20 @@
     for (const d of [2,5]) p.line(tx-ux*d-uy,ty-uy*d+ux,tx-ux*d+uy,ty-uy*d-ux,ORO);
     p.line(tx+ux*4 - 2, ty+uy*4 - 3, tx+ux*4, ty+uy*4 - 4, LUZ);
     manga(p, sx, sy, A, 2.6, R.red); p.ell(A.hx, A.hy, 2.2, 2.2, R.dk);
-    if (q.an === 'strike') spark(p, tx + ux * 4, ty + uy * 4, R.gold[4]);
+    // Doble borla de seda, cogida a las dos lazadas de latón.
+    const bx = tx - 3*ux, by = ty - 3*uy;
+    p.line(bx,by,bx-2-q.vuelo,by+7,tinta.d,2);
+    p.line(bx-1,by+2,bx-3-q.vuelo,by+6,tinta.R);
+    p.line(bx,by,bx+2-q.vuelo,by+5,tinta.L);
+    detalle(p,bx-1,by-1,'oGo','ghg','ooo');
+    if (q.an === 'strike') {
+      spark(p, tx + ux * 4, ty + uy * 4, R.gold[4]);
+      if (faseDe(q)) detalle(p,tx-9,ty-7,'.....uacCw','...acCwwC.','.aCwwwC...','CwCa......');
+    }
+    if (q.an==='fidget' && q.i>1 && q.i<5) {
+      const d = q.i-3;
+      spark(p, tx+ux*4+d*3, ty+uy*4-4, WH);
+    }
     if (casting(q)) orb(p, tx + ux * 4, ty + uy * 4, ramp('#a8c4ff'), 1.6);
   }
 
@@ -392,15 +532,25 @@
     p.line(cx - 2 + q.pulso, cy - 1, cx + q.pulso, cy - 1, WH);
     detalle(p,cx-6,cy-3,'....aCCCc...','..acCwwCcaa.','.ucuuaaaaauu','gGGGGGGggggo','rRRRrrrdrrdd','.oLLRRrrddo.','..dggggggd..','...ddddd....');
     p.line(cx-3+q.pulso,cy-2,cx+q.pulso,cy-2,WH);
+    if (q.an==='fidget' && q.i>1 && q.i<6) {
+      detalle(p,cx+q.i-5,cy-[0,0,6,9,10,7][q.i],'.a.','cwc','aca','.u.');
+    }
     if (casting(q)) {
-      p.ell(cx+3, cy-7, 2.2, 2.6, R.wtr);
-      p.set(cx+2, cy-8, WH);
-      p.line(cx+1,cy-3,cx+3,cy-5,R.dish[4]);
+      const y = cy - 5 - 2*faseDe(q);
+      p.line(cx+1,cy-3,cx+3,y+2,R.dish[4]);
+      detalle(p,cx,y-4,'...c...','..cCc..','.aCwCa.','aCwwCca','acCCcau','uaccauu','.uaauu.','..uuu..');
+      if (faseDe(q) === 2) spark(p,cx+7,y-4,WH);
     }
     if (q.an === 'strike' || q.an === 'follow') {
-      const d = q.an === 'strike' ? 0 : 4;
-      p.cap(cx + 2 + d, cy - 3, cx + 7 + d, cy - 6 + d, 1, R.wtr, { r1: 2 });
-      p.ell(cx + 10 + d, cy - 9 + d, 1.1, 1.6, R.wtr);
+      // El chorro se forma sobre el cuenco, se arquea y se rompe en dos gotas.
+      const fase = faseDe(q) + (q.an === 'follow' ? 3 : 0);
+      const x = Math.min(57, cx + fase - 1), y = cy - 4 - [0,2,5,6,4,2][fase];
+      if (fase < 4) {
+        p.cap(cx,cy-2,x+3,y+1,1.8,R.wtr,{r1:2.3});
+        p.line(cx-1,cy-2,x+2,y,tinta.C);
+      }
+      if (fase > 0 && fase < 5) detalle(p,x,y-2,'...acCCCca.','..cwwwwCCca','.acCccaaauu','aCcaauu..u.','caau.......');
+      if (fase >= 2) detalle(p,x+8,y+1,'.c..','cwc.','acu.','.u.a','...c');
     }
     p.ell(A.hx, A.hy, 2.4, 2.2, R.grn); };
 
@@ -491,7 +641,18 @@
     const lit = casting(q) || q.an === 'strike';
     const fr = lit ? R.fire : R.blue, fx = lit ? tx+1 : X + 22 + l + .5*ts, fy = lit ? ty - 6 : Math.min(ty-7,G-41+b+ts);
     p.ell(fx, fy + 1, 2.6, 2.6, fr); p.poly([[fx - 2.4, fy], [fx + 2.4, fy], [fx + Math.sin(sw) * 1.5, fy - 6]], fr); p.cap(fx+1,fy,fx+3,fy-4+q.pulso,1.4,fr,{r1:.55});
-    p.line(fx-1,fy+1,fx,fy-2,WH); p.set(fx,fy+1,fr[4]); };
+    // El núcleo azul sobrevive en la llama del zorro al prenderse la joya.
+    if (q.an==='fidget' && q.i>1 && q.i<6) {
+      const caida = q.i-3;
+      detalle(p,fx-9+caida,fy-7+caida*caida,'..c.','.cc.','awCa','.ca.');
+    }
+    if (lit) {
+      const dx = faseDe(q) - 1;
+      p.cap(fx-1,fy-2,fx-3+dx,fy-6,1.8,R.fire,{r1:.85});
+      p.line(fx-3+dx,fy-6,fx+dx,fy-9,tinta.L);
+      detalle(p,fx-3,fy-3,'...G...','.gGhLg.','gGhwHGg','oGcCwhg','.gCwCg.','.oGaGo.','..ogo..');
+    } else detalle(p,fx-2,fy-3,'..a..','.aCa.','ucwwc','acwCc','acCca','.uau.');
+    p.set(fx,fy+1,fr[4]); };
 
   // ------------------------------------------------------------------ KIYO: maiko bailarina, kimono rojo con flores, obi dorado, flores en el peinado, dos abanicos
   C.geisha = (p, q) => { const R = { red: ramp('#d8303e'), dred: ramp('#9a1f30'), gold: ramp('#e8b848'), skin: ramp('#fbe4d8'), hair: ramp('#1e1a28'), pink: ramp('#ff9ab8'), wht: ramp('#f6f2ea'), fan: ramp('#f0d28a'), blk: ramp('#2a2230'), rib: ramp('#7a2a8a') };
@@ -585,10 +746,14 @@
     p.poly([[sx - 2, sy - 2], [sx + 2, sy + 1], [A.hx + 1, A.hy + 4], [A.hx - 3, A.hy + 9 + Math.sin(sw) * .6], [A.hx - 5, A.hy + 4]], R.red); p.line(A.hx - 3, A.hy + 9, A.hx - 5, A.hy + 4, R.dred[1]);
     p.line(A.hx-5,A.hy+3,A.hx-2,A.hy+6,ORO);
     p.line(A.hx-5,A.hy+2,A.hx-2,A.hy+5,R.wht[3]);
-    const ba = A.ba + .73, spread = q.an === 'wind' ? .35 : q.an === 'follow' ? .68 : 1;
-    if (q.an === 'strike' || casting(q)) {
-      p.ell(A.hx + 11, A.hy - 8, 2, 1, R.red);
-      p.ell(A.hx + 15, A.hy - 4, 1, 2, R.fan);
+    const fase = faseDe(q);
+    const ba = A.ba + .73, spread = q.an === 'fidget' ? [1,.8,.48,.21,.51,.92,1,1][q.i] :
+      q.an === 'wind' ? [.8,.5,.24][fase] :
+      q.an === 'strike' || casting(q) ? [.4,.78,1][fase] : q.an === 'follow' ? [.92,.75,.63][fase] : 1;
+    if ((q.an === 'strike' || casting(q)) && fase) {
+      const px = A.hx + 10 + 2*fase;
+      detalle(p,px-3,A.hy-14+fase,'.p.F','pFwF','pFp.','.p..');
+      detalle(p,px+1,A.hy-6-fase,'..p.','.pwF','..Fp');
     }
     // Tela continua entre las varillas del abanico. El arco se pliega en la preparación.
     const punta = (k,r) => {
@@ -600,7 +765,8 @@
       p.line(...punta(k,1), ...punta(k,10), R.gold[1]);
       p.line(...punta(k,13), ...punta(k+1,13), R.red[2],2);
     }
-    p.ell(...punta(3.5,7), 1.8,1.8,R.red);
+    if (spread > .5) flor(p,...punta(3.5,9));
+    else p.line(...punta(3.5,4),...punta(3.5,11),tinta.R);
     p.ell(A.hx, A.hy, 1.8, 1.8, R.skin); };
 
   // ------------------------------------------------------------------ TAMA: nekomata calicó ladrona, dos colas, pañuelo morado, kunai y llama azul
@@ -610,11 +776,16 @@
     // dos colas (nekomata)
     for (let k = 0; k < 2; k++) {
       const y = G - 15 + b, alto = k ? 30 : 18, ancho = k ? 17 : 22;
-      const x = X - 5 + l*.4, fin = x - ancho + Math.sin(sw + k*2)*2;
+      const x = X - 5 + l*.4, fin = Math.max(5, x - ancho + Math.sin(sw + k*2)*2);
       const punta = y - alto + Math.sin(sw - k*1.5)*2;
       const c = k ? R.org : R.blk;
-      p.cap(x,y, x-ancho*.65,y-2,2.5,c);
-      p.cap(x-ancho*.65,y-2,fin,punta+5,2.5,c);
+      // El lomo arrastra la base, la punta describe la curva con retraso.
+      const codo = x-ancho*.55, curva = fin+2+.8*Math.sin(sw-1+k);
+      p.cap(x,y,codo,y-1,2.7,c);
+      p.cap(codo,y-1,curva,y-5,2.6,c);
+      p.cap(curva,y-5,fin,punta+5,2.5,c);
+      p.line(curva-1,y-6,fin-1,punta+8,c[4]);
+      p.line(codo,y-3,curva,y-7,c[3]);
       p.cap(fin,punta+5,fin+2,punta,2.5,c,{r1:2});
       p.cap(fin+1,punta+2,fin+2,punta,2.2,R.wht);
       p.line(fin-1,punta+5,fin+2,punta+6,k?R.blk[2]:R.org[4]);
@@ -692,8 +863,17 @@
     p.line(A.hx - ux * 3, A.hy - uy * 3, A.hx, A.hy, R.blk[2], 2); p.ell(A.hx - ux * 5, A.hy - uy * 5, 1.4, 1.4, R.gold, { clip: (x, y) => Math.hypot(x + .5 - A.hx + ux * 5, y + .5 - A.hy + uy * 5) > .7 });
     p.poly([[A.hx + ux * 1 - uy * 2.2, A.hy + uy * 1 + ux * 2.2], [A.hx + ux * 1 + uy * 2.2, A.hy + uy * 1 - ux * 2.2], [A.hx + ux * 11, A.hy + uy * 11]], R.steel); p.line(A.hx + ux * 2, A.hy + uy * 2, A.hx + ux * 10, A.hy + uy * 10, R.steel[4]);
     if (q.an === 'strike') {
-      p.line(A.hx - 2, A.hy + 5, A.hx + 8, A.hy + 3, R.steel[3]);
+      const x = A.hx + 3*faseDe(q);
+      p.line(x-10,A.hy+6,x+2,A.hy+5,tinta.a);
+      p.line(x-6,A.hy+5,x+4,A.hy+4,tinta.C);
+      p.line(x+2,A.hy+4,x+8,A.hy+1,WH);
+      p.line(x-12,A.hy-4,x-2,A.hy-4,tinta.c);
       spark(p, A.hx + ux * 11, A.hy + uy * 11, R.steel[4]);
+    }
+    if (q.an==='fidget' && q.i>1 && q.i<5) spark(p,A.hx+ux*(q.i*3),A.hy+uy*(q.i*3),tinta.C);
+    if (casting(q)) {
+      const x = A.hx + ux*11, y = A.hy + uy*11;
+      detalle(p,x-3,y-7,'...v....','..vV..i.','.iVc.vv.','vVCCvV..','vVwwCcV.','.vCCcVv.','..vVvi..');
     }
     // Filo frío y lomo oscuro, orientados con la muñeca.
     p.line(A.hx+ux*3+uy*2,A.hy+uy*3-ux*2,A.hx+ux*12,A.hy+uy*12,WH);
@@ -709,7 +889,11 @@
     for (let a = Math.PI * .75; a < Math.PI * 2.25; a += .04) p.set(rx + Math.cos(a) * rr2, ry + Math.sin(a) * rr2 * .9, R.gold[a > Math.PI * 1.25 && a < Math.PI * 1.75 ? 4 : 2]);
     for (let k = 0; k < 6; k++) { const a = Math.PI * .8 + k * Math.PI * .28 + Math.sin(sw) * .075; const dx = rx + Math.cos(a) * rr2, dy = ry + Math.sin(a) * rr2 * .9; p.ell(dx, dy, 3.8, 3.6, R.drum); p.ell(dx - .5, dy - .5, 2.2, 2, R.head); p.line(dx-2,dy-3,dx+1,dy-3,ORO);
       detalle(p,dx-5,dy-5,'...ddd....','.drogggod.','drgGhhGGod','rgGhhhrrgd','rghhhrhhgd',
-        'rghhhrghgd','roghhhGgod','.rooggoogd','..drrrrdd.','...ddddd..'); }
+        'rghhhrghgd','roghhhGgod','.rooggoogd','..drrrrdd.','...ddddd..');
+      const encendido = casting(q) || q.an === 'strike';
+      const pulso = encendido ? k === faseDe(q)*2 || k === faseDe(q)*2+1 : q.an === 'fidget' && k === q.i-1;
+      if (pulso) detalle(p,dx-3,dy-3,'..GG..','.GhwhG','GhwwwG','wwwhwG','.GhhG.','..GG..');
+    }
     // Los dos apoyos quedan detrás del vientre y de la ropa.
     pierna(p, q, false, R.skin, R.dsk, 3.2);
     pierna(p, q, true, R.skin, R.dsk, 3.2);
@@ -770,7 +954,14 @@
     p.cap(A.hx+ux*11,A.hy+uy*11,A.hx+ux*12,A.hy+uy*12,1.35,R.drum);
     p.set(A.hx+ux*14-1,A.hy+uy*14-1,LUZ);
     manga(p, sx, sy, A, 3, R.skin); p.ell(A.hx, A.hy, 2.6, 2.4, R.skin); p.rr(A.hx - 3, A.hy - 4, 4, 2, 0, R.gold[3], { flat: 1 });
-    if (casting(q) || q.an === 'strike') { const x0 = A.hx + ux * 15, y0 = A.hy + uy * 15; p.line(x0, y0, x0 + 3, y0 + 4, R.bolt[4]); p.line(x0 + 3, y0 + 4, x0 + 1, y0 + 6, R.bolt[4]); p.line(x0 + 1, y0 + 6, x0 + 4, y0 + 11, R.bolt[3]); } };
+    if (casting(q) || q.an === 'strike') {
+      const x = Math.min(64,A.hx + ux * 15), y = A.hy + uy * 15;
+      const r = 3 + 2*faseDe(q);
+      p.poly([[x,y-2],[x+4,y+3],[x+2,y+4],[x+5,y+5+r],[x-1,y+4],[x+1,y+3]],R.bolt);
+      p.line(x,y,x+2,y+3,WH);
+      p.line(x+1,y+4,x+4,y+4+r,WH);
+      if (faseDe(q)) spark(p,x+2,y-1,WH);
+    } };
 
   // ------------------------------------------------------------------ RYŪJIN: dios dragón del mar, verde con astas, barriga en placas, cola y perla del mar
   C.ryu = (p, q) => { const R = { grn: ramp('#36b780'), dgr: ramp('#196f76'), bel: ramp('#f2e0a0'), horn: ramp('#f0a83a'), gold: ramp('#f2c43a'), fin: ramp('#f08a3a'), pearl: ramp('#bfe8ff'), wht: ramp('#f8f6f0') };
@@ -843,12 +1034,20 @@
     if (q.face===2) detalle(p,hx+7,hy+5,'dddd','.rr.');
     // brazo de adelante con la perla del mar
     const sx = X + 3 + l, sy = G - 25 + b + q.hombro, A = armOf(q, sx, sy, 8, .6); const [ux, uy] = dirp(A.a - .8, 1);
-    const px = A.hx + ux * 2 + (casting(q) ? 8 : 5), py = A.hy + uy * 2 - 3 + q.pulso;
+    const elevar = q.an === 'fidget' ? [0,0,2,5,6,4,1,0][q.i] : 0;
+    const px = A.hx + ux * 2 + (casting(q) ? 8 : 5), py = A.hy + uy * 2 - 3 + q.pulso - elevar;
+    if (elevar>2) detalle(p,px-2,py+6,'..c..','.aca.','ac.ca','a...a');
     if (casting(q)) p.line(px-7, py+3, px-4, py+2, R.pearl[4]);
     manga(p, sx, sy, A, 2.8, R.grn);
     if (casting(q) || Math.sin(sw) > .95) p.ell(px, py, 5, 5, R.pearl[4], { flat: 1 });
     if (q.an === 'strike' || casting(q)) {
-      spark(p, px + 7, py - 4, R.pearl[4]); p.line(px + 5, py + 3, px + 9, py, R.pearl[3]);
+      // Marea en dos planos. El aro de agua pasa por detrás de la esfera.
+      const giro = -.9 + faseDe(q)*.57;
+      for (let k=0; k<28; k++) {
+        const a = k*.24, x = 9*Math.cos(a), y = 4*Math.sin(a);
+        p.set(px+x*Math.cos(giro)-y*Math.sin(giro),py+x*Math.sin(giro)+y*Math.cos(giro),k<14 ? tinta.C : tinta.a);
+      }
+      spark(p, px + 7, py - 4, R.pearl[4]);
     }
     p.ell(px,py,5.4,5.4,mar);
     detalle(p,px-5,py-5,'...accca..','..cCwwwCca','.cCwwCCcaa',
@@ -913,6 +1112,10 @@
       '.sttttffffffttttss..','...ssstttttttsss....');
     detalle(p,hx-8,hy+9,'jmmjMHHHmjj','bgoggooggob','boogGggood.','.dogGhhgo..','...gGgog...','...oggo....');
     detalle(p,lx-10,ly-6,'.mmMMM...','jMHHHMMm.','jmmMHMMM.','.jjjmmMMj','..bjjjjjm','....bbjjj');
+    if (q.an==='fidget' && q.i>1 && q.i<7) {
+      if (q.i===2 || q.i===6) detalle(p,lx-1,ly-3,'pFp','ppp');
+      else flor(p,lx,ly-3);
+    }
     // cara simple: ojitos y boca pequeña (kodama clásico, más tierno)
     mirada(p, q, hx-1, hy - 1, 8, [89,137,94]);
     blush(p, hx - 2, hy + 3); blush(p, hx + 8, hy + 3);
@@ -926,7 +1129,7 @@
     for (let i = 0; i < 3; i++) { const lx2 = A.hx + ux * (7 + i * 3.5), ly2 = A.hy + uy * (7 + i * 3.5); const side = i % 2 ? 1 : -1; p.ell(lx2 - uy * 2.6 * side, ly2 + ux * 2.6 * side, 2.4, 1.4, R.leaf); }
     p.ell(tx, ty, 2.6, 2.6, R.leaf);
     const cx = A.hx + ux * 9, cy = A.hy + uy * 9;
-    const swing = q.an === 'strike' ? -3 : q.an === 'follow' ? 2 : q.vuelo;
+    const swing = q.an === 'strike' ? [1,-1,-3][faseDe(q)] : q.an === 'follow' ? [-1,2,1][faseDe(q)] : q.vuelo;
     p.line(cx, cy, cx + swing, cy + 4, R.red[3]);
     p.ell(cx + swing, cy + 5, 1.8, 1.8, R.gold); p.set(cx + swing, cy + 6, R.gold[0]);
     p.set(cx+swing-1,cy+4,LUZ);
@@ -934,7 +1137,14 @@
     detalle(p,cx+swing-2,cy+3,'.gGo.','gGhhg','ogGgo','ogogo','.ooo.');
     if (q.an === 'strike') spark(p, tx, ty - 5, R.leaf[4]);
     manga(p, sx, sy, A, 2.6, R.wht); p.ell(A.hx, A.hy, 2.4, 2.2, R.wht);
-    if (casting(q)) for (let k = 0; k < 4; k++) { const an = sw + k * 1.57; p.set(tx + Math.cos(an) * 5, ty + Math.sin(an) * 5, [200, 255, 170]); } };
+    if (casting(q)) {
+      if (faseDe(q) === 0) detalle(p,tx-1,ty-6,'ppp','pFp','.j.');
+      else flor(p,tx+1,ty-6);
+      if (faseDe(q) === 2) {
+        detalle(p,tx+4,ty-11,'..mM','.mMH','jmM.','jj..');
+        detalle(p,tx-6,ty-9,'HMm','mMj','.jj');
+      }
+    } };
 
   // ------------------------------------------------------------------ A y UN: leones guardianes (komainu) — A con boca abierta (verde jade), Un con boca cerrada y cuerno (gris piedra)
   const koma = (p, q, un) => { const R = un ? { body: ramp('#dfd9d2'), mane: ramp('#9294b3'), dk: ramp('#605d82'), red: ramp('#d63a3a'), gold: ramp('#f0c04a'), wht: ramp('#f8f6f0'), ball: ramp('#9a9690') }
@@ -1036,6 +1246,10 @@
     if (un) detalle(p,hx,hy+4,'....n....','.n.n.n.n.','..n...n..','..w...w..');
     // collar rojo con campana / moneda de oro
     p.rr(hx - 6, hy + 8, 14, 3, 1, brida); if (un) { p.ell(hx + 2, hy + 12, 2.6, 2.6, R.gold); p.line(hx + 1, hy + 12, hx + 3, hy + 12, R.gold[0]); } else { p.ell(hx + 2, hy + 12, 2.4, 2.4, R.red); p.set(hx + 1, hy + 11, R.red[4]); }
+    if (q.an==='fidget' && q.i>1 && q.i<6) {
+      if (un) spark(p,hx+q.i-2,hy+10,WH);
+      else detalle(p,hx+14,hy+4-q.i,'..hG.','.gG..','.....','gGGGh','.....','.gG..','..hG.');
+    }
     // brazo de adelante: zarpa de piedra
     const sx = X + 4 + l, sy = G - 25 + b + q.hombro, A = armOf(q, sx, sy, 8.5, .8);
     manga(p, sx, sy, A, 3.4, R.body); p.ell(A.hx + 1, A.hy, 3.6, 3.4, R.body);
@@ -1045,13 +1259,27 @@
     detalle(p,A.hx-5,A.hy-4,'ngggn','gGhhg','ogogo','.ooo.');
     if (un) detalle(p,A.hx-6,A.hy+1,'iiv..','vVvii','iviii','.iin.');
     else detalle(p,A.hx-6,A.hy+1,'jjm..','mMmjj','jmjjj','.jjb.');
-    if (q.an === 'strike') {
+    if (q.an === 'strike' || casting(q)) {
+      const x = A.hx+5+faseDe(q), y = A.hy;
       if (un) {
-        p.line(A.hx + 6, A.hy - 7, A.hx + 10, A.hy, R.mane[4]);
-        p.line(A.hx + 10, A.hy, A.hx + 6, A.hy + 7, R.mane[4]);
-      } else for (let k = -1; k <= 1; k++) p.line(A.hx + 5, A.hy + k * 2, A.hx + 12, A.hy + k * 3 - 2, R.mane[4]);
+        // Escudo de media luna con borde de amatista.
+        for (let d=-1;d<=1;d+=2) {
+          p.poly([[x-2,y+10*d],[x+4,y+6*d],[x+6,y],[x+3,y],[x+2,y+5*d]],R.mane);
+          p.line(x+2,y+5*d,x+4,y,tinta.V,2);
+          p.line(x+5,y,x+3,y+6*d,WH);
+        }
+        detalle(p,x+2,y-2,'..C..','.CwC.','vVCVv','.vVv.','..i..');
+      } else {
+        // Tres filos de jade que convergen junto a la pata.
+        for (let k=-1;k<=1;k++) {
+          p.line(x-2,y+2*k,x+4,y+3*k-1,tinta.m,2);
+          p.line(x,y+2*k,x+4,y+3*k-2,tinta.H);
+          p.line(x+4,y+3*k-2,x+7,y+4*k-4,WH);
+        }
+      }
     }
-    if (casting(q)) orb(p, A.hx + 7, A.hy - 5, un ? ramp('#c8b8ff') : ramp('#a8ffd0'), 2); };
+    if (casting(q)) orb(p,A.hx+5,A.hy-7,un ? ramp('#c8b8ff') : ramp('#a8ffd0'),1.5);
+  };
   C.komaa = (p, q) => koma(p, q, false);
   C.komaun = (p, q) => koma(p, q, true);
 
@@ -1063,7 +1291,8 @@
     for (let k = 0; k < 5; k++) { const an = Math.PI * .72 + k * .2 + Math.sin(sw + k*.7) * .12; const ln = 18 + (k % 2) * 4; const ex = X - 5 + l * .3 + Math.cos(an) * ln, ey = Math.min(G - 7, G - 15 + b + Math.sin(an) * ln * .6 - k * 2.5);
       p.cap(X - 5 + l * .3, G - 12 + b, ex, ey, 1.4, k % 2 ? R.org : R.red, { r1: 2.6 }); detalle(p,ex-4,ey-3,'..rggo..','.oGhhGgo','oGGrrrGo','GGrCCCgo','oGgrrrGo','.ogGGgo.','..ooo...'); }
     // ala de atrás
-    const op = q.an === 'strike' ? 5 : q.an === 'follow' ? 3 : casting(q) ? 5 : 0;
+    const op = q.an === 'strike' || casting(q) ? [1,3,5][faseDe(q)] :
+      q.an === 'follow' ? 5 - faseDe(q) : q.an==='fidget' ? [0,1,2,4,5,4,1,0][q.i] : 0;
     const al = X - 3 + l, altura = G - 25 + b + q.hombro;
     for (let k = 4; k >= 0; k--) {
       const x = X - 25 + l - op + k, y = G - 47 + b - fl - op + k*6;
@@ -1128,11 +1357,15 @@
     }
     manga(p, sx, sy, A, 3, R.red); for (let k = 0; k < 3; k++) p.cap(A.hx, A.hy, A.hx - 3 - k * 2, A.hy + 4 + k, 1.4, k % 2 ? R.yel : R.org, { r1: .6 });
     p.ell(A.hx, A.hy, 2.4, 2.2, R.org);
-    if (q.an === 'strike' || q.an === 'follow') {
-      p.cap(tx - 7, ty + 7, tx + 4, ty + 3, 1.3, R.org, { r1: .45 });
-      spark(p, tx + 3, ty - 3, R.yel[4]);
-    }
-    if (casting(q)) orb(p, tx, ty, R.fire, 2.2); };
+    if (q.an === 'strike' || q.an === 'follow' || casting(q)) {
+      // La estela se enrosca alrededor de la pluma y sigue su ascenso.
+      const x = tx - 2, y = ty + 5 - faseDe(q);
+      p.cap(x-10,y+4,x+1,y+3,1.4,R.org,{r1:2});
+      p.cap(x+1,y+3,x+6,y-2,2,R.yel,{r1:.65});
+      p.line(x-5,y+3,x+2,y+2,LUZ);
+      detalle(p,x,y-8,'....R.','...RL.','..RLLg','..LgG.','.LgGh.','RgGhwg','gGhwGg','.Ghhg.','..gg..');
+      if (faseDe(q)) spark(p, x - 3, y - 5, R.yel[4]);
+    } };
 
   // ------------------------------------------------------------------ datos para la pelea
   // stats base (los mismos de rpg-historia.js) y 4 poderes de inicio (X, Y, A, B): 3 de nivel bajo + su primer definitivo

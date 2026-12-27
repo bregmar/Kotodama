@@ -183,7 +183,7 @@ A.Scene = class {
     // el contacto reúne a ambos y la órbita final sigue al rival.
     this.frame = [1, 1];
     this.framePoint = new TH.Vector3(); this.frameMatrix = new TH.Matrix4();
-    this.frameBack = 0;
+    this.frameBack = 0; this.choiceLift = this.choiceSpace = 0;
     this.P = [new TH.Vector3(-3.3, 0, 2.4), new TH.Vector3(3.1, 0, -2.6)];
     this.home = { pos: new TH.Vector3(-1.6, 3.6, 12.5), look: new TH.Vector3(1.2, 1.8, -1.4) };
     this.camPos = this.home.pos.clone(); this.camLook = this.home.look.clone();
@@ -342,12 +342,41 @@ A.Scene = class {
     this.fitActors(dt);
     this.r.render(this.s, this.cam);
   }
+  // Apartar el plano general de los botones, sin mover la trayectoria de
+  // ataque. Solo se mide al abrir el panel y cuando cambia su tamaño.
+  frameChoices(panel) {
+    this.choiceSize?.disconnect();
+    if (!panel) { this.choiceSpace = 0; return; }
+    const measure = () => {
+      if (!panel.isConnected || panel.classList.contains('wait')) return;
+      const top = this.host.parentNode.querySelector('.ar-head').offsetHeight + 12;
+      const reserve = Math.max(.14, top / this.viewH);
+      this.choiceSpace = Math.min(.18, Math.max(0, (panel.offsetHeight / this.viewH - reserve) / 2));
+      this.choiceVertical = Math.max(.21, 1 - reserve - panel.offsetHeight / this.viewH);
+    };
+    measure();
+    if (window.ResizeObserver) {
+      this.choiceSize = new ResizeObserver(measure);
+      this.choiceSize.observe(panel); this.choiceSize.observe(this.host);
+    }
+  }
   // Distancia mínima del encuadre desde las cajas orientadas de los modelos,
   // contando giro, salto y retroceso. Los márgenes dejan aire para el HUD y
   // el zoom de crítico. Solo se transforma la caja, nunca la malla por cuadro.
   fitActors(dt) {
     const cam = this.cam, tan = Math.tan(cam.fov * Math.PI / 360);
-    const horizontal = tan * cam.aspect * .88, vertical = tan * .72;
+    const lastLift = this.choiceLift;
+    this.choiceLift += (this.choiceSpace - lastLift) * (1 - Math.exp(-dt * 10));
+    if (Math.abs(this.choiceSpace - this.choiceLift) < .0001) this.choiceLift = this.choiceSpace;
+    if (this.choiceLift !== lastLift) {
+      // Fracciones del visor en vez de píxeles para conservar el centro al girar.
+      if (this.choiceLift) cam.setViewOffset(cam.aspect, 1, 0, this.choiceLift, cam.aspect, 1);
+      else cam.clearViewOffset();
+    }
+    const available = this.choiceSpace > 0
+      ? .72 + (this.choiceVertical - .72) * Math.min(1, this.choiceLift / this.choiceSpace)
+      : .72 - this.choiceLift * 2;
+    const horizontal = tan * cam.aspect * .88, vertical = tan * available;
     cam.updateMatrixWorld();
     const p = this.framePoint, matrix = this.frameMatrix;
     let back = 0;
@@ -1035,7 +1064,7 @@ A.Scene = class {
       whoosh: () => { n(0, .7, .3, 1800); t(900, 0, .6, 'sine', .05, 120); },
       slam: () => { n(0, 1.2, .6, 120); t(60, 0, 1.2, 'sine', .45, 28); [523, 659, 784, 1047, 1319].forEach((f, k) => t(f, .35 + k * .07, .6, 'triangle', .07)); } }[k] || (() => { }))();
   }
-  dispose() { this.dead = true; window.removeEventListener('resize', this.onR); this.tvSize?.disconnect();
+  dispose() { this.dead = true; window.removeEventListener('resize', this.onR); this.tvSize?.disconnect(); this.choiceSize?.disconnect();
     this.pinceles?.forEach(t => t.dispose()); this.pinceles?.clear();
     try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 };

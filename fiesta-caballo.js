@@ -19,9 +19,9 @@ G.FZ_HORSE = (pc, k = 0) => {
   const hoof = std(0x3a2b24, { roughness: .4 }), dark = std(0x16110f, { roughness: .2 }), white = std(0xffffff, { roughness: .15 });
   const tack = std(pc, { roughness: .35 }), tackD = std(new TH.Color(pc).multiplyScalar(.6), { roughness: .4 }), gold = std(0xf2c14e, { metalness: .85, roughness: .25 }), lac = std(0x9e1b1b, { roughness: .2, metalness: .1 });
   const add = (par, geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const m = new TH.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; par.add(m); return m; };
-  const SPH = new TH.SphereGeometry(1, 22, 16), SPHs = new TH.SphereGeometry(1, 12, 8);
+  const SPH = new TH.SphereGeometry(1, 16, 12), SPHs = new TH.SphereGeometry(1, 10, 7);
   // elipsoide moldeado: fn(x, y, z) devuelve un factor para el ancho (afinar hacia un lado)
-  const sculpt = (fn) => { const geo = new TH.SphereGeometry(1, 32, 22), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = fn(x, y, z); p.setXYZ(i, x * f[0], y * f[1], z); } geo.computeVertexNormals(); return geo; };
+  const sculpt = (fn) => { const geo = new TH.SphereGeometry(1, 26, 18), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = fn(x, y, z); p.setXYZ(i, x * f[0], y * f[1], z); } geo.computeVertexNormals(); return geo; };
   const capsule = (r1, r2, L, mat, par) => { const o = new TH.Group(); par.add(o); add(o, new TH.CylinderGeometry(r1, r2, L, 18, 1, true), mat, 0, -L / 2, 0); add(o, SPH, mat, 0, 0, 0, r1, r1, r1); add(o, SPH, mat, 0, -L, 0, r2, r2, r2); return o; };
 
   // ---------- cuerpo ----------

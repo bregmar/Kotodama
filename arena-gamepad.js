@@ -2,8 +2,8 @@
 // cada poder se debe poner con algún botón del control»).
 // Cada poder tiene su propio botón y lo lleva dibujado encima (mismo dibujo que en los minijuegos, gamepad-ayuda.js):
 //   poderes 1-4 = A / B / X / Y (por posición: abajo, derecha, izquierda, arriba; ✕ ○ □ △ en PS5)
-//   poder 5 = R (R1, RB) · poder 6 = L (L1, LB) · poder 7 = ZR (R2, RT)
-//   Golpe Final = ZL (L2, LT) o + (Options, Menu)
+//   poder 5 = R (R1, RB) · poder 6 = L (L1, LB) · poder 7 = ZR (R2, RT) · poder 8 = ZL (L2, LT)
+//   Golpe Final = ZL (L2, LT) o + (Options, Menu), solo + con 8 poderes
 //   cambiar de criatura = cruceta (◀ ▶ ▲ ▼, una dirección por criatura)
 //   reto del Golpe Final = A / B / X para la 1.ª, 2.ª y 3.ª respuesta
 // Lo demás de la Arena (menús, «¿Rendirte?», resultados) sigue con el cuadro amarillo de gamepad.js.
@@ -24,8 +24,8 @@
   const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
 
   // botón físico (índice estándar) → qué poder toca
-  const MOVE_BTN = [0, 1, 2, 3, 5, 4, 7]; // A B X Y R L ZR
-  const FIN_BTN = [6, 9];                 // ZL o +
+  const MOVE_BTN = [0, 1, 2, 3, 5, 4, 7, 6]; // A B X Y R L ZR ZL
+  const finButton = sc => sc.moves.length === MOVE_BTN.length ? 9 : 6;
   const DIRS = ['L', 'R', 'U', 'D'], DIR_BTN = { L: 14, R: 15, U: 12, D: 13 };
 
   // ---------- dibujos de los gatillos (Switch / PS5 / Xbox), en la misma línea que el trío de gamepad-ayuda ----------
@@ -77,7 +77,7 @@
     if (sc && sc.kind === 'battle') {
       sc.moves.forEach((b, q) => { const j = MOVE_BTN[q]; if (j == null) return; const o = one(); keep.add(tag(b, 'm' + j + (o ? fam() : ''), glyph(j), (j <= 3 ? 'agp-mv' : 'agp-mv agp-sh') + (o ? ' agp-one' : ''))); });
       sc.sws.forEach((b, q) => { const d = DIRS[q]; if (d) keep.add(tag(b, 'w' + d, dglyph(d), 'agp-sw')); });
-      if (sc.fin) keep.add(tag(sc.fin, 'f' + fam(), glyph(6), 'agp-fin' + (one() ? ' agp-one' : '')));
+      if (sc.fin) keep.add(tag(sc.fin, 'f' + finButton(sc) + fam(), glyph(finButton(sc)), 'agp-fin' + (one() ? ' agp-one' : '')));
     } else if (sc && sc.kind === 'quiz') sc.opts.slice(0, 3).forEach((b, q) => keep.add(tag(b, 'q' + q + fam(), glyph(q), 'agp-q' + (one() ? ' agp-one' : ''))));
     untag(keep); };
 
@@ -107,7 +107,7 @@
       return true; }
     if (sc.wait) return true;
     MOVE_BTN.forEach((j, q) => { if (E[j] && sc.moves[q]) { const b = sc.moves[q]; if (b.disabled) { b.classList.add('agp-no'); setTimeout(() => b.classList.remove('agp-no'), 380); if (K.sfx && K.sfx.wrong) try { K.sfx.wrong(); } catch (e) { } } else tap(b); } });
-    if (sc.fin && FIN_BTN.some(j => E[j])) tap(sc.fin);
+    if (sc.fin && (E[finButton(sc)] || E[9])) tap(sc.fin);
     DIRS.forEach((d, q) => { if ((E[DIR_BTN[d]] || (sEdge && sd === d)) && sc.sws[q]) tap(sc.sws[q]); });
     return true;
   };

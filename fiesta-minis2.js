@@ -383,6 +383,14 @@ const llegada = async (st, P, order, cinta, L) => {
       if (u === 1 && !foto) {
         foto = true;
         placa.querySelector('b').textContent = ganan.length > 1 ? 'Empate' : '¡Meta!';
+        const icon = placa.querySelector('svg');
+        icon.remove();
+        for (const i of ganan) {
+          const photo = document.createElement('img');
+          photo.src = P[i].photo; photo.alt = '';
+          photo.style.cssText = 'width:1.65em;height:1.65em;object-fit:contain;border-radius:50%;border:2px solid #fff1c9;background:'+C.COLS[i];
+          placa.insertBefore(photo, placa.querySelector('b'));
+        }
         C.tone(740,0,.15,'sine',.055);
         C.tone(988,.09,.18,'sine',.05);
       }
@@ -390,7 +398,7 @@ const llegada = async (st, P, order, cinta, L) => {
     });
   } finally { if (relleno) relleno.intensity = luz; placa.remove(); }
 };
-MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, verás «Prepárate» y luego «¡Salta!». Pulsa entonces el botón central. Si chocas, te tambaleas un momento y la brincas con Saltar. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · Saltar salta las vallas',
+MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de Caballitos', e: '🐴', d: 'Llega primero a la meta. Alterna ◀ y ▶ al ritmo del galope. Al ver «¡Salta!», pulsa el botón central. Superar cada valla de un salto te da impulso. Si tropiezas, tu caballo vuelve a saltar solo.', how: () => 'Alterna ◀ ▶ · Salta al ver la señal verde',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
     const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [0, -50], birds: true, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
@@ -493,7 +501,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       const mane = mesh(new TH.BoxGeometry(.12, .5, .5), Mt(0x3a2618), 0, 1.5, -.55); g.add(mane); [-.3, .3].forEach(x => [-.5, .5].forEach(z => g.add(mesh(new TH.CylinderGeometry(.06, .06, .6, 6), Mt(0x6b4423), x, .45, z)))); const rk = mesh(new TH.TorusGeometry(1.2, .06, 6, 24, Math.PI * .5), Mt(0x6b4423)); rk.rotation.set(0, Math.PI / 2, Math.PI * 1.25); rk.position.y = 1.3; g.add(rk);
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
     // caballo 3D nuevo (fiesta-caballo.js): pelaje por carril y arreos del color del jugador; el viejo de cajas queda de respaldo
-    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = G.FZ_HORSE ? G.FZ_HORSE(col(i), i) : horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); const seat = h.userData.seatY ? h.userData.seatY - .2 : 1.1; mon.position.set(0, seat, .05); mon.userData.seat = seat; mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(5.5, 7.5)), acc: 0, ph: 0 }); }
+    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = G.FZ_HORSE ? G.FZ_HORSE(col(i), i) : horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); const seat = h.userData.seatY ? h.userData.seatY - .2 : 1.1; mon.position.set(0, seat, .05); mon.userData.seat = seat; mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(3.2, 4.1)), acc: 0, ph: 0, beat: -1, fences: [], praise: 0 }); }
     // La sombra de contacto se queda sobre la tierra durante el salto.
     if (PREM) {
       const mapa = C.canvasTex(64,64,ctx => {
@@ -531,8 +539,26 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], ArrowUp: [0, 2], ' ': [0, 2], a: [1, 0], d: [1, 1], w: [1, 2] }[e.key]; if (m && hs[m[0]] != null) input(hs[m[0]], m[1]); };
     addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); const off = () => { box.remove(); removeEventListener('keydown', kd); };
     let go = false, T0 = 0; const vmax = () => 5 + Math.min(6, T0 * .55); // arranca lento y va tomando vuelo
-    const press = (i, s) => { const p = P[i]; if (p.done != null || s === p.last || p.stun > 0) return; p.last = s; p.v = Math.min(vmax(), p.v + 1.15 * Math.max(.15, 1 - p.v / vmax())); if (Math.random() < .3) C.tone(rnd(300, 380), 0, .06, 'sine', .03); };
-    const jump = (i) => { const p = P[i]; if (p.done != null || p.y > 0 || p.vy > 0) return; p.vy = 6.2; p.stun = 0; p.v = Math.max(p.v, 4.2); C.sfx.jump(); };
+    // Un paso cada 150 ms como máximo. Coger un ritmo regular funciona
+    // mejor que machacar los botones. La CPU usa las mismas dos entradas.
+    const press = (i, s) => {
+      const p = P[i], gap = T0 - p.beat;
+      if (p.done != null || s === p.last || p.stun > 0 || gap < .149) return;
+      p.beat = T0; p.last = s;
+      const impulso = gap >= .18 && gap <= .5 ? 1.88 : 1.35;
+      p.v = Math.min(vmax(), p.v + impulso * Math.max(.15, 1 - p.v / vmax()));
+      if (btnJ[i]) {
+        const pad = btnJ[i].parentNode;
+        pad.firstElementChild.classList.toggle('fz-sigue', s === 1);
+        btnJ[i].nextElementSibling.classList.toggle('fz-sigue', s === 0);
+        C.tone(s ? 362 : 296, 0, .062, 'sine', .026);
+      }
+    };
+    const jump = i => {
+      const p = P[i];
+      if (p.done != null || p.stun > 0 || p.y > 0 || p.vy > 0) return;
+      p.vy = 6.2; p.v = Math.max(p.v, 4.2); C.sfx.jump();
+    };
     const input = (i, s) => { if (!go) return; if (s === 2) jump(i); else press(i, s); };
     const nextF = (p) => { for (const fz of fences) if (fz - .6 > p.z) return fz; return null; };
     // Cada jinete ve sobre la tierra el tramo en que puede despegar.
@@ -556,13 +582,51 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     const jumpHeight = (y, vy, dt) => Math.max(0, y + vy*dt - 8*dt*dt);
     let follow = null, spread = 0;
     const hints = F.tags(st, P.map(p => p.mon), 'sm');
+    // El puesto sigue visible aunque dos corredores se tapen. Cada
+    // farol indica una valla, con forma distinta para salto y tropiezo.
+    const ribbon = document.createElement('div');
+    ribbon.className = 'fz-hip';
+    ribbon.innerHTML = '<style>' +
+      '.fz-hip{position:absolute;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);display:flex;gap:clamp(3px,1vw,10px);pointer-events:none;z-index:6}' +
+      '.fz-hip>div{display:flex;align-items:center;gap:4px;background:linear-gradient(#382b50,#201a3b);box-shadow:0 3px 0 #281638b5,0 4px 9px #38234276;border:2px solid #fff1ca;padding:3px 8px 4px 4px;border-radius:34px 18px 18px 34px;white-space:nowrap;color:#fff6df;font:900 clamp(13px,1.7vmin,18px) system-ui;font-variant-numeric:tabular-nums}' +
+      '.fz-hip img{width:2.4em;height:2.4em;background:var(--team);border:2px solid #fff4dc;border-radius:50%;object-fit:contain}' +
+      '.fz-hip b{color:#ffdf7c;font-size:1.12em}.fz-hip small{display:inline-block;min-width:3em;text-align:right;font-weight:800}' +
+      '.fz-hip span{display:flex;gap:5px;justify-content:space-between;margin:3px 2px 0}' +
+      '.fz-hip i{display:block;border-radius:3px;width:21%;height:6px;background:#211933;border:1px solid #b9aac4}.fz-hip i.ok{background:#50efaf;border-color:#dcffeb}.fz-hip i.no{background:#fa6668;border-radius:50%;border-color:#ffcbad}' +
+      '#fzov .fz-pad3 button.fz-sigue{outline:5px solid #fffaac;outline-offset:2px;filter:brightness(1.14)}' +
+      '#fzov .fz-pad3 button.fz-jmp.fz-on{--bc:#00b378;outline:5px solid #95ffd1;outline-offset:2px}' +
+      '@media(max-width:550px),(max-height:490px){.fz-hip>div{padding:2px 5px 3px;border-radius:15px;gap:2px;font-size:12px}.fz-hip img{width:1.8em;height:1.8em}.fz-hip{top:calc(env(safe-area-inset-top) + 36px)}}' +
+      '@media(max-width:370px){.fz-hip small{min-width:2.4em}.fz-hip img{width:1.4em;height:1.4em}.fz-hip>div{padding:2px}}' +
+      '@media(max-width:640px){#fzov .fz-hip-multi>.fz-pad3{gap:3px;padding:4px}#fzov .fz-hip-multi>.fz-pad3 button{width:clamp(54px,17vw,82px);height:70px}#fzov .fz-hip-multi .fz-p3me{left:50%;top:-24%;width:32px!important;height:32px!important;transform:translateX(-50%)}}' +
+      '</style>';
+    if (hs.length > 1) box.classList.add('fz-hip-multi');
+    const rows = P.map((p,i) => {
+      const card = document.createElement('div');
+      card.style.setProperty('--team', C.COLS[i]);
+      card.innerHTML = '<img alt=""><div><b></b><small></small><span>' + '<i></i>'.repeat(fences.length) + '</span></div>';
+      const c = S0.pl[i].c;
+      p.photo = c.pj && C.pjCut ? C.pjCut(c.pj) : C.img(c);
+      card.firstElementChild.src = p.photo;
+      ribbon.appendChild(card);
+      return { rank:card.querySelector('b'), left:card.querySelector('small'), lamps:card.querySelectorAll('i') };
+    });
+    document.getElementById('fzov').appendChild(ribbon);
+    let updateAt = 0;
+    const positions = () => P.forEach((p,i) => {
+      const row = rows[i], meters = Math.max(0, Math.ceil(L-p.z));
+      const place = 1 + P.filter(q => p.done == null ? q.z > p.z :
+        q.done != null && Math.round(q.done*1000) < Math.round(p.done*1000)).length;
+      if (row.place !== place) row.rank.textContent = (row.place = place) + 'º';
+      if (row.meters !== meters) row.left.textContent = (row.meters = meters) ? meters + ' m' : 'Meta';
+    });
+    positions();
     await C.countdown(); go = true; let order = [];
     P.forEach(p => { p.stun = 0; p.skill = G.FZ_K(p.cpu, 'g', rnd(.75, .95)); p.jAt = null; p.anticipa = rnd(.18, .4); });
     const repetir = PREM && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     await F.runLoop(st, (t, dt) => { T0 = t; P.forEach((p, i) => { const nf = nextF(p), dist = nf == null ? 99 : nf - .6 - p.z;
-        if (p.cpu && p.done == null) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); }
-          if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * p.anticipa); if (dist < want) { p.jAt = nf; p.anticipa = rnd(.18,.4); if (Math.random() < p.skill || p.stun > 0) jump(i); } } }
+        if (p.cpu && p.done == null && p.stun <= 0) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); }
+          if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * p.anticipa); if (dist < want) { p.jAt = nf; p.anticipa = rnd(.18,.4); if (Math.random() < p.skill) jump(i); } } }
         if (!p.cpu) {
           // Distancia a la altura segura del salto, con la misma fricción y velocidad mínima.
           const near = range(p.v,.1), far = range(p.v,.62);
@@ -572,15 +636,21 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             p.zone.position.set(lx(i),.024,-nf+.6+(near+far)/2);
             p.zone.scale.y = far-near;
           }
-          const cue = p.done != null || p.y > 0 || p.vy > 0 || nf == null ? '' :
-            safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' : '';
+          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? '¡Impulso!' :
+            p.y > 0 || p.vy > 0 || nf == null ? '' :
+            safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
+            p.last < 0 ? '◀ ▶' : p.last ? '◀' : '▶';
           if (p.cue !== cue) {
             p.cue = cue;
-            if (btnJ[i]) btnJ[i].classList.toggle('fz-on', safe && !!cue);
-            hints.set(i, cue ? signal(cue, safe ? '#006044' : '#78400c') : '');
+            if (btnJ[i]) btnJ[i].classList.toggle('fz-on', cue === '¡Salta!');
+            hints.set(i, cue ? signal(cue, cue === '¡Salta!' || p.praise > t ? '#006044' : cue === 'Prepárate' ? '#78400c' : '#413063') : '');
           }
         }
-        if (p.stun > 0) { p.stun -= dt; if (p.cpu && p.stun <= .2) jump(i); }
+        // Tras tropezar, todos recuperan el paso sin una segunda pulsación.
+        if (p.stun > 0) {
+          p.stun = Math.max(0,p.stun-dt);
+          if (!p.stun) jump(i);
+        } else if (p.done == null) p.v = Math.max(p.v, 2.35);
         const z0 = p.z, v0 = p.v;
         p.z += v0 * -Math.expm1(-drag*dt)/drag;
         p.v *= Math.exp(-drag*dt);
@@ -590,11 +660,20 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
         // Resolver el cruce dentro del cuadro, antes de actualizar la altura.
         if (nf != null && z0 < nf-.6 && p.z >= nf-.6) {
           const cross = -Math.log1p(-drag*dist/v0)/drag;
+          const k = fences.indexOf(nf);
           if (jumpHeight(p.y,p.vy,cross) < .35) {
+            p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
             p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
             p.mon.userData.hitK = 1;
             st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
+          } else if (!p.fences[k]) {
+            p.fences[k] = 'ok'; rows[i].lamps[k].className = 'ok';
+            p.praise = t + .66; p.v = Math.min(vmax(), p.v + 1.45);
+            if (!p.cpu) {
+              C.tone(784,0,.1,'sine',.048); C.tone(988,.08,.14,'sine',.04);
+              st.burst(new TH.Vector3(lx(i),.82,-nf), ['#ffe48a','#83ffcd'], 9, {spd:2.1,life:360,size:.16});
+            }
           }
         }
         if (p.y > 0 || p.vy > 0) {
@@ -616,6 +695,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           if (p.v > 3.5 && p.y <= 0 && Math.random() < dt * p.v * .9) st.burst(new TH.Vector3(lx(i) + rnd(-.25, .25), .1, -p.z + .6), ['#e6c793', '#fff6e0'], 3, { spd: 1.2, size: .3, life: 450, g: -1 }); } // polvito de los cascos
         else p.h.rotation.x = p.y > 0 ? -.18 : Math.sin(p.ph) * .14 * Math.min(1, p.v / 6);
         if (p.done == null && p.z >= L) { p.done = t-dt-Math.log1p(-drag*(L-z0)/v0)/drag; order.push(i); order.sort((a,b) => P[a].done-P[b].done); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
+      if (t >= updateAt) { positions(); updateAt = t + .1; }
       // Muestras espaciadas por tiempo. Incluir siempre el fotograma de llegada.
       if (repetir && (order.length ? P[order[0]].done >= t-dt : P.some(p => p.z > L-8))) {
         const ultima = cinta[cinta.length-1];
@@ -634,7 +714,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       spread += (sp-spread)*(sp>spread ? 1-Math.exp(-12*dt) : ease);
       encuadre(-follow-2,9+n+spread*1.05,PA ? 4+spread*.45 : 6+spread*.6,2);
       if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
-    go = false; hints.rm(); off();
+    go = false; hints.rm(); off(); ribbon.remove();
     // Compartir puesto si el crono coincide a la milésima. En el límite
     // de tiempo se ordena a los que faltan por distancia, detrás de la meta.
     order.sc = order.map(i => P[i].done != null ? -Math.round(1000*P[i].done) : -60000-Math.round(1000*(L-P[i].z)));

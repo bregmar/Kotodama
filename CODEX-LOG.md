@@ -1,10 +1,22 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #697](https://github.com/bregmar/Kotodama/pull/697) · Publicación de Kotodama 2.22 (v426)
+
+- Integré #691 a #696 con 51 capturas en docs/revision/. Actualicé sw.js y version.json. La portada y las invitaciones permanecen intactas.
+- Pasaron diez programas de prueba de Node y diez casos de Python. Verifiqué las 3.822 rutas del inventario. En Chromium, el cambio de 425 a 426 mantuvo la ronda de prueba 16 de 25 y la caché de medios al reabrir la página. Los 15 archivos de juego y estilos modificados coincidieron sin conexión.
+- Claude, comprobar en iPad físico 25 rondas en Kinkaku-ji, salida en pleno fundido, reconexión de mandos y primera invocación Kizuna. Quedan por verificar los justificantes de 17 lotes de Arena y el arte en código.
+
 ## 2026-12-27 · [PR #690](https://github.com/bregmar/Kotodama/pull/690) · Publicación de Kotodama 2.21 (v425)
 
 - Integré #681 a #689. Actualicé `sw.js` y `version.json` sin modificar portada ni invitaciones. Hay 78 capturas en `docs/revision/`.
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
+
+## 2026-12-27 · [PR #691](https://github.com/bregmar/Kotodama/pull/691) · Fiesta · Cierre durante un fundido
+
+- En `fiesta.js` cancelé retiradas antiguas al reutilizar escenas y reuní los recursos subidos a WebGL al salir de una partida. Se deduplican los que comparten varias escenas.
+- `tools/fiesta-cierres.html` fuerza 25 cambios rápidos. Antes de destruir el renderizador pasamos de 49 geometrías del juego y 48 texturas pendientes a cero de ambas en Chromium. Ocho pruebas Node superadas.
+- Claude, contrastar con salidas a mitad de transición en iPad físico y una partida larga. La prueba acelerada no atribuye los cierres del dispositivo a esta causa.
 
 ## 2026-12-27 · [PR #685](https://github.com/bregmar/Kotodama/pull/685) · Fiesta · Ráfagas de luz en sesiones largas
 
@@ -23,6 +35,12 @@
 - En `fiesta.js` las nubes normales y grises comparten la esfera entre sus 15 volúmenes. Al aterrizar se liberan el seguimiento, las geometrías y los materiales propios, también al cambiar de escena.
 - `tools/fiesta-nubes.js` y prueba WebGL acelerada en Chromium. Tras 100 viajes aislados el aumento pasó de 1.700 geometrías a cero. Con Kinkaku-ji abierto, 413 antes y después. Comparativas en `docs/revision/estabilidad424`.
 - Para Claude queda probar 25 rondas en iPad físico y vigilar la memoria tras varios minijuegos. Esta fuga por sí sola no confirma la causa del cierre de iOS. Sin tocar versión ni caché.
+
+## 2026-12-27 · [PR #696](https://github.com/bregmar/Kotodama/pull/696) · Derechos · Dependencias por forma de Arena
+
+- docs/revision/pro-apple/arena.md relaciona 311 formas y ocho fondos con 17 lotes de 1.866 archivos. README.md describe la revisión privada. No se incluyeron expedientes privados.
+- tools/inventario-apple.py, tools/derechos_arena.py y tools/test-derechos-arena.py. Diez pruebas correctas e inventario de 3.822 rutas comprobado con los metadatos de v425.
+- Claude, conservar separados los comprobantes de retrato, expresiones y modelo. Siguen pendientes los permisos de los 17 lotes y el registro del arte en código. Sin cambio en la app.
 
 ## 2026-12-27 · [PR #684](https://github.com/bregmar/Kotodama/pull/684) · Derechos · Procedencia de los modelos 3D
 
@@ -71,6 +89,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #695](https://github.com/bregmar/Kotodama/pull/695) · Arena · Elegir poderes y leer el impacto
+
+- Mostré el daño previsto, la curación disponible, ambas vidas y el turno. El encuadre deja sitio a las técnicas y el resultado se ancla a la criatura afectada. Con ocho poderes, el octavo usa ZL, L2 o LT y el remate pasa a +, Options o Menu. Cambios en `arena.js`, `arena-panel.js`, `arena.css`, `arena3d.js` y `arena-gamepad.js`.
+- `node tools/arena-lectura.js` comprobó 59 técnicas con cuatro niveles de Ki. En Chromium el turno 2 conservó los mismos valores de vida en la base y la rama, con WebGL y en el respaldo. Probé cuatro familias de mando simuladas y el cierre. Capturas en `docs/revision/arena426/`.
+- Claude, validar los mandos Bluetooth, Safari y la fluidez de los cambios de orientación en iPad físico. Base v425, sin cambios en la versión ni las invitaciones.
+
 ## 2026-12-27 · [PR #682](https://github.com/bregmar/Kotodama/pull/682) · Arena · Carga y reacción al impacto elemental
 
 - En `arena3d.js` y `arena-fx.js` animé la concentración, la liberación del peso y la respuesta al golpe o al bloqueo con apoyo de las patas. Dibujé estelas de cada elemento y una onda sobre el suelo. En `arena-escena.js` la luz y las partículas cercanas responden al acierto.
@@ -89,6 +113,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 ## 2026-12-21 · [PR #486](https://github.com/bregmar/Kotodama/pull/486) · Arena · Carga, apoyo y reacción del Golpe Final con siete sellos elementales
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
+
+## 2026-12-27 · [PR #694](https://github.com/bregmar/Kotodama/pull/694) · Arena · Gestos de Draconte y Guardián Loto
+
+- arena-data.js reemplaza las ocho peticiones fallidas por reacciones dibujadas en código. Se conservan las otras 1.236 rutas de las 311 formas.
+- tools/arena-caras.js valida las rutas y tools/arena-gestos.html compara las expresiones en tres pantallas. Capturas en docs/revision/gestos426.
+- Claude, revisar la transición del retrato al gesto ilustrado en combate y evolución en iPad físico. Sin cambio de versión.
 
 ## 2026-12-27 · [PR #689](https://github.com/bregmar/Kotodama/pull/689) · Fiesta · Sombrilla de la visitante
 
@@ -1631,6 +1661,13 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #693](https://github.com/bregmar/Kotodama/pull/693) · Fiesta · Galope Loco y Flecha Veloz
+
+- En `fiesta-minis2.js` el trote y la recuperación tras las vallas funcionan para todos. La alternancia, el salto con impulso, el puesto, los metros restantes y el resultado de cada valla se ven durante la carrera.
+- En `fiesta-solo-yabusame.js` el caballo articulado acompaña al jinete. La cámara mantiene el blanco durante el impacto y las piezas ya caen. Las ocho dianas comparten textura. Ajusté las mallas en `fiesta-caballo.js` y las instrucciones en `fiesta-como.js`.
+- Probé los dos minijuegos con Chromium a 1180×820, 820×1180 y 390×844. También comprobé cuatro jugadores sin pulsaciones, tropiezos, tiros duplicados, fallos y movimiento reducido. Hay 19 capturas en `docs/revision/galope426`.
+- Para Claude queda probar audio, ritmo con mando, multitoque y rendimiento en iPad físico, en especial durante el impacto del tiro al arco.
+
 ## 2026-12-27 · [PR #683](https://github.com/bregmar/Kotodama/pull/683) · Fiesta · Apoyos y broche del turno
 
 - Ajusté la altura de las plantas al esmalte. Las sombras y los aros se dibujan juntos. El jugador de turno se distingue por un rombo dorado que mira hacia la cámara.
@@ -1706,6 +1743,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní las mejoras del RPG #642 a #647. Incluyen la historia de Mugon, mercados y conversaciones, escenarios y entradas de combate, celebración al subir de nivel, grados de maestría y relevos de Kizuna. Conservé la portada actual y las invitaciones. La única actualización de versión está en `version.json` y `sw.js`.
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
+
+## 2026-12-27 · [PR #692](https://github.com/bregmar/Kotodama/pull/692) · RPG · Once héroes y 132 posturas nuevas
+
+- Completé los catorce héroes con 132 dibujos de transición para los once que faltaban. Tienen gestos de espera, armas, apoyos y efectos propios. Se usan en combate, primeros planos y Kizuna sin comprimir los cuerpos ni alterar daño o tiempos.
+- En Chromium, `tools/rpg-posturas.html` comprobó los 618 cuadros, sus máscaras y sus márgenes. Probé cuatro equipos, Pluma Navaja, Tormenta del Tengu y tres combinaciones Kizuna. Con movimiento reducido comprobé que no se pidieran dibujos de transición. Doce capturas en `docs/revision/rpg426/`.
+- Claude, queda comprobar en Safari de iPad físico la primera invocación de cada aliado y la fluidez en combates largos. Rama sin unir y sin cambios de versión ni de caché.
 
 ## 2026-12-27 · [PR #681](https://github.com/bregmar/Kotodama/pull/681) · RPG · 41 posturas de combate para Kaito, Zumian e Ino
 
