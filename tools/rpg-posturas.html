@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RPG · Posturas de combate</title>
+<link rel="icon" href="data:,">
+<style>
+  body{background:#151931;color:#e7eff9;font:600 16px system-ui;margin:14px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px}
+  h1{font-size:21px;margin:0;color:#ffdf94}
+  output{font-size:14px}
+  section{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:8px 0}
+  article{text-align:center;background:linear-gradient(#26304f,#3f5671);min-width:0;padding:0 0 3px}
+  article:first-child{background:linear-gradient(#423357,#705779);color:#ffe6ab}
+  canvas{display:block;margin:auto;image-rendering:pixelated;width:216px;max-width:100%}
+  @media(max-width:1100px){canvas{width:144px}}
+  @media(max-width:780px){section{grid-template-columns:repeat(2,1fr)}header{display:block}}
+</style>
+<header><h1>Posturas de combate</h1><output></output></header>
+<script src="../rpg-pixel.js"></script>
+<script>
+  // Cargar con python3 -m http.server en la raíz del proyecto.
+  // Comprueba todos los cuadros. La lámina muestra una selección a escala entera.
+  const E = K.rpgPx, resultado = document.querySelector('output');
+  let total = 0, intermedios = 0;
+  const comprobar = (ok, nombre) => {
+    if (!ok) {
+      resultado.textContent = 'Revisar ' + nombre;
+      throw Error(nombre);
+    }
+  };
+  function validar(f, nombre) {
+    const { cv, white } = f;
+    comprobar(cv.width === 72 && cv.height === 72 && white.width === 72 && white.height === 72, nombre);
+    const alfa = c => c.getContext('2d').getImageData(0, 0, 72, 72).data;
+    const d = alfa(cv), m = alfa(white);
+    let area = 0;
+    for (let n = 0; n < 72 * 72; n++) {
+      const i = n * 4 + 3;
+      comprobar(d[i] === m[i], nombre + ' · máscara');
+      if (d[i]) {
+        area++;
+        comprobar(n % 72 > 0 && n % 72 < 71 && n >= 72 && n < 71 * 72, nombre + ' · margen');
+      }
+    }
+    comprobar(area > 0, nombre + ' · sprite vacío');
+    total++;
+  }
+  for (const [id, nombre, carga, golpe, retorno] of [
+    ['kaito', 'Kaito', 'wind', 'strike', 'follow'],
+    ['zumian', 'Zumian', 'sonkyo', 'oshi', 'shiko'],
+    ['ino', 'Ino', 'wind', 'strike', 'follow']
+  ]) {
+    const poses = E.sprite(id);
+    for (const [an, frames] of Object.entries(poses)) {
+      const clave = id + ' · ' + an;
+      comprobar(frames.length === (E.ANIMS[an] || 1), clave + ' · longitud de la serie');
+      frames.forEach((f, i) => validar(f, clave + ' · ' + i));
+      let t = 0;
+      for (const fin of E.hitosMarciales?.(id, an) || []) {
+        const f = E.cuadroMarcial(id, an, t);
+        comprobar(fin > t && f && f === E.cuadroMarcial(id, an, fin - 1), clave + ' · caché');
+        validar(f, clave + ' · ' + t + ' ms');
+        intermedios++;
+        t = fin;
+      }
+      comprobar(!E.cuadroMarcial?.(id, an, t), clave + ' · retorno a la serie');
+    }
+    const fila = document.body.appendChild(document.createElement('section'));
+    for (const [titulo, an, t] of [[nombre, 'idle'], ['Preparación', carga], ['Ataque', golpe, 0],
+      [id === 'zumian' ? 'Shiko' : 'Salida', retorno, 100], ['Victoria', 'win']]) {
+      const celda = fila.appendChild(document.createElement('article'));
+      const lienzo = celda.appendChild(document.createElement('canvas'));
+      lienzo.width = lienzo.height = 72;
+      const f = (t != null && E.cuadroMarcial?.(id, an, t)) || poses[an][0];
+      lienzo.getContext('2d').drawImage(f.cv, 0, 0);
+      celda.append(titulo);
+    }
+  }
+  comprobar(!E.cuadroMarcial || (total === 145 && intermedios === 41), 'recuento de posturas');
+  resultado.textContent = total + ' cuadros verificados · ' + intermedios + ' intermedios';
+</script>
+</html>

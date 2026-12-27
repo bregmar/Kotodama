@@ -396,6 +396,7 @@
       espada ? ['envaina', 'amaga', 'estoca', 'revés'] :
       cura ? ['idle', 'wind', 'cast', 'win'] : ['wind', carga ? 'run' : 'cast', 'strike', 'follow'];
     const pasos = poses.map(a => u.spr[a] || u.spr.cast || u.spr.idle);
+    const inicios = [0, .23, .55, .79], duracion = 1.52;
     let w, h, sc, plano, alto;
     const ajustar = () => {
       w = ctx.W; alto = ctx.H;
@@ -415,8 +416,9 @@
       const avance = t * t * (3 - 2 * t), salto = Math.sin(avance * Math.PI);
       const pan = Math.round(12 * k + 21 * avance);
       const top = Math.floor((ctx.H - h) * .5), recorte = Math.floor(h * (1 - abrir) * .5);
-      const fase = k < .23 ? 0 : k < .55 ? 1 : k < .79 ? 2 : 3;
-      const cuadros = pasos[fase], im = cuadros[Math.floor(k * 16) % cuadros.length].cv;
+      const fase = k < inicios[1] ? 0 : k < inicios[2] ? 1 : k < inicios[3] ? 2 : 3;
+      const gesto = E.cuadroMarcial?.(u.id, poses[fase], (k - inicios[fase]) * duracion * 1000);
+      const cuadros = pasos[fase], im = (gesto || cuadros[Math.floor(k * 16) % cuadros.length]).cv;
       const impulsoX = sumo || cura ? .018 : .15;
       const retroceso = Math.min(4 * sc, w * .028) * Math.sin(Math.PI * Math.min(1, k * 2));
       const x = Math.round(Math.max(w * .315, GX * sc) + w * impulsoX * avance - retroceso);
@@ -498,7 +500,7 @@
     });
     try {
       let solto = false;
-      await ctx.tween(1.52, t => {
+      await ctx.tween(duracion, t => {
         k = t;
         if (!solto && t >= .53) {
           solto = true;
