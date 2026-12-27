@@ -1866,6 +1866,11 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #748](https://github.com/bregmar/Kotodama/pull/748) · Fiesta · Cierres de cámara y acciones simultáneas en los seis minijuegos por equipos
+
+- Revisé los seis juegos por equipos. Corregí la adjudicación de parcelas, las ráfagas tardías, los relevos después de meta y los saltos suspendidos. El encuadre de cierre acompaña al equipo que ganó.
+- Ejecuté 18 partidas de CPU en V8 con Three, probé casos límite antes y después y pasaron las pruebas de turnos. Modelos y entradas simulados. Quedan el juego con mando y tacto, capturas y rendimiento en iPad e iPhone.
+
 ## 2026-12-27 · [PR #718](https://github.com/bregmar/Kotodama/pull/718) · Fiesta · Del último acierto al podio
 
 - Enlacé la vista de juego con el podio en nueve minijuegos. Aproveché la espera existente para girar a los ganadores y encuadrar los empates. Corregí los pies sobre la acera y los faroles, la retirada de las cañas y la superposición de fichas al cerrar el incienso.
