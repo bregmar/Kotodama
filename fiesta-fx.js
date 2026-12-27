@@ -162,6 +162,55 @@ const reflejos = {
   kasuga:    [0xfda166, 0x553859, 36],
   zojoji:    [0x83defb, 0x8cbbfe, 27]
 };
+// La segunda luz ya existe en todos los tableros. Situarla al otro lado
+// del sol separa el perfil de las copas del primer plano. En el santuario
+// nocturno viene de las linternas, en la nieve del rebote azul del cielo.
+// Cielo, rebote bajo, luz de borde, bruma, altura del rebote,
+// intensidad y alcance de la bruma desde el punto de interés.
+const contraluz = {
+  sensoji:   [0xb3d9ff, 0xb96156, 0x91d5ff, 0xf3dcce,  .53, .68, 178],
+  chureito:  [0xc0dcff, 0xa56887, 0xffc0da, 0xcabffd,  .46, .70, 184],
+  katsuoji:  [0xffcd9d, 0x854057, 0xff9451, 0xf9ae83,  .35, .82, 114],
+  kinkakuji: [0xcbffff, 0x326e66, 0xffd478, 0xaddbc6,  .42, .75, 107],
+  ginkakuji: [0xbde5ff, 0x466378, 0x8cffe6, 0x8bc1cb,  .58, .74,  89],
+  yasaka:    [0xf8bbde, 0x883957, 0xff8550, 0xff987e,  .38, .86, 123],
+  nara:      [0xc2f2ff, 0x7e7736, 0xffeb94, 0xf9d9ad,  .48, .72, 138],
+  shibuya:   [0xd4b7ff, 0x5f3187, 0x76eaff, 0xbd91d6,  .33, .94, 139],
+  kasuga:    [0x8c9bfb, 0x5e3548, 0xff9329, 0x443367,  .27, .76,  83],
+  zojoji:    [0xcce4ff, 0x7397ca, 0x87caff, 0xc7d9fc,  .51, .76, 113]
+};
+function separarPlanos(st, o, id, fill) {
+  const perfil = contraluz[id];
+  if (!perfil || !o.fog || !jardin || localStorage.kFzPlanos === '0') return false;
+  const TH = T(), s = st.s, [alto,bajo,filo,aire,altura,potencia,fondo] = perfil;
+  const [x,,z] = o.sunPos || [12,24,10];
+  const radio = Math.hypot(x,z) || 1;
+  // Una ligera separación lateral evita dos haces exactamente opuestos.
+  fill.position.set(-x-z*.32,radio*altura,-z+x*.32);
+  fill.color.lerp(new TH.Color(filo), .72);
+  fill.intensity = potencia;
+  s.traverse(l => {
+    if (!l.isHemisphereLight) return;
+    l.color.lerp(new TH.Color(alto), .38);
+    l.groundColor.lerp(new TH.Color(bajo), .44);
+  });
+  s.fog.color.lerp(new TH.Color(aire), .47);
+  const fin = o.fog[2];
+  // Sin filtros ni pasadas adicionales. A partir de una vista general se
+  // amplía el plano despejado para incluir al grupo entero. En el mapa
+  // la niebla pertenece a la consulta hasta que vuelve el turno.
+  const enfocar = () => {
+    if (st.s !== s || st.dofOff || G.FZ_CURM) return;
+    const d = st.cam.position.distanceTo(st.camAt);
+    const t = Math.max(0,Math.min(1,(d-12)/24));
+    const general = t*t*(3-2*t);
+    s.fog.near = d + 4.5 + general * 13;
+    s.fog.far = d + fondo + general * (Math.max(fin,fondo) - fondo);
+  };
+  enfocar();
+  st.upd.push(enfocar);
+  return true;
+}
 const matiz = (st, S, fill) => {
   const s = st.s, tono = reflejos[G.FZ_BOARDS?.[S.bi]?.id];
   if (!jardin || !tono) return;
@@ -189,8 +238,9 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   const sun = s.userData.sun; if (sun) { s.userData.sun = null; sun.color.set(o.sun); sun.intensity = o.sunI || 2.4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sp = o.sunPos || [12, 24, 10]; if (air) boardShadow(st, sun, sp); else st.upd.push(() => { sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]); sun.target.position.copy(st.camAt); }); }
   const fill = new TH.DirectionalLight(o.fill || 0x9fc8ff, o.fillI || .55); fill.position.set(-20, 14, -18); s.add(fill);
   if (o.fog) { s.fog.color.set(o.fog[0]); s.fog.near = o.fog[1]; s.fog.far = o.fog[2]; }
+  const planos = perfil && separarPlanos(st, o, G.FZ_BOARDS[S.bi].id, fill);
   matiz(st, S, fill);
-  if (day && o.fog) {
+  if (!planos && day && o.fog) {
     // Bruma detrás del foco. La vista general conserva la legibilidad de las casillas.
     const start = o.fog[1], end = o.fog[2];
     st.upd.push(() => {
