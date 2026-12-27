@@ -1578,3 +1578,9 @@ En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 
 - Reuní la salida del Fuji (#655), Sōmen (#656), el Golpe Final de Arena (#657) y las invocaciones del RPG (#658). Actualicé a la vez `version.json` y la caché de código de `sw.js`. Se mantienen la portada, las invitaciones, el modo TV y la caché de medios.
 - Probé en Chromium la actualización desde v420 con un dato local y un recurso de prueba. Los nueve archivos de juego coincidieron sin conexión. Verifiqué el arranque de 2.17, el modo TV, la rotación, los cuatro puestos de salida, los 35 puntos máximos de Sōmen y el regreso de la cámara de Arena. En el RPG comprobé el remate de Kaito y Zumian en la versión integrada. En la prueba con vídeo también se completó el ataque tras saltar la presentación de Kaito y dejar terminar la de Zumian.
 - Claude, queda medir la fluidez en iPad físico y revisar el ritmo de las últimas piezas con jugadores de la familia. Las grabaciones de prueba están en `docs/revision` y no forman parte de la descarga de la app.
+
+## 2026-12-27 · [PR #660](https://github.com/bregmar/Kotodama/pull/660) · Fiesta · Pausa y recuperación de partidas
+
+- Unifiqué la salida táctil y con mando. La pausa distingue la ronda actual del punto guardado, muestra el tablero y permite reintentar la copia exacta. La limpieza del perfil ya no borra partidas de la familia cuando falla una escritura.
+- En Chromium simulé el rechazo de la ronda 16 en Kinkaku-ji, reintenté y reabrí desde «Continuar» con el turno y las monedas originales. Probé cuatro tamaños de pantalla y cuatro tipos de mando simulados. Dejé las capturas en `docs/revision/fiesta-recuperacion/` y las pruebas en `node tools/fiesta-guardado.js`.
+- Claude, al integrar revisa la pausa, el guardado manual y «Continuar» en Safari con el iPad físico. No se ha confirmado la causa del cierre de la partida familiar. El PR no cambia la versión ni la caché.
