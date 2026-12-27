@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Prueba de expresiones</title>
+<style>
+  body{max-width:46rem;margin:auto;padding:2rem;background:#141931;color:#f7f5ff;font:18px/1.5 system-ui}
+  h1,output{color:#ffdc8c} pre{white-space:pre-wrap}
+</style>
+<h1>Expresiones de Fiesta</h1>
+<p>Pérdida, voz, cambio a victoria y reposo a 30, 60 y 120 actualizaciones por segundo.</p>
+<output id="estado">Cargando modelos</output><pre id="detalle"></pre>
+<script>window.K = {};</script>
+<script src="vendor/three.js"></script>
+<script src="caras.js"></script>
+<script src="fiesta-boards.js"></script>
+<script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script>
+<script src="fiesta-anim.js"></script>
+<script>
+'use strict';
+const estado = document.querySelector('#estado'), detalle = document.querySelector('#detalle');
+const comprobar = (bien, motivo) => { if (!bien) throw new Error(motivo); };
+async function probar() {
+  const cargar = K.CARA.fiesta, voz = K.VOZ, reloj = performance.now;
+  let cara, ahora = 1000, habla = null, casos = 0;
+  K.CARA.fiesta = async (...args) => (cara = await cargar(...args));
+  K.VOZ = { mouth: () => habla };
+  performance.now = () => ahora;
+  try {
+    const datos = await K.CARA.load('fiesta');
+    for (const id of Object.keys(datos.pj)) {
+      estado.textContent = 'Midiendo ' + id;
+      cara = null;
+      const ficha = await K.games._fzPjMon(id, 1.4);
+      let malla;
+      ficha.traverse(m => { if (m.geometry?.userData.caraM != null) malla = m; });
+      comprobar(cara && malla, id + ' sin expresiones');
+      const base = malla.geometry.userData.caraM, pesos = malla.morphTargetInfluences;
+      const labio = ['zumian','komaa','raijin','neko'].includes(id);
+      const medidas = [];
+      if (labio) {
+        const gesto = malla.geometry.morphAttributes.position[base+6];
+        comprobar(gesto.array.every(Number.isFinite) && gesto.array.some(x=>x!==0),id+' gesto vacío');
+      }
+      for (const hz of [30,60,120]) {
+        const avanzar = seg => {
+          for (let n = 0; n < Math.round(seg*hz); n++) {
+            ahora += 1000/hz;
+            cara.tick(1/hz);
+            comprobar(pesos.slice(base,base+8).every(x=>x>=0 && x<=1.001), id+' fuera de rango');
+            comprobar(pesos[base]+pesos[base+1]<=1.001, id+' doble cierre de párpado');
+          }
+        };
+        avanzar(.7);
+        cara.set('sad',1.6);
+        avanzar(.4);
+        const pena = pesos[base+6];
+        if (labio) comprobar(pena>.80,id+' conserva la sonrisa');
+        medidas.push(pena);
+        habla = .98;
+        avanzar(.16);
+        if (labio) {
+          comprobar(pesos[base+7]>.35,id+' no responde a la voz');
+          comprobar(pesos[base+6]<pena-.10,id+' no libera la mandíbula');
+        }
+        habla = null;
+        cara.set('win',1.2);
+        avanzar(.3);
+        if (datos.pj[id].mouth) comprobar(pesos[base+5]>.7 && pesos[base+6]<.12,id+' mezcla gestos opuestos');
+        avanzar(2);
+        comprobar(pesos.slice(base+1,base+8).every(x=>x<.02),id+' no vuelve al reposo');
+        casos++;
+      }
+      comprobar(Math.max(...medidas)-Math.min(...medidas)<.065,id+' depende de la frecuencia');
+      detalle.textContent += id+' · tres secuencias correctas\n';
+      ficha.userData.dispose?.();
+    }
+    estado.textContent = casos+' secuencias correctas';
+    estado.dataset.fin = 'ok';
+  } finally {
+    performance.now = reloj;
+    K.CARA.fiesta = cargar;
+    K.VOZ = voz;
+  }
+}
+probar().catch(e => { estado.dataset.fin='error'; estado.textContent=e.message; console.error(e); });
+</script>
+</html>

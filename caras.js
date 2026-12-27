@@ -113,6 +113,15 @@
       return balance;
     };
   };
+  // Coordenadas normalizadas de la boca. Cada perfil delimita hasta dónde
+  // se juntan los labios sin arrastrar los pómulos, la nariz ni la barbilla.
+  // Ancho, altura central, caída de las comisuras, límite superior y cierre.
+  const labios = {
+    'fz:zumian': [1.10, .33, .40, .56, .86],
+    'fz:komaa':  [1.12, .36, .38, .70, .81],
+    'fz:raijin': [1.08, .56, .68, 1.41, .79],
+    'fz:neko':   [1.22, .075, .65, .61, .72]
+  };
   C.morph = (root, d, opt) => { const TH = T(), out = []; root.updateMatrixWorld(true); const mk0 = opt && /^fz:/.test(opt.key || '') ? opt.key : null; let mI = 0; const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
     const ear = ears[mk0];
     const pupila = opt?.pupila;
@@ -138,9 +147,7 @@
       frente.normalize().y = cl(normal.y, -.22, .09);
       return frente;
     };
-    // Estos tres traen una sonrisa abierta pintada incluso en reposo.
-    // Recoger la mandíbula al fruncir el gesto deja leer mejor el disgusto.
-    const sonrisaAbierta = mk0 === 'fz:zumian' || mk0 === 'fz:komaa' || mk0 === 'fz:raijin';
+    const cierreBoca = labios[mk0];
     const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), ejeBoca(), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
     root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
@@ -214,8 +221,20 @@
           const F = labio * (1 - sm(1.15, 2.3, Math.hypot(a * .85, b))) * (f.up ? 1 - sm(f.up * .4, f.up, b) : 1), aa = cl(a * a, 0, 1.3);
           if (F > 0) {
             put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f);
-            const recoge = sonrisaAbierta ? Math.max(0, -w + .36*r) * .46 : 0;
-            put(6, i, -u * (sonrisaAbierta ? .15 : .03) * F, (-.26 * r * f.w0 * aa + .06 * r + recoge) * F, f); }
+            if (!cierreBoca) put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f);
+          }
+          if (cierreBoca) {
+            // La normal de una sonrisa abierta suele apuntar hacia arriba.
+            // Medir en vertical también dentro de la boca, para que la lengua
+            // siga al labio inferior sin sobresalir ni tocar la nariz.
+            const [ancho, centro, curva, techo, cerrar] = cierreBoca;
+            const altura = r * f.w1 * 1.2;
+            const x = Math.abs(a) / ancho, y = (V.y - f.c.y) / altura;
+            const arco = centro - curva * Math.min(1.18, x*x);
+            const peso = (1 - sm(.85, 1.48, x)) * sm(-1.64, -.70, y)
+              * (1 - sm(techo, techo + .50, y)) * (1 - sm(1.19, 1.67, Math.abs(z) / r));
+            put(6, i, -u * .13 * peso, (arco - y) * altura * cerrar * peso / f.U.y, f);
+          }
           const Fo = labio * (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
       if (mck) MEMO.set(mck, { D, any, ojo }); }
       if (any && ojo) {
@@ -674,6 +693,7 @@
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
       const perfil = voice && rasgos[voice];
+      const ajustarBoca = fiesta && labios[opt.key];
       // La misma personalidad que modula la risa determina el tiempo de reacción.
       const ritmo = risa ? cl(1 + (165 - risa[0]) / 680, .85, 1.12) : 1;
       const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -771,7 +791,10 @@
             if (!CL) {
               WT[4] = .82 * recibo.sorpresa;
               WT[1] = recibo.risa;
-              WT[2] = .90 * recibo.pena;
+              // Tras la sorpresa hay una breve contracción antes de
+              // volver a mirar la ficha. Conserva el ritmo de parpadeo.
+              WT[0] = .45 * recibo.pena * recibo.sorpresa;
+              WT[2] = .94 * recibo.pena;
             }
             if (d.mouth) {
               WT[5] = .95 * recibo.sonrisa;
@@ -787,6 +810,13 @@
             const t = now - inicioRisa;
             const pulso = sm(0,arranque,t) - sm(arranque,fin,t);
             const eco = (sm(fin,fin+120,t) - sm(fin+120,fin+345,t)) * fuerza * .55;
+            if (suave) {
+              // Primero reconoce el resultado. La sonrisa alcanza el máximo
+              // en la primera carcajada y se queda tras abrir los ojos.
+              const reconoce = 1 - sm(0, arranque, t);
+              if (!CL) WT[4] = .52 * reconoce;
+              WT[5] *= 1 - .74 * reconoce;
+            }
             if (!CL) WT[1] *= .12 + .88 * (pulso + eco);
             if (opening == null && d.mouth) WT[jaw] *= base + (fuerza - base) * (pulso + eco);
           }
@@ -799,7 +829,7 @@
             if (d.mouth) {
               // La comisura sube levemente en las sílabas acentuadas. No se
               // superponen una sonrisa plena y una apertura máxima.
-              if (neutral) WT[5] = Math.max(WT[5], .23 * opening);
+              if (neutral && !recibo?.pena) WT[5] = Math.max(WT[5], .23 * opening);
               WT[5] *= 1 - .32 * opening;
               WT[6] *= 1 - .23 * opening;
               WT[jaw] = opening;
@@ -865,10 +895,13 @@
           const lid = suave ? W[0] + bl * (1 - W[0]) : Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
           const balance = mover && MW ? mover(dt,(now-born)/1000) : 0;
+          // Ceder espacio al habla y soltar las comisuras antes de sonreír.
+          // Los pesos originales siguen intactos para la siguiente transición.
+          const pena = ajustarBoca ? sm(0, .86, W[6]) * (1 - .54 * W[jaw]) * (1 - W[5]) : W[6];
           if (MW) for (const it of MW) {
             const inf = it.mesh.morphTargetInfluences; if (!inf) continue;
             for (let i = 0; i < MT.length; i++) {
-              inf[it.idx + i] = i === 0 ? lid : i >= 1 && i <= 4 ? W[i] * room : W[i];
+              inf[it.idx + i] = i === 0 ? lid : i >= 1 && i <= 4 ? W[i] * room : i === 6 ? pena : W[i];
             }
             if (mover) inf[it.idx + MT.length + (ear ? 2 : 0)] = balance;
             if (ear) {
