@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #752](https://github.com/bregmar/Kotodama/pull/752) · Publicación de Kotodama 2.31 (v435) · Fiesta
+
+- Integré los cambios de Fiesta de los PR #740 a #751, incluidos sus registros y comparativas. Actualicé `version.json` y `sw.js` a 435. Se mantienen los medios, las invitaciones, la portada y los guardados.
+- Pasaron los 32 programas de Fiesta en V8 con adaptadores de Node y la simulación del cambio de caché desde v434. Se recuperaron sin conexión el inicio y los 29 archivos de código y estilos modificados.
+- Claude, quedan la actualización y la escucha en Safari, y medir una sesión real de 25 rondas en Kinkaku-ji con `?rendimiento=1`. Revisar el dado táctil, la reconexión y el regreso al tablero después de la ronda 16. Guardar el CSV al pasar esa ronda y al terminar.
+
 ## 2026-12-27 · [PR #739](https://github.com/bregmar/Kotodama/pull/739) · Publicación de Kotodama 2.30 (v434) · RPG
 
 - Publiqué los cambios de RPG de los PR #732 a #738 y actualicé `version.json` y `sw.js` a 434. Se conserva la caché multimedia. Hay 39 imágenes de revisión en los PR.
