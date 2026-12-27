@@ -1520,6 +1520,13 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #663](https://github.com/bregmar/Kotodama/pull/663) · Fiesta · Jardines y sombras del terreno jugable
+
+- `fiesta-cesped.js` excluye el fondo del cálculo si el tablero declara su suelo. La plantación lleva semilla propia, se sueltan tres matrices de 4 MiB tras usar y se libera la textura de cobertura al cerrar.
+- Seis comparaciones en Chromium a tamaños de iPad y iPhone, sin errores. De 0 a 299 flores de esta capa en Kinkaku-ji y de 30 a 432 en Nara. Verificada una liberación por escena.
+- Claude puede integrar este PR por separado. Pendiente comprobar fluidez en iPad físico durante una partida larga, sobre todo al recorrer Kinkaku-ji en vertical.
+- Capturas y mediciones en [docs/revision/pro-praderas](docs/revision/pro-praderas/). Sin cambios en versión, caché o reglas.
+
 ## 2026-12-26 · [PR #622](https://github.com/bregmar/Kotodama/pull/622) · Publicación de Kotodama 2.11 (v415)
 
 - Integré #618, #619, #620 y #621 sobre v414. El RPG permite elegir héroe y objetivo por tacto y cruceta. Hoshimura y Gion tienen nuevos paisajes de batalla. Fiesta compara recorridos, costes y saldo para el sello, y estrena una tarima de madera. Se conservan los premios de #606, las invitaciones y los cambios de #617. Actualicé la versión de la aplicación y la caché de código juntas.
