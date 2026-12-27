@@ -150,7 +150,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
       if (e < -KJ[3][0]) { p.tap = tt; p.early = true; p.ring.material.color.setHex(0xff6a5a); C.tone(300, 0, .12, 'triangle', .06, 200); return; } // muy pronto: este golpe se pierde
       p.tap = tt; p.g = judge(e); p.e = e; if (p.s === 'touch') { p.th = p.U.thC; resolve(p, i, p.g, e); } };
     P.forEach((p, i) => { camOf(p, 0); tg.set(i, tagOf(p)); });
-    const off = C.pads(S0.pl, 'tap', hit); await C.countdown(); gt = 0; wall = performance.now(); const D = 40, clock = F.clock(D);
+    const off = C.pads(S0.pl, 'tap', hit), pulso = G.FZ_COMPAS(S0.pl); await C.countdown(); gt = 0; wall = performance.now(); const D = 40, clock = F.clock(D);
     await F.runLoop(st, (t, dt) => { dt = Math.min(dt, .05); gt += dt; wall = performance.now();
       clock.set(gt);
       P.forEach((p, i) => { const U = p.U, el = gt - p.t0;
@@ -169,6 +169,12 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
           if (tau > .25) p.ring.visible = p.tgt.visible = false;
           if (tau > 1.25) { if (p.k >= NS) { p.s = 'done'; p.th *= .9; } else { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.6, .8) - p.k * .02; act(p.mon, 'push', 1); } } }
         else if (p.s === 'done') { p.th *= Math.pow(.2, dt); p.mon.position.x += (p.home.x - p.mon.position.x) * Math.min(1, dt * 3); }
+        if (p.s === 'hold' || p.s === 'swing' || p.s === 'touch') {
+          const distancia = Math.abs(p.tI - gt);
+          if (p.tap != null) pulso(i, p.early ? 'Antes' : 'Golpe', p.early ? 'aviso' : 'acierto', 1);
+          else if (distancia <= KJ[2][0]) pulso(i, '¡Golpea!', 'toca', 1 - distancia);
+          else pulso(i, gt > p.tI ? 'Tarde' : 'Espera', 'espera', 1 - distancia);
+        } else pulso(i, p.s === 'done' ? 'Fin' : 'Espera', 'espera', 0);
         // tronco, cuerda y mano del personaje
         const hw = p.mon.position.clone().add(new TH.Vector3(Math.sin(p.mon.rotation.y) * .45, .78, Math.cos(p.mon.rotation.y) * .45)).sub(p.tw.position); U.hand.copy(hw); U.setSw(p.th);
         // Mismo reloj para la punta del tronco, la mira y el juicio. Tras el contacto
@@ -334,7 +340,12 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     const g2 = F.grid2(st, n); const P = [], kit = tzKit(); for (let i = 0; i < n; i++) { const [x, z0] = F.slot(st, i, n, W, 4.6); const z = g2 ? z0 : 0; const b = basin(i, kit); b.position.set(x, 0, z - .6); sc.add(b);
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x - .6, 0, z + 1.2); sc.add(mon);
       P.push({ b, mon, step: 0, lvl: 0, pour: false, spd: 0, pts: 0, done: false, cpu: G.FZ_CPU(S0.pl[i]), aim: 0 }); }
-    const cam = F.camFor(st, n, W, 5.5); st.look(new TH.Vector3(0, 1, g2 ? .4 : 0), g2 ? 8.5 : cam.d, g2 ? 5.5 : 3.4); st.camP.copy(st.camT);
+    const cam = F.camFor(st, n, W, 5.5);
+    // En teléfono la primera fila quedaba fuera del plano por los dos
+    // lados. Mantener la inclinación y abrir solo en pantallas estrechas.
+    const margen = g2 ? Math.max(1, .59 / (st.cam.aspect || 1)) : 1;
+    st.look(new TH.Vector3(0, 1, g2 ? .4 : 0), g2 ? 8.5 * margen : cam.d, g2 ? 5.5 * margen : 3.4);
+    st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     // El ritmo de cada paso es idéntico para todas las plazas.
     let active = false;
@@ -349,6 +360,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
       p.aim = (s[2] + s[3]) / 2 + gauss() * G.FZ_K(p.cpu, 'b', .09);
     };
     const score = (i) => { const p = P[i], s = STEPS[p.step]; let g = 0, msg; if (p.lvl > 1) { msg = '¡Derrame! +0'; C.sfx.lose(); } else if (p.lvl >= s[2] && p.lvl <= s[3]) { g = 3; msg = '¡Perfecto! +3'; C.sfx.coin(2); X().act && X().act(p.mon, 'cheer', 1.2); } else { const d = p.lvl < s[2] ? s[2] - p.lvl : p.lvl - s[3]; g = d < .1 ? 2 : d < .22 ? 1 : 0; msg = (p.lvl < s[2] ? 'Faltó +' : 'Sobró +') + g; if (g) C.sfx.coin(1); }
+      pulso(i, '+' + g, g ? 'acierto' : 'aviso', g / 3);
       p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, `${msg} · ${p.pts}`); st.burst(p.mon.position.clone().setY(1.3), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++;
       p.done = p.step === STEPS.length;
       p.wait = .8;
@@ -366,7 +378,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
       }
     };
     P.forEach((p, i) => setStep(i));
-    const off = C.pads(S0.pl, 'tap', tap);
+    const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
     await C.countdown(); active = true;
     const D = 34, ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { const u = p.b.userData; u.tick(t, dt, p.pour);
@@ -379,12 +391,15 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
           u.lad.rotation.z *= Math.pow(.9, dt * 60);
           return;
         }
+        if (!p.done && !p.pour) pulso(i, 'Vierte', 'toca', 0);
         if (p.pour) {
           p.lvl += p.spd * dt;
           u.fill.scale.y = Math.min(2, p.lvl * 2);
           u.fill.position.y = .2 + u.fill.scale.y / 2;
           u.lad.rotation.z = Math.min(1.1, u.lad.rotation.z + dt * 4);
           const target = STEPS[p.step], inside = p.lvl >= target[2] && p.lvl <= target[3];
+          pulso(i, inside ? '¡Para!' : p.lvl > target[3] ? '¡Corta!' : 'Espera',
+            inside ? 'toca' : p.lvl > target[3] ? 'aviso' : 'espera', p.lvl / target[2]);
           if (inside !== p.inZone) {
             p.inZone = inside;
             tg.set(i, inside ? '<b style="background:#11604e;color:white;padding:2px 8px;border-radius:12px">¡Para!</b>' : 'Te pasaste');
@@ -515,6 +530,14 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
     const ring = mesh(new TH.PlaneGeometry(256 / 117, 256 / 117),
       new TH.MeshBasicMaterial({ map: seal, transparent: true, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = Y0 + .012; ring.renderOrder = -1; cloud.add(ring);
+    // Flecha en el borde del humo. La tangente depende del giro y del
+    // desplazamiento radial reales. Señala hacia dónde correr para seguirlo.
+    const punta = new TH.BufferGeometry().setFromPoints([
+      new TH.Vector3(.36,0,0), new TH.Vector3(-.26,.27,0), new TH.Vector3(-.12,0,0),
+      new TH.Vector3(.36,0,0), new TH.Vector3(-.12,0,0), new TH.Vector3(-.26,-.27,0)
+    ]);
+    const rumbo = mesh(punta, new TH.MeshBasicMaterial({ color:0xfff4b4, side:2 }));
+    rumbo.rotation.x = -Math.PI / 2; cloud.add(rumbo);
     const stx = starTex(), P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(Math.cos(a) * 5, Y0, Math.sin(a) * 5); sc.add(mon);
       const rg = mesh(new TH.RingGeometry(.5, .66, 24), new TH.MeshBasicMaterial({ color: col(i), transparent: true })); rg.rotation.x = -Math.PI / 2; rg.position.set(mon.position.x, Y0 + .02, mon.position.z); sc.add(rg); // sombra de color en el piso (se queda abajo al saltar)
       const stars = new TH.Group(); for (let k = 0; k < 3; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: stx, transparent: true, depthWrite: false })); s.scale.setScalar(.32); stars.add(s); } stars.visible = false; sc.add(stars);
@@ -536,7 +559,12 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
     let ca = rnd(0, 6.28), cr = 3.5, cv = 1, turn = 0; const cpos = new TH.Vector3(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos);
     await C.countdown(); go = true; const D = 30, ck = F.clock(D); let chimeT = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); bu.userData.tick(t); const rad = 2.1 - t / D * .9; turn -= dt; if (turn <= 0) { turn = rnd(1.5, 3.2); cv = (Math.random() < .5 ? -1 : 1) * rnd(.35, .6) * (1 + t / D * .5); }
+      const x0 = cpos.x, z0 = cpos.z;
       ca += cv * dt / Math.max(1.5, cr) * 2.2; cr += (Math.sin(t * .7) * 1.6 + 3.8 - cr) * dt * .5; cpos.set(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos); ring.scale.setScalar(rad); ring.rotation.z = t * .32;
+      const ang = Math.atan2(cpos.z - z0, cpos.x - x0);
+      const giro = -ang - rumbo.rotation.z;
+      rumbo.rotation.z += Math.atan2(Math.sin(giro), Math.cos(giro)) * (1 - Math.exp(-dt * 17));
+      rumbo.position.set(Math.cos(rumbo.rotation.z) * (rad + .32), Y0 + .04, -Math.sin(rumbo.rotation.z) * (rad + .32));
       puffs.forEach(s => { const u = s.userData; u.a += dt * u.sp; u.y += dt * .5; if (u.y > 2.8) u.y = .4; s.position.set(Math.cos(u.a) * u.r * rad * .8, u.y, Math.sin(u.a) * u.r * rad * .8); s.scale.setScalar(rad * (1 + u.y * .25)); s.material.opacity = .25 * Math.sin((u.y - .4) / 2.4 * Math.PI); });
       const inC = (p) => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad;
       P.forEach((p, i) => { p.cd = Math.max(0, p.cd - dt); pads.cd(i, 1 - p.cd / .9); if (p.stun > 0) p.stun -= dt;

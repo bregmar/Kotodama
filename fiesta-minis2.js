@@ -134,7 +134,8 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     // Una ola breve avisa del amago. Antes el bucle anulaba el movimiento en el siguiente cuadro.
     const catches = P.map(() => { const fish = koi(); fish.visible = false; sc.add(fish); return fish; });
     const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null) return; if (state === 'wait') { p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') { p.hit = performance.now() - bite; p.times.push(p.hit); p.mon.userData.hitK = .6; tg.set(i, signal(Math.round(p.hit) + ' ms')); tg.place(); } };
-    const off = C.pads(S0.pl, 'tap', tap);
+    const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
+    let ronda = 0;
     const swimF = (t, dt) => {
       if (vivo) {
         const u = pond.material.uniforms;
@@ -151,6 +152,10 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         else s.f.userData.tail.rotation.y = Math.sin(t * 8) * .4;
       });
       P.forEach((p, i) => {
+        if (p.tangled) pulso(i, 'Enredo', 'aviso', 1);
+        else if (p.hit != null) pulso(i, Math.round(p.hit) + ' ms', 'acierto', 1);
+        else if (state === 'bite') pulso(i, '¡Pesca!', 'toca', 1 - (performance.now() - bite) / 1300);
+        else pulso(i, state === 'show' ? 'Terminó' : 'Espera', 'espera', .12 + ripple);
         p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - ripple - (state === 'bite' && p.hit == null ? .2 : 0);
         const a = p.line.geometry.attributes.position;
         a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true;
@@ -158,10 +163,10 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     };
     F.runLoop(st, (t, dt) => { ripple = state === 'wait' ? Math.max(0, ripple - dt * .34) : 0; swimF(t, dt); return !S0.st || state === 'end'; });
     await C.countdown();
-    for (let r = 0; r < 5; r++) { P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, p.pts + ' koi'); }); tg.place(); state = 'ready'; await C.banner(`Ronda ${r + 1} de 5`, 700); state = 'wait';
-      const wait = rnd(1.6, 4.2); const fakes = ri(3); for (let k = 0; k < fakes; k++) setTimeout(() => { if (state !== 'wait') return; ripple = .08; C.tone(260, 0, .08, 'sine', .08); P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .07)) tap(i); }); }, rnd(400, wait * 900));
+    for (let r = 0; r < 5; r++) { ronda = r; P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, p.pts + ' koi'); }); tg.place(); state = 'ready'; await C.banner(`Ronda ${r + 1} de 5`, 700); state = 'wait';
+      const wait = rnd(1.6, 4.2); const fakes = ri(3); for (let k = 0; k < fakes; k++) setTimeout(() => { if (r !== ronda || state !== 'wait') return; ripple = .08; C.tone(260, 0, .08, 'sine', .08); P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .07)) tap(i); }); }, rnd(400, wait * 900));
       await sleep(wait * 1000); state = 'bite'; bite = performance.now(); C.sfx.go(); C.banner('<b class="big">¡PICA!</b>', 700, 'cd');
-      P.forEach((p, i) => { if (p.cpu && !p.tangled) setTimeout(() => tap(i), G.FZ_T(p.cpu, rnd(260, 620))); });
+      P.forEach((p, i) => { if (p.cpu && !p.tangled) setTimeout(() => { if (r === ronda && state === 'bite') tap(i); }, G.FZ_T(p.cpu, rnd(260, 620))); });
       await sleep(1300); state = 'show';
       // Dos pulsaciones en el mismo milisegundo ganan el punto, sin ventaja para el primer asiento.
       const best = Math.min(...P.map(p => p.hit == null ? Infinity : Math.round(p.hit)));
@@ -261,7 +266,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
       st.look(new TH.Vector3(0, 0, -.6), D * Math.cos(el) / pz, D * Math.sin(el) / ph); st.camP.copy(st.camT); }
     const tg = F.tags(st, P.map(p => p.mon), 'sm fz-tfoot'), jg = F.tags(st, P.map(p => p.ring), 'fz-tkj'); let now = 0;
     const judge = (i, k, delta = 0) => { const p = P[i], [cls, txt] = TK_J[k]; p.cnt[k]++; const hint = !k ? '' : delta === 0 ? 'Sin tocar' : delta < 0 ? 'Antes' : 'Tarde';
-      tg.set(i, `<b>${p.sc}</b>${p.combo >= 4 ? ' · ×' + p.combo : ''}`);
+      tg.set(i, `<b>${p.sc}</b>${p.combo >= 4 ? ' · Racha ' + p.combo : ''}`);
       jg.set(i, `<span class="${cls}">${txt}${hint ? '<small style="display:block;text-align:center;font-size:.78em;margin-top:5px">'+hint+'</small>' : ''}</span>`);
       const box = document.querySelectorAll(".fz-tag.fz-tkj")[i]; if (box) { box.classList.remove('go'); void box.offsetWidth; box.classList.add('go'); } jg.place(); };
     const tap = (i) => { const p = P[i]; C.tone(90, 0, .18, 'sine', .25, 55); p.mon.userData.hitK = .6; p.ring.scale.setScalar(1.3);
@@ -274,9 +279,20 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
       if (k < 3) st.burst(new TH.Vector3(p.x, .6, 0), k === 0 ? ['#ffd45a', '#fff', X().COLS[i]] : [X().COLS[i], '#fff'], [22, 14, 8][k], { spd: 3, size: .4 }); };
     P.forEach((p, i) => tg.set(i, '0')); tg.place();
     await C.countdown();
-    const off = C.pads(S0.pl, 'tap', tap), ck = F.clock(21);
+    const off = C.pads(S0.pl, 'tap', tap), ck = F.clock(21), pulso = G.FZ_COMPAS(S0.pl);
     let lastBeat = -1; await F.runLoop(st, (t, dt) => { now = t; ck.set(t); const b = Math.floor(t / beat); if (b !== lastBeat) { lastBeat = b; if (b % 2 === 0) X().tone(55, 0, .12, 'sine', .12); }
       P.forEach((p, i) => { p.ring.scale.multiplyScalar(Math.pow(.02, dt)); if (p.ring.scale.x < 1) p.ring.scale.setScalar(1);
+        // Indicar la nota puntuable más cercana, incluso en parejas rápidas.
+        if (!p.cpu) {
+          let delta = Infinity;
+          for (const q of p.notes) {
+            if (q.done || t - q.tn >= TK_J[2][2]) continue;
+            if (Math.abs(q.tn - t) < Math.abs(delta)) delta = q.tn - t;
+            if (q.tn > t) break;
+          }
+          const tocar = Math.abs(delta) < TK_J[2][2];
+          pulso(i, tocar ? '¡Toca!' : delta === Infinity ? 'Fin' : 'Ritmo', tocar ? 'toca' : 'espera', 1 - Math.abs(delta) / beat);
+        }
         p.notes.forEach(q => { if (q.done) return; const dz = (q.tn - t) * SPD; if (dz > L) return;
           if (t - q.tn > TK_J[3][2]) { q.done = true; free(q); p.combo = 0; judge(i, 3); return; } // se pasó: «Malo»
           if (!q.d) { q.d = p.pool.find(d => !d.visible && !d.userData.busy) || null; if (!q.d) return; q.d.visible = true; }
@@ -760,8 +776,23 @@ const lanKit = (st) => { const TH = T(), C = X();
   const cloud = () => { if (!cloudGeo) { const B = G.FZ_FX2.B(); [[0, .05, 0, .62], [.42, -.02, .1, .48], [-.44, -.03, -.05, .5], [.15, .28, -.08, .45], [-.2, .22, .12, .42], [.6, -.1, -.2, .34], [-.62, -.1, .18, .34], [0, -.12, .3, .42]].forEach(([x, y, z, r], k) => B.add('ico1', x, y, z, r * 2, r * 1.6, r * 2, k < 3 ? 0x6d7690 : 0x8a93ac, k)); B.add('ico1', 0, -.22, 0, 2, .5, 1.3, 0x4a5168); cloudGeo = B.geometry({ ao: true, ao0: .6 }); }
     const g = new TH.Group(); g.add(new TH.Mesh(cloudGeo, cloudMat)); const ds = []; for (let k = 0; k < 9; k++) { const d = new TH.Mesh(dropGeo, dropMat); d.position.set((Math.random() - .5) * 1.2, -.3 - Math.random() * 1.4, (Math.random() - .5) * .8); g.add(d); ds.push(d); }
     g.userData.tick = (dt) => { g.rotation.y -= dt * 2; ds.forEach(d => { d.position.y -= dt * 6; if (d.position.y < -1.9) d.position.y = -.3; }); }; return g; };
-  const shTex = C.canvasTex(128, 128, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.6, 'rgba(0,0,0,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), shGeo = new TH.PlaneGeometry(1.3, 1.3), shMat = new TH.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false });
-  return { make: (kind) => kind === 'cloud' ? cloud() : lantern(kind === 'gold'), shadow: () => new TH.Mesh(shGeo, shMat) }; };
+  // La propia sombra indica el premio o la lluvia, sin otra pasada.
+  const shGeo = new TH.PlaneGeometry(1.45, 1.45), tintas = {};
+  for (const kind of ['gold', 'red', 'cloud']) {
+    const map = C.canvasTex(128, 128, c => {
+      const oro = kind === 'gold', nube = kind === 'cloud';
+      const g = c.createRadialGradient(64,64,30,64,64,64);
+      g.addColorStop(0,'#201336c0'); g.addColorStop(1,'#20133600');
+      c.fillStyle = g; c.fillRect(0,0,128,128);
+      c.beginPath(); c.arc(64,64,45,0,Math.PI*2);
+      c.strokeStyle = oro ? '#ffd344' : nube ? '#a1e3ff' : '#ff9284';
+      c.lineWidth = 6; c.stroke();
+      c.fillStyle = '#fffbea'; c.font = '900 52px system-ui'; c.textAlign = 'center';
+      c.fillText(oro ? '+3' : nube ? '!' : '+1',64,82);
+    });
+    tintas[kind] = new TH.MeshBasicMaterial({map, transparent:true, depthWrite:false});
+  }
+  return { make: (kind) => kind === 'cloud' ? cloud() : lantern(kind === 'gold'), shadow: kind => new TH.Mesh(shGeo, tintas[kind]) }; };
 MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!', how: () => '🕹️ Muévete',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#1c2a5a', '#4a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, R = 7;
@@ -774,7 +805,7 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
     st.look(new TH.Vector3(0, 0, .5), 11, 12); st.camP.copy(st.camT);
     const drops = []; const spawn = () => { const k = Math.random(), kind = k < .14 ? 'cloud' : k < .3 ? 'gold' : 'red'; const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * (R - .6); let o;
       if (LK) o = LK.make(kind); else if (kind === 'cloud') { o = new TH.Group(); for (let j = 0; j < 3; j++) o.add(mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x55607a), (j - 1) * .5, 0, 0)); } else { o = G.FZ_PARTS.daruma ? new TH.Group() : new TH.Group(); const ch = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(kind === 'gold' ? 0xffd45a : 0xd7261e, { emissive: kind === 'gold' ? 0x8a6a00 : 0x6a0a00, emissiveIntensity: .6 })); ch.scale.y = 1.25; o.add(ch); }
-      o.position.set(Math.cos(a) * r, 12, Math.sin(a) * r); sc.add(o); const sh = LK ? LK.shadow() : mesh(new TH.CircleGeometry(.5, 16), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 })); sh.rotation.x = -Math.PI / 2; sh.position.set(o.position.x, .32, o.position.z); sc.add(sh); drops.push({ o, sh, kind, vy: -rnd(3.5, 5) }); };
+      o.position.set(Math.cos(a) * r, 12, Math.sin(a) * r); sc.add(o); const sh = LK ? LK.shadow(kind) : mesh(new TH.CircleGeometry(.5, 16), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 })); sh.rotation.x = -Math.PI / 2; sh.position.set(o.position.x, .32, o.position.z); sc.add(sh); drops.push({ o, sh, kind, vy: -rnd(3.5, 5) }); };
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].in = [x, y]; }); await C.countdown(); const D = 30, ck = F.clock(D); let acc = 0;
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     // Tiempo de decisión propio de la dificultad. La velocidad física es la misma para todos.
@@ -799,7 +830,7 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
         const sp = p.wet > 0 ? 2.5 : 7; p.wet -= dt; p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * 8); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * 8); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = Math.min(.3, Math.hypot(p.v.x, p.v.z) * .04); });
       C.sep(P.map(p => ({ o: p.mon, v: p.v })), { R: R - .4 }); // no se atraviesan: se empujan suavecito
-      for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(Math.max(.3, 1.4 - d.o.position.y / 12));
+      for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(Math.max(.68, 1.42 - d.o.position.y / 16));
         if (d.o.position.y < 1.6) { const who = nearest(P, d.o.position); if (who >= 0 || d.o.position.y < .3) { if (who >= 0) { const p = P[who];
           p.until = t + .65; p.bonus = d.kind === 'cloud' ? 'Lento' : d.kind === 'gold' ? '+3' : '+1';
           if (d.kind === 'cloud') { p.wet = 2; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { p.sc += d.kind === 'gold' ? 3 : 1; C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); sc.remove(d.o); sc.remove(d.sh); drops.splice(k, 1); } } }
@@ -895,17 +926,20 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
       if (PREM && G.FZ_FX2) memYoke(sc, x, 2);
       mon.userData.tagY = PREM ? 3.62 : 3.3; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
     G.FZ_FIT(st, new TH.Vector3(0, 3.3, -1), 9 + n * .5, 2.6, (n - 1) / 2 * W + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
-    let bob = 0; const tanUpd = (t, dt) => { bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35; };
+    let bob = 0, mirada = 0; const tanUpd = (t, dt) => { troot.rotation.y += (mirada - troot.rotation.y) * (1 - Math.exp(-dt * 17)); bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35; };
     st.upd && st.upd.push && st.upd.push(tanUpd);
     const light = (s, on) => { const u = big[s].userData; u.mat.emissiveIntensity = on ? 1.1 : .08; u.lt.intensity = on ? 3.5 : 0; u.glow.material.opacity = on ? .95 : 0; big[s].scale.setScalar(on ? 1.12 : 1); };
-    const flash = async (s, ms) => { light(s, true); bob = 1; troot.rotation.y = [0, -.5, 0, .5][s]; C.tone(LAN[s].f, 0, ms / 1000, 'triangle', .1); await sleep(ms); light(s, false); await sleep(Math.max(70, ms * .25)); };
+    const flash = async (s, ms) => { light(s, true); bob = 1; mirada = [0, -.5, 0, .5][s]; C.tone(LAN[s].f, 0, ms / 1000, 'triangle', .1); await sleep(ms); light(s, false); await sleep(Math.max(70, ms * .25)); };
     const seq = []; let phase = 'show';
     const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.3; m.scale.setScalar(1.4); if (m.userData.glow) m.userData.glow.material.opacity = .9; setTimeout(() => { m.material.emissiveIntensity = PREM ? .08 : .1; if (PREM) m.scale.setScalar(1); else m.scale.set(1, 1.25, 1); if (m.userData.glow) m.userData.glow.material.opacity = 0; }, 200); C.tone(LAN[s].f, 0, .12, 'triangle', .06);
-      if (seq[p.pos] === s) { p.pos++; if (p.pos === seq.length) { p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
+      if (seq[p.pos] === s) { p.pos++;
+        if (p.pos < seq.length) tg.set(i, signal(p.pos + ' de ' + seq.length));
+        if (p.pos === seq.length) { p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
     const off = pads4(S0.pl, press); await C.countdown();
     for (let round = 1; round <= 14; round++) { seq.push(ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`Mira bien · ${seq.length} faroles`, 900);
-      const sp = Math.max(230, 500 - round * 25); for (const s of seq) await flash(s, sp); troot.rotation.y = 0;
+      const sp = Math.max(230, 500 - round * 25); for (const s of seq) await flash(s, sp); mirada = 0;
       await C.banner('¡Tu turno!', 500); phase = 'input';
+      P.forEach((p, i) => { if (p.alive) tg.set(i, '0 de ' + seq.length); });
       // Una orden por vez, ligada a la ronda. Un fallo no deja más pulsaciones programadas.
       P.forEach(p => {
         if (!p.cpu || !p.alive) return;
