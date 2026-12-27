@@ -3409,7 +3409,9 @@ const miHead = (M) => { try { const k = Object.keys(MINI).find(q => MINI[q] === 
 const miniIntro = async (M, pl, tag, tp = null) => { G.FZ_CURPL = pl; /* tutorial.js: quién juega este minijuego */ const allCpu = pl.every(p => p.kind !== 'human'), S0 = Object.create(S); S0.pl = pl; S0.st = S.st; if (tp) { S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; } const ready = pl.map(p => p.kind !== 'human');
   S.miInfo = { t: `${M.e} ${M.n}`, how: S.pl.map(p => { const k = pl.indexOf(p); return k >= 0 && p.kind === 'human' ? String(M.how(k, pl, S0) || '') : ''; }) };
   while (true) {
-    const o = G.FZ_PREVIA ? G.FZ_PREVIA(M, pl, tag, { ready, allCpu, head: miHead(M), col: (p) => COLS[S.pl.indexOf(p)], img, esc, lvl: (p) => LVL[p.lvl ?? 1], tp }) : ovl(`<div class="modal center fz-mi"><small>${tag}</small><h2>${miHead(M)} ${M.n}</h2><p>${M.d}</p><div class="fz-ctl">${pl.map((p, k) => `<div style="--c:${COLS[S.pl.indexOf(p)]}"><img src="${img(p.c)}" alt=""><b>${esc(p.name)}</b>${G.FZ_RITMO && G.FZ_RITMO.can(p) ? `<button class="fz-ayu ${G.FZ_RITMO.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${G.FZ_RITMO.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}<small>${p.kind === 'human' ? M.how(k, pl) : `🤖 Compu<i class="fz-lvt">${LVL[p.lvl ?? 1].join(' ')}</i>`}</small>${p.kind === 'human' ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}">${ready[k] ? (window.KCINE ? '¡Listo!' : '✅ ¡Listo!') : '¿Listo?'}</button>` : ''}</div>`).join('')}</div>
+    const o = G.FZ_PREVIA ? G.FZ_PREVIA(M, pl, tag, { ready, allCpu,
+      premio: !S.test && pl === S.pl ? (tp ? premioEquipo(true) : premiosGrupo(pl.length)[0] * multiplicadorMini()) : 0,
+      head: miHead(M), col: (p) => COLS[S.pl.indexOf(p)], img, esc, lvl: (p) => LVL[p.lvl ?? 1], tp }) : ovl(`<div class="modal center fz-mi"><small>${tag}</small><h2>${miHead(M)} ${M.n}</h2><p>${M.d}</p><div class="fz-ctl">${pl.map((p, k) => `<div style="--c:${COLS[S.pl.indexOf(p)]}"><img src="${img(p.c)}" alt=""><b>${esc(p.name)}</b>${G.FZ_RITMO && G.FZ_RITMO.can(p) ? `<button class="fz-ayu ${G.FZ_RITMO.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${G.FZ_RITMO.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}<small>${p.kind === 'human' ? M.how(k, pl) : `🤖 Compu<i class="fz-lvt">${LVL[p.lvl ?? 1].join(' ')}</i>`}</small>${p.kind === 'human' ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}">${ready[k] ? (window.KCINE ? '¡Listo!' : '✅ ¡Listo!') : '¿Listo?'}</button>` : ''}</div>`).join('')}</div>
       <div class="grid2"><button class="btn ghost" id="pr">🎯 Practicar</button><button class="btn" id="go" ${ready.every(x => x) ? '' : 'disabled'}>¡A jugar!</button></div><p class="small muted">Practiquen las veces que quieran. Cuando todos estén listos, empieza de verdad.</p>${allCpu ? '<button class="btn wide ghost fz-skipcpu" id="sk">Saltar ⏭ <small>(solo juega la compu)</small></button>' : ''}</div>`);
     if (window.KCINE && !window.KCINE.off()) window.KCINE.scrub(o, 'h2');
     sfx.event(); const r = await new Promise(res => { $('#go', o).onclick = () => res('go'); if (allCpu) $('#sk', o).onclick = () => res('skip'); $('#pr', o).onclick = () => res('pr'); $$('[data-ay]', o).forEach(b => b.onclick = () => { const on = G.FZ_RITMO.toggle(b.dataset.ay); $$('[data-ay]', o).forEach(x => { if (x.dataset.ay !== b.dataset.ay) return; x.classList.toggle('on', on); x.textContent = 'Ayuda: ' + (on ? 'Sí' : 'No'); }); sfx.beep && sfx.beep(); }); $$('[data-rd]', o).forEach(b => b.onclick = () => { const k = +b.dataset.rd; ready[k] = !ready[k]; b.classList.toggle('on', ready[k]); if (G.FZ_PREVIA) G.FZ_PREVIA.ready(b, ready[k]); else b.textContent = ready[k] ? (window.KCINE ? '¡Listo!' : '✅ ¡Listo!') : '¿Listo?'; $('#go', o).disabled = !ready.every(x => x); sfx.beep && sfx.beep(); }); });
@@ -3441,6 +3443,8 @@ const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: ta
 // La bolsa depende del número de jugadores. Quienes empatan comparten
 // el importe de las plazas ocupadas, sin crear fichas por cada ganador.
 const premiosGrupo = n => n === 2 ? [9, 2] : [9, 3, 1, 0].slice(0, n);
+const multiplicadorMini = () => S.fin5?.dbl ? 2 : 1;
+const premioEquipo = victoria => (victoria ? 7 : 2) * multiplicadorMini();
 const repartirEmpates = (pts, rk) => {
   for (let i = 0; i < rk.length;) {
     let fin = i + 1;
@@ -3476,7 +3480,7 @@ const miniRound = async () => {
   let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
   guardarPodio();
-  const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
+  const mulR = multiplicadorMini(); const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, total: S.pl[i].f, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
   await new Promise(r => $('#ok', res).onclick = r);
   $('#ok', res).disabled = true;
@@ -3486,12 +3490,16 @@ const miniRound = async () => {
 const teamRound = async (tp) => { const EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k]; S.lastTeam = tp.k; if (!M) return;
   if (!S.test) { try { await EQ.announce(S, tp, { img, cutImg, COLS }); } catch (e) { console.error(e); } if (!S) return; await miniTime(tp.k, M, G.FZ_TEAM); }
   const skip = await miniIntro(M, S.pl, (S.test ? '🧪 PRUEBA · ' : '') + 'EQUIPOS · ' + EQ.label(tp.mode), tp) === 'skip'; if (!S) return;
-  const mul = S.fin5 && S.fin5.dbl ? 2 : 1, WIN = 7 * mul, TIE = 2 * mul; let win = -1;
+  const mul = multiplicadorMini(), WIN = premioEquipo(true), TIE = premioEquipo(false); let win = -1;
   if (skip) { win = EQ.sim(S.pl, tp.teams); S.miInfo = null; }
   else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { const S0 = Object.create(S); S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; const r = await wipe(() => M.run(S0), '🎮'); win = r && (r.win === 0 || r.win === 1) ? r.win : -1;
       const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i); try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   if (!S) return; const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i), ls = win >= 0 ? tp.teams[1 - win] : [];
-  const rows = ws.map(i => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: 0, pts: win >= 0 ? WIN : TIE })).concat(ls.map(i => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: 1, pts: 0 })));
+  const fila = (i, rank, pts) => {
+    const p = S.pl[i];
+    return { name: p.name, c: p.c, color: COLS[i], rank, pts, total: p.f + pts };
+  };
+  const rows = ws.map(i => fila(i, 0, win >= 0 ? WIN : TIE)).concat(ls.map(i => fila(i, 1, 0)));
   const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
   ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
   guardarPodio();

@@ -386,3 +386,26 @@
 .fz-mp .fz-mp-paso .fzm-n{background:#00664c;color:white;box-shadow:0 0 0 2px #ffbd29,0 0 0 4px #00664c30}
 
 .fz-mp-pista.fz-mp-arriba{bottom:auto;top:5%}
+
+/* El contador comparte el espacio del botón, sin tapar la demostración. */
+.fz-mp-tag .fz-mp-premio{
+  display:inline-block;margin-left:.7em;padding-left:.7em;border-left:1px solid #fff9;
+  color:#fff5ab;letter-spacing:normal;text-transform:none;font-weight:800;
+}
+.ar-ov .fz-mp #go:disabled{
+  position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(38vw,228px);
+  background:linear-gradient(180deg,#273661,#141d42);color:white;
+}
+.ar-ov .fz-mp #go:disabled::after{
+  content:"";position:absolute;inset:auto 0 0;height:5px;border-radius:4px;
+  background:linear-gradient(to right,#64edc3 0 var(--listos),#fff2 var(--listos) 100%);
+}
+.ar-ov .fz-mp:not(.fz-mp-bandos) .fz-ready::before{
+  content:attr(data-jugador);display:block;max-width:clamp(54px,9vw,108px);margin:0 auto 2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:750 12px/1.1 system-ui,sans-serif;
+}
+.ar-ov .fz-mp .fz-ready.on{background:linear-gradient(#167953,#085743);color:#fff}
+@media (max-width:480px){
+  .fz-mp .fz-mp-tag{padding-inline:8px;letter-spacing:.04em}
+  .fz-mp .fz-mp-tag .fz-mp-premio{margin-left:.45em;padding-left:.45em}
+}
