@@ -1458,7 +1458,14 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
   // relieve en los ejes de la cámara evita que una ladera o un puente recorten la meta.
   const frame = () => {
     const W = layer.clientWidth, H = layer.clientHeight, f = H / (2 * Math.tan(st.cam.fov * Math.PI / 360));
-    const pad = W < 540 ? 38 : 56, top = Math.min(120,H*.23), bottom = Math.max(top + 90, H - panel.offsetHeight - pad - 16);
+    // En teléfonos apaisados la ficha se coloca al lado. Reservamos solo
+    // su columna para que los pasos no se amontonen sobre una franja baja.
+    const lado = getComputedStyle(panel).getPropertyValue('--fz-lateral').trim() === '1';
+    const pad = lado ? 32 : W < 540 ? 38 : 56;
+    const top = lado ? 67 : Math.min(120,H*.23);
+    const bottom = lado ? H - pad : Math.max(top + 90, H - panel.offsetHeight - pad - 16);
+    const margen = lado ? parseFloat(getComputedStyle(panel.parentElement).paddingRight) || 0 : 0;
+    const reserva = lado ? panel.offsetWidth + margen : 0;
     const tilt = wide ? 1.18 : 1, yaw = st.orb?.yaw || 0;
     const right = new TH.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const axis = new TH.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
@@ -1471,7 +1478,7 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
       let x0 = -Infinity, x1 = Infinity, y0 = -Infinity, y1 = Infinity;
       for (const [x,y,z] of sample) {
         const d = (depth - z) / f, dx = (W/2 - pad) * d;
-        x0 = Math.max(x0, x - dx); x1 = Math.min(x1, x + dx);
+        x0 = Math.max(x0, x - dx + reserva * d); x1 = Math.min(x1, x + dx);
         y0 = Math.max(y0, y + (top - H/2) * d); y1 = Math.min(y1, y + (bottom - H/2) * d);
       }
       if (x0 <= x1 && y0 <= y1) { far = depth; cx = (x0 + x1)/2; cy = (y0 + y1)/2; }
@@ -2090,12 +2097,28 @@ const choose = async (i, at, rem = 1) => {
     o.note = o.blocked ? 'Ruta cerrada' : another ? 'Vuelves a elegir' : sealed ? 'Sello · hasta 10 fichas' :
       step ? goal + ' en ' + pasos(step) : near == null ? '' : goal + ' a unos ' + pasos(near + path.length);
   });
+  // El saldo se compara en el cruce. Ningún premio, compra o robo futuro
+  // se adelanta al cálculo. En Nara el sello requiere comida, no otro pago.
+  const compara = opts.some(o => o.cost > 0 && !puenteCerrado(o.b));
+  const lleva = nara && !!p.senbei, precio = sello();
+  const meta = nara ? 'Galletas' : 'Sello';
+  const objetivo = nara ? 'las galletas' : 'el sello';
+  const saldo = o => {
+    if (!compara || o.blocked) return '';
+    const resto = p.f - o.cost, falta = precio - resto;
+    const texto = lleva ? 'Ya llevas galletas' : falta > 0 ?
+      (falta === 1 ? 'Falta 1' : 'Faltan ' + falta) + ' para ' + objetivo : 'Alcanza para ' + objetivo;
+    o.aviso = texto;
+    return `<span class="fz-saldo${!lleva && falta > 0 ? ' justo' : ''}">
+      <span>${hudIcon('coin')}${resto === 1 ? 'Queda 1' : 'Quedan ' + resto}</span><b>${texto}</b></span>`;
+  };
   // En ambas escalas se puede elegir directamente. El peaje requiere otra confirmación.
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
     <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
-    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>`);
-  const heading = `<div class="fz-dest"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f} fichas</span></div>`;
+    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${saldo(o)}`);
+  const referencia = compara && !lleva ? `<span class="fz-meta">${nara ? '' : hudIcon('seal')}${meta} · ${precio}</span>` : '';
+  const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>`;
   let wide = false;
   while (true) {
     const toggle = wide ? G.FZ_JUICE?.backBtn?.('Acercar') || 'Acercar' : G.FZ_JUICE?.mapBtn?.('') || 'Ver mapa';
@@ -2116,7 +2139,7 @@ const choose = async (i, at, rem = 1) => {
     const o = opts[k];
     if (o.cost) {
       const who = G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje';
-      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p>Pagas <b>${o.cost} fichas</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. Te quedan <b>${p.f - o.cost}</b>.</p>`, [`Pagar ${o.cost} fichas`, 'Volver al cruce']);
+      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p>Pagas <b>${o.cost} fichas</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${o.cost} fichas`, 'Volver al cruce']);
       if (yes !== 0) continue;
     }
     focus(i);
