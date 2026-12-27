@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiesta · Ciclo de escenas</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 12% 0,#284669,#141930 70%);display:grid;place-items:center;color:#fff;font:600 17px/1.5 system-ui}
+main{padding:24px;width:min(100%,620px)}small{letter-spacing:.1em;color:#f4d897}h1{font-size:clamp(24px,6vw,36px);margin:6px 0 24px}
+section{background:#0a142ac9;padding:12px 20px;border:1px solid #557795;border-radius:22px}
+div{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0}
+div+div{border-top:1px solid #40506a}b{font-size:26px;color:#6fe7cb}b.bad{color:#ffb39a}
+p{font-weight:400;color:#cad8ee}
+#escena{position:absolute;left:-200px;top:0;width:128px;height:96px}
+</style>
+<div id="escena"></div>
+<main><small>FIESTA · PRUEBA LOCAL</small><h1>Salida rápida del minijuego</h1>
+<section id="lista">Preparando WebGL…</section>
+<p>25 cambios rápidos. Lectura justo antes de destruir el renderizador. Se excluye el plano de fondo interno de Three.js. El ensayo no mide la memoria física ni la velocidad de dibujo.</p></main>
+<script src="../vendor/three.js"></script>
+<script>
+(async () => {
+  // Solo el constructor de escena y sus dependencias. El ensayo controla
+  // cada dibujo sin abrir partidas, perfiles ni servicios de red.
+  const fuente = await (await fetch('../fiesta.js')).text();
+  const inicio = fuente.indexOf('const canvasTex ='), fin = fuente.indexOf('// ---------- tablero (grafo', inicio);
+  if (inicio < 0 || fin <= inicio) throw Error('Falta el bloque de escena');
+  const Stage = Function('K','G','T','requestAnimationFrame',fuente.slice(inicio,fin)+'\nreturn Stage')({}, {}, () => THREE, () => {});
+  const st = new Stage(document.querySelector('#escena')), base = st.s;
+  const T = THREE, r = st.r, cam = st.cam;
+  r.shadowMap.enabled = false;
+  cam.position.set(0,0,4);
+  // Three conserva el plano de fondo hasta r.dispose(). Obtener su coste
+  // antes de que exista la primera geometría de la partida.
+  r.render(base, cam);
+  const fondo = r.info.memory.geometries;
+  let finCompartido = 0;
+  const comun = new T.BoxGeometry(.2,.2,.2);
+  comun.addEventListener('dispose', () => finCompartido++);
+  base.add(new T.Mesh(comun, new T.MeshBasicMaterial()));
+  const pintar = () => r.render(st.s,cam);
+  pintar();
+  const escena = () => {
+    const sc = st.newScene();
+    st.setScene(sc);
+    const tex = new T.CanvasTexture(document.createElement('canvas'));
+    const m = new T.MeshBasicMaterial({map:tex});
+    const bloque = new T.Mesh(new T.BoxGeometry(),m);
+    const aviso = new T.Mesh(new T.PlaneGeometry(),m);
+    sc.add(bloque, aviso, new T.Mesh(comun,m));
+    pintar();
+    sc.remove(aviso); // Ya no figura en el árbol cuando se sale.
+    return sc;
+  };
+  const pausa = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const temporal = escena();
+  st.setScene(base);
+  st.setScene(temporal);
+  await pausa(450);
+  if (!temporal.userData.kUp || finCompartido) throw Error('Se retiró una escena en uso');
+  st.setScene(base);
+  await pausa(450);
+  if (temporal.userData.kUp || finCompartido) throw Error('Retirada normal incorrecta');
+  const escenas = [];
+  for (let j=0; j<25; j++) {
+    escenas.push(escena());
+    if (j<24) st.setScene(base);
+  }
+  // Three reinicia sus propios contadores al destruir el contexto. Leer
+  // antes de ese reinicio para observar qué liberó la propia partida.
+  const destruir = r.dispose.bind(r);
+  let memoria;
+  r.dispose = () => { memoria = {...r.info.memory}; destruir(); };
+  st.dispose(); st.dispose();
+  await pausa(450);
+  const valores = {
+    'Geometrías del juego sin retirar': memoria.geometries - fondo,
+    'Texturas sin retirar': memoria.textures,
+    'Escenas con recursos pendientes': escenas.filter(s=>s.userData.kUp?.size).length,
+    'Errores de recursos compartidos': Math.abs(finCompartido-1)
+  };
+  if (r.info.memory.geometries || r.info.memory.textures) throw Error('Quedan recursos después de destruir el contexto');
+  const lista = document.querySelector('#lista');
+  lista.innerHTML = Object.entries(valores).map(([k,v])=>'<div>'+k+'<b class="'+(v?'bad':'')+'">'+v+'</b></div>').join('');
+  window.resultado = valores;
+})().catch(e=>{document.querySelector('#lista').textContent=e.message; throw e;});
+</script>
