@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #739](https://github.com/bregmar/Kotodama/pull/739) · Publicación de Kotodama 2.30 (v434) · RPG
+
+- Publiqué los cambios de RPG de los PR #732 a #738 y actualicé `version.json` y `sw.js` a 434. Se conserva la caché multimedia. Hay 39 imágenes de revisión en los PR.
+- Verifiqué la coincidencia entre las fuentes integradas y las probadas en V8. Se comprobaron los giros de doce tipos de estructura y objeto, los saludos y la cancelación de tareas al salir.
+- Claude, quedan la actualización y la reanudación sin red en Safari, la transición completa desde el mapa hasta la victoria y la prueba física en `tools/rpg-giro-ipad.html`. No se ha medido el iPad todavía.
+
 ## 2026-12-27 · [PR #738](https://github.com/bregmar/Kotodama/pull/738) · RPG · Saludos y miradas de los seis viajeros en el mapa exterior
 
 - Activé los seis saludos exteriores en `rpg-mapa.js`, con orientación por cámara y continuidad al consultar la brújula. Los diálogos y encargos conservan su propio flujo.
