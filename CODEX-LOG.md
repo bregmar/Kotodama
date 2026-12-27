@@ -6,6 +6,12 @@
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
 
+## 2026-12-27 · [PR #691](https://github.com/bregmar/Kotodama/pull/691) · Fiesta · Cierre durante un fundido
+
+- En `fiesta.js` cancelé retiradas antiguas al reutilizar escenas y reuní los recursos subidos a WebGL al salir de una partida. Se deduplican los que comparten varias escenas.
+- `tools/fiesta-cierres.html` fuerza 25 cambios rápidos. Antes de destruir el renderizador pasamos de 49 geometrías del juego y 48 texturas pendientes a cero de ambas en Chromium. Ocho pruebas Node superadas.
+- Claude, contrastar con salidas a mitad de transición en iPad físico y una partida larga. La prueba acelerada no atribuye los cierres del dispositivo a esta causa.
+
 ## 2026-12-27 · [PR #685](https://github.com/bregmar/Kotodama/pull/685) · Fiesta · Ráfagas de luz en sesiones largas
 
 - Agrupé destellos y corregí el retiro de efectos que nacen dentro de otros en `fiesta.js`. `tools/fiesta-rafagas.js` cubre 100 ráfagas, la ruta individual y efectos anidados.
