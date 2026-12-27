@@ -403,8 +403,8 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
       // cojines nuevos, en lugares al azar dentro del círculo
       const cu = []; for (let k = 0; k < m; k++) { let x, z, ok = false, tries = 0; while (!ok && tries++ < 40) { const a = rnd(0, Math.PI * 2), r = rnd(0, 1.7); x = Math.cos(a) * r; z = Math.sin(a) * r; ok = cu.every(c => Math.hypot(c.x - x, c.z - z) > 1.1); }
         const g = zabuton(k % 3);
-        const anillo = new TH.Mesh(new TH.RingGeometry(.54, .62, 32),
-          new TH.MeshBasicMaterial({ color: 0xffeb88, transparent: true, depthWrite: false }));
+        const anillo = new TH.Mesh(new TH.RingGeometry(.50, .62, 32),
+          new TH.MeshBasicMaterial({ color: 0x007364, transparent: true, depthWrite: false }));
         anillo.rotation.x = -Math.PI / 2;
         anillo.position.y = .035; anillo.visible = false;
         g.add(anillo);
@@ -419,7 +419,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
         for (const c of cu) if (c.by < 0) {
           const luz = c.g.userData.libre;
           luz.visible = true;
-          luz.material.opacity = .74 + .19 * Math.sin((t - dur) * 6);
+          luz.material.opacity = .85 + .14 * Math.sin((t - dur) * 6);
         }
         // Resolver los cruces por tiempo de llegada, después de mover a todos.
         const entries = [];
