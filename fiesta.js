@@ -38,12 +38,14 @@ const fxNoise = (t0, d, v = .3, freq = 120) => {
 // Mantener la música sintetizada en su salida y con su envolvente originales.
 const synth = musicNote => (f, t0, d, ty = 'sine', v = .12, f2) => {
   const a = ac(); if (!a) return;
+  const nivel = musicNote ? (K.MUS?.nivelFiesta?.() ?? 1) : 1;
+  if (nivel <= 0) return;
   const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0;
   o.type = !musicNote && (ty === 'square' || ty === 'sawtooth') ? 'triangle' : ty;
   o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(musicNote ? v : Math.min(v, .2), t + (musicNote ? .01 : Math.min(.014, d * .3)));
+  g.gain.linearRampToValueAtTime(musicNote ? v * nivel : Math.min(v, .2), t + (musicNote ? .01 : Math.min(.014, d * .3)));
   g.gain.exponentialRampToValueAtTime(.0005, t + d);
   if (!musicNote) g.gain.linearRampToValueAtTime(0, t + d + .008);
   o.connect(g).connect(musicNote ? a.destination : fxOut(a)); o.start(t); o.stop(t + d + .05);
