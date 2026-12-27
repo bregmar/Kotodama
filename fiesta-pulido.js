@@ -257,6 +257,8 @@ const tiles = (st, S) => {
       }
     }
     const m = top.material, hex = m.color.getHex(); top.geometry = topGeo(hex, big); m.color.set(0xffffff); m.vertexColors = true; m.roughness = .26; m.emissiveIntensity = Math.min(m.emissiveIntensity, n.k === 'shrine' ? .45 : .1); m.needsUpdate = true;
+    // La ficha apoya a .30 de altura. El centro del esmalte alcanza .335.
+    t.alza = .035;
     const icm = g.children.find(c => c !== base && c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm) { icm.position.y = .345; icm.renderOrder = 2; if (!G.FZ_PUL_NOICO) { const tx = icoTex(n.k, hex); if (tx) { icm.material.map = tx; icm.material.needsUpdate = true; icm.scale.setScalar(1); } } }
     if (['evt', 'bev', 'shop', 'item', 'prz', 'vs', 'shrine', 'start', 'fox', 'flip', 'rev', 'senbei'].includes(n.k) && icm) live.push([icm, i * .7, n.k === 'bev' || n.k === 'shrine' ? .09 : .05]); });
   // casillas especiales: el ícono respira

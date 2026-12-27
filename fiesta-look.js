@@ -149,25 +149,69 @@ const contactos = st => {
   const TH = T(), pose = new TH.Object3D(), tinta = new TH.Color();
   const centro = new TH.Vector3(), punto = new TH.Vector3(), escala = new TH.Vector3();
   const capacidad = 36;
-  let escena = null, lote, n, revisar = 0, intentos = 0;
+  const turno = new Float32Array(4), reflejo = new TH.Vector2(1, 0);
+  const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let escena = null, lote, n, revisar = 0, intentos = 0, giro = 0;
   const figuras = new Map();
   const crear = () => {
     const geo = new TH.PlaneGeometry(2, 2);
     geo.rotateX(-Math.PI / 2);
     const mat = new TH.ShaderMaterial({
       transparent: true, depthWrite: false, toneMapped: false,
+      uniforms: {
+        uJugador: { value: G._fzCOLS.map(color => new TH.Color(color)) },
+        uReflejo: { value: reflejo }
+      },
       vertexShader: `varying vec2 vP;
-        varying float vTinta;
+        varying vec3 vMarca, vLaca;
+        uniform vec3 uJugador[4];
         void main(){
           vP = uv * 2. - 1.;
-          vTinta = instanceColor.r;
+          vMarca = instanceColor;
+          vLaca = uJugador[max(0, int(instanceColor.b) - 1)];
           gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
         }`,
+      // R = intensidad, G = peso del turno, B = jugador (0 para la sombra).
+      // Laca y broche se dibujan sobre el plano, sin texturas por jugador.
       fragmentShader: `varying vec2 vP;
-        varying float vTinta;
+        varying vec3 vMarca, vLaca;
+        uniform vec2 uReflejo;
         void main(){
+          vec3 tinta = vec3(.019,.009,.042);
           float d = max(0., 1. - dot(vP,vP));
-          gl_FragColor = vec4(.019, .009, .042, d*d*d * vTinta);
+          float alfa = d*d*d;
+          if(vMarca.b > .5){
+            vec3 esmalte = vLaca;
+            float turno = vMarca.g;
+            float r = length(vP);
+            float borde = abs(r - .745);
+            float aa = max(.003, .60 * fwidth(r));
+            float ancho = .053 + .042 * turno;
+            float banda = 1. - smoothstep(ancho-aa, ancho+aa, borde);
+            float bisel = 1. - smoothstep(ancho-.027-aa, ancho-.027+aa, borde);
+            float luz = max(0., dot(vP, uReflejo) * 1.33);
+            float brillo = min(1., luz*luz*luz*luz);
+            vec3 oro = mix(vec3(.92,.41,.045), vec3(1.5,1.22,.56), .52 + .48*vP.y);
+            vec3 cinta = mix(esmalte, oro, turno);
+            cinta = mix(cinta, esmalte * (.60 + .50*smoothstep(.66,.77,r)), bisel);
+            tinta = mix(tinta, cinta + brillo*brillo*vec3(.53,.40,.22)*turno, banda);
+            alfa = 1. - smoothstep(ancho+.021-aa, ancho+.021+aa, borde);
+            // Broche frontal en forma de rombo. Permite reconocer el turno
+            // incluso sin distinguir el color del jugador.
+            vec2 p = vec2(abs(vP.x),vP.y+.745);
+            float rombo = p.x*.93 + abs(p.y);
+            float insignia = 1. - smoothstep(.176-aa,.176+aa,rombo);
+            float faceta = smoothstep(-aa,aa,p.y+.44*vP.x);
+            vec3 biselOro = mix(oro, vec3(1.6,1.35,.63), faceta);
+            vec3 piedra = esmalte*(.78+.40*faceta) + vec3(.28,.17,.10)*faceta;
+            vec3 joya = mix(biselOro, vec3(.084,.019,.066), smoothstep(.147-aa,.147+aa,rombo));
+            joya = mix(piedra,joya,smoothstep(.086-aa,.086+aa,rombo));
+            tinta = mix(tinta,joya,insignia*turno);
+            alfa = max(alfa,insignia*turno);
+            float punto = abs(p.x-.247)*.76 + abs(p.y-.041);
+            tinta = mix(tinta, biselOro, (1.-smoothstep(.042-aa,.042+aa,punto))*turno);
+          }
+          gl_FragColor = vec4(tinta, alfa * vMarca.r);
           #include <colorspace_fragment>
         }`
     });
@@ -176,12 +220,13 @@ const contactos = st => {
     m.name = 'fz-contacto'; m.userData.lookBlob = true;
     return m;
   };
-  const marcar = (x, y, z, rx, rz, fuerza) => {
+  const marcar = (x, y, z, rx, rz, fuerza, jugador = 0, foco = 0) => {
     if (n >= capacidad || fuerza < .01) return;
     pose.position.set(x, y, z); pose.scale.set(rx, 1, rz);
+    pose.rotation.y = jugador ? giro : 0;
     pose.updateMatrix();
     lote.setMatrixAt(n, pose.matrix);
-    lote.setColorAt(n++, tinta.setRGB(fuerza, 0, 0));
+    lote.setColorAt(n++, tinta.setRGB(fuerza, foco, jugador));
   };
   const visible = o => {
     for (let a = o; a; a = a.parent) {
@@ -190,14 +235,14 @@ const contactos = st => {
     }
     return false;
   };
-  const apoyar = (o, suelo) => {
+  const apoyar = (o, suelo, alza = 0) => {
     if (!o?.isObject3D || !visible(o)) return;
     const u = o.userData;
     o.getWorldPosition(centro); o.getWorldScale(escala);
     const alto = (u.h || 1.3) * Math.abs(escala.y);
     const ancho = (u.w || (u.h || 1.3) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
     if (alto < .1 || ancho < .1 || centro.y < -3) return;
-    const y = (suelo ?? centro.y) + .021;
+    const y = (suelo ?? centro.y) + (alza ? alza + .004 : .021);
     const salto = Math.max(0, centro.y - y) / alto;
     if (salto > 1.45 || centro.y < y - .12) return;
     const difusa = u.flyer || u.ride;
@@ -221,15 +266,51 @@ const contactos = st => {
     const y = o.getWorldPosition(punto).y;
     figuras.set(o, o.parent === escena && Math.abs(y) < .12 ? 0 : y);
   };
-  const frame = activo => {
+  const jugador = (S, i, activo, paso) => {
+    const p = S.pl[i], o = p.obj;
+    if (!o) return;
+    o.userData.alzaCasilla = 0;
+    if (!visible(o)) return;
+    const enTurno = S.who === i && S.cur === i ? 1 : 0;
+    turno[i] += (enTurno - turno[i]) * paso;
+    // Los puestos ya tienen un disco de madera de su color.
+    const puesto = p.out && S.lobby?.slots?.[i];
+    if (puesto) { if (activo) apoyar(o, puesto.y); return; }
+    const ficha = S.tiles?.[p.pos], c = ficha?.g.position, v = o.position;
+    const d2 = c ? (v.x - c.x)**2 + (v.z - c.z)**2 : Infinity;
+    const cerca = d2 < 1;
+    const suelo = cerca ? c.y + .3 : v.y - (o.userData.ride ? 1.15 : 0);
+    const alza = cerca ? ficha.alza || 0 : 0;
+    // Centrar la suela sobre el perfil convexo sin mover la posición lógica.
+    if (cerca && !o.userData.ride) o.userData.alzaCasilla = alza * (1 - d2 * .82);
+    if (activo) apoyar(o, suelo, alza);
+    // Mantener la marca en la casilla, nunca pegada a los pies durante el
+    // vuelo de una nube, una estrella o un salto para lanzar el dado.
+    if (!cerca || o.userData.ride || v.y < suelo - .10) return;
+    let distancia = 1.6;
+    for (const otro of S.pl) {
+      if (p === otro || otro.out || !otro.obj || !otro.obj.visible) continue;
+      const q = otro.obj.position;
+      distancia = Math.min(distancia, (v.x - q.x)**2 + (v.z - q.z)**2);
+    }
+    const foco = turno[i], radio = Math.min(.66 + foco * .16, Math.sqrt(distancia) * .55);
+    const opacidad = Math.min(1, 1.38 - (v.y - suelo) * .84, radio * 4, (1 - d2) * 2);
+    marcar(v.x, suelo + alza + .006, v.z, radio, radio, opacidad * (.84 + .16 * foco), i + 1, foco);
+  };
+  const frame = (activo, dt, t) => {
     if (lote) lote.visible = false;
     const S = G._fz?.();
     if (escena !== st.s) {
+      // Los minijuegos pueden reutilizar una figura del tablero.
+      if (S?.st === st && escena === S.board) {
+        for (const p of S.pl) if (p.obj) p.obj.userData.alzaCasilla = 0;
+      }
       escena = st.s; figuras.clear(); revisar = intentos = 0;
       if (lote && escena) escena.add(lote);
     }
-    if (!activo || !S || S.st !== st || st.render2) return;
+    if (!S || S.st !== st || st.render2) return;
     const tablero = S.board === st.s;
+    if (!tablero && !activo) return;
     // No inventar un suelo para nadadores, vehículos o vuelos libres.
     const M = G.FZ_CURM, min = G.FZ_MINI;
     if (M && min && (M === min.onsen || M === min.caballitos || M === min.nubes ||
@@ -239,20 +320,19 @@ const contactos = st => {
       escena.add(lote);
     }
     n = 0;
+    // La tapa de fiesta-pulido alcanza y=.335 y el glifo transparente
+    // (orden 2) se dibuja después del esmalte. Apoyar sobre ambas capas.
+    lote.renderOrder = tablero ? 4 : -1;
     if (tablero) {
-      for (let i = 0; i < S.pl.length; i++) {
-        const p = S.pl[i], o = p.obj;
-        if (!o) continue;
-        // En los recorridos la raíz ya tiene la altura del camino y los
-        // puentes. Al golpear el dado, mantener fija la casilla de salida.
-        const u = o.userData;
-        let suelo = o.position.y - (u.ride ? 1.15 : 0);
-        if (p.out && S.lobby?.slots?.[i]) suelo = S.lobby.slots[i].y;
-        else if (u.gaze && S.tiles?.[p.pos]) suelo = S.tiles[p.pos].g.position.y + .3;
-        apoyar(o, suelo);
+      const ang = !activo || reducir?.matches ? 0 : t * 1.5;
+      reflejo.set(Math.cos(ang), Math.sin(ang));
+      giro = Math.atan2(st.cam.position.x - st.camAt.x, st.cam.position.z - st.camAt.z);
+      const paso = !activo || reducir?.matches ? 1 : 1 - Math.exp(-dt * 12);
+      for (let i = 0; i < S.pl.length; i++) jugador(S, i, activo, paso);
+      if (activo) {
+        apoyar(S.monk?.userData?.pj || S.monk);
+        apoyar(S.tanuki);
       }
-      apoyar(S.monk?.userData?.pj || S.monk);
-      apoyar(S.tanuki);
     } else {
       if (performance.now() >= revisar) {
         escena.traverseVisible(registrar);
@@ -846,11 +926,11 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
     }
   };
   const sombra = contactos(st);
-  const A = st.lk = { failed: false,
+  const A = st.lk = { failed: false, distintivos: true,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
       (A.objs || []).forEach(o => { if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
-      sombra.frame(on);
+      sombra.frame(on, dt, t);
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
