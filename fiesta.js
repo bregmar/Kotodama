@@ -1054,7 +1054,8 @@ class Stage {
     this.lk?.dispose();
     // Las fichas y sus mapas pueden sobrevivir en la caché del personaje.
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
-    const recursos = new Set([this.glow]);
+    const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
+    this.gestosDado?.clear();
     for (const sc of new Set([...this.keep, this.s])) {
       resOf(sc, recursos);
       sc.traverse(o => {
@@ -1747,9 +1748,9 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else dice.forEach(die => { if (DZ) DZ.burst(dth, die.position.clone(), 12, .9); J.shatter(die, dth ? dth.chip : dcol); });
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
-  if (dbl || avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, '✨'); J.voice(i, 'yay'); }
-  else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
-  else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
+  if (dbl || avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, 'luz'); J.voice(i, 'yay'); }
+  else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, 'gotas'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
+  else { act(o0, 'jump', 1); J.emote(o0, 'nota', 1000); J.voice(i, 'ok'); }
   if (dbl) addF(i, bonus); // bendición del dragón
   // Aprovechar la reacción para abrir hacia el recorrido, sin añadir esperas.
   const pos = o0.position.clone();

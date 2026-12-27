@@ -56,8 +56,43 @@ J.dust = (at, n = 10, col = '#f1e6cf') => { if (!on()) return; for (let k = 0; k
   sp.position.copy(at).add(new (T().Vector3)(Math.cos(a) * .35, .15, Math.sin(a) * .35)); sp.material.rotation = rnd(0, 6); fx(sp, rnd(600, 850), (q, dt) => { sp.position.addScaledVector(v, dt); v.multiplyScalar(.9); sp.scale.setScalar(s0 * (1 + q * 1.6)); sp.material.opacity = .85 * (1 - q); }); } J.puff(); };
 J.flash = (ms = 200, col = '#fff') => { const ov = document.getElementById('fzov'); if (!ov) return; const d = document.createElement('div'); d.className = 'fz-flash'; d.style.background = col; d.style.animationDuration = ms + 'ms'; ov.appendChild(d); setTimeout(() => d.remove(), ms + 50); };
 J.shake = (amp = .25, ms = 260) => { const s = S(); if (!s) return; const st = s.st, t0 = performance.now(), f = () => { const k = (performance.now() - t0) / ms; if (k >= 1) { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); return; } const a = amp * (1 - k); st.camP.x += rnd(-a, a); st.camP.y += rnd(-a, a) * .7; }; st.upd.push(f); };
-// burbuja de expresión sobre la cabeza (estilo manga): ✨ 💦 ❗ 🎵 …
-J.emote = (o, e, ms = 1300) => { if (!on() || !o) return; const TH = T(), st = S().st, sp = Z().emojiSprite(e, 1); sp.material.depthTest = false; sp.renderOrder = 31; const h = o.userData.h || 1.4, side = new TH.Vector3();
+// Cada tirada comparte una de tres ilustraciones del tablero. El material sí es
+// individual para animar la opacidad sin afectar a otra ficha.
+const gestoDado = (st, e) => {
+  const tipo = e === '\u{1f4a6}' || e === 'gotas' ? 'gotas' : e === '\u{1f3b5}' || e === 'nota' ? 'nota' : 'luz';
+  const cache = st.gestosDado || (st.gestosDado = new Map());
+  if (!cache.has(tipo)) cache.set(tipo, Z().canvasTex(192, 192, g => {
+    g.lineCap = g.lineJoin = 'round';
+    const pieza = (x, y, s, a, path, luz, base, borde) => {
+      g.save(); g.translate(x,y); g.rotate(a); g.scale(s,s);
+      const p = new Path2D(path), color = g.createLinearGradient(0,-45,0,52);
+      color.addColorStop(0,luz); color.addColorStop(1,base);
+      g.strokeStyle = '#fffaf0'; g.lineWidth = 15; g.stroke(p);
+      g.strokeStyle = borde; g.lineWidth = 7; g.stroke(p);
+      g.fillStyle = color; g.fill(p);
+      g.restore();
+    };
+    const destello = 'M0-57 Q8-12 46 0 Q9 9 0 56 Q-9 10-46 0 Q-10-10 0-57Z';
+    const brillo = (x,y,s) => pieza(x,y,s,.1,destello,'#fffbd0','#ffae18','#9f4a18');
+    if (tipo === 'gotas') {
+      const agua = 'M0 51 Q-54-15-23-40 C5-66 44-43 31-5 Q23 25 0 51Z';
+      for (const [x,y,s,a] of [[65,69,1,.05],[139,110,.73,1.28],[120,42,.43,.8]]) {
+        pieza(x,y,s,a,agua,'#95ffff','#248aff','#163e8c');
+        g.save(); g.translate(x,y); g.rotate(a); g.scale(s,s);
+        g.fillStyle='#fff'; g.beginPath(); g.ellipse(-13,-26,7,12,.52,0,Math.PI*2); g.fill(); g.restore();
+      }
+    } else if (tipo === 'nota') {
+      pieza(94,105,1.15,-.15,'M-24 17V-50L48-64V29C48 56 4 54 6 34Q7 17 31 18V-28L-8-20V29C-8 54-53 58-51 33Q-48 15-24 17Z','#ffadce','#ff447a','#721b63');
+      brillo(39,47,.46);
+    } else {
+      brillo(75,95,1.31); brillo(146,50,.58); brillo(141,143,.48);
+      g.fillStyle='#fffee0'; g.beginPath(); g.ellipse(72,86,9,19,.22,0,Math.PI*2); g.fill();
+    }
+  }));
+  const TH = T();
+  return new TH.Sprite(new TH.SpriteMaterial({ map: cache.get(tipo), transparent: true, depthTest: false, depthWrite: false }));
+};
+J.emote = (o, e, ms = 1300) => { if (!on() || !o) return; const TH = T(), st = S().st, sp = gestoDado(st, e); sp.renderOrder = 31; const h = o.userData.h || 1.4, side = new TH.Vector3();
   const pos = () => { side.set(1, 0, 0).applyQuaternion(st.cam.quaternion).setY(0).normalize().multiplyScalar(.55 * h); sp.position.copy(o.position).add(side); sp.position.y += h * 1.25 + .35; };
   pos(); fx(sp, ms, (q) => { pos(); const pin = q < .18 ? eBack(q / .18) : 1; sp.scale.setScalar(.95 * pin); sp.position.y += Math.sin(q * 14) * .05; sp.material.rotation = Math.sin(q * 10) * .12 * (1 - q); sp.material.opacity = q > .8 ? (1 - q) / .2 : 1; }); };
 // el dado revienta en pedacitos, estrellas y un aro de luz
@@ -277,6 +312,6 @@ P.result = async (i, r, top, low) => { const s = S(); if (!s) return null; const
   stop(); await sleep(450); const msg = o.querySelector('.fz-pmsg');
   if (k) { const gold = k === top; o.querySelector(gold ? '.z2' : '.z1').classList.add('on'); J.flash(160, gold ? '#fff3b0' : '#ffffff'); o.querySelector('.fz-pcs').innerHTML = card(k, (gold ? 'gold' : 'silver') + ' win', gold ? '¡Muy bien!' : '¡Bien!', gold ? '🥇' : '🥈');
     msg.innerHTML = gold ? '¡Excelente! Te llevas el premio mayor' : '¡Bien hecho! Te llevas un premio'; [523, 659, 784, 1047, 1319].forEach((f, j) => tone(f, j * .08, .35, 'triangle', .07)); J.sparkle(); glowPlayer(i); J.voice(i, 'yay'); Z().act(p.obj, 'cheer', 2); s.st.confetti && s.st.confetti(p.obj.position.clone().add(new (T().Vector3)(0, 3, 0)), gold ? 80 : 40); await sleep(2300); }
-  else { msg.innerHTML = '¡Casi! Esta vez no hubo premio… pero ganas +3 🎉 por intentarlo'; J.sad(); J.voice(i, 'aw'); J.emote && J.emote(p.obj, '💦'); await sleep(2200); }
+  else { msg.innerHTML = '¡Casi! Esta vez no hubo premio… pero ganas +3 🎉 por intentarlo'; J.sad(); J.voice(i, 'aw'); J.emote && J.emote(p.obj, 'gotas'); await sleep(2200); }
   o.classList.add('out'); setTimeout(() => o.remove(), 350); await sleep(300); return k; };
 })();
