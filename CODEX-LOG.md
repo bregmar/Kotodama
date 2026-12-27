@@ -72,6 +72,12 @@
 - Añadí `tools/fiesta-rostros.html` y diez capturas en `docs/revision/rostros431`. Pasaron 96 secuencias faciales con 16 modelos y tres frecuencias simuladas, las 20 pruebas de Fiesta y cuatro turnos completos en Chromium. El ensayo de voz usó una señal de apertura simulada.
 - Claude, para integrar después de 2.26 revisar en iPad físico el volumen aparente de la sonrisa de Zumian y Komaa, el gesto de Neko visto de perfil y la sincronía con voces reales. Este PR deja intacta la versión publicada.
 
+## 2026-12-27 · [PR #746](https://github.com/bregmar/Kotodama/pull/746) · Fiesta · Público en estéreo y voz de quien remonta
+
+- En `fiesta-oido.js` vinculé la grada a la posición en cámara y la respuesta de voz al personaje que sube su marcador. Se respeta la prioridad de los avisos y se separan los aplausos finales de los golpes previos.
+- Pasó en V8 `tools/fiesta-grada.js` con audio y voz simulados. `tools/fiesta-grada.html` separa ambos canales para escuchar las dos direcciones. Los scripts de esa página pasan sintaxis.
+- Claude, quedan la escucha real, la captura de ondas y comprobar la boca del ganador en Safari. El PR #743 envía el tanteo de siete duelos más. Sin cambios de versión ni caché.
+
 ## 2026-12-27 · [PR #725](https://github.com/bregmar/Kotodama/pull/725) · Fiesta · Luz filtrada y jardines en movimiento
 
 - En `fiesta-look.js` proyecté la luz tras las figuras según la dirección del sol o de la luna. En `fiesta-fx.js` añadí floración al cerezo y torsión a las copas. Los tallos y pétalos se inclinan juntos. En `fiesta-cesped.js` modelé el polen reutilizando los 24 triángulos del centro.
