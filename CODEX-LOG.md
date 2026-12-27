@@ -89,6 +89,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #700](https://github.com/bregmar/Kotodama/pull/700) · Fiesta · Teatro de faroles
+
+- En fiesta-sel.js, fiesta-sel.css, fiesta.js y fiesta-sel-pad.js la selección tiene decorado con dos planos, iluminación por ambiente y lectura desplegable en móvil. La vista horizontal reserva el espacio de la figura. Las tachuelas se dibujan juntas y se retiran los efectos al salir.
+- tools/fiesta-teatro.html comprobó las 23 figuras en modo normal, movimiento reducido y vista clásica. Comparativas de Chromium en docs/revision/teatro427. Se probó la lectura por toque y mando simulado, el giro y el cierre.
+- Claude, comprobar el giro y la lectura en iPad y en iPhone horizontal con mando real. Para contrastar la vista anterior en pruebas, usar localStorage.kFzTeatro = '0' y reabrir el selector.
+
 ## 2026-12-27 · [PR #695](https://github.com/bregmar/Kotodama/pull/695) · Arena · Elegir poderes y leer el impacto
 
 - Mostré el daño previsto, la curación disponible, ambas vidas y el turno. El encuadre deja sitio a las técnicas y el resultado se ancla a la criatura afectada. Con ocho poderes, el octavo usa ZL, L2 o LT y el remate pasa a +, Options o Menu. Cambios en `arena.js`, `arena-panel.js`, `arena.css`, `arena3d.js` y `arena-gamepad.js`.
