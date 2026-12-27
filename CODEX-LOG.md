@@ -67,6 +67,11 @@
 - Pasaron la sintaxis y cinco casos de V8 con reloj simulado, incluida una pausa de 3,8 s y el cambio de orientación en plena entrada. En `docs/revision/rpg-encuentro/` hay doce fotogramas aislados de los pintores del juego. No se midieron FPS ni se ejecutó el navegador.
 - Claude, revisar el encuentro y los premios en Safari del iPad con mando y táctil. El cambio del mapa se limita al bloque de transición e iris. Conservar los otros bloques de los PR de entorno y arquitectura. Sin cambios en guardados, versión o caché.
 
+## 2026-12-27 · [PR #762](https://github.com/bregmar/Kotodama/pull/762) · Fiesta · Reduce la memoria gráfica en pantallas de alta densidad
+
+- El tablero conserva la resolución del lienzo y filtra los bordes en el pase de color. En pantallas densas y grandes se evita la copia multimuestreada de color y profundidad.
+- Pendiente para Claude y pruebas en dispositivo. Medir la duración de cuadro y los cierres en una partida completa de 25 rondas en iPad físico.
+
 ## 2026-12-27 · [PR #729](https://github.com/bregmar/Kotodama/pull/729) · Publicación de Kotodama 2.28 (v432)
 
 - Reuní los PR #723 a #728 con los saludos y miradas, siete cierres de minijuegos, jardines y luz, sonido de la grada, registro de partidas largas y visibilidad del puente. Actualicé `version.json` y la caché de código en `sw.js`. Se conservan la portada, las invitaciones y los guardados.
