@@ -763,6 +763,22 @@
               if (d.mouth) WT[jaw] *= 1 - .85 * relaja;
             }
           }
+          // En el tablero el brillo inicial, la sonrisa y la recogida de
+          // brazos comparten reloj. Un golpe, una voz o un gesto explícito
+          // conservan la prioridad, incluso a mitad de la recompensa.
+          const recibo = suave && now > until && hold === 'idle' && mirada?.recibe;
+          if (recibo?.propio) {
+            if (!CL) {
+              WT[4] = .82 * recibo.sorpresa;
+              WT[1] = recibo.risa;
+              WT[2] = .90 * recibo.pena;
+            }
+            if (d.mouth) {
+              WT[5] = .95 * recibo.sonrisa;
+              WT[6] = (d.smiley ? 1 : .83) * recibo.pena;
+              WT[jaw] = recibo.boca;
+            }
+          }
           const voiced = voice && MW && K.VOZ?.mouth;
           const opening = voiced ? K.VOZ.mouth(root.userData.vozFiesta || voice) : null;
           const neutral = cur === 'idle' || cur === 'smile';

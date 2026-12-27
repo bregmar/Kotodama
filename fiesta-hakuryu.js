@@ -269,8 +269,10 @@
       // Hocico, bigotes y mandíbula llegan por separado al nuevo gesto.
       // Un segundo acontecimiento parte del gesto visible, incluso a mitad de vuelo.
       saludo += (pose[0] - saludo) * (1 - Math.exp(-dt*7));
-      arco += (pose[1] - arco) * (1 - Math.exp(-dt*5));
-      apertura += (pose[2] - apertura) * (1 - Math.exp(-dt*11));
+      const r = !evento && mirada?.recibe?.propio && mirada.recibe;
+      const meta = r ? .15*r.sonrisa + .09*r.sorpresa - .17*r.pena : pose[1];
+      arco += (meta - arco) * (1 - Math.exp(-dt*5));
+      apertura += ((r ? r.boca : pose[2]) - apertura) * (1 - Math.exp(-dt*11));
     };
     const ondula = (l, lado) => {
       if (!l.length) return;
@@ -394,6 +396,15 @@
       const mv = Math.min(1, spd / (h * S * 1.5));
       tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7;
       const viaje = g.userData.viaje?.tick(dt);
+      const mirada = g.userData.observar?.(dt, !local && !g.userData.hold && !act && !viaje && mv < .15);
+      if (vuelo && mirada?.recibe) {
+        // El hocico avanza al recoger el premio y la cola lo sigue a
+        // través de la cadena de longitud fija. Mantener las colisiones.
+        const r = mirada.recibe;
+        tgt.x += h * r.giro * .60;
+        tgt.y += h * r.acento * .16;
+        tgt.z += h * r.acento * .23;
+      }
       if (viaje) {
         // En vuelo el hocico guía el arco. Al frenar, recoger la cabeza
         // con el resorte que ya arrastra la cola, sin recolocar eslabones.
@@ -417,7 +428,6 @@
       aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
-      const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
       if (vuelo) expresar(dt, mirada, viaje);
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
       // Hakuryū inclina el hocico, se asoma y vuelve a mirar al frente.
@@ -425,7 +435,7 @@
       // giro no altera la trayectoria, las distancias ni el eje del pedestal.
       if (vuelo) {
         const libre = (local || (mirada?.enTablero && !hold && mv < .15)) &&
-          !act && !forced && !dado && !mirada?.cara && !g.userData.gaze && !voz;
+          !act && !forced && !dado && !mirada?.recibe && !mirada?.cara && !g.userData.gaze && !voz;
         espera = libre ? espera + dt : 0;
         const u = (espera - 1.2) % 7.3;
         const asoma = smooth(u / .55) - smooth((u - .88) / .82);

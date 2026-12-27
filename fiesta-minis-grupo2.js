@@ -235,7 +235,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     sc.add(gomiPad(n * W + 1)); const sign = gomiSign(); sign.position.set(0, 0, -3.2); sc.add(sign);
     const P = []; const bin = (burn, x, z) => { const g = gomiBin(burn); g.position.set(x, 0, z); sc.add(g); return g; };
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const bl = bin(true, x - .62, -.9), br = bin(false, x + .62, -.9);
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(x, 0, 1.15); mon.rotation.y = Math.PI; mon.userData.tagY = 1.5; sc.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(x, walk.position.y + .02, 1.15); mon.rotation.y = Math.PI; mon.userData.tagY = 1.5; sc.add(mon);
       P.push({ x, bl, br, mon, pts: 0, k: 0, cursor: 0, review: [], item: null, t0: 0, combo: 0, cpu: cpu(S0, i) }); }
     // la misma lista de cosas para todos (justo)
     const seq = [...Array(80)].map(() => { const r = Math.random() < .5; const L = r ? RECY : BURN; return { e: L[ri(L.length)], r }; });
@@ -286,7 +286,9 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = rank(P); const oro = F.primeros(ord);
     P.forEach((p, i) => tags.set(i, `${oro.includes(i) ? '<b>1.º</b> · ' : ''}${p.pts} pts`)); tags.place();
     await C.banner(oro.length > 1 ? '¡Empate en primer lugar!' : `¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300);
-    F.celebrar(st, P, ord, 'cheer', 3); C.sfx.fan(); await sleep(1400); tags.rm(); return ord; } };
+    C.sfx.fan();
+    await F.remate(st, P, ord, 1400, { tags, altura: 1.8 });
+    tags.rm(); return ord; } };
 
 // ===================== 2) Zabuton: sillas musicales con cojines =====================
 // Primera entrada del segmento de carrera en el radio del cojín.

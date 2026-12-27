@@ -565,7 +565,7 @@ const miradas = {
 const notarPremio = (i, tipo) => {
   if (!S?.st || S.st.s !== S.board || G.FZ_CURM || !S.pl[i]?.obj) return;
   const ahora = performance.now(), p = S.pl[i];
-  p.obj.userData.premio = { tipo, fin: ahora + (tipo === 'sello' ? 1650 : 1070) };
+  p.obj.userData.premio = { tipo, inicio: ahora, fin: ahora + (tipo === 'sello' ? 1650 : 1070) };
   // Para los testigos, preferir al jugador del turno ante premios simultáneos.
   const actual = S.pl[S.cur]?.obj?.userData.premio;
   if (i === S.cur || S.focoPremio !== S.cur || !actual || ahora >= actual.fin) S.focoPremio = i;
@@ -573,19 +573,21 @@ const notarPremio = (i, tipo) => {
 const observar = (g, k) => {
   if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const [max, ladeo, espera, estilo] = miradas[k];
+  const recibir = G.FZ_ANIM?.recibir?.(k);
   const estado = { giro: 0, alto: 0, lado: 0, cara: null };
   let previo = null, dado = false, edad = 0;
   return (dt, libre) => {
     let giro = 0, alto = 0, lado = 0;
-    estado.cara = null;
+    estado.cara = estado.recibe = null;
     const turno = S?.st && S.st.s === S.board && S.pl?.[S.cur];
     const activo = turno && turno.obj;
     const disponible = libre && activo && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false;
+    let objetivo = null, premio = null, ave = false, ahora;
     if (disponible) {
-      const ahora = performance.now(), foco = S.pl[S.focoPremio]?.obj;
+      ahora = performance.now();
+      const foco = S.pl[S.focoPremio]?.obj;
       const propio = g.userData.premio;
       if (activo.userData.gaze > .35) objetivo = activo;
       else if (propio?.fin > ahora) { objetivo = g; premio = propio; }
@@ -621,6 +623,16 @@ const observar = (g, k) => {
       const pendiente = (objetivo.position.y - g.position.y + altura) / Math.max(1, d);
       alto = peso * (Math.max(ave ? -.23 : -.11, Math.min(.17, pendiente)) + impulso * eco);
       if (propio) alto *= pulso;
+      if (premio && recibir && peso > .45 && !g.userData.ride && !g.userData.post) {
+        // Los testigos reaccionan un poco más tarde que quien cobra.
+        const inicio = premio.inicio + (propio ? .35 : 1) * espera * 1000;
+        const r = estado.recibe = recibir(premio.tipo, (ahora - inicio) / (premio.fin - inicio), propio, peso);
+        if (r) {
+          alto += r.alto;
+          giro = Math.max(-max, Math.min(max, giro + r.giro));
+          lado += r.lado;
+        }
+      }
       if (peso > .45 && t > .035 && fase < .88) {
         if (perdido) estado.cara = propio ? 'sad' : 'focus';
         else if (premio) estado.cara = fase < .38 ? 'ilusion' : 'smile';
@@ -845,7 +857,7 @@ const pjMon = async (k, h) => {
     const libre = cur === acts.idle && !viaje && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
-    const respiro = porte?.tick(dt, active, libre);
+    const respiro = porte?.tick(dt, active, libre, mirada?.recibe);
     const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + (viaje?.alto || 0);
     const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + (viaje?.lado || 0);
     const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + (viaje?.giro || 0);
@@ -1194,8 +1206,8 @@ class Stage {
       const lt = rem > 4 ? Math.min((rem - 4) * .3, 8) : 0; this._lift += (lt - this._lift) * (1 - Math.exp(-dt * (lt > this._lift ? 3 : 1.6)));
       if (this._la.distanceToSquared(A) > 900) this._la.copy(A); else this._la.lerp(A, 1 - Math.exp(-dt * 6.5)); }
     (this._cp || (this._cp = new TH.Vector3())).copy(P); this.cam.position.copy(P); this.cam.position.y += this._lift; this.cam.lookAt(this._la); }
-  look(at, dist = 12, h = 10, side = 0, ruta = false) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
-    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side, ruta];
+  look(at, dist = 12, h = 10, side = 0, ruta = false, toma = null) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
+    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = toma || [at.clone(), dist, h, side, ruta];
     if (ruta && this.calm && this.calm() && localStorage.kFzCam !== '0') this.despejarRuta();
   }
   despejarRuta() {
@@ -1444,10 +1456,88 @@ const makeCloud = (col, h = 1.3, gris) => { const TH = T(), g = new TH.Group(), 
   const sw = new TH.Mesh(new TH.TorusGeometry(.17 * h, .05 * h, 8, 24, Math.PI * 1.6), gris ? new TH.MeshStandardMaterial({ color: 0xc9d2de, emissive: 0x8090a8, emissiveIntensity: .35, metalness: .4, roughness: .4, transparent: true }) : new TH.MeshStandardMaterial({ color: 0xffd45a, emissive: 0xffb300, emissiveIntensity: .4, transparent: true })); sw.position.set(.1 * h, -.15 * h, -.62 * h); sw.rotation.set(Math.PI / 2, 0, 0); g.add(sw);
   const rim = new TH.Mesh(new TH.TorusGeometry(.6 * h, .025 * h, 6, 40), new TH.MeshBasicMaterial({ color: new TH.Color(col), transparent: true, opacity: .85 })); rim.rotation.x = Math.PI / 2; rim.position.y = -.3 * h; g.add(rim);
   g.userData.mats = [mat, sw.material, rim.material].concat(g.userData.dk ? [g.userData.dk] : []); g.userData.gris = !!gris; return g; };
+// La cámara acompaña la altura estable del viaje, no el rebote de la ficha.
+// Un único destino por tramo permite a camStep amortiguar también los giros.
+const rutaAutomatica = st => {
+  const orb = st.orb;
+  return st.orbOn && !st.free && st.calm?.() && localStorage.kFzCam !== '0'
+    && !(orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1));
+};
+const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
+  const st = S.st;
+  if (!rutaAutomatica(st) || calmMini()) return null;
+  const alto = o.userData.h || 1.3, destino = o.position.clone();
+  const vertical = st.portrait, visita = ultimo && vecinos.length > 0;
+  // El cuerpo de Hakuryū mide 2,7 veces su altura y sigue al hocico.
+  // En vertical dejar sitio detrás para la cola y encima para el contador.
+  const vuela = !!o.userData.flyer;
+  const dragon = vuela || (visita && vecinos.some(r => r.obj.userData.flyer));
+  const altura = alto * (vuela ? 1.01 : .62);
+  const acercar = t => t * t * (3 - 2 * t);
+  const mezcla = (a,b,t) => a + (b-a)*t;
+  // El último encuadre pertenece a esta toma. Si el jugador toca la
+  // cámara, se respeta su órbita hasta que vuelva a centrarla.
+  const toma = [destino, 0, 0, 0, true];
+  const mira = (d, h, lado) => {
+    toma[1] = d; toma[2] = h; toma[3] = lado;
+    st.look(destino, d, h, lado, true, toma);
+  };
+  const dFin = (vertical ? 4.85 : 6.25) + (dragon ? (vertical ? 1.85 : 1.1) : 0);
+  const hFin = (vertical ? 3.15 : 3.6) + (dragon ? .55 : 0);
+  const llega = o.userData.ride ? LIFT * .58 : 0;
+  const centro = (elevacion, peso) => {
+    destino.copy(o.position);
+    if (visita) destino.lerp(casilla, peso);
+    destino.y = o.position.y + altura + elevacion;
+  };
+  return {
+    sigue(t, tan) {
+      if (!rutaAutomatica(st) || st.portrait !== vertical) return false;
+      const salida = primero ? acercar(Math.min(1,t*2)) : 1;
+      const freno = ultimo ? acercar(t) : 0;
+      const adelanto = (vuela ? -.36 : vertical ? .48 : .68) * salida * (1 - freno);
+      centro(-llega * freno, freno);
+      destino.addScaledVector(tan, adelanto);
+      // Abrir en la salida y acompañar la frenada desde tres cuartos.
+      const d = vertical ? 6.6 - .68*salida : 8.4 - .8*salida;
+      const h = vertical ? 5.4 - .82*salida : 6.2 - 1.05*salida;
+      mira(mezcla(vuela ? d + (vertical ? 1.25 : .55) : d,dFin,freno), mezcla(h,hFin,freno), mezcla(vertical ? 2.2 : 3.4, visita ? .28 : 1.8, freno));
+      return true;
+    },
+    baja(t, suelo) {
+      if (!rutaAutomatica(st) || st._last !== toma) return;
+      // El objetivo ya comenzó a bajar antes de que se deshiciera la nube.
+      centro(0,1);
+      destino.y = suelo + altura + (LIFT-llega)*(1-acercar(t));
+      mira(dFin,hFin,visita ? .28 : 1.8);
+    },
+    saludo() {
+      if (!visita || st._last !== toma || !rutaAutomatica(st)) return;
+      // Mirar en diagonal a la fila de dos para separar los perfiles.
+      // Para tres o cuatro ocupantes conservar algo más de vista superior.
+      const grupo = vecinos.length > 1;
+      const lateral = grupo ? (vecinos.length === 2 ? -.5 : -1.25) : -2.55;
+      const minimo = (grupo ? 1.9 : 1.6) / (Math.tan(st.cam.fov*Math.PI/360) * st.cam.aspect);
+      const cerca = vertical ? (dragon ? 7.65 : 5.1) : (dragon ? 6.37 : 6.15);
+      const fondo = Math.max(cerca, minimo) / (vertical ? 1.3 : 1);
+      st.tween(1380, (_, t) => {
+        if (st._last !== toma || !rutaAutomatica(st) || st.portrait !== vertical) return;
+        const k = acercar(Math.min(1,t/.61)), arco = acercar(t);
+        centro(0,1);
+        mira(mezcla(dFin,fondo,k),mezcla(hFin,grupo ? 5 : dragon ? 3.05 : 1.95,k),mezcla(.28,lateral,arco));
+      });
+    }
+  };
+};
 const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride || o.userData.flyer) return; /* el dragón divino vuela solo (antes este comentario era «//» y se comía el resto de la línea: cl sin definir y el juego se trababa al tirar el dado) */ const ch = o.userData.h || 1.3, cl = makeCloud(COLS[i], ch * .82, gris); cl.position.copy(o.position).add(new TH.Vector3(0, .3 * ch, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
   if (gris) { tone(330, 0, .35, 'sine', .07, 200); tone(220, .12, .4, 'triangle', .04, 150); S.st.burst(cl.position.clone(), ['#9aa3b0', '#d6dbe3'], 14, { spd: 2.5, size: .5, life: 500 }); }
   else { tone(700, 0, .12, 'sine', .07, 1100); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0'], 14, { spd: 2.5, size: .5, life: 500 }); }
   const viaje = o.userData.viaje, calma = o.userData.viajeCalmo;
+  if (rutaAutomatica(S.st) && !calmMini()) {
+    const centro = o.position.clone();
+    centro.y += ch * .62 + LIFT;
+    S.st.look(centro, ...walkCam());
+  }
   await S.st.tween(320, (k, t) => {
     cl.scale.setScalar(.01 + (calma ? k : eBack(k)) * .99);
     if (viaje || calma) cl.position.y = o.position.y + .04 * ch;
@@ -1477,7 +1567,7 @@ const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if 
     cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; });
     if (gris && t - (fol.r || 0) > .14) { fol.r = t; S.st.burst(cl.position.clone().add(new TH.Vector3((Math.random() - .5) * .8 * ch, -.3 * ch, (Math.random() - .5) * .8 * ch)), ['#a9c4e6', '#dfe8f5'], 2, { spd: .4, size: .16, life: 450, g: 9 }); } };
   o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
-const cloudOff = async (i) => {
+const cloudOff = async (i, plano) => {
   const o = S.pl[i].obj, cl = o?.userData.ride;
   if (!cl) return;
   const j = S.st.upd.indexOf(o.userData.rideF);
@@ -1508,6 +1598,7 @@ const cloudOff = async (i) => {
   await S.st.tween(300, (k, t) => {
     viaje?.bajar(t);
     o.position.y = y1 - LIFT * (viaje ? t * t : k * k);
+    plano?.baja(t,y0);
   });
   o.position.y = y0; sfx.land(); o.userData.hitK = .6;
   S.st.burst(o.position.clone().setY(y0 + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
@@ -1523,14 +1614,20 @@ const walkStart = t => {
   return .5 * u * u * u * (1 - .5 * u);
 };
 const walkStop = t => 1 - walkStart(1 - t);
-const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
+const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
   const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj && !r.out), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
   if (!last && others.length) others.forEach(r => { const ro = r.obj; faceTo(ro, a.x, a.z, 250); act(ro, Math.random() < .5 ? 'wave' : 'cheer', 1.4); const r0 = ro.position.clone(); S.st.tween(700, (k) => { ro.position.copy(r0).addScaledVector(side, -.45 * Math.sin(k * Math.PI)); }); });
   // camino suave: curva por las casillas (antes, ahora, la que sigue), paso tranquilo y cámara lateral fija que lo sigue
   const swerve = !last && others.length ? .95 : 0, first = !!S._w0; S._w0 = 0;
   const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? (S._wNx != null ? S._wNx : nexts(to)[0]) : null, nq = nn != null ? S.pts[nn] : null;
   const c3 = nq ? new TH.Vector3(nq.x, .3 + tileY(nn), nq.z) : b.clone().add(b.clone().sub(a)); S._wPrev = a.clone();
-  const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; ['x', 'y', 'z'].forEach(c => { out[c] = .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3); }); return out; };
+  // La misma curva, sin listas de ejes ni funciones nuevas en cada
+  // muestra de posición, dirección y mirada.
+  const eje = (a,b,c,d,t,t2,t3) => .5 * (2*b + (-a+c)*t + (2*a-5*b+4*c-d)*t2 + (-a+3*b-3*c+d)*t3);
+  const cr = (p0,p1,p2,p3,t,out) => {
+    const t2=t*t, t3=t2*t;
+    out.set(eje(p0.x,p1.x,p2.x,p3.x,t,t2,t3),eje(p0.y,p1.y,p2.y,p3.y,t,t2,t3),eje(p0.z,p1.z,p2.z,p3.z,t,t2,t3));
+  };
   const pace = first && last ? t => t * t * (3 - 2 * t) : first ? walkStart : last ? walkStop : t => t;
   const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
   // La tangente recoge también el rodeo. Sin impulso lateral al entrar o salir.
@@ -1563,6 +1660,7 @@ const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o =
   let prev = 0;
   const track = localStorage.kFzCam !== '0';
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
+  let plano = planoRuta(o, first, last, q, others);
   const seconds = ms * RIT() / 1000;
   const viaje = (o.userData.ride || o.userData.flyer) ? o.userData.viaje : null;
   await S.st.tween(ms, (k, t) => {
@@ -1594,26 +1692,48 @@ const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o =
         viaje.paso(v, 4 * v * arranca, 4 * v * para, lado * v);
       }
     }
-    // Enfoque adelantado, acotado en curvas y centrado al pararse.
+    if (plano?.sigue(t, tan)) return;
+    plano = null;
+    // Enfoque habitual en cámara manual y movimiento reducido.
     const lead = (track ? .38 : 0) * Math.min(1, first ? t * 3 : 1, last ? (1 - t) * 3 : 1);
     tmp.copy(o.position).addScaledVector(tan, lead);
     tmp.y += height;
     S.st.look(tmp, ...cam);
   }, pace);
-  if (last) S._wPrev = null;
+  if (last) {
+    S._wPrev = null;
+    // Ya se consumió el último paso. No tapar al vecino con un 1 y una
+    // flecha que ya no indican ningún desplazamiento durante el saludo.
+    contador?.userData.off?.();
+  }
   if (last && o.userData.flyer) viaje?.apoyar();
   const aterriza = last && !!o.userData.ride;
-  if (aterriza) await cloudOff(i);
+  if (aterriza) await cloudOff(i, plano);
   if (last) {
     if (!aterriza) sfx.land();
     S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
+    plano?.saludo();
     if (others.length) { others.forEach(r => { const ri2 = S.pl.indexOf(r), [ex, ez] = spot(ri2, to), r0 = r.obj.position.clone(), r1 = new TH.Vector3(q.x + ex, r0.y, q.z + ez); S.st.tween(450, (k) => r.obj.position.lerpVectors(r0, r1, eOut(k))); });
       await sleep(300); const r = others[0].obj; faceTo(o, r.position.x, r.position.z); others.forEach(r2 => faceTo(r2.obj, b.x, b.z)); await sleep(300);
       const bump = Math.random() < .5; act(o, bump ? 'jump' : 'wave', 1.6); others.forEach(r2 => act(r2.obj, bump ? 'fall' : 'wave', bump ? 1.4 : 1.6));
       if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
       await sleep(900); } }
-  if (last) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
-const hopTo = async (i, to, last, salida) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last, salida); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
+  if (last && !plano) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
+const hopTo = async (i, to, last, salida, contador) => {
+  const p = S.pl[i], o = p.obj;
+  p.out = 0;
+  if (o?.userData.act) {
+    // Durante el saludo mantener el hocico frente al vecino. El vuelo
+    // libre dibuja una órbita ancha que atravesaría la otra ficha.
+    const grupo = last && S.pl.filter(r => r.pos === to && r.obj && !r.out);
+    const vuelos = grupo && grupo.length > 1 && grupo.filter(r => r.obj.userData.flyer);
+    if (!vuelos || !vuelos.length) return pjStep(i, to, last, salida, contador);
+    const previos = vuelos.map(r => r.obj.userData.hold);
+    vuelos.forEach(r => { r.obj.userData.hold = true; });
+    try { return await pjStep(i, to, last, salida, contador); }
+    finally { vuelos.forEach((r,j) => { r.obj.userData.hold = previos[j]; }); }
+  }
+  const a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
   const start = o.rotation.y, turn = angTo(start, Math.atan2(b.x - a.x, b.z - a.z)) - start;
   const cam = walkCam();
   sfx.hop();
@@ -1858,7 +1978,7 @@ const stepBadge = (i, n, from) => {
     const o = p.obj;
     if (!o || !sp.parent) return;
     const now = performance.now(), h = o.userData.h || 1.3;
-    target.copy(o.position); target.y += 1.05*h + 1.05;
+    target.copy(o.position); target.y += (o.userData.flyer ? 1.96 : 1.05)*h + 1.05;
     const k = from && !reduced ? Math.min(1,(now-start)/420) : 1;
     if (k < 1) sp.position.lerpVectors(from,target,1-Math.pow(1-k,3));
     else sp.position.copy(target);
@@ -1970,7 +2090,17 @@ const planoDado = (i, nd, lento) => {
   st.look(centro, fondo, 1.3);
   st.camT.copy(centro); st.camT.y += 1.3; st.camT.z += fondo;
   const desde = obj.rotation.y, hasta = angTo(desde, 0);
-  enlaceCamara(st, 620, k => { obj.rotation.y = desde + (hasta - desde) * k; });
+  const plano = { vista: st._last, centro, fondo, frente: hasta, listo: false };
+  enlaceCamara(st, 620, k => { obj.rotation.y = desde + (hasta - desde) * k; })
+    .then(() => { plano.listo = true; });
+  return plano;
+};
+// Velocidad de caída parabólica y un apoyo blando, sin aplastar el modelo.
+// Hermite en el último quinto para llegar al suelo con velocidad cero.
+const alturaRegreso = k => {
+  if (k <= .8) return 1 - k * k;
+  const t = (k - .8) * 5;
+  return (1 - t) * (1 - t) * (.36 + .4 * t);
 };
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
@@ -1979,7 +2109,18 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
   // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
-  planoDado(i, nd, slow);
+  const st = S.st, reducido = calmMini(), cine = !reducido && localStorage.kFzCam !== '0';
+  let plano = planoDado(i, nd, slow);
+  // Hasta decidir la cara, sólo acompañar con la mirada de cámara.
+  // Cambiar la posición del ojo alteraría frontFace y el resultado.
+  const propio = () => cine && plano.listo && st._last === plano.vista && !st.dead && !st.free;
+  const seguir = (dx, k) => {
+    if (!propio()) return;
+    st.camAt.copy(plano.centro);
+    st.camAt.y += .22 * k;
+    st.camAt.x += dx * .1 * k;
+    if (st._la) st._la.copy(st.camAt);
+  };
   o0.userData.gaze = 1; o0.userData.lean = .1;
   for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
@@ -1987,8 +2128,46 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
   // Mario 2026-12-18: al golpearlo rebota con física (sube, cae y se asienta como resorte) y se inclina un poco; los otros dados también se mueven (DZ.kickOff)
   let espacio = separacionDado;
-  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * espacio + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
-    if (hl) { hl.position.set(px, py + ky, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
+  // El filtro de fiesta-scene2 despeja el eje central cada cuadro. Con
+  // varios dados también hay que dejar libres los dos saltos laterales.
+  const laterales = [];
+  if (nd > 1 && S.occ && localStorage.kFzOcc !== '0') {
+    const caja = new TH.Box3(), lado = (nd - 1) * espacio / 2 + .72;
+    for (const arbol of S.occ) {
+      const q = arbol.position;
+      if (q.z < bz - 1 || q.z > bz + plano.fondo + 4 || Math.abs(q.x - bx) > lado + 4) continue;
+      caja.setFromObject(arbol);
+      if (caja.max.z > bz && caja.min.x < bx + lado && caja.max.x > bx - lado &&
+          caja.max.y > by + .5 && caja.min.y < by + 4.5) laterales.push(arbol);
+    }
+  }
+  const corona = DZ?.corona?.();
+  let spin = true, giro = 0;
+  const f = (t, dt) => {
+    if (st._last === plano.vista && !st.free) {
+      for (const arbol of laterales) arbol.visible = false;
+    }
+    // En tiradas múltiples se orienta al siguiente dado antes del salto.
+    if (!reducido && nd > 1 && plano.listo) {
+      const lado = spin && vals.length < nd ? vals.length - (nd - 1) / 2 : 0;
+      giro += (.36 * lado - giro) * (1 - Math.exp(-dt * 10));
+      o0.rotation.y = plano.frente + giro;
+    }
+    dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * espacio + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
+    if (hl) {
+      const actual = d === vals.length;
+      if (corona && actual && hl.material.map !== corona) {
+        hl.material.map = corona; hl.material.color.set(0xffffff);
+        hl.material.blending = TH.NormalBlending;
+      }
+      hl.position.set(px, py + ky, pz - .35);
+      if (corona && hl.material.map === corona) {
+        const pulso = reducido ? 0 : Math.sin(t * 3 + d);
+        hl.material.rotation = reducido ? 0 : -.18 + pulso * .16;
+        hl.material.opacity = actual ? 1 : nd === 1 ? .88 : .36;
+        hl.scale.setScalar(actual ? (nd === 1 ? 2.96 : 2.72) + .06 * pulso : nd === 1 ? 2.64 : 2.14);
+      } else hl.scale.setScalar(3.2);
+    }
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
@@ -1996,7 +2175,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
       const st = S.st;
       await mapPeek(i);
-      if (S && S.st === st) planoDado(i, nd, slow);
+      if (S && S.st === st) plano = planoDado(i, nd, slow);
     } : null);
     else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
     stopDrum(); if (slow) { clearInterval(ft); }
@@ -2005,46 +2184,95 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     // El apoyo permanece fijo hasta el despegue, también con dos y tres dados.
     const dx = bx + (d - (nd - 1) / 2) * espacio - x0;
     // Reserva tres décimas para el giro de las esquinas y la elevación del propio clip.
-    const rise = Math.max(.6, 2.7 - (o.userData.h || 1.4));
-    o.userData.gaze = .4;
-    await S.st.tween(130, k => { o.rotation.x = tilt + .09 * k; });
-    J.voice(i, 'hup'); act(o, 'jump', .9);
+    // El hocico del dragón ya flota sobre la casilla. Su empuje evita
+    // sumar un segundo salto al resorte que arrastra la cabeza y la cola.
+    const rise = o.userData.flyer ? .64 : Math.max(.6, 2.7 - (o.userData.h || 1.4));
+    const acompanar = propio();
+    const banco = o.rotation.z;
+    const gesto = reducido ? 0 : o.userData.flyer ? .58 : 1;
+    await st.tween(130, k => {
+      o.userData.gaze = 1 - .42 * k;
+      o.rotation.x = tilt + .11 * gesto * k;
+    }, miniEase);
+    J.voice(i, 'hup'); act(o, o.userData.flyer ? 'push' : 'jump', .9);
     await S.st.tween(190, k => {
-      o.rotation.x = tilt + .09 * (1 - k);
-      o.position.x = x0 + dx * k * k * (3 - 2 * k);
+      const u = k * k * (3 - 2 * k), arco = 4 * k * (1 - k);
+      o.userData.gaze = .58 - .18 * u;
+      o.rotation.x = tilt + gesto * (.11 * (1 - u) - .055 * arco);
+      o.rotation.z = banco - gesto * .057 * dx * arco;
+      o.position.x = x0 + dx * u;
       o.position.y = y0 + rise * k * (2 - k);
+      if (acompanar) seguir(dx, u);
     }, t => t);
-    o.userData.hitK = 1; spin = false; if (DZ) DZ.impact(die, o, d, nd, dice); else { sfx.hit(); J.flash(140); J.shake(.22, 240); J.shock(die.position.clone(), '#ffffff', 3.4, 380); J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]); }
+    o.userData.hitK = 1; spin = false;
+    if (DZ) DZ.impact(die, o, d, nd, dice);
+    else {
+      sfx.hit();
+      if (!reducido) {
+        J.shock(die.position.clone(), '#ffffff', 3.4, 380);
+        J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]);
+      }
+    }
     // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
     const front = frontFace(die); // Mario: al pegarle se detiene y vale el número que quedó al frente
     die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(60); spin = true;
     const n = slow ? face : front; if (slow) { S.st.s.remove(fs); try { fs.material.map && fs.material.map.dispose(); fs.material.dispose(); } catch (_) { } const fi = S.st.upd.indexOf(fsF); if (fi >= 0) S.st.upd.splice(fi, 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
     // Redistribuye 50 ms de la pausa del impacto al aterrizaje sin alargar la tirada.
     await S.st.tween(310, k => {
-      o.position.x = x0 + dx * (1 - k * k * (3 - 2 * k));
-      o.position.y = y0 + rise * (1 - k * k);
+      const u = 1 - k * k * (3 - 2 * k);
+      o.position.x = x0 + dx * u;
+      o.position.y = y0 + rise * alturaRegreso(k);
+      o.rotation.z = banco + gesto * .038 * dx * 4 * k * (1 - k);
+      o.rotation.x = tilt + gesto * .074 * Math.sin(Math.PI * k) ** 2;
+      o.userData.gaze = 1 - .6 * u;
+      if (acompanar) seguir(dx, u);
     }, t => t);
-    o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .35;
+    o.rotation.x = tilt; o.rotation.z = banco;
+    o.position.set(x0, y0, o.position.z); sfx.land();
+    if (!reducido && !o.userData.flyer) J.dust(o.position.clone(), 6);
+    o.userData.hitK = .35;
     o.userData.gaze = 1;
   }
   const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd, tri = nd === 3 && new Set(vals).size === 1, dbl = !!(nd > 1 && !slow && new Set(vals).size < nd && DZ && DZ.dragon), bonus = tri ? 10 : 5;
   if (nd > 1 && DZ && !dbl) { await S.st.tween(260, k => { espacio = separacionDado + (1.4 - separacionDado) * k; }, miniEase); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
-  await sleep(nd > 1 ? 750 : 720);
+  // Usar el tiempo de lectura para aproximarse al personaje y al número.
+  // No intervenir en el plano especial del dragón ni en la cámara manual.
+  const lectura = nd > 1 ? 750 : 720;
+  if (!dbl && propio()) {
+    const ojo = st.camT.clone(), aspecto = st.cam.aspect;
+    const avance = nd > 1 && st.portrait ? .32 : .68;
+    await st.tween(lectura, k => {
+      if (!propio() || st.cam.aspect !== aspecto) return;
+      st.camT.copy(ojo); st.camT.z -= avance * k; st.camT.y -= .42 * k;
+      st.camP.copy(st.camT);
+    }, miniEase);
+  } else await sleep(lectura);
+  if (nd > 1 && plano.listo) o0.rotation.y = plano.frente;
   // el dado revienta en pedacitos y el número baja a la cabeza del personaje; con dobles (o triples) sale el Dragón (Mario 2026-12-18)
   let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
   if (dbl) { let r = null; try { r = await DZ.dragon({ i, dice, vals, th: dth, bonus }); } catch (e) { console.warn('dragón', e); dice.forEach(die => J.shatter(die, dth.chip)); } if (!S) return { n: tot, num: null }; if (r) at0 = r; }
   else dice.forEach(die => { if (DZ) DZ.burst(dth, die.position.clone(), 12, .9); J.shatter(die, dth ? dth.chip : dcol); });
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
-  if (dbl || avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, 'luz'); J.voice(i, 'yay'); }
-  else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, 'gotas'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
-  else { act(o0, 'jump', 1); J.emote(o0, 'nota', 1000); J.voice(i, 'ok'); }
+  const celebra = dbl || avg >= 4.5, bajo = !celebra && avg <= 2;
+  if (celebra) { act(o0, 'cheer', 1.6); J.emote(o0, 'luz'); J.voice(i, 'yay'); }
+  else if (bajo) { J.emote(o0, 'gotas'); J.voice(i, 'aw'); J.sad(); }
+  else { J.emote(o0, 'nota', 1000); J.voice(i, 'ok'); }
   if (dbl) addF(i, bonus); // bendición del dragón
   // Aprovechar la reacción para abrir hacia el recorrido, sin añadir esperas.
   const pos = o0.position.clone();
   pos.y += (o0.userData.h || 1.3) * .32;
   S.st.look(pos, ...walkCam());
-  await Promise.all([enlaceCamara(S.st, 700), sleep(700)]);
+  // Un saludo breve, reverencia o celebración dentro del propio enlace.
+  // Al empezar a andar no quedan temporizadores que cambien la mirada.
+  const base = o0.rotation.x;
+  const amplitud = reducido ? 0 : o0.userData.flyer ? .5 : 1;
+  await Promise.all([enlaceCamara(st, 700, null, -.62), st.tween(700, k => {
+    const u = k < .4 ? miniEase(k / .4) : miniEase((1 - k) / .6);
+    o0.userData.gaze = (bajo ? -.9 : celebra ? .55 : -.4) * u;
+    o0.rotation.x = base + amplitud * (bajo ? .14 : celebra ? -.055 : .08) * u;
+  }, t => t)]);
+  o0.rotation.x = base; o0.userData.gaze = 0;
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   return { n: tot, num };
 };
@@ -2497,7 +2725,7 @@ const walk = async (i, n, num) => {
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k);
     num?.userData.point?.(p.pos,nx);
-    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
+    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, null, num); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
@@ -2740,7 +2968,7 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
 const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); const nube = back > 0 && p.obj && p.obj.userData.act; if (nube) { S._w0 = 1; S._wPrev = null; await cloudOn(i, 1); }
   const badge = back ? stepBadge(i,back) : null;
   for (let k = 0; k < back; k++) {
-    const prev = p.hist.pop(); badge.userData.point(p.pos,prev); p.pos = prev; S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1);
+    const prev = p.hist.pop(); badge.userData.point(p.pos,prev); p.pos = prev; S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1, null, badge);
     if (k+1 < back) badge.userData.set(back-k-1);
   }
   badge?.userData.off(); S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
