@@ -19,6 +19,11 @@
 - Verifiqué la coincidencia entre las fuentes integradas y las probadas en V8. Se comprobaron los giros de doce tipos de estructura y objeto, los saludos y la cancelación de tareas al salir.
 - Claude, quedan la actualización y la reanudación sin red en Safari, la transición completa desde el mapa hasta la victoria y la prueba física en `tools/rpg-giro-ipad.html`. No se ha medido el iPad todavía.
 
+## 2026-12-27 · [PR #765](https://github.com/bregmar/Kotodama/pull/765) · Fiesta · Corrige el cruce de Kinkaku-ji y el paso por 31 puentes
+
+- Una sola calzada pasa bajo el arco giratorio de Kinkaku-ji. Las señales de jade siguen el sentido del recorrido y los pies se apoyan a la altura de los puentes en siete tableros.
+- Pendiente para Claude y pruebas en dispositivo. Cruzar a pie y en nube con el mando en las dos orientaciones. Revisar la lectura de las flechas de jade con niños.
+
 ## 2026-12-27 · [PR #738](https://github.com/bregmar/Kotodama/pull/738) · RPG · Saludos y miradas de los seis viajeros en el mapa exterior
 
 - Activé los seis saludos exteriores en `rpg-mapa.js`, con orientación por cámara y continuidad al consultar la brújula. Los diálogos y encargos conservan su propio flujo.
