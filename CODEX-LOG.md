@@ -1538,6 +1538,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - En Chromium, 74 minijuegos con CPU devolvieron resultado, sin controles sobrantes. Repetí Zen, Tanuki, Sumo y Avioncitos de Papel tras el ajuste de dificultad. Verifiqué turno, minijuego, gestos, fichas y regreso en tres rondas completas de Kendama, Tanuki y Zen. Al cambiar de v416 a v417 el navegador conservó medios y datos de prueba. Los 17 archivos de juego actualizados coincidieron sin conexión.
 - Para Claude, comprobar partidas largas, fluidez y mandos en iPad e iPhone físicos. Probar el ángulo oblicuo de Kasuga al girar libremente y la dificultad con jugadores de distintas edades. Las partidas automáticas validan el flujo de cada juego. Queda la prueba de equilibrio en familia.
 
+## 2026-12-27 · [PR #666](https://github.com/bregmar/Kotodama/pull/666) · Fiesta · Pliegues de piernas y ropa
+
+- En `fiesta.js` suavicé el movimiento entre vértices vecinos de piernas y telas, preservé la falda y las mangas de Yukata y corregí el redondeo de los pesos al preparar cada malla. Kappa pasó de un estiramiento máximo del 14,52 % de su altura al 5,64 %. Mejoraron también Kodama, Raijin e Inoshishi.
+- `tools/fiesta-costuras.html` verificó 2.961 poses en 21 modelos, la copia de Kappa desde caché y valores finitos en siete gestos de Tanuki y 18 movimientos de Hakuryū. Capturas en `docs/revision/pro-gestos/` con tamaños de iPad y iPhone en Chromium.
+- Pendiente para Claude en iPad físico. Revisar los cambios de pose y las mangas de Yukata, además de la victoria de Samurái y la reverencia de Monje, cuyos picos subieron 0,16 y 0,11 puntos. Sin publicar ni cambiar versión.
+
 ## 2026-12-26 · [PR #642](https://github.com/bregmar/Kotodama/pull/642) · RPG · El tercer golpe
 
 - En Hoshimura, Kaito puede pedir ayuda a papá o a Zumian antes de caer ante Mugon. La elección vuelve en Gion y en la cima. Revisé la voz de las cuatro bestias, la segunda derrota en Asakusa y la respuesta del herrero al final.
