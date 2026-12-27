@@ -30,6 +30,11 @@
 - La luz de relleno distingue las mejillas y el hombro en sombra. Se reduce el parpadeo del tejido a distancia. La sombra ancha se proyecta en sentido opuesto al sol, con el apoyo de cada pie separado del aro de turno.
 - Pendiente para Claude y pruebas en dispositivo. Revisar el contraste de los personajes con brillo automático al jugar en exterior y de noche.
 
+## 2026-12-27 · [PR #775](https://github.com/bregmar/Kotodama/pull/775) · Fiesta · Planos de victoria y empates para 16 duelos y seis minijuegos de equipo
+
+- La cámara sigue a los ganadores al terminar la partida y conserva al grupo en cuadro cuando empatan. Un rótulo identifica el resultado de cada juego durante la celebración.
+- Pendiente para Claude. Revisar el paso al reparto de fichas en iPad vertical con dos mandos y verificar un empate de grupo. Integrar junto al PR #772 para que el mazo quede en el suelo.
+
 ## 2026-12-27 · [PR #762](https://github.com/bregmar/Kotodama/pull/762) · Fiesta · Reduce la memoria gráfica en pantallas de alta densidad
 
 - El tablero conserva la resolución del lienzo y filtra los bordes en el pase de color. En pantallas densas y grandes se evita la copia multimuestreada de color y profundidad.
