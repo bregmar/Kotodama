@@ -275,6 +275,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     pop() { ch.ps.x = .02; ch.ps.v = 0; ch.ps.t = 1; ch.pr.x = -Math.PI * 2; ch.pr.v = 0; ch.pr.t = 0; },
     tick, ch, C,
   };
+  let espera = 0;
   // ---------- cada cuadro ----------
   function tick() { const now = performance.now() / 1000; let dt = C.last ? Math.min(.05, now - C.last) : 1 / 60; C.last = now; if (dt <= 0) return;
     const t = {}; for (const n in ch) t[n] = 0; t.ps = 1;
@@ -287,6 +288,21 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
     if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
     if (firma && expresivo) {
+      // Durante una pausa en el diálogo comprueba su farol. Sin objetos
+      // ofrece una pata, mira al jugador y ladea el sombrero. Usar los
+      // mismos resortes y topes que la conversación para poder interrumpirlo.
+      const libre = (g.userData.escaparate || g.userData.pjHost) && !C.gest && !C.talk && !C.look && !C.freeze;
+      espera = libre ? espera + dt : 0;
+      if (espera > 1.3) {
+        const u = (espera - 1.3) % 7.5;
+        const mirar = bump(u, 0, .48) - bump(u, .73, 1.21);
+        const ofrecer = bump(u, .15, .72) - bump(u, 1.12, 1.66);
+        const vuelta = bump(u, .81, 1.18) - bump(u, 1.32, 1.7);
+        t.hy += .38 * mirar; t.hx += .21 * mirar - .06 * vuelta;
+        t.hz += .12 * vuelta; t.ty += .06 * mirar;
+        t.lz += (lanP?.visible ? .31 : .41) * ofrecer;
+        t.ly -= .34 * ofrecer; t.rz += .08 * mirar;
+      }
       // Contrapeso con retraso. El sombrero sigue unido a la cabeza,
       // las patas al suelo y el farol sigue colgando del mismo punto.
       const alza = Math.max(0, t.lz, t.rz);

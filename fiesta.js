@@ -496,6 +496,35 @@ const pjCloseMotion = (clip, secs, TH) => {
     }
   }
 };
+// El reposo del monje contenía un giro de cabeza de 13° en 33 ms.
+// Filtrar una vez en el tiempo del clip. Las dos pistas conservan la
+// duración y los extremos, sin retrasar la mirada a eventos del tablero.
+const pjMonkIdle = (clips, TH) => {
+  const clip = clips.find(c => c.name === 'idle');
+  const suma = new TH.Quaternion(), muestra = new TH.Quaternion();
+  for (const tr of clip?.tracks || []) {
+    if (!/^(Head|neck)\.quaternion$/.test(tr.name)) continue;
+    const { times, values } = tr;
+    if (times.length < 4 || values.length !== times.length * 4) continue;
+    const filtrado = values.slice();
+    for (let i = 1; i < times.length - 1; i++) {
+      const radio = Math.min(.35, times[i], clip.duration - times[i]);
+      if (radio <= 0) continue;
+      suma.fromArray(values, 4*i);
+      let peso = 1;
+      for (const paso of [-1,1]) {
+        for (let j = i + paso; j >= 0 && j < times.length; j += paso) {
+          const w = 1 - Math.abs(times[j] - times[i]) / radio;
+          if (w <= 0) break;
+          peso += w;
+          suma.slerp(muestra.fromArray(values, 4*j), w / peso);
+        }
+      }
+      suma.normalize().toArray(filtrado, 4*i);
+    }
+    tr.values = filtrado;
+  }
+};
 // En el festejo del Monje, el hombro derecho pasa de 180° y vuelve.
 // Al reducir el gesto, slerp elegiría de pronto el camino opuesto. Seguir
 // la rama continua y redondear solo el extremo antes de mezclar las poses.
@@ -553,6 +582,7 @@ const observar = (g, k) => {
     const activo = turno && turno.obj;
     const disponible = libre && activo && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && S.pl.some(p => p.obj === g);
+    estado.enTablero = !!disponible;
     let objetivo = null, premio = null, ave = false;
     if (disponible) {
       const ahora = performance.now(), foco = S.pl[S.focoPremio]?.obj;
@@ -607,6 +637,7 @@ const observar = (g, k) => {
 const pjMon = async (k, h) => {
   if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) { d.userData.observar = observar(d, k); return d; } } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
   const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
+  if (k === 'monje') pjMonkIdle(gl.animations, TH);
   if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
@@ -803,9 +834,14 @@ const pjMon = async (k, h) => {
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     const mirada = HB && atencion && atencion(dt, cur === acts.idle && idleT > .12);
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
-    const vertical = A.gz * GZ + (mirada?.alto || 0);
-    if (HB && HB.parent && (Math.abs(vertical) > .002 || mirada &&
-        (Math.abs(mirada.giro) > .002 || Math.abs(mirada.lado) > .002))) {
+    const libre = cur === acts.idle && !g.userData.post && !g.userData.ride &&
+      (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
+        !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
+    const respiro = porte?.tick(dt, active, libre);
+    const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0);
+    const lado = (mirada?.lado || 0) + (respiro?.lado || 0);
+    const giro = (mirada?.giro || 0) + (respiro?.giro || 0);
+    if (HB && HB.parent && (Math.abs(vertical) > .002 || Math.abs(giro) > .002 || Math.abs(lado) > .002)) {
       HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2);
       GQ.multiply(GQ2);
       gazeBefore.copy(HB.quaternion);
@@ -813,18 +849,17 @@ const pjMon = async (k, h) => {
       // no siempre mira al eje Z y una muñeca no debe seguir el giro.
       GA.set(1, 0, 0).applyQuaternion(GQ);
       HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, -vertical));
-      if (mirada) {
+      if (giro || lado) {
         GA.set(0, 0, 1).applyQuaternion(GQ);
-        HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, mirada.lado));
+        HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, lado));
         GA.set(0, 1, 0).applyQuaternion(GQ);
-        HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, mirada.giro));
+        HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA, giro));
       }
       HB.quaternion.normalize();
       gazeAfter.copy(HB.quaternion); gazing = true;
     }
-    porte?.tick(dt, active);
     apoyo?.(dt, active);
-    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : mirada?.cara);
+    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : mirada?.cara, mirada);
     porte?.seguir(dt);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
@@ -3806,6 +3841,7 @@ const csStage = (host) => {
     if (retrato && lw) encuadrar(zoomBase, .74);
     if (cur) {
       cur.userData.acentoSel?.undo();
+      delete cur.userData.escaparate;
       delete cur.userData.acentoSel; delete cur.userData.inicioSel;
       cur.userData.gaze = 0;
       if (cur.userData.flyer) { cur.userData.hold = cur.userData.pedestal = false; cur.position.set(0,0,0); pose.scale.setScalar(1); }
@@ -3905,6 +3941,7 @@ const csStage = (host) => {
     pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
     show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
       entrada = performance.now();
+      m.userData.escaparate = true;
       if (retrato) {
         if (!m.userData.lookDressed && m.userData.pj) G.FZ_LOOK?.dress?.(m, false);
         // No heredar la espalda de la figura anterior. Hakuryū abre a
