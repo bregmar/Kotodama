@@ -580,15 +580,26 @@ const descanso = (id, periodo, ficha) => {
 A.viaje = id => {
   if (!A.on || (id !== 'hakuryu' && !tirada[id]) || localStorage.kFzVida === '0' ||
       localStorage.kFzFirmas === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const [ , mano ] = perfilVictoria(id);
+  // Al llegar, cada cuerpo devuelve el peso a las plantas a su manera.
+  // Duración, cabeceo, apertura y recogida de brazos, ladeo y eco de ropa.
+  const [tipo, mano, , , demora] = perfilVictoria(id);
+  const [duracion, asiente, hombro, flexion, ladeo, eco] = ({
+    patita:     [.46, .087, .42, .47, .071, .86],
+    fuerza:     [.56, .142, .38, .74, .016, .49],
+    guardia:    [.47, .105, .20, .60, .020, .37],
+    saludo:     [.51, .080, .34, .37, .063, .76],
+    vuelo:      [.65, .094, .49, .18, .039, .64],
+    abanico:    [.62, .115, .28, .36, .048, .43],
+    reverencia: [.70, .154, .14, .28, .012, .21]
+  })[id === 'hakuryu' ? 'vuelo' : tipo];
   const ala = id === 'grulla' || id === 'fenix' || id === 'tengu';
   const peso = ({ monje:.50, buda:.52, geisha:.65, zumian:.86, inoshishi:1.12, kodama:1.08 })[id] || 1;
   const pose = { cuerpo:0, banco:0, giro:0, lado:0, alto:0, abre:0, codo:0, curva:0, aire:0, cara:null };
   const arco = t => t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2;
-  let edad = Infinity, tierra = false, carga = 0, salto = 0;
+  let edad = Infinity, tierra = false, llegada = false, carga = 0, salto = 0;
   let vel = 0, salida = 0, freno = 0, curva = 0, baja = 0, fase = 0;
   const paso = (v, empuje, parada, lado) => {
-    edad = 0; tierra = false; carga = salto = baja = 0;
+    edad = 0; llegada = tierra = false; carga = salto = baja = 0;
     vel = v; salida = empuje; freno = parada; curva = Math.tanh(lado * 2.5);
   };
   const montar = t => {
@@ -604,7 +615,9 @@ A.viaje = id => {
     paso(0,0,0,0);
     baja = t;
   };
-  const apoyar = () => { paso(0,0,0,0); tierra = true; };
+  // Solo la última casilla. Caminar no desencadena la caída de la nube.
+  const plantar = () => { paso(0,0,0,0); llegada = true; };
+  const apoyar = () => { plantar(); tierra = true; };
   const tick = dt => {
     if (edad >= 1.1) return null;
     edad += dt;
@@ -615,26 +628,32 @@ A.viaje = id => {
     const despega = salto * vivo, cae = baja * vivo;
     const golpe = tierra ? arco(edad / .23) : 0;
     const recupera = tierra ? arco((edad - .13) / .36) : 0;
+    // Flexión, exhalación y cola de la manga. Al encadenar otra acción
+    // se disuelven desde la pose actual con los mismos filtros que el paso.
+    const t = llegada ? (edad - (tierra ? .08 : 0)) / duracion : -1;
+    const apoya = arco(t / .57) * (tierra ? .42 : 1);
+    const suelta = arco((t - .25) / .75);
+    const cola = arco((t - .16 - demora) / .64);
     const recoge = carga * vivo + golpe;
     fase += dt * (3.8 + 1.4 * v);
     const vaiven = v * Math.sin(fase);
     const abrir = (ala ? .86 : .49) * v + .08 * vaiven + .29 * parar + .16 * Math.abs(g) +
-      .81 * despega + .82 * cae + .28 * recupera;
+      .81 * despega + .82 * cae + .28 * recupera + hombro * (apoya + .43 * suelta);
     const alza = Math.min(1, abrir);
     const cuerpo = peso * (.135 * v + .10 * empuje - .185 * parar + .205 * recoge -
-      .088 * despega - .065 * cae - .047 * recupera);
+      .088 * despega - .065 * cae - .047 * recupera + .68 * asiente * (apoya - .29 * suelta));
     const rapido = 1 - Math.exp(-dt * 19), lento = 1 - Math.exp(-dt * 11);
     pose.cuerpo += (cuerpo - pose.cuerpo) * rapido;
-    pose.banco += (-peso * (.215 * g + .022 * vaiven) - pose.banco) * lento;
+    pose.banco += (-peso * (.215 * g + .022 * vaiven + .47 * mano * ladeo * apoya) - pose.banco) * lento;
     pose.curva += (g - pose.curva) * rapido;
     pose.giro += (.295 * g - pose.giro) * rapido;
     pose.alto += (.51 * cuerpo + .132 * despega - .19 * cae - .225 * recoge +
-      .072 * recupera - .086 * parar - pose.alto) * rapido;
-    pose.lado += (-.54 * pose.banco - pose.lado) * lento;
+      .072 * recupera - .086 * parar + asiente * (.58 * suelta - 1.23 * apoya) - pose.alto) * rapido;
+    pose.lado += (-.54 * pose.banco + mano * ladeo * suelta - pose.lado) * lento;
     pose.abre += (alza - pose.abre) * rapido;
-    pose.codo += (.62 * v + .62 * recoge + .33 * despega - pose.codo) * lento;
-    pose.aire += (vaiven - pose.aire) * lento;
-    pose.cara = tierra ? (edad < .12 ? 'focus' : edad < .8 ? 'smile' : null)
+    pose.codo += (.62 * v + .62 * recoge + .33 * despega + flexion * cola - pose.codo) * lento;
+    pose.aire += (vaiven + mano * eco * (cola - .48 * apoya) - pose.aire) * lento;
+    pose.cara = llegada ? (t < .26 ? 'focus' : t < .94 ? 'smile' : null)
       : despega > .12 ? 'ilusion' : empuje > .38 || Math.abs(g) > .56 ? 'focus'
       : v > .25 || parar > .2 ? 'smile' : null;
     return pose;
@@ -646,7 +665,7 @@ A.viaje = id => {
     return flexion ? pose.codo * (guia ? .91 : .47) + .27 * compensar
       : pose.abre * (guia ? 1 : .58) - .33 * compensar;
   };
-  return { montar, subir, paso, bajar, apoyar, tick, brazo, pose };
+  return { montar, subir, paso, bajar, apoyar, plantar, tick, brazo, pose };
 };
 A.porte = (m, id, actos) => {
   const perfil = porte[id];
@@ -738,10 +757,12 @@ A.porte = (m, id, actos) => {
         if (flexion) meta += pausa * (guia ? recibe.codo : recibe.otro);
         else meta -= pausa * (guia ? recibe.brazo : recibe.libre);
       }
-      if (ficha?.viajeActivo && dado && pausa) {
+      if (ficha?.viajeActivo && dado && (pausa || paso)) {
+        // Durante el paso el clip ya mece los brazos. Una fracción del
+        // contrapeso basta para que el brazo exterior anticipe la curva.
         const rango = (flexion ? dado[1] : dado[0]) * DEG;
         const fuerza = Math.max(-.09, Math.min(1, ficha.viaje.brazo(lado, flexion)));
-        meta += (flexion ? rango : -rango) * pausa * fuerza;
+        meta += (flexion ? rango : -rango) * (pausa + paso * .18) * fuerza;
       }
       if ((listo || baja) && pausa) {
         const brazo = lado === mano ? primero : segundo;

@@ -790,13 +790,16 @@ const pjMon = async (k, h) => {
     if (victorias.has(cur) && (cur.time >= 1.5 || cur.time < .06)) cur.paused = true;
     if (victorias.has(a)) a.paused = false;
     cur = a;
-    blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight()]) } : null;
+    blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight(), clip.timeScale]) } : null;
   };
   const blendStep = dt => {
     if (!blend) return;
     const u = blend.fade ? Math.min(1, (blend.age += dt) / blend.fade) : 1;
     const k = u * u * (3 - 2 * u);
-    for (const [clip, start] of blend.weights) {
+    for (const [clip, start, ritmo] of blend.weights) {
+      // Apagar también el avance del último paso. Así la planta no sigue
+      // caminando en el sitio mientras el cuerpo ya recupera el equilibrio.
+      if (cur === acts.idle && gait(clip)) clip.timeScale = ritmo * (1 - k);
       if (u === 1 && clip !== cur) { clip.stop(); active.delete(clip); }
       else clip.setEffectiveWeight(start + ((clip === cur ? 1 : 0) - start) * k);
     }
@@ -1678,7 +1681,9 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
   let plano = planoRuta(o, first, last, q, others);
   const seconds = ms * RIT() / 1000;
-  const viaje = (o.userData.ride || o.userData.flyer) ? o.userData.viaje : null;
+  const viaje = o.userData.viaje;
+  // A pie ya hay contrapeso en las caderas y los brazos del clip.
+  const respuesta = o.userData.ride || o.userData.flyer ? 1 : .46;
   await S.st.tween(ms, (k, t) => {
     const u = atDistance(k);
     path(u, o.position);
@@ -1705,7 +1710,8 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
         const arranca = first ? Math.max(0, 1 - t / parte) : 0;
         const para = last ? Math.max(0, 1 - (1 - t) / parte) : 0;
         const v = Math.max(0, 1 - arranca - para);
-        viaje.paso(v, 4 * v * arranca, 4 * v * para, lado * v);
+        const intensidad = v * respuesta;
+        viaje.paso(intensidad, 4 * intensidad * arranca, 4 * intensidad * para, lado * intensidad);
       }
     }
     if (plano?.sigue(t, tan)) return;
@@ -1723,6 +1729,7 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
     contador?.userData.off?.();
   }
   if (last && o.userData.flyer) viaje?.apoyar();
+  else if (last && !o.userData.ride) viaje?.plantar?.();
   const aterriza = last && !!o.userData.ride;
   if (aterriza) await cloudOff(i, plano);
   if (last) {

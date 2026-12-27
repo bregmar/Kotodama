@@ -71,7 +71,48 @@ function ensayo(id, hz) {
   return mira;
 }
 
-async function ruta(hz, suave, animar) {
+function llegada(id, hz) {
+  const v = A.viaje(id);
+  v.plantar();
+  let baja = 0, sube = 0, codo = 0, recupera = false, foco = false;
+  for (let i=0; i<hz*1.25; i++) {
+    const p = v.tick(1/hz);
+    if (!p) break;
+    baja = Math.min(baja,p.alto);
+    sube = Math.max(sube,p.alto);
+    codo = Math.max(codo,p.codo);
+    assert(Math.abs(p.alto) < .19 && Math.abs(p.cuerpo) < .13, id);
+    if (p.cara === 'focus') foco = true;
+    if (foco && p.cara === 'smile') recupera = true;
+  }
+  assert(baja < -.025 && sube > .016 && codo > .08 && recupera, 'Frenada de ' + id);
+  assert(!v.tick(1/hz));
+  v.plantar();
+  v.tick(.1);
+  v.paso(.4,0,0,0);
+  assert.equal(v.tick(1/hz).cara, 'smile', 'El nuevo paso debe cancelar el apoyo');
+  return baja;
+}
+
+function fundido(hz) {
+  const idle = { setEffectiveWeight(){} };
+  const walk = { timeScale:1.8, setEffectiveWeight(w){this.peso=w;}, stop(){this.parado=true;} };
+  const active = new Set([idle,walk]);
+  const mezclar = vm.runInNewContext(texto.slice(texto.indexOf('const blendStep ='),texto.indexOf('const scale = new TH.Vector3(), gazeBefore'))+'\nblendStep',{
+    active, cur:idle, acts:{idle,walk}, gait:a=>a===walk,
+    blend:{age:0,fade:.24,weights:[[walk,1,1.8],[idle,0,1]]}
+  });
+  let previo = 1.8;
+  while (!walk.parado) {
+    mezclar(1/hz);
+    assert(walk.timeScale < previo && walk.timeScale >= 0);
+    previo = walk.timeScale;
+  }
+  assert.equal(walk.timeScale,0);
+  assert.equal(active.size,1);
+}
+
+async function ruta(hz, suave, animar, aPie=false) {
   const obj = new THREE.Group();
   const U = obj.userData;
   U.viajeCalmo = suave;
@@ -98,21 +139,26 @@ async function ruta(hz, suave, animar) {
     act(){saltos++;}, tone(){}, sleep(ms){tiempo+=ms;}, sfx:{land(){sonidos++;}},
     nexts:i=>[i+1], spot:()=>[0,0], tileY:i=>i===2?.4:0
   });
-  await cloudOn(0);
+  if (!aPie) await cloudOn(0);
   for(let i=1;i<=3;i++) await pjStep(0,i,i===3);
   assert(!U.ride && !U.rideF && !st.upd.length);
   assert(Math.abs(obj.position.y-.3)<1e-5 && obj.position.x===4 && obj.position.z===0);
-  assert.equal(sonidos,2,'Una llegada a la nube y otra al suelo');
+  assert.equal(sonidos,aPie?1:2,'Una llegada por apoyo');
+  if (aPie && animar) assert.equal(U.viaje.tick(1/hz).cara,'focus');
   if (animar || suave) assert.equal(saltos,0);
   return {trayectoria,tiempo};
 }
 
 (async()=>{
   for(const id of reparto) {
+    const apoyos = [30,60,120].map(hz=>llegada(id,hz));
+    assert(Math.max(...apoyos)-Math.min(...apoyos)<.014,id);
     const a = ensayo(id,30), b = ensayo(id,60), c = ensayo(id,120);
     assert(Math.max(Math.abs(a-b),Math.abs(a-c)) < .01,id);
   }
   for (const hz of [30,60,120]) {
+    fundido(hz);
+    assert.deepEqual(await ruta(hz,false,true,true),await ruta(hz,false,false,true));
     const base = await ruta(hz,false,false);
     assert.deepEqual(await ruta(hz,false,true),base);
     reducir = true;
@@ -122,5 +168,5 @@ async function ruta(hz, suave, animar) {
   }
   localStorage.kFzVida='0';
   assert(!A.viaje('hakuryu'));
-  console.log('18 perfiles a 30, 60 y 120 Hz. Curvas, esperas, manos, pies, llegada, movimiento reducido y cámara verificados.');
+  console.log('18 perfiles a 30, 60 y 120 Hz. Curvas, esperas, manos, pies, frenada, llegada a pie y en nube, movimiento reducido y cámara verificados.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
