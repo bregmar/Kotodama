@@ -165,6 +165,20 @@ async function terrazas(aspecto, ganadores) {
   const caras = fila.map(p => p.mon.position.clone().setY(1.15).project(cam));
   assert(Math.abs(caras[0].x-caras[1].x) > .65, 'Un rival tapa la cara ganadora');
   assert.deepEqual(fila.map(p => p.mon.position.z), [0,1.1]);
+  // En Nube Saltarina los compañeros de otros carriles pueden terminar
+  // directamente bajo el ganador. No salir de la vista del paisaje.
+  const nubes = [0,1,2,3].map(i => {
+    const mon = new THREE.Group();
+    mon.position.set(0, i * 4.8, -.35 * i);
+    mon.userData.h = 1.18;
+    st.s.add(mon);
+    return {mon};
+  });
+  cam.position.set(0,8.9,22);
+  st.camAt.set(0,7,0);
+  await F.remate(st, nubes, F.rankBy(4,i => i), 1600, { elevacion:.12 });
+  assert(Math.abs(st.camP.x) < .001 && st.camP.z > 0, 'Sale del eje de vuelo');
+  assert(st.camAt.y > 14, 'El plano pierde al ganador en la nube superior');
   const P = [{ mon: new THREE.Group() }], orden = F.rankBy(1, () => 0);
   // No hay tweens ni efectos de victoria en cero sin aciertos o movimiento reducido.
   await F.remate({}, P, orden, 1, { festejo:false });
@@ -178,5 +192,5 @@ async function terrazas(aspecto, ganadores) {
   assert.equal(festejos, 1);
   assert.equal(await F.remate({dead:true}, P, orden, 1), orden);
   assert.equal(festejos, 1);
-  console.log('72 secuencias y 28 planos de terrazas, interrupción, marcador sin aciertos y movimiento reducido correctos.');
+  console.log('72 secuencias, 28 planos de terrazas, carriles en vuelo, interrupción, marcador sin aciertos y movimiento reducido correctos.');
 })().catch(e => { console.error(e); process.exitCode = 1; });
