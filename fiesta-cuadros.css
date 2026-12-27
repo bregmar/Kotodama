@@ -461,3 +461,27 @@
 @media(prefers-reduced-motion:reduce){
   #fzov .fz-ban.fz-victoria{animation:none}
 }
+
+/* El inventario debe poder desplazarse en un iPhone apaisado. */
+.ar-ov.fz-bolsa .modal.fz-ask {
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.ar-ov.fz-bolsa .modal.fz-ask .fz-btns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ar-ov.fz-bolsa .modal.fz-ask .btn {
+  min-height: 56px;
+  min-width: 0;
+  white-space: normal;
+  touch-action: manipulation;
+}
+.ar-ov.fz-bolsa .btn small { display: block }
+@media (orientation: landscape) and (max-height: 510px) {
+  .ar-ov.fz-bolsa .modal.fz-ask .fz-btns { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}

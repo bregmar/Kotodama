@@ -1768,7 +1768,47 @@ const hopTo = async (i, to, last, salida, contador) => {
   sfx.land(); o.userData.hitK = .25; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
   await S.st.tween(160, k => { o.userData.lean = .035 * Math.sin(k * Math.PI); });
   o.userData.lean = 0; };
-const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); G.FZ_CUADRO && G.FZ_CUADRO.ask(o); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
+// Safari puede entregar el toque completo y omitir el click al volver
+// del mapa o de una interrupción. Esperar al click normal antes de suplirlo.
+const toqueBolsa = (b, elegir) => {
+  let toque = null, intento = 0;
+  b.addEventListener('pointerdown', e => {
+    intento++;
+    toque = e.isTrusted && e.pointerType === 'touch' && e.isPrimary ?
+      { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  });
+  const mismo = e => toque && toque.id === e.pointerId;
+  const cerca = e => Math.hypot(e.clientX - toque.x, e.clientY - toque.y) <= 14;
+  b.addEventListener('pointermove', e => { if (mismo(e) && !cerca(e)) toque = null; });
+  b.addEventListener('pointercancel', () => { toque = null; intento++; });
+  b.addEventListener('pointerup', e => {
+    if (!mismo(e)) return;
+    const vale = cerca(e), id = intento;
+    toque = null;
+    if (!vale || document.hidden || !b.contains(document.elementFromPoint(e.clientX,e.clientY))) return;
+    (window.kPause?.setTimeout || setTimeout)(() => {
+      if (id !== intento || !b.isConnected || b.disabled || document.hidden ||
+          window.kPause?.paused || G.FZ_MANDO?.busy()) return;
+      const r = b.getBoundingClientRect();
+      if (b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) elegir();
+    }, 100);
+  });
+};
+const ask = (html, btns, dis = [], cls = '') => new Promise(res => {
+  const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls);
+  G.FZ_CUADRO && G.FZ_CUADRO.ask(o);
+  let hecho = false;
+  $$('[data-k]', o).forEach(b => {
+    const elegir = () => {
+      if (hecho || b.disabled) return;
+      hecho = true;
+      o.remove();
+      res(+b.dataset.k);
+    };
+    b.onclick = elegir;
+    if (cls === 'fz-bolsa') toqueBolsa(b, elegir);
+  });
+});
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
 const teleport = async (i, to) => { const p = S.pl[i]; p.out = 0; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
@@ -2750,7 +2790,14 @@ const walk = async (i, n, num) => {
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
   let k;
-  if (human(i)) { const r = await ask(`<h3>🎒 ¿Usas un artículo?</h3>`, ['No, solo el dado'].concat(p.items.map(k2 => `${G.FZ_ICO(k2, 'sm')} ${IT[k2].n}<small>${IT[k2].d}</small>`))); if (!r) return 1; k = p.items.splice(r - 1, 1)[0]; }
+  if (human(i)) {
+    const partida = S;
+    const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
+    const r = await ask('<h3>¿Cómo quieres jugar?</h3>',
+      ['Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
+    if (!r || S !== partida) return 1;
+    k = p.items.splice(r - 1, 1)[0];
+  }
   else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
