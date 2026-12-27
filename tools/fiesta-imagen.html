@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Fiesta · Prueba de recuperación de imagen</title>
+<link rel="icon" href="data:,">
+<pre id="informe">Probando la pausa…</pre>
+<div id="fzov"><button id="fzx">Salir</button><canvas></canvas></div>
+<script src="../vendor/three.js"></script>
+<script>
+// Servir el repositorio en localhost y abrir tools/fiesta-imagen.html.
+// Escena de prueba aislada. No carga perfiles, red ni partidas reales.
+const cv = document.querySelector('canvas'), V = THREE.Vector3;
+const tablero = new THREE.Scene();
+const st = {
+  r: { domElement: cv }, s: tablero, camAt: new V(), camP: new V(5,6,10),
+  camT: new V(4,3,12), cam: new THREE.PerspectiveCamera(42,1.2,.1,100)
+};
+const partida = { st, board: tablero, pts: [new V(), new V(1,2,2)], pl: [{name:'Sora'}], bi:0, round:16, rounds:25 };
+let salidas = 0;
+const juegos = {
+  _fz: () => partida, FZ_BOARDS: [{n:'Kinkaku-ji'}],
+  FZ_VISTA_MAPA: () => 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
+  FZ_SALIR: () => salidas++
+};
+window.K = { games: juegos };
+document.querySelector('#fzx').onclick = () => {};
+const mando = { index:0, connected:true, axes:[0,0,0,0], buttons:Array.from({length:18}, () => ({pressed:false})) };
+Object.defineProperty(navigator, 'getGamepads', {value: () => [mando]});
+</script>
+<script src="../pausa.js"></script>
+<script src="../fiesta-mando.js"></script>
+<script>
+const comprobar = (ok, caso) => { if (!ok) throw Error(caso); };
+const perder = (c = cv) => c.dispatchEvent(new Event('webglcontextlost', {cancelable:true}));
+const volver = () => cv.dispatchEvent(new Event('webglcontextrestored'));
+const pulsar = k => document.querySelector('[data-k="' + k + '"]').click();
+const cuadros = () => new Promise(ok => kPause.raf(() => kPause.raf(ok)));
+async function probar() {
+  const controles = juegos.FZ_MANDO;
+  const otro = document.createElement('canvas');
+  document.body.appendChild(otro);
+  perder(otro); otro.remove();
+  comprobar(!kPause.paused, 'Lienzo auxiliar');
+  st.dead = true; perder(); st.dead = false;
+  comprobar(!kPause.paused, 'Cierre intencionado');
+  partida.pl[0].dev = 'invitado'; perder(); delete partida.pl[0].dev;
+  comprobar(!kPause.paused, 'Participante remoto');
+  juegos.FZ_NET = {code: () => 'sala'}; perder(); delete juegos.FZ_NET;
+  comprobar(!kPause.paused, 'Sala conectada');
+  for (const modo of ['pausa','mapa','tablero','minijuego']) {
+    if (modo === 'mapa') controles.map(false);
+    if (modo === 'pausa') controles.pause();
+    if (modo === 'minijuego') st.s = new THREE.Scene();
+    perder(); perder();
+    const t = performance.now();
+    comprobar(kPause.paused && controles.mode() === 'pause' && !document.querySelector('#kmdmap'), modo);
+    comprobar(!controles.map(false) && !document.querySelector('[data-k="go"]'), 'Seguir sin imagen');
+    pulsar('exit'); pulsar('esperar');
+    comprobar(kPause.paused && !salidas, 'Cancelar salida');
+    volver();
+    await cuadros();
+    comprobar(kPause.paused && performance.now() === t, 'Pausa tras recuperar la imagen');
+    pulsar('go');
+    comprobar(!kPause.paused, 'Reanudar con el dedo');
+  }
+  st.s = tablero;
+  mando.buttons[9].pressed = true; perder(); volver(); await cuadros();
+  comprobar(kPause.paused, 'Botón mantenido');
+  mando.buttons[9].pressed = false; await cuadros();
+  mando.buttons[9].pressed = true; await cuadros();
+  comprobar(!kPause.paused, 'Nueva pulsación');
+  perder(); pulsar('exit'); pulsar('yes');
+  comprobar(salidas === 1 && !kPause.paused, 'Salir sin recuperar');
+  document.querySelector('#informe').textContent = 'OK · tablero, mapa, minijuego, mando, invitados y salida';
+}
+probar().catch(e => { document.querySelector('#informe').textContent = 'Error · ' + e.message; throw e; });
+</script>
+</html>

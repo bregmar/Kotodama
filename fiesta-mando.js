@@ -94,6 +94,8 @@
 #kmdpz .kmd-lugar{font-size:clamp(22px,3vw,27px);line-height:1.08;text-wrap:balance;text-shadow:0 3px 0 #0c173e,0 0 10px #10142e;overflow-wrap:anywhere}
 #kmdpz .kmd-panel{padding:24px 26px 26px;min-width:0}
 #kmdpz h2{margin:0;color:#fff2c4;font:inherit;font-size:1.9em;letter-spacing:-.015em;text-align:left;text-shadow:0 3px 0 #131531}
+#kmdpz .kmd-imagen{display:flex;gap:10px;align-items:center;margin-top:9px;font:750 15px/1.3 system-ui,sans-serif;color:#ffe19a}
+#kmdpz .kmd-imagen.lista{color:#90f7d6}
 #kmdpz .kmd-estado{display:flex;gap:13px;align-items:center;background:#101739a8;margin:14px 0 20px;border-radius:18px;padding:13px 15px;--ac:#95ceff;text-align:left;box-shadow:inset 0 1px #0004,0 1px #fff2}
 #kmdpz .kmd-estado.ok{--ac:#74edcc}
 #kmdpz .kmd-estado.aviso{--ac:#ffcd79}
@@ -213,10 +215,10 @@
   };
   // iPad puede suspender el siguiente cuadro al bloquear la pantalla. Congelar
   // ahora y esperar una pulsación nueva al volver, también con mando Bluetooth.
+  const partidaLocal = () => inGame() && !G._fzShot && $('#fzx')?.onclick &&
+    !S().st.dead && !G.FZ_NET?.code?.() && !S().pl.some(p => p.dev);
   const interrumpir = () => {
-    if (mode || PZ.paused || !inGame() || G._fzShot || !$('#fzx')?.onclick) return;
-    const s = S();
-    if (s.st.dead || G.FZ_NET?.code?.() || s.pl.some(p => p.dev)) return;
+    if (mode || PZ.paused || !partidaLocal()) return;
     PZ.on();
     try {
       if (!openPause()) { PZ.off(); return; }
@@ -235,11 +237,38 @@
   addEventListener('pagehide', interrumpir);
   addEventListener('pageshow', alVolver);
 
+  // Solo el lienzo de la partida. Los retratos y los minijuegos auxiliares
+  // pueden soltar sus propios contextos de forma deliberada al terminar.
+  let imagen = '';
+  const lienzo = e => e.target === S()?.st?.r?.domElement;
+  addEventListener('webglcontextlost', e => {
+    if (!lienzo(e) || !partidaLocal()) return;
+    e.preventDefault();
+    if (!mode && PZ.paused) return;
+    imagen = 'esperando';
+    pzSel = 0;
+    pads().forEach(syncHeld);
+    // Detener también la cámara de tiempo real si se estaba explorando el mapa.
+    if (mode === 'map') closeMap(true);
+    else if (mode === 'pause') drawPause();
+    else interrumpir();
+    if (mode === 'pause') PB.classList.add('kmd-vuelta');
+    else imagen = '';
+  }, true);
+  addEventListener('webglcontextrestored', e => {
+    if (!lienzo(e) || imagen !== 'esperando' || mode !== 'pause') return;
+    // El reloj sigue quieto. Exigir una nueva pulsación tras la restauración.
+    imagen = 'lista';
+    pzSel = 0; askExit = false;
+    pads().forEach(syncHeld);
+    drawPause();
+  }, true);
+
   const soltarMapa = () => {
     MP.mapa?.salir(); MP.mapa = null; MP.plano = false;
     MP.done?.(); MP.done = null;
   };
-  const openMap = (fromPause, consulta) => { if (mode === 'map') return false; const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
+  const openMap = (fromPause, consulta) => { if (mode === 'map' || imagen === 'esperando') return false; const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
     const st = s.st; MP.fromPause = !!fromPause; if (!PZ.paused) snd('in'); PZ.on(); mode = 'map';
     MP.save = { dof: st.dofOff, niebla: st.s.fog?.near, fondo: st.s.fog?.far, at: st.camAt.clone(), t: st.camT.clone(), p: st.camP.clone() }; MP.bounds = bounds(s); MP.cur = {};
     // Abrir desde la vista que se está mostrando, incluso a mitad de un cambio de turno.
@@ -382,12 +411,14 @@
     return ['aviso', titulo, detalle + (reintento && fallo ? ' Revisa el espacio disponible.' : '')];
   };
   const pzItems = () => {
-    const out = [{ k: 'go', t: 'Seguir jugando', g: fam() ? pzG() : '' }];
+    const out = [];
+    if (imagen !== 'esperando') out.push({ k: 'go', t: 'Seguir jugando', g: fam() ? pzG() : '' });
+    else if (askExit) out.push({ k: 'esperar', t: 'Seguir esperando', icono: 'retry' });
     if (punto.reintento) out.push({ k: 'retry', t: 'Reintentar guardado' });
     if (askExit) {
       out.push({ k: 'yes', t: punto.tipo === 'pendiente' ? 'Salir sin guardar lo último' : 'Salir de la Fiesta', bad: true });
     } else {
-      if (board(S())) out.push({ k: 'map', t: 'Ver el mapa', g: fam() ? mapG() : '' });
+      if (imagen !== 'esperando' && board(S())) out.push({ k: 'map', t: 'Ver el mapa', g: fam() ? mapG() : '' });
       if (K.MUS) out.push({ k: 'mus', t: 'Música', g: `<b>${K.MUS.on ? 'Sí' : 'No'}</b>` });
       out.push({ k: 'exit', t: 'Salir de la Fiesta' });
     }
@@ -415,9 +446,12 @@
       </div>
       <div class="kmd-panel">
         <h2 id="kmdtitulo">${askExit ? '¿Salir de la Fiesta?' : 'Pausa'}</h2>
+        ${imagen ? `<div role="status" class="kmd-imagen ${imagen}">${imagen === 'esperando'
+          ? picto('retry') + 'Recuperando la imagen…'
+          : picto('ok') + 'Imagen recuperada. Ya puedes seguir.'}</div>` : ''}
         <div class="kmd-estado ${icono}" id="kmdestado" role="status"><i>${picto(icono)}</i><div><strong>${esc(titulo)}</strong><span>${esc(detalle)}</span></div></div>
-        <div class="kmd-acciones">${it.map(x => `<button class="kmd-b${x.bad ? ' bad' : ''}" data-k="${x.k}">${picto(x.bad ? 'exit' : x.k)}<span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}</div>
-        ${f ? `<div class="kmd-help"><span>${okG()} Elegir</span><span>${bkG()} Seguir</span></div><div class="kmd-pads">${padList()}</div>` : ''}
+        <div class="kmd-acciones">${it.map(x => `<button class="kmd-b${x.bad ? ' bad' : ''}" data-k="${x.k}">${picto(x.bad ? 'exit' : x.icono || x.k)}<span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}</div>
+        ${f ? `<div class="kmd-help"><span>${okG()} Elegir</span>${imagen === 'esperando' ? '' : `<span>${bkG()} Seguir</span>`}</div><div class="kmd-pads">${padList()}</div>` : ''}
       </div></div>`;
     $$('.kmd-b', PB).forEach((b, j) => {
       b.onclick = e => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); };
@@ -442,6 +476,7 @@
       PB.addEventListener('pointerdown', e => e.stopPropagation());
       PB.onkeydown = e => {
         e.stopPropagation();
+        if (imagen && e.repeat && ['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); return; }
         if (e.key === 'Escape') { e.preventDefault(); return closePause(); }
         if (['Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
           e.preventDefault();
@@ -451,9 +486,18 @@
     }
     drawPause(); kick(); return true;
   };
-  const closePause = (resume = true) => { if (PB) { PB.remove(); PB = null; } mode = null; if (resume) { consumirCierre(); PZ.off(); snd('out'); } };
+  const closePause = (resume = true) => {
+    if (resume && imagen === 'esperando') {
+      if (askExit) { askExit = false; pzSel = 0; drawPause(); }
+      return;
+    }
+    imagen = '';
+    if (PB) { PB.remove(); PB = null; }
+    mode = null;
+    if (resume) { consumirCierre(); PZ.off(); snd('out'); }
+  };
   const pick = (k) => {
-    if (k === 'go') return closePause();
+    if (k === 'go' || k === 'esperar') return closePause();
     if (k === 'map') { closePause(false); if (!openMap(true)) PZ.off(); return; }
     if (k === 'mus') { K.MUS.set(!K.MUS.on); drawPause(); return; }
     if (k === 'retry') {
@@ -465,6 +509,7 @@
     if (k === 'yes') {
       const actual = estado();
       if (actual.tipo !== punto.tipo || actual.auto?.t !== punto.auto?.t) { pzSel = 0; drawPause(); return; }
+      imagen = '';
       closePause(); G.FZ_SALIR();
     }
   };
@@ -472,7 +517,7 @@
     const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; selectPause(pzSel + d, true); snd('nav'); } } else navK = '';
     if (e(OK(gp))) { $('.kmd-b.on', PB)?.click(); return; }
     if (e(BK(gp)) || e(BTN_PAUSE)) return closePause();
-    if (BTN_MAP.some(e) && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
+    if (BTN_MAP.some(e) && imagen !== 'esperando' && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
 
   // ---------- bucle propio (sigue aunque el juego esté en pausa) ----------
   const kick = () => { if (loopOn) return; loopOn = true; MP.last = PZ.rawNow(); PZ.raf(tick); };
