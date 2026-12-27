@@ -1264,7 +1264,13 @@ const makeCloud = (col, h = 1.3, gris) => { const TH = T(), g = new TH.Group(), 
   // nube grande y esponjada: el personaje va metido hasta la cintura (bolitas alrededor del cuerpo, más altas al frente)
   const P = [[0, -.08, 0, .5, .7]]; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, front = Math.max(0, Math.cos(a)); P.push([Math.sin(a) * .44, .02 + front * .06, Math.cos(a) * .44, .26 + front * .04, .8]); }
   [[.58, -.1, .15, .22], [-.58, -.1, .1, .23], [.3, -.22, .38, .24], [-.3, -.22, .36, .24], [0, -.25, -.3, .28]].forEach(([x, y, z, r]) => P.push([x, y, z, r, .8]));
-  P.forEach(([x, y, z, r, sy]) => { const m = new TH.Mesh(new TH.SphereGeometry(r * h, 20, 14), mat); m.position.set(x * h, y * h, z * h); m.scale.y = sy; m.userData.y0 = y * h; g.add(m); });
+  // El volumen se anima por pieza. Una sola esfera por viaje basta para las quince.
+  const esfera = new TH.SphereGeometry(1, 20, 14);
+  P.forEach(([x, y, z, r, sy]) => {
+    const m = new TH.Mesh(esfera, mat), radio = r * h;
+    m.position.set(x * h, y * h, z * h); m.scale.set(radio, radio * sy, radio);
+    m.userData.y0 = y * h; g.add(m);
+  });
   // nube gris (remolino que te regresa): algunas bolitas más oscuras abajo y remolino plateado en vez de dorado
   if (gris) { const dk = new TH.MeshStandardMaterial({ color: 0x6b7382, roughness: 1, emissive: 0x2a303a, emissiveIntensity: .2, transparent: true }); g.children.forEach(m => { if (m.position.y < -.15 * h) m.material = dk; }); g.userData.dk = dk; }
   const sw = new TH.Mesh(new TH.TorusGeometry(.17 * h, .05 * h, 8, 24, Math.PI * 1.6), gris ? new TH.MeshStandardMaterial({ color: 0xc9d2de, emissive: 0x8090a8, emissiveIntensity: .35, metalness: .4, roughness: .4, transparent: true }) : new TH.MeshStandardMaterial({ color: 0xffd45a, emissive: 0xffb300, emissiveIntensity: .4, transparent: true })); sw.position.set(.1 * h, -.15 * h, -.62 * h); sw.rotation.set(Math.PI / 2, 0, 0); g.add(sw);
@@ -1278,9 +1284,20 @@ const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if 
   const t0 = performance.now(), fol = () => { if (!o.userData.ride) return; const t = (performance.now() - t0) / 1000; cl.position.set(o.position.x, o.position.y + .02 * ch, o.position.z); cl.rotation.y = o.rotation.y; cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; });
     if (gris && t - (fol.r || 0) > .14) { fol.r = t; S.st.burst(cl.position.clone().add(new TH.Vector3((Math.random() - .5) * .8 * ch, -.3 * ch, (Math.random() - .5) * .8 * ch)), ['#a9c4e6', '#dfe8f5'], 2, { spd: .4, size: .16, life: 450, g: 9 }); } };
   o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
-const cloudOff = async (i) => { const TH = T(), p = S.pl[i], o = p.obj, cl = o && o.userData.ride; if (!cl) return; const fol = o.userData.rideF; ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(fol)); o.userData.ride = null;
+const cloudOff = async (i) => {
+  const o = S.pl[i].obj, cl = o?.userData.ride;
+  if (!cl) return;
+  const j = S.st.upd.indexOf(o.userData.rideF);
+  if (j >= 0) S.st.upd.splice(j, 1);
+  o.userData.ride = o.userData.rideF = null;
   tone(900, 0, .1, 'sine', .06, 500); tone(500, .08, .18, 'triangle', .05, 300); S.st.burst(cl.position.clone(), cl.userData.gris ? ['#9aa3b0', '#d6dbe3', '#c9d2de'] : ['#ffffff', '#fff1d0', '#ffd45a'], 26, { spd: 3.5, size: .6, life: 600 });
-  const y1 = o.position.y, y0 = y1 - LIFT; S.st.tween(420, (k) => { cl.scale.setScalar(1 + k * .8); cl.userData.mats.forEach(m => { m.opacity = 1 - k; }); cl.position.y -= .004; }).then(() => S.st.s.remove(cl));
+  const y1 = o.position.y, y0 = y1 - LIFT; S.st.tween(420, (k) => { cl.scale.setScalar(1 + k * .8); cl.userData.mats.forEach(m => { m.opacity = 1 - k; }); cl.position.y -= .004; }).then(() => {
+    // La escena puede cambiar durante el fundido. Estas mallas y materiales
+    // pertenecen solo a esta nube, sin texturas ni piezas del personaje.
+    cl.parent?.remove(cl);
+    for (const geo of new Set(cl.children.map(m => m.geometry))) geo.dispose();
+    for (const mat of cl.userData.mats) mat.dispose();
+  });
   await sleep(120); await S.st.tween(300, (k) => { o.position.y = y1 - LIFT * k * k; });
   o.position.y = y0; sfx.land(); o.userData.hitK = .6; S.st.burst(o.position.clone().setY(y0 + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 }); act(o, 'jump', .6); await sleep(200); };
 // Integral de una aceleración suave. El 25% de tiempo extra se usa al salir
