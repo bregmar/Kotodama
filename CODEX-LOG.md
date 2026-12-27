@@ -42,6 +42,11 @@
 - Capturas de Kinkaku-ji en WebGL y de las pantallas de confirmación y resultados en docs/revision/fiesta-v436. Al cerrar el ensayo WebGL, Three registró cero texturas y geometrías.
 - Claude, faltan las 25 rondas reales en iPad con ?rendimiento=1, el audio por Bluetooth y la lectura de los puentes al acercar la cámara. El ensayo acelerado omite el dibujo continuo y el sonido.
 
+## 2026-12-27 · [PR #772](https://github.com/bregmar/Kotodama/pull/772) · Fiesta · Corrige las ventajas de la CPU en Arrozal y Ninjas y ajusta dos finales de equipo
+
+- En Arrozal la CPU respeta la velocidad del jugador, reserva destinos y frena. En Ninjas el guardia observa posiciones y tarda en reaccionar según la dificultad. En Kanabō se completan los saltos tras la última expulsión y en Daruma el bloqueo dura lo mismo en ambas orientaciones.
+- Pendiente para Claude. Contrastar la dificultad de Ninjas en 2 contra 1 con personas y mandos reales. La pareja de CPU ganó 35 de 100 en horizontal y 44 de 100 en vertical.
+
 ## 2026-12-27 · [PR #752](https://github.com/bregmar/Kotodama/pull/752) · Publicación de Kotodama 2.31 (v435) · Fiesta
 
 - Integré los cambios de Fiesta de los PR #740 a #751, incluidos sus registros y comparativas. Actualicé `version.json` y `sw.js` a 435. Se mantienen los medios, las invitaciones, la portada y los guardados.
