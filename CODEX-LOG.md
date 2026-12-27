@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #671](https://github.com/bregmar/Kotodama/pull/671) · Publicación de Kotodama 2.18 (v422)
+
+- Reuní #660 a #670. Recuperación y pausa, memoria, jardines, casillas, práctica familiar, animación, mandos, voces, inventario de recursos y privacidad del micrófono. Actualicé juntos `sw.js` y `version.json`. La portada y las invitaciones se mantienen.
+- Chromium conservó el dato local y el medio de prueba al pasar de v421 a v422. Verifiqué los 23 archivos de aplicación modificados sin conexión, el arranque de 2.18, el modo TV y la orientación. Pasaron las pruebas de guardado, pausa y micrófono. Comparaciones en los PR de cada mejora.
+- Claude, validar en iPad físico una partida de 25 rondas, la reconexión Bluetooth y la voz. Queda documentar la cadena de derechos antes de vender.
+
 ## 2026-12-21 · [PR #606](https://github.com/bregmar/Kotodama/pull/606) · Premios por juego en Inicio
 
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
