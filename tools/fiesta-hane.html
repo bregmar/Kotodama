@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Fiesta · Devoluciones en Hanetsuki</title>
+<link rel="icon" href="data:,">
+<pre id="informe">Probando…</pre>
+<div id="fzov" hidden></div>
+<script>window.K = {games:{}};</script>
+<script src="../vendor/three.js"></script>
+<script src="../fiesta-minis.js"></script>
+<script src="../fiesta-minis-hane.js"></script>
+<script>
+// Abre este archivo con el servidor local. Se usa el duelo real sin GPU,
+// con un reloj controlado y dos entradas humanas. No carga perfiles.
+const G = K.games, T = THREE, info = document.getElementById('informe');
+const check = (ok,msg) => { if (!ok) throw Error(msg); };
+async function duelo(fps) {
+  let pulsar, turnos = 0, suelto = false;
+  const pasos = [], lado = i => document.querySelectorAll('.fz-hane section')[i];
+  G.FZ_PARTS = {torii:() => new T.Group()};
+  G.FZ_CPU = () => 0;
+  G.FZ_K = (_,tipo,valor) => valor;
+  const nada = () => {};
+  G.FZK = {
+    COLS:['#c10','#13a'], tone:nada, banner:nada, esc:x => x,
+    img:() => '../icon-v2-192.png', canvasTex:() => new T.CanvasTexture(document.createElement('canvas')),
+    makeMon:() => new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial()),
+    pads:(_,modo,f) => { pulsar=f; return () => { suelto=true; }; },
+    sfx:{hit:nada,lose:nada}, countdown:nada
+  };
+  const st = {
+    cam:new T.PerspectiveCamera(48,1.5), camP:new T.Vector3(), camT:new T.Vector3(),
+    newScene:() => new T.Scene(), setScene(s){this.s=s;}, look:nada,
+    burst:nada, tween:(_,f) => f(1), fx:[], upd:[]
+  };
+  G.FZM.runLoop = (stage,tick) => {
+    const n = turnos++;
+    const i = lado(1).dataset.hane === 'prepara' ? 1 : 0;
+    let aviso = 0;
+    // Diez devoluciones llegan a la velocidad máxima. Después se prueba
+    // un golpe prematuro, un turno sin entrada y una segunda anticipación.
+    pulsar(1-i);
+    check(lado(1-i).dataset.hane === 'espera','Entró el rival');
+    const pronto = n === 10 || n === 12;
+    if (pronto) pulsar(i);
+    for (let j=1; j<=2*fps; j++) {
+      stage.upd.forEach(f => f(j/fps,1/fps));
+      const fin = tick(j/fps,1/fps);
+      if (lado(i).dataset.hane === 'ya' && !aviso) {
+        aviso = j;
+        if (n < 10) {
+          pulsar(i); pulsar(i);
+          check(lado(i).dataset.hane === 'listo','No reservó el golpe');
+        }
+      }
+      if (fin) {
+        if (pronto) check(lado(i).dataset.hane === 'antes','Aceptó un golpe temprano');
+        else {
+          check(aviso && (j-aviso+1)/fps >= .32,'Ventana demasiado corta');
+          pasos.push([i,Math.round(j*1000/fps)]);
+        }
+        return;
+      }
+    }
+    throw Error('No terminó el intercambio');
+  };
+  const pl = [0,1].map(i => ({name:'P'+i,c:{}}));
+  const orden = await G.FZ_DUEL.hane.run({st,pl});
+  check(orden[0] === 0 && orden.sc.join() === '3,0' && turnos === 13,'Puntuación incorrecta');
+  check(suelto && !document.querySelector('.fz-hane'),'Faltó limpiar el duelo');
+  return pasos.length;
+}
+(async () => {
+  const resultados = [];
+  for (const fps of [30,60,120]) resultados.push(fps + ' Hz, ' + await duelo(fps) + ' ventanas verificadas');
+  info.textContent = 'Correcto\n'+resultados.join('\n');
+})().catch(e => { info.textContent = e.stack; throw e; });
+</script>
