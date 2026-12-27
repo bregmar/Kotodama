@@ -102,7 +102,7 @@ const music = { on: false, t: null, step: 0, mel: [],
     const id = this.bk(), melodia = frasesNoche[id];
     this.step = 0; this.enMini = false;
     const bpm = id === 'kasuga' ? 82 : id === 'zojoji' ? 102 : 96, sp = 60 / bpm / 2; let deg = 5;
-    this.t = setInterval(() => { if (!S || document.hidden || this.enMini || G.FZ_CURM || (K.MUS && !K.MUS.on) || !ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+    this.t = setInterval(() => { if (!S || document.hidden || window.kPause?.paused || this.enMini || G.FZ_CURM || (K.MUS && !K.MUS.on) || !ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
       if (melodia) {
         if (document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo')) return;
         const deg = melodia[bar % 4][beat], final = S.rounds - S.round < 3;
@@ -1702,7 +1702,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (hl) { hl.position.set(px, py + ky, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
-    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
       const st = S.st;

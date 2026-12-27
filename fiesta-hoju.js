@@ -183,7 +183,7 @@
   // cuadro de diálogo del dragón (texto que se escribe solo; tocar completa y luego sigue)
   const say = (ov, text, lastOne) => new Promise(res => { let box = ov.querySelector('.hj-say'); if (!box) { box = document.createElement('div'); box.className = 'hj-say'; box.innerHTML = '<img src="img/fiesta/pj-busto/hakuryu.webp" alt=""><div class="hj-nm">白龍 <b>HAKURYŪ</b></div><p></p><button class="btn hj-next">Seguir</button>'; ov.appendChild(box); }
     const pE = box.querySelector('p'), b = box.querySelector('.hj-next'); b.textContent = lastOne ? '¡Gracias!' : 'Seguir'; pE.textContent = ''; let n = 0, done = false;
-    const iv = setInterval(() => { n += 2; pE.textContent = text.slice(0, n); if (n % 6 === 0) tone(330 + Math.random() * 60, 0, .05, 'triangle', .02); if (n >= text.length) { clearInterval(iv); done = true; } }, 28);
+    const iv = setInterval(() => { if (window.kPause?.paused) return; n += 2; pE.textContent = text.slice(0, n); if (n % 6 === 0) tone(330 + Math.random() * 60, 0, .05, 'triangle', .02); if (n >= text.length) { clearInterval(iv); done = true; } }, 28);
     try { K.speak && K.speak(text, 'es'); } catch (e) { }
     b.onclick = () => { if (!done) { clearInterval(iv); pE.textContent = text; done = true; return; } try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) { } res(); }; });
   const fanfare = () => { [[523, 0], [659, .12], [784, .24], [1047, .4], [988, .62], [1047, .74], [1319, .9]].forEach(([f, t]) => { tone(f, t, .5, 'triangle', .07); tone(f / 2, t, .6, 'sine', .05); }); };

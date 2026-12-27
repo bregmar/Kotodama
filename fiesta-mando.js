@@ -71,6 +71,8 @@
   background:linear-gradient(#3a2414,#1a0e07);color:#fff3bd;font:900 1em/1 'Baloo 2',system-ui,sans-serif;box-shadow:0 4px 14px #0008}
 #kmdmap .kmd-tag{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:.35em;padding:.18em .7em .18em .2em;border-radius:999px;background:var(--c);color:#fff;
   font:900 clamp(11px,1.5vw,15px)/1 'Baloo 2',system-ui,sans-serif;box-shadow:0 3px 10px #0007,inset 0 1px #fff6;border:2px solid #fff;white-space:nowrap;pointer-events:none;transition:opacity .2s}
+#kmdpz.kmd-vuelta h2:after{content:'Tiempo detenido';display:inline-block;vertical-align:middle;letter-spacing:.02em;text-shadow:none;
+  color:#c6fff1;background:#106252;border:1px solid #6ad4bd77;font:800 12px/1.2 system-ui,sans-serif;border-radius:99px;margin-left:10px;padding:4px 9px}
 #kmdmap .kmd-tag img{width:1.9em;height:1.9em;border-radius:50%;background:#fff;object-fit:cover}
 #kmdmap .kmd-tag::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border:7px solid transparent;border-top-color:#fff}
 #kmdmap .kmd-tag.cur{outline:3px solid #ffd451;outline-offset:2px}
@@ -209,6 +211,30 @@
       if (activos.length) soltando.set(gp.index,activos);
     });
   };
+  // iPad puede suspender el siguiente cuadro al bloquear la pantalla. Congelar
+  // ahora y esperar una pulsación nueva al volver, también con mando Bluetooth.
+  const interrumpir = () => {
+    if (mode || PZ.paused || !inGame() || G._fzShot || !$('#fzx')?.onclick) return;
+    const s = S();
+    if (s.st.dead || G.FZ_NET?.code?.() || s.pl.some(p => p.dev)) return;
+    PZ.on();
+    try {
+      if (!openPause()) { PZ.off(); return; }
+      PB.classList.add('kmd-vuelta');
+    } catch (e) {
+      closePause(false); PZ.off();
+      console.warn('No se pudo abrir la pausa al cambiar de app', e);
+    }
+  };
+  const alVolver = () => {
+    if (!mode || document.hidden) return;
+    navK = '';
+    pads().forEach(syncHeld);
+  };
+  document.addEventListener('visibilitychange', () => document.hidden ? interrumpir() : alVolver());
+  addEventListener('pagehide', interrumpir);
+  addEventListener('pageshow', alVolver);
+
   const soltarMapa = () => {
     MP.mapa?.salir(); MP.mapa = null; MP.plano = false;
     MP.done?.(); MP.done = null;
@@ -452,6 +478,7 @@
   const kick = () => { if (loopOn) return; loopOn = true; MP.last = PZ.rawNow(); PZ.raf(tick); };
   const tick = () => { if (!mode) { loopOn = false; return; } const now = PZ.rawNow(), dt = Math.min(.05, (now - MP.last) / 1000); MP.last = now;
     if (!inGame()) { if (mode === 'map') { soltarMapa(); if (MP.box) MP.box.remove(); MP.box = null; } closePause(false); mode = null; PZ.off(); loopOn = false; return; }
+    if (document.hidden) { PZ.raf(tick); return; }
     const controllers = pads(), leader = G.GP && G.GP.activePad(controllers);
     controllers.forEach((gp, k) => { const h = held[k] || (held[k] = {}); const e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
       try { if (mode === 'map' && (!MP.plano || !leader || gp === leader)) mapPad(gp, e, dt); else if (mode === 'pause' && (!leader || gp === leader)) pausePad(gp, e); } catch (er) { console.error(er); }
