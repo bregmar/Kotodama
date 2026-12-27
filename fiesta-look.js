@@ -146,6 +146,7 @@ void main() {
     (texture2D(tC, vUv + uD * 3.231) + texture2D(tC, vUv - uD * 3.231)) * .070;
 }`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
+uniform vec2 uPixel;
 uniform float uBloom, uSat, uVig, uDof, uNight, uCerca;
 uniform vec3 uFoc, uOrigen;
 uniform vec4 uBruma, uClaro;
@@ -157,6 +158,20 @@ varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
   vec3 c = texture2D(tC, vUv).rgb;
+  // El lienzo Retina ya contiene varias muestras por píxel CSS. En esa
+  // ruta suavizar solo los bordes de contraste, antes de añadir la luz.
+  // Los pesos dependen de la luminancia local, no del tamaño de la pantalla.
+  if (uPixel.x > 0.) {
+    float luma = dot(c, vec3(.2126,.7152,.0722));
+    vec2 grad = vec2(dFdx(luma), dFdy(luma));
+    float contraste = max(abs(grad.x), abs(grad.y));
+    float borde = smoothstep(.16, .64, contraste / (.12 + luma));
+    if (borde > 0.) {
+      vec2 paso = .52 * uPixel * grad / max(.001, contraste);
+      vec3 vecinos = .5 * (texture2D(tC, vUv + paso).rgb + texture2D(tC, vUv - paso).rgb);
+      c = mix(c, vecinos, .63 * borde);
+    }
+  }
   if (uDof > 0.) {
     float d = texture2D(tD, vUv).x;
     float z = uFoc.y * uFoc.z / (uFoc.z - d * (uFoc.z - uFoc.y));
@@ -254,7 +269,8 @@ const contactos = st => {
       transparent: true, depthWrite: false, toneMapped: false,
       uniforms: {
         uJugador: { value: G._fzCOLS.map(color => new TH.Color(color)) },
-        uReflejo: { value: reflejo }
+        uReflejo: { value: reflejo },
+        uNoche: night
       },
       vertexShader: `varying vec2 vP;
         varying vec3 vMarca, vLaca;
@@ -270,10 +286,12 @@ const contactos = st => {
       fragmentShader: `varying vec2 vP;
         varying vec3 vMarca, vLaca;
         uniform vec2 uReflejo;
+        uniform float uNoche;
         void main(){
-          vec3 tinta = vec3(.019,.009,.042);
+          vec3 tinta = mix(vec3(.021,.012,.046),vec3(.006,.009,.037),uNoche);
           float d = max(0., 1. - dot(vP,vP));
-          float alfa = d*d*d;
+          // La planta conserva un núcleo oscuro dentro de la penumbra.
+          float alfa = d*d*mix(.72+.28*d,.42+.58*d*d*d,vMarca.g);
           if(vMarca.b > .5){
             vec3 esmalte = vLaca;
             float turno = vMarca.g;
@@ -336,7 +354,7 @@ const contactos = st => {
     const alto = (u.h || 1.3) * Math.abs(escala.y);
     const ancho = (u.w || (u.h || 1.3) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
     if (alto < .1 || ancho < .1 || centro.y < -3) return;
-    const y = (suelo ?? centro.y) + (alza ? alza + .004 : .021);
+    const y = (suelo ?? centro.y) + (alza ? alza + .012 : .021);
     const salto = Math.max(0, centro.y - y) / alto;
     if (salto > 1.45 || centro.y < y - .12) return;
     const difusa = u.flyer || u.ride;
@@ -346,7 +364,15 @@ const contactos = st => {
     const fin = Math.max(0, Math.min(1, (1.45 - salto) / .38));
     const pies = difusa ? null : piesDe(o);
     const densidad = difusa ? .28 : pies.length ? .43 : .52;
-    marcar(centro.x, y, centro.z, radio, radio * .87, densidad * fin * fin * (3 - 2 * fin) / (1 + 3 * salto));
+    // El vector del decorado es (sol.x/sol.y, sol.z/sol.y). Proyectar el
+    // centro de masa en sentido opuesto, sin rebasar el apoyo al atardecer.
+    const sol = escena.userData.solTerreno;
+    const sx = sol?.x || 0, sz = sol?.y || 0, pendiente = Math.hypot(sx,sz);
+    const largo = Math.min(radio * .36, alto * (.17 + .14 * salto) * pendiente);
+    const offset = pendiente ? largo / pendiente : 0;
+    marcar(centro.x - sx * offset, y, centro.z - sz * offset,
+      radio * .87, radio + largo * .64, densidad * fin * fin * (3 - 2 * fin) / (1 + 3 * salto),
+      0, 0, pendiente ? Math.atan2(sx,sz) : Math.PI / 2);
     if (!pies || salto > .26) return;
     // Proyectar talón y puntera en el plano real. Al despegar el talón
     // el apoyo viaja hacia la punta en vez de seguir al tobillo suspendido.
@@ -375,7 +401,7 @@ const contactos = st => {
       const u = Math.max(0, Math.min(1, distancia / .165));
       const suelta = u * u * (3 - 2 * u);
       const difusion = 1 + .46 * suelta;
-      marcar(x, y, z, rx * difusion, rz * difusion, .71 * (1 - suelta), 0, 0, rumbo);
+      marcar(x, y, z, rx * difusion, rz * difusion, .71 * (1 - suelta), 0, 1, rumbo);
     }
   };
   // Una pasada al terminar la carga inicial reconoce también modelos
@@ -416,7 +442,7 @@ const contactos = st => {
     }
     const foco = turno[i], radio = Math.min(.66 + foco * .16, Math.sqrt(distancia) * .55);
     const opacidad = Math.min(1, 1.38 - (v.y - suelo) * .84, radio * 4, (1 - d2) * 2);
-    marcar(v.x, suelo + alza + .006, v.z, radio, radio, opacidad * (.84 + .16 * foco), i + 1, foco);
+    marcar(v.x, suelo + alza + (alza ? .014 : .006), v.z, radio, radio, opacidad * (.84 + .16 * foco), i + 1, foco);
   };
   const frame = (activo, dt, t) => {
     if (lote) lote.visible = false;
@@ -479,8 +505,16 @@ const contactos = st => {
 // ---------- posproceso ----------
 const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMaterial) return null;
   const sz = new TH.Vector2(); r.getDrawingBufferSize(sz);
-  const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, { type: TH.HalfFloatType, samples: ms || 0, depthBuffer: !!ms });
-  const P = { main: mk(sz.x, sz.y, 4), a: mk(1, 1), b: mk(1, 1), fa: mk(1, 1), fb: mk(1, 1), w: 0, h: 0 };
+  // Un destino HDR 4x de 3,2 Mpx puede necesitar otros 153,6 MB solo
+  // para sus muestras de color y profundidad. Conservar la resolución nativa
+  // y el mapa de profundidad, y prescindir de esa copia en pantallas densas.
+  const ahorro = localStorage.kFzAhorro !== '0';
+  const muestras = () => ahorro && sz.x * sz.y >= 1200000 &&
+    (r.getPixelRatio?.() || 1) >= 1.35 ? 0 : 4;
+  const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, {
+    type: TH.HalfFloatType, samples: ms || 0, depthBuffer: ms != null
+  });
+  const P = { main: mk(sz.x, sz.y, muestras()), a: mk(1, 1), b: mk(1, 1), fa: mk(1, 1), fb: mk(1, 1), w: 0, h: 0 };
   if (TH.DepthTexture && L.dof !== false && localStorage.kFzDof !== '0') { try { P.main.depthTexture = new TH.DepthTexture(sz.x, sz.y); P.dofOK = 1; } catch (e) { P.dofOK = 0; } }
   const quad = new TH.Mesh(new TH.PlaneGeometry(2, 2)); quad.frustumCulled = false; const sc = new TH.Scene(); sc.add(quad);
   const sh = (fs, u, tm) => new TH.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: !!tm });
@@ -495,6 +529,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
   P.comp.uniforms.uCerca = { value: 0 };
+  P.comp.uniforms.uPixel = { value: new TH.Vector2() };
   P.fondo = sh(FONDO, { tC: { value: null }, tD: { value: null }, uRango: { value: new TH.Vector2() }, uD: { value: new TH.Vector2() } });
   P.vertical = sh(VERTICAL, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
@@ -507,12 +542,24 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   P.escala = 1;
   P.size = () => {
     r.getDrawingBufferSize(sz);
+    // Elegir sobre el búfer físico. Bajar la escala temporalmente no debe
+    // reactivar MSAA precisamente en el tramo más exigente de la partida.
+    const ms = muestras();
     // El lienzo, el HUD y el pase final mantienen la resolución de pantalla.
     if (P.escala < 1 && sz.x * sz.y >= 1e6) {
       sz.x = Math.round(sz.x * P.escala);
       sz.y = Math.round(sz.y * P.escala);
     }
-    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh);
+    const mismo = sz.x === P.w && sz.y === P.h;
+    if (mismo && ms === P.main.samples) return;
+    // setSize descarta los búferes de la resolución anterior. Un cambio
+    // solo de densidad (por ejemplo al conectar una pantalla) también lo exige.
+    if (mismo) P.main.dispose();
+    else P.main.setSize(sz.x, sz.y);
+    P.main.samples = ms;
+    P.w = sz.x; P.h = sz.y;
+    P.comp.uniforms.uPixel.value.set(ms ? 0 : 1/P.w, ms ? 0 : 1/P.h);
+    const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh);
     // Un tercio por eje para el fondo. Reducirlo solo con la escala adaptativa.
     const fw = Math.max(1, Math.round(sz.x / 3)), fh = Math.max(1, Math.round(sz.y / 3));
     P.fa.setSize(fw, fh); P.fb.setSize(fw, fh);
@@ -640,6 +687,7 @@ uniform sampler2D uTejido;
 uniform float uDensidad, uPiel;
 `;
 const detalle = `#include <map_fragment>
+ float fzRelieve = 0.;
  {
    vec3 P = vPO * uDensidad;
    // Los mipmaps de la muestra filtran la trama fina al alejar la cámara.
@@ -672,7 +720,10 @@ const detalle = `#include <map_fragment>
      float tela = (1. - smoothstep(uPiel - .08, uPiel + .09, vPO.y)) * (1. - piel);
      relieve = mix(.065 * hilo.r, tejido * (uPK == 5. ? .50 : .37), tela);
    }
-   diffuseColor.rgb *= 1. + relieve;
+   // Evitar el centelleo de la trama cuando la figura se aleja.
+   float cerca = 1. - smoothstep(.009, .032, max(fwidth(vPO.y), fwidth(vPO.x)));
+   fzRelieve = relieve * cerca;
+   diffuseColor.rgb *= 1. + fzRelieve;
  }`;
 // Oclusión de la propia figura en reposo. Nueve pares de proyecciones
 // dan profundidad a los pliegues, orejas y barbilla sin proyectores extra.
@@ -986,7 +1037,16 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
 ` : ''}
           ${kind ? `// La fibra recoge luz en un arco ancho. La seda y la
           // escama tienen un destello más estrecho al girar el personaje.
-          float sesgo = dot(normal, vec3(-.79, .57, .21));
+          // Relleno frontal para las mejillas y media luz fría en el
+          // hombro opuesto. La fibra desvía el reflejo, sin más muestras.
+          float cara = smoothstep(.28,.62,vPO.y) * (1. - smoothstep(.82,1.,vPO.y));
+          float ventana = smoothstep(-.46,.92,dot(normal, vec3(-.38,.19,.90)));
+          vec3 rebote = mix(vec3(1.,.80,.65),vec3(.76,.80,1.),uNight);
+          vec3 perfil = mix(vec3(.57,.84,1.),vec3(.61,.65,1.),uNight);
+          float canto = smoothstep(.26,.9,normal.x)*smoothstep(.06,.68,edge);
+          outgoingLight += uRim * shadow * (base * rebote * ventana * (.11+.29*cara)
+            + perfil * sqrt(base) * (.17*canto + .05*cara));
+          float sesgo = dot(normal, vec3(-.79, .57, .21)) + fzRelieve * .82;
           float reflejo = smoothstep(${['', '.45', '.31', '.14', '.72', '.64'][kind]}, .99, sesgo);
           float frente = edge * (1. - edge);
           vec3 tela = mix(vec3(.84,.85,1.02), vec3(.71,.83,1.04), uNight);
@@ -1001,7 +1061,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra2-' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra3-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {

@@ -223,7 +223,8 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
       if (steep && i0 < 0) i0 = i - 1; if (!steep && i0 >= 0) { const seg = pts.slice(Math.max(0, i0 - 1), i + 1).map(p => [p[0], p[1] + .06, p[2]]); const fm = ribbon(seg, r.w * 1.05, new TH.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, side: 2 })); s.add(fm); const tex = fm.material.map; st.upd.push((t) => { tex.offset.y = t * 1.6; });
         const bot = pts[Math.min(pts.length - 1, i)]; foam(st, bot[0], bot[1] + .1, bot[2], r.w); if (FX) FX.mist(st, bot[0], bot[1] + .2, bot[2], r.w); i0 = -1; } } });
   // caminos con material, escaleras y puentes
-  const PM = PATHS[w.path], M = Merge(), BR = Merge();
+  const cruce = B.id === 'kinkakuji' && sealBridge(st, S);
+  const PM = PATHS[w.path], M = Merge(), pasos = pasarelas(st,S,w), BR = pasos.malla;
   const grava = w.path === 'grava';
   const parque = ['nara','kasuga','zojoji','tobi','adoquin'].includes(w.path);
   let talla;
@@ -236,7 +237,9 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
   const nearN = (x, z, r) => N.some(n => Math.hypot(n.x - x, n.z - z) < r), nearE = (x, z, r, ai, bi) => SEGS.some(([p, q]) => !((p === ai && q === bi) || (p === bi && q === ai)) && segD(x, z, N[p].x, N[p].z, N[q].x, N[q].z)[0] < r);
   N.forEach((a, ai) => a.nx.forEach((bi) => { const b = N[bi], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry = Math.atan2(ux, uz), ry2 = ry;
     const r0 = 1.0, r1 = L - 1.0; if (r1 <= r0) return; const brk = a.br || b.br, dy = b.y - a.y;
-    if (brk) { bridge(BR, a, b, a.br && b.br ? (a.br === b.br ? a.br : 'plank') : (a.br || b.br), w); return; }
+    // El cruce dibuja su propia calzada inferior y el arco. No hay un cruce en X a ras del suelo.
+    if (cruce && cruce.some(r => r.a===a && r.b===b || r.a===b && r.b===a)) return;
+    if (brk) { pasos.poner(a,b,a.br && b.br && a.br !== b.br ? 'plank' : brk); return; }
     if (Math.abs(dy) > .35) { // escalera
       const n = Math.max(3, Math.ceil(Math.abs(dy) / .26)), lo = Math.min(a.y, b.y), run = (r1 - r0) / n; for (let k = 0; k < n; k++) { const t = (k + .5) / n, d = lerp(r0, r1, t), top = lerp(a.y, b.y, dy > 0 ? (k + 1) / n : k / n), x = a.x + ux * d, z = a.z + uz * d, hh = top - lo + .4;
           M.add('box', x, top - hh / 2 + .02, z, 1.6, hh, run * 1.04, k % 2 ? PM.stair : shade(PM.stair, .04), ry2); M.add('box', x, top + .03, z, 1.62, .06, run * 1.06, PM.stairTop, ry2);
@@ -277,7 +280,7 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
     }
     s.add(camino);
   }
-  if (BR.n) s.add(BR.mesh());
+  pasos.montar();
   // olas en la orilla
   if (seaFx) return;
   const waves = []; for (let k = 0; k < 3; k++) { const wv = new TH.Mesh(new TH.RingGeometry(.98, 1, 96), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5 })); wv.rotation.x = -Math.PI / 2; wv.position.set(w.island.cx, -.86, w.island.cz); s.add(wv); waves.push(wv); }
@@ -289,23 +292,106 @@ const foam = (st, x, y, z, wd) => { const TH = T(); const arr = []; for (let k =
   st.upd.push((t, dt) => { arr.forEach(f => { f.t += dt * .9; if (f.t > 1) { f.t = 0; f.ox = (Math.random() - .5) * wd; f.oz = (Math.random() - .5) * .6; } const q = f.t; f.sp.position.set(x + (f.ox || 0) * (1 + q), y + Math.sin(q * Math.PI) * .9, z + (f.oz || 0) + q * .4); const sc = .5 + q * 1.1; f.sp.scale.set(sc, sc, 1); f.sp.material.opacity = .85 * (1 - q); });
     const q = (t * .8) % 1; ring.scale.setScalar(1 + q * 2.2); ring.material.opacity = .6 * (1 - q); }); };
 // puentes: tablones con barandal, arco rojo o piedras para saltar
-const bridge = (M, a, b, kind, w) => { const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry2 = Math.atan2(ux, uz), lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9);
+const bridge = (M, a, b, kind, w, tablas) => { const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry2 = Math.atan2(ux, uz), lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9);
   if (kind === 'stones') { for (let d = 1.15; d < L - 1.1; d += .78) { const x = a.x + ux * d + sR(-.25, .25), z = a.z + uz * d + sR(-.25, .25), y = lerp(a.y, b.y, d / L) + .08; M.add('cyl6', x, y - .35, z, sR(.8, 1.05), .7, sR(.7, .95), pick([0x9da2a4, 0x8c9194, 0xb0b2ae]), sR(0, 3)); } return; }
-  // puente de consola: tablones con canto, vigas y travesaños debajo, pilares con riostras, barandal que sigue la curva y remates giboshi de bronce
-  const red = kind === 'arch', deck = red ? 0x8a3a22 : 0x9c6a38, rail = red ? 0xd7261e : 0x6b4423, beam = red ? 0x5a2016 : 0x5a3a1e, bronze = 0xc99a32;
-  const d0 = .6, d1 = L - .5, arch = Math.min(red ? .32 : .16, L * .05), cs = Math.cos(ry2), sn = Math.sin(ry2);
-  const Y = (d) => lerp(a.y, b.y, d / L) + .1 + Math.sin(Math.PI * Math.max(0, Math.min(1, (d - d0) / (d1 - d0)))) * arch;
-  const at = (d, side) => [a.x + ux * d + cs * side, Y(d), a.z + uz * d - sn * side];
-  for (let d = d0; d < d1; d += .3) { const [x, y, z] = at(d, 0), pt = Math.atan2(Y(d + .15) - Y(d - .15), .3); M.add('box', x, y, z, 1.62, .1, .26, shade(deck, sR(-.05, .05) + ((Math.round(d / .3) % 2) ? .03 : 0)), ry2, -pt);
-    [-1, 1].forEach(sd => { const [kx, ky, kz] = at(d, sd * .84); M.add('box', kx, ky + .02, kz, .1, .18, .31, beam, ry2, -pt); const [vx, vy, vz] = at(d, sd * .5); M.add('box', vx, vy - .13, vz, .12, .14, .31, shade(beam, -.05), ry2, -pt); }); }
-  const posts = Math.max(1, Math.round((L - 2.1) / 1.1)), P0 = [], P1 = [];
-  for (let k = 0; k <= posts; k++) { const d = lerp(1.0, L - 1.0, k / posts); [-1, 1].forEach(sd => { const [x, y, z] = at(d, sd * .86); (sd < 0 ? P0 : P1).push([x, y, z]);
-      M.add('box', x, y + .36, z, .13, .72, .13, rail, ry2); M.add('cyl', x, y + .76, z, .16, .05, .16, bronze); M.add('sph', x, y + .86, z, .19, .2, .19, red ? bronze : shade(rail, .1)); if (red) M.add('cone', x, y + 1.02, z, .07, .16, .07, bronze);
-      const hb = y - lv + .3; if (hb > .2) M.add('cyl', x, y - hb / 2 - .05, z, .17, hb, .17, beam); });
-    // travesaño bajo el puente entre los dos pilares
-    const [mx, my, mz] = at(d, 0); M.add('box', mx, my - .22, mz, 1.95, .12, .14, beam, ry2); }
-  [P0, P1].forEach(PS => { for (let k = 0; k < PS.length - 1; k++) { const p = PS[k], q = PS[k + 1], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, mz = (p[2] + q[2]) / 2, ln = Math.hypot(q[0] - p[0], q[2] - p[2]), ang = Math.atan2(q[1] - p[1], ln);
-    M.add('box', mx, my + .66, mz, .11, .09, ln + .1, rail, ry2, -ang); M.add('box', mx, my + .4, mz, .07, .06, ln, rail, ry2, -ang); M.add('box', mx, my + .14, mz, .08, .07, ln, rail, ry2, -ang); } }); };
+  // De labio a labio, sin invadir el centro de las casillas. La pendiente
+  // y el largo de cada tabla proceden de sus dos puntos de apoyo reales.
+  if (L <= 2) return;
+  const rojo = kind === 'arch', laca = rojo ? (w.bridgeCol || 0xd42c24) : 0x805038;
+  const viga = rojo ? 0x732030 : 0x442d30, filo = rojo ? 0xff7947 : 0xd5955c;
+  const inicio = .94, largo = L - 2*inicio, arco = Math.min(rojo ? .34 : .16, largo*.076);
+  const n = Math.max(2,Math.round(largo/.31)), paso = largo/n;
+  const alturas = [];
+  const pieza = (tipo,d,y,lado,ancho,alto,fondo,color,pitch=0) =>
+    M.add(tipo,a.x+ux*d+uz*lado,y,a.z+uz*d-ux*lado,ancho,alto,fondo,color,ry2,pitch);
+  for (let k=0; k<=n; k++) {
+    const d = inicio + k*paso;
+    alturas.push(lerp(a.y,b.y,d/L)+.265+Math.sin(k*Math.PI/n)*arco);
+  }
+  for (let k=0; k<n; k++) {
+    const d = inicio+(k+.5)*paso, y = (alturas[k]+alturas[k+1])/2;
+    const dy = alturas[k]-alturas[k+1], pitch = Math.atan2(dy,paso), len = Math.hypot(dy,paso);
+    tablas.add(M.n);
+    pieza('box',d-.055*Math.sin(pitch),y-.055*Math.cos(pitch),0,1.64,.11,len*1.005,k%2 ? 0xffd596 : 0xfabe7c,pitch);
+    for (const lado of [-.84,.84]) {
+      pieza('box',d,y-.11,lado,.15,.22,len*1.04,viga,pitch);
+      pieza('box',d,y-.055,lado,.162,.031,len*1.04,0xffbb4a,pitch);
+    }
+  }
+  const postes = Math.max(1,Math.round(largo/1.05));
+  let prev;
+  for (let k=0; k<=postes; k++) {
+    const j = Math.round(k*n/postes), d = inicio+j*paso, y = alturas[j];
+    pieza('box',d,y-.22,0,1.94,.13,.16,viga);
+    for (const lado of [-.84,.84]) {
+      const h = Math.max(.22,y-lv+.25);
+      pieza('cyl',d,y-h/2,lado,.18,h,.18,viga);
+      pieza('box',d,y+.28,lado,.14,.62,.14,laca);
+      pieza('box',d,y+.05,lado,.175,.1,.175,viga);
+      pieza('box',d,y+.112,lado,.17,.025,.17,0xe29d3f);
+      pieza('cyl',d,y+.6,lado,.216,.063,.216,0x263044);
+      pieza('cyl',d,y+.643,lado,.185,.032,.185,0xffbd3f);
+      pieza('rk',d,y+.717,lado,.164,.136,.164,0xffce59);
+      if (rojo) pieza('cone',d,y+.805,lado,.071,.104,.071,0xffdd85);
+      if (!prev) continue;
+      const md = (d+prev.d)/2, my = (y+prev.y)/2;
+      const len = Math.hypot(d-prev.d,y-prev.y), pitch = Math.atan2(prev.y-y,d-prev.d);
+      pieza('box',md,my+.49,lado,.113,.09,len,laca,pitch);
+      pieza('box',md,my+.545,lado,.118,.024,len,filo,pitch);
+      pieza('box',md,my+.245,lado,.075,.061,len,laca,pitch);
+    }
+    prev={d,y};
+  }
+  return {a,b,L,inicio,paso,alturas};
+};
+
+// Una malla de cedro por tablero. Las alturas que usa el paseo son las de
+// las tablas ya dibujadas, incluso si se llega desde el sentido contrario.
+const pasarelas = (st,S,w) => {
+  const malla = Merge(), tablas = new Set(), tramos = [];
+  return {
+    malla,
+    poner(a,b,tipo) {
+      const p = bridge(malla,a,b,tipo,w,tablas);
+      if (p) tramos.push(p);
+    },
+    montar() {
+      if (!malla.n) return;
+      const talla = tramos.length && maderaPuente();
+      const mesh = malla.mesh(talla ? {talla,tablas,roughness:.56} : {});
+      st.s.add(mesh);
+      if (!tramos.length) return;
+      mesh.userData.occlusionLocal = true;
+      verPaso([mesh],S);
+      const movil = S.bridge;
+      S.bridge = {
+        turn: movil?.turn || (() => {}),
+        place(from,to,k,pos,lift) {
+          if (k<=0 || k>=1) return;
+          const fin = S.nodes[to];
+          for (const p of tramos) {
+            const {a,b,L,inicio,paso,alturas} = p;
+            if (fin!==a && fin!==b) continue;
+            const origen = fin===b ? a : b;
+            if (Math.hypot(from.x-origen.x,from.z-origen.z)>1.5) continue;
+            const q = fin===b ? k : 1-k, borde = Math.min(k,1-k)*L;
+            const peso = sstep(0,inicio,borde);
+            pos.x = lerp(pos.x,lerp(a.x,b.x,q),peso);
+            pos.z = lerp(pos.z,lerp(a.z,b.z,q),peso);
+            const u = Math.max(0,Math.min(alturas.length-1,(q*L-inicio)/paso));
+            const j = Math.min(alturas.length-2,Math.floor(u));
+            const tabla = lerp(alturas[j],alturas[j+1],u-j);
+            // Conservar la altura extra de la nube o del salto sobre el perfil.
+            const base = lerp(a.y,b.y,q)+.3;
+            pos.y += (tabla-base)*sstep(.72,1.12,borde);
+            return;
+          }
+          movil?.place(from,to,k,pos,lift);
+        }
+      };
+    }
+  };
+};
 
 // ---------- decoración ----------
 const P = () => G.FZ_PARTS;
@@ -776,6 +862,7 @@ const verPaso = (mitades, S) => {
       }
       // Al coincidir baranda, poste y tablón se sumaba la opacidad mínima
       // de cada capa. Llegar hasta cero sin un recorte duro en el borde.
+      if (visible < .003) discard;
       diffuseColor.a *= visible;
       #include <opaque_fragment>
     `);
@@ -858,7 +945,51 @@ const sealBridge = (st, S) => {
     pivot.add(obj); return obj;
   });
   verPaso(halves,S);
+  // Solo el camino inferior atraviesa la sombra del arco. Su doble orla
+  // turquesa enlaza ambas bocas, también después de girar el puente.
+  const inferiores = roads.map(r => {
+    const m = Merge(), pitch = -Math.atan2(r.b.y-r.a.y,r.length);
+    const largo = (r.length-1.76)/Math.cos(pitch), n = Math.ceil(largo/.46), len = largo/n;
+    for (let i=0; i<n; i++) {
+      const z = (i+.5)*len-largo/2;
+      const losa = (lado,alto,ancho,grueso,color) =>
+        m.add('box',lado,alto,z,ancho,grueso,len,color);
+      losa(0,-.041,1.64,.16,0x33445a);
+      losa(0,.041,1.28,.026,i%2 ? 0xffe0aa : 0xf4cb94);
+      for (const lado of [-1,1]) {
+        losa(lado*.72,.025,.17,.08,i%2 ? 0x198184 : 0x167277);
+        losa(lado*.8,.043,.036,.055,0xffc763);
+      }
+    }
+    // Dos incrustaciones de jade orientadas con el recorrido, sin carteles
+    // flotando delante de la ficha. En reversa gira toda la pieza en su sitio.
+    for (const lado of [-1,1]) {
+      const z = lado*(largo/2-.91);
+      for (const sd of [-1,1]) {
+        m.add('box',sd*.16,.059,z,.174,.011,.448,0x115e62,-sd*1.03);
+        m.add('box',sd*.16,.066,z,.079,.006,.374,0x83ead8,-sd*1.03);
+      }
+    }
+    const talla = surcos('piedra'), via = m.mesh(talla ? {talla} : {});
+    via.position.set((r.a.x+r.b.x)/2,(r.a.y+r.b.y)/2,(r.a.z+r.b.z)/2);
+    via.userData.occlusionLocal = true; st.s.add(via);
+    let signo;
+    const orientar = () => {
+      const dir = (r===B) !== !!S.rev ? -1 : 1;
+      if (dir===signo) return;
+      signo = dir;
+      via.rotation.set(pitch*dir,r.yaw+(dir<0 ? Math.PI : 0),0,'YXZ');
+    };
+    orientar(); st.upd?.push(orientar);
+    return via;
+  });
   const pose = mix => {
+    // Recoger la calzada anterior mientras se eleva el arco y desplegar
+    // la nueva desde su eje. La animación reducida entra ya en el extremo.
+    inferiores.forEach((via,i) => {
+      via.visible = i===0 ? mix>=.5 : mix<.5;
+      via.scale.x = Math.max(.001,sstep(0,.39,Math.abs(mix-.5)));
+    });
     pivot.rotation.y = lerp(A.yaw, B.yaw, mix);
     halves.forEach((m, i) => { m.scale.z = lerp(A.half[i], B.half[i], mix) / span; });
   };
@@ -883,7 +1014,7 @@ const sealBridge = (st, S) => {
           const tabla = lerp(height(j / pasos),height((j+1) / pasos),u - j);
           pos.y = lerp(pos.y, Math.max(ground, pivot.position.y + tabla) + lift, weight);
         } else {
-          // Entre las dos casillas la grava queda a .041 del terreno.
+          // La piedra del paso inferior queda a .054 del terreno.
           const under = sstep(1.04, 1.68, paso);
           pos.y = lerp(pos.y, ground - .245 + Math.min(lift, .14), under);
         }
@@ -919,6 +1050,7 @@ const sealBridge = (st, S) => {
       }
     }
   };
+  return roads;
 };
 
 G.FZ_SCENE.kinkakuji = {
@@ -948,7 +1080,6 @@ G.FZ_SCENE.kinkakuji = {
     const fx = P().fox(1.2); fx.position.set(-25.3, H(w, -25.3, -9), -9); fx.rotation.y = 1.2; s.add(fx);
     // pabellón de té Sekka-tei en la colina
     const tea = P().hall(2.4, 1.6, 0x7a4a2a, 0x5a4a3a); tea.scale.setScalar(.7); tea.position.set(-23.6, H(w, -23.6, 3), 3); tea.rotation.y = Math.PI / 2; s.add(tea);
-    sealBridge(st, S);
     // montañas de Kioto al fondo
     mountains(s, [0x5f8f6a, 0x7fa4a0, 0x9fb8c0]);
   },
@@ -1199,5 +1330,5 @@ const LAY = { kinkakuji, ginkakuji, yasaka };
 G.FZ_BOARDS.forEach((B, k) => { if (LAY[B.id]) G.FZ_LAYOUT[k] = LAY[B.id]; });
 G.FZ_W = W; G.FZ_H = H; G.FZ_MERGE = Merge;
 // piezas compartidas para tableros nuevos en otros archivos (fiesta-nara.js)
-G.FZ_S2 = { graph, finalize, buildGround, blob, bD, bR, segD, lineD, spaced, pat, W, H, rawH, Merge, MS, shade, pick, geo, sr: () => sr(), sR: (a, b) => sR(a, b), seed: (n) => { SEED = n; }, clear, scatter, occl, life, extras, maple, pine2, niwaki, bamboo, rocks, bush, tufts, koi, lilies, placeTemple, swapTemple, roofF, floor, goldM, mountains, flyTo, nodeNear, PATHS, ribbon, waterTex };
+G.FZ_S2 = { pasarelas, graph, finalize, buildGround, blob, bD, bR, segD, lineD, spaced, pat, W, H, rawH, Merge, MS, shade, pick, geo, sr: () => sr(), sR: (a, b) => sR(a, b), seed: (n) => { SEED = n; }, clear, scatter, occl, life, extras, maple, pine2, niwaki, bamboo, rocks, bush, tufts, koi, lilies, placeTemple, swapTemple, roofF, floor, goldM, mountains, flyTo, nodeNear, PATHS, ribbon, waterTex };
 })();

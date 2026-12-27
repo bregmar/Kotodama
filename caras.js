@@ -851,6 +851,20 @@
               if (d.mouth) { WT[5] = Math.max(WT[5], .12); WT[jaw] = 0; }
             }
           }
+          // En una pausa del tablero primero sigue el gesto con los ojos y
+          // después sonríe. Cede al habla, la escucha y las acciones del juego.
+          const pausa = suave && now > until && cur === 'idle' && !auto && !recibo &&
+            opening == null && now >= listenUntil && root.userData.pausaFiesta;
+          if (pausa) {
+            if (!CL) {
+              WT[4] = pausa.atencion;
+              WT[1] = .57 * pausa.sonrisa;
+            }
+            if (d.mouth) {
+              WT[5] = pausa.sonrisa;
+              WT[jaw] = .19 * pausa.sonrisa;
+            }
+          }
           // Al acabar una frase se cierra la mandíbula antes de recuperar la
           // apertura del gesto que sigue activo, sin un salto tras el silencio.
           const release = now - lastSound;
@@ -924,8 +938,8 @@
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
             // dirige al objetivo. La respuesta se modula por personaje.
-            const x = suave ? cl((mirada?.giro || 0) * .62, -.175,.175) : 0;
-            const y = suave ? cl((mirada?.alto || 0) * .76 +
+            const x = suave ? cl((mirada?.giro || 0) * .62 + (pausa?.vistaX || 0), -.175,.175) : 0;
+            const y = suave ? cl((mirada?.alto || 0) * .76 + (pausa?.vistaY || 0) +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
             const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;

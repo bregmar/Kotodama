@@ -1,5 +1,35 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #767](https://github.com/bregmar/Kotodama/pull/767) · Fiesta · Entonación según las sílabas y posición de la voz en el tablero
+
+- La voz sigue los acentos de cada grabación y su lugar en pantalla. El movimiento de la boca comparte el reloj de las frases. Si falta una toma, se intenta otra del mismo evento dentro de su plazo.
+- Pendiente para Claude y pruebas en dispositivo. Escuchar reacciones encadenadas en los altavoces del iPad y en auriculares Bluetooth.
+
+## 2026-12-27 · [PR #766](https://github.com/bregmar/Kotodama/pull/766) · Fiesta · Encuadres y metas propias para los 14 minijuegos de premio
+
+- Cada puesto de premio encuadra su jugada decisiva y muestra la siguiente meta. El seguimiento de la primera y la última grulla acompaña el resultado, con una salida segura en movimiento reducido.
+- Pendiente para Claude y pruebas en dispositivo. Comprobar el tiempo de lectura de la meta y el ritmo del festejo con mando y sonido en iPad.
+
+## 2026-12-27 · [PR #765](https://github.com/bregmar/Kotodama/pull/765) · Fiesta · Corrige el cruce de Kinkaku-ji y el paso por 31 puentes
+
+- Una sola calzada pasa bajo el arco giratorio de Kinkaku-ji. Las señales de jade siguen el sentido del recorrido y los pies se apoyan a la altura de los puentes en siete tableros.
+- Pendiente para Claude y pruebas en dispositivo. Cruzar a pie y en nube con el mando en las dos orientaciones. Revisar la lectura de las flechas de jade con niños.
+
+## 2026-12-27 · [PR #764](https://github.com/bregmar/Kotodama/pull/764) · Fiesta · Corrige la mano de Neko y anima la espera de 21 perfiles
+
+- Se separan los huesos de la mano y de la cola de Neko. Los bípedos alternan 42 gestos de espera, con mirada anticipada, sonrisa y prioridad para voces y eventos.
+- Pendiente para Claude y pruebas en dispositivo. Comprobar el cambio entre espera, tirada y premio con voces en ambos idiomas en un iPad físico.
+
+## 2026-12-27 · [PR #763](https://github.com/bregmar/Kotodama/pull/763) · Fiesta · Luz en las caras y sombras orientadas con el sol del tablero
+
+- La luz de relleno distingue las mejillas y el hombro en sombra. Se reduce el parpadeo del tejido a distancia. La sombra ancha se proyecta en sentido opuesto al sol, con el apoyo de cada pie separado del aro de turno.
+- Pendiente para Claude y pruebas en dispositivo. Revisar el contraste de los personajes con brillo automático al jugar en exterior y de noche.
+
+## 2026-12-27 · [PR #762](https://github.com/bregmar/Kotodama/pull/762) · Fiesta · Reduce la memoria gráfica en pantallas de alta densidad
+
+- El tablero conserva la resolución del lienzo y filtra los bordes en el pase de color. En pantallas densas y grandes se evita la copia multimuestreada de color y profundidad.
+- Pendiente para Claude y pruebas en dispositivo. Medir la duración de cuadro y los cierres en una partida completa de 25 rondas en iPad físico.
+
 ## 2026-12-27 · [PR #761](https://github.com/bregmar/Kotodama/pull/761) · Publicación de Kotodama 2.32 (v436) · Fiesta
 
 - Integración de los PR #753 a #760 con sus pruebas y registros. version.json y sw.js pasan a 436. Se conservan las invitaciones, la portada, los guardados y la caché multimedia.

@@ -16,8 +16,15 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 .fzp-track.fzp-now{background:linear-gradient(#087460,#074145);border-color:#b9ffdf}
 .fzp-track small{font-size:.77em;color:#ffe5a7}
 .fzp-track span{display:block;position:relative;height:9px;margin:6px 0;background:#060e25;border-radius:7px;box-shadow:0 0 0 1px #ffffff55}
-.fzp-track span:after,.fzp-track span:before{content:'';position:absolute;top:-2px;bottom:-2px;left:35%;width:2px;z-index:1;background:#fff;box-shadow:0 0 0 1px #4b2517;border-radius:2px}
+.fzp-track span:after,.fzp-track span:before{content:'';position:absolute;left:35%;z-index:1;border-radius:2px;top:50%;width:9px;height:9px;transform:translate(-50%,-50%) rotate(45deg);background:#394574;border:2px solid #fff3d3;box-shadow:0 0 0 1px #351720}
 .fzp-track span:after{left:70%}
+.fzp-track.menor span:before,.fzp-track.mayor span:after{background:#ffbb22;border-color:#fff8bb;box-shadow:0 0 0 1px #9f4117,0 0 8px #fff17d}
+.fzp-cierre{position:absolute;z-index:7;bottom:calc(env(safe-area-inset-bottom) + 5%);left:50%;transform:translateX(-50%);pointer-events:none;box-sizing:border-box;width:max-content;max-width:92%;padding:.46em 1.55em;border-radius:1.55em;border:2px solid #edfaff;background:linear-gradient(170deg,#263869,#16122f);text-align:center;font-size:clamp(16px,3.8vmin,30px);line-height:1.2;font-weight:900;color:#fff;box-shadow:0 5px 0 #090e34aa,inset 0 0 0 3px #ffffff18,0 9px 18px #13122355}
+.fzp-cierre b,.fzp-cierre small{display:block}
+.fzp-cierre small{font-size:max(14px,.68em);color:white;margin-top:.12em}
+.fzp-cierre.mayor{background:linear-gradient(165deg,#9a4227,#501a3c 75%);border-color:#ffe698;color:#fff3af}
+@media(prefers-reduced-motion:no-preference){.fzp-cierre{animation:fzp-aparece .22s ease-out both}}
+@keyframes fzp-aparece{from{transform:translate(-50%,.45em);opacity:0}}
 .fzp-track i{display:block;height:100%;border-radius:7px;background:linear-gradient(#fff7a3,#ff9e25);transform-origin:left}
 @media(max-width:650px){
 .fzp-track{padding:5px 7px;right:calc(env(safe-area-inset-right) + 7px);top:calc(env(safe-area-inset-top) + 7px)}
@@ -163,7 +170,128 @@ const label = (txt, w = 2, h = .7, bg = '#fffdf7', fg = '#5a2a12') => { const C 
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: tex, transparent: true })); s.scale.set(w, h, 1); return s; };
 // Mismos umbrales que prizeSpace. El texto explica la puntuación de cada juego.
 const count = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
-const finish = async (C, mon, score, msg) => { const s = Math.max(0, Math.min(1, score)), n = s >= .7 ? 3 : s >= .35 ? 2 : s > .05 ? 1 : 0; act(mon, n >= 2 ? 'cheer' : 'wave', 2);
+// Cada puesto tiene su propio segundo punto de interés. Coordenadas de la
+// escena salvo en los recorridos, donde el origen viaja con el personaje.
+const planosPremio = {
+  shateki:    { giro: -.25, alto: .19, detalle: [0, 1.7, -1], pose: 'fist' },
+  kingyo:     { giro:  .21, alto: .26, detalle: [1.25, .48, 3.05], pose: 'orgullo' },
+  takoyaki:   { giro: -.47, alto: .38, detalle: [0, 1.18, .8], pose: 'propio' },
+  kakigori:   { giro: -.13, alto: .16, pose: 'orgullo' },
+  yabusame:   { giro: -1.32, alto: .13, radio: 2.4, pose: 'fist' },
+  suzu:       { giro:  .36, alto: .11, detalle: [0, 3.05, -1], pose: 'propio' },
+  temizu:     { giro:  .18, alto: .27, detalle: [0, 1.2, -.4], pose: 'orgullo' },
+  mochimaki:  { giro: -.24, alto: .15, detalle: [0, 2.4, -2.4], pose: 'propio' },
+  omikuji:    { giro:  .29, alto: .22, detalle: [0, 1.42, -1.6], pose: 'fist' },
+  toro:       { giro: -.53, alto: .28, radio: 1.38, pose: 'propio' },
+  grulla:     { giro:  .16, alto: .18, detalle: [0, 1.9, -2.9], pose: 'orgullo' },
+  bonsai:     { giro:  .23, alto: .17, detalle: [0, 1.8, -.3], pose: 'orgullo' },
+  shodo:      { giro: -.19, alto: .34, detalle: [0, .8, 0], pose: 'propio' },
+  bandeja:    { giro:  .65, alto: .33, radio: 1.85, pose: 'orgullo' }
+};
+const planoPremio = (st, id, mon, detalle) => {
+  const TH = T(), p = planosPremio[id], u = mon.userData;
+  const pie = mon.getWorldPosition(new TH.Vector3()), escala = mon.getWorldScale(new TH.Vector3());
+  const h = Math.abs(escala.y) * (u.h || 1.35);
+  const radio = Math.max(p.radio || 0, h * .88, (u.w || 0) * Math.max(Math.abs(escala.x),Math.abs(escala.z)) * .65);
+  const cuerpo = pie.clone();
+  cuerpo.y += h * (u.flyer ? .9 : .57);
+  const objeto = detalle || p.detalle;
+  const centro = cuerpo.clone(), margen = [[cuerpo,radio]];
+  if (objeto) {
+    const punto = new TH.Vector3(...objeto);
+    centro.lerp(punto, .43);
+    margen.push([punto, .83]);
+  } else if (id === 'yabusame' || id === 'toro') centro.y -= id === 'toro' ? .34 : .86;
+  // Reservar abajo la banda del resultado. En vertical acercar el encuadre
+  // solo hasta que quepan ambos sujetos con margen para orejas y colas.
+  centro.y -= .18;
+  const frente = new TH.Vector3(Math.sin(p.giro),0,Math.cos(p.giro));
+  const lado = new TH.Vector3(frente.z,0,-frente.x);
+  const tan = Math.tan(st.cam.fov * Math.PI / 360), a = Math.sin(p.alto), b = Math.cos(p.alto);
+  let d = 3;
+  for (const [pos,r] of margen) {
+    const v = pos.clone().sub(centro), z = v.dot(frente);
+    const x = (Math.abs(v.dot(lado)) + r) / (.90 * st.cam.aspect);
+    const y = Math.abs(v.y*b - z*a) + r;
+    d = Math.max(d, z*b + v.y*a + .4*r + Math.max(x,y/.81)/tan);
+  }
+  const fin = centro.clone().addScaledVector(frente,d*b);
+  fin.y += d*a;
+  const eje = fin.clone().sub(pie);
+  if (mon.parent && mon.parent !== st.s) eje.applyQuaternion(mon.parent.getWorldQuaternion(new TH.Quaternion()).invert());
+  const delta = Math.atan2(eje.x,eje.z) - mon.rotation.y - (u.flyer ? .22 : 0);
+  // El jinete sigue sentado en la silla, sin girar el tronco a través de la montura.
+  const giro = id === 'yabusame' ? 0 : Math.atan2(Math.sin(delta),Math.cos(delta));
+  return {fin,centro,giro,d};
+};
+
+const cierrePremio = async (st, id, mon, score, msg, ms, {detalle, recoger} = {}) => {
+  const s = Math.max(0, Math.min(1,score)), gana = s >= .35;
+  if (st.dead) return s;
+  const titulo = s >= .7 ? 'Premio mayor' : gana ? 'Premio menor' : 'Sigue practicando';
+  const u = mon.userData, escena = st.s, post = st.post, libre = u.noFace;
+  const suave = t => { t = Math.max(0, Math.min(1,t)); return t*t*t*(10 + t*(-15 + 6*t)); };
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mover = !quieto && !st.render2 && !st.free && localStorage.kFzCam !== '0' && !window.KCINE?.off?.();
+  const panel = div('fzp-cierre' + (s >= .7 ? ' mayor' : ''), '<b></b><small></small>');
+  try {
+    panel.querySelector('b').textContent = titulo;
+    panel.querySelector('small').textContent = msg;
+    G.FZ_NET?.msg?.(titulo + ' · ' + msg);
+    const pose = planosPremio[id].pose;
+    const gesto = pose === 'propio' ? u.festejo?.(0) : pose;
+    const reaccion = () => {
+      if (gana) u.mood?.('smile', ms/1000);
+      if (!quieto) act(mon, gana ? (gesto && u.has?.(gesto) ? gesto : 'cheer') : 'wave', ms / 1000);
+    };
+    if (!mover) {
+      recoger?.(1);
+      reaccion();
+      await sleep(ms);
+      return s;
+    }
+    const {fin,centro,giro,d} = planoPremio(st,id,mon,detalle);
+    const inicio = st.cam.position.clone(), mira = st.camAt.clone(), distancia = Math.max(.1,inicio.distanceTo(mira));
+    const yaw = mon.rotation.y, balance = mon.rotation.z;
+    st.post = null;
+    u.noFace = true;
+    let gestoHecho = false;
+    await st.tween(ms, (_, t) => {
+      if (st.dead || st.s !== escena) return;
+      const f = suave(t/.8), r = suave(t/.62);
+      const k = f*distancia / (f*distancia + (1-f)*d);
+      st.camP.lerpVectors(inicio,fin,k);
+      st.camT.copy(st.camP);
+      st.camAt.lerpVectors(mira,centro,k);
+      mon.rotation.y = yaw + giro*r;
+      mon.rotation.z = balance*(1-r);
+      recoger?.(r);
+      if (t >= .29 && !gestoHecho) { gestoHecho = true; reaccion(); }
+    });
+    return s;
+  } finally {
+    panel.remove();
+    u.noFace = libre;
+    if (mover && !st.dead && st.s === escena && !st.post) st.post = post;
+  }
+};
+
+// Las metas discretas usan las unidades del juego y los dos cortes reales.
+// Una penalización también puede apagar el sello que se acaba de conseguir.
+const unidadesPremio = {shateki:8,kingyo:4,takoyaki:10,kakigori:9,suzu:15,mochimaki:17,toro:12,grulla:20};
+const metaPremio = (id,score) => {
+  if (score >= .7) return 'Premio mayor';
+  const n = unidadesPremio[id], meta = score >= .35 ? .7 : .35;
+  const avance = n ? Math.round(Math.max(0,score)*n) + '/' + Math.ceil(meta*n) : Math.floor(Math.max(0,score)*100) + '/' + Math.round(meta*100) + '%';
+  return avance + (score >= .35 ? ' · Mayor' : ' · Premio');
+};
+
+const finish = async (C, premio, mon, score, msg, plano) => {
+  if (premio.cierre) {
+    if (score >= .35) C.sfx.fan(); else C.sfx.event();
+    return premio.cierre(mon,score,msg,1900,plano);
+  }
+  const s = Math.max(0, Math.min(1, score)), n = s >= .7 ? 3 : s >= .35 ? 2 : s > .05 ? 1 : 0; act(mon, n >= 2 ? 'cheer' : 'wave', 2);
   if (n >= 2) C.sfx.fan(); else C.sfx.event(); await C.banner(`<b class="fzp-result">${n === 3 ? 'Premio mayor' : n === 2 ? 'Premio menor' : 'Sigue practicando'}</b><small>${msg}</small>`, 1900, 'gold'); return s; };
 
 // ================= 1) ¡Suzu-Suzu! — el cascabel del santuario sintoísta =================
@@ -207,7 +335,16 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
       const left = locked && pos() < .5 ? used : active, right = locked && pos() > .5 ? used : active;
       const w = W(); zone.style.left = '0'; zone.style.width = '100%'; zone.style.background = `linear-gradient(90deg,${left} ${w * 100}%,transparent ${w * 100}%,transparent ${(1 - w) * 100}%,${right} ${(1 - w) * 100}%)`; nd.style.left = (pos() * 100) + '%';
       mon.rotation.z = Math.sin(ph) * amp * .25; if (bot(S0) && inZone() && Math.random() < dt * 2.2) tap(); if (bot(S0) && !inZone() && Math.random() < dt * .4) tap(); return t > 20; });
-    ck.rm(); off(); mt.remove(); tg.rm(); return finish(C, mon, (rings * 3 + good) / 15, `${count(rings, 'campanada')} · ${good}/3 para la siguiente`); } };
+    ck.rm(); off(); mt.remove(); tg.rm();
+    echo.visible = false;
+    const inclinacion = bellG.rotation.z;
+    return finish(C, premio, mon, (rings * 3 + good) / 15, `${count(rings, 'campanada')} · ${good}/3 para la siguiente`, {
+      recoger:k => {
+        piv.rotation.z = Math.sin(ph + k*3.1)*amp*(1-k);
+        bellG.rotation.z = inclinacion*(1-k);
+        bellG.scale.setScalar(1+ring*.12*(1-k));
+      }
+    }); } };
 
 // ================= 2) Cucharón Travieso (temizu) — purificarse en la fuente =================
 // El cucharón se mueve solo. Primero se llena (tocar cuando baja al agua), luego se vierte en orden: mano izquierda, mano derecha, boca.
@@ -253,8 +390,11 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
       focus.material.color.setHex(atGoal ? 0x58ffb8 : 0xffcd48);
       premio((ok + (clean - miss) * .5) / 18, atGoal ? (want ? '¡Vierte!' : '¡Llena!') : busy ? 'Un momento' : want ? TZ[want - 1][1] : 'Al agua', atGoal);
       if (bot(S0) && !busy && near() === want && Math.random() < dt * 4) tap(); if (bot(S0) && !busy && near() >= 0 && near() !== want && Math.random() < dt * .3) tap(); return done || (!ready && !busy); });
-    ck.rm(); off(); steps.remove(); tg.rm(); const sc0 = (ok + (clean - miss) * .5) / 18;
-    return finish(C, mon, sc0, `${ok}/18 pasos · ${count(clean, 'ritual', 'rituales')} sin fallos · ${count(miss, 'error', 'errores')}`); } };
+    ck.rm(); off(); steps.remove(); tg.rm();
+    focus.visible = ladle.visible = false;
+    sp.forEach(o => { o.visible = false; });
+    const sc0 = (ok + (clean - miss) * .5) / 18;
+    return finish(C, premio, mon, sc0, `${ok}/18 pasos · ${count(clean, 'ritual', 'rituales')} sin fallos · ${count(miss, 'error', 'errores')}`); } };
 
 // ================= 3) ¡Lluvia de Mochis! — mochimaki =================
 // Costumbre real: en fiestas de templos e inauguraciones, desde una torre lanzan mochis a la gente. Caen donde marca el círculo: muévete para atraparlos.
@@ -296,7 +436,7 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En la
       premio(pts / 17, stun > 0 ? 'Recupérate' : !first ? 'Atención' : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : lane !== first.tl ? lane < first.tl ? 'Derecha' : 'Izquierda' : first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1', !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
       tg.place(); if (bot(S0) && Math.random() < dt * 1.4) { const nxt = puffs.filter(p => !p.done && p.kind !== 'spark').sort((a, b) => (b.t / b.dur) - (a.t / a.dur))[0]; const bad = puffs.find(p => !p.done && p.kind === 'spark' && p.tl === lane && p.t / p.dur > .5); const want = bad ? (lane + (lane < 2 ? 1 : -1)) : nxt ? (Math.random() < .55 ? nxt.tl : lane + ri(3) - 1) : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       return t > 25; });
-    ck.rm(); off(); puffs.forEach(p => { sc.remove(p.o); sc.remove(p.sh); }); tg.rm(); return finish(C, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
+    ck.rm(); off(); arrival.visible = false; puffs.forEach(p => { sc.remove(p.o); sc.remove(p.sh); }); tg.rm(); return finish(C, premio, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
 
 // ================= 4) Omikuji Relámpago — el número de la suerte =================
 // Se agita la caja y sale un palito con un número en kanji. Busca el cajón con ese número antes de que se acabe el tiempo. ¡Y aprendes los números en japonés!
@@ -342,7 +482,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los t
       tg.set(0, `Aciertos ${got}/${rounds}`); tg.place(); stick.position.y = 1.3; big.style.display = 'none'; await sleep(300); }
     nums.off(); big.remove(); tg.rm(); const s = got / rounds, f = FORT[s >= .85 ? 0 : s >= .6 ? 1 : s >= .35 ? 2 : 3];
     const paper = div('fzp-big kuji', `<b>${f[0]}</b>${f[1]}`); await sleep(1600); paper.remove();
-    return finish(C, mon, (got - .25 * Math.max(0, wrong - 2)) / 7, `¡Encontraste ${got} de ${rounds} cajones!`); } };
+    return finish(C, premio, mon, (got - .25 * Math.max(0, wrong - 2)) / 7, `¡Encontraste ${got} de ${rounds} cajones!`); } };
 
 // ================= 5) Farolito Río Abajo — tōrō nagashi =================
 // Guía tu farolito de papel por el río: pasa por los toriis flotantes y esquiva las rocas.
@@ -408,7 +548,11 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'En el fest
         if ((danger || (gate && Math.random() < .5)) && dest !== lane) move(dest > lane ? 1 : 0);
       }
       tg.place(); return z < END; });
-    off(); tg.rm(); return finish(C, mon, pts / 12, `${pts}/14 puertas · ${count(crashes, 'choque')}`); } };
+    off(); tg.rm();
+    const ladeo = lamp.rotation.z, cabeceo = lamp.rotation.x;
+    return finish(C, premio, mon, pts / 12, `${pts}/14 puertas · ${count(crashes, 'choque')}`, {
+      recoger:k => { lamp.rotation.z = ladeo*(1-k); lamp.rotation.x = cabeceo*(1-k); }
+    }); } };
 
 
 // ======================= TANDA 2 de premios: mecánicas nuevas (memoria de secuencia, tocar objetos, trazar, equilibrio) =======================
@@ -495,10 +639,14 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
         } }
       big.style.display = 'none';
       if (ok) { cranes++; C.sfx.coin(3); act(mon, 'cheer', 1.4); if (PF) { await F.runLoop(st, (t, dt) => { PF.tick(dt); return t > .35; }); await st.tween(380, e => { paper.scale.setScalar(1 - e * .85); paper.rotation.y = e * 4; paper.position.y = .69 + e * .25; }); } const cr = PA ? PA.crane(PB, CT[r], 1.25) : crane(PCOL[r], 1.15); cr.position.copy(paper.position).setY(.85); sc.add(cr); paper.visible = false; st.burst(cr.position.clone(), ['#fff', '#ffd45a'], 22, { spd: 3 });
-        const p0 = cr.position.clone(), p1 = shelf.clone().add(new TH.Vector3((r - 2) * .9, 0, 0)); await st.tween(1100, e => { cr.position.lerpVectors(p0, p1, e); cr.position.y += Math.sin(e * Math.PI) * .9; cr.userData.wings.forEach((w, j) => w.rotation.x = (j ? -1 : 1) * (.35 + Math.sin(e * 30) * .5)); cr.rotation.y = e * Math.PI * 2; }); paper.visible = true; if (PF) { paper.scale.setScalar(1); paper.rotation.y = 0; paper.position.y = .69; } }
+        const p0 = cr.position.clone(), p1 = shelf.clone().add(new TH.Vector3((r - 2) * .9, 0, 0)); const vuelo = () => st.tween(1100, e => { cr.position.lerpVectors(p0, p1, e); cr.position.y += Math.sin(e * Math.PI) * .9; cr.userData.wings.forEach((w, j) => w.rotation.x = (j ? -1 : 1) * (.35 + Math.sin(e * 30) * .5)); cr.rotation.y = e * Math.PI * 2; });
+        if (F.instante && (cranes === 1 || r === LENS.length-1)) {
+          await F.instante(st,1100,{foco:p0.clone().setY(1.48),hasta:p1,ancho:1.55,alto:1.4,elevacion:.3},vuelo);
+        } else await vuelo();
+        paper.visible = true; if (PF) { paper.scale.setScalar(1); paper.rotation.y = 0; paper.position.y = .69; } }
       else { C.sfx.lose(); act(mon, 'fall', 1.2); await st.tween(400, e => { if (PF) { paper.scale.set(1 - e * .5, 1 - e * .2, 1 - e * .6); paper.rotation.y = e * 2; } else { sheet.scale.set(1 - e * .5, 1 - e * .5, 1); sheet.rotation.z = e * 3; } }); await C.banner('¡Ups! Esa grulla se arrugó…', 900); }
       upd(); await sleep(300); }
-    pad.off(); big.remove(); tg.rm(); if (CT) setTimeout(() => CT.forEach(t => t.dispose()), 3000); return finish(C, mon, good / (TOT - 2), `${cranes}/5 grullas · ${good}/${TOT} pliegues`); } };
+    pad.off(); big.remove(); tg.rm(); if (CT) setTimeout(() => CT.forEach(t => t.dispose()), 3000); return finish(C, premio, mon, good / (TOT - 2), `${cranes}/5 grullas · ${good}/${TOT} pliegues`); } };
 
 // Como en el juego de los ojos, el control se asigna a su puesto del
 // tablero. En un premio ese puesto no tiene por qué ser el primero.
@@ -654,7 +802,7 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestr
       }
       premio((cut - oops * 1.5) / 18, green ? '¡Corta verde!' : items.length ? 'Cuida la flor' : 'Mira el árbol', !!green);
       if (bot(S0) && Math.random() < dt * 1.1) { const it = items.find(i => !i.dead && i.t > .3 && (!i.flower || Math.random() < .05)); if (it) snip(it); } return t > 22; });
-    done = true; if (ring) ring.remove(); removeEventListener('pointerdown', onTap, true); ck.rm(); items.forEach(it => sc.remove(it.o)); tg.rm(); return finish(C, mon, (cut - oops * 1.5) / 18, `¡Cortaste ${count(cut, 'brote')}${oops ? ` (y ${oops} flor${oops === 1 ? '' : 'es'})` : ''}!`); } };
+    done = true; harvest.visible = false; if (SC) SC.g.visible = false; if (ring) ring.remove(); removeEventListener('pointerdown', onTap, true); ck.rm(); items.forEach(it => sc.remove(it.o)); tg.rm(); return finish(C, premio, mon, (cut - oops * 1.5) / 18, `¡Cortaste ${count(cut, 'brote')}${oops ? ` (y ${oops} flor${oops === 1 ? '' : 'es'})` : ''}!`); } };
 
 // ================= 8) Pincel Maestro — caligrafía shodō =================
 const KJ = [['一', 'ichi', 'uno', [[[.14, .5], [.86, .5]]]], ['十', 'jū', 'diez', [[[.14, .45], [.86, .45]], [[.5, .12], [.5, .9]]]], ['人', 'hito', 'persona', [[[.52, .12], [.46, .48], [.14, .88]], [[.48, .46], [.86, .88]]]],
@@ -761,7 +909,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Signo ' + (k + 1) + '/' + KJ.length, q > .7);
       if (done.length !== strokes.length) { partial = done.length; break; }
       complete++; tg.set(0, `${BI} ${complete}/5`); tg.place(); const nS = q > .75 ? 3 : q > .5 ? 2 : 1; cap.innerHTML = `${ch} = <b>${mean}</b> ${PA ? [0, 1, 2].map(k => PA.ICO.star(k < nS)).join('') : '⭐'.repeat(nS)}`; if (K.speak) try { K.speak(rd, 'ja'); } catch (e) { } act(mon, q > .5 ? 'cheer' : 'wave', 1.2); if (q > .5) C.sfx.coin(2); await sleep(1300); }
-    const iTick = st.upd.indexOf(tick); if (iTick >= 0) st.upd.splice(iTick, 1); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, mon, (avg - .35) / .5, `${complete}/${KJ.length} kanji completos${partial ? ' · ' + partial + (partial === 1 ? ' trazo' : ' trazos') + ' del siguiente' : ''}`); } };
+    const iTick = st.upd.indexOf(tick); if (iTick >= 0) st.upd.splice(iTick, 1); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, premio, mon, (avg - .35) / .5, `${complete}/${KJ.length} kanji completos${partial ? ' · ' + partial + (partial === 1 ? ' trazo' : ' trazos') + ' del siguiente' : ''}`); } };
 
 // ================= 9) Té sin Derramar — equilibrio =================
 const CUP = '<svg class="fzp-tag-cup" viewBox="0 0 16 14"><path d="M2 3h12l-1.4 8.2a2 2 0 0 1-2 1.8H5.4a2 2 0 0 1-2-1.8z" fill="#7f9a6a" stroke="#3a281a" stroke-width="1.2"/><ellipse cx="8" cy="3" rx="6" ry="1.4" fill="#c9c84a" stroke="#3a281a" stroke-width="1"/></svg>';
@@ -819,7 +967,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el t
       premio((teaL - 25) / 65, Math.abs(a) > OK ? (a > 0 ? 'Izquierda' : 'Derecha') : warn ? '¡Viento!' : 'En equilibrio', Math.abs(a) <= OK && !warn);
       mon.rotation.z = -a * .15; tg.set(0, `${CUP} ${Math.round(teaL)}%${recovery && steady > 0 ? ' · Equilibrio ' + Math.min(100, Math.floor(steady * 100)) + '%' : ''}`); tg.place(); st.look(new TH.Vector3(mon.position.x * .5, 1.1, z - 2.2), 6.2, 4.3); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt)); return t > 25; });
     removeEventListener('blur', reset); balance.remove(); ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); B.clear(); tg.rm();
-    return finish(C, mon, (teaL - 25) / 65, `Té restante ${Math.round(teaL)}% · Recuperado ${Math.round(saved)}%`); } };
+    return finish(C, premio, mon, (teaL - 25) / 65, `Té restante ${Math.round(teaL)}% · Recuperado ${Math.round(saved)}%`, { recoger: k => { tray.rotation.z = -a*(1-k); } }); } };
 
 // El marcador sigue la fracción que usa prizeSpace, incluso si hay penalizaciones.
 // No participa en la escena 3D ni añade un segundo bucle de animación.
@@ -894,7 +1042,13 @@ for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu
       if (value === last) return;
       last = value;
       rail.style.transform = 'scaleX(' + value / 100 + ')';
-      tier.textContent = score >= .7 ? 'Premio mayor' : score >= .35 ? 'Premio menor' : 'Busca el premio';
+      hud.classList.toggle('menor', score >= .35);
+      hud.classList.toggle('mayor', score >= .7);
+      tier.textContent = metaPremio(id,score);
+    };
+    update.cierre = (mon, score, msg, ms, plano) => {
+      hud?.remove();
+      return cierrePremio(S0.st,id,mon,score,msg,ms,plano);
     };
     const mando = id === 'bonsai' || id === 'shodo' ? mandoDe(S0) : null;
     const soltar = plazaPremio(S0, id);
