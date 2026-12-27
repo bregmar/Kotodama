@@ -570,6 +570,7 @@ const notarPremio = (i, tipo) => {
   const actual = S.pl[S.cur]?.obj?.userData.premio;
   if (i === S.cur || S.focoPremio !== S.cur || !actual || ahora >= actual.fin) S.focoPremio = i;
 };
+const relevos = new WeakMap();
 const observar = (g, k) => {
   if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const [max, ladeo, espera, estilo] = miradas[k];
@@ -579,19 +580,25 @@ const observar = (g, k) => {
   return (dt, libre) => {
     let giro = 0, alto = 0, lado = 0;
     estado.cara = estado.recibe = null;
-    const turno = S?.st && S.st.s === S.board && S.pl?.[S.cur];
-    const activo = turno && turno.obj;
-    const disponible = libre && activo && g.parent === S.board && !G.FZ_CURM &&
+    const tablero = S?.st && S.st.s === S.board;
+    const activo = tablero && S.pl?.[S.cur]?.obj;
+    // En la presentación todavía puede no haber turno. Esperar a que
+    // Tanuki termine de materializarse antes de buscarle la mirada.
+    const guia = tablero && S.tanuki;
+    const anfitrion = guia?.visible && guia.parent === S.board && guia.scale.x > .75;
+    const disponible = libre && (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false, ahora;
+    let objetivo = null, premio = null, ave = false, saludo, ahora;
     if (disponible) {
       ahora = performance.now();
       const foco = S.pl[S.focoPremio]?.obj;
       const propio = g.userData.premio;
-      if (activo.userData.gaze > .35) objetivo = activo;
+      if (activo?.userData?.gaze > .35) objetivo = activo;
       else if (propio?.fin > ahora) { objetivo = g; premio = propio; }
       else if (foco?.userData.premio?.fin > ahora) { objetivo = foco; premio = foco.userData.premio; }
+      else if (relevos.has(g)) { saludo = relevos.get(g); objetivo = saludo.vecino; }
+      else if (anfitrion) objetivo = guia;
       else if (S.aveTablero?.visible && S.aveTablero.parent === S.board) {
         objetivo = S.aveTablero; ave = true;
       } else objetivo = activo;
@@ -603,7 +610,15 @@ const observar = (g, k) => {
       edad = 0; previo = clave; dado = tirada;
     }
     edad += dt;
-    if (objetivo) {
+    // Mirada recíproca durante el relevo. Ya tiene su propio retardo y
+    // arco. La voz del turno conserva la boca y el dado puede interrumpir.
+    if (saludo && objetivo) {
+      estado.recibe = saludo;
+      estado.cara = saludo.cara;
+      giro = Math.max(-max, Math.min(max, saludo.giro));
+      alto = saludo.alto;
+      lado = saludo.lado;
+    } else if (objetivo) {
       const dx = objetivo.position.x - g.position.x, dz = objetivo.position.z - g.position.z;
       const ang = Math.atan2(dx, dz) - g.rotation.y;
       const rumbo = Math.atan2(Math.sin(ang), Math.cos(ang)), d = Math.hypot(dx, dz);
@@ -619,7 +634,8 @@ const observar = (g, k) => {
       lado = peso * ladeo * eco;
       // Las monedas suben antes de caer. Un ave se posa por debajo de los ojos.
       const perdido = premio?.tipo === 'pierde';
-      const altura = dado ? 1.65 : ave ? -.72 : premio ? (perdido ? -.4 : 1.2) : 0;
+      const altura = dado ? 1.65 : ave ? -.72 : premio ? (perdido ? -.4 : 1.2)
+        : objetivo === guia ? .68 * ((guia.userData.h || 2.1) - (g.userData.h || 1.4)) : 0;
       const pendiente = (objetivo.position.y - g.position.y + altura) / Math.max(1, d);
       alto = peso * (Math.max(ave ? -.23 : -.11, Math.min(.17, pendiente)) + impulso * eco);
       if (propio) alto *= pulso;
@@ -639,7 +655,7 @@ const observar = (g, k) => {
         else estado.cara = estilo === 'listo' ? 'focus' : 'smile';
       }
     }
-    const a = 1 - Math.exp(-dt * (objetivo ? 1.85 / espera : 10));
+    const a = 1 - Math.exp(-dt * (saludo && objetivo ? 17 : objetivo ? 1.85 / espera : 10));
     estado.giro += (giro - estado.giro) * a;
     estado.alto += (alto - estado.alto) * a;
     estado.lado += (lado - estado.lado) * a;
@@ -2978,8 +2994,10 @@ const ultimoSaludo = new WeakMap();
 const saludoVecino = i => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const partida = S, st = S.st, jugador = S.pl[i].obj;
-  const libre = o => o && o.visible && o.parent === st.s && !o.userData.ride &&
-    !o.userData.flyer && !o.userData.gaze && o.userData.anim && o.userData.anim()[0] === 'idle';
+  const firmas = G.FZ_ANIM?.relevo && localStorage.kFzFirmas !== '0' && localStorage.kFzVida !== '0';
+  const libre = o => o && o.visible && o.parent === st.s && !o.userData.ride && !o.userData.post &&
+    (!o.userData.flyer || firmas && o.userData.observar && !o.userData.hold) &&
+    !o.userData.gaze && o.userData.anim && o.userData.anim()[0] === 'idle';
   if (!libre(jugador)) return;
   const a = jugador.position;
   const anterior = ultimoSaludo.get(partida);
@@ -3000,12 +3018,24 @@ const saludoVecino = i => {
   const gesto = (o, otro, demora) => {
     const u = o.userData, inicio = o.rotation.y, mirada = u.gaze;
     const rumbo = Math.atan2(otro.position.x - o.position.x, otro.position.z - o.position.z);
-    const limite = partida.fastCpu ? .53 : .78;
+    const relevo = firmas && G.FZ_ANIM.relevo(u.pj, o, otro);
+    // Primero los ojos, después el pecho. El dragón gira el hocico y
+    // conserva la orientación de su trayectoria y la longitud de la cola.
+    const limite = u.flyer ? 0 : (partida.fastCpu ? .53 : .78) * (relevo ? .84 : 1);
     const giro = Math.max(-limite, Math.min(limite, angTo(inicio, rumbo) - inicio));
     const formal = ['samurai', 'monje', 'geisha'].includes(u.pj);
     let angulo = inicio, ojos = mirada, sonrisa = false;
     return t => {
       const k = Math.max(0, (t - demora) / (1 - demora));
+      if (relevo) {
+        if (o.rotation.y === angulo) {
+          const pecho = ease(Math.max(0, Math.min(1, (k - .06) / .33, (1 - k) / .36)));
+          o.rotation.y = angulo = inicio + giro * pecho;
+        }
+        if (t === 1) relevos.delete(o);
+        else relevos.set(o, relevo(k, angTo(angulo, rumbo) - angulo));
+        return;
+      }
       const vuelta = ease(Math.min(1, k / .31, (1 - k) / .33));
       if (!sonrisa && k > .14 && k < .5) {
         sonrisa = true;
@@ -3031,7 +3061,8 @@ const saludoVecino = i => {
   const termina = () => { if (activo) { activo = false; anima(1); responde(1); } };
   st.tween(1060, (_, t) => {
     if (!activo) return;
-    if (t === 1 || S !== partida || S.cur !== i || jugador.parent !== st.s || vecino.parent !== st.s) return termina();
+    if (t === 1 || S !== partida || S.cur !== i || jugador.parent !== st.s || vecino.parent !== st.s ||
+        !jugador.visible || !vecino.visible || (firmas && (jugador.userData.gaze || vecino.userData.gaze))) return termina();
     anima(t); responde(t);
   });
   return { termina, vecino };

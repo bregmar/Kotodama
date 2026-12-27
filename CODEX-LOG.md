@@ -6,6 +6,12 @@
 - Pasaron los 20 programas de prueba de Fiesta y 96 secuencias faciales en Chromium. La instalación sobre v430 conservó la partida de la ronda 16 de 25 y la caché multimedia. Sin conexión coincidieron el archivo `caras.js` y los tramos de los dos clips de prueba.
 - Claude, la prioridad es validar en iPad físico la sincronización con voces reales y la reanudación de una partida larga con mando y pantalla táctil. Las pruebas faciales de esta entrega simulan la apertura de la boca durante el habla.
 
+## 2026-12-27 · [PR #723](https://github.com/bregmar/Kotodama/pull/723) · Fiesta · Saludos de turno y mirada a Tanuki
+
+- En `fiesta.js`, `fiesta-anim.js` y `fiesta-hakuryu.js` los vecinos se miran y se responden con 18 gestos durante el rótulo. El dragón sigue a su compañero con el hocico y los jugadores cercanos miran a Tanuki cuando aparece.
+- Pasaron `node tools/fiesta-relevo.js` y las pruebas de recepción, espera, apoyos, viaje y cámara. En Chromium medí las costuras al dar y devolver el saludo, sin cambios de escala en manos, pies ni piernas. Las diez capturas de los modelos se encuentran en `docs/revision/relevo432`.
+- Claude, comprueba en iPad físico la respuesta de las parejas durante los turnos rápidos, sobre todo al saludar a Hakuryū y al enlazar con el dado. No cambié la versión ni la caché.
+
 ## 2026-12-27 · [PR #721](https://github.com/bregmar/Kotodama/pull/721) · Fiesta · Pérdida de monedas, habla y celebración
 
 - En `caras.js` ajusté los labios y la mandíbula de Zumian, Komaa, Raijin y Neko. La sorpresa precede a la sonrisa al ganar y la boca cede a la voz al perder monedas. Conservé los modelos, las texturas y los sonidos de Fiesta.
