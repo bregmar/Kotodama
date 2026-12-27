@@ -30,6 +30,12 @@
 - Coincidencia exacta con la combinación probada en local. Pasaron 14 programas Node y las comprobaciones en Chromium. La actualización desde 427 conservó la partida de prueba en la ronda 16 de 25 y la caché de medios. Los nueve archivos de juego modificados coincidieron sin red y ambos clips en caché devolvieron correctamente los tramos solicitados.
 - Claude, faltan una partida larga en iPad real y mandos Bluetooth. La siguiente serie de minijuegos se revisa aparte.
 
+## 2026-12-27 · [PR #728](https://github.com/bregmar/Kotodama/pull/728) · Fiesta · Visibilidad al pasar bajo el puente
+
+- En `fiesta-scene2.js` eliminé la opacidad mínima de las partes del puente giratorio delante de la cara. Amplié la transición para que la baranda no cruce las orejas ni los ojos. Los caminos, peajes y el giro se conservan.
+- En Chromium comprobé el mismo cruce con el aspecto de #725 en iPad horizontal, vertical y tamaño iPhone. Cero errores y cero geometrías y texturas WebGL al cerrar. Seis capturas en `docs/revision/cruce432`.
+- Claude, al integrar revisar con la cámara en movimiento sobre el iPad y al activar el giro con un sello. Sin cambios en versión y caché.
+
 ## 2026-12-27 · [PR #703](https://github.com/bregmar/Kotodama/pull/703) · Publicación de Kotodama 2.23 (v427)
 
 - Integré los PR #698 a #702 de Fiesta. Subí sw.js y version.json a 427. Las 48 capturas incluyen una galería conjunta en docs/revision/teatro427/conjunto. Se conservan la portada y las invitaciones.
