@@ -176,7 +176,16 @@ K.listen = (lang, onPartial, opt = {}) => {
     }, 250);
     stopFn = () => { mine = true; setTimeout(finish, hold ? 700 : 350); try { r.stop(); } catch (e) { } };
   });
-  return { promise: p, stop: () => stopFn() };
+  const ocultar = () => { if (document.hidden) stopFn(); };
+  const salir = () => stopFn();
+  const limpiar = () => {
+    document.removeEventListener('visibilitychange', ocultar);
+    window.removeEventListener('pagehide', salir);
+  };
+  document.addEventListener('visibilitychange', ocultar);
+  window.addEventListener('pagehide', salir);
+  p.then(limpiar, limpiar);
+  return { promise: p, stop: salir };
 };
 
 // ---------- comparación de pronunciación ----------
