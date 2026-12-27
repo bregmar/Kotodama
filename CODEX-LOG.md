@@ -1544,3 +1544,15 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní las mejoras de Fiesta de los PR #649, #650, #651 y #652. Incluyen la preparación del salto al dado, el vuelo de Hakuryū, el frenado del Shinkansen, las laderas y escalinatas, y la salida de los minijuegos. Actualicé juntos `version.json` y `sw.js`. Conservé la portada vigente, las invitaciones y el RPG. La portada antigua #252 sigue aparte.
 - En Chromium probé el arranque y ambos avisos de salida en 1180×820, 820×1180 y 390×844. Terminaron las partidas automáticas de Shinkansen, Matcha, Onsen, Caballitos, Kanabō y Kendo. La actualización local desde v418 mantuvo los datos de prueba y la caché de medios. Los diez archivos de juego cambiados coincidieron sin conexión con los de la versión preparada.
 - Para Claude queda validar con el iPad y los mandos físicos la tirada triple, la guía del tren con lluvia, el sonido de salida y el rendimiento de una partida larga en Katsuō-ji y Chureito. Las 44 capturas de antes y después están en los cuatro PR.
+
+## 2026-12-27 · [PR #654](https://github.com/bregmar/Kotodama/pull/654) · Modo TV para AirPlay y HDMI
+
+- Añadí el modo TV opcional en perfiles e Inicio. En horizontal centra el juego en 16:9, muestra las siete tarjetas, amplía marcadores y adapta las cámaras, etiquetas y botones en Fiesta, Arena y RPG. Fiesta conserva la plaza de cada mando conectado y devuelve el control táctil a quien pierde el suyo. El regalo diario admite abrir o aplazar con el mando.
+- En Chromium revisé el cambio de orientación, el tablero de Sensō-ji, cuatro mandos simulados con desconexión y reconexión, el regreso del RPG y la salida de Arena en 2D y 3D. El búfer de Fiesta quedó en 3 198 285 píxeles con una ventana 4K. Hay 13 capturas en docs/revision/modo-television/.
+- Para Claude queda validar en iPad físico la imagen y el sonido por AirPlay y HDMI, la latencia en los minijuegos, la reconexión de mandos Bluetooth y el rendimiento en una partida larga. La portada #252 se mantiene aparte.
+
+### Publicación de Kotodama 2.16 (v420) · [PR #654](https://github.com/bregmar/Kotodama/pull/654)
+
+- Por petición de Mario, preparé la publicación del modo TV con `version.json` y la caché de `sw.js` en v420. Conservé las invitaciones, la portada vigente y la caché de medios.
+- Probé en Chromium la actualización desde v419. Verifiqué los 17 scripts y estilos modificados sin conexión, el arranque de 2.16, la activación del modo TV y la rotación entre los formatos de iPad y de iPhone. El dato de prueba local y el recurso de prueba de la caché de medios sobrevivieron al cambio.
+- Queda la revisión física de AirPlay, HDMI y mandos indicada arriba.

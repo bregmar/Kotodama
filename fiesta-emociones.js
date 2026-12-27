@@ -129,7 +129,7 @@ const addCss = () => { if (document.getElementById('kemo-css')) return; const s 
 
 // posición en pantalla de lo alto de un personaje
 const V = () => (V.v || (V.v = new (T().Vector3)()));
-const screenOf = (st, obj, up) => { const v = V(); obj.getWorldPosition(v); v.y += up ?? ((obj.userData && obj.userData.tagY) || 1.6) + .25; v.project(st.cam); const r = st.r.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - (v.y + 1) / 2) * r.height, vis: v.z < 1 }; };
+const screenOf = (st, obj, up) => { const v = V(); obj.getWorldPosition(v); v.y += up ?? ((obj.userData && obj.userData.tagY) || 1.6) + .25; v.project(st.cam); const r = G.FZK.localRect(st.r.domElement); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - (v.y + 1) / 2) * r.height, vis: v.z < 1 }; };
 
 // ---------- marca sobre la cabeza que sigue al personaje ----------
 const live = new Set();

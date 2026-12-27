@@ -70,6 +70,7 @@ const renderWho = () => {
     ${syncHTML}
   </div>`;
   T.bindMute();
+  K.tv?.mount($('.ti-btm'));
   const lk = $('#lnk'); if (lk) lk.onclick = () => { K.sfx.select(); linkDevice(''); };
   const enter = (id, el) => { S.current = id; K.save(); const P = K.cur(); K.rollDay(P); const r = el.getBoundingClientRect();
     T.iris(r.left + r.width / 2, r.top + r.height / 2, getComputedStyle(el).getPropertyValue('--c').trim(), () => { window.scrollTo(0, 0); if (!P.placed) renderPlacementIntro(); else { tab = 'hub'; renderHome(); } }); };
@@ -214,7 +215,7 @@ const renderHome = () => {
   const P = K.cur(); if (!P) return renderWho(); K.rollDay(P);
   document.body.classList.toggle('kid', !!P.kid);
   let body = '';
-  if (tab === 'hub') { app.innerHTML = K.ini.scene() + header(P) + `<div class="ti-hubwrap">${K.ini.hubHTML(P)}</div>` + tabsBar(); bindChrome(); K.ini.bindHub(P, (k) => { if (k === 'who') return renderWho(); tab = k; renderHome(); window.scrollTo(0, 0); }); return; }
+  if (tab === 'hub') { app.innerHTML = K.ini.scene() + header(P) + `<div class="ti-hubwrap">${K.ini.hubHTML(P)}</div>` + tabsBar(); bindChrome(); K.tv?.mount($('.kx-bar') || $('.ti-hubwrap')); K.ini.bindHub(P, (k) => { if (k === 'who') return renderWho(); tab = k; renderHome(); window.scrollTo(0, 0); }); return; }
   if (tab === 'path') body = fujiOn() ? `<div class="home fjhome"><div>${renderPath(P)}<div class="mobplan" style="margin-top:12px">${planCard(P)}</div></div>${sidePanel(P)}</div>` : `<div class="home"><div><div class="mobplan">${planCard(P)}</div>${renderPath(P)}</div>${sidePanel(P)}</div>`;
   else if (tab === 'cards') return renderCardsIntro(P);
   else if (tab === 'arena') { if (K.renderArena) return K.renderArena(P, { header, tabsBar, bindChrome }); }

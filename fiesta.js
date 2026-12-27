@@ -869,7 +869,7 @@ const glowTex = () => canvasTex(128, 128, (g) => { const gr = g.createRadialGrad
 
 // ---------- memoria: cada minijuego crea su escena; al salir se libera lo que solo usaba esa escena ----------
 // (sin esto, la memoria de gráficas crece con cada minijuego y el iPad/iPhone termina cerrando la app)
-const pxRatio = (w, h) => { const d = Math.min(2, devicePixelRatio || 1), B = 3.2e6; return Math.max(1, Math.min(d, Math.sqrt(B / Math.max(1, w * h)))); }; // tope de píxeles en pantallas grandes
+const pxRatio = (w, h) => { const d = Math.min(2, devicePixelRatio || 1), B = 3.2e6; return Math.min(d, Math.sqrt(B / Math.max(1, w * h))); }; // tope de píxeles en pantallas grandes
 const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
 const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
   sc.traverse(o => { if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
@@ -897,6 +897,11 @@ class Stage {
       el.addEventListener('wheel', (e) => { if (!this.orbOn) return; e.preventDefault(); this.orbit(0, e.deltaY > 0 ? 1.08 : .93); this.onOrbit && this.onOrbit(); }, { passive: false }); }
     this.cam = new TH.PerspectiveCamera(45, 1, .1, 400); this.t0 = performance.now(); this.camT = new TH.Vector3(); this.camP = new TH.Vector3(0, 14, 16); this.camAt = new TH.Vector3();
     this.resize = this.resize.bind(this); addEventListener('resize', this.resize); this.loop = this.loop.bind(this); this.glow = glowTex();
+    // Safari puede ajustar la altura visible después del evento resize.
+    if (K.tv?.enabled && window.ResizeObserver) {
+      this.tvSize = new ResizeObserver(this.resize);
+      this.tvSize.observe(host);
+    }
     this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.s.userData.kUp = null; upTrack = null; this.resize(); requestAnimationFrame(this.loop);
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
@@ -919,7 +924,17 @@ class Stage {
     r.domElement.remove();
   }
   setScene(s) { const old = this.s; this.s = s; this.mons = []; upTrack = this.keep && this.keep.has(s) ? null : (s.userData.kUp = s.userData.kUp || new Set()); if (old && old !== s && !this.keep.has(old)) setTimeout(() => freeScene(this, old), 400); }
-  resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.r.setPixelRatio(pxRatio(w, h)); this.r.setSize(w, h, false); this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%'; this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 60 : 45; this.cam.updateProjectionMatrix(); this.portrait = w / h < .8; }
+  resize() {
+    if (this.dead) return;
+    const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight;
+    const ratio = pxRatio(w, h);
+    if (this.viewW === w && this.viewH === h && this.r.getPixelRatio() === ratio) return;
+    this.viewW = w; this.viewH = h;
+    this.r.setDrawingBufferSize(w, h, ratio);
+    this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%';
+    this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 60 : 45;
+    this.cam.updateProjectionMatrix(); this.portrait = w / h < .8;
+  }
   tween(ms, fn, e = ease) { ms *= RIT(); return new Promise(res => this.tw.push({ t0: performance.now(), ms, fn, e, res })); }
   burst(at, color, n = 24, o = {}) { const TH = T(); for (let k = 0; k < n; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: this.glow, color: Array.isArray(color) ? color[k % color.length] : color, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
       const v = new TH.Vector3(rnd(-1, 1), rnd(.3, 1.4) * (o.up || 1), rnd(-1, 1)).multiplyScalar(o.spd || 5), s = (o.size || .4) * rnd(.6, 1.3); sp.scale.set(s, s, 1); sp.position.copy(at); this.s.add(sp);
@@ -1035,6 +1050,7 @@ class Stage {
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
+    this.tvSize?.disconnect();
     this.lk?.dispose();
     // Las fichas y sus mapas pueden sobrevivir en la caché del personaje.
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
@@ -1168,7 +1184,8 @@ const hud = () => {
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
 const fitBig = (b) => { const ov = b.parentNode; if (!ov) return; const W = ov.clientWidth * .92, H = ov.clientHeight * .4; b.querySelectorAll('.big').forEach(e => { e.style.fontSize = ''; const f = parseFloat(getComputedStyle(e).fontSize) || 110, w = e.scrollWidth, h = e.scrollHeight; const k = Math.min(1, w ? W / w : 1, h ? H / h : 1); if (k < 1) e.style.fontSize = Math.floor(f * k) + 'px'; }); };
 const banner = async (html, ms = 1500, cls = '') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && !G.FZ_CURM && !cls) { const ev = KC.event(html, ms); if (ev) { G.FZ_NET && G.FZ_NET.msg(KC.clean(html)); return ev; } } const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on; if (KC && !CQ) html = KC.clean(html); G.FZ_NET && G.FZ_NET.msg(KC ? KC.clean(html) : html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); const wq = G.FZ_CUADRO && G.FZ_CUADRO.ban(b, html, cls); fitBig(b); if (wq) await wq; else await sleep(/\bnb\b/.test(cls) && CQ ? Math.max(ms, 1500) : ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
-const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = S.st.r.domElement.getBoundingClientRect();
+const localRect = (el, frame) => K.tv?.rect(el, frame) || el?.getBoundingClientRect();
+const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = localRect(S.st.r.domElement);
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
   const m = new TH.Mesh(S.coinGeo, [S.coinMat[0], S.coinMat[1], S.coinMat[1]]); m.rotation.x = Math.PI / 2; return m; };
@@ -3890,7 +3907,7 @@ G.FZ_LVL = LVL; G.FZ_CPU = (p) => !p || p.kind === 'human' ? 0 : 1 + (p.lvl ?? 1
 G.FZ_P = (c, x) => { if (!c) return x; const l = lvOf(c); if (l === 1) return x; return x >= .5 ? (l ? 1 - (1 - x) * .4 : x * .74) : (l ? x * .4 : Math.min(.9, x * 1.9)); }; // probabilidad de acertar (≥.5) o de equivocarse (<.5)
 G.FZ_T = (c, ms) => { const l = c ? lvOf(c) : 1; return ms * [1.45, 1, .72][l]; }; // tiempo de reacción
 G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return t === 'g' ? (l ? Math.min(.99, v + (1 - v) * .55) : v * .72) : t === 'f' ? v * (l ? 1.15 : .78) : v * (l ? .6 : 1.5); }; // habilidad, rapidez o error
-G.FZK = { wipe, host, img, pjCut, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { localRect, wipe, host, img, pjCut, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s, x) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: x?.ph === 'podio' ? 'Premios y ganador' : `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },

@@ -964,7 +964,7 @@ const closeBattle = () => { vMusic.stop(); if (SC) SC.dispose(); SC = null; B = 
 class Flat {
   constructor(host, theme) { this.host = host; host.classList.add('flat'); host.style.backgroundImage = `url(${A.bgUrl(theme)})`; this.el = [0, 1].map(i => { const d = document.createElement('div'); d.className = 'ar-fm s' + i; host.appendChild(d); return d; }); }
   async setMon(i, c) { this.el[i].innerHTML = `<img src="${A.img(c)}" alt="">`; this.el[i].className = 'ar-fm s' + i + ' in'; await sleep(450); }
-  monTop(i) { const r = this.el[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; }
+  monTop(i) { const r = K.tv?.rect(this.el[i]) || this.el[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; }
   async attack(i, type, tier, ban) { ban && ban(); this.el[i].classList.add('lunge'); await sleep(300); this.el[i].classList.remove('lunge'); this.host.style.setProperty('--fx', type === 'neutro' ? '#ffd45a' : TY[type].c); this.host.classList.add('fxon'); await sleep(350); this.host.classList.remove('fxon'); }
   async hitMon(i) { this.el[i].classList.add('hit'); await sleep(400); this.el[i].classList.remove('hit'); }
   async miss(i) { await sleep(300); }
