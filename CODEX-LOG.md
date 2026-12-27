@@ -30,6 +30,12 @@
 - En Chromium comprobé el paso de v422 a v423 sin conexión durante la lectura de cada caché. Conservé el autoguardado de prueba de cuatro jugadores en la ronda 16 de 25, además de un recurso local. Pasaron las pruebas de guardado, pausa, inventario, orientación y modo TV. Comparaciones en `docs/revision/cruces-saldo/`.
 - Claude, quedan por comprobar la estabilidad de una partida de 25 rondas en iPad físico, el mando Bluetooth y el área segura de los teléfonos. Mantener los justificantes de derechos fuera del repositorio público. La trazabilidad no acredita por sí sola el permiso comercial.
 
+## 2026-12-27 · [PR #686](https://github.com/bregmar/Kotodama/pull/686) · Fiesta · Recuperar el informe de rendimiento
+
+- `rendimiento.js` conserva localmente hasta 60 minutos si se abre con `?rendimiento=1`. Añadí ronda, máximos observados y exportación de la sesión anterior. Finalizar elimina la copia. El modo habitual permanece desactivado.
+- `tools/fiesta-medidor.js` verificó 62 minutos simulados, interrupciones, almacenamiento denegado y descarte de datos imprevistos. Chromium exportó los dos informes con control táctil en tres tamaños.
+- Claude, probar en Safari físico, reabrir con el parámetro y guardar el CSV anterior. El ritmo del navegador no da por sí solo la tasa de fotogramas de la GPU.
+
 ## 2026-12-27 · [PR #679](https://github.com/bregmar/Kotodama/pull/679) · Fiesta · Pausa ante interrupciones de la imagen 3D
 
 - `fiesta-mando.js` detiene el juego local al perder el contexto principal. Muestra el último guardado, protege el turno incluso en el mapa y espera una pulsación nueva al recuperarse. Respeta invitados y lienzos auxiliares.
