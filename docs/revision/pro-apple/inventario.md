@@ -1,6 +1,6 @@
 # Inventario comercial de Kotodama
 
-3822 rutas candidatas en 50 grupos. 575432084 bytes (548.8 MiB) en Git.
+3822 rutas candidatas en 49 grupos. 575432084 bytes (548.8 MiB) en Git.
 El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni la memoria en juego.
 
 [Criterios, límites y tareas para Apple](README.md)
@@ -9,15 +9,15 @@ El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni l
 |---|---:|
 |Licencia citada|17|
 |Proceso descrito|1160|
-|Indicio|520|
-|Por acreditar|2125|
+|Indicio|639|
+|Por acreditar|2006|
 
 |Familia|Rutas|MiB|Estado|Referencia en el repositorio|
 |---|---:|---:|---|---|
-|Arena · Tripo|192|56.203|Indicio|[docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
+|Arena · marca Tripo|311|83.625|Indicio|[docs/revision/pro-apple/modelos.tsv](../../../docs/revision/pro-apple/modelos.tsv)|
 |Fiesta · Meshy|4|3.634|Indicio|[docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
-|Fiesta · Tripo y animaciones Meshy|1|1.160|Indicio|[docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
-|Fiesta · modelos asociados a Meshy|18|13.395|Indicio|[fiesta-anim.js](../../../fiesta-anim.js)|
+|Fiesta · marca Tripo y posible animación Meshy|15|10.104|Indicio|[docs/revision/pro-apple/modelos.tsv](../../../docs/revision/pro-apple/modelos.tsv) · [docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
+|Fiesta · modelos asociados a Meshy|4|4.450|Indicio|[fiesta-anim.js](../../../fiesta-anim.js)|
 |Fiesta · modelos asociados a Meshy|1|0.298|Indicio|[fiesta-nara.js](../../../fiesta-nara.js)|
 |MediaPipe · modelo|1|0.238|Indicio|[vendor/mediapipe/LICENSE](../../../vendor/mediapipe/LICENSE)|
 |MediaPipe · motor|3|13.645|Indicio|[vendor/mediapipe/LICENSE](../../../vendor/mediapipe/LICENSE)|
@@ -30,7 +30,6 @@ El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni l
 |Postales · CC BY-SA 3.0|3|0.830|Licencia citada|[lugares.js](../../../lugares.js)|
 |Postales · CC BY-SA 4.0|6|2.072|Licencia citada|[lugares.js](../../../lugares.js)|
 |Arena · expresiones|1236|33.209|Por acreditar|Pendiente|
-|Arena · modelos|119|27.423|Por acreditar|Pendiente|
 |Arena · retratos|319|14.650|Por acreditar|Pendiente|
 |Datos gráficos · img/arena3d|2|0.137|Por acreditar|Pendiente|
 |Datos gráficos · img/fiesta|1|0.075|Por acreditar|Pendiente|
@@ -73,4 +72,4 @@ Esto identifica un lote de trabajo, sin acreditar su licencia comercial.
 
 Huella SHA-256 del inventario por ruta, objeto Git, tamaño y clasificación.
 
-`00b5a8490553fd154a98068a55fef74e538a4e8ee830b22637f8bb20cbd5a754`
+`22a0183a9173be6099ca8379bca084c620ef49106178fc8e77232d5878a21e62`

@@ -53,14 +53,52 @@ def scan():
         yield path, oid, fields, ref
 
 
+HEADER = ["Ruta", "Objeto Git", "Campos coincidentes", "Referencia interna para cotejar",
+                             "Proyecto confirmado", "Autor o cuenta", "Fecha de generación", "Plan vigente al crear",
+                             "Permiso de los insumos", "Permiso comercial del modelo", "Permiso de la animación",
+                             "Atribución requerida", "Prueba privada", "Decisión"]
+
+
+def review(rows, sheet):
+    """Solo comprueba integridad del expediente. Nunca interpreta contratos."""
+    expected = {r[0]: list(r) for r in rows}
+    seen = set()
+    pending = 0
+    if next(sheet, []) != HEADER:
+        raise ValueError("Cabecera distinta de la hoja de modelos")
+    for line, values in enumerate(sheet, 2):
+        if len(values) != len(HEADER):
+            raise ValueError(f"Cantidad de campos incorrecta en la fila {line}")
+        path = values[0]
+        if path in seen or values[:4] != expected.get(path):
+            raise ValueError(f"Fila duplicada, alterada o desactualizada en la fila {line}")
+        seen.add(path)
+        if values[-1].strip() != "Revisado" or not all(v.strip() for v in values[4:-1]):
+            pending += 1
+    return pending + len(expected) - len(seen)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Compara el TSV público con los archivos de HEAD.")
     mode.add_argument("--privado", type=Path, help="Crea una hoja privada fuera del repositorio sin sobrescribir.")
+    mode.add_argument("--revisar", type=Path, help="Cuenta filas incompletas o desactualizadas sin imprimir información privada.")
     opts = parser.parse_args()
     rows = list(scan())
     matches = [row for row in rows if row[2]]
+    if opts.revisar:
+        try:
+            with opts.revisar.open(encoding="utf-8-sig", newline="") as src:
+                pending = review(rows, csv.reader(src, delimiter=";", strict=True))
+        except (OSError, UnicodeError, csv.Error):
+            parser.error("No se pudo leer el archivo privado como CSV UTF-8.")
+        except ValueError as exc:
+            parser.error(str(exc))
+        if pending:
+            raise SystemExit(f"Quedan {pending} de {len(rows)} modelos pendientes de documentar.")
+        print("Expediente completo en forma. Falta verificar la validez de los permisos.")
+        return
     if opts.privado:
         path = opts.privado.resolve()
         if ROOT == path or ROOT in path.parents:
@@ -71,10 +109,7 @@ def main():
             parser.error("No guardes referencias ni contratos en un repositorio.")
         with path.open("x", encoding="utf-8-sig", newline="", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
             writer = csv.writer(f, delimiter=";")
-            writer.writerow(["Ruta", "Objeto Git", "Campos coincidentes", "Referencia interna para cotejar",
-                             "Proyecto confirmado", "Autor o cuenta", "Fecha de generación", "Plan vigente al crear",
-                             "Permiso de los insumos", "Permiso comercial del modelo", "Permiso de la animación",
-                             "Atribución requerida", "Prueba privada", "Decisión"])
+            writer.writerow(HEADER)
             for row in rows:
                 writer.writerow([("'" + cell if cell.startswith(("=", "+", "-", "@")) else "") + cell for cell in row]
                                 + [""] * 9 + ["Pendiente"])
