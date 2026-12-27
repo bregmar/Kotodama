@@ -72,8 +72,37 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
     const P = []; let sl = [0, 0];
     for (let i = 0; i < n; i++) { const t = S0.teams[0].includes(i) ? 0 : 1, k = sl[t]++, mon = await C.makeMon(S0.pl[i].c, 1.15); const x = (t ? 1 : -1) * (W / 2 - 1.1), z = (k ? 1 : -1) * Dp * .25; mon.position.set(x, 0, z); mon.rotation.y = t ? -Math.PI / 2 : Math.PI / 2; mon.userData.tagY = 1.7; sc.add(mon);
       const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? G.FZ_K(c, 'f', 2.75) : 3.1, goal: null, think: 0, wake: 0 }); }
-    const splash = (p) => { if (!st._fzGo || p.cd > 0) return; p.cd = 3.2; const c0 = cellAt(p.x, p.z); if (c0 < 0) return; const ix = c0 % NX, iz = Math.floor(c0 / NX); let k = 0;
-      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx >= NX || jz >= NZ) continue; if (plant(jz * NX + jx, p.t)) k++; }
+    // El marco, el cálculo de la compu y el salto usan las mismas casillas, también en las esquinas.
+    for (const p of P) if (!p.cpu) {
+      const forma = new TH.BufferGeometry().setFromPoints([V3(-.5,0,-.5), V3(.5,0,-.5), V3(.5,0,.5), V3(-.5,0,.5), V3(-.5,0,-.5)]);
+      p.marco = new TH.Line(forma, new TH.LineBasicMaterial({ color: 0xfff6bf, transparent: true, depthWrite: false }));
+      sc.add(p.marco);
+    }
+    const parcela = (p, sembrar = false) => {
+      const c = cellAt(p.x, p.z);
+      if (c < 0) return 0;
+      const x = c % NX, z = Math.floor(c / NX);
+      const a = Math.max(0, x - 1), b = Math.min(NX - 1, x + 1);
+      const u = Math.max(0, z - 1), v = Math.min(NZ - 1, z + 1);
+      let k = 0;
+      for (let j = u; j <= v; j++) for (let i = a; i <= b; i++) {
+        const n = j * NX + i;
+        if (own[n] === p.t) continue;
+        k++;
+        if (sembrar) plant(n, p.t);
+      }
+      if (p.marco) {
+        p.marco.position.set((cx(a) + cx(b)) / 2, .11, (cz(u) + cz(v)) / 2);
+        p.marco.scale.set(CS * (b - a + 1), 1, CS * (v - u + 1));
+        p.marco.material.opacity = k ? .96 : .32;
+      }
+      return k;
+    };
+    const splash = p => {
+      if (!st._fzGo || p.cd > 0) return;
+      const k = parcela(p, true);
+      if (!k) return;
+      p.cd = 3.2;
       act(p.mon, 'jump', .6); st.burst(V3(p.x, .3, p.z), ['#bfe8ff', '#ffffff', kt.col(p.t)], 26, { spd: 3.4, up: 1.4, size: .32 }); C.tone(300, 0, .2, 'sine', .08, 120); if (K.noise) K.noise(0, .18, .12, 700);
       if (k) E.pop(st, V3(p.x, 2.2, p.z), '+' + k, kt.col(p.t)); };
     const byI = {}; P.forEach(p => byI[p.i] = p);
@@ -86,17 +115,24 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
             // compu: busca el cuadro más cercano que no sea de su equipo (prefiere los del rival, lejos de su compañero)
             const mate = P.find(q => q !== p && q.t === p.t); let best = -1, bs = 1e9; for (let c = 0; c < NC; c++) { if (own[c] === p.t) continue; const x = cx(c % NX), z = cz(Math.floor(c / NX)); let s = Math.hypot(x - p.x, z - p.z) - (own[c] >= 0 ? .9 : 0) + rnd(0, 1.2); if (mate) s += Math.max(0, 2.5 - Math.hypot(x - mate.x, z - mate.z)) * 1.2; if (s < bs) { bs = s; best = c; } } p.goal = best; }
           if (p.goal >= 0) { const gx = cx(p.goal % NX), gz = cz(Math.floor(p.goal / NX)), dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l * Math.min(1, l * 2); p.iz = dz / l * Math.min(1, l * 2); }
-          if (p.cd <= 0 && Math.random() < dt * 1.5) { const c0 = cellAt(p.x, p.z); if (c0 >= 0) { let k = 0; const ix = c0 % NX, iz = Math.floor(c0 / NX); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx >= 0 && jz >= 0 && jx < NX && jz < NZ && own[jz * NX + jx] !== p.t) k++; } if (k >= [6, 5, 4][p.cpu - 1]) splash(p); } } }
-        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(x0 + .3, Math.min(-x0 - .3, p.x + p.ix / l * s * dt)); p.z = Math.max(z0 + .3, Math.min(-z0 - .3, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15;
+          else p.ix = p.iz = 0;
+          if (p.cd <= 0 && Math.random() < dt * 1.5 && parcela(p) >= [6, 5, 4][p.cpu - 1]) splash(p);
+        }
+        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(x0 + .3, Math.min(-x0 - .3, p.x + p.ix / l * s * dt)); p.z = Math.max(z0 + .3, Math.min(-z0 - .3, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = (p.mon.userData.lean || 0) + (.15 - (p.mon.userData.lean || 0)) * (1 - Math.exp(-dt * 14));
           p.wake -= dt; if (p.wake <= 0) { p.wake = .18; st.burst(V3(p.x, .12, p.z), ['#cfefff', '#ffffff'], 3, { spd: 1.2, up: .8, size: .22, life: 400 }); } }
-        else p.mon.userData.lean = 0;
+        else p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.exp(-dt * 14);
         p.mon.position.set(p.x, -.08, p.z); const c = cellAt(p.x, p.z); if (st._fzGo && plant(c, p.t)) { if (Math.random() < .5) C.tone(700 + rnd(0, 200), 0, .04, 'sine', .025); } });
+      for (const p of P) if (p.marco) {
+        p.marco.visible = !p.cd;
+        const k = p.cd ? 0 : parcela(p);
+        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? Math.ceil(p.cd) + ' s' : k ? 'Salta +' + k : 'Avanza');
+      }
       for (let c = 0; c < NC; c++) if (own[c] >= 0 && grow[c] < 1) { grow[c] = Math.min(1, grow[c] + dt * 2.4); dirty.add(c); }
       flush(); [0, 1].forEach(tt => { if (cnt[tt] !== lastS[tt]) { lastS[tt] = cnt[tt]; scb.set(tt, cnt[tt]); } });
       water.material.envMapIntensity = .55 + Math.sin(t * 1.3) * .06;
       return t >= D; });
     if (window._tuD?.P === P) delete window._tuD;
-    st._fzGo = false; pads.off(); ck.rm(); P.forEach(p => p.mon.userData.lean = 0);
+    st._fzGo = false; for (const p of P) if (p.marco) p.marco.visible = false; pads.off(); ck.rm(); P.forEach(p => p.mon.userData.lean = 0);
     const win = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
     P.forEach(p => act(p.mon, win < 0 ? 'wave' : p.t === win ? 'cheer' : 'fall', win < 0 ? 1 : 1.8));
     scb.finish(win, '¡Cosecha!');

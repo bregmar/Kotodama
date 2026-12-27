@@ -234,6 +234,12 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       E.pop(st, V3(p.x, 1.65, p.z), '¡Fuera!', kt.col(1));
       st.burst(V3(p.x, 1, p.z), ['#ffbc54', '#fff9d3'], 14, { spd: 2.5, life: 400 });
     };
+    // Aro fino de alcance potencial. El disco interior sigue siendo la luz que captura.
+    const radio = new TH.Mesh(new TH.RingGeometry(RFLASH - .045, RFLASH, 64),
+      new TH.MeshBasicMaterial({ color: 0xffee9c, transparent: true, depthWrite: false }));
+    radio.rotation.x = -Math.PI / 2;
+    radio.visible = false;
+    sc.add(radio);
     const punto = V3();
     window._njD = { N, guard };
     await C.countdown(); st._fzGo = true;
@@ -246,6 +252,13 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       pads.cd(gI, 1 - guard.cd / RECARGA);
       avanzar(guard, dt, HW, ZG, ZS);
       const fuerte = guard.flash > 0, R = fuerte ? RFLASH : R0;
+      radio.visible = !guard.cd && !fuerte;
+      radio.position.set(guard.x, .055, guard.z);
+      let alAlcance = 0;
+      for (const p of N) if (!p.out && distancia(p, guard) <= RFLASH) alAlcance++;
+      radio.material.opacity = alAlcance ? .88 : .40;
+      pads.aviso(gI, guard.cd ? 'espera' : alAlcance ? 'ya' : 'mueve',
+        guard.cd ? Math.ceil(guard.cd) + ' s' : alAlcance ? '¡Luz! ×' + alAlcance : 'Destello');
       circ.position.set(guard.x, .04, guard.z); circ.scale.setScalar(R);
       edge.position.copy(circ.position); edge.scale.setScalar(R);
       edge.material.color.set(fuerte ? 0xff873e : 0xffe08a);
@@ -263,11 +276,15 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         pads.cd(p.i, 1 - p.cd / RECARGA_HUMO);
         const seMueve = avanzar(p, dt, HW, ZG, ZS);
         if (seMueve) C.turnTo(p.mon, Math.atan2(p.ix, p.iz), dt);
-        p.mon.userData.lean = seMueve ? .14 : 0;
+        const anterior = p.mon.userData.lean || 0;
+        p.mon.userData.lean = anterior + ((seMueve ? .14 : 0) - anterior) * (1 - Math.exp(-dt * 14));
         p.mon.position.set(p.x, 0, p.z);
         const resultado = resolver(p, guard, dt, ZG);
         if (resultado === 'fuera') { atrapar(p); continue; }
         if (resultado === 'meta') won = true;
+        const peligro = distancia(p, guard) <= (guard.cd ? R0 : RFLASH);
+        pads.aviso(p.i, p.cd ? 'espera' : peligro ? 'ya' : 'mueve',
+          p.smoke ? 'Oculto' : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : 'Humo');
         luz(p, p.smoke > 0);
         p.base.position.set(p.x, .07, p.z);
         p.meter.visible = p.seen > 0 || p.smoke > 0;
@@ -282,7 +299,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       return won || caught === N.length || elapsed >= D - 1e-6;
     });
     if (window._njD?.N === N) delete window._njD;
-    st._fzGo = false; pads.off(); ck.rm();
+    st._fzGo = false; radio.visible = false; pads.off(); ck.rm();
     const win = won ? 0 : 1;
     N.forEach(p => {
       p.meter.visible = false; luz(p, false);

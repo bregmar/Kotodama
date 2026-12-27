@@ -59,15 +59,17 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
     // pelotas: una por pareja, con sombra en la arena y estela
     TM.forEach(tm => { tm.ball = mari(); sc.add(tm.ball); const sh = new TH.Mesh(new TH.CircleGeometry(.26, 24), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sc.add(sh); tm.sh = sh;
       tm.trail = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: kt.hex(tm.t), transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.5 - k * .05); sc.add(s); tm.trail.push(s); }
-      tm.from = 0; tm.dur = 1.25; tm.k = 0; tm.state = 'wait'; tm.wait = .3; tm.tapped = false; tm.ball.position.set(-HX, .5, ROW[tm.t]); });
+      tm.from = 0; tm.dur = 1.25; tm.k = 0; tm.state = 'wait'; tm.wait = .3; tm.reserva = null; tm.ball.position.set(-HX, .5, ROW[tm.t]); });
     const scb = E.score(S0, { cls: 'fq-kemari', lbl: t => kt.nm(t) });
     const marcar = tm => scb.set(tm.t, tm.pts, tm.streak ? 'Racha ' + tm.streak : kt.nm(tm.t));
     const recv = (tm) => P[tm.mem[1 - tm.from]] || P[tm.mem[0]];
-    const launch = (tm, from, dur) => { tm.from = from; tm.dur = dur; tm.k = 0; tm.state = 'fly'; tm.tapped = false; tm.h = rnd(2.6, 3.4) + dur * .6; const r = recv(tm); if (r && r.cpu) { const late = Math.random() < r.slip ? (Math.random() < .5 ? -1 : 1) * rnd(.22, .4) : gauss() * r.sig; r.cpuAt = dur + late; } };
+    const launch = (tm, from, dur) => { tm.from = from; tm.dur = dur; tm.k = 0; tm.state = 'fly'; tm.reserva = null; tm.h = rnd(2.6, 3.4) + dur * .6; const r = recv(tm); if (r && r.cpu) { const late = Math.random() < r.slip ? (Math.random() < .5 ? -1 : 1) * rnd(.22, .4) : gauss() * r.sig; r.cpuAt = dur + late; } };
     const dropBall = (tm, why) => { tm.state = 'drop'; tm.wait = 1.15; tm.streak = 0; marcar(tm); tm.vy = 2.2; tm.vx = (tm.from ? -1 : 1) * 1.4; C.tone(220, 0, .22, 'sine', .08, 110); E.pop(st, tm.ball.position.clone().add(V3(0, .8, 0)), why || '¡Se cayó!', '#ffffff'); const r = recv(tm); if (r) act(r.mon, 'fall', .9); };
-    const kick = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (p.lock > 0) return; const r = recv(tm); if (tm.state !== 'fly' || r !== p) { if (tm.state === 'fly' || tm.state === 'wait') { p.lock = .4; act(p.mon, 'hurt', .4); E.pop(st, p.mon.position.clone().add(V3(0, 2.1, 0)), 'Espera…', '#ffffff'); } return; }
-      const tt = tm.k * tm.dur, e = tt - tm.dur; // negativo = antes de que llegue
-      if (e < -.34) { p.lock = .45; tm.tapped = true; act(p.mon, 'hurt', .4); E.pop(st, p.mon.position.clone().add(V3(0, 2.1, 0)), '¡Muy pronto!', '#ffffff'); return; }
+    const kick = (i, contacto = false) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (p.lock > 0 || (tm.reserva && !contacto)) return; const r = recv(tm); if (tm.state !== 'fly' || r !== p) { if (tm.state === 'fly' || tm.state === 'wait') { p.lock = .4; act(p.mon, 'hurt', .4); E.pop(st, p.mon.position.clone().add(V3(0, 2.1, 0)), 'Espera…', '#ffffff'); } return; }
+      const tt = tm.k * tm.dur, e = contacto ? tm.reserva.e : tt - tm.dur; // negativo = antes de que llegue
+      if (e < -.34) { p.lock = .45; act(p.mon, 'hurt', .4); E.pop(st, p.mon.position.clone().add(V3(0, 2.1, 0)), '¡Muy pronto!', '#ffffff'); return; }
+      // Conserva la precisión original. El balón debe llegar al pie antes del pase.
+      if (e < 0 && !contacto) { tm.reserva = { e }; return; }
       if (e > .2) return;
       const ae = Math.abs(e), perf = ae < .075, good = ae < .2; const pts = perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
       act(p.mon, 'jump', .45); p.mon.userData.hitK = .7; C.tone(perf ? 880 : 640, 0, .09, 'sine', .07); C.tone(perf ? 1320 : 960, .05, .12, 'sine', .04); if (K.noise) K.noise(0, .03, .06, 2400);
@@ -101,7 +103,8 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
         const falta = (1 - tm.k) * tm.dur;
         const doble = Math.abs(falta) < .075, listo = falta <= .34;
         const activo = !p.lock && listo;
-        if (p.lock) aviso(p, 'espera', 'Espera');
+        if (tm.reserva) aviso(p, 'tomado', '¡Listo!');
+        else if (p.lock) aviso(p, 'espera', 'Espera');
         else if (doble) aviso(p, 'doble', '¡YA! ×2');
         else if (listo) aviso(p, 'patea', 'Patea');
         else aviso(p, 'prepara', 'Prepárate');
@@ -122,15 +125,16 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
       P.forEach(p => { if (p) p.lock = Math.max(0, p.lock - dt); });
       TM.forEach(tm => { const b = tm.ball, z = ROW[tm.t];
         if (tm.state === 'wait') { tm.wait -= dt; b.position.set(P[tm.mem[tm.from]] ? P[tm.mem[tm.from]].x * .9 : -HX, .5 + Math.abs(Math.sin(t * 6)) * .2, z); if (tm.wait <= 0) { const kk = P[tm.mem[tm.from]]; if (kk) act(kk.mon, 'jump', .4); C.tone(520, 0, .08, 'sine', .05); launch(tm, tm.from, 1.3); } }
-        else if (tm.state === 'fly') { tm.k += dt / tm.dur; const r = recv(tm), s = P[tm.mem[tm.from]] || r, x0 = s.x * .86, x1 = r.x * .86, k = Math.min(1.25, tm.k);
-          b.position.set(x0 + (x1 - x0) * k, .5 + tm.h * Math.sin(Math.min(1, k) * Math.PI) - (k > 1 ? (k - 1) * 5 : 0), z); b.rotation.z -= dt * 9 * (x1 > x0 ? 1 : -1);
-          if (r.cpu && st._fzGo && r.cpuAt != null && tm.k * tm.dur >= r.cpuAt) { r.cpuAt = null; kick(r.i); }
+        else if (tm.state === 'fly') { tm.k += dt / tm.dur; const r = recv(tm), s = P[tm.mem[tm.from]] || r, x0 = s.x * .86, x1 = r.x * .86, k = Math.min(1, tm.k);
+          b.position.set(x0 + (x1 - x0) * k, .5 + tm.h * Math.sin(k * Math.PI), z); b.rotation.z -= dt * 9 * (x1 > x0 ? 1 : -1);
+          if (tm.reserva && tm.k >= 1) kick(r.i, true);
+          else if (r.cpu && st._fzGo && r.cpuAt != null && tm.k * tm.dur >= r.cpuAt) { r.cpuAt = null; kick(r.i); }
           if (tm.state === 'fly' && tm.k * tm.dur > tm.dur + .2) { r.ring.material.opacity = 0; r.tgtR.material.opacity = 0; dropBall(tm); } }
         else if (tm.state === 'drop') { tm.wait -= dt; tm.vy -= 12 * dt; b.position.y = Math.max(.24, b.position.y + tm.vy * dt); if (b.position.y <= .24 && tm.vy < 0) tm.vy = -tm.vy * .4; b.position.x += tm.vx * dt; tm.vx *= Math.pow(.96, dt * 60); P.forEach(p => { if (p && p.tm === tm) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
           if (tm.wait <= 0) { tm.state = 'wait'; tm.from = 1 - tm.from; tm.wait = .35; } }
         orientar(tm);
         tm.sh.position.set(b.position.x, .03, z); tm.sh.scale.setScalar(Math.max(.5, 1.4 - b.position.y * .2)); tm.sh.material.opacity = Math.max(.08, .32 - b.position.y * .05);
-        tm.trail.forEach((s, j) => { s.position.lerp(j ? tm.trail[j - 1].position : b.position, j ? .55 : 1); s.material.opacity = tm.state === 'fly' ? .35 - j * .045 : 0; }); });
+        tm.trail.forEach((s, j) => { s.position.lerp(j ? tm.trail[j - 1].position : b.position, j ? 1 - Math.exp(-dt * 48) : 1); s.material.opacity = tm.state === 'fly' ? .35 - j * .045 : 0; }); });
       return false; });
     if (window._kmD?.TM === TM) delete window._kmD;
     st._fzGo = false; pads.off(); reloj.rm(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
