@@ -24,6 +24,12 @@
 - `tools/fiesta-imagen.html`, pruebas de guardado y reloj y pérdida WebGL inducida en Kinkaku-ji. Comprobados tres tamaños simulados, sin errores de consola. Capturas en `docs/revision/recuperar424`.
 - Para Claude queda validar en Safari físico el cambio de app, el regreso con mando Bluetooth y una sesión larga. Si iPadOS termina el proceso, se depende del último guardado. Sin cambios en la versión ni la caché.
 
+## 2026-12-27 · [PR #687](https://github.com/bregmar/Kotodama/pull/687) · Fiesta · Guía del mando en la cabecera
+
+- En `fiesta-cuadros.css` separé «Mapa» y «Pausa» de la ronda y las tarjetas sin reservar espacio al desconectar el mando. El panel táctil y Create de PlayStation tienen glifos más anchos.
+- En Chromium, la guía pasó de tapar 10 px en las tarjetas del iPhone vertical a dejar 12 px libres. En ambos tamaños de iPad hay 15 px hasta la ronda. Doce capturas con mando y solo tacto. `tools/fiesta-guia.html` pasó las 75 combinaciones.
+- Para Claude queda validar el área segura de Safari físico y la reconexión de un mando Bluetooth al girar el dispositivo. No cambié versión ni caché.
+
 ## 2026-12-27 · [PR #671](https://github.com/bregmar/Kotodama/pull/671) · Publicación de Kotodama 2.18 (v422)
 
 - Reuní #660 a #670. Recuperación y pausa, memoria, jardines, casillas, práctica familiar, animación, mandos, voces, inventario de recursos y privacidad del micrófono. Actualicé juntos `sw.js` y `version.json`. La portada y las invitaciones se mantienen.
