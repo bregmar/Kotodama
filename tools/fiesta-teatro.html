@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Fiesta · Prueba del escenario de selección</title>
+<link rel="icon" href="data:,">
+<pre id="resultado">Preparando las escenas…</pre>
+<script src="../vendor/three.js"></script>
+<script>window.K = { games:{} };</script>
+<script src="../fiesta-sel.js"></script>
+<script>
+// En una sesión de pruebas, abrir con y sin reducción de movimiento.
+// No hace falta un perfil, sonido ni descargar las figuras.
+const comprobar = (ok, caso) => {if (!ok) throw new Error(caso)};
+const TH = window.THREE, S = K.games.FZ_SEL, salida = document.querySelector('#resultado');
+const panel = document.createElement('div'), host = document.createElement('div');
+panel.className = 'fz-cs';panel.append(host);
+const personajes = 'neko geisha yukata mono fenix grulla tengu tanuki raijin samurai zumian kitsune kodama inoshishi kappa hakuryu ryu komaa komaun shafu monje buda abuelo'.split(' ');
+const reducido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const escena = new TH.Scene(), cam = new TH.PerspectiveCamera();
+const soporte = new TH.Group(), pose = new TH.Group(), figura=new TH.Group();
+soporte.add(pose);pose.add(figura);
+const api = S.stage(TH, escena, cam, host);
+const capas=Array.from(host.querySelectorAll('.fz-teatro canvas'));
+const clasico = localStorage.kFzTeatro === '0' || localStorage.kFzRetrato === '0';
+comprobar(capas.length === (clasico?0:2),'Capas de la escena');
+let tiempo = 0;
+for(const pj of personajes) {
+  figura.userData.pj=pj;
+  cam.aspect = pj==='hakuryu'?2.4:1.73;
+  soporte.rotation.y = Math.PI/2;
+  api.tick(tiempo+=.033,figura);
+  for(const cv of capas) {
+    comprobar(host.contains(cv),'Cambió el lienzo de '+pj);
+    comprobar(cv.width<=1260 && cv.height<=630,'Resolución de '+pj);
+    comprobar(!!cv.style.transform!==reducido,'Movimiento de '+pj);
+  }
+}
+api.tick(tiempo+.04,null);
+api.dispose();
+comprobar(!host.children.length && !escena.children.length,'Objetos que quedaron al cerrar');
+comprobar(capas.every(c=>c.width===1 && c.height===1),'Superficies sin liberar');
+salida.textContent = 'OK · '+personajes.length+' figuras · '+(clasico?'clásico':reducido?'movimiento reducido':'paralaje');
+</script>
+</html>

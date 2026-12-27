@@ -54,6 +54,54 @@ const aire = {
   kasuga:    [.13, .08, .21, .19, 0],
   zojoji:    [.16, .23, .40, .24, 0]
 };
+// Luz entre las ramas (komorebi). Color lineal del claro y densidad
+// del haz en cada sitio. Los faroles de Kasuga conservan su luz propia.
+const claros = {
+  sensoji:   [1., .78, .49, .65],
+  chureito:  [1., .82, .75, .86],
+  katsuoji:  [1., .63, .31, .94],
+  kinkakuji: [1., .78, .36, 1.],
+  ginkakuji: [.68, .98, 1., .84],
+  yasaka:    [1., .47, .24, .58],
+  nara:      [1., .86, .38, 1.],
+  shibuya:   [.99, .28, .64, .34],
+  kasuga:    [.38, .63, 1., .75],
+  zojoji:    [.65, .84, 1., .69]
+};
+// Matriz de huecos redondos, con huecos menores en los bordes de cada
+// rama. Una sola textura repetible de 128 px para todo el renderizador.
+// La semilla no consume el azar de la partida.
+function dosel(TH) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  if (!g) return null;
+  let semilla = 311;
+  const azar = () => (semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0) / 4294967296;
+  g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
+  const sello = document.createElement('canvas');
+  sello.width = sello.height = 32;
+  const b = sello.getContext('2d');
+  if (!b) return null;
+  const luz = b.createRadialGradient(16,16,0,16,16,16);
+  luz.addColorStop(0,'#fff'); luz.addColorStop(.44,'#ffffffdb'); luz.addColorStop(1,'#ffffff00');
+  b.fillStyle = luz; b.fillRect(0,0,32,32);
+  for (let i=0; i<21; i++) {
+    const cx = azar()*128, cy = azar()*128;
+    for (let j=0; j<19; j++) {
+      const a = azar()*Math.PI*2, d = azar()*21;
+      const x = (cx+Math.sin(a)*d+128)%128, y = (cy+Math.cos(a)*d+128)%128;
+      const r = (1.5+azar()*6)*(1-d*.026);
+      g.globalAlpha = .48+azar()*.5;
+      for (let X=x-128; X<128+r; X+=128) for (let Y=y-128; Y<128+r; Y+=128) {
+        if (X+r>0 && Y+r>0) g.drawImage(sello,X-r,Y-r,r*2,r*2);
+      }
+    }
+  }
+  const tx = new TH.CanvasTexture(cv);
+  tx.wrapS = tx.wrapT = 1000;
+  return tx;
+}
 const RAYOS = `uniform mat4 uProyInv, uCam;
 varying vec3 vRayo;
 varying vec2 vUv;
@@ -91,7 +139,9 @@ void main() {
 const COMP = `uniform sampler2D tC, tB, tD, tF;
 uniform float uBloom, uSat, uVig, uDof, uNight, uCerca;
 uniform vec3 uFoc, uOrigen;
-uniform vec4 uBruma;
+uniform vec4 uBruma, uClaro;
+uniform vec2 uSol;
+uniform sampler2D tDosel;
 uniform float uSombra, uFase;
 varying vec3 vRayo;
 varying vec2 vUv;
@@ -121,6 +171,25 @@ void main(){
         c *= 1. - uSombra * penumbra * (1. - smoothstep(38., 80., z)) * vec3(1., .77, .39);
       }
       c = mix(c, uBruma.rgb, fondo * uBruma.a * .54);
+      // El centro, los rostros y la lectura de las rutas quedan en foco.
+      // El sol proyecta al suelo en la misma dirección que la luz real.
+      // En una vista general o en el mapa no se proyecta el dosel.
+      if (uClaro.a > 0. && z < 52.) {
+        vec3 sitio = uOrigen + vRayo * z;
+        float lejos = smoothstep(.5, 10., z - uFoc.x);
+        // La luz puntual no debe redibujar las siluetas ya desenfocadas.
+        float aire = uClaro.a * (1. - smoothstep(26., 52., z));
+        float suelo = (1. - smoothstep(3., 11., sitio.y)) * (1. - smoothstep(.5, 6., z - uFoc.x));
+        vec2 p = sitio.xz - sitio.y * uSol + vec2(uFase*.15, uFase*.066);
+        float claro = texture2D(tDosel, p*.083).r;
+        float afuera = smoothstep(.07, .53, length(vUv-.5));
+        float paso = suelo * max(lejos, afuera * .85);
+        // Medios tonos azulados en la umbría. Los claros guardan la luz
+        // cálida del sol, y la bruma cambia de matiz detrás del jugador.
+        c *= 1. + aire * paso * (claro * .86 * uClaro.rgb - vec3(.26,.18,.085));
+        c += uClaro.rgb * aire * claro * paso * .085;
+        c = mix(c, mix(uBruma.rgb, uClaro.rgb, .23), lejos * aire * .095);
+      }
     }
   }
   c += texture2D(tB, vUv).rgb * uBloom;
@@ -368,6 +437,8 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   P.comp = sh(COMP, {
     uCam: { value: new TH.Matrix4() }, uProyInv: { value: new TH.Matrix4() },
+    uClaro: { value: new Float32Array(4) }, uSol: { value: new TH.Vector2() },
+    tDosel: { value: null },
     uOrigen: { value: new TH.Vector3() }, uBruma: { value: new Float32Array(4) },
     uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
@@ -424,6 +495,17 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
       const pal = s.userData.look && aire[s.userData.paisaje];
       U.uBruma.value[3] = 0;
       if (pal) {
+        const sitio = s.userData.paisaje, perfil = claros[sitio], sol = s.userData.solTerreno;
+        const retiro = Math.min(1,Math.max(0,(26-foco)/12));
+        U.uClaro.value[3] = 0;
+        if (perfil && sol && retiro > 0) {
+          if (!P.doselProbado) { P.doselProbado = true; U.tDosel.value = dosel(TH); }
+          if (U.tDosel.value) {
+            U.uSol.value.copy(sol);
+            U.uClaro.value.set(perfil);
+            U.uClaro.value[3] *= retiro*retiro*(3-2*retiro);
+          }
+        }
         for (let j = 0; j < 4; j++) U.uBruma.value[j] = pal[j];
         U.uCam.value.copy(cam.matrixWorld);
         U.uProyInv.value.copy(cam.projectionMatrixInverse);
@@ -433,7 +515,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
       }
       U.tD.value = P.main.depthTexture; U.tF.value = cerca > 0 ? P.fa.texture : null; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
     P.comp.uniforms.tC.value = P.main.texture; P.comp.uniforms.tB.value = P.a.texture; r.toneMapping = tm; pass(P.comp, null, cam); };
-  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.fondo, P.vertical, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
+  P.dispose = () => { P.comp.uniforms.tDosel.value?.dispose(); [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.fondo, P.vertical, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
   return P; };
 
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
@@ -852,7 +934,9 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
 ` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; });
+    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : '');
+    K.CARA?.iris?.(o);
+    m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {
     let model;
     obj.traverse(o => { if (!model && o.isSkinnedMesh) model = o; });

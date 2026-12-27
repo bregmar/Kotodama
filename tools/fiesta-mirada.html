@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Prueba de miradas</title>
+<style>body { margin:3em auto; max-width:38em; background:#242439; color:#fff5e5; font:16px system-ui } h1 { color:#ffc968 }</style>
+<h1>Fiesta · Prueba de miradas</h1>
+<output>Preparando los modelos…</output>
+<script>window.K = {};</script>
+<script src="vendor/three.js"></script>
+<script src="caras.js"></script>
+<script src="fiesta-boards.js"></script>
+<script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script>
+<script src="fiesta-anim.js"></script>
+<script src="fiesta-look.js"></script>
+<script>
+// Servir en localhost. Solo se instrumenta esta página. No hay perfiles ni partidas.
+const salida = document.querySelector('output'), C = K.CARA, G = K.games;
+const formar = C.morph, unir = C.fiesta;
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.kFzVida === '0';
+const anterior = localStorage.kFzIris === '0' || localStorage.kFzBrillo === '0';
+const exige = (ok, texto) => { if (!ok) throw new Error(texto); };
+let luz, control, tiempo = 20, pasos = 0;
+C.morph = (m, d, opt) => { luz = opt.pupila; return formar(m,d,opt); };
+C.fiesta = async (...args) => control = await unir(...args);
+const reloj = performance.now.bind(performance);
+async function muestra(k) {
+  const g = await G._fzPjMon(k, 1.45);
+  exige(g && control, 'Falta el modelo ' + k);
+  G.FZ_LOOK.dress(g, false);
+  if (k === 'monje' || anterior) {
+    exige(!luz, 'Iris activo en ' + k);
+    return;
+  }
+  const mallas = [];
+  g.traverse(o => { if (o.geometry?.attributes.fzIris) mallas.push(o); });
+  exige(luz && mallas.length, 'Falta el iris de ' + k);
+  for (const o of mallas) {
+    const a = o.geometry.attributes.fzIris;
+    exige(a.count === o.geometry.attributes.position.count && a.array.every(Number.isFinite), 'Coordenadas de ' + k);
+    const sh = { uniforms:{}, vertexShader:'#include <begin_vertex>', fragmentShader:'#include <opaque_fragment>' };
+    o.material.onBeforeCompile(sh);
+    exige(sh.uniforms.uFzOjo === luz.ojo && sh.fragmentShader.includes('vFzIris'), 'Material de ' + k);
+  }
+  for (const gesto of ['idle','smile','win','sad','shock','effort','happy','focus','hurt','cry','sleep']) {
+    control.set(gesto, 1.4);
+    for (let i=0; i<72; i++) {
+      tiempo += 1000/60;
+      control.tick(1/60, null, {giro:i<36 ? .36 : -.32, alto:.17});
+      const {x,y,z} = luz.ojo.value;
+      exige(Math.abs(x) <= .176 && Math.abs(y) <= .171 && z>=0 && z<=1, 'Fuera del párpado en ' + k);
+      if (quieto) exige(!x && !y && !luz.foco.value, 'Movimiento reducido en ' + k);
+      else if (i===35 || i===71) exige(i===35 ? x>.16 : x<-.16, 'Sentido de la mirada en ' + k);
+      if (gesto==='sleep' && i===71) exige(z===0, 'Reflejo con el ojo cerrado en ' + k);
+      pasos++;
+    }
+  }
+  return luz.ojo;
+}
+async function prueba() {
+  performance.now = () => tiempo;
+  const ids = Object.keys((await C.load('fiesta')).pj);
+  exige(ids.length === 16, 'Revisar listado de caras');
+  let neko;
+  for (const k of ids) {
+    salida.textContent = 'Probando ' + k;
+    const estado = await muestra(k);
+    if (k === 'neko') neko = estado;
+  }
+  if (!anterior) exige(neko !== await muestra('neko'), 'Mirada compartida entre dos jugadores');
+  salida.textContent = 'OK · ' + ids.length + ' modelos · ' + pasos + ' muestras · ' +
+    (anterior ? 'modo anterior' : quieto ? 'movimiento reducido' : 'mirada activa');
+}
+prueba().catch(e => {salida.textContent='Error · '+e.message; throw e;}).finally(() => {
+  performance.now = reloj;
+  C.fiesta = unir;
+  C.morph = formar;
+});
+</script>
+</html>

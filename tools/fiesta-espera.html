@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Ensayo de gestos</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template:repeat(2,1fr)/repeat(2,1fr);height:100svh;background:#10152c;gap:4px;color:white;font:700 19px system-ui}
+article{display:flex;min-width:0;min-height:0;flex-direction:column;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 38%,#5276aa,#22224a 84%)}
+article:nth-child(2),article:nth-child(3){background:radial-gradient(ellipse at 50% 38%,#995774,#341c35 84%)}
+div{width:100%;height:min(44svh,54vw);min-height:0}
+canvas{display:block;width:100%;height:100%}
+span{padding:.3em;font-size:clamp(15px,2.3svh,22px)}
+</style>
+<body>
+<script>window.K = {};</script>
+<script src="vendor/three.js"></script>
+<script src="caras.js"></script>
+<script src="fiesta-boards.js"></script>
+<script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script>
+<script src="fiesta-hakuryu.js"></script>
+<script src="fiesta-anim.js"></script>
+<script src="tanuki-host.js"></script>
+<script src="fiesta-look.js"></script>
+<script src="fiesta-sel.js"></script>
+<script>
+const G = K.games, escenarios = [];
+async function abrir(grupo) {
+  for (const pj of grupo) {
+    const tarjeta = document.createElement('article'), host = document.createElement('div'), pie = document.createElement('span');
+    pie.textContent = G.FZ_PJINFO().PJ[pj] || pj;
+    tarjeta.append(host,pie);document.body.append(tarjeta);
+    const api=G.FZ_CS(host); api.color('#ffd556');
+    const g=await api.show({pj});
+    if (g?.userData.pj !== pj) throw Error('No se pudo abrir '+pj);
+    escenarios.push({api,g,tarjeta});
+  }
+}
+function cerrar() {
+  for (const {api,tarjeta} of escenarios) {api.dispose();tarjeta.remove();}
+  escenarios.length=0;
+}
+// Capturas de las cuatro vitrinas con los materiales y controladores
+// del selector. Para ver el gesto completo hay que esperar al saludo.
+const grupos = [
+  ['neko','kitsune','kodama','kappa'],
+  ['hakuryu','tanuki','geisha','raijin'],
+  ['grulla','komaa','fenix','tengu'],
+  ['monje','buda','samurai','zumian'],
+  ['ryu','komaun','inoshishi','mono'],
+  ['abuelo','yukata','shafu','neko']
+];
+const params = new URLSearchParams(location.search);
+if (!params.has('control')) abrir(grupos[Number(params.get('grupo'))] || grupos[0]);
+window.addEventListener('pagehide', cerrar);
+</script>
+</body>
+</html>

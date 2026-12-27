@@ -181,6 +181,10 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   const perfil = air && estaciones[G.FZ_BOARDS?.[S.bi]?.id];
   if (perfil) o = { ...o, sky: perfil.sky };
   s.userData.estacion = perfil;
+  if (perfil && localStorage.kFzAire !== '0') {
+    const [x,y,z] = o.sunPos || [12,24,10];
+    if (y > 0) s.userData.solTerreno = new TH.Vector2(x/y,z/y);
+  }
   s.traverse(l => { if (l.isHemisphereLight) { l.color.set(o.hemi[0]); l.groundColor.set(o.hemi[1]); l.intensity = o.hemiI || 1.1; } });
   const sun = s.userData.sun; if (sun) { s.userData.sun = null; sun.color.set(o.sun); sun.intensity = o.sunI || 2.4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sp = o.sunPos || [12, 24, 10]; if (air) boardShadow(st, sun, sp); else st.upd.push(() => { sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]); sun.target.position.copy(st.camAt); }); }
   const fill = new TH.DirectionalLight(o.fill || 0x9fc8ff, o.fillI || .55); fill.position.set(-20, 14, -18); s.add(fill);
@@ -190,6 +194,7 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
     // Bruma detrás del foco. La vista general conserva la legibilidad de las casillas.
     const start = o.fog[1], end = o.fog[2];
     st.upd.push(() => {
+      if (st.s !== s || st.dofOff) return; // La vista del mapa conserva su horizonte despejado.
       const d = st.cam.position.distanceTo(st.camAt);
       s.fog.near = Math.min(start, d + 6);
       s.fog.far = end + (start - s.fog.near) * .42;

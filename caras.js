@@ -115,6 +115,7 @@
   };
   C.morph = (root, d, opt) => { const TH = T(), out = []; root.updateMatrixWorld(true); const mk0 = opt && /^fz:/.test(opt.key || '') ? opt.key : null; let mI = 0; const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
     const ear = ears[mk0];
+    const pupila = opt?.pupila;
     const doblar = conInercia && flexion[mk0];
     const targets = ear ? MT.concat('earL', 'earR') : MT.slice();
     if (doblar) targets.push(ear ? 'cola' : 'mangas');
@@ -123,6 +124,9 @@
     const ancho = mk0 === 'fz:tengu' || mk0 === 'fz:ryu' || mk0 === 'fz:raijin' || mk0 === 'fz:fenix';
     const hocico = mk0 === 'fz:ryu' || mk0 === 'fz:tengu';
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
+    if (pupila) E.forEach((f,i) => {
+      f.iris = mk0 === 'fz:tengu' && i ? [.005,.025,.62,.71] : curvas[mk0.slice(3)] || iris[mk0.slice(3)] || [.07,-.02,.89,.88];
+    });
     // La medida de la boca puede caer en el fondo de la sonrisa o encima del
     // labio. En Neko y Zumian esa normal apunta al techo. Usar el eje de la
     // cara para abrir la mandíbula hacia abajo y conservar el volumen del hocico.
@@ -141,8 +145,10 @@
     root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
       const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
-      const mck = mk0 && mk0 + '|' + (mI++) + '|' + n, hit = mck && MEMO.get(mck);
+      const mck = mk0 && mk0 + '|' + (mI++) + '|' + n + (pupila ? '|iris' : ''), hit = mck && MEMO.get(mck);
       const D = hit ? hit.D : targets.map(() => new Float32Array(n * 3)), V = new TH.Vector3(), Q = new TH.Vector3(), L0 = new TH.Vector3(), L1 = new TH.Vector3(); let any = hit ? hit.any : false;
+      const ojo = pupila && o.material?.isMeshStandardMaterial
+        ? (hit ? hit.ojo : new Float32Array(n * 3)) : null;
       if (!hit) {
       const put = (ti, i, du, dw, f) => { if (!du && !dw) return; Q.copy(V).addScaledVector(f.R, du * f.sg).addScaledVector(f.U, dw); L0.copy(V).applyMatrix4(MI); L1.copy(Q).applyMatrix4(MI); const A = D[ti]; A[i * 3] += L1.x - L0.x; A[i * 3 + 1] += L1.y - L0.y; A[i * 3 + 2] += L1.z - L0.z; any = true; };
       let mi = -1; const need = (i) => { if (mi === i) return; mi = i; vMat(o, i, M, TM).premultiply(RI); MI.copy(M).invert(); };
@@ -180,6 +186,15 @@
           // ampliar la zona que se mueve al reír ni arrastrar las mejillas.
           const cierre = ancho ? margen * (1 - sm(.87, 1.3, Math.abs(z) / profundidad)) *
             (1 - sm(1.55, 1.96, Math.abs(a))) * (1 - sm(1.51, 2.06, Math.abs(b))) : F;
+          if (ojo && plano > 0) {
+            const [inset, lift, sx, sy] = f.iris;
+            ojo[i*3] = (a - inset) * f.sg / sx;
+            ojo[i*3+1] = (b - lift) / sy;
+            // Separar los dos dominios. En la nariz los valores interiores
+            // de un ojo y el otro tienen sentidos opuestos. El signo evita
+            // interpolar un tercer iris entre ambos.
+            ojo[i*3+2] = plano * f.sg;
+          }
           const low = b < -.38 ? .85 : 1;
           if (cierre > 0) {
             const y0 = (mk0 ? -.32 + .16 * Math.min(1, a*a) : -.38) * ry;
@@ -202,7 +217,12 @@
             const recoge = sonrisaAbierta ? Math.max(0, -w + .36*r) * .46 : 0;
             put(6, i, -u * (sonrisaAbierta ? .15 : .03) * F, (-.26 * r * f.w0 * aa + .06 * r + recoge) * F, f); }
           const Fo = labio * (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
-      if (mck) MEMO.set(mck, { D, any }); }
+      if (mck) MEMO.set(mck, { D, any, ojo }); }
+      if (any && ojo) {
+        g.setAttribute('fzIris', new TH.Float32BufferAttribute(ojo, 3));
+        ojos.set(o, pupila);
+        C.iris(o);
+      }
       if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + targets[k]; return at; }));
       g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
     return out.length ? out : null; };
@@ -475,6 +495,61 @@
     grulla: [.09, -.01, .84, .83], raijin: [.08, -.05, .85, .81],
     geisha: [.11, -.04, .86, .81], fenix: [.1, -.08, .79, .83]
   };
+  // El iris usa las mismas coordenadas que el párpado. Viaja con la piel y
+  // sigue la prueba de profundidad de la cabeza, incluso al cruzar un brazo.
+  // El color corresponde al arco inferior del iris, no al centro de la pupila.
+  const curvas = {
+    neko:[.03,.045,.92,.93], kitsune:[.045,.08,.92,.93], zumian:[.015,.09,.93,.96],
+    ryu:[.17,.06,.78,.91], kappa:[.02,.075,.88,.94], komaa:[.015,.04,.84,.87],
+    komaun:[.025,.08,.90,.96], raijin:[.055,.09,.9,.96], geisha:[.04,.025,.9,.87],
+    fenix:[.055,.05,.83,.9], inoshishi:[.1,.015,.85,.91],
+    tengu:[.32,.035,.64,.71]
+  };
+  const tonosIris = {
+    neko:0x81d7cb, kitsune:0xed9c70, kappa:0x9acbd3, ryu:0x88cdef,
+    samurai:0xbf91c2, zumian:0xd19c6e, kodama:0x89d7c0, geisha:0x9672b5,
+    komaa:0xecbd74, komaun:0xf2a563, inoshishi:0xe2a072, raijin:0x96a0f0,
+    fenix:0xf4a15d, tengu:0xc095ec, grulla:0x85caeb
+  };
+  const ojos = new WeakMap();
+  // Una sola pasada en el material del cuerpo. El programa se comparte
+  // entre colores y miradas. Cada copia dispone de sus propios parámetros.
+  C.iris = o => {
+    const luz = ojos.get(o);
+    if (!luz) return;
+    const m = o.material, preparar = m.onBeforeCompile, clave = m.customProgramCacheKey();
+    m.customProgramCacheKey = () => clave + ':iris';
+    m.onBeforeCompile = function(sh, renderer) {
+      preparar.call(this, sh, renderer);
+      sh.uniforms.uFzOjo = luz.ojo;
+      sh.uniforms.uFzFoco = luz.foco;
+      sh.uniforms.uFzTono = luz.tono;
+      sh.vertexShader = 'attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;');
+      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono; uniform float uFzFoco;\n' + sh.fragmentShader
+        .replace('#include <opaque_fragment>', `
+          if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
+            vec2 q = vFzIris.xy;
+            vec2 p = q - uFzOjo.xy;
+            float d = length(p);
+            float aro = smoothstep(.43,.61,d-uFzFoco) * (1. - smoothstep(.75,.94,d));
+            float luz = smoothstep(-.03, .83, -p.y);
+            vec3 tinta = vec3(.010,.006,.021) + uFzTono * (.045 + .52 * luz) * aro;
+            // La frente oscurece la parte alta. Dos reflejos desiguales de
+            // borde suave se desplazan menos que la pupila al enfocar.
+            vec2 h = q - .52 * uFzOjo.xy;
+            tinta += vec3(.040,.043,.066) * smoothstep(.28, .83, p.y);
+            float ventana = length((h - vec2(-.30,.31))*vec2(1.,1.13));
+            float punto = length(h - vec2(.28,-.13));
+            tinta = mix(tinta, vec3(.89,.98,1.), 1. - smoothstep(.066,.135,punto));
+            tinta = mix(tinta, vec3(1.14,1.10,.94), 1. - smoothstep(.19,.29,ventana));
+            float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
+            outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z);
+          }
+          #include <opaque_fragment>`);
+    };
+    m.needsUpdate = true;
+  };
   const sparkle = (e, EE, { par, inv }, fiesta, key) => {
     const TH = T(), V = a => new TH.Vector3(...a);
     const c = V(e.c), N = V(EE[0].n).add(V(EE[1].n)).normalize();
@@ -590,10 +665,12 @@
       const eyes = fiesta ? [] : d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
       const FX = makeFx(root, parOf(d.eyes[0]).par, d, fiesta ? G : 0);
       const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
-      // brillo en los ojos (Mario 2026-12-20, referencia Kirby: «los detalles de los ojos»): reflejo grande arriba, puntito abajo
-      // y un degradado claro en la parte baja del iris. Va pegado al hueso de la cara y se apaga al parpadear o con ojos cerrados.
-      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
-      const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
+      // El modo anterior de brillo sobre el hueso sigue disponible para comparar.
+      // La mirada, igual que la voz, pertenece a la instancia de cada personaje.
+      const voice = fiesta ? opt.key.slice(3) : null;
+      const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
+        ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0} } : null;
+      const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
       const perfil = voice && rasgos[voice];
@@ -611,11 +688,11 @@
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
-        morph: () => { try { MW = C.morph(root, d, opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
+        morph: () => { try { MW = C.morph(root, d, pupila ? { ...opt, pupila } : opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
         set: (n, secs) => { movimiento = null; if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
-        tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
+        tick: (dt, auto, mirada) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           // El dado suspendido atrae la atención, sin la gota de sudor de
           // un susto. Abrir los ojos primero y luego sonreír. Si el jugador
           // tarda en saltar, recuperar el parpadeo en lugar de quedar fijo.
@@ -789,6 +866,20 @@
           }
           if (!fiesta) show(MW ? f.o : f.o0 != null ? f.o0 : f.o);
           FX.tick(dt, f.fx, voice, suave);
+          if (pupila) {
+            const o = pupila.ojo.value;
+            // Antes de acompañar una sonrisa o un suspiro, la vista se
+            // dirige al objetivo. La respuesta se modula por personaje.
+            const x = suave ? cl((mirada?.giro || 0) * .62, -.175,.175) : 0;
+            const y = suave ? cl((mirada?.alto || 0) * .76 +
+              (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
+            // Sorpresa, carcajada y concentración no comparten apertura.
+            const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;
+            pupila.foco.value += (foco-pupila.foco.value) * k;
+            o.x += (x-o.x) * reaccion;
+            o.y += (y-o.y) * reaccion;
+            o.z = 1-sm(.47,.90,Math.max(lid, W[1]));
+          }
           if (SP.length) {
             const closed = Math.max(lid, W[1], .5 * W[2], .55 * W[3]);
             const op = es > 0 ? 0 : 1 - sm(.12, .57, closed);
