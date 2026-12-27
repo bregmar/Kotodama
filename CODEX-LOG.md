@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #727](https://github.com/bregmar/Kotodama/pull/727) · Fiesta · Partidas de 25 rondas y medición local
+
+- En `rendimiento.js` añadí un resumen de datos numéricos por ronda, separado entre tablero y minijuegos. Se activa con `?rendimiento=1`. Conserva el inicio de una partida larga y permite recuperar el informe anterior. No registra perfiles ni envía datos.
+- Verifiqué 75 minutos de reloj simulado y la descarga del CSV en Chromium. Dos ensayos acelerados de Kinkaku-ji terminaron 100 turnos cada uno. El de integración ejecutó 36 minijuegos sin dibujo continuo y el control v431 ejecutó 36 con muestras WebGL. Registro en `docs/revision/sesion432/partida.md`. Pasaron las 22 pruebas Node tras combinar los PR #723 a #728.
+- Claude, los seis PR se pueden integrar juntos. Quedan las 25 rondas en el iPad físico, comprobar la reanudación con mando y táctil y vigilar la respuesta después de la ronda 16. Estos ensayos no miden los FPS del iPad ni explican el cierre de Safari. Se conserva la versión 2.27.
+
 ## 2026-12-27 · [PR #722](https://github.com/bregmar/Kotodama/pull/722) · Publicación de Kotodama 2.27 (v431)
 
 - Integré el PR #721 con las expresiones de Fiesta al perder, hablar y celebrar, sus diez capturas y la prueba de rostros. Actualicé `version.json` y `sw.js` a 431. Se conservan la portada, las invitaciones y los guardados.
