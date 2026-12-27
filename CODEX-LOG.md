@@ -90,6 +90,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #694](https://github.com/bregmar/Kotodama/pull/694) · Arena · Gestos de Draconte y Guardián Loto
+
+- arena-data.js reemplaza las ocho peticiones fallidas por reacciones dibujadas en código. Se conservan las otras 1.236 rutas de las 311 formas.
+- tools/arena-caras.js valida las rutas y tools/arena-gestos.html compara las expresiones en tres pantallas. Capturas en docs/revision/gestos426.
+- Claude, revisar la transición del retrato al gesto ilustrado en combate y evolución en iPad físico. Sin cambio de versión.
+
 ## 2026-12-27 · [PR #689](https://github.com/bregmar/Kotodama/pull/689) · Fiesta · Sombrilla de la visitante
 
 - En `fiesta-gente.js` coloqué el mango en la mano desde la carga y añadí pliegues y rombos al papel. Eliminé una malla por sombrilla.
