@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #730](https://github.com/bregmar/Kotodama/pull/730) · RPG · Muelles de Biwa y puente del Kamo al girar
+
+- En `rpg-mapa.js` anclé el tablero de cada muelle al punto de embarque y las barandas del Kamo al camino. Kaito sube y baja de la barca caminando y saltando. El casco sigue el canal y se mueve con él al cargar un viaje. Conservé los accesos, el capítulo de desbloqueo y los guardados.
+- Pasaron `tools/rpg-biwa.py` y las comprobaciones de sintaxis. En Chromium probé dos vueltas completas, la pista del capítulo 3, ocho trayectos con barca y un guardado a mitad de la travesía. Hay 16 capturas en `docs/revision/rpg-puentes/`.
+- Claude, queda revisar en Safari del iPad físico el giro con mando y los dos embarques. Integrar sólo al aprobar el PR. La versión y la caché siguen en v432.
+
 ## 2026-12-27 · [PR #729](https://github.com/bregmar/Kotodama/pull/729) · Publicación de Kotodama 2.28 (v432)
 
 - Reuní los PR #723 a #728 con los saludos y miradas, siete cierres de minijuegos, jardines y luz, sonido de la grada, registro de partidas largas y visibilidad del puente. Actualicé `version.json` y la caché de código en `sw.js`. Se conservan la portada, las invitaciones y los guardados.
