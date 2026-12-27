@@ -95,6 +95,11 @@
 - Pasaron `node tools/fiesta-relevo.js` y las pruebas de recepción, espera, apoyos, viaje y cámara. En Chromium medí las costuras al dar y devolver el saludo, sin cambios de escala en manos, pies ni piernas. Las diez capturas de los modelos se encuentran en `docs/revision/relevo432`.
 - Claude, comprueba en iPad físico la respuesta de las parejas durante los turnos rápidos, sobre todo al saludar a Hakuryū y al enlazar con el dado. No cambié la versión ni la caché.
 
+## 2026-12-27 · [PR #753](https://github.com/bregmar/Kotodama/pull/753) · Fiesta · La mirada y la boca siguen los acentos de la voz
+
+- La mirada y la mandíbula de Fiesta responden al acento y al contenido agudo de las muestras. Conservo la apertura escalar para los demás controladores y no cambio el audio reproducido.
+- Pasaron 19 combinaciones en V8 con señal y malla simuladas. Comparativa de pesos en el PR. Falta escucha en español e inglés, vídeo y comprobación de altavoz y Bluetooth en iPad e iPhone.
+
 ## 2026-12-27 · [PR #741](https://github.com/bregmar/Kotodama/pull/741) · Fiesta · De la última pisada al gesto de llegada de cada personaje
 
 - Enlacé la mirada y el contrapeso al caminar con el apoyo final de 18 perfiles. Añadí siete estilos de recuperación y frenado de la pisada en la transición a reposo.
