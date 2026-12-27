@@ -103,12 +103,21 @@ function dosel(TH) {
   return tx;
 }
 const RAYOS = `uniform mat4 uProyInv, uCam;
+uniform vec3 uFoc, uOrigen;
+uniform vec2 uSol;
+uniform float uFase;
+varying vec2 vHaz;
 varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
   vUv = uv;
   vec4 r = uProyInv * vec4(position.xy, 0., 1.);
   vRayo = mat3(uCam) * (r.xyz / -r.z);
+  // Plano de polvo detrás de los jugadores. Proyectarlo desde el sol
+  // ancla los haces al tablero durante un paneo. Solo cuatro vértices.
+  vec3 plano = uOrigen + vRayo * (uFoc.x + 2.25);
+  vec2 suelo = plano.xz - plano.y * uSol + vec2(uFase*.15,uFase*.066);
+  vHaz = vec2(suelo.x - .19*suelo.y, suelo.y) * vec2(.092,.016);
   gl_Position = vec4(position.xy, 0., 1.);
 }`;
 // El filtro horizontal descarta las muestras del sujeto antes de difuminar.
@@ -142,6 +151,7 @@ uniform vec3 uFoc, uOrigen;
 uniform vec4 uBruma, uClaro;
 uniform vec2 uSol;
 uniform sampler2D tDosel;
+varying vec2 vHaz;
 uniform float uSombra, uFase;
 varying vec3 vRayo;
 varying vec2 vUv;
@@ -188,7 +198,16 @@ void main(){
         // cálida del sol, y la bruma cambia de matiz detrás del jugador.
         c *= 1. + aire * paso * (claro * .86 * uClaro.rgb - vec3(.26,.18,.085));
         c += uClaro.rgb * aire * claro * paso * .085;
-        c = mix(c, mix(uBruma.rgb, uClaro.rgb, .23), lejos * aire * .095);
+        // Los árboles del fondo se recortan en dos planos. Un solo
+        // muestreo más del dosel, sin añadir un pase ni difuminar la ruta.
+        // La luz nace detrás de la figura y se apaga antes del horizonte.
+        float velo = smoothstep(.9, 5.4, z - uFoc.x) * aire;
+        float haz = texture2D(tDosel, vHaz).r;
+        float luz = haz * (.65 + haz * .35);
+        vec3 sombra = mix(vec3(.71,.84,1.03), vec3(.82,.88,1.), uNight);
+        c *= mix(vec3(1.), sombra, velo * (1. - luz));
+        c = mix(c, uBruma.rgb, lejos * aire * .048);
+        c += uClaro.rgb * velo * luz * mix(.33, .14, uNight);
       }
     }
   }

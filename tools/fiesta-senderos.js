@@ -72,3 +72,27 @@ for (const lado of [-1,1]) {
   assert.equal(api.sr(),semilla/2147483647);
 }
 console.log('800 hojas decorativas dentro de su margen. Semilla conservada.');
+
+// Seis flores con el mismo presupuesto de polígonos en cada paleta.
+const a = fuente.indexOf('const part ='), b = fuente.indexOf('const cubrirSenderos =', a);
+assert(a > 0 && b > a);
+const flores = vm.runInNewContext(fuente.slice(a,b) + '\n({flowerGeo, KINDS, PETALOS})', {T:()=>THREE,prado:true});
+for (const colores of Object.values(flores.PETALOS)) {
+  for (const [k, especie] of flores.KINDS.entries()) {
+    const geo = flores.flowerGeo([colores[k], ...especie.slice(1)], .238 + k%3*.026);
+    assert.equal(geo.index.count/3, 8 + 24 + 7*4 + especie[2]*10);
+    const {position,normal,color} = geo.attributes;
+    assert.equal(position.count,color.count);
+    assert.equal(position.count,normal.count);
+    assert(geo.index.array.every(i=>i<position.count));
+    for (const atributo of [position,normal,color]) assert(atributo.array.every(Number.isFinite));
+    // Tras los ocho triángulos del tallo, el centro mira hacia arriba.
+    const vert = i=>new THREE.Vector3().fromBufferAttribute(position,geo.index.getX(i));
+    for (let j=8*3; j<(8+24)*3; j+=3) {
+      const origen=vert(j), eje=vert(j+1).sub(origen), otro=vert(j+2).sub(origen);
+      assert(eje.cross(otro).y>0, 'El disco central debe mirar hacia el sol');
+    }
+    geo.dispose();
+  }
+}
+console.log('Flores de los ocho jardines verificadas sin añadir triángulos.');
