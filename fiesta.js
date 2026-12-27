@@ -957,6 +957,34 @@ const sep = (list, opt = {}) => { const it = []; for (const x of list) { if (!x)
       // quitar solo la parte de la velocidad que va hacia el otro (se deslizan de lado, no se pegan)
       if (A.v) { const vn = A.v.x * dx + A.v.z * dz; if (vn > 0) { A.v.x -= dx * vn; A.v.z -= dz * vn; } } if (B.v) { const vn = B.v.x * dx + B.v.z * dz; if (vn < 0) { B.v.x -= dx * vn; B.v.z -= dz * vn; } } }
     for (const A of it) { if (A.fx) continue; if (opt.R) { const l = Math.hypot(A.p.x, A.p.z), M = opt.R - A.r * (opt.inR ? 1 : 0); if (l > M) { A.p.x *= M / l; A.p.z *= M / l; } } if (opt.box) { const [x0, x1, z0, z1] = opt.box; A.p.x = Math.max(x0, Math.min(x1, A.p.x)); A.p.z = Math.max(z0, Math.min(z1, A.p.z)); } } } };
+// Solo los modelos sin esqueleto usan el material flexible. Actualizarlo
+// al dibujar la primera pieza visible evita recorrer cada árbol y cada hueso
+// del tablero antes de que Three vuelva a recorrerlos para dibujar.
+const vestirFlexible = (g, pv) => {
+  const U = g.userData.soft = K.softBody?.(pv) || null;
+  if (!U) return;
+  let ultimo;
+  const actualizar = (sc) => {
+    const t = sc?.userData?.horaFiesta;
+    if (t == null || ultimo === t || g.userData.soft !== U) return;
+    const dt = ultimo == null || t < ultimo ? 1/60 : Math.min(.25, t-ultimo);
+    ultimo = t;
+    U.uT.value = t; U.uC.value.setFromMatrixPosition(g.matrixWorld);
+    U.uBase.value = U.uC.value.y; U.uH.value = g.userData.h || 1;
+    g.userData.hitK = (g.userData.hitK || 0) * Math.pow(.92, dt*60);
+    U.uHit.value = g.userData.hitK; U.uAmp.value = g.userData.amp || 1;
+    const l = g.userData.lean || 0, x = Math.sin(g.rotation.y), z = Math.cos(g.rotation.y);
+    U.uFwd.value.set(x,0,z); U.uSide.value.set(z,0,-x); U.uBend.value.set(-x*l,0,-z*l);
+  };
+  pv.traverse(o => {
+    if (!o.isMesh) return;
+    const anterior = o.onBeforeRender;
+    o.onBeforeRender = function (r, sc) {
+      actualizar(sc);
+      anterior.apply(this, arguments);
+    };
+  });
+};
 const makeMon = async (c, h) => {
   if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; if (!pm.userData.flyer) G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
@@ -964,7 +992,7 @@ const makeMon = async (c, h) => {
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
     const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const k = h / (sz.y || 1);
     m.scale.setScalar(k); m.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); g.add(pv);
-    g.userData.soft = K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
+    vestirFlexible(g, pv); g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
   } else { const tx = await loadTex(img(c)); const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, alphaTest: .05 })); const ar = tx ? tx.image.width / tx.image.height : 1; sp.center.set(.5, .02); sp.scale.set(h * ar, h, 1); g.add(sp); g.userData.h = h; g.userData.w = h * ar; }
   g.userData.pc = c; return g;
 };
@@ -979,7 +1007,7 @@ const glowTex = () => canvasTex(128, 128, (g) => { const gr = g.createRadialGrad
 const pxRatio = (w, h) => { const d = Math.min(2, devicePixelRatio || 1), B = 3.2e6; return Math.min(d, Math.sqrt(B / Math.max(1, w * h))); }; // tope de píxeles en pantallas grandes
 const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
 const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
-  sc.traverse(o => { if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
+  sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
 // Un único oyente por escena. Un recurso puede ser compartido entre escenas,
 // así que se retira de cada registro al recibir dispose, incluso si ya no es la actual.
@@ -1009,7 +1037,11 @@ let upTrack = null;
   if (TH && !TH.__kTrack) {
     TH.__kTrack = 1;
     const TP = TH.Texture ? TH.Texture.prototype : TH.CanvasTexture ? Object.getPrototypeOf(TH.CanvasTexture.prototype) : null;
-    for (const P of [TP, TH.BufferGeometry && TH.BufferGeometry.prototype]) {
+    // Un cartel o un lote de partículas puede desaparecer del árbol antes
+    // de salir del minijuego. También hay que recoger su programa y sus
+    // búferes de instancia. Limitar el gancho a estas clases de Three.
+    const mp = TH.MeshBasicMaterial && Object.getPrototypeOf(TH.MeshBasicMaterial.prototype);
+    for (const P of [TP, TH.BufferGeometry?.prototype, mp?.dispose && mp, TH.InstancedMesh?.prototype]) {
       if (!P) continue;
       const base = P.addEventListener;
       P.addEventListener = function (ty, fn) {
@@ -1022,7 +1054,7 @@ let upTrack = null;
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
   const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set()); recogerSubidas(old, mine);
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
-  old.traverse(o => { try { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
+  old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
 let loopErrN = 0; const loopErr = (e) => { if (loopErrN++ < 5) { console.error('fiesta loop', e); window.kLogErr && window.kLogErr(e, 'fiesta-loop'); } };
 
@@ -1257,8 +1289,7 @@ class Stage {
     for (let i = limite; i < this.fx.length; i++) this.fx[activos++] = this.fx[i];
     this.fx.length = activos;
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
-    this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
-      const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
+    this.s.userData.horaFiesta = t;
     if (this.free) { this.free(); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); this._cp = null; } else this.camStep(dt); /* this.free: mapa libre con el control (fiesta-mando.js) */ if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
@@ -3289,7 +3320,7 @@ const tanukiStatic = async (h, vitrina = false) => {
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0);
   const body = new TH.Group(), pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); body.add(pv); g.add(body);
   const RG = G.FZ_TKRIG && G.FZ_TKRIG.on ? G.FZ_TKRIG : null; // esqueleto propio (tanuki-host.js): cabeza y sombrero rígidos, sin «gelatina»
-  g.userData.soft = !RG && K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
+  if (!RG) vestirFlexible(g, pv); g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
   if (vitrina) {
     g.userData.pj = 'tanuki';
     return RG && RG.rig(g, m, body, h, []) ? g : null;
