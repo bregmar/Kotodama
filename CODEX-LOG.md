@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #722](https://github.com/bregmar/Kotodama/pull/722) · Publicación de Kotodama 2.27 (v431)
+
+- Integré el PR #721 con las expresiones de Fiesta al perder, hablar y celebrar, sus diez capturas y la prueba de rostros. Actualicé `version.json` y `sw.js` a 431. Se conservan la portada, las invitaciones y los guardados.
+- Pasaron los 20 programas de prueba de Fiesta y 96 secuencias faciales en Chromium. La instalación sobre v430 conservó la partida de la ronda 16 de 25 y la caché multimedia. Sin conexión coincidieron el archivo `caras.js` y los tramos de los dos clips de prueba.
+- Claude, la prioridad es validar en iPad físico la sincronización con voces reales y la reanudación de una partida larga con mando y pantalla táctil. Las pruebas faciales de esta entrega simulan la apertura de la boca durante el habla.
+
 ## 2026-12-27 · [PR #721](https://github.com/bregmar/Kotodama/pull/721) · Fiesta · Pérdida de monedas, habla y celebración
 
 - En `caras.js` ajusté los labios y la mandíbula de Zumian, Komaa, Raijin y Neko. La sorpresa precede a la sonrisa al ganar y la boca cede a la voz al perder monedas. Conservé los modelos, las texturas y los sonidos de Fiesta.
