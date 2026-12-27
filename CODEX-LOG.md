@@ -245,6 +245,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #749](https://github.com/bregmar/Kotodama/pull/749) · Fiesta · El mando del jugador activo y el premio correcto en las 14 pruebas individuales
+
+- Revisé los 14 premios individuales. Ajusté asignación de plaza, cruceta, límites y cierre en `fiesta-minis-premio.js` y la celebración por precisión en `fiesta-solo-yabusame.js`.
+- Pasó en V8 `tools/fiesta-premios-turno.js` con controles simulados, cuatro asientos, seis puntuaciones y 45 resultados de tiro. Comparativas de texto y gesto en `docs/fiesta-premio-turno/`.
+- Claude, falta jugar los 14 completos con varios mandos en Safari, probar pausa y reconexión y comprobar los encuadres en iPad.
+
 ## 2026-12-27 · [PR #717](https://github.com/bregmar/Kotodama/pull/717) · Fiesta · Lanzamiento y reacción al dado
 
 - En `fiesta.js` enlacé la orientación al dado activo, el impulso, el apoyo y la reacción con la salida al tablero. Hakuryu empuja en vuelo. Los saltos laterales despejan los árboles registrados en el tablero. Retiré el temporizador que podía cambiar la mirada al empezar a caminar.
