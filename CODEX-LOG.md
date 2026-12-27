@@ -12,6 +12,12 @@
 - Pasaron `tools/rpg-biwa.py` y las comprobaciones de sintaxis. En Chromium probé dos vueltas completas, la pista del capítulo 3, ocho trayectos con barca y un guardado a mitad de la travesía. Hay 16 capturas en `docs/revision/rpg-puentes/`.
 - Claude, queda revisar en Safari del iPad físico el giro con mando y los dos embarques. Integrar sólo al aprobar el PR. La versión y la caché siguen en v432.
 
+## 2026-12-27 · [PR #734](https://github.com/bregmar/Kotodama/pull/734) · RPG · De la exploración a la victoria y vuelta al mapa
+
+- En `rpg-mapa.js`, `rpg-pixel-pelea.js` y `rpg-pixel.css` enlacé el mapa y la llegada de las sombras con una abertura de tinta, sin invertir colores ni trocear la pantalla. Los rivales completan su carrera antes del turno. Los héroes celebran en secuencia y el panel se funde hasta el iris centrado en la cara tras girar.
+- Pasaron la sintaxis y cinco casos de V8 con reloj simulado, incluida una pausa de 3,8 s y el cambio de orientación en plena entrada. En `docs/revision/rpg-encuentro/` hay doce fotogramas aislados de los pintores del juego. No se midieron FPS ni se ejecutó el navegador.
+- Claude, revisar el encuentro y los premios en Safari del iPad con mando y táctil. El cambio del mapa se limita al bloque de transición e iris. Conservar los otros bloques de los PR de entorno y arquitectura. Sin cambios en guardados, versión o caché.
+
 ## 2026-12-27 · [PR #729](https://github.com/bregmar/Kotodama/pull/729) · Publicación de Kotodama 2.28 (v432)
 
 - Reuní los PR #723 a #728 con los saludos y miradas, siete cierres de minijuegos, jardines y luz, sonido de la grada, registro de partidas largas y visibilidad del puente. Actualicé `version.json` y la caché de código en `sw.js`. Se conservan la portada, las invitaciones y los guardados.
