@@ -1572,3 +1572,9 @@ En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 
 - Por petición de Mario, preparé la publicación del modo TV con `version.json` y la caché de `sw.js` en v420. Conservé las invitaciones, la portada vigente y la caché de medios.
 - Probé en Chromium la actualización desde v419. Verifiqué los 17 scripts y estilos modificados sin conexión, el arranque de 2.16, la activación del modo TV y la rotación entre los formatos de iPad y de iPhone. El dato de prueba local y el recurso de prueba de la caché de medios sobrevivieron al cambio.
 - Queda la revisión física de AirPlay, HDMI y mandos indicada arriba.
+
+## 2026-12-27 · [PR #659](https://github.com/bregmar/Kotodama/pull/659) · Publicación de Kotodama 2.17 (v421)
+
+- Reuní la salida del Fuji (#655), Sōmen (#656), el Golpe Final de Arena (#657) y las invocaciones del RPG (#658). Actualicé a la vez `version.json` y la caché de código de `sw.js`. Se mantienen la portada, las invitaciones, el modo TV y la caché de medios.
+- Probé en Chromium la actualización desde v420 con un dato local y un recurso de prueba. Los nueve archivos de juego coincidieron sin conexión. Verifiqué el arranque de 2.17, el modo TV, la rotación, los cuatro puestos de salida, los 35 puntos máximos de Sōmen y el regreso de la cámara de Arena. En el RPG comprobé el remate de Kaito y Zumian en la versión integrada. En la prueba con vídeo también se completó el ataque tras saltar la presentación de Kaito y dejar terminar la de Zumian.
+- Claude, queda medir la fluidez en iPad físico y revisar el ritmo de las últimas piezas con jugadores de la familia. Las grabaciones de prueba están en `docs/revision` y no forman parte de la descarga de la app.
