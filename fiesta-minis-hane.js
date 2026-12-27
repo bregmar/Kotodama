@@ -318,11 +318,23 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           hud.indica(1-l, 'punto'); hud.indica(l, golpe || 'tarde');
           P.forEach(p => { p.carga = 0; });
           // el volante cae al tapete junto al que falló
-          const y0 = sh.position.y; await st.tween(300, (e) => { sh.position.y = Math.max(.12, y0 * (1 - e)); }); act(P[1 - l].mon, 'cheer', 1.2);
-          P.forEach(p => { p.enJuego = false; p.giro = 0; p.mon.rotation.y = p.ry; });
-          const bn = C.banner(`¡Punto para ${C.esc(S0.pl[1-l].name)}! Tinta para ${C.esc(S0.pl[l].name)}`, 1500);
-          await paint(st, P[l].mon, P[l].ink, P[l].ry);
-          await bn;
+          const y0 = sh.position.y, cara = P[l].mon.position.clone();
+          cara.y += (P[l].mon.userData.h || 1.35) * (P[l].mon.userData.flyer ? .96 : .62);
+          // Del volante en el suelo al trazo de tinta una vez cerrado el punto.
+          await F.instante(st, 1800, {
+            cuando:P[1-l].pts === 3 || vuelo >= 60, foco:sh.position.clone().setY(.72),
+            hasta:cara, giro:l ? -.1 : .1, elevacion:.19, alto:1.4, ancho:1.32, distancia:.54
+          }, async cine => {
+            await st.tween(300, e => {
+              sh.position.y = Math.max(.12, y0*(1-e));
+              if (cine) sh.position.y += .09*Math.sin(e*Math.PI);
+            });
+            act(P[1-l].mon, 'cheer', 1.2);
+            P.forEach(p => { p.enJuego = false; p.giro = 0; p.mon.rotation.y = p.ry; });
+            const bn = C.banner(`¡Punto para ${C.esc(S0.pl[1-l].name)}! Tinta para ${C.esc(S0.pl[l].name)}`, 1500);
+            await paint(st, P[l].mon, P[l].ink, P[l].ry);
+            await bn;
+          });
           dur = 1.6; to = turno = 1 - turno;
         }
       }

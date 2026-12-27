@@ -21,24 +21,70 @@ const broom = (h) => { const TH = T(), g = new TH.Group(), bam = MS(0xc9a75a, { 
     g.userData.reach = Math.max(g.userData.reach, L + Math.cos(a) * len);
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; };
+// Un saludo por encuentro. Dejar pasar a la ficha sin desviar la ruta
+// del visitante. Todos comparten coordenadas del tablero, así que no
+// hace falta recorrer la escena ni invertir matrices para decidir a quién mirar.
+const encuentro = g => {
+  if (window.localStorage?.kFzFirmas === '0' || window.localStorage?.kFzVida === '0' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+  const r = { inicio:false, t:0, giro:0, fuerza:0 };
+  let visto = null, tiempo = 3, descanso = 0, rumbo = 0;
+  return (dt, x, libre) => {
+    const S = G._fz?.();
+    const activo = S?.board && S.st?.s === S.board && g.parent === S.board &&
+      !G.FZ_CURM && S.cur === S.who && S.cur != null && S.pl[S.cur];
+    const o = activo && !activo.out && activo.obj;
+    let cerca = false;
+    r.inicio = false;
+    descanso = Math.max(0, descanso - dt);
+    if (o && o.visible && o.parent === g.parent) {
+      const dx = o.position.x - g.position.x, dz = o.position.z - g.position.z;
+      const a = g.rotation.y, ca = Math.cos(a), sa = Math.sin(a);
+      const derecha = dx * ca - dz * sa - x, frente = dz * ca + dx * sa;
+      const d2 = derecha*derecha + frente*frente;
+      // Un segundo radio impide saludos repetidos en el límite de la zona.
+      if (visto !== o || d2 > 23) visto = null;
+      cerca = d2 < 14 && frente > -.24 && Math.abs(o.position.y - g.position.y) < 2.5;
+      if (cerca && libre && visto !== o && !descanso && dt > 0) {
+        tiempo = 0; visto = o; r.inicio = true; descanso = 5;
+      }
+      if (cerca && tiempo < 1.45 && d2 > .09 && visto === o) {
+        rumbo = Math.max(-.56, Math.min(.56, Math.atan2(derecha,frente)));
+      }
+    } else visto = null;
+    tiempo += dt;
+    r.t = tiempo;
+    const peso = Math.min(1, tiempo/.28, Math.max(0,(2.2-tiempo)/.65));
+    r.fuerza = peso*peso*(3-2*peso);
+    r.giro += (rumbo*r.fuerza-r.giro) * (1-Math.exp(-dt*8));
+    return r;
+  };
+};
 // monje que barre: monje 3D + escoba que sigue su mano derecha y barre de lado a lado
 const monk = (st, x, y, z, ry) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; st.s.add(g); const ph = rnd(0, 6.28);
   if (!G._fzPjMon) return g;
   G._fzPjMon('monje', 1.55).then(m => { if (!m) return; g.add(m); let hand = null; m.traverse(o => { if (!hand && o.isBone && o.name === 'RightHand') hand = o; });
     const br = broom(1.55); g.add(br); const v = new TH.Vector3(); let t = ph;
+    const ver = encuentro(g);
     // Mide hasta la cerda más larga. El barrido gira desde la muñeca
     // sin arrastrar los pies ni hundir el abanico bajo el suelo.
     m.userData.noFace = true;
     m.userData.post = dt => {
-      t += dt;
-      const phase = t * 2.35, sw = Math.sin(phase + .24 * Math.sin(phase));
-      const lift = .055 * Math.max(0, -Math.cos(phase));
-      m.userData.gaze = -.24 - .13 * sw + .23 * pulse(t % 8, 1.7);
+      const visita = ver?.(dt,0,true), pausa = visita?.fuerza || 0;
+      // Recoger la escoba, reconocer al viajero y ofrecer una reverencia.
+      // El barrido se reanuda en el mismo punto del ciclo.
+      t += dt * (1 - pausa);
+      const phase = t * 2.35, sw = Math.sin(phase + .24 * Math.sin(phase)) * (1 - pausa);
+      const lift = .055 * Math.max(0, -Math.cos(phase)) * (1 - pausa) + .025 * pausa;
+      if (visita) m.rotation.y = visita.giro * .70;
+      const saludo = pausa ? .11 - .50*pulse(visita.t - .42, .92) : 0;
+      m.userData.gaze = (-.24 - .13 * sw + .23 * pulse(t % 8, 1.7)) * (1 - pausa) + saludo * pausa;
       if (hand) { hand.getWorldPosition(v); g.worldToLocal(v); br.position.copy(v); }
       else br.position.set(.3, .95, .2);
       const pitch = Math.acos(Math.max(0, Math.min(1, (br.position.y - lift) / br.userData.reach)));
-      br.rotation.set(-pitch, .28 + .49 * sw, 0, 'YXZ');
+      br.rotation.set(-pitch, .28 + .49 * sw + m.rotation.y, 0, 'YXZ');
     };
+    m.userData.post(0);
   }).catch(() => { });
   return g; };
 // carga un personaje de los mapas (mono, shafu, yukata, abuelo) con su esqueleto y animaciones
@@ -105,9 +151,16 @@ const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); 
     let um = null; if (girl) { um = wagasa([0xd7261e, 0x2a5ab8, 0xf0a020, 0x8a3ab8][Math.floor(Math.random() * 4)]); g.add(um); }
     const v = new TH.Vector3();
     m.userData.noFace = true;
+    const ver = encuentro(g);
     let gesture = 10, next = rnd(2, 5), from = 0, to = 0, k = 1, duration = 1;
     m.userData.post = dt => {
       gesture += dt;
+      const visita = ver?.(dt,m.position.x,k >= 1 && gesture > 2.25);
+      if (visita?.inicio) {
+        gesture = 0;
+        next = Math.max(next, 2.8);
+        if (!girl) m.userData.act('wave', 1.85);
+      }
       next -= dt;
       if (next <= 0) {
         next = rnd(3, 6);
@@ -129,14 +182,20 @@ const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); 
         m.position.x = from + (to - from) * u * u * (3 - 2 * u);
       }
       // El giro anticipa el primer paso. La sombrilla sigue la mano tras girar.
-      const yaw = k < 1 ? Math.sign(to - from) * Math.PI / 2 : 0;
-      m.rotation.y += (yaw - m.rotation.y) * (1 - Math.exp(-dt * (k < 1 ? 8 : 4)));
+      const yaw = k < 1 ? Math.sign(to - from) * Math.PI / 2 : visita?.giro || 0;
+      // En el saludo ya se filtra el rumbo. Resolver antes la vuelta a
+      // reposo para que la mirada no siga a la ficha después de despedirse.
+      const ritmo = k < 1 ? 8 : visita?.t < 3 ? 7 : 4;
+      m.rotation.y += (yaw - m.rotation.y) * (1 - Math.exp(-dt * ritmo));
       if (um) {
         const glance = pulse(gesture - .65, 1.6);
         m.userData.gaze = -.35 * pulse(gesture, .74) + .28 * glance;
         if (hand) { hand.getWorldPosition(v); g.worldToLocal(v); um.position.copy(v); }
         else um.position.set(m.position.x-.27,.66,.17);
-        um.rotation.set(-.12 - .11 * glance, m.rotation.y, -.09 + .13 * pulse(gesture, 1.5), 'YXZ');
+        // Apartar la sombrilla del lado del saludo. El mango se mantiene
+        // en la mano incluso al girar hacia un caminante que nos rebasa.
+        const abre = (visita?.giro || 0) * pulse(gesture - .14, 1.8);
+        um.rotation.set(-.12 - .11 * glance, m.rotation.y, -.09 + .13 * pulse(gesture, 1.5) + .20 * abre, 'YXZ');
       } else {
         m.userData.gaze = -.32 * pulse(gesture, 1) - .16 * pulse(gesture - 1, .78);
       }

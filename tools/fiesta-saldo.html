@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <base href="../">
+  <title>Ensayo de Fiesta · Confirmación y saldo</title>
+  <link rel="stylesheet" href="arena.css">
+  <link rel="stylesheet" href="games.css">
+  <link rel="stylesheet" href="fiesta-resultados.css">
+  <link rel="stylesheet" href="botones.css">
+  <link rel="stylesheet" href="fiesta-cuadros.css">
+  <link rel="stylesheet" href="fiesta-previa.css">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#19173a;color:white;font:16px system-ui}
+    main{max-width:620px;margin:10vh auto;padding:24px}
+    main button{margin:6px;padding:14px 20px;font:bold 17px system-ui;border-radius:20px;border:0}
+    .ar-ov{position:fixed;inset:0;display:grid;place-items:center;overflow:auto}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Fiesta · Antes y después de jugar</h1>
+    <p>Ensayo local con las pantallas del juego. Practicar vuelve aquí. Al empezar se simula el reparto de monedas. No se guarda nada.</p>
+    <button onclick="abrir(1)">Una persona</button>
+    <button onclick="abrir(2)">Dos personas</button>
+    <button onclick="abrir(4)">Cuatro personas</button>
+    <button onclick="podio(true)">Empate con premio doble</button>
+    <button onclick="podio(false)">Victoria individual</button>
+    <p id="aviso"></p>
+  </main>
+  <script>window.K = {games:{}};</script>
+  <script src="fiesta-previa.js"></script>
+  <script src="fiesta-resultados.js"></script>
+  <script>
+    const G=K.games, colores=['#ff4d6d','#3d8bff','#ffc21a','#3cc47c'];
+    const img=c=>'img/fiesta/pj-busto/'+c.pj+'.webp';
+    G.FZK={pjCut:pj=>img({pj})};
+    const jugadores=['Neko','Kodama','Kitsune','Kappa'].map((name,i)=>({
+      name,c:{pj:name.toLowerCase()},color:colores[i]
+    }));
+    function abrir(n) {
+      if(!G.FZ_PREVIA) {
+        document.querySelector('#aviso').textContent='La vista previa está desactivada en este navegador.';
+        return;
+      }
+      const pl=jugadores.map((p,i)=>({...p,kind:i<n?'human':'cpu'}));
+      const ready=pl.map(p=>p.kind==='cpu');
+      const o=G.FZ_PREVIA({n:'Ensayo del festival',d:'Pulsa ¿Listo? debajo de tu personaje. Cuando todos estén listos, pulsa «¡Empezar!».'},pl,'Minijuego',
+        {ready,head:'',col:p=>p.color,img,esc:s=>s,premio:9});
+      const go=o.querySelector('#go');
+      o.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{
+        const i=+b.dataset.rd;
+        ready[i]=!ready[i];
+        b.classList.toggle('on',ready[i]);
+        G.FZ_PREVIA.ready(b,ready[i]);
+        go.disabled=!ready.every(Boolean);
+      });
+      o.querySelector('#pr').onclick=()=>o.remove();
+      go.onclick=()=>{o.remove();podio(false);};
+    }
+    function podio(empate) {
+      const rows=jugadores.map((p,i)=>{
+        const pts=(empate?[12,12,2,0]:[9,3,1,0])[i];
+        return {...p,pts,total:[17,25,11,101][i]+pts,rank:empate&&i===1?0:i};
+      });
+      const o=G.FZ_RES.show({rows,dbl:empate});
+      o.querySelector('#ok').onclick=()=>o.remove();
+    }
+  </script>
+</body>
+</html>

@@ -442,6 +442,18 @@ const historia = (rows, skip, equipo, empate) => {
   }
   return null;
 };
+// Un único contador alimenta el premio y el saldo. El importe ya incluye
+// el bonificador. Las pantallas antiguas pueden enviar filas sin saldo.
+const monedas = (r, dbl, quieto) => {
+  const saldo = Number.isFinite(r.total);
+  const extra = dbl && r.pts > 0;
+  const texto = '+' + r.pts + (r.pts === 1 ? ' moneda' : ' monedas') +
+    (extra ? ', premio doble incluido' : '') + (saldo ? ', total ' + r.total : '');
+  return `<div class="fzr-cuenta" role="img" aria-label="${texto}">
+    <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}">+${quieto ? r.pts : 0}</b>${extra ? '<small>Doble</small>' : ''}</div>
+    ${saldo ? `<div class="fzr-saldo">Total <span>${r.total - (quieto ? 0 : r.pts)}</span></div>` : ''}
+  </div>`;
+};
 const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k);
@@ -489,12 +501,14 @@ const show = ({ rows, skip, dbl, head }) => {
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
         <div class="fzr-med m${rk}"><div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? corona() + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
         ${skip ? '' : `<span class="fzr-voz">${decir(r.rank)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
-        <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}" aria-label="+${r.pts}">+${reduced ? r.pts : 0}</b>${dbl ? '<small>×2</small>' : ''}</div></div>`; }).join('')}</div>
+        ${monedas(r,dbl,reduced)}</div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
   document.body.appendChild(o);
   // Una sola línea de tiempo para todos los contadores. Al volver de otra
   // pestaña se muestran los totales sin reproducir de golpe los sonidos atrasados.
   const labels = o.querySelectorAll('.fzr-pt b'), start = performance.now();
+  const cuentas = o.querySelectorAll('.fzr-cuenta');
+  const saldos = Array.from(cuentas, c => c.querySelector('.fzr-saldo span'));
   // Un único acento por puesto, también al empatar.
   const golpe = rank => delay(rank) + (rank === 0 ? 585 : 280);
   const beats = places.map(golpe);
@@ -510,12 +524,15 @@ const show = ({ rows, skip, dbl, head }) => {
       next++;
     }
     let counting = false;
-    rows.forEach(({ rank, pts }, i) => {
+    rows.forEach(({ rank, pts, total }, i) => {
       const age = elapsed - delay(rank) - 165;
       if (age < 0) { counting = true; return; }
       const t = Math.min(1, age / (rank === 0 ? 420 : 300));
-      const amount = '+' + Math.round(pts * t * (2 - t));
-      if (labels[i].textContent !== amount) labels[i].textContent = amount;
+      const ganado = Math.round(pts * t * (2 - t));
+      if (labels[i].textContent !== '+' + ganado) {
+        labels[i].textContent = '+' + ganado;
+        if (saldos[i]) saldos[i].textContent = total - pts + ganado;
+      }
       if (t < 1) counting = true;
     });
     if (counting) requestAnimationFrame(tick);

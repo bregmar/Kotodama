@@ -640,10 +640,27 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       open = false; pad.activo(false); ck.rm();
       await aviso;
       P.forEach((p, i) => { if (p.pick != null) { const d = new TH.Mesh(new TH.SphereGeometry(.115, 12, 8), Mt(hexOf(C.COLS[i]))); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
-      await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true; Z().drum && Z().drum(500); await sleep(500); await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
-      st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
-      P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
-      await sleep(r === ROUNDS.length - 1 ? 900 : 1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot.geometry.dispose(); p.dot.material.dispose(); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
+      await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true;
+      Z().drum && Z().drum(500); await sleep(500);
+      const ultimo = r === ROUNDS.length - 1;
+      // Solo se orienta al sombrero correcto cuando todos han elegido.
+      await F.instante(st, ultimo ? 1200 : 1600, {
+        cuando:ultimo, foco:tanu.position, hasta:tanu.position.clone().setY(1.68),
+        elevacion:.21, giro:pos === 2 ? -.12 : .12, distancia:.48,
+        pico:.39, salida:.57, ancho:1.44, alto:1.52, tags:tg
+      }, async cine => {
+        await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
+        st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
+        P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
+        if (cine) {
+          await st.tween(480, (_, t) => {
+            tanu.position.y = 1.35 + .18*Math.sin(t*Math.PI);
+            tanu.rotation.z = .09*Math.sin(t*2*Math.PI);
+          });
+          await sleep(420);
+        } else await sleep(ultimo ? 900 : 1300);
+      });
+      P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot.geometry.dispose(); p.dot.material.dispose(); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
     pad.off();
     const idx = st.upd.indexOf(placer);
     if (idx >= 0) st.upd.splice(idx, 1);

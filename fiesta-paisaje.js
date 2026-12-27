@@ -379,7 +379,8 @@ const visitGarden = (st, S, id, centers) => {
     facet(side === 1 ? trim : body, ridge, hip, tip);
   }
   const geo = new TH.BufferGeometry(), pos = new TH.Float32BufferAttribute(new Float32Array(colors.length * count), 3);
-  pos.setUsage(TH.DynamicDrawUsage);
+  // El Three reducido del juego omite el símbolo WebGL DYNAMIC_DRAW.
+  pos.setUsage(TH.DynamicDrawUsage ?? 35048);
   geo.setAttribute('position', pos);
   geo.setAttribute('color', new TH.Float32BufferAttribute(Array(count).fill(colors).flat(), 3));
   const mesh = new TH.Mesh(geo, new TH.MeshBasicMaterial({ vertexColors: true, side: TH.DoubleSide }));
@@ -439,6 +440,95 @@ const visitGarden = (st, S, id, centers) => {
     pos.needsUpdate = true;
   });
 };
+// Jardines a la altura de la cámara. El color se pinta al construir la
+// planta. Cada pareja de caras comparte pliegue, nervio y línea de luz.
+// Familia, lóbulos, ancho y altura de cáliz, tono interior, envés,
+// nervio al sol y corazón. Las espigas se curvan hacia el agua.
+const botanica = {
+  sensoji:   ['copa',    5, .91, .45, 0xab1647, 0x165144, 0xb4df4d, 0xffad19],
+  chureito:  ['sakura',  5, .99, .30, 0xed548b, 0x20555b, 0xc6eb83, 0xff9624],
+  katsuoji:  ['estrella',7, .76, .19, 0xda3927, 0x604226, 0xffbd43, 0x753243],
+  kinkakuji: ['espiga',  5, .70, .28, 0xa96124, 0x574621, 0xe9da69, 0xffad24],
+  ginkakuji: ['iris',    6, .75, .55, 0x432089, 0x164b4a, 0x78d896, 0xffcb48],
+  yasaka:    ['copa',    6, .93, .54, 0xb01428, 0x3e3328, 0xf9c841, 0xffbc31],
+  nara:      ['pluma',   6, .92, .36, 0xc48445, 0x35532d, 0xc9e959, 0xffae3c],
+  shibuya:   ['estrella',5, .93, .24, 0x832fae, 0x102b65, 0x65ffdf, 0x67feff],
+  kasuga:    ['iris',    5, .87, .62, 0x4745b4, 0x133359, 0x6ee6be, 0xffdf77],
+  zojoji:    ['sakura',  6, .89, .38, 0xad1b45, 0x244058, 0xa4dbf6, 0xfbb52c]
+};
+const macizo = (point, paleta, perfil, rnd, compacto) => {
+  const [flor, borde, hoja] = paleta;
+  const [tipo, n, ancho, copa, interior, sombra, luz, polen] = perfil;
+  const espiga = tipo === 'espiga' || tipo === 'pluma';
+  const giro = rnd() * 6.283;
+  const tri = (a,b,c) => { point(...a); point(...b); point(...c); };
+  // Las hojas exteriores se abren más y se doblan hacia el suelo.
+  // La raíz fría y el pliegue iluminado dan volumen en vista cenital.
+  for (let j=0; j<(compacto ? 9 : 13); j++) {
+    const a = giro + 2.4*j, dx = Math.cos(a), dz = Math.sin(a);
+    const baja = j%3 !== 1, r = (baja ? .43 : .22) + rnd()*.09;
+    const h = (baja ? .19 : .35) + rnd()*.09, w = espiga ? .055 : .10;
+    const v = (f,d,t,c) => [dx*r*f-dz*d, dz*r*f+dx*d, t*h, c];
+    const pie = v(.045,0,0,sombra), nervio = v(.54,0,1.1,luz);
+    const p = v(1,.04,baja ? .51 : 1.24,luz);
+    const l = v(.55,-w,.90,hoja), r0 = v(.55,w,.78,sombra);
+    tri(pie,l,nervio); tri(pie,nervio,r0); tri(l,p,nervio); tri(nervio,p,r0);
+  }
+  const tallos = espiga ? (compacto ? 4 : 6) : (compacto ? 2 : 3);
+  for (let j=0; j<tallos; j++) {
+    const a = giro + j*6.283/tallos, dx = Math.cos(a), dz = Math.sin(a);
+    const d = .22 + rnd()*.055, u = dx*d, v = dz*d;
+    const h = .58 - (j%3)*.073 + rnd()*.045, r = .204 - j*.014;
+    const eje = (f,w,c) => [u*f - dz*w, v*f + dx*w, h*f, c];
+    const pie = eje(0,0,sombra), l = eje(.71,-.021,hoja), m = eje(.71,.019,luz);
+    const ojo = eje(1,0,interior);
+    tri(pie,l,m); tri(l,ojo,m);
+    const p1 = [u*.7-dx*.016,v*.7-dz*.016,h*.7,hoja];
+    const p2 = [u*.7+dx*.016,v*.7+dz*.016,h*.7,luz];
+    tri(pie,p1,p2); tri(p1,ojo,p2);
+    tri(l,[u*1.4-.1*dz,v*1.4+.1*dx,h*.91,luz],m);
+    if (espiga) {
+      const penacho = tipo === 'pluma', w = penacho ? .067 : .042;
+      // Una caña, tres o cuatro niveles de espiguillas, punta clara.
+      const pl = (f, s, c) => [u+.11*f*f+w*s,v+.08*f*dz+dx*w*s*.55,h-.055+f*.285,c];
+      const capas = compacto ? 3 : 4;
+      for (let k=0;k<capas;k++) {
+        const f = k/capas, alto = (k+1.35)/capas, ancho = 1.16 - f*.76;
+        for (const lado of [-1,1]) {
+          const p = pl(f,0,interior), q = pl(f+.15,lado*ancho,flor);
+          const punta = pl(alto,lado*ancho*.67,borde);
+          tri(p,q,punta); tri(p,punta,pl(alto,0,borde));
+        }
+      }
+      continue;
+    }
+    // Cabezas inclinadas. El cáliz queda unido al tallo y el ángulo
+    // de cada lóbulo define el borde, sin discos planos superpuestos.
+    const centro = [u,v,h+.056,0xfffac8];
+    const bordeClaro = j===1 && tipo==='sakura' ? 0xfff8ee : borde;
+    for (let k=0;k<n;k++) {
+      const t = a+k*6.283/n, half = ancho*Math.PI/n;
+      const alto = copa + .064*Math.sin(k*4+a), largo = tipo==='iris' && k%2 ? .82 : 1;
+      const pt = (w,f,y,c) => {
+        const x = Math.cos(t+w)*f*r, z = Math.sin(t+w)*f*r;
+        return [u+x,v+z,h+y*r-z*.38+x*dx*.1,c];
+      };
+      const left = pt(-half,.72*largo,alto*.78,flor), right = pt(half,.72*largo,alto*.82,flor);
+      const mid = pt(0,.58*largo,alto*.42,j===1 ? flor : interior);
+      const base = [u,v,h,interior];
+      const punta = pt(0,largo,alto,bordeClaro);
+      tri(base,left,mid); tri(base,mid,right);
+      if (tipo==='sakura' || tipo==='copa') {
+        const p = pt(-half*.55,largo,alto,bordeClaro), q = pt(half*.55,largo,alto,bordeClaro);
+        const cima = tipo==='sakura' ? pt(0,.84,alto*.84,bordeClaro) : pt(0,1.07,alto,bordeClaro);
+        tri(left,p,mid); tri(mid,p,cima); tri(mid,cima,q); tri(mid,q,right);
+      } else {
+        tri(left,punta,mid); tri(mid,punta,right);
+      }
+      tri(centro,pt(-Math.PI/n,.355,.045,polen),pt(Math.PI/n,.355,.045,polen));
+    }
+  }
+};
 const borders = (st, S, id) => {
   const palette = gardens[id], TH = T(), tk = G.FZ_TK;
   if (!palette || !tk) return;
@@ -486,11 +576,15 @@ const borders = (st, S, id) => {
   const [petal, rim, leaf, n] = palette, P = [], C = [], bend = [], color = new TH.Color();
   // Posiciones locales al tallo. La fuerza del viento es cero en el suelo.
   const urban = id === 'shibuya';
+  let perfil = botanica[id];
+  try { if (localStorage.kFzFloracion === '0') perfil = null; } catch (e) {}
+  const compacto = perfil && LOW();
   for (const [x, y, z] of urban ? [[0, 0, 0]] : centers) {
     const point = (u, v, h, tint) => {
       P.push(x + u, y + h, z + v); color.set(tint); C.push(color.r, color.g, color.b);
       bend.push(Math.max(0, h));
     };
+    if (perfil) { macizo(point, palette, perfil, rnd, compacto); continue; }
     for (let j = 0; j < 12; j++) {
       const a = j * 2.4, dx = Math.cos(a), dz = Math.sin(a), r = .24 + rnd() * .22;
       const h = .24 + rnd() * .19;
@@ -547,10 +641,21 @@ const borders = (st, S, id) => {
       light(sh);
       sh.uniforms.windTime = clock;
       sh.vertexShader = 'attribute float bend; uniform float windTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.x += bend * .085 * sin(windTime * 1.6 + position.z + position.x * .6);');
+        perfil ? `#include <begin_vertex>
+          vec2 base = position.xz;
+          #ifdef USE_INSTANCING
+            base += instanceMatrix[3].xz;
+          #endif
+          float brisa = windTime * 1.64 + dot(base, vec2(.63,.91));
+          float vaiven = sin(brisa) + .22 * sin(brisa * 2.27 - bend);
+          transformed.xz += vec2(.085,.028) * bend * vaiven;
+          transformed.y -= .006 * bend * vaiven * vaiven;`
+          : '#include <begin_vertex>\ntransformed.x += bend * .085 * sin(windTime * 1.6 + position.z + position.x * .6);');
     };
     st.upd.push(t => { clock.value = t; });
   }
+  const compile = mat.customProgramCacheKey?.();
+  mat.customProgramCacheKey = () => (perfil ? 'floracion:' : 'borde:') + compile;
   const group = urban ? new TH.InstancedMesh(geo, mat, centers.length) : new TH.Mesh(geo, mat);
   if (urban) {
     const matrix = new TH.Matrix4();

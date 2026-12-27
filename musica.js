@@ -47,23 +47,51 @@
   };
   // La automatización vive antes del control de volumen: una fanfarria,
   // una voz o el silencio de la aplicación siguen teniendo prioridad.
+  // Brillo (dB), ganancia relativa y tiempo de entrada. Los efectos de voz,
+  // fanfarria y el silencio del usuario siguen teniendo prioridad sobre la escena.
+  const planos = {
+    paseo: [0,1,.32], final: [1.6,1,.3], reloj: [1,.83,.09],
+    dialogo: [-4,.42,.04], frase: [-2.5,.58,.025], pausa: [-5,.21,.08],
+    mapa: [-3,.64,.19], elegir: [-1.6,.69,.1], reglas: [-2.5,.61,.12],
+    templo: [-.8,.78,.28], podio: [1.2,.82,.16]
+  };
+  let plano = 'paseo', junto = false, dinamica = true;
+  try { dinamica = localStorage.getItem('kFzMezcla') !== '0'; } catch (_) {}
+  const situacion = (S, tabla) => {
+    if (dinamica && S && window.kPause?.paused) return 'pausa';
+    const ov = document.getElementById('fzov');
+    if (ov?.querySelector('.fz-host, .fz-recuerdo')) return 'dialogo';
+    if (K.VOZ?.hablando?.()) return 'frase';
+    if (ov?.querySelector('.fz-clock.hurry')) return 'reloj';
+    if (!S) return 'paseo';
+    if (dinamica) {
+      // Los paneles viven al lado del lienzo, fuera de fzov.
+      const panel = document.querySelector('.fzr-ov, .fz-mpov, .fz-fork, .fz-bolsa');
+      if (panel?.classList.contains('fzr-ov')) return 'podio';
+      if (panel?.classList.contains('fz-mpov')) return 'reglas';
+      if (S.st?.free) return 'mapa';
+      if (panel) return 'elegir';
+      if (tabla && S.st && S.st.s === S.board) {
+        const p = S.pts?.[S.shrineAt], f = S.st.camAt;
+        // Entrada y salida distintas para que la respiración de cámara no bombee el audio.
+        junto = !!(p && f && Math.hypot(p.x-f.x,p.z-f.z) < (junto ? 5.6 : 3.8));
+        if (junto) return 'templo';
+      } else junto = false;
+    }
+    return tabla && S.rounds - S.round < 3 ? 'final' : 'paseo';
+  };
   const mezclar = c => {
-    if (!c || !c.eq) return;
-    const S = G_fz(), ov = document.getElementById('fzov');
-    const voz = ov && ov.querySelector('.fz-host, .fz-recuerdo');
-    const prisa = ov && ov.querySelector('.fz-clock.hurry');
-    const tabla = c.k !== 'duelo' && c.k !== 'minijuego';
-    const modo = voz ? 'dialogo' : K.VOZ?.hablando?.() ? 'frase' : prisa ? 'reloj' :
-      tabla && S && S.rounds - S.round < 3 ? 'final' : 'paseo';
-    if (modo === c.modo) return;
-    c.modo = modo;
-    const t = c.g.context.currentTime;
-    const realce = modo === 'final' ? 1.6 : modo === 'reloj' ? 1 : modo === 'dialogo' ? -4 : modo === 'frase' ? -2.5 : 0;
-    c.eq.gain.setTargetAtTime(realce, t, .18);
-    // Hacer sitio a la consonante inicial y recuperar el fondo gradualmente.
-    // Esta ganancia es independiente de silencios y fundidos de las fanfarrias.
-    const frase = modo === 'frase';
-    c.ambiente.gain.setTargetAtTime(voz ? .42 : frase ? .58 : prisa ? .83 : 1, t, frase ? .025 : .12);
+    const S = G_fz();
+    if (!S && !c?.eq) { junto = false; plano = 'paseo'; return plano; }
+    const tabla = c?.k !== 'duelo' && c?.k !== 'minijuego';
+    plano = situacion(S, tabla);
+    if (!c?.eq || c.modo === plano) return plano;
+    const [brillo, nivel, entrada] = planos[plano], t = c.g.context.currentTime;
+    const salida = c.modo && planos[c.modo][1] < nivel;
+    c.modo = plano;
+    c.eq.gain.setTargetAtTime(brillo, t, salida ? .24 : .13);
+    c.ambiente.gain.setTargetAtTime(nivel, t, salida ? .25 : entrada);
+    return plano;
   };
   const start = async (k) => {
     const my = ++gen; const b = await load(k); if (my !== gen || want !== k || !b || !allowed()) return;
@@ -83,6 +111,9 @@
   const M = K.MUS = {
     TR,
     frase: () => mezclar(cur),
+    planoFiesta: () => mezclar(cur),
+    // Los tableros con acompañamiento sintetizado leen el nivel ya calculado.
+    nivelFiesta: () => dinamica ? planos[plano][1] * level() : 1,
     get on() { return on; },
     set(v) { on = !!v; try { localStorage.setItem('kotodama_mus', on ? '1' : '0'); } catch (e) { } if (!on) { stopCur(.4); } else if (want) start(want); },
     // zona(k): cambia a ese tema con fundido (o lo apaga con null). Devuelve true si hay tema para esa zona.
@@ -91,7 +122,7 @@
       want = k; if (!k) { gen++; stopCur(); return false; } if (allowed()) start(k); return true;
     },
     actual: () => want,
-    estado: () => ({ want, mezcla: cur && cur.modo, suena: cur && cur.k, vueltas: cur ? cur.srcs.length : 0, ac: (ac() || {}).state, buffers: [...bufs.keys()] }),
+    estado: () => ({ want, mezcla: cur?.modo || (G_fz() ? plano : null), suena: cur && cur.k, vueltas: cur ? cur.srcs.length : 0, ac: (ac() || {}).state, buffers: [...bufs.keys()] }),
     // jingle corto encima de todo: baja la música un momento y la vuelve a subir
     async jingle(k, vol = .85) {
       if (!allowed()) return; const a = ac(); if (!a) return; const b = await load('j-' + k); if (!b) return;

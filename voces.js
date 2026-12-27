@@ -277,14 +277,29 @@
     if (envelopes.has(b)) return envelopes.get(b);
     const step = Math.max(1, Math.round(b.sampleRate / 40));
     const levels = new Float32Array(Math.ceil(b.length / step) + 1);
+    // Una medida breve de la energía aguda distingue el aire de una
+    // consonante de una vocal sostenida, aunque lleguen al mismo volumen.
+    // Un byte por intervalo. No se conservan muestras ni nodos de audio.
+    const aire = new Uint8Array(levels.length);
     let peak = .01;
     for (let c = 0; c < b.numberOfChannels; c++) {
       const data = b.getChannelData(c);
       for (let i = 0, j = 0; i < data.length; i += step, j++) {
         const end = Math.min(i + step, data.length);
-        let sum = 0;
-        for (let n = i; n < end; n += 4) sum += data[n] * data[n];
-        levels[j] = Math.max(levels[j], Math.sqrt(sum / Math.ceil((end - i) / 4)));
+        let sum = 0, cambio = 0;
+        for (let n = i; n < end; n += 4) {
+          const x = data[n], delta = n+1 < end ? data[n+1] - x : 0;
+          sum += x*x;
+          cambio += delta*delta;
+        }
+        const rms = Math.sqrt(sum / Math.ceil((end - i) / 4));
+        if (rms > levels[j]) {
+          levels[j] = rms;
+          // Normalizar la primera diferencia por la frecuencia de muestreo.
+          // Usar el canal que también fijó la envolvente, sin sumar el estéreo.
+          const agudo = Math.sqrt(cambio / sum) * (b.sampleRate / 48000);
+          aire[j] = Math.round(255 * Math.max(0, Math.min(1, (agudo - .14) / .31)));
+        }
         peak = Math.max(peak, levels[j]);
       }
     }
@@ -306,7 +321,7 @@
     // tomas fuertes sin amplificar el ruido ni comprimir el fraseo.
     const rms = active ? Math.sqrt(energy / active) : 0;
     const trim = rms > .145 ? Math.max(.75, .145 / rms) : 1;
-    const env = { levels, hz, trim, inicio, fin };
+    const env = { levels, aire, hz, trim, inicio, fin };
     envelopes.set(b, env);
     return env;
   };
@@ -329,7 +344,10 @@
   // amplitud de las últimas frases, sin retener nodos de audio ni temporizadores.
   let labios = [];
   // null deja el gesto original. Cero devuelve la mandíbula a su posición de reposo.
-  const mouth = k => {
+  // El segundo argumento es opcional y se reutiliza por cara. La apertura
+  // escalar conserva su significado para el dragón y los demás lectores.
+  const mouth = (k, diccion) => {
+    if (diccion) diccion.aire = diccion.acento = 0;
     const tail = labios[labios.length - 1];
     if (!tail) return null;
     if (tail.a.state === 'closed') { labios = []; return null; }
@@ -343,7 +361,19 @@
       const { levels, hz } = v.env;
       const pos = (v.offset + avance(v, elapsed)) * hz;
       const i = Math.floor(pos);
-      if (i + 1 < levels.length) return levels[i] + (levels[i + 1] - levels[i]) * (pos - i);
+      if (i + 1 < levels.length) {
+        const f = pos - i;
+        const nivel = levels[i] + (levels[i+1] - levels[i]) * f;
+        if (diccion) {
+          const aire = v.env.aire;
+          diccion.aire = (aire[i] + (aire[i+1] - aire[i]) * f) / 255;
+          // Comparar con los 50 ms anteriores en la misma toma. La ceja
+          // acompaña la entrada de una sílaba, sin vibrar al sostenerla.
+          const a = i > 1 ? levels[i-2] : 0, b = i ? levels[i-1] : 0;
+          diccion.acento = Math.max(0, nivel - (a + (b - a) * f));
+        }
+        return nivel;
+      }
     }
     return null;
   };

@@ -329,6 +329,71 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, 
   }
   return order;
 };
+// Un plano de acción solo durante una jugada cerrada. No crea su propio
+// reloj de juego. La promesa sigue siendo la del golpe, la caída o la
+// revelación. El ajuste del escenario se evalúa primero en cada cuadro.
+const instante = async (st, ms, {
+  foco, hasta = foco, ancho = 1.55, alto = 1.45, elevacion = .32,
+  giro = 0, pico = .42, salida = .58, distancia = .6, tags, cuando = true
+}, accion) => {
+  const cam = st.cam;
+  if (!cuando || !cam || st.free || st.render2 || st.dead || localStorage.kFzCam === '0' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.KCINE?.off?.()) {
+    return accion(false);
+  }
+  const escena = st.s, previo = st.post, inicio = performance.now();
+  const base = cam.position.clone(), rot = cam.quaternion.clone();
+  const centro = foco.clone(), objetivo = foco.clone(), fin = foco.clone();
+  const curva = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*x*(10+x*(-15+6*x));
+  let aplicado = false;
+  const plano = dt => {
+    previo?.call(st, dt);
+    if (st.dead || st.s !== escena || st.cam !== cam) return;
+    base.copy(cam.position); rot.copy(cam.quaternion);
+    aplicado = true;
+    const t = Math.min(1, (performance.now()-inicio)/ms);
+    // El radio se limita con ambos bordes. En vertical se acerca menos,
+    // pero conserva el recorrido del golpe y la altura del personaje.
+    const tan = Math.tan(cam.fov*Math.PI/360);
+    const origen = base.distanceTo(st.camAt);
+    const margen = Math.max(alto, ancho / cam.aspect) / (tan*.82);
+    if (origen < .01) return;
+    // Evitar un alejamiento brusco si el encuadre de grupo ya ocupa
+    // todo el ancho del teléfono. En un impacto breve, desplazar menos.
+    const u = curva(t/pico)*curva((1-t)/(1-salida))*(1-curva((margen/origen-1)/.22));
+    tags?.fade?.(curva(u*1.4));
+    if (!u) return;
+    const recorrido = curva(t);
+    centro.lerpVectors(foco, hasta, recorrido);
+    if (ms < 1000) centro.lerp(st.camAt, (1000-ms)/1000);
+    const d = Math.max(margen, origen*distancia);
+    const eje = Math.atan2(base.x-st.camAt.x, base.z-st.camAt.z);
+    const a = eje + giro*(.55+.9*recorrido);
+    fin.set(Math.sin(a)*Math.cos(elevacion), Math.sin(elevacion), Math.cos(a)*Math.cos(elevacion));
+    fin.multiplyScalar(d).add(centro);
+    // Interpolar el tamaño aparente en vez de recorrer metros constantes.
+    const k = u*origen / (u*origen + (1-u)*d);
+    cam.position.lerpVectors(base,fin,k);
+    cam.lookAt(objetivo.lerpVectors(st.camAt,centro,k));
+    cam.updateMatrixWorld();
+  };
+  st.post = plano;
+  try {
+    return await accion(true);
+  } finally {
+    if (st.post === plano) {
+      const misma = !st.dead && st.s === escena && st.cam === cam;
+      st.post = misma ? previo : null;
+      if (misma) {
+        if (aplicado) {
+          cam.position.copy(base); cam.quaternion.copy(rot); cam.updateMatrixWorld();
+        }
+        tags?.fade?.(0);
+        tags?.place?.();
+      }
+    }
+  }
+};
 const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().PlaneGeometry)(size, size), (G.FZ_DRESS && G.FZ_DRESS.floorMat(col, size)) || M(col, { roughness: .9 }), 0, 0, 0); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 const laneX = (i, n, w) => (i - (n - 1) / 2) * w;
 const grid2 = (st, n) => st.portrait && n > 2; // 2 filas en pantalla vertical
@@ -1074,5 +1139,5 @@ G.FZ_COMPAS = jugadores => {
     if (c.texto !== texto) { c.texto = texto; c.titulo.textContent = texto; }
   };
 };
-G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
+G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();

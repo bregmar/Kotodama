@@ -698,6 +698,7 @@
       const ritmo = risa ? cl(1 + (165 - risa[0]) / 680, .85, 1.12) : 1;
       const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       let inicioRisa = 0, movimiento = null, esperaDado = 0;
+      const diccion = { aire:0, acento:0 };
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -803,7 +804,7 @@
             }
           }
           const voiced = voice && MW && K.VOZ?.mouth;
-          const opening = voiced ? K.VOZ.mouth(root.userData.vozFiesta || voice) : null;
+          const opening = voiced ? K.VOZ.mouth(root.userData.vozFiesta || voice, suave ? diccion : null) : null;
           const neutral = cur === 'idle' || cur === 'smile';
           if (risa && MW && !C.SNAP && now < until && (cur === 'win' || cur === 'happy')) {
             const [arranque, fin, fuerza, base] = risa;
@@ -825,14 +826,18 @@
             listenUntil = -Infinity;
             // Sonreír sin mantener los ojos cerrados durante toda la frase.
             if (!CL && (cur === 'happy' || cur === 'win')) WT[1] *= .28;
-            if (!CL && neutral) WT[4] = (d.mouth ? .15 : .29) * opening;
+            // Un soplo agudo no exige abrir la boca como una vocal. La
+            // mirada puntúa el inicio y la mandíbula sigue la sílaba completa.
+            const aire = suave ? diccion.aire : 0, acento = suave ? diccion.acento : 0;
+            const apertura = opening * (1 - .58 * aire);
+            if (!CL && neutral) WT[4] = (d.mouth ? .15 : .29) * apertura + .33 * acento;
             if (d.mouth) {
               // La comisura sube levemente en las sílabas acentuadas. No se
               // superponen una sonrisa plena y una apertura máxima.
-              if (neutral && !recibo?.pena) WT[5] = Math.max(WT[5], .23 * opening);
-              WT[5] *= 1 - .32 * opening;
-              WT[6] *= 1 - .23 * opening;
-              WT[jaw] = opening;
+              if (neutral && !recibo?.pena) WT[5] = Math.max(WT[5], (.23 + .12 * aire) * opening);
+              WT[5] *= 1 - .32 * apertura;
+              WT[6] *= 1 - .23 * apertura;
+              WT[jaw] = apertura;
             }
           } else if (voiced && !CL && neutral) {
             const other = speaker(now);
