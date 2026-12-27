@@ -979,9 +979,46 @@ const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTe
 const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
   sc.traverse(o => { if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
-let upTrack = null; { const TH = T(); if (TH && !TH.__kTrack) { TH.__kTrack = 1; const TP = TH.Texture ? TH.Texture.prototype : TH.CanvasTexture ? Object.getPrototypeOf(TH.CanvasTexture.prototype) : null; /* el three recortado no exporta Texture */ for (const P of [TP, TH.BufferGeometry && TH.BufferGeometry.prototype]) { if (!P) continue; const base = P.addEventListener; P.addEventListener = function (ty, fn) { if (ty === 'dispose' && upTrack) upTrack.add(this); return base.call(this, ty, fn); }; } } }
+// Un único oyente por escena. Un recurso puede ser compartido entre escenas,
+// así que se retira de cada registro al recibir dispose, incluso si ya no es la actual.
+const registrarSubida = (grupo, obj, escuchar) => {
+  if (grupo.has(obj)) return;
+  grupo.add(obj);
+  if (!grupo.alLiberar) grupo.alLiberar = function retirar() {
+    grupo.delete(this);
+    this.removeEventListener('dispose', retirar);
+  };
+  escuchar.call(obj, 'dispose', grupo.alLiberar);
+};
+const recogerSubidas = (sc, recursos) => {
+  const grupo = sc.userData.kUp;
+  if (!grupo) return;
+  sc.userData.kUp = null;
+  for (const obj of grupo) {
+    // Una textura compartida puede permanecer viva en el tablero.
+    if (grupo.alLiberar) obj.removeEventListener?.('dispose', grupo.alLiberar);
+    recursos.add(obj);
+  }
+  grupo.clear();
+};
+let upTrack = null;
+{
+  const TH = T();
+  if (TH && !TH.__kTrack) {
+    TH.__kTrack = 1;
+    const TP = TH.Texture ? TH.Texture.prototype : TH.CanvasTexture ? Object.getPrototypeOf(TH.CanvasTexture.prototype) : null;
+    for (const P of [TP, TH.BufferGeometry && TH.BufferGeometry.prototype]) {
+      if (!P) continue;
+      const base = P.addEventListener;
+      P.addEventListener = function (ty, fn) {
+        if (ty === 'dispose' && upTrack) registrarSubida(upTrack, this, base);
+        return base.call(this, ty, fn);
+      };
+    }
+  }
+}
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
-  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set(old.userData.kUp || [])); old.userData.kUp = null;
+  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set()); recogerSubidas(old, mine);
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
@@ -1188,7 +1225,18 @@ class Stage {
     } });
   }
   loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
-    this.tw = this.tw.filter(w => { const k = Math.min(1, (now - w.t0) / w.ms); try { w.fn(w.e(k), k); } catch (e) { loopErr(e); w.res(); return false; } if (k >= 1) { w.res(); return false; } return true; });
+    // Las animaciones creadas dentro de un gesto se estrenan en el siguiente
+    // cuadro. Reemplazar la cola con filter perdía tanto el gesto como su promesa.
+    const hasta = this.tw.length;
+    let pendientes = 0;
+    for (let i = 0; i < hasta; i++) {
+      const w = this.tw[i], k = w.ms > 0 ? Math.max(0, Math.min(1, (now - w.t0) / w.ms)) : 1;
+      try { w.fn(w.e(k), k); } catch (e) { loopErr(e); w.res(); continue; }
+      if (k >= 1) w.res();
+      else this.tw[pendientes++] = w;
+    }
+    for (let i = hasta; i < this.tw.length; i++) this.tw[pendientes++] = this.tw[i];
+    this.tw.length = pendientes;
     // Las chispas que nacen en la actualización de otro efecto empiezan
     // en el cuadro siguiente. filter perdía esas altas y dejaba objetos sin retirar.
     const limite = this.fx.length;
@@ -1292,8 +1340,7 @@ class Stage {
     for (const timer of this.retiros.values()) clearTimeout(timer);
     this.retiros.clear();
     for (const sc of escenas) {
-      sc.userData.kUp?.forEach(x => recursos.add(x));
-      sc.userData.kUp = null;
+      recogerSubidas(sc, recursos);
       resOf(sc, recursos);
       sc.traverse(o => {
         if (o.isSkinnedMesh && o.skeleton?.boneTexture) recursos.add(o.skeleton);
