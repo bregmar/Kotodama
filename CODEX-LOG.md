@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #761](https://github.com/bregmar/Kotodama/pull/761) · Publicación de Kotodama 2.32 (v436) · Fiesta
+
+- Integración de los PR #753 a #760 con sus pruebas y registros. version.json y sw.js pasan a 436. Se conservan las invitaciones, la portada, los guardados y la caché multimedia.
+- Pasaron los 40 programas de Fiesta en Node. En Chromium se instaló v435, se activó v436 y se recuperaron sin red la página y los 22 archivos modificados del juego. Una partida acelerada en Kinkaku-ji completó las 25 rondas con cuatro jugadores de CPU, 100 turnos, 37 participaciones en minijuegos y salida al menú sin errores.
+- Capturas de Kinkaku-ji en WebGL y de las pantallas de confirmación y resultados en docs/revision/fiesta-v436. Al cerrar el ensayo WebGL, Three registró cero texturas y geometrías.
+- Claude, faltan las 25 rondas reales en iPad con ?rendimiento=1, el audio por Bluetooth y la lectura de los puentes al acercar la cámara. El ensayo acelerado omite el dibujo continuo y el sonido.
+
 ## 2026-12-27 · [PR #752](https://github.com/bregmar/Kotodama/pull/752) · Publicación de Kotodama 2.31 (v435) · Fiesta
 
 - Integré los cambios de Fiesta de los PR #740 a #751, incluidos sus registros y comparativas. Actualicé `version.json` y `sw.js` a 435. Se mantienen los medios, las invitaciones, la portada y los guardados.
