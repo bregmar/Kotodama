@@ -1,31 +1,36 @@
 # Inventario comercial de Kotodama
 
-3822 rutas candidatas en 46 grupos. 575432084 bytes (548.8 MiB) en Git.
+3822 rutas candidatas en 50 grupos. 575432084 bytes (548.8 MiB) en Git.
 El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni la memoria en juego.
 
 [Criterios, límites y tareas para Apple](README.md)
 
 |Evidencia local|Rutas|
 |---|---:|
-|Licencia citada|15|
+|Licencia citada|17|
 |Proceso descrito|1160|
-|Indicio|328|
-|Por acreditar|2319|
+|Indicio|520|
+|Por acreditar|2125|
 
 |Familia|Rutas|MiB|Estado|Referencia en el repositorio|
 |---|---:|---:|---|---|
-|Fiesta · modelos asociados a Meshy|23|18.188|Indicio|[fiesta-anim.js](../../../fiesta-anim.js)|
+|Arena · Tripo|192|56.203|Indicio|[docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
+|Fiesta · Meshy|4|3.634|Indicio|[docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
+|Fiesta · Tripo y animaciones Meshy|1|1.160|Indicio|[docs/revision/pro-apple/rastreo.md](../../../docs/revision/pro-apple/rastreo.md)|
+|Fiesta · modelos asociados a Meshy|18|13.395|Indicio|[fiesta-anim.js](../../../fiesta-anim.js)|
 |Fiesta · modelos asociados a Meshy|1|0.298|Indicio|[fiesta-nara.js](../../../fiesta-nara.js)|
 |MediaPipe · modelo|1|0.238|Indicio|[vendor/mediapipe/LICENSE](../../../vendor/mediapipe/LICENSE)|
 |MediaPipe · motor|3|13.645|Indicio|[vendor/mediapipe/LICENSE](../../../vendor/mediapipe/LICENSE)|
 |RPG · poderes|300|266.924|Indicio|[rpg-cine.js](../../../rpg-cine.js)|
 |Fiesta · Quaternius CC0 1.0|2|0.402|Licencia citada|[img/fiesta/anim/LICENSE.txt](../../../img/fiesta/anim/LICENSE.txt)|
+|Fuentes · SIL OFL 1.1|1|0.032|Licencia citada|[fonts/baloo2/LICENSE.txt](../../../fonts/baloo2/LICENSE.txt) · [docs/revision/pro-apple/fuentes.tsv](../../../docs/revision/pro-apple/fuentes.tsv)|
+|Fuentes · SIL OFL 1.1|1|0.003|Licencia citada|[fonts/potta-digits/LICENSE.txt](../../../fonts/potta-digits/LICENSE.txt) · [docs/revision/pro-apple/fuentes.tsv](../../../docs/revision/pro-apple/fuentes.tsv)|
 |Postales · CC BY 2.0|3|0.943|Licencia citada|[lugares.js](../../../lugares.js)|
 |Postales · CC BY 4.0|1|0.164|Licencia citada|[lugares.js](../../../lugares.js)|
 |Postales · CC BY-SA 3.0|3|0.830|Licencia citada|[lugares.js](../../../lugares.js)|
 |Postales · CC BY-SA 4.0|6|2.072|Licencia citada|[lugares.js](../../../lugares.js)|
 |Arena · expresiones|1236|33.209|Por acreditar|Pendiente|
-|Arena · modelos|311|83.625|Por acreditar|Pendiente|
+|Arena · modelos|119|27.423|Por acreditar|Pendiente|
 |Arena · retratos|319|14.650|Por acreditar|Pendiente|
 |Datos gráficos · img/arena3d|2|0.137|Por acreditar|Pendiente|
 |Datos gráficos · img/fiesta|1|0.075|Por acreditar|Pendiente|
@@ -43,7 +48,6 @@ El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni l
 |Fiesta · recortes|21|0.678|Por acreditar|Pendiente|
 |Fiesta · retratos|21|13.443|Por acreditar|Pendiente|
 |Fiesta · tableros|10|0.935|Por acreditar|Pendiente|
-|Fuentes locales|2|0.034|Por acreditar|Pendiente|
 |Iconos instalables|3|0.283|Por acreditar|Pendiente|
 |Idiomas · mascotas|9|1.004|Por acreditar|Pendiente|
 |Inicio|8|0.735|Por acreditar|Pendiente|
@@ -61,6 +65,12 @@ El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni l
 |Voces · MiniMax EN|558|5.684|Proceso descrito|[tools/voces2/LEEME.md](../../../tools/voces2/LEEME.md) · [tools/voces2/generar.py](../../../tools/voces2/generar.py)|
 |Voces · MiniMax ES|558|5.766|Proceso descrito|[tools/voces2/LEEME.md](../../../tools/voces2/LEEME.md) · [tools/voces2/generar.py](../../../tools/voces2/generar.py)|
 
+## Trazabilidad
+
+1967 archivos actuales coinciden por ruta y objeto con 30 revisiones históricas.
+Esto identifica un lote de trabajo, sin acreditar su licencia comercial.
+[Cómo comprobarlos](rastreo.md) · [Detalle por archivo](lotes.tsv)
+
 Huella SHA-256 del inventario por ruta, objeto Git, tamaño y clasificación.
 
-`bea5a86db82319cba0988893c2917faf1e5532c2b08d5564becf12a6c2004866`
+`00b5a8490553fd154a98068a55fef74e538a4e8ee830b22637f8bb20cbd5a754`
