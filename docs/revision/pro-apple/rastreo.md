@@ -11,13 +11,13 @@ Se comparó el [árbol de 2.18](https://github.com/bregmar/Kotodama/tree/6389b41
 
 ## Qué pedir primero
 
-1. Tripo. Buscar los proyectos de los 192 modelos de Arena y el modelo de Inoshishi. Guardar la exportación, la fecha, los derechos sobre las imágenes de partida, el plan de la cuenta durante cada creación y los términos vigentes ese día. El identificador del conversor glTF por sí solo no demuestra qué servicio creó un modelo.
+1. Tripo. Cotejar los [311 modelos de Arena y 15 de Fiesta](modelos.md) con sus respectivas exportaciones. Guardar la exportación, la fecha, los derechos sobre las imágenes de partida, el plan de la cuenta durante cada creación y los términos vigentes ese día. El identificador del conversor glTF por sí solo no demuestra qué servicio creó un modelo.
 2. Arte de Arena. Los 1.220 rostros de los dos primeros lotes y los 16 de villanos necesitan las fuentes de los retratos, un registro de cómo se transformaron y el permiso sobre la imagen base. No asignarles la licencia de los modelos.
 3. Meshy y animación. Para Inoshishi separar modelo y animación. Para las cuatro figuras ambientales revisar ambos derechos. Las referencias generales en el código de Fiesta no determinan por sí solas quién creó cada figura.
 4. Demostraciones. Relacionar cada grabación con la versión del juego y comprobar el permiso de las imágenes y el audio que contiene. Verificar por separado las animaciones CC0.
 5. Audio. Verificar en privado los derechos de cada voz, el plan de generación y los términos sobre el uso en videojuegos. La incorporación de una pista al repositorio no acredita proveedor ni contrato.
 
-[Descargar la plantilla vacía de 2.18](plantilla.csv) y completar una copia privada. Para regenerar una hoja de trabajo local desde la raíz, redirigiendo la salida a una carpeta privada fuera del proyecto. El archivo contiene un grupo por familia, estado y revisión, con las decisiones inicialmente pendientes. No añadir contratos, nombres de cuenta ni facturas a este repositorio público.
+[Descargar la plantilla vacía actual](plantilla.csv) y completar una copia privada. Para regenerar una hoja de trabajo local desde la raíz, redirigiendo la salida a una carpeta privada fuera del proyecto. El archivo contiene un grupo por familia, estado y revisión, con las decisiones inicialmente pendientes. No añadir contratos, nombres de cuenta ni facturas a este repositorio público.
 
 ```sh
 python3 tools/inventario-apple.py --expediente > "$HOME/kotodama-derechos.csv"
