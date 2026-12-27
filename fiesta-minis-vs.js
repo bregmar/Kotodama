@@ -661,14 +661,22 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
     const settle = st.tween(420, k => { P[w].piv.rotation.z = tilt * (1 - k) ** 2; P[w].mon.userData.lean = -P[w].piv.rotation.z / 3; });
     if (fallen) {
       C.sfx.fall(); const side = Math.sign(loser.a);
-      await st.tween(600, k => {
-        loser.piv.position.x = LX[l] + side * k;
-        loser.piv.position.y = .8 - k * 1.4;
-        loser.piv.rotation.z = -side * (.9 + k * 1.2);
+      // Descender con el cuerpo antes de seguir la espuma hacia fuera.
+      const foco = loser.piv.position.clone().setY(1.28);
+      const hasta = foco.clone().setY(.52); hasta.x += side;
+      await F.instante(st, 1500, {
+        foco, hasta, giro:-side*.21, elevacion:.19, tags, alto:1.42,
+        distancia:.55, pico:.4, salida:.51
+      }, async cine => {
+        await st.tween(600, k => {
+          loser.piv.position.x = LX[l] + side * k;
+          loser.piv.position.y = .8 - k * 1.4 + (cine ? .21*Math.sin(k*Math.PI) : 0);
+          loser.piv.rotation.z = -side * (.9 + k * 1.2);
+        });
+        st.burst(loser.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 });
+        C.tone(180, 0, .4, 'triangle', .12, 60);
+        await C.banner(`¡${C.esc(S0.pl[l].name)} cayó al estanque!`, 900, 'bad');
       });
-      st.burst(loser.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 });
-      C.tone(180, 0, .4, 'triangle', .12, 60);
-      await C.banner(`¡${C.esc(S0.pl[l].name)} cayó al estanque!`, 900, 'bad');
     } else {
       await C.banner(`¡Los dos aguantaron!<small>${C.esc(S0.pl[w].name)} se tambaleó menos</small>`, 1500);
     }
@@ -972,7 +980,19 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
       }
       return true;
     });
-    ck.rm(); off(); phase = 'end'; if (loser >= 0) P[1 - loser].pts = 1; P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0)); await sleep(600); await winFx(st, P, loser < 0 ? -1 : 1 - loser, tags, 'koma'); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
+    ck.rm(); off(); phase = 'end';
+    if (loser >= 0) P[1 - loser].pts = 1;
+    P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0));
+    const ultimo = P[loser], fuera = ultimo?.fell;
+    const centro = ultimo ? ultimo.g.position.clone() : new TH.Vector3();
+    const borde = centro.clone();
+    if (fuera) borde.addScaledVector(new TH.Vector3(ultimo.x, 0, ultimo.z).normalize(), 1.8);
+    await F.instante(st, 600, {
+      cuando:!!ultimo, foco:centro.setY(.93), hasta:borde.setY(fuera ? .6 : .9),
+      elevacion:fuera ? .45 : .71, giro:centro.x < 0 ? .12 : -.12,
+      distancia:.75, ancho:1.48, alto:1.2, tags
+    }, () => sleep(600));
+    await winFx(st, P, loser < 0 ? -1 : 1 - loser, tags, 'koma'); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================
 DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',

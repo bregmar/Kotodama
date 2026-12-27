@@ -272,3 +272,21 @@
 .fzr .fzr-disc::before{box-shadow:0 0 0 1.5px var(--a3),inset 0 0 0 2px #210c3340,inset 0 -9px 15px #210c3370}
 .fzr .r1 .fzr-disc{outline:1.5px solid #ffe89e;outline-offset:3px}
 .fzr .fzr-voz{margin-top:.73em}
+
+/* El premio de la ronda y lo que se lleva al tablero se leen juntos. */
+.fzr .fzr-cuenta{display:grid;justify-items:center;gap:4px}
+.fzr .fzr-saldo{
+  display:flex;align-items:baseline;gap:.45em;padding:.16em .65em;border-radius:100px;
+  background:#100e2bcc;box-shadow:inset 0 0 0 1px #b1c9ff55;
+  font:750 clamp(13px,min(2vw,2.4vh),18px)/1.15 system-ui,sans-serif;color:#d7e4ff
+}
+.fzr .fzr-saldo span{font-variant-numeric:tabular-nums;color:white;font-weight:900}
+.fzr .r1 .fzr-saldo{box-shadow:inset 0 0 0 1px #ffcf65aa;color:#ffe696}
+.fzr .fzr-pt small{letter-spacing:0;font-size:clamp(11px,.47em,16px)}
+@media(max-height:520px), (max-width:600px){
+  .fzr .fzr-cuenta{gap:2px}
+  .fzr .fzr-pt{font-size:clamp(17px,4.7vh,21px);margin-top:.22em;gap:.12em}
+  .fzr .fzr-pt small{padding-inline:.25em;margin:0}
+  .fzr .fzr-saldo{padding:.1em .45em}
+  .fzr .fzr-ok{margin-top:10px}
+}

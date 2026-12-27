@@ -268,6 +268,7 @@ function paisaje(S, musica = {}) {
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
+  let anterior, aviso = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
@@ -355,7 +356,7 @@ function paisaje(S, musica = {}) {
   const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM;
   function silencio() {
     if (m) m.cerrar();
-    m = null; nivel = 0; aire = agua = detalle = 0;
+    m = null; nivel = 0; aire = agua = detalle = 0; anterior = null;
   }
   function actualizar(t) {
     if (t < proximo) return;
@@ -379,8 +380,16 @@ function paisaje(S, musica = {}) {
       m = mezcla(a);
       detalle = t + 1.4;
     }
-    const voz = K.VOZ?.hablando?.() || document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo');
-    const objetivo = voz ? .19 : 1;
+    const plano = K.MUS?.planoFiesta?.();
+    const voz = plano ? plano === 'frase' || plano === 'dialogo' :
+      K.VOZ?.hablando?.() || document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo');
+    const leer = plano === 'reglas' || plano === 'elegir' || plano === 'podio';
+    const objetivo = voz ? .19 : leer ? .43 : plano === 'mapa' ? .67 : 1;
+    // A la llegada, adelantar la campana que ya existe. No acumular ecos
+    // al rotar el mapa, salir de un menú o volver de una frase.
+    const llegada = plano === 'templo' && (anterior === 'paseo' || anterior === 'final')
+      && perfil.bronce && t >= aviso;
+    anterior = plano;
     if (objetivo !== nivel) {
       m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
       nivel = objetivo;
@@ -420,11 +429,12 @@ function paisaje(S, musica = {}) {
         }
       }
     }
-    if (t < detalle || voz) return;
+    if ((!llegada && t < detalle) || voz || leer || plano === 'mapa') return;
     let lado = (azar() - .5) * 1.4;
     detalle = t + 6 + 7 * azar();
     const p = perfil;
-    if (p.bronce && (!(p.grillos || p.canto) || compas++ % 3 === 0)) {
+    if (p.bronce && (llegada || !(p.grillos || p.canto) || compas++ % 3 === 0)) {
+      aviso = t + 15;
       // La campana permanece en el santuario al girar la cámara.
       const templo = S.pts?.[S.shrineAt];
       if (templo) lado = paneo(st, templo.x - st.camAt.x, templo.z - st.camAt.z);

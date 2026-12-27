@@ -90,6 +90,19 @@
       }
     };
   };
+  // Solo las personas confirman. Las plazas de la CPU nunca llenan la barra.
+  const estadoSalida = modal => {
+    const botones = [...modal.querySelectorAll('[data-rd]')];
+    const faltan = botones.filter(b => b.getAttribute('aria-pressed') !== 'true');
+    const total = botones.length, listos = total - faltan.length;
+    const go = modal.querySelector('#go');
+    const nombre = faltan[0]?.dataset.jugador;
+    go.textContent = !faltan.length ? '¡Empezar!' : total === 1 ? 'Pulsa ¿Listo?' :
+      faltan.length === 1 && nombre ? 'Falta ' + nombre : 'Listos ' + listos + ' de ' + total;
+    go.style.setProperty('--listos', (total ? 100 * listos / total : 100) + '%');
+    go.setAttribute('aria-label', faltan.length ? go.textContent + '. Pendientes: ' +
+      faltan.map(b => b.dataset.jugador).join(', ') : go.textContent);
+  };
   const P = G.FZ_PREVIA = (M, pl, tag, x) => {
     const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = M.clip || (G.FZ_CLIP ? G.FZ_CLIP(M) : ''), test = /PRUEBA/i.test(tag);
     const tp = x.tp, EQ = G.FZ_EQ, tOf = (k) => tp ? (tp.teams[0].includes(k) ? 0 : 1) : -1, ordK = tp ? tp.teams[0].concat(tp.teams[1]) : pl.map((p, k) => k);
@@ -103,7 +116,7 @@
           <i class="fz-mp-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.6 4.5L19 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
         </div>
         ${bands ? `<span class="fz-bando-name">${esc(p.name)}</span>` : ''}
-        ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
+        ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" data-jugador="${esc(p.name)}" aria-label="Listo, ${esc(p.name)}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
         ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
     const band = ({side, role, html}) => `
@@ -128,7 +141,7 @@
       guia?.refrescar();
     };
     o.innerHTML = `<div class="modal fz-mi fz-mp${bands ? ' fz-mp-bandos' : ''}">
-      <small class="fz-mp-tag">${test ? 'Prueba · ' : ''}${kind(tag)}</small>
+      <small class="fz-mp-tag">${test ? 'Prueba · ' : ''}${kind(tag)}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
       <h2 class="fz-mp-h">${badge} <span>${esc(M.n)}</span></h2>
       <div class="fz-mp-body">
         <div class="fz-mp-demo">
@@ -155,13 +168,14 @@
       </div>
       <div class="fz-mp-foot">
         ${bands ? '' : `<div class="fz-ctl fz-mp-pl">${ordK.map(player).join('')}</div>`}
-        <div class="fz-mp-btns"><button class="btn ghost" id="pr" data-tacto="opt">Practicar</button><button class="btn" id="go" data-tacto="ok" aria-live="polite" ${ready.every(v => v) ? '' : 'disabled'}>${ready.every(Boolean) ? "¡Empezar!" : `Listos ${ready.filter(Boolean).length} / ${ready.length}`}</button></div>
+        <div class="fz-mp-btns"><button class="btn ghost" id="pr" data-tacto="opt">Practicar</button><button class="btn" id="go" data-tacto="ok" aria-live="polite" ${ready.every(v => v) ? '' : 'disabled'}>¡Empezar!</button></div>
       </div>
       ${allCpu ? '<button class="btn ghost fz-skipcpu fz-mp-sk" id="sk">Saltar <small>(solo juega la compu)</small></button>' : ''}
     </div>`;
     // fiesta.js resuelve su promesa con onclick. En la salida se conserva un
     // único destino hasta terminar el fundido, incluso con varios mandos.
     const modal = o.querySelector('.fz-mp');
+    estadoSalida(modal);
     modal.addEventListener('click', e => {
       const b = e.target.closest('#pr,#go,#sk');
       if (!b || b.disabled || !b.onclick || modal.classList.contains('fz-mp-out')) return;
@@ -284,10 +298,6 @@
   P.ready = (b, on) => {
     b.setAttribute('aria-pressed', String(on));
     const modal = b.closest('.fz-mp');
-    if (modal) {
-      const total = modal.querySelectorAll('.fz-mp-p').length;
-      const count = total - modal.querySelectorAll('[data-rd][aria-pressed="false"]').length;
-      modal.querySelector('#go').textContent = count === total ? '¡Empezar!' : `Listos ${count} / ${total}`;
-    }
+    if (modal) estadoSalida(modal);
     b.textContent = on ? '¡Listo!' : '¿Listo?'; const c = b.closest('.fz-mp-p'); if (c) { c.classList.toggle('rd', on); if (on) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } } };
 })();

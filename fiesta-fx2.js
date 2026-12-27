@@ -237,7 +237,11 @@ FX2.mount = (R = 30, H = 10, pal = [0xc4542a, 0xd9752e, 0xe0a030, 0x6a7a3a]) => 
   g.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); const m = new TH.Mesh(g, new TH.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })); m.position.y = H / 2; const gr = new TH.Group(); gr.add(m); return gr; };
 
 // ---------- agua: el sombreador de FX.water con niebla y orilla calculada desde el terreno ----------
-FX2.waterMat = (st, o) => { const FX = G.FZ_FX, m = FX.water(o), f = st.s.fog; m.uniforms.uFogC = { value: f ? f.color : new (T().Color)(0xffffff) }; m.uniforms.uFogN = { value: f ? f.near : 1e4 }; m.uniforms.uFogF = { value: f ? f.far : 2e4 };
+FX2.waterMat = (st, o) => { const FX = G.FZ_FX, m = FX.water(o), f = st.s.fog; m.uniforms.uFogC = { value: f ? f.color : new (T().Color)(0xffffff) };
+  // Leer el mismo plano que usa la orilla, también al consultar el mapa.
+  // Guardar los dos números al crear el material congelaba sólo el agua.
+  m.uniforms.uFogN = { get value() { return f ? f.near : 1e4; } };
+  m.uniforms.uFogF = { get value() { return f ? f.far : 2e4; } };
   m.fragmentShader = m.fragmentShader.replace('uniform vec3 uDeep', 'uniform vec3 uFogC; uniform float uFogN, uFogF; uniform vec3 uDeep').replace('gl_FragColor', 'col = mix(col, uFogC, smoothstep(uFogN, uFogF, length(vP - cameraPosition)) * .9);\n        gl_FragColor'); return m; };
 // malla de agua: rejilla fina sobre el tablero y gruesa afuera; edge = 1 en la orilla, 0 en lo hondo
 FX2.waterGrid = (x0, x1, z0, z1, step, depthAt, far = 0) => { const TH = T(), xs = [], zs = []; const lin = (a, b, n, out) => { for (let k = 0; k <= n; k++) out.push(a + (b - a) * k / n); };

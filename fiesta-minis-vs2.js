@@ -307,7 +307,12 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
         if (s !== shown && s <= 3) { shown = s; clk.textContent = s; if (s > 0) C.tone(660, 0, .06, 'sine', .04); } if (e > 3.2) clk.style.opacity = 0; P.forEach(p => { if (p.tap == null) p.mon.userData.lean = Math.sin(e * 1.4) * .04; }); return P.every(p => p.tap != null) || e > goal + 4; });
       open = false; P.forEach(p => { p.mon.userData.lean = 0; });
       // revelación con redoble
-      clk.style.opacity = 1; Z().drum(1200); await st.tween(1200, k => { clk.textContent = (goal * k).toFixed(2); });
+      clk.style.opacity = 1; Z().drum(1200);
+      // Ambos jugadores siguen visibles hasta que aparece el error de cada uno.
+      await F.instante(st, 1200, {
+        cuando:r === 2, foco:new TH.Vector3(0,1.1,0), elevacion:.16,
+        distancia:.82, ancho:2.56, alto:1.55, tags
+      }, () => st.tween(1200, k => { clk.textContent = (goal*k).toFixed(2); }));
       // Centésimas, igual que el marcador. Una omisión cuesta más que el mayor error posible.
       const d = P.map(p => p.tap == null ? (goal + 1) * 100 : Math.abs(Math.round(p.tap * 100) - goal * 100));
       const w = compare(d[1], d[0]);
@@ -398,7 +403,19 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
           }
           if (e >= limit) { Rn.surv[r] = limit; return true; }
           return false; });
-        ck.rm(); if (caught) { C.sfx.hit(); H.act(O.mon, 'cheer', 1.2); H.act(Rn.mon, 'fall', 1.2); st.burst(Rn.mon.position.clone().setY(1), ['#ff4d6d', '#fff'], 20, { spd: 4 }); await C.banner(`¡Atrapado a los ${Rn.surv[r].toFixed(2)} s!`, 1300, 'bad'); }
+        ck.rm();
+        if (caught) {
+          const foco = O.mon.position.clone().lerp(Rn.mon.position,.5).setY(.94);
+          const lado = Math.sign(O.x-Rn.x);
+          await F.instante(st, 1300, {
+            foco, elevacion:.81, giro:lado*.27, alto:1.68, ancho:1.78,
+            distancia:.59, tags
+          }, async () => {
+            C.sfx.hit(); H.act(O.mon, 'cheer', 1.2); H.act(Rn.mon, 'fall', 1.2);
+            st.burst(Rn.mon.position.clone().setY(1), ['#ff4d6d', '#fff'], 20, { spd: 4 });
+            await C.banner(`¡Atrapado a los ${Rn.surv[r].toFixed(2)} s!`, 1300, 'bad');
+          });
+        }
         else { C.sfx.fan(); H.act(Rn.mon, 'cheer', 1.4); await C.banner(`¡${C.esc(S0.pl[ri2].name)} aguantó los ${limit} segundos!`, 1400); } tags.set(ri2, RUN_SVG + `${Rn.surv[r].toFixed(2)} s`); tags.place(); await sleep(600); }
       P.forEach((p, i) => { p.mask.visible = false; p.pts = p.surv[1 - i]; p.mon.userData.lean = 0; tags.set(i, RUN_SVG + medal(p.pts.toFixed(2) + ' s')); });
       tags.place();

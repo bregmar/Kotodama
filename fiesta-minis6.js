@@ -503,8 +503,33 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
       for (let k = 0; k < NT; k++) { if (tAge[k] > 9) continue; tAge[k] += dt; cT.copy(cA).lerp(cB, Math.min(1, tAge[k] / 8)); trk.setColorAt(k, cT); } trk.instanceColor.needsUpdate = true;
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('¡A armar los muñecos!', 1100);
-    for (const p of P) { const sm = snowman(col(P.indexOf(p))); p.g.add(sm); p.ring.visible = false; const s0 = p.r; sm.scale.setScalar(.01);
-      await st.tween(420, k => { const e = k < .7 ? k / .7 * 1.12 : 1.12 - (k - .7) / .3 * .12; sm.scale.set(s0 * e, s0 * (k < .5 ? e * 1.15 : e), s0 * e); }); st.burst(p.g.position.clone().add(V3(0, s0 * 1.6, 0)), ['#ffffff', '#dff0ff', X().COLS[P.indexOf(p)]], 12, { spd: 2.2, size: .26 }); C.sfx.hop(); }
-    const order = F.rankBy(n, i => P[i].r); await sleep(600); await win(st, P, order, p => p.g); tg.rm(); return order; } };
+    // Todos los muñecos entran en la misma toma, incluso si hay empate.
+    // Medir antes de montar cabezas y ramas, sin adelantar el resultado.
+    const limites = new TH.Box3();
+    for (const p of P) {
+      const {x,y,z} = p.g.position, r = p.r;
+      limites.expandByPoint(V3(x-r*1.92, y-r, z-r));
+      limites.expandByPoint(V3(x+r*1.92, y+r*2.15, z+r));
+    }
+    const foco = limites.getCenter(V3()), talla = limites.getSize(V3());
+    await F.instante(st, P.length*420+600, {
+      foco, giro:.115, elevacion:.61, distancia:.66, pico:.45, tags:tg,
+      ancho:talla.x*.56 + talla.z*.12, alto:talla.y*.56 + talla.z*.42
+    }, async cine => {
+      for (const [i,p] of P.entries()) {
+        const sm = snowman(col(i)), s0 = p.r;
+        p.g.add(sm); p.ring.visible = false; sm.scale.setScalar(.01);
+        await st.tween(420, k => {
+          const e = k < .7 ? k/.7*1.12 : 1.12-(k-.7)/.3*.12;
+          sm.scale.setScalar(s0*e);
+          if (cine) sm.rotation.y = (i%2 ? -.24 : .24)*(1-k);
+        });
+        st.burst(p.g.position.clone().add(V3(0,s0*1.6,0)), ['#ffffff','#dff0ff',C.COLS[i]], 12, {spd:2.2,size:.26});
+        C.sfx.hop();
+      }
+      await sleep(600);
+    });
+    const order = F.rankBy(n, i => P[i].r);
+    await win(st, P, order, p => p.g); tg.rm(); return order; } };
 G.FZM6 = Object.assign(G.FZM6 || {}, { paisHanabi }); // fiesta-minis-hanabi.js usa el paisaje
 })();
