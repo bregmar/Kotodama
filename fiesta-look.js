@@ -254,7 +254,8 @@ const contactos = st => {
       transparent: true, depthWrite: false, toneMapped: false,
       uniforms: {
         uJugador: { value: G._fzCOLS.map(color => new TH.Color(color)) },
-        uReflejo: { value: reflejo }
+        uReflejo: { value: reflejo },
+        uNoche: night
       },
       vertexShader: `varying vec2 vP;
         varying vec3 vMarca, vLaca;
@@ -270,10 +271,12 @@ const contactos = st => {
       fragmentShader: `varying vec2 vP;
         varying vec3 vMarca, vLaca;
         uniform vec2 uReflejo;
+        uniform float uNoche;
         void main(){
-          vec3 tinta = vec3(.019,.009,.042);
+          vec3 tinta = mix(vec3(.021,.012,.046),vec3(.006,.009,.037),uNoche);
           float d = max(0., 1. - dot(vP,vP));
-          float alfa = d*d*d;
+          // La planta conserva un núcleo oscuro dentro de la penumbra.
+          float alfa = d*d*mix(.72+.28*d,.42+.58*d*d*d,vMarca.g);
           if(vMarca.b > .5){
             vec3 esmalte = vLaca;
             float turno = vMarca.g;
@@ -336,7 +339,7 @@ const contactos = st => {
     const alto = (u.h || 1.3) * Math.abs(escala.y);
     const ancho = (u.w || (u.h || 1.3) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
     if (alto < .1 || ancho < .1 || centro.y < -3) return;
-    const y = (suelo ?? centro.y) + (alza ? alza + .004 : .021);
+    const y = (suelo ?? centro.y) + (alza ? alza + .012 : .021);
     const salto = Math.max(0, centro.y - y) / alto;
     if (salto > 1.45 || centro.y < y - .12) return;
     const difusa = u.flyer || u.ride;
@@ -346,7 +349,15 @@ const contactos = st => {
     const fin = Math.max(0, Math.min(1, (1.45 - salto) / .38));
     const pies = difusa ? null : piesDe(o);
     const densidad = difusa ? .28 : pies.length ? .43 : .52;
-    marcar(centro.x, y, centro.z, radio, radio * .87, densidad * fin * fin * (3 - 2 * fin) / (1 + 3 * salto));
+    // El vector del decorado es (sol.x/sol.y, sol.z/sol.y). Proyectar el
+    // centro de masa en sentido opuesto, sin rebasar el apoyo al atardecer.
+    const sol = escena.userData.solTerreno;
+    const sx = sol?.x || 0, sz = sol?.y || 0, pendiente = Math.hypot(sx,sz);
+    const largo = Math.min(radio * .36, alto * (.17 + .14 * salto) * pendiente);
+    const offset = pendiente ? largo / pendiente : 0;
+    marcar(centro.x - sx * offset, y, centro.z - sz * offset,
+      radio * .87, radio + largo * .64, densidad * fin * fin * (3 - 2 * fin) / (1 + 3 * salto),
+      0, 0, pendiente ? Math.atan2(sx,sz) : Math.PI / 2);
     if (!pies || salto > .26) return;
     // Proyectar talón y puntera en el plano real. Al despegar el talón
     // el apoyo viaja hacia la punta en vez de seguir al tobillo suspendido.
@@ -375,7 +386,7 @@ const contactos = st => {
       const u = Math.max(0, Math.min(1, distancia / .165));
       const suelta = u * u * (3 - 2 * u);
       const difusion = 1 + .46 * suelta;
-      marcar(x, y, z, rx * difusion, rz * difusion, .71 * (1 - suelta), 0, 0, rumbo);
+      marcar(x, y, z, rx * difusion, rz * difusion, .71 * (1 - suelta), 0, 1, rumbo);
     }
   };
   // Una pasada al terminar la carga inicial reconoce también modelos
@@ -416,7 +427,7 @@ const contactos = st => {
     }
     const foco = turno[i], radio = Math.min(.66 + foco * .16, Math.sqrt(distancia) * .55);
     const opacidad = Math.min(1, 1.38 - (v.y - suelo) * .84, radio * 4, (1 - d2) * 2);
-    marcar(v.x, suelo + alza + .006, v.z, radio, radio, opacidad * (.84 + .16 * foco), i + 1, foco);
+    marcar(v.x, suelo + alza + (alza ? .014 : .006), v.z, radio, radio, opacidad * (.84 + .16 * foco), i + 1, foco);
   };
   const frame = (activo, dt, t) => {
     if (lote) lote.visible = false;
@@ -640,6 +651,7 @@ uniform sampler2D uTejido;
 uniform float uDensidad, uPiel;
 `;
 const detalle = `#include <map_fragment>
+ float fzRelieve = 0.;
  {
    vec3 P = vPO * uDensidad;
    // Los mipmaps de la muestra filtran la trama fina al alejar la cámara.
@@ -672,7 +684,10 @@ const detalle = `#include <map_fragment>
      float tela = (1. - smoothstep(uPiel - .08, uPiel + .09, vPO.y)) * (1. - piel);
      relieve = mix(.065 * hilo.r, tejido * (uPK == 5. ? .50 : .37), tela);
    }
-   diffuseColor.rgb *= 1. + relieve;
+   // Evitar el centelleo de la trama cuando la figura se aleja.
+   float cerca = 1. - smoothstep(.009, .032, max(fwidth(vPO.y), fwidth(vPO.x)));
+   fzRelieve = relieve * cerca;
+   diffuseColor.rgb *= 1. + fzRelieve;
  }`;
 // Oclusión de la propia figura en reposo. Nueve pares de proyecciones
 // dan profundidad a los pliegues, orejas y barbilla sin proyectores extra.
@@ -986,7 +1001,16 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
 ` : ''}
           ${kind ? `// La fibra recoge luz en un arco ancho. La seda y la
           // escama tienen un destello más estrecho al girar el personaje.
-          float sesgo = dot(normal, vec3(-.79, .57, .21));
+          // Relleno frontal para las mejillas y media luz fría en el
+          // hombro opuesto. La fibra desvía el reflejo, sin más muestras.
+          float cara = smoothstep(.28,.62,vPO.y) * (1. - smoothstep(.82,1.,vPO.y));
+          float ventana = smoothstep(-.46,.92,dot(normal, vec3(-.38,.19,.90)));
+          vec3 rebote = mix(vec3(1.,.80,.65),vec3(.76,.80,1.),uNight);
+          vec3 perfil = mix(vec3(.57,.84,1.),vec3(.61,.65,1.),uNight);
+          float canto = smoothstep(.26,.9,normal.x)*smoothstep(.06,.68,edge);
+          outgoingLight += uRim * shadow * (base * rebote * ventana * (.11+.29*cara)
+            + perfil * sqrt(base) * (.17*canto + .05*cara));
+          float sesgo = dot(normal, vec3(-.79, .57, .21)) + fzRelieve * .82;
           float reflejo = smoothstep(${['', '.45', '.31', '.14', '.72', '.64'][kind]}, .99, sesgo);
           float frente = edge * (1. - edge);
           vec3 tela = mix(vec3(.84,.85,1.02), vec3(.71,.83,1.04), uNight);
@@ -1001,7 +1025,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra2-' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra3-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {
