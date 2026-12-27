@@ -364,7 +364,8 @@ A.apoyo = (g, pivote, actos, h, id) => {
     // Durante la celebración separar el descenso real de las plantas de la
     // parábola del salto. Así ni la túnica ni las patitas cortan la baldosa.
     const apoyoVictoria = Math.max(-h * .24, Math.min(h * .22, -suelo));
-    const meta = peso * correccion + carrera * Math.max(0, correccion) + victoria * apoyoVictoria + salto;
+    const piso = (g.userData.alzaCasilla || 0) * Math.min(1, peso + carrera + victoria);
+    const meta = piso + peso * correccion + carrera * Math.max(0, correccion) + victoria * apoyoVictoria + salto;
     altura += (meta - altura) * (1 - Math.exp(-dt * 52));
     // En el apoyo prima el contacto. La salida puede conservar inercia.
     pivote.position.y = altura = Math.max(meta - h * .002, altura);
