@@ -207,20 +207,63 @@ def plan(rows):
         writer.writerow([family, status, link, n, "", "", "", "", "", "", "", "Pendiente"])
 
 
+def sizes_from(path):
+    """Tamaños opcionales para clones parciales. Git local sigue definiendo rutas y objetos."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("truncated") is not False or not isinstance(data.get("tree"), list):
+        raise ValueError("El árbol de GitHub está incompleto.")
+    sizes = {}
+    for item in data["tree"]:
+        if not isinstance(item, dict):
+            raise ValueError("Entrada de árbol inválida.")
+        if item.get("type") != "blob":
+            continue
+        name, oid, size = item.get("path"), item.get("sha"), item.get("size")
+        if (not isinstance(name, str) or not isinstance(oid, str) or not re.fullmatch("[a-f0-9]{40}", oid)
+                or type(size) is not int or size < 0 or name in sizes):
+            raise ValueError("Entrada de tamaño inválida o duplicada.")
+        sizes[name] = (oid, size)
+    return sizes
+
+
+def read_tree(with_sizes, sizes):
+    entries = {}
+    for record in git("ls-tree", "-rlz" if with_sizes else "-rz", "HEAD").split(b"\0"):
+        if not record:
+            continue
+        meta, path = record.decode().split("\t", 1)
+        _, kind, obj, *length = meta.split()
+        if kind != "blob":
+            continue
+        size = int(length[0]) if length and length[0].isdecimal() else None
+        if size is None and path in sizes and sizes[path][0] == obj:
+            size = sizes[path][1]
+        entries[path] = (obj, size)
+    return entries
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true", help="Lista todas las rutas y objetos Git.")
     mode.add_argument("--expediente", action="store_true", help="Plantilla CSV de revisión privada por lote.")
     mode.add_argument("--check", action="store_true", help="Falla si el inventario guardado difiere de HEAD.")
+    mode.add_argument("--arena", action="store_true", help="Mapa de dependencias y lotes de Arena.")
+    mode.add_argument("--arena-privado", type=Path, help="Crea un CSV de permisos de Arena fuera de Git.")
+    mode.add_argument("--arena-revisar", type=Path, help="Comprueba cobertura y vigencia del CSV local.")
+    parser.add_argument("--metadatos", type=Path, help="Árbol recursivo GitHub en JSON para clones parciales.")
     args = parser.parse_args()
-    tree = {}
-    for record in git("ls-tree", "-rlz", "HEAD").split(b"\0"):
-        if record:
-            meta, path = record.decode().split("\t", 1)
-            _, kind, obj, length = meta.split()
-            if kind == "blob":
-                tree[path] = (obj, int(length))
+    arena = args.arena or args.arena_privado or args.arena_revisar
+    try:
+        tree = read_tree(not (arena or args.expediente), sizes_from(args.metadatos) if args.metadatos else {})
+        if arena:
+            from derechos_arena import run
+            run(tree, json.loads(document("img/arena3d/lista.json")), register("lotes"), args)
+            sys.exit(0)
+    except (ValueError, OSError, csv.Error) as error:
+        parser.error(str(error))
+    if not args.expediente and any(tree[p][1] is None for p in candidates()):
+        parser.error("Faltan tamaños. Usa un clon completo o --metadatos con el árbol de GitHub de esta versión.")
     rows = list(inventory())
     if args.check:
         if not REPORT.exists() or REPORT.read_text(encoding="utf-8") != report(rows):
