@@ -238,8 +238,23 @@
       const h = encuadre(ctx, im, ctx.H * .8), art = im ? pixelize(im, h) : null; const b = { y: -h - 20, a: 1, sq: 0, glow: 0 };
       const rm = fondo(ctx, (g, dt, T) => { if (!art) return; const sw = art.width * (1 + b.sq * .035), sh = art.height * (1 - b.sq * .03); const x = ajustarX(ctx, cx, sw), y = Math.round(b.y + art.height - sh); g.imageSmoothingEnabled = false;
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.18 + b.glow * .35) * b.a; g.drawImage(art, x - 3, y - 2, sw + 6, sh + 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = b.a; g.drawImage(art, x, y, Math.round(sw), Math.round(sh));
-        // polvo del suelo tapa la parte baja
-        const fg = g.createLinearGradient(0, gy - 30, 0, gy + 20); fg.addColorStop(0, 'rgba(216,192,160,0)'); fg.addColorStop(1, `rgba(216,192,160,${.85 * b.a})`); g.fillStyle = fg; g.fillRect(x - 20, gy - 30, sw + 40, 60); });
+        // El polvo solo nace al apoyar los pies. Siluetas escalonadas tras
+        // los enemigos, sin la lámina rectangular que cubría el suelo.
+        if (b.glow <= 0) return;
+        for (let lado = -1; lado <= 1; lado += 2) {
+          for (let k = 0; k < 7; k++) {
+            const fuerza = b.glow * b.a * (1 - k / 8);
+            const centro = Math.round(x + sw * (.5 + lado * (.13 + .066 * k + .065 * b.sq)));
+            const r = Math.round((6 + 7 * E.hash(k, 4) + b.sq * 5) * b.glow);
+            g.globalAlpha = .84 * fuerza;
+            for (let l = -r; l <= r; l++) {
+              const ancho = Math.round(Math.sqrt(r * r - l * l) * 1.55);
+              g.fillStyle = l < -r * .6 ? '#ffe79e' : l < r * .2 ? '#e4a068' : '#a16859';
+              g.fillRect(centro - ancho, gy + 3 - (k % 3) * 3 + l, 2 * ancho + 1, 1);
+            }
+          }
+        }
+      });
       ctx.sfx.tone(90, 1, 'triangle', .05, .5); const landY = gy - h * .8;
       await ctx.tween(.45, k => { b.y = -h - 20 + (landY + h + 20) * easeIn(k); ctx.shake(.3 + k); });
       ctx.hold(.25); ctx.flash('#fff6d0'); ctx.shake(3.6); ctx.sfx.noise(1.2, .28, 70); ctx.sfx.tone(40, 1.2, 'square', .11, .3); b.glow = 1;
@@ -289,6 +304,212 @@
   };
   const gradoDe = u => window.KRPGB?.maestria?.(u.lv)?.grado || 'I';
   const rangoVisual = u => ({ I: 1, II: 2, III: 3 })[gradoDe(u)];
+  // Mirador de los kami. Dos planos de píxeles con distinta velocidad.
+  // El paisaje se pinta una sola vez por invocación sin consumir azar de combate.
+  const mirador = (w, h, color) => {
+    const capa = () => {
+      const cv = document.createElement('canvas'); cv.width = w + 64; cv.height = h;
+      return cv.getContext('2d');
+    };
+    const sky = capa(), front = capa(), ancho = sky.canvas.width, y0 = Math.floor(h * .81);
+    const sol = Math.round(w * .74), alto = Math.round(h * .34);
+    const r = Math.round(Math.min(h * .215, w * .145));
+    const cielo = sky.createLinearGradient(0, 0, 0, y0);
+    const [rojo, verde, azul] = HX(color);
+    const frio = azul > rojo || verde > rojo;
+    cielo.addColorStop(0, '#171433');
+    cielo.addColorStop(.23, frio ? '#2c3e75' : '#433164');
+    cielo.addColorStop(.52, frio ? '#527fac' : '#bd5361');
+    cielo.addColorStop(.77, frio ? '#86cabb' : '#fe9960');
+    cielo.addColorStop(1, '#fff2ad');
+    sky.fillStyle = cielo; sky.fillRect(0, 0, ancho, h);
+    const halo = sky.createRadialGradient(sol, alto, r, sol, alto, r * 2.45);
+    halo.addColorStop(0, '#ffbd6a99'); halo.addColorStop(1, '#ed684800');
+    sky.fillStyle = halo; sky.fillRect(0, 0, ancho, h);
+    for (let j = -r; j <= r; j++) {
+      const l = Math.round(Math.sqrt(r * r - j * j));
+      sky.fillStyle = j < 0 ? '#fff7cf' : '#ffe2a0';
+      sky.fillRect(sol - l, alto + j, 2 * l + 1, 1);
+    }
+    for (let i = 0; i < 42; i++) {
+      const x = E.hash(i, 84) * ancho | 0, y = E.hash(i, 18) * y0 * .69 | 0;
+      const l = Math.floor(9 + E.hash(i, 31) * w * .22);
+      sky.fillStyle = '#5f305859'; sky.fillRect(x, y, l, 3);
+      sky.fillRect(x + 7, y - 2, l >> 1, 2);
+      sky.fillStyle = '#ffc0869c'; sky.fillRect(x - 3, y + 3, l - 3, 1);
+    }
+    const montes = frio ? ['#58658e','#373961','#20223e'] : ['#994863','#59365b','#312348'];
+    for (let i = 0; i < 3; i++) {
+      for (let x = 0; x < ancho; x++) {
+        const cresta = Math.sin(x * .035 + i * 5) * .055 + Math.sin(x * .092 - i) * .019;
+        const y = Math.floor(h * (.49 + i * .112 + cresta) - E.hash(x >> 1, i) * (i + 2));
+        sky.fillStyle = montes[i];
+        sky.fillRect(x, y, 1, h - y);
+      }
+    }
+    // Cedros a contraluz y dos dinteles curvos sobre la cresta.
+    for (let i = 0; i < 41; i++) {
+      const x = E.hash(i, 56) * ancho | 0;
+      const l = Math.floor(h * (.09 + .32 * E.hash(i, 8)) * (Math.abs(x - sol) < r ? .5 : 1));
+      front.fillStyle = '#221932';
+      for (let j = 0; j < l; j++) {
+        const rama = Math.floor(j * .23 * (.65 + .35 * (j % 9) / 8) + E.hash(i, j));
+        front.fillRect(x - rama, y0 - l + j, rama * 2 + 1, 2);
+      }
+    }
+    const m = Math.max(1, Math.round(Math.min(h / 104, w / 188)));
+    const tx = Math.max(Math.floor(w * .925) + 25, sol + r + 23 * m + 20), ty = Math.floor(h * .36);
+    front.fillStyle = '#25182e';
+    for (const s of [-1, 1]) {
+      const x = tx + s * m * 15;
+      front.fillRect(x - 2 * m, ty, 4 * m, y0 - ty);
+      front.fillStyle = '#ae4a42'; front.fillRect(x - s * 2 * m, ty + m * 4, m, y0 - ty - m * 4);
+      front.fillStyle = '#25182e';
+    }
+    front.fillRect(tx - m * 21, ty + m * 11, m * 42, m * 2);
+    front.fillRect(tx - m * 2, ty, m * 4, m * 12);
+    for (let j = -25; j <= 25; j++) {
+      const y = ty - Math.floor(m * 5 * (j / 25) ** 4);
+      front.fillStyle = '#23162d'; front.fillRect(tx + j * m, y, m, m * 4);
+      front.fillStyle = '#fa8e56'; front.fillRect(tx + j * m, y, m, 1);
+    }
+    front.fillStyle = '#1b1429'; front.fillRect(0, y0, ancho, h - y0);
+    for (let x = 0; x < ancho; x++) {
+      const hierba = E.hash(x, 5) * 6 | 0;
+      front.fillStyle = '#2a1831'; front.fillRect(x, y0 - hierba, 1, hierba + 2);
+      front.fillStyle = '#de6d40'; front.fillRect(x, y0 - hierba, 1, 1);
+      const y = y0 + Math.floor(E.hash(x, 86) * (h - y0));
+      front.fillStyle = y < y0 + 5 ? color : '#563046'; front.fillRect(x, y, 3 + (x % 11), 1);
+    }
+    return { sky: sky.canvas, front: front.canvas, y0, sol, alto, r };
+  };
+
+  // La carga es una toma independiente. Nunca desplaza a las unidades reales,
+  // adelanta los números de daño ni ejecuta una segunda vez el poder.
+  const primerPlano = async (ctx, u, fx) => {
+    const [icono, color] = estilo(fx), grado = rangoVisual(u), sello = sellos[icono];
+    const modo = KAMI[fx]?.[1];
+    const sumo = fx === 'giantstomp', espada = u.id === 'kaito';
+    const carga = modo === 'charge' || fx === 'giantboar', cura = modo === 'heal';
+    const poses = sumo ? ['sonkyo', 'alza', 'shiko', 'oshi'] :
+      u.id === 'zumian' ? ['sonkyo', 'yotsu', 'tachiai', 'oshi'] :
+      espada ? ['envaina', 'amaga', 'estoca', 'revés'] :
+      cura ? ['idle', 'wind', 'cast', 'win'] : ['wind', carga ? 'run' : 'cast', 'strike', 'follow'];
+    const pasos = poses.map(a => u.spr[a] || u.spr.cast || u.spr.idle);
+    let w, h, sc, plano, alto;
+    const ajustar = () => {
+      w = ctx.W; alto = ctx.H;
+      h = Math.min(Math.round(alto * .8), Math.round(w * 1.16));
+      plano = mirador(w, h, color);
+      sc = Math.max(1, Math.floor(Math.min(h / 76, w / 94)));
+    };
+    ajustar();
+    const oro = '#fff4c9';
+    let k = 0;
+    const fuera = ctx.addDraw(g => {
+      // Se puede girar la pantalla durante el plano.
+      if (k <= 0 || k >= 1) return;
+      if (ctx.W !== w || ctx.H !== alto) ajustar();
+      const abrir = ease(Math.min(1, k / .16, (1 - k) / .14));
+      const t = clamp((k - .48) / .27, 0, 1);
+      const avance = t * t * (3 - 2 * t), salto = Math.sin(avance * Math.PI);
+      const pan = Math.round(12 * k + 21 * avance);
+      const top = Math.floor((ctx.H - h) * .5), recorte = Math.floor(h * (1 - abrir) * .5);
+      const fase = k < .23 ? 0 : k < .55 ? 1 : k < .79 ? 2 : 3;
+      const cuadros = pasos[fase], im = cuadros[Math.floor(k * 16) % cuadros.length].cv;
+      const impulsoX = sumo || cura ? .018 : .15;
+      const retroceso = Math.min(4 * sc, w * .028) * Math.sin(Math.PI * Math.min(1, k * 2));
+      const x = Math.round(Math.max(w * .315, GX * sc) + w * impulsoX * avance - retroceso);
+      const alza = u.id === 'zumian' ? 0 : cura ? 8 * avance : 11 * salto;
+      const y = plano.y0 - Math.round(Math.min(sc * alza, Math.max(0, plano.y0 - 63 * sc)));
+      const cx = plano.sol - Math.floor(pan * .23), cy = plano.alto;
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = '#110e21'; g.globalAlpha = abrir * .92; g.fillRect(0, 0, w, ctx.H);
+      g.globalAlpha = 1; g.translate(0, top);
+      g.fillStyle = color; g.fillRect(0, recorte - 1, w, 1); g.fillRect(0, h - recorte, w, 1);
+      g.beginPath(); g.rect(0, recorte, w, h - 2 * recorte); g.clip();
+      g.drawImage(plano.sky, -Math.floor(pan * .23), 0);
+      g.drawImage(plano.front, -pan, 0);
+      // El emblema recibe la energía delante del sol al completar la pose.
+      const radio = Math.round(plano.r * (.6 + .4 * ease(k)));
+      const escala = Math.max(1, Math.floor(radio / 8));
+      for (let i = 0; i < 88; i++) {
+        if (i % 22 >= 19) continue;
+        const a = i * Math.PI / 44 + k * 2, l = radio + (i % 11 === 0 ? 3 : 0);
+        g.fillStyle = i % 11 ? '#7a3541' : oro;
+        g.fillRect(cx + Math.round(Math.cos(a) * l), cy + Math.round(Math.sin(a) * l), 2, 2);
+      }
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (sello[j][i] === '#') {
+        const px = cx + (i - 4) * escala, py = cy + (j - 4) * escala;
+        g.fillStyle = '#5c2037'; g.fillRect(px, py, escala, escala);
+      }
+      for (let j = 0; j < grado; j++) {
+        const a = cx + 10 * j - (grado - 1) * 5, b = cy + radio + 8;
+        g.fillStyle = oro; g.fillRect(a - 2, b, 5, 1); g.fillRect(a, b - 3, 1, 7);
+      }
+      g.fillStyle = '#0d0d21'; g.fillRect(x - sc * 18, plano.y0, sc * 36, 3);
+      if (salto > 0 && !sumo && !cura) {
+        for (let i = 0; i < 15; i++) {
+          g.fillStyle = i % 4 ? color : oro;
+          g.fillRect(x - Math.round((24 + E.hash(i, 6) * 48) * sc), y - (i * 3 + 4) * sc, Math.ceil(35 * salto * sc), 1);
+        }
+      }
+      g.drawImage(im, x - GX * sc, y - GY * sc, FW * sc, FH * sc);
+      // Cinta afilada para el corte, elipse a ras de suelo para el shiko,
+      // espiral ascendente para las curas. El borde queda fuera del rostro.
+      const impulso = clamp((k - .505) / .37, 0, 1);
+      const suelo = sumo || modo === 'fall', cielo = modo === 'sky';
+      if (impulso > 0 && impulso < 1 && suelo) {
+        const r = Math.round(sc * (9 + 55 * impulso));
+        const alto = sc * (3 + 5 * impulso);
+        const grosor = Math.ceil(sc * 3 * (1 - impulso));
+        for (let i = -r; i <= r; i++) {
+          const z = Math.round(alto * Math.sqrt(1 - i * i / (r * r)));
+          g.fillStyle = color;
+          if (Math.abs(i) > 18 * sc) g.fillRect(x + i, y - z, 1, grosor);
+          g.fillRect(x + i, y + z, 1, grosor);
+          g.fillStyle = oro; g.fillRect(x + i, y + z, 1, 1);
+        }
+      } else if (impulso > 0 && impulso < 1) {
+        const foco = 25 * sc;
+        for (let j = 0; j < 124; j++) {
+          const f = j / 124, a = (f * .95 - impulso * .73 + .18) * Math.PI;
+          const ancho = Math.round((2 + sc * 3) * Math.sin(Math.PI * f) * Math.sin(Math.PI * impulso));
+          let dx, dy;
+          if (cura || cielo) {
+            dx = Math.cos(a * 2) * (28 + impulso * 8); dy = 18 - f * 45;
+            if (dx < 16 && dy < 0) continue;
+          } else if (carga || modo === 'pierce') {
+            dx = 17 + f * 64; dy = Math.sin(a * 4) * 7 * (1 - f);
+          } else {
+            dx = 16 + Math.cos(a) * 23; dy = Math.sin(a) * 29;
+            if (dx < 15) continue;
+          }
+          const px = x + Math.round(dx * sc), py = y - foco + Math.round(dy * sc);
+          g.fillStyle = color; g.fillRect(px, py, ancho, 3);
+          g.fillStyle = oro; g.fillRect(px, py, 2, 2);
+        }
+      }
+      for (let i = 0; i < 44; i++) {
+        const x0 = Math.floor((E.hash(i, 3) * w + w - pan * (1 + i % 3)) % w);
+        const y1 = Math.floor(h * (1 - (E.hash(i, 19) + k * .42) % 1));
+        g.fillStyle = i % 3 ? color : oro; g.fillRect(x0, y1, 1 + i % 3, 1 + i % 2);
+      }
+    });
+    try {
+      let solto = false;
+      await ctx.tween(1.52, t => {
+        k = t;
+        if (!solto && t >= .53) {
+          solto = true;
+          if (espada || modo === 'pierce') ctx.sfx.SX.slash();
+          else if (sumo || modo === 'fall') ctx.sfx.noise(.19, .08, 180);
+          else ctx.sfx.noise(.26, .045, cura ? 3100 : 1350);
+        }
+      });
+    } finally { fuera(); }
+  };
+
   const invocar = async (ctx, heroes, poderes) => {
     const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const trio = heroes.length > 1;
@@ -478,7 +699,9 @@
         ctx.title(spec.kan || '', pw.n, a.n + ' · Grado ' + gradoDe(a));
         // El sello prepara tanto el vídeo como la versión dibujada.
         ctx.darkTo(.6, .35); ctx.sfx.SX.ok?.();
-        await invocar(ctx, [a], [fx]);
+        const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (quieto || !a.spr?.idle || !ctx.addDraw) await invocar(ctx, [a], [fx]);
+        else await primerPlano(ctx, a, fx);
         if (spec.vid && vidOn()) await playVideo(ctx, spec, a, pw);
         a.anim = 'idle';
         await (spec.game || GAME[fx])(ctx, a, pw);
@@ -735,6 +958,11 @@
     mask-image:linear-gradient(90deg,transparent,#000 29% 78%,transparent)}
 }
 .rc-unidos .px-kiz,.rc-unidos .px-turn,.rc-unidos .px-call,.rc-solo .px-kiz,.rc-solo .px-turn,.rc-solo .px-call{visibility:hidden}
+/* Mantener visibles los números, incluso en las tres pisadas seguidas. */
+@media(prefers-reduced-motion:no-preference){
+  .rc-solo .px-flash.on{animation:rcLuz .24s ease-out forwards}
+  @keyframes rcLuz{from{opacity:.22}to{opacity:0}}
+}
 .rc-solo .px-sum.on{box-sizing:border-box;left:max(10px,env(safe-area-inset-left));right:auto;top:max(10px,env(safe-area-inset-top));
   display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;align-items:center;
   max-width:min(90vw,360px);padding:7px 12px;color:#fff4cd;border-left:3px solid #ffdf94;

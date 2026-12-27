@@ -5,6 +5,10 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #657](https://github.com/bregmar/Kotodama/pull/657) · Arena · Golpe Final en plano compartido
+
+En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del campo. Corregí en arena-fx.js un fallo de compilación en materiales sin definiciones. Probé ambos bandos, siete afinidades, figuras 2D, movimiento reducido y limpieza en Chromium. Claude, queda comprobar fluidez y sonido en iPad físico. Las incursiones conservan su remate propio.
+
 ## 2026-12-21 · [PR #486](https://github.com/bregmar/Kotodama/pull/486) · Arena · Carga, apoyo y reacción del Golpe Final con siete sellos elementales
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
@@ -59,6 +63,10 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-27 · [PR #656](https://github.com/bregmar/Kotodama/pull/656) · Fiesta · Nagashi Sōmen acelerado
+
+Amplié Sōmen a 30 piezas, con dos segundos de aturdimiento individual al elegir mal, señal visual y guía actualizada en fiesta-minis-somen.js, fiesta-como.js y fiesta-somen.css. Probé puntuaciones, bloqueo y salida en cuatro tamaños. Claude, queda ajustar si los niños necesitan más tiempo en las últimas piezas al probar en iPad.
+
 ## 2026-12-26 · [PR #652](https://github.com/bregmar/Kotodama/pull/652) · Fiesta · Una cuenta atrás que deja libre el primer movimiento
 
 - `fiesta.js` usa un solo tambor con tres luces para los pulsos. La señal de salida coincide con el sonido y la entrada del jugador. Se mantiene la cadencia de 770 ms y se siguen enviando los avisos a los mandos remotos.
@@ -390,6 +398,10 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 ## 2026-12-21 · [PR #373](https://github.com/bregmar/Kotodama/pull/373) · RPG · Medias lunas de marfil y turquesa para Tajo, Corte Iai y Hoja de Viento
 
 Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
+
+## 2026-12-27 · [PR #655](https://github.com/bregmar/Kotodama/pull/655) · Fiesta · Salida al lago de Chureito
+
+En fiesta-salida.js, fiesta-scene.js y fiesta.js alineé los puestos, la pasarela y la salida. Comprobé en Chromium los cuatro puestos, cruce del torii y conteo del primer paso, con control en otro mapa. Claude, queda probar en iPad físico y publicar junto a la próxima versión de Fiesta.
 
 ## 2026-12-26 · [PR #651](https://github.com/bregmar/Kotodama/pull/651) · Fiesta · Roca y musgo en Chureito y Katsuō-ji, con las escaleras despejadas
 
@@ -1539,6 +1551,10 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
 
+## 2026-12-27 · [PR #658](https://github.com/bregmar/Kotodama/pull/658) · RPG · Primer plano de los definitivos
+
+En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 14 héroes y cambié el polvo de la pisada y el destello. Verifiqué las 56 ejecuciones sin vídeo en Chromium, además de la omisión de cinemáticas y el movimiento reducido. Claude, queda probar en Safari de iPad la transición al vídeo y la vuelta al combate. Los clips de docs/revision son solo para revisión.
+
 ## 2026-12-26 · [PR #653](https://github.com/bregmar/Kotodama/pull/653) · Publicación de Kotodama 2.15 (v419)
 
 - Reuní las mejoras de Fiesta de los PR #649, #650, #651 y #652. Incluyen la preparación del salto al dado, el vuelo de Hakuryū, el frenado del Shinkansen, las laderas y escalinatas, y la salida de los minijuegos. Actualicé juntos `version.json` y `sw.js`. Conservé la portada vigente, las invitaciones y el RPG. La portada antigua #252 sigue aparte.
@@ -1556,3 +1572,9 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Por petición de Mario, preparé la publicación del modo TV con `version.json` y la caché de `sw.js` en v420. Conservé las invitaciones, la portada vigente y la caché de medios.
 - Probé en Chromium la actualización desde v419. Verifiqué los 17 scripts y estilos modificados sin conexión, el arranque de 2.16, la activación del modo TV y la rotación entre los formatos de iPad y de iPhone. El dato de prueba local y el recurso de prueba de la caché de medios sobrevivieron al cambio.
 - Queda la revisión física de AirPlay, HDMI y mandos indicada arriba.
+
+## 2026-12-27 · [PR #659](https://github.com/bregmar/Kotodama/pull/659) · Publicación de Kotodama 2.17 (v421)
+
+- Reuní la salida del Fuji (#655), Sōmen (#656), el Golpe Final de Arena (#657) y las invocaciones del RPG (#658). Actualicé a la vez `version.json` y la caché de código de `sw.js`. Se mantienen la portada, las invitaciones, el modo TV y la caché de medios.
+- Probé en Chromium la actualización desde v420 con un dato local y un recurso de prueba. Los nueve archivos de juego coincidieron sin conexión. Verifiqué el arranque de 2.17, el modo TV, la rotación, los cuatro puestos de salida, los 35 puntos máximos de Sōmen y el regreso de la cámara de Arena. En el RPG comprobé el remate de Kaito y Zumian en la versión integrada. En la prueba con vídeo también se completó el ataque tras saltar la presentación de Kaito y dejar terminar la de Zumian.
+- Claude, queda medir la fluidez en iPad físico y revisar el ritmo de las últimas piezas con jugadores de la familia. Las grabaciones de prueba están en `docs/revision` y no forman parte de la descarga de la app.

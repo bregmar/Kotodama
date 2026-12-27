@@ -128,8 +128,8 @@ G.FZ_GPMAP = G.FZ_GPMAP || {};
 G.FZ_GPMAP['g:somen'] = { a: 'Izquierda para fideos · Derecha para picante' };
 MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none"><path d="M3 12h18a9 9 0 0 1-18 0Z" fill="#e84b36"/><path d="m8 12 9-10m-5 10 10-8" stroke="#d89d44" stroke-width="2"/></svg>', get noDress() { return S3on(); },
   noFit: true, clip: 'img/fiesta/clips/g-somen-v2.mp4',
-  d: 'Separa 12 alimentos. Manda los fideos a la vasija azul y el chile y el wasabi a la roja. Cada acierto da 1 punto y los dorados dan 2.',
-  how: () => 'Izquierda para fideos · Derecha para chile o wasabi · Una elección por pieza',
+  d: 'Separa 30 alimentos cada vez más rápidos. Fideos a la izquierda y picante a la derecha. Si te equivocas, quedas aturdido 2 segundos.',
+  how: () => 'Izquierda para fideos · Derecha para chile o wasabi · Error = 2 s de aturdimiento',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7fd3ff', '#d4f1ff', '#f2ffe8'); st.setScene(sc); const n = S0.pl.length, W = 3.4;
     F.floor(sc, 0x8fd16a, 200);
     // bosque de bambú y una casa de té atrás
@@ -312,7 +312,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         const obj = makeItem(type); obj.visible = false;
         food[type] = obj; sc.add(obj);
       }
-      P.push({ mon, bowls, food, sc: 0, side: -1, cpu: G.FZ_CPU(S0.pl[i]) });
+      P.push({ mon, bowls, food, sc: 0, side: -1, stun: 0, cpu: G.FZ_CPU(S0.pl[i]) });
     }
     sc.add(legs.mesh());
     const aim = new TH.Vector3(0, 1.12, ZC + .18);
@@ -325,9 +325,22 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       st.look(aim, distance * .871 / (st.portrait ? 1.3 : 1), distance * .491 / (st.portrait ? 1.25 : 1));
     };
     view();
-    // Una bandeja común. Se conocen los cuatro alimentos antes de acelerar.
-    const items = types.slice(), more = ['men', 'chile', 'men', 'wasabi', 'oro', 'chile', 'men', 'wasabi'];
-    while (more.length) items.push(more.splice(ri(more.length), 1)[0]);
+    // Mismo recorrido para todos. Cada tanda reparte los dos lados por igual
+    // y evita cuatro elecciones idénticas seguidas, incluso al cambiar de tanda.
+    const items = types.slice();
+    const tanda = bolsa => {
+      while (bolsa.length) {
+        let k = ri(bolsa.length);
+        const lado = family(bolsa[k]);
+        if (items.slice(-3).every(t => family(t) === lado)) {
+          const otro = bolsa.findIndex(t => family(t) !== lado);
+          if (otro >= 0) k = otro;
+        }
+        items.push(bolsa.splice(k, 1)[0]);
+      }
+    };
+    for (let i = 0; i < 4; i++) tanda(['men', 'men', 'oro', 'chile', 'wasabi', i % 2 ? 'chile' : 'wasabi']);
+    tanda(['men', 'chile']);
     const hud = document.createElement('div');
     hud.className = 'som-hud';
     const src = type => 'img/fiesta/somen/' + type + '.webp';
@@ -346,7 +359,10 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       tag.className = 'som-tag'; tag.style.setProperty('--col', C.COLS[i]);
       tag.innerHTML = `<div><img src="${(C.img || C.AR().img)(S0.pl[i].c)}" alt=""><small>${p.cpu ? 'CPU' : 'J' + (i + 1)}</small><b>0</b></div><span></span>`;
       p.tag = tag; p.total = tag.querySelector('b'); p.result = tag.querySelector('span');
-      hud.appendChild(tag);
+      const stars = p.stars = document.createElement('div');
+      stars.className = 'som-stars'; stars.hidden = true;
+      stars.innerHTML = '<i></i><i></i><i></i>';
+      hud.append(tag, stars);
     });
     // Proyectar una sola vez por cuadro y plaza, sin medir el DOM en el bucle.
     const place = () => {
@@ -354,21 +370,44 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         pt.set(lane(i), .16, ZC + 2.67).project(st.cam);
         p.tag.style.left = (pt.x + 1) * 50 + '%';
         p.tag.style.top = (1 - pt.y) * 50 + '%';
+        if (p.stun > 0) {
+          pt.copy(p.mon.position); pt.y += (p.mon.userData.h || 1.6) + .24; pt.project(st.cam);
+          p.stars.style.left = (pt.x + 1) * 50 + '%';
+          p.stars.style.top = (1 - pt.y) * 50 + '%';
+        }
       });
     };
-    let round = -1, accepting = false, start = 0, windowS = 0, type, target, graded = false;
+    let round = -1, accepting = false, start = 0, windowS = 0, pause = 0, type, target, graded = false;
     const choose = (i, side) => {
       const p = P[i];
-      if (!accepting || !p || p.side !== -1 || window.kPause?.paused) return;
+      if (!accepting || !p || p.stun > 0 || p.side !== -1 || window.kPause?.paused) return;
       p.side = side;
       p.pad?.querySelector('[data-s="' + side + '"]')?.setAttribute('data-choice', '');
       p.result.textContent = side ? 'Picante' : 'Fideos';
       p.tag.dataset.side = side;
       if (!p.cpu) C.tone(side ? 590 : 440, 0, .085, 'sine', .05);
     };
+    // El reloj de Fiesta aplica un factor de ritmo al dt de toda la escena.
+    // Contamos segundos jugados, sin que una pausa consuma el aturdimiento.
+    const ritmo = () => st.pace || 1;
+    const stun = (p, seconds) => {
+      const prev = p.stun;
+      p.stun = seconds > 1e-6 ? seconds : 0;
+      if (!!prev !== !!p.stun) {
+        p.stars.hidden = !p.stun;
+        p.tag.toggleAttribute('data-stun', !!p.stun);
+        p.pad?.toggleAttribute('data-stun', !!p.stun);
+        p.pad?.querySelectorAll('button').forEach(b => b.setAttribute('aria-disabled', String(!!p.stun)));
+      }
+      if (Math.ceil(prev) !== Math.ceil(p.stun))
+        p.result.textContent = p.stun ? Math.ceil(p.stun) + ' s' : '';
+    };
     const next = tt => {
       round++; type = items[round]; target = family(type);
-      start = tt; windowS = 1.65 - Math.max(0, round - 3) * .0625;
+      const speed = round / (items.length - 1);
+      start = tt; windowS = 1.22 - .70 * speed;
+      pause = .41 - .11 * speed;
+      orderBox.dataset.speed = Math.floor(speed * 2.99);
       accepting = true; graded = false;
       counter.textContent = (round + 1) + ' / ' + items.length;
       label.textContent = names[type] + (type === 'oro' ? '  +2' : '');
@@ -379,10 +418,10 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         p.side = -1; p.obj = p.food[type]; p.obj.visible = true;
         p.tag.removeAttribute('data-side');
         p.tag.removeAttribute('data-hit');
-        p.result.textContent = '';
+        if (!p.stun) p.result.textContent = '';
         // La CPU ve la pieza al mismo tiempo y confirma una sola elección.
         if (p.cpu) {
-          p.react = windowS * rnd(.23, .93);
+          p.react = p.stun * ritmo() + windowS * rnd(.23, .93);
           p.pick = Math.random() < Math.max(.53, G.FZ_P(p.cpu, .64)) ? target : 1 - target;
         }
       }
@@ -393,6 +432,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       const points = type === 'oro' ? 2 : 1;
       let sound = false;
       P.forEach(p => {
+        if (p.stun) return;
         const hit = p.side === target;
         if (hit) {
           p.sc += points; p.total.textContent = p.sc;
@@ -400,7 +440,9 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           if (!p.cpu) sound = true;
         }
         p.tag.dataset.hit = hit ? 'yes' : 'no';
-        p.result.textContent = hit ? '+' + points : p.side < 0 ? 'Tarde · 0' : 'Error · 0';
+        if (!hit && p.side >= 0) {
+          stun(p, 2); act(p.mon, 'dizzy', 1.9);
+        } else p.result.textContent = hit ? '+' + points : 'Tarde · 0';
       });
       if (sound || !humans) {
         C.tone(880, 0, .12, 'sine', .07);
@@ -424,18 +466,19 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       let aspect = st.cam.aspect;
       await F.runLoop(st, (tt, dt) => {
         if (st.cam.aspect !== aspect) { aspect = st.cam.aspect; view(); }
+        for (const p of P) if (p.stun) stun(p, p.stun - dt / ritmo());
         if (round < 0) next(tt);
         let elapsed = tt - start;
-        if (elapsed >= windowS + .60) {
+        if (elapsed >= windowS + pause) {
           if (round === items.length - 1) return true;
-          next(start + windowS + .60); elapsed = tt - start;
+          next(start + windowS + pause); elapsed = tt - start;
         }
         const u = Math.min(1, elapsed / windowS);
         const drop = Math.max(0, Math.min(1, (elapsed - windowS) / .28));
         accepting = u < 1;
         WU.uT.value = tt;
         remaining.style.transform = 'scaleX(' + (1 - u) + ')';
-        if (!graded && drop > 0) score();
+        if (!graded && u === 1) score();
         const glide = drop * drop * (3 - 2 * drop);
         P.forEach((p, i) => {
           if (p.cpu && elapsed >= p.react) choose(i, p.pick);
@@ -458,6 +501,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         return false;
       });
       accepting = false;
+      for (const p of P) if (p.stun) stun(p, 0);
       S0.lastScores = P.map(p => p.sc);
       const order = F.rankBy(n, i => P[i].sc);
       F.celebrar(st, P, order, 'jump', 2.5);

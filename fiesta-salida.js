@@ -31,6 +31,12 @@ const obstacles = (st, S) => { const TH = T(), out = [], M = new TH.Matrix4(), v
 // agua (mar, ríos, estanques con el sombreador de agua): nivel del agua en (x, z) o null si está seco
 const wetAt = (W, S, x, z, h) => { if (S.scn && S.scn.def && S.scn.def.wl != null && h < S.scn.def.wl - .02) return S.scn.def.wl; let y = null; for (const b of W.list) if (x > b[0] && x < b[1] && z > b[2] && z < b[3] && h < b[4] - .02) y = Math.max(y == null ? -1e9 : y, b[4]); return y; };
 const findSpot = (S, obs, W) => { const N = S.nodes, s0 = N[S.startAt], y0 = tileY(S, S.startAt);
+  // En Chureito el primer lugar seco está al otro lado de las casas
+  // y de un atajo. Salir desde un embarcadero en la orilla de la casilla 0.
+  if (G.FZ_BOARDS[S.bi]?.id === 'chureito') {
+    const x = s0.x, z = s0.z + 6.4;
+    return { x, z, top: y0 + .62, gmin: Math.min(y0 - .8, S.scn?.def?.wl ?? y0), muelle: true };
+  }
   let cx = 0, cz = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; N.forEach(n => { cx += n.x; cz += n.z; x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); z0 = Math.min(z0, n.z); z1 = Math.max(z1, n.z); }); cx /= N.length; cz /= N.length;
   let ox = s0.x - cx, oz = s0.z - cz; const oL = Math.hypot(ox, oz) || 1; ox /= oL; oz /= oL;
   let best = null; const RJ = G._fzSalidaRJ = { b: 0, sby: 0, node: 0, edge: 0, slope: 0, wet: 0, big: 0, ok: 0 };
@@ -163,6 +169,8 @@ const build = (S, at, gap, cols) => { const TH = T(), FX2 = G.FZ_FX2, g = new TH
   const cord = new TH.Mesh(new TH.TorusGeometry(R + .36, .045, 6, 64), new TH.MeshStandardMaterial({ color: gold, metalness: .55, roughness: .35 })); cord.rotation.x = Math.PI / 2; cord.position.y = -.12; g.add(cord);
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + gap + Math.PI / 8; if (Math.abs(Math.atan2(Math.sin(a - gap), Math.cos(a - gap))) < .5) continue; const ts = new TH.Mesh(new TH.SphereGeometry(.11, 10, 8), cord.material); ts.position.set(Math.cos(a) * (R + .38), -.2, Math.sin(a) * (R + .38)); g.add(ts); const tl = new TH.Mesh(new TH.ConeGeometry(.07, .34, 8), new TH.MeshStandardMaterial({ color: red, roughness: .7 })); tl.position.set(ts.position.x, -.42, ts.position.z); tl.rotation.x = Math.PI; g.add(tl); }
   A.puestos = puestosDe(cols.length);
+  // Dejar sitio para girar hacia el torii sin cruzar el puesto vecino.
+  if (at.muelle) A.puestos.forEach(p => { p.z += .9; });
   g.add(tarima(TH, A.puestos, gap, !!(S.sby || G.FZ_BOARDS[S.bi]?.id==='kasuga')));
   // círculos de cada jugador (brillan en su turno)
   A.rings = cols.map((col, k) => { const m = new TH.Mesh(new TH.CylinderGeometry(.56, .6, .05, 28), new TH.MeshStandardMaterial({ color: new TH.Color(col), emissive: new TH.Color(col), emissiveIntensity: .25, roughness: .4 })); const r2 = new TH.Mesh(new TH.TorusGeometry(.6, .05, 6, 32), new TH.MeshStandardMaterial({ color: 0xfff4d0, metalness: .4, roughness: .3 })); r2.rotation.x = Math.PI / 2; r2.position.y = .03; m.add(r2); m.receiveShadow = true; g.add(m); return m; });
@@ -178,15 +186,30 @@ const build = (S, at, gap, cols) => { const TH = T(), FX2 = G.FZ_FX2, g = new TH
     Br.add('box', gx*r, y, gz*r, .45,.08,1.62, wood, -gap);
     Br.add('box', gx*(r+.23), y-.015, gz*(r+.23), .02,.045,1.61, gold, -gap);
   }
+  if (at.muelle) {
+    // Prolongar la última grada hasta la casilla sobre el lago.
+    const fin = at.z - S.nodes[S.startAt].z - .95, inicio = R + 1.48;
+    const paso = (fin - inicio) / 4;
+    for (let j = 0; j < 4; j++) {
+      const z = -inicio - paso * (j + .5);
+      Br.add('box', 0, -.37, z, 1.68, .1, paso - .012, j % 2 ? wood : 0xe2a362);
+      for (const lado of [-1, 1]) Br.add('cyl', lado * .71, -.315, z, .04, .012, .04, gold);
+    }
+    for (const lado of [-1, 1]) {
+      Br.add('box', lado * .63, -.5, -(inicio + fin) / 2, .18, .17, fin - inicio + .2, dark);
+      Br.add('cyl', lado * .95, -.81, -fin + .3, .19, 1.65, .19, red);
+      Br.add('cyl', lado * .95, .03, -fin + .3, .22, .09, .22, gold);
+    }
+  }
   g.add(meshOf(Br, { deg: 40 }));
   // torii detrás de los jugadores con la placa 出発 y dos faroles que se mecen
-  const back = -Math.PI / 2, tx = 0, tz = -R + .35, TW = R * 1.5, TH2 = 3.15; const Bt = FX2.B();
+  const back = -Math.PI / 2, tx = 0, tz = -R + .35, TW = R * 1.5, TH2 = at.muelle ? 4.3 : 3.15; const Bt = FX2.B();
   [-1, 1].forEach(s => { Bt.add('cyl', tx + s * TW / 2, TH2 / 2, tz, .26, TH2, .26, red).add('cyl', tx + s * TW / 2, .14, tz, .36, .28, .36, 0x262626); });
   Bt.add('box', tx, TH2 - .55, tz, TW + .5, .18, .2, red).add('box', tx, TH2 + .02, tz, TW + 1.1, .2, .34, 0x262626).add('box', tx, TH2 - .14, tz, TW + .9, .16, .28, red).add('box', tx, TH2 - .33, tz, .22, .4, .14, red);
   const tori = meshOf(Bt, { deg: 35 }); A.tall.push(tori);
   if (!S.sby) g.add(tori); else tori.visible = false; // en Shibuya hay edificios muy cerca: sin torii, quedan los estandartes
   const pl = new TH.Mesh(new TH.PlaneGeometry(.62, .82), new TH.MeshStandardMaterial({ map: plaque(), roughness: .5, emissive: 0x2a1a00, emissiveIntensity: .25 })); pl.position.set(tx, TH2 - .3, tz + .1); if (!S.sby) g.add(pl); A.tall.push(pl);
-  [-1, 1].forEach(s => { const lg = new TH.Group(); lg.position.set(tx + s * TW * .3, TH2 - .64, tz + .08); if (S.sby) return; const lb = FX2.chochin(.2, red); lb.position.y = -.32; lg.add(lb); lb.traverse(o => { if (o.isMesh) { o.castShadow = false; A.tall.push(o); } }); const cd = new TH.Mesh(new TH.CylinderGeometry(.012, .012, .1, 4), new TH.MeshStandardMaterial({ color: 0x222222 })); cd.position.y = -.02; lg.add(cd); g.add(lg); A.anim.push((t) => { lg.rotation.z = Math.sin(t * 1.6 + s) * .08; lg.rotation.x = Math.sin(t * 1.3 + s * 2) * .05; }); });
+  [-1, 1].forEach(s => { const lg = new TH.Group(); lg.position.set(tx + s * TW * (at.muelle ? .4 : .3), TH2 - .64, tz + .08); if (S.sby) return; const lb = FX2.chochin(.2, red); lb.position.y = -.32; lg.add(lb); lb.traverse(o => { if (o.isMesh) { o.castShadow = false; A.tall.push(o); } }); const cd = new TH.Mesh(new TH.CylinderGeometry(.012, .012, .1, 4), new TH.MeshStandardMaterial({ color: 0x222222 })); cd.position.y = -.02; lg.add(cd); g.add(lg); A.anim.push((t) => { lg.rotation.z = Math.sin(t * 1.6 + s) * .08; lg.rotation.x = Math.sin(t * 1.3 + s * 2) * .05; }); });
   // estandartes nobori a los lados
   [-1, 1].forEach((s, k) => { const a = back + s * 1.15, px = Math.cos(a) * (R - .3), pz = Math.sin(a) * (R - .3); const pole = new TH.Mesh(new TH.CylinderGeometry(.04, .05, 3.1, 8), new TH.MeshStandardMaterial({ color: 0x3a2a1c, roughness: .8 })); pole.position.set(px, 1.55, pz); g.add(pole);
     const fl = new TH.Mesh(new TH.PlaneGeometry(.5, 1.5, 1, 6), new TH.MeshStandardMaterial({ map: flagTex(k ? '#2f6fd8' : '#d42a30'), side: 2, roughness: .8 })); fl.position.set(px + .27, 2.25, pz); fl.rotation.y = .25 * s; g.add(fl); A.tall.push(fl, pole);
@@ -215,16 +238,23 @@ G.FZ_SALIDA = {
     });
     // escalones de piedra (tobi-ishi) de la plataforma a la casilla de salida
     const ex = at.x + Math.cos(gap) * (R + 1.3), ez = at.z + Math.sin(gap) * (R + 1.3), L = Math.hypot(s0.x - ex, s0.z - ez), stones = new TH.Group(), sm = new TH.MeshStandardMaterial({ color: 0xa8a294, roughness: .9 });
-    for (let d = .2; d < L - 1.1; d += .85) { const x = ex + (s0.x - ex) * d / L, z = ez + (s0.z - ez) * d / L; if (S.nodes.some((m, j) => j !== S.startAt && Math.hypot(m.x - x, m.z - z) < 1.2)) continue; let y = gH(S, x, z); if (y == null || !isFinite(y)) y = at.gmin; const s = new TH.Mesh(new TH.CylinderGeometry(.42, .48, .16, 9), sm); s.position.set(x + (Math.random() - .5) * .2, y + .05, z + (Math.random() - .5) * .2); s.rotation.y = Math.random() * 3; s.receiveShadow = s.castShadow = true; stones.add(s); }
+    for (let d = .2; !at.muelle && d < L - 1.1; d += .85) { const x = ex + (s0.x - ex) * d / L, z = ez + (s0.z - ez) * d / L; if (S.nodes.some((m, j) => j !== S.startAt && Math.hypot(m.x - x, m.z - z) < 1.2)) continue; let y = gH(S, x, z); if (y == null || !isFinite(y)) y = at.gmin; const s = new TH.Mesh(new TH.CylinderGeometry(.42, .48, .16, 9), sm); s.position.set(x + (Math.random() - .5) * .2, y + .05, z + (Math.random() - .5) * .2); s.rotation.y = Math.random() * 3; s.receiveShadow = s.castShadow = true; stones.add(s); }
     st.s.add(stones);
     // lo alto (torii, faroles, estandartes) se vuelve transparente si tapa a un personaje
     const mats = []; P.A.tall.forEach(m => { (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => { if (!mats.includes(mt)) { mats.push(mt); mt.userData.op0 = mt.opacity; mt.userData.tr0 = mt.transparent; } }); });
-    const L0 = { g, stones, slots, at, gap, anim: P.A.anim, rings: P.A.rings, mats, op: 1, want: 1, tk: new TH.Vector3(at.x, at.top, at.z - .2), entry: new TH.Vector3(ex, at.top, ez) };
+    // Enfilar el centro antes de cruzar la barandilla. La tangente
+    // inicial sale de cada puesto hacia atrás, no hacia sus compañeros.
+    const salida = at.muelle ? (a, b, u, v) => {
+      v.lerpVectors(a, b, u);
+      const t = Math.min(1, (a.z - v.z) / (a.z - at.z + 2.75));
+      v.x = a.x + (at.x - a.x) * t * t * (3 - 2 * t) + (b.x - at.x) * u * u;
+    } : null;
+    const L0 = { g, stones, salida, slots, at, gap, anim: P.A.anim, rings: P.A.rings, mats, op: 1, want: 1, tk: new TH.Vector3(at.x, at.top, at.z - .2), entry: new TH.Vector3(ex, at.top, ez) };
     let fr = 0; const fade = () => { const c = st.cam.position; let hide = false; const q = g.position; (S.pl || []).forEach(p => { if (hide || !p.obj || p.out) return; const t = p.obj.position, abx = t.x - c.x, aby = t.y + 1 - c.y, abz = t.z - c.z, L2 = abx * abx + aby * aby + abz * abz || 1;
-        for (const up of [1.6, 2.6, 3.2]) { const qy = q.y + up, qz = q.z - R + .35, k = ((q.x - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2; if (k <= 0 || k >= .97) continue; const ex2 = c.x + abx * k - q.x, ey = c.y + aby * k - qy, ez2 = c.z + abz * k - qz; if (Math.abs(ex2) < R * .9 && ey * ey + ez2 * ez2 < 1.2) { hide = true; break; } } }); L0.want = hide ? .2 : 1; };
+        for (const up of (at.muelle ? [2.9, 3.7, 4.3] : [1.6, 2.6, 3.2])) { const qy = q.y + up, qz = q.z - R + .35, k = ((q.x - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2; if (k <= 0 || k >= .97) continue; const ex2 = c.x + abx * k - q.x, ey = c.y + aby * k - qy, ez2 = c.z + abz * k - qz; if (Math.abs(ex2) < R * .9 && ey * ey + ez2 * ez2 < 1.2) { hide = true; break; } } }); L0.want = hide ? (at.muelle ? 0 : .2) : 1; };
     L0.upd = (t, dt) => { dt = Math.min(dt || .016, .1); if (!S.st || G.FZ_CURM) return; if ((fr++ & 3) === 0) fade(); L0.anim.forEach(f => f(t, dt));
       L0.rings.forEach((r, k) => { const p = S.pl[k], on = p && p.out && S.cur === k && S.who === k; r.material.emissiveIntensity = p && p.out ? (on ? .55 + Math.sin(t * 6) * .3 : .25) : .05; });
-      if (Math.abs(L0.op - L0.want) > .01) { L0.op += (L0.want - L0.op) * Math.min(1, dt * 8); mats.forEach(m => { const on = L0.op < .99; m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 == null ? 1 : m.userData.op0) * L0.op; m.depthWrite = !on; m.needsUpdate = true; }); } };
+      if (Math.abs(L0.op - L0.want) > .01) { L0.op += (L0.want - L0.op) * Math.min(1, dt * 8); mats.forEach(m => { const on = L0.op < .99; const tr = on || m.userData.tr0; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = (m.userData.op0 == null ? 1 : m.userData.op0) * L0.op; m.depthWrite = !on; }); } };
     st.upd.push(L0.upd); G._fzSalidaMs = performance.now() - t0; return L0; },
   R };
 })();
