@@ -23,11 +23,29 @@
   window.clearTimeout = function (id) { if (ids.has(id)) { rawCT(ids.get(id)); ids.delete(id); held.delete(id); return; } rawCT(id); };
 
   // requestAnimationFrame: en pausa las llamadas esperan (una sola vez cada función, para no duplicar bucles al seguir)
-  let rq = new Map(), rid = 1e7; const waitF = new Map();
+  let rid = 1e7;
+  const waitF = new Map(), reanudados = new Map();
+  const programar = (fn, original) => {
+    const id = rawRAF(() => {
+      const k = original ?? id;
+      if (original != null) reanudados.delete(k);
+      // También se congela el cuadro que ya estaba solicitado al perder visibilidad.
+      if (at != null) waitF.set(k, fn);
+      else fn(vnow());
+    });
+    if (original != null) reanudados.set(original, id);
+    return id;
+  };
   window.requestAnimationFrame = function (fn) {
-    if (at != null) { for (const [k, f] of waitF) if (f === fn) return k; const k = ++rid; waitF.set(k, fn); return k; }
-    const k = rawRAF((t) => { rq.delete(k); fn(vnow()); }); rq.set(k, 1); return k; };
-  window.cancelAnimationFrame = function (k) { if (waitF.has(k)) { waitF.delete(k); return; } rawCAF(k); };
+    if (at == null) return programar(fn);
+    for (const [k, f] of waitF) if (f === fn) return k;
+    const k = ++rid; waitF.set(k, fn); return k;
+  };
+  window.cancelAnimationFrame = function (k) {
+    if (waitF.delete(k)) return;
+    rawCAF(reanudados.get(k) ?? k);
+    reanudados.delete(k);
+  };
 
   // sonido: el reloj de Web Audio se detiene (y así la música sigue cuadrando con los setTimeout al volver)
   const acs = () => { const out = []; try { const a = window.K && K.ac && K.ac(); if (a) out.push(a); } catch (e) { } return out; };
@@ -36,18 +54,20 @@
   const sel = () => document.querySelector('#fzov');
 
   const on = () => { if (at != null) return false; at = rawNow();
-    acs().forEach(a => { lockAc(a); }); rawST(() => { if (at != null) acs().forEach(a => { try { a.suspend(); } catch (e) { } }); }, 160); // deja sonar el «clic» de la pausa
+    acs().forEach(lockAc);
+    const silenciar = () => { if (at != null) acs().forEach(a => { try { a.suspend()?.catch(() => {}); } catch (e) { } }); };
+    if (document.hidden) silenciar(); else rawST(silenciar, 160); // en pausa manual se oye el clic
     const ov = sel(); anims = []; vids = [];
     if (ov && document.getAnimations) { try { anims = document.getAnimations().filter(an => an.playState === 'running' && an.effect && an.effect.target && ov.contains(an.effect.target.nodeType === 1 ? an.effect.target : an.effect.target.parentElement || document.body)); anims.forEach(an => an.pause()); } catch (e) { anims = []; } }
     document.querySelectorAll('video, audio').forEach(v => { if (!v.paused) { try { v.pause(); vids.push(v); } catch (e) { } } });
     document.documentElement.classList.add('kpz-on'); return true; };
   const off = () => { if (at == null) return false; tot += rawNow() - at; at = null;
-    acs().forEach(a => { try { a.resume(); } catch (e) { } });
+    acs().forEach(a => { try { a.resume()?.catch(() => {}); } catch (e) { } });
     anims.forEach(an => { try { an.play(); } catch (e) { } }); anims = [];
-    vids.forEach(v => { try { v.play(); } catch (e) { } }); vids = [];
+    vids.forEach(v => { try { if (v.isConnected) v.play()?.catch(() => {}); } catch (e) { } }); vids = [];
     document.documentElement.classList.remove('kpz-on');
     const hs = [...held.entries()]; held.clear(); hs.forEach(([id, f]) => { if (ids.has(id)) ids.set(id, rawST(f, 0)); });
-    const ws = [...waitF.values()]; waitF.clear(); ws.forEach(f => window.requestAnimationFrame(f));
+    waitF.forEach((fn, k) => programar(fn, k)); waitF.clear();
     return true; };
 
   window.kPause = { on, off, get paused() { return at != null; }, now: vnow, raf: rawRAF, caf: rawCAF, rawNow, setTimeout: rawST, clearTimeout: rawCT,

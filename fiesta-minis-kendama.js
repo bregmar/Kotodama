@@ -173,7 +173,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
         const hot = !!pr && Math.abs(pr.x - c[2]) <= c[4]; p.ring.position.set(c[2], yLand(p) - R * .35, 0); p.ring.scale.setScalar(c[4] / .17 * (hot ? 1.18 : 1 + Math.sin(t * 7) * .06)); p.ring.material.color.setHex(hot ? 0x3dff6a : 0xffd23a); p.ring.material.opacity = p.s === 'swing' ? .95 : .45;
         const vis = !!pr && pr.t; p.dots.forEach((d, k) => { d.visible = vis; if (!vis) return; const tt = pr.t * (k + 1) / (p.dots.length + 1); d.position.set(pr.bx + pr.vx0 * tt, pr.by + VY0 * tt - GR * tt * tt / 2, ZF * (1 - tt / pr.t)); d.scale.setScalar(.6 + k / p.dots.length * .8); });
         p.end.visible = vis; if (vis) { p.end.position.set(pr.x, yLand(p) - R * .3, 0); p.end.material.color.setHex(hot ? 0x3dff6a : col(i)); } }); tg.place(); };
-    step(0, 0); const pre = setInterval(() => step(0, .016), 16); // ya se mece durante la cuenta regresiva
+    step(0, 0); const pre = setInterval(() => !window.kPause?.paused && step(0, .016), 16); // ya se mece durante la cuenta regresiva
     const off = C.pads(S0.pl, 'tap', tap); await sleep(60); fit(); await C.countdown(); clearInterval(pre); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); step(t, Math.min(dt, .05)); return t >= D; });
     st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.dots.forEach(d => d.visible = false); p.end.visible = false; }); await C.banner('¡Tiempo!', 900);

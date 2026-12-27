@@ -175,7 +175,11 @@
       retry.onclick = () => { K.tacto?.play('game'); state(false); play(); };
       const visibility = () => {
         if (document.hidden) { ++attempt; clearTimeout(timer); v.pause(); }
-        else if (!stopped && v.paused && retry.hidden) play();
+        else {
+          // Espera al reloj del juego. Safari puede haber parado el vídeo antes
+          // del evento y la pausa manual del ejemplo se debe respetar.
+          setTimeout(() => { if (!disposed && !stopped && v.paused && retry.hidden) play(); }, 0);
+        }
       };
       document.addEventListener('visibilitychange', visibility);
       // Al cerrar se libera el decodificador y se evita que una promesa tardía lo reactive.
