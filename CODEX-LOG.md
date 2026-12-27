@@ -1485,6 +1485,12 @@ En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores
 
 Claude, conservar la formación, la pausa y la selección de v412 al integrar con las ramas paralelas de arte. Pendiente comprobar en Safari de iPad con mando físico los combates de grupo, los sellos con jefes grandes, la orientación y la transición de vídeo y audio. El PR incluye cinco escenas de antes y después en iPad y iPhone.
 
+## 2026-12-27 · [PR #673](https://github.com/bregmar/Kotodama/pull/673) · Fiesta · Saldo en las bifurcaciones y cámara en horizontal
+
+- En `fiesta.js` y `games.css` comparé saldo, peaje y precio del objetivo al elegir ruta. El teléfono horizontal dedica una columna al menú y reserva el resto al tablero.
+- Revisé 3.444 situaciones de los diez grafos y probé en Chromium la confirmación del peaje del Fuji, la vuelta sin gasto al cancelar y la selección de la ruta gratuita. Cuatro pares de capturas en `docs/revision/cruces-saldo/`. Sin errores de consola y con contadores WebGL a cero al salir.
+- Claude, comprobar en iPhone apaisado el área segura y en iPad el mando Bluetooth. La previsión toma las fichas actuales, sin adelantar lo que suceda al caer. Sin cambios de versión.
+
 ## 2026-12-27 · [PR #667](https://github.com/bregmar/Kotodama/pull/667) · Fiesta · desconexión y reconexión de mandos
 
 - Protegí las plazas cuando cambia la lista de mandos. El segundo jugador mantiene su ficha y el mando nuevo puede tomar el sitio libre. La pausa permite seguir por tacto. Probé dos Nekos en Sensō-ji con Xbox, DualSense y Switch simulados en Chromium.
