@@ -395,6 +395,65 @@ const tirada = {
   monje: [6, 6, .9], buda: [8, 6, .9]
 };
 const entradaDado = t => Math.sin(Math.min(1, Math.max(0, t * 3.8)) * Math.PI / 2) ** 2;
+// Pequeñas acciones durante el silencio del turno. La mirada se adelanta,
+// el brazo acompaña y el codo vuelve al reposo después del hombro. Dos
+// pulsos permiten tanto un gesto sostenido como una respuesta a contratiempo.
+// Ángulos en grados. No se escriben pistas de manos, pies ni escala.
+const descansos = {
+  //                  mira    alza izquierda/derecha    codos
+  neko:      (p,a,b) => p( 22*a, -12*a,  9*b, 35*a+8*b,  3*b, 26*a,  0), // mira la patita
+  kitsune:   (p,a,b) => p(-24*a+9*b, 5*b, -9*a,  2*b, 20*a,  1*b, 12*a), // escucha y se vuelve
+  inoshishi: (p,a,b) => p(  5*b, 12*a+8*b, 0,  9*a,  9*a,  7*b,  7*b), // olfatea dos veces
+  komaa:     (p,a,b) => p( 19*a,  9*b,  4*a, 22*a,  5*b, 18*a,  3*b),
+  komaun:    (p,a,b) => p(-16*a, -9*b, -4*a,  5*a, 20*b,  3*a, 18*b),
+  kappa:     (p,a,b) => p(-12*a+14*b, -4*a, 7*a-6*b, 23*b, 26*a, 19*b, 18*a), // boga
+  ryu:       (p,a,b) => p( -9*a, 12*a-6*b, -4*b, 16*b, 19*a, 11*b, 15*a),
+  grulla:    (p,a,b) => p( 22*a, -7*b,  8*a, 20*a, 14*b,  2*a,  4*b), // estira un ala
+  fenix:     (p,a,b) => p( -5*b, 10*a,  4*b, 18*a+7*b, 18*a+7*b, 4*b, 4*b),
+  tengu:     (p,a,b) => p(-18*a, -6*a, -5*b,  6*b, 19*a,  4*b,  8*a),
+  kodama:    (p,a,b) => p( 11*a-9*b, 7*b, 12*a-8*b, 31*a, 15*b,  6*a, 5*b),
+  raijin:    (p,a,b) => p( 13*a-11*b, -8*b, -4*a, 24*a, 24*b, 20*a, 20*b), // marca dos tiempos
+  zumian:    (p,a,b) => p(  0, 5*a-13*b, 0, 17*a, 17*a, 16*b, 16*b), // afloja hombros y asiente
+  geisha:    (p,a,b) => p(-16*a, -8*a, -6*b,  2*b, 12*a,  4*b, 11*a),
+  samurai:   (p,a,b) => p(-19*a, -9*b,  0,  5*a, 22*a,  4*a, 16*b),
+  monje:     (p,a,b) => p( -6*a, -12*a+4*b, -2*b,  5*a, 5*a,  4*b,  4*b),
+  buda:      (p,a,b) => p(  6*b, 11*a-3*b, 3*b,  8*a,  8*a,  3*b,  3*b),
+  mono:      (p,a,b) => p( 16*a-13*b, 5*a, 7*b, 12*a, 10*b,  7*a, 7*b),
+  shafu:     (p,a,b) => p(-17*a, 6*b, 0, 6*a, 12*b, 6*a, 7*b),
+  yukata:    (p,a,b) => p( 14*a, -5*b, 4*b, 9*a, 5*b, 5*a, 3*b),
+  abuelo:    (p,a,b) => p( -8*a, -8*a-4*b, -3*a, 3*a, 4*b, 3*a, 4*b)
+};
+const descanso = (id, periodo, ficha) => {
+  const accion = descansos[id];
+  if (!accion || localStorage.kFzFirmas === '0') return null;
+  const pulso = x => x <= 0 || x >= 1 ? 0 : Math.sin(x*Math.PI) ** 2;
+  const pose = { giro:0, alto:0, lado:0, izq:0, der:0, cizq:0, cder:0, acento:0 };
+  let reloj = 0, mezcla = 0, lanzado = false;
+  const ritmo = .80 + periodo * .075;
+  const marcar = (giro, alto, lado, izq, der, cizq, cder) => {
+    pose.giro += (giro * DEG - pose.giro) * mezcla;
+    pose.alto += (alto * DEG - pose.alto) * mezcla;
+    pose.lado += (lado * DEG - pose.lado) * mezcla;
+    pose.izq = izq * DEG; pose.der = der * DEG;
+    pose.cizq = cizq * DEG; pose.cder = cder * DEG;
+  };
+  return (dt, libre) => {
+    // En el tablero los vecinos no se mueven a coro. En la vitrina
+    // termina primero la bienvenida. Cada acción deja unos segundos de calma.
+    reloj = libre ? reloj + dt : 0;
+    const inicio = ficha?.escaparate ? 2.65 : 1.45 + (periodo * 2.3) % 3.6;
+    if (!lanzado && reloj < inicio) return null;
+    const t = ((reloj - inicio) % (5.5 + periodo * .66)) / ritmo;
+    mezcla = 1 - Math.exp(-dt * (libre ? 13 : 18));
+    const a = pulso(t / 1.24), b = pulso((t - .65) / .79);
+    if (!lanzado && !a && !b) return null;
+    accion(marcar, a, b);
+    pose.acento += (a - pose.acento) * mezcla;
+    lanzado = !!(a || b || Math.max(Math.abs(pose.giro), Math.abs(pose.alto),
+      Math.abs(pose.lado), pose.acento) > .0001);
+    return pose;
+  };
+};
 A.porte = (m, id, actos) => {
   const perfil = porte[id];
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -421,7 +480,8 @@ A.porte = (m, id, actos) => {
     brazos.push({ b, lado, eje: eje.applyQuaternion(inv), antes: b.quaternion.clone(),
       despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
   });
-  let espera = 0;
+  const reposo = descanso(id, periodo, ficha);
+  let espera = 0, gesto;
   let aplicado = false, tiempo = 0, compas = 0, abanicar = 0;
   const undo = () => {
     if (!aplicado) return;
@@ -438,7 +498,7 @@ A.porte = (m, id, actos) => {
   };
   // Los dedos conservan su postura de agarre y nunca se escalan. La manga
   // acompaña al antebrazo con un leve retraso al cambiar de ritmo.
-  const tick = (dt, activos) => {
+  const tick = (dt, activos, libre) => {
     tiempo += dt;
     let pausa = 0, paso = 0, balance = 0;
     for (const a of activos) {
@@ -464,17 +524,22 @@ A.porte = (m, id, actos) => {
     const primero = listo ? impulso * entradaDado(espera) : 0;
     const segundo = listo ? impulso * entradaDado(espera - demora) * dado[2] : 0;
     const baja = dado && mira < -.5;
+    gesto = reposo?.(dt, libre && pausa > .995 && Math.abs(mira) < .01);
     for (const pieza of brazos) {
       const { b, lado, flexion, eje, antes, despues } = pieza;
       const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
       const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
       const andando = flexion ? codo * (.8 - lado * compas * .72) : caida * (.55 + lado * compas * .28);
       let meta = quieto * pausa + andando * paso;
+      if (gesto) {
+        if (flexion) meta += lado > 0 ? gesto.cizq : gesto.cder;
+        else meta -= lado > 0 ? gesto.izq : gesto.der;
+      }
       if ((listo || baja) && pausa) {
         const brazo = lado === mano ? primero : segundo;
         const abre = (flexion ? dado[1] : dado[0]) * DEG;
-        const gesto = listo ? brazo * (1 + aire * .09) : -.19;
-        meta += (flexion ? abre : -abre) * pausa * gesto;
+        const preparar = listo ? brazo * (1 + aire * .09) : -.19;
+        meta += (flexion ? abre : -abre) * pausa * preparar;
       }
       pieza.giro += (meta - pieza.giro) * (1 - Math.exp(-dt * (flexion ? 11 : 17)));
       antes.copy(b.quaternion);
@@ -490,6 +555,7 @@ A.porte = (m, id, actos) => {
       abanico.rotateX(abanicar);
     }
     aplicado = true;
+    return gesto;
   };
   // La punta sigue a la pisada con retraso y cada oreja amortigua el
   // apoyo de su lado. Si escucha o habla se conserva su expresión.
@@ -500,7 +566,8 @@ A.porte = (m, id, actos) => {
       const w = d.b.morphTargetInfluences;
       const base = d.previo = w[d.i];
       if (d.nombre === 'cola' || d.nombre === 'mangas') {
-        const impulso = d.nombre === 'cola' ? .55 * punta : .54 * compas;
+        const acento = gesto?.acento || 0;
+        const impulso = d.nombre === 'cola' ? .55 * punta + .35 * acento : .54 * compas + .18 * acento;
         w[d.i] = base + (1 - Math.abs(base)) * impulso;
       } else {
         const impulso = Math.max(0, d.nombre === 'earL' ? compas : -compas);

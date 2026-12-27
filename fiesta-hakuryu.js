@@ -375,6 +375,7 @@
     const front = new TH.Vector3(), aim = new TH.Vector3(), behind = new TH.Vector3();
     let yaw = 0, pitch = 0, fase = 0, banqueo = 0;
     const rumbo = new TH.Vector3(), tramo = new TH.Vector3();
+    let espera = 0, curiosea = 0;
     const vuelo = ondular && localStorage.kFzVida !== '0';
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false);
       // En selección el usuario gira el pedestal, no la trayectoria del dragón.
@@ -408,11 +409,22 @@
       const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
       if (vuelo) expresar(dt, mirada);
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
-      const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - yaw;
+      // Hakuryū inclina el hocico, se asoma y vuelve a mirar al frente.
+      // La curva recorre el cuello a través de la cadena existente. El
+      // giro no altera la trayectoria, las distancias ni el eje del pedestal.
+      if (vuelo) {
+        const libre = (local || (mirada?.enTablero && !hold && mv < .15)) &&
+          !act && !forced && !dado && !mirada?.cara && !g.userData.gaze && !voz;
+        espera = libre ? espera + dt : 0;
+        const u = (espera - 1.2) % 7.3;
+        const asoma = smooth(u / .55) - smooth((u - .88) / .82);
+        curiosea += (asoma - curiosea) * (1 - Math.exp(-dt * 12));
+      }
+      const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - .43 * curiosea - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + .07 * voz + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + .07 * voz + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
