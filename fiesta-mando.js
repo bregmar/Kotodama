@@ -76,21 +76,66 @@
 #kmdmap .kmd-tag.cur{outline:3px solid #ffd451;outline-offset:2px}
 #kmdmap .kmd-tag.sel{transform:translate(-50%,-100%) scale(1.18)}
 #kmdmap .kmd-tag em{font-style:normal;font-size:.78em;background:#0006;border-radius:999px;padding:.12em .5em}
-#kmdpz{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0a0604b0,#000d);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:kmdIn .22s ease-out}
+#kmdpz{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;box-sizing:border-box;
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at center,#14142d7d,#090925d4);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:kmdIn .2s ease-out}
 @keyframes kmdIn{from{opacity:0}to{opacity:1}}
-#kmdpz .kmd-pads{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;font:700 12px/1.3 system-ui;color:#f3e2bd}
+#kmdpz .kmd-box{box-sizing:border-box;width:min(100%,740px);max-height:100%;min-height:0;overflow:auto;display:grid;grid-template-columns:40% minmax(0,1fr);
+  border-radius:30px;background:linear-gradient(145deg,#354676,#232751 62%,#191b40);border:3px solid #ffdf92;
+  box-shadow:0 20px 60px #040516aa,inset 0 2px #fff2,0 0 0 4px #151633;color:#fff;font:800 17px/1.15 'Baloo 2',system-ui,sans-serif;animation:kmdUp .26s cubic-bezier(.2,1.24,.4,1)}
+@keyframes kmdUp{from{transform:translateY(18px) scale(.96)}to{transform:none}}
+#kmdpz .kmd-vista{isolation:isolate;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:9px;
+  min-width:0;padding:28px 22px;background:linear-gradient(150deg,#61cfe4,#3863ad);border-right:2px solid #ffdf9270}
+#kmdpz .kmd-vista img,#kmdpz .kmd-vista:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
+#kmdpz .kmd-vista:after{content:'';background:linear-gradient(transparent 30%,#10204520 46%,#0c1031ed 100%);z-index:-1}
+#kmdpz .kmd-ronda{border-radius:50px;background:linear-gradient(#fff6c8,#ffcc5e);color:#512a14;box-shadow:0 3px #aa5923,0 4px 12px #14133399;padding:6px 13px;font-size:16px}
+#kmdpz .kmd-lugar{font-size:clamp(22px,3vw,27px);line-height:1.08;text-wrap:balance;text-shadow:0 3px 0 #0c173e,0 0 10px #10142e;overflow-wrap:anywhere}
+#kmdpz .kmd-panel{padding:24px 26px 26px;min-width:0}
+#kmdpz h2{margin:0;color:#fff2c4;font:inherit;font-size:1.9em;letter-spacing:-.015em;text-align:left;text-shadow:0 3px 0 #131531}
+#kmdpz .kmd-estado{display:flex;gap:13px;align-items:center;background:#101739a8;margin:14px 0 20px;border-radius:18px;padding:13px 15px;--ac:#95ceff;text-align:left;box-shadow:inset 0 1px #0004,0 1px #fff2}
+#kmdpz .kmd-estado.ok{--ac:#74edcc}
+#kmdpz .kmd-estado.aviso{--ac:#ffcd79}
+#kmdpz .kmd-estado i{border-radius:50%;display:grid;place-items:center;background:var(--ac);color:#151c41;height:32px;width:32px;flex:none;box-shadow:0 0 0 3px #ffffff1c}
+#kmdpz .kmd-estado strong{display:block;color:var(--ac);font:inherit;font-size:1.05em}
+#kmdpz .kmd-estado span{display:block;font:650 14px/1.34 system-ui,sans-serif;margin-top:3px;color:#f3f5ff;overflow-wrap:anywhere}
+#kmdpz svg{width:22px;height:22px;flex:none}
+#kmdpz .kmd-acciones{display:grid;gap:10px}
+#kmdpz .kmd-b{display:flex;align-items:center;gap:.68em;width:100%;min-height:51px;padding:.4em 1em;border-radius:16px;border:2px solid #fff2;background:linear-gradient(#444f83,#343c72);
+  box-shadow:0 4px #101634;color:#fff;font:inherit;font-size:1.1em;text-align:left;cursor:pointer;transition:transform .16s;outline-offset:3px}
+#kmdpz .kmd-b span{flex:1}
+#kmdpz .kmd-b b{padding:2px 12px;border-radius:20px;background:#14153633}
+#kmdpz .kmd-b.bad{color:#ffddda;background:linear-gradient(#622e52,#502742);border-color:#ff958666}
+#kmdpz .kmd-b.on{border-color:#fff4c3;background:linear-gradient(#fff0a4,#ffbf41);color:#45230e;box-shadow:0 4px #ae5918,0 6px 18px #e4ab3c44;transform:scale(1.018);outline:none}
+#kmdpz .kmd-b.bad.on{background:linear-gradient(#ffb9a8,#ff8268);color:#421523;border-color:#ffd0c4;box-shadow:0 4px #972b37}
+#kmdpz .kmd-b:active{transform:translateY(2px) scale(.985)}
+#kmdpz .kmd-help,#kmdpz .kmd-pads{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;font:750 13px/1.25 system-ui,sans-serif;color:#e1eaff}
+#kmdpz .kmd-help{gap:20px;margin:16px 0 6px}
+#kmdpz .kmd-help span{display:inline-flex;align-items:center;gap:.4em}
 #kmdpz .kmd-pads span{border-radius:20px;padding:4px 10px;background:#ffffff14}
 #kmdpz .kmd-pads .active{background:#ffe399;color:#311609}
-#kmdpz .kmd-box{box-sizing:border-box;max-height:94vh;overflow:auto;width:min(92vw,460px);padding:1.3em 1.3em 1.1em;border-radius:26px;background:linear-gradient(#2c1b10,#140b06);border:3px solid #e4ab3c;box-shadow:0 20px 60px #000c,inset 0 2px #fff2,inset 0 0 0 6px #0000,0 0 0 2px #2a1506;color:#fff;text-align:center;animation:kmdUp .28s cubic-bezier(.2,1.4,.4,1)}
-@keyframes kmdUp{from{transform:translateY(24px) scale(.94)}to{transform:none}}
-#kmdpz h2{margin:0;font:900 2.1em/1 'Baloo 2',system-ui,sans-serif;letter-spacing:.2em;color:#fff3bd;text-shadow:0 3px 0 #7c4c0f,0 0 18px #e4ab3c88}
-#kmdpz .kmd-sub{margin:.3em 0 .9em;font:800 .95em/1.3 system-ui,sans-serif;color:#f3e2bd;opacity:.85}
-#kmdpz .kmd-b{display:flex;align-items:center;gap:.6em;width:100%;margin:.42em 0;padding:.62em 1em;border-radius:16px;border:2px solid #e4ab3c66;background:linear-gradient(#3b2617,#22150b);color:#fff;font:900 1.12em/1.1 'Baloo 2',system-ui,sans-serif;text-align:left;cursor:pointer}
-#kmdpz .kmd-b span{flex:1}
-#kmdpz .kmd-b.on{border-color:#ffd451;background:linear-gradient(#ffe38a,#e4ab3c);color:#2a1506;box-shadow:0 0 0 3px #ffd45155,0 6px 18px #e4ab3c55;transform:scale(1.03)}
-#kmdpz .kmd-b.bad.on{background:linear-gradient(#ffb3a1,#e2553a);color:#fff;border-color:#ffd0c4}
-#kmdpz .kmd-help{display:flex;justify-content:center;flex-wrap:wrap;gap:.3em 1.1em;margin-top:.9em;padding-top:.75em;border-top:1px solid #e4ab3c44;font:800 .86em/1.2 system-ui,sans-serif;color:#f3e2bd}
-#kmdpz .kmd-help span{display:inline-flex;align-items:center;gap:.35em}
+@media(max-width:700px) and (min-height:501px){
+  #kmdpz .kmd-box{width:min(100%,420px);grid-template-columns:minmax(0,1fr);font-size:16px}
+  #kmdpz .kmd-vista{min-height:clamp(100px,20vh,154px);padding:16px 18px;gap:7px;border:0}
+  #kmdpz .kmd-vista:after{background:linear-gradient(30deg,#0c1031f5,transparent 84%)}
+  #kmdpz .kmd-ronda{font-size:14px}
+  #kmdpz .kmd-panel{padding:15px 17px 22px}
+  #kmdpz h2{font-size:1.65em}
+  #kmdpz .kmd-estado{margin:9px 0 15px;padding:12px}
+}
+@media(max-height:500px){
+  #kmdpz .kmd-box{grid-template-columns:32% minmax(0,1fr);font-size:15px}
+  #kmdpz .kmd-vista{padding:16px}
+  #kmdpz .kmd-lugar{font-size:22px}
+  #kmdpz .kmd-panel{padding:10px 16px 14px}
+  #kmdpz h2{font-size:1.5em}
+  #kmdpz .kmd-estado{padding:7px 12px;margin:5px 0 9px}
+  #kmdpz .kmd-estado span{font-size:13px;margin:0}
+  #kmdpz .kmd-acciones{gap:6px}
+  #kmdpz .kmd-b{min-height:44px;padding:.22em .75em}
+  #kmdpz .kmd-help{display:none}
+  #kmdpz .kmd-pads{margin-top:8px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){#kmdpz,#kmdpz .kmd-box{animation:none}#kmdpz .kmd-b{transition:none}}
 .fz-top .kmd-pzb{display:inline-flex;align-items:center;justify-content:center}
 .fz-top .kmd-pzb i{display:block;width:1em;height:1em;background:linear-gradient(90deg,currentColor 0 32%,transparent 32% 68%,currentColor 68%)}
 .kmd-hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 2.6em);z-index:6;display:flex;gap:.7em;padding:.28em .8em;border-radius:999px;background:#0b0705b8;border:1.5px solid #e4ab3c77;color:#fff;font:800 12px/1 system-ui,sans-serif;pointer-events:none}
@@ -276,19 +321,84 @@
     if (e(BTN_PAUSE)) return closeMap(true); };
 
   // ---------- pausa ----------
-  let PB = null, pzSel = 0, askExit = false;
-  const pzItems = () => { const s = S(), out = [{ k: 'go', t: 'Seguir jugando', g: fam() ? pzG() : '' }];
-    if (board(s)) out.push({ k: 'map', t: 'Ver el mapa', g: fam() ? mapG() : '' });
-    if (K.MUS) out.push({ k: 'mus', t: 'Música: ' + (K.MUS.on ? 'Sí' : 'No') });
-    out.push(askExit ? { k: 'no', t: 'No, seguir en la Fiesta' } : { k: 'exit', t: 'Salir de la Fiesta', bad: 1 }); if (askExit) out.push({ k: 'yes', t: 'Sí, salir (queda guardada)', bad: 1 });
-    return out; };
-  const drawPause = () => { if (!PB) return; const s = S(), f = fam(), it = pzItems(); pzSel = Math.max(0, Math.min(it.length - 1, pzSel));
-    const rd = ($('#fzround') || {}).textContent || '';
-    PB.innerHTML = `<div class="kmd-box" role="dialog" aria-label="Pausa"><h2>PAUSA</h2><div class="kmd-sub">${askExit ? 'La partida queda guardada en «Continuar».' : esc(rd || 'Fiesta Kotodama')}</div>
-      <div class="kmd-pads">${padList()}</div>
-      ${it.map((x, j) => `<button class="kmd-b${j === pzSel ? ' on' : ''}${x.bad ? ' bad' : ''}" data-k="${x.k}"><span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}
-      ${f ? `<div class="kmd-help"><span>${mapG()} Mapa</span><span>${pzG()} Pausa</span><span>${okG()} Elegir</span><span>${bkG()} Seguir</span></div>` : `<div class="kmd-help"><span>Toca una opción para continuar</span></div>`}</div>`;
-    $$('.kmd-b', PB).forEach((b, j) => { b.onclick = (e) => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); }; }); };
+  let PB = null, pzSel = 0, askExit = false, punto, fallo = false;
+  const estado = () => K.partidas?.estado?.('fz', S()) || { tipo: 'practica' };
+  const pictos = {
+    go: '<path fill="currentColor" stroke="none" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/>',
+    map: '<path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6 3V6"/>',
+    mus: '<path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="15" rx="3" ry="2.5" fill="currentColor"/>',
+    exit: '<path d="M11 3H4v18h7M9 12h13m-5-5 5 5-5 5"/>',
+    retry: '<path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/>',
+    ok: '<path d="M4 13l5 5L20 6" stroke-width="3.5"/>',
+    aviso: '<path d="M12 5v9m0 4v.5" stroke-width="3.5"/>',
+    inicio: '<path d="M12 5v8l5 2"/>'
+  };
+  const picto = k => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${pictos[k]}</svg>`;
+  // Es el punto que leerá «Continuar», no la ronda que muestra el tablero.
+  const destino = ({ data: d }, aviso = false) => {
+    if (d.ph === 'podio') return aviso ? 'Volverás a la entrega de premios.' : 'Premios y ganador';
+    const jugador = d.pl?.[d.ord?.[d.i] ?? d.i];
+    const fase = d.ph === 't' && jugador ? 'turno de ' + jugador.name : d.ph === 'm' ? 'antes del minijuego' : 'inicio de ronda';
+    if (!aviso) return `Ronda ${d.round} · ${fase[0].toUpperCase() + fase.slice(1)}`;
+    if (d.ph === 'm') return `Volverás a la ronda ${d.round}, antes del minijuego.`;
+    if (d.ph === 't' && jugador) return `Volverás al ${fase} en la ronda ${d.round}.`;
+    return `Volverás al inicio de la ronda ${d.round}.`;
+  };
+  const parte = () => {
+    const { tipo, auto, reintento } = punto;
+    if (tipo === 'practica') return ['inicio', 'Práctica', 'Esta partida no se guarda.'];
+    if (tipo === 'fin') return ['ok', 'Fiesta terminada', 'Ya se repartieron los premios.'];
+    if (tipo === 'inicio') return ['inicio', 'Preparando la partida', 'Se guardará al empezar la primera ronda.'];
+    if (tipo === 'manual') return ['ok', 'Copia manual', 'La encontrarás en Partidas guardadas.'];
+    if (tipo === 'listo') return ['ok', 'Guardado en «Continuar»', destino(auto)];
+    const titulo = fallo ? 'Aún no se pudo guardar' : 'Falta guardar tu avance';
+    const detalle = auto ? destino(auto, true) : 'Si sales, perderás el avance de esta partida.';
+    return ['aviso', titulo, detalle + (reintento && fallo ? ' Revisa el espacio disponible.' : '')];
+  };
+  const pzItems = () => {
+    const out = [{ k: 'go', t: 'Seguir jugando', g: fam() ? pzG() : '' }];
+    if (punto.reintento) out.push({ k: 'retry', t: 'Reintentar guardado' });
+    if (askExit) {
+      out.push({ k: 'yes', t: punto.tipo === 'pendiente' ? 'Salir sin guardar lo último' : 'Salir de la Fiesta', bad: true });
+    } else {
+      if (board(S())) out.push({ k: 'map', t: 'Ver el mapa', g: fam() ? mapG() : '' });
+      if (K.MUS) out.push({ k: 'mus', t: 'Música', g: `<b>${K.MUS.on ? 'Sí' : 'No'}</b>` });
+      out.push({ k: 'exit', t: 'Salir de la Fiesta' });
+    }
+    return out;
+  };
+  const selectPause = (j, foco = false) => {
+    const filas = $$('.kmd-b', PB);
+    pzSel = (j + filas.length) % filas.length;
+    filas.forEach((b, i) => b.classList.toggle('on', i === pzSel));
+    const b = filas[pzSel];
+    if (foco) b.focus({ preventScroll: true });
+    b.scrollIntoView({ block: 'nearest' });
+  };
+  const drawPause = () => {
+    if (!PB) return;
+    const s = S(), B = G.FZ_BOARDS[s.bi], vista = G.FZ_VISTA_MAPA(s.bi);
+    punto = estado();
+    const [icono, titulo, detalle] = parte(), it = pzItems(), f = fam();
+    const ronda = Math.min(s.round, s.rounds);
+    PB.innerHTML = `<div class="kmd-box" role="dialog" aria-modal="true" aria-labelledby="kmdtitulo" aria-describedby="kmdestado">
+      <div class="kmd-vista">
+        <img alt="" src="${esc(vista)}" onerror="this.remove()">
+        <div class="kmd-ronda">Ronda ${ronda} de ${s.rounds}</div>
+        <div class="kmd-lugar">${esc(B.n).replace(/-/g, '&#8209;')}</div>
+      </div>
+      <div class="kmd-panel">
+        <h2 id="kmdtitulo">${askExit ? '¿Salir de la Fiesta?' : 'Pausa'}</h2>
+        <div class="kmd-estado ${icono}" id="kmdestado" role="status"><i>${picto(icono)}</i><div><strong>${esc(titulo)}</strong><span>${esc(detalle)}</span></div></div>
+        <div class="kmd-acciones">${it.map(x => `<button class="kmd-b${x.bad ? ' bad' : ''}" data-k="${x.k}">${picto(x.bad ? 'exit' : x.k)}<span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}</div>
+        ${f ? `<div class="kmd-help"><span>${okG()} Elegir</span><span>${bkG()} Seguir</span></div><div class="kmd-pads">${padList()}</div>` : ''}
+      </div></div>`;
+    $$('.kmd-b', PB).forEach((b, j) => {
+      b.onclick = e => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); };
+      b.onfocus = () => { if (pzSel !== j) selectPause(j); };
+    });
+    selectPause(Math.min(pzSel, it.length - 1), true);
+  };
   addEventListener('kotodama-pad', () => {
     navK = '';
     if (mode === 'pause') drawPause();
@@ -297,19 +407,44 @@
       $('.kmd-top small', MP.box).textContent = fam() ? 'El juego está en pausa' : 'El juego está en pausa · toca Volver al terminar';
     }
   });
-  const openPause = () => { if (!inGame()) return false; if (!PZ.paused) snd('in'); PZ.on(); mode = 'pause'; askExit = false; pzSel = 0;
-    if (!PB) { PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB); PB.addEventListener('pointerdown', (e) => e.stopPropagation()); }
-    drawPause(); kick(); return true; };
+  const openPause = (salir = false) => {
+    if (!inGame()) return false;
+    if (!PZ.paused) snd('in');
+    PZ.on(); mode = 'pause'; askExit = salir; fallo = false; pzSel = 0;
+    if (!PB) {
+      PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB);
+      PB.addEventListener('pointerdown', e => e.stopPropagation());
+      PB.onkeydown = e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); return closePause(); }
+        if (['Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+          e.preventDefault();
+          selectPause(pzSel + (e.shiftKey || e.key === 'ArrowUp' ? -1 : 1), true);
+        }
+      };
+    }
+    drawPause(); kick(); return true;
+  };
   const closePause = (resume = true) => { if (PB) { PB.remove(); PB = null; } mode = null; if (resume) { consumirCierre(); PZ.off(); snd('out'); } };
-  const pick = (k) => { if (k === 'go') return closePause();
+  const pick = (k) => {
+    if (k === 'go') return closePause();
     if (k === 'map') { closePause(false); if (!openMap(true)) PZ.off(); return; }
     if (k === 'mus') { K.MUS.set(!K.MUS.on); drawPause(); return; }
+    if (k === 'retry') {
+      fallo = !K.partidas.reintentar('fz', S());
+      if (!fallo) pzSel = 0;
+      drawPause(); return;
+    }
     if (k === 'exit') { askExit = true; pzSel = 0; drawPause(); return; }
-    if (k === 'no') { askExit = false; pzSel = 0; drawPause(); return; }
-    if (k === 'yes') { closePause(); const x = $('#fzx'); if (x) { const c = window.confirm; window.confirm = () => true; try { x.click(); } finally { window.confirm = c; } } } };
+    if (k === 'yes') {
+      const actual = estado();
+      if (actual.tipo !== punto.tipo || actual.auto?.t !== punto.auto?.t) { pzSel = 0; drawPause(); return; }
+      closePause(); G.FZ_SALIR();
+    }
+  };
   const pausePad = (gp, e) => { const A = gp.axes, B = gp.buttons; let ay = A[1] || 0; if (pr(B[12])) ay = -1; if (pr(B[13])) ay = 1; const now = PZ.rawNow();
-    const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; const n = pzItems().length; pzSel = (pzSel + d + n) % n; drawPause(); snd('nav'); } } else navK = '';
-    if (e(OK(gp))) { const it = pzItems()[pzSel]; if (it) pick(it.k); return; }
+    const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; selectPause(pzSel + d, true); snd('nav'); } } else navK = '';
+    if (e(OK(gp))) { $('.kmd-b.on', PB)?.click(); return; }
     if (e(BK(gp)) || e(BTN_PAUSE)) return closePause();
     if (BTN_MAP.some(e) && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
 
@@ -340,11 +475,11 @@
       if (m && board(S())) { syncHeld(gp, k); openMap(false); return true; }
       if (z) { syncHeld(gp, k); openPause(); return true; }
       return false; },
-    map: openMap, pause: openPause, mode: () => mode, 
+    map: openMap, pause: () => openPause(), salir: () => openPause(true), mode: () => mode,
   };
 
   // botón de pausa en la barra de arriba (para jugar con el dedo) y recordatorio «− Mapa · + Pausa» si hay control
-  const boardHint = () => { const tr = $('#fzov .fz-top .fz-tr'); if (tr && !$('.kmd-pzb', tr) && S()) { const b = document.createElement('button'); b.className = 'pz-x kmd-pzb'; b.id = 'kmdpzb'; b.title = 'Pausa'; b.innerHTML = '<i></i>'; b.onclick = (e) => { e.stopPropagation(); openPause(); }; tr.appendChild(b); }
+  const boardHint = () => { const tr = $('#fzov .fz-top .fz-tr'); if (tr && !$('.kmd-pzb', tr) && S()) { const b = document.createElement('button'); b.className = 'pz-x kmd-pzb'; b.id = 'kmdpzb'; b.title = 'Pausa'; b.setAttribute('aria-label', 'Pausa'); b.innerHTML = '<i></i>'; b.onclick = (e) => { e.stopPropagation(); openPause(); }; tr.appendChild(b); }
     const ov = $('#fzov'), hasPad = !!(G.FZ_GPON && G.FZ_GPON()), h = ov && $('.kmd-hint', ov);
     if (ov && hasPad && inGame() && !h) { const d = document.createElement('div'); d.className = 'kmd-hint'; ov.appendChild(d); }
     if (h && (!hasPad || !inGame())) h.remove();
