@@ -66,6 +66,11 @@
 - Ejecuté 216 combinaciones de vista y estructura con V8. Diez láminas en `docs/revision/rpg-templos-433/` muestran los pintores con un lienzo de software.
 - Claude, comprobar el paso bajo las puertas con mando y la oclusión de Kaito en iPad e iPhone. Faltan las capturas desde navegador. Sin cambio de versión.
 
+## 2026-12-27 · [PR #769](https://github.com/bregmar/Kotodama/pull/769) · Fiesta · Reduce el trabajo por cuadro y mide las caídas de ritmo por ronda
+
+- Se retiran materiales y lotes que salen de la escena antes del cierre del minijuego. Las figuras flexibles se actualizan al dibujarse y se evita recorrer todo el tablero una vez extra por cuadro. El medidor opcional separa tablero y minijuegos en un gráfico por ronda.
+- Pendiente para Claude. Probar 25 rondas de Kinkaku-ji en el iPad físico y guardar el CSV por ronda antes de pulsar Finalizar.
+
 ## 2026-12-27 · [PR #751](https://github.com/bregmar/Kotodama/pull/751) · Fiesta · Rotación sin repeticiones inmediatas y cierres de cuatro juegos de grupo
 
 - Mejoré la rotación en `fiesta.js` y la salida de Bola Loca, Nube Veloz, el Buda y ¿Dónde está Tanuki? en sus cuatro módulos de minijuegos. Corregí ventajas de orden al recoger burbujas, al caer y al contabilizar últimos puestos.
