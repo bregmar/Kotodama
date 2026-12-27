@@ -12,6 +12,12 @@
 - `tools/fiesta-nubes.js` y prueba WebGL acelerada en Chromium. Tras 100 viajes aislados el aumento pasó de 1.700 geometrías a cero. Con Kinkaku-ji abierto, 413 antes y después. Comparativas en `docs/revision/estabilidad424`.
 - Para Claude queda probar 25 rondas en iPad físico y vigilar la memoria tras varios minijuegos. Esta fuga por sí sola no confirma la causa del cierre de iOS. Sin tocar versión ni caché.
 
+## 2026-12-27 · [PR #684](https://github.com/bregmar/Kotodama/pull/684) · Derechos · Procedencia de los modelos 3D
+
+- Comprobé 338 GLB locales. Hay 326 con marcas coincidentes y 119 nuevas pistas en Arena. El inventario reconoce 639 recursos con indicios y quedan 2.006 sin ellos. Ninguno cambia automáticamente de licencia.
+- `tools/procedencia-glb.py`, pruebas y documentación en `docs/revision/pro-apple/modelos.md`. Pasan ambas verificaciones del inventario y el cotejo de la plantilla.
+- Claude, cotejar en privado los proyectos, permisos de insumos, modelos y animaciones y planes vigentes en la fecha de creación. Quedan pendientes las autorizaciones comerciales.
+
 ## 2026-12-27 · [PR #674](https://github.com/bregmar/Kotodama/pull/674) · Publicación de Kotodama 2.19 (v423)
 
 - Reuní #672 y #673. Fiesta compara el peaje con el precio del objetivo y deja espacio al camino en horizontal. El expediente registra la procedencia de los recursos por lote e incorpora los avisos de las dos fuentes. Sin cambios en la portada ni las invitaciones. Actualicé `version.json` y `sw.js` a v423.
