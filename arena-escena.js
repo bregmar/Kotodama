@@ -116,32 +116,118 @@ const snowpine = () => { const FX2 = G().FZ_FX2, B = FX2.B(); B.seg([0, 0, 0], [
 const makeTree = (k) => { const FX2 = G().FZ_FX2; if (k === 'acacia') return acacia(); if (k === 'palm') return palm(); if (k === 'snowpine') return snowpine(); return FX2[k] ? FX2[k]() : null; };
 
 // ---------- texturas de la plataforma ----------
-const platTex = (L, th, night) => { const S = 2048, C = S / 2;
-  const stone = rgb(L.stone).map(v => v * .86), dark = mixc(stone, [40, 34, 30], .35), trim = L.trim;
+// Una pieza del blasón, repetida alrededor del centro. Siluetas grandes para que
+// sigan leyéndose en el escorzo de la cámara baja y en el reflejo de los poderes.
+const crests = {
+  asia: [5, 'M0 -40 C-46 -66 -105 -172 -21 -237 L0 -209 L21 -237 C105 -172 46 -66 0 -40 Z'], // cerezo
+  america: [6, 'M-9 -42 Q-95 -124 -11 -236 L30 -202 L16 -157 L51 -181 Q83 -95 13 -42 L5 -166 Z'], // hojas
+  europa: [4, 'M0 -42 Q-18 -101 -117 -114 Q-93 -176 -20 -109 L-46 -183 L0 -242 L46 -183 L20 -109 Q93 -176 117 -114 Q18 -101 0 -42 Z'], // lirio
+  africa: [9, 'M0 -43 Q-66 -98 -29 -155 L0 -241 Q75 -163 13 -78 L9 -143 Z'], // sol
+  oceania: [4, 'M-17 -42 C-153 -164 73 -302 169 -150 Q75 -205 17 -162 C125 -172 104 -42 44 -68 Q98 -119 26 -127 Q-23 -123 -17 -42 Z'], // ola
+  india: [8, 'M0 -45 C-80 -122 -37 -136 0 -239 C37 -136 80 -122 0 -45 Z M0 -101 Q-21 -119 0 -166 Q21 -119 0 -101 Z'], // loto
+  artico: [6, 'M0 -45 L-16 -68 L-16 -96 L-67 -135 L-58 -158 L-16 -130 L-16 -177 L-35 -195 L0 -243 L35 -195 L16 -177 L16 -130 L58 -158 L67 -135 L16 -96 L16 -68 Z'], // cristal
+  dojo: [3, 'M-155 -163 C34 -327 279 -84 66 -19 C-4 2 -65 -103 12 -136 Q-34 -189 -155 -163 Z'] // tomoe
+};
+
+// El color y la emisión comparten el mismo dibujo. La máscara solo ilumina el
+// metal, dejando la laca en sombra alrededor de las auras de los combatientes.
+const inlay = (g, L, th, mask) => {
+  const [count, motif] = crests[th.bg] || crests.asia, petal = new Path2D(motif);
+  const turn = Math.PI * 2, ink = rgb(L.flag), metal = rgb(L.trim);
+  const lacquer = mask ? '#000' : hex(mixc(ink, [36, 32, 55], .52));
+  const deep = mask ? '#000' : hex(mixc(ink, [17, 19, 41], .8));
+  const gilt = mask ? '#fff' : g.createLinearGradient(-740, -590, 690, 750);
+  if (!mask) {
+    const shine = hex(mixc(metal, [255, 255, 242], .67));
+    [L.trim, shine, L.trim, shine, L.trim].forEach((c, i) => gilt.addColorStop(i / 4, c));
+  }
+  const band = (r, w, color) => {
+    g.beginPath(); g.arc(0, 0, r, 0, turn);
+    g.lineWidth = w; g.strokeStyle = color; g.stroke();
+  };
+  const disk = (r, color) => {
+    g.beginPath(); g.arc(0, 0, r, 0, turn); g.fillStyle = color; g.fill();
+  };
+
+  const blossom = () => {
+    g.save(); g.fillStyle = gilt;
+    for (let k = 0; k < count; k++) {
+      g.fill(petal, 'evenodd'); g.rotate(turn / count);
+    }
+    g.restore();
+  };
+
+  // Borde de laca y cenefa de olas. Un solo trazado por material.
+  band(966, 116, deep); band(964, 84, lacquer);
+  band(1006, 12, gilt); band(923, 12, gilt); band(895, 5, gilt);
+  if (!mask) {
+    g.save(); g.beginPath();
+    for (let k = 0; k < 96; k++) {
+      for (const r of [29, 17]) { g.moveTo(-r, -950); g.arc(0, -950, r, Math.PI, turn); }
+      g.rotate(turn / 96);
+    }
+    g.strokeStyle = hex(mixc(ink, metal, .52)); g.lineWidth = 5; g.stroke(); g.restore();
+  }
+
+  // Reservar la zona de los pies (a unos 520 px del centro) para las auras.
+  band(792, 7, gilt);
+  g.save(); g.fillStyle = gilt;
+  for (let i = 0; i < 8; i++) {
+    g.rotate(turn / 8);
+    g.beginPath(); g.moveTo(-196, -765); g.lineTo(0, -818);
+    g.lineTo(196, -765); g.lineTo(0, -788); g.closePath(); g.fill();
+    g.save(); g.translate(0, -794);
+    disk(78, deep); band(68, 9, gilt); disk(55, lacquer);
+    g.scale(.2, .2); blossom();
+    g.restore();
+  }
+  g.restore();
+
+  // Sello central. Las puntas marcan los ejes sin atravesar las auras.
+  disk(342, deep); disk(307, lacquer); disk(256, deep);
+  band(329, 13, gilt); band(264, 8, gilt); band(366, 5, gilt);
+  g.save(); g.fillStyle = gilt;
+  for (let i = 0; i < 16; i++) {
+    g.beginPath(); g.moveTo(0, -269); g.lineTo(-20, -296);
+    g.lineTo(0, i % 2 ? -319 : -389); g.lineTo(20, -296); g.closePath(); g.fill();
+    g.rotate(turn / 16);
+  }
+  g.restore();
+  if (!mask) {
+    const glaze = g.createLinearGradient(-65, -245, 65, 245);
+    glaze.addColorStop(0, deep); glaze.addColorStop(.42, lacquer); glaze.addColorStop(1, deep);
+    disk(252, glaze);
+    // Bisel de las incrustaciones. Los brillos se calculan una sola vez.
+    g.save(); g.translate(0, 7); g.strokeStyle = '#150f26'; g.lineWidth = 6;
+    for (let i = 0; i < count; i++) { g.stroke(petal); g.rotate(turn / count); }
+    g.restore();
+  }
+  blossom(); disk(30, gilt);
+};
+const platTex = (L, th) => { const S = 2048, C = S / 2;
+  const stone = rgb(L.stone).map(v => v * .77);
   const base = ctex(S, S, (g) => { g.fillStyle = hex(stone); g.fillRect(0, 0, S, S);
     // losas en anillos concéntricos con juntas
     const rings = [0, 150, 290, 430, 560, 690, 820, 930]; for (let i = 0; i < rings.length - 1; i++) { const r0 = rings[i], r1 = rings[i + 1], n = i ? 10 + i * 6 : 1;
       for (let k = 0; k < n; k++) { const a0 = k / n * Math.PI * 2 + i * .2, a1 = (k + 1) / n * Math.PI * 2 + i * .2; const v = (Math.random() - .5) * 26; g.fillStyle = hex(stone.map(c => c + v)); g.beginPath(); g.arc(C, C, r1, a0, a1); g.arc(C, C, Math.max(1, r0), a1, a0, true); g.closePath(); g.fill();
         if (n > 1) { g.strokeStyle = 'rgba(40,30,20,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(C + Math.cos(a0) * r0, C + Math.sin(a0) * r0); g.lineTo(C + Math.cos(a0) * r1, C + Math.sin(a0) * r1); g.stroke(); } }
       g.strokeStyle = 'rgba(40,30,20,.4)'; g.lineWidth = 4; g.beginPath(); g.arc(C, C, r1, 0, 7); g.stroke(); }
-    // vetas y manchas
-    for (let k = 0; k < 9000; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '30,24,18'},${Math.random() * .07})`; const x = Math.random() * S, y = Math.random() * S, r = 1 + Math.random() * 4; g.fillRect(x, y, r, r); }
-    { const rg = g.createRadialGradient(C, C, 200, C, C, 940); rg.addColorStop(0, 'rgba(255,250,235,.10)'); rg.addColorStop(.7, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(30,20,10,.22)'); g.fillStyle = rg; g.fillRect(0, 0, S, S); }
-    // borde oscuro con olas seigaiha
-    g.fillStyle = hex(dark); g.beginPath(); g.arc(C, C, 1024, 0, 7); g.arc(C, C, 935, 0, 7, true); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 3; for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2; for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(C + Math.cos(a) * 985, C + Math.sin(a) * 985, 30 - j * 9, a + Math.PI * .05, a + Math.PI * .95); g.stroke(); } }
-    // incrustaciones doradas
-    g.strokeStyle = trim; g.lineWidth = 10; [930, 560, 300].forEach(r => { g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke(); });
-    g.lineWidth = 4; [912, 580, 282].forEach(r => { g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke(); });
-    // ocho rayos y marcas tomoe
-    g.lineWidth = 6; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; g.beginPath(); g.moveTo(C + Math.cos(a) * 300, C + Math.sin(a) * 300); g.lineTo(C + Math.cos(a) * 560, C + Math.sin(a) * 560); g.stroke();
-      const x = C + Math.cos(a) * 745, y = C + Math.sin(a) * 745; g.fillStyle = trim; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.fillStyle = hex(stone); g.beginPath(); g.arc(x + 8, y - 6, 15, 0, 7); g.fill(); }
-    g.save(); g.translate(C, C); g.fillStyle = trim; g.globalAlpha = .85; g.font = 'bold 300px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('言霊', 0, 10); g.restore(); });
-  base.generateMipmaps = true;
-  // solo lo dorado, para que brille un poco
-  const em = ctex(1024, 1024, (g) => { const c = 512; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.strokeStyle = '#fff'; g.lineWidth = 5; [465, 280, 150].forEach(r => { g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); });
-    g.lineWidth = 3; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; g.beginPath(); g.moveTo(c + Math.cos(a) * 150, c + Math.sin(a) * 150); g.lineTo(c + Math.cos(a) * 280, c + Math.sin(a) * 280); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(c + Math.cos(a) * 372, c + Math.sin(a) * 372, 17, 0, 7); g.fill(); }
-    g.fillStyle = '#fff'; g.font = 'bold 150px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('言霊', c, c + 5); });
+    // Grano fino, sin analizar miles de cadenas de color en cada combate.
+    for (let k = 0; k < 9000; k++) {
+      g.fillStyle = Math.random() < .5 ? '#fff' : '#1e1812'; g.globalAlpha = Math.random() * .07;
+      const x = Math.random() * S, y = Math.random() * S, r = 1 + Math.random() * 4;
+      g.fillRect(x, y, r, r);
+    }
+    g.globalAlpha = 1;
+    const rg = g.createRadialGradient(C, C, 290, C, C, 940);
+    rg.addColorStop(0, 'rgba(255,250,235,.18)'); rg.addColorStop(.45, 'rgba(42,29,58,.06)');
+    rg.addColorStop(1, 'rgba(42,29,58,.48)'); g.fillStyle = rg; g.fillRect(0, 0, S, S);
+    g.translate(C, C); inlay(g, L, th, false);
+  });
+  const em = ctex(C, C, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, C, C);
+    g.scale(.5, .5); g.translate(C, C); inlay(g, L, th, true);
+  });
   return { base, em }; };
 // grava rastrillada (karesansui): franjas a lo largo del radio
 const rakeTex = (col, snow) => ctex(256, 256, (g, W, H) => { const c = rgb(col); g.fillStyle = hex(c); g.fillRect(0, 0, W, H);
@@ -200,7 +286,7 @@ P.buildWorld = async function () {
   const stone = L.stone, stoneD = FX2.shade(new TH.Color(stone).getHex(), -.16), trimC = new TH.Color(L.trim).getHex();
   const prof = [[7.92, 0, trimC], [8.02, -.05, trimC], [8.05, -.12, stoneD], [8.08, -.42, stoneD], [8.3, -.46, stone], [8.42, -.52, stone], [8.45, -.76, stoneD], [8.8, -.8, stone], [8.92, -.86, stone], [8.95, -1.25, stoneD]];
   const tiers = new TH.Mesh(lathe(prof, 120), new TH.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: .05 })); tiers.receiveShadow = true; s.add(tiers);
-  const pt = platTex(L, th, night);
+  const pt = platTex(L, th);
   const topM = new TH.MeshStandardMaterial({ map: pt.base, roughness: wx === 'lluvia' || wx === 'tormenta' ? .5 : .66, metalness: .05, emissiveMap: pt.em, emissive: new TH.Color(L.trim), emissiveIntensity: night ? .45 : .18 });
   const plat = new TH.Mesh(new TH.CircleGeometry(7.95, 128), topM); plat.rotation.x = -Math.PI / 2; plat.receiveShadow = true; s.add(plat); E.topM = topM;
   // anillo de luz en el borde (lo usan los poderes como this.rim)
