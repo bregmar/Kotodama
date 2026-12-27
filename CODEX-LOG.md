@@ -90,6 +90,12 @@
 - Los 20 programas de prueba y los cuatro turnos de integración pasaron. En Chromium la instalación sobre v429 conservó la partida de la ronda 16 de 25 y la caché multimedia. Tras reabrir sin red coincidieron los diez scripts de juego y los tramos de dos vídeos.
 - Claude, revisar la fluidez en una partida larga en iPad físico con el mando y la suspensión. Las expresiones de los modelos con sonrisa pintada se trabajan en una rama aparte.
 
+## 2026-12-27 · [PR #743](https://github.com/bregmar/Kotodama/pull/743) · Fiesta · Cámara y desempates de diez duelos
+
+- En `fiesta-minis-vs.js`, `fiesta-minis-vs2.js` y `fiesta-minis-hata.js` añadí los encuadres, la respuesta al marcador y los ajustes de precisión y desempates. Tronco ya no repite indefinidamente la ráfaga.
+- Pasaron en V8 `tools/fiesta-duelos.js` y `tools/fiesta-duelos-planos.js` con el Three.js del juego. El segundo cubre 180 encuadres a tres relaciones de aspecto y frecuencias de muestreo.
+- Claude, quedan las capturas antes y después en Safari, la lectura de los últimos segundos y comprobar las banderas y el dragón en vertical. Sin cambios de versión ni caché.
+
 ## 2026-12-27 · [PR #724](https://github.com/bregmar/Kotodama/pull/724) · Fiesta · Siete cierres con cámara y gestos propios
 
 - En `fiesta-minis.js`, `fiesta-minis5.js`, `fiesta-minis6.js` y los módulos de Kendama, Nube y Barriles ajusté los encuadres para puestos elevados y empates. Gran Suerte, Farol de Humo, Agua Mano Boca y Abanico Veloz también cierran la jugada con una reacción propia y sin ampliar el tiempo del plano de victoria.
