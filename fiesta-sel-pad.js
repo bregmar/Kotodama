@@ -121,7 +121,15 @@ G.GP_SEL = (gp, k, now) => {
   let el = cur(ov); if (el && !el.classList.contains('gp-focus')) show(ov, el);
   let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
   const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
-  if (dir && el) {
+  const lectura = ov.querySelector('.fz-cstory:not([hidden]) .fz-leer');
+  const abierta = lectura?.parentElement.classList.contains('leyendo') && vis(lectura);
+  const texto = abierta && lectura.parentElement.querySelector('p');
+  if (texto) {
+    if (dir && now - (c.leerT || 0) > 65) {
+      texto.scrollTop += dir[1] * 24;
+      c.leerT = now;
+    }
+  } else if (dir && el) {
     const kk = dir.join(), fresh = c.nav !== kk;
     if (fresh || now - c.navT > 150) {
       c.navT = fresh ? now + 170 : now;
@@ -135,6 +143,12 @@ G.GP_SEL = (gp, k, now) => {
   const bi = G.GP && G.GP.backIdx ? G.GP.backIdx(gp) : 1, ai = bi === 0 ? 1 : 0;
   const ns = G.GP?.famOf?.(gp) === 'ns';
   const eA = edge(ai), eB = edge(bi), eX = edge(ns ? 3 : 2), eY = edge(ns ? 2 : 3), eL = edge(4), eR = edge(5), eZL = edge(6), eZR = edge(7), eMin = edge(8), ePlus = edge(9);
+  // R3 despliega la leyenda sin cambiar el personaje. La cruceta la desplaza.
+  if (edge(11) && lectura && vis(lectura)) { click(lectura); return true; }
+  if (abierta) {
+    if (eB || eMin || eA || ePlus) click(lectura);
+    return true;
+  }
   // A: elegir lo que está en el cuadro
   if (eA && el) { if (el.dataset.sl != null) { const who = el.querySelector('[data-who]'); if (who) click(who); } else click(el); }
   // B: volver (en la selección = salir al menú, como el ✕ de arriba)
