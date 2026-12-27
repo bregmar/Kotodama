@@ -61,7 +61,8 @@ vec2 cspAbrir(vec3 base){
 // ---------- ruido y color compartidos (sombreador) ----------
 const prado = localStorage.kFzPrado !== '0';
 const jardin = localStorage.kFzJardin !== '0';
-const brisa = jardin && localStorage.kFzAire !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const sinBrisa = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const brisa = jardin && localStorage.kFzAire !== '0' && !sinBrisa;
 const NOISE = `
 float cspH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float cspN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -215,7 +216,7 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
       vZn = vec4(smoothstep(.7, .8, cspN(w0.xz * .11 - 9.1)), mix(.76, 1.35, smoothstep(.25, .8, cspN(w0.xz * .86 + 2.4))), cspN(w0.xz * .09 + 5.) * 9., 1. - smoothstep(12., 40., distance(w0.xyz, cameraPosition)));
       transformed += objectNormal * uH * vLay;
       float sw = vLay * vLay * .045;
-      ${brisa && G.FZ_FX?.brisaJardin ? `vec2 frente = ${G.FZ_FX.brisaJardin('w0.xz', 'uT', '0.')};
+      ${sinBrisa ? '' : brisa && G.FZ_FX?.brisaJardin ? `vec2 frente = ${G.FZ_FX.brisaJardin('w0.xz', 'uT', '0.')};
       transformed.xz += frente * sw;
       vTn *= 1. + vec3(.16,.105,.03) * frente.x * vLay * vZn.w;`
       : 'transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;'}`)
@@ -302,11 +303,26 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
     part(geo, o.matrix, lin(color), P, C, I); geo.dispose();
   };
   put(new TH.CylinderGeometry(.008, .012, h, 4, 1, true), h / 2, [1, 1, 1], 0x438121);
-  put(new TH.SphereGeometry(1, 6, 3), h + .014, prado ? [.035, .026, .035] : [.032, .021, .032], cen);
+  if (!prado) put(new TH.SphereGeometry(1, 6, 3), h + .014, [.032, .021, .032], cen);
   const vertex = (angle, x, y, z, col) => {
     const c = Math.cos(angle), s = Math.sin(angle);
     P.push(c * x - s * z, y, s * x + c * z); C.push(...col);
   };
+  // El disco estriado y la corona de polen ocupan los mismos 24
+  // triángulos que la esfera. El cáliz cubre el extremo del tallo.
+  if (prado) {
+    const centro = P.length / 3, pigmento = lin(cen);
+    const ambar = pigmento.map((v,i) => v*.48 + [.43,.17,.012][i]);
+    const polen = lin(0xffea87), base = pigmento.map(v => v*.32);
+    vertex(0, 0, h+.041, 0, pigmento);
+    for (let j=0; j<8; j++) {
+      const a = Math.PI * j / 4;
+      vertex(a, .037, h+.003, 0, base);
+      vertex(a, .029, h+(j%2 ? .026 : .033), 0, j%2 ? ambar : polen);
+      const u = centro + 1 + j*2, v = centro + 1 + ((j+1)%8)*2;
+      I.push(u, u+1, v, v, u+1, v+1, centro, v+1, u+1);
+    }
+  }
   // Roseta de hojas lanceoladas con nervio elevado y puntas claras.
   const root = lin(0x256235), leaf = lin(0x54ab32), tip = lin(0xb2e655);
   for (let j = 0; j < 7; j++) {
@@ -318,21 +334,20 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
     vertex(a, l, y + v, 0, tip);
     I.push(n,n+1,n+2, n,n+2,n+3, n+1,n+4,n+2, n+2,n+4,n+3);
   }
-  // Nervio oscuro, hombro iluminado y borde translúcido simulados en los
-  // nueve vértices originales. Las flores de cinco pétalos tienen muesca.
+  // Nervio oscuro, hombro iluminado y borde translúcido.
   const pc = lin(pet), base = pc.map((c, j) => c * [.48, .29, .71][j]);
-  const vein = pc.map((c, j) => c * [.76, .52, .85][j]);
+  const vein = pc.map((c, j) => c * [.82, .38, .62][j]);
   const shoulder = pc.map(c => c + (1 - c) * .19);
-  const rim = pc.map(c => c + (1 - c) * .52);
+  const rim = pc.map(c => c + (1 - c) * .67);
   for (let j = 0; j < count; j++) {
     const a = j * 2 * Math.PI / count, n = P.length / 3, v = lift * (j % 2 ? 1 : .89);
-    const l = prado ? len * (1.08 + .07 * Math.sin(4*j)) : len;
+    const l = prado ? len * (1.15 + .08 * Math.sin(4*j)) : len;
     const petal = (x, z, up, col) => vertex(a, x * l, h + v * up, z * width, col);
     if (prado) {
       // Cuatro pétalos redondos, cinco con escotadura, siete en estrella
       // y ocho estrechos con la punta doblada hacia el exterior.
       const muesca = count === 5, largo = count === 7;
-      petal(.52, 0, .22, vein); petal(.05, 0, 0, base);
+      petal(.57, 0, .13, vein); petal(.05, 0, 0, base);
       for (const lado of [1,-1]) {
         const p = [[.37, .68, .25, base],[.62, 1, .73, shoulder],
           [.85, largo ? .55 : .94, 1, rim],[.99, muesca ? .48 : .41, .91, rim]];

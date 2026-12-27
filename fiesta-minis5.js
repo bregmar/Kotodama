@@ -209,8 +209,16 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     const order = F.rankBy(n, i => P[i].pts);
     P.forEach((p,i) => tg.set(i, tagH('star', p.pts, ' pts')));
     tg.place();
-    if (order.sc[0] > 0) { F.celebrar(st, P, order, 'dance', 3, p => p.g); C.sfx.fan(); }
-    await sleep(1600); tg.rm(); return order; } };
+    const oro = F.primeros(order), festejo = order.sc[0] > 0;
+    if (festejo) C.sfx.fan();
+    // La llama del farol ganador crece al apagar la guía de llenado.
+    const recoger = k => P.forEach((p,i) => {
+      p.line.scale.setScalar(1 - k);
+      p.line.visible = k < 1;
+      if (festejo && oro.includes(i)) p.candle.scale.setScalar(1.1 + .8 * k);
+    });
+    await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', espacio: .42, recoger, festejo });
+    tg.rm(); return order; } };
 
 // fondo vivo y saturado para la fuente: salón rojo, pagoda, cerezos, arces, hortensias, torii y el Fuji
 const temizuBack = (sc, pais) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
@@ -347,7 +355,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
       const gr = mesh(new TH.TorusGeometry(.088, .014, 6, 18), FM.gold || (FM.gold = Mt(0xf2c23a, { metalness: .8, roughness: .25, emissive: 0x4a3000 })), 0, .06, 0); gr.rotation.x = Math.PI / 2; gem.add(gr);
       const drip = mesh(new TH.SphereGeometry(.025, 8, 6), FM.wat, 0, -.12, 0); lad.add(drip); lad.userData.drip = drip;
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
-      P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.78, .92)), cool: 0 }); }
+      P.push({ g, st4, lad, gem, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.78, .92)), cool: 0 }); }
     const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) { const k = Math.max(1, Math.min(1.8, .68 / ((st.cam && st.cam.aspect) || .75))); st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3] * k, CAM[4] * k); } /* en celular vertical (más angosto) se aleja lo necesario para ver completos a los de las orillas */ else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
     // El aviso queda sobre el centro de cada fuente, fuera del recorrido de las tablillas.
     const anchors = P.map(p => {
@@ -416,7 +424,26 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         if (p.cpu && p.stun <= 0) { const sx = p.st4[p.step].position.x; if (Math.abs(p.x - sx) < .14 && Math.random() < dt * 12 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('¡Tiempo!', 1000);
-    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step); F.celebrar(st, P, order, 'dance', 3, p => p.g); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step);
+    // Cerrar la indicación de tiempo y dejar el cucharón sobre la pila.
+    const inicio = P.map((p,i) => {
+      tg.set(i, tagH('drop', p.pts, ' · ' + p.step + '/4'));
+      p.gem.visible = p.lad.userData.drip.visible = false;
+      return { pos: p.lad.position.clone(), giro: p.lad.rotation.z, escalas: p.st4.map(s => s.scale.x) };
+    });
+    tg.place();
+    const recoger = k => P.forEach((p,i) => {
+      const a = inicio[i];
+      p.st4.forEach((s,j) => { s.scale.setScalar(a.escalas[j] * (1-k)); s.visible = k < 1; });
+      // El vaso vuelve al hueco entre los dos hishaku de la repisa.
+      p.lad.position.set(a.pos.x + (OX - 1 - a.pos.x) * k, a.pos.y + (.951 - a.pos.y) * k, a.pos.z + (.14 - a.pos.z) * k);
+      p.lad.rotation.y = (Math.PI/2 + .32) * k;
+      p.lad.rotation.z = a.giro * (1-k);
+      p.lad.scale.setScalar(1.4 - (1.4 - 1.05/1.7) * k);
+    });
+    if (order.sc[0] > 0) C.sfx.fan();
+    await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', espacio: .55, elevacion: .38, recoger, festejo: order.sc[0] > 0 });
+    tg.rm(); return order; } };
 
 // ===================== 3) La campana del templo: impulsa el tronco en el momento justo =====================
 MINI.campana = { n: 'Columpio del Gong', e: '🔔', d: 'El tronco que cuelga de cuerdas se mece solo. Toca cuando llegue atrás del todo (cuando brille ✨) para darle impulso. Cada buen empujón lo mece más fuerte… ¡hasta que golpea la gran campana! Gana quien haga sonar más gongs en 25 segundos.', how: () => '👆 Toca cuando brille atrás',
@@ -771,7 +798,20 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       round.hit.forEach(i => mark(i));
     }
     st._fzGo = false; off(); hud.remove(); await C.banner('¡Qué suerte!', 1100);
-    const order = F.rankBy(n, i => P[i].pts); F.celebrar(st, P, order, 'dance', 3); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].pts), oro = F.primeros(order);
+    // El guardián vuelve por la puerta más cercana al ganador. En caso
+    // de empate saluda desde el centro, sin señalar al primero de la lista.
+    const puerta = doors[oro.length > 1 ? 1 : Math.round(2 * oro[0] / Math.max(1, n - 1))];
+    if (order.sc[0] > 0) { puerta.face.add(lucky); C.sfx.fan(); }
+    const recoger = k => {
+      if (order.sc[0] <= 0) return;
+      puerta.L.position.x = puerta.x - .63 - .95 * k;
+      puerta.R.position.x = puerta.x + .63 + .95 * k;
+      lucky.visible = k > .55;
+      lucky.userData.pose(k, k * .42);
+    };
+    await F.remate(st, P, order, 1500, { tags: tg, gesto: 'propio', elevacion: .15, recoger, festejo: order.sc[0] > 0 });
+    tg.rm(); return order; } };
 
 // ===================== 6) Torii en el cielo: vuela en tu nube y cruza las puertas =====================
 MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', d: 'Cada quien va en su nube mágica por el cielo. Mantén apretado para subir y suelta para bajar suavecito. Cruza por dentro de los torii flotantes: cada torii da 1 punto, ¡y los dorados dan 3! 25 segundos.', how: () => '✋ Mantén para subir',

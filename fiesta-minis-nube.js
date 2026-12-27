@@ -226,5 +226,23 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     st._fzGo = false; off(); ck.rm(); hint.remove(); cue.forEach(cu => { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); });
     await C.banner('¡Aterrizamos!', 1000);
     const order = F.rankBy(n, i => ((P[i].pts * 100 + P[i].centered) * 100 + P[i].best) * 100 + P[i].gold); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b> · Centros ${p.centered}`)); tg.place();
-    F.celebrar(st, P, order, 'cheer', 2.4, p => p.g); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    // Desacelerar hasta quedar en equilibrio. La cámara mira donde
+    // quedarán los pies cuando la nube recupere la horizontal.
+    const destinos = P.map(p => p.g.position.clone().add(p.mon.position));
+    const banco = P.map(p => p.g.rotation.z);
+    // Retirar los torii antes de entrar con la cámara entre sus columnas.
+    const portales = gates.filter(g => g.o.visible).map(({ o }) => ({ o, escala:o.scale.x }));
+    const recoger = k => {
+      for (const { o, escala } of portales) {
+        o.visible = k < 1;
+        o.scale.setScalar(escala * (1-k));
+      }
+      P.forEach((p,i) => {
+        p.g.rotation.z = banco[i] * (1-k);
+        p.trail.forEach((s,j) => { s.material.opacity = .5 * (1-j/10) * (1-k); });
+      });
+    };
+    if (order.sc[0] > 0) C.sfx.fan();
+    await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', destinos, recoger, elevacion: .12, festejo: order.sc[0] > 0 });
+    tg.rm(); return order; } };
 })();

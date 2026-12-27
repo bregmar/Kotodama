@@ -423,13 +423,24 @@
         head.addScaledVector(vel, sub);
       }
       W[0].copy(head); if (SOL && pushOut(SOL, W[0], mS)) head.copy(W[0]);
-      const hold = g.userData.hold, follow = hold ? .06 : g.userData.cap ? .18 : .83;
+      const hold = g.userData.hold;
+      const atencion = vuelo && mirada?.enTablero ? smooth(Math.abs(mirada.giro) / .22) : 0;
+      const follow = hold ? .06 : g.userData.cap ? .18 : .83 - .67 * atencion;
       front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
       aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
       if (vuelo) expresar(dt, mirada, viaje);
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
+      // Durante el saludo, la velocidad de la órbita en reposo podría
+      // orientar el hocico en dirección opuesta al vecino. Dar prioridad
+      // al giro hacia él sin cambiar el límite angular del cuello.
+      const relevo = vuelo && mirada?.recibe;
+      if (relevo?.foco) {
+        const v = relevo.vecino.position;
+        g.parent.localToWorld(tmp.copy(v)).sub(wp).setY(0).normalize();
+        aim.lerp(tmp.lerp(front, .58), relevo.foco);
+      }
       // Hakuryū inclina el hocico, se asoma y vuelve a mirar al frente.
       // La curva recorre el cuello a través de la cadena existente. El
       // giro no altera la trayectoria, las distancias ni el eje del pedestal.

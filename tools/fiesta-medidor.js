@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm'), fs = require('node:fs');
 const src = fs.readFileSync(require.resolve('../rendimiento.js'), 'utf8');
-function abrir(raw = null, bloqueado = false) {
+function abrir(raw = null, bloqueado = false, rondas = null) {
   const events = {}, nodes = {};
-  const at = name => nodes[name] ||= { hidden:true, setAttribute() {} };
+  const at = name => nodes[name] ||= { hidden:true, dataset:{}, setAttribute() {} };
   let raf, retirado = false;
   const host = {style:{}, attachShadow:()=>({querySelector:at}), remove(){retirado=true;}};
   const memory = {geometries:24,textures:9};
@@ -14,9 +14,9 @@ function abrir(raw = null, bloqueado = false) {
     URLSearchParams, location:{search:'?rendimiento=1'},
     document:{createElement:()=>host,body:{append(){}}},
     localStorage:{
-      getItem(){if(bloqueado) throw Error(); return raw;},
-      setItem(k,v){if(bloqueado) throw Error(); raw=v;},
-      removeItem(){raw=null;}
+      getItem(k){if(bloqueado) throw Error(); return k==='kMedidor1' ? raw : rondas;},
+      setItem(k,v){if(bloqueado) throw Error(); if (k==='kMedidor1') raw=v; else rondas=v;},
+      removeItem(k){if(k==='kMedidor1') raw=null; else rondas=null;}
     },
     K:{VER:424,games:{_fz:()=>s}},
     requestAnimationFrame(fn){raf=fn; return 1;},cancelAnimationFrame(){raf=null;},
@@ -25,11 +25,11 @@ function abrir(raw = null, bloqueado = false) {
   };
   ctx.window = ctx;
   vm.runInNewContext(src,ctx);
-  return {events,at,s,ctx,memory,step:n=>raf(n),rows:()=>JSON.parse(raw),
+  return {events,at,s,ctx,memory,step:n=>raf(n),rows:()=>JSON.parse(raw),sesion:()=>JSON.parse(rondas),
     cerrar(){
       at('#cerrar').onclick();
       assert(retirado);
-      assert.equal(raw,null);
+      assert.equal(raw,null);assert.equal(rondas,null);
       assert.equal(raf,null);
       assert.equal(Object.keys(events).length,0);
     }};
@@ -82,3 +82,57 @@ assert.match(c.at('#estado').textContent,/Guarda el CSV/);
 assert.equal(c.at('#hz').textContent,'0.2 Hz');
 c.cerrar();
 console.log('Activación, pérdida de WebGL, pausa, datos mínimos, 62 minutos, retirada y modo sin almacenamiento correctos.');
+
+// Más de una hora. La muestra de la primera ronda y la de la dieciséis
+// sobreviven a la rotación del historial por minutos.
+const sim = abrir();
+const partida = sim.s;
+partida.rounds = 25;
+partida.bi = 3;
+partida.board = partida.st.s = {};
+let reloj = 0;
+sim.step(reloj);
+sim.at('#abrir').onclick();
+for (let n = 1; n <= 25; n++) {
+  partida.round = n;
+  for (let s = 0; s < 180; s++) {
+    const mini = s >= 110 && s < 150;
+    sim.memory.geometries = mini ? 840 : 526;
+    sim.memory.textures = mini ? 135 : 82;
+    sim.ctx.K.games.FZ_CURM = mini ? {datos:'PRIVADO'} : null;
+    sim.step(reloj+=1000);
+  }
+  if (n === 16) {
+    sim.events.error({message:'PRIVADO'});
+    sim.events.webglcontextlost({target:partida.st.r.domElement});
+    assert.equal(sim.sesion()[15][11],1);
+    sim.ctx.kPause = {paused:true};
+    sim.step(reloj+=2000);
+    sim.ctx.kPause.paused = false;
+  }
+}
+partida.round++;
+sim.step(reloj+=100);
+sim.events.pagehide();
+const sesiones = sim.sesion();
+assert.equal(sim.rows().length,60);
+assert.equal(sesiones.length,25);
+assert.deepEqual(sesiones[15],[16,25,3,424,140,1,40,1,1000,180,1,1,526,82,840,135]);
+assert.equal(sesiones[0][0],1);
+assert.equal(sesiones[24][0],25);
+assert(!JSON.stringify(sesiones).includes('PRIVADO'));
+assert.equal(sim.at('#ruta').innerHTML.match(/<i /g).length,25);
+assert.match(sim.at('#ruta').innerHTML,/fallo/);
+const recarga = abrir(null,false,JSON.stringify(sesiones));
+assert.equal(recarga.at('#rescate').hidden,false);
+assert.match(recarga.at('#rescate').textContent,/ronda 25/);
+sesiones[2][5] = '=2+2';
+assert.equal(abrir(null,false,JSON.stringify(sesiones)).at('#rescate').hidden,true);
+partida.st = {...partida.st};
+partida.round=1;
+sim.step(reloj);
+sim.step(reloj+=100);
+sim.events.pagehide();
+assert.equal(sim.sesion().length,1);
+sim.cerrar();
+console.log('25 rondas, pausa, podio, 75 minutos, segunda partida y copia local sin datos de perfiles correctos.');

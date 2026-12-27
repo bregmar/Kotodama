@@ -457,6 +457,63 @@ A.recibir = id => {
     return r;
   };
 };
+// Saludo al pasar el turno. La mano principal llama, la otra equilibra
+// y el gesto de cabeza termina cuando los brazos ya empiezan a bajar.
+// Cabeza y codos en grados. Los hombros respetan los límites de cada rig.
+const relevos = {
+  //                barbilla, ladeo, brazo principal, libre, codo, segundo codo
+  neko:      (p,a,b,c) => p(6*a-10*b, 8*a, a+.45*c, .10*b, 23*a+8*c, 2*b),
+  kitsune:   (p,a,b,c) => p(8*a-5*b, -8*b, .72*b, .35*a, 16*b, 7*a),
+  komaa:     (p,a,b,c) => p(4*a-8*c, 5*b, a, .80*b, 19*a, 18*b),
+  komaun:    (p,a,b,c) => p(-11*b, -4*b, .70*b, .20*c, 17*a, 7*c),
+  inoshishi: (p,a,b,c) => p(-9*a-8*c, 2*b, .71*a+.6*c, .50*b, 15*b, 11*b),
+  kappa:     (p,a,b,c) => p(7*b, 8*c-6*a, .95*a, .89*c, 15*a, 17*c),
+  tengu:     (p,a,b,c) => p(-7*a+4*b, -5*b, b, .41*c, 8*b, 2*c),
+  ryu:       (p,a,b,c) => p(8*a-7*c, -6*b, a, .82*b, 13*b, 10*c),
+  grulla:    (p,a,b,c) => p(-9*b, 5*a, .98*b, .83*b, 3*b, 3*b),
+  fenix:     (p,a,b,c) => p(7*b, -4*c, a+.63*c, .96*a+.5*c, 4*c, 4*c),
+  raijin:    (p,a,b,c) => p(-6*a+5*b, 6*c, b, .21*a, 25*b, 16*a),
+  kodama:    (p,a,b,c) => p(6*a-5*c, 10*b, .86*a+.62*c, .38*b, 8*a, 6*b),
+  zumian:    (p,a,b,c) => p(-11*b+3*c, 0, .77*a, .74*a, 21*b, 21*b),
+  geisha:    (p,a,b,c) => p(-10*b, 6*c, .85*a, .31*c, 9*a, 4*b),
+  samurai:   (p,a,b,c) => p(-12*b, 0, .48*a, .13*c, 20*b, 3*a),
+  monje:     (p,a,b,c) => p(-13*b, 2*b, .47*b, .47*b, 4*a, 4*a),
+  buda:      (p,a,b,c) => p(-8*b, -5*a, .80*b, .14*a, 5*b, 2*b),
+  hakuryu:   (p,a,b,c) => p(6*a-11*b, 0, a-.55*c, 0, 0, 0)
+};
+A.relevo = (id, ficha, vecino) => {
+  const gesto = relevos[id];
+  if (!gesto || localStorage.kFzFirmas === '0' || localStorage.kFzVida === '0') return;
+  const limite = tirada[id]?.[0] || 0;
+  // La pata más cercana al compañero responde primero. El abanico de
+  // Geisha y la guardia de Samurái se conservan en su mano original.
+  const dx = vecino.position.x - ficha.position.x, dz = vecino.position.z - ficha.position.z;
+  const lado = dx * Math.cos(ficha.rotation.y) - dz * Math.sin(ficha.rotation.y);
+  const r = { vecino, mano: id === 'geisha' || id === 'samurai' ? 0 : Math.sign(lado) };
+  const ojos = o => o.position.y + (o.userData.h || 1.4) * (o.userData.flyer ? .95 : .68);
+  const pendiente = (ojos(vecino) - ojos(ficha)) / Math.max(1, ficha.position.distanceTo(vecino.position));
+  const marcar = (alto, lado, brazo, libre, codo, otro) => {
+    const mirada = r.foco * Math.max(-.12, Math.min(.12, pendiente));
+    r.alto = Math.max(-.23, Math.min(.23, alto * DEG + mirada));
+    r.lado = lado * DEG;
+    r.brazo = Math.min(1, brazo) * limite * DEG;
+    r.libre = libre * limite * DEG;
+    r.codo = codo * DEG;
+    r.otro = otro * DEG;
+    // La oreja del lado del compañero se alza. En el dragón conduce el hocico.
+    r.acento = id === 'hakuryu' ? brazo : r.sentido * (brazo - .36 * libre);
+  };
+  const pulso = t => t <= 0 || t >= 1 ? 0 : Math.sin(t * Math.PI) ** 2;
+  return (t, rumbo) => {
+    r.sentido = Math.max(-1, Math.min(1, rumbo * 3));
+    r.foco = t < .18 ? pulso(t/.36) : t > .64 ? pulso((1-t)/.72) : 1;
+    r.giro = Math.max(-.39, Math.min(.39, rumbo)) * r.foco;
+    r.cara = t < .09 || t > .85 ? null : t < .25 ? 'ilusion' : 'smile';
+    gesto(marcar, pulso((t-.03)/.57), pulso((t-.18)/.68), pulso((t-.49)/.46));
+    return r;
+  };
+};
+
 const entradaDado = t => Math.sin(Math.min(1, Math.max(0, t * 3.8)) * Math.PI / 2) ** 2;
 // Pequeñas acciones durante el silencio del turno. La mirada se adelanta,
 // el brazo acompaña y el codo vuelve al reposo después del hombro. Dos
@@ -677,8 +734,9 @@ A.porte = (m, id, actos) => {
         else meta -= lado > 0 ? gesto.izq : gesto.der;
       }
       if (recibe && pausa) {
-        if (flexion) meta += pausa * (lado === mano ? recibe.codo : recibe.otro);
-        else meta -= pausa * (lado === mano ? recibe.brazo : recibe.libre);
+        const guia = lado === (recibe.mano || mano);
+        if (flexion) meta += pausa * (guia ? recibe.codo : recibe.otro);
+        else meta -= pausa * (guia ? recibe.brazo : recibe.libre);
       }
       if (ficha?.viajeActivo && dado && pausa) {
         const rango = (flexion ? dado[1] : dado[0]) * DEG;

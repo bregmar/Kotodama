@@ -164,6 +164,54 @@ function grada(m, intensidad, premio) {
       m.roce(1120 + i%3 * 230, dt, .122, (.084 - i*.006)*v, i%2 ? .53 : -.5, .006, .9 + i*.047));
   }
 }
+// Aplausos en dos gradas. Un empate se responde de lado a lado. En
+// una revancha el murmullo crece antes de que entre la segunda fila.
+function aplauso(m, motivo) {
+  const doble = motivo === 'empate', equipo = motivo === 'equipo';
+  const vuelta = motivo === 'revancha';
+  const fuerte = motivo === 'racha' || vuelta;
+  m.roce(vuelta ? 440 : 630, 0, 1.55, .059, -.44, vuelta ? .36 : .15, .86);
+  m.roce(fuerte ? 1150 : 840, doble ? .26 : .1, 1.43, .057, .46, .21, 1.1);
+  const tiempos = doble ? [0,.06,.1,.19, .38,.42,.51,.59] :
+    equipo ? [0,.035,.225,.252,.445,.482,.675,.704] :
+    fuerte ? [0,.06,.11,.26,.3,.36,.54,.57,.62,.72] : [0,.08,.16,.26,.32,.51];
+  tiempos.forEach((dt,i) => {
+    const lado = doble ? (i < 4 ? -.57 : .57) : (i%2 ? .49 : -.49);
+    m.roce(1010 + (i*227)%850, (vuelta ? .3 : .14) + dt, .145,
+      .075 - .004*i, lado, .005, .77 + (i*7%11)*.052);
+  });
+}
+// Comparar el tanteo real una vez actualizado el cuadro completo.
+// Solo se conserva quién iba en cabeza, nunca los objetos de la escena.
+function carrera() {
+  let lider = -1, igualados = false, pendiente;
+  return {
+    marcar(filas, campo) {
+      if (filas.length < 2) return;
+      let max = -Infinity, primero = -1;
+      for (let i = 0; i < filas.length; i++) {
+        const v = filas[i][campo];
+        if (!Number.isFinite(v)) return;
+        if (v > max) { max = v; primero = i; }
+        else if (v === max) primero = -1;
+      }
+      pendiente = primero;
+    },
+    resolver() {
+      const actual = pendiente;
+      pendiente = undefined;
+      if (actual == null) return;
+      if (actual < 0) {
+        if (lider >= 0 && !igualados) { igualados = true; return 'igualan'; }
+        return;
+      }
+      const cambio = lider >= 0 && lider !== actual;
+      lider = actual;
+      igualados = false;
+      if (cambio) return 'adelantan';
+    }
+  };
+}
 function pulso(m, segundos) {
   const nivel = .016 + .005 * (5 - segundos);
   m.silbo(148, 74, 0, .24, nivel, 0);
@@ -212,7 +260,16 @@ function paisaje(S, musica = {}) {
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, queda = 0, fuerza = 0;
   const puedeSonar = () => !document.hidden && !window.kPause?.paused && K.sfx?.on && !st.dead;
-  function acento(tipo) {
+  let tanteo, juego, ultimoCambio = -10;
+  function marcador(filas, campo = 'sc') {
+    if (!puedeSonar() || !G.FZ_CURM) return;
+    if (juego !== G.FZ_CURM) {
+      juego = G.FZ_CURM;
+      tanteo = carrera();
+    }
+    tanteo.marcar(filas, campo);
+  }
+  function acento(tipo, motivo) {
     if (!puedeSonar()) return;
     const premio = tipo === 'premio' || tipo === 'victoria';
     if (!premio && !G.FZ_CURM) return;
@@ -223,14 +280,27 @@ function paisaje(S, musica = {}) {
       publico = mezcla(a);
       ultimo = -10;
       fuerza = 0;
+      ultimoCambio = -10;
     }
-    if (tipo === 'pulso') {
+    if (tipo === 'igualan' || tipo === 'adelantan') {
+      if (a.currentTime - ultimoCambio < 1.7) return;
+      ultimoCambio = ultimo = a.currentTime;
+      const sube = tipo === 'adelantan';
+      const v = queda ? .067 : .049;
+      publico.roce(420, 0, .84, v, -.3, .15, .84);
+      publico.roce(sube ? 1150 : 750, .08, .8, v, .35, sube ? .22 : .11, 1.22);
+      if (sube) {
+        publico.roce(1270, .24, .13, v, -.48, .005);
+        publico.roce(1690, .32, .13, v, .48, .005, 1.21);
+      }
+    } else if (tipo === 'pulso') {
       if (musica.on && K.MUS?.on !== false) pulso(publico, queda);
     } else {
       // Varios choques en un mismo cuadro producen una sola respuesta.
       if (a.currentTime - ultimo < (premio ? .87 : 2.4)) return;
       ultimo = a.currentTime;
-      grada(publico, premio ? .9 : queda ? .73 : .46, premio);
+      if (tipo === 'premio') aplauso(publico, motivo);
+      else grada(publico, premio ? .9 : queda ? .73 : .46, premio);
     }
     ajustarGrada();
   }
@@ -244,7 +314,7 @@ function paisaje(S, musica = {}) {
   function apagar() {
     silencio();
     publico?.cerrar();
-    publico = null; queda = 0;
+    publico = null; queda = 0; juego = tanteo = null;
   }
   const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM;
   function silencio() {
@@ -256,6 +326,9 @@ function paisaje(S, musica = {}) {
     proximo = t + .14;
     if (!puedeSonar()) return apagar();
     ajustarGrada();
+    if (juego !== G.FZ_CURM) juego = tanteo = null;
+    const reaccion = tanteo?.resolver();
+    if (reaccion) acento(reaccion);
     const reloj = G.FZ_CURM && document.querySelector('#fzov .fz-clock.hurry');
     const segundos = reloj ? Number(reloj.textContent.replace(/\D/g,'')) : 0;
     if (segundos !== queda) {
@@ -278,11 +351,15 @@ function paisaje(S, musica = {}) {
     }
     if (t >= aire) {
       aire = t + 1.8 + azar();
-      const lado = azar() - .5;
-      m.roce(perfil.aire, 0, 6, .079, lado, 1.9, .8 + azar() * .35);
+      // La brisa cruza la vista siguiendo el eje de la cámara. El dosel
+      // se percibe más cerca al bajar al personaje que al abrir el mapa.
+      const cerca = 1 - Math.min(1, (st.camP?.distanceTo?.(st.camAt) ?? 15) / 30);
+      const viento = Math.sin(t * .41 + S.bi);
+      const lado = paneo(st, 9 * viento, 7 * Math.cos(t * .32));
+      m.roce(perfil.aire, 0, 6, .06 + .021 * Math.abs(viento), lado, 1.9, .8 + azar() * .35);
       if (perfil.hojas) {
-        m.roce(perfil.hojas, 1.28, 1.35, .013, -lado, .36, .92 + azar() * .28);
-        m.roce(perfil.hojas * .76, 1.7, 1, .009, -lado, .26, .75);
+        m.roce(perfil.hojas, 1.28, 1.35, .008 + .012 * cerca, -lado, .36, .92 + azar() * .28);
+        m.roce(perfil.hojas * .76, 1.7, 1, .006 + .008 * cerca, lado, .26, .75);
       }
     }
     if (perfil.agua && t >= agua) {
@@ -308,13 +385,18 @@ function paisaje(S, musica = {}) {
       }
     }
     if (t < detalle || voz) return;
-    const lado = (azar() - .5) * 1.4;
+    let lado = (azar() - .5) * 1.4;
     detalle = t + 6 + 7 * azar();
     const p = perfil;
     if (p.bronce && (!(p.grillos || p.canto) || compas++ % 3 === 0)) {
+      // La campana permanece en el santuario al girar la cámara.
+      const templo = S.pts?.[S.shrineAt];
+      if (templo) lado = paneo(st, templo.x - st.camAt.x, templo.z - st.camAt.z);
+      const distancia = templo ? Math.hypot(templo.x-st.camAt.x, templo.z-st.camAt.z) : 12;
+      const volumen = .64 + .68 / (1 + distancia / 12);
       // Bronce lejano, con parciales inarmónicos y una reflexión corta.
       for (const [k, nivel, dur] of [[1,.021,4.8],[1.008,.011,4],[2.48,.006,3],[4.12,.003,1.7]]) {
-        m.silbo(p.bronce * k, p.bronce * k * .998, 0, dur, nivel, lado, .032);
+        m.silbo(p.bronce * k, p.bronce * k * .998, 0, dur, nivel * volumen, lado, .032);
       }
       m.silbo(p.bronce, p.bronce, .22, 3.2, .006, -lado, .11);
       detalle += 9;
@@ -339,7 +421,7 @@ function paisaje(S, musica = {}) {
       if (i >= 0) st.upd.splice(i, 1);
       apagar();
     },
-    acento,
+    acento, marcador,
     salto(stage, pos) {
       if (!m || stage !== st || !audible()) return;
       const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
@@ -352,5 +434,6 @@ function paisaje(S, musica = {}) {
     }
   };
 }
-G.FZ_OIDO = { paso, casilla, paisaje, salir, evento: tipo => sesion?.acento(tipo), salto: (st, pos) => sesion?.salto(st, pos) };
+G.FZ_OIDO = { paso, casilla, paisaje, salir, evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
+  marcador: (filas, campo) => sesion?.marcador(filas, campo), salto: (st, pos) => sesion?.salto(st, pos) };
 })();
