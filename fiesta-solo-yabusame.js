@@ -48,7 +48,7 @@ const horse = () => { const TH = T(), g = new TH.Group(), coat = Mt(0x7a4a2a, { 
 
 // tabla de blanco con anillos (canvas); en 4 pedazos para que se rompa
 const boardTex = () => X().canvasTex(256, 256, (g) => { g.fillStyle = '#f2e2bf'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#c9ad7a'; g.lineWidth = 3; for (let y = 10; y < 256; y += 22) { g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + 6, 170, y - 6, 256, y + 3); g.stroke(); }
-  [[100, '#1a1a1a'], [78, '#f8f4ea'], [56, '#d7261e'], [34, '#f8f4ea'], [16, '#1a1a1a']].forEach(([r, c]) => { g.fillStyle = c; g.beginPath(); g.arc(128, 128, r, 0, 7); g.fill(); }); g.lineWidth = 8; g.strokeStyle = '#6b4423'; g.strokeRect(4, 4, 248, 248); });
+  [[100, '#1a1a1a'], [78, '#f8f4ea'], [56, '#d7261e'], [34, '#f8f4ea'], [17, '#ea321c']].forEach(([r, c]) => { g.fillStyle = c; g.beginPath(); g.arc(128, 128, r, 0, 7); g.fill(); }); g.lineWidth = 8; g.strokeStyle = '#6b4423'; g.strokeRect(4, 4, 248, 248); });
 const arrowMesh = () => { const TH = T(), g = new TH.Group(); const sh = mesh(new TH.CylinderGeometry(.022, .022, 1.05, 6), Mt(0xd9b77a)); sh.rotation.z = Math.PI / 2; g.add(sh);
   const tip = mesh(new TH.ConeGeometry(.05, .16, 8), Mt(0x9aa3ad, { metalness: .7, roughness: .3 })); tip.rotation.z = -Math.PI / 2; tip.position.x = .6; g.add(tip);
   for (const r of [0, Math.PI / 2]) { const f = mesh(new TH.BoxGeometry(.22, .1, .01), Mt(0xffffff)); f.position.x = -.44; f.rotation.x = r; g.add(f); const f2 = mesh(new TH.BoxGeometry(.06, .1, .012), Mt(0xd8342a)); f2.position.x = -.36; f2.rotation.x = r; g.add(f2); }
@@ -252,8 +252,8 @@ function seat(mon, rider) {
 }
 
 SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
-  d: 'Yabusame: galopas a caballo junto a 8 tablas de madera. De tu arco sale una línea de puntería hacia la derecha. Toca cuando la línea pase por la tabla (se pone dorada) y la flecha volará en cámara lenta. ¡Al centro rojo es PERFECTO y la tabla se rompe! Las últimas tablas son más chicas y el caballo va más rápido.',
-  how: () => 'Toca cuando la línea pase por la tabla',
+  d: 'Tienes una flecha por tabla. Al acercarte, la mira se vuelve azul. Espera a que cambie a dorado y dispara. Cada acierto en el centro vale un cuarto de punto extra. Las últimas tablas son más pequeñas.',
+  how: () => 'Azul, espera · Dorado, dispara',
   run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#4fa8ff', '#bfe3ff', '#fff6e0'); st.setScene(sc); sc.fog = new TH.Fog(0xcfe9ff, 60, 210);
     const N = 8, TX = 3.1; // tablas a la derecha de la pista
     const L0 = 14, L1 = -250, LEN = L0 - L1, ZC = (L0 + L1) / 2;
@@ -279,16 +279,33 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     }
     for (const z of [L1 + 6]) { const tr = G.FZ_PARTS.torii(2.7, 0xe8453c); tr.position.set(0, 0, z); sc.add(tr); }
     // tablas: separación distinta cada vez y más chicas al final
-    const tex = boardTex(), tgs = []; let z = -16;
+    const tgs = []; let z = -16;
+    // Una textura para todas las dianas. Cada cuadrante lleva sus UV
+    // de frente y reverso; los cuatro cantos toman el color de la madera.
+    const wood = Mt(0xffffff, { map:boardTex(), roughness:.8 });
+    const tiles = Array.from({ length:4 }, (_,q) => {
+      const geo = new TH.BoxGeometry(.05,.45,.45);
+      const {uv,normal} = geo.attributes;
+      for (let i=0;i<uv.count;i++) {
+        if (!normal.getX(i)) { uv.setXY(i,.08,.06); continue; }
+        const dx = normal.getX(i) > 0 ? q%2 : 1-q%2;
+        uv.setXY(i,(uv.getX(i)+dx)/2,(uv.getY(i)+(q<2?1:0))/2);
+      }
+      return geo;
+    });
     for (let k = 0; k < N; k++) { z -= k ? rnd(17, 25) : 0; const s = 1 - k * .045, g = new TH.Group(); g.position.set(TX, 0, z); sc.add(g);
       for (const dz of [-.55, .55]) g.add(mesh(new TH.CylinderGeometry(.05, .06, 2.3, 8), postM, .12, 1.15, dz * s)); g.add(mesh(new TH.BoxGeometry(.08, .08, 1.3 * s), postM, .12, 2.3, 0));
-      const parts = []; for (let q = 0; q < 4; q++) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(.5, .5); t.offset.set(q % 2 ? 0 : .5, q < 2 ? .5 : 0); const m = mesh(new TH.BoxGeometry(.05, .45 * s, .45 * s), [new TH.MeshStandardMaterial({ map: t, roughness: .8 }), new TH.MeshStandardMaterial({ map: t, roughness: .8 }), Mt(0xe9d6ad), Mt(0xe9d6ad), Mt(0xe9d6ad), Mt(0xe9d6ad)]);
+      const parts = [];
+      for (let q=0;q<4;q++) {
+        const m = mesh(tiles[q],wood); m.scale.set(1,s,s);
         m.position.set(0, 1.75 + (q < 2 ? .225 : -.225) * s, (q % 2 ? -.225 : .225) * s); g.add(m); parts.push(m); }
       const line = plain(new TH.PlaneGeometry(3, .08), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), -TX, .04, 0); line.rotation.x = -Math.PI / 2; g.add(line); // línea de cal en la pista
       tgs.push({ g, parts, s, z, done: false, line }); }
     const ZEND = tgs[N - 1].z - 22;
     // jinete
-    const rider = new TH.Group(); sc.add(rider); const hs = horse(); hs.rotation.y = 0; rider.add(hs); // el caballo mira hacia −z
+    const rider = new TH.Group(); sc.add(rider); const hs = sceneFlags && G.FZ_HORSE ? G.FZ_HORSE(0xd23428,1) : horse();
+    if (hs.userData.seatY) hs.scale.setScalar(1.45);
+    hs.rotation.y = 0; rider.add(hs); // el caballo mira hacia −z
     if (sceneFlags) {
       const falloff = C.canvasTex(64,64,g => {
         const a = g.createRadialGradient(32,32,0,32,32,32);
@@ -326,13 +343,13 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     for (const item of fans) item.visible = false;
     let taut = 0, release = 0;
     const drawBow = (dt,focus) => {
-      const lift = hs.userData.bob || 0;
+      const lift = (hs.userData.bob || 0) * hs.scale.y;
       release = Math.max(0,release-dt);
       taut += ((release ? 0 : focus)-taut)*(1-Math.exp(-dt*12));
       posture.aim(taut);
       mon.position.y = seatY+lift;
       mon.rotation.y = Math.PI-.22-.44*taut;
-      mon.rotation.x = -.075-.06*taut;
+      mon.rotation.x = (hs.userData.riderPitch || -.075)-.06*taut;
       // El agarre sigue la muñeca real. Los modelos sin manos reciben un
       // anclaje estable. La línea y la flecha nacen en la misma empuñadura.
       const tracked = posture.hands(left,right);
@@ -356,8 +373,20 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     };
     drawBow(0,0);
     // marcador
-    const hud = document.createElement('div'); hud.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);display:flex;gap:6px;padding:6px 10px;border-radius:16px;background:#fff8eae6;box-shadow:0 4px 12px #0003;z-index:6;pointer-events:none';
-    const dots = tgs.map(() => { const d = document.createElement('i'); d.style.cssText = 'width:22px;height:22px;border-radius:50%;border:3px solid #6b4423;background:#f2e2bf;display:block;transition:.2s'; hud.appendChild(d); return d; }); document.getElementById('fzov').appendChild(hud);
+    const hud = document.createElement('div');
+    hud.className = 'fz-yabu';
+    hud.innerHTML = '<style>' +
+      '.fz-yabu{position:absolute;top:calc(env(safe-area-inset-top) + 55px);left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:6px 11px;background:linear-gradient(#392f51,#211931);border:2px solid #fff1cd;border-radius:20px;box-shadow:0 3px 0 #381e29a8,0 5px 10px #30192855;color:#fff8d7;font:900 16px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;z-index:6;pointer-events:none}' +
+      '.fz-yabu b{margin-right:5px}.fz-yabu i{display:grid;place-items:center;position:relative;border-radius:50%;width:21px;height:21px;border:2px solid #b7a9c8;background:#271e3a;color:white;box-sizing:border-box;font:900 13px system-ui;line-height:1}' +
+      '.fz-yabu .turn{background:radial-gradient(circle,#fd5644 26%,#fffae1 30% 53%,#ec5345 58%);border-color:#fff7dc;box-shadow:0 0 0 2px #ffa72e}' +
+      '.fz-yabu .ok{background:#10795e;border-color:#7bf6be}.fz-yabu .bull{background:#ffcf42;border-color:#fff4a2;color:#663418}.fz-yabu .miss{background:#ae3944;border-color:#ffc5be}' +
+      '@media(max-width:860px),(max-height:500px){.fz-yabu{gap:4px;font-size:14px;top:calc(env(safe-area-inset-top) + 43px)}.fz-yabu i{width:18px;height:18px}}' +
+      '@media(prefers-reduced-motion:no-preference){.fz-yabu>i{transition:background-color .15s,transform .2s}.fz-yabu .turn{transform:scale(1.08)}}' +
+      '</style><b>0 / '+N+'</b>';
+    const count = hud.querySelector('b');
+    const dots = tgs.map(() => hud.appendChild(document.createElement('i')));
+    dots[0].className = 'turn';
+    document.getElementById('fzov').appendChild(hud);
     const practice = document.querySelector('#fzov .fz-practice');
     if (practice) {
       const key = document.createElement('span');
@@ -365,7 +394,12 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       key.style.cssText = 'position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:pre;padding:3px 12px;background:#362042ed;color:#ffefbe;border-radius:10px;font:700 13px system-ui';
       hud.appendChild(key);
     }
-    const mark = (k, c, delta) => {
+    const mark = (k, outcome, delta) => {
+      const dot = dots[k];
+      dot.className = outcome;
+      dot.textContent = outcome === 'bull' ? '◎' : outcome === 'ok' ? '✓' : '×';
+      count.textContent = hits+' / '+N;
+      if (dots[k+1]) dots[k+1].className = 'turn';
       if (practice && delta != null) {
         const d = dots[k], notch = document.createElement('i');
         d.style.position = 'relative';
@@ -374,47 +408,104 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
         notch.style.cssText = `position:absolute;left:${x}%;top:12%;height:76%;width:3px;transform:translateX(-50%);background:#342039;box-shadow:0 0 0 1px #fff;border-radius:3px`;
         d.appendChild(notch);
       }
-      dots[k].style.background = c; dots[k].style.transform = 'scale(1.25)'; setTimeout(() => dots[k].style.transform = '', 250); };
-    let zr = 6, v = 0, slow = 0, hits = 0, perf = 0, tt = 0, camK = 0, fly = []; const V = new TH.Vector3();
+    };
+    let zr = 6, v = 0, slow = 0, hits = 0, perf = 0, tt = 0, camK = 0;
+    const fly = [];
     // La tabla sale de plano al dejarla atrás. Mantén el veredicto
     // en el marcador durante un segundo sin generar texturas de texto.
     let mensaje = '', lectura = 0;
     const pop = txt => { mensaje = txt; lectura = 1; };
-    const breakBoard = (o, dir) => { o.parts.forEach((m, q) => { const w = m.getWorldPosition(new TH.Vector3()); o.g.remove(m); m.position.copy(w); m.rotation.set(0, 0, 0); sc.add(m);
-        const vel = new TH.Vector3(rnd(1.5, 3.5), rnd(2, 4.5), (q % 2 ? -1 : 1) * rnd(.8, 2) + dir * 2), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)); fly.push({ m, vel, spin, life: 2.5 }); });
-      const c = o.g.position.clone().setY(1.75); st.burst(c, ['#f2e2bf', '#c9a676', '#fff'], 26, { spd: 4, size: .25 }); };
+    // Una sola flecha, estela y onda por carrera. Se conservan en la
+    // escena para que Stage libere también su geometría al terminar.
+    const ar = arrowMesh(), tail = plain(new TH.ConeGeometry(.048,1.65,6), new TH.MeshBasicMaterial({
+      color:0xffe792,transparent:true,opacity:.78,depthWrite:false
+    }));
+    tail.rotation.z = Math.PI/2; tail.position.x = -1; ar.add(tail);
+    ar.visible = false; sc.add(ar);
+    const halo = plain(new TH.RingGeometry(.92,1,32), new TH.MeshBasicMaterial({
+      color:0xffca44,transparent:true,opacity:1,depthWrite:false,side:TH.DoubleSide
+    }));
+    halo.rotation.y = Math.PI/2; halo.visible = false; sc.add(halo);
+    let wave = 0, flight = null, anchor = 0, hold = 0;
+    const breakBoard = (o, perfect) => {
+      for (const [q,m] of o.parts.entries()) {
+        // La rotura se resuelve antes de integrar las astillas. Insertarlas
+        // en la lista durante filter las dejaba congeladas en el blanco.
+        const w = m.getWorldPosition(new TH.Vector3());
+        sc.add(m); m.position.copy(w);
+        const vel = new TH.Vector3(rnd(1.35,2.7), (q<2?2.8:.25)+rnd(.2,.85), (q%2?-1:1)*rnd(1.3,2.2));
+        const spin = new TH.Vector3(rnd(-9,9),rnd(-6,6),rnd(-5,5));
+        fly.push({m,vel,spin});
+      }
+      const c = o.g.position.clone().setY(1.75);
+      halo.position.copy(c); halo.position.x -= .12;
+      halo.material.color.setHex(perfect ? 0xffcc2d : 0x70f8c3);
+      wave = reduced ? 0 : .44; slow = Math.max(.34,slow);
+      st.burst(c, perfect ? ['#ffec89','#ffaa3a'] : ['#f2e2bf','#c9a676'], reduced ? 4 : 12, {spd:3.7,size:.12,life:360});
+    };
     // El mismo intervalo controla la señal de puntería y el impacto. No
     // reservar flechas ni ralentizar la carrera entre tablas o durante la salida.
     const radio = o => .45 * o.s + .36;
     const apuntar = () => tgs.find(o => !o.shot && !o.done && Math.abs(o.z - zr) <= 2.2);
     let ready = false;
     const shoot = () => {
-      const o = ready && apuntar();
-      if (!o) return;
+      if (!ready || flight) return;
+      const o = apuntar();
+      if (!o) {
+        if (lectura <= 0 && tgs.some(q => !q.done)) pop('Espera el oro');
+        return;
+      }
       o.shot = true;
       const t0z = zr, dz = t0z - o.z, from = grip.getWorldPosition(new TH.Vector3());
       const hit = Math.abs(dz) <= radio(o), pf = hit && Math.abs(dz) <= .2 * o.s + .06;
       C.tone(520, 0, .05, 'triangle', .07, 180);
       K.noise && K.noise(0, .18, .08, 2400);
       release = .22; taut = 0; mon.userData.hitK = .4;
-      const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = hit ? .65 : .28;
-      let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; ar.rotation.z = Math.atan2(end.y-from.y+Math.cos(k*Math.PI)*.18*Math.PI,len); if (Math.random() < dt * 42) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
-        if (k < 1) return true;
-        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(pf ? '¡Perfecto!' : '¡Le diste!'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
-        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); pop(dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!'); C.tone(180, 0, .2, 'sine', .07, 120); }
-        return false; };
-      fly.push({ step }); };
+      // Corregir la mira asistida al interior de la tabla. El punto de
+      // contacto coincide con la punta de la flecha, no con su centro.
+      const end = new TH.Vector3(hit ? TX-.045 : TX+5, hit ? 1.75 : 1.4,
+        hit ? o.z+dz/radio(o)*.41*o.s : t0z);
+      const dx = end.x-from.x, dy = end.y-from.y, depth = end.z-from.z;
+      const len = Math.hypot(dx,depth);
+      ar.visible = true; tail.visible = !reduced;
+      slow = hit ? .67 : .28; anchor = o.z;
+      let a = 0;
+      flight = dt => {
+        a += dt*16/len;
+        const k = Math.min(1,a), slope = dy + .18*Math.PI*Math.cos(k*Math.PI);
+        ar.rotation.set(0,-Math.atan2(depth,dx),Math.atan2(slope,len),'YXZ');
+        ar.position.lerpVectors(from,end,k); ar.position.y += .18*Math.sin(k*Math.PI);
+        ar.translateX(-.68);
+        if (k < 1) return;
+        flight = null; ar.visible = false; o.done = true;
+        if (hit) {
+          hits++; if (pf) perf++;
+          mark(tgs.indexOf(o), pf ? 'bull' : 'ok', dz);
+          C.sfx.hit(); C.tone(pf ? 1046 : 784,0,.25,'triangle',.08);
+          if (pf) C.tone(1568,.08,.35,'sine',.06);
+          breakBoard(o,pf); pop(pf ? '¡Perfecto!' : '¡Le diste!');
+        } else {
+          mark(tgs.indexOf(o),'miss',dz); pop(dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!');
+          C.tone(180,0,.2,'sine',.07,120);
+        }
+      };
+    };
     const off = C.pads(S0.pl, 'tap', () => shoot()); const isCpu = S0.pl[0].kind !== 'human';
     // Un único intento por tabla, independiente de los FPS y del azar de las partículas.
-    if (isCpu) for (const o of tgs) o.error = rnd(-1.05, 1.05);
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (isCpu) for (const o of tgs) o.error = G.FZ_K(G.FZ_CPU(S0.pl[0]),'b',rnd(-1.05,1.05));
+    const reduced = !sceneFlags || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // vista inicial y cuenta regresiva
     const at = new TH.Vector3();
     const cam = (dt) => {
       // Conserva al jinete y a la tabla a la vez, incluso en un teléfono vertical.
       const P = st.portrait, estrecho = P && st.cam.aspect < .57;
-      at.set(P ? 1.65 : 1.4 + camK * .5, 1.5 + camK * .2, zr - 7 + camK * 7);
-      const dist = (13.5 - camK * 9.3) * (estrecho ? 1.08 : P ? .85 : 1);
+      // Mantener la tabla en cuadro durante la rotura mientras el
+      // caballo avanza. Soltar el encuadre antes del siguiente blanco.
+      const locked = !reduced && slow > 0;
+      hold += ((locked ? 1 : 0)-hold)*(1-Math.exp(-dt*(locked?9:4)));
+      const offset = hold*Math.min(4.5, Math.max(0,anchor-zr));
+      at.set(P ? 1.65+hold*.21 : 1.4+camK*.8, 1.5+camK*.2, zr-7+camK*7+offset);
+      const dist = (13.5 - camK * 8.1) * (estrecho ? 1.14 : P ? .89 : 1);
       st.look(at, dist, (2.6 - camK * .7) * (P ? .9 : 1), (-3.4 + camK * 2.2) * (P ? .45 : 1));
       st.camP.lerp(st.camT, 1 - Math.exp(-dt * 10));
     };
@@ -427,23 +518,42 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       // se dispone de más de 300 ms para reaccionar a la línea dorada.
       const dt = dtR * (slow > 0 ? .30 : 1 - .62 * foco * foco * (3 - 2 * foco));
       tt += dt;
-      const zoom = reduced ? 0 : slow > 0 ? .83 : .43 * foco;
+      const zoom = reduced ? 0 : slow > 0 ? .69 : .43 * foco;
       camK += (zoom - camK) * (1 - Math.exp(-dtR * (zoom > camK ? 8 : 4)));
-      const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v); drawBow(dtR,foco);
+      const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v, dt);
       if (Math.random() < dt * 14) st.burst(new TH.Vector3(rnd(-.3, .3), .1, zr + .7), ['#d9b98a', '#c9a676'], 1, { spd: .8, up: .8, g: 3, size: .3, life: 500 });
       const o = apuntar(), inW = o && Math.abs(zr - o.z) <= radio(o);
       lectura -= dtR;
-      premio((hits + perf * .25) / 7, inW ? '¡Dispara!' : o ? 'Apunta' : lectura > 0 ? mensaje : 'Al galope', !!inW);
+      premio((hits + perf * .25) / 7, inW ? '¡Dispara!' : o ? 'Espera el oro' : flight ? 'En vuelo' : lectura > 0 ? mensaje : 'Al galope', !!inW);
       const tint = inW ? 0xffd23a : o ? 0x54ddff : 0xffffff;
+      aim.visible = aimTip.visible = !flight && !wave && !!proxima;
+      // La asistencia se ve también en la mirilla. La diana nunca
+      // anuncia un acierto cuando el anillo aún apunta fuera de la tabla.
+      aimTip.position.z = o && inW ? (zr-o.z)*(.41*o.s/radio(o)-1) : 0;
+      drawBow(dtR,foco);
       aimM.color.set(tint); aimM.opacity = inW ? 1 : o ? .88 : .36;
       aimTip.material.color.set(tint); aimTip.scale.setScalar(inW ? 1.8 : o ? 1.32 : 1);
       for (const q of tgs) {
-        if (!q.done && !q.shot && zr < q.z - 2.2) { q.done = true; mark(tgs.indexOf(q), '#bbb'); }
+        if (!q.done && !q.shot && zr < q.z - 2.2) { q.done = true; mark(tgs.indexOf(q),'miss'); pop('Sin disparo'); }
         q.line.material.opacity = q.done ? .25 : .8;
         q.line.material.color.setHex(o === q ? tint : 0xffffff);
       }
       if (isCpu && o && zr - o.z <= o.error) shoot();
-      fly = fly.filter(f => { if (f.step) return f.step(dt); f.life -= dt; f.vel.y -= 9.8 * dt; f.m.position.addScaledVector(f.vel, dt); f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; if (f.m.position.y < .05) { f.m.position.y = .05; f.vel.set(0, 0, 0); f.spin.set(0, 0, 0); } return f.life > 0; });
+      if (flight) flight(dt);
+      wave = Math.max(0,wave-dtR); halo.visible = wave > 0;
+      if (wave > 0) {
+        const u = wave/.44;
+        halo.scale.setScalar(.18+1.13*(1-u*u)); halo.material.opacity = u;
+      }
+      for (let k=fly.length-1;k>=0;k--) {
+        const f = fly[k];
+        f.vel.y -= 9.8*dt; f.m.position.addScaledVector(f.vel,dt);
+        f.m.rotation.x += f.spin.x*dt; f.m.rotation.y += f.spin.y*dt; f.m.rotation.z += f.spin.z*dt;
+        if (f.m.position.y < .05) {
+          f.m.position.y = .05; f.m.rotation.set(0,0,Math.PI/2);
+          fly.splice(k,1);
+        }
+      }
       if (!reduced) for (const c of flags) c.rotation.x = Math.sin(t * 3 + c.position.z) * .08;
       cam(dtR); return zr < ZEND; });
     ready = false; off(); posture.stop();
