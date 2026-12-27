@@ -242,8 +242,36 @@
     boulder(seed) { const r = sr(seed + 40); const R = ramp('#9a8e84'), M = ramp('#6a9a48'); return mkSpr(56, 46, (p) => { p.ell(28, 28, 24, 16, R); p.ell(18, 20, 13, 12, R); p.ell(36, 18, 14, 13, R, { b: .15 }); p.line(30, 10, 26, 22, R[1]); p.line(26, 22, 31, 30, R[1]); p.line(16, 26, 10, 34, R[1]); for (let i = 0; i < 40; i++) { const x = 6 + r() * 44, y = 6 + r() * 12; if (p.a(x, y) && !p.a(x, y - 3)) p.set(x, y, M[r() < .5 ? 3 : 2]); } p.ell(14, 40, 5, 3, R); p.ell(44, 41, 4, 2.5, R); }); },
     sombra() { const r = sr(77); const B = []; for (let i = 0; i < 30; i++) B.push([10 + r() * 76, 16 + r() * 54, 8 + r() * 12]); return mkSpr(96, 80, (p) => { for (let y = 0; y < 80; y++) for (let x = 0; x < 96; x++) { let d = 0; for (const [bx, by, br] of B) { const q = ((x - bx) ** 2 + (y - by) ** 2) / (br * br); if (q < 1) d += 1 - q; } if (d < .25) continue; const ed = d < .6; if (ed && bay(x, y) > (d - .25) / .35) continue; const n = fbm(x * .1, y * .1, 3); p.set(x, y, d > 1.6 ? [14, 6, 22] : d > 1 ? (n > .55 ? [52, 26, 74] : [28, 14, 40]) : [44, 22, 62]); }
       for (let k = 0; k < 4; k++) { const x = 22 + k * 15 + r() * 6, y = 30 + r() * 26; p.rr(x, y, 3, 2, 0, [255, 170, 90], { flat: 1 }); p.rr(x + 6, y, 3, 2, 0, [255, 170, 90], { flat: 1 }); } }, { outline: false }); },
-    muelle() { const W2 = ramp('#8a6040'); return mkSpr(34, 54, (p) => { for (let y = 2; y < 48; y += 5) p.rr(3, y, 28, 4, 0, W2); [5, 27].forEach(x => { p.rr(x - 1, 0, 4, 52, 1, ramp('#5a3e2a')); }); }, { ay: 50 }); },
-    barca() { const W2 = ramp('#9a6a3e'); return mkSpr(70, 24, (p) => { p.poly([[2, 6], [68, 6], [60, 20], [10, 20]], W2); p.rr(6, 6, 58, 3, 1, W2[4] ? ramp('#c8925a') : W2); p.line(10, 13, 60, 13, W2[1]); p.rr(50, 2, 3, 8, 0, ramp('#5a3e2a')); }, { ay: 14 }); },
+    muelle() {
+      // Planta local. El extremo ancho da al agua y el acceso queda en el ancla.
+      return mkSpr(34, LARGO_MUELLE+2, p => {
+        const [borde, corte, veta, cedro, sol, luz] = ['#402534','#733935','#9f5136','#c87741','#dc9152','#ffcb78'].map(HX);
+        for (let i = 0; i < LARGO_MUELLE/5; i++) {
+          const y = 1 + 5*i, x = i < 2 ? 1 : 5, w = 34 - 2*x;
+          const franja = (dy,c) => p.line(x,y+dy,x+w-1,y+dy,c);
+          franja(0,luz); franja(1,sol); franja(2,i%3 ? cedro : sol); franja(3,veta); franja(4,corte);
+          const u = x + 4 + (i*7)%10;
+          p.line(u,y+2,u+4,y+2,i%2 ? veta : sol);
+          for (const j of [7,26]) { p.set(j,y+1,borde); p.set(j,y+2,luz); }
+        }
+        for (const x of [5,27]) {
+          p.line(x,11,x,LARGO_MUELLE,corte); p.line(x+1,11,x+1,LARGO_MUELLE,veta);
+          p.line(x,11,x+1,11,luz);
+        }
+      }, { ay: LARGO_MUELLE+1 });
+    },
+    barca() {
+      // Casco de dos proas, borda de laca y bancos de cedro vistos desde arriba.
+      return mkSpr(28, 32, p => {
+        const laca = ramp('#bc4532'), madera = ramp('#be7541'), oro = ramp('#eca851');
+        const casco = (d, color) => p.poly([[10,1+d],[18,1+d],[26-d,9],[26-d,23],
+          [18,31-d],[10,31-d],[2+d,23],[2+d,9]],color);
+        casco(0,laca); casco(2,oro); casco(3,ramp('#523347'));
+        for (let x=7; x<=19; x+=3) p.rr(x,9,3,14,0,madera);
+        for (const y of [6,22]) p.rr(5,y,18,4,1,oro);
+        for (const x of [2,23]) p.rr(x,13,3,6,1,ramp('#457391'));
+      }, { ay: 16 });
+    },
     nube() { const W2 = ramp('#fff6dc'), G = ramp('#ffd27a'); return mkSpr(84, 36, (p) => { [[20, 22, 14, 10], [38, 18, 16, 12], [56, 21, 14, 10], [70, 24, 10, 7], [10, 25, 9, 6]].forEach(([x, y, rx, ry]) => p.ell(x, y, rx, ry, W2)); for (let k = 0; k < 4; k++) p.cap(70 + k * 3, 26 + k, 78 + k * 2, 30 - k, 1.6, G); p.line(12, 30, 70, 30, G[2]); }, { ay: 26 }); },
     hokora() { const R = ramp('#d0402e'), S2 = ramp('#a8a298'); return mkSpr(40, 46, (p) => { p.rr(6, 34, 28, 10, 1, S2); p.rr(10, 18, 20, 17, 0, ramp('#8a5a3a')); p.rr(14, 22, 12, 10, 0, [30, 20, 26], { flat: 1 }); p.poly([[2, 20], [38, 20], [32, 10], [8, 10]], ramp('#4a5068')); p.rr(17, 25, 6, 5, 0, [255, 210, 120], { flat: 1 }); p.rr(4, 36, 3, 8, 0, R); p.rr(33, 36, 3, 8, 0, R); }); },
     cofre() { const W2 = ramp('#a8602e'), G = ramp('#e8b84a'); return mkSpr(30, 26, (p) => { p.rr(3, 10, 24, 14, 1, W2); p.rr(3, 4, 24, 8, 4, W2); p.rr(3, 10, 24, 2, 0, G[2], { flat: 1 }); p.rr(13, 9, 4, 6, 1, G); p.rr(3, 4, 3, 20, 0, G[2], { flat: 1 }); p.rr(24, 4, 3, 20, 0, G[2], { flat: 1 }); }); },
@@ -618,9 +646,6 @@
     // faroles de piedra y letreros junto a los caminos
     const lan = MINI.lantern(); [[1268, 730], [1332, 730], [1180, 760], [905, 200], [878, 200], [1426, 190], [1458, 190]].forEach(([x, y]) => place(lan, x, y));
     const sg = MINI.sign(); [[668, 872], [1236, 744], [1484, 308], [600, 960]].forEach(([x, y]) => place(sg, x, y, { k: 'static' }));
-    // puentes: barandas rojas a los lados del camino sobre el río
-    const rail = mkSpr(34, 10, (p) => { const R = ramp('#d0402e'); p.rr(1, 2, 32, 2, 1, R); for (let i = 0; i < 5; i++) p.rr(2 + i * 7.5, 2, 2, 7, 0, R); p.rr(0, 1, 3, 4, 1, ramp('#e8b84a')); p.rr(31, 1, 3, 4, 1, ramp('#e8b84a')); });
-    place(rail, 994, 818, {}); place(rail, 1008, 846, {});
     // claros reservados para los santuarios de héroe y mazmorras (rpg-misiones.js)
     [[830, 200], [950, 210], [1380, 200], [1500, 200], [200, 700], [380, 1100], [500, 1180], [1060, 880], [1180, 420], [1300, 420], [1360, 760], [1596, 1186], [1540, 480], [1600, 420]].forEach(([x, y]) => keep.push([x, y, 24]));
     // obstáculos que se abren con dones (roca, luz, barca, viento, buceo, nube)
@@ -631,8 +656,10 @@
     const zg = gate('luz-zojoji', 'luz', onRoad(ROADS[6].slice(2), [17]), 'sombra'); if (zg) { zg.y += 12; place(ART.sombra(), zg.x, zg.y + 6, { gate: zg, foot: [zg.x - 34, zg.y - 20, zg.x + 34, zg.y + 6] }); keep.push([zg.x, zg.y, 40]); }
     const ag = gate('luz-aokigahara', 'luz', onRoad(ROADS[7], [18]), 'sombra'); if (ag) { place(ART.sombra(), ag.x, ag.y + 8, { gate: ag, foot: [ag.x - 34, ag.y - 20, ag.x + 34, ag.y + 8] }); keep.push([ag.x, ag.y, 40]); }
     // embarcadero del lago: buscar la orilla sur bajo la isla
-    let dy0 = LISLE.y + 30; while (dy0 < WH && at(LISLE.x, dy0) === 2) dy0++; const dock = gate('barca-biwa', 'barca', [LISLE.x, dy0 + 10], 'muelle', { to: [LISLE.x, LISLE.y + 14] }); place(ART.muelle(), dock.x, dock.y - 4, {}); keep.push([dock.x, dock.y, 30]);
-    place(ART.hokora(), LISLE.x - 12, LISLE.y + 2, { trunk: 8 }); place(ART.cofre(), LISLE.x + 18, LISLE.y + 8, { cofre: 'cofre-biwa', trunk: 6 }); place(ART.muelle(), LISLE.x, LISLE.y + 34, {});
+    let dy0 = LISLE.y + 30; while (dy0 < WH && at(LISLE.x, dy0) === 2) dy0++;
+    const dock = gate('barca-biwa', 'barca', [LISLE.x, dy0 + 10], 'muelle', { to: [LISLE.x, LISLE.y + 14] });
+    keep.push([dock.x, dock.y, 30]);
+    place(ART.hokora(), LISLE.x - 12, LISLE.y + 2, { trunk: 8 }); place(ART.cofre(), LISLE.x + 18, LISLE.y + 8, { cofre: 'cofre-biwa', trunk: 6 });
     const cr = gate('viento-grieta', 'viento', [520, 1040], 'grieta', { a: [548, 1008], b: [492, 1072] });
     gate('buceo-ryugu', 'buceo', [1604, 1204], 'remolino', { wx: 1664, wy: 1250 }); gate('nube-cielo', 'nube', [1650, 356], 'cima');
     place(MINI.torii(.9, '#e8b84a'), 1650, 344, { foot: [1636, 336, 1664, 346] });
@@ -653,12 +680,131 @@
     // matas de hierba que se mecen
     const tufts = []; for (let i = 0; i < 5200; i++) { const x = r() * WW, y = r() * WH, t = at(x, y); if ((t === 4 || t === 5 || t === 13 || t === 9 || t === 8) && !RD[(y | 0) * WW + (x | 0)]) tufts.push([x, y, t, r()]); }
     // árboles pierden hojas: tipo de partícula
-    return { O, tufts, G };
+    return { O, tufts, G, dock };
+  };
+
+  // Ejes locales del cruce del Kamo. El camino baja 1 por cada 4 hacia
+  // el oeste y el río se inclina al sureste. Las barandas siguen el camino.
+  const puenteKamo = (g,cam,w,h) => {
+    const x = PLACES.rio.x-cam.x, y = PLACES.rio.y-cam.y;
+    if (x < -32 || x > w+32 || y < -32 || y > h+44) return;
+    g.save();
+    g.transform(1,-.25,.38,1,x,y);
+    const m = g.getTransform();
+    g.fillStyle = '#643338'; g.fillRect(-18,-9,36,18);
+    for (let i=-18; i<18; i+=4) {
+      g.fillStyle = '#ffc670'; g.fillRect(i,-8,1,16);
+      g.fillStyle = i%3 ? '#d2793d' : '#b96033'; g.fillRect(i+1,-8,2,16);
+    }
+    for (const j of [-8,8]) {
+      g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f-4);
+      g.fillStyle = '#712135'; g.fillRect(-18,j-1,36,3);
+      g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f-6);
+      g.fillStyle = '#ff5935'; g.fillRect(-18,j-1,36,2);
+      g.resetTransform();
+      for (let i=-18; i<=18; i+=9) {
+        const u = Math.round(m.e+i*m.a+j*m.c), v = Math.round(m.f+i*m.b+j*m.d);
+        g.fillStyle = '#561f31'; g.fillRect(u-2,v-8,4,9);
+        g.fillStyle = '#e73523'; g.fillRect(u-1,v-7,2,7);
+        g.fillStyle = '#ffbd4e'; g.fillRect(u-2,v-9,4,2);
+        g.fillStyle = '#fff2ac'; g.fillRect(u-1,v-10,2,1);
+      }
+    }
+    g.restore();
+  };
+
+  const LARGO_MUELLE = 30, AMARRE = LARGO_MUELLE + 17;
+  const FIN_PASOS = .20, ZARPE = .32;
+  const balanceo = t => Math.round(Math.sin(t*2.2));
+  // Un solo reloj para el casco y el pasajero, incluso al cargar en pleno cruce.
+  const rumbo = v => {
+    const k = clamp((v.t-ZARPE)/(1-2*ZARPE),0,1), d = Math.sign(v.y1-v.y0)*AMARRE;
+    return v.y0 + d + (v.y1-v.y0-2*d)*k*k*(3-2*k);
+  };
+  const enIsla = (hero,dock) => Math.hypot(hero.x-dock.to[0],hero.y-dock.to[1]) < 60;
+  // Los dos amarres de Biwa comparten las coordenadas de embarque de Kōji.
+  // Se pintan sobre el agua y bajo los actores. Sólo los pilotes están de pie.
+  const muellesBiwa = dock => {
+    const tabla = ART.muelle(), barca = ART.barca();
+    const pilote = mkSpr(8, 14, p => {
+      const cedro = ramp('#8d4932'), cuerda = ramp('#edac55');
+      p.rr(1,2,6,11,1,cedro);
+      p.rr(1,6,6,3,1,cuerda);
+      p.line(2,8,5,6,cuerda[4]);
+      p.ell(4,3,3,2,cuerda);
+      p.line(3,3,4,3,cedro[1]);
+    });
+    const orillas = [[dock.x,dock.y,1], [dock.to[0],dock.to[1],-1]];
+    return (g,cam,t,w,h,hero,viaje,can) => {
+      if (dock.x-cam.x < -24 || dock.x-cam.x > w+24 || dock.to[1]-cam.y > h+54 || dock.y-cam.y < -54) return;
+      for (const [x,y,signo] of orillas) {
+        const u = x-cam.x, v = y-cam.y;
+        if (u < -24 || u > w+24 || v < -54 || v > h+54) continue;
+        g.save();
+        g.translate(u,v);
+        g.scale(signo,signo);
+        g.translate(0,-LARGO_MUELLE);
+        const m = g.getTransform();
+        // Ondas en el agua junto al amarre. La sombra y el canto conservan
+        // altura en pantalla mientras el plano se inclina durante el giro.
+        const ola = Math.sin(3*t+signo);
+        g.fillStyle = 'rgba(179,249,239,' + (.55 + .25*ola) + ')';
+        for (const j of [-1,1]) {
+          g.fillRect(j*13-4,-4-Math.round(ola),8,1);
+          g.fillRect(j*19-1,2,2,4);
+        }
+        for (let z=5; z>0; z-=2) {
+          g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f+z);
+          g.fillStyle = z===5 ? 'rgba(20,19,49,.32)' : z===3 ? '#402534' : '#8a4935';
+          g.fillRect(-12,0,24,LARGO_MUELLE);
+          g.fillRect(-16,0,32,10);
+        }
+        g.setTransform(m);
+        g.drawImage(tabla.cv,-tabla.ax,-1);
+        g.resetTransform();
+        for (const j of [-13,13]) {
+          const px = m.e + m.a*j + m.c*4, py = m.f + m.b*j + m.d*4;
+          g.drawImage(pilote.cv,Math.round(px)-pilote.ax,Math.round(py)-pilote.ay);
+        }
+        g.restore();
+      }
+      const cruza = viaje?.tipo === 'barca';
+      if (!cruza && !can('barca')) return;
+      const y = cruza ? rumbo(viaje) : enIsla(hero,dock) ? dock.to[1]+AMARRE : dock.y-AMARRE;
+      g.save();
+      g.translate(dock.x-cam.x, Math.round(y)-cam.y);
+      const m = g.getTransform(), ola = balanceo(t);
+      g.fillStyle = 'rgba(171,245,237,.75)';
+      for (const j of [-1,1]) {
+        g.fillRect(j*15,-6+ola,1,11);
+        g.fillRect(j*17,-2-ola,1,5);
+      }
+      // Los remos se recogen al atracar y siguen el plano del lago.
+      if (cruza && viaje.t > ZARPE && viaje.t < 1-ZARPE) {
+        const fase = (viaje.t-ZARPE)/(1-2*ZARPE);
+        const palada = Math.sin(fase*Math.PI);
+        for (const j of [-1,1]) {
+          g.save();
+          g.translate(j*10,0);
+          g.rotate(j * Math.sign(viaje.y1-viaje.y0) * (fase-.5)*1.5);
+          g.scale(j,1);
+          g.fillStyle = '#693544'; g.fillRect(0,-1,5+5*palada,3);
+          g.fillStyle = '#ffcb7c'; g.fillRect(0,-1,5+5*palada,1);
+          g.fillStyle = '#b05c31'; g.fillRect(4+3*palada,-2,2+3*palada,4);
+          g.restore();
+        }
+      }
+      for (let z=2; z>=-3; z--) {
+        g.setTransform(m.a,m.b,m.c,m.d,m.e,m.f+ola+z);
+        g.drawImage(barca.cv,-barca.ax,-barca.ay);
+      }
+      g.restore();
+    };
   };
 
   // ------------------------------------------------------------------ escena del mundo
   const buildWorld = (onStep) => {
-    const W = genWorld(onStep); const { O, tufts, G } = placeWorld(W);
+    const W = genWorld(onStep); const { O, tufts, G, dock } = placeWorld(W);
     const D = W.D;
     H.ambientar('mundo',D,WW,WH,O,W.T,W.RD);
     const ground = document.createElement('canvas'); ground.width = WW; ground.height = WH; ground.getContext('2d').putImageData(new ImageData(D, WW, WH), 0, 0);
@@ -680,6 +826,7 @@
       for (const o of O) { if (o.gate && o.gate.done) continue; if (o.foot && o.foot[2] > o.foot[0] && x > o.foot[0] && x < o.foot[2] && y > o.foot[1] && y < o.foot[3]) return true; } return false; };
     const leafCol = { sakura: ['#ffd0e0', '#f8a8c8', '#ffffff'], momiji: ['#e85030', '#f08a30', '#c83028'], broad: ['#7ab84e', '#a8c858'], cedar: ['#5a8a4a'], bamboo: ['#a8c860', '#8ab050'], pine: [] };
     return { id: 'mundo', name: 'Mundo', w: WW, h: WH, ground, G, mini: mm, miniK: 8, buckets, BK, maxH, tufB, gB, falls, blocked, W, O, leafCol,
+      puente: puenteKamo, biwa: muellesBiwa(dock),
       regionAt: (x, y) => { const t = W.T[(y | 0) * WW + (x | 0)]; for (const [id, p] of Object.entries(PLACES)) if (Math.hypot(p.x - x, p.y - y) < 90) return { id, name: p.name }; return { id: ZONE_OF[t] || 'llanura', name: REGION[t] || 'Llanura de Hoshimura' }; },
       // entrada a cada lugar recorrible (ciudades de rpg-mapa-ciudad.js / rpg-mapa-pueblos.js y templos de rpg-mapa-templos.js)
       baseTriggers: Object.entries(PLACES).filter(([k, p]) => p.town && K.rpgMapa.towns && K.rpgMapa.towns[p.town]).map(([k, p]) => ({ x: p.x, y: p.y + 16, r: 16, town: p.town, label: 'Entrar a ' + p.name })),
@@ -831,24 +978,42 @@
     const save = () => { if (!opts.state) try { localStorage.setItem(LS, JSON.stringify(ST)); } catch (e) { } if (opts.onSave) opts.onSave(ST); };
     const habsQ = (opts.habs || '').split(',').filter(Boolean);
     const can = (h) => { try { if (K.rpgM && K.rpgM.can) return !!K.rpgM.can(h); } catch (e) { } return habsQ.includes(h) || habsQ.includes('todo'); };
-    const RIDE = { barca: ART.barca(), nube: ART.nube() };
+    const nubeShiun = ART.nube();
     const HAB = { roca: 'Fuerza de Zumian', luz: 'Fuego zorro de Hoshi', barca: 'Barca de Kōji', viento: 'Salto del tengu', buceo: 'Burbuja de Ryūjin', nube: 'Nube Shiun' };
-    const HINT = { roca: 'Una roca enorme tapa el camino. Haría falta alguien con la fuerza de un luchador de sumo.', luz: 'Una oscuridad espesa se traga el camino. Sin una luz mágica no se ve nada.', barca: 'Un embarcadero viejo. Con una barca se podría llegar a la isla del lago.', viento: 'La grieta es demasiado ancha para saltarla. Quizás con la ayuda del viento…', buceo: 'Un remolino gira en el mar. Algo brilla muy al fondo, pero no se puede respirar ahí abajo.', nube: 'La cima del Fuji. Las nubes pasan muy cerca… si tan solo pudieras subirte a una.' };
+    const HINT = { roca: 'Una roca enorme tapa el camino. Haría falta alguien con la fuerza de un luchador de sumo.', luz: 'Una oscuridad espesa se traga el camino. Sin una luz mágica no se ve nada.', barca: 'El otro muelle lleva al santuario de la isla. Necesitas una barca para cruzar. Busca al barquero en el río Kamo.', viento: 'La grieta es demasiado ancha para saltarla. Quizás con la ayuda del viento…', buceo: 'Un remolino gira en el mar. Algo brilla muy al fondo, pero no se puede respirar ahí abajo.', nube: 'La cima del Fuji. Las nubes pasan muy cerca… si tan solo pudieras subirte a una.' };
     const gateLabel = (g) => can(g.need) ? { roca: 'Romper la roca', luz: 'Encender el fuego zorro', barca: 'Subir a la barca', viento: 'Saltar con el viento', buceo: 'Bucear', nube: 'Llamar a la nube' }[g.need] : 'Mirar';
     // El origen siempre queda en tierra. Un guardado a mitad de trayecto
     // incluye el progreso para terminarlo al cargar, sin dejar al héroe en agua.
     let viaje = null;
     const trayecto = (tipo, x1, y1, x0 = hero.x, y0 = hero.y, ajuste = 0) =>
       ({ tipo, x0, y0, x1, y1, ajuste, x: hero.x, y: hero.y, t: 0 });
+    const cruzarBiwa = v => {
+      // La última parte recorre el muelle opuesto en sentido inverso.
+      const ida = v.t < .5, u = Math.min(v.t,1-v.t), d = Math.sign(v.y1-v.y0);
+      const x = ida ? (v.x ?? v.x0) : v.x1, y = ida ? (v.y ?? v.y0) : v.y1 + v.ajuste;
+      const borde = ida ? v.y0 + d*LARGO_MUELLE : v.y1 - d*LARGO_MUELLE;
+      const paso = clamp(u/FIN_PASOS,0,1), salto = clamp((u-FIN_PASOS)/(ZARPE-FIN_PASOS),0,1);
+      const anterior = hero.x, alto = 3 - balanceo(T);
+      hero.x = x + (v.x0-x)*paso;
+      hero.y = y + (borde-y)*paso + (rumbo(v)-borde)*salto;
+      hero.jump = alto*salto + 10*Math.sin(Math.PI*salto);
+      hero.ride = u >= ZARPE ? 'barca' : null;
+      hero.moving = u < FIN_PASOS;
+      hero.stride = ((ida ? paso : 1-paso) * Math.hypot(v.x0-x,borde-y)/44) % 1;
+      if (view.k % 2) hero.face = view.k===1 ? -d : d;
+      else if (Math.abs(hero.x-anterior)>.1) hero.face = Math.sign(hero.x-anterior)*(view.k===2 ? -1 : 1);
+    };
     const recorrer = async (v, reanudar = false) => {
       viaje = v;
       const nube = v.tipo === 'nube', salto = v.tipo === 'viento';
       const dx = v.x1 - v.x0, dy = v.y1 - v.y0;
-      const tramo = nube ? Math.min(3200, 600 + Math.hypot(dx, dy) * 1.6) : salto ? 800 : 1800;
+      const tramo = nube ? Math.min(3200, 600 + Math.hypot(dx, dy) * 1.6) : salto ? 800 : 2600;
       const total = tramo + (nube ? 1400 : 0), inicio = v.t;
-      hero.ride = salto ? null : v.tipo;
+      hero.ride = nube ? v.tipo : null;
+      if (v.tipo === 'barca') $('.pm-a').classList.remove('hint');
       const colocar = t => {
         v.t = t;
+        if (v.tipo === 'barca') return cruzarBiwa(v);
         const ms = t * total, k = nube ? clamp((ms - 700) / tramo, 0, 1) : t;
         const e = salto ? k : k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
         hero.x = v.x0 + dx * e;
@@ -857,22 +1022,23 @@
           hero.alt = 90 * Math.min(1, ms / 700, (total - ms) / 700);
           if (ms >= 700) hero.face = dx > 0 ? 1 : -1;
         } else if (salto) hero.jump = Math.sin(t * Math.PI) * 46;
-        else {
-          hero.x += Math.sin(e * Math.PI) * 46;
-          if (Math.random() < .3) PT.push({ x: hero.x + rnd(-20, 20), y: hero.y + 4, vx: rnd(-6, 6), vy: 0, life: .6, c: '#e8f8ff', s: 1, fade: 1 });
-        }
       };
       colocar(inicio);
       if (reanudar) { camTo(true); await iris(true); if (closed) return; }
-      await anim(total * (1 - inicio), k => { colocar(inicio + k * (1 - inicio)); camTo(false); });
-      hero.ride = null; hero.alt = hero.jump = 0; hero.y += v.ajuste;
+      await anim(total * (1 - inicio), k => {
+        const anterior = v.t;
+        colocar(inicio + k * (1 - inicio));
+        camTo(false, v.tipo === 'barca' ? (v.t-anterior)*total/1000 : 1/60);
+      });
+      hero.ride = null; hero.alt = hero.jump = 0; hero.moving = 0;
+      if (v.tipo !== 'barca') hero.y += v.ajuste;
       viaje = null;
     };
     const gateAct = async (g) => { if (!can(g.need)) { await say('', HINT[g.need]); return; } hero.moving = 0;
       if (g.need === 'roca') { await say('Zumian', '¡Déjamelo a mí! ¡Dosukoi!'); SX.battle && noise(.4, .2, 200, 'lowpass'); for (let k = 0; k < 40; k++) PT.push({ x: g.x + rnd(-18, 18), y: g.y - rnd(4, 30), vx: rnd(-90, 90), vy: rnd(-140, -40), gr: 380, life: rnd(.6, 1.1), c: ['#9a8e84', '#6a5e58', '#c8bcae'][k % 3], s: k % 3 ? 2 : 3 }); shakeT = .5; g.done = 1; ST.rotas[g.id] = 1; save(); return; }
       if (g.need === 'luz') { await say('Hoshi', 'Fuego zorro, ¡muéstranos el camino!'); for (let k = 0; k < 30; k++) PT.push({ x: hero.x + rnd(-10, 10), y: hero.y - 40, vx: (g.x - hero.x) * rnd(.8, 1.4), vy: (g.y - hero.y - 20) * rnd(.8, 1.4), life: 1, c: k % 2 ? '#7fd8ff' : '#c8f4ff', s: 2, fade: 1 }); await new Promise(r => setTimeout(r, 700)); g.done = 1; ST.rotas[g.id] = 1; save(); return; }
       if (g.need === 'barca') {
-        const there = Math.hypot(hero.x - g.to[0], hero.y - g.to[1]) < 60;
+        const there = enIsla(hero,g);
         const from = there ? g.to : [g.x, g.y], to = there ? [g.x, g.y] : g.to;
         return recorrer(trayecto('barca', to[0], to[1], from[0], from[1], there ? 8 : -6));
       }
@@ -1113,7 +1279,18 @@
       const alto=(dx ? cb : s.h)-inicio;
       g.drawImage(s.cv,0,inicio,s.w,alto,x0+dx,y0+inicio,s.w,alto);
     };
-    const drawActor = (a, sx, sy, alpha = 1) => { if (a === hero && hero.jump) sy -= hero.jump; if (a === hero && scene.lift) sy -= scene.lift(hero.x, hero.y); if (a === hero && hero.ride) { const rs = hero.ride === 'nube' ? RIDE.nube : RIDE.barca; const bob = hero.ride === 'nube' ? Math.round(Math.sin(T * 3) * 2) - (hero.alt || 0) : Math.round(Math.sin(T * 2.2)); if (hero.ride === 'nube' && alpha === 1) { shadowAt(sx, sy + (hero.alt || 0) * .0, 14); for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx - 30 - k * 8 - (T * 40 % 8)), Math.round(sy - 4 + bob + k * 3), 6, 2); } } g.globalAlpha = alpha; g.drawImage(rs.cv, Math.round(sx - rs.ax), Math.round(sy + bob - rs.ay + 6)); g.globalAlpha = 1; sy += bob - (hero.ride === 'nube' ? 10 : 6); }
+    const drawActor = (a, sx, sy, alpha = 1) => {
+      if (a === hero && hero.jump) sy -= hero.jump;
+      if (a === hero && scene.lift) sy -= scene.lift(hero.x,hero.y);
+      if (a === hero && hero.ride === 'nube') {
+        const rs = nubeShiun, bob = Math.round(Math.sin(T*3)*2) - (hero.alt || 0);
+        if (alpha === 1) {
+          shadowAt(sx,sy,14);
+          for (let k=0; k<2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx-30-k*8-(T*40%8)),Math.round(sy-4+bob+k*3),6,2); }
+        }
+        g.globalAlpha = alpha; g.drawImage(rs.cv,Math.round(sx-rs.ax),Math.round(sy+bob-rs.ay+6)); g.globalAlpha = 1;
+        sy += bob-10;
+      }
       const walking = a.moving && !(a === hero && a.ride);
       const set = walking ? a.fr.walk : a.fr.idle;
       const phase = a === hero && walking ? a.stride * set.length : a.t * (walking ? 11 : 4);
@@ -1130,7 +1307,7 @@
         flyBtn.classList.toggle('on', mode === 'world' && can('volar'));
       }
       wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
-      stepView(dt); padPoll(); if (!busy) update(dt); else if (sayOpen) hero.t += dt; render(dt); };
+      stepView(dt); padPoll(); if (!busy) update(dt); else if (sayOpen || viaje?.tipo === 'barca') hero.t += dt; render(dt); };
     // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
     // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
     const padPoll = () => { if (pausada()) return; const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
@@ -1348,6 +1525,7 @@
       if (s.gB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.gB.length - 1, Math.floor((cam.y + Hh) / s.BK)); r++) for (const [x, y, ph, d] of s.gB[r]) { if (x < cam.x || x > cam.x + W) continue; const v = Math.sin(T * 1.6 + ph + x * .02); if (v < .55) continue; const sx = x - cam.x, sy = y - cam.y; g.fillStyle = d < 3 ? 'rgba(255,255,255,.9)' : v > .85 ? 'rgba(235,250,255,.85)' : 'rgba(190,235,255,.6)'; const L = d < 3 ? 3 : v > .85 ? 4 : 2; g.fillRect(sx - (L >> 1), sy, L, 1); }
       if (s.falls) for (const [x, y] of s.falls) { if (x < cam.x || x > cam.x + W || y < cam.y || y > cam.y + Hh) continue; const v = ((y - T * 60 + hash(x, 3) * 40) % 9 + 9) % 9; if (v < 3) { g.fillStyle = v < 1.5 ? '#ffffff' : '#d8f2ff'; g.fillRect(x - cam.x, y - cam.y, 1, 2); } }
       if (s.drawUnder) s.drawUnder(g, cam, T, W, Hh, wind);
+      if (s.biwa) s.biwa(g,cam,T,W,Hh,hero,viaje,can);
       if (s.puente) s.puente(g,cam,W,Hh,Vx,Vy);
       if (s.G) s.G.forEach(q => { if (q.kind === 'sombra' && !q.done) { for (let k = 0; k < 6; k++) { const a = T * .8 + k * 1.05, sx2 = q.x - cam.x + Math.cos(a) * 30, sy2 = q.y - 30 - cam.y + Math.sin(a * 1.3) * 16; g.fillStyle = k % 2 ? 'rgba(160,110,255,.5)' : 'rgba(60,20,90,.6)'; g.fillRect(Math.round(sx2), Math.round(sy2), 3, 2); } } if (q.kind !== 'remolino') return; const cx = q.wx - cam.x, cy = q.wy - cam.y; if (cx < -60 || cx > W + 60 || cy < -40 || cy > Hh + 40) return; for (let a = 0; a < 3; a++) for (let t2 = 0; t2 < 60; t2++) { const r2 = 4 + t2 * .45, an = -T * 3 + t2 * .22 + a * 2.09; g.fillStyle = t2 % 7 < 2 ? '#ffffff' : t2 < 20 ? '#123a6a' : '#7ad8f0'; g.fillRect(Math.round(cx + Math.cos(an) * r2 * 1.4), Math.round(cy + Math.sin(an) * r2 * .7), 2, 1); } if (can('buceo')) { const b = (T * 2) % 1; g.fillStyle = 'rgba(200,250,255,.9)'; g.fillRect(Math.round(cx + Math.sin(T * 4) * 6), Math.round(cy - b * 20), 2, 2); } });
       // hierba que se mece
