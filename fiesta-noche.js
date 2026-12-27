@@ -287,7 +287,15 @@ const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = s
     lit.forEach(([x, y, z], k) => { o.position.set(x, H(x, z) + .06, z); o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(3); o.updateMatrix(); pool.setMatrixAt(k, o.matrix); }); pool.instanceMatrix.needsUpdate = true; pool.renderOrder = 3; s.add(pool);
     st.upd.push((t) => { pm.opacity = .85 + Math.sin(t * 7) * .05 + Math.sin(t * 13.3) * .04; pool.material.opacity = .18 + Math.sin(t * 5) * .02; }); }
   // torii de entrada y torii del sandō
-  { const n0 = N[S.startAt]; torii(R, n0.x, H(n0.x, n0.z + 3.4), n0.z + 3.4, 0, 1.25); torii(R, 3.8, H(3.8, 8.4), 8.4, .5, 1.1); }
+  // Cada puerta queda al alcance del filtro de oclusión de fiesta-lindo.
+  // Unidas a todas las rocas del mapa tapaban las caras al acercar la cámara.
+  const n0 = N[S.startAt];
+  for (const [x,z,rot,tam] of [[n0.x,n0.z+3.4,0,1.25],[3.8,8.4,.5,1.1]]) {
+    const arco = X.Merge();
+    torii(arco,x,H(x,z),z,rot,tam);
+    const puerta = arco.mesh(); puerta.name = 'fz-torii-kasuga';
+    s.add(puerta);
+  }
   // cedros gigantes (bosque primigenio del monte Kasuga) y arces
   X.scatter(st, S, w, () => { const c = FX2.cedar ? FX2.cedar(0x1e4a32) : X.pine2(1.6); c.scale.setScalar(X.sR(1.1, 1.5)); return c; }, 18, [-33, 33, -25, 25], { tr: 6, test: (x, z) => X.bD(w.island, x, z) < 6 || z < -14 });
   X.scatter(st, S, w, () => X.maple(X.sR(1, 1.4), [0xb8301c, 0xd0461c, 0x9a2416]), 12, [-30, 30, -22, 22], { tr: 7 });
