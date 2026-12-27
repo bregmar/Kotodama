@@ -650,7 +650,7 @@ const startBattle = async (P, setup) => {
   B.wx = setup.kind === 'villain' ? A.WEATHER[A.WEATHER.length - 1] : (window.KOTO_WX && A.WEATHER.find(w => w.id === window.KOTO_WX)) || A.weatherFor(B.wxr != null ? B.wxr : Math.random());
   K.inLesson = true;
   const ov = overlay(`<div class="ar-bt"><div id="ar3d" class="ar-3d"></div><div class="ar-vig"></div>
-    <div class="ar-head"><div class="ar-plate me" id="pl0"></div><div class="ar-plate foe" id="pl1"></div></div>
+    <div class="ar-head"><div class="ar-round"></div><div class="ar-plate me" id="pl0"></div><div class="ar-plate foe" id="pl1"></div></div>
     <div class="ar-msg" id="msg"></div><div class="ar-ban" id="ban"></div><div class="ar-lbox"><i></i><i></i></div>
     <div class="ar-ctrl" id="ctrl"></div><button class="ar-x" id="flee" aria-label="Rendirse">✕</button></div>`, 'bt');
   const host = $('#ar3d', ov);
@@ -674,23 +674,42 @@ const startBattle = async (P, setup) => {
 };
 const confirmFlee = () => { const o = overlay(`<div class="modal center"><h3>¿Rendirte?</h3><p class="muted">Tus criaturas no ganarán experiencia en esta batalla.</p><div class="grid2"><button class="btn ghost" id="n">Seguir peleando</button><button class="btn red" id="y">Rendirme</button></div></div>`); $('#n', o).onclick = () => o.remove(); $('#y', o).onclick = () => { o.remove(); if (B && B.setup.live) B.setup.live.send({ t: 'act', n: B.turn, a: { kind: 'flee' } }); endBattle(false, true); }; };
 const msg = (t) => { const m = $('#msg'); if (m) { m.innerHTML = t; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); } };
+// Un único cálculo para la vista previa y la curación real. Se presenta
+// solo la vida recuperable, aunque la técnica supere el máximo.
+const healAmount = (S, m, mv, rank) => Math.round((m.vunit || m.max) * mv.heal * rank *
+  Math.pow(.6, m.healN || 0) * (S.syn && S.syn.santuario ? 1.3 : 1));
+const aimOf = (m, mv) => mv.acc + (WX().acc || 0) - 10 * (m.buf.acc || 0);
 const plate = (S, i) => {
   const m = act(S); const pct = Math.max(0, m.hp / m.max * 100); const col = pct > 50 ? '#3ddc84' : pct > 20 ? '#ffc21a' : '#ff4d4d';
-  return `<div class="ar-owner"><img src="${A.img(m.c)}" alt=""><strong>${B.setup.hot ? esc(S.name) : i ? 'Rival' : 'Tú'}</strong></div>
-  <div class="ar-info"><div class="ar-pn"><b>${esc(m.name)}</b> <small>Nv ${m.c.lv}</small> ${tyBadge(m.t)} ${m.st ? `<span class="ar-stt" title="${A.STATUS[m.st].d}">${A.STATUS[m.st].n}</span>` : ''}${m.buf.atk ? ' <span class="ar-stt">Atq +' + m.buf.atk + '</span>' : ''}${m.buf.def ? ' <span class="ar-stt">Def +' + m.buf.def + '</span>' : ''}</div>
-  <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : B.setup.kind === 'villain' ? `Turno ${Math.min(B.turn, B.setup.turns)} de ${B.setup.turns}` : esc(S.name)}</span></div>
+  return `<div class="ar-owner" style="--element:${TY[m.t].c}"><img src="${A.img(m.c)}" alt=""><strong>${B.setup.hot || i ? esc(S.name) : 'Tú'}</strong></div>
+  <div class="ar-info"><div class="ar-pn"><b>${esc(m.name)}</b> <small>Nv ${m.c.lv}</small> ${tyBadge(m.t)} ${m.st ? `<span class="ar-stt" title="${A.STATUS[m.st].d}">${A.STATUS[m.st].n}</span>` : ''}${m.buf.atk ? ' <span class="ar-stt">Atq ' + (m.buf.atk > 0 ? '+' : '') + m.buf.atk + '</span>' : ''}${m.buf.def ? ' <span class="ar-stt">Def +' + m.buf.def + '</span>' : ''}</div>
+  <div class="ar-hp" style="--life:${pct}%;--ink:${col}"><i></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>Vida <b>${Math.ceil(m.hp)}</b> / ${m.max}</span></div>
   <div class="ar-ki">${Array.from({ length: 10 }, (_, k) => `<i class="${k < S.ki ? 'on' : ''}"></i>`).join('')}<small>Ki ${S.ki}</small></div></div>`;
 };
 const hud = () => {
   if (!B) return;
+  const round = $('.ar-head .ar-round');
+  if (round) round.innerHTML = 'Turno<b>' + (B.setup.kind === 'villain' ? Math.min(B.turn, B.setup.turns) + '/' + B.setup.turns : B.turn) + '</b>';
   for (let i = 0; i < 2; i++) {
     const card = $('#pl' + i), side = B.sides[i];
     if (!card) continue;
-    const expression = card.querySelector('.ar-face');
-    const same = card.dataset.slot === String(side.act);
+    // La posición también se reutiliza entre oleadas. La identidad evita
+    // animar del último punto de un rival a la vida completa del siguiente.
     card.dataset.slot = side.act;
-    card.innerHTML = plate(side, i);
-    if (expression && same) card.querySelector('.ar-owner').appendChild(expression);
+    if (card._activeMon !== act(side)) {
+      card._activeMon = act(side);
+      card.innerHTML = plate(side, i);
+    } else {
+      // No separar la barra ni el retrato del DOM. Así siguen activos el
+      // rastro de vida perdida y la expresión incluso ante varios hud().
+      const fresh = document.createElement('div');
+      fresh.innerHTML = plate(side, i);
+      for (const sel of ['.ar-pn', '.ar-pf', '.ar-ki']) {
+        const prev = card.querySelector(sel), next = fresh.querySelector(sel);
+        if (!prev.isEqualNode(next)) prev.replaceWith(next);
+      }
+      card.querySelector('.ar-hp').style.cssText = fresh.querySelector('.ar-hp').style.cssText;
+    }
   }
   if (SC && SC.setMood) [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m) SC.setMood(i, m.hp / m.max); }); [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m && m.c && !m._pre) { m._pre = ['atk', 'hurt', 'joy', 'tired'].map(e => { const im = new Image(); im.src = A.face(m.c, e); return im; }); } }); };
 const loop = async () => {
@@ -720,19 +739,25 @@ const actor = (side, label = '') => {
 };
 const controls = (si = 0) => new Promise(res => {
   const c = $('#ctrl'); if (!c || !B || B.over) return res(null);
-  c.classList.remove('wait'); actor(si, 'Elige');
+  c.classList.remove('wait'); actor(si, 'Elige un poder');
   const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), fin = canFinish(si);
   if (fin && !S.finCalled) { S.finCalled = true; call('ready'); }
   c.innerHTML = `${fin ? (B.setup.kind === 'villain' ? '<button class="ar-fin" data-fin>GOLPE KOTODAMA<small>Una vez por ataque: responde bien y le quitas mucha vida</small></button>' : '<button class="ar-fin" data-fin>GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>') : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
-    if (A.moveBtn) return A.moveBtn(m, id, { ok, e, r, ki: S.ki });
+    // Igual que la IA, sin gastar el azar sincronizado de los duelos.
+    if (A.moveBtn) return A.moveBtn(m, id, { ok, e, r, ki: S.ki,
+      damage: m.pow ? calc(S, O, m, false).n : 0,
+      heal: !m.pow && m.heal ? Math.min(me.max - me.hp, healAmount(S, me, m, A.rankPow(r))) : 0,
+      aim: Math.max(0, Math.min(100, aimOf(me, m))) });
     return `<button class="ar-mb ${ok ? '' : 'no'} ${m.ki >= 7 ? 'ult' : ''}" data-mv="${id}" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}" ${ok ? '' : 'disabled'}><b>${esc(m.n)}${r ? ' ' + A.RANKS[r] : ''}</b><small>💎${m.ki} · ${m.pow ? 'Poder ' + Math.round(m.pow * A.rankPow(r)) : m.heal ? 'Cura' : 'Mejora'}</small>${e === 2 ? '<em class="good">¡Súper eficaz!</em>' : e === .5 ? '<em class="bad">Poco eficaz</em>' : ''}</button>`; }).join('')}</div>
     <div class="ar-sw">${S.mons.map((m, k) => k === S.act ? '' : `<button data-sw="${k}" ${m.hp > 0 ? '' : 'disabled'} aria-label="Cambiar a ${esc(m.name)}"><img src="${A.img(m.c)}" alt=""><i style="width:${m.hp / m.max * 100}%"></i></button>`).join('')}${S.mons.length > 1 ? '<small>Cambiar</small>' : ''}</div>`;
-  $$('[data-mv]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'move', id: b.dataset.mv }); });
-  $$('[data-sw]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'switch', to: +b.dataset.sw }); });
+  SC?.frameChoices?.(c);
+  const selected = () => { sfx.tap(); c.classList.add('wait'); SC?.frameChoices?.(null); };
+  $$('[data-mv]', c).forEach(b => b.onclick = () => { if (busy || c.classList.contains('wait')) return; selected(); res({ kind: 'move', id: b.dataset.mv }); });
+  $$('[data-sw]', c).forEach(b => b.onclick = () => { if (busy || c.classList.contains('wait')) return; selected(); res({ kind: 'switch', to: +b.dataset.sw }); });
   const fb = $('[data-fin]', c);
   // Con siete técnicas el remate ocupa la última celda sin añadir otra fila.
   if (fb && me.moves.length === 7) $('.ar-moves', c).appendChild(fb);
-  if (fb) fb.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); quiz(si).then(ok => res({ kind: 'fin', ok })); };
+  if (fb) fb.onclick = () => { if (busy || c.classList.contains('wait')) return; selected(); quiz(si).then(ok => res({ kind: 'fin', ok })); };
 });
 const canFinish = (si) => { if (B.setup.kind === 'villain') { const S = B.sides[si]; return si === 0 && !S.vfin && B.turn >= 3 && act(S).hp > 0 && act(B.sides[1]).hp > 0; } const O = B.sides[1 - si], op = act(O); return op.hp > 0 && op.hp <= op.max * .22 && O.mons.filter(m => m.hp > 0).length === 1 && act(B.sides[si]).hp > 0; };
 // reto de idioma para el Golpe Final: una palabra que ya practicaste
@@ -767,6 +792,29 @@ const doFinisher = async (si, ok) => {
   op.hp = vd ? op.hp - vd : 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
   call('fin'); floatTxt(1 - si, vd ? '-' + Math.round(vd / B.setup.unit * 100) + ' ❤️' : 'K.O.', 'super'); if (vd) faceIn(1 - si, op, 'hurt', 1600); await sleep(1500);
 };
+// Un solo sello por receptor, anclado a su barra para que siga legible
+// incluso cuando un primer plano saca a la criatura del encuadre.
+const resultStamp = (i, delta, r, guard, held) => {
+  const card = $('#pl' + i);
+  if (!card) return;
+  const side = i ? 'foe' : 'me', host = card.parentNode;
+  host.querySelector('.ar-impact.' + side)?.remove();
+  const stamp = document.createElement('div');
+  const details = [];
+  if (r) {
+    if (r.hits) details.push(r.hits + ' golpes');
+    if (r.crit) details.push('¡Crítico!');
+    if (guard) details.push(guard === 'p' ? 'Bloqueo perfecto' : 'Cubierto');
+    if (held) details.push('Tenaz');
+  }
+  const title = !r ? 'Curación' : r.type === 2 ? '¡Súper eficaz!' : r.type < 1 ? 'Poco eficaz' : 'Daño';
+  stamp.className = 'ar-impact ' + side + (!r ? ' heal' : r.crit || r.type === 2 ? ' strong' : '');
+  stamp.setAttribute('role', 'status');
+  stamp.innerHTML = `<b>${delta === 0 ? 'Vida llena' : delta > 0 ? '+' + delta : '−' + Math.abs(delta)}</b>
+    <span>${title}${details.length ? '<small>' + details.join(' · ') + '</small>' : ''}</span>`;
+  host.appendChild(stamp);
+  setTimeout(() => stamp.remove(), 1550);
+};
 const floatTxt = (i, t, cls) => { if (!SC || !SC.monTop) return; const p = SC.monTop(i); const e = document.createElement('div'); e.className = 'ar-float kp ' + (cls || ''); e.innerHTML = t; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const banner = (mv, si, tier) => {
   const b = $('#ban'); if (!b) return; const col = mv.t === 'neutro' ? '#ffd45a' : TY[mv.t].c;
@@ -789,7 +837,7 @@ const doMove = async (si, id) => {
   msg(`${esc(me.name)} usa <b>${esc(mv.n)}</b>`);
   if (mv.pow > 0) {
     const dodge = !mv.sure && RR(S) < .08 * trK(O, op, 'esquivo');
-    let hit = !dodge && (mv.sure || RR(S) * 100 < mv.acc + (WX().acc || 0) - 10 * (me.buf.acc || 0));
+    let hit = !dodge && (mv.sure || RR(S) * 100 < aimOf(me, mv));
     if (tier >= 3) await cutIn(me, mv, si); else faceIn(si, me, 'atk', 1300);
     // arena-tiempo.js: golpe a tiempo (tu ataque) y «¡Cúbrete!» (ataque de la compu); nunca en peleas en vivo
     let tq = null, gq = null, foeP = false; const TM = A.tiempo;
@@ -814,15 +862,15 @@ const doMove = async (si, id) => {
     { const k = (tq === 'p' ? 1.25 : tq === 'g' ? 1.1 : 1) * (gq === 'p' ? .55 : gq === 'g' ? .8 : 1) * (foeP ? 1.2 : 1); if (k !== 1) r.n = Math.max(1, Math.round(r.n * k)); }
     if (tq === 'p') { S.ki = Math.min(10, S.ki + 1); setTimeout(() => floatTxt(si, '+1 Ki', 'heal'), 500); }
     if (foeP) setTimeout(() => floatTxt(si, '¡Golpe perfecto!', 'crit'), 150);
-    if (guard) setTimeout(() => floatTxt(1 - si, guard === 'p' ? '¡Bloqueo perfecto!' : '¡Cubierto!', 'heal'), 700);
-    if (op.hp - r.n <= 0 && op.tr === 'tenaz' && !op.tenazUsed && op.hp > 1) { op.tenazUsed = true; r.n = op.hp - 1; setTimeout(() => { floatTxt(1 - si, '🛡️ ¡Aguantó!', 'crit'); msg(`🛡️ ¡${esc(op.name)} aguantó con su rasgo Tenaz!`); }, 500); }
-    op.hp = Math.max(0, op.hp - r.n);
-    floatTxt(1 - si, '-' + r.n + (r.hits ? ' <small>×' + r.hits + '</small>' : ''), r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
+    const held = op.hp - r.n <= 0 && op.tr === 'tenaz' && !op.tenazUsed && op.hp > 1;
+    if (held) { op.tenazUsed = true; r.n = op.hp - 1; setTimeout(() => msg(`¡${esc(op.name)} aguantó con su rasgo Tenaz!`), 500); }
+    const before = op.hp;
+    op.hp = Math.max(0, before - r.n);
+    hud(); resultStamp(1 - si, op.hp - before, r, guard, held);
     A.sfxHit && A.sfxHit(mv.t, r.crit, r.type, r.hits);
     { const v = trK(S, me, 'vampiro'); if (v) { const h = Math.max(1, Math.round(r.n * .12 * v)); me.hp = Math.min(me.max, me.hp + h); setTimeout(() => floatTxt(si, '🦇 +' + h, 'heal'), 450); } }
     { const sp = trK(O, op, 'espinas'); if (sp && me.hp > 0) { const d = Math.max(1, Math.round(r.n * .15 * sp)); me.hp = Math.max(0, me.hp - d); setTimeout(() => floatTxt(si, '🌵 -' + d, 'weak'), 650); } }
     if (mv.recoil) { const d = Math.max(1, Math.round(r.n * mv.recoil)); me.hp = Math.max(0, me.hp - d); setTimeout(() => floatTxt(si, '💥 -' + d, 'weak'), 800); }
-    if (r.crit) setTimeout(() => floatTxt(1 - si, '¡Crítico!', 'crit'), 200);
     S.combo = (S.combo || 0) + 1; O.combo = 0;
     if (r.n >= (op.vunit || op.max) * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
     faceIn(1 - si, op, op.hp > 0 && op.hp / op.max < .3 ? 'tired' : 'hurt', 1500);
@@ -831,7 +879,11 @@ const doMove = async (si, id) => {
     const strong = r.crit || tq === 'p';
     await SC.hitMon(1 - si, strong, emphatic ? 155 : strong ? 105 : 50, guard);
     if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
-    if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
+    if (mv.drain) {
+      const hp = me.hp;
+      me.hp = Math.min(me.max, hp + Math.round(r.n * mv.drain));
+      if (me.hp > hp) { hud(); resultStamp(si, me.hp - hp); }
+    }
     if (op.hp > 0) {
       const ts = mv.t !== 'neutro' && TY[mv.t].status;
       const stUp = 1 + .15 * trK(S, me, 'toxico') + (S.syn && S.syn.tormenta ? .15 : 0) + (WX().st || 0);
@@ -850,7 +902,13 @@ const doMove = async (si, id) => {
     if (mv.kig) { S.ki = Math.min(10, S.ki + mv.kig); floatTxt(si, '💎 +' + mv.kig + ' Ki', 'heal'); }
     if (mv.cleanse && me.st) { msg(`✨ ${esc(me.name)} se libera de ${A.STATUS[me.st].n.toLowerCase()}`); me.st = null; }
     if (mv.debuff) { op.buf[mv.debuff] = mv.debuff === 'acc' ? Math.min(2, (op.buf.acc || 0) + 1) : Math.max(-2, (op.buf[mv.debuff] || 0) - 1); await SC.buff(1 - si, '#8a7cff', null); msg(mv.debuff === 'acc' ? `🌫️ ¡${esc(op.name)} casi no ve! Fallará más` : `😨 ¡${esc(op.name)} se intimida! Baja su ataque`); }
-    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round((me.vunit || me.max) * mv.heal * rk * Math.pow(.6, me.healN - 1) * (S.syn && S.syn.santuario ? 1.3 : 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si, undefined, mv.id); floatTxt(si, '+' + h, 'heal'); }
+    if (mv.heal) {
+      const before = me.hp;
+      me.hp = Math.min(me.max, before + healAmount(S, me, mv, rk));
+      me.healN = (me.healN || 0) + 1;
+      await SC.heal(si, undefined, mv.id);
+      hud(); resultStamp(si, me.hp - before);
+    }
     if (mv.buff === 'both') { me.buf.atk = Math.min(2, me.buf.atk + 1); me.buf.def = Math.min(2, me.buf.def + 1); await SC.buff(si, '#ff9a3d', null); msg(`💃 ${esc(me.name)} sube ataque ⚔️ y defensa 🛡️`); }
     else if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff', mv.heal ? null : mv.id); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
     hud(); await sleep(500);
@@ -963,6 +1021,23 @@ const closeBattle = () => { vMusic.stop(); if (SC) SC.dispose(); SC = null; B = 
 // ---------- respaldo sin WebGL: escena plana con imágenes ----------
 class Flat {
   constructor(host, theme) { this.host = host; host.classList.add('flat'); host.style.backgroundImage = `url(${A.bgUrl(theme)})`; this.el = [0, 1].map(i => { const d = document.createElement('div'); d.className = 'ar-fm s' + i; host.appendChild(d); return d; }); }
+  frameChoices(panel) {
+    this.layout?.disconnect();
+    this.host.classList.toggle('choosing', !!panel);
+    if (!panel) return;
+    const measure = () => {
+      const height = this.host.clientHeight;
+      const top = this.host.parentNode.querySelector('.ar-head').getBoundingClientRect().bottom;
+      const base = panel.offsetHeight + Math.max(0, (height - panel.offsetHeight - top) * .12);
+      this.host.style.setProperty('--base', base + 'px');
+      this.host.style.setProperty('--room', Math.max(44, height - base - top - height * .04) + 'px');
+    };
+    measure();
+    if (window.ResizeObserver) {
+      this.layout = new ResizeObserver(measure);
+      this.layout.observe(panel); this.layout.observe(this.host);
+    }
+  }
   async setMon(i, c) { this.el[i].innerHTML = `<img src="${A.img(c)}" alt="">`; this.el[i].className = 'ar-fm s' + i + ' in'; await sleep(450); }
   monTop(i) { const r = K.tv?.rect(this.el[i]) || this.el[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; }
   async attack(i, type, tier, ban) { ban && ban(); this.el[i].classList.add('lunge'); await sleep(300); this.el[i].classList.remove('lunge'); this.host.style.setProperty('--fx', type === 'neutro' ? '#ffd45a' : TY[type].c); this.host.classList.add('fxon'); await sleep(350); this.host.classList.remove('fxon'); }
@@ -970,6 +1045,6 @@ class Flat {
   async miss(i) { await sleep(300); }
   async heal() { await sleep(500); } async buff() { await sleep(400); } async camHome() { }
   async faint(i) { this.el[i].classList.add('ko'); await sleep(600); }
-  dispose() { }
+  dispose() { this.layout?.disconnect(); }
 }
 })();
