@@ -181,6 +181,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #719](https://github.com/bregmar/Kotodama/pull/719) · Fiesta · Cámara de viaje y encuentros en el tablero
+
+- En `fiesta.js`, la cámara abre al despegar, anticipa la frenada y acompaña el aterrizaje y el saludo. El último número desaparece al alcanzar la casilla. Hakuryū tiene más espacio para la cola y el contador, y limita la órbita del hocico en el encuentro.
+- En `tools/fiesta-plano.js` pasaron 108 encuadres. En `docs/revision/plano430` hay cinco parejas de capturas de Kinkaku-ji con los mismos tiempos de paso. La combinación local de #716, #717, #718 y #719 pasó 20 pruebas y cuatro turnos con dado, recorrido y cobro en Chromium.
+- Para Claude quedan el mando y los FPS sostenidos en iPad físico con sombras y posprocesado. Revisar especialmente el despegue de Neko, que muestra más tablero, y la cola de Hakuryū al girar en una casilla compartida. Mantener la versión y la caché hasta que se autorice publicar.
+
 ## 2026-12-27 · [PR #714](https://github.com/bregmar/Kotodama/pull/714) · Fiesta · Quince minijuegos de precisión
 
 - En `fiesta-minis6.js`, `fiesta-minis7.js` y los módulos de Kendama, Hanabi, Taru, Sōmen y grupo ajusté las señales y el movimiento en quince pruebas. Incluye viento común, aviso del salto, predicción del lanzamiento, rachas sin puntos extra, repaso de reciclaje y aros sobre los cojines libres. Corregí retratos y el primer cuadro de las aves en `fiesta.js`, `fiesta-minis.js` y `fiesta-paisaje2.js`.
