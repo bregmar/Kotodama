@@ -10,6 +10,11 @@
 - La voz sigue los acentos de cada grabación y su lugar en pantalla. El movimiento de la boca comparte el reloj de las frases. Si falta una toma, se intenta otra del mismo evento dentro de su plazo.
 - Pendiente para Claude y pruebas en dispositivo. Escuchar reacciones encadenadas en los altavoces del iPad y en auriculares Bluetooth.
 
+## 2026-12-27 · [PR #773](https://github.com/bregmar/Kotodama/pull/773) · Fiesta · Miradas entre jugadores y gestos al compartir un premio o una pérdida
+
+- Los jugadores siguen a quien está hablando y reaccionan a las ganancias y pérdidas de sus compañeros. La mirada se mantiene en las pausas de la voz. Los dados y los premios conservan el foco cuando es su momento.
+- Pendiente para Claude. Probar una conversación seguida de una tirada y comprobar en iPad que la mirada regrese sin saltos al dado.
+
 ## 2026-12-27 · [PR #766](https://github.com/bregmar/Kotodama/pull/766) · Fiesta · Encuadres y metas propias para los 14 minijuegos de premio
 
 - Cada puesto de premio encuadra su jugada decisiva y muestra la siguiente meta. El seguimiento de la primera y la última grulla acompaña el resultado, con una salida segura en movimiento reducido.
