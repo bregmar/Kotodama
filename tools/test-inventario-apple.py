@@ -1,4 +1,6 @@
 """Regresión del inventario con un repositorio temporal de datos ficticios."""
+import csv
+import io
 import json
 import shutil
 import subprocess
@@ -54,6 +56,40 @@ class Inventory(unittest.TestCase):
             doc.write_text("Eleven Music\n| j-rpg-uno.mp3 | Prueba |\n")
             commit()
             self.assertNotIn("Proceso descrito", run("--json").stdout)
+
+            docs = report.parent
+            face = root / "img/rostro.webp"
+            face.write_bytes(b"original")
+            font = root / "fonts/demo.woff2"
+            font.parent.mkdir()
+            font.write_bytes(b"font")
+            license = font.parent / "LICENSE.txt"
+            license.write_text("SIL OPEN FONT LICENSE")
+
+            def oid(file):
+                return subprocess.check_output(["git", "hash-object", str(file)], cwd=root, text=True).strip()
+
+            (docs / "fuentes.tsv").write_text(
+                "ruta\tobjeto\tlicencia\tobjeto_licencia\n"
+                f"fonts/demo.woff2\t{oid(font)}\tfonts/LICENSE.txt\t{oid(license)}\n")
+            (docs / "lotes.tsv").write_text(
+                f"ruta\tobjeto\trevision\nimg/rostro.webp\t{oid(face)}\t{'a'*40}\n")
+            commit()
+
+            def records():
+                return {row["ruta"]: row for row in json.loads(run("--json").stdout)}
+
+            rows = records()
+            self.assertEqual(rows["img/rostro.webp"]["revision"], "a" * 40)
+            self.assertEqual(rows["img/rostro.webp"]["estado"], "Por acreditar")
+            self.assertEqual(rows["fonts/demo.woff2"]["estado"], "Licencia citada")
+            sheet = csv.DictReader(io.StringIO(run("--expediente").stdout), delimiter=";")
+            self.assertEqual(sum(int(row["Rutas"]) for row in sheet), len(rows))
+            face.write_bytes(b"nueva")
+            license.write_text("SIL OPEN FONT LICENSE revisada")
+            commit()
+            self.assertIsNone(records()["img/rostro.webp"]["revision"])
+            self.assertEqual(records()["fonts/demo.woff2"]["estado"], "Por acreditar")
 
 
 if __name__ == "__main__":
