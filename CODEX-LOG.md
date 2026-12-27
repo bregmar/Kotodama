@@ -1542,7 +1542,8 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 
 - En `fiesta.js` suavicé el movimiento entre vértices vecinos de piernas y telas, preservé la falda y las mangas de Yukata y corregí el redondeo de los pesos al preparar cada malla. Kappa pasó de un estiramiento máximo del 14,52 % de su altura al 5,64 %. Mejoraron también Kodama, Raijin e Inoshishi.
 - `tools/fiesta-costuras.html` verificó 2.961 poses en 21 modelos, la copia de Kappa desde caché y valores finitos en siete gestos de Tanuki y 18 movimientos de Hakuryū. Capturas en `docs/revision/pro-gestos/` con tamaños de iPad y iPhone en Chromium.
-- Pendiente para Claude en iPad físico. Revisar los cambios de pose y las mangas de Yukata, además de la victoria de Samurái y la reverencia de Monje, cuyos picos subieron 0,16 y 0,11 puntos. Sin publicar ni cambiar versión.
+- Al corregir el redondeo, dos costuras concentraban más tensión. Suavicé el anclaje en la sisa de Samurái y alargué la transición de la túnica de Monje. Los máximos finales bajaron del 6,59 al 6,20 % y del 6,52 al 5,33 % respectivamente. Revisé ambos gestos de frente y de espaldas en Chromium.
+- Pendiente para Claude en iPad físico. Revisar las transiciones al celebrar y hacer reverencias, en especial la manga de Yukata y el bajo de Monje. Sin publicar ni cambiar versión.
 
 ## 2026-12-26 · [PR #642](https://github.com/bregmar/Kotodama/pull/642) · RPG · El tercer golpe
 

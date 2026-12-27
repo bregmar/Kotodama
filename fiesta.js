@@ -282,7 +282,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
         if (listo[v]) continue;
         listo[v] = 1;
         const y = pos.getY(i), x = pos.getX(i);
-        const tela = curva((-.58 - y) / .24) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
+        // La transición de la cadera llega hasta el bajo. Si termina antes
+        // de la rodilla, la túnica se pliega de golpe durante la reverencia.
+        const tela = curva((-.58 - y) / .36) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
         if (!tela) continue;
         const izq = curva((x + .35) / .70), pie = .16 * curva((-.78 - y) / .13);
         const M = cur[v], suma = [...M.values()].reduce((a, b) => a + b, 0) || 1;
@@ -327,7 +329,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   // (solo los del hueco entre las piernas, cerca del centro: dentro de una misma pierna nunca se quita nada, o quedaba un hueco)
   if (ix && !joined) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])), mid = (t) => xHip == null || Math.abs(pos.getX(ix.getX(t)) - xHip) < .06; let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R') && (mid(t) || mid(t + 1) || mid(t + 2))) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Mano y antebrazo amarrados a medias a la cadera o a las piernas (samurái): al subir el brazo esos puntos se quedaban atrás
-// y salía una punta roja. Cada punto se queda entero con el brazo o entero con el cuerpo, según qué pese más.
+// y salía una punta roja. La mano va con el brazo. En la manga se conserva una transición suave.
 const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, ix = g.index, B = o.skeleton.bones; if (!si || !sw || !ix) return 0;
   const arm = B.map(b => /^(Left|Right)(Arm|ForeArm|Hand)/.test(b.name)), deep = B.map(b => /ForeArm|Hand/.test(b.name)), low = B.map(b => /Hips|UpLeg|Leg$|Foot|Toe/.test(b.name)), N = si.count;
   // fracción «brazo» de cada punto que mezcla antebrazo/mano con cadera/piernas (-1 = no se toca)
@@ -339,7 +341,18 @@ const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIn
   let F = new Float32Array(M), C = new Float32Array(M); for (let i = 0; i < N; i++) { let wa = 0, wl = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) wa += w; else wl += w; } F[id[i]] += wa / (wa + wl || 1); C[id[i]]++; } for (let q = 0; q < M; q++) F[q] /= C[q] || 1;
   for (let it = 0; it < 3; it++) { const F2 = new Float32Array(M); for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } F = F2; }
   let n = 0; const W = [0, 0, 0, 0];
-  for (let i = 0; i < N; i++) { if (f[i] < 0) continue; const keepArm = (f[i] + F[id[i]]) / 2 >= .5; let t = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); W[k] = sw.getComponent(i, k); if (keepArm ? low[b] : arm[b]) W[k] = 0; t += W[k]; }
+  for (let i = 0; i < N; i++) {
+    if (f[i] < 0) continue;
+    const keepArm = (f[i] + F[id[i]]) / 2 >= .5;
+    let t = 0, mano = 0;
+    for (let k = 0; k < 4; k++) {
+      if (deep[si.getComponent(i, k)]) mano += sw.getComponent(i, k);
+    }
+    // En la sisa del samurái unas pocas centésimas de peso del antebrazo
+    // arrastraban toda la tela. Reducir el anclaje al torso gradualmente
+    // hasta que el antebrazo y la mano controlan al menos un 13 %.
+    const mezcla = keepArm ? Math.max(0, 1 - mano / .13) : 0;
+    for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); W[k] = sw.getComponent(i, k); if (keepArm ? low[b] : arm[b]) W[k] *= mezcla; t += W[k]; }
     if (t <= 0) continue; for (let k = 0; k < 4; k++) sw.setComponent(i, k, W[k] / t); n++; }
   // triángulos que pegan el antebrazo o la mano al cuerpo (malla fundida): se quitan, si no se estiran como una punta al mover el brazo
   const aw = (i) => { let wa = 0, dp = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) { wa += w; if (deep[b]) dp += w; } } return dp > .02 ? 2 : wa > .02 ? 1 : 0; };
