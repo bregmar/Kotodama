@@ -55,6 +55,11 @@
 - En V8 pasaron los casos de `tools/fiesta-bolsa.js` con 100 elecciones, 100 pausas y dos mandos reconectados en orden diferente.
 - Claude, probar el regreso de la tienda al turno con los tres tipos de dado, primero con el dedo y luego con mando en iPad. Quedan la validación visual y las capturas físicas.
 
+## 2026-12-27 · [PR #767](https://github.com/bregmar/Kotodama/pull/767) · Fiesta · Entonación según las sílabas y posición de la voz en el tablero
+
+- La voz sigue los acentos de cada grabación y su lugar en pantalla. El movimiento de la boca comparte el reloj de las frases. Si falta una toma, se intenta otra del mismo evento dentro de su plazo.
+- Pendiente para Claude y pruebas en dispositivo. Escuchar reacciones encadenadas en los altavoces del iPad y en auriculares Bluetooth.
+
 ## 2026-12-27 · [PR #730](https://github.com/bregmar/Kotodama/pull/730) · RPG · Muelles de Biwa y puente del Kamo al girar
 
 - En `rpg-mapa.js` anclé el tablero de cada muelle al punto de embarque y las barandas del Kamo al camino. Kaito sube y baja de la barca caminando y saltando. El casco sigue el canal y se mueve con él al cargar un viaje. Conservé los accesos, el capítulo de desbloqueo y los guardados.
