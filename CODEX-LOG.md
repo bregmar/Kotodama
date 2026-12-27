@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #697](https://github.com/bregmar/Kotodama/pull/697) · Publicación de Kotodama 2.22 (v426)
+
+- Integré #691 a #696 con 51 capturas en docs/revision/. Actualicé sw.js y version.json. La portada y las invitaciones permanecen intactas.
+- Pasaron diez programas de prueba de Node y diez casos de Python. Verifiqué las 3.822 rutas del inventario. En Chromium, el cambio de 425 a 426 mantuvo la ronda de prueba 16 de 25 y la caché de medios al reabrir la página. Los 15 archivos de juego y estilos modificados coincidieron sin conexión.
+- Claude, comprobar en iPad físico 25 rondas en Kinkaku-ji, salida en pleno fundido, reconexión de mandos y primera invocación Kizuna. Quedan por verificar los justificantes de 17 lotes de Arena y el arte en código.
+
 ## 2026-12-27 · [PR #690](https://github.com/bregmar/Kotodama/pull/690) · Publicación de Kotodama 2.21 (v425)
 
 - Integré #681 a #689. Actualicé `sw.js` y `version.json` sin modificar portada ni invitaciones. Hay 78 capturas en `docs/revision/`.
