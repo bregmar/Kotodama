@@ -1275,6 +1275,13 @@ class Stage {
     const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
     if (this.destellos) recursos.add(this.destellos);
     this.gestosDado?.clear();
+    // Incluir las caras aunque se cierre entre tiradas. El Set cubre también
+    // el cierre en mitad de un lanzamiento con varios dados en pantalla.
+    if (this.moldeDado) {
+      recursos.add(this.moldeDado.geo);
+      for (const mapa of this.moldeDado.mapas) recursos.add(mapa);
+      this.moldeDado = null;
+    }
     // Al salir durante un fundido, freeScene ya no se ejecutará. Recoger
     // aquí también lo subido a WebGL y eliminado del árbol (carteles,
     // explosiones, etc.). El Set evita destruir dos veces una ficha común.
@@ -2138,7 +2145,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (st._la) st._la.copy(st.camAt);
   };
   o0.userData.gaze = 1; o0.userData.lean = .1;
-  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
+  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth, st) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
@@ -2715,7 +2722,11 @@ const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at]
   const mid = opts.reduce((a, o) => a.add(S.pts[o[0]]), new TH.Vector3()).divideScalar(opts.length); S.st.look(mid, 8, 9);
   const KN = { blue: 'azul', red: 'roja', evt: 'de evento', shop: 'tienda', item: 'de artículo', jct: 'cruce', rev: 'remolino', fox: 'zorro', start: 'salida', vs: 'VS', prz: 'premio', flip: 'reversa', bev: 'especial' };
   const r = await ask(`<div style="font-size:44px;color:#c8201a">㊞</div><h3>¿Dónde pones tu sello?</h3><p class="small">Quien caiga ahí te paga 10 🎉 el resto del juego.</p>`, opts.map(([k, e, l]) => `${e} ${l}<small>casilla ${KN[S.nodes[k].k] || ''}</small>`));
-  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => S.st.s.remove(m)); return opts[r][0]; };
+  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => {
+    m.parent?.remove(m);
+    m.material.map.dispose();
+    m.material.dispose();
+  }); return opts[r][0]; };
 // alguien cae en una casilla sellada: paga 10 al dueño (monedas que vuelan)
 const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos]; if (!mk || mk.i === i) return; const o = S.pl[mk.i], TH = T();
   S.st.look(p.obj.position.clone(), 7, 6.5); await sleep(400); sfx.event();
@@ -2732,7 +2743,10 @@ G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzS
 const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a andar
   const s0 = dice.map(d => d.scale.x); dice.forEach(d => d.material.forEach(m => { m.transparent = true; }));
   await S.st.tween(650, (k) => dice.forEach((d, j) => { d.scale.setScalar(s0[j] * (1 - .6 * k)); d.position.y += .012; d.material.forEach(m => { m.opacity = 1 - k; }); }));
-  if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 }); S.st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
+  if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 });
+    if (G.FZ_DADOS?.retirar) G.FZ_DADOS.retirar(d);
+    else { S.st.s.remove(d); d.material.forEach(m => { m.map?.dispose(); m.dispose(); }); d.geometry.dispose(); }
+  }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
 const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 0; if (!L || !p.obj) return; sfx.coin && sfx.coin(1); S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 1.2), [COLS[i], '#fff', '#ffd45a'], 22, { spd: 3.5, size: .5 }); S._w0 = 1; S._wPrev = null; await hopTo(i, S.startAt, !more, L.salida); S._wPrev = null; };
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
