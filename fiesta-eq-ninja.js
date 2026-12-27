@@ -176,7 +176,9 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     };
     const avance = (ZS - ZG) / 7.25;
     // El guardia recorre más patio cuando hay tres rutas. Nunca supera la velocidad manual.
-    const ritmo = ninjas.length === 2 ? .47 : tall ? 1.80 : 1.66;
+    // Con dos rutas el guardia apenas necesita desplazarse para cerrar la
+    // entrada. Dejar margen para que el segundo ninja rodee el haz.
+    const ritmo = ninjas.length === 2 ? .42 : tall ? 1.80 : 1.66;
     // En el patio estrecho los tres llegan juntos al último tramo. Una
     // recuperación larga dejaría la luz detenida al pasar los otros dos.
     const ajustado = tall && ninjas.length === 3;

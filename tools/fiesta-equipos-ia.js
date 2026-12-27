@@ -147,6 +147,24 @@ async function medir(nombre,modo,asp,fps,num) {
   return {nombre,modo,asp,fps,num,giros,traza,win:r.win};
 }
 (async()=>{
+  if(process.argv[2]==='--parejas'){
+    for (const asp of [1.45,.72]) {
+      const contar=async(inicio,n,fps)=>{
+        let ganadas=0;
+        for(let i=inicio;i<inicio+n;i++){
+          if((await medir('ninja','2v1',asp,fps,i)).win===0) ganadas++;
+        }
+        return ganadas;
+      };
+      let muestra=0;
+      for (const fps of [30,60,120]) muestra+=await contar(0,9,fps);
+      console.log(asp,'muestra',muestra,'/27','ajuste',await contar(0,100,60),'/100');
+      for (const fps of [30,60,120]) {
+        console.log(asp,fps,'Hz, semillas 458 a 507',await contar(100,50,fps),'/50');
+      }
+    }
+    return;
+  }
   if(trazas){
     const datos=[];
     for(const nombre of ['taue','ninja','mamoru','kanabo'])
