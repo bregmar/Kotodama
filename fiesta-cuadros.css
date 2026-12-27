@@ -278,6 +278,36 @@
 #fzov :is(.fz-rc,.fz-top .pz-x):is(.gp-focus,:focus-visible){outline:3px solid #ffdb60!important;outline-offset:2px}
 #fzov :is(.fz-rc,.fz-top .pz-x):active{transform:translateY(2px)}
 
+/* La pista del mando ocupa su propia fila, entre las dos tarjetas cuando
+   caben. Con solo tacto la cabecera mantiene su espacio original. */
+#fzov>.kmd-hint{
+  top:calc(env(safe-area-inset-top) + 60px);white-space:nowrap;
+  font-size:13px;gap:9px;padding:3px 11px;
+  background:linear-gradient(#382651f5,#221737f5);border:1px solid #ffe5a1;
+  box-shadow:0 2px 0 #150d2b88,inset 0 1px #ffffff1f;color:#fff8df;
+}
+#fzov>.kmd-hint span+span{border-left:1px solid #ffefa55c;padding-left:9px}
+#fzov>.kmd-hint .kmd-g{width:24px;height:24px}
+#fzov>.kmd-hint .kmd-g.wide{width:42px}
+#fzov:is(.cine,.fze-on,.fzq-on)>.kmd-hint{visibility:hidden}
+@media(min-width:760px){
+  #fzov:has(>.kmd-hint) .fz-top{
+    display:grid;grid-template-columns:minmax(144px,1fr) minmax(0,max-content) minmax(144px,1fr)
+  }
+  #fzov:has(>.kmd-hint) .fz-tr{justify-self:end}
+}
+@media(max-width:759px){
+  #fzov:has(>.kmd-hint) #fzhud .fz-pc:nth-child(-n+2){top:calc(env(safe-area-inset-top) + 104px)}
+  #fzov:has(>.kmd-hint) .fz-rc{top:calc(env(safe-area-inset-top) + 199px)!important}
+}
+/* El nombre del santuario en reversa puede ocupar dos líneas. */
+@media(min-width:541px) and (max-width:800px){
+  #fzov:has(>.kmd-hint) .fz-top #fzround{line-height:1.1}
+}
+@media(max-width:360px){
+  #fzov:has(>.kmd-hint) .fz-top #fzround{font-size:13px;padding-inline:4px}
+}
+
 /* Estampa de la localidad al abrir la panorámica. Los controles superiores siguen accesibles. */
 #fzov:has(.fz-stamp) .fz-hud{visibility:hidden}
 .fz-stamp{position:fixed;top:calc(env(safe-area-inset-top) + 68px);left:50%;transform:translateX(var(--offset,-50%));display:flex;align-items:center;gap:12px;width:max-content;max-width:91vw;box-sizing:border-box;padding:7px 30px 7px 8px;pointer-events:none;
