@@ -907,15 +907,55 @@ const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.a
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
 let upTrack = null; { const TH = T(); if (TH && !TH.__kTrack) { TH.__kTrack = 1; const TP = TH.Texture ? TH.Texture.prototype : TH.CanvasTexture ? Object.getPrototypeOf(TH.CanvasTexture.prototype) : null; /* el three recortado no exporta Texture */ for (const P of [TP, TH.BufferGeometry && TH.BufferGeometry.prototype]) { if (!P) continue; const base = P.addEventListener; P.addEventListener = function (ty, fn) { if (ty === 'dispose' && upTrack) upTrack.add(this); return base.call(this, ty, fn); }; } } }
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
-  const keep = new Set(); if (st.glow) keep.add(st.glow); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set(old.userData.kUp || [])); old.userData.kUp = null;
+  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set(old.userData.kUp || [])); old.userData.kUp = null;
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
 let loopErrN = 0; const loopErr = (e) => { if (loopErrN++ < 5) { console.error('fiesta loop', e); window.kLogErr && window.kLogErr(e, 'fiesta-loop'); } };
 
 // escena base: cielo, luces, sombras, partículas de confeti
+// Cada punto luminoso conserva su color, tamaño y duración. El vértice
+// expande el cuadrado en el plano de la cámara, igual que un Sprite de Three.
+const materialDestellos = (TH, mapa) => new TH.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: TH.AdditiveBlending, fog: true,
+  uniforms: {
+    brillo: { value: mapa }, vuelo: { value: new TH.Vector3() },
+    fogColor: { value: new TH.Color() }, fogNear: { value: 0 }, fogFar: { value: 1 }, fogDensity: { value: 0 }
+  },
+  vertexShader: `
+    uniform vec3 vuelo;
+    attribute vec4 tono;
+    attribute float ancho;
+    varying vec2 coord;
+    varying vec4 tinta;
+    #include <fog_pars_vertex>
+    void main() {
+      vec3 desplazamiento = position * vuelo.x;
+      desplazamiento.y -= vuelo.y;
+      vec4 mvPosition = modelViewMatrix * vec4(desplazamiento, 1.);
+      coord = uv;
+      tinta = vec4(tono.rgb, clamp(1. - vuelo.z / tono.a, 0., 1.));
+      mvPosition.xy += (uv - .5) * ancho * step(.000001, tinta.a);
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: `
+    uniform sampler2D brillo;
+    varying vec2 coord;
+    varying vec4 tinta;
+    #include <fog_pars_fragment>
+    void main() {
+      gl_FragColor = texture2D(brillo, coord) * tinta;
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`
+});
+
 class Stage {
   constructor(host) {
+    this.agrupar = !!T().ShaderMaterial;
+    try { if (localStorage.kFzLotes === '0') this.agrupar = false; } catch (_) {}
     const TH = T(); this.host = host; this.dead = false; this.tw = []; this.fx = []; this.upd = [];
     this.r = new TH.WebGLRenderer({ antialias: true }); this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = TH.PCFShadowMap ?? 1;
     if (TH.ACESFilmicToneMapping) { this.r.toneMapping = TH.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; }
@@ -967,7 +1007,59 @@ class Stage {
     this.cam.updateProjectionMatrix(); this.portrait = w / h < .8;
   }
   tween(ms, fn, e = ease) { ms *= RIT(); return new Promise(res => this.tw.push({ t0: performance.now(), ms, fn, e, res })); }
-  burst(at, color, n = 24, o = {}) { const TH = T(); for (let k = 0; k < n; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: this.glow, color: Array.isArray(color) ? color[k % color.length] : color, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
+  burst(at, color, n = 24, o = {}) {
+    if (!(n > 0) || this.dead) return;
+    const TH = T();
+    n = Math.ceil(n);
+    // Conservar la ruta ligera para estelas de uno o dos puntos.
+    if (n <= 2 || !this.agrupar) {
+      this.burstSimple(at, color, n, o);
+      return;
+    }
+    const geo = new TH.BufferGeometry(), col = new TH.Color();
+    const pos = [], tono = [], ancho = [], uv = [], indices = [];
+    const rapidez = o.spd || 5, gravedad = o.g ?? 9;
+    let duracion = 0;
+    for (let k = 0; k < n; k++) {
+      col.set(Array.isArray(color) ? color[k % color.length] : color);
+      const x = rnd(-1, 1) * rapidez, y = rnd(.3, 1.4) * (o.up || 1) * rapidez, z = rnd(-1, 1) * rapidez;
+      const size = (o.size || .4) * rnd(.6, 1.3), vida = (o.life || 700) * rnd(.7, 1.2);
+      duracion = Math.max(duracion, vida);
+      const i = 4 * k;
+      indices.push(i, i+1, i+2, i, i+2, i+3);
+      uv.push(0,0, 1,0, 1,1, 0,1);
+      for (let j = 0; j < 4; j++) {
+        pos.push(x, y, z); ancho.push(size); tono.push(col.r, col.g, col.b, vida);
+      }
+    }
+    geo.setIndex(indices);
+    geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('ancho', new TH.Float32BufferAttribute(ancho, 1));
+    geo.setAttribute('tono', new TH.Float32BufferAttribute(tono, 4));
+    // Un material para toda la partida. Solo cambian tres valores por ráfaga.
+    const mat = this.destellos || (this.destellos = materialDestellos(TH, this.glow));
+    const m = new TH.Mesh(geo, mat), vuelo = new TH.Vector3(), t0 = performance.now();
+    m.position.copy(at); m.frustumCulled = false;
+    m.onBeforeRender = () => {
+      mat.uniforms.vuelo.value.copy(vuelo);
+      mat.uniformsNeedUpdate = true;
+    };
+    const escena = this.s;
+    escena.add(m);
+    this.fx.push({ obj: m, upd: (now, dt) => {
+      vuelo.z = now - t0;
+      if (vuelo.z >= duracion) {
+        escena.userData.kUp?.delete(geo);
+        return false;
+      }
+      // Mismo paso que antes, incluida la cámara lenta del final de un juego.
+      vuelo.y += gravedad * vuelo.x * dt;
+      vuelo.x += dt;
+      return true;
+    } });
+  }
+  burstSimple(at, color, n, o) { const TH = T(); for (let k = 0; k < n; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: this.glow, color: Array.isArray(color) ? color[k % color.length] : color, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
       const v = new TH.Vector3(rnd(-1, 1), rnd(.3, 1.4) * (o.up || 1), rnd(-1, 1)).multiplyScalar(o.spd || 5), s = (o.size || .4) * rnd(.6, 1.3); sp.scale.set(s, s, 1); sp.position.copy(at); this.s.add(sp);
       const life = (o.life || 700) * rnd(.7, 1.2), t0 = performance.now(); this.fx.push({ obj: sp, upd: (now, dt) => { const k2 = (now - t0) / life; sp.position.addScaledVector(v, dt); v.y -= (o.g == null ? 9 : o.g) * dt; sp.material.opacity = 1 - k2; return k2 < 1; } }); } }
   confetti(at, n = 60) {
@@ -1005,17 +1097,23 @@ class Stage {
   }
   loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
     this.tw = this.tw.filter(w => { const k = Math.min(1, (now - w.t0) / w.ms); try { w.fn(w.e(k), k); } catch (e) { loopErr(e); w.res(); return false; } if (k >= 1) { w.res(); return false; } return true; });
-    this.fx = this.fx.filter(f => {
-      try { if (f.upd(now, dt)) return true; } catch (e) { loopErr(e); }
+    // Las chispas que nacen en la actualización de otro efecto empiezan
+    // en el cuadro siguiente. filter perdía esas altas y dejaba objetos sin retirar.
+    const limite = this.fx.length;
+    let activos = 0;
+    for (let i = 0; i < limite; i++) {
+      const f = this.fx[i];
+      try { if (f.upd(now, dt)) { this.fx[activos++] = f; continue; } } catch (e) { loopErr(e); }
       // El efecto puede haber terminado mientras se mostraba otra escena.
       const obj = f.obj;
       if (obj.parent) obj.parent.remove(obj);
       if (obj.isInstancedMesh) obj.dispose();
       // Three comparte la geometría entre todos los sprites.
       if (!obj.isSprite && obj.geometry) obj.geometry.dispose();
-      if (obj.material) obj.material.dispose();
-      return false;
-    });
+      if (obj.material && obj.material !== this.destellos) obj.material.dispose();
+    }
+    for (let i = limite; i < this.fx.length; i++) this.fx[activos++] = this.fx[i];
+    this.fx.length = activos;
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
@@ -1086,6 +1184,7 @@ class Stage {
     // Las fichas y sus mapas pueden sobrevivir en la caché del personaje.
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
     const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
+    if (this.destellos) recursos.add(this.destellos);
     this.gestosDado?.clear();
     for (const sc of new Set([...this.keep, this.s])) {
       resOf(sc, recursos);
