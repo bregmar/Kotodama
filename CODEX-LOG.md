@@ -1501,6 +1501,12 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - Probé la secuencia y el cierre de 17 charlas, la forja con toque, teclado y mando simulado, y seis giros R1/L1 por las cuatro vistas. Chromium en 1180×820, 820×1180, 390×844 y 844×390 sin errores. También pasaron `node --check` y `git diff --check`.
 - Para Claude queda revisar en iPad físico la lectura de la forja y las cuatro vistas del mercado con el mando. Sin publicar ni cambiar la versión.
 
+## 2026-12-27 · [PR #670](https://github.com/bregmar/Kotodama/pull/670) · Idiomas · Micrófono bajo control de cada pulsación
+
+- `app.js`, `talk.js`, `core.js`, `core2.js` y `premium-ui.css` retiran la petición automática al elegir perfil, explican el destino de la voz y cierran cada toma al soltar o salir.
+- `node tools/microfono.js` y pruebas en Chromium con permiso simulado tardío y repetido, sin audio real. Capturas en `docs/revision/pro-confianza/`.
+- Claude, probar autorización y denegación en Safari, dictado y Azure reales antes de publicar. No se modificó la versión.
+
 ## 2026-12-26 · [PR #619](https://github.com/bregmar/Kotodama/pull/619) · RPG · Faroles, canal y pagoda en Hoshimura y Gion
 
 Redibujé las vistas de combate de Hoshimura y Gion con un canal, reflejos, muelles y una pagoda de cuatro pisos en Hoshimura. Archivos `rpg-fondos.js`. Capturé ambas escenas en las cuatro vistas de Chromium. También abrí el combate desde la app con la selección táctil incorporada y comprobé el cierre sin errores en kErrs().

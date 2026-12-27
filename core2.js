@@ -156,34 +156,79 @@ K.announce = async (text) => {
 // ---------- micrófono propio (para Azure) ----------
 // En iPhone/iPad el audio solo arranca si el AudioContext se activa dentro del toque del usuario. Por eso K.micPrime()
 // se llama al tocar el micrófono, y nosotros mismos grabamos, medimos el volumen (para que vean que sí los oye) y cortamos al detectar silencio.
-let actx = null, mstream = null;
-K.micPrime = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume(); } catch (e) { } };
-const micStreamGet = async () => {
-  if (mstream && mstream.getAudioTracks().some(t => t.readyState === 'live' && t.enabled && !t.muted)) return mstream;
-  if (mstream) mstream.getTracks().forEach(t => t.stop());
-  try { mstream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { throw { code: 'not-allowed' }; }
-  return mstream;
+let actx = null, tomaActiva = null;
+K.micInfo = azure => {
+  const destino = azure ? 'Microsoft Azure recibe tu voz para evaluar el ejercicio.' : 'El reconocimiento de voz del dispositivo puede enviar el audio a su proveedor.';
+  return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2L3 6v6q0 6 9 10 9-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg><div><b>Micrófono opcional</b><span>${destino}</span></div>`;
 };
-// pide el permiso del micrófono al entrar (con el toque del jugador) y lo suelta enseguida, para que luego no pregunte en plena lección
-K.micAsk = () => { if (K.micAsked || K.inArtifact() || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return; K.micAsked = true; K.micPrime();
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => setTimeout(() => s.getTracks().forEach(t => t.stop()), 300)).catch(() => { K.micAsked = false; }); };
-K.capStop = () => { K._capStop = true; };
+K.micPrime = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume()?.catch(() => {}); } catch (e) { } };
+// Compatibilidad con pantallas antiguas. Preparar el audio no pide acceso.
+K.micAsk = () => K.micPrime();
+const soltarPistas = s => { if (s) for (const t of s.getTracks()) t.stop(); };
+// Cada gesto es dueño de sus pistas. Un permiso antiguo que llega tarde
+// nunca puede abrir ni cerrar el micrófono de la siguiente pulsación.
+const soltarToma = toma => {
+  soltarPistas(toma.stream);
+  toma.stream = null;
+};
+K.capStop = () => {
+  const toma = tomaActiva;
+  if (!toma) return;
+  tomaActiva = null;
+  soltarToma(toma);
+  toma.fin?.();
+};
+K.micFin = toma => { if (toma === tomaActiva) K.capStop(); };
+const vigente = toma => toma === tomaActiva && !document.hidden;
+const iniciarToma = () => {
+  K.capStop();
+  K.micPrime();
+  return tomaActiva = { stream: null, fin: null };
+};
+K.micAzure = async () => {
+  const toma = iniciarToma();
+  const SDK = await K.loadAzure();
+  if (!vigente(toma)) throw { code: 'aborted' };
+  return { SDK, toma };
+};
+const micStreamGet = async (ctx, toma) => {
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { throw { code: 'not-allowed' }; }
+  // El diálogo del sistema puede resolverse después de soltar o salir.
+  if (ctx !== actx || !vigente(toma)) {
+    soltarPistas(st); throw { code: 'aborted' };
+  }
+  toma.stream = st;
+  return st;
+};
 // manda audio PCM 16 kHz al "push" hasta que la persona termine de hablar; devuelve true si hubo voz
 // iOS a veces entrega el micrófono "muerto" (contexto de audio interrumpido o pista en silencio digital tras
 // reproducir voz). Se vigila: si en ~0.9 s no llega audio real, se rehace el contexto y el micrófono y se reintenta.
-const micReset = () => { try { mstream && mstream.getTracks().forEach(t => t.stop()); } catch (e) { } mstream = null; try { actx && actx.close(); } catch (e) { } actx = null; };
+const micReset = () => {
+  try { actx?.close()?.catch(() => {}); } catch (e) {}
+  actx = null;
+};
+const ocultarMic = () => { K.capStop(); micReset(); };
 // al salir a otra app (WhatsApp, llamada…) iOS interrumpe el audio y deja el micrófono muerto:
 // lo soltamos al ocultarse para que el siguiente toque cree uno nuevo dentro del gesto
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') micReset(); });
-window.addEventListener('pagehide', () => micReset());
-const capOnce = async (push, onLevel, hold, t0) => {
-  K.micPrime(); const st = await micStreamGet(); try { await actx.resume(); } catch (e) { }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') ocultarMic(); });
+window.addEventListener('pagehide', ocultarMic);
+const capOnce = async (push, onLevel, hold, t0, toma) => {
+  if (!vigente(toma)) throw { code: 'aborted' };
+  K.micPrime();
+  const ctx = actx;
+  if (!ctx) throw { code: 'audio-capture' };
+  const st = await micStreamGet(ctx, toma);
+  try { await ctx.resume(); } catch (e) {}
+  if (ctx !== actx || !vigente(toma)) throw { code: 'aborted' };
   const src = actx.createMediaStreamSource(st), proc = actx.createScriptProcessor(4096, 1, 1), g = actx.createGain(); g.gain.value = 0;
   src.connect(proc); proc.connect(g); g.connect(actx.destination);
   const ratio = actx.sampleRate / 16000; let speechAt = 0, lastLoud = 0, noise = .008, stopped = false, frames = 0, peak = 0;
   return await new Promise(done => {
-    const end = (v) => { if (stopped) return; stopped = true; clearTimeout(dog); try { proc.disconnect(); src.disconnect(); g.disconnect(); } catch (e) { } if (v !== 'dead') { K._capStop = false; try { push.close(); } catch (e) { } onLevel && onLevel(0); } done(v === 'dead' ? 'dead' : !!speechAt); };
+    const end = (v) => { if (stopped) return; stopped = true; toma.fin = null; proc.onaudioprocess = null; clearTimeout(dog); try { proc.disconnect(); src.disconnect(); g.disconnect(); } catch (e) { } if (v !== 'dead') { try { push.close(); } catch (e) { } onLevel && onLevel(0); } done(v === 'dead' ? 'dead' : !!speechAt); };
     const dog = setTimeout(() => { if (!frames || peak < 1e-5) end('dead'); }, 900);
+    toma.fin = () => end();
     proc.onaudioprocess = (e) => {
       if (stopped) return; const x = e.inputBuffer.getChannelData(0); let sum = 0, pk = 0; for (let i = 0; i < x.length; i++) { const a = x[i]; sum += a * a; if (a > pk) pk = a; else if (-a > pk) pk = -a; }
       frames++; if (pk > peak) peak = pk;
@@ -193,19 +238,21 @@ const capOnce = async (push, onLevel, hold, t0) => {
       const now = performance.now(); if (!speechAt) noise = noise * .9 + Math.min(rms, .05) * .1;
       if (rms > Math.max(.015, noise * 2.5)) { lastLoud = now; if (!speechAt) speechAt = now; }
       onLevel && onLevel(Math.max(.06, Math.min(1, rms * 10)));
-      if (K._capStop || now - t0 > 30000 || (!hold && ((speechAt && now - lastLoud > 1400 && now - speechAt > 500) || now - t0 > (speechAt ? 16000 : 10000)))) end();
+      if (!vigente(toma) || now - t0 > 30000 || (!hold && ((speechAt && now - lastLoud > 1400 && now - speechAt > 500) || now - t0 > (speechAt ? 16000 : 10000)))) end();
     };
   });
 };
-K.capture = async (push, onLevel, hold) => {
+K.capture = async (push, onLevel, hold, toma = iniciarToma()) => {
   const t0 = performance.now();
   for (let k = 0; k < 3; k++) {
     if (k) { micReset(); K.micDead = (K.micDead || 0) + 1; }
-    const r = await capOnce(push, onLevel, hold, t0);
+    let r;
+    try { r = await capOnce(push, onLevel, hold, t0, toma); }
+    finally { soltarToma(toma); }
     if (r !== 'dead') return r;
-    if (K._capStop) break;
+    if (!vigente(toma)) throw { code: 'aborted' };
   }
-  try { push.close(); } catch (e) { } onLevel && onLevel(0); K._capStop = false; micReset();
+  try { push.close(); } catch (e) { } onLevel && onLevel(0); micReset();
   throw { code: 'deadmic' };
 };
 K.azRecognizer = (SDK, lang) => {
@@ -215,8 +262,7 @@ K.azRecognizer = (SDK, lang) => {
   return { cfg, push, audio: SDK.AudioConfig.fromStreamInput(push) };
 };
 K.assess = async (lang, ref, onLevel, hold) => {
-  K.micPrime(); K._capStop = false; // tiene que ir antes de cualquier await (iOS)
-  const SDK = await K.loadAzure();
+  const { SDK, toma } = await K.micAzure();
   const { cfg, push, audio } = K.azRecognizer(SDK, lang);
   const pa = new SDK.PronunciationAssessmentConfig(ref, SDK.PronunciationAssessmentGradingSystem.HundredMark, SDK.PronunciationAssessmentGranularity.Phoneme, true);
   if (lang === 'en-US') { try { pa.enableProsodyAssessment = true; pa.phonemeAlphabet = 'IPA'; } catch (e) { } }
@@ -234,8 +280,10 @@ K.assess = async (lang, ref, onLevel, hold) => {
       } catch (e) { reject({ code: 'parse' }); }
     }, (err) => { try { rec.close(); } catch (e) { } reject({ code: 'azure', msg: String(err) }); });
   });
-  const cap = K.capture(push, onLevel, hold).catch(e => { try { push.close(); } catch (x) { } throw e; });
-  const [res, spoke] = await Promise.all([heard, cap]); res.spoke = spoke; return res;
+  const cap = K.capture(push, onLevel, hold, toma).catch(e => { try { push.close(); } catch (x) { } throw e; });
+  try {
+    const [res, spoke] = await Promise.all([heard, cap]); res.spoke = spoke; return res;
+  } finally { K.micFin(toma); }
 };
 // consejos por sonido (IPA) para hispanohablantes
 K.PH = {
