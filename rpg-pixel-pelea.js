@@ -1460,7 +1460,12 @@
       const amplitud = movimiento ? Math.min(shake, 1.5) : 0;
       const sx = shake > 0 ? Math.round(rnd(-1, 1) * amplitud * 2) : 0, sy = shake > 0 ? Math.round(rnd(-1, 1) * amplitud) : 0; shake = Math.max(0, shake - dt * 2.5);
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
-      const LAY = BG.L; for (let i = 0; i < LAY.length - 1; i++) { const l = LAY[i]; g.drawImage(l.c, Math.round(-BG.PAD - camX * l.f + sx * l.f), Math.round(sy * l.f)); }
+      const LAY = BG.L;
+      for (let i = 0; i < LAY.length - 1; i++) {
+        const l = LAY[i], x = Math.round(-BG.PAD - camX * l.f + sx * l.f), y = Math.round(sy * l.f);
+        g.drawImage(l.c, x, y);
+        if (movimiento && l.animar) l.animar(g, T, x, y);
+      }
       if (BG.rays !== null) { g.save(); g.globalCompositeOperation = 'lighter'; const sxp = BG.sunX - BG.PAD - camX * .1; for (let i = 0; i < 5; i++) { const a = -.2 + i * .28 + Math.sin(T * .3 + i) * .04; const al = .035 + Math.sin(T * .7 + i * 2) * .015; g.fillStyle = `rgba(${BG.rays || '255,190,120'},${al})`; g.beginPath(); g.moveTo(sxp, BG.sunY); g.lineTo(sxp + Math.cos(a) * H * 2, BG.sunY + Math.sin(a + .9) * H * 2); g.lineTo(sxp + Math.cos(a + .07) * H * 2, BG.sunY + Math.sin(a + .97) * H * 2); g.fill(); } g.restore(); }
       if (podio) {
         podio(now);

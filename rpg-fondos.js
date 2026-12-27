@@ -1,6 +1,6 @@
 // Kotodama · Paisajes de combate. El fondo sigue el horizonte de la formación.
 // Se pintan al entrar o al girar el aparato. El combate desplaza los lienzos
-// ya terminados y solo amb() dibuja de nuevo los pequeños detalles en movimiento.
+// ya terminados y anima detalles delante o detrás de los personajes.
 (function () {
   const E = window.K?.rpgPx;
   if (!E) return;
@@ -676,11 +676,11 @@
       const PAD = 90, WW = W + 2 * PAD, L = [];
       const piso = max(48, min(H - 6, round(gy - .118 * H)));
       const z = { id, W, H, PAD, WW, piso, centro: round(WW / 2), escala: min(1.65, piso / 109),
-        capa(f, fn) {
+        capa(f, fn, animar) {
           const p = new Lienzo(WW, H);
           fn(p);
           if (id === 'gris') p.ceniza();
-          L.push({ f, c: p.canvas() });
+          L.push({ f, c: p.canvas(), animar });
         }
       };
       const tipo = pintar(z);
@@ -1677,30 +1677,158 @@
     p.line(u - w, v, x - w, y, R[2]);
     p.luz(u, v, 2.9 * w, 4 * w, R[2], .37);
   }
+  // Las corrientes pertenecen al plano del lago. Quedan detrás de la roca,
+  // los combatientes y el HUD incluso durante las sacudidas de cámara.
+  function corriente(p, x, y, ancho, fondo, lava, chorros) {
+    const R = pal(lava ? 'b02539 eb3f23 ff8023 ffc03b fff396' : '156989 2399aa 46c9cc 92f4e4 e7ffed');
+    const rnd = sr(350 + round(x)), h = fondo - y;
+    for (let i = 0; i < ancho;) {
+      const w = 1 + floor(rnd() * ancho * .14), k = i === 0 ? 0 : floor(rnd() * 3);
+      const u = x + i, t = y + rnd() * 2;
+      p.caja(u, t, w, fondo - t, R[k]);
+      p.caja(u, t, w, 2, R[3]);
+      p.caja(u, t + 2, 1, h * (.1 + rnd() * .64), R[k + 2]);
+      const espuma = h * (.11 + .26 * hash(i, round(x)));
+      p.caja(u, fondo - espuma, w, espuma, R[k + 1]);
+      if (i % 2 || !i) chorros.push({ x: round(u), y: round(t), h: floor(h) - 4, f: rnd() });
+      i += w;
+    }
+    const c = x + ancho / 2;
+    p.mancha(c, fondo, ancho * .91, 2, R[2]);
+    for (let i = 0; i < ancho * 1.4; i++) {
+      const u = c + (rnd() - .5) * ancho * 1.5;
+      if (!lava) p.mancha(u, fondo - rnd() * 3, 1 + rnd() * 3, 1 + rnd() * 2, R[2 + i % 3]);
+      p.caja(u, fondo - rnd() * 9, 1, 1, R[4]);
+      p.caja(u - 2, fondo + rnd() * 5, 2 + rnd() * 4, 1, R[2 + i % 3]);
+    }
+    p.luz(c, fondo - 2, ancho * 2, h * .54, R[3], .52);
+  }
+
+  // El guardián de la puerta se talla en dos mitades desde el eje del hocico.
+  function umbralOrochi(p, c, y, r) {
+    const [negro, sombra, piedra, cobre, oro] = pal('230f24 411830 75283b bc4735 ff982b');
+    for (const d of lados) {
+      const cara = (color, ...pts) => p.forma(color, ...pts.map(([u, v]) => [c + d * r * u, y + r * v]));
+      cara(sombra, [0, -.76], [.46, -.61], [.98, -.83], [.78, -.27], [.88, .12], [.55, .68], [0, .8]);
+      cara(cobre, [.44, -.35], [.92, -.84], [1.17, -1.21], [1, -.54], [.67, -.2]);
+      cara(piedra, [.44, -.35], [1.17, -1.21], [.75, -.32]);
+      cara(piedra, [0, -.75], [.56, -.55], [.23, -.22], [0, -.06]);
+      cara(negro, [.07, -.06], [.79, -.38], [.65, .16], [.23, .22]);
+      cara(oro, [.17, .01], [.63, -.19], [.5, .08], [.3, .1]);
+      cara(crema, [.23, .01], [.55, -.1], [.47, .04], [.29, .06]);
+      cara(negro, [.4, -.11], [.44, -.03], [.39, .15], [.36, -.02]);
+      cara(cobre, [.07, 0], [.18, -.19], [1, -.48], [.64, -.24]);
+      cara(piedra, [.53, .21], [.85, .08], [.51, .53], [.39, .36]);
+      cara(negro, [0, .36], [.51, .43], [.62, 1.18], [0, 1.18]);
+      cara(cobre, [.31, .49], [.53, .34], [.48, .8], [.28, 1.05]);
+      cara(oro, [.43, .47], [.53, .34], [.48, .8], [.28, 1.05]);
+      cara(piedra, [0, -.16], [.24, .22], [.39, .36], [.23, .51], [0, .49]);
+      cara(negro, [.08, .38], [.15, .24], [.26, .32], [.19, .39]);
+      cara(oro, [0, -.64], [.13, -.45], [0, -.2]);
+      p.luz(c + d * r * .39, y, r * .56, r * .32, oro, .42);
+    }
+    p.luz(c, y + r, r * 1.4, r * .68, cobre, .68);
+  }
+
+  function geoda(p, c, y, r, gema) {
+    // Doble corona rota alrededor de una aguja de cristal suspendida.
+    for (let j = 0; j < 32; j++) {
+      const a = j * PI / 16;
+      if (j % 8 === 3 || j === 20 || j === 31) continue;
+      const tramo = (t, l) => [c + r * l * cos(t), y + r * l * sin(t)];
+      const b = a + .16, color = j % 4 === 0 ? gema[2] : gema[1];
+      p.forma(gema[0], tramo(a, 1), tramo(a, .85), tramo(b, .85), tramo(b, 1));
+      p.line(...tramo(a, .85), ...tramo(b, .85), color);
+      p.line(...tramo(a, 1.1), ...tramo(b, 1.1), gema[1]);
+      if (j % 4 === 0) p.line(...tramo(a, 1), ...tramo(a, 1.2), gema[2]);
+    }
+    p.luz(c, y, r * 1.4, r * 1.4, gema[2], .66);
+    p.forma(gema[0], [c, y - .73 * r], [c + .32 * r, y], [c, y + .72 * r], [c - .32 * r, y]);
+    p.forma(gema[1], [c, y - .73 * r], [c, y + .72 * r], [c - .32 * r, y]);
+    p.forma(gema[2], [c, y - .73 * r], [c + .32 * r, y], [c, y + .18 * r], [c - .32 * r, y]);
+    p.forma(gema[3], [c, y - .73 * r], [c, y - .08 * r], [c - .32 * r, y]);
+    p.line(c - .32 * r, y, c, y + .72 * r, gema[2]);
+    p.luz(c, y + r * .9, r, r * .26, gema[2], .7);
+  }
+
   function gruta(z) {
     const { piso: h, centro: c, W, WW, escala: e, capa, id } = z;
     const cascada = id === 'manantial', lava = id === 'orochi';
     const roca = pal(lava ? '180e24 38132a 65223c d34b2f' : cascada ? '101d32 214059 156471 61bd96' : '130f2b 211c43 403269 9264ad');
     const gema = pal(lava ? '8a1c2e f6411d ffa12e fffbab' : cascada ? '104e51 10837a 74ffca ecfcba' : '372885 6661d2 74eafe fffaf2');
+    const musgo = pal('0e3647 176151 36a567 9de872');
+    const mineral = gema.map(t => mix(t, roca[2], .31));
+    const aguaY = round(h * .84), r = min(h * .27, W * .115), y = round(aguaY - 1.08 * r);
+    const chorros = [];
     capa(0, p => {
-      cielo(p, h, lava ? '2f0c25 822238 f9631f ffce4c' : cascada ? '1f4853 209497 5be4cf fffab1' : '160f36 302173 7d5095 f79390', 61);
-      const rnd = sr(42);
-      for (let i = 0; i < WW; i += 12) {
-        const t = abs(i - c) / W;
-        const alto = t * (.45 + rnd() * 1.6);
-        cristal(p, i, 0, -h * alto, 0, roca);
-        peña(p, i, h + 4, 24, h * t * (.64 + rnd() * 1.12), roca);
-      }
-      agua(p, round(h * .8), round(h * .23), pal(lava ? 'ffe35a f2521a a82227' : cascada ? '79ffdc 1b9b99 224257' : '9e64ca 473392 232647'));
-      if (cascada) {
-        for (let i = -h * .28; i <= h * .28; i++) {
-          const x = c + i;
-          p.caja(x, 0, 1, h * .815, mix(gema[2], blanco, rnd() * .6));
-          p.caja(x, rnd() * .66 * h, 1, 11 + rnd() * 15, blanco);
+      cielo(p, h, lava ? '240d28 6b172f e64a28 ffbc35' : cascada ? '0a263f 176074 62cabb b6ffc6' : '160f36 302173 7d5095 f79390', 32);
+      const rnd = sr(412);
+      for (let j = 0; j < 2; j++) {
+        const lejos = roca.map(t => mix(t, lava ? gema[1] : gema[2], .23 - .08 * j));
+        for (let i = 0; i < WW; i += 7) {
+          const t = min(1, abs(i - c) / W * 3);
+          const v = h * (.15 + t * (.47 + rnd() * .38) - .15 * j);
+          peña(p, i, aguaY + 2, 8 + rnd() * 8, v, lejos);
+          if (!cascada) cristal(p, i, 0, -h * (.04 + t * rnd() * .65), 0, lejos);
+          else masa(p, i, aguaY - v, 8, 5, lejos, i + j);
         }
-        for (let i = 0; i <= 4; i++) masa(p, c + (i - 2) * .14 * h, h * .83, 11, 7, gema, 891 + i);
       }
-      p.luz(c, h * .84, W * .39, h * .44, gema[3], .6);
+      agua(p, aguaY, h - aguaY, pal(lava ? 'ffe35a f2521a a82227' : cascada ? '79ffdc 1b9b99 224257' : '9e64ca 473392 232647'));
+      if (cascada) {
+        corriente(p, c - r * .67, 0, r * 1.12, aguaY - h * .38, false, chorros);
+        for (let i = -5; i <= 5; i++) {
+          const v = h * (.37 + rnd() * .07);
+          peña(p, c + i * r * .49, aguaY, r * .59, v, roca);
+          masa(p, c + i * r * .49, aguaY - v, r * .46, 5, musgo, 357 + i);
+        }
+        corriente(p, c - r * .89, aguaY - h * .412, r * .96, aguaY, false, chorros);
+        corriente(p, c + r * .22, aguaY - h * .399, r * .38, aguaY, false, chorros);
+      } else if (lava) umbralOrochi(p, c, y, r);
+      else geoda(p, c, y, r, gema);
+      for (const d of lados) {
+        if (lava || cascada) {
+          for (let j = 0; j < 2; j++) {
+            const x = c + d * (1.62 + j * .59) * r;
+            const v = round(h * (j ? .35 : d < 0 ? .22 : .14)), ancho = r * (j ? .11 : .31);
+            peña(p, x, aguaY, .55 * r, aguaY - v, roca);
+            if (cascada) masa(p, x, v, .54 * r, 6, musgo, 54 + d + j);
+            else p.luz(x, v, r * .72, r * .58, gema[1], .7);
+            corriente(p, x - ancho / 2, v, ancho, aguaY, lava, chorros);
+          }
+        } else {
+          for (let i = 0; i < 6; i++) {
+            const x = c + d * r * (1.25 + i * .27);
+            cristal(p, x, aguaY, h * (.09 + rnd() * .32), d * r * (rnd() - .35), mineral);
+          }
+        }
+      }
+      p.luz(c, aguaY, W * .39, h * .36, gema[3], .36);
+      reflejo(p, c, aguaY + 1, h * .14, r * .68, gema[2], 331);
+    }, (g, T, dx, dy) => {
+      g.save();
+      g.translate(dx, dy);
+      g.fillStyle = lava ? '#fff7a4' : '#e4fff8';
+      for (const a of chorros) {
+        const t = (a.f + T * (lava ? .38 : 1.12) * (1 + a.f)) % 1;
+        g.globalAlpha = .56 * sin(PI * t);
+        g.fillRect(a.x, a.y + round(t * t * a.h), 1, 1 + round(t * 4));
+        if (!lava) {
+          const salto = t * (1 - t) * 28;
+          g.fillRect(a.x + round((a.f - .5) * t * 12), a.y + a.h + 3 - round(salto), 1, 1);
+        }
+      }
+      for (let i = 0; i < 12; i++) {
+        const t = sin(i * 5 + T * 2.8);
+        g.globalAlpha = .29 + .24 * t;
+        g.fillRect(c + round(r * sin(i * 7) + t * 3), aguaY + 1 + i % (h - aguaY), 4 + i % 5, 1);
+      }
+      if (!lava && !cascada) {
+        const brillo = .5 + .5 * sin(T * 2);
+        g.globalAlpha = .65 * brillo;
+        g.fillRect(c - 4, y, 9, 1);
+        g.fillRect(c, y - 5, 1, 11);
+      }
+      g.restore();
     });
     capa(.43, p => {
       for (const d of lados) {
@@ -1709,34 +1837,76 @@
           cristal(p, x, 0, -v, 3 * d, roca);
           cristal(p, x + 5, h, v * .82, 3 * d, roca);
           peña(p, x, h, 26, v * .64, roca);
-          if (i % 3 === 1) cristal(p, x, h - 9, 22 * e + i * 2, -4 * d, gema);
+          if (cascada) {
+            // Helechos en las repisas y lianas con hojas alternadas.
+            masa(p, x, h - v * .64, 13, 5, musgo, i + 90);
+            masa(p, x, v * .65, 14, 7, musgo, i + 22);
+            const u = x - d * 6, largo = round(v * .69 + t * h * .22);
+            p.line(u, 0, u, largo, musgo[0]);
+            for (let b = 2; b < largo; b += 5) {
+              const lado = b % 2 ? -1 : 1;
+              p.line(u, b, u + 2 * lado, b + 2, musgo[1], 2);
+              p.set(u + 2 * lado, b + 2, musgo[2]);
+            }
+          } else if (i % 3 === 1) cristal(p, x, h - 9, 22 * e + i * 2, -4 * d, gema);
         }
         if (lava) {
           const x = c + W * d * .128;
-          p.caja(x - 6, h * .285, 12, h * .7, roca[1]);
-          p.caja(x - 9, h * .285, 18, 5, roca[0]);
-          p.line(x - 5, h * .37, x - 5, h * .9, roca[3]);
+          p.caja(x - 6, h * .285, 12, h * .74, roca[1]);
+          p.caja(x - 10, h * .96, 20, h * .07, roca[0]);
+          p.caja(x - 5, h * .32, 2, h * .6, roca[2]);
+          for (const v of [.285, .74, .92]) {
+            p.caja(x - 9, h * v, 18, 5, roca[0]);
+            p.caja(x - 8, h * v, 16, 1, roca[3]);
+            p.caja(x - 7, h * v + 4, 14, 1, roca[2]);
+          }
+          for (let i = -2; i <= 2; i++) {
+            const b = h * .285, u = x + i * 3;
+            p.forma(gema[1], [u - 3, b], [u + i, b - 15 + 4 * abs(i)], [u + 3, b]);
+            p.forma(gema[2], [u - 2, b], [u, b - 11 + 4 * abs(i)], [u + 2, b]);
+          }
+          p.luz(x, h * .25, 24, 21, gema[2], .56);
+          p.line(x - 5, h * .37, x - 5, h * .73, roca[3]);
           p.line(x - 1, h * .48, x + 3, h * .53, gema[2], 2);
           p.line(x + 3, h * .53, x - 2, h * .64, gema[2], 2);
           p.luz(x, h * .53, 23, 22, gema[1], .44);
         }
       }
-    });
+    }, lava ? (g, T, dx, dy) => {
+      g.save();
+      g.fillStyle = '#fff1a1';
+      for (const d of lados) for (let i = -2; i <= 2; i++) {
+        const k = T * 7 + i * 5 + d, b = round(dy + h * .285);
+        const x = round(dx + c + W * d * .128 + i * 2), alto = round(7 - abs(i) * 2 + sin(k) * 2);
+        g.globalAlpha = .49 + .22 * cos(k);
+        g.fillRect(x, b - alto, 2, alto);
+        g.fillRect(x + round(sin(k)), b - alto - 2, 1, 2);
+      }
+      g.restore();
+    } : undefined);
     capa(1, p => {
       suelo(p, z, lava ? 'a63726 62223a 1b1025 4b1331 ff8020' : cascada ? '438e88 386366 122143 134444 84f8bc' : '6f537c 433960 1d1632 302048 be81d0');
       for (const d of lados) for (let i = 0; i < 8; i++) {
         const x = c + d * W * (.127 + .047 * i), y = h + 4 + i;
         if (i % 2) {
           reflejo(p, x, y, h * .57, 10, gema[2], i + d);
-          cristal(p, x, y, e * (11 + i * 2), -d * 7, gema);
+          if (!cascada) cristal(p, x, y, e * (11 + i * 2), -d * 7, gema);
         }
         peña(p, x, y + 4, 14, 6 + i, roca);
+        if (cascada) {
+          masa(p, x, y - i - 3, 14, 6, musgo, i + 81, true);
+          flor(p, x, y - i - 9, 1 + i % 2, musgo, i % 2 ? crema : miel);
+        }
       }
     });
     capa(1.25, p => {
       orilla(p, z, roca);
       for (const d of lados) for (let j = 0; j < 4; j++) {
-        cristal(p, c + W * d * (.425 + j * .021), z.H, 14 + j * 12, (j * 6 - 12) * d, gema);
+        const x = c + W * d * (.425 + j * .021);
+        if (cascada) {
+          masa(p, x, z.H - 8 * j, 15, 13, musgo, j + 35, true);
+          flor(p, x - d * 4, z.H - 8 * j - 11, 2, musgo, j % 2 ? miel : crema);
+        } else cristal(p, x, z.H, 14 + j * 12, (j * 6 - 12) * d, gema);
       }
     });
     return lava ? 'brasa' : cascada ? 'bosque' : 'estrellas';
