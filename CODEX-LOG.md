@@ -1565,6 +1565,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #677](https://github.com/bregmar/Kotodama/pull/677) · Fiesta · Arces del camino
+
+- `fiesta-scene2.js` modela cinco ramas, nueve racimos y hojas de cinco puntas en los arces compartidos de Fiesta. Se conservan las paletas del tablero, el viento y el modo reducido.
+- 640 comparaciones de geometría y semilla. Un arce usa una malla y 1110 triángulos frente a 1112. [Ocho capturas y mediciones](docs/revision/fiesta-visual424/) en Kinkaku-ji y Nara, sin errores de consola en Chromium.
+- Para Claude, integración independiente sobre v423. Pendiente verificar en iPad físico la fluidez al girar junto a los puentes en una partida larga. Sin cambios de versión, caché o reglas.
+
 ## 2026-12-27 · [PR #663](https://github.com/bregmar/Kotodama/pull/663) · Fiesta · Jardines y sombras del terreno jugable
 
 - `fiesta-cesped.js` excluye el fondo del cálculo si el tablero declara su suelo. La plantación lleva semilla propia, se sueltan tres matrices de 4 MiB tras usar y se libera la textura de cobertura al cerrar.
