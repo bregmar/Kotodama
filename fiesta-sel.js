@@ -343,7 +343,253 @@ S.acento = (TH, g) => {
   return {apply,undo};
 };
 
-S.stage = (TH, s, cam) => {
+// En móvil la historia se puede desplegar sin apartar al personaje de la selección.
+S.lectura = (ficha) => {
+  if (!ficha.closest('.fz-cs-right')?.querySelector('.fz-teatro')) return;
+  ficha.classList.remove('leyendo');
+  ficha.scrollTop = 0;
+  const boton = document.createElement('button');
+  boton.className = 'fz-leer';
+  boton.type = 'button';
+  const abrir = on => {
+    ficha.classList.toggle('leyendo',on);
+    boton.textContent = on ? 'Cerrar' : 'Leer';
+    boton.setAttribute('aria-label', on ? 'Cerrar historia' : 'Leer historia');
+    boton.setAttribute('aria-expanded',String(on));
+    ficha.scrollTop = 0;
+  };
+  abrir(false);
+  boton.onclick = () => abrir(!ficha.classList.contains('leyendo'));
+  ficha.appendChild(boton);
+};
+
+// Un teatro de papel detrás de la figura. Dos lienzos reutilizados por escenario,
+// independientes del renderizador y de las texturas de la colección.
+const estaciones = {
+  // cenit, horizonte, montaña, tinta, río, hojas en sombra, hojas al sol, recorte
+  flor: ['#362963','#fb9caa','#945286','#332452','#5a4d99','#972f68','#ff93b7','#ffe4dc'],
+  agua: ['#101956','#5ecede','#2869a8','#142f62','#185797','#126487','#54d3c2','#bdfff1'],
+  hoja: ['#124451','#b5e688','#3a8c81','#133e51','#1f8484','#27705a','#a5dc54','#fff79c'],
+  pluma:['#512165','#ffb64a','#b14456','#461b47','#8f3764','#b33246','#ff8140','#ffe184'],
+  rayo: ['#19164c','#b67eed','#594093','#23184f','#463283','#57367e','#bb76f8','#ffe3fd'],
+  loto: ['#3a2b65','#ffb673','#98525e','#381e49','#894577','#b83955','#ff8776','#ffecac'],
+  rombo:['#142454','#fd9d67','#62457e','#211a48','#433582','#822d66','#f16f83','#ffd994']
+};
+const teatro = (host, quiet) => {
+  const panel = host?.closest('.fz-cs');
+  if (!panel || localStorage.kFzTeatro === '0') return null;
+  const escena = document.createElement('div');
+  escena.className = 'fz-teatro';
+  escena.setAttribute('aria-hidden','true');
+  const capas = [0,1].map(() => escena.appendChild(document.createElement('canvas')));
+  if (!capas.every(c=>c.getContext('2d'))) return null;
+  host.prepend(escena);
+  panel.classList.add('fz-faroles');
+
+  const pintar = (id, aspecto) => {
+    const tipo = id === 'tanuki' ? 'loto' : insignias[id]?.[0] || 'rombo';
+    const [cielo, sol, sierra, tinta, agua, sombra, luz, canto] = estaciones[tipo];
+    const oceano = tipo === 'agua', bosque = tipo === 'hoja', sakura = tipo === 'flor';
+    // Margen lateral para el paralaje. Coordenadas de diseño de 360 de alto.
+    const w = Math.round(360 * aspecto * 1.08), centro = w/2, orilla = 217;
+    const px = Math.min(1.75, 1260/w);
+    let seed = 47;
+    for (const char of id) seed = (seed*31 + char.charCodeAt(0))>>>0;
+    const azar = () => (seed = Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+    let g;
+    const capa = n => {
+      const cv = capas[n];
+      if (cv.width !== Math.ceil(w*px)) cv.width = Math.ceil(w*px);
+      if (cv.height !== Math.ceil(360*px)) cv.height = Math.ceil(360*px);
+      g = cv.getContext('2d');
+      g.setTransform(1,0,0,1,0,0);
+      g.clearRect(0,0,cv.width,cv.height);
+      g.lineCap='round';
+      g.scale(cv.width/w,cv.height/360);
+    };
+    const rect = (x,y,a,b,c) => { g.fillStyle=c;g.fillRect(x,y,a,b); };
+    const elipse = (x,y,rx,ry,c,angulo=0) => {
+      g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,angulo,0,2*Math.PI);g.fill();
+    };
+    const trazo = (p,c,grosor=0) => {
+      const forma = new Path2D(p);
+      if (grosor) { g.lineWidth=grosor;g.strokeStyle=c;g.stroke(forma); }
+      else { g.fillStyle=c;g.fill(forma); }
+    };
+    const degradado = (a,b,...cols) => {
+      const gr = g.createLinearGradient(0,a,0,b);
+      cols.forEach((c,i)=>gr.addColorStop(i/(cols.length-1),c));
+      return gr;
+    };
+    const halo = (x,y,r,color) => {
+      const grad = g.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,color);grad.addColorStop(1,color.slice(0,7)+'00');
+      rect(x-r,y-r,r*2,r*2,grad);
+    };
+    capa(0);
+    rect(0,0,w,360,degradado(0,207,cielo,sierra,sol,'#ffe8a8'));
+    const solX = w*.254;
+    halo(solX,91,112,'#ffb753c4');
+    for(let i=0;i<90;i++) {
+      const x=azar()*w,y=azar()*108;
+      elipse(x,y,azar()*.95+.3,1,'#fff4bd9c');
+      if(i%13===0){rect(x-3,y,6,.7,'#fffeda');rect(x,y-3,.7,6,'#fffeda');}
+    }
+    elipse(solX,91,32,32,degradado(58,124,'#fffef2','#ffe38c'));
+    halo(solX,91,46,'#fffdd9b0');
+    // Nubes largas y escalonadas de las estampas japonesas.
+    g.lineCap='round';
+    for(let i=0;i<19;i++) {
+      const x=azar()*w, y=70+azar()*98;
+      g.save();g.translate(x,y);g.scale(.5+azar(),.5+azar()*.7);
+      trazo('M-52 0H18M-19 -6H46M-11 -12H20','#ffebba44',5.9);
+      trazo('M-54 4H0M-22 -3H42','#fffbe499',1.45);g.restore();
+    }
+    g.save(); g.translate(w*.73,93);
+    trazo('M-210 119Q-64 67 -20 0 Q-4 3 20 0 Q75 75 184 119Z',degradado(5,119,sierra,sol));
+    trazo('M-80 59Q-41 31 -20 0 Q-4 3 20 0L57 42 37 31 41 42 21 25 26 46 7 23 1 32 -6 19 -36 51 -26 30Z','#fff8e2');
+    trazo('M-21 1L-4 9 9 7 1 22 16 16 26 28 21 12 47 36 20 0Q-2 3 -21 1','#ffd39c');
+    g.restore();
+    // Dos cordilleras, cada una con contornos y densidad de niebla propios.
+    for(let i=0;i<2;i++) {
+      g.beginPath();g.moveTo(-1,orilla);
+      for(let x=-1;x<=w+10;x+=9)g.lineTo(x,172+i*21+13*Math.sin(.018*x+2*i)+8*Math.cos(.044*x)+azar()*5);
+      g.lineTo(w+10,orilla);g.fillStyle=i?degradado(158,219,sierra,sierra+'59'):sierra+'74';g.fill();
+    }
+    // Santuario al pie del monte. El sol y la arquitectura flanquean el rostro.
+    g.save();
+    // Dejar libre la curva de los bigotes en la entrada de Hakuryū.
+    const largo = id === 'hakuryu';
+    g.translate(w*(largo ? .88 : .807),orilla);
+    if (largo) g.scale(.67,.65);
+    if (oceano || bosque) {
+      rect(-31,-91,9,93,tinta);rect(22,-91,9,93,tinta);
+      rect(-42,-72,84,6,tinta);rect(-4,-84,8,20,tinta);
+      trazo('M-54 -98 Q0 -86 54 -98L49 -87 Q0 -78 -49 -87Z',tinta);
+      trazo('M-54 -98 Q0 -86 54 -98','#ffdc97',2);
+      for(const x of [-29,23])rect(x,-84,2,82,'#f58853');
+      trazo('M-24 -59 Q0 -48 24 -59','#ffcc73',1.8);
+      for(const x of [-16,-6,6,16])rect(x,-54,2,6,'#fff4b8');
+    } else {
+      const niveles=tipo==='rayo'||tipo==='rombo'?5:3;
+      for(let n=0;n<niveles;n++) {
+        const a=39-n*4;
+        rect(-a*.58,-19,1.16*a,20,tinta);
+        rect(-a*.57,-12,a*1.14,5,'#ffb663');
+        for(let x=-a*.5;x<a*.53;x+=5)rect(x,-12,2,6,tinta);
+        trazo(`M-${a} -21Q-20 -19 0 -34Q20 -19 ${a} -21L${a-6} -15H-${a-6}Z`,tinta);
+        trazo('M-'+a+' -21Q-20 -19 0 -34Q20 -19 '+a+' -21','#ffcb7d',1.5);
+        g.translate(0,-21);
+      }
+      rect(-1.5,-36,3,32,tinta);
+      for(let y=-15;y>=-34;y-=4)elipse(0,y,3,1.2,tinta);
+      elipse(0,-36,2,2,'#fff1a5');
+    }
+    g.restore();
+    // Barrio de faroles y su reflejo. Agua graduada hasta el primer plano.
+    rect(0,orilla,w,360-orilla,degradado(orilla,341,sol,agua,tinta));
+    for(let i=0;i<68;i++) {
+      const x=azar()*w,h=3+azar()*12;
+      rect(x-7,orilla-h,14,h,tinta);
+      g.fillStyle=tinta;g.beginPath();g.moveTo(x-11,orilla-h+1);g.lineTo(x,orilla-h-6);g.lineTo(x+11,orilla-h+1);g.fill();
+      rect(x-4,orilla-h+2,3,3,'#ffc569');rect(x,orilla-h+2,2,3,'#ffe895');
+      rect(x-2,orilla,3,5+azar()*16,'#ffe87d77');
+    }
+    for(let n=0;n<155;n++) {
+      const y=azar()*106,x=azar()*w;
+      rect(x,orilla+y,3+azar()*25,1+azar()*1.3,Math.abs(x-solX)<18+y*.21?'#fff8ccee':'#fff2db42');
+    }
+    for(let n=0;n<23;n++)rect(solX-25+azar()*32,orilla+4*n,7+azar()*24,1.9,'#fff2b2ab');
+    halo(centro,147,148,'#fffad184');
+    // Ramas laterales en el plano más cercano y flores con luz en el borde.
+    capa(1);
+    for(const lado of [1,-1]){
+      g.save();g.translate(lado>0?0:w,0);g.scale(lado,1);
+      const rama=Math.min(205,w*.31);
+      g.save();g.scale(rama/200,1);
+      trazo('M-8 114Q55 31 115 34Q165 36 196 -9L143 -4Q118 21 81 21L-8 63Z',tinta);
+      trazo('M31 74Q104 12 162 64M58 53Q117 24 133 91',tinta,3);
+      trazo('M144 48L155 41M123 62L138 65M126 66L118 74',tinta,1.6);
+      g.restore();
+      const flor = (x,y,r) => {
+        g.save();g.translate(x,y);g.rotate(azar()*Math.PI);
+        for(let k=0;k<5;k++){
+          g.rotate(2*Math.PI/5);
+          elipse(0,-r*.56,r*.34,r*.56,luz);
+          elipse(0,-r*.74,r*.29,r*.31,canto+'c7');
+        }
+        elipse(0,0,r*.28,r*.28,'#ffe49a');g.restore();
+      };
+      for (let i=0;i<54;i++){
+        const x=azar()*rama,y=azar()*52+20-52*x/rama, r=5+azar()*14;
+        elipse(x,y,r*1.4,r,sombra,-.35);
+        elipse(x+3,y+4,r,r*.72,luz+'88',-.26);
+      }
+      for (let i=0;i<42;i++){
+        const x=azar()*rama,y=azar()*56+22-48*x/rama;
+        if (sakura || tipo==='loto') flor(x,y,3+azar()*5);
+        else { elipse(x,y,3,5+azar()*6,luz,azar()*3);elipse(x+2,y+1,2,5,canto+'99',.9); }
+      }
+      for(const [x,y] of [[162,64],[155,41],[133,91],[138,65],[118,74]]) {
+        if(sakura || tipo==='loto') flor(x*rama/200,y,4.8);
+        else elipse(x*rama/200,y,3.7,7.5,luz,-.75);
+      }
+      // Chōchin de papel acanalado, extremos de laca y borla de seda.
+      const linterna=(x,y,tam)=>{
+        g.save();g.translate(x,y);g.scale(tam,tam);
+        rect(-1,-130,2,117,tinta);halo(0,0,59,'#ff9e39cc');
+        rect(-1,21,2,15,'#ffce61');rect(-3,34,6,13,'#ff704a');
+        elipse(0,0,18,24,degradado(-24,24,'#c23042','#ff8d3a','#fff49d','#ff8936','#bb2245'));
+        for(let k=-16;k<=16;k+=5) {
+          const a=Math.sqrt(1-k*k/576)*17;
+          g.beginPath();g.moveTo(-a,k);g.quadraticCurveTo(0,k+3,a,k);g.strokeStyle='#a8313959';g.lineWidth=1.5;g.stroke();
+        }
+        for(const n of [-24,20]) {rect(-10,n,20,5,tinta);rect(-9,n+3,18,1.4,'#ffda82');}
+        g.restore();
+      };
+      linterna(w*.081,lado>0?112:98,.95);
+      linterna(w*.145,lado>0?76:67,.59);
+      for(let n=0;n<58;n++) {
+        const x=azar()*w*.34, y=303+Math.sin(x*.037)*14+azar()*61;
+        elipse(x,y,28,23,tinta);elipse(x-4,y-12,23,13,sombra+'99');
+        if(n%4===0)flor(x,y-22,4+azar()*6);
+      }
+      g.restore();
+    }
+    for(let i=0;i<21;i++){
+      const x=azar()*w, y=60+azar()*244;
+      halo(x,y,10,'#ffcf7b9c');elipse(x,y,1.65,1.65,'#fff9ae');
+    }
+  };
+
+  let previo, anim, aspecto=0, giro=0, ultimo=0;
+  return {
+    tick(id, ratio, orientacion, dt) {
+      if (previo!==id || Math.abs(aspecto-ratio)>.025) {
+        previo=id; aspecto=ratio;
+        pintar(id,ratio);
+        if (!quiet && escena.animate) {
+          anim?.cancel();
+          anim=escena.animate([{opacity:.78},{opacity:1}],{duration:300,easing:'ease-out'});
+        }
+      }
+      if(quiet)return;
+      giro+=(Math.sin(orientacion)-giro)*(1-Math.exp(-dt*6));
+      if(Math.abs(giro-ultimo)<.004)return;
+      ultimo=giro;
+      capas[0].style.transform='translateX('+(-.95*giro)+'%)';
+      capas[1].style.transform='translateX('+(-3.3*giro)+'%)';
+    },
+    dispose() {
+      anim?.cancel();
+      panel.classList.remove('fz-faroles');
+      escena.remove();
+      for(const cv of capas) cv.width=cv.height=1;
+    }
+  };
+};
+
+S.stage = (TH, s, cam, host) => {
   const own = []; const keep = (o) => { own.push(o); return o; };
   const add = (m, p = root) => { p.add(m); return m; };
   const root = new TH.Group(); root.scale.setScalar(.74); s.add(root);
@@ -359,7 +605,7 @@ S.stage = (TH, s, cam) => {
   const band = keep(new TH.MeshStandardMaterial({ color: 0xff4d6d, roughness: .3, metalness: .05, map: bt, emissive: 0xff4d6d, emissiveIntensity: .22 }));
   const geo = (g) => keep(g);
   // piso 1 (abajo): laca oscura ancha
-  const p1 = add(new TH.Mesh(geo(new TH.CylinderGeometry(1.5, 1.62, .26, 72)), [lacq, lacq, lacq])); p1.position.y = -.43;
+  const p1 = add(new TH.Mesh(geo(new TH.CylinderGeometry(1.5, 1.62, .26, 72)), lacq)); p1.position.y = -.43;
   const tr1 = add(new TH.Mesh(geo(new TH.TorusGeometry(1.5, .04, 10, 96)), gold)); tr1.rotation.x = Math.PI / 2; tr1.position.y = -.3;
   // piso 2: banda del color del jugador con rombos
   const p2 = add(new TH.Mesh(geo(new TH.CylinderGeometry(1.3, 1.38, .22, 72, 1, true)), band)); p2.position.y = -.19;
@@ -373,7 +619,13 @@ S.stage = (TH, s, cam) => {
   const tr3 = add(new TH.Mesh(geo(new TH.TorusGeometry(1.17, .03, 10, 96)), gold)); tr3.rotation.x = Math.PI / 2; tr3.position.y = .02;
   // botones de oro alrededor del piso de abajo (como tachuelas de un tambor taiko)
   const studG = geo(new TH.SphereGeometry(.045, 12, 8));
-  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, m = add(new TH.Mesh(studG, gold)); m.position.set(Math.cos(a) * 1.56, -.43, Math.sin(a) * 1.56); }
+  // Las 28 tachuelas comparten geometría, material y llamada de dibujo.
+  const clavos = add(keep(new TH.InstancedMesh(studG, gold, 28)));
+  const matriz = new TH.Matrix4();
+  for (let k = 0; k < 28; k++) {
+    const a = k * Math.PI / 14;
+    clavos.setMatrixAt(k, matriz.makeTranslation(Math.cos(a)*1.56, -.43, Math.sin(a)*1.56));
+  }
   const add2 = (m) => { m.renderOrder = 2; return add(m); };
   // anillo de luz que gira sobre el mármol
   const rt = keep(ringTex()); rt.wrapS = (TH.RepeatWrapping || 1000);
@@ -397,7 +649,14 @@ S.stage = (TH, s, cam) => {
   // Reutilizar la textura al recorrer la lista. Una sola llamada de dibujo.
   const retrato = localStorage.kFzRetrato !== '0';
   const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const crestTex = keep(ctex(512, 512, () => {}));
+  const fondo = retrato && teatro(host,quiet);
+  if (fondo) {
+    // Menos luz frontal sobre el pelo, relleno del cielo y recorte cálido de los faroles.
+    key.intensity = .77;
+    under.intensity = .34;
+    rimL.intensity = 1.9; rimR.intensity = 1.5;
+  }
+  const crestTex = fondo ? null : keep(ctex(512, 512, () => {}));
   const crestMat = keep(new TH.SpriteMaterial({map: crestTex, transparent:true, depthWrite:false, toneMapped:false}));
   const crest = add(new TH.Sprite(crestMat));
   crest.position.set(0,.99,-1.45); crest.renderOrder = -2;
@@ -417,7 +676,10 @@ S.stage = (TH, s, cam) => {
   const flashM = keep(new TH.SpriteMaterial({ map: glowT, color: 0xffffff, transparent: true, opacity: 0, blending: TH.AdditiveBlending, depthWrite: false }));
   const flash = add(new TH.Sprite(flashM)); flash.position.set(0, 1.45, .2); flash.renderOrder = 6; let flashT = 9;
   let col = new TH.Color(0xff4d6d), tPrev = 0;
-  const firma = quiet || localStorage.kFzFirmas === '0' ? null : firmas(TH, s, keep, stT);
+  // Los gestos se colocan en coordenadas del mundo, fuera de la escala del pedestal.
+  const efectos = new TH.Group();
+  s.add(efectos);
+  const firma = quiet || localStorage.kFzFirmas === '0' ? null : firmas(TH, efectos, keep, stT);
   const api = {
     firma,
     color: (c) => { col = new TH.Color(c); [band.color, band.emissive, ringM.color, poolM.color, beamM.color, haloM.color, spM[2].color, rimL.color, rimR.color].forEach(x => x.copy(col)); },
@@ -431,12 +693,23 @@ S.stage = (TH, s, cam) => {
       beamM.opacity = .12 + Math.sin(t * 1.7) * .035; haloM.opacity = .14 + Math.sin(t * 1.1) * .04; poolM.opacity = .28 + Math.sin(t * 2.3) * .07;
       for (const m of sp) { const u = m.userData; u.y += u.v * dt; if (u.y > 3.1) { u.y = 0; u.a = Math.random() * Math.PI * 2; u.r = .25 + Math.random() * .95; } const a = u.a + t * .35; m.position.set(Math.cos(a) * u.r * (1 - u.y * .12), u.y, Math.sin(a) * u.r * (1 - u.y * .12)); const f = Math.min(1, u.y * 3) * Math.min(1, (3.1 - u.y) * 1.5); m.scale.setScalar(u.s * (.6 + .4 * Math.sin(t * 5 + u.w)) * f + .001); }
       const key = cur && cur.userData.pj;
-      crest.visible = !!key && !dieOn;
-      if (crest.visible) {
+      const enPose = !!key && !dieOn;
+      if (fondo) {
+        const pose = cur?.parent;
+        fondo.tick(key || 'azar',cam.aspect,(pose?.rotation.y||0)+(pose?.parent?.rotation.y||0),dt);
+      }
+      crest.visible = enPose && !fondo;
+      if (enPose) {
         if (key !== lastKey) {
           lastKey = key; age = 0;
-          drawCrest(crestTex.image.getContext('2d'), key);
-          crestTex.needsUpdate = true;
+          if (!fondo) {
+            drawCrest(crestTex.image.getContext('2d'), key);
+            crestTex.needsUpdate = true;
+          } else {
+            const tonos = estaciones[insignias[key]?.[0] || 'rombo'];
+            rimL.color.set(tonos[7]); rimR.color.set(tonos[6]);
+            haloM.color.set(tonos[7]);
+          }
         }
         age += dt;
         const enter = quiet ? 1 : eOut(age / .56);
@@ -447,7 +720,7 @@ S.stage = (TH, s, cam) => {
       // La cámara se acerca sin escalar el modelo. Respetar la apertura
       // del selector durante el salto y dejar aire para sombreros y manos.
       let focal = 30;
-      if (crest.visible && retrato) {
+      if (enPose && retrato) {
         const vuelo = key === 'hakuryu';
         const amplio = /^(tanuki|grulla|fenix|raijin|zumian)$/.test(key);
         const factor = vuelo ? clamp((cam.aspect-1.22)*.34,0,.18) : amplio ? .079 : .124;
@@ -475,7 +748,12 @@ S.stage = (TH, s, cam) => {
       if (flashT < 1) { flashT += dt * 2.4; flash.scale.setScalar(.8 + eOut(flashT) * 3.4); flashM.opacity = Math.sin(clamp(flashT, 0, 1) * Math.PI) * .95; } else flashM.opacity = 0;
       for (let k = burst.length - 1; k >= 0; k--) { const m = burst[k], u = m.userData; u.t += dt; u.vy -= dt * 4; m.position.x += Math.cos(u.a) * u.v * dt; m.position.z += Math.sin(u.a) * u.v * dt * .6; m.position.y += u.vy * dt; m.scale.setScalar(u.s * Math.max(0, 1 - u.t / 1.1) + .001); if (u.t > 1.1) { root.remove(m); burst.splice(k, 1); } }
     },
-    dispose: () => { if (roll) { const r0 = roll.res; roll = null; r0(); } own.forEach(o => { try { o.dispose(); } catch (e) {} }); s.remove(root, key, rimL, rimR, under); }
+    dispose: () => {
+      if (fondo) fondo.dispose();
+      if (roll) { const r0 = roll.res; roll = null; r0(); }
+      own.forEach(o => { try { o.dispose(); } catch (e) {} });
+      s.remove(root, efectos, key, rimL, rimR, under);
+    }
   };
   return api;
 };
