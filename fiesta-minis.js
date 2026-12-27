@@ -349,6 +349,10 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#4fb3ff', '#bfe6ff', '#eaffe0'); st.setScene(sc); sc.userData.sun.castShadow = false; const n = S0.pl.length, GAP = 30, H = 1.5, LV = 120, D = 30 /* ritmo: antes 40 */;
     G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [(S0.pl.length - 1) * 15, -10], birds: true, r: 230, land: [{ k: 'pagoda', a: -30, r: 90 }, { k: 'castillo', a: 30, r: 120 }] });
+    // El tronco y la cuerda llegan a .89 del centro. Pasar por delante
+    // al cambiar de lado y al volver al suelo, sin mover las ramas.
+    const lateral = 1.15;
+    const frente = x => .35 + 1.3 * (1 - Math.pow(Math.min(1, Math.abs(x) / lateral), 3));
     const safe = [0]; for (let k = 1; k <= LV; k++) safe.push(ri(2)); // 0 = izquierda, 1 = derecha (igual para todos)
     floor(sc, 0x6cc24a, 200); const P = [], vps = [];
     const leaf = M(0x3fae4a, { flatShading: true }), bark = M(0x7a4a26, { roughness: .9 }), brM = M(0x8a5a2b), prem = localStorage.kFzPrem !== '0' && G.FZ_FX2;
@@ -376,7 +380,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
           g.add(b); row.push(b); } br.push(row); }
       if (prem && G.FZ_DARUMA3D) { const pool = []; for (let j = 0; j < 8; j++) { const d = G.FZ_DARUMA3D({ col: [0xc8161d, 0xc8161d, 0xd8a020, 0xc8161d][j % 4], s: .3, eyes: 2, lite: true }); d.visible = false; g.add(d); pool.push(d); } g.userData.dpool = pool; }
       for (let k = 0; k < 14; k++) { const c = deco3d(k % 3, rnd(1.5, 3)); c.position.set(rnd(-8, 8), rnd(4, LV * H), rnd(-10, -4)); g.add(c); }
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, .7); g.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, frente(0)); g.add(mon);
       const cam = new TH.PerspectiveCamera(50, 1, .1, 300); vps.push(cam);
       P.push({ g, br, mon, cam, lv: 0, side: 0, busy: 0, stun: 0, y: 0, t: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(2.8, 4)), acc: 0, best: 0, bestT: 0 }); }
     const size = new TH.Vector2(); const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2;
@@ -405,7 +409,12 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         p.mon.rotation.y += (giro - p.mon.rotation.y) * (1 - Math.exp(-dt * 14));
         p.mon.rotation.z = .14 * Math.sin(p.stun * 4 * Math.PI) * p.stun;
         if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc + 1e-9 >= 1) { p.acc -= 1; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
-        const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.max(0, Math.min(1, (.13 - p.busy) / .13)) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
+        const ty = p.lv * H + .1, tx = p.lv ? (p.side ? lateral : -lateral) : 0;
+        const avance = Math.min(1, dt * 16);
+        const x = p.mon.position.x + (tx - p.mon.position.x) * avance;
+        p.y += (ty - p.y) * avance;
+        const salto = p.stun <= 0 && p.busy > 0 ? .3 * Math.sin(Math.min(1, p.busy / .13) * Math.PI) : 0;
+        p.mon.position.set(x, p.y + salto, frente(x));
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
         if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; const siguiente = k === p.lv + 1 ? .5 + .5 * Math.sin(t * 6) : 0;
           d.position.set(sd ? 1.5 : -1.5, k * H + .26 + .14 * siguiente, .05); d.rotation.y = sd ? -.35 : .35; }); }

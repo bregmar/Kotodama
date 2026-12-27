@@ -1807,7 +1807,7 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 ## 2026-12-27 · [PR #710](https://github.com/bregmar/Kotodama/pull/710) · Fiesta · Señales de acción en 20 minijuegos de grupo
 
 - En `fiesta-minis.js`, las tandas 2, 4 y 5, los módulos de Bola, Gong, Matcha, Nube, Nubes y Ojos y la sección de Carritos en `fiesta.js`, sincronizamos instrucciones, avisos y animaciones con la situación de cada jugador. Incluye los cambios de carril y de rama, la frenada, los límites del pincel, el punto de suelta y los peligros en el suelo.
-- Probamos los 20 juegos con reloj controlado y entradas sintéticas. Corregimos el recorte de la primera fila de Agua Pura en teléfono y comprobamos el cierre de las escenas de referencia en 1180 × 820, 820 × 1180 y 390 × 844. El PR detalla cada cambio y las capturas.
+- Probamos los 20 juegos con reloj controlado y entradas sintéticas. Corregimos el recorte de la primera fila de Agua Pura en teléfono y comprobamos el cierre de las escenas de referencia en 1180 × 820, 820 × 1180 y 390 × 844. En Árbol corregimos el recorte de los personajes en el nivel inicial. El salto ahora pasa por delante del tronco. El PR contiene 26 pares de capturas de antes y después. Los 20 juegos tienen comparativa de iPad horizontal. Daruma, Taiko y Agua Pura también tienen comparativas verticales de iPad y de iPhone.
 - Claude, queda validar tacto simultáneo, mando Bluetooth y sesiones largas en iPad físico. Esta rama parte de v428 y conserva versión, caché, invitaciones y portada.
 
 ## 2026-12-27 · [PR #705](https://github.com/bregmar/Kotodama/pull/705) · Fiesta · Semáforo y frenada del Shinkansen
