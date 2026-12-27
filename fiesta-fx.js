@@ -222,7 +222,8 @@ FX.vignette = (st, grade) => { const h = st.host; if (!h || h.querySelector('.fz
 const MATS = {};
 // Todas las matas de una zona reciben la ráfaga en el mismo eje del
 // mundo. La orientación aleatoria de las instancias no debe invertirla.
-const brisa = localStorage.kFzAire !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const sinBrisa = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+const brisa = localStorage.kFzAire !== '0' && !sinBrisa;
 // Una única acuarela repetible por tablero. Semilla propia para que la
 // ornamentación no altere las tiradas ni la distribución de la partida.
 let follaje;
@@ -265,6 +266,41 @@ const hojas = () => {
       if (u>=-32 && u<=288 && v>=-32 && v<=288) brote(u,v,a,s);
     }
   }
+  // El canal azul queda reservado a los cerezos. Dibujar una roseta
+  // con cinco pétalos hendidos, garganta y estambres. La suma solo
+  // escribe azul y conserva el relieve de las demás especies en R y G.
+  const sello = document.createElement('canvas');
+  sello.width = sello.height = 32;
+  const f = sello.getContext('2d');
+  if (f) {
+    f.translate(16,16);
+    const rosa = f.createLinearGradient(0,0,0,-14);
+    rosa.addColorStop(0,'#000025'); rosa.addColorStop(.61,'#0000b8'); rosa.addColorStop(1,'#0000ff');
+    for (let j=0; j<5; j++) {
+      f.rotate(Math.PI*.4); f.beginPath(); f.moveTo(0,0);
+      f.bezierCurveTo(-4,-3,-9,-14,-1.6,-14);
+      f.lineTo(0,-12); f.lineTo(1.6,-14);
+      f.bezierCurveTo(9,-14,4,-3,0,0);
+      f.fillStyle = rosa; f.fill();
+    }
+    f.fillStyle = '#000038'; f.beginPath(); f.arc(0,0,3.3,0,7); f.fill();
+    f.fillStyle = '#0000dd';
+    for (let j=0;j<5;j++) { f.rotate(Math.PI*.4); f.fillRect(-.8,2,1.6,1.6); }
+    g.globalCompositeOperation = 'lighter';
+    for (let i=0;i<41;i++) {
+      const cx=256*rnd(), cy=256*rnd(), giro=rnd()*6.28;
+      for (let j=0;j<3;j++) {
+        const r=6+6*rnd(), a=giro+j*2.4, d=j?15+rnd()*4:0;
+        const x=(cx+Math.cos(a)*d+256)%256, y=(cy+Math.sin(a)*d+256)%256;
+        for (const dx of [-256,0,256]) for (const dy of [-256,0,256]) {
+          if (x+dx < -r || x+dx > 256+r || y+dy < -r || y+dy > 256+r) continue;
+          g.save(); g.translate(x+dx,y+dy); g.rotate(a);
+          g.drawImage(sello,-r,-r,2*r,2*r); g.restore();
+        }
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
   follaje = new (T().CanvasTexture)(c);
   follaje.wrapS = follaje.wrapT = 1000;
   return follaje;
@@ -276,30 +312,38 @@ FX.brisaJardin = (p, tiempo, fase) => `vec2(
   sin(${tiempo} * 1.74 + dot(${p}, vec2(.42, .31)) - ${fase}),
   .65 * cos(${tiempo} * 1.31 + dot(${p}, vec2(.27, -.35)) - ${fase})
 ) * (.64 + .36 * sin(${tiempo} * .66 + dot(${p}, vec2(.13, .09))))`;
-const copa = (sh, mapa) => {
+const copa = (sh, mapa, sakura) => {
   sh.uniforms.uHojas = { value: mapa };
   // Tres proyecciones en reposo. Mezclarlas por normal evita estirar
   // las hojitas en los costados y que patinen durante una ráfaga.
-  const vary = 'varying vec4 vCopa; varying vec3 vPeso;\n';
+  const vary = 'varying vec4 vCopa; varying vec3 vPeso; varying float vReves;\n';
   sh.vertexShader = vary + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
     vCopa = vec4(position * .51, smoothstep(.75, 1.4, position.y) *
       (1. - smoothstep(8., 24., distance(wpW.xyz, cameraPosition))));
+    // El envés de las hojas se enfría y el haz se vuelve dorado
+    // al inclinarse la rama. El muestreo sigue anclado a la corteza.
+    vReves = clamp(.52 + normal.y*.48 + viento.x*1.5, 0., 1.);
     vec3 pesos = normal * normal;
     // Predomina el lado más de frente sin marcar costuras en las esquinas.
     pesos *= pesos;
     vPeso = pesos / max(dot(pesos, vec3(1.)), .001);`);
   sh.fragmentShader = 'uniform sampler2D uHojas;\n' + vary + sh.fragmentShader
     .replace('#include <color_fragment>', `#include <color_fragment>
-      vec2 papel = texture2D(uHojas, vCopa.yz).rg * vPeso.x
-                 + texture2D(uHojas, vCopa.xz).rg * vPeso.y
-                 + texture2D(uHojas, vCopa.xy).rg * vPeso.z;
+      vec3 papel = texture2D(uHojas, vCopa.yz).rgb * vPeso.x
+                 + texture2D(uHojas, vCopa.xz).rgb * vPeso.y
+                 + texture2D(uHojas, vCopa.xy).rgb * vPeso.z;
       float hoja = (papel.r - .54) * vCopa.w;
       float luzHoja = max(0., papel.g - .15) * vCopa.w;
-      diffuseColor.rgb *= 1. + hoja * vec3(.87,.83,.68);
-      diffuseColor.rgb += luzHoja * vec3(.26,.19,.052);`);
+      vec3 tono = mix(vec3(.52,.68,.94),vec3(1.2,1.14,.98),vReves);
+      diffuseColor.rgb *= mix(vec3(1.),tono,vCopa.w) + hoja * vec3(.87,.83,.68);
+      diffuseColor.rgb += luzHoja * vec3(.4,.32,.076) * (.36+vReves);
+      ${sakura ? `float brote = smoothstep(.065,.29,papel.b) * vCopa.w;
+      vec3 rosa = mix(vec3(.67,.046,.16),vec3(1.36,.92,.97),papel.b);
+      diffuseColor.rgb = mix(diffuseColor.rgb, rosa, brote);` : ''}`);
 };
 FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); const PL = FX.PL = FX.PL || { value: new Float32Array([0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0]) };
   const arbol = /^(sakura|tree)/.test(key), jardinActivo = jardin && brisa;
+  const flor = jardinActivo && /^(florBorde|florc|csp-flor)$/.test(key);
   // Propiedad directa para que texOf la libere junto a los demás mapas.
   if (arbol && jardin) mat.kHojas = hojas();
   mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.uniforms.uPl = PL; sh.vertexShader = 'uniform float uT;\nuniform vec4 uPl[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -308,9 +352,19 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
       wpW = modelMatrix * instanceMatrix * vec4(position, 1.0);
     #endif
     float hW = max(0.0, position.y) * ${k.toFixed(3)};
-    ${jardinActivo ? `float desfase = ${arbol ? 'hW * 3.2' : '0.'};
+    ${sinBrisa ? 'vec2 viento = vec2(0.);' : flor ? `// Una orientación por flor, compartida por el centro y los pétalos.
+    #ifdef USE_INSTANCING
+      vec3 raizFlor = (modelMatrix * instanceMatrix)[3].xyz;
+    #else
+      vec3 raizFlor = modelMatrix[3].xyz;
+    #endif
+    float retardo = .24 + .18 * sin(dot(raizFlor.xz, vec2(4.1,2.7)));
+    vec2 viento = ${FX.brisaJardin('raizFlor.xz','uT','retardo')} * ${k.toFixed(3)};
+    ` : jardinActivo ? `float desfase = ${arbol ? 'hW * 3.2' : '0.'};
     vec2 viento = ${FX.brisaJardin('wpW.xz', 'uT', 'desfase')} * hW;
-    ${arbol ? 'viento *= smoothstep(.08, 1.5, position.y);' : ''}` :
+    ${arbol ? `// La copa gira ligeramente tras la ráfaga, el tronco permanece fijo.
+    viento += vec2(-viento.y,viento.x) * (.43 * sin(uT*2.33 + wpW.y*1.23 + wpW.x*.45));
+    viento *= smoothstep(.08, 1.5, position.y);` : ''}` :
     `float gust = .6 + .4 * sin(uT * .7 + wpW.x * .05);
     vec2 viento = vec2(sin(uT * 1.9 + wpW.x * .35 + wpW.z * .25), .7 * cos(uT * 1.5 + wpW.x * .22 - wpW.z * .31)) * hW * gust;`}
     // los personajes que pasan doblan el pasto y los arbustos (solo la parte baja, cerca del suelo del personaje)
@@ -320,7 +374,17 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
       mat3 mP = mat3(modelMatrix);
     #endif
     vec3 pW = vec3(0.0);
-    ${brisa ? `#ifdef USE_INSTANCING
+    ${flor ? `// Rotación que lleva la vertical hasta el viento. Al mover todos
+    // los puntos alrededor de la raíz, cada pétalo conserva su longitud.
+    vec3 dir = normalize(vec3(viento.x,1.,viento.y));
+    vec3 eje = vec3(dir.z,0.,-dir.x);
+    vec3 giro = cross(eje,wpW.xyz - raizFlor);
+    pW = giro + cross(eje,giro) / (1.+dir.y);
+    #ifndef FLAT_SHADED
+      vec3 ejeCam = mat3(viewMatrix) * eje;
+      vec3 giroNormal = cross(ejeCam,vNormal);
+      vNormal += giroNormal + cross(ejeCam,giroNormal) / (1.+dir.y);
+    #endif` : brisa ? `#ifdef USE_INSTANCING
       pW.xz = viento * length(mP[1]);
     #else
       transformed.xz += viento;
@@ -328,7 +392,7 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
     for (int i = 0; i < 4; i++) { vec4 P = uPl[i]; vec2 dv = wpW.xz - P.xz; float d = length(dv); float f = (1.0 - smoothstep(.2, 1.35, d)) * P.w * (1.0 - smoothstep(.5, 1.5, wpW.y - P.y)) * step(-0.5, wpW.y - P.y);
       float hh = clamp((mP * vec3(0.0, max(0.0, position.y), 0.0)).y, 0.0, .9); pW.xz += dv / max(d, .05) * f * hh * .55; pW.y -= f * hh * .45; }
     transformed += inverse(mP) * pW;`);
-    if (mat.kHojas) copa(sh, mat.kHojas);
+    if (mat.kHojas) copa(sh, mat.kHojas, key.startsWith('sakura'));
   }; mat.customProgramCacheKey = () => 'wind' + key + k + (mat.kHojas ? 'hojas' : ''); return mat; };
 // material compartido con colores por vértice (para árboles y piezas juntadas), opcionalmente con viento
 FX.vmat = (key, opt = {}, wind) => { const id = key + (wind || 0); if (MATS[id]) return MATS[id]; const m = new (T().MeshStandardMaterial)(Object.assign({ color: 0xffffff, vertexColors: true, roughness: .8 }, opt)); if (wind) FX.wind(m, wind, id); return MATS[id] = m; };

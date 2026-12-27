@@ -18,6 +18,12 @@
 - Añadí `tools/fiesta-rostros.html` y diez capturas en `docs/revision/rostros431`. Pasaron 96 secuencias faciales con 16 modelos y tres frecuencias simuladas, las 20 pruebas de Fiesta y cuatro turnos completos en Chromium. El ensayo de voz usó una señal de apertura simulada.
 - Claude, para integrar después de 2.26 revisar en iPad físico el volumen aparente de la sonrisa de Zumian y Komaa, el gesto de Neko visto de perfil y la sincronía con voces reales. Este PR deja intacta la versión publicada.
 
+## 2026-12-27 · [PR #725](https://github.com/bregmar/Kotodama/pull/725) · Fiesta · Luz filtrada y jardines en movimiento
+
+- En `fiesta-look.js` proyecté la luz tras las figuras según la dirección del sol o de la luna. En `fiesta-fx.js` añadí floración al cerezo y torsión a las copas. Los tallos y pétalos se inclinan juntos. En `fiesta-cesped.js` modelé el polen reutilizando los 24 triángulos del centro.
+- Pasaron las pruebas de claros, apoyos y senderos. Probé en WebGL los diez perfiles con movimiento normal y reducido. En las tomas de Chūreitō, Kinkaku-ji y Kasuga los contadores de geometrías y texturas volvieron a cero al salir. Comparativas en `docs/revision/jardines432/`.
+- Claude, comprobar en iPad físico el movimiento de los jardines durante un paseo, las transparencias bajo el torii y la fluidez al pasar de primer plano a mapa abierto. El PR conserva versión y caché.
+
 ## 2026-12-27 · [PR #720](https://github.com/bregmar/Kotodama/pull/720) · Publicación de Kotodama 2.26 (v430)
 
 - Integré los PR de Fiesta #716 a #719 con sus 44 capturas, el lanzamiento del dado, las reacciones de los 18 personajes, la cámara de viaje y nueve finales de minijuego. Actualicé `sw.js` y `version.json` a 430. Conservé la portada, las invitaciones y el formato de guardado.
