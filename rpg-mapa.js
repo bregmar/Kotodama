@@ -1008,6 +1008,7 @@
     talk: () => tone(rnd(520, 640), .03, 'square', .02) };
 
   // ------------------------------------------------------------------ motor común (mundo y ciudades)
+  const mapaCerrado = () => {};
   const open = (opts = {}) => new Promise((resolveOpen) => {
     const root = document.createElement('div'); root.className = 'pm-root'; document.body.appendChild(root);
     const cv = document.createElement('canvas'); cv.className = 'pm-cv'; root.appendChild(cv); const g = cv.getContext('2d', { alpha: false });
@@ -2394,13 +2395,35 @@
     medida?.observe(root);
     addEventListener('resize',reencuadrar);
     // ---- cerrar
-    const close = () => { if (closed) return; closed = true; dejarPausa?.(); cancelAnimationFrame(raf); clearTimeout(secT); windStop(); medida?.disconnect(); removeEventListener('resize',reencuadrar); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode, posicion: posicion() }); };
+    const close = () => {
+      if (closed) return;
+      const salida = { x: hero.x, y: hero.y, mode, posicion: posicion() };
+      closed = true;
+      dejarPausa?.();
+      cancelAnimationFrame(raf);
+      clearTimeout(secT);
+      clearTimeout(carga);
+      windStop();
+      medida?.disconnect();
+      removeEventListener('resize',reencuadrar);
+      removeEventListener('keydown',kd);
+      removeEventListener('keyup',ku);
+      root.remove();
+      // Las referencias de control capturan el mundo, sus cubetas y los
+      // lienzos de las ciudades. No retenerlos desde el menú principal.
+      if (K.rpgMapa._close === close) {
+        K.rpgMapa.caras?.cancelarPreparacion?.();
+        K.rpgMapa._dbg = null;
+        K.rpgMapa._close = mapaCerrado;
+      }
+      resolveOpen(salida);
+    };
     K.rpgMapa._close = close;
     // ---- arranque (pintar el mundo lleva un momento)
     K.rpgMapa._dbg = { view, turn, ST, can, gateAct, flyTo, hero, cam, ENS, get scene() { return scene; }, enterTown, exitTown, fight, transBattle, iris, shoji, say, posicion, reanudarEncuentro,
       get busy() { return busy; }, get sayOpen() { return sayOpen; },
       set busy(v) { busy = v; soltarEntrada(); }, keys, get T() { return T; } };
-    setTimeout(() => { if (closed) return; const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
+    const carga = setTimeout(() => { if (closed) return; const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
       worldScene.G.forEach(q => { if (ST.rotas[q.id]) q.done = 1; });
       const cofresT = () => worldScene.O.filter(o => o.cofre && !ST.cofres[o.cofre]).map(o => ({ x: o.x, y: o.y + 4, r: 14, label: 'Abrir', talk: (sayF) => { ST.cofres[o.cofre] = 1; save(); SX.sel && SX.sel(); const pr = K.rpgM && K.rpgM.cofre ? K.rpgM.cofre(o.cofre) : null; return pr ? Promise.resolve(pr).catch(() => { }) : sayF('Cofre', 'Dentro había 200 ryō.'); } }));
       const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `${d.done ? 'Revancha' : 'Entrar'} · Nv. ${d.recommended}` : d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `Santuario · Nv. ${d.recommended}` : d.name || 'Santuario' })); } catch (e) { } return out; };

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotodama · Prueba de giros del RPG</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101126;color:#fff5db;font:17px/1.5 system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:max(30px,env(safe-area-inset-top)) 22px 60px}
+h1{line-height:1.1;font-size:clamp(2rem,6vw,3.2rem);margin:8px 0 22px}
+small{font-weight:800;color:#ffda81;letter-spacing:.08em}
+p{color:#cfcee3}
+button{font:inherit;font-weight:800;color:#16142b;background:#ffda81;border:none;border-radius:15px;padding:13px 20px;min-height:48px;margin:4px;cursor:pointer}
+button:focus-visible{outline:3px solid white}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:none;pointer-events:none}
+#control{position:fixed;z-index:1;inset:auto 0 env(safe-area-inset-bottom);margin:auto;padding:5px 16px;background:#0c102bea;max-width:620px;border-radius:18px}
+#control:not([hidden]){display:flex;align-items:center;justify-content:space-between}
+#estado{font-weight:700}
+textarea{font:14px/1.55 ui-monospace,monospace;width:100%;height:clamp(220px,45vh,440px);background:#1c2140;color:inherit;border:1px solid #596696;padding:14px;border-radius:12px}
+</style>
+</head>
+<body>
+<main>
+<small>KOTODAMA · PRUEBA LOCAL</small>
+<h1>24 giros del RPG</h1>
+<p>Abre esta página en Safari. Mantén el iPad en la misma orientación y espera a que terminen los tres mapas. La prueba gira la cámara automáticamente cuatro veces con R1 y cuatro con L1 en cada lugar. Deja el mando en reposo.</p>
+<p>Usa una partida temporal sin sonido. Si cambias de pestaña, se repite el mapa interrumpido. Los resultados quedan aquí hasta que decidas compartirlos.</p>
+<button id="inicio">Iniciar prueba</button>
+<section id="resultado" hidden>
+<h2 id="titulo"></h2>
+<p>Los FPS son la frecuencia media de cuadros del navegador. El p95 es el tiempo máximo que tardó el 95 % de los cuadros. Cada salto es una espera de más de 33,3 ms entre cuadros. No se mide la carga del mapa.</p>
+<textarea aria-label="Resultados de los giros" id="texto" readonly></textarea>
+<button id="copiar">Copiar informe</button>
+<button id="compartir">Compartir</button>
+<p id="aviso" role="status"></p>
+</section>
+</main>
+<div id="control" hidden><span id="estado" role="status"></span><button id="salir">Detener</button></div>
+<script>
+'use strict';
+const zonas = [
+  { id:'mundo', nombre:'Biwa', x:815, y:529 },
+  { id:'gion', nombre:'Gion', x:946, y:343 },
+  { id:'asakusa', nombre:'Asakusa', x:600, y:1120 }
+];
+
+function medir(intervalos) {
+  if (!intervalos.length || intervalos.some(n => !Number.isFinite(n) || n <= 0)) throw Error('Sin muestra válida');
+  const orden = intervalos.slice().sort((a,b) => a-b);
+  const n = orden.length, ms = orden.reduce((s,t) => s+t,0);
+  return {
+    cuadros:n, ms:Math.round(ms), fps:+(1000*n/ms).toFixed(1),
+    p95:+orden[Math.ceil(n*.95)-1].toFixed(1), saltos:orden.filter(dt => dt > 1000/30+.05).length,
+    max:+orden[n-1].toFixed(1)
+  };
+}
+
+function completado(v,destino) {
+  return v.t===1 && !v.q && v.k===destino && Math.abs(v.a-destino*Math.PI/2)<1e-5;
+}
+function detalle(m) {
+  return m.fps+' FPS · p95 '+m.p95+' ms · '+m.saltos+' saltos · máximo '+m.max+' ms';
+}
+const $ = id => document.getElementById(id);
+const modulos = [
+  'historia','clases','balance','pixel','heroes-px','malos','jefes','fondos','pixel-pelea','misiones-datos','misiones',
+  'mapa','mapa-ciudad','mapa-pueblos','mapa-templos','mapa-caras','secretos','capitulos','escenas','musica'
+];
+const pagina = '<!doctype html><html lang="es"><meta charset="utf-8">'+
+  '<link rel="stylesheet" href="../rpg-pixel.css"><link rel="stylesheet" href="../rpg-mapa.css">'+
+  '<body style="margin:0;background:#101126"><script>'+
+  'const perfil={rpg:{ch:4}};window.K={cur:()=>perfil,sfx:{on:false}};'+
+  'const informar=console.error.bind(console);console.error=(...a)=>{informar(...a);parent.errorMapa(window,a.map(String).join(" ").slice(0,160))};'+
+  'addEventListener("error",e=>parent.errorMapa(window,e.message||"Recurso inaccesible"),true);'+
+  'addEventListener("unhandledrejection",e=>parent.errorMapa(window,String(e.reason)));<\/script>'+
+  modulos.map(m=>'<script src="../rpg-'+m+'.js"><\/script>').join('')+'</body></html>';
+
+let sesion = null, marco = null, raf = 0, alarma = 0;
+function cerrarMapa() {
+  clearTimeout(alarma);
+  if (!marco) return;
+  const anterior = marco, w = anterior.contentWindow;
+  marco = null;
+  w.cancelAnimationFrame(raf);
+  try { w.K?.rpgMapa?._close?.(); }
+  catch (e) { console.error('Cierre del mapa',e); }
+  finally { anterior.remove(); } // Incluye los temporizadores de secretos y música.
+}
+function finalizar(motivo) {
+  if (!sesion) return;
+  const s = sesion;
+  sesion = null;
+  cerrarMapa();
+  $('control').hidden = true;
+  $('inicio').disabled = false;
+  $('inicio').textContent = 'Repetir prueba';
+  $('resultado').hidden = false;
+  $('titulo').textContent = motivo;
+  $('titulo').scrollIntoView({block:'nearest'});
+  const filas = ['Kotodama · Giros del RPG',motivo,s.pantalla,
+    s.giros.length+' de 24 giros · '+s.descartes+' mapas repetidos por interrupción'];
+  for (const zona of zonas) {
+    const cuadros = s.giros.filter(g=>g.zona===zona.nombre).flatMap(g=>g.intervalos);
+    if (cuadros.length) filas.push(zona.nombre+' · '+detalle(medir(cuadros)));
+  }
+  filas.push(...s.errores.map(e=>'Error · '+e),'','Por giro');
+  for (const g of s.giros) filas.push(g.zona+' '+g.giro+' '+g.tecla+' · '+detalle(g)+' · '+g.ms+' ms');
+  $('texto').value = filas.join('\n');
+  window.resultadosGiro = s;
+  console.table(s.giros.map(({intervalos,...datos})=>datos));
+}
+function fallo(mensaje) {
+  if (!sesion) return;
+  const fallo = $('estado').textContent+' · '+mensaje;
+  sesion.errores.push(fallo);
+  console.error(fallo);
+  finalizar('Prueba interrumpida');
+}
+window.errorMapa = (origen,mensaje) => {
+  if (marco?.contentWindow===origen) fallo(mensaje);
+};
+function limite(ms,mensaje) {
+  clearTimeout(alarma);
+  alarma = setTimeout(()=>fallo(mensaje),ms);
+}
+function abrir() {
+  const s = sesion, z = zonas[s.indice];
+  if (document.hidden || marco) return;
+  $('estado').textContent = z.nombre+' · Preparando';
+  limite(40000,'El mapa no llegó a abrirse');
+  const f = document.createElement('iframe');
+  marco = f;
+  f.title = 'Mapa de '+z.nombre;
+  f.tabIndex = -1;
+  f.srcdoc = pagina;
+  f.onload = () => {
+    if (marco!==f) return;
+    const w = f.contentWindow, mapa = w.K?.rpgMapa;
+    if (!mapa?.open) return fallo('Falta el motor del mapa');
+    const posicion = {x:815,y:529,giro:3};
+    if (z.id!=='mundo') posicion.ruta = [{id:z.id,x:z.x,y:z.y}];
+    mapa.open({posicion,state:{}}).then(()=>{
+      if (marco===f) fallo('Se cerró el mapa durante la medición');
+    }, e=>{if (marco===f) fallo(e.message);});
+    let listo = 0, inicio = 0, ultimo = 0, objetivo = null, tramo = [], giro = 0;
+    const cuadro = ahora => {
+      if (marco!==f || document.hidden) return;
+      const d = mapa._dbg;
+      if (d?.scene && !d.busy) {
+        if (d.scene.id!==z.id) return fallo('Escena inesperada');
+        if (!listo) {
+          d.ENS.forEach(e=>e.alive=false);
+          listo = ahora+450;
+        }
+        if (objetivo===null && ahora>=listo) {
+          const sentido = giro<4 ? 1 : -1;
+          $('estado').textContent = z.nombre+' · '+(sentido>0?'R1':'L1')+' · '+(s.giros.length+1)+'/24';
+          objetivo = (d.view.k+sentido+4)%4;
+          inicio = ultimo = ahora;
+          tramo = [];
+          limite(6500,'El giro no terminó');
+          d.turn(sentido);
+          if (d.view.t!==0 || d.view.k!==objetivo) return fallo('El giro no comenzó');
+        } else if (objetivo!==null && ahora>ultimo) {
+          tramo.push(ahora-ultimo);
+          ultimo = ahora;
+          if (ahora-inicio>6000) return fallo('Giro superior a 6 s');
+          if (d.view.t===1) {
+            if (!completado(d.view,objetivo)) return fallo('Orientación final incorrecta');
+            s.giros.push({zona:z.nombre, giro:giro+1, tecla:giro<4?'R1':'L1', ...medir(tramo),intervalos:tramo});
+            if (++giro===8) {
+              cerrarMapa();
+              if (++s.indice===zonas.length) finalizar('Prueba completa');
+              else abrir();
+              return;
+            }
+            objetivo = null;
+            listo = ahora+180;
+          }
+        }
+      }
+      raf = w.requestAnimationFrame(cuadro);
+    };
+    raf = w.requestAnimationFrame(cuadro);
+  };
+  document.body.append(f);
+}
+
+$('inicio').onclick = () => {
+  if (sesion) return;
+  $('inicio').disabled = true;
+  $('resultado').hidden = true;
+  $('control').hidden = false;
+  $('aviso').textContent = '';
+  sesion = {ancho:innerWidth,indice:0,giros:[],errores:[],descartes:0,pantalla:innerWidth+' × '+innerHeight+' · DPR '+devicePixelRatio};
+  abrir();
+};
+$('salir').onclick = () => finalizar('Prueba detenida');
+addEventListener('pagehide',()=>finalizar('Prueba detenida'));
+addEventListener('resize',()=>{
+  if (sesion && !document.hidden && innerWidth!==sesion.ancho) finalizar('Cambió el ancho. Repite con el iPad en la misma posición.');
+});
+document.addEventListener('visibilitychange',()=>{
+  if (!sesion) return;
+  if (document.hidden) {
+    sesion.giros.length = sesion.indice*8;
+    sesion.descartes++;
+    cerrarMapa();
+  } else abrir();
+});
+$('copiar').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('texto').value);
+    $('aviso').textContent = 'Informe copiado';
+  } catch {
+    $('texto').focus(); $('texto').select();
+    $('aviso').textContent = 'Selecciona Copiar en el menú del iPad.';
+  }
+};
+$('compartir').hidden = !navigator.share;
+$('compartir').onclick = async () => {
+  try { await navigator.share({text:$('texto').value}); }
+  catch (e) { if (e.name!=='AbortError') $('aviso').textContent='Usa Copiar informe.'; }
+};
+</script>
+</body>
+</html>

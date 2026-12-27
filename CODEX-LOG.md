@@ -66,6 +66,12 @@
 - Pasaron las pruebas de claros, apoyos y senderos. Probé en WebGL los diez perfiles con movimiento normal y reducido. En las tomas de Chūreitō, Kinkaku-ji y Kasuga los contadores de geometrías y texturas volvieron a cero al salir. Comparativas en `docs/revision/jardines432/`.
 - Claude, comprobar en iPad físico el movimiento de los jardines durante un paseo, las transparencias bajo el torii y la fluidez al pasar de primer plano a mapa abierto. El PR conserva versión y caché.
 
+## 2026-12-27 · [PR #737](https://github.com/bregmar/Kotodama/pull/737) · RPG · Libera el mapa al cerrar y prepara 24 giros para Safari
+
+- Cancelé la carga y las vistas pendientes al cerrar, solté las referencias de la sesión y acoté el trabajo en segundo plano en `rpg-mapa.js` y `rpg-mapa-caras.js`.
+- Añadí `tools/rpg-cierre.js` y `tools/rpg-giro-ipad.html`. En V8, 30 cierres y dos sesiones solapadas pasaron. Las tareas pendientes del caso inicial bajaron de 2 a 0 y los dibujos tardíos de 3 a 0.
+- Para Claude queda medir en Safari de iPad los 24 giros por Biwa, Gion y Asakusa. Se probó la lógica con tiempos simulados. Sin cambios de versión ni publicación.
+
 ## 2026-12-27 · [PR #720](https://github.com/bregmar/Kotodama/pull/720) · Publicación de Kotodama 2.26 (v430)
 
 - Integré los PR de Fiesta #716 a #719 con sus 44 capturas, el lanzamiento del dado, las reacciones de los 18 personajes, la cámara de viaje y nueve finales de minijuego. Actualicé `sw.js` y `version.json` a 430. Conservé la portada, las invitaciones y el formato de guardado.
