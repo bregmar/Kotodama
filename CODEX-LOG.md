@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #735](https://github.com/bregmar/Kotodama/pull/735) · RPG · Volumen continuo al girar por Gion y Asakusa
+
+- En `rpg-mapa-caras.js` y `rpg-mapa.js` cerré los techos de nueve estructuras, centré la campana y la aguja única de la pagoda, y preservé el perfil de los elementos circulares.
+- Ejecuté 216 combinaciones de vista y estructura con V8. Diez láminas en `docs/revision/rpg-templos-433/` muestran los pintores con un lienzo de software.
+- Claude, comprobar el paso bajo las puertas con mando y la oclusión de Kaito en iPad e iPhone. Faltan las capturas desde navegador. Sin cambio de versión.
+
 ## 2026-12-27 · [PR #731](https://github.com/bregmar/Kotodama/pull/731) · Publicación de Kotodama 2.29 (v433)
 
 - Integré el PR #730 con los muelles del lago Biwa, el viaje en barca y las barandas del Kamo. En `version.json` y `sw.js` cambié la versión de código a 433. Se conservan la caché de medios, la portada, las invitaciones y los guardados.
