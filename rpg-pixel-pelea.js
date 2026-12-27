@@ -1493,13 +1493,28 @@
         if (an === 'idle' && u.spr.blink && u.hp > 0) { u.bk = (u.bk == null ? rnd(.4, 3) : u.bk) - dt; if (u.bk < 0) { an = 'blink'; if (u.bk < -.13) u.bk = Math.random() < .25 ? .16 : rnd(2.2, 4.8); } }
         // de vez en cuando un gesto de vida (sube la mano o el arma, se inclina, sonríe), cada uno a su ritmo
         if (u.anim === 'idle' && u.spr.fidget && u.hp > 0 && !u.busy) { if (u.fgT != null) { u.fgT += dt; if (u.fgT * 8 >= 8) u.fgT = null; else an = 'fidget'; } else { u.fg = (u.fg == null ? rnd(2, 7) : u.fg) - dt; if (u.fg < 0) { u.fg = rnd(5, 10); u.fgT = 0; an = 'fidget'; } } } else u.fgT = null;
-        const fr = u.spr[an] || u.spr.idle; const n = fr.length; const sp = FPS[an] || 4; const fi = an === 'run' && u.paso != null ? Math.floor(u.paso * n) % n : an === 'fidget' ? Math.min(n - 1, Math.floor((u.fgT || 0) * 8)) : ((Math.floor(u.t * sp) % n) + n) % n; const f = fr[fi] || u.spr.idle[0];
-        // cuerpo de gelatina: un resorte aplasta al tomar impulso, estira al golpear y rebota al recibir
-        const tq = SQZ[u.anim] || 0; if (u.sqA !== u.anim) { u.sqA = u.anim; u.sv = (u.sv || 0) + (tq - (u.sq || 0)) * 7; } for (let k = 0; k < 2; k++) { const h2 = dt / 2; u.sv = (u.sv || 0) + ((tq - (u.sq || 0)) * 320 - (u.sv || 0) * 16) * h2; u.sq = (u.sq || 0) + u.sv * h2; }
+        const fr = u.spr[an] || u.spr.idle; const n = fr.length; const sp = FPS[an] || 4; const fi = an === 'run' && u.paso != null ? Math.floor(u.paso * n) % n : an === 'fidget' ? Math.min(n - 1, Math.floor((u.fgT || 0) * 8)) : ((Math.floor(u.t * sp) % n) + n) % n;
+        // El primer cuadro visible arranca la acción. Se usa el mismo tiempo
+        // que el golpe para no perder el gesto durante la pausa de impacto.
+        const marcial = !u.side && (u.id === 'kaito' || u.id === 'zumian' || u.id === 'ino');
+        if (marcial && u.poseAnterior !== an) { u.poseAnterior = an; u.inicioPose = T; }
+        const gesto = marcial && movimiento && E.cuadroMarcial?.(u.id, an, (T - u.inicioPose) * 1000);
+        const f = gesto || fr[fi] || u.spr.idle[0];
+        // En el trío el impulso se dibuja en pies y articulaciones, sin
+        // comprimir armadura, lanza o cara. El resto conserva su resorte.
+        if (movimiento && !marcial) {
+          const tq = SQZ[u.anim] || 0;
+          if (u.sqA !== u.anim) { u.sqA = u.anim; u.sv = (u.sv || 0) + (tq - (u.sq || 0)) * 7; }
+          for (let k = 0; k < 2; k++) {
+            const h2 = dt / 2;
+            u.sv = (u.sv || 0) + ((tq - (u.sq || 0)) * 320 - (u.sv || 0) * 16) * h2;
+            u.sq = (u.sq || 0) + u.sv * h2;
+          }
+        }
         const hop = u.anim === 'win' && u.hp > 0 ? -Math.round(Math.abs(Math.sin(u.t * 5.5)) * 5) : 0;
         const x = Math.round(u.x + u.dx), y = Math.round(u.y + u.dy) + hop;
         g.save(); const mirror = u.side ? !u.flip : !!u.flip; if (mirror) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); }
-        const sq = movimiento ? clamp((u.sq || 0) * .25, -.035, .035) : 0; if (Math.abs(sq) > .015) { g.translate(x, y); g.scale(1 + sq * .55, 1 - sq); g.translate(-x, -y); }
+        const sq = movimiento && !marcial ? clamp((u.sq || 0) * .25, -.035, .035) : 0; if (Math.abs(sq) > .015) { g.translate(x, y); g.scale(1 + sq * .55, 1 - sq); g.translate(-x, -y); }
         if (FX.length) recordarPose(u, f, x, y, mirror, Math.abs(sq) > .015 ? sq : 0);
         if (u.trail) u.trail.forEach((tp, i) => { g.globalAlpha = .2 * (i + 1) / u.trail.length; g.drawImage(f.cv, Math.round(tp - META(u).gx), y - META(u).gy); });
         const opacidad = u.hp <= 0 ? clamp(1.2 - (u.koT || 0), 0, 1) : 1;
@@ -2023,8 +2038,7 @@
         : pw.fx === 'cross' ? ['wind', 'guardiaBaja', 'revés']
         : pw.k === 'm' ? ['idle', 'wind', 'strike'] : ['idle', 'wind', 'cast'];
       const lienzo = document.createElement('canvas');
-      // Tres cuadros con el mismo pivote. El sol, las nubes y el arco se
-      // pintan sólo con cada cambio de pose, sin otro bucle de animación.
+      // Mismo pivote que en la pelea. Se redibuja solo al cambiar el gesto.
       lienzo.width = 128; lienzo.height = 80;
       const z = lienzo.getContext('2d'), tinta = KIC(a);
       const cielo = pw.k === 'heal' ? ['#ffffdc', '#dcff99', '#63e2ac', '#248f86']
@@ -2032,8 +2046,9 @@
         : pw.k === 'r' ? ['#fff3ea', '#fdc8ef', '#c892ff', '#6844a8']
         : ['#fffad1', '#ffde85', '#ffa357', '#e76352'];
       z.imageSmoothingEnabled = false;
-      const pintar = i => {
-        const foto = (a.spr[pasos[i]] || a.spr.idle)[0].cv;
+      const pintar = (i, ms) => {
+        const paso = ms != null && E.cuadroMarcial?.(a.id, pasos[i], ms);
+        const foto = (paso || (a.spr[pasos[i]] || a.spr.idle)[0]).cv;
         z.clearRect(0, 0, 128, 80);
         for (let y = -35; y <= 35; y++) {
           const w = Math.round(Math.sqrt(1225 - y * y));
@@ -2081,7 +2096,11 @@
       hud.classList.add('px-tecnica');
       hud.appendChild(tira);
       // Los cambios de pose no acumulan esperas ni desplazan el aro.
-      const poses = movimiento ? [setTimeout(() => pintar(1), 144), setTimeout(() => pintar(2), 392)] : [];
+      const poses = [];
+      if (movimiento) for (const [i, inicio] of [[1,144], [2,392]]) {
+        const hitos = E.hitosMarciales?.(a.id, pasos[i]) || [];
+        for (const t of [0, ...hitos]) poses.push(setTimeout(() => pintar(i, t), inicio + t));
+      }
       try { await sleep(850); }
       finally { poses.forEach(clearTimeout); tira.remove(); hud.classList.remove('px-tecnica'); }
     };
