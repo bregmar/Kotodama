@@ -150,3 +150,183 @@ setInterval(() => { if (!tq) tq = requestAnimationFrame(tick); }, 250);
 
 G.KTUTO = { ctrls, gest, RULES, ruleTarget, reset: (pid) => { const d = db(); if (pid) delete d[pid]; else Object.keys(d).forEach(k => delete d[k]); localStorage[LS] = JSON.stringify(d); }, seen, mark, Hand, tanuki, mock, db };
 })();
+
+// Una ronda de práctica en el Fuji. Es una maqueta independiente de la mesa:
+// ni se inicia una partida ni se escriben fichas, perfiles o premios.
+(() => {
+  const G = K.games;
+  const ficha = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="21" r="17" fill="#bd6319" stroke="#763a18" stroke-width="2"/><circle cx="20" cy="18" r="16" fill="#ffdc4c" stroke="#fff19a" stroke-width="3"/><circle cx="20" cy="18" r="11" fill="#ffb829" stroke="#ce751d" stroke-width="2"/><rect x="15" y="13" width="10" height="10" rx="2" fill="#a24c15" stroke="#ffea88" stroke-width="2"/></svg>';
+  const sello = '<svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(-9 20 20)" fill="none" stroke-linejoin="round"><rect x="3" y="3" width="34" height="34" rx="7" fill="#e13e43" stroke="#fff2d9" stroke-width="3"/><path d="M17 10l-7 3v13l7-2m-7-6h7m5 11V11h7v13h-3" stroke="#fffbec" stroke-linecap="round" stroke-width="3"/></g></svg>';
+  const ruta = [[115,175],[158,231],[220,265],[293,265],[366,265],[439,265],[512,262],[565,225],[579,170]];
+  const atajo = [ruta[0],[210,128],[307,115],[404,115],[501,128],ruta[8]];
+
+  // Miniatura original del cruce. Las mismas coordenadas dibujan las casillas
+  // y sirven de anclaje para cada paso de Tanuki.
+  function jardin() {
+    const camino = (pts, c) => `<polyline points="${pts.join(' ')}" fill="none" stroke="#b97735" stroke-width="43" stroke-linejoin="round"/>
+      <polyline points="${pts.join(' ')}" fill="none" stroke="#ffde8a" stroke-width="39" stroke-linejoin="round"/>
+      ${pts.slice(1,-1).map(([x,y]) => `<g transform="translate(${x} ${y})"><ellipse cy="5" rx="26" ry="19" fill="#734429"/><ellipse rx="26" ry="19" fill="${c}" stroke="#fffcdb" stroke-width="4"/><path d="M-4 -7L5 0 -4 7" fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round" stroke-width="6"/></g>`).join('')}`;
+    const cerezo = (x,y,k) => `<g transform="translate(${x} ${y}) scale(${k})"><ellipse cy="2" rx="50" ry="11" fill="#2d833c" opacity=".43"/>
+      <path d="M0 0l-4-54M-3-13l28-26m-29 9l-23-16" stroke="#8c4e48" stroke-width="10" stroke-linecap="round"/>
+      <g fill="#e5638e"><circle cy="-77" r="43"/><circle cx="-32" cy="-51" r="34"/><circle cx="34" cy="-52" r="36"/></g>
+      <g fill="#ffa3be"><circle cy="-84" r="40"/><circle cx="-30" cy="-61" r="34"/><circle cx="34" cy="-63" r="35"/></g>
+      <path d="M-55-52q-19-33 21-40q18-50 61-23q-38-2-48 32q-24 0-34 31" fill="#ffdae1"/><path d="M22-84q13-14 30-1l-12 9z" fill="#ffced7"/></g>`;
+    const piso = (y,k) => `<g transform="translate(651 ${y}) scale(${k})"><rect x="-47" y="-41" width="94" height="45" rx="2" fill="#a42835"/>
+      <path d="M-40 -30h80v26h-80" fill="#ffe4a2"/><path d="M-28-33v30M28-33v30M-9-33v30M9-33v30" stroke="#cc4336" stroke-width="7"/>
+      <path d="M-66-49Q-39-38 0-73Q39-38 66-49L55-35H-55Z" fill="#29365d" stroke="#281d40" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-58-41H58" stroke="#ffc65c" stroke-width="5" stroke-linecap="round"/></g>`;
+    return `<svg viewBox="0 0 760 312" aria-hidden="true">
+      <defs><linearGradient id="ktp-cielo" x2="0" y2="1"><stop stop-color="#4ab6fa"/><stop offset=".45" stop-color="#c2f8ff"/></linearGradient>
+      <linearGradient id="ktp-hierba" x2="0" y2="1"><stop stop-color="#58b749"/><stop offset="1" stop-color="#aded59"/></linearGradient></defs>
+      <path fill="url(#ktp-cielo)" d="M0 0H760V312H0Z"/><circle cx="450" cy="40" r="28" fill="#ffefae"/>
+      <path fill="#699ed9" d="M118 124Q260 90 305 21L357 21Q390 76 560 121Z"/>
+      <path fill="#fdffff" d="M254 68Q293 42 305 21H357Q370 42 401 63L358 47L363 58L329 40L304 60L301 48Z"/>
+      <path d="M74 46q7-18 28-14q16-33 55-4q31-8 44 18M405 63q15-19 33-11q28-28 55-4q27-6 36 15" fill="#fff" opacity=".88"/>
+      <path fill="#3c9977" d="M0 82Q100 44 171 80Q240 56 315 93Q399 71 434 83Q550 46 580 73Q665 38 760 69V161H0Z"/>
+      <path fill="url(#ktp-hierba)" d="M0 94Q142 62 287 92T567 81T760 95V312H0Z"/>
+      <path fill="#4bbcd8" stroke="#ffe199" stroke-width="6" d="M-15 297Q211 308 293 231T530 184Q438 185 381 242T241 329H-15Z"/>
+      <path d="M244 312L357 240M351 215l60-13" stroke="#a1f6ed" stroke-width="5" stroke-linecap="round"/>
+      ${cerezo(25,151,.94)}${cerezo(222,93,.65)}${cerezo(542,92,.75)}${cerezo(753,133,.91)}
+      <path d="M651 81V8" stroke="#d09945" stroke-width="6"/>${piso(77,.66)}${piso(113,.82)}${piso(157,1.06)}
+      <path d="M588 157H714L735 180H567Z" fill="#5c455a"/>
+      ${camino(atajo,'#e87137')}${camino(ruta,'#047fa9')}
+      ${[ruta[0],ruta[8]].map(([x,y]) => `<ellipse cx="${x}" cy="${y}" rx="49" ry="23" fill="#ffe05b" stroke="white" stroke-width="5"/>`).join('')}
+      ${cerezo(5,286,1.04)}${cerezo(744,305,1.29)}
+      ${[[55,296],[92,268],[204,194],[476,169],[511,198],[580,302],[654,272],[689,204],[146,83]].map(([x,y],i) => `<g transform="translate(${x} ${y})"><path d="M-13-4Q-2-3 0 8Q2-3 15-4Q11 13 0 11Q-11 13-13-4" fill="#25834e"/><circle cy="-5" r="9" fill="${i%2?'#ff859f':'#fff'}"/><circle cy="-5" r="4" fill="#ffbe22"/></g>`).join('')}
+    </svg>`;
+  }
+
+  // Ejemplo ilustrado del Fuji. Las cifras no sustituyen a las del tablero
+  // activo, que cambian con el mapa y las rondas.
+  const pasos = {
+    premio: [1,18,0,'¡Ganaste el minijuego!', 'Ayuda a Tanuki a conseguir su primer sello. Ya tienes 18 fichas. ¡Recoge las 9 que ganaste!',
+      [['cruce','Recoger 9 fichas']]],
+    cruce: [2,27,0,'¿Qué camino eliges?', 'El sello cuesta 25 fichas. Elige la ruta que te permita pagarlo.',
+      [['peaje','Atajo','Peaje de 5 · Quedan 22'],['templo','Jardín','Gratis · Quedan 27']]],
+    peaje: [2,22,0,'¡Faltan 3 fichas!', 'El atajo es más corto, pero el peaje te deja con 22. Vamos a recuperar esas 5 fichas y probar otra ruta.',
+      [['cruce','Volver al cruce']]],
+    templo: [3,27,0,'¡Llegaste al templo!', 'Guardaste tus 27 fichas. Pide un sello del templo, llamado goshuin. El precio cambia según el mapa.',
+      [['duelo','Pedir sello · 25 fichas']]],
+    duelo: [4,2,1,'¿Quién gana la Fiesta?', 'Compara los sellos de los dos jugadores. Las fichas solo desempatan.',
+      [['ganaste','Tanuki','1 sello · 2 fichas'],['pista','Neko','0 sellos · 30 fichas']]],
+    pista: [4,2,1,'Mira los sellos', 'Neko tiene más fichas, pero aún no tiene sellos. ¿Quién tiene uno?',
+      [['ganaste','Tanuki','1 sello · 2 fichas'],['pista','Neko','0 sellos · 30 fichas']]],
+    ganaste: [4,2,1,'¡Ganó Tanuki!', 'Un sello vale más que todas las fichas de Neko. Si hay empate en sellos, gana quien tenga más fichas.',
+      [['salir','Terminar'],['premio','Repetir']]]
+  };
+
+  function practicar(origen) {
+    if (document.querySelector('.ktp')) return;
+    const panel = document.createElement('div');
+    panel.className = 'ov ktp';
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label','Cómo jugar a Fiesta');
+    panel.innerHTML = `<div class="ktp-card">
+      <div class="ktp-head"><button type="button" data-fase="salir" class="ktp-volver" aria-label="Volver">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4L7 12l8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Volver</button>
+        <b>Fiesta · Práctica</b><div class="ktp-contador"></div></div>
+      <div class="ktp-postal"><div class="ktp-marcador"></div>
+        <div class="ktp-mapa">${jardin()}
+          <span class="ktp-peaje">Peaje de 5</span><span class="ktp-libre">Gratis</span>
+          <span class="ktp-precio">${sello} <b>25</b> ${ficha}</span>
+          <span class="ktp-ficha"><img alt="" src="img/fiesta/pj/tanuki-cut.webp"></span>
+          <div class="ktp-sello" aria-hidden="true">${sello}</div>
+          <div class="ktp-neko"><img src="img/fiesta/pj-cut/neko.webp" alt=""></div>
+        </div>
+      </div>
+      <div class="ktp-guia"><div aria-live="polite" aria-atomic="true" class="ktp-texto"></div>
+        <div class="ktp-acciones"></div><div class="ktp-mando"></div></div>
+    </div>`;
+    const el = q => panel.querySelector('.ktp-' + q);
+    const enfocar = b => {
+      b.focus({preventScroll:true});
+      if (G.FZ_GPFAM?.()) G.GP?.setFocus(b);
+    };
+    const mando = () => {
+      const fam = G.FZ_GPFAM?.(), pad = G.FZ_GPSVG;
+      if (fam && !panel.contains(G.GP?.focus())) {
+        const principal = el('acciones').firstElementChild;
+        if (principal) G.GP?.setFocus(principal);
+      }
+      el('mando').innerHTML = fam && pad ? `${pad.one(0,fam)} Elegir ${pad.one(1,fam)} Volver` : 'Esta práctica no gasta tus fichas.';
+    };
+    const ubicar = ([x,y]) => `translate(${x / 7.6}%,${y / 3.12}%)`;
+    const figura = el('ficha');
+    const marcador = el('marcador');
+    const cerrar = () => {
+      removeEventListener('kotodama-pad', mando);
+      panel.remove(); enfocar(origen);
+    };
+    function mostrar(fase) {
+      const [paso,fichas,sellos,titulo,texto,opciones] = pasos[fase];
+      panel.dataset.paso = paso;
+      panel.dataset.fase = fase;
+      el('contador').textContent = `${paso} / 4`;
+      marcador.innerHTML = `<span>${ficha} ${fichas} fichas</span><span>${sello} ${sellos} ${sellos?'sello':'sellos'}</span>`;
+      el('texto').innerHTML = `<h2>${titulo}</h2><p>${texto}</p>`;
+      el('acciones').innerHTML = opciones.map(([destino,nombre,detalle]) =>
+        `<button class="btn" type="button" data-fase="${destino}"><b>${nombre}</b>${detalle?`<small>${detalle}</small>`:''}</button>`).join('');
+      figura.getAnimations?.().forEach(a => a.cancel());
+      const puntos = fase === 'peaje' ? atajo.slice(0,2) : fase === 'templo' ? ruta : null;
+      const pos = paso === 4 ? [212,235] : puntos ? puntos[puntos.length-1] : ruta[0];
+      figura.style.transform = ubicar(pos);
+      if (puntos && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // Se recorren todas las casillas con un arco corto, sin estirar la figura.
+        const frames = [{transform:ubicar(puntos[0])}];
+        puntos.slice(1).forEach(([x,y],i) => {
+          const [px,py] = puntos[i];
+          frames.push({transform:ubicar([(x+px)/2,(y+py)/2-22])},{transform:ubicar([x,y])});
+        });
+        figura.animate?.(frames,{duration:(frames.length-1)*86,easing:'ease-in-out'});
+      }
+      const efecto = fase === 'duelo' ? 'hanko' : fase === 'ganaste' ? 'start' : 'tap';
+      K.sfx?.[efecto]?.();
+      enfocar(el('acciones').firstElementChild);
+    }
+    panel.onclick = e => {
+      const b = e.target.closest('button[data-fase]');
+      if (b) b.dataset.fase === 'salir' ? cerrar() : mostrar(b.dataset.fase);
+    };
+    panel.onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); cerrar(); return; }
+      if (e.key !== 'Tab' && !e.key.startsWith('Arrow')) return;
+      e.preventDefault();
+      const botones = [...panel.querySelectorAll('button')], i = botones.indexOf(document.activeElement);
+      const delta = e.shiftKey || e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
+      enfocar(botones[(i + delta + botones.length) % botones.length]);
+    };
+    // Con una instalación aún sin estas imágenes, conserva un peón visible.
+    panel.addEventListener('error', e => {
+      if (e.target.tagName === 'IMG') {
+        const f = e.target.parentNode;
+        f.classList.add('ktp-sin-img');
+        e.target.remove();
+      }
+    }, true);
+    document.body.appendChild(panel);
+    addEventListener('kotodama-pad', mando);
+    mando(); mostrar('premio');
+  }
+
+  // La consola crea cada portada de forma síncrona. Solo se observa su alta,
+  // sin sondeo periódico ni interceptar la selección o las partidas guardadas.
+  function invitar(portada) {
+    const mas = portada.querySelector('.kx-more');
+    if (!mas || portada.querySelector('.ktp-abrir')) return;
+    const fila = document.createElement('div');
+    fila.className = 'ktp-fila';
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'kx-more ktp-abrir';
+    b.innerHTML = '<img alt="" src="img/fiesta/pj/tanuki-cut.webp"><span>Cómo jugar</span>';
+    b.querySelector('img').onerror = e => { e.target.remove(); b.classList.add('ktp-sin-img'); };
+    b.onclick = () => practicar(b);
+    mas.before(fila); fila.append(b, mas);
+  }
+  new MutationObserver(ms => {
+    for (const m of ms) for (const n of m.addedNodes) {
+      if (n.nodeType === 1 && n.matches('.kx-t-fiesta') && n.isConnected) invitar(n);
+    }
+  }).observe(document.body,{childList:true});
+})();
