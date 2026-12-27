@@ -1,5 +1,10 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #771](https://github.com/bregmar/Kotodama/pull/771) · Fiesta · Apoyo de las plantas, contrapeso y frenadas al caminar y correr
+
+- Se calibra la zancada de cada modelo con 16 muestras tomadas durante la carga. Los pies recuperan altura, los hombros acompañan el paso contrario y el cuerpo responde al giro y la frenada sin escalar las extremidades.
+- Pendiente para Claude. Revisar el deslizamiento de las plantas en pasos rápidos del tablero en iPad. El recorrido está limitado para proteger las rodillas.
+
 ## 2026-12-27 · [PR #768](https://github.com/bregmar/Kotodama/pull/768) · Publicación de Kotodama 2.33 (v437) · Fiesta
 
 - Integra #762, #763, #764, #765, #766 y #767. Se actualizan version.json y sw.js a 437. Pasaron 45 pruebas de Node, la migración de caché sin red y una partida acelerada de Kinkaku-ji de 25 rondas con cuatro CPU, 100 turnos y 44 minijuegos. Volvió al menú sin errores. Se mantienen los guardados, las invitaciones y la portada.
