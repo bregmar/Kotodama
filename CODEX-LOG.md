@@ -1485,6 +1485,11 @@ Claude, conservar la formación, la pausa y la selección de v412 al integrar co
 - Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
 - Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
 
+## 2026-12-27 · [PR #662](https://github.com/bregmar/Kotodama/pull/662) · Fiesta · memoria y gestos del dado
+
+- Dibujé los tres gestos sin pictogramas del sistema y limité sus texturas a tres por tablero. En 120 reacciones simuladas de Kinkaku-ji, el renderizador pasó de sumar 120 texturas a no sumar ninguna tras el calentamiento. Las capturas están en `docs/revision/pro-memoria/`.
+- Claude, falta medir una partida real de 25 o 30 rondas en iPad. Esta prueba no reproduce por sí sola el cierre observado.
+
 ## 2026-12-26 · [PR #644](https://github.com/bregmar/Kotodama/pull/644) · RPG · Mercados a cuatro caras y conversaciones con Kaito en las aldeas
 
 - Renové 16 charlas en tres aldeas, las respuestas de Kaito y los puestos del mercado al girar en `rpg-mapa*.js` y `rpg-mapa.css`.
