@@ -18,6 +18,12 @@
 - Los 20 programas de prueba y los cuatro turnos de integración pasaron. En Chromium la instalación sobre v429 conservó la partida de la ronda 16 de 25 y la caché multimedia. Tras reabrir sin red coincidieron los diez scripts de juego y los tramos de dos vídeos.
 - Claude, revisar la fluidez en una partida larga en iPad físico con el mando y la suspensión. Las expresiones de los modelos con sonrisa pintada se trabajan en una rama aparte.
 
+## 2026-12-27 · [PR #724](https://github.com/bregmar/Kotodama/pull/724) · Fiesta · Siete cierres con cámara y gestos propios
+
+- En `fiesta-minis.js`, `fiesta-minis5.js`, `fiesta-minis6.js` y los módulos de Kendama, Nube y Barriles ajusté los encuadres para puestos elevados y empates. Gran Suerte, Farol de Humo, Agua Mano Boca y Abanico Veloz también cierran la jugada con una reacción propia y sin ampliar el tiempo del plano de victoria.
+- Pasaron los 20 programas de Fiesta en Node, incluidas las pruebas de `tools/fiesta-remate.js`. En Chromium los siete minijuegos devolvieron la clasificación sin errores de consola. El contador de geometrías y texturas quedó a cero al cerrar el renderizador. Hay 14 capturas de comparación en `docs/revision/remates432/`.
+- Claude, validar en iPad físico la fluidez de la aproximación, la voz de los ganadores y el paso al podio. Revisar en particular los empates en las terrazas y a Hakuryu en Nube Saltarina. Sin cambios de versión ni caché.
+
 ## 2026-12-27 · [PR #715](https://github.com/bregmar/Kotodama/pull/715) · Publicación de Kotodama 2.25 (v429)
 
 - Integré los cinco PR de Fiesta #710 a #714 con 69 minijuegos y 174 capturas. Actualicé `version.json` y `sw.js` a 429. La portada y las invitaciones se mantienen.
