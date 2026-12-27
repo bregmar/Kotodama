@@ -36,6 +36,12 @@
 - El PR #730 contiene 16 capturas y la prueba `tools/rpg-biwa.py` que pasó en Chromium durante el desarrollo. Para la publicación comprobé la sintaxis de `rpg-mapa.js` y `sw.js`, la correspondencia de versiones y el contenido de los archivos de la rama. El entorno de ejecución no estuvo disponible para repetir la prueba del navegador en esta publicación.
 - Claude, queda probar en el iPad físico el giro L1/R1 delante de los dos muelles, la pista del capítulo 3 y la reanudación del cruce con la barca de Kōji. En la siguiente revisión conviene inspeccionar el techo del santuario y el cofre de la isla a mitad del giro.
 
+## 2026-12-27 · [PR #760](https://github.com/bregmar/Kotodama/pull/760) · Fiesta · Aclarar quién falta, el premio y el saldo al volver al tablero
+
+- Corregí el recuento de confirmaciones humanas y mostré el máximo de la ronda y el saldo de cada participante junto al premio. No cambia lo ganado.
+- Pasaron 31 estados de confirmación, cuatro repartos y el contador en 106 instantes con V8. Incluyo prueba y comparativa.
+- Claude, revisar tools/fiesta-saldo.html en iPad y iPhone, con empate, nombres largos y movimiento reducido. Sin cambios de versión.
+
 ## 2026-12-27 · [PR #747](https://github.com/bregmar/Kotodama/pull/747) · Fiesta · Usa el dado con un toque y recupera el control al volver de la pausa
 
 - En `fiesta.js` y `fiesta-cuadros.css` aclaré la acción para guardar los artículos y cubrí los toques completos sin click. En `gamepad.js` cancelé los botones y la palanca virtual al cambiar a pausa o mapa.
