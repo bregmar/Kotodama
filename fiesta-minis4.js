@@ -340,7 +340,12 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     const g2 = F.grid2(st, n); const P = [], kit = tzKit(); for (let i = 0; i < n; i++) { const [x, z0] = F.slot(st, i, n, W, 4.6); const z = g2 ? z0 : 0; const b = basin(i, kit); b.position.set(x, 0, z - .6); sc.add(b);
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x - .6, 0, z + 1.2); sc.add(mon);
       P.push({ b, mon, step: 0, lvl: 0, pour: false, spd: 0, pts: 0, done: false, cpu: G.FZ_CPU(S0.pl[i]), aim: 0 }); }
-    const cam = F.camFor(st, n, W, 5.5); st.look(new TH.Vector3(0, 1, g2 ? .4 : 0), g2 ? 8.5 : cam.d, g2 ? 5.5 : 3.4); st.camP.copy(st.camT);
+    const cam = F.camFor(st, n, W, 5.5);
+    // En teléfono la primera fila quedaba fuera del plano por los dos
+    // lados. Mantener la inclinación y abrir solo en pantallas estrechas.
+    const margen = g2 ? Math.max(1, .59 / (st.cam.aspect || 1)) : 1;
+    st.look(new TH.Vector3(0, 1, g2 ? .4 : 0), g2 ? 8.5 * margen : cam.d, g2 ? 5.5 * margen : 3.4);
+    st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     // El ritmo de cada paso es idéntico para todas las plazas.
     let active = false;
@@ -527,9 +532,11 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
     ring.rotation.x = -Math.PI / 2; ring.position.y = Y0 + .012; ring.renderOrder = -1; cloud.add(ring);
     // Flecha en el borde del humo. La tangente depende del giro y del
     // desplazamiento radial reales. Señala hacia dónde correr para seguirlo.
-    const punta = new TH.Shape();
-    punta.moveTo(.36,0); punta.lineTo(-.26,.27); punta.lineTo(-.12,0); punta.lineTo(-.26,-.27);
-    const rumbo = mesh(new TH.ShapeGeometry(punta), new TH.MeshBasicMaterial({ color:0xfff4b4, side:2 }));
+    const punta = new TH.BufferGeometry().setFromPoints([
+      new TH.Vector3(.36,0,0), new TH.Vector3(-.26,.27,0), new TH.Vector3(-.12,0,0),
+      new TH.Vector3(.36,0,0), new TH.Vector3(-.12,0,0), new TH.Vector3(-.26,-.27,0)
+    ]);
+    const rumbo = mesh(punta, new TH.MeshBasicMaterial({ color:0xfff4b4, side:2 }));
     rumbo.rotation.x = -Math.PI / 2; cloud.add(rumbo);
     const stx = starTex(), P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(Math.cos(a) * 5, Y0, Math.sin(a) * 5); sc.add(mon);
       const rg = mesh(new TH.RingGeometry(.5, .66, 24), new TH.MeshBasicMaterial({ color: col(i), transparent: true })); rg.rotation.x = -Math.PI / 2; rg.position.set(mon.position.x, Y0 + .02, mon.position.z); sc.add(rg); // sombra de color en el piso (se queda abajo al saltar)
