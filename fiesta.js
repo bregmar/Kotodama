@@ -565,7 +565,7 @@ const miradas = {
 const notarPremio = (i, tipo) => {
   if (!S?.st || S.st.s !== S.board || G.FZ_CURM || !S.pl[i]?.obj) return;
   const ahora = performance.now(), p = S.pl[i];
-  p.obj.userData.premio = { tipo, fin: ahora + (tipo === 'sello' ? 1650 : 1070) };
+  p.obj.userData.premio = { tipo, inicio: ahora, fin: ahora + (tipo === 'sello' ? 1650 : 1070) };
   // Para los testigos, preferir al jugador del turno ante premios simultáneos.
   const actual = S.pl[S.cur]?.obj?.userData.premio;
   if (i === S.cur || S.focoPremio !== S.cur || !actual || ahora >= actual.fin) S.focoPremio = i;
@@ -573,19 +573,21 @@ const notarPremio = (i, tipo) => {
 const observar = (g, k) => {
   if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const [max, ladeo, espera, estilo] = miradas[k];
+  const recibir = G.FZ_ANIM?.recibir?.(k);
   const estado = { giro: 0, alto: 0, lado: 0, cara: null };
   let previo = null, dado = false, edad = 0;
   return (dt, libre) => {
     let giro = 0, alto = 0, lado = 0;
-    estado.cara = null;
+    estado.cara = estado.recibe = null;
     const turno = S?.st && S.st.s === S.board && S.pl?.[S.cur];
     const activo = turno && turno.obj;
     const disponible = libre && activo && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false;
+    let objetivo = null, premio = null, ave = false, ahora;
     if (disponible) {
-      const ahora = performance.now(), foco = S.pl[S.focoPremio]?.obj;
+      ahora = performance.now();
+      const foco = S.pl[S.focoPremio]?.obj;
       const propio = g.userData.premio;
       if (activo.userData.gaze > .35) objetivo = activo;
       else if (propio?.fin > ahora) { objetivo = g; premio = propio; }
@@ -621,6 +623,16 @@ const observar = (g, k) => {
       const pendiente = (objetivo.position.y - g.position.y + altura) / Math.max(1, d);
       alto = peso * (Math.max(ave ? -.23 : -.11, Math.min(.17, pendiente)) + impulso * eco);
       if (propio) alto *= pulso;
+      if (premio && recibir && peso > .45 && !g.userData.ride && !g.userData.post) {
+        // Los testigos reaccionan un poco más tarde que quien cobra.
+        const inicio = premio.inicio + (propio ? .35 : 1) * espera * 1000;
+        const r = estado.recibe = recibir(premio.tipo, (ahora - inicio) / (premio.fin - inicio), propio, peso);
+        if (r) {
+          alto += r.alto;
+          giro = Math.max(-max, Math.min(max, giro + r.giro));
+          lado += r.lado;
+        }
+      }
       if (peso > .45 && t > .035 && fase < .88) {
         if (perdido) estado.cara = propio ? 'sad' : 'focus';
         else if (premio) estado.cara = fase < .38 ? 'ilusion' : 'smile';
@@ -845,7 +857,7 @@ const pjMon = async (k, h) => {
     const libre = cur === acts.idle && !viaje && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
-    const respiro = porte?.tick(dt, active, libre);
+    const respiro = porte?.tick(dt, active, libre, mirada?.recibe);
     const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + (viaje?.alto || 0);
     const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + (viaje?.lado || 0);
     const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + (viaje?.giro || 0);

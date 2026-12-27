@@ -394,6 +394,69 @@ const tirada = {
   zumian: [18, 25, .85], geisha: [13, 12, .36], samurai: [31, 20, .43],
   monje: [6, 6, .9], buda: [8, 6, .9]
 };
+// Un mismo pulso enlaza los ojos, la cabeza, el brazo conductor y su eco.
+// Reutiliza la lateralidad de los festejos y los topes de la tirada. La
+// respuesta es local a la ficha, incluso en repartos a varios jugadores.
+A.recibir = id => {
+  const dragon = id === 'hakuryu', limites = tirada[id];
+  if ((!limites && !dragon) || localStorage.kFzFirmas === '0') return null;
+  // Hakuryū guía el giro con el hocico. El cuello no admite ladeo lateral.
+  const [estilo, mano, , ladeo, demora] = dragon ? ['vuelo', -1, 0, 0, .10] : perfilVictoria(id);
+  const ala = estilo === 'vuelo', palma = estilo === 'fuerza', inclina = estilo === 'reverencia';
+  const pata = estilo === 'patita', guarda = estilo === 'guardia';
+  const r = {};
+  const sube = (t, a, b) => {
+    const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
+    return x*x*(3 - 2*x);
+  };
+  // El tiempo procede del premio, nunca del número de cuadros. Si el
+  // peón aterriza tarde entra en la fase que corresponda sin reiniciarla.
+  return (tipo, t, propio, peso) => {
+    if (!Number.isFinite(t) || t <= 0 || t >= 1 || !peso) return null;
+    const pierde = tipo === 'pierde', objeto = tipo === 'objeto', sello = tipo === 'sello';
+    const ve = sube(t,0,.12) - sube(t,.16,.33);
+    const alza = sube(t,.10,.32) - sube(t,.41,.74);
+    const recoge = sube(t,.29,.53) - sube(t,.64,.91);
+    const afirma = sube(t,.48,.67) - sube(t,.70,.93);
+    const eco = t - demora * (sello ? .58 : .88);
+    const segundo = sube(eco,.10,.35) - sube(eco,.40,.79);
+    // Un testigo acompaña con un gesto pequeño. No celebra una pérdida.
+    const fuerza = propio ? 1 : peso * .24;
+    const signo = mano * fuerza;
+    r.propio = propio;
+    r.sorpresa = ve;
+    r.sonrisa = pierde ? 0 : sube(t,.13,.36) - sube(t,.73,1);
+    r.risa = pierde || objeto || inclina ? 0 : (sello ? .91 : .67) * recoge;
+    r.boca = pierde ? .19 * ve : .16*ve + (objeto ? .09 : .29)*alza + (sello ? .12*afirma : 0);
+    r.pena = pierde ? sube(t,.11,.34) - sube(t,.66,.98) : 0;
+    // La moneda abre la guardia y cae en las manos. El objeto se examina
+    // de lado. Ante el sello hay una reverencia antes de abrir los brazos.
+    let abre, libre, flexiona;
+    if (pierde) {
+      abre = .43*ve - .23*recoge;
+      libre = .33*ve - .19*recoge;
+      flexiona = .33*ve - .16*recoge;
+      r.alto = fuerza * (.09*ve - .13*recoge);
+      r.giro = signo * (.075*alza - .065*afirma);
+    } else {
+      abre = (sello ? 1 : objeto ? .70 : .85)*alza + (pata || sello ? .41 : .18)*afirma;
+      libre = segundo * (objeto ? .35 : sello || ala || palma ? .95 : limites?.[2] || .5);
+      flexiona = (guarda || palma || objeto ? .94 : .74)*recoge + .24*alza;
+      r.alto = fuerza * ((sello || inclina ? -.14 : -.055)*ve +
+        (inclina ? -.09 : .055)*alza - (objeto ? .145 : .085)*afirma);
+      r.giro = signo * (objeto ? .19*recoge : (pata ? .145 : .076)*alza);
+    }
+    r.lado = signo * ladeo * DEG * (pierde ? -.64*recoge : .62*segundo - .24*afirma);
+    r.acento = fuerza * (abre - .38*afirma);
+    if (limites) {
+      r.brazo = fuerza * limites[0] * DEG * Math.min(1, abre);
+      r.libre = fuerza * limites[0] * DEG * libre;
+      r.codo = fuerza * limites[1] * DEG * Math.min(1, flexiona);
+      r.otro = r.codo * (ala || palma || objeto ? .94 : limites[2]);
+    }
+    return r;
+  };
+};
 const entradaDado = t => Math.sin(Math.min(1, Math.max(0, t * 3.8)) * Math.PI / 2) ** 2;
 // Pequeñas acciones durante el silencio del turno. La mirada se adelanta,
 // el brazo acompaña y el codo vuelve al reposo después del hombro. Dos
@@ -555,7 +618,7 @@ A.porte = (m, id, actos) => {
       despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
   });
   const reposo = descanso(id, periodo, ficha);
-  let espera = 0, gesto;
+  let espera = 0, gesto, acentoPremio = 0;
   let aplicado = false, tiempo = 0, compas = 0, abanicar = 0;
   const undo = () => {
     if (!aplicado) return;
@@ -572,7 +635,7 @@ A.porte = (m, id, actos) => {
   };
   // Los dedos conservan su postura de agarre y nunca se escalan. La manga
   // acompaña al antebrazo con un leve retraso al cambiar de ritmo.
-  const tick = (dt, activos, libre) => {
+  const tick = (dt, activos, libre, recibe) => {
     tiempo += dt;
     let pausa = 0, paso = 0, balance = 0;
     for (const a of activos) {
@@ -598,7 +661,11 @@ A.porte = (m, id, actos) => {
     const primero = listo ? impulso * entradaDado(espera) : 0;
     const segundo = listo ? impulso * entradaDado(espera - demora) * dado[2] : 0;
     const baja = dado && mira < -.5;
-    gesto = reposo?.(dt, libre && pausa > .995 && Math.abs(mira) < .01);
+    if (recibe || acentoPremio) {
+      acentoPremio += (pausa * (recibe?.acento || 0) - acentoPremio) * (1 - Math.exp(-dt * 10));
+      if (!recibe && Math.abs(acentoPremio) < .0001) acentoPremio = 0;
+    }
+    gesto = reposo?.(dt, !recibe && libre && pausa > .995 && Math.abs(mira) < .01);
     for (const pieza of brazos) {
       const { b, lado, flexion, eje, antes, despues } = pieza;
       const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
@@ -608,6 +675,10 @@ A.porte = (m, id, actos) => {
       if (gesto) {
         if (flexion) meta += lado > 0 ? gesto.cizq : gesto.cder;
         else meta -= lado > 0 ? gesto.izq : gesto.der;
+      }
+      if (recibe && pausa) {
+        if (flexion) meta += pausa * (lado === mano ? recibe.codo : recibe.otro);
+        else meta -= pausa * (lado === mano ? recibe.brazo : recibe.libre);
       }
       if (ficha?.viajeActivo && dado && pausa) {
         const rango = (flexion ? dado[1] : dado[0]) * DEG;
@@ -629,7 +700,7 @@ A.porte = (m, id, actos) => {
       // Dos golpes de abanico y descanso. El pivote sigue en el mango.
       const p = Math.max(0, Math.min(1, (tiempo % 5.6 - .55) / 1.85));
       const rafaga = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI) ** 2;
-      abanicar += (pausa * rafaga * .47 + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
+      abanicar += (pausa * rafaga * .47 + .27 * acentoPremio + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
       abanico.quaternion.copy(inicio);
       abanico.rotateX(abanicar);
     }
@@ -646,11 +717,11 @@ A.porte = (m, id, actos) => {
       const base = d.previo = w[d.i];
       const aire = ficha?.viajeActivo?.aire || 0;
       if (d.nombre === 'cola' || d.nombre === 'mangas') {
-        const acento = (gesto?.acento || 0) + aire;
+        const acento = Math.max(-1, Math.min(1, (gesto?.acento || 0) + aire + acentoPremio));
         const impulso = d.nombre === 'cola' ? .55 * punta + .35 * acento : .54 * compas + .18 * acento;
         w[d.i] = base + (1 - Math.abs(base)) * impulso;
       } else {
-        const impulso = Math.min(1, Math.max(0, (d.nombre === 'earL' ? 1 : -1) * (compas + .52 * aire)));
+        const impulso = Math.min(1, Math.max(0, (d.nombre === 'earL' ? 1 : -1) * (compas + .52 * aire + .82 * acentoPremio)));
         w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .52 : .38);
       }
       d.final = w[d.i];
