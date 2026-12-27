@@ -10,6 +10,8 @@ function tramo(id, inicio, fin) {
 }
 const nada = () => {};
 const P = [{sc:0,stun:0,total:{},result:{},food:{},stars:{},tag:{dataset:{},toggleAttribute:nada,removeAttribute:nada}}];
+const avisos = [];
+const G = {FZ_OIDO:{marcador:filas=>avisos.push(filas[0].sc)}};
 let azar = 103;
 const ri = max => ((azar = (Math.imul(azar,1664525) + 1013904223) >>> 0) / 4294967296 * max) | 0;
 const {siguiente, elegir, evaluar, pieza, recupera} = vm.runInNewContext(
@@ -17,7 +19,7 @@ const {siguiente, elegir, evaluar, pieza, recupera} = vm.runInNewContext(
   tramo('somen', 'const items =', 'const hud =') +
   tramo('somen', 'let round = -1', 'const off = F.pads2') +
   '({siguiente:next,elegir:choose,evaluar:score,pieza:()=>({type,target,windowS}),recupera:stun})',
-  {ri,P,humans:1,st:{},window:{},C:{tone:nada},act:nada,counter:{},label:{},remaining:{style:{}},
+  {ri,P,G,humans:1,st:{},window:{},C:{tone:nada},act:nada,counter:{},label:{},remaining:{style:{}},
     orderBox:{dataset:{},querySelectorAll:()=>[]}, sides:[0,1].map(()=>({classList:{add:nada,remove:nada}}))}
 );
 const p = P[0];
@@ -38,6 +40,8 @@ for (let j=0;j<30;j++) {
     recupera(p,0);
   } else suma += type === 'oro' ? 2 : 1;
   assert.equal(p.sc,suma);
+  assert.equal(avisos.length,j+1);
+  assert.equal(avisos[j],suma);
 }
 assert.equal(p.racha,21);
 const atleta = {y:0,vy:0,stun:0};
