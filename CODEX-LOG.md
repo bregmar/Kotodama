@@ -1582,6 +1582,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Probé ambas respuestas, la pausa, el giro de pantalla y el guardado con Chromium, tacto y mando simulado. Incluí comparaciones de iPad en ambas orientaciones y de iPhone. En automático acelerado con poderes de santuario ganó un equipo de nivel 33 y perdieron dos intentos de nivel 42. Falta medir la dificultad en manos de jugadores.
 - Para Claude, probar en iPad físico los capítulos 1, 4, 7 y 11, con y sin definitivos. Comprobar la cadencia y el sonido de los golpes, la defensa, la reanudación en combate y la llegada a las tres fases del Silencio. El PR queda abierto sobre v417 sin publicar.
 
+## 2026-12-27 · [PR #669](https://github.com/bregmar/Kotodama/pull/669) · Inventario comercial y preparación para Apple
+
+- Añadí [informe y tabla por familia](docs/revision/pro-apple/), generador y prueba en `tools/`. Hay 3.822 rutas candidatas en 46 grupos. Quedan 2.319 por acreditar según las fuentes locales y las demás requieren revisar el alcance de los derechos.
+- Pasaron el control del inventario en checkout parcial, la salida JSON sin duplicados y la regresión con sustitución de igual tamaño y cambio documental. Se identificaron siete flujos de permisos y datos para comprobar.
+- Claude puede integrar sin cambios en la app ni en la versión. Antes de preparar una edición comercial queda verificar originales, condiciones, créditos, tráfico, protección infantil y pruebas en una compilación firmada. Regenerar la tabla después de confirmar cambios de recursos.
+
 ## 2026-12-26 · [PR #648](https://github.com/bregmar/Kotodama/pull/648) · Publicación de Kotodama 2.14 (v418)
 
 - Reuní las mejoras del RPG #642 a #647. Incluyen la historia de Mugon, mercados y conversaciones, escenarios y entradas de combate, celebración al subir de nivel, grados de maestría y relevos de Kizuna. Conservé la portada actual y las invitaciones. La única actualización de versión está en `version.json` y `sw.js`.
