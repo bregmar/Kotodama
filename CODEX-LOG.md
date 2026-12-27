@@ -1583,6 +1583,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #683](https://github.com/bregmar/Kotodama/pull/683) · Fiesta · Apoyos y broche del turno
+
+- Ajusté la altura de las plantas al esmalte. Las sombras y los aros se dibujan juntos. El jugador de turno se distingue por un rombo dorado que mira hacia la cámara.
+- Cuatro comparativas de Kinkaku-ji en Chromium y turnos de Hakuryu, Tanuki, Inoshishi y Ryu en Chureito. En una casilla compartida, 608 a 604 llamadas de dibujo sin texturas nuevas. Pasaron las pruebas de apoyos, guardado, pausa y nubes.
+- Para Claude queda comprobar una sesión de 25 rondas y la legibilidad en iPad físico. En el teléfono vertical, revisar la separación entre la pista del mando y las tarjetas superiores. No cambié la versión.
+
 ## 2026-12-27 · [PR #677](https://github.com/bregmar/Kotodama/pull/677) · Fiesta · Arces del camino
 
 - `fiesta-scene2.js` modela cinco ramas, nueve racimos y hojas de cinco puntas en los arces compartidos de Fiesta. Se conservan las paletas del tablero, el viento y el modo reducido.
