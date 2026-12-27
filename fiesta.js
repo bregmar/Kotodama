@@ -2564,8 +2564,8 @@ const choose = async (i, at, rem = 1) => {
     if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
     if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
     const fuji = S.mec?.fuji;
-    if (k === 'red') return 'Roja · −' + (S.fin5?.red ? 2 : 3) * (fuji === 0 ? 2 : 1);
-    if (['blue', 'start', 'jct'].includes(k)) return 'Azul · +' + (k === 'blue' && fuji ? 2 : 1);
+    if (k === 'red') return 'Roja · pierdes ' + (S.fin5?.red ? 2 : 3) * (fuji === 0 ? 2 : 1);
+    if (['blue', 'start', 'jct'].includes(k)) return 'Azul · ganas ' + (k === 'blue' && fuji ? 2 : 1);
     return k === 'shrine' && nara ? 'Venado' : KNM[k] || 'Casilla';
   };
   opts.forEach((o,k) => {
@@ -2588,8 +2588,17 @@ const choose = async (i, at, rem = 1) => {
     const mark = !another && S.marks?.[o.land];
     const sealed = mark && mark.i !== i;
     o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : sealed ? 'Sin peaje' : 'Gratis';
-    o.note = o.blocked ? 'Ruta cerrada' : another ? 'Vuelves a elegir' : sealed ? 'Sello · hasta 10 fichas' :
-      step ? goal + ' en ' + pasos(step) : near == null ? '' : goal + ' a unos ' + pasos(near + path.length);
+    // No prometer un destino final si hay otro cruce. Al pasar por una
+    // meta se ofrece la compra, pero aún queda parte del dado por andar.
+    const left = rem - path.length;
+    const sigue = left === 1 ? 'queda 1 paso' : 'quedan ' + pasos(left);
+    const pasa = step && step < rem;
+    o.note = o.blocked ? (tide ? 'Espera a que baje' : 'Elige otra ruta') :
+      sealed ? 'Sello rival · pagas hasta 10' :
+      another ? (pasa ? goal : 'Elige otra vez') + ' · ' + sigue :
+      pasa ? goal + ' al pasar · ' + pasos(step) :
+      step ? 'Llegas en ' + pasos(step) :
+      near == null ? 'Caes en ' + pasos(path.length) : goal + ' a unos ' + pasos(near + path.length);
   });
   // El saldo se compara en el cruce. Ningún premio, compra o robo futuro
   // se adelanta al cálculo. En Nara el sello requiere comida, no otro pago.
@@ -2633,7 +2642,8 @@ const choose = async (i, at, rem = 1) => {
     const o = opts[k];
     if (o.cost) {
       const who = G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje';
-      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p>Pagas <b>${o.cost} fichas</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${o.cost} fichas`, 'Volver al cruce']);
+      const pago = o.cost + (o.cost === 1 ? ' ficha' : ' fichas');
+      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p><b>${o.title}</b><br>${o.note}</p><p>Pagas <b>${pago}</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${pago}`, 'Volver al cruce']);
       if (yes !== 0) continue;
     }
     focus(i);
