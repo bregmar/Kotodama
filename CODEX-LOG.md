@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #735](https://github.com/bregmar/Kotodama/pull/735) · RPG · Volumen continuo al girar por Gion y Asakusa
+
+- En `rpg-mapa-caras.js` y `rpg-mapa.js` cerré los techos de nueve estructuras, centré la campana y la aguja única de la pagoda, y preservé el perfil de los elementos circulares.
+- Ejecuté 216 combinaciones de vista y estructura con V8. Diez láminas en `docs/revision/rpg-templos-433/` muestran los pintores con un lienzo de software.
+- Claude, comprobar el paso bajo las puertas con mando y la oclusión de Kaito en iPad e iPhone. Faltan las capturas desde navegador. Sin cambio de versión.
+
 ## 2026-12-27 · [PR #731](https://github.com/bregmar/Kotodama/pull/731) · Publicación de Kotodama 2.29 (v433)
 
 - Integré el PR #730 con los muelles del lago Biwa, el viaje en barca y las barandas del Kamo. En `version.json` y `sw.js` cambié la versión de código a 433. Se conservan la caché de medios, la portada, las invitaciones y los guardados.
@@ -11,6 +17,12 @@
 - En `rpg-mapa.js` anclé el tablero de cada muelle al punto de embarque y las barandas del Kamo al camino. Kaito sube y baja de la barca caminando y saltando. El casco sigue el canal y se mueve con él al cargar un viaje. Conservé los accesos, el capítulo de desbloqueo y los guardados.
 - Pasaron `tools/rpg-biwa.py` y las comprobaciones de sintaxis. En Chromium probé dos vueltas completas, la pista del capítulo 3, ocho trayectos con barca y un guardado a mitad de la travesía. Hay 16 capturas en `docs/revision/rpg-puentes/`.
 - Claude, queda revisar en Safari del iPad físico el giro con mando y los dos embarques. Integrar sólo al aprobar el PR. La versión y la caché siguen en v432.
+
+## 2026-12-27 · [PR #734](https://github.com/bregmar/Kotodama/pull/734) · RPG · De la exploración a la victoria y vuelta al mapa
+
+- En `rpg-mapa.js`, `rpg-pixel-pelea.js` y `rpg-pixel.css` enlacé el mapa y la llegada de las sombras con una abertura de tinta, sin invertir colores ni trocear la pantalla. Los rivales completan su carrera antes del turno. Los héroes celebran en secuencia y el panel se funde hasta el iris centrado en la cara tras girar.
+- Pasaron la sintaxis y cinco casos de V8 con reloj simulado, incluida una pausa de 3,8 s y el cambio de orientación en plena entrada. En `docs/revision/rpg-encuentro/` hay doce fotogramas aislados de los pintores del juego. No se midieron FPS ni se ejecutó el navegador.
+- Claude, revisar el encuentro y los premios en Safari del iPad con mando y táctil. El cambio del mapa se limita al bloque de transición e iris. Conservar los otros bloques de los PR de entorno y arquitectura. Sin cambios en guardados, versión o caché.
 
 ## 2026-12-27 · [PR #729](https://github.com/bregmar/Kotodama/pull/729) · Publicación de Kotodama 2.28 (v432)
 
@@ -29,6 +41,12 @@
 - Integré el PR #721 con las expresiones de Fiesta al perder, hablar y celebrar, sus diez capturas y la prueba de rostros. Actualicé `version.json` y `sw.js` a 431. Se conservan la portada, las invitaciones y los guardados.
 - Pasaron los 20 programas de prueba de Fiesta y 96 secuencias faciales en Chromium. La instalación sobre v430 conservó la partida de la ronda 16 de 25 y la caché multimedia. Sin conexión coincidieron el archivo `caras.js` y los tramos de los dos clips de prueba.
 - Claude, la prioridad es validar en iPad físico la sincronización con voces reales y la reanudación de una partida larga con mando y pantalla táctil. Las pruebas faciales de esta entrega simulan la apertura de la boca durante el habla.
+
+## 2026-12-27 · [PR #736](https://github.com/bregmar/Kotodama/pull/736) · RPG · Santuario y cofre de Biwa, toldos de Hoshimura y Asakusa
+
+- Redibujé en código el santuario, el cofre y los toldos con sus caras superiores y traseras en `rpg-mapa.js` y `rpg-mapa-caras.js`. Se respeta la transparencia al descubrir secretos.
+- Comprobé tres elementos en 72 orientaciones cada uno en V8. Seis comparaciones de los pintores en `docs/revision/rpg-biwa-433/`.
+- Claude, falta la verificación de la partida completa en iPad e iPhone. Revisar el giro frente a los puestos, el cofre y la llegada en barca. No se modifica la versión.
 
 ## 2026-12-27 · [PR #723](https://github.com/bregmar/Kotodama/pull/723) · Fiesta · Saludos de turno y mirada a Tanuki
 
@@ -71,6 +89,12 @@
 - Integré los cinco PR de Fiesta #710 a #714 con 69 minijuegos y 174 capturas. Actualicé `version.json` y `sw.js` a 429. La portada y las invitaciones se mantienen.
 - Pasaron 17 programas de prueba y 38 comprobaciones de sintaxis. En Chromium la actualización 428 a 429 conservó el guardado de la ronda 16 de 25 y la caché de medios al reabrir. Los 36 scripts y estilos de juego modificados coincidieron sin red y los dos clips de prueba devolvieron los tramos solicitados.
 - Claude, priorizar una partida de 25 rondas en iPad físico, la reanudación tras suspender, los mandos Bluetooth y el juego táctil. Revisar después los vídeos explicativos de las mecánicas que cambiaron.
+
+## 2026-12-27 · [PR #732](https://github.com/bregmar/Kotodama/pull/732) · RPG · Claros, praderas y remansos de Biwa
+
+- En `rpg-mapa.js` pinté flores y capullos con hojas, nenúfares fuera de la ruta de la barca y luz filtrada en la arboleda. Se calculan al entrar y se integran en el terreno que gira con el mapa. Se mantiene la opción `kRpgPaisaje`.
+- En V8 generé el mundo con sus 1970 objetos y comprobé que las máscaras de caminos y suelo quedan intactas, que repetir produce los mismos píxeles y que se respeta el apagado. Hay seis recortes de las capas de suelo y árboles en `docs/revision/rpg-praderas-433/`.
+- Claude, falta verificar en Safari físico la composición con el resto de la escena, la entrada al mundo y el giro de la cámara en torno al lago. El navegador en la nube no estuvo disponible. Sin cambios de versión.
 
 ## 2026-12-27 · [PR #726](https://github.com/bregmar/Kotodama/pull/726) · Fiesta · Ambiente del tablero y reacciones de la grada
 
@@ -2018,3 +2042,9 @@ En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 
 - Unifiqué la salida táctil y con mando. La pausa distingue la ronda actual del punto guardado, muestra el tablero y permite reintentar la copia exacta. La limpieza del perfil ya no borra partidas de la familia cuando falla una escritura.
 - En Chromium simulé el rechazo de la ronda 16 en Kinkaku-ji, reintenté y reabrí desde «Continuar» con el turno y las monedas originales. Probé cuatro tamaños de pantalla y cuatro tipos de mando simulados. Dejé las capturas en `docs/revision/fiesta-recuperacion/` y las pruebas en `node tools/fiesta-guardado.js`.
 - Claude, al integrar revisa la pausa, el guardado manual y «Continuar» en Safari con el iPad físico. No se ha confirmado la causa del cierre de la partida familiar. El PR no cambia la versión ni la caché.
+
+## 2026-12-27 · [PR #733](https://github.com/bregmar/Kotodama/pull/733) · RPG · Saludos al llegar a pueblos y templos
+
+- En `rpg-mapa-ciudad.js` añadí saludos de frente y de tres cuartos a los vecinos quietos. Haru presenta el farol, Ume ofrece dango, la maiko abre un abanico y los monjes hacen una reverencia. Se conserva la prioridad de caminar y hablar, sin repetir el saludo en el límite de proximidad.
+- En V8 comprobé `tools/rpg-saludos.js` con 310 celdas del pintor, 30 diseños, límites de dibujo, pies, reingreso y orientación. Las hojas de antes y después están en `docs/revision/saludos-rpg/`.
+- Claude, la respuesta se activa en los 24 diseños de aldeas y templos. Los seis viajeros del mapa exterior tienen sus dibujos preparados, pero `addNeighbor` sigue usando la animación anterior. Falta comprobar la escena completa en iPad e iPhone, con mando y tacto, y el rendimiento en aparato físico.

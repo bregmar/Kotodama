@@ -285,6 +285,97 @@
   // cuatro texturas. Las salas y mazmorras conservan su propia iluminación.
   const exteriores = new Set(['mundo','hoshimura','gion','asakusa','inari','kurama','zojoji']);
   const ambiente = (() => { try { return localStorage.kRpgPaisaje !== '0'; } catch (e) { return true; } })();
+  // Tonos del sotobosque, desde el musgo húmedo hasta los brotes al sol.
+  // Se dibujan en la capa de suelo una vez, independientemente de la cámara.
+  const brotesPrado = paleta('153b49 195f52 348353 72ab44 b7ce48');
+  const pradera = [
+    paleta('452553 854887 d55a89 ff91a3 ffd8be'), // katakuri
+    paleta('332a5b 53409a 7471d9 9fb5ff d4f7ff'), // kikyō
+    paleta('663431 b94c29 f58434 ffbf41 fff3a0'), // yamabuki
+    paleta('4b4d67 8990aa b4c4d3 f1ebe5 ffffe8')
+  ];
+  const loto = paleta('123b53 145960 29866a 54af65 a0ca60 e3ed8f');
+  const manojos = (x,y,pintar,tipo,brillo) => {
+    const c = pradera[tipo], luz = brillo ? 1 : 0;
+    // Las plantas de una misma mancha comparten el color y varían en altura.
+    const tam = 1+Math.floor(hash(x,y)*3), lado = (x+y)%2 ? 1 : -1;
+    // Hojas rastreras. Un borde claro y sombra de contacto agrupan las flores.
+    for (let j=0; j<8; j++) {
+      const u=x-7+j*2, v=y+(3*hash(x+j,y+21)|0);
+      pintar(u,v+2,brotesPrado[0],.52); pintar(u+1,v+2,brotesPrado[0],.45);
+      pintar(u,v+1,brotesPrado[1]); pintar(u+1,v+1,brotesPrado[2]);
+      pintar(u+1,v,brotesPrado[2+luz]); pintar(u,v,brotesPrado[3+luz]);
+    }
+    // La corola de cinco lóbulos emerge por encima de las hojas.
+    for (let n=0; n<tam; n++) {
+      const u=x+lado*(n===0 ? 0 : n===1 ? -4 : 4), v=y+(n===1 ? 2 : n===2 ? 1 : 0);
+      for (let b=-2; b<=2; b++) pintar(u+b+1,v+2,brotesPrado[0],.6);
+      for (let b=0; b<3; b++) {
+        pintar(u-lado*b,v-b,brotesPrado[1]); pintar(u-lado*b,v-b-1,brotesPrado[3+luz]);
+        pintar(u+lado*b,v-b+1,brotesPrado[0]); pintar(u+lado*b,v-b,brotesPrado[2+luz]);
+      }
+      const a=u+lado, t=v-(n===0 ? 5 : 3);
+      for (let j=v-1;j>t;j--) pintar(a,j,brotesPrado[1]);
+      if (n>0 && (x+n)%3) {
+        pintar(a,t,c[1]); pintar(a-1,t-1,c[2]); pintar(a,t-1,c[3]);
+        pintar(a,t-2,c[4]); pintar(a+1,t-1,c[3+luz]);
+        continue;
+      }
+      for (let i=-1;i<=1;i++) {
+        pintar(a+i,t+1,c[0]); pintar(a+i,t,c[2]); pintar(a+i,t-1,c[3]);
+      }
+      pintar(a-2,t,c[1]); pintar(a+2,t,c[1]);
+      pintar(a-2,t-1,c[3+luz]); pintar(a+2,t-1,c[2+luz]);
+      pintar(a,t-2,c[4]); pintar(a-1,t-1,c[4]);
+      if (tipo===1) { pintar(a-1,t-2,c[3]); pintar(a+1,t-2,c[3]); }
+      if (tipo===2) { pintar(a-1,t+1,c[2]); pintar(a+1,t+1,c[2]); }
+      pintar(a,t,[255,211,78]);
+    }
+  };
+  const nenufares = (w,h,T,RD,pintar) => {
+    // Sólo crecen en remansos, lejos del canal reservado a los dos muelles.
+    const r=sr(7931);
+    const agua=(x,y,c,k) => {
+      const i=x+y*w;
+      if (T[i]===2 && !RD[i]) pintar(x,y,c,k);
+    };
+    for (let j=18;j<h-18;j+=18) for (let k=18;k<w-18;k+=22) {
+      if (T[k+w*j]!==2) continue;
+      const x=k+(r()*12|0)-6,y=j+(r()*8|0)-4;
+      if (Math.abs(x-LISLE.x)<38 && y>LISLE.y-8 && y<LISLE.y+144) continue;
+      const i=x+y*w;
+      if (RD[i] || T[i]!==2 || T[i-11]!==2 || T[i+11]!==2 || T[i-10*w]!==2 || T[i+10*w]!==2) continue;
+      if (T[i-30]===2 && T[i+30]===2 && T[i-27*w]===2 && T[i+27*w]===2) continue;
+      if (r()>.67) continue;
+      const lado=r()>.5 ? 1 : -1;
+      const hoja = (a,b,ancho,alto) => {
+        for (let v=-alto;v<=alto;v++) {
+          const m=Math.round(ancho*Math.sqrt(1-v*v/(alto*alto+1)));
+          for (let u=-m;u<=m;u++) {
+            if (u*lado>0 && v===0) continue;
+            const X=a+u,Y=b+v;
+            agua(X+1,Y+2,loto[0],.66);
+            agua(X,Y+1,loto[1]);
+            agua(X,Y,loto[v===-alto ? 5 : u===-m ? 4 : v>0 ? 2 : 3]);
+          }
+        }
+      };
+      const tam=hash(x,y);
+      if (tam>.42) hoja(x-lado*6,y-3,4,2);
+      hoja(x,y,tam>.28 ? 6 : 4,tam>.28 ? 3 : 2);
+      if (tam>.2 && tam<.72) hoja(x+lado*7,y+3,3,2);
+      for (let b=0;b<5;b++) agua(x+b-2,y+6,[166,250,226],.44);
+      if (r()<.48) {
+        const c=pradera[0];
+        for (let b=-2;b<=2;b++) {
+          const v=y-2+(Math.abs(b)===1 ? 1 : 0);
+          agua(x+b,y,c[1]); agua(x+b,y-1,c[2]);
+          agua(x+b,v,c[3]); agua(x+b,v-1,c[4]);
+        }
+        agua(x,y-1,[255,214,86]);
+      }
+    }
+  };
   H.ambientar = (id,D,w,h,O,T,RD) => {
     if (!ambiente || !exteriores.has(id)) return;
     const mundo = id==='mundo', nieve = id==='zojoji', aldea = id==='hoshimura';
@@ -298,9 +389,18 @@
       D[j+2] += (c[2]-D[j+2])*k;
     };
     const mancha = (x,y,rx,ry,c,a,sesgo=0) => {
-      for (let v=-ry; v<=ry; v++) {
-        const l = 1-v*v/(ry*ry), ancho = Math.floor(Math.sqrt(l)*rx);
-        for (let u=-ancho;u<=ancho;u++) pintar(x+u+v*sesgo,y+v,c,a*(l-u*u/(rx*rx)));
+      // Recortar cada fila una sola vez, incluso para las sombras en el borde.
+      const cy=Math.floor(y), r2=rx*rx;
+      for (let v=Math.max(-ry,-cy); v<=ry && v+cy<h; v++) {
+        const l=1-v*v/(ry*ry), ancho=Math.floor(Math.sqrt(l)*rx);
+        const cx=Math.floor(x+v*sesgo), izq=Math.max(-ancho,-cx), der=Math.min(ancho,w-cx-1);
+        let j=(cx+izq+(v+cy)*w)*4;
+        for (let u=izq; u<=der; u++,j+=4) {
+          const k=a*(l-u*u/r2);
+          D[j] += (c[0]-D[j])*k;
+          D[j+1] += (c[1]-D[j+1])*k;
+          D[j+2] += (c[2]-D[j+2])*k;
+        }
       }
     };
     // Bajo los cedros la luz se rompe en islas menores. Las franjas de sol
@@ -309,16 +409,31 @@
     for (let y=0;y<h;y+=2) for (let x=0;x<w;x+=3) {
       const u = x-y*.57;
       const n = vn(u*.009,y*.006,8)*.6 + vn(u*.028,y*.043,2)*.3 + hash(x,y)*.1;
-      const sol = clamp((n-.56)*2.6,0,1), azul = clamp(sombra + (.48-n)*.95,0,.68);
+      const zona = mundo && !RD[x+y*w] ? T[x+y*w] : 0;
+      const arboleda = zona===6 || zona===7 || zona===11 || zona===18;
+      const ribera = zona===2;
+      const campo = zona===4 || zona===5 || zona===9 || zona===13;
+      // Luz filtrada de los cedros, claros cálidos y reflejos fríos en el agua.
+      const sol = clamp((n-.56)*(campo || arboleda ? 3.6 : 2.6),0,1);
+      const azul = clamp(sombra + (.48-n)*(campo || arboleda ? 1.6 : .95),0,.68);
+      const rojo = sol*(nieve || ribera ? 16 : campo ? 63 : 51);
+      const oro = sol*(campo ? 42 : 30), cielo = sol*(ribera ? 41 : 7);
+      const sombraR = campo || arboleda ? 7 : tinta[0];
+      const sombraG = campo || arboleda ? 54 : tinta[1];
+      const sombraB = campo || arboleda ? 81 : tinta[2];
       for (let v=y;v<Math.min(y+2,h);v++) for (let j=(x+v*w)*4;j<(Math.min(x+3,w)+v*w)*4;j+=4) {
-        D[j] += (tinta[0]-D[j])*azul + sol*(nieve ? 16 : 51);
-        D[j+1] += (tinta[1]-D[j+1])*azul + sol*30;
-        D[j+2] += (tinta[2]-D[j+2])*azul + sol*7;
+        D[j] += (sombraR-D[j])*azul + rojo;
+        D[j+1] += (sombraG-D[j+1])*azul + oro;
+        D[j+2] += (sombraB-D[j+2])*azul + cielo;
       }
     }
     // Acentos pequeños de color por grupos, con un centro de camino despejado.
     const verde = paleta('12454e 317d53 77ad47 bcd34f f3ec83');
     const flores = paleta('f7d264 ffface fe8590 98dded');
+    const enPrado = (x,y,c,k) => {
+      const i=x+y*w, t=T[i];
+      if (!RD[i] && (t===4 || t===5 || t===8 || t===9 || t===13)) pintar(x,y,c,k);
+    };
     for (let a=0; a<(mundo ? 23500 : 4800);a++) {
       const x=r()*w|0, y=r()*h|0, i=x+w*y, j=i*4;
       if (mundo ? (RD[i] || ![4,5,8,9,13].includes(T[i])) : (D[j+1]<D[j]+11 || D[j+2]>D[j+1] || aldea || nieve)) continue;
@@ -329,13 +444,26 @@
         if (mundo && (RD[xx+yy*w] || T[xx+yy*w]!==T[i])) continue;
         pintar(xx+1,yy+1,tinta,.48);
         const n = alto*r()+1|0;
+        if (mundo) {
+          const lado = xx<x ? -1 : 1, base = claro ? 2 : 1;
+          for (let b=0;b<n;b++) {
+            const X=xx+lado*(b>>1), Y=yy-b;
+            enPrado(X,Y,brotesPrado[base+(b===n-1 ? 2 : b>1 ? 1 : 0)],.8);
+          }
+          continue;
+        }
         for (let b=0;b<n;b++) pintar(xx-(b>>1),yy-b,verde[claro ? 3 : 0],.7);
         if (flor && k<3) {
           pintar(xx-1,yy-n+1,[143,63,66]); pintar(xx-1,yy-n,flor);
           pintar(xx,yy-n,flor); pintar(xx-1,yy-n-1,[255,251,188]);
         }
       }
+      if (mundo && flor && !RD[i-7] && !RD[i+7] && !RD[i-7*w]) {
+        const tipo = Math.min(3,Math.floor(vn(x*.017,y*.017,27)*4));
+        manojos(x,y,enPrado,tipo,D[j+1]>140);
+      }
     }
+    if (mundo) nenufares(w,h,T,RD,pintar);
     // Los bancales y el borde del agua no terminan en un corte recto.
     if (mundo) for (let j=2;j<h-2;j+=2) for (let k=2;k<w-2;k+=2) {
       const i=j*w+k;
@@ -355,6 +483,7 @@
       }
     }
     // Sombra de contacto, silueta proyectada y luz derramada en la calle.
+    const luzCedro = [245,232,128], haz = sr(469);
     const hojas = paleta('f68424 d14530 ffbd48 fd947b ffb6c8 ffe5c9');
     for (const o of O) {
       const {spr:s,x,y} = o;
@@ -373,6 +502,17 @@
           const radio = o.lamp ? 49 : s.tejado ? ancho*.57 : 66;
           mancha(x,y+6,radio,47,[253,98,33],.43);
           mancha(x,y+7,radio*.69,24,[255,208,91],.45);
+        }
+      }
+      // Proyección quebrada de las ramas en los bordes de los claros.
+      // Semilla aparte para conservar la distribución de hojas y caminos.
+      if (mundo && arbol && alto>36) {
+        const a=x+alto*.33, b=y+alto*.17;
+        for (let n=0;n<7;n++) {
+          const u = (haz()-.5)*ancho, v = (haz()-.5)*alto*.28;
+          const rx = Math.ceil(2+haz()*5);
+          mancha(a+u+v,b+v,rx,3,tinta,.24,1);
+          if (n%3===0) mancha(a+u+v-5,b+v-3,rx-1,2,luzCedro,.23,.8);
         }
       }
       if (arbol && (o.kind==='sakura' || o.kind==='momiji') && !aldea) {
@@ -1374,7 +1514,7 @@
       // edificios como cajas: al girar se ven dos caras a la vez (una se angosta con cos, la siguiente crece con sen), como si la cámara diera la vuelta alrededor
       const facesOf = (o) => o.caras || (o.spr && o.spr.caras);
       const isLoose = (o) => !!(o.spr && (o.suelto || o.spr.suelto));
-      const isBox = (o) => !isLoose(o) && !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
+      const isBox = (o) => !o.spr?.radial && !isLoose(o) && !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
       // fondo de la planta medido en el mapa de choques: cuánto está bloqueado hacia el norte desde el punto de apoyo
       const footD = (o) => { if (o._fd != null) return o._fd; let d = 0; const bl = (x, y) => { try { return scene.blocked(x, y, x, y + 1); } catch (e) { return false; } }; let y = o.y - 1; while (y > 0 && !bl(o.x, y) && d < 30) { y--; d++; } let n = 0; while (y > 0 && bl(o.x, y) && n < 260) { y--; n++; } return (o._fd = n ? Math.min(Math.round(o.spr.w * .9), n + d) : 12); };
       const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : Math.max(footD(o), Math.round(Math.min(s0.w, s0.h) * .55)));
@@ -1386,9 +1526,9 @@
       // La altura se proyecta en vertical; ambas dimensiones de la planta giran
       // con el suelo. También en las cuatro paradas, sin sustituir el volumen
       // por una lámina cuando queda un solo muro de frente.
-      const drawBuilding = (s, G, vis, SW, SE, NW, nivel = 0) => {
-        const { fw, fd } = G, z = view.z, roof = s.tejado;
-        const wall = roof ? s.ay - s.alero : 96;
+      const drawBuilding = (s, G, vis, SW, SE, NW, nivel = 0, cuerpo = null) => {
+        const { fw, fd } = G, z = view.z, roof = cuerpo ? cuerpo.techo : s.tejado;
+        const wall = cuerpo ? cuerpo.alto : roof ? s.ay - s.alero : 96;
         const ux = (SE[0] - SW[0]) / fw, uy = (SE[1] - SW[1]) / fw;
         const vx = (SW[0] - NW[0]) / fd, vy = (SW[1] - NW[1]) / fd;
         g.save();
@@ -1400,11 +1540,58 @@
           g.fillStyle = '#855039';
           for (let y = 9; y < fd; y += 8) g.fillRect(2, y, fw - 4, 1);
         }
+        if (s.centro) {
+          // Una sola campana, pila o cubo, suspendido entre cuatro postes.
+          const [sx,sy,w,h,altura,piedra]=s.centro;
+          g.setTransform(ux,uy,vx,vy,NW[0],NW[1]-piedra*z);
+          g.fillStyle='#8e7564'; g.fillRect(0,0,fw,fd);
+          g.fillStyle='#ba9c79'; g.fillRect(3,3,fw-6,fd-6);
+          for(let i=7;i<fd;i+=8) {
+            g.fillStyle='#a28162'; g.fillRect(2,i,fw-4,1);
+            g.fillStyle='#d1a57b'; g.fillRect(2,i+1,fw-4,1);
+          }
+          const cx=NW[0]+(ux*fw+vx*fd)/2, cy=NW[1]+(uy*fw+vy*fd)/2;
+          const poste=(x,y)=>{
+            g.setTransform(z,0,0,z,x,y);
+            g.fillStyle='#492238'; g.fillRect(-4,-wall,8,wall-piedra);
+            g.fillStyle='#c35029'; g.fillRect(-3,-wall,4,wall-piedra);
+            g.fillStyle='#ffbd54'; g.fillRect(-4,-wall+5,8,3);
+          };
+          const pies=[NW,SW,SE,[NW[0]+ux*fw,NW[1]+uy*fw]].sort((a,b)=>a[1]-b[1]);
+          for(const [x,y] of pies) if(y<cy) poste(x,y);
+          g.setTransform(z,0,0,z,cx,cy);
+          if (altura<wall) {
+            g.fillStyle='#512937'; g.fillRect(-2,-wall,4,wall-altura+1);
+          }
+          const ancho=Math.min(w,Math.max(1,(Math.abs(ux)*fw+Math.abs(vx)*fd)/z-8));
+          g.drawImage(s.cv,sx,sy,w,h,-ancho/2,-altura,ancho,h);
+          for(const [x,y] of pies) if(y>=cy) poste(x,y);
+        }
         for (const { k, A, B } of vis) {
           const q = k === 0 ? s : (s.caras || G.F)[k], side = k % 2, w = side ? fd : fw;
           if (!q) continue;
           g.setTransform((B[0] - A[0]) / w, (B[1] - A[1]) / w, 0, z, A[0], A[1] - nivel*z);
-          if (s.toldo) {
+          if (s.centro) {
+            const piedra=s.centro[5];
+            g.fillStyle=k===1 || k===2 ? '#695054' : '#95786a'; g.fillRect(0,-piedra,w,piedra);
+            g.fillStyle='#46323d'; g.fillRect(0,-piedra,w,2);
+            for(let i=14;i<w;i+=19) g.fillRect(i,-piedra,1,piedra);
+            g.fillStyle='#3e2235'; g.fillRect(-3,-wall,w+6,6);
+          } else if (cuerpo) {
+            const [m,inicio,fin] = side ? cuerpo.lado : cuerpo.frente;
+            if (!cuerpo.abierto) {
+              g.fillStyle = '#552632'; g.fillRect(-.5,-wall-1,w+1,wall+1);
+            }
+            g.drawImage(q.cv,m,inicio,q.w-2*m,fin-inicio,0,-wall,w,wall);
+            if (s.sorin && !nivel) {
+              g.drawImage(s.cv,25,398,100,20,0,-20,w,20);
+            }
+            if (k===1 || k===2) {
+              g.fillStyle = '#25153630';
+              if (!cuerpo.abierto) g.fillRect(0,-wall,w,wall);
+            }
+            g.fillStyle = '#1b112e55'; g.fillRect(0,-wall,w,5);
+          } else if (s.toldo) {
             g.fillStyle = '#462839'; g.fillRect(0, -46, w, 46);
             const m = side ? 3 : 4;
             g.drawImage(q.cv, m, 12, q.w - m * 2, q.ay - 12, 0, -wall, w, wall);
@@ -1427,12 +1614,36 @@
             }
           }
         }
-        if (s.toldo) {
-          g.setTransform(ux, uy, vx, vy, NW[0], NW[1] - wall * z);
-          g.fillStyle = '#462839'; g.fillRect(-1, -1, fw + 2, fd + 2);
-          g.drawImage(s.cv, 4, 12, 102, 19, 0, 0, fw, fd);
-          g.fillStyle = '#ffdfaf55'; g.fillRect(0, 1, fw, 3);
-          g.fillStyle = '#29173833'; g.fillRect(0, fd - 6, fw, 6);
+        if (s.tapa) {
+          // Tapa abombada. Cada capa se apoya sobre la anterior. Las bandas
+          // de latón permanecen alineadas con los herrajes de ambas caras.
+          for(let j=0;j<6;j++){
+            const m=[0,0,1,1,2,4][j];
+            g.setTransform(ux,uy,vx,vy,NW[0],NW[1]-(wall+j)*z);
+            g.drawImage(s.tapa,0,m,fw,fd-2*m,0,m,fw,fd-2*m);
+          }
+        } else if (s.toldo && !s.toldo.width) {
+          g.setTransform(ux,uy,vx,vy,NW[0],NW[1]-wall*z);
+          g.drawImage(s.cv,4,12,102,19,0,0,fw,fd);
+        } else if (s.toldo) {
+          const x=NW[0], y=NW[1]-wall*z, alto=12*z;
+          // Cerrar los dos testeros antes de apoyar la lona inclinada.
+          for(const i of [0, fw]){
+            g.setTransform(vx,vy,0,z,x+ux*i,y+uy*i);
+            g.fillStyle='#582838';
+            g.beginPath(); g.moveTo(0,1); g.lineTo(fd/2,-12); g.lineTo(fd,1); g.closePath(); g.fill();
+            g.fillStyle='#ffc368'; g.fillRect(fd/2-1,-11,2,10);
+          }
+          const X=x+vx*fd/2, Y=y+vy*fd/2-alto;
+          for (const lado of [-1,1]) {
+            const pendiente=vy+lado*alto/(fd/2);
+            if (ux*pendiente-uy*vx<=.001) continue;
+            g.setTransform(ux,uy,vx,pendiente,X,Y);
+            g.drawImage(s.toldo,0,lado<0?0:24,100,24,-2,lado<0?-fd/2-1:0,fw+4,fd/2+1);
+          }
+          g.setTransform(ux,uy,0,z,X,Y);
+          g.fillStyle='#532535'; g.fillRect(-3,-2,fw+6,3);
+          g.fillStyle='#ffc768'; g.fillRect(-3,-2,fw+6,1);
         } else {
           // Los bordes exteriores sobresalen de los muros en las dos direcciones.
           // Cada plano va desde la cumbrera a SU borde. La normal proyectada
@@ -1482,6 +1693,20 @@
           };
           viga(teja ? '#231d37' : '#482339',radio*2+1,radio);
           viga(teja ? '#95a8b0' : '#e89551',radio,radio*1.6);
+          if (s.fronton && vis.some(f=>f.k===0)) {
+            // El frontón se levanta del faldón sur, junto a la cumbrera.
+            const cx=rx+ux*ancho/2, cy=ry+uy*ancho/2;
+            g.setTransform(ux,uy,vx*.56,z*.80+vy*.56,cx,cy-6*z);
+            g.drawImage(s.fronton,-70,0);
+          }
+          if (cuerpo && !s.sorin) {
+            for (const u of [corte,ancho-corte]) {
+              g.setTransform(z,0,0,z,rx+ux*u,ry+uy*u);
+              g.fillStyle='#201e35'; g.fillRect(-5,-11,10,12);
+              g.fillStyle='#d78130'; g.fillRect(-3,-9,6,6);
+              g.fillStyle='#ffe6a1'; g.fillRect(-2,-9,3,3);
+            }
+          }
           if (s.aguja) {
             g.setTransform(z,0,0,z,rx+ux*ancho/2,ry+uy*ancho/2);
             g.fillStyle='#302036'; g.fillRect(-1,-15,2,15);
@@ -1504,6 +1729,25 @@
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
         const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > (s0.tejado || s0.toldo ? .0001 : .02)).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        if (s0.cuerpos) {
+          // Cada planta se apoya en el cuerpo anterior. La aguja es única
+          // y va en el eje del edificio, nunca en las dos caras visibles.
+          for (const cuerpo of s0.cuerpos) {
+            const {fw,fd,base}=cuerpo, cy=yS-G.fd/2;
+            const esquinas=[P(x0w-fw/2,cy+fd/2),P(x0w+fw/2,cy+fd/2),
+              P(x0w+fw/2,cy-fd/2),P(x0w-fw/2,cy-fd/2)];
+            const lados=vis.map(({k})=>({k,A:esquinas[k],B:esquinas[(k+1)%4]}));
+            drawBuilding(s0,{fw,fd,F:G.F},lados,esquinas[0],esquinas[1],esquinas[3],base,cuerpo);
+          }
+          if (s0.sorin) {
+            const ultimo=s0.cuerpos[s0.cuerpos.length-1];
+            const [x,y]=P(x0w,yS-G.fd/2);
+            const cima=ultimo.base+ultimo.alto+ultimo.techo.alto+5;
+            g.save(); g.setTransform(view.z,0,0,view.z,x,y-cima*view.z);
+            g.drawImage(s0.cv,64,0,22,86,-11,-84,22,86); g.restore();
+          }
+          return;
+        }
         if (s0.tejado || s0.toldo) {
           drawBuilding(s0, G, vis, SW, SE, NW);
           if (s0.pisos) s0.pisos.forEach((p,i) => drawBuilding(p,G,vis,SW,SE,NW,15+i*13));
@@ -1517,7 +1761,7 @@
       const drawLoose = (o, sx, sy) => { const F = facesOf(o) || {}, s0 = o.spr; const u = ((view.a / (Math.PI / 2)) % 4 + 4) % 4, k0 = Math.floor(u) % 4, k1 = (k0 + 1) % 4; let f = u - Math.floor(u); f = clamp((f - .3) / .4, 0, 1); f = f * f * (3 - 2 * f);
         const X = Vx(sx, sy), Y = Vy(sx, sy); const faceOf = (k) => k === 0 ? { s: s0, m: 1 } : F[k] ? { s: F[k], m: 1 } : { s: s0, m: k === 2 ? -1 : 1 };
         [[k0, 1 - f], [k1, f]].forEach(([k, w]) => { if (w < .02) return; const q = faceOf(k); const sc = Math.max(.08, w) * q.m; g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); o.spr = q.s; drawObj(o, sx, sy); }); o.spr = s0; };
-      const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
+      const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.spr.radial && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
       // Al mirar al norte las cubiertas entran en pantalla antes que sus cimientos.
       const margenTecho = VM && VM[3] < 0 ? Math.ceil(-Math.cos(view.a) * s.maxH / view.tilt) : 0;
@@ -1595,7 +1839,11 @@
           continue;
         }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
-        if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
+        if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) {
+          if (o.sec != null) g.globalAlpha=o.sec;
+          drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o);
+          g.globalAlpha=1; continue;
+        }
         if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
@@ -1968,29 +2216,62 @@
         g.restore();
       }
     };
-    // ---- transición épica de pelea: tajo de katana, la pantalla se parte y estalla en pixeles
-    const snap = () => { const c = document.createElement('canvas'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+    // ---- entrada y vuelta de la pelea con el reloj de pausa del mapa
     const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const st = (now) => { const k = Math.min(1, (now - t0) / ms); fn(k, now - t0); if (k < 1 && !closed) requestAnimationFrame(st); else res(); }; requestAnimationFrame(st); });
     const kanji = (k, sub) => { const e = $('.pm-kanji'); e.querySelector('b').textContent = k; e.querySelector('small').textContent = sub; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
-    const transBattle = async (en) => { root.classList.add('pm-trans'); const shot = snap(); SX.battle(); const HP = toScr(hero.x, hero.y), EP = en ? toScr(en.x, en.y) : null; const hx = HP[0], hy = HP[1] - 30; const ex = EP ? EP[0] : hx + 20, ey = EP ? EP[1] - 24 : hy; const cx = (hx + ex) / 2, cy = (hy + ey) / 2;
-      fg.setTransform(1, 0, 0, 1, 0, 0);
-      // 1) congelar: destellos en negativo
-      await anim(380, (k) => { fg.clearRect(0, 0, W, Hh); fg.drawImage(shot, 0, 0); const f = Math.floor(k * 6); if (f % 2 === 0) { fg.globalCompositeOperation = 'difference'; fg.fillStyle = '#fff'; fg.fillRect(0, 0, W, Hh); fg.globalCompositeOperation = 'source-over'; } fg.fillStyle = `rgba(20,0,30,${k * .4})`; fg.fillRect(0, 0, W, Hh); });
-      // 2) tajo diagonal de katana
-      const ang = -.42, dx = Math.cos(ang), dy = Math.sin(ang); const L = Math.hypot(W, Hh);
-      await anim(240, (k) => { fg.clearRect(0, 0, W, Hh); fg.drawImage(shot, 0, 0); fg.fillStyle = 'rgba(20,0,30,.4)'; fg.fillRect(0, 0, W, Hh); const x0 = cx - dx * L, y0 = cy - dy * L; const len = L * 2 * k; for (let t = 0; t < len; t += 1) { const x = x0 + dx * t, y = y0 + dy * t; const w = Math.max(1, 5 * Math.sin(t / (L * 2) * Math.PI)); fg.fillStyle = '#fff'; fg.fillRect(Math.round(x), Math.round(y - w / 2), 1, Math.ceil(w)); fg.fillStyle = 'rgba(255,210,122,.5)'; fg.fillRect(Math.round(x), Math.round(y - w), 1, 1); fg.fillRect(Math.round(x), Math.round(y + w), 1, 1); } });
-      // 3) se parte en dos y estalla en cuadritos que giran hacia afuera
-      const P2 = []; const B = 12; for (let y = 0; y < Hh; y += B) for (let x = 0; x < W; x += B) { const side = ((x + B / 2 - cx) * -dy + (y + B / 2 - cy) * dx) > 0 ? 1 : -1; const d = Math.hypot(x - cx, y - cy); P2.push({ x, y, side, d, vx: (x - cx) / (d + 1) * rnd(80, 200), vy: (y - cy) / (d + 1) * rnd(80, 200) - rnd(0, 60), rot: rnd(-6, 6) }); }
-      kanji('戦', '¡Combate!');
-      await anim(760, (k, ms) => { fg.setTransform(1, 0, 0, 1, 0, 0); const bg = fg.createRadialGradient(cx, cy, 2, cx, cy, L * .7); bg.addColorStop(0, '#5a0a2a'); bg.addColorStop(.5, '#1a0420'); bg.addColorStop(1, '#05020a'); fg.fillStyle = bg; fg.fillRect(0, 0, W, Hh);
-        // espiral de rayos rojos
-        fg.save(); fg.translate(cx, cy); fg.rotate(k * 2); for (let i = 0; i < 14; i++) { fg.rotate(Math.PI * 2 / 14); fg.fillStyle = i % 2 ? 'rgba(255,90,110,.18)' : 'rgba(255,210,122,.12)'; fg.beginPath(); fg.moveTo(0, 0); fg.lineTo(L, -14); fg.lineTo(L, 14); fg.fill(); } fg.restore();
-        const t = ms / 1000; for (const p of P2) { const sep = Math.min(1, k * 4) * 10; const del = clamp((t - .12 - p.d / 900), 0, 2); const ox = -dy * p.side * sep + p.vx * del * del * 2.2, oy = dx * p.side * sep + p.vy * del * del * 2.2 + 120 * del * del; const sc = Math.max(0, 1 - del * 1.6); if (sc <= 0) continue; fg.save(); fg.translate(p.x + B / 2 + ox, p.y + B / 2 + oy); fg.rotate(p.rot * del); fg.scale(sc, sc); fg.drawImage(shot, p.x, p.y, B, B, -B / 2, -B / 2, B, B); fg.restore(); } });
-      await anim(260, (k) => { fg.fillStyle = `rgba(255,250,240,${k})`; fg.fillRect(0, 0, W, Hh); }); root.classList.remove('pm-trans'); };
-    // abrir en círculo desde el héroe (al volver de la pelea)
-    const iris = async (open) => { const hx = hero.x - cam.x, hy = hero.y - cam.y - 30; const L = Math.hypot(W, Hh); render(0);
-      await anim(620, (k) => { fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); fg.fillStyle = '#0a0612'; const r = (open ? k : 1 - k) * L; fg.beginPath(); fg.rect(0, 0, W, Hh); for (let a = 0; a <= 64; a++) { const an = -a / 64 * Math.PI * 2; const rr = r + (a % 2 ? 0 : Math.min(8, r * .1)); fg.lineTo(hx + Math.cos(an) * rr, hy + Math.sin(an) * rr); } fg.fill('evenodd'); });
-      fg.clearRect(0, 0, W, Hh); };
+    const transBattle = async en => {
+      const E = RP(), marca = $('.pm-kanji');
+      const corte = E?.corteEncuentro && E.modoCine?.() !== 'ninguna' &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      root.classList.add('pm-trans');
+      try {
+        SX.battle();
+        if (corte) {
+          marca.style.animationDuration = '740ms';
+          kanji('戦', '¡Combate!');
+        }
+        await anim(corte ? 820 : 145, t => {
+          const k = clamp(t, 0, 1);
+          fg.setTransform(1,0,0,1,0,0);
+          fg.clearRect(0,0,W,Hh);
+          fg.fillStyle = corte ? 'rgba(17,6,32,' + Math.min(.56, k * 1.45) + ')'
+            : 'rgba(10,6,18,' + k + ')';
+          fg.fillRect(0,0,W,Hh);
+          if (!corte) return;
+          const a = toScr(hero.x,hero.y);
+          const b = en && Number.isFinite(en.x) && Number.isFinite(en.y) ? toScr(en.x,en.y) : a;
+          const x = clamp((a[0]+b[0])/2,0,W), y = clamp((a[1]+b[1])/2-26,0,Hh);
+          const fase = clamp((k-.32)/.64,0,1);
+          E.corteEncuentro(fg,W,Hh,x,y,fase*fase*(3-2*fase));
+        });
+      } finally {
+        marca.classList.remove('on');
+        marca.style.animationDuration = '';
+        root.classList.remove('pm-trans');
+      }
+    };
+    // El iris de vuelta debe nacer en la cara proyectada, también tras L1/R1.
+    const iris = async open => {
+      render(0);
+      const suave = RP()?.modoCine?.() === 'ninguna' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      await anim(suave ? 145 : 510, t => {
+        const k = clamp(t,0,1), avance = open ? k : 1-k;
+        const [x,y] = toScr(hero.x,hero.y);
+        fg.setTransform(1,0,0,1,0,0);
+        fg.clearRect(0,0,W,Hh);
+        fg.fillStyle = suave ? 'rgba(10,6,18,' + (1-avance) + ')' : '#0a0612';
+        fg.fillRect(0,0,W,Hh);
+        if (suave || avance <= 0) return;
+        const radio = Math.hypot(Math.max(x,W-x),Math.max(y-30,Hh-y+30)) + 1;
+        fg.save();
+        fg.globalCompositeOperation = 'destination-out';
+        fg.beginPath();
+        fg.arc(x,y-30,radio*avance*avance*(3-2*avance),0,Math.PI*2);
+        fg.fill();
+        fg.restore();
+      });
+      fg.clearRect(0,0,W,Hh);
+    };
     // ---- puertas de shōji que se cierran y se abren (entrar y salir de ciudades)
     const shojiTex = (() => { const p = new (RP().Px)(64, 96); const WD = ramp('#7a4e34'), PA = HX('#f6efe0'), PA2 = HX('#e6dcc6'); for (let y = 0; y < 96; y++) for (let x = 0; x < 64; x++) { let c = (x + y) % 7 === 0 ? PA2 : PA; if (x < 3 || x > 60 || y < 3 || y > 92) c = WD[x < 2 || y < 2 ? 4 : 2]; else if ((x - 3) % 15 < 2 || (y - 3) % 18 < 2) c = WD[(x - 3) % 15 === 0 || (y - 3) % 18 === 0 ? 3 : 1]; p.set(x, y, c); } p.ell(54, 48, 3, 6, WD, {}); p.ell(54, 48, 1.5, 4, WD[0], { flat: 1 }); return p.canvas(); })();
     const shoji = async (close, mid) => { SX.shoji(); root.classList.toggle('pm-trans', close); await anim(close ? 520 : 600, (k) => { const e = close ? 1 - Math.pow(1 - k, 3) : 1 - (k < .15 ? 0 : Math.pow((k - .15) / .85, 2)); fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); const half = Math.ceil(W / 2); const off = Math.round((1 - e) * half); const ph = Math.ceil(Hh / 96) + 1, pw = Math.ceil(half / 64) + 1; for (let side = 0; side < 2; side++) { const x0 = side ? half + off : -off; for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) fg.drawImage(shojiTex, side ? x0 + i * 64 : x0 + half - (i + 1) * 64, j * 96); fg.fillStyle = 'rgba(30,14,10,.35)'; fg.fillRect(side ? x0 : x0 + half - 3, 0, 3, Hh); } }); if (mid) await mid(); };

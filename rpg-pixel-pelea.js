@@ -19,6 +19,42 @@
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const ease = (k) => 1 - Math.pow(1 - k, 3);
 
+  // Una misma abertura de tinta enlaza el mapa y la pelea. Las dos hojas
+  // cubren todo el lienzo al cerrarse, incluso en vertical o al redimensionar.
+  E.corteEncuentro = (g, w, h, x, y, cerrado) => {
+    if (cerrado <= 0) return;
+    g.save();
+    const largo = Math.hypot(w, h), angulo = -.34;
+    const margen = Math.max(x, w - x) * Math.abs(Math.sin(angulo)) +
+      Math.max(y, h - y) * Math.cos(angulo);
+    const hueco = (1 - cerrado) * (margen + 12) - 8;
+    g.translate(x, y);
+    g.rotate(angulo);
+    for (const signo of [-1, 1]) {
+      g.save();
+      g.scale(signo, signo);
+      g.fillStyle = '#0a0612';
+      g.fillRect(-largo, hueco, 2*largo, largo + 12);
+      if (cerrado < 1) {
+        g.globalAlpha = Math.min(1, (1-cerrado)*8);
+        g.fillStyle = '#471835'; g.fillRect(-largo, hueco, 2*largo, 9);
+        g.fillStyle = '#cb4935'; g.fillRect(-largo, hueco, 2*largo, 4);
+        g.fillStyle = '#ffca70'; g.fillRect(-largo, hueco, 2*largo, 1);
+        g.fillStyle = '#fff7cb';
+        const punta = (cerrado * 2 - 1) * largo;
+        g.fillRect(punta - largo*.55, hueco - 1, largo*.55, 2);
+        for (let i = 1; i <= 8; i++) {
+          const d = i / 9, dx = punta - largo * d;
+          g.fillStyle = i % 3 ? '#f7af51' : '#fff4c9';
+          g.fillRect(dx, hueco + 5 + i%3, 2 + i%4, 1);
+          g.fillRect(dx, hueco - 2 - i%4, 1 + i%2, 1);
+        }
+      }
+      g.restore();
+    }
+    g.restore();
+  };
+
   // Turnarse al hablar da espacio a los compañeros, sin escribir en la partida
   // ni consumir azar de la pelea. Un se expresa con el cuerpo, como en el templo.
   let turnoVoz = 0;
@@ -143,7 +179,7 @@
 
   // ------------------------------------------------------------------ la pelea
   const demo = (opts = {}) => new Promise((resolveBattle) => {
-    const auto = !!opts.auto; const root = document.createElement('div'); root.className = 'px-root'; document.body.appendChild(root);
+    const auto = !!opts.auto; const root = document.createElement('div'); root.className = 'px-root'; root.style.backgroundColor = '#0a0612'; document.body.appendChild(root);
     const cv = document.createElement('canvas'); cv.className = 'px-cv'; root.appendChild(cv); const g = cv.getContext('2d');
     let W, H, SC, gy, portrait, BG, techo, sueloHUD;
     const fit = () => {
@@ -1437,6 +1473,39 @@
       }
       g.restore();
     };
+    // Un salto con impulso y aterrizaje por héroe. Sólo se usa la posición
+    // de sus pies y la paleta de su clase, sin alterar el esqueleto ni la IA.
+    const impulso = (u, now) => {
+      const k = clamp((now-u.festejo)/390,0,1);
+      return k < .16 ? Math.round(2*Math.sin(Math.PI*k/.16))
+        : -Math.round(9*Math.sin(Math.PI*(k-.16)/.84));
+    };
+    const laureles = (u, now) => {
+      const k = clamp((now-u.festejo)/500,0,1);
+      if (!k || k >= 1) return;
+      const x = Math.round(u.x), y = Math.round(u.y);
+      g.save();
+      const fuerza = Math.sin(Math.PI*k);
+      g.globalAlpha = .7*fuerza;
+      const luz = g.createRadialGradient(x,y-15,3,x,y-15,52);
+      luz.addColorStop(0,'#ffda84');
+      luz.addColorStop(.48,'#f88a3d80');
+      luz.addColorStop(1,'#e5654c00');
+      g.fillStyle = luz;
+      g.fillRect(x-52,y-67,104,104);
+      g.globalAlpha = fuerza;
+      const tinta = KIC(u);
+      for (let i = 0; i < 12; i++) {
+        const lateral = (i%2 ? 1 : -1) * (14+i*1.6);
+        const dx = Math.round(x + lateral * (.7 + k*.5));
+        const dy = Math.round(y - ease(k)*(20 + (i*13)%48) + 8*k*k);
+        g.fillStyle = i%3 ? '#fff7b2' : tinta;
+        g.fillRect(dx-1,dy,3,1);
+        g.fillRect(dx,dy-1,1,3);
+      }
+      g.restore();
+    };
+    let apertura = 0;
     // El primer RAF puede venir fechado antes de la preparación de los sprites.
     let podio = null;
     const draw = (now) => { let dt = clamp((now - last) / 1000, 0, .05); last = now; if (hold > 0) { hold -= dt; dt *= .06; } T += dt; pollPad();
@@ -1484,6 +1553,10 @@
       const list = U.filter(u => u.hp > 0 || (u.koT || 0) < 1.2).sort((a, b) => a.y - b.y);
       for (const u of list) sombra(u);
       for (const u of list) {
+        if (u.festejo != null && now >= u.festejo) {
+          u.anim = 'win';
+          laureles(u,now);
+        }
         if (u.boss) aureola(u, dt);
         if (u.side && u.hp > 0 && B) kamon(u, dt);
         if ((u.sel || u === objetivo) && u.hp > 0) pisada(u);
@@ -1511,7 +1584,8 @@
             u.sq = (u.sq || 0) + u.sv * h2;
           }
         }
-        const hop = movimiento && u.anim === 'win' && u.hp > 0 ? -Math.round(Math.abs(Math.sin(u.t * 5.5)) * 5) : 0;
+        const hop = u.festejo != null ? impulso(u,now)
+          : movimiento && u.anim === 'win' && u.hp > 0 && E.modoCine() !== 'ninguna' ? -Math.round(Math.abs(Math.sin(u.t * 5.5)) * 5) : 0;
         const x = Math.round(u.x + u.dx), y = Math.round(u.y + u.dy) + hop;
         g.save(); const mirror = u.side ? !u.flip : !!u.flip; if (mirror) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); }
         const sq = movimiento && !marcial ? clamp((u.sq || 0) * .25, -.035, .035) : 0; if (Math.abs(sq) > .015) { g.translate(x, y); g.scale(1 + sq * .55, 1 - sq); g.translate(-x, -y); }
@@ -1599,6 +1673,7 @@
       const vg = g.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .5, Math.max(W, H) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, BG.vig || 'rgba(20,6,30,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
       if (acento) destellos(fase, acento);
       drawHits(dt);
+      if (apertura > 0) E.corteEncuentro(g,W,H,W*.5,H*.46,apertura);
       if (!closed) requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
     // ---------------- entrada: tocar, teclado y control
@@ -1717,6 +1792,7 @@
       let apoyo = 0;
       u.paso = 0;
       await tween(Math.max(.15, d / spd), k => {
+        if (closed) return;
         // Acelerar y frenar en los extremos sin deslizar los pies en el centro.
         const t = k - Math.sin(k * Math.PI * 2) * .65 / (Math.PI * 2);
         u.x = x0 + ((aCasa ? u.hx : x) - x0) * t;
@@ -1914,7 +1990,8 @@
         if (!completo) { pintar(performance.now(), true); return; }
         cerrado = true;
         resGo = null;
-        e.remove(); hud.classList.remove('px-fin');
+        if (opts.selfClose) boton.disabled = true;
+        else { e.remove(); hud.classList.remove('px-fin'); }
         done();
       };
       const pintar = (now, saltar = false) => {
@@ -1952,7 +2029,7 @@
         }
       };
       boton.onclick = ev => { ev.stopPropagation(); avanzar(); };
-      setTimeout(() => { if (!cerrado) resGo = avanzar; }, 250);
+      setTimeout(() => { if (!cerrado && !closed) resGo = avanzar; }, 250);
       pintar(inicio);
       podio = pintar;
     });
@@ -2806,13 +2883,45 @@
       try { await sleep(2050); }
       finally { caja.remove(); hud.classList.remove('px-dialogando'); }
     };
-    const encounter = async () => { if (opts.noEncounter) return; const foes = U.filter(u => u.side); foes.forEach(f => { f.busy = 1; f.x = f.hx + W * .8; });
-      const e = document.createElement('div'); e.className = 'px-enc'; e.innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '<b>!</b>'; root.appendChild(e); sting(); shake = Math.max(shake, .8);
-      requestAnimationFrame(() => e.classList.add('in')); await sleep(auto ? 450 : 750); e.classList.add('out'); setTimeout(() => e.remove(), 900);
-      foes.forEach((f, i) => setTimeout(() => runTo(f, f.hx, f.hy, 300).then(() => { f.busy = 0; f.anim = 'idle'; }), i * 170)); await sleep(500 + foes.length * 170);
-      const names = [...new Set(foes.map(f => f.n))]; const bo = foes.find(f => f.boss); call('');
-      if (!bo && !auto && heroes.length && E.modoCine() !== 'ninguna') return reto(foes, names);
-      await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!', bo ? 'Jefe' : names.join(' · ')); };
+    const encounter = async () => {
+      if (opts.noEncounter) return;
+      const foes = U.filter(u => u.side), bo = foes.find(f => f.boss);
+      const cine = E.modoCine() !== 'ninguna';
+      // La formación se oculta antes del primer cuadro. Cada carrera acaba
+      // con el reloj de pausa y utiliza el destino corregido tras un giro.
+      if (cine && movimiento) {
+        for (const f of foes) {
+          f.busy = 1;
+          f.x = W + (META(f).w || FW);
+        }
+        sting();
+        apertura = 1;
+        hud.style.opacity = '0';
+        await tween(.36, t => {
+          apertura = 1-t*t*(3-2*t);
+          hud.style.opacity = String(clamp((t-.5)*2,0,1));
+        });
+        hud.style.opacity = '';
+        if (closed) return;
+        await Promise.all(foes.map(async (f,i) => {
+          if (i) await sleep(i*130);
+          if (closed) return;
+          f.x = W + (META(f).w || FW);
+          f.y = f.hy;
+          const tiempo = f.boss ? .64 : .46;
+          await runTo(f,f.hx,f.hy,(f.x-f.hx)/tiempo);
+          f.busy = 0;
+        }));
+      } else {
+        cv.style.opacity = hud.style.opacity = '0';
+        await tween(.145, t => { cv.style.opacity = hud.style.opacity = String(t); });
+        cv.style.opacity = hud.style.opacity = '';
+      }
+      if (closed) return;
+      const names = [...new Set(foes.map(f => f.n))];
+      if (!bo && !auto && heroes.length && cine) return reto(foes,names);
+      if (bo || cine) await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!',bo ? 'Jefe' : names.join(' · '));
+    };
     // pasos de historia dentro de la pelea (opts.story.events: {round, steps, join}); los que se muestran aquí no se repiten al final
     const storyRound = async (round) => { for (const ev of SEV) { if (ev.round !== round || ev._shown) continue; ev._shown = 1;
       if (ev.steps && opts.story.play && !auto) { root.style.visibility = 'hidden'; try { await opts.story.play(ev.steps); } catch (e) { console.warn(e); } root.style.visibility = ''; }
@@ -2859,16 +2968,15 @@
       let inicio = retomada?.ronda ? retomada : null;
       if (!inicio) {
         registrar(0);
-        await sleep(300);
-        if (closed) return;
         await encounter();
+        if (closed) return;
         const boss = U.find(u => u.boss), BH = K.rpgPx.BOSS;
         if (boss && BH?.onIntro) {
           try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); }
           BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0;
         }
         if (ren) await banner('Los cuatro recuerdos', 'Ki al máximo · Ren golpea un 25 % más suave');
-        else { call('¡A pelear!', 'big'); await sleep(1300); }
+        else if (E.modoCine() !== 'ninguna') { call('¡A pelear!', 'big'); await sleep(900); }
       } else registrar(inicio.ronda, inicio.orden, inicio.indice);
       while (!closed && alive(0).length && alive(1).length && round < 40) {
         round++;
@@ -2916,14 +3024,26 @@
       if (win) {
         await sleep(360);
         if (closed) return;
-        heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; });
+        const inicioFiesta = performance.now();
+        const festejo = movimiento && E.modoCine() !== 'ninguna';
+        heroes.filter(u => u.hp > 0).forEach((u,i) => {
+          if (festejo) u.festejo = inicioFiesta + i*64;
+          else u.anim = 'win';
+        });
         SX.win();
         if (B) await sleep(650); else await banner('¡Victoria!', '');
         if (closed) return;
         await results();
         if (closed) return;
       } else await banner('Retirada', '');
-      if (opts.selfClose) { await sleep(400); if (!closed) K.rpgPx._close(); }
+      if (opts.selfClose && !closed) {
+        // Conservar los premios hasta el fundido evita un cuadro de HUD
+        // vacío entre «Seguir» y la reapertura del mapa.
+        await tween(movimiento ? .26 : .145, k => {
+          cv.style.opacity = hud.style.opacity = String(1-k*k*(3-2*k));
+        });
+        if (!closed) K.rpgPx._close();
+      }
       resolveBattle({ win });
     })();
     K.rpgPx._dbg = {
