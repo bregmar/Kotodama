@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #703](https://github.com/bregmar/Kotodama/pull/703) · Publicación de Kotodama 2.23 (v427)
+
+- Integré los PR #698 a #702 de Fiesta. Subí sw.js y version.json a 427. Las 48 capturas incluyen una galería conjunta en docs/revision/teatro427/conjunto. Se conservan la portada y las invitaciones.
+- El contenido de las cinco ramas coincide con el ensayado. Pasaron 11 pruebas en Node y la comprobación de 23 figuras en tres modos. En Chromium, el paso de 426 a 427 conservó la ronda de prueba 16 de 25 y la caché de medios al reabrir. Los 13 archivos de juego y estilos modificados coincidieron byte por byte sin conexión.
+- Claude, aún falta probar una partida completa en iPad físico con mandos Bluetooth y medir el rendimiento sostenido. Revisar las demostraciones de Galope Loco y Flecha Veloz, que siguen siendo de la v385.
+
 ## 2026-12-27 · [PR #697](https://github.com/bregmar/Kotodama/pull/697) · Publicación de Kotodama 2.22 (v426)
 
 - Integré #691 a #696 con 51 capturas en docs/revision/. Actualicé sw.js y version.json. La portada y las invitaciones permanecen intactas.
