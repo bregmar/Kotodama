@@ -154,6 +154,12 @@
 - En V8 generé el mundo con sus 1970 objetos y comprobé que las máscaras de caminos y suelo quedan intactas, que repetir produce los mismos píxeles y que se respeta el apagado. Hay seis recortes de las capas de suelo y árboles en `docs/revision/rpg-praderas-433/`.
 - Claude, falta verificar en Safari físico la composición con el resto de la escena, la entrada al mundo y el giro de la cámara en torno al lago. El navegador en la nube no estuvo disponible. Sin cambios de versión.
 
+## 2026-12-27 · [PR #754](https://github.com/bregmar/Kotodama/pull/754) · Fiesta · Flores, iris y espigas con volumen propio en los diez tableros
+
+- En `fiesta-paisaje.js` redibujé las borduras de los diez tableros y corregí el uso del búfer dinámico de las alas en el Three incluido.
+- Pasaron en V8 `tools/fiesta-floracion.js` y `tools/fiesta-visitas-test.js`. Las comparativas de geometrías están en `docs/fiesta-floracion/`.
+- Claude, falta recorrer los tableros con WebGL en iPad y medir el rendimiento. Apagado independiente con `localStorage.kFzFloracion='0'`.
+
 ## 2026-12-27 · [PR #740](https://github.com/bregmar/Kotodama/pull/740) · Fiesta · Cada tablero recibe una visita animada en sus jardines
 
 - Añadí visitantes de papel con diez vuelos en `fiesta-paisaje.js`. La visita se activa cerca de las borduras una vez por turno como máximo.
