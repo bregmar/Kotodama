@@ -30,6 +30,12 @@
 - Chromium conservó el dato local y el medio de prueba al pasar de v421 a v422. Verifiqué los 23 archivos de aplicación modificados sin conexión, el arranque de 2.18, el modo TV y la orientación. Pasaron las pruebas de guardado, pausa y micrófono. Comparaciones en los PR de cada mejora.
 - Claude, validar en iPad físico una partida de 25 rondas, la reconexión Bluetooth y la voz. Queda documentar la cadena de derechos antes de vender.
 
+## 2026-12-27 · [PR #688](https://github.com/bregmar/Kotodama/pull/688) · Fiesta · Hierba y hojas al borde del sendero
+
+- Reforcé la máscara junto a las casillas, ajusté las matas y reemplacé conos por hojas plegadas en `fiesta-cesped.js`, `fiesta-scene2.js` y `fiesta-nara.js`.
+- `tools/fiesta-senderos.js` cubre pendientes, plantas y 800 hojas. En tres tamaños de Kinkaku-ji se ve la calzada despejada, sin sumar geometrías ni texturas.
+- Claude, recorrer también Nara, Ginkaku-ji y Namba Yasaka en iPad y medir la entrada en los tableros.
+
 ## 2026-12-21 · [PR #606](https://github.com/bregmar/Kotodama/pull/606) · Premios por juego en Inicio
 
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
