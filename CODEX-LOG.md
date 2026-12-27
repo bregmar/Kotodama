@@ -1631,6 +1631,13 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #693](https://github.com/bregmar/Kotodama/pull/693) · Fiesta · Galope Loco y Flecha Veloz
+
+- En `fiesta-minis2.js` el trote y la recuperación tras las vallas funcionan para todos. La alternancia, el salto con impulso, el puesto, los metros restantes y el resultado de cada valla se ven durante la carrera.
+- En `fiesta-solo-yabusame.js` el caballo articulado acompaña al jinete. La cámara mantiene el blanco durante el impacto y las piezas ya caen. Las ocho dianas comparten textura. Ajusté las mallas en `fiesta-caballo.js` y las instrucciones en `fiesta-como.js`.
+- Probé los dos minijuegos con Chromium a 1180×820, 820×1180 y 390×844. También comprobé cuatro jugadores sin pulsaciones, tropiezos, tiros duplicados, fallos y movimiento reducido. Hay 19 capturas en `docs/revision/galope426`.
+- Para Claude queda probar audio, ritmo con mando, multitoque y rendimiento en iPad físico, en especial durante el impacto del tiro al arco.
+
 ## 2026-12-27 · [PR #683](https://github.com/bregmar/Kotodama/pull/683) · Fiesta · Apoyos y broche del turno
 
 - Ajusté la altura de las plantas al esmalte. Las sombras y los aros se dibujan juntos. El jugador de turno se distingue por un rombo dorado que mira hacia la cámara.
