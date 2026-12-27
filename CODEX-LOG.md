@@ -42,6 +42,12 @@
 - Pasaron las 22 pruebas de Fiesta. La actualización desde v431 en Chromium conservó la ronda 16 de 25 de prueba y la caché de medios. Los 18 scripts de la app modificados coincidieron sin conexión y los dos clips sirvieron los tramos solicitados. Hay 50 capturas en los seis PR.
 - Claude, falta la partida de 25 rondas en el iPad físico. Abrir con `?rendimiento=1`, revisar la reanudación con mando y táctil y exportar el CSV por ronda. Ver `docs/revision/sesion432/partida.md`. Los ensayos acelerados no determinan la causa del cierre anterior ni la tasa de fotogramas del iPad.
 
+## 2026-12-27 · [PR #745](https://github.com/bregmar/Kotodama/pull/745) · Fiesta · El dado y los peajes del mapa
+
+- En `fiesta-mapa.js`, el anillo del dado y el trazo discontinuo distinguen la tirada del recorrido futuro. En `fiesta.js` las opciones y la confirmación indican el destino y los pasos restantes.
+- Ejecuté `tools/fiesta-dado-mapa-test.js` en V8. Los SVG de `docs/fiesta-dado/` muestran el mismo cruce antes y después.
+- Claude, falta verificar en iPad físico los cruces de tres opciones y el mapa al girar la pantalla.
+
 ## 2026-12-27 · [PR #727](https://github.com/bregmar/Kotodama/pull/727) · Fiesta · Partidas de 25 rondas y medición local
 
 - En `rendimiento.js` añadí un resumen de datos numéricos por ronda, separado entre tablero y minijuegos. Se activa con `?rendimiento=1`. Conserva el inicio de una partida larga y permite recuperar el informe anterior. No registra perfiles ni envía datos.
