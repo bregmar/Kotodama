@@ -84,6 +84,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #689](https://github.com/bregmar/Kotodama/pull/689) · Fiesta · Sombrilla de la visitante
+
+- En `fiesta-gente.js` coloqué el mango en la mano desde la carga y añadí pliegues y rombos al papel. Eliminé una malla por sombrilla.
+- La prueba `tools/fiesta-wagasa.js` sigue el anclaje 300 cuadros y Chromium verificó 122 poses reales de marcha y reposo. Hay capturas del montaje y del resultado en los tres tamaños.
+- Claude, verificar la llegada del modelo al tablero en Safari físico con red lenta y el saludo al caminar.
+
 ## 2026-12-21 · [PR #607](https://github.com/bregmar/Kotodama/pull/607) · Arena · Evita el bloqueo al golpear a Eulo y a otras criaturas con gestos
 
 Corregí en `arena3d.js` el bloqueo observado al golpear a Eulo. El destello usa el color original del cuerpo y los gestos mantienen sus colores. Verifiqué golpe y defensa en 80 variantes, y la vuelta al menú en tres tamaños de pantalla. Hay capturas antes y después en el PR.
