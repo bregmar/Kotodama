@@ -520,7 +520,17 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
           salto(p, p.out);
         });
       }
-      await sleep(hierve ? 855 : 590);
+      // El salto se decide antes de la cámara. En la última ronda
+      // seguir al bañista rezagado del vapor a la orilla sin perder la toalla.
+      const ultimos = P.filter(p => p.inW);
+      if (r === 2 && !quiet && ultimos.length === 1) {
+        const p = ultimos[0];
+        await F.instante(st, 855, {
+          foco:p.home.clone().lerp(p.out,.44).setY(1.27), hasta:p.out.clone().setY(.91),
+          elevacion:.39, giro:p.out.x < 0 ? .13 : -.13, distancia:.72,
+          ancho:1.72, alto:1.96, tags:tg
+        }, () => sleep(855));
+      } else await sleep(hierve ? 855 : 590);
       P.forEach((p, i) => {
         p.pts = Math.round((p.pts + p.got) * 10) / 10;
         tg.set(i, total7(p.pts + ' pts'));
@@ -860,18 +870,28 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
       ball.rotation.y = 0;
       // Subir y desplegar la bola por encima de la cabeza, sin saltos de posición.
       const y0 = ball.position.y;
-      await st.tween(quiet ? 100 : 240, q => { ball.position.y = y0 + (2.32 - y0) * q; });
-      C.tone(270, 0, .32, 'sine', .075, 130);
-      if (!quiet) {
-        st.confetti(ball.position.clone(), 54);
-        st.burst(ball.position.clone(), ['#ffd23a', '#d7261e', '#fff'], 18, { spd: 3 });
-      }
-      act(P[lo].mon, 'fall', 1.15);
-      tg.set(lo, '¡Fuera!');
-      P[lo].mon.userData.tagY = 3.55;
-      tg.place();
-      await st.tween(quiet ? 250 : 600, q => kz.open(q));
-      await sleep(610);
+      const foco = ball.position.clone().setY(1.46);
+      await F.instante(st, 1450, {
+        cuando:!quiet && a.length === 2, foco, hasta:foco.clone().setY(2.06),
+        elevacion:.32, giro:foco.x < 0 ? .18 : -.18, distancia:.58,
+        pico:.36, salida:.58, ancho:1.85, alto:2.01, tags:tg
+      }, async cine => {
+        await st.tween(quiet ? 100 : 240, q => { ball.position.y = y0 + (2.32 - y0) * q; });
+        C.tone(270, 0, .32, 'sine', .075, 130);
+        if (!quiet) {
+          st.confetti(ball.position.clone(), 54);
+          st.burst(ball.position.clone(), ['#ffd23a', '#d7261e', '#fff'], 18, { spd: 3 });
+        }
+        act(P[lo].mon, 'fall', 1.15);
+        tg.set(lo, '¡Fuera!');
+        P[lo].mon.userData.tagY = 3.55;
+        tg.place();
+        await st.tween(quiet ? 250 : 600, q => {
+          kz.open(q);
+          if (cine) ball.rotation.y = .2*Math.sin(q*Math.PI);
+        });
+        await sleep(610);
+      });
       ball.visible = false;
       P[lo].mat.material.color.set(0x888888);
       tg.set(lo, '');

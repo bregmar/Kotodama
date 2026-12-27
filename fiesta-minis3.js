@@ -271,12 +271,26 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
       sinPunto = 0;
       const p = P[w], q = P[1 - w], x0 = p.mon.position.x, dir = w ? -1 : 1;
       P[w].pts++; G.FZ_OIDO?.marcador?.(P, 'pts');
-        // el que pega: alza la espada (furikaburi) y da un paso largo (fumikomi) hasta quedar a distancia de golpe, sin chocar con el rival
-        const y0 = p.mon.position.y, hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
+      // El paso, la flexión del bambú y la retirada ocupan los mismos 1050 ms.
+      const y0 = p.mon.position.y, hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
+      const foco = new TH.Vector3((x1 + q.mon.position.x)*.5, 1.02, 0);
+      await F.instante(st, 1050, {
+        cuando:p.pts === 2, foco, giro:-dir*.19, elevacion:.12,
+        pico:.36, salida:.55, distancia:.64, ancho:1.65, alto:1.48, tags:tg
+      }, async cine => {
         await st.tween(150, k => { p.ang = .35 + (1.9 - .35) * k; q.side = .55 * k; q.ang = .35 - .45 * k; });
         await st.tween(170, k => { p.mon.position.x = x0 + (x1 - x0) * k; p.mon.position.y = y0 + .055 * Math.sin(k * Math.PI); p.ang = 1.9 + (hitAng - 1.9) * k; });
         C.sfx.hit(); Z().drum && Z().drum(160); st.burst(q.mon.position.clone().setY(1.45), ['#fff', '#ffd45a'], 18, { spd: 4 }); act(q.mon, 'fall', 1.4); q.mon.userData.hitK = 1; C.banner('<b class="big">¡MEN!</b>', 450, 'cd');
-        await sleep(350); await st.tween(380, k => { p.mon.position.x = x1 + (x0 - x1) * k; p.ang = hitAng + (.35 - hitAng) * k; q.side = .55 * (1 - k); q.ang = -.1 + .45 * k; }); if (p.pts < 2) act(p.mon, 'cheer', 1.4); tg.set(w, 'Punto · ' + p.pts + ' / 2'); tg.place();
+        if (cine) await st.tween(350, (_, t) => { p.ang = hitAng + .11*Math.sin(t*Math.PI)*(1-t); });
+        else await sleep(350);
+        await st.tween(380, k => {
+          p.mon.position.x = x1 + (x0 - x1)*k;
+          p.ang = hitAng + (.35 - hitAng)*k;
+          q.side = .55*(1-k); q.ang = -.1 + .45*k;
+        });
+      });
+      if (p.pts < 2) act(p.mon, 'cheer', 1.4);
+      tg.set(w, 'Punto · ' + p.pts + ' / 2'); tg.place();
       if (P[w].pts < 2) await sleep(1000);
     }
     off(); const ku = st.upd.indexOf(swUpd); if (ku >= 0) st.upd.splice(ku, 1);
@@ -464,12 +478,19 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
       if (won >= 0) { P[won].pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); C.sfx.coin(2); if (P[won].pts < 4) act(P[won].mon, 'jump', 1); tg.set(won, W[1] + ' · ' + P[won].pts + ' / 4'); tg.place();
         st.burst(card.position.clone(), ['#ffd45a', '#fff'], 12, { spd: 3 });
         const home = card.position.clone(), face = card.material[2];
-        await st.tween(700,k=>{
+        const lado = Math.sign(P[won].x), destino = home.clone();
+        destino.x += (P[won].x-home.x)*.58;
+        destino.y += .76;
+        await F.instante(st, 700, {
+          cuando:P[won].pts === 4 || ronda === 12, foco:home, hasta:destino, tags:tg,
+          giro:-lado*.12, elevacion:.68, distancia:.74, ancho:1.35, alto:1.22
+        }, cine => st.tween(700, k => {
           const a = Math.sin(k*Math.PI);
-          card.position.x = home.x + (P[won].x-home.x)*a*.58;
-          card.position.y = home.y + .76*a;
-          card.rotation.x = a*.68; face.emissive.setRGB(.28*a,.17*a,0);
-        });
+          card.position.lerpVectors(home, destino, a);
+          card.rotation.x = a*.68;
+          if (cine) card.rotation.z = lado*.09*Math.sin(k*2*Math.PI);
+          face.emissive.setRGB(.28*a,.17*a,0);
+        }));
       } else await C.banner(aciertos.every(Number.isFinite) ? '¡Al mismo tiempo! · Nadie suma' : W[1] + ' · ' + W[2], 1100); }
     box.remove();
     try { return await cierre(st, P, 1250, { tags:tg, elevacion:.43 }); }
