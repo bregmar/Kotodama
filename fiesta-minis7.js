@@ -196,7 +196,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
     P.forEach(p => { p.sline.visible = true; });
     const ck = F.clock(D); const seed = rnd(0, 9);
     await F.runLoop(st, (t, dt) => { ck.set(t); bg(t, dt); const zx = Math.sin(t * .9 + seed) * 1.15 + Math.sin(t * 2.1 + seed * 2) * .35 * Math.min(1, t / 10);
-      P.forEach((p, i) => { p.zone.position.x = zx * VX; p.wt.offset.y -= dt * .9; const gust = Math.sin(t * 1.7 + i * 1.3) * .6; // ráfaga que empuja
+      P.forEach((p, i) => { p.zone.position.x = zx * VX; p.wt.offset.y -= dt * .9; const gust = Math.sin(t * 1.7 + seed) * .6; // ráfaga que empuja
         if (p.cpu) { p.cool -= dt; if (p.cool <= 0) { const err = (1 - p.skill) * Math.sin(t * 1.3 + i) * .9; const d = (zx + err) - (p.x + p.v * .45); if (Math.abs(d) > .2) press(i, d > 0 ? 1 : 0); p.cool = rnd(.18, .35); } }
         p.v += gust * dt; p.v *= Math.pow(.25, dt); p.x += p.v * dt; if (Math.abs(p.x) > 1.9) { p.x = Math.sign(p.x) * 1.9; p.v = 0; }
         const inside = Math.abs(p.x - zx) < .75;
@@ -205,7 +205,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         p.h = 3 + 3.9 * (1 - Math.exp(-(p.alt - 5) / 40)); p.kite.scale.setScalar(1 - .22 * (p.h - 3) / 3.9);
         if (inside && !p.was) { st.burst(p.kite.getWorldPosition(V3()), ['#ffe27a', '#ffffff'], 6, { spd: 1.2, size: .3 }); } p.was = inside;
         p.zone.material.opacity = inside ? .95 : .55; p.sparks.forEach((s, k) => { const u = ((t * .35 + s.userData.o) % 1); s.position.set(Math.sin(t * 2 + k) * .45 * VX, -4.5 + u * 9, .05); s.material.opacity = Math.sin(u * Math.PI) * (inside ? 1 : .5); });
-        const kx = p.x * VX, ky = p.h + Math.sin(t * 3 + i) * .15; p.kite.position.set(kx, ky, -2); p.kite.rotation.z = -p.v * .15 + Math.sin(t * 4 + i) * .08; p.kite.rotation.x = -.15 + Math.sin(t * 2.3 + i) * .06;
+        const kx = p.x * VX, ky = p.h + Math.sin(t * 3 + i) * .15; p.kite.position.set(kx, ky, -2); p.kite.rotation.z += (Math.max(-.52, Math.min(.52, -p.v * .15)) + Math.sin(t * 4 + i) * .08 - p.kite.rotation.z) * (1 - Math.exp(-dt * 12)); p.kite.rotation.x = -.15 + Math.sin(t * 2.3 + i) * .06;
         p.tails.forEach(({ sx, segs }, j) => segs.forEach((b, k) => { if (k % 2 === 1) b.material.color.setHex(p.run >= k + 1 ? 0xffd137 : 0xffffff);
           b.position.set(sx * (1 - k * .05) + Math.sin(t * 6 - k * .7 + j) * .045 * (k + 1) + p.v * .03 * k, -.85 - k * .27, -.02 * k); b.rotation.z = Math.sin(t * 6 - k * .7 + j) * .3; }));
         p.mon.rotation.y = Math.max(-.5, Math.min(.5, kx * .25)); // mira hacia su cometa
@@ -218,7 +218,11 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         arr.needsUpdate = true;
         // En vertical, mostrar metros y segundos en dos filas.
         const metros = Math.round(p.alt), tiempo = p.in.toFixed(1);
-        tg.set(i, `<span style="display:block;text-align:center;color:#282349">${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${tiempo} s</span></span>`); });
+        // Mismo viento para los cuatro. Avisar antes de salir de la corriente por inercia.
+        const desvio = p.x + p.v * .22 - zx;
+        const corregir = !p.cpu && (!inside || Math.abs(desvio) > .72);
+        const rumbo = corregir ? (desvio < 0 ? '→' : '←') : '';
+        tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${tiempo} s</span></span>`); });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm();
     P.forEach(p => {
@@ -473,7 +477,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       state = 'go';
       const aviso = aviso7();
       const vapor = k => {
-        aviso.innerHTML = `<span>${k === 3 ? '¡Sal ya!' : 'Vapor'}</span>` +
+        aviso.innerHTML = `<span>${k === 3 ? '¡Sal ya!' : k ? '¡Atento!' : 'Vapor'}</span>` +
           [1, 2, 3].map(j => `<span style="width:1.1em;text-align:center;border-radius:50%;background:${j <= k ? '#ffce62;color:#352031' : '#615d79'}">${j}</span>`).join('');
       };
       vapor(0);
@@ -493,7 +497,10 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
           if (!p.inW) return;
           p.mon.position.y = p.home.y + (quiet ? 0 : Math.sin(t * 3 + i) * .03);
           p.mon.rotation.z = quiet ? 0 : Math.sin(t * 10) * .025 * heat;
-          tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') + t.toFixed(1) + ' s'));
+          // El número es exactamente lo que se suma al salir en este instante.
+          const riesgo = pulse === 3 ? '#b62139' : pulse ? '#955007' : '#11644d';
+          tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') +
+            '<b style="color:' + riesgo + '">+' + (Math.round(t * 10) / 10).toFixed(1) + '</b>'));
           if (p.cpu && t >= p.plan) leave(i);
         });
         tg.place();
@@ -647,7 +654,7 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       p.trayB[NB - 1].visible = false;
       tg.set(i, pkTag(p));
     });
-    const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.left--; p.hist.length = 0; p.slow = 0; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, pkTag(p)); };
+    const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.premio = 0; p.left--; p.hist.length = 0; p.slow = 0; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, pkTag(p)); };
     const off = C.pads(S0.pl, 'tap', drop); await C.countdown(); st._fzGo = true;
     let lastSecond = 6;
     await F.runLoop(st, (t, dt) => { const sub = 4, h = Math.min(dt, .05) / sub;
@@ -655,11 +662,13 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       const sec = Math.max(0, Math.ceil(60 - t));
       if (sec < lastSecond) {
         lastSecond = sec;
-        P.forEach((p, i) => tg.set(i, !sec && p.fall ? 'En juego' : pkTag(p) + (sec && p.left ? ' · ' + sec + ' s' : '')));
+        P.forEach((p, i) => !(p.premio > 0) && tg.set(i, !sec && p.fall ? 'En juego' : pkTag(p) + (sec && p.left ? ' · ' + sec + ' s' : '')));
         C.tone(700, 0, .06, 'sine', .05);
       }
       for (let k = 0; k < bpts.length; k++) ihsl7(bulbs, k, (k * .07 + t * .4) % 1, .9, Math.sin(t * 6 + k) > .3 ? .65 : .35); bulbs.instanceColor.needsUpdate = true;
-      P.forEach((p, i) => { p.ph += dt * 1.6; const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
+      P.forEach((p, i) => {
+        if (p.premio > 0 && (p.premio -= dt) <= 0) tg.set(i, pkTag(p) + (sec <= 5 && sec && p.left ? ' · ' + sec + ' s' : ''));
+        p.ph += dt * 1.6; const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
         // la patita saluda siempre; al soltar da un manotazo
         p.swat = Math.max(0, (p.swat || 0) - dt * 3); const pw = p.neko.userData.paw; pw.rotation.z = Math.sin(t * (p.party > 0 ? 22 : 6)) * .35 - p.swat * 1.2; p.neko.userData.head.rotation.z = Math.sin(t * 2 + i) * .08; p.neko.position.y = BH + .52 + Math.abs(Math.sin(t * 3)) * .04 + (p.party > 0 ? Math.abs(Math.sin(t * 14)) * .2 : 0);
         for (let k = 0; k < 26; k++) ihsl7(p.lights, k, p.party > 0 ? ((k / 26 + t * 2) % 1) : .13, p.party > 0 ? 1 : .9, ((k + Math.floor(t * 10)) % 6 < 2) || p.party > 0 && Math.sin(t * 25 + k) > 0 ? .75 : .3); p.lights.instanceColor.needsUpdate = true;
@@ -670,10 +679,10 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
         if (!p.fall) { p.bx = nx; p.by = BH + .45; if (p.cpu && p.left > 0) { p.cool -= dt; if (p.cool <= 0 && Math.abs(nx) < (1.2 - p.skill) * .8 + .05) { drop(i); p.cool = 1; } else if (p.cool <= -5) drop(i); } }
         else for (let s = 0; s < sub; s++) { p.vy -= 9 * h; p.bx += p.vx * h; p.by += p.vy * h; if (Math.abs(p.bx) > BW / 2 - .12) { p.bx = Math.sign(p.bx) * (BW / 2 - .12); p.vx *= -.5; }
           for (let q = 0; q < p.pegs.length; q++) { const [x, y] = p.pegs[q]; const dx = p.bx - x, dy = p.by - y, d = Math.hypot(dx, dy); if (d < .16 && d > 0) { const nxv = dx / d, nyv = dy / d, dot = p.vx * nxv + p.vy * nyv; if (dot < 0) { p.vx -= 1.5 * dot * nxv; p.vy -= 1.5 * dot * nyv; p.vx += rnd(-.25, .25); p.hits.push({ k: q, t: .45 }); if (Math.random() < .3) C.tone(1400 + ri(400), 0, .03, 'sine', .015); } p.bx = x + nxv * .16; p.by = y + nyv * .16; } }
-          if (p.by < .35 || t >= 66) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; p.slots[k].f = v === 10 ? 2.2 : 1.1; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); const at = p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)); H5().pop(st, at, '+' + v, v === 10 ? '#ffd23a' : '#fff');
+          if (p.by < .35 || t >= 66) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; p.premio = .82; p.slots[k].f = v === 10 ? 2.2 : 1.1; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); const at = p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)); H5().pop(st, at, '+' + v, v === 10 ? '#ffd23a' : '#fff');
             if (v === 10) { p.party = 2.2; st.burst(p.g.position.clone().add(V3(0, 1, .4)), ['#ffd23a', '#ff4f8a', '#fff'], 34, { spd: 3.5 }); st.confetti && st.confetti(p.g.position.clone().add(V3(0, BH + 1, .5)), 30); act(p.mon, 'cheer', 1.4); C.tone(880, 0, .14, 'sine', .055); C.tone(1320, .1, .24, 'sine', .05); }
             else if (v === 3) { st.burst(at, ['#6ab8ff', '#fff'], 14, { spd: 2.5 }); act(p.mon, 'jump', .6); }
-            tg.set(i, pkTag(p)); break; } }
+            tg.set(i, total7('<b>+' + v + '</b> · ' + p.pts + ' pts', v === 10)); break; } }
         if (p.fall) { if (Math.hypot(p.vx, p.vy) < .3) { p.slow = (p.slow || 0) + dt; if (p.slow > .6) { p.vx = rnd(-1.5, 1.5); p.vy = 1; p.slow = 0; } } else p.slow = 0; }
         p.halo.material.opacity = p.fall ? .85 : .32;
         p.ball.position.set(p.bx, p.by, .22);
@@ -806,11 +815,17 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
       const aviso = aviso7();
       aviso.innerHTML = '<span>Mecha</span><span style="display:block;overflow:hidden;width:clamp(70px,17vw,180px);height:.65em;background:#62526a;border-radius:1em"><span style="display:block;transform-origin:left;height:100%;background:linear-gradient(#fff398,#ef9e31);border-radius:1em"></span></span>';
       const barra = aviso.lastChild.firstChild;
+      const segundos = aviso.firstChild;
       let pulso = 0;
       await F.runLoop(st, (t, dt) => {
         if (t >= life) st._fzGo = false;
         const k = Math.min(1, t / life);
         kNow = k;
+        const restante = Math.ceil(Math.max(0, life - t));
+        if (restante <= 3 && restante !== segundos._valor) {
+          segundos._valor = restante;
+          segundos.textContent = restante ? restante + ' s' : 'Fin';
+        }
         barra.style.transform = `scaleX(${1 - k})`;
         spark.scale.setScalar(.45 + Math.sin(t * 14) * .08 + k * .3);
         fuse.scale.y = Math.max(.05, 1 - k);
@@ -826,9 +841,13 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           barra.style.background = '#ff8262';
           C.tone(510 + 110 * pulso++, 0, .13, 'sine', .055);
         }
+        const siguiente = moving ? target : nextOf(hold);
         for (let i = 0; i < n; i++) {
           const recibe = moving && i === target;
-          tg.set(i, recibe ? (preparado ? '¡Listo!' : '¡Recibe!') : !moving && i === hold && st._fzGo ? '¡Pásala!' : '');
+          const turno = !moving && i === hold;
+          const proximo = !moving && !turno && i === siguiente;
+          tg.set(i, !st._fzGo ? '' : recibe ? (preparado ? '¡Listo!' : '¡Recibe!') :
+            turno ? '<b style="color:#af252f">¡Pásala!</b>' : proximo ? 'Después' : '');
         }
         tg.place();
         return t >= life && !moving;

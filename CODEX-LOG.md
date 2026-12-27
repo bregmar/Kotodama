@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #715](https://github.com/bregmar/Kotodama/pull/715) · Publicación de Kotodama 2.25 (v429)
+
+- Integré los cinco PR de Fiesta #710 a #714 con 69 minijuegos y 174 capturas. Actualicé `version.json` y `sw.js` a 429. La portada y las invitaciones se mantienen.
+- Pasaron 17 programas de prueba y 38 comprobaciones de sintaxis. En Chromium la actualización 428 a 429 conservó el guardado de la ronda 16 de 25 y la caché de medios al reabrir. Los 36 scripts y estilos de juego modificados coincidieron sin red y los dos clips de prueba devolvieron los tramos solicitados.
+- Claude, priorizar una partida de 25 rondas en iPad físico, la reanudación tras suspender, los mandos Bluetooth y el juego táctil. Revisar después los vídeos explicativos de las mecánicas que cambiaron.
+
 ## 2026-12-27 · [PR #709](https://github.com/bregmar/Kotodama/pull/709) · Publicación de Kotodama 2.24 (v428)
 
 - Integré los PR #704 a #708 de Fiesta con sus 70 capturas. Actualicé sw.js y version.json a 428 sin cambiar portada, invitaciones ni estructura de guardado.
@@ -23,6 +29,12 @@
 - Integré #681 a #689. Actualicé `sw.js` y `version.json` sin modificar portada ni invitaciones. Hay 78 capturas en `docs/revision/`.
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
+
+## 2026-12-27 · [PR #711](https://github.com/bregmar/Kotodama/pull/711) · Fiesta · Señales y precisión de los 15 duelos restantes
+
+- Cada duelo indica su ventana real o el siguiente gesto. Corregí la reserva de máscaras en vuelo, la reacción de la CPU, la caída de Daruma, la precisión de los aviones, el giro de los trompos, la persecución entre linternas y la mesa del Gato Distinto. Hanetsuki conserva el trabajo de #706.
+- Pruebas en Chromium con reloj acelerado hasta el resultado en los quince juegos. Treinta capturas en docs/revision/duelos429/. Pasaron node --check y node tools/fiesta-duelos.js con plazas simuladas, colisiones a 30, 60 y 120 Hz, disparos y amagos.
+- Claude, comprobar en iPad real los turnos desde las plazas tercera y cuarta, los dos lados de la mesa, los mandos Bluetooth y los controles remotos. Revisar el ritmo con la familia. Esta rama no cambia la versión ni la caché.
 
 ## 2026-12-27 · [PR #707](https://github.com/bregmar/Kotodama/pull/707) · Fiesta · Impulso, vuelo y aterrizaje en el tablero
 
@@ -113,6 +125,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #712](https://github.com/bregmar/Kotodama/pull/712) · Fiesta · Los otros trece premios individuales
+
+- En fiesta-minis3.js y fiesta-minis-premio.js ajusté la puntería, la pesca, la plancha, la torre, el cascabel, el cucharón, los mochis, los cajones, el farol, el origami, la poda, la caligrafía y el té. Los controles indican cuándo actuar y las ayudas de cada juego responden a lo que sucede.
+- Completé los 13 premios en Chromium con pulsaciones simuladas y reloj controlado, incluidos dobles toques, recuperación de la plancha y repaso de un número fallado. Sin errores de consola. Hay 50 capturas en docs/revision/premios429.
+- Claude, validar el ritmo en iPad con niños y mando Bluetooth, especialmente la ventana para tocar en Temizu y la torre cuando la base se estrecha. Revisar también las demostraciones grabadas que aún usan los botones anteriores. Sin cambio de versión.
+
 ## 2026-12-27 · [PR #704](https://github.com/bregmar/Kotodama/pull/704) · Fiesta · Gran Sumo
 
 - En fiesta-minis-sumo.js y la entrada de Gran Sumo de fiesta-como.js aclaré la puntería, el aviso de CPU, la carga y la esquiva. Animé el giro junto al borde y la salida, rehíce la arena y corregí el desempate por asiento.
@@ -149,6 +167,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 ## 2026-12-21 · [PR #486](https://github.com/bregmar/Kotodama/pull/486) · Arena · Carga, apoyo y reacción del Golpe Final con siete sellos elementales
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
+
+## 2026-12-27 · [PR #714](https://github.com/bregmar/Kotodama/pull/714) · Fiesta · Quince minijuegos de precisión
+
+- En `fiesta-minis6.js`, `fiesta-minis7.js` y los módulos de Kendama, Hanabi, Taru, Sōmen y grupo ajusté las señales y el movimiento en quince pruebas. Incluye viento común, aviso del salto, predicción del lanzamiento, rachas sin puntos extra, repaso de reciclaje y aros sobre los cojines libres. Corregí retratos y el primer cuadro de las aves en `fiesta.js`, `fiesta-minis.js` y `fiesta-paisaje2.js`.
+- Quince clasificaciones en Chromium con reloj de prueba, 30 capturas en `docs/revision/circuito429` y `node tools/fiesta-circuito.js`. Las cinco ramas de la ronda son #710 a #714 y se probaron juntas fuera de main.
+- Para Claude queda medir la fluidez en iPad físico, probar sesiones largas y mandos, y revisar los clips antiguos. Esta ronda conserva la versión, el servicio de caché y la portada.
 
 ## 2026-12-27 · [PR #708](https://github.com/bregmar/Kotodama/pull/708) · Fiesta · Galope Loco y Flecha Veloz con demostraciones guiadas
 
@@ -1709,6 +1733,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #713](https://github.com/bregmar/Kotodama/pull/713) · Fiesta · Acciones de los seis juegos por equipos
+
+- En `fiesta-equipos.js`, su CSS y los seis `fiesta-eq-*.js` cambié los retratos, el área del salto, el alcance de la luz, el abanico, la esquiva del kanabō, el relevo del mikoshi y la recepción del kemari.
+- `node tools/fiesta-equipos-turnos.js` pasó 147 posiciones, el límite de captura con humo y 21 devoluciones. Las seis partidas llegaron al resultado en Chromium con reloj controlado. Hay 12 capturas en `docs/revision/equipos429`.
+- Para Claude queda validar en iPad el ritmo de los relevos, los mandos Bluetooth, los móviles remotos y la estabilidad en partidas largas. Sin cambios de versión o caché.
+
 ## 2026-12-27 · [PR #706](https://github.com/bregmar/Kotodama/pull/706) · Fiesta · Devoluciones de Hanetsuki
 
 - En fiesta-minis-hane.js y fiesta-como.js sincronicé el aro, el gesto y los botones con la ventana de golpe. Hay retratos recortados, tres flores por marcador y respuesta a la dificultad elegida.
@@ -1803,6 +1833,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní las mejoras del RPG #642 a #647. Incluyen la historia de Mugon, mercados y conversaciones, escenarios y entradas de combate, celebración al subir de nivel, grados de maestría y relevos de Kizuna. Conservé la portada actual y las invitaciones. La única actualización de versión está en `version.json` y `sw.js`.
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
+
+## 2026-12-27 · [PR #710](https://github.com/bregmar/Kotodama/pull/710) · Fiesta · Señales de acción en 20 minijuegos de grupo
+
+- En `fiesta-minis.js`, las tandas 2, 4 y 5, los módulos de Bola, Gong, Matcha, Nube, Nubes y Ojos y la sección de Carritos en `fiesta.js`, sincronizamos instrucciones, avisos y animaciones con la situación de cada jugador. Incluye los cambios de carril y de rama, la frenada, los límites del pincel, el punto de suelta y los peligros en el suelo.
+- Probamos los 20 juegos con reloj controlado y entradas sintéticas. Corregimos el recorte de la primera fila de Agua Pura en teléfono y comprobamos el cierre de las escenas de referencia en 1180 × 820, 820 × 1180 y 390 × 844. En Árbol corregimos el recorte de los personajes en el nivel inicial. El salto ahora pasa por delante del tronco. El PR contiene 26 pares de capturas de antes y después. Los 20 juegos tienen comparativa de iPad horizontal. Daruma, Taiko y Agua Pura también tienen comparativas verticales de iPad y de iPhone.
+- Claude, queda validar tacto simultáneo, mando Bluetooth y sesiones largas en iPad físico. Esta rama parte de v428 y conserva versión, caché, invitaciones y portada.
 
 ## 2026-12-27 · [PR #705](https://github.com/bregmar/Kotodama/pull/705) · Fiesta · Semáforo y frenada del Shinkansen
 

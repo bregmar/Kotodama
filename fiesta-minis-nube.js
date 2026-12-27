@@ -125,7 +125,8 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
       (n >= 3 && asp >= 1.1 ? [2, 1] : [1]).forEach(cols => { const rows = Math.ceil(n / cols); let Vh = ((rows - 1) * BH + (YMAX - YMIN)) * 1.05; for (let k = 0; k < 60; k++, Vh *= 1.04) { const L = tryL(Vh, cols, W, H, asp, R); if (L) { if (!best || L.Vh < best.Vh) best = L; break; } } });
       return best || tryL(400, 1, W, H, asp, []); };
     const camSet = () => { const p = .07; st.camAt.set(0, Lo.cy, 0); st.camT.set(0, Lo.cy + Lo.d * Math.sin(p), Lo.d * Math.cos(p)); };
-    const HOLD = []; const off = G.FZM5.holdPads(S0.pl, (i, d) => { HOLD[i] = d; }, '¡SUBE!'); await sleep(220);
+    const HOLD = []; const off = G.FZM5.holdPads(S0.pl, (i, d) => { HOLD[i] = d; }, '¡SUBE!');
+    const pulso = G.FZ_COMPAS(S0.pl); await sleep(220);
     Lo = layout();
 
     // ---------- paisaje: sol, montañas en capas, Fuji, mar de nubes, pagoda en un pico, cúmulos y grullas ----------
@@ -209,13 +210,18 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         tg.set(gt.i, tagOf(p)); });
       // pistas: ventana del siguiente torii, bolitas de luz y flecha
       P.forEach((p, i) => { const L = Lo.lanes[i], cu = cue[i], nx = gates.find(gt => gt.i === i && !gt.done && gt.q.s - dist < L.x1 - L.px - .4);
-        if (!nx) { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
+        if (!nx) { pulso(i, 'Mantén', 'espera', 0); cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
         if (cu.at !== nx) { nx.o.add(cu.win); cu.at = nx; cu.diamond.scale.setScalar((nx.q.gold ? .45 : .58) / (3 * TS)); }
         cu.diamond.material.color.set(Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58) / 3 ? 0x73ffb4 : 0xffc039);
         const al = Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
         const lx = nx.q.s - dist, from = new TH.Vector3(L.px + .5, L.y + p.y + .6, L.z + .2), to = new TH.Vector3(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
         cu.beads.forEach((b, k) => { const u = (k + 1 + ((t * 2.2) % 1)) / (cu.beads.length + 1); b.visible = lx > .8; b.position.lerpVectors(from, to, u); b.material.color.set(al ? 0x8dff9c : 0xfff3b0); b.material.opacity = .9 * Math.sin(u * Math.PI); });
-        const dy = nx.q.y - p.y; cu.chev.visible = p.human && Math.abs(dy) > .3 && lx > .3; if (cu.chev.visible) { const up = dy > 0, b = Math.sin(t * 9) * .1; cu.chev.material.rotation = up ? 0 : Math.PI; cu.chev.position.set(L.px + 1.15, L.y + p.y + .75 + (up ? .25 + b : -.25 - b), L.z + .6); } });
+        const dy = nx.q.y - p.y;
+        // Anticipar la inercia al soltar, sin cambiar el criterio del centro.
+        const desvio = dy - p.vy * Math.min(.16, lx / spd);
+        pulso(i, desvio > .24 ? '¡Sube!' : desvio < -.24 ? 'Suelta' : 'A nivel',
+          al ? 'acierto' : 'toca', 1 - lx / (L.x1 - L.px));
+        cu.chev.visible = p.human && Math.abs(dy) > .3 && lx > .3; if (cu.chev.visible) { const up = dy > 0, b = Math.sin(t * 9) * .1; cu.chev.material.rotation = up ? 0 : Math.PI; cu.chev.position.set(L.px + 1.15, L.y + p.y + .75 + (up ? .25 + b : -.25 - b), L.z + .6); } });
       parUpd(dist, t); place(t); tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); hint.remove(); cue.forEach(cu => { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); });
     await C.banner('¡Aterrizamos!', 1000);

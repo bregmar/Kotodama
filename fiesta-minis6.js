@@ -171,7 +171,20 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
     P.forEach(p => p.mon.rotation.y = 0);
     const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, G2 ? .4 : .2), G2 ? cv.d * .7 : cv.d, G2 ? cv.d * .8 : cv.h + 1.2); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.arrow), 'sm fz-fair'); const prog = (p) => `${SVG_FAN}<b>${p.pts}</b> · ${dotH('#3fc25a').repeat(p.fold)}${dotH('#d8d0c0').repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
-    const setArrow = (p, i) => { p.arrow.material.map = arrowTex(seq[p.k], X().COLS[i]); p.arrow.material.needsUpdate = true; };
+    const setArrow = (p, i) => {
+      const dir = seq[p.k];
+      // Mostrar el siguiente doblez en pequeño, sin confundirlo con el actual.
+      if (!p.cpu && !p.siguiente) {
+        const base = new TH.SpriteMaterial({ transparent: true, depthWrite: false, opacity: .74 });
+        p.siguiente = new TH.Sprite(base);
+        p.siguiente.scale.set(.5, .5, 1);
+        p.arrow.parent.add(p.siguiente);
+      }
+      if (p.siguiente) {
+        p.siguiente.material.map = arrowTex(seq[p.k + 1], X().COLS[i]);
+        p.siguiente.position.set(.86, 2.68, -.22);
+      }
+      p.arrow.material.map = arrowTex(dir, X().COLS[i]); p.arrow.material.needsUpdate = true; };
     P.forEach(setArrow);
     // pliegue animado con un pequeño rebote; el papel se va cerrando en acordeón
     const foldTo = (p, a1) => { const a0 = p.ang; p.ang = a1; st.tween(170, k => { const e = a0 + (a1 - a0) * k + Math.sin(k * Math.PI) * .18; setPleat(p.pg, NPL, PL, PD, Math.max(0, e)); p.paper.position.y = TOP + Math.sin(k * Math.PI) * .08; }); };
@@ -194,9 +207,12 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
               }); }, 170); }
         setArrow(p, i); }
       else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); tg.set(i, '<b style="color:#ff5a5a">¡Al revés!</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
-    const off = F.pads2(S0.pl, press); await C.banner('Mira la flecha de TU mesa y toca el botón de ese mismo lado<small>6 dobleces = 1 abanico · si fallas, el papel se arruga un momento</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
+    const off = F.pads2(S0.pl, press); await C.banner('Sigue la flecha grande de tu mesa<small>La pequeña anuncia la siguiente · 6 dobleces = 1 abanico</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
+        if (p.siguiente) p.siguiente.visible = !p.busy && p.stun <= 0;
+        if (p.busy) p.arrow.visible = p.ready && p.queued == null;
+        else p.arrow.visible = true;
         const s = 1 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1); p.arrow.position.x = (seq[p.k] ? 1 : -1) * Math.max(0, Math.sin(t * 8)) * .07;
         if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });
       tg.place(); return t >= D; });
@@ -433,8 +449,8 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
     st.look(V3(0, 0, 1), 15, 14); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.g), 'sm fz-fair');
     const off = C.pads(S0.pl, 'stick', (i, dx, dy) => { P[i].ix = dx; P[i].iz = dy; }); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { const d = m.position.distanceTo(pos); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
-          fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
+      P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { if (!m.visible || m.userData.go) return; const d = Math.hypot(m.position.x - pos.x, m.position.z - pos.z); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
+          fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d > 0 && d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
         const sp = 7 / (1 + p.r * .5); p.vx += (p.ix * sp - p.vx) * Math.min(1, dt * 3); p.vz += (p.iz * sp - p.vz) * Math.min(1, dt * 3);
         const pos = p.g.position, startRadius = Math.hypot(pos.x, pos.z);
         if (startRadius > R - p.r) { pos.x *= (R - p.r) / startRadius; pos.z *= (R - p.r) / startRadius; }
@@ -442,16 +458,28 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
         // Solo cuenta el tramo propio, ya limitado al jardín y antes de los empujones.
         const dx = pos.x - x0, dz = pos.z - z0;
         p.ball.rotation.x += dz / p.r; p.ball.rotation.z -= dx / p.r; p.r += Math.hypot(dx, dz) * .012; // crece un poquito al rodar
-        piles.forEach((m, k) => { if (m.visible && !m.userData.go && m.position.distanceTo(V3(pos.x, .12, pos.z)) < p.r + .4) { m.userData.go = 1; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
+        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
             st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
-            setTimeout(() => { spot(m); m.visible = true; m.userData.go = 0; m.scale.setScalar(.01); st.tween(320, q => { const e = 1 + Math.sin(q * Math.PI) * .25 * (1 - q); m.scale.set(q * e, q * e, q * e); }); }, 2500); } });
-        p.hurt -= dt; fires.forEach(f => { if (Math.hypot(pos.x - f.position.x, pos.z - f.position.z) < .8 + p.r && p.hurt <= 0) { p.hurt = .5; p.r = Math.max(.35, p.r * .8); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
+            setTimeout(() => { if (!st._fzGo || st.s !== sc) return; spot(m); m.visible = true; m.userData.go = 0; m.scale.setScalar(.01); st.tween(320, q => { const e = 1 + Math.sin(q * Math.PI) * .25 * (1 - q); m.scale.set(q * e, q * e, q * e); }); }, 2500); } });
+        p.hurt -= dt;
+        let cerca = false;
+        fires.forEach(f => {
+          const d = Math.hypot(pos.x - f.position.x, pos.z - f.position.z) - p.r;
+          if (d < 1.6) cerca = true;
+          if (d < .8 && p.hurt <= 0) {
+            p.hurt = .5;
+            const antes = p.r;
+            p.r = Math.max(.35, p.r * .8);
+            p.perdida = Math.round(antes * 100) - Math.round(p.r * 100); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
         P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;
         // surco: deja una huella cada tanto, del ancho de la bola
         const sx = pos.x - p.lx, sz = pos.z - p.lz, sl = Math.hypot(sx, sz), stp = .16 + p.r * .1; if (sl > stp) { dm.position.set((pos.x + p.lx) / 2, .02 + i * .002, (pos.z + p.lz) / 2); dm.rotation.set(0, Math.atan2(sx, sz), 0); dm.scale.set(p.r * 1.25, 1, sl * 1.25); dm.updateMatrix(); trk.setMatrixAt(tHead, dm.matrix); tAge[tHead] = 0; tHead = (tHead + 1) % NT; trk.instanceMatrix.needsUpdate = true; p.lx = pos.x; p.lz = pos.z; }
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
-        tg.set(i, SVG_YUKI + '<b>' + Math.round(p.r * 100) + '</b>'); });
+        const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : '';
+        p.ring.material.color.set(cerca ? 0xff763e : col(i));
+        tg.set(i, SVG_YUKI + '<b>' + Math.round(p.r * 100) + '</b>' +
+          (alerta ? ' <b style="color:#ac2836">' + alerta + '</b>' : '')); });
       // los surcos se van rellenando de nieve poco a poco
       for (let k = 0; k < NT; k++) { if (tAge[k] > 9) continue; tAge[k] += dt; cT.copy(cA).lerp(cB, Math.min(1, tAge[k] / 8)); trk.setColorAt(k, cT); } trk.instanceColor.needsUpdate = true;
       tg.place(); return t >= D; });

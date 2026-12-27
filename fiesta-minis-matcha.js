@@ -210,12 +210,15 @@ const panel = (st, P, C, anchoPuesto) => {
     box.innerHTML = `<div><b>${p.cpu ? 'CPU' : 'J' + (i + 1)}</b><span></span></div><i></i>`;
     p.box = box; p.text = box.querySelector('span'); layer.appendChild(box);
   });
+  let pulso;
   const empezar = (k, desde, ancho) => {
+    if (k === 1) pulso = G.FZ_COMPAS(S0.pl);
     const [titulo, ayuda, accion] = PASOS[k - 1];
     texto(cab.firstChild, k + '/4'); texto(cab.querySelector('strong'), titulo); texto(cab.querySelector('span'), ayuda);
     const botones = [...document.querySelectorAll(k === 4 ? '#fzov .fz-pad2' : '#fzov .fz-pad.tap')];
-    P.forEach(p => {
+    P.forEach((p, i) => {
       p.pad = p.cpu ? null : botones.shift();
+      p.puesto = i;
       p.label = p.pad?.querySelector('b');
       texto(p.label, accion);
       p.box.classList.toggle('mt-objetivo', !!ancho);
@@ -236,7 +239,9 @@ const panel = (st, P, C, anchoPuesto) => {
     if (pct !== p.pct) { p.pct = pct; p.box.style.setProperty('--valor', pct + '%'); }
     p.box.classList.toggle('mt-ya', luz || bien);
     if (p.label) {
-      texto(p.label, listo ? 'Listo' : luz ? '¡Ahora!' : PASOS[paso - 1][2]);
+      const accion = paso === 1 ? '¡Toca!' : paso === 2 ? mensaje : luz ? '¡Vierte!' : 'Espera';
+      const avance = paso === 3 ? 1 - Math.abs(2 * valor - 1) : valor;
+      pulso(p.puesto, listo ? 'Listo' : accion, bien ? 'acierto' : listo ? 'aviso' : luz || paso === 1 ? 'toca' : 'espera', avance);
       p.pad.classList.toggle('mt-luz', luz);
     } else if (lado !== null && p.lado !== lado) {
       p.lado = lado; p.box.dataset.lado = lado;
@@ -321,7 +326,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.scoops++; p.mon.userData.hitK = .4;
         if (!p.cpu) C.sfx.coin(1);
       } else if (phase === 4 && p.strokes < 12 && lado === p.strokes % 2) {
-        p.strokes++; p.whisk.position.x = lado ? .16 : -.16; p.whisk.rotation.z = lado ? -.38 : .38;
+        p.strokes++; p.ladoBatido = lado ? 1 : -1; p.impulso = 1;
         p.mon.userData.hitK = .27;
         if (!p.cpu && K.noise && C.ac()) K.noise(0, .065, .055, 2200);
       }
@@ -437,7 +442,12 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     });
     await paso(4, 7, (p, i, t, dt) => {
       if (p.cpu && t * p.intervalo >= p.strokes + 1) input(i, p.strokes % 2);
-      p.whisk.position.x *= Math.pow(.05, dt); p.whisk.rotation.z *= Math.pow(.05, dt);
+      // El batidor atraviesa el cuenco en lugar de saltar de lado.
+      const amplitud = (p.impulso || 0) * (p.ladoBatido || 0);
+      const suavidad = 1 - Math.exp(-dt * 28);
+      p.whisk.position.x += (amplitud * .18 - p.whisk.position.x) * suavidad;
+      p.whisk.rotation.z += (-amplitud * .4 - p.whisk.rotation.z) * suavidad;
+      p.impulso = (p.impulso || 0) * Math.exp(-dt * 3.5);
       p.whisk.rotation.y += dt * 4;
       const f = p.strokes / 12, listo = p.strokes === 12;
       p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3;

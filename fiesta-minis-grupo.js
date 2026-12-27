@@ -440,10 +440,11 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
     const CAM = fancy ? [new TH.Vector3(0, 0, .2), 12, 10.2] : [new TH.Vector3(0, 0, .6), 10.5, 12]; G.FZ_FIT(st, ...CAM, 5.4, 4.3); st.camP.copy(st.camT); const free = cells.filter(c => !c.rock), total = free.length, COLS = C.COLS;
     const START = [[-H + .7, H - .7], [H - .7, -H + .7], [H - .7, H - .7], [-H + .7, -H + .7]];
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(START[i][0], .3, START[i][1]); sc.add(mon);
-      mon.add(zenRakeTool(hexOf(COLS[i])));
+      const rastrillo = zenRakeTool(hexOf(COLS[i]));
+      mon.add(rastrillo);
       const cpu = G.FZ_CPU(S0.pl[i]);
       mon.rotation.y = Math.atan2(-mon.position.x, -mon.position.z);
-      P.push({ mon, tint: BD.tint(hexOf(COLS[i])), vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0,
+      P.push({ mon, rastrillo, reposo: rastrillo.rotation.x, tint: BD.tint(hexOf(COLS[i])), vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0,
         cpu, stick: Math.min(1, G.FZ_K(cpu, 'f', .8)), tgt: null, tt: 0 }); }
     G.FZ_FIT(st, ...CAM, 5.4, 4.3); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const pct = (i) => Math.round(P[i].cnt / total * 100);
@@ -465,7 +466,10 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
     await F.runLoop(st, (t, dt) => { ck.set(t); sndT -= dt;
       P.forEach((p, i) => {
         if (p.cpu) zenAim(p, free, i, dt);
-        const SP = 3.3; p.vx += (p.ix * SP - p.vx) * Math.min(1, dt * 8); p.vz += (p.iz * SP - p.vz) * Math.min(1, dt * 8);
+        const SP = 3.3, ajuste = 1 - Math.exp(-dt * 9);
+        p.vx += (p.ix * SP - p.vx) * ajuste; p.vz += (p.iz * SP - p.vz) * ajuste;
+        const marcha = Math.min(1, Math.hypot(p.vx, p.vz) / SP);
+        p.rastrillo.rotation.x = p.reposo + Math.sin(t * 9 + i) * marcha * .062;
         let nx = p.mon.position.x + p.vx * dt, nz = p.mon.position.z + p.vz * dt; nx = Math.max(-H + .3, Math.min(H - .3, nx)); nz = Math.max(-H + .3, Math.min(H - .3, nz));
         ROCKS.forEach(([x, z, r]) => { const dx = nx - x, dz = nz - z, d = Math.hypot(dx, dz), m = r + .35; if (d < m) { nx = x + dx / (d || 1) * m; nz = z + dz / (d || 1) * m; } });
         p.mon.position.x = nx; p.mon.position.z = nz; if (Math.hypot(p.vx, p.vz) > .3) { const a = Math.atan2(p.vx, p.vz); let d = a - p.mon.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.mon.rotation.y += d * Math.min(1, dt * 10); } });
@@ -497,9 +501,11 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       }
       BD.update(dt);
       P.forEach((p, i) => {
+        // Los cambios de dueño se ven en la grava y en una barra del mismo color.
         if (p.shown === p.cnt) return;
         p.shown = p.cnt;
-        tg.set(i, '<b>' + p.cnt + (p.cnt === 1 ? ' zona' : ' zonas') + '</b> · ' + pct(i) + '%');
+        tg.set(i, '<b>' + p.cnt + (p.cnt === 1 ? ' zona' : ' zonas') + '</b> · ' + pct(i) + '%' +
+          '<span style="display:block;height:4px;background:#1c1d39;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;background:var(--c);width:' + pct(i) + '%"></span></span>');
       }); tg.place(); return t >= 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
     const order = F.rankBy(n, i => P[i].cnt); const oro = F.primeros(order);
@@ -597,7 +603,13 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
     const pad = pads3(S0.pl, choose);
     const lift = (k, up, ms = 350) => { const h = H3[slot[k]]; return st.tween(ms, e => { h.position.y = 1 + (up ? e : 1 - e) * 1.25; h.rotation.z = (up ? e : 1 - e) * .25; }); };
     const swap = (a, b, ms) => { const ha = H3[slot[a]], hb = H3[slot[b]], xa = SX[a], xb = SX[b]; const r = Math.abs(xb - xa) / 2 * .6; C.tone(300 + ri(150), 0, .05, 'triangle', .03);
-      return st.tween(ms, e => { ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; }); };
+      return st.tween(ms, k => {
+        const e = k * k * (3 - 2 * k);
+        const vuelo = Math.sin(k * Math.PI);
+        ha.rotation.z = vuelo * .10 * Math.sign(xa - xb);
+        hb.rotation.z = -ha.rotation.z;
+        ha.position.y = 1 + vuelo * .24;
+        ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; }); };
     const ROUNDS = [[5, 400], [7, 330], [9, 270], [12, 230]];
     for (let r = 0; r < ROUNDS.length; r++) { const [sw, ms] = ROUNDS[r]; let pos = ri(3); // posición de Tanuki
       P.forEach((p, i) => { p.track = pos; p.pick = null; pad.mark(i, null); });
@@ -607,7 +619,9 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       const tH = slot[pos]; // sombrero que tapa a Tanuki
       for (let k = 0; k < sw; k++) {
         const a = ri(3), b = (a + 1 + ri(2)) % 3;
-        await swap(a, b, Math.max(185, ms * (1 - .4 * k / sw)));
+        // El cruce entre extremos recorre el doble de camino. Darle margen para seguirlo.
+        const largo = Math.abs(a - b) === 2;
+        await swap(a, b, Math.max(218, ms * (1 - .32 * k / sw)) * (largo ? 1.28 : 1));
         P.forEach(p => seguirSombrero(p, a, b, r));
       }
       pos = slot.indexOf(tH);

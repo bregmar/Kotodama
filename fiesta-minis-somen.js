@@ -357,7 +357,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
     P.forEach((p, i) => {
       const tag = document.createElement('div');
       tag.className = 'som-tag'; tag.style.setProperty('--col', C.COLS[i]);
-      tag.innerHTML = `<div><img src="${(C.img || C.AR().img)(S0.pl[i].c)}" alt=""><small>${p.cpu ? 'CPU' : 'J' + (i + 1)}</small><b>0</b></div><span></span>`;
+      tag.innerHTML = `<div><img src="${S0.pl[i].c?.pj && C.pjCut ? C.pjCut(S0.pl[i].c.pj) : (C.img || C.AR().img)(S0.pl[i].c)}" alt=""><small>${p.cpu ? 'CPU' : 'J' + (i + 1)}</small><b>0</b></div><span></span>`;
       p.tag = tag; p.total = tag.querySelector('b'); p.result = tag.querySelector('span');
       const stars = p.stars = document.createElement('div');
       stars.className = 'som-stars'; stars.hidden = true;
@@ -404,6 +404,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
     };
     const next = tt => {
       round++; type = items[round]; target = family(type);
+      remaining.style.background = '';
       const speed = round / (items.length - 1);
       start = tt; windowS = 1.22 - .70 * speed;
       pause = .41 - .11 * speed;
@@ -436,9 +437,12 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         const hit = p.side === target;
         if (hit) {
           p.sc += points; p.total.textContent = p.sc;
+          p.racha = (p.racha || 0) + 1;
+          if (p.racha >= 3) p.tag.dataset.racha = p.racha;
           act(p.mon, 'cheer', .55);
           if (!p.cpu) sound = true;
         }
+        if (!hit) { p.racha = 0; delete p.tag.dataset.racha; }
         p.tag.dataset.hit = hit ? 'yes' : 'no';
         if (!hit && p.side >= 0) {
           stun(p, 2); act(p.mon, 'dizzy', 1.9);
@@ -478,6 +482,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         accepting = u < 1;
         WU.uT.value = tt;
         remaining.style.transform = 'scaleX(' + (1 - u) + ')';
+        if (u > .72 && !remaining.style.background) remaining.style.background = '#ff9761';
         if (!graded && u === 1) score();
         const glide = drop * drop * (3 - 2 * drop);
         P.forEach((p, i) => {
@@ -494,7 +499,9 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           p.obj.visible = drop < 1;
           p.bowls.forEach((b, j) => {
             const tilt = j === p.side ? 1 : 0;
-            b.position.y += (.365 + tilt * (.11 + .07 * Math.sin(drop * Math.PI)) - b.position.y) * Math.min(1, dt * 15);
+            const impulso = tilt * Math.sin(drop * Math.PI);
+            b.rotation.z = (j ? -1 : 1) * impulso * .18;
+            b.position.y += (.365 + tilt * .11 + .07 * impulso - b.position.y) * (1 - Math.exp(-dt * 15));
           });
         });
         place();
@@ -547,7 +554,7 @@ const yukiDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, l
   // copos grandes y lentos cerca de la arena
   S3.motes(st, sc, { kind: 'snow', n: low ? 70 : 130, box: [0, 5, 1, 24, 10, 22], cols: ['#ffffff', '#f4f8ff'], size: .24, fall: .7, wind: .3, sway: .8 }); };
 
-MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira está en la nieve, de tu color, y la línea punteada es el camino exacto de la bola. Mantén ❄️ y la mira recorre a los rivales (se frena sobre cada uno); suéltalo cuando esté sobre quien quieras. Toque corto = lanzas a donde ya apuntabas. Si te lanzan verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · mantén ❄️ apunta, suelta lanza',
+MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira está en la nieve, de tu color, y la línea punteada es el camino exacto de la bola. Mantén pulsada la bola y suelta cuando la mira pase sobre tu rival. Toque corto = lanzas a donde ya apuntabas. Cuando veas «¡Cúbrete!», pulsa el escudo. Cada golpe vale un punto.', how: () => 'Escudo para cubrirte · Suelta la bola para lanzar',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fb8ff', '#dfeaff', '#ffffff'); st.setScene(sc); sc.fog.near = 30; sc.fog.far = 90; const n = S0.pl.length;
     const snow = M(0xf4f8ff, { roughness: .9 }); const snowT = C.canvasTex(256, 256, (g) => { g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 90; k++) { const r = rnd(8, 40); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, 'rgba(170,195,240,.35)'); gr.addColorStop(1, 'rgba(170,195,240,0)'); g.save(); g.translate(rnd(0, 256), rnd(0, 256)); g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); } }); snowT.wrapS = snowT.wrapT = TH.RepeatWrapping; snowT.repeat.set(14, 14); const fl = new TH.Mesh(new TH.CircleGeometry(80, 48), M(0xffffff, { map: snowT, roughness: .95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
     // aldea con casas de techo de paja muy inclinado cubiertas de nieve, pinos y faroles nevados
@@ -643,19 +650,23 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         crossing -= (dx * dx + dz * dz) / ((s.to.x - s.from.x) * dx + (s.to.z - s.from.z) * dz);
       }
       balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78, crossing });
-      if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .75); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
+      if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .78 * crossing); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; if (p.rel > 0 || p.duck > 0) p.queue = .6; else fire(i); };
     const input = (i, b, up) => { const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
       if (up) return release(i); if (p.hold) return; p.hold = true; p.holdT = 0; C.tone(700, 0, .05, 'sine', .03); };
-    const off0 = F.pads2(S0.pl, (i, b) => input(i, b, false), ['🛡️', '❄️']);
-    // soltar ❄️ = lanzar (pads2 solo avisa al apretar; el control de consola también manda pointerup)
+    const accion = (nombre, forma) => `<svg role="img" aria-label="${nombre}" width="1.2em" height="1.2em" viewBox="0 0 32 32" fill="#ecfcff" stroke="#243465" stroke-width="2.4" stroke-linejoin="round">${forma}</svg>`;
+    const off0 = F.pads2(S0.pl, (i, b) => input(i, b, false), [
+      accion('Cubrirse', '<path d="M16 3 28 7v7q0 10-12 15Q4 24 4 14V7z"/><path fill="#71b9e2" d="M16 8v16q7-4 7-10v-3z"/>'),
+      accion('Lanzar', '<circle cx="17" cy="16" r="12"/><path fill="#88c1f4" stroke="none" d="M8 18q12 6 18-5 0 11-9 11-6 0-9-6"/>')
+    ]);
+    // soltar la bola = lanzar (pads2 solo avisa al apretar; el control de consola también manda pointerup)
     const hs = S0.pl.map((q, i) => i).filter(i => S0.pl[i].kind === 'human'), box = [...document.querySelectorAll('#fzov .fz-pads')].pop(), pid = {};
     if (box) [...box.querySelectorAll('.fz-pad2')].forEach((el, k) => { const b1 = el.querySelector('button[data-s="1"]'); if (b1 && hs[k] != null) b1.addEventListener('pointerdown', (e) => { pid[e.pointerId] = hs[k]; }); });
     const pu = (e) => { const i = pid[e.pointerId]; if (i == null) return; delete pid[e.pointerId]; input(i, 1, true); };
     const ku = (e) => { const m = { ArrowRight: 0, d: 1 }[e.key]; if (m != null && hs[m] != null) input(hs[m], 1, true); };
     addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('keyup', ku);
     const off = () => { off0(); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); removeEventListener('keyup', ku); };
-    await C.banner('Mantén ❄️: tu mira recorre a los rivales y la línea muestra por dónde irá la bola<small>Suelta cuando la mira esté sobre alguien · 🛡️ agáchate detrás de tu muro</small>', 2600); await C.countdown(); const D = 28 /* ritmo: antes 35 */, ck = F.clock(D);
+    await C.banner('Mantén la bola para apuntar<small>Suelta sobre un rival para lanzar · Pulsa el escudo para cubrirte</small>', 2600); await C.countdown(); const D = 28 /* ritmo: antes 35 */, ck = F.clock(D);
     await F.runLoop(st, (tt, dt) => { ck.set(tt);
       P.forEach((p, i) => { const fl3 = p.wall.userData.flag, ga = fl3.geometry.attributes.position, x0 = fl3.userData.x0; for (let k = 0; k < ga.count; k++) { const x = x0[k * 3], y = x0[k * 3 + 1]; ga.setXYZ(k, x, y - x * x * .12, Math.sin(x * 9 - tt * 7 + i) * .05 * (x / .62) + Math.sin(y * 6 + tt * 3) * .01 * x); } ga.needsUpdate = true; fl3.geometry.computeVertexNormals();
         fl3.rotation.y = Math.atan2(st.cam.position.x - p.wall.position.x, st.cam.position.z - p.wall.position.z) - p.wall.rotation.y; });
@@ -684,7 +695,9 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.ret.scale.setScalar(lk >= 0 ? 1.15 + Math.sin(tt * 10) * .08 : .9); p.mat.opacity = ((lk >= 0 ? .95 : .7) * on + (1 - on) * .25) * (p.hum ? 1 : .6);
         p.dots.forEach((dd, k) => { dd.visible = show; if (show) { const u = ((k + 1) / ND + (p.hold ? tt * .6 : 0)) % 1; path(s.from, s.to, u, dd.position); } });
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
-        tg.set(i, `❄️ ${p.sc}${p.warn > 0 ? ' ⚠️' : ''}${p.stun > 0 ? ' 💫' : ''}`); });
+        const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? '¡Parada!' : p.duck > 0 ? 'Cubierto' :
+          p.hum && p.warn > 0 && p.dcd <= 0 ? '¡Cúbrete!' : p.hum && p.hold && lk >= 0 ? '¡Suelta!' : '';
+        tg.set(i, '<b>' + p.sc + '</b>' + (mensaje ? ' · ' + mensaje : '')); });
       for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); b.ball.userData.core.rotation.x += dt * 9; b.ball.userData.trail.forEach((sp, k) => { path(b.from, b.to, Math.max(0, u - (k + 1) * .028), sp.position).sub(b.ball.position); }); const q = b.tgt >= 0 ? P[b.tgt] : null;
         if (q && !b.chk && u >= b.crossing) {
           b.chk = true;

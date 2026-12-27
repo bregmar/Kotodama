@@ -352,7 +352,8 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     const impact = (p) => { const w = p.mo.getWorldPosition(V3()).setY(MT + .04); p.sq = 1; const good = p.hit === 'bien' || p.hit === 'perf'; thump(good);
       st.burst(w, good ? [0xffffff, 0xfff4d0, p.hit === 'perf' ? 0xffd23a : 0xffffff] : [0xffffff], good ? 16 : 6, { spd: good ? 3 : 1.6, size: .22, life: 420 }); p.steamK = 1.6; };
     G._mcz = { P, tap, pose, st, sc, finale: () => finale(S0, st, sc, P, F.rankBy(2, i => P[i].pts), tg) }; // pruebas
-    const off = C.pads(S0.pl, 'tap', tap);
+    const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
+    P.forEach(p => aviso(p.i,'Espera'));
     const ck = Z().clock(DUR);
     // movimiento de todos los cuadros (también antes de empezar, para que se vea vivo)
     let tt0 = 0; st.upd.push((t, dt) => { if (st.s !== sc) return; tt0 += dt;
@@ -378,6 +379,9 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
           else if (p.rt > p.rd + p.win) { p.racha = 0; pop(p, 'Se pasó', '#c8d8ff'); newFold(p, tt); show(); } }
         // anillos: rojo grande cuando la mano está dentro; el de color se cierra hasta la meta
         const u = p.ph === 'ring' ? Math.max(-.25, 1 - p.rt / p.rd) : 1, inWin = p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win;
+        if (riesgo(p)) aviso(p.i,'¡Mano!','alto');
+        else if (inWin && p.cool <= 0) aviso(p.i, p.extra ? '¡Otra!' : '¡Golpea!', 'ya');
+        else aviso(p.i, p.ph === 'ring' && p.cool <= 0 ? 'Prepara' : 'Espera');
         p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
         p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;
         p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);

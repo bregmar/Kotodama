@@ -176,24 +176,35 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       const o = { b, i, x, s: q.s * (q.big ? .92 : 1), rr, vy: 0, hop: 0, hit: false, done: false, scored: false, spin: b.userData.spin }; bars.push(o);
       if (p.cpu) { // la compu decide si lo salta bien (y a veces se equivoca, como cualquiera)
         const ok = Math.random() < p.skill, ideal = .4 + (q.big ? .04 : 0); o.cpuAt = ok ? ideal + rnd(-.06, .06) : (Math.random() < .5 ? rnd(.86, 1.05) : rnd(.03, .1)); } });
-    const jump = (i) => { const p = P[i]; if (!st._fzGo || p.y > .01 || p.stun > 0) return; p.vy = 6.6; C.sfx.jump(); };
+    const jump = i => {
+      const p = P[i];
+      if (!st._fzGo || p.stun > 0) return;
+      // Solo reservar en los últimos 90 ms de caída, nunca al despegar.
+      if (p.y > .01 || p.vy > 0) {
+        if (p.vy < 0 && p.y + p.vy * .09 <= .01) p.reserva = true;
+        return;
+      }
+      p.reserva = false; p.vy = 6.6; C.sfx.jump();
+    };
     const off = C.pads(S0.pl, 'tap', jump); window._taruD = { P, bars, jump };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       while (pi < plan.length && plan[pi].t <= t) spawn(plan[pi++]);
+      for (const p of P) p.proximo = Infinity;
       bars.forEach(o => { if (o.done) return; const p = P[o.i];
         o.x += o.s * dt; const ground = yOn(o.i, o.x) + o.rr; o.vy -= 18 * dt; o.hop = Math.max(0, o.hop + o.vy * dt); if (o.hop <= 0) { if (o.vy < -3) C.tone(90, 0, .06, 'sine', .03); o.vy = Math.max(0, -o.vy * .3); }
         o.b.position.set(o.x, ground + o.hop, zL(o.i)); o.spin.rotation.z -= o.s * dt / o.rr;
         // compu: salta cuando faltan cpuAt segundos para que llegue
         if (p.cpu && o.cpuAt != null && !o.cpuDone && (PX - o.x - o.rr) / o.s <= o.cpuAt) { o.cpuDone = true; if (o.cpuAt > .03 || Math.random() < .5) jump(o.i); }
         const dx = Math.abs(o.x - PX);
+        if (!o.hit && o.x < PX) p.proximo = Math.min(p.proximo, dx / o.s);
         if (o.x >= PX && o.x - o.s * dt < PX) {
           // Velocidad vertical interpolada en el instante en que el eje pasa bajo los pies.
           const at = Math.max(0, dt - (o.x - PX) / o.s);
           o.center = p.y > .3 && Math.abs(p.vy - 16 * at) <= 1.28;
         }
         if (!o.hit && !o.scored && dx < o.rr + .22 && p.inv <= 0 && p.y < o.rr * 1.55) { // ¡golpe! tropieza y sigue
-          o.hit = true; p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
+          o.hit = true; p.reserva = false; p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
           st.burst(p.mon.position.clone().setY(yL(o.i) + .9), ['#e4d29c', '#c49a52', '#fff'], 16, { spd: 3 }); p.stars.visible = true; tg.set(o.i, tagOf(p)); }
         if (!o.hit && !o.scored && o.x > PX + o.rr + .1) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); p.pts += perf ? 2 : 1;
             if (o.center) { p.centers++; C.tone(1648, .14, .1, 'sine', .045); }
@@ -201,6 +212,13 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
         if (dx < o.rr + .3) o.pk = Math.max(o.pk || 0, p.y);
         if (o.x > XR + 1) { o.done = true; sc.remove(o.b); } });
       P.forEach((p, i) => { p.stun -= dt; p.inv -= dt; p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.y = yL(i) + p.y;
+        if (p.reserva && p.y <= .01) jump(i);
+        const momento = !p.cpu && p.stun <= 0 && p.y === 0 && p.proximo <= .5 && p.proximo >= .24;
+        const fase = momento ? '¡Salta!' : p.stun > 0 ? 'Tropiezo' : '';
+        if (fase !== p.fase) {
+          p.fase = fase;
+          tg.set(i, fase ? '<b>' + p.pts + '</b> · ' + fase : tagOf(p));
+        }
         p.shade.scale.setScalar(1 - p.y * .22); p.shade.material.opacity = .36 - p.y * .13;
         p.mon.visible = p.inv > 0 && p.stun <= 0 ? Math.floor(t * 14) % 2 === 0 : true;
         if (p.stun > 0) { p.stars.visible = true; p.stars.position.set(PX, yL(i) + p.hh + .15, zL(i)); p.stars.children.forEach((s, k) => { if (!s.isSprite) return; const a = t * 7 + k * TAU / 3; s.position.set(Math.cos(a) * .38, Math.sin(a * 2) * .05, Math.sin(a) * .38); s.userData.c.position.copy(s.position); s.userData.c.rotation.set(t * 5, t * 4, 0); }); }

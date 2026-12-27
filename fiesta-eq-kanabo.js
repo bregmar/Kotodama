@@ -60,7 +60,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
     const P = []; for (let k = 0; k < run.length; k++) { const i = run[k], mon = await C.makeMon(S0.pl[i].c, 1.15), a = (k - (run.length - 1) / 2) * 1.1 + Math.PI; const x = Math.sin(a) * R * .6, z = Math.cos(a) * R * .6 * -1 + R * .2; mon.position.set(x, 0, z); sc.add(mon); mon.userData.tagY = 1.7;
       const c = G.FZ_CPU(S0.pl[i]); P.push({ i, mon, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? Math.min(3.7, Math.max(3.05, G.FZ_K(c, 'f', 3.4))) : 3.7, plan: c ? { angulo: Math.atan2(-x, -z) + rnd(-1.35, 1.35), hasta: 0 } : null, jcd: 0, fly: null }); }
     const byI = {}; P.forEach(p => byI[p.i] = p);
-    const scb = E.score(S0, { cls: 'fq-kemari', lbl: (t) => t ? 'Golpes' : 'En pie' }); scb.set(0, run.length); scb.set(1, 0);
+    const scb = E.score(S0, { cls: 'fq-kemari', lbl: (t) => t ? 'Fuera' : 'En pie' }); scb.set(0, run.length); scb.set(1, 0);
     const WIND = () => O.tt > 15 ? .52 : .62;
     // La punta llega al centro de la mira justo al resolver el impacto.
     // El lanzamiento y la vuelta comparten extremos, sin saltos de rotación.
@@ -191,29 +191,40 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
         return !P.some(p => p.fly);
       }
       dt = Math.min(dt, D - (O.tt || 0));
-      O.tt = Math.min(t, D); ck.set(O.tt); O.cd = Math.max(0, O.cd - dt); pads.cd(gI, O.st === 'aim' ? 1 - O.cd / 1 : 0); const alive = P.filter(p => !p.out);
+      O.tt = Math.min(t, D); ck.set(O.tt); O.cd = Math.max(0, O.cd - dt); pads.cd(gI, O.st === 'aim' ? 1 - O.cd / .45 : 0); const alive = P.filter(p => !p.out);
       if (alive.length && O.cpu && O.st === 'aim' && st._fzGo) apuntar(t, dt, alive);
       if (alive.length && O.st === 'aim' && st._fzGo) { const l = Math.hypot(O.ix, O.iz), sp = 6; if (l > .08) { O.x += O.ix / Math.max(1, l) * sp * dt; O.z += O.iz / Math.max(1, l) * sp * dt; const d = Math.hypot(O.x, O.z); if (d > R - .4) { O.x *= (R - .4) / d; O.z *= (R - .4) / d; } } }
       ret.position.set(O.st === 'aim' ? O.x : O.ax, .03, O.st === 'aim' ? O.z : O.az); r1.rotation.z = t * 1.5;
       // golpe: aviso rojo que se cierra, el mazo sube y cae
       if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; warn.scale.setScalar(1.25 - O.k * .25); vuelo(O.k, false);
-        if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; scb.set(1, O.hits); shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
+        if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
           st.burst(V3(O.ax, .3, O.az), ['#c8b89a', '#8a7a62', '#fff0c8'], 36, { spd: 4.2, up: 1.2, size: .55 }); wave.position.set(O.ax, .06, O.az); wave.material.opacity = .9; wave.scale.setScalar(.6); crack.position.set(O.ax, .04, O.az); crack.material.opacity = .45;
           alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
             else if (d < 1.9 && p.y >= .22) E.pop(st, V3(p.x, 2.4, p.z), '¡Esquivó!', kt.col(0)); });
-          scb.set(0, P.filter(p => !p.out).length); } }
+          const quedan = P.filter(p => !p.out).length; scb.set(0, quedan); scb.set(1, P.length - quedan); } }
       else if (O.st === 'hit') { O.k += dt; vuelo((.75 - O.k) / .46, true); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);
         if (O.k > .75) { O.st = 'aim'; O.cd = .45; club.position.copy(pivot); club.rotation.set(-.4, 0, .5); warn.scale.setScalar(1); } }
       if (wave.material.opacity > 0) { wave.scale.multiplyScalar(1 + dt * 4.5); wave.material.opacity = Math.max(0, wave.material.opacity - dt * 2.2); }
       if (crack.material.opacity > 0) crack.material.opacity = Math.max(0, crack.material.opacity - dt * .25);
       giant.rotation.y = Math.atan2(ret.position.x - giant.position.x, ret.position.z - giant.position.z) * .6;
+      const listo = O.st === 'aim' && !O.cd;
+      pads.aviso(gI, listo ? 'ya' : 'espera', listo ? '¡Golpea!' : O.st === 'wind' ? 'Impacto' : 'Apunta');
+      // En el centro el salto no protege, solo sirve correr hacia el borde.
       // corredores
-      P.forEach(p => { p.jcd = Math.max(0, p.jcd - dt); if (p.out) { if (p.fly) caer(p, dt); return; }
+      P.forEach(p => { p.jcd = Math.max(0, p.jcd - dt); if (p.out) { pads.aviso(p.i, 'espera', 'Fuera'); if (p.fly) caer(p, dt); return; }
         if (p.cpu && st._fzGo) correr(p, t, dt, alive);
         const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x += p.ix / l * s * dt; p.z += p.iz / l * s * dt; const d = Math.hypot(p.x, p.z); if (d > R - .35) { p.x *= (R - .35) / d; p.z *= (R - .35) / d; } X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); }
         const anterior = p.mon.userData.lean || 0;
         p.mon.userData.lean = anterior + (.13 * Math.min(1, l) - anterior) * (1 - Math.exp(-dt * 12));
-        p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z); });
+        p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z);
+        if (!p.cpu) {
+          const d = O.st === 'wind' ? Math.hypot(p.x - O.ax, p.z - O.az) : Infinity;
+          if (d < .62) pads.aviso(p.i, 'peligro', '¡Corre!');
+          else if (p.y > .02 || p.jcd) pads.aviso(p.i, 'espera', 'En salto');
+          else if (d < 1.5) pads.aviso(p.i, 'ya', '¡Salta!');
+          else pads.aviso(p.i, 'mueve', 'Saltar');
+        }
+      });
       if (shake > 0) { shake -= dt; st.camP.x += rnd(-.12, .12) * shake * 3; st.camP.y += rnd(-.12, .12) * shake * 3; }
       return (t >= D || !P.some(p => !p.out)) && !P.some(p => p.fly); });
     if (window._kbD?.P === P) delete window._kbD;
@@ -221,5 +232,5 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
     for (const p of left) p.mon.userData.lean = 0;
     if (win === 0) left.forEach(p => act(p.mon, 'cheer', 3)); else act(giant, 'cheer', 3);
     scb.finish(win, win === 0 ? '¡En pie!' : '¡Derribo!');
-    await sleep(1100); scb.rm(); return { win, sc: [left.length, O.hits] }; } };
+    await sleep(1100); scb.rm(); return { win, sc: [left.length, P.length - left.length] }; } };
 })();

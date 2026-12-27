@@ -164,22 +164,40 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
     // marcador: barra de avance con los dos mikoshi y el torii al final
     const bar = document.createElement('div'); bar.className = 'fq-race'; bar.innerHTML = `<div class="fq-rtrack"><i class="fq-rgoal">鳥居</i>${[0, 1].map(t => `<b class="fq-rm t${t}" style="--c:${kt.col(t)}">${kt.kj(t)}</b>`).join('')}</div>`; document.getElementById('fzov').appendChild(bar); const mk = bar.querySelectorAll('.fq-rm');
     // controles: un botón por persona; brilla el de quien le toca
+    // Mostrar en cada carril a quien le toca, incluso si juega con mando.
+    const caras = TM.map(tm => tm.mem.map(i => {
+      const cara = document.createElement('img'), pl = S0.pl[i];
+      cara.src = pl.c.pj && C.pjCut ? C.pjCut(pl.c.pj) : C.img(pl.c);
+      cara.alt = pl.name;
+      return cara;
+    }));
+    let reloj = 0;
     const pads = E.tapPads(S0.pl, (i) => tap(i), 'Espera');
-    const setTurn = () => TM.forEach(tm => tm.mem.forEach((i, j) => { const e = pads.el[i]; if (e) {
+    const setTurn = () => TM.forEach(tm => tm.mem.forEach((i, j) => { if (tm.turn === j && mk[tm.t].firstChild !== caras[tm.t][j]) mk[tm.t].replaceChildren(caras[tm.t][j]);
+      const e = pads.el[i]; if (e) {
       const ready = tm.turn === j && st._fzGo && !tm.done;
       e.classList.toggle('fq-turn', ready);
       e.querySelector('b').textContent = tm.done ? 'Meta' : ready ? '¡Ahora!' : 'Espera';
     } }));
     const tap = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (tm.done) return;
+      // Rebote del mismo dedo, nunca se bloquea al compañero.
+      if (tm.ultimo === i && reloj - tm.toque < .13) return;
+      tm.ultimo = i; tm.toque = reloj;
       if (tm.mem.length < 2 || tm.turn === p.slot) { // ¡bien! empuja y le toca al compañero
         tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
-        C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (tm.steps % 2 === 0) E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), tm.steps % 4 === 0 ? 'Wa-sshoi!' : 'Sshoi!', kt.col(tm.t)); }
-      else { tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff'); act(p.mon, 'hurt', .5); }
+        C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (tm.steps % 4 === 0 && reloj >= (tm.voz || 0)) {
+          tm.voz = reloj + 1;
+          E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), '¡Wasshoi!', kt.col(tm.t));
+        } }
+      else { tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
+          tm.voz = reloj + 1;
+          E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff');
+        } act(p.mon, 'hurt', .5); }
       setTurn(); };
     window._mkD = { TM, P, tap };
     setTurn(); await C.countdown(); st._fzGo = true; setTurn(); const ck = F.clock(D); let winT = -1, endAt = 0; const camX = { v: 0 };
     const tgt = V3(), at = V3();
-    await F.runLoop(st, (t, dt) => { ck.set(t);
+    await F.runLoop(st, (t, dt) => { reloj = t; ck.set(t);
       TM.forEach(tm => {
         if (!tm.done) {
           // Interpolar el cruce antes de frenar. Resolver después de mover ambas calles.
@@ -224,7 +242,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
         if (next && next.cpu) next.wait = rest;
       });
       // cámara: de lado en horizontal (se ven las dos calles); en vertical, desde atrás siguiendo la carrera
-      const xs = TM.map(tm => tm.x), lo = Math.min(...xs), hi = Math.max(...xs), mid = (lo + hi) / 2; camX.v += ((tall ? lo + 2 : mid + 1.8) - camX.v) * Math.min(1, dt * 3);
+      const xs = TM.map(tm => tm.x), lo = Math.min(...xs), hi = Math.max(...xs), mid = (lo + hi) / 2; camX.v += ((tall ? lo + 2 : mid + 1.8) - camX.v) * (1 - Math.exp(-dt * 3));
       const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv);
       if (!tall) { const halfW = Math.max(7.5, (hi - lo) / 2 + 6.5), d = Math.max(halfW / (tf * asp), 5.2 / tf); at.set(camX.v, 1.2, -3.1); tgt.set(camX.v - d * .04, 1.2 + d * .42, -3.1 + d * .9); }
       else { const halfW = 7.4, d = halfW / (tf * asp) * .78; at.set(camX.v + 5 + (hi - lo) * .5, 1.4, -3); tgt.set(camX.v - d * .74, 1.6 + d * .44, -3); }

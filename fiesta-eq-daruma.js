@@ -150,6 +150,8 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
       const steps = Math.max(1, Math.ceil(dt * 60));
       for (let n = 0; n < steps && !won; n++) simular(dt / steps);
       pads.cd(gI, 1 - Gd.cd / 4.5);
+      const alcance = !Gd.cd && bags.some(q => q.st === 'in' && Math.abs(angD(q.a, Gd.a)) < 1);
+      pads.aviso(gI, Gd.cd ? 'espera' : alcance ? 'ya' : 'mueve', Gd.cd ? Math.ceil(Gd.cd) + ' s' : alcance ? '¡Sopla!' : 'Ráfaga');
       // Una sola sacudida por ráfaga, con entrada y salida suaves.
       const cast = 1 - Gd.gust / .45;
       const sweep = Gd.gust > 0 ? .32 * Math.sin(cast * TAU) * Math.sin(cast * Math.PI) : 0;
@@ -162,7 +164,13 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
         const pp = posA(p.a, RA); p.mon.position.copy(pp);
         // El cuerpo acompaña el paso y vuelve a mirar al daruma al lanzar.
         p.mon.rotation.y = p.a + Math.PI - (p.cpu ? p.ix * Math.abs(p.ix) * .9 : 0);
-        const mid = posA(p.a, (RA + 1.3) / 2); p.line.position.set(mid.x, .035, mid.z); p.line.scale.y = RA - 1.3; p.line.rotation.z = -p.a; p.line.material.opacity = p.cd <= 0 ? .45 : .15; });
+        const tapado = Math.abs(angD(p.a, Gd.a)) < .42;
+        const hasta = tapado ? RS : 1.3;
+        if (!p.cpu) {
+          p.line.material.color.setHex(tapado ? 0xff943c : 0x78ffde);
+          pads.aviso(p.i, p.cd ? 'espera' : tapado ? 'mueve' : 'ya', p.cd ? 'Recarga' : tapado ? 'Gira' : '¡Lanza!');
+        }
+        const mid = posA(p.a, (RA + hasta) / 2); p.line.position.set(mid.x, .035, mid.z); p.line.scale.y = RA - hasta; p.line.rotation.z = -p.a; p.line.material.opacity = p.cd <= 0 ? (p.cpu ? .36 : .83) : .15; });
       fan.scale.setScalar(1 + (fan.scale.x - 1) * Math.exp(-8 * dt));
       wob = Math.max(0, wob - dt * 1.6); DR.rotation.z = Math.sin(t * 18) * .12 * wob; DR.rotation.x = Math.cos(t * 15) * .06 * wob;
       return won || t >= D; });

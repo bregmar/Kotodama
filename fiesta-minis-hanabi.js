@@ -220,13 +220,24 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
       const badge = document.createElement('div');
       badge.innerHTML = emblem(id);
       badge.style.cssText = `position:absolute;pointer-events:none;left:${(1 + screen.x) * 50}%;top:${(1 - screen.y) * 50}%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid ${color};line-height:0;box-shadow:0 0 0 2px #141436`;
-      const size = Math.min(38, Math.max(23, innerWidth / 33));
+      const size = Math.min(42, Math.max(27, innerWidth / 32));
       badge.firstChild.setAttribute('width', size); badge.firstChild.setAttribute('height', size);
       document.getElementById('fzov')?.appendChild(badge);
-      setTimeout(() => badge.remove(), 820);
+      // Sujetar el sello al estallido. Aparición corta y desvanecido para distinguir salvas consecutivas.
+      const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      badge.animate?.([
+        { opacity: .8, scale: quiet ? 1 : .72 },
+        { opacity: 1, scale: 1, offset: .13 },
+        { opacity: 1, scale: 1, offset: .76 },
+        { opacity: 0, scale: 1 }
+      ], { duration: 870, fill: 'both' });
+      setTimeout(() => badge.remove(), 880);
     };
     let lastB = 0; for (const gp of groups) { let off = 0; gp.s.forEach((s, j) => { off += j ? rnd(.06, .32) : 0; const target = tgt();
-        if (gp.s.length > 1) target.x = xMax * ((j + .5) * 2 / gp.s.length - 1);
+        if (gp.s.length > 1) {
+          target.x = xMax * ((j + .5) * 2 / gp.s.length - 1);
+          if (st.portrait && gp.s.length > 2) off += j ? .085 : 0;
+        }
         lastB = Math.max(lastB, HB.shell(s.kind, s.c, target, { onBurst: () => mark(target, s.c), delay: off, big: s.c === SILVER && s.kind === 'yanagi' ? 1.1 : 1 })); });
       await sleep((gp.fin ? rnd(420, 620) : rnd(720, 1150)) * (1 + (gp.s.length - 1) * .12)); }
     while (HB.now() < lastB + 2.2) await sleep(100);
