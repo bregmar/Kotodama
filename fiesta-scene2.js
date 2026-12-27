@@ -76,19 +76,20 @@ const Merge = () => { const parts = []; const o = new (T().Object3D)(), c = new 
       if (opt.talla) {
         // Una de cuatro franjas por pieza en el camino. Solo estas mallas necesitan UV.
         const uv = new Float32Array(n * 2);
-        let at = 0;
+        let at = 0, pieza = 0;
         for (const [g, m] of parts) {
           const a = g.attributes.uv, x = m.elements[12], z = m.elements[14];
-          const fila = Math.floor(x * 8 + z * 13) & 3;
+          const neutra = opt.tablas && !opt.tablas.has(pieza++);
+          const fila = opt.tablas ? (neutra ? 0 : pieza%3+1) : Math.floor(x * 8 + z * 13) & 3;
           for (let i = 0; i < a.count; i++) {
             uv[at++] = a.getX(i);
-            uv[at++] = (fila + a.getY(i)) / 4;
+            uv[at++] = neutra ? .125 : (fila + a.getY(i)) / 4;
           }
         }
         bg.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
         o2.map = opt.talla; delete o2.talla;
       }
-      delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
+      delete o2.tablas; delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return c.getHex(); };
 const pick = (arr) => arr[Math.floor(sr() * arr.length)];
 // texturas animadas
@@ -720,6 +721,76 @@ const kinkakuji = () => { const g = graph(); SEED = 41;
   return finalize('kinkakuji', g, w, { start: L[0], shrine: sh }); };
 
 G.FZ_SCENE = G.FZ_SCENE || {};
+// Cedro encerado sobre el cruce móvil. Tres vetas y una franja neutra
+// para poder conservar la laca y el bronce en la misma malla.
+const maderaPuente = () => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const c = cv.getContext('2d');
+  if (!c) return null;
+  c.fillStyle = '#fff'; c.fillRect(0,0,256,256);
+  for (let j=0; j<3; j++) {
+    c.save(); c.translate(0,j*64);
+    const luz = c.createLinearGradient(0,0,0,64);
+    for (const [p,v] of [[0,'#693b40'],[.07,'#d6965f'],[.13,'#ffeabb'],[.2,'#fff6dd'],[.87,'#ffe2aa'],[.97,'#b7683d'],[1,'#5c3540']]) luz.addColorStop(p,v);
+    c.fillStyle = luz; c.fillRect(0,0,256,64);
+    const x = 72 + j*48;
+    for (let i=0; i<8; i++) {
+      const y = 9+i*6;
+      c.beginPath(); c.moveTo(0,y);
+      c.bezierCurveTo(x-42,y-5,x-30,y+2,x,y+(i<4?-6:6));
+      c.quadraticCurveTo(x+41,y+(i<4?-8:8),256,y);
+      c.lineWidth = i%2?2:3; c.strokeStyle = i%2?'#7e44272e':'#fff4dc91'; c.stroke();
+    }
+    const borde = c.createLinearGradient(0,0,256,0);
+    for (const [p,v] of [[0,'#452133dd'],[.18,'#80321c00'],[.82,'#80321c00'],[1,'#452133dd']]) borde.addColorStop(p,v);
+    c.fillStyle = borde; c.fillRect(0,0,256,64);
+    for (const borde of [28,228]) {
+      c.fillStyle = '#71392f'; c.beginPath(); c.arc(borde,32,6,0,Math.PI*2); c.fill();
+      c.fillStyle = '#ffd580'; c.beginPath(); c.arc(borde,30,4,0,Math.PI*2); c.fill();
+    }
+    c.restore();
+  }
+  const mapa = new (T().CanvasTexture)(cv);
+  mapa.colorSpace = 'srgb'; mapa.anisotropy = 4;
+  return mapa;
+};
+
+// Al pasar por debajo, abrir una ventana suave solo en los tablones
+// que quedan entre la cámara y el viajero. Las piezas detrás no cambian.
+const verPaso = (mitades, S) => {
+  const TH = T(), ojos = Array.from({length:4}, () => new TH.Vector3());
+  const m = mitades[0].material;
+  m.transparent = true;
+  m.customProgramCacheKey = () => 'taikobashi';
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uViajeros = {value: ojos};
+    sh.fragmentShader = 'uniform vec3 uViajeros[4];\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float visible = 1.;
+      for (int i=0; i<4; ++i) {
+        vec3 ojo = uViajeros[i];
+        if (ojo.z > vViewPosition.z + .3) {
+          vec2 delta = vViewPosition.xy * (ojo.z / max(vViewPosition.z,.01)) - ojo.xy;
+          visible = min(visible, smoothstep(.42, .95, length(delta * vec2(1., .83))));
+        }
+      }
+      diffuseColor.a *= .09 + .91 * visible;
+      #include <opaque_fragment>
+    `);
+  };
+  for (const mitad of mitades) {
+    mitad.onBeforeRender = (renderer, scene, cam) => {
+      for (let i=0; i<ojos.length; i++) {
+        const o = S.pl[i]?.obj;
+        if (!o || !o.visible || S.st.dofOff) { ojos[i].set(0,0,0); continue; }
+        ojos[i].copy(o.position);
+        ojos[i].y += (o.userData.h || 1.4)*.64;
+        ojos[i].applyMatrix4(cam.matrixWorldInverse).negate();
+      }
+    };
+  }
+};
+
 // Cruce junto a la orilla sur del estanque. Las dos vías conservan sus propias
 // conexiones y peajes. Cada sello gira el tablero del puente, nunca el grafo.
 const sealBridge = (st, S) => {
@@ -743,34 +814,51 @@ const sealBridge = (st, S) => {
   }
   // Dos mitades independientes, ajustadas a las distancias desiguales entre casillas.
   const pivot = new TH.Group(); pivot.position.set(x, .24, z); st.s.add(pivot);
+  pivot.userData.occlusionLocal = true;
+  const madera = maderaPuente(), span = 2.3, pasos = 12;
+  let comun;
   const halves = [-1, 1].map(dir => {
-    const m = Merge(), span = 2.3, red = 0xd3321d, gold = 0xffbf39;
+    const m = Merge(), tablas = new Set(), red = 0xe43221, oro = 0xffc04d, sombra = 0x55162a;
     const beam = (x0, y, dz, w, h, len, color, pitch) =>
       m.add('box', x0, y, dir * dz, w, h, len, color, 0, dir * pitch);
-    for (let k = 0; k < 12; k++) {
-      const a = k / 12, b = (k + 1) / 12, mid = (a + b) / 2, y = height(mid);
-      const fall = height(a) - height(b), len = Math.hypot(span / 12, fall), pitch = Math.atan2(fall, span / 12);
-      beam(0, y - .065, mid * span, 1.54, .115, len * 1.03, k % 2 ? 0xf3bc71 : 0xe9a05a, pitch);
-      for (const edge of [-.74, .74]) {
-        beam(edge, y - .12, mid * span, .13, .19, len * 1.09, 0x99261f, pitch);
-        beam(edge, y + .44, mid * span, .105, .105, len * 1.08, red, pitch);
-        beam(edge, y + .2, mid * span, .05, .05, len * 1.05, gold, pitch);
-        if (k % 3 === 0 && (k || dir > 0)) {
-          m.add('box', edge, height(a) + .22, dir * a * span, .105, .62, .105, red);
-          m.add('rk', edge, height(a) + .56, dir * a * span, .15, .15, .15, gold);
-        }
+    // Remate giboshi de bronce, base de laca y anillos de latón.
+    const pilar = (e,y,z,alto) => {
+      const ancho = alto > .7 ? .17 : .126;
+      m.add('box',e,y+alto*.5,z,ancho,alto,ancho,red);
+      m.add('box',e,y+.055,z,ancho+.032,.145,ancho+.032,sombra);
+      m.add('box',e,y+.14,z,ancho+.023,.033,ancho+.023,oro);
+      m.add('cyl',e,y+alto,z,ancho+.069,.067,ancho+.069,0x173349);
+      m.add('cyl',e,y+alto+.04,z,ancho+.05,.033,ancho+.05,oro);
+      m.add('rk',e,y+alto+.119,z,ancho+.024,.156,ancho+.024,oro);
+      m.add('cone',e,y+alto+.201,z,.087,.108,.087,0xffdd74);
+    };
+    for (let k = 0; k < pasos; k++) {
+      const a = k / pasos, b = (k+1) / pasos, mid = (a+b)/2, y = (height(a)+height(b))/2;
+      const fall = height(a)-height(b), len = Math.hypot(span/pasos,fall), pitch = Math.atan2(fall,span/pasos);
+      // La cara superior de la tabla coincide con la cuerda de la parábola.
+      tablas.add(m.n);
+      beam(0,y-.054*Math.cos(pitch),mid*span-.054*Math.sin(pitch),1.58,.108,len*1.015,k%2?0xffd998:0xfdd092,pitch);
+      for (const edge of [-.79,.79]) {
+        beam(edge,y-.11,mid*span,.14,.21,len*1.12,0x9c1924,pitch);
+        beam(edge,y-.235,mid*span,.129,.07,len*1.11,sombra,pitch);
+        beam(edge,y-.21,mid*span,.153,.026,len*1.11,oro,pitch);
+        beam(edge,y+.44,mid*span,.116,.097,len*1.09,red,pitch);
+        beam(edge,y+.49,mid*span,.124,.034,len*1.09,0xff7243,pitch);
+        beam(edge,y+.21,mid*span,.065,.063,len*1.08,0xb11a2b,pitch);
+        if (k%3===0 && (k || dir>0)) pilar(edge,height(a),dir*a*span,.58);
       }
     }
-    for (const edge of [-.74, .74]) {
-      m.add('box', edge, .3, dir * span, .15, .94, .15, red);
-      m.add('cyl', edge, .75, dir * span, .21, .085, .21, 0x382421);
-      m.add('rk', edge, .86, dir * span, .18, .2, .18, gold);
-    }
-    const obj = m.mesh(); pivot.add(obj); return obj;
+    for (const edge of [-.79,.79]) pilar(edge,0,dir*span,.76);
+    const opt = {mat:comun,roughness:.52};
+    if (madera) { opt.talla=madera; opt.tablas=tablas; }
+    const obj = m.mesh(opt);
+    comun = obj.material;
+    pivot.add(obj); return obj;
   });
+  verPaso(halves,S);
   const pose = mix => {
     pivot.rotation.y = lerp(A.yaw, B.yaw, mix);
-    halves.forEach((m, i) => { m.scale.z = lerp(A.half[i], B.half[i], mix) / 2.3; });
+    halves.forEach((m, i) => { m.scale.z = lerp(A.half[i], B.half[i], mix) / span; });
   };
   let upper = 0; pose(upper);
   S.bridge = {
@@ -782,17 +870,20 @@ const sealBridge = (st, S) => {
         if (to !== r.i && to !== r.j) continue;
         const start = to === r.i ? r.b : r.a;
         if (Math.hypot(from.x - start.x, from.z - start.z) > 1.5) continue;
-        const q = to === r.i ? 1 - k : k, weight = sstep(0, .18, Math.min(k, 1 - k));
+        const q = to === r.i ? 1 - k : k, paso = Math.min(k, 1 - k)*r.length, weight = sstep(0, .8, paso);
         const cx = r.a.x + q * r.dx, cz = r.a.z + q * r.dz;
         pos.x = lerp(pos.x, cx, weight); pos.z = lerp(pos.z, cz, weight);
         const ground = lerp(r.a.y, r.b.y, q) + .3;
         if (r === roads[upper]) {
           const offset = q * r.length - r.half[0] - .83;
-          const span = r.half[offset < 0 ? 0 : 1];
-          pos.y = lerp(pos.y, Math.max(ground, pivot.position.y + height(Math.min(1, Math.abs(offset) / span))) + lift, weight);
+          const u = Math.min(1, Math.abs(offset) / r.half[offset < 0 ? 0 : 1]) * pasos;
+          const j = Math.min(pasos - 1, Math.floor(u));
+          const tabla = lerp(height(j / pasos),height((j+1) / pasos),u - j);
+          pos.y = lerp(pos.y, Math.max(ground, pivot.position.y + tabla) + lift, weight);
         } else {
-          const under = sstep(0, .32, Math.min(k, 1 - k));
-          pos.y = lerp(pos.y, ground + Math.min(lift, .14), under);
+          // Entre las dos casillas la grava queda a .041 del terreno.
+          const under = sstep(1.04, 1.68, paso);
+          pos.y = lerp(pos.y, ground - .245 + Math.min(lift, .14), under);
         }
         return;
       }
