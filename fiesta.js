@@ -824,6 +824,14 @@ const pjMon = async (k, h) => {
       if (otro && active.has(otro)) otro.timeScale = cur.timeScale * otro.getClip().duration / cur.getClip().duration;
     }
     mixer.update(dt); turn(dt, cur);
+    const ficha = g.userData;
+    const viaje = ficha.viaje?.tick(dt);
+    if (viaje || ficha.viajeActivo) {
+      // Basculación rígida alrededor de las plantas. La rotación Y interior
+      // alinea el GLB original y se conserva incluso si venía de un giro.
+      pv.rotation.set(viaje?.cuerpo || 0, pv.rotation.y, viaje?.banco || 0, viaje ? 'ZXY' : 'XYZ');
+      ficha.viajeActivo = viaje;
+    }
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
     let range = 0, victoria = 0;
     for (const clip of active) {
@@ -832,15 +840,15 @@ const pjMon = async (k, h) => {
     }
     relax(rest, range, Math.min(1, victoria)); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
-    const mirada = HB && atencion && atencion(dt, cur === acts.idle && idleT > .12);
+    const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
-    const libre = cur === acts.idle && !g.userData.post && !g.userData.ride &&
+    const libre = cur === acts.idle && !viaje && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
     const respiro = porte?.tick(dt, active, libre);
-    const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0);
-    const lado = (mirada?.lado || 0) + (respiro?.lado || 0);
-    const giro = (mirada?.giro || 0) + (respiro?.giro || 0);
+    const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + (viaje?.alto || 0);
+    const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + (viaje?.lado || 0);
+    const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + (viaje?.giro || 0);
     if (HB && HB.parent && (Math.abs(vertical) > .002 || Math.abs(giro) > .002 || Math.abs(lado) > .002)) {
       HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2);
       GQ.multiply(GQ2);
@@ -859,7 +867,7 @@ const pjMon = async (k, h) => {
       gazeAfter.copy(HB.quaternion); gazing = true;
     }
     apoyo?.(dt, active);
-    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : mirada?.cara, mirada);
+    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : viaje?.cara || mirada?.cara, viaje || mirada);
     porte?.seguir(dt);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
@@ -1439,9 +1447,34 @@ const makeCloud = (col, h = 1.3, gris) => { const TH = T(), g = new TH.Group(), 
 const cloudOn = async (i, gris) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride || o.userData.flyer) return; /* el dragón divino vuela solo (antes este comentario era «//» y se comía el resto de la línea: cl sin definir y el juego se trababa al tirar el dado) */ const ch = o.userData.h || 1.3, cl = makeCloud(COLS[i], ch * .82, gris); cl.position.copy(o.position).add(new TH.Vector3(0, .3 * ch, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
   if (gris) { tone(330, 0, .35, 'sine', .07, 200); tone(220, .12, .4, 'triangle', .04, 150); S.st.burst(cl.position.clone(), ['#9aa3b0', '#d6dbe3'], 14, { spd: 2.5, size: .5, life: 500 }); }
   else { tone(700, 0, .12, 'sine', .07, 1100); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0'], 14, { spd: 2.5, size: .5, life: 500 }); }
-  await S.st.tween(320, (k) => cl.scale.setScalar(.01 + eBack(k) * .99)); act(o, 'jump', 1); const y0 = o.position.y;
-  await S.st.tween(380, (k) => { o.position.y = y0 + LIFT * k + Math.sin(k * Math.PI) * .7; });
-  const t0 = performance.now(), fol = () => { if (!o.userData.ride) return; const t = (performance.now() - t0) / 1000; cl.position.set(o.position.x, o.position.y + .02 * ch, o.position.z); cl.rotation.y = o.rotation.y; cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; });
+  const viaje = o.userData.viaje, calma = o.userData.viajeCalmo;
+  await S.st.tween(320, (k, t) => {
+    cl.scale.setScalar(.01 + (calma ? k : eBack(k)) * .99);
+    if (viaje || calma) cl.position.y = o.position.y + .04 * ch;
+    viaje?.montar(t);
+  });
+  // Un solo impulso. El clip de salto tiene su propia parábola y sumaba
+  // otra elevación a la de la ficha. La nube alcanza a su pasajero en el aire.
+  if (!viaje && !calma) act(o, 'jump', 1);
+  const y0 = o.position.y;
+  await S.st.tween(380, (k, t) => {
+    o.position.y = y0 + LIFT * k + (calma ? 0 : Math.sin(k * Math.PI) * .7);
+    if (viaje || calma) {
+      viaje?.subir(t);
+      cl.position.y = y0 + .04 * ch + (LIFT - .02 * ch) * k;
+      cl.rotation.y = o.rotation.y;
+    }
+  });
+  const t0 = performance.now(), fol = () => {
+    if (!o.userData.ride) return;
+    const t = (performance.now() - t0) / 1000;
+    cl.position.set(o.position.x, o.position.y + .02 * ch, o.position.z);
+    if (viaje) {
+      const v = viaje.pose;
+      cl.rotation.set(.56 * v.cuerpo, o.rotation.y, .79 * v.banco, 'YXZ');
+      cl.position.y += .038 * ch * v.aire;
+    } else cl.rotation.y = o.rotation.y;
+    cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; });
     if (gris && t - (fol.r || 0) > .14) { fol.r = t; S.st.burst(cl.position.clone().add(new TH.Vector3((Math.random() - .5) * .8 * ch, -.3 * ch, (Math.random() - .5) * .8 * ch)), ['#a9c4e6', '#dfe8f5'], 2, { spd: .4, size: .16, life: 450, g: 9 }); } };
   o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
 const cloudOff = async (i) => {
@@ -1451,15 +1484,37 @@ const cloudOff = async (i) => {
   if (j >= 0) S.st.upd.splice(j, 1);
   o.userData.ride = o.userData.rideF = null;
   tone(900, 0, .1, 'sine', .06, 500); tone(500, .08, .18, 'triangle', .05, 300); S.st.burst(cl.position.clone(), cl.userData.gris ? ['#9aa3b0', '#d6dbe3', '#c9d2de'] : ['#ffffff', '#fff1d0', '#ffd45a'], 26, { spd: 3.5, size: .6, life: 600 });
-  const y1 = o.position.y, y0 = y1 - LIFT; S.st.tween(420, (k) => { cl.scale.setScalar(1 + k * .8); cl.userData.mats.forEach(m => { m.opacity = 1 - k; }); cl.position.y -= .004; }).then(() => {
+  const viaje = o.userData.viaje, y1 = o.position.y, y0 = y1 - LIFT, base = cl.position.y;
+  S.st.tween(420, (k, t) => {
+    // La nube se abre por debajo. Mantener despejada la silueta al caer.
+    if (viaje || o.userData.viajeCalmo) {
+      const r = 1 + (viaje ? .48 * k : 0);
+      cl.scale.set(r, 1 - .86 * k, r);
+      cl.position.y = base - .49 * k;
+      cl.userData.mats.forEach(m => { m.opacity = (1 - t) ** 2; });
+    } else {
+      cl.scale.setScalar(1 + k * .8);
+      cl.userData.mats.forEach(m => { m.opacity = 1 - k; });
+      cl.position.y -= .004;
+    }
+  }).then(() => {
     // La escena puede cambiar durante el fundido. Estas mallas y materiales
     // pertenecen solo a esta nube, sin texturas ni piezas del personaje.
     cl.parent?.remove(cl);
     for (const geo of new Set(cl.children.map(m => m.geometry))) geo.dispose();
     for (const mat of cl.userData.mats) mat.dispose();
   });
-  await sleep(120); await S.st.tween(300, (k) => { o.position.y = y1 - LIFT * k * k; });
-  o.position.y = y0; sfx.land(); o.userData.hitK = .6; S.st.burst(o.position.clone().setY(y0 + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 }); act(o, 'jump', .6); await sleep(200); };
+  await sleep(120);
+  await S.st.tween(300, (k, t) => {
+    viaje?.bajar(t);
+    o.position.y = y1 - LIFT * (viaje ? t * t : k * k);
+  });
+  o.position.y = y0; sfx.land(); o.userData.hitK = .6;
+  S.st.burst(o.position.clone().setY(y0 + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
+  if (viaje) viaje.apoyar();
+  else if (!o.userData.viajeCalmo) act(o, 'jump', .6);
+  await sleep(200);
+};
 // Integral de una aceleración suave. El 25% de tiempo extra se usa al salir
 // de la primera casilla o al frenar en la última. Entre casillas, velocidad de crucero.
 const walkStart = t => {
@@ -1509,6 +1564,7 @@ const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o =
   const track = localStorage.kFzCam !== '0';
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
   const seconds = ms * RIT() / 1000;
+  const viaje = (o.userData.ride || o.userData.flyer) ? o.userData.viaje : null;
   await S.st.tween(ms, (k, t) => {
     const u = atDistance(k);
     path(u, o.position);
@@ -1524,6 +1580,19 @@ const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o =
       const turn = delta * (1 - Math.exp(-dt * 12));
       o.rotation.y += Math.max(-8 * dt, Math.min(8 * dt, turn));
       tan.normalize();
+      if (viaje) {
+        // Mirar unos pasos por delante sin salir de la curva ya decidida.
+        // El giro del cuerpo no cambia la tangente que utiliza la cámara.
+        path(Math.min(1, u + .22), tmp);
+        tmp.sub(o.position);
+        const rumbo = tmp.x * tmp.x + tmp.z * tmp.z > 1e-6 ? Math.atan2(tmp.x, tmp.z) : o.rotation.y;
+        const lado = angTo(o.rotation.y, rumbo) - o.rotation.y;
+        const parte = first && last ? .5 : .4;
+        const arranca = first ? Math.max(0, 1 - t / parte) : 0;
+        const para = last ? Math.max(0, 1 - (1 - t) / parte) : 0;
+        const v = Math.max(0, 1 - arranca - para);
+        viaje.paso(v, 4 * v * arranca, 4 * v * para, lado * v);
+      }
     }
     // Enfoque adelantado, acotado en curvas y centrado al pararse.
     const lead = (track ? .38 : 0) * Math.min(1, first ? t * 3 : 1, last ? (1 - t) * 3 : 1);
@@ -1532,8 +1601,12 @@ const pjStep = async (i, to, last, salida) => { const TH = T(), p = S.pl[i], o =
     S.st.look(tmp, ...cam);
   }, pace);
   if (last) S._wPrev = null;
-  if (last && o.userData.ride) await cloudOff(i);
-  if (last) { sfx.land(); S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
+  if (last && o.userData.flyer) viaje?.apoyar();
+  const aterriza = last && !!o.userData.ride;
+  if (aterriza) await cloudOff(i);
+  if (last) {
+    if (!aterriza) sfx.land();
+    S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
     if (others.length) { others.forEach(r => { const ri2 = S.pl.indexOf(r), [ex, ez] = spot(ri2, to), r0 = r.obj.position.clone(), r1 = new TH.Vector3(q.x + ex, r0.y, q.z + ez); S.st.tween(450, (k) => r.obj.position.lerpVectors(r0, r1, eOut(k))); });
       await sleep(300); const r = others[0].obj; faceTo(o, r.position.x, r.position.z); others.forEach(r2 => faceTo(r2.obj, b.x, b.z)); await sleep(300);
       const bump = Math.random() < .5; act(o, bump ? 'jump' : 'wave', 1.6); others.forEach(r2 => act(r2.obj, bump ? 'fall' : 'wave', bump ? 1.4 : 1.6));
@@ -3725,6 +3798,11 @@ const open = async (players, rounds, bi = 0, test = null, res = null, rec = null
   K.partidas?.inicio?.('fz', S, rec);
   for (const [i, p] of S.pl.entries()) {
     p.obj = await makeMon(p.c, 1.4);
+    const ficha = p.obj.userData;
+    if (ficha.act) {
+      ficha.viajeCalmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      ficha.viaje = G.FZ_ANIM?.viaje?.(ficha.pj);
+    }
     p.obj.rotation.y = 0; st.s.add(p.obj); st.lk?.track(p.obj);
     // El lote de apoyos comparte los cuatro distintivos entre jugadores.
     // Conservar el aro sencillo si se carga el tablero sin fiesta-look.js.

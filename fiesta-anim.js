@@ -454,6 +454,80 @@ const descanso = (id, periodo, ficha) => {
     return pose;
   };
 };
+// Contrapeso al viajar. Las entradas vienen del tiempo de la casilla,
+// nunca de la velocidad aparente de la cámara. Los brazos aprovechan el
+// recorrido seguro del dado y la mano dominante de cada personaje.
+A.viaje = id => {
+  if (!A.on || (id !== 'hakuryu' && !tirada[id]) || localStorage.kFzVida === '0' ||
+      localStorage.kFzFirmas === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const [ , mano ] = perfilVictoria(id);
+  const ala = id === 'grulla' || id === 'fenix' || id === 'tengu';
+  const peso = ({ monje:.50, buda:.52, geisha:.65, zumian:.86, inoshishi:1.12, kodama:1.08 })[id] || 1;
+  const pose = { cuerpo:0, banco:0, giro:0, lado:0, alto:0, abre:0, codo:0, curva:0, aire:0, cara:null };
+  const arco = t => t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * t) ** 2;
+  let edad = Infinity, tierra = false, carga = 0, salto = 0;
+  let vel = 0, salida = 0, freno = 0, curva = 0, baja = 0, fase = 0;
+  const paso = (v, empuje, parada, lado) => {
+    edad = 0; tierra = false; carga = salto = baja = 0;
+    vel = v; salida = empuje; freno = parada; curva = Math.tanh(lado * 2.5);
+  };
+  const montar = t => {
+    paso(0,0,0,0);
+    carga = arco(t * .77);
+  };
+  const subir = t => {
+    paso(0,0,0,0);
+    carga = arco(.77 + t);
+    salto = arco(t * .81);
+  };
+  const bajar = t => {
+    paso(0,0,0,0);
+    baja = t;
+  };
+  const apoyar = () => { paso(0,0,0,0); tierra = true; };
+  const tick = dt => {
+    if (edad >= 1.1) return null;
+    edad += dt;
+    // Si el jugador se detiene ante una bifurcación, esperar en equilibrio.
+    // No predecir qué camino escogerá ni quedarse inclinado hacia la salida.
+    const vivo = Math.exp(-18 * Math.max(0, edad - .065));
+    const v = vel * vivo, g = curva * vivo, empuje = salida * vivo, parar = freno * vivo;
+    const despega = salto * vivo, cae = baja * vivo;
+    const golpe = tierra ? arco(edad / .23) : 0;
+    const recupera = tierra ? arco((edad - .13) / .36) : 0;
+    const recoge = carga * vivo + golpe;
+    fase += dt * (3.8 + 1.4 * v);
+    const vaiven = v * Math.sin(fase);
+    const abrir = (ala ? .86 : .49) * v + .08 * vaiven + .29 * parar + .16 * Math.abs(g) +
+      .81 * despega + .82 * cae + .28 * recupera;
+    const alza = Math.min(1, abrir);
+    const cuerpo = peso * (.135 * v + .10 * empuje - .185 * parar + .205 * recoge -
+      .088 * despega - .065 * cae - .047 * recupera);
+    const rapido = 1 - Math.exp(-dt * 19), lento = 1 - Math.exp(-dt * 11);
+    pose.cuerpo += (cuerpo - pose.cuerpo) * rapido;
+    pose.banco += (-peso * (.215 * g + .022 * vaiven) - pose.banco) * lento;
+    pose.curva += (g - pose.curva) * rapido;
+    pose.giro += (.295 * g - pose.giro) * rapido;
+    pose.alto += (.51 * cuerpo + .132 * despega - .19 * cae - .225 * recoge +
+      .072 * recupera - .086 * parar - pose.alto) * rapido;
+    pose.lado += (-.54 * pose.banco - pose.lado) * lento;
+    pose.abre += (alza - pose.abre) * rapido;
+    pose.codo += (.62 * v + .62 * recoge + .33 * despega - pose.codo) * lento;
+    pose.aire += (vaiven - pose.aire) * lento;
+    pose.cara = tierra ? (edad < .12 ? 'focus' : edad < .8 ? 'smile' : null)
+      : despega > .12 ? 'ilusion' : empuje > .38 || Math.abs(g) > .56 ? 'focus'
+      : v > .25 || parar > .2 ? 'smile' : null;
+    return pose;
+  };
+  const brazo = (lado, flexion) => {
+    const guia = ala || lado === mano;
+    // El brazo exterior se extiende al girar. El interior recoge el codo.
+    const compensar = lado * pose.curva;
+    return flexion ? pose.codo * (guia ? .91 : .47) + .27 * compensar
+      : pose.abre * (guia ? 1 : .58) - .33 * compensar;
+  };
+  return { montar, subir, paso, bajar, apoyar, tick, brazo, pose };
+};
 A.porte = (m, id, actos) => {
   const perfil = porte[id];
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -535,6 +609,11 @@ A.porte = (m, id, actos) => {
         if (flexion) meta += lado > 0 ? gesto.cizq : gesto.cder;
         else meta -= lado > 0 ? gesto.izq : gesto.der;
       }
+      if (ficha?.viajeActivo && dado && pausa) {
+        const rango = (flexion ? dado[1] : dado[0]) * DEG;
+        const fuerza = Math.max(-.09, Math.min(1, ficha.viaje.brazo(lado, flexion)));
+        meta += (flexion ? rango : -rango) * pausa * fuerza;
+      }
       if ((listo || baja) && pausa) {
         const brazo = lado === mano ? primero : segundo;
         const abre = (flexion ? dado[1] : dado[0]) * DEG;
@@ -565,12 +644,13 @@ A.porte = (m, id, actos) => {
     for (const d of detalles) {
       const w = d.b.morphTargetInfluences;
       const base = d.previo = w[d.i];
+      const aire = ficha?.viajeActivo?.aire || 0;
       if (d.nombre === 'cola' || d.nombre === 'mangas') {
-        const acento = gesto?.acento || 0;
+        const acento = (gesto?.acento || 0) + aire;
         const impulso = d.nombre === 'cola' ? .55 * punta + .35 * acento : .54 * compas + .18 * acento;
         w[d.i] = base + (1 - Math.abs(base)) * impulso;
       } else {
-        const impulso = Math.max(0, d.nombre === 'earL' ? compas : -compas);
+        const impulso = Math.min(1, Math.max(0, (d.nombre === 'earL' ? 1 : -1) * (compas + .52 * aire)));
         w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .52 : .38);
       }
       d.final = w[d.i];
