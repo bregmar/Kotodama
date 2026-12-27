@@ -738,10 +738,35 @@ const pjMon = async (k, h) => {
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
-  // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
-  const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
-    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
-      const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
+  const marcha = G.FZ_ZANCADA?.(g, pv, acts, h, k);
+  // Calibrar ambos apoyos en las mismas 16 muestras que toma el mezclador.
+  // El control convencional conserva su recorrido si falta alguna pierna.
+  const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 };
+  try {
+    let pie;
+    m.traverse(o => { if (!pie && o.isBone && /foot$/i.test(o.name)) pie = o; });
+    const v = new TH.Vector3();
+    if (pie) for (const cl of ['walk','run']) {
+      const a = acts[cl];
+      if (!a) continue;
+      const dur = a.getClip().duration;
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (let s = 0; s < 16; s++) {
+        a.reset(); a.setEffectiveWeight(1); a.play();
+        mixer.update(dur * s / 16);
+        relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0);
+        g.updateMatrixWorld(true);
+        marcha?.muestra(a,s/16);
+        g.worldToLocal(v.setFromMatrixPosition(pie.matrixWorld));
+        minX = Math.min(minX,v.x); maxX = Math.max(maxX,v.x);
+        minZ = Math.min(minZ,v.z); maxZ = Math.max(maxZ,v.z);
+        mixer.stopAllAction();
+      }
+      const rango = Math.max(maxX-minX,maxZ-minZ);
+      if (rango > .02*h && dur>0) NAT[cl] = 2*rango/dur;
+      if (marcha) NAT[cl] = marcha.ritmo(a,NAT[cl]);
+    }
+  } catch (_) { mixer.stopAllAction(); }
   g.userData.nat = NAT;
   const apoyo = G.FZ_ANIM?.apoyo?.(g, pv, acts, h, k);
   const porte = G.FZ_ANIM?.porte?.(m, k, acts);
@@ -754,14 +779,16 @@ const pjMon = async (k, h) => {
     const side = new TH.Vector3(0, 1, 0).cross(forward).normalize();
     const q = new TH.Quaternion();
     let lean = 0, sway = 0;
-    return (dt, now, wk, run) => {
+    return (dt, now, wk, run, paso) => {
       const phase = wk ? wk.time * Math.PI * 2 / wk.getClip().duration : 0;
       const idle = !cur || cur === acts.idle, breath = Math.sin(now * .002 + ph0);
       const target = run ? .068 : wk ? .025 : idle ? .007 * breath : 0;
       lean += (target - lean) * (1 - Math.exp(-dt * 8));
       const roll = wk ? Math.sin(phase) * (run ? .022 : .016) : idle ? Math.sin(now * .001 + ph0) * .008 : 0;
       sway += (roll - sway) * (1 - Math.exp(-dt * 15));
-      m.quaternion.setFromAxisAngle(side, lean).multiply(q.setFromAxisAngle(forward, sway)).multiply(q0);
+      m.quaternion.setFromAxisAngle(side, lean + (paso?.avance || 0))
+        .multiply(q.setFromAxisAngle(forward, sway + (paso?.banco || 0))).multiply(q0);
+      if (paso) m.rotateY(paso.retardo);
     };
   })();
   g.userData.bodyMotion = !!VIDA;
@@ -809,15 +836,22 @@ const pjMon = async (k, h) => {
   };
   const scale = new TH.Vector3(), gazeBefore = new TH.Quaternion(), gazeAfter = new TH.Quaternion();
   const atencion = observar(g, k);
-  let gazing = false;
+  let gazing = false, orientacion;
   const A = { seen: 0, tick: (dt) => {
+    const velocidadPrevia = spd;
+    let saltoPos = false;
     g.getWorldPosition(W);
     const sc = g.getWorldScale(scale).x || 1;
     if (last && dt > 0) {
       const d = Math.hypot(W.x - last.x, W.z - last.z) / sc;
       // Reubicar una ficha no es una carrera. Al frenar, reducir pronto el arrastre.
-      if (d > h * 1.5) spd = 0;
-      else spd += (d / dt - spd) * (1 - Math.exp(-dt * (d > .0001 ? 11 : 19)));
+      if (d > h * 1.5) { spd = 0; saltoPos = true; }
+      else {
+        // Al soltar la palanca, frenar la cadencia antes del fundido.
+        // Evita que una carrera termine dando varios pasos en el sitio.
+        const tasa = marcha ? (d <= .0001 ? 39 : d/dt < spd ? 18 : 13) : d > .0001 ? 11 : 19;
+        spd += (d / dt - spd) * (1 - Math.exp(-dt * tasa));
+      }
     }
     last = (last || P0).copy(W);
     const now = performance.now();
@@ -848,7 +882,7 @@ const pjMon = async (k, h) => {
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
     g.userData.acentoSel?.undo();
-    porte?.undo();
+    marcha?.undo(); porte?.undo();
     blendStep(dt);
     // Mantener los dos ciclos alineados hasta que el pie saliente ya no
     // aporte peso. El clip entrante dirige el cambio gradual de velocidad.
@@ -871,7 +905,12 @@ const pjMon = async (k, h) => {
       range += ranges.get(clip) * clip.getEffectiveWeight();
       if (victorias.has(clip)) victoria += clip.getEffectiveWeight();
     }
-    relax(rest, range, Math.min(1, victoria)); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
+    relax(rest, range, Math.min(1, victoria));
+    const dy = g.rotation.y - (orientacion ?? g.rotation.y);
+    orientacion = g.rotation.y;
+    const pie = marcha?.tick(saltoPos ? 0 : dt, active, dt ? (spd-velocidadPrevia)/dt : 0,
+      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0);
+    if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run, pie);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
@@ -879,6 +918,7 @@ const pjMon = async (k, h) => {
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
     const respiro = porte?.tick(dt, active, libre, mirada?.recibe);
+    marcha?.cruzar();
     const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + (viaje?.alto || 0);
     const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + (viaje?.lado || 0);
     const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + (viaje?.giro || 0);
@@ -904,7 +944,7 @@ const pjMon = async (k, h) => {
     porte?.seguir(dt);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
