@@ -106,14 +106,14 @@ EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement
   return { finish, set: (t, v, sub) => { const s = String(v); if (bs[t].textContent !== s) { bs[t].textContent = s; bs[t].classList.remove('pop'); void bs[t].offsetWidth; bs[t].classList.add('pop'); } if (sub != null && sm[t].textContent !== sub) sm[t].textContent = sub; }, el, rm: () => el.remove() }; };
 // controles: un botón grande por persona (label sin emojis); devuelve { off, el: {i: elemento} }
 EQ.tapPads = (pl, onTap, label = '¡TOCA!') => { const C = G.FZK, box = document.createElement('div'); box.className = 'fz-pads'; const hs = pl.map((p, i) => i).filter(i => pl[i].kind === 'human'); const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']], el = {};
-  hs.forEach((i, k) => { const [x, y] = cs[k]; const d = document.createElement('div'); d.className = `fz-pad tap ${x} ${y}`; d.style.setProperty('--c', C.COLS[i]); d.innerHTML = `<b>${esc(typeof label === 'function' ? label(i) : label)}</b><img src="${C.img(pl[i].c)}" alt="">`; box.appendChild(d); el[i] = d;
+  hs.forEach((i, k) => { const [x, y] = cs[k]; const d = document.createElement('div'); d.className = `fz-pad tap ${x} ${y}`; d.style.setProperty('--c', C.COLS[i]); d.innerHTML = `<b>${esc(typeof label === 'function' ? label(i) : label)}</b><img src="${C.pjCut && pl[i].c.pj ? C.pjCut(pl[i].c.pj) : C.img(pl[i].c)}" alt="">`; box.appendChild(d); el[i] = d;
     d.addEventListener('pointerdown', (e) => { e.preventDefault(); d.classList.remove('hit'); void d.offsetWidth; d.classList.add('hit'); onTap(i); }); });
   const kd = (e) => { if (e.repeat) return; if (e.key === ' ' && hs[0] != null) onTap(hs[0]); if (e.key === 'Enter' && hs[1] != null) onTap(hs[1]); };
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return { el, off: () => { box.remove(); removeEventListener('keydown', kd); } }; };
 // palanca + un botón (koban) por persona: onStick(i, x, y) con x,y en -1..1; onBtn(i, down) al apretar y soltar
 EQ.stickPads = (pl, onStick, onBtn, label = 'Acción') => { const C = G.FZK, box = document.createElement('div'); box.className = 'fz-pads'; const hs = pl.map((p, i) => i).filter(i => pl[i].kind === 'human'); const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']], wl = [], btns = {};
   hs.forEach((i, k) => { const [x, y] = cs[k], d = document.createElement('div'); d.className = `fz-spad ${x} ${y}`; d.style.setProperty('--c', C.COLS[i]);
-    const lb = typeof label === 'function' ? label(i) : label; d.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(pl[i].c)}" alt=""></div></div>${lb && onBtn ? `<div class="fz-sbtns"><button class="fz-spush"><small>${esc(lb)}</small></button></div>` : ''}`; box.appendChild(d);
+    const lb = typeof label === 'function' ? label(i) : label; d.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.pjCut && pl[i].c.pj ? C.pjCut(pl[i].c.pj) : C.img(pl[i].c)}" alt=""></div></div>${lb && onBtn ? `<div class="fz-sbtns"><button class="fz-spush"><small>${esc(lb)}</small></button></div>` : ''}`; box.appendChild(d);
     const st = d.querySelector('.stick'), knob = d.querySelector('.knob'); let id = null, c0 = null; const RR = 46;
     const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const m = Math.min(1, l / RR), kk = m < .1 ? 0 : (m - .1) / .9 / (m || 1); onStick(i, dx / RR * kk, dy / RR * kk); };
     const up = (e) => { if (e.pointerId !== id) return; id = null; c0 = null; knob.classList.remove('on'); st.classList.remove('on'); knob.style.transform = ''; onStick(i, 0, 0); };
@@ -123,7 +123,14 @@ EQ.stickPads = (pl, onStick, onBtn, label = 'Acción') => { const C = G.FZK, box
   const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (!e.repeat && onBtn) { if (e.key === ' ' && hs[0] != null) onBtn(hs[0], e.type === 'keydown'); if (e.key === 'Enter' && hs[1] != null) onBtn(hs[1], e.type === 'keydown'); }
     const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null && e.key.startsWith('Arrow')) onStick(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null && 'wasd'.includes(e.key)) onStick(hs[1], ax('a', 'd'), ax('w', 's')); };
   addEventListener('keydown', kd); addEventListener('keyup', kd); document.getElementById('fzov').appendChild(box);
-  return { btns, cd: (i, k) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); } },
+  const aviso = (i, fase, texto) => {
+    const b = btns[i];
+    if (!b || (b.dataset.fase === fase && b.getAttribute('aria-label') === texto)) return;
+    b.dataset.fase = fase;
+    b.setAttribute('aria-label', texto);
+    b.querySelector('small').textContent = texto;
+  };
+  return { btns, aviso, cd: (i, k) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); } },
     off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); for (let k = 0; k < wl.length; k += 2) { removeEventListener('pointermove', wl[k]); removeEventListener('pointerup', wl[k + 1]); } } }; };
 // materiales premium compartidos por los minijuegos de equipo (reflejo de estudio pintado: el dorado y la laca brillan sin HDR)
 let ENV = null; EQ.env = () => { const TH = window.THREE; if (ENV) return ENV; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
@@ -134,7 +141,12 @@ EQ.gold = (o = {}) => EQ.M(0xe2b13c, Object.assign({ metalness: .85, roughness: 
 EQ.lacq = (c = 0x16100e, o = {}) => EQ.M(c, Object.assign({ metalness: .15, roughness: .22, envMap: EQ.env(), envMapIntensity: .9 }, o));
 EQ.mesh = (geo, mat, x = 0, y = 0, z = 0, sh = true) => { const m = new (window.THREE.Mesh)(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; return m; };
 // textito que sube y se desvanece (en pantalla, sobre un punto 3D)
-EQ.pop = (st, pos, html, col = '#fff', cls = '') => { const v = pos.clone().project(st.cam), r = G.FZK.localRect(st.r.domElement), e = document.createElement('div'); e.className = 'fq-pop ' + cls; e.style.cssText = `left:${r.left + (v.x + 1) / 2 * r.width}px;top:${r.top + (1 - (v.y + 1) / 2) * r.height}px;--c:${col}`; e.innerHTML = html; (document.getElementById('fzov') || document.body).appendChild(e); setTimeout(() => e.remove(), 900); };
+EQ.pop = (st, pos, html, col = '#fff', cls = '') => { const v = pos.clone().project(st.cam), r = G.FZK.localRect(st.r.domElement), e = document.createElement('div'); e.className = 'fq-pop ' + cls; e.style.cssText = `left:${r.left + (v.x + 1) / 2 * r.width}px;top:${r.top + (1 - (v.y + 1) / 2) * r.height}px;--c:${col}`; e.innerHTML = html;
+  (document.getElementById('fzov') || document.body).appendChild(e);
+  // Mantener la llamada dentro del campo visible al pasar por los extremos de la pista.
+  const margen = Math.min(r.width / 2, e.offsetWidth / 2 + 8);
+  e.style.left = (r.left + Math.max(margen, Math.min(r.width - margen, (v.x + 1) / 2 * r.width))) + 'px';
+  setTimeout(() => e.remove(), 900); };
 // íconos 3D (ruleta, pantalla previa) y «Cómo se juega» de cada minijuego de equipo
 if (G.FZ_ICON_ADD) { const PI = Math.PI, gold = 0xf2b632, red = 0xd7261e, dark = 0x1e1814, white = 0xfafafa, wood = 0xd6b68a;
   G.FZ_ICON_ADD('mikoshi', B => { B.add('box', 0, .5, 0, 1.8, .25, 1.8, dark).add('box', 0, .64, 0, 1.95, .06, 1.95, gold).add('box', 0, 1.15, 0, 1.1, .9, 1.1, red); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => B.add('cyl12', x * .55, 1.15, z * .55, .12, .95, .12, gold));
