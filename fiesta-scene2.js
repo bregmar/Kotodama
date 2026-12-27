@@ -771,10 +771,12 @@ const verPaso = (mitades, S) => {
         vec3 ojo = uViajeros[i];
         if (ojo.z > vViewPosition.z + .3) {
           vec2 delta = vViewPosition.xy * (ojo.z / max(vViewPosition.z,.01)) - ojo.xy;
-          visible = min(visible, smoothstep(.42, .95, length(delta * vec2(1., .83))));
+          visible = min(visible, smoothstep(.53, .98, length(delta * vec2(1., .85))));
         }
       }
-      diffuseColor.a *= .09 + .91 * visible;
+      // Al coincidir baranda, poste y tablón se sumaba la opacidad mínima
+      // de cada capa. Llegar hasta cero sin un recorte duro en el borde.
+      diffuseColor.a *= visible;
       #include <opaque_fragment>
     `);
   };
