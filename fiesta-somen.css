@@ -148,3 +148,16 @@
   to{transform:translate(-50%,-50%) scaleY(.33) rotate(360deg) translateX(var(--r)) rotate(-360deg) scaleY(3)}
 }
 @media(prefers-reduced-motion:reduce){.som-stars i{animation-play-state:paused}}
+
+/* Racha informativa, sin sumar puntos extra ni cambiar los botones de lado. */
+.som-tag[data-racha]::before {
+  content:"Racha " attr(data-racha);
+  position:absolute;bottom:100%;left:50%;transform:translate(-50%,-4px);
+  font:900 clamp(11px,1.55vmin,14px)/1 system-ui;letter-spacing:.01em;
+  padding:.27em .54em;border-radius:2em;background:#ffda71;color:#301e36;
+  box-shadow:0 0 0 2px #291d38,0 3px 0 2px #26132eb3;
+}
+@media (prefers-reduced-motion:no-preference){
+  .som-tag[data-hit=yes] b{animation:somSuma .25s ease-out}
+  @keyframes somSuma{45%{transform:translateY(-2px) scale(1.2);color:#fff5a8}}
+}

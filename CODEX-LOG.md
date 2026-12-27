@@ -150,6 +150,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #714](https://github.com/bregmar/Kotodama/pull/714) · Fiesta · Quince minijuegos de precisión
+
+- En `fiesta-minis6.js`, `fiesta-minis7.js` y los módulos de Kendama, Hanabi, Taru, Sōmen y grupo ajusté las señales y el movimiento en quince pruebas. Incluye viento común, aviso del salto, predicción del lanzamiento, rachas sin puntos extra, repaso de reciclaje y aros sobre los cojines libres. Corregí retratos y el primer cuadro de las aves en `fiesta.js`, `fiesta-minis.js` y `fiesta-paisaje2.js`.
+- Quince clasificaciones en Chromium con reloj de prueba, 30 capturas en `docs/revision/circuito429` y `node tools/fiesta-circuito.js`. Las cinco ramas de la ronda son #710 a #714 y se probaron juntas fuera de main.
+- Para Claude queda medir la fluidez en iPad físico, probar sesiones largas y mandos, y revisar los clips antiguos. Esta ronda conserva la versión, el servicio de caché y la portada.
+
 ## 2026-12-27 · [PR #708](https://github.com/bregmar/Kotodama/pull/708) · Fiesta · Galope Loco y Flecha Veloz con demostraciones guiadas
 
 - Grabé dos partidas en img/fiesta/clips con el sufijo -v2. En fiesta-como.js y fiesta-previa.js y su CSS sincronicé los botones, el objetivo y la señal de acción. Hay 16 capturas y un registro de rodaje en docs/revision/ensayo428.
