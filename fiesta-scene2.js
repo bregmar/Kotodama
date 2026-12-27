@@ -50,6 +50,18 @@ const finalize = (id, g, w, starts) => { const N = g.N; W[id] = w; const lv = w.
 const MS = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .7 }, o));
 const GEO = {}; const geo = (k) => {
   if (GEO[k]) return GEO[k];
+  if (k === 'hoja') {
+    // Hoja doblada por el nervio, con el haz y el envés en la misma malla.
+    // Ocho triángulos frente a los veinte de cada cono cerrado.
+    const TH = T(), g = new TH.BufferGeometry(), pos = [];
+    const raiz = [0,0,0], izq = [-.37,.55,.09], der = [.37,.55,.09];
+    const centro = [0,.63,.24], punta = [.07,1,.88];
+    for (const [a,b,c] of [[raiz,izq,centro],[raiz,centro,der],[izq,punta,centro],[centro,punta,der]]) {
+      pos.push(...a,...b,...c,...c,...b,...a);
+    }
+    g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+    return GEO[k] = g;
+  }
   const g = ({ box: () => new (T().BoxGeometry)(1, 1, 1), cyl: () => new (T().CylinderGeometry)(.5, .5, 1, 9), cyl6: () => new (T().CylinderGeometry)(.5, .5, 1, 6), ico: () => new (T().IcosahedronGeometry)(.5, 0), ico1: () => new (T().IcosahedronGeometry)(.5, 2), rk: () => new (T().IcosahedronGeometry)(.5, 1), cone: () => new (T().ConeGeometry)(.5, 1, 10), sph: () => new (T().SphereGeometry)(.5, 10, 8) })[k]();
   return GEO[k] = g.index ? g.toNonIndexed() : g;
 };
@@ -386,7 +398,28 @@ const niwaki = (s = 1) => one(M => { M.add('cyl', 0, 1.1 * s, 0, .28 * s, 2.2 * 
 const bamboo = (n = 7) => one(M => { for (let k = 0; k < n; k++) { const h = sR(4, 6.5), x = sR(-1, 1), z = sR(-1, 1); M.add('cyl6', x, h / 2, z, .15, h, .15, 0x7fb046); M.add('ico', x, h, z, 1.2, .6, 1.2, 0x9ccf5a, sR(0, 6)); } });
 const rocks = (M, x, y, z, s = 1, col = 0x8a8f8c) => { for (let k = 0; k < 3; k++) M.add('ico', x + sR(-.5, .5) * s, y + .15 * s, z + sR(-.5, .5) * s, sR(.5, 1) * s, sR(.4, .8) * s, sR(.5, 1) * s, shade(col, sR(-.06, .06)), sR(0, 6)); };
 const bush = (M, x, y, z, s = 1, col = 0x3f9a3a, flw) => { for (let k = 0; k < 3; k++) { const ox = sR(-.4, .4) * s, oz = sR(-.4, .4) * s; M.add('ico', x + ox, y + .3 * s, z + oz, sR(.6, .9) * s, sR(.5, .7) * s, sR(.6, .9) * s, shade(col, sR(-.05, .05)), sR(0, 6)); if (flw) M.add('ico', x + ox, y + .55 * s, z + oz, .5 * s, .3 * s, .5 * s, flw, sR(0, 6)); } };
-const tufts = (M, x, y, z, col) => { for (let k = 0; k < 4; k++) M.add('cone', x + sR(-.3, .3), y + .15, z + sR(-.3, .3), .12, sR(.3, .5), .12, shade(col, sR(-.05, .08)), 0, sR(-.3, .3), sR(-.3, .3)); };
+const tufts = (M, x, y, z, col, nodes) => {
+  // scatter comprueba el centro. El desplazamiento de las cuatro hojas
+  // también debe caber entre la raíz y el canto del sendero.
+  let libre = .65;
+  for (const a of nodes || []) {
+    libre = Math.min(libre, Math.hypot(x-a.x,z-a.z)-1.22);
+    for (const i of a.nx) {
+      const b = nodes[i];
+      libre = Math.min(libre, segD(x,z,a.x,a.z,b.x,b.z)[0]-.99);
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    // Las mismas seis muestras por hoja mantienen en su sitio los árboles
+    // y faroles que se plantan con la misma semilla a continuación.
+    const u = sR(-.3,.3), v = sR(-.3,.3), h = sR(.3,.5);
+    const tono = shade(col, sR(-.05,.08)), giro = sR(-.3,.3), curva = sR(-.3,.3);
+    if (libre <= .025) continue;
+    const radio = .14 + .06*curva;
+    const f = Math.min(1, libre/(Math.hypot(u,v)+radio));
+    M.add('hoja', x+u*f, y-.035, z+v*f, radio*f, h*(.38+.62*f), radio*f, tono, 2.4*k+giro);
+  }
+};
 // Dos crestas y siete gotas en una malla reutilizable por estanque.
 // El salto y el centro de las ondas usan el mismo instante de amerizaje.
 const estelaKoi = st => {
@@ -809,7 +842,7 @@ G.FZ_SCENE.kinkakuji = {
     for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28, r = bR(w.ponds[0].b, a); const x = -.5 + Math.cos(a) * 10.5 * r * 1.02, z = -1.5 + Math.sin(a) * 6.6 * r * 1.02; if (clear(w, S.nodes, x, z, 1.6, 1.3) || sr() < .5) rocks(R, x, H(w, x, z) - .1, z, sR(.5, .9)); }
     [[-14.6, -4.6], [-13.8, -3.6], [-19.6, -9.6], [-18.6, -8], [-22, -11.6]].forEach(([x, z]) => rocks(R, x, H(w, x, z), z, 1.1, 0x7a6e60));
     // pasto, arbustos de azalea y flores
-    scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x4cae32); return 1; }, 160, [-26, 26, -19, 19], { rn: 1.4, re: 1.1, tr: 3 });
+    scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x4cae32, S.nodes); return 1; }, 160, [-26, 26, -19, 19], { rn: 1.4, re: 1.1, tr: 3 });
     scatter(st, S, w, (x, z) => { bush(R, x, H(w, x, z), z, sR(.8, 1.2), 0x3f9a3a, sr() < .5 ? 0xff6fa8 : null); return 1; }, 34, [-26, 26, -19, 19], { tr: 4 });
     s.add(R.mesh());
     // árboles: arces rojos de otoño y pinos
@@ -956,7 +989,7 @@ G.FZ_SCENE.ginkakuji = {
     // jardín de musgo: montículos, rocas con musgo, linternas
     scatter(st, S, w, (x, z) => { R.add('sph', x, H(w, x, z) - .05, z, sR(1, 2.2), sR(.3, .55), sR(1, 2), pick([0x3f8a2c, 0x4a9a34, 0x367a26])); return 1; }, 40, [-24, -6, -12, 14], { test: (x, z) => bD(w.moss, x, z) > 0, rn: 1.6, re: 1.2, tr: 3 });
     scatter(st, S, w, (x, z) => { rocks(R, x, H(w, x, z), z, sR(.6, 1.1), 0x7f8580); return 1; }, 26, [-26, 26, -19, 19], { tr: 4 });
-    scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x4fa83a); return 1; }, 120, [-26, 26, -19, 19], { rn: 1.4, re: 1.1, tr: 3, test: (x, z) => bD(w.sand, x, z) < -.5 });
+    scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x4fa83a, S.nodes); return 1; }, 120, [-26, 26, -19, 19], { rn: 1.4, re: 1.1, tr: 3, test: (x, z) => bD(w.sand, x, z) < -.5 });
     scatter(st, S, w, (x, z) => { bush(R, x, H(w, x, z), z, sR(.8, 1.2), 0x3a8a3a, sr() < .4 ? 0xffffff : null); return 1; }, 26, [-26, 26, -19, 19], { tr: 4, test: (x, z) => bD(w.sand, x, z) < -1 });
     // rocas del estanque y de la cascada
     for (let k = 0; k < 44; k++) { const a = k / 44 * 6.28, r = bR(w.ponds[0].b, a), b = w.ponds[0].b; const x = b.cx + Math.cos(a) * b.rx * r * 1.03, z = b.cz + Math.sin(a) * b.rz * r * 1.03; if (clear(w, S.nodes, x, z, 1.5, 1.2) || sr() < .4) rocks(R, x, H(w, x, z) - .15, z, sR(.5, .9), 0x8a8f8c); }
@@ -1045,7 +1078,7 @@ G.FZ_SCENE.yasaka = {
 
     // rocas, pasto, arbustos
     scatter(st, S, w, (x, z) => { rocks(R, x, H(w, x, z), z, sR(.6, 1.2), 0x8a7a6a); return 1; }, 34, [-26, 26, -20, 20], { tr: 5 });
-    scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x56a83a); return 1; }, 140, [-26, 26, -20, 20], { rn: 1.4, re: 1.1, tr: 4 });
+    scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x56a83a, S.nodes); return 1; }, 140, [-26, 26, -20, 20], { rn: 1.4, re: 1.1, tr: 4 });
     scatter(st, S, w, (x, z) => { bush(R, x, H(w, x, z), z, sR(.8, 1.2), 0x3f8f3a, sr() < .5 ? 0xff4d6d : null); return 1; }, 30, [-26, 26, -20, 20], { tr: 5 });
     lilies(R, -15, 4.5, 2.6, -.3, 6); s.add(R.mesh()); koi(st, -15, 4.5, 2.2, S.waters[0], 3);
     scatter(st, S, w, () => pine2(sR(1, 1.6)), 34, [-27, 27, -20, 20], { tr: 7 });

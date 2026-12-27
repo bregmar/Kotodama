@@ -126,6 +126,11 @@ const buildMask = (st, S, grounds, B, Y) => { const TH = T(), r = st.r, s = st.s
   // ao = algo cerca y bajito (tronco, muro, borde del camino): sombra de contacto
   const cov = new Float32Array(N * N), ao = new Float32Array(N * N), gy = new Float32Array(N * N);
   for (let i = 0; i < N * N; i++) { const a = dec(bG, i * 4, Y), b = dec(bO, i * 4, Y); gy[i] = a == null ? -1e4 : a; if (a == null || b == null) continue; const d = b - a; if (d < .32) cov[i] = 1; if (d < 1.4) ao[i] = 1; }
+  // Reutilizar el búfer de lectura ya decodificado. Mantener cov intacto
+  // para que el sorteo de flores siga dando las mismas posiciones.
+  const via = new Float32Array(bO.buffer);
+  via.fill(0);
+  if (prado) cubrirSenderos(S, B, gy, via, ao);
   // desenfoque en caja (dos pasadas por eje) para la sombra de contacto, radio ~0.8 unidades
   const blur = (A, R) => { const tmp = new Float32Array(N * N); for (let pass = 0; pass < 2; pass++) {
     for (let y = 0; y < N; y++) { let acc = 0; const row = y * N; for (let x = -R; x < N + R; x++) { if (x + R < N) acc += A[row + Math.min(N - 1, x + R)]; if (x - R - 1 >= 0) acc -= A[row + x - R - 1]; if (x >= 0 && x < N) tmp[row + x] = acc / (2 * R + 1); } }
@@ -134,7 +139,7 @@ const buildMask = (st, S, grounds, B, Y) => { const TH = T(), r = st.r, s = st.s
   blur(ao, R);
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), im = cx.createImageData(N, N);
   // el lienzo va de arriba hacia abajo; la textura con flipY lo pone igual que el mapa (fila 0 = z mínima)
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = ((N - 1 - y) * N + x) * 4; im.data[j] = cov[i] * 255; im.data[j + 1] = Math.min(255, ao[i] * 255 * 1.25); im.data[j + 2] = 0; im.data[j + 3] = 255; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = ((N - 1 - y) * N + x) * 4; im.data[j] = Math.max(cov[i], via[i]) * 255; im.data[j + 1] = Math.min(255, ao[i] * 255 * 1.25); im.data[j + 2] = 0; im.data[j + 3] = 255; }
   cx.putImageData(im, 0, 0);
   const tx = new TH.CanvasTexture(cv); tx.generateMipmaps = false; tx.minFilter = tx.magFilter = 1006; tx.wrapS = tx.wrapT = 1001; tx.needsUpdate = true;
   return { tx, cov, gy, at: (x, z) => { const u = Math.floor((x - B.x) / B.z * N), v = Math.floor((z - B.y) / B.w * N); if (u < 0 || v < 0 || u >= N || v >= N) return -1; return v * N + u; } };
@@ -353,6 +358,35 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
 
 // El césped y las corolas pequeñas se preparan antes de generar la máscara
 // de contacto. Mantener el mismo margen de 1,32 también junto a los puentes.
+// Una franja por tramo sobre la misma máscara de las fibras. En una rampa
+// o una junta entre tablones puede faltar la cara baja del camino. Esta
+// huella se calcula una sola vez y no depende del ángulo de la cámara.
+const cubrirSenderos = (S, B, gy, cov, ao) => {
+  const paso = B.z / N, x0 = B.x + paso / 2, z0 = B.y + paso / 2;
+  const desde = n => Math.max(0, Math.ceil((n - 1.35) / paso));
+  const hasta = n => Math.min(N-1, Math.floor((n + 1.35) / paso));
+  for (const a of S.nodes || []) for (const j of a.nx || []) {
+    const b = S.nodes[j], dx = b.x - a.x, dz = b.z - a.z;
+    const inv = 1 / (dx*dx + dz*dz || 1);
+    const izq = desde(Math.min(a.x,b.x)-x0), der = hasta(Math.max(a.x,b.x)-x0);
+    const fin = hasta(Math.max(a.z,b.z)-z0);
+    for (let v = desde(Math.min(a.z,b.z)-z0); v <= fin; v++) {
+      const z = z0 + paso*v - a.z;
+      for (let u = izq; u <= der; u++) {
+        const i = v*N + u, x = x0 + paso*u - a.x;
+        const t = Math.max(0, Math.min(1, (x*dx + z*dz)*inv));
+        // Conservar la vegetación de otras alturas bajo puentes y terrazas.
+        if (Math.abs(gy[i] - (a.y + t*(b.y-a.y))) > .36) continue;
+        const px = x-t*dx, pz = z-t*dz;
+        const r2 = Math.min(px*px+pz*pz-.84*.84, x*x+z*z-1.12*1.12,
+          (x-dx)*(x-dx)+(z-dz)*(z-dz)-1.12*1.12);
+        if (r2 <= 0) cov[i] = ao[i] = 1;
+        else if (r2 < .32) cov[i] = Math.max(cov[i], .32-r2);
+      }
+    }
+  }
+};
+
 const pasillo = (S) => {
   const tramos = [];
   (S.nodes || []).forEach(a => (a.nx || []).forEach(i => {
@@ -362,7 +396,7 @@ const pasillo = (S) => {
   }));
   const X = G.FZ_S2, terreno = X?.W?.[G.FZ_BOARDS?.[S.bi]?.id];
   const estanques = terreno?.ponds || [];
-  return (x, z, y) => {
+  return (x, z, y, borde) => {
     if (prado) {
       // El lecho musgoso también pasa el filtro de color verde. Reservar
       // el perímetro del agua sin retirar las islas o terrazas elevadas.
@@ -373,28 +407,56 @@ const pasillo = (S) => {
       if (terreno?.island && y < .06 && X.bD(terreno.island,x,z) < .78) return true;
       for (const p of estanques) if (y < p.lvl + .07 && X.bD(p.b, x, z) > -.7) return true;
     }
+    let camino = Infinity, casilla = Infinity;
     for (const e of tramos) {
       const u = x - e.x, v = z - e.z;
       const t = Math.max(0, Math.min(1, (u * e.dx + v * e.dz) * e.inv));
       const dx = u - t * e.dx, dz = v - t * e.dz;
-      if (dx * dx + dz * dz < 1.32 * 1.32) return true;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 1.32 * 1.32) return true;
+      if (borde) {
+        camino = Math.min(camino, d2);
+        casilla = Math.min(casilla, u*u+v*v, (u-e.dx)**2+(v-e.dz)**2);
+      }
     }
+    if (borde) borde.libre = Math.min(Math.sqrt(camino)-.92, Math.sqrt(casilla)-1.19);
     return false;
   };
 };
 const despejar = (im, ocupado) => {
   const pos = im.instanceMatrix.array, col = im.instanceColor?.array;
+  // La raíz puede estar fuera del paso y las puntas cruzar el bambú.
+  // Ajustar la mata completa, con margen para la brisa, sin despoblar
+  // la orilla ni separar los pétalos de sus tallos.
+  const borde = im.userData.tuft ? { libre: Infinity } : null;
+  let radio = 0, alto = 0, podado = false;
+  if (borde) {
+    const p = im.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      radio = Math.max(radio, Math.hypot(p.getX(i),p.getZ(i)));
+      alto = Math.max(alto, p.getY(i));
+    }
+  }
   let n = 0;
   for (let i = 0; i < im.count; i++) {
     const k = i * 16;
-    if (ocupado(pos[k+12], pos[k+14], pos[k+13])) continue;
+    if (ocupado(pos[k+12], pos[k+14], pos[k+13], borde)) continue;
+    if (borde && borde.libre < 1.6) {
+      const anchura = Math.max(Math.hypot(pos[k],pos[k+2]), Math.hypot(pos[k+8],pos[k+10]));
+      const margen = radio*anchura + alto*.36*Math.max(anchura, Math.abs(pos[k+5]));
+      if (margen > borde.libre) {
+        const escala = borde.libre/margen;
+        for (let j = k; j < k+12; j++) pos[j] *= escala;
+        podado = true;
+      }
+    }
     if (i !== n) {
       pos.copyWithin(16*n, k, k + 16);
       if (col) col.copyWithin(3*n, 3*i, 3*i + 3);
     }
     n++;
   }
-  if (im.count === n) return;
+  if (im.count === n && !podado) return;
   im.count = n;
   im.instanceMatrix.needsUpdate = true;
   if (im.instanceColor) im.instanceColor.needsUpdate = true;

@@ -234,7 +234,7 @@ const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = s
     !(x > -8 && x < 4 && z < -16 && z > -20);
   // rocas, matas y pasto alto
   X.scatter(st, S, w, (x, z) => { X.rocks(R, x, H(x, z), z, X.sR(.5, 1), 0x8f8a7e); return 1; }, 26, [-31, 31, -24, 24], { tr: 5, test: libre });
-  X.scatter(st, S, w, (x, z) => { X.tufts(R, x, H(x, z), z, 0x6fbf44); return 1; }, 180, [-31, 31, -24, 24], { rn: 1.4, re: 1.1, tr: 4, test: libre });
+  X.scatter(st, S, w, (x, z) => { X.tufts(R, x, H(x, z), z, 0x6fbf44, S.nodes); return 1; }, 180, [-31, 31, -24, 24], { rn: 1.4, re: 1.1, tr: 4, test: libre });
   X.scatter(st, S, w, (x, z) => { X.bush(R, x, H(x, z), z, X.sR(.8, 1.2), 0x4a9a3a, Math.random() < .35 ? 0xff7a3a : null); return 1; }, 30, [-31, 31, -24, 24], { tr: 5, test: libre });
   s.add(R.mesh());
   // árboles de otoño: arces rojos, ginkgos dorados, pinos y cedros del bosque primigenio de Kasuga
