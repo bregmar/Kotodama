@@ -137,8 +137,8 @@ K.softBody = (root, arena = false) => {
     uSide: { value: new TH.Vector3(1, 0, 0) }, uFwd: { value: new TH.Vector3(0, 0, 1) }, uC: { value: new TH.Vector3() }, uBend: { value: new TH.Vector3() } };
   root.traverse(o => { if (!o.isMesh || !o.material) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach(mt => { mt.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
-      if (arena) sh.defines.KOTO_ARENA = 1;
-      sh.vertexShader = 'uniform float uT, uBase, uH, uPh, uAmp, uAire, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
+      // También los materiales sin defines (p. ej. las capas de la cara).
+      sh.vertexShader = (arena ? '#define KOTO_ARENA 1\n' : '') + 'uniform float uT, uBase, uH, uPh, uAmp, uAire, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
       mt.customProgramCacheKey = () => arena ? 'kotoSoft3' : 'kotoSoft2'; mt.needsUpdate = true; }); });
   return U;
 };
