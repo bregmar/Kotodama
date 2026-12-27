@@ -20,6 +20,11 @@
 - Una sola calzada pasa bajo el arco giratorio de Kinkaku-ji. Las señales de jade siguen el sentido del recorrido y los pies se apoyan a la altura de los puentes en siete tableros.
 - Pendiente para Claude y pruebas en dispositivo. Cruzar a pie y en nube con el mando en las dos orientaciones. Revisar la lectura de las flechas de jade con niños.
 
+## 2026-12-27 · [PR #774](https://github.com/bregmar/Kotodama/pull/774) · Fiesta · Diez diseños de campanillas de viento para los jardines de los tableros
+
+- Cada tablero recibe un diseño de fūrin con forma, colores y colgante propios. La campana y el papel se mecen con distinta amplitud. La escena expone sus ubicaciones al ambiente sonoro.
+- Pendiente para Claude. Comparar la visibilidad de los colgantes al hacer zoom en los diez mapas y medir el coste en iPad físico.
+
 ## 2026-12-27 · [PR #764](https://github.com/bregmar/Kotodama/pull/764) · Fiesta · Corrige la mano de Neko y anima la espera de 21 perfiles
 
 - Se separan los huesos de la mano y de la cola de Neko. Los bípedos alternan 42 gestos de espera, con mirada anticipada, sonrisa y prioridad para voces y eventos.
