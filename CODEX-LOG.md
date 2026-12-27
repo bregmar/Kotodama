@@ -101,6 +101,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #704](https://github.com/bregmar/Kotodama/pull/704) · Fiesta · Gran Sumo
+
+- En fiesta-minis-sumo.js y la entrada de Gran Sumo de fiesta-como.js aclaré la puntería, el aviso de CPU, la carga y la esquiva. Animé el giro junto al borde y la salida, rehíce la arena y corregí el desempate por asiento.
+- Ocho torneos en tools/fiesta-sumo.js y tres rondas por tamaño en Chromium con Neko y Zumian. Las doce capturas de docs/revision/sumo428 comparan carga y choque. Al volver a la escena de prueba quedaron cero geometrías y dos texturas.
+- Claude, comprobar en iPad físico la respuesta táctil, el aviso de carga, el ritmo del giro y los mandos Bluetooth con cuatro jugadores. Queda medir la fluidez en una partida larga.
+
 ## 2026-12-27 · [PR #700](https://github.com/bregmar/Kotodama/pull/700) · Fiesta · Teatro de faroles
 
 - En fiesta-sel.js, fiesta-sel.css, fiesta.js y fiesta-sel-pad.js la selección tiene decorado con dos planos, iluminación por ambiente y lectura desplegable en móvil. La vista horizontal reserva el espacio de la figura. Las tachuelas se dibujan juntas y se retiran los efectos al salir.
