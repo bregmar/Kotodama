@@ -102,6 +102,14 @@ def classify(path):
         lic = font["licencia"]
         if lic in tree and tree[lic][0] == font["objeto_licencia"] and "SIL OPEN FONT LICENSE" in document(lic):
             return "Fuentes · SIL OFL 1.1", LICENSE, lic + " " + FOLDER + "fuentes.tsv"
+    # La marca del material y de la malla coincide en el GLB de esta revisión.
+    # No identifica la cuenta ni el origen de la animación.
+    model = register("modelos").get(path)
+    if model and model["campos"] in ("meshes,materials", "meshes,materials,nodes"):
+        if folder == "img/arena3d":
+            return "Arena · marca Tripo", CLUE, FOLDER + "modelos.tsv"
+        if folder == "img/fiesta/pj3d":
+            return "Fiesta · marca Tripo y posible animación Meshy", CLUE, FOLDER + "modelos.tsv " + FOLDER + "rastreo.md"
     trace = register("lotes").get(path)
     if trace:
         label = TRACE.get(trace["revision"])
