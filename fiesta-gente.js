@@ -46,12 +46,59 @@ const monk = (st, x, y, z, ry) => { const TH = T(), g = new TH.Group(); g.positi
 const TEX = {}; const share = (k, m) => m.traverse(o => { if (!o.isMesh || !o.material || !o.material.map) return; const c = TEX[k]; if (c && c.image) { if (o.material.map !== c) { o.material.map.dispose(); o.material.map = c; } } else TEX[k] = o.material.map; });
 const load = async (k, h) => { if (off() || !G._fzPjMon) return null; const m = await G._fzPjMon(k, h); if (m) try { share(k, m); } catch (e) { } return m || null; };
 // sombrilla de papel (wagasa) que sigue la mano derecha
-const wagasa = (col) => { const TH = T(), g = new TH.Group(), paper = MS(col, { roughness: .7, side: 2 }), wood = MS(0x7a4a22);
-  const sh = new TH.Mesh(new TH.CylinderGeometry(.012, .012, 1.29, 6), wood); sh.position.y = .57; g.add(sh);
-  const top = new TH.Group(); top.position.y = 1.19; g.add(top); const c = new TH.Mesh(new TH.ConeGeometry(.62, .24, 24, 1, true), paper); top.add(c);
-  const ring = new TH.Mesh(new TH.TorusGeometry(.18, .012, 6, 24), MS(0xffffff, { roughness: .6 })); ring.rotation.x = Math.PI / 2; ring.position.y = -.05; top.add(ring);
-  const kn = new TH.Mesh(new TH.SphereGeometry(.035, 8, 6), wood); kn.position.y = .13; top.add(kn);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; };
+// Papel plisado. Dos paños por varilla, una cenefa de rombos y un borde
+// de laca, todos en la misma malla. El reverso se ve al bajar la cámara.
+const papelWagasa = (TH, col) => {
+  const P = [], C = [];
+  const tinta = new TH.Color(col), arroz = new TH.Color(0xfff1cb);
+  const filo = new TH.Color(0xffcb6b), laca = new TH.Color(0x54252c);
+  const sombra = tinta.clone().multiplyScalar(.58);
+  const claro = tinta.clone().lerp(arroz, .13);
+  const vertice = (k, r, color) => {
+    const a = k * Math.PI / 24;
+    const pliegue = k % 2 ? -.012 * r : 0;
+    P.push(.62*r*Math.sin(a), .12-.24*r+pliegue, .62*r*Math.cos(a));
+    C.push(color.r, color.g, color.b);
+  };
+  for (let i=0; i<48; i++) {
+    const tono = i % 2 ? tinta : claro;
+    const paño = (a,b,base,punta) => {
+      vertice(i,a,base); vertice(i,b,punta); vertice(i+1,b,punta);
+      if (!a) return;
+      vertice(i,a,base); vertice(i+1,b,punta); vertice(i+1,a,base);
+    };
+    paño(0,.13,laca,sombra);
+    paño(.13,.18,filo,arroz);
+    paño(.18,.7,tono,tono);
+    // En dos pliegues contiguos las mitades claras dibujan un diamante.
+    const par = !(i % 2);
+    const eje = par ? i : i+1, lado = par ? i+1 : i;
+    const flor = (i >> 1) % 3 === 0 ? filo : arroz;
+    vertice(eje,.7,tono); vertice(lado,.7,tono); vertice(lado,.81,sombra);
+    vertice(eje,.7,flor); vertice(lado,.81,flor); vertice(eje,.92,flor);
+    vertice(eje,.92,tono); vertice(lado,.81,sombra); vertice(lado,.92,tono);
+    paño(.92,.95,arroz,filo);
+    paño(.95,1,sombra,laca);
+  }
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position',new TH.Float32BufferAttribute(P,3));
+  geo.setAttribute('color',new TH.Float32BufferAttribute(C,3));
+  geo.computeVertexNormals();
+  return geo;
+};
+const wagasa = col => {
+  const TH = T(), g = new TH.Group();
+  const madera = MS(0x804525), papel = MS(0xffffff, { vertexColors:true, roughness:.86, side:TH.DoubleSide });
+  const mango = new TH.Mesh(new TH.CylinderGeometry(.013,.016,1.25,7), madera);
+  mango.position.y = .535;
+  const cubierta = new TH.Mesh(papelWagasa(TH,col), papel);
+  cubierta.position.y = 1.04;
+  const remate = new TH.Mesh(new TH.SphereGeometry(.041,8,6), MS(0xffb94b,{roughness:.43}));
+  remate.position.y = 1.164;
+  g.add(mango, cubierta, remate);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+};
 // visitante: niña de yukata con sombrilla, o abuelito; pasean un poco alrededor de su lugar
 const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; st.s.add(g); const girl = Math.random() < .6;
   load(girl ? 'yukata' : 'abuelo', girl ? 1.35 : 1.5).then(m => { if (!m) { st.s.remove(g); const o = G.FZ_FX.npc.old; o && o(st, 'v', x, y, z, ry, col); return; } g.add(m); let hand = null; m.traverse(o => { if (!hand && o.isBone && o.name === 'RightHand') hand = o; });
@@ -88,11 +135,15 @@ const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); 
         const glance = pulse(gesture - .65, 1.6);
         m.userData.gaze = -.35 * pulse(gesture, .74) + .28 * glance;
         if (hand) { hand.getWorldPosition(v); g.worldToLocal(v); um.position.copy(v); }
+        else um.position.set(m.position.x-.27,.66,.17);
         um.rotation.set(-.12 - .11 * glance, m.rotation.y, -.09 + .13 * pulse(gesture, 1.5), 'YXZ');
       } else {
         m.userData.gaze = -.32 * pulse(gesture, 1) - .16 * pulse(gesture - 1, .78);
       }
     };
+    // El mezclador registra la figura al dibujarla. Ajustar el mango
+    // ahora evita un cuadro con la sombrilla a la altura del peinado.
+    if (um) m.userData.post(0);
   }).catch(() => { });
   return g; };
 // conductor del jinrikisha: personaje 3D; run(t, k) cambia entre correr (k>0) y esperar

@@ -166,40 +166,43 @@
     t: '#9c424d', s: '#ee8c68', f: '#ffc78a', h: '#ffe7b3', c: '#ff7166'
   };
   for (const k in laca) laca[k] = HX(laca[k]);
+  // Media luna forjada. El filo marfil sigue el lado que mira al sol.
+  // Los dos arcos convergen en una gema roja sobre la visera lacada.
   const kabuto = [
-    '.....GGG....................ggg',
-    '....GwwGGG................gGGGgo',
-    '.....gGGg.................Gggob',
-    '......GGo.......Gg.........ggo',
-    '......GGg......Gwgo........ggo',
-    '......Ggg....kdgGgbdkk....oggo',
-    '......GgggkrrRLgggRRRrddk.ogg',
-    '......kGggbRLLPRRRrRLLRRrdggo',
-    '.....rLgggobLRRRrrrdrrLRRggob',
-    '....rLPLgggoRRRrrrrrrdrRgggo',
-    '...rLLRrkGggoRrrrdddddgGggob',
-    '..rRLRrddkGGggobgggobGGggbRr',
-    '..LLRrdddrkggggGwwGGgggobrRRd',
-    '.dRRrddrrrdkbogGgogGobobrrrRRd',
-    '.drrrrdkbggggoGgoRodggggoobdrd',
-    '.krrddgGGGGggbgGogoGgGGGGGGggbk',
-    '.kdddgGwgggobkbgGGgobkrrrrrrrggo',
-    '.nkkogGobGgokRLLLLPPPLLRRRRRRRrb',
-    '.kRRbgGbggobkRrrrdddddddddddddrrd',
-    '.RLLRkogookkknkkntstsssnkssnkkk',
-    '.rrrdkkkknivnkkikisfffskkffsk',
-    '.kgorknknnivnkksknfffffskffhs',
-    '.kddknknkninkksfhfhhhhhhhhhhfs',
-    '.RRRrkknnknnkfhhhhhhhhhhhhhhfs',
-    'LLLRrdknkknkksfhhhhhhhhhhhhhfs',
-    'rrrddkntsfkkffhhhhhhhhhhhhhhfs',
-    'ggobdkksftknffffhhfhffhhhhhhft',
-    'kkdddnkttskkfscccfshfffhfcccs',
-    'RLLRrdknntggkssssfhhhhhhhffft',
-    'rrrddnknnkgogttsfhhhhhhfffsst',
-    'gggobkknnnkokdttssfffffffstt',
-    'kkkkk..kinkkkkrddttssssttt',
-    '.........knkkdrRrrdddddkk'
+    '...GwG........................Gg.',
+    '...GwGg......................Ggo.',
+    '...Gwggo..........gGg.......Ggob.',
+    '...GwGgo.........Gwwgo.....Gggb..',
+    '...GwGgo.......koGggGbkk...Ggob..',
+    '...GwGgob..krrRRkoggbdrrdkGggob..',
+    '...GwGGgokrLLPPPLkrrrRRRrGggob...',
+    '....GwGggbLLLRRRRkdrRLRRGgggo....',
+    '....oGGGggbRRRRrrrkdrrrGgggob....',
+    '...RLgGwgGggbrrrdrrkdGGggbob.....',
+    '..rLPLoGwgGgggobbbbgGGggobrrd....',
+    '..RLLRrbGGwGGGGgggGGwgobrdrrd....',
+    '.rLLRrrdkooggGGGwwGggobrrddrrd...',
+    '.rRRrdkdddkkbogGPgobkkrrrdddrrd..',
+    '.krrrgGGGgbdkgoLRRgobkddddddddk..',
+    '.kddGwgogGgkogGgRRoggGGGggoobbdk.',
+    '.kroGgboogogGbgoGggogbbboooggggo.',
+    '.kRbGgogoobkRLLLPPPPLLLLLLLRRRRrb',
+    '.RLRbgGgobkkkrrRRRRrrrrrrrrrrrddk',
+    '.RRrdkooobknivnkkdddtsssstkddkkk.',
+    '.rrrrkknnviiinnknkffsfffffsnkk...',
+    '.kgookkiivnnnnkskffffhfffffssk...',
+    '.kdddkknnnikknkshhhhhhhhhhhfss...',
+    'kRLLLrkkniknkkfhhhhhhhhhhhhhfss..',
+    'kRRrrdkknknknsfhhhhhhhhhhhhhhfs..',
+    'krrrdknssfkknfhhhhhhhhhhhhhhffs..',
+    'koogbkshhsskkffhhhhhhhhhhhhhffs..',
+    'kdddkksffsskkffhffffhhhhhhffffs..',
+    'RRLLrdktsskkscccffhhhhhhhffcccs..',
+    'RRrrdkknnkgokssffhhhhhhhhfffft...',
+    'gggobkknnkggktsffffffffffffst....',
+    'kkddknkknnnoktsssssfffffsst......',
+    '.kkk..kninkkkrddttsssstttk.......',
+    '.......knkkdrRrrdddddddk.........'
   ];
   const coraza = [
     '..knnnnkkknnnnnnk.',
@@ -232,7 +235,7 @@
     '.ggggooobbb.',
     '..kkkkkkkk..'
   ];
-  const guante = ['.kkkkk.', 'krRLLrk', 'kRrLRdk', 'krdrdrk', '.krrdk.', '..kkk..'];
+  const guante = ['.kkkkkk.', 'krRLLRrk', 'kRLRRrdk', 'krdrdrdk', 'knrrrrdk', '.kiinnk.', '..kkkk..'];
   C.kaito = (p, q) => {
     const { an, i = 0, step = 0, lean = 0, face = 0, sway = 0 } = q;
     const { k, n, i: indigo, v, a, w, d, r, R, L, P, b, o, g, G } = laca;
@@ -251,7 +254,8 @@
     const cadera = reposo ? 0 : pecho;
     const x = GX + round(lean), y = GY - 34 + pecho + (caido ? 7 : 0);
     const cx = GX + round(lean * .45), cy = GY - 19 + cadera + (caido ? 7 : 0);
-    const hx = x - 15 + (caido ? 3 : 0), hy = GY - 62 + cabeza + (caido ? 10 : 0);
+    const hx = x - 15 + (caido ? 3 : round(lean * .35));
+    const hy = GY - 62 + cabeza + (caido ? 10 : q.inclina || 0);
     // Reverso azul del jinbaori. El pliegue se abre desde la cintura,
     // después de la bufanda, con dos faldones a distinta altura.
     const viento = round(sin(sway - 1.4) * 2), vuelo = camina || ['strike','estoca','revés'].includes(an);
@@ -334,40 +338,46 @@
       pieza(mano - 3, alto - 2, guante);
     };
     const pulsoFondo = reposo ? round(sin(sway + .4)) : 0;
-    const fondoX = x + (an === 'cast' ? 19 : camina ? round(10 + 6 * cos(sway)) : 12);
-    const fondoY = y + (an === 'cast' ? 2 : an === 'win' ? 8 : 12 + pulsoFondo);
+    const fondoX = x + (an === 'cast' || an === 'win' ? 19 : camina ? round(10 + 6 * cos(sway)) : 12);
+    const fondoY = y + (an === 'cast' ? 2 : an === 'win' ? -i * 3 : 12 + pulsoFondo);
     brazo(x + 5, y + 4, fondoX, fondoY);
     pieza(x + 4, y + 3, sode);
     pieza(x - 8, y + 1, coraza);
 
-    // La visera arroja una sombra rojiza sobre las cejas. La pupila lejana
-    // ocupa un píxel menos. Los iris recogen un segundo reflejo ámbar.
     pieza(hx, hy, kabuto);
+    // El ojo lejano es más estrecho. La luz queda fija en el borde del iris
+    // al bajar las cejas. Los labios se abren durante la salida del corte.
     const rostro = [
-      ['.kkk....kk.', 'k...s..s..k', 'hhhhhffhhhh', 'hkkkkhh.kkk', 'wkwkkhh.kwk', 'wknkkhh.kkn', 'f.kok.hh.ko'],
-      ['...k...k...', 'kkk.....kkk', '...........', 'kk.......kk', '..kk...kk..', 'kk.......kk'],
-      ['.kkk....kk.', 'k...k..k..k', '...........', '...........', '.kkk....kk.', 'k...k..k..k'],
-      ['.kkk....kkk', 'k...t..t..k', '...........', '...........', '...........', 'k.........k','kkkkk..kkkk'],
-      ['k.........k', '.kk.....kk.', '...kk.kk...', 'kkkkk..kkkk', 'wwknk..wwkk', 'wkknk..wknk', '.kogk...kog'],
-      ['kkkk....kkk', '...........', '.kkk....kk.', 'kwwwk..kwwk', 'kwkkk..kwkk', 'kwwwk..kwwk', '.kkk....kk.']
+      ['.kkkk.....kkk.', 'k....k...k...k', 'hhhhhhhhhhhhhh', '.kkkk....kkk..',
+       'kkwwkk..kwwkk.', 'wkwknk..wwknk.', 'wknknk..wknkk.', 'wkobok..wkobk.', '.kggk....kgk..'],
+      ['...kkk..kkk...', '.kk........kk.', 'k............k', 'hhhhhhhhhhhhhh',
+       'kk.........kk.', '..kk.....kk...', '....k...k.....', '..kk.....kk...', 'kk.........kk.'],
+      ['.kkk.....kkk..','k...k...k...k.', 'hhhhhhhhhhhhhh', 'hhhhhhhhhhhhhh',
+       '.kkkk....kkk..', 'kk..kk..kk.kk.', 'k....k..k...k.'],
+      ['.kkkk....kkk..','k....k..k...k.', 'hhhhhhhhhhhhhh', 'hhhhhhhhhhhhhh',
+       'hhhhhhhhhhhhhh','k....k..k...k.', '.kkkk....kkk..'],
+      ['k............k', 'kkk........kkk', '..kkk....kkk..', '....kk..kk....',
+       'kkkkkk..kkkkk.', 'wwkwkk..wkwkk.', 'wwkknk..wknkk.', 'wwkogk..wkogk.', '..kkk....kkk..'],
+      ['.kkkk....kkk..','k....k..k...k.', 'hhhhhhhhhhhhhh', '.kkkk....kkk..',
+       'kwwwwk..kwwwk.', 'kwwkkk..kwkkk.', 'kwwkkk..kwkkk.', 'kwwwwk..kwwwk.', '.kkkk....kkk..']
     ];
-    pieza(hx + 16, hy + 20, rostro[face] || rostro[0]);
-    const boca = [['...b', 'bbb.'], ['.kkk', 'kwwk'], ['kkkk', 'tLLb', '.bb.'], ['.bb.'], ['.kkk'], ['.kk.', '.br.']];
-    pieza(hx + 20, hy + 28, boca[face] || boca[0]);
-    // Una raya delgada de sol en el borde de la visera.
-    linea(hx+14,hy+17,hx+17,hy+17,P);
+    const boca = [['....t','tbbbt'], ['.kkk.','kwwwk'], ['kkkkk','tLLLb','.bbb.'], ['.bbb.'], ['.bbb.'], ['.kkk.','.brb.']];
+    pieza(hx + 15, hy + 19, rostro[face] || rostro[0]);
+    pieza(hx + 20, hy + 28, q.grito ? ['kkkkk','kwwwk','bLLLb','.bbb.'] : boca[face] || boca[0]);
+    p.set(hx+16,hy+28,P);
+    p.set(hx+24,hy+27,laca.s);
     // El puño fija la posición de la guarda, la empuñadura y la hoja. Los
     // ángulos del golpe y el regreso se eligen para que la punta no se recorte.
     const pulso = reposo ? [0, 0, 0, -1, -1, -1, 0, 1][i] : 0;
     const posturas = {
-      wind: [-13, -1, -2.04], strike: [9, 8, .57], follow: [8, 15, .77],
+      wind: [-16, 1, -1.96], strike: [10, 8, .54], follow: [7, 16, .84],
       guardiaBaja: [5, 15, .87], revés: [11, 6, -.88], estoca: [8, 9, -.1],
-      hurt: [-2, 14, .42], cast: [-14, 0, -1.82], win: [17, 3, -1.24],
+      hurt: [-2, 14, .42], cast: [-17, 0, -1.84], win: [-17, -2 - i * 2, -1.91 + i * .15],
       ko: [3, 13, .19], amaga: [4, 13, -.22], envaina: [4, 13, -.22],
       run: [-8 - round(cos(sway) * 3), 12, 2.87], walk: [-7 - round(cos(sway) * 6), 13 - round(abs(cos(sway)) * 2), -.22]
     };
-    const [mx, my, ang] = posturas[an] || [9 + round(abs(q.armD || 0) * 3), 13 + pulso + round((q.armD || 0) * 4),
-      -.82 + (q.armD || 0) * .33 + sin(sway - 1) * .045];
+    const [mx, my, ang] = q.katana || posturas[an] || [10 + round(abs(q.armD || 0) * 5), 12 + pulso + round((q.armD || 0) * 3),
+      -.73 + (q.armD || 0) * .21 + sin(sway - 1) * .055];
     const wx = x + mx, wy = reposo && q.sheath ? cy - 2 : y + my;
     // Vaina (saya) atada a la cintura. En reposo mantiene la mano en la empuñadura.
     if (q.sheath) {
@@ -381,7 +391,10 @@
       linea(guardX + 9, guardY - 3, guardX + 9, guardY - 1, g);
       for (let h = 2; h <= 8; h += 2) p.set(guardX + h, guardY - round(h / 4), a);
     }
-    const ex = x - 9 + round((mx + 7) * .27), ey = y + (my < 6 ? 6 : 14);
+    // El codo arranca junto al peto. Al desenvainar acompaña al puño y
+    // conserva una flexión visible incluso en la extensión del brazo.
+    const ex = x + round((mx - 9) * .5) - (mx > 0 && my >= 6 ? 3 : 1);
+    const ey = y + round((my + 5) * .5) + (my < 6 ? 3 : 7);
     trazo(x - 6, y + 4, ex, ey, 3.4, k, 3.2);
     trazo(x - 6, y + 4, ex, ey, 2.7, indigo, 2);
     pieza(x - 13, y + (my < 6 ? 1 : 3), sode);
@@ -454,7 +467,11 @@
     const gesto = an === 'fidget', sube = q.lift || 0, pulso = Math.sin(q.sway || 0);
     const x = X + red(giro * .8), y = G - 21 + q.bob + (cae ? 4 : 0);
     const aliento = an === 'idle' ? red(pulso * .8) : 0;
-    const cx = X + 2 + red(giro * 1.3), cy = y - 18 + (agacha || cae ? 2 : 0);
+    const cx = X + 2 + red(giro * 1.3), cy = y - 18 + (agacha || cae ? 2 : 0) + (q.inclina || 0);
+    const sereno = an === 'idle' || an === 'blink';
+    const empuja = an === 'oshi' || an === 'tachiai' || an === 'strike';
+    const levanta = festeja || an === 'cast';
+    const palma = empuja || sereno || gesto || sube || an === 'cast' || an === 'yotsu';
     // Piernas en arco. En el shiko el talón atrasado sostiene el peso.
     const pierna = lado => {
       const fase = ((q.i || 0) + (lado > 0 ? 0 : 3)) % 6;
@@ -474,54 +491,77 @@
     pierna(-1); pierna(1);
     // El brazo lejano acompaña al impulso y la manga de venda gira con la muñeca.
     const brazos = lado => {
-      const frente = lado === 1, levanta = festeja || an === 'cast';
+      const frente = lado === 1;
       const ang = corre ? .18 + paso * .7 * lado : frente ? (q.arm ?? .35) + (q.armD || 0) : .44;
       const sx = x + 10 * lado, sy = y - 3 + aliento;
       let mx = sx + red(12 * lado * Math.cos(ang)), my = sy + red(11 * Math.sin(ang));
-      if (levanta) { mx = sx + lado * 7; my = sy - 14 - (q.i || 0) * 2; }
-      else if (an === 'wind' && frente) { mx = sx + 6; my = sy - 7; }
-      else if (agacha || cae) { mx = sx + (agacha ? 5 : -3) * lado; my = G - (agacha ? 5 : 8); }
-      else if (frente && q.palma) { mx += 2; my -= 2; }
-      else if (frente && an === 'strike') { mx += 3; my -= 5; }
-      else if (an === 'idle' || an === 'blink' || (gesto && !frente)) {
-        // Guardia de sumo con los dedos abiertos y el peso entre ambos pies.
-        mx = sx + (frente ? 11 : -9); my = sy + (frente ? -1 : 2) - aliento;
-      }
-      else if (!frente && !corre) { mx += q.palma ? 2 : 0; my += q.palma ? 3 : -aliento - 4; }
-      if (gesto && frente) {
-        mx -= [0,1,2,4,5,3,1,0][q.i];
-        my -= [0,1,1,2,2,2,1,0][q.i];
-      }
-      if (corre) {
+      if (levanta) {
+        mx = sx + lado * 8; my = sy - 13 - (q.i || 0) * 2;
+      } else if (agacha || cae) {
+        mx = sx + (agacha ? 5 : -3) * lado; my = G - (agacha ? 5 : 8);
+      } else if (corre) {
         const fase = (q.i + (frente ? 0 : 3)) % 6;
         mx = sx + lado * [10,6,7,9,10,11][fase];
         my += [3,1,-2,-2,0,3][fase];
+      } else if (sube) {
+        mx = sx + lado * (sube > 7 ? 11 : 8); my = sy - red(sube * (frente ? .25 : .84));
+      } else if (frente) {
+        if (an === 'wind') { mx = sx + 8; my = sy - 6; }
+        if (an === 'tachiai') { mx = sx + 10; my = sy + 1; }
+        if (an === 'oshi' || an === 'strike') { mx = sx + 15; my = sy - 4; }
+        if (an === 'yotsu') { mx = sx + 13; my = sy + 3; }
+        if (sereno || gesto) {
+          mx = sx + 11; my = sy - 2 - aliento;
+          if (gesto) {
+            mx -= [0,1,1,2,1,2,1,0][q.i];
+            my -= [0,1,4,7,6,7,2,0][q.i];
+          }
+        }
+      } else {
+        // La mano de reserva cubre el pecho. En el empuje se recoge junto
+        // a la cintura y en el agarre sale a buscar el cinturón del rival.
+        mx = x + (an === 'yotsu' ? 2 : empuja ? -10 : -4);
+        my = y + (empuja ? 1 : an === 'yotsu' ? 0 : -1) + aliento;
       }
-      const ex = red((sx + mx) / 2) + (frente && !levanta ? 0 : 3 * lado);
-      const ey = red((sy + my) / 2) + (q.palma ? 1 : 4);
-      tramo(a, sx, sy + 1, ex, ey, 5.2, 4.3);
+      const ancla = frente ? q.delante : q.detras;
+      if (ancla) { mx = x + ancla[0]; my = y + ancla[1]; }
+      const cubre = !frente && !levanta && !agacha && !cae && !corre && !sube;
+      const ex = cubre ? sx - 3 : red((sx + mx) / 2) + (frente && !levanta ? 0 : 3 * lado);
+      const ey = cubre ? y + 3 : red((sy + my) / 2) + (q.palma ? 1 : 4);
+      tramo(t, sx, sy + 1, ex, ey, 5.3, 4.7);
+      tramo(a, sx, sy, ex, ey, 5.1, 4.1);
       tramo(s, sx, sy, ex, ey - 1, 4.6, 3.8);
       tramo(h, sx - 1, sy - 1, ex, ey - 2, 3.6, 2.7);
       trazo(r, sx - 2, sy - 3, sx, sy - 3); trazo(r,sx-3,sy-2,sx-2,sy-2);
       trazo(s,sx-1,sy+1,sx+2,sy);
       trazo(d, ex-2,ey+1,ex,ey+2);
       const wx = red(mx * .63 + ex * .37), wy = red(my * .63 + ey * .37);
+      tramo(t, ex, ey, wx, wy, 4.6, 4.5);
       tramo(z, ex, ey, wx, wy, 4, 4.1);
       tramo(b, ex, ey - 1, wx, wy - 1, 3, 3.4);
       tramo(c, ex - 1, ey - 2, wx - 1, wy - 2, 1.7);
       oval(j, wx, wy, 3.5, 3.7); oval(w, wx - 1, wy - 1, 2.5, 2.6);
       trazo(g,ex-1,ey-2,ex+1,ey-2); trazo(o,ex,ey-1,ex+1,ey);
       trazo(u,ex-2,ey-2,ex-2,ey-1);
-      const tonos = { a, d, s, h, r };
-      if (frente && (q.palma || an === 'idle' || an === 'blink')) {
-        bordado(mx - 4, my - 7, tonos, '....dd..','..ddhhd.','.dhrhhhd','.dhrshhd','.dhrshsd',
-          '.dsrhhsd','dhshhhsd','drhhshsd','.dhhhhsd','..dsssd.','...aaa..');
+      // Las falanges se dibujan en bloque. El pulgar queda hacia dentro.
+      const tonos = { t, a, d, s, h, r };
+      if (frente && palma) {
+        bordado(mx - 4, my - 7, tonos,
+          '....aa...', '..aarha..', '.arhrhsa.', '.arhrhsha', '.arhrhsha',
+          '.ahrhhsha', 'aashhhdsa', 'arshhhssa', '.ahrhhsa.', '..ahssa..', '...aaa...');
+      } else if (cubre && !empuja) {
+        bordado(mx - 4, my - 6, tonos,
+          '...aaa...', '..arhhaa.', '.arhsrhha', '.arhshhsa', '.arhhssda',
+          'ahrhhaaa.', 'ashhhsda.', '.ahhssd..', '..adda...');
       } else {
-        bordado(mx - 4, my - 4, tonos, '..aaaa..','.ahhrhha','ahrhhsha','ahhhsssd','asrhhdha',
-          'adhhsssd','.adssdda','..aaaa..');
+        bordado(mx - 4, my - 4, tonos,
+          '..aaaaaa.', '.arhrhrha','arhhshhsa','arhhhssda','ahhssddaa',
+          'ashhhaasa','.adssdda.', '..aaaaa..');
       }
     };
-    brazos(-1);
+    // En el sonkyo los nudillos se apoyan en tierra. Los antebrazos
+    // quedan delante de las piernas para mantener las dos manos visibles.
+    if (corre || sube || levanta) brazos(-1);
     // Vuelta del cordón trenzado que asoma detrás de la espalda.
     const cabo = x - 14, ts = y + 6 + red(pulso);
     bordado(cabo-8,ts-1,{z,b,c,w,j,u},'zz..zzz..','zwjzuwjz.','.zwjjwjzz','..zjwwjzz','...zzjwwz','..zuwjzz.','.zwjjz...','zujjz....','zzz......');
@@ -560,6 +600,9 @@
     oval(a, cx,cy+1,14,12); oval(d,cx,cy,14,12);
     oval(s,cx,cy,14,11); oval(h,cx-1,cy-1,13,11); oval(r,cx-3,cy-2,10,10);
     oval(h,cx+2,cy+5,9,5); oval(r,cx+3,cy,9,8);
+    // La barbilla proyecta una sombra quebrada sobre el cuello.
+    trazo(a,cx-10,cy+10,cx-4,cy+13,2);
+    trazo(d,cx-4,cy+13,cx+4,cy+13);
     // El mechón de la frente cae en dos comas, la sien recibe luz azul
     // y el atado queda oculto por el moño al inclinar la cabeza.
     const pelo = { t, n, m, l, v, a, d, s, h, r, g, o, u, w, z, b, c };
@@ -583,29 +626,38 @@
       'ttnntshrrrrrrrrrrrrrrrrrrhsd.');
     bordado(cx-16,cy,pelo,'.aaaat.','arhhsdt','ahdssdt','ashdsst','.dhssst','..dssd.','...aa..');
     const mo = cx - 5 + red(Math.sin((q.sway || 0) - .4) - giro * .36);
-    bordado(mo-7,cy-22,pelo,
-      '....tttttttt...', '..ttmlvvllmmtt.', '.tmlvvlmmlmmnnt',
-      'tmvvllmnmmnnnnt','tlmmnmmntnnnmnt','tnnnmnnnttnnntt',
-      '.ttnnnnttntttt.', '...ttccucct...', '...tuggwgot....','....ogggob....');
-    // Mejillas, cejas y dientes. El ojo derecho queda en escorzo.
+    bordado(mo-8,cy-22,pelo,
+      '.....tttttttt.....','...tmllvvlmmmtt...','..tmlvvlmmntlvmtt.',
+      '.tlvvlmmnmlmmnmnt.','tlvlmmnmmmnnnnnnt.','tmmnntmmnnntttnnt.',
+      '.tnnttnntntttttt..','..ttttuuccbbttt...', '....tuwgggob......','.....toggot.......');
+    // Peine de olas y rueda de sol de su escuela en la sien.
+    bordado(cx-14,cy-9,pelo,
+      '....ncccuu.','..nccbgguc.','.ncbogwgbo.','nccogwggon.',
+      'ncboggogbn.', 'nbbbogobnn.', 'nnbbbbnnt..');
+    // Párpados, cejas y reflejos del cielo en los iris.
     for (const lado of [-1,1]) {
-      const ex = cx + (lado < 0 ? -2 : 8), ey = cy - 2;
+      const ex = cx + (lado < 0 ? -2 : 8), ey = cy - 3;
       const ceja = ey - (f === 5 ? 4 : 3) - (an === 'idle' && lado < 0 && (q.i===1 || q.i===2) ? 1 : 0);
       if (f===4 || f===1) trazo(t,ex-lado*2,ceja+(f===4 ? 2 : 0),ex+2*lado,ceja+(f===1 ? 2 : 0),2);
-      else bordado(ex-2,ceja-1,pelo,'.nnn.','n...n');
-      if (f === 1 || f === 2 || f === 3 || f === 5) eye(p, ex, ey, f, 4);
-      else if (lado < 0) bordado(ex-2,ey,pelo,'.ttt.','twwnt','twntt','tnntt','tnmmt','.tlm.');
-      else bordado(ex-2,ey,pelo,'.tt.','twwt','twnt','tntt','tmmt','.lm.');
+      else bordado(ex-2,ceja-1,pelo,'.nnnn.','nn..nn');
+      if (f === 1) bordado(ex-2,ey+1,pelo,...(lado < 0 ? ['tt...','..tt.','...tt','..tt.','tt...'] : ['...tt','.tt..','tt...','.tt..','...tt']));
+      else if (f === 2) bordado(ex-2,ey+1,pelo,'.ttt.', 'tt.tt', 't...t');
+      else if (f === 3) bordado(ex-2,ey+2,pelo,'t....t', '.tttt.');
+      else if (f === 5) eye(p,ex,ey,f,4);
+      else if (lado < 0) bordado(ex-3,ey,pelo,'.tttt.','twwnnt','twwntt','twnttt','tnnntt','tmbcmt','.tllt.');
+      else bordado(ex-2,ey,pelo,'.ttt.','twwnt','twntt','tnttt','tnntt','tmbct','.tlt.');
       oval([238,94,85], ex + lado, cy+5, 3, 1.8);
       trazo([255,153,118],ex+lado-2,cy+4,ex+lado,cy+4);
       p.set(ex+lado,cy+4,r);
     }
     trazo(s,cx+3,cy+2,cx+4,cy+2);
     const boca = { a, t, w, d, e:[255,121,113] };
-    if (f === 1 || f === 4) bordado(cx,cy+5,boca,'.attta.','atwwwta','..aaa..');
+    if (q.grito) bordado(cx-1,cy+4,boca,'.atttta.', 'atwwwwta','atttttta','atttttta','.aeeeea.','..aaaa..');
+    else if (f === 1 || f === 4) bordado(cx,cy+5,boca,'.attta.','atwwwta','..aaa..');
     else if (f === 5) oval(a,cx+3,cy+6,2,2);
     else if (f === 2) bordado(cx-1,cy+4,boca,'atttttta','atwwwwta','.tttttt.','.teeeet.','..aaaa..');
-    else bordado(cx,cy+4,boca,'attttta','atwwtta','.ttett.','..aea..');
+    else bordado(cx-1,cy+4,boca,'a.....a','attttta','.twwta.','..aea..','...a...');
+    if (!corre && !sube && !levanta) brazos(-1);
     brazos(1);
   };
 
@@ -717,8 +769,12 @@
       const ceja = ey - 2 + (an === 'idle' && lado === -1 && resopla < 0 ? 1 : 0);
       trazo(t,ex-lado,ceja+(f===4 ? 1 : 0),ex+lado*3,ceja+(f===1 ? 1 : 0),2);
       trazo(r,ex+lado,ceja-2,ex+lado*2,ceja-3);
-      if (!f || f === 4) bordado(ex-2,ey,{t,n,w,g,o},'.ttt.','twwnt','twntt','tnntt','tnoot','.ngo.');
-      else eye(p,ex,ey,f,4);
+      const ojos = { t, n, w, g, o };
+      if (f === 1) bordado(ex-2,ey,ojos, 'tt...', '.ttt.', '..ttt', '.ttt.', 'tt...');
+      else if (f === 2) bordado(ex-2,ey+1,ojos, '.ttt.', 'tt.tt', 't...t');
+      else if (f === 3) bordado(ex-2,ey+2,ojos, 't...t', 'ttttt', '.nnn.');
+      else if (f === 5) bordado(ex-3,ey,ojos, '.tttt.', 'twwwwt', 'twnnwt', 'twnnwt', 'twwwot', '.tttt.');
+      else bordado(ex-2,ey,ojos, '.ttt.', 'twwnt', 'twntt', 'tnntt', 'tnoot', '.ngo.');
     }
     trazo(e,cx-4,cy+3,cx-2,cy+3);
     trazo(s,cx-6,cy+5,cx-4,cy+7);
@@ -743,6 +799,10 @@
       case 'win': tx = X + 27 + q.i * 2; ty = G - 50 + vaiven; ang = -1.32 + q.i * .06; break;
       case 'hurt': tx = X + 20; ty = G - 8; ang = .25; break;
       case 'ko': tx = X + 25; ty = G - 3; ang = .23; cinta = 2; break;
+    }
+    if (q.yari) {
+      const [px, py, giro, borla] = q.yari;
+      tx = X + px; ty = G + py; ang = giro; cinta = borla;
     }
     const cs = Math.cos(ang), sn = Math.sin(ang);
     const asta = (d, lado = 0) => [tx - cs * d - sn * lado, ty - sn * d + cs * lado];
@@ -942,14 +1002,132 @@
     ko: () => ({ bob: 1, face: 1, arm: 1.5 })
   };
   const ANIMS = { idle: 8, blink: 1, fidget: 8, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
+  // Cada entrada termina en el milisegundo indicado. Después queda el cuadro
+  // estable de la pose. La pausa y el breve alto de impacto gobiernan el reloj.
+  // Los cambios de apoyo están dibujados. Ninguno estira la figura completa.
+  const tecnicas = {
+    kaito: {
+      wind: [
+        [65, { lean: 0, bob: 1, step: .25, katana: [10, 12, -.41], sway: 1.2 }],
+        [145, { lean: -1, bob: 2, step: .4, katana: [-16, 8, -1.73], sway: 2 }]
+      ],
+      strike: [
+        [54, { lean: 3, bob: -1, step: .55, katana: [9, 7, -.14], grito: true, sway: 2.2 }],
+        [112, { lean: 4, step: .6, katana: [8, 7, .25], grito: true, sway: 3 }]
+      ],
+      follow: [
+        [75, { lean: 4, bob: 2, katana: [9, 13, .68], sway: 3.7 }],
+        [153, { lean: 3, bob: 2, katana: [7, 16, .91], inclina: 1, sway: 4.2 }]
+      ],
+      hurt: [
+        [58, { lean: -1, bob: 0, face: 5, katana: [7, 12, -.35] }],
+        [158, { lean: -5, bob: 2, katana: [3, 14, .1], sway: 3.5 }]
+      ],
+      cast: [
+        [84, { lean: -2, bob: 2, katana: [-16, 11, -1.9], face: 3 }],
+        [175, { lean: -1, bob: 0, katana: [-17, 5, -1.93], face: 4, sway: 2 }]
+      ],
+      envaina: [[115, { lean: 0, bob: 0, katana: [8, 12, -.2], sway: 1.6 }]],
+      amaga: [[145, { lean: -2, bob: 2, step: .3, katana: [5, 12, -.2], inclina: 1 }]],
+      estoca: [[82, { lean: 4, bob: 0, step: 1, katana: [8, 8, -.08], grito: true, sway: 3 }]],
+      guardiaBaja: [[91, { lean: 2, bob: 2, katana: [7, 15, .69], sway: 2.6 }]],
+      revés: [[71, { lean: 3, bob: 0, katana: [9, 10, -.32], grito: true, sway: 3.5 }]]
+    },
+    zumian: {
+      sonkyo: [
+        [58, { bob: 1, lean: 1, step: .65, delante: [17, 3], detras: [-13, 4] }],
+        [116, { bob: 2, lean: 1, delante: [16, 7], detras: [-15, 8], sway: 1.2 }]
+      ],
+      tachiai: [[54, { lean: 2, bob: 3, delante: [18, 1], detras: [-6, 1], inclina: 1 }]],
+      oshi: [
+        [62, { lean: 5, bob: 1, delante: [25, -5], detras: [-6, 1], grito: true, sway: 1.7 }],
+        [124, { lean: 5, bob: 0, delante: [25, -8], detras: [-8, 1], grito: true, sway: 3.3 }]
+      ],
+      yotsu: [[95, { lean: 4, bob: 1, delante: [24, -3], detras: [-3, 1], grito: true }]],
+      alza: [[58, { lift: 3, bob: 1, lean: -1, delante: [15, -1], detras: [-14, 2] }]],
+      shiko: [
+        [74, { lift: 9, lean: -3, bob: -1, sway: 1.6 }],
+        [165, { lift: 14, lean: -5, bob: -2, grito: true, sway: 2.3 }]
+      ],
+      wind: [[115, { bob: 2, lean: -1, delante: [19, -3], detras: [-5, 0], sway: 2 }]],
+      strike: [[95, { lean: 5, bob: 1, delante: [25, -5], grito: true, sway: 2 }]],
+      follow: [[106, { lean: 4, bob: 2, delante: [22, 0], detras: [-7, 1], sway: 3 }]],
+      hurt: [
+        [60, { lean: -1, bob: 0, face: 5, delante: [19, -5], detras: [-3, -1] }],
+        [180, { lean: -5, bob: 2, delante: [14, 3], detras: [-10, 2], sway: 2 }]
+      ],
+      cast: [
+        [75, { bob: 3, face: 3, delante: [17, 3], detras: [-17, 3] }],
+        [159, { bob: 0, face: 4, delante: [20, -9], detras: [-20, -9], sway: 4 }]
+      ]
+    },
+    ino: {
+      wind: [
+        [66, { lean: 0, bob: -2, step: .3, yari: [25, -26, -.28, 4] }],
+        [152, { lean: -1, bob: 0, yari: [20, -22, -.16, 6], sway: 1.3 }]
+      ],
+      strike: [
+        [57, { lean: 3, bob: 0, yari: [33, -22, -.06, -1], sway: 2.4 }],
+        [100, { lean: 5, bob: -1, yari: [35, -23, -.075, 0], sway: 2.8 }]
+      ],
+      follow: [
+        [95, { lean: 4, bob: 2, yari: [34, -20, .04, 2], sway: 2.8 }],
+        [172, { lean: 4, bob: 2, yari: [32, -17, .07, 4], sway: 4.2 }]
+      ],
+      hurt: [
+        [65, { lean: -1, face: 5, yari: [27, -23, -.11, 7] }],
+        [180, { lean: -3, bob: 2, yari: [21, -14, .15, 7], sway: 3 }]
+      ],
+      cast: [
+        [92, { lean: -1, bob: 2, face: 3, yari: [33, -35, -.75, 3] }],
+        [181, { lean: 0, bob: 0, face: 4, yari: [32, -43, -.96, 5], sway: 2 }]
+      ]
+    }
+  };
+  const pintarCuadro = (id, an, i, glow, postura) => {
+    const p = new Px(FW, FH);
+    p.personaje(id === 'jagu' || id === 'hongo');
+    const q = Object.assign({ an, i, bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i), postura);
+    if (id === 'hongo' && an === 'idle') q.squash = q.bob;
+    if (id === 'hongo' && an === 'wind') q.squash = 2;
+    C[id](p, q);
+    p.polish();
+    p.outline([22, 12, 34], .86, glow);
+    const cv = p.canvas();
+    // Silueta para el destello y el contorno de selección del mismo instante.
+    const w = document.createElement('canvas');
+    w.width = FW; w.height = FH;
+    const g = w.getContext('2d');
+    g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH);
+    return { cv, white: w };
+  };
+  // Los cuadros adicionales se conservan solo si se ha usado esa técnica.
+  // El mapa y los retratos siguen usando las series originales de sprite().
+  const extras = new WeakMap();
+  const hitosMarciales = (id, an) => tecnicas[id]?.[an]?.map(([fin]) => fin) || [];
+  const cuadroMarcial = (id, an, ms) => {
+    const pasos = tecnicas[id]?.[an];
+    if (!pasos) return;
+    for (const [fin, gesto] of pasos) {
+      if (ms >= fin) continue;
+      let cuadro = extras.get(gesto);
+      if (!cuadro) {
+        cuadro = pintarCuadro(id, an, 0, null, gesto);
+        extras.set(gesto, cuadro);
+      }
+      return cuadro;
+    }
+  };
   const SPR = {};
-  const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const fn = C[id]; const out = {}; const glow = opts.glow;
+  const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const out = {};
     const anims = id === 'zumian'
       ? { ...ANIMS, sonkyo: 1, tachiai: 1, oshi: 1, yotsu: 1, alza: 1, shiko: 1 }
       : id === 'kaito' ? { ...ANIMS, envaina: 1, amaga: 1, estoca: 1, guardiaBaja: 1, revés: 1 } : ANIMS;
-    for (const [an, n] of Object.entries(anims)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); p.personaje(id === 'jagu' || id === 'hongo'); const q = Object.assign({ an, i, bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.polish(); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
-      // silueta blanca para el destello del golpe
-      const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
+    for (const [an, n] of Object.entries(anims)) {
+      out[an] = [];
+      for (let i = 0; i < n; i++) out[an].push(pintarCuadro(id, an, i, opts.glow));
+    }
     return (SPR[id] = out); };
   // Miniaturas de turno dibujadas directamente en 26 × 24. Reducir el
   // sprite de batalla a ese tamaño hacía desaparecer ojos y colmillos.
@@ -1111,5 +1289,5 @@
   const { setTimeout } = K.rpgPausa;
   const SX = { slash: () => { noise(.12, .09, 2500); tone(900, .08, 'triangle', .04, .5); }, hit: (big) => { noise(.15, big ? .16 : .1, 300); tone(big ? 110 : 160, .14, 'square', .07, .4); }, step: () => noise(.03, .025, 1500), sel: () => { tone(660, .05, 'square', .035); setTimeout(() => tone(990, .06, 'square', .03), 45); }, ok: () => { tone(784, .07, 'square', .04); setTimeout(() => tone(1175, .1, 'square', .04), 70); }, ko: () => tone(300, .5, 'sawtooth', .05, .2), win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .045), i * 110)), guard: () => { tone(1400, .12, 'triangle', .05, .7); }, spore: () => noise(.3, .05, 1200) };
 
-  K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
+  K.rpgPx = { sprite, cuadroMarcial, hitosMarciales, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
 })();

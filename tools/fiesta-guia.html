@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Fiesta · Separación de la guía del mando</title>
+<link rel="icon" href="data:,">
+<pre id="informe">Midiendo la cabecera…</pre>
+<iframe id="vista" height="844" width="390" title="Cabecera de prueba"></iframe>
+<template id="tablero">
+  <link rel="stylesheet" href="../games.css">
+  <link rel="stylesheet" href="../fiesta-cuadros.css">
+  <style>*{box-sizing:border-box}</style>
+  <div id="fzov" class="fz">
+    <div class="fz-top">
+      <button class="pz-x" id="fzx">×</button>
+      <b id="fzround"><span>Santuario Arakurayama Sengen · </span>Reversa · Ronda 25/25</b>
+      <span class="fz-tr"><button class="pz-x"></button><button class="pz-x"></button></span>
+    </div>
+    <div id="fzhud" class="fz-hud">
+      <div class="fz-pc" style="height:88px;--c:#f83"></div>
+      <div class="fz-pc" style="height:88px;--c:#6cf"></div>
+    </div>
+  </div>
+  <script>
+    window.K = {games: {
+      _fz: () => ({st:{}, board:{}, pl:[]}),
+      FZ_GPON: () => !!window.familia,
+      FZ_GPFAM: () => window.familia
+    }};
+  </script>
+  <script src="../pausa.js"></script>
+  <script src="../fiesta-mando.js"></script>
+</template>
+<script>
+// Servir el repositorio y abrir tools/fiesta-guia.html. No requiere perfiles ni mandos.
+const vista = document.getElementById('vista');
+const informe = document.getElementById('informe');
+const espacio = (a,b) => Math.max(a.left-b.right, b.left-a.right, a.top-b.bottom, b.top-a.bottom);
+vista.onload = async () => {
+  const w = vista.contentWindow, doc = w.document;
+  await doc.fonts.ready;
+  const caja = selector => doc.querySelector(selector).getBoundingClientRect();
+  const fallos = [];
+  let total = 0;
+  for (const ancho of [320,360,375,390,430,540,541,568,640,700,759,760,820,844,1180]) {
+    vista.width = ancho;
+    vista.height = ancho === 844 ? 390 : 844;
+    for (const fam of ['ns', 'ps', 'xb', 'gen', '']) {
+      w.familia = fam;
+      w.dispatchEvent(new w.Event('kotodama-pad'));
+      const guia = doc.querySelector('.kmd-hint');
+      const izq = caja('.fz-pc'), der = caja('.fz-pc:nth-child(2)');
+      const exigir = (ok, texto) => { if (!ok) fallos.push([ancho, fam || 'tacto', texto].join(' · ')); };
+      total++;
+      if (!fam) {
+        exigir(!guia && izq.top === 63 && der.top === 63, 'reservó espacio sin mando');
+        continue;
+      }
+      exigir(guia?.dataset.f === fam, 'familia incorrecta');
+      if (!guia) continue;
+      const g = guia.getBoundingClientRect();
+      exigir(g.left >= 0 && g.right <= ancho, 'guía fuera de pantalla');
+      for (const s of ['#fzround', '#fzx', '.fz-tr', '.fz-pc', '.fz-pc:nth-child(2)']) {
+        const d = espacio(g,caja(s));
+        exigir(d >= 6, s + ' a ' + d.toFixed(1) + ' px');
+      }
+    }
+  }
+  informe.textContent = fallos.length ? fallos.join('\n') : 'OK · ' + total + ' combinaciones de pantalla y mando o tacto';
+  if (fallos.length) throw new Error(fallos[0]);
+};
+vista.srcdoc = '<!doctype html>' + document.getElementById('tablero').innerHTML;
+</script>
+</html>
