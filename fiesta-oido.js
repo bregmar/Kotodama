@@ -182,9 +182,10 @@ function aplauso(m, motivo) {
   });
 }
 // Comparar el tanteo real una vez actualizado el cuadro completo.
-// Solo se conserva quién iba en cabeza, nunca los objetos de la escena.
-function carrera() {
-  let lider = -1, igualados = false, pendiente;
+// Guardar solo valores. El marcador no debe retener fichas de la escena.
+function carrera(st) {
+  let lider = -1, igualados = false, pendiente, maximo = -Infinity;
+  let puntos = 0, lado = 0, personaje;
   return {
     marcar(filas, campo) {
       if (filas.length < 2) return;
@@ -196,19 +197,30 @@ function carrera() {
         else if (v === max) primero = -1;
       }
       pendiente = primero;
+      puntos = max;
+      const mon = filas[primero]?.mon;
+      personaje = mon?.visible !== false ? mon?.userData?.pc?.pj : undefined;
+      // La posición local puede ser cero en un puesto o plataforma. Usar
+      // las matrices del cuadro visible, sin recalcular la escena.
+      const e = mon?.matrixWorld?.elements, centro = st.camAt;
+      lado = e && centro ? paneo(st, e[12] - centro.x, e[14] - centro.z) : 0;
     },
     resolver() {
       const actual = pendiente;
       pendiente = undefined;
       if (actual == null) return;
+      const sube = puntos > maximo;
+      maximo = puntos;
       if (actual < 0) {
-        if (lider >= 0 && !igualados) { igualados = true; return 'igualan'; }
+        if (lider >= 0 && !igualados) { igualados = true; return { tipo: 'igualan' }; }
         return;
       }
       const cambio = lider >= 0 && lider !== actual;
       lider = actual;
       igualados = false;
-      if (cambio) return 'adelantan';
+      // Si el cambio lo provoca una penalización del rival, se oye la
+      // grada, pero el personaje no festeja un punto que no consiguió.
+      if (cambio) return { tipo: 'adelantan', lado, pj: sube ? personaje : null };
     }
   };
 }
@@ -258,14 +270,14 @@ function paisaje(S, musica = {}) {
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-  let publico, ultimo = -10, queda = 0, fuerza = 0;
+  let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
   const puedeSonar = () => !document.hidden && !window.kPause?.paused && K.sfx?.on && !st.dead;
-  let tanteo, juego, ultimoCambio = -10;
+  let tanteo, juego, ultimoCambio = -10, ultimaVoz = -10;
   function marcador(filas, campo = 'sc') {
     if (!puedeSonar() || !G.FZ_CURM) return;
     if (juego !== G.FZ_CURM) {
       juego = G.FZ_CURM;
-      tanteo = carrera();
+      tanteo = carrera(st);
     }
     tanteo.marcar(filas, campo);
   }
@@ -278,26 +290,50 @@ function paisaje(S, musica = {}) {
     if (!publico || publico.a !== a) {
       publico?.cerrar();
       publico = mezcla(a);
-      ultimo = -10;
+      ultimo = ultimoPremio = -10;
       fuerza = 0;
-      ultimoCambio = -10;
+      ultimoCambio = ultimaVoz = -10;
     }
     if (tipo === 'igualan' || tipo === 'adelantan') {
       if (a.currentTime - ultimoCambio < 1.7) return;
       ultimoCambio = ultimo = a.currentTime;
       const sube = tipo === 'adelantan';
+      // En empate se contestan las dos gradas. En una remontada,
+      // la primera palmada nace del lado de la ficha que se adelanta.
+      const lado = motivo?.lado || 0, pj = motivo?.pj;
       const v = queda ? .067 : .049;
-      publico.roce(420, 0, .84, v, -.3, .15, .84);
-      publico.roce(sube ? 1150 : 750, .08, .8, v, .35, sube ? .22 : .11, 1.22);
+      publico.roce(420, 0, .84, v, sube ? -.26 + .45*lado : -.44, .15, .84);
+      publico.roce(sube ? 1150 : 750, sube ? .08 : .16, .8, v,
+        sube ? .26 + .55*lado : .44, sube ? .22 : .11, 1.22);
       if (sube) {
-        publico.roce(1270, .24, .13, v, -.48, .005);
-        publico.roce(1690, .32, .13, v, .48, .005, 1.21);
+        const cerca = lado < 0 ? -.52 : .52;
+        publico.roce(1270, .24, .13, v, cerca, .005);
+        publico.roce(1690, .32, .13, v, -cerca, .005, 1.21);
+        if (queda) {
+          // Una segunda fila responde en el tramo final, por debajo del reloj.
+          publico.roce(1430, .405, .117, v*.66, cerca*.72, .009, .93);
+          publico.roce(980, .55, .135, v*.54, -cerca*.69, .007, 1.09);
+        }
+        // Ceder el primer plano a los avisos de tiempo, al ritmo del
+        // taiko, al silencio de Zen y a cualquier frase ya en marcha.
+        const ritmo = juego === G.FZ_MINI?.taiko || juego === G.FZ_DUEL?.zen;
+        if (pj && !ritmo && (!queda || queda > 2) && a.state === 'running' &&
+            a.currentTime - ultimaVoz >= 5 && K.VOZ?.say &&
+            !K.VOZ.off?.() && !K.VOZ.hablando?.()) {
+          ultimaVoz = a.currentTime;
+          K.VOZ.say(pj, 'feliz', { vol: .68 });
+        }
       }
     } else if (tipo === 'pulso') {
       if (musica.on && K.MUS?.on !== false) pulso(publico, queda);
     } else {
       // Varios choques en un mismo cuadro producen una sola respuesta.
-      if (a.currentTime - ultimo < (premio ? .87 : 2.4)) return;
+      // Un golpe justo sobre la bocina no debe anular el aplauso del
+      // resultado. Sí se agrupan dos llamadas al mismo premio.
+      if (premio) {
+        if (a.currentTime - ultimoPremio < .87) return;
+        ultimoPremio = a.currentTime;
+      } else if (a.currentTime - ultimo < 2.4) return;
       ultimo = a.currentTime;
       if (tipo === 'premio') aplauso(publico, motivo);
       else grada(publico, premio ? .9 : queda ? .73 : .46, premio);
@@ -328,13 +364,13 @@ function paisaje(S, musica = {}) {
     ajustarGrada();
     if (juego !== G.FZ_CURM) juego = tanteo = null;
     const reaccion = tanteo?.resolver();
-    if (reaccion) acento(reaccion);
     const reloj = G.FZ_CURM && document.querySelector('#fzov .fz-clock.hurry');
     const segundos = reloj ? Number(reloj.textContent.replace(/\D/g,'')) : 0;
     if (segundos !== queda) {
       queda = segundos;
       if (segundos >= 1 && segundos <= 5) acento('pulso');
     }
+    if (reaccion) acento(reaccion.tipo, reaccion);
     if (!audible()) return silencio();
     const a = G.FZK.ac();
     if (!a || a.state === 'closed') return silencio();

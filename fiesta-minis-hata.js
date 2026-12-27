@@ -288,14 +288,14 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
         say(tied ? 'Igualdad total' : 'Gana quien se adelantó menos', 'mp');
         await sleep(1600); break;
       }
-      if (first >= 0) { const p = P[first]; p.pts++; C.sfx.coin(p.pts); act(p.mon, 'jump', .9); st.burst(p.mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); flash(first, '+1'); sbSet(first, 'up');
+      if (first >= 0) { const p = P[first]; p.pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); C.sfx.coin(p.pts); act(p.mon, 'jump', .9); st.burst(p.mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); flash(first, '+1'); sbSet(first, 'up');
         if (p.pts === TGT - 1 && P[1 - first].pts < TGT - 1) { say(`¡A <b>${C.esc(S0.pl[first].name)}</b> le falta uno!`, 'mp'); await sleep(900); } }
       else { say('Nadie…', 'fk'); await sleep(500); }
       await sleep(450); } }
     finally { playing = false; off(); sayEl.remove(); sb.remove(); clearTimeout(tagT[0]); clearTimeout(tagT[1]); upd.forEach(f => { const k = st.upd.indexOf(f); if (k >= 0) st.upd.splice(k, 1); }); P.forEach(p => { p.mon.userData.post = null; }); }
     hush();
     if (decision < 0 && P[0].pts === P[1].pts) {
-      await winFx(st, P, -1); tags.rm(); return end(P);
+      await winFx(st, P, -1, tags, 'hata'); tags.rm(); return end(P);
     }
-    const w = decision >= 0 ? decision : P[0].pts > P[1].pts ? 0 : 1; to(P[w].fl[0], 1, 200); to(P[w].fl[1], 1, 200); await winFx(st, P, w); tags.rm(); return [w, 1 - w]; } };
+    const w = decision >= 0 ? decision : P[0].pts > P[1].pts ? 0 : 1; to(P[w].fl[0], 1, 200); to(P[w].fl[1], 1, 200); await winFx(st, P, w, tags, 'hata'); tags.rm(); return [w, 1 - w]; } };
 })();

@@ -337,6 +337,108 @@ const gardens = {
   kasuga:    [0x899aff, 0xf4feff, 0x2e8166, 5],
   zojoji:    [0xc32848, 0xff948d, 0x376951, 6]
 };
+// Visitantes de papel. Ala y envés, abdomen, envergadura, ancho del ala,
+// longitud del cuerpo, aleteo, vueltas y vuelo característicos de cada jardín.
+const visitors = {
+  sensoji:   [0xf34037, 0xffb844, 0x401937, .23, .17, .10, 3.1, 1.1, 'farol'],
+  chureito:  [0xff89b9, 0xfff3ed, 0x602958, .29, .20, .13, 2.1, 1.3, 'sakura'],
+  katsuoji:  [0xeb4d24, 0xffce42, 0x3e2240, .21, .13, .13, 3.6, 1.6, 'salto'],
+  kinkakuji: [0xffce52, 0xffffcf, 0x007477, .34, .08, .23, 4.2, 1.2, 'lago'],
+  ginkakuji: [0xcbb9ff, 0xfff6df, 0x483c8e, .29, .19, .14, 2.5,  .9, 'luna'],
+  yasaka:    [0xff9953, 0xffec97, 0xbe214e, .24, .13, .12, 2.8, 1.4, 'danza'],
+  nara:      [0xfff4cc, 0xffb220, 0x522c2b, .21, .11, .14, 4.4, 1.5, 'polen'],
+  shibuya:   [0x40faf1, 0xf363ef, 0x332174, .30, .13, .18, 3.3, 1.1, 'neon'],
+  kasuga:    [0x5afcd3, 0xe2fcfe, 0x30548c, .24, .10, .15, 2.8, 1.2, 'bosque'],
+  zojoji:    [0xfffbef, 0xfb4554, 0x442335, .31, .17, .16, 2.3, 1.0, 'torre']
+};
+const visitGarden = (st, S, id, centers) => {
+  if (!visitors[id] || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { if (localStorage.kFzVisitas === '0') return; } catch (e) {}
+  const [wing, trim, body, w, h, tail, hz, turns, flight] = visitors[id];
+  const TH = T(), scene = st.s, count = LOW() ? 2 : 3, tau = Math.PI * 2;
+  const points = [], colors = [], color = new TH.Color();
+  const facet = (tint, a, b, c, fold = false) => {
+    color.set(tint);
+    for (const p of [a, b, c]) {
+      points.push(...p, fold);
+      colors.push(color.r, color.g, color.b);
+    }
+  };
+  // Pliegues a ambos lados del mismo eje. La punta de la cola queda rígida.
+  const nose = [0, .025, -.08], root = [0, 0, .025], tip = [0, 0, tail];
+  for (const side of [-1, 1]) {
+    const edge = [side * w, 0, -h * .55], peak = [side * w * .82, 0, -h];
+    const joint = [side * w * .58, .028, 0], rear = [side * w * .67, 0, h * .86];
+    facet(trim, nose, peak, edge, true);
+    facet(wing, nose, edge, joint, true);
+    facet(trim, root, joint, rear, true);
+    facet(wing, root, rear, [side * w * .34, 0, h], true);
+    facet(body, nose, joint, root, true);
+    const hip = [side * .046, 0, .012], ridge = [0, .062, .012];
+    facet(body, nose, hip, ridge);
+    facet(side === 1 ? trim : body, ridge, hip, tip);
+  }
+  const geo = new TH.BufferGeometry(), pos = new TH.Float32BufferAttribute(new Float32Array(colors.length * count), 3);
+  pos.setUsage(TH.DynamicDrawUsage);
+  geo.setAttribute('position', pos);
+  geo.setAttribute('color', new TH.Float32BufferAttribute(Array(count).fill(colors).flat(), 3));
+  const mesh = new TH.Mesh(geo, new TH.MeshBasicMaterial({ vertexColors: true, side: TH.DoubleSide }));
+  mesh.name = 'fz-visitas'; mesh.frustumCulled = mesh.visible = false;
+  scene.add(mesh);
+  let round, player, start = -Infinity, check = 0;
+  const smooth = u => u * u * (3 - 2 * u);
+  st.upd.push(t => {
+    const p = S.pl?.[S.cur]?.obj;
+    if (!p || p.parent !== scene || st.s !== scene || G.FZ_CURM || st.free || S.consultaMapa) {
+      mesh.visible = false;
+      return;
+    }
+    // Una visita por turno. Buscar sólo cuatro veces por segundo, incluso
+    // si el jugador se detiene antes de llegar a una bordura.
+    if (round !== S.round || player !== p) {
+      if (t < check) { mesh.visible = false; return; }
+      check = t + .25;
+      let best = id === 'shibuya' ? 64 : 17, center;
+      for (const c of centers) {
+        const d = (c[0] - p.position.x) ** 2 + (c[2] - p.position.z) ** 2;
+        if (d < best && Math.abs(c[1] - p.position.y) < 2) { center = c; best = d; }
+      }
+      if (!center) { mesh.visible = false; return; }
+      mesh.position.set(...center);
+      round = S.round; player = p; start = t;
+    }
+    const age = t - start;
+    mesh.visible = age >= 0 && age < 4;
+    if (!mesh.visible) return;
+    for (let j = 0, v = 0; j < count; j++) {
+      const u = Math.max(0, Math.min(1, (age - j * .2) / 3.6));
+      const fade = smooth(Math.min(1, u * 6, (1 - u) * 6));
+      const a = tau * (turns * u + j / count), b = Math.sin(Math.PI * u);
+      let r = .56, y = .75 * b, z = Math.sin(a);
+      switch (flight) {
+        case 'farol': y += .15 * Math.sin(a * 2); break;
+        case 'sakura': r *= 1 - .5 * b; y += .46 * b; break;
+        case 'salto': y *= .32 + .85 * Math.sin(a) ** 2; break;
+        case 'lago': z *= .45; y = .42 * b + .12 * Math.cos(a); break;
+        case 'luna': y += .32 * b * Math.cos(a); break;
+        case 'danza': z = Math.sin(a * 2); y *= 1 - .35 * Math.sin(a); break;
+        case 'polen': y *= .54 + .28 * Math.cos(a * 3); break;
+        case 'neon': r *= .92 + .13 * Math.cos(a * 4); y *= 1 + .18 * Math.sin(a * 4); break;
+        case 'bosque': y *= 1 + .35 * Math.sin(a); r *= .87; break;
+        case 'torre': y += j * .24 * b; break;
+      }
+      const cx = r * Math.cos(a), cz = r * z, cy = .56 + y;
+      const flap = .46 + .72 * Math.sin(tau * hz * age + j * 2);
+      const cf = Math.cos(flap), sf = Math.sin(flap), ca = -Math.cos(a), sa = Math.sin(a);
+      for (let k = 0; k < points.length; k += 4) {
+        const x = points[k] * (points[k + 3] ? cf : 1), z0 = points[k + 2];
+        const lift = points[k + 3] ? Math.abs(points[k]) * sf : 0;
+        pos.setXYZ(v++, cx + fade * (x * ca + z0 * sa), cy + fade * (points[k + 1] + lift), cz + fade * (z0 * ca - x * sa));
+      }
+    }
+    pos.needsUpdate = true;
+  });
+};
 const borders = (st, S, id) => {
   const palette = gardens[id], TH = T(), tk = G.FZ_TK;
   if (!palette || !tk) return;
@@ -457,6 +559,7 @@ const borders = (st, S, id) => {
   }
   group.receiveShadow = true;
   group.name = 'fz-borduras'; st.s.add(group);
+  visitGarden(st, S, id, centers);
 };
 G.FZ_PAIS.borders = borders;
 })();

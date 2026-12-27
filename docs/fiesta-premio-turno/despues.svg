@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="214" viewBox="0 0 780 214">
+<rect width="780" height="214" fill="#172641" rx="16"/>
+<g font-family="system-ui,sans-serif" font-size="17" font-weight="bold">
+<g fill="#d4d1ec"><text x="20" y="33">Puntos</text><text x="138" y="33">Flecha Veloz · texto del cierre</text><text x="650" y="33">Gesto</text></g>
+<g transform="translate(0 78)"><text x="20" fill="#fff2b8">14 %</text><text x="138" fill="#fff">Sigue practicando · 1 de 8 tablas</text><text x="650" fill="#85efd9">Saluda</text></g>
+<g transform="translate(0 131)"><text x="20" fill="#fff2b8">43 %</text><text x="138" fill="#fff">Premio menor · 3 de 8 tablas</text><text x="650" fill="#85efd9">Celebra</text></g>
+<g transform="translate(0 184)"><text x="20" fill="#fff2b8">71 %</text><text x="138" fill="#fff">Premio mayor · 4 de 8 tablas · 4 ¡perfectas!</text><text x="650" fill="#85efd9">Celebra</text></g>
+</g></svg>

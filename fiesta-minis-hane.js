@@ -177,7 +177,7 @@ const guia = (pl, P) => {
 };
 
 // ---------- el duelo ----------
-DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca una vez al ver «¡Golpea!» y el aro dorado para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => 'Espera el aro dorado · Pulsa una vez al ver «¡Golpea!»',
+DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca una vez al ver «¡Golpea!» y el aro dorado para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos o lleve ventaja tras un minuto de vuelo.', how: () => 'Espera el aro dorado · Pulsa una vez al ver «¡Golpea!»',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fc8ff', '#e2f1ff', '#fff3dc'); st.setScene(sc); F.floor(sc, 0xcfc6b4, 80); scene(st, sc);
     const D = 3, P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? D : -D, ry = i ? -PI / 2 + .55 : PI / 2 - .55; mon.position.set(x, 0, 0); mon.rotation.y = ry; sc.add(mon);
       const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: G.FZ_CPU(S0.pl[i]), pad, hand, sw: 0 }); }
@@ -218,9 +218,12 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
     const aro = new TH.Mesh(new TH.TorusGeometry(.22,.025,6,32),
       new TH.MeshBasicMaterial({color:0xffda49,transparent:true,depthWrite:false}));
     aro.visible = false; sc.add(aro);
-    let to = 1, dur = 1.6, rally = 0, playing = false, abierto = false, golpe = '';
+    // Alternar el primer receptor de cada punto. El cronómetro solo
+    // cuenta vuelos, nunca la espera de la tinta ni del festejo.
+    let turno = 1, to = turno, dur = 1.6, rally = 0, playing = false, abierto = false, golpe = '';
+    let vuelo = 0, avisoFinal = false, sinToque = 0;
     const tap = i => {
-      if (!playing || i !== to || golpe) return;
+      if (!playing || i !== to || golpe || window.kPause?.paused) return;
       golpe = abierto ? 'listo' : 'antes';
       hud.indica(i,golpe);
       aro.visible = false;
@@ -244,7 +247,13 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
         point.lerpVectors(start, end, u);
         point.y += Math.sin(u * PI) * 2.2;
       };
-      while (P[0].pts < 3 && P[1].pts < 3) {
+      while (P[0].pts < 3 && P[1].pts < 3 && sinToque < 4 && (vuelo < 60 || rally % 2)) {
+        // Al llegar al minuto, terminar la pareja de devoluciones. Nunca
+        // resolver una racha perfecta por el lado que recibió el saque.
+        if (!avisoFinal && vuelo >= 54) {
+          avisoFinal = true;
+          C.banner('Últimos segundos · Cuenta el marcador', 950);
+        }
         abierto = false; golpe = ''; playing = true;
         const player = P[to];
         // Incluso los intercambios rápidos dan 320 ms para reaccionar.
@@ -292,7 +301,8 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           });
           return k >= 1;
         });
-        playing = false; aro.visible = false;
+        playing = false; aro.visible = false; vuelo += dur;
+        sinToque = golpe ? 0 : sinToque + 1;
         if (golpe === 'listo') {
           player.sw = 5 / 6;
           C.sfx.hit(); player.carga = 0;
@@ -300,11 +310,11 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           st.burst(sh.position, [0xffffff, col(to), 0xffd45a], 12, { spd: 3.2, size: .24, life: 340 });
           if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), (rally + 1) + ' seguidos', '#ffd23a');
           to = 1 - to; rally++; dur = Math.max(.65, dur * .9);
-          C.tone(880 + rally * 30, 0, .06, 'sine', .06);
+          C.tone(880 + Math.min(14, rally) * 30, 0, .06, 'sine', .06);
         }
         else {
           const l = to;
-          P[1-l].pts++; P[l].ink++; rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
+          P[1-l].pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); P[l].ink++; rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
           hud.indica(1-l, 'punto'); hud.indica(l, golpe || 'tarde');
           P.forEach(p => { p.carga = 0; });
           // el volante cae al tapete junto al que falló
@@ -313,11 +323,19 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           const bn = C.banner(`¡Punto para ${C.esc(S0.pl[1-l].name)}! Tinta para ${C.esc(S0.pl[l].name)}`, 1500);
           await paint(st, P[l].mon, P[l].ink, P[l].ry);
           await bn;
-          dur = 1.6; to = l;
+          dur = 1.6; to = turno = 1 - turno;
         }
       }
-      return F.rankBy(P.length, i => P[i].pts);
     } finally { playing = false; off(); hud.quitar(); }
+    const order = F.rankBy(P.length, i => P[i].pts);
+    if (st.dead || st.s !== sc) return order;
+    sh.visible = false; trail.forEach(s => s.visible = false);
+    P.forEach(p => { p.enJuego = false; p.pad.visible = false; });
+    if (order.sc[0] === order.sc[1]) {
+      await C.banner('¡Empate!<small>Los dos conservan sus fichas</small>', 1250);
+      return order;
+    }
+    return F.remate(st, P, order, 1250, { gesto:'propio', elevacion:.24 });
   }
 };
 })();

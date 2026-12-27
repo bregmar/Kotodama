@@ -6,7 +6,7 @@
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
-const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.random() * (b - a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const TAU = Math.PI * 2;
@@ -33,7 +33,7 @@ const court = (st, sc, cx, cz, w, d, col) => { const TH = T(), E = EQ(), FX2 = G
   [.35, .72].forEach(y => { const r = mesh(new TH.CylinderGeometry(.035, .035, w + .2, 8), knot, cx, y, cz - d / 2 - .4); r.rotation.z = Math.PI / 2; sc.add(r); });
 };
 
-TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
+TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
   d: 'Cada pareja mantiene su pelota de kemari en el aire pasándosela con el pie. Cuando el aro de tu color se cierre a tus pies, toca para devolverla. Perfecto suma 2. Si se cae, se pierde la racha. Gana la pareja con más puntos en 35 segundos. En empate cuenta la mejor racha.',
   how: () => 'Toca al cerrarse el aro. Dorado suma dos puntos.',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#6fb6ff', '#d6efff', '#fff4e6'); st.setScene(sc);
@@ -140,6 +140,11 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
     st._fzGo = false; pads.off(); reloj.rm(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
     const win = TM[0].pts === TM[1].pts ? (TM[0].best === TM[1].best ? -1 : TM[0].best > TM[1].best ? 0 : 1) : TM[0].pts > TM[1].pts ? 0 : 1;
     if (win >= 0) { TM[win].mem.forEach(i => act(P[i].mon, 'cheer', 3)); st.confetti(V3(0, 4, ROW[win]), 50); }
+    else P.forEach(p => act(p.mon, 'wave', 1));
     scb.finish(win, win >= 0 && TM[0].pts === TM[1].pts ? 'Racha ' + TM[win].best : '¡Victoria!');
-    await sleep(1100); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };
+    TM.forEach(tm => {
+      tm.ball.visible = tm.sh.visible = false;
+      tm.trail.forEach(s => s.visible = false);
+    });
+    await E.cierre(st, win < 0 ? [] : TM[win].mem.map(i => P[i].mon), 1100); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };
 })();
