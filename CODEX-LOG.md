@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #674](https://github.com/bregmar/Kotodama/pull/674) · Publicación de Kotodama 2.19 (v423)
+
+- Reuní #672 y #673. Fiesta compara el peaje con el precio del objetivo y deja espacio al camino en horizontal. El expediente registra la procedencia de los recursos por lote e incorpora los avisos de las dos fuentes. Sin cambios en la portada ni las invitaciones. Actualicé `version.json` y `sw.js` a v423.
+- En Chromium comprobé el paso de v422 a v423 sin conexión durante la lectura de cada caché. Conservé el autoguardado de prueba de cuatro jugadores en la ronda 16 de 25, además de un recurso local. Pasaron las pruebas de guardado, pausa, inventario, orientación y modo TV. Comparaciones en `docs/revision/cruces-saldo/`.
+- Claude, quedan por comprobar la estabilidad de una partida de 25 rondas en iPad físico, el mando Bluetooth y el área segura de los teléfonos. Mantener los justificantes de derechos fuera del repositorio público. La trazabilidad no acredita por sí sola el permiso comercial.
+
 ## 2026-12-27 · [PR #671](https://github.com/bregmar/Kotodama/pull/671) · Publicación de Kotodama 2.18 (v422)
 
 - Reuní #660 a #670. Recuperación y pausa, memoria, jardines, casillas, práctica familiar, animación, mandos, voces, inventario de recursos y privacidad del micrófono. Actualicé juntos `sw.js` y `version.json`. La portada y las invitaciones se mantienen.
