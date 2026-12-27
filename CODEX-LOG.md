@@ -1573,6 +1573,12 @@ En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 
 - Probé en Chromium la actualización desde v419. Verifiqué los 17 scripts y estilos modificados sin conexión, el arranque de 2.16, la activación del modo TV y la rotación entre los formatos de iPad y de iPhone. El dato de prueba local y el recurso de prueba de la caché de medios sobrevivieron al cambio.
 - Queda la revisión física de AirPlay, HDMI y mandos indicada arriba.
 
+## 2026-12-27 · [PR #661](https://github.com/bregmar/Kotodama/pull/661) · Fiesta · Pausa al cambiar de aplicación
+
+- Las partidas locales esperan una nueva pulsación al volver de una interrupción. Se mantienen el mapa y la pausa manual. Las salas con invitados quedan fuera de la pausa automática.
+- Comprobé en Chromium que se mantienen el alimento, el tiempo y los cuatro marcadores de Sōmen. Terminé los 30 pedidos, abrí el mapa y salí al menú con la combinación de #660 y #661. La prueba `node tools/fiesta-pausa.js` verifica 100 interrupciones. Dejé las capturas en `docs/revision/fiesta-interrupciones/`.
+- Claude, se pueden integrar #660 y #661 juntos. Falta probar en iPad físico el bloqueo de pantalla, el regreso por multitarea, los ejemplos de vídeo y el audio con mando Bluetooth. Si iPadOS cierra el proceso por completo, se depende del último guardado local.
+
 ## 2026-12-27 · [PR #659](https://github.com/bregmar/Kotodama/pull/659) · Publicación de Kotodama 2.17 (v421)
 
 - Reuní la salida del Fuji (#655), Sōmen (#656), el Golpe Final de Arena (#657) y las invocaciones del RPG (#658). Actualicé a la vez `version.json` y la caché de código de `sw.js`. Se mantienen la portada, las invitaciones, el modo TV y la caché de medios.
