@@ -233,7 +233,11 @@ const dress = (st, sc, preset, o = {}) => { const TH = T(), P = Object.assign({}
   V.clouds = (n = 7, o2 = {}) => { const ts = [0, 1, 2].map(() => tex(cloudCanvas(cloudPal(P)))); for (let k = 0; k < n; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: ts[k % 3], transparent: true, depthWrite: false, fog: false, opacity: o2.op || .95 })),
       a = (o2.a0 ?? -1.2) + (o2.span ?? 2.4) * (k + Math.random() * .6) / n, r = rnd(o2.r0 || 220, o2.r1 || 280), w = rnd(40, 90) * (o2.s || 1); s.position.set(at[0] + Math.sin(a) * r, (o2.y ?? 30) + rnd(-8, 14), at[1] - Math.cos(a) * r); s.scale.set(w, w * .6, 1); s.renderOrder = -13; sc.add(s);
       const v = rnd(.4, 1) * (Math.random() < .5 ? -1 : 1) * .004; ups.push((t, dt) => { const aa = Math.atan2(s.position.x - at[0], -(s.position.z - at[1])) + v * dt; s.position.x = at[0] + Math.sin(aa) * r; s.position.z = at[1] - Math.cos(aa) * r; }); } };
-  V.flock = (o2) => { const f = flock(P, U, o2); f.userData.at = at; sc.add(f); ups.push(f.userData.upd); return f; };
+  V.flock = (o2) => { const f = flock(P, U, o2); f.userData.at = at;
+    // Colocar la bandada antes de que el renderer calcule las matrices del primer cuadro.
+    // El cielo actualiza las posiciones siguientes en onBeforeRender.
+    f.userData.upd(U.uT.value, 0);
+    sc.add(f); ups.push(f.userData.upd); return f; };
   V.parts = (kind, o2 = {}) => { const m = particles(P, U, kind, o2); sc.add(m); return m; };
   V.lake = (w, d, x, y, z, o2 = {}) => { const m = waterMesh(P, U, w, d, o2); m.position.set(x, y, z); sc.add(m); return m; };
   V.ground = (kind, base, size = 260, rep = 40, y = -.02) => { const m = groundMesh(P, kind, base, size, rep); m.position.y = y; sc.add(m); return m; };
