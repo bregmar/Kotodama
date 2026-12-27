@@ -261,3 +261,11 @@
 @media(prefers-reduced-motion:reduce){
   .fz-el .fz-el-rc,.fz-el .fz-el-rc.on .fz-el-ring path,.fz-el .fz-el-bg>div{animation:none}
 }
+
+/* Interruptor de las voces del reparto. La música conserva su propio ajuste. */
+.fz-el .fz-el-vl{gap:2px;max-width:100%;background:#141732ec;border-color:#f5da9b66}
+.fz-el .fz-el-vl button{min-height:42px;white-space:nowrap;padding:7px 12px;color:#f5f4ff}
+.fz-el .fz-el-vl button.on{color:#43210f}
+.fz-el .fz-el-vl button.on:before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#7b3d0e;vertical-align:1px}
+.fz-el .fz-el-vl button.gp-focus,.fz-el .fz-el-vl button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:950px),(max-height:540px){.fz-el .fz-el-vl button{padding-inline:9px;font-size:12px}.fz-el .fz-el-vl small{display:none}}
