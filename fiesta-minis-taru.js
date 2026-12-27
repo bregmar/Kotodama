@@ -224,7 +224,20 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
         if (p.stun > 0) { p.stars.visible = true; p.stars.position.set(PX, yL(i) + p.hh + .15, zL(i)); p.stars.children.forEach((s, k) => { if (!s.isSprite) return; const a = t * 7 + k * TAU / 3; s.position.set(Math.cos(a) * .38, Math.sin(a * 2) * .05, Math.sin(a) * .38); s.userData.c.position.copy(s.position); s.userData.c.rotation.set(t * 5, t * 4, 0); }); }
         else p.stars.visible = false; });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); bars.forEach(o => sc.remove(o.b)); P.forEach(p => { p.stars.visible = false; p.mon.visible = true; }); await C.banner('¡Se acabaron los barriles!', 1000);
+    st._fzGo = false; off(); ck.rm(); bars.forEach(o => sc.remove(o.b));
+    P.forEach(p => { p.stars.visible = false; p.mon.visible = true; });
+    // Terminar un salto en curso durante el cartel. Usar la misma gravedad
+    // que en el carril, sin procesar nuevas entradas ni conceder puntos.
+    const suelo = (_, t) => {
+      if (st.dead || st.s !== sc) return;
+      P.forEach((p,i) => { p.mon.position.y = yL(i) + Math.max(0, p.y + p.vy * t - 8*t*t); });
+    };
+    const salto = P.some(p => p.y > 0 || p.vy > 0);
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (salto && quieto) suelo(1, 1);
+    await Promise.all([C.banner('¡Se acabaron los barriles!', 1000), salto && !quieto && st.tween(1000, suelo)]);
     const order = F.rankBy(n, i => P[i].pts * 10000 + P[i].centers * 100 + P[i].best); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b> · centros ${p.centers}`)); tg.place();
-    F.celebrar(st, P, order, 'dance', 2.5); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    if (order.sc[0] > 0) C.sfx.fan();
+    await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', elevacion: .24, festejo: order.sc[0] > 0 });
+    tg.rm(); return order; } };
 })();

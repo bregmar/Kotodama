@@ -127,7 +127,12 @@ const fanLive = (c) => { const TH = T(), g = new TH.Group(), pg = fanGeo(), pape
   const pin = new TH.Mesh(snOnce('pinG', () => new TH.CylinderGeometry(.04, .04, .07, 12).rotateX(Math.PI / 2)), snOnce('pinM', () => new TH.MeshStandardMaterial({ color: 0xe0b04a, roughness: .3, metalness: .7 }))); g.add(pin);
   g.userData.open = (o) => { setFan(pg, o); ribs.forEach(([m, k]) => { m.rotation.z = ribAng(k, Math.max(.03, o)) - Math.PI / 2; }); }; g.userData.open(0); return g; };
 // mesa de trabajo del artesano: tablero de hinoki, faldón lacado del color del jugador, patas, y utensilios (tintero, pincel, varillas, cola)
+const tarima = .43;
 const deskGeo = (c) => { const B = G.FZ_FX2.B(), dk = 0x4a2a16, lac = 0x2a140c;
+  // La mesa tapaba ojos y sonrisa al entrar en el plano del ganador.
+  // Una tarima lacada forma parte de la misma geometría que el escritorio.
+  B.add('box', 0, tarima/2, -1.09, 1.32, tarima, .84, dk)
+   .add('box', 0, tarima-.06, -1.09, 1.34, .048, .86, c);
   [[-1.1, -.52], [1.1, -.52], [-1.1, .52], [1.1, .52]].forEach(([x, z]) => B.add('box', x, .29, z, .13, .58, .13, dk).add('box', x, .03, z, .17, .06, .17, lac));
   B.add('box', 0, .5, .6, 2.3, .14, .05, c).add('box', 0, .5, -.6, 2.3, .14, .05, c).add('box', -1.17, .5, 0, .05, .14, 1.2, c).add('box', 1.17, .5, 0, .05, .14, 1.2, c);
   B.add('box', 0, .575, .63, 2.34, .025, .03, 0xe0b04a).add('box', 0, .12, 0, 2.1, .05, .06, dk).add('box', -1.1, .12, 0, .06, .05, 1, dk).add('box', 1.1, .12, 0, .06, .05, 1, dk);
@@ -166,7 +171,7 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
       const arrow = new TH.Sprite(new TH.SpriteMaterial({ map: arrowTex(0, X().COLS[i]), transparent: true, depthWrite: false })); arrow.scale.set(1.05, 1.05, 1); arrow.position.set(0, 2.78, -.2); arrow.renderOrder = 6; g.add(arrow);
       const line = new TH.Group(); line.position.set(0, 1.45, -1.58); g.add(line); // abanicos colgados en el biombo
       const live = fanLive(pc); live.visible = false; g.add(live);
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, -1.05); mon.rotation.y = Math.PI; g.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, tarima, -1.05); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, paper, sheet, pg, arrow, line, live, pc, mon, k: 0, fold: 0, ang: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: G.FZ_K(cpu(S0, i), 'f', rnd(2.3, 3.4)), err: G.FZ_K(cpu(S0, i), 'b', rnd(.06, .16)), acc: 0 }); }
     P.forEach(p => p.mon.rotation.y = 0);
     const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, G2 ? .4 : .2), G2 ? cv.d * .7 : cv.d, G2 ? cv.d * .8 : cv.h + 1.2); st.camP.copy(st.camT);
@@ -188,7 +193,8 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
     P.forEach(setArrow);
     // pliegue animado con un pequeño rebote; el papel se va cerrando en acordeón
     const foldTo = (p, a1) => { const a0 = p.ang; p.ang = a1; st.tween(170, k => { const e = a0 + (a1 - a0) * k + Math.sin(k * Math.PI) * .18; setPleat(p.pg, NPL, PL, PD, Math.max(0, e)); p.paper.position.y = TOP + Math.sin(k * Math.PI) * .08; }); };
-    const HX = [-.92, .92, -.52, .52, -.2, .2], hangAt = (k) => V3(HX[k % 6], [.12, -.18, -.42][Math.floor(k % 6 / 2)], 0);
+    // Dos hileras de tres, dejando libre la borla del abanico superior.
+    const hangAt = k => V3([-.81, .81, 0][k % 3], k % 6 < 3 ? .24 : -.38, 0);
     const hang = (p, i) => { const to = hangAt(p.pts - 1), slot = (p.pts - 1) % 6; const f = fanStatic(p.pc); f.scale.setScalar(.62); f.position.copy(to); f.rotation.z = (slot % 2 ? -1 : 1) * .06; p.line.add(f);
       if (p.line.children.length > 6) p.line.remove(p.line.children[0]); st.tween(260, k => f.scale.setScalar(.62 * (1 + Math.sin(k * Math.PI) * .25))); };
     const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo) return;
@@ -216,7 +222,20 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
         const s = 1 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1); p.arrow.position.x = (seq[p.k] ? 1 : -1) * Math.max(0, Math.sin(t * 8)) * .07;
         if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); await C.banner('¡Tiempo!', 900); const order = F.rankBy(n, i => P[i].pts * 10 + P[i].fold); tg.place(); await win(st, P, order); tg.rm(); return order; } };
+    st._fzGo = false; off(); ck.rm();
+    P.forEach(p => { p.arrow.visible = false; if (p.siguiente) p.siguiente.visible = false; });
+    await C.banner('¡Tiempo!', 900);
+    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].fold), oro = F.primeros(order);
+    P.forEach((p,i) => tg.set(i, prog(p)));
+    tg.place();
+    // Alzar los abanicos terminados en el biombo, sin inventar un
+    // abanico por un pliegue ni interrumpir el que aún se está colgando.
+    const recoger = k => {
+      for (const i of oro) P[i].line.position.y = 1.45 + .14 * k;
+    };
+    if (order.sc[0] > 0) C.sfx.fan();
+    await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', elevacion: .49, recoger, festejo: order.sc[0] > 0 });
+    tg.rm(); return order; } };
 // ===================== 2) Kendama: atrapa la bola en la copa =====================
 const CUPS = [['Copa grande', 1, .5], ['Copa chica', 2, .34], ['¡Punta!', 3, .22]];
 MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola de tu kendama se mece en su cuerda. Toca cuando pase justo por encima para saltar y atraparla. Primero en la copa grande (1 punto), luego en la chica (2) y luego en la punta (3), que es más difícil. Si fallas, vuelves a la copa grande. 25 segundos.', how: () => '👆 Toca cuando esté arriba',
