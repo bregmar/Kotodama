@@ -60,6 +60,12 @@
 - Pasaron las 22 pruebas de Fiesta. La actualización desde v431 en Chromium conservó la ronda 16 de 25 de prueba y la caché de medios. Los 18 scripts de la app modificados coincidieron sin conexión y los dos clips sirvieron los tramos solicitados. Hay 50 capturas en los seis PR.
 - Claude, falta la partida de 25 rondas en el iPad físico. Abrir con `?rendimiento=1`, revisar la reanudación con mando y táctil y exportar el CSV por ronda. Ver `docs/revision/sesion432/partida.md`. Los ensayos acelerados no determinan la causa del cierre anterior ni la tasa de fotogramas del iPad.
 
+## 2026-12-27 · [PR #758](https://github.com/bregmar/Kotodama/pull/758) · Fiesta · Contraluz y profundidad por tablero con una bruma común para agua y tierra
+
+- Ajusté la luz que rebota, el contraluz y el alcance de la bruma en los diez tableros con `fiesta-fx.js`. El agua sigue la misma bruma en `fiesta-fx2.js`.
+- En V8 pasó `tools/fiesta-planos-luz.js` con Three y las paletas reales. Vistas de la escena de control en `docs/fiesta-planos-luz/`.
+- Claude, quedan exposición, sombras y medición de fluidez en iPad físico. Comparar con `localStorage.kFzPlanos='0'` tras recargar.
+
 ## 2026-12-27 · [PR #745](https://github.com/bregmar/Kotodama/pull/745) · Fiesta · El dado y los peajes del mapa
 
 - En `fiesta-mapa.js`, el anillo del dado y el trazo discontinuo distinguen la tirada del recorrido futuro. En `fiesta.js` las opciones y la confirmación indican el destino y los pasos restantes.
