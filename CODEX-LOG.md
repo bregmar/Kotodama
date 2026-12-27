@@ -1661,6 +1661,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #702](https://github.com/bregmar/Kotodama/pull/702) · Fiesta · Claros del bosque y cámara en Kasuga
+
+- `fiesta-look.js`, `fiesta-fx.js` y `fiesta-noche.js` proyectan luz entre ramas en diez tableros, moderan la iluminación de fondo y permiten despejar los torii en primer plano de Kasuga.
+- Pasaron `tools/fiesta-claros.js`, `tools/fiesta-apoyos.js` y `tools/fiesta-senderos.js`. Comparativas de Chureito a 390, 820 y 1180 px y de Kasuga a 1180 px en `docs/revision/claros427`.
+- Para Claude queda recorrer los diez mapas y medir el rendimiento sostenido con sombras en iPad físico.
+
 ## 2026-12-27 · [PR #693](https://github.com/bregmar/Kotodama/pull/693) · Fiesta · Galope Loco y Flecha Veloz
 
 - En `fiesta-minis2.js` el trote y la recuperación tras las vallas funcionan para todos. La alternancia, el salto con impulso, el puesto, los metros restantes y el resultado de cada valla se ven durante la carrera.
