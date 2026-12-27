@@ -175,7 +175,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     });
     if (box.style.visibility) box.style.visibility = '';
   };
-  return { set, place, rm: () => box.remove() };
+  return { set, place, fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
 };
 // controles de dos botones (izquierda / derecha) por jugador en su esquina
 const pads2 = (players, onInput, labels = ['◀', '▶']) => {
@@ -201,6 +201,91 @@ const celebrar = (st, P, order, accion, altura, obj = p => p.mon) => {
     st.confetti(pos, Math.floor(60 / oro.length));
   }
   return oro;
+};
+// La jugada ya se resolvió. En el tiempo de lectura del marcador pasamos de
+// la vista de juego a un plano medio. El primer plano queda para el podio.
+const remate = async (st, P, order, ms, { tags, recoger, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true } = {}) => {
+  if (st.dead) return order;
+  if (!festejo) { recoger?.(1); await sleep(ms); return order; }
+  const oro = primeros(order);
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (quieto || localStorage.kFzCam === '0' || st.render2 || st.free) {
+    recoger?.(1);
+    if (quieto) oro.forEach(i => P[i].mon.userData.mood?.('smile', ms / 1000));
+    else celebrar(st, P, order, gesto, altura);
+    await sleep(ms);
+    return order;
+  }
+  const TH = T(), escena = st.s, inicio = st.cam.position.clone(), mira = st.camAt.clone();
+  const centro = new TH.Vector3(), escala = new TH.Vector3();
+  // Estos juegos colocan las fichas directamente en la escena, a alturas
+  // distintas. Reservar también el espacio del salto, la cola y la crin.
+  const grupo = oro.map(i => {
+    const m = P[i].mon, u = m.userData, pos = m.getWorldPosition(new TH.Vector3());
+    m.getWorldScale(escala);
+    const h = (u.h || 1.4) * Math.abs(escala.y);
+    const radio = Math.max(h * .6, (u.w || h) * Math.max(Math.abs(escala.x), Math.abs(escala.z)) * .65);
+    pos.y += h * (u.flyer ? .96 : .63);
+    centro.add(pos);
+    return { pos, h, radio };
+  });
+  centro.divideScalar(grupo.length);
+  // Mantener el eje de juego y abrir el plano si dos ganadores quedan
+  // alineados en profundidad. Ajustar ambos márgenes al formato actual.
+  const a = Math.atan2(inicio.x - centro.x, inicio.z - centro.z);
+  const angulo = Math.max(-.42, Math.min(.42, a));
+  const frente = new TH.Vector3(Math.sin(angulo), 0, Math.cos(angulo));
+  const lado = new TH.Vector3(frente.z, 0, -frente.x);
+  const alto = grupo.length > 1 ? Math.max(.5, elevacion) : elevacion;
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  let distancia = 0;
+  for (const { pos, h, radio } of grupo) {
+    const v = pos.sub(centro), z = v.dot(frente);
+    const ancho = (Math.abs(v.dot(lado)) + radio) / (.82 * tan * st.cam.aspect);
+    const vertical = (Math.abs(v.y) + h + Math.abs(z) * Math.sin(alto)) / (.83 * tan);
+    distancia = Math.max(distancia, z + radio + Math.max(ancho, vertical, h * 3.1));
+  }
+  const fin = centro.clone().addScaledVector(frente, distancia * Math.cos(alto));
+  fin.y += distancia * Math.sin(alto);
+  const giros = P.map(({ mon }, i) => {
+    const gana = oro.includes(i), objetivo = gana ? fin : centro;
+    const yaw = Math.atan2(objetivo.x - mon.position.x, objetivo.z - mon.position.z);
+    const desde = mon.rotation.y, d = yaw - desde - (gana && mon.userData.flyer ? .24 : 0);
+    const giro = Math.atan2(Math.sin(d), Math.cos(d));
+    return { mon, desde, giro: gana ? giro : Math.max(-.95, Math.min(.95, giro)), gana };
+  });
+  const suave = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*t*(10 + t*(-15 + 6*t));
+  // El ajuste automático durante el juego incluye a todos los participantes.
+  // Partimos de la posición que dejó en pantalla para no saltar al desactivarlo.
+  const ajuste = st.post, origen = Math.max(.1, inicio.distanceTo(mira));
+  st.post = null;
+  let presentado = false;
+  try {
+    await st.tween(ms, (_, t) => {
+      if (st.dead || st.s !== escena) return;
+      // Compensar la perspectiva. Interpolar metros de forma lineal acelera
+      // el tamaño aparente de la cara justo antes de detenerse.
+      const u = suave((t - .31) / .69);
+      const k = u * origen / (u * origen + (1 - u) * distancia);
+      st.camP.lerpVectors(inicio, fin, k);
+      st.camT.copy(st.camP);
+      st.camAt.lerpVectors(mira, centro, k);
+      if (recoger && !presentado) recoger(suave(t / .4));
+      if (tags && !presentado && t > .29) tags.fade(suave((t - .29) / .13));
+      for (const g of giros) {
+        const fase = g.gana ? (t - .04) / .57 : (t - .19) / .59;
+        g.mon.rotation.y = g.desde + g.giro * suave(fase);
+      }
+      if (!presentado && t >= .42) {
+        presentado = true;
+        celebrar(st, P, order, gesto, altura);
+        for (const i of oro) P[i].mon.userData.mood?.('smile', 1.25);
+      }
+    });
+  } finally {
+    if (!st.dead && st.s === escena && !st.post) st.post = ajuste;
+  }
+  return order;
 };
 const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().PlaneGeometry)(size, size), (G.FZ_DRESS && G.FZ_DRESS.floorMat(col, size)) || M(col, { roughness: .9 }), 0, 0, 0); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 const laneX = (i, n, w) => (i - (n - 1) / 2) * w;
@@ -942,5 +1027,5 @@ G.FZ_COMPAS = jugadores => {
     if (c.texto !== texto) { c.texto = texto; c.titulo.textContent = texto; }
   };
 };
-G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
+G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();

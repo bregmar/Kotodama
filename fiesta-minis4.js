@@ -413,8 +413,8 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step);
     P.forEach((p, i) => tg.set(i, p.pts + ' pts'));
     tg.place();
-    if (P[order[0]].pts > 0) F.celebrar(st, P, order, 'cheer', 1.7);
-    await sleep(1400); tg.rm(); return order;
+    await F.remate(st, P, order, 1400, { tags: tg, festejo: P[order[0]].pts > 0, altura: 1.7, elevacion: .52 });
+    tg.rm(); return order;
   } };
 
 // ===================== Humo de la suerte (incienso del jōkōro) =====================
@@ -612,8 +612,8 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       tg.set(i, points(p) + ' pts');
     });
     tg.place();
-    if (order.sc[0] > 0) F.celebrar(st, P, order, 'cheer', 1.8);
-    await sleep(1300); tg.rm(); return order;
+    await F.remate(st, P, order, 1300, { tags: tg, festejo: order.sc[0] > 0, altura: 1.8, elevacion: .61 });
+    tg.rm(); return order;
   } };
 
 const NM = { kane: '¡Gooong!', temizu: 'Agua Pura', incienso: 'Humo de la Suerte' }; Object.keys(NM).forEach(k => { if (MINI[k]) MINI[k].n = NM[k]; });

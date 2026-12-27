@@ -454,6 +454,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       } else C.tone(310, 0, .18, 'sine', .055, 225);
     };
     const off = F.pads2(S0.pl, choose);
+    let controlesActivos = true;
     const pads = document.querySelectorAll('#fzov .fz-pads .fz-pad2');
     const locals = P.filter(p => !p.cpu);
     pads.forEach((el, i) => {
@@ -511,11 +512,16 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       for (const p of P) if (p.stun) stun(p, 0);
       S0.lastScores = P.map(p => p.sc);
       const order = F.rankBy(n, i => P[i].sc);
-      F.celebrar(st, P, order, 'jump', 2.5);
-      C.sfx.fan(); await sleep(1400);
+      off(); controlesActivos = false; C.sfx.fan();
+      await F.remate(st, P, order, 1400, {
+        gesto: 'jump', altura: 2.5, elevacion: .61,
+        tags: { fade: k => { hud.style.opacity = 1 - k; } }
+      });
       return order;
     } finally {
-      accepting = false; off(); hud.remove();
+      accepting = false;
+      if (controlesActivos) off();
+      hud.remove();
     }
   }
 };
@@ -716,6 +722,6 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { p.mon.position.y = 0; p.mon.rotation.x = 0; p.shield.visible = false; sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
     S0.lastScores = P.map(p => p.sc + '/' + p.got); const base = 1 + Math.max(...P.map(p => p.got));
     const order = F.rankBy(n, i => P[i].sc * base - P[i].got);
-    const oro = F.celebrar(st, P, order, 'cheer', 2.5);
-    C.sfx.fan(); if (oro.length === 1) st.look(P[oro[0]].mon.position.clone(), 6, 4); await sleep(1600); return order; } };
+    C.sfx.fan();
+    return F.remate(st, P, order, 1600, { altura: 2.5, elevacion: .53 }); } };
 })();
