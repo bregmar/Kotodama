@@ -18,6 +18,12 @@
 - Ejecuté 216 combinaciones de vista y estructura con V8. Diez láminas en `docs/revision/rpg-templos-433/` muestran los pintores con un lienzo de software.
 - Claude, comprobar el paso bajo las puertas con mando y la oclusión de Kaito en iPad e iPhone. Faltan las capturas desde navegador. Sin cambio de versión.
 
+## 2026-12-27 · [PR #751](https://github.com/bregmar/Kotodama/pull/751) · Fiesta · Rotación sin repeticiones inmediatas y cierres de cuatro juegos de grupo
+
+- Mejoré la rotación en `fiesta.js` y la salida de Bola Loca, Nube Veloz, el Buda y ¿Dónde está Tanuki? en sus cuatro módulos de minijuegos. Corregí ventajas de orden al recoger burbujas, al caer y al contabilizar últimos puestos.
+- En V8 pasaron 600 vueltas de selección y 72 encuadres de `tools/fiesta-grupo-justo.js`. El SVG de `docs/revision/fiesta-camara-grupo.svg` usa las proyecciones de Three.
+- Claude, falta validar los modelos en Safari, en particular Hakuryū sobre la bola y la nube al llegar a cero y al empatar.
+
 ## 2026-12-27 · [PR #731](https://github.com/bregmar/Kotodama/pull/731) · Publicación de Kotodama 2.29 (v433)
 
 - Integré el PR #730 con los muelles del lago Biwa, el viaje en barca y las barandas del Kamo. En `version.json` y `sw.js` cambié la versión de código a 433. Se conservan la caché de medios, la portada, las invitaciones y los guardados.
