@@ -561,6 +561,10 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     bow.visible = aimTip.visible = aim.visible = false;
     await sleep(300);
     const r = Math.min(1, (hits + perf * .25) / 7);
+    if (typeof premio !== 'undefined' && premio.cierre) {
+      hud.remove();
+      return premio.cierre(mon,r,`${hits} de ${N} tablas${perf ? ' · Al centro ' + perf : ''}`,2000);
+    }
     // El centro también cuenta para la presentación del premio.
     const nivelFinal = r >= .7 ? 'Premio mayor' : r >= .35 ? 'Premio menor' : 'Sigue practicando';
     act(mon, r >= .35 ? 'cheer' : 'wave', 1.5);

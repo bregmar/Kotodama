@@ -759,6 +759,11 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
         if (f.t >= 1) { if (f.toy) impact(f.toy); sc.remove(f.m); f.m.geometry.dispose(); flying.splice(k, 1); } }
       if (S0.pl[0].kind !== 'human' && locked && Math.random() < dt * 5) tap(); return !live && !flying.length; });
     ck.rm(); off(); tg.rm(); flying.forEach(f => sc.remove(f.m)); const score = hits / 8;
+    if (premio.cierre) {
+      aim.visible = false;
+      return premio.cierre(mon,score,hits + (hits === 1 ? ' acierto' : ' aciertos'),700,
+        {recoger:k => { gun.position.y = 1.25 - 2*k; }});
+    }
     premio(score, '¡Fin!');
     act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
     await sleep(700);
@@ -806,6 +811,10 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
       premio(got / 4, signal.visible ? '¡Atrapa!' : busy || dip > 0 ? 'Subiendo' : 'Espera', signal.visible);
       if (S0.pl[0].kind !== 'human' && Math.random() < dt * (signal.visible ? 3.2 : .15)) tap(); return (tries <= 0 || !live) && !busy && dip <= 0; });
     ck.rm(); off(); tg.rm(); const score = got / 4;
+    if (premio.cierre) {
+      poi.visible = signal.visible = false;
+      return premio.cierre(mon,score,got + (got === 1 ? ' pez en la pecera' : ' peces en la pecera'),700);
+    }
     premio(score, '¡Fin!');
     act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
     await sleep(700);
@@ -871,6 +880,11 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
       premio(pts / 10, flip ? '¡Voltea!' : heat >= .8 ? 'Quemada' : 'Espera', flip);
       if (S0.pl[0].kind !== 'human' && balls[cur].h >= .5 && balls[cur].h < .78 && Math.random() < dt * 6) tap(); return t > 20; });
     ck.rm(); off(); tg.rm(); const score = pts / 10;
+    if (premio.cierre) {
+      hl.visible = hg.visible = soon.visible = false;
+      pk.forEach(p => { p.visible = false; });
+      return premio.cierre(mon,score,pts + (pts === 1 ? ' takoyaki listo' : ' takoyaki listos'),700);
+    }
     premio(score, '¡Fin!');
     act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
     await sleep(700);
@@ -954,8 +968,20 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
       if (set.userData.flag) set.userData.flag.rotation.y = Math.sin(t * 1.6) * .18; return done || t > 45; });
     guide.visible = overlap.visible = false;
     // cereza de premio arriba de la torre
-    if (lvl > 0) { const ch = new TH.Group(); PR.add(ch, new TH.SphereGeometry(.13, 20, 14), PR.mat(0xd8102a, { roughness: .12 })); PR.add(ch, new TH.CylinderGeometry(.01, .012, .3, 6), PR.mat(0x3a7a2a), .04, .18, 0, 0, 0, -.3); ch.position.set(top.x, .3 + lvl * H + .12, 0); sc.add(ch); }
+    let cereza;
+    if (lvl > 0) { const ch = new TH.Group(); cereza = ch; PR.add(ch, new TH.SphereGeometry(.13, 20, 14), PR.mat(0xd8102a, { roughness: .12 })); PR.add(ch, new TH.CylinderGeometry(.01, .012, .3, 6), PR.mat(0x3a7a2a), .04, .18, 0, 0, 0, -.3); ch.position.set(top.x, .3 + lvl * H + .12, 0); sc.add(ch); }
     ck.rm(); off(); tg.rm(); const score = lvl / 9;
+    if (premio.cierre) {
+      mach.visible = false;
+      snow.forEach(q => { q.s.visible = false; });
+      bits.forEach(q => { q.b.visible = false; });
+      if (mov && lvl < 12) mov.visible = false;
+      const altura = .3 + lvl*H + .12;
+      return premio.cierre(mon,score,lvl + (lvl === 1 ? ' capa de hielo' : ' capas de hielo'),900,{
+        detalle: [top.x,altura,0],
+        recoger: k => { if (cereza) cereza.position.y = altura + .54*(1-k)*(1-k); }
+      });
+    }
     premio(score, '¡Fin!');
     act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
     await sleep(900);

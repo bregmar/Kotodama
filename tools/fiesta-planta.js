@@ -74,6 +74,22 @@ const marca=cuadro();
 assert.equal(marca.length,4);
 assert.equal(marca[3].marca,1);
 cerca(marca[3].giro,0);
+// La sombra ancha se proyecta en sentido opuesto al sol, incluso cuando
+// está muy bajo. Punteras y distintivo permanecen donde estaban.
+for (const distancia of [0,.45,1.25,22]) for(let i=0;i<16;i++){
+  const sol = escena.userData.solTerreno =
+    new T.Vector2(Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)).multiplyScalar(distancia);
+  const [sombra,...suelo] = cuadro();
+  assert.deepEqual(suelo.slice(0,2),marca.slice(1,3));
+  cerca(suelo[2].x,marca[3].x); cerca(suelo[2].z,marca[3].z);
+  assert(Math.hypot(sombra.x,sombra.z) < .33);
+  if(distancia) {
+    assert(sombra.x*sol.x+sombra.z*sol.y < 0);
+    cerca(sombra.x*sol.y,sombra.z*sol.x);
+    assert(sombra.rz>sombra.rx);
+  }
+}
+delete escena.userData.solTerreno;
 const simple = new T.Group();
 Object.assign(simple.userData,{pj:'sinPuntera',h:1.4,w:1.05});
 escena.add(simple);

@@ -312,8 +312,12 @@ const premPath = (st, S, def, E, ground, pw) => { const X2 = G.FZ_S2; if (!X2 ||
 const buildPaths = (st, S, def, E, ground) => {
   const TH = T(), s = st.s, pw = def.pathW || 1.05; const pos = [], uv = [], idx = []; let vi = 0;
   const curbs = [], steps = [], posts = [], decks = [], piles = [];
+  // Mismo perfil de marcha que en los demás jardines. Mantener el montaje
+  // anterior para tableros abiertos por separado sin fiesta-scene2.
+  const pasos = G.FZ_S2?.pasarelas?.(st,S,{ponds:[{lvl:def.wl}],bridgeCol:def.bridgeCol});
   E.forEach(e => { const { a, b, len } = e, dx = (b.x - a.x) / len, dz = (b.z - a.z) / len, px = -dz, pz = dx;
     if (e.wet) { // puente: tablones en arco, barandal y pilotes
+      if (pasos && len>2) { pasos.poner(a,b,'arch'); return; }
       const n = Math.max(4, Math.round(len / .35)), arch = Math.min(.55, len * .08) * (a.br && b.br ? .3 : 1); let prev = null;
       for (let k = 0; k <= n; k++) { const t = k / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = lerp(a.y, b.y, t) + Math.sin(t * Math.PI) * arch + .12; if (prev) decks.push([prev, [x, y, z]]); prev = [x, y, z];
         if (k % 3 === 0) [-1, 1].forEach(sd => posts.push([x + px * sd * (pw * .62), y, z + pz * sd * (pw * .62)])); if (k % 6 === 3) piles.push([x, y, z]); }
@@ -355,13 +359,16 @@ const buildPaths = (st, S, def, E, ground) => {
   im(new TH.BoxGeometry(1, 1, 1), M(def.stairWall || 0x8f897e, { roughness: .9 }), walls, (o, p) => { o.position.set(p.x, (p.top + p.bot) / 2, p.z); o.rotation.set(0, p.ang, 0); o.scale.set(.26, p.top - p.bot, p.d); });
   // puentes
   const bcol = def.bridgeCol || 0xd7261e, plank = pathTex('planks');
-  const dk = []; decks.forEach(([p, q]) => dk.push({ x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: (p[2] + q[2]) / 2, L: Math.hypot(q[0] - p[0], q[2] - p[2], q[1] - p[1]) + .03, ang: Math.atan2(q[0] - p[0], q[2] - p[2]), pitch: Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) }));
-  im(new TH.BoxGeometry(1, 1, 1), M(0xce935e, { map: talla(true, true), roughness: .54 }), dk, (o, p) => { o.position.set(p.x, p.y - .06, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(pw + .35, .16, p.L); });
-  const rails = []; dk.forEach(p => [-1, 1].forEach(sd => rails.push(Object.assign({}, p, { x: p.x + Math.cos(p.ang) * sd * (pw * .62), z: p.z - Math.sin(p.ang) * sd * (pw * .62), y: p.y + .62 }))));
-  im(new TH.BoxGeometry(1, 1, 1), M(bcol, { roughness: .34 }), rails, (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(.1, .1, p.L); });
-  im(new TH.CylinderGeometry(.07, .08, 1, 8), M(bcol, { roughness: .34 }), posts, (o, p) => { o.position.set(p[0], p[1] + .3, p[2]); o.scale.set(1, .75, 1); });
-  im(remate(), M(0xffffff, { vertexColors: true, metalness: .34, roughness: .27 }), posts.filter((p, i) => i % 4 < 2), (o, p) => { o.position.set(p[0], p[1] + .72, p[2]); });
-  im(new TH.CylinderGeometry(.12, .14, 1, 8), M(0x5a3a22, { roughness: .8 }), piles, (o, p) => { const h = p[1] - (def.wl - 2.5); o.position.set(p[0], p[1] - h / 2, p[2]); o.scale.set(1, h, 1); });
+  pasos?.montar();
+  if (decks.length) {
+    const dk = []; decks.forEach(([p, q]) => dk.push({ x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: (p[2] + q[2]) / 2, L: Math.hypot(q[0] - p[0], q[2] - p[2], q[1] - p[1]) + .03, ang: Math.atan2(q[0] - p[0], q[2] - p[2]), pitch: Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) }));
+    im(new TH.BoxGeometry(1, 1, 1), M(0xce935e, { map: talla(true, true), roughness: .54 }), dk, (o, p) => { o.position.set(p.x, p.y - .06, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(pw + .35, .16, p.L); });
+    const rails = []; dk.forEach(p => [-1, 1].forEach(sd => rails.push(Object.assign({}, p, { x: p.x + Math.cos(p.ang) * sd * (pw * .62), z: p.z - Math.sin(p.ang) * sd * (pw * .62), y: p.y + .62 }))));
+    im(new TH.BoxGeometry(1, 1, 1), M(bcol, { roughness: .34 }), rails, (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(.1, .1, p.L); });
+    im(new TH.CylinderGeometry(.07, .08, 1, 8), M(bcol, { roughness: .34 }), posts, (o, p) => { o.position.set(p[0], p[1] + .3, p[2]); o.scale.set(1, .75, 1); });
+    im(remate(), M(0xffffff, { vertexColors: true, metalness: .34, roughness: .27 }), posts.filter((p, i) => i % 4 < 2), (o, p) => { o.position.set(p[0], p[1] + .72, p[2]); });
+    im(new TH.CylinderGeometry(.12, .14, 1, 8), M(0x5a3a22, { roughness: .8 }), piles, (o, p) => { const h = p[1] - (def.wl - 2.5); o.position.set(p[0], p[1] - h / 2, p[2]); o.scale.set(1, h, 1); });
+  }
   // casillas sobre el agua: plataforma de madera con pilotes
   const isl = S.nodes.filter(n => n.br); im(new TH.CylinderGeometry(1.25, 1.25, .2, 24), M(0x9a6a3a, { map: plank, roughness: .7 }), isl, (o, n) => { o.position.set(n.x, n.y - .05, n.z); });
   const ip = []; isl.forEach(n => [0, 1, 2, 3].forEach(k => ip.push([n.x + Math.cos(k * 1.57 + .78) * .95, n.y - .1, n.z + Math.sin(k * 1.57 + .78) * .95]))); im(new TH.CylinderGeometry(.12, .14, 1, 8), M(0x5a3a22), ip, (o, p) => { const h = p[1] - (def.wl - 2.5); o.position.set(p[0], p[1] - h / 2, p[2]); o.scale.set(1, h, 1); });
