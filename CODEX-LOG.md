@@ -106,6 +106,12 @@
 - Añadí `tools/fiesta-rostros.html` y diez capturas en `docs/revision/rostros431`. Pasaron 96 secuencias faciales con 16 modelos y tres frecuencias simuladas, las 20 pruebas de Fiesta y cuatro turnos completos en Chromium. El ensayo de voz usó una señal de apertura simulada.
 - Claude, para integrar después de 2.26 revisar en iPad físico el volumen aparente de la sonrisa de Zumian y Komaa, el gesto de Neko visto de perfil y la sincronía con voces reales. Este PR deja intacta la versión publicada.
 
+## 2026-12-27 · [PR #756](https://github.com/bregmar/Kotodama/pull/756) · Fiesta · Dar espacio a las voces, las decisiones y la llegada al templo
+
+- Ajusté los niveles de música y ambiente según la cámara, la lectura, las voces y el podio. Reutiliza el material de Kotodama.
+- Pasaron fiesta-mezcla y fiesta-grada en V8, con gráfica de niveles en docs/revision.
+- Claude, falta escucha en altavoces y auriculares del iPad, incluidos los mapas sin pista grabada. Sin cambios de versión.
+
 ## 2026-12-27 · [PR #746](https://github.com/bregmar/Kotodama/pull/746) · Fiesta · Público en estéreo y voz de quien remonta
 
 - En `fiesta-oido.js` vinculé la grada a la posición en cámara y la respuesta de voz al personaje que sube su marcador. Se respeta la prioridad de los avisos y se separan los aplausos finales de los golpes previos.
