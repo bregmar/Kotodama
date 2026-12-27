@@ -285,6 +285,97 @@
   // cuatro texturas. Las salas y mazmorras conservan su propia iluminación.
   const exteriores = new Set(['mundo','hoshimura','gion','asakusa','inari','kurama','zojoji']);
   const ambiente = (() => { try { return localStorage.kRpgPaisaje !== '0'; } catch (e) { return true; } })();
+  // Tonos del sotobosque, desde el musgo húmedo hasta los brotes al sol.
+  // Se dibujan en la capa de suelo una vez, independientemente de la cámara.
+  const brotesPrado = paleta('153b49 195f52 348353 72ab44 b7ce48');
+  const pradera = [
+    paleta('452553 854887 d55a89 ff91a3 ffd8be'), // katakuri
+    paleta('332a5b 53409a 7471d9 9fb5ff d4f7ff'), // kikyō
+    paleta('663431 b94c29 f58434 ffbf41 fff3a0'), // yamabuki
+    paleta('4b4d67 8990aa b4c4d3 f1ebe5 ffffe8')
+  ];
+  const loto = paleta('123b53 145960 29866a 54af65 a0ca60 e3ed8f');
+  const manojos = (x,y,pintar,tipo,brillo) => {
+    const c = pradera[tipo], luz = brillo ? 1 : 0;
+    // Las plantas de una misma mancha comparten el color y varían en altura.
+    const tam = 1+Math.floor(hash(x,y)*3), lado = (x+y)%2 ? 1 : -1;
+    // Hojas rastreras. Un borde claro y sombra de contacto agrupan las flores.
+    for (let j=0; j<8; j++) {
+      const u=x-7+j*2, v=y+(3*hash(x+j,y+21)|0);
+      pintar(u,v+2,brotesPrado[0],.52); pintar(u+1,v+2,brotesPrado[0],.45);
+      pintar(u,v+1,brotesPrado[1]); pintar(u+1,v+1,brotesPrado[2]);
+      pintar(u+1,v,brotesPrado[2+luz]); pintar(u,v,brotesPrado[3+luz]);
+    }
+    // La corola de cinco lóbulos emerge por encima de las hojas.
+    for (let n=0; n<tam; n++) {
+      const u=x+lado*(n===0 ? 0 : n===1 ? -4 : 4), v=y+(n===1 ? 2 : n===2 ? 1 : 0);
+      for (let b=-2; b<=2; b++) pintar(u+b+1,v+2,brotesPrado[0],.6);
+      for (let b=0; b<3; b++) {
+        pintar(u-lado*b,v-b,brotesPrado[1]); pintar(u-lado*b,v-b-1,brotesPrado[3+luz]);
+        pintar(u+lado*b,v-b+1,brotesPrado[0]); pintar(u+lado*b,v-b,brotesPrado[2+luz]);
+      }
+      const a=u+lado, t=v-(n===0 ? 5 : 3);
+      for (let j=v-1;j>t;j--) pintar(a,j,brotesPrado[1]);
+      if (n>0 && (x+n)%3) {
+        pintar(a,t,c[1]); pintar(a-1,t-1,c[2]); pintar(a,t-1,c[3]);
+        pintar(a,t-2,c[4]); pintar(a+1,t-1,c[3+luz]);
+        continue;
+      }
+      for (let i=-1;i<=1;i++) {
+        pintar(a+i,t+1,c[0]); pintar(a+i,t,c[2]); pintar(a+i,t-1,c[3]);
+      }
+      pintar(a-2,t,c[1]); pintar(a+2,t,c[1]);
+      pintar(a-2,t-1,c[3+luz]); pintar(a+2,t-1,c[2+luz]);
+      pintar(a,t-2,c[4]); pintar(a-1,t-1,c[4]);
+      if (tipo===1) { pintar(a-1,t-2,c[3]); pintar(a+1,t-2,c[3]); }
+      if (tipo===2) { pintar(a-1,t+1,c[2]); pintar(a+1,t+1,c[2]); }
+      pintar(a,t,[255,211,78]);
+    }
+  };
+  const nenufares = (w,h,T,RD,pintar) => {
+    // Sólo crecen en remansos, lejos del canal reservado a los dos muelles.
+    const r=sr(7931);
+    const agua=(x,y,c,k) => {
+      const i=x+y*w;
+      if (T[i]===2 && !RD[i]) pintar(x,y,c,k);
+    };
+    for (let j=18;j<h-18;j+=18) for (let k=18;k<w-18;k+=22) {
+      if (T[k+w*j]!==2) continue;
+      const x=k+(r()*12|0)-6,y=j+(r()*8|0)-4;
+      if (Math.abs(x-LISLE.x)<38 && y>LISLE.y-8 && y<LISLE.y+144) continue;
+      const i=x+y*w;
+      if (RD[i] || T[i]!==2 || T[i-11]!==2 || T[i+11]!==2 || T[i-10*w]!==2 || T[i+10*w]!==2) continue;
+      if (T[i-30]===2 && T[i+30]===2 && T[i-27*w]===2 && T[i+27*w]===2) continue;
+      if (r()>.67) continue;
+      const lado=r()>.5 ? 1 : -1;
+      const hoja = (a,b,ancho,alto) => {
+        for (let v=-alto;v<=alto;v++) {
+          const m=Math.round(ancho*Math.sqrt(1-v*v/(alto*alto+1)));
+          for (let u=-m;u<=m;u++) {
+            if (u*lado>0 && v===0) continue;
+            const X=a+u,Y=b+v;
+            agua(X+1,Y+2,loto[0],.66);
+            agua(X,Y+1,loto[1]);
+            agua(X,Y,loto[v===-alto ? 5 : u===-m ? 4 : v>0 ? 2 : 3]);
+          }
+        }
+      };
+      const tam=hash(x,y);
+      if (tam>.42) hoja(x-lado*6,y-3,4,2);
+      hoja(x,y,tam>.28 ? 6 : 4,tam>.28 ? 3 : 2);
+      if (tam>.2 && tam<.72) hoja(x+lado*7,y+3,3,2);
+      for (let b=0;b<5;b++) agua(x+b-2,y+6,[166,250,226],.44);
+      if (r()<.48) {
+        const c=pradera[0];
+        for (let b=-2;b<=2;b++) {
+          const v=y-2+(Math.abs(b)===1 ? 1 : 0);
+          agua(x+b,y,c[1]); agua(x+b,y-1,c[2]);
+          agua(x+b,v,c[3]); agua(x+b,v-1,c[4]);
+        }
+        agua(x,y-1,[255,214,86]);
+      }
+    }
+  };
   H.ambientar = (id,D,w,h,O,T,RD) => {
     if (!ambiente || !exteriores.has(id)) return;
     const mundo = id==='mundo', nieve = id==='zojoji', aldea = id==='hoshimura';
@@ -298,9 +389,18 @@
       D[j+2] += (c[2]-D[j+2])*k;
     };
     const mancha = (x,y,rx,ry,c,a,sesgo=0) => {
-      for (let v=-ry; v<=ry; v++) {
-        const l = 1-v*v/(ry*ry), ancho = Math.floor(Math.sqrt(l)*rx);
-        for (let u=-ancho;u<=ancho;u++) pintar(x+u+v*sesgo,y+v,c,a*(l-u*u/(rx*rx)));
+      // Recortar cada fila una sola vez, incluso para las sombras en el borde.
+      const cy=Math.floor(y), r2=rx*rx;
+      for (let v=Math.max(-ry,-cy); v<=ry && v+cy<h; v++) {
+        const l=1-v*v/(ry*ry), ancho=Math.floor(Math.sqrt(l)*rx);
+        const cx=Math.floor(x+v*sesgo), izq=Math.max(-ancho,-cx), der=Math.min(ancho,w-cx-1);
+        let j=(cx+izq+(v+cy)*w)*4;
+        for (let u=izq; u<=der; u++,j+=4) {
+          const k=a*(l-u*u/r2);
+          D[j] += (c[0]-D[j])*k;
+          D[j+1] += (c[1]-D[j+1])*k;
+          D[j+2] += (c[2]-D[j+2])*k;
+        }
       }
     };
     // Bajo los cedros la luz se rompe en islas menores. Las franjas de sol
@@ -309,16 +409,31 @@
     for (let y=0;y<h;y+=2) for (let x=0;x<w;x+=3) {
       const u = x-y*.57;
       const n = vn(u*.009,y*.006,8)*.6 + vn(u*.028,y*.043,2)*.3 + hash(x,y)*.1;
-      const sol = clamp((n-.56)*2.6,0,1), azul = clamp(sombra + (.48-n)*.95,0,.68);
+      const zona = mundo && !RD[x+y*w] ? T[x+y*w] : 0;
+      const arboleda = zona===6 || zona===7 || zona===11 || zona===18;
+      const ribera = zona===2;
+      const campo = zona===4 || zona===5 || zona===9 || zona===13;
+      // Luz filtrada de los cedros, claros cálidos y reflejos fríos en el agua.
+      const sol = clamp((n-.56)*(campo || arboleda ? 3.6 : 2.6),0,1);
+      const azul = clamp(sombra + (.48-n)*(campo || arboleda ? 1.6 : .95),0,.68);
+      const rojo = sol*(nieve || ribera ? 16 : campo ? 63 : 51);
+      const oro = sol*(campo ? 42 : 30), cielo = sol*(ribera ? 41 : 7);
+      const sombraR = campo || arboleda ? 7 : tinta[0];
+      const sombraG = campo || arboleda ? 54 : tinta[1];
+      const sombraB = campo || arboleda ? 81 : tinta[2];
       for (let v=y;v<Math.min(y+2,h);v++) for (let j=(x+v*w)*4;j<(Math.min(x+3,w)+v*w)*4;j+=4) {
-        D[j] += (tinta[0]-D[j])*azul + sol*(nieve ? 16 : 51);
-        D[j+1] += (tinta[1]-D[j+1])*azul + sol*30;
-        D[j+2] += (tinta[2]-D[j+2])*azul + sol*7;
+        D[j] += (sombraR-D[j])*azul + rojo;
+        D[j+1] += (sombraG-D[j+1])*azul + oro;
+        D[j+2] += (sombraB-D[j+2])*azul + cielo;
       }
     }
     // Acentos pequeños de color por grupos, con un centro de camino despejado.
     const verde = paleta('12454e 317d53 77ad47 bcd34f f3ec83');
     const flores = paleta('f7d264 ffface fe8590 98dded');
+    const enPrado = (x,y,c,k) => {
+      const i=x+y*w, t=T[i];
+      if (!RD[i] && (t===4 || t===5 || t===8 || t===9 || t===13)) pintar(x,y,c,k);
+    };
     for (let a=0; a<(mundo ? 23500 : 4800);a++) {
       const x=r()*w|0, y=r()*h|0, i=x+w*y, j=i*4;
       if (mundo ? (RD[i] || ![4,5,8,9,13].includes(T[i])) : (D[j+1]<D[j]+11 || D[j+2]>D[j+1] || aldea || nieve)) continue;
@@ -329,13 +444,26 @@
         if (mundo && (RD[xx+yy*w] || T[xx+yy*w]!==T[i])) continue;
         pintar(xx+1,yy+1,tinta,.48);
         const n = alto*r()+1|0;
+        if (mundo) {
+          const lado = xx<x ? -1 : 1, base = claro ? 2 : 1;
+          for (let b=0;b<n;b++) {
+            const X=xx+lado*(b>>1), Y=yy-b;
+            enPrado(X,Y,brotesPrado[base+(b===n-1 ? 2 : b>1 ? 1 : 0)],.8);
+          }
+          continue;
+        }
         for (let b=0;b<n;b++) pintar(xx-(b>>1),yy-b,verde[claro ? 3 : 0],.7);
         if (flor && k<3) {
           pintar(xx-1,yy-n+1,[143,63,66]); pintar(xx-1,yy-n,flor);
           pintar(xx,yy-n,flor); pintar(xx-1,yy-n-1,[255,251,188]);
         }
       }
+      if (mundo && flor && !RD[i-7] && !RD[i+7] && !RD[i-7*w]) {
+        const tipo = Math.min(3,Math.floor(vn(x*.017,y*.017,27)*4));
+        manojos(x,y,enPrado,tipo,D[j+1]>140);
+      }
     }
+    if (mundo) nenufares(w,h,T,RD,pintar);
     // Los bancales y el borde del agua no terminan en un corte recto.
     if (mundo) for (let j=2;j<h-2;j+=2) for (let k=2;k<w-2;k+=2) {
       const i=j*w+k;
@@ -355,6 +483,7 @@
       }
     }
     // Sombra de contacto, silueta proyectada y luz derramada en la calle.
+    const luzCedro = [245,232,128], haz = sr(469);
     const hojas = paleta('f68424 d14530 ffbd48 fd947b ffb6c8 ffe5c9');
     for (const o of O) {
       const {spr:s,x,y} = o;
@@ -373,6 +502,17 @@
           const radio = o.lamp ? 49 : s.tejado ? ancho*.57 : 66;
           mancha(x,y+6,radio,47,[253,98,33],.43);
           mancha(x,y+7,radio*.69,24,[255,208,91],.45);
+        }
+      }
+      // Proyección quebrada de las ramas en los bordes de los claros.
+      // Semilla aparte para conservar la distribución de hojas y caminos.
+      if (mundo && arbol && alto>36) {
+        const a=x+alto*.33, b=y+alto*.17;
+        for (let n=0;n<7;n++) {
+          const u = (haz()-.5)*ancho, v = (haz()-.5)*alto*.28;
+          const rx = Math.ceil(2+haz()*5);
+          mancha(a+u+v,b+v,rx,3,tinta,.24,1);
+          if (n%3===0) mancha(a+u+v-5,b+v-3,rx-1,2,luzCedro,.23,.8);
         }
       }
       if (arbol && (o.kind==='sakura' || o.kind==='momiji') && !aldea) {
