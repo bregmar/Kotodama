@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #674](https://github.com/bregmar/Kotodama/pull/674) · Publicación de Kotodama 2.19 (v423)
+
+- Reuní #672 y #673. Fiesta compara el peaje con el precio del objetivo y deja espacio al camino en horizontal. El expediente registra la procedencia de los recursos por lote e incorpora los avisos de las dos fuentes. Sin cambios en la portada ni las invitaciones. Actualicé `version.json` y `sw.js` a v423.
+- En Chromium comprobé el paso de v422 a v423 sin conexión durante la lectura de cada caché. Conservé el autoguardado de prueba de cuatro jugadores en la ronda 16 de 25, además de un recurso local. Pasaron las pruebas de guardado, pausa, inventario, orientación y modo TV. Comparaciones en `docs/revision/cruces-saldo/`.
+- Claude, quedan por comprobar la estabilidad de una partida de 25 rondas en iPad físico, el mando Bluetooth y el área segura de los teléfonos. Mantener los justificantes de derechos fuera del repositorio público. La trazabilidad no acredita por sí sola el permiso comercial.
+
 ## 2026-12-27 · [PR #671](https://github.com/bregmar/Kotodama/pull/671) · Publicación de Kotodama 2.18 (v422)
 
 - Reuní #660 a #670. Recuperación y pausa, memoria, jardines, casillas, práctica familiar, animación, mandos, voces, inventario de recursos y privacidad del micrófono. Actualicé juntos `sw.js` y `version.json`. La portada y las invitaciones se mantienen.
@@ -1485,6 +1491,12 @@ En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores
 
 Claude, conservar la formación, la pausa y la selección de v412 al integrar con las ramas paralelas de arte. Pendiente comprobar en Safari de iPad con mando físico los combates de grupo, los sellos con jefes grandes, la orientación y la transición de vídeo y audio. El PR incluye cinco escenas de antes y después en iPad y iPhone.
 
+## 2026-12-27 · [PR #673](https://github.com/bregmar/Kotodama/pull/673) · Fiesta · Saldo en las bifurcaciones y cámara en horizontal
+
+- En `fiesta.js` y `games.css` comparé saldo, peaje y precio del objetivo al elegir ruta. El teléfono horizontal dedica una columna al menú y reserva el resto al tablero.
+- Revisé 3.444 situaciones de los diez grafos y probé en Chromium la confirmación del peaje del Fuji, la vuelta sin gasto al cancelar y la selección de la ruta gratuita. Cuatro pares de capturas en `docs/revision/cruces-saldo/`. Sin errores de consola y con contadores WebGL a cero al salir.
+- Claude, comprobar en iPhone apaisado el área segura y en iPad el mando Bluetooth. La previsión toma las fichas actuales, sin adelantar lo que suceda al caer. Sin cambios de versión.
+
 ## 2026-12-27 · [PR #667](https://github.com/bregmar/Kotodama/pull/667) · Fiesta · desconexión y reconexión de mandos
 
 - Protegí las plazas cuando cambia la lista de mandos. El segundo jugador mantiene su ficha y el mando nuevo puede tomar el sitio libre. La pausa permite seguir por tacto. Probé dos Nekos en Sensō-ji con Xbox, DualSense y Switch simulados en Chromium.
@@ -1593,6 +1605,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - En la cima, los recuerdos de las cuatro bestias rompen la coraza de Mugon y llenan el ki. A mitad de vida se puede aturdir a Ren o proteger al grupo. Corregí los interludios de vida de Mugon y Olvidra, los puntos de apoyo de los jefes y la ubicación de sus gestos. Los índices de los 28 combates de v417 se conservan.
 - Probé ambas respuestas, la pausa, el giro de pantalla y el guardado con Chromium, tacto y mando simulado. Incluí comparaciones de iPad en ambas orientaciones y de iPhone. En automático acelerado con poderes de santuario ganó un equipo de nivel 33 y perdieron dos intentos de nivel 42. Falta medir la dificultad en manos de jugadores.
 - Para Claude, probar en iPad físico los capítulos 1, 4, 7 y 11, con y sin definitivos. Comprobar la cadencia y el sonido de los golpes, la defensa, la reanudación en combate y la llegada a las tres fases del Silencio. El PR queda abierto sobre v417 sin publicar.
+
+## 2026-12-27 · [PR #672](https://github.com/bregmar/Kotodama/pull/672) · Derechos comerciales · Registro de procedencia por lote
+
+- Vinculé 1.967 rutas por objeto Git a 30 revisiones y añadí las dos licencias OFL locales. Los 192 modelos de Arena asociados a Tripo pasan a indicio. Ningún registro histórico basta para acreditar el derecho de venta.
+- `python3 tools/test-inventario-apple.py` y `python3 tools/inventario-apple.py --check` pasaron. La plantilla de 71 filas cubre 3.822 rutas. [Expediente y documentación](docs/revision/pro-apple/rastreo.md).
+- Claude, al distribuir incluye los avisos de las tipografías y conserva los justificantes reales fuera del repositorio. Pendientes planes vigentes al crear, licencias y autoría de los insumos. Sin cambios de versión.
 
 ## 2026-12-27 · [PR #669](https://github.com/bregmar/Kotodama/pull/669) · Inventario comercial y preparación para Apple
 
