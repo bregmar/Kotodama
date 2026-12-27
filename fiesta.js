@@ -226,14 +226,17 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  // Las telas y bases continuas tienen caras compartidas por ambas piernas.
-  // Difundir a través de la unión sin cortar triángulos ni juntar pies separados.
-  const joined = noCut && /^(geisha|komaun|monje|fenix|neko|buda|ryu|zumian)$/.test(PJK);
+  // Las telas y las patas de los personajes rearmados pueden compartir
+  // triángulos. Suavizar a través de esas aristas sin conectar pies separados.
+  const joined = noCut || PJK === 'yukata';
   const lower = B.map(b => /Leg|Foot|Toe/.test(b.name));
-  // Conservar la transición estrecha donde un área mayor arrastra el puño.
-  const ancho = !/^(kappa|shafu|kodama|yukata)$/.test(PJK);
+  const ancho = !/^(kappa|shafu|kodama)$/.test(PJK);
   const brazos = B.map(b => /Arm|Hand/.test(b.name));
-  const puente = brazos.map((arm, i) => arm || (PJK === 'zumian' || PJK === 'abuelo') && lower[i]);
+  // En una costura la cadera puede ser dominante en ambos extremos y
+  // ocultar un salto brusco en el peso de la pierna. Respetar los bajos
+  // manuales de Monje, el cinturón de Zumian y la separación de los pies.
+  const telaInferior = (joined && !armsOnly) || PJK === 'zumian' || PJK === 'abuelo';
+  const puente = brazos.map((arm, i) => (ancho && arm) || (telaInferior && lower[i]));
   const sides = B.map((_, i) => side(i));
   const dominante = new Int32Array(m), tela = new Uint8Array(m);
   let cur = W;
@@ -243,7 +246,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
     for (let i = 0; i < m; i++) {
       dominante[i] = top(cur[i]);
       tela[i] = 0;
-      if (ancho) for (const [b, w] of cur[i]) if (puente[b] && w > .008) { tela[i] = 1; break; }
+      for (const [b, w] of cur[i]) if (puente[b] && w > .008) { tela[i] = 1; break; }
     }
     const nx = cur.map((M, v) => {
       const d = dominante[v];
@@ -322,7 +325,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
   // (solo los del hueco entre las piernas, cerca del centro: dentro de una misma pierna nunca se quita nada, o quedaba un hueco)
-  if (ix && !noCut) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])), mid = (t) => xHip == null || Math.abs(pos.getX(ix.getX(t)) - xHip) < .06; let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R') && (mid(t) || mid(t + 1) || mid(t + 2))) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
+  if (ix && !joined) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])), mid = (t) => xHip == null || Math.abs(pos.getX(ix.getX(t)) - xHip) < .06; let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R') && (mid(t) || mid(t + 1) || mid(t + 2))) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Mano y antebrazo amarrados a medias a la cadera o a las piernas (samurái): al subir el brazo esos puntos se quedaban atrás
 // y salía una punta roja. Cada punto se queda entero con el brazo o entero con el cuerpo, según qué pese más.
 const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, ix = g.index, B = o.skeleton.bones; if (!si || !sw || !ix) return 0;
@@ -350,7 +353,22 @@ let PJK = null; const PJ_MEMO = new Map(); G.FZ_PJ_MEMO = PJ_MEMO;
 const pjMemo = (ck, g, run) => { const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ix = g.index, M = ck && PJ_MEMO.get(ck);
   if (M && si && sw && M.si.length === si.array.length && M.sw.length === sw.array.length && (!M.ix) === (!ix) && (!ix || M.ix.length === ix.array.length)) {
     si.array.set(M.si); sw.array.set(M.sw); si.needsUpdate = true; sw.needsUpdate = true; if (ix) { ix.array.set(M.ix); ix.needsUpdate = true; } return; }
-  run(); if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
+  run();
+  // Las cuatro influencias se redondean por separado al escribirlas en
+  // la malla de 8 bits. Absorber el residuo en la influencia más fuerte
+  // evita que un vértice se mueva menos que su vecino al trasladar un hueso.
+  if (sw?.normalized && !sw.isInterleavedBufferAttribute && sw.itemSize === 4 && sw.array instanceof Uint8Array) {
+    const a = sw.array;
+    for (let i = 0; i < a.length; i += 4) {
+      const resto = 255 - a[i] - a[i + 1] - a[i + 2] - a[i + 3];
+      if (!resto || Math.abs(resto) > 2) continue;
+      let mayor = i;
+      for (let j = i + 1; j < i + 4; j++) if (a[j] > a[mayor]) mayor = j;
+      a[mayor] += resto;
+    }
+    sw.needsUpdate = true;
+  }
+  if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
 const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK ? PJK + '|' + (PJW ? 1 : 0) + '|' + (m.userData.rigFixed || m.userData.noCut ? 1 : 0) + '|' : null;
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const ck = ckBase && ckBase + (mi++) + '|' + o.geometry.attributes.position.count; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
     if (PJK === 'monje' || o.userData.pjw) {
