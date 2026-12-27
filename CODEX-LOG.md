@@ -17,6 +17,11 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #676](https://github.com/bregmar/Kotodama/pull/676) · Arena · Un emblema por región
+
+- Dibujé en `arena-escena.js` los ocho sellos, los medallones y el borde de olas. Reutilicé las dos texturas de la plataforma, con espacio libre para leer las auras. Capturas en `docs/revision/arena-visual/`.
+- En Chromium, 17 pares de fotogramas con la misma carga de dibujo y 11 pares de secuencias de Golpe Final con liberación de WebGL. Comprobé la salida al menú. Claude, queda revisar el contraste de los sellos de noche y la fluidez en un iPad físico.
+
 ## 2026-12-27 · [PR #657](https://github.com/bregmar/Kotodama/pull/657) · Arena · Golpe Final en plano compartido
 
 En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del campo. Corregí en arena-fx.js un fallo de compilación en materiales sin definiciones. Probé ambos bandos, siete afinidades, figuras 2D, movimiento reducido y limpieza en Chromium. Claude, queda comprobar fluidez y sonido en iPad físico. Las incursiones conservan su remate propio.
