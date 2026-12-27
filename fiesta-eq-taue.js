@@ -71,7 +71,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     // jugadores: cada equipo empieza de su lado
     const P = []; let sl = [0, 0];
     for (let i = 0; i < n; i++) { const t = S0.teams[0].includes(i) ? 0 : 1, k = sl[t]++, mon = await C.makeMon(S0.pl[i].c, 1.15); const x = (t ? 1 : -1) * (W / 2 - 1.1), z = (k ? 1 : -1) * Dp * .25; mon.position.set(x, 0, z); mon.rotation.y = t ? -Math.PI / 2 : Math.PI / 2; mon.userData.tagY = 1.7; sc.add(mon);
-      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? G.FZ_K(c, 'f', 2.75) : 3.1, goal: null, think: 0, wake: 0 }); }
+      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? [2.66, 2.83, 3.03][c - 1] : 3.1, goal: null, think: 0, wake: 0 }); }
     // El marco, el cálculo de la compu y el salto usan las mismas casillas, también en las esquinas.
     for (const p of P) if (!p.cpu) {
       const forma = new TH.BufferGeometry().setFromPoints([V3(-.5,0,-.5), V3(.5,0,-.5), V3(.5,0,.5), V3(-.5,0,.5), V3(-.5,0,-.5)]);
@@ -120,17 +120,59 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
         if (Math.random() < .5) C.tone(700 + rnd(0,200), 0, .04, 'sine', .025);
       }
     };
+    // Mirar hacia el siguiente surco. Si dos rivales pisan la misma casilla,
+    // salir de ella y ganarla a la vuelta, sin intentar caminar sobre el sitio.
+    const elegir = p => {
+      const mate = P.find(q => q !== p && q.t === p.t);
+      const actual = cellAt(p.x, p.z);
+      let mejor = -1, minimo = Infinity;
+      for (let c = 0; c < NC; c++) {
+        if (c === actual || own[c] === p.t) continue;
+        const x = cx(c % NX), z = cz(Math.floor(c / NX));
+        const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz);
+        // Preferir una pasada continua. Solo reservar el objetivo inmediato
+        // del compañero. Sus posibles acciones futuras son desconocidas.
+        const frente = (dx*p.ix + dz*p.iz) / l;
+        let coste = l - frente * .89 - (own[c] >= 0 ? .92 : 0);
+        if (ocupada[c] & (1 << (1 - p.t))) coste += 2.45;
+        if (mate) {
+          if (mate.goal === c) coste += 3;
+          coste += Math.max(0, 2.4 - Math.hypot(x - mate.x, z - mate.z));
+        }
+        coste += rnd(0, .94 - .12 * p.cpu);
+        if (coste < minimo) { mejor = c; minimo = coste; }
+      }
+      p.goal = mejor;
+    };
+    const guiar = (p, dt) => {
+      p.think -= dt;
+      // Una decisión por intervalo de atención, con prioridad para completar
+      // el trayecto salvo que ya no quede nada que plantar.
+      if (p.think <= 0) {
+        p.think += G.FZ_T(p.cpu, .19);
+        if (p.goal == null || p.goal < 0 || own[p.goal] === p.t ||
+            p.goal === p.casilla || (ocupada[p.goal] & (1 << (1 - p.t)))) elegir(p);
+        if (!p.cd && parcela(p) >= (p.cpu === 3 ? 4 : 5)) p.salpicar = true;
+      }
+      let ix = 0, iz = 0;
+      if (p.goal >= 0) {
+        const dx = cx(p.goal % NX) - p.x, dz = cz(Math.floor(p.goal / NX)) - p.z;
+        const l = Math.max(.39, Math.hypot(dx, dz));
+        ix = dx/l; iz = dz/l;
+      }
+      // Frenar para cambiar de sentido, en vez de invertir el paso en seco.
+      const k = 1 - Math.exp(-dt * 12);
+      p.ix += (ix - p.ix) * k; p.iz += (iz - p.iz) * k;
+    };
     window._tuD = { P, own, cnt };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach(p => { p.cd = Math.max(0, p.cd - dt); pads.cd(p.i, 1 - p.cd / 3.2);
-        if (p.cpu) { p.think -= dt; if (p.think <= 0 || p.goal == null || own[p.goal] === p.t) { p.think = rnd(.35, .7) * (p.cpu === 1 ? 1.5 : 1);
-            // compu: busca el cuadro más cercano que no sea de su equipo (prefiere los del rival, lejos de su compañero)
-            const mate = P.find(q => q !== p && q.t === p.t); let best = -1, bs = 1e9; for (let c = 0; c < NC; c++) { if (own[c] === p.t) continue; const x = cx(c % NX), z = cz(Math.floor(c / NX)); let s = Math.hypot(x - p.x, z - p.z) - (own[c] >= 0 ? .9 : 0) + rnd(0, 1.2); if (mate) s += Math.max(0, 2.5 - Math.hypot(x - mate.x, z - mate.z)) * 1.2; if (s < bs) { bs = s; best = c; } } p.goal = best; }
-          if (p.goal >= 0) { const gx = cx(p.goal % NX), gz = cz(Math.floor(p.goal / NX)), dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l * Math.min(1, l * 2); p.iz = dz / l * Math.min(1, l * 2); }
-          else p.ix = p.iz = 0;
-          if (p.cd <= 0 && Math.random() < dt * 1.5 && parcela(p) >= [6, 5, 4][p.cpu - 1]) splash(p);
-        }
+        if (p.cpu) guiar(p, dt);
+      });
+      // Decidir con las cuatro posiciones del mismo instante.
+      P.forEach(p => {
+        if (p.salpicar) { p.salpicar = false; splash(p); }
         const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(x0 + .3, Math.min(-x0 - .3, p.x + p.ix / l * s * dt)); p.z = Math.max(z0 + .3, Math.min(-z0 - .3, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = (p.mon.userData.lean || 0) + (.15 - (p.mon.userData.lean || 0)) * (1 - Math.exp(-dt * 14));
           p.wake -= dt; if (p.wake <= 0) { p.wake = .18; st.burst(V3(p.x, .12, p.z), ['#cfefff', '#ffffff'], 3, { spd: 1.2, up: .8, size: .22, life: 400 }); } }
         else p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.exp(-dt * 14);

@@ -140,9 +140,11 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
         // no los radios, la gravedad, ni el tiempo de aviso de la partida.
         if (q.aviso !== O.hits) {
           q.aviso = O.hits; q.evito = false;
-          q.reaccion = t + G.FZ_T(p.cpu, rnd(.18, .3));
+          // El principiante también dispone de tiempo para apartarse tras
+          // el aviso corto de la segunda mitad.
+          q.reaccion = t + Math.min(.36, G.FZ_T(p.cpu, rnd(.18, .3)));
           // Con dos corredores hay menos margen si cae un compañero.
-          const acierto = (run.length === 2 ? .68 : .57) + .05 * p.cpu;
+          const acierto = (run.length === 2 ? .65 : .57) + .05 * p.cpu;
           q.salto = Math.random() < acierto ? rnd(.48, .69) : Infinity;
         }
         const d = Math.hypot(p.x - O.ax, p.z - O.az);
@@ -159,6 +161,12 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       q.angulo += Math.max(-giro, Math.min(giro, delta));
       const paso = .78 + .22 * Math.cos(delta);
       p.ix = Math.sin(q.angulo) * paso; p.iz = Math.cos(q.angulo) * paso;
+    };
+    // La fórmula del salto y la del cierre coinciden a cualquier frecuencia.
+    const saltar = (p, dt) => {
+      p.y = Math.max(0, p.y + p.vy * dt - 9 * dt * dt);
+      p.vy = p.y > 0 ? p.vy - 18 * dt : 0;
+      p.mon.position.set(p.x, p.y, p.z);
     };
     // El vuelo termina exactamente en el borde exterior y completa una vuelta.
     // Ni la orientación ni el punto de aterrizaje se corrigen de golpe al tocar suelo.
@@ -186,9 +194,18 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let shake = 0;
     const impacto = localStorage.kFzCam !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     await F.runLoop(st, (t, dt) => {
-      // Al agotarse el tiempo solo se completa una expulsión ya decidida.
+      // Durante una última expulsión los demás completan el salto sin
+      // ganar distancia ni quedar suspendidos hasta empezar el festejo.
       if (O.tt >= D) {
-        for (const p of P) if (p.fly) caer(p, dt);
+        ret.visible = wave.visible = crack.visible = false;
+        for (const p of P) {
+          if (p.fly) caer(p, dt);
+          else if (!p.out) {
+            p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.exp(-dt * 12);
+            saltar(p, dt);
+          }
+        }
+        if (impacto && shake > 0) st.camP.copy(st.camT);
         return !P.some(p => p.fly);
       }
       dt = Math.min(dt, D - (O.tt || 0));
@@ -217,7 +234,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
         const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x += p.ix / l * s * dt; p.z += p.iz / l * s * dt; const d = Math.hypot(p.x, p.z); if (d > R - .35) { p.x *= (R - .35) / d; p.z *= (R - .35) / d; } X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); }
         const anterior = p.mon.userData.lean || 0;
         p.mon.userData.lean = anterior + (.13 * Math.min(1, l) - anterior) * (1 - Math.exp(-dt * 12));
-        p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z);
+        saltar(p, dt);
         if (!p.cpu) {
           const d = O.st === 'wind' ? Math.hypot(p.x - O.ax, p.z - O.az) : Infinity;
           if (d < .62) pads.aviso(p.i, 'peligro', '¡Corre!');
