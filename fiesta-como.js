@@ -49,7 +49,7 @@
     'd:kendo': ['Golpea primero. Gana quien llegue a 2.', 'Espera el tambor y el grito «¡MEN!».', 'Pulsa {A} en cuanto lo oigas.', 'Si pulsas antes, pierdes el punto.'],
     'd:cuerda': ['Jala la cuerda hacia tu lado.', 'Pulsa {A} lo más rápido que puedas durante 12 segundos.'],
     'd:mochi': ['Golpea el mochi más veces en 20 segundos.', 'Pulsa {A} cuando el círculo se cierre sobre el mochi.', 'Si el círculo está rojo, ¡no pulses! La mano de Tanuki está dentro.'],
-    'd:hane': ['Gana 3 puntos devolviendo el volante.', 'Pulsa {A} cuando el volante llegue cerca de ti.', 'Cada vez va más rápido.'],
+    'd:hane': ['Gana 3 puntos devolviendo el volante.', 'Espera el aro dorado. Al ver «¡Golpea!», pulsa {A} una vez.', 'Si te adelantas o llegas tarde, el punto es del rival.'],
     'd:karuta': ['Junta 4 cartas antes que tu rival.', 'Escucha la palabra en japonés que lee Tanuki.', 'Pulsa el botón de la carta correcta: {A} 1.ª, {B} 2.ª, {X} 3.ª y {Y} 4.ª (o tócala con {DEDO}).'],
     'd:otoshi': ['Saca las 5 piezas del daruma primero.', 'Pulsa {A} cuando la aguja esté en la zona verde.', 'Si fallas dos veces, pierdes una pieza.'],
     'd:avion': ['Acerca tu avión a la diana en tres lanzamientos.', 'Mantén {A} para cargar la fuerza.', 'Suelta {A} al centrar la aguja en la franja verde.'],

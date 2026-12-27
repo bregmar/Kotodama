@@ -1697,6 +1697,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #706](https://github.com/bregmar/Kotodama/pull/706) · Fiesta · Devoluciones de Hanetsuki
+
+- En fiesta-minis-hane.js y fiesta-como.js sincronicé el aro, el gesto y los botones con la ventana de golpe. Hay retratos recortados, tres flores por marcador y respuesta a la dificultad elegida.
+- tools/fiesta-hane.html verificó 11 ventanas a 30, 60 y 120 Hz. Las tres partidas de Chromium acabaron 3–0 sin errores. Comparativas en docs/revision/hane428.
+- Claude, quedan las pulsaciones de dos mandos Bluetooth, las posiciones de dos personas frente a frente y la dificultad con niños en iPad físico.
+
 ## 2026-12-27 · [PR #702](https://github.com/bregmar/Kotodama/pull/702) · Fiesta · Claros del bosque y cámara en Kasuga
 
 - `fiesta-look.js`, `fiesta-fx.js` y `fiesta-noche.js` proyectan luz entre ramas en diez tableros, moderan la iluminación de fondo y permiten despejar los torii en primer plano de Kasuga.
