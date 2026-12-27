@@ -571,14 +571,16 @@ G.FZ_SCENE.chureito = {
     falls: [{ a: [-10, -7.2], b: [-10.6, -5.2], w: 1.5, bot: -.3, speed: 1.6 }] },
   ground(st, S, B) { mood(st, S, B, 'chureito', { exp: 1.12 }); TK.ground(st, S, B, this.def); },
   decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(22); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, tpl('chureito')); TK.temple(S, -1.5, -18.2, 1.1);
+    // Reservar también el tramo entre el embarcadero y la primera casilla.
+    const inicio = S.nodes[S.startAt], salida = [inicio.x, inicio.z + 2, 3.6];
     // pasarela: barandal ya incluido. Sakura en la ladera, pinos arriba, bosque junto a la cascada
-    { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5]] }); if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
+    { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5], salida] }); if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
     TK.inst(s, nw ? X2.cedar(0x2a6e43) : P.pine(0x2a8f4e), TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } }), { occ: 2.4 });
-    TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3, llano:true })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9, llano:true }), { shadow: false });
-    TK.inst(s, nw ? X2.rocks(0x8e8478) : P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1 }));
+    TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3, llano:true, avoid:[salida] })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9, llano:true, avoid:[salida] }), { shadow: false });
+    TK.inst(s, nw ? X2.rocks(0x8e8478) : P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1, avoid: [salida] }));
     // torii rojos en la subida y faroles de papel
     TK.inst(s, P.toro(0xe8453c), TK.alongPath(S, 99, 0).length ? S.scn.E.filter(e => e.stairs).map(e => ({ x: lerp(e.a.x, e.b.x, .5), y: Math.min(e.a.y, e.b.y) + .1 + Math.abs(e.b.y - e.a.y) * .45, z: lerp(e.a.z, e.b.z, .5), ry: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), s: 2.1 })) : []); // altos: el personaje en su nube pasa por dentro
-    const lan = TK.alongPath(S, 4.4, 1.2, { noStairs: true }).filter((p, i) => i % 2 === 0); TK.inst(s, P.lantern(), lan.map(p => Object.assign(p, { s: .7 })));
+    const lan = TK.alongPath(S, 4.4, 1.2, { noStairs: true }).filter((p, i) => i % 2 === 0 && (p.z < inicio.z || Math.abs(p.x - inicio.x) > 1.6)); TK.inst(s, P.lantern(), lan.map(p => Object.assign(p, { s: .7 })));
     // Fuji grande detrás, reflejado en el lago
     const fj = new TH.Group(); const mt = new TH.Mesh(new TH.ConeGeometry(42, 26, 64, 1, true), M(0x4a68b8, { roughness: .9 })); mt.position.y = 13; fj.add(mt); const sn = new TH.Mesh(new TH.ConeGeometry(15, 9.4, 64), M(0xffffff, { roughness: .7, emissive: 0xffffff, emissiveIntensity: .1 })); sn.position.y = 21.3; fj.add(sn); fj.position.set(8, -2, -95); s.add(fj);
     if (nw) { s.remove(fj); const f2 = X2.fuji(46, 28); f2.position.set(8, -2, -95); s.add(f2); }
@@ -595,8 +597,8 @@ G.FZ_SCENE.chureito = {
       const at = (u) => { const f = u * NS, k = Math.min(NS - 1, Math.floor(f)); return pts[k].clone().lerp(pts[k + 1], f - k); }; st.upd.push((t) => { const u = (Math.sin(t * .25) + 1) / 2; cab.position.copy(at(u)); cab.rotation.y = ry; });
       S.scn.rope = { pts: pts.slice(), to: loopAt(S, 12) }; }
     // casitas del pueblo junto al lago
-    TK.spots(S, 4, { area: { x: 8, z: 15, rx: 6, rz: 3 }, sep: 3.2, clear: 1.8 }).forEach(p => { const h = nw ? X2.house({ roof: 0x50415a, noren: pick([0x2a4a8a, 0x8a2a2a]) }) : P.house(0xf6efe0, 0x50415a); h.scale.setScalar(.75); TK.put(S, h, p.x, p.z, Math.PI); });
-    if (nw) X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[-1.5, -18.2, 4.5]] }), grass: 5200, gcols: [0x4fb02e, 0x5cc23a, 0x3f9a28, 0x6fcf44, 0x8ed650], ponds: [[24.5, 4, 3, -.35], [-12, 3, 1.5, -.35]], heron: [[22.8, -.65, 2.2, -1]], mist: [[-10.6, -.3, -5.2, 1.5]],
+    TK.spots(S, 4, { area: { x: 8, z: 15, rx: 6, rz: 3 }, sep: 3.2, clear: 1.8, avoid: [salida] }).forEach(p => { const h = nw ? X2.house({ roof: 0x50415a, noren: pick([0x2a4a8a, 0x8a2a2a]) }) : P.house(0xf6efe0, 0x50415a); h.scale.setScalar(.75); TK.put(S, h, p.x, p.z, Math.PI); });
+    if (nw) X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[-1.5, -18.2, 4.5], salida] }), grass: 5200, gcols: [0x4fb02e, 0x5cc23a, 0x3f9a28, 0x6fcf44, 0x8ed650], ponds: [[24.5, 4, 3, -.35], [-12, 3, 1.5, -.35]], heron: [[22.8, -.65, 2.2, -1]], mist: [[-10.6, -.3, -5.2, 1.5]],
       npc: npcs(S, [['v', 6, -7, 2.5, 0xd7385e], ['v', 8, 13, 2.5], ['v', 18, 8, 2.5, 0x7c4dff]]) });
   } };
 
