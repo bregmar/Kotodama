@@ -87,6 +87,25 @@ async function ensayo(aspecto, hz, puntos, corte = false) {
     }
   }
   await ensayo(1, 60, [2,3,1,0], true);
+  // En el incienso las fichas tienden a acabar muy juntas y en fila.
+  const cam = new THREE.PerspectiveCamera(45,390/844,.1,400);
+  cam.position.set(0,13,15);
+  const fila = [0,1.1].map(z => {
+    const mon = new THREE.Group();
+    mon.position.z = z;
+    return { mon };
+  });
+  const st = {
+    s:new THREE.Scene(), cam, camAt:new THREE.Vector3(), camP:new THREE.Vector3(), camT:new THREE.Vector3(),
+    confetti(){}, tween(ms,f){f(1,1);}
+  };
+  await F.remate(st, fila, F.rankBy(2,i => 2-i), 1300, { elevacion:.61 });
+  cam.position.copy(st.camP);
+  cam.lookAt(st.camAt);
+  cam.updateMatrixWorld();
+  const caras = fila.map(p => p.mon.position.clone().setY(1.15).project(cam));
+  assert(Math.abs(caras[0].x-caras[1].x) > .65, 'Un rival tapa la cara ganadora');
+  assert.deepEqual(fila.map(p => p.mon.position.z), [0,1.1]);
   const P = [{ mon: new THREE.Group() }], orden = F.rankBy(1, () => 0);
   // No hay tweens ni efectos de victoria en cero sin aciertos o movimiento reducido.
   await F.remate({}, P, orden, 1, { festejo:false });

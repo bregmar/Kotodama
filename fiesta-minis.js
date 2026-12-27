@@ -204,7 +204,7 @@ const celebrar = (st, P, order, accion, altura, obj = p => p.mon) => {
 };
 // La jugada ya se resolvió. En el tiempo de lectura del marcador pasamos de
 // la vista de juego a un plano medio. El primer plano queda para el podio.
-const remate = async (st, P, order, ms, { tags, recoger, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true } = {}) => {
+const remate = async (st, P, order, ms, { tags, recoger, destinos, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true } = {}) => {
   if (st.dead) return order;
   if (!festejo) { recoger?.(1); await sleep(ms); return order; }
   const oro = primeros(order);
@@ -218,10 +218,11 @@ const remate = async (st, P, order, ms, { tags, recoger, altura = 1.65, gesto = 
   }
   const TH = T(), escena = st.s, inicio = st.cam.position.clone(), mira = st.camAt.clone();
   const centro = new TH.Vector3(), escala = new TH.Vector3();
+  const lugar = i => destinos?.[i] || P[i].mon.position;
   // Estos juegos colocan las fichas directamente en la escena, a alturas
   // distintas. Reservar también el espacio del salto, la cola y la crin.
   const grupo = oro.map(i => {
-    const m = P[i].mon, u = m.userData, pos = m.getWorldPosition(new TH.Vector3());
+    const m = P[i].mon, u = m.userData, pos = lugar(i).clone();
     m.getWorldScale(escala);
     const h = (u.h || 1.4) * Math.abs(escala.y);
     const radio = Math.max(h * .6, (u.w || h) * Math.max(Math.abs(escala.x), Math.abs(escala.z)) * .65);
@@ -233,7 +234,28 @@ const remate = async (st, P, order, ms, { tags, recoger, altura = 1.65, gesto = 
   // Mantener el eje de juego y abrir el plano si dos ganadores quedan
   // alineados en profundidad. Ajustar ambos márgenes al formato actual.
   const a = Math.atan2(inicio.x - centro.x, inicio.z - centro.z);
-  const angulo = Math.max(-.42, Math.min(.42, a));
+  const eje = Math.max(-.42, Math.min(.42, a));
+  let angulo = eje;
+  // Si alguien termina delante del ganador, buscar un hueco entre sus
+  // compañeros. Se evalúa solo al cerrar y sin apartar ninguna ficha.
+  if (grupo.length === 1) {
+    let mejor = -Infinity;
+    const h = grupo[0].h;
+    for (let paso = -7; paso <= 7; paso++) {
+      const giro = eje + paso * Math.PI / 14, x = Math.sin(giro), z = Math.cos(giro);
+      let margen = 1;
+      for (let i = 0; i < P.length; i++) {
+        if (i === oro[0]) continue;
+        const p = lugar(i), dx = p.x - centro.x, dz = p.z - centro.z;
+        const cerca = dx*x + dz*z;
+        if (cerca <= 0) continue;
+        const lado = Math.abs(dx*z - dz*x);
+        margen = Math.min(margen, Math.hypot(lado / (.88*h), cerca * Math.tan(elevacion) / (1.55*h)));
+      }
+      const nota = margen - .035 * Math.abs(paso);
+      if (nota > mejor) { mejor = nota; angulo = giro; }
+    }
+  }
   const frente = new TH.Vector3(Math.sin(angulo), 0, Math.cos(angulo));
   const lado = new TH.Vector3(frente.z, 0, -frente.x);
   const alto = grupo.length > 1 ? Math.max(.5, elevacion) : elevacion;
@@ -249,7 +271,7 @@ const remate = async (st, P, order, ms, { tags, recoger, altura = 1.65, gesto = 
   fin.y += distancia * Math.sin(alto);
   const giros = P.map(({ mon }, i) => {
     const gana = oro.includes(i), objetivo = gana ? fin : centro;
-    const yaw = Math.atan2(objetivo.x - mon.position.x, objetivo.z - mon.position.z);
+    const p = lugar(i), yaw = Math.atan2(objetivo.x - p.x, objetivo.z - p.z);
     const desde = mon.rotation.y, d = yaw - desde - (gana && mon.userData.flyer ? .24 : 0);
     const giro = Math.atan2(Math.sin(d), Math.cos(d));
     return { mon, desde, giro: gana ? giro : Math.max(-.95, Math.min(.95, giro)), gana };

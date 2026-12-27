@@ -612,7 +612,31 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       tg.set(i, points(p) + ' pts');
     });
     tg.place();
-    await F.remate(st, P, order, 1300, { tags: tg, festejo: order.sc[0] > 0, altura: 1.8, elevacion: .61 });
+    // Varios saltos pueden acabar sobre el mismo punto del humo. Con el
+    // marcador ya cerrado, dar un paso para abrir el grupo antes del saludo.
+    const desde = P.map(p => p.mon.position.clone()), destinos = desde.map(v => v.clone());
+    for (let k = 0; k < 8; k++) {
+      for (let i = 0; i < n; i++) {
+        const a = destinos[i];
+        for (let j = 0; j < i; j++) {
+          const b = destinos[j], dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+          if (d >= 1.35) continue;
+          const paso = (1.35 - d) / 2;
+          const x = d < .01 ? paso : paso * dx / d, z = d < .01 ? 0 : paso * dz / d;
+          a.x += x; a.z += z; b.x -= x; b.z -= z;
+        }
+      }
+      for (const a of destinos) {
+        const r = Math.hypot(a.x, a.z), limite = Math.max(1.3, Math.min(R - .4, r));
+        if (r < .001) { a.x = 1.3; a.z = 0; }
+        else if (r !== limite) { a.x *= limite / r; a.z *= limite / r; }
+      }
+    }
+    const recoger = k => P.forEach((p, i) => {
+      p.mon.position.lerpVectors(desde[i], destinos[i], k);
+      p.rg.position.set(p.mon.position.x, Y0 + .02, p.mon.position.z);
+    });
+    await F.remate(st, P, order, 1300, { tags: tg, recoger, destinos, festejo: order.sc[0] > 0, altura: 1.8, elevacion: .61 });
     tg.rm(); return order;
   } };
 
