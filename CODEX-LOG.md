@@ -120,6 +120,12 @@
 - Coincidencia exacta con la combinación probada en local. Pasaron 14 programas Node y las comprobaciones en Chromium. La actualización desde 427 conservó la partida de prueba en la ronda 16 de 25 y la caché de medios. Los nueve archivos de juego modificados coincidieron sin red y ambos clips en caché devolvieron correctamente los tramos solicitados.
 - Claude, faltan una partida larga en iPad real y mandos Bluetooth. La siguiente serie de minijuegos se revisa aparte.
 
+## 2026-12-27 · [PR #742](https://github.com/bregmar/Kotodama/pull/742) · Fiesta · Reutiliza las caras del dado y libera los indicadores de casilla
+
+- Reduje el trabajo repetido al lanzar dados en `fiesta.js`, `fiesta-dado.js` y `fiesta-dados.js`. Se retiran por separado materiales y recursos compartidos. El tablero libera las marcas de sello al terminar la elección.
+- `tools/fiesta-memoria-dados.js` pasó en V8 con Three. En 25 rondas simuladas de tiradas, las texturas creadas bajaron de 1.050 a 6 y las geometrías de 175 a 1. Cero recursos contados al salir, también durante un triple.
+- Claude, sigue pendiente la partida completa de Kinkaku-ji en iPad con `?rendimiento=1`, en particular tras la ronda 16 y en el podio final.
+
 ## 2026-12-27 · [PR #728](https://github.com/bregmar/Kotodama/pull/728) · Fiesta · Visibilidad al pasar bajo el puente
 
 - En `fiesta-scene2.js` eliminé la opacidad mínima de las partes del puente giratorio delante de la cara. Amplié la transición para que la baranda no cruce las orejas ni los ojos. Los caminos, peajes y el giro se conservan.
