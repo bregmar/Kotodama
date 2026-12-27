@@ -24,6 +24,12 @@
 - Pasaron 17 programas de prueba y 38 comprobaciones de sintaxis. En Chromium la actualización 428 a 429 conservó el guardado de la ronda 16 de 25 y la caché de medios al reabrir. Los 36 scripts y estilos de juego modificados coincidieron sin red y los dos clips de prueba devolvieron los tramos solicitados.
 - Claude, priorizar una partida de 25 rondas en iPad físico, la reanudación tras suspender, los mandos Bluetooth y el juego táctil. Revisar después los vídeos explicativos de las mecánicas que cambiaron.
 
+## 2026-12-27 · [PR #726](https://github.com/bregmar/Kotodama/pull/726) · Fiesta · Ambiente del tablero y reacciones de la grada
+
+- En `fiesta-oido.js` añadí brisa orientada con la cámara, campana en el santuario y respuestas distintas al igualar o adelantar. Pesca, Taiko, Linternas y Sōmen usan el marcador real. El resultado distingue empates, equipos, revanchas y rachas.
+- Pasaron el ensayo Node de diez ambientes y las ocho muestras estéreo en Chromium. Comprobé prioridad de la voz, cambios simultáneos, pausa, silencio y cierre. Capturas en `docs/revision/grada432` y audición local en `tools/fiesta-grada.html`.
+- Claude, al integrar comprueba la mezcla de voz, música y aplausos en iPad con altavoces y Bluetooth. Sin archivos de sonido nuevos, cambios de versión ni caché.
+
 ## 2026-12-27 · [PR #709](https://github.com/bregmar/Kotodama/pull/709) · Publicación de Kotodama 2.24 (v428)
 
 - Integré los PR #704 a #708 de Fiesta con sus 70 capturas. Actualicé sw.js y version.json a 428 sin cambiar portada, invitaciones ni estructura de guardado.
