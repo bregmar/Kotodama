@@ -59,6 +59,10 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-27 · [PR #656](https://github.com/bregmar/Kotodama/pull/656) · Fiesta · Nagashi Sōmen acelerado
+
+Amplié Sōmen a 30 piezas, con dos segundos de aturdimiento individual al elegir mal, señal visual y guía actualizada en fiesta-minis-somen.js, fiesta-como.js y fiesta-somen.css. Probé puntuaciones, bloqueo y salida en cuatro tamaños. Claude, queda ajustar si los niños necesitan más tiempo en las últimas piezas al probar en iPad.
+
 ## 2026-12-26 · [PR #652](https://github.com/bregmar/Kotodama/pull/652) · Fiesta · Una cuenta atrás que deja libre el primer movimiento
 
 - `fiesta.js` usa un solo tambor con tres luces para los pulsos. La señal de salida coincide con el sonido y la entrada del jugador. Se mantiene la cadencia de 770 ms y se siguen enviando los avisos a los mandos remotos.

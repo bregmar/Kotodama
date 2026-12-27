@@ -133,3 +133,18 @@
   .som-tag[data-hit=yes] b{animation:som-punto .32s ease-out}
   @keyframes som-punto{42%{color:#ffe374;transform:scale(1.28)}}
 }
+
+/* Tres estrellas sobre la cabeza y el tiempo restante en el marcador. */
+.som-order[data-speed="1"] i{background:#f05220}
+.som-order[data-speed="2"] i{background:#d82144}
+.som-tag[data-stun]>span{background:#462555;color:#ffe577;border-color:#ffc548}
+.som-pad[data-stun] button{opacity:.55;filter:grayscale(.8)}
+.som-stars{position:absolute;filter:drop-shadow(0 2px 1px #451e0c)}
+.som-stars i{position:absolute;--r:clamp(15px,2.4vw,35px);width:clamp(13px,1.9vw,25px);aspect-ratio:1;background:linear-gradient(#fffca2 25%,#ffb209 70%);clip-path:polygon(50% 0,65% 32%,100% 38%,74% 63%,81% 100%,50% 82%,19% 100%,26% 63%,0 38%,35% 32%);animation:som-giro 1.2s linear infinite}
+.som-stars i:nth-child(2){animation-delay:-.4s}
+.som-stars i:last-child{animation-delay:-.8s}
+@keyframes som-giro{
+  from{transform:translate(-50%,-50%) scaleY(.33) rotate(0deg) translateX(var(--r)) rotate(0deg) scaleY(3)}
+  to{transform:translate(-50%,-50%) scaleY(.33) rotate(360deg) translateX(var(--r)) rotate(-360deg) scaleY(3)}
+}
+@media(prefers-reduced-motion:reduce){.som-stars i{animation-play-state:paused}}
