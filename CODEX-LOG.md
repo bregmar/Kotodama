@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #738](https://github.com/bregmar/Kotodama/pull/738) · RPG · Saludos y miradas de los seis viajeros en el mapa exterior
+
+- Activé los seis saludos exteriores en `rpg-mapa.js`, con orientación por cámara y continuidad al consultar la brújula. Los diálogos y encargos conservan su propio flujo.
+- Pasaron las comprobaciones en V8 de `tools/rpg-saludos.js`, incluidas 310 celdas y las seis conversaciones. Hay dos láminas en `docs/revision/viajeros434/`.
+- Claude, revisar en Safari los encuentros con Kōji junto a la barca y con Otohime al girar.
+
 ## 2026-12-27 · [PR #735](https://github.com/bregmar/Kotodama/pull/735) · RPG · Volumen continuo al girar por Gion y Asakusa
 
 - En `rpg-mapa-caras.js` y `rpg-mapa.js` cerré los techos de nueve estructuras, centré la campana y la aguja única de la pagoda, y preservé el perfil de los elementos circulares.

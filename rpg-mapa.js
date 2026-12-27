@@ -1961,29 +1961,40 @@
     const distancia = a => Math.hypot(a.x - hero.x, a.y - hero.y);
     const masCerca = lista => lista.reduce((p, a) => !p || distancia(a) < distancia(p) ? a : p, null);
     const errands = [];
-    const modelos = {};
+    // La brújula reconstruye errands cada 400 ms. Conserva cada actor y su
+    // saludo entre consultas, actualizando sólo el nombre y la marca del encargo.
+    const viajeros = new Map();
     const addNeighbor = (place, n) => {
       const def = vecinos[place][n.id];
       if (!def || !K.rpgMapa.kit) return;
-      const [x, y, look] = def;
-      if (!modelos[n.id]) {
+      let a = viajeros.get(n.id);
+      if (!a) {
+        const [x, y, look] = def;
         const kit = K.rpgMapa.kit({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES });
-        modelos[n.id] = kit.npcFrames(kit.LOOK[n.id] ? n.id : look);
-      }
-      const fr = modelos[n.id];
-      errands.push({ x, y, id: n.id, name: n.n, r: 14, label: 'Hablar', talk: () => K.rpgM.talk(n.id),
-        draw(c, sx, sy, t) {
-          const f = fr.idle[Math.floor(t * 2) % fr.idle.length];
-          const bx = Math.round(sx), by = Math.round(sy);
-          c.drawImage(hero.x < x ? f.l : f.r, bx - 34, by - 66);
-          if (n.mark) {
+        const fr = kit.npcFrames(kit.LOOK[n.id] ? n.id : look);
+        a = { x, y, id: n.id, r: 14, label: 'Hablar', fr, t: 0, face: hero.x < x ? -1 : 1,
+          async talk() {
+            kit.conversarNpc(a, hero);
+            try { return await K.rpgM.talk(a.id); }
+            finally { a.talking = 0; }
+          } };
+        kit.prepararNpc(a, function (c, sx, sy, t) {
+          const poses = this.talking ? this.fr.talk : this.fr.idle;
+          const f = poses[Math.floor(this.t * (this.talking ? 6 : 1.5)) % poses.length];
+          c.drawImage(this.face < 0 ? f.l : f.r, Math.round(sx - 34), Math.round(sy - 66));
+          if (this.mark) {
             c.save(); c.translate(Math.round(sx), Math.round(sy - 76 - Math.sin(t * 3) * 2));
             c.save(); sello(c, 'side', 7); c.restore();
             c.fillStyle = '#13243b'; c.fillRect(-1, -4, 2, 5); c.fillRect(-1, 2, 2, 2);
-            if (n.mark === '?') { c.fillRect(-3, -4, 6, 2); c.fillRect(1, -2, 2, 2); }
+            if (this.mark === '?') { c.fillRect(-3, -4, 6, 2); c.fillRect(1, -2, 2, 2); }
             c.restore();
           }
-        } });
+        });
+        viajeros.set(n.id, a);
+      }
+      a.name = n.n;
+      a.mark = n.mark;
+      errands.push(a);
     };
     // La lista de pick() se acorta al recoger cualquier pieza. Conservamos la casilla
     // recogida, no su índice cambiante, incluso si se guarda a mitad del encargo.

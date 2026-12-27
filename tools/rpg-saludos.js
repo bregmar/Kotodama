@@ -76,3 +76,40 @@ for (const fps of [30,60,120]) {
 }
 
 console.log('Saludos correctos ·',Object.keys(kit.LOOK).length,'diseños ·',distintos,'celdas · 30/60/120 Hz simulados');
+
+// El marcador se recalcula durante el mismo saludo. La identidad debe sobrevivir
+// al refresco de la brújula incluso si cambia la disponibilidad del encargo.
+async function probarViajeros() {
+  const trozo = mapa.slice(mapa.indexOf('    const vecinos = {'), mapa.indexOf('    // La lista de pick()'));
+  const crear = new Function('K', 'hero', 'sello', 'H','ART','MINI','mkSpr','ramp','roof','RP','SX','say','PLACES',
+    trozo + ';return { vecinos, errands, addNeighbor };');
+  const { vecinos, errands, addNeighbor } = crear(K,hero,()=>{});
+  const lienzo = { save(){}, restore(){}, translate(){}, fillRect(){}, drawImage(cv){ this.img = cv; } };
+  let total = 0;
+  for (const [pl, grupo] of Object.entries(vecinos)) for (const id of Object.keys(grupo)) {
+    const n = { id, n: id, mark: '!' };
+    hero.x = grupo[id][0] + 45; hero.y = grupo[id][1];
+    M._dbg.view.a = 0;
+    addNeighbor(pl, n);
+    const a = errands.pop(), saludo = a.fr.bienvenida.lado;
+    const vistos = new Set();
+    for(let i=0; i<120; ++i) {
+      if (i%24 === 0) {
+        addNeighbor(pl, { ...n, mark: '?' });
+        verificar(errands.pop() === a && a.mark === '?', 'Se reinició ' + id);
+      }
+      a.draw(lienzo,0,0,i/60);
+      if (saludo.idle.some(f=>f.r===lienzo.img)) vistos.add(lienzo.img);
+    }
+    verificar(vistos.size === new Set(saludo.idle).size, 'Saludo incompleto ' + id);
+    M._dbg.view.a = Math.PI;
+    a.draw(lienzo,0,0,2); a.draw(lienzo,0,0,2.4);
+    verificar(a.face === -1, 'Mirada tras el giro de ' + id);
+    K.rpgM = { talk: async x => { verificar(x===id && a.talking, 'Conversación de '+id); return 42; } };
+    verificar(await a.talk() === 42 && !a.talking, 'Fin del diálogo '+id);
+    total++;
+  }
+  verificar(total === 6, 'Reparto exterior');
+  console.log('Viajeros correctos ·', total, 'saludos con giro, conversación y cambio de misión');
+}
+probarViajeros().catch(err=>{console.error(err); process.exitCode = 1;});
