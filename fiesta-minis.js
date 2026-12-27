@@ -197,14 +197,21 @@ const celebrar = (st, P, order, accion, altura, obj = p => p.mon) => {
   for (const i of oro) {
     const p = P[i], pos = obj(p).getWorldPosition(new (T().Vector3)());
     pos.y += altura;
-    X().act(p.mon, accion, 3);
+    if (accion === 'propio') {
+      // En el podio se usará el brazo contrario. Antes, la pose breve del
+      // personaje, sin iniciar una vuelta que el cambio de plano cortaría.
+      const u = p.mon.userData, pose = u.festejo?.(0);
+      const propia = pose && u.has?.(pose);
+      if (propia && u.pc?.pj) K.VOZ?.act?.(u.pc.pj, 'cheer', p.mon);
+      X().act(p.mon, propia ? pose : 'cheer', 1.28);
+    } else X().act(p.mon, accion, 3);
     st.confetti(pos, Math.floor(60 / oro.length));
   }
   return oro;
 };
 // La jugada ya se resolvió. En el tiempo de lectura del marcador pasamos de
 // la vista de juego a un plano medio. El primer plano queda para el podio.
-const remate = async (st, P, order, ms, { tags, recoger, destinos, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true } = {}) => {
+const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true } = {}) => {
   if (st.dead) return order;
   if (!festejo) { recoger?.(1); await sleep(ms); return order; }
   const oro = primeros(order);
@@ -218,9 +225,10 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, altura = 1.65
   }
   const TH = T(), escena = st.s, inicio = st.cam.position.clone(), mira = st.camAt.clone();
   const centro = new TH.Vector3(), escala = new TH.Vector3();
-  const lugar = i => destinos?.[i] || P[i].mon.position;
-  // Estos juegos colocan las fichas directamente en la escena, a alturas
-  // distintas. Reservar también el espacio del salto, la cola y la crin.
+  // Mesas, nubes y terrazas comparten posición local entre jugadores.
+  // Medir una sola vez en el espacio del escenario, igual que el confeti.
+  const plazas = P.map(({ mon }, i) => destinos?.[i] || mon.getWorldPosition(new TH.Vector3()));
+  const lugar = i => plazas[i];
   const grupo = oro.map(i => {
     const m = P[i].mon, u = m.userData, pos = lugar(i).clone();
     m.getWorldScale(escala);
@@ -250,7 +258,12 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, altura = 1.65
         const cerca = dx*x + dz*z;
         if (cerca <= 0) continue;
         const lado = Math.abs(dx*z - dz*x);
-        margen = Math.min(margen, Math.hypot(lado / (.88*h), cerca * Math.tan(elevacion) / (1.55*h)));
+        // Un compañero en el carril inferior no tapa a quien va arriba.
+        // Comparar la línea de visión con su altura real, también en vuelo.
+        const u = P[i].mon.userData;
+        const y = p.y + (u.h || h) * (u.flyer ? .96 : .63);
+        const altura = centro.y + cerca * Math.tan(elevacion) - y;
+        margen = Math.min(margen, Math.hypot(lado / (.88*h), altura / (1.55*h)));
       }
       const nota = margen - .035 * Math.abs(paso);
       if (nota > mejor) { mejor = nota; angulo = giro; }
@@ -258,6 +271,8 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, altura = 1.65
   }
   const frente = new TH.Vector3(Math.sin(angulo), 0, Math.cos(angulo));
   const lado = new TH.Vector3(frente.z, 0, -frente.x);
+  // En un puesto individual, incluir también el objeto de la jugada.
+  if (grupo.length === 1) centro.addScaledVector(lado, espacio * grupo[0].h);
   const alto = grupo.length > 1 ? Math.max(.5, elevacion) : elevacion;
   const tan = Math.tan(st.cam.fov * Math.PI / 360);
   let distancia = 0;
@@ -265,13 +280,18 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, altura = 1.65
     const v = pos.sub(centro), z = v.dot(frente);
     const ancho = (Math.abs(v.dot(lado)) + radio) / (.82 * tan * st.cam.aspect);
     const vertical = (Math.abs(v.y) + h + Math.abs(z) * Math.sin(alto)) / (.83 * tan);
-    distancia = Math.max(distancia, z + radio + Math.max(ancho, vertical, h * 3.1));
+    // Una nube o terraza alta también queda más cerca de la cámara.
+    const cerca = z * Math.cos(alto) + v.y * Math.sin(alto);
+    distancia = Math.max(distancia, cerca + radio + Math.max(ancho, vertical, h * 3.1));
   }
   const fin = centro.clone().addScaledVector(frente, distancia * Math.cos(alto));
   fin.y += distancia * Math.sin(alto);
   const giros = P.map(({ mon }, i) => {
     const gana = oro.includes(i), objetivo = gana ? fin : centro;
-    const p = lugar(i), yaw = Math.atan2(objetivo.x - p.x, objetivo.z - p.z);
+    const p = lugar(i), eje = objetivo.clone().sub(p);
+    eje.y = 0;
+    if (mon.parent && mon.parent !== escena) eje.applyQuaternion(mon.parent.getWorldQuaternion(new TH.Quaternion()).invert());
+    const yaw = Math.atan2(eje.x, eje.z);
     const desde = mon.rotation.y, d = yaw - desde - (gana && mon.userData.flyer ? .24 : 0);
     const giro = Math.atan2(Math.sin(d), Math.cos(d));
     return { mon, desde, giro: gana ? giro : Math.max(-.95, Math.min(.95, giro)), gana };

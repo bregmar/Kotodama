@@ -183,9 +183,38 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     step(0, 0); const pre = setInterval(() => !window.kPause?.paused && step(0, .016), 16); // ya se mece durante la cuenta regresiva
     const off = C.pads(S0.pl, 'tap', tap); await sleep(60); fit(); await C.countdown(); clearInterval(pre); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); step(t, Math.min(dt, .05)); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.dots.forEach(d => d.visible = false); p.end.visible = false; }); await C.banner('¡Tiempo!', 900);
-    const order = F.rankBy(n, i => P[i].pts * 1000 + (P[i].series || 0) * 3 + P[i].lv); tg.place();
-    F.celebrar(st, P, order, 'dance', 2.5); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    st._fzGo = false; off(); ck.rm();
+    P.forEach((p,i) => { p.dots.forEach(d => d.visible = false); p.end.visible = p.ring.visible = false; show(i); });
+    tg.place();
+    await C.banner('¡Tiempo!', 900);
+    const order = F.rankBy(n, i => P[i].pts * 1000 + (P[i].series || 0) * 3 + P[i].lv);
+    // El último acierto se queda en su copa. Si llegó el final en pleno
+    // vuelo, la bola vuelve al reposo pasando por delante del kendama.
+    const desde = P.map(p => ({
+      angulo: Math.atan2(p.pos.x, piv.y - p.pos.y),
+      radio: Math.hypot(p.pos.x, piv.y - p.pos.y),
+      y: p.ken.position.y, z: p.pos.z
+    }));
+    const eje = V3(0,1,0), v = V3(), ancla = V3();
+    const recoger = k => P.forEach((p,i) => {
+      const a = desde[i];
+      p.ken.position.y = a.y + (KY - a.y) * k;
+      p.ball.scale.setScalar(1);
+      if (p.s !== 'sit') {
+        const th = a.angulo * (1-k) * Math.cos(Math.PI*k);
+        const r = a.radio + (L - a.radio) * k;
+        p.ball.position.set(Math.sin(th) * r, piv.y - Math.cos(th) * r, a.z + (ZF-a.z)*k + .14*Math.sin(Math.PI*k));
+        p.ball.rotation.z = -p.ball.position.x * 1.5;
+      }
+      ancla.set(0, p.ken.position.y + PIV, ZF);
+      v.subVectors(p.ball.position, ancla);
+      p.str.position.copy(ancla).addScaledVector(v, .5);
+      p.str.scale.y = Math.max(.01, v.length());
+      p.str.quaternion.setFromUnitVectors(eje, v.normalize());
+    });
+    if (order.sc[0] > 0) C.sfx.fan();
+    await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', espacio: .37, elevacion: .22, recoger, festejo: order.sc[0] > 0 });
+    tg.rm(); return order; } };
 
 // estilo del marcador: puntos + 3 lucecitas (copa grande, chica, punta)
 const css = document.createElement('style'); css.textContent = `.fz-tag.fz-kdt{background:#182443;color:#fff5cd;display:flex;align-items:center;gap:6px;padding:2px 8px;font-size:15px}.fz-tag.fz-kdt span{display:flex;gap:3px}.fz-tag.fz-kdt i{width:8px;height:8px;border-radius:50%;background:#ffffff44;display:block}.fz-tag.fz-kdt i.ok{background:#ffda60;box-shadow:0 0 5px #ffd36e}.fz-tag.fz-kdt i.on{background:#3dff6a;box-shadow:0 0 0 2px #1a9a3a}`;
