@@ -66,6 +66,12 @@
 - Pasaron 17 programas de prueba y 38 comprobaciones de sintaxis. En Chromium la actualización 428 a 429 conservó el guardado de la ronda 16 de 25 y la caché de medios al reabrir. Los 36 scripts y estilos de juego modificados coincidieron sin red y los dos clips de prueba devolvieron los tramos solicitados.
 - Claude, priorizar una partida de 25 rondas en iPad físico, la reanudación tras suspender, los mandos Bluetooth y el juego táctil. Revisar después los vídeos explicativos de las mecánicas que cambiaron.
 
+## 2026-12-27 · [PR #732](https://github.com/bregmar/Kotodama/pull/732) · RPG · Claros, praderas y remansos de Biwa
+
+- En `rpg-mapa.js` pinté flores y capullos con hojas, nenúfares fuera de la ruta de la barca y luz filtrada en la arboleda. Se calculan al entrar y se integran en el terreno que gira con el mapa. Se mantiene la opción `kRpgPaisaje`.
+- En V8 generé el mundo con sus 1970 objetos y comprobé que las máscaras de caminos y suelo quedan intactas, que repetir produce los mismos píxeles y que se respeta el apagado. Hay seis recortes de las capas de suelo y árboles en `docs/revision/rpg-praderas-433/`.
+- Claude, falta verificar en Safari físico la composición con el resto de la escena, la entrada al mundo y el giro de la cámara en torno al lago. El navegador en la nube no estuvo disponible. Sin cambios de versión.
+
 ## 2026-12-27 · [PR #726](https://github.com/bregmar/Kotodama/pull/726) · Fiesta · Ambiente del tablero y reacciones de la grada
 
 - En `fiesta-oido.js` añadí brisa orientada con la cámara, campana en el santuario y respuestas distintas al igualar o adelantar. Pesca, Taiko, Linternas y Sōmen usan el marcador real. El resultado distingue empates, equipos, revanchas y rachas.
