@@ -560,5 +560,10 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     for (const item of fans) item.visible = true;
     bow.visible = aimTip.visible = aim.visible = false;
     await sleep(300);
-    const r = Math.min(1, (hits + perf * .25) / 7); await C.banner(`${hits} de ${N} tablas${perf ? ` · ${perf} ¡perfectas!` : ''}`, 1600); act(mon, hits >= 5 ? 'cheer' : 'idle', 1.5); await sleep(400); hud.remove(); return r; } };
+    const r = Math.min(1, (hits + perf * .25) / 7);
+    // El centro también cuenta para la presentación del premio.
+    const nivelFinal = r >= .7 ? 'Premio mayor' : r >= .35 ? 'Premio menor' : 'Sigue practicando';
+    act(mon, r >= .35 ? 'cheer' : 'wave', 1.5);
+    await C.banner(`<b>${nivelFinal}</b><small>${hits} de ${N} tablas${perf ? ` · ${perf} ¡perfectas!` : ''}</small>`, 1600);
+    await sleep(400); hud.remove(); return r; } };
 })();
