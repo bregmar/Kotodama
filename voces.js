@@ -146,7 +146,7 @@
   // Repartir todas las tomas por personaje, momento e idioma. Una frase que
   // se descarta por prioridad o falta de red no consume su turno.
   const takes = new Map();
-  const choose = (k, e) => {
+  const choose = (k, e, fallos) => {
     const key = lang() + '/' + k + '/' + e;
     let bag = takes.get(key);
     if (!bag) { bag = { left: [], last: 0 }; takes.set(key, bag); }
@@ -157,10 +157,19 @@
     const ruta = i => k === 'zorro' ? lang() + '/kitsune/' + zorro[e][i - 1] :
       e === 'hup' ? lang() + '/' + k + '/' + salto[k][i - 1] : key + i;
     // Una sílaba prestada para el salto no se repite justo al ver el resultado.
-    const libres = bag.left.filter(i => i !== bag.last);
+    // Si solo falta la última toma de una ronda, buscar entre las ya
+    // escuchadas. Un fallo de caché no deja muda a la figura.
+    let candidatas = bag.left.filter(i => !fallos?.has(i));
+    if (!candidatas.length) {
+      const n = k === 'zorro' ? zorro[e].length : e === 'hup' ? salto[k].length : NV[e] || 3;
+      candidatas = Array.from({length:n}, (_,i)=>i+1).filter(i=>!fallos.has(i));
+      if (!candidatas.length) return null;
+      bag.left = candidatas;
+    }
+    const libres = candidatas.filter(i => i !== bag.last);
     const distintas = libres.filter(i => ruta(i) !== last[k]?.id);
     const choices = distintas.length ? distintas : libres;
-    const take = choices.length ? choices[Math.floor(Math.random() * choices.length)] : bag.left[0];
+    const take = choices.length ? choices[Math.floor(Math.random() * choices.length)] : candidatas[0];
     return { id: ruta(take), bag, take };
   };
   // [velocidad base, amplitud melódica]. Las voces graves conservan su
@@ -187,21 +196,37 @@
   };
   // Programar las inflexiones en el mismo reloj de audio que las muestras.
   // La mandíbula lee la integral de la rampa y llega a cada sílaba a tiempo.
-  const entonar = (src, start, len, k, e, rate) => {
+  const entonar = (src, start, len, k, e, rate, env) => {
     const [base, arco] = perfil[k], [acento, tonos] = gesto[e];
     const media = rate || base + acento + (Math.random() - .5) * .026;
-    const paso = len / media / 4;
-    const valores = tonos.map(t => media * (1 + (rate ? 0 : arco * t)));
+    // Los cuatro gestos principales se adaptan a los núcleos de las
+    // sílabas de esta toma. No acentuar una ese, una pausa o una respiración.
+    const n = rate ? 4 : Math.min(20, Math.max(4, Math.round(len / .076)));
+    const paso = len / media / n, valores = [];
+    const vocal = j => (env.levels[j] || 0) * (1 - (env.aire[j] || 0) / 255);
+    let suma = 0;
+    for (let i=0; i<=n; i++) {
+      const x = 4*i/n, j = Math.min(3, Math.floor(x));
+      const gestoBase = tonos[j] + (tonos[j+1]-tonos[j]) * (x-j);
+      const m = Math.round((env.inicio + len*i/n)*env.hz);
+      const acentoLocal = (.25*vocal(m-1) + .5*vocal(m) + .25*vocal(m+1));
+      const tono = gestoBase * .84 + acentoLocal * .62;
+      valores.push(tono);
+      suma += i===0 || i===n ? tono*.5 : tono;
+    }
+    // El área del contorno determina la duración. Restar su media conserva
+    // el final de la frase incluso al encadenar dos reacciones.
+    for (let i=0; i<=n; i++) valores[i] = rate || media * (1 + arco * (valores[i]-suma/n));
     const puntos = [0];
     src.playbackRate.setValueAtTime(valores[0], start);
     for (let i = 1; i < valores.length; i++) {
       src.playbackRate.linearRampToValueAtTime(valores[i], start + paso * i);
       puntos.push(puntos[i - 1] + paso * (valores[i - 1] + valores[i]) / 2);
     }
-    return { end: start + paso * 4, paso, valores, puntos };
+    return { end: start + paso * n, paso, valores, puntos };
   };
   const avance = (v, t) => {
-    const i = Math.min(3, Math.floor(t / v.paso)), f = t / v.paso - i;
+    const i = Math.min(v.valores.length - 2, Math.floor(t / v.paso)), f = t / v.paso - i;
     return v.puntos[i] + v.paso * f * (v.valores[i] + f * .5 * (v.valores[i + 1] - v.valores[i]));
   };
   // Pequeños sonidos de material al elegir una ficha. Un solo búfer mono
@@ -390,14 +415,35 @@
     quietUntil = t + RELEASE;
     src.stop(quietUntil);
   };
+  // Ubicar la voz al comenzar la frase. Evitar barridos si la cámara
+  // cambia de plano y centrar siempre la selección y la pantalla partida.
+  const situar = (a,k,e) => {
+    if (!a.createStereoPanner || e==='elige' || K.games?.FZ_CURM) return;
+    const s = K.games?._fz?.(), st = s?.st;
+    if (!st?.cam || st.s!==s.board || st.render2 || !window.THREE) return;
+    const p = s.pl?.find(p=>p.c?.pj===k && p.obj?.visible);
+    if (!p || p.obj.parent!==st.s) return;
+    const v = p.obj.getWorldPosition(new THREE.Vector3()).project(st.cam);
+    if (!(v.z >= -1 && v.z <= 1 && Math.abs(v.x) <= 1.1)) return;
+    const paneo = a.createStereoPanner();
+    paneo.pan.value = .32*v.x;
+    return paneo;
+  };
   const play = async (k, e, o, token, solicitud) => {
     if (token !== selection) return;
-    const { id, bag, take } = choose(k, e);
-    const b = await get(id), a = ac();
-    if (!a || off() || token !== selection || !bag.left.includes(take)) return;
-    // Una toma ausente sin conexión no debe bloquear el resto del repertorio.
-    if (!b) { bag.left = []; return; }
-    if (now() - solicitud > (e === 'hup' ? .16 : k === 'zorro' ? .4 : 1.2)) return;
+    let toma = choose(k,e), b, fallos;
+    while (toma) {
+      b = await get(toma.id);
+      if (off() || token !== selection || !toma.bag.left.includes(toma.take)) return;
+      if (now() - solicitud > (e === 'hup' ? .16 : k === 'zorro' ? .4 : 1.2)) return;
+      if (b) break;
+      if (!fallos) fallos = new Set();
+      fallos.add(toma.take);
+      toma = choose(k,e,fallos);
+    }
+    const a=ac();
+    if (!a || !b) return;
+    const { id, bag, take } = toma;
     const t = now(), clock = a.currentTime;
     live = live.filter(v => v.end > clock);
     // Un solo hablante y, como máximo, una respuesta próxima. Si quedan pocas
@@ -422,9 +468,12 @@
     const env = envelope(b), offset = env.inicio;
     const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
     if (len <= ATTACK + RELEASE) return;
-    const inflexion = entonar(src, start, len, k, e, o.rate);
+    const inflexion = entonar(src, start, len, k, e, o.rate, env);
     const { end } = inflexion;
-    src.connect(g).connect(a.destination);
+    let paneo;
+    try { paneo = situar(a,k,e); } catch (_) { /* Salida mono en WebKit antiguo. */ }
+    src.connect(g).connect(paneo || a.destination);
+    if (paneo) paneo.connect(a.destination);
     // La voz mantiene su ataque y su reloj. El efecto comparte la salida y
     // el fundido para que al cambiar de ficha no quede una cola superpuesta.
     const presentar = e === 'elige' && !!firmas[k];
@@ -432,7 +481,7 @@
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => {
-      src.disconnect(); g.disconnect();
+      src.disconnect(); g.disconnect(); paneo?.disconnect();
       live = live.filter(v => v.src !== src);
       K.MUS?.frase?.();
     };
@@ -486,11 +535,30 @@
     const token = selection;
     const d = PRI[e] >= 4 || e === 'hup' ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token, t); }, d) }; };
   const onScene = (g) => { if (!g) return true; if (g.userData?.fox3d) return false; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
+  // Tres descargas de fondo como máximo entre todos los personajes.
+  // Las reacciones en juego siguen entrando directamente por get().
+  const cola = new Map();
+  let enCurso = 0;
+  const precargar = () => {
+    if (off()) { cola.clear(); return; }
+    while (enCurso < 3 && cola.size) {
+      let id, orden=Infinity;
+      for (const [k,v] of cola) if (v<orden) { id=k; orden=v; }
+      cola.delete(id);
+      if (buf.has(id) || load.has(id)) continue;
+      enCurso++;
+      get(id).finally(()=>{ enCurso--; precargar(); });
+    }
+  };
+  const preparar = (id,orden) => {
+    if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
+  };
   K.VOZ = {
     PJS, EV, say, lang, mouth, hablando, reserva, off, arena, preArena: () => get('arena'),
     preZorro: () => {
       if (off()) return;
-      for (const t of Object.values(zorro).flat()) get(lang() + '/kitsune/' + t);
+      for (const t of Object.values(zorro).flat()) preparar(lang() + '/kitsune/' + t,0);
+      precargar();
     },
     zorro: e => say('zorro', e, { cut: true, vol: .82 }),
     reaccion: (k, accion) => {
@@ -508,6 +576,7 @@
         localStorage.kVoces = silencio ? '0' : '1';
       } catch (e) { return; }
       resetPending();
+      cola.clear();
       for (const key in last) delete last[key];
       live.forEach(fade); live = []; labios = [];
       K.MUS?.frase?.();
@@ -518,8 +587,9 @@
     // precarga: primero lo que suena enseguida (elegir, turno, ganar/perder), luego lo demás
     pre: (k) => {
       if (off() || !PJS.includes(k)) return;
-      salto[k].forEach(t => get(lang() + '/' + k + '/' + t));
+      salto[k].forEach(t => preparar(lang() + '/' + k + '/' + t,0));
       const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
-      ord.forEach((e, j) => setTimeout(() => { for (let v = 1; v <= (NV[e] || 3); v++) get(lang() + '/' + k + '/' + e + v); }, j * 120)); },
+      ord.forEach((e,j)=>{ for(let v=1; v<=(NV[e]||3); v++) preparar(lang()+'/'+k+'/'+e+v,j+1); });
+      precargar(); },
   };
 })();
