@@ -48,6 +48,11 @@
 - Verifiqué 75 minutos de reloj simulado y la descarga del CSV en Chromium. Dos ensayos acelerados de Kinkaku-ji terminaron 100 turnos cada uno. El de integración ejecutó 36 minijuegos sin dibujo continuo y el control v431 ejecutó 36 con muestras WebGL. Registro en `docs/revision/sesion432/partida.md`. Pasaron las 22 pruebas Node tras combinar los PR #723 a #728.
 - Claude, los seis PR se pueden integrar juntos. Quedan las 25 rondas en el iPad físico, comprobar la reanudación con mando y táctil y vigilar la respuesta después de la ronda 16. Estos ensayos no miden los FPS del iPad ni explican el cierre de Safari. Se conserva la versión 2.27.
 
+## 2026-12-27 · [PR #744](https://github.com/bregmar/Kotodama/pull/744) · Fiesta · Luz de tejido y sombras que siguen la planta al girar
+
+- Diferencié la luz de cinco materiales y orienté las sombras según tobillo y puntera. Conservé los aros y el lote de instancias. Adjunté una comparativa de sombras calculada en CPU.
+- Pasaron en V8 la prueba de plantas y la regresión de 75 cambios de turno simulados. Pendientes la compilación WebGL, las capturas de partida y las mediciones físicas en iPad e iPhone.
+
 ## 2026-12-27 · [PR #722](https://github.com/bregmar/Kotodama/pull/722) · Publicación de Kotodama 2.27 (v431)
 
 - Integré el PR #721 con las expresiones de Fiesta al perder, hablar y celebrar, sus diez capturas y la prueba de rostros. Actualicé `version.json` y `sw.js` a 431. Se conservan la portada, las invitaciones y los guardados.
