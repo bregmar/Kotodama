@@ -578,10 +578,12 @@ const observar = (g, k) => {
   const [max, ladeo, espera, estilo] = miradas[k];
   const recibir = G.FZ_ANIM?.recibir?.(k);
   const estado = { giro: 0, alto: 0, lado: 0, cara: null };
-  let previo = null, dado = false, edad = 0;
+  let previo = null, dado = false, edad = 0, vozAnterior, inicioVoz = 0;
   return (dt, libre) => {
     let giro = 0, alto = 0, lado = 0;
     estado.cara = estado.recibe = null;
+    estado.escucha = null;
+    estado.vistaX = estado.vistaY = 0;
     const tablero = S?.st && S.st.s === S.board;
     const activo = tablero && S.pl?.[S.cur]?.obj;
     // En la presentación todavía puede no haber turno. Esperar a que
@@ -591,7 +593,7 @@ const observar = (g, k) => {
     const disponible = libre && (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false, saludo, ahora;
+    let objetivo = null, premio = null, ave = false, saludo, ahora, frase;
     if (disponible) {
       ahora = performance.now();
       const foco = S.pl[S.focoPremio]?.obj;
@@ -601,10 +603,24 @@ const observar = (g, k) => {
       else if (foco?.userData.premio?.fin > ahora) { objetivo = foco; premio = foco.userData.premio; }
       else if (relevos.has(g)) { saludo = relevos.get(g); objetivo = saludo.vecino; }
       else if (anfitrion) objetivo = guia;
-      else if (S.aveTablero?.visible && S.aveTablero.parent === S.board) {
-        objetivo = S.aveTablero; ave = true;
-      } else objetivo = activo;
-      if (!objetivo.visible || objetivo.parent !== S.board || (objetivo === g && !premio)) objetivo = null;
+      else {
+        const voz = typeof K !== 'undefined' && K.VOZ?.intervencion?.();
+        if (voz && voz.k !== k && voz.evento !== 'elige') {
+          for (const p of S.pl) {
+            const o = p.obj;
+            if (o?.userData.pj !== voz.k || !o.visible || o.parent !== S.board) continue;
+            const x=o.position.x-g.position.x, z=o.position.z-g.position.z;
+            // Una voz detrás del peón no puede hacerle girar la nuca.
+            if (x*x+z*z > 81 || x*Math.sin(g.rotation.y)+z*Math.cos(g.rotation.y) < 0) continue;
+            objetivo = o; frase = voz; break;
+          }
+        }
+        if (!objetivo && S.aveTablero?.visible && S.aveTablero.parent === S.board) {
+          objetivo = S.aveTablero; ave = true;
+        }
+        objetivo ||= activo;
+      }
+      if (!objetivo?.visible || objetivo.parent !== S.board || (objetivo === g && !premio)) objetivo = null;
     }
     const tirada = !!objetivo && !premio && !ave && objetivo.userData.gaze > .35;
     const clave = premio || objetivo;
@@ -634,6 +650,20 @@ const observar = (g, k) => {
       const impulso = estilo === 'curioso' ? .063 : estilo === 'listo' ? -.034 : -.076;
       giro = propio ? 0 : peso * Math.max(-max, Math.min(max, rumbo));
       lado = peso * ladeo * eco;
+      if (frase && peso > .3) {
+        if (frase !== vozAnterior) { inicioVoz = ahora; vozAnterior = frase; }
+        const seg = Math.max(0,(ahora-inicioVoz)/1000);
+        const u = Math.min(1,Math.max(0,seg-espera*.35)/.78);
+        // Sacada corta antes del giro de cuello. La pupila vuelve al eje
+        // cuando la cabeza ya apunta al interlocutor.
+        estado.vistaX = Math.max(-.14,Math.min(.14,rumbo*.24))*peso*(1-Math.min(1,seg/.29));
+        estado.vistaY = .043*peso*Math.sin(Math.PI*u);
+        estado.escucha = frase.evento;
+        estado.respuesta = Math.sin(Math.PI*u)**2*peso;
+        estado.cara = null;
+        lado += ladeo * estado.respuesta * .34;
+        giro *= Math.min(1,seg/(espera+.035));
+      }
       // Las monedas suben antes de caer. Un ave se posa por debajo de los ojos.
       const perdido = premio?.tipo === 'pierde';
       const altura = dado ? 1.65 : ave ? -.72 : premio ? (perdido ? -.4 : 1.2)
@@ -651,7 +681,7 @@ const observar = (g, k) => {
           lado += r.lado;
         }
       }
-      if (peso > .45 && t > .035 && fase < .88) {
+      if (!frase && peso > .45 && t > .035 && fase < .88) {
         if (perdido) estado.cara = propio ? 'sad' : 'focus';
         else if (premio) estado.cara = fase < .38 ? 'ilusion' : 'smile';
         else estado.cara = estilo === 'listo' ? 'focus' : 'smile';

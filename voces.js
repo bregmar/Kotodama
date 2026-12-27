@@ -368,6 +368,16 @@
   // onended puede llegar antes de oír la cola. Conservar solo los datos de
   // amplitud de las últimas frases, sin retener nodos de audio ni temporizadores.
   let labios = [];
+  // La persona que escucha sigue la frase, incluidas las pausas entre
+  // palabras. Con auriculares importa el instante de salida al altavoz.
+  const intervencion = () => {
+    if (!labios.length) return null;
+    const a = labios[0].a;
+    if (a.state !== 'running') return null;
+    const ahora = audible(a);
+    for (const v of labios) if (ahora >= v.start && ahora < v.end) return v.frase;
+    return null;
+  };
   // null deja el gesto original. Cero devuelve la mandíbula a su posición de reposo.
   // El segundo argumento es opcional y se reutiliza por cara. La apertura
   // escalar conserva su significado para el dragón y los demás lectores.
@@ -493,7 +503,7 @@
     const heard = audible(a);
     if (o.cut) labios = [];
     labios = labios.filter(v => v.a === a && v.end > heard).slice(-2);
-    labios.push({ k, a, start, env, offset, ...inflexion });
+    labios.push({ k, a, start, env, offset, frase:{ k, evento:e }, ...inflexion });
     const previous = bag.last;
     const undo = () => {
       if (bag.last !== take) return;
@@ -554,7 +564,7 @@
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
   K.VOZ = {
-    PJS, EV, say, lang, mouth, hablando, reserva, off, arena, preArena: () => get('arena'),
+    PJS, EV, say, lang, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
     preZorro: () => {
       if (off()) return;
       for (const t of Object.values(zorro).flat()) preparar(lang() + '/kitsune/' + t,0);

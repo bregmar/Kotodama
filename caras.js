@@ -650,6 +650,7 @@
   };
   let heard = null, heardAt = -Infinity;
   const speaker = now => {
+    if (K.VOZ.intervencion) return K.VOZ.intervencion()?.k;
     if (now < heardAt || now - heardAt >= 50) {
       heardAt = now;
       heard = null;
@@ -788,7 +789,23 @@
           // brazos comparten reloj. Un golpe, una voz o un gesto explícito
           // conservan la prioridad, incluso a mitad de la recompensa.
           const recibo = suave && now > until && hold === 'idle' && mirada?.recibe;
-          if (recibo?.propio) {
+          if (recibo && !recibo.propio && recibo.sorpresa != null) {
+            // Quien observa sigue la moneda y responde al compañero. Al
+            // perder fichas se relaja la ceja y descienden las comisuras.
+            const intensidad = risa ? .4 + .44*risa[2] : .62;
+            if (!CL) {
+              WT[4] = intensidad * recibo.sorpresa;
+              WT[1] = .66 * recibo.risa;
+              WT[2] = .78 * recibo.pena;
+              WT[3] = 0;
+              WT[0] = .11 * recibo.pena;
+            }
+            if (d.mouth) {
+              WT[5] = intensidad * recibo.sonrisa;
+              WT[6] = .62 * recibo.pena;
+              WT[jaw] = .64 * recibo.boca;
+            }
+          } else if (recibo?.propio) {
             if (!CL) {
               WT[4] = .82 * recibo.sorpresa;
               WT[1] = recibo.risa;
@@ -839,7 +856,22 @@
               WT[6] *= 1 - .23 * apertura;
               WT[jaw] = apertura;
             }
-          } else if (voiced && !CL && neutral) {
+          } else if (suave && mirada?.escucha && !recibo && now > until && hold === 'idle' && !auto) {
+            const e = mirada.escucha, u = mirada.respuesta;
+            const pena = e === 'pierde' || e === 'auch' || e === 'enojo';
+            const sorpresa = e === 'wow' || e === 'goshuin' || e === 'objeto';
+            const eco = risa ? .28+.31*risa[2] : .38;
+            if (!CL) {
+              WT[4] = (sorpresa ? .78 : .18)*u;
+              WT[1] = pena || sorpresa ? 0 : .39*u;
+              WT[2] = pena ? .63*u : 0;
+            }
+            if (d.mouth) {
+              WT[5] = pena ? 0 : eco*u;
+              WT[6] = pena ? .36*u : 0;
+              WT[jaw] = sorpresa ? .24*u : .084*u;
+            }
+          } else if (voiced && !CL && neutral && !recibo) {
             const other = speaker(now);
             if (other && other !== voice) {
               if (now > listenUntil) listenAt = now + listenDelay;
@@ -854,7 +886,7 @@
           // En una pausa del tablero primero sigue el gesto con los ojos y
           // después sonríe. Cede al habla, la escucha y las acciones del juego.
           const pausa = suave && now > until && cur === 'idle' && !auto && !recibo &&
-            opening == null && now >= listenUntil && root.userData.pausaFiesta;
+            opening == null && !mirada?.escucha && now >= listenUntil && root.userData.pausaFiesta;
           if (pausa) {
             if (!CL) {
               WT[4] = pausa.atencion;
@@ -938,8 +970,8 @@
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
             // dirige al objetivo. La respuesta se modula por personaje.
-            const x = suave ? cl((mirada?.giro || 0) * .62 + (pausa?.vistaX || 0), -.175,.175) : 0;
-            const y = suave ? cl((mirada?.alto || 0) * .76 + (pausa?.vistaY || 0) +
+            const x = suave ? cl((mirada?.giro || 0) * .62 + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
+            const y = suave ? cl((mirada?.alto || 0) * .76 + (pausa?.vistaY || mirada?.vistaY || 0) +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
             const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;

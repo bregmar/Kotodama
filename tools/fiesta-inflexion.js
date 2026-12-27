@@ -44,8 +44,11 @@ async function prueba(hueco, x, izq, rate, faltan) {
   for(let i=0;i<60;i++){
     a.currentTime=inicio+(final-inicio)*i/60;
     assert(Number.isFinite(K.VOZ.mouth('neko')));
+    assert.equal(K.VOZ.intervencion()?.k,'neko');
+    assert.equal(K.VOZ.intervencion()?.evento,'gana');
   }
   a.currentTime=final+.01;
+  assert.equal(K.VOZ.intervencion(),null);
   assert.equal(K.VOZ.mouth('neko'),null);
   return valores;
 }
