@@ -1,5 +1,5 @@
 // Kotodama: acabado de juguete para los tableros de la Fiesta (G.FZ_PULIDO).
-// Se llama una vez al armar el tablero: casillas gruesas con borde redondeado y cara de caramelo (anillo blanco),
+// Se llama una vez al armar el tablero: casillas gruesas con borde redondeado y esmalte propio del lugar,
 // copas de árboles, arbustos y rocas con sombreado suave (sin facetas), destellos sobre las casillas especiales
 // y casillas que respiran. Todo con mallas compartidas: casi no suma draw calls (pensado para iPad).
 (function () {
@@ -39,34 +39,105 @@ const baseGeo = (big) => {
   g.setAttribute('uv', new (T().Float32BufferAttribute)(uv,2));
   return GC[id] = g;
 };
-const corona = () => {
+// Laca, esmalte, metal y acento de cada lugar. El marco identifica el mapa,
+// la cara del centro sigue indicando qué sucede cuando se pisa la casilla.
+const lacas = {
+  sensoji:    ['#8b1e30','#dd4b38','#ffdb7e','#fff4d8'],
+  chureito:   ['#313e87','#4867bf','#ffe5bc','#ffa0c4'],
+  katsuoji:   ['#5c1822','#ad3825','#ffcc61','#ff8651'],
+  kinkakuji:  ['#074e51','#0c8580','#ffcf55','#fffbbe'],
+  ginkakuji:  ['#25456b','#5388a8','#defaff','#8bf2e5'],
+  yasaka:     ['#552155','#9c3273','#ffce6b','#ff9b86'],
+  nara:       ['#1c4b44','#318769','#ffde90','#e0ff96'],
+  shibuya:    ['#21154e','#483899','#8ffaff','#ff70cf'],
+  kasuga:     ['#2c174f','#564083','#ffd387','#ff984b'],
+  zojoji:     ['#1d315b','#4262a6','#d6f4ff','#ffb498']
+};
+// Motivos de 30 px sobre el anillo de 36 px. Las siluetas cerradas conservan
+// la forma con los mipmaps, sin trazos subpíxel que centelleen al girar.
+const insignia = (g, id, oro, acento) => {
+  const pintar = (d, c) => { g.fillStyle = c; g.fill(new Path2D(d)); };
+  const flor = (n, c) => {
+    g.save();
+    for (let k = 0; k < n; k++) {
+      pintar('M0 1Q-12-9-3-15L0-12 3-15Q12-9 0 1', c);
+      g.rotate(2*Math.PI/n);
+    }
+    g.restore();
+    g.fillStyle = oro; g.beginPath(); g.arc(0,0,4,0,Math.PI*2); g.fill();
+  };
+  switch (id) {
+    case 'chureito': // Fuji nevado
+      pintar('M-21 10L-6-12H6L21 10Z',oro);
+      pintar('M-21 10L-9-3 -5 2 0-2 5 3 9-3 21 10Z',acento); break;
+    case 'katsuoji': // arce
+      pintar('M-2 14V8L-15 6 -11 2 -18-6 -8-3 -9-12 -3-6 0-16 4-6 10-12 8-3 18-6 11 2 15 6H2V14Z',oro); break;
+    case 'kinkakuji': // abanico de pan de oro
+      pintar('M-18-5Q0-24 18-5L4 11H-4Z',oro);
+      pintar('M-5-13Q0-16 5-13L1 7H-1Z',acento);
+      pintar('M-6 12Q0 7 6 12L4 15H-4Z',oro); break;
+    case 'ginkakuji': // ondas de la arena rastrillada
+      g.strokeStyle = oro; g.lineWidth = 4;
+      for (const r of [6,13,20]) { g.beginPath(); g.arc(0,9,r,Math.PI,Math.PI*2); g.stroke(); }
+      break;
+    case 'yasaka': // farol de fiesta con fleco
+      pintar('M-7-10Q-20 0-6 10H6Q20 0 7-10Z',acento);
+      pintar('M-6-14H6V-10H-6ZM-6 9H6V13H-6ZM-3-10H3V9H-3Z',oro); break;
+    case 'nara': // huella de un ciervo y brotes
+      for (let i=0; i<2; i++) {
+        pintar('M3-13C1-8-2 12 7 12C17 10 12-5 3-13Z',oro);
+        pintar('M14 0Q15-9 23-8Q21-1 14 0Z',acento);
+        g.scale(-1,1);
+      }
+      break;
+    case 'shibuya': // pasos de peatones
+      g.transform(1,0,-.32,1,0,0);
+      for (let j=-2; j<=2; j++) { g.fillStyle=j===0?acento:oro; g.fillRect(8*j-2.5,-11,5,22); }
+      break;
+    case 'kasuga': // tōrō de piedra iluminado
+      pintar('M-9-6H9V6H-9Z',acento);
+      pintar('M-16-5L-6-11 0-16 6-11 16-5ZM-10 4H10L3 9 9 14H-9L-3 9Z',oro); break;
+    case 'zojoji': // torre de Tokio
+      pintar('M-3-16H3L5-6H9V-2H6L14 12H7Q0 0-7 12H-14L-6-2H-9V-6H-5Z',acento);
+      pintar('M-9-6H9V-2H-9ZM-11 4H11V7H-11Z',oro); break;
+    default: flor(5, acento);
+  }
+};
+const corona = (id) => {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 512;
   const g = cv.getContext('2d');
   if (!g) return null;
   g.translate(256,256);
-  const disco = (x,y,r,c) => {
-    g.fillStyle = c; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+  const [tinta, laca, oro, acento] = lacas[id] || lacas.sensoji;
+  const barniz = g.createLinearGradient(-180,-180,180,180);
+  [tinta,laca,tinta,laca,tinta].forEach((c,i) => barniz.addColorStop(i/4,c));
+  const metal = g.createLinearGradient(80,-220,-80,220);
+  [oro,'#ffffe9',oro,'#fffce4',oro].forEach((c,i) => metal.addColorStop(i/4,c));
+  const disco = (r,c) => {
+    g.fillStyle = c; g.beginPath(); g.arc(0,0,r,0,Math.PI*2); g.fill();
   };
-  // Dos hilos de oro, una sombra bajo el esmalte y ocho flores de ciruelo.
-  for (const [r,c] of [[366,'#fffdf4'],[245,'#bf702d'],[241,'#ffe595'],
-                       [238,'#fff7df'],[208,'#faca68'],[204,'#a25130'],[199,'#623343']]) {
-    disco(0,0,r,c);
-  }
-  for (let j = 0; j < 8; j++) {
-    g.rotate(Math.PI/4);
-    g.save(); g.translate(0,223);
-    for (let i = 0; i < 5; i++) {
-      g.rotate(Math.PI*2/5);
-      disco(0,7,5.4,'#d99039'); disco(0,6,4.6,'#ffc967');
+  disco(365,'#fffdf4'); disco(248,tinta); disco(245,metal); disco(238,barniz);
+  disco(207,metal); disco(202,'#553045');
+  // Ocho sellos unidos por un filete y una incrustación. El metal más ancho
+  // de los dos cantos separa los colores del tablero de los de la acción.
+  for (let j=0; j<8; j++) {
+    g.save(); g.translate(0,-223);
+    insignia(g,id,oro,acento);
+    g.restore();
+    g.rotate(Math.PI/8);
+    g.beginPath(); g.arc(0,0,223,-Math.PI/2-.26,-Math.PI/2+.26);
+    g.lineWidth = 4; g.strokeStyle = metal; g.stroke();
+    g.save(); g.translate(0,-223);
+    if (id==='chureito') insignia(g,'sensoji',oro,acento);
+    else {
+      g.fillStyle = acento;
+      g.fill(new Path2D('M-20 0L0-10 20 0 0 10Z'));
     }
-    disco(0,0,4,'#fffbee'); g.restore();
-    for (let k = 0; k < 2; k++) {
-      g.beginPath(); g.arc(0,0,222,.09+k*.32,.375+k*.32);
-      g.lineWidth=3; g.strokeStyle='#e9ae52'; g.stroke();
-    }
+    g.restore(); g.rotate(Math.PI/8);
   }
   const t = new (T().CanvasTexture)(cv);
+  t.name = 'fz-laca-' + id;
   t.colorSpace = 'srgb'; t.anisotropy = 4;
   return t;
 };
@@ -150,14 +221,15 @@ const icoTex = (k, hex) => { if (ICO[k]) return ICO[k]; const cv = document.crea
   const t = new TH.CanvasTexture(cv); t.colorSpace = TH.SRGBColorSpace || 'srgb'; t.anisotropy = 4; return ICO[k] = t; };
 
 // ---------- casillas de juguete ----------
-let baseM = null, seaM = null, flechaM = null;
+let flechaM = null;
 const tiles = (st, S) => {
   const TH = T(); if (!S.tiles) return;
-  if (!baseM) {
-    baseM = new TH.MeshStandardMaterial({ map:corona(), vertexColors:true, roughness:.42, metalness:.09 });
-    seaM = baseM.clone(); seaM.color.set(0xbacfeb);
-    flechaM = new TH.MeshBasicMaterial({ vertexColors:true, side:TH.DoubleSide });
-  }
+  // Una textura por escena, compartida con la variante de agua. Stage la
+  // libera junto al tablero, sin retener un lienzo por mapa visitado.
+  const id = G.FZ_BOARDS?.[S.bi]?.id;
+  const baseM = new TH.MeshStandardMaterial({ map:corona(id), vertexColors:true, roughness:.42, metalness:.09 });
+  const seaM = baseM.clone(); seaM.color.set(0xbacfeb);
+  if (!flechaM) flechaM = new TH.MeshBasicMaterial({ vertexColors:true, side:TH.DoubleSide });
   const live = [];
   S.tiles.forEach((t, i) => { const n = S.nodes[i], g = t.g, big = n.k === 'shrine' ? 1.5 : 1, base = g.children[0], top = t.top; if (!base || !top || !top.material) return;
     base.geometry = baseGeo(big); base.material = n.sea ? seaM : baseM;
