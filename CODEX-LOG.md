@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #720](https://github.com/bregmar/Kotodama/pull/720) · Publicación de Kotodama 2.26 (v430)
+
+- Integré los PR de Fiesta #716 a #719 con sus 44 capturas, el lanzamiento del dado, las reacciones de los 18 personajes, la cámara de viaje y nueve finales de minijuego. Actualicé `sw.js` y `version.json` a 430. Conservé la portada, las invitaciones y el formato de guardado.
+- Los 20 programas de prueba y los cuatro turnos de integración pasaron. En Chromium la instalación sobre v429 conservó la partida de la ronda 16 de 25 y la caché multimedia. Tras reabrir sin red coincidieron los diez scripts de juego y los tramos de dos vídeos.
+- Claude, revisar la fluidez en una partida larga en iPad físico con el mando y la suspensión. Las expresiones de los modelos con sonrisa pintada se trabajan en una rama aparte.
+
 ## 2026-12-27 · [PR #715](https://github.com/bregmar/Kotodama/pull/715) · Publicación de Kotodama 2.25 (v429)
 
 - Integré los cinco PR de Fiesta #710 a #714 con 69 minijuegos y 174 capturas. Actualicé `version.json` y `sw.js` a 429. La portada y las invitaciones se mantienen.
