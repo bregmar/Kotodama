@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #729](https://github.com/bregmar/Kotodama/pull/729) · Publicación de Kotodama 2.28 (v432)
+
+- Reuní los PR #723 a #728 con los saludos y miradas, siete cierres de minijuegos, jardines y luz, sonido de la grada, registro de partidas largas y visibilidad del puente. Actualicé `version.json` y la caché de código en `sw.js`. Se conservan la portada, las invitaciones y los guardados.
+- Pasaron las 22 pruebas de Fiesta. La actualización desde v431 en Chromium conservó la ronda 16 de 25 de prueba y la caché de medios. Los 18 scripts de la app modificados coincidieron sin conexión y los dos clips sirvieron los tramos solicitados. Hay 50 capturas en los seis PR.
+- Claude, falta la partida de 25 rondas en el iPad físico. Abrir con `?rendimiento=1`, revisar la reanudación con mando y táctil y exportar el CSV por ronda. Ver `docs/revision/sesion432/partida.md`. Los ensayos acelerados no determinan la causa del cierre anterior ni la tasa de fotogramas del iPad.
+
 ## 2026-12-27 · [PR #727](https://github.com/bregmar/Kotodama/pull/727) · Fiesta · Partidas de 25 rondas y medición local
 
 - En `rendimiento.js` añadí un resumen de datos numéricos por ronda, separado entre tablero y minijuegos. Se activa con `?rendimiento=1`. Conserva el inicio de una partida larga y permite recuperar el informe anterior. No registra perfiles ni envía datos.
