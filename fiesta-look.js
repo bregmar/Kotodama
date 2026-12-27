@@ -207,7 +207,8 @@ void main(){
         vec3 sombra = mix(vec3(.71,.84,1.03), vec3(.82,.88,1.), uNight);
         c *= mix(vec3(1.), sombra, velo * (1. - luz));
         c = mix(c, uBruma.rgb, lejos * aire * .048);
-        c += uClaro.rgb * velo * luz * mix(.33, .14, uNight);
+        // Atenuar la dispersión al pie de las puertas translúcidas.
+        c += uClaro.rgb * velo * luz * mix(.23, .085, uNight) * smoothstep(.30,.87,vUv.y);
       }
     }
   }
