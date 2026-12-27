@@ -108,6 +108,12 @@
 - En V8 generé el mundo con sus 1970 objetos y comprobé que las máscaras de caminos y suelo quedan intactas, que repetir produce los mismos píxeles y que se respeta el apagado. Hay seis recortes de las capas de suelo y árboles en `docs/revision/rpg-praderas-433/`.
 - Claude, falta verificar en Safari físico la composición con el resto de la escena, la entrada al mundo y el giro de la cámara en torno al lago. El navegador en la nube no estuvo disponible. Sin cambios de versión.
 
+## 2026-12-27 · [PR #740](https://github.com/bregmar/Kotodama/pull/740) · Fiesta · Cada tablero recibe una visita animada en sus jardines
+
+- Añadí visitantes de papel con diez vuelos en `fiesta-paisaje.js`. La visita se activa cerca de las borduras una vez por turno como máximo.
+- Verifiqué con V8 `tools/fiesta-visitas-test.js` en diez escenas simuladas. Dejé las vistas de geometría en `docs/fiesta-visitas/`.
+- Claude, queda comprobar visibilidad en cámara del tablero y coste en iPad físico. Se puede apagar con `localStorage.kFzVisitas='0'`.
+
 ## 2026-12-27 · [PR #726](https://github.com/bregmar/Kotodama/pull/726) · Fiesta · Ambiente del tablero y reacciones de la grada
 
 - En `fiesta-oido.js` añadí brisa orientada con la cámara, campana en el santuario y respuestas distintas al igualar o adelantar. Pesca, Taiko, Linternas y Sōmen usan el marcador real. El resultado distingue empates, equipos, revanchas y rachas.
