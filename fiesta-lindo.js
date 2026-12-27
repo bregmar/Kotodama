@@ -250,7 +250,8 @@ LI.clouds = (st, S) => { const TH = T(), s = st.s, grp = new TH.Group(); grp.nam
 LI.occ = (st, S) => { const TH = T(), s = st.s, L = [], bx = new TH.Box3(), sp = new TH.Sphere(), skip = new Set((S.pl || []).map(p => p.obj).concat((S.tiles || []).map(t => t && t.g), [S.monk, S.lobby && S.lobby.g]).filter(Boolean));
   const bad = (o) => { let b = false; o.traverse(c => { if (c.isSkinnedMesh || c.isInstancedMesh || c.isLight || c.isSprite || c.isPoints || (c.userData && (c.userData.tile || c.userData.cara))) b = true; }); return b; };
   s.updateMatrixWorld(true);
-  s.children.forEach(o => { if (!o.visible || skip.has(o) || o === S.templeObj || S.sby?.faroles?.includes(o) || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
+  // El paso de Kinkaku-ji ya despeja solo la silueta de los viajeros.
+  s.children.forEach(o => { if (!o.visible || o.userData.occlusionLocal || skip.has(o) || o === S.templeObj || S.sby?.faroles?.includes(o) || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
     L.push({ o, off: sp.center.clone().sub(o.position), r: sp.radius, hid: false }); });
   if (!L.length) return; let fr = 0; const C = new TH.Vector3(), Q = new TH.Vector3(), AB = new TH.Vector3();
   st.upd.push(() => { if ((fr++ & 3) !== 0) return; const on = st.s === S.board && !G.FZ_CURM && localStorage.kFzOcc !== '0';

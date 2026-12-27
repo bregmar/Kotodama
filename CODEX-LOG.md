@@ -126,6 +126,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #701](https://github.com/bregmar/Kotodama/pull/701) · Fiesta · Puente giratorio de Kinkaku-ji
+
+- `fiesta-scene2.js` y `fiesta-lindo.js` añaden cedro, remates de laca y latón, apoyo sobre las tablas y visibilidad localizada al cruzar.
+- Pasaron `tools/fiesta-puente.js` con 1.480 comprobaciones de altura y `tools/fiesta-senderos.js`. Comparativas WebGL a 390, 820 y 1180 px en `docs/revision/taiko427`.
+- Para Claude queda medir el rendimiento sostenido y revisar el cruce de las dos rutas en iPad físico.
+
 ## 2026-12-27 · [PR #694](https://github.com/bregmar/Kotodama/pull/694) · Arena · Gestos de Draconte y Guardián Loto
 
 - arena-data.js reemplaza las ocho peticiones fallidas por reacciones dibujadas en código. Se conservan las otras 1.236 rutas de las 311 formas.
