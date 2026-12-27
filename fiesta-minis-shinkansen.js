@@ -49,6 +49,20 @@ const liveryTex = (c) => X().canvasTex(1024, 256, (g, W, H) => { const ux = (x) 
   g.strokeStyle = 'rgba(120,128,136,.45)'; g.lineWidth = 1.5; for (const x of [-4.1, -9.05]) { g.beginPath(); g.moveTo(ux(x), vy(.95)); g.lineTo(ux(x), vy(.15)); g.stroke(); }
   // ventanilla lateral de la cabina
   { const x0 = ux(-3.05), w = ux(-3.85) - x0, y0 = vy(.8), h = vy(.58) - y0; g.fillStyle = '#121a2c'; g.beginPath(); g.moveTo(x0, y0 + h * .55); g.quadraticCurveTo(x0 + w * .2, y0, x0 + w, y0); g.lineTo(x0 + w, y0 + h); g.lineTo(x0 + w * .15, y0 + h); g.fill(); }
+  // La vista alta del iPad también muestra el color del conductor.
+  // El vidrio curvo se pinta siguiendo las UV, sin superficies que se solapen.
+  g.fillStyle = hc;
+  g.fillRect(ux(-.72), 0, ux(-9.9), vy(.9));
+  g.fillRect(ux(-.56), vy(.26), ux(-10), vy(.22) - vy(.26));
+  g.fillStyle = 'rgba(255,255,255,.66)';
+  g.fillRect(ux(-.85), vy(.93), ux(-9.5), 3);
+  const glass = g.createLinearGradient(0, 0, 0, vy(.7));
+  glass.addColorStop(0, '#5699ba'); glass.addColorStop(.27, '#285277'); glass.addColorStop(1, '#101f37');
+  g.fillStyle = glass; g.strokeStyle = '#d2e8f6'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(ux(-1.96), -4); g.quadraticCurveTo(ux(-2.2), vy(.74), ux(-3.67), vy(.74));
+  g.lineTo(ux(-3.76), -4); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = 'rgba(239,255,255,.45)';
+  g.beginPath(); g.moveTo(ux(-2.6), 0); g.lineTo(ux(-3.08), 0); g.lineTo(ux(-3.44), vy(.79)); g.closePath(); g.fill();
   // letras del tren y número de coche
   g.fillStyle = '#1d3b8f'; g.font = '700 22px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ことだま  KOTODAMA', ux(-6.7), vy(.215)); g.fillStyle = '#6a737c'; g.font = '600 14px system-ui'; g.fillText('1', ux(-4.9), vy(.6));
   // suciedad suave abajo
@@ -56,9 +70,6 @@ const liveryTex = (c) => X().canvasTex(1024, 256, (g, W, H) => { const ux = (x) 
 let _lg = null;
 const train = (c, st) => { const TH = T(), g = new TH.Group(), FX2 = G.FZ_FX2;
   const body = new TH.Mesh(_lg || (_lg = loftGeo()), new TH.MeshStandardMaterial({ map: liveryTex(c), roughness: .26, metalness: .12 })); body.castShadow = body.receiveShadow = true; g.add(body);
-  // parabrisas: vidrio oscuro que sigue la subida de la nariz
-  const glass = Mt(0x0c1426, { roughness: .08, metalness: .6 }), q = prof(.66, 0), ws = mesh(new TH.SphereGeometry(.5, 24, 12), glass, -2.95, q.yt - .15, 0); ws.scale.set(1.9, .34, .9); ws.rotation.z = -.3; ws.castShadow = false; g.add(ws);
-  const rim = mesh(new TH.SphereGeometry(.5, 24, 12), Mt(0xeef0f2, { roughness: .3 }), -2.98, q.yt - .19, 0); rim.scale.set(2.0, .34, .98); rim.rotation.z = -.3; g.add(rim);
   // faros (y su brillo)
   const lamp = Mt(0xfff6d8, { emissive: 0xfff0c0, emissiveIntensity: 1.4, roughness: .2 }), hq = prof(.3, 0);
   for (const s of [-1, 1]) { const l = mesh(new TH.SphereGeometry(.5, 14, 8), lamp, -1.32, hq.yb + .12, s * hq.a * .86); l.scale.set(.34, .08, .14); l.rotation.y = s * .5; g.add(l);
@@ -123,6 +134,7 @@ const paisShk = (st, sc, n, W2, ZP) => { const TH = T(), PA = G.FZ_PAIS2, FX2 = 
     for (let q = 0; q < 3; q++) V.tree(pick(['sakura', 'pino', 'cedro', 'bambu', 'verde']), x + rnd(-6, 6), z - rnd(2.5, 4), rnd(4.5, 7.5)); });
   // bosque al fondo, árboles sueltos junto al camino
   V.belt({ kinds: ['cedro', 'cedro', 'pino', 'sakura', 'bambu', 'verde'], n: 70, x0: -260, x1: 100, z0: zb - 60, z1: zb - 46, s0: 7, s1: 11 });
+  for (let x = -61; x <= 16; x += 5.5) V.tree('sakura', x, zb - 1, 4.8 + Math.sin(x));
   for (let x = -240; x < 80; x += rnd(9, 16)) { if (x > -16 && x < 24) continue; V.tree(pick(['sakura', 'pino', 'verde', 'sakura']), x, zb - rnd(.5, 2.2), rnd(4.2, 6)); }
   // postes de luz de madera con cables a lo largo del camino
   const B = FX2.B(), poles = []; for (let x = -240; x <= 80; x += 22) { const pz = zb - 2.6; B.add('cyl', x, 3, pz, .22, 6, .22, 0x8a7a66); B.add('box', x, 5.6, pz, .1, .1, 1.5, 0x5a4a3a); for (const s of [-.6, 0, .6]) B.add('cyl', x, 5.72, pz + s, .08, .14, .08, 0xe8e2d6); B.add('cyl12', x, 4.9, pz + .25, .4, .55, .4, 0x7a8088); poles.push(x); }
@@ -152,15 +164,19 @@ const tracks = (sc, zs, W2) => { const TH = T(), FX2 = G.FZ_FX2, L = XB - XA, XM
     const m = B.mesh({ m: { roughness: .32, metalness: .35, flatShading: true }, cast: false }); sc.add(m); }
 };
 const catenary = (sc, zs, W2) => { const FX2 = G.FZ_FX2; if (!FX2) return; const B = FX2.B(), CW = 3.6, MW = 4.25, BY = 4.9, zp = -W2 - .75, zf = W2 + .9, gal = 0x8c949c, dk = 0x3a3330;
-  const px = []; for (let x = XA + 5; x <= XB - 2; x += 12) { if (x > -14 && x < 22) continue; px.push(x); }
+  const px = []; for (let x = XA + 5; x <= XB - 2; x += 12) { if (x > -68 && x < 12) continue; px.push(x); }
   px.forEach((x) => { // poste de celosía (perfil H con travesaños), base de concreto y ménsula que cruza las vías
     B.add('box', x, .3, zp, .7, .6, .7, 0xb0aca4); B.add('box', x, BY / 2 + .3, zp - .08, .26, BY + .3, .06, gal); B.add('box', x, BY / 2 + .3, zp + .08, .26, BY + .3, .06, gal); for (let y = .9; y < BY; y += .55) B.seg([x - .12, y, zp], [x + .12, y + .5, zp], .025, .025, gal, 'cyl6');
     B.add('box', x, BY, (zp + zf) / 2 - .4, .14, .14, zf - zp + .4, gal); B.add('box', x, BY - .55, (zp + zf) / 2 - .4, .1, .1, zf - zp + .1, gal);
     for (let z = zp + .4; z < zf - .3; z += .9) B.seg([x, BY - .55, z], [x, BY, z + .45], .03, .03, gal, 'cyl6'); B.seg([x, BY - 1.6, zp], [x, BY - .55, zp + 1.6], .05, .05, gal, 'cyl6');
     zs.forEach((z) => { for (let k = 0; k < 4; k++) B.add('cyl12', x, BY - .7 - k * .09, z, .17, .05, .17, 0x8a4a2a); B.add('cyl', x, BY - .62, z, .05, .2, .05, dk); B.seg([x, BY - .95, z], [x, MW, z], .02, .02, dk, 'cyl6'); B.seg([x, MW - .1, z], [x - .6, CW + .02, z + .12], .02, .02, gal, 'cyl6'); }); });
   // cables: mensajero con curva entre postes, péndolas y el hilo de contacto recto
-  const sup = [XA, ...px, XB]; zs.forEach((z) => { B.add('cyl', (XA + XB) / 2, CW, z + .08, .035, XB - XA, .035, dk, 0, 0, Math.PI / 2);
-    for (let k = 0; k < sup.length - 1; k++) { const a = sup[k], b = sup[k + 1], ns = Math.max(2, Math.round((b - a) / 3)); let prev = [a, MW, z];
+  // Catenaria en la vía abierta. Despejar el tramo de frenado y los retratos.
+  const sup = [XA, ...px, XB]; zs.forEach((z) => {
+    for (let k = 0; k < sup.length - 1; k++) { const a = sup[k], b = sup[k + 1];
+      if (a < 0 && b > 0) continue;
+      B.add('cyl', (a + b) / 2, CW, z + .08, .035, b - a, .035, dk, 0, 0, Math.PI / 2);
+      const ns = Math.max(2, Math.round((b - a) / 3)); let prev = [a, MW, z];
       for (let q = 1; q <= ns; q++) { const u = q / ns, y = MW - Math.sin(u * Math.PI) * .42 * Math.min(1, (b - a) / 12), p = [a + (b - a) * u, y, z]; B.seg(prev, p, .025, .025, dk, 'cyl6'); if (q < ns) B.seg([p[0], CW, z + .04], p, .012, .012, 0x6a6058, 'cyl6'); prev = p; } } });
   sc.add(B.mesh({ m: { roughness: .5, metalness: .55 }, cast: false })); };
 
@@ -223,15 +239,41 @@ const station = (st, sc, ZP, W2) => { const TH = T(), FX2 = G.FZ_FX2, C = X(), x
 
 // Una sola señal para todas las vías. La posición y los puntos salen de la
 // misma predicción física, tanto en el Express como con lluvia.
-const OPEN = -.5, CLOSE = .74; // entrada desde el verde, salida después del azul
+const OPEN = -.55, CLOSE = .82; // entrada desde el verde, salida después del azul
 const brakeGuide = (x, speed, decel, gold) => {
   const miss = x + speed * speed / (2 * decel);
   const t = miss / Math.max(.01, speed);
   const d = Math.abs(t);
-  const offset = d < gold ? .4 * d / gold : d < .5 ? .4 + (d - gold) * .8 / (.5 - gold) : 1.2 + (d - .5) * 1.3 / (CLOSE - .5);
+  const offset = d < gold ? .4 * d / gold : d < -OPEN ? .4 + (d - gold) * .8 / (-OPEN - gold) : 1.2 + (d + OPEN) * 1.3 / (CLOSE + OPEN);
   return { t, x: Math.sign(t) * offset };
 };
-const scores = x => Math.abs(x) < .4 ? 5 : Math.abs(x) < 1.2 ? 3 : Math.abs(x) < 2.5 ? 1 : 0;
+const scores = x => Math.abs(x) < .4 ? 5 : Math.abs(x) <= 1.2 ? 3 : Math.abs(x) < 2.5 ? 1 : 0;
+// El rival reacciona a la misma señal que el jugador. Nadie puede
+// anticiparla ni pulsar en el primer fotograma del verde.
+const reaction = (cpu, rain) => {
+  const spread = G.FZ_K(cpu, 'b', rain ? .66 : .58);
+  return rnd(Math.max(OPEN + .16, -spread), spread);
+};
+// Mantener la distancia exacta tanto en 30 como en 60 pasos por segundo.
+// La frenada se calcula una sola vez. Un segundo toque no cambia el destino.
+const lockBrake = (p, guide) => {
+  if (p.target != null || guide.t < OPEN) return false;
+  p.emer = guide.t >= CLOSE;
+  p.needle = Math.min(CLOSE, guide.t);
+  p.target = p.emer ? Math.max(3, p.x + 1) : guide.x;
+  p.autoA = p.v * p.v / (2 * Math.max(.1, p.target - p.x));
+  return true;
+};
+const roll = (p, dt, timeout) => {
+  const dec = p.target != null ? p.autoA : .8;
+  const travel = Math.min(dt, p.v / dec);
+  p.x += (p.v - dec * travel * .5) * travel;
+  p.v = Math.max(0, p.v - dec * dt);
+  if (p.v <= 0 || p.x > 30 || timeout) {
+    p.stop = true; p.v = 0;
+    if (p.target != null) p.x = p.target;
+  }
+};
 const cab = document.createElement('style');
 cab.textContent = `
 #fzov .fz-tag.fz-cab:not(:empty){padding:0;box-sizing:border-box;width:clamp(25px,4vmin,37px);aspect-ratio:1;border:2px solid white;border-radius:50%;background:radial-gradient(at 40% 20%,white,var(--c) 77%);box-shadow:0 0 0 2px var(--c),0 3px 4px #10214699}
@@ -241,6 +283,10 @@ cab.textContent = `
 .shk-panel{padding:.42em .75em .68em;background:linear-gradient(155deg,#224581,#122047 75%);border:.14em solid #fff;border-radius:1em;box-shadow:inset 0 -4px #090e303d,0 4px 0 #0b1f40,0 8px 14px #13274744}
 .shk-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .shk-heading small{font-weight:800;font-size:.8em;color:#d5eaff}
+.shk-lights{display:flex;gap:.2em;border-radius:1em;background:#081833;padding:.23em;border:1px solid #fff5}
+.shk-lights i{display:block;width:.68em;height:.68em;border-radius:50%;background:radial-gradient(at 35% 25%,#6884a8,#233453 63%);box-shadow:inset 0 2px 3px #0004}
+.shk-lights .lit{background:radial-gradient(at 35% 25%,#fffde4,#ffad22 63%);box-shadow:0 0 8px #ffc145}
+.shk-lights.on .lit{background:radial-gradient(at 35% 25%,#fff,#28ef9f 65%);box-shadow:0 0 8px #27ff9d}
 .shk-heading strong{font:inherit;padding:.2em .65em;background:#345997;border-radius:.65em}
 .shk-heading .shk-now{background:linear-gradient(#fff9a1,#ffc23e);color:#412106;box-shadow:0 0 13px #ffdc5a8a}
 .shk-rail{position:relative;margin-top:.68em;display:grid;grid-template-columns:1fr var(--green) var(--gold) var(--green) 1fr;height:1.28em;background:#59bcff;border-radius:.55em;box-shadow:0 0 0 3px #081834}
@@ -248,27 +294,35 @@ cab.textContent = `
 .shk-rail b:first-child{background:#274574;color:#ccedff;border-radius:.55em 0 0 .55em;letter-spacing:.07em}
 .shk-rail b:nth-child(even){background-color:#52e5a7;border-radius:0}
 .shk-rail b:nth-child(3){color:#632900;font-size:1em;background-color:#ffcc3f;box-shadow:0 0 0 2px white,0 0 15px #ffc442;z-index:1;border-radius:.24em}
-.shk-rail i{position:absolute;z-index:2;top:-.2em;bottom:-.2em;width:4px;margin-left:-2px;border-radius:4px;background:white;box-shadow:0 0 0 2px #142041}
+.shk-rail i{position:absolute;z-index:2;top:-.2em;bottom:-.2em;width:3px;margin-left:-1.5px;border-radius:4px;background:white;box-shadow:0 0 0 2px #142041}
 .shk-rail i:before{content:'';position:absolute;width:0;height:0;left:50%;transform:translateX(-50%);top:-.42em;border-style:solid;border-width:.52em .38em 0;border-color:#fff transparent transparent;filter:drop-shadow(0 2px #142041)}
 .shk-results{display:flex;justify-content:center;gap:1.4%;margin-top:.5em}
+.shk-results div[data-win]{background:linear-gradient(150deg,#66400e,#27152b);box-shadow:0 0 0 2px #ffed9a,0 0 12px #ffc743}
+.shk-results span{display:block;font-weight:800;font-size:max(.74em,11px);color:#d9edff;margin:.15em 0 .35em}
+.shk-results img{border-radius:50%;background:radial-gradient(ellipse at 40% 35%,#fff,var(--c))}
+.shk-results strong{display:block;font-size:1.06em;line-height:1.25;color:#fff}
 .shk-results div{flex:1;min-width:0;border:3px solid var(--c);border-radius:.8em;background:linear-gradient(#283e74,#132045);box-shadow:0 4px #0c1736;padding:.24em .1em .4em}
 .shk-results img{height:1.75em;width:1.75em;object-fit:contain;vertical-align:middle}
 .shk-results b{font-size:1.05em;color:#ffe074;vertical-align:middle}
 .shk-results small{display:block;font-size:.8em;margin-top:.24em}
 .shk-note{display:inline-block;padding:.4em .92em;color:#fff5ca}
-#fzov .fz-pad.tap[data-shk="go"]{box-shadow:0 0 0 6px #fff79c,0 0 22px 10px #ffb430}
+#fzov .fz-pad.tap[data-shk="go"]{box-shadow:0 0 0 5px #fff79c,0 0 22px 10px #ffb430!important}
 #fzov .fz-pad.tap[data-shk="go"]>b{background:#ffdb52;color:#331b08;text-shadow:none}
-#fzov .fz-pad.tap[data-shk="done"]{opacity:.65}
+#fzov .fz-pad.tap[data-shk="done"]>b{background:#102647;color:#ffe586}
+#fzov .fz-pad.tap[data-shk="wait"]>b{background:#142c56}
+#fzov .fz-pad.tap[data-shk="early"]>b{background:#fff;color:#672d0c;text-shadow:none}
+#fzov .fz-cab .shk-mark{display:grid;position:absolute;inset:0;place-items:center;background:#143462;border-radius:50%;color:#fff;font-size:clamp(12px,2vmin,17px);text-shadow:0 1px 2px #120d1f88}
+#fzov .fz-cab .shk-mark.gold{background:linear-gradient(#fff8c3,#ffc236);color:#572700;text-shadow:none}
 #fzov .fz-pad.tap[data-shk="result"]{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
-.shk-heading .shk-now,.shk-results div{animation:shk-pop .26s ease-out}
+.shk-heading .shk-now,.shk-results div,.shk-mark{animation:shk-pop .26s ease-out}
 @keyframes shk-pop{0%{transform:scale(.82)}65%{transform:scale(1.06)}}
 }
 @media(max-width:680px){.shk-hud{top:calc(env(safe-area-inset-top) + 55px)}}
 @media(max-height:520px){.shk-hud{width:min(55vw,375px);top:calc(env(safe-area-inset-top) + 8px);font-size:14px}}
-.shk-hud.shk-shared{left:calc(env(safe-area-inset-left) + 10px);width:min(36vw,390px);transform:none;font-size:clamp(14px,2vmin,18px);top:calc(env(safe-area-inset-top) + 54px)}
+.shk-hud.shk-shared{left:calc(env(safe-area-inset-left) + 10px);width:min(36vw,390px);transform:none;font-size:clamp(14px,2vmin,18px);top:calc(env(safe-area-inset-top) + 24px)}
 @media(orientation:portrait){.shk-hud.shk-shared{left:50%;transform:translateX(-50%);width:min(90vw,450px);top:calc(env(safe-area-inset-top) + 21vh)}}
-@media(max-height:520px){.shk-hud.shk-shared .shk-heading small{display:none}.shk-hud.shk-shared .shk-heading{justify-content:center}}
+@media(max-height:520px){.shk-hud.shk-shared{top:calc(env(safe-area-inset-top) + 10px)}.shk-results{margin-top:.28em}.shk-results img{height:1.45em;width:1.45em}}
 `;
 document.head.appendChild(cab);
 const cabView = (P, players) => {
@@ -287,60 +341,88 @@ const cabView = (P, players) => {
   box.className = 'shk-hud';
   box.hidden = true;
   root.appendChild(box);
-  let needle, message;
-  const note = (text, shared = false) => {
-    box.classList.toggle('shk-shared', shared && humans.length > 1);
+  let needle, message, lights, double;
+  const pad = (p, state, label) => {
+    if (!p.pad) return;
+    if (p.pad.dataset.shk !== state) p.pad.dataset.shk = state;
+    if (p.label && p.label.textContent !== label) p.label.textContent = label;
+  };
+  humans.forEach(p => { p.label = p.pad?.querySelector('b'); pad(p, 'wait', 'Espera'); });
+  const note = text => {
+    box.classList.remove('shk-shared');
     box.innerHTML = '<div class="shk-panel shk-note"></div>';
     box.firstChild.textContent = text;
     box.hidden = false;
   };
   const begin = (title, x2, gold) => {
+    double = x2;
     box.classList.toggle('shk-shared', humans.length > 1);
-    box.innerHTML = '<div class="shk-panel"><div class="shk-heading"><small>' + title + '</small><strong></strong></div>' +
+    box.innerHTML = '<div class="shk-panel"><div class="shk-heading"><small>' + title + '</small><div class="shk-lights" aria-hidden="true"><i></i><i></i><i></i></div><strong>Espera</strong></div>' +
       '<div class="shk-rail"><b>›››</b>' + [3, 5, 3, 1].map(v => '<b>' + (x2 ? v * 2 : v) + '</b>').join('') + '<i></i></div></div>';
-    box.style.setProperty('--green', (0.5 - gold) * 50 / CLOSE + '%');
+    box.style.setProperty('--green', (-OPEN - gold) * 50 / CLOSE + '%');
     box.style.setProperty('--gold', gold * 100 / CLOSE + '%');
-    needle = box.querySelector('i');
+    lights = box.querySelector('.shk-lights');
+    needle = box.querySelector('.shk-rail i');
     message = box.querySelector('strong');
     box.hidden = false;
   };
   const tick = (t, text, ready) => {
     if (message.textContent !== text) message.textContent = text;
-    message.classList.toggle('shk-now', ready);
-    needle.style.left = Math.min(100, Math.max(0, 50 + t * 50 / CLOSE)) + '%';
+    if (message.classList.contains('shk-now') !== ready) {
+      message.classList.toggle('shk-now', ready);
+      lights.classList.toggle('on', ready);
+    }
+    for (let i = 0; i < 3; i++) {
+      const lamp = lights.children[i], on = t >= OPEN - (2 - i) * .52;
+      if (on !== lamp.classList.contains('lit')) lamp.classList.toggle('lit', on);
+    }
+    const left = Math.min(100, Math.max(0, 50 + t * 50 / CLOSE)) + '%';
+    if (needle.style.left !== left) needle.style.left = left;
     humans.forEach(p => {
-      const state = p.target != null ? 'done' : ready ? 'go' : 'wait';
-      if (p.pad && p.pad.dataset.shk !== state) p.pad.dataset.shk = state;
+      if (p.target != null) {
+        const gain = scores(p.target) * (double ? 2 : 1);
+        pad(p, 'done', p.emer ? 'Seguro' : '+' + gain + (gain === 1 ? ' pt' : ' pts'));
+      } else if (p.held) pad(p, 'early', 'Suelta');
+      else if (ready) pad(p, 'go', '¡FRENA!');
+      else if (p.early > 0) pad(p, 'early', 'Aún no');
+      else pad(p, 'wait', t < OPEN - 1.04 ? 'Espera' : 'Prepara');
     });
   };
   const result = final => {
     humans.forEach(p => { if (p.pad) p.pad.dataset.shk = 'result'; });
     const p = humans[0];
     const top = Math.max(...P.map(p => p.pts));
+    const closest = Math.min(...P.filter(p => p.pts === top).map(p => Math.round(p.err * 100)));
     const tie = final && P.filter(p => p.pts === top).length > 1;
-    note(tie ? 'Desempate · Gana el menor error total' : humans.length !== 1 ? 'Puntos de la ronda' : p.emer ? 'Pulsa al ver ¡FRENA!' : scores(p.x) === 5 ? '¡Parada perfecta!' :
+    note(tie ? 'A igual puntaje gana el menor error total' : final ? 'Llegada · Puntos dobles' : humans.length !== 1 ? 'Puntos de la ronda' : p.emer ? 'Pulsa al ver ¡FRENA!' : scores(p.x) === 5 ? '¡Parada perfecta!' :
       p.x < 0 ? '¡Casi! Espera un poco más' : '¡Casi! Pulsa un poco antes');
     const row = document.createElement('div');
     row.className = 'shk-results';
     P.forEach((p, i) => {
       const card = document.createElement('div'), img = new Image();
       card.style.setProperty('--c', C.COLS[i]);
-      card.innerHTML = '<b>+' + p.gain + '</b><small>Total ' + p.pts + '</small>';
-      if (tie) {
-        const error = document.createElement('small');
-        error.textContent = p.err.toFixed(2).replace('.', ',') + ' m';
-        card.appendChild(error);
-      }
+      if (final && p.pts === top && Math.round(p.err * 100) === closest) card.dataset.win = '';
+      const advice = p.emer ? 'Sin tocar' : scores(p.x) === 5 ? '¡Perfecto!' : p.x < 0 ? 'Muy pronto' : 'Tarde';
+      const error = Math.round((tie ? p.err : Math.abs(p.x)) * 100);
+      card.innerHTML = '<b> +' + p.gain + '</b><span>' + (tie ? error + ' cm' : advice) + '</span>' +
+        '<strong>Total ' + p.pts + '</strong>';
       img.alt = players[i].name; img.src = p.photo;
       card.prepend(img); row.appendChild(card);
     });
     box.appendChild(row);
   };
-  return { begin, tick, result, note, hide: () => { box.hidden = true; }, rm: () => box.remove() };
+  return { begin, tick, result,
+    reset: () => humans.forEach(p => pad(p, 'wait', 'Espera')),
+    hide: () => { box.hidden = true; },
+    rm: () => box.remove()
+  };
 };
-MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. Cuando aparezca ¡FRENA!, toca una vez. El tren completa la frenada solo. El centro dorado vale 5 puntos, el verde 3 y el azul 1. Con lluvia, la señal aparece antes. El último tren vale doble.', how: () => 'Toca una vez al ver ¡FRENA! · Apunta al dorado',
+MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
+  d: 'Mira las tres luces. Al ver ¡FRENA!, toca una vez con la aguja en el dorado. El tren completa la frenada solo. El centro dorado vale 5 puntos, el verde 3 y el azul 1. Con lluvia, la señal aparece antes. El último tren vale doble.',
+  how: () => 'Tres luces verdes · Un toque en el dorado',
   noDress: true,
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc);
+    const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const n = S0.pl.length, LZ = 3.4, X0 = -150, W2 = (n * LZ) / 2, ZP = -W2 - 1.6; // ZP: andén detrás de la última vía
     st.look(V3(0, 1, -1), 16, 12); st.camP.copy(st.camT); // mientras cargan los personajes, ya se ve la meta
     F.floor(sc, 0x9bbf7a, 420); if (sc.fog) { sc.fog.near = 90; sc.fog.far = 330; }
@@ -358,9 +440,17 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
       }
     });
       return new TH.Mesh(new TH.PlaneGeometry(w, h), new TH.MeshBasicMaterial({ map: t })); };
-    // letreros de distancia: placa con marco metálico sobre dos postes
-    for (let d = 10; d <= 60; d += 10) { const s = board(d + ' m', d <= 20 ? '#e0402a' : d <= 40 ? '#e8a21a' : '#2f8f4e'); s.position.set(-d, 1.25, W2 + 1.3); sc.add(s); sc.add(mesh(new TH.BoxGeometry(2.02, 1.07, .06), Mt(0x5a6068, { metalness: .5, roughness: .4 }), -d, 1.25, W2 + 1.26));
-      for (const s2 of [-1, 1]) sc.add(mesh(new TH.CylinderGeometry(.05, .05, 1.3, 8), Mt(0x8a9098, { metalness: .6, roughness: .35 }), -d + s2 * .75, .65, W2 + 1.22)); }
+    // Las placas se giran junto con los soportes para que, en vertical,
+    // se lea la distancia en vez de ver solo el canto de la señal.
+    const signs = [];
+    for (let d = 10; d <= 60; d += 10) {
+      const post = new TH.Group(), face = board(d + ' m', d <= 20 ? '#e0402a' : d <= 40 ? '#e8a21a' : '#2f8f4e');
+      post.position.set(-d, 0, W2 + 1.3); face.position.y = 1.25;
+      post.add(face, mesh(new TH.BoxGeometry(2.02, 1.07, .06), Mt(0x5a6068, { metalness: .5, roughness: .4 }), 0, 1.25, -.04));
+      for (const side of [-1, 1]) post.add(mesh(new TH.CylinderGeometry(.05, .05, 1.3, 8),
+        Mt(0x8a9098, { metalness: .6, roughness: .35 }), side * .75, .65, -.08));
+      sc.add(post); signs.push(post);
+    }
     // ===== META muy clara: zona de parada pintada en cada vía + cortina dorada + letrero grande =====
     const zone = (z) => { const g = new TH.Group(); g.position.set(0, .22, z); // pintada sobre la vía (encima de los durmientes)
       const band = (w, c, y) => { const m = new TH.Mesh(new TH.PlaneGeometry(w, 1.5), new TH.MeshBasicMaterial({ color: c, transparent: true, opacity: .9 })); m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m); return m; };
@@ -372,9 +462,32 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
       for (let k = 1; k <= 4; k++) { const a = new TH.Mesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: ar, transparent: true, opacity: .75, depthWrite: false })); a.rotation.x = -Math.PI / 2; a.position.set(-2.5 - k * 2.6, .07, 0); g.add(a); arrows.push(a.material); }
       sc.add(g); return { g, gold, arrows }; };
     const curtain = new TH.Mesh(new TH.PlaneGeometry(n * LZ + .4, 2.6), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .22, side: 2, depthWrite: false, blending: TH.AdditiveBlending })); curtain.rotation.y = Math.PI / 2; curtain.position.set(0, 1.3, 0); sc.add(curtain);
-    for (const z of [-W2 - .3, W2 + .3]) { sc.add(mesh(new TH.CylinderGeometry(.14, .14, 5, 10), Mt(0xc8202a), 0, 2.5, z + Math.sign(z) * .5)); }
-    sc.add(mesh(new TH.BoxGeometry(.3, .3, n * LZ + 2.2), Mt(0xc8202a), 0, 5, 0)); // portal rojo tipo torii sobre las vías
-    const big = board('ESTACIÓN', '#183c6c', 5.4, 1.35, 64, 512); big.position.set(0, 5.85, W2 + 1.1); sc.add(big); const big2 = big.clone(); big2.position.z = -W2 - 1.1; big2.rotation.y = Math.PI; sc.add(big2);
+    // El arco queda más allá de la frenada. Nunca debe tapar la nariz del tren.
+    const gate = 8;
+    if (G.FZ_FX2) {
+      const b = G.FZ_FX2.B();
+      for (const side of [-1, 1]) {
+        const z = side * (W2 + .8);
+        b.add('cyl12', gate, 2.5, z, .34, 5, .34, 0xdd382c);
+        b.add('cyl12', gate, .4, z, .46, .8, .46, 0x1d3252);
+        for (const y of [.88, 4.38, 4.76]) b.add('cyl12', gate, y, z, .43, .12, .43, 0xffbd49);
+      }
+      b.add('box', gate, 4.64, 0, .2, .2, n * LZ + 2.45, 0xe85430);
+      b.add('box', gate, 5, 0, .43, .32, n * LZ + 3, 0xc8262d);
+      b.add('box', gate, 5.23, 0, .6, .14, n * LZ + 3.35, 0x172a40);
+      for (let j = 0; j < n; j++) {
+        const z = zs[j];
+        for (const side of [-1, 1]) {
+          b.add('box', -70, .225, z + side * 1.03, 166, .025, .12, col(j));
+          b.add('box', -70, .225, z + side * 1.14, 166, .022, .05, 0xfffaf0);
+          b.add('cyl12', gate, 4.35, z + side, .38, .48, .38, col(j));
+          for (const y of [4.06, 4.6]) b.add('cyl12', gate, y, z + side, .3, .08, .3, 0x32293c);
+        }
+      }
+      sc.add(b.mesh({ cast: false }));
+    }
+    const big = board('ESTACIÓN', '#183c6c', 5.4, 1.35, 64, 512);
+    big.position.set(-3, 4.74, ZP + .6); big.rotation.x = -.34; sc.add(big);
     // pasajeros darumas en el andén que festejan los ¡PERFECTO!
     const fans = []; if (G.FZ_DARUMA3D) for (let k = 0; k < 6; k++) { try { const d = G.FZ_DARUMA3D({ col: [0xd8282a, 0xf2f2ee, 0xe8b21a, 0x2a6fd8, 0xd8282a, 0x3aa65a][k], s: .42, lite: true }); d.position.set(-3 + k * 1.4, PY, ZP - .2); sc.add(d); fans.push(d); } catch (_) { } }
     const hop = () => fans.forEach((d, k) => { const t0 = performance.now() + k * 60; st.fx.push({ obj: new TH.Object3D(), upd: (now) => { const q = (now - t0) / 500; if (q > 0 && q < 1) d.position.y = PY + Math.sin(q * Math.PI) * .7; else if (q >= 1) d.position.y = PY; return q < 1.05; } }); });
@@ -386,22 +499,40 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
     const rainAt = (cx) => { for (let k = 0; k < RN; k++) { rpa.array[k * 3] = cx + rnd(-40, 40); rpa.array[k * 3 + 1] = rnd(0, 14); rpa.array[k * 3 + 2] = rnd(-W2 - 8, W2 + 8); } rpa.needsUpdate = true; };
     const rainStep = (dt, cx) => { const a = rpa.array; for (let k = 0; k < RN; k++) { const o = k * 3; a[o + 1] -= dt * 24; if (a[o + 1] < 0) { a[o + 1] += 14; a[o] = cx + rnd(-40, 40); } } rpa.needsUpdate = true; };
 
+    const targetTex = C.canvasTex(128, 128, q => {
+      q.translate(64, 64);
+      for (const color of ['#182849', '#fff']) {
+        q.strokeStyle = color; q.lineWidth = color === '#fff' ? 6 : 13;
+        q.beginPath(); q.arc(0, 0, 43, 0, Math.PI * 2); q.stroke();
+        for (let i = 0; i < 4; i++) {
+          q.beginPath(); q.moveTo(28, 0); q.lineTo(57, 0); q.stroke(); q.rotate(Math.PI / 2);
+        }
+      }
+      q.fillStyle = '#ffd04a'; q.beginPath(); q.arc(0, 0, 11, 0, Math.PI * 2); q.fill();
+    });
     const P = []; for (let i = 0; i < n; i++) { const z = zs[i];
       const zn = zone(z), tr = train(col(i), st); tr.position.set(X0, RT, z); sc.add(tr);
-      // guía: «si frenas ya, tu punta para aquí»
-      const gd = new TH.Group(); const gm = new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .85, depthWrite: false }); const gb = new TH.Mesh(new TH.PlaneGeometry(.5, 1.7), gm); gb.rotation.x = -Math.PI / 2; gb.position.y = RT + .06; gd.add(gb);
-      const gp = new TH.Mesh(new TH.ConeGeometry(.55, 1.1, 14), gm); gp.rotation.z = Math.PI; gp.position.y = 2.3; gd.add(gp); gd.add(mesh(new TH.CylinderGeometry(.07, .07, 1.8, 6), gm, 0, .9, 0)); gd.add(mesh(new TH.SphereGeometry(.4, 12, 8), gm, 0, 3.1, 0)); gd.position.z = z; gd.visible = false; sc.add(gd);
-      const mon = await C.makeMon(S0.pl[i].c, .9); mon.position.set(-4.4, 1.78, 0); mon.rotation.y = Math.PI / 2; tr.add(mon); tr.userData.tagY = 2.9;
-      P.push({ tr, mon, z, zn, gd, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), held: false }); }
-    const tg = F.tags(st, P.map(p => p.tr), 'sm fz-cab');
+      // Mirilla plana, fijada en cuanto entra la orden. Un solo plano por vía.
+      const gd = mesh(new TH.PlaneGeometry(2.2, 2.2), new TH.MeshBasicMaterial({
+        map: targetTex, transparent: true, depthWrite: false
+      }), 0, RT + .065, z);
+      gd.rotation.x = -Math.PI / 2; gd.castShadow = false; gd.visible = false; sc.add(gd);
+      const pilot = new TH.Group(), mon = await C.makeMon(S0.pl[i].c, 1.13);
+      pilot.position.set(-4.75, 1.78, 0); pilot.add(mon); tr.add(pilot);
+      const tag = new TH.Group(); tag.position.set(.35, 1.3, 0); tag.userData.tagY = .4; tr.add(tag);
+      P.push({ tr, mon, z, zn, gd, tag, pilot, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), held: false });
+    }
+    const tg = F.tags(st, P.map(p => p.tag), 'sm fz-cab');
     // cámara que SIEMPRE encuadra a todos los trenes y la meta (x = 0)
-    const up = V3(0, 1, 0), dirL = V3(-.62, .6, .9).normalize(), dirP = V3(-1, 1.25, .3).normalize();
+    const up = V3(0, 1, 0), dirL = V3(-.49, .97, 1.04).normalize(), dirP = V3(-1, 1.52, .12).normalize();
     // Proyectar las esquinas una sola vez. Al alejar la cámara solo cambia
     // la profundidad, así que el margen da la distancia sin búsquedas por fotograma.
     const c = V3(), v = V3(), f = V3(), right = V3(), vertical = V3();
     const fit = xs => {
       const lo = Math.min(...xs), hi = Math.max(...xs), dir = st.portrait ? dirP : dirL;
-      c.set((lo + hi) / 2, .8, -.5);
+      const yaw = st.portrait ? -1.45 : 0;
+      if (signs[0].rotation.y !== yaw) signs.forEach(post => { post.rotation.y = yaw; });
+      c.set((lo + hi) / 2, 1.1, -.5);
       f.copy(dir).negate(); right.crossVectors(f, up).normalize(); vertical.crossVectors(right, f);
       const tv = Math.tan(st.cam.fov * Math.PI / 360), ta = tv * st.cam.aspect;
       let distance = 6;
@@ -413,88 +544,63 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
       for (const x of [lo, hi]) for (const z of [ZP - 1, W2 + 1.4]) {
         include(x, 0, z); include(x, 3, z);
       }
-      if (lo < 1 && hi > -1) {
-        include(-2.7, 6.6, W2 + 1.1); include(2.7, 6.6, W2 + 1.1);
-      }
       st.camAt.copy(c); st.camT.copy(c).addScaledVector(dir, distance);
     };
-    let near = 46; const frame = (zoom = 0) => { const xs = []; let far = 0; P.forEach(p => { xs.push(p.x + 9 - 5 * zoom, p.x - 11 + 4 * zoom); far = Math.min(far, p.x); }); if (far > -near - 25) {
-        const u = Math.min(1, (far + near + 25) / 25), ease = u * u * (3 - 2 * u);
-        xs.push(far + 9 + (-far - 4) * ease - 2 * zoom);
-      }
-      fit(xs); }; // lejos: sigue a los trenes; cerca: trenes + meta
+    // Antes, al acercarse a la estación el plano se abría hasta 80 metros.
+    // Mantener la misma escala de lectura al llegar la señal, incluso con lluvia.
+    const frame = (zoom = 0) => {
+      let lo = Infinity, hi = -Infinity;
+      for (const p of P) { lo = Math.min(lo, p.x); hi = Math.max(hi, p.x); }
+      const k = still ? 0 : zoom;
+      fit([lo - 12 + 2 * k, hi + 12 - 6 * k]);
+    };
     P.forEach(p => { p.x = X0; });
     // presentación: primero la META de cerca, luego el tren lejos
     fit([-6, 6]); st.camP.copy(st.camT); tg.place();
-    let practice = false, braking = false, decel = 15, gold = .25;
+    let braking = false, decel = 15, gold = .32;
     const point = p => brakeGuide(p.x, p.v, decel, gold);
-    const lockBrake = (p, guide) => {
-      if (p.target != null || guide.t < OPEN) return;
-      p.emer = guide.t >= CLOSE;
-      p.needle = Math.min(CLOSE, guide.t);
-      p.target = p.emer ? Math.max(3, p.x + 1) : guide.x;
-      p.autoA = p.v * p.v / (2 * Math.max(.1, p.target - p.x));
-      if (!p.cpu && !p.emer) C.tone(740, 0, .11, 'sine', .045, 530);
-    };
     // La señal abre la entrada. Una pulsación durante la cuenta o mantener
     // pulsado desde la salida nunca gasta el intento de ese jugador.
     const off = H5().holdPads(S0.pl, (i, down) => {
       const p = P[i];
-      if (practice) { if (down) p.trial = true; return; }
-      if (!braking || p.stop || p.target != null) return;
       p.held = down;
-      if (down) lockBrake(p, point(p));
+      if (!braking || p.stop || p.target != null) return;
+      if (down) {
+        const aim = point(p);
+        if (aim.t < OPEN) p.early = .46;
+        else if (lockBrake(p, aim) && !p.emer) C.tone(740, 0, .11, 'sine', .045, 530);
+      }
     }, 'FRENA');
     const hud = cabView(P, S0.pl);
     try {
       const intro = () => fit([-7, 7]);
       st.upd.push(intro);
-      try { await C.banner('<b>Deja la punta en la zona dorada</b><small>Un toque en ¡FRENA! · El tren termina de frenar solo</small>', 2800); }
+      try { await C.banner('<b>Deja la punta en la zona dorada</b><small>Tres luces verdes · Un toque en el dorado</small>', 2800); }
       finally { const i = st.upd.indexOf(intro); if (i >= 0) st.upd.splice(i, 1); }
       const ROUNDS = [{ t: 'Tren 1 · Aprende a frenar', s: 'Azul 1 · Verde 3 · Dorado 5', v: 30, A: 15, label: '1/3 · Sakura' },
-        { t: 'Tren 2 · ¡Lluvia!', s: 'La señal llega antes. Toca en ¡FRENA!', v: 30, A: 10.5, rain: true, label: '2/3 · Lluvia' },
+        { t: 'Tren 2 · ¡Lluvia!', s: 'El tren resbala. ¡La señal llega antes!', v: 30, A: 10.5, rain: true, label: '2/3 · Lluvia' },
         { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true, label: '3/3 · Doble' }];
       const humans = P.filter(p => !p.cpu);
       for (const [r, R] of ROUNDS.entries()) {
-        const v0 = R.v + rnd(-2, 2), A = R.A, CO = .8;
+        const v0 = R.v + rnd(-2, 2), A = R.A;
         decel = A;
         // Una franja más amplia al aprender o si costó la anterior. En
         // multijugador todos ven la misma aguja y tienen el mismo margen.
-        gold = !r || humans.some(p => p.gain <= 1) ? .3 : .25;
-        const sd = v0 * v0 / (2 * A); near = Math.max(40, sd + 18);
+        gold = !r || humans.some(p => p.gain <= 1) ? .32 : .27;
+        const sd = v0 * v0 / (2 * A);
         const limit = (-X0 - sd) / v0 + v0 / A + 5.4;
         P.forEach((p, i) => {
-          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, held: false, target: null, needle: null });
+          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, early: 0, target: null, needle: null, brakeTime: 0, marked: false });
           // Error de reacción en segundos, no en metros. La CPU utiliza
           // exactamente el freno, los puntos y el límite de los jugadores.
-          const e = G.FZ_K(p.cpu, 'b', R.rain ? .65 : .58);
-          p.cpuAim = rnd(-Math.min(-OPEN, e), e);
-          p.tr.position.x = X0; p.gd.visible = false;
-          if (p.pad) p.pad.dataset.shk = 'wait';
+          p.cpuAim = reaction(p.cpu, R.rain);
+          p.tr.position.x = X0; p.gd.visible = false; p.gd.material.color.setHex(0xffffff);
+          p.pilot.rotation.set(0, 1.3, 0); p.zn.gold.material.color.setHex(0xffd23a);
           tg.set(i, '');
         });
-        rain.visible = !!R.rain;
-        if (R.rain) {
-          rainAt(-40);
-          const dry = v0 * v0 / (2 * ROUNDS[0].A);
-          P.forEach(p => { p.trial = false; p.x = -sd; p.tr.position.x = p.x; });
-          frame(); st.camP.copy(st.camT);
-          await C.banner('Prueba sin puntos<small>Pulsa FRENA para comparar suelo seco y lluvia</small>', 1600);
-          practice = true;
-          let shown = false;
-          await F.runLoop(st, (t, dt) => {
-            rainStep(dt, st.camAt.x);
-            if (!shown && (t >= 1.4 || humans.some(p => p.trial))) {
-              shown = true;
-              hud.note('Seco ' + Math.round(dry) + ' m · Lluvia ' + Math.round(sd) + ' m', true);
-            }
-            P.forEach(p => { p.gd.visible = shown; p.gd.position.x = p.x + dry; });
-            return t >= 3;
-          });
-          hud.hide();
-          practice = false;
-          P.forEach(p => { p.x = X0; p.tr.position.x = X0; p.gd.visible = false; });
-        }
+        hud.reset();
+        rain.visible = !!R.rain && !still;
+        if (rain.visible) rainAt(X0);
         frame(); st.camP.copy(st.camT);
         await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);
         await (r && G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown());
@@ -505,19 +611,16 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
         hud.begin(R.label, R.x2, gold);
         braking = st._fzGo = true;
         C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05);
-        let warned = false, finish = 0;
+        let warned = false, prepared = false, finish = 0, sounded = false;
+        const drivers = humans.length ? humans : P;
+        const multiplier = R.x2 ? 2 : 1;
         await F.runLoop(st, (t, dt) => {
           let approach = 0;
           P.forEach((p, i) => {
             if (p.stop) return;
-            const brk = p.target != null, dec = brk ? p.autoA : CO;
-            const travel = Math.min(dt, p.v / dec);
-            p.x += (p.v - dec * travel * .5) * travel;
-            p.v = Math.max(0, p.v - dec * dt);
-            if (p.v <= 0 || p.x > 30 || t >= limit) {
-              p.stop = true; p.v = 0;
-              if (p.target != null) p.x = p.target;
-            }
+            p.early -= dt;
+            const brk = p.target != null;
+            roll(p, dt, t >= limit);
             p.tr.position.x = p.x;
             if (!brk) {
               const guide = point(p);
@@ -526,39 +629,63 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
               p.gd.position.x = Math.max(p.x, Math.min(8, p.target ?? guide.x));
               approach = Math.max(approach, Math.min(1, Math.max(0, 1.5 + guide.t)));
             } else p.gd.position.x = p.target;
-            p.gd.visible = !p.stop && p.x > -near && p.v > 4;
+            if (p.target != null) {
+              p.brakeTime += dt;
+              const grade = scores(p.target);
+              if (!p.marked) {
+                p.marked = true;
+                tg.set(i, '<span class="shk-mark' + (grade === 5 ? ' gold' : '') + '">+' + grade * multiplier + '</span>');
+                p.gd.material.color.setHex(grade === 5 ? 0xffdf54 : grade === 3 ? 0x68ffba : 0xa1e2ff);
+              }
+              if (!still) {
+                const load = Math.min(1, p.v / 5) * (1 - Math.exp(-p.brakeTime * 14));
+                p.pilot.rotation.z = -.15 * load;
+                p.pilot.rotation.y = 1.3 - (st.portrait ? 2.7 : 1.7) * sm(Math.max(0, 1 - p.v / 9));
+              }
+              if (p.stop && !p.emer) {
+                if (!sounded && (!p.cpu || !humans.length)) {
+                  sounded = true; C.tone(grade === 5 ? 1318 : 784, 0, .2, 'sine', .058);
+                }
+                if (!still) {
+                  act(p.mon, grade === 5 ? 'cheer' : 'bow', 1);
+                  st.burst(V3(p.x, .55, p.z), ['#fff7cf', C.COLS[i], '#ffe168'], grade === 5 ? 12 : 5, { spd: 2, life: 450 });
+                }
+              }
+            }
+            p.gd.visible = !p.stop && !p.emer && p.x > -15 && p.v > 2;
             p.zn.arrows.forEach((m, k) => {
-              m.opacity = .58 + .4 * Math.cos(t * 6 + k * 1.45);
+              m.opacity = still ? .8 : .58 + .4 * Math.cos(t * 6 + k * 1.45);
               m.color.setHex(brk ? 0xffdc5b : 0xffffff);
             });
             if (brk && p.v > 1.5) {
               p.sp -= dt;
-              if (p.sp <= 0) {
-                p.sp = .08;
+              if (!still && p.sp <= 0) {
+                p.sp = .13;
                 st.burst(V3(p.x - 1.8, RT, p.z + (Math.random() < .5 ? -.55 : .55)), ['#ffd27a', '#ff9a3a', '#fff'], 3, { spd: 2.2, size: .18, life: 300 });
               }
               p.scr -= dt;
               if (p.scr <= 0 && !p.cpu) { p.scr = .22; C.tone(850 + p.v * 12, 0, .18, 'triangle', .012, 520); }
             }
           });
-          const drivers = humans.length ? humans : P;
           const active = drivers.find(p => p.target == null);
           const dial = active || drivers[0], ready = !!active && dial.needle >= OPEN;
+          if (!prepared && !ready && active && dial.needle >= OPEN - 1.04) {
+            prepared = true; C.tone(520, 0, .1, 'sine', .045);
+          }
           if (ready && !warned) {
             warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
           }
           const text = !active ? (dial.emer ? 'Freno seguro' : 'Frenando') :
-            dial.held && humans.length === 1 ? (ready ? 'Vuelve a pulsar' : 'Suelta') : ready ? '¡FRENA!' : dial.needle < -1.4 ? 'Espera' : 'Prepara';
+            dial.held && humans.length === 1 ? 'Suelta' : ready ? '¡FRENA!' : dial.needle < OPEN - 1.04 ? 'Espera' : 'Prepara';
           hud.tick(dial.needle, text, ready);
           curtain.material.opacity = .16 + .24 * approach;
-          if (R.rain) rainStep(dt, st.camAt.x);
+          if (rain.visible) rainStep(dt, st.camAt.x);
           if (P.every(p => p.target != null)) finish = Math.min(1, finish + dt * .7);
-          frame(sm(finish)); st.camP.lerp(st.camT, 1 - Math.exp(-dt * 6)); tg.place();
+          frame(sm(finish)); st.camP.copy(st.camT); tg.place();
           return P.every(p => p.stop);
         });
         braking = st._fzGo = false;
         curtain.material.opacity = .22;
-        await sleep(300);
         let best = 0;
         for (const [i, p] of P.entries()) {
           const s = scores(p.x);
@@ -566,19 +693,19 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
           p.gain = R.x2 ? s * 2 : s; p.pts += p.gain; p.err += Math.abs(p.x);
           if (G._shkAuto) console.log('SHK', r, i, p.x.toFixed(2), p.gain, p.emer ? 'EMER' : '');
           if (s === 5) {
-            act(p.mon, 'cheer', 1.4);
-            st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', C.COLS[i]], 26, { spd: 3.5 });
+            if (!still) st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', C.COLS[i]], 12, { spd: 3.5 });
             p.zn.gold.material.color.set(0xffffff);
-          } else if (s === 3) act(p.mon, 'cheer', 1);
+          }
         }
-        if (best === 5) hop();
+        if (!still && best === 5) hop();
         if (best >= 3) C.sfx.coin(best === 5 ? 3 : 1);
         hud.result(R.x2);
         await F.runLoop(st, (t, dt) => {
-          if (R.rain) rainStep(dt, st.camAt.x);
+          if (rain.visible) rainStep(dt, st.camAt.x);
           const k = sm(Math.min(1, t / .55));
           P.forEach(p => { if (scores(p.x) === 5) p.zn.gold.material.color.setRGB(1, 1 - .36 * k, 1 - .96 * k); });
-          frame(1); tg.place();
+          finish = Math.min(1, finish + dt * .7);
+          frame(sm(finish)); st.camP.copy(st.camT); tg.place();
           return t >= 2.1;
         });
         if (!R.x2) hud.hide();
@@ -586,7 +713,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
       rain.visible = false;
       // El desempate se decide con los mismos centímetros que muestra el panel.
       const order = F.rankBy(n, i => P[i].pts * 100 - Math.round(P[i].err * 100) / 100);
-      F.celebrar(st, P, order, 'dance', 3, p => p.tr);
+      if (!still) F.celebrar(st, P, order, 'dance', 3, p => p.tr);
       C.sfx.fan(); await sleep(1600);
       return order;
     } finally {

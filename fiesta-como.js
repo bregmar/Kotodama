@@ -18,7 +18,7 @@
     'g:caballitos': ['Llega primero. El caballo avanza solo al trote.', 'Alterna {LR} (o L y R) con ritmo para ganar velocidad.', 'Al ver «¡Salta!», pulsa {A}. Un buen salto da impulso. Si tropiezas, te recuperas solo.'],
     'g:linternas': ['Atrapa las linternas que caen.', 'Usa {P} para colocarte sobre su sombra.', 'Busca las doradas. Valen tres puntos.', 'Evita las nubes de lluvia. Te harán ir más lento.'],
     'g:memoria': ['Recuerda el orden de los faroles.', 'Espera a que Tanuki acabe la secuencia.', 'Cuando leas «¡Tu turno!», repítela con los botones en la misma posición.', '{Y} arriba, {B} derecha, {A} abajo y {X} izquierda. Cada ronda añade un paso.'],
-    'g:sumo': ['Saca a los demás del círculo. Gana más combates en tres rondas. Si acaba el tiempo, gana el más cercano al centro.', 'Pulsa {A} para empujar al más cercano. Mantén y suelta para dar más fuerza.', 'Cuando veas ¡Cuidado!, pulsa {B} para esquivar.', 'Usa {P} para moverte o apuntar. Si estás en el borde, vuelve al centro.'],
+    'g:sumo': ['Saca a tus rivales del círculo. Gana más combates en tres rondas. Si se acaba el tiempo, gana quien esté más cerca del centro.', 'Toca Empuja {A} para ir al rival más cercano. Con {P} puedes apuntar.', 'Para un golpe fuerte, mantén {A} hasta ver «¡Suelta!» y suelta.', 'Si la flecha roja apunta hacia ti, pulsa Esquiva {B}.', 'En el borde, toca {A} al ver «¡Empuja!» para girar y sacar a tu rival.'],
     'g:nubes': ['Atrapa más rayos dorados que nadie.', 'Muévete a los lados con {LR}.', 'Esquiva los nubarrones de tormenta: te paralizan un momento.'],
     'g:kane': ['Haz sonar la gran campana lo mejor posible en 6 golpes.', 'Mira el círculo de tu color que se va cerrando.', 'Pulsa {A} justo cuando se cierre: ¡PERFECTO!', 'Si pulsas muy pronto, pierdes ese golpe.'],
     'g:temizu': ['Completa el ritual en tres pasos.', 'Primero la mano izquierda, luego la derecha y al final la boca.', 'Pulsa {A} para empezar a llenar el cucharón.', 'Al ver «¡Para!» en verde, vuelve a pulsar {A}. Tienes un intento por paso.'],
@@ -32,7 +32,7 @@
     'g:sensu': ['Dobla y termina más abanicos que nadie.', 'Mira la flecha que sale arriba de tu mesa.', 'Pulsa {LR} del mismo lado que la flecha.', 'Con 6 dobleces bien, tu abanico se abre.'],
     'g:kendama': ['Atrapa la bola en las copas y suma más puntos.', 'La línea punteada enseña dónde caería la bola.', 'Pulsa {A} cuando la punta de la línea llegue a la copa verde.', 'Copa grande 1, copa chica 2 y la punta 3.'],
     'g:hanabi': ['Cuenta los fuegos con tu símbolo.', 'Mira la figura sobre tu personaje. Cuenta solo las explosiones con esa figura.', 'Ignora las aspas. Aunque exploten varios juntos, cada uno cuenta por separado.', 'Ajusta tu respuesta con {LR} y confirma con {A}.'],
-    'g:shinkansen': ['Deja el tren justo en la zona dorada de tu vía. Son 3 trenes.', 'Mira cómo avanza la aguja hacia el centro.', 'Pulsa {A} una vez al ver ¡FRENA! El tren se detendrá solo.', 'Apunta al centro dorado. El último tren da puntos dobles.'],
+    'g:shinkansen': ['Deja el tren justo en la zona dorada de tu vía. Son 3 trenes.', 'Espera a que las tres luces se pongan verdes.', 'Al ver ¡FRENA!, pulsa {A} una vez con la aguja en el dorado.', 'Con lluvia la señal llega antes. El último tren vale doble.'],
     'g:yukidaruma': ['Haz el muñeco de nieve más grande.', 'Rueda tu bola con {P} por los montones de nieve para que crezca.', 'Aléjate de las fogatas: derriten tu bola.'],
     'g:tako': ['Haz volar tu cometa en la corriente dorada.', 'Síguela con {LR}. Al salir de la franja, tu cometa baja.', 'Cada segundo en el viento vale cinco puntos. También cuenta la altura final.'],
     'g:onsen': ['Aguanta en el agua caliente sin que hierva. Son tres rondas.', 'Cuanto más esperes, más puntos sumas.', 'Vigila el vapor. Tras el tercer aviso, pulsa {A} enseguida para salir.'],
@@ -49,7 +49,7 @@
     'd:kendo': ['Golpea primero. Gana quien llegue a 2.', 'Espera el tambor y el grito «¡MEN!».', 'Pulsa {A} en cuanto lo oigas.', 'Si pulsas antes, pierdes el punto.'],
     'd:cuerda': ['Jala la cuerda hacia tu lado.', 'Pulsa {A} lo más rápido que puedas durante 12 segundos.'],
     'd:mochi': ['Golpea el mochi más veces en 20 segundos.', 'Pulsa {A} cuando el círculo se cierre sobre el mochi.', 'Si el círculo está rojo, ¡no pulses! La mano de Tanuki está dentro.'],
-    'd:hane': ['Gana 3 puntos devolviendo el volante.', 'Pulsa {A} cuando el volante llegue cerca de ti.', 'Cada vez va más rápido.'],
+    'd:hane': ['Gana 3 puntos devolviendo el volante.', 'Espera el aro dorado. Al ver «¡Golpea!», pulsa {A} una vez.', 'Si te adelantas o llegas tarde, el punto es del rival.'],
     'd:karuta': ['Junta 4 cartas antes que tu rival.', 'Escucha la palabra en japonés que lee Tanuki.', 'Pulsa el botón de la carta correcta: {A} 1.ª, {B} 2.ª, {X} 3.ª y {Y} 4.ª (o tócala con {DEDO}).'],
     'd:otoshi': ['Saca las 5 piezas del daruma primero.', 'Pulsa {A} cuando la aguja esté en la zona verde.', 'Si fallas dos veces, pierdes una pieza.'],
     'd:avion': ['Acerca tu avión a la diana en tres lanzamientos.', 'Mantén {A} para cargar la fuerza.', 'Suelta {A} al centrar la aguja en la franja verde.'],
@@ -91,6 +91,11 @@
   // en pantalla (gamepad-ayuda G.FZ_GPPOS: izquierda = Y, centro/abajo = B, derecha = A, arriba = X en Switch). Sin botones en la tabla = lugar estándar.
   const STD = ['D', 'R', 'L', 'U'];
   const glyph = (t, M) => { const S = G.FZ_GPSVG, f = G.FZ_GPFAM && G.FZ_GPFAM();
+    if (!f && M && M === G.FZ_SOLO?.yabusame && t === 'A') return glyph('DEDO', M);
+    if (!f && M && M === G.FZ_MINI?.caballitos) {
+      if (t === 'A') return '<svg class="fzm-g" viewBox="0 0 32 32" role="img" aria-label="salto central"><circle cx="16" cy="16" r="15" fill="#007455" stroke="#eaffae" stroke-width="2"/><path d="M8 23Q8 10 23 10M17 6L23 10L18 16" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      if (t === 'LR') return '<b class="fzm-t fzm-alterna" aria-label="izquierda y derecha"><i></i><i></i></b>';
+    }
     const j = LET.indexOf(t); if (j >= 0) { if (!S) return `<b class="fzm-t">${t}</b>`; let P = null; try { const L = M && G.FZ_GPPOS ? G.FZ_GPPOS(M) : null; P = L && L.length ? L[j] || null : G.FZ_GPMODEL && (G.FZ_GPMODEL(M) || {}).p4 ? STD[j] : '*'; /* sin botones propios (cuadro amarillo): el principal */ } catch (e) { }
       const positions = { U: 'arriba', D: 'abajo', L: 'izquierda', R: 'derecha', '*': 'tu botón' };
       if (!f) {
@@ -158,6 +163,12 @@
   const instructions = M => {
     const key = keyOf(M), lines = C[key] || auto(M);
     if (padSteps[key] && G.FZ_GPFAM?.() && G.FZ_GPMAP?.[key]?.b?.length) return [lines[0], ...padSteps[key]];
+    if (key === 's:yabusame' && !G.FZ_GPFAM?.()) return [
+      lines[0], 'Con la mira azul, espera. Cuando se vuelva dorada, toca el botón de tu personaje {A}.', lines[2]
+    ];
+    if (key === 'g:caballitos' && !G.FZ_GPFAM?.()) return [
+      lines[0], 'Alterna las dos flechas {LR} al ritmo del galope para acelerar.', 'Al ver «¡Salta!», toca el botón del centro {A}. Si pasas la valla, ganas impulso.'
+    ];
     if (key === 'g:ojos') return [lines[0], lines[1], lines[3]];
     return lines;
   };
@@ -196,8 +207,39 @@
     // Si los símbolos ya llevan su lugar escrito, no duplicar «izquierda izquierda».
     const step = p => fill(G.FZ_GPFAM && G.FZ_GPFAM() ? p : p.replace(/\{[ABXY]\} (?=izquierda|derecha|arriba|abajo|centro)/g, ''), M);
     return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${step(p)}</span></li>`).join('')}</ol>`; };
-  // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
-  G.FZ_CLIP = (M) => { const k = keyOf(M); if (k === 'g:matcha') return 'img/fiesta/clips/g-matcha-v2.mp4'; return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
+  // Rodajes de la versión 427, a 24 fotogramas/s. El cambio de ritmo
+  // está en la película, la simulación de la partida no se modifica.
+  const ejemplos = {
+    'g:caballitos': [
+      [0, 1, 'ritmo', 'Alterna', 'LR'],
+      [88, 2, 'espera', 'Prepárate'],
+      [108, 2, 'accion', '¡Salta!', 'A'],
+      [118, 2, 'vuelo', 'Sobre la valla'],
+      [139, 2, 'premio', '¡Impulso!']
+    ],
+    's:yabusame': [
+      [0, 1, 'ritmo', 'Busca la tabla'],
+      [74, 1, 'espera', 'Espera el oro'],
+      [96, 1, 'accion', '¡Dispara!', 'A'],
+      [110, 2, 'vuelo', 'Flecha en vuelo'],
+      [144, 2, 'premio', '¡Centro! +1,25']
+    ]
+  };
+  G.FZ_CLIP = M => {
+    const k = keyOf(M);
+    if (!k) return '';
+    const v2 = k === 'g:matcha' || ejemplos[k];
+    return 'img/fiesta/clips/' + k.replace(':','-') + (v2 ? '-v2' : '') + '.mp4';
+  };
+  // Se vuelve a montar al cambiar de mando, sin tocar el vídeo ni el foco.
+  G.FZ_ENSAYO = M => {
+    const tomas = ejemplos[keyOf(M)];
+    if (!tomas || M.clip) return null;
+    return tomas.map(([cuadro,paso,estado,texto,tecla]) => ({
+      inicio:cuadro / 24, paso, estado,
+      html: (tecla ? glyph(tecla,M) : '') + '<span>' + texto + '</span>'
+    }));
+  };
 })();
 
 // El mismo juego conserva su clave de controles y renueva solo la grabación.

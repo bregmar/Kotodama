@@ -1,6 +1,6 @@
 // Kotodama: Hanetsuki rehecho (pedido de Mario 2026-12-17): patio de santuario en Año Nuevo, raquetas hagoita pintadas en la mano,
 // volante de semilla con plumas que deja estela, golpe con destello y «¡PAN!», y la tinta del castigo pintada EN LA CARA con pincel
-// (el personaje voltea, el pincel pasa, salpica y la marca se queda pegada a la cabeza). La mecánica es la misma de antes. Diseño original.
+// (el personaje voltea, el pincel pasa, salpica y la marca se queda pegada a la cabeza). Diseño original.
 (function () {
 const G = K.games = K.games || {}, DUEL = G.FZ_DUEL = G.FZ_DUEL || {};
 const X = () => G.FZK, Z = () => G.FZM, T = () => window.THREE;
@@ -99,11 +99,85 @@ const paint = async (st, mon, n, faceRot) => { const TH = T(), C = X(), r0 = mon
   const br = brushMesh(); br.scale.setScalar(Math.max(.8, H * .9)); st.s.add(br); const p0 = at.clone().add(new TH.Vector3(-s * .6, s * .5, .12)), p1 = at.clone().add(new TH.Vector3(s * .6, -s * .3, .12));
   C.tone(300, 0, .25, 'triangle', .05, 140); await st.tween(380, (e) => { br.position.lerpVectors(p0, p1, e); br.rotation.z = -.6 + e * 1.1; dec.material.opacity = Math.min(1, e * 1.3); });
   splash(st, at); C.tone(120, 0, .2, 'sine', .08, 60); if (K.noise) K.noise(0, .18, .12, 900); act(mon, 'fall', 1.2); mon.userData.hitK = 1;
-  await st.tween(200, (e) => { br.position.y += .02; br.scale.multiplyScalar(.96); }); st.s.remove(br);
+  const salida = br.position.y, escala = br.scale.x;
+  await st.tween(200, e => {
+    br.position.y = salida + .26 * e;
+    br.scale.setScalar(escala * (1 - e * e));
+  });
+  st.s.remove(br);
+  br.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   (hb || mon).attach(dec); await sleep(350); await st.tween(260, (e) => { mon.rotation.y = faceRot * e; }); };
 
-// ---------- el duelo (misma mecánica) ----------
-DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca cuando llegue cerca de ti para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => 'Toca cuando llegue',
+// Las tres flores son los puntos que hacen falta para ganar. El color,
+// la palabra y la señal sobre el volante sirven también al jugar con mando.
+const guia = (pl, P) => {
+  const C = X(), host = document.getElementById('fzov');
+  const bar = document.createElement('div');
+  bar.className = 'fz-hane';
+  bar.innerHTML = `<style>
+    .fz-hane{position:absolute;inset:0;pointer-events:none;z-index:8;font:800 clamp(15px,2vw,24px)/1.1 'Baloo 2',system-ui}
+    .fz-hane section{position:absolute;top:calc(env(safe-area-inset-top) + 12px);display:flex;align-items:center;gap:.45em;padding:.26em .7em .26em .28em;min-width:7em;
+      background:linear-gradient(#413668,#1e173c);border:2px solid #fff6d7;color:#fff;border-radius:3em;box-shadow:0 3px 0 #271334,0 6px 11px #22183952}
+    .fz-hane section:first-of-type{left:calc(env(safe-area-inset-left) + 12px)}
+    .fz-hane section:last-of-type{right:calc(env(safe-area-inset-right) + 12px);flex-direction:row-reverse;padding:.26em .28em .26em .7em}
+    .fz-hane img{width:2.5em;height:2.5em;object-fit:contain;background:linear-gradient(#fff8,var(--c)),var(--c);border:2px solid #fff6da;border-radius:50%}
+    .fz-hane div{flex:1;text-align:center}.fz-hane strong{white-space:nowrap}
+    .fz-hane span{display:flex;justify-content:center;gap:.3em;margin-top:.15em}
+    .fz-hane svg{width:1em;height:1em;fill:#160e2e;stroke:#dbc2c4;stroke-width:1.2}
+    .fz-hane svg.punto{fill:#ffce44;stroke:#fffaaf}.fz-hane circle{stroke:none;fill:#fff2d4}
+    .fz-hane :is([data-hane=ya],[data-hane=punto]) svg.punto{fill:#bc303d;stroke:#6d1626}
+    .fz-hane [data-hane=prepara]{border-color:#80eeff;color:#9df8ff}
+    .fz-hane [data-hane=ya],#fzov .fz-pad.tap[data-hane=ya]>b,.fz-hane [data-hane=punto]{
+      color:#412119;background:linear-gradient(#fff09b,#ffb52f);box-shadow:0 0 0 3px #914125,0 0 0 6px #fff5b7,0 8px 12px #38102e66}
+    .fz-hane [data-hane=listo]{background:#00634d}
+    .fz-hane [data-hane=antes],.fz-hane [data-hane=tarde]{background:#8f2540}
+    #fzov .fz-pad.tap[data-hane=ya]{filter:brightness(1.16) drop-shadow(0 0 7px #ffe576)}
+    @media(max-width:540px),(max-height:500px){
+      .fz-hane section{font-size:clamp(12px,3.6vw,16px);min-width:6.6em}
+      .fz-hane img{width:1.85em;height:1.85em}
+    }
+    @media(max-width:370px){.fz-hane img{display:none}.fz-hane section{border-color:var(--c);min-width:5em}}
+  </style>`;
+  const flor = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 -4 1 6 5 10C-4 12 2 22 8 18C8 26 16 26 16 18C22 22 28 12 19 10C23 6 18 -4 12 5Z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+  const pads = host.querySelectorAll('.fz-pads .fz-pad.tap');
+  let j = 0;
+  const tarjetas = P.map((p,i) => {
+    const card = document.createElement('section'), c = pl[i].c;
+    card.style.setProperty('--c', C.COLS[i]);
+    card.innerHTML = '<img><div><strong></strong><span>' + flor.repeat(3) + '</span></div>';
+    const photo = card.firstElementChild, pad = p.cpu ? null : pads[j++];
+    photo.alt = pl[i].name;
+    photo.src = c.pj && C.pjCut ? C.pjCut(c.pj) : C.img(c);
+    const retrato = pad?.querySelector('img');
+    if (c.pj) photo.onerror = () => {
+      photo.onerror = null;
+      photo.src = C.img(c);
+      if (retrato) retrato.src = photo.src;
+    };
+    if (retrato) retrato.src = photo.src;
+    bar.appendChild(card);
+    return {card, pad, texto:card.querySelector('strong'), flores:card.querySelectorAll('svg')};
+  });
+  host.appendChild(bar);
+  const frases = { espera:'Espera', prepara:'Prepara', ya:'¡Golpea!', listo:'¡Bien!', antes:'Antes', tarde:'Tarde', punto:'¡Punto!' };
+  const indica = (i, estado) => {
+    const {card,pad,texto,flores} = tarjetas[i];
+    if (estado === card.dataset.hane) return;
+    card.dataset.hane = estado;
+    texto.textContent = frases[estado];
+    flores.forEach((f,n) => f.classList.toggle('punto', n < P[i].pts));
+    card.setAttribute('aria-label', pl[i].name + ', ' + P[i].pts + ' de 3. ' + frases[estado]);
+    if (pad) {
+      pad.dataset.hane = estado;
+      pad.querySelector('b').textContent = frases[estado];
+    }
+  };
+  indica(0,'espera'); indica(1,'espera');
+  return {indica, quitar:() => bar.remove()};
+};
+
+// ---------- el duelo ----------
+DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca una vez al ver «¡Golpea!» y el aro dorado para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => 'Espera el aro dorado · Pulsa una vez al ver «¡Golpea!»',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fc8ff', '#e2f1ff', '#fff3dc'); st.setScene(sc); F.floor(sc, 0xcfc6b4, 80); scene(st, sc);
     const D = 3, P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? D : -D, ry = i ? -PI / 2 + .55 : PI / 2 - .55; mon.position.set(x, 0, 0); mon.rotation.y = ry; sc.add(mon);
       const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: G.FZ_CPU(S0.pl[i]), pad, hand, sw: 0 }); }
@@ -116,77 +190,134 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
       st.look(focus, Math.max(6.8, 4.16 / width), 2.4); st.camP.copy(st.camT);
     };
     frame();
-    const hv = new TH.Vector3(); st.upd.push((t, dt) => { if (st.s !== sc) return; frame(); P.forEach((p, i) => { p.sw = Math.max(0, p.sw - dt * 4); const dir = i ? -1 : 1; if (p.hand) p.hand.getWorldPosition(hv); else hv.set(p.x + dir * .35, .9, .25);
-        p.pad.position.copy(hv); p.pad.position.x += dir * .08; p.pad.position.y -= .06; const sw = Math.sin(p.sw * PI);
-        p.pad.rotation.set(0, dir * -.4, dir * (-.35 - sw * 1.18)); }); });
+    const suave = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hv = new TH.Vector3();
+    st.upd.push((t, dt) => {
+      if (st.s !== sc) return;
+      frame();
+      P.forEach((p, i) => {
+        const dir = i ? -1 : 1;
+        // Transferir el peso hacia el volante, sin escalar ni torcer la mano.
+        // Soltar la raíz al pintar la cara para que el pincel pueda girarla.
+        if (p.enJuego && !suave) {
+          p.giro += (p.carga - p.giro) * (1 - Math.exp(-13 * dt));
+          p.mon.rotation.y = p.ry - dir * p.giro * .23;
+        }
+        p.sw = Math.max(0, p.sw - dt * 4);
+        if (p.hand) p.hand.getWorldPosition(hv);
+        else hv.set(p.x + dir * .35, .9, .25);
+        p.pad.position.copy(hv);
+        p.pad.position.x += dir * .08; p.pad.position.y -= .06;
+        p.pad.rotation.set(0, -dir * .4, -dir * (.35 + Math.sin(p.sw * PI) * 1.18));
+      });
+    });
     const sh = shuttle(); sc.add(sh); const trail = []; for (let k = 0; k < 9; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: [0xff4d6d, 0xffd45a, 0x3dd6ff][k % 3], transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .5 * (1 - k / 9) })); s.scale.setScalar(.32 * (1 - k / 12)); sc.add(s); trail.push(s); }
     const ring = (at, c) => { const r = new TH.Mesh(new TH.TorusGeometry(.2, .03, 6, 24), new TH.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false })); r.position.copy(at); r.quaternion.copy(st.cam.quaternion); sc.add(r); const t0 = performance.now(); st.fx.push({ obj: r, upd: (now) => { const k = (now - t0) / 350; r.scale.setScalar(.6 + 2.4 * k * (2 - k)); r.material.opacity = (1 - k) ** 2; return k < 1; } }); };
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const show = () => { tg.set(0, '★'.repeat(P[0].pts) || '·'); tg.set(1, '★'.repeat(P[1].pts) || '·'); tg.place(); }; show();
-    let to = 1, k = 0, dur = 1.6, hit = [false, false], rally = 0;
-    // La pulsación reserva el golpe. La semilla termina el arco antes
-    // de devolverla, incluso si se pulsó al principio de la ventana.
-    let playing = false;
+    // Un único aro por partida. Se cierra durante la aproximación y
+    // cambia a oro justo en el cuadro en que la entrada será válida.
+    const aro = new TH.Mesh(new TH.TorusGeometry(.22,.025,6,32),
+      new TH.MeshBasicMaterial({color:0xffda49,transparent:true,depthWrite:false}));
+    aro.visible = false; sc.add(aro);
+    let to = 1, dur = 1.6, rally = 0, playing = false, abierto = false, golpe = '';
     const tap = i => {
-      if (!playing || i !== to || hit[i]) return;
-      hit[i] = k > .72 ? true : 'x';
-      if (hit[i] === 'x') P[i].sw = 1;
+      if (!playing || i !== to || golpe) return;
+      golpe = abierto ? 'listo' : 'antes';
+      hud.indica(i,golpe);
+      aro.visible = false;
+      if (!abierto) P[i].sw = 1;
     };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
-    const start = new TH.Vector3(), end = new TH.Vector3(), ahead = new TH.Vector3();
-    // Apuntar al plano de la pala en el instante de contacto, aun antes
-    // de pulsar. Una entrada tardía no debe desviar de golpe el volante.
-    P.forEach((p, i) => {
-      const dir = i ? -1 : 1;
-      p.pad.rotation.set(0, dir * -.4, dir * -.94);
-      p.contact = new TH.Vector3(0, .44, .12).applyQuaternion(p.pad.quaternion);
-      p.pad.rotation.z = dir * -.35;
-    });
-    const contact = (p, point) => point.copy(p.pad.position).add(p.contact);
-    const arc = (point, u) => {
-      point.lerpVectors(start, end, u);
-      point.y += Math.sin(u * PI) * 2.2;
-    };
-    while (P[0].pts < 3 && P[1].pts < 3) {
-      hit = [false, false]; k = 0; playing = true;
-      const player = P[to], lag = rnd(.04, .2);
-      player.miss = Math.random() > .97 - (1.6 - dur) * .45;
-      if (rally) start.copy(sh.position);
-      else P[1 - to].pad.localToWorld(start.set(0, .44, .12));
-      await F.runLoop(st, t => {
-        k = Math.min(1, t / dur);
-        if (player.cpu && !hit[to] && k > .78 + lag && !player.miss) tap(to);
-        // La pala se prepara en los últimos 125 ms. Al dar en el blanco
-        // su giro continúa desde el mismo ángulo durante el seguimiento.
-        if (hit[to] === true) {
-          const load = Math.max(0, 1 - (dur - t) / .125);
-          player.pad.rotation.z = (to ? 1 : -1) * (.35 + .59 * Math.min(1, load) ** 2);
-        }
-        contact(player, end);
-        arc(sh.position, k);
-        arc(ahead, k + .002); sh.lookAt(ahead); sh.rotateZ(t * 9);
-        // Muestreo en segundos, independiente de la frecuencia de pantalla.
-        trail.forEach((s, j) => {
-          const u = k - .024 * (j + 1) / dur;
-          s.visible = u > 0;
-          if (!s.visible) return;
-          arc(s.position, u);
-          s.material.opacity = (.55 - j * .05) * Math.min(1, (1.6 - dur) * 1.4 + .4);
-        });
-        return k >= 1;
+    const off = C.pads(S0.pl, 'tap', tap);
+    const hud = guia(S0.pl,P);
+    try {
+      await C.countdown();
+      const start = new TH.Vector3(), end = new TH.Vector3(), ahead = new TH.Vector3();
+      // Apuntar al plano de la pala en el instante de contacto, aun antes
+      // de pulsar. Una entrada tardía no debe desviar de golpe el volante.
+      P.forEach((p, i) => {
+        const dir = i ? -1 : 1;
+        p.pad.rotation.set(0, dir * -.4, dir * -.94);
+        p.contact = new TH.Vector3(0, .44, .12).applyQuaternion(p.pad.quaternion);
+        p.pad.rotation.z = dir * -.35;
       });
-      playing = false;
-      if (hit[to] === true) {
-        player.sw = 5 / 6;
-        C.sfx.hit(); act(player.mon, 'jump', .8);
-        ring(sh.position, col(to));
-        st.burst(sh.position, [0xffffff, col(to), 0xffd45a], 12, { spd: 3.2, size: .24, life: 340 });
-        if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), rally >= 8 ? '¡PAN!!' : '¡PAN!', '#ffd23a');
-        to = 1 - to; rally++; dur = Math.max(.65, dur * .9);
-        C.tone(880 + rally * 30, 0, .06, 'sine', .06);
+      const contact = (p, point) => point.copy(p.pad.position).add(p.contact);
+      const arc = (point, u) => {
+        point.lerpVectors(start, end, u);
+        point.y += Math.sin(u * PI) * 2.2;
+      };
+      while (P[0].pts < 3 && P[1].pts < 3) {
+        abierto = false; golpe = ''; playing = true;
+        const player = P[to];
+        // Incluso los intercambios rápidos dan 320 ms para reaccionar.
+        const ventana = Math.max(.32, dur * .28);
+        const abre = dur - ventana;
+        const acierto = G.FZ_K(player.cpu,'g',.94 - (1.6 - dur) * .38);
+        const respuesta = player.cpu && Math.random() < acierto ? abre + rnd(.10,ventana-.065) : Infinity;
+        P.forEach(p => { p.enJuego = true; p.carga = 0; p.giro ??= 0; });
+        hud.indica(1-to, 'espera');
+        hud.indica(to, 'prepara');
+        if (rally) start.copy(sh.position);
+        else P[1 - to].pad.localToWorld(start.set(0, .44, .12));
+        await F.runLoop(st, t => {
+          const k = Math.min(1, t / dur);
+          abierto = t >= abre;
+          if (!golpe && abierto) hud.indica(to, 'ya');
+          if (t >= respuesta) tap(to);
+          player.carga = golpe === 'antes' ? 0 : Math.min(1,k * 2);
+
+          // La pala se prepara en los últimos 125 ms. Al dar en el blanco
+          // su giro continúa desde el mismo ángulo durante el seguimiento.
+          if (golpe === 'listo') {
+            const load = Math.max(0, 1 - (dur - t) / .125);
+            player.pad.rotation.z = (to ? 1 : -1) * (.35 + .59 * Math.min(1, load) ** 2);
+          }
+          contact(player, end);
+          arc(sh.position, k);
+          aro.visible = !golpe && (abierto || t >= abre - .35);
+          if (aro.visible) {
+            const espera = Math.max(0,(abre - t) / .35);
+            aro.position.copy(sh.position);
+            aro.quaternion.copy(st.cam.quaternion);
+            aro.scale.setScalar((st.portrait ? 1.24 : 1) * (suave ? 1 : 1 + espera * .84));
+            aro.material.color.setHex(abierto ? 0xffd52f : 0x60eaff);
+            aro.material.opacity = abierto ? 1 : .82 - espera * .52;
+          }
+          arc(ahead, k + .002); sh.lookAt(ahead); sh.rotateZ(t * 9);
+          // Muestreo en segundos, independiente de la frecuencia de pantalla.
+          trail.forEach((s, j) => {
+            const u = k - .024 * (j + 1) / dur;
+            s.visible = u > 0;
+            if (!s.visible) return;
+            arc(s.position, u);
+            s.material.opacity = (.55 - j * .05) * Math.min(1, (1.6 - dur) * 1.4 + .4);
+          });
+          return k >= 1;
+        });
+        playing = false; aro.visible = false;
+        if (golpe === 'listo') {
+          player.sw = 5 / 6;
+          C.sfx.hit(); player.carga = 0;
+          ring(sh.position, col(to));
+          st.burst(sh.position, [0xffffff, col(to), 0xffd45a], 12, { spd: 3.2, size: .24, life: 340 });
+          if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), (rally + 1) + ' seguidos', '#ffd23a');
+          to = 1 - to; rally++; dur = Math.max(.65, dur * .9);
+          C.tone(880 + rally * 30, 0, .06, 'sine', .06);
+        }
+        else {
+          const l = to;
+          P[1-l].pts++; P[l].ink++; rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
+          hud.indica(1-l, 'punto'); hud.indica(l, golpe || 'tarde');
+          P.forEach(p => { p.carga = 0; });
+          // el volante cae al tapete junto al que falló
+          const y0 = sh.position.y; await st.tween(300, (e) => { sh.position.y = Math.max(.12, y0 * (1 - e)); }); act(P[1 - l].mon, 'cheer', 1.2);
+          P.forEach(p => { p.enJuego = false; p.giro = 0; p.mon.rotation.y = p.ry; });
+          const bn = C.banner(`¡Punto para ${C.esc(S0.pl[1-l].name)}! Tinta para ${C.esc(S0.pl[l].name)}`, 1500);
+          await paint(st, P[l].mon, P[l].ink, P[l].ry);
+          await bn;
+          dur = 1.6; to = l;
+        }
       }
-      else { const l = to; P[1 - l].pts++; P[l].ink++; rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
-        // el volante cae al tapete junto al que falló
-        const y0 = sh.position.y; await st.tween(300, (e) => { sh.position.y = Math.max(.12, y0 * (1 - e)); }); act(P[1 - l].mon, 'cheer', 1.2);
-        show(); const bn = C.banner(`¡Punto para ${X().esc(S0.pl[1 - l].name)}! Tinta para ${X().esc(S0.pl[l].name)}`, 1500); await paint(st, P[l].mon, P[l].ink, P[l].ry); await bn; dur = 1.6; to = l; } }
-    off(); tg.rm(); return F.rankBy(P.length, i => P[i].pts); } };
+      return F.rankBy(P.length, i => P[i].pts);
+    } finally { playing = false; off(); hud.quitar(); }
+  }
+};
 })();

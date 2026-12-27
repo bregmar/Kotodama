@@ -1,6 +1,6 @@
 # Inventario comercial de Kotodama
 
-3822 rutas candidatas en 49 grupos. 575432084 bytes (548.8 MiB) en Git.
+3824 rutas candidatas en 49 grupos. 576611349 bytes (549.9 MiB) en Git.
 El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni la memoria en juego.
 
 [Criterios, límites y tareas para Apple](README.md)
@@ -10,7 +10,7 @@ El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni l
 |Licencia citada|17|
 |Proceso descrito|1160|
 |Indicio|639|
-|Por acreditar|2006|
+|Por acreditar|2008|
 
 |Familia|Rutas|MiB|Estado|Referencia en el repositorio|
 |---|---:|---:|---|---|
@@ -40,7 +40,7 @@ El tamaño suma rutas, incluidas copias. No estima la descarga de la tienda ni l
 |Dependencia · three.js|1|0.646|Por acreditar|Pendiente|
 |Fiesta · bustos|18|0.292|Por acreditar|Pendiente|
 |Fiesta · decorado|1|1.150|Por acreditar|Pendiente|
-|Fiesta · demostraciones|78|17.533|Por acreditar|Pendiente|
+|Fiesta · demostraciones|80|18.658|Por acreditar|Pendiente|
 |Fiesta · equipos|19|0.757|Por acreditar|Pendiente|
 |Fiesta · fideos|6|0.072|Por acreditar|Pendiente|
 |Fiesta · objetos|8|0.106|Por acreditar|Pendiente|
@@ -72,4 +72,4 @@ Esto identifica un lote de trabajo, sin acreditar su licencia comercial.
 
 Huella SHA-256 del inventario por ruta, objeto Git, tamaño y clasificación.
 
-`22a0183a9173be6099ca8379bca084c620ef49106178fc8e77232d5878a21e62`
+`4ed7dbc1fe859a39ed9e01b97a7709f173c9bb035735533b8268bc8659f2379a`

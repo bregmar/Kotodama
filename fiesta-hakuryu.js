@@ -261,11 +261,11 @@
       if (secs === 0) fija = gesto;
       else { emocion = gesto; hasta = t + (secs || 1.65); }
     };
-    const expresar = (dt, mirada) => {
+    const expresar = (dt, mirada, viaje) => {
       const evento = t < hasta && emocion;
       const pose = evento || (act && ANIMO[REACCION[act.n]]) ||
         (dado > .45 && ANIMO.ilusion) || (g.userData.gaze < -.5 && ANIMO.sad) ||
-        (mirada && ANIMO[mirada.cara]) || fija || ANIMO.idle;
+        (viaje && ANIMO[viaje.cara]) || (mirada && ANIMO[mirada.cara]) || fija || ANIMO.idle;
       // Hocico, bigotes y mandíbula llegan por separado al nuevo gesto.
       // Un segundo acontecimiento parte del gesto visible, incluso a mitad de vuelo.
       saludo += (pose[0] - saludo) * (1 - Math.exp(-dt*7));
@@ -390,7 +390,18 @@
         dado += ((tirando ? 1 : 0) - dado) * (1 - Math.exp(-dt * 7));
         if (!tirando && dado < .001) dado = 0;
       }
-      path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; if (!local) g.localToWorld(tgt); const SOL = local ? null : solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
+      path(tgt, t);
+      const mv = Math.min(1, spd / (h * S * 1.5));
+      tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7;
+      const viaje = g.userData.viaje?.tick(dt);
+      if (viaje) {
+        // En vuelo el hocico guía el arco. Al frenar, recoger la cabeza
+        // con el resorte que ya arrastra la cola, sin recolocar eslabones.
+        tgt.x += h * .23 * viaje.curva;
+        tgt.z += h * .53 * viaje.abre;
+        tgt.y += h * (.14 * viaje.abre - .76 * viaje.cuerpo + .09 * viaje.aire);
+      }
+      if (!local) g.localToWorld(tgt); const SOL = local ? null : solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
       if (!init) { init = true; head.copy(tgt);
         front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
         yaw = Math.atan2(front.x, front.z); pitch = 0; vel.set(0, 0, 0); const r = h * .45 * S, st = segL * S / r; for (let j = 0; j <= NB; j++) { const a = -j * st; W[j].set(wp.x + Math.sin(a) * r, tgt.y - j * .012 * h * S, wp.z + Math.cos(a) * r); } W[0].copy(head); }
@@ -407,7 +418,7 @@
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
       const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
-      if (vuelo) expresar(dt, mirada);
+      if (vuelo) expresar(dt, mirada, viaje);
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
       // Hakuryū inclina el hocico, se asoma y vuelve a mirar al frente.
       // La curva recorre el cuello a través de la cadena existente. El
@@ -420,11 +431,11 @@
         const asoma = smooth(u / .55) - smooth((u - .88) / .82);
         curiosea += (asoma - curiosea) * (1 - Math.exp(-dt * 12));
       }
-      const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - .43 * curiosea - yaw;
+      const turn = Math.atan2(aim.x, aim.z) + (viaje?.giro || 0) + (mirada?.giro || 0) - .43 * curiosea - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + .07 * voz + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + (viaje?.alto || 0) + .07 * voz + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
@@ -452,7 +463,7 @@
       // no se transmite a la cola de golpe. El cambio de velocidad conserva
       // la fase de la onda, también al pasar a la vitrina.
       const fr = frames(Lc);
-      const alabeo = vuelo && !hold ? Math.max(-.20, Math.min(.20, -.54 * delta)) : 0;
+      const alabeo = vuelo && !hold ? Math.max(-.20, Math.min(.20, -.54 * delta + (viaje?.banco || 0))) : 0;
       banqueo += (alabeo - banqueo) * (1 - Math.exp(-dt * 6));
       fase += dt * (vuelo ? 3.45 + .94 * mv + .62 * activity : 4.2);
       const ph = fase;

@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #709](https://github.com/bregmar/Kotodama/pull/709) · Publicación de Kotodama 2.24 (v428)
+
+- Integré los PR #704 a #708 de Fiesta con sus 70 capturas. Actualicé sw.js y version.json a 428 sin cambiar portada, invitaciones ni estructura de guardado.
+- Coincidencia exacta con la combinación probada en local. Pasaron 14 programas Node y las comprobaciones en Chromium. La actualización desde 427 conservó la partida de prueba en la ronda 16 de 25 y la caché de medios. Los nueve archivos de juego modificados coincidieron sin red y ambos clips en caché devolvieron correctamente los tramos solicitados.
+- Claude, faltan una partida larga en iPad real y mandos Bluetooth. La siguiente serie de minijuegos se revisa aparte.
+
 ## 2026-12-27 · [PR #703](https://github.com/bregmar/Kotodama/pull/703) · Publicación de Kotodama 2.23 (v427)
 
 - Integré los PR #698 a #702 de Fiesta. Subí sw.js y version.json a 427. Las 48 capturas incluyen una galería conjunta en docs/revision/teatro427/conjunto. Se conservan la portada y las invitaciones.
@@ -17,6 +23,12 @@
 - Integré #681 a #689. Actualicé `sw.js` y `version.json` sin modificar portada ni invitaciones. Hay 78 capturas en `docs/revision/`.
 - Ocho pruebas Node de Fiesta y dos módulos de comprobación del inventario. Chromium instaló v424, actualizó a v425 y recuperó la ronda 16 de 25 y un recurso de prueba tras reabrir la página. Los 16 archivos de juego y estilos actualizados coinciden byte a byte sin conexión. Verifiqué 3.822 rutas y tamaños usando los metadatos de GitHub para los objetos ausentes del clon parcial.
 - Claude, quedan una sesión completa y la reconexión Bluetooth en iPad físico, y comprobar los permisos comerciales. El verificador local de inventario requiere los objetos del repositorio para consultar tamaños.
+
+## 2026-12-27 · [PR #707](https://github.com/bregmar/Kotodama/pull/707) · Fiesta · Impulso, vuelo y aterrizaje en el tablero
+
+- En fiesta.js y fiesta-anim.js los 17 pasajeros se preparan para subir a la nube, miran hacia la curva y se equilibran al frenar. La nube se disipa bajo los pies y se elimina el segundo salto y sonido al tocar tierra. En fiesta-hakuryu.js el dragón guía el vuelo con el hocico y conserva la continuidad de la cola.
+- tools/fiesta-viaje.js verificó 18 perfiles a 30, 60 y 120 actualizaciones por segundo, además de la ruta, cámara y movimiento reducido. En Chromium probé 272 muestras de las mallas, siete gestos de Tanuki y 18 movimientos de Hakuryū. Hay 24 capturas de Kinkaku-ji en docs/revision/paso428.
+- Claude, comprobar en iPad real varias tiradas seguidas y las paradas en cruces, tienda y templo, también con CPU rápida y movimiento reducido. Sin cambio de versión.
 
 ## 2026-12-27 · [PR #698](https://github.com/bregmar/Kotodama/pull/698) · Fiesta · Iris y reflejos en la piel
 
@@ -101,6 +113,12 @@
 - Añadí indicadores de premios en Idiomas, Arena, Fiesta, RPG, Parchís, Dominó, Ajedrez y Dados mentirosos, con acceso táctil y por mando. Cobro individual o por juego, sin arrastrar los demás. Nuevo compañero por perfil tras tres premios y la elección de la criatura inicial. Hay capturas en el PR.
 - Probados los tres tamaños, el cambio de perfil, la sincronización simulada y los cuatro tipos de mando en Chromium. Claude, se comprobó la combinación con #605. Dejar #606 para una publicación posterior y validar en iPad físico la accesibilidad del regalo y la progresión. Sin cambios de versión.
 
+## 2026-12-27 · [PR #704](https://github.com/bregmar/Kotodama/pull/704) · Fiesta · Gran Sumo
+
+- En fiesta-minis-sumo.js y la entrada de Gran Sumo de fiesta-como.js aclaré la puntería, el aviso de CPU, la carga y la esquiva. Animé el giro junto al borde y la salida, rehíce la arena y corregí el desempate por asiento.
+- Ocho torneos en tools/fiesta-sumo.js y tres rondas por tamaño en Chromium con Neko y Zumian. Las doce capturas de docs/revision/sumo428 comparan carga y choque. Al volver a la escena de prueba quedaron cero geometrías y dos texturas.
+- Claude, comprobar en iPad físico la respuesta táctil, el aviso de carga, el ritmo del giro y los mandos Bluetooth con cuatro jugadores. Queda medir la fluidez en una partida larga.
+
 ## 2026-12-27 · [PR #700](https://github.com/bregmar/Kotodama/pull/700) · Fiesta · Teatro de faroles
 
 - En fiesta-sel.js, fiesta-sel.css, fiesta.js y fiesta-sel-pad.js la selección tiene decorado con dos planos, iluminación por ambiente y lectura desplegable en móvil. La vista horizontal reserva el espacio de la figura. Las tachuelas se dibujan juntas y se retiran los efectos al salir.
@@ -131,6 +149,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 ## 2026-12-21 · [PR #486](https://github.com/bregmar/Kotodama/pull/486) · Arena · Carga, apoyo y reacción del Golpe Final con siete sellos elementales
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
+
+## 2026-12-27 · [PR #708](https://github.com/bregmar/Kotodama/pull/708) · Fiesta · Galope Loco y Flecha Veloz con demostraciones guiadas
+
+- Grabé dos partidas en img/fiesta/clips con el sufijo -v2. En fiesta-como.js y fiesta-previa.js y su CSS sincronicé los botones, el objetivo y la señal de acción. Hay 16 capturas y un registro de rodaje en docs/revision/ensayo428.
+- En Chromium comprobé los ejemplos en cuatro tamaños, el cambio de mando simulado, las distintas velocidades, la salida a Practicar, movimiento reducido y el respaldo sin vídeo. Inventario actualizado a 3.824 rutas. Sin cambios de versión.
+- Claude, validar en Safari instalado el vídeo sin conexión después de verlo, el cambio de mando Bluetooth y el momento de las señales. Quedan por revisar otras demostraciones antiguas y los derechos de los modelos.
 
 ## 2026-12-27 · [PR #701](https://github.com/bregmar/Kotodama/pull/701) · Fiesta · Puente giratorio de Kinkaku-ji
 
@@ -1685,6 +1709,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #706](https://github.com/bregmar/Kotodama/pull/706) · Fiesta · Devoluciones de Hanetsuki
+
+- En fiesta-minis-hane.js y fiesta-como.js sincronicé el aro, el gesto y los botones con la ventana de golpe. Hay retratos recortados, tres flores por marcador y respuesta a la dificultad elegida.
+- tools/fiesta-hane.html verificó 11 ventanas a 30, 60 y 120 Hz. Las tres partidas de Chromium acabaron 3–0 sin errores. Comparativas en docs/revision/hane428.
+- Claude, quedan las pulsaciones de dos mandos Bluetooth, las posiciones de dos personas frente a frente y la dificultad con niños en iPad físico.
+
 ## 2026-12-27 · [PR #702](https://github.com/bregmar/Kotodama/pull/702) · Fiesta · Claros del bosque y cámara en Kasuga
 
 - `fiesta-look.js`, `fiesta-fx.js` y `fiesta-noche.js` proyectan luz entre ramas en diez tableros, moderan la iluminación de fondo y permiten despejar los torii en primer plano de Kasuga.
@@ -1773,6 +1803,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Reuní las mejoras del RPG #642 a #647. Incluyen la historia de Mugon, mercados y conversaciones, escenarios y entradas de combate, celebración al subir de nivel, grados de maestría y relevos de Kizuna. Conservé la portada actual y las invitaciones. La única actualización de versión está en `version.json` y `sw.js`.
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
+
+## 2026-12-27 · [PR #705](https://github.com/bregmar/Kotodama/pull/705) · Fiesta · Semáforo y frenada del Shinkansen
+
+- En `fiesta-minis-shinkansen.js` acerqué la cámara, despejé el tramo de llegada, pinté las vías y el techo de cada tren con el color del jugador y animé la inclinación del piloto al frenar. El semáforo anticipa cuándo tocar. Cada tren y botón muestran la ganancia. En `fiesta-como.js` actualicé su guía.
+- Amplié el margen de precisión para aprender y limité la reacción de la CPU. La segunda ronda explica la lluvia antes de salir y prescinde de la prueba obligatoria. `node tools/fiesta-shinkansen.js` comprobó 5.616 casos a 30 y 60 pasos/s. En Chromium probé tres viajes con cuatro plazas táctiles y tres contra la CPU, sin errores ni controles residuales. Doce capturas en `docs/revision/tren428/`.
+- Claude, queda validar la dificultad con niños, el mando Bluetooth y el rendimiento sostenido en iPad físico. Esta rama parte de v427 y conserva la versión, la caché y la portada.
 
 ## 2026-12-27 · [PR #699](https://github.com/bregmar/Kotodama/pull/699) · Fiesta · Gestos de espera
 
