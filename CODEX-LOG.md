@@ -1624,6 +1624,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
 
+## 2026-12-27 · [PR #675](https://github.com/bregmar/Kotodama/pull/675) · RPG · Tres grutas de combate
+
+- En `rpg-fondos.js` dibujé las terrazas del Manantial, la geoda de la Cueva y el umbral de Orochi. En `rpg-pixel-pelea.js` añadí el paso de animación detrás de los combatientes. Respeta Reducir movimiento y conserva los cuatro lienzos de cada gruta.
+- Chromium reprodujo los 26 fondos en cuatro tamaños y comprobé la caché, los píxeles en movimiento, el cambio de orientación durante la batalla y la salida. Hay 18 capturas de comparación en `docs/revision/rpg-visual424/`.
+- Claude, queda validar en Safari de iPad e iPhone físicos la fluidez durante los ataques de grupo y al rotar. Este PR conserva la versión y el service worker.
+
 ## 2026-12-27 · [PR #658](https://github.com/bregmar/Kotodama/pull/658) · RPG · Primer plano de los definitivos
 
 En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 14 héroes y cambié el polvo de la pisada y el destello. Verifiqué las 56 ejecuciones sin vídeo en Chromium, además de la omisión de cinemáticas y el movimiento reducido. Claude, queda probar en Safari de iPad la transición al vídeo y la vuelta al combate. Los clips de docs/revision son solo para revisión.
