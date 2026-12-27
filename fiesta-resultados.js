@@ -426,9 +426,9 @@ const historia = (rows, skip, equipo, empate) => {
   const previo = partida && podios.get(partida);
   if (partida) podios.delete(partida);
   if (skip) return null;
-  if (empate) return { titulo: '¡EMPATE!', sello: '同点', voces: ['¡Juntos!', '¡Qué final!', '¡A la par!', '¡Bien!'] };
+  if (empate) return { sonido: 'empate', titulo: '¡EMPATE!', sello: '同点', voces: ['¡Juntos!', '¡Qué final!', '¡A la par!', '¡Bien!'] };
   if (equipo && rows.filter(r => r.rank === 0).length === 1) return null;
-  if (equipo) return { titulo: '¡EN EQUIPO!', sello: '仲間', voces: ['¡Lo hicimos!', '¡Juntos!', '¡Equipo!'] };
+  if (equipo) return { sonido: 'equipo', titulo: '¡EN EQUIPO!', sello: '仲間', voces: ['¡Lo hicimos!', '¡Juntos!', '¡Equipo!'] };
   if (!partida) return null;
   const oro = rows.find(r => r.rank === 0);
   if (!oro || !oro.color) return null;
@@ -436,9 +436,9 @@ const historia = (rows, skip, equipo, empate) => {
   const segundo = plata.length === 1 ? plata[0].color : null;
   const racha = previo && previo.oro === oro.color ? previo.racha + 1 : 1;
   podios.set(partida, { oro: oro.color, segundo, racha });
-  if (racha > 1) return { titulo: '¡' + racha + ' SEGUIDAS!', sello: '連勝', voces: ['¡Sigo!'], rival: '¡Te alcanzo!' };
+  if (racha > 1) return { sonido: 'racha', titulo: '¡' + racha + ' SEGUIDAS!', sello: '連勝', voces: ['¡Sigo!'], rival: '¡Te alcanzo!' };
   if (previo && segundo && previo.oro === segundo && previo.segundo === oro.color) {
-    return { titulo: '¡REVANCHA!', sello: '逆転', voces: ['¡Esta sí!'], rival: '¡Buen juego!' };
+    return { sonido: 'revancha', titulo: '¡REVANCHA!', sello: '逆転', voces: ['¡Esta sí!'], rival: '¡Buen juego!' };
   }
   return null;
 };
@@ -462,7 +462,7 @@ const show = ({ rows, skip, dbl, head }) => {
   };
   const reveal = () => {
     if (!skip && !document.hidden && rows.some(r => r.rank === 0 && r.pts > 0)) {
-      try { G.FZ_OIDO?.evento?.('premio'); } catch (_) { /* audio opcional */ }
+      try { G.FZ_OIDO?.evento?.('premio', momento?.sonido); } catch (_) { /* audio opcional */ }
     }
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
