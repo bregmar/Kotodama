@@ -43,6 +43,11 @@
 - El PR #730 contiene 16 capturas y la prueba `tools/rpg-biwa.py` que pasó en Chromium durante el desarrollo. Para la publicación comprobé la sintaxis de `rpg-mapa.js` y `sw.js`, la correspondencia de versiones y el contenido de los archivos de la rama. El entorno de ejecución no estuvo disponible para repetir la prueba del navegador en esta publicación.
 - Claude, queda probar en el iPad físico el giro L1/R1 delante de los dos muelles, la pista del capítulo 3 y la reanudación del cruce con la barca de Kōji. En la siguiente revisión conviene inspeccionar el techo del santuario y el cofre de la isla a mitad del giro.
 
+## 2026-12-27 · [PR #763](https://github.com/bregmar/Kotodama/pull/763) · Fiesta · Luz en las caras y sombras orientadas con el sol del tablero
+
+- La luz de relleno distingue las mejillas y el hombro en sombra. Se reduce el parpadeo del tejido a distancia. La sombra ancha se proyecta en sentido opuesto al sol, con el apoyo de cada pie separado del aro de turno.
+- Pendiente para Claude y pruebas en dispositivo. Revisar el contraste de los personajes con brillo automático al jugar en exterior y de noche.
+
 ## 2026-12-27 · [PR #760](https://github.com/bregmar/Kotodama/pull/760) · Fiesta · Aclarar quién falta, el premio y el saldo al volver al tablero
 
 - Corregí el recuento de confirmaciones humanas y mostré el máximo de la ronda y el saldo de cada participante junto al premio. No cambia lo ganado.
