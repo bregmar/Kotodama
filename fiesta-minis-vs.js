@@ -54,6 +54,8 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fzv-track:before{content:'';position:absolute;left:49%;width:2%;height:100%;background:#0d354f}
 .fzv-track i{position:absolute;left:var(--tilt);top:50%;transform:translate(-50%,-50%);width:6px;height:14px;background:white;border-radius:4px;box-shadow:0 0 0 2px #15213c}
 .fzv-wind.fzv-gust{pointer-events:none;display:flex;align-items:center;gap:8px;top:calc(env(safe-area-inset-top) + 78px);font:900 clamp(14px,2.2vw,20px) system-ui;background:#172247ef;color:#fff3c4;border:2px solid #ffcf68;border-radius:24px;padding:5px 12px;white-space:nowrap}
+/* También en la práctica aislada, reservar el centro para la ráfaga. */
+#fzov .fzv-gust~.fz-clock{left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 66px);transform:none}
 .fzv-gust svg{width:38px;height:24px}
 .fzv-gust.live{background:#932935;color:white}
 .fzv-gust.left{flex-direction:row-reverse}
