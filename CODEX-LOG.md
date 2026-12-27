@@ -295,6 +295,12 @@ En arena3d.js el impulso, contacto y aterrizaje se ven desde el mismo lado del c
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-27 · [PR #750](https://github.com/bregmar/Kotodama/pull/750) · Fiesta · Límite y cierre de seis duelos
+
+- En `fiesta-minis3.js` acoté las repeticiones de precisión en Cuerda y Daruma Otoshi, las rondas sin punto de Kendo y los intentos de Karuta. En `fiesta-minis-hane.js` alterné el primer receptor y limité el vuelo. En `fiesta-minis-mochi.js` separé el empate de la victoria y ajusté el salto y la limpieza de la cinemática.
+- En V8 pasaron `tools/fiesta-duelos-limites.js`, 45 partidas con Three.js, reloj, entradas y modelos simulados, y `tools/fiesta-duelos.js`.
+- Claude, quedan las capturas de antes y después, el mando físico, el encuadre de los accesorios y la duración de los límites en familia. Sin cambios de versión ni caché.
+
 ## 2026-12-27 · [PR #719](https://github.com/bregmar/Kotodama/pull/719) · Fiesta · Cámara de viaje y encuentros en el tablero
 
 - En `fiesta.js`, la cámara abre al despegar, anticipa la frenada y acompaña el aterrizaje y el saludo. El último número desaparece al alcanzar la casilla. Hakuryū tiene más espacio para la cola y el contador, y limita la órbita del hocico en el encuentro.
