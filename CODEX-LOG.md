@@ -1592,6 +1592,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 
 En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 14 héroes y cambié el polvo de la pisada y el destello. Verifiqué las 56 ejecuciones sin vídeo en Chromium, además de la omisión de cinemáticas y el movimiento reducido. Claude, queda probar en Safari de iPad la transición al vídeo y la vuelta al combate. Los clips de docs/revision son solo para revisión.
 
+## 2026-12-27 · [PR #668](https://github.com/bregmar/Kotodama/pull/668) · Fiesta · Vocabulario sonoro de la selección y silencio
+
+- `voces.js`, `fiesta.js` y `fiesta-elegir.css` incluyen 18 efectos originales para la presentación, fundidos junto a la voz y selector de idioma con silencio persistente. Se mantienen las grabaciones actuales.
+- Pasaron 36 combinaciones de personaje e idioma, silencio y reactivación. Capturas antes y después en `docs/revision/pro-sonido/`.
+- Claude, comprobar la mezcla con altavoces y auriculares en iPad antes de publicar. Sin cambios de versión.
+
 ## 2026-12-26 · [PR #653](https://github.com/bregmar/Kotodama/pull/653) · Publicación de Kotodama 2.15 (v419)
 
 - Reuní las mejoras de Fiesta de los PR #649, #650, #651 y #652. Incluyen la preparación del salto al dado, el vuelo de Hakuryū, el frenado del Shinkansen, las laderas y escalinatas, y la salida de los minijuegos. Actualicé juntos `version.json` y `sw.js`. Conservé la portada vigente, las invitaciones y el RPG. La portada antigua #252 sigue aparte.

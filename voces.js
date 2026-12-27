@@ -204,6 +204,63 @@
     const i = Math.min(3, Math.floor(t / v.paso)), f = t / v.paso - i;
     return v.puntos[i] + v.paso * f * (v.valores[i] + f * .5 * (v.valores[i + 1] - v.valores[i]));
   };
+  // Pequeños sonidos de material al elegir una ficha. Un solo búfer mono
+  // por gesto, generado aquí, sin descargas y sin pasar por la envolvente labial.
+  // Familia, frecuencia central, duración, separación de los impulsos.
+  const firmas = {
+    kitsune: ['aire', 860, .23, .091], komaa: ['madera', 540, .17, .074],
+    komaun: ['madera', 330, .22, .131], kappa: ['agua', 470, .25, .123],
+    tengu: ['aire', 490, .28, .112], raijin: ['trueno', 120, .32, .043],
+    neko: ['ronroneo', 156, .29, .108], ryu: ['trueno', 82, .36, .136],
+    inoshishi: ['resoplido', 198, .32, .145], zumian: ['golpe', 116, .25, .087],
+    samurai: ['acero', 1060, .26, .075], geisha: ['aire', 1220, .21, .052],
+    grulla: ['aire', 645, .34, .168], fenix: ['fuego', 790, .33, .08],
+    kodama: ['madera', 750, .27, .1], buda: ['metal', 560, .35, .025],
+    monje: ['madera', 428, .21, .105], hakuryu: ['agua', 240, .37, .086]
+  };
+  const efectos = new Map();
+  const crearFirma = (a, k) => {
+    const [tipo, hz, dur, sep] = firmas[k];
+    const sr = 24000, b = a.createBuffer(1, Math.ceil(sr * dur), sr), x = b.getChannelData(0);
+    let seed = hz, filtro = 0, grave = 0, fase = 0, pico = .01;
+    for (let i = 0; i < x.length; i++) {
+      const t = i / sr, u = t / dur, pulso = t < sep ? t : t - sep;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const ruido = seed / 2147483648 - 1;
+      filtro += (ruido - filtro) * (.14 + .28 * u);
+      grave += (filtro - grave) * .045;
+      const aire = filtro - grave, golpe = Math.exp(-pulso * 34);
+      const ola = Math.sin(Math.PI * u);
+      fase += 2 * Math.PI * hz / sr * (tipo === 'agua' ? 2 - 1.31 * golpe : 1 + .29 * golpe);
+      const tono = Math.sin(fase);
+      let y;
+      switch (tipo) {
+        case 'agua': y = (tono * .7 + aire * .42) * golpe; break;
+        case 'madera': y = (tono + .35 * Math.sin(2.72 * fase) + aire * 1.9) * golpe; break;
+        case 'trueno': y = (grave * 3 + .34 * tono) * Math.exp(-u * 2) + aire * golpe * .55; break;
+        case 'ronroneo': y = (grave + tono * .22) * (.72 + .28 * Math.sin(160 * t)) * ola; break;
+        case 'resoplido': y = (grave + .47 * aire) * Math.sin(Math.PI * pulso / sep) ** 2; break;
+        case 'golpe': y = (tono + grave * 3 + aire * .6) * golpe; break;
+        case 'acero': y = aire * ola + Math.sin(2.73 * fase) * .25 * golpe; break;
+        case 'metal': y = (tono + .26 * Math.sin(2.19 * fase)) * Math.exp(-6 * u); break;
+        case 'fuego': y = (aire * .6 + grave + (ruido > .985 ? .38 : 0)) * ola; break;
+        default: y = aire * ola * (.6 + .4 * Math.cos(6.28 * t / sep)) + grave * ola;
+      }
+      x[i] = y * Math.min(1, t * 240, (dur - t) * 36);
+      pico = Math.max(pico, Math.abs(x[i]));
+    }
+    for (let i = 0; i < x.length; i++) x[i] *= .14 / pico;
+    return b;
+  };
+  const firma = (a, k, start, destino) => {
+    if (!firmas[k]) return;
+    if (!efectos.has(k)) efectos.set(k, crearFirma(a, k));
+    const fx = a.createBufferSource();
+    fx.buffer = efectos.get(k);
+    fx.connect(destino);
+    fx.onended = () => fx.disconnect();
+    fx.start(start);
+  };
   const last = {}, pend = {};
   let live = [];
   // El inicio y el final de una frase se mezclan en el reloj de render.
@@ -338,15 +395,20 @@
     const inflexion = entonar(src, start, len, k, e, o.rate);
     const { end } = inflexion;
     src.connect(g).connect(a.destination);
-    const level = (o.vol ?? .95) * env.trim;
+    // La voz mantiene su ataque y su reloj. El efecto comparte la salida y
+    // el fundido para que al cambiar de ficha no quede una cola superpuesta.
+    const presentar = e === 'elige' && !!firmas[k];
+    const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * env.trim);
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => {
+      src.disconnect(); g.disconnect();
       live = live.filter(v => v.src !== src);
       K.MUS?.frase?.();
     };
     g.gain.setValueAtTime(level, end - RELEASE);
     g.gain.linearRampToValueAtTime(0, end);
+    if (presentar) { try { firma(a, k, start, g); } catch (_) {} }
     src.start(start, offset);
     src.stop(end);
     const heard = audible(a);
@@ -385,7 +447,7 @@
     const t = now();
     if (t < reservadoHasta || off() || !PRI[e]) return;
     if (k === 'zorro' ? !zorro[e] : !PJS.includes(k) || zorro[e]) return;
-    if (last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
+    if (!(o.cut && e === 'elige') && last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
     const lk = last[k]; if (lk && lk.e !== 'hup' && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
     // lo pequeño espera un instante: si en el mismo momento llega algo más importante (ganar, objeto…), gana eso
     const p = pend[k]; if (p) { if (PRI[p.e] >= PRI[e] && !o.cut) return; clearTimeout(p.id); }
@@ -409,9 +471,12 @@
       return true;
     },
     setLang: (l) => {
-      const next = l === 'es' ? 'es' : 'en';
-      if (next === lang()) return;
-      try { localStorage.kVozLang = next; } catch (e) { return; }
+      const silencio = l === 'off', next = l === 'es' ? 'es' : 'en';
+      if (silencio ? off() : !off() && next === lang()) return;
+      try {
+        if (!silencio) localStorage.kVozLang = next;
+        localStorage.kVoces = silencio ? '0' : '1';
+      } catch (e) { return; }
       resetPending();
       for (const key in last) delete last[key];
       live.forEach(fade); live = []; labios = [];
