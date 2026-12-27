@@ -24,6 +24,12 @@
 - El PR #730 contiene 16 capturas y la prueba `tools/rpg-biwa.py` que pasó en Chromium durante el desarrollo. Para la publicación comprobé la sintaxis de `rpg-mapa.js` y `sw.js`, la correspondencia de versiones y el contenido de los archivos de la rama. El entorno de ejecución no estuvo disponible para repetir la prueba del navegador en esta publicación.
 - Claude, queda probar en el iPad físico el giro L1/R1 delante de los dos muelles, la pista del capítulo 3 y la reanudación del cruce con la barca de Kōji. En la siguiente revisión conviene inspeccionar el techo del santuario y el cofre de la isla a mitad del giro.
 
+## 2026-12-27 · [PR #747](https://github.com/bregmar/Kotodama/pull/747) · Fiesta · Usa el dado con un toque y recupera el control al volver de la pausa
+
+- En `fiesta.js` y `fiesta-cuadros.css` aclaré la acción para guardar los artículos y cubrí los toques completos sin click. En `gamepad.js` cancelé los botones y la palanca virtual al cambiar a pausa o mapa.
+- En V8 pasaron los casos de `tools/fiesta-bolsa.js` con 100 elecciones, 100 pausas y dos mandos reconectados en orden diferente.
+- Claude, probar el regreso de la tienda al turno con los tres tipos de dado, primero con el dedo y luego con mando en iPad. Quedan la validación visual y las capturas físicas.
+
 ## 2026-12-27 · [PR #730](https://github.com/bregmar/Kotodama/pull/730) · RPG · Muelles de Biwa y puente del Kamo al girar
 
 - En `rpg-mapa.js` anclé el tablero de cada muelle al punto de embarque y las barandas del Kamo al camino. Kaito sube y baja de la barca caminando y saltando. El casco sigue el canal y se mueve con él al cargar un viaje. Conservé los accesos, el capítulo de desbloqueo y los guardados.
