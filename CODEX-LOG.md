@@ -54,6 +54,11 @@
 - Verifiqué la coincidencia entre las fuentes integradas y las probadas en V8. Se comprobaron los giros de doce tipos de estructura y objeto, los saludos y la cancelación de tareas al salir.
 - Claude, quedan la actualización y la reanudación sin red en Safari, la transición completa desde el mapa hasta la victoria y la prueba física en `tools/rpg-giro-ipad.html`. No se ha medido el iPad todavía.
 
+## 2026-12-27 · [PR #770](https://github.com/bregmar/Kotodama/pull/770) · Fiesta · Aplausos por filas y campanas al paso del viento
+
+- Dos gradas responden al resultado con palmadas y reflejos estéreo distintos en empate, revancha, equipo y racha. Los fūrin del camino suenan según la distancia, la cámara y el viento del jardín.
+- Pendiente para Claude. Probar la mezcla en altavoces y con Bluetooth. Las campanillas se activan al integrar el jardín de esta serie y no interrumpen la lectura del mapa.
+
 ## 2026-12-27 · [PR #738](https://github.com/bregmar/Kotodama/pull/738) · RPG · Saludos y miradas de los seis viajeros en el mapa exterior
 
 - Activé los seis saludos exteriores en `rpg-mapa.js`, con orientación por cámara y continuidad al consultar la brújula. Los diálogos y encargos conservan su propio flujo.
