@@ -188,7 +188,8 @@
     // ----- campanario (shōrō): pabellón abierto cuadrado con la campana
     wrap(A, 'shoro', same(130));
     // ----- pozo, sombrilla, incensario: redondos
-    ['ido', 'kasa', 'incienso', 'barrel', 'chochin'].forEach(n => wrap(A, n, same((s) => Math.round(s.w * .8))));
+    ['kasa', 'incienso', 'barrel', 'chochin'].forEach(n => wrap(A, n, s => { s.radial = true; }));
+    wrap(A, 'ido', same(60));
     // ----- gran torii de Gion 260×220: de lado se ven los dos pilares en fila (el lejano sube por la pantalla)
     wrap(A, 'torii', (s) => { const w = 260, h = 220; faces(s, 16, (k) => { const KR = ramp('#2a2230');
       if (k === 2) return mkSpr(w, h, (p) => { const cx = 130; [cx - 88, cx + 82].forEach(x => { p.rr(x, 44, 12, h - 48, 2, RED); p.rr(x - 2, h - 18, 16, 16, 1, KR); p.line(x + 9, 46, x + 9, h - 20, RED[4]); });
@@ -390,7 +391,7 @@
         pared(p, 34, g - 200, sw - 34, g - 64, { wall: WALL, wood: RED, pillar: RED, lower: 'planks', split: .34, bays: 4, pw: 10, win: 22 }); p.rr(30, g - 210, sw - 60, 10, 0, RED[2], { flat: 1 }); brackets(p, 28, sw - 28, g - 218);
         tira(p, { cx: scx, half: sw / 2 - 1, yE: g - 220, rise: 84, L: 24, R: TILE, kind: 'iri', gable: WALL, barge: DK, gold: GOLD, ridge: TILE }); }, { k: .6, ay: hh - 2 }); }); });
     // ----- incensario grande: redondo
-    wrap(KS, 'jokoro', same(88));
+    wrap(KS, 'jokoro', s => { s.radial = true; });
     // ----- tablillas ema y omikuji: de canto se ven finas
     wrap(KS, 'ema', (s) => faces(s, 10, (k) => { if (k === 2) return mkSpr(90, 70, (p) => { p.rr(6, 20, 78, 6, 1, WOOD); [10, 78].forEach(x => p.rr(x, 20, 4, 50, 1, WOOD)); p.poly([[2, 22], [88, 22], [76, 10], [14, 10]], ramp('#5a6a5a')); for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) { const x = 12 + i * 7.5, y = 30 + j * 12; p.poly([[x, y + 2], [x + 3, y], [x + 6, y + 2], [x + 6, y + 9], [x, y + 9]], ramp('#d8b884')); } }, { k: .6 });
       return mkSpr(30, 70, (p) => { p.rr(13, 20, 4, 50, 1, WOOD); p.rr(9, 20, 12, 5, 1, WOOD); p.poly([[2, 22], [28, 22], [15, 8]], ramp('#5a6a5a')); p.line(15, 8, 15, 22, ramp('#5a6a5a')[1]); for (let j = 0; j < 3; j++) { const y = 30 + j * 12; p.poly([[8, y + 1], [11, y], [11, y + 9], [8, y + 9]], ramp('#d8b884')); p.poly([[19, y], [22, y + 1], [22, y + 9], [19, y + 9]], ramp('#d8b884')); p.line(11, y + 2, 13, y + 1, ramp('#d03030')[2]); p.line(17, y + 1, 19, y + 2, ramp('#d03030')[2]); } }, { k: .6 }); }));
@@ -548,8 +549,86 @@
   // letrero: de canto se ve el poste y las tablas finas
   wrap(MINI, 'sign', (s) => faces(s, 4, (k) => { if (k === 2) return flipS(s); const W2 = ramp('#8a6040'); return mkSpr(14, 30, (p) => { p.rr(5, 8, 3, 21, 1, W2); p.rr(3, 6, 7, 6, 1, W2); p.rr(4, 14, 6, 6, 1, W2); }); }));
 
+  // Los cuerpos de cada pabellón comparten centro, incluso vistos de perfil.
+  // Las medidas de recorte se refieren al arte original de cada fachada.
+  const pabellones = (kit,tipos) => {
+    for (const [tipo,plantas] of Object.entries(tipos)) {
+      const pintar=kit[tipo];
+      if (!pintar || pintar._plantas) continue;
+      kit[tipo]=function (...args) {
+        const s=pintar.apply(this,args);
+        if (!s || s.cuerpos) return s;
+        s.cuerpos=plantas.map(([w,d,base,alto,vuelo,subida,frente,lado,abierto],i)=>{
+          const id=tipo+'/'+i;
+          let techo=cubiertas.get(id);
+          if (!techo) {
+            // Teja vidriada, limatesas y remates de latón en la línea de sol.
+            const ancho=w+vuelo*2, fondo=d+vuelo*2;
+            const pal=(tipo==='chozuya' || tipo==='shoro'
+              ? ['#142033','#182e42','#205059','#39777a','#599294','#95c7ae']
+              : ['#181631','#292542','#333656','#464f73','#687899','#a0b5bd']).map(HX);
+            const tx=mkSpr(ancho,subida+fondo/2,p=>{
+              for(let y=0;y<p.h;y++)for(let x=0;x<ancho;x++){
+                const nervio=x%9, hilada=y%14;
+                const nivel=2+(y<p.h*.32?1:0);
+                const color=pal[nivel];
+                const matiz=nervio===0 || hilada===0?pal[1]:nervio===1?pal[4]:pal[3];
+                p.set(x,y,mix(color,matiz,nervio===1 ? .42 : .28));
+              }
+              for(let x=0;x<ancho;x+=7){
+                p.rr(x,p.h-4,5,4,0,pal[0]); p.rr(x+1,p.h-4,3,2,0,pal[4]);
+                p.set(x+2,p.h-3,HX('#ecbd67'));
+              }
+            },{outline:false});
+            const corte=tipo==='pagoda'?ancho/2:Math.round(ancho*.24);
+            techo=planos(tx.cv,w,d,subida,vuelo,corte,true);
+            cubiertas.set(id,techo);
+          }
+          return {fw:w,fd:d,base,alto,frente,lado,abierto,techo};
+        });
+        s.fw=s.cuerpos[0].fw; s.fd=s.cuerpos[0].fd;
+        s.tejado=s.cuerpos[0].techo;
+        if (tipo==='pagoda') s.sorin=true;
+        if (tipo==='hondo') {
+          const fronton=document.createElement('canvas'); fronton.width=140; fronton.height=47;
+          const ctx=fronton.getContext('2d');
+          for (let j=0;j<47;j++) {
+            const r=Math.min(70,1+Math.round(j*1.54));
+            ctx.drawImage(s.cv,210-r,j,r*2,1,70-r,j,r*2,1);
+          }
+          s.fronton=fronton;
+        }
+        if (tipo==='shoro') s.centro=[59,70,52,76,108,28];
+        if (tipo==='chozuya') s.centro=[28,70,84,56,64,8];
+        if (tipo==='ido') s.centro=[10,16,60,72,75,5];
+        return s;
+      };
+      kit[tipo]._plantas=1;
+    }
+  };
+  // Ancho, fondo, cota, alto de pared, vuelo, alto del techo, recortes
+  // [margen, primera fila, última fila] y si se ve a través del muro.
+  const gion = {
+    ido:[[54,52,0,83,9,12,[12,16,88],[12,16,88],true]],
+    hondo:[[368,124,0,185,26,66,[26,101,288],[20,96,288]]],
+    shoro:[[114,80,0,150,17,45,[15,64,208],[15,64,208],true]],
+    chozuya:[[106,58,0,98,16,28,[16,47,128],[10,46,128],true]],
+    romon:[[262,82,0,133,16,25,[18,111,248],[9,120,248],true],
+           [208,64,151,40,29,29,[46,40,74],[24,40,78]]],
+    pagoda:Array.from({length:5},(_,i)=>{
+      const ancho=68-6*i, y=398-62*i, recorte=[(150-ancho)/2,y-40,y];
+      return [ancho,ancho,i?18+62*i:0,i?43:61,26-2*i,18,recorte,recorte];
+    })
+  };
+  const asakusa = {
+    kaminarimon:[[284,92,0,185,18,58,[16,82,268],[12,78,268],true]],
+    hozomon:[[264,86,0,157,18,28,[16,139,298],[6,136,298],true],
+             [220,66,179,50,32,44,[40,54,100],[23,54,100]]],
+    sensoji:[[404,152,0,214,38,92,[38,122,338],[23,121,338]]]
+  };
+
   // ------------------------------------------------------------------ enganche con los kits (se arman al entrar a un pueblo)
-  const kit0 = M.kit; if (kit0 && !kit0._caras) { const kw = function (E) { const KT = kit0.apply(this, arguments); try { kitCaras(KT); } catch (e) { console.warn('caras kit', e); } return KT; }; kw._caras = 1; M.kit = kw; }
-  const k20 = M.kit2; if (k20 && !k20._caras) { const kw = function (E) { const KS = k20.apply(this, arguments); try { kit2Caras(KS, M.kit(E)); } catch (e) { console.warn('caras kit2', e); } return KS; }; kw._caras = 1; M.kit2 = kw; }
+  const kit0 = M.kit; if (kit0 && !kit0._caras) { const kw = function (E) { const KT = kit0.apply(this, arguments); try { kitCaras(KT); pabellones(KT.ART,gion); } catch (e) { console.warn('caras kit', e); } return KT; }; kw._caras = 1; M.kit = kw; }
+  const k20 = M.kit2; if (k20 && !k20._caras) { const kw = function (E) { const KS = k20.apply(this, arguments); try { kit2Caras(KS, M.kit(E)); pabellones(KS,asakusa); } catch (e) { console.warn('caras kit2', e); } return KS; }; kw._caras = 1; M.kit2 = kw; }
   M.caras = { faces, tira, frontón, pared, flipS, toriiLado, wrap, empty };
 })();

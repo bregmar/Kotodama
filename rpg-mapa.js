@@ -1373,7 +1373,7 @@
       // edificios como cajas: al girar se ven dos caras a la vez (una se angosta con cos, la siguiente crece con sen), como si la cámara diera la vuelta alrededor
       const facesOf = (o) => o.caras || (o.spr && o.spr.caras);
       const isLoose = (o) => !!(o.spr && (o.suelto || o.spr.suelto));
-      const isBox = (o) => !isLoose(o) && !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
+      const isBox = (o) => !o.spr?.radial && !isLoose(o) && !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
       // fondo de la planta medido en el mapa de choques: cuánto está bloqueado hacia el norte desde el punto de apoyo
       const footD = (o) => { if (o._fd != null) return o._fd; let d = 0; const bl = (x, y) => { try { return scene.blocked(x, y, x, y + 1); } catch (e) { return false; } }; let y = o.y - 1; while (y > 0 && !bl(o.x, y) && d < 30) { y--; d++; } let n = 0; while (y > 0 && bl(o.x, y) && n < 260) { y--; n++; } return (o._fd = n ? Math.min(Math.round(o.spr.w * .9), n + d) : 12); };
       const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : Math.max(footD(o), Math.round(Math.min(s0.w, s0.h) * .55)));
@@ -1385,9 +1385,9 @@
       // La altura se proyecta en vertical; ambas dimensiones de la planta giran
       // con el suelo. También en las cuatro paradas, sin sustituir el volumen
       // por una lámina cuando queda un solo muro de frente.
-      const drawBuilding = (s, G, vis, SW, SE, NW, nivel = 0) => {
-        const { fw, fd } = G, z = view.z, roof = s.tejado;
-        const wall = roof ? s.ay - s.alero : 96;
+      const drawBuilding = (s, G, vis, SW, SE, NW, nivel = 0, cuerpo = null) => {
+        const { fw, fd } = G, z = view.z, roof = cuerpo ? cuerpo.techo : s.tejado;
+        const wall = cuerpo ? cuerpo.alto : roof ? s.ay - s.alero : 96;
         const ux = (SE[0] - SW[0]) / fw, uy = (SE[1] - SW[1]) / fw;
         const vx = (SW[0] - NW[0]) / fd, vy = (SW[1] - NW[1]) / fd;
         g.save();
@@ -1399,11 +1399,58 @@
           g.fillStyle = '#855039';
           for (let y = 9; y < fd; y += 8) g.fillRect(2, y, fw - 4, 1);
         }
+        if (s.centro) {
+          // Una sola campana, pila o cubo, suspendido entre cuatro postes.
+          const [sx,sy,w,h,altura,piedra]=s.centro;
+          g.setTransform(ux,uy,vx,vy,NW[0],NW[1]-piedra*z);
+          g.fillStyle='#8e7564'; g.fillRect(0,0,fw,fd);
+          g.fillStyle='#ba9c79'; g.fillRect(3,3,fw-6,fd-6);
+          for(let i=7;i<fd;i+=8) {
+            g.fillStyle='#a28162'; g.fillRect(2,i,fw-4,1);
+            g.fillStyle='#d1a57b'; g.fillRect(2,i+1,fw-4,1);
+          }
+          const cx=NW[0]+(ux*fw+vx*fd)/2, cy=NW[1]+(uy*fw+vy*fd)/2;
+          const poste=(x,y)=>{
+            g.setTransform(z,0,0,z,x,y);
+            g.fillStyle='#492238'; g.fillRect(-4,-wall,8,wall-piedra);
+            g.fillStyle='#c35029'; g.fillRect(-3,-wall,4,wall-piedra);
+            g.fillStyle='#ffbd54'; g.fillRect(-4,-wall+5,8,3);
+          };
+          const pies=[NW,SW,SE,[NW[0]+ux*fw,NW[1]+uy*fw]].sort((a,b)=>a[1]-b[1]);
+          for(const [x,y] of pies) if(y<cy) poste(x,y);
+          g.setTransform(z,0,0,z,cx,cy);
+          if (altura<wall) {
+            g.fillStyle='#512937'; g.fillRect(-2,-wall,4,wall-altura+1);
+          }
+          const ancho=Math.min(w,Math.max(1,(Math.abs(ux)*fw+Math.abs(vx)*fd)/z-8));
+          g.drawImage(s.cv,sx,sy,w,h,-ancho/2,-altura,ancho,h);
+          for(const [x,y] of pies) if(y>=cy) poste(x,y);
+        }
         for (const { k, A, B } of vis) {
           const q = k === 0 ? s : (s.caras || G.F)[k], side = k % 2, w = side ? fd : fw;
           if (!q) continue;
           g.setTransform((B[0] - A[0]) / w, (B[1] - A[1]) / w, 0, z, A[0], A[1] - nivel*z);
-          if (s.toldo) {
+          if (s.centro) {
+            const piedra=s.centro[5];
+            g.fillStyle=k===1 || k===2 ? '#695054' : '#95786a'; g.fillRect(0,-piedra,w,piedra);
+            g.fillStyle='#46323d'; g.fillRect(0,-piedra,w,2);
+            for(let i=14;i<w;i+=19) g.fillRect(i,-piedra,1,piedra);
+            g.fillStyle='#3e2235'; g.fillRect(-3,-wall,w+6,6);
+          } else if (cuerpo) {
+            const [m,inicio,fin] = side ? cuerpo.lado : cuerpo.frente;
+            if (!cuerpo.abierto) {
+              g.fillStyle = '#552632'; g.fillRect(-.5,-wall-1,w+1,wall+1);
+            }
+            g.drawImage(q.cv,m,inicio,q.w-2*m,fin-inicio,0,-wall,w,wall);
+            if (s.sorin && !nivel) {
+              g.drawImage(s.cv,25,398,100,20,0,-20,w,20);
+            }
+            if (k===1 || k===2) {
+              g.fillStyle = '#25153630';
+              if (!cuerpo.abierto) g.fillRect(0,-wall,w,wall);
+            }
+            g.fillStyle = '#1b112e55'; g.fillRect(0,-wall,w,5);
+          } else if (s.toldo) {
             g.fillStyle = '#462839'; g.fillRect(0, -46, w, 46);
             const m = side ? 3 : 4;
             g.drawImage(q.cv, m, 12, q.w - m * 2, q.ay - 12, 0, -wall, w, wall);
@@ -1481,6 +1528,20 @@
           };
           viga(teja ? '#231d37' : '#482339',radio*2+1,radio);
           viga(teja ? '#95a8b0' : '#e89551',radio,radio*1.6);
+          if (s.fronton && vis.some(f=>f.k===0)) {
+            // El frontón se levanta del faldón sur, junto a la cumbrera.
+            const cx=rx+ux*ancho/2, cy=ry+uy*ancho/2;
+            g.setTransform(ux,uy,vx*.56,z*.80+vy*.56,cx,cy-6*z);
+            g.drawImage(s.fronton,-70,0);
+          }
+          if (cuerpo && !s.sorin) {
+            for (const u of [corte,ancho-corte]) {
+              g.setTransform(z,0,0,z,rx+ux*u,ry+uy*u);
+              g.fillStyle='#201e35'; g.fillRect(-5,-11,10,12);
+              g.fillStyle='#d78130'; g.fillRect(-3,-9,6,6);
+              g.fillStyle='#ffe6a1'; g.fillRect(-2,-9,3,3);
+            }
+          }
           if (s.aguja) {
             g.setTransform(z,0,0,z,rx+ux*ancho/2,ry+uy*ancho/2);
             g.fillStyle='#302036'; g.fillRect(-1,-15,2,15);
@@ -1503,6 +1564,25 @@
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
         const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > (s0.tejado || s0.toldo ? .0001 : .02)).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        if (s0.cuerpos) {
+          // Cada planta se apoya en el cuerpo anterior. La aguja es única
+          // y va en el eje del edificio, nunca en las dos caras visibles.
+          for (const cuerpo of s0.cuerpos) {
+            const {fw,fd,base}=cuerpo, cy=yS-G.fd/2;
+            const esquinas=[P(x0w-fw/2,cy+fd/2),P(x0w+fw/2,cy+fd/2),
+              P(x0w+fw/2,cy-fd/2),P(x0w-fw/2,cy-fd/2)];
+            const lados=vis.map(({k})=>({k,A:esquinas[k],B:esquinas[(k+1)%4]}));
+            drawBuilding(s0,{fw,fd,F:G.F},lados,esquinas[0],esquinas[1],esquinas[3],base,cuerpo);
+          }
+          if (s0.sorin) {
+            const ultimo=s0.cuerpos[s0.cuerpos.length-1];
+            const [x,y]=P(x0w,yS-G.fd/2);
+            const cima=ultimo.base+ultimo.alto+ultimo.techo.alto+5;
+            g.save(); g.setTransform(view.z,0,0,view.z,x,y-cima*view.z);
+            g.drawImage(s0.cv,64,0,22,86,-11,-84,22,86); g.restore();
+          }
+          return;
+        }
         if (s0.tejado || s0.toldo) {
           drawBuilding(s0, G, vis, SW, SE, NW);
           if (s0.pisos) s0.pisos.forEach((p,i) => drawBuilding(p,G,vis,SW,SE,NW,15+i*13));
@@ -1516,7 +1596,7 @@
       const drawLoose = (o, sx, sy) => { const F = facesOf(o) || {}, s0 = o.spr; const u = ((view.a / (Math.PI / 2)) % 4 + 4) % 4, k0 = Math.floor(u) % 4, k1 = (k0 + 1) % 4; let f = u - Math.floor(u); f = clamp((f - .3) / .4, 0, 1); f = f * f * (3 - 2 * f);
         const X = Vx(sx, sy), Y = Vy(sx, sy); const faceOf = (k) => k === 0 ? { s: s0, m: 1 } : F[k] ? { s: F[k], m: 1 } : { s: s0, m: k === 2 ? -1 : 1 };
         [[k0, 1 - f], [k1, f]].forEach(([k, w]) => { if (w < .02) return; const q = faceOf(k); const sc = Math.max(.08, w) * q.m; g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); o.spr = q.s; drawObj(o, sx, sy); }); o.spr = s0; };
-      const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
+      const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.spr.radial && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
       // Al mirar al norte las cubiertas entran en pantalla antes que sus cimientos.
       const margenTecho = VM && VM[3] < 0 ? Math.ceil(-Math.cos(view.a) * s.maxH / view.tilt) : 0;
