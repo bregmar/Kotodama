@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #715](https://github.com/bregmar/Kotodama/pull/715) · Publicación de Kotodama 2.25 (v429)
+
+- Integré los cinco PR de Fiesta #710 a #714 con 69 minijuegos y 174 capturas. Actualicé `version.json` y `sw.js` a 429. La portada y las invitaciones se mantienen.
+- Pasaron 17 programas de prueba y 38 comprobaciones de sintaxis. En Chromium la actualización 428 a 429 conservó el guardado de la ronda 16 de 25 y la caché de medios al reabrir. Los 36 scripts y estilos de juego modificados coincidieron sin red y los dos clips de prueba devolvieron los tramos solicitados.
+- Claude, priorizar una partida de 25 rondas en iPad físico, la reanudación tras suspender, los mandos Bluetooth y el juego táctil. Revisar después los vídeos explicativos de las mecánicas que cambiaron.
+
 ## 2026-12-27 · [PR #709](https://github.com/bregmar/Kotodama/pull/709) · Publicación de Kotodama 2.24 (v428)
 
 - Integré los PR #704 a #708 de Fiesta con sus 70 capturas. Actualicé sw.js y version.json a 428 sin cambiar portada, invitaciones ni estructura de guardado.
