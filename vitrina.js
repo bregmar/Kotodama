@@ -287,6 +287,10 @@
       <div class="vt-grew"></div><button class="vt-later">Después</button>`;
     document.body.appendChild(o); S('whoosh'); tone(660, .1, .2, 'triangle', .06); tone(990, .2, .3, 'triangle', .06);
     const host = o.querySelector('.vt-g3d'), msg = o.querySelector('.vt-gmsg'), hand = o.querySelector('.vt-ghand');
+    if (K.tv?.enabled && K.games.FZ_GPON?.()) {
+      const V = K.games.FZ_GPSVG;
+      msg.innerHTML = 'Pulsa ' + V.one(0, V.actFam()) + ' tres veces para abrirlo';
+    }
     const st = stage(host); let box = null, lid = null, rays = null, burst = null, taps = 0, opened = false, shake = 0, tOpen = 0, pop = 0;
     const end = () => { if (!o.isConnected) return; o.classList.add('out'); setTimeout(() => { st && st.dispose(); o.remove(); }, 280); giftOpen = false; done && done(opened); };
     o.querySelector('.vt-later').onclick = () => { S('back'); end(); };
@@ -334,7 +338,7 @@
     o.querySelector('#vrOk').onclick = () => { S('select'); end(false); }; o.querySelector('#vrS').onclick = () => { S('select'); end(true); }; };
 
   // ---------- Inicio: botones «Vitrina» y «Regalo», y regalo automático una vez al día ----------
-  const busy = () => document.querySelector('.ov,.ar-ov,.kx-title,.modal,.vt,.vt-gift,.vt-rev,.fz,#fzov,.les');
+  const busy = () => document.querySelector('.ktv-backdrop,.ov,.ar-ov,.kx-title,.modal,.vt,.vt-gift,.vt-rev,.fz,#fzov,.les');
   const shown = {}; // por sesión: no insistir si eligen «Después»
   // El paseo vive en Inicio. No captura pulsaciones ni añade un bucle de render.
   const vecinos = (zorro, tela, accesorio, prefijo = '') => {

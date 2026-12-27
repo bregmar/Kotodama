@@ -140,8 +140,18 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const tag = (el, key, bg, cls) => { if (!el || !document.body.contains(el)) return; let t = el.querySelector(':scope > .gph-on'); if (t && t.dataset.k === key) return t;
     if (t) t.remove(); t = document.createElement('span'); t.className = 'gph-on ' + cls; t.dataset.k = key; t.style.backgroundImage = bg; t.setAttribute('aria-hidden', 'true');
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(t); return t; };
-  const live = () => { const M = G.FZ_CURM, n = M && G.GP ? pads().length : 0; const keep = new Set();
+  const live = () => { const M = G.FZ_CURM, n = M && G.GP ? pads().length : 0; const keep = new Set(), hidden = new Set();
     if (n) for (let k = 0; k < n; k++) { let i = null, T = null; try { i = G.GP.playerOf(k); T = i != null ? G.GP.targetsOf(i) : null; } catch (e) { } if (!T) continue;
+      // Opacidad en vez de display:none. El mando sigue usando la geometría
+      // de los botones para enviar toques, incluso con los controles girados.
+      if (K.tv?.hidePads) for (const el of T.controls) {
+        // Conservamos las opciones que forman parte del tablero (p. ej., cartas).
+        if (el.matches('.fz-pad,.fz-pad2,.fzv-pad,.stick') && !el.matches('.hn-pad') &&
+            !el.querySelector('[data-rd],canvas')) {
+          hidden.add(el);
+          if (!el.classList.contains('ktv-physical')) el.classList.add('ktv-physical');
+        }
+      }
       const bs = T.btns.filter((b, q, a) => a.indexOf(b) === q && !b.matches('[data-rd]')); if (T.pos && T.pos.length === 3 && T.pos.includes('D') && !T.pos.includes('U')) bs.row3 = 1; // «¿Listo?» no lleva sello
       const PO = (b) => T.pos ? T.pos[T.btns.indexOf(b)] : null; // lugar del control de ese botón (gamepad.js)
       // si hay otro botón justo encima o debajo (cuadrícula de cartas, botones apilados), el sello va por dentro del botón para no tapar al vecino
@@ -149,8 +159,133 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
       const f = famOf(pads()[k]); if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => { const P = PO(b), key = P ? 'p' + f + P : 'o' + f + j; keep.add(tag(b, 'b' + key + (stacked(j) ? 'i' : ''), img(key, () => P ? pos(P, f) : one(j, f)), (stacked(j) ? 'gph-b gph-in' : 'gph-b') + ' gph-one')); });
       if (T.stick) keep.add(tag(T.stick, 'st', img('st', stickSvg), 'gph-s'));
       Object.keys(T.arw).forEach(d => keep.add(tag(T.arw[d], 'a' + d, img('dp' + d, () => dpadSvg(d)), 'gph-a'))); }
+    $$('.ktv-physical').forEach(el => { if (!hidden.has(el)) el.classList.remove('ktv-physical'); });
     $$('.gph-on').forEach(t => { if (!keep.has(t)) t.remove(); }); };
   const loop = () => { requestAnimationFrame(loop); const t = performance.now(); if (t - last < 300) return; last = t;
     try { $$('.fz-mi').forEach(mi => { if (mi.querySelector('.fz-ctl')) fillIntro(mi); }); if (G.FZ_CURM || document.querySelector('.gph-on')) live(); } catch (e) { console.warn('gph', e); } };
+  addEventListener('kotodama-pad', () => { if (G.FZ_CURM) live(); });
   requestAnimationFrame(loop);
+})();
+
+// Modo TV para la pantalla que se comparte por AirPlay o HDMI.
+// La preferencia pertenece a este dispositivo, no al perfil de la familia.
+(() => {
+  const G = K.games, root = document.documentElement;
+  const read = key => { try { return localStorage.getItem(key) === '1'; } catch (_) { return false; } };
+  const save = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch (_) {} };
+  let enabled = read('kModoTV'), touch = read('kTVTactil'), panel = null;
+  const pads = () => {
+    try { return Array.from(navigator.getGamepads?.() || []).filter(p => p && p.connected !== false).slice(0, 4); }
+    catch (_) { return []; }
+  };
+  const icon = '<svg viewBox="0 0 32 28" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 20H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h22a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3h-2"/><path d="m16 15 8 10H8Z" fill="currentColor"/></svg>';
+  const controller = '<svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M11 4h18q6 0 8 13t-11 1H14Q1 30 3 17T11 4Z"/><path d="M9 11h6m-3-3v6m14-2h.1m4-3h.1"/></svg>';
+  const screen = `<div class="ktv-land" aria-hidden="true"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">
+    <circle cx="222" cy="66" r="55" fill="#ffe59a" opacity=".19"/><circle cx="222" cy="66" r="41" fill="#fff4be"/>
+    <path fill="#ffc695" d="M0 81h45l8-4h41l10 4h31v3H0zm190-5h96l6-4h28v8H190z"/>
+    <path fill="#7460aa" d="M0 112Q65 101 110 50l23 1q43 50 113 66H0Z"/><path fill="#fff1d8" d="m85 75 25-25 23 1 25 25-18-8 1 10-16-14-8 10-4-6-15 13 5-12Z"/>
+    <path fill="#453c81" d="M0 87q16-2 36 7 34 18 74 17l51-8q22-3 35 4 34 13 66-6t58-9v37H0Z"/>
+    <path fill="#405ca7" d="M0 121h320v59H0z"/><path stroke="#ffc274" stroke-width="3" stroke-linecap="round" d="M173 123h101m-79 6h66m-27 6h13m-46 0h23m-17 6h34m-24 6h11"/>
+    <path fill="#202252" d="M0 111q34 0 58 10l35 4-49 5-44 1zm320-1q-36-1-48 16l-15 3 63 4Z"/>
+    <path fill="#161837" d="M0 142q58-8 93 6t80 12l-24 20H0zm320-3q-34 5-51 13l-110 25v3h161Z"/>
+    <path stroke="#bd3744" stroke-width="7" d="m58 95-4 58m53-58 4 58M40 108h84M49 94h68"/><path stroke="#261940" stroke-width="6" d="M32 87q48 9 100 0M46 153h16m41 0h16"/>
+    <path stroke="#ffb659" stroke-width="2" d="M44 106h76M51 94h62"/><path fill="#ffe890" d="M56 116h5v8h-5zm48 0h5v8h-5z"/>
+  </svg></div>`;
+  const sync = () => {
+    const list = pads();
+    root.classList.toggle('ktv-on', enabled);
+    root.classList.toggle('ktv-pad', enabled && !touch && !!list.length);
+    document.querySelectorAll('.ktv-open').forEach(b => {
+      if (b.getAttribute('aria-pressed') === String(enabled)) return;
+      b.setAttribute('aria-pressed', String(enabled));
+      b.innerHTML = icon + '<span>' + (enabled ? 'TV activa' : 'Modo TV') + '</span>';
+    });
+    if (!panel) return;
+    const row = panel.querySelector('.ktv-ports');
+    const signature = list.map(G.GP.famOf).join(',');
+    if (row.dataset.signature === signature) return;
+    row.dataset.signature = signature;
+    row.innerHTML = Array.from({length:4}, (_, i) => {
+      const family = list[i] && G.GP.famOf(list[i]);
+      return `<div class="${family ? 'on' : ''}"><b>J${i+1}</b>${controller}<span>${family ? G.GP.familyName[family] : 'Libre'}</span></div>`;
+    }).join('');
+    panel.querySelector('.ktv-tip').textContent = !list.length ? 'Pulsa un botón de cada mando para conectarlo.' :
+      list.length === 4 ? 'Cuatro mandos listos para Fiesta.' : 'En Fiesta, los demás pueden jugar con la pantalla.';
+  };
+  const open = opener => {
+    if (panel) return;
+    const el = panel = document.createElement('div');
+    el.className = 'ktv-backdrop';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'ktv-title');
+    el.innerHTML = `<section class="ktv-panel">
+      <button class="ktv-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"/></svg></button>
+      <div class="ktv-head">${screen}<div><h2 id="ktv-title">Modo TV</h2>
+      <p>Gira el dispositivo en horizontal. En el Centro de control, elige <b>Duplicar pantalla</b> y tu Apple TV, o conecta un cable HDMI.</p>
+      <p>Enlaza los mandos al iPad o iPhone por Bluetooth.</p></div></div>
+      <div class="ktv-ports" aria-live="polite"></div><p class="ktv-tip"></p>
+      <button class="ktv-touch" role="switch" aria-checked="${touch}">Mantener los botones táctiles con mando<i></i></button>
+      <button class="ktv-main btn">${enabled ? 'Desactivar modo TV' : 'Activar modo TV'}</button>
+    </section>`;
+    document.body.appendChild(el);
+    sync();
+    const main = el.querySelector('.ktv-main'), option = el.querySelector('.ktv-touch');
+    const close = () => {
+      removeEventListener('keydown', keys, true);
+      el.remove(); panel = null;
+      if (opener.isConnected) { opener.focus({preventScroll:true}); if (pads().length) G.GP.setFocus(opener); }
+    };
+    const keys = e => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Tab') {
+        const controls = [...el.querySelectorAll('button')], i = controls.indexOf(document.activeElement);
+        e.preventDefault();
+        controls[(i + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus();
+      }
+      e.stopPropagation();
+    };
+    addEventListener('keydown', keys, true);
+    el.querySelector('.ktv-close').onclick = close;
+    el.onclick = e => { if (e.target === el) close(); };
+    option.onclick = () => {
+      touch = !touch; save('kTVTactil', touch);
+      option.setAttribute('aria-checked', String(touch));
+      sync();
+    };
+    main.onclick = () => {
+      enabled = !enabled; save('kModoTV', enabled);
+      close(); sync();
+      window.dispatchEvent(new Event('resize'));
+      K.toast?.(enabled ? (innerWidth > innerHeight ? 'Modo TV activo · 16:9' : 'Gira el dispositivo para ver el modo TV') : 'Modo TV desactivado');
+    };
+    main.focus({preventScroll:true});
+    if (pads().length) G.GP.setFocus(main);
+  };
+  K.tv = {
+    frame() { return enabled && innerWidth > innerHeight ? document.body.getBoundingClientRect() : null; },
+    // Las capas sobre el juego usan el origen del marco. Los eventos del
+    // puntero siguen en coordenadas de la ventana, sin esta conversión.
+    rect(el, frame = this.frame()) {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (!frame) return r;
+      return { left: r.left - frame.left, top: r.top - frame.top,
+        right: r.right - frame.left, bottom: r.bottom - frame.top,
+        width: r.width, height: r.height };
+    },
+    get enabled() { return enabled; },
+    get hidePads() { return enabled && !touch && innerWidth > innerHeight; },
+    mount(host) {
+      if (!host || host.querySelector('.ktv-open')) return;
+      const b = document.createElement('button');
+      b.className = 'ktv-open'; b.setAttribute('aria-haspopup', 'dialog');
+      b.setAttribute('aria-label', 'Modo TV');
+      b.onclick = () => open(b);
+      host.appendChild(b); sync();
+      if (enabled) document.getElementById('app').scrollTop = 0;
+    }
+  };
+  addEventListener('kotodama-pad', sync);
+  sync();
 })();

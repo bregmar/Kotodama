@@ -85,11 +85,12 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   const place = (cam, vp) => {
     // Medir primero, pintar al final. El reloj cambia con la orientación,
     // el área segura y algunas pruebas que lo colocan en el centro.
-    const r = st.r.domElement.getBoundingClientRect();
-    const dial = box.parentElement?.querySelector('.fz-clock')?.getBoundingClientRect();
+    const frame = K.tv?.frame() || null, rect = X().localRect;
+    const r = rect(st.r.domElement, frame);
+    const dial = rect(box.parentElement?.querySelector('.fz-clock'), frame);
     const reloj = dial?.width ? dial : null;
-    const cabecera = reloj && box.parentElement.querySelector('.fz-top')?.getBoundingClientRect();
-    const ancho = innerWidth, alto = innerHeight, activos = [];
+    const cabecera = reloj && rect(box.parentElement.querySelector('.fz-top'), frame);
+    const ancho = frame?.width || innerWidth, alto = frame?.height || innerHeight, activos = [];
     objs.forEach((o, i) => {
       const e = els[i];
       if (!o || !e.firstChild) return;

@@ -121,7 +121,11 @@ A.Scene = class {
     const sun = new TH.DirectionalLight(new TH.Color(this.th.sun), this.th.night ? 1.2 : 2.4); sun.position.set(-8, 14, 10); s.add(sun);
     this.flashLight = new TH.PointLight(0xffffff, 0, 30); this.flashLight.position.set(0, 3, 0); s.add(this.flashLight);
     this.buildWorld();
-    this.resize(); this.onR = () => this.resize(); window.addEventListener('resize', this.onR);
+    this.resize(); this.onR = () => { if (!this.dead) this.resize(); }; window.addEventListener('resize', this.onR);
+    if (window.K?.tv?.enabled && window.ResizeObserver) {
+      this.tvSize = new ResizeObserver(this.onR);
+      this.tvSize.observe(host);
+    }
     this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
   async buildWorld() {
@@ -313,7 +317,7 @@ A.Scene = class {
     }
   }
   // pantalla: coordenadas de un punto 3D
-  screenOf(v) { const p = v.clone().project(this.cam); const r = this.r.domElement.getBoundingClientRect(); return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top }; }
+  screenOf(v) { const p = v.clone().project(this.cam); const r = window.K?.tv?.rect(this.r.domElement) || this.r.domElement.getBoundingClientRect(); return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top }; }
   monTop(i) { const m = this.mons[i], p = m.g.position.clone().add(m.spr.position); p.y += m.h * .9; return this.screenOf(p); }
   // ángulo para que la figura 3D mire al rival (de frente, uno contra otro), girada apenas hacia la cámara para que se le vea la cara
   faceTo(i) {
@@ -814,7 +818,7 @@ A.Scene = class {
       whoosh: () => { n(0, .7, .3, 1800); t(900, 0, .6, 'sine', .05, 120); },
       slam: () => { n(0, 1.2, .6, 120); t(60, 0, 1.2, 'sine', .45, 28); [523, 659, 784, 1047, 1319].forEach((f, k) => t(f, .35 + k * .07, .6, 'triangle', .07)); } }[k] || (() => { }))();
   }
-  dispose() { this.dead = true; window.removeEventListener('resize', this.onR); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
+  dispose() { this.dead = true; window.removeEventListener('resize', this.onR); this.tvSize?.disconnect(); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 };
 // ---------- animación propia de cada poder ----------
 const SP = A.Scene.prototype;

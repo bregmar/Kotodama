@@ -104,8 +104,8 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     // ---------- acomodo: filas (y columnas en pantallas anchas) para que todos se vean completos ----------
     // acomodo: se buscan columnas y zoom para que cada jugador (nube, cabeza y marcador) quede libre de los botones reales,
     // del reloj y del título, con al menos LA de cielo por delante para ver venir los torii. Se elige el más grande que cumpla.
-    const obst = () => { const W = innerWidth || 1024, H = innerHeight || 768, R = [{ l: 0, t: 0, r: 120, b: 112 }, { l: W / 2 - 120, t: 0, r: W / 2 + 120, b: 52 }, { l: W - 124, t: 0, r: W, b: 58 }];
-      document.querySelectorAll('#fzov .fz-pads .fz-pad').forEach(el => { const q = el.getBoundingClientRect(); if (q.width) R.push({ l: q.left - 8, t: q.top - 8, r: q.right + 8, b: q.bottom + 8, side: q.right > W - 30 }); }); return R; };
+    const obst = (W, H) => { const R = [{ l: 0, t: 0, r: 120, b: 112 }, { l: W / 2 - 120, t: 0, r: W / 2 + 120, b: 52 }, { l: W - 124, t: 0, r: W, b: 58 }];
+      document.querySelectorAll('#fzov .fz-pads .fz-pad').forEach(el => { const q = G.FZK.localRect(el); if (q.width) R.push({ l: q.left - 8, t: q.top - 8, r: q.right + 8, b: q.bottom + 8, side: q.right > W - 30 }); }); return R; };
     const LA = 6.2, NOSE = .85, TAIL = 1.45;
     // cada persona vuela en la franja más cercana a su botón (abajo, arriba, izquierda, derecha); la compu llena lo que queda
     const slots = (cols) => { const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), out = new Array(n), used = new Set(), top = n - 1;
@@ -121,7 +121,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         let ahead = x1 - px - NOSE; R.forEach(o => { if (!o.side || o.b < gT || o.t > gB) return; const ox = wx(o.l); if (ox > px) ahead = Math.min(ahead, ox - px - NOSE); });
         if (ahead < LA) return null; lanes.push({ c, r, x0, x1, px, y, z: -r * .35 }); }
       return { asp, cols, rows, Vw, Vh, cy, d: Vh / 2 / Math.tan(fv), lanes, Wc, pb: { t: R.filter(o => o.t > 40 && o.t < H * .3).reduce((m, o) => Math.max(m, o.b), 0) } }; };
-    let Lo = null; const layout = () => { const W = innerWidth || 1024, H = innerHeight || 768, asp = cam.aspect || W / H, R = obst(); let best = null;
+    let Lo = null; const layout = () => { const frame = K.tv?.frame(), W = frame?.width || innerWidth || 1024, H = frame?.height || innerHeight || 768, asp = cam.aspect || W / H, R = obst(W, H); let best = null;
       (n >= 3 && asp >= 1.1 ? [2, 1] : [1]).forEach(cols => { const rows = Math.ceil(n / cols); let Vh = ((rows - 1) * BH + (YMAX - YMIN)) * 1.05; for (let k = 0; k < 60; k++, Vh *= 1.04) { const L = tryL(Vh, cols, W, H, asp, R); if (L) { if (!best || L.Vh < best.Vh) best = L; break; } } });
       return best || tryL(400, 1, W, H, asp, []); };
     const camSet = () => { const p = .07; st.camAt.set(0, Lo.cy, 0); st.camT.set(0, Lo.cy + Lo.d * Math.sin(p), Lo.d * Math.cos(p)); };

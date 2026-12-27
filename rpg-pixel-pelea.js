@@ -147,7 +147,7 @@
     const cv = document.createElement('canvas'); cv.className = 'px-cv'; root.appendChild(cv); const g = cv.getContext('2d');
     let W, H, SC, gy, portrait, BG, techo, sueloHUD;
     const fit = () => {
-      const sw = innerWidth, sh = innerHeight;
+      const sw = root.clientWidth || innerWidth, sh = root.clientHeight || innerHeight;
       portrait = sh > sw;
       // El selector de mando ocupa la franja superior en vertical y en
       // teléfonos apaisados. Medir la cruceta sin su transformación de entrada.

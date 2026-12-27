@@ -17,11 +17,33 @@
 
   // jugadores de este aparato (los que juegan con su propio iPhone no cuentan)
   const locals = (s) => s ? s.pl.map((p, i) => i).filter(i => s.pl[i].kind === 'human' && !s.pl[i].dev) : [];
-  const playerOf = (k) => { const s = S(); const l = locals(s); return l[k] != null ? l[k] : null; };
+  // La lista compacta de Safari cambia cuando se apaga un mando. Conservar
+  // las plazas durante la partida y dejar libre sólo la que perdió su mando.
+  let tvSession = null, tvOrder = [], tvIndices = [];
+  const routeTV = gps => {
+    const session = gps.length && K.tv?.enabled ? S() : null;
+    if (tvSession !== session) { tvIndices = []; tvOrder = []; tvSession = session; }
+    if (!session || (gps.length === tvIndices.length && gps.every((g,k) => g.index === tvIndices[k]))) return;
+    const next = gps.map(g => tvOrder[tvIndices.indexOf(g.index)] ?? -1);
+    for (let k = 0; k < next.length; k++) if (next[k] < 0) {
+      let seat = 0;
+      while (next.includes(seat)) seat++;
+      next[k] = seat;
+    }
+    tvIndices = gps.map(g => g.index);
+    tvOrder = next;
+  };
+  const playerOf = k => {
+    const s = S(), seat = s && s === tvSession ? (tvOrder[k] ?? k) : k;
+    return locals(s)[seat] ?? null;
+  };
 
   // palancas y botones en pantalla de ese jugador (misma regla que el modo «cada quien en su aparato»)
   const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
-    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img:not(.fz-gl)', el); /* los símbolos dibujados (fiesta-glifos) no son la cara del jugador */ if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
+    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const color = (el.firstElementChild?.style.getPropertyValue('--c') || el.style.getPropertyValue('--c')).trim();
+      // Si dos personas usan el mismo retrato, manda el color de su plaza.
+      if (K.tv?.enabled && color && G._fzCOLS?.includes(color)) { if (color === col) out.push(el); return; }
+      const im = $$('img:not(.fz-gl)', el); /* los símbolos dibujados (fiesta-glifos) no son la cara del jugador */ if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     return out; };
   const ARW = { L: /[◀⬅←◁]/, R: /[▶➡→▷]/, U: /[▲⬆↑🔼]/, D: /[▼⬇↓🔽]/ };
   // dentro de los minijuegos las flechas ◀▶▲▼ se cambian por dibujos (fiesta-glifos.js): también se reconocen por su dibujo
@@ -66,19 +88,23 @@
     const pos = els.length ? slots(btns) : null;
     // «¿Listo?» antes de cada minijuego
     if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
-    return { stick, btns, arw, pos }; };
+    return { stick, btns, arw, pos, controls: els }; };
 
   // ---------- cuadro de enfoque para menús y tablero ----------
   const SEL = 'button:not([disabled]), a[href], .fz-card, [data-sl], [data-tab], [data-u], .fz-hb';
   // Reservas del tablero y salidas que tienen su propio atajo.
   const SKIP = '#kmdpzb, .pz-x, .fz-cs-x, .fz-say2, #fzrc, #fztx, #fzsx, #fzbk, #fzcx, #fzcok, #bk, #out, #ftb, .fz-cs-who, .fz-cs-lv, .fz-cs-chip, .fz-test-c, [data-ft], [data-r]:not(.fz-el-rc), .fz-hskip';
   // capas que tapan lo de atrás: lo que queda fuera de la pantalla solo cuenta si es de la misma capa que se ve ahora
-  const LAYER = '.kd-sheet, .fz-cs, #fzov, .ar-ov, .kx-title, .kt, .modal, [role=dialog], #chov, #dmov, #ldov, #fzctl, .kc-ov, .gs-ov, .ov, .kr, .rj-root, .pm-root';  /* .rj-root (pausa y menús del RPG) y .pm-root (tienda, encargos y diálogos del RPG): sin esto el cuadro amarillo se iba al «¿Quién va a jugar hoy?» de atrás (Mario: «en pausa no puedo desplazarme con el control») */ /* .gs-ov («Partida interrumpida» al abrir), .ov (avisos) y .kr (foto de recuerdo) tapan lo de abajo: sin esto la A entraba con el jugador de atrás */
+  const LAYER = '.vt-gift, .vt-rev, .vt-pjv, .vt, .lg-ov, .kd-sheet, .fz-cs, #fzov, .ar-ov, .kx-title, .kt, .modal, [role=dialog], #chov, #dmov, #ldov, #fzctl, .kc-ov, .gs-ov, .ov, .kr, .rj-root, .pm-root';  /* .rj-root (pausa y menús del RPG) y .pm-root (tienda, encargos y diálogos del RPG): sin esto el cuadro amarillo se iba al «¿Quién va a jugar hoy?» de atrás (Mario: «en pausa no puedo desplazarme con el control») */ /* .gs-ov («Partida interrumpida» al abrir), .ov (avisos) y .kr (foto de recuerdo) tapan lo de abajo: sin esto la A entraba con el jugador de atrás */
   const topLayer = () => { const h = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return h ? h.closest(LAYER) : null; };
   // fuera de la pantalla (abajo de la Arena, de la Colección…): se puede llegar bajando, y la pantalla se desplaza sola
-  const offscreen = (r) => r.bottom < 2 || r.top > innerHeight - 2 || r.right < 2 || r.left > innerWidth - 2;
+  const offscreen = (r, frame = K.tv?.frame()) => {
+    return r.bottom < (frame?.top || 0) + 2 || r.top > (frame?.bottom || innerHeight) - 2 ||
+      r.right < (frame?.left || 0) + 2 || r.left > (frame?.right || innerWidth) - 2;
+  };
   const clipped = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowY === 'hidden' && cs.overflowX === 'hidden') { const r = el.getBoundingClientRect(), q = p.getBoundingClientRect(); if (r.bottom < q.top || r.top > q.bottom || r.right < q.left || r.left > q.right) return true; } } return false; };
   const reachable = () => { let top;
+    const frame = K.tv?.frame() || null;
     const sheet = document.querySelector('.kd-sheet');
     // La sala es desplazable. Las tarjetas fuera del recorte siguen siendo elegibles.
     const sala = document.querySelector('.fz-testov .fz-test');
@@ -91,17 +117,17 @@
         if (el.closest(LAYER) !== top) return false;
         if (el.matches('.fz-el-th, .fz-el-rc, [data-hc], [data-vl]')) return visible(el);
       } /* listas de «Elige el tablero» y rondas: también los que están fuera de la lista visible (Mario: no bajaba a otros mapas); reveal() desplaza la lista */ if (!visible(el) || el.closest('.fz-pads') || (el.matches(SKIP) && !(el.id === 'bk' && el.closest('.ar-ov')))) return false; /* en la Arena (Colección, Kotodex…) «Volver» sí se elige: es la única salida */ const [x, y, r] = mid(el);
-    if (offscreen(r) || x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) { /* medio fuera: su centro no se puede probar */ if (top === undefined) top = topLayer(); return el.closest(LAYER) === top && !(top && top.id === 'fzov') && !fixedEl(el) && !clipped(el); }
+    if (offscreen(r, frame) || x < (frame?.left || 0) + 1 || y < (frame?.top || 0) + 1 || x > (frame?.right || innerWidth) - 1 || y > (frame?.bottom || innerHeight) - 1) { /* medio fuera: su centro no se puede probar */ if (top === undefined) top = topLayer(); return el.closest(LAYER) === top && !(top && top.id === 'fzov') && !fixedEl(el) && !clipped(el); }
     const h = document.elementFromPoint(x, y); if (!h) return false; if (h === el || el.contains(h) || h.contains(el)) return true;
     /* tapado solo por la barra fija de arriba o el botón Inicio: al llegar ahí la pantalla se desplaza */
     if (top === undefined) top = topLayer(); return !el.closest('#fzov') && fixedEl(h) && !fixedEl(el) && el.closest(LAYER) === top; }); };
   // botones fijos en la pantalla (Inicio abajo a la izquierda): no le ganan a lo que sigue al bajar
   const fixedEl = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === 'fixed' || ps === 'sticky') return !p.matches(LAYER); } return false; };
   // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
-  const MAIN = ['.lg-cer #lgOk', '.lg-ov .lg-get', '.fz-test [data-ft].on', '.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kh-g.on', '.kh-go', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
+  const MAIN = ['.ktv-main', '.lg-cer #lgOk', '.lg-ov .lg-get', '.fz-test [data-ft].on', '.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kh-g.on', '.kh-go', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
   const primary = () => { const all = reachable(); const cur = window.K && K.state && K.state.current; all.forEach(b => { if (b.classList.contains('pl')) b.classList.toggle('gp-last', b.dataset.who === cur); }); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   // dentro de la selección (.fz-cs, overflow oculto) scrollIntoView corre toda la pantalla: ahí solo se desplaza la lista que lo contiene
-  const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), far = !el.closest('#fzov') && (r.top < 70 || r.bottom > innerHeight - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
+  const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), frame = K.tv?.frame(), far = !el.closest('#fzov') && (r.top < (frame?.top || 0) + 70 || r.bottom > (frame?.bottom || innerHeight) - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
     for (let p = el.parentElement; p && !p.classList.contains('fz-cs'); p = p.parentElement) { const cs = getComputedStyle(p); if (!/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) continue; const r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
       if (r.top < q.top) p.scrollTop -= q.top - r.top + 8; else if (r.bottom > q.bottom) p.scrollTop += r.bottom - q.bottom + 8; if (r.left < q.left) p.scrollLeft -= q.left - r.left + 8; else if (r.right > q.right) p.scrollLeft += r.right - q.right + 8; return; } };
   const scrollerOf = (el) => { for (let p = el && el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 4) return p; } return null; };
@@ -254,7 +280,7 @@
   };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); if (el.matches('.fz-el-rc, .fz-el-th')) { const go = document.querySelector('.fz-el #go'); if (go && !go.disabled && visible(go)) setFocus(go); } };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
-  const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k || !(st[w] && performance.now() - (st[w].used || -1e9) < 90000); }; /* si el control de quien tiene el turno no se ha usado (el iPad a veces lista un control fantasma o el orden no es el de los jugadores), cualquier control que sí se use puede seguir: Mario «no avanza si pongo A» */
+  const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const seat = locals(s).indexOf(s.who), w = s === tvSession ? tvOrder.indexOf(seat) : seat; return w < 0 || w >= n || w === k || !(st[w] && performance.now() - (st[w].used || -1e9) < 90000); }; /* si el control de quien tiene el turno no se ha usado (el iPad a veces lista un control fantasma o el orden no es el de los jugadores), cualquier control que sí se use puede seguir: Mario «no avanza si pongo A» */
 
   // ---------- B = volver (pedido de Mario 2026-12-19: «siempre debe haber un botón para volver al menú anterior, B en Nintendo») ----------
   // Como en cada consola: Switch = B, PS5 = ○, Xbox = B. El cuadro amarillo no llega a «Volver»: lo hace este botón.
@@ -295,7 +321,7 @@
   const activePad = gps => gps.find(p => p.index === activeIndex) || gps[gps.length - 1];
   const backIdx = () => 1;
   // salidas «seguras» (nunca abandonan una partida a medias): de la más concreta a la más general
-  const BACK = ['.rj-card [data-v="0"]', '.rj-title [data-k=salir]', '.rj-pause [data-k=back]', '.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
+  const BACK = ['.ktv-close', '.rj-card [data-v="0"]', '.rj-title [data-k=salir]', '.rj-pause [data-k=back]', '.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
   const NEVER = '.pz-x, #fzcx, #fzcok, #chx, #dmx, .fz-pads *, .fz-roll:not(.fz-peekbk)';
   const backWord = (el) => { const t = el.textContent.replace(/\s+/g, ' ').trim().toLowerCase(), lab = (el.className + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
     return /^[←‹<]?\s*volver\b/.test(t) || /^[←‹<]?\s*(cancelar|cerrar|atrás|atras|ahora no|no)$/.test(t) || (/^[✕×]?$/.test(t) && /(^|[-\s])(x|close|bk)(\s|$)|cerrar|volver/.test(lab)); };
@@ -325,7 +351,12 @@
   const putHint = (name, el, j, f, V, side) => { let h = hints[name]; if (!el) { if (h) h.hidden = true; return; }
     if (!h) { h = hints[name] = document.createElement('i'); h.className = 'gp-bkh gp-h-' + name; h.setAttribute('aria-hidden', 'true'); document.body.appendChild(h); }
     const key = f + j; if (h.dataset.k !== key) { h.dataset.k = key; h.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(V.one(j, f))}")`; }
-    const r = el.getBoundingClientRect(), x = side ? r.right - 18 : r.left - 12; h.hidden = false; h.style.left = Math.max(2, Math.min(innerWidth - 32, x)) + 'px'; h.style.top = Math.max(2, Math.min(innerHeight - 32, r.top - 12)) + 'px'; };
+    const r = el.getBoundingClientRect(), frame = K.tv?.frame();
+    const x = (side ? r.right - 18 : r.left - 12) - (frame?.left || 0);
+    h.hidden = false;
+    h.style.left = Math.max(2, Math.min((frame?.width || innerWidth) - 32, x)) + 'px';
+    h.style.top = Math.max(2, Math.min((frame?.height || innerHeight) - 32, r.top - (frame?.top || 0) - 12)) + 'px';
+  };
   // El botón superior abre los premios de la tarjeta enfocada. Confirmar
   // conserva la acción original de entrar a jugar.
   const premioEnFoco = () => {
@@ -438,6 +469,17 @@
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
+    // El regalo se abre sobre Inicio. No enviar sus tres pulsaciones al
+    // carrusel ni activar «Después» con el botón de aceptar.
+    const gift = document.querySelector('.vt-gift');
+    if (gift && topLayer() === gift) {
+      if (focus) setFocus(null);
+      if (gift.classList.contains('out')) return;
+      const ok = gift.querySelector('.vt-grew.on #vtOk');
+      if (e1 === 1) (ok || gift.querySelector('.vt-later'))?.click();
+      else if (e0 === 1 || plus === 1) (ok || gift.querySelector('.vt-g3d'))?.click();
+      return;
+    }
     // La ruleta tiene una sola acción por fase. Centrar el botón con
     // scrollIntoView desplazaría la rueda y el primer toque solo daría foco.
     if (G.FZ_RULETA?.control) {
@@ -482,6 +524,7 @@
     // Reordenar por plaza puede desplazar un mando a otro jugador. No
     // transferir la antigua pulsación, ni cancelar los mandos no afectados.
     st.forEach((c,k) => { if (gps[k]?.index !== c.index) cancelPad(k); });
+    routeTV(gps);
     updatePads(gps); if (!gps.length) { setFocus(null); hideHints(); bT = -Infinity; badges(0); return; }
     if (window.K && gps.some(g => g.buttons.some(pressed))) K._lastIn = Date.now(); /* app.js no se recarga sola (versión nueva) justo cuando alguien está usando el control */
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
@@ -492,7 +535,7 @@
   // en la selección de personaje se ve qué control es de cada jugador (1º control = 1er jugador de este aparato, etc.)
   let bT = 0; const badges = (n) => { const t = performance.now(); if (t - bT < 400) return; bT = t; let k = 0;
     $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !el.dataset.dev && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
-  addEventListener('gamepadconnected', (e) => { const k = [...navigator.getGamepads()].filter(Boolean).findIndex(p => p.index === e.gamepad.index), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`Control${k >= 0 ? ' ' + (k + 1) : ''} conectado · ${familyName[famOf(e.gamepad)]}${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
+  addEventListener('gamepadconnected', (e) => { const gps = [...navigator.getGamepads()].filter(Boolean); routeTV(gps); const k = gps.findIndex(p => p.index === e.gamepad.index), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`Control${k >= 0 ? ' ' + (k + 1) : ''} conectado · ${familyName[famOf(e.gamepad)]}${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
   addEventListener('gamepaddisconnected', (e) => {
     gestures.delete(e.gamepad.index);
     st.forEach((c,k) => { if (c.index === e.gamepad.index) cancelPad(k); });
@@ -500,5 +543,5 @@
   });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
   setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
-  G.GP = { POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, familyName, activePad, focus: () => focus };
+  G.GP = { setFocus, POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, familyName, activePad, focus: () => focus };
 })();
