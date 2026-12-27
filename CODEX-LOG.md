@@ -1526,6 +1526,13 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Probé en Chromium el inicio, combate, pausa y cierre, el control táctil y con mando simulado en cuatro tamaños, las rutas de los diez tableros, los objetivos de Nara y la salida de Kinkaku-ji. Sin errores de consola. Al actualizar de v414 a v415 se conservaron los datos locales de prueba y la caché de medios. Los siete archivos de juego se verificaron sin conexión tras activar el nuevo servicio.
 - Para Claude, los cuatro PR se integran juntos en #622. Queda validar en iPad y iPhone físicos la actualización de la app instalada, la cruceta Bluetooth, el tacto en formaciones densas y la fluidez y memoria en partidas largas.
 
+## 2026-12-27 · [PR #664](https://github.com/bregmar/Kotodama/pull/664) · Fiesta · Casillas con la firma de cada lugar
+
+- `fiesta-pulido.js` dibuja esmaltes y emblemas propios para los diez mapas con un lienzo de 512 × 512 compartido por tierra y agua. Mantiene las caras e iconos de acción.
+- Doce comparaciones con los diez tableros en Chromium a tamaños de iPad y iPhone. Sin errores, mismo número de llamadas de dibujo, triángulos y texturas. Comprobada una sola liberación del esmalte al salir de cada escena.
+- Claude puede integrarlo por separado. Pendiente revisar en un iPad físico la lectura al girar la cámara durante el avance.
+- Capturas y mediciones en [docs/revision/pro-paisaje](docs/revision/pro-paisaje/). Sin cambios en versión, caché o reglas.
+
 ## 2026-12-26 · [PR #630](https://github.com/bregmar/Kotodama/pull/630) · Publicación de Kotodama 2.12 (v416)
 
 - Reuní #623 a #629 en una actualización de Fiesta, RPG y Arena sobre la v415. En `sw.js` y `version.json` subí la versión en conjunto. En `offline.js` dejé fuera de la descarga del juego los 128 archivos de comparativas de `docs/revision/` (24,44 MB).
