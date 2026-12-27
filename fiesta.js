@@ -1456,6 +1456,11 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
   if (!rutaAutomatica(st) || calmMini()) return null;
   const alto = o.userData.h || 1.3, destino = o.position.clone();
   const vertical = st.portrait, visita = ultimo && vecinos.length > 0;
+  // El cuerpo de Hakuryū mide 2,7 veces su altura y sigue al hocico.
+  // En vertical dejar sitio detrás para la cola y encima para el contador.
+  const vuela = !!o.userData.flyer;
+  const dragon = vuela || (visita && vecinos.some(r => r.obj.userData.flyer));
+  const altura = alto * (vuela ? 1.01 : .62);
   const acercar = t => t * t * (3 - 2 * t);
   const mezcla = (a,b,t) => a + (b-a)*t;
   // El último encuadre pertenece a esta toma. Si el jugador toca la
@@ -1465,32 +1470,33 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
     toma[1] = d; toma[2] = h; toma[3] = lado;
     st.look(destino, d, h, lado, true, toma);
   };
-  const dFin = vertical ? 4.85 : 6.25, hFin = vertical ? 3.15 : 3.6;
+  const dFin = (vertical ? 4.85 : 6.25) + (dragon ? (vertical ? 1.85 : 1.1) : 0);
+  const hFin = (vertical ? 3.15 : 3.6) + (dragon ? .55 : 0);
   const llega = o.userData.ride ? LIFT * .58 : 0;
   const centro = (elevacion, peso) => {
     destino.copy(o.position);
     if (visita) destino.lerp(casilla, peso);
-    destino.y = o.position.y + alto * .62 + elevacion;
+    destino.y = o.position.y + altura + elevacion;
   };
   return {
     sigue(t, tan) {
       if (!rutaAutomatica(st) || st.portrait !== vertical) return false;
       const salida = primero ? acercar(Math.min(1,t*2)) : 1;
       const freno = ultimo ? acercar(t) : 0;
-      const adelanto = (vertical ? .48 : .68) * salida * (1 - freno);
+      const adelanto = (vuela ? -.36 : vertical ? .48 : .68) * salida * (1 - freno);
       centro(-llega * freno, freno);
       destino.addScaledVector(tan, adelanto);
       // Abrir en la salida y acompañar la frenada desde tres cuartos.
       const d = vertical ? 6.6 - .68*salida : 8.4 - .8*salida;
       const h = vertical ? 5.4 - .82*salida : 6.2 - 1.05*salida;
-      mira(mezcla(d,dFin,freno), mezcla(h,hFin,freno), mezcla(vertical ? 2.2 : 3.4, visita ? .28 : 1.8, freno));
+      mira(mezcla(vuela ? d + (vertical ? 1.25 : .55) : d,dFin,freno), mezcla(h,hFin,freno), mezcla(vertical ? 2.2 : 3.4, visita ? .28 : 1.8, freno));
       return true;
     },
     baja(t, suelo) {
       if (!rutaAutomatica(st) || st._last !== toma) return;
       // El objetivo ya comenzó a bajar antes de que se deshiciera la nube.
       centro(0,1);
-      destino.y = suelo + alto * .62 + (LIFT-llega)*(1-acercar(t));
+      destino.y = suelo + altura + (LIFT-llega)*(1-acercar(t));
       mira(dFin,hFin,visita ? .28 : 1.8);
     },
     saludo() {
@@ -1500,12 +1506,13 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
       const grupo = vecinos.length > 1;
       const lateral = grupo ? (vecinos.length === 2 ? -.5 : -1.25) : -2.55;
       const minimo = (grupo ? 1.9 : 1.6) / (Math.tan(st.cam.fov*Math.PI/360) * st.cam.aspect);
-      const fondo = Math.max(vertical ? 5.1 : 6.15, minimo) / (vertical ? 1.3 : 1);
+      const cerca = vertical ? (dragon ? 7.65 : 5.1) : (dragon ? 6.37 : 6.15);
+      const fondo = Math.max(cerca, minimo) / (vertical ? 1.3 : 1);
       st.tween(1380, (_, t) => {
         if (st._last !== toma || !rutaAutomatica(st) || st.portrait !== vertical) return;
         const k = acercar(Math.min(1,t/.61)), arco = acercar(t);
         centro(0,1);
-        mira(mezcla(dFin,fondo,k),mezcla(hFin,grupo ? 5 : 1.95,k),mezcla(.28,lateral,arco));
+        mira(mezcla(dFin,fondo,k),mezcla(hFin,grupo ? 5 : dragon ? 3.05 : 1.95,k),mezcla(.28,lateral,arco));
       });
     }
   };
@@ -1700,7 +1707,21 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
       if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
       await sleep(900); } }
   if (last && !plano) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
-const hopTo = async (i, to, last, salida, contador) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last, salida, contador); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
+const hopTo = async (i, to, last, salida, contador) => {
+  const p = S.pl[i], o = p.obj;
+  p.out = 0;
+  if (o?.userData.act) {
+    // Durante el saludo mantener el hocico frente al vecino. El vuelo
+    // libre dibuja una órbita ancha que atravesaría la otra ficha.
+    const grupo = last && S.pl.filter(r => r.pos === to && r.obj && !r.out);
+    const vuelos = grupo && grupo.length > 1 && grupo.filter(r => r.obj.userData.flyer);
+    if (!vuelos || !vuelos.length) return pjStep(i, to, last, salida, contador);
+    const previos = vuelos.map(r => r.obj.userData.hold);
+    vuelos.forEach(r => { r.obj.userData.hold = true; });
+    try { return await pjStep(i, to, last, salida, contador); }
+    finally { vuelos.forEach((r,j) => { r.obj.userData.hold = previos[j]; }); }
+  }
+  const a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
   const start = o.rotation.y, turn = angTo(start, Math.atan2(b.x - a.x, b.z - a.z)) - start;
   const cam = walkCam();
   sfx.hop();
@@ -1945,7 +1966,7 @@ const stepBadge = (i, n, from) => {
     const o = p.obj;
     if (!o || !sp.parent) return;
     const now = performance.now(), h = o.userData.h || 1.3;
-    target.copy(o.position); target.y += 1.05*h + 1.05;
+    target.copy(o.position); target.y += (o.userData.flyer ? 1.96 : 1.05)*h + 1.05;
     const k = from && !reduced ? Math.min(1,(now-start)/420) : 1;
     if (k < 1) sp.position.lerpVectors(from,target,1-Math.pow(1-k,3));
     else sp.position.copy(target);

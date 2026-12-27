@@ -12,18 +12,19 @@ function tramo(ini,fin) {
 const metodos = tramo('  camStep(dt) {','  despejarRuta() {');
 const ruta = tramo('const rutaAutomatica =','const cloudOn =');
 
-function ensayo(ancho, alto, hz, n, nube) {
+function ensayo(ancho, alto, hz, n, modo) {
+  const nube = modo === 'nube', flyer = modo === 'vuelo';
   const v = (x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
   const st = { camAt:v(), camT:v(), camP:v(), calm:()=>true, orbOn:true,
     portrait:ancho/alto < .8, despejarRuta(){}, tween(ms,fn){ this.gesto = fn; } };
   st.cam = new THREE.PerspectiveCamera(st.portrait ? 60 : 45,ancho/alto,.01,500);
-  const S = {st}, cfg = {}, obj = {position:v(),userData:{h:1.47,ride:nube}};
+  const S = {st}, cfg = {}, obj = {position:v(),userData:{h:1.47,ride:nube,flyer}};
   const crear = vm.runInNewContext(`
     class Camara { ${metodos} }
     Object.setPrototypeOf(S.st,Camara.prototype);
     ${ruta}
     planoRuta`,{S,T:()=>THREE,localStorage:cfg,calmMini:()=>cfg.reduce,LIFT:1.15});
-  const q = v(4,.3), otros = Array(n-1);
+  const q = v(4,.3), otros = Array.from({length:n-1},()=>({obj:{userData:{}}}));
   const plano = ()=>crear(obj,false,true,q,otros);
   for(const ajuste of [{yaw:.3,zoom:1,tilt:1},{yaw:0,zoom:.8,tilt:1},{yaw:0,tilt:.9,zoom:1}]) {
     st.orb = ajuste;
@@ -66,11 +67,11 @@ function ensayo(ancho, alto, hz, n, nube) {
     st.gesto?.(0,Math.min(1,j/(hz*1.38)));
     cuadro();
   }
-  assert(st.camAt.distanceTo(v(4,.3+1.47*.62))<1e-5);
+  assert(st.camAt.distanceTo(v(4,.3+1.47*(flyer ? 1.01 : .62)))<1e-5);
   if(n===2){
     const izq = v(4-dx,1,-dz).project(st.cam);
     const der = v(4+dx,1,dz).project(st.cam);
-    assert(der.x-izq.x>.22, 'Rostros superpuestos');
+    assert(der.x-izq.x>.22,'Rostros superpuestos');
   }
   // El gesto ya programado nunca debe reabsorber una orden de cámara externa.
   st.look(v(8,4,2));
@@ -79,9 +80,9 @@ function ensayo(ancho, alto, hz, n, nube) {
   return distancia;
 }
 for(const [w,h] of [[1180,820],[820,1180],[390,844]]){
-  for(const n of [1,2,3,4])for(const nube of [false,true]){
-    const d=[30,60,120].map(hz=>ensayo(w,h,hz,n,nube));
+  for(const n of [1,2,3,4])for(const modo of ['suelo','nube','vuelo']){
+    const d=[30,60,120].map(hz=>ensayo(w,h,hz,n,modo));
     assert(Math.max(...d)-Math.min(...d)<.04);
   }
 }
-console.log('72 encuadres a 30, 60 y 120 Hz. Viaje, llegada, saludo, órbita, mapa y movimiento reducido.');
+console.log('108 encuadres a 30, 60 y 120 Hz. Viaje, llegada, saludo, órbita, mapa y movimiento reducido.');
