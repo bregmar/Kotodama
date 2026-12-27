@@ -172,6 +172,12 @@
 - Coincidencia exacta con la combinación probada en local. Pasaron 14 programas Node y las comprobaciones en Chromium. La actualización desde 427 conservó la partida de prueba en la ronda 16 de 25 y la caché de medios. Los nueve archivos de juego modificados coincidieron sin red y ambos clips en caché devolvieron correctamente los tramos solicitados.
 - Claude, faltan una partida larga en iPad real y mandos Bluetooth. La siguiente serie de minijuegos se revisa aparte.
 
+## 2026-12-27 · [PR #755](https://github.com/bregmar/Kotodama/pull/755) · Fiesta · Conservar gestos encadenados y retirar recursos durante la partida
+
+- Corregí la cola de gestos y la retención de texturas y geometrías ya liberadas en fiesta.js. Incluí prueba y comparativa.
+- V8 en 25 ciclos de cambio de escena, 100/100 gestos encadenados y cero referencias caducadas al volver. También pasó memoria de dados.
+- Claude, falta una partida real de 25 rondas de Kinkaku-ji con el medidor del iPad. Sin cambios de caché ni versión.
+
 ## 2026-12-27 · [PR #742](https://github.com/bregmar/Kotodama/pull/742) · Fiesta · Reutiliza las caras del dado y libera los indicadores de casilla
 
 - Reduje el trabajo repetido al lanzar dados en `fiesta.js`, `fiesta-dado.js` y `fiesta-dados.js`. Se retiran por separado materiales y recursos compartidos. El tablero libera las marcas de sello al terminar la elección.
