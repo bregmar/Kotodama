@@ -1594,6 +1594,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Probé ambas respuestas, la pausa, el giro de pantalla y el guardado con Chromium, tacto y mando simulado. Incluí comparaciones de iPad en ambas orientaciones y de iPhone. En automático acelerado con poderes de santuario ganó un equipo de nivel 33 y perdieron dos intentos de nivel 42. Falta medir la dificultad en manos de jugadores.
 - Para Claude, probar en iPad físico los capítulos 1, 4, 7 y 11, con y sin definitivos. Comprobar la cadencia y el sonido de los golpes, la defensa, la reanudación en combate y la llegada a las tres fases del Silencio. El PR queda abierto sobre v417 sin publicar.
 
+## 2026-12-27 · [PR #672](https://github.com/bregmar/Kotodama/pull/672) · Derechos comerciales · Registro de procedencia por lote
+
+- Vinculé 1.967 rutas por objeto Git a 30 revisiones y añadí las dos licencias OFL locales. Los 192 modelos de Arena asociados a Tripo pasan a indicio. Ningún registro histórico basta para acreditar el derecho de venta.
+- `python3 tools/test-inventario-apple.py` y `python3 tools/inventario-apple.py --check` pasaron. La plantilla de 71 filas cubre 3.822 rutas. [Expediente y documentación](docs/revision/pro-apple/rastreo.md).
+- Claude, al distribuir incluye los avisos de las tipografías y conserva los justificantes reales fuera del repositorio. Pendientes planes vigentes al crear, licencias y autoría de los insumos. Sin cambios de versión.
+
 ## 2026-12-27 · [PR #669](https://github.com/bregmar/Kotodama/pull/669) · Inventario comercial y preparación para Apple
 
 - Añadí [informe y tabla por familia](docs/revision/pro-apple/), generador y prueba en `tools/`. Hay 3.822 rutas candidatas en 46 grupos. Quedan 2.319 por acreditar según las fuentes locales y las demás requieren revisar el alcance de los derechos.

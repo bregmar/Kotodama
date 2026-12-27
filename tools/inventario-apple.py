@@ -1,9 +1,11 @@
 """Audita los recursos del último commit local sin ejecutar JS ni leer medios."""
 import argparse
+import csv
 import hashlib
 import json
 import os
 import re
+import sys
 import subprocess
 from collections import Counter
 from functools import lru_cache
@@ -68,9 +70,43 @@ def candidates():
             yield path
 
 
+FOLDER = "docs/revision/pro-apple/"
+# Únicamente las revisiones cuyo texto menciona explícitamente la herramienta.
+TRACE = {
+    "4af39aeda50bda2919194aea7c01ad034c1409b1": "Arena · Tripo",
+    "0db07354d5dc88befa2ef72c57862a257e7f16ad": "Fiesta · Tripo y animaciones Meshy",
+    "10464cbba5ebafdb5bd64e5f5675b80e2b12a2ad": "Fiesta · Meshy",
+}
+
+
+@lru_cache(None)
+def register(name):
+    entries = {}
+    for rec in csv.DictReader(document(FOLDER + name + ".tsv").splitlines(), delimiter="\t"):
+        key = rec["ruta"]
+        if key in entries:
+            raise ValueError("Referencia duplicada en " + name + " para " + key)
+        if key not in tree or tree[key][0] != rec["objeto"]:
+            continue  # Nunca heredar la atribución de un recurso sustituido.
+        if name == "lotes" and not re.fullmatch("[0-9a-f]{40}", rec["revision"]):
+            raise ValueError("Revisión inválida para " + key)
+        entries[key] = rec
+    return entries
+
+
 def classify(path):
     folder, _, name = path.rpartition("/")
     stem = Path(name).stem
+    font = register("fuentes").get(path)
+    if font:
+        lic = font["licencia"]
+        if lic in tree and tree[lic][0] == font["objeto_licencia"] and "SIL OPEN FONT LICENSE" in document(lic):
+            return "Fuentes · SIL OFL 1.1", LICENSE, lic + " " + FOLDER + "fuentes.tsv"
+    trace = register("lotes").get(path)
+    if trace:
+        label = TRACE.get(trace["revision"])
+        if label:
+            return label, CLUE, FOLDER + "rastreo.md"
     if folder == "img/lugares":
         # Lee el identificador y la licencia. No exporta nombres de autores.
         for line in document("lugares.js").splitlines():
@@ -116,7 +152,8 @@ def inventory():
     for path in candidates():
         family, status, source = classify(path)
         oid, size = tree[path]
-        yield dict(ruta=path, objeto=oid, bytes=size, familia=family, estado=status, evidencia=source.split())
+        yield dict(ruta=path, objeto=oid, bytes=size, familia=family, estado=status, evidencia=source.split(),
+                   revision=register("lotes").get(path, {}).get("revision"))
 
 
 def report(rows):
@@ -141,14 +178,32 @@ def report(rows):
         status, family, source = key
         links = " · ".join(f"[{s}](../../../{s})" for s in source.split())
         lines.append(f"|{family}|{groups[key]}|{sizes[key] / 2**20:.3f}|{status}|{links or 'Pendiente'}|")
+    matches = [r["revision"] for r in rows if r["revision"]]
+    lines += ["", "## Trazabilidad", "",
+              f"{len(matches)} archivos actuales coinciden por ruta y objeto con {len(set(matches))} revisiones históricas.",
+              "Esto identifica un lote de trabajo, sin acreditar su licencia comercial.",
+              "[Cómo comprobarlos](rastreo.md) · [Detalle por archivo](lotes.tsv)"]
     lines += ["", "Huella SHA-256 del inventario por ruta, objeto Git, tamaño y clasificación.", "", f"`{digest}`", ""]
     return "\n".join(lines)
+
+
+def plan(rows):
+    # Solo escribe en stdout. Las facturas y contratos se conservan fuera de Git.
+    groups = Counter((r["familia"], r["estado"], r["revision"] or "") for r in rows)
+    writer = csv.writer(sys.stdout, delimiter=";", lineterminator="\n")
+    writer.writerow(["Familia", "Clasificación", "Revisión", "Rutas", "Proyecto o autor",
+                     "Licencia y plan al crear", "Insumos", "Distribución comercial",
+                     "Atribución", "Justificante privado", "Responsable", "Decisión"])
+    for (family, status, rev), n in sorted(groups.items(), key=lambda pair: (-pair[1], pair[0])):
+        link = "https://github.com/bregmar/Kotodama/commit/" + rev if rev else ""
+        writer.writerow([family, status, link, n, "", "", "", "", "", "", "", "Pendiente"])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true", help="Lista todas las rutas y objetos Git.")
+    mode.add_argument("--expediente", action="store_true", help="Plantilla CSV de revisión privada por lote.")
     mode.add_argument("--check", action="store_true", help="Falla si el inventario guardado difiere de HEAD.")
     args = parser.parse_args()
     tree = {}
@@ -163,6 +218,8 @@ if __name__ == "__main__":
         if not REPORT.exists() or REPORT.read_text(encoding="utf-8") != report(rows):
             raise SystemExit("El inventario ha cambiado. Revisa las diferencias y regenera inventario.md.")
         print(f"Inventario vigente para {len(rows)} rutas de HEAD. Queda la revisión de derechos.")
+    elif args.expediente:
+        plan(rows)
     elif args.json:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
     else:
