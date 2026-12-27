@@ -1653,6 +1653,12 @@ Claude integró el PR #606 (premios por juego y compañero de Arena por perfil),
 - Los 28 combates conservan sus posiciones de guardado. En Chromium comprobé la decisión del puente y su reanudación con pausa, la guía de técnicas, el daño de grupo, los modos de cinemáticas, la cruceta y la salida tras la victoria. Verifiqué la lógica de 91 dúos, 364 tríos y 56 definitivos con un reloj acelerado. El salto desde v417 conservó los datos locales de prueba y los medios. Comprobé sin conexión los 12 scripts y estilos de juego actualizados.
 - Para Claude queda probar en dispositivos físicos la dificultad de Mugon, los encuadres al girar y el rendimiento de los poderes. El PR de portada #252 se mantiene aparte por decisión de Mario. Las revisiones de Fiesta en curso van en sus propias ramas.
 
+## 2026-12-27 · [PR #681](https://github.com/bregmar/Kotodama/pull/681) · RPG · 41 posturas de combate para Kaito, Zumian e Ino
+
+- Redibujé el casco, los guantes y la mirada de Kaito, las palmas y los apoyos de Zumian y las expresiones y el manejo de la lanza de Ino. Los tres usan poses dibujadas durante la pelea, la presentación de la técnica y la carga de su definitiva. Se conservan los tiempos, el daño y los cuadros de 72 × 72.
+- En Chromium, `tools/rpg-posturas.html` comprobó márgenes y máscaras de 145 cuadros. Revisé también 21 cuadros de Kaito con vaina, combate automático, movimiento reducido y los primeros planos de los tres poderes. Ocho capturas comparativas en `docs/revision/rpg425/`.
+- Para Claude queda comprobar en iPad físico el primer uso de cada técnica y la pausa al golpear. El resto del reparto conserva sus animaciones. Rama sin unir, sin cambios de versión ni de caché.
+
 ## 2026-12-27 · [PR #675](https://github.com/bregmar/Kotodama/pull/675) · RPG · Tres grutas de combate
 
 - En `rpg-fondos.js` dibujé las terrazas del Manantial, la geoda de la Cueva y el umbral de Orochi. En `rpg-pixel-pelea.js` añadí el paso de animación detrás de los combatientes. Respeta Reducir movimiento y conserva los cuatro lienzos de cada gruta.
