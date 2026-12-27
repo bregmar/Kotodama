@@ -643,7 +643,16 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true; Z().drum && Z().drum(500); await sleep(500); await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
       st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
       P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
-      await sleep(1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot.geometry.dispose(); p.dot.material.dispose(); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
-    pad.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tg.rm(); tanu.visible = true; const base = 1 + Math.max(...P.map(p => Math.round(p.spd)));
-    return F.rankBy(n, i => P[i].pts * base - Math.round(P[i].spd)); } };
+      await sleep(r === ROUNDS.length - 1 ? 900 : 1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot.geometry.dispose(); p.dot.material.dispose(); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
+    pad.off();
+    const idx = st.upd.indexOf(placer);
+    if (idx >= 0) st.upd.splice(idx, 1);
+    tanu.visible = true;
+    const base = 1 + Math.max(...P.map(p => Math.round(p.spd)));
+    const orden = F.rankBy(n, i => P[i].pts * base - Math.round(P[i].spd));
+    try {
+      return await F.remate(st,P,orden,1080,{tags:tg, gesto:'propio',
+        altura:1.55, elevacion:.35, festejo:P[orden[0]].pts>0});
+    } finally { tg.rm(); }
+  } };
 })();

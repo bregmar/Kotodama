@@ -1034,8 +1034,13 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
     activo = false;
     off(); ck.rm(); ids.rm(); eyeBox.remove();
     P.forEach(p => { if (p.stoned) restaurar(p); p.mon.userData.noFace = false; });
-    await sleep(800);
-    return rankBy(n, i => P[i].done != null ? -P[i].done : -D - 1 - Math.max(0, P[i].z + GOAL));
+    const orden = rankBy(n, i => P[i].done != null ? -P[i].done : -D - 1 - Math.max(0, P[i].z + GOAL));
+    const inclinacion = P.map(p => p.mon.userData.lean || 0);
+    return remate(st,P,orden,1100,{ gesto:'propio', elevacion:.26,
+      festejo:llegaron>0, recoger(k) {
+        P.forEach((p,i) => { p.mon.userData.lean = inclinacion[i]*(1-k); });
+      }
+    });
   } };
 // Compás de acción para los controles de un toque. Los intervalos son del
 // juego, sin temporizadores paralelos. Cada control desaparece con sus pads.

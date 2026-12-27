@@ -257,5 +257,27 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
       return t >= 25;
     });
     playing = false;
-    T0 = -1; ck.rm(); off(); await sleep(600); tg.rm(); POOL.forEach(g => g.dispose()); ZAP.forEach(g => g.dispose()); return F.rankBy(n, i => P[i].pts); } };
+    T0 = -1; ck.rm(); off();
+    const orden = F.rankBy(n, i => P[i].pts);
+    // Nada debe seguir tapando a quien llega. Retirar el aviso de riesgo
+    // y devolver la nube a la horizontal antes de la pose.
+    for (const ob of objs) if (ob.on) drop(ob);
+    const balance = P.map(p => [p.cl.rotation.z,p.mon.rotation.z]);
+    P.forEach((p,i) => { p.stun = 0; p.riesgo = false; mark(p,i); });
+    tg.place();
+    try {
+      return await F.remate(st,P,orden,1080,{
+        tags:tg, gesto:'propio', altura:1.5, elevacion:.2,
+        festejo:P[orden[0]].pts>0,
+        recoger(k) {
+          P.forEach((p,i) => {
+            p.cl.rotation.z = balance[i][0]*(1-k);
+            p.mon.rotation.z = balance[i][1]*(1-k);
+          });
+        }
+      });
+    } finally {
+      tg.rm(); POOL.forEach(g => g.dispose()); ZAP.forEach(g => g.dispose());
+    }
+  } };
 })();
