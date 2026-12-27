@@ -17,32 +17,61 @@
 
   // jugadores de este aparato (los que juegan con su propio iPhone no cuentan)
   const locals = (s) => s ? s.pl.map((p, i) => i).filter(i => s.pl[i].kind === 'human' && !s.pl[i].dev) : [];
-  // La lista compacta de Safari cambia cuando se apaga un mando. Conservar
-  // las plazas durante la partida y dejar libre sólo la que perdió su mando.
-  let tvSession = null, tvOrder = [], tvIndices = [];
+  // Safari compacta la lista al desconectar un mando. La plaza se asigna
+  // al índice físico, no al lugar que ocupa en la lista de este fotograma.
+  const plazas = new WeakMap();
+  const seatOf = k => plazas.get(S())?.orden[k] ?? k;
+  const playerOf = k => locals(S())[seatOf(k)] ?? null;
   const routeTV = gps => {
-    const session = gps.length && K.tv?.enabled ? S() : null;
-    if (tvSession !== session) { tvIndices = []; tvOrder = []; tvSession = session; }
-    if (!session || (gps.length === tvIndices.length && gps.every((g,k) => g.index === tvIndices[k]))) return;
-    const next = gps.map(g => tvOrder[tvIndices.indexOf(g.index)] ?? -1);
-    for (let k = 0; k < next.length; k++) if (next[k] < 0) {
-      let seat = 0;
-      while (next.includes(seat)) seat++;
-      next[k] = seat;
+    const s = S();
+    if (!s) return;
+    const prev = plazas.get(s) || { indices: [], orden: [], libres: new Map() };
+    if (gps.length === prev.indices.length && gps.every((g,k) => g.index === prev.indices[k])) return;
+    const indices = gps.map(g => g.index), libres = prev.libres;
+    const orden = indices.map(id => prev.orden[prev.indices.indexOf(id)] ?? -1);
+    const perdidas = [];
+    prev.indices.forEach((id,k) => {
+      if (indices.includes(id)) return;
+      libres.set(id, prev.orden[k]);
+      if (locals(s)[prev.orden[k]] != null) perdidas.push(prev.orden[k]);
+    });
+    // Reservar primero las reconexiones conocidas, luego los mandos de recambio.
+    indices.forEach((id,k) => {
+      if (orden[k] < 0 && libres.has(id) && !orden.includes(libres.get(id))) orden[k] = libres.get(id);
+    });
+    for (let k = 0; k < orden.length; k++) if (orden[k] < 0) {
+      let plaza = 0;
+      while (orden.includes(plaza)) plaza++;
+      orden[k] = plaza;
     }
-    tvIndices = gps.map(g => g.index);
-    tvOrder = next;
+    for (const [id, plaza] of libres) if (orden.includes(plaza)) libres.delete(id);
+    plazas.set(s, { indices, orden, libres });
+    if (s.st?.dead || s.pl.some(p => p.dev) || G.FZ_NET?.code?.()) return;
+    const faltan = [...libres.values()].filter(j => locals(s)[j] != null);
+    if (perdidas.length && faltan.length && !G.FZ_MANDO?.busy() && !window.kPause?.paused) G.FZ_MANDO?.pause();
+    const panel = document.querySelector('#kmdpz');
+    if (!panel) return;
+    G.FZ_MANDO?.sincronizar?.();
+    const texto = faltan.length ? 'Sin mando · ' + faltan.map(j => 'J' + (j + 1)).join(' y ') + '. Reconecta o sigue con la pantalla.' : 'Mandos listos. Cada jugador conserva su plaza.';
+    const aviso = document.createElement('div');
+    aviso.className = 'gp-reconectar';
+    aviso.setAttribute('role', 'status');
+    aviso.textContent = texto;
+    panel._avisoMando = aviso;
+    mostrarAviso();
   };
-  const playerOf = k => {
-    const s = S(), seat = s && s === tvSession ? (tvOrder[k] ?? k) : k;
-    return locals(s)[seat] ?? null;
+  const mostrarAviso = () => {
+    const menu = document.querySelector('#kmdpz');
+    if (!menu?._avisoMando) return;
+    menu.querySelector('.gp-reconectar')?.remove();
+    menu.querySelector('h2')?.after(menu._avisoMando);
   };
 
   // palancas y botones en pantalla de ese jugador (misma regla que el modo «cada quien en su aparato»)
   const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
     $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const color = (el.firstElementChild?.style.getPropertyValue('--c') || el.style.getPropertyValue('--c')).trim();
       // Si dos personas usan el mismo retrato, manda el color de su plaza.
-      if (K.tv?.enabled && color && G._fzCOLS?.includes(color)) { if (color === col) out.push(el); return; }
+      if (color && G._fzCOLS?.includes(color)) { if (color === col) out.push(el); return; }
       const im = $$('img:not(.fz-gl)', el); /* los símbolos dibujados (fiesta-glifos) no son la cara del jugador */ if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     return out; };
   const ARW = { L: /[◀⬅←◁]/, R: /[▶➡→▷]/, U: /[▲⬆↑🔼]/, D: /[▼⬇↓🔽]/ };
@@ -280,7 +309,7 @@
   };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); if (el.matches('.fz-el-rc, .fz-el-th')) { const go = document.querySelector('.fz-el #go'); if (go && !go.disabled && visible(go)) setFocus(go); } };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
-  const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const seat = locals(s).indexOf(s.who), w = s === tvSession ? tvOrder.indexOf(seat) : seat; return w < 0 || w >= n || w === k || !(st[w] && performance.now() - (st[w].used || -1e9) < 90000); }; /* si el control de quien tiene el turno no se ha usado (el iPad a veces lista un control fantasma o el orden no es el de los jugadores), cualquier control que sí se use puede seguir: Mario «no avanza si pongo A» */
+  const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const seat = locals(s).indexOf(s.who), w = plazas.get(s)?.orden.indexOf(seat) ?? seat; return w < 0 || w >= n || w === k || !(st[w] && performance.now() - (st[w].used || -1e9) < 90000); }; /* si el control de quien tiene el turno no se ha usado (el iPad a veces lista un control fantasma o el orden no es el de los jugadores), cualquier control que sí se use puede seguir: Mario «no avanza si pongo A» */
 
   // ---------- B = volver (pedido de Mario 2026-12-19: «siempre debe haber un botón para volver al menú anterior, B en Nintendo») ----------
   // Como en cada consola: Switch = B, PS5 = ○, Xbox = B. El cuadro amarillo no llega a «Volver»: lo hace este botón.
@@ -317,6 +346,7 @@
     if (activeIndex === index && activeFamily === family && padCount === gps.length) return;
     activeIndex = index; activeFamily = family; padCount = gps.length;
     window.dispatchEvent(new Event('kotodama-pad'));
+    mostrarAviso();
   };
   const activePad = gps => gps.find(p => p.index === activeIndex) || gps[gps.length - 1];
   const backIdx = () => 1;
@@ -539,9 +569,9 @@
   addEventListener('gamepaddisconnected', (e) => {
     gestures.delete(e.gamepad.index);
     st.forEach((c,k) => { if (c.index === e.gamepad.index) cancelPad(k); });
-    toast('Se desconectó un control');
+    if (!S()) toast('Se desconectó un control');
   });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
   setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
-  G.GP = { setFocus, POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, familyName, activePad, focus: () => focus };
+  G.GP = { setFocus, POS, posOf, slots, btnFor, playerOf, seatOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, familyName, activePad, focus: () => focus };
 })();

@@ -1479,6 +1479,11 @@ En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores
 
 Claude, conservar la formación, la pausa y la selección de v412 al integrar con las ramas paralelas de arte. Pendiente comprobar en Safari de iPad con mando físico los combates de grupo, los sellos con jefes grandes, la orientación y la transición de vídeo y audio. El PR incluye cinco escenas de antes y después en iPad y iPhone.
 
+## 2026-12-27 · [PR #667](https://github.com/bregmar/Kotodama/pull/667) · Fiesta · desconexión y reconexión de mandos
+
+- Protegí las plazas cuando cambia la lista de mandos. El segundo jugador mantiene su ficha y el mando nuevo puede tomar el sitio libre. La pausa permite seguir por tacto. Probé dos Nekos en Sensō-ji con Xbox, DualSense y Switch simulados en Chromium.
+- Claude, comprueba Bluetooth físico, el modo TV y el regreso de un mando en Safari. Capturas en `docs/revision/pro-mandos/`.
+
 ## 2026-12-21 · [PR #614](https://github.com/bregmar/Kotodama/pull/614) · RPG · Redibuja los 35 villanos de camino y los 22 jefes y fases
 
 - En `rpg-malos.js` y `rpg-jefes.js` redibujé los 35 villanos de camino y 22 jefes o fases. En `rpg-pixel.js` solo cambian los pintores de Hongo y Jagu. Se conservan las dimensiones de los lienzos, la caché de fotogramas y el balance.
