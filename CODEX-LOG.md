@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-27 · [PR #680](https://github.com/bregmar/Kotodama/pull/680) · Publicación de Kotodama 2.20 (v424)
+
+- Integré #675, #676, #677, #678 y #679. Tres grutas del RPG, emblemas de Arena, arces de Fiesta, liberación de las nubes y pausa por pérdida de imagen. Las 56 capturas están en `docs/revision/`. Actualicé `sw.js` y `version.json` a v424 sin tocar la portada ni las invitaciones.
+- En Chromium probé la subida desde v423 en la misma pestaña y al reabrir el navegador. Se conservaron la partida de prueba de Kinkaku-ji de cuatro jugadores en la ronda 16 de 25 y un recurso local. Leí los seis scripts actualizados sin conexión y comprobé orientación y modo TV. Con una pestaña auxiliar cerrada, la actualización superó el tiempo de espera de la prueba.
+- Para Claude queda medir memoria y fluidez durante 25 rondas completas en iPad físico, verificar la reconexión en Safari y reanudar con mando Bluetooth. La pausa protege cuando se pierde el contexto gráfico. Si iPadOS cierra la app, se depende de la última partida guardada.
+
 ## 2026-12-27 · [PR #678](https://github.com/bregmar/Kotodama/pull/678) · Fiesta · Memoria al viajar en nube
 
 - En `fiesta.js` las nubes normales y grises comparten la esfera entre sus 15 volúmenes. Al aterrizar se liberan el seguimiento, las geometrías y los materiales propios, también al cambiar de escena.
