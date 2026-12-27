@@ -983,6 +983,7 @@
   const unir = async (ctx, fichas, nombre, quieto) => {
     const escena = document.createElement('div');
     escena.className = 'rc-vinculo';
+    const inicios = [0, .19, .83], duracion = quieto ? 1.05 : 1.45;
     const bandas = fichas.map(({ h, kami, color }) => {
       const panel = document.createElement('section');
       panel.style.setProperty('--hilo', color);
@@ -998,21 +999,23 @@
       const pasos = h.id === 'zumian' ? ['sonkyo', 'alza', 'shiko'] : ['wind', 'cast', 'strike'];
       const poses = pasos.map(p => (h.spr[p] || h.spr.idle)[0].cv);
       escena.append(panel);
-      return { panel, arte, g, poses, anterior: -1 };
+      return { panel, arte, g, poses, pasos, id: h.id, anterior: null };
     });
     const titulo = document.createElement('footer');
     titulo.innerHTML = '<small>Kizuna</small><strong></strong>';
     titulo.querySelector('strong').textContent = nombre;
     escena.append(titulo); ctx.root.append(escena);
     try {
-      await ctx.tween(quieto ? 1.05 : 1.45, t => {
+      await ctx.tween(duracion, t => {
         escena.style.opacity = Math.min(1, t * 9, (1 - t) * 6);
         bandas.forEach((b, i) => {
           const f = quieto ? .5 : clamp((t - i * .065) * 1.22, 0, 1);
-          const pose = f < .19 ? 0 : f < .83 ? 1 : 2;
-          if (pose !== b.anterior) {
-            b.anterior = pose;
-            b.g.clearRect(0, 0, 72, 72); b.g.drawImage(b.poses[pose], 0, 0);
+          const pose = f < inicios[1] ? 0 : f < inicios[2] ? 1 : 2;
+          const ms = (f - inicios[pose]) * duracion * 1000 / 1.22;
+          const cuadro = (!quieto && E.cuadroMarcial?.(b.id, b.pasos[pose], ms)?.cv) || b.poses[pose];
+          if (cuadro !== b.anterior) {
+            b.anterior = cuadro;
+            b.g.clearRect(0, 0, 72, 72); b.g.drawImage(cuadro, 0, 0);
           }
           if (quieto) return;
           const fase = ease(Math.min(1, f * 4.7));

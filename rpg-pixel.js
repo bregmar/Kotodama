@@ -1289,5 +1289,7 @@
   const { setTimeout } = K.rpgPausa;
   const SX = { slash: () => { noise(.12, .09, 2500); tone(900, .08, 'triangle', .04, .5); }, hit: (big) => { noise(.15, big ? .16 : .1, 300); tone(big ? 110 : 160, .14, 'square', .07, .4); }, step: () => noise(.03, .025, 1500), sel: () => { tone(660, .05, 'square', .035); setTimeout(() => tone(990, .06, 'square', .03), 45); }, ok: () => { tone(784, .07, 'square', .04); setTimeout(() => tone(1175, .1, 'square', .04), 70); }, ko: () => tone(300, .5, 'sawtooth', .05, .2), win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .045), i * 110)), guard: () => { tone(1400, .12, 'triangle', .05, .7); }, spore: () => noise(.3, .05, 1200) };
 
-  K.rpgPx = { sprite, cuadroMarcial, hitosMarciales, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
+  const registrarTecnica = (id, secuencia) => { tecnicas[id] = secuencia; };
+  const tieneTecnica = id => !!tecnicas[id];
+  K.rpgPx = { sprite, registrarTecnica, tieneTecnica, cuadroMarcial, hitosMarciales, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
 })();
