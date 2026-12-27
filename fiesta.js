@@ -3153,7 +3153,7 @@ const CORNERS = (n) => [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']].slice(0,
 const pads = (players, kind, onInput) => {
   const box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = CORNERS(hs.length); const sticks = [], wl = [];
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad ${kind} ${x} ${y}`; el.style.setProperty('--c', COLS[i]);
-    el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${img(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${img(players[i].c)}" alt="">`; box.appendChild(el);
+    el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${cutImg(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${cutImg(players[i].c)}" alt="">`; box.appendChild(el);
     if (kind === 'stick') { let id = null, c0 = null; const R = 48, DZ = .12; const knob = $('.knob', el); const tgt = [0, 0], cur = [0, 0]; sticks.push({ i, tgt, cur });
       const down = (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); el.classList.add('on'); mv(e); };
       // zona muerta pequeña y respuesta suave: un toque leve camina, hasta el borde corre

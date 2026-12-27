@@ -182,7 +182,7 @@ const pads2 = (players, onInput, labels = ['◀', '▶']) => {
   const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
   const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad2 ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
-    el.innerHTML = `<button data-s="0">${labels[0]}</button><img src="${(C.img || C.AR().img)(players[i].c)}" alt=""><button data-s="1">${labels[1]}</button>`; box.appendChild(el);
+    el.innerHTML = `<button data-s="0">${labels[0]}</button><img src="${players[i].c?.pj && C.pjCut ? C.pjCut(players[i].c.pj) : (C.img || C.AR().img)(players[i].c)}" alt=""><button data-s="1">${labels[1]}</button>`; box.appendChild(el);
     el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onInput(i, +b.dataset.s); })); });
   const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], a: [1, 0], d: [1, 1] }[e.key]; if (m && hs[m[0]] != null) onInput(hs[m[0]], m[1]); };
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); };
