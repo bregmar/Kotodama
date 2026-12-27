@@ -206,7 +206,7 @@
       const ancho = (herrero ? 12 : chico ? 8 : 10) + giro, corto = chico ? 6 : tortuga ? 8 : mayor ? 2 : 0;
       const b = q.bob || 0, respirar = q.pecho || 0, andar = q.paso != null, gesto = q.gesto || 0;
       const x = 34 + (frente ? 0 : L.lean || 0) + (andar ? 1 : 0), y = 32 + corto + b;
-      const hx = x + 2 - giro + (gesto === 2 ? 1 : 0), hy = y - 9 + (q.cabeza || 0);
+      const hx = x + 2 - giro + (gesto === 2 ? 1 : 0) + (frente ? 0 : q.asoma || 0), hy = y - 9 + (q.cabeza || 0);
       const KI = ramp(L.ki), OB = ramp(L.obi), SK = ramp(L.skin);
       const HR = ramp(mayor ? '#dcd6d1' : L.col || '#342237'), PA = ramp('#fff2dc'), BR = ramp('#945236');
       const tinta = [46, 24, 49], claro = [255, 245, 205], oro = [255, 191, 71];
@@ -265,45 +265,68 @@
         rect(px - 2, py - 1, 2, 1, SK[4]); trazo(px + 1, py, px + 2, py - 1, SK[1]);
       };
       const suelo = 58 + (andar ? b : 0), cintura = y + (chico ? 9 : 12);
-      const lejano = x + ancho + 1 - (L.cane ? 0 : herrero ? Math.round(brazo * .4) : brazo);
-      p.cap(x + 5, y + 2, lejano, cintura + 1, 4, KI);
-      p.cap(lejano - 2, cintura, lejano + 1, cintura + 1, 3.5, OB);
+      // El puño, la manga y el objeto comparten el desplazamiento de la muñeca.
+      const lejano = x + ancho + 1 - (L.cane ? 0 : herrero ? Math.round(brazo * .4) : brazo) + (q.alcance || 0);
+      const pulso = cintura - (q.alza || 0);
+      if (q.ola) {
+        const codo = x + ancho + 2, h = y + 6;
+        p.cap(x + 5, y + 2, codo, h, 4, KI);
+        p.cap(codo, h, lejano, pulso + 4, 4, KI);
+        p.cap(lejano - 1, pulso + 6, lejano + 2, pulso + 6, 2.5, OB);
+      } else {
+        p.cap(x + 5, y + 2, lejano, pulso + 1, 4, KI);
+        p.cap(lejano - 2, pulso, lejano + 1, pulso + 1, 3.5, OB);
+      }
       if (rol === 'haru') {
         // El pequeño farol de papel oscila bajo la varilla de Haru.
-        const fx = lejano + 8 + vela, fy = cintura + 2 - gesto;
-        trazo(lejano, cintura + 3, fx, fy - 6, BR[2]);
+        const fx = lejano + 8 + vela, fy = pulso + 2 - gesto;
+        trazo(lejano, pulso + 3, fx, fy - 6, BR[2]);
         p.rr(fx - 5, fy - 4, 10, 12, 4, ramp('#fc6537'));
         rect(fx - 3, fy - 5, 6, 2, tinta); rect(fx - 3, fy + 7, 6, 2, tinta);
         rect(fx - 3, fy, 6, 3, oro); rect(fx - 1, fy - 2, 2, 7, claro);
         trazo(fx, fy + 9, fx + vela, fy + 11, RED[3]);
+        if (q.alza >= 5) {
+          trazo(fx + 5, fy - 4, fx + 7, fy - 6, oro);
+          p.set(fx + 7, fy, claro);
+        }
       }
       if (herrero) {
         // El martillo se balancea desde el puño. Canto de acero y remache de bronce.
-        const H = ramp('#8491a2'), tx = lejano + 3 - gesto, ty = cintura + 12 - gesto;
-        p.line(lejano, cintura - 6, tx, ty, tinta, 4); p.line(lejano, cintura - 6, tx, ty, BR[3], 2);
+        const H = ramp('#8491a2'), tx = lejano + 3 - gesto, ty = pulso + 12 - gesto;
+        p.line(lejano, pulso - 6, tx, ty, tinta, 4); p.line(lejano, pulso - 6, tx, ty, BR[3], 2);
         p.rr(tx - 6, ty - 3, 14, 9, 1, tinta, plano);
         p.rr(tx - 5, ty - 2, 12, 7, 1, H);
         rect(tx - 4, ty - 2, 9, 1, claro); rect(tx - 2, ty, 5, 3, H[1]);
         rect(tx, ty, 2, 2, oro); rect(tx + 5, ty - 1, 1, 5, PA[3]);
+        if (q.alza === 6) {
+          trazo(tx + 3, ty - 1, tx + 7, ty - 1, claro);
+          trazo(tx + 5, ty - 3, tx + 5, ty + 1, claro);
+        }
       }
       if (rol === 'okami') {
-        const taza = lejano + 2, borde = cintura - 7 - gesto;
+        const taza = lejano + 2, borde = pulso - 7 - gesto;
         p.rr(taza - 5, borde, 10, 8, 2, PA);
         rect(taza - 4, borde, 8, 2, [103, 146, 65]);
         rect(taza - 4, borde + 5, 8, 1, [58, 98, 129]);
         trazo(taza, borde - 3, taza + 1 - gesto, borde - 5, claro);
         p.set(taza - gesto, borde - 7, PA[3]);
+        if (q.alza) trazo(taza + 3, borde - 4, taza + 4, borde - 4 - q.alza, PA[3]);
       }
       if (rol === 'sachi' || rol === 'sraUme') {
         // Dango tricolor del encargo de Ume y de la tienda de Gion.
         const pincho = lejano + 4;
-        trazo(lejano + 1, cintura + 6, pincho, cintura - 10, BR[3]);
+        trazo(lejano + 1, pulso + 6, pincho, pulso - 10, BR[3]);
         for (const [i, c] of ['#f884a2', '#fff5d1', '#8bbb58'].entries()) {
-          p.ell(pincho - i, cintura - 10 + i * 4, 2.7, 2.6, ramp(c));
-          p.set(pincho - i - 1, cintura - 11 + i * 4, claro);
+          p.ell(pincho - i, pulso - 10 + i * 4, 2.7, 2.6, ramp(c));
+          p.set(pincho - i - 1, pulso - 11 + i * 4, claro);
         }
       }
-      mano(lejano + 1, cintura + 3);
+      mano(lejano + 1, pulso + 3);
+      if (q.ola) {
+        p.rr(lejano - 2, pulso - 2, 6, 5, 2, SK);
+        p.ell(lejano - 2, pulso + 3, 1.5, 2, SK);
+        trazo(lejano, pulso - 1, lejano + 1, pulso - 1, SK[4]);
+      }
       // Kimono cruzado, ribete, pliegues de la falda y nudo del obi.
       const I = x - ancho, D = x + ancho, borde = 23 - (q.vuelo || 0);
       const falda = rol === 'miko' ? OB : KI;
@@ -381,12 +404,13 @@
       if (rol === 'vendedor') {
         // Paño plegado y caja de madera con dos inari-zushi.
         p.line(D - 1, y + 2, D - 4, cintura - 2, PA[3], 3);
-        p.rr(D - 2, cintura - 1, 15, 5, 1, BR);
+        const caja = D + (q.alcance || 0);
+        p.rr(caja - 2, pulso - 1, 15, 5, 1, BR);
         for (let i = 0; i < 2; i++) {
-          p.rr(D + i * 6, cintura - 5, 5, 4, 1, GOLD);
-          rect(D + 1 + i * 6, cintura - 5, 3, 1, PA[4]);
+          p.rr(caja + i * 6, pulso - 5, 5, 4, 1, GOLD);
+          rect(caja + 1 + i * 6, pulso - 5, 3, 1, PA[4]);
         }
-        trazo(D - 1, cintura - 1, D + 11, cintura - 1, oro);
+        trazo(caja - 1, pulso - 1, caja + 11, pulso - 1, oro);
       }
       if (rol === 'turista' || rol === 'nino' || rol === 'fumiko' || rol === 'mori') {
         trazo(I + 3, y + 1, D - 3, cintura, BR[1]);
@@ -557,13 +581,19 @@
         }
         if (kasa) {
           const P = ramp(rol === 'mori' ? '#ac803f' : '#daa553');
-          p.poly([[hx - 18, hy - 7], [hx - 2, hy - 16], [hx + 15, hy - 7]], P);
-          for (let i = -2; i <= 2; i++) trazo(hx - 2 + i, hy - 14, hx - 1 + i * 6, hy - 7, P[1]);
-          p.rr(hx - 18, hy - 8, 34, 3, 1, P); rect(hx - 15, hy - 8, 28, 1, claro);
+          const ala = q.ala || 0;
+          p.poly([[hx - 18, hy - 7 - ala], [hx - 2, hy - 16], [hx + 15, hy - 7 + ala]], P);
+          for (let i = -2; i <= 2; i++) trazo(hx - 2 + i, hy - 14, hx - 1 + i * 6, hy - 7 + Math.round(i * ala / 2), P[1]);
+          if (ala) {
+            p.line(hx - 17, hy - 7 - ala, hx + 14, hy - 7 + ala, P[2], 3);
+            trazo(hx - 15, hy - 8 - ala, hx + 12, hy - 8 + ala, claro);
+          } else {
+            p.rr(hx - 18, hy - 8, 34, 3, 1, P); rect(hx - 15, hy - 8, 28, 1, claro);
+          }
           if (rol === 'mori') {
             p.ell(hx - 12, hy - 12, 3.5, 2, KI); trazo(hx - 15, hy - 12, hx - 9, hy - 11, KI[4]);
           }
-          if (rol === 'koji') trazo(hx - 12, hy - 10, hx + 9, hy - 10, KI[3]);
+          if (rol === 'koji') trazo(hx - 12, hy - 10 - ala, hx + 9, hy - 10 + ala, KI[3]);
         }
         if (flor) {
           trazo(hx - 15, hy - 10, hx - 5, hy - 5, oro);
@@ -672,6 +702,21 @@
         rect(mx - 6, my - 4, 5, 7, BR[2]);
         trazo(mx - 6, my - 4, mx - 2, my - 4, oro); p.set(mx - 4, my, oro);
       }
+      if (q.abanico) {
+        // Varillas del sensu abiertas desde la misma mano. Borde festoneado.
+        const puntos = [[mx, my]];
+        for (let i = 0; i <= 6; i++) {
+          const rad = -2.58 + (i / 6 - .5) * q.abanico * .51;
+          puntos.push([mx + Math.round(14 * Math.cos(rad)), my + Math.round(14 * Math.sin(rad))]);
+        }
+        p.poly(puntos, OB);
+        for (let i = 1; i < puntos.length; i++) {
+          const [u,v] = puntos[i];
+          trazo(mx, my, u, v, i%2 ? oro : OB[1]);
+          if (i > 1) trazo(...puntos[i-1], u, v, claro);
+        }
+        if (q.abanico >= 2) petalos(mx - 8, my - 5, KI[3]);
+      }
       mano(mx, my);
     };
     const NPCF = {};
@@ -739,7 +784,68 @@
         }
         return caras.get(celda);
       };
-      return (NPCF[rol] = { busto, idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
+      // La bienvenida sólo ocurre al llegar Kaito. Perfiles y frente usan el
+      // mismo ritmo. Se reutilizan celdas al retirar la mano o cerrar el abanico.
+      const saludo = giro => {
+        const quieto = giro ? centro : base;
+        const pose = datos => mk({ giro, ...datos });
+        const secuencia = (fps, claves, pasos) => {
+          const celdas = [quieto, ...claves.map(pose)];
+          return { fps, idle: pasos.map(i => celdas[i]) };
+        };
+        if (['sachi', 'sraUme', 'vendedor', 'okami', 'haru'].includes(rol)) {
+          const farol = rol === 'haru';
+          return secuencia(farol ? 11 : 9, [
+            { cabeza: 1, pecho: 1 },
+            { alcance: 2, alza: 1, gesto: 1 },
+            { alcance: 4, alza: farol ? 5 : 2, gesto: 1, vuelo: -1, asoma: 1 },
+            { alcance: farol ? 4 : 6, alza: farol ? 8 : 3, gesto: 1, vuelo: 1, asoma: 1, rie: true }
+          ], [0,1,2,3,4,4,4,3,3,2,1,0]);
+        }
+        if (L.hair === 'kid' || rol === 'turista' || rol === 'kame') {
+          return secuencia(12, [
+            { alcance: 3, alza: 3, cabeza: 1 },
+            { alcance: 7, alza: 7, gesto: 1, vuelo: -1 },
+            { alcance: 8, alza: 11, gesto: 1, ola: true, bob: -1, vuelo: -1 },
+            { alcance: 5, alza: 14, gesto: 1, ola: true, bob: -1, vuelo: 1, rie: true },
+            { alcance: 9, alza: 13, gesto: 1, ola: true, rie: true }
+          ], [0,1,2,3,4,4,5,4,4,5,3,2,1,0]);
+        }
+        if (rol === 'maiko' || rol === 'otohime' || rol === 'fumiko') {
+          return secuencia(10, [
+            { gesto: 1, cabeza: 1 },
+            { gesto: 1, abanico: 1 },
+            { gesto: 2, abanico: 2, vuelo: 1 },
+            { gesto: 2, abanico: 3, vuelo: 1, cabeza: 1, rie: true }
+          ], [0,1,2,3,4,4,4,3,3,2,1,0]);
+        }
+        if (rol === 'herrero' || rol === 'tetsu') {
+          return secuencia(11, [
+            { cabeza: 1, bob: 1 },
+            { gesto: 1, alza: 2, alcance: 1 },
+            { gesto: 2, alza: 6, alcance: 2, pecho: 1, vuelo: 1 },
+            { gesto: 2, alza: 8, alcance: 3, pecho: 1, cabeza: -1, rie: true }
+          ], [0,1,1,2,3,4,4,3,2,2,0]);
+        }
+        if (['granjero', 'koji', 'sabu', 'mori'].includes(rol)) {
+          return secuencia(10, [
+            { cabeza: 1, gesto: 1 },
+            { cabeza: 2, gesto: 1, bob: 1, asoma: 1, ala: 1 },
+            { cabeza: 2, gesto: 2, bob: 1, asoma: 1, ala: 2, cierra: true, vuelo: -1 },
+            { cabeza: -1, pecho: 1, rie: true, vuelo: 1 }
+          ], [0,1,2,3,3,2,1,4,4,0]);
+        }
+        // En el templo se inclinan con las cuentas en la mano. Los demás
+        // se llevan la mano al pecho antes de contestar con un asentimiento.
+        const inclina = tranquilo || rol === 'miko' || rol === 'akane';
+        return secuencia(inclina ? 8 : 10, [
+          { pecho: 1, cabeza: -1 },
+          { gesto: 1, cabeza: 1, asoma: 1 },
+          { gesto: 2, cabeza: 2, bob: 1, asoma: 1, vuelo: 1, cierra: inclina },
+          { gesto: 2, cabeza: inclina ? 3 : 1, bob: inclina ? 2 : 0, asoma: 1, vuelo: -1, cierra: inclina, rie: !inclina }
+        ], [0,1,2,3,4,4,3,2,0,0]);
+      };
+      return (NPCF[rol] = { bienvenida: { lado: saludo(0), frente: saludo(2) }, busto, idle, walk: zancada(false), talk, ritmo: tranquilo ? 5 : L.hair === 'kid' ? 7 : 6,
         corto: { idle, walk: zancada(true), talk },
         perfil: { idle: [ojos], walk: [ojos], talk: [ojos] },
         frente: { idle: reposo, walk: [centro], talk: [centro, habla, centro] }
@@ -781,10 +887,12 @@
       if (oficio) a.fr = npcFrames(oficio);
       const fr = a.fr, desfase = a.t;
       let desde = a.face, destino = a.face, inicio = -1;
+      let recibido = false, saludoDesde = null;
       a.distancia = 0;
       a.draw = (g, sx, sy, t) => {
-        const h = K.rpgMapa._dbg?.hero;
-        const atento = h && (a.talking || (!a.moving && Math.hypot(h.x - a.x, h.y - a.y) < 70));
+        const mapa = K.rpgMapa._dbg, h = mapa?.hero;
+        const distancia = h ? Math.hypot(h.x - a.x, h.y - a.y) : Infinity;
+        const atento = h && (a.talking || (!a.moving && distancia < 70));
         let lado = destino, corto = false;
         if (atento) {
           const dx = horizontal(h.x - a.x, h.y - a.y);
@@ -804,6 +912,24 @@
         // Durante una charla los itinerarios se detienen. La voz y los
         // gestos usan el reloj de dibujo, que sí continúa en el diálogo.
         a.t = dt < .24 ? 0 : a.talking ? t : a.moving ? a.distancia / 18 : (t + desfase) * fr.ritmo / 1.5;
+        // Dos radios distintos evitan que titilar en el umbral o girar
+        // la cámara repita el saludo. Hablar y caminar tienen prioridad.
+        if (distancia > 86) recibido = false;
+        if (a.talking || a.moving || mapa?.busy || distancia > 86) {
+          saludoDesde = null;
+          if (a.talking) recibido = true;
+        } else if (dt >= .24 && !recibido && distancia < 60) {
+          recibido = true;
+          saludoDesde = t;
+        }
+        if (saludoDesde != null && dt >= .24) {
+          const saludo = centro ? fr.bienvenida.frente : fr.bienvenida.lado;
+          const paso = (t - saludoDesde) * saludo.fps;
+          if (paso < saludo.idle.length) {
+            a.fr = saludo;
+            a.t = paso / 1.5;
+          } else saludoDesde = null;
+        }
         dibujar.call(a, g, sx, sy, t);
         a.fr = fr;
       };

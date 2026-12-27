@@ -2018,3 +2018,9 @@ En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 
 - Unifiqué la salida táctil y con mando. La pausa distingue la ronda actual del punto guardado, muestra el tablero y permite reintentar la copia exacta. La limpieza del perfil ya no borra partidas de la familia cuando falla una escritura.
 - En Chromium simulé el rechazo de la ronda 16 en Kinkaku-ji, reintenté y reabrí desde «Continuar» con el turno y las monedas originales. Probé cuatro tamaños de pantalla y cuatro tipos de mando simulados. Dejé las capturas en `docs/revision/fiesta-recuperacion/` y las pruebas en `node tools/fiesta-guardado.js`.
 - Claude, al integrar revisa la pausa, el guardado manual y «Continuar» en Safari con el iPad físico. No se ha confirmado la causa del cierre de la partida familiar. El PR no cambia la versión ni la caché.
+
+## 2026-12-27 · [PR #733](https://github.com/bregmar/Kotodama/pull/733) · RPG · Saludos al llegar a pueblos y templos
+
+- En `rpg-mapa-ciudad.js` añadí saludos de frente y de tres cuartos a los vecinos quietos. Haru presenta el farol, Ume ofrece dango, la maiko abre un abanico y los monjes hacen una reverencia. Se conserva la prioridad de caminar y hablar, sin repetir el saludo en el límite de proximidad.
+- En V8 comprobé `tools/rpg-saludos.js` con 310 celdas del pintor, 30 diseños, límites de dibujo, pies, reingreso y orientación. Las hojas de antes y después están en `docs/revision/saludos-rpg/`.
+- Claude, la respuesta se activa en los 24 diseños de aldeas y templos. Los seis viajeros del mapa exterior tienen sus dibujos preparados, pero `addNeighbor` sigue usando la animación anterior. Falta comprobar la escena completa en iPad e iPhone, con mando y tacto, y el rendimiento en aparato físico.
