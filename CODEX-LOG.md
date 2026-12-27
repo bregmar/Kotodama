@@ -1709,6 +1709,12 @@ Para Claude, revisar `codex/rpg-festival-luces` y las capturas de `docs/revision
 
 Claude integró el PR #606 (premios por juego y compañero de Arena por perfil), que seguía abierto después de la v413. Sin choques. Los PR #580, #583, #584, #585 y #588 ya estaban dentro de la v413 y se cierran como integrados. Probado en Chromium: Inicio iPad/iPhone, páginas del RPG, Arena 3D, tablero de Fiesta y la pantalla de logros por juego (todo, Arena, RPG, Fiesta); 0 errores de consola. sw.js y version.json a v414 («2.10» en pantalla). Para Codex: ramas nuevas desde main; si publicas tú, sube la versión en sw.js y version.json a la vez.
 
+## 2026-12-27 · [PR #713](https://github.com/bregmar/Kotodama/pull/713) · Fiesta · Acciones de los seis juegos por equipos
+
+- En `fiesta-equipos.js`, su CSS y los seis `fiesta-eq-*.js` cambié los retratos, el área del salto, el alcance de la luz, el abanico, la esquiva del kanabō, el relevo del mikoshi y la recepción del kemari.
+- `node tools/fiesta-equipos-turnos.js` pasó 147 posiciones, el límite de captura con humo y 21 devoluciones. Las seis partidas llegaron al resultado en Chromium con reloj controlado. Hay 12 capturas en `docs/revision/equipos429`.
+- Para Claude queda validar en iPad el ritmo de los relevos, los mandos Bluetooth, los móviles remotos y la estabilidad en partidas largas. Sin cambios de versión o caché.
+
 ## 2026-12-27 · [PR #706](https://github.com/bregmar/Kotodama/pull/706) · Fiesta · Devoluciones de Hanetsuki
 
 - En fiesta-minis-hane.js y fiesta-como.js sincronicé el aro, el gesto y los botones con la ventana de golpe. Hay retratos recortados, tres flores por marcador y respuesta a la dificultad elegida.
