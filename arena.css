@@ -513,3 +513,136 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .ar-evoA h2{text-wrap:balance;text-shadow:0 2px 6px #110d2c}
 
 .ar-evoA .ar-leg{background-image:linear-gradient(90deg,#ffdb77,#fff3b0,#ffcf64,#fff,#ffdb77);text-shadow:none}
+
+/* Duelo. Las dos placas se leen en el mismo orden y el sello del turno
+   ocupa la columna libre bajo la salida, incluso en un teléfono. */
+.ar-bt .ar-head{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));gap:72px}
+.ar-head .ar-plate{--side:#36becf;max-width:365px;background:linear-gradient(115deg,#182c45f7,#14152ef7 65%);border:1px solid #cbdcfa85;box-shadow:0 4px 0 #11142e99,0 7px 22px #130b2470,inset 0 1px #fff2}
+.ar-head .ar-plate.foe{--side:#fa8162;background:linear-gradient(245deg,#472339f7,#19152ff7 65%)}
+.ar-head .ar-plate.acting{border-color:#fff1bc;box-shadow:0 0 0 2px #ffd565,0 4px 0 2px #964b20,0 7px 24px #1d123788}
+.ar-head .ar-plate.acting:after{padding:5px 17px;letter-spacing:.2px;font-size:14px}
+.ar-head .ar-owner img{background:radial-gradient(ellipse at 50% 85%,var(--element),#152035 80%);box-shadow:0 0 0 2px var(--side),0 0 0 4px #060c1a}
+.ar-head .ar-owner strong{margin-top:6px;color:#fff5d6}
+.ar-head .ar-pf{font-size:13px;line-height:1.2;opacity:1;font-variant-numeric:tabular-nums}
+.ar-head .ar-ki small{font-size:13px;font-weight:900;color:#a7faff;opacity:1}
+.ar-head .ar-ki i{border-radius:2px;transform:skewX(-13deg);width:8%;max-width:none;height:9px}
+.ar-head .ar-ki i.on{background:linear-gradient(#b1ffff,#42bfff 54%,#3082fa);box-shadow:0 0 7px #63dbff77}
+.ar-head .ar-hp{position:relative;height:13px;background:#090b21;border:1px solid #07091d;box-shadow:0 1px #fff4}
+.ar-head .ar-hp i,.ar-head .ar-hp:before{position:absolute;inset:0 auto 0 0;border-radius:inherit;width:var(--life);transition:width .26s ease-out}
+.ar-head .ar-hp:before{content:"";background:#fff2a2;transition:width .52s .3s}
+.ar-head .ar-hp i{background:linear-gradient(#ffffff60,transparent 45%,#0002),var(--ink);box-shadow:inset 0 1px #fff6}
+.ar-head .ar-hp:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#11253955 calc(20% - 1px) 20%)}
+.ar-round{position:absolute;top:47px;left:50%;transform:translateX(-50%);text-align:center;padding:3px 6px 6px;border-radius:10px;background:#17152eee;border:1px solid #ffc263ae;color:#ffdf8c;font-weight:900;font-size:12px;line-height:1.15}
+.ar-round b{display:block;color:#fffaf2;font-size:18px}
+.ar-round:has(+ .acting){color:#fff0b1}
+.ar-bt.cine .ar-round{opacity:0}
+
+/* Tablillas. El coste permanece debajo del elemento o la tecla del mando.
+   Un segundo color separa el daño central de los efectos y requisitos. */
+.ar-bt .ar-moves{gap:10px;max-width:870px}
+.ar-bt .ar-mb.ar-ofu{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;isolation:isolate;gap:10px;padding:8px 10px 8px 12px;min-width:0;min-height:77px;overflow:hidden;text-align:left;color:#fff9e8;border:1.5px solid #ffdfa4ba;
+ background:linear-gradient(110deg,color-mix(in srgb,var(--c) 38%,#221936),#221b35 46%,#131328 98%);box-shadow:0 4px 0 #141127,0 6px 12px #08061891,inset 0 1px 0 #fff4}
+.ar-ofu .mb-kj{position:absolute;right:-4px;bottom:-12px;font:900 76px/1 'Hiragino Mincho ProN','Yu Mincho',serif;transform:rotate(-8deg);opacity:.16;color:var(--c);pointer-events:none;z-index:-1}
+.ar-ofu .mb-seal{display:grid;justify-items:center;align-items:center;flex:0 0 45px;gap:3px}
+.ar-ofu .mb-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 40% 28%,#ffebcc,var(--c) 48%,#322041);box-shadow:0 0 0 2px #1d1632,0 0 0 3px #ffda7c,inset 0 2px #fff7}
+.ar-ofu .mb-ic svg{width:24px;height:24px}
+.ar-ofu .mb-cost{background:#121024;border:1px solid #957f98;color:#aaf3ff;font-weight:900;font-size:12px;line-height:1.3;padding:1px 6px;border-radius:10px;white-space:nowrap}
+.ar-ofu .mb-tx{display:grid;justify-items:start;gap:3px;line-height:1.12;min-width:0;overflow-wrap:anywhere}
+.ar-ofu .mb-tx>b{font-size:16px;line-height:1.1}
+.ar-ofu .mb-main{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px;font-weight:900;color:#ffe297}
+.ar-ofu .mb-ef,.ar-ofu .mb-rk{color:#361905;background:linear-gradient(#fff5b7,#f8b948);border-radius:6px;padding:2px 5px;font-size:11px;font-style:normal;text-shadow:none}
+.ar-ofu .mb-ef.bad{background:#524470;color:white}
+.ar-ofu .mb-hint{color:#c5d6f8;font-size:13px;font-weight:700}
+.ar-bt .ar-mb.ar-ofu.sup:not(.no){border-color:#ffe78e;box-shadow:0 3px 0 #936135,0 4px 10px #171229ab,inset 0 1px 0 #fff5}
+.ar-bt .ar-mb.ar-ofu.ult:not(.no){border-color:#ffefa7;background:linear-gradient(120deg,#97540f,#ffdd79 20%,#ffedb0 45%,#f9ca59);animation:none}
+.ar-ofu.ult:not(.no) .mb-tx>*{color:#381909;text-shadow:none}
+.ar-bt .ar-mb.ar-ofu.no{border-color:#9c94ac;background:linear-gradient(110deg,#403549,#242239);color:#e0def0;filter:none;animation:none}
+.ar-ofu.no .mb-ic,.ar-ofu.no .mb-ef{opacity:.74}
+.ar-ofu.no .mb-main{color:#d8d5ed}
+.ar-ofu.no .mb-hint{color:#ffbcae}
+.ar-ofu.agp-has .mb-ic{visibility:hidden}
+.ar-bt .ar-ofu .agp.agp-mv{top:50%;margin-top:-29px;left:5px;width:68px;height:36px}
+.ar-bt .ar-ofu:has(.agp-mv:not(.agp-one)) .mb-seal{flex-basis:60px}
+.ar-bt .ar-ofu .agp.agp-mv.agp-one{left:14px;width:40px}
+.ar-bt .ar-ofu:active:not(.no){transform:translateY(3px);box-shadow:0 1px 0 #140f27}
+.ar-bt .ar-sw{gap:13px}
+.ar-bt .ar-sw:empty{display:none}
+.ar-bt .ar-sw button{border:2px solid #e8c36a;background:radial-gradient(circle at 50% 35%,#344664,#140f26);box-shadow:0 3px 0 #261737;border-radius:50%}
+.ar-bt .ar-sw small{font-size:14px;opacity:1;color:#ffedc0;font-weight:800;text-shadow:0 2px 3px #090623}
+.ar-impact{position:absolute;top:calc(100% + 11px);left:3%;display:flex;align-items:center;justify-content:center;gap:10px;line-height:1;background:linear-gradient(115deg,#1f132ae6,#271a39);border:2px solid #ffac73;box-shadow:0 4px 0 #14092380;border-radius:22px 8px;padding:6px 15px;color:#fff9e3;font-weight:900;animation:arStamp 1.55s both}
+.ar-impact.foe{left:auto;right:3%;border-radius:8px 22px}
+.ar-impact b{font-size:clamp(26px,4.5vw,46px);font-style:italic;text-shadow:0 3px #331529;color:#ffba91}
+.ar-impact.strong b{color:#ffe063}
+.ar-impact.heal b{color:#69f9be}
+.ar-impact small{display:block;line-height:1.2;margin-top:3px;color:#ffdc9d}
+@keyframes arStamp{0%{transform:scale(.76) translateY(-8px);opacity:0}10%{transform:scale(1.09)}20%,82%{transform:scale(1);opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+.ar-bt .ar-call:is(.c-super,.c-crit,.c-max,.c-combo){top:auto;bottom:calc(120px + env(safe-area-inset-bottom))}
+.ar-bt .ar-call:is(.c-super,.c-crit,.c-max,.c-combo) b{font-size:clamp(18px,4vw,36px);-webkit-text-stroke:0}
+@media(max-width:930px),(max-height:520px){
+ .ar-bt .ar-head{left:max(5px,env(safe-area-inset-left));right:max(5px,env(safe-area-inset-right));gap:52px}
+ .ar-round{font-size:10px;padding:4px 3px}.ar-round b{font-size:14px}
+ .ar-head .ar-pf,.ar-head .ar-ki small{font-size:11px}
+ .ar-head .ar-hp{height:10px}
+ .ar-head .ar-plate.acting:after{font-size:12px;padding:4px 9px}
+ .ar-head .ar-ki i{height:7px}
+ .ar-bt .ar-moves{gap:7px}
+ .ar-bt .ar-ctrl .ar-mb.ar-ofu{gap:6px;min-height:65px;padding:6px 5px;border-radius:12px}
+ .ar-ofu .mb-tx{gap:2px}
+ .ar-bt .ar-ctrl .ar-mb.ar-ofu .mb-tx>b{font-size:13px}
+ .ar-ofu .mb-main{font-size:12px;gap:3px}
+ .ar-ofu .mb-hint,.ar-ofu .mb-cost{font-size:11px}
+ .ar-ofu .mb-ef,.ar-ofu .mb-rk{font-size:10px;padding:2px 3px}
+ .ar-ofu .mb-seal{flex-basis:38px}
+ .ar-ofu .mb-ic{width:30px;height:30px}.ar-ofu .mb-ic svg{width:20px;height:20px}
+ .ar-bt .ar-ofu .agp.agp-mv{left:1px;width:58px;height:30px;margin-top:-26px}
+ .ar-bt .ar-ofu .agp.agp-mv.agp-one{left:5px;width:38px}
+ .ar-bt .ar-ofu:has(.agp-mv:not(.agp-one)) .mb-seal{flex-basis:54px}
+ .ar-impact{flex-direction:column;font-size:13px;text-align:center;gap:3px;max-width:45%;padding:5px 10px}
+ .ar-impact b{font-size:28px}
+}
+@media(max-height:520px){
+ .ar-bt .ar-ctrl{gap:5px}
+ .ar-bt .ar-ctrl .ar-mb.ar-ofu{min-height:54px;padding:3px}
+ .ar-bt .ar-ctrl .ar-mb.ar-ofu .mb-tx>b{font-size:12px}
+ .ar-bt .ar-moves{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ar-impact,.ar-bt .ar-fin{animation:none}
+ .ar-head .ar-hp i,.ar-head .ar-hp:before{transition:none}
+}
+
+/* El modo compacto reserva una fila para remate y relevo. */
+.ar-head .ar-plate.me.acting ~ .ar-impact.me,.ar-head .ar-plate.foe.acting ~ .ar-impact.foe{top:calc(100% + 38px)}
+.ar-bt .ar-call.c-ready{top:18%}
+.ar-bt .ar-call.c-ready b{font-size:clamp(20px,4vw,38px)}
+.ar-bt .ar-sw button i{border-radius:5px}
+.ar-head .ar-pf{flex-wrap:wrap}
+.ar-head .ar-ki small{flex-shrink:0}
+.ar-bt .ar-ctrl .ar-mb.ar-ofu.agp-has{padding-right:7px}
+.ar-3d.flat.choosing .ar-fm{width:min(38vmin,var(--room));height:min(38vmin,var(--room));bottom:var(--base);top:auto}
+.ar-3d.flat.choosing .ar-fm.s1{bottom:calc(var(--base) + 3vh)}
+@media(max-height:520px){
+ .ar-bt .ar-ctrl:has(> .ar-fin){display:grid;grid-template-columns:1fr auto;align-items:center;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+ .ar-bt .ar-ctrl:has(> .ar-fin) .ar-moves{grid-column:1/-1;grid-row:1}
+ .ar-bt .ar-ctrl>.ar-fin{margin:0;font-size:14px;line-height:1.1;min-height:43px;padding:3px;border-width:2px}
+ .ar-bt .ar-ctrl>.ar-fin small{font-size:11px}
+ .ar-bt .ar-ctrl>.ar-fin.agp-has{padding-right:47px}
+ .ar-bt .ar-sw{gap:7px}
+ .ar-bt .ar-ctrl .ar-ofu.agp-has .mb-seal{flex-basis:40px}
+ .ar-bt .ar-ctrl .ar-ofu .agp.agp-mv.agp-one{left:3px}
+ .ar-bt .ar-call:is(.c-super,.c-crit,.c-max,.c-combo,.c-ready){display:none}
+ .ar-impact{font-size:12px;padding:4px 9px}
+ .ar-impact b{font-size:23px}
+ .ar-bt .ar-plate{padding:5px}
+ .ar-bt .ar-plate.me.acting:after{left:auto;right:8px}
+ .ar-bt .ar-plate.foe.acting:after{left:8px;right:auto}
+ .ar-3d.flat.choosing .ar-fm.s0{left:18%}
+ .ar-3d.flat.choosing .ar-fm.s1{right:18%}
+ .ar-head .ar-owner{flex-basis:36px;font-size:10px}
+ .ar-head .ar-owner img,.ar-head .ar-owner .ar-face{width:32px;height:32px}
+ .ar-head .ar-owner .ar-face{margin-left:-16px}
+ .ar-head .ar-pn b{font-size:13px}
+}
+@media(min-width:931px){
+ .ktv-on .ar-ctrl .ar-mb.ar-ofu :is(.mb-main,.mb-hint){font-size:clamp(14px,calc(1.88 * var(--tv-u)),23px)}
+}
