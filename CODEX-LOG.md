@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #804](https://github.com/bregmar/Kotodama/pull/804) · Publicación de Kotodama 2.37 (v441) · Diez mejoras de Fiesta
+
+- Integra #794, #795, #796, #797, #798, #799, #800, #801, #802 y #803. Incluye materiales, luz, primeros planos y animación, fauna, sonido, resultados, cámaras de minijuegos y uso de memoria. Actualiza version.json y sw.js en una sola entrega.
+- Pasaron los 69 programas de prueba de Fiesta y la sintaxis del código modificado. La migración v440 a v441 en Chromium conservó la prueba multimedia y los 24 archivos actualizados de juego coincidieron sin conexión. Durante el desarrollo se completaron 25 rondas de Kinkaku-ji con 100 turnos y 33 minijuegos, con reloj acelerado, sin sonido y con dibujo parcial.
+- Pendiente para Claude. Contrastar 25 rondas en iPad físico con audio y mando en ?rendimiento=1. Guardar el CSV por ronda antes de pulsar Finalizar. Comparar tiempos y pérdidas de contexto en las rondas 1, 10, 16 y 25. Revisar en familia los 18 minijuegos sin modificación y la claridad de las instrucciones durante la primera partida.
+
 ## 2026-12-28 · [PR #795](https://github.com/bregmar/Kotodama/pull/795) · Fiesta · Primeros planos del turno y vuelo de Hakuryū
 
 - La cámara de turno reserva espacio para las figuras que comparten casilla y el salto al cobrar. Mantiene el sondeo de laderas y el control manual. Hakuryū recoge la órbita con su propio resorte y se asoma de tres cuartos.
