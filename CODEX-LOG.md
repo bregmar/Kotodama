@@ -12,6 +12,12 @@ Integra #877 a #883 con 123 capturas y una muestra de voz. Hay nuevas rutas y fi
 
 Pasaron las 120 pruebas de Fiesta y la actualización local desde v451. Se conservaron los datos de prueba y la caché multimedia. Se comprobaron sin conexión 57 archivos de código y estilos y el arranque en tres tamaños. Las 74 ediciones terminaron en Chromium. Dos simulaciones de Kinkaku-ji de 25 rondas y una prueba WebGL independiente de 25 ciclos llegaron al final. Queda reproducir o descartar los cierres en iPhone y iPad físicos, sobre todo al regresar de los minijuegos de las rondas 6 y 13, y comprobar la dificultad y los premios con familias.
 
+## 2026-12-28 · [PR #887](https://github.com/bregmar/Kotodama/pull/887) · Fiesta · Una despedida musical y una coreografía para cada tablero
+
+Diez motivos musicales originales con el sintetizador del juego, formaciones de ocho vecinos, órbitas y gestos según el tablero. El grupo responde al campeón durante la toma y se respeta el volumen desactivado. Ajustes de fibra, rebote de la luz sobre los pliegues y espuma de la orilla sin luces ni muestras de textura nuevas.
+
+La prueba fiesta-coros comprueba diez melodías y formaciones, límites y silencio. Se compararon en Chromium WebGL las diez llegadas con la misma cámara y los focos atenuados para ver a los habitantes. Los retratos de cuatro modelos usan la misma cámara y luz en dos tamaños. No se cambió el paquete de Three. Falta contrastar el color de la orilla y el ritmo de cámara con la familia en Safari físico. kFzGala en 0 conserva el recorrido y sonido general. La comparsa se puede desactivar por separado.
+
 ## 2026-12-28 · [PR #879](https://github.com/bregmar/Kotodama/pull/879) · Fiesta · Comparsas de los diez tableros y luz de los materiales
 
 Ocho habitantes y doce adornos en dos lotes acompañan al anfitrión local en cada final. El entorno se refleja en la seda, el pelo y el metal. Las sombras de contacto se suavizan hacia el borde. Revisión de las diez entradas al podio en WebGL y de materiales en retratos con los mismos modelos y luz. Pendiente de validación. Revisar transiciones con cuatro jugadores y brillo de las telas en pantalla física.
