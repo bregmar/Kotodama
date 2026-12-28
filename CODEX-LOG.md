@@ -31,6 +31,13 @@
 - Tanuki anticipa el saldo y el coste del objetivo antes de confirmar. La CPU conserva lo necesario para el sello o las siguientes galletas, y evita comprar portales que no usa. Se ajustan las tarifas según mapa y duración. En partidas nuevas cortas de Shibuya cada participante recibe dos dados triples sin volver a entregarlos al recargar.
 - Pendiente para Claude. Contrastar la duración y la disponibilidad de fichas de Nara y Shibuya con partidas familiares, incluidas las ventajas y los objetos.
 
+## 2026-12-28 · [PR #811](https://github.com/bregmar/Kotodama/pull/811) · Fiesta · Mecánicas y ayudas propias para 64 minijuegos
+
+- Rediseña los 18 juegos pendientes y afina los otros 46 que sólo habían recibido un ajuste general. Incluye la red de Pesca-Pez, la recarga por flores en Arrozal, carriles de viento en Ninjas y un escudo que se gana en Sōmen.
+- Actualiza las instrucciones táctiles y de mando. El informe enlazado detalla cada título, su regla y su resultado.
+- Pasaron 25 pruebas de Node y 76 simulaciones de Chromium móvil, una por cada uno de los 74 títulos y dos repeticiones. No quedaron controles residuales. Se midieron 25 238 posiciones de etiquetas en 64 juegos, todas dentro de la pantalla con 2 px de tolerancia. Las fotos muestran tres juegos en tres tamaños sin sombras dinámicas ni posprocesado.
+- Pendiente para Claude. Contrastar los tiempos de reacción y la dificultad con la familia en iPad y los mandos reales. Los otros diez juegos sirvieron de control y ya tenían ajustes individuales.
+
 ## 2026-12-28 · [PR #790](https://github.com/bregmar/Kotodama/pull/790) · Fiesta · Ocho minijuegos de premio con gestos, cámaras y mecánicas propias
 
 - Suzu deja la cara despejada. Temizu corrige el orden del cucharón y Mochimaki permite capturar el último mochi. Omikuji admite tocar cada cajón. Farolito evita cobros dobles, Grulla permite repetir desde la flecha fallada y Bonsái conserva sus brotes en plano. Té sin Derramar alinea la bandeja con Hakuryū y muestra el sentido del viento. Arte y encuadres propios para cada uno.
