@@ -185,3 +185,36 @@ m.step(2400);
 assert.match(m.at('#ensayo').textContent,/Audio activo 1/);
 m.cerrar();
 console.log('Ficha por minijuego, controles independientes y recuperación del informe correctos.');
+
+// Respuestas de ejemplo. La ficha de un juego no constituye una valoración
+// de la familia hasta completar las tres preguntas.
+const encuesta=abrir();
+const h=encuesta.ctx.K.games, hogar=encuesta.s;
+hogar.round=1;hogar.rounds=10;hogar.bi=0;
+hogar.pl=[{name:'PRIVADO',f:20,lan:0,sx:{mini1:0,miniF:0,spent:0,lost:0,shrine:0}}];
+h.FZ_MINI={ejemplo:{n:'Prueba local'}};
+const elemento=()=>({children:[],append(x){this.children.push(x);},setAttribute(){}});
+encuesta.ctx.document.createElement=elemento;
+const panel=encuesta.at('#ficha');
+panel.append=x=>panel.children.push(x);
+Object.defineProperty(panel,'innerHTML',{set(){this.children=[];}});
+encuesta.step(0);encuesta.step(20);
+h.FZ_CURM=h.FZ_MINI.ejemplo;encuesta.step(40);
+h.FZ_CURM=null;encuesta.step(80);
+encuesta.at('#abrir').onclick();
+const votar=(i,v)=>panel.children[i].children[v].onclick();
+const resumen=()=>encuesta.at('#familia').textContent;
+votar(0,3);votar(1,3);
+assert.match(resumen(),/Valoraciones · 0/);
+votar(2,2);
+assert.match(resumen(),/Valoraciones · 1/);
+assert.doesNotMatch(resumen(),/Revisar/);
+for(const [i,v] of [[0,1],[1,2],[2,3],[2,1]]){
+  votar(i,v);
+  assert.match(resumen(),/Revisar · Prueba local/);
+  votar(i,i===2?2:3);
+  assert.doesNotMatch(resumen(),/Revisar/);
+}
+assert(!JSON.stringify(encuesta.saldo()).includes('PRIVADO'));
+encuesta.cerrar();
+console.log('Valoraciones incompletas, comprensión, ganas de repetir y ambos extremos de dificultad correctos.');

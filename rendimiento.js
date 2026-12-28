@@ -163,7 +163,7 @@
         b.onclick=()=>{
           j.votos[i]=j.votos[i]===k+1?'':k+1;
           cambiado=true;
-          mostrarFicha();save();
+          mostrarFicha();if(current)leerSaldo(current);save();
         };
         f.append(b);
       });
@@ -222,7 +222,7 @@
   const balance=[],claveSaldo='kMedidorSaldo1';
   const columnasSaldo='ronda,mapa,version,puesto,fichas,sellos,premios_minijuegos,victorias,compras,perdidas,sellos_en_templos';
   const exportarSaldo=(filas,sufijo='')=>download(filas,'fiesta-saldos'+sufijo,columnasSaldo);
-  const saldos=()=>balance.flat();
+  const saldos=()=>balance.flat().filter(Array.isArray);
   try{
     const anterior=localStorage.getItem(claveSaldo);
     const filas=anterior&&anterior.length<32768&&JSON.parse(anterior);
@@ -252,7 +252,7 @@
     resumen.textContent=filas.map(f=>'J'+f[3]+'   '+f[4]+' fichas · '+f[5]+' sellos · +'+f[6]+' en juegos').join('\n');
     const votos=informe.filter(j=>j.votos.every(v=>v>0));
     const unicos=new Set(informe.map(j=>j.id));
-    const revisar=new Set(votos.filter(j=>j.votos[0]===1||j.votos[1]!==3||j.votos[2]===3).map(j=>j.nombre));
+    const revisar=new Set(votos.filter(j=>j.votos[0]===1||j.votos[1]!==3||j.votos[2]!==2).map(j=>j.nombre));
     const nota=el('#familia');
     nota.textContent='Jugados · '+unicos.size+' distintos   |   Valoraciones · '+votos.length+
       (revisar.size?'\nRevisar · '+Array.from(revisar).join(', '):'');
@@ -382,7 +382,9 @@
       localStorage.setItem(key, JSON.stringify(rows()));
       if (dirty) {
         localStorage.setItem(roundKey, JSON.stringify(roundRows()));
-        if(balance.length && saldos().length)localStorage.setItem(claveSaldo,JSON.stringify(saldos()));
+        const filas=saldos();
+        if(filas.length)localStorage.setItem(claveSaldo,JSON.stringify(filas));
+        else localStorage.removeItem(claveSaldo);
         dirty = false;
       }
       if(cambiado){

@@ -63,7 +63,7 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 El medidor local opcional registra el saldo y los premios de J1 a J4 por ronda y resume qué minijuegos revisar según las tres preguntas familiares. Permite guardar el CSV sin nombres.
 
 - Ensayo automatizado de referencia sobre 2.41 con sonido y entradas simuladas. Kinkaku-ji llegó al podio en 100 turnos, 25 rondas y 34 minijuegos. Comprobada la descarga CSV con los cuatro saldos, el borrado y la recuperación.
-- Para Claude queda validar los 67 minijuegos en familia y una partida de 25 rondas con sonido, mando y tacto en un iPad real.
+- Para Claude queda validar las 74 entradas del catálogo en familia y una partida de 25 rondas con sonido, mando y tacto en un iPad real.
 
 ## 2026-12-28 · [PR #820](https://github.com/bregmar/Kotodama/pull/820) · Publicación de Kotodama 2.39 (v443) · Seis mejoras de Fiesta
 
