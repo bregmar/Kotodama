@@ -271,6 +271,11 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
   st.upd.push((t) => { sea.material.map.offset.set(t * .004, t * .006); });
   // mar de consola (mismo sombreador que los tableros 1-3: olas, reflejo del cielo, orilla clara y espuma que late en la arena)
   const FX2 = G.FZ_FX2; let seaFx = null; if (FX && FX2 && !(window.localStorage && localStorage.kFzPul === '0')) { const wm = FX2.waterMat(st, Object.assign({ cielo: w.mood, deep: 0x0a5fb4, shallow: 0x3fd8ea, sky: 0x5ab4ee, op: .92 }, w.seaFx || {}));
+    // En los planos altos el borde de la malla de tierra se veía a través
+    // del mar. Solo el mar abierto cubre ese fondo. Los estanques y canales
+    // conservan transparencia para sus peces y reflejos.
+    wm.transparent = false;
+    wm.depthWrite = true;
     seaFx = new TH.Mesh(FX2.waterGrid(-(w.gw || 72) / 2, (w.gw || 72) / 2, -(w.gd || 58) / 2, (w.gd || 58) / 2, .5, (x, z) => -.9 - H(w, x, z), 150), wm); seaFx.position.y = -.9; seaFx.renderOrder = 1; s.add(seaFx); sea.position.y = -3.5; }
   // terreno por alturas con color por pendiente (pasto, roca, arena)
   const gw = w.gw || 72, gd = w.gd || 58, gx = Math.round(gw * 2.5), gz = Math.round(gd * 2.5), pg = new TH.PlaneGeometry(gw, gd, gx, gz); pg.rotateX(-Math.PI / 2); const pa = pg.attributes.position;

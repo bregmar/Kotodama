@@ -620,6 +620,138 @@ MEC.defs.sensoji = {
 // Cada ronda el Fuji amanece despejado o con su «kasagumo» (sombrero de nube). Despejado: las casillas azules dan
 // el doble (ver el Fuji trae suerte). Con sombrero: llueve y las rojas quitan el doble. Se ve en grande en el fondo.
 // =====================================================================
+// Planos de ronda. El reloj y la pausa son los de Stage. Una sola capa temporal
+// sobre el tablero y bajo la interfaz, sin texturas nuevas ni luces por partícula.
+const suave = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam === '0';
+const limite = x => Math.max(0, Math.min(1, x));
+const secuencia = async (st, ms, dibujar, actualizar) => {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d');
+  if (!c || suave()) { actualizar?.(1); return; }
+  cv.className = 'fz-efimero';
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  cv.setAttribute('aria-hidden','true');
+  const v = V3(0,0,0);
+  let w,h;
+  const proyectar = p => {
+    v.copy(p).project(st.cam);
+    if (v.z > 1 || v.z < -1) return null;
+    return [(v.x+1)*w/2,(1-v.y)*h/2];
+  };
+  st.host.appendChild(cv);
+  try {
+    await st.tween(ms, t => {
+      if (st.dead) return;
+      actualizar?.(t);
+      const ratio = st.cam.aspect;
+      const ancho = Math.round(Math.min(1440,1050*ratio));
+      if (w !== ancho || h !== Math.round(ancho/ratio)) {
+        w = cv.width = ancho; h = cv.height = Math.round(ancho/ratio);
+      }
+      c.clearRect(0,0,w,h);
+      c.save();
+      dibujar(c, t, proyectar, Math.min(w,h));
+      c.restore();
+    }, t => t);
+  } finally { cv.remove(); }
+};
+const destello = (c,x,y,r) => {
+  c.beginPath(); c.moveTo(x,y-r);
+  c.quadraticCurveTo(x,y,x+r*.7,y); c.quadraticCurveTo(x,y,x,y+r);
+  c.quadraticCurveTo(x,y,x-r*.7,y); c.quadraticCurveTo(x,y,x,y-r);
+  c.fill();
+};
+// El mismo soplo se condensa en la base de la nube o se expande desde la boca
+// del león. Las puntas de cada trazo se afinan al cerrar la curva.
+const brisa = (centro, tipo) => (c,t,proyectar,lado) => {
+  const p = proyectar(centro);
+  if (!p) return;
+  const sol = tipo === 'sol', rugido = tipo === 'rugido';
+  c.translate(...p);
+  c.scale(lado/760,lado/760);
+  c.globalAlpha = Math.sin(t*Math.PI);
+  if (sol) {
+    const luz = c.createRadialGradient(0,0,2,0,0,138);
+    luz.addColorStop(0,'#fffde0'); luz.addColorStop(.24,'#ffe88ea8'); luz.addColorStop(1,'#ffb83d00');
+    c.fillStyle=luz; c.fillRect(-138,-138,276,276);
+    c.fillStyle='#fffef2'; destello(c,0,0,42);
+    for(let i=0;i<9;i++){
+      const a=i*2.4, r=38+110*t+17*(i%3);
+      destello(c,Math.cos(a)*r,Math.sin(a)*r*.58,8+4*Math.sin(i+9*t));
+    }
+    return;
+  }
+  for(let i=0;i<10;i++){
+    const u = limite((t-i%5*.055)/.77);
+    if (!u || u===1) continue;
+    const radio = rugido ? 40 + (1-(1-u)**2)*(250+48*(i%4)) : 155+46*(1-u)+18*(i%3);
+    const a = i * 2.4 + (rugido ? u*.9 : -u*1.35);
+    c.save();
+    c.globalAlpha *= Math.sin(u*Math.PI);
+    c.scale(1,rugido?.65:.26); c.rotate(a);
+    c.fillStyle = i%2 ? '#f5ffffe0' : '#97eaffbc';
+    c.beginPath();c.arc(0,0,radio,0,1.27);
+    c.quadraticCurveTo(.86*radio,.64*radio,radio,0);c.fill();
+    c.fillStyle='#fff'; destello(c,radio*.95,radio*.21,11);
+    c.restore();
+  }
+};
+const encuadreOro = (st,puntos) => {
+  const centro = V3(0,0,0);
+  for (const p of puntos) centro.add(p);
+  centro.multiplyScalar(1/puntos.length);
+  const angulo = st.orbOn ? st.orb?.yaw || 0 : 0;
+  const derecha=V3(Math.cos(angulo),0,-Math.sin(angulo));
+  const fondo=V3(.6*Math.sin(angulo),.8,.6*Math.cos(angulo));
+  const arriba=V3(0,0,0).crossVectors(fondo,derecha);
+  const tan=Math.tan(st.cam.fov*Math.PI/360);
+  let d=21;
+  for (const p of puntos) {
+    const v=p.clone().sub(centro);
+    d=Math.max(d,v.dot(fondo)+Math.max((Math.abs(v.dot(derecha))+2)/(.86*st.cam.aspect),
+      (Math.abs(v.dot(arriba))+3)/.72)/tan);
+  }
+  // Compensar los factores de la cámara orbital sin cambiar el ajuste del jugador.
+  const orb=st.orbOn && st.orb, z=orb?.zoom||1;
+  st.look(centro,.6*d/(z*(st.portrait?1.3:1)),.8*d/(z*(orb?.tilt||1)*(st.portrait?1.25:1)));
+};
+const lluviaOro = (origen,destinos) => (c,t,proyectar,lado) => {
+  const p=proyectar(origen);
+  if (!p) return;
+  const escala=lado/760;
+  for (const [j,destino] of destinos.entries()) {
+    const fin=proyectar(destino), u=limite((t-.105*j)/.67);
+    if (!fin || !u) continue;
+    // Un arco por hoja. En el último tramo se contrae la estela hasta el suelo.
+    const avance=limite((t-.105*j-.16)/.67);
+    const x=k=>lerp(p[0],fin[0],k)+(j-1)*Math.sin(Math.PI*k)*34*escala;
+    const y=k=>lerp(p[1],fin[1],k)-4*k*(1-k)*Math.min(lado*.155,Math.min(p[1],fin[1])*.64);
+    c.save();
+    c.globalAlpha=limite((1-t)*9);
+    c.lineCap='round';
+    c.beginPath();
+    for(let i=0;i<=18;i++){const k=lerp(avance,u,i/18);c.lineTo(x(k),y(k));}
+    for (const [grosor,color] of [[15,'#ff970036'],[8,'#ffb31ec9'],[3,'#fffbd4']]){
+      c.strokeStyle=color; c.lineWidth=grosor*escala; c.stroke();
+    }
+    if (u===1) {
+      const r=lado*(.019+.1*(t-.105*j-.67));
+      c.beginPath(); c.ellipse(...fin,r,r*.7,0,0,2*Math.PI);
+      c.strokeStyle='#ffec84'; c.stroke();
+    }
+    for (let i=0;i<10;i++){
+      const k=lerp(avance,u,i/10), a=i*2.4+j+t*8;
+      c.fillStyle=i%2?'#fff9c8':'#ffce38';
+      destello(c,x(k)+Math.sin(a)*13*escala,y(k)+Math.cos(a)*15*escala,(3+i%5)*escala);
+    }
+    c.translate(x(u),y(u)); c.scale(escala,escala);
+    c.rotate(t*6+j); c.fillStyle='#ffbf27';c.strokeStyle='#fff6a6';c.lineWidth=2;
+    c.fillRect(-9,-9,18,18);c.strokeRect(-9,-9,18,18);
+    c.fillStyle='#fff5a2';c.beginPath();c.moveTo(-9,-9);c.lineTo(9,-9);c.lineTo(-9,9);c.fill();
+    c.fillStyle='#fff';destello(c,8,-9,14);
+    c.restore();
+  }
+};
+
 const FUJI = V3(8, 0, -95);
 const kasagumo = () => { const TH = T(), g = new TH.Group(), m = MS(0xffffff, { roughness: 1, emissive: 0xe8eeff, emissiveIntensity: .35, transparent: true, opacity: .97 });
   // nube lenticular: discos apilados, más anchos en medio, como un sombrero
@@ -644,7 +776,13 @@ MEC.defs.chureito = {
     { t: `¡Miren el <b>monte Fuji</b>! Aquí el Fuji manda. Cada ronda amanece <b>despejado</b> o con su <b>sombrero de nube</b>.`, at: V3(FUJI.x, 14, FUJI.z), d: 70, h: 10, act: 'wave' },
     { t: `Fuji despejado: ¡día de suerte! Las casillas <b style="color:#3d8bff">azules dan el doble</b>. Fuji con sombrero: llueve y las <b style="color:#ff4d6d">rojas quitan el doble</b>. ¡Miren al Fuji antes de tirar!`, at: V3(FUJI.x, 26, FUJI.z), d: 48, h: 6 }]; },
   async round(A) { const S = A.S, st = S.st, X = S.mecX, was = S.mec.fuji; S.mec.fuji = Math.random() < .55 ? 1 : 0; const ch = was !== S.mec.fuji || S.round === 1;
-    const at = V3(FUJI.x, 18, FUJI.z); st.look(at, 70, 14); await A.sleep(ch ? 1300 : 700);
+    const at = V3(FUJI.x, 18, FUJI.z); if (ch) {
+      st.look(at, 68, 12);
+      await A.sleep(620);
+      if (st.dead) return;
+      const cima = V3(FUJI.x, S.mec.fuji ? 26 : 27.5, FUJI.z);
+      await secuencia(st, 890, brisa(cima,S.mec.fuji ? 'sol' : 'nube'));
+    }
     if (S.mec.fuji) { X.kg.userData.rb = .55; bell(784, 0, .6, .07); bell(1175, .15, .7, .06); bell(1568, .3, .8, .05); await A.banner(`<b>¡El Fuji está despejado!</b><small>Día de suerte: las casillas azules dan el doble</small>`, 1900, 'gold'); }
     else { noise(0, 1.4, .05, 500); await A.banner(`<b>El Fuji se puso su sombrero de nube</b><small>Llueve: las casillas rojas quitan el doble</small>`, 1900, 'bad'); }
     await A.sleep(200); },
@@ -722,10 +860,23 @@ MEC.defs.kinkakuji = {
     { t: `Si terminas tu turno en una <b>casilla dorada</b> ganas <b>${GOLD} fichas</b>. Al empezar cada ronda cambian de lugar: ¡búsquenlas con la luz dorada!`, at: g != null ? P(g) : P(S.startAt), d: 9, h: 6 }]; },
   async round(A) { const S = A.S, st = S.st, X = S.mecX; Object.keys(X.h).forEach(k => unhalo(S, X.h[k])); X.h = {};
     const pool = plain(S).filter(k => !S.pl.some(p => p.pos === k)).sort(() => Math.random() - .5); S.mec.gold = pool.slice(0, NG);
-    const tp = S.templeObj ? S.templeObj.position.clone() : tilePos(S, S.shrineAt); st.look(tp.clone().setY(tp.y + 3), 16, 9); await A.sleep(500);
-    st.burst(tp.clone().setY(tp.y + 6), ['#ffd23a', '#fff4b0', '#ffffff'], 60, { spd: 6, size: .5, life: 1200, g: 2 }); bell(1175, 0, .5, .06); bell(1568, .12, .6, .05);
-    for (const at of S.mec.gold) { const p = tilePos(S, at); st.look(p, 14, 12); await A.sleep(180); X.h[at] = this.goldTile(S, at); st.burst(p.clone().setY(p.y + 1), ['#ffd23a', '#fff'], 24, { spd: 3 }); bell(1568, 0, .4, .05); await A.sleep(350); }
-    await A.banner(`<b>¡Pan de oro!</b><small>${NG} casillas doradas: quien termine ahí gana ${GOLD} fichas</small>`, 1700, 'gold'); },
+    if (!S.mec.gold.length) return;
+    const origen = S.templeObj ? S.templeObj.position.clone() : tilePos(S,S.shrineAt);
+    origen.y += 6;
+    const destinos = S.mec.gold.map(k=>tilePos(S,k).add(V3(0,.68,0)));
+    encuadreOro(st,[origen,...destinos]);
+    await A.sleep(suave()?300:720);
+    if (st.dead) return;
+    const marcar = t => S.mec.gold.forEach((at,j) => {
+      if (t < .67+j*.105 || X.h[at]) return;
+      X.h[at] = this.goldTile(S,at);
+      if (!suave()) st.burst(destinos[j], ['#ffd23a','#fff4b0','#ffffff'], 14, {spd:3});
+      bell(1175+j*170,0,.4,.043);
+    });
+    await secuencia(st,1340,lluviaOro(origen,destinos),marcar);
+    if (st.dead) return;
+    marcar(1);
+    await A.banner(`<b>¡Pan de oro!</b><small>${S.mec.gold.length} casillas doradas: quien termine ahí gana ${GOLD} fichas</small>`, 1700, 'gold'); },
   landAny: 1,
   async land(i, A, n) { const S = A.S, at = S.pl[i].pos, X = S.mecX; if (!S.mec.gold.includes(at)) return; S.mec.gold = S.mec.gold.filter(k => k !== at); unhalo(S, X.h[at]); delete X.h[at];
     const p = tilePos(S, at); S.st.burst(p.clone().setY(p.y + 1.2), ['#ffd23a', '#fff4b0', '#fff'], 50, { spd: 5 }); bell(1047, 0, .4, .07); bell(1568, .1, .6, .06);
@@ -753,10 +904,20 @@ MEC.defs.yasaka = {
     { t: `Su rugido sopla tan fuerte que empuja <b>2 casillas cuesta abajo</b> a todos los que estén en la mitad alta de la montaña. Solo el <b>túnel de torii</b> te protege.`, at: lp.clone().setY(lp.y + 1), d: 22, h: 12 }]; },
   async round(A) { const S = A.S, st = S.st, X = S.mecX; if (S.round < 2 || S.round % 2) { if (S.round % 2 && S.round + 1 <= S.rounds) await A.banner(`<b>El león respira hondo…</b><small>La próxima ronda ruge: ¡bajen o escóndanse en los torii!</small>`, 1500); return; }
     const lion = S.templeObj, lp = lion ? lion.position.clone() : tilePos(S, S.shrineAt); st.look(lp.clone().setY(lp.y + 4), 15, 5); await A.sleep(600);
-    // la cabeza se infla, abre la boca (escala) y ruge con temblor de cámara
-    noise(0, 1.6, .16, 220); tone(90, 0, 1.4, 'sawtooth', .09, 45); tone(140, .05, 1.2, 'square', .04, 70);
-    const s0 = lion ? lion.scale.clone() : null; await st.tween(1500, (k) => { const q = Math.sin(Math.min(1, k * 1.4) * Math.PI); if (lion) lion.scale.set(s0.x * (1 + q * .08), s0.y * (1 + q * .12), s0.z * (1 + q * .08)); st.camP.x += Math.sin(k * 90) * .25 * q; st.camP.y += Math.cos(k * 77) * .2 * q; });
-    if (lion) lion.scale.copy(s0); st.burst(lp.clone().setY(lp.y + 3), ['#ffffff', '#e8f4ff', '#c8e6ff'], 70, { spd: 9, size: .9, life: 1200, g: 0 });
+    if (st.dead) return;
+    const boca=lp.clone().setY(lp.y+3.6);
+    noise(0, 1.15, .12, 280); tone(112, 0, 1.05, 'triangle', .12, 46);
+    tone(176,.06,.84,'sine',.055,74);
+    const encuadre=st.camT.clone();
+    const impulso=encuadre.clone().sub(st.camAt).multiplyScalar(.16);
+    try {
+      await secuencia(st,1200,brisa(boca,'rugido'),t=>{
+        if (!st.orbOn || st.camT.distanceToSquared(encuadre)<impulso.lengthSq()*1.1)
+          st.camT.copy(encuadre).addScaledVector(impulso,Math.sin(Math.PI*t)*(1-t)*1.6);
+      });
+    } finally { st.camT.copy(encuadre); }
+    if (st.dead) return;
+    if (!suave()) st.burst(boca, ['#ffffff','#e8f4ff','#c8e6ff'],32,{spd:8,size:.7,life:880,g:0});
     await card(A, '咆哮', '¡RUGIDO DEL LEÓN!', 'El viento empuja cuesta abajo a los de arriba', '#7f9488', 1500, 'viento');
     const hit = S.pl.map((p, i) => i).filter(i => { const n = S.nodes[S.pl[i].pos]; return (n.y || 0) >= X.half && S.pl[i].pos !== S.shrineAt && !/torii/.test(n.zone || '') && !n.cost; });
     if (!hit.length) { await A.banner(`<b>Nadie estaba arriba</b><small>¡Se salvaron todos!</small>`, 1300); return; }
