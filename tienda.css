@@ -123,3 +123,37 @@
 .tn-ask{display:grid;place-items:center;margin:0 auto 6px}
 .tn-ask .tn-cho{filter:none;box-shadow:0 0 20px #ff9a3d}
 @media (orientation:portrait){.tn-cine .tn-tanu{right:-6%;height:44vmin}.tn-cine .tn-title{left:3%}.tn-cine .tn-lans{display:none}}
+/* El recibo aparece antes de confirmar. No depende solo del color. */
+.tn-shop .tn-preve{display:flex;gap:4px 10px;align-items:center;justify-content:center;flex-wrap:wrap;background:#daf2db;color:#174e3d;margin-top:6px;border-radius:10px;padding:5px 7px;font:800 14px/1.17 'Baloo 2',system-ui}
+.tn-shop .tn-preve.falta{background:#ffdfc7;color:#832b17}
+.tn-shop .tn-preve span{white-space:nowrap;border-bottom:2px solid currentColor}
+.tn-shop .fz-shop{max-height:96dvh;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:520px),(max-height:520px){
+ .tn-shop .fz-cabin{gap:7px;padding:18px 8px 8px}
+ .tn-shop .fz-say{font-size:13px;line-height:1.2;padding:8px;min-width:0}
+ .tn-shop .fz-keeper{width:52px}
+ .tn-shop .fz-shelf{gap:5px;padding:6px}
+ .tn-shop .fz-it{min-width:0;padding:4px 2px}
+ .tn-shop .fz-it .fz-ico .fz-ii{width:40px;height:40px}
+ .tn-shop .fz-buy .btn{min-width:0;padding:8px 10px;font-size:14px}
+}
+.tn-shop .tn-top{margin-inline:12px}
+.tn-shop .fz-it .fz-ico{font-size:0;line-height:1}
+.tn-shop .fz-it .fz-ico img{display:block}
+.tn-shop .fz-say .fz-coin{margin-inline:4px}
+.tn-shop .fz-wallet span{display:inline-flex;align-items:center;gap:4px}
+@media(min-width:560px){
+ .tn-shop .fz-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tn-shop .fz-it b{font-size:13px}
+}
+@media(max-height:520px) and (min-width:560px){
+ .tn-shop .fz-shop{width:min(94vw,800px)}
+ .tn-shop .tn-top{display:none}
+ .tn-shop .fz-cabin{display:grid;grid-template-columns:minmax(210px,36%) 1fr;grid-template-rows:auto auto;align-items:center;padding:10px}
+ .tn-shop .tn-head{grid-row:1;align-self:stretch}
+ .tn-shop .tn-head .fz-keeper,.tn-shop .fz-say::before{display:none}
+ .tn-shop .fz-buy .btn,.tn-shop #out{min-height:44px;height:auto;padding:6px 12px}
+ .tn-shop .fz-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .tn-shop .fz-it b{font-size:11px}
+ .tn-shop .fz-wallet{justify-self:center}
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiesta · Calidad por escena</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:980px;color:#eff4ff;font:17px/1.4 system-ui;background:#15182e;padding:4vw}
+small{font-weight:800;letter-spacing:.16em;color:#84e6ce}h1{font-size:clamp(25px,4vw,36px);line-height:1.13}
+article{background:#242946;margin:7px 0;padding:12px 16px;border-radius:12px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}
+b{color:#ffdc94}i{height:5px;border-radius:4px;background:#84e6ce;grid-column:span 2}em{color:#ffa5a1;font-style:normal}
+p{color:#c6c6df}output{color:#84e6ce}
+@media(max-width:550px){body{font-size:15px}article{padding:10px;font-size:14px}}
+</style>
+<small>KOTODAMA · FIESTA</small><h1>Calidad al volver al tablero</h1>
+<p>Reloj simulado con una escena lenta. La barra indica el ancho del búfer de efectos. En modo directo el juego sigue dibujándose a resolución de pantalla.</p>
+<main></main><output></output>
+<script>window.K={games:{}};</script>
+<script src="vendor/three.js"></script><script src="tools/fiesta-presupuesto.js"></script>
+<script type="module">
+const reloj={t:0,now(){return this.t}};
+const src=await (await fetch('fiesta-look.js')).text();
+new Function('performance','localStorage',src)(reloj,{});
+const datos=pruebaGPU(THREE,K,reloj);
+const nombres=['Tablero','Minijuego','Carga alta','Sobrecarga','Regreso al tablero','Siguiente juego'];
+datos.medidas.forEach(([w,p],i)=>{
+ const etiqueta=w?w+' px · '+p+' pases':'<em>Directo</em>';
+ document.querySelector('main').insertAdjacentHTML('beforeend','<article>'+nombres[i]+'<b>'+etiqueta+'</b><i style="width:'+100*w/2145+'%"></i></article>');
+});
+document.querySelector('output').textContent='Superficies al cerrar · '+datos.resto;
+window.resultado=datos;
+</script></html>

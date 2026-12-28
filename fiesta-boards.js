@@ -28,6 +28,35 @@ G.FZ_POSTALES = [
   { id: 'kokyo', kanji: '皇居', n: 'Palacio Imperial', city: 'Tokio', photo: 'fotos/kokyo.webp' },
   { id: 'meiji', kanji: '明治神宮', n: 'Santuario Meiji Jingū', city: 'Tokio', photo: 'fotos/meiji.webp' }
 ];
+// Una única tarifa para el templo, la guía del cruce y el presupuesto de Tanuki.
+// La duración importa más que la posición del mapa en el menú.
+const tarifas = { sensoji:20, chureito:25, katsuoji:30, kinkakuji:35, ginkakuji:40,
+  yasaka:45, shibuya:30, kasuga:25, zojoji:25 };
+const precio = s => {
+  const b = G.FZ_BOARDS[s.bi];
+  if (b?.feed && G.FZ_NARA) return G.FZ_NARA.price;
+  if (s.rounds <= 15 && ['shibuya','kasuga','zojoji'].includes(b?.id)) return 20 - (s.fin5?.cheap ? 5 : 0);
+  const limite = s.rounds <= 10 ? 25 : s.rounds <= 15 ? 30 : 45;
+  return Math.min(tarifas[b?.id] || 20, limite) - (s.fin5?.cheap ? 5 : 0);
+};
+const reserva = (s,p) => G.FZ_BOARDS[s.bi]?.feed && p.senbei ? 0 : precio(s);
+G.FZ_ECONOMIA = {
+  precio, reserva,
+  // La CPU guarda el precio de la próxima compra, incluso si ya lleva
+  // un paquete para el venado. El recibo humano sí cuenta el paquete actual.
+  disponible: (s,p) => Math.max(0, p.f - precio(s)),
+  // El templo de Shibuya está al final de la vuelta. Solo al iniciar, nunca al cargar.
+  expreso(s) {
+    if (G.FZ_BOARDS[s.bi]?.id !== 'shibuya' || s.rounds > 10) return false;
+    for (const p of s.pl) {
+      // La ventaja inicial trae dos artículos. Conservar su portal y mejorar el dado.
+      if (p.hc === 1 && p.items.includes('dado2')) p.items[p.items.indexOf('dado2')] = 'dado3';
+      else if (p.items.length < 3) p.items.push('dado3');
+      if (p.items.length < 3) p.items.push('dado3');
+    }
+    return true;
+  }
+};
 G.FZ_ITEMS = {
   dado2: { n: 'Dado doble', e: '🎲🎲', d: 'Golpeas dos dados', cost: 8 },
   dado3: { n: 'Dado triple', e: '🎲🎲🎲', d: 'Golpeas tres dados', cost: 15 },

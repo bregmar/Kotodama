@@ -327,6 +327,26 @@ function paneo(st, x, z) {
   const e = st.cam?.matrixWorld?.elements;
   return .48 * Math.tanh((e ? x * e[0] + z * e[2] : x) / 6);
 }
+// La voz tiene su propio control, independiente del ambiente del mapa.
+// Alternar al que saluda sin gastar el azar que decide tiradas y recompensas.
+const vecinos = new WeakMap();
+function encuentro(S,i,j) {
+  const visita = S?.pl?.[i], vecino = S?.pl?.[j], V = K.VOZ;
+  if (!visita || !vecino || i === j || !V?.visita || V.off?.()) return;
+  const pos = visita.pos;
+  const vigente = () => !document.hidden && !window.kPause?.paused && K.sfx?.on &&
+    !S.st.dead && S.st.s === S.board && G._fz?.() === S && !G.FZ_CURM &&
+    visita.pos === pos && vecino.pos === pos && !S.test && !S.st.render2 &&
+    !['frase','mapa'].includes(K.MUS?.planoFiesta?.());
+  if (!vigente() || V.hablando?.()) return;
+  const t = performance.now(), estado = vecinos.get(S);
+  if (estado && t-estado.t < 2200) return;
+  const a = visita.c?.pj, b = vecino.c?.pj;
+  if (!V.PJS.includes(a) && !V.PJS.includes(b)) return;
+  const responde=V.PJS.includes(b) && (!V.PJS.includes(a) || !!estado && !estado.responde);
+  vecinos.set(S,{t,responde});
+  V.visita(responde ? b : a, responde ? a : b, responde, vigente);
+}
 let sesion;
 function salir() {
   if (!sesion) return;
@@ -593,6 +613,6 @@ function paisaje(S, musica = {}) {
     }
   };
 }
-G.FZ_OIDO = { paso, casilla, paisaje, salir, evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
+G.FZ_OIDO = { encuentro, paso, casilla, paisaje, salir, evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
   marcador: (filas, campo) => sesion?.marcador(filas, campo), salto: (st, pos) => sesion?.salto(st, pos) };
 })();

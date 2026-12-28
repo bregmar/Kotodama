@@ -2,6 +2,88 @@
 // de la partida. Se puede desactivar con kFzPaso a cero.
 (function () {
 const G=K.games=K.games||{};
+// El gesto se compone sobre los límites de brazos y orejas del relevo.
+// En una conversación hay una sola llamada por frase. En la ruta manda
+// el reloj del trayecto, incluso si la CPU juega a velocidad rápida.
+G.FZ_ENCUENTRO = (g,id) => {
+  const saludo=G.FZ_ANIM?.relevo;
+  if (!saludo || localStorage.kFzVida==='0' || localStorage.kFzFirmas==='0' ||
+      localStorage.kFzAnim==='0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // Duración de la frase corporal, asentimiento, ladeo y amplitud al hablar.
+  const perfil=({
+    neko:[.79,.065,.095,.93], kitsune:[.94,.085,-.073,.86], kappa:[.87,.083,-.065,.81],
+    komaa:[.75,.081,.038,.9], komaun:[.98,.119,-.042,.66], inoshishi:[.82,.098,.032,.87],
+    raijin:[.76,.073,.054,.91], kodama:[1.03,.092,.098,.89], ryu:[1.12,.096,.037,.82],
+    grulla:[1.18,.112,.063,.76], fenix:[.93,.079,-.061,.96], tengu:[.88,.071,-.056,.78],
+    samurai:[.92,.133,.014,.77], zumian:[.95,.141,-.021,.89], geisha:[1.08,.12,.064,.75],
+    monje:[1.23,.14,.017,.56], buda:[1.2,.116,-.032,.57], hakuryu:[1.11,.095,0,.72]
+  })[id];
+  if (!perfil) return;
+  const [duracion,venia,ladeo,amplitud]=perfil;
+  const pulso = t => t>0 && t<1 ? Math.sin(Math.PI*t)**2 : 0;
+  const limitar = (a,m) => Math.max(-m,Math.min(m,a));
+  let visita, voz, inicio, gesto;
+  const actuar = (firma,t,rumbo,modo,pena=false) => {
+    const pasa=modo==='pasa', espera=modo==='espera', escucha=modo==='escucha';
+    const breve=pasa || espera, habla=modo==='habla', responde=modo==='responde';
+    const u=Math.max(0,Math.min(1,t));
+    const saluda=pulso((u-.04)/.62), asiente=pulso((u-.29)/.56);
+    const fuerza=amplitud*(pasa ? .27 : espera ? .66 : escucha ? .50 : pena ? .36 : 1);
+    const r=firma(u,rumbo);
+    r.encuentro=true;
+    r.dialoga=habla || escucha;
+    r.escucha=escucha;
+    r.pulso=saluda;
+    r.asiente=asiente;
+    r.penaVoz=pena;
+    // Giro más corto al cruzarse. No seguir al otro con la nuca
+    // cuando ya ha pasado ni estirar el cuello en curvas cerradas.
+    r.giro=limitar(r.giro,pasa ? .19 : .31);
+    r.alto=limitar(fuerza*r.alto+venia*((responde || escucha ? -.80 : .52)*saluda
+      + (responde || escucha ? .48 : -.85)*asiente),breve ? .095 : .19);
+    r.lado=limitar(fuerza*r.lado+ladeo*(responde || escucha ? -1 : 1)*asiente,.15);
+    r.brazo*=fuerza; r.libre*=fuerza; r.codo*=fuerza; r.otro*=fuerza;
+    r.acento*=fuerza;
+    r.pecho=breve ? 0 : (pena ? .57 : responde || escucha ? .81 : .38)*asiente - .23*saluda;
+    r.palmas=breve || pena ? 0 : fuerza*(.79*saluda+.31*asiente);
+    r.cara=pena ? null : r.cara;
+    return r;
+  };
+  // No programar temporizadores. Una segunda visita sustituye a la
+  // anterior, y la escena puede cambiar antes de llegar al último cuadro.
+  const citar = (vecino,modo,ms,ahora) => {
+    const firma=vecino && saludo(id,g,vecino);
+    if (!firma || !(ms>0)) return false;
+    const espera=modo==='responde' ? .16 : modo==='pasa' ? .23 : modo==='espera' ? .10 : 0;
+    visita={vecino,firma,modo,inicio:ahora+espera*ms,fin:ahora+ms};
+    return true;
+  };
+  const paso = (ahora,permitido) => {
+    if (!visita) return;
+    const {vecino,firma,modo,inicio,fin}=visita;
+    if (!permitido || ahora>=fin || !vecino.visible || vecino.parent!==g.parent) {
+      visita=null;
+      return;
+    }
+    const dx=vecino.position.x-g.position.x, dz=vecino.position.z-g.position.z;
+    const ang=Math.atan2(dx,dz)-g.rotation.y;
+    const rumbo=Math.atan2(Math.sin(ang),Math.cos(ang));
+    if ((modo==='pasa' || modo==='espera') && Math.abs(rumbo)>1.77) return;
+    return actuar(firma,(ahora-inicio)/(fin-inicio),rumbo,modo);
+  };
+  const frase = (linea,otro,ahora,rumbo,habla) => {
+    if (linea!==voz) {
+      voz=linea;
+      inicio=ahora;
+      gesto=saludo(id,g,otro);
+    }
+    const t=((ahora-inicio)*.001-(habla ? 0 : .12))/duracion;
+    if (!gesto || t<0 || t>=1) return;
+    const pena=linea.evento==='pierde'||linea.evento==='auch'||linea.evento==='enojo';
+    return actuar(gesto,t,rumbo,habla ? 'habla' : 'escucha',pena);
+  };
+  return {citar,paso,frase};
+};
 // Zancada de los bípedos. Las mallas tienen longitudes de pierna, ejes
 // y tiempos de apoyo distintos. Medimos el ciclo de cada pie sin guardar
 // huesos compartidos entre instancias ni cambiar el tiempo del tablero.
@@ -115,15 +197,18 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     }
     // Los saludos, testigos y viajeros mantienen la pose original.
     // El gesto se disuelve con el clip de espera si se inicia un paso.
-    if (pausa && venia && (premio?.propio || inclina || recoge || flexiona)) {
+    const salto=g.userData.aparta?.flexion || 0;
+    if (pausa && venia && (salto || premio?.propio || premio?.encuentro || inclina || recoge || flexiona)) {
       const r=premio?.propio && premio;
       const ver=r ? r.sorpresa : 0, caer=r ? r.pena : 0;
       const alzar=r && !r.pierde ? Math.max(0,r.acento) : 0;
       const tomar=r ? (r.objeto ? .8*r.sonrisa : r.risa) : 0;
-      const arco=(r?.sello ? .87 : -.28)*ver - .62*alzar + .64*tomar + caer;
+      const arco=premio?.encuentro ? premio.pecho :
+        (r?.sello ? .87 : -.28)*ver - .62*alzar + .64*tomar + caer;
+      const manos=premio?.encuentro ? premio.palmas : .4*alzar + .75*tomar - .22*caer;
       inclina += (arco-inclina)*(1-Math.exp(-dt*tempo));
-      recoge += (.4*alzar + .75*tomar - .22*caer - recoge)*(1-Math.exp(-dt*tempo*.84));
-      flexiona += (.58*ver + .94*tomar + .74*caer - flexiona)*(1-Math.exp(-dt*tempo*.72));
+      recoge += (manos-recoge)*(1-Math.exp(-dt*tempo*.84));
+      flexiona += (Math.max(salto,.58*ver + .94*tomar + .74*caer) - flexiona)*(1-Math.exp(-dt*tempo*.72));
       if (!r && Math.abs(inclina)+Math.abs(recoge)+flexiona < .001) inclina=recoge=flexiona=0;
     } else inclina=recoge=flexiona=0;
     const impulso=Math.tanh(dV/(h*6.4)), viraje=Math.tanh(giro*.32);

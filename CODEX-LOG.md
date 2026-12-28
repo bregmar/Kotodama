@@ -1,5 +1,45 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #793](https://github.com/bregmar/Kotodama/pull/793) · Publicación de Kotodama 2.36 (v440) · Siete mejoras de Fiesta
+
+- Integra #786, #787, #788, #789, #790, #791, #792. Sincroniza version.json y sw.js en v440. Pasaron los 60 programas de prueba de Fiesta y la sintaxis de todos los archivos JavaScript modificados. Se compararon 3.000 partidas simuladas por reglamento, se completaron 16 partidas de minijuegos en Chromium y se verificó la lógica de diez rondas de Shibuya con cuatro CPU, 40 turnos y 11 minijuegos, sin dibujar cada fotograma. Los cuatro terminaron con sello. Se probaron 104 combinaciones de toma e idioma sin saturación en la muestra y 144 repartos de oro en cuatro formatos. La migración local de v439 a v440 conservó la caché multimedia y los 13 archivos de juego quedaron disponibles sin conexión. Las capturas son de Chromium. Queda la medición en iPad físico.
+- Pendiente para Claude. Probar 25 rondas en Kinkaku-ji en iPad físico con sonido y mando. Guardar la sesión en CSV y comparar el rendimiento en las rondas 10, 16 y 25.
+
+## 2026-12-28 · [PR #792](https://github.com/bregmar/Kotodama/pull/792) · Fiesta · Un solo plano para el pan de oro y nuevos efectos de Fuji y Yasaka
+
+- Tres hojas vuelan desde el pabellón en arcos escalonados y marcan sus casillas. El encuadre se adapta a la cámara y la pantalla. Se corrige el rectángulo de terreno visible bajo el mar en los planos altos. El Fuji avisa de un cambio de clima con luz o viento. El rugido empuja la cámara sin deformar el templo ni sacudirlo al azar.
+- Pendiente para Claude. Revisar el paso de una ronda a otra en dispositivo físico con rotación manual y vista vertical.
+
+## 2026-12-28 · [PR #791](https://github.com/bregmar/Kotodama/pull/791) · Fiesta · Llegar al primer sello y saber cuánto quedará en la tienda
+
+- Tanuki anticipa el saldo y el coste del objetivo antes de confirmar. La CPU conserva lo necesario para el sello o las siguientes galletas, y evita comprar portales que no usa. Se ajustan las tarifas según mapa y duración. En partidas nuevas cortas de Shibuya cada participante recibe dos dados triples sin volver a entregarlos al recargar.
+- Pendiente para Claude. Contrastar la duración y la disponibilidad de fichas de Nara y Shibuya con partidas familiares, incluidas las ventajas y los objetos.
+
+## 2026-12-28 · [PR #790](https://github.com/bregmar/Kotodama/pull/790) · Fiesta · Ocho minijuegos de premio con gestos, cámaras y mecánicas propias
+
+- Suzu deja la cara despejada. Temizu corrige el orden del cucharón y Mochimaki permite capturar el último mochi. Omikuji admite tocar cada cajón. Farolito evita cobros dobles, Grulla permite repetir desde la flecha fallada y Bonsái conserva sus brotes en plano. Té sin Derramar alinea la bandeja con Hakuryū y muestra el sentido del viento. Arte y encuadres propios para cada uno.
+- Pendiente para Claude. Repetir con tacto y mandos físicos en iPad, sobre todo los cajones de Omikuji y la bandeja del dragón.
+
+## 2026-12-28 · [PR #789](https://github.com/bregmar/Kotodama/pull/789) · Fiesta · Un saludo distinto para el viajero y para quien lo recibe
+
+- Se alterna quién habla en cada encuentro. Se combinan tomas breves del propio reparto con el sonido característico del compañero. Dos entonaciones conservan el reloj de los labios. La pausa, los avisos prioritarios y la salida descartan respuestas tardías.
+- Pendiente para Claude. Escuchar en un iPad con voces en español e inglés, con música y narración activas.
+
+## 2026-12-28 · [PR #788](https://github.com/bregmar/Kotodama/pull/788) · Fiesta · Arces, cedros y jardines con ramas y copas propias
+
+- Se rehacen ocho modelos de árboles con siluetas irregulares y movimiento de las puntas. Se conservan las raíces, la posición original, las semillas y los adornos. Se respeta el movimiento reducido.
+- Pendiente para Claude. Medir el coste de las nuevas siluetas en Safari con un iPad físico.
+
+## 2026-12-28 · [PR #787](https://github.com/bregmar/Kotodama/pull/787) · Fiesta · Miradas, paso lateral y saludos al compartir casilla
+
+- Las fichas anticipan el giro con la mirada, se apartan en el cruce y se saludan al llegar en vez de caerse al azar. Los 18 perfiles distinguen al hablante del oyente. Se conserva la pausa de llegada y se admite una única reacción de voz.
+- Pendiente para Claude. Comprobar el audio integrado al llegar y al cruzarse en iPad físico.
+
+## 2026-12-28 · [PR #786](https://github.com/bregmar/Kotodama/pull/786) · Fiesta · Recuperar la calidad del tablero tras un minijuego exigente
+
+- Cada escena conserva su nivel de efectos por separado. Una escena lenta reduce antes los pases de desenfoque y puede pasar a renderizado directo. Los fallos de GPU mantienen la protección global.
+- Pendiente para Claude. Registrar fotogramas y memoria en una partida larga en iPad. La simulación comprueba la política de calidad, no mide FPS reales.
+
 ## 2026-12-28 · [PR #785](https://github.com/bregmar/Kotodama/pull/785) · Publicación de Kotodama 2.35 (v439) · Siete mejoras de Fiesta
 
 - Integra #778, #779, #780, #781, #782, #783, #784. Sincroniza version.json y sw.js en v439. Pasaron las 53 pruebas de Fiesta y la comprobación de sintaxis. La simulación acelerada de la lógica de rutas y turnos de Kinkaku-ji terminó 25 rondas con 100 turnos y 37 minijuegos y duelos, sin errores, sin dibujar el 3D ni reproducir sonido. En la escena WebGL aislada, 25 entregas de sellos con cinco saltos pasaron de 300 geometrías y 26 texturas retenidas a 0 y 1. Se comprobó la salida al menú en tres tamaños, y la migración local desde v438 conservó la caché multimedia y los 11 archivos del juego modificados sin conexión. Las siete ramas aportan 48 capturas.
