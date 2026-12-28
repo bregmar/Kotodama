@@ -3580,12 +3580,13 @@ const useItem = async (i) => {
     if (oferta) {
       const meta = feedB() ? 'Galletas' : 'Sello';
       detalle = `<div class="fz-reparto"><b><i class="fzq-coin"></i> ${p.f} fichas</b><span>${meta} · ${oferta.guardar}</span></div>`;
+      if(oferta.enlace) detalle += '<small>Ganaste un minijuego. Hoy el envío es gratis.</small>';
       if(oferta.pase) detalle += '<small>Ganaste un minijuego. Tienes un descuento de un solo uso.</small>';
       for(const o of ofertas) {
-        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>Te quedan ${o.quedan} fichas</small>`);
+        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>De ${o.nd} a ${6*o.nd} pasos · Te quedan ${o.quedan}</small>`);
       }
     }
-    const titulo = oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?';
+    const titulo = oferta?.enlace || (oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?');
     const r = await ask(`<h3>${titulo}</h3>${detalle}`,
       [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
@@ -3601,8 +3602,9 @@ const useItem = async (i) => {
     p.f -= comprar.coste;
     p.sx.spent += comprar.coste;
     if(comprar.pase) p.paseUsado=true;
+    if(comprar.enlace) p.enlaceUsado=true;
     hud(); sfx.coin(2);
-    if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.pase?'Pase de remontada':'Reparto de Tanuki'} · −${comprar.coste} fichas</small>`, 1100, 'nb');
+    if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.enlace||(comprar.pase?'Pase de remontada':'Reparto de Tanuki')} · −${comprar.coste} fichas</small>`, 1100, 'nb');
     return comprar.nd;
   }
   if (!human(i)) {
