@@ -14,6 +14,10 @@ En móviles el podio permite soltar antes el escenario. Corregí el atributo de 
 
 Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
 
+## 2026-12-28 · [PR #878](https://github.com/bregmar/Kotodama/pull/878) · Fiesta · Gestos de conversación, saludos, trajes y voz por personaje
+
+Personaliza los gestos y la respuesta de la boca, corrige el encuentro de palmas, hocicos y alas, y adapta la ropa y las insignias a los distintos cuerpos. Ensayos de silueta, vestuario, contactos y voces en Chromium y pruebas de regresión de los personajes. Pendiente de validación. Revisar telas en movimiento y sincronización de voz con altavoces y auriculares en iOS.
+
 ## 2026-12-28 · [PR #874](https://github.com/bregmar/Kotodama/pull/874) · Fiesta · Miradas, rivalidades, celebraciones compartidas y voces
 
 Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales intercambian miradas. Hay choques de manos y abrazo lateral entre diez modelos compatibles, con saludo a distancia cuando hace falta espacio. Añadí interjecciones originales sintetizadas. Se probaron diez parejas y 144 variantes vocales. La guía incluye un audio de muestra de 12 segundos. Pendiente de validación. Probar otras parejas con accesorios y escuchar las voces en los altavoces de iPhone e iPad.
