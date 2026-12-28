@@ -51,6 +51,13 @@
 - Se rehacen ocho modelos de árboles con siluetas irregulares y movimiento de las puntas. Se conservan las raíces, la posición original, las semillas y los adornos. Se respeta el movimiento reducido.
 - Pendiente para Claude. Medir el coste de las nuevas siluetas en Safari con un iPad físico.
 
+## 2026-12-28 · [PR #806](https://github.com/bregmar/Kotodama/pull/806) · Fiesta · Voces con respiración, cascadas en el espacio y público reactivo
+
+- Articula 36 gestos de voz con resonancia nasal, aire y transición entre vocales. Conserva la duración de las frases y el reloj labial.
+- Sitúa la cascada según la cámara, con respaldo estéreo. Añade diez respuestas acústicas para los sucesos del tablero y reacciones ante pérdidas de puntos, remontadas y victorias.
+- Se comprobaron los gestos, la entonación, la dicción, el público, la mezcla y los nuevos eventos. Chromium sintetizó los diez ambientes sin saturación en la prueba aislada. Se incluyen dos WAV y formas de onda comparables a tres tamaños.
+- Pendiente para Claude. Escuchar con los altavoces del iPad y con auriculares. Integrar junto con los sucesos de los mapas y los adelantamientos de tablero para oír esos dos eventos durante la partida.
+
 ## 2026-12-28 · [PR #799](https://github.com/bregmar/Kotodama/pull/799) · Fiesta · Intercambia miradas y gestos entre personajes cercanos
 
 - Se cruzan las miradas de dos jugadores cercanos y disponibles. Alternan quién invita y quién responde, con 18 perfiles y altura de ojos calculada para cada figura.
