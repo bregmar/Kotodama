@@ -39,6 +39,7 @@
 - La CPU paga incluso cuando solo tiene una vía abierta. En difícil evita una mala llegada cuando hay otra ruta segura a un paso de diferencia.
 - La recta final aporta solo lo que falta para el sello o las galletas, con límite. Desempate aleatorio para la ayuda. No se sustituyen artículos pagados ni se repite indefinidamente un robo imposible.
 - node tools/fiesta-rumbo.js verifica las decisiones del cruce y la ayuda en diez mapas. En Chromium, selector aislado a 390, 820 y 1180 px, dos rutas con peaje y confirmación de saldo sin errores.
+- Tras observar saldos altos en la partida de 25 rondas, reduje los regalos de la ruleta en fiesta-ruleta.js y los vinculé a fiesta-boards.js. Una victoria de grupo da 9 y el gran premio básico da 8. Comprobé los cuatro importes con los multiplicadores 1, 2, 4 y 8.
 - Pendiente para Claude. Verificar legibilidad con la familia y comparar cuánto queda tras 10 y 25 rondas.
 
 ## 2026-12-28 · [PR #818](https://github.com/bregmar/Kotodama/pull/818) · Fiesta · Controles de duelo y pistas para los 74 minijuegos

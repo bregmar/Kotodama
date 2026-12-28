@@ -42,6 +42,9 @@ const precio = s => {
 const reserva = (s,p) => G.FZ_BOARDS[s.bi]?.feed && p.senbei ? 0 : precio(s);
 G.FZ_ECONOMIA = {
   precio, reserva,
+  // Una victoria de grupo vale 9. Incluso el premio mayor del azar
+  // individual queda por debajo, salvo si se encadena un multiplicador.
+  ruleta: Object.freeze({lluvia:4,gran:8,fiesta:2,postal:3}),
   // Una ayuda nunca paga más de lo que falta para la próxima compra.
   ayuda(s,i,tope) {
     const p = s.pl[i];

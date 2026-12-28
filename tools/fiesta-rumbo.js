@@ -42,5 +42,24 @@ const choose=vm.runInNewContext(archivo.slice(archivo.indexOf('const puenteCerra
      }
    }
  }
+ const rueda=require('node:fs').readFileSync(require.resolve('../fiesta-ruleta.js'),'utf8');
+ const gajos=vm.runInNewContext(rueda.slice(rueda.indexOf('const pago='),rueda.indexOf('const TOT ='))+'SEG',{G});
+ const creditos=[];
+ const aplicar=vm.runInNewContext(archivo.slice(archivo.indexOf('const evApply ='),archivo.indexOf('const eventSpace ='))+'evApply',{
+   S,G,addF:(i,c)=>creditos.push(c),sleep:async()=>{},hud(){},act(){},ovl:()=>({remove(){}}),
+   ri:()=>0,esc:x=>x,sfx:{event(){}},templeArt:()=>'',photoInto(){},$:()=>null,human:()=>false,K:{}
+ });
+ S.st={burst(){}};p.obj={position:{clone:()=>({setY(){}})}};
+ G.FZ_POSTALES=[{n:'postal'}];
+ for(const [k,v] of Object.entries(E.ruleta)){
+   const g=gajos.find(s=>s.k===k);
+   assert(g.t.endsWith('+'+v));
+   assert(v<9);
+   for(const x of [1,2,4,8]){
+     assert(g.d(x).includes(v*x+' fichas'));
+     await aplicar(0,k,x);
+     assert.equal(creditos.pop(),v*x);
+   }
+ }
  console.log('Peaje, reserva, trayectos, rival y remontada en '+G.FZ_BOARDS.length+' tableros');
 })().catch(e=>{console.error(e);process.exitCode=1});
