@@ -2,7 +2,7 @@
 
 ## 2026-12-28 · [PR #864](https://github.com/bregmar/Kotodama/pull/864) · Fiesta · Gestos propios para los 18 personajes mientras esperan y para Tanuki
 
-Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
+Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
 ## 2026-12-28 · [PR #863](https://github.com/bregmar/Kotodama/pull/863) · Publicación de Kotodama 2.45 (v449) · Gestos, 17 minijuegos y marcas del podio
 

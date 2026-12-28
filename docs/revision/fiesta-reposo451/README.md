@@ -4,6 +4,8 @@ Durante el turno de otro jugador, cada ficha tiene un gesto propio. La mirada an
 
 El dado, los saludos, las voces, los premios y los viajes conservan la prioridad. Al interrumpir la espera se suelta el gesto con inercia. No se mueve la ficha de su casilla, ni se modifica la duración del turno o el resultado de la partida. Se respetan la preferencia de movimiento reducido y los interruptores existentes `kFzFirmas` y `kFzVida`.
 
+[Ver los gestos de los 18 personajes y Tanuki](espera.mp4) · Vídeo de 22 segundos sin sonido. Se grabaron los modelos del juego en un visor de prueba con cámara fija y un turno simulado. Para Hakuryū se usó el encuadre de turno que recoge su vuelo.
+
 ## Comparativas
 
 | Personajes y tamaño | Antes | Después |
