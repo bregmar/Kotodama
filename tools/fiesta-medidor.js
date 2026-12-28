@@ -128,7 +128,7 @@ filas[2][4]='=1+1';
 assert.equal(abrir(null,false,null,null,JSON.stringify(filas)).at('#saldoPrevio').hidden,true);
 assert.deepEqual(sesiones[15],[16,25,3,424,140,1,40,1,1000,180,1,1,526,82,840,135]);
 assert.match(sim.at('#ensayo').textContent,/Rondas observadas · 25 de 25/);
-assert.match(sim.at('#ensayo').textContent,/1 · 10 · 16 · 25/);
+assert.match(sim.at('#ensayo').textContent,/1 · 6 · 10 · 13 · 16 · 25/);
 assert.equal(sesiones[0][0],1);
 assert.equal(sesiones[24][0],25);
 assert(!JSON.stringify(sesiones).includes('PRIVADO'));

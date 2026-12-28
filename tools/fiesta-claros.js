@@ -16,7 +16,7 @@ const brocha = {
 };
 global.document = {createElement:()=>({getContext:()=>admitir ? brocha : null})};
 const src = fs.readFileSync(require.resolve('../fiesta-look.js'),'utf8');
-vm.runInThisContext(src.replace('const post = (r) =>', 'window.pruebaPost = (r) =>').replace('P = post(r)', 'P = window.pruebaPost(r)'));
+vm.runInThisContext(src.replace('const post = (r, movil = false) =>', 'window.pruebaPost = (r, movil = false) =>').replace('P = post(r)', 'P = window.pruebaPost(r)'));
 const L = K.games.FZ_LOOK;
 const r = {getDrawingBufferSize:s=>s.set(1180,820),setRenderTarget(){},render(){this.pases++;}};
 const s = new T.Scene(), cam = new T.PerspectiveCamera(45,1180/820,.1,400);

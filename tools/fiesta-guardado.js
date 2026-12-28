@@ -34,6 +34,16 @@ P.inicio('fz', S);
 assert.equal(estado().tipo, 'inicio');
 assert(P.auto('fz', S, { ph: 'm' }));
 const respaldo = disco.get(auto), aviso = disco.get(run);
+const guardada = JSON.parse(respaldo);
+assert(!P.interrumpida(guardada));
+const nuevo = iniciar().partidas;
+assert(nuevo.interrumpida(guardada));
+assert(iniciar().partidas.interrumpida(guardada)); // dos interrupciones sin otro turno
+assert(!nuevo.interrumpida({...guardada,own:'aki'}));
+assert(!nuevo.interrumpida({...guardada,t:guardada.t-1}));
+assert(!nuevo.interrumpida({...guardada,g:'pz'}));
+nuevo.closed('fz');
+assert(!nuevo.interrumpida(guardada));
 disco.set('kSave_aki_fz_1', respaldo);
 S.round = 16;
 bloqueado = auto;
