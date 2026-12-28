@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #808](https://github.com/bregmar/Kotodama/pull/808) · Fiesta · Miradas, rivalidades y gestos mientras se espera el turno
+
+- Los 18 perfiles reaccionan por separado al adelantar, recuperar el puesto o presenciar el cambio. Neko alza la pata, las aves abren las alas y Zumian recoge los puños.
+- También se mueven al esperar en la plataforma. El orden usa sellos y monedas y evita celebrar cambios transitorios durante un pago.
+- Escena controlada en Chromium y pruebas a 30, 60 y 120 Hz simulados. Adelantamiento, empate, cancelación de pagos, revancha por sello, espera individual, testigos, cámara libre y CPU rápida. Se comprobó la compatibilidad con los cambios de pisada.
+- Pendiente para Claude. Revisar con cuatro personas si el ritmo de las respuestas resulta natural durante varias rondas. La reacción del público se activa con el PR #806.
+
 ## 2026-12-28 · [PR #804](https://github.com/bregmar/Kotodama/pull/804) · Publicación de Kotodama 2.37 (v441) · Diez mejoras de Fiesta
 
 - Integra #794, #795, #796, #797, #798, #799, #800, #801, #802 y #803. Incluye materiales, luz, primeros planos y animación, fauna, sonido, resultados, cámaras de minijuegos y uso de memoria. Actualiza version.json y sw.js en una sola entrega.
