@@ -251,6 +251,15 @@ function seat(mon, rider) {
   };
 }
 
+// El centro de la diana mide 17/128 del radio pintado. Interpolación
+// por tramos para que cada tiro verde entre en ese disco y los de oro
+// lleguen al anillo exterior. La mirilla comparte el cálculo del impacto.
+const punteriaYabusame=(s,delta)=>{
+  const radio=.45*s+.36, pleno=.2*s+.06, d=Math.abs(delta);
+  const centro=.45*s*17/128, margen=.41*s;
+  const contacto=d<=pleno ? centro*d/pleno : centro+(margen-centro)*(d-pleno)/(radio-pleno);
+  return {dentro:d<=radio, perfecto:d<=pleno, contacto:d<=radio ? Math.sign(delta)*contacto : delta};
+};
 SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
   d: 'Tienes una flecha por tabla. Al acercarte, la mira se vuelve azul. Dispara en dorado o verde. El verde marca el centro. Cada acierto en el centro vale un cuarto de punto extra. Las últimas tablas son más pequeñas.',
   how: () => 'Dorado o verde, dispara',
@@ -448,12 +457,17 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     // La aureola verde emplea la misma zona central que cuenta
     // el marcador. Dos fallos consecutivos alargan la próxima ocasión.
     let fallos=0;
-    const centroPerfecto=o=>.2*o.s+.06;
-    const radio = o => .45 * o.s + .36;
+    // La pareja de flechas se cierra al galope sobre la propia tabla.
+    // Permanece fuera de los tablones para no tapar el punto de impacto.
+    const marcas=[1,-1].map(signo=>{
+      const punta=plain(new TH.ConeGeometry(.113,.26,4),new TH.MeshBasicMaterial({color:0xffee80}));
+      punta.rotation.z=signo>0 ? Math.PI : 0;
+      punta.visible=false; sc.add(punta); return punta;
+    });
     const apuntar = () => tgs.find(o => !o.shot && !o.done && Math.abs(o.z - zr) <= 2.2);
     let ready = false;
     const shoot = () => {
-      if (!ready || flight) return;
+      if (!ready || flight || window.kPause?.paused) return;
       const o = apuntar();
       if (!o) {
         if (lectura <= 0 && tgs.some(q => !q.done)) pop('Espera el oro');
@@ -461,14 +475,16 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       }
       o.shot = true;
       const t0z = zr, dz = t0z - o.z, from = grip.getWorldPosition(new TH.Vector3());
-      const hit = Math.abs(dz) <= radio(o), pf = hit && Math.abs(dz) <= centroPerfecto(o);
+      const tiro=punteriaYabusame(o.s,dz);
+      const hit=tiro.dentro, pf=tiro.perfecto;
+      marcas.forEach(m=>{m.visible=false;});
       C.tone(520, 0, .05, 'triangle', .07, 180);
       K.noise && K.noise(0, .18, .08, 2400);
       release = .22; taut = 0; mon.userData.hitK = .4;
       // Corregir la mira asistida al interior de la tabla. El punto de
       // contacto coincide con la punta de la flecha, no con su centro.
       const end = new TH.Vector3(hit ? TX-.045 : TX+5, hit ? 1.75 : 1.4,
-        hit ? o.z+dz/radio(o)*.41*o.s : t0z);
+        o.z+tiro.contacto);
       const dx = end.x-from.x, dy = end.y-from.y, depth = end.z-from.z;
       const len = Math.hypot(dx,depth);
       ar.visible = true; tail.visible = !reduced;
@@ -526,20 +542,33 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       // Entrar y salir con velocidad continua. En la tabla más estrecha
       // se dispone de más de 300 ms para reaccionar a la línea dorada.
       const dt = dtR * (slow > 0 ? .30 : 1 - (fallos>=2 ? .72 : .62) * foco * foco * (3 - 2 * foco));
-      tt += dt;
+      // En los dos blancos más pequeños el tiempo en dorado se conserva
+      // aunque suba el galope y el tablero sea un tercio más estrecho.
+      const paso=proxima && !slow ? dt*(1-(1-proxima.s)*.64*foco*foco) : dt;
+      tt+=paso;
       const zoom = reduced ? 0 : slow > 0 ? .69 : .43 * foco;
       camK += (zoom - camK) * (1 - Math.exp(-dtR * (zoom > camK ? 8 : 4)));
-      const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v, dt);
+      const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1,paso*1.5); zr-=v*paso; rider.position.set(0,0,zr); hs.userData.run(tt,v,paso);
       if (Math.random() < dt * 14) st.burst(new TH.Vector3(rnd(-.3, .3), .1, zr + .7), ['#d9b98a', '#c9a676'], 1, { spd: .8, up: .8, g: 3, size: .3, life: 500 });
-      const o = apuntar(), inW = o && Math.abs(zr - o.z) <= radio(o);
-      lectura -= dtR;
-      const pleno=inW && Math.abs(zr-o.z)<=centroPerfecto(o);
-      premio((hits + perf * .25) / 7, pleno ? '¡Centro!' : inW ? '¡Dispara!' : o ? (zr<o.z?'¡Pasó!':zr-o.z<radio(o)+.5?'Prepara':'Espera el oro') : flight ? 'En vuelo' : lectura > 0 ? mensaje : 'Al galope', !!inW);
+      const o=apuntar(),tiro=o && punteriaYabusame(o.s,zr-o.z);
+      const inW=!!tiro?.dentro, pleno=!!tiro?.perfecto;
+      lectura-=dtR;
+      premio((hits + perf * .25) / 7, pleno ? '¡Centro!' : inW ? '¡Dispara!' : o ? (zr<o.z?'¡Pasó!':zr-o.z<.45*o.s+.86?'Prepara':'Espera el oro') : flight ? 'En vuelo' : lectura > 0 ? mensaje : 'Al galope', !!inW);
       const tint = pleno ? 0x72ffbd : inW ? 0xffd23a : o ? 0x54ddff : 0xffffff;
       aim.visible = aimTip.visible = !flight && !wave && !!proxima;
       // La asistencia se ve también en la mirilla. La diana nunca
       // anuncia un acierto cuando el anillo aún apunta fuera de la tabla.
-      aimTip.position.z = o && inW ? (zr-o.z)*(.41*o.s/radio(o)-1) : 0;
+      aimTip.position.z=inW ? o.z+tiro.contacto-zr : 0;
+      aimTip.position.y=1.75;
+      for(let k=0;k<marcas.length;k++){
+        const m=marcas[k], q=proxima;
+        m.visible=!!q && !flight && !wave && !q.shot && zr>q.z-.45*q.s-.36;
+        if(!m.visible) continue;
+        const espacio=reduced ? .17 : .13+.36*Math.min(1,Math.abs(zr-q.z)/3.6);
+        m.position.set(TX-.13,1.75+(k?-1:1)*(.45*q.s+.12+espacio),q.z);
+        m.material.color.setHex(tint);
+        m.scale.setScalar(pleno?1.17:1);
+      }
       drawBow(dtR,foco);
       aimM.color.set(tint); aimM.opacity = inW ? 1 : o ? .88 : .36;
       aimTip.material.color.set(tint); aimTip.scale.setScalar(pleno ? 1.28 : inW ? 1.8 : o ? 1.32 : 1);
@@ -548,7 +577,9 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
         q.line.material.opacity = q.done ? .25 : .8;
         q.line.material.color.setHex(o === q ? tint : 0xffffff);
       }
-      if (isCpu && o && zr - o.z <= o.error) shoot();
+      // Elegir el cuadro más cercano a la intención del rival en vez de
+      // desplazar todos los disparos al fotograma posterior al cruce.
+      if (isCpu && o && zr-o.z <= o.error+.5*v*paso) shoot();
       if (flight) flight(dt);
       wave = Math.max(0,wave-dtR); halo.visible = wave > 0;
       if (wave > 0) {
@@ -569,6 +600,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     ready = false; off(); posture.stop();
     for (const item of fans) item.visible = true;
     bow.visible = aimTip.visible = aim.visible = false;
+    marcas.forEach(m=>{m.visible=false;});
     await sleep(300);
     const r = Math.min(1, (hits + perf * .25) / 7);
     if (typeof premio !== 'undefined' && premio.cierre) {
