@@ -79,6 +79,25 @@ async function revisar(id) {
   modelo.updateMatrixWorld(true);
   modelo.traverse(m => { if (m.isSkinnedMesh) mallas.push(medirMalla(m, 1.4)); });
   exige(mallas.length > 0, id + ' sin malla');
+  // Un brazo situado en la cola puede quedar sin vértices. En ese caso la
+  // tensión de sus aristas es cero y no basta la prueba de estiramiento.
+  if (['kitsune','komaun','neko'].includes(id)) {
+    const brazos = {Left:0,Right:0};
+    modelo.traverse(m => {
+      if (!m.isSkinnedMesh) return;
+      const {skinWeight,skinIndex} = m.geometry.attributes;
+      const lados = m.skeleton.bones.map(b => /^(Left|Right)(ForeArm|Hand)$/.exec(b.name)?.[1]);
+      // Tras el suavizado cuatro huesos pueden compartir el mismo punto.
+      // Contar una sola vez cada vértice, por su influencia dominante.
+      for (let i=0; i<skinWeight.count; i++) {
+        let mayor = 0;
+        for (let j=1; j<4; j++) if (skinWeight.getComponent(i,j) > skinWeight.getComponent(i,mayor)) mayor = j;
+        const lado = lados[skinIndex.getComponent(i,mayor)];
+        if (lado) brazos[lado]++;
+      }
+    });
+    for (const lado in brazos) exige(brazos[lado] > 15, id + ' sin agarre en ' + lado);
+  }
   let pico = 0, gesto = '', poses = 0;
   for (const n of acciones) {
     if (!modelo.userData.has(n)) continue;

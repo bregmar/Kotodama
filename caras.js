@@ -991,6 +991,29 @@
             if (!CL) WT[1] *= .12 + .88 * (pulso + eco);
             if (opening == null && d.mouth) WT[jaw] *= base + (fuerza - base) * (pulso + eco);
           }
+          // El rostro llega a la pose junto con el cuerpo aun si el juego
+          // acorta, repite o interrumpe el festejo. Los ojos siguen la mano
+          // que se alza y se cierran de risa al amortiguar la caída.
+          const triunfo = suave && now < until && (cur === 'win' || cur === 'happy') &&
+            root.userData.triunfoFiesta;
+          if (triunfo) {
+            const { peso, toma, aire, cae, eco, mira } = triunfo;
+            const energia = risa ? risa[2] : .62;
+            const resto = 1 - peso;
+            adelanto += .151 * mira;
+            alturaVista += .090 * aire - .105 * cae;
+            reflejo = reflejo * resto + aire + .54 * eco;
+            baja = baja * resto + .74 * cae;
+            if (!CL) {
+              WT[0] = .39 * toma + .27 * cae;
+              WT[1] = WT[1] * resto + (.67 + .32 * energia) * cae + .22 * eco;
+              WT[4] = WT[4] * resto + .84 * aire + .32 * eco;
+            }
+            if (d.mouth) {
+              WT[5] = WT[5] * resto + peso * (1 - .58 * toma);
+              if (opening == null) WT[jaw] = WT[jaw] * resto + energia * (.91 * aire + .65 * cae + .34 * eco);
+            }
+          }
           if (opening != null) {
             lastSound = now;
             listenUntil = -Infinity;
