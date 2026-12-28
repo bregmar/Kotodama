@@ -52,6 +52,12 @@ Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobr
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
 
+## 2026-12-28 · [PR #886](https://github.com/bregmar/Kotodama/pull/886) · Fiesta · Guardianes regionales, feria, desfile y acertijo de los faroles
+
+Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada lugar. Cada señal tiene forma y texto. El bazar ofrece diez reliquias con efectos distintos sobre el dado normal. Tanabata conserva la firma en la cinta y muestra el deseo en el marcador. Quien va detrás elige si la procesión favorece los premios o la protección. El tesoro de los faroles se deduce por una pista y el dibujo.
+
+Chromium con WebGL en cuatro tamaños y mando simulado para comprobar el foco. Las pruebas fiesta-tanabata, fiesta-feria-noches y fiesta-campanas cubren 414 calendarios, 324 partidas simuladas y 60 encuentros. Se conserva la opción kFzFeria y el modo ligero. Queda observar en familia si las pistas son claras y si los tiempos resultan cómodos. Las fotos fuerzan una visita a cada evento en Kinkaku-ji.
+
 ## 2026-12-28 · [PR #883](https://github.com/bregmar/Kotodama/pull/883) · Fiesta · Guardianes regionales, Kogane, Tanabata y dos festivales en el tablero
 
 Los diez guardianes y el puesto comparten el renderizador. Tanabata permite firmar el deseo con tres dibujos. El desfile transforma casillas durante dos rondas y los faroles iluminan un tesoro. La victoria colectiva da una ficha extra a quien va detrás en sellos. 324 agendas entre ocho y 25 rondas con dos a cuatro plazas, 414 agendas de regresión y revisión del escenario en cuatro tamaños de pantalla. Pendiente de validación. Medir la frecuencia de los premios con familias y el coste de los efectos en Safari.
