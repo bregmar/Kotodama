@@ -205,7 +205,8 @@ function separarPlanos(st, o, id, fill) {
     const t = Math.max(0,Math.min(1,(d-12)/24));
     const general = t*t*(3-2*t);
     s.fog.near = d + 4.5 + general * 13;
-    s.fog.far = d + fondo + general * (Math.max(fin,fondo) - fondo);
+    const pulso=s.userData.festival?.pulso.value||0;
+    s.fog.far = d + fondo*(1-.14*pulso) + general * (Math.max(fin,fondo) - fondo);
   };
   enfocar();
   st.upd.push(enfocar);
@@ -225,6 +226,573 @@ const matiz = (st, S, fill) => {
     fill.intensity = base * (1 + .085 * Math.sin(fase) + .028 * Math.sin(fase * 2.4));
   });
 };
+// Las fiestas del cielo. Una pieza propia por paisaje, repetida en un solo
+// lote. Cantidad, escala, duración, rebote, bruma y tres tintes del papel.
+const festivales = {
+  sensoji:   [ 9, .86, 8.5, 0xffb968, 0xffcada, [0xf0322e,0xff9131,0xea3856]],
+  chureito:  [ 5, 1.14,8.1, 0xffbfe6, 0xa4ceff, [0xef3b4c,0x1579cc,0x00b59e]],
+  katsuoji:  [ 7, 1.01,7.8, 0xffbe62, 0xff9078, [0xe72037,0xfa7938,0x822d55]],
+  kinkakuji: [ 5, 1.11,8.4, 0xffd165, 0xffe5ae, [0xffbe19,0xf78825,0xfeec70]],
+  ginkakuji: [ 4, 1.14,9.4, 0xb6faff, 0xa8baff, [0x52ceed,0xa695fd,0x5ce4cb]],
+  yasaka:    [ 6,  .93,7.2, 0xff9843, 0xf097bc, [0xf63836,0xff7624,0xb52c61]],
+  nara:      [13,  .87,8.9, 0xf3ff7e, 0xaeeacf, [0xfe9c26,0x70ce52,0x02beab]],
+  shibuya:   [ 5, 1.05,7.1, 0x57fbff, 0x966ae8, [0xf33896,0x16dbed,0x9953fc]],
+  kasuga:    [ 5, 1.19,9.1, 0xffc682, 0x8080e9, [0xffaf36,0xffdc79,0x5fecea]],
+  zojoji:    [ 9,  .94,9.6, 0x77ecff, 0xb6affc, [0x6cefff,0x8891ff,0xe292ff]]
+};
+function papelDeFiesta(id) {
+  const TH=T(), P=[], C=[], A=[], color=new TH.Color(), tau=Math.PI*2;
+  const oro=0xffc23d, luz=0xfff3bf, tinta=0x272140, nieve=0xfffbf0, rojo=0xd93634;
+  const seda='seda', cobre=0xc45f18, laca=0x641e34;
+  // El parámetro de flexión vale cero en el cuerpo rígido. Se fija al
+  // borde de cada pieza articulada en el espacio local de su bisagra.
+  let modo=0;
+  function vert(p,c,tono=1){
+    P.push(p[0],p[1],p[2]);
+    color.set(c===seda?0xffffff:c);
+    C.push(color.r*tono,color.g*tono,color.b*tono,c===seda?1:0);
+    A.push(modo);
+  }
+  function tri(a,b,c,t,u=t,v=t){vert(a,t);vert(b,u);vert(c,v);}
+  function quad(a,b,c,d,t,u=t){tri(a,b,c,t,t,u);tri(c,d,a,u,u,t);}
+  function disco(x,y,z,rx,ry,c,n=14,centro=c){
+    const p=i=>[x+rx*Math.cos(tau*i/n),y+ry*Math.sin(tau*i/n),z];
+    for(let i=0;i<n;i++)tri([x,y,z+.009],p(i),p(i+1),centro,c,c);
+  }
+  function hilo(x,y,X,Y,z,r,c){
+    const l=Math.hypot(X-x,Y-y)||1,dx=(Y-y)*r/l,dy=(x-X)*r/l;
+    quad([x-dx,y-dy,z],[x+dx,y+dy,z],[X+dx,Y+dy,z],[X-dx,Y-dy,z],c);
+  }
+  function bloque(x,y,z,a,h,c){
+    quad([x-a,y-h,z],[x+a,y-h,z],[x+a,y+h,z],[x-a,y+h,z],c);
+  }
+  function estrella(x,y,z,r,c){
+    for(let i=0;i<4;i++){
+      const a=i*tau/4,dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+      tri([x+dx,y+dy,z],[x-dy*.23,y+dx*.23,z],[x+dy*.23,y-dx*.23,z],c,nieve,nieve);
+    }
+  }
+  // Cuerpo de revolución: anillos con lomo iluminado y sombra en la base.
+  function gajos(perfil,horizontal=false){
+    const n=id==='sensoji'?10:14;
+    const punto=([h,r],k)=>{
+      const a=tau*(k/n-.25),u=Math.cos(a)*r,v=Math.sin(a)*r;
+      return horizontal?[h,u,v]:[u,h,v];
+    };
+    for(let j=1;j<perfil.length;j++)for(let k=0;k<n;k++){
+      const a=perfil[j-1],b=perfil[j],tono=.54+.44*Math.sin((k+.5)*Math.PI/n);
+      for(const [f,i] of [[a,k],[a,k+1],[b,k+1],[a,k],[b,k+1],[b,k]])
+        vert(punto(f,i),b[2],tono);
+    }
+  }
+  function cintas(x,y,z,n){
+    modo=id==='katsuoji'?5:2;
+    for(let k=0;k<n;k++){
+      const l=(k-(n-1)/2)*.11;
+      for(let j=0;j<7;j++){
+        const p=(i,d)=>[x+d*.042+(l+.07*Math.sin(i*.8+k))*Math.min(1,i*.62),
+          y-i*.15,z+.06*Math.sin(i+k)*Math.min(1,i)];
+        quad(p(j,-1),p(j,1),p(j+1,1),p(j+1,-1),k%2?oro:seda,j===6?luz:k%2?oro:seda);
+      }
+    }
+    modo=0;
+  }
+  switch(id){
+    case 'sensoji': { // Chōchin de papel plegado, flor de cinco pétalos y fleco.
+      const perfil=[[-.62,.24,tinta],[-.53,.25,tinta],[-.49,.29,oro]];
+      for(let j=0;j<11;j++){
+        const h=(j-5)*.09,r=.52-.21*(h/.5)**2;
+        perfil.push([h,r,seda],[h+.012,r+.012,j%2?seda:rojo]);
+      }
+      perfil.push([.51,.25,oro],[.59,.24,tinta],[.61,0,tinta]);
+      gajos(perfil);
+      disco(0,0,.54,.266,.266,oro,20);
+      disco(0,0,.55,.235,.235,laca,20);
+      for(let j=0;j<5;j++)disco(.112*Math.sin(j*tau/5),.112*Math.cos(j*tau/5),.57,.074,.074,luz,9);
+      disco(0,0,.60,.058,.058,oro,8);
+      cintas(0,-.56,0,3);
+      break;
+    }
+    case 'chureito': { // Koinobori. Escamas pintadas sobre el lomo cilíndrico.
+      modo=1;
+      gajos([[-1,.19,seda],[-.62,.28,seda],[.05,.368,seda],[.42,.39,seda],[.54,.39,luz],
+        [.58,.388,oro],[.92,.335,seda],[.96,.34,nieve],[1,.34,oro],[1.015,0,tinta]],true);
+      for(const lado of [-1,1]){
+        tri([-1,.17*lado,0],[-1.54,.43*lado,.03],[-1.32,0,.08],seda,luz,seda);
+        tri([-1,.17*lado,0],[-1.32,0,.08],[-.91,0,.15],seda,seda,oro);
+      }
+      for(let j=0;j<5;j++){
+        const x=.3-.244*j,r=.389-.021*j;
+        for(let k=-1;k<=1;k++){
+          const y=k*r*.49,z=Math.sqrt(r*r-y*y)+.024;
+          disco(x,y,z,.126,.092,j%2?luz:nieve,9);
+          disco(x+.035,y,z+.013,.122,.087,seda,9);
+        }
+      }
+      disco(.728,.056,.395,.142,.142,luz); disco(.734,.057,.41,.11,.11,tinta);
+      disco(.754,.106,.43,.037,.039,nieve,9);
+      tri([.36,-.12,.39],[-.08,-.40,.49],[.14,-.08,.48],oro,seda,luz);
+      break;
+    }
+    case 'katsuoji': { // Cometas de la victoria. Daruma y dos lazos de cola.
+      for(const s of [-1,1]){
+        tri([0,1,0],[.82*s,.16,0],[0,.05,.32],seda,oro,seda);
+        tri([0,.05,.32],[.82*s,.16,0],[0,-.86,.02],seda,rojo,laca);
+        hilo(0,1,.82*s,.16,.01,.026,luz);hilo(.82*s,.16,0,-.86,.02,.023,oro);
+      }
+      disco(0,.15,.34,.48,.414,seda,18);disco(0,.21,.36,.388,.27,luz,18);
+      for(const s of [-1,1]){
+        disco(.16*s,.22,.39,.079,.085,tinta,11);
+        disco(.16*s-.02,.252,.404,.021,.021,nieve,7);
+        hilo(.065*s,.31,.28*s,.385,.41,.036,tinta);
+        hilo(.054*s,.10,.244*s,.032,.41,.029,laca);
+        hilo(.07*s,-.21,.164*s,-.42,.36,.029,oro);
+      }
+      cintas(0,-.82,.02,2);
+      break;
+    }
+    case 'kinkakuji': { // Fénix de pan de oro. Abanico de plumas articulado.
+      modo=3;
+      for(const s of [-1,1]) for(let j=0;j<7;j++){
+        const u=j/6, a=[.06*s,.14-.31*u,.08];
+        const x=s*(1.26-.62*u*u), y=.72-1.11*u;
+        const l=[x,y,.27-.19*u], b=[.32*s,.12-.55*u,.19];
+        const f=[.87*x,y-.135,.02];
+        tri(a,l,b,rojo,luz,seda);tri(b,l,f,oro,luz,j%2?cobre:rojo);
+        tri(a,f,b,seda,cobre,oro);
+      }
+      modo=2;
+      for(let j=-2;j<=2;j++){
+        const punta=[j*.27,-1.22+.12*Math.abs(j),-.06];
+        tri([-.14,-.11,.04],punta,[.14,-.11,.04],oro,j%2?rojo:luz,seda);
+      }
+      modo=0;
+      gajos([[-.39,0,oro],[-.12,.165,seda],[.18,.13,luz],[.35,.075,oro],[.45,.13,seda],[.55,.02,luz]]);
+      tri([0,.49,.08],[-.135,.79,0],[.05,.50,.06],rojo,oro,rojo);
+      tri([.03,.45,.17],[.28,.39,.13],[.04,.365,.17],cobre,luz,oro);
+      disco(.048,.46,.17,.032,.032,tinta,8);
+      break;
+    }
+    case 'ginkakuji': { // Barcas de luna. Vela de seda, casco de plata y conejo.
+      for(let i=0;i<12;i++){
+        const p=(k,r)=>{const x=k/6-1;return [x,-.15+.49*x*x-r*.32*(1-x*x),r*.13];};
+        quad(p(i,0),p(i+1,0),p(i+1,1),p(i,1),nieve,seda);
+      }
+      hilo(-.4,.04,-.4,1,.08,.021,oro);
+      tri([-.40,1,.1],[.22,.18,.24],[-.40,.05,.10],nieve,seda,seda);
+      for(const s of [-1,1])disco(.39+.09*s,.37,.18,.054,.198,nieve,10);
+      disco(.39,.16,.23,.205,.173,nieve); disco(.45,.19,.248,.035,.036,laca,9);
+      estrella(-.16,.43,.245,.123,luz);estrella(.79,.66,0,.11,nieve);
+      break;
+    }
+    case 'yasaka': { // Tambores de fiesta con tres remolinos y llamas.
+      for(let i=0;i<14;i++){
+        const a=i*tau/14, p=(r,b,z)=>[Math.cos(a+b)*r,Math.sin(a+b)*r,z];
+        tri(p(.59,0,0),p(1.04,.54,.12),p(.64,.32,0),seda,oro,rojo);
+        tri(p(.62,.05,.08),p(.86,.36,.13),p(.61,.29,.07),oro,luz,seda);
+        disco(...p(.625,0,.23),.044,.044,luz,7);
+      }
+      disco(0,0,.06,.716,.716,seda,28);disco(0,0,.10,.58,.58,tinta,26);
+      disco(0,0,.14,.50,.50,luz,26,nieve);
+      for(let j=0;j<3;j++){
+        const a=j*tau/3, p=(k,r)=>[Math.sin(a+k)*r,Math.cos(a+k)*r,.19];
+        disco(...p(0,.255),.132,.132,laca,12);
+        for(let i=0;i<6;i++)quad(p(i*.24,.136+i*.04),p(i*.24,.394),p((i+1)*.24,.394),p((i+1)*.24,.176+i*.04),laca);
+      }
+      break;
+    }
+    case 'nara': { // Bandada de mariposas. Nervios oscuros y ocelos de dos tonos.
+      modo=3;
+      for(const s of [-1,1]){
+        for(const h of [1,-1]){
+          const centro=[s*.38,h*.17,.14];
+          for(let j=0;j<12;j++){
+            const p=(i,k)=>[s*(.38+.39*k*Math.cos(i*tau/12)),h*(.19+.28*k*Math.sin(i*tau/12)+.14*k*Math.cos(i*tau/12)),.04];
+            tri(centro,p(j,.92),p(j+1,.92),luz,seda,j%3?tinta:seda);
+            quad(p(j,.92),p(j,1.06),p(j+1,1.06),p(j+1,.92),tinta);
+          }
+          disco(.56*s,h*.26,.17,.089,.082,tinta,8);
+          disco(.56*s,h*.26,.19,.053,.043,luz,8);
+        }
+        hilo(0,.13,.14*s,.35,.1,.014,tinta);
+      }
+      modo=0;disco(0,0,.16,.05,.232,tinta,10);
+      break;
+    }
+    case 'shibuya': { // Tren de neón, vagones con orejas y ventanas encendidas.
+      bloque(0,0,.02,1.08,.41,tinta);bloque(0,.02,.04,1.04,.357,seda);
+      bloque(0,.06,.06,1.04,.228,tinta);bloque(0,-.24,.08,1.12,.032,nieve);
+      for(const s of [-1,1]){
+        tri([.68*s,.35,.04],[.99*s,.68,.045],[.98*s,.35,.04],luz,seda,seda);
+        disco(.76*s,-.4,.13,.129,.128,tinta,12);disco(.76*s,-.4,.144,.07,.07,seda,10);
+        disco(.185*s,.078,.16,.061,.079,nieve,10);
+        for(let j=0;j<2;j++){
+          bloque((.52+.31*j)*s,.06,.088,.116,.148,j?luz:0x92eeff);
+          hilo((.47+.31*j)*s,-.062,(.54+.31*j)*s,.175,.11,.02,nieve);
+        }
+        hilo(0,.013,.068*s,-.046,.16,.017,luz);
+      }
+      hilo(-1.08,-.48,1.08,-.48,.016,.022,seda);
+      break;
+    }
+    case 'kasuga': { // Silueta del mensajero de Kasuga dibujada en estrellas.
+      const nodos=[[-.82,.18],[-.48,.07],[-.26,.22],[.22,.2],[.45,.56],[.72,.47],
+        [.46,.35],[.3,-.07],[-.23,-.13],[-.48,.07]];
+      const hileras=[nodos,[[.45,.56],[.39,.82],[.21,.96]],[[.39,.82],[.57,.92]],
+        [[.39,.74],[.14,.81]],[[.3,-.07],[.6,-.13],[.88,-.38]],
+        [[.2,-.07],[.47,-.33],[.4,-.55]],[[-.23,-.13],[-.52,-.39],[-.74,-.43]],
+        [[-.4,.02],[-.72,-.13],[-.94,-.07]]];
+      tri([-.48,.07,0],[-.26,.22,.14],[.3,-.07,0],cobre,seda,cobre);
+      tri([-.48,.07,0],[.3,-.07,0],[-.23,-.13,.12],seda,cobre,oro);
+      tri([-.26,.22,.14],[.22,.2,.14],[.3,-.07,0],seda,oro,cobre);
+      tri([.22,.2,.1],[.45,.56,.11],[.3,-.07,.1],oro,luz,seda);
+      tri([.45,.56,.11],[.72,.47,.16],[.46,.35,.11],oro,seda,luz);
+      hileras.forEach((fila,j)=>{
+        if(j>=4) modo=j+2;
+        fila.forEach(([x,y],i)=>{
+          if(i)hilo(...fila[i-1],x,y,.19,.019,luz);
+          estrella(x,y,.23,i%3 ? .069 : .111,nieve);
+        });
+      });
+      break;
+    }
+    case 'zojoji': { // Ruedas de cristal. Cristales biselados en seis radios.
+      for(let j=0;j<6;j++){
+        const a=tau*j/6, p=(r,d,z)=>[r*Math.cos(a)-d*Math.sin(a),r*Math.sin(a)+d*Math.cos(a),z];
+        for(const s of [-1,1]){
+          tri(p(0,0,.23),p(.36,s*.18,.05),p(1,0,.17),luz,seda,s>0?nieve:seda);
+          for(const r of [.45,.63])quad(p(r,0,.12),p(r+.12,0,.13),p(r+.27,s*.20,.10),p(r+.17,s*.21,.08),seda,nieve);
+        }
+        estrella(...p(.86,0,.2),.089,nieve);
+      }
+      disco(0,0,.27,.136,.136,seda,6,nieve);
+      break;
+    }
+  }
+  // En la tercera visita se revela una edición de gala. Los destellos
+  // pertenecen a la misma malla y al mismo programa desde el inicio.
+  modo=4;
+  for(let j=0;j<5;j++)estrella(-.51-j*.31,.52*Math.sin(4.36*j+.31),-.37,.066+.019*(j%2),luz);
+  const g=new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(P,3));
+  g.setAttribute('tinta',new TH.Float32BufferAttribute(C,4));
+  g.setAttribute('rama',new TH.Float32BufferAttribute(A,1));
+  return g;
+}
+
+// Dos bancos de bruma con alturas y velocidades distintas. Son anillos
+// en el mundo, así solo velan el paisaje que queda detrás de cada capa.
+function nieblaDeFiesta(st,estado,sol) {
+  const TH=T(),P=[],A=[];
+  for(const [r,h,ancho,alfa] of [[17,1.2,2.6,.15],[36,3.4,5.5,.24]]){
+    for(let j=0;j<48;j++) for(const k of [-1,1]){
+      for(const [n,f] of [[j,0],[j,k],[j+1,k],[j,0],[j+1,k],[j+1,0]]){
+        const a=n*Math.PI/24;
+        P.push(r*Math.cos(a),h+f*ancho,r*Math.sin(a));
+        A.push(a,f?0:alfa);
+      }
+    }
+  }
+  const g=new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(P,3));
+  g.setAttribute('banco',new TH.Float32BufferAttribute(A,2));
+  const faro=new TH.Vector2(sol[0],sol[2]).normalize();
+  const mat=new TH.ShaderMaterial({transparent:true,depthWrite:false,side:TH.DoubleSide,
+    uniforms:{uSol:{value:faro},uHora:estado.hora,uPulso:estado.pulso,
+      uAire:{value:estado.aire},uLuz:{value:estado.luz},uDistancia:{value:0}},
+    vertexShader:`
+      attribute vec2 banco;
+      uniform float uHora,uPulso,uDistancia;
+      uniform vec2 uSol;
+      uniform vec3 uAire,uLuz;
+      varying vec4 vVelo;
+      void main(){
+        vec3 p=position;
+        vec2 dir=normalize(p.xz);
+        float rumbo=max(0.,dot(uSol,dir));
+        float lejos=step(25.,length(p.xz));
+        float onda=sin(banco.x*5.+uHora*.15+lejos*3.);
+        p.xz+=dir*uDistancia;
+        p.y+=onda*(.56+lejos)+.72*sin(banco.x*3.-uHora*.09)+uPulso*.87;
+        float oro=rumbo*rumbo*(.39+.33*uPulso);
+        vec3 aire=mix(mix(uAire,vec3(1.),.25),uLuz,oro);
+        vVelo=vec4(aire,banco.y*(.83+.15*onda+.63*uPulso));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`varying vec4 vVelo;
+      void main(){
+        gl_FragColor=vVelo;
+        #include <colorspace_fragment>
+      }`});
+  mat.forceSinglePass=true;
+  const m=new TH.Mesh(g,mat);
+  m.name='fz-bruma';m.frustumCulled=false;m.renderOrder=4;
+  st.s.add(m);
+  return m;
+}
+function figurasDeFiesta(st,estado,perfil,id) {
+  const TH=T(),g=papelDeFiesta(id);
+  const mat=new TH.ShaderMaterial({side:TH.DoubleSide,transparent:true,depthWrite:true,
+    uniforms:{uHora:estado.hora,uPulso:estado.pulso,uLuz:{value:estado.luz},uMarcha:{value:1},uGala:{value:0},
+      uPlano:{value:0}},
+    vertexShader:`
+      attribute vec4 tinta;
+      attribute float rama;
+      uniform float uMarcha,uGala,uPlano;
+      uniform float uHora,uPulso;
+      uniform vec3 uLuz;
+      varying vec3 vTinta;
+      varying float vFondo;
+      void main(){
+        vec3 p=position;
+        float fase=uHora*4.2+instanceMatrix[3].y;
+        if(rama==1.) {
+          // Las carpas ondean desde la boca hacia la cola.
+          float cola=1.-smoothstep(-1.49,.9,p.x);
+          p.y+=sin(fase+p.x*2.3)*cola*.13;
+          p.z+=cos(fase+p.x*2.3)*cola*.28;
+        } else if(rama==2. || rama==5.) {
+          float libre=max(0.,(rama==5. ? -.82 : -.56)-p.y);
+          p.x+=sin(fase+p.y*2.4)*libre*.20;
+          p.z+=cos(fase+p.y*2.4)*libre*.13;
+        } else if(rama==3.) {
+          // Ala rígida con el eje de giro en la línea del pecho.
+          float a=.69*sin(fase);
+          vec2 bisagra=vec2(.06*sign(p.x),.08);
+          vec2 ala=p.xz-bisagra;
+          float c=cos(a),s=sin(a)*sign(p.x);
+          p.xz=bisagra+vec2(ala.x*c-ala.y*s,ala.y*c+ala.x*s);
+        } else if(rama==4.) {
+          p.x-=.3+.25*cos(fase);
+          p.y+=.28*sin(fase+p.x*1.6);
+          p*=uGala;
+        } else if(rama>5.) {
+          // Las constelaciones conservan la distancia entre las estrellas
+          // al recoger las patas delanteras durante el salto.
+          vec2 raiz=rama==6. ? vec2(.30,-.07) : rama==7. ? vec2(.20,-.07) :
+            rama==8. ? vec2(-.23,-.13) : vec2(-.40,.02);
+          vec2 pata=p.xy-raiz;
+          float angulo=.26*sin(uHora*4.92+instanceMatrix[3].z*2.88+3.14*rama);
+          float c=cos(angulo),s=sin(angulo);
+          p.xy=raiz+vec2(c*pata.x-s*pata.y,s*pata.x+c*pata.y);
+        }
+        vec3 pigmento=tinta.rgb;
+        #ifdef USE_INSTANCING_COLOR
+          pigmento*=mix(vec3(1.),instanceColor,tinta.a);
+        #endif
+        vTinta=pigmento*(.91+.09*p.y)+uLuz*(.04+.11*uPulso)*max(0.,p.y);
+        // Al girar hacia un extremo del desfile, retirar solamente la
+        // pieza que quede demasiado cerca del plano de los personajes.
+        float z=-(modelViewMatrix*instanceMatrix[3]).z;
+        vFondo=smoothstep(uPlano+.55,uPlano+2.4,z);
+        p.x*=uMarcha;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      uniform float uPulso;
+      varying vec3 vTinta;
+      varying float vFondo;
+      void main(){
+        if(vFondo<.001) discard;
+        gl_FragColor=vec4(vTinta,uPulso*vFondo);
+        #include <colorspace_fragment>
+      }`});
+  mat.forceSinglePass=true;
+  const m=new TH.InstancedMesh(g,mat,perfil[0]);
+  m.name='fz-panorama';m.visible=false;m.frustumCulled=false;m.renderOrder=5;
+  m.instanceMatrix.setUsage(TH.DynamicDrawUsage??35048);
+  m.setColorAt(0,estado.luz); // Reservar el atributo antes del primer turno.
+  st.s.add(m);
+  return m;
+}
+// El contador local solo cambia al ver una fiesta real. No depende de
+// los dados ni avanza al entrar en una vista previa o en una prueba.
+const visitasDeFiesta=Object.create(null);
+function siguienteFiesta(id) {
+  const clave='kFzEstacion_'+id;
+  let n=visitasDeFiesta[id]||0;
+  try { n=Number(localStorage[clave])||n; } catch(e){}
+  n=Number.isSafeInteger(n)&&n>=0?n%360:0;
+  visitasDeFiesta[id]=n+1;
+  try { localStorage[clave]=n+1; } catch(e){}
+  return n;
+}
+function panorama(st,S,id,fill,sol) {
+  const perfil=festivales[id];
+  if(!perfil || !brisa || localStorage.kFzPanorama==='0' ||
+     window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
+  const TH=T(), s=st.s;
+  const [n,tam,segundos,reflejo,bruma,tintes]=perfil;
+  const estado=s.userData.festival={
+    hora:{value:0},pulso:{value:0},viento:{value:new Float32Array(4)},
+    luz:new TH.Color(reflejo),aire:new TH.Color(bruma),variante:0
+  };
+  const niebla=nieblaDeFiesta(st,estado,sol||[12,24,10]);
+  const grupo=figurasDeFiesta(st,estado,perfil,id), pieza=new TH.Object3D();
+  const cenit=s.children.find(o=>o.isHemisphereLight);
+  // El cielo tiñe el rebote incluso entre celebraciones.
+  fill.color.lerp(estado.luz,.10);
+  if(cenit) cenit.groundColor.lerp(estado.aire,.085);
+  if(s.fog) s.fog.color.lerp(estado.aire,.11);
+  const cielo=cenit?.color.clone(),suelo=cenit?.groundColor.clone();
+  const borde=fill.color.clone(),fog=s.fog?.color.clone(), color=new TH.Color();
+  const rumbo=new TH.Vector3(),vista=new TH.Vector3(),centro=new TH.Vector3();
+  const viento=estado.viento.value, tau=Math.PI*2;
+  const paso=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
+  let visita, serie=0, ronda=0, t=-1, espera=0, signo=1, ancho=1, duracion=0, tono=0;
+  function luz(k) {
+    estado.pulso.value=k;
+    fill.color.copy(borde).lerp(estado.luz,k*.52);
+    if(cenit) {
+      cenit.color.copy(cielo).lerp(estado.aire,k*.29);
+      cenit.groundColor.copy(suelo).lerp(estado.luz,k*.24);
+    }
+    if(fog && s.fog) s.fog.color.copy(fog).lerp(estado.aire,.41*k);
+  }
+  function fin(){
+    if(t<0)return;
+    grupo.visible=false;t=-1;viento[3]=0;luz(0);
+  }
+  function inicia(d) {
+    if(visita==null)visita=siguienteFiesta(id);
+    ronda=S.round;t=0;espera=0;
+    const v=estado.variante=(visita+serie++)%6;
+    const gala=visita>=2 && v%3===2;
+    signo=v%2===0?1:-1;tono=Math.floor(v/2);
+    duracion=segundos*(.94+.055*(v%3));
+    const fov=st.cam.fov*Math.PI/180;
+    const eje=Math.atan2(st.camAt.y-st.cam.position.y,d);
+    const distancia=Math.min(11,5+.34*d);
+    // Elegir el plano una sola vez. Las figuras mantienen la perspectiva
+    // al girar la cámara y nunca se dibujan por delante de los jugadores.
+    rumbo.copy(vista);
+    centro.copy(st.camAt).addScaledVector(rumbo,distancia);
+    const escala=Math.min(2.6,Math.max(.68,(d+distancia)*Math.tan(fov*.5)/5.2));
+    const alto=st.cam.position.y+(d+distancia)*Math.tan(eje+.265*fov);
+    centro.y=Math.max(st.camAt.y+.92,alto);
+    grupo.position.copy(centro);
+    grupo.rotation.y=Math.atan2(-rumbo.x,-rumbo.z);
+    grupo.scale.setScalar(escala);
+    ancho=Math.min(10,Math.max(2.6,st.cam.aspect*5.2));
+    const especial=id==='kinkakuji'?0xff5231:0xffd448;
+    for(let i=0;i<n;i++){
+      color.set(gala&&!i?especial:tintes[(i+v)%3]);
+      if(v>=3) color.lerp(i%2?estado.luz:estado.aire,.22);
+      grupo.setColorAt(i,color);
+    }
+    grupo.instanceColor.needsUpdate=true;
+    grupo.material.uniforms.uMarcha.value=signo;
+    grupo.material.uniforms.uGala.value=gala?1:0;
+    viento[0]=-rumbo.z*signo;viento[1]=rumbo.x*signo;
+    G.FZ_OIDO?.evento?.('paisaje',id);
+  }
+  function coreografia(u) {
+    const recorrido=(u-.5)*(ancho*2+9), fase=t*1.5+tono*.85;
+    for(let i=0;i<n;i++) {
+      const par=i%2?1:-1, k=i/(n-1), q=i*2.4+fase;
+      const arco=Math.sin(Math.PI*u),latido=Math.sin(q);
+      let x=0,y=0,z=0,r=0,giro=.15*latido,m=1;
+      switch(id){
+        case 'sensoji': // El desfile asciende en dos hileras.
+          x=(k-.5)*ancho*2.1+Math.sin(q*.6)*.52;
+          y=3.8*(u-.52)+par*(.72+.32*latido)+.34*Math.cos(i);
+          z=-1.6*Math.cos(i*.7);r=.11*latido;m=.75+.29*Math.cos(i*2);
+          break;
+        case 'chureito': // Banco de carpas a varias alturas.
+          x=recorrido+Math.min(2.45,ancho*.42)-i*1.83;
+          y=par*(.75+.32*latido)+.49*Math.sin(fase*.68-i*.85);
+          z=-i*.33;r=.15*Math.sin(q*.7);m=(1.28-.14*i)*Math.min(1,.70+ancho*.084);
+          break;
+        case 'katsuoji': // Cometas en rombo que se separan y vuelven a reunirse.
+          x=(k-.5)*(ancho*1.58+Math.cos(fase))+.78*Math.cos(fase*.6);
+          y=par*.91+.52*latido+.74*(arco-.65);r=-.25+.24*Math.cos(q);
+          z=-k*2;m=.68+.27*Math.cos(i);
+          break;
+        case 'kinkakuji': // El fénix abre una V sobre el pabellón.
+          x=.48*recorrido+par*Math.ceil(i/2)*(2.35+.33*arco);
+          y=(i?-.19:.52)+.42*Math.cos(fase-i*.66)+.35*(1-arco);
+          z=-i*.55;r=-.20+.18*latido;m=i ? .78-.045*i : 1.22;
+          break;
+        case 'ginkakuji': // Barcas de plata remontando una ola.
+          x=recorrido+3.12-i*2.69;
+          y=.68*latido+.26*par;z=-i*.64;r=.17*Math.cos(q);m=1.04-.095*i;
+          break;
+        case 'yasaka': // Fila alterna de tambores giratorios.
+          x=(k-.5)*ancho*1.8+.39*recorrido;
+          y=.69*par+.37*latido;z=-arco*i*.26;r=par*(t*.62+i);m=.95+.12*latido;
+          break;
+        case 'nara': // Dos espirales de mariposas a contraluz.
+          x=.55*recorrido+Math.cos(q*.47)*(1.6+2.8*k);
+          y=.85*Math.sin(q*.47)+latido*.46;z=-1.6+1.7*Math.cos(q);
+          r=.48*Math.cos(q*.47);m=.53+.47*(1-k);
+          break;
+        case 'shibuya': // Convoy en una curva elevada, sin huecos entre coches.
+          x=recorrido*1.23+4.44-i*2.22;
+          y=.48*Math.sin(x*.32+tono);r=.154*Math.cos(x*.32+tono);giro=0;
+          break;
+        case 'kasuga': // Los ciervos saltan de estrella en estrella.
+          x=recorrido+3.34-i*2.38;
+          y=.46*(1-Math.cos(4.92*t-i*1.44))-.35+par*.39;
+          z=-i*.5;r=.17*Math.sin(4.92*t-i*1.44);m=1.17-.10*i;
+          break;
+        case 'zojoji': // Manto de cristales que baja en tres planos.
+          x=(k-.5)*ancho*2.2+.62*Math.sin(q*.7);
+          y=(.52-u)*3.7+par*.84+.38*latido;z=-i*.31;
+          r=i+t*par*.43;m=.54+.48*Math.abs(Math.sin(i+1));
+          break;
+      }
+      // El cambio de recorrido depende de la visita. El rostro de cada
+      // modelo sigue orientado hacia la cámara incluso al invertir la marcha.
+      y+=.38*Math.sin(u*tau+tono)*tono*.5;
+      pieza.position.set(x*signo,y,z);
+      pieza.rotation.set(.08*Math.sin(q),giro,r*signo,'YXZ');
+      pieza.scale.setScalar(tam*m);
+      pieza.updateMatrix();grupo.setMatrixAt(i,pieza.matrix);
+    }
+    grupo.instanceMatrix.needsUpdate=true;
+  }
+  st.upd.push((_,dt)=>{
+    if(!dt)return;
+    if(st.s!==s || G.FZ_CURM || st.free || st.dofOff || st.render2 || S.consultaMapa) {
+      niebla.visible=false;espera=0;fin();return;
+    }
+    dt=Math.min(.05,dt);
+    const f=st.camAt,c=st.cam.position;
+    vista.set(f.x-c.x,0,f.z-c.z);
+    const d=vista.length();
+    if(d<.01){fin();return;}
+    vista.multiplyScalar(1/d);
+    estado.hora.value+=dt;
+    niebla.position.copy(f);
+    niebla.material.uniforms.uDistancia.value=d;
+    niebla.visible=true;
+    if(t<0) {
+      const turno=S.who===S.cur && S.pl?.[S.cur]?.obj && !S.test;
+      // El primer turno, varios encuentros espaciados y la última ronda.
+      if(!turno || !S.round || (ronda && S.round-ronda<2) ||
+         (ronda && S.round!==S.rounds && (S.round===S.rounds-1 || (S.round+(visita%3))%3!==1))) {
+        espera=0;return;
+      }
+      espera+=dt;
+      if(espera<.82)return;
+      inicia(d);
+    }
+    t+=dt;
+    const u=t/duracion;
+    if(u>=1){fin();return;}
+    // Se disuelve si la cámara avanza hasta el plano o gira en otra dirección.
+    const fondo=(centro.x-f.x)*vista.x+(centro.z-f.z)*vista.z;
+    const k=paso(u/.17)*paso((1-u)/.21)*paso((fondo-1.8)/3)*paso((vista.dot(rumbo)-.51)/.36);
+    luz(k);
+    viento[2]=f.x*viento[0]+f.z*viento[1]+(u-.5)*41;
+    viento[3]=k;
+    grupo.visible=k>.001;
+    grupo.material.uniforms.uPlano.value=c.distanceTo(f);
+    ancho+=(Math.min(10,Math.max(2.6,st.cam.aspect*5.2))-ancho)*(1-Math.exp(-dt*5));
+    if(grupo.visible)coreografia(u);
+  });
+}
+
 FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   const air = localStorage.kFzCielo !== '0', day = air && (o.sunI || 2.4) > 1.5;
   const perfil = air && estaciones[G.FZ_BOARDS?.[S.bi]?.id];
@@ -270,7 +838,8 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
     giro.value = -dome.rotation.y / (2*Math.PI);
   });
   s.userData.boardSky = air;
-  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o, giro });
+  if(perfil) panorama(st,S,G.FZ_BOARDS[S.bi].id,fill,o.sunPos);
+  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o, giro, fiesta:s.userData.festival });
   FX.vignette(st, o.grade);
 };
 // viñeta y tono de cine (una capa CSS barata encima del lienzo)
@@ -279,6 +848,7 @@ FX.vignette = (st, grade) => { const h = st.host; if (!h || h.querySelector('.fz
 
 // ---------- viento: pasto, hojas y banderas se mecen ----------
 const MATS = {};
+const sinOla = {value:new Float32Array(4)};
 // Todas las matas de una zona reciben la ráfaga en el mismo eje del
 // mundo. La orientación aleatoria de las instancias no debe invertirla.
 const sinBrisa = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -424,7 +994,9 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
   const flor = jardinActivo && /^(florBorde|florc|csp-flor)$/.test(key);
   // Propiedad directa para que texOf la libere junto a los demás mapas.
   if (arbol && jardin) mat.kHojas = hojas();
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.uniforms.uPl = PL; sh.vertexShader = 'uniform float uT;\nuniform vec4 uPl[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.uniforms.uPl = PL;
+    sh.uniforms.uOla=G._fz?.()?.st?.s?.userData?.festival?.viento||sinOla;
+    sh.vertexShader = 'uniform vec4 uOla; uniform float uT;\nuniform vec4 uPl[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vec4 wpW = modelMatrix * vec4(position, 1.0);
     #ifdef USE_INSTANCING
       wpW = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -452,6 +1024,14 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
     viento += vec2(.021,-.013)*hoja*flexible;` : ''}` : ''}` :
     `float gust = .6 + .4 * sin(uT * .7 + wpW.x * .05);
     vec2 viento = vec2(sin(uT * 1.9 + wpW.x * .35 + wpW.z * .25), .7 * cos(uT * 1.5 + wpW.x * .22 - wpW.z * .31)) * hW * gust;`}
+    ${jardinActivo ? `// La ola de viento recorre el mundo, con el mismo frente en hierba,
+    // flores y copas. La raíz del tallo y las ramas gruesas no se estiran.
+    float distanciaOla = abs(dot(${flor ? 'raizFlor.xz' : 'wpW.xz'},uOla.xy)-uOla.z);
+    float soplo = (1.-smoothstep(0.,10.,distanciaOla))*uOla.w;
+    viento += uOla.xy*soplo*${flor ? '.135' : bosque ? 'hW*.88*min(1.,brote)' : 'hW*.78'};
+    #ifdef USE_COLOR
+      vColor.rgb *= 1. + vec3(.16,.10,.018)*soplo;
+    #endif` : ''}
     // los personajes que pasan doblan el pasto y los arbustos (solo la parte baja, cerca del suelo del personaje)
     #ifdef USE_INSTANCING
       mat3 mP = mat3(modelMatrix * instanceMatrix);
@@ -518,6 +1098,8 @@ FX.reflejarPabellon = (agua, templo, oro) => {
 function aguaClara(TH, U, espejo) {
   U.uDomo = { value: espejo.mapa };
   U.uGiro = espejo.giro;
+  U.uOla = espejo.fiesta?.viento || sinOla;
+  U.uRebote = {value:espejo.fiesta?.luz||U.uLuz.value};
   U.uDia = { value: Math.min(1, (espejo.cielo.sunI || 2.4) / 2) };
   return new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `
@@ -525,8 +1107,12 @@ function aguaClara(TH, U, espejo) {
       varying vec3 vP;
       varying float vE;
       uniform float uT;
+      uniform vec4 uOla;
+      varying float vFrente;
       void main(){
         vec4 w = modelMatrix * vec4(position, 1.);
+        vFrente = uOla.w*(1.-smoothstep(0.,10.,abs(dot(w.xz,uOla.xy)-uOla.z)));
+        w.y += .046*vFrente;
         w.y += (sin(w.x * .9 + uT * 1.3) + cos(w.z * 1.1 + uT * 1.1)) * .018;
         vP = w.xyz;
         vE = edge;
@@ -535,6 +1121,8 @@ function aguaClara(TH, U, espejo) {
     fragmentShader: `
       uniform vec3 uDeep, uShallow, uSun, uLuz;
       uniform float uT, uOp, uFoam, uDia, uGiro;
+      uniform vec3 uRebote;
+      varying float vFrente;
       uniform sampler2D uDomo;
       varying vec3 vP;
       varying float vE;
@@ -622,6 +1210,7 @@ function aguaClara(TH, U, espejo) {
         float l = max(dot(R, uSun), 0.);
         float sol = smoothstep(.835, 1., l);
         float filo = smoothstep(.85, .996, rizo) * smoothstep(.38, 1.16, ondas.x + .46 * ondas.y + .61 * vetaLuz);
+        col += uRebote*vFrente*(.029+.45*filo+.039*caustica)*cerca;
         col += uLuz * (.15 * sol + cerca * (.175 * filo + 1.28 * smoothstep(.988, 1., l))) * uDia;
         // La primera onda avanza por la orilla. La segunda se rompe en arcos.
         float fase = .5 + .5 * marea.y;

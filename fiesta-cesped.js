@@ -206,10 +206,12 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
   const g = new TH.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(keep);
   const m = new TH.MeshStandardMaterial({ vertexColors: !!mesh.material.vertexColors, color: mesh.material.color ? mesh.material.color.clone() : 0xffffff, map: mesh.material.map || null, roughness: 1, metalness: 0 });
   if (M.fibras) m.kFibras = M.fibras; // Stage libera la textura al cerrar el tablero.
+  const ola = st.s.userData?.festival?.viento || {value:new Float32Array(4)};
   m.onBeforeCompile = (sh) => { sh.uniforms.uCsM = { value: M.tx }; sh.uniforms.uCsB = { value: M.B4 }; sh.uniforms.uT = U.t; sh.uniforms.uL = M.L; sh.uniforms.uH = { value: H };
     const VAR = 'varying vec3 vWpC;\nvarying float vNyC;\nvarying float vLay;\nvarying vec3 vTn;\nvarying vec4 vZn;\n';
     // lo que cambia despacio (tinte, zonas de trébol y de pasto alto, dirección del peinado, lejanía) se calcula por vértice: barato en el iPad
-    sh.vertexShader = 'uniform float uT;\nuniform float uL;\nuniform float uH;\n' + VAR + NOISE + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uOlaCesped=ola;
+    sh.vertexShader = 'uniform vec4 uOlaCesped;\nuniform float uT;\nuniform float uL;\nuniform float uH;\n' + VAR + NOISE + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vLay = (float(gl_InstanceID) + 1.) / uL; vec3 wn = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal); vNyC = wn.y;
       vec4 w0 = modelMatrix * instanceMatrix * vec4(position, 1.);
       vTn = cspTint(w0.xz);
@@ -217,6 +219,9 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
       transformed += objectNormal * uH * vLay;
       float sw = vLay * vLay * .045;
       ${sinBrisa ? '' : brisa && G.FZ_FX?.brisaJardin ? `vec2 frente = ${G.FZ_FX.brisaJardin('w0.xz', 'uT', '0.')};
+      float barrido = uOlaCesped.w*(1.-smoothstep(0.,10.,abs(dot(w0.xz,uOlaCesped.xy)-uOlaCesped.z)));
+      frente += .91*barrido*uOlaCesped.xy;
+      vTn *= 1. + vec3(.21,.145,.034)*barrido*vLay*vZn.w;
       transformed.xz += frente * sw;
       vTn *= 1. + vec3(.16,.105,.03) * frente.x * vLay * vZn.w;`
       : 'transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;'}`)
