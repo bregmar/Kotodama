@@ -135,7 +135,9 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     const piv = V3(0, KY + PIV, ZF);
     // posición/velocidad de la bola colgando (péndulo: θ = A·sin(φ))
     const swingPV = (p, w) => { const th = p.A * Math.sin(p.ph), dth = p.A * Math.cos(p.ph) * w; p.th = th; return [piv.x + Math.sin(th) * L, piv.y - Math.cos(th) * L, Math.cos(th) * L * dth, Math.sin(th) * L * dth]; };
-    const wOf = (p) => W0 * CUPS[p.lv][5];
+    // El péndulo y la predicción comparten velocidad. Tras dos
+    // fallos se alarga la ventana hasta acertar, para todos por igual.
+    const wOf = p => W0*CUPS[p.lv][5];
     // tiempo de vuelo hasta bajar a la altura y (raíz grande de y0 + v·t − g·t²/2 = y)
     const tHit = (y0, vy, y) => { const d = vy * vy - 2 * GR * (y - y0); return d < 0 ? null : (vy + Math.sqrt(d)) / GR; };
     const yLand = (p) => KY + CUPS[p.lv][3];
@@ -148,16 +150,20 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
       st.burst && st.burst(p.g.position.clone().add(V3(c[2], yLand(p), 0)), [X().COLS[i], '#fff', '#ffd23a'], p.lv === 2 ? 26 : 14, { spd: 2 });
       p.complete = p.lv === 2;
       if (p.complete) p.series = (p.series || 0) + 1;
-      p.pts += c[1]; act(p.mon, 'cheer', .9); p.lv = (p.lv + 1) % 3; show(i); };
+      p.fallos=0; p.pts += c[1]; act(p.mon, 'cheer', .9); p.lv = (p.lv + 1) % 3; show(i); };
     const miss = (i, rim) => { const p = P[i]; if (rim) { C.tone(330, 0, .06, 'square', .06, 200); K.noise && K.noise(0, .03, .08, 1800); } C.sfx.bump(); act(p.mon, 'fall', .7); // Rozar el borde solo hace retroceder una copa. Un tiro al aire vuelve al inicio.
-      if (p.lv) { p.lv = rim ? p.lv - 1 : 0; show(i); } };
+      p.fallos=(p.fallos||0)+1;
+      if (p.lv) { p.lv = rim ? p.lv - 1 : 0; show(i); }
+      if (!p.cpu && p.fallos>=2) {
+        H5().pop(st,p.g.position.clone().add(V3(0,KY+1,0)),'Más despacio','#fff5bc');
+      } };
     // cuando la cuerda se tensa en vuelo, la bola vuelve a ser péndulo conservando su movimiento
     const toSwing = (p) => { const dx = p.pos.x - piv.x, dy = p.pos.y - piv.y, th = Math.atan2(dx, -dy), w = wOf(p), dth = (p.vel.x * Math.cos(th) + p.vel.y * Math.sin(th)) / L;
       p.A = Math.min(1.4, Math.hypot(th, dth / w)); p.ph = Math.atan2(th, dth / w); p.s = 'swing'; if (Math.abs(dth) > 2) C.tone(140, 0, .06, 'sine', .06, 90); };
     const step = (t, dt) => { P.forEach((p, i) => { const c = CUPS[p.lv], b = p.ball;
         p.jerk = Math.max(0, p.jerk - dt); const jk = p.jerk > 0 ? Math.sin((1 - p.jerk / .22) * Math.PI) : 0; p.ken.position.y = KY - jk * .12; p.ken.rotation.z = 0;
         let pr = null;
-        if (p.s === 'swing') { const w = wOf(p); p.A += (c[6] - p.A) * Math.min(1, dt * 1.2); p.ph += w * dt; const [bx, by] = swingPV(p, w); p.pos.set(bx, by, ZF); pr = predict(p);
+        if (p.s === 'swing') { const w = wOf(p); p.A += (c[6] - p.A) * Math.min(1, dt * 1.2); p.ph += w*dt*((p.fallos||0)>=2 ? .78 : 1); const [bx, by] = swingPV(p, w); p.pos.set(bx, by, ZF); pr = predict(p);
           if (p.cpu && st._fzGo) { if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) tap(i); }
             else if (Math.abs(pr.x - c[2]) < c[4] * .4 && Math.random() < dt * 10) { if (Math.random() < p.skill - p.lv * .1) tap(i); else p.wait = rnd(.07, .16); } } }
         else if (p.s === 'fly') { const yl = yLand(p), y0 = p.pos.y;

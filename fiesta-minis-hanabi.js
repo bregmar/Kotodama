@@ -205,7 +205,21 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     for (let k = plan.length - 1; k > 0; k--) { const j = ri(k + 1); [plan[k], plan[j]] = [plan[j], plan[k]]; }
     // en salvas: a veces 2, 3 o 4 a la vez; al final una ráfaga cerrada
     const groups = []; let q = 0; const fin = Math.floor(plan.length * .78);
-    while (q < plan.length) { const r = Math.random(), m = q >= fin ? 2 + ri(3) : r < .42 ? 1 : r < .8 ? 2 : 3; groups.push({ s: plan.slice(q, q + m), fin: q >= fin }); q += m; }
+    // Las salvas de presentación son individuales. No solapar dos
+    // signos del mismo jugador aunque la mezcla los deje contiguos.
+    while (q < plan.length) {
+      const cierre=q>=fin;
+      const objetivo=q<3 ? 1 : Math.min(st.portrait ? 2 : 3,cierre ? 2+ri(2) : 1+ri(3));
+      const s=[];
+      while (q<plan.length && s.length<objetivo) {
+        let j=q;
+        while (j<plan.length && s.some(f=>f.c===plan[j].c)) j++;
+        if (j===plan.length) break;
+        [plan[j],plan[q]]=[plan[q],plan[j]];
+        s.push(plan[q++]);
+      }
+      groups.push({s,fin:cierre});
+    }
     if (G._hnFast) groups.length = Math.min(groups.length, G._hnFast); // solo pruebas
     await C.banner('¡Cuenta tu símbolo!<small>Descarta las aspas</small>', 1500);
     const pads = countPads(S0, (i, s) => { const p = P[i]; if (p.lock) return; const v = Math.max(0, Math.min(40, p.guess + s)); if (v === p.guess) return; p.editado = true; p.guess = v; pads.set(i, v); tone(520 + v * 16, 0, .06, 'triangle', .05); noise(0, .015, .03, 3500); },
@@ -251,10 +265,11 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     let lastB = 0; for (const gp of groups) { let off = 0; gp.s.forEach((s, j) => { off += j ? rnd(.06, .32) : 0; const target = tgt();
         if (gp.s.length > 1) {
           target.x = xMax * ((j + .5) * 2 / gp.s.length - 1);
-          if (st.portrait && gp.s.length > 2) off += j ? .085 : 0;
+          if (st.portrait && j) off += .1;
+          target.y=yLo+(yTop-yLo)*(j%2 ? .76 : .28);
         }
         lastB = Math.max(lastB, HB.shell(s.kind, s.c, target, { onBurst: () => mark(target, s.c), delay: off, big: s.c === SILVER && s.kind === 'yanagi' ? 1.1 : 1 })); });
-      await sleep((gp.fin ? rnd(420, 620) : rnd(720, 1150)) * (1 + (gp.s.length - 1) * .12)); }
+      await sleep((gp.fin ? rnd(555, 680) : rnd(665, 950)) * (1 + (gp.s.length - 1) * .12)); }
     while (HB.now() < lastB + 2.2) await sleep(100);
     sellos.forEach(s=>s.badge.remove());
     const hook = st.upd.indexOf(placeMotifs);

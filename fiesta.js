@@ -4819,8 +4819,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
       }
       st.camT.copy(st.camP);
     };
-    const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; if (p.y > 0 && p.vy < -2) p.turbo = true;
-      p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
+    const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; if (p.y>0 && p.vy < -2 && !p.turbo) {
+        p.turbo = true;
+        p.perfecto = p.y<.96;
+        if (!p.cpu) tone(p.perfecto?1000:730,0,.09,'sine',.04);
+      }
+      if (p.y<=0) p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
     seguir(0, 0, 0);
     let t = 0, end = false, activo = false;
     const off = pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
@@ -4842,12 +4846,20 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
           p.v *= .68 + .32 * salida; } });
         muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) {
-            if (p.turbo) { p.turbo = false; p.chispa = .39; p.v = Math.min(26, p.v + 2.6); sfx.boost(); }
+            if (p.turbo) {
+              p.turbo=false; p.chispa=.54;
+              p.v=Math.min(26,p.v+(p.perfecto?3.8:2.6)); sfx.boost();
+              if (p.perfecto) {
+                p.mon.userData.mood?.('smile',.6);
+                st.burst(new TH.Vector3(p.g.position.x,.45,-p.z),['#55f7ff','#ffe59d'],12,{spd:2,life:350,size:.22});
+              }
+            }
             p.vy = 0; sfx.land(); st.burst(new TH.Vector3(p.g.position.x, .2, -p.z), '#fff', 8, { spd: 3, size: .4, life: 400, g: 3 }); } }
         const rampa = ramps.some(rz => rz - 1 > p.z && rz - 1 - p.z < 18);
         if (p.done != null) pulso(i, '¡Meta!', 'acierto', 1);
-        else if (p.y > 0) pulso(i, p.turbo ? 'Cargado' : p.vy < -2 ? '¡Turbo!' : '¡Salto!', 'acierto', 1);
-        else if (p.chispa > 0) { p.chispa -= dt; pulso(i, '¡Turbo!', 'acierto', 1); p.flame.scale.setScalar(1.7); }
+        else if (p.y>0) pulso(i,p.turbo ? (p.perfecto?'¡Súper!':'Cargado') :
+          p.vy < -2 ? (p.y<.96?'¡Ahora!':'¡Turbo!') : '¡Salto!',p.vy < -2?'toca':'espera',p.turbo?1:1-Math.min(1,p.y/2.6));
+        else if (p.chispa > 0) { p.chispa -= dt; pulso(i, p.perfecto ? '¡Súper!' : '¡Turbo!', 'acierto', 1); p.flame.scale.setScalar(1.7); }
         else pulso(i, rampa ? (p.v >= 13 ? '¡Listo!' : p.v > 8 ? '¡Más gas!' : '¡Rampa!') : '¡Acelera!', p.v >= 13 ? 'acierto' : rampa ? 'aviso' : 'toca', p.v / 13);
         p.huella.position.z = -p.z;
         const suelo = 1 - Math.min(.32, p.y * .09);

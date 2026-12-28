@@ -9,7 +9,7 @@ function tramo(id, inicio, fin) {
   return src.slice(a, b);
 }
 const nada = () => {};
-const P = [{sc:0,stun:0,total:{},result:{},food:{},stars:{},tag:{dataset:{},firstElementChild:{style:{}},toggleAttribute:nada,removeAttribute:nada},mon:{position:{clone:nada}}}];
+const P = [{sc:0,stun:0,total:{},result:{},food:{},stars:{},tag:{dataset:{},firstElementChild:{style:{}},toggleAttribute:nada,removeAttribute:nada},mon:{userData:{},position:{clone:nada}}}];
 const avisos = [];
 const G = {FZ_OIDO:{marcador:filas=>avisos.push(filas[0].sc)}};
 let azar = 103;
@@ -43,7 +43,7 @@ for (let j=0;j<30;j++) {
     elegir(0,1-final); // Una vez pasada la marca tampoco se puede cambiar.
     assert.equal(p.corregido,false);
   }
-  assert.equal(p.side,final);
+  assert.equal(p.side,final); assert.equal(p.mon.userData.lean,.1);
   evaluar();
   if (j===3) {
     assert.equal(p.escudo,true);

@@ -392,7 +392,8 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       }
       p.side = side;
       p.pad?.querySelector('[data-s="' + side + '"]')?.setAttribute('data-choice', '');
-      p.result.textContent = side ? 'Picante' : 'Fideos';
+      p.result.textContent = side ? 'Picante →' : '← Fideos';
+      p.mon.userData.lean=.1;
       p.tag.dataset.side = side;
       if (!p.cpu) C.tone(side ? 590 : 440, 0, .085, 'sine', .05);
     };
@@ -415,7 +416,9 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       round++; type = items[round]; target = family(type);
       remaining.style.background = '';
       const speed = round / (items.length - 1);
-      start = tt; windowS = 1.22 - .70 * speed;
+      // Se aprende la bifurcación antes del tramo rápido. La última
+      // tanda de cinco deja siempre margen para corregir con el pulgar.
+      start = tt; windowS = 1.28 - .73 * speed * (1.45-.45*speed);
       pause = .41 - .11 * speed;
       orderBox.dataset.speed = Math.floor(speed * 2.99);
       accepting = true; graded = false; cerrado = false;
@@ -426,7 +429,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       sides.forEach(el => el.classList.remove('som-right'));
       for (const p of P) {
         p.pad?.querySelector('[data-choice]')?.removeAttribute('data-choice');
-        p.side = -1; p.corregido = false; p.obj = p.food[type]; p.obj.visible = true;
+        p.side = -1; p.corregido = false; p.aviso=false; p.ramal=0; p.obj = p.food[type]; p.obj.visible = true;
         p.tag.removeAttribute('data-side');
         p.tag.removeAttribute('data-hit');
         if (!p.stun) p.result.textContent = p.escudo ? 'Escudo' : '';
@@ -513,9 +516,15 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         const desvio = .18 * Math.max(0, 2 * u - 1);
         P.forEach((p, i) => {
           if (p.cpu && elapsed >= p.react) choose(i, p.pick);
+          p.mon.userData.lean=(p.mon.userData.lean||0)*Math.exp(-dt*8);
+          if (p.side===-1 && !p.stun && !graded && u>.68 && !p.cpu && !p.aviso) {
+            p.aviso=true;
+            p.result.textContent='¡Elige!';
+          }
           const x = lane(i), sign = p.side === -1 ? 0 : p.side ? 1 : -1;
           const z = (1 - u) * 5.15, y = Y1 + z * (Y0 - Y1) / L + .21;
-          p.obj.position.set(x + sign * (desvio + glide * (.71 - desvio)), y + .46 * Math.sin(drop * Math.PI) - glide * (sign ? .85 : 1.78), ZC - z + glide * 1.88);
+          p.ramal=(p.ramal||0)+((sign*(desvio+glide*(.71-desvio)))-(p.ramal||0))*(1-Math.exp(-dt*25));
+          p.obj.position.set(x + p.ramal, y + .46 * Math.sin(drop * Math.PI) - glide * (sign ? .85 : 1.78), ZC - z + glide * 1.88);
           p.obj.rotation.set(ang + .08 * Math.sin(tt * 6), .3 * Math.sin(tt * 3), sign * glide * -.3);
           p.obj.scale.setScalar((1.23 - .23 * u) * (1 - Math.pow(drop, 4)));
           if (drop === 1 && p.obj.visible && p.side === target) {
@@ -671,7 +680,12 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     // bola de nieve premium: forma un poco irregular, cristalitos que brillan y estela de polvo de nieve
     const ballG = blobGeo(2.7, 2, .1, -1), ballM = new TH.MeshStandardMaterial({ map: snowTex(), color: 0xffffff, roughness: .5, emissive: 0x1c2438, flatShading: true }), trailM = new TH.SpriteMaterial({ map: st.glow, color: 0xe6f0ff, transparent: true, opacity: .55, depthWrite: false });
     const makeBall = () => { const g = new TH.Group(), b = new TH.Mesh(ballG, ballM); b.scale.setScalar(.42); b.castShadow = true; g.add(b); g.userData.core = b; g.userData.trail = []; for (let k = 1; k <= 7; k++) { const sp = new TH.Sprite(trailM); sp.scale.setScalar(.36 * (1 - k / 9)); g.add(sp); g.userData.trail.push(sp); } return g; };
-    const fire = (i) => { const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = makeBall(); ball.position.copy(s.from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
+    // Retener las bolas en la escena para reutilizar las estelas.
+    const reserva=[];
+    let enJuego=false;
+    const retirar = b => { b.visible=false; reserva.push(b); };
+    const fire = (i) => { if (!enJuego) return; const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = reserva.pop() || makeBall(); ball.visible=true;
+      ball.position.copy(s.from); if (!ball.parent) sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
       // Proyección horizontal sobre la normal del muro. La altura se obtiene de
       // la misma curva que dibuja la guía, sin adelantar el impacto en diagonal.
       let crossing = 1;
@@ -684,7 +698,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
       if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .78 * crossing); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; // La mira se queda donde se soltó. La recarga y la cobertura pueden durar más de 600 ms.
       if (p.rel > 0 || p.duck > 0) p.queue = Math.max(p.rel,p.duck) + .1; else fire(i); };
-    const input = (i, b, up) => { const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
+    const input = (i, b, up) => { if (!enJuego) return; const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
       if (up) return release(i); if (p.hold || p.queue > 0) return; p.hold = true; p.holdT = 0; C.tone(700, 0, .05, 'sine', .03); };
     const accion = (nombre, forma) => `<svg role="img" aria-label="${nombre}" width="1.2em" height="1.2em" viewBox="0 0 32 32" fill="#ecfcff" stroke="#243465" stroke-width="2.4" stroke-linejoin="round">${forma}</svg>`;
     const off0 = F.pads2(S0.pl, (i, b) => input(i, b, false), [
@@ -699,13 +713,21 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('keyup', ku);
     const off = () => { off0(); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); removeEventListener('keyup', ku); };
     await C.banner('Mantén la bola para apuntar<small>Suelta sobre un rival para lanzar · Pulsa el escudo para cubrirte</small>', 2600); await C.countdown(); const D = 28 /* ritmo: antes 35 */, ck = F.clock(D);
-    await F.runLoop(st, (tt, dt) => { ck.set(tt);
+    enJuego=true;
+    await F.runLoop(st, (tt, dt) => { ck.set(Math.min(D,tt));
+      // Los lanzamientos válidos siguen en el aire al sonar el final.
+      // Cerrar el mando y resolver solo esos proyectiles.
+      if (tt>=D-1.35 && tt-dt<D-1.35) st.toma?.preparar?.(2250);
+      if (tt>=D && enJuego) {
+        enJuego=false;
+        for (const p of P) {p.hold=false; p.queue=0;}
+      }
       P.forEach((p, i) => { const fl3 = p.wall.userData.flag, ga = fl3.geometry.attributes.position, x0 = fl3.userData.x0; for (let k = 0; k < ga.count; k++) { const x = x0[k * 3], y = x0[k * 3 + 1]; ga.setXYZ(k, x, y - x * x * .12, Math.sin(x * 9 - tt * 7 + i) * .05 * (x / .62) + Math.sin(y * 6 + tt * 3) * .01 * x); } ga.needsUpdate = true; fl3.geometry.computeVertexNormals();
         fl3.rotation.y = Math.atan2(st.cam.position.x - p.wall.position.x, st.cam.position.z - p.wall.position.z) - p.wall.rotation.y; });
       flakes.forEach(f => { f.position.y -= dt * 1.4; f.position.x += Math.sin(tt + f.position.z) * dt * .3; if (f.position.y < 0) f.position.y = 14; });
       P.forEach((p, i) => { p.duck -= dt; p.dcd -= dt; p.stun -= dt; p.rel -= dt; p.warn -= dt;
         // compu: escoge rival, mantiene y suelta cerca de él (a veces se pasa y falla)
-        if (p.cpu) { if (p.react > 0) { p.react -= dt; if (p.react <= 0) input(i, 0); } p.next -= dt;
+        if (enJuego && p.cpu) { if (p.react > 0) { p.react -= dt; if (p.react <= 0) input(i, 0); } p.next -= dt;
           if (!p.hold && p.next <= 0 && p.duck <= 0 && p.stun <= 0) { const r = p.rr[ri(p.rr.length)], good = Math.random() < G.FZ_P(p.cpu, .72), offU = good ? rnd(-.45, .45) : (Math.random() < .5 ? -1 : 1) * rnd(1.5, 2.3);
             p.want = Math.max(p.lo, Math.min(p.hi, r.d + offU / R)); p.dir = p.want >= p.ang ? 1 : -1; input(i, 1); }
           if (p.hold && ((p.want - p.ang) * p.dir <= 0 || p.holdT > 2.6)) { input(i, 1, true); p.next = rnd(.9, 1.7); } }
@@ -723,7 +745,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.shield.material.opacity = .7 * lean + .3 * p.flash;
         // mira y línea punteada
         const lk = lockOf(i); if (lk !== p.lock) { if (lk >= 0 && p.hum) C.tone(880, 0, .05, 'sine', .035); p.lock = lk; }
-        const show = p.hum || p.hold || p.queue > 0, s = shot(i), on = p.hold || p.queue > 0 ? 1 : .55; p.ret.visible = show; p.ret.position.copy(lk >= 0 ? P[lk].mon.position.clone().setY(.07 + i * .004) : ptAt(p, p.ang)); p.ret.rotation.y = tt * 1.6 * (i % 2 ? -1 : 1);
+        const show = enJuego && (p.hum || p.hold || p.queue > 0), s = shot(i), on = p.hold || p.queue > 0 ? 1 : .55; p.ret.visible = show; p.ret.position.copy(lk >= 0 ? P[lk].mon.position.clone().setY(.07 + i * .004) : ptAt(p, p.ang)); p.ret.rotation.y = tt * 1.6 * (i % 2 ? -1 : 1);
         p.ret.scale.setScalar(lk >= 0 ? 1.15 + Math.sin(tt * 10) * .08 : .9); p.mat.opacity = ((lk >= 0 ? .95 : .7) * on + (1 - on) * .25) * (p.hum ? 1 : .6);
         p.dots.forEach((dd, k) => { dd.visible = show; if (show) { const u = ((k + 1) / ND + (p.hold ? tt * .6 : 0)) % 1; path(s.from, s.to, u, dd.position); } });
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
@@ -745,12 +767,15 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
             }
             q.flash = 1; q.shield.visible = true; q.shield.scale.y = 1; q.shield.material.opacity = 1;
             C.tone(200, 0, .1, 'triangle', .06);
-            sc.remove(b.ball); balls.splice(k, 1); continue;
+            retirar(b.ball); balls.splice(k, 1); continue;
           }
         }
-        if (u >= 1 && !q) { sc.remove(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
-        if (u >= 1) { const to = b.to; sc.remove(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
-      tg.place(); return tt >= D; });
+        if (u >= 1 && !q) { retirar(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
+        if (u >= 1) { const to = b.to;
+            if (!enJuego) st.toma?.destacar?.('Sobre la bocina','El tiro salió a tiempo',to,4);
+            retirar(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; P[b.by].mon.userData.mood?.('smile',.52);
+            q.mon.userData.mood?.('wow',.54); q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
+      tg.place(); return tt >= D && !balls.length; });
     off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { p.mon.position.y = 0; p.mon.rotation.x = 0; p.shield.visible = false; sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
     S0.lastScores = P.map(p => p.sc + '/' + p.got); const base = 1 + Math.max(...P.map(p => p.got));
     const order = F.rankBy(n, i => P[i].sc * base - P[i].got);

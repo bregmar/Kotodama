@@ -411,7 +411,8 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
       }
       return Math.abs(dist) < .3 || p.grace > 0;
     };
-    const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo) return;
+    const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo ||
+          Math.abs(p.st4[p.step].position.x-SP[p.slot[p.step]])>=.12) return;
       p.cool = .12; p.dip = 1; p.grace = 0;
       if (p.ready) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
         if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
@@ -427,7 +428,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
     await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => {
-        const prev = p.x - p.st4[p.step].position.x;
+        const previoX=p.x, prev = p.x - p.st4[p.step].position.x;
         p.cool -= dt;
         if (p.stun > 0) { p.stun = Math.max(0,p.stun - dt); p.lad.rotation.z = Math.sin(p.stun * 31) * .38 * p.stun; }
         else p.lad.rotation.z = 0;
@@ -435,23 +436,37 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         p.dip = Math.max(0, p.dip - dt * 5); p.lad.position.x = p.x; p.lad.position.y = R0 + Math.sin(t * 6 + p.wob) * .04 - p.dip * .25;
         p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * (1-Math.exp(-9.75*dt)); s.position.y = PY + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
           const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .35 : 0; u.o.rotation.z = on ? Math.sin(t * 2.3) * .06 : 0; u.face.material.color.setScalar(on ? 1 : .72); });
-        p.ready = check(p,prev,dt);
+        // Mientras se cruzan dos letreros no dar por bueno el paso
+        // del destino por debajo de una cuchara inmóvil.
+        const fijado = Math.abs(p.st4[p.step].position.x - SP[p.slot[p.step]]) < .12;
+        if (!fijado) p.grace=0;
+        p.ready = fijado && check(p,prev,dt);
         if (p.stun > 0) pulso(i, 'Pausa', 'aviso', 1 - p.stun / p.castigo);
-        else pulso(i, p.ready ? '¡Vierte!' : 'Espera', p.ready ? 'toca' : 'espera',
+        else pulso(i, p.ready ? '¡Vierte!' : STEPS5[p.step][1], p.ready ? 'toca' : 'espera',
           p.ready ? 1 : 1 - Math.abs(p.x - p.st4[p.step].position.x) / 1.9);
         const active = p.st4[p.step].userData;
         active.ring.material.emissiveIntensity = p.ready ? 1.75 : p.stun > 0 ? .15 : .9;
         if (p.ready) active.glow.material.opacity = .95;
         const proximo = p.st4[p.step].position.x - p.x;
-        const cue = p.stun > 0 ? 'Espera' : p.ready ? '¡Ahora!' :
-          Math.abs(proximo) < .9 && (p.x - prev - p.st4[p.step].position.x) * proximo > 0 ? 'Casi' : proximo < 0 ? '←' : '→';
+        const cue = p.stun > 0 ? 'Espera' : !fijado ? 'Cambio' : p.ready ? '¡Ahora!' :
+          Math.abs(proximo) < .9 && (p.x-previoX)*proximo > 0 ? 'Casi' : proximo < 0 ? '←' : '→';
         if (cue !== p.cue) {
           p.cue = cue;
           tg.set(i,tagH('drop',p.pts,` · ${p.step+1}/4${cue ? ' · '+cue : ''}`));
         }
         { const d = p.lad.userData.drip, q = (t * 1.3 + i * .37) % 1; d.position.y = -.12 - q * q * 1.4; d.scale.setScalar(q < .9 ? 1 : 0); }
         p.fx(t);
-        if (p.cpu && p.stun <= 0) { const sx = p.st4[p.step].position.x; if (Math.abs(p.x - sx) < .14 && Math.random() < dt * 12 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
+        if (p.cpu) {
+          // Una decisión por pasada. Fallar una oportunidad obliga a esperar
+          // la siguiente, sin volver a tirar los dados en cada fotograma.
+          if (!p.ready) p.intento = null;
+          else {
+            if (p.intento == null) p.intento = Math.random() < p.skill ?
+              t + rnd(.045,.1) + (1-p.skill)*.16 : Infinity;
+            if (t >= p.intento) { p.intento = null; tap(i); }
+          }
+        }
+      });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('¡Tiempo!', 1000);
     const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step);
@@ -754,6 +769,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
         if (round.hit.length === 1) round.primero = now;
         const g = now - round.primero <= 70 ? 2 : 1;
         p.pts += g; C.sfx.hit(); mark(i, '+' + g, true);
+        p.mon.userData.mood?.(g===2?'wow':'smile',.58);
         setTimeout(() => { if (st._fzGo) st.burst(new TH.Vector3(round.d.x, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280);
       } else {
         const loss = Math.min(2, p.pts);
@@ -765,6 +781,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
     hud.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);pointer-events:none;z-index:6;white-space:nowrap;color:white;background:#211933ed;border:2px solid #ffda82;box-shadow:0 3px 8px #220f2c55;border-radius:24px;padding:5px 14px;font:900 clamp(14px,2vw,19px) system-ui';
     $ov().appendChild(hud);
     const pulso = G.FZ_COMPAS(S0.pl);
+    const bolsa=[true,true,true,true,true,true,false,false,false];
     for (let r = 0; r < N; r++) {
       const prompt = (text,color='#211933ed',action='ESPERA') => {
         P.forEach((p,i) => pulso(i, action, action === 'ALTO' ? 'aviso' : action === 'ESPERA' ? 'espera' : 'toca', action === 'ESPERA' ? 0 : 1));
@@ -774,7 +791,9 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       prompt('Espera');
       const wait = rnd(600,1500);
       await sleep(wait-220);
-      const d = doors[ri(3)], oni = r < 2 || Math.random() < .68, face = oni ? lucky : rainy;
+      // Reparto sin rachas de doce gatos. Las primeras rondas enseñan
+      // las dos señales. Las siguientes se extraen sin reposición.
+      const d = doors[ri(3)], oni = r<2 || r>2 && bolsa.splice(ri(bolsa.length),1)[0], face = oni ? lucky : rainy;
       const eye = st.camT.clone(), aim = st.camAt.clone();
       const frame = k => {
         if (reduced) return;
@@ -827,12 +846,17 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       });
       cur.cerrado = true;
       prompt(oni ? 'Era un gato' : 'Era una nube');
+      if (!oni) P.forEach((p,i)=>{
+        if (!round.hit.includes(i) && performance.now()>=p.readyAt) {
+          p.mon.userData.mood?.('smile',.57); mark(i,'¡Bien!',true);
+        }
+      });
       if (oni && cur.hit.length) await st.tween(220,k=>{
         if (!reduced) face.rotation.z = Math.sin(k*Math.PI*2)*.09;
       });
       await st.tween(180,k=>slide(1-k,true));
       face.visible = false; front.add(face); cur = null;
-      round.hit.forEach(i => mark(i));
+      P.forEach((_,i) => mark(i));
     }
     st._fzGo = false; off(); hud.remove(); await C.banner('¡Qué suerte!', 1100);
     const order = F.rankBy(n, i => P[i].pts), oro = F.primeros(order);

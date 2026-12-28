@@ -93,7 +93,7 @@ const sakeTaru = (li = 0, upright = false) => { const TH = T(), k = kit(), g = n
   const inner = new TH.Group(); spin.add(inner); if (!upright) inner.rotation.x = Math.PI / 2;
   const b = new TH.Mesh(k.body, [k.side[li % k.side.length], k.lid, k.lid]); b.castShadow = true; b.receiveShadow = true; inner.add(b);
   const r = new TH.Mesh(k.ropes, k.ropeM); r.castShadow = true; inner.add(r); if (!upright) inner.rotation.y = rnd(0, TAU); else inner.rotation.y = Math.PI / 2 + .02 * (li % 3 - 1);
-  g.userData.spin = spin; return g; };
+  g.userData.spin = spin; g.userData.cuerpo = b; return g; };
 G.FZ_SAKETARU = sakeTaru;
 
 // ---------- escenario: terrazas de piedra (ishigaki) que bajan de la colina del templo ----------
@@ -197,8 +197,16 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       p.guia.castShadow = false; p.guia.visible = false;
       sc.add(p.guia);
     });
-    const bars = []; let pi = 0;
-    const spawn = (q) => P.forEach((p, i) => { const b = sakeTaru(q.li + i, false); const rr = R * (q.big ? 1.32 : 1); if (q.big) b.scale.setScalar(1.32); const x = XL + .5; b.position.set(x, yOn(i, x) + rr, zL(i)); sc.add(b);
+    const bars = [], libres = []; let pi = 0;
+    const spawn = (q) => P.forEach((p, i) => {
+      const b = libres.pop() || sakeTaru(q.li+i,false);
+      const rr = R * (q.big ? 1.32 : 1), x = XL + .5;
+      if (!b.parent) sc.add(b);
+      b.visible = true;
+      b.userData.cuerpo.material[0] = kit().side[(q.li+i)%kit().side.length];
+      b.userData.spin.rotation.z = 0;
+      b.scale.setScalar(q.big ? 1.32 : 1);
+      b.position.set(x, yOn(i,x)+rr, zL(i));
       const o = { b, i, x, s: q.s * (q.big ? .92 : 1), rr, vy: 0, hop: 0, hit: false, done: false, scored: false, spin: b.userData.spin }; bars.push(o);
       if (p.cpu) { // la compu decide si lo salta bien (y a veces se equivoca, como cualquiera)
         const ok = Math.random() < p.skill, ideal = .4 + (q.big ? .04 : 0); o.cpuAt = ok ? ideal + rnd(-.06, .06) : (Math.random() < .5 ? rnd(.86, 1.05) : rnd(.03, .1)); } });
@@ -237,15 +245,28 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
           const at = Math.max(0, dt - (o.x - PX) / o.s);
           o.center = p.y > .3 && Math.abs(p.vy - 16 * at) <= 1.28;
         }
-        if (!o.hit && !o.scored && dx < o.rr + .22 && p.inv <= 0 && p.y < o.rr * 1.55) { // ¡golpe! tropieza y sigue
+        // Comprobar la altura al entrar y salir del ancho del barril.
+        // Con saltos largos de reloj no usar la altura vieja del jugador.
+        const entra=(PX-o.rr-.22-o.x)/o.s+dt;
+        const sale=(PX+o.rr+.22-o.x)/o.s+dt;
+        const alto=u=>p.y+p.vy*u-8*u*u;
+        const desde=Math.max(0,entra), hasta=Math.min(dt,sale);
+        const cruza=!o.hit && !o.scored && desde<=hasta;
+        if (cruza) {
+          // La parábola alcanza el máximo en el vértice o en un extremo.
+          const pico=Math.min(hasta,Math.max(desde,p.vy/16));
+          o.pk=Math.max(o.pk || 0,alto(pico));
+        }
+        if (cruza && p.inv<=0 && Math.min(alto(desde),alto(hasta))<o.rr*1.55) { // ¡golpe! tropieza y sigue
           o.hit = true; p.reserva = false; p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
           st.burst(p.mon.position.clone().setY(yL(o.i) + .9), ['#e4d29c', '#c49a52', '#fff'], 16, { spd: 3 }); p.stars.visible = true; tg.set(o.i, tagOf(p)); }
-        if (!o.hit && !o.scored && o.x > PX + o.rr + .1) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); p.pts += perf ? 2 : 1;
+        if (!o.hit && !o.scored && sale <= dt) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); p.pts += perf ? 2 : 1;
             if (o.center) { p.centers++; C.tone(1648, .14, .1, 'sine', .045); }
             p.combo++; p.best = Math.max(p.best, p.combo); C.tone(perf ? 880 : 660, 0, .08, 'sine', .04); if (perf) { C.tone(1320, .07, .1, 'sine', .04); st.burst(p.mon.position.clone().setY(yL(o.i) + p.y + 1.2), ['#ffd23a', '#fff'], 10, { spd: 2.2 }); } tg.set(o.i, tagOf(p)); } }
-        if (dx < o.rr + .3) o.pk = Math.max(o.pk || 0, p.y);
-        if (o.x > XR + 1) { o.done = true; sc.remove(o.b); } });
-      P.forEach((p, i) => { p.stun -= dt; p.inv -= dt; p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.y = yL(i) + p.y;
+        if (o.x > XR + 1) { o.done = true; o.b.visible=false; libres.push(o.b); } });
+      P.forEach((p, i) => { p.stun -= dt; p.inv -= dt;
+        p.y=Math.max(0,p.y+p.vy*dt-8*dt*dt);
+        p.vy-=16*dt; if (p.y <= 0) p.vy = 0; p.mon.position.y = yL(i) + p.y;
         if (p.reserva && p.y <= .01) jump(i);
         const momento = !p.cpu && p.stun <= 0 && p.y === 0 && p.proximo <= .5 && p.proximo >= .24;
         p.guia.visible = !p.cpu && p.stun <= 0 && p.proximo <= 1.18 && p.proximo > .19;
@@ -263,7 +284,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
         if (p.stun > 0) { p.stars.visible = true; p.stars.position.set(PX, yL(i) + p.hh + .15, zL(i)); p.stars.children.forEach((s, k) => { if (!s.isSprite) return; const a = t * 7 + k * TAU / 3; s.position.set(Math.cos(a) * .38, Math.sin(a * 2) * .05, Math.sin(a) * .38); s.userData.c.position.copy(s.position); s.userData.c.rotation.set(t * 5, t * 4, 0); }); }
         else p.stars.visible = false; });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); bars.forEach(o => sc.remove(o.b));
+    st._fzGo = false; off(); ck.rm(); bars.forEach(o => { o.b.visible=false; });
     P.forEach(p => { p.guia.visible = false; p.stars.visible = false; p.mon.visible = true; });
     // Terminar un salto en curso durante el cartel. Usar la misma gravedad
     // que en el carril, sin procesar nuevas entradas ni conceder puntos.

@@ -469,6 +469,9 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       P[i].ix = x / l; P[i].iz = y / l;
     });
     const touched = [];
+    const cuerpos=P.map(p=>p.mon), limites={box:[-H+.3,H-.3,-H+.3,H-.3]};
+    let anterior=-1;
+
     const claim = (cell, i, x, z) => {
       if (!cell || cell.rock) return;
       const d = (x-cell.x)**2 + (z-cell.z)**2;
@@ -493,7 +496,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         ROCKS.forEach(([x, z, r]) => { const dx = nx - x, dz = nz - z, d = Math.hypot(dx, dz), m = r + .35; if (d < m) { nx = x + dx / (d || 1) * m; nz = z + dz / (d || 1) * m; } });
         p.mon.position.x = nx; p.mon.position.z = nz; if (Math.hypot(p.vx, p.vz) > .3) { const a = Math.atan2(p.vx, p.vz); let d = a - p.mon.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.mon.rotation.y += d * Math.min(1, dt * 10); } });
       // empujoncitos entre jugadores
-      C.sep(P.map(p => p.mon), { box: [-H + .3, H - .3, -H + .3, H - .3] }); // no se atraviesan (ayuda compartida)
+      C.sep(cuerpos, limites); // no se atraviesan (ayuda compartida)
       // Cada rastrillo propone sus dos casillas. Resolver una vez por celda.
       touched.length = 0;
       P.forEach((p, i) => {
@@ -519,11 +522,29 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); }
       }
       BD.update(dt);
+      // Al recuperar la delantera hay un pequeño remolino de arena,
+      // con pausa entre avisos para evitar parpadeos en las disputas.
+      let primero=-1, max=0;
+      for (let i=0;i<n;i++) {
+        const q=P[i];
+        if (q.cnt>max) { max=q.cnt; primero=i; }
+        else if (q.cnt===max) primero=-1;
+      }
+      if (primero>=0 && anterior!==primero && t>2) {
+        const p=P[primero];
+        if (!p.destello || t-p.destello>2.5) {
+          p.destello=t;
+          p.mon.userData.mood?.('smile',.6);
+          st.burst(p.mon.position.clone().setY(.35),[COLS[primero],'#fff4d0'],8,{spd:1.4,g:3,life:320,size:.22});
+        }
+        anterior=primero;
+      }
       P.forEach((p, i) => {
         // Los cambios de dueño se ven en la grava y en una barra del mismo color.
-        if (p.shown === p.cnt) return;
+        if (p.shown === p.cnt && p.lider===(i===primero)) return;
+        p.lider=i===primero;
         p.shown = p.cnt;
-        tg.set(i, '<b>' + p.cnt + (p.cnt === 1 ? ' zona' : ' zonas') + '</b> · ' + pct(i) + '%' +
+        tg.set(i, (p.lider?'<b style="color:#8a4b10">1.º </b>':'')+'<b>' + p.cnt + (p.cnt === 1 ? ' zona' : ' zonas') + '</b> · ' + pct(i) + '%' +
           '<span style="display:block;height:4px;background:#1c1d39;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;background:var(--c);width:' + pct(i) + '%"></span></span>');
       }); tg.place(); return t >= 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
@@ -631,15 +652,20 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
         // perspectiva baja siguen viéndose las dos coronas y el del centro.
         hb.position.y = 1 + vuelo * (Math.abs(a-b) === 2 ? 1.08 : .78);
         ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; hb.position.y = 1; }); };
-    const ROUNDS = [[5, 400], [7, 330], [9, 270], [12, 230]];
+    const ROUNDS = [[4, 470], [6, 385], [8, 318], [10, 277]];
     for (let r = 0; r < ROUNDS.length; r++) { const [sw, ms] = ROUNDS[r]; let pos = ri(3); // posición de Tanuki
       P.forEach((p, i) => { p.track = pos; p.pick = null; pad.mark(i, null); });
       tanu.visible = true; tanu.position.set(SX[pos], 1.35, 0);
       const rule = r ? '' : '<small>En empate gana quien tarde menos en total al acertar.</small>';
       await C.banner(`Ronda ${r + 1} · Tanuki está en el <b>${pos + 1}</b>${rule}`, r ? 900 : 2200); await lift(pos, true, 250); await sleep(500); await lift(pos, false, 250); tanu.visible = false;
+      let sinMover=-1;
       const tH = slot[pos]; // sombrero que tapa a Tanuki
       for (let k = 0; k < sw; k++) {
-        const a = ri(3), b = (a + 1 + ri(2)) % 3;
+        // Dos cruces seguidos de la misma pareja se anulan.
+        // Alternar el que descansa evita rondas sin desplazamiento.
+        const quieto = sinMover<0 ? ri(3) : (sinMover+1+ri(2))%3;
+        sinMover=quieto;
+        const a=(quieto+1+ri(2))%3, b=3-quieto-a;
         // El cruce entre extremos recorre el doble de camino. Darle margen para seguirlo.
         const largo = Math.abs(a - b) === 2;
         // Dar tiempo a leer la segunda mitad sin revelar el sombrero correcto.
@@ -667,6 +693,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true;
       Z().drum && Z().drum(500); await sleep(500);
       const ultimo = r === ROUNDS.length - 1;
+      if (ultimo) st.toma?.preparar?.(1600);
       // Solo se orienta al sombrero correcto cuando todos han elegido.
       await F.instante(st, ultimo ? 1200 : 1600, {
         cuando:ultimo, foco:tanu.position, hasta:tanu.position.clone().setY(1.68),
@@ -676,6 +703,11 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
         await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
         st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
         P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
+        if (ultimo) {
+          const aciertos = P.filter(p => p.pick === pos).length;
+          st.toma?.destacar?.('¡Aquí estaba!', aciertos+' de '+n+' acertaron',tanu.position,6);
+          for (const p of P) p.mon.userData.mood?.(p.pick===pos?'smile':'wow',.98);
+        }
         if (cine) {
           await st.tween(480, (_, t) => {
             tanu.position.y = 1.35 + .18*Math.sin(t*Math.PI);
