@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Prueba de saludo en equipo</title>
+<link rel="stylesheet" href="arena.css">
+<link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="fiesta-resultados.css">
+<link rel="stylesheet" href="fiesta-equipos.css">
+<link rel="stylesheet" href="botones.css">
+<style>
+ @font-face{font-family:'Baloo 2';src:url('fonts/baloo2.woff2')}
+ *{box-sizing:border-box}
+ body{margin:0;background:#1d1242;color:#fff;font:18px system-ui}
+ main{max-width:620px;margin:10vh auto;padding:20px}
+ button{padding:12px;margin:6px;border:0;border-radius:15px;font:bold 16px system-ui}
+</style>
+<main>
+ <h1>Ensayo de las celebraciones</h1>
+ <output id="aviso">Cargando personajes</output>
+ <div hidden id="menu">
+  <button onclick="mostrar('pareja')">Dos aliados</button>
+  <button onclick="mostrar('trio')">Tres aliados</button>
+  <button onclick="mostrar('dragon')">Hakuryū</button>
+  <button onclick="mostrar('ryu')">Ryū</button>
+  <button onclick="mostrar('mixto')">Hakuryū y Neko</button>
+  <button onclick="mostrar('empate')">Empate</button>
+ </div>
+</main>
+<script>window.K={games:{}};</script>
+<script src="vendor/three.js"></script><script src="caras.js"></script>
+<script src="fiesta-boards.js"></script><script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script><script src="fiesta-anim.js"></script>
+<script src="fiesta-hakuryu.js"></script><script src="fiesta-zancada.js"></script>
+<script src="fiesta-look.js"></script><script src="fiesta-resultados.js"></script>
+<script>
+'use strict';
+const G=K.games, st={}, board=new THREE.Scene();
+const lista={neko:'Neko',kitsune:'Kitsune',ryu:'Ryū',hakuryu:'Hakuryū'};
+const s={st,pl:[],board,round:3}, model={};
+G._fz=()=>s;
+let panel;
+function mostrar(tipo) {
+  const casos={
+    pareja:['neko','kitsune','ryu','hakuryu'],
+    trio:['neko','kitsune','ryu','hakuryu'],
+    mixto:['neko','hakuryu','kitsune','ryu'],
+    dragon:['hakuryu','kitsune','neko','ryu'],
+    ryu:['ryu','neko','kitsune','hakuryu'],
+    empate:['kitsune','hakuryu','neko','ryu']
+  };
+  const ganan=tipo==='empate'?4:tipo==='trio'?3:tipo==='pareja'||tipo==='mixto'?2:1;
+  const rows=casos[tipo].map((id,i)=>{
+    const p=model[id],rank=i<ganan?0:ganan>1?1:i,pts=rank===0?7:0;
+    return {name:p.name,c:p.c,rank,pts,total:pts+11,color:G.FZK.COLS[s.pl.indexOf(p)]};
+  });
+  const head=ganan===1?null:{t:ganan===4?'Empate':'Gana el equipo rojo',c:'#d33359'};
+  document.querySelector("main").hidden=true;
+  panel=G.FZ_RES.show({rows,head});
+  panel.querySelector('#ok').onclick=()=>{panel.remove(); document.querySelector("main").hidden=false;};
+}
+(async()=>{
+  for(const id in lista){
+    const c={pj:id},obj=await G.FZK.makeMon(c,1.4);
+    if(!obj||obj.userData.pj!==id)throw Error('No se cargó '+id);
+    model[id]={c,obj,name:lista[id]};
+    board.add(obj);
+    obj.rotation.y=s.pl.length*-1.54;
+    obj.position.set(1.3*s.pl.length,1,.5);
+    s.pl.push(model[id]);
+  }
+  board.updateMatrixWorld(true);
+  model.hakuryu.obj.userData.snap?.(1);
+  document.querySelector('output').textContent='Los cuatro modelos están listos';
+  document.querySelector('#menu').hidden=false;
+})().catch(e=>{document.querySelector('output').textContent=e.message; throw e;});
+</script>
+</html>

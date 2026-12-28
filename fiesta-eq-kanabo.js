@@ -38,7 +38,10 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#4c7fd0', '#f8d2b0', '#fff0e0'); st.setScene(sc);
     const kt = E.kit(S0), D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9, R = tall ? 4.7 : 5.6, gI = S0.teams[1][0], run = S0.teams[0];
     const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .98 : .82, halfW = R + 1, halfH = R + 4.1 + (asp > 1.7 ? 1.8 : 0);
-    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5); const at = V3(0, 1, asp > 1.7 ? -2.2 : -1.2); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    // Dejar libre el sur de la plaza cuando el único mando ocupa el centro.
+    const mandoCentral = !tall && S0.pl.filter(p => p.kind === 'human').length === 1;
+    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5) + (mandoCentral ? 1.6 : 0);
+    const at = V3(0, 1, mandoCentral ? .36 : asp > 1.7 ? -2.2 : -1.2); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xb8a888, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'aki', { c: V3(0, 0, -8), back: V3(0, 0, -1), floorCol: '#b8a888', floorKind: 2 });
     sc.add(plaza(R));
@@ -50,8 +53,13 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     const club = kanabo(); club.name = 'kanabo'; club.scale.setScalar(.95); sc.add(club); const pivot = V3(1.5, 3.4, -R - 2.2); club.position.copy(pivot); club.rotation.set(-.4, 0, .5);
     // mira en el suelo (color del solitario), aviso rojo que se cierra y onda de choque
     const ret = new TH.Group(); sc.add(ret); const rm = new TH.MeshBasicMaterial({ color: kt.hex(1), transparent: true, opacity: .9, depthWrite: false });
-    const r1 = new TH.Mesh(new TH.RingGeometry(1.3, 1.45, 56), rm); r1.rotation.x = -Math.PI / 2; ret.add(r1); for (let k = 0; k < 4; k++) { const tk = new TH.Mesh(new TH.PlaneGeometry(.1, .45), rm); tk.rotation.x = -Math.PI / 2; tk.rotation.z = k * Math.PI / 2; tk.position.set(Math.sin(k * Math.PI / 2) * 1.05, .01, Math.cos(k * Math.PI / 2) * 1.05); ret.add(tk); }
-    const warn = new TH.Mesh(new TH.CircleGeometry(1.45, 48), new TH.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0, depthWrite: false })); warn.rotation.x = -Math.PI / 2; warn.position.y = .03; ret.add(warn);
+    const r1 = new TH.Mesh(new TH.RingGeometry(1.36, 1.5, 56), rm); r1.rotation.x = -Math.PI / 2; ret.add(r1); for (let k = 0; k < 4; k++) { const tk = new TH.Mesh(new TH.PlaneGeometry(.1, .45), rm); tk.rotation.x = -Math.PI / 2; tk.rotation.z = k * Math.PI / 2; tk.position.set(Math.sin(k * Math.PI / 2) * 1.05, .01, Math.cos(k * Math.PI / 2) * 1.05); ret.add(tk); }
+    const warn = new TH.Mesh(new TH.RingGeometry(.62, 1.5, 48), new TH.MeshBasicMaterial({ color: 0xff9517, transparent: true, opacity: 0, depthWrite: false })); warn.rotation.x = -Math.PI / 2; warn.position.y = .03; ret.add(warn);
+    // El anillo fijo mide la zona peligrosa. El segundo marca el tiempo hasta el golpe.
+    const pulso = new TH.Mesh(new TH.RingGeometry(.91, 1, 48), new TH.MeshBasicMaterial({
+      color: 0xfff7a0, transparent: true, opacity: .98, depthWrite: false
+    }));
+    pulso.rotation.x = -Math.PI / 2; pulso.position.y = .05; pulso.visible = false; ret.add(pulso);
     const core = new TH.Mesh(new TH.CircleGeometry(.62, 32), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); core.rotation.x = -Math.PI / 2; core.position.y = .035; ret.add(core);
     // El borde ámbar es la onda que sí se puede saltar, la cruz central obliga a salir.
     const peligro = new TH.MeshBasicMaterial({ color: 0x9e192e, transparent: true, depthWrite: false, opacity: 0 });
@@ -220,24 +228,8 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       if (alive.length && O.cpu && O.st === 'aim' && st._fzGo) apuntar(t, dt, alive);
       if (alive.length && O.st === 'aim' && st._fzGo) { const l = Math.hypot(O.ix, O.iz), sp = 6; if (l > .08) { O.x += O.ix / Math.max(1, l) * sp * dt; O.z += O.iz / Math.max(1, l) * sp * dt; const d = Math.hypot(O.x, O.z); if (d > R - .4) { O.x *= (R - .4) / d; O.z *= (R - .4) / d; } } }
       ret.position.set(O.st === 'aim' ? O.x : O.ax, .03, O.st === 'aim' ? O.z : O.az); r1.rotation.z = t * 1.5;
-      // golpe: aviso rojo que se cierra, el mazo sube y cae
-      if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; warn.scale.setScalar(1.25 - O.k * .25); vuelo(O.k, false);
-        if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
-          st.burst(V3(O.ax, .3, O.az), ['#c8b89a', '#8a7a62', '#fff0c8'], 36, { spd: 4.2, up: 1.2, size: .55 }); wave.position.set(O.ax, .06, O.az); wave.material.opacity = .9; wave.scale.setScalar(.6); crack.position.set(O.ax, .04, O.az); crack.material.opacity = .45;
-          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
-            else if (d < 1.5 && p.y >= .22) {
-              p.fuga = .85; E.pop(st, V3(p.x, 2.4, p.z), '¡Impulso!', '#ffe465');
-              st.burst(V3(p.x, p.y, p.z), ['#64f4ff', '#ffefa0'], 9, { spd: 1.7, size: .25 });
-            } });
-          const quedan = P.filter(p => !p.out).length; scb.set(0, quedan); scb.set(1, P.length - quedan); } }
-      else if (O.st === 'hit') { O.k += dt; vuelo((.75 - O.k) / .46, true); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);
-        if (O.k > .75) { O.st = 'aim'; O.cd = .45; club.position.copy(pivot); club.rotation.set(-.4, 0, .5); warn.scale.setScalar(1); } }
-      if (wave.material.opacity > 0) { wave.scale.multiplyScalar(1 + dt * 4.5); wave.material.opacity = Math.max(0, wave.material.opacity - dt * 2.2); }
-      if (crack.material.opacity > 0) crack.material.opacity = Math.max(0, crack.material.opacity - dt * .25);
-      giant.rotation.y = Math.atan2(ret.position.x - giant.position.x, ret.position.z - giant.position.z) * .6;
-      peligro.opacity = O.st === 'wind' ? .94 : 0;
-      const listo = O.st === 'aim' && !O.cd;
-      pads.aviso(gI, listo ? 'ya' : 'espera', listo ? '¡Golpea!' : O.st === 'wind' ? 'Impacto' : 'Apunta');
+      // Resolver después de avanzar a todos. Un salto anotado en la última
+      // actualización cuenta si al llegar el mazo los pies ya libran la onda.
       // En el centro el salto no protege, solo sirve correr hacia el borde.
       // corredores
       P.forEach(p => { p.jcd = Math.max(0, p.jcd - dt); if (p.out) { pads.aviso(p.i, 'espera', 'Fuera'); if (p.fly) caer(p, dt); return; }
@@ -255,6 +247,27 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
           else pads.aviso(p.i, 'mueve', 'Saltar');
         }
       });
+      // La franja de salto conserva su radio incluso al principio del golpe.
+      if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; pulso.scale.setScalar(1.5 - .88 * Math.min(1,O.k)); vuelo(O.k, false);
+        if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
+          st.burst(V3(O.ax, .3, O.az), ['#c8b89a', '#8a7a62', '#fff0c8'], 36, { spd: 4.2, up: 1.2, size: .55 }); wave.position.set(O.ax, .06, O.az); wave.material.opacity = .9; wave.scale.setScalar(.6); crack.position.set(O.ax, .04, O.az); crack.material.opacity = .45;
+          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
+            else if (d < 1.5 && p.y >= .22) {
+              p.fuga = .85; E.pop(st, V3(p.x, 2.4, p.z), '¡Impulso!', '#ffe465');
+              st.burst(V3(p.x, p.y, p.z), ['#64f4ff', '#ffefa0'], 9, { spd: 1.7, size: .25 });
+            } });
+          const quedan = P.filter(p => !p.out).length;
+          for (const p of alive) if (p.out) pads.aviso(p.i, 'espera', 'Fuera');
+          scb.set(0, quedan); scb.set(1, P.length - quedan); } }
+      else if (O.st === 'hit') { O.k += dt; vuelo((.75 - O.k) / .46, true); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);
+        if (O.k > .75) { O.st = 'aim'; O.cd = .45; club.position.copy(pivot); club.rotation.set(-.4, 0, .5); } }
+      if (wave.material.opacity > 0) { wave.scale.multiplyScalar(1 + dt * 4.5); wave.material.opacity = Math.max(0, wave.material.opacity - dt * 2.2); }
+      if (crack.material.opacity > 0) crack.material.opacity = Math.max(0, crack.material.opacity - dt * .25);
+      giant.rotation.y = Math.atan2(ret.position.x - giant.position.x, ret.position.z - giant.position.z) * .6;
+      pulso.visible = O.st === 'wind';
+      peligro.opacity = pulso.visible ? .94 : 0;
+      const listo = O.st === 'aim' && !O.cd;
+      pads.aviso(gI, listo ? 'ya' : 'espera', listo ? '¡Golpea!' : O.st === 'wind' ? 'Impacto' : 'Apunta');
       if (impacto && shake > 0) {
         // Oscilación amortiguada desde el encuadre base. El temblor no
         // consume azar de los rivales ni se acumula al subir los FPS.

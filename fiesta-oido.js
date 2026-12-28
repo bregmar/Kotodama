@@ -418,6 +418,7 @@ function gesto(S,i,j) {
 }
 let sesion;
 function salir() {
+  K.VOZ?.callar?.();
   if (!sesion) return;
   sesion.cerrar();
   sesion = null;
@@ -428,6 +429,7 @@ function paisaje(S, musica = {}) {
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
+  let orillaAnterior=0, siguienteEco=0;
   let anterior, aviso = 0, campana = 0, toma = 0, proximaEstela = 0, proximaAve = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
@@ -594,6 +596,20 @@ function paisaje(S, musica = {}) {
     if (objetivo !== nivel) {
       m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
       nivel = objetivo;
+    }
+    // El viento cambia de oído al rodear el centro. Una cola de hojas en
+    // el lado opuesto sitúa la cámara sin cubrir avisos o voces.
+    if (t >= siguienteEco && !voz && !leer && plano!=='mapa') {
+      siguienteEco=t+.42;
+      const cerca=1-Math.min(1,(st.camP?.distanceTo?.(st.camAt)??19)/32);
+      const lado=paneo(st,7,-9);
+      if (Math.abs(lado-orillaAnterior)>.42 && cerca>.1) {
+        const tono=perfil.hojas || (perfil.ciudad?870:1780);
+        m.roce(tono,.025,.63,.026*cerca,lado,.13,1.15);
+        m.roce(tono*.69,.28,.84,.015*cerca,-lado*.74,.21,.9);
+        siguienteEco=t+2.3;
+      }
+      orillaAnterior=lado;
     }
     if (t >= aire) {
       aire = t + 1.8 + azar();

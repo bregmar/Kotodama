@@ -230,6 +230,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     scb.set(0, '0/1'); scb.set(1, '0/' + N.length);
     const humo = p => {
       if (!st._fzGo || p.out || p.cd) return;
+      // Recompensar el escape apurado sin inmunizar contra el destello.
+      p.fuga = p.seen > 0 && distancia(p, guard) <= R0;
       p.cd = RECARGA_HUMO; p.smoke = HUMO;
       st.burst(V3(p.x, .6, p.z), ['#9ae7ff', '#badbf8', '#effeff'], 16, { spd: 1.5, up: .9, size: .6, g: -1, life: 550 });
       C.tone(330, 0, .24, 'sine', .05, 165);
@@ -314,7 +316,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         if (p.cpu) correr(p, guard, ZG, dt, humo);
         pads.cd(p.i, 1 - p.cd / RECARGA_HUMO);
         const impulso = p.iz < -.3 && Math.abs(Math.abs(p.x) - carrilX) < 1 && Math.abs(p.z - carrilZ) < 2;
-        const seMueve = avanzar(p, dt * (impulso ? 1.22 : 1), HW, ZG, ZS);
+        const fuga = p.fuga && p.smoke > HUMO - .62;
+        const seMueve = avanzar(p, dt * (fuga ? 1.36 : impulso ? 1.22 : 1), HW, ZG, ZS);
         if (seMueve) C.turnTo(p.mon, Math.atan2(p.ix, p.iz), dt);
         const anterior = p.mon.userData.lean || 0;
         p.mon.userData.lean = anterior + ((seMueve ? .14 : 0) - anterior) * (1 - Math.exp(-dt * 14));
@@ -324,13 +327,14 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         if (resultado === 'meta') won = true;
         const peligro = distancia(p, guard) <= (guard.cd ? R0 : RFLASH);
         pads.aviso(p.i, p.cd ? 'espera' : peligro ? 'ya' : 'mueve',
-          p.smoke ? 'Oculto' : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : impulso ? '¡Viento!' : 'Humo');
+          fuga ? '¡Escapa!' : p.smoke ? 'Oculto' : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : impulso ? '¡Viento!' : 'Humo');
         luz(p, p.smoke > 0);
         p.base.position.set(p.x, .07, p.z);
         p.meter.visible = p.seen > 0 || p.smoke > 0;
         if (p.meter.visible) {
           p.meter.position.set(p.x, .08, p.z);
-          p.meter.material.color.set(p.smoke ? 0x68edff : 0xff544e);
+          p.meter.material.color.set(fuga ? 0xffea85 : p.smoke ? 0x68edff : 0xff544e);
+          p.meter.scale.setScalar(fuga ? 1 + .32 * (HUMO - p.smoke) / .62 : 1);
           const progreso = p.smoke ? p.smoke / HUMO : p.seen / EXPOSICION;
           p.meter.geometry.setDrawRange(0, Math.ceil(progreso * 48) * 6);
         }

@@ -552,10 +552,13 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
     st.look(new TH.Vector3(0, 0, .6), need * .7 / (st.portrait ? 1.3 : 1), need * .82 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let go = false; const V3 = () => new TH.Vector3();
     const flat = (p, q) => Math.hypot(p.mon.position.x - q.mon.position.x, p.mon.position.z - q.mon.position.z);
-    const knock = (q, fx, fz, pow, stun) => { const d = Math.hypot(fx, fz) || 1; q.kb.set(fx / d * pow, 0, fz / d * pow); q.stun = Math.max(q.stun, stun); q.vy = Math.max(q.vy, 3); const AN = G.FZ_ANIM; if (AN && AN.dizzy && q.mon.userData.has && q.mon.userData.has('hurt')) { act(q.mon, stun > 1 ? 'fall' : 'hurt', .5); clearTimeout(q.dzT); q.dzT = setTimeout(() => go && AN.dizzy(q.mon, Math.max(.6, q.stun)), stun > 1 ? 900 : 380); } else act(q.mon, 'fall', stun + .4); };
+    const knock = (q, fx, fz, pow, stun) => {
+      // Los cuatro recuperan el control antes de que otro jugador pueda encadenar un golpe.
+      q.proteccion = stun + .5;
+      const d = Math.hypot(fx, fz) || 1; q.kb.set(fx / d * pow, 0, fz / d * pow); q.stun = Math.max(q.stun, stun); q.vy = Math.max(q.vy, 3); const AN = G.FZ_ANIM; if (AN && AN.dizzy && q.mon.userData.has && q.mon.userData.has('hurt')) { act(q.mon, stun > 1 ? 'fall' : 'hurt', .5); clearTimeout(q.dzT); q.dzT = setTimeout(() => go && AN.dizzy(q.mon, Math.max(.6, q.stun)), stun > 1 ? 900 : 380); } else act(q.mon, 'fall', stun + .4); };
     const jump = (i) => { const p = P[i]; if (!go || p.stun > 0) return; if (p.y <= .001) { p.vy = 7.5; act(p.mon, 'jump', .9); C.tone(420, 0, .12, 'sine', .05, 700); pads.air(i, true); }
       else if (!p.slam && p.y > .25) { p.slam = true; p.vy = -16; C.tone(700, 0, .15, 'sawtooth', .04, 200); } };
-    const hit = (i) => { const p = P[i]; if (!go || p.stun > 0 || p.cd > 0) return; p.cd = .9; let best = null, bd = 1.5; P.forEach((q, j) => { if (j === i || q.y > 1) return; const d = flat(p, q); if (d < bd) { bd = d; best = q; } });
+    const hit = (i) => { const p = P[i]; if (!go || p.stun > 0 || p.cd > 0) return; p.cd = .9; let best = null, bd = 1.5; P.forEach((q, j) => { if (j === i || q.y > 1 || q.proteccion > 0) return; const d = flat(p, q); if (d < bd) { bd = d; best = q; } });
       const fx = best ? best.mon.position.x - p.mon.position.x : Math.sin(p.mon.rotation.y), fz = best ? best.mon.position.z - p.mon.position.z : Math.cos(p.mon.rotation.y); p.mon.rotation.y = Math.atan2(fx, fz); p.v.x += fx * 3; p.v.z += fz * 3;
       act(p.mon, p.mon.userData.has && p.mon.userData.has('punch') ? 'punch' : 'cheer', .6); C.tone(260, 0, .1, 'square', .05, 120);
       if (best) { knock(best, fx, fz, 9, .6); const at = best.mon.position.clone().setY(best.mon.position.y + 1); st.burst(at, ['#ffd23a', '#ffffff', '#ff7a3a'], 16, { spd: 4, size: .35 }); FM5 && FM5.pop ? FM5.pop(st, at.clone().setY(at.y + .6), '¡PAF!', '#ffd23a') : 0; C.sfx.bump && C.sfx.bump(); } };
@@ -573,8 +576,9 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       puffs.forEach(s => { const u = s.userData; u.a += dt * u.sp; u.y += dt * .5; if (u.y > 2.8) u.y = .4; s.position.set(Math.cos(u.a) * u.r * rad * .8, u.y, Math.sin(u.a) * u.r * rad * .8); s.scale.setScalar(rad * (1 + u.y * .25)); s.material.opacity = .25 * Math.sin((u.y - .4) / 2.4 * Math.PI); });
       const inC = (p) => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad;
       P.forEach((p, i) => { p.cd = Math.max(0, p.cd - dt * (inC(p) ? 1 : 1.3)); pads.cd(i, 1 - p.cd / .9); if (p.stun > 0) p.stun -= dt;
+        p.proteccion = Math.max(0, (p.proteccion || 0) - dt);
         if (p.cpu && p.stun <= 0) { p.seen.lerp(cpos, Math.min(1, dt / p.lag)); const d = p.seen.clone().sub(p.mon.position); d.y = 0; const l = d.length(); p.in = l > .4 ? [d.x / l * .85, d.z / l * .85] : [0, 0];
-          p.think -= dt; if (p.think <= 0) { p.think = rnd(.35, .8); const near = P.filter((q, j) => j !== i && q.stun <= 0 && flat(p, q) < 1.3); const inside = inC(p);
+          p.think -= dt; if (p.think <= 0) { p.think = rnd(.35, .8); const near = P.filter((q, j) => j !== i && !(q.proteccion > 0) && flat(p, q) < 1.3); const inside = inC(p);
             if (near.length && p.cd <= 0 && Math.random() < p.aggr * (inside ? .9 : .5)) hit(i);
             else if (p.y <= 0 && P.some((q, j) => j !== i && flat(p, q) < 2.2) && Math.random() < p.aggr * .3) { jump(i); p.slamAt = t + rnd(.35, .55); } } // salta para aplastar
           if (p.slamAt && t >= p.slamAt) { p.slamAt = 0; jump(i); } }
@@ -583,7 +587,7 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
         // salto y caída
         if (p.y > 0 || p.vy > 0) { p.vy -= GR * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; pads.air(i, false); const was = p.slam; p.slam = false; p.vy = 0;
             if (was) { C.tone(90, 0, .35, 'triangle', .14, 50); st.burst(p.mon.position.clone().setY(Y0 + .2), ['#e6cd98', '#fff3d6', '#c9a46a'], 26, { spd: 5, size: .5, g: 4 }); const sw = mesh(new TH.RingGeometry(.3, .5, 32), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: 2 })); sw.rotation.x = -Math.PI / 2; sw.position.copy(p.mon.position).setY(Y0 + .05); sc.add(sw); const t0 = performance.now(); st.fx.push({ obj: sw, upd: (now) => { const k = (now - t0) / 450; sw.scale.setScalar(1 + k * 4); sw.material.opacity = 1 - k; return k < 1; } });
-              P.forEach((q, j) => { if (j === i || q.y > .6) return; const d = flat(p, q); if (d < 1.8) { knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } }); }
+              P.forEach((q, j) => { if (j === i || q.y > .6 || q.proteccion > 0) return; const d = flat(p, q); if (d < 1.8) { knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } }); }
             else C.tone(200, 0, .06, 'sine', .03); } }
         p.mon.position.y = Y0 + p.y;
         P.forEach((q, j) => { if (j === i || Math.abs(p.y - q.y) > .8) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
@@ -601,9 +605,12 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
         if (p.slam) {
           p.rg.scale.setScalar(1.8 / .66);
           p.rg.material.opacity = .65;
+        } else if (p.proteccion > 0 && p.stun <= 0) {
+          p.rg.scale.setScalar(1.12 + .62 * p.proteccion);
+          p.rg.material.opacity = .5 + p.proteccion;
         } else if (inside) p.rg.scale.setScalar(1.12 + .08 * Math.sin(t * 6));
         const pts = points(p);
-        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts) + (p.cd && p.stun <= 0 ? ' · Carga' : '')) + (p.stun > 0 ? ' · Pausa' : '');
+        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts) + (p.cd && p.stun <= 0 ? ' · Carga' : '')) + (p.stun > 0 ? ' · Golpe' : p.proteccion > 0 ? ' · Escudo' : '');
         if (aviso !== p.aviso) { p.aviso = aviso; tg.set(i, aviso); }
       });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }

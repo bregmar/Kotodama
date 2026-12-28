@@ -405,7 +405,18 @@ const contactos = st => {
           float peso = vMarca.g * d;
           float nucleo = peso*peso*peso;
           tinta *= mix(vec3(.90,1.08,1.32),vec3(.29,.23,.32),nucleo);
-          alfa = mix(alfa, 1.-(1.-alfa)*(1.-alfa), .66 + .34*peso);` : ''}
+          alfa = mix(alfa, 1.-(1.-alfa)*(1.-alfa), .66 + .34*peso);
+          // El eje local sigue la línea entre talón y punta. La luz alcanza
+          // primero el arco del pie. Al levantarlo se funden las dos huellas.
+          float apoyo = vMarca.g*smoothstep(.12,.66,vMarca.r);
+          float talon = 1.-smoothstep(.04,.56,dot(vP-vec2(0.,.26),vP-vec2(0.,.26)));
+          vec2 punta = (vP+vec2(0.,.28))*vec2(.88,1.25);
+          float huella = max(talon,1.-smoothstep(.055,.57,dot(punta,punta)));
+          alfa = mix(alfa, .38*alfa+.62*huella, apoyo);
+          // Sombra extendida de la figura y luz dispersa del cielo en el borde.
+          float aire = (1.-vMarca.g)*(1.-d);
+          alfa *= 1.+.32*aire;
+          tinta += mix(vec3(.034,.047,.10),vec3(.017,.025,.062),uNoche)*aire;` : ''}
           if(vMarca.b > .5){
             vec3 esmalte = vLaca;
             float turno = vMarca.g;
@@ -739,7 +750,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
 // los pájaros con plumitas en escamas y los animales con pelito. Va siempre (no depende del botón ✨).
 L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki', 'mono'], none: ['buda'], silk: ['geisha', 'yukata'], scale: ['ryu', 'kappa'] };
 // Una muestra de 256 px para todo el reparto. Rojo = mechones, verde =
-// plumas solapadas, azul = urdimbre. Son datos lineales, no una foto.
+// plumas solapadas, azul = urdimbre y alfa = brocado. Son datos lineales.
 // La semilla propia evita cambiar la secuencia aleatoria de la partida.
 let muestra;
 const tejido = () => {
@@ -788,6 +799,11 @@ const tejido = () => {
     const a = wave[x & 15], b = wave[y & 15];
     data[i + 2] = 128 + 49 * Math.max(a, b) + 27 * Math.min(a, b)
       + 17 * wave[(x + y) & 15] + (rnd() - .5) * 22;
+    // Dos rombos enlazados en la seda y el obi. Reservar suficiente alfa
+    // para que la conversión del lienzo a RGBA conserve los otros canales.
+    const borde = Math.abs(Math.abs((x & 63)-32)+Math.abs((y & 63)-32)-32);
+    const oro = Math.max(0, 1-Math.min(borde,Math.abs(borde-7))*.32);
+    data[i+3] = 156 + 86*oro + 13*wave[(x-y) & 15];
   }
   g.putImageData(pixels, 0, 0);
   muestra = new TH.CanvasTexture(cv);
@@ -804,15 +820,16 @@ uniform sampler2D uTejido;
 uniform float uDensidad, uPiel, uHerraje;
 `;
 const detalle = `#include <map_fragment>
- float fzRelieve = 0., fzOro = 0., fzLaca = 0., fzTrama = 0.;
+ float fzRelieve = 0., fzOro = 0., fzLaca = 0., fzTrama = 0., fzBrocado = 0.;
  vec2 fzPendiente = vec2(0.);
  {
    vec3 P = vPO * uDensidad;
    // Los mipmaps de la muestra filtran la trama fina al alejar la cámara.
    // No hay atan ni cortes en los polos ni al dar la vuelta a la figura.
-   vec3 hilo = texture2D(uTejido, P.zy).rgb * vFibra.x
-             + texture2D(uTejido, P.xz).rgb * vFibra.y
-             + texture2D(uTejido, P.xy).rgb * vFibra.z - .5;
+   vec4 muestra = texture2D(uTejido, P.zy) * vFibra.x
+                + texture2D(uTejido, P.xz) * vFibra.y
+                + texture2D(uTejido, P.xy) * vFibra.z;
+   vec3 hilo = muestra.rgb - .5;
    float luz = dot(diffuseColor.rgb, vec3(.25, .62, .13));
    float claro = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
    float oscuro = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
@@ -835,7 +852,10 @@ const detalle = `#include <map_fragment>
      // Mechones cortos y mates. Reducir el relieve en la nariz y los ojos.
      float pelo = smoothstep(.008, .085, luz);
      fzTrama = pelo * (1. - fzOro);
-     relieve = hilo.r * (.12 + .68 * fzTrama);
+     // Las puntas reciben luz antes que la fibra corta de la raíz.
+     // El collar y las piezas de latón conservan su superficie lisa.
+     float mecha = hilo.r + (.22 - abs(hilo.r)) * hilo.b * .43;
+     relieve = mecha * (.055 + 1.02 * fzTrama);
    } else if (uPK == 2.) {
      float pluma = 1. - .47 * smoothstep(.30, .64, claro - oscuro);
      if (uPiel > .5) pluma *= 1. - smoothstep(.14, .48, luz);
@@ -853,7 +873,9 @@ const detalle = `#include <map_fragment>
        * smoothstep(.17, .42, diffuseColor.g) * smoothstep(.10, .30, diffuseColor.r);
      float tela = (1. - smoothstep(uPiel - .08, uPiel + .09, vPO.y)) * (1. - piel);
      fzTrama = tela * (1. - max(fzOro,fzLaca));
-     relieve = mix(.055 * hilo.r, tejido * (uPK == 5. ? .76 : .48), fzTrama);
+     float tinte = smoothstep(.04,.30,claro-oscuro);
+     fzBrocado = (muestra.a-.68) * tinte * (uPK == 5. ? 1. : .42);
+     relieve = mix(.055 * hilo.r, tejido * (uPK == 5. ? .89 : .57) + fzBrocado, fzTrama);
    }
    // Evitar el centelleo de la trama cuando la figura se aleja.
    float cerca = 1. - smoothstep(.009, .032, max(fwidth(vPO.y), fwidth(vPO.x)));
@@ -1123,7 +1145,12 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
         sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vPO = position * uPS;
         vPO.y += uBase;
-        ${kind === 3 ? 'vPO.xz *= 1. + .21 * vPO.y;' : ''}
+        ${kind === 3 ? `// Los mechones se abren en las mejillas y se recogen
+        // bajo la barbilla. El peinado sigue la pose de reposo, incluso al saltar.
+        float mejilla = smoothstep(.34,.65,vPO.y)-smoothstep(.68,.96,vPO.y);
+        float flequillo = smoothstep(.45,.93,vPO.y);
+        vPO.xz *= .93 + .11*mejilla + .29*flequillo;
+        vPO.y -= .31*dot(vPO.xz,vPO.xz)*mejilla;` : ''}
         vFibra = normal * normal;`);
         // La clave del programa ya distingue estos materiales. Con una
         // constante GLSL se descartan las ramas de los otros acabados.
@@ -1203,6 +1230,16 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           outgoingLight += uRim * fzTrama * (base * vec3(1.,.88,.70) * surco
             + sqrt(base) * luzFibra * (.1 + reflejo * ${kind===3?'.22':'.53'}) * punta);
           outgoingLight *= 1. - uRim * fzTrama * max(0.,-fzRelieve)*vec3(.39,.31,.12);
+          ${kind === 3 ? `// A ras de la felpa se ve una banda ancha de color,
+          // cálida en las puntas y más fría en el lado a contraluz.
+          float felpa = fzTrama * (.44 + .56*sky) * smoothstep(.04,.74,edge);
+          float raiz = 1.-smoothstep(-.16,.16,fzRelieve+surco);
+          outgoingLight *= 1.-felpa*raiz*vec3(.31,.23,.11);
+          outgoingLight += sqrt(base)*mix(perfil,rim,ventana)*felpa*(.09+.21*(1.-raiz));` : ''}
+          ${kind === 1 || kind === 5 ? `// Los hilos del brocado se encienden
+          // al girar la manga. Evitar la piel, los bordes de metal y la laca.
+          float seda = fzTrama * max(0.,fzBrocado) * (.38+.82*reflejo);
+          outgoingLight += vec3(1.,.72,.35)*seda * (.25+.75*sqrt(base));` : ''}
           ${kind === 1 || kind === 3 ? `// Banda de cielo y reflejo del suelo sobre el metal cepillado.
           // El mismo giro deja un reflejo más ancho sobre la laca roja.
           float giroMetal = dot(normal, vec3(-.32,.83,.44));
@@ -1220,7 +1257,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra4-' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra5-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {

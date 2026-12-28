@@ -153,7 +153,12 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         return;
       }
       p.pending = null;
-      let [dx, dz] = dirOf(p.in); let l = Math.hypot(dx, dz); if (l < .15) { dx = Math.sin(p.face); dz = Math.cos(p.face); l = 1; } dx /= l; dz /= l;
+      let [dx, dz] = dirOf(p.in); let l = Math.hypot(dx, dz); if (l < .15) {
+        // Con la dirección suelta y el aviso de cornisa, el impulso salva en vez de rematar.
+        if (p.riesgo) {
+          dx = -p.g.position.x; dz = -p.g.position.z; l = Math.hypot(dx, dz) || 1;
+        } else { dx = Math.sin(p.face); dz = Math.cos(p.face); l = 1; }
+      } dx /= l; dz /= l;
       const m = p.pw ? POW[p.pw].m : 1; const kick = 7.5 / Math.pow(m, .25); p.v.x += dx * kick; p.v.z += dz * kick; p.cd = 1.5; p.face = Math.atan2(dx, dz); p.mon.userData.hitK = .7;
       C.sfx.whoosh ? C.sfx.whoosh() : C.sfx.boost(); const at = p.g.position.clone(); for (let k = 0; k < 3; k++) st.burst(at.clone().add(new TH.Vector3(-dx * (k * .5 + .6), 0, -dz * (k * .5 + .6))), ['#ffffff', '#cfefff'], 6, { spd: 1.6, size: .55 * p.sc, life: 420, g: 0 }); };
     let end = false;
@@ -165,7 +170,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
     await new Promise((resolve) => {
       const f = (tt, dt) => { if (end) return; t += dt;
         // anillos de hielo: aviso con temblor y luego se rompen
-        shelf.forEach((sh, k) => { if (sh.gone) return; const tb = BREAK[k]; if (!sh.warn && t > tb - 2) { sh.warn = true; C.banner && C.banner('❄️ ¡El hielo se rompe!', 1200); C.tone(300, 0, .5, 'sawtooth', .03, 120); }
+        shelf.forEach((sh, k) => { if (sh.gone) return; const tb = BREAK[k]; if (!sh.warn && t > tb - 2) { sh.warn = true; C.banner && C.banner('¡El hielo se rompe!', 1200); C.tone(300, 0, .5, 'sawtooth', .03, 120); }
           if (sh.warn && t < tb) sh.chunks.forEach((ch, j) => { ch.position.set(Math.sin(tt * 60 + j) * .04, Math.sin(tt * 47 + j * 2) * .03, Math.cos(tt * 53 + j) * .04); });
           if (t >= tb) { sh.gone = true; const nx = shelf[k + 1]; if (nx) nx.chunks.forEach(ch => ch.children.forEach(o => { if (o.userData.icicle) o.visible = true; })); shake = .5; C.sfx.bump(); C.tone(1800, 0, .35, 'triangle', .05, 600); sh.chunks.forEach((ch, j) => { const v = ch.userData.dir.clone().multiplyScalar(rnd(1.5, 3)); v.y = rnd(1, 3); const spin = new TH.Vector3(rnd(-3, 3), rnd(-1, 1), rnd(-3, 3)); const t0 = performance.now() + j * 25;
             st.fx.push({ obj: ch, upd: (now, d2) => { if (now < t0) return true; ch.position.addScaledVector(v, d2); v.y -= 14 * d2; ch.rotation.x += spin.x * d2; ch.rotation.z += spin.z * d2; return ch.position.y > -45; } }); });
@@ -225,10 +230,13 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           const salida = (x * p.v.x + z * p.v.z) / Math.max(.01, radio);
           const riesgo = p.alive && !p.cpu && radio + .24 * Math.max(0, salida) > R + .25 * p.sc - (p.riesgo ? 1.45 : 1.1);
           if (seconds || riesgo) { powered = true; p.g.userData.tagY = 2.12 * p.sc + .18; }
-          if (seconds === p.seconds && p.lastPower === p.pw && riesgo === p.riesgo) return;
+          const refugio = riesgo && !p.cd && Math.hypot(...p.in) < .15;
+          if (seconds === p.seconds && p.lastPower === p.pw && riesgo === p.riesgo && refugio === p.refugio) return;
+          p.refugio = refugio;
           p.riesgo = riesgo;
           p.seconds = seconds; p.lastPower = p.pw;
-          powerTags.set(i, riesgo ? '<b style="background:#82223b;color:#fff;border-radius:1em;padding:0 .4em">¡Al centro!' +
+          powerTags.set(i, riesgo ? '<b style="background:' + (refugio ? '#075450' : '#82223b') + ';color:#fff;border-radius:1em;padding:0 .4em">' +
+            (refugio ? '¡Impulso al centro!' : '¡Al centro!') +
             (seconds ? ' · ' + seconds + ' s' : '') + '</b>' : seconds ? '<b style="color:' + (seconds <= 2 ? '#a92d21' : '#332158') + '">' + POW[p.pw].t + ' · ' + seconds + ' s</b>' : '');
         });
         if (powered) powerTags.place();

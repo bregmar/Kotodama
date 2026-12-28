@@ -667,9 +667,10 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
       }
       balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78, crossing });
       if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .78 * crossing); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
-    const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; if (p.rel > 0 || p.duck > 0) p.queue = .6; else fire(i); };
+    const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; // La mira se queda donde se soltó. La recarga y la cobertura pueden durar más de 600 ms.
+      if (p.rel > 0 || p.duck > 0) p.queue = Math.max(p.rel,p.duck) + .1; else fire(i); };
     const input = (i, b, up) => { const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
-      if (up) return release(i); if (p.hold) return; p.hold = true; p.holdT = 0; C.tone(700, 0, .05, 'sine', .03); };
+      if (up) return release(i); if (p.hold || p.queue > 0) return; p.hold = true; p.holdT = 0; C.tone(700, 0, .05, 'sine', .03); };
     const accion = (nombre, forma) => `<svg role="img" aria-label="${nombre}" width="1.2em" height="1.2em" viewBox="0 0 32 32" fill="#ecfcff" stroke="#243465" stroke-width="2.4" stroke-linejoin="round">${forma}</svg>`;
     const off0 = F.pads2(S0.pl, (i, b) => input(i, b, false), [
       accion('Cubrirse', '<path d="M16 3 28 7v7q0 10-12 15Q4 24 4 14V7z"/><path fill="#71b9e2" d="M16 8v16q7-4 7-10v-3z"/>'),
@@ -678,7 +679,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     // soltar la bola = lanzar (pads2 solo avisa al apretar; el control de consola también manda pointerup)
     const hs = S0.pl.map((q, i) => i).filter(i => S0.pl[i].kind === 'human'), box = [...document.querySelectorAll('#fzov .fz-pads')].pop(), pid = {};
     if (box) [...box.querySelectorAll('.fz-pad2')].forEach((el, k) => { const b1 = el.querySelector('button[data-s="1"]'); if (b1 && hs[k] != null) b1.addEventListener('pointerdown', (e) => { pid[e.pointerId] = hs[k]; }); });
-    const pu = (e) => { const i = pid[e.pointerId]; if (i == null) return; delete pid[e.pointerId]; input(i, 1, true); };
+    const pu = (e) => { const i = pid[e.pointerId]; if (i == null) return; delete pid[e.pointerId]; if (e.type === 'pointercancel') { P[i].hold = false; return; } input(i, 1, true); };
     const ku = (e) => { const m = { ArrowRight: 0, d: 1 }[e.key]; if (m != null && hs[m] != null) input(hs[m], 1, true); };
     addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('keyup', ku);
     const off = () => { off0(); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); removeEventListener('keyup', ku); };
@@ -707,11 +708,11 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.shield.material.opacity = .7 * lean + .3 * p.flash;
         // mira y línea punteada
         const lk = lockOf(i); if (lk !== p.lock) { if (lk >= 0 && p.hum) C.tone(880, 0, .05, 'sine', .035); p.lock = lk; }
-        const show = p.hum || p.hold, s = shot(i), on = p.hold ? 1 : .55; p.ret.visible = show; p.ret.position.copy(lk >= 0 ? P[lk].mon.position.clone().setY(.07 + i * .004) : ptAt(p, p.ang)); p.ret.rotation.y = tt * 1.6 * (i % 2 ? -1 : 1);
+        const show = p.hum || p.hold || p.queue > 0, s = shot(i), on = p.hold || p.queue > 0 ? 1 : .55; p.ret.visible = show; p.ret.position.copy(lk >= 0 ? P[lk].mon.position.clone().setY(.07 + i * .004) : ptAt(p, p.ang)); p.ret.rotation.y = tt * 1.6 * (i % 2 ? -1 : 1);
         p.ret.scale.setScalar(lk >= 0 ? 1.15 + Math.sin(tt * 10) * .08 : .9); p.mat.opacity = ((lk >= 0 ? .95 : .7) * on + (1 - on) * .25) * (p.hum ? 1 : .6);
         p.dots.forEach((dd, k) => { dd.visible = show; if (show) { const u = ((k + 1) / ND + (p.hold ? tt * .6 : 0)) % 1; path(s.from, s.to, u, dd.position); } });
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
-        const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? (p.paradaJusta ? '¡Réplica!' : '¡Parada!') : p.duck > 0 ? 'Cubierto' :
+        const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? (p.paradaJusta ? '¡Réplica!' : '¡Parada!') : p.queue > 0 ? 'Tiro listo' : p.duck > 0 ? 'Cubierto' :
           p.hum && p.warn > 0 && p.dcd <= 0 ? '¡Cúbrete!' : p.hum && p.hold && lk >= 0 ? '¡Suelta!' : '';
         tg.set(i, '<b>' + p.sc + '</b>' + (mensaje ? ' · ' + mensaje : '')); });
       for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); b.ball.userData.core.rotation.x += dt * 9; b.ball.userData.trail.forEach((sp, k) => { path(b.from, b.to, Math.max(0, u - (k + 1) * .028), sp.position).sub(b.ball.position); }); const q = b.tgt >= 0 ? P[b.tgt] : null;
