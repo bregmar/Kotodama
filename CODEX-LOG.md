@@ -50,6 +50,12 @@
 - En cada cruce se señala la letra de la mejor ruta viable al precio actual, la distancia y los peajes de todo el recorrido. La CPU normal reserva la compra al tomar un peaje y la difícil mira también los siguientes. Se conserva el azar del nivel fácil y la elección de las familias. En Nara se distingue entre buscar galletas y entregarlas.
 - Pendiente para Claude. Contrastar la comprensión de las rutas en familia y los saldos reales a 10 y 25 rondas antes de ajustar las recompensas.
 
+## 2026-12-28 · [PR #801](https://github.com/bregmar/Kotodama/pull/801) · Fiesta · Aves, vegetación reactiva y reflejos en los diez tableros
+
+- Anima el pico, la cola y el parpadeo con un pequeño acontecimiento por especie en los diez tableros. La vegetación cercana responde al paso de las aves.
+- Ajusta el agua al cielo y dibuja los reflejos de los pabellones de Kinkaku-ji y Ginkaku-ji sin duplicar la geometría.
+- Pendiente para Claude. Integrar con el PR #797 para oír el aterrizaje. Revisar la respuesta visual al recorrer los diez tableros y medir el rendimiento en iPad físico.
+
 ## 2026-12-28 · [PR #783](https://github.com/bregmar/Kotodama/pull/783) · Fiesta · Cuatro puestos del festival con señales de precisión y cámara adaptada al tacto
 
 - Takoyaki completa el giro antes de mover los palillos y muestra el tiempo en un aro. Kingyo enseña los peces en agua translúcida con ondas al entrar la red. Shateki señala seis aciertos y separa los juguetes de las baldas. Kakigōri permite seguir el vaivén completo y marca ambos cortes del hielo.
