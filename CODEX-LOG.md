@@ -1,5 +1,10 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #787](https://github.com/bregmar/Kotodama/pull/787) · Fiesta · Miradas, paso lateral y saludos al compartir casilla
+
+- Las fichas anticipan el giro con la mirada, se apartan en el cruce y se saludan al llegar en vez de caerse al azar. Los 18 perfiles distinguen al hablante del oyente. Se conserva la pausa de llegada y se admite una única reacción de voz.
+- Pendiente para Claude. Comprobar el audio integrado al llegar y al cruzarse en iPad físico.
+
 ## 2026-12-28 · [PR #785](https://github.com/bregmar/Kotodama/pull/785) · Publicación de Kotodama 2.35 (v439) · Siete mejoras de Fiesta
 
 - Integra #778, #779, #780, #781, #782, #783, #784. Sincroniza version.json y sw.js en v439. Pasaron las 53 pruebas de Fiesta y la comprobación de sintaxis. La simulación acelerada de la lógica de rutas y turnos de Kinkaku-ji terminó 25 rondas con 100 turnos y 37 minijuegos y duelos, sin errores, sin dibujar el 3D ni reproducir sonido. En la escena WebGL aislada, 25 entregas de sellos con cinco saltos pasaron de 300 geometrías y 26 texturas retenidas a 0 y 1. Se comprobó la salida al menú en tres tamaños, y la migración local desde v438 conservó la caché multimedia y los 11 archivos del juego modificados sin conexión. Las siete ramas aportan 48 capturas.
