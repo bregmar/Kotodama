@@ -874,10 +874,16 @@
                 WT[1]=saludo.alegria * (.30+.19*fuerte);
                 WT[3]=saludo.duda*.44;
                 WT[4]=saludo.asombro*.73;
+                if (saludo.rol) {
+                  WT[0]=Math.max(WT[0],saludo.parpado);
+                  WT[2]=saludo.pausa;
+                  WT[3]=saludo.decision;
+                  alturaVista=.046*(saludo.asombro-saludo.parpado);
+                }
               }
               if (d.mouth) {
                 WT[5]=saludo.alegria*(.66+.34*fuerte);
-                WT[6]=0;
+                WT[6]=saludo.pausa || 0;
                 WT[jaw]=saludo.asombro*.19 + saludo.alegria*fuerte*.18;
               }
             }
