@@ -27,6 +27,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - Pruebas de inventario, reserva, clic, tacto en Chromium y simulación con node tools/fiesta-economia.js --reparto --ruleta. En el modelo de 25 rondas, 500 partidas por tablero, terminan con 40 fichas o más el 46,69 % sin reparto, el 33,21 % alternando compras y el 21,53 % aceptando siempre. El modelo omite duelos, poderes y el uso de artículos comprados en tienda.
 - Para Claude queda contrastar los saldos reales en Shibuya, Kasuga y Nara y probar el menú con mando en iPad.
 
+## 2026-12-28 · [PR #843](https://github.com/bregmar/Kotodama/pull/843) · Fiesta · Ocho tableros con nuevos encuentros y decisiones
+
+Animaciones y elecciones del Fuji, Katsuo-ji, Kinkaku-ji, Ginkaku-ji, Yasaka, Nara, Kasuga y Zōjō-ji. Una segunda visita por jugador después de gastar el primer amuleto. El efecto se explica antes de elegir y se conserva al guardar.
+
+- 32 casos sobre los ocho encuentros, con las dos elecciones, CPU, cancelación y consumo único. También se comprobaron las 40 escenas de los diez guardianes y se capturó Katsuo-ji en tres tamaños.
+- Para Claude queda comprobar en familia la frecuencia de estos hallazgos y si se entienden antes de elegir.
+
 ## 2026-12-28 · [PR #830](https://github.com/bregmar/Kotodama/pull/830) · Publicación de Kotodama 2.40 (v444) · Fiesta
 
 - Integra los PR #821 a #829 con sus nueve historiales. Álbum, conversaciones en español e inglés, rutas, ruleta, celebraciones, diez ceremonias, visitantes, diez minijuegos, materiales, foto de meta y caché de modelos. Sincroniza `version.json` y `sw.js` en v444.
