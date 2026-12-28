@@ -32,7 +32,9 @@ FX2.B = () => { const parts = [], TH = T(), o = new TH.Object3D();
           const k = (opt.noise ? B._nk : 1) * (fronda ? fronda.getX(i) : 1);
           cl[j * 3] = c.r * k; cl[j * 3 + 1] = c.g * k; cl[j * 3 + 2] = c.b * k; j++; } });
       if (opt.ao) { let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, pos[i * 3 + 1]); y1 = Math.max(y1, pos[i * 3 + 1]); } for (let i = 0; i < n; i++) { const k = (opt.ao0 || .55) + .6 * Math.pow((pos[i * 3 + 1] - y0) / ((y1 - y0) || 1), .8); cl[i * 3] *= k; cl[i * 3 + 1] *= k; cl[i * 3 + 2] *= k; } }
-      const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeVertexNormals(); bg.computeBoundingSphere(); return bg; },
+      const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeVertexNormals();
+      if (FX2.bosque && parts.some(([g])=>g.attributes.brote)) alisarFronda(bg,parts);
+      bg.computeBoundingSphere(); return bg; },
     mesh(opt = {}) { const me = new TH.Mesh(B.geometry(opt), opt.mat || new TH.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .75, flatShading: true }, opt.m || {}))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; },
     get n() { return parts.length; } }; return B; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return c.getHex(); };
@@ -136,10 +138,112 @@ FX2.chochin = (r = .6, col = 0xd42a1e) => { const TH = T(), B = FX2.B(); B.add('
 // Cinco coronas irregulares por perfil. Cada una conserva su silueta al
 // girar la cámara. Las variaciones dependen de la rama y no consumen el
 // azar del tablero. Sólo las copias fusionadas se envían a la GPU.
+// Cada gajo lleva una rama de hojas en su borde. La normal de la copa es
+// continua entre gajos, la del abanico se inclina hacia la luz del cielo.
+// 10×18 triángulos para cerezo y arce, 7×20 para pino, 9×18 para momiji.
+// La base irregular del cedro usa 8×14. No se crean mallas por hoja.
+const abanico = (tipo, variante) => {
+  const TH = T(), P=[], C=[], Q=[], H=[];
+  const cedro=tipo==='cone', pino=tipo==='sph', flor=tipo==='sakura';
+  const n=cedro ? 8 : pino ? 7 : tipo==='momiji' ? 9 : 10;
+  const fase=1.396*variante, paso=2*Math.PI/n;
+  const bandas=cedro
+    ? [[.22,-.37,.46],[.433,-.29,.87],[.245,.04,1.14]]
+    : [[.265,-.35,.49],[.443,-.145,.72],[.436,.125,1.03],[.277,.373,1.19]];
+  const punto=(a,r,y,t,luz,brote=1)=>{
+    const x=Math.cos(a), z=Math.sin(a);
+    return [x*r-z*t,y,z*r+x*t,luz,brote,x,Math.max(-.25,2.1*y+.48)+(brote>1 ? .28 : 0),z];
+  };
+  const tri=(a,b,c)=>{
+    for (const v of [a,b,c]) {
+      P.push(v[0],v[1],v[2]); C.push(v[3]); H.push(v[4]); Q.push(v[5],v[6],v[7]);
+    }
+  };
+  const lados=bandas.map(([r,y,luz],k)=>Array.from({length : n},(_,i)=>{
+    const a=paso*i+fase+.092*Math.sin(k*2+i);
+    const ola=.57*Math.cos(a*3+fase)+.43*Math.sin(a*5+.42*k);
+    return punto(a,r*(1+.173*ola),y+ola*(cedro ? .11 : .087),0,luz+.151*ola);
+  }));
+  const base=[0,-.441,0,.37,1,0,-1,0], cima=punto(fase,.035,.507,0,1.27);
+  const techo=lados[lados.length-1];
+  for(let i=0;i<n;i++) {
+    const j=(i+1)%n;
+    tri(base,lados[0][i],lados[0][j]); tri(cima,techo[j],techo[i]);
+    for(let k=1;k<lados.length;k++) {
+      const a=lados[k-1], b=lados[k];
+      tri(a[i],b[i],b[j]); tri(a[i],b[j],a[j]);
+    }
+    const a=i*paso+fase, ola=Math.sin(i*2.39+fase);
+    const alza=cedro ? -.173+.085*ola : (i%2 ? .212 : .031)+.098*ola;
+    if(cedro || pino) {
+      // Abanicos escalonados de agujas, sin un borde recto de cono.
+      const ramas=cedro ? 2 : 3;
+      for(let k=0;k<ramas;k++) {
+        const d=(k-(ramas-1)/2)*.213, t=a+d;
+        const y=alza-.044*k, h=cedro ? -.131 : .021;
+        const pie=punto(t,.205,Math.min(.24,y+.068),0,.47);
+        const l=punto(t,.409,y,.115,.85,1.3), r=punto(t,.433,y,-.119,.61,1.3);
+        const m=punto(t,.447,y+.084,.005,1.22,1.43);
+        const fin=punto(t,.542+.042*Math.cos(k+i),y+h+.057*ola,.035,1.46,2);
+        tri(pie,l,m); tri(pie,m,r); tri(l,fin,m); tri(m,fin,r);
+      }
+    } else {
+      // Hojas de cinco puntas o racimos de flor de cerezo. El nervio
+      // en relieve une la parte ancha de la hoja con su tallo.
+      // El centro comparte vértice y peso de viento con la copa. Una
+      // hoja en la hendidura de dos lóbulos nunca queda en el aire.
+      const centro=lados[i%2 ? 2 : 1][i];
+      const radio=Math.hypot(centro[0],centro[2])+.039;
+      const angulo=Math.atan2(centro[2],centro[0]);
+      const punta=k=>{
+        const t=k*Math.PI/5+1.12*ola;
+        const l=k%2 ? (flor ? .155 : .178) : (flor ? .123 : .095);
+        const v=l*Math.cos(t);
+        return punto(angulo,radio+v*.37,centro[1]-v*.92,l*Math.sin(t),
+          (k%2 ? 1.38 : .79)+.23*ola, k%2 ? 2 : 1.48);
+      };
+      for(let k=0;k<10;k++) tri(centro,punta(k+1),punta(k));
+    }
+  }
+  // El cerezo y el arce comparten el alta de geometría de su variante.
+  // Los identificadores internos de Three también usan Math.random.
+  const g=tipo==='momiji' || tipo==='sakura'
+    ? {attributes:{},userData:{}} : new TH.BufferGeometry();
+  g.attributes.position=new TH.Float32BufferAttribute(P,3);
+  g.attributes.fronda=new TH.Float32BufferAttribute(C,1);
+  g.attributes.brote=new TH.Float32BufferAttribute(H,1);
+  g.attributes.normal=new TH.Float32BufferAttribute(Q,3);
+  g.userData.cedro=cedro;
+  return g;
+};
+// Las piezas de copa ya incluyen sus normales. Se transforman una sola
+// vez al agrupar el árbol y se mantienen las de corteza para las ramas.
+const alisarFronda = (bg,parts) => {
+  const TH=T(), pos=bg.attributes.position, nor=bg.attributes.normal;
+  const v=new TH.Vector3(), inclinacion=new TH.Matrix4(), brote=new Float32Array(pos.count);
+  let inicio=0;
+  for (const [g,m] of parts) {
+    const a=g.attributes, n=a.position.count;
+    if(a.brote) {
+      brote.set(a.brote.array,inicio);
+      inclinacion.copy(m).invert().transpose();
+      for(let i=0;i<n;i++) {
+        v.fromBufferAttribute(a.normal,i).transformDirection(inclinacion);
+        nor.setXYZ(inicio+i,v.x,v.y,v.z);
+      }
+    }
+    inicio+=n;
+  }
+  bg.setAttribute('brote',new TH.Float32BufferAttribute(brote,1));
+};
 const copas = {};
 const copa = (tipo, variante) => {
   const id = tipo + variante;
   if (copas[id]) return copas[id];
+  if (FX2.bosque) {
+    if(tipo==='sakura') copa('ico1',variante);
+    return copas[id] = abanico(tipo,variante);
+  }
   const TH = T(), g = new TH.BufferGeometry(), P = [], C = [];
   const cedro = tipo === 'cone', pino = tipo === 'sph';
   // Conservar el presupuesto de 180 triángulos del arce/cerezo y 140 del pino.
@@ -184,19 +288,21 @@ const copa = (tipo, variante) => {
 };
 let conFronda = true;
 try { conFronda = localStorage.kFzFronda !== '0'; } catch (_) {}
-FX2.follaje = () => {
+FX2.bosque = conFronda;
+try { if(localStorage.kFzBosque==='0') FX2.bosque=false; } catch (_) {}
+FX2.follaje = (clave) => {
   if (!conFronda) return null;
   const b = FX2.B(), add = b.add;
   b.add = (k, x, y, z, ...args) => {
-    if (k === 'sph' || k === 'ico1' || k === 'cone') {
+    if (k === 'sph' || k === 'ico1' || k === 'cone' || k==='momiji') {
       const v = Math.floor(Math.abs(17*x + 31*y + 13*z)) % 5;
-      k = copa(k, v);
+      k = copa(FX2.bosque && clave==='sakura' ? 'sakura' : k, v);
     }
     return add(k, x, y, z, ...args);
   };
   return b;
 };
-const tree = (fn, wind = .045, key = 'tree2', mo = {}) => { const B = (key !== 'rock2' && FX2.follaje()) || FX2.B(), top = []; fn(B, top); const FX = G.FZ_FX; const m = B.mesh({ ao: true, ao0: .68, noise: .08, mat: FX ? FX.vmat(key, Object.assign({ flatShading: true, roughness: .85 }, mo), wind) : null }); const g = new (T().Group)(); g.add(m); g.userData.top = top; return g; };
+const tree = (fn, wind = .045, key = 'tree2', mo = {}) => { const B = (key !== 'rock2' && FX2.follaje(key)) || FX2.B(), top = []; fn(B, top); const FX = G.FZ_FX; const m = B.mesh({ ao: true, ao0: .68, noise: .08, mat: FX ? FX.vmat(key, Object.assign({ flatShading: !FX2.bosque, roughness: .85 }, mo), wind) : null }); const g = new (T().Group)(); g.add(m); g.userData.top = top; return g; };
 const trunk = (B, h, r, col, lean = .15) => { const pts = [[0, 0, 0]]; let x = 0, z = 0; const n = 3; for (let k = 1; k <= n; k++) { x += rnd(-lean, lean); z += rnd(-lean, lean); pts.push([x, h * k / n, z]); } for (let k = 0; k < n; k++) B.seg(pts[k], pts[k + 1], r * (1 - k * .22), 0, col); return pts[n]; };
 // cerezo: tronco oscuro con ramas abiertas y copa ancha de nubes rosas; alfombra de pétalos
 FX2.sakura = (cols = [0xff8fbf, 0xffa6cc, 0xff7ab0, 0xffbcd8]) => tree((B, top) => { const bark = 0x4a2f24, h = 1.5, tp = trunk(B, h, .2, bark);
