@@ -1148,6 +1148,34 @@ function aguaClara(TH, U, espejo) {
       varying float vE;
       #ifdef PABELLON
       uniform vec3 uTemplo, uMedida;
+      #if PABELLON == 1
+      // Los tres islotes del Kinkaku-ji. La copa se refleja en franjas
+      // y bajo la roca nace una sombra con una orla de olas. La dirección
+      // del rayo es común a los tres, sin segunda cámara ni luces nuevas.
+      void islote(inout vec3 color, vec2 centro, float radio, vec2 rumbo, float alto, vec2 ola) {
+        vec2 delta = (centro - vP.xz) / radio;
+        float d = length(delta);
+        if (d > 12.) return;
+        float z = dot(delta,rumbo);
+        float x = dot(delta,vec2(-rumbo.y,rumbo.x)) + ola.x;
+        float h = z*alto + ola.y - (.05-vP.y)/radio;
+        float r = d + .06*ola.y;
+        float sombra = 1.-smoothstep(.72,1.82,r);
+        if (z > 0. && h > -.4 && h < 4.1) {
+          float piso = (.32+.72*floor(max(0.,h-.40)*1.39));
+          float rama = (h-piso)*1.28;
+          float ancho = 1.22-.29*piso;
+          float follaje = 1.-smoothstep(.80,1.10,abs(x)/max(.05,ancho) + .49*rama*rama);
+          float tronco = (1.-smoothstep(.075,.18,abs(x)))*(1.-smoothstep(1.,2.7,h));
+          float pino = max(tronco,follaje*smoothstep(.42,.78,h));
+          vec3 tinta = mix(vec3(.007,.063,.09),vec3(.065,.23,.16),clamp(rama,0.,1.));
+          color = mix(color,tinta,pino*(.75-.45*smoothstep(4.,11.,z)));
+        }
+        color *= 1.-sombra*vec3(.69,.56,.42);
+        float anillo = 1.-smoothstep(.013,.084,abs(r-1.14+.20*ola.x));
+        color += vec3(.17,.46,.42)*anillo*(.31+max(0.,ola.y));
+      }
+      #endif
       // Silueta de la fachada a escala del modelo. La proyección sigue
       // tanto a la cámara como la bajada de marea en Ginkaku-ji.
       vec4 pabellon(vec3 V, vec2 oleaje) {
@@ -1208,7 +1236,12 @@ function aguaClara(TH, U, espejo) {
                        .5 + asin(clamp(R.y, 0., 1.)) * .31831);
         vec3 cielo = texture2D(uDomo, uv).rgb;
         float playa = smoothstep(.26, .96, vE);
-        vec3 col = mix(uDeep, uShallow, .12 + .78 * playa);
+        // Dos corrientes de distinta escala mezclan un canal de jade con
+        // el fondo índigo. La curva de color sigue el relieve de la orilla.
+        float canalAncho = smoothstep(-1.18,1.24,marea.x-.46*marea.y+.27*ondas.x);
+        vec3 hondo = mix(uDeep*vec3(.58,.64,.91), uDeep*vec3(.38,1.28,1.14),canalAncho);
+        vec3 banco = mix(uShallow*vec3(.54,1.06,.96),vec3(.026,.77,.61),.26*uDia);
+        vec3 col = mix(hondo, banco, (.045+.28*canalAncho)*cerca+.63*playa);
         // Las bandas de luz se estrechan en el fondo y se apagan a distancia.
         float red = abs(ondas.x + ondas.y * .63 + marea.x * .48);
         float aaRed = min(.4, fwidth(red));
@@ -1221,10 +1254,21 @@ function aguaClara(TH, U, espejo) {
         float caustica = .68*veta+.55*arco+veta*arco+.8*brillo;
         col += mix(uShallow,vec3(.46,.93,.87),.24) * (.069 + .26 * playa)
                * caustica * cerca * uDia * (1.-aaRed);
-        col = mix(col, cielo, (.124 + fresnel * .73) * (1. - .55 * playa));
+        // Las nubes se disuelven hacia las orillas. Limitar los blancos
+        // en ángulo rasante para que no parezcan mercurio o metal pulido.
+        vec3 reflejado = cielo * mix(vec3(.41,.67,.84),vec3(1.),1.-cerca);
+        col = mix(col, reflejado, (.065 + fresnel * .66) * (1. - .64 * playa));
+        #if defined(PABELLON) && PABELLON == 1
+          vec2 rumbo = -V.xz/max(.001,length(V.xz));
+          float alto = V.y/max(.001,length(V.xz));
+          vec2 oleaje = vec2(.11*ondas.x+.09*rizo, .12*ondas.y+.15*vetaLuz);
+          islote(col,vec2(4.,-3.),1.2,rumbo,alto,oleaje);
+          islote(col,vec2(-1.,1.2),.9,rumbo,alto,oleaje);
+          islote(col,vec2(6.,1.8),.7,rumbo,alto,oleaje);
+        #endif
         #ifdef PABELLON
           vec4 templo=pabellon(V,vec2(.09*ondas.x+.13*rizo,.12*ondas.y+.07*vetaLuz));
-          col=mix(col,templo.rgb,templo.a*(.46+.43*fresnel)*(1.-.53*playa));
+          col=mix(col,templo.rgb,templo.a*(.62+.34*fresnel)*(1.-.39*playa));
         #endif
         // Trazos breves sobre las crestas. Los brillos lejanos no parpadean.
         float l = max(dot(R, uSun), 0.);
@@ -1246,13 +1290,21 @@ function aguaClara(TH, U, espejo) {
         col += mix(uShallow,cielo,.50) * (.11+.21*fresnel) * cresta*cerca*(1.-filtro);
         // El fondo gana profundidad sin perder el reflejo del pabellón.
         col *= mix(vec3(.81,.93,1.03),vec3(1.),max(playa,fresnel));
+        // Hilos de nácar. La contraola fragmenta la cresta en medias
+        // lunas. El ancho de píxel suaviza la línea al girar el tablero.
+        float riel = abs(rizo + .33*vetaLuz-.38*ondas.x);
+        float anchoLuz = min(.38,fwidth(riel));
+        float lunar = (1.-smoothstep(.025,.12+anchoLuz,riel)) * smoothstep(.36,.94,ondas.y-.29*vetaLuz);
+        float perla = cerca * (1.-2.3*anchoLuz) * lunar;
+        col += mix(uRebote,vec3(.56,.98,1.),.74) * perla * (.24+.45*brillo+.34*frente);
         // La primera onda avanza por la orilla. La segunda se rompe en arcos.
         float fase = .5 + .5 * marea.y;
         float borde = vE + .036 * marea.x + .014 * ondas.y + .008 * vetaLuz;
         float aa = min(.04, fwidth(borde));
         float ola = 1. - smoothstep(.008, .039 + aa, abs(borde - .918));
         float rastro = 1. - smoothstep(.004, .027 + aa, abs(borde - .812 - .035 * fase));
-        float espuma = uFoam * ((.6 + .18 * marea.y) * ola + .56 * rastro * fase * fase) * (.48 + .52 * cerca);
+        float encaje = smoothstep(-.71,.69,vetaLuz-.43*ondas.y);
+        float espuma = uFoam * ((.38+.36*encaje+.15*marea.y)*ola + .53*rastro*fase*fase) * (.48 + .52 * cerca);
         col = mix(col, mix(cielo, vec3(.79, .99, 1.), uDia), espuma);
         float alfa = mix(.83, 1., max(playa, fresnel)) * uOp + espuma * .22;
         gl_FragColor = vec4(col, min(1., alfa));
