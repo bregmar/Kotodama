@@ -320,6 +320,26 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
     finally { tg.rm(); } } };
 
 // ===================== DUELO 2) Tsunahiki: jalar la cuerda =====================
+// Al cambiar de orientación (o al tirar de la cuerda) respetar el ancho
+// de las dos siluetas. La Stage ya añade distancia en vertical.
+const planoTorneo = (st, ancho, fondo, alto, centro) => {
+  const at = new (T().Vector3)(0,centro,0);
+  let aspecto, seguimiento = 0;
+  return (desvio=0,dt=0) => {
+    if (aspecto !== st.cam.aspect) {
+      aspecto = st.cam.aspect;
+      const margen = ancho/(aspecto*Math.tan(st.cam.fov*Math.PI/360));
+      st.look(at, Math.max(fondo, margen/(st.portrait?1.3:1)), alto);
+      st.camP.copy(st.camT);
+    }
+    if (!desvio && !seguimiento) return;
+    seguimiento += (desvio-seguimiento)*(1-Math.exp(-5*dt));
+    at.x = st.camAt.x = st.camT.x = seguimiento;
+  };
+};
+// Ritmo compartido de arranque, descanso y esprint. El promedio sigue
+// dependiendo de la dificultad. No se modifica por ir ganando o perdiendo.
+const ritmoSoga = t => t < 2 ? .84 : t < 5 ? 1.06 : t < 8 ? .91 : t < 10 ? 1.02 : 1.18;
 DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toca lo más rápido que puedas para traer la cinta roja a tu lado. 12 segundos.', how: () => '👆 Toca rápido',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#9fd3ff', '#d7efff', '#fff4d6'], 0x8fbf6a, 2.6, { d: 9.2, h: 1.9, y: 1.1 });
     // tsuna de paja torcida y moño kōhaku al centro (antes un cilindro liso y una caja roja)
@@ -378,6 +398,22 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       '<div style="position:relative;margin:7px 5px 3px;height:10px;border-radius:8px;background:linear-gradient(90deg,' + C.COLS[0] + ',#fff3bf 50%,' + C.COLS[1] + ')"><i style="display:block;position:absolute;left:50%;width:2px;height:16px;top:-3px;background:#fff"></i><em style="position:absolute;top:50%;left:50%;width:14px;height:14px;border:3px solid white;box-shadow:0 0 0 2px #2f1637;transform:translate(-50%,-50%) rotate(45deg);border-radius:4px;background:#ffb022"></em></div>';
     document.getElementById('fzov').appendChild(pulso);
     const totales = pulso.querySelectorAll('b'), avance = pulso.querySelector('em');
+    const titulo = pulso.querySelector('span'), plano = planoTorneo(st,4.12,8.45,2.12,1.1);
+    plano();
+    totales.forEach((v,i) => {
+      v.style.cssText = 'background:'+C.COLS[i]+';min-width:2.6em;border-radius:10px;text-align:center;color:#fff;text-shadow:0 1px 3px #211435';
+    });
+    let anuncio = '', signo = 0;
+    const senal = (ventaja,t) => {
+      const texto = Math.abs(ventaja)>=18 ? '¡Casi en la meta!' : t >= 9 ? '¡Último esfuerzo!' : !ventaja ? 'Tirones iguales' :
+        ventaja>0 ? 'Ventaja +' + ventaja + '   ›' : '‹   Ventaja +' + (-ventaja);
+      if (anuncio !== texto) { titulo.textContent = anuncio = texto; titulo.style.color = t>=9 || Math.abs(ventaja)>=18 ? '#ffdb6b' : '#fff6d9'; }
+      if (Math.abs(ventaja)>=3 && signo !== Math.sign(ventaja)) {
+        const remontada = signo !== 0;
+        signo = Math.sign(ventaja);
+        if (remontada) st.burst(rib.position,[C.COLS[signo>0?1:0],'#ffdd82'],8,{spd:2,life:360});
+      }
+    };
     let x = 0, pulls = 0, done = true, elapsed = 0;
     const tap = i => {
       const p = P[i];
@@ -393,17 +429,22 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     P.forEach((p,i) => { aviso(i,'¡Tira!'); p.count = p.acc = 0; p.lastPull = -1; p.rate = G.FZ_K(p.cpu,'f',rnd(5.4,6.8)); });
     await C.countdown(); done = false;
     await F.runLoop(st, (t, dt) => {
-      elapsed = t; ck.set(t);
+      const paso = Math.max(0,Math.min(dt,12-(t-dt)));
+      elapsed = Math.min(t,12); ck.set(elapsed);
       if (Math.abs(pulls)>=12 && Math.abs(pulls)<23) st.toma?.preparar?.(350);
-      P.forEach((p, i) => { if (p.cpu && (p.acc += p.rate*dt) >= 1) { p.acc--; tap(i); } });
+      P.forEach((p, i) => { if (p.cpu && (p.acc += p.rate*paso*ritmoSoga(elapsed-paso*.5)) >= 1) { p.acc--; tap(i); } });
+      senal(pulls,elapsed);
       x += (Math.max(-1,Math.min(1,pulls*.045)) - x) * (1 - Math.exp(-24*dt));
+      plano(x*1.48,dt);
       marker.position.x = rib.position.x = rope.position.x = x * 2;
       avance.style.left = (50 + x * 50) + '%';
       rib.rotation.z = .16 * ((P[0].pull || 0) - (P[1].pull || 0)) / .19;
       marker.scale.setScalar(1 + Math.max(0, Math.abs(x) - .68) * 1.5);
       P.forEach((p, i) => { p.mon.position.x = (i ? 2.6 : -2.6) + x * 2; p.pull = Math.max(0,(p.pull || 0) - dt);
         const lean = Math.sin(Math.PI * p.pull / .19);
-        p.mon.rotation.z = (i ? -1 : 1) * (.10 + lean * .12);
+        const resiste = Math.max(0,x*(i?-1:1));
+        p.mon.rotation.z = (i ? -1 : 1) * (.08 + lean * .105 + resiste*.075);
+        totales[i].style.transform = 'scale(' + (1+.095*lean) + ')';
         p.mon.position.y = .015 - lean*.012; }); return t >= 12 || Math.abs(pulls) * .045 >= 1; });
     if (pulls) st.toma?.destacar?.('¡Último tirón!',P[0].count+' a '+P[1].count+' tirones',rib.position);
     done = true; ck.rm(); off(); pulso.remove();
@@ -546,6 +587,19 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
     finally { tg.rm(); } } };
 
 // ===================== DUELO 6) Daruma otoshi =====================
+// Una decisión al pasar por el centro, independiente de los FPS. Anotar
+// cuándo intentará dar el golpe. La aguja vista por el jugador decide el acierto.
+const intentoDaruma = (p, azar=Math.random) => {
+  const pasada = Math.floor(p.ph/Math.PI + .5);
+  if (pasada !== p.pasada) {
+    p.pasada = pasada;
+    const error = [.61,.455,.35][p.cpu-1];
+    p.golpe = azar() < [.23,.14,.06][p.cpu-1] ? Infinity : pasada*Math.PI + (2*azar()-1)*error;
+  }
+  if (p.ph < p.golpe) return false;
+  p.golpe = Infinity;
+  return true;
+};
 DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de debajo del daruma con tu martillo. Toca cuando la aguja esté en la zona verde. Si fallas dos veces, la torre se tambalea y pierdes una pieza. ¡Gana quien saque las 5 primero!', how: () => '👆 Toca en lo verde',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x9a968c, 3, { d: 7, h: 1.6, y: 1.1 });
     const CL = [0xe0262e, 0x3d8bff, 0xffc21a, 0x3cc47c, 0x9b6bff];
@@ -556,7 +610,9 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
       const head = new TH.Mesh(lathe3([[0, -.2], [.085, -.2], [.1, -.185], [.11, -.12], [.112, 0], [.11, .12], [.1, .185], [.085, .2], [0, .2]], 24), new TH.MeshStandardMaterial({ color: 0xc08a50, map: grainT, roughness: .4 })); head.rotation.z = Math.PI / 2; head.castShadow = true; m.add(head);
       [-.15, .15].forEach(x => { const r = mesh(new TH.TorusGeometry(.111, .012, 5, 24), dk, x, 0, 0); r.rotation.y = Math.PI / 2; m.add(r); });
       const hd = mesh(new TH.CylinderGeometry(.028, .034, .95, 10), wd, 0, 0, .5); hd.rotation.x = Math.PI / 2; m.add(hd); const cap = mesh(new TH.CylinderGeometry(.04, .04, .1, 10), dk, 0, 0, .95); cap.rotation.x = Math.PI / 2; m.add(cap); return m; };
-    const inicio = rnd(0, 6);
+    const inicio = Math.PI/2;
+    const plano = planoTorneo(st,3.98,7.36,1.85,1.1);
+    plano();
     P.forEach((p, i) => { const g = new TH.Group(); g.position.set(i ? 1.2 : -1.2, 0, .6); sc.add(g); p.blocks = CL.map((c, k) => { const b = block(c); b.position.y = .14 + k * .29; g.add(b); return b; });
       const d = G.FZ_DARUMA3D ? G.FZ_DARUMA3D({ col: 0xc8161d, s: .4, eyes: 2, lite: true }) : (G.FZ_PARTS.daruma ? G.FZ_PARTS.daruma(.55) : mesh(new TH.SphereGeometry(.4, 16, 12), Mt(0xd7261e))); d.position.y = 5 * .29 + DY; g.add(d);
       const s0 = i ? -1 : 1, pv = new TH.Group(); pv.position.set(s0 * .63, .14, -.95); g.add(pv); const mm = mallet(); mm.position.z = .95; mm.rotation.y = Math.PI; pv.add(mm); pv.userData.rest = s0 * .55; // el mango va hacia atrás: se ve la cabeza junto a la pieza de abajo
@@ -564,30 +620,61 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
       Object.assign(p, { g, d, pv, ph: inicio, miss: 0, left: 5 }); });
     // golpe del mazo: entra rápido, pega a la pieza de abajo y regresa (k de 0 a 1 dentro del mismo tween)
     const swing = (p, k, miss) => { const r = p.pv.userData.rest, hit = miss ? -r * .35 : 0; p.pv.rotation.y = k < .3 ? r + (hit - r) * Math.pow(k / .3, 2) : hit + (r - hit) * Math.min(1, (k - .3) / .7); };
-    const box = document.createElement('div'); box.className = 'fz-meters fz-ot'; box.innerHTML = P.map((p, i) => `<div class="fz-otw ${i ? 'r' : 'l'}" style="--c:${C.COLS[i]}"><div class="fz-otn"><img src="${S0.pl[i].c.pj && C.pjCut ? C.pjCut(S0.pl[i].c.pj) : C.img(S0.pl[i].c)}" alt=""><span>${C.esc(S0.pl[i].name)}</span><em>${i ? '▶' : '◀'}</em></div><div class="fz-meter"><i></i><b></b></div></div>`).join(''); /* Mario: cada barra con la cara y el nombre, del lado de su personaje */ document.getElementById('fzov').appendChild(box); const needles = [...box.querySelectorAll('b')];
+    const box = document.createElement('div'); box.className = 'fz-meters fz-ot';
+    box.style.cssText = 'gap:3%;top:calc(env(safe-area-inset-top) + clamp(41px,9vh,100px))';
+    box.innerHTML = P.map((p, i) => `<div class="fz-otw ${i?'r':'l'}" style="--c:${C.COLS[i]};min-width:0;background:linear-gradient(#362e55,#161736);border-width:2px;box-shadow:0 4px #120f29,0 6px 10px #21103255">
+      <div class="fz-otn" style="color:#fff7db"><img src="${S0.pl[i].c.pj && C.pjCut ? C.pjCut(S0.pl[i].c.pj) : C.img(S0.pl[i].c)}" alt=""><span>${C.esc(S0.pl[i].name)}</span><em style="color:#ffdb82;white-space:nowrap"></em></div>
+      <div class="fz-meter" style="background:linear-gradient(90deg,#e86c6a,#ffd26d 41.5%,#32c792 41.5%,#32c792 58.5%,#ffd26d 58.5%,#e86c6a);border-color:#fff0c0">
+        <i style="position:absolute;left:41.5%;right:41.5%;top:0;bottom:0;box-shadow:0 0 0 2px #164044"></i>
+        <b style="background:#fff;box-shadow:0 0 0 1px #28182d"></b></div></div>`).join('');
+    document.getElementById('fzov').appendChild(box);
+    const needles = [...box.querySelectorAll('b')], tantos = box.querySelectorAll('em');
     const tg = F.tags(st, P.map(p => p.g), 'sm'); // La aguja frena al cruzar el verde, sin ensanchar la zona de acierto.
     const val = p => { const v = Math.sin(p.ph); return .5 + .5*v*(.42+.58*v*v); }, ok = (p) => Math.abs(val(p) - .5) < .085; /* Mario: zona verde más chica (antes .12) */ let done = true;
-    const score = (p,i) => tg.set(i,(5-p.left) + ' / 5' + (p.miss ? ' · Un fallo' : ''));
-    const tap = async (i) => { const p = P[i]; if (done || p.busy || p.left === 0 || window.kPause?.paused) return; p.busy = true; if (ok(p)) { const b = p.blocks[5 - p.left]; b.material.emissive.setHex(0); p.left--; C.sfx.hit(); const x0 = b.position.x;
+    const score = (p,i) => {
+      if (tantos[i]) tantos[i].textContent=(5-p.left) + '/5';
+      tg.set(i, p.miss ? 'Un fallo' : p.left === 1 ? 'Última' : '');
+    };
+    const tap = async (i) => { const p = P[i]; if (done || p.busy || p.left === 0 || window.kPause?.paused) return; p.busy = true;
+      if (ok(p)) {
+        const centro = Math.abs(val(p)-.5) < .03;
+        aviso(i,centro ? '¡Perfecto!' : '¡Bien!','bien');
+        const b = p.blocks[5 - p.left];
+        st.burst(b.getWorldPosition(new TH.Vector3()), centro ? ['#ffcb49','#fff9c6'] : ['#ffdcac'], centro?9:5,{spd:2,life:280});
+        b.material.emissive.setHex(0); p.left--; C.sfx.hit(); const x0 = b.position.x;
         const above = p.blocks.slice(5 - p.left).concat(p.d), base = above.map(o => o.position.y);
         await st.tween(290, k => {
           const fall = Math.max(0,(k-.48)/.52);
           above.forEach((o,j) => { o.position.y = base[j] - .29*fall*fall; });
           swing(p, k); const kb = Math.max(0, (k - .25) / .75); b.position.x = x0 + (i ? 1 : -1) * 3 * kb; b.rotation.z = (i ? -1 : 1) * kb * 2.4; }); b.visible = false; score(p,i); }
-      else { p.miss++; C.tone(160, 0, .15, 'sine', .1); await st.tween(400, k => { swing(p, k, 1); p.g.rotation.z = Math.sin(k * Math.PI * 4) * .08 * (1 - k); }); if (p.miss >= 2) { p.miss = 0; if (p.left < 5) { p.blocks[5-p.left].material.emissive.setHex(0); p.left++; const b = p.blocks[5 - p.left]; b.visible = true; b.position.x = b.rotation.z = 0; p.blocks.slice(5 - p.left).forEach((o, k) => o.position.y = .14 + k * .29); p.d.position.y = p.left * .29 + DY; } act(p.mon, 'fall', 1); } score(p,i); }
+      else { p.miss++;
+        aviso(i,p.miss===2 && p.left<5 ? 'Pierdes una' : 'Fallo','alto');
+        C.tone(160, 0, .15, 'sine', .1); await st.tween(400, k => { swing(p, k, 1); p.g.rotation.z = Math.sin(k * Math.PI * 4) * .08 * (1 - k); }); if (p.miss >= 2) { p.miss = 0; if (p.left < 5) { p.blocks[5-p.left].material.emissive.setHex(0); p.left++; const b = p.blocks[5 - p.left]; b.visible = true; b.position.x = b.rotation.z = 0; p.blocks.slice(5 - p.left).forEach((o, k) => o.position.y = .14 + k * .29); p.d.position.y = p.left * .29 + DY; } act(p.mon, 'fall', 1); } score(p,i); }
       tg.place(); p.busy = false; };
     const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
     P.forEach((p,i) => { score(p,i); aviso(i,'Espera'); }); tg.place();
     await C.countdown(); done = false;
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { // Queda una sola pieza. La aguja respira al entrar en la franja de ataque.
-      const ritmo = ok(p) && (p.left === 1 || p.miss) ? .72 : 1;
-      // Marcar justo la pieza al alcance del mazo, incluso al recuperar
-      // una perdida. La segunda oportunidad mantiene el ancho del verde.
-      if (p.left > 0) p.blocks[5-p.left].material.emissive.setHex(
-        p.busy ? 0 : ok(p) ? 0x4aa649 : p.miss ? 0x96310d : 0x261209);
-      p.ph += dt * (3 + (5 - p.left) * .5) * ritmo; needles[i].style.left = (val(p) * 100) + '%'; const ready = !done && !p.busy && ok(p);
-      aviso(i, ready ? (p.left === 1 ? '¡Remata!' : '¡Golpea!') : 'Espera', ready ? 'ya' : 'espera');
-      if (t <= 40 && p.cpu && !p.busy && Math.random() < dt * 4 && (ok(p) || Math.random() < G.FZ_P(p.cpu, .12))) tap(i); }); if (P.some(p=>p.left === 0) || t >= 40) done = true;
+    await F.runLoop(st, (t, dt) => {
+      plano();
+      if (P.some(p=>p.miss || p.left===1)) tg.place();
+      P.forEach((p, i) => {
+        const ritmo = ok(p) && (p.left === 1 || p.miss) ? .72 : 1;
+        p.ph += dt * (2.48 + (5-p.left)*.45)*ritmo;
+        const punto = val(p);
+        needles[i].style.left = punto * 100 + '%';
+        const ready = !done && !p.busy && ok(p);
+        // La pieza y la barra muestran la misma ventana de tiempo.
+        if (p.left > 0) p.blocks[5-p.left].material.emissive.setHex(
+          p.busy ? 0 : ready ? 0x4aa649 : p.miss ? 0x96310d : 0x261209);
+        const cerca = Math.abs(punto-.5)<.24 && (punto-.5)*Math.cos(p.ph)<0;
+        if (ready!==p.luz) {
+          p.luz = ready;
+          needles[i].style.boxShadow = ready ? '0 0 0 3px #62f3c6,0 0 14px #40e9a6' : '0 0 0 1px #28182d';
+        }
+        if (!p.busy) aviso(i, ready ? (p.left === 1 ? '¡Remata!' : '¡Golpea!') : cerca ? 'Prepárate' : 'Espera', ready ? 'ya' : 'espera');
+        if (t <= 40 && p.cpu && intentoDaruma(p) && !p.busy) tap(i);
+      });
+      if (P.some(p=>p.left === 0) || t >= 40) done = true;
       return done && !P.some(p=>p.busy); });
     done = true; off(); box.remove();
     const w = P[0].left === P[1].left ? await precision(S0,P) : P[0].left < P[1].left ? 0 : 1;
