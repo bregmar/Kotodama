@@ -284,6 +284,7 @@
     const s=K.games?._fz?.(), elenco=s?.pl;
     const actor=elenco?.find(p=>p.c?.pj===k);
     const detras=actor&&elenco.some(p=>p.lan>actor.lan);
+    const racha=natural&&actor ? K.games.FZ_CARACTER?.leer(s,elenco.indexOf(actor))?.saldo || 0 : 0;
     const energia=e==='gana'||e==='festeja'||e==='goshuin'?1:
       e==='pierde'||e==='auch'?-1:e==='turno'&&detras?.73:0;
     const impulso=natural&&energia?Math.min(1.18,Math.max(.72,690/timbres[k][0])):0;
@@ -306,7 +307,11 @@
       const cierre = e==='wow' || e==='visita' ? 0 : Math.max(0,(x-2.4)/1.6);
       const matiz = natural ? tono*(.89-.32*aire) - timbres[k][4]*cierre : tono;
       const acentoEmotivo=impulso*energia*.53*Math.exp(-2*(x-centro)**2)*(1-aire);
-      const curva=matiz+acentoEmotivo;
+      // En la toma hablada, abrir la última vocal al recuperar confianza
+      // o sostener la primera al volver a intentarlo tras dos derrotas.
+      const gestoRacha=(e==='turno'||e==='visita'||e==='respuesta') && Math.abs(racha)>=2 ?
+        acentoLocal*(racha>0 ? .93*Math.exp(-2*(x-2.9)**2) : .81*Math.exp(-4*(x-.94)**2)-.28*cierre) : 0;
+      const curva=matiz+acentoEmotivo+gestoRacha;
       valores.push(curva);
       suma += i===0 || i===n ? curva*.5 : curva;
     }
@@ -382,7 +387,7 @@
     fx.onended = () => fx.disconnect();
     fx.start(start);
   };
-  // Dos gestos vocales originales por personaje. La glotis excita las
+  // Gestos vocales originales por personaje. La glotis excita las
   // resonancias de una vocal que se abre al preguntar y se cierra al asentir.
   // Fundamental, primer y segundo formante abiertos (Hz), duración (ms), aire.
   const gargantas = {
@@ -407,12 +412,42 @@
     soplo:[.91,.87,.184,.23,2.5,.77],
     grave:[.94,.83,.093,.36,1.05,.83]
   };
+  // Interjecciones sin palabras. En cada sílaba se indican el intervalo
+  // dentro de la llamada, la curva de la glotis, los dos formantes de la
+  // vocal, el acento y la cantidad de aire. Se articulan en la garganta
+  // del personaje, antes de medir la apertura de su boca.
+  const gestosDeRonda={
+    risa:   [1.91,[[0,.46,1.04,1.22,.09,.87,1.16,.82,1.9],
+                   [.37,.77,1.16,1.03,.15,1.06,1.02,1,1.4],
+                   [.67,1,1.02,.94,.09,.98,.91,.49,2.2]]],
+    aliento:[1.60,[[0,.48,.90,1.01,.09,.52,.79,.55,2.2],
+                   [.36,1,.95,1.21,.19,.88,1.13,1,.82]]],
+    firme:  [1.44,[[0,.67,.97,.85,.035,.49,.69,.78,.73],
+                   [.62,1,1.13,.91,.08,.78,.78,1,2.11]]],
+    duelo:  [1.73,[[0,.61,.91,1.04,.19,.69,1.15,.66,1.7],
+                   [.53,1,1.04,1.3,-.16,1,.94,1,.90]]]
+  };
+  // El gesto usa el fraseo de cada figura. Desplazamiento de la sílaba
+  // tónica, apertura de glotis, paso de aire, vibración y frecuencia del trino.
+  const diccionGesto={
+    neko:     [.12,.56,.85,.042,6],     kitsune: [-.15,.44,1.2,.026,7],
+    komaa:    [.25,.46,.78,.016,4],    komaun:  [-.22,.65,1.6,.037,4],
+    kappa:    [.13,.71,1.23,.055,8],   tengu:   [-.14,.54,.64,.021,8],
+    raijin:   [.22,.38,1.68,.063,9],   ryu:     [-.28,.51,1.54,.038,6],
+    inoshishi:[.21,.41,1.76,.058,5],   zumian:  [.29,.73,.95,.015,3],
+    samurai:  [-.25,.51,.69,.013,5],   geisha:  [.09,.62,1.28,.035,6],
+    grulla:   [-.11,.37,1.21,.042,7],  fenix:   [.18,.47,1.03,.033,8],
+    kodama:   [-.27,.68,1.61,.085,10], buda:    [.06,.75,.81,.015,4],
+    monje:    [-.06,.63,.94,.023,4],   hakuryu: [-.23,.42,1.73,.061,7]
+  };
   function murmullo(a,k,responde,matiz) {
     const forma=Object.prototype.hasOwnProperty.call(llamadas,matiz) && llamadas[matiz];
-    const id = k + (forma ? matiz : responde ? '!' : '?');
+    const verso=Object.prototype.hasOwnProperty.call(gestosDeRonda,matiz) && gestosDeRonda[matiz];
+    const id = k + (forma||verso?matiz:'') + (responde ? '!' : '?');
     if (ecos.has(id)) return ecos.get(id);
     const [hz,f1,f2,ms,aire] = gargantas[k], fs = 16000, tau = 2*Math.PI;
-    const b = a.createBuffer(1,Math.round(ms*fs*(responde ? .00089 : .001)),fs);
+    const [acento,apertura,aireExtra,vibrato,ritmo]=diccionGesto[k];
+    const b = a.createBuffer(1,Math.round(ms*fs*(responde ? .00089 : .001)*(verso?verso[0]:1)),fs);
     const x = b.getChannelData(0);
     // Filtros de dos polos. Coeficientes nuevos solo cada milisegundo.
     function formante(ancho) {
@@ -434,24 +469,42 @@
     for (let i=0;i<x.length;i++) {
       const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
       const abre=Math.min(1,u/ataque), cierra=Math.max(0,(u-final)/(1-final));
-      const boca=abre*abre*(3-2*abre)*(1-cierra*cierra*(3-2*cierra))*(.74+.26*arco);
+      let boca=abre*abre*(3-2*abre)*(1-cierra*cierra*(3-2*cierra))*(.74+.26*arco);
+      let peso=0, tonica=0, baja=0, alta=0, exhala=0;
+      if(verso) {
+        const frase=u+(acento+(responde?-.09:0))*u*(1-u);
+        for(const sil of verso[1]){
+          if(frase<sil[0]||frase>sil[1])continue;
+          const t=(frase-sil[0])/(sil[1]-sil[0]), seno=Math.sin(Math.PI*t);
+          const w=seno*seno*sil[7];
+          peso+=w;
+          tonica+=w*(sil[2]+(sil[3]-sil[2])*t+sil[4]*seno);
+          baja+=w*sil[5]; alta+=w*sil[6];
+          exhala+=w*sil[8]*(1.59-.95*t);
+        }
+        const inv=1/Math.max(.00001,peso);
+        tonica*=inv;
+        tonica+=vibrato*arco*Math.sin(tau*i*ritmo/fs)+(responde?.09-.22*u:0);
+        baja*=inv; alta*=inv; exhala*=inv*aireExtra;
+        boca=Math.min(1,.18+1.14*Math.sqrt(peso));
+      }
       const corte=forma ? forma[3]*Math.exp(-138*(u-.48)**2) : 0;
-      const tono=forma ? forma[0]+u*(forma[1]-forma[0])+arco*forma[2]-.215*corte :
+      const tono=verso ? tonica : forma ? forma[0]+u*(forma[1]-forma[0])+arco*forma[2]-.215*corte :
         responde ? 1.10+.16*arco-.34*u : .93+.38*u-.09*arco;
       fase=(fase+hz*(tono+.021*Math.sin(11*u+hz*.01)+deriva)/fs)%1;
       semilla=(Math.imul(1664525,semilla)+1013904223)>>>0;
       const ruido=semilla/2147483648-1;
       deriva+=.035*(ruido*.044-deriva);
       soplido+=.38*(ruido-soplido);
-      const ancho=.69-.12*boca;
+      const ancho=verso?apertura+.12*(1-boca):.69-.12*boca;
       const pulso=fase<ancho ? Math.sin(tau*fase/ancho)*(.8+.2*Math.sin(Math.PI*fase/ancho)) : 0;
-      const soplo=aire*(ruido-soplido)*(1.25-.94*boca)*(forma ? forma[4] : 1);
+      const soplo=aire*(ruido-soplido)*(1.25-.94*boca)*(verso ? exhala : forma ? forma[4] : 1);
       const voz=pulso+soplo;
-      const cuerpo=grave(i,280+(f1-280)*boca,voz);
+      const cuerpo=grave(i,280+((verso?f1*baja:f1)-280)*boca,voz);
       const destino=forma ? (forma[5]-1)*f2 : responde ? -160 : 190;
-      const luz=brillo(i,925+(f2-925)*boca+destino*u*boca,voz);
+      const luz=brillo(i,925+((verso?f2*alta:f2+destino*u)-925)*boca,voz);
       const nariz=nasal(i,hz*1.12+64,voz);
-      const gesto=forma ? arco*(1-corte) : arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
+      const gesto=verso ? peso : forma ? arco*(1-corte) : arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
       x[i]=gesto*((.34+.66*boca)*(cuerpo+.56*luz)+.35*(1-boca)*nariz+.06*voz);
       pico=Math.max(pico,Math.abs(x[i]));
     }

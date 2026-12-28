@@ -432,6 +432,29 @@ const encuentro = (panel, lista, vista, TH) => {
     ctx.restore();
   };
   const juntas=[v().set(354,254,0),v().set(566,254,0)], manoDragon=v();
+  // Abrazo de hombros. Los cuernos, el filo y el abanico requieren otra
+  // distancia de seguridad. En esas parejas se conserva el saludo de palma.
+  const mejillas={
+    neko:89,kitsune:85,kappa:92,komaa:108,komaun:108,kodama:77,
+    inoshishi:92,zumian:96,monje:80,buda:80
+  };
+  const junto=actores.length===2 && actores.every(a=>a.rig && mejillas[a.u.pj]);
+  const abrazo=t=>junto ? cuenta(.61,.945,t)-cuenta(1.125,1.415,t) : 0;
+  const abrazoCorto=(x,y,k)=>{
+    // Nudo japonés de dos lazadas que se deshace al soltar los hombros.
+    ctx.save();
+    ctx.translate(x,y);ctx.scale(k,k);ctx.globalAlpha=k;
+    for(const [color,ancho] of [['#a7492a',9],['#ffd35c',6],['#fff2b6',2]]) {
+      ctx.strokeStyle=color;ctx.lineWidth=ancho;ctx.lineCap='round';
+      for(const d of [-1,1]){
+        ctx.beginPath();ctx.moveTo(0,0);
+        ctx.bezierCurveTo(31*d,-38,45*d,4,8*d,-1);
+        ctx.quadraticCurveTo(2*d,0,20*d,14);
+        ctx.stroke();
+      }
+    }
+    chispa(0,-2,12,.46,'#fffdf3');ctx.restore();
+  };
   const toma=(a,t,toque,apoyo)=>{
     const {modelo,u,lado:d}=a, atras=!d;
     const cabeza=cuenta(.02,.44,t)-cuenta(.84,1.27,t);
@@ -453,7 +476,8 @@ const encuentro = (panel, lista, vista, TH) => {
       if(u.ojosMundo){u.ojosMundo(boca);boca.addScaledVector(frente,h*.105);boca.y-=h*.157;}
       else boca.copy(centro).addScaledVector(frente,h*.19).addScaledVector(eje.set(0,1,0),h*.135);
     }
-    const giro=d*((u.flyer ? .72 : solo ? .52 : .16)+(u.flyer ? .08 : .25)*cabeza);
+    const unido=abrazo(t);
+    const giro=d*((u.flyer ? .72 : solo ? .52 : .16)+(u.flyer ? .08 : .25)*cabeza-.28*unido);
     const angulo=Math.atan2(frente.x,frente.z)-giro;
     const dist=h*retroceso*(u.flyer?3.72:2.57);
     cam.position.set(centro.x+Math.sin(angulo)*dist,centro.y+.075*h,centro.z+Math.cos(angulo)*dist);
@@ -474,8 +498,11 @@ const encuentro = (panel, lista, vista, TH) => {
           // recoge antes de que termine de bajar el hombro.
           const flex=cuenta(.27,.58,t)-cuenta(.70,1.10,t);
           const hondo=atras?.25:.58;
-          girar(m.codo,m.brazo,m.d*.93,atras?.05:.20,hondo,alzar*(manga?.82:1));
-          girar(m.palma,m.codo,m.d*.83,atras?.31:.59,hondo,flex);
+          const alto=atras?.05:manga?.20:.29;
+          // Abrir primero el codo hacia la palma. Tras el choque rodear
+          // al aliado por detrás con el brazo, sin modificar la longitud.
+          girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
+          girar(m.palma,m.codo,m.d*.83,atras?.31:.69-.82*unido,hondo-1.23*unido,Math.max(flex,unido));
         }
       }
       if(a.cabeza?.isBone && d){
@@ -484,7 +511,7 @@ const encuentro = (panel, lista, vista, TH) => {
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*.24*cabeza));
         eje.set(0,0,1).applyQuaternion(mundo).applyQuaternion(inversa);
         const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t);
-        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*ladea));
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*(ladea-.154*unido)));
       }
       if(a.cuerpo){
         // La cola ondula en tres dimensiones. Comprobar el encuadre sobre
@@ -506,7 +533,7 @@ const encuentro = (panel, lista, vista, TH) => {
         else r.render(escena,cam);
       } finally { escena.children.pop(); }
       if(a.rig){
-        if(acerca>0)for(const m of a.manos)proyectar(m,h);
+        if(acerca>0 || junto)for(const m of a.manos)proyectar(m,h);
         if(atras){
           for(const m of a.manos){
             const p=m.borde;
@@ -518,9 +545,16 @@ const encuentro = (panel, lista, vista, TH) => {
           const tx=trio?junta.x:460, ty=trio?junta.y:241;
           // Desplazar el salto, sin invadir al aliado con la cabeza ni
           // sacar las orejas del plano. Un par de píxeles de compresión.
-          const alcance=Math.max(tam*.176,d*m.x*tam*.5-1.2);
-          x+=(tx-d*alcance-x)*acerca;
-          y+=(Math.max(tam*.397, Math.min(tam*.58,ty+m.y*tam*.5))-y)*acerca;
+          const alcance=Math.max(tam*.162,d*m.x*tam*.5-2.8);
+          // Cerrar con una única curva. El abrazo parte del contacto
+          // alcanzado, evitando retroceder primero hacia el punto inicial.
+          const avanza=junto ? cuenta(.24,.595,t)*(1-cuenta(1.06,1.42,t)) : acerca;
+          x+=(tx-d*alcance-x)*avanza;
+          y+=(Math.max(tam*.397, Math.min(tam*.58,ty+m.y*tam*.5))-y)*avanza;
+          if(unido>0){
+            x+=(460-d*mejillas[u.pj]-x)*unido;
+            y+=(246+3*d-5*Math.sin((t-.86)*12)-y)*unido;
+          }
           a.punto.set(x+m.x*tam*.5,y-m.y*tam*.5,0);
         }
       } else if(u.flyer && !solo){
@@ -583,10 +617,11 @@ const encuentro = (panel, lista, vista, TH) => {
     foco(460,257,300,'#ffb75575');
     for(const a of actores){
       a.u.gaze=.19*toque-.34*apoyo;
-      if(!solo)a.u.saludoEquipo?.(t,a.lado);
+      if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t));
     }
     for(let i=actores.length-1;i>=0;i--)toma(actores[i],t,toque,apoyo);
     if(!solo && t>.54 && t<1.12){
+      ctx.save();ctx.globalAlpha=1-.9*abrazo(t);
       const p=(t-.54)/.58,k=1-p;
       const x=(actores[0].punto.x+actores[1].punto.x)/2,y=trio?296:239;
       if(!golpe&&t>=.6){golpe=true;tone(1070,0,.095,'sine',.058,1430);}
@@ -601,6 +636,11 @@ const encuentro = (panel, lista, vista, TH) => {
         chispa(x+Math.cos(ang)*s,y+Math.sin(ang)*s,Math.sin(Math.PI*p)*(7+j%4*4),ang,
           j%2?'#ffffcb':'#ffbe45');
       }
+      ctx.restore();
+    }
+    if(junto && t>.74) {
+      const k=cuenta(.74,.97,t)-cuenta(1.17,1.37,t);
+      if(k>0)abrazoCorto(460,97-30*k,k);
     }
     const llama=actores.find(a=>dragon(a.u));
     if(llama)estrella(llama,t);
@@ -1129,6 +1169,42 @@ const pulsoReto = (f, tiempo, vertical) => {
   f.peso-=.47*replica;
   f.mano=energia*(cuenta(.51,.81,t)-cuenta(1.31,1.93,t));
   f.palma=curiosidad?.14*eco:solo?.067*replica:0;
+  if(f.rival) {
+    // Tras dos enfrentamientos se reconocen. Una cabeza se ladea
+    // mientras el otro se inclina y contesta con la mano.
+    const llama=cuenta(.09,.26,t)-cuenta(.35,.64,t);
+    const replica=cuenta(.63,.92,t)-cuenta(1.19,1.62,t);
+    const mira=d>0?llama:replica, contesta=d>0?replica:llama;
+    f.giro+=.113*d*contesta;
+    f.ladeo+=.126*d*mira;
+    f.angulo+=.109*d*mira;
+    f.cabeza+=.106*contesta;
+    voz.mira=d*Math.max(.154*(mira+contesta),d*voz.mira);
+    voz.risa=Math.max(voz.risa,.79*mira);
+    voz.cierre=Math.max(voz.cierre,.51*contesta);
+    voz.sorpresa=Math.max(voz.sorpresa,.94*mira);
+    f.palma+=mira*.06;
+  }
+  if(Math.abs(f.saldo)>=2) {
+    const orgulloso=f.saldo>0;
+    const hacia=cuenta(.41,.79,t)-cuenta(1.32,1.91,t);
+    const vuelve=cuenta(1,1.45,t)-cuenta(1.73,2.35,t);
+    f.cabeza+=(orgulloso?-.119:.108)*hacia-.064*vuelve;
+    f.peso+=(orgulloso?-.41:.47)*hacia;
+    f.ladeo+=d*(orgulloso?.143:-.08)*hacia;
+    f.angulo+=d*(orgulloso?-.066:.092)*hacia;
+    f.brazo*=1+(orgulloso?.14:-.40)*hacia;
+    f.antebrazo+=.16*hacia;
+    if(orgulloso) {
+      voz.risa=Math.max(voz.risa,.95*hacia);
+      voz.cierre=Math.max(voz.cierre,.61*hacia);
+    } else {
+      voz.risa*=1-.74*hacia;
+      voz.atento=Math.max(voz.atento,.98*hacia);
+      voz.sorpresa*=1-hacia;
+      voz.alto+=.13*hacia;
+    }
+  }
 };
 // Los ejes de los GLB cambian entre personajes. Girar sobre los ejes
 // de la ficha y conservar tanto el largo de los huesos como las manos
@@ -1188,7 +1264,10 @@ const desafio=(panel,grupos,duelo=false)=>{
         }
       });
       const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
-      lista.push({modelo,u,cuerpo,d:equipo?-1:1,perfil:retos[u.pj],huesos,base,duelo,
+      const i=s.pl.indexOf(p), memoria=G.FZ_CARACTER;
+      const saldo=memoria?.leer(s,i)?.saldo || 0;
+      const rival=duelo && memoria?.frecuencia(s,i,s.pl.indexOf(grupos[1-equipo][0]))>=2;
+      lista.push({modelo,u,cuerpo,d:equipo?-1:1,perfil:retos[u.pj],huesos,base,duelo,rival,saldo,
         caja,canvas,ctx,n:grupo.length,j,voz:{},postura:u.hold});
     }
   }
@@ -1299,7 +1378,18 @@ const desafio=(panel,grupos,duelo=false)=>{
         panel.classList.toggle('kc-port',vertical);
         panel.style.setProperty('--sl',sl.toFixed(1)+'deg');
       }
-      for(const f of lista)dibujar(f,t,vertical);
+      for(const f of lista) {
+        dibujar(f,t,vertical);
+        // El taiko termina primero. Un gesto breve y espacio para que
+        // replique el contrincante. No quedan temporizadores al saltarlo.
+        if (duelo && f.rival && !f.dijo && t>=(f.d>0?1.09:1.82)) {
+          f.dijo=true;
+          if(t<(f.d>0?1.32:2.07) && !document.hidden && !window.kPause?.paused) {
+            const matiz=f.saldo<=-2?'firme':f.saldo>=2?'risa':f.d>0?'duelo':'aliento';
+            K.VOZ?.gesto?.(f.u.pj,f.d<0,matiz);
+          }
+        }
+      }
       panel.classList.add('fz-actores');
       if(t>.63)s.st.retoFiesta=panel;
       if(t>=(duelo?2.68:3.01))return cerrar();

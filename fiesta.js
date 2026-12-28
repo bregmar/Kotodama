@@ -3764,6 +3764,8 @@ const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.s
     minOn(1, M); MUSK = null;
     try { res = await (pl.length === 2 && window.KCINE && !window.KCINE.off() ? window.KCINE.versus({ rivales: pl, l: { img: cutImg(pl[0].c), img2: img(pl[0].c), name: pl[0].name, sub: pl[0].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[0])] }, r: { img: cutImg(pl[1].c), img2: img(pl[1].c), name: pl[1].name, sub: pl[1].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[1])] }, kanji: '決闘', title: 'Duelo 1 contra 1', sub: M.n }, () => M.run(S0)) : wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️')); } catch (e) { console.error(e); if (S && S.test) S.testErr = e; res = pl.length === 1 ? 0 : []; }
     if (S?.st !== S0.st) return res;
+    if (pl.length===2 && !sinGanador(res))
+      G.FZ_CARACTER?.anotar(S,[S.pl.indexOf(pl[res[0]])],[S.pl.indexOf(pl[1-res[0]])],'duelo');
     try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && !sinGanador(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); else if (pl.length === 1) jingle('pierde'); } catch (e) { console.error(e); }
   } finally { if (S?.st === S0.st) minOn(0); }
   if (S?.st !== S0.st) return res;
@@ -4298,7 +4300,11 @@ const miniRound = async () => {
   if (S !== partida) return;
   let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); order = await wipe(() => M.run(partida), '🎮'); if (S !== partida) return; order ||= S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
-  if(!skip) G.FZ_ALBUM?.reto(S,k,order);
+  if(!skip) {
+    G.FZ_ALBUM?.reto(S,k,order);
+    G.FZ_CARACTER?.anotar(S,order.filter((i,j)=>rk[j]===0),order.filter((i,j)=>rk[j]>0),'grupo',
+      order.filter((i,j)=>rk[j]===1));
+  }
   G.FZ_ALBUM?.puestos(S);
   guardarPodio();
   const mulR = multiplicadorMini(); const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, modo:k, orden:order, skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, total: S.pl[i].f, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
@@ -4324,7 +4330,10 @@ const teamRound = async (tp) => { const partida = S, EQ = G.FZ_EQ, M = (G.FZ_TEA
   const rows = ws.map(i => fila(i, 0, win >= 0 ? WIN : TIE)).concat(ls.map(i => fila(i, 1, 0)));
   const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
   ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
-  if(!skip && win>=0) G.FZ_ALBUM?.travesura(S,ws[0],ws.length===1?'solo':'equipo',ws[1],ws[2]);
+  if(!skip && win>=0) {
+    G.FZ_ALBUM?.travesura(S,ws[0],ws.length===1?'solo':'equipo',ws[1],ws[2]);
+    G.FZ_CARACTER?.anotar(S,ws,ls,'equipo');
+  }
   G.FZ_ALBUM?.puestos(S);
   guardarPodio();
   const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, skip, dbl: mul > 1, rows, head }) : ovl(`<div class="modal center fz-mi"><h2>Resultados${skip ? ' <small>saltado</small>' : ''}</h2><p><b>${esc(head.t)}</b></p>${rows.map(r => `<div class="fz-rk" style="--c:${r.color}"><em>${r.rank + 1}°</em><img src="${img(r.c)}" alt=""><b>${esc(r.name)}</b><span>+${r.pts}</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);

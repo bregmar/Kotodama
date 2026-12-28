@@ -112,6 +112,16 @@ for(let ronda=0;ronda<25;ronda++){
   const detener=abrir([pl[0]],[pl[1]]);
   paso(645);paso(925);detener();cerrar();
 }
+const replicas=[];
+K.games.FZ_CARACTER={leer:(s,i)=>({saldo:i===0?3:-3}),frecuencia:()=>2};
+K.VOZ={gesto:(...args)=>replicas.push(args)};
+abrir([pl[0]],[pl[1]]);
+for(const t of [950,1120,1190,1830,1900,2690])paso(t);
+cerrar();
+assert.deepEqual(replicas,[['kodama',false,'risa'],['hakuryu',true,'firme']]);
+const saltar=abrir([pl[0]],[pl[1]]);
+paso(960);saltar();paso(1150);paso(1900);cerrar();
+assert.equal(replicas.length,2);
 S.st.lk={bajoPresion:()=>true};
 const salir=abrir(pl.slice(0,2),pl.slice(2,4));
 const ultimo=eventos.length;

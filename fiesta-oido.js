@@ -414,7 +414,12 @@ function gesto(S,i,j) {
   const a=S.pl[i]?.c?.pj, b=S.pl[j]?.c?.pj;
   if (!a || !b || a===b) return;
   const responde=V.PJS.includes(b) && (!V.PJS.includes(a) || !!prev && !prev.responde);
-  if (V.gesto(responde ? b : a,responde)) charlas.set(S,{t,responde});
+  const voz=responde?j:i, escucha=responde?i:j;
+  const saldo=G.FZ_CARACTER?.leer(S,voz)?.saldo || 0;
+  const rival=G.FZ_CARACTER?.frecuencia(S,i,j)>=2;
+  const anima=G.FZ_CARACTER?.leer(S,escucha)?.saldo<=-2;
+  const matiz=saldo<=-2 ? 'firme' : anima ? 'aliento' : rival ? 'duelo' : saldo>=2 ? 'risa' : null;
+  if (V.gesto(responde ? b : a,responde,matiz)) charlas.set(S,{t,responde});
 }
 // Una invitación muy corta durante la espera. Comparte el descanso con
 // las conversaciones para que dos fichas contiguas no hablen a la vez.
@@ -424,7 +429,9 @@ function esperaDado(S,i,voz) {
       S.st.free || S.st.render2 || S.st.s!==S.board || !K.sfx?.on ||
       document.hidden || window.kPause?.paused || V.off?.() || V.hablando?.() ||
       t-previa?.t<8500 || t-vecinos.get(S)?.t<2700) return;
-  if (V.gesto(S.pl[i]?.c?.pj,false,voz)) charlas.set(S,{t,responde:false});
+  const saldo=G.FZ_CARACTER?.leer(S,i)?.saldo || 0;
+  const matiz=saldo<=-2?'firme':saldo>=2?'risa':voz;
+  if (V.gesto(S.pl[i]?.c?.pj,false,matiz)) charlas.set(S,{t,responde:false});
 }
 // Los materiales del viaje pasan de un oído al otro. En el punto de
 // decisión queda una cama suave que deja leer sin repetir el impacto.
