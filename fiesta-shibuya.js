@@ -18,8 +18,8 @@ const QF = { x: -10.5, z: -12.4, w: 7.8, d: 10.8, h: 10.5 }; // la torre de cris
 const BOARD = { id: 'shibuya', n: 'Cruce de Shibuya', city: 'Tokio · Shibuya, la gran ciudad', kanji: '渋谷', emb: '猫', dato: 'El cruce Scramble de Shibuya, en Tokio, es uno de los más transitados del mundo: cuando se pone el verde, hasta 3.000 personas cruzan a la vez en todas direcciones, también en diagonal. Junto a la estación está la estatua de Hachikō, un perro akita que esperó a su dueño ahí casi 10 años.', diff: 3, nophoto: true, map: 'img/fiesta/maps/shibuya.webp',
   sky: ['#3b4f9a', '#f4a37a', '#ffe0b0'], ground: 0xc9c6bf, accent: 0xe0392b,
   d: 'Una gran ciudad de Tokio. En el centro, el famoso cruce Scramble: los autos pasan por turnos y luego todos los peatones cruzan a la vez, ¡hasta en diagonal! La pantalla gigante muestra a un gatito jugando, el tren pasa por las vías elevadas y el templo se esconde entre árboles en medio de los rascacielos.',
-  rules: ['El cruce Scramble es el corazón del mapa: ahí se elige hacia dónde seguir', 'Cuatro cruces: la avenida del norte, la avenida bajo las vías del tren, el cruce central y la calle de las tiendas', 'Casillas ⭐: la multitud del semáforo verde te lleva, el gatito de la pantalla te lanza su ovillo o el tren te lleva al templo', 'Se abre desde el principio, junto al Sensō-ji'],
-  bevTxt: 'Casilla ⭐ de Shibuya: con el semáforo en verde la multitud te arrastra hacia adelante, el gatito de la pantalla gigante te lanza su ovillo con fichas, o el tren te lleva junto al templo.' };
+  rules: ['Si terminas el dado en el centro, la gente elige una salida al azar. Puedes ir con ella gratis o quedarte', 'Cuatro cruces: la avenida del norte, la avenida bajo las vías del tren, el cruce central y la calle de las tiendas', 'Casillas ⭐: la multitud del semáforo verde te lleva, el gatito de la pantalla te lanza su ovillo o el tren te lleva al templo', 'Se abre desde el principio, junto al Sensō-ji'],
+  bevTxt: 'En el centro, la gente sortea una salida. Puedes seguirla o quedarte. Las estrellas traen el expreso, el ovillo del gato o hasta tres pasos gratis.' };
 G.FZ_BOARDS.push(BOARD);
 // orden de desbloqueo: Shibuya es un tablero de inicio, abierto como el Sensō-ji (comparte el rango 0, así no recorre el de nadie);
 // ganarlo abre el siguiente igual que ganar el Sensō-ji.
@@ -60,7 +60,7 @@ const layout = () => { const X = G.FZ_S2, g = X.graph(); X.seed(97); const pat =
   N[nr(-26.5, 11)].k = 'bev'; N[nr(-20, -20.5)].k = 'bev'; N[nr(16, 20.5)].k = 'bev'; { const q = N.findIndex(n => Math.hypot(n.x + 10.5, n.z) < .5); if (q >= 0) N[q].k = 'bev'; }
   N.forEach(n => { n.y = 0; if (n.k !== 'bev') return; const dq = Math.hypot(n.x - QF.x, n.z - QF.z); n.ev = n.x < -14 ? 'tren' : dq < 13.5 ? 'gatito' : 'scramble'; });
   // la casilla del tren que lleva junto al templo
-  w.trainTo = L[L.length - 3];
+  w.trainTo = L[L.length - 3]; w.trainBack = L[1];
   return X.finalize('shibuya', g, w, { start: L[0], shrine: sh }); };
 
 // =====================================================================
@@ -565,7 +565,7 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
       let mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; const diag = (p.c + 2) % 4 === c2; if (diag) { const px = -(to[1] - from[1]), pz = to[0] - from[0], L = Math.hypot(px, pz) || 1, off = sR(1.8, 3.6) * (sr() < .5 ? -1 : 1); mid = [mid[0] + px / L * off, mid[1] + pz / L * off]; }
       p.from = from; p.to = to; p.mid = mid; p.t0 = t + sR(.2, 1.4); p.dur = sR(5.2, 6.8) * (diag ? 1.15 : 1); p.go = 1; p.c = c2; }); };
   SB.force = (ph) => { const q = CY.find(c => c[1] === ph); if (q) SB.cyc = q[0] + .01; };
-  st.upd.push((t, dt) => { dt = Math.min(dt || .016, .05); SB.cyc = (SB.cyc + dt) % 26; const ph = phaseAt(SB.cyc); SB.ph = ph;
+  st.upd.push((t, dt) => { dt = Math.min(dt || .016, .05); SB.cyc = SB.ola ? 17.2 : (SB.cyc + dt) % 26; const ph = phaseAt(SB.cyc); SB.ph = ph;
     if (ph !== last) { // luces
       const on = (k, v) => { LM[k].emissiveIntensity = v ? 2.6 : .12; };
       on('nsG', ph === 'ns'); on('nsY', ph === 'nsY'); on('nsR', ph !== 'ns' && ph !== 'nsY'); on('ewG', ph === 'ew'); on('ewY', ph === 'ewY'); on('ewR', ph !== 'ew' && ph !== 'ewY'); on('pG', ph === 'walk'); on('pR', ph !== 'walk');
@@ -590,7 +590,19 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
       tiles.forEach(([tx, tz]) => { const dx = p.x - tx, dz = p.z - tz, d = Math.hypot(dx, dz); if (d < 1.45 && d > .001) { p.x = tx + dx / d * 1.45; p.z = tz + dz / d * 1.45; } });
       // andar de kokeshi: saltitos y bamboleo de lado a lado (no tiene piernas)
       const ph2 = t * 10 + p.ph, hop = moving ? Math.abs(Math.sin(ph2)) * .1 : 0, wob = moving ? Math.sin(ph2) * .16 : Math.sin(t * 1.4 + p.ph) * .035;
-      o3.position.set(p.x, hop, p.z); o3.rotation.set(moving ? .07 : 0, p.ry, wob, 'YXZ'); o3.scale.setScalar(p.h); o3.updateMatrix(); p.m.setMatrixAt(p.i, o3.matrix); });
+      o3.position.set(p.x, hop, p.z); o3.rotation.set(moving ? .07 : 0, p.ry, wob, 'YXZ');
+      // Reutilizar las 12 primeras kokeshi. Dos filas a los lados de la
+      // ficha, con el centro libre y un movimiento propio de cada peatón.
+      if (SB.ola && k < 12) {
+        const {ux,uz,o,k:peso}=SB.ola, lado=k%2?1:-1;
+        const fila=Math.floor(k/2), d=(fila-2.6)*1.14+lado*.16;
+        const ancho=lado*(1.26+.15*Math.cos(t*6+p.ph)+Math.abs(d)*.19);
+        o3.position.x=lerp(p.x,o.position.x+d*ux-ancho*uz,peso);
+        o3.position.z=lerp(p.z,o.position.z+d*uz+ancho*ux,peso);
+        o3.position.y=.14*Math.abs(Math.sin(ph2));
+        o3.rotation.set(.11,Math.atan2(ux,uz)-.2*lado,.12*Math.sin(ph2),'YXZ');
+      }
+      o3.scale.setScalar(p.h); o3.updateMatrix(); p.m.setMatrixAt(p.i, o3.matrix); });
     KM.forEach(m => { m.instanceMatrix.needsUpdate = true; }); }); };
 
 // =====================================================================
@@ -767,6 +779,158 @@ const pawTrail = st => {
     free() { coins.forEach(({ sprite }) => st.s.remove(sprite)); map.dispose(); mat.dispose(); }
   };
 };
+// El sorteo escoge un sentido real del grafo y lo muestra antes de
+// comprometer el paso. No sustituir una compra o una bifurcación de pago.
+const activo = S => !S.st.dead && (!G._fz || G._fz()===S);
+const tranquilo = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+function calles(S,i,largo) {
+  const origen=S.pl[i].pos, opciones=[];
+  const libre=k=>S.nodes[k] && !S.nodes[k].cost && !S.nodes[k].tide && !S.marks?.[k] &&
+    !['shrine','mec','fox','senbei','rev','red','flip','shop'].includes(S.nodes[k].k);
+  const sale=k=>(S.rev?S.prv[k]:S.nodes[k].nx).filter(libre);
+  for(const primer of sale(origen)){
+    const via=[primer];
+    while(via.length<largo){
+      const at=via[via.length-1], nx=sale(at);
+      if(nx.length!==1 || via.includes(nx[0]) || nx[0]===origen)break;
+      via.push(nx[0]);
+    }
+    const a=S.nodes[origen], b=S.nodes[primer];
+    const rumbo=Math.abs(b.x-a.x)>Math.abs(b.z-a.z)?(b.x>a.x?'Este':'Oeste'):(b.z>a.z?'Sur':'Norte');
+    opciones.push({via,rumbo});
+  }
+  return opciones;
+}
+const cruceActivo = () => window.localStorage?.kFzCruce!=='0';
+async function corriente(i,A,estrella=false){
+  const S=A.S, p=S.pl[i], st=S.st, SB=S.sby;
+  if(!SB || !activo(S) || !estrella && (!S.nodes[p.pos].hub || !cruceActivo()))return false;
+  const lista=calles(S,i,estrella?3:2);
+  if(!lista.length)return false;
+  // El sorteo sobrevive a cerrar la app y volver al comienzo del turno.
+  const m=S.mec || (S.mec={});
+  if(m.semaforo==null)m.semaforo=(m.rito?.semilla ?? S.seed ?? 0)*1289;
+  const n=(m.semaforo*1664525+1013904223)>>>0;
+  const plan=lista[Math.floor(n/4294967296*lista.length)];
+  const pasos=plan.via.length, texto=pasos===1?'1 paso':pasos+' pasos';
+  const calma=tranquilo() || !cruceActivo();
+  let seguir=true;
+  const x=S.nodes[plan.via[0]], a=S.nodes[p.pos], dx=x.x-a.x, dz=x.z-a.z, largo=Math.hypot(dx,dz)||1;
+  const cartel=document.createElement('div');
+  cartel.className='sby-senal';
+  cartel.setAttribute('role','status');
+  cartel.innerHTML='<span><i></i><i></i><i></i></span><div><small>SHIBUYA · PASO LIBRE</small><b>'+plan.rumbo+' · '+texto+'</b></div>';
+  m.semaforo=n;
+  SB.force?.('walk');
+  if(!calma){
+    const punto=p.obj.position.clone().lerp(S.pts[plan.via[0]],.25);
+    st.look(punto,st.portrait?7:8,7.5,0,true);
+    SB.ola={o:p.obj,ux:dx/largo,uz:dz/largo,k:0};
+  }
+  try{
+    if(!activo(S))return true;
+    if(SB.ola)await st.tween(510,t=>{if(SB.ola)SB.ola.k=t});
+    if(!activo(S))return true;
+    if(A.human(i)) {
+      const detalle=lista.length>1?'La gente eligió una salida al azar.':'La gente te abre paso.';
+      const decision=await A.ask('<div class="sby-via">渋谷 · SHIBUYA</div><h3>¡Semáforo verde!</h3><p>'+detalle+'<br><b>'+plan.rumbo+' · '+texto+' sin pagar</b></p><p>Solo avanzas. La casilla de llegada no se activa.</p>',
+        ['Quedarme aquí','Ir con la gente'],[],'sby-pregunta');
+      seguir=decision===1;
+    }
+    if(!activo(S) || !seguir)return true;
+    SB.force?.('walk');
+    document.getElementById('fzov')?.appendChild(cartel);
+    G.FZ_MECA?.util?.bell?.(830,0,.31,.03);
+    await A.sleep(A.human(i)?340:810);
+    if(!activo(S))return true;
+    const contador=A.stepBadge?.(i,pasos);
+    S._w0=1; S._wPrev=null;
+    try{
+      for(const [j,k] of plan.via.entries()){
+        if(!activo(S))break;
+        const fin=j===pasos-1;
+        contador?.userData.point?.(p.pos,k);
+        S._wNx=fin?null:plan.via[j+1];
+        p.hist.push(p.pos);p.pos=k;p.sx.steps++;
+        await A.hopTo(i,k,fin,null,contador);
+        if(!activo(S))break;
+        A.stepFx?.(i,k,j,fin);
+        if(!fin)contador?.userData.set?.(pasos-j-1);
+      }
+      if(activo(S)){A.placeAll();A.focus(i);A.hud();}
+    }finally{
+      contador?.userData.off?.();
+      S._wNx=null; S._wPrev=null;
+    }
+    return true;
+  }finally{
+    cartel.remove();
+    if(SB.ola && activo(S))await st.tween(400,k=>{if(SB.ola)SB.ola.k=1-k});
+    SB.ola=null;
+    if(activo(S))A.focus(i);
+  }
+}
+
+// Un pequeño diorama lateral. Se cambia la posición del tablero solo
+// detrás del vagón, con un corte por las puertas de la estación.
+async function expreso(i,A,destino){
+  const S=A.S,p=S.pl[i],st=S.st;
+  if(!activo(S) || !S.nodes[destino])return;
+  const ov=document.getElementById('fzov');
+  const entrar=()=>{
+    p.pos=destino;p.out=0;p.hist=[];
+    A.placeAll();A.focus(i);A.hud();
+  };
+  if(!ov || tranquilo() || !cruceActivo()){
+    await A.banner('<b>Expreso de Shibuya</b><small>Próxima parada · A dos pasos del templo</small>',1100,'gold nb');
+    if(activo(S))entrar();
+    return;
+  }
+  const foto=p.c?.pj ? G.FZK?.pjCut(p.c.pj) : G._fzImg?.(p.c);
+  const hoja=document.createElement('div');
+  hoja.className='sby-expreso';
+  hoja.setAttribute('role','status');
+  hoja.innerHTML='<div class="sby-ciudad"></div><div class="sby-vias"></div><div class="sby-tren"><div class="sby-puerta"></div><div class="sby-ventana"></div><div class="sby-puerta"></div></div>'+
+    '<div class="sby-estacion"><em>渋</em><div><small>渋谷 · SHIBUYA</small><strong>Expreso al templo</strong><div class="sby-linea"><i></i></div></div></div>';
+  const vent=hoja.querySelector('.sby-ventana');
+  if(foto){
+    const img=document.createElement('img');img.alt='';img.src=foto;
+    img.onerror=()=>img.remove();vent.appendChild(img);
+  }
+  const ciudad=hoja.firstChild;
+  for(let j=0;j<24;j++){
+    const casa=document.createElement('i');
+    casa.style.height=(18+((j*j*7+21*j+37)%66))+'%';
+    ciudad.appendChild(casa);
+  }
+  const vagon=hoja.querySelector('.sby-tren'), cartel=hoja.querySelector('strong');
+  const marca=hoja.querySelector('.sby-linea i');
+  const bell=G.FZ_MECA?.util?.bell;
+  let cambio=false;
+  ov.appendChild(hoja);
+  try{
+    bell?.(659,0,.36,.04); bell?.(988,.14,.44,.037);
+    await st.tween(2630,(_,k)=>{
+      if(!activo(S))return;
+      const subir=ease(clamp(k/.2,0,1)), bajar=ease(clamp((k-.79)/.21,0,1));
+      const ruta=ease(clamp((k-.16)/.57,0,1));
+      hoja.style.opacity=String(clamp(Math.min(k,1-k)/.105,0,1));
+      vagon.style.transform='translate3d('+((subir-1+bajar)*110)+'vw,'+(-Math.cos(k*72)*1.8*Math.sin(k*Math.PI))+'px,0)';
+      ciudad.style.transform='translate3d('+(-50*ruta)+'%,0,0)';
+      marca.style.transform='scaleX('+ruta+')';
+      if(!cambio && k>=.48){
+        cambio=true;entrar();
+        cartel.textContent='A dos pasos del templo';
+        bell?.(1108,.24,.49,.036);
+      }
+    },v=>v);
+    if(activo(S) && !cambio)entrar();
+  }finally{hoja.remove();}
+  if(activo(S)){A.act(p.obj,'cheer',1.2);A.sfx.land?.();}
+}
+G.FZ_CRUCE={corriente,calles};
+
+
 const event = async (i, A, n) => { const S = A.S, p = S.pl[i], st = S.st, SB = S.sby || {}, TH = T(), X = G.FZ_S2;
   if (n.ev === 'gatito') { // el gatito de la pantalla lanza su ovillo fuera de la pantalla; al caer suelta fichas
     await A.banner('<b>¡El gatito de la pantalla gigante juega contigo!</b><small>Golpea su ovillo… ¡y sale volando de la pantalla hacia ti con 6 fichas!</small>', 2100, 'gold');
@@ -800,15 +964,12 @@ const event = async (i, A, n) => { const S = A.S, p = S.pl[i], st = S.st, SB = S
       }
     }
     A.act(p.obj, 'cheer', 1.4); A.addF(i, 6); A.hud(); return; }
-  if (n.ev === 'tren') { // llega el tren: te subes y te lleva junto al templo
-    await A.banner('<b>¡Llega el tren!</b><small>Te subes de un salto en la estación… ¡y el tren te deja junto al templo del bosque!</small>', 2100, 'gold');
-    if (SB.train) { const R = SB.train; R.wait = 0; R.dir = -1; R.z = 12; R.v = 14; R.stopAt = null; }
-    const to = X.W.shibuya.trainTo; if (to != null) await X.flyTo(A, i, to, 9); A.addF(i, 2); A.hud(); return; }
-  // ¡semáforo verde para todos! la multitud te lleva 3 casillas hacia adelante
-  await A.banner('<b>¡Verde para todos en el Scramble!</b><small>Todos cruzan a la vez… ¡la multitud te lleva 3 casillas hacia adelante!</small>', 2100, 'gold');
-  if (SB.force) SB.force('walk');
-  for (let k = 0; k < 3; k++) { const nx = (S.rev ? S.prv[p.pos] : S.nodes[p.pos].nx)[0]; if (nx == null) break; p.hist.push(p.pos); p.pos = nx; await A.hopTo(i, p.pos); if (S.nodes[p.pos].k === 'shrine') break; }
-  A.placeAll(); A.addF(i, 2); A.hud(); };
+  if (n.ev === 'tren') {
+    const w=X.W.shibuya;
+    await expreso(i,A,S.rev?w.trainBack:w.trainTo);
+  } else await corriente(i,A,true);
+  if(activo(S)){A.addF(i,2);A.hud();}
+};
 
 // registrar el tablero (después de fiesta-scene2.js, que comparte sus piezas en G.FZ_S2)
 const reg = () => { const X = G.FZ_S2; if (!X) return false; X.PATHS.shibuya = { step: .5, piece: pathPiece, stair: 0x9a9690, stairTop: 0xc9c6bf }; const bi = G.FZ_BOARDS.indexOf(BOARD); G.FZ_LAYOUT[bi] = layout;
