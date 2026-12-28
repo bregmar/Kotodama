@@ -13,6 +13,13 @@
 - Escena controlada en Chromium y pruebas a 30, 60 y 120 Hz simulados. Adelantamiento, empate, cancelación de pagos, revancha por sello, espera individual, testigos, cámara libre y CPU rápida. Se comprobó la compatibilidad con los cambios de pisada.
 - Pendiente para Claude. Revisar con cuatro personas si el ritmo de las respuestas resulta natural durante varias rondas. La reacción del público se activa con el PR #806.
 
+## 2026-12-28 · [PR #818](https://github.com/bregmar/Kotodama/pull/818) · Fiesta · Controles de duelo y pistas para los 74 minijuegos
+
+- El Gato Distinto admite las nueve respuestas por palanca y cruceta. Molinetes al Viento reconoce direcciones del mando y corrige los gestos desde el lado opuesto del iPad.
+- Se aclaran las 74 presentaciones, se ajusta la ayuda infantil para evitar pulsaciones imprevistas y se corrigen los casos sin malla medible en Hanetsuki y Nube Saltarina.
+- Se revisaron 1.110 combinaciones de fichas con cinco modalidades y tres tamaños. Terminaron las 74 simulaciones de reglas en fácil tras corregir y repetir Hanetsuki. El ensayo acelerado omite las mallas, el sonido y el dibujo de cada fotograma. En los dos duelos se probaron los modelos, mandos virtuales y gestos táctiles.
+- Pendiente para Claude. Probar con familias la dificultad y el interés por volver a jugar. El informe incluye una pregunta para cada título. Contrastar los mandos Bluetooth de cada lado del iPad.
+
 ## 2026-12-28 · [PR #804](https://github.com/bregmar/Kotodama/pull/804) · Publicación de Kotodama 2.37 (v441) · Diez mejoras de Fiesta
 
 - Integra #794, #795, #796, #797, #798, #799, #800, #801, #802 y #803. Incluye materiales, luz, primeros planos y animación, fauna, sonido, resultados, cámaras de minijuegos y uso de memoria. Actualiza version.json y sw.js en una sola entrega.
