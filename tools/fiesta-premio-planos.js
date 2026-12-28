@@ -21,9 +21,9 @@ const {planosPremio, cierrePremio, metaPremio} = new Function(
 )(()=>THREE,{FZ_NET:{msg:s=>mensajes.push(s)}},div,(m,g)=>gestos.push(g),async()=>{});
 const origen = {
   shateki:[-1.04,0,2.92], kingyo:[-1.32,0,3.04], takoyaki:[-1.53,0,3.04], kakigori:[2.4,0,1.5],
-  yabusame:[0,1.66,.05], suzu:[0,0,1], temizu:[-2.4,0,1], mochimaki:[2.4,0,1.2],
-  omikuji:[-2.4,0,-.2], toro:[0,.82,0], grulla:[-1.9,0,.6], bonsai:[-2.1,0,.8],
-  shodo:[-1.9,0,1], bandeja:[.3,0,-32]
+  yabusame:[0,1.66,.05], suzu:[2.06,0,.52], temizu:[-2.4,0,1], mochimaki:[2.4,0,1.2],
+  omikuji:[-2.44,0,-.2], toro:[0,.82,0], grulla:[-1.9,0,.6], bonsai:[-2.1,0,.8],
+  shodo:[-1.9,0,1], bandeja:[.3,.16,-32]
 };
 async function comprobar(id,aspecto,puntos,modo) {
   quieto = modo === 'reducido';

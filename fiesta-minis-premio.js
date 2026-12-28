@@ -38,6 +38,7 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 #fzov.fz-mini-on .fz-tag.fzp-score{top:calc(env(safe-area-inset-top) + 118px)!important}
 @media(max-width:650px){
   #fzov.fz-mini-on .fzp-track-grulla.fzp-track{top:calc(env(safe-area-inset-top) + 134px)}
+  #fzov.fz-mini-on .fz-tag.fzp-score.kuji{top:calc(env(safe-area-inset-top) + 166px)!important}
   #fzov.fz-mini-on .fzp-track-omikuji.fzp-track{top:calc(env(safe-area-inset-top) + 166px)}
 }
 #fzov .fz-tag.fzp-score{left:calc(env(safe-area-inset-left) + 14px)!important;top:calc(env(safe-area-inset-top) + 14px)!important;transform:none}
@@ -58,6 +59,8 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 .fzp-clappers u{width:22px;height:22px;background:radial-gradient(circle at 36% 28%,#626881,#19182b 72%);border:2px solid #ffd578;border-radius:50%;box-shadow:0 3px 0 #421c28}
 .fzp-clappers u.struck{background:radial-gradient(circle at 36% 28%,#fff,#ffcc35 42%,#c14a17);border-color:#fff9b2}
 .fzp-balance{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 152px);left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;border:2px solid #fde1a0;border-radius:14px;padding:5px 16px 8px;color:#fff5d9;background:#2c1933;box-shadow:0 3px 0 #190e1d99;font:800 15px/1.3 system-ui}
+.fzp-balance{max-width:90vw;box-sizing:border-box;white-space:normal;width:max-content;text-align:center}
+@media(min-aspect-ratio:1/1){.fzp-balance{max-width:44vw}}
 .fzp-balance i{display:block;border-radius:4px;height:4px;background:#89ffcd;margin-top:4px;transform-origin:left}
 #fzov .fzp-box button.fzp-counter{outline:4px solid #12594c;border-color:#b5ffe6;background:linear-gradient(#dcffef,#67e9be)}
 @media(min-aspect-ratio:1/1){
@@ -294,14 +297,332 @@ const finish = async (C, premio, mon, score, msg, plano) => {
   const s = Math.max(0, Math.min(1, score)), n = s >= .7 ? 3 : s >= .35 ? 2 : s > .05 ? 1 : 0; act(mon, n >= 2 ? 'cheer' : 'wave', 2);
   if (n >= 2) C.sfx.fan(); else C.sfx.event(); await C.banner(`<b class="fzp-result">${n === 3 ? 'Premio mayor' : n === 2 ? 'Premio menor' : 'Sigue practicando'}</b><small>${msg}</small>`, 1900, 'gold'); return s; };
 
+// Los planos fijos se recalculan sólo al cambiar de formato. La zona de juego
+// se mide en la fila más cercana a la cámara, incluidos los extremos.
+const encuadrePuesto = (st,x,y,z,d,h,ancho,frente) => {
+  const foco=new (T().Vector3)(x,y,z);
+  let visto;
+  const ajustar=()=>{
+    if(visto===st.cam.aspect) return;
+    visto=st.cam.aspect;
+    const minimo=frente+ancho/(2*visto*Math.tan(st.cam.fov*Math.PI/360));
+    const k=Math.max(1,minimo/Math.hypot(d,h));
+    st.look(foco,d*k/(st.portrait?1.3:1),h*k/(st.portrait?1.25:1));
+    st.camP.copy(st.camT);
+  };
+  ajustar();
+  return ajustar;
+};
+
+// Un lote de geometría por puesto. Los dibujos se hornean una vez al
+// preparar la escena. El modo ligero mantiene todas las señales jugables.
+const tallerPremio = (sc,id) => {
+  if(!G.FZ_FX2 || localStorage.kFzLook==='0') return;
+  const TH=T(), B=G.FZ_FX2.B(), oro=0xffbc47, nogal=0x5c2530, jade=0x176452;
+  const cuadro=(x,y,z,w,h,d,c)=>B.add('box',x,y,z,w,h,d,c);
+  const foco=(x,y,z,s,c)=>{
+    B.add('sph',x,y,z,.54*s,.76*s,.54*s,c);
+    for(const signo of [-1,1]) {
+      B.add('cyl12',x,y+signo*.34*s,z,.34*s,.11*s,.34*s,nogal);
+      B.add('cyl12',x,y+signo*.24*s,z,.45*s,.036*s,.45*s,oro);
+    }
+    B.add('cyl',x,y-.51*s,z,.07*s,.24*s,.07*s,0xef334a);
+  };
+  const flores=(x,y,z,s,col)=>{
+    for(let i=0;i<6;i++) {
+      const a=i*Math.PI/3, u=Math.sin(a),v=Math.cos(a);
+      B.add('ico',x+s*u*.36,y+.15*s,z+s*v*.36,.48*s,.38*s,.75*s,jade,a,-.4);
+      B.add('ico',x+s*u*.25,y+.37*s,z+s*v*.25,.42*s,.42*s,.42*s,col[i%col.length]);
+    }
+    B.add('hemi',x,y+.42*s,z,.42*s,.46*s,.42*s,oro);
+  };
+  const panel=(x,y,z,w,h,vertical,draw)=>{
+    const map=X().canvasTex(768,384,draw);
+    const m=new TH.Mesh(new TH.PlaneGeometry(w,h),Mt(0xffffff,{map,roughness:.86,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.23}));
+    m.position.set(x,y,z); if(!vertical)m.rotation.x=-Math.PI/2;
+    m.receiveShadow=true; sc.add(m);
+  };
+  const base=(c,w,h,a,b)=>{
+    const gr=c.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,a);gr.addColorStop(.52,b);gr.addColorStop(1,a);
+    c.fillStyle=gr;c.fillRect(0,0,w,h);
+    c.strokeStyle='#ffd07e';
+    for(const margin of [7,15]) { c.lineWidth=margin===7?4:2; c.strokeRect(margin,margin,w-2*margin,h-2*margin); }
+  };
+  const flor=(c,x,y,r,tinta,n)=>{
+    c.save(); c.translate(x,y); c.fillStyle=tinta;
+    for(let i=0;i<n;i++){
+      c.rotate(Math.PI*2/n);c.beginPath();c.ellipse(0,-r*.55,Math.PI*r*.46/n,r*.43,0,0,Math.PI*2);c.fill();
+    }
+    c.beginPath();c.arc(0,0,r*.16,0,Math.PI*2);c.fill(); c.restore();
+  };
+  if(id==='suzu'){
+    // Cortina de santuario con emblemas solares y nube escalonada.
+    panel(0,2.38,-2.16,6.65,3.54,true,(c,w,h)=>{
+      base(c,w,h,'#301936','#922545');
+      for(let j=0;j<7;j++){
+        c.fillStyle='#160f3770'; c.fillRect(j*w/7,0,7,h);
+        flor(c,(j+.5)*w/7,59,32,'#ffde96',12);
+      }
+      c.lineCap='round';
+      for(let i=0;i<5;i++){
+        c.lineWidth=12-2*i;c.strokeStyle='#ffcb674f';c.beginPath();
+        for(let x=30;x<w-30;x+=4) c.lineTo(x,224+18*Math.cos(x*.033)+i*28);
+        c.stroke();
+      }
+    });
+    cuadro(0,4.21,-2.21,6.9,.14,.21,nogal);
+    for(const s of [-1,1]){
+      cuadro(s*3.2,2,-2.3,.13,4,.13,nogal);
+      cuadro(s*2.72,3.75,-1.92,.025,.78,.025,oro);
+      foco(s*2.72,2.97,-1.92,1.37,0xff7840);
+      for(let j=0;j<3;j++)flores(s*(2.48+j*.4),.02,-1.43+j*.14,.55,[0xff7496,0xffbbb8]);
+    }
+  } else if(id==='temizu'){
+    // Remates de cobre, pilastras y macizos de hortensias.
+    cuadro(0,3.2,.77,4.35,.11,.13,0x12586a);
+    cuadro(0,3.14,.77,4.18,.026,.13,oro);
+    for(let i=-9;i<=9;i++)B.add('cyl',i*.223,3.24,.84,.098,.10,.098,0x388078,0,Math.PI/2);
+    for(const s of [-1,1]){
+      cuadro(s*1.8,.18,.2,.34,.36,.34,0x4e5067);
+      cuadro(s*1.8,.37,.2,.31,.06,.31,oro);
+      for(let j=0;j<5;j++)flores(s*(1.9+j*.21),.02,-.52+Math.sin(j)*.38,.66,[0x7d80fb,0xdcabff,0x709bff]);
+    }
+    panel(0,.019,-.45,5.75,3.18,false,(c,w,h)=>{
+      base(c,w,h,'#126073','#2ea9ae');c.strokeStyle='#b9feff83';c.lineWidth=2;
+      for(let i=0;i<14;i++){
+        c.beginPath();c.ellipse(w/2,h/2,120+i*18,53+i*9,0,0,Math.PI*2);c.stroke();
+      }
+    });
+  } else if(id==='mochimaki'){
+    // Cinco calles iluminadas bajo los premios de la torre.
+    panel(0,.02,.72,6,3.42,false,(c,w,h)=>{
+      base(c,w,h,'#451c41','#b91f45');
+      for(let i=0;i<5;i++){
+        const px=w*(i+.5)/5;
+        c.fillStyle=i%2?'#592449':'#3e2755'; c.fillRect(px-72,20,144,h-40);
+        for(let j=0;j<4;j++)flor(c,px,45+36*j,13,'#ffbd6d61',6);
+        c.fillStyle='#e74459';c.strokeStyle='#ffd886'; c.lineWidth=6;
+        c.beginPath(); c.ellipse(px,246,64,57,0,0,Math.PI*2); c.fill(); c.stroke();
+        flor(c,px,246,40,'#ffdaa0',5);
+      }
+    });
+    for(const lado of [-1,1]){
+      cuadro(lado*3.13,.14,.7,.18,.28,3.5,nogal);
+      cuadro(lado*3.13,.29,.7,.16,.03,3.5,oro);
+      for(let i=0;i<3;i++)foco(lado*3.13,.55,-.84+1.56*i,.69,i%2?0xffca51:0xf44b46);
+    }
+  } else if(id==='omikuji'){
+    // Bastidores de tablillas votivas a ambos lados de los nueve cajones.
+    for(const lado of [-1,1]){
+      const x=lado*2.46;
+      cuadro(x,1.56,-2.34,1.35,3,.2,0x8c2935);
+      cuadro(x,3.13,-2.34,1.53,.17,.27,nogal);
+      cuadro(x,3.24,-2.34,1.55,.055,.27,oro);
+      for(let j=0;j<2;j++) {
+        const px=x-.32+j*.64;
+        for(let k=0;k<4;k++){
+          const y=.53+k*.65;
+          cuadro(px,y,-2.17,.48,.35,.08,0xffce8a);
+          B.add('cone4',px,y+.24,-2.17,.69,.14,.14,0xffce8a,Math.PI/4);
+          B.add('sph',px,y,-2.104,.13,.13,.03,j===0?0xc52244:jade);
+        }
+      }
+      foco(x,2.8,-1.94,.97,lado>0?0xff8352:0xffb84f);
+    }
+    panel(0,.02,-.38,6.4,3.85,false,(c,w,h)=>{
+      base(c,w,h,'#362749','#922246');
+      for(let j=0;j<8;j++)for(let i=0;i<15;i++)flor(c,41+i*49+(j%2)*14,40+43*j,15,'#fcc99866',5);
+    });
+  } else if(id==='grulla') {
+    // Colgador de las cinco grullas. Cada hilo termina justo en la
+    // posición donde posa la grulla tras el vuelo.
+    for(const lado of [-1,1]){
+      cuadro(lado*2.38,1.38,-2.9,.09,2.77,.09,nogal);
+      cuadro(lado*2.38,.13,-2.9,.45,.17,.4,nogal);
+      foco(lado*2.38,2.65,-2.9,.56,0xff882f);
+    }
+    const tonos=[0xf65e77,0x3dabc9,0xffb72b,0x6bb456,0xaf76eb];
+    panel(0,.067,.25,4.82,2.85,false,(c,w,h)=>{
+      base(c,w,h,'#173659','#167487');
+      for(let j=0;j<7;j++)for(let i=0;i<13;i++){
+        c.fillStyle=j%2?'#ffffff19':'#10285d55';
+        const x=22+i*56,y=19+j*49;
+        c.beginPath(); c.moveTo(x,y); c.lineTo(x+56,y); c.lineTo(x+28,y+49); c.fill();
+      }
+      for(let i=0;i<5;i++) flor(c,58+163*i,h-50,26,'#ffeabd',6);
+    });
+    for(let i=0;i<5;i++){
+      const x=(i-2)*.9;
+      B.add('sph',x,2.2,-2.9,.16,.16,.16,tonos[i]);
+      cuadro(x,2.055,-2.9,.014,.29,.014,oro);
+    }
+    // Aves plegadas sobre los extremos de la mesa.
+    for(let i=0;i<3;i++){
+      const x=-1.05+i*.13;
+      B.add('box',x,.715,.15+i*.06,.24,.016,.25,tonos[i],i*.31,0,0);
+    }
+  } else if(id==='bonsai') {
+    // Biombo de seda con montañas y sol poniente. La zona de poda
+    // permanece clara para que los brotes contrasten con el fondo.
+    panel(0,2.12,-2.61,5.75,3.98,true,(c,w,h)=>{
+      base(c,w,h,'#f8d080','#ffecbc');
+      c.fillStyle='#ed754a'; c.beginPath(); c.arc(588,88,60,0,Math.PI*2); c.fill();
+      for(let i=0;i<3;i++){
+        c.fillStyle=['#92b9b1','#528c94','#205879'][i]; c.beginPath();
+        c.moveTo(20,h-18);
+        for(let x=20;x<=w-20;x+=2)c.lineTo(x,204+i*51+25*Math.sin(x*.021+i*2.1)+16*Math.cos(x*.033+i*.7));
+        c.lineTo(w-20,h-18); c.fill();
+      }
+      c.lineCap='round'; c.strokeStyle='#fff9d796'; c.lineWidth=7;
+      for(let i=0;i<9;i++){
+        const x=48+(i*153)%525,y=59+(i*53)%118;
+        c.beginPath(); c.moveTo(x,y); c.lineTo(x+42+(i%4)*19,y); c.stroke();
+      }
+      for(let j=1;j<4;j++) { c.fillStyle='#70552b38'; c.fillRect(j*w/4-2,14,4,h-28); }
+      for(let i=0;i<14;i++)flor(c,50+i*51,339+Math.sin(i*2.1)*12,13,'#fff2bf',5);
+    });
+    for(const lado of [-1,1]) {
+      cuadro(lado*2.86,2.12,-2.64,.075,4.05,.085,nogal);
+      cuadro(0,2.12+lado*1.98,-2.64,5.85,.075,.085,nogal);
+      for(let j=0;j<4;j++) {
+        const alto=1.1+.44*((j*7+lado+5)%4), x=lado*(2.99+j*.19);
+        B.add('cyl',x,alto/2,-1.47,.15,alto,.15,j%2?0x347351:0x678442);
+        for(let k=0;k<3;k++) B.add('cyl',x,.1+k*(alto-.1)/2,-1.47,.17,.037,.17,0xabbe6e);
+      }
+    }
+  } else if(id==='bandeja'){
+    // Un sendero de jardín con musgo, piedras de paso y balizas de té.
+    for(let i=0;i<30;i++){
+      const x=.3*Math.sin(i*.5),z=-i*1.2;
+      B.add('cyl12',x,.054,z,.95,.1,.95,0x847465);
+      for(const lado of [-1,1]){
+        const v=x+lado*(.91+.14*Math.sin(i*2.37));
+        B.add('ico',v,.014,z,.91,.27,.68,i%3?0x5e962f:0x95b238);
+        for(let j=0;j<3;j++)
+          B.add('cone4',v+lado*j*.12,.16,z+.17*Math.sin(j),.13,.37-j*.075,.13,j%2?0x8dbd37:0xbad453,0,j*.24,lado*.42);
+        if(i%3===0)flores(v+lado*.42,.015,z,.46,i%2?[0xff8a30,0xf5c52e]:[0xffedaa,0xffaff2]);
+        if(i%6===1){
+          const px=x+lado*1.82;
+          cuadro(px,.42,z,.14,.84,.14,nogal);
+          cuadro(px,.92,z,.54,.43,.54,0xffda73);
+          cuadro(px,.68,z,.61,.09,.61,oro);
+          B.add('cone4',px,1.24,z,.94,.29,.94,0x38625f,Math.PI/4);
+        }
+      }
+    }
+  }
+  if(B.n)sc.add(B.mesh({cast:false}));
+};
+
+// Un dedo puede abrir la puerta de madera directamente. Se proyectan las
+// cuatro esquinas de cada cajón al tocar, incluso al girar el dispositivo.
+const cajonTocado = (st,cajones,e) => {
+  const r=st.r.domElement.getBoundingClientRect();
+  const x=(e.clientX-r.left)*2/r.width-1, y=1-(e.clientY-r.top)*2/r.height;
+  const p=new (T().Vector3)();
+  for(let i=0;i<cajones.length;i++){
+    const d=cajones[i];
+    d.updateWorldMatrix(true,false);
+    let abajo=-1, arriba=1, valido=true;
+    for(const v of [-1,1]) {
+      p.set(0,.46*v,.04).applyMatrix4(d.matrixWorld).project(st.cam);
+      if(v<0) abajo=p.y;
+      else arriba=p.y;
+    }
+    if(y<abajo || y>arriba) continue;
+    const h=(y-abajo)/(arriba-abajo);
+    for(const lado of [-1,1]){
+      p.set(lado*.5,.92*(h-.5),.04).applyMatrix4(d.matrixWorld).project(st.cam);
+      if((x-p.x)*lado>0) valido=false;
+    }
+    if(valido) return i;
+  }
+  return -1;
+};
+
+// Un solo plano acompaña al farol. Coordenadas de mundo para los reflejos
+// de la orilla, locales para las ondas y la estela al cambiar de calle.
+const estelaDelRio = (sc,TH) => {
+  if(localStorage.kFzLook==='0'||localStorage.kFzAgua==='0')return null;
+  const u={paso:{value:new TH.Vector3()},giro:{value:0},pulso:{value:0}};
+  const mat=new TH.ShaderMaterial({
+    uniforms:u,transparent:true,depthWrite:false,
+    vertexShader:`varying vec3 p;
+      void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;
+      gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader:`uniform vec3 paso;
+      uniform float giro,pulso;
+      varying vec3 p;
+      void main(){
+        float t=paso.z;
+        vec2 q=p.xz-paso.xy;
+        float orilla=smoothstep(2.45,3.85,abs(p.x));
+        float luz=sin(p.z*1.63+sin(p.x*3.+t)*.48);
+        float agua=sin(p.x*5.+sin(t+p.z*6.2))*.16+cos(p.z*8.+t)*.34;
+        float reflejo=orilla*smoothstep(.22,.96,luz+agua);
+        float eje=q.x+giro*max(0.,q.y)*.23;
+        float v=abs(abs(eje)-.25-.23*q.y-agua*.11);
+        float espuma=(1.-smoothstep(.012,.098,v))*smoothstep(-.28,.6,q.y)*(1.-smoothstep(.8,3.9,q.y));
+        float borde=abs(length(q)-.42-pulso);
+        float onda=(1.-smoothstep(.014,.057,borde))*(1.-smoothstep(.04,1.5,pulso));
+        vec3 c=mix(vec3(.015,.39,.61),vec3(1.,.32,.08),reflejo);
+        c=mix(c,vec3(.69,1.,.96),espuma);
+        c=mix(c,vec3(1.,.77,.25),onda);
+        float a=(.14+.15*orilla+.36*reflejo+.58*espuma+.55*onda)*(1.-smoothstep(10.,19.,abs(q.y)));
+        gl_FragColor=vec4(c,min(1.,a));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const ondas=new TH.Mesh(new TH.PlaneGeometry(7.98,39),mat);
+  ondas.rotation.x=-Math.PI/2; ondas.renderOrder=1; sc.add(ondas);
+  u.pulso.value=2;
+  return {acierto(){u.pulso.value=0;},tick(x,z,t,dt,dx){
+    ondas.position.set(0,.057,z); u.paso.value.set(x,z,t);
+    u.giro.value+=(dx-u.giro.value)*(1-Math.exp(-7*dt));
+    u.pulso.value=Math.min(2,u.pulso.value+dt*2.45);
+  }};
+};
+
+// La base de apoyo sigue la cabeza de Hakuryū, que se anima sin huesos.
+// Conservar la horizontal del mundo para el nivel del té y las salpicaduras.
+const apoyoDelTe=(mon,tray)=>{
+  const u=mon.userData, dragon=u.flyer && u.pj==='hakuryu';
+  if(dragon) {
+    u.hold=u.cap=u.pedestal=true;
+    u.enCabeza=(origen,lado,alto,frente,escala)=>{
+      const p=tray.position.copy(origen);
+      p.addScaledVector(alto,.421*escala).addScaledVector(frente,.454*escala);
+      mon.localToWorld(p); p.y+=.078;
+    };
+    u.snap(1/60);
+  }
+  return angulo=>{
+    tray.rotation.z=-angulo;
+    if(!dragon) {
+      tray.position.copy(mon.position);
+      tray.position.x+=.18*angulo;
+      tray.position.y+=1.55;
+    }
+  };
+};
+
 // ================= 1) ¡Suzu-Suzu! — el cascabel del santuario sintoísta =================
 // La cuerda se balancea sola. Toca cuando la cuerda esté en lo más alto (zona verde) para darle impulso; con 3 impulsos buenos suena la campana.
-SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios sintoístas, antes de rezar se sacude la cuerda del <b>suzu</b>, un cascabel dorado gigante. La cuerda se balancea sola: toca cuando la aguja esté en lo <b>verde</b> para darle impulso. Solo cuenta un impulso por extremo. Con 3 impulsos buenos, ¡el suzu suena! Tienes 20 segundos para sonarlo muchas veces.', how: () => '👆 Toca en lo verde',
+SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios de Japón se agita una cuerda para hacer sonar el <b>suzu</b>. Pulsa una vez cuando la aguja llegue al <b>verde</b>. La borla se iluminará. Espera al otro extremo para volver a pulsar. ¡Tres aciertos hacen sonar la campana! Tienes 20 segundos.', how: () => 'Pulsa en la zona verde',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffd9a8', '#ffeed6', '#fff8ec'], 0xcfc6b4, { hall: false, torii: false }, 'haru', { fujiTh: .3 });
     const PT = G.FZ_PARTS, hl = PT.hall(6, 3); hl.position.set(0, 0, -5.2); sc.add(hl);
     const SZ = G.FZ_PPROPS.suzu(); sc.add(SZ.g); sc.add(SZ.piv); const piv = SZ.piv, bellG = SZ.bellG, tassel = SZ.tassel; mon.userData.tagY = 1.6; // el marcador no tapa el cascabel // suzu premium (fiesta-premio-props.js)
-    mon.position.set(0, 0, 1.0); mon.rotation.y = Math.PI;
-    st.look(new TH.Vector3(0, 2.2, -.5), 7.9, 1.1); st.camP.copy(st.camT);
+    tallerPremio(sc,'suzu');
+    mon.position.set(2.06,0,.52); mon.rotation.y=-1.98;
+    const ajustar=encuadrePuesto(st,.16,2.1,-.38,8.05,1.33,5.75,.9);
+    // El anillo sigue la borla real. Se ve el momento de pulsar sin bajar la vista.
+    const destello = new TH.Mesh(new TH.RingGeometry(.28,.335,36),
+      new TH.MeshBasicMaterial({color:0x72ffbf,transparent:true,opacity:.95,depthWrite:false}));
+    destello.position.set(0,-.22,.19); destello.visible=false;
+    tassel.add(destello);
+    let impulso=.12;
     const echo = new TH.Mesh(new TH.RingGeometry(.96, 1, 48), new TH.MeshBasicMaterial({color: 0xffdf72, transparent: true, depthWrite: false}));
     echo.visible = false;
     sc.add(echo);
@@ -316,7 +637,10 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
         if (good >= 3) { good = 0; rings++; ring = 1; C.sfx.fan(); [0, .05, .1].forEach((d, k) => C.tone([523, 784, 1047][k], d, 1.4, 'sine', .08)); st.burst(bellG.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 26, { spd: 4 }); act(mon, 'cheer', 1.2); } }
       else { good = Math.max(0, good - 1); amp = Math.max(.12, amp - .1); C.tone(180, 0, .12, 'sine', .07); } upd(); };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(20); await C.countdown(); ready = true;
-    await F.runLoop(st, (t, dt) => { ck.set(t); cool -= dt; ph += dt * 2.6; piv.rotation.z = Math.sin(ph) * amp; ring = Math.max(0, ring - dt * 1.2); bellG.rotation.z = Math.sin(t * 40) * .15 * ring; bellG.scale.setScalar(1 + ring * .12); SZ.small.children.forEach((b, k) => { b.rotation.z = Math.sin(t * 9 + k * 1.3) * (.05 + ring * .45); }); SZ.shide.forEach((o, k) => { o.rotation.z = Math.sin(t * 1.7 + k) * .06; }); amp = Math.max(.12, amp - dt * .03);
+    await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(20,t)); ready=t<20;
+      cool -= dt; ph += dt*2.6;
+      impulso += (amp-impulso)*(1-Math.exp(-11*dt));
+      piv.rotation.z=Math.sin(ph)*impulso; ring = Math.max(0, ring - dt * 1.2); bellG.rotation.z = Math.sin(t * 40) * .15 * ring; bellG.scale.setScalar(1 + ring * .12); SZ.small.children.forEach((b, k) => { b.rotation.z = Math.sin(t * 9 + k * 1.3) * (.05 + ring * .45); }); SZ.shide.forEach((o, k) => { o.rotation.z = Math.sin(t * 1.7 + k) * .06; }); amp = Math.max(.12, amp - dt * .03);
       if (pos() >= .2 && pos() <= .8) locked = false;
       const countLit = ring > .42 ? 3 : good;
       if (lit !== countLit) {
@@ -329,18 +653,20 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
         echo.scale.setScalar(.58 + (1 - ring) * 1.6);
         echo.material.opacity = ring * .8;
       }
-      const canRing = inZone() && !locked && cool <= 0;
+      const canRing = ready && inZone() && !locked && cool <= 0;
+      destello.visible=canRing;
+      destello.scale.setScalar(1+.36*(1-Math.abs(Math.sin(ph))));
       premio((rings * 3 + good) / 15, ring > 0 && locked ? '¡Campanada!' : canRing ? '¡Sacude!' : locked ? '¡Bien!' : 'Espera', canRing);
       const used = '#687292', active = '#8ee39f';
       const left = locked && pos() < .5 ? used : active, right = locked && pos() > .5 ? used : active;
       const w = W(); zone.style.left = '0'; zone.style.width = '100%'; zone.style.background = `linear-gradient(90deg,${left} ${w * 100}%,transparent ${w * 100}%,transparent ${(1 - w) * 100}%,${right} ${(1 - w) * 100}%)`; nd.style.left = (pos() * 100) + '%';
-      mon.rotation.z = Math.sin(ph) * amp * .25; if (bot(S0) && inZone() && Math.random() < dt * 2.2) tap(); if (bot(S0) && !inZone() && Math.random() < dt * .4) tap(); return t > 20; });
-    ck.rm(); off(); mt.remove(); tg.rm();
+      mon.rotation.z = Math.sin(ph) * impulso * .25; if (bot(S0) && inZone() && Math.random() < dt * 2.2) tap(); if (bot(S0) && !inZone() && Math.random() < dt * .4) tap(); return !ready; });
+    destello.visible=false; ck.rm(); off(); mt.remove(); tg.rm();
     echo.visible = false;
     const inclinacion = bellG.rotation.z;
     return finish(C, premio, mon, (rings * 3 + good) / 15, `${count(rings, 'campanada')} · ${good}/3 para la siguiente`, {
       recoger:k => {
-        piv.rotation.z = Math.sin(ph + k*3.1)*amp*(1-k);
+        piv.rotation.z = Math.sin(ph + k*3.1)*impulso*(1-k);
         bellG.rotation.z = inclinacion*(1-k);
         bellG.scale.setScalar(1+ring*.12*(1-k));
       }
@@ -349,7 +675,7 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
 // ================= 2) Cucharón Travieso (temizu) — purificarse en la fuente =================
 // El cucharón se mueve solo. Primero se llena (tocar cuando baja al agua), luego se vierte en orden: mano izquierda, mano derecha, boca.
 const TZ = [['左', 'Mano izquierda'], ['右', 'Mano derecha'], ['口', 'Boca']];
-SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de rezar, en Japón se lavan en la fuente <b>temizu</b>, siempre en orden: <b>1) mano izquierda, 2) mano derecha, 3) boca</b>. El cucharón se mueve solo: toca cuando esté sobre el agua para llenarlo y luego cuando pase sobre lo que sigue. ¡Haz el ritual 3 veces! Cada ritual sin errores suma medio punto.', how: () => '👆 Toca en el lugar correcto',
+SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fuente <b>temizu</b>, pulsa al llegar al <b>agua</b> y vuelve a pulsar sobre la <b>mano izquierda</b>. Llena otra vez para la <b>derecha</b> y una vez más para la <b>boca</b>. Sigue el aro verde y completa tres rituales. Cada ritual sin fallos suma medio punto.', how: () => 'Llena y vierte cuando veas el aro verde',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#bfe3ff', '#e2f3ff', '#fff8ec'], 0xcfc6b4, { temple: 'katsuoji', torii: false }, 'kiri', { fujiTh: -.32 });
     const roofG = G.FZ_PARTS.roof ? G.FZ_PARTS.roof(4.2, 2.4, 1, 0x2e3a3a) : null; if (roofG) { roofG.position.set(0, 3.2, -.4); sc.add(roofG); } [-1.8, 1.8].forEach(x => [-1.4, .6].forEach(z => { const p = mesh(new TH.CylinderGeometry(.09, .1, 3.2, 8), Mt(0xc8202a)); p.position.set(x, 1.6, z - .4); sc.add(p); }));
     const PP = G.FZ_PPROPS, TZF = PP.temizu(); TZF.g.position.set(0, 0, -.4); sc.add(TZF.g); const water = TZF.water; // chōzubachi de granito con dragón de bronce
@@ -358,13 +684,17 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
     const sp = ST.map((s, k) => { const o = PP.medal(k, MS(k)); o.position.set(s.x, s.y + (k ? .55 : .3), .3); sc.add(o); return o; });
     const focus = new TH.Mesh(new TH.RingGeometry(.55, .63, 40), new TH.MeshBasicMaterial({color: 0xffcd48}));
     sc.add(focus);
-    const LD = PP.ladle(), ladle = LD.g, wfill = LD.wfill; sc.add(ladle);
-    mon.position.set(-2.4, 0, 1.0); mon.rotation.y = Math.PI * .85; { const a = (st.cam && st.cam.aspect) || 1.4, k = Math.max(1, Math.min(2, .8 / a)); st.look(new TH.Vector3(a < 1 ? -.8 : 0, 1.3, -.2), 6.4 * k, 2.6 * k); } st.camP.copy(st.camT);
-    const steps = div('fzp-steps tz', [['水', 'Llenar'], ...TZ].map((t, k) => `<i class="w${k}"><u>${t[0]}</u>${t[1]}</i>`).join('')), sI = [...steps.querySelectorAll('i')];
-    let clean = 0, priorMiss = 0, ready = false, want = 0, path = 0, ok = 0, miss = 0, laps = 0, busy = false, done = false; const tg = F.tags(st, [mon], 'sm'); st.upd.push(() => tg.place()); // la etiqueta sigue al personaje aunque la cámara se ajuste
+    const LD = PP.ladle(), ladle = LD.g, wfill = LD.wfill; ladle.scale.setScalar(1.16); sc.add(ladle);
+    tallerPremio(sc,'temizu');
+    mon.position.set(-2.4,0,1.0); mon.rotation.y=1.98;
+    const ajustar=encuadrePuesto(st,-.38,1.38,-.2,6.65,1.99,5.6,1.08);
+    const steps = div('fzp-steps tz', [['水', 'Llenar'], ['左','Izquierda'], ['右','Derecha'], ['口','Boca']].map((t, k) => `<i class="w${k}"><u>${t[0]}</u>${t[1]}</i>`).join('')), sI = [...steps.querySelectorAll('i')];
+    let clean = 0, priorMiss = 0, ready = false, want = 0, path = 0, ok = 0, miss = 0, laps = 0, busy = false, done = false; const tg = F.tags(st, [mon], 'sm fzp-score'); st.upd.push(() => tg.place()); // la etiqueta sigue al personaje aunque la cámara se ajuste
     const show = () => { sI.forEach((e, k) => { e.className = 'w' + k + (k === want ? ' on' : (k === 0 || k <= Math.floor(ok % 6 / 2)) ? ' done' : ''); }); sp.forEach((o, k) => o.scale.setScalar(MS(k) * (k === want ? 1.35 : 1))); tg.set(0, `Rituales ${laps}/3 · Pasos ${ok}/18`); tg.place(); }; show();
     // camino del cucharón: recorre las 4 estaciones en un ciclo suave
-    const SEQ = [0, 1, 0, 2, 0, 3], ORD = [0, 1, 0, 3, 0, 2]; /* el cucharón pasa por la boca ANTES que la mano derecha: hay que esperar */ const at = (u) => { const n = ORD.length, f = ((u % n) + n) % n, a = ST[ORD[Math.floor(f)]], b = ST[ORD[(Math.floor(f) + 1) % n]], k = f - Math.floor(f), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; return [a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(k * Math.PI) * .25, Math.abs(k - .5) > .32 ? ORD[k < .5 ? Math.floor(f) : (Math.floor(f) + 1) % n] : -1]; };
+    // El recorrido sigue el orden que aprende el niño. Hay que rellenar
+    // después de cada uso y un fallo obliga a esperar a la siguiente pasada.
+    const SEQ = [0,1,0,2,0,3], ORD = SEQ; const at = (u) => { const n = ORD.length, f = ((u % n) + n) % n, a = ST[ORD[Math.floor(f)]], b = ST[ORD[(Math.floor(f) + 1) % n]], k = f - Math.floor(f), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; return [a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(k * Math.PI) * .25, Math.abs(k - .5) > .29 ? ORD[k < .5 ? Math.floor(f) : (Math.floor(f) + 1) % n] : -1]; };
     const near = () => at(path)[2];
     // El segundo toque al llenar no debe penalizar el mismo instante de paso.
     let taken = -1;
@@ -379,13 +709,15 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
           sI.forEach(e => { e.classList.remove('on'); e.classList.add('done'); });
           C.sfx.coin(3); act(mon, 'cheer', 1.2);
           await C.banner(`Ritual ${laps} completo${perfect ? ' · Sin fallos +0,5' : ''}`, 800); } }
-      else { miss++; C.tone(170, 0, .15, 'sine', .08); st.burst(ladle.position.clone(), ['#9fd8ff'], 8, { spd: 1.5, size: .25 }); tg.set(0, 'Paso incorrecto'); tg.place(); await sleep(350); }
+      else { miss++; C.tone(170, 0, .15, 'sine', .08); st.burst(ladle.position.clone(), ['#9fd8ff'], 8, { spd: 1.5, size: .25 }); tg.set(0, 'Paso incorrecto'); tg.place();
+        // La penalización se pausa con la partida igual que la animación al acertar.
+        await st.tween(350,()=>{}); }
       show(); busy = false; if (laps >= 3) done = true; };
-    const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(45); await C.countdown(); ready = true; const spd = .75;
-    await F.runLoop(st, (t, dt) => { ck.set(Math.min(45,t)); if (t >= 45) ready = false; if (!busy) path += dt * spd * (1 + laps * .15); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
+    const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(45); await C.countdown(); ready = true; const spd = .72;
+    await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(45,t)); if (t >= 45) ready = false; if (!busy) path += dt * spd * (1 + laps * .15); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
       const atGoal = !done && ready && !busy && taken !== Math.round(path) && near() === want;
       focus.visible = !busy && !done;
-      focus.position.copy(sp[want].position);
+      focus.position.copy(sp[want].position); focus.position.z+=.09;
       focus.scale.setScalar(sp[want].scale.x * (atGoal ? 1 : 1.12 + .06 * Math.sin(t * 5)));
       focus.material.color.setHex(atGoal ? 0x58ffb8 : 0xffcd48);
       premio((ok + (clean - miss) * .5) / 18, atGoal ? (want ? '¡Vierte!' : '¡Llena!') : busy ? 'Un momento' : want ? TZ[want - 1][1] : 'Al agua', atGoal);
@@ -398,31 +730,63 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
 
 // ================= 3) ¡Lluvia de Mochis! — mochimaki =================
 // Costumbre real: en fiestas de templos e inauguraciones, desde una torre lanzan mochis a la gente. Caen donde marca el círculo: muévete para atraparlos.
-SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En las fiestas de los templos japoneses lanzan <b>mochis</b> desde una torre de madera (se llama <b>mochimaki</b>). Caen donde aparece el círculo: muévete con ◀ ▶ para atraparlos. Las monedas doradas valen doble. ¡Esquiva las castañas con espinas! 25 segundos.', how: () => '◀ ▶ para moverte',
+SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el <b>mochimaki</b> se lanzan pastelitos de arroz desde una torre. Mueve el <b>aro blanco</b> hasta la flor donde caerá el mochi. Cada moneda dorada vale dos puntos. Si ves una <b>cruz roja</b>, ¡apártate! Las espinas te aturden y te quitan un punto. Tienes 25 segundos.', how: () => '◀ ▶ para cambiar de flor',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffcf9a', '#ffe7c8', '#fff6ea'], 0xcfc6b4, { hall: false, torii: false }, 'natsu', { fujiTh: .34 });
     const PP = G.FZ_PPROPS, YG = PP.yagura(); YG.g.position.set(0, 0, -2.4); sc.add(YG.g); /* torre (yagura) de madera con Tanuki que lanza */
     const LX = [-2.4, -1.2, 0, 1.2, 2.4]; let lane = 2, x = 0, pts = 0, caught = 0, gold = 0, lost = 0, stun = 0; mon.position.set(0, 0, 1.2); mon.rotation.y = Math.PI;
-    st.look(new TH.Vector3(0, 1.7, -.5), 7.5 * espacio(st, .70), 2.6); st.camP.copy(st.camT);
+    tallerPremio(sc,'mochimaki');
+    const ajustar=encuadrePuesto(st,0,1.44,.05,8.79,3.2,6.37,1);
+    // El indicador sigue la calle elegida y el aro que encoge señala la caída.
+    const cursor=new TH.Mesh(new TH.RingGeometry(.49,.54,32),new TH.MeshBasicMaterial({color:0xffffff}));
+    cursor.position.set(LX[lane],.055,1.2);
+    cursor.rotation.x=-Math.PI/2; sc.add(cursor);
     const puffs = [];
     // El círculo de destino permanece fijo. Un segundo aro llega a él al mismo tiempo que el premio.
     const arrival = new TH.Mesh(new TH.RingGeometry(.56,.61,36), new TH.MeshBasicMaterial({color: 0xfff2b8}));
     arrival.rotation.x = -Math.PI / 2; arrival.visible = false;
     sc.add(arrival);
-    const mkPuff = (kind) => { const g = new TH.Group(); g.add(kind === 'gold' ? PP.koban() : kind === 'spark' ? PP.iga() : PP.mochi(Math.random() < .4)); return g; }; let thr = 0; // koban de oro, castaña con espinas o mochi
-    const shadow = () => { const r = new TH.Mesh(new TH.RingGeometry(.32, .45, 28), new TH.MeshBasicMaterial({ color: 0x3d8bff, transparent: true, opacity: .8 })); r.rotation.x = -Math.PI / 2; r.position.y = .03; sc.add(r); return r; };
-    const spawn = (t) => { const kind = Math.random() < .18 ? 'gold' : t > 4 && Math.random() < .22 ? 'spark' : 'smoke', tl = ri(5), o = mkPuff(kind); o.position.set(.5, 2.9, -2.4); sc.add(o); const sh = shadow(); sh.position.set(LX[tl], .03, 1.2); if (kind === 'spark') sh.material.color.setHex(0xff4d4d); else if (kind === 'gold') sh.material.color.setHex(0xffc21a);
-      puffs.push({ o, sh, kind, tl, t: 0, dur: rnd(1.9, 2.3) - Math.min(.5, t * .015) }); thr = 1; };
-    const tg = F.tags(st, [mon], 'sm'); tg.set(0, '0 puntos'); tg.place();
+    // Reciclar los premios y sus marcas. Al acabar siguen en la escena
+    // (ocultos) para que el Stage libere también los materiales del último uso.
+    const reserva={gold:[],spark:[],rosa:[],blanco:[]};
+    const retirar=p=>{p.o.visible=p.sh.visible=false; reserva[p.tipo].push(p);};
+    let thr=0;
+    const spawn=t=>{
+      const kind=Math.random()<.18?'gold':t>4 && Math.random()<.22?'spark':'smoke',tl=ri(5);
+      const tipo=kind==='smoke'?(Math.random()<.4?'rosa':'blanco'):kind;
+      let p=reserva[tipo].pop();
+      if(!p){
+        const o=new TH.Group();
+        o.add(kind==='gold'?PP.koban():kind==='spark'?PP.iga():PP.mochi(tipo==='rosa'));
+        const color=kind==='gold'?0xffce34:kind==='spark'?0xff344a:0x46d5ff;
+        const sh=new TH.Mesh(new TH.RingGeometry(.30,.44,28),new TH.MeshBasicMaterial({color,transparent:true,opacity:.8}));
+        sh.rotation.x=-Math.PI/2;
+        if(kind==='spark'){
+          for(const lado of [-1,1]) {
+            const cruz=new TH.Mesh(new TH.BoxGeometry(.52,.095,.01),sh.material);
+            cruz.rotation.z=lado*Math.PI/4; sh.add(cruz);
+          }
+        }
+        sc.add(o,sh); p={tipo,kind,o,sh};
+      }
+      p.done=false; p.o.visible=p.sh.visible=true;
+      p.t=0; p.dur=rnd(1.9,2.3)-Math.min(.5,t*.015); p.tl=tl;
+      p.o.position.set(.5,2.9,-2.4); p.o.rotation.set(0,0,0);
+      p.sh.position.set(LX[tl],.035,1.2); puffs.push(p); thr=1;
+    };
+    const tg = F.tags(st, [mon], 'sm fzp-score'); tg.set(0, '0 puntos'); tg.place();
     let ready = false;
     const move = (s) => { if (!ready || stun > 0) return; lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(600 + s * 120, 0, .04, 'sine', .04); };
     const off = Z().pads2(S0.pl, (i, s) => move(s)); const ck = F.clock(25); await C.countdown(); ready = true; let nx = 0;
-    await F.runLoop(st, (t, dt) => { ck.set(t); stun -= dt; nx -= dt; if (nx <= 0) { spawn(t); nx = rnd(.85, 1.25) - Math.min(.35, t * .012); }
+    await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(t,25)); stun -= dt; nx -= dt;
+      cursor.position.set(LX[lane],.055,1.2);
+      // Que el reloj nunca suprima una captura que venía en vuelo.
+      if (nx <= 0 && t <= 25-(2.3-Math.min(.5,t*.015))) { spawn(t); nx = rnd(.85, 1.25) - Math.min(.35, t * .012); }
       x += (LX[lane] - x) * (1 - Math.exp(-13 * dt)); mon.position.x = x; YG.tick(t); thr = Math.max(0, thr - dt * 3); if (YG.tan) { YG.tan.position.y = 2.42 + Math.sin(thr * Math.PI) * .14; YG.tan.rotation.z = -Math.sin(thr * Math.PI) * .25; } mon.rotation.z = stun > 0 ? Math.sin(t * 30) * .15 : (LX[lane] - x) * -.12;
       for (const p of puffs) { if (p.done) continue; p.t += dt; const k = Math.min(1, p.t / p.dur); p.o.position.set(.5 + (LX[p.tl] - .5) * k, 2.9 + Math.sin(k * Math.PI) * 2.2 - k * 1.6, -2.4 + 3.6 * k); p.o.rotation.y += dt * 3; p.o.rotation.x += dt * 2; p.sh.material.opacity = .50 + k * .50;
-        if (k >= 1) { p.done = true; sc.remove(p.sh); const hit = Math.abs(x - LX[p.tl]) < .6;
+        if (k >= 1) { p.done=true; const hit = Math.abs(x - LX[p.tl]) < .6;
           if (hit && p.kind === 'spark') { stun = .9; if (pts > 0) lost++; pts = Math.max(0, pts - 1); C.tone(140, 0, .25, 'sine', .1); act(mon, 'fall', 1); st.burst(p.o.position.clone(), ['#a0703a', '#fff'], 14, { spd: 3 }); }
           else if (hit) { const g = p.kind === 'gold' ? 2 : 1; caught++; if (g === 2) gold++; pts += g; C.sfx.coin(g); st.burst(p.o.position.clone(), p.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#fff', '#ffc0d0'], 16, { spd: 2.5 }); if (p.kind === 'gold') act(mon, 'cheer', .8); }
-          sc.remove(p.o); tg.set(0, count(caught, 'captura') + ' · ' + count(pts, 'punto')); tg.place(); } }
+          retirar(p); tg.set(0, count(caught, 'captura') + ' · ' + count(pts, 'punto')); tg.place(); } }
       for (let k = puffs.length - 1; k >= 0; k--) if (puffs[k].done) puffs.splice(k, 1);
       const first = puffs.reduce((a, b) => !a || b.dur - b.t < a.dur - a.t ? b : a, null);
       arrival.visible = !!first;
@@ -433,28 +797,46 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En la
         arrival.material.color.setHex(first.kind === 'spark' ? 0xff426c : first.kind === 'gold' ? 0xffe255 : 0xbdffff);
       }
       const danger = first && first.kind === 'spark';
-      premio(pts / 17, stun > 0 ? 'Recupérate' : !first ? 'Atención' : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : lane !== first.tl ? lane < first.tl ? 'Derecha' : 'Izquierda' : first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1', !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
+      premio(pts / 17, stun > 0 ? 'Recupérate' : !first ? (t>22 ? '¡Fin!' : 'Atención') : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : lane !== first.tl ? lane < first.tl ? 'Derecha' : 'Izquierda' : first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1', !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
       tg.place(); if (bot(S0) && Math.random() < dt * 1.4) { const nxt = puffs.filter(p => !p.done && p.kind !== 'spark').sort((a, b) => (b.t / b.dur) - (a.t / a.dur))[0]; const bad = puffs.find(p => !p.done && p.kind === 'spark' && p.tl === lane && p.t / p.dur > .5); const want = bad ? (lane + (lane < 2 ? 1 : -1)) : nxt ? (Math.random() < .55 ? nxt.tl : lane + ri(3) - 1) : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       return t > 25; });
-    ck.rm(); off(); arrival.visible = false; puffs.forEach(p => { sc.remove(p.o); sc.remove(p.sh); }); tg.rm(); return finish(C, premio, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
+    ready=false; ck.rm(); off(); cursor.visible=arrival.visible=false; puffs.forEach(retirar); tg.rm(); return finish(C, premio, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
 
 // ================= 4) Omikuji Relámpago — el número de la suerte =================
 // Se agita la caja y sale un palito con un número en kanji. Busca el cajón con ese número antes de que se acabe el tiempo. ¡Y aprendes los números en japonés!
 const KN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'], KR = ['ichi', 'ni', 'san', 'yon', 'go', 'roku', 'nana', 'hachi', 'kyū'];
 const FORT = [['大吉', 'Daikichi: ¡gran suerte!'], ['中吉', 'Chūkichi: buena suerte'], ['小吉', 'Shōkichi: un poquito de suerte'], ['末吉', 'Suekichi: la suerte llegará después']];
-SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los templos se agita una caja hasta que sale un palito con un número. Ese número dice qué <b>cajón</b> abrir para leer tu fortuna. Mira el número en <b>kanji</b> y toca el cajón correcto antes de que se acabe la mecha. Son 8 palitos; abajo aparece una pista.', how: () => '👆 Toca el cajón correcto',
+SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palito de la fortuna indica qué cajón abrir. Busca el <b>mismo kanji</b> y pulsa el cajón de madera o su botón en el panel inferior. Hazlo antes de que se apague la mecha. Son 8 rondas y al principio verás una pista.', how: () => 'Elige el cajón con el mismo kanji',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe0e6', '#fff0f2', '#fffaf4'], 0xcfc6b4, { temple: 'sensoji' }, 'yuki', { floorCol: '#eef1f6', groundCol: '#f2f4f8', fujiTh: -.3 });
     const PP = G.FZ_PPROPS, OM = PP.omikuji(KN), cab = OM.g, drawers = OM.drawers; cab.position.set(0, 0, -1.6); sc.add(cab); // mueble de cajones de madera con latón
     const KB = PP.kujiBox(), boxG = KB.g, stick = KB.stick; boxG.position.set(2.5, 0, -.6); boxG.scale.setScalar(.75); sc.add(boxG);
-    mon.position.set(-2.4, 0, -.2); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(-.32, 1.2, -.6), 7.6 * espacio(st, .58), 1.6); st.camP.copy(st.camT);
+    tallerPremio(sc,'omikuji');
+    mon.position.set(-2.44,0,-.2); mon.rotation.y=1.74;
+    const ajustar=encuadrePuesto(st,0,1.18,-.6,7.88,1.57,6.54,.56);
     const big = div('fzp-big kuji', ''); big.style.display = 'none'; let cur = -1, open = false, got = 0, wrong = 0, picked = null, rounds = 8, tLeft = 0;
     const review = new Set();
     // Alternar retos nuevos y repasos. Volver al fallo más antiguo tras otro reto.
     const order = Array.from({ length: 9 }, (_, i) => i);
     const nums = buttons(KN.map((k, i) => `${k}<small>${i + 1}</small>`), (k, b) => { if (!open || picked != null) return; picked = k; }, 'grid kuji');
-    const tg = F.tags(st, [mon], 'sm'); tg.set(0, `Aciertos 0/${rounds}`); tg.place(); await C.countdown();
+    const tg = F.tags(st, [mon], 'sm fzp-score kuji'); tg.set(0, `Aciertos 0/${rounds}`); tg.place(); await C.countdown();
+    // Mismo cerrojo para el tablero táctil, la cuadrícula y el mando.
+    const directo=e=>{
+      if(!open || picked!=null || bot(S0) || e.target.closest?.('button,.fzp-box') || !ov()?.contains(e.target)) return;
+      const i=cajonTocado(st,drawers,e);
+      if(i>=0) { picked=i; e.preventDefault(); }
+    };
+    addEventListener('pointerdown',directo,true);
+    try {
     for (let r = 0; r < rounds; r++) { // agitar la caja
-      nums.btns.forEach(b => b.className = ''); for (let k = 0; k < 6; k++) { await st.tween(70, e => boxG.rotation.z = (k % 2 ? -1 : 1) * .4 * e); C.tone(300 + ri(200), 0, .04, 'square', .02); } boxG.rotation.z = 0;
+      nums.btns.forEach(b=>b.className='');
+      let sonido=-1;
+      await st.tween(510,(_,t)=>{
+        const onda=Math.sin(t*Math.PI);
+        boxG.rotation.z=Math.sin(6*Math.PI*t)*onda*.3;
+        boxG.position.y=onda*.12;
+        const golpe=Math.floor(t*5);
+        if(sonido!==golpe && golpe<5){sonido=golpe; C.tone(330+golpe*38,0,.046,'sine',.032);}
+      });
       premio((got - .25 * Math.max(0, wrong - 2)) / 7, 'Ronda ' + (r + 1) + '/' + rounds);
       const retry = [...review].find(i => i !== cur);
       cur = retry == null ? order.splice(ri(order.length), 1)[0] : retry;
@@ -465,7 +847,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los t
       nums.btns.forEach((b, i) => b.querySelector('small').style.visibility = r < 5 || (i === cur && hint) ? 'visible' : 'hidden');
       picked = null; open = true; const lim = r < 3 ? 6 : 5;
       const think = bot(S0) ? rnd(1.5, 5.6) : Infinity;
-      await F.runLoop(st, (t) => { if (t >= think && t <= lim && picked == null) picked = Math.random() < .62 ? cur : ri(9); tLeft = lim - t; fuse.style.width = Math.max(0, tLeft / lim * 100) + '%'; big.style.borderColor = tLeft < 1.5 ? '#ff3b3b' : '#c8202a'; return picked != null || t > lim; }); open = false;
+      await F.runLoop(st, (t) => { ajustar(); if (t >= think && t <= lim && picked == null) picked = Math.random() < .62 ? cur : ri(9); tLeft = lim - t; fuse.style.width = Math.max(0, tLeft / lim * 100) + '%'; big.style.borderColor = tLeft < 1.5 ? '#ff3b3b' : '#c8202a'; return picked != null || t > lim; }); open = false;
       if (picked === cur) { review.delete(cur); got++; nums.btns[cur].className = 'ok'; C.sfx.coin(2); act(mon, 'jump', .7); const d = drawers[cur], z0 = d.position.z; st.burst(d.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); await st.tween(200, e => d.position.z = z0 + e * .4); await st.tween(200, e => d.position.z = z0 + .4 - e * .4); }
       else {
         review.delete(cur); review.add(cur);
@@ -480,19 +862,22 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los t
       }
       premio((got - .25 * Math.max(0, wrong - 2)) / 7, picked === cur ? '¡Acierto!' : 'Era el ' + (cur + 1), picked === cur);
       tg.set(0, `Aciertos ${got}/${rounds}`); tg.place(); stick.position.y = 1.3; big.style.display = 'none'; await sleep(300); }
-    nums.off(); big.remove(); tg.rm(); const s = got / rounds, f = FORT[s >= .85 ? 0 : s >= .6 ? 1 : s >= .35 ? 2 : 3];
+    } finally {
+      open=false; removeEventListener('pointerdown',directo,true); nums.off(); big.remove(); tg.rm();
+    }
+    const s = got / rounds, f = FORT[s >= .85 ? 0 : s >= .6 ? 1 : s >= .35 ? 2 : 3];
     const paper = div('fzp-big kuji', `<b>${f[0]}</b>${f[1]}`); await sleep(1600); paper.remove();
     return finish(C, premio, mon, (got - .25 * Math.max(0, wrong - 2)) / 7, `¡Encontraste ${got} de ${rounds} cajones!`); } };
 
 // ================= 5) Farolito Río Abajo — tōrō nagashi =================
 // Guía tu farolito de papel por el río: pasa por los toriis flotantes y esquiva las rocas.
-SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'En el festival de verano, la gente suelta <b>farolitos de papel</b> en el río. Guía el tuyo con ◀ ▶: pasa por debajo de los <b>toriis</b> flotantes y esquiva las rocas. ¡Cada torii vale un punto!', how: () => '◀ ▶ para guiar',
+SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <b>farol de papel</b> río abajo. Cada arco rojo vale un punto. Las ondas doradas señalan el arco y las turquesa, el paso entre las rocas. Si lees <b>Derecha ×2</b>, pulsa dos veces a la derecha.', how: () => '◀ ▶ para cambiar de carril',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#2a2a5a', '#5a4a8a', '#ffb38a'], 0x3f6b3a, false, 'matsuri', { c: new (T().Vector3)(0, 0, -60), follow: true, fogN: 30, fogF: 160, area: [14, 7, 30] }); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null;
     sc.fog && (sc.fog.near = 25, sc.fog.far = 70); const river = mesh(new TH.PlaneGeometry(8, 300), Mt(0x3a7ad0, { roughness: .15, metalness: .1 })); river.rotation.x = -Math.PI / 2; river.position.set(0, .02, -140); sc.add(river);
     if (lx) { const L = LU(), sak = [], pin = [], lan = []; river.material = L.waterMat(lx, { deep: '#0a1430' }); river.position.y = .03;
       for (let z = 4; z > -290; z -= 4.2) [-1, 1].forEach(s2 => { (Math.random() < .45 ? pin : sak).push([s2 * rnd(5.2, 7.5), z + rnd(-1.5, 1.5), rnd(.9, 1.25)]); if (Math.random() < .4) lan.push(new TH.Vector3(s2 * 4.5, 0, z)); });
       L.forest(lx, 'sakura', sak); L.forest(lx, 'pine', pin); lan.forEach(v => L.toro(lx, v.x, v.z, .9)); L.glows(lx, lan.map(v => v.clone().setY(.95)), '#ffc070', 1);
-      for (let z = -6; z > -290; z -= 34) L.string(lx, new TH.Vector3(-5.6, 3.4, z), new TH.Vector3(5.6, 3.4, z - 3), 9, { sag: .7 });
+      for (let z = -6; z > -290; z -= 34) L.string(lx, new TH.Vector3(-5.6, 6.45, z), new TH.Vector3(5.6, 6.45, z - 3), 9, { sag: .7 });
       const fl = []; for (let k = 0; k < 40; k++) fl.push([rnd(-3.6, 3.6), -rnd(8, 285)]); L.floaters(lx, fl); L.hanabi(lx, { n: 3, R: 95, y0: 16, y1: 32, r: 13 }); L.village(lx, 14, -1.3, 1.3, 30, 60); }
     else for (let z = 4; z > -290; z -= 5) [-1, 1].forEach(s => { const b = Math.random() < .5 ? G.FZ_PARTS.pine(rnd(.9, 1.3)) : G.FZ_PARTS.tree(true, rnd(1, 1.3)); b.position.set(s * rnd(5, 7), 0, z + rnd(-2, 2)); sc.add(b); });
     const land = mesh(new TH.PlaneGeometry(40, 320), Mt(0x3f6b3a, { roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set(0, 0, -140); sc.add(land);
@@ -509,23 +894,31 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'En el fest
       buoy.rotation.x = -Math.PI / 2; buoy.visible = false; sc.add(buoy);
       return buoy;
     });
-    const tg = F.tags(st, [lamp], 'sm'); const TI = PA ? PA.ICO.torii : '⛩️', SP = PA ? PA.ICO.splash : '💦'; tg.set(0, TI + ' 0'); tg.place();
-    let ready = false;
+    const tg = F.tags(st, [lamp], 'sm fzp-score'); const TI = PA ? PA.ICO.torii : 'Arcos', SP = PA ? PA.ICO.splash : 'Choque'; tg.set(0, TI + ' 0'); tg.place();
+    // Sin zancadas de carrera cuando la plataforma se mueve bajo los pies.
+    mon.userData.ride=true;
+    const estela=estelaDelRio(sc,TH), mira=new TH.Vector3();
+    const seguir=()=>st.look(mira.set(x*.5,.4,z-2.45),8.5*espacio(st,.54),5);
+    seguir(); st.camP.copy(st.camT);
+    let ready=false, choqueZ=null;
     const move = (s) => { if (!ready) return; lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(500 + s * 120, 0, .05, 'sine', .04); };
-    const off = Z().pads2(S0.pl, (i, s) => move(s)); await C.countdown(); ready = true; const END = -14 - 13 * 17 - 6;
+    const off = Z().pads2(S0.pl, (i, s) => move(s)); await C.countdown(); ready = true; const END = -14 - 13 * 17 - 11.5;
     await F.runLoop(st, (t, dt) => { const x0 = x, z0 = z;
       const v = 9.5 + Math.min(5, (t - dt / 2) * .28);
       z -= v * (dt - Math.min(dt, Math.max(0, bump)) * .5);
       bump -= dt; x += (LX[lane] - x) * (1 - Math.exp(-7 * dt));
-      lamp.position.set(x, Math.sin(t * 2.4) * .05, z); lamp.rotation.z = (LX[lane] - x) * -.12 + Math.sin(t * 1.7) * .04; lamp.rotation.x = bump > 0 ? Math.sin(t * 25) * .12 : 0; lt.intensity = 2 + Math.sin(t * 9) * .3; lampTick && lampTick(t); objs.forEach(o => { if (o.o.userData.foam && Math.abs(o.z - z) < 30) { const f = o.o.userData.foam, e = (t * .8 + o.z * .1) % 1; f.scale.setScalar(.9 + e * .5); f.material.opacity = .55; } }); for (const o of objs) if (o.kind === 'torii' && Math.abs(o.z - z) < 40) { o.o.rotation.z = Math.sin(t * 1.3 + o.z) * .03; o.o.position.y = Math.sin(t * 1.8 + o.z) * .04; } if ((lamp.userData.wv = (lamp.userData.wv || 0) - dt) <= 0) { lamp.userData.wv = 2.3; act(mon, Math.random() < .7 ? 'wave' : 'cheer', 2.6); }
-      st.look(new TH.Vector3(x * .5, .4, z - 3.2), 8.5 * espacio(st, .60), 4.6); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt));
+      lamp.position.set(x, Math.sin(t * 2.4) * .05, z); lamp.rotation.z = -.22*Math.tanh((LX[lane]-x)*.55) + Math.sin(t * 1.7) * .04; lamp.rotation.x = bump > 0 ? Math.sin(t * 25) * .12 : 0; lt.intensity = 2 + Math.sin(t * 9) * .3; lampTick && lampTick(t); objs.forEach(o => { if (o.o.userData.foam && Math.abs(o.z - z) < 30) { const f = o.o.userData.foam, e = (t * .8 + o.z * .1) % 1; f.scale.setScalar(.9 + e * .5); f.material.opacity = .55; } }); for (const o of objs) if (o.kind === 'torii' && Math.abs(o.z - z) < 40) { o.o.rotation.z = Math.sin(t * 1.3 + o.z) * .03; o.o.position.y = Math.sin(t * 1.8 + o.z) * .04; } if ((lamp.userData.wv = (lamp.userData.wv || 0) - dt) <= 0) { lamp.userData.wv = 2.3; act(mon, Math.random() < .7 ? 'wave' : 'cheer', 2.6); }
+      estela?.tick(x,z,t,dt,LX[lane]-x);
+      seguir(); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt));
       for (const o of objs) { if (o.done || z0 <= o.z || z > o.z) continue;
         o.done = true;
         // Interpolar en el plano de paso, no al entrar en la franja cercana.
         const crossing = x0 + (x - x0) * ((z0 - o.z) / (z0 - z));
         const hit = Math.abs(LX[o.tl] - crossing) < .65;
-        if (o.kind === 'torii' && hit) { pts++; C.sfx.coin(1); st.burst(new TH.Vector3(LX[o.tl], 1.4, o.z), ['#ffd45a', '#ff8a5a', '#fff'], 16, { spd: 3 }); tg.set(0, TI + ' ' + pts); }
-        else if (o.kind === 'rock' && hit) { crashes++; bump = .9; C.tone(150, 0, .2, 'sine', .1, 90); st.burst(new TH.Vector3(LX[o.tl], .5, o.z), ['#9fd8ff', '#fff'], 14, { spd: 3 }); tg.set(0, SP + ' ' + TI + ' ' + pts); } }
+        if (o.kind === 'torii' && hit) { estela?.acierto(); pts++; C.sfx.coin(1); st.burst(new TH.Vector3(LX[o.tl], 1.4, o.z), ['#ffd45a', '#ff8a5a', '#fff'], 16, { spd: 3 }); tg.set(0, TI + ' ' + pts); }
+        // Dos rocas contiguas comparten una pequeña franja de impacto.
+        // Un solo paso entre ellas cuenta como un único choque.
+        else if (o.kind === 'rock' && hit && choqueZ !== o.z) { choqueZ=o.z; crashes++; bump = .9; C.tone(150, 0, .2, 'sine', .1, 90); st.burst(new TH.Vector3(LX[o.tl], .5, o.z), ['#9fd8ff', '#fff'], 14, { spd: 3 }); tg.set(0, SP + ' ' + TI + ' ' + pts); } }
       // El siguiente arco comparte carril seguro con las rocas que le siguen.
       // No guiar hacia el arco siguiente antes de pasar ese grupo de rocas.
       const next = objs.find(o => !o.done), gate = next && next.kind === 'torii';
@@ -543,12 +936,14 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'En el fest
         b.material.opacity = 1 - phase;
         b.scale.setScalar(.52 + phase * .80);
       });
-      premio(pts / 12, !next ? '¡Meta!' : dest === lane ? '¡Sigue!' : dest > lane ? 'Derecha' : 'Izquierda', !!next && dest === lane);
+      const saltos=Math.abs(dest-lane);
+      const giro=(dest>lane?'Derecha':'Izquierda')+(saltos>1?' ×'+saltos:'');
+      premio(pts/12,!next?'¡Meta!':saltos?giro:'¡Sigue!', !!next && !saltos);
       if (bot(S0) && next && next.z > z - 9 && Math.random() < dt * 4) {
         if ((danger || (gate && Math.random() < .5)) && dest !== lane) move(dest > lane ? 1 : 0);
       }
       tg.place(); return z < END; });
-    off(); tg.rm();
+    ready=false; off(); tg.rm();
     const ladeo = lamp.rotation.z, cabeceo = lamp.rotation.x;
     return finish(C, premio, mon, pts / 12, `${pts}/14 puertas · ${count(crashes, 'choque')}`, {
       recoger:k => { lamp.rotation.z = ladeo*(1-k); lamp.rotation.x = cabeceo*(1-k); }
@@ -570,7 +965,7 @@ const table = (sc, w = 2.4, d = 1.3, x = 0, z = 0) => { const TH = T(), g = new 
 
 // ================= 6) Grulla Express — origami de memoria =================
 const DIRS = [['◀', 0], ['▲', 1], ['▶', 2], ['▼', 3]], DNOTE = [523, 659, 784, 1047];
-SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón dicen que quien dobla <b>mil grullas de papel</b> recibe un deseo. Mira las flechas que te enseña la hoja y luego <b>repítelas en el mismo orden</b> con los botones. Cada vez son más largas. ¡Cada serie completa es una grulla! Si fallas la primera flecha, tendrás un repaso lento una vez por partida.', how: () => '👆 Repite las flechas',
+SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón se dice que mil <b>grullas de papel</b> conceden un deseo. Mira las flechas y <b>repítelas en orden</b> para plegar tu grulla. La primera vez que falles verás lo que falta más despacio. Puedes seguir desde ahí.', how: () => 'Repite las flechas en orden',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe6f0', '#fff2f6', '#fffaf6'], 0xd9cb8e, false, 'aki', { fujiTh: .25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 2.4, 1.3, 0, .2); else table(sc, 2.4, 1.3, 0, .2);
     const PCOL = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a, 0xc39bff]; const paper = new TH.Group(); paper.position.set(0, .7, .2); sc.add(paper);
     const PF = PA ? PA.paperFold(PB) : null, CT = PA ? [0, 1, 2, 3, 4].map(k => PA.chiyoTex(k)) : null; if (PF) { PF.g.scale.setScalar(.95); paper.add(PF.g); paper.position.y = .69; PF.setTex(CT[0]); }
@@ -578,7 +973,8 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
     if (PA) { const stk = new TH.Group(); for (let k = 0; k < 5; k++) { const sh = mesh(new TH.BoxGeometry(.5, .012, .5), new TH.MeshStandardMaterial({ map: CT[(k + 2) % 5], roughness: .8 })); sh.position.set(0, k * .014, 0); sh.rotation.y = rnd(-.15, .15); stk.add(sh); } stk.position.set(.92, .69, -.3); sc.add(stk); }
     mon.position.set(-1.9, 0, .6); mon.rotation.y = Math.PI * .75; const shelf = new TH.Vector3(0, 1.9, -2.9);
     const rope = mesh(new TH.CylinderGeometry(.015, .015, 3.2, 6), Mt(0xc8202a)); rope.rotation.z = Math.PI / 2; rope.scale.y = 1.45; rope.position.set(0, 2.2, -2.9); sc.add(rope);
-    st.look(new TH.Vector3(-.30, 1.1, 0), 5.6 * espacio(st, .65), 2.6); st.camP.copy(st.camT);
+    tallerPremio(sc,'grulla');
+    const ajustar=encuadrePuesto(st,-.30,1.14,0,5.6,2.65,5.1,.64);
     const big = div('fzp-big', ''); big.style.display = 'none'; let inp = null, open = false;
     const pad = buttons(DIRS.map((d, k) => PA ? PA.ICO.arrow(k) : d[0]), (k) => { if (open && inp == null) inp = k; }, PA ? 'fzpa-lac' : ''); pad.box.style.gap = '14px'; if (PA) big.className = 'fzpa-show';
     // El dibujo SVG no tiene texto. Preservar la dirección que reconoce
@@ -593,7 +989,7 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
     await C.countdown();
     for (let r = 0; r < LENS.length; r++) { const n = LENS[r], seq = Array.from({ length: n }, () => ri(4)); sheet.material.color.setHex(PCOL[r]); sheet.scale.set(1, 1, 1); paper.rotation.y = 0; sheet.rotation.z = 0; paper.scale.setScalar(1); if (PF) { PF.reset(); PF.setTex(CT[r]); }
       await C.banner(`Grulla ${r + 1}: <b>${n} flechas</b><small>Mira bien…</small>`, 1000); const ms = r < 2 ? 700 : 600;
-      const demo = async delay => { premio(good / (TOT - 2), 'Observa'); for (const d of seq) { big.style.display = ''; big.className = PA ? 'fzpa-show' : 'fzp-big'; big.innerHTML = PA ? PA.ICO.arrow(d) : `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await sleep(delay); pad.btns[d].classList.remove('ok'); big.style.display = 'none'; await sleep(150); } };
+      const demo = async (delay,inicio=0) => { premio(good / (TOT - 2), 'Observa'); for (const d of seq.slice(inicio)) { big.style.display = ''; big.className = PA ? 'fzpa-show' : 'fzp-big'; big.innerHTML = PA ? PA.ICO.arrow(d) : `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await sleep(delay); pad.btns[d].classList.remove('ok'); big.style.display = 'none'; await sleep(150); } };
       await demo(ms);
       let ok = true;
       const memory = (count, correction = false) => {
@@ -610,6 +1006,7 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
         inp = null; open = true;
         // La respuesta y el reloj usan el mismo tiempo de juego. Al pausar
         // no queda una pulsación pendiente para la siguiente flecha.
+        ajustar();
         const think = bot(S0) ? rnd(.45, .9) : Infinity;
         let shown;
         await F.runLoop(st, (t, dt) => {
@@ -624,10 +1021,10 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
         });
         open = false;
         // Una segunda lectura automática sin botón adicional, también con mando.
-        if (replay && k === 0 && inp !== seq[k]) {
+        if (replay && inp !== seq[k]) {
           replay = false; upd(); big.style.display = 'none';
-          await C.banner('Repaso · Mira la serie más despacio', 900);
-          await demo(ms + 220);
+          await C.banner('Repaso · Fíjate en lo que falta', 900);
+          await demo(ms+220,k);
           big.className = PA ? 'fzpa-show turn' : 'fzp-big'; big.textContent = 'Otra oportunidad'; big.style.display = '';
           k--; continue;
         }
@@ -639,10 +1036,11 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
         } }
       big.style.display = 'none';
       if (ok) { cranes++; C.sfx.coin(3); act(mon, 'cheer', 1.4); if (PF) { await F.runLoop(st, (t, dt) => { PF.tick(dt); return t > .35; }); await st.tween(380, e => { paper.scale.setScalar(1 - e * .85); paper.rotation.y = e * 4; paper.position.y = .69 + e * .25; }); } const cr = PA ? PA.crane(PB, CT[r], 1.25) : crane(PCOL[r], 1.15); cr.position.copy(paper.position).setY(.85); sc.add(cr); paper.visible = false; st.burst(cr.position.clone(), ['#fff', '#ffd45a'], 22, { spd: 3 });
-        const p0 = cr.position.clone(), p1 = shelf.clone().add(new TH.Vector3((r - 2) * .9, 0, 0)); const vuelo = () => st.tween(1100, e => { cr.position.lerpVectors(p0, p1, e); cr.position.y += Math.sin(e * Math.PI) * .9; cr.userData.wings.forEach((w, j) => w.rotation.x = (j ? -1 : 1) * (.35 + Math.sin(e * 30) * .5)); cr.rotation.y = e * Math.PI * 2; });
+        const p0 = cr.position.clone(), p1 = shelf.clone().add(new TH.Vector3((r - 2) * .9, 0, 0)); const vuelo = () => st.tween(1100, e => { cr.position.lerpVectors(p0, p1, e); cr.position.y += Math.sin(e * Math.PI) * .9; cr.userData.wings.forEach((w, j) => w.rotation.x = (j ? -1 : 1) * (.35+Math.sin(e*30)*.48*Math.sin(e*Math.PI))); cr.rotation.y = e * Math.PI * 2; });
         if (F.instante && (cranes === 1 || r === LENS.length-1)) {
           await F.instante(st,1100,{foco:p0.clone().setY(1.48),hasta:p1,ancho:1.55,alto:1.4,elevacion:.3},vuelo);
         } else await vuelo();
+        st.burst(p1,['#fff0aa','#fff','#f9b391'],9,{spd:1.6,size:.17});
         paper.visible = true; if (PF) { paper.scale.setScalar(1); paper.rotation.y = 0; paper.position.y = .69; } }
       else { C.sfx.lose(); act(mon, 'fall', 1.2); await st.tween(400, e => { if (PF) { paper.scale.set(1 - e * .5, 1 - e * .2, 1 - e * .6); paper.rotation.y = e * 2; } else { sheet.scale.set(1 - e * .5, 1 - e * .5, 1); sheet.rotation.z = e * 3; } }); await C.banner('¡Ups! Esa grulla se arrugó…', 900); }
       upd(); await sleep(300); }
@@ -705,21 +1103,23 @@ const mandoDe = S0 => {
 };
 
 // ================= 7) Tijeras de Bonsái — tocar los brotes =================
-SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestro de bonsái necesita ayuda. Le salen <b>brotes locos</b> verdes al arbolito: <b>tócalos</b> para cortarlos antes de que crezcan. ¡Pero no cortes las <b>flores</b>! Cada flor resta un punto y medio. Tienes 22 segundos.', how: () => '👆 Toca los brotes',
+SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los <b>brotes verdes</b> antes de que desaparezcan. El aro se vacía alrededor del primero que se secará. Toca el brote o señala con la cruceta y confirma. ¡Cuida las <b>flores rosas</b>! Cada flor cortada resta un punto y medio. Tienes 22 segundos.', how: () => 'Corta los brotes y evita las flores',
   run: async (S0, premio = () => {}, mando) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false, 'haru', { fujiTh: -.25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 3, 1.6, 0, -.3); else table(sc, 3, 1.6, 0, -.3);
     const PADS = [[-.7, 2.05, -.3], [.75, 1.9, -.3], [0, 2.45, -.3], [-.35, 1.65, -.1], [.4, 2.25, -.15], [.95, 2.3, -.3], [-.9, 2.5, -.3]];
     if (PA) PA.bonsai(PB, sc, PADS); else { const pot = mesh(new TH.BoxGeometry(1.8, .35, .9), Mt(0x2b4a7a, { roughness: .3 })); pot.position.set(0, .86, -.3); sc.add(pot); const soil = mesh(new TH.BoxGeometry(1.7, .04, .8), Mt(0x5a3a20)); soil.position.set(0, 1.04, -.3); sc.add(soil);
     const trunk = [[0, 1.05, -.3, .12, .9, .3], [.18, 1.75, -.3, .09, .7, -.9], [-.1, 1.85, -.3, .08, .6, 1.1]]; trunk.forEach(([x, y, z, r, h, rz]) => { const c = mesh(new TH.CylinderGeometry(r * .7, r, h, 8), Mt(0x6b4423)); c.position.set(x, y + h / 2 - .1, z); c.rotation.z = rz * .5; sc.add(c); });
     PADS.forEach(([x, y, z]) => { const f = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(0x2e7d32, { roughness: .9 })); f.scale.set(1.25, .55, .9); f.position.set(x, y, z); sc.add(f); }); }
     const SC = PA ? PA.scissors(PB) : null; if (SC) { SC.g.visible = false; sc.add(SC.g); } let scT = 0;
-    mon.position.set(-2.1, 0, .8); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(-.42, 1.65, -.2), 5.3 * espacio(st, .69), 1.5); st.camP.copy(st.camT);
-    const items = [], v = new TH.Vector3(); let cut = 0, oops = 0, missed = 0, done = false; const tg = F.tags(st, [mon], 'sm'); const upd = () => { tg.set(0, `${PA ? PA.ICO.scissors : 'Brotes'} ${cut} · ${PA ? PA.ICO.blossom : 'Flores'} ${oops}`); tg.place(); }; upd();
+    tallerPremio(sc,'bonsai');
+    mon.position.set(-2.1,0,.8); mon.rotation.y=1.99;
+    const ajustar=encuadrePuesto(st,-.33,1.9,-.22,6.55,1.3,5.05,1);
+    const items = [], v = new TH.Vector3(); let cut = 0, oops = 0, missed = 0, done = false; const tg = F.tags(st, [mon], 'sm fzp-score'); const upd = () => { tg.set(0, `${PA ? PA.ICO.scissors : 'Brotes'} ${cut} · ${PA ? PA.ICO.blossom : 'Flores'} ${oops}`); tg.place(); }; upd();
     // Un único brillo muestra el brote aprovechable más próximo a marchitarse.
     const harvest = new TH.Mesh(new TH.RingGeometry(.20,.24,28), new TH.MeshBasicMaterial({ color: 0x9bff73, depthTest: false, depthWrite: false, transparent: true }));
     harvest.renderOrder = 4; harvest.visible = false; sc.add(harvest);
     const center = (it, p) => {
       p.copy(it.o.position);
-      if (!it.flower) p.y += .22 * it.o.scale.y;
+      if (!it.flower) p.y += (PA ? .36:.22) * it.o.scale.y;
       return p;
     };
     const trial = new TH.Vector3(), other = new TH.Vector3();
@@ -730,11 +1130,11 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestr
       for (let j = 0; j < PADS.length; j++) {
         const candidate = PADS[(start + j) % PADS.length];
         x = candidate[0] + rnd(-.15, .15);
-        trial.set(x, candidate[1] + .15, candidate[2] + .25).project(st.cam);
+        trial.set(x, candidate[1]+.44, candidate[2]+.25).project(st.cam);
         if (items.some(it => {
           if (it.dead) return false;
           if (it.pad === candidate) return true;
-          other.copy(it.o.position).project(st.cam);
+          center(it,other).project(st.cam);
           return Math.hypot((trial.x - other.x) * w / 2, (trial.y - other.y) * h / 2) < gap;
         })) continue;
         pd = candidate; break;
@@ -784,16 +1184,18 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestr
       items.forEach(it => { if (it.dead || it.t < .15) return; center(it, v).project(st.cam); const sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height, d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = it; } });
       if (best) snip(best); else C.tone(300, 0, .05, 'sine', .03); };
     addEventListener('pointerdown', onTap, true); const ck = F.clock(22); await C.countdown(); let nx = 0;
-    await F.runLoop(st, (t, dt) => { ck.set(t); nx -= dt; if (nx <= 0) { nx = spawn(t) ? rnd(.6, .95) - Math.min(.25, t * .012) : .12; }
-      items.forEach(it => { if (it.dead) return; it.t += dt; const g = Math.min(1, it.t / .35); it.o.scale.setScalar((it.flower ? (it.o.userData.s0 ? it.o.userData.s0 * .45 : .45) : 1) * (g < 1 ? g : 1 + (it.t / it.life) * .6)); if (it.flower && it.o.userData.s0) it.o.rotation.z += dt * .4; if (!it.flower) it.o.rotation.z = Math.sin(it.t * 8) * .15;
+    await F.runLoop(st, (t, dt) => { ajustar(); ck.set(t); nx -= dt; if (nx <= 0 && t < 21.3) { nx = spawn(t) ? rnd(.6, .95) - Math.min(.25, t * .012) : .12; }
+      items.forEach(it => { if (it.dead) return; it.t += dt; const g = Math.min(1, it.t / .35); it.o.scale.setScalar((it.flower ? (it.o.userData.s0 ? it.o.userData.s0 * .45 : .45) : 1) * (g*g*(3-2*g)*(1+.26*it.t/it.life))); if (it.flower && it.o.userData.s0) it.o.rotation.z += dt * .4; if (!it.flower) it.o.rotation.z = Math.sin(it.t * 8) * .15;
         if (it.t > it.life) { it.dead = true; sc.remove(it.o); if (!it.flower) { missed++; C.tone(200, 0, .1, 'sine', .04); } } });
       for (let k = items.length - 1; k >= 0; k--) if (items[k].dead) items.splice(k, 1);
       if (SC && scT > 0) { scT -= dt; SC.open(Math.max(0, Math.min(1, (scT - .1) / .2))); if (scT <= 0) SC.g.visible = false; }
       if (mando) cursor(dt);
       const green = items.find(it => !it.dead && !it.flower && it.t >= .15);
-      harvest.visible = !!green;
+      harvest.visible = !!green && !(focus===green && ring && !ring.hidden);
       if (green) {
         const left = green.life - green.t;
+        // El círculo se consume en sentido horario hasta que se seca.
+        harvest.geometry.setDrawRange(0,6*Math.max(3,Math.ceil(28*left/green.life)));
         center(green, harvest.position);
         harvest.quaternion.copy(st.cam.quaternion);
         harvest.scale.setScalar(1.6 + .22 * Math.min(1, left));
@@ -913,8 +1315,9 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
 
 // ================= 9) Té sin Derramar — equilibrio =================
 const CUP = '<svg class="fzp-tag-cup" viewBox="0 0 16 14"><path d="M2 3h12l-1.4 8.2a2 2 0 0 1-2 1.8H5.4a2 2 0 0 1-2-1.8z" fill="#7f9a6a" stroke="#3a281a" stroke-width="1.2"/><ellipse cx="8" cy="3" rx="6" ry="1.4" fill="#c9c84a" stroke="#3a281a" stroke-width="1"/></svg>';
-SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el té al jardín con la bandeja <b>en la cabeza</b>, ¡como un maestro! La bandeja se ladea sola y el viento (las hojas de arce te avisan) la empuja. <b>Mantén apretado ◀ o ▶</b> para enderezarla y que la burbuja quede en lo verde. Si se ladea mucho, se derrama el té. Tras cada ráfaga, mantén el equilibrio un segundo para recuperar hasta un 2%.', how: () => '✋ Mantén ◀ ▶ para equilibrar',
+SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <b>té</b> al jardín. Mantén pulsada la dirección iluminada y <b>suelta cuando la burbuja vuelva al verde</b>. Las hojas avisan del viento. Si te inclinas demasiado, se derramará el té. Tras una ráfaga, aguanta un segundo en el centro y recuperarás hasta un 2%.', how: () => 'Mantén ◀ ▶ y suelta en el verde',
   run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false, 'aki', { c: new (T().Vector3)(0, 0, -16), follow: true, area: [12, 7, 20] }); const PT = G.FZ_PARTS;
+    tallerPremio(sc,'bandeja');
     const LEN = 34; for (let k = 0; k < 30; k++) { const s2 = mesh(new TH.CylinderGeometry(rnd(.35, .45), .45, .12, 9), Mt(0xb8b0a0, { flatShading: true })); s2.position.set(Math.sin(k * .5) * .3, .06, -k * 1.2); sc.add(s2); }
     if (lx) { const L = LU(), mp = [], pn = [], bs = []; for (let z = 2; z > -LEN - 6; z -= 2.6) [-1, 1].forEach(sx => { const r0 = Math.random(); if (r0 < .25) L.toro(lx, sx * rnd(2.2, 2.8), z, 1); else (r0 < .45 ? pn : r0 < .65 ? bs : mp).push([sx * rnd(3.6, 5.2), z + rnd(-1, 1), rnd(.8, 1.05)]); });
       L.forest(lx, 'maple', mp, { cols: L.MOMIJI }); L.forest(lx, 'pine', pn); L.forest(lx, 'bush', bs); L.forest(lx, 'maple', L.scatter(lx, 14, -1.4, 1.4, 9, 18, 1.2, 1.6), { cols: [0xe8a03a, 0xd9842a, 0xc86a2a, 0x9aa04a] });
@@ -939,13 +1342,22 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el t
     const reset = () => { hold[0] = hold[1] = 0; pad.btns.forEach(b => b.classList.remove('hit')); };
     addEventListener('blur', reset);
     const kd = (e) => { if (e.key === 'ArrowLeft') hold[0] = e.type === 'keydown' ? 1 : 0; if (e.key === 'ArrowRight') hold[1] = e.type === 'keydown' ? 1 : 0; }; addEventListener('keydown', kd); addEventListener('keyup', kd);
-    let a = 0, z = 1, teaL = 100, steady = 0, recovery = false, saved = 0, gust = 0, gT = 3, gDir = 1, warn = null, bt = 0; mon.position.set(0, 0, z); mon.rotation.y = Math.PI; const tg = F.tags(st, [mon], 'sm');
+    let a = 0, z = 1, teaL = 100, steady = 0, recovery = false, saved = 0, gust = 0, gT = 3, gDir = 1, warn = null, bt = 0; mon.position.set(0, 0, z); mon.rotation.y = Math.PI; const tg = F.tags(st, [mon], 'sm fzp-score');
+    const mira=new TH.Vector3(), seguir=()=>st.look(mira.set(mon.position.x*.5,1.1,z-1.6),6.4,4);
+    mon.position.y=.12;
+    const colocar=apoyoDelTe(mon,tray);
+    colocar(0); seguir(); st.camP.copy(st.camT);
     const OK = .3, LIM = .55; await C.countdown(); const ck = F.clock(25);
-    await F.runLoop(st, (t, dt) => { ck.set(t); z -= dt * 1.35; mon.position.set(Math.sin(-z / 1.2 * .5) * .3, 0, z);
+    await F.runLoop(st, (t, dt) => { ck.set(t); z-=dt*1.35;
+      const paso=-z/1.2;
+      mon.position.set(Math.sin(paso*.5)*.3,.12+.041*Math.pow(Math.sin(Math.PI*paso),2),z);
       gT -= dt; if (gT < 1.1 && !warn) { gDir = Math.random() < .5 ? -1 : 1; warn = 1; B.gust(sc, gDir, new TH.Vector3(mon.position.x, 1.4, z - .6)); C.tone(520, 0, .25, 'sine', .025); } if (gT < 0) { recovery = true; steady = 0; gust = gDir * (1 + Math.min(.6, t * .02)); gT = rnd(3.2, 4.6); warn = null; } gust *= Math.pow(.25, dt);
       const drift = .32 * Math.sin(t * .9) + .22 * Math.sin(t * 2.3 + 1) + gust, inp = hold[1] - hold[0];
       if (bot(S0)) { bt -= dt; if (bt <= 0) { bt = rnd(.25, .5); const e2 = a + drift * .15; hold[0] = e2 > .2 ? 1 : 0; hold[1] = e2 < -.2 ? 1 : 0; if (Math.random() < .3) { hold[0] = hold[1] = 0; } } }
-      a += (drift + inp * .95) * dt; a = Math.max(-.75, Math.min(.75, a));
+      // Frenado suave al soltar cerca del centro. Las ráfagas siguen
+      // exigiendo una corrección y nunca se compensa una caída libre.
+      const freno=!inp && Math.abs(a)<OK ? a*.64*(1-Math.abs(a)/OK):0;
+      a+=(drift+inp*.95-freno)*dt; a = Math.max(-.75, Math.min(.75, a));
       if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 24) B.spill(sc, a, 2); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
       if (recovery) {
         steady = Math.abs(a) <= OK && Math.abs(gust) < .5 ? steady + dt : 0;
@@ -956,18 +1368,23 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el t
           if (gain > 0) C.sfx.coin(1);
         }
       }
-      tray.position.set(mon.position.x, 1.55, z); tray.rotation.z = -a; B.set(teaL / 100); B.tick(t, dt, a); bub.style.left = (50 + a / .75 * 50) + '%'; lvl.classList.toggle('bad', Math.abs(a) > LIM);
+      mon.rotation.z=-a*.15; colocar(a); B.set(teaL / 100); B.tick(t, dt, a); bub.style.left = (50 + a / .75 * 50) + '%'; lvl.classList.toggle('bad', Math.abs(a) > LIM);
       // Distinguir el sentido del viento del botón que devuelve el té al centro.
-      const side = Math.abs(a) > OK ? (a > 0 ? 0 : 1) : -1;
+      const side = Math.abs(a)>OK ? (a>0?0:1) :
+        warn && gT<.24 && a*gDir>-.12 ? (gDir>0?0:1) : -1;
       pad.btns.forEach((b, i) => b.classList.toggle('fzp-counter', side === i));
       balance.hidden = !warn && !recovery;
-      const prompt = warn ? (gDir > 0 ? 'Viento hacia la derecha' : 'Viento hacia la izquierda') : 'Mantén el centro';
+      // Si la bandeja ya cae hacia el lado opuesto a la próxima ráfaga,
+      // la corrección actual tiene prioridad. Evitar pedir ambos botones.
+      const aviso=gDir>0?'Viento a la derecha':'Viento a la izquierda';
+      const prompt=warn ? aviso+(side<0?'':side?' · Pulsa derecha':' · Pulsa izquierda') :
+        side<0?'Mantén el centro':side?'Pulsa derecha':'Pulsa izquierda';
       if (cue.textContent !== prompt) cue.textContent = prompt;
       recoveryBar.style.transform = 'scaleX(' + (warn ? Math.max(0, 1 - gT / 1.1) : Math.min(1, steady)) + ')';
       premio((teaL - 25) / 65, Math.abs(a) > OK ? (a > 0 ? 'Izquierda' : 'Derecha') : warn ? '¡Viento!' : 'En equilibrio', Math.abs(a) <= OK && !warn);
-      mon.rotation.z = -a * .15; tg.set(0, `${CUP} ${Math.round(teaL)}%${recovery && steady > 0 ? ' · Equilibrio ' + Math.min(100, Math.floor(steady * 100)) + '%' : ''}`); tg.place(); st.look(new TH.Vector3(mon.position.x * .5, 1.1, z - 2.2), 6.2, 4.3); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt)); return t > 25; });
+      tg.set(0, `${CUP} ${Math.round(teaL)}%${recovery && steady > 0 ? ' · Equilibrio ' + Math.min(100, Math.floor(steady * 100)) + '%' : ''}`); tg.place(); seguir(); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt)); return t > 25; });
     removeEventListener('blur', reset); balance.remove(); ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); B.clear(); tg.rm();
-    return finish(C, premio, mon, (teaL - 25) / 65, `Té restante ${Math.round(teaL)}% · Recuperado ${Math.round(saved)}%`, { recoger: k => { tray.rotation.z = -a*(1-k); } }); } };
+    return finish(C, premio, mon, (teaL - 25) / 65, `Té restante ${Math.round(teaL)}% · Recuperado ${Math.round(saved)}%`, { recoger:k=>colocar(a*(1-k)) }); } };
 
 // El marcador sigue la fracción que usa prizeSpace, incluso si hay penalizaciones.
 // No participa en la escena 3D ni añade un segundo bucle de animación.
