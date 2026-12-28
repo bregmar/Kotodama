@@ -26,6 +26,10 @@ Montaje de remontadas, metas ajustadas, equipos, empates y exploradores al termi
 
 Pasaron 25 ciclos simulados y una llegada por 87 ms en Carritos con captura forzada en Chromium. [Prueba y capturas](docs/revision/fiesta-cine448/README.md). Para Claude queda probar la reproducción en Safari tras una partida larga con mandos.
 
+## 2026-12-28 · [PR #854](https://github.com/bregmar/Kotodama/pull/854) · Fiesta · Elecciones con ventajas en diez tableros y atajo de Kasuga
+
+41 cruces y 39 en sentido inverso fuera del semáforo. Se comparan las alternativas y se ofrecen beneficios limitados. Se corrigió el atajo de Kasuga. Para Claude queda comprobar la economía y los avisos con niños. Ver `docs/revision/fiesta-caminos449`.
+
 ## 2026-12-28 · [PR #845](https://github.com/bregmar/Kotodama/pull/845) · Publicación de Kotodama 2.42 (v446) · Fiesta
 
 Integra #838 a #844 con sus 71 capturas. Incluye contactos en el podio, 17 desenlaces, materiales y reflejos, el registro familiar opcional, dos voces para la travesía, ocho encuentros de guardianes y el viaje secreto desde Sensō-ji. Se actualizaron juntos `sw.js` y `version.json` a v446. La portada anterior del RPG sigue aparte.
