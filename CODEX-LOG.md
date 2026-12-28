@@ -6,6 +6,13 @@
 - Pasaron los 75 programas de prueba de Fiesta y la comprobación de sintaxis. Al migrar de v441 a v442 en Chromium se conservó la muestra multimedia y coincidieron los 49 archivos de juego modificados sin conexión. Durante el desarrollo se probaron 76 partidas automatizadas de minijuegos y una simulación de 25 rondas con 100 turnos y 34 minijuegos, con reloj acelerado, sin sonido y con dibujo parcial.
 - Pendiente para Claude. Medir 25 rondas de Kinkaku-ji en iPad físico con sonido, mando y pantalla táctil en ?rendimiento=1. Guardar el CSV por ronda antes de pulsar Finalizar y comparar las rondas 1, 10, 16 y 25. Comprobar la claridad de las reglas con niños y el coste de la repetición. Las capturas y muestras de sonido están en docs/revision/fiesta-repeticion443/README.md.
 
+## 2026-12-28 · [PR #816](https://github.com/bregmar/Kotodama/pull/816) · Fiesta · Brillo de laca, sombras de apoyo y profundidad en los tableros
+
+- Los reflejos de las casillas cambian al girar la cámara. Las hojas reciben la luz del sol por detrás y la bruma separa el primer plano del fondo.
+- Se conservan las luces y texturas de la escena. Hay dos variantes de shader adicionales. kFzBarniz en 0 permite comparar al recargar.
+- Once pruebas de Node y dos escenas WebGL sin errores. Kinkaku-ji con cuatro jugadores dio 831 llamadas a 1180 × 820 y 705 a 390 × 844. Las geometrías y texturas no aumentaron frente a v442. Chūreitō se probó con una escena aislada a 820 × 1180. Tras cerrar quedaron cero geometrías y texturas en el contador.
+- Pendiente para Claude. Revisar en iPad físico el primer giro de cámara y la lectura de las casillas a pleno sol.
+
 ## 2026-12-28 · [PR #808](https://github.com/bregmar/Kotodama/pull/808) · Fiesta · Miradas, rivalidades y gestos mientras se espera el turno
 
 - Los 18 perfiles reaccionan por separado al adelantar, recuperar el puesto o presenciar el cambio. Neko alza la pata, las aves abren las alas y Zumian recoge los puños.
