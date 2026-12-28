@@ -8,6 +8,10 @@ Pasaron 96 programas de prueba de Fiesta y la comprobación de sintaxis. En Chro
 
 Para Claude y Mario quedan [las 25 rondas físicas](docs/revision/fiesta-sesion447/README.md) con sonido, mando y tacto, la temperatura y fluidez de Safari, las decisiones y los saldos al jugar en familia, la rotación de pantalla en las excursiones, la película tras reanudar y los contactos entre personajes de distintas alturas.
 
+## 2026-12-28 · [PR #852](https://github.com/bregmar/Kotodama/pull/852) · Fiesta · Mejora el ritmo, las señales y los rivales en cinco minijuegos
+
+Kaiten Sushi, ¡Al Cojín!, ¡Gooong!, Nube Veloz y Muñeco Gigante. Se ajustaron ritmo, instrucciones, CPU y ayudas en móvil. Quedan pruebas familiares de comprensión y dificultad. Para Claude, 30 capturas en `docs/revision/fiesta-juegos449`.
+
 ## 2026-12-28 · [PR #848](https://github.com/bregmar/Kotodama/pull/848) · Fiesta · Cuatro viajes de estrella por el Fuji, Kioto, Nara y Shibuya
 
 Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico del Fuji, el desfile de Kioto, el ciervo blanco de Nara y el mirador de Shibuya usan la ficha del jugador. Tanuki da pistas y el mapa señala los viajes pendientes.
