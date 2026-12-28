@@ -503,7 +503,11 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     const centro = new TH.Vector3();
     oro.forEach(i => centro.add(P[i].g.position));
     centro.divideScalar(oro.length);
+    st.toma?.preparar?.(2000);
     await walk(centro.add(new TH.Vector3(1.05, 0, -1.3)), 650); { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; }); }
+    const ns=Math.max(1,Math.min(5,Math.round(tot[oro[0]]/20)));
+    st.toma?.destacar?.(oro.length>1?'¡Tazas gemelas!':'La taza favorita',
+      ns+' de 5 estrellas',oro.length>1?null:judge.position.clone().setY(1.4),7);
     stars.forEach(s => s.visible = true); jact('cheer'); st.post = post; view(); await sleep(1000); return ord;
   } };
 })();

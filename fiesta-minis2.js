@@ -211,6 +211,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         // Solo una captura individual admite el plano corto. Con un empate
         // se ven todos los peces. La toma usa la pausa que ya tenía el juego.
         const { from, to } = won[0];
+        if (r===4) st.toma?.preparar?.(1000);
         await F.instante(st, 1120, {
           cuando: r === 4 && won.length === 1,
           foco: from.clone().setY(1.38), hasta: to, alto: 1.94, ancho: 2.2,
@@ -224,6 +225,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
               fish.userData.tail.rotation.y = Math.sin(k * Math.PI * 5) * .52;
             }
           });
+          if (r===4) st.toma?.destacar?.('Último koi',best+' ms de reacción',won.length===1?to:null,4);
           for (const { p, fish, to } of won) {
             fish.visible = false; st.burst(to, ['#ff7a1a', '#fff', '#3dd6ff'], Math.ceil(20 / won.length), { spd: 3 });
             p.mon.userData.hitK = 1;
@@ -344,6 +346,8 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     const tg = F.tags(st, P.map(p => p.mon), 'sm fz-tfoot'), jg = F.tags(st, P.map(p => p.ring), 'fz-tkj'); let now = 0;
     const judge = (i, k, delta = 0) => { const p = P[i], [cls, txt] = TK_J[k]; p.cnt[k]++; const hint = !k ? '' : delta === 0 ? 'Sin tocar' : delta < 0 ? 'Antes' : 'Tarde';
       if (k !== 3) G.FZ_OIDO?.marcador?.(P);
+      if (k<2 && Math.abs(now-chart[chart.length-1])<.21)
+        st.toma?.destacar?.('Último golpe', k===0?'¡Ritmo perfecto!':'¡A tiempo!',p.ring.position,5);
       tg.set(i, `<b>${p.sc}</b>${p.combo >= 4 ? ' · Racha ' + p.combo : ''}`);
       jg.set(i, `<span class="${cls}">${txt}${hint ? '<small style="display:block;text-align:center;font-size:.78em;margin-top:5px">'+hint+'</small>' : ''}</span>`);
       const box = document.querySelectorAll(".fz-tag.fz-tkj")[i]; if (box) { box.classList.remove('go'); void box.offsetWidth; box.classList.add('go'); } jg.place(); };
@@ -367,6 +371,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     await C.countdown();
     const off = C.pads(S0.pl, 'tap', tap), ck = F.clock(21), pulso = G.FZ_COMPAS(S0.pl);
     let lastBeat = -1; await F.runLoop(st, (t, dt) => { now = t; ck.set(t); const b = Math.floor((t - 1.5) / beat);
+      if (b===29) st.toma?.preparar?.(1700);
       if (b !== lastBeat && b >= 0 && b < 32) { lastBeat = b; X().tone(b % 8 ? 55 : 88, 0, .12, 'sine', b % 8 ? .065 : .13); }
       P.forEach((p, i) => { p.ring.scale.multiplyScalar(Math.pow(.02, dt)); if (p.ring.scale.x < 1) p.ring.scale.setScalar(1);
         let proxima = notaCercana(p.notes, t);

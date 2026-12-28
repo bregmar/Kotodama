@@ -1017,12 +1017,15 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
       bump -= dt; x += (LX[lane] - x) * (1 - Math.exp(-7 * dt));
       lamp.position.set(x, Math.sin(t * 2.4) * .05, z); lamp.rotation.z = -.22*Math.tanh((LX[lane]-x)*.55) + Math.sin(t * 1.7) * .04; lamp.rotation.x = bump > 0 ? Math.sin(t * 25) * .12 : 0; lt.intensity = 2 + Math.sin(t * 9) * .3; lampTick && lampTick(t); objs.forEach(o => { if (o.o.userData.foam && Math.abs(o.z - z) < 30) { const f = o.o.userData.foam, e = (t * .8 + o.z * .1) % 1; f.scale.setScalar(.9 + e * .5); f.material.opacity = .55; } }); for (const o of objs) if (o.kind === 'torii' && Math.abs(o.z - z) < 40) { o.o.rotation.z = Math.sin(t * 1.3 + o.z) * .03; o.o.position.y = Math.sin(t * 1.8 + o.z) * .04; } if ((lamp.userData.wv = (lamp.userData.wv || 0) - dt) <= 0) { lamp.userData.wv = 2.3; act(mon, Math.random() < .7 ? 'wave' : 'cheer', 2.6); }
       estela?.tick(x,z,t,dt,LX[lane]-x);
+      if (z<END+23 && z>END+11) st.toma?.preparar?.(400);
       seguir(); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt));
       for (const o of objs) { if (o.done || z0 <= o.z || z > o.z) continue;
         o.done = true;
         // Interpolar en el plano de paso, no al entrar en la franja cercana.
         const crossing = x0 + (x - x0) * ((z0 - o.z) / (z0 - z));
         const hit = Math.abs(LX[o.tl] - crossing) < .65;
+        if (o.kind==='torii' && hit && o.z<END+12)
+          st.toma?.destacar?.('Último torii',(pts+1)+' de 14 arcos',new TH.Vector3(x,1,z),5);
         if (o.kind === 'torii' && hit) { estela?.acierto(); pts++; C.sfx.coin(1); st.burst(new TH.Vector3(LX[o.tl], 1.4, o.z), ['#ffd45a', '#ff8a5a', '#fff'], 16, { spd: 3 }); tg.set(0, TI + ' ' + pts); }
         // Dos rocas contiguas comparten una pequeña franja de impacto.
         // Un solo paso entre ellas cuenta como un único choque.
@@ -1166,9 +1169,11 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
       big.style.display = 'none';
       if (ok) { cranes++; C.sfx.coin(3); act(mon, 'cheer', 1.4); if (PF) { await F.runLoop(st, (t, dt) => { PF.tick(dt); return t > .35; }); await st.tween(380, e => { paper.scale.setScalar(1 - e * .85); paper.rotation.y = e * 4; paper.position.y = .69 + e * .25; }); } const cr = PA ? PA.crane(PB, CT[r], 1.25) : crane(PCOL[r], 1.15); cr.position.copy(paper.position).setY(.85); sc.add(cr); paper.visible = false; st.burst(cr.position.clone(), ['#fff', '#ffd45a'], 22, { spd: 3 });
         const p0 = cr.position.clone(), p1 = shelf.clone().add(new TH.Vector3((r - 2) * .9, 0, 0)); const vuelo = () => st.tween(1100, e => { cr.position.lerpVectors(p0, p1, e); cr.position.y += Math.sin(e * Math.PI) * .9; cr.userData.wings.forEach((w, j) => w.rotation.x = (j ? -1 : 1) * (.35+Math.sin(e*30)*.48*Math.sin(e*Math.PI))); cr.rotation.y = e * Math.PI * 2; });
+        if (r===LENS.length-1) st.toma?.preparar?.(1350);
         if (F.instante && (cranes === 1 || r === LENS.length-1)) {
           await F.instante(st,1100,{foco:p0.clone().setY(1.48),hasta:p1,ancho:1.55,alto:1.4,elevacion:.3},vuelo);
         } else await vuelo();
+        if (r===LENS.length-1) st.toma?.destacar?.('¡Al vuelo!',cranes+' de 5 grullas',p1,4);
         st.burst(p1,['#fff0aa','#fff','#f9b391'],9,{spd:1.6,size:.17});
         paper.visible = true; if (PF) { paper.scale.setScalar(1); paper.rotation.y = 0; paper.position.y = .69; } }
       else { C.sfx.lose(); act(mon, 'fall', 1.2); await st.tween(400, e => { if (PF) { paper.scale.set(1 - e * .5, 1 - e * .2, 1 - e * .6); paper.rotation.y = e * 2; } else { sheet.scale.set(1 - e * .5, 1 - e * .5, 1); sheet.rotation.z = e * 3; } }); await C.banner('¡Ups! Esa grulla se arrugó…', 900); }

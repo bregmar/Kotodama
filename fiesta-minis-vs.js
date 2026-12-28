@@ -260,7 +260,7 @@ const flightSound = C => {
 };
 
 // El vuelo no decide puntos. Los dos destinos están fijados antes del primer fotograma.
-const glidePaper = async (st, P, lanes, lz, onLand) => {
+const glidePaper = async (st, P, lanes, lz, onLand, ultimo) => {
   const TH = T(), C = X(), post = st.post, root = ov();
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam === '0';
   const from = st.cam.position.clone(), at = st.camAt.clone(), home = st.camT.clone();
@@ -322,6 +322,7 @@ const glidePaper = async (st, P, lanes, lz, onLand) => {
           eye.set(sx * cos * d, sin * d, cx * cos * d).add(focus);
           track(focus, eye, zoom);
         }
+        if (ultimo && k>.58 && k<.62) st.toma?.preparar?.(1450);
         if (k < 1) sound(k);
       }, x => x);
     } finally { sound(1); }
@@ -435,9 +436,14 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
           if (s >= 3) act(p.mon, 'cheer', 1.4); });
         G.FZ_OIDO?.marcador?.(P, 'pts');
         const best = Math.max(...P.map(p => p.hit));
+        if (r===2 && best) {
+          const a = P[0].pl.position, b = P[1].pl.position;
+          const hit = P[0].hit===P[1].hit ? null : P[0].hit===best ? a : b;
+          st.toma?.destacar?.('Tercer vuelo', P[0].hit+' a '+P[1].hit+' en el tiro', hit,5);
+        }
         if (best) C.sfx.coin(best);
         return paperScore(P, r + 1);
-      });
+      }, r===2);
       tags.place(); await sleep(980);
     }
     off(); bars.forEach(b => b.remove()); const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, tags, 'avion'); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };

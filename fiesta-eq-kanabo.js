@@ -247,6 +247,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
           else pads.aviso(p.i, 'mueve', 'Saltar');
         }
       });
+      if (O.st==='wind' && (alive.length===1 || t>D-2)) st.toma?.preparar?.(800);
       // La franja de salto conserva su radio incluso al principio del golpe.
       if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; pulso.scale.setScalar(1.5 - .88 * Math.min(1,O.k)); vuelo(O.k, false);
         if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
@@ -257,6 +258,8 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
               st.burst(V3(p.x, p.y, p.z), ['#64f4ff', '#ffefa0'], 9, { spd: 1.7, size: .25 });
             } });
           const quedan = P.filter(p => !p.out).length;
+          if (!quedan || t>D-1.4) st.toma?.destacar?.('Golpe de kanabō',
+            quedan ? 'En pie · '+quedan : '¡Último derribo!',V3(O.ax,.6,O.az),7);
           for (const p of alive) if (p.out) pads.aviso(p.i, 'espera', 'Fuera');
           scb.set(0, quedan); scb.set(1, P.length - quedan); } }
       else if (O.st === 'hit') { O.k += dt; vuelo((.75 - O.k) / .46, true); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);

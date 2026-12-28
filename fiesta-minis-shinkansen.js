@@ -695,6 +695,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           if (rain.visible) rainStep(dt, st.camAt.x);
           if (P.every(p => p.target != null)) finish = Math.min(1, finish + dt * .7);
           frame(sm(finish)); st.camP.copy(st.camT); tg.place();
+          if (R.x2 && P.every(p=>p.target!=null && p.v<13)) st.toma?.preparar?.(500);
           return P.every(p => p.stop);
         });
         braking = st._fzGo = false;
@@ -709,6 +710,10 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
             if (!still) st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', C.COLS[i]], 12, { spd: 3.5 });
             p.zn.gold.material.color.set(0xffffff);
           }
+        }
+        if (R.x2 && best>0) {
+          const cerca=P.reduce((a,b)=>Math.abs(a.x)<=Math.abs(b.x)?a:b);
+          st.toma?.destacar?.('¡Frenada doble!', 'A '+Math.round(Math.abs(cerca.x)*100)+' cm del centro', V3(cerca.x,.45,cerca.z));
         }
         if (!still && best === 5) hop();
         if (best >= 3) C.sfx.coin(best === 5 ? 3 : 1);

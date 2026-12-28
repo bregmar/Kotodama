@@ -78,19 +78,23 @@
   // local de 16 recortes del juego, sin vídeo externo, capturas de pantalla
   // del sistema, lecturas de píxeles a JS ni otro contexto WebGL.
   G.FZ_TOMA=(st,M,pl)=>{
-    if (!M || M.ownEnd || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' ||
+    if (!M || M.ownEnd || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' || localStorage.kFzRepeticion==='0' ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const fuente=st.r.domElement;
     let consulta=0, ultimo=-1e4, escena, reloj, panel, tira, copia, pantalla, inicio;
     let w=0,h=0, ancho,alto, n=0, lenta=0, reproduciendo=false, fin=false;
     const tomas=[], modelos=[], v=new THREE.Vector3();
+    // El juego puede abrir una ventana breve y marcar un contacto concreto.
+    // Solo se conserva una secuencia. El fotograma del contacto y los que
+    // lo rodean quedan protegidos durante las celebraciones de la escena.
+    let hasta=-Infinity, anticipos=0, jugada, brillo, barra, centro, golpe;
     function soltar(){
       fin=true;
       panel?.remove();
       if(tira) tira.width=tira.height=0;
       if(pantalla) pantalla.width=pantalla.height=0;
       modelos.length=tomas.length=0;
-      escena=panel=tira=copia=pantalla=reloj=destino=null;
+      escena=panel=tira=copia=pantalla=reloj=destino=jugada=brillo=barra=null;
     }
     function preparar() {
       ancho=fuente.width;alto=fuente.height;
@@ -111,14 +115,34 @@
     function registrar(t) {
       if(t<consulta || t-ultimo<59) return;
       if(document.hidden || window.kPause?.paused || st.render2 || st.lk?.bajoPresion?.()) return soltar();
-      if(!reloj?.isConnected) reloj=document.querySelector('#fzov .fz-clock.hurry');
-      if(!reloj || !reloj.classList.contains('hurry') || Number(reloj.textContent.trim())>2) {
-        consulta=t+174;
-        return;
+      if(tira && (st.s!==escena || fuente.width!==ancho || fuente.height!==alto)) return soltar();
+      if(jugada && jugada.restan===0) return;
+      // Una sucesión de amagos o peloteos en punto de partido no debe
+      // copiar todo el encuentro. Queda disponible la cuenta atrás normal.
+      if(!jugada && (t>hasta || anticipos>=80)){
+        if(!reloj?.isConnected) reloj=document.querySelector('#fzov .fz-clock.hurry');
+        if(!reloj || !reloj.classList.contains('hurry') || Number(reloj.textContent.trim())>2) {
+          consulta=t+174;
+          return;
+        }
       }
+      if(!jugada && t<=hasta) anticipos++;
       if (!tira && !preparar()) return soltar();
-      if (st.s!==escena || fuente.width!==ancho || fuente.height!==alto) return soltar();
-      if (t-ultimo>185) n=0;
+      if (t-ultimo>185) {
+        if(jugada && jugada.cuadro!==null) return soltar();
+        n=0;
+      }
+      if(jugada) {
+        if(jugada.cuadro===null) {
+          jugada.cuadro=n;
+          if (jugada.foco) {
+            v.copy(jugada.foco).project(st.cam);
+            if(Math.abs(v.x)<.96 && Math.abs(v.y)<.92 && Math.abs(v.z)<1)
+              centro=[(1+v.x)*.5,(1-v.y)*.5];
+          }
+        }
+        jugada.restan--;
+      }
       const k=n%16;
       const toma=tomas[k] ||= {x:k%4*w,y:(k>>2)*h,foco:new Float32Array(pl.length*2)};
       toma.foco.fill(.5);
@@ -144,10 +168,24 @@
       const u=Math.min(1,Math.max(0,(t-inicio)/935)), pasos=Math.min(15,n);
       // En un final ajustado los dos rivales permanecen dentro del plano.
       // El tiempo se frena en el desenlace, sin añadir espera al resultado.
-      const avance=duelo ? 1-(1-u)*(1-u) : u*.68+.32*u*u*(3-2*u);
+      let avance=duelo ? 1-(1-u)*(1-u) : u*.68+.32*u*u*(3-2*u);
+      // Dos curvas de tiempo con velocidad cero en el instante exacto.
+      // El segundo tramo recorre la salpicadura, la estela o el festejo.
+      if(jugada) {
+        avance=u<.59 ? golpe*(1-(1-u/.59)**2) : golpe+(1-golpe)*((u-.59)/.41)**2;
+        barra.style.transform='scaleX('+avance+')';
+      }
       const k=(n-pasos+Math.round((pasos-1)*avance))%16, f=tomas[k];
       let z=.16*Math.sin(u*Math.PI*.84);
-      if(duelo){
+      if(jugada) {
+        z=(centro?.length ? .24 : .065)*Math.sin(Math.PI*u*.85);
+        [x,y]=centro || [.5,.5];
+        if(brillo){
+          const q=Math.min(1,Math.max(0,(u-.49)/.41));
+          brillo.style.opacity=String(Math.sin(Math.PI*q));
+          brillo.style.transform='translate(-50%,-50%) scale('+(.7+1.9*q)+')';
+        }
+      }else if(duelo){
         const [a,b]=duelo, dx=Math.abs(f.foco[a]-f.foco[b]), dy=Math.abs(f.foco[a+1]-f.foco[b+1]);
         z=Math.min(z,Math.max(0,.7-Math.max(dx,dy)));
         x=(f.foco[a]+f.foco[b])*.5; y=(f.foco[a+1]+f.foco[b+1])*.5;
@@ -158,7 +196,8 @@
     }
     function mostrar(ws,segundos) {
       if (fin || n<9 || escena!==st.s || st.lk?.bajoPresion?.() ||
-          document.hidden || performance.now()-ultimo>3800) return soltar();
+          document.hidden || window.kPause?.paused || fuente.width!==ancho || fuente.height!==alto ||
+          (jugada ? jugada.cuadro===null || jugada.cuadro<n-15 || performance.now()-ultimo>9500 : performance.now()-ultimo>3800)) return soltar();
       const info=ficha(M);
       panel=document.createElement('div');
       panel.className='fz-toma';
@@ -166,8 +205,22 @@
       panel.style.setProperty('--tinta',info?.tinta||'#903c38');
       if(ws.length===1 && segundos?.length===1 && modelos[ws[0]] && modelos[segundos[0]])
         duelo=[ws[0]*2,segundos[0]*2];
-      panel.innerHTML='<div><b>'+(duelo?'¡Por muy poco!':'¡Terminó!')+'</b><canvas></canvas><span>'+
+      if(!jugada) panel.innerHTML='<div><b>'+(duelo?'¡Por muy poco!':'¡Terminó!')+'</b><canvas></canvas><span>'+
         (info?.emblema||'')+'Última jugada</span></div>';
+      else {
+        panel.className+=' fz-instante';
+        panel.innerHTML='<div><b></b><div class="fzt-plano"><canvas></canvas><i></i><em></em></div>'+
+          '<span>'+(info?.emblema||'')+'<strong></strong></span><small>Repetición</small></div>';
+        panel.querySelector('b').textContent=jugada.titulo;
+        panel.querySelector('strong').textContent=jugada.detalle;
+        barra=panel.querySelector('em');
+        if(centro) {
+          brillo=panel.querySelector('i');
+          brillo.style.left=centro[0]*100+'%'; brillo.style.top=centro[1]*100+'%';
+        }
+        const pasos=Math.min(15,n);
+        golpe=(jugada.cuadro-(n-pasos))/(pasos-1);
+      }
       pantalla=panel.querySelector('canvas');
       pantalla.width=w;pantalla.height=h;
       pantalla.style.width='min(82vw,'+(55*w/h)+'dvh,'+Math.round(w*1.14)+'px)';
@@ -181,6 +234,18 @@
       return true;
     }
     return {
+      // Llamar solo en la aproximación. Un reloj rojo sigue siendo el
+      // respaldo de los títulos que no reconocen una acción concreta.
+      preparar(ms=1250) {
+        if(fin || reproduciendo || jugada || anticipos>=80) return;
+        hasta=Math.max(hasta,performance.now()+Math.min(ms,2600));
+        consulta=0;
+      },
+      destacar(titulo,detalle,foco,cola=5) {
+        if(fin || reproduciendo || jugada || !tira || n < 6 || performance.now()-ultimo>185) return;
+        jugada={titulo,detalle,foco:foco?.clone(),cuadro:null,restan:Math.max(2,Math.min(8,cola))};
+        consulta=0;
+      },
       cuadro(t){
         if(fin)return;
         try { if(reproduciendo)proyectar(t); else registrar(t); }
