@@ -12,12 +12,12 @@ const G = K.games = K.games || {};
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const pressed = (b) => !!b && (b.pressed || b.value > .5);
 const st = {}; let key = null; // lo que está en el cuadro: 'u:pj:kitsune', 'az', 'sl:1', 'tab:pj', 'ok'
-const keyOf = (el) => el.dataset.u ? 'u:' + el.dataset.u : el.dataset.az ? 'az' : el.dataset.sl != null ? 'sl:' + el.dataset.sl : el.dataset.tab ? 'tab:' + el.dataset.tab : el.id === 'ok' ? 'ok' : null;
+const keyOf = (el) => el.dataset.u ? 'u:' + el.dataset.u : el.dataset.az ? 'az' : el.dataset.sl != null ? 'sl:' + el.dataset.sl : el.dataset.tab ? 'tab:' + el.dataset.tab : el.id === 'ok' ? 'ok' : el.classList.contains('fz-ropero') ? 'trajes' : null;
 const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4; };
 const root = () => { const ov = document.querySelector('.fz-cs'); if (!ov || !ov.querySelector('.fz-cards')) return null;
   // otra ventana encima (sala en vivo, avisos): ahí manda gamepad.js
   const h = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (h && !h.closest('.fz-cs')) return null; return ov; };
-const pool = (ov) => $$('[data-sl], [data-tab], .fz-card:not([disabled]), #ok', ov).filter(vis);
+const pool = (ov) => $$('[data-sl], [data-tab], .fz-card:not([disabled]), .fz-ropero:not([hidden]), #ok', ov).filter(vis);
 const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r]; };
 const find = (ov, k) => k && pool(ov).find(el => keyOf(el) === k);
 const show = (ov, el) => { $$('.gp-focus').forEach(x => { if (x !== el) x.classList.remove('gp-focus'); }); if (!el) return; el.classList.add('gp-focus'); key = keyOf(el);
@@ -101,7 +101,17 @@ const legend = (ov, gp) => {
     '<span><b>' + start + '</b>Siguiente</span>';
 };
 // vecino en una dirección: primero lo que está en la misma fila/columna, luego lo más cercano
-const step = (ov, el, dx, dy) => { const [fx, fy, fr] = mid(el); let best = null, bd = 1e9;
+const step = (ov, el, dx, dy) => {
+  // En la última fila las tarjetas desplazadas pueden quedar por debajo
+  // del botón de continuar. La barra de acciones es una fila independiente.
+  if(el.closest('.fz-cs-bot')){
+    if(dy>0)return null;
+    if(dx){
+      const vecino=ov.querySelector(dx<0?'.fz-ropero:not([hidden])':'#ok');
+      return vecino && vecino!==el && vis(vecino) ? vecino : null;
+    }
+  }
+  const [fx, fy, fr] = mid(el); let best = null, bd = 1e9;
   pool(ov).forEach(o => { if (o === el) return; const [x, y, r] = mid(o), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 6) return;
     // se solapan en el otro eje (misma fila o columna): mucho mejor
     const ov2 = dx ? Math.min(fr.bottom, r.bottom) - Math.max(fr.top, r.top) : Math.min(fr.right, r.right) - Math.max(fr.left, r.left);
@@ -148,6 +158,10 @@ G.GP_SEL = (gp, k, now) => {
   if (abierta) {
     if (eB || eMin || eA || ePlus) click(lectura);
     return true;
+  }
+  const taller=ov.querySelector('.fz-ropero:not([hidden])');
+  if (edge(10) && taller && vis(taller)) {
+    show(ov,taller); click(taller); return true;
   }
   // A: elegir lo que está en el cuadro
   if (eA && el) { if (el.dataset.sl != null) { const who = el.querySelector('[data-who]'); if (who) click(who); } else click(el); }

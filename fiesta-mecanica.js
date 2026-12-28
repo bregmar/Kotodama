@@ -506,6 +506,11 @@ const descubrir = async (A, n) => {
   d.innerHTML = `<svg aria-hidden="true" viewBox="0 0 100 100" stroke="#3a1e3c" fill="#3a1e3c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${premio ? dibujo : pista}</svg><div><small>${premio ? 'Secreto descubierto' : 'Secreto de las azules'}</small>${premio ? `<strong>${palabra}</strong><span>${significado}</span>` : `<strong>${m.azules} de 3</strong>`}</div>`;
   ov.appendChild(d);
   try {
+    if(G.FZ_PASAJES?.carpas(S)){
+      d.querySelector('small').textContent=premio?'El lago se abre':'Carpas doradas';
+      d.querySelector('strong').textContent=premio?'¡Tres carpas!':m.azules+' de 3';
+      if(!premio)d.querySelector('svg').innerHTML=dibujo;
+    }
     const suave = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!suave) {
       d.animate([{opacity:0,transform:'translateY(18px) scale(.88)'},{opacity:1,transform:'translateY(-3px) scale(1.04)',offset:.72},{transform:'none'}],{duration:320,easing:'ease-out'});
@@ -533,6 +538,7 @@ MEC.refresh = (S) => {
   if (off() || !S.mecX) return;
   FOX.refresh(S);
   try { D(S)?.refresh?.(S); } catch (e) { console.warn('mecánica', e); }
+  try { G.FZ_PASAJES?.restaurar(S); } catch (e) { console.warn('Pasaje', e); }
   try { G.FZ_DESPERTAR?.refresh(S); } catch (e) { console.warn('despertar', e); }
 };
 MEC.round = async (A) => {

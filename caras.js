@@ -925,10 +925,11 @@
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
-        saludoEquipo(t,lado) {
+        saludoEquipo(t,lado,abrazo=0) {
           if(t==null){encuentro=null;return;}
           if(!encuentro)encuentro={t,lado};
           encuentro.t=t;
+          encuentro.abrazo=abrazo;
         },
         ojosMundo: centro ? out => ancla.par.localToWorld(out.copy(centro)) : null,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
@@ -1220,6 +1221,19 @@
               WT[jaw] = .08 + energia * (.32*junta + .72*alegria);
             }
           }
+          if (encuentro?.abrazo && suave) {
+            const k=encuentro.abrazo;
+            adelanto*=1-k; alturaVista*=1-k;
+            if(!CL){
+              WT[0]=Math.max(WT[0],k*.99);
+              WT[1]=Math.max(WT[1],k*.63);
+              WT[4]*=1-k;
+            }
+            if(d.mouth) {
+              WT[5]=Math.max(WT[5],.95*k);
+              WT[jaw]*=1-.81*k;
+            }
+          }
           // En la espera del dado la boca sigue la voz, incluso cuando
           // el jugador interrumpe la mirada con un salto.
           const turno=dado && root.parent?.parent?.userData.compasDado;
@@ -1260,6 +1274,25 @@
               WT[jaw]=.29*sorpresa+.28*risa;
             }
           }
+          const conversacion=!reto && saludo?.dialoga && saludo.atencion!=null;
+          if(conversacion) {
+            // La mirada pasa del interlocutor a los ojos antes de asentir.
+            // La ceja sigue el acento y las comisuras recogen el sentido.
+            adelanto=saludo.vistaX;
+            alturaVista=saludo.vistaY;
+            reflejo=Math.max(reflejo,saludo.atencion);
+            if(!CL){
+              WT[0]=saludo.cierre;
+              WT[1]=.58*saludo.risa;
+              WT[2]=.69*saludo.consuelo;
+              WT[4]=.84*saludo.atencion;
+            }
+            if(d.mouth){
+              WT[5]=saludo.risa;
+              WT[6]=.43*saludo.consuelo;
+              if (saludo.escucha)WT[jaw]=.26*saludo.atencion*(1-saludo.consuelo);
+            }
+          }
           if (opening != null) {
             lastSound = now;
             listenUntil = -Infinity;
@@ -1269,7 +1302,7 @@
             // mirada puntúa el inicio y la mandíbula sigue la sílaba completa.
             const aire = suave ? diccion.aire : 0, acento = suave ? diccion.acento : 0;
             const apertura = opening * (1 - .58 * aire);
-            if (!CL && neutral) WT[4] = (d.mouth ? .15 : .29) * apertura + .33 * acento;
+            if (!CL && neutral) WT[4] = Math.max(conversacion?WT[4]:0,(d.mouth ? .15 : .29)*apertura + .33*acento);
             if (d.mouth) {
               // La comisura sube levemente en las sílabas acentuadas. No se
               // superponen una sonrisa plena y una apertura máxima.
@@ -1278,7 +1311,7 @@
               WT[6] *= 1 - .23 * apertura;
               WT[jaw] = apertura;
             }
-          } else if (!reto && suave && mirada?.escucha && (!recibo || saludo?.escucha) && now > until && hold === 'idle' && !auto) {
+          } else if (!reto && !conversacion && suave && mirada?.escucha && (!recibo || saludo?.escucha) && now > until && hold === 'idle' && !auto) {
             const e = mirada.escucha, u = mirada.respuesta;
             const pena = e === 'pierde' || e === 'auch' || e === 'enojo';
             const sorpresa = e === 'wow' || e === 'goshuin' || e === 'objeto';

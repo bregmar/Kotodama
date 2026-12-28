@@ -26,7 +26,7 @@ for (const pj of ['neko','kitsune','ryu','hakuryu']) {
   }
   hueso(obj,'Head',0,.73);
   obj.userData={h:1,pj,gaze:.04,hold:false,flyer:pj==='hakuryu',has:()=>true,
-    saludoEquipo(t,lado){this.equipo=t == null ? null : [t,lado];},
+    saludoEquipo(t,lado,k){this.equipo=t == null ? null : [t,lado,k];},
     act(nombre){this.accion=nombre;},mood(gesto){this.expresion=gesto;}};
   obj.position.x=1.8*p.pl.length;
   obj.rotation.y=p.pl.length*-1.56;
@@ -84,7 +84,12 @@ const salir=()=>{
 };
 abrir(2);
 assert.match(panel.innerHTML,/¡Bien hecho!/);
-for(let t=0;t<1400;t+=36)paso(t);
+for(let t=0;t<1400;t+=36){
+  paso(t);
+  const duo=p.pl.slice(0,2).map(j=>j.obj.userData.equipo[2]);
+  if(t<600)assert.deepEqual(duo,[0,0]);
+  if(t>950 && t<1120)assert.deepEqual(duo,[1,1]);
+}
 assert.equal(imagenes,78);
 assert.deepEqual(p.pl.slice(0,2).map(j=>j.obj.userData.equipo[1]),[1,-1]);
 assert.equal(choque,1);

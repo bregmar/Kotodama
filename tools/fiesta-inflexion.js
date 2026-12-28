@@ -5,7 +5,7 @@ global.window = global;
 require('../vendor/three.js');
 const esperar = () => new Promise(ok=>setImmediate(ok));
 const nada = ()=>{};
-async function prueba(hueco, x, izq, rate, faltan) {
+async function prueba(hueco, x, izq, rate, faltan, evento='gana', saldo=0) {
   const peticiones=[], valores=[], paneos=[];
   let final, inicio;
   const dato = Float32Array.from({length:24000},(_,i)=>
@@ -24,7 +24,8 @@ async function prueba(hueco, x, izq, rate, faltan) {
   const fetch=async path=>{peticiones.push(path);return {ok:peticiones.length>faltan,arrayBuffer:nada};};
   const math=Object.create(Math); math.random=()=>.5;
   new Function('K','localStorage','fetch','setTimeout','Math',codigo)(K,{},fetch,fn=>fn(),math);
-  K.VOZ.say('neko','gana',{rate});
+  K.games.FZ_CARACTER={leer:()=>({saldo})};
+  K.VOZ.say('neko',evento,{rate});
   await esperar();
   assert.equal(peticiones.length,Math.min(3,faltan+1));
   assert.equal(new Set(peticiones).size,peticiones.length);
@@ -45,7 +46,7 @@ async function prueba(hueco, x, izq, rate, faltan) {
     a.currentTime=inicio+(final-inicio)*i/60;
     assert(Number.isFinite(K.VOZ.mouth('neko')));
     assert.equal(K.VOZ.intervencion()?.k,'neko');
-    assert.equal(K.VOZ.intervencion()?.evento,'gana');
+    assert.equal(K.VOZ.intervencion()?.evento,evento);
   }
   a.currentTime=final+.01;
   assert.equal(K.VOZ.intervencion(),null);
@@ -56,6 +57,10 @@ async function prueba(hueco, x, izq, rate, faltan) {
   const primera=await prueba(.25,-1,true,0,2);
   const segunda=await prueba(.75,1,false,0,0);
   assert(primera[3][0]>segunda[3][0] && segunda[10][0]>primera[10][0]);
+  const segura=await prueba(.25,-1,true,0,0,'turno',3);
+  const atenta=await prueba(.25,-1,true,0,0,'turno',-3);
+  assert(Math.abs(segura.at(-1)[1]-atenta.at(-1)[1])<1e-6);
+  assert(atenta[3][0]>segura[3][0]);
   await prueba(.25,-1,true,1.05,1);
   await prueba(.25,1,false,0,3);
   let activas=0, pico=0, total=0;

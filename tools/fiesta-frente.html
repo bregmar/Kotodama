@@ -25,6 +25,7 @@
  <output>Selecciona la presentación</output>
  <div>
   <button onclick="abrir(['kodama','hakuryu'])">Duelo</button>
+  <button onclick="abrir(['neko','kitsune'],0,3)">Neko y Kitsune tras tres duelos</button>
   <button onclick="abrir(['samurai','zumian'])">Samurái y Zumian</button>
   <button onclick="abrir(['neko','kitsune','ryu','hakuryu'],3)">3 contra 1</button>
   <button onclick="abrir(['grulla','kappa','tanuki','tengu'],2)">2 contra 2</button>
@@ -62,12 +63,14 @@ async function cargar(ids) {
   }
   s.pl=ids.map(id=>modelos.get(id));
 }
-async function abrir(ids,aliados=0) {
+async function abrir(ids,aliados=0,duelos=0) {
   if(ocupado)return;
   ocupado=true;
   salida.textContent='Preparando los personajes';
   try{
     await cargar(ids);
+    s.mec={};
+    for(let i=0;i<duelos;i++)G.FZ_CARACTER.anotar(s,[0],[1],'duelo');
     const {pl}=s,{pjCut,COLS}=G.FZK,cutImg=c=>pjCut(c.pj);
     const lado=i=>({img:cutImg(pl[i].c),name:pl[i].name,sub:i?'Compu':'Jugador',color:COLS[i]});
     if(aliados){

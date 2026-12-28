@@ -472,6 +472,10 @@ const contactos = st => {
     });
     const m = new TH.InstancedMesh(geo, mat, capacidad);
     m.renderOrder = -1; m.frustumCulled = false;
+    // Un reto puede empezar sin actores. Three sólo declara instanceColor
+    // tras setColorAt y compila incluso un lote vacío si sigue visible.
+    m.setColorAt(0,tinta.setRGB(0,0,0));
+    m.visible = false;
     m.name = 'fz-contacto'; m.userData.lookBlob = true;
     return m;
   };
@@ -1420,6 +1424,9 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   };
   const sombra = contactos(st);
   const A = st.lk = { failed: false, distintivos: true,
+    // Descartar los destinos HDR, profundidad y desenfoque durante la pausa
+    // del podio. Conservar las escalas aprendidas por escena.
+    reposo: () => { sombra.frame(false,0,0); soltarPost(); escena=perfil=null; reiniciar(); },
     bajoPresion: () => !!(st.rescate || A.failed || perfil?.directo || perfil?.escala<1 || lentas),
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);

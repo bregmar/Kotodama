@@ -106,10 +106,21 @@ const gravelTex = () => rep(X().canvasTex(256, 256, (g, W, H) => { g.fillStyle =
   g.fillStyle = 'rgba(255,255,255,.22)'; for (let k = 0; k < 500; k++) g.fillRect(rnd(0, W), rnd(0, H), 1.5, 1.5); }));
 
 // ---------- paisaje: campo japonés con arrozales, casas, bosque y el Fuji ----------
-const paisShk = (st, sc, n, W2, ZP) => { const TH = T(), PA = G.FZ_PAIS2, FX2 = G.FZ_FX2, on = !!(PA && PA.on());
-  const V = on ? PA.dress(st, sc, 'manana', { at: [-60, -10], tune: { sun: [-25, 30], cl: .5 }, clouds: 8, fogN: 90, fogF: 330, noRays: true, cloudO: { a0: -.6, span: 2.6 } }) : null;
-  if (V) { PA.hideFloors(sc, 100); const gm = new TH.Mesh(new TH.PlaneGeometry(900, 900), new TH.MeshStandardMaterial({ map: (() => { const t = grassTex(); t.repeat.set(220, 220); return t; })(), roughness: .95 })); gm.rotation.x = -Math.PI / 2; gm.position.y = -.02; gm.receiveShadow = true; sc.add(gm); }
-  const sprT = sproutTex(), riT = riceTex(), grT = grassTex('#82aa58');
+const nieveSurcos = () => rep(X().canvasTex(128,128,g=>{
+  const cielo=g.createLinearGradient(0,0,0,128);
+  cielo.addColorStop(0,'#bcd6ed'); cielo.addColorStop(1,'#f7fbff');
+  g.fillStyle=cielo;g.fillRect(0,0,128,128);
+  for (let y=0;y<128;y+=16) {
+    const hilo=g.createLinearGradient(0,y,0,y+15);
+    hilo.addColorStop(0,'#a4bddca1'); hilo.addColorStop(.4,'#daefffaa'); hilo.addColorStop(.88,'#ffffffbe');
+    g.fillStyle=hilo;g.fillRect(0,y,128,16);
+  }
+}));
+const paisShk = (st, sc, n, W2, ZP, nieve) => { const TH = T(), PA = G.FZ_PAIS2, FX2 = G.FZ_FX2, on = !!(PA && PA.on());
+  const V = on ? PA.dress(st, sc, nieve ? 'nieve' : 'manana', { at: [-60, -10], tune: { sun: [-25, 30], cl: .5 }, clouds: 8, fogN: 90, fogF: 330, noRays: true, cloudO: { a0: -.6, span: 2.6 } }) : null;
+  if (V) { PA.hideFloors(sc, 100); const gm = new TH.Mesh(new TH.PlaneGeometry(900, 900), new TH.MeshStandardMaterial({ map: (() => { const t = nieve ? nieveSurcos() : grassTex(); t.repeat.set(220, 220); return t; })(), roughness: .95 })); gm.rotation.x = -Math.PI / 2; gm.position.y = -.02; gm.receiveShadow = true; sc.add(gm); }
+  const sprT = nieve ? nieveSurcos() : sproutTex();
+  const riT = nieve ? sprT : riceTex(), grT = nieve ? sprT : grassTex('#82aa58');
   const sprM = new TH.MeshStandardMaterial({ map: sprT, transparent: true, alphaTest: .35, roughness: .8, side: 2 }), riM = new TH.MeshStandardMaterial({ map: riT, roughness: .92 }), lnM = new TH.MeshStandardMaterial({ map: grT, roughness: .95 });
   const land = []; // celdas de tierra (para casas y árboles)
   const paddies = (x0, x1, z0, z1, cw, cd, houses) => { const sp = [], ri = [], ln = [], B = FX2 && FX2.B();
@@ -118,24 +129,24 @@ const paisShk = (st, sc, n, W2, ZP) => { const TH = T(), PA = G.FZ_PAIS2, FX2 = 
       if (houses && r < .2) { ln.push([...a, .06, cw / 3, cd / 3]); land.push([x + cw / 2, z + cd / 2, cw, cd]); } else if (r < .45) ri.push([...a, .1, cw / 4, cd / 4]); else if (r < .9) sp.push([...a, .07, cw / 3.2, cd / 3.2]); }
     if (sp.length) sc.add(new TH.Mesh(quads(sp), sprM)); if (ri.length) { const m = new TH.Mesh(quads(ri), riM); m.receiveShadow = true; sc.add(m); } if (ln.length) { const m = new TH.Mesh(quads(ln), lnM); m.receiveShadow = true; sc.add(m); }
     // bordos (aze): caminitos de tierra con pasto entre los arrozales
-    if (B) { for (let z = z0; z <= z1 + .01; z += cd) B.add('box', (x0 + x1) / 2, .07, z, x1 - x0, .18, .5, 0x7a9a4a); for (let x = x0; x <= x1 + .01; x += cw) B.add('box', x, .07, (z0 + z1) / 2, .5, .18, z1 - z0, 0x86a452);
+    if (B) { for (let z = z0; z <= z1 + .01; z += cd) B.add('box', (x0 + x1) / 2, .07, z, x1 - x0, .18, .5, nieve ? 0x93b2ce : 0x7a9a4a); for (let x = x0; x <= x1 + .01; x += cw) B.add('box', x, .07, (z0 + z1) / 2, .5, .18, z1 - z0, nieve ? 0x93b2ce : 0x86a452);
       const m = B.mesh({ noise: .1, cast: false }); sc.add(m); } };
   const zb = ZP - 6.5; // camino de tierra detrás de la estación
   paddies(-250, 86, zb - 44, zb - 3, 14, 8.2, true); paddies(-250, 86, W2 + 4.5, W2 + 34.5, 14, 7.5, false);
   if (V) V.patch('tierra', 0xb5a07a, 340, 3.2, -82, zb - 1.4, 30);
   // terraplén de pasto junto a las vías y canaleta de cables
-  if (FX2) { const B = FX2.B(); B.add('box', -100, .05, W2 + 2.9, 340, .12, 3.2, 0x86ad58); B.add('box', -100, .05, -W2 - 3.6, 340, .12, 3.4, 0x86ad58); B.add('box', -100, .14, W2 + 1.9, 300, .22, .45, 0xa9a59c); B.add('box', -100, .26, W2 + 1.9, 300, .03, .5, 0xbdb9b0);
+  if (FX2) { const B = FX2.B(); B.add('box', -100, .05, W2 + 2.9, 340, .12, 3.2, nieve ? 0xe0f2ff : 0x86ad58); B.add('box', -100, .05, -W2 - 3.6, 340, .12, 3.4, nieve ? 0xe0f2ff : 0x86ad58); B.add('box', -100, .14, W2 + 1.9, 300, .22, .45, 0xa9a59c); B.add('box', -100, .26, W2 + 1.9, 300, .03, .5, 0xbdb9b0);
     sc.add(B.mesh({ noise: .05, cast: false })); }
   if (!V || !FX2) return V;
   // casas de campo (techos de teja y de paja), bodegas kura, árboles y bambú alrededor
   land.sort((a, b) => b[1] - a[1]).forEach(([x, z], k) => { if (x > -18 && x < 26 && z > zb - 12) return; const r = Math.random();
     if (r < .55) V.add(FX2.house({ w: 3.4, d: 2.6, h: 1.4, roof: pick([0x3b4450, 0x4a525c, 0x8a7350]), wood: 0x5a3c24, noren: Math.random() < .4 ? 0x2a4a8a : null }), x + rnd(-2, 2), 0, z + rnd(-1, 1), 1.5, rnd(-.3, .3) + (Math.random() < .5 ? 0 : Math.PI / 2));
     else if (r < .75) V.add(FX2.house({ w: 2.2, d: 2, h: 2.2, wall: 0xf6f2ea, roof: 0x2e343c, wood: 0x2a2420 }), x + rnd(-2, 2), 0, z, 1.3, rnd(-.2, .2));
-    for (let q = 0; q < 3; q++) V.tree(pick(['sakura', 'pino', 'cedro', 'bambu', 'verde']), x + rnd(-6, 6), z - rnd(2.5, 4), rnd(4.5, 7.5)); });
+    for (let q = 0; q < 3; q++) V.tree(nieve ? 'nevado' : pick(['sakura', 'pino', 'cedro', 'bambu', 'verde']), x + rnd(-6, 6), z - rnd(2.5, 4), rnd(4.5, 7.5)); });
   // bosque al fondo, árboles sueltos junto al camino
-  V.belt({ kinds: ['cedro', 'cedro', 'pino', 'sakura', 'bambu', 'verde'], n: 70, x0: -260, x1: 100, z0: zb - 60, z1: zb - 46, s0: 7, s1: 11 });
+  V.belt({ kinds: nieve ? ['nevado','cedro'] : ['cedro', 'cedro', 'pino', 'sakura', 'bambu', 'verde'], n: 70, x0: -260, x1: 100, z0: zb - 60, z1: zb - 46, s0: 7, s1: 11 });
   for (let x = -61; x <= 16; x += 5.5) V.tree('sakura', x, zb - 1, 4.8 + Math.sin(x));
-  for (let x = -240; x < 80; x += rnd(9, 16)) { if (x > -16 && x < 24) continue; V.tree(pick(['sakura', 'pino', 'verde', 'sakura']), x, zb - rnd(.5, 2.2), rnd(4.2, 6)); }
+  for (let x = -240; x < 80; x += rnd(9, 16)) { if (x > -16 && x < 24) continue; V.tree(nieve ? 'nevado' : pick(['sakura', 'pino', 'verde', 'sakura']), x, zb - rnd(.5, 2.2), rnd(4.2, 6)); }
   // postes de luz de madera con cables a lo largo del camino
   const B = FX2.B(), poles = []; for (let x = -240; x <= 80; x += 22) { const pz = zb - 2.6; B.add('cyl', x, 3, pz, .22, 6, .22, 0x8a7a66); B.add('box', x, 5.6, pz, .1, .1, 1.5, 0x5a4a3a); for (const s of [-.6, 0, .6]) B.add('cyl', x, 5.72, pz + s, .08, .14, .08, 0xe8e2d6); B.add('cyl12', x, 4.9, pz + .25, .4, .55, .4, 0x7a8088); poles.push(x); }
   for (let k = 0; k < poles.length - 1; k++) for (const s of [-.6, 0, .6]) { const a = poles[k], b = poles[k + 1]; let prev = [a, 5.8, zb - 2.6 + s]; for (let q = 1; q <= 6; q++) { const u = q / 6, p = [a + (b - a) * u, 5.8 - Math.sin(u * Math.PI) * .7, zb - 2.6 + s]; B.seg(prev, p, .02, .02, 0x2a2a2a, 'cyl6'); prev = p; } }
@@ -452,6 +463,13 @@ const cabView = (P, players) => {
     rm: () => box.remove()
   };
 };
+// El aviso se adelanta en función de la adherencia real, sin acortar la
+// ventana de reacción. Incluso a velocidad máxima hay tiempo para prepararse.
+const trenesDeNieve = [
+  { t:'Tren 1 · Primera nevada', s:'Prueba el freno en el dorado', v:27, A:11.5, label:'1/3 · Nieve' },
+  { t:'Tren 2 · ¡Hielo!', s:'La señal se adelanta. Mira las luces.', v:30, A:7.2, rain:true, label:'2/3 · Hielo' },
+  { t:'Tren 3 · Nieve polvo', s:'El último tren vale doble', v:35, A:11, x2:true, label:'3/3 · Nieve' }
+];
 MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
   d: 'Mira las tres luces. Al ver ¡FRENA!, toca una vez con la aguja en el dorado. El tren completa la frenada solo. El centro dorado vale 5 puntos, el verde 3 y el azul 1. Con lluvia, la señal aparece antes. El último tren vale doble.',
   how: () => 'Tres luces verdes · Un toque en el dorado',
@@ -460,9 +478,10 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
     const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const n = S0.pl.length, LZ = 3.4, X0 = -150, W2 = (n * LZ) / 2, ZP = -W2 - 1.6; // ZP: andén detrás de la última vía
     st.look(V3(0, 1, -1), 16, 12); st.camP.copy(st.camT); // mientras cargan los personajes, ya se ve la meta
-    F.floor(sc, 0x9bbf7a, 420); if (sc.fog) { sc.fog.near = 90; sc.fog.far = 330; }
+    const nieve=st.edicion==='g:shinkansen';
+    F.floor(sc, nieve ? 0xedefff : 0x9bbf7a, 420); if (sc.fog) { sc.fog.near = 90; sc.fog.far = 330; }
     const zs = []; for (let i = 0; i < n; i++) zs.push((i - (n - 1) / 2) * LZ);
-    paisShk(st, sc, n, W2, ZP); tracks(sc, zs, W2); catenary(sc, zs, W2); station(st, sc, ZP, W2);
+    paisShk(st, sc, n, W2, ZP, nieve); tracks(sc, zs, W2); catenary(sc, zs, W2); station(st, sc, ZP, W2);
     const board = (txt, bg, w = 1.9, h = .95, fs = 78, cw = 256) => { const t = C.canvasTex(cw, 128, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, bg); gr.addColorStop(1, '#00000022'); g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, W, H * .42);
       g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.roundRect(8, 8, W - 16, H - 16, 14); g.stroke(); g.font = `900 ${fs}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillText(txt, W / 2 + 3, H / 2 + 7); g.fillStyle = '#fff'; g.fillText(txt, W / 2, H / 2 + 4);
       if (txt === 'ESTACIÓN') {
@@ -527,12 +546,48 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
     const fans = []; if (G.FZ_DARUMA3D) for (let k = 0; k < 6; k++) { try { const d = G.FZ_DARUMA3D({ col: [0xd8282a, 0xf2f2ee, 0xe8b21a, 0x2a6fd8, 0xd8282a, 0x3aa65a][k], s: .42, lite: true }); d.position.set(-3 + k * 1.4, PY, ZP - .2); sc.add(d); fans.push(d); } catch (_) { } }
     const hop = () => fans.forEach((d, k) => { const t0 = performance.now() + k * 60; st.fx.push({ obj: new TH.Object3D(), upd: (now) => { const q = (now - t0) / 500; if (q > 0 && q < 1) d.position.y = PY + Math.sin(q * Math.PI) * .7; else if (q >= 1) d.position.y = PY; return q < 1.05; } }); });
 
-    // lluvia (tren 2)
-    const RN = 1800, rg = new TH.BufferGeometry(), rp = new Float32Array(RN * 3); rg.setAttribute('position', new TH.Float32BufferAttribute(rp, 3)); const rpa = rg.attributes.position;
-    const dropT = C.canvasTex(32, 64, (q) => { const gr = q.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(220,235,255,0)'); gr.addColorStop(1, 'rgba(220,235,255,.95)'); q.fillStyle = gr; q.fillRect(14, 0, 4, 64); });
-    const rain = new TH.Points(rg, new TH.PointsMaterial({ map: dropT, size: 1.5, transparent: true, opacity: .9, depthWrite: false })); rain.visible = false; rain.frustumCulled = false; sc.add(rain);
+    // Las vías conservan su anchura y el contraste de cada color. Los
+    // ventisqueros y los muñecos quedan fuera de la zona de circulación.
+    if (nieve && G.FZ_FX2) {
+      const b = G.FZ_FX2.B();
+      for(let i=0;i<98;i++){
+        const x=-175+2*i, h=.26+.11*Math.sin(i*5);
+        for(const d of [-1,1]) {
+          const z=d*(W2+2.96);
+          if (d===-1 && x>-22) continue;
+          b.add('sph',x,.15,z,3.48,h*2.3,2.64,0xf3fcff);
+          b.add('sph',x+.54,.08,z-d*.93,2.1,h*1.51,1.41,0xcadffb);
+        }
+        if(i%6!==0)continue;
+        const z=-W2-3.7;
+        if(x>-22) continue;
+        const bufanda = i%12 ? 0xea433c:0x2377ca;
+        b.add('sph',x,.71,z,1.55,1.47,1.55,0xcdeaff);
+        b.add('sph',x,1.66,z,1.16,1.16,1.16,0xf5fbff);
+        b.add('cyl12',x,1.29,z,1.12,.22,1.12,bufanda);
+        b.add('box',x+.23,1.02,z+.66,.22,.6,.13,bufanda);
+        b.add('cyl12',x,2.19,z,.87,.44,.87,bufanda);
+        for(const j of [-1,1]) b.add('sph',x+.22*j,1.78,z+.5,.13,.15,.13,0x302941);
+        b.add('sph',x,1.58,z+.6,.21,.22,.34,0xff7716);
+      }
+      sc.add(b.mesh({cast:false}));
+    }
+    // El plano de precipitación acompaña la cámara. La nieve usa un solo
+    // lote de copos, también sobre los tramos ya recorridos.
+
+    const RN = nieve ? 680 : 1800, rg = new TH.BufferGeometry(), rp = new Float32Array(RN * 3); rg.setAttribute('position', new TH.Float32BufferAttribute(rp, 3)); const rpa = rg.attributes.position;
+    const dropT = nieve ? C.canvasTex(32,32,q=>{
+      const copo=q.createRadialGradient(16,16,1,16,16,16);
+      copo.addColorStop(0,'#fff');copo.addColorStop(.52,'#ffffffed');copo.addColorStop(1,'#c4faff00');
+      q.fillStyle=copo;q.fillRect(0,0,32,32);
+    }) : C.canvasTex(32, 64, (q) => { const gr = q.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(220,235,255,0)'); gr.addColorStop(1, 'rgba(220,235,255,.95)'); q.fillStyle = gr; q.fillRect(14, 0, 4, 64); });
+    const rain = new TH.Points(rg, new TH.PointsMaterial({ map: dropT, size: nieve ? .27 : 1.5, transparent: true, opacity: .9, depthWrite: false })); rain.visible = false; rain.frustumCulled = false; sc.add(rain);
     const rainAt = (cx) => { for (let k = 0; k < RN; k++) { rpa.array[k * 3] = cx + rnd(-40, 40); rpa.array[k * 3 + 1] = rnd(0, 14); rpa.array[k * 3 + 2] = rnd(-W2 - 8, W2 + 8); } rpa.needsUpdate = true; };
-    const rainStep = (dt, cx) => { const a = rpa.array; for (let k = 0; k < RN; k++) { const o = k * 3; a[o + 1] -= dt * 24; if (a[o + 1] < 0) { a[o + 1] += 14; a[o] = cx + rnd(-40, 40); } } rpa.needsUpdate = true; };
+    const rainStep = (dt, cx) => { const a = rpa.array; for (let k = 0; k < RN; k++) { const o = k * 3; if (nieve) {
+        a[o] -= dt*(.8+.36*Math.sin(k+a[o+1]*1.7));
+        if (a[o]<cx-40) a[o]+=80;
+        a[o+1]-=dt*(1.65+k%5*.3);
+      } else a[o + 1] -= dt * 24; if (a[o + 1] < 0) { a[o + 1] += 14; a[o] = cx + rnd(-40, 40); } } rpa.needsUpdate = true; };
 
     const targetTex = C.canvasTex(128, 128, q => {
       q.translate(64, 64);
@@ -613,7 +668,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
       st.upd.push(intro);
       try { await C.banner('<b>Deja la punta en la zona dorada</b><small>Tres luces verdes · Un toque en el dorado</small>', 2800); }
       finally { const i = st.upd.indexOf(intro); if (i >= 0) st.upd.splice(i, 1); }
-      const ROUNDS = [{ t: 'Tren 1 · Aprende a frenar', s: 'Azul 1 · Verde 3 · Dorado 5', v: 30, A: 15, label: '1/3 · Sakura' },
+      const ROUNDS = nieve ? trenesDeNieve : [{ t: 'Tren 1 · Aprende a frenar', s: 'Azul 1 · Verde 3 · Dorado 5', v: 30, A: 15, label: '1/3 · Sakura' },
         { t: 'Tren 2 · ¡Lluvia!', s: 'El tren resbala. ¡La señal llega antes!', v: 30, A: 10.5, rain: true, label: '2/3 · Lluvia' },
         { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true, label: '3/3 · Doble' }];
       const humans = P.filter(p => !p.cpu);
@@ -635,7 +690,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           tg.set(i, '');
         });
         hud.reset();
-        rain.visible = !!R.rain && !still;
+        rain.visible = (nieve || !!R.rain) && !still;
         if (rain.visible) rainAt(X0);
         frame(); st.camP.copy(st.camT);
         await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);

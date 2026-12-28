@@ -406,9 +406,9 @@ TK.occl = (st, ims, list, rad = 2.4) => { const TH = T(), base = ims.map(im => l
     list.forEach((p, i) => { const qx = p.x, qz = p.z, sc = p.s || 1, R2 = Math.pow(rad * sc, 2);
       // Los darumas colgados comparten la oclusión de su arce. Al ocultar
       // la copa antes quedaban los muñecos suspendidos delante del salto.
-      let h = p.oc ? !!p.oc.tapado : false;
+      let h = p.oc ? !!p.oc.tapado : !!p.pasaje;
       // mira el tronco y la copa: con la cámara alta al caminar, la copa es la que tapa
-      if (!p.oc) for (const up of [1.8, 3.4]) { const qy = (p.y || 0) + up * sc, k = Math.max(0, Math.min(1, ((qx - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2)); const dx = c.x + abx * k - qx, dy = c.y + aby * k - qy, dz = c.z + abz * k - qz; if (k < .93 && dx * dx + dy * dy + dz * dz < R2) { h = true; break; } } if (h !== hid[i]) { p.tapado = hid[i] = h; ch = true; ims.forEach((im, j) => im.setMatrixAt(i, h ? zero : base[j][i])); } });
+      if (!p.oc && !h) for (const up of [1.8, 3.4]) { const qy = (p.y || 0) + up * sc, k = Math.max(0, Math.min(1, ((qx - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2)); const dx = c.x + abx * k - qx, dy = c.y + aby * k - qy, dz = c.z + abz * k - qz; if (k < .93 && dx * dx + dy * dy + dz * dz < R2) { h = true; break; } } if (h !== hid[i]) { p.tapado = hid[i] = h; ch = true; ims.forEach((im, j) => im.setMatrixAt(i, h ? zero : base[j][i])); } });
     if (ch) ims.forEach(im => { im.instanceMatrix.needsUpdate = true; }); }); };
 // lugares libres sobre el terreno (lejos del camino, del agua y de zonas reservadas)
 TK.spots = (S, n, f) => { const { def, ground, E } = S.scn, out = []; f = Object.assign({ clear: 1.9, minH: def.wl + .35, rx: def.rx * .97, rz: def.rz * .97, area: null, avoid: [] }, f);
@@ -581,8 +581,10 @@ G.FZ_SCENE.chureito = {
     // Reservar también el tramo entre el embarcadero y la primera casilla.
     const inicio = S.nodes[S.startAt], salida = [inicio.x, inicio.z + 2, 3.6];
     // pasarela: barandal ya incluido. Sakura en la ladera, pinos arriba, bosque junto a la cascada
-    { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5], salida] }); if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
-    TK.inst(s, nw ? X2.cedar(0x2a6e43) : P.pine(0x2a8f4e), TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } }), { occ: 2.4 });
+    { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5], salida] }); S.scn.arboleda = L; if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
+    const cedros = TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } });
+    S.scn.arboleda = S.scn.arboleda.concat(cedros);
+    TK.inst(s, nw ? X2.cedar(0x2a6e43) : P.pine(0x2a8f4e), cedros, { occ: 2.4 });
     TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3, llano:true, avoid:[salida] })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9, llano:true, avoid:[salida] }), { shadow: false });
     TK.inst(s, nw ? X2.rocks(0x8e8478) : P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1, avoid: [salida] }));
     // torii rojos en la subida y faroles de papel

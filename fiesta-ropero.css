@@ -1,0 +1,18 @@
+.fz-cs .fz-cs-bot{gap:9px}
+.fz-cs .fz-ropero{border:2px solid #ffe297;color:#fff5ce;background:#2f2558;padding:9px 13px;font:800 clamp(14px,2vw,18px) 'Baloo 2',system-ui;border-radius:30px;min-height:44px}
+.fz-ropero[hidden]{display:none!important}
+.ar-ov.k-vestir{background:#120c32cb;z-index:244;display:grid;place-items:center}
+.k-vestir .modal{display:grid;gap:7px;width:min(92vw,480px);border:3px solid #f6cc72;background:linear-gradient(#443063,#191832);color:#fff;max-height:91dvh;overflow:auto;padding:16px}
+.k-vestir h2{margin:0;color:#ffda89;font-size:25px}
+.k-vestir button[data-prenda]{display:flex;gap:9px;align-items:center;background:#fff1;color:white;border-radius:14px;padding:6px 9px;text-align:left;font:800 18px/1.12 'Baloo 2',system-ui;border:2px solid #ffffff24;min-height:52px}
+.k-vestir button[aria-pressed=true]{background:#423861;border-color:#fed987}
+.k-vestir button:disabled{opacity:.86}
+.k-vestir button em{color:#ffd485;margin-left:auto;font:700 13px system-ui}
+.k-vestir button small{color:#e4ddff;display:block;font:650 13px/1.22 system-ui}
+.k-vestir button svg{width:39px;flex:none}
+@media(max-height:500px){.k-vestir .modal{width:min(98vw,750px);grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.k-vestir h2{grid-column:span 2}.k-vestir button[data-prenda]{font-size:16px}}
+@media(max-width:520px){.fz-cs .fz-cs-bot button#ok{font-size:15px;padding:5px 12px;min-width:0}.fz-cs .fz-ropero{padding:6px 10px}.k-vestir .modal{padding:11px}}
+.fz-cs:has(.fz-gph) .fz-ropero:before{content:"L3";border-radius:50%;margin-right:5px;padding:3px;background:#ffdd98;color:#2a183a;font:800 11px system-ui}
+.fz-cs:has(.fz-gph[data-pad="xb"]) .fz-ropero:before{content:"LS"}
+.fz-cs:has(.fz-gph[data-pad="gen"]) .fz-ropero:before{content:"11"}
+.fz-cs .fz-ropero{white-space:nowrap}

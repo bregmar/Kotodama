@@ -370,7 +370,7 @@
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" data-jugador="${esc(p.name)}" aria-label="Listo, ${esc(p.name)}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
         ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="Los rivales de la compu juegan más despacio">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
-    const tema=ficha(M);
+    const tema=ficha(M), estacion=G.FZ_ESTACION?.actual(M);
     const pista = G.FZ_PISTA?.(M);
     // El consejo acompaña al ejemplo, sin cubrir ni el juego ni los botones.
     // Mientras carga o si no se puede reproducir, ocupa el lugar del vídeo.
@@ -380,7 +380,7 @@
         `<rect x="${n*7-7}" y="${15-n*5}" width="5" height="${n*5}" rx="1.5" fill="currentColor" opacity="${n <= pista.nivel ? 1 : .25}"/>`).join('')}</svg>${nivel}</small></strong>` : '';
     if (tema) {
       o.classList.add('fz-mp-tema');
-      o.style.setProperty('--luz',tema.luz);
+      o.style.setProperty('--luz',estacion?.luz || tema.luz);
       o.style.setProperty('--tinta',tema.tinta);
     }
     const band = ({side, role, html}) => `
@@ -391,7 +391,7 @@
         </header>
         <div class="fz-bando-copy">${html}</div>
       </section>`;
-    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">Cómo se juega</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
+    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">${estacion ? esc(estacion.nombre) : 'Cómo se juega'}</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
     const controls = () => bands && !G.FZ_GPFAM?.() ? '<b>Ejemplo de juego</b>' : G.FZ_COMO_CONTROLES ? G.FZ_COMO_CONTROLES(M) : '';
     const refresh = () => {
       const how = o.querySelector('.fz-mp-how'), top = how.scrollTop;
@@ -405,7 +405,7 @@
       guia?.refrescar();
     };
     o.innerHTML = `<div class="modal fz-mi fz-mp${bands ? ' fz-mp-bandos' : ''}">
-      <small class="fz-mp-tag">${tema ? tema.emblema : ''}${test ? 'Prueba · ' : ''}${kind(tag)}${tema ? '<span class="fz-mp-meta">'+tema.meta+'</span>' : ''}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
+      <small class="fz-mp-tag">${tema ? tema.emblema : ''}${test ? 'Prueba · ' : ''}${kind(tag)}${tema ? '<span class="fz-mp-meta">'+(estacion ? 'Edición especial' : tema.meta)+'</span>' : ''}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
       <h2 class="fz-mp-h">${badge} <span>${esc(M.n)}</span></h2>
       <div class="fz-mp-body">
         <div class="fz-mp-demo">

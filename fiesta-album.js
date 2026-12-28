@@ -116,6 +116,9 @@
     }
   }
   const lugares={
+    espejo:['El pabellón invertido','Tres carpas bajo el oro'],
+    nocturno:['El último tren','La estación oculta de Shibuya'],
+    floracion:['La erupción de flores','Por encima de los cerezos'],
     daruma:['El taller de los deseos','El ojo del daruma'],
     shishi:['La danza del león','El rugido de Osaka'],
     hotaru:['El lago de los faroles','Luciérnagas en Kasuga'],
