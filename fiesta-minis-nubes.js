@@ -235,8 +235,9 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         const x = ob.lane - 1;
         if (x < Math.min(x0,x1) - .48 || x > Math.max(x0,x1) + .48) return;
         const at = pos.clone(); at.z = 2; drop(ob);
-        if (ob.bad) { p.stun = 1; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
-        else { p.pts++; p.glow = 1; zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
+        // Acumular tres rayos descarga medio segundo del siguiente bloqueo.
+        if (ob.bad) { p.stun = p.carga >= 3 ? .5 : 1; p.carga = 0; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
+        else { p.carga = Math.min(3, (p.carga || 0) + 1); p.pts++; p.glow = 1; if (p.carga === 3) st.burst(at, ['#51eaca','#faf7b2'], 7, { spd: 2, size: .18 }); zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
       });
       // La CPU decide después de los choques, como los botones entre cuadros.
       P.forEach((p, i) => {

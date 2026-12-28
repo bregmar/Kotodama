@@ -705,7 +705,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             p.zone.position.set(lx(i),.024,-nf+.6+(near+far)/2);
             p.zone.scale.y = far-near;
           }
-          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? '¡Impulso!' :
+          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
             p.y > 0 || p.vy > 0 || nf == null ? '' :
             safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
             p.last < 0 ? '◀ ▶' : p.last ? '◀' : '▶';
@@ -732,13 +732,14 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           const k = fences.indexOf(nf);
           if (jumpHeight(p.y,p.vy,cross) < .35) {
             p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
-            p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
+            p.serie = 0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
             p.mon.userData.hitK = 1;
             st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
           } else if (!p.fences[k]) {
             p.fences[k] = 'ok'; rows[i].lamps[k].className = 'ok';
-            p.praise = t + .66; p.v = Math.min(vmax(), p.v + 1.45);
+            p.serie = (p.serie || 0) + 1;
+            p.praise = t + .66; p.v = Math.min(vmax(), p.v + 1.45 + Math.min(2, p.serie - 1) * .38);
             if (!p.cpu) {
               C.tone(784,0,.1,'sine',.048); C.tone(988,.08,.14,'sine',.04);
               st.burst(new TH.Vector3(lx(i),.82,-nf), ['#ffe48a','#83ffcd'], 9, {spd:2.1,life:360,size:.16});

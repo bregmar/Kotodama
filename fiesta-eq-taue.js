@@ -78,6 +78,23 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     const mud = cvT(256, 256, (g, w, h) => { g.fillStyle = '#6a5236'; g.fillRect(0, 0, w, h); for (let k = 0; k < 1600; k++) { g.fillStyle = ['#5a4430', '#7a6040', '#4e3a28', '#8a6e4a'][k % 4]; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 4), rnd(1, 3)); } }, [W / 3, Dp / 3]);
     const bed = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0xffffff, { map: mud, roughness: 1 }), 0, -.02, 0, false); bed.rotation.x = -Math.PI / 2; sc.add(bed);
     const water = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0x3f6f76, { transparent: true, opacity: .5, roughness: .08, metalness: .25, envMap: E.env(), envMapIntensity: .55 }), 0, .04, 0, false); water.rotation.x = -Math.PI / 2; sc.add(water);
+    // Flor de agua. Cuatro pozas, en espejo, con la misma huella que la bonificación.
+    const loto = cvT(128, 128, c => {
+      c.translate(64, 64);
+      c.fillStyle = '#15566ced'; c.strokeStyle = '#87fff6'; c.lineWidth = 5;
+      c.beginPath(); c.arc(0, 0, 59, 0, 2 * Math.PI); c.fill(); c.stroke();
+      for (let i = 0; i < 8; i++) {
+        c.rotate(Math.PI / 4); c.fillStyle = i % 2 ? '#fff7be' : '#ffacbc';
+        c.beginPath(); c.ellipse(0, -29, 11, 21, 0, 0, 2 * Math.PI); c.fill();
+      }
+      c.fillStyle = '#ffba24'; c.beginPath(); c.arc(0, 0, 15, 0, 2 * Math.PI); c.fill();
+    });
+    const brillo = new TH.MeshBasicMaterial({ map: loto, transparent: true, depthWrite: false });
+    const pozas = [], disco = new TH.PlaneGeometry(CS, CS);
+    for (const x of [cx(2), cx(NX - 3)]) for (const z of [cz(1), cz(NZ - 2)]) {
+      const m = new TH.Mesh(disco, brillo); m.rotation.x = -Math.PI / 2;
+      m.position.set(x, .10, z); m.renderOrder = 3; sc.add(m); pozas.push(m.position);
+    }
     const azeM = E.M(0x8a6a44, { roughness: .95 }), grassM = E.M(0x6fae44, { roughness: 1 });
     [[0, Dp / 2 + .35, W + 1.4, .7], [0, -Dp / 2 - .35, W + 1.4, .7], [W / 2 + .35, 0, .7, Dp], [-W / 2 - .35, 0, .7, Dp]].forEach(([x, z, a, b]) => { sc.add(E.mesh(new TH.BoxGeometry(a, .3, b), azeM, x, .1, z)); sc.add(E.mesh(new TH.BoxGeometry(a, .04, b), grassM, x, .27, z)); });
     // líneas de guía (cuerda tensada que se usa para plantar derecho)
@@ -205,7 +222,10 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     window._tuD = { P, own, cnt };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach(p => { p.cd = Math.max(0, p.cd - dt); pads.cd(p.i, 1 - p.cd / 3.2);
+      brillo.opacity = .92 + .08 * Math.sin(t * 4);
+      P.forEach(p => {
+        p.poza = pozas.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 <= CS * CS / 4);
+        p.cd = Math.max(0, p.cd - dt * (p.poza ? 2 : 1)); pads.cd(p.i, 1 - p.cd / 3.2);
         if (p.cpu) guiar(p, dt);
       });
       // Decidir con las cuatro posiciones del mismo instante.
@@ -219,7 +239,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       for (const p of P) if (p.marco) {
         p.marco.visible = !p.cd;
         const k = p.cd ? 0 : parcela(p);
-        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? Math.ceil(p.cd) + ' s' : k ? 'Salta +' + k : 'Avanza');
+        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? (p.poza ? 'Agua ×2' : Math.ceil(p.cd) + ' s') : k ? 'Salta +' + k : 'Avanza');
       }
       for (let c = 0; c < NC; c++) if (own[c] >= 0 && grow[c] < 1) { grow[c] = Math.min(1, grow[c] + dt * 2.4); dirty.add(c); }
       flush(); [0, 1].forEach(tt => { if (cnt[tt] !== lastS[tt]) { lastS[tt] = cnt[tt]; scb.set(tt, cnt[tt]); } });

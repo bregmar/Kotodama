@@ -244,8 +244,9 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
     let sinPunto = 0;
     while (P[0].pts < 2 && P[1].pts < 2) {
       P.forEach((p, i) => { p.done = false; p.foul = false; p.t = null; tg.set(i, p.pts + ' / 2'); aviso(i,'Espera'); });
-      tg.place(); state = 'wait'; await espera(rnd(1.3, 3.6));
-      if (!P.some(p => p.foul) && Math.random() < .4) {
+      // Tras un empate se repite la señal sin volver a lanzar un amago.
+      tg.place(); state = 'wait'; await espera(sinPunto ? rnd(1.1, 2.2) : rnd(1.3, 3.6));
+      if (!sinPunto && !P.some(p => p.foul) && Math.random() < .4) {
         C.tone(330, 0, .12, 'sine', .1); C.banner('Espera…', 500);
         P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .08)) tap(i); });
         await espera(rnd(.7, 1.5));
@@ -260,7 +261,7 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
         });
       }
       state = 'show';
-      P.forEach((p,i) => { if (!p.foul) aviso(i, p.t == null ? 'Espera' : 'Hecho', p.done ? 'bien' : 'espera'); });
+      P.forEach((p,i) => { if (!p.foul) aviso(i, p.t == null ? 'Espera' : p.t + ' ms', p.done ? 'bien' : 'espera'); });
       const doble = P.every(p=>p.foul), falta = P.findIndex(p=>p.foul);
       const w = doble ? -1 : falta >= 0 ? 1-falta : primero(P[0].t ?? Infinity, P[1].t ?? Infinity);
       if (w < 0) {
@@ -358,8 +359,10 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       const p = P[i];
       if (done || window.kPause?.paused || elapsed - p.lastPull < .07) return;
       p.lastPull = elapsed; pulls += i ? 1 : -1; p.pull = .19;
-      p.count++; aviso(i,'¡Tira! ' + p.count,'ya');
-      C.tone(220 + ri(40), 0, .05, 'sine', .04);
+      p.count++;
+      aviso(i,elapsed > 9 ? '¡Final! ' + p.count : '¡Tira! ' + p.count,'ya');
+      // El tono de la cuerda sigue la tensión y avisa de la remontada.
+      C.tone(220 + Math.abs(pulls) * 12, 0, .05, 'sine', .04);
     };
     const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
     const ck = F.clock(12);
@@ -370,6 +373,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       P.forEach((p, i) => { if (p.cpu && (p.acc += p.rate*dt) >= 1) { p.acc--; tap(i); } });
       x += (Math.max(-1,Math.min(1,pulls*.045)) - x) * (1 - Math.exp(-24*dt));
       marker.position.x = rib.position.x = rope.position.x = x * 2;
+      marker.scale.setScalar(1 + Math.max(0, Math.abs(x) - .68) * 1.5);
       P.forEach((p, i) => { p.mon.position.x = (i ? 2.6 : -2.6) + x * 2; p.pull = Math.max(0,(p.pull || 0) - dt);
         const lean = Math.sin(Math.PI * p.pull / .19);
         p.mon.rotation.z = (i ? -1 : 1) * (.10 + lean * .12);
@@ -456,10 +460,20 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
         word.style.cssText = 'pointer-events:none;position:absolute;bottom:calc(100% - 6px);left:50%;transform:translateX(-50%);background:#272041;color:#ffedb7;font:900 16px/1.2 system-ui;border:2px solid #ffdb8a;padding:5px 8px;border-radius:16px;width:max-content;max-width:145px;text-align:center';
         el.appendChild(word);
       });
+      let pista = false;
       const times = P.map(p => p.cpu ? G.FZ_T(p.cpu, rnd(1.3, 2.6)) : Infinity);
       await F.runLoop(st, t => {
         reloj.marcar(t);
         if (t < .12) tg.place();
+        // Si ninguno la encuentra, se descartan las mismas dos alternativas en ambos tatamis.
+        if (!pista && t >= 3.5) {
+          pista = true;
+          for (const [i, el] of els) if (!lock[i]) {
+            for (const b of el.querySelectorAll('button')) {
+              if (![String(ans), String(opts[1][0])].includes(b.dataset.e)) b.style.opacity = '.28';
+            }
+          }
+        }
         times.forEach((when,i) => {
           if (t >= when && !lock[i]) pick(i, Math.random() < G.FZ_P(P[i].cpu,.82) ? ans : opts[1 + ri(3)][0], when);
         });
@@ -531,8 +545,10 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
     const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
     P.forEach((p,i) => { score(p,i); aviso(i,'Espera'); }); tg.place();
     await C.countdown(); done = false;
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.ph += dt * (3 + (5 - p.left) * .5); needles[i].style.left = (val(p) * 100) + '%'; const ready = !done && !p.busy && ok(p);
-      aviso(i, ready ? '¡Golpea!' : 'Espera', ready ? 'ya' : 'espera');
+    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { // Queda una sola pieza. La aguja respira al entrar en la franja de ataque.
+      const ritmo = p.left === 1 && ok(p) ? .72 : 1;
+      p.ph += dt * (3 + (5 - p.left) * .5) * ritmo; needles[i].style.left = (val(p) * 100) + '%'; const ready = !done && !p.busy && ok(p);
+      aviso(i, ready ? (p.left === 1 ? '¡Remata!' : '¡Golpea!') : 'Espera', ready ? 'ya' : 'espera');
       if (t <= 40 && p.cpu && !p.busy && Math.random() < dt * 4 && (ok(p) || Math.random() < G.FZ_P(p.cpu, .12))) tap(i); }); if (P.some(p=>p.left === 0) || t >= 40) done = true;
       return done && !P.some(p=>p.busy); });
     done = true; off(); box.remove();
@@ -882,6 +898,29 @@ const kingyoTub = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.add(g
   const tm = P.mat(0x3d8bff, { roughness: .22, metalness: .05, side: 2 }); P.add(g, P.lathe([[0, .02], [2.25, .02], [2.42, .1], [2.5, .55], [2.6, .63], [2.66, .66], [2.6, .7], [2.52, .68], [2.44, .6], [2.3, .16], [2.1, .1], [0, .1]], 64), tm);
   const bed = P.tex('kbed', 256, 256, (c, w, h) => { c.fillStyle = '#2599b7'; c.fillRect(0, 0, w, h); for (let i = 0; i < 240; i++) { c.fillStyle = ['#4fb8c8', '#339fbe', '#50bcc7', '#258bab'][i % 4]; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 1.5 + Math.random() * 3, Math.random() * 3, 0, 7); c.fill(); } c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 30; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 8 + Math.random() * 16, Math.random() * 3, Math.random() * 3 + 2); c.stroke(); } });
   P.add(g, new TH.CircleGeometry(2.3, 48), P.mat(0xffffff, { map: bed, roughness: .6 }), 0, .2, 0, -Math.PI / 2);
+  // Cerámica del puesto. Un esmalte con dos filetes de oro, escamas
+  // y flores dibujadas sobre el borde. Una textura para toda la pieza.
+  const ceramica=P.tex('kingyo-ume',512,512,c=>{
+    const tau=Math.PI*2;
+    c.translate(256,256);
+    for (const [r,w,color] of [[243,23,'#104478'],[234,3,'#ffbc52'],[252,4,'#fff3a3']]) {
+      c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle=color;c.lineWidth=w;c.stroke();
+    }
+    for(let i=0;i<48;i++){
+      c.rotate(tau/48); c.save(); c.translate(0,-243);
+      if(i%4){
+        c.strokeStyle='#73ecf3'; c.lineWidth=2;
+        for(let r=4;r<=10;r+=3){c.beginPath();c.arc(0,5,r,Math.PI,tau);c.stroke();}
+      } else {
+        for(let k=0;k<5;k++){
+          c.rotate(tau/5);c.beginPath();c.ellipse(0,-5,3,4,0,0,tau);
+          c.fillStyle=i%8?'#ff9884':'#fff3b4';c.fill();
+        }
+      }
+      c.restore();
+    }
+  });
+  P.add(g,new TH.RingGeometry(2.44,2.66,80),new TH.MeshBasicMaterial({map:ceramica}),0,.71,0,-Math.PI/2);
   // tarima de madera debajo y cubetitas para llevar los peces
   P.add(g, new TH.CylinderGeometry(2.9, 3, .04, 48), P.woodM('#7a4a26', '#3a1e0a'), 0, .005, 0);
   return g; };
@@ -934,6 +973,16 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
       }
       return best;
     };
+    // Dos carriles independientes. Las flechas anticipan la entrada
+    // del juguete y la corona se cierra al permitir una recarga rápida.
+    const corona = new TH.Mesh(new TH.RingGeometry(.49,.54,40),am(0xffdc69));
+    corona.position.z=.025; corona.visible=false; aim.add(corona);
+    const centro = o => Math.hypot(o.position.x-aim.position.x,o.position.y-aim.position.y)<.26;
+    const entradas = [1,-1].map((signo,i)=>{
+      const m = new TH.Mesh(new TH.ConeGeometry(.09,.24,3),am(0xffd453));
+      m.rotation.z=-signo*Math.PI/2; m.position.set(-signo*.89,i?2.75:1.95,.6);
+      sc.add(m); return m;
+    });
     const impact = toy => {
       hits++; encender(hits); C.sfx.coin(1); st.burst(toy.position.clone(), ['#ffd45a', '#fff'], 14, { spd: 3 });
       toy.userData.down = .001; act(mon, 'cheer', .8); tg.set(0, PR.ICO.tgt + ' ' + hits); tg.place();
@@ -941,11 +990,11 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
     let live = false;
     const tap = () => {
       if (!live || cool > 0) return;
-      cool = .3; C.tone(520, 0, .06, 'sine', .08); recoil = 1; if (K.noise) K.noise(0, .05, .12, 2400);
+      const blanco = target(); cool = blanco && centro(blanco) ? .18 : .3; C.tone(520, 0, .06, 'sine', .08); recoil = 1; if (K.noise) K.noise(0, .05, .12, 2400);
       const mz = new TH.Vector3(0, .07, -.9).applyMatrix4(gun.matrixWorld);
       const ck = new TH.Mesh(new TH.CylinderGeometry(.05, .065, .12, 10), corkM);
       ck.position.copy(mz); sc.add(ck);
-      flying.push({ m: ck, a: mz, b: aim.position.clone().setZ(.25), toy: target(), t: 0 });
+      flying.push({ m: ck, a: mz, b: aim.position.clone().setZ(.25), toy: blanco, t: 0 });
     };
     const off = soloTap(S0, tap); const ck = F.clock(20); await C.countdown();
     await F.runLoop(st, (t, dt) => { ajustar(); live = t < 20; ck.set(Math.min(20,t)); cool -= dt; items.forEach(s => { s.userData.x += dt * (s.userData.row ? -1.3 : 1.6) * (1 + t * .03); if (s.userData.x > 5) s.userData.x -= 10; if (s.userData.x < -5) s.userData.x += 10; s.position.x = s.userData.x;
@@ -955,7 +1004,14 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
         // el premio tumbado cae hacia atrás y vuelve a aparecer después
         if (s.userData.down) { s.userData.down += dt; const d = s.userData.down; s.rotation.x = -Math.min(1.5, d * 7); if (d > .3 && s.visible) { s.visible = false; } if (d > 2.5) { s.userData.down = 0; s.rotation.x = 0; s.visible = true; } } });
       aim.position.y = 2.15 + Math.sin(t * 1.3) * .6; aim.rotation.z = Math.sin(t * 2) * .08; const locked = cool <= 0 && target();
-      premio(hits / 8, !live ? 'Fin' : locked ? '¡Dispara!' : cool > 0 ? 'Recarga' : 'Apunta', !!locked && live);
+      corona.visible=!!locked && centro(locked);
+      for (let i=0;i<2;i++) {
+        const cerca=items.some(o=>o.userData.row===i && !o.userData.down &&
+          (i?1:-1)*o.position.x>.38 && (i?1:-1)*o.position.x<1.42);
+        entradas[i].visible=cerca && !locked;
+        entradas[i].scale.setScalar(1+.18*Math.sin(9*t));
+      }
+      premio(hits / 8, !live ? 'Fin' : corona.visible ? '¡Al centro!' : locked ? '¡Dispara!' : cool > 0 ? 'Recarga' : 'Apunta', !!locked && live);
       // Las cuatro agujas se cierran al fijar la pieza y se abren con el retroceso.
       const ink = locked ? 0x39efac : cool > 0 ? 0xffd45a : 0xff2d48;
       aim.children[0].material.color.setHex(ink);
@@ -1008,6 +1064,15 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
     const signal = mesh(new TH.RingGeometry(.53,.57,36),new TH.MeshBasicMaterial({color:0xffda63,side:TH.DoubleSide}),0,0,0);
     signal.rotation.x = -Math.PI/2; signal.renderOrder=4; signal.visible = false; signal.castShadow = false; poi.add(signal);
     const ajustar = planoYatai(st,new TH.Vector3(0,.39,.69),6.6,6.1,5.97,.45); let tries = 6, got = 0, busy = false; const tg = F.tags(st, [mon], 'sm fzp-score');
+    // El rastro celeste anticipa la curva de la red. Al rozar un pez
+    // sólo la red cede velocidad, sin ampliar su radio de captura.
+    let curso=0;
+    const pezCerca=()=>fish.some(o=>o.on && Math.hypot(o.f.position.x-poi.position.x,o.f.position.z-poi.position.z)<.73);
+    const cuenta=new TH.RingGeometry(.042,.075,12);
+    const camino=[1,2,3,4,5].map(i=>{
+      const m=new TH.Mesh(cuenta,new TH.MeshBasicMaterial({color:0xcefff8,transparent:true,opacity:1-i*.105,depthWrite:false}));
+      m.rotation.x=-Math.PI/2; m.scale.setScalar(1.6-i*.14);sc.add(m);return m;
+    });
     const tagTxt = () => `${PR.ICO.fish} ${got} <span style="margin-left:.35em">${[...Array(6)].map((_, j) => PR.ICO.poi(j < tries)).join('')}</span>`; tg.set(0, tagTxt()); tg.place();
     const tap = async () => { if (!live || busy || dip > 0 || tries <= 0) return; busy = true; tries--; dip = .35; signal.visible = false; poi.userData.tear(6 - tries);
       const c = catchable();
@@ -1020,7 +1085,13 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
     const off = soloTap(S0, tap), ck = F.clock(40); await C.countdown();
     await F.runLoop(st, (t, dt) => { ajustar(); water.tick(t,dt); ck.set(Math.min(40, t)); fish.forEach(o => { if (!o.on) { if (o.bowl) { o.bowl.a += dt * 1.4; o.f.position.set(bowl.position.x + Math.cos(o.bowl.a) * o.bowl.r, .32, bowl.position.z + Math.sin(o.bowl.a) * o.bowl.r); o.f.rotation.y = -o.bowl.a - Math.PI / 2; if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 9) * .4; } return; }
         o.a += o.s * dt; o.f.position.set(Math.cos(o.a) * o.r, .49, Math.sin(o.a) * o.r); const vx = -Math.sin(o.a) * o.s, vz = Math.cos(o.a) * o.s; o.f.rotation.y = -Math.atan2(vz, vx); if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 12 + o.a * 5) * .5; });
-      dip = Math.max(0, dip - dt); poi.position.set(Math.cos(t * .9) * 1.4, .72 - Math.sin(Math.min(1, dip / .35) * Math.PI) * .22, Math.sin(t * 1.3) * 1.4); poi.rotation.y = Math.atan2(-poi.position.x, 3.4 - poi.position.z) * .5; poi.rotation.x = -.12; live = t < 40;
+      dip = Math.max(0, dip - dt); curso += dt * (busy ? .26 : pezCerca() ? .64 : 1);
+      poi.position.set(Math.cos(curso * .9) * 1.4, .72 - Math.sin(Math.min(1, dip / .35) * Math.PI) * .22, Math.sin(curso * 1.3) * 1.4);
+      camino.forEach((m,i)=>{
+        const u=curso+.32+i*.105;
+        m.position.set(Math.cos(u*.9)*1.4,.64,Math.sin(u*1.3)*1.4);m.visible=!busy;
+      });
+       poi.rotation.y = Math.atan2(-poi.position.x, 3.4 - poi.position.z) * .5; poi.rotation.x = -.12; live = t < 40;
       // Cerrar el aro sobre el pez y bloquear el papel hasta sacar la red del agua.
       const fishInNet = live && tries > 0 && !busy && dip <= 0 && catchable();
       signal.visible = !!fishInNet;
@@ -1085,6 +1156,10 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
     const soon = new TH.Mesh(new TH.RingGeometry(.10, .16, 20), new TH.MeshBasicMaterial({ color: 0xfff5c8 }));
     soon.rotation.x = -Math.PI / 2;
     sc.add(soon);
+    // La siguiente pieza anuncia su punto de cocción. Las piezas crudas
+    // atraviesan la zona más deprisa y las listas dejan tiempo para pulsar.
+    const ventana = h => h>=.45 && h<.8 ? .56 : h<.34 || h>=.8 ? .32 : .42;
+    let paso=.46;
     const tap = () => { if (!live || pkT > 0) return; const o = balls[cur]; if (o.h >= .45 && o.h < .8) { pts++; C.sfx.coin(1); act(mon, 'cheer', .6); st.burst(o.b.position.clone().setY(1.6), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); } else if (o.h >= .8) { pts = Math.max(0, pts - 1); C.sfx.lose(); st.burst(o.b.position.clone().setY(1.6), ['#3a3a3a', '#777'], 10, { spd: 1.5 }); } else C.tone(200, 0, .08, 'sine', .06); const b0 = o.b.rotation.x; st.tween(250, k => { o.b.rotation.x = b0 + Math.PI * k; o.b.position.y = 1.25 + Math.sin(k * Math.PI) * .25; }); o.h = 0; pkT = .25; volteando = o.b; tg.set(0, PR.ICO.tako + ' ' + pts); tg.place(); };
     const off = soloTap(S0, tap); const ck = F.clock(20); await C.countdown();
     await F.runLoop(st, (t, dt) => { ajustar(); live = t < 20; ck.set(t); balls.forEach(o => { const prev = o.h; o.h += o.r * dt;
@@ -1096,15 +1171,20 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
         o.b.material.color.copy(colAt(o.h)); o.sk.material.color.copy(o.b.material.color);
         if (prev < .72 && o.h >= .72) st.burst(o.b.position.clone().setY(1.68), ['#fff5d8','#ffffff'], 4, { spd: .55, size: .15, g: -.6 });
       });
-      ct += dt; while (ct >= .42 - 1e-9) { ct -= .42; cur = (cur + 1) % 9; } const cb = balls[cur].b, heat = balls[cur].h;
+      ct += dt; while (ct >= paso - 1e-9) {
+        ct -= paso; cur = (cur + 1) % 9; paso=ventana(balls[cur].h);
+      } const cb = balls[cur].b, heat = balls[cur].h;
       const tint = heat >= .8 ? 0xff3947 : heat >= .72 ? 0xffbc30 : heat >= .45 ? 0x50ffd2 : 0x71aafc;
       const next = balls[(cur + 1) % balls.length].b;
       soon.position.set(next.position.x, 1.7, next.position.z);
-      soon.scale.setScalar(1.25 - ct);
+      const prox=balls[(cur+1)%balls.length];
+      const prevista=prox.h+prox.r*(paso-ct);
+      soon.material.color.setHex(prevista>=.8?0xff6251:prevista>=.45?0xffd240:0x91dfff);
+      soon.scale.setScalar(1.6 - .46*ct/paso);
       hl.material.color.setHex(tint); hg.material.color.setHex(tint);
       hl.position.set(cb.position.x, 1.07, cb.position.z); hg.position.set(cb.position.x, 1.3, cb.position.z); hl.scale.setScalar(1 + Math.sin(t * 10) * .04);
       pulso.position.copy(hl.position); pulso.position.y += .035;
-      pulso.geometry.setDrawRange(0,6*Math.ceil(48*(1-ct/.42)));
+      pulso.geometry.setDrawRange(0,6*Math.ceil(48*(1-ct/paso)));
       pkT = Math.max(0, pkT - dt);
       // Al pasar de fila, los pinchos terminan el giro en la pieza que
       // se tocó y viajan elevados hasta la siguiente en vez de teletransportarse.
@@ -1218,26 +1298,37 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
     const bordes = [tope, tope.clone()];
     sc.add(...bordes);
     let release = 0, aspect = st.cam.aspect;
+    // Dos capas seguidas sin cortar enfrían la siguiente. La guía azul
+    // marca la zona de precisión y muestra cuándo queda activa la ventaja.
+    let hilo=0, frio=false;
+    const nucleo=new TH.Mesh(new TH.BoxGeometry(1,.088,.026),new TH.MeshBasicMaterial({color:0xc1feff}));
+    sc.add(nucleo);
     const tap = () => { if (!mov || done || release > 0) return;
       release = .18;
       const perfect = exact();
+      hilo=perfect?hilo+1:0;
+      frio=hilo===2;
+      if(frio) hilo=0;
       if (perfect) x = top.x;
       const L = Math.max(x - w / 2, top.x - top.w / 2), R = Math.min(x + w / 2, top.x + top.w / 2); if (R - L < .08) { done = true; C.sfx.lose(); const m = mov, y0 = m.position.y; st.tween(500, k => { m.position.y = y0 - 3*k*k; m.rotation.z = 1.5*k; }); return; }
       const col = SY[lvl % 5], y = mov.position.y; if (x - w / 2 < L) chop(x - w / 2, L, y, col); if (x + w / 2 > R) chop(R, x + w / 2, y, col);
-      w = R - L; const cx = (L + R) / 2; if (!perfect) { mov.geometry.dispose(); mov.geometry = iceGeo(w); } mov.position.x = cx; top = { x: cx, w }; lvl++; C.sfx.hit(); act(mon, 'jump', .6); st.burst(new TH.Vector3(cx, y + H / 2, .6), ['#ffffff', col], 10, { spd: 2 }); tg.set(0, PR.ICO.ice + ' ' + lvl + (perfect ? ' · ¡Exacto!' : '')); tg.place(); encuadra(); if (lvl >= 12) { done = true; return; } spawn(); };
+      w = R - L; const cx = (L + R) / 2; if (!perfect) { mov.geometry.dispose(); mov.geometry = iceGeo(w); } mov.position.x = cx; top = { x: cx, w }; lvl++; C.sfx.hit(); act(mon, 'jump', .6); st.burst(new TH.Vector3(cx, y + H / 2, .6), ['#ffffff', col], 10, { spd: 2 }); tg.set(0, PR.ICO.ice + ' ' + lvl + (frio ? ' · ¡Capa lenta!' : perfect ? ' · ¡Exacto!' : '')); tg.place(); encuadra(); if (lvl >= 12) { done = true; return; } spawn(); };
     encuadra(); st.camP.copy(st.camT); const off = soloTap(S0, tap), ck = F.clock(45); await C.countdown(); done = false;
     await F.runLoop(st, (t, dt) => { if (aspect !== st.cam.aspect) { aspect=st.cam.aspect; encuadra(); }
       if (mov && !done) {
         release -= dt;
         // Suavizar el paso sobre bases finas, sin detener ni colocar la pieza por el jugador.
         const slow = (1 - Math.min(1, w)) * Math.max(0, 1 - Math.abs(x - top.x) / .75);
-        x += dirn * dt * (2.2 + lvl * .22) * (1 - slow * .72); if (x > 3) { x = 6-x; dirn = -1; } if (x < -3) { x = -6-x; dirn = 1; } mov.position.x = x; if (S0.pl[0].kind !== 'human' && Math.abs(x - top.x) < .15 + Math.random() * .2 && Math.random() < dt * 10) tap(); }
+        x += dirn * dt * (frio ? .69 : 1) * (2.2 + lvl * .22) * (1 - slow * .72); if (x > 3) { x = 6-x; dirn = -1; } if (x < -3) { x = -6-x; dirn = 1; } mov.position.x = x; if (S0.pl[0].kind !== 'human' && Math.abs(x - top.x) < .15 + Math.random() * .2 && Math.random() < dt * 10) tap(); }
       ck.set(t);
       const aligned = !done && (exact() || Math.abs(x - top.x) <= top.w * .28);
       const keep = exact() ? w : w - Math.abs(x - top.x);
       guide.visible = !done;
       guide.position.set(top.x, .3 + lvl * H, .635);
       guide.scale.x = w + .04;
+      nucleo.visible=!done; nucleo.scale.x=2*Math.max(.06,.05*top.w);
+      nucleo.position.set(top.x,guide.position.y,.69);
+      nucleo.material.color.setHex(frio?0x3ae3ff:hilo?0xffea65:0xd2efff);
       overlap.visible = !done && keep >= .08;
       overlap.position.set(exact() ? top.x : (x + top.x) / 2, guide.position.y, .66);
       overlap.scale.x = Math.max(.01, keep);
