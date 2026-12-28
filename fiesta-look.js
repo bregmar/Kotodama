@@ -433,7 +433,10 @@ const contactos = st => {
           alfa = mix(alfa, .38*alfa+.62*huella, apoyo);
           // Sombra extendida de la figura y luz dispersa del cielo en el borde.
           float aire = (1.-vMarca.g)*(1.-d);
-          alfa *= 1.+.32*aire;
+          // En el borde de la huella la luz difusa levanta la sombra.
+          float penumbra = smoothstep(.02,.62,d);
+          alfa *= (1.+.28*aire)*mix(.55,1.,penumbra);
+          alfa += (1.-alfa)*.23*nucleo;
           tinta += mix(vec3(.034,.047,.10),vec3(.017,.025,.062),uNoche)*aire;` : ''}
           if(vMarca.b > .5){
             vec3 esmalte = vLaca;
@@ -1269,6 +1272,13 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (.04 + reflejo * ${['', '.42', '.68', '.32', '1.06', '.89'][kind]});
           // La luz roza una de las dos caras de cada fibra. Sombra malva
           // en la raíz y puntas cálidas, más satinadas sobre seda y escama.
+          // La fibra recibe la luz de un horizonte fijo en el mundo.
+          // El reflejo se desplaza con la cámara sin deslizar la trama.
+          vec3 fzCielo = reflect(-geometryViewDir,normal);
+          float alturaCielo = dot(fzCielo,viewMatrix[1].xyz);
+          float sesgoSol = dot(fzCielo,viewMatrix[0].xyz);
+          float reflejoFrio = smoothstep(-.23,.34,alturaCielo);
+          vec3 entorno = mix(suelo,cielo,reflejoFrio);
           float surco = dot(fzPendiente,vec2(.57,-.46));
           float punta = max(0., fzRelieve + surco);
           outgoingLight += uRim * fzTrama * (base * vec3(1.,.88,.70) * surco
@@ -1279,6 +1289,9 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           float felpa = fzTrama * (.44 + .56*sky) * smoothstep(.04,.74,edge);
           float raiz = 1.-smoothstep(-.16,.16,fzRelieve+surco);
           float halo = smoothstep(.57,.95,edge + .76*fzRelieve) * fzTrama;
+          float plumon = (.46+.54*reflejoFrio)*(.43+.57*ala);
+          outgoingLight *= mix(vec3(1.),vec3(.88,.92,1.),uRim*raiz*fzTrama*shadow);
+          outgoingLight += uRim*sqrt(base)*entorno*felpa*(.14+.16*plumon);
           // Las raíces absorben luz rojiza. Las puntas recogen azul del
           // cielo y ámbar de la luz principal.
           vec3 aterciopelado = mix(vec3(.49,.78,1.09),vec3(1.15,.81,.51),ala);
@@ -1288,6 +1301,8 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           // al girar la manga. Evitar la piel, los bordes de metal y la laca.
           float seda = fzTrama * max(0.,fzBrocado) * (.46+1.26*reflejo);
           float brilloSeda = 1.-smoothstep(.04,.29,abs(dot(normal,vec3(-.68,.53,.51))-.66+surco));
+          float pliegue=1.-smoothstep(.01,.22,abs(sesgoSol+.32*alturaCielo+surco));
+          outgoingLight += uRim*sqrt(base)*entorno*pliegue*fzTrama*(.095+.11*sky);
           outgoingLight += uRim*vec3(1.,.67,.32)*seda * (.48+.72*sqrt(base));
           outgoingLight += uRim*sqrt(base)*tela*brilloSeda*fzTrama*(uPK==5.?.22:.075);` : ''}
           ${kind === 1 || kind === 3 ? `// Banda de cielo y reflejo del suelo sobre el metal cepillado.
@@ -1297,7 +1312,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           float sol = smoothstep(.79,.995,dot(normal,vec3(-.43,.57,.70)));
           vec3 oro = mix(vec3(.63,.36,.19),vec3(1.48,1.29,.94),smoothstep(.20,.42,giroMetal));
           // Tres zonas de reflejo en el latón, con una línea de horizonte.
-          float alturaMetal = reflect(-geometryViewDir,normal).y;
+          float alturaMetal = alturaCielo;
           float tierra = smoothstep(-.73,.14,alturaMetal);
           float cinta = 1.-smoothstep(.04,.27,abs(alturaMetal+.17));
           oro *= mix(vec3(.89,.55,.27),vec3(1.13,1.17,1.04),tierra);

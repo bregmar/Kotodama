@@ -591,6 +591,97 @@ const cortinas = {
   kasuga:    ['Mil faroles',     0xff8a4d, 0xb4ffd4, -1, u=>.35*Math.cos(3*Math.PI*u)],
   zojoji:    ['Amanecer',        0xff4c23, 0xffd382,  1, u=>1.8*Math.sin(Math.PI*u)]
 };
+// Compañía de barrio. Un lote para los músicos y otro para las figuras
+// suspendidas. El acto no bloquea el paso al podio ni el botón para saltar.
+function comparsa(ctx,id,U,calma){
+  const TH=T(), B=G.FZ_FX2.B,[,tono,oro,lado]=cortinas[id];
+  const tinta=0x271932, crema=0xffefc6, laca=0xad3044;
+  const noche=id==='kasuga'||id==='shibuya'||id==='yasaka';
+  const vecino=B().add('sph',0,1.22,0,1.07,.99,.86,crema)
+    .add('tcyl',0,.58,0,1.01,.85,.69,tono).add('cyl',0,.55,0,.97,.15,.73,oro)
+    .add('sph',0,1.56,-.06,1.08,.49,.96,tinta)
+    .add('box',0,1.48,.36,.83,.11,.17,laca)
+    .add('sph',0,1.08,.419,.15,.084,.055,tinta);
+  for(const d of [-1,1]){
+    vecino.add('sph',d*.208,1.27,.39,.107,.15,.077,tinta)
+      .add('sph',d*.33,1.145,.33,.17,.083,.087,0xff8867)
+      .add('sph',d*.224,.15,.075,.35,.26,.46,tinta)
+      .add('sph',d*.49,.78,.12,.35,.56,.37,tono,0,0,d*.88)
+      .add('sph',d*.67,.983,.15,.26,.28,.28,crema);
+    if(id==='nara'||id==='shibuya'||id==='ginkakuji')
+      vecino.add('cone',d*.32,1.82,0,.34,id==='ginkakuji'?1.01:.57,.34,tono,0,0,-d*.28);
+  }
+  const adorno=B();
+  switch(id){
+    case 'kinkakuji': // carpas con aletas de seda
+      adorno.add('sph',0,0,0,1.82,.88,.62,oro).add('sph',.31,0,0,.68,.91,.63,laca)
+        .add('sph',.62,.13,.21,.16,.16,.15,tinta);
+      for(const d of [-1,1])adorno.add('sph',-.94,.24*d,0,.8,.36,.18,oro,0,0,-d*.64);
+      break;
+    case 'chureito':
+      for(let j=0;j<5;j++){const a=j*1.257;adorno.add('sph',Math.sin(a)*.43,Math.cos(a)*.43,0,.62,.88,.22,tono,0,0,-a);}
+      adorno.add('sph',0,0,.15,.41,.41,.23,crema);break;
+    case 'katsuoji':
+      adorno.add('sph',0,0,0,1.32,1.51,1.15,laca).add('sph',0,.18,.43,1.18,.73,.32,crema);
+      for(const d of [-1,1])adorno.add('sph',d*.24,.22,.58,.2,.25,.12,tinta).add('box',d*.24,.42,.57,.42,.09,.09,tinta,0,0,.28*d);
+      break;
+    case 'yasaka':case 'shibuya':
+      for(let i=0;i<4;i++)adorno.add('box',0,0,0,i%2?.05:.14,i%2?1.11:1.88,.12,i%2?tono:oro,0,0,i*.785);
+      break;
+    case 'zojoji':case 'ginkakuji':
+      adorno.add('sph',0,0,0,1.23,1.23,.28,oro);
+      if(id==='ginkakuji')adorno.add('sph',.19,.19,.12,1,1,.19,0x352748);
+      else for(let j=0;j<9;j++)adorno.add('box',0,0,0,.05,1.89,.05,oro,0,0,j*.349);
+      break;
+    case 'nara':
+      for(let j=-2;j<=2;j++)adorno.add('sph',Math.sin(j*.72)*.53,Math.cos(j*.72)*.53,0,.32,1.22,.13,j%2?0xf96733:0xfdb343,0,0,-j*.72);
+      adorno.add('box',0,-.42,0,.1,.9,.1,oro);break;
+    default:
+      adorno.add('sph',0,0,0,1.28,1.54,1.22,tono);
+      for(let j=-2;j<=2;j++)adorno.add('cyl',0,j*.29,0,1.33-j*j*.092,.08,1.29-j*j*.092,j===0?crema:oro);
+      for(const d of [-1,1])adorno.add('cyl',0,d*.73,0,.76,.18,.77,tinta);
+  }
+  function lote(b,n,brillo){
+    const m=b.mesh({cast:false}),obj=new TH.InstancedMesh(m.geometry,m.material,n);
+    const mat=m.material,antes=mat.onBeforeCompile;
+    mat.onBeforeCompile=function(shader,r){
+      antes.call(this,shader,r);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*'+brillo.toFixed(2)+';');
+    };
+    mat.customProgramCacheKey=()=>'comparsa-'+brillo;
+    obj.frustumCulled=false;ctx.sc.add(obj);return obj;
+  }
+  const fila=lote(vecino,8,.44),simbolo=lote(adorno,12,noche?.78:.61),pose=new TH.Object3D();
+  const colocar=(o,i,x,y,z,giro,u,escala)=>{
+    pose.position.set(x,y,z);pose.rotation.set(0,giro,u);pose.scale.setScalar(escala);
+    pose.updateMatrix();o.setMatrixAt(i,pose.matrix);
+  };
+  return (t,foto,entrada)=>{
+    const fiesta=!U.skip&&(foto||t<=3.4);
+    fila.visible=simbolo.visible=fiesta;
+    if(!fiesta)return;
+    const a=calma?1.68:t;
+    const vol=foto?(calma?1:entrada):Math.min(1,a*2.4,Math.max(0,(3.4-a)*2.4));
+    for(let i=0;i<fila.count;i++){
+      const d=i%2?1:-1,n=i>>1,ritmo=a*4.6+n*.65;
+      const x=d*(4.1+n*1.02+(1-vol)*2);
+      const y=.42+Math.abs(Math.sin(ritmo))*(id==='nara'?.045:.18);
+      colocar(fila,i,x,y,-1.43-n*.37,-d*.36,Math.cos(ritmo)*.12,.88*vol);
+    }
+    for(let i=0;i<simbolo.count;i++){
+      const d=i%2?1:-1,j=i>>1,fase=j*.86+lado*a;
+      let x=d*(3.2+j*.91),y=4.11+Math.sin(fase*1.3);
+      if(id==='kinkakuji'){x+=1.1*Math.sin(fase);y+=Math.sin(fase*1.83)*.71;}
+      if(id==='chureito'||id==='nara'){x+=Math.cos(fase);y=6.3-((a*.66+j*.77)%4.7);}
+      if(id==='kasuga'||id==='zojoji')y=2.55+j*.51+vol*.88;
+      if(id==='shibuya'||id==='yasaka')y=3.71+j*.41+Math.cos(fase*3)*.42;
+      const ang=id==='kinkakuji'?.53*Math.sin(fase):id==='chureito'||id==='nara'?fase:.18*Math.cos(fase);
+      colocar(simbolo,i,x,y,-2.45,d*.14,ang,(.55+.105*Math.cos(fase*3))*vol);
+    }
+    fila.instanceMatrix.needsUpdate=simbolo.instanceMatrix.needsUpdate=true;
+  };
+}
 function despedida(ctx, id, U) {
   const plan=cortinas[id], vecinos=G.FZ_DESPERTAR;
   if(!plan || !vecinos?.espiritu || !G.FZ_FX2 || U.skip)return;
@@ -619,11 +710,16 @@ function despedida(ctx, id, U) {
     };
   });
   ctx.sc.add(g);
+  let animar;
+  if(!st.rescate&&!st.ahorro&&TH.InstancedMesh&&localStorage.kFzComparsa!=='0'){
+    try{animar=comparsa(ctx,id,U,calma);}catch(e){window.kLogErr?.(e,'fiesta-comparsa');}
+  }
   let t=0, foto=false, entrada=0, pulso=0;
   // La visita se anima en el reloj de escena, sin temporizadores.
   function cuadro(_,dt) {
-    if(U.skip&&!foto){g.visible=false;return;}
     t+=Math.min(.09,dt||0);
+    animar?.(t,foto,entrada);
+    if(U.skip&&!foto){g.visible=false;return;}
     if(calma&&!foto&&t>3.38){g.visible=false;return;}
     if(foto)entrada=Math.min(1,entrada+dt*1.2);
     const u=calma?.5:Math.min(1,t/3.38);
