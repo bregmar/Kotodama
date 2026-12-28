@@ -83,7 +83,23 @@ const receptorBola = (P, b) => {
   }
   return elegido;
 };
-MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota sobre la cabeza del Gran Buda de Nara. La orilla es de hielo: ¡ahí resbalas! y poco a poco se rompe. Caen burbujas ❓ con un poder al azar: 🔼 bola gigante que empuja mucho, o 🔽 bola mini que sale volando con cualquier golpe. Toca 💨 para dar un empujón hacia donde apuntas. ¡Sé el último arriba! A los 50 segundos gana quien esté más cerca del centro.', how: () => '🕹️ Muévete · 💨 Empujón',
+// Busca un único objetivo por decisión, incluso si un rival acaba de caer.
+const planBola = (p,P,burbujas,R) => {
+  const {x,z} = p.g.position;
+  let rival = null, premio = null, distancia = Infinity, alcance = 4.5;
+  for (const q of P) if (q !== p && q.alive) {
+    const d = Math.hypot(q.g.position.x - x, q.g.position.z - z);
+    if (d < distancia) { distancia = d; rival = q; }
+  }
+  if (p.pw !== 'big') for (const b of burbujas) {
+    if (b.y > b.gy + 4 || Math.hypot(b.x,b.z) > R - 1) continue;
+    const d = Math.hypot(b.x-x,b.z-z);
+    if (d < alcance) { alcance = d; premio = b; }
+  }
+  return { rival, premio };
+};
+
+MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. Cuando el hielo tiemble, vuelve dentro del aro. Con la palanca suelta, el impulso te rescata si hay aviso de peligro. Las burbujas te hacen gigante o mini. A los 50 segundos gana quien esté más cerca del centro.', how: () => 'Muévete y pulsa para dar un impulso',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ff9a6a', '#ffd2b0', '#fff1e0'); st.setScene(sc); sc.fog = new TH.Fog(0xffd2b0, 30, 95); const n = S0.pl.length;
     // --- cabeza del Buda: coronilla de bronce con moño y rizos ---
@@ -109,12 +125,51 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         for (let j = 0; j < 3; j++) { const a = a0 + al * (j + .5) / 3, len = rnd(.5, 1.4); const ic = new TH.Mesh(new TH.ConeGeometry(rnd(.08, .16), len, 6), iceM); ic.visible = ri0 === RINGS.length - 1; ic.userData.icicle = 1; ic.rotation.x = Math.PI; ic.position.set(Math.sin(a) * (rout - .05), hAt(rout) - .3 - len / 2, Math.cos(a) * (rout - .05)); ch.add(ic); }
         const mid = a0 + al / 2; ch.userData = { dir: new TH.Vector3(Math.sin(mid), 0, Math.cos(mid)) }; sc.add(ch); chunks.push(ch); }
       shelf.push({ rin, rout, chunks, warn: false, gone: false }); rin = rout; });
+    const limite = new TH.Mesh(new TH.RingGeometry(.977,1,80),new TH.MeshBasicMaterial({
+      color:0xffaa24,transparent:true,depthWrite:false
+    }));
+    limite.visible = false; limite.rotation.x = -Math.PI/2; sc.add(limite);
     shelf.reverse(); // el de afuera primero
     // --- el Gran Buda debajo y el templo a lo lejos ---
     const head = new TH.Mesh(new TH.SphereGeometry(RH * 1.12, 48, 32), bronze); head.scale.y = 1.25; head.position.y = -RH * 1.25 * .95; sc.add(head); // respaldo si no carga el modelo
     let faceY = -RH; const budaP = loadBuda(TH).then(B => { if (!B || st.dead) return; const s = RH * 2.05 / B.w; B.g.scale.setScalar(s); B.g.position.y = .35; sc.add(B.g); head.visible = false; faceY = .35 - .2 * B.h * s; }).catch(() => { });
-    const sea = new TH.Mesh(new TH.CircleGeometry(160, 48), new TH.MeshStandardMaterial({ color: 0xffe6c8, roughness: 1, transparent: true, opacity: .9 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -40; sc.add(sea);
-    for (let k = 0; k < 26; k++) { const c = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: rnd(.35, .7), depthWrite: false })); const a = rnd(0, Math.PI * 2), r = rnd(16, 60); c.position.set(Math.cos(a) * r, rnd(-26, -8), Math.sin(a) * r - 10); c.scale.set(rnd(14, 30), rnd(5, 9), 1); sc.add(c); }
+    // Un mar de nubes de amanecer bajo la plataforma. La misma textura sirve
+    // para los dos planos de niebla y deja espacio libre al anillo de rescate.
+    const sea = new TH.Mesh(new TH.PlaneGeometry(480,480),new TH.MeshBasicMaterial({color:0xffd5ae}));
+    sea.rotation.x = -Math.PI/2; sea.position.y = -35; sc.add(sea);
+    const nube = C.canvasTex(512,192,g => {
+      const gr = g.createLinearGradient(0,0,0,192);
+      gr.addColorStop(0,'#fffdf4'); gr.addColorStop(.56,'#fff2d6'); gr.addColorStop(1,'#ffbdac00');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(0,192);
+      g.bezierCurveTo(8,126,67,118,115,123);
+      g.bezierCurveTo(126,68,145,61,181,74);
+      g.bezierCurveTo(211,-12,324,-9,338,94);
+      g.bezierCurveTo(393,50,438,80,446,129);
+      g.bezierCurveTo(482,133,512,153,512,192); g.fill();
+    });
+    const cordillera = new TH.ConeGeometry(1,1,10);
+    const lomas = [0xeac1b1,0xb08da1,0x827794].map(color=>new TH.MeshStandardMaterial({
+      color,flatShading:true,roughness:1
+    }));
+    for (let k=0; k<18; k++) {
+      const fila = k%3, lado = k%2 ? 1 : -1;
+      const cima = new TH.Mesh(cordillera,lomas[fila]), h = 15 + Math.cos(k*5)*4;
+      cima.scale.set(7+fila,h,9);
+      cima.position.set(lado*(8+Math.floor(k/6)*13),-23+h/2,-40+fila*11);
+      sc.add(cima);
+    }
+    const niebla = new TH.SpriteMaterial({map:nube,transparent:true,depthWrite:false,opacity:.83});
+    for (let k=0; k<26; k++) {
+      const c = new TH.Sprite(niebla), a = rnd(0,Math.PI*2), r = rnd(16,60);
+      c.position.set(Math.cos(a)*r,rnd(-26,-8),Math.sin(a)*r-10);
+      c.scale.set(rnd(14,30),rnd(5,9),1); sc.add(c);
+    }
+    for (const lado of [-1,1]) for (let k=0;k<4;k++) {
+      const c = new TH.Sprite(niebla);
+      c.position.set(lado*(10+3*k),-9-k*2,-12+k*4);
+      c.scale.set(13+k,6+k,1); sc.add(c);
+    }
     for (let k = 0; k < 24; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: ['#ffd45a', '#ff9ad5', '#fff'][k % 3], transparent: true, opacity: .5, depthWrite: false })); s.position.set(rnd(-40, 40), rnd(2, 16), rnd(-45, -12)); s.scale.setScalar(rnd(.4, 1.4)); sc.add(s); }
     // --- jugadores ---
     const P = []; const ballM = (c) => new TH.MeshStandardMaterial({ color: c, roughness: .15, metalness: .1, transparent: true, opacity: .85 });
@@ -124,7 +179,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.y = .7; g.add(mon); const r0 = 3.2; g.position.set(Math.cos(a) * r0, hAt(r0) + BR, Math.sin(a) * r0); sc.add(g);
       P.push({ g, ball, mon, aura, v: new TH.Vector3(), in: [0, 0], alive: true, vy: 0, cpu: G.FZ_CPU(S0.pl[i]), t: rnd(0, 5), sc: 1, pw: null, pwT: 0, cd: 0, face: Math.atan2(-g.position.x, -g.position.z), ice: 0 }); }
     // entrada: la cámara empieza frente a la cara del Gran Buda y sube hasta la coronilla
-    await Promise.race([budaP, new Promise(r => setTimeout(r, 4000))]); st.look(new TH.Vector3(0, faceY, 0), 24, 1); st.camP.copy(st.camT); await C.sleep(250); C.banner && C.banner('🗿 ¡Arriba de la cabeza del Gran Buda!', 1700); await C.sleep(600);
+    await Promise.race([budaP, new Promise(r => setTimeout(r, 4000))]); st.look(new TH.Vector3(0, faceY, 0), 24, 1); st.camP.copy(st.camT); await C.sleep(250); C.banner && C.banner('¡Arriba de la cabeza del Gran Buda!', 1700); await C.sleep(600);
     G.FZ_FIT(st, new TH.Vector3(0, .2, .6), 13, 10, 8, 2.8); await C.sleep(1500);
     // --- burbujas ❓ con poder al azar ---
     const bubbles = []; const qTex = C.canvasTex(256, 256, (g, w, h) => { g.font = '900 190px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = '#7a2ad8'; g.strokeText('?', w / 2, h / 2 + 10); g.fillStyle = '#fff'; g.fillText('?', w / 2, h / 2 + 10); });
@@ -146,7 +201,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
     };
     const dash = (i) => {
       const p = P[i];
-      if (!p.alive || end) return;
+      if (!jugando || !p.alive || end) return;
       if (p.cd > 0) {
         const [x,z] = p.in, length = Math.hypot(x,z);
         if (p.cd <= .1 && length >= .15) p.pending = {x:x/length, z:z/length};
@@ -161,21 +216,32 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
       } dx /= l; dz /= l;
       const m = p.pw ? POW[p.pw].m : 1; const kick = 7.5 / Math.pow(m, .25); p.v.x += dx * kick; p.v.z += dz * kick; p.cd = 1.5; p.face = Math.atan2(dx, dz); p.mon.userData.hitK = .7;
       C.sfx.whoosh ? C.sfx.whoosh() : C.sfx.boost(); const at = p.g.position.clone(); for (let k = 0; k < 3; k++) st.burst(at.clone().add(new TH.Vector3(-dx * (k * .5 + .6), 0, -dz * (k * .5 + .6))), ['#ffffff', '#cfefff'], 6, { spd: 1.6, size: .55 * p.sc, life: 420, g: 0 }); };
-    let end = false;
+    let end = false, jugando = false, aspect = st.cam.aspect;
     const ctl = pads(S0.pl, (i, x, y) => {
       const p = P[i]; p.in = [x, y];
       if (p.pending && !aligned(p.pending,x,y)) p.pending = null;
     }, dash);
-    await C.countdown(); let t = 0, nextB = 3.5, shake = 0;
+    await C.countdown(); jugando = true; let t = 0, nextB = 3.5, shake = 0;
     await new Promise((resolve) => {
       const f = (tt, dt) => { if (end) return; t += dt;
         // anillos de hielo: aviso con temblor y luego se rompen
-        shelf.forEach((sh, k) => { if (sh.gone) return; const tb = BREAK[k]; if (!sh.warn && t > tb - 2) { sh.warn = true; C.banner && C.banner('¡El hielo se rompe!', 1200); C.tone(300, 0, .5, 'sawtooth', .03, 120); }
+        shelf.forEach((sh, k) => { if (sh.gone) return; const tb = BREAK[k]; if (!sh.warn && t > tb - 2) { sh.warn = true; C.banner && C.banner('¡Dentro del aro!', 1200); C.tone(300, 0, .5, 'sawtooth', .03, 120); }
           if (sh.warn && t < tb) sh.chunks.forEach((ch, j) => { ch.position.set(Math.sin(tt * 60 + j) * .04, Math.sin(tt * 47 + j * 2) * .03, Math.cos(tt * 53 + j) * .04); });
           if (t >= tb) { sh.gone = true; const nx = shelf[k + 1]; if (nx) nx.chunks.forEach(ch => ch.children.forEach(o => { if (o.userData.icicle) o.visible = true; })); shake = .5; C.sfx.bump(); C.tone(1800, 0, .35, 'triangle', .05, 600); sh.chunks.forEach((ch, j) => { const v = ch.userData.dir.clone().multiplyScalar(rnd(1.5, 3)); v.y = rnd(1, 3); const spin = new TH.Vector3(rnd(-3, 3), rnd(-1, 1), rnd(-3, 3)); const t0 = performance.now() + j * 25;
             st.fx.push({ obj: ch, upd: (now, d2) => { if (now < t0) return true; ch.position.addScaledVector(v, d2); v.y -= 14 * d2; ch.rotation.x += spin.x * d2; ch.rotation.z += spin.z * d2; return ch.position.y > -45; } }); });
             st.burst(new TH.Vector3(0, .2, sh.rin + .4), ['#ffffff', '#bfe9ff'], 30, { spd: 6, size: .5, life: 700 }); } });
-        const R = (shelf.filter(s => !s.gone).map(s => s.rout)[0]) || RH;
+        const borde = shelf.find(s => !s.gone);
+        const R = borde ? borde.rout : RH;
+        const seguro = borde && borde.warn ? borde.rin : R;
+        limite.visible = seguro < R;
+        if (limite.visible) {
+          limite.scale.setScalar(seguro); limite.position.y = hAt(seguro) + .2;
+          limite.material.opacity = .78 + Math.sin(t*9)*.2;
+        }
+        if (aspect !== st.cam.aspect) {
+          aspect = st.cam.aspect;
+          G.FZ_FIT(st, new TH.Vector3(0, .2, .6), 13, 10, 8, 2.8);
+        }
         if (shake > 0) { shake = Math.max(0, shake - dt); st.camP.x += Math.sin(tt * 90) * shake * .25; st.camP.y += Math.cos(tt * 77) * shake * .2; }
         // burbujas
         if (t > nextB && bubbles.length < 2) { spawnBubble(); nextB = t + rnd(4.5, 7); }
@@ -194,32 +260,52 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           }
           if (!p.cpu) ctl.cd(i, 1 - p.cd / 1.5);
           const r = Math.hypot(pos.x, pos.z) || .0001, onIce = r > GLAZE;
-          if (p.cpu) { let tx = 0, tz = 0; const ord = P.map((q2, k) => k).filter(k => k !== i && P[k].alive).sort((a, b) => P[a].g.position.distanceTo(pos) - P[b].g.position.distanceTo(pos)); const tgt = ord[0];
-            const bb = bubbles.filter(b => b.y < b.gy + 4).sort((a, b) => Math.hypot(a.x - pos.x, a.z - pos.z) - Math.hypot(b.x - pos.x, b.z - pos.z))[0];
-            let fl0 = 0; if (r > Math.min(R * .62, GLAZE - .7 + p.t * .1)) { tx = -pos.x / r; tz = -pos.z / r; fl0 = 1; }
-            else if (bb && Math.hypot(bb.x - pos.x, bb.z - pos.z) < 4.5) { tx = bb.x - pos.x; tz = bb.z - pos.z; }
-            else if (tgt != null && p.pw !== 'small') { const q2 = P[tgt].g.position; tx = q2.x - pos.x; tz = q2.z - pos.z; const dd = Math.hypot(tx, tz); if (dd < 2.8 && r < R * .55 && p.cd <= 0 && Math.random() < dt * .8) { p.in = [0, 0]; const l = dd || 1; const cx = st.cam.position.x, cz = st.cam.position.z, fl = Math.hypot(cx, cz) || 1, fx = -cx / fl, fz = -cz / fl; // convertir dirección del mundo a palanca
-                p.in = [(tx / l) * -fz + (tz / l) * fx, -((tx / l) * fx + (tz / l) * fz)]; dash(i); } }
-            else { tx = -pos.x * .3; tz = -pos.z * .3; if (tgt != null) { const q2 = P[tgt].g.position; tx -= (q2.x - pos.x) * .3; tz -= (q2.z - pos.z) * .3; } } // mini: huye
-            if (!fl0) { tx += Math.sin(tt * 2 + p.t) * .35; tz += Math.cos(tt * 1.7 + p.t) * .35; } const l = Math.hypot(tx, tz) || 1, wx = tx / l * (fl0 ? 1 : .75), wz = tz / l * (fl0 ? 1 : .75);
-            const cx = st.cam.position.x, cz = st.cam.position.z, fl = Math.hypot(cx, cz) || 1, fx = -cx / fl, fz = -cz / fl; p.in = [wx * -fz + wz * fx, -(wx * fx + wz * fz)]; }
+          if (p.cpu) {
+            if (!p.plan || t >= p.decide || p.plan.rival && !p.plan.rival.alive ||
+                p.plan.premio && !bubbles.includes(p.plan.premio)) {
+              p.plan = planBola(p,P,bubbles,seguro); p.decide = t + G.FZ_T(p.cpu,.22);
+            }
+            const {premio,rival} = p.plan, q = rival && rival.g.position;
+            let tx = -pos.x, tz = -pos.z, ataca = false;
+            const frenar = Math.hypot(pos.x + .22*p.v.x,pos.z + .22*p.v.z) > seguro - 1.3 ||
+              r > Math.min(seguro*.62,GLAZE - .7 + p.t*.1);
+            if (!frenar && premio) { tx = premio.x - pos.x; tz = premio.z - pos.z; }
+            else if (!frenar && q) {
+              if (p.pw === 'small') { tx -= q.x - pos.x; tz -= q.z - pos.z; }
+              else {
+                tx = q.x - pos.x; tz = q.z - pos.z;
+                ataca = !p.cd && Math.hypot(tx,tz) < 3 && r < seguro*.54;
+              }
+            }
+            // Una anticipación blanca revela el rumbo. La CPU no corrige la puntería durante la carga.
+            if (frenar || p.pw === 'small') p.carga = null;
+            if (!p.carga && ataca) p.carga = {tx,tz,fin:t + G.FZ_T(p.cpu,.35)};
+            if (p.carga) {
+              tx = p.carga.tx; tz = p.carga.tz;
+              p.aura.material.color.set(0xffffff); p.aura.material.opacity = .65;
+            } else if (!frenar) { tx += Math.sin(tt*2+p.t)*.35; tz += Math.cos(tt*1.7+p.t)*.35; }
+            const f = (frenar ? 1 : p.carga ? .42 : .75) / (Math.hypot(tx,tz) || 1);
+            const {x,z} = st.cam.position, fl = Math.hypot(x,z) || 1;
+            p.in[0] = (tx*z - tz*x)*f/fl; p.in[1] = (tx*x + tz*z)*f/fl;
+            if (p.carga && p.carga.fin <= t) { p.carga = null; dash(i); }
+          }
           const [dx, dz] = dirOf(p.in), m = p.pw ? POW[p.pw].m : 1, acc = (onIce ? 7 : 14) * (p.pw ? POW[p.pw].a : 1);
           p.v.x += dx * acc * dt; p.v.z += dz * acc * dt;
           const sl = slope(r) * (onIce ? 6.5 : 3.2); p.v.x -= pos.x / r * sl * dt; p.v.z -= pos.z / r * sl * dt; // la cabeza es redonda: la orilla te jala hacia afuera
           // Contravirar hacia la cumbre en el borde aumenta el agarre contra la deriva.
-          const frena = r > R - 1.4 && pos.x * dx + pos.z * dz < -.42 * r && pos.x * p.v.x + pos.z * p.v.z > 0;
+          const frena = r > seguro - 1.4 && pos.x * dx + pos.z * dz < -.42 * r && pos.x * p.v.x + pos.z * p.v.z > 0;
           p.v.multiplyScalar(Math.pow((onIce ? .6 : .35) * (frena ? .29 : 1), dt)); // en el hielo casi no frenas
           pos.x += p.v.x * dt; pos.z += p.v.z * dt; const sp = Math.hypot(p.v.x, p.v.z);
           p.ball.rotation.x += p.v.z * dt / (BR * p.sc); p.ball.rotation.z -= p.v.x * dt / (BR * p.sc);
-          if (sp > .3) p.face = Math.atan2(p.v.x, p.v.z); C.turnTo(p.mon, p.face, dt); p.mon.userData.lean = -Math.min(.3, sp * .05);
+          if (p.carga) p.face = Math.atan2(p.carga.tx,p.carga.tz); else if (sp > .3) p.face = Math.atan2(p.v.x, p.v.z); C.turnTo(p.mon, p.face, dt); p.mon.userData.lean = -Math.min(.3, sp * .05);
           if (onIce && sp > 2.5 && Math.random() < dt * 8) st.burst(new TH.Vector3(pos.x, hAt(r) + .1, pos.z), ['#ffffff', '#d6f2ff'], 2, { spd: 1.2, size: .35, life: 380, g: 1 });
           const r2 = Math.hypot(pos.x, pos.z); pos.y = hAt(Math.min(r2, R)) + BR * p.sc;
           if (r2 > R + .25 * p.sc) { if (G._bolaDbg) console.log('BOLA cae ' + i + ' t=' + t.toFixed(2) + ' r=' + r2.toFixed(1) + ' v=' + p.v.x.toFixed(1) + ',' + p.v.z.toFixed(1) + ' ' + (p.pw || '')); p.alive = false; p.vy = 2.5; p.salida = Math.round(t * 1000); C.sfx.fall(); st.burst(pos.clone(), [C.COLS[i], '#fff'], 20, { spd: 4 }); } });
         // choques: el más pesado empuja más (impulso con masa)
         for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const A = P[a], B = P[b]; if (!A.alive || !B.alive) continue; const d = A.g.position.clone().sub(B.g.position); d.y = 0; const l = d.length(), rr = BR * (A.sc + B.sc);
           if (l < rr && l > 0) { d.divideScalar(l); const mA = A.pw ? POW[A.pw].m : 1, mB = B.pw ? POW[B.pw].m : 1, iA = 1 / mA, iB = 1 / mB; const rv = A.v.clone().sub(B.v).dot(d);
-            if (rv < 0) { const j = -1.6 * rv / (iA + iB); const kick = 1.8 / (iA + iB); A.v.addScaledVector(d, (j + kick) * iA); B.v.addScaledVector(d, -(j + kick) * iB); C.sfx.bump(); if (mA > 2 || mB > 2) C.tone(90, 0, .25, 'sine', .14, 50); A.mon.userData.hitK = B.mon.userData.hitK = .8;
-              st.burst(A.g.position.clone().addScaledVector(d, -BR * A.sc).setY(A.g.position.y + .3), '#fff', 10, { spd: 3, size: .3, life: 300 }); }
+            if (rv < 0) { const j = -1.6 * rv / (iA + iB); const kick = Math.min(1.8,-rv) / (iA + iB); A.v.addScaledVector(d, (j + kick) * iA); B.v.addScaledVector(d, -(j + kick) * iB); if (rv < -.7) { C.sfx.bump(); if (mA > 2 || mB > 2) C.tone(90, 0, .25, 'sine', .14, 50); A.mon.userData.hitK = B.mon.userData.hitK = .8;
+              st.burst(A.g.position.clone().addScaledVector(d, -BR * A.sc).setY(A.g.position.y + .3), '#fff', 10, { spd: 3, size: .3, life: 300 }); } }
             const push = rr - l; A.g.position.addScaledVector(d, push * iA / (iA + iB)); B.g.position.addScaledVector(d, -push * iB / (iA + iB)); } }
         // Cuenta del poder encima del personaje. El botón indica solo la recarga del empujón.
         let powered = false;
@@ -228,7 +314,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           // Avisar antes de llegar a la cornisa, según la velocidad hacia fuera.
           const { x, z } = p.g.position, radio = Math.hypot(x,z);
           const salida = (x * p.v.x + z * p.v.z) / Math.max(.01, radio);
-          const riesgo = p.alive && !p.cpu && radio + .24 * Math.max(0, salida) > R + .25 * p.sc - (p.riesgo ? 1.45 : 1.1);
+          const riesgo = p.alive && !p.cpu && radio + .24 * Math.max(0, salida) > seguro + .25 * p.sc - (p.riesgo ? 1.45 : 1.1);
           if (seconds || riesgo) { powered = true; p.g.userData.tagY = 2.12 * p.sc + .18; }
           const refugio = riesgo && !p.cd && Math.hypot(...p.in) < .15;
           if (seconds === p.seconds && p.lastPower === p.pw && riesgo === p.riesgo && refugio === p.refugio) return;

@@ -123,6 +123,9 @@ const DOWN = (side) => new (T().Vector3)(side * .9, -.75, .3), UP = (side) => ne
 // ---------- brazos que suben de verdad (personajes con esqueleto) ----------
 const rigOf = (mon) => { const B = {}; mon.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/^mixamorig:?/i, ''); const m = /^(Left|Right)(Arm|Hand)$/.exec(n); if (m && !B[n]) B[n] = o; }); return B.LeftArm && B.LeftHand && B.RightArm && B.RightHand ? B : null; };
 
+// Las respuestas que llegan con un fotograma de diferencia a 30 Hz
+// comparten la ronda. El orden de lectura de los mandos no decide.
+const comparteBandera = (a,b) => Math.abs(a-b) <= .034;
 DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásico japonés de banderas (hata-age). Tanuki sube la bandera ROJA o la BLANCA: toca rápido el botón del mismo color (con control: izquierda roja, derecha blanca). ¡Ojo con los amagues! Si Tanuki solo amaga y tú tocas, pierdes un punto. Gana quien llegue a 6 puntos o vaya delante tras 14 rondas.', how: () => 'Botón rojo = bandera roja · botón blanco = bandera blanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, FV = V(); const { vsPads, winFx, vlook, colOf, end } = FV;
     const prac = !!document.querySelector('#fzov .fz-practice'), TGT = prac ? 4 : 6, limite = prac ? 8 : 14;
@@ -186,12 +189,23 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
           qA.setFromUnitVectors(cur, want); qB.identity().slerp(qA, e); A.getWorldQuaternion(qP); qP.premultiply(qB); A.parent.getWorldQuaternion(qA).invert(); A.quaternion.copy(qA.multiply(qP)); A.updateMatrixWorld(true); }
         Hd.getWorldPosition(vB); f.g.position.copy(vB);
         aim(f, new TH.Vector3(0, -.75, .3).addScaledVector(out, .9).lerp(new TH.Vector3(0, 1, 0).addScaledVector(out, .12), e), out.clone().add(new TH.Vector3(0, .15, 0))); f.wave = .3 + .65 * e; }); };
-    P.forEach(p => { if (p.rig) p.mon.userData.post = () => placeP(p); });
+    P.forEach(p => {
+      if (!p.rig) return;
+      p.anterior = p.mon.userData.post;
+      p.mon.userData.post = dt => { p.anterior?.(dt); placeP(p); };
+    });
     U(() => { poseT(); P.forEach(p => { if (!p.rig) placeP(p); }); const e = Math.max(sm(Math.max(0, TF[0].u)), sm(Math.max(0, TF[1].u))), k = TF[0].u > TF[1].u ? 0 : 1; root.rotation.z = (k ? -1 : 1) * .07 * e; });
     const to = (f, u1, ms) => { const u0 = f.u; return st.tween(ms, (k) => { f.u = u0 + (u1 - u0) * k; }); };
     G._hataDbg = { P, TF, to }; // solo para pruebas
     // ---- cámara y paisaje de lujo (templo, cerezos, farolitos) ----
-    vlook(st, new TH.Vector3(0, 1.5, -.6), 7.7, 2.8); st.camP.copy(st.camT);
+    let aspecto, reloj=0, salida=0, primera=0;
+    const verTarima = () => {
+      if (aspecto===st.cam.aspect) return;
+      aspecto=st.cam.aspect;
+      G.FZ_FIT(st,new TH.Vector3(0,1.5,-.6),7.7,2.8,4.16,1.22);
+      st.camP.copy(st.camT);
+    };
+    verTarima(); U((t,dt)=>{ reloj+=dt; verTarima(); });
     { const L = G.FZ_LUJO && G.FZ_LUJO.on ? G.FZ_LUJO : null, lx = L ? L.world(st, sc, 'haru', { c: new TH.Vector3(0, 0, -2), fujiTh: -.3 }) : null;
       if (lx) { const TP = G.FZ_TEMPLO, hall = TP && TP.sensoji ? TP.sensoji() : null; if (hall) { hall.position.copy(lx.at(.05, 19)); hall.rotation.y = Math.atan2(lx.c.x - hall.position.x, lx.c.z - hall.position.z); hall.scale.setScalar(1.3); sc.add(hall); }
         L.forest(lx, 'sakura', [[-7.5, -6, 1.3], [7.6, -7, 1.35], [-10.5, -1, 1.2], [10.5, -1.5, 1.25], [-12, -11, 1.4], [12.5, -12, 1.4]]); L.forest(lx, 'cedar', L.scatter(lx, 26, -1.2, 1.2, 28, 60, 1.3, 2));
@@ -227,9 +241,17 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
         return true;
       });
     };
-    const press = (i, s) => { const p = P[i]; if (!playing || p.lock || window.kPause?.paused) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 240), 650));
+    const press = (i, s) => { const p = P[i]; if (!playing || p.lock || window.kPause?.paused || (!open && want !== null)) return; const f = p.fl[s]; to(f,1,110).then(() => {
+        if (st.dead || st.s!==sc) return;
+        F.runLoop(st,t=>{
+          if (st.dead || st.s!==sc) return true;
+          if (t<.57) return false;
+          to(f,0,240); return true;
+        });
+      });
       if (!open) { if (fake || want === null) { p.lock = true; aviso(i,'Bloqueo','alto'); faults[i]++; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
-      if (s === want) { aviso(i,'¡Bien!','bien'); if (first < 0) { first = i; if (!sudden) open = false; } else if (sudden && first !== i) first = 2; p.lock = true; } else { p.lock = true; aviso(i,'Otro color','alto'); C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
+      if (s === want) { aviso(i,'¡Bien!','bien'); if (first < 0) { first=i; primera=reloj; }
+        else if (first !== i && comparteBandera(primera,reloj)) first=2; p.lock = true; } else { p.lock = true; aviso(i,'Otro color','alto'); C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
     const off = vsPads(S0, [{ t: RED + '<b>ROJA</b>', cls: 'red hf hf-r' }, { t: WHITE + '<b>BLANCA</b>', cls: 'white hf hf-w' }], press);
     const aviso = G.FZ_AVISO_DUELO(S0);
     const btnsOf = (s) => [...document.querySelectorAll('#fzov .fzv-pad button.' + (s ? 'hf-w' : 'hf-r'))];
@@ -273,15 +295,19 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
         await sleep(rnd(290, 490)); } // …y a veces sube de verdad justo después del amago
       // Solo la señal completa abre el brillo del botón. Conservar el
       // bloqueo de quien cayó en un amago hasta la próxima ronda.
-      want = s; open = true; cueId++;
+      // El color, los destellos y la cuenta de reacción aparecen al
+      // alcanzar la altura de señal, después de superar todos los amagos.
+      want = s;
+      await to(TF[s],1,175-48*lv);
+      open = true; cueId++; salida=reloj;
       cue(s);
       P.forEach((p,i) => { if (!p.lock) aviso(i,s ? '¡Blanca!' : '¡Roja!','ya'); });
-      to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd');
+      act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd');
       rays.material.color.setHex(s ? 0xffffff : 0xff3040); st.tween(500, (k) => { rays.material.opacity = Math.sin(k * Math.PI) * .9; rays.material.rotation = k * .6; rays.scale.setScalar(4 + k * 2); });
       st.burst(new TH.Vector3(TS[s] * 1.1, 3.6, SZ + .3), s ? ['#fff', '#cfe8ff', '#ffd45a'] : ['#ff4d6d', '#ffd45a', '#fff'], 18, { spd: 3.4 });
       if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05); C.tone(110, 0, .18, 'sine', .12, 60);
       P.forEach((p, i) => { if (p.cpu) cpuPress(i, () => Math.random() < G.FZ_P(p.cpu, .88) ? s : 1 - s, G.FZ_T(p.cpu, rnd(420, 760) * (1 - .15 * lv))); });
-      await F.runLoop(st, (t) => !open || first >= 0 || t > 2.2 - .5 * lv || P.every(p => p.lock)); open = false; playing = false; cueId++;
+      await F.runLoop(st, (t) => !open || (first >= 0 && !comparteBandera(primera,reloj)) || t > 2.2 - .5 * lv || P.every(p => p.lock)); open = false; playing = false; cueId++;
       P.forEach((p,i) => { if (!p.lock) aviso(i,'Espera'); }); await sleep(650); to(TF[s], 0, 300);
       // Los amagos sin señal real no cuentan como rondas inactivas.
       silent = P.some(p => p.lock) ? 0 : silent + 1;
@@ -294,11 +320,15 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
         say(tied ? 'Igualdad total' : 'Gana quien se adelantó menos', 'mp');
         await sleep(1600); break;
       }
-      if (first >= 0) { const p = P[first]; p.pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); C.sfx.coin(p.pts); act(p.mon, 'jump', .9); st.burst(p.mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); flash(first, '+1'); sbSet(first, 'up');
+      if (first===2) {
+        say('¡A la vez!', 'mp'); await sleep(690);
+        continue;
+      }
+      if (first >= 0) { const p = P[first]; p.pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); C.sfx.coin(p.pts); act(p.mon, 'jump', .9); st.burst(p.mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); flash(first, '+1 · ' + (primera-salida).toFixed(2).replace('.',',') + ' s'); sbSet(first, 'up');
         if (p.pts === TGT - 1 && P[1 - first].pts < TGT - 1) { say(`¡A <b>${C.esc(S0.pl[first].name)}</b> le falta uno!`, 'mp'); await sleep(900); } }
       else { say('Nadie…', 'fk'); await sleep(500); }
       await sleep(450); } }
-    finally { playing = false; off(); sayEl.remove(); sb.remove(); clearTimeout(tagT[0]); clearTimeout(tagT[1]); upd.forEach(f => { const k = st.upd.indexOf(f); if (k >= 0) st.upd.splice(k, 1); }); P.forEach(p => { p.mon.userData.post = null; }); }
+    finally { playing = false; off(); sayEl.remove(); sb.remove(); clearTimeout(tagT[0]); clearTimeout(tagT[1]); upd.forEach(f => { const k = st.upd.indexOf(f); if (k >= 0) st.upd.splice(k, 1); }); P.forEach(p => { if (p.rig) p.mon.userData.post=p.anterior; }); if (G._hataDbg?.P===P) delete G._hataDbg; }
     hush();
     if (decision < 0 && P[0].pts === P[1].pts) {
       await winFx(st, P, -1, tags, 'hata'); tags.rm(); return end(P);

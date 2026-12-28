@@ -182,8 +182,14 @@ const guia = (pl, P) => {
   return {indica, quitar:() => bar.remove()};
 };
 
+// Cada cuarta devolución viaja más baja. La octava dibuja el globo.
+// La curva y su estela pasan por los mismos dos puntos de contacto.
+const arcoVolante = (racha,u) => {
+  const altura = !racha ? 2.2 : racha%8===0 ? 2.28 : racha%4===0 ? 1.24 : 1.86;
+  return altura*Math.sin(Math.PI*u);
+};
 // ---------- el duelo ----------
-DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca una vez al ver «¡Golpea!» y el aro dorado para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos o lleve ventaja tras un minuto de vuelo.', how: () => 'Espera el aro dorado · Pulsa una vez al ver «¡Golpea!»',
+DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca una vez al ver «¡Golpea!» y el aro dorado para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos o lleve ventaja tras un minuto de vuelo.', how: () => 'Espera el aro dorado · Pulsa una vez al ver «¡Golpea!»',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fc8ff', '#e2f1ff', '#fff3dc'); st.setScene(sc); F.floor(sc, 0xcfc6b4, 80); scene(st, sc);
     const D = 3, P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? D : -D, ry = i ? -PI / 2 + .55 : PI / 2 - .55; mon.position.set(x, 0, 0); mon.rotation.y = ry; sc.add(mon);
       const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: G.FZ_CPU(S0.pl[i]), pad, hand, sw: 0 }); }
@@ -224,6 +230,17 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
     const aro = new TH.Mesh(new TH.TorusGeometry(.22,.025,6,32),
       new TH.MeshBasicMaterial({color:0xffda49,transparent:true,depthWrite:false}));
     aro.visible = false; sc.add(aro);
+    // Flor de seis pétalos sobre la pala del receptor. Cuando se abre
+    // la ventana, la flor y el aro del volante son del mismo color.
+    const flor = new TH.Group();
+    const petalo = new TH.CircleGeometry(.046,8);
+    const esmalte = new TH.MeshBasicMaterial({color:0x88f6ff,transparent:true,depthWrite:false});
+    for (let k=0;k<6;k++) {
+      const a=k*PI/3, hoja=new TH.Mesh(petalo,esmalte);
+      hoja.position.set(Math.cos(a)*.35,Math.sin(a)*.35,0);
+      hoja.rotation.z=a; hoja.scale.x=1.75; flor.add(hoja);
+    }
+    flor.visible=false; sc.add(flor);
     // Alternar el primer receptor de cada punto. El cronómetro solo
     // cuenta vuelos, nunca la espera de la tinta ni del festejo.
     let turno = 1, to = turno, dur = 1.6, rally = 0, playing = false, abierto = false, golpe = '';
@@ -255,7 +272,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
       const contact = (p, point) => point.copy(p.pad.position).add(p.contact);
       const arc = (point, u) => {
         point.lerpVectors(start, end, u);
-        point.y += Math.sin(u * PI) * 2.2;
+        point.y += arcoVolante(rally,u);
       };
       while (P[0].pts < 3 && P[1].pts < 3 && sinToque < 4 && (vuelo < 60 || rally % 2)) {
         // Al llegar al minuto, terminar la pareja de devoluciones. Nunca
@@ -268,6 +285,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
         const player = P[to];
         // Incluso los intercambios rápidos dan 320 ms para reaccionar.
         const ventana = Math.max(.32, dur * .28);
+        let aviso = false;
         const abre = dur - ventana;
         const acierto = G.FZ_K(player.cpu,'g',.94 - (1.6 - dur) * .38);
         const respuesta = player.cpu && Math.random() < acierto ? abre + rnd(.10,ventana-.065) : Infinity;
@@ -281,7 +299,11 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           const k = Math.min(1, t / dur);
           abierto = t >= abre; margen = t >= abre - .06;
           if (abierto && reserva) { reserva = false; tap(to); }
-          if (!golpe && abierto) hud.indica(to, 'ya');
+          if (!golpe && abierto && !aviso) {
+            aviso = true;
+            hud.indica(to,'ya');
+            if (!player.cpu) C.tone(620,0,.065,'triangle',.045,860);
+          }
           if (t >= respuesta) tap(to);
           player.carga = golpe === 'antes' ? 0 : Math.min(1,k * 2);
 
@@ -292,6 +314,12 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
             player.pad.rotation.z = (to ? 1 : -1) * (.35 + .59 * Math.min(1, load) ** 2);
           }
           contact(player, end);
+          flor.visible = !golpe;
+          flor.position.copy(end); flor.quaternion.copy(st.cam.quaternion);
+          const entrada = Math.min(1, t/.15);
+          flor.scale.setScalar((st.portrait?1.25:1)*(suave?1:1+.2*(1-k)));
+          esmalte.opacity = entrada*(abierto ? 1 : .62);
+          esmalte.color.setHex(abierto ? 0xffd52f : 0x88f6ff);
           arc(sh.position, k);
           aro.visible = !golpe && (abierto || t >= abre - .35);
           if (aro.visible) {
@@ -313,7 +341,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           });
           return k >= 1;
         });
-        playing = false; aro.visible = false; vuelo += dur;
+        playing = false; flor.visible = aro.visible = false; vuelo += dur;
         sinToque = golpe ? 0 : sinToque + 1;
         if (golpe === 'listo') {
           player.sw = 5 / 6;
