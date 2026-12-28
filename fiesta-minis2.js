@@ -626,6 +626,10 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     const jump = i => {
       const p = P[i];
       if (p.done != null || p.stun > 0 || p.y > 0 || p.vy > 0) return;
+      // Aceptar una sola orden apenas antes de la franja, sin premiar saltos a distancia.
+      const valla = nextF(p), d = valla == null ? Infinity : valla - .6 - p.z;
+      if (d > range(p.v,.62) && d <= range(p.v,.78)) { p.salto = valla; return; }
+      p.salto = null;
       p.vy = 6.2; p.v = Math.max(p.v, 4.2); C.sfx.jump();
     };
     const input = (i, s) => { if (!go) return; if (s === 2) jump(i); else press(i, s); };
@@ -694,6 +698,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     const repetir = PREM && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     await F.runLoop(st, (t, dt) => { T0 = t; P.forEach((p, i) => { const nf = nextF(p), dist = nf == null ? 99 : nf - .6 - p.z;
+        if (p.salto != null && p.salto === nf && dist <= range(p.v,.62)) jump(i);
         if (p.cpu && p.done == null && p.stun <= 0) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); }
           if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * p.anticipa); if (dist < want) { p.jAt = nf; p.anticipa = rnd(.18,.4); if (Math.random() < p.skill) jump(i); } } }
         if (!p.cpu) {
@@ -707,7 +712,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           }
           const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
             p.y > 0 || p.vy > 0 || nf == null ? '' :
-            safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
+            p.salto != null ? '¡Listo!' : safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
             p.last < 0 ? '◀ ▶' : p.last ? '◀' : '▶';
           if (p.cue !== cue) {
             p.cue = cue;
@@ -732,7 +737,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           const k = fences.indexOf(nf);
           if (jumpHeight(p.y,p.vy,cross) < .35) {
             p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
-            p.serie = 0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
+            p.serie = 0; p.salto = null; p.last = -1; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
             p.mon.userData.hitK = 1;
             st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
