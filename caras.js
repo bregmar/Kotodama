@@ -774,6 +774,8 @@
       const ritmo = risa ? cl(1 + (165 - risa[0]) / 680, .85, 1.12) : 1;
       const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       let inicioRisa = 0, movimiento = null, esperaDado = 0;
+      // La pose pertenece a la instancia, incluso con dos figuras idénticas.
+      let encuentro = null;
       const diccion = { aire:0, acento:0 };
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
@@ -784,6 +786,11 @@
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
+        saludoEquipo(t,lado) {
+          if(t==null){encuentro=null;return;}
+          if(!encuentro)encuentro={t,lado};
+          encuentro.t=t;
+        },
         ojosMundo: centro ? out => ancla.par.localToWorld(out.copy(centro)) : null,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
         morph: () => { try { MW = C.morph(root, d, pupila ? { ...opt, pupila } : opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
@@ -846,6 +853,17 @@
               // Pestañeo desorientado, recuperación y enfoque bajo las estrellas.
               if (!CL) WT[0] *= .35 + .65 * (1 - sm(.06, .25, u) + sm(.29, .39, u) - sm(.43, .61, u));
               WT[jaw] *= .45 + .55 * acento;
+            } else if (cur === 'sad' && risa) {
+              // Soltar el aire al perder, dudar, levantar la vista y decidir
+              // volver al juego. Los más impetuosos se recuperan primero.
+              const repone = sm(.46,.86,u*ritmo), duda = sm(.08,.32,u)-sm(.42,.73,u);
+              if (!CL) {
+                WT[0] = .55 * duda;
+                WT[2] *= 1 - .74*repone;
+                WT[4] = .25 * repone;
+              }
+              WT[6] *= 1 - .83 * repone;
+              if (d.mouth) WT[jaw] = .11 * risa[2] * duda;
             } else if (cur === 'cry' || cur === 'sad' || cur === 'angry') {
               if (!CL) WT[0] *= .23 + .77 * (1 - sm(.16, .56, u));
               WT[2] *= .63 + .37 * acento;
@@ -1014,6 +1032,34 @@
               if (opening == null) WT[jaw] = WT[jaw] * resto + energia * (.91 * aire + .65 * cae + .34 * eco);
             }
           }
+          // Los ojos siguen la mano del compañero antes de alzar la
+          // nuestra. Un salto compartido acaba en una respuesta distinta
+          // según el temperamento. La sílaba de la voz conserva prioridad.
+          let alegria = 0;
+          if (suave && encuentro && cur === 'win') {
+            const { t, lado } = encuentro;
+            const energia = risa?.[2] || .64, eco = risa?.[0] || 145;
+            const mira = sm(.01,.18,t) - sm(.66,1.03,t);
+            const junta = sm(.27,.55,t) - sm(.63,.81,t);
+            const golpe = sm(.50,.61,t) - sm(.635,.77,t);
+            const responde = t - eco / 1000;
+            alegria = sm(.52,.72,responde) - sm(.75,1.07,responde);
+            const complice = lado || (1 - 2 * sm(.23,.45,t));
+            adelanto = .156 * complice * mira;
+            alturaVista = .054 * mira - .184 * junta;
+            reflejo = Math.max(.93 * junta, .29 * alegria);
+            baja = junta;
+            if (!CL) {
+              WT[0] = (.23 + .42*energia) * golpe;
+              WT[1] = (.38 + .55*energia) * alegria;
+              WT[3] = (.63 - .55*energia) * Math.max(0,mira - junta);
+              WT[4] = (.52 + .33*energia) * junta;
+            }
+            if (d.mouth) {
+              WT[5] = .42 + .50 * Math.max(junta,alegria);
+              WT[jaw] = .08 + energia * (.32*junta + .72*alegria);
+            }
+          }
           if (opening != null) {
             lastSound = now;
             listenUntil = -Infinity;
@@ -1135,7 +1181,8 @@
               for (let side = 0; side < 2; side++) {
                 const j = it.idx + MT.length + side;
                 const impulso = Math.max(0,side ? balance : -balance) * .33;
-                const target = Math.max(impulso, earGain(ear, side, cur, now - born, now - listenAt));
+                const oreja = (side === 0 ? .84 : .54)*alegria;
+                const target = Math.max(oreja, impulso, earGain(ear, side, cur, now - born, now - listenAt));
                 inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
               }
             }

@@ -37,7 +37,8 @@
     if (load.has(id)) return load.get(id);
     const a = ac();
     if (!a) return Promise.resolve(null);
-    const url = id.endsWith('/relato-v1') ? 'snd/relatos-v1/'+id.slice(0,2)+'.mp3' : id === 'arena' ? 'snd/arena-juez-v1.mp3' : DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3';
+    const url = id.endsWith('/travesia-v1') ? 'snd/travesia-v1/'+id.slice(0,2)+'.mp3' :
+      id.endsWith('/relato-v1') ? 'snd/relatos-v1/'+id.slice(0,2)+'.mp3' : id === 'arena' ? 'snd/arena-juez-v1.mp3' : DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3';
     const request = fetch(url).then(r => {
       if (!r.ok) throw new Error('Voz ausente');
       return r.arrayBuffer();
@@ -277,6 +278,16 @@
     const n = rate ? 4 : Math.min(20, Math.max(4, Math.round(len / .076)));
     const paso = len / media / n, valores = [];
     const vocal = j => (env.levels[j] || 0) * (1 - (env.aire[j] || 0) / 255);
+    // Cada personaje apoya una parte distinta de la sílaba, conservando
+    // la duración total y el reloj de los labios. Si hay varias tomas, alterna
+    // la respuesta según el turno, la ventaja y el encuentro con un rival.
+    const s=K.games?._fz?.(), elenco=s?.pl;
+    const actor=elenco?.find(p=>p.c?.pj===k);
+    const detras=actor&&elenco.some(p=>p.lan>actor.lan);
+    const energia=e==='gana'||e==='festeja'||e==='goshuin'?1:
+      e==='pierde'||e==='auch'?-1:e==='turno'&&detras?.73:0;
+    const impulso=natural&&energia?Math.min(1.18,Math.max(.72,690/timbres[k][0])):0;
+    const centro=natural?1.22+timbres[k][4]*3.5:2;
     let suma = 0;
     for (let i=0; i<=n; i++) {
       const x = 4*i/n, j = Math.min(3, Math.floor(x));
@@ -294,8 +305,10 @@
       // preguntas conservan el ascenso. No ondular las consonantes sordas.
       const cierre = e==='wow' || e==='visita' ? 0 : Math.max(0,(x-2.4)/1.6);
       const matiz = natural ? tono*(.89-.32*aire) - timbres[k][4]*cierre : tono;
-      valores.push(matiz);
-      suma += i===0 || i===n ? matiz*.5 : matiz;
+      const acentoEmotivo=impulso*energia*.53*Math.exp(-2*(x-centro)**2)*(1-aire);
+      const curva=matiz+acentoEmotivo;
+      valores.push(curva);
+      suma += i===0 || i===n ? curva*.5 : curva;
     }
     // El área del contorno determina la duración. Restar su media conserva
     // el final de la frase incluso al encadenar dos reacciones.
@@ -482,7 +495,55 @@
     K.MUS?.frase?.();
     return true;
   }
-  const hablando = () => !!pareja || !!narrando || live.some(v => {
+  // Guías del viaje. Sólo se descarga el idioma elegido al abrir la primera
+  // pista. Los índices pares son la capitana y los impares la grulla.
+  const viajeCortes=[[[0.0, 1.9542], [2.0792, 2.0218], [4.226, 2.0275], [6.3785, 2.0105], [8.514, 2.0951], [10.7341, 1.9791], [12.8382, 1.9334], [14.8966, 2.0303], [17.0519, 2.0214], [19.1983, 2.0984], [21.4217, 2.0485], [23.5953, 1.9696]], [[0.0, 2.0161], [2.1411, 1.9919], [4.258, 1.9875], [6.3706, 2.1124], [8.608, 2.0595], [10.7925, 2.0077], [12.9251, 2.0168], [15.067, 1.9514], [17.1434, 2.0522], [19.3206, 2.0288], [21.4744, 2.0463], [23.6457, 1.9231]]];
+  const guion=['mapa','guia','asoma','isla','grulla','remos','barco','sendero','tierra','portal','sello','adios'];
+  let viaje=null,pendienteViaje=0;
+  function finViaje(){
+    pendienteViaje++;
+    if(!viaje)return;
+    const {a,g,n}=viaje;
+    viaje=null;
+    g.gain.cancelScheduledValues(a.currentTime);
+    g.gain.setTargetAtTime(0,a.currentTime,.009);
+    try{n.stop(a.currentTime+.045);}catch(_){}
+    K.MUS?.frase?.();
+  }
+  async function travesia(clave,panel){
+    const a=ac(),id=guion.indexOf(clave),idioma=lang();
+    if(!a||off()||id<0||!panel?.isConnected||document.hidden||window.kPause?.paused)return false;
+    const tiempo=now(),serie=++pendienteViaje;
+    const b=await get(idioma+'/travesia-v1');
+    if(!b||!panel.isConnected||serie!==pendienteViaje||a.state!=='running'||document.hidden||
+      window.kPause?.paused||idioma!==lang()||off()||now()-tiempo>1.1||narrando||pareja||
+      (viaje && viaje.fin>a.currentTime+.22))return false;
+    finViaje();
+    const [desde,duracion]=viajeCortes[idioma==='es'?0:1][id],grulla=id%2;
+    const n=a.createBufferSource(),g=a.createGain(),pan=a.createStereoPanner?.();
+    const f=a.createBiquadFilter(),velocidad=grulla?1.105:1.027;
+    const inicio=a.currentTime+.032,fin=inicio+duracion/velocidad;
+    f.type='peaking';f.frequency.value=grulla?3100:620;f.Q.value=.87;f.gain.value=grulla?1.6:1.8;
+    n.buffer=b;n.playbackRate.value=velocidad;
+    n.connect(f).connect(g);
+    if(pan){pan.pan.value=grulla?.21:-.13;g.connect(pan).connect(a.destination);}
+    else g.connect(a.destination);
+    g.gain.setValueAtTime(0,inicio);
+    g.gain.linearRampToValueAtTime(.79,inicio+.025);
+    g.gain.setValueAtTime(.79,fin-.058);
+    g.gain.linearRampToValueAtTime(0,fin);
+    n.onended=()=>{
+      n.disconnect();f.disconnect();g.disconnect();pan?.disconnect();
+      if(viaje?.n===n){viaje=null;K.MUS?.frase?.();}
+    };
+    resetPending();
+    live.forEach(fade);live=[];labios=[];
+    viaje={a,n,g,fin};
+    n.start(inicio,desde,duracion);
+    K.MUS?.frase?.();
+    return true;
+  }
+  const hablando = () => !!viaje || !!pareja || !!narrando || live.some(v => {
     const a = v.src.context;
     return a.state === 'running' && v.start <= a.currentTime + .08 && a.currentTime < v.end;
   });
@@ -736,6 +797,7 @@
   const reserva = ms => {
     reservadoHasta = now() + Math.max(0, ms) / 1000;
     if (!(ms > 0)) return;
+    finViaje();
     callar();
     resetPending();
     live.forEach(fade); live = []; labios = [];
@@ -743,7 +805,7 @@
   };
   const say = (k, e, o = {}) => {
     const t = now();
-    if (t < reservadoHasta || off() || !PRI[e]) return;
+    if (viaje || t < reservadoHasta || off() || !PRI[e]) return;
     if (k === 'zorro' ? !zorro[e] : !PJS.includes(k) || zorro[e]) return;
     if (!(o.cut && e === 'elige') && last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
     const lk = last[k]; if (lk && lk.e !== 'hup' && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
@@ -774,7 +836,7 @@
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
   K.VOZ = {
-    PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
+    preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
     gesto: (k,responde) => {
       // Un vistazo no se encola, no consume una toma ni retrasa una frase.
       if (!PJS.includes(k) || off() || now()<reservadoHasta || hablando() ||
@@ -806,6 +868,7 @@
         if (!silencio) localStorage.kVozLang = next;
         localStorage.kVoces = silencio ? '0' : '1';
       } catch (e) { return; }
+      finViaje();
       callar();
       resetPending();
       cola.clear();

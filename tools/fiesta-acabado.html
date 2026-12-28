@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../"><link rel="icon" href="data:,">
+<title>Fiesta · Prueba de acabados</title>
+<style>
+body{margin:5vh auto;max-width:41rem;background:#101633;color:#f9ede1;font:clamp(16px,2vw,20px)/1.4 system-ui;padding:0 6vw}
+small{font-weight:700;letter-spacing:.12em;color:#8defe0}
+h1{font-size:1.65em;margin:.35em 0}
+p{color:#c8cee8}output{display:block;background:#202c58;border-radius:1em;padding:1em;color:#ffdf89}
+</style>
+<small>FIESTA · WEBGL</small>
+<h1>Tejidos, luz y agua</h1>
+<p>Compilación de los materiales del reparto y de los dos pabellones de Kioto. Se comparan los recursos gráficos tras 25 cambios de cámara en una escena pequeña. Esta prueba no mide la fluidez de una partida.</p>
+<output>Preparando el primer fotograma…</output>
+<script>window.K={games:{}};</script>
+<script src="vendor/three.js"></script>
+<script src="fiesta-look.js"></script>
+<script src="fiesta-fx.js"></script>
+<script type="module">
+const out=document.querySelector('output'), T=THREE, G=K.games, L=G.FZ_LOOK, FX=G.FZ_FX;
+let r;
+try {
+  if (['kFzPlush','kFzAire','kFzCielo','kFzAgua'].some(k=>localStorage[k]==='0') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches)
+    throw Error('Para comprobar todas las variantes activa los acabados, el cielo y el movimiento.');
+  r=new T.WebGLRenderer();
+  r.setSize(128,128);
+  r.debug.onShaderError=()=>{throw Error('Falló la compilación de un material.');};
+  const s=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.05,80);
+  cam.position.set(0,2,5);cam.lookAt(0,0,0);
+  const st={r,s,cam,camAt:new T.Vector3(),upd:[]};
+  G._fz=()=>({st});
+  ['buda','samurai','fenix','neko','kappa','geisha'].forEach((id,i)=>{
+    const a=new T.Group();
+    a.userData.pj=id;
+    a.add(new T.Mesh(new T.BoxGeometry(.25,.25,.25),new T.MeshStandardMaterial({color:0xf38a65})));
+    L.dress(a,false);a.position.set(i%3-1,i<3?1:0,0);s.add(a);
+  });
+  const sky={sky:['#2c80fc','#b9e7ff','#edf5ff'],sun:0xffe19b,hemi:[0xffcb9e,0xcab8b1],sunPos:[1,2,4]};
+  s.add(new T.HemisphereLight(0xffffff,0xffd3a4,2));
+  FX.mood(st,{bi:99},sky);
+  for(let i=0;i<5;i++){
+    if(i===3) G._fz=()=>null;
+    const geo=FX.pondGeo(0,0,[[1,0],[0,1],[-1,0],[0,-1]]);
+    const m=new T.Mesh(geo,FX.water({},i===4?sky:null));
+    m.position.set(0,-.4-.1*i,0);s.add(m);
+    if((i===1||i===2) && !FX.reflejarPabellon(m,m,i===1))
+      throw Error('No se activó el reflejo de un pabellón.');
+  }
+  const sample=()=>L.retrato(()=>{
+    r.render(s,cam);
+    return [r.info.memory.geometries,r.info.memory.textures,r.info.programs.length,r.info.render.calls];
+  });
+  const a=sample();
+  for(let k=1;k<=25;k++){
+    FX.T.value=k/30;cam.position.x=k*.002;
+    if(String(a)!==String(sample()))throw Error('Cambió el recuento en el giro '+k);
+  }
+  const gl=r.getContext();
+  if(gl.getError() || gl.isContextLost())throw Error('Revisar el contexto WebGL.');
+  out.textContent='Prueba superada · '+a[0]+' geometrías · '+a[1]+' texturas · '+a[2]+' programas · '+a[3]+' llamadas por fotograma';
+  window.resultado=a;
+} catch(e) {
+  out.textContent=e.message;
+  throw e;
+} finally {
+  if(r){r.dispose();r.forceContextLoss();}
+}
+</script>
+</html>

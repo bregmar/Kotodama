@@ -485,3 +485,31 @@
   }
   .fz-mp:not(.fz-mp-bandos,.fz-mp-cine) .fz-mp-how{min-height:0;scrollbar-width:thin}
 }
+
+/* La repetición ocupa el mismo intervalo del letrero de fin. El centro
+   del destello coincide con el contacto aunque la cámara cierre el plano. */
+.fz-toma.fz-instante{
+  background:radial-gradient(ellipse at center,#130d21bf 20%,#17132bf2 85%),var(--tinta);
+}
+.fz-instante::before{content:"";inset:0;position:absolute;pointer-events:none;
+  background:repeating-conic-gradient(from 4deg,#fff4c70c 0 5deg,transparent 5deg 12deg);
+  mask-image:radial-gradient(ellipse,#000 11%,transparent 75%)}
+.fz-instante>div{border-radius:20px;padding:4px;transform:rotate(-1.5deg);
+  background:linear-gradient(120deg,#fff7cb,#ffb444 24%,#fffcee 49%,#ffdc83 72%,#f89040);
+  box-shadow:0 0 0 3px #1c102b,0 0 0 6px var(--tinta),0 16px 32px #0e0016ac}
+.fzt-plano{position:relative;border-radius:16px;overflow:hidden}
+.fzt-plano i{position:absolute;opacity:0;width:13%;aspect-ratio:1;border-radius:50%;
+  border:2px solid #fffbce;border-top-color:transparent;border-bottom-color:transparent;
+  box-shadow:0 0 6px #ffe16e,inset 0 0 8px #ffe16e;pointer-events:none}
+.fzt-plano em{position:absolute;bottom:0;height:5px;left:0;right:0;transform-origin:left;
+  background:linear-gradient(90deg,var(--luz),#fff8d7);box-shadow:0 0 4px var(--tinta)}
+.fz-instante b{top:-.27em;text-transform:none;font-size:clamp(21px,5vmin,43px);
+  letter-spacing:0;color:#fff5d3;text-shadow:0 4px 0 var(--tinta),0 5px 1px #210c2f}
+.fz-instante small{position:absolute;bottom:calc(100% + clamp(25px,5.5vmin,49px));
+  left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;
+  text-transform:uppercase;font:800 clamp(11px,1.8vmin,16px)/1 system-ui;letter-spacing:.16em;color:var(--luz)}
+.fz-instante small::before{content:"";width:0;height:0;border:solid transparent;border-width:.36em 0 .36em .57em;
+  border-left-color:currentColor;filter:drop-shadow(.56em 0 0 currentColor);margin-right:1.2em}
+.fz-instante span{top:102%;font-variant-numeric:tabular-nums;box-shadow:0 4px #281737,inset 0 2px #fff5}
+.fz-instante strong{font-weight:800}
+@media(max-height:420px){.fz-instante canvas{max-height:46vh;max-width:68vw}.fz-instante b{font-size:20px}}

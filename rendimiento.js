@@ -45,6 +45,11 @@
     legend{margin-bottom:5px;color:#fff6dc}
     fieldset button{width:32%;font-size:13px;margin-right:1%;padding:4px 0}
     fieldset button[aria-pressed=true]{background:#ffcf65;color:#171536;border-color:#fff5be}
+    #balance{background:#0a2037;border:1px solid #5e879b;border-radius:15px;padding:12px;margin:10px 0}
+    #balance small{display:block;color:#ffdf94;text-transform:uppercase;letter-spacing:1px}
+    #resumenSaldo,#familia{white-space:pre-line;font-size:13px;line-height:1.65;margin:6px 0}
+    #familia{color:#a4f6d8}
+    #balanceCSV,#saldoPrevio{width:100%}
     #jCSV,#jPrevio{width:100%;margin-top:7px}
     #jCSV{background:#9fe7d9;color:#102039}
     </style><section id="panel" hidden aria-label="Rendimiento de la sesión">
@@ -54,6 +59,9 @@
       <div id="ficha"></div><button id="jCSV">Guardar CSV de minijuegos</button>
     </div>
     <button id="jPrevio" hidden>Minijuegos anteriores · CSV</button>
+    <div id="balance" hidden><small>Saldo y premios acumulados</small><div id="resumenSaldo"></div>
+      <div id="familia"></div><button id="balanceCSV">Guardar CSV de fichas y sellos</button></div>
+    <button id="saldoPrevio" hidden>Partida anterior · Fichas y sellos</button>
     <div id="ritmo"><div>Ritmo del navegador<b id="hz">Midiendo…</b></div><div>Intervalo P95<b id="p95">—</b></div></div>
     <output aria-live="off"></output>
     <div id="rondas" hidden>
@@ -155,7 +163,7 @@
         b.onclick=()=>{
           j.votos[i]=j.votos[i]===k+1?'':k+1;
           cambiado=true;
-          mostrarFicha();save();
+          mostrarFicha();if(current)leerSaldo(current);save();
         };
         f.append(b);
       });
@@ -209,6 +217,46 @@
 
     cambiado=true;
   }
+  // Fotografía de los contadores reales, con un número de puesto anónimo.
+  // Las cifras son acumuladas. Sólo se conserva la última muestra por ronda.
+  const balance=[],claveSaldo='kMedidorSaldo1';
+  const columnasSaldo='ronda,mapa,version,puesto,fichas,sellos,premios_minijuegos,victorias,compras,perdidas,sellos_en_templos';
+  const exportarSaldo=(filas,sufijo='')=>download(filas,'fiesta-saldos'+sufijo,columnasSaldo);
+  const saldos=()=>balance.flat().filter(Array.isArray);
+  try{
+    const anterior=localStorage.getItem(claveSaldo);
+    const filas=anterior&&anterior.length<32768&&JSON.parse(anterior);
+    if(Array.isArray(filas)&&filas.length&&filas.length<=200&&filas.every(f=>
+        Array.isArray(f)&&f.length===11&&f.every(v=>v===''||Number.isSafeInteger(v)&&v>=0))){
+      el('#saldoPrevio').hidden=false;
+      el('#saldoPrevio').onclick=()=>exportarSaldo(filas,'-anterior');
+    }
+  }catch(_){}
+  el('#balanceCSV').onclick=()=>exportarSaldo(saldos());
+  function apuntarSaldo(s,num){
+    if(!Array.isArray(s.pl)||!s.pl.length||s.pl.length>4)return;
+    const fila=balance[num-1]||(balance[num-1]=[]);
+    fila.length=Math.min(fila.length,s.pl.length);
+    for(let i=0;i<s.pl.length;i++){
+      const p=s.pl[i],sx=p?.sx;
+      if(!sx)continue;
+      const valores=fila[i]||(fila[i]=[num,metric(s.bi),metric(window.K?.VER),i+1]);
+      valores[4]=metric(p.f);valores[5]=metric(p.lan);
+      valores[6]=metric(sx.miniF);valores[7]=metric(sx.mini1);
+      valores[8]=metric(sx.spent);valores[9]=metric(sx.lost);valores[10]=metric(sx.shrine);
+    }
+  }
+  function leerSaldo(r){
+    const filas=balance[r.num-1]||[],resumen=el('#resumenSaldo');
+    el('#balance').hidden=!filas.length;
+    resumen.textContent=filas.map(f=>'J'+f[3]+'   '+f[4]+' fichas · '+f[5]+' sellos · +'+f[6]+' en juegos').join('\n');
+    const votos=informe.filter(j=>j.votos.every(v=>v>0));
+    const unicos=new Set(informe.map(j=>j.id));
+    const revisar=new Set(votos.filter(j=>j.votos[0]===1||j.votos[1]!==3||j.votos[2]!==2).map(j=>j.nombre));
+    const nota=el('#familia');
+    nota.textContent='Jugados · '+unicos.size+' distintos   |   Valoraciones · '+votos.length+
+      (revisar.size?'\nRevisar · '+Array.from(revisar).join(', '):'');
+  }
   function trackRound(dt, err = 0, loss = 0) {
     const game = window.K?.games, s = game?._fz?.();
     if (!s?.st || s.test || s.st.dead || !Number.isInteger(s.rounds) || s.rounds < 1 ||
@@ -223,7 +271,7 @@
       informe.length=0;panelJuego.hidden=true;ficha.dataset.marca='';
       cambiado=true;
       current = null;
-      rounds.length = 0;
+      rounds.length = 0;balance.length=0;
     }
     if (!current || current.num !== num) {
       current = { num, total:s.rounds, board:metric(s.bi), version:metric(window.K?.VER),
@@ -231,6 +279,7 @@
       rounds.push(current);
       if (rounds.length > 50) rounds.shift();
     }
+    if(!game.FZ_CURM)apuntarSaldo(s,num);
     dirty = true;
     const r = current, mini = game.FZ_CURM ? 1 : 0;
     juego(game,s,dt||0,err,loss);
@@ -265,6 +314,7 @@
   function refreshRounds() {
     if (!current || panel.hidden) return;
     const r = current;
+    leerSaldo(r);
     el('#rondas').hidden = false;
     el('#tramo').textContent = 'Fiesta · ronda ' + r.num + ' de ' + r.total;
     const marks = Array(r.total).fill('');
@@ -332,6 +382,9 @@
       localStorage.setItem(key, JSON.stringify(rows()));
       if (dirty) {
         localStorage.setItem(roundKey, JSON.stringify(roundRows()));
+        const filas=saldos();
+        if(filas.length)localStorage.setItem(claveSaldo,JSON.stringify(filas));
+        else localStorage.removeItem(claveSaldo);
         dirty = false;
       }
       if(cambiado){
@@ -402,7 +455,7 @@
   el('#cerrar').onclick = () => {
     cancelAnimationFrame(frame);
     for (const [name, fn] of listeners) window.removeEventListener(name, fn, true);
-    try { localStorage.removeItem(key); localStorage.removeItem(roundKey); localStorage.removeItem(claveJuegos); } catch (_) {}
+    try { localStorage.removeItem(key); localStorage.removeItem(roundKey); localStorage.removeItem(claveJuegos); localStorage.removeItem(claveSaldo); } catch (_) {}
     host.remove();
   };
   frame = requestAnimationFrame(record);

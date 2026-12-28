@@ -115,10 +115,11 @@ for(const dragon of [true,false]){
 // En dos filas consecutivas, cada fila conserva su propio choque.
 const rio=src.slice(src.indexOf('SOLO.toro ='),src.indexOf('SOLO.grulla ='));
 const tramo=rio.slice(rio.indexOf('for (const o of objs) { if (o.done'),rio.indexOf('// El siguiente arco'));
-const navegar=new Function('TH','objs','x','x0',`
+const navegar=new Function('TH','objs','x','x0','destacar',`
   let choqueZ=null,crashes=0,bump=0,pts=0,estela=null;
   const C={tone(){},sfx:{coin(){}}},st={burst(){}},tg={set(){}},SP='',TI='';
-  const LX=[-2.4,-1.2,0,1.2,2.4],z0=0,z=-10;
+  const LX=[-2.4,-1.2,0,1.2,2.4],z0=0,z=-10,END=-17;
+  st.toma={destacar};
   ${tramo}
   return [crashes,pts];`);
 const fila=(z,kind='rock')=>[1,2].map(tl=>({tl,z,kind}));
@@ -126,7 +127,13 @@ assert.deepEqual(navegar(T,fila(-5),-.6,-.6),[1,0]);
 assert.deepEqual(navegar(T,[...fila(-3),...fila(-8)],-.6,-.6),[2,0]);
 assert.deepEqual(navegar(T,fila(-5),1.2,1.2),[0,0]);
 assert.deepEqual(navegar(T,[{kind:'torii',tl:2,z:-5}],-1,1),[0,1]);
-console.log('120 apoyos de bandeja y cuatro cruces de río verificados.');
+const tomas=[];
+const torii=z=>({kind:'torii',tl:2,z});
+assert.deepEqual(navegar(T,[torii(-4),torii(-6)],0,0,(...t)=>tomas.push(t)),[0,2]);
+assert.equal(tomas.length,1);
+assert.equal(tomas[0][0],'Último torii');
+assert.equal(tomas[0][1],'2 de 14 arcos');
+console.log('120 apoyos de bandeja, cinco cruces de río y foco exclusivo del último arco verificados.');
 
 // Una ráfaga prevista no puede recomendar el botón contrario al actual.
 const desde=src.indexOf('const side = Math.abs(a)>OK');

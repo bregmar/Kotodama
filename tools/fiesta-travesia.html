@@ -1,0 +1,44 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><title>Pruebas de voz de la travesía</title>
+<style>
+body{background:radial-gradient(ellipse at top,#344063,#10102c 80%);min-height:100vh;color:#fff8dc;font:600 17px/1.4 system-ui;margin:0}
+main{max-width:760px;margin:auto;padding:5vh 5vw}h1{font:700 clamp(27px,4vw,44px) Georgia;color:#ffdc88}
+section{display:grid;gap:6px;grid-template-columns:1fr 1fr}button{font:inherit;font-size:clamp(14px,2vw,18px);border:1px solid #b4ccda66;border-radius:17px;background:#30385e;color:white;padding:12px 7px;cursor:pointer}
+button:nth-child(even){background:#135565}button:focus{outline:2px solid #ffeb87}
+canvas{display:block;width:100%;height:125px;margin:13px 0 8px;border-radius:16px;background:#111b32}
+output{font-size:15px;color:#b0ffef}</style>
+<main>Fiesta · Prueba de sonido<h1>La capitana y la grulla</h1><section></section>
+<canvas width="1152" height="200"></canvas><output>Elige una intervención para escucharla.</output></main>
+<script>const a=new AudioContext();window.K={games:{},ac:()=>a,sfx:{on:true}};</script>
+<script src="voces.js"></script>
+<script>
+const panel=document.querySelector('main'),salida=document.querySelector('output'),c=document.querySelector('canvas').getContext('2d');
+const source=a.createBufferSource.bind(a), grabadas=[];
+a.createBufferSource=()=>{
+ const n=source(),inicio=n.start.bind(n);
+ n.start=(t,desde,d)=>{
+  const muestras=n.buffer.getChannelData(0),hz=n.buffer.sampleRate;
+  const parte=muestras.subarray(Math.round(desde*hz),Math.round((desde+d)*hz));
+  c.clearRect(0,0,1152,200);c.fillStyle=izquierda?'#ffc85e':'#8ef2dd';
+  for(let i=0;i<552;i++){
+    let v=0;
+    for(let j=Math.floor(parte.length*i/552);j<parte.length*(i+1)/552;j++)v=Math.max(v,Math.abs(parte[j]));
+    c.fillRect(24+i*2,100-104*v,1.66,1+208*v);
+  }
+  grabadas.push([desde,d,n.buffer.duration,Math.max(...parte)]);inicio(t,desde,d);
+ };
+ return n;
+};
+let izquierda;
+const claves=['mapa','guia','asoma','isla','grulla','remos','barco','sendero','tierra','portal','sello','adios'];
+async function oir(i){
+ await a.resume();izquierda=i%2===0;
+ K.VOZ.finViaje?.();
+ await K.VOZ.preViaje?.();
+ const ok=await K.VOZ.travesia?.(claves[i],panel);
+ salida.textContent=ok?(izquierda?'Capitana':'Grulla')+' · '+K.VOZ.lang().toUpperCase()+' · '+grabadas.at(-1)[1].toFixed(2)+' s':'Sin pista de travesía para esta versión';
+ return !!ok;
+}
+const textos=['Cada mapa esconde sorpresas','Te enseño el camino','Mira lo que asoma','¿Ves la isla?','Sigue esa grulla','Qué bien remas','Todos a bordo','Elige un sendero','Tierra a la vista','Se abrió el portal','Encontraste el sello','Buen viaje'];
+textos.forEach((texto,i)=>{const b=document.createElement('button');b.textContent=texto;b.onclick=()=>oir(i);document.querySelector('section').appendChild(b);});
+</script></html>

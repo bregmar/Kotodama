@@ -1,0 +1,9 @@
+#fzov.fz-en-isla :is(.fz-hud,.kmd-hint,#fzround,.fz-rc,.fz-vig){visibility:hidden}
+.fz-travesia{position:absolute;inset:0;z-index:8;pointer-events:none;text-align:center;padding-top:max(13px,env(safe-area-inset-top));color:#fff5c6;background:linear-gradient(#21194088,transparent 22%,transparent 84%,#170e403b);font:900 clamp(19px,3vw,37px)/1.08 system-ui;text-shadow:0 2px 2px #311431,0 0 9px #412732}
+.fz-travesia b{display:block;letter-spacing:-.03em}
+.fz-travesia span{display:inline-block;margin:5px auto;padding:6px 15px;border:1px solid #ffeca885;border-radius:18px;background:#211737de;font:750 clamp(13px,1.55vw,19px)/1.18 system-ui;color:white}
+.fz-travesia:after{content:'';position:absolute;inset:0;background:#fff5da;opacity:var(--bruma,0)}
+.fz-travesia.sellado:before{content:'宮島';position:absolute;left:60%;top:37%;transform:rotate(11deg);box-shadow:0 3px 20px #52244280,inset 0 0 0 4px #a82426;color:#fff1c1;background:#c83a2d;border:5px double currentColor;border-radius:9px;padding:14px 6px;font-size:clamp(28px,5vw,55px);writing-mode:vertical-rl}
+.ar-ov.fz-isla-pregunta .fz-ask .fz-btns .btn{font-size:clamp(15px,2vw,21px);min-height:51px}
+@media(max-width:630px){.fz-travesia{padding-top:calc(env(safe-area-inset-top) + 56px)}}
+@media(max-height:500px){.fz-travesia{padding-top:6px;font-size:18px}.fz-travesia span{font-size:12px;padding:4px 10px}.fz-isla-pregunta .fz-ask p{display:block;font-size:14px}}

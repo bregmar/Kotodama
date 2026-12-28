@@ -50,7 +50,7 @@
   // Brillo (dB), ganancia relativa y tiempo de entrada. Los efectos de voz,
   // fanfarria y el silencio del usuario siguen teniendo prioridad sobre la escena.
   const planos = {
-    paseo: [0,1,.32], final: [1.6,1,.3], reloj: [1,.83,.09],
+    travesia: [-1.8,.68,.17], paseo: [0,1,.32], final: [1.6,1,.3], reloj: [1,.83,.09],
     dialogo: [-4,.42,.04], frase: [-2.5,.58,.025], pausa: [-5,.21,.08],
     mapa: [-3,.64,.19], elegir: [-1.6,.69,.1], reglas: [-2.5,.61,.12],
     templo: [-.8,.78,.28], podio: [1.2,.82,.16]
@@ -65,6 +65,7 @@
     if (ov?.querySelector('.fz-clock.hurry')) return 'reloj';
     if (!S) return 'paseo';
     if (dinamica) {
+      if(S.st?.finTravesia && S.st.render2)return 'travesia';
       // Los paneles viven al lado del lienzo, fuera de fzov.
       const panel = document.querySelector('.fzr-ov, .fz-mpov, .fz-fork, .fz-bolsa');
       if (panel?.classList.contains('fzr-ov')) return 'podio';

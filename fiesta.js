@@ -269,7 +269,8 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const sides = B.map((_, i) => side(i));
   const dominante = new Int32Array(m), tela = new Uint8Array(m);
   let cur = W;
-  const pasadas = PJK === 'mono' || PJK === 'geisha' || PJK === 'monje' ? 11 : 8;
+  const fijaBajo = PJK === 'yukata' ? new Uint8Array(m) : null;
+  const pasadas = PJK === 'yukata' ? 20 : PJK === 'mono' || PJK === 'geisha' || PJK === 'monje' ? 11 : 8;
   for (let it = 0; it < pasadas; it++) {
     // Un cálculo por punto, reutilizado por los triángulos adyacentes.
     for (let i = 0; i < m; i++) {
@@ -279,6 +280,15 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
     }
     const nx = cur.map((M, v) => {
       const d = dominante[v];
+      // El borde del yukata comparte la tela con el puño. Repartir
+      // más el esfuerzo de la manga sin volver a mezclar los tobillos.
+      if (fijaBajo && it >= 8) {
+        if (it === 8) {
+          fijaBajo[v] = 1;
+          for (const [b,w] of M) if (brazos[b] && w > .008) { fijaBajo[v] = 0; break; }
+        }
+        if (fijaBajo[v]) return M;
+      }
       if (!nb[v].size || (d === H && rigidHead(M))) return M;
       const sd = sides[d], leg = joined && lower[d];
       const ok = [];
@@ -301,7 +311,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   // La túnica de Monje llega a los tobillos. En el centro del bajo
   // quedaban vértices gobernados por una puntera y otros por la rodilla
   // contraria. Repartir la tela de forma continua sobre las dos piernas.
-  if (PJK === 'monje') {
+  if (PJK === 'monje' || PJK === 'yukata') {
     const ids = ['RightLeg', 'LeftLeg', 'RightFoot', 'LeftFoot'].map(name => B.findIndex(b => b.name === name));
     if (ids.every(i => i >= 0)) {
       const listo = new Uint8Array(m);
@@ -313,7 +323,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
         const y = pos.getY(i), x = pos.getX(i);
         // La transición de la cadera llega hasta el bajo. Si termina antes
         // de la rodilla, la túnica se pliega de golpe durante la reverencia.
-        const tela = curva((-.58 - y) / .36) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
+        const tela = PJK === 'yukata'
+          ? curva((-.53 - y) / .19) * curva((y + .9) / .13) * curva((.27 - Math.abs(x)) / .2)
+          : curva((-.58 - y) / .36) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
         if (!tela) continue;
         const izq = curva((x + .35) / .70), pie = .16 * curva((-.78 - y) / .13);
         const M = cur[v], suma = [...M.values()].reduce((a, b) => a + b, 0) || 1;
@@ -361,32 +373,52 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
 // y salía una punta roja. La mano va con el brazo. En la manga se conserva una transición suave.
 const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, ix = g.index, B = o.skeleton.bones; if (!si || !sw || !ix) return 0;
   const arm = B.map(b => /^(Left|Right)(Arm|ForeArm|Hand)/.test(b.name)), deep = B.map(b => /ForeArm|Hand/.test(b.name)), low = B.map(b => /Hips|UpLeg|Leg$|Foot|Toe/.test(b.name)), N = si.count;
-  // fracción «brazo» de cada punto que mezcla antebrazo/mano con cadera/piernas (-1 = no se toca)
-  const f = new Float32Array(N).fill(-1); for (let i = 0; i < N; i++) { let wa = 0, wl = 0, dp = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (w <= 0) continue; if (arm[b]) { wa += w; if (deep[b]) dp += w; } else if (low[b]) wl += w; } if (dp > 0 && wl > 0) f[i] = wa / (wa + wl); }
   // vecinos (también los puntos repetidos en la misma posición): se decide por la zona, no punto por punto, para que no quede un punto suelto
   const key = (i) => Math.round(pos.getX(i) * 2e3) + ',' + Math.round(pos.getY(i) * 2e3) + ',' + Math.round(pos.getZ(i) * 2e3), id = new Int32Array(N), K = new Map(); for (let i = 0; i < N; i++) { const kk = key(i); if (!K.has(kk)) K.set(kk, K.size); id[i] = K.get(kk); }
   const M = K.size, nb = Array.from({ length: M }, () => []); for (let t = 0; t + 2 < ix.count; t += 3) { const a = id[ix.getX(t)], b = id[ix.getX(t + 1)], c = id[ix.getX(t + 2)]; nb[a].push(b, c); nb[b].push(a, c); nb[c].push(a, b); }
   // fracción brazo por posición (todos los puntos: los que no mezclan valen 1 si son de brazo y 0 si no)
   let F = new Float32Array(M), C = new Float32Array(M); for (let i = 0; i < N; i++) { let wa = 0, wl = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) wa += w; else wl += w; } F[id[i]] += wa / (wa + wl || 1); C[id[i]]++; } for (let q = 0; q < M; q++) F[q] /= C[q] || 1;
-  for (let it = 0; it < 3; it++) { const F2 = new Float32Array(M); for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } F = F2; }
+  // Distribuir el esfuerzo de la sisa también por las costuras de la
+  // textura. El puño y los dedos conservan al resto del antebrazo como
+  // referencia. Esta tabla se prepara una sola vez y se guarda en PJ_MEMO.
+  const cadera = B.findIndex(b => b.name === 'Hips');
+  const izquierdo = B.findIndex(b => b.name === 'LeftArm'), derecho = B.findIndex(b => b.name === 'RightArm');
+  if (Math.min(izquierdo, derecho, cadera) < 0) return 0;
+  for (let it = 0; it < 15; it++) { const F2 = C; for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } C = F; F = F2; }
   let n = 0; const W = [0, 0, 0, 0];
   for (let i = 0; i < N; i++) {
-    if (f[i] < 0) continue;
-    const keepArm = (f[i] + F[id[i]]) / 2 >= .5;
-    let t = 0, mano = 0;
-    for (let k = 0; k < 4; k++) {
-      if (deep[si.getComponent(i, k)]) mano += sw.getComponent(i, k);
+    const punto=id[i], valor=F[punto];
+    if (valor<=.001 || valor>=.999) continue;
+    const hombro = pos.getX(i) > 0 ? izquierdo : derecho;
+    let peso=0, mano=0, bajo=0, fuerte=0;
+    for (let k=0; k<4; k++) {
+      const b=si.getComponent(i,k), w=sw.getComponent(i,k);
+      if(arm[b])peso+=w;
+      if(deep[b])mano+=w;
+      if(low[b])bajo+=w;
+      if(w>sw.getComponent(i,fuerte))fuerte=k;
+      W[k]=w;
     }
-    // En la sisa del samurái unas pocas centésimas de peso del antebrazo
-    // arrastraban toda la tela. Reducir el anclaje al torso gradualmente
-    // hasta que el antebrazo y la mano controlan al menos un 13 %.
-    const mezcla = keepArm ? Math.max(0, 1 - mano / .13) : 0;
-    for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); W[k] = sw.getComponent(i, k); if (keepArm ? low[b] : arm[b]) W[k] *= mezcla; t += W[k]; }
-    if (t <= 0) continue; for (let k = 0; k < 4; k++) sw.setComponent(i, k, W[k] / t); n++; }
-  // triángulos que pegan el antebrazo o la mano al cuerpo (malla fundida): se quitan, si no se estiran como una punta al mover el brazo
-  const aw = (i) => { let wa = 0, dp = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) { wa += w; if (deep[b]) dp += w; } } return dp > .02 ? 2 : wa > .02 ? 1 : 0; };
-  let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = aw(ix.getX(t)), b = aw(ix.getX(t + 1)), c = aw(ix.getX(t + 2)); if (Math.max(a, b, c) === 2 && Math.min(a, b, c) === 0) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } }
-  if (cut) ix.needsUpdate = true; if (n) sw.needsUpdate = true; return n + cut; };
+    if (bajo < .01 && mano > .2 && peso > .96) continue;
+    const brazo=valor, torso=1-valor;
+    if(peso>.999 || peso<.001){
+      let minimo=0;
+      for(let j=1;j<4;j++) if(W[j]<W[minimo])minimo=j;
+      if(W[minimo]>.05)continue;
+      si.setComponent(i,minimo,peso > .5 ? cadera : hombro);
+      W[fuerte]+=W[minimo];
+      W[minimo]=0;
+      for(let k=0;k<4;k++)W[k]*=peso>.5?brazo:torso;
+      W[minimo]=peso>.5?torso:brazo;
+    } else {
+      for(let k=0;k<4;k++)W[k]*=arm[si.getComponent(i,k)]?brazo/peso:torso/(1-peso);
+    }
+    for(let k=0;k<4;k++)sw.setComponent(i,k,W[k]);
+    n++;
+  }
+  if (n) si.needsUpdate = sw.needsUpdate = true;
+  return n;
+};
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
 let PJW = false; // con animaciones CC0 los brazos se mueven mucho más: se le da al brazo más malla (manga gruesa de los chibis)
 // Rapidez (2026-12-19, Mario: «más rápido y fluido sin bajar la calidad»): re-pesar la malla da siempre lo mismo para el mismo
@@ -769,6 +801,7 @@ const pjMon = async (k, h) => {
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' || NPC3D.includes(k) ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
   if (CA?.ojosMundo) g.userData.ojosMundo = CA.ojosMundo;
+  if (CA?.saludoEquipo) g.userData.saludoEquipo = CA.saludoEquipo;
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
@@ -1530,6 +1563,7 @@ class Stage {
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
   dispose() {
     if (this.dead) return;
+    this.finTravesia?.();
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
@@ -3806,6 +3840,8 @@ const tourStamp = B => {
     <div><small>${esc(B.city)}</small><strong>${esc(B.n)}</strong></div></div>`;
 };
 const host = async (lines, at) => {
+  const anunciar=S && lines.some(x=>x?.key==='goal') && K.VOZ?.travesia && !K.VOZ.off();
+  if(anunciar)K.VOZ.preViaje?.();
   if (!S) return; const TH = T(), st = S.st; const tk = await getTanuki(); if (!S) return;
   const c = (at || st.camAt).clone(); const dir = new TH.Vector3(st.camT.x - st.camAt.x, 0, st.camT.z - st.camAt.z); if (dir.lengthSq() < .01) dir.set(0, 0, 1); dir.normalize();
   const pos = c.clone().addScaledVector(dir, 2.2); pos.y = at ? at.y : 0; tk.position.copy(pos); tk.rotation.y = Math.atan2(dir.x, dir.z); tk.scale.setScalar(.01); st.s.add(tk);
@@ -3830,7 +3866,14 @@ const host = async (lines, at) => {
     if (lines[li]?.stamp) box.insertAdjacentHTML('beforeend', tourStamp(lines[li].stamp));
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
-    const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0; V && V.hi(); RG && RG.talk(true);
+    const bienvenida=first && anunciar;
+    let V = !bienvenida && G.FZ_JUICE && G.FZ_JUICE.tanuki, typing = true, ci = 0;
+    V && V.hi(); RG && RG.talk(true);
+    if(bienvenida)K.VOZ.travesia('mapa',box).then(ok=>{
+      if(!ok && typing && box.isConnected && !window.kPause?.paused && !K.VOZ.off()){
+        V=G.FZ_JUICE?.tanuki;V?.hi();
+      }
+    });
     (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k];
       if (/[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) {
         if (V) V.syl(tx.slice(k, k + 12));
@@ -3838,13 +3881,14 @@ const host = async (lines, at) => {
       } else if (RG && /[!?.]/.test(ch)) RG.accent(ch);
       await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; RG && RG.talk(false); })();
     const res = await new Promise(r => { const go = () => { if (Date.now() - t0 < 250) return; if (typing) { typing = false; tn.forEach(([nd, tx]) => { nd.textContent = tx; }); return; } r(0); }, t0 = Date.now(); box.querySelector('.fz-hb button').onclick = (e) => { e.stopPropagation(); go(); }; box.querySelector('.fz-hb').onclick = go; const sk = box.querySelector('.fz-hskip'); if (sk) sk.onclick = (e) => { e.stopPropagation(); typing = false; r(1); }; });
+    if(bienvenida)K.VOZ.finViaje?.();
     typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); if (gi > li && !lastOne) { lastOne = true; li = gi - 1; talk = 0; continue; } break; } if (lastOne) break; talk = 0; }
   box.remove(); if (RG && TR) { RG.talk(false); RG.look(null); RG.act('bow', 1.1); await sleep(650); TR.sfx('out'); TR.puff(st, pos.clone(), 1.1); await sleep(120); tk.scale.setScalar(.01); TR.leaf(st, pos.clone().add(new TH.Vector3(0, 1.3, 0)), pos.clone().add(new TH.Vector3(-.8, 5, 0)), 600); await sleep(200); }
   else { await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); } st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));
 };
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
-  L.push({ t: `¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama! 🏮`, act: 'wave' });
+  L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. Fíjate en las estrellas y en las pistas del camino.`, act: 'wave' });
   const MQ = G.FZ_MECA && G.FZ_MECA.tour ? G.FZ_MECA.tour(S, P) : null; // Mario: Tanuki explica la mecánica única del mapa, no lo que hay
   L.push({ stamp: B, t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${MQ ? '¡Y aquí pasa algo que no pasa en ningún otro mapa!' : esc(B.d)}`, at: ctr, d: 34, h: 30 });
   if (MQ) MQ.forEach(x => L.push(Object.assign({ key: 'mec' }, x))); else B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
