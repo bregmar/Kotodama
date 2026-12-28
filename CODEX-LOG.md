@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #820](https://github.com/bregmar/Kotodama/pull/820) · Publicación de Kotodama 2.39 (v443) · Seis mejoras de Fiesta
+
+- Integra #814, #815, #816, #817, #818 y #819. Celebraciones, manos, voces de victoria, luz, diez biombos, emblemas de campeón, pistas para los 74 minijuegos, controles e informe de juego en familia. Se sincronizan `sw.js` y `version.json`.
+- Pasaron las 78 pruebas de Fiesta y la comprobación de sintaxis. En Chromium se actualizó desde v442, se conservó la muestra multimedia y se comprobaron los 22 archivos JS y CSS modificados sin red. La pantalla inicial abrió sin errores a 1180 × 820, 820 × 1180 y 390 × 844 con la versión 2.39.
+- Para Claude quedan 25 rondas en iPad físico, con mando Bluetooth, tacto y sonido, a velocidad normal. Revisar la manga de Yukata y el guante del samurái en perfil, y contrastar las pistas con la primera partida en familia. [Guía de medición](docs/revision/fiesta-sesion444/README.md) y [resultados de las simulaciones](docs/revision/fiesta-sesion444/RESULTADOS.md).
+
 ## 2026-12-28 · [PR #814](https://github.com/bregmar/Kotodama/pull/814) · Fiesta · Gestos de victoria y corrección de las patas de Kitsune y Komaun
 
 - Separa las colas de los huesos de las extremidades. En Kitsune y Komaun el antebrazo y la mano izquierdos pasan de cero a 79 y 36 vértices de influencia dominante respectivamente.
