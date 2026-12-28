@@ -19,13 +19,13 @@ function montar(id,giro=0) {
     const b=new T.Group();b.isBone=true;b.name=nombre;b.position.set(x,y,z);
     padre.add(b);huesos.push([b,b.position.clone(),b.quaternion.clone()]);return b;
   };
-  const pies=[];
+  const pies=[], tronco=poner(cadera,'Spine',0,.39,0);
   for(const [lado,s] of [['Left',1],['Right',-1]]){
     const muslo=poner(cadera,lado+'UpLeg',s*.105,.34,.01);
     const pierna=poner(muslo,lado+'Leg',0,-.15,.016);
     const pie=poner(pierna,lado+'Foot',0,-.118,-.018);
     poner(pie,lado+'ToeBase',0,-.023,.048);
-    const brazo=poner(cadera,lado+'Arm',s*.16,.63,0);
+    const brazo=poner(tronco,lado+'Arm',s*.16,.24,0);
     const codo=poner(brazo,lado+'ForeArm',s*.11,-.087,0);
     poner(codo,lado+'Hand',s*.085,-.075,.022);
     pies.push(pie);
@@ -103,3 +103,48 @@ for(const id of ids) {
   cerca(z,prueba(id,120,0));
 }
 console.log('21 perfiles a 30, 60 y 120 Hz, dos ejes de modelo, mezcla de ritmos, frenada, giro y liberación correctos.');
+
+// Al abrir las palmas y recoger el premio, la planta queda horizontal
+// y no patina. El apoyo vertical lo resuelve FZ_ANIM.apoyo en la malla.
+require('../fiesta-anim.js');
+let deriva=0, pruebas=0;
+for(const id of ids.slice(0,17)) for(const hz of [30,60,120]) {
+  const {g,actos,paso,pies,huesos}=montar(id,hz===60?0:-Math.PI/2);
+  const recibir=K.games.FZ_ANIM.recibir(id), activos=[actos.idle];
+  actos.idle.w=1;
+  const inicial=pies.map(p=>p.getWorldPosition(new T.Vector3()));
+  const pos=new T.Vector3(), q=new T.Quaternion(), reposo=new T.Quaternion();
+  for(const tipo of ['sello','objeto','pierde','gana','testigo']) {
+    let pecho=0, rodilla=0, palma=0;
+    for(let i=1;i<=3*hz;i++) {
+      paso.undo();
+      for (const [b,p,r] of huesos) assert(b.position.equals(p)&&b.quaternion.equals(r),id+' deja giro en '+b.name);
+      const gesto=recibir(tipo,i/hz,tipo!=='testigo',1);
+      if (gesto) {
+        gesto.sello=tipo==='sello';
+        gesto.objeto=tipo==='objeto';
+        gesto.pierde=tipo==='pierde';
+      }
+      const reaccion=paso.tick(1/hz,activos,0,0,gesto);
+      paso.cruzar();
+      if (i===3*hz || tipo==='testigo') assert.equal(reaccion,null);
+      for(const [b,p,r] of huesos) {
+        assert(b.position.equals(p) && b.scale.x===1 && b.scale.y===1 && b.scale.z===1);
+        if (b.name==='Spine') pecho=Math.max(pecho,b.quaternion.angleTo(r));
+        if (b.name==='LeftLeg') rodilla=Math.max(rodilla,b.quaternion.angleTo(r));
+        if (b.name==='LeftArm') palma=Math.max(palma,b.quaternion.angleTo(r));
+        if(/Hand|Toe/.test(b.name))assert(b.quaternion.equals(r));
+      }
+      for (const [j,pie] of pies.entries()) {
+        pie.getWorldPosition(pos);
+        deriva=Math.max(deriva,Math.hypot(pos.x-inicial[j].x,pos.z-inicial[j].z));
+        assert(pie.getWorldQuaternion(q).angleTo(reposo)<1e-6,id+' suela inclinada');
+      }
+    }
+    if (tipo!=='testigo') assert(pecho>.001 && pecho<.145 && palma>.001 && palma<.27 &&
+      rodilla>.005 && rodilla<.61,id+' '+tipo+' '+[pecho,rodilla,palma]);
+    pruebas++;
+  }
+}
+assert(deriva<.002);
+console.log(pruebas+' secuencias de premio, desplazamiento horizontal máximo del tobillo '+deriva.toFixed(5)+' para altura 1,4.');

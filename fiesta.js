@@ -676,6 +676,11 @@ const observar = (g, k) => {
         const inicio = premio.inicio + (propio ? .35 : 1) * espera * 1000;
         const r = estado.recibe = recibir(premio.tipo, (ahora - inicio) / (premio.fin - inicio), propio, peso);
         if (r) {
+          // La expresión y los apoyos usan la misma fase que las manos.
+          // Una pérdida también empieza con sorpresa, pero no recibe luz.
+          r.sello = premio.tipo === 'sello';
+          r.objeto = premio.tipo === 'objeto';
+          r.pierde = perdido;
           alto += r.alto;
           giro = Math.max(-max, Math.min(max, giro + r.giro));
           lado += r.lado;
@@ -938,11 +943,11 @@ const pjMon = async (k, h) => {
     relax(rest, range, Math.min(1, victoria));
     const dy = g.rotation.y - (orientacion ?? g.rotation.y);
     orientacion = g.rotation.y;
+    const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     const pie = marcha?.tick(saltoPos ? 0 : dt, active, dt ? (spd-velocidadPrevia)/dt : 0,
-      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0);
+      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0, mirada?.recibe);
     if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run, pie);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
-    const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
     const libre = cur === acts.idle && !viaje && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
