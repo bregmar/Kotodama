@@ -50,3 +50,24 @@ assert.equal(v.intervencion().k,'ryu');
 v.reserva(600);assert(!v.intervencion());
 assert(!v.gesto('neko',false));
 console.log({variantes:lista.size,bytes});
+// Alternar las cinco inflexiones de una sola garganta. Una llamada
+// de dado respeta el silencio tras conversación, pausa y consulta del mapa.
+const timbres=new Set(), invitar=m=>K.games.FZ_OIDO.esperaDado(s,0,m);
+a.currentTime+=9;
+for(const matiz of ['soplo','trino','salto','grave','aire']) {
+  const antes=fuentes.length;
+  st.free=true;invitar(matiz);st.free=false;
+  win.kPause={paused:true};invitar(matiz);win.kPause=null;
+  assert.equal(fuentes.length,antes);
+  invitar(matiz);assert.equal(fuentes.length,antes+1);
+  const src=fuentes.at(-1),x=src.buffer.getChannelData(0);
+  assert(x.every(Number.isFinite) && Math.max(...x.map(Math.abs))<.45);
+  assert(Math.abs(x[0])+Math.abs(x[x.length-1])<.0001);
+  timbres.add(x.slice(525,600).toString());
+  a.currentTime+=.1;assert(v.mouth('neko')>.1);
+  a.currentTime+=.5;src.onended();invitar(matiz);
+  assert.equal(fuentes.length,antes+1);
+  a.currentTime+=9;
+}
+assert.equal(timbres.size,5);
+console.log('Cinco inflexiones distintas, sincronización de labios y descanso compartido correctos.');

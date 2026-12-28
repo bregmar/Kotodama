@@ -818,19 +818,27 @@ if (!document.getElementById('fzsushi-css')) { const s = document.createElement(
 @media(max-width:1040px){.fzv-order.su span:not(.nx) strong{display:none}}
 @media(max-width:605px){.fzv-order.su span:not(.nx){display:none}.fzv-order.su span small{display:inline;margin-right:3px}.fzv-order.su.r{top:calc(env(safe-area-inset-top) + 92px)}.fzv-order.su span{gap:1px;padding:4px}.fzv-order.su b svg{width:17px;height:17px}}
 @media(max-width:365px){.fzv-order.su b svg{display:none}.fzv-order.su{padding:3px;gap:2px}}
+.fzv-order.su{border-radius:19px;background:linear-gradient(#323255,#191a38);border-width:2px;color:#fff6d6;box-shadow:0 3px 0 #16132688}
+.fzv-order.su span{background:#49466a;color:#fff6dd;border-radius:12px;padding-block:5px}
+.fzv-order.su span.nx{color:#231b3c;background:#fffbeb;border-color:#ffc85b;box-shadow:0 0 0 1px #c58030}
+.fzv-order.su span.ok{opacity:.84;text-decoration:none;background:#087364;color:white;filter:none}
+.fzv-order.su span.ok i{background:transparent;border:solid white;border-width:0 3px 3px 0;border-radius:0;transform:rotate(45deg);width:7px;height:11px;box-shadow:none;margin:0 4px 3px}
+.fzv-order.su[data-listo="si"] span.nx{background:#ffe269;box-shadow:0 0 0 2px #fff8b0}
+.fzv-order.su b{padding-inline:3px}
+@media(max-width:360px){.fzv-order.su span i{width:10px;height:10px}.fzv-order.su b{padding-inline:0}}
 .fzsu-pen{position:absolute;font:900 30px system-ui;color:#fff;background:#e0262e;border:3px solid #fff;border-radius:16px;padding:4px 12px;transform:translate(-50%,-50%);pointer-events:none;animation:fzsuPen 1.2s ease-out forwards;z-index:8}
 @keyframes fzsuPen{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}`; document.head.appendChild(s); }
-DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla de sushi en orden</b>. Arriba ves tu pedido (1, 2, 3…) y en tu tabla los lugares vacíos. Cuando el sushi que <b>sigue</b> pase por tu círculo, toca los palillos. Tabla completa: Tanuki se la lleva y empiezas otra. Si te equivocas pierdes 2 s, o 1,4 s tras acertar dos piezas. ¡Gana quien entregue más tablas en 50 s!', how: () => 'Atrapa el que sigue',
+DUEL.sushi = { n: 'Kaiten Sushi', e: '鮨', noDress: true, d: 'Sirve el pedido en orden. El aro naranja avisa y el dorado señala cuándo atrapar. Un error te frena 2 segundos, o 1,4 si llevas dos piezas. Gana quien entregue más tablas en 32 segundos. Si empatan, cuentan las piezas del pedido actual.', how: () => 'Atrapa con el aro dorado',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, FX2 = G.FZ_FX2; const sc = st.newScene('#ffcf8a', '#ffe6c4', '#fff7ea'); st.setScene(sc);
     // restaurante de sushi: piso de madera, pared con noren, faroles chōchin, cortina y barra
     const fl = mesh(new TH.PlaneGeometry(80, 80), Mt(0xa8763e, { roughness: .8 })); fl.rotation.x = -Math.PI / 2; sc.add(fl); for (let x = -20; x <= 20; x += 1.2) { const ln = mesh(new TH.BoxGeometry(.03, .01, 80), Mt(0x7a5228)); ln.position.set(x, .005, 0); sc.add(ln); }
     const wall = mesh(new TH.BoxGeometry(30, 8, .4), Mt(0xf4e6c8), 0, 4, -14); sc.add(wall); for (let x = -14; x <= 14; x += 2) { const b = mesh(new TH.BoxGeometry(.16, 8, .2), Mt(0x6b3a1e)); b.position.set(x, 4, -13.7); sc.add(b); }
     for (let k = -3; k <= 3; k++) { const nr = mesh(new TH.BoxGeometry(1.7, 1.5, .05), Mt(k % 2 ? 0x1e3a6e : 0xe0262e)); nr.position.set(k * 1.8, 6.1, -13.4); sc.add(nr); }
     if (FX2 && FX2.chochin) for (let k = -4; k <= 4; k++) { const c = FX2.chochin(.32, k % 2 ? 0xffd23a : 0xd42a1e); c.position.set(k * 2.6, 4.2, -12.8); sc.add(c); }
-    const LX = [-1.6, 1.6], SPD = 2.4, LEN = 16, ZR = .6, P = [], rand = seeded(ri(1e9)), plateSeed = ri(1e9);
+    const LX = [-1.6, 1.6], SPD = 2.65, LEN = 10.4, ZR = .6, P = [], rand = seeded(ri(1e9)), plateSeed = ri(1e9);
     const orders = []; for (let k = 0; k < 12; k++) { const L = k < 2 ? 3 : 4, o = []; while (o.length < L) { const v = Math.floor(rand() * NETA.length); if (o[o.length - 1] !== v) o.push(v); } orders.push(o); }
     // cliente: Tanuki 3D en su mesa al fondo, con las pilas de platos de cada quien
-    const tbl = mesh(new TH.BoxGeometry(1.5, 1.6, 1.4), VP() ? VP().darkWoodMat() : Mt(0x6b3a1e)); tbl.position.set(0, .8, -6.4); sc.add(tbl); const tt = mesh(new TH.BoxGeometry(3.6, .1, 1.6), VP() ? VP().lacqMat(0x2a120a) : Mt(0x3a2010)); tt.position.set(0, 1.65, -6.4); sc.add(tt); const dais = mesh(new TH.BoxGeometry(1.6, .9, 1.4), VP() ? VP().lacqMat(0xc8102e) : Mt(0xe0262e)); dais.position.set(0, .45, -7.6); sc.add(dais);
+    const tbl = mesh(new TH.BoxGeometry(1.5, 1.6, 1.4), VP() ? VP().darkWoodMat() : Mt(0x6b3a1e)); tbl.position.set(0, .8, -6.4); sc.add(tbl); const tt = mesh(new TH.BoxGeometry(2.0, .1, 1.35), VP() ? VP().lacqMat(0x2a120a) : Mt(0x3a2010)); tt.position.set(0, 1.65, -6.4); sc.add(tt); const dais = mesh(new TH.BoxGeometry(1.6, .9, 1.4), VP() ? VP().lacqMat(0xc8102e) : Mt(0xe0262e)); dais.position.set(0, .45, -7.6); sc.add(dais);
     let tan = G.FZ_TANUKI3D ? await G.FZ_TANUKI3D(1.6).catch(() => null) : null; if (!tan) tan = G.FZ_TANUKI(); if (tan.userData.props) tan.userData.props.forEach(o => o.visible = false);
     const troot = new TH.Group(); troot.position.set(0, 1.2, -7.6); troot.add(tan); sc.add(troot);
     // tablero-menú colgado: cada sushi 3D en su plato con su nombre, para saber cuál es cuál
@@ -853,8 +861,34 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       const slots = o.map((v, k) => { const sl = new TH.Group(); sl.position.set(-W / 2 + .38 + k * .55, .18, 0); g.add(sl); const gh = ghostOf(sushi3d(v)); sl.add(gh); const dot = mesh(new TH.CylinderGeometry(.06, .06, .02, 12), new TH.MeshBasicMaterial({ color: NETA[v].c })); dot.position.set(0, -.02, .26); sl.add(dot); return { sl, gh }; });
       g.position.set(p.sx, .9, -.9); g.rotation.y = (p.sx < 0 ? 1 : -1) * .35; g.scale.setScalar(.01); sc.add(g); st.tween(320, (k) => g.scale.setScalar(Math.max(.01, k * 1.3))); p.board = { g, slots, o }; p.got = 0; };
     const mkPlate = (v) => { const g = new TH.Group(); if (VP()) { const pp = VP().plate(NETA[v].c); pp.position.y = -.04; g.add(pp); g.add(new TH.Group()); } else { const pl = mesh(new TH.CylinderGeometry(.44, .32, .08, 28), Mt(0xffffff, { roughness: .4 })); g.add(pl); const rim = mesh(new TH.TorusGeometry(.42, .04, 6, 28), Mt(NETA[v].c)); rim.rotation.x = Math.PI / 2; rim.position.y = .04; g.add(rim); } const s = sushi3d(v); s.position.y = .05; s.scale.setScalar(1.25); g.add(s); g.userData.v = v; return g; };
+    // El mostrador se repone desde la cocina. Un pequeño conjunto de platos
+    // reutilizables por ingrediente mantiene el coste estable toda la ronda.
+    const vajilla = NETA.map(() => []);
+    const servir = v => {
+      const plato = vajilla[v].pop() || mkPlate(v);
+      plato.userData.taken = false;
+      plato.rotation.z = 0;
+      plato.scale.setScalar(1);
+      plato.children[2].visible = true;
+      return plato;
+    };
+    const recoger = (p,plato) => {
+      const k = p.plates.indexOf(plato);
+      if (k < 0) return;
+      p.plates.splice(k, 1);
+      sc.remove(plato);
+      vajilla[plato.userData.v].push(plato);
+      if (p.seen === plato) p.seen = null;
+    };
     const ords = P.map((p, i) => el('fzv-order su ' + (i ? 'r' : 'l'), '', colOf(S0, i)));
-    const showOrd = () => P.forEach((p, i) => { if (!p.board) return; const o = p.board.o; ords[i].innerHTML = `<b>${ICO('geta') || 'Tablas'} ${p.done}</b>` + o.map((v, k) => `<span class="${k < p.got ? 'ok' : k === p.got ? 'nx' : ''}" style="--k:${NETA[v].c}"><i></i>${k + 1}<small>/${o.length}</small><strong>${NETA[v].n}</strong></span>`).join(''); });
+    const showOrd = () => P.forEach((p, i) => {
+      if (!p.board) return;
+      const o = p.board.o;
+      ords[i].innerHTML = '<b>' + (ICO('geta') || 'Tablas') + ' ' + p.done + '</b>' +
+        o.map((v, k) => '<span class="' + (k < p.got ? 'ok' : k === p.got ? 'nx' : '') +
+          '" style="--k:' + NETA[v].c + '"><i></i>' + (k+1) + '<small>/' + o.length +
+          '</small><strong>' + NETA[v].n + '</strong></span>').join('');
+    });
     P.forEach(p => newBoard(p)); showOrd(); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const pen = (i) => { const v = P[i].mon.getWorldPosition(new TH.Vector3()).setY(2.4).project(st.cam), r = G.FZK.localRect(st.r.domElement); const d = document.createElement('div'); d.className = 'fzsu-pen'; d.textContent = '−' + String(P[i].stun).replace('.', ',') + ' s'; d.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; d.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; ov().appendChild(d); setTimeout(() => d.remove(), 1300); };
     let run = false, spawnT = 0, tb = 0, extra = null;
@@ -864,7 +898,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       // Solo al completar la comanda. No alterar el reloj ni las señales de juego.
       tan.userData.rig?.act('barriga');
       tb = 1; act(p.mon, 'cheer', 1.2); C.sfx.coin(5); st.burst(z.clone().setY(1.6), ['#ffd45a', colOf(S0, i), '#fff'], 22, { spd: 3 }); sc.remove(b.g);
-      const sp = mesh(new TH.CylinderGeometry(.3, .24, .07, 20), Mt(colOf(S0, i))); sp.position.set((i ? 1 : -1) * 1.45, 1.74 + p.stack.length * .08, -5.9); sc.add(sp); p.stack.push(sp);
+      const sp = mesh(new TH.CylinderGeometry(.3, .24, .07, 20), Mt(colOf(S0, i))); sp.position.set((i ? 1 : -1) * .64, 1.74 + p.stack.length * .08, -5.9); sc.add(sp); p.stack.push(sp);
       if (run) { p.oi++; newBoard(p); showOrd(); tags.set(i, `${ICO('geta')} ${p.done}`); tags.place(); } };
     // Ambas cintas consumen dos sorteos por plato. Evita esperas sin el ingrediente
     // pedido, incluso si alguien ya ha pasado al pedido siguiente.
@@ -875,8 +909,9 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       p.esperaPlato = v === need ? 0 : p.esperaPlato + 1;
       return v;
     };
-    const enAro = p => p.plates.find(o => !o.userData.taken && Math.abs(o.position.z - ZR) < .5);
+    const enAro = p => p.plates.find(o => !o.userData.taken && Math.abs(o.position.z - ZR) < .62);
     const grab = (i) => {
+      if (window.kPause?.paused) return;
       if (extra) {
         if (extra.open && extra.error[i] === Infinity) {
           // La unidad que se anuncia también resuelve el desempate.
@@ -888,14 +923,14 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       }
       const p = P[i]; if (!run || p.stun > 0 || p.cool > 0 || !p.board || p.got >= p.board.o.length) return; p.cool = .3; const pl = enAro(p); act(p.mon, 'jump', .5);
       if (!pl) { C.tone(220, 0, .06, 'sine', .03); return; } pl.userData.taken = true; const v = pl.userData.v, b = p.board;
-      if (v === b.o[p.got]) { const k = p.got++, s = b.slots[k], piece = pl.children[2]; C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
-        const from = pl.position.clone().setY(1.1), to = new TH.Vector3(); s.sl.getWorldPosition(to); pl.remove(piece); sc.add(piece); piece.position.copy(from); piece.scale.setScalar(1.25);
-        st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => { sc.remove(pl); ((_i) => _i >= 0 && p.plates.splice(_i, 1))(p.plates.indexOf(pl)); });
+      if (v === b.o[p.got]) { const k = p.got++, s = b.slots[k], piece = pl.children[2].clone(); C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
+        const from = pl.position.clone().setY(1.1), to = new TH.Vector3(); s.sl.getWorldPosition(to); pl.children[2].visible = false; sc.add(piece); piece.position.copy(from); piece.scale.setScalar(1.25);
+        st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => recoger(p,pl));
         const landed = st.tween(380, (q) => { piece.position.lerpVectors(from, to, q); piece.position.y += Math.sin(q * Math.PI) * 1.1; piece.scale.setScalar(1.25 - q * .25); }).then(() => { if (p.board !== b) { sc.remove(piece); return; } sc.remove(piece); s.sl.remove(s.gh); piece.position.set(0, 0, 0); piece.scale.setScalar(1); s.sl.add(piece); });
         // La tabla sólo parte cuando la última pieza ha aterrizado.
         showOrd(); if (p.got >= b.o.length) p.delivery = landed.then(() => deliver(i)); }
       else { p.stun = p.got >= 2 ? 1.4 : 2; C.sfx.lose(); act(p.mon, 'fall', 1.2); pen(i); tags.set(i, `¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);
-        const v0 = pl.position.clone(); st.tween(700, (q) => { pl.position.set(v0.x + (i ? 1 : -1) * q * 1.6, v0.y + Math.sin(q * Math.PI) * 1.2 - q * q * 1.1, v0.z + q * .4); pl.rotation.z = q * 6; }).then(() => { sc.remove(pl); const k = p.plates.indexOf(pl); if (k >= 0) p.plates.splice(k, 1); }); } };
+        const v0 = pl.position.clone(); st.tween(700, (q) => { pl.position.set(v0.x + (i ? 1 : -1) * q * 1.6, v0.y + Math.sin(q * Math.PI) * 1.2 - q * q * 1.1, v0.z + q * .4); pl.rotation.z = q * 6; }).then(() => recoger(p,pl)); } };
     const off = vsPads(S0, [{ t: ICO('hashi') || 'Atrapar' }], grab), aviso = G.FZ_AVISO_DUELO(S0);
     if (VP()) P.forEach((p, i) => { const r = p.ring; r.material = new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .85 }); r.geometry = new TH.TorusGeometry(.6, .035, 8, 48); const gl = mesh(new TH.RingGeometry(.4, .62, 48), new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .18, depthWrite: false, side: 2 })); gl.rotation.x = -Math.PI / 2; gl.position.set(p.x, .9, ZR); sc.add(gl); });
     let tableAspect;
@@ -907,26 +942,53 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       st.camP.copy(st.camT);
     };
     frameTable(); tags.place();
-    // explicación paso a paso antes de empezar
-    await C.banner('Paso 1: arriba está tu pedido: ármalo en orden 1, 2, 3…', 1700); await C.banner(`Paso 2: toca los palillos cuando el que sigue pase por tu círculo`, 1700); await C.banner('Paso 3: tabla llena = Tanuki se la lleva. Si fallas, espera un momento', 1800);
+    // La primera pieza del pedido ya se ve al contar. No hay una cinta vacía al comenzar.
+    const colocar = (p,v,z) => {
+      const plato = servir(v);
+      plato.position.set(p.x,.95,z); sc.add(plato); p.plates.push(plato);
+    };
+    P.forEach(p => {
+      const [primero,segundo] = p.board.o;
+      colocar(p,primero,ZR-2.9);
+      colocar(p,(primero+1)%NETA.length,ZR-4.9);
+      colocar(p,segundo,ZR-6.9);
+    });
+    spawnT = .56;
+    await C.banner('Primero ' + NETA[orders[0][0]].n + '<small>Atrapa al ver el aro dorado</small>', 1650);
     { const lx = LJ(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, -6), retex: false, ground: false, parts: false, mts: false, banks: false }); if (lx) { const L = LU(); sc.fog.near = 40; sc.fog.far = 140;
        const gl = []; sc.updateMatrixWorld(true); sc.traverse(o => { if (!o.isMesh || !o.material || !o.material.emissive || o.material.emissiveIntensity < .3) return; const w = o.getWorldPosition(new TH.Vector3()); if (w.z < -12 && w.y > 3) gl.push(w); }); if (gl.length) L.glows(lx, gl, '#ffb35a', 1.2);
        sc.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffe6c8); o.groundColor.set(0x6a4a2a); o.intensity = 1.15; } if (o.isDirectionalLight && o.castShadow) { o.color.set(0xffe2b8); o.intensity = 2.2; } }); } }
-    await C.countdown(); run = true; const TL = 50, ck = F.clock(TL);
+    await C.countdown(); run = true; const TL = 32, ck = F.clock(TL);
     await F.runLoop(st, (t, dt) => { frameTable(); ck.set(t); tb = Math.max(0, tb - dt * 2.5); troot.position.y = 1.2 + Math.sin(tb * Math.PI) * .3; for (let v = 0; v < 6; v++) { const it = menu.userData[v]; it.userData.spin.rotation.y = Math.sin(t * 1.2 + v) * .5; const hot = P.some(p => p.board && p.board.o[p.got] === v); it.scale.setScalar(hot ? 1.12 + Math.sin(t * 6) * .05 : 1); } spawnT -= dt;
-      if (spawnT <= 0) { P.forEach((p, i) => { const need = p.board?.o[p.got] ?? orders[(p.oi + 1) % orders.length][0], v = siguientePlato(p, need); const g = mkPlate(v); g.position.set(p.x, .95, ZR - LEN + 3); sc.add(g); p.plates.push(g); }); spawnT = .6 + (Math.floor(t * 3) % 3) * .1; }
-      P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.ring.material.color.set(p.stun > 0 ? (Math.sin(t * 20) > 0 ? 0xe0262e : 0x888888) : colOf(S0, i)); for (let k = p.plates.length - 1; k >= 0; k--) { const o = p.plates[k]; if (o.userData.taken) continue; o.position.z += SPD * dt; if (o.position.z > 3.2) { sc.remove(o); p.plates.splice(k, 1); } }
+      if (spawnT <= 0) {
+        // Si la siguiente pieza ya viene en camino, anticipar la que la sigue.
+        // Ambas cintas avanzan al mismo paso y consumen los mismos sorteos.
+        P.forEach(p => {
+          const o = p.board?.o, v = o?.[p.got], sigue = orders[(p.oi+1)%orders.length][0];
+          const cerca = p.plates.some(b => !b.userData.taken && b.position.z < ZR+.35 && b.userData.v===v);
+          const need = v==null ? sigue : cerca ? o[p.got+1] ?? sigue : v;
+          colocar(p,siguientePlato(p,need),ZR-LEN+3-SPD*(dt+spawnT));
+        });
+        spawnT += .82 - .2*Math.min(1,t/TL);
+      }
+      P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.ring.material.color.set(p.stun > 0 ? (Math.sin(t * 20) > 0 ? 0xe0262e : 0x888888) : colOf(S0, i)); for (let k = p.plates.length - 1; k >= 0; k--) { const o = p.plates[k]; if (o.userData.taken) continue; o.position.z += SPD * dt; if (o.position.z > 3.2) recoger(p,o); }
         const plate = enAro(p), need = p.board?.o[p.got];
         const ready = p.stun <= 0 && p.cool <= 0 && need != null;
         const match = ready && plate && plate.userData.v === need;
+        if (p.coincide !== !!match) {
+          p.coincide = !!match;
+          ords[i].dataset.listo = match ? 'si' : 'no';
+          if (match && !p.cpu) C.tone(810,0,.08,'sine',.045);
+        }
         if (match) {
           p.ring.material.color.set(0xffe852);
           aviso(i,'¡Atrapa!','ya');
-        } else if (ready && !plate && p.plates.some(o => !o.userData.taken && o.userData.v === need && o.position.z < ZR && o.position.z > ZR - 1.1)) {
+        } else if (ready && !plate && p.plates.some(o => !o.userData.taken && o.userData.v === need && o.position.z < ZR && o.position.z > ZR - 1.85)) {
           p.ring.material.color.set(0xffa549);
           aviso(i, 'Se acerca');
         } else if (p.stun > 0) aviso(i,'Pausa ' + Math.ceil(p.stun),'alto');
         else if (need == null) aviso(i,'¡Tabla!','bien');
+        else if (plate) aviso(i,'Deja pasar','alto');
         else aviso(i, NETA[need].n);
         p.ring.scale.setScalar(match ? 1.1 : 1);
         if (p.cpu && ready && plate) {

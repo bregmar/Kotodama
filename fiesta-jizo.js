@@ -38,6 +38,8 @@ const layout = () => { const X = G.FZ_S2, g = X.graph(); X.seed(131); const blob
   const jB = nr(0, 15.4); const b = g.branch(jB, nr(0, -15.6), [[1.6, 10.4], [2.6, 5.4], [2.4, .4], [1.6, -4.6], [.8, -9.8]], pat('ibrbe')); g.N[b[0]].cost = 5;
   // C: camino del cementerio de los Tokugawa y el bosque (este)
   const jC = nr(22.4, -10); g.branch(jC, nr(9.5, 15), [[17.6, -5.4], [14.6, .2], [13.4, 6], [12, 11.2]], pat('rbeb'));
+  // Mismos índices, caminos y ruleta al volver de una partida anterior.
+  for(const at of [23, 33])if(g.N[at].k==='evt')Object.assign(g.N[at],{k:'bev',ev:'ruleta'});
   return X.finalize('zojoji', g, w, { start: L[0], shrine: sh }); };
 
 // ---------- piezas ----------
@@ -73,7 +75,16 @@ const jizo = (o = {}) => { const TH = T(), g = new TH.Group(), stone = new TH.Me
   // gorrito tejido
   const cap = new TH.Group(); head.add(cap); g.userData.cap = cap; g.userData.head = head;
   const capM = new TH.MeshStandardMaterial({ color: o.capCol || 0xd7261e, map: knitTex(), roughness: 1 }); g.userData.capM = capM;
-  const build = (kind) => { cap.children.slice().forEach(c => cap.remove(c)); if (!kind) { const sn = new TH.Mesh(new TH.SphereGeometry(.35, 20, 10, 0, Math.PI * 2, 0, Math.PI * .42), new TH.MeshStandardMaterial({ color: 0xffffff, roughness: .95, emissive: 0xe8f0ff, emissiveIntensity: .25 })); sn.position.y = .04; cap.add(sn); return; }
+  let ultimo;
+  const build = (kind) => {
+    if (kind === ultimo) return;
+    ultimo = kind;
+    for (const c of cap.children.slice()) {
+      cap.remove(c);
+      c.geometry.dispose();
+      if (c.material !== capM) c.material.dispose();
+    }
+    if (!kind) { const sn = new TH.Mesh(new TH.SphereGeometry(.35, 20, 10, 0, Math.PI * 2, 0, Math.PI * .42), new TH.MeshStandardMaterial({ color: 0xffffff, roughness: .95, emissive: 0xe8f0ff, emissiveIntensity: .25 })); sn.position.y = .04; cap.add(sn); return; }
     const dome = new TH.Mesh(new TH.SphereGeometry(.37, 24, 14, 0, Math.PI * 2, 0, Math.PI * .52), capM); dome.position.y = .02; dome.scale.y = 1.12; cap.add(dome);
     const brim = new TH.Mesh(new TH.TorusGeometry(.35, .06, 10, 28), capM); brim.rotation.x = Math.PI / 2; brim.position.y = kind === 'fold' ? .1 : .03; brim.scale.z = kind === 'fold' ? 2 : 1; cap.add(brim);
     if (kind === 'pom' || kind === 'ear') { const pm = new TH.Mesh(new TH.IcosahedronGeometry(.12, 2), new TH.MeshStandardMaterial({ color: o.pom || 0xffffff, roughness: 1, flatShading: true })); pm.position.y = .46; cap.add(pm); }

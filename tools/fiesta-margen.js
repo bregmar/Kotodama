@@ -1,51 +1,48 @@
-// Coste con tiempos de cuadro controlados, sin cronometrar la GPU del anfitrión.
-function medirMargen(THREE,K,reloj) {
-  const tablero=new THREE.Scene(), juego={}, otro={};
-  tablero.userData.look=true;
-  const st={s:tablero,cam:new THREE.PerspectiveCamera(),camAt:new THREE.Vector3()};
-  st.cam.position.z=8;
-  const destinos=new Set(), lk=K.games.FZ_LOOK.attach(st);
-  let ancho, max=0;
-  const r={getDrawingBufferSize:s=>s.set(2145,1491),getPixelRatio:()=>1.818,
-    render(){},setRenderTarget(o) {
-      if(!o || destinos.has(o))return;
-      destinos.add(o);
-      const fin=()=>{destinos.delete(o);o.removeEventListener('dispose',fin)};
-      o.addEventListener('dispose',fin);
-      max=Math.max(max,destinos.size);
-      if(o.depthBuffer)ancho=o.width;
-    }};
-  function paso(ms,n=1) {
-    for(let i=0;i<n;i++) {
-      reloj.t+=ms;lk.frame(ms/1000,reloj.t/1000);
-      if(!lk.render(r,st.s,st.cam))ancho=0;
-    }
-    return ancho;
-  }
-  const cambiar=m=>{K.games.FZ_CURM=m;st.s=m?new THREE.Scene():tablero;return paso(16)};
-  const base=paso(16,300);
-  cambiar(juego);paso(16,74);
-  let demora=0;
-  while (demora<300 && ancho===base){paso(25);demora++}
-  const suave=ancho, intenso=paso(25,230);
-  const vuelta=cambiar(null), repetido=cambiar(juego);
-  // Probar que los tirones sueltos no reducen el detalle de otra escena.
-  cambiar(otro);
-  for(let i=0;i<25;i++){paso(16,47);paso(60)}
-  const siguiente=ancho;
-  cambiar(juego);
-  const estable=paso(16,800);
-  cambiar(null);
-  const recuperado=cambiar(juego);
-  lk.dispose();K.games.FZ_CURM=null;
-  return {base,demora,suave,intenso,vuelta,repetido,siguiente,estable,recuperado,max,resto:destinos.size};
+// node tools/fiesta-margen.js · Peticiones del cargador y presión de memoria.
+'use strict';
+const fs = require('node:fs'), assert = require('node:assert/strict');
+const src = fs.readFileSync(require.resolve('../fiesta.js'),'utf8');
+const G={}, opciones={}, nav={maxTouchPoints:5};
+const documento={createElement:tipo=>{
+  assert.equal(tipo,'canvas');
+  return { getContext:()=>({drawImage(){}}) };
+}};
+const {registrar,borrar}=new Function('G','navigator','document','localStorage',
+  src.slice(src.indexOf('const pjParse0 ='),src.indexOf('// el sol (y su sombra)'))+
+  'return {registrar:mapasModelo,borrar:limpiarMapas}')(G,nav,documento,opciones);
+let veces=0;
+const imagen=()=>({image:{width:2048,height:2048}});
+function pedir(pj,cargar=async()=>{veces++;return imagen();}){
+  const parser={loadTextureImage:cargar,associations:new Map(),
+    json:{materials:[{pbrMetallicRoughness:{baseColorTexture:{index:0}}}]}};
+  registrar(parser,pj);
+  return (i=0)=>parser.loadTextureImage(i,i);
 }
-if(typeof require==='function' && typeof window==='undefined'){
-  const fs=require('node:fs'),assert=require('node:assert/strict');
-  const w={matchMedia:()=>({matches:false})},K={games:{}},reloj={t:0,now(){return this.t}};
-  new Function('window','self',fs.readFileSync('vendor/three.js','utf8'))(w,w);
-  new Function('window','K','localStorage','document','performance',fs.readFileSync('fiesta-look.js','utf8'))(w,K,{},{},reloj);
-  for(let i=0;i<25;i++)assert.deepEqual(medirMargen(w.THREE,K,reloj),
-    {base:2145,demora:96,suave:1823,intenso:1609,vuelta:2145,repetido:1823,siguiente:2145,estable:2145,recuperado:2145,max:5,resto:0});
-  console.log('25 series con recuperación de detalle y liberación de búferes.');
+async function probar(){
+  const [a,b]=await Promise.all([pedir('kodama')(),pedir('kodama')()]);
+  assert.equal(a,b);
+  assert.equal(a.image.width,1024);
+  assert.equal((await pedir('kodama')(1)).image.width,512);
+  assert.equal(await pedir('kodama')(),a);
+  assert.equal(veces,2);
+  assert.deepEqual(G.FZ_memoria(),{mapas:2,bytes:5*1048576,reutilizados:1});
+  const tarde=pedir('neko')();
+  borrar();
+  const fresca=await pedir('neko')();
+  assert.notEqual(await tarde,fresca);
+  assert.equal(await pedir('neko')(),fresca);
+  await assert.rejects(pedir('mono',async()=>{throw Error('fallo de red')})());
+  assert(await pedir('mono')());
+  for(let j=0;j<60;j++)await pedir('p'+j)();
+  assert.equal(G.FZ_memoria().bytes,64*1048576);
+  borrar();
+  nav.maxTouchPoints=0;
+  assert.equal((await pedir('ryu')()).image.width,2048);
+  nav.maxTouchPoints=5;
+  opciones.kFzMargen='0';
+  assert.equal((await pedir('kitsune')()).image.width,2048);
+  borrar();
+  assert.equal(G.FZ_memoria().bytes,0);
+  console.log('Texturas compartidas, límite de memoria, reintento y salida correctos.');
 }
+probar().catch(e=>{console.error(e);process.exitCode=1});

@@ -461,13 +461,74 @@ const snowman = (c) => { const TH = T(), g = new TH.Group(), snowM = ykOnce('sno
   [[.26, -.18, .1], [.42, -.1, -.12]].forEach(([x, rz, ry], k) => { const t = new TH.Mesh(ykOnce('tailG', () => new TH.BoxGeometry(.2, .62, .07).translate(0, -.31, 0)), knit); t.position.set(x, .9, .56 - k * .06); t.rotation.set(-.25, ry, rz); g.add(t);
     const fr = new TH.Mesh(ykOnce('frG', () => new TH.BoxGeometry(.2, .08, .05).translate(0, -.66, 0)), ykOnce('frM', () => new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }))); t.add(fr); });
   g.traverse(o => { if (o.isMesh && o !== head) o.castShadow = true; }); return g; };
-MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => 'Rueda con la palanca',
+// Los objetivos se eligen a intervalos de reacción, no en cada fotograma.
+const rumboNieve = (p, piles, fires, t) => {
+  if (p.pensar>t) return;
+  const nivel=p.cpu-1, pos=p.g.position;
+  p.pensar=t+[.44,.29,.17][nivel];
+  let mejor=Infinity,dx=0,dz=0;
+  for(const m of piles) {
+    if(!m.visible||m.userData.go) continue;
+    const x=m.position.x-pos.x,z=m.position.z-pos.z,d=Math.hypot(x,z);
+    const coste=d*(m.userData.hielo ? [.95,.78,.65][nivel] : 1);
+    if(coste<mejor) {mejor=coste;dx=x;dz=z;}
+  }
+  for(const f of fires) {
+    const x=pos.x-f.position.x,z=pos.z-f.position.z,d=Math.hypot(x,z);
+    if (d>.001 && d<1.82+p.r) {
+      const peso=(1.82+p.r-d)*(1.1+.46*nivel)/d;
+      dx+=x*peso;dz+=z*peso;
+    }
+  }
+  const l=Math.hypot(dx,dz)||1, empuje=[.62,.76,.88][nivel];
+  p.ix=dx/l*empuje;p.iz=dz/l*empuje;
+};
+const tamanoNieve = radio => Math.round(radio*100);
+MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sobre la nieve. Los montones blancos suman 7 y los azules con un cristal suman 14. Aléjate del fuego. Gana el muñeco más grande en 25 segundos.', how: () => 'Rueda con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#b9d8ff', '#e8f3ff', '#ffffff'); st.setScene(sc); const n = S0.pl.length, D = 25, R = 9;
     F.floor(sc, 0xf4f8ff, 120); if (!(G.FZ_PAIS2 && G.FZ_PAIS2.on())) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
     const lan = G.FZ_PARTS.lanternStone(1.4); lan.position.set(0, 0, -R - 1); sc.add(lan); paisYuki(st, sc, R);
-    const snowM = ykOnce('snowM', () => new TH.MeshStandardMaterial({ map: snowTex(), roughness: .88 })), pileM = ykOnce('pileM', () => new TH.MeshStandardMaterial({ map: snowTex(), roughness: .8, color: 0xfbfdff, emissive: 0x8a98b0, emissiveIntensity: .22 }));
-    const piles = [], fires = []; const FP = [[-4, -2], [4, -2], [0, 4]], spot = (m) => { for (let k = 0; k < 20; k++) { m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); if (FP.every(([x, z]) => Math.hypot(m.position.x - x, m.position.z - z) > 2.2)) break; } m.rotation.y = rnd(0, 7); };
-    const addPile = () => { const m = mesh(pileGeos()[piles.length % 3], pileM); m.castShadow = false; spot(m); sc.add(m); piles.push(m); };
+    const snowM = ykOnce('snowM', () => new TH.MeshStandardMaterial({ map: snowTex(), roughness: .88 }));
+    const piles=[],fires=[],FP=[[-4,-2],[4,-2],[0,4]];
+    const spot = (m,jugadores) => {
+      // Ni fuera del radio alcanzable ni encima de una fogata.
+      let best=-Infinity;
+      for(let k=0;k<30;k++) {
+        const a=rnd(0,Math.PI*2), r=Math.sqrt(Math.random())*(R-.68),x=Math.cos(a)*r,z=Math.sin(a)*r;
+        if (FP.some(([fx,fz])=>Math.hypot(x-fx,z-fz)<2.2)) continue;
+        let margen=2;
+        // No obsequiar una recogida bajo una bola al reaparecer.
+        if(jugadores) for(const p of jugadores) {
+          const pos=p.g.position;
+          margen=Math.min(margen,Math.hypot(pos.x-x,pos.z-z)-p.r);
+        }
+        for(const q of piles) if(m!==q && !q.userData.go) margen=Math.min(margen,Math.hypot(q.position.x-x,q.position.z-z));
+        if(margen>best) {best=margen;m.position.set(x,.12,z);}
+        if(best>1.14) break;
+      }
+      if(best===-Infinity) m.position.set(0,.12,-7);
+      m.rotation.y=rnd(0,7);
+    };
+    const cristal=new TH.BufferGeometry(),vertices=[];
+    for(let k=0;k<4;k++) {
+      const a=k*Math.PI/2,b=a+Math.PI/2;
+      vertices.push(0,1,0,Math.cos(b),0,Math.sin(b),Math.cos(a),0,Math.sin(a),
+        0,-1,0,Math.cos(a),0,Math.sin(a),Math.cos(b),0,Math.sin(b));
+    }
+    cristal.setAttribute('position',new TH.Float32BufferAttribute(vertices,3));cristal.computeVertexNormals();
+    const azul=Mt(0x61c4fa,{roughness:.33,emissive:0x267abb,emissiveIntensity:.32});
+    const copo=Mt(0xc2fcff,{emissive:0x65ccfc,emissiveIntensity:.46,flatShading:true});
+    const baseNieve=Mt(0xb3d7fa,{roughness:.85});
+    const addPile = () => {
+      const hielo=piles.length%6===0;
+      const m=mesh(pileGeos()[piles.length%3],hielo?azul:baseNieve);
+      m.userData.hielo=hielo;
+      if(hielo){
+        const punta=mesh(cristal,copo);punta.scale.set(.23,.44,.23);punta.position.y=.73;
+        m.add(punta);
+      }
+      m.castShadow=false;spot(m);sc.add(m);piles.push(m);
+    };
     for (let k = 0; k < 22; k++) addPile();
     for (let k = 0; k < 3; k++) { const f = fogata(st, sc); f.position.set(FP[k][0], 0, FP[k][1]); fires.push(f); }
     // surcos en la nieve: una sola malla instanciada para todos
@@ -480,11 +541,32 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
       for (let k = 0; k < 9; k++) { const l = new TH.Mesh(lumpG, lumpM), v = V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); l.quaternion.setFromUnitVectors(UPV, v); l.position.copy(v.multiplyScalar(.95)); l.scale.set(rnd(.8, 1.4), rnd(.35, .5), rnd(.7, 1.2)); ball.add(l); }
       const ring = mesh(new TH.TorusGeometry(1, .06, 6, 24), Mt(col(i))); ring.rotation.x = Math.PI / 2; g.add(ring);
       const mon = await C.makeMon(S0.pl[i].c, 1); sc.add(mon); P.push({ g, ball, ring, mon, r: .35, vx: 0, vz: 0, ix: 0, iz: 0, cpu: cpu(S0, i), hurt: 0, lx: g.position.x, lz: g.position.z }); }
-    st.look(V3(0, 0, 1), 15, 14); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.g), 'sm fz-fair');
+    let aspecto;
+    const encuadrar = () => {
+      if(aspecto===st.cam.aspect) return;
+      aspecto=st.cam.aspect;
+      const ancho=10.4/(Math.tan(st.cam.fov*Math.PI/360)*aspecto);
+      const d=Math.max(21.7,ancho+2.5);
+      st.look(V3(0,0,1.05),d*.68/(st.portrait?1.30:1),d*.74/(st.portrait?1.25:1));
+      st.camP.copy(st.camT);
+    };
+    encuadrar();
+    // Esta feria hereda la tarjeta blanca de los controles. Tinta oscura también en nieve.
+    const tg = F.tags(st, P.map(p => p.g), 'sm');
+    const marcador = valor => SVG_YUKI+'<b style="color:#2b2346">'+valor+'</b>';
     const off = C.pads(S0.pl, 'stick', (i, dx, dy) => { P[i].ix = dx; P[i].iz = dy; }); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { if (!m.visible || m.userData.go) return; const d = Math.hypot(m.position.x - pos.x, m.position.z - pos.z); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
-          fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d > 0 && d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
+    await F.runLoop(st, (t, dt) => {
+      encuadrar();ck.set(t);
+      for(const m of piles) {
+        if(m.userData.hielo && m.visible) m.children[0].rotation.y=t*2;
+        if(t>=m.userData.vuelve) {
+          delete m.userData.vuelve;
+          spot(m,P);m.visible=true;m.userData.go=0;m.scale.setScalar(.01);
+          st.tween(320,q=>m.scale.setScalar(q*(1+Math.sin(q*Math.PI)*.25*(1-q))));
+        }
+      }
+      P.forEach((p, i) => {
+        if (p.cpu) rumboNieve(p,piles,fires,t);
         // Soltar cerca del fuego permite frenar sin invertir el rumbo.
         const sp = 7 / (1 + p.r * .5), eje = Math.hypot(p.ix,p.iz);
         const freno = eje < .14 || p.vx*p.ix + p.vz*p.iz < 0;
@@ -497,9 +579,11 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
         // Solo cuenta el tramo propio, ya limitado al jardín y antes de los empujones.
         const dx = pos.x - x0, dz = pos.z - z0;
         p.ball.rotation.x += dz / p.r; p.ball.rotation.z -= dx / p.r; p.r += Math.hypot(dx, dz) * .012; // crece un poquito al rodar
-        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.r += .07; p.copoHasta = t + .5; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
+        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.premio=m.userData.hielo ? 14 : 7;p.r += p.premio/100; p.copoHasta = t + .5; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
             st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
-            setTimeout(() => { if (!st._fzGo || st.s !== sc) return; spot(m); m.visible = true; m.userData.go = 0; m.scale.setScalar(.01); st.tween(320, q => { const e = 1 + Math.sin(q * Math.PI) * .25 * (1 - q); m.scale.set(q * e, q * e, q * e); }); }, 2500); } });
+            m.userData.vuelve=t+(m.userData.hielo?4.2:2.5);
+          }
+        });
         p.hurt -= dt;
         let cerca = false;
         fires.forEach(f => {
@@ -509,7 +593,7 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
             p.hurt = .5;
             const antes = p.r;
             // Una sola hoguera no puede borrar más de tres montones y un poco de rodadura.
-          p.r = Math.max(.35, p.r - Math.min(.23, p.r * .2));
+            p.r = Math.max(.35, p.r - Math.min(.23, p.r * .2));
             p.perdida = Math.round(antes * 100) - Math.round(p.r * 100); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
         P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;
@@ -517,9 +601,13 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
         const sx = pos.x - p.lx, sz = pos.z - p.lz, sl = Math.hypot(sx, sz), stp = .16 + p.r * .1; if (sl > stp) { dm.position.set((pos.x + p.lx) / 2, .02 + i * .002, (pos.z + p.lz) / 2); dm.rotation.set(0, Math.atan2(sx, sz), 0); dm.scale.set(p.r * 1.25, 1, sl * 1.25); dm.updateMatrix(); trk.setMatrixAt(tHead, dm.matrix); tAge[tHead] = 0; tHead = (tHead + 1) % NT; trk.instanceMatrix.needsUpdate = true; p.lx = pos.x; p.lz = pos.z; }
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
         const ganancia = !cerca && p.hurt <= 0 && t < p.copoHasta;
-        const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : ganancia ? '+7' : '';
+        const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : ganancia ? '+'+p.premio : '';
         p.ring.material.color.set(cerca ? 0xff763e : col(i));
-        tg.set(i, SVG_YUKI + '<b>' + Math.round(p.r * 100) + '</b>' +
+        const tam=tamanoNieve(p.r);
+        p.g.userData.tagY=p.r+.34;
+        if(p.marca===tam && p.aviso===alerta)return;
+        p.marca=tam;p.aviso=alerta;
+        tg.set(i, marcador(tam) +
           (alerta ? ' <b style="color:' + (ganancia ? '#096253' : '#ac2836') + '">' + alerta + '</b>' : '')); });
       // los surcos se van rellenando de nieve poco a poco
       for (let k = 0; k < NT; k++) { if (tAge[k] > 9) continue; tAge[k] += dt; cT.copy(cA).lerp(cB, Math.min(1, tAge[k] / 8)); trk.setColorAt(k, cT); } trk.instanceColor.needsUpdate = true;
@@ -551,7 +639,8 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
       }
       await sleep(600);
     });
-    const order = F.rankBy(n, i => P[i].r);
+    const order = F.rankBy(n, i => tamanoNieve(P[i].r));
+    P.forEach((p,i)=>tg.set(i,marcador(tamanoNieve(p.r))));
     await win(st, P, order, p => p.g); tg.rm(); return order; } };
 G.FZM6 = Object.assign(G.FZM6 || {}, { paisHanabi }); // fiesta-minis-hanabi.js usa el paisaje
 })();

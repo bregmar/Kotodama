@@ -5,7 +5,9 @@ const assert=require('node:assert/strict');
 const THREE=new Function('window',leer('vendor/three.js')+';return window.THREE;')({});
 const G={}, K={games:G}, store={}, win={THREE,localStorage:store,matchMedia:()=>({matches:false})};
 for (const modulo of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','despertar','noche','jizo']) {
-  new Function('window','K','localStorage','document',leer('fiesta-'+modulo+'.js'))(win,K,store,{addEventListener(){},createElement:()=>({setAttribute(){},remove(){}}),getElementById:()=>null});
+  const src=leer('fiesta-'+modulo+'.js').replace('G.FZ_CRUCE={corriente,calles};','G.FZ_CRUCE={corriente,calles,traffic};');
+  const ctx=new Proxy({},{get:()=>()=>({addColorStop(){}})});
+  new Function('window','K','localStorage','document',src)(win,K,store,{addEventListener(){},createElement:()=>({setAttribute(){},remove(){},getContext:()=>ctx}),getElementById:()=>null});
 }
 G.FZ_MECA.util.bell=()=>{};
 const bi=G.FZ_BOARDS.findIndex(b=>b.id==='shibuya');
@@ -21,7 +23,101 @@ function partida(seed=0,rev=false,decision=1){
     hopTo(i,k){camino.push(k);},human:()=>true,addF(i,n){p.f+=n;},
     ask(html,botones){opciones.push(html);assert.equal(botones.length,2);return decision;}};
 }
+async function semaforos(){
+  const fiesta=leer('fiesta.js');
+  const funcion=(a,b)=>fiesta.slice(fiesta.indexOf(a),fiesta.indexOf(b,fiesta.indexOf(a)));
+  const siguiente=funcion('const nexts =','const distTo =');
+  const cruce=funcion('const puenteCerrado =','  const ok = opts.filter')+'};';
+  const eleccion=new Function('S','G','feedB','distTo',siguiente+cruce+'return choose');
+  let casos=0;
+  for(const rev of [false,true])for(const ord of [[1,0],[1,2,0],[3,0,2,1]]){
+    const A=partida(3,rev),{S,p}=A;
+    S.ord=ord;
+    S.pl=ord.map(()=>({...p}));
+    S.tideLow=true;
+    const elegir=eleccion(S,G,()=>false,()=>0);
+    for(let ronda=1;ronda<=25;ronda++)for(const [j,cur] of ord.entries()){
+      Object.assign(S,{cur,round:ronda});
+      const f=G.FZ_SEMAFORO.fase(S);
+      const vertical=(ronda-1+j)%2===0;
+      assert.equal(f.rumbo,vertical?(rev?'Norte':'Sur'):(rev?'Oeste':'Este'));
+      assert.equal(await elegir(cur,p.pos),f.verde);
+      assert.equal(G.FZ_MAPA.cerrado(S,f.rojo),true);
+      assert.equal(G.FZ_MAPA.cerrado(S,f.verde),false);
+      const plan=G.FZ_MAPA.rutas(S,cur,p.pos);
+      assert.equal(plan[f.verde].pasos,1);
+      assert.equal(plan[f.rojo],null);
+      const ofertas=G.FZ_CRUCE.calles(S,cur,2);
+      assert.equal(ofertas.length,1);
+      assert.equal(ofertas[0].via[0],f.verde);
+      assert.equal(G.FZ_ECONOMIA.tramo(S,p.pos,2)[1],f.verde);
+      const cargar={...S,cur:ord[j],ord:ord.slice(),mec:{semaforo:casos}};
+      assert.equal(G.FZ_SEMAFORO.fase(cargar).verde,f.verde);
+      // Quien ya está al otro lado de la luz roja siempre puede continuar.
+      assert.equal(G.FZ_MAPA.rutas(S,cur,f.rojo).filter(Boolean).length>2,true);
+      casos++;
+    }
+  }
+  return casos;
+}
+function trafico(){
+  const {S,p}=partida();
+  const st={s:new THREE.Scene(),upd:[]};
+  S.cur=0;S.round=1;
+  G.FZ_CRUCE.traffic(st,S);
+  const autos=S.sby.cars;
+  assert.equal(autos.length,12);
+  let cuadros=0;
+  function avanzar(n){
+    for(let j=0;j<n;j++){
+      cuadros++;
+      for(const fn of st.upd)fn(cuadros/24,1/24);
+      for(const c of autos) {
+        if(!c.m.visible)continue;
+        const eje=c.ln.ax,lado=eje==='x'?'z':'x';
+        for(const q of S.pl){
+          const d=q.obj.position;
+          if(!q.out && Math.abs(c.m.position[lado]-d[lado])<2.1)
+            assert.ok(Math.abs(c.m.position[eje]-d[eje])>=c.len/2+1.45);
+        }
+      }
+    }
+  }
+  for(const c of autos) {
+    // Restauración de una casilla ocupada con el vehículo justo debajo.
+    const eje=c.ln.ax,lado=eje==='x'?'z':'x';
+    const k=S.nodes.findIndex(o=>Math.abs(o[lado]-c.ln.o)<1.5&&Math.abs(o[eje])>18&&o[eje]*c.ln.dir<0);
+    assert.ok(k>=0);
+    p.pos=k;p.obj.position.copy(S.pts[k]);
+    c.s=p.obj.position[eje]*c.ln.dir;c.v=5;
+    avanzar(1);assert.equal(c.m.visible,false);
+    p.pos=0;p.obj.position.copy(S.pts[0]);avanzar(1);assert.equal(c.m.visible,true);
+  }
+  // Los doce deben frenar al acercarse a una ficha parada en cada carril.
+  for(const ln of new Set(autos.map(c=>c.ln))){
+    const eje=ln.ax,lado=eje==='x'?'z':'x';
+    p.pos=S.nodes.findIndex(o=>Math.abs(o[lado]-ln.o)<1.5 && o[eje]*ln.dir < -18);
+    p.obj.position.copy(S.pts[p.pos]);
+    const a=p.obj.position[eje]*ln.dir;
+    for(const [j,c] of ln.fila.entries()){c.s=a-9-j*7;c.v=8;}
+    avanzar(130);
+    const c=ln.fila[0];
+    assert.ok(c.m.visible && c.s+c.len/2<=a-2.19 && c.v<.15);
+    p.pos=0;p.obj.position.copy(S.pts[0]);avanzar(70);assert.ok(c.s>a);
+  }
+  // Cruces a pie, casillas compartidas y desplazamientos antes y después del centro.
+  S.pl=[p,...[1,2,3].map(i=>({pos:i,obj:new THREE.Group()}))];
+  for(const k of [39,40,27,28,48,56,57,58,15,16,3,4,55,48,59,60,61,62,3]){
+    const orig=p.obj.position.clone();
+    p.pos=k;
+    for(let f=0;f<20;f++){p.obj.position.lerpVectors(orig,S.pts[k],(f+1)/20);avanzar(1);}
+    S.pl.forEach((q,j)=>{q.pos=k;q.obj.position.copy(S.pts[k]);q.obj.position.x+=.55*Math.cos(j*1.57);});
+    avanzar(36);
+  }
+  return cuadros;
+}
 async function probar(){
+  console.log(await semaforos(),'turnos y',trafico(),'fotogramas de tráfico');
   const C=G.FZ_CRUCE;
   for(const rev of [false,true]){
     const destinos=new Set();

@@ -218,6 +218,22 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.acento*=fuerza;
     r.pecho=breve ? 0 : (pena ? .57 : responde || escucha ? .81 : .38)*asiente - .23*saluda;
     r.palmas=breve || pena ? 0 : fuerza*(.79*saluda+.31*asiente);
+    // Primero descubrir la palma, contestar con las rodillas y terminar
+    // con el pecho. Mantener cortos los brazos cuando comparten casilla.
+    const ver=modo==='llega' || responde;
+    r.giraPalma=breve || pena ? 0 : fuerza*pulso((u-.12)/.68);
+    r.flexion=ver ? (.19*saluda+.43*asiente)*fuerza : 0;
+    r.carga=ver ? r.sentido*(.55*saluda-.36*asiente)*fuerza : 0;
+    if(ver && r.vecino) {
+      const d=g.position.distanceTo(r.vecino.position);
+      const cabe=limitar((d-.77)/.72,1);
+      if(cabe<1) {
+        const arco=.44+.56*Math.max(0,cabe);
+        r.brazo*=arco; r.libre*=arco; r.palmas*=arco;
+        r.giraPalma*=arco;
+        r.pecho=limitar(r.pecho+.33*asiente,.85);
+      }
+    }
     r.cara=pena ? null : r.cara;
     return r;
   };
@@ -583,7 +599,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       const manos=premio?.encuentro ? premio.palmas : .4*alzar + .75*tomar - .22*caer;
       inclina += (arco-inclina)*(1-Math.exp(-dt*tempo));
       recoge += (manos-recoge)*(1-Math.exp(-dt*tempo*.84));
-      flexiona += (Math.max(salto,.58*ver + .94*tomar + .74*caer) - flexiona)*(1-Math.exp(-dt*tempo*.72));
+      flexiona += (Math.max(salto,premio?.flexion||0,.58*ver + .94*tomar + .74*caer) - flexiona)*(1-Math.exp(-dt*tempo*.72));
       if (!r && Math.abs(inclina)+Math.abs(recoge)+flexiona < .001) inclina=recoge=flexiona=0;
     } else inclina=recoge=flexiona=0;
     const impulso=Math.tanh(dV/(h*6.4)), viraje=Math.tanh(giro*.32);
@@ -603,7 +619,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     if (peso<.001 || !apoyoReal) seguir=false;
     terreno(dt,peso,pausa,premio);
     if(peso<.001 && !inclina && !recoge && !flexiona && !descanso && !plano.x && !plano.z) return null;
-    const reparto=cargaIzq*peso+descanso*pausa;
+    const reparto=cargaIzq*peso+(descanso+(premio?.carga||0))*pausa;
     const suelo=Math.min(1,pausa+peso);
     if (pecho) girar(pecho,venia*inclina*pausa);
     for(let i=0;i<2;i++) {

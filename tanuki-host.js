@@ -271,7 +271,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       C.talkT = performance.now() / 1000;
       C.vowel = /[aá]/i.test(chr) ? 1 : /[oóeé]/i.test(chr) ? .74 : .43;
       const s = ch; s.hx.v += rnd(.55, 1.05); s.hy.v += rnd(-.5, .5); if (Math.random() < .25) { s.lz.v += rnd(1, 2.5); s.rz.v += rnd(1, 2.5); } s.tx.v += rnd(.1, .3); },
-    accent(kind) { const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
+    accent(kind) { C.finLinea=performance.now()/1000;C.pregunta=kind==='?';const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
     blink() { C.blinkAt = 0; },
     pop() { ch.ps.x = .02; ch.ps.v = 0; ch.ps.t = 1; ch.pr.x = -Math.PI * 2; ch.pr.v = 0; ch.pr.t = 0; },
     tick, ch, C,
@@ -339,6 +339,19 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       if (ofrece) {
         t.tx += .067 * alza;
         t.hz += .084 * (t.lz - t.rz);
+      }
+      // Dejar una pregunta en el aire y esperar la respuesta del
+      // jugador. La mirada vuelve antes que el sombrero y el brazo.
+      if(C.finLinea && now-C.finLinea<.9 && !C.gest && !C.look && !C.freeze){
+        const u=now-C.finLinea;
+        const mira=bump(u,0,.23)-bump(u,.44,.83);
+        const venia=bump(u,.29,.49)-bump(u,.51,.89);
+        t.hz+=(C.pregunta ? .21 : -.072)*mira;
+        t.hx+=.13*venia-.083*mira;
+        t.tx+=.082*venia;
+        t.rz+=(btP?.visible ? .105 : .29)*mira;
+        t.ry+=.13*venia;
+        t.cy+=.16*(mira-venia);
       }
       // La mano libre acompaña el acento de la voz, sin girar los dedos.
       if (C.talk && !C.gest) {
