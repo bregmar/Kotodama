@@ -16,9 +16,9 @@
   const PJS = ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu', 'inoshishi', 'zumian', 'samurai', 'geisha', 'grulla', 'fenix', 'kodama', 'buda', 'monje', 'hakuryu'];
   const EV = ['elige', 'turno', 'gana', 'feliz', 'pierde', 'enojo', 'auch', 'wow', 'objeto', 'goshuin', 'festeja'];
   const NV = { objeto: 2, goshuin: 2 }; // tomas por momento (las demás, 3)
-  const PRI = { entrada: 5, botin: 5, vacio: 5, premio: 5, hup: 2, elige: 6, gana: 5, goshuin: 5, objeto: 4, pierde: 4, turno: 3, festeja: 3, auch: 3, enojo: 2, wow: 2, feliz: 1 };
+  const PRI = { visita: 2, entrada: 5, botin: 5, vacio: 5, premio: 5, hup: 2, elige: 6, gana: 5, goshuin: 5, objeto: 4, pierde: 4, turno: 3, festeja: 3, auch: 3, enojo: 2, wow: 2, feliz: 1 };
   // cada cuánto puede repetir el mismo momento un personaje (s): los pequeños no cansan
-  const CD = { hup: .45, feliz: 3, auch: 1.6, enojo: 2.2, wow: 2.2, festeja: 2, pierde: 1.8, turno: 4 };
+  const CD = { visita: 5, hup: .45, feliz: 3, auch: 1.6, enojo: 2.2, wow: 2.2, festeja: 2, pierde: 1.8, turno: 4 };
   const MOOD = { win: 'gana', happy: 'feliz', sad: 'pierde', cry: 'pierde', angry: 'enojo', hurt: 'auch', shock: 'auch', dizzy: 'auch', wow: 'wow' };
   const ACT = { cheer: 'festeja', banzai: 'festeja', dance: 'festeja', fist: 'festeja', fall: 'auch' };
   const off = () => { try { return localStorage.kVoces === '0'; } catch (e) { return false; } };
@@ -143,25 +143,39 @@
     kodama: ['wow3','auch3','auch1'], buda: ['auch1','wow1','feliz1'],
     monje: ['feliz3','auch1','wow2'], hakuryu: ['feliz2','auch3','wow1']
   };
+  // Exclamaciones cortas que tienen sentido al ver un amigo en los dos idiomas.
+  // El mismo audio que ya se precarga. No se piden archivos visita*.mp3.
+  const visitas = {
+    kitsune:['wow1','festeja3','festeja1'], komaa:['feliz3','feliz1','wow2'],
+    komaun:['feliz1','feliz2'], kappa:['feliz1','festeja2','wow3'],
+    tengu:['feliz1','feliz3','festeja3'], raijin:['feliz3','feliz2','wow1'],
+    neko:['wow1','feliz1','feliz3'], ryu:['feliz2','feliz3','wow1'],
+    inoshishi:['feliz3','wow2','feliz2'], zumian:['wow3','wow1','feliz1'],
+    samurai:['feliz3','feliz2','festeja3'], geisha:['wow1','feliz1'],
+    grulla:['feliz3','wow1','feliz2'], fenix:['feliz1','feliz3','wow1'],
+    kodama:['wow1','feliz3','wow3'], buda:['wow1','feliz1','feliz3'],
+    monje:['feliz3','wow2','feliz1'], hakuryu:['wow1','feliz2','wow3']
+  };
   // Repartir todas las tomas por personaje, momento e idioma. Una frase que
   // se descarta por prioridad o falta de red no consume su turno.
   const takes = new Map();
   const choose = (k, e, fallos) => {
     const key = lang() + '/' + k + '/' + e;
+    const banco = e === 'visita' ? visitas[k] : e === 'hup' ? salto[k] : null;
     let bag = takes.get(key);
     if (!bag) { bag = { left: [], last: 0 }; takes.set(key, bag); }
     if (!bag.left.length) {
-      const n = k === 'zorro' ? zorro[e].length : e === 'hup' ? salto[k].length : NV[e] || 3;
+      const n = k === 'zorro' ? zorro[e].length : banco?.length || NV[e] || 3;
       for (let i = 1; i <= n; i++) bag.left.push(i);
     }
     const ruta = i => k === 'zorro' ? lang() + '/kitsune/' + zorro[e][i - 1] :
-      e === 'hup' ? lang() + '/' + k + '/' + salto[k][i - 1] : key + i;
+      banco ? lang() + '/' + k + '/' + banco[i - 1] : key + i;
     // Una sílaba prestada para el salto no se repite justo al ver el resultado.
     // Si solo falta la última toma de una ronda, buscar entre las ya
     // escuchadas. Un fallo de caché no deja muda a la figura.
     let candidatas = bag.left.filter(i => !fallos?.has(i));
     if (!candidatas.length) {
-      const n = k === 'zorro' ? zorro[e].length : e === 'hup' ? salto[k].length : NV[e] || 3;
+      const n = k === 'zorro' ? zorro[e].length : banco?.length || NV[e] || 3;
       candidatas = Array.from({length:n}, (_,i)=>i+1).filter(i=>!fallos.has(i));
       if (!candidatas.length) return null;
       bag.left = candidatas;
@@ -188,6 +202,8 @@
   const impulso = [-1, .2, 1, -.2, -1], doble = [-.8, 1, -.8, .6, -.8];
   const pregunta = [-.5, -.5, 0, .5, .5], bajada = [.5, .5, 0, -.5, -.5];
   const gesto = {
+    visita: [.066, [-.65,.18,1,.42,-.45]],
+    respuesta: [.036, [.24,.9,.13,-.32,-.64]],
     elige: [.015, doble], turno: [.01, impulso], gana: [.035, doble],
     festeja: [.06, doble], feliz: [.03, impulso], pierde: [-.04, bajada],
     enojo: [-.01, bajada], auch: [.04, pregunta], wow: [.01, pregunta],
@@ -440,11 +456,12 @@
     return paneo;
   };
   const play = async (k, e, o, token, solicitud) => {
-    if (token !== selection) return;
+    if (token !== selection || (o.vigente && !o.vigente())) return;
     let toma = choose(k,e), b, fallos;
     while (toma) {
       b = await get(toma.id);
       if (off() || token !== selection || !toma.bag.left.includes(toma.take)) return;
+      if (e === 'visita' && (!o.vigente?.() || now()-solicitud > .33 || hablando())) return;
       if (now() - solicitud > (e === 'hup' ? .16 : k === 'zorro' ? .4 : 1.2)) return;
       if (b) break;
       if (!fallos) fallos = new Set();
@@ -478,7 +495,7 @@
     const env = envelope(b), offset = env.inicio;
     const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
     if (len <= ATTACK + RELEASE) return;
-    const inflexion = entonar(src, start, len, k, e, o.rate, env);
+    const inflexion = entonar(src, start, len, k, e === 'visita' && o.responde ? 'respuesta' : e, o.rate, env);
     const { end } = inflexion;
     let paneo;
     try { paneo = situar(a,k,e); } catch (_) { /* Salida mono en WebKit antiguo. */ }
@@ -497,6 +514,11 @@
     };
     g.gain.setValueAtTime(level, end - RELEASE);
     g.gain.linearRampToValueAtTime(0, end);
+    if (e === 'visita' && firmas[o.otro]) {
+      // El compañero contesta con su propio sonido de material. Comparte
+      // el corte de la voz, sin arrancar una segunda frase ni otra boca.
+      try { firma(a, o.otro, start + Math.min(.26,(end-start)*.46), g); } catch (_) {}
+    }
     if (presentar) { try { firma(a, k, start, g); } catch (_) {} }
     src.start(start, offset);
     src.stop(end);
@@ -543,7 +565,7 @@
     // Una descarga anterior no debe volver a hablar tras cambiar la selección.
     if (o.cut) resetPending();
     const token = selection;
-    const d = PRI[e] >= 4 || e === 'hup' ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token, t); }, d) }; };
+    const d = e === 'visita' ? (o.responde ? 150 : 28) : PRI[e] >= 4 || e === 'hup' ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token, t); }, d) }; };
   const onScene = (g) => { if (!g) return true; if (g.userData?.fox3d) return false; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
   // Tres descargas de fondo como máximo entre todos los personajes.
   // Las reacciones en juego siguen entrando directamente por get().
@@ -565,6 +587,10 @@
   };
   K.VOZ = {
     PJS, EV, say, lang, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
+    visita: (k, otro, responde, vigente) => {
+      if (!visitas[k] || hablando() || !vigente()) return;
+      say(k, 'visita', {otro,responde,vigente,vol:.61});
+    },
     preZorro: () => {
       if (off()) return;
       for (const t of Object.values(zorro).flat()) preparar(lang() + '/kitsune/' + t,0);
