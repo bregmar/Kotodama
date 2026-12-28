@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #876](https://github.com/bregmar/Kotodama/pull/876) · Publicación de Kotodama 2.47 (v451) · Fiesta
+
+Integra #869 a #875 con 118 capturas y una muestra de voz. Incluye los tres viajes secretos, los encuentros de Goro, Tanabata y Kogane, la indumentaria, las reacciones de los personajes, cuatro variantes de minijuegos, las opciones de remontada, la luz y los finales de los diez tableros. Se liberan recursos antes del podio en móviles y se guarda el progreso después de los premios. La portada del RPG queda fuera de esta entrega.
+
+Pasaron las 115 pruebas de Fiesta y la actualización local desde v450 con los 31 archivos de código y estilos sin conexión, una entrada de prueba en la caché multimedia, datos locales y arranque en tres tamaños. Kinkaku-ji completó 25 rondas, 100 turnos y 43 minijuegos con sonido y entradas simuladas en Chromium con reloj acelerado y sin dibujo continuo. Pendiente reproducir los cierres tras un minijuego de las rondas 6 y 13 en iOS físico, medir memoria y fluidez, contrastar el balance con familias y probar las combinaciones de prendas y celebraciones en Safari.
+
 ## 2026-12-28 · [PR #870](https://github.com/bregmar/Kotodama/pull/870) · Fiesta · Liberar el minijuego al mostrar los resultados y recuperar el premio
 
 En móviles el podio permite soltar antes el escenario. Corregí el atributo de color de la sombra y añadí un punto de recuperación tras repartir el premio. 25 podios simulados y control de recursos en Chromium. Al cerrar la escena de prueba quedaron cero texturas y geometrías activas. Pendiente de validación. Reproducir las rondas 6 y 13 y terminar una partida en Safari físico. La causa de los cierres en iOS sigue sin confirmarse.
