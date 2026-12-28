@@ -18,6 +18,43 @@ const merge = (list) => { const TH = T(); const P = [], N = [], U = [], I = []; 
   const o = new TH.BufferGeometry(); o.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new TH.Float32BufferAttribute(U, 2)); o.setIndex(I); return o; };
 const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { const o = new (T().Object3D)(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.updateMatrix(); return o.matrix; };
 
+// Tanada, terrazas detrás del campo. Al bajar la cámara para la cosecha
+// se ven las acequias y los bancales. Una geometría estática sin texturas.
+const bancales = (sc, borde) => {
+  const TH=T(), pos=[], colores=[], color=new TH.Color();
+  const tri=(a,b,c,tinta)=>{
+    pos.push(...a,...b,...c); color.set(tinta);
+    for(let i=0;i<3;i++) colores.push(color.r,color.g,color.b);
+  };
+  const quad=(a,b,c,d,col)=>{tri(a,b,c,col);tri(a,c,d,col);};
+  // El borde de una parcela es también el inicio de la siguiente.
+  const z=(x,j)=>borde-1.6-j*2.7+.55*Math.sin(x*.67+j*.51)+.33*Math.sin(x*.23-j*.9);
+  const reflejos=[0x88d9cc,0xc0efe0,0x66adae,0x99decc];
+  for(let j=0;j<6;j++){
+    const y=.27+j*.46;
+    for(let x=-21;x<21;x++){
+      const p=(u,v=0,h=0)=>[x+u,y+h,z(x,j)*(1-u)+z(x+1,j)*u-v];
+      const hierba=[0x98c537,0xc3cf36,0x75b953,0x77bb67][(j+Math.floor((x+21)/8))%4];
+      quad(p(0,0,-.52),p(1,0,-.52),p(1),p(0),j%2?0x54874f:0x618b48);
+      quad(p(0),p(1),p(1,.38),p(0,.38),0xcbe458);
+      quad(p(0,.38),p(1,.38),p(1,.96),p(0,.96),0x51acac);
+      const v=.48+.31*Math.abs(Math.sin(17*x+2*j));
+      quad(p(.08,v,.012),p(.74,v,.012),p(.82,v+.056,.012),p(.12,v+.056,.012),reflejos[(x+j+21)%4]);
+      quad(p(0,.96),p(1,.96),[x+1,y,z(x+1,j+1)],[x,y,z(x,j+1)],hierba);
+      const semilla=x+21+13*j;
+      for (let k=0;k<4;k++) {
+        const u=(k+.5)*.25,h=.24+.115*Math.sin(semilla*5+k);
+        tri(p(u-.14,1),p(u+.14,1),p(u-.13,1.08,h),k%2?0x6dad46:0x75b531);
+        tri(p(u-.12,1),p(u+.09,1),p(u+.23,1.06,h+.04),j%3?0xffdc57:0xd9ed5a);
+      }
+    }
+  }
+  const g=new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(colores,3));
+  const m=new TH.Mesh(g,new TH.MeshBasicMaterial({vertexColors:true,side:TH.DoubleSide}));
+  m.name='fz-tanada'; sc.add(m);
+};
 // mata de arroz: hojas largas que se abren (conos muy delgados inclinados)
 const tuftGeo = () => { const TH = T(), L = []; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + rnd(-.2, .2), lean = rnd(.25, .5), h = rnd(.42, .6); L.push([new TH.ConeGeometry(.022, h, 4, 1), M4(Math.sin(a) * .04, h / 2, Math.cos(a) * .04, Math.cos(a) * lean, 0, -Math.sin(a) * lean)]); } return merge(L); };
 // espantapájaros (kakashi) con sombrero de paja y capa de hojas
@@ -52,6 +89,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     const FX2 = G.FZ_FX2; if (FX2) { const h = FX2.house ? FX2.house({}) : null; if (h) { h.position.set(-W / 2 - 4.5, 0, z0 - 3.5); h.rotation.y = .5; h.scale.setScalar(1.2); sc.add(h); }
       const kk = kakashi(); kk.position.set(W / 2 + 1.6, .25, z0 - 1.2); kk.rotation.y = -.4; sc.add(kk); const k2 = kakashi(); k2.position.set(-W / 2 - 1.4, .25, Dp / 2 - .4); k2.rotation.y = .6; k2.scale.setScalar(.9); sc.add(k2);
       [[W / 2 + 3.5, -Dp / 2 - 3], [-W / 2 - 2.5, -Dp / 2 - 5], [W / 2 + 5, 1]].forEach(([x, z], k) => { const tr = FX2[k % 2 ? 'pine' : 'cedar'](); tr.position.set(x, 0, z); sc.add(tr); }); }
+    if(LJ?.on) bancales(sc,z0);
     // cuadros: agua teñida del equipo (instancias) + matas de arroz (instancias, 5 por cuadro)
     const NC = NX * NZ, own = new Array(NC).fill(-1), grow = new Float32Array(NC), PER = 5;
     const tint = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.PlaneGeometry(CS * .96, CS * .96), new TH.MeshStandardMaterial({ color: kt.hex(t), transparent: true, opacity: .5, roughness: .2, metalness: .1, depthWrite: false }), NC); m.renderOrder = 2; m.frustumCulled = false; sc.add(m); return m; });
@@ -71,7 +109,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     // jugadores: cada equipo empieza de su lado
     const P = []; let sl = [0, 0];
     for (let i = 0; i < n; i++) { const t = S0.teams[0].includes(i) ? 0 : 1, k = sl[t]++, mon = await C.makeMon(S0.pl[i].c, 1.15); const x = (t ? 1 : -1) * (W / 2 - 1.1), z = (k ? 1 : -1) * Dp * .25; mon.position.set(x, 0, z); mon.rotation.y = t ? -Math.PI / 2 : Math.PI / 2; mon.userData.tagY = 1.7; sc.add(mon);
-      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? G.FZ_K(c, 'f', 2.75) : 3.1, goal: null, think: 0, wake: 0 }); }
+      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? [2.66, 2.83, 3.03][c - 1] : 3.1, goal: null, think: 0, wake: 0 }); }
     // El marco, el cálculo de la compu y el salto usan las mismas casillas, también en las esquinas.
     for (const p of P) if (!p.cpu) {
       const forma = new TH.BufferGeometry().setFromPoints([V3(-.5,0,-.5), V3(.5,0,-.5), V3(.5,0,.5), V3(-.5,0,.5), V3(-.5,0,-.5)]);
@@ -120,17 +158,59 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
         if (Math.random() < .5) C.tone(700 + rnd(0,200), 0, .04, 'sine', .025);
       }
     };
+    // Mirar hacia el siguiente surco. Si dos rivales pisan la misma casilla,
+    // salir de ella y ganarla a la vuelta, sin intentar caminar sobre el sitio.
+    const elegir = p => {
+      const mate = P.find(q => q !== p && q.t === p.t);
+      const actual = cellAt(p.x, p.z);
+      let mejor = -1, minimo = Infinity;
+      for (let c = 0; c < NC; c++) {
+        if (c === actual || own[c] === p.t) continue;
+        const x = cx(c % NX), z = cz(Math.floor(c / NX));
+        const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz);
+        // Preferir una pasada continua. Solo reservar el objetivo inmediato
+        // del compañero. Sus posibles acciones futuras son desconocidas.
+        const frente = (dx*p.ix + dz*p.iz) / l;
+        let coste = l - frente * .89 - (own[c] >= 0 ? .92 : 0);
+        if (ocupada[c] & (1 << (1 - p.t))) coste += 2.45;
+        if (mate) {
+          if (mate.goal === c) coste += 3;
+          coste += Math.max(0, 2.4 - Math.hypot(x - mate.x, z - mate.z));
+        }
+        coste += rnd(0, .94 - .12 * p.cpu);
+        if (coste < minimo) { mejor = c; minimo = coste; }
+      }
+      p.goal = mejor;
+    };
+    const guiar = (p, dt) => {
+      p.think -= dt;
+      // Una decisión por intervalo de atención, con prioridad para completar
+      // el trayecto salvo que ya no quede nada que plantar.
+      if (p.think <= 0) {
+        p.think += G.FZ_T(p.cpu, .19);
+        if (p.goal == null || p.goal < 0 || own[p.goal] === p.t ||
+            p.goal === p.casilla || (ocupada[p.goal] & (1 << (1 - p.t)))) elegir(p);
+        if (!p.cd && parcela(p) >= (p.cpu === 3 ? 4 : 5)) p.salpicar = true;
+      }
+      let ix = 0, iz = 0;
+      if (p.goal >= 0) {
+        const dx = cx(p.goal % NX) - p.x, dz = cz(Math.floor(p.goal / NX)) - p.z;
+        const l = Math.max(.39, Math.hypot(dx, dz));
+        ix = dx/l; iz = dz/l;
+      }
+      // Frenar para cambiar de sentido, en vez de invertir el paso en seco.
+      const k = 1 - Math.exp(-dt * 12);
+      p.ix += (ix - p.ix) * k; p.iz += (iz - p.iz) * k;
+    };
     window._tuD = { P, own, cnt };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach(p => { p.cd = Math.max(0, p.cd - dt); pads.cd(p.i, 1 - p.cd / 3.2);
-        if (p.cpu) { p.think -= dt; if (p.think <= 0 || p.goal == null || own[p.goal] === p.t) { p.think = rnd(.35, .7) * (p.cpu === 1 ? 1.5 : 1);
-            // compu: busca el cuadro más cercano que no sea de su equipo (prefiere los del rival, lejos de su compañero)
-            const mate = P.find(q => q !== p && q.t === p.t); let best = -1, bs = 1e9; for (let c = 0; c < NC; c++) { if (own[c] === p.t) continue; const x = cx(c % NX), z = cz(Math.floor(c / NX)); let s = Math.hypot(x - p.x, z - p.z) - (own[c] >= 0 ? .9 : 0) + rnd(0, 1.2); if (mate) s += Math.max(0, 2.5 - Math.hypot(x - mate.x, z - mate.z)) * 1.2; if (s < bs) { bs = s; best = c; } } p.goal = best; }
-          if (p.goal >= 0) { const gx = cx(p.goal % NX), gz = cz(Math.floor(p.goal / NX)), dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l * Math.min(1, l * 2); p.iz = dz / l * Math.min(1, l * 2); }
-          else p.ix = p.iz = 0;
-          if (p.cd <= 0 && Math.random() < dt * 1.5 && parcela(p) >= [6, 5, 4][p.cpu - 1]) splash(p);
-        }
+        if (p.cpu) guiar(p, dt);
+      });
+      // Decidir con las cuatro posiciones del mismo instante.
+      P.forEach(p => {
+        if (p.salpicar) { p.salpicar = false; splash(p); }
         const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(x0 + .3, Math.min(-x0 - .3, p.x + p.ix / l * s * dt)); p.z = Math.max(z0 + .3, Math.min(-z0 - .3, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = (p.mon.userData.lean || 0) + (.15 - (p.mon.userData.lean || 0)) * (1 - Math.exp(-dt * 14));
           p.wake -= dt; if (p.wake <= 0) { p.wake = .18; st.burst(V3(p.x, .12, p.z), ['#cfefff', '#ffffff'], 3, { spd: 1.2, up: .8, size: .22, life: 400 }); } }
         else p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.exp(-dt * 14);

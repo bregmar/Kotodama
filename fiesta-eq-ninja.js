@@ -26,48 +26,60 @@ const RECARGA = 3.6, HUMO = 1.18, RECARGA_HUMO = 4.8;
 const limita = (v, min, max) => Math.max(min, Math.min(v, max));
 const distancia = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-// Una ruta estable por ninja. El desvío es lateral: jamás se opone al avance.
-// En la recta final todos pueden cruzar la luz con el mismo humo, también a mano.
+// Una ruta por ninja. Anticipar la curva sin retroceder cuando el guardia
+// se queda frente a la meta. La lateralidad se elige una vez por partida.
 const correr = (p, guard, ZG, dt, humo) => {
   const falta = p.z - ZG, d = distancia(p, guard);
-  if (falta < 4.45) p.final = true;
-  if (p.final) {
-    const l = Math.hypot(p.x, falta) || 1;
-    p.ix = -p.x / l; p.iz = -falta / l;
-  } else {
-    const lado = p.x0 || p.lado;
-    const peligro = Math.max(0, 1 - d / (R0 + 2.5));
-    const meta = p.x0 * .96 + Math.sign(lado) * peligro * 2;
-    const curva = limita((meta - p.x) * .8, -.87, .87);
-    p.ix += (curva - p.ix) * (1 - Math.exp(-dt * 5));
-    p.iz = -Math.sqrt(1 - p.ix * p.ix);
-  }
+  const lado = Math.sign(p.x0) || p.lado;
+  const peligro = Math.max(0, 1 - d / (R0 + 2.5));
+  const carril = p.x0 * .96 + lado * peligro * 2;
+  const desvio = limita((carril - p.x) * .8, -.85, .85);
+  // Interpolar el ángulo mantiene el paso constante al doblar hacia el centro.
+  const k = limita((falta - 3.35) / 2.2, 0, 1);
+  const a = Math.atan2(-p.x, Math.max(0, falta));
+  const rumbo = a + (Math.asin(desvio) - a) * k * k * (3 - 2*k);
+  p.rumbo += (rumbo - p.rumbo) * (1 - Math.exp(-dt * 8));
+  p.ix = Math.sin(p.rumbo); p.iz = -Math.cos(p.rumbo);
   p.reaccion -= dt;
   if (p.reaccion <= 0) {
-    p.reaccion = G.FZ_T(p.cpu, .19);
+    p.reaccion += G.FZ_T(p.cpu, .19);
     if (d <= R0 + .42 && !p.cd) humo(p);
   }
 };
 const vigilar = (guard, N, ZG, dt, flash) => {
   guard.think -= dt;
   if (guard.think <= 0) {
-    guard.think = (.27 + G.FZ_T(guard.cpu, .15));
-    let riesgo = Infinity, objetivo;
+    const intervalo = .27 + G.FZ_T(guard.cpu, .15);
+    guard.think += intervalo;
+    let riesgo = Infinity, objetivo, juntos = 0;
     for (const p of N) {
-      if (p.out || (p.smoke && guard.cd > p.smoke)) continue;
-      const coste = Math.hypot(p.x, p.z - ZG) + distancia(p, guard) * .46 - (guard.sigue === p ? .82 : 0);
+      if (p.out) continue;
+      const d = distancia(p, guard);
+      if (d <= RFLASH) juntos++;
+      // Solo cuentan desplazamientos observados. El guardia no conoce la
+      // dirección de la palanca ni las decisiones futuras de los ninjas.
+      const primero = p.vistoX == null;
+      p.dx = primero ? 0 : p.x - p.vistoX;
+      p.dz = primero ? 0 : p.z - p.vistoZ;
+      p.vistoX = p.x; p.vistoZ = p.z;
+      // El aro celeste visible marca si el humo se agotará antes de la recarga.
+      if (p.smoke && guard.cd > p.smoke) continue;
+      const coste = Math.hypot(p.x, p.z - ZG) + d * .46 - (guard.sigue === p ? .82 : 0);
       if (coste < riesgo) { riesgo = coste; objetivo = p; }
     }
     guard.sigue = objetivo;
     if (objetivo) {
-      guard.tx = objetivo.x + objetivo.ix * .42; guard.tz = objetivo.z + objetivo.iz * .42;
-      const cerca = distancia(guard, objetivo) < RFLASH - .12;
-      if (cerca && (objetivo.smoke || objetivo.z - ZG < 3 || N.filter(p => !p.out && distancia(p, guard) <= RFLASH).length > 1)) flash();
+      const adelanto = G.FZ_K(guard.cpu, 'g', .74);
+      guard.tx = objetivo.x + objetivo.dx * adelanto;
+      guard.tz = objetivo.z + objetivo.dz * adelanto;
+      if (distancia(guard, objetivo) < RFLASH - .12 &&
+        (objetivo.smoke || objetivo.z - ZG < 3 || juntos > 1)) flash();
     } else { guard.tx = 0; guard.tz = ZG + 1.2; }
   }
   const dx = guard.tx - guard.x, dz = guard.tz - guard.z;
-  const l = Math.max(.8, Math.hypot(dx, dz));
-  guard.ix = dx / l; guard.iz = dz / l;
+  const l = Math.max(.8, Math.hypot(dx, dz)), paso = 1 - Math.exp(-dt * 12);
+  guard.ix += (dx/l - guard.ix) * paso;
+  guard.iz += (dz/l - guard.iz) * paso;
 };
 const avanzar = (p, dt, HW, ZG, ZS) => {
   const l = Math.hypot(p.ix, p.iz);
@@ -164,8 +176,17 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     };
     const avance = (ZS - ZG) / 7.25;
     // El guardia recorre más patio cuando hay tres rutas. Nunca supera la velocidad manual.
-    const ritmo = ninjas.length === 2 ? .58 : 1.66;
-    guard.spd = guard.cpu ? avance * ritmo * (.5 + G.FZ_K(guard.cpu, 'f', .5)) : 3.65;
+    // Con dos rutas el guardia apenas necesita desplazarse para cerrar la
+    // entrada. Dejar margen para que el segundo ninja rodee el haz.
+    const ritmo = ninjas.length === 2 ? .42 : tall ? 1.80 : 1.66;
+    // En el patio estrecho los tres llegan juntos al último tramo. Una
+    // recuperación larga dejaría la luz detenida al pasar los otros dos.
+    const ajustado = tall && ninjas.length === 3;
+    guard.recuperar = ajustado ? [0, .54, .44, .42][guard.cpu] : .58 + G.FZ_T(guard.cpu, .26);
+    // Reducir la diferencia entre niveles en el tramo corto en el que
+    // convergen tres atacantes en vertical. Conservar el límite manual.
+    const destreza = ajustado ? [0, .91, 1, 1.01][guard.cpu] : .5 + G.FZ_K(guard.cpu, 'f', .5);
+    guard.spd = guard.cpu ? Math.min(3.65, avance * ritmo * destreza) : 3.65;
     guard.think = .52; guard.tx = guard.x; guard.tz = guard.z;
     const N = [];
     for (let k = 0; k < ninjas.length; k++) {
@@ -183,8 +204,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       const base = aro(.52, .076, C.COLS[i]), meter = aro(.69, .115, 0xff544e);
       base.position.set(x, .07, ZS); meter.visible = false;
       N.push({ i, mon, mats, base, meter, x, z: ZS, x0: x, ix: 0, iz: 0, seen: 0,
-        smoke: 0, cd: 0, out: false, cpu, lado: Math.random() < .5 ? -1 : 1, reaccion: rnd(0, .2),
-        spd: avance * (cpu ? rnd(.78, 1) : 1) });
+        smoke: 0, cd: 0, out: false, rumbo: 0, cpu, lado: Math.random() < .5 ? -1 : 1, reaccion: rnd(0, .2),
+        spd: avance * (cpu ? rnd(.77, .96) + (cpu - 2) * .04 : 1) });
     }
     const byI = {}; N.forEach(p => byI[p.i] = p);
     let caught = 0, won = false, elapsed = 0;
@@ -222,7 +243,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       p.mon.userData.lean = 0; p.base.visible = p.meter.visible = false;
       luz(p, false); act(p.mon, 'fall', .38);
       if (guard.sigue === p) {
-        guard.think = .58 + G.FZ_T(guard.cpu, .26); guard.tx = guard.x; guard.tz = guard.z;
+        guard.think = guard.recuperar; guard.tx = guard.x; guard.tz = guard.z;
       }
       caught++; scb.set(1, caught + '/' + N.length);
       const boton = pads.btns[p.i];

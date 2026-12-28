@@ -118,3 +118,29 @@ O.salir();
 assert.equal(oyentes,0);
 assert.equal(st.upd.length,0);
 console.log('Diez ambientes, empates, remontadas, voz, estéreo, cuenta atrás, premio, pausa y cierre correctos.');
+
+// La campanilla debe sonar al llegar la ráfaga, respetar la distancia y
+// no acumular repiques si dos postes comparten el mismo instante.
+ctx.K.sfx.on=true;
+G.FZ_CURM=null; S.bi=3;
+function rafaga(cerca,habla,plano) {
+  voz=habla;
+  ctx.K.MUS={planoFiesta:()=>plano};
+  st.s.userData={furin:[[cerca?1:14,0,0],[cerca?1.1:15,0,0]]};
+  O.paisaje(S);
+  a.currentTime=1.7;
+  const n=encendidos;
+  st.upd[0](1.7);
+  const primer=encendidos-n;
+  a.currentTime=1.88;
+  st.upd[0](1.88);
+  assert.equal(encendidos-n,primer,'Doble repique de una ráfaga');
+  O.salir();
+  return primer;
+}
+const lejos=rafaga(false,false,'paseo');
+assert.equal(rafaga(true,false,'paseo'),lejos+3);
+assert.equal(rafaga(true,true,'frase'),lejos);
+assert.equal(rafaga(true,false,'mapa'),lejos);
+assert.equal(oyentes,0);
+console.log('Campana a distancia, pulso del viento, silencio de lectura y retirada correctos.');

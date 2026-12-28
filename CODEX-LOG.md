@@ -1,5 +1,50 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #777](https://github.com/bregmar/Kotodama/pull/777) · Publicación de Kotodama 2.34 (v438) · Fiesta y reparación de Matcha
+
+- Integra #769, #770, #771, #772, #773, #774, #775 y #776. Actualiza version.json y sw.js a 438. Pasaron 50 pruebas de Fiesta y la migración local de la caché desde v437 con 19 archivos verificados sin conexión. Tras detectar un error en la tercera simulación de 25 rondas se reparó Matcha y se probaron por separado sus cuatro fases, el marcador y la retirada de controles.
+- Pendiente para Claude. Probar Kinkaku-ji 25 rondas en iPad físico con sonido y mando, guardar el CSV por ronda antes de finalizar la medición y revisar las rondas 16 y 25. Guía en docs/revision/fiesta-sesion438/README.md.
+
+## 2026-12-28 · [PR #776](https://github.com/bregmar/Kotodama/pull/776) · Fiesta · Recupera los cuatro pasos de Matcha y evita que sus controles tapen el tablero
+
+- El panel de Matcha leía S0 fuera de su ámbito y lanzaba una excepción al empezar a calentar. Ahora recibe la lista de participantes del minijuego y al salir de la preparación retira la guía, los botones y las teclas activas, incluso si se interrumpe una fase.
+- Pendiente para Claude. Probar una partida en iPad con entrada táctil y otra con mando, en particular la sustitución del botón único por las dos flechas al batir.
+
+## 2026-12-27 · [PR #775](https://github.com/bregmar/Kotodama/pull/775) · Fiesta · Planos de victoria y empates para 16 duelos y seis minijuegos de equipo
+
+- La cámara sigue a los ganadores al terminar la partida y conserva al grupo en cuadro cuando empatan. Un rótulo identifica el resultado de cada juego durante la celebración.
+- Pendiente para Claude. Revisar el paso al reparto de fichas en iPad vertical con dos mandos y verificar un empate de grupo. Integrar junto al PR #772 para que el mazo quede en el suelo.
+
+## 2026-12-27 · [PR #774](https://github.com/bregmar/Kotodama/pull/774) · Fiesta · Diez diseños de campanillas de viento para los jardines de los tableros
+
+- Cada tablero recibe un diseño de fūrin con forma, colores y colgante propios. La campana y el papel se mecen con distinta amplitud. La escena expone sus ubicaciones al ambiente sonoro.
+- Pendiente para Claude. Comparar la visibilidad de los colgantes al hacer zoom en los diez mapas y medir el coste en iPad físico.
+
+## 2026-12-27 · [PR #773](https://github.com/bregmar/Kotodama/pull/773) · Fiesta · Miradas entre jugadores y gestos al compartir un premio o una pérdida
+
+- Los jugadores siguen a quien está hablando y reaccionan a las ganancias y pérdidas de sus compañeros. La mirada se mantiene en las pausas de la voz. Los dados y los premios conservan el foco cuando es su momento.
+- Pendiente para Claude. Probar una conversación seguida de una tirada y comprobar en iPad que la mirada regrese sin saltos al dado.
+
+## 2026-12-27 · [PR #772](https://github.com/bregmar/Kotodama/pull/772) · Fiesta · Corrige las ventajas de la CPU en Arrozal y Ninjas y ajusta dos finales de equipo
+
+- En Arrozal la CPU respeta la velocidad del jugador, reserva destinos y frena. En Ninjas el guardia observa posiciones y tarda en reaccionar según la dificultad. En Kanabō se completan los saltos tras la última expulsión y en Daruma el bloqueo dura lo mismo en ambas orientaciones.
+- Pendiente para Claude. Contrastar la dificultad de Ninjas en 2 contra 1 con personas y mandos reales. La pareja de CPU ganó 35 de 100 en horizontal y 44 de 100 en vertical.
+
+## 2026-12-27 · [PR #771](https://github.com/bregmar/Kotodama/pull/771) · Fiesta · Apoyo de las plantas, contrapeso y frenadas al caminar y correr
+
+- Se calibra la zancada de cada modelo con 16 muestras tomadas durante la carga. Los pies recuperan altura, los hombros acompañan el paso contrario y el cuerpo responde al giro y la frenada sin escalar las extremidades.
+- Pendiente para Claude. Revisar el deslizamiento de las plantas en pasos rápidos del tablero en iPad. El recorrido está limitado para proteger las rodillas.
+
+## 2026-12-27 · [PR #770](https://github.com/bregmar/Kotodama/pull/770) · Fiesta · Aplausos por filas y campanas al paso del viento
+
+- Dos gradas responden al resultado con palmadas y reflejos estéreo distintos en empate, revancha, equipo y racha. Los fūrin del camino suenan según la distancia, la cámara y el viento del jardín.
+- Pendiente para Claude. Probar la mezcla en altavoces y con Bluetooth. Las campanillas se activan al integrar el jardín de esta serie y no interrumpen la lectura del mapa.
+
+## 2026-12-27 · [PR #769](https://github.com/bregmar/Kotodama/pull/769) · Fiesta · Reduce el trabajo por cuadro y mide las caídas de ritmo por ronda
+
+- Se retiran materiales y lotes que salen de la escena antes del cierre del minijuego. Las figuras flexibles se actualizan al dibujarse y se evita recorrer todo el tablero una vez extra por cuadro. El medidor opcional separa tablero y minijuegos en un gráfico por ronda.
+- Pendiente para Claude. Probar 25 rondas de Kinkaku-ji en el iPad físico y guardar el CSV por ronda antes de pulsar Finalizar.
+
 ## 2026-12-27 · [PR #768](https://github.com/bregmar/Kotodama/pull/768) · Publicación de Kotodama 2.33 (v437) · Fiesta
 
 - Integra #762, #763, #764, #765, #766 y #767. Se actualizan version.json y sw.js a 437. Pasaron 45 pruebas de Node, la migración de caché sin red y una partida acelerada de Kinkaku-ji de 25 rondas con cuatro CPU, 100 turnos y 44 minijuegos. Volvió al menú sin errores. Se mantienen los guardados, las invitaciones y la portada.

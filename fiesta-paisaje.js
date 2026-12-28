@@ -529,6 +529,125 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
     }
   }
 };
+// Fūrin de los caminos. Forma de la campana, esmalte, borde, papel,
+// envés y motivo. El bambú y el nudo comparten el mismo dibujo instanciado.
+const talleres = {
+  sensoji:   ['farol', 0xd72832,0xffbb55,0xffebb5,0xa02638,6],
+  chureito:  ['flor',  0xeb6281,0xffd5c0,0xffb0bc,0xc52952,5],
+  katsuoji:  ['bola',  0xd82e21,0xffb136,0xffd66a,0x851629,4],
+  kinkakuji: ['bronce',0x087377,0xffc246,0xffbd36,0x007876,8],
+  ginkakuji: ['bronce',0x5652a9,0xc7efff,0xaeceff,0x49318b,6],
+  yasaka:    ['farol', 0xde4020,0xffe399,0xf95132,0x831343,5],
+  nara:      ['bola',  0x984022,0xffbb63,0xffdd85,0x984022,3],
+  shibuya:   ['flor',  0x743ac2,0x6ffaf5,0xff57af,0x382486,4],
+  kasuga:    ['farol', 0x24656a,0x9df6c4,0xa4fee1,0x133056,8],
+  zojoji:    ['flor',  0x1d5792,0xa6eaff,0xf65044,0x152858,6]
+};
+function campanas(st,id,centros) {
+  if (localStorage.kFzFurin==='0' || !talleres[id]) return;
+  const TH=T(), sitios=[];
+  // Usar solo apoyos validados por el jardín. La tira cuelga sobre las
+  // flores, con un corredor de paso libre a ambos lados de la calzada.
+  for(const p of centros) {
+    if(sitios.some(q=>(q[0]-p[0])**2+(q[2]-p[2])**2<36)) continue;
+    sitios.push(p);
+    if(sitios.length>=12) break;
+  }
+  if(!sitios.length) return;
+  const [tipo,esmalte,oro,papel,tinta,lados] = talleres[id];
+  const xyz=[],rgb=[],bisagra=[],c=new TH.Color(), tau=2*Math.PI;
+  const cara=(a,b,d,color,k=0) => {
+    xyz.push(...a,...b,...d); c.set(color);
+    for(let i=0;i<3;i++){rgb.push(c.r,c.g,c.b);bisagra.push(k);}
+  };
+  const rect=(a,b,c,d,col,k)=>{cara(a,b,c,col,k);cara(a,c,d,col,k);};
+  const torno=(x,filas,k=0,n=12)=>{
+    for(let j=1;j<filas.length;j++){
+      const [y0,r0]=filas[j-1], [y1,r1,col]=filas[j];
+      for(let i=0;i<n;i++){
+        const vert=(u,r,y)=>[x+r*Math.cos(tau*u/n),y,r*Math.sin(tau*u/n)];
+        const a=vert(i,r0,y0),b=vert(i+1,r0,y0),d=vert(i,r1,y1),e=vert(i+1,r1,y1);
+        if(r0) cara(a,d,b,col,k);
+        if(r1) cara(b,d,e,col,k);
+      }
+    }
+  };
+  // Pie de piedra, dos nudos de caña, punta sellada con laca.
+  const madera=0xad7339, sombra=0x5c3025, luz=0xe6b45e;
+  torno(-.295,[[-.085,.146],[.105,.112,0x4e5053],[.126,.077,0xaaa18c],
+    [.15,.045,sombra],[.49,.044,madera],[.513,.055,oro],[.55,.055,sombra],
+    [.564,.044,luz],[1.276,.043,madera],[1.287,.052,luz],[1.32,.052,sombra],
+    [1.345,.043,oro],[1.51,.043,madera],[1.548,.054,sombra],[1.588,.054,oro],[1.59,0,sombra]],0,8);
+  const v=(x,i)=>[x,1.428+.035*Math.cos(i*tau/8),.035*Math.sin(i*tau/8)];
+  for(let i=0;i<8;i++) {
+    rect(v(-.38,i),v(-.38,i+1),v(.23,i+1),v(.23,i),i<3?luz:madera);
+    cara([.23,1.428,0],v(.23,i),v(.23,i+1),sombra);
+  }
+  torno(-.295,[[1.369,.064],[1.39,.071,sombra],[1.449,.075,esmalte],[1.481,.069,oro],[1.494,.045,sombra]],0,8);
+  const x=.088;
+  const perfiles={
+    farol:[[1.035,.112],[1.085,.139],[1.185,.14],[1.215,.13]],
+    flor:[[1.035,.168],[1.114,.114],[1.168,.126],[1.215,.109]],
+    bola:[[1.035,.109],[1.097,.157],[1.154,.153],[1.215,.118]],
+    bronce:[[1.035,.172],[1.073,.142],[1.154,.128],[1.215,.119]]
+  };
+  const perfil=perfiles[tipo], r=perfil[0][1];
+  torno(x,[[.445,0],[.47,.026,tinta],[.88,.008,oro],[.927,.039,oro],[.96,.024,tinta],
+    [1.012,.011,tinta],[1.012,r*.91,sombra],[1.03,r,oro],[1.05,r,oro],
+    ...perfil.slice(1).map(([y,r],i)=>[y,r,i===1 && tipo==='farol'?papel:esmalte]),
+    [1.225,.112,oro],[1.262,.065,esmalte],[1.28,.028,oro],[1.293,.011,sombra],[1.428,.011,tinta]],1);
+  // Tira de papel plegada, dos caras. Una roseta recortada con el número
+  // de puntas del santuario. Las dos caras oscilan con el mismo pivote.
+  const borde=(u,y,z)=>[x+u+.024*Math.sin(10*y),y,z];
+  for(let i=0;i<6;i++) {
+    const y=.43+i*.068;
+    rect(borde(-.08,y,0),borde(.08,y,0),borde(.08,y+.068,0),borde(-.08,y+.068,0),
+      i===0?tinta:i===5?oro:papel,2);
+  }
+  for(const lado of [-1,1]) for(let i=0;i<lados;i++) {
+    const p=(j,r)=>[x+r*Math.cos(j*tau/lados),.64+r*Math.sin(j*tau/lados),.004*lado];
+    rect(p(i,0),p(i+.28,.035),p(i+.5,.065),p(i+.72,.035),tinta,2);
+  }
+  const geo=new TH.BufferGeometry();
+  geo.setAttribute('position',new TH.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('color',new TH.Float32BufferAttribute(rgb,3));
+  geo.setAttribute('colgante',new TH.Float32BufferAttribute(bisagra,1));
+  geo.computeVertexNormals();
+  const mat=new TH.MeshStandardMaterial({vertexColors:true,side:TH.DoubleSide,roughness:.62});
+  const m=new TH.InstancedMesh(geo,mat,sitios.length), pose=new TH.Object3D();
+  const reloj={value:0}, quieto=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sc=st.s;
+  sitios.forEach(([x,y,z],i)=>{
+    pose.position.set(x,y,z);
+    pose.rotation.y=.53*Math.sin(2.4*i+z);
+    pose.updateMatrix(); m.setMatrixAt(i,pose.matrix);
+  });
+  if(!quieto) {
+    mat.onBeforeCompile=sh=>{
+      sh.uniforms.hora=reloj;
+      sh.vertexShader='attribute float colgante; uniform float hora;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        if (colgante>.5) {
+          vec2 pos=instanceMatrix[3].xz;
+          float fase=pos.x*.31+pos.y*.22;
+          float soplo=smoothstep(.52,.98,sin(hora*.73+fase));
+          float a=(.043+.122*soplo)*sin(hora*4.2+fase);
+          vec2 p=transformed.xy-vec2(.088,1.428);
+          transformed.xy=vec2(.088,1.428)+mat2(cos(a),sin(a),-sin(a),cos(a))*p;
+          if(colgante>1.5) {
+            float k=1.-smoothstep(.41,.84,position.y);
+            transformed.xz+=k*vec2(.052,.098)*sin(hora*5.7+fase+position.y*4.)*(.46+soplo);
+          }
+        }`);
+    };
+    mat.customProgramCacheKey=()=> 'fz-furin1';
+    st.upd.push(t=>{if(st.s===sc) reloj.value=t;});
+  }
+  m.name='fz-furin'; m.receiveShadow=true;
+  sc.add(m);
+  if(!quieto) sc.userData.furin=sitios;
+}
+
 const borders = (st, S, id) => {
   const palette = gardens[id], TH = T(), tk = G.FZ_TK;
   if (!palette || !tk) return;
@@ -665,6 +784,7 @@ const borders = (st, S, id) => {
   group.receiveShadow = true;
   group.name = 'fz-borduras'; st.s.add(group);
   visitGarden(st, S, id, centers);
+  campanas(st,id,centers);
 };
 G.FZ_PAIS.borders = borders;
 })();

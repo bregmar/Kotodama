@@ -26,13 +26,24 @@
     #ruta i{flex:1;background:#455473;border-radius:3px}
     #ruta .vista{background:#76e6c5}#ruta .fallo{background:#ff9874}
     #sesion,#rescate{width:100%;margin-top:8px}
+    #historia{background:#0b1930;border-radius:12px;padding:10px;margin-top:10px;font-size:13px}
+    #historia span{color:#8bf3de}#historia em{color:#ffc784;font-style:normal}
+    #serie{height:56px;display:flex;gap:2px;align-items:end;margin:6px 0;
+      background:repeating-linear-gradient(0deg,#314064 0px 1px,transparent 1px 14px)}
+    #serie div{display:flex;align-items:end;flex:1;height:100%;max-width:22px}
+    #serie b{flex:1;background:#76e6c5;border-radius:2px 2px 0 0}
+    #serie b+b{background:#ffbb69}#lectura{white-space:pre-line}
     </style><section id="panel" hidden aria-label="Rendimiento de la sesión">
     <strong id="zona">Rendimiento de la sesión</strong>
     <div id="ritmo"><div>Ritmo del navegador<b id="hz">Midiendo…</b></div><div>Intervalo P95<b id="p95">—</b></div></div>
     <output aria-live="off"></output>
     <div id="rondas" hidden>
       <h3 id="tramo"></h3><div id="ruta" aria-hidden="true"></div>
-      <div id="detalle"></div><button id="sesion">Guardar CSV por ronda</button>
+      <div id="detalle"></div>
+      <div id="historia"><span>Tablero</span> · <em>Minijuegos</em> · Hz por ronda
+        <div id="serie" aria-hidden="true"></div><div id="lectura"></div>
+      </div>
+      <button id="sesion">Guardar CSV por ronda</button>
     </div>
     <button id="rescate" hidden></button>
     <aside hidden><span></span><button id="previo">Guardar CSV anterior</button></aside>
@@ -146,6 +157,29 @@
     const rate = i => r.frames[i] ? hz(r,i) + ' Hz' : '—';
     el('#detalle').textContent = 'Tablero ' + rate(0) + ' · Minijuegos ' + rate(1) +
       ' · Errores y pérdidas WebGL en la partida ' + incidents;
+    // Exigir dos segundos de juego para no destacar una sola muestra
+    // durante el cambio de escena como si representara toda la ronda.
+    const min = [null,null], limite = rounds.some(x =>
+      [0,1].some(i => x.ms[i] >= 2000 && hz(x,i)>65)) ? 120 : 60;
+    const barras = Array(r.total).fill('<div></div>');
+    let peor = rounds[0];
+    for (const x of rounds) {
+      if (x.max > peor.max) peor = x;
+      barras[x.num-1] = '<div>' + [0,1].map(i=>{
+        const valor = x.ms[i] >= 2000 ? hz(x,i) : 0;
+        if (valor && (!min[i] || valor < min[i].valor)) min[i] = {valor, num:x.num};
+        return '<b style="height:'+Math.min(100,Math.round(valor*100/limite))+'%"></b>';
+      }).join('') + '</div>';
+    }
+    const serie = el('#serie'), html = barras.join('');
+    if (serie.dataset.chart !== html) {
+      serie.innerHTML = html;
+      serie.dataset.chart = html;
+    }
+    const bajas = min.map((v,i)=>v && ((i ? 'Minijuegos' : 'Tablero') +
+      ' · mínimo ' + v.valor + ' Hz en ronda ' + v.num)).filter(Boolean);
+    el('#lectura').textContent = ['Escala hasta '+limite+' Hz',...bajas,
+      'Mayor intervalo · '+Math.round(peor.max)+' ms en ronda '+peor.num].join('\n');
   }
   function sample() {
     let i = 0, n = Math.ceil(.95 * count);
