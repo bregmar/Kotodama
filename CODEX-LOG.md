@@ -37,6 +37,7 @@
 - Gestiona los errores de Web Audio al decodificar una pista incompleta en música, premios, tienda y final de prueba. Incluye las pistas de RPG que precarga la aplicación al abrir. No se cambian archivos de sonido.
 - El panel opcional ?rendimiento=1 anota por separado la duración, las entradas y los fallos de cada minijuego. Se pueden valorar las ganas de repetir, la comprensión y la dificultad, y guardar un CSV local sin nombres. Las capturas usan respuestas simuladas.
 - Pasaron las pruebas de almacenamiento y recuperación del medidor, con 25 rondas simuladas. En Chromium se comprobaron 25 cambios de escena con 25 acciones y cero salidas accidentales. Con tres respuestas de audio vacías se pasó de tres errores sin gestionar a cero.
+- Al combinar #814 a #819 pasaron las 78 pruebas de Fiesta. Terminaron dos partidas aceleradas de 25 rondas con entradas simuladas y sin dibujar los fotogramas. La última cubrió 100 turnos y 38 minijuegos sin errores registrados. Se midieron 2.961 poses en 21 modelos y se revisaron por separado Tanuki y Hakuryū. [Comparativas y límites de la prueba](docs/revision/fiesta-sesion444/RESULTADOS.md).
 - Pendiente para Claude. Hacer 25 rondas en Kinkaku-ji a velocidad normal, con música, altavoces del iPad y mando Bluetooth junto a un jugador táctil. Exportar los dos informes antes de Finalizar. Ver la guía de prueba en docs/revision/fiesta-sesion444/README.md.
 
 ## 2026-12-28 · [PR #793](https://github.com/bregmar/Kotodama/pull/793) · Publicación de Kotodama 2.36 (v440) · Siete mejoras de Fiesta
