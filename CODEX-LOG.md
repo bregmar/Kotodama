@@ -24,6 +24,10 @@ Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto
 
 Revisa ocho duelos y cinco juegos de grupo. Incluye la retirada de la mano en Pum-Mochi, los anillos en Avioncitos, el aviso del hielo, el medidor de Matcha, la frenada de Shinkansen y la trayectoria de Sumo. 39 partidas automáticas completadas y 26 capturas. Pendiente comprobar legibilidad, sonido y mandos físicos en familia.
 
+## 2026-12-28 · [PR #872](https://github.com/bregmar/Kotodama/pull/872) · Fiesta · Diez finales de tablero y luz reflejada durante la partida
+
+Los diez tableros reciben un anfitrión, un saludo, una trayectoria y una paleta de despedida. Regresa la música propia del tablero si estaba activa. El sol, la luz de relleno y el agua comparten la progresión de la partida. Se revisaron los diez escenarios de podio en Chromium, con capturas del escenario en el mismo instante de la entrada, sin interfaz. Pendiente de validación. Comprobar la mezcla de sonido, brillo y fluidez de las diez ceremonias en Safari físico.
+
 ## 2026-12-28 · [PR #861](https://github.com/bregmar/Kotodama/pull/861) · Fiesta · Pesca de Koi, Agua Pura y Farol de Humo en movimiento
 
 Ajusta postura y salto del koi, bancos adaptativos y referencias de precisión en Agua Pura y Farol de Humo. Incluye 18 capturas y 30.000 ensayos de puntería. Pendiente confirmar la lectura de los medidores en familia y en Safari.
