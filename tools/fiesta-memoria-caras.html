@@ -1,0 +1,61 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiesta · Datos de las expresiones</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10162c;color:#fff4db;font:16px/1.5 system-ui}
+main{width:min(90%,720px);margin:7vh auto}small{color:#8ce4ce;font-weight:800;letter-spacing:2px}
+h1{font-size:clamp(23px,5vw,36px);line-height:1.13}p{color:#c7cfe9}
+article{margin:16px auto;padding:10px 18px;background:#1f2845;border-radius:12px}
+b{color:#ffdc94}span{float:right}output{color:#8ce4ce;font-size:19px;font-weight:bold}
+</style>
+<main><small>FIESTA · MEMORIA</small><h1>Al volver a crear una cara</h1>
+<p>Se carga cada figura dos veces. La cifra indica cuántos datos de expresión y de iris duplica la segunda figura.</p>
+<section></section><output>Preparando modelos</output>
+<p>Las dos figuras deben poder hacer gestos distintos. El recuento solo incluye las tablas faciales en memoria de JavaScript.</p></main>
+<script>window.K={};</script>
+<script src="vendor/three.js"></script><script src="caras.js"></script>
+<script src="fiesta-boards.js"></script><script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script><script src="fiesta-anim.js"></script>
+<script>
+(async()=>{
+ const valores=b=>(b/1048576).toFixed(2).replace('.',',')+' MiB';
+ const medir=async id=>{
+   const g=await K.games._fzPjMon(id,1.4), canales=[], caras=[];
+   g.traverse(o=>{
+     const geo=o.geometry;
+     if(geo?.userData.caraM==null)return;
+     caras.push(o);
+     canales.push(...geo.morphAttributes.position.slice(geo.userData.caraM));
+     if(geo.attributes.fzIris)canales.push(geo.attributes.fzIris);
+   });
+   if(!canales.length)throw Error('Falta cara de '+id);
+   return {caras,canales};
+ };
+ const resultado=[];
+ for(const id of ['neko','kodama','kitsune','kappa']){
+   const a=await medir(id), b=await medir(id);
+   let bytes=0, total=0;
+   if(a.canales.length!==b.canales.length)throw Error(id);
+   for(const [i,x] of a.canales.entries()){
+     const y=b.canales[i];
+     if(x===y||x.count!==y.count||x.count*3!==x.array.length||
+        !x.array.every((v,n)=>Number.isFinite(v)&&v===y.array[n]))throw Error('Datos de '+id);
+     total+=y.array.byteLength;
+     if(x.array.buffer!==y.array.buffer)bytes+=y.array.byteLength;
+   }
+   for(const [i,o] of a.caras.entries()){
+     const j=o.geometry.userData.caraM;
+     const influencias=b.caras[i].morphTargetInfluences, inicial=influencias[j];
+     o.morphTargetInfluences[j]=1-inicial;
+     o.geometry.dispose();
+     if(influencias[j]!==inicial)throw Error('Gesto compartido en '+id);
+   }
+   resultado.push({id,bytes,total});
+   const fila=document.createElement('article');
+   fila.innerHTML='<b>'+id[0].toUpperCase()+id.slice(1)+'</b><span>'+valores(bytes)+'</span>';
+   document.querySelector('section').append(fila);
+ }
+ document.querySelector('output').textContent=valores(resultado.reduce((s,r)=>s+r.bytes,0))+' duplicados en cuatro caras';
+ window.resultado=resultado;
+})();
+</script></html>

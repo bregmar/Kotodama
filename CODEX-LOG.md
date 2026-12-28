@@ -94,6 +94,8 @@
 
 - Reutiliza la superficie de sombras entre dos escenas compatibles. Se redibuja con la cámara y el sol correctos y se conserva la liberación al salir.
 - Evita recorrer dos veces los mismos materiales del tablero. En el ensayo WebGL de 25 cambios de escena y regreso se pasó de 26 superficies creadas a 1 y el máximo simultáneo bajó de 2 a 1.
+- En caras.js las fichas comparten los datos fijos del iris y de las expresiones. Sus gestos y recursos de GPU siguen separados. En cuatro figuras repetidas se evitaron 8,21 MiB en copias de esas tablas.
+- En la simulación de Kinkaku-ji se completaron 25 rondas con cuatro CPU, 100 turnos y 33 minijuegos. Cero geometrías y texturas al cerrar. Reloj acelerado, sin audio y con dibujo parcial, antes de añadir la optimización de las caras.
 - Pendiente para Claude. Contrastar en iPad físico una partida de 25 rondas con cuatro jugadores, sombras, audio y minijuegos. Revisar memoria, temperatura y tiempo de fotograma.
 
 ## 2026-12-27 · [PR #775](https://github.com/bregmar/Kotodama/pull/775) · Fiesta · Planos de victoria y empates para 16 duelos y seis minijuegos de equipo

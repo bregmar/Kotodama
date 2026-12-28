@@ -34,8 +34,19 @@
   C._vMat = vMat;
   // calcula los morphs de cada malla del modelo. Los puntos medidos están en el espacio del modelo (root).
   // Rapidez (2026-12-19): los morphs de la cara dan siempre lo mismo para el mismo personaje de la Fiesta; se calculan
-  // una vez y luego se copian (antes costaba ~50 ms cada vez que el personaje salía en un minijuego)
+  // una vez por clave de geometría. Cada cara anima sus propias influencias sobre esos desplazamientos fijos.
   const MEMO = new Map(); C._memo = MEMO;
+  // Float32BufferAttribute copia incluso una entrada Float32Array. Las tablas
+  // de Fiesta, ya calculadas en MEMO, son de solo lectura. Compartir los datos,
+  // manteniendo separados los atributos, versiones y avisos de subida a GPU.
+  // Arena y los modelos sin clave conservan sus propios datos.
+  const canal = (TH, datos, clave) => {
+    if (!clave) return new TH.Float32BufferAttribute(datos, 3);
+    const atributo = new TH.Float32BufferAttribute(0, 3);
+    atributo.array = datos;
+    atributo.count = datos.length / 3;
+    return atributo;
+  };
   // Estos dos modelos miran a +X y no tienen articulaciones de oreja.
   // Pivotes medidos en reposo, en coordenadas del modelo, no del esqueleto.
   const ears = {
@@ -244,11 +255,11 @@
           const Fo = labio * (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
       if (mck) MEMO.set(mck, { D, any, ojo }); }
       if (any && ojo) {
-        g.setAttribute('fzIris', new TH.Float32BufferAttribute(ojo, 3));
+        g.setAttribute('fzIris', canal(TH, ojo, mck));
         ojos.set(o, pupila);
         C.iris(o);
       }
-      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + targets[k]; return at; }));
+      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = canal(TH, A, mck); at.name = 'cara_' + targets[k]; return at; }));
       g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
     return out.length ? out : null; };
   // animación → gesto (y cuánto dura si no se dice)
