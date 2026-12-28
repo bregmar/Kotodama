@@ -47,7 +47,7 @@ function abrir(s,tipo) {
     const j=st.upd.indexOf(paso);if(j!==-1)st.upd.splice(j,1);
     liberar(sc);
   };
-  let actor,visitante,lluvia;
+  let actor,visitante,lluvia,escudo,ataque=0,inverso=1;
   function paso(_,dt){
     if(!dt||fin)return;
     t+=Math.min(dt,.06);eco=Math.max(0,eco-dt*1.7);
@@ -62,6 +62,11 @@ function abrir(s,tipo) {
     cam.lookAt(lado?distancia*a*.176:0,lado?2.55:2.32-distancia*.085,0);
     const arco=Math.sin(u*1.67);
     if(visitante){
+      if(escudo){
+        escudo.rotation.z=inverso*(u*(ataque===2?.56:.17)+golpe*.34);
+        escudo.scale.setScalar(ataque===1?.79+.12*arco:ataque===2?1.04+.05*arco:.93);
+        escudo.material.emissiveIntensity=(ataque===0?.22:.47)+golpe*.28;
+      }
       G.FZ_DESPERTAR.saludar(visitante,id,u,1,modo===3?.53:golpe*.28);
       actor.position.set(0,2.94+arco*.12-(modo===3?.56:0),.28-golpe*.82);
       actor.scale.setScalar(id==='katsuoji'?1.11:1.31);
@@ -106,7 +111,8 @@ function abrir(s,tipo) {
         const a=i*Math.PI/12,x=Math.sin(a),y=Math.cos(a);
         corona.add('box',x*2.78,2.7+y*2.78,-1.5,.055,i%2?.22:.7,.07,oro,0,0,-a);
       }
-      poner(corona,0,0,0,.25);
+      escudo=poner(corona,0,2.7,0,.25);
+      escudo.geometry.translate(0,-2.7,0);
       for(const d of [-1,1]){
         const mano=B().add('sph',0,.02,0,1.12,1.13,1.03,piel);
         for(let i=0;i<3;i++)mano.add('sph',-.34+i*.34,.28,.36,.41,.53,.51,piel);
@@ -164,7 +170,10 @@ function abrir(s,tipo) {
     }
     st.orbOn=false;st.finFeria=cerrar;st.render2=pintar;
     st.upd.push(paso);barra.classList.add('fz-en-isla');
-    const show={nombre,cerrar,actualizar(k,n=0){modo=k;eco=1;estrellas=k===3;
+    const show={nombre,cerrar,ataque(k,color,j){
+      ataque=k;inverso=j?-1:1;
+      escudo?.material.emissive.setHex(color);
+    },actualizar(k,n=0){modo=k;eco=1;estrellas=k===3;
       cintas.forEach((o,i)=>{o.visible=i<n;sellos[i].forEach((m,j)=>m.visible=j===s.mec.feria.firmas[i]);o.scale.setScalar(estrellas&&i===s.mec.feria.estrella?1.26:1);});}};
     vivos.set(s,show);
     return show;
@@ -234,11 +243,11 @@ function cortejo(s,f,inicio){
     }
     if(!grupo)return;
     const u=tiempo/dur,k=Math.min(1,u*6,(1-u)*6);
-    const ori=s.pl[s.cur]?.obj?.position||s.pl[s.ord?.[0]||0].obj.position;
+    const ori=s.pl[desfile?f.guia:s.cur]?.obj?.position||s.pl[s.ord?.[0]||0].obj.position;
     q.quaternion.copy(st.cam.quaternion);
     for(let i=0;i<grupo.count;i++){
       if(desfile){
-        const fila=Math.floor(i/20),x=1.34*(i%20-10)+u*27-12-fila*.42,z=1.49*(fila-2);
+        const fila=Math.floor(i/20),x=(f.senda?-1:1)*(1.34*(i%20-10)+u*27-12-fila*.42),z=1.49*(fila-2);
         const altura=.38*Math.sin(i+tiempo*4)+.52*Math.sin(x*.65+fila);
         const escala=.78+.17*Math.cos(i*3.63);
         situar(grupo,i,ori.x+x,ori.y+2.7+altura,ori.z+z+.52*Math.sin(x*.6),k*escala);

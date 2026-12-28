@@ -107,42 +107,96 @@ function asalto(vida,ataques,embiste) {
   const golpes=ataques.filter(a=>a===0).length;
   return Math.max(0,vida-golpes+(embiste&&!proteccion?2:0));
 }
+// La segunda oleada contesta a la primera. El orden corresponde a los
+// asientos del turno, sin revelar el resultado de ninguna tirada futura.
+const escuelas={
+  sensoji:['Las dos campanas','Eco del portal','Campana', '2000','0002',0xefa249],
+  chureito:['Tifón de pétalos','Vuelo en picado','Abanico','1010','0202',0xff91be],
+  katsuoji:['Siete caídas','Salto del Daruma','Pincel','0200','1000',0xf56053],
+  kinkakuji:['Ola del espejo','Reflejo del lago','Espejo','2010','0102',0x6decdf],
+  ginkakuji:['Eclipse de plata','Luna creciente','Luna','0202','2020',0xb2b9ff],
+  yasaka:['Cadena de rayos','Doble trueno','Tambor','0120','2100',0xc798ff],
+  nara:['Estampida','Bosque dormido','Flauta','1100','0020',0xaee873],
+  shibuya:['Cruce de neón','Último convoy','Señal','1020','2010',0x44e4ff],
+  kasuga:['Luces del cedro','Senda de brasas','Farol','2200','0011',0xf2a955],
+  zojoji:['Viento del alba','Sol naciente','Pluma','0210','0021',0xffcf61]
+};
+function oleada(id,n,k,voltear){
+  const e=escuelas[id]||escuelas.sensoji;
+  const orden=Array.from(e[3+k],Number);
+  // En partidas de dos o tres se conserva al menos un contragolpe.
+  const notas=orden.slice(0,n);
+  if(!notas.some(Boolean))notas[n-1]=orden.find(Boolean);
+  if(!notas.includes(0))notas[n-1]=0;
+  if(voltear)notas.reverse();
+  return {nombre:e[k],util:e[2],notas,color:e[5]};
+}
+function resolver(notas,elecciones){
+  let puntos=0,serie=0,max=0;
+  for(let j=0;j<notas.length;j++){
+    if(notas[j]===elecciones[j]){
+      serie++;max=Math.max(max,serie);
+      // La campana rompe la coraza. El escudo refleja un solo impacto.
+      puntos+=notas[j]===2?2:1;
+    }else serie=0;
+  }
+  return {puntos,max};
+}
+const runas=[
+ '<path d="M5 26L20 5L28 3L26 11L9 28ZM5 15L17 27" stroke-width="3"/>',
+ '<path d="M16 2L28 7V14Q28 24 16 30Q4 24 4 14V7Z"/><path d="M16 8V22" fill="none"/>',
+ '<path d="M16 1L20 11L31 16L20 20L16 31L11 20L1 16L11 11Z"/>'
+];
+function senal(n,j,estado){
+  return '<i class="ff-nota '+estado+'" aria-hidden="true"><svg viewBox="0 0 32 32">'+runas[n]+'</svg>'+(j>=0?'<b>'+(j+1)+'</b>':'')+'</i>';
+}
 async function guardian(A,f) {
-  const s=A.S, n=s.pl.length, total=n*2-1;
-  const show=G.FZ_NOCHE?.ver(s), nombre=show?.nombre||'Goro';
-  let vida=total;
-  const peligro=Math.random()<.5?0:1;
+  const s=A.S, n=s.pl.length, id=G.FZ_BOARDS?.[s.bi]?.id;
+  const show=G.FZ_NOCHE?.ver(s), nombre=show?.nombre||G.FZ_NOCHE?.ficha(s)?.[0]||'Goro';
+  const espejo=Math.random()<.5, plan=[0,1].map(k=>oleada(id,n,k,espejo));
+  const total=plan.reduce((v,w)=>v+resolver(w.notas,w.notas).puntos,0)-1;
   const orden=s.ord?.length===n?s.ord:s.pl.map((_,i)=>i);
-  for(let k=0;k<2&&vida;k++){
-    const golpe=k===peligro, acciones=[];
-    show?.actualizar(golpe?1:0);
-    for(const i of orden) {
-      const cubierto=acciones.includes(1), pendientes=n-acciones.length;
-      const pista=golpe?(cubierto?'Escudo listo. ¡Todos al ataque!':'¡Embestida! Hace falta un escudo o recupera 2.'):'¡Está cansado! Es momento de atacar.';
-      const op=await elegir(A,i,demonio(vida,Number(golpe),total),'Contra '+nombre+' · '+(k+1)+'/2',
-        pista+(show?'<meter min="0" max="'+total+'" value="'+vida+'"></meter>':' Le quedan ')+vida+' de fuerza.',
-        [ficha('Golpe','Resta 1'),ficha('Escudo',cubierto?'Ya está cubierto':'Protege al grupo')],
-        golpe&&!cubierto&&pendientes===1?1:0);
+  let vida=total,racha=0;
+  for(const [k,w] of plan.entries()){
+    const acciones=[],nombres=['Golpe','Escudo',w.util];
+    for(const i of orden){
+      const pos=acciones.length,actual=w.notas[pos];
+      show?.ataque?.(actual,w.color,k);
+      show?.actualizar(actual===1?1:0);
+      const fila=w.notas.map((a,j)=>senal(a,j,j===pos?'turno':j>pos?'futura':a===acciones[j]?'hecha':'fallo')).join('');
+      const texto=['Ataca el punto débil','Devuelve el ataque','Rompe la coraza'][actual];
+      const paso=pos?acciones[pos-1]===w.notas[pos-1]?'¡Acierto! ':'¡Sigue! ':'';
+      const op=await elegir(A,i,demonio(vida,actual===1,total),w.nombre+' · '+(k+1)+'/2',
+        '<span class="ff-ritmo">'+fila+'<strong>'+vida+' / '+total+'</strong></span>'+
+        paso+texto+' con '+nombres[actual]+'.',
+        nombres.map((v,j)=>ficha(senal(j,-1,actual===j?'fz-listo':'')+v,['Resta 1','Refleja 1','Resta 2'][j])),actual);
       if(!vivo(s))return;
       acciones.push(op);
-      show?.actualizar(op?1:2);
-      A.act(s.pl[i].obj,op?'bow':'fist',.85);
+      const acierto=op===actual;
+      if(acierto)vida=Math.max(0,vida-(actual===2?2:1));
+      show?.actualizar(acierto?2:1);
+      A.act(s.pl[i].obj,op===1?'bow':op===2?'wave':'fist',.85);
+      if(A.human(i)&&acierto)G.FZ_FINAL?.snd?.taiko?.(0,.52);
     }
-    vida=Math.min(total,asalto(vida,acciones,golpe));
+    const carga=resolver(w.notas,acciones);
+    racha=Math.max(racha,carga.max);
     show?.actualizar(vida?2:3);
-    G.FZ_FINAL?.snd?.taiko?.(0,.73);
-    if(!k&&vida)await revelar(A,demonio(vida,Number(!golpe),total),
-      golpe&&!acciones.includes(1)?nombre+' recuperó fuerzas':'¡Juntos sumamos!',
-      'Le quedan '+vida+' de fuerza. '+(!golpe?'En la próxima, que alguien proteja.':'Ahora descansa. ¡A por él!'));
+    if(!k)await revelar(A,demonio(vida,1,total),racha===n?'¡Cadena perfecta!':nombre+' cambia de táctica',
+      'Le quedan '+vida+' de fuerza. Llega «'+plan[1].nombre+'».');
     if(!vivo(s))return;
   }
-  f.victoria=vida===0;
+  f.victoria=vida===0; f.cadena=racha;
   const lider=Math.max(...s.pl.map(p=>p.lan||0));
   if(f.victoria) s.pl.forEach((p,j)=>{A.addF(j,p.lan<lider?2:1);A.act(p.obj,'cheer',2);});
   await revelar(A,demonio(vida,0,total),f.victoria?'¡Guardianes del festival!':nombre+' se despide',
     f.victoria?'Una ficha por persona. Si tienes menos sellos que el líder, ganas dos.':'Esta vez resistió. Nadie pierde fichas.');
 }
 const deseos=['Que lluevan fichas','Que me protejan','Que gane mi grupo'];
+const cuentos=[
+ ['Luna de la abundancia','Carpa de oro','Mil grullas de fortuna'],
+ ['Escudo de luna','Guardiana del río','Las alas del refugio'],
+ ['Una luna para todos','El río que nos une','La bandada de amigos']
+];
 async function deseo(A,f) {
   const s=A.S, tiras=[], dedicatorias=['en el cielo','junto al río','con mis amigos'];
   f.firmas=[];
@@ -162,23 +216,38 @@ async function deseo(A,f) {
     G.FZ_NOCHE?.ver(s)?.actualizar(2,tiras.length);
   }
   const j=Math.floor(Math.random()*tiras.length), k=tiras[j];
-  f.cintas=tiras; f.estrella=j;
+  f.cintas=tiras; f.estrella=j;f.brilla=s.round+1;
   G.FZ_NOCHE?.ver(s)?.actualizar(3,tiras.length);
   if(!k)A.addF(j,3);
   else if(k===1)s.pl[j].deseoFeria=true;
   else s.pl.forEach((p,i)=>A.addF(i,1));
   A.act(s.pl[j].obj,'cheer',2);
   G.FZ_FINAL?.snd?.chime?.(.04);
-  await revelar(A,ramas(tiras,j),'La estrella de '+A.esc(s.pl[j].name),
-    '«'+deseos[k]+', '+dedicatorias[f.firmas[j]]+'». '+['Gana 3 fichas.','La próxima roja no le quita fichas.','Todos ganan una ficha.'][k]);
+  await revelar(A,ramas(tiras,j),cuentos[k][f.firmas[j]],
+    A.esc(s.pl[j].name)+' · «'+deseos[k]+', '+dedicatorias[f.firmas[j]]+'». '+['Gana 3 fichas.','La próxima roja no le quita fichas.','Todos ganan una ficha.'][k]);
 }
+// Las diez piezas se consumen una sola vez. Las del dado sólo responden
+// al dado libre, nunca alteran la tirada de un dado comprado o lento.
+const reliquias={
+  sensoji:['Suma 1 paso',n=>1],
+  chureito:['Con 1 o 2, vuela hasta 5',n=>n<=2?5-n:0],
+  katsuoji:['Con un 1 avanza 6',n=>n===1?5:0],
+  kinkakuji:['Con 1, 2 o 3, duplica',n=>n<=3?n:0],
+  ginkakuji:['Dado par, suma 2',n=>n%2?0:2],
+  yasaka:['Con 5 o 6, suma 3',n=>n>=5?3:0],
+  nara:['Dado impar, suma 2',n=>n%2?2:0],
+  shibuya:['Si sale menos de 4, avanza 4',n=>Math.max(0,4-n)],
+  kasuga:['Con 2 o 4, suma 3',n=>n===2||n===4?3:0],
+  zojoji:['Con 3 o 6, suma 4',n=>n%3?0:4]
+};
+const pieza=s=>reliquias[G.FZ_BOARDS?.[s.bi]?.id]||reliquias.sensoji;
 async function puesto(A,f) {
   const s=A.S, i=mercado(s);
   if(i==null)return;
   const p=s.pl[i];
   const opciones=[ficha('Guardar','No gastar'),ficha('Sandalias','+2 con 1, 2 o 3'),ficha('Capa','Evita rojo o zorro')];
   const local=G.FZ_NOCHE?.ficha(s)[3], precio=2+(s.round+s.bi)%2;
-  if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · +1 paso'));
+  if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · '+pieza(s)[0]));
   const k=await elegir(A,i,buhonero(),'El bazar de Kogane',
     'Tienes '+p.f+' fichas. Capa o sandalias por 2. Dura una ronda. Los pasos extra solo con dado normal.',
     opciones,p.f>=2+(G.FZ_ECONOMIA?.reserva(s,p)??4)?1:0);
@@ -187,7 +256,7 @@ async function puesto(A,f) {
   A.addF(i,k===3?-precio:-2);
   p.feria={r:s.round,k};
   await revelar(A,buhonero(),A.esc(p.name)+' elige '+(k===1?'las sandalias':k===3?local:'la capa'),
-    k===3?'Avanzas un paso más con cualquier tirada normal.':k===1?'Si saca 1, 2 o 3 con el dado normal, avanza 2 pasos más.':'Esta ronda queda a salvo del zorro o de una roja.');
+    k===3?pieza(s)[0]+' con el dado normal.':k===1?'Si saca 1, 2 o 3 con el dado normal, avanza 2 pasos más.':'Esta ronda queda a salvo del zorro o de una roja.');
 }
 function usar(s,p,t,n) {
   if(!activo())return;
@@ -197,14 +266,17 @@ function usar(s,p,t,n) {
   }
   const f=p.feria;
   if(!f||f.r!==s.round)return;
-  if(t==='dado'&&f.k===3){delete p.feria;return {nombre:G.FZ_NOCHE?.ficha(s)[3]||'Reliquia',extra:1};}
+  if(t==='dado'&&f.k===3){delete p.feria;if(!pieza(s)[1](n))return;return {nombre:G.FZ_NOCHE?.ficha(s)[3]||'Reliquia',extra:pieza(s)[1](n)};}
   if(t==='dado'&&f.k===1&&n<=3){delete p.feria;return {nombre:'Sandalias de Kogane',extra:2};}
   if(f.k===2&&(t==='red'||t==='fox')){delete p.feria;return {nombre:'Capa de Kogane'};}
 }
 function insignia(s,p) {
   if(!activo())return '';
   const f=p.feria?.r===s.round?p.feria.k:0;
-  return !f&&!p.deseoFeria?'':'<s class="fz-don" title="'+(f===1?'Sandalias':f===2?'Capa':f===3?'Reliquia':'Deseo de Tanabata')+'"><svg viewBox="0 0 32 32"><path fill="currentColor" d="'+(f===1?'M1 12H12V1H20V12H31V20H20V31H12V20H1Z':'M16 1L29 6V15Q29 25 16 31Q3 25 3 15V6Z')+'"/></svg></s>';
+  const dia=s.mec?.feria;
+  const estrella=dia?.brilla>=s.round&&s.pl[dia.estrella]===p
+    ? '<s class="fz-don ff-estrella" title="'+cuentos[dia.cintas[dia.estrella]][dia.firmas[dia.estrella]]+'"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M16 0L20 11L32 12L23 20L26 32L16 25L6 32L9 20L0 12L12 11Z"/></svg></s>':'';
+  return estrella+(!f&&!p.deseoFeria?'':'<s class="fz-don" title="'+(f===1?'Sandalias':f===2?'Capa':f===3?pieza(s)[0]:'Deseo de Tanabata')+'"><svg viewBox="0 0 32 32"><path fill="currentColor" d="'+(f===1?'M1 12H12V1H20V12H31V20H20V31H12V20H1Z':'M16 1L29 6V15Q29 25 16 31Q3 25 3 15V6Z')+'"/></svg></s>');
 }
 // Los dos actos de la noche se intercalan sin desplazar otra cita.
 function noches(n,dias) {
@@ -220,8 +292,27 @@ async function desfile(A,f){
   const s=A.S;
   const aptas=s.nodes.flatMap((v,i)=>v.k==='blue'||v.k==='red'?[i]:[]);
   if(!aptas.length)return;
+  // La persona con menos sellos dirige la procesión a una rama cercana.
+  const guia=s.pl.map((_,i)=>i).sort((i,j)=>s.pl[i].lan-s.pl[j].lan||s.pl[i].f-s.pl[j].f)[0];
+  const actual=s.pl[guia].pos, pasos=[actual], distancia=new Map([[actual,0]]);
+  for(const a of pasos)for(const j of (s.rev?s.prv?.[a]:s.nodes[a]?.nx)||[]){
+    if(!distancia.has(j)){distancia.set(j,distancia.get(a)+1);pasos.push(j);}
+  }
+  const cercanas=t=>aptas.filter(i=>s.nodes[i].k===t&&i!==actual&&distancia.has(i))
+    .sort((i,j)=>distancia.get(i)-distancia.get(j));
+  const azul=cercanas('blue'),rojo=cercanas('red');
+  let preferidas=[];
+  if(azul.length&&rojo.length){
+    const k=await elegir(A,guia,ramas([0,1,2]),'Guía a los cien espíritus',
+      '¿Dónde encendemos más aros durante dos rondas?',
+      [ficha('Ruta dorada','Más azules · 2 fichas'),ficha('Ruta segura','Más rojas · sin pérdida')],s.pl[guia].f>=10?1:0);
+    if(!vivo(s))return;
+    preferidas=(k?rojo:azul).slice(0,4);
+    f.guia=guia;f.senda=k;
+  }
   const offset=Math.floor(Math.random()*aptas.length),n=Math.min(6,aptas.length);
   f.luces=Array.from({length:n},(_,i)=>aptas[(offset+Math.floor(i*aptas.length/n))%aptas.length]);
+  f.luces=[...new Set(preferidas.concat(f.luces))].slice(0,n);
   f.hasta=s.round+1;
   G.FZ_NOCHE.cortejo(s,f,true);
   await A.banner('<b>El desfile de los cien espíritus</b><small>Dos rondas bajo los aros de oro. El rojo protege y el azul vale dos.</small>',3450,'gold nb');
@@ -232,15 +323,26 @@ function premio(s,p,t){
 }
 async function faroles(A,f){
   const s=A.S, color=['de coral','de jade','de ámbar'];
+  // El tesoro se fija antes de elegir. En todos los casos hay una pista
+  // que identifica un único farol por su dibujo, no sólo por el color.
+  const tesoro=Math.floor(Math.random()*3), forma=['luna','carpa','grulla'];
+  const dibujos=Array.from({length:3},(_,i)=>(i+s.bi+s.round)%3);
   f.faroles=[];
+  const pista=['Duerme de día y crece en el cielo','Nada contra la corriente','Tiene alas de papel'][dibujos[tesoro]];
+  const farol=(d,i)=>'<g transform="translate('+(115+145*i)+' 98)"><ellipse rx="49" ry="63" fill="'+['#fb4c49','#00a78c','#e78c1c'][i]+'" stroke="#ffea9c" stroke-width="4"/><path d="M-28 -62H28M-28 62H28" stroke="#331e39" stroke-width="13"/><path fill="#fff8c4" d="'+[
+   'M14 -26A29 29 0 1 0 27 14A25 25 0 0 1 14 -26',
+   'M-12 0Q4 -30 32 0Q4 30 -12 0L-31 14L-31 -14ZM15 0a4 4 0 1 1 0 .1Z',
+   'M-32 -25L-4 -4L16 -32L12 -4L31 -14L23 4L1 21L-26 8L-6 8Z'
+  ][d]+'"/></g>';
+  const art=telon('deseo',dibujos.map(farol).join(''));
   for(let i=0;i<s.pl.length;i++){
-    const j=await elegir(A,i,ramas(f.faroles),'Festival de los faroles','¿Dónde se esconde el tesoro? Elige tu luz y déjala volar.',
-      [ficha('Coral','Al oeste'),ficha('Jade','Al norte'),ficha('Ámbar','Al este')],Math.floor(Math.random()*3));
+    const j=await elegir(A,i,art,'El tesoro de los faroles','«'+pista+'». Busca su dibujo para ganar 2 fichas.',
+      dibujos.map((d,i)=>ficha(['Coral','Jade','Ámbar'][i],forma[d])),
+      Math.random()<[.45,.65,.82][Math.min(2,Math.max(0,s.pl[i].lvl||0))]?tesoro:(tesoro+1+i%2)%3);
     if(!vivo(s))return;
     f.faroles.push(j);
     A.act(s.pl[i].obj,'cheer',1);
   }
-  const tesoro=Math.floor(Math.random()*3);
   f.tesoro=tesoro;
   const ganan=[];
   f.faroles.forEach((j,i)=>{if(j===tesoro){ganan.push(A.esc(s.pl[i].name));A.addF(i,2);}});
@@ -267,5 +369,5 @@ async function ronda(A) {
     if(vivo(s)){f.hecho=s.round;A.hud();}
   } finally {if(show)show.cerrar();s.who=quien;s.fastCpu=rapido;}
 }
-G.FZ_FERIA={noches,premio,restaurar,agenda,asalto,mercado,ronda,usar,insignia};
+G.FZ_FERIA={oleada,resolver,pieza,noches,premio,restaurar,agenda,asalto,mercado,ronda,usar,insignia};
 })();
