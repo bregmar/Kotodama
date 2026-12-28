@@ -51,10 +51,14 @@ const iguales = [p(-.34),p(.34)];
 ok(receptorBola(iguales,burbuja)===-1,'Contacto idéntico');
 ok(primeros(ordenBola(iguales,{rankBy})).length===2,'Empate en el centro');
 ok(primeros(ordenBola([p(.3,5000),p(.6,5000),p(.2,4100)],{rankBy})).length===2,'Últimos en caer');
-const repartir = new Function('S','order','rk','pts','hud',parte(f,'  const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach','  guardarPodio();'));
+const repartir = new Function('S','order','rk','pts','hud','G','skip','k',parte(f,'  const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach','  guardarPodio();'));
 for(const rk of [[0,1,2,2],[0,0,0,0],[0,1,1,1],[0,0,2,3]]) {
   const S={pl:rk.map(()=>({f:0,sx:{miniF:0, mini1:0, miniL:0}}))};
-  repartir(S,[0,1,2,3],rk,[9,3,1,0],()=>{});
+  const orden=[0,1,2,3], album=[];
+  repartir(S,orden,rk,[9,3,1,0],()=>{},{FZ_ALBUM:{
+    reto:(s,k,o)=>album.push(s===S&&k==='bola'&&o===orden),puestos:s=>album.push(s===S)
+  }},false,'bola');
+  ok(album.length===2&&album.every(Boolean),'El álbum recibe resultado y puestos');
   ok(S.pl.every((p,i)=>p.sx.miniL===Number(rk[i]===rk[3] && rk[3]>0)), 'Corazón valiente');
 }
 console.log(ids.length,'registros, 600 vueltas, equidad de burbujas y empates correctos');

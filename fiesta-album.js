@@ -79,7 +79,14 @@
       album.querySelector('.fza-pie span').textContent=(pagina+1)+' de '+serie.length;
       boton.textContent=serie.length===1?'Volver a ver':pagina===serie.length-1?'Volver al inicio':'Siguiente recuerdo';
     }
-    boton.onclick=e=>{e.stopPropagation(); pagina=(pagina+1)%serie.length;pintar();K.sfx?.tap?.();};
+    boton.onclick=e=>{
+      e.stopPropagation();
+      pagina=(pagina+1)%serie.length;
+      pintar();
+      K.sfx?.tap?.();
+      const tema=hoja.dataset.tema;
+      K.VOZ?.dialogo?.(['salto','meta','zorro','equipo'].includes(tema)?tema:'otra',album,true)?.catch(()=>{});
+    };
     pintar();
     botonFin.before(album);
   }
