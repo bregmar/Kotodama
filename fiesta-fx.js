@@ -941,6 +941,7 @@ FX.brisaJardin = (p, tiempo, fase) => `vec2(
   sin(${tiempo} * 1.74 + dot(${p}, vec2(.42, .31)) - ${fase}),
   .65 * cos(${tiempo} * 1.31 + dot(${p}, vec2(.27, -.35)) - ${fase})
 ) * (.64 + .36 * sin(${tiempo} * .66 + dot(${p}, vec2(.13, .09))))`;
+const trasluz = localStorage.kFzBarniz !== '0';
 const copa = (sh, mapa, sakura, bosque) => {
   sh.uniforms.uHojas = { value: mapa };
   // Tres proyecciones en reposo. Mezclarlas por normal evita estirar
@@ -987,6 +988,25 @@ const copa = (sh, mapa, sakura, bosque) => {
       ${sakura ? `float brote = smoothstep(.065,.29,papel.b) * vCopa.w;
       vec3 rosa = mix(vec3(.67,.046,.16),vec3(1.36,.92,.97),papel.b);
       diffuseColor.rgb = mix(diffuseColor.rgb, rosa, brote);` : ''}`);
+  // Las zonas claras de cada hoja dejan pasar parte del sol del tablero.
+  // Reutilizar la máscara de las tres proyecciones. El peso de vCopa se
+  // anula en la corteza y se desvanece en la distancia.
+  if (bosque && trasluz) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+    #if NUM_DIR_LIGHTS > 0
+      {
+        vec3 sol = directionalLights[0].direction;
+        vec3 luz = directionalLights[0].color * .41;
+        float contraluz = smoothstep(-.64,.84,-dot(sol,geometryViewDir));
+        float perfil = 1. - saturate(dot(normal,geometryViewDir));
+        float laminas = smoothstep(.31,.83,papel.r + .23*papel.g);
+        float suave = (.11+.23*contraluz) * (1.-smoothstep(-.45,.54,dot(normal,sol)));
+        float filo = perfil*perfil * (.25 + .42*contraluz);
+        vec3 tinta = sqrt(max(diffuseColor.rgb,vec3(0.)));
+        outgoingLight *= 1. - vCopa.w*(1.-laminas)*vec3(.25,.18,.09);
+        outgoingLight += tinta * luz * vCopa.w * (.16+.84*laminas) * (suave+filo);
+      }
+    #endif
+    #include <opaque_fragment>`);
 };
 FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); const PL = FX.PL = FX.PL || { value: new Float32Array([0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0]) };
   const arbol = /^(sakura|tree)/.test(key), jardinActivo = jardin && brisa;

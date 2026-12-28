@@ -115,6 +115,57 @@ const claros = {
   kasuga:    [.38, .63, 1., .75],
   zojoji:    [.65, .84, 1., .69]
 };
+// Laca urushi. La tapa convexa refleja una franja de cielo y el canto
+// lleva metal incrustado. La dirección reflejada se calcula en el mundo,
+// por lo que el destello viaja con la cámara en vez de girar con el HUD.
+// Dos programas para las casillas de todo el tablero. Sin mapa de entorno,
+// luces, pasadas ni muestras de textura adicionales.
+const acabado = localStorage.kFzBarniz !== '0';
+L.barniz = id => {
+  if (!acabado || !aire[id] || !claros[id]) return null;
+  const cielo = {value: new Float32Array(aire[id].slice(0,3))};
+  const luz = {value: new Float32Array(claros[id].slice(0,3))};
+  const esmaltar = canto => sh => {
+    Object.assign(sh.uniforms, {uLacaSol:retratoSol, uLacaCielo:cielo, uLacaLuz:luz});
+    sh.fragmentShader = 'uniform vec4 uLacaSol; uniform vec3 uLacaCielo, uLacaLuz;\n' +
+      sh.fragmentShader.replace('#include <opaque_fragment>', `
+      {
+        vec3 r = reflect(-geometryViewDir, normal) * mat3(viewMatrix);
+        float cerca = uLacaSol.w * (1. - smoothstep(6.,19.,vViewPosition.z));
+        // Dos reflejos anchos, uno del cielo y otro del horizonte bajo.
+        float perfil = 1. - saturate(dot(normal,geometryViewDir));
+        float rasante = perfil * perfil;
+        float ventana = smoothstep(.30,.62,r.y);
+        float ribete = 1. - smoothstep(.012,.102,abs(r.y-.29));
+        float frente = saturate(dot(r,uLacaSol.xyz));
+        float oro = smoothstep(.64,.99,frente);
+        vec3 brillo = uLacaCielo * (.06 + .32*rasante) * ventana;
+        brillo += uLacaLuz * (.095*ribete + .29*oro*oro);
+        vec3 base = outgoingLight;
+        ${canto ? `// La corona pasa del reflejo oscuro del suelo al oro del filete.
+        float metal = smoothstep(.14,.51,diffuseColor.r + .42*diffuseColor.g);
+        float altura = dot(normal,viewMatrix[1].xyz);
+        float borde = smoothstep(-.04,.62,altura);
+        vec3 sombra = mix(vec3(.42,.31,.46),vec3(1.18,1.03,.81),borde);
+        base *= mix(vec3(.80,.84,.98),sombra,metal);
+        brillo += (.28*ribete + .13*ventana) * metal * diffuseColor.rgb;
+        brillo *= .50 + .54*metal;` :
+        `// Un filete fino en la curva del esmalte. Dejar libre el signo central.
+        float altura = dot(normal,viewMatrix[1].xyz);
+        float curva = 1. - smoothstep(.008,.068,abs(altura-.90));
+        base *= mix(vec3(.52,.51,.70),vec3(.97,.99,1.),smoothstep(.57,.98,altura));
+        brillo *= .31 + .64*rasante;
+        brillo += curva * (.10 + .13*ventana) * uLacaCielo;`}
+        outgoingLight = mix(outgoingLight,base + brillo,cerca);
+      }
+      #include <opaque_fragment>`);
+  };
+  const aro = esmaltar(true), tapa = esmaltar(false);
+  return (m, canto) => {
+    m.onBeforeCompile = canto ? aro : tapa;
+    m.customProgramCacheKey = () => canto ? 'fzUrushiAro' : 'fzUrushiTapa';
+  };
+};
 // Matriz de huecos redondos, con huecos menores en los bordes de cada
 // rama. Una sola textura repetible de 128 px para todo el renderizador.
 // La semilla no consume el azar de la partida.
@@ -200,7 +251,7 @@ uniform vec4 uBruma, uClaro;
 uniform vec2 uSol;
 uniform sampler2D tDosel;
 varying vec2 vHaz;
-uniform float uSombra, uFase;
+uniform float uSombra, uFase, uLadera;
 varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
@@ -242,7 +293,17 @@ void main(){
         float penumbra = smoothstep(-.15, 1.28, onda) * (1. - smoothstep(7., 18., mundo.y));
         c *= 1. - uSombra * penumbra * (1. - smoothstep(38., 80., z)) * vec3(1., .77, .39);
       }
-      c = mix(c, uBruma.rgb, fondo * uBruma.a * .54);
+      // La bruma se concentra bajo las copas y se tiñe con la dirección
+      // del sol. Tras el protagonista queda una franja de sombra fría.
+      // Usar la misma profundidad y la misma paleta en cada orientación.
+      float ladera = uLadera * uClaro.a;
+      float y = uOrigen.y + vRayo.y * z;
+      float valle = 1. - smoothstep(1.6,8.2,y);
+      float contra = smoothstep(-.40,.89,dot(vRayo.xz,uSol));
+      float medio = smoothstep(.22,2.8,z-uFoc.x) * (1.-smoothstep(4.4,12.,z-uFoc.x));
+      c *= 1. - ladera * medio * vec3(.29,.18,.065);
+      vec3 neblina = mix(uBruma.rgb,uClaro.rgb,ladera*.36*contra);
+      c = mix(c, neblina, fondo * uBruma.a * (.54 + ladera * (valle*.36 + contra*.20 - .26)));
       // El centro, los rostros y la lectura de las rutas quedan en foco.
       // El sol proyecta al suelo en la misma dirección que la luz real.
       // En una vista general o en el mapa no se proyecta el dosel.
@@ -339,6 +400,12 @@ const contactos = st => {
           float d = max(0., 1. - dot(vP,vP));
           // La planta conserva un núcleo oscuro dentro de la penumbra.
           float alfa = d*d*mix(.72+.28*d,.42+.58*d*d*d,vMarca.g);
+          ${acabado ? `// La oclusión se concentra en la huella. La penumbra
+          // recoge luz fría del cielo, mientras el núcleo permanece oscuro.
+          float peso = vMarca.g * d;
+          float nucleo = peso*peso*peso;
+          tinta *= mix(vec3(.90,1.08,1.32),vec3(.29,.23,.32),nucleo);
+          alfa = mix(alfa, 1.-(1.-alfa)*(1.-alfa), .66 + .34*peso);` : ''}
           if(vMarca.b > .5){
             vec3 esmalte = vLaca;
             float turno = vMarca.g;
@@ -576,6 +643,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
   P.comp.uniforms.uCerca = { value: 0 };
+  P.comp.uniforms.uLadera = { value: acabado ? 1 : 0 };
   P.comp.uniforms.uPixel = { value: new TH.Vector2() };
   P.fondo = sh(FONDO, { tC: { value: null }, tD: { value: null }, uRango: { value: new TH.Vector2() }, uD: { value: new TH.Vector2() } });
   P.vertical = sh(VERTICAL, { tC: { value: null }, uD: { value: new TH.Vector2() } });

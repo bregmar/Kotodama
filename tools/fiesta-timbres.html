@@ -1,0 +1,70 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><base href="../">
+<link rel="icon" href="data:,"><title>Fiesta · Timbres de voz</title>
+<style>
+*{box-sizing:border-box}body{background:#13132a;color:#fff2d5;font:16px/1.4 system-ui;margin:0}
+main{width:min(92%,850px);margin:3vh auto}small{font-weight:bold;letter-spacing:2px;color:#88eed4}
+h1{font-size:clamp(24px,4vw,34px);margin:.4em 0}article{padding:11px 16px;background:linear-gradient(115deg,#262745,#222640);border-radius:16px;margin:12px auto}
+canvas{width:100%;height:76px;display:block}b{color:#ffd27b}span{float:right}p{color:#c6cce2}
+button{font:inherit;font-weight:bold;padding:12px 24px;color:#19122f;background:#ffda77;border-radius:32px;border:0}
+</style>
+<main><small>KOTODAMA · FIESTA</small><h1>Cuatro formas de celebrar</h1>
+<p>La primera toma de victoria de cada figura, sin música ni efectos. La línea dorada corresponde al cambio de velocidad durante la frase.</p>
+<section></section><button disabled>Escuchar</button></main>
+<script>
+(async()=>{
+  const version=await (await fetch('voces.js')).text();
+  const clasico=new URLSearchParams(location.search).has('antes');
+  const cargar=new Function('K','localStorage',version.replace('K.VOZ = {','K.medicion = { entonar, envelope, resonancia:typeof resonancia==="undefined" ? null : resonancia }; K.VOZ = {'));
+  const K={games:{}};
+  cargar(K,{kFzTimbre:clasico?'0':'1'});
+  const {entonar,envelope,resonancia}=K.medicion;
+  const hz=24000;
+  const demo=[['neko','Neko','es'],['hakuryu','Hakuryū','en'],['kodama','Kodama','en'],['zumian','Zumian','es']];
+  window.muestra=[];
+  const marcas=[];
+  const listado=new URLSearchParams(location.search).has('todos')?
+    K.VOZ.PJS.flatMap(k=>[[k,k,'es'],[k,k,'en']]):demo;
+  const sonido=new AudioContext();
+  document.querySelector('button').onclick=async()=>{
+    await sonido.resume();
+    const b=sonido.createBuffer(1,muestra.length,hz);
+    b.getChannelData(0).set(muestra);
+    const sr=sonido.createBufferSource();sr.buffer=b;sr.connect(sonido.destination);sr.start();
+  };
+  for(const [pj,nombre,lang] of listado) {
+    const r=await fetch('snd/voces2'+(lang==='es'?'-es':'')+'/'+pj+'/gana1.mp3');
+    const a=new OfflineAudioContext(1,3*hz,hz);
+    const b=await a.decodeAudioData(await r.arrayBuffer()),env=envelope(b);
+    const src=a.createBufferSource(),g=a.createGain();
+    src.buffer=b;
+    const azar=Math.random;
+    Math.random=()=>.5;
+    const inf=entonar(src,0,env.fin-env.inicio,pj,'gana',null,env);
+    Math.random=azar;
+    const color=resonancia?.(a,src,pj,env,env.inicio,inf,0);
+    (color?.salida||src).connect(g).connect(a.destination);
+    g.gain.value=Math.min(.95*env.trim,color?.salida ? .94/(env.pico*1.36) : Infinity);
+    src.start(0,env.inicio);src.stop(inf.end);
+    const data=(await a.startRendering()).getChannelData(0);
+    const N=Math.min(data.length, Math.ceil((inf.end+.12)*hz));
+    let peak=0;
+    for(let j=0;j<N;j++){peak=Math.max(peak,Math.abs(data[j]));muestra.push(data[j])}
+    if(!(peak>0 && peak<1 && Math.abs(inf.puntos.at(-1)-(env.fin-env.inicio))<1e-6))throw Error(pj);
+    marcas.push([pj,lang,peak,inf.end,!!color]);
+    const item=document.createElement('article');
+    item.innerHTML='<b>'+nombre+'</b><span>'+lang.toUpperCase()+' · '+Math.round(inf.end*1000)+' ms</span><canvas width="820" height="96"></canvas>';
+    document.querySelector('section').append(item);
+    const c=item.querySelector('canvas').getContext('2d');
+    for(let j=0;j<820;j++){
+      let h=0;
+      for(let i=Math.floor(j*N/820);i<(j+1)*N/820;i++)h=Math.max(h,Math.abs(data[i]));
+      c.fillStyle='#65ddcb';c.fillRect(j,48-50*h,1,1+100*h);
+    }
+    c.strokeStyle='#ffd775';c.lineWidth=2;c.beginPath();
+    inf.valores.forEach((v,i)=>c.lineTo(820*i*inf.paso*hz/N,54-(v-1)*155));c.stroke();
+  }
+  document.querySelector('button').disabled=false;
+  window.resultado=marcas;
+})();
+</script></html>

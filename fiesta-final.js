@@ -46,6 +46,237 @@ const kohakuTex = () => tex(cv(256, 64, (g, W, H) => { for (let k = 0; k < 4; k+
 const goldLeaf = (g, W, H) => { const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#c99a3a'); gr.addColorStop(.5, '#f0cf72'); gr.addColorStop(1, '#b8862c'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   const s = 64; for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,240,190' : '150,100,20'},${rnd(.04, .14)})`; g.fillRect(x, y, s, s); g.strokeStyle = 'rgba(120,80,20,.18)'; g.strokeRect(x + .5, y + .5, s, s); } };
 // biombo de pan de oro: nubes suyari-gasumi, sol rojo, pino y olas
+// Pintura continua para las seis hojas del biombo. Dos planos de tinta,
+// horizonte de papel, monumento, reflejo y ramas en primer término.
+const estampas = {
+  sensoji:   ['#612154','#ed6645','#ffdfa0','#6c1832','puerta'],
+  chureito:  ['#3366a1','#f08c96','#fff4d4','#952838','fuji'],
+  katsuoji:  ['#b13b24','#ffab3d','#fff0ad','#a91b2a','daruma'],
+  kinkakuji: ['#155061','#69ac91','#fff4ad','#e89631','oro'],
+  ginkakuji: ['#183971','#54a8bd','#e4fcff','#aabccc','plata'],
+  yasaka:    ['#24386b','#db5777','#ffdd98','#287160','leon'],
+  nara:      ['#307379','#b0ca74','#fff4ac','#b9442b','ciervo'],
+  shibuya:   ['#26134c','#803ba4','#ffa5ab','#fc4888','ciudad'],
+  kasuga:    ['#191336','#3c466e','#ffdea1','#bb3926','faroles'],
+  zojoji:    ['#321e59','#d85d85','#fff0a3','#d4382a','torre']
+};
+const tinta = () => { try { return localStorage.kFzBiombo !== '0'; } catch (_) { return true; } };
+const paisajeFinal = id => cv(2048,640,(g,w,h)=>{
+  const [alto,medio,luz,laca,tema]=estampas[id];
+  const oscuro='#191d39', oro='#ffe4a0', mar='#183859';
+  const caja=(x,y,a,b,c)=>{g.fillStyle=c;g.fillRect(x,y,a,b);};
+  const oval=(x,y,r,b,c,t=0)=>{g.beginPath();g.ellipse(x,y,r,b,t,0,Math.PI*2);g.fillStyle=c;g.fill();};
+  const trazo=(x,y,a,b,c,grosor)=>{g.strokeStyle=c;g.lineWidth=grosor;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke();};
+  const forma=(c,...p)=>{g.beginPath();for(let j=0;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);g.closePath();g.fillStyle=c;g.fill();};
+  let semilla=15;
+  const azar=()=>((semilla=semilla*16807%2147483647)/2147483647);
+  const cielo=g.createLinearGradient(0,0,0,485);
+  [alto,medio,luz].forEach((c,j)=>cielo.addColorStop(j*.5,c));
+  caja(0,0,w,h,cielo);
+  const halo=g.createRadialGradient(715,190,85,715,190,320);
+  halo.addColorStop(0,luz+'c9');halo.addColorStop(1,luz+'00');
+  caja(395,0,640,510,halo);oval(715,190,101,101,'#fff6ca');
+  for(let j=0;j<82;j++) {
+    const x=azar()*w,y=azar()*300;
+    oval(x,y,j%3+1,j%3+1,'#fff4c88a');
+    if(j%6===0) {trazo(x-7,y,x+7,y,oro,1);trazo(x,y-8,x,y+8,oro,1);}
+  }
+  for(let j=0;j<18;j++){
+    const x=azar()*w,y=60+azar()*325;
+    trazo(x-130,y,x+95,y,luz+'60',7);
+    trazo(x-110,y+11,x+14,y+11,luz+'80',3);
+  }
+  for(let j=0;j<3;j++){
+    g.beginPath();g.moveTo(0,505);
+    for(let x=0;x<=w;x+=8)g.lineTo(x,290+j*62+40*Math.sin(x/143+j*6)+24*Math.cos(x/89+j)+azar()*(3+j*4));
+    g.lineTo(w,505);g.fillStyle=[alto+'69',mar+'95',mar+'c8'][j];g.fill();
+  }
+  if(tema==='fuji'){
+    forma('#464f91',100,470,451,285,653,113,777,113,984,291,1230,470);
+    forma('#a4839e',110,470,451,285,653,113,701,113,597,289);
+    forma('#fff6ef',499,245,653,113,777,113,939,254,791,178,814,246,745,184,706,277,670,181,579,251,606,188);
+  }
+  const santuario=(x,y,n,escala)=>{
+    g.save();g.translate(x,y);g.scale(escala,escala);
+    for(let j=0;j<n;j++){
+      const a=161-j*21, b=-j*77;
+      caja(-a,b-65,2*a,66,laca);
+      for(let u=-a+8;u<a-10;u+=26){
+        caja(u,b-54,20,43,oscuro);caja(u+3,b-51,12,30,luz);
+        caja(u+8,b-51,2,30,laca);caja(u,b-36,20,3,laca);
+      }
+      caja(-a-12,b-10,2*a+24,7,oro);
+      forma(oscuro,-a-56,b-100,-a-24,b-87,-a*.63,b-101,-a*.38,b-127,a*.38,b-127,a*.63,b-101,a+24,b-87,a+56,b-100,a+34,b-65,-a-34,b-65);
+      trazo(-a-40,b-65,a+40,b-65,oro,5);
+      trazo(-a*.44,b-127,a*.44,b-127,oro,6);
+    }
+    trazo(0,-n*77-46,0,-n*77-115,oscuro,6);
+    for(let j=0;j<4;j++)oval(0,-n*77-53-j*11,16-2*j,4,oro);
+    g.restore();
+  };
+  const farol=(x,y,r)=>{
+    trazo(x,y,x,0,oscuro,3);
+    oval(x,y,r,r*1.27,laca);oval(x,y,r*.77,r*1.26,'#ff9141');oval(x,y,r*.55,r*1.27,luz);
+    for(let j=-3;j<=3;j++)trazo(x-r*.91,y+j*r*.28,x+r*.91,y+j*r*.28,'#bf482593',2);
+    for(const j of [-1,1])caja(x-r*.62,y+j*r*1.17-5,r*1.24,10,oscuro);
+    trazo(x,y+r*1.28,x,y+r*2.1,oro,6);
+  };
+  if(tema==='ciudad'||tema==='torre'){
+    for(let i=0;i<42;i++){
+      const x=i*50,y=(tema==='ciudad'?115:260)+azar()*175;
+      caja(x,y,51,495-y,oscuro);caja(x,y,6,495-y,laca);
+      for(let a=0;a<3;a++)for(let b=y+12;b<476;b+=21)if(azar()>.35)caja(x+10+a*13,b,8,10,azar()<.5?luz:'#7ee8ff');
+      if(i%5===1)caja(x+4,y-18,66,27,laca);
+    }
+    if(tema==='torre'){
+      for(let j=0;j<12;j++){
+        const y=91+j*33,a=8+j*j*.88,b=a+10;
+        for(const dir of [-1,1]){
+          trazo(1450+dir*a,y,1450+dir*b,y+34,laca,12);
+          trazo(1450+dir*a,y,1450-dir*b,y+34,oro,4);
+        }
+        if(j===5||j===8)caja(1440-a,y,a*2+20,14,luz);
+      }
+      trazo(1450,92,1450,20,oro,7);
+    }
+  } else if(tema==='puerta'||tema==='faroles'){
+    for(const dir of [-1,1]){
+      const x=1400+dir*139;
+      trazo(x,222,x+dir*13,496,laca,37);trazo(x-11,222,x-11+dir*13,496,oro,6);
+      farol(1400+dir*69,360,30);
+    }
+    forma(oscuro,1120,140,1190,163,1610,163,1680,140,1650,202,1150,202);
+    caja(1160,202,480,32,laca);caja(1190,260,420,18,laca);caja(1370,206,60,75,oro);
+    santuario(382,482,3,.8);
+    if(tema==='faroles')for(let j=0;j<8;j++)farol(j<4?50+90*j:1660+(j-4)*100,138+(j%4)*60,32);
+  } else if(tema==='leon'||tema==='daruma'){
+    const leon=tema==='leon';
+    for(let j=0;j<3;j++){
+      const x=[502,1705,1350][j],y=492,r=[94,105,177][j];
+      oval(x,y-r,r,r,laca);oval(x,y-r*1.23,.81*r,.62*r,leon?'#104343':'#ffeacd');
+      for(const d of [-1,1]){
+        const a=x+d*r*.36;
+        oval(a,y-r*1.28,.24*r,.23*r,oro);oval(a,y-r*1.26,.13*r,.14*r,oscuro);
+        trazo(a+d*r*.22,y-r*1.61,a-d*r*.24,y-r*1.45,oscuro,r*.09);
+        if(leon)oval(a+d*r*.27,y-r*1.83,r*.19,r*.3,oro,d*.55);
+      }
+      oval(x,y-r*.63,.63*r,.32*r,oscuro);
+      for(let u=-2;u<=2;u++)caja(x+u*r*.18-.071*r,y-r*.89,r*.14,r*(leon ? .21 : .08),oro);
+    }
+  } else {
+    santuario(1410,489,tema==='fuji'?4:tema==='oro'?3:2,1.02);
+    if(tema==='ciervo'){
+      for(const d of [-1,1]){
+        trazo(580,294,580+75*d,185,oscuro,9);trazo(580+45*d,229,580+47*d,175,oscuro,7);
+        oval(580+52*d,299,35,14,oscuro,-d*.5);
+      }
+      oval(580,324,40,49,oscuro);trazo(580,337,531,406,oscuro,46);oval(502,406,89,45,oscuro);
+      for(let j=0;j<6;j++)oval(451+15*j,398+(j%2)*11,5,4,oro);
+      for(let j=0;j<4;j++)trazo([440,474,541,557][j],427,438+j*40,498,oscuro,11);
+    }
+  }
+  caja(0,490,w,150,mar);caja(0,488,w,6,oro);
+  for(let j=0;j<440;j++){
+    const y=azar()*150;
+    const x=j%3===0?azar()*w:(j%3===1?710:1380)+(azar()-.5)*(275+y*1.4);
+    caja(x,490+y,14+azar()*87,1+azar()*4,j%4?luz+'86':medio);
+  }
+  for(const dir of [-1,1]){
+    g.save();if(dir<0){g.translate(w,0);g.scale(-1,1);}
+    trazo(-20,550,94,157,oscuro,43);trazo(94,157,393,31,oscuro,27);
+    for(let j=0;j<340;j++){
+      const x=azar()*489,y=azar()*166-x*.21;
+      oval(x,y,14+azar()*15,9,[oscuro,mar,alto,laca,oro][Math.floor(azar()*4.21)],x*.008);
+    }
+    g.restore();
+  }
+});
+// Abanico de victoria. Un solo pliego articulado sobre varillas, con el
+// color y el emblema de la figura. Los rayos se abren desde la bisagra real.
+const sellos={
+  neko:['#bc3d69','pata',9], kappa:['#208078','ola',7], kitsune:['#dd5429','llama',9],
+  hakuryu:['#417cb7','nube',9], ryu:['#03876c','llama',7], geisha:['#a73e7f','flor',7],
+  komaa:['#943948','pata',7], komaun:['#4954a6','pata',8], tengu:['#ad3230','pluma',7],
+  raijin:['#7144ac','rayo',8], inoshishi:['#98512f','hoja',7], zumian:['#3c52a2','nudo',7],
+  samurai:['#b82c33','espada',8], grulla:['#317498','pluma',9], fenix:['#df4c24','pluma',8],
+  kodama:['#308355','hoja',9], monje:['#593e91','loto',7], buda:['#ac4b24','loto',8],
+  tanuki:['#894628','hoja',8], yukata:['#487db6','flor',9], shafu:['#275c80','nudo',9],
+  abuelo:['#67714c','loto',9], mono:['#ab4e27','flor',8]
+};
+const papel=(color,tipo,n)=>cv(1024,256,(g,w,h)=>{
+  const gr=g.createLinearGradient(0,0,0,h);
+  ['#fff9c7','#ffbe43',color,color,'#401f44','#201736'].forEach((c,i)=>gr.addColorStop([0,.05,.18,.55,.86,1][i],c));
+  g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle='#ffe5a0';
+  for(const y of [4,32,36,112,116,237,246])g.fillRect(0,y,w,y===112?4:2);
+  g.strokeStyle=g.fillStyle;g.lineCap='round';g.lineJoin='round';g.lineWidth=5;
+  const petalo=(x,y,a,b,r=0)=>{g.beginPath();g.ellipse(x,y,a,b,r,0,Math.PI*2);g.fill();};
+  const trazo=(...p)=>{g.beginPath();for(let j=0;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);g.stroke();};
+  for(let j=0;j<n;j++){
+    const x=(j+.5)*w/n;
+    g.save();g.translate(x,75);
+    switch(tipo){
+      case 'pata':
+        petalo(0,7,16,11);for(let k=-1;k<=1;k++)petalo(16*k,-14+6*Math.abs(k),5,7,k*.46);break;
+      case 'flor':
+        for(let k=0;k<5;k++){petalo(0,-15,7,9);g.rotate(Math.PI*.4);}petalo(0,0,4,4);break;
+      case 'nube':
+        petalo(0,-6,14,13);petalo(-16,0,10,8);petalo(14,0,11,8);trazo(-15,15,24,15);break;
+      case 'ola':
+        for(const r of [8,16,24]){g.beginPath();g.arc(0,10,r,Math.PI,2*Math.PI);g.stroke();}break;
+      case 'llama':
+        g.beginPath();g.moveTo(0,21);g.bezierCurveTo(-31,10,-3,-8,-4,-25);g.quadraticCurveTo(13,-16,8,0);g.lineTo(16,-7);g.quadraticCurveTo(24,16,0,21);g.fill();break;
+      case 'rayo':trazo(6,-22,-13,3,10,-4,-7,21);break;
+      case 'hoja':petalo(-8,3,7,14,-.68);petalo(9,-5,8,17,.69);trazo(0,9,0,18);break;
+      case 'nudo':
+        for(const d of [-1,1]){g.beginPath();g.ellipse(d*10,-8,8,12,d*.72,0,7);g.stroke();trazo(0,0,d*15,19);}break;
+      case 'espada':
+        for(const d of [-1,1]){trazo(-d*19,18,d*19,-19);trazo(-d*18,4,-d*6,16);}break;
+      case 'pluma':petalo(5,-6,9,20,.78);trazo(-17,16,0,0);break;
+      case 'loto':petalo(0,-7,7,17);for(const d of [-1,1])petalo(d*15,6,6,16,-d*.86);break;
+    }
+    g.restore();
+    for(let k=0;k<3;k++){g.beginPath();g.ellipse(x,228,14+13*k,35+24*k,0,Math.PI,2*Math.PI);g.stroke();}
+    const a=w/n;
+    const pliegue=g.createLinearGradient(x-a/2,0,x+a/2,0);
+    pliegue.addColorStop(0,'#150c366b');pliegue.addColorStop(.47,'#fff0ba4d');pliegue.addColorStop(.5,'#fff6cf66');pliegue.addColorStop(1,'#28072352');
+    g.fillStyle=pliegue;g.fillRect(x-a/2,0,a,h);
+    g.fillStyle='#ffde84';g.fillRect(x-a/2,0,2,h);
+  }
+});
+const abrirAbanico=(ctx,pj,wp)=>{
+  const TH=T(), [color,tipo,n]=sellos[pj]||sellos.geisha, pasos=n*2;
+  const geo=new TH.BufferGeometry(), idx=[], uv=[];
+  const puntos=new TH.Float32BufferAttribute(new Float32Array((pasos+1)*6),3);
+  for(let i=0;i<=pasos;i++){
+    const j=i*2;
+    uv.push(i/pasos,0,i/pasos,1);
+    if(i)idx.push(j-2,j,j-1,j-1,j,j+1);
+  }
+  geo.setAttribute('position',puntos);geo.setAttribute('uv',new TH.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+  const m=new TH.MeshBasicMaterial({map:tex(papel(color,tipo,n)),side:TH.DoubleSide});
+  const abanico=new TH.Mesh(geo,m);
+  // La cámara del plano heroico no mira de frente. Centrar la bisagra
+  // sobre su eje óptico y reservar un margen lateral en formato vertical.
+  abanico.position.copy(wp);abanico.position.z-=1.12;abanico.position.y+=.08;
+  abanico.position.x-=1.12*1.2/6.6;
+  abanico.rotation.y=Math.atan2(1.2,6.6);
+  const ajustar=()=>{abanico.scale.x=Math.min(1,Math.max(.52,ctx.st.cam.aspect*1.8));};
+  ajustar();
+  abanico.frustumCulled=false;ctx.sc.add(abanico);
+  return (k)=>{
+    ajustar();
+    abanico.visible=k>.002;
+    if(!abanico.visible)return;
+    const radio=2.34*(.24+.76*k);
+    for(let i=0;i<=pasos;i++){
+      const a=(i/pasos-.5)*2.71*k, x=Math.sin(a), y=Math.cos(a);
+      puntos.setXYZ(i*2,.25*x,.25*y,0);
+      puntos.setXYZ(i*2+1,radio*x,radio*y,i%2 ? .095 : 0);
+    }
+    puntos.needsUpdate=true;
+  };
+};
 const byobuTex = () => cv(2048, 640, (g, W, H) => { goldLeaf(g, W, H);
   g.fillStyle = '#c8281e'; g.beginPath(); g.arc(W * .78, H * .3, 92, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(W * .78 - 20, H * .3 - 24, 40, 0, 7); g.fill();
   const cloud = (x, y, w, h) => { const gr = g.createLinearGradient(0, y - h, 0, y + h); gr.addColorStop(0, '#fff4cc'); gr.addColorStop(1, '#e8c060'); g.fillStyle = gr; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y); for (let k = 0; k <= 6; k++) { const xx = x + w * k / 6; g.arc(xx, y, h * (.7 + (k % 2) * .25), Math.PI, 0); } g.lineTo(x + w, y + h); g.closePath(); g.fill(); g.strokeStyle = 'rgba(150,100,20,.35)'; g.lineWidth = 3; g.stroke(); };
@@ -85,7 +316,7 @@ const makeSpot = (ctx, from, c = '#fff4d8') => { const TH = T(), sc = ctx.sc;
 
 // ---------- escenario ----------
 const STAGE_Y = 1.0;
-const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.escenaFinal(sc); st.orbOn = false; st.post = null;
+const buildStage = (st, bi) => { const TH = T(); const sc = st.newScene(); st.escenaFinal(sc); st.orbOn = false; st.post = null;
   st.camAt.set(0, 2, 0); st.camT.set(0, 4.5, 16); st.camP.copy(st.camT);
   const plaza = new TH.Mesh(new TH.PlaneGeometry(60, 60), new TH.MeshStandardMaterial({ color: 0x6a6458 })); plaza.rotation.x = -Math.PI / 2; plaza.receiveShadow = true; sc.add(plaza);
   const LJ = G.FZ_LUJO; let ctx = LJ && LJ.world(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, 0), back: new TH.Vector3(0, 0, -1), floorCol: '#5c564c', floorKind: 4, parts: 'motes', fuji: 1, fujiTh: .3, pool: 30 });
@@ -100,8 +331,16 @@ const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.escena
   const lip = new TH.Mesh(new TH.BoxGeometry(15.3, .12, 7.8), new TH.MeshStandardMaterial({ color: 0x2a1408, roughness: .4 })); lip.position.set(0, STAGE_Y + .02, -.5); lip.receiveShadow = true; sc.add(lip);
   for (let k = 0; k < 3; k++) { const s = new TH.Mesh(new TH.BoxGeometry(4.2, STAGE_Y * (k + 1) / 4, .45), top); s.position.set(0, STAGE_Y * (k + 1) / 8, 3.6 - k * .45 + .45); s.receiveShadow = true; sc.add(s); }
   // biombo dorado de 6 hojas en zigzag
-  const by = byobuTex(), bw = 2.25, bh = 4.4; for (let k = 0; k < 6; k++) { const t = tex(by); t.repeat.set(1 / 6, 1); t.offset.set(k / 6, 0);
-    const fr = new TH.Group(), pan = new TH.Mesh(new TH.BoxGeometry(bw, bh, .06), [dark, dark, dark, dark, new TH.MeshStandardMaterial({ map: t, roughness: .35, metalness: .25, emissive: 0x3a2808, emissiveIntensity: .5 }), dark]); fr.add(pan);
+  const id = G.FZ_BOARDS?.[bi]?.id;
+  const pintura = tinta() && estampas[id];
+  // Las seis hojas comparten una textura y ajustan sus coordenadas UV.
+  const t = tex(pintura ? paisajeFinal(id) : byobuTex()), bw = 2.25, bh = 4.4;
+  const lienzo = pintura ? new TH.MeshBasicMaterial({map:t}) :
+    new TH.MeshStandardMaterial({map:t,roughness:.35,metalness:.25,emissive:0x3a2808,emissiveIntensity:.5});
+  for (let k = 0; k < 6; k++) {
+    const fr = new TH.Group(), pan = new TH.Mesh(new TH.BoxGeometry(bw, bh, .06), [dark, dark, dark, dark, lienzo, dark]); fr.add(pan);
+    const uv=pan.geometry.attributes.uv;
+    for(let j=0;j<uv.count;j++)uv.setX(j,(k+uv.getX(j))/6);
     [[0, bh / 2, bw + .1, .1], [0, -bh / 2, bw + .1, .1]].forEach(([x, y, w, h]) => { const b = new TH.Mesh(new TH.BoxGeometry(w, h, .1), dark); b.position.set(x, y, 0); fr.add(b); });
     const x = (k - 2.5) * bw * .96; fr.position.set(x, STAGE_Y + bh / 2 + .05, -3.6 + (k % 2 ? -.28 : 0)); fr.rotation.y = (k % 2 ? -1 : 1) * .24; fr.traverse(o => { if (o.isMesh) o.castShadow = true; }); sc.add(fr); }
   // tambores taiko a los lados
@@ -121,7 +360,7 @@ const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.escena
   const key = new TH.DirectionalLight(0xfff0dc, 1.4); key.position.set(4, 12, 12); key.target.position.set(0, 1.5, 0); sc.add(key); sc.add(key.target);
   const rim = new TH.DirectionalLight(0x8ab0ff, 1.1); rim.position.set(-6, 8, -10); sc.add(rim);
   const lights = []; sc.traverse(o => { if (o.isLight && !o.userData.spot) lights.push([o, o.intensity]); });
-  ctx.dimK = 1; ctx.dim = (k, ms = 600) => { const k0 = ctx.dimK; return st.tween(ms, (e) => { ctx.dimK = k0 + (k - k0) * e; lights.forEach(([o, i0]) => { o.intensity = i0 * ctx.dimK; }); }); };
+  ctx.dimK = 1; ctx.dim = (k, ms = 600) => { const k0 = ctx.dimK; return st.tween(ms, (e) => { ctx.dimK = k0 + (k - k0) * e; if(pintura)lienzo.color.setScalar(.14+.86*ctx.dimK); lights.forEach(([o, i0]) => { o.intensity = i0 * ctx.dimK; }); }); };
   // podio (escondido dentro de la tarima, sube al final)
   const POD = [[0, 1.25, '一', '#ffd45a'], [-2.7, .85, '二', '#e6ecf4'], [2.7, .55, '三', '#e0965a'], [5.0, .28, '四', '#b88a6a']];
   ctx.pods = POD.map(([x, h, kj, c]) => { const g = new TH.Group(); const front = new TH.MeshStandardMaterial({ map: podTex(kj, c), roughness: .35 }), side = new TH.MeshStandardMaterial({ color: 0x1a0809, roughness: .3, metalness: .1 }), gold = new TH.MeshStandardMaterial({ color: new TH.Color(c), metalness: .5, roughness: .3, emissive: new TH.Color(c), emissiveIntensity: .15 });
@@ -304,7 +543,7 @@ const pillar = (ctx, at) => { const TH = T(), geo = new TH.CylinderGeometry(1.1,
 // ================== PREMIOS SORPRESA ==================
 F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let ctx, U;
   try {
-    await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st); }, '') : (ctx = buildStage(st), null)); if (!ctx) ctx = buildStage(st); ctx.st = st; S.finCtx = ctx;
+    await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st,S.bi); }, '') : (ctx = buildStage(st,S.bi), null)); if (!ctx) ctx = buildStage(st,S.bi); ctx.st = st; S.finCtx = ctx;
     U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length;
     const spots = mons.map((m, i) => { m.position.set(lineX(n, i), STAGE_Y, 1.5); m.rotation.y = 0; return m.position.clone(); });
     S.pl.forEach((p, i) => U.tag(mons[i], p.name, (FZ.COLS || [])[i] || '#fff'));
@@ -338,7 +577,7 @@ F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let 
 // ================== GANADOR FINAL ==================
 F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U, cfI;
   try {
-    if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st); ctx.st = st; S.finCtx = ctx; }
+    if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st,S.bi); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st,S.bi); ctx.st = st; S.finCtx = ctx; }
     U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length; mons.forEach(m => { m.visible = false; });
     S.pl.forEach((p, i) => U.tag(mons[i], p.name, (FZ.COLS || [])[i] || '#fff'));
     const wide = fit(st, st.portrait ? 9.5 : 13.5, 6.5) + 2.5, home = new TH.Vector3(0, 3.6, wide), look = new TH.Vector3(0, 2.2, 0);
@@ -369,6 +608,11 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     { const fr = ctx.spots.map(s => s.at.clone()); await st.tween(U.skip ? 50 : 350, (e) => ctx.spots.forEach((s, k) => { s.at.lerpVectors(fr[k], wp, e); s._y = wp.y; s.r = 1.2 - .25 * e; }), eOut); }
     if (!U.skip) await U.wait(340);
     U.title(null); SND.gong(0, 1.2); SND.stamp(.05); U.flash(); U.shake();
+    const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let abanico;
+    if(!U.skip && tinta())try{abanico=abrirAbanico(ctx,w.c?.pj,wp);}
+    catch(_){ /* El podio se completa también sin la textura de papel. */ }
+    abanico?.(calma?1:0);
     const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.position.y += 1.4;
     st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
     await st.tween(U.skip ? 50 : 520, k => {
@@ -379,6 +623,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     // fuegos artificiales en grande
     try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
     if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`, w.c?.pj);
+    if(abanico && !calma) st.tween(940,k=>abanico(k),eOut);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
     const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();
@@ -387,7 +632,9 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
       if (!window.kPause?.paused) cf();
     }, 1500);
     act(wm, 'dance', 11); await U.wait(1900); U.champ(null);
-    const c = wp.clone().setY(wp.y + .95), R = 4.65; await orbit(st, c, R, 1.4, -.84, U.skip ? 60 : 3200, wm); await orbit(st, c, R, 1.4, .84, U.skip ? 60 : 4200, wm); // vuelta por delante (atrás está el biombo)
+    if (abanico && !calma) st.tween(U.skip?40:690,k=>abanico(1-k),ease);
+    if (abanico && calma) abanico(0);
+    const c = wp.clone().setY(wp.y + .95), R = Math.max(4.65,fit(st,2.75,2.7)); await orbit(st, c, R, 1.4, calma ? .12 : -.84, U.skip ? 60 : calma ? 800 : 2600, wm); await orbit(st, c, R, 1.4, calma ? .12 : .84, U.skip ? 60 : calma ? 900 : 3200, wm); // vuelta por delante (atrás está el biombo)
     clearInterval(cfI); pil.c.visible = false;
     const lastYaw = wm.rotation.y;
     st.tween(U.skip ? 60 : 1200, k => { wm.rotation.y = lastYaw * (1 - k); }, ease);

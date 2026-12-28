@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="data:,"><title>Fiesta · Cambios de escena</title>
+<style>body{font:18px system-ui;background:#171532;color:#fff5d7}button{padding:18px;margin:10px}
+#fzov{position:fixed;inset:0}output{position:absolute;top:45%;left:15%}</style>
+<div id="fzov"><div class="fz-top"><button class="pz-x" id="fzx">Salir</button></div>
+<output>Comprobando transiciones</output></div>
+<script>
+const a=new AudioContext(), p={c:{pj:'neko'},kind:'human'};
+let sesion={pl:[p]}, capturas=0, salidas=0;
+const G={_fz:()=>sesion,_fzImg:c=>c.pj,_fzCOLS:['#ee3344'],FZ_CURM:{}};
+window.K={games:G,rpgPx:{ac:()=>a,ULT:{},BOSS:{},COMBO:{}}};
+let reloj;
+window.kPause={raf:fn=>{reloj=fn;return 1;}};
+const gp={id:'Standard Gamepad',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+Object.defineProperty(navigator,'getGamepads',{value:()=>[gp],configurable:true});
+let pistas=0;
+window.requestIdleCallback=f=>setTimeout(f,1);
+const fetchReal=window.fetch;
+window.fetch=async(url,...args)=>{
+ if(typeof url==='string'&&url.startsWith('img/rpg/cine/')){
+   if(url.endsWith('.m4a'))pistas++;
+   return new Response(new ArrayBuffer(0));
+ }
+ return fetchReal(url,...args);
+};
+const fallos=[];
+window.addEventListener('unhandledrejection',e=>fallos.push(String(e.reason)));
+</script>
+<script src="gamepad.js"></script><script src="rpg-cine.js"></script>
+<script>
+(async()=>{
+  const boton=document.querySelector('#fzx');
+  boton.onclick=()=>salidas++;
+  const conectado=new Event('gamepadconnected');
+  conectado.gamepad=gp;
+  dispatchEvent(conectado);
+  let ahora=5000;
+  const paso=b=>{
+    gp.buttons[0].pressed=b;gp.buttons[0].value=+b;
+    reloj(ahora+=300);
+  };
+  paso(false);
+  for(let i=0;i<25;i++){
+    paso(true);paso(false);
+    const pads=document.createElement('div');
+    pads.className='fz-pads';pads.innerHTML='<div style="--c:#ee3344"><button>Jugar</button></div>';
+    document.getElementById('fzov').appendChild(pads);
+    pads.querySelector('button').onpointerdown=()=>capturas++;
+    paso(true);pads.remove();paso(false);
+  }
+  sesion=null;G.FZ_CURM=null;
+  const sin=G.GP.targetsOf(0);
+  await new Promise(r=>setTimeout(r,600));
+  window.resultado={capturas,salidas,pistas,fallos};
+  if(sin.btns.length||sin.stick||capturas!==25||salidas||pistas!==3||fallos.length)throw Error(JSON.stringify(resultado));
+  document.querySelector('output').textContent='25 cambios de escena y tres pistas vacías comprobados';
+})();
+</script></html>

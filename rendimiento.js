@@ -33,8 +33,26 @@
     #serie div{display:flex;align-items:end;flex:1;height:100%;max-width:22px}
     #serie b{flex:1;background:#76e6c5;border-radius:2px 2px 0 0}
     #serie b+b{background:#ffbb69}#lectura{white-space:pre-line}
+    section{max-height:calc(92dvh - 70px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+    #juegos{margin-top:10px;padding:12px;border-radius:14px;background:linear-gradient(145deg,#294064,#1a2442)}
+    #juegos nav{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:4px;text-align:center}
+    #juegos nav button{font-size:22px;padding:1px}
+    button:disabled{opacity:.42}
+    #jRonda{font-size:13px;color:#a3eadc}
+    #jNombre{display:block;font-size:17px;color:#ffda88;text-wrap:balance}
+    fieldset{border:0;padding:0;margin:9px 0;min-width:0}
+    legend{margin-bottom:5px;color:#fff6dc}
+    fieldset button{width:32%;font-size:13px;margin-right:1%;padding:4px 0}
+    fieldset button[aria-pressed=true]{background:#ffcf65;color:#171536;border-color:#fff5be}
+    #jCSV,#jPrevio{width:100%;margin-top:7px}
+    #jCSV{background:#9fe7d9;color:#102039}
     </style><section id="panel" hidden aria-label="Rendimiento de la sesión">
     <strong id="zona">Rendimiento de la sesión</strong>
+    <div id="juegos" hidden>
+      <nav><button id="atras" aria-label="Juego anterior">‹</button><div><div id="jRonda"></div><strong id="jNombre"></strong></div><button id="adelante" aria-label="Juego siguiente">›</button></nav>
+      <div id="ficha"></div><button id="jCSV">Guardar CSV de minijuegos</button>
+    </div>
+    <button id="jPrevio" hidden>Minijuegos anteriores · CSV</button>
     <div id="ritmo"><div>Ritmo del navegador<b id="hz">Midiendo…</b></div><div>Intervalo P95<b id="p95">—</b></div></div>
     <output aria-live="off"></output>
     <div id="rondas" hidden>
@@ -100,14 +118,109 @@
       button.onclick = () => exportRounds(prev, '-anterior');
     }
   } catch (_) {}
+  // Sólo en el medidor voluntario. Una fila por partida de minijuego, no
+  // por persona. No se guardan perfiles, texto libre ni modelos de mando.
+  const claveJuegos='kMedidorJuegos1', informe=[];
+  const cabecera='ronda,mapa,version,juego,segundos,intervalo_max_ms,mas_de_50_ms,errores,perdidas_webgl,tacto,mando,efectos_activos,repetir,entendido,dificultad';
+  const filasJuegos=()=>informe.map(j=>[j.ronda,j.mapa,j.v,j.id,
+    +(j.ms/1000).toFixed(2),Math.round(j.pico),j.lentos,j.errores,j.perdidas,
+    +j.tacto,+j.mando,+j.audio,...j.votos]);
+  const guardarJuegos=()=>download(filasJuegos(),'fiesta-minijuegos',cabecera);
+  const preguntas=[
+    ['¿Volveríais a jugar?', 'No','Quizás','Sí'],
+    ['¿Se entendió?', 'No','A medias','Sí'],
+    ['¿Qué tal el reto?', 'Fácil','Justo','Difícil']
+  ];
+  const panelJuego=el('#juegos'), ficha=el('#ficha');
+  let enJuego, apuntado, indice=-1, cambiado=false;
+  function mostrarFicha(){
+    const j=informe[indice];
+    if(!j || panel.hidden) return;
+    const marca=[indice,informe.length,j.votos.join(),!!enJuego].join('/');
+    if(ficha.dataset.marca===marca)return;
+    ficha.dataset.marca=marca;
+    el('#jNombre').textContent=j.nombre;
+    el('#jRonda').textContent='Ronda '+j.ronda+' · '+(indice+1)+' de '+informe.length;
+    el('#atras').disabled=indice===0;
+    el('#adelante').disabled=indice===informe.length-1;
+    ficha.innerHTML='';
+    preguntas.forEach(([titulo,...opciones],i)=>{
+      const f=document.createElement('fieldset'), l=document.createElement('legend');
+      l.textContent=titulo;f.append(l);
+      opciones.forEach((texto,k)=>{
+        const b=document.createElement('button');
+        b.textContent=texto;
+        b.setAttribute('aria-pressed',String(j.votos[i]===k+1));
+        b.onclick=()=>{
+          j.votos[i]=j.votos[i]===k+1?'':k+1;
+          cambiado=true;
+          mostrarFicha();save();
+        };
+        f.append(b);
+      });
+      ficha.append(f);
+    });
+  }
+  el('#atras').onclick=()=>{if(indice>0){indice--;mostrarFicha();}};
+  el('#adelante').onclick=()=>{if(indice<informe.length-1){indice++;mostrarFicha();}};
+  el('#jCSV').onclick=guardarJuegos;
+  try{
+    const raw=localStorage.getItem(claveJuegos);
+    const anterior=raw && raw.length<65536 && JSON.parse(raw);
+    if(Array.isArray(anterior) && anterior.length && anterior.length<=200 && anterior.every(r=>
+      Array.isArray(r)&&r.length===15&&r.every((x,i)=>i===3?
+        typeof x==='string'&&/^[gesd]:[a-z0-9_-]{1,48}$/i.test(x):
+        x==='' || (Number.isFinite(x)&&x>=0)))){
+      el('#jPrevio').hidden=false;
+      el('#jPrevio').onclick=()=>download(anterior,'fiesta-minijuegos-anterior',cabecera);
+    }
+  }catch(_){}
+  function tocado(e){
+    // Los mandos virtualizan pulsaciones en pantalla. Evitar contarlas
+    // como dedos y excluir la propia interfaz de diagnóstico.
+    if(enJuego && e.isTrusted && e.pointerType==='touch' && e.target!==host)enJuego.tacto=true;
+  }
+  function juego(g,s,dt,err,loss){
+    const m=g.FZ_CURM;
+    if(m!==apuntado){
+      if(enJuego)cambiado=true;
+      apuntado=m;enJuego=null;
+      if(m){
+        for(const [tipo,lista] of [['g',g.FZ_MINI],['e',g.FZ_TEAM],['s',g.FZ_SOLO],['d',g.FZ_DUEL]]){
+          const k=Object.keys(lista||{}).find(k=>lista[k]===m);
+          if(!k || !/^[a-z0-9_-]{1,48}$/i.test(k))continue;
+          enJuego={id:tipo+':'+k,nombre:m.n||k,ronda:s.round,mapa:metric(s.bi),v:metric(window.K?.VER),
+            ms:0,pico:0,lentos:0,errores:0,perdidas:0,tacto:false,mando:false,audio:false,votos:['','','']};
+          informe.push(enJuego);if(informe.length>200)informe.shift();
+          indice=informe.length-1;cambiado=true;panelJuego.hidden=false;
+          break;
+        }
+      }
+      mostrarFicha();
+    }
+    const j=enJuego;
+    if(!j)return;
+    j.ms+=dt;j.pico=Math.max(j.pico,dt);if(dt>50)j.lentos++;
+    j.errores+=err;j.perdidas+=loss;j.audio ||= !!window.K?.sfx?.on;
+    if(!j.mando)try{
+      for(const pad of navigator.getGamepads?.()||[])if(pad &&
+        (pad.buttons.some(b=>b?.pressed)||pad.axes.some(x=>Math.abs(x)>.35))){j.mando=true;break;}
+    }catch(_){}
+    cambiado=true;
+  }
   function trackRound(dt, err = 0, loss = 0) {
     const game = window.K?.games, s = game?._fz?.();
     if (!s?.st || s.test || s.st.dead || !Number.isInteger(s.rounds) || s.rounds < 1 ||
-        s.rounds > 50 || !Number.isInteger(s.round) || s.round < 1) return;
+        s.rounds > 50 || !Number.isInteger(s.round) || s.round < 1) {
+      enJuego=null;apuntado=null;return;
+    }
     // Al pasar al podio el bucle ya ha incrementado round.
     const num = Math.min(s.rounds, s.round);
     if (!stages.has(s.st)) {
       stages.add(s.st);
+      apuntado=null;enJuego=null;indice=-1;
+      informe.length=0;panelJuego.hidden=true;ficha.dataset.marca='';
+      cambiado=true;
       current = null;
       rounds.length = 0;
     }
@@ -119,6 +232,7 @@
     }
     dirty = true;
     const r = current, mini = game.FZ_CURM ? 1 : 0;
+    juego(game,s,dt||0,err,loss);
     r.errors += err; r.lost += loss;
     if (dt > 0) {
       r.ms[mini] += dt; r.frames[mini]++;
@@ -201,6 +315,11 @@
         localStorage.setItem(roundKey, JSON.stringify(roundRows()));
         dirty = false;
       }
+      if(cambiado){
+        if(informe.length)localStorage.setItem(claveJuegos,JSON.stringify(filasJuegos()));
+        else localStorage.removeItem(claveJuegos);
+        cambiado=false;
+      }
       saved = elapsed;
     } catch (_) {
       writable = false;
@@ -251,19 +370,20 @@
     lost++; trackRound(0, 0, 1);
     save();
   };
-  const listeners = [['visibilitychange', hide], ['pagehide', exit], ['error', error],
+  const listeners = [['pointerdown',tocado],['visibilitychange', hide], ['pagehide', exit], ['error', error],
     ['unhandledrejection', error], ['webglcontextlost', loss]];
   for (const [name, fn] of listeners) window.addEventListener(name, fn, true);
   toggle.onclick = () => {
     panel.hidden = !panel.hidden;
     toggle.setAttribute('aria-expanded', String(!panel.hidden));
     if (count) refresh(sample());
+    mostrarFicha();
   };
   el('#guardar').onclick = () => download(rows(), 'kotodama-rendimiento');
   el('#cerrar').onclick = () => {
     cancelAnimationFrame(frame);
     for (const [name, fn] of listeners) window.removeEventListener(name, fn, true);
-    try { localStorage.removeItem(key); localStorage.removeItem(roundKey); } catch (_) {}
+    try { localStorage.removeItem(key); localStorage.removeItem(roundKey); localStorage.removeItem(claveJuegos); } catch (_) {}
     host.remove();
   };
   frame = requestAnimationFrame(record);

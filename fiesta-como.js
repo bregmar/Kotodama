@@ -9,7 +9,7 @@
     // ---------- grupo ----------
     'g:bola': ['Saca a los demás de la cabeza del Gran Buda y sé el último arriba.', 'Muévete con {P}.', 'Pulsa {A} para dar un empujón hacia donde apuntas.', 'Cuidado con la orilla de hielo: ahí resbalas y se va rompiendo.', 'Las burbujas de pregunta te hacen gigante (empujas más) o mini (sales volando).'],
     'g:carritos': ['Llega primero a la meta con tu carrito.', 'Pulsa {A} muy rápido, una y otra vez, para acelerar.', 'Vuela por la rampa. Pulsa al bajar para activar el turbo.'],
-    'g:daruma': ['Infla tu daruma más que los demás.', 'Pulsa {A} lo más rápido que puedas hasta que se acabe el tiempo.', 'Al final se revelan uno por uno.'],
+    'g:daruma': ['Infla tu daruma más que los demás.', 'Pulsa {A} lo más rápido que puedas hasta que se acabe el tiempo.', 'Cada diez pulsaciones sale un chorro de aire. Sigue hasta el final.'],
     'g:arbol': ['Trepa el árbol más alto que todos.', 'Pulsa {LR} para saltar a la rama de ese lado.', 'Salta al daruma. Tres aciertos te salvan de una caída.'],
     'g:matcha': ['Prepara el mejor té matcha en cuatro pasos.', 'Pulsa {A} 10 veces para calentar el agua a 80°.', 'El agua cae sola. Pulsa {A} en verde para pararla.', 'Pulsa {A} con la cuchara sobre la taza. Acierta dos veces.', 'Bate 12 veces siguiendo la flecha {LR} que se ilumina.'],
     'g:buda': ['Cruza el torii sin que el Buda te vea avanzar.', 'Pulsa {A} varias veces mientras tenga los ojos cerrados.', 'Al oír la campana, pulsa {B} una vez para parar.', 'Quédate quieto hasta que vuelva a cerrar los ojos.'],
@@ -17,8 +17,8 @@
     'g:taiko': ['Toca al ritmo de los darumas.', 'Pulsa {A} cuando el aro se cierre y el daruma toque el centro.', 'Si lees «Antes», espera un poco más. Si lees «Tarde», adelántate.', 'Encadena cuatro «Casi» o «Perfecto» para que tu próximo perfecto valga más.'],
     'g:caballitos': ['Llega primero. El caballo avanza solo al trote.', 'Alterna {LR} (o L y R) con ritmo para ganar velocidad.', 'Al ver «¡Salta!», pulsa {A}. Cada salto seguido te da más impulso.'],
     'g:linternas': ['Atrapa las linternas que caen.', 'Usa {P} para colocarte sobre su sombra.', 'Las doradas valen tres puntos. Al final caen varias a la vez.', 'Evita las nubes de lluvia. Te harán ir más lento.'],
-    'g:memoria': ['Recuerda el orden de los faroles.', 'Espera a que Tanuki acabe la secuencia.', 'Cuando leas «¡Tu turno!», repítela con los botones en la misma posición.', '{Y} arriba, {B} derecha, {A} abajo y {X} izquierda. Cada ronda añade un paso.'],
-    'g:sumo': ['Saca a tus rivales en tres rondas. Descansa en el centro para recuperar agarre. Al agotarse el tiempo gana el más centrado.', 'Toca Empuja {A} para ir al rival más cercano. Con {P} puedes apuntar.', 'Para un golpe fuerte, mantén {A} hasta ver «¡Suelta!» y suelta.', 'Si la flecha roja apunta hacia ti, pulsa Esquiva {B}.', 'En el borde, toca {A} al ver «¡Empuja!» para girar y sacar a tu rival.'],
+    'g:memoria': ['Repite las luces en orden sin fallar.', 'Espera a que Tanuki acabe la secuencia.', 'Cuando leas «¡Tu turno!», repítela con los botones en la misma posición.', '{Y} arriba, {B} derecha, {A} abajo y {X} izquierda. Cada ronda añade un paso.'],
+    'g:sumo': ['Saca a tus rivales. Si se acaba el tiempo, gana quien esté más cerca del centro.', 'Pulsa {A} para empujar al rival más cercano. Apunta con {P}.', 'Para el golpe fuerte mantén {A} y suelta al leer «¡Suelta!».', 'Flecha roja hacia ti, esquiva con {B}. Descansa en el centro para recargar.', 'En el borde, toca {A} al ver «¡Empuja!» para girar y sacar a tu rival.'],
     'g:nubes': ['Atrapa más rayos dorados que nadie.', 'Muévete a los lados con {LR}.', 'Esquiva las tormentas. Tras tres rayos, el bloqueo dura la mitad.'],
     'g:kane': ['Haz sonar la gran campana lo mejor posible en 6 golpes.', 'Mira el círculo de tu color que se va cerrando.', 'Pulsa {A} justo cuando se cierre: ¡PERFECTO!', 'Si pulsas muy pronto, pierdes ese golpe.'],
     'g:temizu': ['Completa el ritual en tres pasos.', 'Primero la mano izquierda, luego la derecha y al final la boca.', 'Pulsa {A} para empezar a llenar el cucharón.', 'Al ver «¡Para!» en verde, vuelve a pulsar {A}. Tienes un intento por paso.'],
@@ -27,7 +27,7 @@
     'g:cucharon': ['Haz más purificaciones que todos en 30 segundos.', 'El cucharón pasa sobre los letreros.', 'Pulsa {A} cuando esté sobre el letrero que brilla.', 'Los letreros cambian de lugar y el cucharón cambia de velocidad.'],
     'g:campana': ['Haz más ¡GONG! que nadie en 30 segundos.', 'Pulsa {A} justo cuando el círculo de tu color se cierre sobre el tronco.', 'Cada buen jalón enciende un farolito; con 4 suena el gong.', 'Si pulsas a destiempo se apaga uno.'],
     'g:ojos': ['Pinta el ojo de tu daruma lo más completo y limpio posible.', 'Pinta con {DEDO} dentro del círculo blanco.', 'Con control: mueve el pincel con {P} y mantén {A} para pintar.', '¡No te salgas de la línea!'],
-    'g:omikuji': ['Atrapa la gran suerte 大吉 antes que todos.', 'Cuando salga el papelito 大吉, pulsa {A} rápido.', 'Si sale 凶 (mala suerte), ¡no pulses! Resta.'],
+    'g:omikuji': ['Atrapa la buena suerte. Gana quien sume más puntos.', 'Gato con 大吉, pulsa {A}. Sumas 1 punto o 2 si estás entre los primeros.', 'Nube con 凶, espera. Si pulsas pierdes 2 puntos.'],
     'g:toriicielo': ['Pasa por dentro de más toriis que nadie.', 'Mantén {A} para subir.', 'Suelta {A} para bajar.', 'El dorado vale 3 puntos. Por el centro vale 4.'],
     'g:sensu': ['Dobla y termina más abanicos que nadie.', 'Sigue la flecha grande. La pequeña anuncia el siguiente doblez.', 'Pulsa {LR} del mismo lado que la flecha.', 'Con 6 dobleces bien, tu abanico se abre.'],
     'g:kendama': ['Atrapa la bola en las copas y suma más puntos.', 'La línea punteada enseña dónde caería la bola.', 'Pulsa {A} al ver «¡Ya!» o cuando la línea llegue a la copa verde.', 'Copa grande 1, copa chica 2 y la punta 3.'],
@@ -50,7 +50,7 @@
     'd:cuerda': ['Jala la cuerda hacia tu lado.', 'Pulsa {A} muchas veces. Cada toque suma un tirón.', 'En 12 segundos, gana quien la acerque más.'],
     'd:mochi': ['Golpea el mochi más veces en 20 segundos.', 'Pulsa {A} en «¡Golpea!» o «¡Centro!». Si ves «¡Otra!», repite.', 'Si el círculo está rojo, ¡no pulses! La mano de Tanuki está dentro.'],
     'd:hane': ['Gana 3 puntos devolviendo el volante.', 'Espera el aro dorado. Al ver «¡Golpea!», pulsa {A} una vez.', 'Si te adelantas o llegas tarde, el punto es del rival.'],
-    'd:karuta': ['Junta 4 cartas antes que tu rival.', 'Escucha la palabra y mírala junto a tus cartas.', 'Pulsa el botón de la carta correcta: {A} 1.ª, {B} 2.ª, {X} 3.ª y {Y} 4.ª (o tócala con {DEDO}).'],
+    'd:karuta': ['Junta 4 cartas antes que tu rival.', 'Escucha la palabra y mírala junto a tus cartas.', 'Fila de arriba, {A} y {B}. Fila de abajo, {X} y {Y}.'],
     'd:otoshi': ['Saca las 5 piezas del daruma primero.', 'Pulsa {A} en verde. El último golpe dice «¡Remata!».', 'Si fallas dos veces, pierdes una pieza.'],
     'd:avion': ['Acerca tu avión a la diana en tres lanzamientos.', 'Mantén {A} para cargar la fuerza.', 'Suelta {A} en la franja verde. Si te pasas, espera a que vuelva.'],
     'd:mame': ['Saca más oni que tu rival en 20 segundos.', 'Pulsa el botón de la ventana donde sale el oni: {X} izquierda, {A} centro, {B} derecha.', 'Evita la blanca. Tres aciertos seguidos reducen el castigo.'],
@@ -59,7 +59,7 @@
     'd:koma': ['Saca al otro trompo del plato.', 'Primero pulsa {LR} cuando la barra esté en lo verde para lanzar fuerte.', 'Muévete con {LR} y choca al otro. Si el aro se vuelve naranja, regresa al centro.'],
     'd:hata': ['Llega a 10 puntos primero.', 'Si Tanuki sube la bandera ROJA, pulsa {A} (o izquierda).', 'Si sube la BLANCA, pulsa {B} (o derecha).', 'Si solo amaga y pulsas, pierdes un punto.'],
     'd:kaze': ['Haz girar tus 5 molinetes primero.', 'Sigue la flecha de tu zona.', 'Desliza {DEDO} en esa dirección. Si fallas, espera y reintenta.'],
-    'd:zen': ['Acércate más al número de la ronda. Son 3 rondas.', 'El reloj se oculta tras el 3. La meta sigue en tu botón.', 'Cuenta y pulsa {A} en la meta. Si ambos aciertan por 0,05 s o menos, los dos suman.'],
+    'd:zen': ['Acércate más al número de la ronda. Son 3 rondas.', 'El reloj se oculta tras el 3. Tu botón indica el número que debes alcanzar.', 'Cuenta y pulsa {A} en la meta. Si ambos aciertan por 0,05 s o menos, los dos suman.'],
     'd:oni': ['Aguanta más tiempo sin que te atrapen.', 'Corre con {P} por el jardín.', 'Con máscara, persigue. Sin ella, esquiva de lado para ganar velocidad.'],
     'd:maneki': ['Junta 5 aciertos antes que tu rival.', 'Encuentra al distinto en 11 s. Las cortinas se abren al final.', 'Tócalo con {DEDO}. Si tocas uno igual, tu cuadro se apaga un momento.'],
     // ---------- premios (uno solo) ----------
@@ -71,7 +71,7 @@
     's:suzu': ['Haz sonar el cascabel muchas veces en 20 segundos.', 'Pulsa {A} cuando la aguja esté en lo verde.', 'Suena con 3 aciertos. El aro dorado te salva de un fallo.'],
     's:temizu': ['Haz el ritual 3 veces: mano izquierda, mano derecha y boca.', 'Pulsa {A} cuando el cucharón esté sobre el agua para llenarlo.', 'Pulsa {A} al pasar por el destino. El aro anticipa el siguiente.'],
     's:mochimaki': ['Atrapa muchos mochis en 25 segundos.', 'Cambia de flor con {LR}. Si lees «Derecha ×2», pulsa dos veces.', 'Las monedas doradas valen doble. Esquiva las castañas con espinas marcadas con una cruz roja.'],
-    's:omikuji': ['Abre el cajón correcto 8 veces.', 'Busca el kanji del palito. Al final se ilumina su fila.', 'Toca el cajón con ese número (con control: muévete con {DP} y pulsa {A}).'],
+    's:omikuji': ['Abre el cajón correcto 8 veces.', 'Busca el mismo signo del palito. Al final se ilumina su fila.', 'Toca el cajón con {DEDO}. Puedes elegirlo en la madera o en el panel.'],
     's:toro': ['Pasa por debajo de muchos toriis.', 'Guía tu farolito con {LR}. Sigue las ondas doradas hasta el arco.', 'Las ondas turquesa te guían entre las rocas. Con doce arcos llenas la barra.'],
     's:grulla': ['Dobla muchas grullas de papel.', 'Recuerda las flechas. Al final verás una pista.', 'Repítelas en el mismo orden con {DP}.'],
     's:bonsai': ['Corta los brotes locos en 22 segundos.', 'Toca con {DEDO} los brotes verdes.', 'Evita las flores. Tres verdes te dan más tiempo.'],
@@ -80,6 +80,88 @@
   }, G.FZ_COMO || {});
 
   const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
+  // Dificultad de la primera partida según las acciones que hay que coordinar.
+  // Independiente del nivel de CPU y de la ayuda de cada jugador.
+  const pistas = {
+    'g:gomi': [1, 'Clasificar', 'La comida se quema. Las latas se reciclan.'],
+    'g:zabuton': [2, 'Reflejos', 'Busca dos cojines por si te quitan el primero.'],
+    'd:hata': [2, 'Atención', 'Espera a que suba la bandera entera. Tanuki finge.'],
+    'd:maneki': [2, 'Atención', 'Compara por filas. Busca un cambio de color o de forma.'],
+    'g:shinkansen': [2, 'Puntería', 'Guarda la calma en el último tren. Vale doble.'],
+    'd:mame': [2, 'Atención', 'Si ves una máscara blanca, espera a que se vaya.'],
+    'g:kane': [1, 'Ritmo', 'Mira tu aro, no el tronco. Cada golpe llega antes.'],
+    'g:omikuji': [1, 'Reflejos', 'Solo toca al gato. Llegar segundo también suma.'],
+    'g:sumo': [3, 'Combate', 'Vuelve al centro para recargar después de empujar.'],
+    'g:daruma': [1, 'Rapidez', 'Pulsa con un ritmo que puedas mantener hasta el final.'],
+    's:mochimaki': [2, 'Movimiento', 'Busca la flor del suelo. Evita las cruces rojas.'],
+    'd:kendo': [1, 'Reflejos', 'Espera a leer «¡MEN!» aunque el rival se mueva.'],
+    'g:pesca': [1, 'Reflejos', 'Ignora los tirones pequeños. Espera a «¡PICA!».'],
+    's:suzu': [1, 'Ritmo', 'Tras un acierto, espera al extremo contrario.'],
+    'e:mikoshi': [2, 'Equipo', 'Digan «yo» y «tú» para turnarse sin tropezar.'],
+    'g:kasa': [2, 'Memoria', 'Sigue un solo sombrero incluso cuando se crucen.'],
+    'g:sensu': [2, 'Rapidez', 'Busca el color de tu mesa antes de mirar la flecha.'],
+    'g:temizu': [1, 'Puntería', 'Prepara la segunda pulsación al entrar en verde.'],
+    'g:cucharon': [2, 'Atención', 'Busca el letrero brillante después de cada cambio.'],
+    'g:onsen': [1, 'Decisión', 'Si sube mucho el vapor, sal para conservar tus puntos.'],
+    'e:taue': [2, 'Equipo', 'Cubran zonas distintas y salpiquen sobre el color rival.'],
+    'd:avion': [1, 'Puntería', 'Busca de nuevo el verde. El viento mueve la marca.'],
+    'g:bola': [3, 'Equilibrio', 'Aléjate del hielo. Al final conviene estar en el centro.'],
+    'g:matcha': [3, 'Secuencia', 'Tras calentar, el agua cae sola. Para en verde.'],
+    'g:campana': [2, 'Ritmo', 'Espera al dorado. Un golpe fallido apaga un farol.'],
+    'g:tako': [2, 'Movimiento', 'Corrige poco a poco para no salir del viento dorado.'],
+    's:temizu': [2, 'Secuencia', 'Vuelve al agua entre una mano y otra.'],
+    'g:hanabi': [2, 'Atención', 'Cuenta tu símbolo. Ignora las aspas aunque coincida el color.'],
+    'd:zen': [2, 'Ritmo', 'Cuenta en silencio al mismo ritmo que el reloj.'],
+    'g:taiko': [2, 'Ritmo', 'Si lees «Antes», espera un poco más en la siguiente nota.'],
+    'e:kanabo': [3, 'Esquiva', 'El gigante apunta al centro del grupo. Corran separados.'],
+    'd:tronco': [2, 'Equilibrio', 'Compensa la ráfaga poco a poco sin pasarte del centro.'],
+    'g:farolhumo': [2, 'Puntería', 'Suelta cuando el aro azul llegue a la línea dorada.'],
+    's:toro': [2, 'Movimiento', 'Sigue el oro para puntuar y el turquesa para pasar.'],
+    'g:memoria': [2, 'Memoria', 'Di las direcciones en voz baja y luego repítelas.'],
+    's:yabusame': [2, 'Puntería', 'El dorado ya acierta. El centro verde da un extra.'],
+    'g:caballitos': [3, 'Ritmo', 'Al ver «¡Salta!», prioriza la valla sobre el galope.'],
+    's:grulla': [2, 'Memoria', 'Si fallas, sigue desde la flecha que te muestran.'],
+    'd:hane': [2, 'Ritmo', 'Espera al aro dorado aunque el volante se acerque rápido.'],
+    'g:incienso': [3, 'Combate', 'Quédate dentro del humo y salta si intentan sacarte.'],
+    'd:sushi': [2, 'Atención', 'Mira solo la próxima pieza que falta en tu tabla.'],
+    'd:karuta': [2, 'Memoria', 'Localiza las cuatro cartas antes de escuchar la palabra.'],
+    'e:kemari': [2, 'Equipo', 'Avisa a tu pareja cuando le pases la pelota.'],
+    'g:kendama': [2, 'Puntería', 'Mira la punta de la línea. Espera al verde.'],
+    'g:kusudama': [1, 'Reflejos', 'Vigila a quien te pasa la bola para anticiparte.'],
+    'g:linternas': [1, 'Movimiento', 'Busca las sombras. Las doradas valen tres.'],
+    'd:otoshi': [1, 'Puntería', 'Tras fallar, espera al verde antes de volver a intentar.'],
+    'd:kaze': [2, 'Rapidez', 'Haz un movimiento por flecha y vuelve al centro.'],
+    'g:yukidaruma': [1, 'Movimiento', 'Rodea las hogueras aunque haya nieve al otro lado.'],
+    'g:somen': [2, 'Clasificar', 'Fideos a la izquierda. Picante a la derecha.'],
+    'e:ninja': [3, 'Estrategia', 'El humo oculta del foco. El destello atraviesa el humo.'],
+    'g:toriicielo': [2, 'Movimiento', 'Suelta un poco antes de llegar al centro de la puerta.'],
+    'g:nubes': [2, 'Movimiento', 'Deja libre un carril de escape junto a cada tormenta.'],
+    'g:ojos': [2, 'Precisión', 'Rellena primero el centro y deja el borde para el final.'],
+    's:omikuji': [2, 'Atención', 'Compara los trazos de arriba antes de mirar el resto.'],
+    'd:oni': [2, 'Estrategia', 'Al escapar, rodea las linternas para cambiar de dirección.'],
+    'g:pachinko': [1, 'Puntería', 'Suelta cerca del centro. Los rebotes pueden desviarte.'],
+    's:kingyo': [1, 'Puntería', 'Tienes seis intentos. Espera al pez que cruce la red.'],
+    's:shodo': [2, 'Precisión', 'Sigue el trazo desde el punto rojo hasta el verde.'],
+    'e:mamoru': [3, 'Estrategia', 'Ataquen desde lados distintos. El guardián tiene ráfagas.'],
+    'd:mochi': [2, 'Ritmo', 'Si aparece la pata, espera aunque coincidan los aros.'],
+    'g:zen': [1, 'Movimiento', 'Pinta encima de tu rival para quitarle terreno.'],
+    'g:taru': [2, 'Ritmo', 'Busca que la parte más alta del salto quede sobre el barril.'],
+    's:takoyaki': [1, 'Atención', 'Voltea solo las doradas. Las quemadas se cambian solas.'],
+    's:bandeja': [2, 'Equilibrio', 'Mira las hojas para saber cuándo viene el viento.'],
+    's:bonsai': [2, 'Atención', 'Prioriza el brote del aro. No cortes las flores rosas.'],
+    'd:cuerda': [1, 'Rapidez', 'Mantén el ritmo aunque la cinta pase a tu lado.'],
+    's:shateki': [1, 'Puntería', 'Espera a que el premio entre en la mira antes de tirar.'],
+    's:kakigori': [1, 'Puntería', 'Alinea los bordes para conservar todo el hielo posible.'],
+    'g:arbol': [2, 'Rapidez', 'Busca el daruma antes de elegir la siguiente rama.'],
+    'd:koma': [3, 'Combate', 'Lanza en verde y recupera el centro después de chocar.'],
+    'g:carritos': [1, 'Rapidez', 'Sigue pulsando al aterrizar para aprovechar el impulso.'],
+    'g:buda': [2, 'Reflejos', 'Frena al oír la campana. Esperar a los ojos es arriesgado.'],
+    'g:yukigassen': [3, 'Combate', 'Al ver «¡Cúbrete!», usa el escudo antes de volver a apuntar.']
+  };
+  G.FZ_PISTA = M => {
+    const p = pistas[keyOf(M)];
+    if (p) return { nivel:p[0], habilidad:p[1], consejo:p[2] };
+  };
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // dibujo de cada marca (usa los dibujos de gamepad-ayuda.js; si no está, una pastilla de texto)
   const svgUrl = (s) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(s).replace(/'/g, '%27')}")`;
@@ -156,18 +238,25 @@
   const auto = (M) => { let h = ''; try { h = String(M.how(0, [{ kind: 'human' }, { kind: 'human' }]) || ''); } catch (e) { } h = h.replace(/<[^>]*>/g, ''); const ps = h.split(/\s*·\s*/).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1) + '.'); return [String(M.d || '').replace(/<[^>]*>/g, '').split(/(?<=[.!?])\s/)[0] || M.n, ...ps]; };
   // Solo enseñamos el modo de mando si el minijuego ha instalado sus controles.
   const padSteps = {
+    'd:kaze': ['Sigue la flecha de tu zona con {DP} o {P}.', 'Suelta entre flechas iguales. Si fallas, espera y sigue donde ibas.'],
+    'd:maneki': ['Encuentra al distinto en 11 s. Las cortinas se abren al final.', 'Mueve el marco con {DP} o {P}. Pulsa {A} para elegir. Si fallas, espera un segundo.'],
+    's:omikuji': ['Busca el mismo signo del palito. Al final se ilumina su fila.', 'Mueve el cuadro con {DP} y pulsa {A} para abrir.'],
     's:bonsai': ['Elige un brote verde con {DP} o {P}.', 'Pulsa {A} para cortarlo. Tres verdes te dan más tiempo. Evita las flores.'],
     's:shodo': ['El pincel parte del punto rojo. Avanza hasta el verde.', 'Mantén {A} y sigue la guía con {P} o {DP}. Suelta el botón al terminar cada trazo.'],
     'g:ojos': ['Apunta con {P} y mantén {A} para pintar.', 'Rellena el círculo blanco sin salirte de la línea.']
   };
   const instructions = M => {
     const key = keyOf(M), lines = C[key] || auto(M);
-    if (padSteps[key] && G.FZ_GPFAM?.() && G.FZ_GPMAP?.[key]?.b?.length) return [lines[0], ...padSteps[key]];
+    const mando = G.FZ_GPMAP?.[key];
+    if (padSteps[key] && G.FZ_GPFAM?.() && (mando?.b?.length || mando?.nav || mando?.a)) return [lines[0], ...padSteps[key]];
     if (key === 's:yabusame' && !G.FZ_GPFAM?.()) return [
       lines[0], 'Espera en azul. En dorado o verde toca tu botón {A}. El verde marca el centro.', lines[2]
     ];
     if (key === 'g:caballitos' && !G.FZ_GPFAM?.()) return [
       lines[0], 'Alterna las dos flechas {LR} al ritmo del galope para acelerar.', 'Al ver «¡Salta!», toca el botón del centro {A}. Encadena saltos para acelerar.'
+    ];
+    if (key === 'd:karuta' && !G.FZ_GPFAM?.()) return [
+      lines[0], lines[1], 'Toca {DEDO} la carta que coincide. Si tardas, dos cartas se oscurecen.'
     ];
     if (key === 'g:ojos') return [lines[0], lines[1], lines[3]];
     return lines;

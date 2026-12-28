@@ -23,7 +23,7 @@
     if (bufs.has(k)) return Promise.resolve(bufs.get(k)); if (loading.has(k)) return loading.get(k);
     const a = ac(); if (!a) return Promise.resolve(null);
     const p = fetch(DIR + k + '.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)))
+      .then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)?.catch(no)))
       .then(b => { bufs.set(k, b); loading.delete(k); trim(); return b; })
       .catch(e => { loading.delete(k); console.warn('musica', k, e); return null; });
     loading.set(k, p); return p;
