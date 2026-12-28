@@ -70,6 +70,12 @@
 - La mesa, el tintero, el papel y el resto de accesorios de la ceremonia se liberan de una vez al terminar o saltarla. El sello de madera temporal también libera sus materiales. Se conserva la marca en la casilla y el registro en el libro.
 - Pendiente para Claude. Volver a medir la memoria de Safari con 25 rondas reales. El ensayo de la mesa no mide los FPS ni el consumo total del dispositivo.
 
+## 2026-12-28 · [PR #800](https://github.com/bregmar/Kotodama/pull/800) · Fiesta · Cámara, celebraciones y cobro en el podio de minijuegos
+
+- La cámara baja al alzar el puño y vuelve a la cara. La pose depende de la racha, la revancha, el empate o el equipo. La iluminación del retrato se restaura al regresar al tablero.
+- La luz anticipa el resultado. Una corona y dos espigas enmarcan al ganador y el vuelo de la moneda termina con el saldo. Respeta el salto y la reducción de movimiento, sin tiempo de espera adicional.
+- Pendiente para Claude. Probar en iPad el regreso al tablero con mando y táctil y revisar las coronas en empates de cuatro jugadores.
+
 ## 2026-12-28 · [PR #779](https://github.com/bregmar/Kotodama/pull/779) · Fiesta · Carpas moteadas, nenúfares y azaleas de los jardines
 
 - Añadimos aletas y ojos a las carpas de cuatro mapas, flores de doble corona y hojas abiertas en cinco estanques y azaleas en siete tableros. Cambian también las corolas de los senderos.
