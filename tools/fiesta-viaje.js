@@ -94,22 +94,24 @@ function llegada(id, hz) {
   return baja;
 }
 
-function fundido(hz) {
+function fundido(hz,detenido=false) {
   const idle = { setEffectiveWeight(){} };
   const walk = { timeScale:1.8, setEffectiveWeight(w){this.peso=w;}, stop(){this.parado=true;} };
   const active = new Set([idle,walk]);
   const mezclar = vm.runInNewContext(texto.slice(texto.indexOf('const blendStep ='),texto.indexOf('const scale = new TH.Vector3(), gazeBefore'))+'\nblendStep',{
     active, cur:idle, acts:{idle,walk}, gait:a=>a===walk,
-    blend:{age:0,fade:.24,weights:[[walk,1,1.8],[idle,0,1]]}
+    blend:{age:0,fade:.24,detenido,weights:[[walk,1,1.8],[idle,0,1]]}
   });
-  let previo = 1.8;
+  let previo = 1.8, recorrido = 0;
   while (!walk.parado) {
     mezclar(1/hz);
     assert(walk.timeScale < previo && walk.timeScale >= 0);
+    recorrido += walk.timeScale/hz;
     previo = walk.timeScale;
   }
   assert.equal(walk.timeScale,0);
   assert.equal(active.size,1);
+  return recorrido;
 }
 
 async function ruta(hz, suave, animar, aPie=false) {
@@ -157,7 +159,7 @@ async function ruta(hz, suave, animar, aPie=false) {
     assert(Math.max(Math.abs(a-b),Math.abs(a-c)) < .01,id);
   }
   for (const hz of [30,60,120]) {
-    fundido(hz);
+    assert(fundido(hz,true)<.32*fundido(hz),'Frenada demasiado larga');
     assert.deepEqual(await ruta(hz,false,true,true),await ruta(hz,false,false,true));
     const base = await ruta(hz,false,false);
     assert.deepEqual(await ruta(hz,false,true),base);

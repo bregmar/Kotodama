@@ -241,6 +241,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     const seq = [...Array(80)].map(() => { const r = Math.random() < .5; const L = r ? RECY : BURN; return { e: L[ri(L.length)], r }; });
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '0 pts'));
     let run = false; const TOP = 3.1, BOT = 1.25;
+    let medir = true;
     const spawn = (i, t) => { const p = P[i];
       // El repaso ocupa un turno propio y nunca borra el siguiente objeto de la lista.
       const retry = p.review.length && p.review[0].due <= p.k;
@@ -260,7 +261,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     ]);
     vlook(st, new TH.Vector3(0, 1.5, -.4), 5.6 + n * 1.1, 1.6); st.camP.copy(st.camT); tags.place(); await C.countdown(); run = true; const D = 30, ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); if (!p.item) { p.wait = (p.wait || 0) - dt; if (p.wait <= 0) {
-          spawn(i, t);
+          spawn(i, t); medir = true;
           const q = p.item;
           tags.set(i, '<b>' + (q.retry ? 'Repaso · ' : '') + p.pts + ' pts</b><br>' + GNAME[q.it.e]);
         }
@@ -282,8 +283,10 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
           tags.place(); C.tone(220, 0, .1, 'sine', .04); return;
         }
         if (p.cpu && t >= p.cpuAt) sort(i, Math.random() < G.FZ_P(p.cpu, .86) ? (q.it.r ? 1 : 0) : (q.it.r ? 0 : 1)); });
+      // Un nombre largo cambia el tamaño de la etiqueta al aparecer, antes de clasificar.
+      if (medir) { tags.place(); medir = false; }
       return t >= D; });
-    run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = rank(P); const oro = F.primeros(ord);
+    run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = F.rankBy(n, i => P[i].pts); const oro = F.primeros(ord);
     P.forEach((p, i) => tags.set(i, `${oro.includes(i) ? '<b>1.º</b> · ' : ''}${p.pts} pts`)); tags.place();
     await C.banner(oro.length > 1 ? '¡Empate en primer lugar!' : `¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300);
     C.sfx.fan();

@@ -728,6 +728,19 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fue
     const sc0 = (ok + (clean - miss) * .5) / 18;
     return finish(C, premio, mon, sc0, `${ok}/18 pasos · ${count(clean, 'ritual', 'rituales')} sin fallos · ${count(miss, 'error', 'errores')}`); } };
 
+// Una pulsación mueve un carril. El siguiente destino debe quedar a
+// distancia razonable del anterior, también al subir la velocidad.
+const pasoDeCinco = (previo, alcance, enVuelo) => {
+  const candidatos = [];
+  for (let i = 0; i < 5; i++) {
+    if (i !== previo && Math.abs(i - previo) <= alcance) candidatos.push(i);
+  }
+  if (enVuelo) {
+    const libres = candidatos.filter(i => !enVuelo.some(p => p.tl === i));
+    if (libres.length) return libres[ri(libres.length)];
+  }
+  return candidatos[ri(candidatos.length)];
+};
 // ================= 3) ¡Lluvia de Mochis! — mochimaki =================
 // Costumbre real: en fiestas de templos e inauguraciones, desde una torre lanzan mochis a la gente. Caen donde marca el círculo: muévete para atraparlos.
 SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el <b>mochimaki</b> se lanzan pastelitos de arroz desde una torre. Mueve el <b>aro blanco</b> hasta la flor donde caerá el mochi. Cada moneda dorada vale dos puntos. Si ves una <b>cruz roja</b>, ¡apártate! Las espinas te aturden y te quitan un punto. Tienes 25 segundos.', how: () => '◀ ▶ para cambiar de flor',
@@ -751,7 +764,12 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
     const retirar=p=>{p.o.visible=p.sh.visible=false; reserva[p.tipo].push(p);};
     let thr=0;
     const spawn=t=>{
-      const kind=Math.random()<.18?'gold':t>4 && Math.random()<.22?'spark':'smoke',tl=ri(5);
+      const kind=Math.random()<.18?'gold':t>4 && Math.random()<.22?'spark':'smoke';
+      // Dos vuelos de distinta duración podían dejar menos de 200 ms
+      // para pasar de un extremo al otro o superponer premio y peligro.
+      const antes=puffs[puffs.length-1], resto=antes ? antes.dur-antes.t : 0;
+      const dur=Math.max(resto+.46, rnd(1.9,2.3)-Math.min(.5,t*.015));
+      const tl=pasoDeCinco(antes ? antes.tl : 2, dur-resto<.69 ? 1 : 2, puffs);
       const tipo=kind==='smoke'?(Math.random()<.4?'rosa':'blanco'):kind;
       let p=reserva[tipo].pop();
       if(!p){
@@ -769,7 +787,7 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
         sc.add(o,sh); p={tipo,kind,o,sh};
       }
       p.done=false; p.o.visible=p.sh.visible=true;
-      p.t=0; p.dur=rnd(1.9,2.3)-Math.min(.5,t*.015); p.tl=tl;
+      p.t=0; p.dur=dur; p.tl=tl;
       p.o.position.set(.5,2.9,-2.4); p.o.rotation.set(0,0,0);
       p.sh.position.set(LX[tl],.035,1.2); puffs.push(p); thr=1;
     };
@@ -797,7 +815,9 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
         arrival.material.color.setHex(first.kind === 'spark' ? 0xff426c : first.kind === 'gold' ? 0xffe255 : 0xbdffff);
       }
       const danger = first && first.kind === 'spark';
-      premio(pts / 17, stun > 0 ? 'Recupérate' : !first ? (t>22 ? '¡Fin!' : 'Atención') : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : lane !== first.tl ? lane < first.tl ? 'Derecha' : 'Izquierda' : first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1', !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
+      const pasos = first ? Math.abs(lane - first.tl) : 0;
+      const hacia = pasos ? (lane < first.tl ? 'Derecha' : 'Izquierda') + (pasos > 1 ? ' ×' + pasos : '') : '';
+      premio(pts / 17, stun > 0 ? 'Recupérate' : !first ? (t>22 ? '¡Fin!' : 'Atención') : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : hacia || (first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1'), !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
       tg.place(); if (bot(S0) && Math.random() < dt * 1.4) { const nxt = puffs.filter(p => !p.done && p.kind !== 'spark').sort((a, b) => (b.t / b.dur) - (a.t / a.dur))[0]; const bad = puffs.find(p => !p.done && p.kind === 'spark' && p.tl === lane && p.t / p.dur > .5); const want = bad ? (lane + (lane < 2 ? 1 : -1)) : nxt ? (Math.random() < .55 ? nxt.tl : lane + ri(3) - 1) : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       return t > 25; });
     ready=false; ck.rm(); off(); cursor.visible=arrival.visible=false; puffs.forEach(retirar); tg.rm(); return finish(C, premio, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
@@ -886,7 +906,14 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
     lt = new TH.PointLight(0xffb347, 2.2, 6); lt.position.y = .6; lamp.add(lt); const top = mesh(new TH.BoxGeometry(.6, .06, .6), Mt(0x8a5a2b)); top.position.y = .78; lamp.add(top); sc.add(lamp); }
     mon.scale.multiplyScalar(.45); mon.position.set(0, .82, 0); mon.rotation.y = Math.PI; lamp.add(mon); // pasajero pequeñito encima
     const LX = [-2.4, -1.2, 0, 1.2, 2.4]; let lane = 2, x = 0, z = 0, pts = 0, crashes = 0, bump = 0; const objs = [];
-    for (let k = 0; k < 14; k++) { const zz = -14 - k * 17; const tl = ri(5); const g = PA ? PA.torii(PB, .55) : G.FZ_PARTS.torii(.55); g.position.set(LX[tl], 0, zz); sc.add(g); objs.push({ o: g, tl, z: zz, kind: 'torii' });
+    // Las rocas se cruzan a mitad de camino. En la parte rápida quedan
+    // 8,5 / 14,5 s para apuntar al próximo arco, nunca cuatro pulsaciones.
+    let carrilAnterior = 2;
+    for (let k = 0; k < 14; k++) {
+      const zz = -14 - k * 17;
+      const tl = pasoDeCinco(carrilAnterior, k < 3 ? 1 : 2);
+      carrilAnterior = tl;
+      const g = PA ? PA.torii(PB, .55) : G.FZ_PARTS.torii(.55); g.position.set(LX[tl], 0, zz); sc.add(g); objs.push({ o: g, tl, z: zz, kind: 'torii' });
       const rocks = [0, 1, 2, 3, 4].filter(l => l !== tl).sort(() => Math.random() - .5).slice(0, k < 2 ? 1 : k < 7 ? 2 : 3); rocks.forEach(l => { let r; if (PA) { r = PA.rock(PB); r.position.set(LX[l], 0, zz - 8.5); } else { r = mesh(new TH.SphereGeometry(.5, 7, 5), Mt(0x6b6b70, { flatShading: true })); r.position.set(LX[l], .2, zz - 8.5); r.scale.y = .7; } sc.add(r); objs.push({ o: r, tl: l, z: zz - 8.5, kind: 'rock' }); }); }
     // Dos olas bajo el arco. Al cruzarlo, señalan el mismo paso entre las rocas.
     const buoys = [0, 1].map(() => {

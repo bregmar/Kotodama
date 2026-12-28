@@ -34,8 +34,19 @@
   C._vMat = vMat;
   // calcula los morphs de cada malla del modelo. Los puntos medidos están en el espacio del modelo (root).
   // Rapidez (2026-12-19): los morphs de la cara dan siempre lo mismo para el mismo personaje de la Fiesta; se calculan
-  // una vez y luego se copian (antes costaba ~50 ms cada vez que el personaje salía en un minijuego)
+  // una vez por clave de geometría. Cada cara anima sus propias influencias sobre esos desplazamientos fijos.
   const MEMO = new Map(); C._memo = MEMO;
+  // Float32BufferAttribute copia incluso una entrada Float32Array. Las tablas
+  // de Fiesta, ya calculadas en MEMO, son de solo lectura. Compartir los datos,
+  // manteniendo separados los atributos, versiones y avisos de subida a GPU.
+  // Arena y los modelos sin clave conservan sus propios datos.
+  const canal = (TH, datos, clave) => {
+    if (!clave) return new TH.Float32BufferAttribute(datos, 3);
+    const atributo = new TH.Float32BufferAttribute(0, 3);
+    atributo.array = datos;
+    atributo.count = datos.length / 3;
+    return atributo;
+  };
   // Estos dos modelos miran a +X y no tienen articulaciones de oreja.
   // Pivotes medidos en reposo, en coordenadas del modelo, no del esqueleto.
   const ears = {
@@ -244,11 +255,11 @@
           const Fo = labio * (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
       if (mck) MEMO.set(mck, { D, any, ojo }); }
       if (any && ojo) {
-        g.setAttribute('fzIris', new TH.Float32BufferAttribute(ojo, 3));
+        g.setAttribute('fzIris', canal(TH, ojo, mck));
         ojos.set(o, pupila);
         C.iris(o);
       }
-      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + targets[k]; return at; }));
+      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = canal(TH, A, mck); at.name = 'cara_' + targets[k]; return at; }));
       g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
     return out.length ? out : null; };
   // animación → gesto (y cuánto dura si no se dice)
@@ -702,7 +713,12 @@
       // En Fiesta las caras pintadas se conservan incluso de perfil.
       // Tampoco hace falta reservar el atlas ni las dos rejillas de ojos.
       const eyes = fiesta ? [] : d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
-      const FX = makeFx(root, parOf(d.eyes[0]).par, d, fiesta ? G : 0);
+      const ancla = parOf(d.eyes[0]);
+      const FX = makeFx(root, ancla.par, d, fiesta ? G : 0);
+      // Guardar el centro en el hueso de la cara. La ficha puede cambiar
+      // de escala y de orientación al entrar en el tablero.
+      const centro = fiesta && d.eyes[1] && new TH.Vector3(...d.eyes[0].c)
+        .lerp(new TH.Vector3(...d.eyes[1].c), .5).applyMatrix4(ancla.inv);
       const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
       // El modo anterior de brillo sobre el hueso sigue disponible para comparar.
       // La mirada, igual que la voz, pertenece a la instancia de cada personaje.
@@ -729,6 +745,7 @@
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
+        ojosMundo: centro ? out => ancla.par.localToWorld(out.copy(centro)) : null,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
         morph: () => { try { MW = C.morph(root, d, pupila ? { ...opt, pupila } : opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
@@ -848,6 +865,21 @@
               WT[5]=pena ? 0 : Math.max(.69*ve,.91*eco);
               WT[6]=pena ? .54*eco : 0;
               WT[jaw]=saludo.dialoga ? 0 : fuerte*(.25*ve+.13*eco);
+            }
+            if (saludo.complice) {
+              // La respuesta empieza en las cejas. Conservar la sonrisa
+              // tras el asentimiento, sin acompañarla con habla ficticia.
+              adelanto=alturaVista=0;
+              if (!CL) {
+                WT[1]=saludo.alegria * (.30+.19*fuerte);
+                WT[3]=saludo.duda*.44;
+                WT[4]=saludo.asombro*.73;
+              }
+              if (d.mouth) {
+                WT[5]=saludo.alegria*(.66+.34*fuerte);
+                WT[6]=0;
+                WT[jaw]=saludo.asombro*.19 + saludo.alegria*fuerte*.18;
+              }
             }
           }
           // Los ojos encuentran primero la moneda. Al recogerla vuelven

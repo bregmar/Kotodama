@@ -596,12 +596,16 @@ const observar = (g, k) => {
     // puede saludar con la cabeza sin mover el resto de la cadena.
     const enEscena = (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && !g.userData.post && (!g.userData.hold || g.userData.flyer);
-    const visita = encuentro?.paso(enEscena ? performance.now() : 0,enEscena);
+    const ahora = enEscena ? performance.now() : 0;
+    const visita = encuentro?.paso(ahora,enEscena);
     const disponible = (visita || (libre && !g.userData.hold)) && enEscena && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false, saludo, ahora, frase, habla = false;
+    const voz = disponible && typeof K !== 'undefined' && K.VOZ?.intervencion?.();
+    const calma = disponible && !anfitrion && !visita && !relevos.has(g) && !activo?.userData.gaze &&
+      (!voz || voz.evento === 'gesto') && !g.userData.ride && !g.userData.aparta;
+    const complice = encuentro?.espera?.(S, calma, ahora);
+    let objetivo = null, premio = null, ave = false, saludo, frase, habla = false;
     if (disponible) {
-      ahora = performance.now();
       const foco = S.pl[S.focoPremio]?.obj;
       const propio = g.userData.premio;
       if (activo?.userData?.gaze > .35) objetivo = activo;
@@ -610,9 +614,9 @@ const observar = (g, k) => {
       else if (relevos.has(g)) { saludo = relevos.get(g); objetivo = saludo.vecino; }
       else if (visita) { saludo = visita; objetivo = visita.vecino; }
       else if (anfitrion) objetivo = guia;
+      else if (complice) { saludo = complice; objetivo = complice.vecino; }
       else {
-        const voz = typeof K !== 'undefined' && K.VOZ?.intervencion?.();
-        if (voz && voz.evento !== 'elige' && (voz.k !== k || encuentro)) {
+        if (voz && voz.evento !== 'elige' && voz.evento !== 'gesto' && (voz.k !== k || encuentro)) {
           habla = voz.k === k;
           let cerca = Infinity;
           for (const p of S.pl) {
@@ -647,6 +651,14 @@ const observar = (g, k) => {
       giro = Math.max(-max, Math.min(max, saludo.giro));
       alto = saludo.alto;
       lado = saludo.lado;
+      // Los ojos anticipan el giro y siguen al compañero aunque la
+      // cabeza se incline, haya desnivel o el otro esté en pleno vuelo.
+      const ver = encuentro?.contacto?.(saludo);
+      if (ver) {
+        estado.vistaX = ver.x;
+        estado.vistaY = ver.y;
+        if (saludo.complice) alto = Math.max(-.21,Math.min(.21,alto+ver.inclinacion));
+      }
     } else if (objetivo) {
       const dx = objetivo.position.x - g.position.x, dz = objetivo.position.z - g.position.z;
       const ang = Math.atan2(dx, dz) - g.rotation.y;
@@ -729,6 +741,7 @@ const pjMon = async (k, h) => {
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' || NPC3D.includes(k) ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
+  if (CA?.ojosMundo) g.userData.ojosMundo = CA.ojosMundo;
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
@@ -824,13 +837,14 @@ const pjMon = async (k, h) => {
     }
   } catch (_) { mixer.stopAllAction(); }
   g.userData.nat = NAT;
-  const apoyo = G.FZ_ANIM?.apoyo?.(g, pv, acts, h, k);
+  const apoyo = G.FZ_ANIM?.apoyo?.(g, pv, acts, h, k, marcha?.plantar);
   const porte = G.FZ_ANIM?.porte?.(m, k, acts);
   let HB = null; m.traverse(o => { if (!HB && o.isBone && /^(mixamorig:?)?head$/i.test(o.name)) HB = o; }); const GZ = .5, GQ = new TH.Quaternion(), GQ2 = new TH.Quaternion(), GA = new TH.Vector3();
   // El clip determina el ritmo del apoyo. No estirar la malla ni añadir una
   // segunda elevación de los pies cuando el propio clip ya mueve la cadera.
   const VIDA = localStorage.kFzVida === '0' || k === 'hakuryu' ? null : (() => {
     const q0 = m.quaternion.clone(), ph0 = Math.random() * Math.PI * 2;
+    const basePies = m.position.clone(), inversa = q0.clone().invert();
     const forward = new TH.Vector3(0, 0, 1).applyQuaternion(pv.quaternion.clone().invert());
     const side = new TH.Vector3(0, 1, 0).cross(forward).normalize();
     const q = new TH.Quaternion();
@@ -845,6 +859,9 @@ const pjMon = async (k, h) => {
       m.quaternion.setFromAxisAngle(side, lean + (paso?.avance || 0))
         .multiply(q.setFromAxisAngle(forward, sway + (paso?.banco || 0))).multiply(q0);
       if (paso) m.rotateY(paso.retardo);
+      // El origen del GLB puede estar a media altura. Inclinarse sobre
+      // las plantas mantiene los pies en su sitio al cambiar de marcha.
+      if (marcha) m.position.copy(basePies).applyQuaternion(q.copy(m.quaternion).multiply(inversa));
     };
   })();
   g.userData.bodyMotion = !!VIDA;
@@ -852,7 +869,7 @@ const pjMon = async (k, h) => {
   // cambiar de caminar a correr, mantener el mismo pie en la fase de apoyo.
   const gait = a => a && (a === acts.walk || a === acts.run);
   const active = new Set();
-  let blend = null;
+  let blend = null, sinAvance = 0;
   const go = (n, fade = .35, from = 0) => {
     const a = acts[n];
     if (!a || cur === a) return;
@@ -875,7 +892,8 @@ const pjMon = async (k, h) => {
     if (victorias.has(cur) && (cur.time >= 1.5 || cur.time < .06)) cur.paused = true;
     if (victorias.has(a)) a.paused = false;
     cur = a;
-    blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight(), clip.timeScale]) } : null;
+    blend = active.size > 1 ? { age: 0, fade, detenido: sinAvance > .026,
+      weights: Array.from(active, clip => [clip, clip.getEffectiveWeight(), clip.timeScale]) } : null;
   };
   const blendStep = dt => {
     if (!blend) return;
@@ -884,7 +902,10 @@ const pjMon = async (k, h) => {
     for (const [clip, start, ritmo] of blend.weights) {
       // Apagar también el avance del último paso. Así la planta no sigue
       // caminando en el sitio mientras el cuerpo ya recupera el equilibrio.
-      if (cur === acts.idle && gait(clip)) clip.timeScale = ritmo * (1 - k);
+      if (cur === acts.idle && gait(clip)) {
+        const soltar = blend.detenido ? Math.exp(-blend.age * 28) : 1;
+        clip.timeScale = ritmo * (1 - k) * soltar;
+      }
       if (u === 1 && clip !== cur) { clip.stop(); active.delete(clip); }
       else clip.setEffectiveWeight(start + ((clip === cur ? 1 : 0) - start) * k);
     }
@@ -900,6 +921,7 @@ const pjMon = async (k, h) => {
     const sc = g.getWorldScale(scale).x || 1;
     if (last && dt > 0) {
       const d = Math.hypot(W.x - last.x, W.z - last.z) / sc;
+      sinAvance = marcha && d <= .0001 ? sinAvance + dt : 0;
       // Reubicar una ficha no es una carrera. Al frenar, reducir pronto el arrastre.
       if (g.userData.aparta) spd = 0;
       else if (d > h * 1.5) { spd = 0; saltoPos = true; }
@@ -920,6 +942,9 @@ const pjMon = async (k, h) => {
       // no una carrera de frente disparada por la velocidad del cuerpo.
       mode = g.userData.ride || g.userData.aparta || v < enter * (mode === 'idle' ? 1 : .58) ? 'idle'
         : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk';
+      // Si se detuvo de golpe, no intercalar un clip de andar de dos
+      // fotogramas. Absorber la frenada desde la misma pierna de carrera.
+      if (sinAvance > .026) mode = 'idle';
       const want = mode;
       if (cur !== acts[want]) go(want, want === 'idle' ? .24 : .18); // vuelve a quieto/caminar/correr después de cualquier movimiento (festejos, mareo, golpes…)
       if (gait(cur)) {
@@ -1154,7 +1179,10 @@ let upTrack = null;
   }
 }
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
-  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set()); recogerSubidas(old, mine);
+  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep));
+  // Al volver al tablero ya se recorrieron todos sus materiales en keep.
+  if (!st.keep.has(st.s)) resOf(st.s, keep);
+  const mine = resOf(old, new Set()); recogerSubidas(old, mine);
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
@@ -1225,7 +1253,26 @@ class Stage {
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    // FX.mood puede tomar el control de s.userData.sun. Guardar la referencia
+    // sin prolongar la vida de las escenas ni añadir luces durante la partida.
+    (this.soles || (this.soles = new WeakMap())).set(s, sun);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
+  relevarSombra(old, s) {
+    // Un tablero y un minijuego nunca se dibujan simultáneamente. Transferir
+    // sólo el destino de 2048², no la cámara, la matriz ni el contenido.
+    // Three lo limpia y vuelve a pintar con el sol nuevo antes de usarlo.
+    if (!old || old === s || !this.soles || !this.r?.shadowMap?.enabled ||
+        localStorage.kFzRelevoSombra === '0') return;
+    const sale = this.soles.get(old), entra = this.soles.get(s);
+    if (!sale || !entra || sale.parent !== old || entra.parent !== s || !entra.castShadow) return;
+    const a = sale.shadow, b = entra.shadow, mapa = a.map;
+    if (!mapa || b.map || a.mapPass || b.mapPass || !b.autoUpdate ||
+        mapa.width !== b.mapSize.x || mapa.height !== b.mapSize.y) return;
+    a.map = null;
+    b.map = mapa;
+    b.needsUpdate = true;
+    this.r.shadowMap.needsUpdate = true;
+  }
   // Solo al entrar en la ceremonia definitiva. Hasta aquí, cada minijuego
   // necesita poder volver al tablero y reutilizar los retratos.
   escenaFinal(s) {
@@ -1245,6 +1292,7 @@ class Stage {
   setScene(s) {
     if (this.dead) return;
     const old = this.s;
+    this.relevarSombra(old,s);
     this.s = s; this.mons = [];
     // Si la transición vuelve a la escena anterior, su temporizador ya
     // no debe retirarla durante la siguiente salida.
@@ -1416,7 +1464,10 @@ class Stage {
     const a = this.camAt, c = this.camT;
     // En el zoom más próximo dejar espacio sobre la cabeza, bajo las tarjetas.
     // Mantener el ángulo elegido y la distancia habitual cuando ya hay margen.
-    const largo = c.distanceTo(a), minimo = this.portrait ? 5.3 : 6.8;
+    // El saludo ya reserva los márgenes de los rostros al calcular el plano.
+    // En marcha y al tomar el control se conserva el límite de la ruta.
+    const ficha = this._last?.[4]?.fichas && !(this.orb && (this.orb.yaw || this.orb.zoom !== 1 || this.orb.tilt !== 1));
+    const largo = c.distanceTo(a), minimo = ficha ? 0 : this.portrait ? 5.3 : 6.8;
     if (largo < minimo && largo > .01) c.sub(a).multiplyScalar(minimo / largo).add(a);
     const suelo = S?.scn?.ground || S?.groundAt;
     if (!suelo || !Number.isFinite(c.y)) return;
@@ -2335,25 +2386,45 @@ const enlaceCamara = (st, ms, acompana, arco = 0) => {
 // queda aire sobre la cabeza para la moneda antes de que llegue al marcador.
 const planoFicha = (i, vecino, premio = false) => {
   const st = S.st, o = S.pl[i].obj, orb = st.orb;
+  if (st.free) return;
   const manual = orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1);
   if (!st.orbOn || manual || calmMini() || localStorage.kFzCam === '0' || st.s !== S.board) {
     if (!premio) focus(i);
     return;
   }
-  const alto = o.userData.h || 1.5, centro = o.position.clone();
-  const recorrido = centro.distanceTo(st._la || st.camAt);
-  if (vecino) {
-    const d = centro.distanceTo(vecino.position);
-    centro.lerp(vecino.position, Math.min(.34, .66 / d));
+  const centro = o.position.clone(), recorrido = centro.distanceTo(st._la || st.camAt);
+  // Aunque ya se hayan saludado, si comparten casilla no ocultar al que
+  // queda detrás. La bisectriz se calcula una sola vez, nunca sobre la malla.
+  const grupo = [o];
+  if (vecino) grupo.push(vecino);
+  for (const p of S.pl) {
+    if (!p.out && p.pos === S.pl[i].pos && p.obj.visible && !grupo.includes(p.obj) &&
+        o.position.distanceToSquared(p.obj.position) < 1.9) grupo.push(p.obj);
   }
-  centro.y = o.position.y + alto * (premio ? 1.21 : .64);
-  // El campo vertical cambia entre tableta y teléfono. Reservar espacio
-  // para los dos rostros en vertical y conservar la comprobación de laderas.
+  let angulo = premio ? .24 : -.23;
+  if (grupo.length > 1) {
+    const b = grupo[1].position, dx = b.x - centro.x, dz = b.z - centro.z;
+    // La perpendicular más cercana al frente separa las dos siluetas.
+    angulo = Math.max(-1.04, Math.min(1.04, Math.atan2(dx < 0 ? dz : -dz, Math.abs(dx))));
+    for (let j = 1; j < grupo.length; j++) centro.lerp(grupo[j].position, 1 / (j + 1));
+  }
+  const sen = Math.sin(angulo), cos = Math.cos(angulo);
   const tan = Math.tan(st.cam.fov * Math.PI / 360);
-  const ancho = vecino ? centro.distanceTo(vecino.position) + .55 : 1.18;
-  const fondo = Math.max((premio ? 2.65 : 2.37) / tan, ancho / (tan * st.cam.aspect * .91));
-  const lado = premio ? 1.35 : vecino ? Math.sign(vecino.position.x - o.position.x) * .64 : -.8;
-  st.look(centro, fondo / (st.portrait ? 1.3 : 1), (premio ? 3.25 : 1.74) / (st.portrait ? 1.25 : 1), lado, true);
+  // Reservar el arco del vuelo de Hakuryū, sin perseguir sus bigotes con
+  // la cámara. En la llegada queda sitio para el salto y la ficha flotante.
+  const vuelo = grupo.some(g => g.userData.flyer);
+  const alto = Math.max(...grupo.map(g => g.userData.h || 1.5));
+  centro.y += premio ? Math.max(1.31, alto * .89) : alto * (vuelo ? .83 : .55);
+  let fondo = Math.max(3, (premio ? 2.04 : vuelo ? 1.93 : alto * 1.04) / tan);
+  for (const g of grupo) {
+    const dx = g.position.x - centro.x, dz = g.position.z - centro.z;
+    const radio = g.userData.flyer ? 1.04 * alto : Math.max(.54 * alto, (g.userData.w || 0) * .59);
+    const ancho = Math.abs(dx * cos - dz * sen) + radio;
+    const avance = dx * sen + dz * cos + radio * .43;
+    fondo = Math.max(fondo, avance + ancho / (tan * st.cam.aspect * .91));
+  }
+  const alza = fondo * (premio ? .34 : vuelo ? .31 : .22);
+  st.look(centro, fondo * cos / (st.portrait ? 1.3 : 1), alza / (st.portrait ? 1.25 : 1), fondo * sen, { fichas: grupo });
   const inicio = o.rotation.y;
   const frente = angTo(inicio, Math.atan2(st.camT.x - o.position.x, st.camT.z - o.position.z));
   const ms = premio ? 740 : 760 + Math.min(300, recorrido * 11);
