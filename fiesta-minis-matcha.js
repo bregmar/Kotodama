@@ -166,7 +166,7 @@ const PASOS = [
   ['Dos cucharadas de té', 'Pulsa cuando la cuchara esté sobre la taza.', 'Echar té'],
   ['Bate hasta hacer espuma', 'Sigue la flecha encendida. Alterna 12 veces.', '']
 ];
-const panel = (st, P, C, anchoPuesto) => {
+const panel = (st, P, C, anchoPuesto, jugadores) => {
   const layer = document.createElement('div'), v = new (T().Vector3)();
   layer.className = 'mt-guia'; layer.dataset.puestos = P.length;
   layer.innerHTML = `<style>
@@ -212,14 +212,14 @@ const panel = (st, P, C, anchoPuesto) => {
   });
   let pulso;
   const empezar = (k, desde, ancho) => {
-    if (k === 1) pulso = G.FZ_COMPAS(S0.pl);
+    if (k === 1) pulso = G.FZ_COMPAS(jugadores);
     const [titulo, ayuda, accion] = PASOS[k - 1];
     texto(cab.firstChild, k + '/4'); texto(cab.querySelector('strong'), titulo); texto(cab.querySelector('span'), ayuda);
     const botones = [...document.querySelectorAll(k === 4 ? '#fzov .fz-pad2' : '#fzov .fz-pad.tap')];
     P.forEach((p, i) => {
       p.pad = p.cpu ? null : botones.shift();
       p.puesto = i;
-      p.label = p.pad?.querySelector('b');
+      p.label = k === 4 ? null : p.pad?.querySelector('b');
       texto(p.label, accion);
       p.box.classList.toggle('mt-objetivo', !!ancho);
       p.box.style.setProperty('--desde', desde * 100 + '%'); p.box.style.setProperty('--ancho', ancho * 100 + '%');
@@ -305,7 +305,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     const level = (p, f) => { p.f = f; const r = liqR(f), y = liqY(f); p.tea.scale.setScalar(r); p.tea.position.y = y; p.foam.scale.setScalar(r * .995); p.foam.position.y = y + .006; };
     P.forEach(p => level(p, .02));
     // La misma posición que se ve en el medidor decide el acierto. Una cucharada por pasada.
-    const hud = panel(st, P, C, W), minAgua = .6, maxAgua = .8, alcance = .76, margen = .37;
+    const hud = panel(st, P, C, W, S0.pl), minAgua = .6, maxAgua = .8, alcance = .76, margen = .37;
     const verde = p => p.water >= minAgua && p.water <= maxAgua;
     const encima = p => Math.abs(p.spoon.position.x - p.bowl.position.x) <= margen;
     const azul = new TH.Color(0x69ceff), jade = new TH.Color(0x64a530);
@@ -331,7 +331,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         if (!p.cpu && K.noise && C.ac()) K.noise(0, .065, .055, 2200);
       }
     };
-    let off = C.pads(S0.pl, 'tap', i => input(i));
+    let off;
     const paso = async (k, segundos, actualizar, completo, puntuar, desde, ancho) => {
       const [titulo, ayuda] = PASOS[k - 1];
       hud.inicio(k, desde, ancho); hud.reloj(segundos * TS);
@@ -349,112 +349,122 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       await sleep(650);
     };
 
-    // 1. No hay enfriamiento entre toques. A los 80° se apaga solo.
-    jact('bow');
-    P.forEach(p => { p.gauge.visible = true; p.intervalo = G.FZ_K(p.cpu, 'f', rnd(1.8, 2.8)); });
-    await paso(1, 6, (p, i, t, dt) => {
-      if (p.cpu && t * p.intervalo >= p.heat + 1) input(i);
-      const h = .2 + p.heat * .06, u = p.fu.userData;
-      p.fill.scale.y = h * 1.5; p.fill.position.y = .1 + h * .75;
-      p.flame.scale.setScalar(Math.max(.3, p.flame.scale.x * Math.pow(.4, dt)));
-      u.coal.emissiveIntensity = .35 + h * 2.2 + Math.sin(t * 9 + p.g.position.x) * .15;
-      u.gl.material.opacity = .25 + h * .7; u.gl.scale.setScalar(.4 + h * .5);
-      p.steam.forEach((s, k) => {
-        const q = (t * .8 + k / 5) % 1;
-        s.position.set(Math.sin(q * 5 + k) * .08, .4 + q * 1.3, 0);
-        s.scale.setScalar(.25 + q * .5); s.material.opacity = h * .55 * (1 - q);
+    const preparar = async () => {
+      off = C.pads(S0.pl, 'tap', i => input(i));
+      // 1. No hay enfriamiento entre toques. A los 80° se apaga solo.
+      jact('bow');
+      P.forEach(p => { p.gauge.visible = true; p.intervalo = G.FZ_K(p.cpu, 'f', rnd(1.8, 2.8)); });
+      await paso(1, 6, (p, i, t, dt) => {
+        if (p.cpu && t * p.intervalo >= p.heat + 1) input(i);
+        const h = .2 + p.heat * .06, u = p.fu.userData;
+        p.fill.scale.y = h * 1.5; p.fill.position.y = .1 + h * .75;
+        p.flame.scale.setScalar(Math.max(.3, p.flame.scale.x * Math.pow(.4, dt)));
+        u.coal.emissiveIntensity = .35 + h * 2.2 + Math.sin(t * 9 + p.g.position.x) * .15;
+        u.gl.material.opacity = .25 + h * .7; u.gl.scale.setScalar(.4 + h * .5);
+        p.steam.forEach((s, k) => {
+          const q = (t * .8 + k / 5) % 1;
+          s.position.set(Math.sin(q * 5 + k) * .08, .4 + q * 1.3, 0);
+          s.scale.setScalar(.25 + q * .5); s.material.opacity = h * .55 * (1 - q);
+        });
+        hud.estado(p, p.heat === 10 ? '80° · Listo' : p.heat + '/10 · ' + Math.round(h * 100) + '°', p.heat / 10, { listo: p.heat === 10 });
+      }, p => p.heat === 10, p => p.heat * 10);
+
+      // 2. El borde del cuenco se enciende al entrar la aguja en la zona de parada.
+      P.forEach(p => {
+        p.gauge.visible = false; p.line.visible = p.ladle.visible = true;
+        p.ladle.position.set(.79, 1.46, .57); p.ladle.rotation.y = PI; p.tea.material.color.copy(azul);
+        p.meta = .7 + G.FZ_K(p.cpu, 'e', rnd(-.2, .2));
       });
-      hud.estado(p, p.heat === 10 ? '80° · Listo' : p.heat + '/10 · ' + Math.round(h * 100) + '°', p.heat / 10, { listo: p.heat === 10 });
-    }, p => p.heat === 10, p => p.heat * 10);
+      await paso(2, 5, (p, i, t, dt) => {
+        if (!p.stop) {
+          p.water = Math.max(0, Math.min(1, (t - .42) / 4.3));
+          if (p.cpu && p.water >= p.meta) input(i);
+          if (p.water === 1) p.stop = true;
+        }
+        const ya = verde(p);
+        p.ladle.rotation.z = p.stop ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, t * 2);
+        p.ladle.visible = !p.stop || p.ladle.rotation.z < 0;
+        level(p, Math.max(.02, p.water));
+        p.tea.material.opacity = Math.min(.95, p.water * 5);
+        p.stream.visible = !p.stop && p.water > 0;
+        if (p.stream.visible) {
+          const top = 1.39, bot = p.bowl.position.y + liqY(p.f) * p.bowl.scale.y;
+          p.stream.scale.y = top - bot; p.stream.position.set(p.bowl.position.x, (top + bot) / 2, p.bowl.position.z);
+        }
+        borde(p, ya);
+        const msg = p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? 'Espera' : '¡Tarde!');
+        hud.estado(p, msg, p.water, { luz: ya && !p.stop, listo: p.stop, bien: ya });
+      }, p => p.stop, p => {
+        const distancia = Math.abs(p.water - .7);
+        return Math.max(0, 100 - 100 * distancia - 300 * Math.max(0, distancia - .1));
+      }, minAgua, maxAgua - minAgua);
+      P.forEach(p => {
+        p.ladle.visible = p.stream.visible = false; p.spoon.visible = true;
+        // Incluso una taza fallida recibe la base necesaria para los pasos siguientes.
+        level(p, Math.min(.87, Math.max(.53, p.water))); p.tea.material.opacity = .96;
+      });
 
-    // 2. El borde del cuenco se enciende al entrar la aguja en la zona de parada.
-    P.forEach(p => {
-      p.gauge.visible = false; p.line.visible = p.ladle.visible = true;
-      p.ladle.position.set(.79, 1.46, .57); p.ladle.rotation.y = PI; p.tea.material.color.copy(azul);
-      p.meta = .7 + G.FZ_K(p.cpu, 'e', rnd(-.2, .2));
-    });
-    await paso(2, 5, (p, i, t, dt) => {
-      if (!p.stop) {
-        p.water = Math.max(0, Math.min(1, (t - .42) / 4.3));
-        if (p.cpu && p.water >= p.meta) input(i);
-        if (p.water === 1) p.stop = true;
-      }
-      const ya = verde(p);
-      p.ladle.rotation.z = p.stop ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, t * 2);
-      p.ladle.visible = !p.stop || p.ladle.rotation.z < 0;
-      level(p, Math.max(.02, p.water));
-      p.tea.material.opacity = Math.min(.95, p.water * 5);
-      p.stream.visible = !p.stop && p.water > 0;
-      if (p.stream.visible) {
-        const top = 1.39, bot = p.bowl.position.y + liqY(p.f) * p.bowl.scale.y;
-        p.stream.scale.y = top - bot; p.stream.position.set(p.bowl.position.x, (top + bot) / 2, p.bowl.position.z);
-      }
-      borde(p, ya);
-      const msg = p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? 'Espera' : '¡Tarde!');
-      hud.estado(p, msg, p.water, { luz: ya && !p.stop, listo: p.stop, bien: ya });
-    }, p => p.stop, p => {
-      const distancia = Math.abs(p.water - .7);
-      return Math.max(0, 100 - 100 * distancia - 300 * Math.max(0, distancia - .1));
-    }, minAgua, maxAgua - minAgua);
-    P.forEach(p => {
-      p.ladle.visible = p.stream.visible = false; p.spoon.visible = true;
-      // Incluso una taza fallida recibe la base necesaria para los pasos siguientes.
-      level(p, Math.min(.87, Math.max(.53, p.water))); p.tea.material.opacity = .96;
-    });
+      // 3. La cuchara se inclina, descarga el té y se recarga. Se puede volver a intentar.
+      const radio = margen / (2 * alcance);
+      await paso(3, 8, (p, i, t, dt) => {
+        const fase = (t / 1.65) % 2;
+        const dx = -Math.cos(fase * PI) * alcance;
+        p.cool = Math.max(0, p.cool - dt);
+        if (!p.cool || !p.acierto) p.spoon.position.x = p.bowl.position.x + dx;
+        p.spoon.position.y = 1.13; p.spoon.position.z = p.bowl.position.z + .1;
+        const ya = encima(p) && !p.cool && p.scoops < 2;
+        if (p.cpu && ya && p.pasada !== Math.floor(t / 1.65)) {
+          p.pasada = Math.floor(t / 1.65);
+          if (Math.random() < G.FZ_P(p.cpu, .6)) input(i);
+        }
+        const carga = p.acierto && p.cool > 0, caida = carga ? 1 - p.cool / .56 : 0;
+        if (carga) {
+          const destino = p.bowl.position.x + dx * Math.max(0, 3 * caida - 2);
+          p.spoon.position.x += (destino - p.spoon.position.x) * Math.min(1, dt * 24);
+        }
+        p.pala.rotation.x = Math.sin(caida * PI) * 1.78;
+        p.heap.visible = caida < .68;
+        p.heap.position.y = .09 - caida * caida * 1.6; p.heap.position.z = caida * .22;
+        const size = Math.max(.1, 1 - caida * caida * 1.45); p.heap.scale.set(size, .76 * size, .85 * size);
+        p.spoon.visible = p.scoops < 2 || carga;
+        p.tea.material.color.lerp(p.scoops ? jade : azul, Math.min(1, dt * 4));
+        borde(p, ya || carga);
+        const cuenta = p.scoops + '/2';
+        hud.estado(p, (p.scoops === 2 ? 'Listo ' : carga ? '¡Bien! ' : p.cool ? 'Otra vez ' : ya ? '¡Ya! ' : '') + cuenta,
+          (p.spoon.position.x - p.bowl.position.x) / (2 * alcance) + .5, { luz: ya, listo: p.scoops === 2 });
+      }, p => p.scoops === 2 && !p.cool, p => p.scoops * 50, .5 - radio, radio * 2);
 
-    // 3. La cuchara se inclina, descarga el té y se recarga. Se puede volver a intentar.
-    const radio = margen / (2 * alcance);
-    await paso(3, 8, (p, i, t, dt) => {
-      const fase = (t / 1.65) % 2;
-      const dx = -Math.cos(fase * PI) * alcance;
-      p.cool = Math.max(0, p.cool - dt);
-      if (!p.cool || !p.acierto) p.spoon.position.x = p.bowl.position.x + dx;
-      p.spoon.position.y = 1.13; p.spoon.position.z = p.bowl.position.z + .1;
-      const ya = encima(p) && !p.cool && p.scoops < 2;
-      if (p.cpu && ya && p.pasada !== Math.floor(t / 1.65)) {
-        p.pasada = Math.floor(t / 1.65);
-        if (Math.random() < G.FZ_P(p.cpu, .6)) input(i);
-      }
-      const carga = p.acierto && p.cool > 0, caida = carga ? 1 - p.cool / .56 : 0;
-      if (carga) {
-        const destino = p.bowl.position.x + dx * Math.max(0, 3 * caida - 2);
-        p.spoon.position.x += (destino - p.spoon.position.x) * Math.min(1, dt * 24);
-      }
-      p.pala.rotation.x = Math.sin(caida * PI) * 1.78;
-      p.heap.visible = caida < .68;
-      p.heap.position.y = .09 - caida * caida * 1.6; p.heap.position.z = caida * .22;
-      const size = Math.max(.1, 1 - caida * caida * 1.45); p.heap.scale.set(size, .76 * size, .85 * size);
-      p.spoon.visible = p.scoops < 2 || carga;
-      p.tea.material.color.lerp(p.scoops ? jade : azul, Math.min(1, dt * 4));
-      borde(p, ya || carga);
-      const cuenta = p.scoops + '/2';
-      hud.estado(p, (p.scoops === 2 ? 'Listo ' : carga ? '¡Bien! ' : p.cool ? 'Otra vez ' : ya ? '¡Ya! ' : '') + cuenta,
-        (p.spoon.position.x - p.bowl.position.x) / (2 * alcance) + .5, { luz: ya, listo: p.scoops === 2 });
-    }, p => p.scoops === 2 && !p.cool, p => p.scoops * 50, .5 - radio, radio * 2);
-
-    // 4. La siguiente flecha espera al jugador. Pulsar el lado equivocado no consume el acierto.
-    off(); off = pads2(S0.pl, input, ['◀︎', '▶︎']);
-    await Promise.resolve(); // fiesta-edges invierte los lados de quien está arriba.
-    P.forEach(p => {
-      p.line.visible = p.spoon.visible = false; p.whisk.visible = true;
-      p.whisk.position.set(0, liqY(p.f) + .28, 0); p.tea.material.color.copy(jade);
-      p.intervalo = G.FZ_K(p.cpu, 'f', rnd(1.22, 1.95));
-    });
-    await paso(4, 7, (p, i, t, dt) => {
-      if (p.cpu && t * p.intervalo >= p.strokes + 1) input(i, p.strokes % 2);
-      // El batidor atraviesa el cuenco en lugar de saltar de lado.
-      const amplitud = (p.impulso || 0) * (p.ladoBatido || 0);
-      const suavidad = 1 - Math.exp(-dt * 28);
-      p.whisk.position.x += (amplitud * .18 - p.whisk.position.x) * suavidad;
-      p.whisk.rotation.z += (-amplitud * .4 - p.whisk.rotation.z) * suavidad;
-      p.impulso = (p.impulso || 0) * Math.exp(-dt * 3.5);
-      p.whisk.rotation.y += dt * 4;
-      const f = p.strokes / 12, listo = p.strokes === 12;
-      p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3;
-      p.foam.position.y = p.tea.position.y + .006 + f * .03;
-      hud.estado(p, listo ? '¡Listo!' : p.strokes + '/12', f, { listo, lado: listo ? -1 : p.strokes % 2 });
-    }, p => p.strokes === 12, p => p.strokes * 100 / 12);
-    off(); hud.quitar(); P.forEach(p => p.whisk.visible = false);
+      // 4. La siguiente flecha espera al jugador. Pulsar el lado equivocado no consume el acierto.
+      off(); off = null; off = pads2(S0.pl, input, ['◀︎', '▶︎']);
+      await Promise.resolve(); // fiesta-edges invierte los lados de quien está arriba.
+      P.forEach(p => {
+        p.line.visible = p.spoon.visible = false; p.whisk.visible = true;
+        p.whisk.position.set(0, liqY(p.f) + .28, 0); p.tea.material.color.copy(jade);
+        p.intervalo = G.FZ_K(p.cpu, 'f', rnd(1.22, 1.95));
+      });
+      await paso(4, 7, (p, i, t, dt) => {
+        if (p.cpu && t * p.intervalo >= p.strokes + 1) input(i, p.strokes % 2);
+        // El batidor atraviesa el cuenco en lugar de saltar de lado.
+        const amplitud = (p.impulso || 0) * (p.ladoBatido || 0);
+        const suavidad = 1 - Math.exp(-dt * 28);
+        p.whisk.position.x += (amplitud * .18 - p.whisk.position.x) * suavidad;
+        p.whisk.rotation.z += (-amplitud * .4 - p.whisk.rotation.z) * suavidad;
+        p.impulso = (p.impulso || 0) * Math.exp(-dt * 3.5);
+        p.whisk.rotation.y += dt * 4;
+        const f = p.strokes / 12, listo = p.strokes === 12;
+        p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3;
+        p.foam.position.y = p.tea.position.y + .006 + f * .03;
+        hud.estado(p, listo ? '¡Listo!' : p.strokes + '/12', f, { listo, lado: listo ? -1 : p.strokes % 2 });
+      }, p => p.strokes === 12, p => p.strokes * 100 / 12);
+    };
+    // También al interrumpir una fase, liberar las teclas y la guía para
+    // que nunca reaparezcan encima del tablero o del siguiente juego.
+    try { await preparar(); }
+    finally {
+      phase = 0;
+      hud.quitar(); off?.();
+      P.forEach(p => p.whisk.visible = false);
+    }
     // el maestro camina a cada puesto, levanta la taza, la prueba con una reverencia y da su calificación
     judge.visible = true; await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
     const walk = async (to, ms) => { const from = judge.position.clone(), a = Math.atan2(to.x - from.x, to.z - from.z); if (from.distanceTo(to) > .2) { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(a - r0), Math.cos(a - r0)) * k; }); }
