@@ -359,6 +359,7 @@ const buildStage = (st, bi) => { const TH = T(); const sc = st.newScene(); st.es
   // luz de escena (se puede bajar para el suspenso)
   const key = new TH.DirectionalLight(0xfff0dc, 1.4); key.position.set(4, 12, 12); key.target.position.set(0, 1.5, 0); sc.add(key); sc.add(key.target);
   const rim = new TH.DirectionalLight(0x8ab0ff, 1.1); rim.position.set(-6, 8, -10); sc.add(rim);
+  ctx.key=key; ctx.rim=rim;
   const lights = []; sc.traverse(o => { if (o.isLight && !o.userData.spot) lights.push([o, o.intensity]); });
   ctx.dimK = 1; ctx.dim = (k, ms = 600) => { const k0 = ctx.dimK; return st.tween(ms, (e) => { ctx.dimK = k0 + (k - k0) * e; if(pintura)lienzo.color.setScalar(.14+.86*ctx.dimK); lights.forEach(([o, i0]) => { o.intensity = i0 * ctx.dimK; }); }); };
   // podio (escondido dentro de la tarima, sube al final)
@@ -575,14 +576,92 @@ F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let 
 };
 
 // ================== GANADOR FINAL ==================
+// Tres toques de tambor, un anfitrión distinto según el tablero.
+// La visita ocurre durante la subida de los podios. La última foto
+// conserva el lado izquierdo libre para el anfitrión, incluso con cuatro.
+const cortinas = {
+  sensoji:   ['Dos colas',       0xff5353, 0xffd38e, -1, u=>.36*Math.abs(Math.sin(3*Math.PI*u))],
+  chureito:  ['Viento de Fuji',  0xf987bd, 0xc4edff,  1, u=>1.55*(1-u)**2],
+  katsuoji:  ['Bajo el paraguas',0xff8144, 0xffeaad, -1, u=>1.15*Math.abs(Math.sin(2*Math.PI*u))],
+  kinkakuji: ['Lago de oro',     0x49e4c2, 0xffd65b,  1, u=>.64*Math.sin(2*Math.PI*u)],
+  ginkakuji: ['Luna de plata',   0x9bbcfb, 0xf3e9ff, -1, u=>1.1*Math.sin(3*Math.PI*u)**2],
+  yasaka:    ['Trueno azul',     0x43c3ff, 0xffb752,  1, u=>.45*Math.sin(4*Math.PI*u)**3],
+  nara:      ['Mil reverencias', 0xb9da59, 0xffbf78, -1, u=>.56*Math.sin(Math.PI*u)**2],
+  shibuya:   ['Zorro de neón',   0xfd5191, 0x71edff,  1, u=>.49*Math.abs(Math.sin(4*Math.PI*u))],
+  kasuga:    ['Mil faroles',     0xff8a4d, 0xb4ffd4, -1, u=>.35*Math.cos(3*Math.PI*u)],
+  zojoji:    ['Amanecer',        0xff4c23, 0xffd382,  1, u=>1.8*Math.sin(Math.PI*u)]
+};
+function despedida(ctx, id, U) {
+  const plan=cortinas[id], vecinos=G.FZ_DESPERTAR;
+  if(!plan || !vecinos?.espiritu || !G.FZ_FX2 || U.skip)return;
+  const [nombre,acento,oro,lado,arco]=plan,TH=T(),st=ctx.st;
+  const actor=vecinos.espiritu(id),g=actor.raiz;
+  const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  ctx.rim.color.set(acento).lerp(new TH.Color(0xf4efff),.23);
+  ctx.key.color.lerp(new TH.Color(oro),.26);
+  ctx.pods[0].children[1].material.emissive.set(oro);
+  const color=new TH.Color(oro);
+  g.traverse(m=>{
+    if(!m.material?.emissive)return;
+    m.material.emissive.copy(color);
+    m.material.emissiveIntensity=.018;
+    // El foco sigue al anfitrión sin iluminar toda la tarima. Conserva
+    // el color de los ojos y el modelado incluso con el telón a oscuras.
+    const material=m.material,preparar=material.onBeforeCompile;
+    material.onBeforeCompile=function(shader,r){
+      preparar.call(this,shader,r);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec3 foco=normalize(vec3(-.39,.67,.72));
+        float seda=.26+.78*max(0.,dot(normal,foco));
+        totalEmissiveRadiance+=diffuseColor.rgb*seda;
+      `);
+    };
+  });
+  ctx.sc.add(g);
+  let t=0, foto=false, entrada=0, pulso=0;
+  // La visita se anima en el reloj de escena, sin temporizadores.
+  function cuadro(_,dt) {
+    if(U.skip&&!foto){g.visible=false;return;}
+    t+=Math.min(.09,dt||0);
+    if(calma&&!foto&&t>3.38){g.visible=false;return;}
+    if(foto)entrada=Math.min(1,entrada+dt*1.2);
+    const u=calma?.5:Math.min(1,t/3.38);
+    if(!foto && u>=1){g.visible=false;return;}
+    g.visible=true;
+    const e=foto?entrada:Math.min(1,Math.min(u,1-u)*5), c=calma?1:e*e*(3-2*e);
+    vecinos.saludar(actor,id,t,1, (id==='nara'?.41:.19)*Math.max(0, Math.sin(t*4.2)));
+    g.rotation.y+=foto?.51:-.42*lado*(1-2*u);
+    const vibra=calma?0:1;
+    if(foto){
+      g.scale.setScalar(.84);
+      g.position.set(-5.04,2.47+.1*Math.sin(t*1.8)*vibra,-.05-1.2*(1-c));
+    }else{
+      const z=2.75+.42*Math.sin(Math.PI*u);
+      g.position.set(lado*4.65*(1-2*ease(u)), 2.39+arco(u),z);
+      g.scale.setScalar(.96*c);
+      if(!calma&&pulso<3&&u>[.135,.27,.405][pulso]){
+        pulso++;
+        st.burst(g.position.clone().add(new TH.Vector3(0,-.7,-.22)),[acento,oro,0xfff3d6],LOW()?5:10,{life:670,g:1.4,size:.31,spd:1.82});
+      }
+    }
+  }
+  cuadro(0,0);
+  ctx.upd(cuadro);
+  return {nombre,lado, foto(){foto=true;cuadro(0,0);}};
+}
 F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U, cfI;
   try {
     if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st,S.bi); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st,S.bi); ctx.st = st; S.finCtx = ctx; }
     U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length; mons.forEach(m => { m.visible = false; });
     S.pl.forEach((p, i) => U.tag(mons[i], p.name, (FZ.COLS || [])[i] || '#fff'));
-    const wide = fit(st, st.portrait ? 9.5 : 13.5, 6.5) + 2.5, home = new TH.Vector3(0, 3.6, wide), look = new TH.Vector3(0, 2.2, 0);
-    U.bars(true); camTo(st, new TH.Vector3(-9, 2.2, wide * .7), new TH.Vector3(0, 1.6, 0), 0); ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(.15, U.skip ? 50 : 500);
-    U.title('Fiesta Kotodama', 'Resultados finales'); camTo(st, home, look, U.skip ? 60 : 3200);
+    const wide = fit(st, st.portrait ? 12.6 : 13.5, 6.5) + 2.5, home = new TH.Vector3(0, 3.6, wide), look = new TH.Vector3(0, 2.2, 0);
+    U.bars(true); camTo(st, new TH.Vector3(5.8*(cortinas[G.FZ_BOARDS?.[S.bi]?.id]?.[3]||-1), 2.2, wide * .83), new TH.Vector3(0, 1.6, 0), 0); ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(.15, U.skip ? 50 : 500);
+    const id=G.FZ_BOARDS?.[S.bi]?.id;
+    let visita;
+    try{visita=despedida(ctx,id,U);}catch(e){console.warn('Visita del podio',e);}
+    U.title(visita?.nombre||'Fiesta Kotodama','Resultados finales');
+    camTo(st,home,look,U.skip?60:3200);
     // el podio sube de la tarima con humo y tres golpes de taiko
     const pods = ctx.pods.slice(0, Math.max(1, n)); pods.forEach(p => { p.visible = true; }); SND.rise(1.8);
     for (let k = 0; k < 3; k++) { await U.wait(450); SND.taiko(0, 1); U.shake(); }
@@ -638,6 +717,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     clearInterval(cfI); pil.c.visible = false;
     const lastYaw = wm.rotation.y;
     st.tween(U.skip ? 60 : 1200, k => { wm.rotation.y = lastYaw * (1 - k); }, ease);
+    visita?.foto();
     // para la tabla: plano general con todo el podio y vuelta lenta
     await camTo(st, new TH.Vector3(0, 4, wide + 1), new TH.Vector3(0, 2.4, 0), U.skip ? 60 : 1200); U.tagsOn(true); mons.forEach(m => act(m, 'cheer', 2));
     let a = 0; ctx.upd((t, dt) => { if (ctx.idle) { a += dt * .25; const yw = Math.sin(a) * .5; st.camP.set(Math.sin(yw) * (wide + 1), 4 + Math.sin(a * 1.7) * .4, Math.cos(yw) * (wide + 1)); st.camT.copy(st.camP); st.camAt.set(0, 2.4, 0); } }); ctx.idle = true;

@@ -3998,6 +3998,7 @@ const guardarPodio = () => {
 };
 const awards = async () => {
   const got = S.premiosFin || elegirPremios();
+  S.musicaDeDespedida=music.on;
   music.stop(); await host([`¡Se acabaron las rondas! Antes de anunciar al ganador, Tanuki tiene <b>premios sorpresa</b> 🎁`, got.length ? `Cada premio vale <b>1 sello extra</b> ⛩️. Veamos quién se los lleva…` : `Esta vez nadie ganó un premio sorpresa… ¡quedaron muy parejos!`], S.pts[S.shrineAt].clone()); if (!got.length) return;
   const give = (i, title) => { S.pl[i].lan++; S.pl[i].prize = (S.pl[i].prize || []).concat(title); hud(); };
   if (G.FZ_FINAL) return G.FZ_FINAL.awards(S, got, give); // cinemática en el escenario del festival (fiesta-final.js)
@@ -5025,6 +5026,7 @@ const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(
 const final = async () => {
   const partida = S;
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f), w = order[0];
+  if (G.FZ_FINAL && S.musicaDeDespedida && !music.on && K.MUS?.on && K.sfx.on) music.start();
   if (G.FZ_FINAL) await G.FZ_FINAL.winner(S, order); else { await host([`Y ahora… ¡el momento más esperado! El ganador de la Fiesta Kotodama es…`], S.pl[w].obj.position.clone()); drumRoll(); await sleep(1300); }
   if (S !== partida) return;
   if (!G.FZ_FINAL) focus(w, 6, 9); if (!G.FZ_FINAL) { act(S.pl[w].obj, 'dance', 60); order.slice(1).forEach(j => act(S.pl[j].obj, 'wave', 4)); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); if (K.MUS && K.MUS.on) jingle('final'); else sfx.fan(); } music.stop();

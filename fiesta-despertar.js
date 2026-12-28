@@ -981,6 +981,7 @@ async function encuentro(A,i){
 G.FZ_DESPERTAR={
   encuentro, usar, ficha,
   setup:instalar, refresh:actualizar, round:ronda,
+  espiritu, saludar,
   esPaso(S,a,b) {
     const p=partidas.get(S)?.paso;
     return !!(p?.activo && ((p.inicio===a && p.fin===b) || (p.inicio===b && p.fin===a)));
