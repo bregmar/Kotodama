@@ -409,7 +409,30 @@ const zabuton = G.FZ_ZABUTON = (k) => { const TH = T(), g = new TH.Group(), gold
   return g; };
 // rebote cuando alguien se sienta: se aplasta, se ensancha y regresa
 const zabSquish = (st, g) => st.tween(520, q => { const s = Math.sin(q * Math.PI) * (1 - q) * 1.6, w = Math.sin(q * Math.PI * 2.2) * (1 - q) * .25; g.scale.set(1 + .12 * s, Math.max(.4, 1 - .38 * s + w * .3), 1 + .12 * s); }).then(() => g.scale.setScalar(1));
-MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musicales al estilo japonés, con cojines zabuton. Mientras suena el shamisen todos caminan en círculo. Cuando la música PARA, corre con tu palanca y siéntate en un cojín. ¡Hay uno menos que jugadores! Quien se queda sin cojín sale. Gana el último sentado.', how: () => 'Corre al cojín con aro',
+// El sector de la flecha usa ocho direcciones, como la cruceta. Si el niño
+// corre en el cono correcto, una pequeña ayuda estabiliza el último tramo.
+const asientoLibre = (p, cojines) => {
+  let best=null;
+  for (const c of cojines) if(c.by < 0) {
+    const dx=c.x-p.x,dz=c.z-p.z,d=Math.hypot(dx,dz);
+    if (!best || d<best.d) best={dx,dz,d,c};
+  }
+  return best;
+};
+const orientarCojin = (p,destino) => {
+  let x=p.ix,z=p.iz;
+  const l=Math.hypot(x,z);
+  if (l>.15 && destino && destino.d>.001 && destino.d<1.35) {
+    const dx=destino.dx/destino.d, dz=destino.dz/destino.d;
+    if ((x*dx+z*dz)/l>.87) {
+      const k=.72*(1-destino.d/1.35);
+      x+=(l*dx-x)*k;z+=(l*dz-z)*k;
+    }
+  }
+  return {x,z};
+};
+const esperaAsiento = (cpu,azar) => [.57,.39,.23][cpu-1]+azar*.32;
+MINI.zabuton = { n: '¡Al Cojín!', e: '座', noDress: true, d: 'Sillas musicales al estilo japonés, con cojines zabuton. Mientras suena el shamisen todos caminan en círculo. Cuando la música PARA, corre con tu palanca y siéntate en un cojín. ¡Hay uno menos que jugadores! Quien se queda sin cojín sale. Gana el último sentado.', how: () => 'Corre al cojín con aro',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#f6e0b8', '#fbeed6', '#fffaf0'); st.setScene(sc); const n = S0.pl.length, R = 2.9;
     templeRoom(sc, st); if (S3on()) roomDeco(st, sc);
     const scroll = new TH.Group(); { const tx = C.canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8a86a'; g.fillRect(0, 0, w, 40); g.fillRect(0, h - 60, w, 60); g.fillStyle = '#e8dcc0'; g.fillRect(18, 50, w - 36, h - 120); g.fillStyle = 'rgba(40,40,40,.85)'; g.beginPath(); g.moveTo(30, 330); g.lineTo(100, 200); g.lineTo(140, 260); g.lineTo(180, 170); g.lineTo(230, 330); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(160, 205); g.lineTo(180, 170); g.lineTo(198, 205); g.closePath(); g.fill(); g.fillStyle = '#d23a2a'; g.beginPath(); g.arc(190, 110, 26, 0, 7); g.fill(); g.font = '900 64px serif'; g.fillStyle = '#222'; g.textAlign = 'center'; g.fillText('和', 70, 130); g.fillStyle = '#c0282a'; g.fillRect(186, 380, 30, 30); });
@@ -420,6 +443,15 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
     vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); st.camP.copy(st.camT); await C.countdown(); // más lejos y bajo: se ven las armaduras y el nicho
     let outN = 0, round = 0;
+    const compas = document.createElement('div');
+    compas.style.cssText='position:absolute;top:calc(9% + env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:.38em 1em;white-space:nowrap;text-align:center;border:2px solid #ffd176;box-shadow:0 3px 0 #391c38aa;border-radius:2em;font:900 clamp(15px,2.7vmin,25px)/1.15 system-ui;pointer-events:none';
+    const indicar = (texto,activo) => {
+      compas.textContent=texto;
+      compas.style.background=activo?'#146259':'#2e2346';
+      compas.style.color=activo?'white':'#ffebaa';
+      compas.hidden=false;
+    };
+    document.getElementById('fzov').appendChild(compas);
     // emociones de videojuego (fiesta-emociones.js): marca manga sobre la cabeza + retrato que salta en la orilla; sin emojis
     const E = G.FZ_EMO && !G.FZ_EMO.off() ? G.FZ_EMO : null, pinfo = (i) => ({ c: S0.pl[i].c, name: S0.pl[i].name, color: col(i), side: i % 2 ? 'r' : 'l' });
     const emoSit = (i, k, m) => { if (!E) { tags.set(i, '¡A salvo!'); return; } const first = k === 1 && m > 1, last = k === m && m > 1; tags.set(i, E.icon('alivio'));
@@ -440,10 +472,18 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
       alive.forEach((i, k) => { const p = P[i]; p.seat = -1; p.rumbo = null; p.ang = k / alive.length * Math.PI * 2; tags.set(i, ''); }); tags.place(); let seated = 0;
       await C.banner(`Ronda ${round}<small>${m} ${m === 1 ? 'cojín' : 'cojines'} para ${alive.length}</small>`, 1300);
       // música: shamisen sintetizado; para en un momento al azar
-      const dur = rnd(3, 6.5); let stopped = false, ct = 0, note = 0;
-      await F.runLoop(st, (t, dt) => { if (t < dur) { ct -= dt; if (ct <= 0) { ct = .22; const f = 330 * Math.pow(2, PENTA[(note += 1 + ri(3)) % PENTA.length] / 12); C.tone(f, 0, .2, 'triangle', .06, f * .98); }
+      indicar(m===1?'Último cojín · Espera':'Ronda '+round+' · Espera',false);
+      const dur = rnd(2.85, 5.35); let stopped = false, ct = 0, note = 0;
+      let aspecto;
+      await F.runLoop(st, (t, dt) => {
+        if (aspecto!==st.cam.aspect) {
+          aspecto=st.cam.aspect;
+          G.FZ_FIT(st,new TH.Vector3(0,.5,-.2),7.6,6.2,3.75,2.0);
+          st.camP.copy(st.camT);
+        }
+        if (t < dur) { ct -= dt; if (ct <= 0) { ct = .22; const f = 330 * Math.pow(2, PENTA[(note += 1 + ri(3)) % PENTA.length] / 12); C.tone(f, 0, .2, 'triangle', .06, f * .98); }
           alive.forEach(i => { const p = P[i]; p.ang += dt * .9; p.x = Math.cos(p.ang) * R; p.z = Math.sin(p.ang) * R * .8; p.mon.position.set(p.x, 0, p.z); p.mon.rotation.y = -p.ang; p.mon.userData.lean = .12; }); return false; }
-        if (!stopped) { stopped = true; C.banner('<b class="big">¡SIÉNTATE!</b>', 700, 'cd'); C.tone(180, 0, .25, 'square', .06); alive.forEach(i => { if (P[i].cpu) P[i].react = t + rnd(.25, .6); }); }
+        if (!stopped) { stopped = true; indicar(m===1?'¡Al centro!':'¡Busca el aro verde!',true); C.tone(180, 0, .25, 'square', .06); alive.forEach(i => { if (P[i].cpu) P[i].react = t + esperaAsiento(P[i].cpu,Math.random()); }); }
         for (const c of cu) if (c.by < 0) {
           const luz = c.g.userData.libre;
           luz.visible = true;
@@ -452,21 +492,23 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
         // Resolver los cruces por tiempo de llegada, después de mover a todos.
         const entries = [];
         alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return; const x0 = p.x, z0 = p.z;
-          if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
-          // La carrera suele durar menos de dos segundos. Dar el rumbo
-          // al parar la música y corregirlo en cuanto ocupen el asiento.
-          if (!p.cpu && t - dur >= .17) {
-            let distancia = Infinity, rumbo = '';
-            for (const c of cu) if (c.by < 0) {
-              const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz;
-              if (d < distancia) {
-                distancia = d;
-                rumbo = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? '←' : '→') : (dz < 0 ? '↑' : '↓');
-              }
+          const destino=asientoLibre(p,cu);
+          if (p.cpu) {
+            if (t < p.react || !destino) p.ix=p.iz=0;
+            else {p.ix=destino.dx/(destino.d||1);p.iz=destino.dz/(destino.d||1);}
+          } else if (destino) {
+            const rumbo=Math.round(Math.atan2(destino.dz,destino.dx)*4/Math.PI);
+            if (rumbo!==p.rumbo) {
+              p.rumbo=rumbo;
+              tags.set(i,'<svg viewBox="0 0 30 30" width="26" height="26" aria-label="Cojín libre" style="display:block;transform:rotate('+(rumbo*45)+'deg)"><path d="M3 10H15V3L28 15L15 27V20H3Z" fill="#13836b" stroke="#082d3c" stroke-width="2" stroke-linejoin="round"/></svg>');
             }
-            if (p.rumbo !== rumbo) { p.rumbo = rumbo; tags.set(i, rumbo); }
           }
-          const l = Math.hypot(p.ix, p.iz); if (l > .15) { const s = Math.min(1, l); p.x += p.ix / l * s * 3 * dt; p.z += p.iz / l * s * 3 * dt; X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0;
+          const {x,z}=orientarCojin(p,destino),l=Math.hypot(x,z);
+          if (l > .15) {
+            const s=Math.min(1,l)*3*dt/l;
+            p.x+=x*s;p.z+=z*s;
+            C.turnTo(p.mon,Math.atan2(x,z),dt);p.mon.userData.lean=.15;
+          } else p.mon.userData.lean=0;
           const rr = Math.hypot(p.x, p.z); if (rr > R + .4) { p.x *= (R + .4) / rr; p.z *= (R + .4) / rr; }
           cu.forEach(c => {
             if (c.by >= 0) return;
@@ -480,22 +522,28 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
           const p = P[i];
           if (p.seat >= 0 || c.by >= 0) continue;
           c.by = i; c.g.userData.libre.visible = false; p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z;
-          p.mon.position.set(c.x, .14, c.z);
-          zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'jump', .6);
+          p.mon.userData.lean=0;
+          const inicio=p.mon.position.clone(), hasta=new TH.Vector3(c.x,.14,c.z);
+          st.tween(185,k=>{
+            p.mon.position.lerpVectors(inicio,hasta,k);
+            p.mon.position.y+=Math.sin(Math.PI*k)*.16;
+          });
+          zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'cheer', .6);
           emoSit(i, ++seated, m);
         }
-        if (entries.length || t - dur >= .17) tags.place();
+        tags.place();
         // empujoncitos entre los que corren
         // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
         C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });
         return cu.every(c => c.by >= 0) || t > dur + 12; });
+      compas.hidden=true;
       const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[ri(loser.length)] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN;
       if (E) { tags.set(lo, ''); E.mark(st, P[lo].mon, 'shock', 900); C.sfx.lose(); if (G.FZ_ANIM && G.FZ_ANIM.dizzy) G.FZ_ANIM.dizzy(P[lo].mon, 3.6); else act(P[lo].mon, 'fall', 3); await sleep(550);
         await E.cine(st, P[lo].mon, { ...pinfo(lo), mood: 'lose', kanji: '落', title: '¡SIN COJÍN!', sub: `${S0.pl[lo].name} queda fuera`, ms: 2100 }); vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); }
       else { act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, 'Sin cojín'); tags.place(); await C.banner(`¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); } const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
       // Conservar los cojines ocultos en la escena para que Stage libere también los aros.
       for (const c of cu) c.g.visible = false; }
-    off(); const w = P.findIndex(p => p.alive); P.forEach(p => p.pts = p.alive ? 99 : p.out); P[w].mon.position.set(0, 0, 0); if (E) { tags.set(w, ''); act(P[w].mon, 'cheer', 3.4); st.confetti(new TH.Vector3(0, 3, 0), 60); C.sfx.fan(); await E.cine(st, P[w].mon, { ...pinfo(w), mood: 'win', kanji: '王', title: '¡REY DEL COJÍN!', sub: `${S0.pl[w].name} ganó el último cojín`, ms: 2600 }); tags.set(w, E.icon('corona')); tags.place(); await sleep(500); tags.rm(); return rank(P); }
+    compas.remove();off(); const w = P.findIndex(p => p.alive); P.forEach(p => p.pts = p.alive ? 99 : p.out); P[w].mon.position.set(0, 0, 0); if (E) { tags.set(w, ''); act(P[w].mon, 'cheer', 3.4); st.confetti(new TH.Vector3(0, 3, 0), 60); C.sfx.fan(); await E.cine(st, P[w].mon, { ...pinfo(w), mood: 'win', kanji: '王', title: '¡REY DEL COJÍN!', sub: `${S0.pl[w].name} ganó el último cojín`, ms: 2600 }); tags.set(w, E.icon('corona')); tags.place(); await sleep(500); tags.rm(); return rank(P); }
     tags.set(w, '¡Victoria!'); tags.place();
     await C.banner(`¡${C.esc(S0.pl[w].name)} ganó el último cojín!`, 1300); st.confetti(new TH.Vector3(0, 3, 0), 60); C.sfx.fan(); act(P[w].mon, 'cheer', 2); await sleep(1400); tags.rm(); return rank(P); } };
 

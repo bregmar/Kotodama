@@ -116,6 +116,10 @@
     }
   }
   const lugares={
+    daruma:['El taller de los deseos','El ojo del daruma'],
+    shishi:['La danza del león','El rugido de Osaka'],
+    hotaru:['El lago de los faroles','Luciérnagas en Kasuga'],
+    yuki:['La madriguera de nieve','El conejo de Zōjō-ji'],
     fuji:['El mar de nubes','Al amanecer, sobre el Fuji'],
     kyoto:['El desfile de los cien espíritus','Los faroles de Kioto'],
     nara:['El ciervo blanco','Al pie del árbol milenario'],

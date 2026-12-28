@@ -416,6 +416,81 @@ function gesto(S,i,j) {
   const responde=V.PJS.includes(b) && (!V.PJS.includes(a) || !!prev && !prev.responde);
   if (V.gesto(responde ? b : a,responde)) charlas.set(S,{t,responde});
 }
+// Una invitación muy corta durante la espera. Comparte el descanso con
+// las conversaciones para que dos fichas contiguas no hablen a la vez.
+function esperaDado(S,i,voz) {
+  const V=K.VOZ, t=performance.now(), previa=charlas.get(S);
+  if (!S || G._fz?.()!==S || !V?.gesto || S.test || G.FZ_CURM || S.st.dead ||
+      S.st.free || S.st.render2 || S.st.s!==S.board || !K.sfx?.on ||
+      document.hidden || window.kPause?.paused || V.off?.() || V.hablando?.() ||
+      t-previa?.t<8500 || t-vecinos.get(S)?.t<2700) return;
+  if (V.gesto(S.pl[i]?.c?.pj,false,voz)) charlas.set(S,{t,responde:false});
+}
+// Los materiales del viaje pasan de un oído al otro. En el punto de
+// decisión queda una cama suave que deja leer sin repetir el impacto.
+const rutaTablero={chureito:'fuji',kinkakuji:'kyoto',ginkakuji:'kyoto',nara:'nara',shibuya:'shibuya'};
+function pasaje(m,id,l,voz,azar,u) {
+  const altura=.9+azar()*.18, foco=!voz && u!==.6;
+  const roce=m.roce, silbo=m.silbo;
+  switch(id) {
+    case 'fuji': // La polea se oye desde la cabina y se pierde en el viento.
+      roce(324,0,2.82,.135,l,.72,.77);
+      roce(1540,.23,1.67,.038,-l,.48,.84);
+      if(foco) silbo(277*altura,230,.41,.19,.008,l,.051);
+      break;
+    case 'kyoto': // Doblez de papel, campanilla de un farol.
+      roce(1750,0,.72,.049,l,.19,.84);
+      roce(2320,.27,1.04,.033,l*.62,.36);
+      if(foco) silbo(958,952,.42,.69,.006,-l,.016);
+      break;
+    case 'nara': // Dos pezuñas sobre lecho de hojas.
+      roce(1360,0,2.4,.041,l,.68,.84);
+      if(foco) {
+        roce(430,.38,.142,.127,-l,.019,.72);
+        roce(520,.59,.108,.095,-l*.7,.014,.86);
+      }
+      break;
+    case 'shibuya':
+      roce(170,0,2.6,.118,l,.73,.74);
+      if(foco && u>.35) {
+        silbo(462*altura,980,.03,.36,.004,-l,.12);
+        roce(289,.45,.84,.165,-l,.036,.8);
+        roce(2800,.54,1.15,.034,-l,.16);
+      }
+      break;
+    case 'daruma': // Cerdas y tinta.
+      roce(990,0,.81,.065,l,.19,.82);
+      roce(2210,.19,.52,.036,-l,.17);
+      if(foco) silbo(376,241,.81,.107,.008,l,.023);
+      break;
+    case 'shishi': // Golpe de parche con respuesta de madera.
+      roce(410,0,1.62,.063,l,.31,.85);
+      if(foco) {
+        silbo(164,74,.36,.32,.034,l,.012);
+        roce(1240,.36,.093,.077,l,.012);
+        silbo(291,214,.74,.082,.012,-l,.007);
+      }
+      break;
+    case 'hotaru': // El remanso se queda atrás, saltan dos gotas.
+      roce(643,0,2.5,.089,l,.66,.76);
+      if(foco) {
+        silbo(560*altura,925,.12,.078,.007,-l,.023);
+        silbo(740,1310,.276,.06,.004,-l*.7,.016);
+      }
+      break;
+    case 'yuki':
+      roce(243,0,2.75,.097,l,.78,.72);
+      if(foco) {
+        roce(1310,.42,.26,.068,-l,.057,.71);
+        roce(1820,.57,.21,.044,-l,.036,.74);
+      }
+      break;
+    default: // Estela del barco de Miyajima.
+      roce(415,0,2.68,.121,l,.84,.75+azar()*.12);
+      roce(1020,.36,1.83,.063,-l*.74,.53,.84);
+      if(foco) roce(2700,.55,.73,.031,l*.61,.24,1.22);
+  }
+}
 let sesion;
 function salir() {
   K.VOZ?.callar?.();
@@ -428,7 +503,7 @@ function paisaje(S, musica = {}) {
   const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
-  let ola=0, babor=1;
+  let ola=0, babor=1, viaje;
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
   let orillaAnterior=0, siguienteEco=0;
   let anterior, aviso = 0, campana = 0, toma = 0, proximaEstela = 0, proximaAve = 0;
@@ -599,15 +674,15 @@ function paisaje(S, musica = {}) {
       nivel = objetivo;
     }
     if(st.finTravesia && st.render2){
-      // Dos orillas alternas. Al hablar el guía se retira la espuma aguda.
-      if(t>=ola){
+      const ruta=st.paisajeViaje||rutaTablero[id]||'miyajima';
+      if(t>=ola || viaje!==ruta){
+        viaje=ruta;
         ola=t+1.42+azar()*.62;babor=-babor;
-        m.roce(415,0,2.68,.121,babor*.54,.84,.75+azar()*.12);
-        m.roce(1020,.36,1.83,.063,-babor*.4,.53,.84);
-        if(!voz)m.roce(2700,.55,.73,.031,babor*.33,.24,1.22);
+        pasaje(m,ruta,babor*.54,voz,azar,st.instanteViaje??0);
       }
       return;
     }
+    viaje=null;
     // El viento cambia de oído al rodear el centro. Una cola de hojas en
     // el lado opuesto sitúa la cámara sin cubrir avisos o voces.
     if (t >= siguienteEco && !voz && !leer && plano!=='mapa') {
@@ -757,7 +832,7 @@ function paisaje(S, musica = {}) {
     }
   };
 }
-G.FZ_OIDO = { encuentro, gesto, paso, casilla, paisaje, salir, fauna: (st,pos) => sesion?.fauna(st,pos),
+G.FZ_OIDO = { esperaDado, encuentro, gesto, paso, casilla, paisaje, salir, fauna: (st,pos) => sesion?.fauna(st,pos),
   evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
   marcador: (filas, campo) => sesion?.marcador(filas, campo), salto: (st, pos) => sesion?.salto(st, pos) };
 })();

@@ -1335,6 +1335,19 @@ body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
  #kmdmap .fm-guia{padding:5px 12px;gap:2px}
 }
 
+/* Puestos de camino. Destino, premio y coste son datos independientes. */
+.fz-fork .fz-senda{display:flex;align-items:center;justify-content:space-between;gap:5px;
+  background:#e5eeff;color:#273f70;padding:6px 12px;font:750 16px/1.16 system-ui;text-align:right}
+.fz-fork .fz-senda b{flex-shrink:0;color:#fff;background:#395b94;padding:3px 7px;border-radius:9px}
+.fz-fork .fz-senda.con-don{background:linear-gradient(100deg,#fff0bb,#ffdf92);color:#643413}
+.fz-fork .con-don b{background:#8e491b}
+.fz-fork .fz-btns button:has(.fz-senda){overflow:hidden}
+@media(max-width:820px),(max-height:520px){
+ .fz-fork .fz-senda{font-size:14px;padding:4px 8px}
+}
+@media(max-height:430px){
+ .fz-fork .fz-senda{padding:2px 6px;font-size:13px}
+}
 /* Economía del cruce */
 .fz-dest .fz-meta{padding:5px 12px;border-radius:12px;color:#ffe49d;background:#171440;border:1px solid #ac925d}
 .fz-fork .fz-btns>.btn:has(.fz-saldo){overflow:hidden}

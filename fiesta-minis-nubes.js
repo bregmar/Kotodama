@@ -72,7 +72,26 @@ const drumRing = () => { const TH = T(), g = new TH.Group(), wood = new TH.MeshS
     const tm = new TH.Mesh(new TH.CircleGeometry(.55, 16), new TH.MeshStandardMaterial({ color: 0xb8231b, roughness: .8 })); tm.position.z = .8; d.add(tm); g.add(d); }
   return g; };
 
-MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en su nube sobre el mar de nubes. Muévete a los lados para atrapar los rayos dorados y esquiva los nubarrones de tormenta, que te quitan un punto y bloquean el cambio de carril durante un segundo. 25 segundos.', how: () => '◀ ▶ para moverte',
+// Leer el peligro más próximo primero. Una pulsación como máximo por
+// decisión, con el mismo desplazamiento que la cruceta y el control táctil.
+const carrilSeguro = (objetos,i,carril,alcance) => {
+  let peligro=null,rayo=null;
+  for(const o of objetos) {
+    if(!o.on || o.i!==i) continue;
+    const z=o.o.position.z;
+    if(z<2-alcance || z>=1.5) continue;
+    if(o.bad && (!peligro || z>peligro.o.position.z)) peligro=o;
+    if(!o.bad && (!rayo || z>rayo.o.position.z)) rayo=o;
+  }
+  const dest=rayo?rayo.lane:carril;
+  const paso=Math.sign(dest-carril);
+  if(!peligro || (rayo && rayo.o.position.z>peligro.o.position.z)) return paso;
+  if(carril!==peligro.lane) return carril+paso===peligro.lane?0:paso;
+  if(paso) return paso;
+  return carril===2?-1:1;
+};
+const reaccionNube = (cpu,u) => [.78,.43,.29][cpu-1]+.13*u;
+MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en su nube sobre el mar de nubes. Muévete a los lados para atrapar los rayos dorados y esquiva los nubarrones de tormenta, que te quitan un punto y te frenan un segundo. Tres rayos encienden un escudo que reduce a la mitad el siguiente bloqueo. 25 segundos.', how: () => '◀ ▶ para moverte',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a2850', '#c89ab0', '#ffcf9a'); st.setScene(sc); const n = S0.pl.length, LW = 3.4, low = LOW();
     const SUN = new TH.Vector3(-.42, .07, -1).normalize(), HOR = new TH.Color(0xd99aa0), U = { uT: { value: 0 }, uF: { value: 0 }, uFd: { value: new TH.Vector3(0, .3, -1) } };
     sc.background = new TH.Color(0x2a2850); sc.fog = new TH.Fog(0xb88aa6, 110, 620);
@@ -152,20 +171,48 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
     const zap = (p) => { const top = new TH.Vector3(p.g.position.x + rnd(-1, 1), 10, p.g.position.z - 5), m = new TH.Mesh(boltGeo(boltSegs(top, p.g.position.clone().setY(.9), { depth: 5, bp: .3 })), zasMat.clone()); m.frustumCulled = false; sc.add(m); zas.push({ m, t: .22 }); };
 
     // Una misma secuencia de peligros y oportunidades para todos los puestos.
-    const objs = [];
+    const objs = [],reserva=[[],[]];
+    const sacar = bad => {
+      const o=reserva[+bad].pop() || (bad?mkStorm():mkBolt());
+      o.visible=true;
+      if(bad) {
+        const u=o.userData;
+        u.on=0;u.nt=rnd(.2,1.4);u.z.visible=false;u.fl.material.opacity=0;u.c.material.color.setScalar(1);
+      }
+      return o;
+    };
+    // Una tira de rayos permite seguir un pequeño arco de carril a
+    // carril. Dejar siempre un hueco de recuperación tras una tormenta.
+    let ultimo=-1,anterior=false,serie=0;
     const spawn = z => {
-      const bad = Math.random() < .3, lane = ri(3);
+      const bad = !anterior && Math.random()<.41;
+      let lane=ri(3);
+      if(ultimo!==-1 && Math.abs(lane-ultimo)===2 && !bad) lane=1;
+      if(serie>=2 && lane===ultimo) lane=ultimo===1?ri(2)*2:1;
+      serie=lane===ultimo?serie+1:1;ultimo=lane;anterior=bad;
       P.forEach((p, i) => {
-        const o = bad ? mkStorm() : mkBolt();
+        const o = sacar(bad);
         o.position.set(p.cx + lane - 1, .8, z);
         sc.add(o); objs.push({o, i, lane, bad, on:true});
       });
     };
-    const drop = (ob) => { ob.on = false; sc.remove(ob.o); ob.o.traverse(m => { if (m.material && m.material !== cMat) m.material.dispose(); }); };
+    // El objeto oculto queda en la escena. Stage suelta sus materiales
+    // al cerrar, también cuando se interrumpe una ronda antes del resultado.
+    const drop = ob => {
+      if(!ob.on)return;
+      ob.on=false;ob.o.visible=false;reserva[+ob.bad].push(ob.o);
+    };
     for (let z = -6; z > -60; z -= 4) spawn(z);
-    G.FZ_FIT(st, st.portrait ? new TH.Vector3(0, .2, -8) : new TH.Vector3(0, 1.3, -2), 6 + n * 1.6, st.portrait ? 6.5 : 3.1, (n - 1) / 2 * LW + 1.2, 2); st.camP.copy(st.camT);
-    // El marcador acompaña a la nube, sin heredar el balanceo de la cabeza.
-    P.forEach(p => { p.g.userData.tagY = st.portrait ? 2.05 : 1.66; });
+    let aspecto, labelTime=0;
+    const encuadre = () => {
+      if(aspecto===st.cam.aspect)return;
+      aspecto=st.cam.aspect;labelTime=0;
+      G.FZ_FIT(st,st.portrait ? new TH.Vector3(0,.2,-5) : new TH.Vector3(0,1.3,-2),
+        6+n*1.6,st.portrait?7.1:4.7,(n-1)/2*LW+2,2);
+      st.camP.copy(st.camT);
+      P.forEach(p=>{p.g.userData.tagY=st.portrait?2.34:1.98;});
+    };
+    encuadre();
     const tg = F.tags(st, P.map(p => p.g), 'sm');
     const mark = (p, i) => {
       const wait = Math.ceil(p.stun * 10);
@@ -178,7 +225,9 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         ? '<path d="M5 9V7a5 5 0 0 1 10 0v2" fill="none" stroke="#542a86" stroke-width="3"/><rect x="2" y="8" width="16" height="11" rx="3" fill="#542a86"/><circle cx="10" cy="13" r="2" fill="white"/>'
         : '<path d="M9 1H17L12 8H18L5 19L8 11H3Z" fill="#ffca30" stroke="#81441a" stroke-width="1.3"/>';
       const bar = p.alarma && !wait ? '<strong style="display:block;background:#74263b;color:white;border-radius:1em;padding:0 .36em;font-size:.82em">¡Sal!</strong>' : wait ? '<i style="display:block;height:4px;background:#d9cdeb;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;background:#622db5;width:'+wait*10+'%"></i></i>' : '';
-      const reserva = wait || p.alarma ? '' : '<i style="display:block;border-radius:6px;overflow:hidden;background:#263559;height:5px"><i style="display:block;height:100%;width:'+(carga*100/3)+'%;background:'+(carga===3?'#59ffe5':'#ffd052')+'"></i></i>';
+      const reserva = wait || p.alarma ? '' : carga===3
+        ? '<svg width="38" height="13" viewBox="0 0 38 13" style="display:block;margin:auto" aria-label="Escudo cargado"><path d="M1 6H37" stroke="#027067" stroke-width="3"/><path d="M19 1L26 3Q26 10 19 12Q12 10 12 3Z" fill="#62f1ca" stroke="#064a4f" stroke-width="1.5"/><path d="M16 6L18 8L22 4" stroke="#064a4f" fill="none" stroke-width="1.5"/></svg>'
+        : '<i style="display:block;border-radius:6px;overflow:hidden;background:#263559;height:5px"><i style="display:block;height:100%;width:'+(carga*100/3)+'%;background:'+(carga===3?'#59ffe5':'#ffd052')+'"></i></i>';
       tg.set(i, '<span style="display:flex;align-items:center;gap:4px;min-width:2em"><svg width="17" height="17" viewBox="0 0 20 20" aria-label="'+(wait ? 'Bloqueo temporal' : 'Rayos')+'">'+icon+'</svg>'+p.pts+'</span>'+bar+reserva);
     };
     let playing = false;
@@ -212,9 +261,9 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
     const ambOff = F.runLoop(st, (t, dt) => { amb(t, dt); return T0 < 0; });
     const ck = F.clock(25); await C.countdown();
     playing = true;
-    let travel = 0, labelTime = 0;
+    let travel = 0;
     await F.runLoop(st, (t, dt) => {
-      ck.set(t);
+      encuadre();ck.set(t);
       const dz = (8 + (t - dt / 2) * .25) * dt;
       travel += dz;
       if (travel >= 4) { travel -= 4; spawn(-58 + travel - dz); }
@@ -245,18 +294,15 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         if (x < Math.min(x0,x1) - .48 || x > Math.max(x0,x1) + .48) return;
         const at = pos.clone(); at.z = 2; drop(ob);
         // Acumular tres rayos descarga medio segundo del siguiente bloqueo.
-        if (ob.bad) { p.proximo=0; p.stun = p.carga >= 3 ? .5 : 1; p.carga = 0; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
-        else { p.carga = Math.min(3, (p.carga || 0) + 1); p.pts++; p.glow = 1; if (p.carga === 3) st.burst(at, ['#51eaca','#faf7b2'], 7, { spd: 2, size: .18 }); zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
+        if (ob.bad) { p.escudo=false;p.proximo=0; p.stun = p.carga >= 3 ? .5 : 1; p.carga = 0; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
+        else { p.carga = Math.min(3, (p.carga || 0) + 1); p.pts++; p.glow = 1; if (p.carga === 3 && !p.escudo) st.burst(at, ['#51eaca','#faf7b2'], 7, { spd: 2, size: .18 }); p.escudo=p.carga===3; zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
       });
       // La CPU decide después de los choques, como los botones entre cuadros.
       P.forEach((p, i) => {
-        if (!p.cpu || p.stun > 0 || Math.random() >= dt * 3) return;
-        const ahead = objs.filter(o => o.on && o.i === i && o.o.position.z > -8 && o.o.position.z < 1);
-        const good = ahead.find(o => !o.bad), bad = ahead.find(o => o.bad && o.lane === p.lane);
-        // No atravesar un peligro más cercano al perseguir un rayo.
-        const evita = bad && (!good || bad.o.position.z > good.o.position.z);
-        const want = evita ? (p.lane + 1 + ri(2)) % 3 : good ? good.lane : p.lane;
-        if (want !== p.lane) move(p, Math.sign(want - p.lane));
+        if(!p.cpu || p.stun>0 || t<p.reaccion)return;
+        p.reaccion=t+reaccionNube(p.cpu,Math.random());
+        const dir=carrilSeguro(objs,i,p.lane,[4.5,5.4,6.9][p.cpu-1]);
+        if(dir)move(p,dir);
       });
       // No reconstruir etiquetas ni forzar la medición de texto en cada cuadro.
       P.forEach((p,i) => {

@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #851](https://github.com/bregmar/Kotodama/pull/851) · Fiesta · Expresiones al jugar, pisadas, manos y colas con inercia
+
+Compás y gestos para 18 personajes, articulación de brazos y colas, cinco inflexiones y nueve ambientes. Pruebas a 30, 60 y 120 Hz y capturas del tablero y paseo. Para Claude queda revisar pliegues en el iPhone y comprobar la mezcla real. Ver `docs/revision/fiesta-vida449`.
+
 ## 2026-12-28 · [PR #849](https://github.com/bregmar/Kotodama/pull/849) · Publicación de Kotodama 2.43 (v447) · Fiesta, viajes secretos y nuestra película
 
 Integra #846, #847 y #848 con 84 capturas. Cuatro excursiones voluntarias de estrella en cinco tableros, actuaciones en duelos y equipos y una película al final de la partida. Sincroniza `version.json` y `sw.js` y conserva la caché multimedia.
@@ -8,11 +12,19 @@ Pasaron 96 programas de prueba de Fiesta y la comprobación de sintaxis. En Chro
 
 Para Claude y Mario quedan [las 25 rondas físicas](docs/revision/fiesta-sesion447/README.md) con sonido, mando y tacto, la temperatura y fluidez de Safari, las decisiones y los saldos al jugar en familia, la rotación de pantalla en las excursiones, la película tras reanudar y los contactos entre personajes de distintas alturas.
 
+## 2026-12-28 · [PR #852](https://github.com/bregmar/Kotodama/pull/852) · Fiesta · Mejora el ritmo, las señales y los rivales en cinco minijuegos
+
+Kaiten Sushi, ¡Al Cojín!, ¡Gooong!, Nube Veloz y Muñeco Gigante. Se ajustaron ritmo, instrucciones, CPU y ayudas en móvil. Quedan pruebas familiares de comprensión y dificultad. Para Claude, 30 capturas en `docs/revision/fiesta-juegos449`.
+
 ## 2026-12-28 · [PR #848](https://github.com/bregmar/Kotodama/pull/848) · Fiesta · Cuatro viajes de estrella por el Fuji, Kioto, Nara y Shibuya
 
 Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico del Fuji, el desfile de Kioto, el ciervo blanco de Nara y el mirador de Shibuya usan la ficha del jugador. Tanuki da pistas y el mapa señala los viajes pendientes.
 
 Pasaron 100 viajes, 420 comprobaciones de ruta y 1.664 encuadres. [Comparativas de teléfono y tableta](docs/revision/fiesta-viajes448/README.md). Para Claude queda comprobar la orientación, los saldos y la estabilidad en Safari con mando y tacto.
+
+## 2026-12-28 · [PR #850](https://github.com/bregmar/Kotodama/pull/850) · Fiesta · Cuatro excursiones de estrella con decisiones y recuerdos
+
+Cuatro viajes opcionales de estrella en Katsuō-ji, Namba Yasaka, Kasuga y Zōjō-ji. Se verificaron 180 combinaciones y 608 rutas. Para Claude queda comprobar la vuelta al tablero en iOS con audio y mando. Ver `docs/revision/fiesta-viajes449`.
 
 ## 2026-12-28 · [PR #847](https://github.com/bregmar/Kotodama/pull/847) · Fiesta · Miradas, gestos y cámaras de desafío en duelos y equipos
 
@@ -20,11 +32,19 @@ Las fichas de la partida se miran y responden con ojos, hombros y muñecas en du
 
 Pasaron las pruebas de 19 perfiles y ocho presentaciones en Chromium con recursos estables. [Once comparativas](docs/revision/fiesta-actuacion448/README.md). Para Claude queda revisar las transiciones con dos mandos, alturas distintas y movimiento reducido en Safari.
 
+## 2026-12-28 · [PR #853](https://github.com/bregmar/Kotodama/pull/853) · Fiesta · Los coches ceden el paso y el semáforo dirige Shibuya
+
+Tráfico con prioridad peatonal en Shibuya y salida verde sincronizada con plano, dado y CPU. Se comprobaron 450 turnos y 1.888 fotogramas. Para Claude queda revisar el cruce con mando físico y táctil. Ver `docs/revision/fiesta-semaforo449`.
+
 ## 2026-12-28 · [PR #846](https://github.com/bregmar/Kotodama/pull/846) · Fiesta · Nuestra película reúne remontadas, metas y descubrimientos de la partida
 
 Montaje de remontadas, metas ajustadas, equipos, empates y exploradores al terminar los premios. Los fotogramas solo viven en memoria. Se ofrecen primeros planos de los personajes al recuperar una partida o si la captura pesa demasiado.
 
 Pasaron 25 ciclos simulados y una llegada por 87 ms en Carritos con captura forzada en Chromium. [Prueba y capturas](docs/revision/fiesta-cine448/README.md). Para Claude queda probar la reproducción en Safari tras una partida larga con mandos.
+
+## 2026-12-28 · [PR #854](https://github.com/bregmar/Kotodama/pull/854) · Fiesta · Elecciones con ventajas en diez tableros y atajo de Kasuga
+
+41 cruces y 39 en sentido inverso fuera del semáforo. Se comparan las alternativas y se ofrecen beneficios limitados. Se corrigió el atajo de Kasuga. Para Claude queda comprobar la economía y los avisos con niños. Ver `docs/revision/fiesta-caminos449`.
 
 ## 2026-12-28 · [PR #845](https://github.com/bregmar/Kotodama/pull/845) · Publicación de Kotodama 2.42 (v446) · Fiesta
 
@@ -32,6 +52,10 @@ Integra #838 a #844 con sus 71 capturas. Incluye contactos en el podio, 17 desen
 
 - Pasaron los 92 programas de prueba de Fiesta y la comprobación de sintaxis. En la integración se completaron las 222 simulaciones de lógica de minijuegos en Chromium con modelos simplificados. La actualización local desde v445 conservó el dato de prueba y la caché multimedia. Se comprobaron los 30 archivos de juego JS y CSS sin red y los audios en español e inglés tras almacenarlos, y la versión 2.42 arrancó en los tres tamaños de pantalla.
 - Para Claude y Mario quedan la [partida real de 25 rondas y las valoraciones en familia](docs/revision/fiesta-sesion447/README.md), los saldos y peajes, el rendimiento con mando, sonido y tacto, y la [travesía de la grulla](docs/revision/fiesta-isla447/README.md) en Safari. Revisar las manos en el podio, la rotación en las repeticiones y el portal, la voz con los altavoces del iPad y el aspecto del pelaje, los tejidos y el agua.
+
+## 2026-12-28 · [PR #855](https://github.com/bregmar/Kotodama/pull/855) · Fiesta · Reduce los picos de memoria y protege la recuperación en Kinkaku-ji
+
+Menos imágenes descomprimidas y carga del posproceso en equipos táctiles. Se retiran escenas y controles y se conserva la recuperación de Fiesta tras otra interrupción. Dos simulaciones de 25 rondas en Kinkaku-ji y dos cambios de escena con WebGL. Para Claude queda la prueba presencial del iPhone y el iPad con sonido y mando. No se ha aislado la causa exacta en iOS. Ver `docs/revision/fiesta-estabilidad449`.
 
 ## 2026-12-28 · [PR #844](https://github.com/bregmar/Kotodama/pull/844) · Fiesta · Un viaje secreto a Miyajima desde la barca de Sensō-ji
 

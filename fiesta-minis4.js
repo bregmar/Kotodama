@@ -98,7 +98,7 @@ const kGong = (C, f, pw, perfect) => { // bonshō sintetizado: golpe, cuerpo con
   if (perfect) { C.tone(f * 8.93, 0, 1.2, 'sine', .05); [0, 7, 12, 16, 19].forEach((s2, k) => C.tone(1319 * Math.pow(2, s2 / 12), .08 + k * .05, .5, 'sine', .035)); } };
 const kTok = (C) => { K.noise && K.noise(0, .05, .13, 900); C.tone(190, 0, .14, 'sine', .14, 120); C.tone(380, 0, .06, 'triangle', .04, 300); };
 
-MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
+MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
   d: 'Tu personaje jala el tronco y lo suelta contra la gran campana. Un círculo de tu color se va cerrando sobre la campana: toca justo cuando se cierre y el tronco la golpee. Justo a tiempo es ¡PERFECTO! (100 y combo si sigues perfecto); un pelín antes o después da menos, y más lejos, menos todavía. Si tocas muy pronto, ese golpe se pierde. Son 6 golpes y cada uno llega más rápido.',
   how: () => 'Toca cuando el círculo se cierre',
   run: async (S0) => {
@@ -123,10 +123,25 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
     P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && S0.pl[i].kind === 'human'; });
     const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
-    st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = (w / h < .8 ? 66 : 47) - p.punch * 7; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
+    st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = (w / h < .8 ? 66 : 47) - p.punch * (w/h<.8 ? 2 : 5); p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     const camOf = (p, dt) => { const sh = p.shake > 0 ? p.shake * .12 : 0; p.shake = Math.max(0, p.shake - dt * 3); p.punch = Math.max(0, p.punch - dt * 2.2);
-      const pc = p.cam.aspect < .8; const jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh; if (pc) { p.cam.position.set(p.cx - .85 + jx, 2.6 + jy, 7.6); p.cam.lookAt(p.cx - 1.1, 2.05, -1); } else { p.cam.position.set(p.cx + .15 + jx, 2.5 + jy, 6.3); p.cam.lookAt(p.cx - 1.15, 1.8, -1); } if (p.flip) p.cam.rotateZ(Math.PI); };
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const tagOf = (p) => `Golpe ${Math.min(p.k + 1, NS)}/${NS} · ${p.pts}${p.combo > 1 ? ' · combo x' + p.combo : ''}`;
+      const pc = p.cam.aspect < .8;
+      // Entre el tejado y el badajo queda la valoración del golpe.
+      // Subir el marcador incluso cuando el rival mira desde el otro borde.
+      p.mon.userData.tagY = pc ? (p.flip ? 6 : 4.7) : 2.4;
+      const jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh; if (pc) { p.cam.position.set(p.cx - 1.22 + jx, 2.6 + jy, Math.max(7.6,2.78/Math.tan(p.cam.fov*Math.PI/360)/p.cam.aspect-.35)); p.cam.lookAt(p.cx - 1.1, 2.05, -1); } else { p.cam.position.set(p.cx + .15 + jx, 2.5 + jy, 6.3); p.cam.lookAt(p.cx - 1.15, 1.8, -1); } if (p.flip) p.cam.rotateZ(Math.PI); };
+    const tg = F.tags(st, P.map(p => p.mon), 'sm');
+    // Seis cuentas de bronce. Muestran qué golpe se acaba de valorar,
+    // distinguen los perfectos y dejan el número de puntos siempre visible.
+    const tagOf = p => {
+      const luces = partitura.map((_,j) => {
+        const g=p.notas?.[j], activo=j===p.k;
+        const tono=activo?'#fff5ab':g==null?'#555879':g===0?'#ffbc32':g<0?'#fa8178':'#62dbd2';
+        return '<i style="display:block;width:.68em;height:.68em;border-radius:50%;background:'+tono+';box-shadow:'+
+          (activo?'0 0 0 1px #fff':'inset 0 1px 2px #15002f88')+'"></i>';
+      }).join('');
+      return '<b>'+p.pts+' pts'+(p.combo>1?' · ×'+p.combo:'')+'</b><span style="display:flex;gap:.24em;background:#302644;padding:.32em .42em;border-radius:1em;margin-top:2px">'+luces+'</span>';
+    };
     // reloj propio (para medir el toque con precisión entre cuadros)
     let gt = 0, wall = performance.now(); const now = () => gt + Math.max(0,Math.min(50, performance.now() - wall)) * (st.pace || 1) / 1000;
     const pullT = .75, swingT = (k) => Math.max(.5, 1.12 - k * .1 + rnd(-.06, .06)), holdT = (k) => k < 2 ? rnd(.35, .8) : rnd(.15, 1.15);
@@ -134,12 +149,15 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
     const partitura = Array.from({length: NS}, (_, k) => ({ espera: holdT(k), arco: swingT(k) }));
     const ease = (u) => 1 - Math.cos(u * Math.PI / 2); // acelera hasta el golpe, como un péndulo soltado
     const voice = (i, m) => { try { J && J.voice && J.voice(i, m); } catch (_) { } };
+    // gauss está normalizada a ±1 y su desviación es 1/3. Seis aciertos
+    // perfectos consecutivos deben ser extraordinarios incluso en difícil.
+    const reaccionGong = nivel => gauss() * [.39,.28,.19][nivel-1] + rnd(-.014,.014);
     const judge = (e) => { const a = Math.abs(e); for (let g = 0; g < KJ.length; g++) if (a <= KJ[g][0]) return g; return -1; };
     // resolver el golpe: calificación, sonido, efectos
     const resolve = (p, i, g, e) => { p.s = 'rebound'; p.t0 = gt; const pw = g < 0 ? 0 : [1, .72, .45, .22][g]; p.pw = pw;
       let pts = g < 0 ? 0 : KJ[g][1]; if (g === 0) { p.combo++; p.perf++; if (p.combo > 1) pts += 25 * (p.combo - 1); } else p.combo = 0; p.best = Math.max(p.best, p.combo); p.pts += pts;
       const lamp = p.U.lamps[p.k]; if (lamp) lamp.emissive.setHex(g === 0 ? 0xffb020 : g === 1 ? 0xfff2d0 : g === 2 ? 0x7fc8ff : g === 3 ? 0xff8a50 : 0x201010), lamp.color.setHex(g < 0 ? 0x3a2a28 : 0xffffff);
-      const at = p.seatW.clone().add(new TH.Vector3(.2, 1.25, .6)); const sub = g === 0 ? (p.combo > 1 ? `combo x${p.combo} · +${pts}` : `+${pts}`) : g < 0 ? (e < 0 ? 'muy pronto' : 'muy tarde') : `${e < 0 ? 'un pelín antes' : 'un pelín tarde'} · +${pts}`;
+      const at = p.seatW.clone().add(new TH.Vector3(-.78, 1.55, .12)); const sub = g === 0 ? (p.combo > 1 ? `combo x${p.combo} · +${pts}` : `+${pts}`) : g < 0 ? (e < 0 ? 'muy pronto' : 'muy tarde') : `${e < 0 ? 'un pelín antes' : 'un pelín tarde'} · +${pts}`;
       kPop(st, at, g < 0 ? (e < 0 ? '¡Uy, pronto!' : '¡Tarde!') : KJ[g][2], sub, g < 0 ? '#ff9a8a' : KJ[g][3], g === 0);
       if (g < 0) { if (e < 0) kTok(C); voice(i, 'aw'); act(p.mon, 'hurt', .9); p.ring2 = .15; }
       else { kGong(C, p.f, pw, g === 0); p.ring2 = pw; p.shake = 1.6 * pw; p.punch = g === 0 ? 1 : pw * .5; p.flash = pw; const bc = p.U.bell.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .9, .2));
@@ -147,14 +165,14 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         st.burst(p.seatW.clone(), g === 0 ? ['#ffd45a', '#ffffff', '#ffb02e', C.COLS[i]] : ['#ffffff', '#ffe7a0'], 10 + Math.round(pw * 30), { spd: 2 + pw * 5, size: .3 + pw * .25, life: 500 + pw * 500 });
         if (g === 0) st.burst(p.U.bp.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .4, 0)), ['#e5391f', '#f26b1d', '#f7b32b'], 22, { spd: 3.5, size: .35, life: 1400, g: 1.2 });
         act(p.mon, g === 0 ? 'cheer' : 'jump', g === 0 ? 1.6 : .8); if (g === 0) voice(i, 'yay'); }
-      p.k++; tg.set(i, tagOf(p)); };
+      (p.notas ||= []).push(g); p.k++; tg.set(i, tagOf(p)); };
     const hit = (i, instante) => { const p = P[i]; if (!p || p.tap != null || window.kPause?.paused) return; if (p.s !== 'hold' && p.s !== 'swing' && p.s !== 'touch') return; const tt = p.cpu && Number.isFinite(instante) ? instante : now(), e = tt - p.tI;
       if (e < -KJ[3][0]) { p.tap = tt; p.early = true; p.ring.material.color.setHex(0xff6a5a); C.tone(300, 0, .12, 'triangle', .06, 200); return; } // muy pronto: este golpe se pierde
       p.tap = tt; p.g = judge(e); p.e = e; if (p.s === 'touch') { p.th = p.U.thC; resolve(p, i, p.g, e); } };
     P.forEach((p, i) => { camOf(p, 0); tg.set(i, tagOf(p)); });
-    const off = C.pads(S0.pl, 'tap', hit), pulso = G.FZ_COMPAS(S0.pl); await C.countdown(); gt = 0; wall = performance.now(); const D = 40, clock = F.clock(D);
+    const off = C.pads(S0.pl, 'tap', hit), pulso = G.FZ_COMPAS(S0.pl); await C.countdown(); gt = 0; wall = performance.now(); const D = 40;
     await F.runLoop(st, (t, dt) => { dt = Math.min(dt, .05); gt += dt; wall = performance.now();
-      clock.set(gt);
+
       P.forEach((p, i) => { const U = p.U, el = gt - p.t0;
         // Si el golpe se produjo entre fotogramas, valorarlo antes de cerrar el turno.
         if (p.cpu && p.cpuAt != null && gt >= p.cpuAt) {
@@ -164,8 +182,8 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         }
         if (p.s === 'wait') { if (el > 0) { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.62, .78); act(p.mon, 'push', 1); C.tone(70, 0, .5, 'sawtooth', .01, 55); } }
         else if (p.s === 'pull') { const u = Math.min(1, el / pullT), e2 = u * u * (3 - 2 * u); p.th = p.thA + (p.thB - p.thA) * e2; p.mon.position.x = p.home.x - .38 * e2;
-          if (u >= 1) { p.s = 'hold'; p.t0 = gt; p.hold = partitura[p.k].espera; p.sw = partitura[p.k].arco; p.tI = gt + p.hold + p.sw; p.tap = null; p.early = false; p.ring.visible = p.tgt.visible = true; p.ring.material.color.setHex(col(i));
-            if (p.cpu) { const sd = [.15, .085, .045][Math.max(0, Math.min(2, p.cpu - 1))]; p.cpuAt = p.tI + gauss() * sd * 1.6 + rnd(-.01, .01); } } }
+          if (u >= 1) { p.s = 'hold'; p.t0 = gt; p.hold = partitura[p.k].espera; p.sw = partitura[p.k].arco; p.tI = gt + p.hold + p.sw; p.tap = null; p.early = false; p.aviso = false; p.ring.visible = p.tgt.visible = true; p.ring.material.color.setHex(col(i));
+            if (p.cpu) { p.cpuAt = p.tI + reaccionGong(p.cpu); } } }
         else if (p.s === 'hold') { p.th = p.thB + Math.sin(gt * 40) * .006; if (el >= p.hold) { p.s = 'swing'; p.t0 = p.tI - p.sw; K.noise && K.noise(0, p.sw * .9, .025, 500); } }
         else if (p.s === 'swing') { const u = Math.min(1, 1 + (gt - p.tI) / p.sw); p.th = p.thB + (U.thC - p.thB) * ease(u); p.mon.position.x = p.home.x - .38 + .62 * Math.min(1, u * 1.6);
           if (u >= 1) { p.th = U.thC; if (p.tap != null && !p.early) resolve(p, i, p.g, p.e); else if (p.early) resolve(p, i, -1, -1); else { p.s = 'touch'; p.t0 = gt; kTok(C); p.shake = .2; } } }
@@ -204,6 +222,10 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
           p.ring.scale.set(r, r, 1); p.ring.material.opacity = fade * (p.early ? .35 : .98 - .44 * u);
           p.tgt.scale.setScalar(.94); p.tgt.material.opacity = fade;
           p.tgt.material.color.setHex(p.early ? 0xff8266 : near ? 0xffffff : 0xffdd61);
+          if (p.tap == null && !p.cpu && !p.aviso && left > .08 && left <= .23) {
+            p.aviso = true;
+            C.tone(745,0,.075,'sine',.04);
+          }
           if (p.tap == null) p.ring.material.color.setHex(near ? 0xffffff : left < 0 ? 0xff9360 : left < .22 ? 0x5affae : col(i));
         }
         // campana: se mece desde el gancho, vibra y brilla con la fuerza del golpe
@@ -213,7 +235,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         U.logMat.emissive.setHex(p.s === 'swing' && p.tI - gt < KJ[0][0] * 2 ? 0x3a2600 : 0x000000);
         camOf(p, dt); });
       tg.place(P.map(p => p.cam), VP); return gt >= D || P.every(p => p.s === 'done'); });
-    off(); clock.rm(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });
+    off(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });
     const order = F.rankBy(n, i => P[i].pts); F.celebrar(st, P, order, 'dance', 3.5).forEach(i => P[i].punch = .6);
     P.forEach((p, i) => tg.set(i, `${p.pts} pts${p.perf ? ' · ' + p.perf + ' perfectos' : ''}`)); tg.place(P.map(p => p.cam), VP);
     const t1 = performance.now(); await F.runLoop(st, () => { P.forEach(p => camOf(p, .016)); tg.place(P.map(p => p.cam), VP); return performance.now() - t1 > 1800; });

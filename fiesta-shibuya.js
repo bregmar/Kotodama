@@ -17,12 +17,12 @@ const QF = { x: -10.5, z: -12.4, w: 7.8, d: 10.8, h: 10.5 }; // la torre de cris
 
 const BOARD = { id: 'shibuya', n: 'Cruce de Shibuya', city: 'Tokio · Shibuya, la gran ciudad', kanji: '渋谷', emb: '猫', dato: 'El cruce Scramble de Shibuya, en Tokio, es uno de los más transitados del mundo: cuando se pone el verde, hasta 3.000 personas cruzan a la vez en todas direcciones, también en diagonal. Junto a la estación está la estatua de Hachikō, un perro akita que esperó a su dueño ahí casi 10 años.', diff: 3, nophoto: true, map: 'img/fiesta/maps/shibuya.webp',
   sky: ['#3b4f9a', '#f4a37a', '#ffe0b0'], ground: 0xc9c6bf, accent: 0xe0392b,
-  d: 'Una gran ciudad de Tokio. En el centro, el famoso cruce Scramble: los autos pasan por turnos y luego todos los peatones cruzan a la vez, ¡hasta en diagonal! La pantalla gigante muestra a un gatito jugando, el tren pasa por las vías elevadas y el templo se esconde entre árboles en medio de los rascacielos.',
-  rules: ['Al caer en el centro, la gente elige una salida al azar. Puedes seguirla gratis o quedarte',
+  d: 'Una gran ciudad de Tokio. En el centro del Scramble avanza por la flecha verde. Cambia con cada turno y la siguiente ronda empieza al revés. La pantalla gigante muestra a un gatito jugando, el tren pasa por las vías elevadas y el templo se esconde entre árboles en medio de los rascacielos.',
+  rules: ['En el centro sigue la flecha verde. El semáforo cambia al pasar el turno y cada ronda empieza al revés',
     'Hay cuatro cruces entre las avenidas, el centro y la calle de las tiendas',
     'En las estrellas puedes seguir a la multitud, atrapar el ovillo o tomar el expreso hasta dos pasos antes del templo',
     'Disponible desde el principio, junto al Sensō-ji'],
-  bevTxt: 'En el centro, la gente sortea una salida. Puedes seguirla o quedarte. Las estrellas traen el expreso, el ovillo del gato o hasta tres pasos gratis.' };
+  bevTxt: 'En el centro, la gente te guía por el semáforo verde. Puedes seguirla o quedarte. Las estrellas traen el expreso, el ovillo del gato o hasta tres pasos gratis.' };
 G.FZ_BOARDS.push(BOARD);
 // orden de desbloqueo: Shibuya es un tablero de inicio, abierto como el Sensō-ji (comparte el rango 0, así no recorre el de nadie);
 // ganarlo abre el siguiente igual que ganar el Sensō-ji.
@@ -518,8 +518,133 @@ let KGEO = null; const kokeGeo = () => { if (KGEO) return KGEO; const TH = T(), 
   const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); return (KGEO = g); };
 const CY = [[0, 'ns'], [7, 'nsY'], [8.5, 'ew'], [15.5, 'ewY'], [17, 'walk'], [26, 'end']];
 const phaseAt = (q) => { for (let k = CY.length - 2; k >= 0; k--) if (q >= CY[k][0]) return CY[k][1]; return 'ns'; };
+// La prioridad pertenece a las fichas. Se calcula a partir de datos que ya
+// guarda la partida, nunca del reloj de los coches ni del orden de los colores.
+// Cada ronda invierte la primera luz para no atar un asiento a una sola salida.
+const turnos = new WeakMap();
+function fase(S) {
+  if (G.FZ_BOARDS[S.bi]?.id !== 'shibuya' || !S.prv || S.cur == null) return;
+  const orden = S.ord?.indexOf(S.cur) ?? -1;
+  const alterna = ((S.round || 1) - 1 + (orden < 0 ? S.cur : orden)) & 1;
+  const rev = !!S.rev;
+  let f = turnos.get(S);
+  if (f && f.alterna === alterna && f.rev === rev && f.nodes === S.nodes) return f;
+  const origen = S.nodes.findIndex(n => n.hub);
+  if (origen < 0) return;
+  const salidas = rev ? S.prv[origen] : S.nodes[origen].nx;
+  if (salidas?.length !== 2) return;
+  const horizontal = Math.abs(S.nodes[salidas[0]].x) > Math.abs(S.nodes[salidas[0]].z);
+  const eje = Number(horizontal) ^ alterna;
+  const verde = salidas[eje], rojo = salidas[1-eje];
+  const rumbo = alterna ? (rev ? 'Oeste' : 'Este') : (rev ? 'Norte' : 'Sur');
+  f = { origen, verde, rojo, rumbo, rev, alterna, nodes:S.nodes };
+  turnos.set(S, f);
+  return f;
+}
+const enRojo = (S,k) => fase(S)?.rojo === k;
+function avisar(S) {
+  const f=fase(S), box=document.getElementById('fzov');
+  if(!f || !box)return;
+  const d=document.createElement('div');
+  d.className='sby-senal';
+  d.setAttribute('role','status');
+  d.innerHTML='<span><i></i><i></i><i></i></span><div><small>SHIBUYA</small><b>Verde al '+f.rumbo+'</b></div>';
+  box.appendChild(d);
+  S.sby?.chime?.();
+  setTimeout(()=>d.remove(),1180);
+}
+G.FZ_SEMAFORO = {fase,rojo:enRojo,avisar};
+
+// Señales del tablero en el suelo. Las flechas y la barra distinguen las
+// salidas incluso sin color. Los semáforos de las esquinas son para el tráfico.
+function senales(st,S) {
+  const TH=T(), geo=new TH.PlaneGeometry(2.18,1.82);
+  function cartel(pasa) {
+    const tex=canvasTex(256,216,g=>{
+      const col=pasa?'#4cffba':'#ff5d76', borde='#101533';
+      g.fillStyle=borde; rr(g,5,5,246,206,54);g.fill();
+      g.lineWidth=8;g.strokeStyle=col;rr(g,12,12,232,192,46);g.stroke();
+      const gr=g.createLinearGradient(0,19,0,148);
+      gr.addColorStop(0,pasa?'#166258':'#7f2648');gr.addColorStop(1,borde);
+      g.fillStyle=gr;rr(g,18,18,220,148,41);g.fill();
+      for(let j=0;j<3;j++){
+        const x=67+j*61,y=52;
+        g.beginPath();g.arc(x,y,23,0,Math.PI*2);g.fillStyle='#080f24';g.fill();
+        g.beginPath();g.arc(x,y,17,0,Math.PI*2);
+        if(j===(pasa?2:0)){
+          g.shadowBlur=16;g.fillStyle=g.shadowColor=col;g.fill();g.shadowBlur=0;
+          g.beginPath();g.arc(x-4,y-7,6,0,Math.PI*2);g.fillStyle='#fff';g.fill();
+        }else{g.fillStyle=['#6a2940','#67492c','#194845'][j];g.fill();}
+      }
+      g.fillStyle=col;
+      for(const y of [82,126]){
+        if(pasa){
+          g.beginPath();g.moveTo(128,y);g.lineTo(194,y+39);g.lineTo(194,y+62);
+          g.lineTo(128,y+27);g.lineTo(62,y+62);g.lineTo(62,y+39);g.closePath();
+        } else rr(g,60,y+18,136,29,13);
+        g.fill();
+      }
+    });
+    const m=new TH.Mesh(geo,new TH.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));
+    m.visible=false;m.renderOrder=4;st.s.add(m);return m;
+  }
+  const si=cartel(true),no=cartel(false);
+  // Las marcas están junto a la primera casilla de cada salida, por encima
+  // del asfalto. Los coches quedan fuera de esta zona al llegar una ficha.
+  let anterior;
+  st.upd.push(t=>{
+    const f=fase(S);
+    if (f!==anterior) {
+      anterior=f;si.visible=no.visible=!!f;
+      if(f) for(const [m,k] of [[si,f.verde],[no,f.rojo]]) {
+        const n=S.nodes[k], a=Math.atan2(n.x,n.z);
+        m.position.set(n.x*.535,.18,n.z*.535);
+        m.rotation.set(-Math.PI/2,a+Math.PI,0,'YXZ');
+      }
+    }
+    if(f)si.position.y=.18+.035*Math.sin(t*3);
+  });
+}
+
+// Una zona peatonal por carril. También reservamos el destino antes del
+// primer fotograma del salto. Si la ficha ya estaba en el carril (al cargar
+// una partida o salir de un portal) un coche atrapado despeja el paso oculto.
+function prioridad(S,ln) {
+  const eje=ln.ax, lado=eje==='z'?'x':'z';
+  let paso=!!S.sby.ola;
+  ln.cruces=0;
+  for (const p of S.pl) {
+    if(p.out)continue;
+    const o=p.obj?.position, destino=S.nodes[p.pos];
+    if(!o||!destino)continue;
+    if(Math.abs(o.x)<10 && Math.abs(o.z)<10 ||
+       Math.abs(destino.x)<10 && Math.abs(destino.z)<10)paso=true;
+    // En el anillo exterior se cruza en perpendicular a los carriles.
+    if(Math.min(o[lado],destino[lado])>ln.o+2.3 || Math.max(o[lado],destino[lado])<ln.o-2.3)continue;
+    ln.paso[ln.cruces++]=o[eje]*ln.dir;
+  }
+  return paso;
+}
+function frenar(ln,c,lim) {
+  const frente=c.s+c.len*.5;
+  for(let j=0;j<ln.cruces;j++) {
+    const alto=ln.paso[j]-2.2;
+    if (frente<=alto+.001)lim=Math.min(lim,alto-c.len*.5);
+  }
+  return lim;
+}
+function despejado(S,c) {
+  const ln=c.ln, eje=ln.ax, lado=eje==='z'?'x':'z';
+  for (const p of S.pl) {
+    const o=p.obj?.position;
+    if (p.out||!o)continue;
+    if(Math.abs(o[lado]-ln.o)<2.1 && Math.abs(o[eje]*ln.dir-c.s)<c.len*.5+1.45)return false;
+  }
+  return true;
+}
+
 const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_S2, P = SBld();
-  const SB = S.sby; SB.cyc = 0;
+  const SB = S.sby; SB.cyc = 0; senales(st,S);
   // materiales de luces (cambian de intensidad, nunca se agregan luces nuevas)
   const lm = (c) => new TH.MeshStandardMaterial({ color: 0x1c1c20, emissive: c, emissiveIntensity: .05, roughness: .4 });
   const LM = { nsG: lm(0x29e07a), nsY: lm(0xffc21a), nsR: lm(0xff2a2a), ewG: lm(0x29e07a), ewY: lm(0xffc21a), ewR: lm(0xff2a2a), pG: lm(0x3cf08a), pR: lm(0xff3a3a) }, LB = {}; Object.keys(LM).forEach(k => LB[k] = FX2.B());
@@ -548,10 +673,11 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
   const KINDS = ['taxi', 'white', 'taxi2', 'red', 'bus', 'blue', 'taxi', 'truck', 'white', 'green', 'taxi', 'pink'];
   // carriles: (dirección, fase que lo deja pasar)
   const LN = [{ ax: 'z', dir: 1, o: LANE, ph: 'ns' }, { ax: 'z', dir: -1, o: -LANE, ph: 'ns' }, { ax: 'x', dir: 1, o: -LANE, ph: 'ew' }, { ax: 'x', dir: -1, o: LANE, ph: 'ew' }];
-  const cars = []; LN.forEach((ln, li) => { const Lm = ln.ax === 'z' ? GD / 2 + 6 : GW / 2 + 6; ln.L = Lm; for (let k = 0; k < 3; k++) { const kind = KINDS[li * 3 + k], m = new TH.Group(); m.add(mkCar(kind).mesh({ noise: .03 })); s.add(m);
-    cars.push({ m, ln, s: -Lm + 6 + k * (Lm * 2 / 3) + sR(-3, 3), v: 6, len: kind === 'bus' ? 5.4 : 2.6, vmax: kind === 'bus' ? 5.5 : sR(6.5, 8) }); } });
+  const cars = []; LN.forEach((ln, li) => { const Lm = ln.ax === 'z' ? GD / 2 + 6 : GW / 2 + 6; ln.L = Lm; ln.paso=[]; ln.fila=[]; for (let k = 0; k < 3; k++) { const kind = KINDS[li * 3 + k], m = new TH.Group(); m.add(mkCar(kind).mesh({ noise: .03 })); s.add(m);
+    cars.push({ m, ln, s: -Lm + 6 + k * (Lm * 2 / 3) + sR(-3, 3), v: 6, len: kind === 'bus' ? 5.4 : kind==='truck'?3.4:2.6, vmax: kind === 'bus' ? 5.5 : sR(6.5, 8) }); } });
   const STOP = XB[1] + .9; // línea de alto (desde el centro)
   SB.cars = cars;
+  for (const c of cars)c.ln.fila.push(c);
   // ---- multitud: muñecas kokeshi instanciadas (6 diseños) ----
   const NP = 120, NV = KOKE.length, KG = kokeGeo();
   const KM = KOKE.map((V, vi) => { const m = new TH.InstancedMesh(KG, MS(0xffffff, { map: kokeTex(V, vi), roughness: .32, metalness: 0 }), Math.ceil(NP / NV)); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; s.add(m); return m; });
@@ -568,22 +694,28 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
       let mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; const diag = (p.c + 2) % 4 === c2; if (diag) { const px = -(to[1] - from[1]), pz = to[0] - from[0], L = Math.hypot(px, pz) || 1, off = sR(1.8, 3.6) * (sr() < .5 ? -1 : 1); mid = [mid[0] + px / L * off, mid[1] + pz / L * off]; }
       p.from = from; p.to = to; p.mid = mid; p.t0 = t + sR(.2, 1.4); p.dur = sR(5.2, 6.8) * (diag ? 1.15 : 1); p.go = 1; p.c = c2; }); };
   SB.force = (ph) => { const q = CY.find(c => c[1] === ph); if (q) SB.cyc = q[0] + .01; };
-  st.upd.push((t, dt) => { dt = Math.min(dt || .016, .05); SB.cyc = SB.ola ? 17.2 : (SB.cyc + dt) % 26; const ph = phaseAt(SB.cyc); SB.ph = ph;
+  st.upd.push((t, dt) => { dt = Math.min(dt || .016, .05); let pausa = false;
+    for (const ln of LN) if(prioridad(S,ln))pausa=true;
+    SB.cyc = pausa ? 17.2 : (SB.cyc + dt) % 26; const ph = phaseAt(SB.cyc); SB.ph = ph;
     if (ph !== last) { // luces
       const on = (k, v) => { LM[k].emissiveIntensity = v ? 2.6 : .12; };
       on('nsG', ph === 'ns'); on('nsY', ph === 'nsY'); on('nsR', ph !== 'ns' && ph !== 'nsY'); on('ewG', ph === 'ew'); on('ewY', ph === 'ewY'); on('ewR', ph !== 'ew' && ph !== 'ewY'); on('pG', ph === 'walk'); on('pR', ph !== 'walk');
       if (ph === 'walk') { startWalk(t); if (SB.chime) SB.chime(); } last = ph; }
     if (ph === 'walk' && SB.cyc > 24) LM.pG.emissiveIntensity = (Math.floor(t * 4) % 2) ? 2.6 : .12; // parpadea antes de cambiar
     // autos: respetan el semáforo y al auto de enfrente
-    LN.forEach(ln => { const list = cars.filter(c => c.ln === ln).sort((a, b) => b.s - a.s);
+    LN.forEach(ln => { const list = ln.fila.sort((a, b) => b.s - a.s);
       list.forEach((c, k) => { const green = ln.ph === 'ns' ? (ph === 'ns') : (ph === 'ew'); const yellow = ln.ph === 'ns' ? ph === 'nsY' : ph === 'ewY'; let lim = 1e9;
         const front = c.s + c.len / 2; if (!green && front < -STOP + .1) { if (!(yellow && front > -STOP - 1.5)) lim = -STOP - c.len / 2; }
         if (k > 0) { const a = list[k - 1]; if (a.s > c.s) lim = Math.min(lim, a.s - a.len / 2 - 1.2 - c.len / 2); }
-        const want = lim - c.s < 7 ? Math.max(0, (lim - c.s) * 1.2) : c.vmax; c.v += clamp(want - c.v, -16 * dt, 5 * dt); c.v = Math.max(0, c.v); c.s += c.v * dt;
+        lim=frenar(ln,c,lim);
+        const want = lim - c.s < 7 ? Math.max(0, (lim - c.s) * 1.2) : c.vmax; c.v += clamp(want - c.v, -16 * dt, 5 * dt); c.v = Math.max(0, c.v); c.s = Math.min(c.s+c.v*dt,Math.max(c.s,lim));
         if (c.s > ln.L) { // vuelve a entrar por el otro lado si hay lugar
           const back = list[list.length - 1]; const ns = -ln.L; if (!back || back === c || back.s - back.len / 2 - ns > c.len + 2) { c.s = ns; c.v = c.vmax * .8; } else c.s = ln.L; }
         const sc = clamp((ln.L - Math.abs(c.s)) / 3, 0, 1), m = c.m; m.scale.setScalar(Math.max(.001, sc));
         if (ln.ax === 'z') { m.position.set(ln.o, 0, c.s * ln.dir); m.rotation.y = ln.dir > 0 ? 0 : Math.PI; } else { m.position.set(c.s * ln.dir, 0, ln.o); m.rotation.y = ln.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+        // La ficha nunca atraviesa un vehículo, tampoco cuando reaparece
+        // sobre el asfalto por un portal o por la carga de una partida.
+        m.visible=despejado(S,c);
         m.position.y = c.v > .5 ? Math.abs(Math.sin(t * 9 + c.len)) * .025 : 0; }); });
     // gente
     ppl.forEach((p, k) => { let moving = false;
@@ -788,7 +920,7 @@ const activo = S => !S.st.dead && (!G._fz || G._fz()===S);
 const tranquilo = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 function calles(S,i,largo) {
   const origen=S.pl[i].pos, opciones=[];
-  const libre=k=>S.nodes[k] && !S.nodes[k].cost && !S.nodes[k].tide && !S.marks?.[k] &&
+  const libre=k=>S.nodes[k] && !enRojo(S,k) && !S.nodes[k].cost && !S.nodes[k].tide && !S.marks?.[k] &&
     !['shrine','mec','fox','senbei','rev','red','flip','shop'].includes(S.nodes[k].k);
   const sale=k=>(S.rev?S.prv[k]:S.nodes[k].nx).filter(libre);
   for(const primer of sale(origen)){
@@ -835,7 +967,7 @@ async function corriente(i,A,estrella=false){
     if(SB.ola)await st.tween(510,t=>{if(SB.ola)SB.ola.k=t});
     if(!activo(S))return true;
     if(A.human(i)) {
-      const detalle=lista.length>1?'La gente eligió una salida al azar.':'La gente te abre paso.';
+      const detalle=lista.length>1?'La gente eligió una salida al azar.':S.nodes[p.pos].hub?'Solo la vía verde está abierta.':'La gente te abre paso.';
       const decision=await A.ask('<div class="sby-via">渋谷 · SHIBUYA</div><h3>¡Semáforo verde!</h3><p>'+detalle+'<br><b>'+plan.rumbo+' · '+texto+' sin pagar</b></p><p>Solo avanzas. La casilla de llegada no se activa.</p>',
         ['Quedarme aquí','Ir con la gente'],[],'sby-pregunta');
       seguir=decision===1;

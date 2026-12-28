@@ -5,7 +5,7 @@ const win = {matchMedia:()=>({matches:false})};
 new Function('window','self',fs.readFileSync('vendor/three.js','utf8'))(win,win);
 const src = fs.readFileSync('fiesta-look.js','utf8'), T=win.THREE;
 const K={games:{}}, storage={};
-new Function('window','K','localStorage',src.replace('const post = (r) =>','const post = window.crear = (r) =>'))(win,K,storage);
+new Function('window','K','localStorage',src.replace('const post = (r, movil = false) =>','const post = window.crear = (r, movil = false) =>'))(win,K,storage);
 let w=1180,h=820,ratio=1,pases=0;
 const r = {getDrawingBufferSize:s=>s.set(w,h),getPixelRatio:()=>ratio,
   setRenderTarget(){},render(){pases++;}};
@@ -42,3 +42,12 @@ for(const off of [false,true]) {
   assert.equal(bajas,n+1);
 }
 console.log('18 configuraciones y 1080 cuadros estables con Three, modo clásico, giro y escala adaptativa.');
+// Al plegar, rotar o escalar no se debe reactivar el destino HDR 4x.
+storage.kFzAhorro='1';
+const tactil=win.crear(r,true);
+for(const [x,y,d] of [[844,390,1],[780,1688,2],[1180,820,1],[390,844,1]]){
+  w=x;h=y;ratio=d;tactil.render(escena,cam);
+  assert.equal(tactil.main.samples,0);
+  assert.equal(tactil.comp.uniforms.uPixel.value.x,1/tactil.w);
+}
+tactil.dispose();

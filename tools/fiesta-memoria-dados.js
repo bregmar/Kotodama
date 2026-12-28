@@ -13,6 +13,7 @@ const extraer = (a,b) => {
   return script.slice(x,y);
 };
 const entorno = new Function('T','G','removeEventListener','clearTimeout',
+  extraer('const PJ_TEX =', 'const mapasModelo =') +
   extraer('const texOf =','let upTrack =') + 'let upTrack;\n' +
   extraer('class Stage {','// ---------- tablero (grafo') +
   extraer('const roundBox =','let fsF =') + 'return { Stage, roundBox };')(() => TH,{},()=>{},()=>{});

@@ -327,11 +327,13 @@
     // a las rondas ausentes si se abrió una partida guardada.
     const n=k=>rounds.filter(x=>x[k]).length;
     const cache=window.K?.games?.FZ_carga?.();
-    const hitos=[1,10,16,25].filter(i=>i<=r.total && marks[i-1]);
+    const fichas=window.K?.games?.FZ_memoria?.();
+    const hitos=[1,6,10,13,16,25].filter(i=>i<=r.total && marks[i-1]);
     el('#ensayo').textContent='Rondas observadas · '+rounds.length+' de '+r.total+
       '\nTacto '+n('tacto')+' · Mando '+n('mando')+' · Audio activo '+n('sonido')+
       '\nControles de ronda · '+(hitos.join(' · ')||'Pendientes')+
-      (cache?'\nModelos comprimidos · '+(cache.bytes/1048576).toFixed(1)+' de '+(cache.limite/1048576)+' MiB':'');
+      (cache?'\nModelos comprimidos · '+(cache.bytes/1048576).toFixed(1)+' de '+(cache.limite/1048576)+' MiB':'')+
+      (fichas?'\nTexturas de personajes · '+(fichas.bytes/1048576).toFixed(1)+' MiB · '+fichas.reutilizados+' reutilizadas':'');
     const route = el('#ruta'), key = marks.join(',');
     if (route.dataset.key !== key) {
       route.dataset.key = key;

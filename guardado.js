@@ -31,6 +31,11 @@
   // antes del minijuego) aunque ya se hayan movido fichas o repartido monedas.
   const puntos = new WeakMap(), ultimo = {};
   const coincide = (a, b) => !!a && !!b && a.g === b.g && a.own === b.own && a.t === b.t;
+  // Solo el autoguardado interrumpido al arrancar. Ni otra familia, ni
+  // una carga manual ni una salida normal deben bajar la calidad de Fiesta.
+  let corte = read(RUN);
+  P.interrumpida = rec => rec?.g === 'fz' && coincide(corte,rec) &&
+    coincide(P.get(rec.own,'fz','auto'),rec) && Date.now()-rec.t <= 7*864e5;
   const olvida = (rec) => { if (coincide(read(RUN), rec)) del(RUN); };
   P.inicio = (g, S, rec) => {
     cur[g] = null;
@@ -97,7 +102,7 @@
     cur[g] = ultimo[g] = null;
     if (S) puntos.set(S, { fin: true });
   };
-  P.closed = (g) => { olvida(ultimo[g]); ultimo[g] = cur[g] = null; };
+  P.closed = (g) => { if (corte?.g === g) corte = null; olvida(ultimo[g]); ultimo[g] = cur[g] = null; };
 
   const load = (Q, rec) => { const D = GAMES[rec.g]; if (!D) return; $$('.gs-ov').forEach(o => o.remove());
     try { cur[rec.g] = rec; D.open(JSON.parse(JSON.stringify(rec.data)), Q, rec); } catch (e) { console.error(e); K.toast && K.toast('No se pudo abrir esa partida'); } };
@@ -195,12 +200,16 @@
       if (!coincide(read(RUN), rec) || !coincide(P.get(rec.own, rec.g, 'auto'), rec)) return;
       const Q = K.state.profiles[rec.own], m = rec.meta || {};
       if (!Q || Q.id !== K.cur().id) return;
-      del(RUN);
+      // No perder la recuperación si el sistema vuelve a cerrar la app
+      // entre este aviso y el primer turno de la partida restaurada.
+      const fiesta = P.interrumpida(rec);
+      if (!fiesta) del(RUN);
+      const ligero = fiesta && localStorage.kFzMargen !== '0';
       const o = document.createElement('div'); o.className = 'gs-ov gs-resume'; document.body.appendChild(o);
       o.innerHTML = `<div class="gs-box"><div class="gs-head"><div class="gs-hi">${icon(D)}</div><div><small>PARTIDA INTERRUMPIDA</small><h2>${esc(D.n)}</h2><span>${esc(nameOf(rec.own))} · ${when(rec.t)}</span></div></div>
         <button class="gs-cont big" id="gsgo"><div class="gs-th">${thumb(D, m)}</div><div class="gs-info"><small>CONTINUAR DONDE QUEDÓ</small><b>${esc(m.t || D.n)}</b><span>${esc(m.sub || '')}</span><div class="gs-chips">${chips(m)}</div></div><i class="gs-play"></i></button>
-        <div class="gs-btns"><button class="gs-b ghost" id="gsno">Ahora no</button></div><p class="gs-tip">La partida queda en «Continuar» dentro del juego.</p></div>`;
-      snd('whoosh'); $('#gsgo', o).onclick = () => { snd('start'); o.remove(); load(Q, rec); }; $('#gsno', o).onclick = () => { snd('back'); o.classList.add('out'); setTimeout(() => o.remove(), 220); };
+        <div class="gs-btns"><button class="gs-b ghost" id="gsno">Ahora no</button></div><p class="gs-tip">${ligero ? 'Modo ligero para usar menos memoria. Tu partida sigue en «Continuar».' : 'La partida queda en «Continuar» dentro del juego.'}</p></div>`;
+      snd('whoosh'); $('#gsgo', o).onclick = () => { snd('start'); o.remove(); load(Q, rec); }; $('#gsno', o).onclick = () => { if (fiesta) olvida(rec); snd('back'); o.classList.add('out'); setTimeout(() => o.remove(), 220); };
     }, 500); };
 
   const CSS = `

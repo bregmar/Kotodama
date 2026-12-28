@@ -88,7 +88,9 @@
   // que ya roza la baldosa ni mover las patas al atravesar la base.
   const cola = (x,y,z,angulo) => (v,q) => {
     if (v.x>=x || v.y>=y) return false;
-    const a=angulo*sm(0,.122,x-v.x)*sm(0,.084,y-v.y), c=Math.cos(a), s=Math.sin(a);
+    // El arco se reparte por la longitud del apéndice. En la zona del
+    // muslo, próxima a la raíz, amortiguar ambos ejes gradualmente.
+    const a=angulo*sm(0,.168,x-v.x)*sm(0,.145,y-v.y), c=Math.cos(a), s=Math.sin(a);
     q.x=x+c*(v.x-x)-s*(v.z-z);
     q.z=z+s*(v.x-x)+c*(v.z-z);
     return true;
@@ -102,21 +104,21 @@
     'fz:kappa': punta(.888,.014,.178),
     'fz:tengu': punta(.884,.037,.105),
     'fz:zumian': punta(.891,-.018,.098),
-    'fz:ryu': cola(-.112,.328,.018,.178),
-    'fz:grulla': cola(-.133,.385,.005,.141),
-    'fz:komaa': cola(-.157,.397,.071,.132),
-    'fz:komaun': cola(-.151,.395,-.181,.147),
+    'fz:ryu': cola(-.112,.328,.078,.156),
+    'fz:grulla': cola(-.133,.385,-.009,.119),
+    'fz:komaa': cola(-.157,.397,-.112,.152),
+    'fz:komaun': cola(-.151,.395,-.157,.139),
     'fz:neko': (v,q) => {
       if (v.z < .06 || v.y > .363 || v.x > -.128 + .14*sm(.167,.21,v.z)) return false;
-      const w = sm(.06,.21,v.z);
-      const a = .115 * w, z = v.z - .088, y = v.y - .215;
+      const w=sm(.06,.21,v.z);
+      const a = .143 * w, z = v.z - .088, y = v.y - .215;
       q.y = .215 + Math.cos(a)*y + Math.sin(a)*z;
       q.z = .088 + Math.cos(a)*z - Math.sin(a)*y;
       return true;
     },
     'fz:kitsune': (v,q) => {
       if (v.x >= -.085 || v.y >= .46) return false;
-      const a = .108 * sm(.085,.33,-v.x), x = v.x + .16, z = v.z + .06;
+      const a = .165 * sm(.085,.33,-v.x), x = v.x + .16, z = v.z + .06;
       q.z = Math.cos(a)*z + Math.sin(a)*x - .06;
       q.x = Math.cos(a)*x - Math.sin(a)*z - .16;
       return true;
@@ -132,11 +134,25 @@
       return true;
     }
   };
+  // Movimiento horizontal propio de cada cola. Frecuencia, amortiguación,
+  // arrastre del giro, vuelo en recta y oscilación de reposo. Usar el
+  // canal de la malla existente, sin otra textura de morphs en la GPU.
+  const colas = {
+    'fz:neko':    [16.4,.49,.11,.46,3.32,.43],
+    'fz:kitsune': [11.7,.57,.19,-.31,2.49,.47],
+    'fz:komaa':   [18.5,.52,.13,.32,3.65,.48],
+    'fz:komaun':  [13.3,.62,.17,-.42,2.03,.41],
+    'fz:ryu':     [11.2,.72,.23,.35,1.84,.39],
+    'fz:grulla':  [14.6,.69,.14,.19,2.62,.32]
+  };
   const inercia = (root, key) => {
     const TH = T(), anterior = new TH.Vector3(), delta = new TH.Vector3(), frente = new TH.Vector3();
     const tela = key === 'fz:geisha', gato = key === 'fz:neko';
     const arriba = detalle[key] && !tela && key!=='fz:grulla';
     let inicio = true, angulo = 0, arrastre = 0, balance = 0;
+    const cola=colas[key];
+    let velocidad=0, marcha=0;
+    const alfa=cola && cola[0]*cola[1], beta=cola && Math.sqrt(cola[0]**2-alfa**2);
     return (dt,t) => {
       // Tomar desplazamientos del portador, sin modificar su posición ni sus huesos.
       const actor = root.parent?.parent;
@@ -150,12 +166,28 @@
       angulo = yaw;
       const talla = actor.userData.h || 1;
       if (inicio || dt >= .1 || delta.lengthSq() > .36*talla*talla || C.SNAP) {
-        inicio = false; arrastre = balance = 0; return 0;
+        inicio = false; arrastre = balance = velocidad = marcha = 0; return 0;
       }
       const avance = (delta.x*frente.x + delta.z*frente.z) / (dt*talla);
-      const empuje = gato ? -.27*delta.y/(dt*talla) + .18*avance : tela ? .33*avance :
+      if (cola) {
+        // Un giro arrastra la punta hacia el exterior. En recta la cadera
+        // dirige el paso. Al frenar, el resorte retiene el último impulso y
+        // devuelve la cola al reposo sin cambiar de fase bruscamente.
+        const lateral=(delta.x*frente.z-delta.z*frente.x)/(dt*talla);
+        const vertical=delta.y/(dt*talla);
+        marcha+=(Math.min(1,Math.abs(avance)*.5+Math.abs(lateral)*.29)-marcha)*(1-Math.exp(-dt*9));
+        const reposo=cola[5]*(Math.sin(cola[4]*t)+.19*Math.sin(cola[4]*t*1.71));
+        const empuje=cola[3]*Math.tanh(.63*avance)-cola[2]*(giro/dt+.54*lateral)-(gato ? .28 : .06)*vertical;
+        const meta=cl(empuje+reposo*(1-.75*marcha),-.89,.89);
+        const c=Math.cos(beta*dt), z=Math.sin(beta*dt)/beta, amort=Math.exp(-alfa*dt);
+        const x=balance-meta;
+        balance=meta+amort*(x*c+(velocidad+alfa*x)*z);
+        velocidad=amort*(velocidad*c-(alfa*velocidad+cola[0]**2*x)*z);
+        return cl(balance,-1,1);
+      }
+      const empuje = tela ? .33*avance :
         arriba ? .14*giro/dt-.23*delta.y/(dt*talla) : -.24*giro/dt;
-      const reposo = tela ? .14*Math.sin(2.1*t) : gato ? .47*Math.sin(2.8*t) :
+      const reposo = tela ? .14*Math.sin(2.1*t) :
         arriba ? .23*Math.sin(2.52*t)+.11*Math.sin(5.17*t+.3) : .53*Math.sin(2.2*t+.65);
       arrastre += (cl(empuje+reposo,-1,1)-arrastre) * (1-Math.exp(-dt*15));
       balance += (arrastre-balance) * (1-Math.exp(-dt*(tela ? 13 : 9)));
@@ -888,6 +920,27 @@
           // proporciona la pose de viaje, no se añade otro reloj de carrera.
           const ruta = suave && now > until && hold === 'idle' && mirada?.aire != null;
           let adelanto=0, alturaVista=0;
+          // Concentración en las curvas, sonrisa durante la carrera y
+          // pequeño suspiro al detenerse. Las voces y los saludos mandan.
+          const paso=suave && !auto && !recibo && !ruta && cur==='idle' &&
+            now>until && now>=listenUntil && root.userData.andarFiesta;
+          if (paso) {
+            const t=paso.peso, alegria=risa?.[2] || .44;
+            const aire=paso.aliento*t, frena=paso.frena;
+            const energia=paso.corre*alegria, curva=Math.abs(paso.curva);
+            adelanto=.128*paso.curva;
+            alturaVista=.032*aire-.073*frena+.039*energia;
+            if(!CL) {
+              WT[0]=.24*frena;
+              WT[1]=(.19*t+.28*aire+.29*frena)*alegria;
+              WT[3]=(.34*curva+.16*paso.corre)*(1.08-.62*alegria);
+              WT[4]=.27*t*(1-curva)*(1-.61*aire);
+            }
+            if(d.mouth) {
+              WT[5]=(.28*t+.29*aire+.33*frena)*alegria+.23*energia;
+              WT[jaw]=.11*t+.19*aire+.21*energia+.19*frena;
+            }
+          }
           if (ruta && (cur==='smile'||cur==='focus')) {
             const tension=cl(Math.abs(mirada.curva),0,1);
             const aire=cl(mirada.aire,-1,1);
@@ -1058,6 +1111,24 @@
             if (d.mouth) {
               WT[5] = .42 + .50 * Math.max(junta,alegria);
               WT[jaw] = .08 + energia * (.32*junta + .72*alegria);
+            }
+          }
+          // En la espera del dado la boca sigue la voz, incluso cuando
+          // el jugador interrumpe la mirada con un salto.
+          const turno=dado && root.parent?.parent?.userData.compasDado;
+          if(turno){
+            adelanto=turno.ojos;
+            alturaVista=turno.vista;
+            reflejo=.54*turno.ceja+.61*turno.pulso;
+            if(!CL) {
+              WT[0]=turno.cierra;
+              WT[1]=turno.risa*.51;
+              WT[3]=turno.ceja*.61;
+              WT[4]=Math.max(WT[4],turno.pulso*.67);
+            }
+            if(d.mouth){
+              WT[5]=.17+.79*turno.risa+.19*turno.ceja;
+              WT[jaw]=Math.max(WT[jaw],.39*turno.pulso);
             }
           }
           // Duelo y entrada de los equipos. Los ojos buscan al compañero
