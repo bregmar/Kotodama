@@ -14,13 +14,13 @@ const avisos = [];
 const G = {FZ_OIDO:{marcador:filas=>avisos.push(filas[0].sc)}};
 let azar = 103;
 const ri = max => ((azar = (Math.imul(azar,1664525) + 1013904223) >>> 0) / 4294967296 * max) | 0;
-const {siguiente, elegir, evaluar, pieza, recupera} = vm.runInNewContext(
+const {siguiente, elegir, evaluar, cerrar, pieza, recupera} = vm.runInNewContext(
   tramo('somen', 'const types =', 'for (let i = 0; i < n; i++)') +
   tramo('somen', 'const items =', 'const hud =') +
-  tramo('somen', 'let round = -1', 'const off = F.pads2') +
-  '({siguiente:next,elegir:choose,evaluar:score,pieza:()=>({type,target,windowS}),recupera:stun})',
+  tramo('somen', 'let cerrado = false, round = -1', 'const off = F.pads2') +
+  '({siguiente:next,elegir:choose,evaluar:score,cerrar:()=>{cerrado=true},pieza:()=>({type,target,windowS}),recupera:stun})',
   {ri,P,G,humans:1,st:{burst:nada},window:{},C:{tone:nada},act:nada,counter:{},label:{},remaining:{style:{}},
-    orderBox:{dataset:{},querySelectorAll:()=>[]}, sides:[0,1].map(()=>({classList:{add:nada,remove:nada}}))}
+    orderBox:{dataset:{},removeAttribute:nada,querySelectorAll:()=>[]}, sides:[0,1].map(()=>({classList:{add:nada,remove:nada}}))}
 );
 const p = P[0];
 for (const k of ['oro','chile','men','wasabi']) p.food[k] = {};
@@ -31,8 +31,19 @@ for (let j=0;j<30;j++) {
   assert(windowS < segundos); segundos = windowS;
   assert.equal(target, ['chile','wasabi'].includes(type) ? 1 : 0);
   const fallo = j===7 || j===8;
-  elegir(0,fallo ? 1-target : target);
-  elegir(0,fallo ? target : 1-target);
+  const final = fallo ? 1-target : target;
+  if(j%2===0) {
+    elegir(0,1-final);
+    elegir(0,final);
+    assert.equal(p.corregido,true);
+    elegir(0,1-final); // Una segunda corrección no mueve el cuenco.
+  } else {
+    elegir(0,final);
+    cerrar();
+    elegir(0,1-final); // Una vez pasada la marca tampoco se puede cambiar.
+    assert.equal(p.corregido,false);
+  }
+  assert.equal(p.side,final);
   evaluar();
   if (j===3) {
     assert.equal(p.escudo,true);

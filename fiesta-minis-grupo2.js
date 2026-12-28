@@ -238,7 +238,18 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(x, walk.position.y + .02, 1.15); mon.rotation.y = Math.PI; mon.userData.tagY = 1.5; sc.add(mon);
       P.push({ x, bl, br, mon, pts: 0, k: 0, cursor: 0, review: [], item: null, t0: 0, combo: 0, cpu: cpu(S0, i) }); }
     // la misma lista de cosas para todos (justo)
-    const seq = [...Array(80)].map(() => { const r = Math.random() < .5; const L = r ? RECY : BURN; return { e: L[ri(L.length)], r }; });
+    // Una tanda recorre las 16 piezas antes de repetir. Nadie recibe
+    // una sucesión larga del mismo color ni una lista distinta a la CPU.
+    const seq = [];
+    for (let ronda=0; ronda<5; ronda++) {
+      const lotes = [BURN.slice(),RECY.slice()];
+      while (lotes[0].length + lotes[1].length) {
+        const lado = lotes[0].length === lotes[1].length ? ri(2)
+          : +(lotes[1].length > lotes[0].length);
+        const l = lotes[lado];
+        seq.push({ e:l.splice(ri(l.length),1)[0], r:!!lado });
+      }
+    }
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '0 pts'));
     let run = false; const TOP = 3.1, BOT = 1.25;
     let medir = true;
@@ -248,6 +259,8 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
       const it = retry ? p.review.shift().it : seq[p.cursor++ % seq.length]; const s = gomiItem(it.e); s.scale.setScalar(1.8); s.rotation.set(rnd(-.4, .4), rnd(0, 6), rnd(-.3, .3)); s.position.set(p.x, TOP, -.9); sc.add(s); p.item = { s, it, retry, t0: t, fall: Math.max(1.3, 2.4 - p.k * .05) }; p.cpuAt = t + rnd(.55, 1.1); };
     const sort = (i, side) => { const p = P[i]; if (!run || !p.item || p.item.go) return; const { s, it } = p.item; p.item.go = true; const ok = (side === 1) === it.r, B = side ? p.br : p.bl;
       const from = s.position.clone(), to = B.position.clone().setY(1.05), giro = s.rotation.y;
+      const pista = p.item.retry && (it.r ? p.br : p.bl);
+      if (pista?.userData?.lid) pista.userData.lid.rotation.x = 0;
       st.tween(335, k => B.userData.lid.rotation.x = -Math.sin(k * Math.PI) * .92);
       if (!ok && !p.item.retry) p.review.push({it, due:p.k + 2});
       st.tween(260, k => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * .5; s.scale.setScalar(1.8 * (1 - k * .5)); s.rotation.y = giro + 1.85 * k; }).then(() => { sc.remove(s); });
@@ -263,6 +276,13 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); if (!p.item) { p.wait = (p.wait || 0) - dt; if (p.wait <= 0) {
           spawn(i, t); medir = true;
           const q = p.item;
+          if (q.retry) {
+            // Enseñar el destino levantando la tapa correcta un instante.
+            const tapa = (q.it.r ? p.br : p.bl).userData.lid;
+            st.tween(530, k => {
+              if (p.item === q && !q.go) tapa.rotation.x = -.84 * Math.sin(k * Math.PI);
+            });
+          }
           tags.set(i, '<b>' + (q.retry ? 'Repaso · ' : '') + p.pts + ' pts</b><br>' + GNAME[q.it.e]);
         }
         return; }
@@ -407,6 +427,9 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
     while (P.filter(p => p.alive).length > 1) { round++; const alive = P.map((p, i) => i).filter(i => P[i].alive), m = alive.length - 1;
       // cojines nuevos, en lugares al azar dentro del círculo
       const cu = []; for (let k = 0; k < m; k++) { let x, z, ok = false, tries = 0; while (!ok && tries++ < 40) { const a = rnd(0, Math.PI * 2), r = rnd(0, 1.7); x = Math.cos(a) * r; z = Math.sin(a) * r; ok = cu.every(c => Math.hypot(c.x - x, c.z - z) > 1.1); }
+        // En el duelo final la carrera se decide por los reflejos,
+        // sin regalar a un jugador un cojín a dos pasos de su salida.
+        if (m === 1) x = z = 0;
         const g = zabuton(k % 3);
         const anillo = new TH.Mesh(new TH.RingGeometry(.50, .62, 32),
           new TH.MeshBasicMaterial({ color: 0x007364, transparent: true, depthWrite: false }));
@@ -430,8 +453,9 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
         const entries = [];
         alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return; const x0 = p.x, z0 = p.z;
           if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
-          // Tras dos segundos, orientar al jugador si no vio qué cojín quedó libre.
-          if (!p.cpu && t - dur > 2) {
+          // La carrera suele durar menos de dos segundos. Dar el rumbo
+          // al parar la música y corregirlo en cuanto ocupen el asiento.
+          if (!p.cpu && t - dur >= .17) {
             let distancia = Infinity, rumbo = '';
             for (const c of cu) if (c.by < 0) {
               const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz;
@@ -460,7 +484,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
           zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'jump', .6);
           emoSit(i, ++seated, m);
         }
-        if (entries.length || t - dur > 2) tags.place();
+        if (entries.length || t - dur >= .17) tags.place();
         // empujoncitos entre los que corren
         // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
         C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });

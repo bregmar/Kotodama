@@ -200,9 +200,15 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         gt.o.scale.setScalar(Math.max(.001, e * e * (3 - 2 * e) * bump * TS)); gt.o.position.set(L.px + lx, L.y + gt.q.y, L.z); }); };
     Lo = layout(); camSet(); st.camP.copy(st.camT); parUpd(0, 0); place(0);
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); setTimeout(() => { hint.style.opacity = '0'; }, 3000);
-    await F.runLoop(st, (t, dt) => { ck.set(t); spd = 3.9 + t * .055; dist += spd * dt;
+    await F.runLoop(st, (t, dt) => { ck.set(t); spd = 3.9 + (t - dt / 2) * .055; dist += spd * dt;
       P.forEach((p, i) => { if (!p.cpu) p.hold = !!HOLD[i]; else { const nx = seq.find(q => q.s - dist > -.1); if (nx && p.aim !== nx) { p.aim = nx; const ok = Math.random() < p.skill; p.err = ok ? rnd(-.18, .18) : (nx.y > .95 ? -1 : 1) * rnd(.8, 1.1); /* falla hacia donde sí hay espacio */ } const want = nx ? nx.y + (p.err || 0) : 1; p.hold = p.y + p.vy * .3 < want; }
-        p.prevY = p.y; p.vy += (p.hold ? 10 : -7.5) * dt; p.vy *= Math.pow(.35, dt); p.vy = clamp(p.vy, -3.4, 3.4); p.y += p.vy * dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
+        p.prevY = p.y;
+        // Integrar el frenado de forma exponencial y la altura con la
+        // velocidad media, incluso cuando el navegador salta fotogramas.
+        const v0=p.vy, drag=-Math.log(.35);
+        const impulso=p.hold ? 10 : -7.5;
+        p.vy = clamp(v0+(impulso/drag-v0)*(1-Math.exp(-drag*dt)), -3.4, 3.4);
+        p.y += (v0+p.vy)*.5*dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
       gates.forEach(gt => { gt.wob = Math.max(0, gt.wob - dt * 2.2); if (gt.done) return; const lx = gt.q.s - dist; if (lx > 0) return; gt.done = true; const p = P[gt.i], L = Lo.lanes[gt.i], dy = p.y + (p.y - p.prevY) * lx / Math.max(.0001, spd * dt) - gt.q.y, tol = gt.q.gold ? .45 : .58;
         const at = new TH.Vector3(L.px, L.y + gt.q.y + .7, L.z);
         if (Math.abs(dy) < tol) { const centered = Math.abs(dy) < tol / 3;
@@ -215,16 +221,17 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
       P.forEach((p, i) => { const L = Lo.lanes[i], cu = cue[i], nx = gates.find(gt => gt.i === i && !gt.done && gt.q.s - dist < L.x1 - L.px - .4);
         if (!nx) { pulso(i, 'Mantén', 'espera', 0); cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
         if (cu.at !== nx) { nx.o.add(cu.win); cu.at = nx; cu.diamond.scale.setScalar((nx.q.gold ? .45 : .58) / (3 * TS)); }
-        cu.diamond.material.color.set(Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58) / 3 ? 0x73ffb4 : 0xffc039);
-        const al = Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
-        const lx = nx.q.s - dist, from = new TH.Vector3(L.px + .5, L.y + p.y + .6, L.z + .2), to = new TH.Vector3(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
+        // Un solo pronóstico para todos los avisos. La flecha, la senda
+        // y el botón antes podían aconsejar direcciones opuestas.
+        const lx = nx.q.s - dist;
+        const desvio = nx.q.y - p.y - p.vy * Math.min(.19, lx / spd);
+        cu.diamond.material.color.set(Math.abs(desvio) < (nx.q.gold ? .45 : .58) / 3 ? 0x73ffb4 : 0xffc039);
+        const al = Math.abs(desvio) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
+        const from = new TH.Vector3(L.px + .5, L.y + p.y + .6, L.z + .2), to = new TH.Vector3(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
         cu.beads.forEach((b, k) => { const u = (k + 1 + ((t * 2.2) % 1)) / (cu.beads.length + 1); b.visible = lx > .8; b.position.lerpVectors(from, to, u); b.material.color.set(al ? 0x8dff9c : 0xfff3b0); b.material.opacity = .9 * Math.sin(u * Math.PI); });
-        const dy = nx.q.y - p.y;
-        // Anticipar la inercia al soltar, sin cambiar el criterio del centro.
-        const desvio = dy - p.vy * Math.min(.16, lx / spd);
         pulso(i, desvio > .24 ? '¡Sube!' : desvio < -.24 ? 'Suelta' : 'A nivel',
           al ? 'acierto' : 'toca', 1 - lx / (L.x1 - L.px));
-        cu.chev.visible = p.human && Math.abs(dy) > .3 && lx > .3; if (cu.chev.visible) { const up = dy > 0, b = Math.sin(t * 9) * .1; cu.chev.material.rotation = up ? 0 : Math.PI; cu.chev.position.set(L.px + 1.15, L.y + p.y + .75 + (up ? .25 + b : -.25 - b), L.z + .6); } });
+        cu.chev.visible = p.human && Math.abs(desvio) > .24 && lx > .3; if (cu.chev.visible) { const up = desvio > 0, b = Math.sin(t * 9) * .1; cu.chev.material.rotation = up ? 0 : Math.PI; cu.chev.position.set(L.px + 1.15, L.y + p.y + .75 + (up ? .25 + b : -.25 - b), L.z + .6); } });
       parUpd(dist, t); place(t); tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); hint.remove(); cue.forEach(cu => { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); });
     await C.banner('¡Aterrizamos!', 1000);

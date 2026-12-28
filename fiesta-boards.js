@@ -45,6 +45,15 @@ G.FZ_ECONOMIA = {
   // Una victoria de grupo vale 9. Incluso el premio mayor del azar
   // individual queda por debajo, salvo si se encadena un multiplicador.
   ruleta: Object.freeze({lluvia:4,gran:8,fiesta:2,postal:3}),
+  // Tanuki reparte un dado extra antes de tirar. La entrega cuesta dos
+  // fichas más que en la tienda. Se reserva el objetivo, incluso en Nara.
+  reparto(s,p) {
+    if (!s || s.test || !p || p.out || !(s.round>=5) || s.round%4!==1 ||
+        s.rounds<=10 || p.items.some(k=>k==='dado2'||k==='dado3'||k==='sello')) return null;
+    const coste=G.FZ_ITEMS.dado2.cost+2, guardar=precio(s);
+    if (p.f < Math.max(40, guardar+coste)) return null;
+    return {coste, guardar, quedan:p.f-coste};
+  },
   // Una ayuda nunca paga más de lo que falta para la próxima compra.
   ayuda(s,i,tope) {
     const p = s.pl[i];

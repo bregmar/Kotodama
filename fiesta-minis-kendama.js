@@ -160,7 +160,10 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
         if (p.s === 'swing') { const w = wOf(p); p.A += (c[6] - p.A) * Math.min(1, dt * 1.2); p.ph += w * dt; const [bx, by] = swingPV(p, w); p.pos.set(bx, by, ZF); pr = predict(p);
           if (p.cpu && st._fzGo) { if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) tap(i); }
             else if (Math.abs(pr.x - c[2]) < c[4] * .4 && Math.random() < dt * 10) { if (Math.random() < p.skill - p.lv * .1) tap(i); else p.wait = rnd(.07, .16); } } }
-        else if (p.s === 'fly') { const yl = yLand(p), y0 = p.pos.y; p.vel.y -= GR * dt; p.pos.addScaledVector(p.vel, dt); if (p.vel.y < 1) p.pos.z += (0 - p.pos.z) * Math.min(1, dt * 9);
+        else if (p.s === 'fly') { const yl = yLand(p), y0 = p.pos.y;
+          // La misma parábola que se dibuja al apuntar.
+          p.pos.addScaledVector(p.vel, dt);
+          p.pos.y -= .5 * GR * dt * dt; p.vel.y -= GR * dt; if (p.vel.y < 1) p.pos.z += (0 - p.pos.z) * Math.min(1, dt * 9);
           if (!p.noCatch && p.vel.y < 0 && y0 >= yl && p.pos.y <= yl) { const dx = p.px - c[2]; p.pos.x = p.px; // la misma cuenta que la línea punteada: lo que ves es lo que pasa
             if (Math.abs(dx) <= c[4]) catchIt(i);
             else { p.noCatch = true; const near = [-.45, .45, 0].some(x => Math.abs(p.pos.x - x) < .28); miss(i, near); if (near) { p.vel.y = 2.4; p.vel.x = Math.sign(dx || 1) * 1.6; } } }
@@ -176,14 +179,19 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
         const vis = !!pr && pr.t;
         if (!p.cpu && p.caliente !== hot) {
           p.caliente = hot;
-          if (hot) tg.set(i, '<b>' + p.pts + '</b> <small>¡Ya! +' + c[1] + '</small>');
+          if (hot && st._fzGo) tg.set(i, '<b>' + p.pts + '</b> <small>¡Ya! +' + c[1] + '</small>');
           else show(i);
         }
         p.dots.forEach((d, k) => { d.visible = vis; if (!vis) return; const tt = pr.t * (k + 1) / (p.dots.length + 1); d.position.set(pr.bx + pr.vx0 * tt, pr.by + VY0 * tt - GR * tt * tt / 2, ZF * (1 - tt / pr.t)); d.scale.setScalar(.6 + k / p.dots.length * .8 + (hot ? .48 : 0)); });
         p.end.visible = vis; if (vis) { p.end.position.set(pr.x, yLand(p) - R * .3, 0); p.end.material.color.setHex(hot ? 0x3dff6a : col(i)); } }); tg.place(); };
     step(0, 0); const pre = setInterval(() => !window.kPause?.paused && step(0, .016), 16); // ya se mece durante la cuenta regresiva
     const off = C.pads(S0.pl, 'tap', tap); await sleep(60); fit(); await C.countdown(); clearInterval(pre); st._fzGo = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); step(t, Math.min(dt, .05)); return t >= D; });
+    await F.runLoop(st, (t, dt) => { ck.set(Math.min(D,t));
+      if (t >= D) st._fzGo = false;
+      // Un lanzamiento válido antes del cero puede completar la parábola.
+      // Sin nuevas entradas, tampoco se sortean tiros tardíos de la CPU.
+      step(t, Math.min(dt, .05));
+      return t >= D && !P.some(p => p.s === 'fly' && !p.noCatch); });
     st._fzGo = false; off(); ck.rm();
     P.forEach((p,i) => { p.dots.forEach(d => d.visible = false); p.end.visible = p.ring.visible = false; show(i); });
     tg.place();

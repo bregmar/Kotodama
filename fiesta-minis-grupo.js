@@ -282,7 +282,23 @@ const zenBoard = (sc, N, ROCKS) => { const TH = T(), H = N / 2, CS = 64, BS = 32
     const b = baseB.getContext('2d'); b.fillStyle = '#9a9a9a'; b.fillRect(0, 0, BX, BX); for (let k = 0; k < 6000; k++) { b.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.4)'; b.fillRect(Math.random() * BX, Math.random() * BX, 1, 1); }
     b.save(); noRocks(b, BS); bump(b, BS, (gg, s) => lines(gg, s, -H, -H, H, H, 0, 0, 0)); b.restore();
     ROCKS.forEach(([x, z, r]) => { b.save(); b.beginPath(); b.arc((x + H) * BS, (z + H) * BS, (r + .62) * BS, 0, 7); b.clip(); bump(b, BS, (gg, s) => rings(gg, s, x, z, r)); b.restore(); }); }
+  // Un rombo de piedra marca cada parcela libre, hasta el primer barrido.
   gC.drawImage(base, 0, 0); gB.drawImage(baseB, 0, 0);
+  const guia = gC;
+  guia.save();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const x = c + .5, z = r + .5;
+    if (ROCKS.some(([rx,rz,rr]) => Math.hypot(x-H-rx,z-H-rz) < rr+.1)) continue;
+    guia.save();
+    guia.translate(x*CS,z*CS);
+    guia.rotate(Math.PI/4);
+    guia.fillStyle = '#967447';
+    guia.fillRect(-.088*CS,-.088*CS,.176*CS,.176*CS);
+    guia.fillStyle = '#fff4cb';
+    guia.fillRect(-.053*CS,-.053*CS,.106*CS,.106*CS);
+    guia.restore();
+  }
+  guia.restore();
   const tC = txr(cC), tB = txr(cB, { data: 1 }); tC.anisotropy = 8;
   const plane = new TH.Mesh(new TH.PlaneGeometry(N, N), new TH.MeshStandardMaterial({ map: tC, bumpMap: tB, bumpScale: 2.2, roughness: .96 })); plane.rotation.x = -Math.PI / 2; plane.position.y = .3; plane.receiveShadow = true; sc.add(plane);
   const slab = mesh(new TH.BoxGeometry(N, .3, N), Mt(0xd9d0bc, { roughness: 1 })); slab.position.y = .148; slab.castShadow = false; sc.add(slab);
@@ -468,7 +484,8 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         if (p.cpu) zenAim(p, free, i, dt);
         // Soltar el rastrillo para cerrar una esquina. Ya no arrastra sobre la siguiente zona.
         const SP = 3.3, soltado = Math.hypot(p.ix, p.iz) < .12;
-        const ajuste = 1 - Math.exp(-dt * (soltado ? 18 : 9));
+        const contrapie = p.ix * p.vx + p.iz * p.vz < 0;
+        const ajuste = 1 - Math.exp(-dt * (soltado || contrapie ? 18 : 9));
         p.vx += (p.ix * SP - p.vx) * ajuste; p.vz += (p.iz * SP - p.vz) * ajuste;
         const marcha = Math.min(1, Math.hypot(p.vx, p.vz) / SP);
         p.rastrillo.rotation.x = p.reposo + Math.sin(t * 9 + i) * marcha * .062;
@@ -604,14 +621,16 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
     };
     const pad = pads3(S0.pl, choose);
     const lift = (k, up, ms = 350) => { const h = H3[slot[k]]; return st.tween(ms, e => { h.position.y = 1 + (up ? e : 1 - e) * 1.25; h.rotation.z = (up ? e : 1 - e) * .25; }); };
-    const swap = (a, b, ms) => { const ha = H3[slot[a]], hb = H3[slot[b]], xa = SX[a], xb = SX[b]; const r = Math.abs(xb - xa) / 2 * .6; C.tone(300 + ri(150), 0, .05, 'triangle', .03);
+    const swap = (a, b, ms) => { const ha = H3[slot[a]], hb = H3[slot[b]], xa = SX[a], xb = SX[b]; const r = Math.abs(xb - xa) / 2 * .85; C.tone(300 + ri(150), 0, .05, 'triangle', .03);
       return st.tween(ms, k => {
         const e = k * k * (3 - 2 * k);
         const vuelo = Math.sin(k * Math.PI);
         ha.rotation.z = vuelo * .10 * Math.sign(xa - xb);
         hb.rotation.z = -ha.rotation.z;
-        ha.position.y = 1 + vuelo * .24;
-        ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; }); };
+        // El de atrás sube y el de delante se desliza. En la
+        // perspectiva baja siguen viéndose las dos coronas y el del centro.
+        hb.position.y = 1 + vuelo * (Math.abs(a-b) === 2 ? 1.08 : .78);
+        ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; hb.position.y = 1; }); };
     const ROUNDS = [[5, 400], [7, 330], [9, 270], [12, 230]];
     for (let r = 0; r < ROUNDS.length; r++) { const [sw, ms] = ROUNDS[r]; let pos = ri(3); // posición de Tanuki
       P.forEach((p, i) => { p.track = pos; p.pick = null; pad.mark(i, null); });
@@ -625,7 +644,8 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
         const largo = Math.abs(a - b) === 2;
         // Dar tiempo a leer la segunda mitad sin revelar el sombrero correcto.
         const remate = k === sw - 1;
-        await swap(a, b, Math.max(243, ms * (1 - .24 * k / sw)) * (largo ? 1.35 : 1) * (remate ? 1.16 : 1));
+        await swap(a, b, Math.max(243, ms * (1 - .24 * k / sw)) * (largo ? 1.42 : 1) * (remate ? 1.16 : 1));
+        if (k + 1 < sw && (k+1) % 3 === 0) await sleep(145);
         P.forEach(p => seguirSombrero(p, a, b, r));
       }
       pos = slot.indexOf(tH);

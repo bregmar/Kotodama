@@ -543,8 +543,13 @@ MEC.round = async (A) => {
   }
 };
 MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n = S.nodes[S.pl[i].pos]; if (n.k === 'blue') {
+    const descubierto = S.mec?.azules >= 3;
     try { await descubrir(A, n); } catch (e) { console.warn('recuerdo', e); }
     if (G._fz && G._fz() !== S) return;
+    if (descubierto) {
+      try { await G.FZ_DESPERTAR?.encuentro?.(A,i); } catch (e) { console.warn('visita',e); }
+      if (S.st.dead || G._fz && G._fz() !== S) return;
+    }
   }
   if (n.mec === 'tesoro') { try { await FOX.jewel(i, A); } catch (e) { console.warn('joya', e); } return; } if (!d || !d.land) return; if (!d.landAny && n.k !== 'mec') return; try { await d.land(i, A, n); } catch (e) { console.warn('mecánica', e); } };
 MEC.passes = (S, at) => { const d = D(S); return !!(d && !off() && d.pass && S.nodes[at] && S.nodes[at].k === 'mec' && S.nodes[at].mec !== 'tesoro'); };
