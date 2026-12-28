@@ -151,10 +151,15 @@
     if (L) for (let j=0; j<L.idx.length; j++) uv[4*L.idx[j]+2] *= 1 - smooth(L.w[j]*2.8);
     return new (T().Float32BufferAttribute)(uv, 4);
   }
-  const nacar = mat => {
+  const nacar = (mat,capa) => {
     mat.userData.rim = 1;
-    mat.customProgramCacheKey = () => 'hakuNacar2';
+    mat.customProgramCacheKey = () => capa ? 'hakuManto' : 'hakuNacar2';
     mat.onBeforeCompile = sh => {
+      if(capa){
+        sh.uniforms.uTejido={value:capa.mapa};
+        sh.uniforms.uSeco=capa.seco;
+        sh.fragmentShader='uniform sampler2D uTejido; uniform float uSeco;\n'+sh.fragmentShader;
+      }
       sh.vertexShader = 'attribute vec4 placa; varying vec4 vPlaca;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlaca = placa;');
       sh.fragmentShader = 'varying vec4 vPlaca;\n' + sh.fragmentShader
@@ -183,6 +188,22 @@
           float amber = oro * (1.-vPlaca.w);
           tinta *= mix(vec3(1.),vec3(1.22,.82,.60),amber);
           tinta += vec3(.08,.032,.009)*amber;
+          ${capa?`
+          // Los pliegues del jinbaori siguen la línea central en reposo.
+          // Solo cubren la garganta y el lomo. Las patas, la cola y los
+          // ojos conservan su textura incluso en mitad de una curva.
+          float curva=vPlaca.x+.29*cos(1.9*vPlaca.y);
+          float franja=clamp((curva-1.04)/17.3,0.,1.);
+          float vuelo=abs(fract(franja*3.2)-.5);
+          float faldon=vPlaca.y+.20*cos(curva*1.8);
+          vec2 punto=vec2(.5+.48*franja,1.-clamp(faldon*.186,0.,1.));
+          vec3 bordado=texture2D(uTejido,punto).rgb;
+          float ribete=smoothstep(4.63,4.91,faldon);
+          bordado=mix(bordado,vec3(1.,.54,.10),ribete);
+          bordado*=.89+.5*vuelo;
+          float patron=smoothstep(1.01,1.41,curva)*(1.-smoothstep(17.9,18.27,curva));
+          patron*=1.-smoothstep(5.15,5.38,faldon);
+          tinta=mix(tinta,bordado,uSeco*patron*smoothstep(.03,.48,vPlaca.z));`:''}
           diffuseColor.rgb = tinta;`)
         .replace('#include <opaque_fragment>', `
           float halo = 1.-saturate(dot(normal,geometryViewDir));
@@ -225,6 +246,15 @@
       }
       mesh.geometry.setAttribute('placa', R.placas);
       mesh.material = R.satin;
+      g.userData.manto = mapa => {
+        // El satén se comparte en las figuras sin ropa. El uniforme del
+        // baño y el del tejido pertenecen exclusivamente a esta figura.
+        const capa={mapa,seco:{value:1}};
+        const mat=R.satin.clone();
+        nacar(mat,capa);
+        mesh.material=mat;
+        g.userData.seco=capa.seco;
+      };
     }
     const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
     const HOV0 = h * .95; let HOV = HOV0; // altura de vuelo (sin nube); en el pedestal de «Elige tu personaje» (userData.cap) vuela bajo para que se vea la cabeza
@@ -355,11 +385,12 @@
     let voz = 0, hablando = false;
     const diccion={aire:0,redondeo:0,cierre:0};
     const hablar = dt => {
-      const pulso=K.VOZ?.mouth?.('hakuryu',diccion)||0;
+      const nivel=K.VOZ?.mouth?.('hakuryu',diccion);
+      const pulso=nivel||0;
       const sonido=pulso*(1-.53*diccion.aire)*(1-.23*diccion.redondeo)*(1-.19*diccion.cierre);
       // La mandíbula abierta al inspirar no equivale a voz y no debe cortar el gesto.
-      hablando = sonido > 0;
-      const volumen = sonido || (apertura > .001 ? apertura : 0);
+      hablando = nivel != null;
+      const volumen = hablando ? sonido : (apertura > .001 ? apertura : 0);
       if (!volumen && !voz) return;
       voz += (volumen - voz) * (1 - Math.exp(-dt * (volumen > voz ? 29 : 16)));
       if (voz < .001) voz = 0;
@@ -611,6 +642,7 @@
         legPose(); }
       hablar(dt);
       ondula(bigotes[0], -1); ondula(bigotes[1], 1);
+      if(g.userData.seco)g.userData.seco.value=g.userData.enCabeza?0:1;
       bend(R, mesh, Lc, sc, roll, D, g.userData.tocado || g.userData.enCabeza); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // Las chispas nacen en el lomo y se apagan al acercarse a la cara.
       if (!pts.visible) return;

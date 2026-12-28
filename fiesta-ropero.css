@@ -2,17 +2,30 @@
 .fz-cs .fz-ropero{border:2px solid #ffe297;color:#fff5ce;background:#2f2558;padding:9px 13px;font:800 clamp(14px,2vw,18px) 'Baloo 2',system-ui;border-radius:30px;min-height:44px}
 .fz-ropero[hidden]{display:none!important}
 .ar-ov.k-vestir{background:#120c32cb;z-index:244;display:grid;place-items:center}
-.k-vestir .modal{display:grid;gap:7px;width:min(92vw,480px);border:3px solid #f6cc72;background:linear-gradient(#443063,#191832);color:#fff;max-height:91dvh;overflow:auto;padding:16px}
-.k-vestir h2{margin:0;color:#ffda89;font-size:25px}
-.k-vestir button[data-prenda]{display:flex;gap:9px;align-items:center;background:#fff1;color:white;border-radius:14px;padding:6px 9px;text-align:left;font:800 18px/1.12 'Baloo 2',system-ui;border:2px solid #ffffff24;min-height:52px}
-.k-vestir button[aria-pressed=true]{background:#423861;border-color:#fed987}
+.k-vestir .modal{border:3px solid #f6cc72;color:#fff;max-height:91dvh}
+.k-vestir h2{margin:0;color:#ffda89}
+.k-vestir button[data-prenda]{display:flex;gap:9px;align-items:center;color:white;border-radius:14px;text-align:left;font:800 18px/1.12 'Baloo 2',system-ui;border:2px solid #ffffff24}
 .k-vestir button:disabled{opacity:.86}
 .k-vestir button em{color:#ffd485;margin-left:auto;font:700 13px system-ui}
 .k-vestir button small{color:#e4ddff;display:block;font:650 13px/1.22 system-ui}
-.k-vestir button svg{width:39px;flex:none}
-@media(max-height:500px){.k-vestir .modal{width:min(98vw,750px);grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.k-vestir h2{grid-column:span 2}.k-vestir button[data-prenda]{font-size:16px}}
-@media(max-width:520px){.fz-cs .fz-cs-bot button#ok{font-size:15px;padding:5px 12px;min-width:0}.fz-cs .fz-ropero{padding:6px 10px}.k-vestir .modal{padding:11px}}
+.k-vestir button svg{flex:none}
+@media(max-width:520px){.fz-cs .fz-cs-bot button#ok{font-size:15px;padding:5px 12px;min-width:0}.fz-cs .fz-ropero{padding:6px 10px}}
 .fz-cs:has(.fz-gph) .fz-ropero:before{content:"L3";border-radius:50%;margin-right:5px;padding:3px;background:#ffdd98;color:#2a183a;font:800 11px system-ui}
 .fz-cs:has(.fz-gph[data-pad="xb"]) .fz-ropero:before{content:"LS"}
 .fz-cs:has(.fz-gph[data-pad="gen"]) .fz-ropero:before{content:"11"}
 .fz-cs .fz-ropero{white-space:nowrap}
+/* Colección de viaje. Título y Volver permanecen visibles al recorrerla. */
+.k-vestir .modal{display:grid;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;width:min(95vw,840px);padding:clamp(10px,2vw,20px);gap:10px;overflow:hidden;background:radial-gradient(ellipse at 30% -35%,#704573,transparent 70%),linear-gradient(155deg,#332558,#171337);box-shadow:inset 0 0 0 4px #221836,0 17px 54px #11092898;border-radius:27px}
+.k-vestir .modal h2{grid-column:1;display:flex;justify-content:space-between;align-items:center;gap:6px;font:850 clamp(21px,3vw,29px)/1.15 'Baloo 2',system-ui;padding-inline:8px}
+.k-vestir h2 small{color:#fff0c6;border:1px solid #ffdc8e66;border-radius:16px;line-height:1.2;background:#271735;font-size:15px;padding:3px 13px}
+.k-vestir .k-telas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overscroll-behavior:contain;overflow-y:auto;min-height:0;touch-action:pan-y;scroll-padding-block:6px;padding:4px 5px;scrollbar-color:#ffd87d #21173a;scrollbar-width:thin}
+.k-vestir .k-telas button{margin:0;width:100%;min-height:60px;font-size:clamp(16px,2vw,18px);padding:5px 10px;touch-action:pan-y}
+.k-vestir .k-telas button[data-prenda]{background:linear-gradient(100deg,#ffffff1f,#ffffff09)}
+.k-vestir .k-telas button:not(:disabled){border-color:#f7d28c55;background:linear-gradient(95deg,color-mix(in srgb,var(--tono) 38%,#292049),#3f325b)}
+.k-vestir .k-telas button[aria-pressed=true]{border-color:#ffe6a6;background:linear-gradient(110deg,#ffe5a3,#f5af69);color:#351c3d}
+.k-vestir .k-telas button[aria-pressed=true] :is(small,em){color:#4b2044}
+.k-vestir .k-telas button svg{width:44px}
+.k-vestir .k-telas button small{margin-top:2px}
+.k-vestir .modal #bk{margin:1px auto 5px;width:min(85%,220px);min-height:44px;padding:5px 24px}
+@media(max-width:690px){.k-vestir .k-telas{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:490px){.k-vestir .modal{gap:4px;max-height:96dvh}.k-vestir .k-telas button{min-height:49px;font-size:16px}.k-vestir .k-telas button svg{width:36px}}

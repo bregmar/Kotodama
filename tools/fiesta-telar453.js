@@ -48,6 +48,43 @@ for(const id of [1,2,3,4])for(const pj of ids){
   assert.deepEqual(piel.geometry.attributes.position.array,inicial);
 }
 assert.equal(estampas.size,2);
+const antes=estampas.size;
+G.FZ_BOARDS=['sensoji','chureito','katsuoji','kinkakuji','ginkakuji','yasaka','nara','shibuya','kasuga','zojoji'].map(id=>({id}));
+const perfil={fiesta:{taller:31}},jugador={sx:{shrine:0}},s={pl:[jugador]};
+for(let bi=0;bi<10;bi++){
+  s.bi=bi;
+  const id=bi+5;
+  perfil.fiesta.indumentaria=id;
+  jugador.sx.shrine=0;
+  assert.equal(G.FZ_ROPERO.premios(perfil.fiesta,s,jugador,1),'');
+  assert.equal(G.FZ_ROPERO.equipo(perfil,'neko'),0);
+  jugador.sx.shrine=1;
+  const estreno=G.FZ_ROPERO.premios(perfil.fiesta,s,jugador,1);
+  assert(estreno.length>6);
+  assert.equal(G.FZ_ROPERO.equipo(perfil,'neko'),id);
+  assert.equal(G.FZ_ROPERO.premios(perfil.fiesta,s,jugador,1),'');
+  let mapa;
+  for(const pj of ids){
+    const g=new T.Group();g.userData.pj=pj;
+    const m=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial());
+    const c=new T.Group();c.name='Spine02';g.add(m,c);m.isSkinnedMesh=true;
+    m.skeleton={bones:[c],boneInverses:[new T.Matrix4()]};m.bindMatrix=new T.Matrix4();
+    vestir(g,id);
+    const faldon=g.getObjectByName('tejido-taller');
+    assert(faldon?.parent===c);
+    if(mapa)assert.equal(mapa,faldon.material.map);
+    mapa=faldon.material.map;
+    const sh={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>',uniforms:{}};
+    m.material.onBeforeCompile(sh);
+    assert(sh.uniforms.obiBorde.value.isColor);
+    assert(sh.fragmentShader.includes('mix(obiFondo'));
+  }
+  const dragon=new T.Group();
+  dragon.userData={pj:'hakuryu',flyer:true,manto:m=>assert.equal(m,mapa)};
+  vestir(dragon,id);estampas.add(mapa);
+}
+assert.equal(estampas.size,antes+10);
+assert.equal(G.FZ_ROPERO.disponibles(perfil),32767);
 for(const id of [1,2,3,4]){
   const g=new T.Group(), d=g.userData;
   d.pj='hakuryu';d.flyer=true;
@@ -92,4 +129,4 @@ for(const id of [...ids,'hakuryu']){
   }
   assert(ciclos>=3,id);
 }
-console.log('19 anatomías y 4 prendas, dos estampas, anclajes, onsen, movimiento reducido y esperas prolongadas.');
+console.log('19 anatomías, 14 prendas, doce estampas, diez logros, anclajes, onsen, movimiento reducido y esperas prolongadas.');
