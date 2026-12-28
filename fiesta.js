@@ -1651,7 +1651,7 @@ class Stage {
     // mezclador siguen activos para que los retratos usen la misma postura.
     if (!this.render2 && this.retoFiesta?.isConnected) return;
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam);
-      this.toma?.cuadro(now); this.filmando?.(now); }
+      this.toma?.cuadro(now); this.filmando?.(now); this.postal?.(now); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
   // Cámara del tablero (Mario 2026-12-20: «movimientos de cámara fluidos»): sigue con resorte suave que no depende de los cuadros por segundo,
   // la mirada también se desliza (antes saltaba de golpe) y en los viajes largos sube en arco para no atravesar techos ni personajes.
@@ -3947,6 +3947,7 @@ const turnOf = async (i) => {
   if (S?.pl[i] !== p) return;
   const defensa = G.FZ_FERIA?.usar(S,p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
+  if (!defensa && t==='red') G.FZ_ALBUM?.instante?.(S,i,'¡Vaya caída!');
   if (defensa) {
     hud(); act(p.obj,'cheer',1.2);
     await banner('<b>'+defensa.nombre+'</b><small>'+(t === 'rev' ? 'Te quedas en tu casilla' : t === 'fox' ? 'El zorro pasó de largo' : 'No pierdes fichas')+'</small>',1420,'gold nb');
@@ -4224,6 +4225,7 @@ const whoFirst = async () => { S.ord = S.pl.map((p, i) => i); if (S.test || !K.Q
   const w = S.pl[r.ord[0]]; G.FZ_NET && G.FZ_NET.msg && G.FZ_NET.msg(`Empieza <b>${esc(w.name)}</b>`);
   try { await K.QE.show(rows, r, { game: 'Fiesta Kotodama' }); } catch (e) { console.warn('qe', e); } if (!S) return; focus(r.ord[0], 6, 8); act(w.obj, 'cheer', 2); await sleep(700); };
 const play = async () => {
+  G.FZ_ALBUM?.lazos?.(S);
   hud(); placeAll(); focus(0, 22, 26); await sleep(400);
   const B = G.FZ_BOARDS[S.bi], R = S.res; S.res = null;
   if (R?.ph === 'podio') {
@@ -4255,6 +4257,11 @@ const play = async () => {
       const partida=S;
       await G.FZ_FERIA.ronda(mecA());
       if (S!==partida) return;
+    }
+    if (!mid && G.FZ_ALBUM?.leyenda) {
+      const partida=S;
+      await G.FZ_ALBUM.leyenda(mecA());
+      if(S!==partida)return;
     }
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
     if (!S) return;
@@ -5110,6 +5117,7 @@ const final = async () => {
   // Hasta aquí se puede repetir la ceremonia. Desde el primer pago no debe
   // quedar un autoguardado que permita cobrar de nuevo ni duplicar el sello.
   if (K.partidas && !S.test) K.partidas.end('fz', S);
+  G.FZ_ALBUM?.lazos?.(S,true);
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;

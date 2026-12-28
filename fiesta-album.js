@@ -47,6 +47,7 @@
   };
   function travesura(s,i,tipo,j,h,l) {
     const a=datos(s), nivel=anecdotas[tipo]?.[1];
+    if(nivel&&tipo!=='zorro')instante(s,i,anecdotas[tipo][0],tipo==='vuelo'?980:510);
     if(a && nivel && nivel>(a.risa?.nivel||0)) a.risa={i,j,h,l,r:s.round,tipo,nivel};
   }
   function lista(s){
@@ -69,11 +70,13 @@
       if(ev?.bi===s.bi && Object.prototype.hasOwnProperty.call(lugares,ev.id))
         foto(ev.id,ev,...lugares[ev.id]);
     }
+    const l=a.leyenda;
+    if(l)foto('campeon',l,'Rivalidad legendaria',l.ganador==null?'Insignia compartida':'Insignia de '+(s.pl[l.ganador]?.name||'la noche'));
     return recuerdos;
   }
   function mostrar(s,contenedor,retrato){
     if(!activo())return;
-    const serie=lista(s), botonFin=contenedor.querySelector('#ok');
+    const guion=lista(s), serie=[...(postales.get(s.st)||[]),...guion], botonFin=contenedor.querySelector('#ok');
     if(!serie.length||!botonFin)return;
     const album=document.createElement('section');
     album.className='fza-libro';album.setAttribute('aria-label','Álbum familiar');
@@ -85,7 +88,9 @@
       hoja.dataset.tema=f.k;
       hoja.innerHTML='<div class="fza-figuras"></div><div class="fza-texto"><small></small><strong></strong><span></span><b></b></div>';
       const figuras=hoja.firstElementChild;
-      for(const jugador of p){
+      if(f.src){
+        const foto=new Image();foto.src=f.src;foto.alt=f.titulo;figuras.append(foto);
+      }else for(const jugador of p){
         const img=new Image();
         img.alt='';img.src=retrato(jugador.c);
         img.onerror=()=>{img.onerror=null;img.src=G._fzImg(jugador.c);};
@@ -107,15 +112,16 @@
     };
     pintar();
     botonFin.before(album);
-    if(cine()){
+    if(cine()&&guion.length){
       const ver=document.createElement('button');
       ver.type='button';ver.textContent='Ver película';ver.className='fza-ver';
       album.querySelector('.fza-pie span').after(ver);
-      ver.onclick=()=>pelicula(s,contenedor,serie,retrato);
+      ver.onclick=()=>pelicula(s,contenedor,guion,retrato);
       if(!G.FZ_FINAL?._U?.skip)ver.onclick();
     }
   }
   const lugares={
+    mercado:['El mercado flotante','Las barcas del estanque'],
     espejo:['El pabellón invertido','Tres carpas bajo el oro'],
     nocturno:['El último tren','La estación oculta de Shibuya'],
     floracion:['La erupción de flores','Por encima de los cerezos'],
@@ -138,7 +144,7 @@
     if(visitas.some(v=>v.i===i && v.id===id && v.bi===s.bi))return;
     const primera=!visitas.some(v=>v.id===id);
     visitas.push({i,id,r:s.round,bi:s.bi});
-    if(primera)grabar(s,id,i);
+    if(primera){grabar(s,id,i);instante(s,i,lugares[id][0],620);}
   }
   // Tres tiras y, durante una llegada, una candidata en memoria. Cada una
   // ocupa a lo sumo 12 x 43 000 píxeles. Los personajes del podio toman el
@@ -153,7 +159,7 @@
   }
   function soltar(st){
     st.finPelicula?.();
-    st.filmando=null;
+    st.filmando=st.postal=null;postales.delete(st);
     Object.values(tiras.get(st)||{}).forEach(liberar);
     tiras.delete(st);
   }
@@ -205,6 +211,7 @@
     }catch(_){ /* La aventura nunca depende de la captura. */ }
   }
   function zorro(s,i){
+    instante(s,i,'¡Por ahí va el zorro!',480);
     if(s.album?.risa?.tipo==='zorro' && s.album.risa.r===s.round && s.album.risa.i===i)
       grabar(s,'zorro',i);
   }
@@ -469,5 +476,115 @@
       if(!cerrado)raf=requestAnimationFrame(rodar);
     }catch(_){fin();}
   }
-  G.FZ_ALBUM={puestos,reto,travesura,lista,mostrar,descubrir,zorro,jugada,carrera,soltar};
+  // El vínculo corresponde a dos personajes de la misma pantalla, nunca a
+  // cuentas o invitados. No se guardan rachas, nombres ni conversaciones.
+  const clave='kFzLazos1';
+  const sello=(p,q)=>{
+    const a=p.c?.pj,b=q.c?.pj,permitido=x=>Object.hasOwn(G.FZK?.PJ||{},x);
+    return a!==b&&permitido(a)&&permitido(b)?[a,b].sort().join('-'):'';
+  };
+  const nivel=x=>Number.isInteger(x)?Math.max(0,Math.min(3,x)):0;
+  function lazos(s,fin=false){
+    if(!s?.mec||!activo()||s.test||s.pl.some(p=>p.dev)||!s.pl.some(p=>p.kind==='human'))return;
+    const m=s.mec;
+    if(!fin&&m.caracter)return;
+    if(fin&&(!m.caracter||m.vinculosGuardados))return;
+    let mapa;
+    try{mapa=JSON.parse(localStorage[clave]||'{}');}catch(_){}
+    if(!mapa||typeof mapa!=='object'||Array.isArray(mapa))mapa={};
+    if(!fin)m.caracter=s.pl.map(()=>({saldo:0,cruces:[],parejas:[]}));
+    for(let i=0;i<s.pl.length;i++)for(let j=i+1;j<s.pl.length;j++){
+      const k=sello(s.pl[i],s.pl[j]);
+      if(!k||!m.caracter[i]||!m.caracter[j])continue;
+      if(fin){
+        const v=[nivel(m.caracter[i].cruces?.[j]),nivel(m.caracter[i].parejas?.[j])];
+        if(v.some(Boolean))mapa[k]=v;
+      }else{
+        for(const [campo,n] of [['cruces',0],['parejas',1]]){
+          const v=nivel(mapa[k]?.[n]);
+          m.caracter[i][campo][j]=m.caracter[j][campo][i]=v;
+        }
+      }
+    }
+    if(fin){
+      try{localStorage[clave]=JSON.stringify(mapa);m.vinculosGuardados=true;}catch(_){}
+    }
+  }
+  // Una única invitación por partida, después de la mitad. La CPU se
+  // compromete antes de las elecciones humanas. Los signos se revelan juntos.
+  async function leyenda(A){
+    const s=A.S;
+    if(!activo()||!s?.mec||s.test||s.round<Math.max(3,Math.ceil(s.rounds*.58))||
+       s.mec.leyenda||s.mec.feria?.agenda?.[s.round]||!G.FZ_CARACTER)return;
+    let mejores=1,duo;
+    for(let i=0;i<s.pl.length;i++)for(let j=i+1;j<s.pl.length;j++){
+      const n=G.FZ_CARACTER.frecuencia(s,i,j);
+      if(n>mejores&&(A.human(i)||A.human(j))){mejores=n;duo=[i,j];}
+    }
+    if(!duo||duo.some(x=>!s.pl[x].c?.pj))return;
+    const [i,j]=duo,p=s.pl[i],q=s.pl[j],prev=s.who;
+    const signos=['Marea','Brasa','Hoja'],opciones=duo.map(()=>Math.floor(Math.random()*3));
+    const enJuego=()=>G._fz()===s&&!s.st.dead;
+    const cara=p=>'<img src="'+A.esc(G.FZK.pjCut(p.c.pj))+'" alt="">';
+    const retratos='<div class="fza-duo">'+cara(p)+'<b>VS</b>'+cara(q)+'</div>';
+    const titulo='<h3>Rivalidad legendaria</h3>';
+    const firma=k=>'<span><b>'+signos[k]+'</b><small>Vence a '+signos[(k+1)%3]+'</small></span>';
+    try{
+      for(let u=0;u<2;u++){
+        const asiento=duo[u];
+        if(!A.human(asiento))continue;
+        s.who=asiento;
+        A.act(s.pl[asiento].obj,'fist',1);
+        G.FZ_FINAL?.snd?.taiko?.(0,.42);
+        opciones[u]=await A.ask(retratos+titulo+'<p>'+A.esc(s.pl[asiento].name)+', elige en secreto. Quien gane se lleva la insignia del álbum.</p>',
+          [0,1,2].map(firma),[],'fz-encuentro fza-reto');
+        if(!enJuego())return;
+      }
+      const [a,b]=opciones;
+      const ganador=a===b?null:(a+1)%3===b?i:j;
+      const evento={i,j,ganador,r:s.round,a,b};
+      s.mec.leyenda=evento;datos(s).leyenda=evento;
+      if(ganador!=null)G.FZ_CARACTER.anotar(s,[ganador],[ganador===i?j:i],'duelo');
+      const nombre=ganador==null?'¡La insignia es de los dos!':'¡Leyenda de la noche, '+A.esc(s.pl[ganador].name)+'!';
+      s.who=null;
+      const o=G.FZK.ovl('<div class="modal center fz-ask fzq">'+retratos+'<h3>'+signos[a]+' contra '+signos[b]+'</h3><p>'+nombre+'</p></div>','fz-encuentro fza-reto fza-sello');
+      try{
+        for(const h of duo)A.act(s.pl[h].obj,ganador==null||ganador===h?'cheer':'bow',2);
+        G.FZ_FINAL?.snd?.chime?.(.04);
+        await A.sleep(2600);
+      }finally{o.remove();}
+    }finally{s.who=prev;}
+  }
+  // Las postales solo viven hasta salir de la partida. Un cuadro, una
+  // copia del juego 3D sin la interfaz y un máximo de cinco miniaturas.
+  const postales=new WeakMap();
+  function instante(s,i,titulo,demora=350){
+    const st=s?.st;
+    if(!activo()||!st?.r?.domElement||!s.pl[i]||st.rescate||st.dead||st.ahorro||
+       localStorage.kFzFotos==='0'||st.lk?.bajoPresion?.())return;
+    const r=Math.min(s.round,s.rounds),ahora=performance.now(),escena=st.s;
+    st.postal=now=>{
+      if(now-ahora<demora)return;
+      st.postal=null;
+      if(now-ahora>demora+1200||st.s!==escena||st.dead||st.ahorro||document.hidden||
+         st.lk?.bajoPresion?.()||window.kPause?.paused)return;
+      const papel=document.createElement('canvas'),cv=st.r.domElement;
+      try{
+        if(!cv.width||!cv.height)return;
+        const escala=Math.min(320/cv.width,252/cv.height,1);
+        papel.width=Math.floor(escala*cv.width);papel.height=Math.floor(escala*cv.height);
+        papel.getContext('2d',{alpha:false}).drawImage(cv,0,0,papel.width,papel.height);
+        const src=papel.toDataURL('image/jpeg',.79);
+        if(!src.startsWith('data:image/jpeg;base64,'))return;
+        const pila=postales.get(st)||[];
+        const n=pila.findIndex(e=>e.titulo===titulo);
+        if(n>=0)pila.splice(n,1);
+        pila.unshift({titulo,elenco:[i],r,src,k:'instante',detalle:'Postal de la aventura'});
+        if(pila.length>5)pila.pop();
+        postales.set(st,pila);
+      }catch(_){/* La foto es opcional incluso si el navegador restringe la lectura. */}
+      finally{papel.width=papel.height=0;}
+    };
+  }
+  G.FZ_ALBUM={lazos,leyenda,instante,puestos,reto,travesura,lista,mostrar,descubrir,zorro,jugada,carrera,soltar};
 })();

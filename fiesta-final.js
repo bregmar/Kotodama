@@ -710,6 +710,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
       if (st.dead || S.finCtx !== ctx || st.s !== ctx.sc) { clearInterval(cfI); return; }
       if (!window.kPause?.paused) cf();
     }, 1500);
+    G.FZ_ALBUM?.instante?.(S,wi,"El baile del campeón",420);
     act(wm, 'dance', 11); await U.wait(1900); U.champ(null);
     if (abanico && !calma) st.tween(U.skip?40:690,k=>abanico(1-k),ease);
     if (abanico && calma) abanico(0);
