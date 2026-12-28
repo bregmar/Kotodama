@@ -496,6 +496,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         if (t >= boil) return true;
         if (pulse < 3 && boil - t <= (3 - pulse) * intervalo) {
           vapor(++pulse);
+          if (r===2) st.toma?.preparar?.(1200);
           C.tone(380 + 130 * pulse, 0, .11, 'sine', .055);
           for (const x of [-.45, 0, .45]) st.burst(V3(R * x, .45, 0), ['#fff8da', '#fff'], 5, { spd: .55, up: 1.5, g: -1, size: .45, life: 440 });
           P.forEach(p => { if (p.cpu && p.warnAt === pulse) p.plan = t + G.FZ_T(p.cpu, rnd(.28, .55)); });
@@ -535,6 +536,11 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       // El salto se decide antes de la cámara. En la última ronda
       // seguir al bañista rezagado del vapor a la orilla sin perder la toalla.
       const ultimos = P.filter(p => p.inW);
+      if (r===2) {
+        const salvados=P.length-ultimos.length;
+        st.toma?.destacar?.(hierve?'¡Hierve!':'¡A salvo!', salvados+' de '+n+' en la orilla',
+          ultimos.length===1 ? ultimos[0].home.clone().setY(.7) : null,8);
+      }
       if (r === 2 && !quiet && ultimos.length === 1) {
         const p = ultimos[0];
         await F.instante(st, 855, {

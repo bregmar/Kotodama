@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #844](https://github.com/bregmar/Kotodama/pull/844) · Fiesta · Un viaje secreto a Miyajima desde la barca de Sensō-ji
+
+Barca de madera con cabina y faroles, embarcadero de Hiroshima, guía de origami y revelación de Miyajima. Dos caminos, un altar con sello opcional y un portal bajo el torii. Se mantiene el atajo de tres fichas. La guía incluye la secuencia completa de capturas.
+
+- 15 recorridos lógicos y comprobación visual en Chromium de los dos caminos. El regreso conservó la casilla 30 y el sello se cobró una sola vez. Ruta rápida y salida sin errores de página, con cero geometrías y texturas al cerrar.
+- La prueba conjunta con #842 detectó y corrigió el vuelo de Hakuryū fuera de la barca. En el último ensayo se activaron las seis frases, se conservó el sello en el guardado y el dragón cruzó el portal en cubierta. Para Claude queda validar giro de pantalla, mando y altavoces en el iPad.
+
 ## 2026-12-28 · [PR #837](https://github.com/bregmar/Kotodama/pull/837) · Publicación de Kotodama 2.41 (v445) · Fiesta
 
 Integra #831 a #836 y sincroniza `sw.js` y `version.json`. Los 64 minijuegos de esta entrega completan los 10 de #826. Shibuya estrena el cruce y el expreso. Los diez guardianes ofrecen amuletos y Tanuki permite gastar el excedente en un dado. Las comparativas están en los seis PR.
@@ -19,6 +26,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - [ ] Sonido. Escuchar los diálogos en ambos idiomas, el ambiente y el tren con altavoces y auriculares. Comprobar que las voces se entiendan durante el festejo.
 - [ ] Materiales. Revisar en Safari el agua en movimiento, el pelaje, la tela y las sombras en planos cercanos y lejanos.
 
+## 2026-12-28 · [PR #842](https://github.com/bregmar/Kotodama/pull/842) · Fiesta · La capitana y la grulla en español e inglés
+
+Veinticuatro tomas originales de las dos guías, precarga en el idioma elegido, prioridad de la voz y mezcla de ambiente, música y agua. Incluye un reproductor para escuchar cada corte.
+
+- En Chromium se comprobaron 12 cortes por idioma y el silencio. Pasaron las pruebas de dicción, inflexión, ecos y mezcla.
+- Para Claude queda escuchar el conjunto con los altavoces del iPad durante la travesía y revisar el montaje junto al PR de la isla.
+
 ## 2026-12-28 · [PR #831](https://github.com/bregmar/Kotodama/pull/831) · Fiesta · Reparto de Tanuki para gastar las fichas sobrantes en un dado extra
 
 - Tanuki ofrece un dado adicional por 10 fichas cada cuatro rondas desde la quinta en partidas de más de diez rondas. Solo aparece con al menos 40 fichas y si queda dinero para el sello o las galletas. Tirar gratis es la primera opción. Se mantienen los artículos de la bolsa.
@@ -27,11 +41,25 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - Pruebas de inventario, reserva, clic, tacto en Chromium y simulación con node tools/fiesta-economia.js --reparto --ruleta. En el modelo de 25 rondas, 500 partidas por tablero, terminan con 40 fichas o más el 46,69 % sin reparto, el 33,21 % alternando compras y el 21,53 % aceptando siempre. El modelo omite duelos, poderes y el uso de artículos comprados en tienda.
 - Para Claude queda contrastar los saldos reales en Shibuya, Kasuga y Nara y probar el menú con mando en iPad.
 
+## 2026-12-28 · [PR #843](https://github.com/bregmar/Kotodama/pull/843) · Fiesta · Ocho tableros con nuevos encuentros y decisiones
+
+Animaciones y elecciones del Fuji, Katsuo-ji, Kinkaku-ji, Ginkaku-ji, Yasaka, Nara, Kasuga y Zōjō-ji. Una segunda visita por jugador después de gastar el primer amuleto. El efecto se explica antes de elegir y se conserva al guardar.
+
+- 32 casos sobre los ocho encuentros, con las dos elecciones, CPU, cancelación y consumo único. También se comprobaron las 40 escenas de los diez guardianes y se capturó Katsuo-ji en tres tamaños.
+- Para Claude queda comprobar en familia la frecuencia de estos hallazgos y si se entienden antes de elegir.
+
 ## 2026-12-28 · [PR #830](https://github.com/bregmar/Kotodama/pull/830) · Publicación de Kotodama 2.40 (v444) · Fiesta
 
 - Integra los PR #821 a #829 con sus nueve historiales. Álbum, conversaciones en español e inglés, rutas, ruleta, celebraciones, diez ceremonias, visitantes, diez minijuegos, materiales, foto de meta y caché de modelos. Sincroniza `version.json` y `sw.js` en v444.
 - Pasaron los 84 programas de prueba de Fiesta y el análisis de sintaxis. En Chromium se conservó la muestra multimedia al cambiar de v443 a v444. Se compararon sin red los 29 archivos JS y CSS del juego que cambiaron, se decodificaron ambas pistas tras descargarlas y respondieron las solicitudes parciales. Inicio sin excepciones en 1180 × 820, 820 × 1180 y 390 × 844.
 - Para Claude y la familia quedan las 25 rondas a velocidad real en iPad con sonido, tacto y mando Bluetooth. Medir fluidez y memoria, valorar la dificultad de los 74 minijuegos en familia y contrastar los saldos de fichas con los del modelo. Los dos recorridos de 25 rondas fueron acelerados con entradas simuladas. [Guía, capturas y voces](docs/revision/fiesta-sesion445/README.md) y [ficha por minijuego](docs/revision/fiesta-retocar445/README.md).
+
+## 2026-12-28 · [PR #838](https://github.com/bregmar/Kotodama/pull/838) · Fiesta · Contactos en el podio, miradas y costuras de Samurái y Yukata
+
+Las manos se encuentran según el tamaño del compañero. En un trío el centro extiende ambos brazos y Hakuryū saluda con el hocico. Las expresiones anticipan el saludo y se corrige la distribución de pesos de la manga de Yukata y el guante de Samurái.
+
+- Seis escenas, 48 secuencias de expresión y 147 poses por modelo en Samurái y Yukata. Pasaron las pruebas de parejas, pausa, dicción, memoria de caras y celebración.
+- Para Claude queda revisar los perfiles y combinaciones de alturas en iPad físico.
 
 ## 2026-12-28 · [PR #834](https://github.com/bregmar/Kotodama/pull/834) · Fiesta · Equilibrio y señales de juego en 22 pruebas de grupo
 
@@ -41,6 +69,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - 22 simulaciones con CPU de nivel normal en Chromium, comprobación de cinco casos tras los ajustes y pruebas de mecanismos concretos con tools/fiesta-grupo446.js. Se usaron escenas controladas para las comparativas.
 - Para Claude queda medir los tiempos de reacción con mando Bluetooth y comprobar las ayudas con niños en el iPad.
 
+## 2026-12-28 · [PR #839](https://github.com/bregmar/Kotodama/pull/839) · Fiesta · Repeticiones y desenlaces propios en 17 minijuegos
+
+Cámara lenta sobre la jugada real, encuadre del contacto y cierre por modalidad. Reutiliza los 940 ms del letrero final, sin alterar el resultado.
+
+- 23 simulaciones de los 17 títulos en Chromium sin errores, 25 ciclos de repetición y capturas de Kendo en tres tamaños.
+- Para Claude queda probar el desenlace con mando y tacto a velocidad normal en Safari.
+
 ## 2026-12-28 · [PR #824](https://github.com/bregmar/Kotodama/pull/824) · Fiesta · Choque de manos, saludo del rival y firma de fuego en el podio
 
 - Los aliados celebran juntos en equipos de dos y de tres. Un rival se vuelve hacia quien ganó y lo felicita.
@@ -48,6 +83,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - Se conserva una sola superficie de retratos. Con movimiento reducido, en empate, ante fallos de carga o con kFzParejas en 0 se preserva la salida del resultado.
 - node tools/fiesta-parejas.js y node tools/fiesta-saldo.js. 39 cuadros controlados, salida y fallos de modelo y render. Comparativas GLB en Chromium a tres tamaños. El estudio termina con las mismas 14 geometrías, 22 texturas y 3 luces en ambas versiones.
 - Pendiente para Claude. Probar una secuencia de 2 contra 2, 3 contra 1 y empates en iPad con mandos y audio.
+
+## 2026-12-28 · [PR #840](https://github.com/bregmar/Kotodama/pull/840) · Fiesta · Pelaje, brocado, luz y reflejos en los estanques
+
+Pelaje mate con luz lateral, tejidos de olas seigaiha, latón, luz del festival y reflejos del paisaje en los estanques.
+
+- Ocho pruebas Node y 18 capturas en Chromium. En el ensayo aislado de 25 cambios de cámara se mantuvieron 12 geometrías, 3 texturas, 12 programas y 12 llamadas. Kinkaku-ji liberó las geometrías y texturas al salir.
+- Para Claude queda comparar los tonos y el movimiento del agua en Safari y medir la carga en iPad.
 
 ## 2026-12-28 · [PR #833](https://github.com/bregmar/Kotodama/pull/833) · Fiesta · Mejoras para 14 puestos individuales y siete pruebas de grupo
 
@@ -57,6 +99,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 
 - 21 simulaciones aceleradas con CPU en Chromium y pruebas de lógica, incluida tools/fiesta-puestos.js. Las capturas se hicieron con escenas controladas en tres tamaños.
 - Para Claude queda probar las señales sin ayuda en familia, el frenado con control y los gestos táctiles en una pantalla real.
+
+## 2026-12-28 · [PR #841](https://github.com/bregmar/Kotodama/pull/841) · Fiesta · Saldo por ronda, premios y juegos que la familia quiere revisar
+
+El medidor local opcional registra el saldo y los premios de J1 a J4 por ronda y resume qué minijuegos revisar según las tres preguntas familiares. Permite guardar el CSV sin nombres.
+
+- Ensayo automatizado de referencia sobre 2.41 con sonido y entradas simuladas. Kinkaku-ji llegó al podio en 100 turnos, 25 rondas y 34 minijuegos. Comprobada la descarga CSV con los cuatro saldos, el borrado y la recuperación.
+- Para Claude queda validar las 74 entradas del catálogo en familia y una partida de 25 rondas con sonido, mando y tacto en un iPad real.
 
 ## 2026-12-28 · [PR #820](https://github.com/bregmar/Kotodama/pull/820) · Publicación de Kotodama 2.39 (v443) · Seis mejoras de Fiesta
 

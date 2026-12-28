@@ -26,6 +26,7 @@ for (const pj of ['neko','kitsune','ryu','hakuryu']) {
   }
   hueso(obj,'Head',0,.73);
   obj.userData={h:1,pj,gaze:.04,hold:false,flyer:pj==='hakuryu',has:()=>true,
+    saludoEquipo(t,lado){this.equipo=t == null ? null : [t,lado];},
     act(nombre){this.accion=nombre;},mood(gesto){this.expresion=gesto;}};
   obj.position.x=1.8*p.pl.length;
   obj.rotation.y=p.pl.length*-1.56;
@@ -78,12 +79,14 @@ const paso=t=>{const pendientes=cola;cola=[];pendientes.forEach(f=>f(t));comprob
 const salir=()=>{
   panel.isConnected=false;paso(5000);
   assert(!panel.encuentro && !cola.length);
+  assert(p.pl.every(j=>!j.obj.userData.equipo));
   assert(p.pl.every(j=>j.obj.userData.gaze===.04 && j.obj.userData.hold===false));
 };
 abrir(2);
 assert.match(panel.innerHTML,/¡Bien hecho!/);
 for(let t=0;t<1400;t+=36)paso(t);
 assert.equal(imagenes,78);
+assert.deepEqual(p.pl.slice(0,2).map(j=>j.obj.userData.equipo[1]),[1,-1]);
 assert.equal(choque,1);
 assert(tomas>20);
 paso(1580);

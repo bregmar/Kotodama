@@ -472,6 +472,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const dx = end.x-from.x, dy = end.y-from.y, depth = end.z-from.z;
       const len = Math.hypot(dx,depth);
       ar.visible = true; tail.visible = !reduced;
+      if (hit && o===tgs[N-1]) st.toma?.preparar?.(2100);
       slow = hit ? .67 : .28; anchor = o.z;
       let a = 0;
       flight = dt => {
@@ -484,6 +485,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
         flight = null; ar.visible = false; o.done = true;
         if (hit) {
           fallos=0; hits++; if (pf) perf++;
+          if (o===tgs[N-1]) st.toma?.destacar?.(pf?'¡Al centro!':'¡Al blanco!',hits+' de '+N+' tablas',end,7);
           mark(tgs.indexOf(o), pf ? 'bull' : 'ok', dz);
           C.sfx.hit(); C.tone(pf ? 1046 : 784,0,.25,'triangle',.08);
           if (pf) C.tone(1568,.08,.35,'sine',.06);

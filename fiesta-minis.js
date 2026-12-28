@@ -539,6 +539,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const inicio = st.camP.clone();
       drum(1500);
       let anterior = -1;
+      if (i===order[0] && p.taps>P[order[1]]?.taps) st.toma?.preparar?.(1800);
       await st.tween(1500, k => {
         const aire = suave ? k : k + .038 * Math.sin(6 * Math.PI * k) * Math.sin(Math.PI * k);
         const s = .35 + (final - .35) * aire;
@@ -559,6 +560,8 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       tg.place();
       C.sfx.hit();
       const centro = p.g.position.clone().setY(.5 + final);
+      if (i===order[0] && p.taps>P[order[1]]?.taps)
+        st.toma?.destacar?.('¡Daruma!',p.taps+' toques · '+pct+' %', centro,6);
       st.burst(centro, [C.COLS[i], '#fff', '#ffd45a'], suave ? 6 : 24, { spd: 4 });
       p.mon.userData.hitK = 1;
       if (pct >= 100) {

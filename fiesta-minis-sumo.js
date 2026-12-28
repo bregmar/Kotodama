@@ -610,6 +610,9 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
           pos.x += p.v.x * dt; pos.z += p.v.y * dt;
         });
         if (!final) moverGiros(dt);
+        if (!final && b===BOUTS-1 && n-outs.length===2 &&
+            P.some(p=>p.alive && Math.hypot(p.mon.position.x,p.mon.position.z)>R-1.5))
+          st.toma?.preparar?.(500);
         // choques entre luchadores
         if (!final) for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) { const A = P[a], B = P[c]; if (!A.alive || !B.alive || A.girando || B.girando) continue; const dx = A.mon.position.x - B.mon.position.x, dz = A.mon.position.z - B.mon.position.z, l = Math.hypot(dx, dz), MIN = 1.2;
           if (l < MIN + .05) { A.touch[c] = (A.touch[c] || 0) + dt; B.touch[a] = (B.touch[a] || 0) + dt; } else { A.touch[c] = 0; B.touch[a] = 0; }
@@ -663,6 +666,10 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
         }
         if (!final && (n-outs.length <= 1 || (t >= 26 && !giros.length))) {
           final = true; live = false;
+          if (b===BOUTS-1 && salidas.length===1 && n-outs.length===1) {
+            const {i,kim}=salidas[0];
+            st.toma?.destacar?.('Fuera del círculo',KIM[kim][1],P[i].mon.position.clone().setY(TOP+.6),7);
+          }
           P.forEach(p => { cancelar(p); p.in = [0,0]; p.v.set(0,0); p.dash = p.dodge = 0; });
         }
         P.forEach((p,i) => posar(p,i,dt));

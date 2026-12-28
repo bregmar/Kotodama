@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm'), fs = require('node:fs');
 const src = fs.readFileSync(require.resolve('../rendimiento.js'), 'utf8');
-function abrir(raw = null, bloqueado = false, rondas = null, juegos = null) {
+function abrir(raw = null, bloqueado = false, rondas = null, juegos = null, saldo = null) {
   const events = {}, nodes = {};
   const at = name => nodes[name] ||= { hidden:true, dataset:{}, setAttribute() {} };
   let raf, retirado = false;
@@ -14,9 +14,9 @@ function abrir(raw = null, bloqueado = false, rondas = null, juegos = null) {
     URLSearchParams, location:{search:'?rendimiento=1'},
     document:{createElement:()=>host,body:{append(){}}},
     localStorage:{
-      getItem(k){if(bloqueado) throw Error(); return k==='kMedidor1' ? raw : k==='kMedidorJuegos1' ? juegos : rondas;},
-      setItem(k,v){if(bloqueado) throw Error(); if(k==='kMedidorJuegos1') juegos=v; else if(k==='kMedidor1') raw=v; else rondas=v;},
-      removeItem(k){if(k==='kMedidorJuegos1') juegos=null; else if(k==='kMedidor1') raw=null; else rondas=null;}
+      getItem(k){if(bloqueado) throw Error(); return k==='kMedidorSaldo1' ? saldo : k==='kMedidor1' ? raw : k==='kMedidorJuegos1' ? juegos : rondas;},
+      setItem(k,v){if(bloqueado) throw Error(); if(k==='kMedidorSaldo1') saldo=v; else if(k==='kMedidorJuegos1') juegos=v; else if(k==='kMedidor1') raw=v; else rondas=v;},
+      removeItem(k){if(k==='kMedidorSaldo1') saldo=null; else if(k==='kMedidorJuegos1') juegos=null; else if(k==='kMedidor1') raw=null; else rondas=null;}
     },
     K:{VER:424,games:{_fz:()=>s}},
     requestAnimationFrame(fn){raf=fn; return 1;},cancelAnimationFrame(){raf=null;},
@@ -25,11 +25,11 @@ function abrir(raw = null, bloqueado = false, rondas = null, juegos = null) {
   };
   ctx.window = ctx;
   vm.runInNewContext(src,ctx);
-  return {events,at,s,ctx,memory,step:n=>raf(n),rows:()=>JSON.parse(raw),sesion:()=>JSON.parse(rondas),juegos:()=>JSON.parse(juegos),
+  return {events,at,s,ctx,memory,step:n=>raf(n),rows:()=>JSON.parse(raw),saldo:()=>JSON.parse(saldo),sesion:()=>JSON.parse(rondas),juegos:()=>JSON.parse(juegos),
     cerrar(){
       at('#cerrar').onclick();
       assert(retirado);
-      assert.equal(raw,null);assert.equal(rondas,null);
+      assert.equal(saldo,null);assert.equal(raw,null);assert.equal(rondas,null);
       assert.equal(raf,null);
       assert.equal(Object.keys(events).length,0);
     }};
@@ -89,12 +89,14 @@ const sim = abrir();
 const partida = sim.s;
 partida.rounds = 25;
 partida.bi = 3;
+partida.pl=Array.from({length:4},(_,i)=>({name:'PRIVADO',f:i,lan:1,sx:{miniF:i+5,mini1:0,spent:2,lost:3,shrine:1}}));
 partida.board = partida.st.s = {};
 let reloj = 0;
 sim.step(reloj);
 sim.at('#abrir').onclick();
 for (let n = 1; n <= 25; n++) {
   partida.round = n;
+  partida.pl[1].f=n;
   for (let s = 0; s < 180; s++) {
     const mini = s >= 110 && s < 150;
     sim.memory.geometries = mini ? 840 : 526;
@@ -117,6 +119,13 @@ sim.events.pagehide();
 const sesiones = sim.sesion();
 assert.equal(sim.rows().length,60);
 assert.equal(sesiones.length,25);
+const filas=sim.saldo();
+assert.equal(filas.length,100);
+assert.deepEqual(filas[97],[25,3,424,2,25,1,6,0,2,3,1]);
+assert(!JSON.stringify(filas).includes('PRIVADO'));
+assert.equal(abrir(null,false,null,null,JSON.stringify(filas)).at('#saldoPrevio').hidden,false);
+filas[2][4]='=1+1';
+assert.equal(abrir(null,false,null,null,JSON.stringify(filas)).at('#saldoPrevio').hidden,true);
 assert.deepEqual(sesiones[15],[16,25,3,424,140,1,40,1,1000,180,1,1,526,82,840,135]);
 assert.match(sim.at('#ensayo').textContent,/Rondas observadas · 25 de 25/);
 assert.match(sim.at('#ensayo').textContent,/1 · 10 · 16 · 25/);
@@ -138,6 +147,7 @@ sim.step(reloj);
 sim.step(reloj+=100);
 sim.events.pagehide();
 assert.equal(sim.sesion().length,1);
+assert.equal(sim.saldo().length,4);
 sim.cerrar();
 console.log('25 rondas, pausa, podio, 75 minutos, segunda partida y copia local sin datos de perfiles correctos.');
 
@@ -175,3 +185,36 @@ m.step(2400);
 assert.match(m.at('#ensayo').textContent,/Audio activo 1/);
 m.cerrar();
 console.log('Ficha por minijuego, controles independientes y recuperación del informe correctos.');
+
+// Respuestas de ejemplo. La ficha de un juego no constituye una valoración
+// de la familia hasta completar las tres preguntas.
+const encuesta=abrir();
+const h=encuesta.ctx.K.games, hogar=encuesta.s;
+hogar.round=1;hogar.rounds=10;hogar.bi=0;
+hogar.pl=[{name:'PRIVADO',f:20,lan:0,sx:{mini1:0,miniF:0,spent:0,lost:0,shrine:0}}];
+h.FZ_MINI={ejemplo:{n:'Prueba local'}};
+const elemento=()=>({children:[],append(x){this.children.push(x);},setAttribute(){}});
+encuesta.ctx.document.createElement=elemento;
+const panel=encuesta.at('#ficha');
+panel.append=x=>panel.children.push(x);
+Object.defineProperty(panel,'innerHTML',{set(){this.children=[];}});
+encuesta.step(0);encuesta.step(20);
+h.FZ_CURM=h.FZ_MINI.ejemplo;encuesta.step(40);
+h.FZ_CURM=null;encuesta.step(80);
+encuesta.at('#abrir').onclick();
+const votar=(i,v)=>panel.children[i].children[v].onclick();
+const resumen=()=>encuesta.at('#familia').textContent;
+votar(0,3);votar(1,3);
+assert.match(resumen(),/Valoraciones · 0/);
+votar(2,2);
+assert.match(resumen(),/Valoraciones · 1/);
+assert.doesNotMatch(resumen(),/Revisar/);
+for(const [i,v] of [[0,1],[1,2],[2,3],[2,1]]){
+  votar(i,v);
+  assert.match(resumen(),/Revisar · Prueba local/);
+  votar(i,i===2?2:3);
+  assert.doesNotMatch(resumen(),/Revisar/);
+}
+assert(!JSON.stringify(encuesta.saldo()).includes('PRIVADO'));
+encuesta.cerrar();
+console.log('Valoraciones incompletas, comprensión, ganas de repetir y ambos extremos de dificultad correctos.');

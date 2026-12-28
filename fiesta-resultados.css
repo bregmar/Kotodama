@@ -362,3 +362,7 @@
   display:block;position:absolute;inset:0;margin:auto;width:100%;height:100%;
   object-fit:contain;pointer-events:none;z-index:1
 }
+/* Si tarda el primer sombreado, los retratos esperan al mismo compás
+   que el salto. Al retirar el lienzo vuelve la ficha, también si el
+   renderer falla y el resultado se recupera con las imágenes normales. */
+.fzr-row:has(> .fzr-encuentro) > .fzr-p { visibility:hidden }

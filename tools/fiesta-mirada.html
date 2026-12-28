@@ -86,6 +86,28 @@ async function muestra(k) {
       pasos++;
     }
   }
+  // El vencedor del centro recibe a los dos lados. Cada participante
+  // puede volver a la pose normal aunque se cierre el podio antes de tiempo.
+  for(const lado of [1,-1,0]){
+    control.set('win',1.42);
+    let alto, bajo, mira;
+    for(let i=1;i<=60;i++){
+      tiempo+=1000/60;
+      g.userData.saludoEquipo(i/60,lado);
+      control.tick(1/60);
+      const ojo=luz.ojo.value;
+      if(i===14){alto=ojo.y;mira=ojo.x;}
+      if(i===36)bajo=ojo.y;
+      exige(Number.isFinite(ojo.x+ojo.y+ojo.z),'Encuentro inválido de '+k);
+    }
+    if(!quieto){
+      exige(alto>bajo+.035,'La mirada no encuentra las manos de '+k);
+      if(lado)exige(mira*lado>.08,'No mira al compañero '+k);
+    }
+    g.userData.saludoEquipo(null);
+    for(let i=0;i<80;i++){tiempo+=1000/60;control.tick(1/60);}
+    exige(Math.abs(luz.ojo.value.x)<.001,'Queda una mirada lateral en '+k);
+  }
   return luz.ojo;
 }
 async function prueba() {

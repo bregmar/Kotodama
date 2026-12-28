@@ -772,10 +772,35 @@ const ride = async (A, i, pts, veh, to, ms, seat = .3, tipo) => { const S = A.S,
   const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1])); const tot = L[L.length - 1] || 1;
   const at = (u) => { const d = u * tot; let k = 1; while (k < L.length - 1 && L[k] < d) k++; const t = (d - L[k - 1]) / ((L[k] - L[k - 1]) || 1); return [pts[k - 1].clone().lerp(pts[k], t), pts[k].clone().sub(pts[k - 1])]; };
   try {
-    const fx = hito(st,tipo);
+    const fx = hito(st,tipo), soltar=veh?.userData.ola && G.FZ_MIYAJIMA?.aBordo?.(o);
     try {
-      await st.tween(ms, (q) => { const [pos, dir] = at(q); const ry = Math.atan2(dir.x, dir.z); if (veh) { veh.position.copy(pos); veh.rotation.y = ry; } o.position.copy(pos); o.position.y += veh ? seat : 0; o.rotation.y = ry; fx?.frame(o.position,q); st.look(o.position.clone(), 12, 8); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-    } finally { fx?.dispose(); }
+      await st.tween(ms, (q) => { const [pos, dir] = at(q);
+        const ola=veh?.userData.ola;
+        if(ola)dir.copy(at(Math.min(1,q+.047))[0]).sub(at(Math.max(0,q-.047))[0]);
+        const ry = Math.atan2(dir.x, dir.z);
+        if (veh) {
+          if(ola){
+            const fuerza=Math.sin(q*Math.PI);
+            pos.y+=.056*Math.sin(q*29)*fuerza;
+            veh.rotation.z=.035*Math.sin(q*18)*fuerza;
+            ola(5.35*q,fuerza);
+          }
+          veh.position.copy(pos);veh.rotation.y=ry;
+        }
+        o.position.copy(pos);o.position.y+=veh?seat:0;o.rotation.y=ry;
+        if(ola){
+          const dx=Math.sin(ry),dz=Math.cos(ry);
+          o.position.x+=dx*.81;o.position.z+=dz*.81;
+          const toma=Math.sin(q*Math.PI);
+          // Tres cuartos de proa, con el techo de la cabina detrás del viajero.
+          const angulo=ry+.88;
+          st.look(o.position.clone().add(V3(0,.64,0)),
+            12+(Math.cos(angulo)*9-12)*toma,8-3.7*toma,Math.sin(angulo)*9*toma);
+          o.rotation.y+=.64*toma;
+        }else st.look(o.position.clone(),12,8);
+        fx?.frame(o.position,q);
+      }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    } finally { soltar?.();fx?.dispose(); }
     // Al bajar del vehículo se conserva el salto normal y sus saludos.
     const p = S.pl[i], desde = o.position.clone(), hasta = S.pts[to].clone().setY(A.tileY(to)+.3);
     const estrella = G.FZ_ESTRELLA?.transporte?.(st, desde, hasta, 0xffb082);
@@ -814,9 +839,15 @@ EV.omikuji = async (i, A, n) => { const S = A.S, p = S.pl[i], dar = n.ico === '�
   await A.banner(`<b style="font-size:1.7em">${f[0]}</b><small>${f[1]} · ${f[2] > 0 ? '+' : ''}${f[2]} 🎉</small>`, 1900, f[2] < 0 ? 'bad' : ''); A.addF(i, f[2]); A.act(p.obj, f[2] > 0 ? 'cheer' : 'fall', 1.6); await A.sleep(400); };
 // barca por el río Sumida y por el mar, rodeando el templo (Sensō-ji)
 EV.boat = async (i, A) => { const S = A.S, TH = T(), wl = S.scn.def.wl; const to = loopAt(S, 10);
-  await A.banner(`⛵ <b>¡Barca del río Sumida!</b><small>Te subes a una barca que te lleva por el río y el mar hasta cerca del templo</small>`, 1900);
-  const b = new TH.Group(); const hull = new TH.Mesh(new TH.BoxGeometry(1.4, .45, 3), M(0x8a5a32, { roughness: .7 })); hull.position.y = .1; b.add(hull); const rim = new TH.Mesh(new TH.BoxGeometry(1.5, .12, 3.1), M(0xd7261e)); rim.position.y = .36; b.add(rim); const roof = new TH.Mesh(new TH.BoxGeometry(1.3, .1, 1.6), M(0x2e3a3a)); roof.position.set(0, 1.9, -.5); b.add(roof); [-.55, .55].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.05, .05, 1.6, 6), M(0xd7261e)); c.position.set(x, 1.1, -.5); b.add(c); }); const ch = P.chochin(0xd7261e); ch.scale.setScalar(.6); ch.position.set(0, 1.5, 1.2); b.add(ch);
-  const pts = [[23, 2], [23, -8], [22, -20], [10, -24.5], [-4, -24.5], [-14, -21]].map(([x, z]) => V3(x, wl, z)); await ride(A, i, pts, b, to, 6200, .35, "farol"); A.addF(i, 3); };
+  if(G.FZ_MIYAJIMA && !S.test){
+    try{if(await G.FZ_MIYAJIMA.cruzar(i,A))return;}
+    catch(err){console.warn('Travesía',err);if(S.pl[i].selloMiyajima)return;}
+    if(S.st.dead || G._fz()!==S)return;
+  }
+  await A.banner('<b>Barca del río Sumida</b><small>Viaja cerca del templo y recibe 3 fichas</small>',1550,'gold nb');
+  if(S.st.dead)return;
+  const b=G.FZ_MIYAJIMA?.barca() || P.chochin(0xd7261e);
+  const pts = [[23, 2], [23, -8], [22, -20], [10, -24.5], [-4, -24.5], [-14, -21]].map(([x, z]) => V3(x, wl, z)); await ride(A, i, pts, b, to, 5350, .45, "farol"); if(!S.st.dead)A.addF(i, 3); };
 // teleférico Kachi Kachi: de la orilla del lago a la cima (Chureito)
 EV.ropeway = async (i, A) => { const S = A.S, TH = T(), R0 = S.scn.rope; if (!R0) return; const to = R0.to;
   await A.banner(`🚡 <b>¡Teleférico Kachi Kachi!</b><small>La cabina te sube volando hasta la cima de la montaña</small>`, 1900);

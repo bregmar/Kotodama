@@ -274,6 +274,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
         P.forEach(p => { p.enJuego = true; p.carga = 0; p.giro ??= 0; });
         hud.indica(1-to, 'espera');
         hud.indica(to, 'prepara');
+        if (P[1-to].pts===2 || vuelo+dur>=60) st.toma?.preparar?.(dur*1250+400);
         if (rally) start.copy(sh.position);
         else P[1 - to].pad.localToWorld(start.set(0, .44, .12));
         await F.runLoop(st, t => {
@@ -342,6 +343,8 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
               sh.position.y = Math.max(.12, y0*(1-e));
               if (cine) sh.position.y += .09*Math.sin(e*Math.PI);
             });
+            if (P[1-l].pts===3 || vuelo>=60)
+              st.toma?.destacar?.('Al tapete',P[0].pts+' a '+P[1].pts+' en Hanetsuki',sh.position,4);
             act(P[1-l].mon, 'cheer', 1.2);
             P.forEach(p => { p.enJuego = false; p.giro = 0; p.mon.rotation.y = p.ry; });
             const bn = C.banner(`¡Punto para ${C.esc(S0.pl[1-l].name)}! Tinta para ${C.esc(S0.pl[l].name)}`, 1500);

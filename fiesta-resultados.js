@@ -285,16 +285,73 @@ const encuentro = (panel, lista, vista, TH) => {
   lienzo.className='fzr-encuentro';
   fila.append(lienzo);
   const v=()=>new TH.Vector3();
-  const nudo=v(), mano=v(), eje=v(), meta=v(), boca=v(), centro=v(), frente=v();
+  const nudo=v(), eje=v(), meta=v(), boca=v(), centro=v(), frente=v();
   const rot=new TH.Quaternion(), inversa=new TH.Quaternion(), mundo=new TH.Quaternion();
+  // La muñeca no es el borde del guante. Muestrear el extremo de la
+  // malla una vez por saludo. Solo se proyectan hasta 64 puntos por mano.
+  // Evita leer píxeles de GPU, clonar la figura o alargar los huesos.
+  const preparar=(modelo,d)=>{
+    const lado=d>0?'Left':'Right';
+    const brazo=modelo.getObjectByName(lado+'Arm'), codo=modelo.getObjectByName(lado+'ForeArm');
+    const palma=modelo.getObjectByName(lado+'Hand');
+    if (!brazo?.isBone || !codo?.isBone || !palma?.isBone) return;
+    let piel, puntos=[];
+    modelo.traverse(o=>{
+      if(!o.isSkinnedMesh || !o.applyBoneTransform || !o.skeleton) return;
+      const {skinIndex:si,skinWeight:sw}=o.geometry.attributes;
+      const i=o.skeleton.bones.indexOf(palma), j=o.skeleton.bones.indexOf(codo);
+      if(!sw || !si || i<0 || j<0) return;
+      const ids=[];
+      for(let n=0;n<si.count;n++){
+        let peso=0;
+        for(let k=0;k<4;k++){
+          const h=si.getComponent(n,k);
+          if(h===i || h===j)peso+=sw.getComponent(n,k);
+        }
+        if(peso>.45)ids.push(n);
+      }
+      if(ids.length>puntos.length){piel=o;puntos=ids;}
+    });
+    const muestra=[];
+    for(let i=0;i<puntos.length;i+=Math.max(1,puntos.length/64)) {
+      muestra.push({id:puntos[Math.floor(i)],p:v()});
+    }
+    return {brazo,codo,palma,d,piel,muestra,borde:v()};
+  };
+  const proyectar=(a,h)=>{
+    const {palma,codo,piel,muestra,borde,d}=a;
+    palma.getWorldPosition(borde);
+    codo.getWorldPosition(nudo);
+    borde.addScaledVector(eje.subVectors(borde,nudo).normalize(),h*.04).project(cam);
+    if(!muestra.length)return;
+    let max=-Infinity;
+    for(const {id,p} of muestra){
+      p.fromBufferAttribute(piel.geometry.attributes.position,id);
+      piel.applyBoneTransform(id,p).applyMatrix4(piel.matrixWorld).project(cam);
+      max=Math.max(max,d*p.x);
+    }
+    // El centro de la pequeña zona de contacto apenas cambia al rotar
+    // una manopla redonda. Evitar seleccionar otra pieza del traje.
+    if(!Number.isFinite(max) || Math.abs(max-d*borde.x)>.29)return;
+    let suma=0,y=0;
+    for(const {p} of muestra){
+      const w=cuenta(max-.086,max,d*p.x);
+      suma+=w;
+      y+=p.y*w;
+    }
+    if(suma>0)borde.set(d*max,y/suma,0);
+  };
+  // Un dragón largo se sitúa a un costado. En el centro el tercer
+  // compañero abre los brazos para llegar a los dos a la vez.
+  if(trio && grupo[2].u.flyer)[grupo[1],grupo[2]]=[grupo[2],grupo[1]];
   const actores=grupo.map(({u,modelo},i)=>{
-    const lado=i===0?1:i===1?-1:0, nombre=lado>0?'Left':'Right';
-    const brazo=modelo.getObjectByName(nombre+'Arm'), codo=modelo.getObjectByName(nombre+'ForeArm');
-    const palma=modelo.getObjectByName(nombre+'Hand'), cabeza=modelo.getObjectByName('Head');
+    const lado=i===0?1:i===1?-1:0;
+    const cabeza=modelo.getObjectByName('Head');
     const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
-    return {u,modelo,lado,brazo,codo,palma,cabeza,cuerpo,
-      rig:!solo && lado && brazo?.isBone && codo?.isBone && palma?.isBone,
-      original:[brazo,codo,cabeza].filter(b=>b?.isBone).map(b=>[b,new TH.Quaternion()]),
+    const manos=solo || u.flyer ? [] : (lado?[lado]:[-1,1]).map(d=>preparar(modelo,d)).filter(Boolean);
+    const huesos=[cabeza,...manos.flatMap(m=>[m.brazo,m.codo])].filter(b=>b?.isBone);
+    return {u,modelo,lado,cabeza,cuerpo,manos,rig:manos.length>0,
+      original:huesos.map(b=>[b,new TH.Quaternion()]),
       postura:u.hold, mirada:u.gaze, punto:v(), fuego:v()};
   });
   // Giro rígido en el espacio del padre. El mezclador recibe la pose
@@ -373,11 +430,13 @@ const encuentro = (panel, lista, vista, TH) => {
     }
     ctx.restore();
   };
+  const juntas=[v().set(354,254,0),v().set(566,254,0)], manoDragon=v();
   const toma=(a,t,toque,apoyo)=>{
     const {modelo,u,lado:d}=a, atras=!d;
     const cabeza=cuenta(.02,.44,t)-cuenta(.84,1.27,t);
     const entrada=cuenta(.03,.4,t), salida=cuenta(.82,1.32,t);
-    const alzar=cuenta(.22,.57,t)-cuenta(.76,1.17,t);
+    const alzar=cuenta(.18,.55,t)-cuenta(.73,1.21,t);
+    const acerca=cuenta(.24,.595,t)-cuenta(.67,1.03,t);
     const vuelo=cuenta(.25,.58,t)-cuenta(.67,.97,t);
     const h=(u.h||1.4)*modelo.scale.y;
     modelo.getWorldPosition(centro);
@@ -401,20 +460,30 @@ const encuentro = (panel, lista, vista, TH) => {
     sol.position.set(Math.sin(angulo-.75),1.14,Math.cos(angulo-.75));
     borde.position.set(Math.sin(angulo+2.2),.81,Math.cos(angulo+2.2));
     borde.intensity=1.23+toque;
-    const tam=trio ? (atras?383:428) : solo ? (u.flyer?610:532) : 506;
+    const tam=trio ? (atras?390:425) : solo ? (u.flyer?610:532) : 506;
     let x=460-d*(solo?203:(trio?293:u.flyer?197:221)+27*(1-entrada)+9*salida);
     let y=(trio?284:246)+10*apoyo-(atras?57:33)*vuelo+(u.flyer?31:0);
     for(const [hueso,q] of a.original)q.copy(hueso.quaternion);
     try {
       if(a.rig){
         modelo.getWorldQuaternion(mundo);
-        girar(a.codo,a.brazo,d*.87,.18,.60,alzar);
-        girar(a.palma,a.codo,d*.83,u.pj==='kitsune' && d<0?1.08:.59,.60,alzar);
+        const manga=/^(samurai|geisha|monje|yukata)$/.test(u.pj);
+        for(const m of a.manos){
+          // Primero avanza el codo. La mano llega algo después y se
+          // recoge antes de que termine de bajar el hombro.
+          const flex=cuenta(.27,.58,t)-cuenta(.70,1.10,t);
+          const hondo=atras?.25:.58;
+          girar(m.codo,m.brazo,m.d*.93,atras?.05:.20,hondo,alzar*(manga?.82:1));
+          girar(m.palma,m.codo,m.d*.83,atras?.31:.59,hondo,flex);
+        }
       }
       if(a.cabeza?.isBone && d){
         a.cabeza.parent.getWorldQuaternion(inversa).invert();
         eje.set(0,1,0).applyQuaternion(inversa);
-        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*.29*cabeza));
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*.24*cabeza));
+        eje.set(0,0,1).applyQuaternion(mundo).applyQuaternion(inversa);
+        const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t);
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*ladea));
       }
       if(a.cuerpo){
         // La cola ondula en tres dimensiones. Comprobar el encuadre sobre
@@ -436,17 +505,33 @@ const encuentro = (panel, lista, vista, TH) => {
         else r.render(escena,cam);
       } finally { escena.children.pop(); }
       if(a.rig){
-        a.palma.getWorldPosition(mano);
-        a.codo.getWorldPosition(nudo);
-        mano.addScaledVector(eje.subVectors(mano,nudo).normalize(),h*.040).project(cam);
-        const k=cuenta(.28,.6,t)-cuenta(.68,.96,t);
-        // En un trío el tercero salta entre las dos palmas y recoge el destello.
-        // En Kitsune el extremo de la pata derecha queda bajo el hueso.
-        const ajuste=u.pj==='kitsune' && d<0 ? tam*.047 : 0;
-        x+=(460-d*((trio?108:0)+Math.max(tam*.211,d*mano.x*tam*.5))-x)*k;
-        y+=((trio?254:239)+mano.y*tam*.5-ajuste-y)*k;
-        a.punto.set(x+mano.x*tam*.5,y-mano.y*tam*.5+ajuste,0);
-      }else a.punto.set(460,225,0);
+        if(acerca>0)for(const m of a.manos)proyectar(m,h);
+        if(atras){
+          for(const m of a.manos){
+            const p=m.borde;
+            juntas[m.d<0?0:1].set(x+p.x*tam*.5,y-p.y*tam*.5,0);
+          }
+        } else {
+          const m=a.manos[0].borde;
+          const junta=juntas[d>0?0:1];
+          const tx=trio?junta.x:460, ty=trio?junta.y:241;
+          // Desplazar el salto, sin invadir al aliado con la cabeza ni
+          // sacar las orejas del plano. Un par de píxeles de compresión.
+          const alcance=Math.max(tam*.176,d*m.x*tam*.5-1.2);
+          x+=(tx-d*alcance-x)*acerca;
+          y+=(Math.max(tam*.397, Math.min(tam*.58,ty+m.y*tam*.5))-y)*acerca;
+          a.punto.set(x+m.x*tam*.5,y-m.y*tam*.5,0);
+        }
+      } else if(u.flyer && !solo){
+        // Hakuryū saluda con el hocico. La cola queda libre de seguir
+        // su propia curva, con un margen hasta el borde del lienzo.
+        manoDragon.copy(boca).project(cam);
+        const junta=juntas[d>0?0:1];
+        const tx=trio?junta.x:460, ty=trio?junta.y:241;
+        x+=Math.max(-46,Math.min(46,tx-manoDragon.x*tam*.5-x))*acerca;
+        y+=Math.max(-52,Math.min(52,ty+manoDragon.y*tam*.5-y))*acerca;
+        a.punto.set(x+manoDragon.x*tam*.5,y-manoDragon.y*tam*.5,0);
+      } else a.punto.set(460,225,0);
       if(dragon(u)){
         boca.project(cam);
         a.fuego.set(x+boca.x*tam*.5,y-boca.y*tam*.5+(u.flyer?tam*.015:0),0);
@@ -465,6 +550,7 @@ const encuentro = (panel, lista, vista, TH) => {
     lienzo.width=lienzo.height=1;
     for(const a of actores) {
       a.u.gaze=a.mirada;
+      a.u.saludoEquipo?.(null);
       if(a.u.flyer)a.u.hold=a.postura;
     }
   };
@@ -496,6 +582,7 @@ const encuentro = (panel, lista, vista, TH) => {
     foco(460,257,300,'#ffb75575');
     for(const a of actores){
       a.u.gaze=.19*toque-.34*apoyo;
+      if(!solo)a.u.saludoEquipo?.(t,a.lado);
     }
     for(let i=actores.length-1;i>=0;i--)toma(actores[i],t,toque,apoyo);
     if(!solo && t>.54 && t<1.12){
@@ -503,9 +590,10 @@ const encuentro = (panel, lista, vista, TH) => {
       const x=(actores[0].punto.x+actores[1].punto.x)/2,y=trio?296:239;
       if(!golpe&&t>=.6){golpe=true;tone(1070,0,.095,'sine',.058,1430);}
       for (const lado of trio?[-1,1]:[0]){
-        const cx=x+lado*103, cy=trio?254:y;
-        foco(cx,cy,80*toque,'#fffacb');
-        chispa(cx,cy,28*toque,.2,'#fffdee');
+        const p1=actores[lado>0?1:0].punto, p2=trio?juntas[lado>0?1:0]:actores[1].punto;
+        const cx=.5*(p1.x+p2.x), cy=.5*(p1.y+p2.y);
+        foco(cx,cy,56*toque,'#ffe999bb');
+        chispa(cx,cy,16*toque,.2,'#fffdee');
       }
       for(let j=0;j<18;j++){
         const ang=j*Math.PI/9+t*.2, s=(50+j%3*26)*(1-k*k)+(trio?122:30);

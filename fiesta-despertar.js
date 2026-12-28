@@ -748,9 +748,155 @@ function usar(S,i,t,n){
   r[i]='usado';
   return {nombre:d[0],extra:tirada?d[2](n):0};
 }
+// Una segunda visita tras usar el amuleto. La elección modifica una sola
+// tirada normal o una penalización. No cambia bifurcaciones ni da dinero.
+const secretos={
+  chureito:['La cometa del Fuji','¿La elevas o esperas el viento?', 'cima','racha'],
+  katsuoji:['Los darumas gemelos','Uno adora los números pares y otro los impares.', 'par','impar'],
+  kinkakuji:['El salto de la carpa','¿Remontas el agua o sigues la corriente?', 'remonte','ola'],
+  ginkakuji:['Dos lunas en la arena','¿Dibujas una media luna o una luna llena?', 'media','luna'],
+  yasaka:['El eco de la montaña','¿Respondes al rugido o te escondes?', 'rugido','zorro'],
+  nara:['La familia de cervatillos','¿Acompañas al pequeño o corres con la manada?', 'corto','par'],
+  kasuga:['El bosque de luciérnagas','¿Sigues las luces o proteges la llama?', 'racha','abrigo'],
+  zojoji:['El viento de los molinillos','¿Giras despacio o con una ráfaga?', 'paso','viento']
+};
+Object.assign(dones,{
+  cima:['Vuelo alto','Con 4, 5 o 6 suma 3 pasos',n=>n>=4?3:0],
+  racha:['Brisa suave','Con 1, 2 o 3 suma 3 pasos',n=>n<=3?3:0],
+  remonte:['A contracorriente','Con 1 o 2 avanza 6',n=>n<=2?6-n:0],
+  media:['Media luna','Con 1, 2 o 3 duplica el dado',n=>n<=3?n:0],
+  luna:['Luna llena','Con 5 o 6 suma 4 pasos',n=>n>=5?4:0],
+  rugido:['Rugir','Con 3 o 6 suma 4 pasos',n=>n%3===0?4:0],
+  corto:['Paso de cervatillo','Con 1 a 4 suma 2 pasos',n=>n<=4?2:0],
+  viento:['Ráfaga','Con 2 o 5 suma 5 pasos',n=>n===2||n===5?5:0]
+});
+function aparicion(id){
+  const H=T(),g=new H.Group(),rama=new H.Group();
+  g.add(rama);
+
+  const rueda=B();
+  for(let j=0;j<12;j++){
+    const a=j*pi/6;
+    rueda.add('ico',Math.sin(a)*1.28,Math.cos(a)*1.28,0,.084,.19,.088,j%2?oro:marfil,0,0,-a);
+  }
+  const halo=pieza(rueda,.55);g.add(halo);
+  const lados=[];
+  for(const d of [-1,1]){
+    const b=B();
+    if(id==='kinkakuji'){
+      const o=carpa();o.scale.setScalar(.52);
+      o.rotation.y=-d*1.1;rama.add(o);lados.push(o);continue;
+    }
+    if(id==='chureito'){
+      for(let j=0;j<4;j++)b.add('box',0,-.73-j*.19,.03,.085,.225,.045,j%2?oro:laca,0,0,j%2?.28:-.28);
+      b.add('box',0,0,0,.91,.91,.07,d<0?0xee574e:0x28b3ee,0,0,pi/4);
+      b.add('box',0,0,.06,.67,.67,.05,marfil,0,0,pi/4);
+      flor(b,0,0,.14,.64,d<0?0xc23941:0x227abb);
+    }else if(id==='katsuoji')daruma(b,0,0,1.25);
+    else if(id==='ginkakuji'){
+      b.add('sph',0,0,0,1.25,1.25,.28,0xffde74);
+      if(d<0)b.add('sph',.24,.1,.17,1.12,1.12,.22,0x343364);
+      else for(let j=0;j<3;j++)b.add('ico1',-.23+Math.sin(j*2)*.19,.3-j*.31,.15,.22,.22,.055,0xf2b449);
+    }else if(id==='yasaka'){
+      abanico(b,0,-.5,.99,.09*d,d<0?0xd42742:0x3281dd);
+      b.add('cyl6',0,-.48,.1,.18,.14,.18,oro,0,pi/2);
+    }else if(id==='nara'){
+      const te=0xbf6a39;
+      b.add('sph',0,0,0,1,1.09,.91,te);
+      b.add('sph',0,-.21,.34,.76,.52,.34,marfil);
+      b.add('sph',0,-.1,.53,.18,.13,.11,tinta);
+      for(const h of [-1,1]){
+        b.add('sph',h*.23,.07,.41,.15,.2,.09,tinta);
+        b.add('sph',h*.25,.115,.47,.056,.059,.03,marfil);
+        b.add('sph',h*.48,.39,0,.21,.52,.17,te,0,0,-.85*h);
+        b.add('sph',h*.12,.32,.35,.09,.09,.06,marfil);
+        if(d>0){
+          b.seg([h*.19,.43,0],[h*.39,.89,0],.062,.061,oro);
+          b.seg([h*.29,.68,0],[h*.14,.78,0],.062,.061,oro);
+        }
+      }
+    }else if(id==='kasuga'){
+      farol(b,0,0,0,.82,d<0?0xff941b:0x7edbd4);
+      for(let j=0;j<8;j++){
+        b.add('ico1',Math.sin(j)*.68,Math.cos(j)*.74,.21,.12,.12,.12,0xecff7d);
+      }
+    }else{
+      for(let j=0;j<4;j++){
+        const a=j*pi/2,r=.33;
+        b.add('box',r*Math.cos(a),r*Math.sin(a),0,.54,.36,.08,[0xfa5b49,0x35bcd7,oro,0x7fd162][j],.31,.07,a+.52);
+        b.add('box',r*Math.cos(a),r*Math.sin(a),.08,.34,.14,.05,marfil,0,0,a+.52);
+      }
+      b.add('sph',0,0,.17,.27,.27,.2,oro);
+    }
+    const o=pieza(b,id==='kasuga'?.58:.19);lados.push(o);rama.add(o);
+  }
+  const levantar=(t,elige)=>{
+    halo.rotation.z=t*.56;
+    lados.forEach((o,j)=>{
+      const h=j?1:-1,u=t*3+j*pi,k=elige<0?0:j===elige?1:-1;
+      o.position.set(h*(.79-.25*Math.max(0,k)),.22*Math.sin(u)+k*.32,.38*k);
+      o.rotation.z=id==='zojoji'?h*t*(j?6:2):id==='katsuoji'?Math.sin(u)*.42:id==='nara'?.19*Math.sin(u*1.31):.12*Math.cos(u);
+      if(id==='kinkakuji'){o.position.y+=.48*Math.sin(u);o.rotation.x=-.42*Math.cos(u);}
+      if(id==='yasaka')o.rotation.y=.74*Math.sin(u*1.45);
+      if(id==='ginkakuji')o.position.y=.42*Math.sin(u*.75);
+      if(id==='kasuga')o.rotation.y=t*h;
+      if(id==='chureito')o.position.x+=Math.sin(t*.8)*.29;
+    });
+  };
+  return {g,levantar};
+}
+async function volver(A,i){
+  const S=A.S,id=G.FZ_BOARDS[S.bi]?.id,leyenda=secretos[id],p=S.pl[i],m=S.mec,n=S.nodes[p.pos];
+  if(!leyenda||!p.obj||m?.visitas?.[i]!=='usado'||m?.leyenda?.[i]||S.round<Math.max(4,Math.ceil(S.rounds*.48))||
+    S.round>=S.rounds-1||S.test||!vigente(S)||n.k!=='blue'||n.mec||n.hub||S.marks?.[p.pos]||m.gold?.includes(p.pos)||
+    window.localStorage?.kFzVisitas==='0'||window.localStorage?.kFzDespertar==='0')return;
+  const st=S.st,libre=st.orbOn,calma=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||window.localStorage?.kFzCam==='0';
+  const {g,levantar}=aparicion(id),[titulo,pregunta,...premios]=leyenda;
+  const loc=p.obj.position.clone(), alto=(p.obj.userData.h||1.5)+1.28;
+  const destino=loc.clone();destino.y+=alto;
+  g.position.copy(destino);
+  const foco=loc.clone();foco.y+=alto*.47;
+  let t=0,k=calma?1:.01,op=-1;
+  const mover=(_,dt)=>{if(!calma)t+=Math.min(dt,.06);g.scale.setScalar(k);levantar(t,op);};
+  try{
+    mover(0,0);S.board.add(g);st.upd.push(mover);
+    if(!calma){
+      st.orbOn=false;st.look(foco,st.portrait?Math.max(7,4.15/st.cam.aspect):7.5,2.64,0,true);
+      await st.tween(845,(_,v)=>{k=suave(0,.74,v);});
+    }
+    if(!vigente(S))return;
+    const humano=A.human(i);
+    if(humano)K.VOZ?.travesia?.('asoma',st.host);
+    const opcion=valor=>{
+      const [nombre,detalle,dado]=dones[valor];
+      return '<span class="fz-regalo">'+simbolo(valor)+'<b>'+nombre+'</b><small>'+detalle+'</small><em>'+(dado?'Próximo dado normal':'Una sola vez')+'</em></span>';
+    };
+    op=humano?await A.ask('<h3>'+titulo+'</h3><p>'+pregunta+'</p>',premios.map(opcion),[],'fz-encuentro fz-leyenda'):
+      ((m.rito?.semilla||0)+i+S.round)%2;
+    if(!vigente(S)||!premios[op])return;
+    const elegido=premios[op];
+    (m.leyenda||(m.leyenda={}))[i]=elegido;
+    m.visitas[i]=elegido;A.hud();
+    G.FZ_MECA?.util?.bell?.(op?932:622,0,.48,.048);
+    if(!humano)await A.banner('<b>'+titulo+'</b><small>'+dones[elegido][1]+'</small>',1440,'gold nb');
+    if(!calma&&vigente(S))await st.tween(790,(_,v)=>{
+      k=1-suave(.44,1,v);
+      g.position.lerpVectors(destino,loc,suave(.49,1,v));
+      g.rotation.y=pi*2*suave(.43,1,v);
+    });
+  }finally{
+    const j=st.upd.indexOf(mover);
+    if(j>=0)st.upd.splice(j,1);
+    g.removeFromParent();g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+    st.orbOn=libre;
+    if(!calma&&vigente(S))A.focus(i);
+  }
+}
+
 async function encuentro(A,i){
   const S=A.S, m=S.mec, p=S.pl[i], n=S.nodes[p.pos], st=S.st;
   const id=G.FZ_BOARDS[S.bi]?.id, pacto=pactos[id];
+  if(m?.visitas?.[i]==='usado')return volver(A,i);
   if(!pacto || !m || S.test || !vigente(S) || window.localStorage?.kFzVisitas==='0' ||
       window.localStorage?.kFzDespertar==='0' || S.round<3 || S.round>=S.rounds ||
       m.visitas?.[i] || n.mec || n.hub || n.k!=='blue' || S.marks?.[p.pos] ||

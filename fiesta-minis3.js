@@ -252,6 +252,7 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
         await espera(rnd(.7, 1.5));
       }
       if (!P.some(p => p.foul)) {
+        if (P.some(p=>p.pts===1)) st.toma?.preparar?.(1800);
         state = 'go'; reloj.marcar(0);
         // Destello en los dos cascos justo al abrir la guardia. El amago
         // nunca usa la señal dorada ni el mismo sonido que la orden.
@@ -288,12 +289,14 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
       // El paso, la flexión del bambú y la retirada ocupan los mismos 1050 ms.
       const y0 = p.mon.position.y, hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
       const foco = new TH.Vector3((x1 + q.mon.position.x)*.5, 1.02, 0);
+      if (p.pts === 2) st.toma?.preparar?.();
       await F.instante(st, 1050, {
         cuando:p.pts === 2, foco, giro:-dir*.19, elevacion:.12,
         pico:.36, salida:.55, distancia:.64, ancho:1.65, alto:1.48, tags:tg
       }, async cine => {
         await st.tween(150, k => { p.ang = .35 + (1.9 - .35) * k; q.side = .55 * k; q.ang = .35 - .45 * k; });
         await st.tween(170, k => { p.mon.position.x = x0 + (x1 - x0) * k; p.mon.position.y = y0 + .055 * Math.sin(k * Math.PI); p.ang = 1.9 + (hitAng - 1.9) * k; });
+        if (p.pts===2) st.toma?.destacar?.('¡Men!',q.foul ? 'Salida anticipada' : p.t+' ms de reacción',q.mon.position.clone().setY(1.42),6);
         C.sfx.hit(); Z().drum && Z().drum(160); st.burst(q.mon.position.clone().setY(1.45), ['#fff', '#ffd45a'], 18, { spd: 4 }); act(q.mon, 'fall', 1.4); q.mon.userData.hitK = 1; C.banner('<b class="big">¡MEN!</b>', 450, 'cd');
         if (cine) await st.tween(350, (_, t) => { p.ang = hitAng + .11*Math.sin(t*Math.PI)*(1-t); });
         else await sleep(350);
@@ -391,6 +394,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     await C.countdown(); done = false;
     await F.runLoop(st, (t, dt) => {
       elapsed = t; ck.set(t);
+      if (Math.abs(pulls)>=12 && Math.abs(pulls)<23) st.toma?.preparar?.(350);
       P.forEach((p, i) => { if (p.cpu && (p.acc += p.rate*dt) >= 1) { p.acc--; tap(i); } });
       x += (Math.max(-1,Math.min(1,pulls*.045)) - x) * (1 - Math.exp(-24*dt));
       marker.position.x = rib.position.x = rope.position.x = x * 2;
@@ -401,6 +405,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
         const lean = Math.sin(Math.PI * p.pull / .19);
         p.mon.rotation.z = (i ? -1 : 1) * (.10 + lean * .12);
         p.mon.position.y = .015 - lean*.012; }); return t >= 12 || Math.abs(pulls) * .045 >= 1; });
+    if (pulls) st.toma?.destacar?.('¡Último tirón!',P[0].count+' a '+P[1].count+' tirones',rib.position);
     done = true; ck.rm(); off(); pulso.remove();
     for (const p of P) p.mon.rotation.z = 0;
     const w = pulls === 0 ? await precision(S0,P) : pulls > 0 ? 1 : 0;

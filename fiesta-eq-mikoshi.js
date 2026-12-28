@@ -226,10 +226,12 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         if (tm.m.userData.ph) tm.m.userData.ph.rotation.y = Math.sin(t * 2 + tm.t) * .15;
         place(tm); const on = tm.mem[tm.turn]; if (on != null && P[on]) { tm.ring.visible = !!st._fzGo && !tm.done && tm.mem.length > 1; tm.ring.position.set(P[on].mon.position.x, .03, P[on].mon.position.z); tm.ring.scale.setScalar(1 + Math.sin(t * 10) * .08); }
       });
+      if (!endAt && TM.some(tm=>tm.x>L-6)) st.toma?.preparar?.(400);
       if (!endAt && TM.some(tm => tm.done)) {
         const [a,b] = TM.map(tm => tm.done ? tm.tFin : Infinity);
         winT = a === b ? -1 : a < b ? 0 : 1;
         endAt = t + 1;
+        st.toma?.destacar?.('¡Wasshoi!',marcaFinal(TM,winT),winT<0 ? null : V3(L,1.35,LZ[winT]),6);
         // La entrada en meta cierra ambos turnos. El carro conserva su
         // inercia, pero nadie recibe una penalización tras el veredicto.
         st._fzGo = false;
