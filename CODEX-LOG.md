@@ -4,6 +4,10 @@
 
 Integra #850, #851, #852, #853, #854 y #855 con 120 capturas comparativas. Viajes de estrella, actuación de 18 personajes, cinco minijuegos, semáforos de Shibuya, cruces de diez mapas, cachés y cierre de escenas. Versión y caché sincronizadas en v448. Pasaron 101 programas de prueba, los 74 minijuegos en tres dificultades y dos simulaciones de 25 rondas en Kinkaku-ji. Pendiente validar cierres en Safari de iPhone y iPad físicos con sonido, mando y pantalla táctil.
 
+## 2026-12-28 · [PR #858](https://github.com/bregmar/Kotodama/pull/858) · Fiesta · Ritmo, decisiones y señales en cinco duelos
+
+Cambios individuales en Onigokko, Zen, Daruma Otoshi, Tsunahiki y Tronco y liberación de los controles compartidos. Se comprobaron los cinco duelos en tres niveles, 180 encuadres y 30 capturas en tres formatos. Pendiente contrastar dificultad en familia y con dos mandos físicos.
+
 ## 2026-12-28 · [PR #851](https://github.com/bregmar/Kotodama/pull/851) · Fiesta · Expresiones al jugar, pisadas, manos y colas con inercia
 
 Compás y gestos para 18 personajes, articulación de brazos y colas, cinco inflexiones y nueve ambientes. Pruebas a 30, 60 y 120 Hz y capturas del tablero y paseo. Para Claude queda revisar pliegues en el iPhone y comprobar la mezcla real. Ver `docs/revision/fiesta-vida449`.
