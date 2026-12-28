@@ -24,6 +24,13 @@
 - La cámara de turno reserva espacio para las figuras que comparten casilla y el salto al cobrar. Mantiene el sondeo de laderas y el control manual. Hakuryū recoge la órbita con su propio resorte y se asoma de tres cuartos.
 - Pendiente para Claude. Validar en iPad físico el paso del saludo al dado y el giro manual en las laderas. Se conserva el apagado de cámara con `kFzCam`.
 
+## 2026-12-28 · [PR #815](https://github.com/bregmar/Kotodama/pull/815) · Fiesta · Timbres de voz y articulación de las victorias en dos idiomas
+
+- Añade una resonancia propia a cada uno de los 18 personajes con voz y al zorro, a partir de las grabaciones del proyecto. Las vocales mantienen cuerpo y se suaviza la sibilancia sin modificar las pausas.
+- La envolvente y la boca comparten el tiempo de la toma. Los gestos breves y las firmas de selección conservan su recorrido de audio. kFzTimbre en 0 restaura el tratamiento anterior.
+- Pruebas de dicción y mezcla más 36 frases de victoria en Web Audio de Chromium, una por figura e idioma. Se conservó la duración y el máximo absoluto de las muestras fue 0,811. Los gráficos y los WAV comparan cuatro tomas aisladas. No hay nuevas grabaciones ni servicios externos.
+- Pendiente para Claude. Escuchar las voces en altavoces de iPad y auriculares Bluetooth durante una partida con música.
+
 ## 2026-12-28 · [PR #807](https://github.com/bregmar/Kotodama/pull/807) · Fiesta · Pisadas en pendiente y movimiento de orejas, ropa y colas
 
 - Ajusta apoyo de los pies y reparto del peso al recorrido real, las subidas y las bajadas. Se suspende en traslados especiales.
