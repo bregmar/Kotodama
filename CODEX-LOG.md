@@ -35,6 +35,14 @@
 - Se comprobaron las tres celebraciones en los 21 modelos, con 441 poses. El barrido de todas las animaciones agotó el tiempo de espera. Las nueve pruebas dirigidas en Node y 588 poses de cuatro modelos en Chromium pasaron las comprobaciones. Se revisaron también siete gestos de Tanuki y 18 de Hakuryū. Las imágenes muestran cuatro figuras en dos instantes de una misma celebración aislada.
 - Pendiente para Claude. Validar el aterrizaje en el tablero con cuatro personas y el mando al cambiar de personaje.
 
+## 2026-12-28 · [PR #836](https://github.com/bregmar/Kotodama/pull/836) · Fiesta · Diez guardianes ofrecen amuletos en las casillas azules
+
+- Después del recuerdo compartido, cada jugador puede encontrarse con el guardián del lugar una vez por partida. Cada tablero presenta un personaje con su propio gesto y dos opciones explicadas en pantalla.
+- Siete amuletos de un uso. Hay ayudas al dado normal y defensas frente al zorro o una casilla roja. El efecto se guarda y no ocupa una plaza de la bolsa. No se regalan fichas ni sellos.
+
+- node tools/fiesta-visitas.js recorre 40 encuentros con ambas elecciones, CPU y salida, los siete efectos y la recuperación de la partida. node tools/fiesta-despertar.js comprueba los diez escenarios. Comparativas en Chromium a 1180 × 820, 820 × 1180 y 390 × 844. En la prueba de Nara el registro de errores quedó vacío y el renderizador terminó con cero geometrías y texturas.
+- Para Claude queda validar los mandos en iPad, el momento de aparición con niños y la lectura en las curvas más pobladas.
+
 ## 2026-12-28 · [PR #826](https://github.com/bregmar/Kotodama/pull/826) · Fiesta · Diez retos con señales más claras y revisión jugable de los 74 minijuegos
 
 - Revisión individual de Gran Sumo, Matcha, Bola Loca, Galope Loco, Humo de la Suerte, Yukigassen, Trompos de Festival, Kanabō, Ninjas y Protege al Daruma.
