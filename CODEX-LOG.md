@@ -1,5 +1,24 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #837](https://github.com/bregmar/Kotodama/pull/837) · Publicación de Kotodama 2.41 (v445) · Fiesta
+
+Integra #831 a #836 y sincroniza `sw.js` y `version.json`. Los 64 minijuegos de esta entrega completan los 10 de #826. Shibuya estrena el cruce y el expreso. Los diez guardianes ofrecen amuletos y Tanuki permite gastar el excedente en un dado. Las comparativas están en los seis PR.
+
+Pasaron 90 pruebas de Fiesta y la revisión de sintaxis. En Chromium terminaron 74 minijuegos por cada una de las tres dificultades de CPU y se repitieron los 16 retocados al cierre. Se usaron reloj acelerado y modelos reducidos. Se verificaron la migración v444 a v445, 37 archivos de código sin conexión, los dos audios del álbum y tres tamaños de pantalla.
+
+### Seguimiento para Claude y Mario
+
+Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README.md) siguen disponibles desde v444. Son el despertar de los tableros, el álbum familiar, las celebraciones compartidas, el gran final de Carritos y los visitantes secretos. Queda comprobar estos ocho puntos en juego real.
+
+- [ ] Estabilidad. Completar 25 rondas en Kinkaku-ji con iPad, sonido, mando y tacto en `?rendimiento=1`. Comparar las rondas 1, 10, 16 y 25, probar pausa y reanudación y guardar los CSV antes de cerrar el medidor.
+- [ ] Minijuegos. Probar los 74 en familia, anotar si se entiende la primera partida y comprobar la dificultad y las pulsaciones con dos mandos.
+- [ ] Economía y rutas. Contrastar saldos, sellos y uso del dado en Shibuya, Kasuga y Nara. Comprobar la lectura de peajes y destinos al jugar en reversa.
+- [ ] Mapas. Recorrer el puente de carpas en ambos sentidos y comprobar los guardianes, el cruce y el tren. Identificar qué otros tableros se beneficiarían de una interacción propia como la del cruce.
+- [ ] Personajes. Revisar manos, apoyos y contacto en parejas y tríos de alturas distintas, en especial con Hakuryū.
+- [ ] Cinemáticas. Probar una llegada ajustada a cuatro carriles, girar la pantalla y recorrer el álbum con mando tras reanudar una partida.
+- [ ] Sonido. Escuchar los diálogos en ambos idiomas, el ambiente y el tren con altavoces y auriculares. Comprobar que las voces se entiendan durante el festejo.
+- [ ] Materiales. Revisar en Safari el agua en movimiento, el pelaje, la tela y las sombras en planos cercanos y lejanos.
+
 ## 2026-12-28 · [PR #831](https://github.com/bregmar/Kotodama/pull/831) · Fiesta · Reparto de Tanuki para gastar las fichas sobrantes en un dado extra
 
 - Tanuki ofrece un dado adicional por 10 fichas cada cuatro rondas desde la quinta en partidas de más de diez rondas. Solo aparece con al menos 40 fichas y si queda dinero para el sello o las galletas. Tirar gratis es la primera opción. Se mantienen los artículos de la bolsa.
