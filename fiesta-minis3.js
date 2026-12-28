@@ -592,7 +592,14 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
         el.appendChild(word);
       });
       let pista = false;
-      const times = P.map(p => p.cpu ? G.FZ_T(p.cpu, rnd(1.3, 2.6)) : Infinity);
+      const invierno = st.edicion==='d:karuta';
+      const times = P.map(p => {
+        if (!p.cpu) return Infinity;
+        const tiempo = G.FZ_T(p.cpu, rnd(1.3, 2.6));
+        // Deja ver la pista en fácil y al enseñar el primer turno en normal.
+        return invierno && (p.cpu===1 || p.cpu===2 && ronda===1) ?
+          Math.max(tiempo, 2 + rnd(.32,.57)) : tiempo;
+      });
       await F.runLoop(st, t => {
         reloj.marcar(t);
         plano();
@@ -607,7 +614,7 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
           }
         }
         times.forEach((when,i) => {
-          if (t >= when && !lock[i]) pick(i, Math.random() < G.FZ_P(P[i].cpu,.82) ? ans : opts[1 + ri(3)][0], when);
+          if (t >= when && !lock[i]) pick(i, Math.random() < G.FZ_P(P[i].cpu,.82) ? ans : opts[invierno && pista ? 1 : 1 + ri(3)][0], when);
         });
         return aciertos.some(Number.isFinite) || t >= 6 || lock.every(Boolean);
       });

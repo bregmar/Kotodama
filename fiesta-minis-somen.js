@@ -435,7 +435,10 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         if (!p.stun) p.result.textContent = p.escudo ? 'Escudo' : '';
         // La CPU ve la pieza al mismo tiempo y confirma una sola elección.
         if (p.cpu) {
-          p.react = p.stun * ritmo() + windowS * rnd(.23, .93);
+          // Una tanda rápida acorta el recorrido, no el tiempo mínimo
+          // que la compu necesita para reconocer cada plato.
+          const leer = st.edicion==='g:somen' ? [.44, .34, .25][p.cpu-1] * ritmo() : 0;
+          p.react = p.stun * ritmo() + Math.max(leer, windowS * rnd(.23, .93));
           p.pick = Math.random() < Math.max(.53, G.FZ_P(p.cpu, .64)) ? target : 1 - target;
         }
       }

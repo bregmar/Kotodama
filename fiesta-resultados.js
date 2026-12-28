@@ -952,7 +952,7 @@ const marcaGrupo = (id,orden,k) => {
     case 'zabuton': return v===99?'Último cojín':'Ronda '+v;
     case 'shinkansen': return pts(Math.ceil(v/100));
     case 'pesca': return Math.ceil(v/10)+' koi';
-    case 'daruma': return cantidad(v,'toque');
+    case 'daruma': return cantidad(v,orden.valvula ? 'punto' : 'toque');
     case 'sumo': return cantidad(Math.floor(v/100),'victoria');
     case 'kasa': return Number.isFinite(orden.aciertos?.[k]) ? cantidad(orden.aciertos[k],'acierto') : '';
     case 'sensu': return cantidad(Math.floor(v/10),'abanico');
