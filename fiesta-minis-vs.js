@@ -1018,7 +1018,18 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
       P.forEach((p, i) => { p.x0 = p.x; p.z0 = p.z; p.spin0 = p.spin; const q = P[1 - i];
         if (p.cpu) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0) { p.cd = rnd(.25, .5); const dx = q.x - p.x, r = Math.hypot(p.x, p.z); p.inp = r > R * .72 ? -Math.sign(p.x) : (Math.random() < G.FZ_P(p.cpu, .8) ? Math.sign(dx) : 0); } }
         // control: ◀ ▶ mueve en el eje de la pantalla; un poco de atracción al centro (plato cóncavo)
-        // En el último tercio se puede frenar el trompo contravirando antes de salir.
+        // Un contragiro al entrar en ámbar, a cambio de giro. Hay que recuperar el
+        // centro y volver a dirigir hacia él para obtener otro, sin repetir por fotograma.
+        const r = Math.hypot(p.x,p.z), salida = (p.vx*p.x + p.vz*p.z) / Math.max(.01,r);
+        if (r < .55*R) p.rescatado = false;
+        if (!p.rescatado && salida > .4 && p.spin > .06 && p.inp !== p.antes &&
+            p.inp*p.x < 0 && r + .25*salida > .78*R) {
+          const freno = (salida * .62 + .75) / Math.max(.01,r);
+          p.vx -= freno*p.x; p.vz -= freno*p.z; p.spin -= .035;
+          p.rescatado = true; p.frenoHasta = t + .52;
+          C.tone(580, 0, .14, 'sine', .05, 790);
+        }
+        p.antes = p.inp;
         if (Math.abs(p.x) > 1.9 && p.x * p.inp < 0 && p.vx * p.x > 0) p.vx *= Math.exp(-dt * .85);
         p.vx += p.inp * 3 * dt - p.x * .8 * dt; p.vz += -p.z * 1.1 * dt + Math.sin(t * 2.2 + i * 2) * .5 * dt; p.vx *= Math.pow(.6, dt); p.vz *= Math.pow(.6, dt);
         p.x += p.vx * dt; p.z += p.vz * dt; p.spin -= dt * (.022 + Math.hypot(p.vx, p.vz) * .004); });
@@ -1030,8 +1041,9 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
         const danger = Math.hypot(p.x + .25*p.vx,p.z + .25*p.vz) > .78*R;
         p.dial.position.set(p.x,.56,p.z);
         p.dial.geometry.setDrawRange(0,6*Math.round(48*Math.max(0,p.spin)));
-        p.dial.material.color.set(danger ? 0xffa235 : colOf(S0,i));
-        if (danger) aviso(i,p.x > 0 ? 'Izquierda' : 'Derecha','alto');
+        p.dial.material.color.set(p.frenoHasta > t ? 0x6bffca : danger ? 0xffa235 : colOf(S0,i));
+        if (p.frenoHasta > t) aviso(i,'¡Freno!','ya');
+        else if (danger) aviso(i,p.x > 0 ? 'Izquierda' : 'Derecha','alto');
         else aviso(i,'Dirige');
         p.g.rotation.y += dt * (8 + p.spin * 30); const wob = Math.max(0, .35 - p.spin) * 1.6;
         p.g.rotation.z = Math.sin(t * 9) * wob; p.g.rotation.x = Math.cos(t * 9) * wob; p.g.position.set(p.x, .52, p.z);

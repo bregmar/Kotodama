@@ -50,6 +50,7 @@ function abrir(rem) {
 }
 async function elegir(rem, config=()=>{}, choices=[1]) {
   const S=partida(), G={}, calls=[];
+  new Function('K','window',fs.readFileSync('fiesta-boards.js','utf8'))({games:G},{});
   let rutas;
   config(S);
   const inject={S,G,KNM:{shrine:"Templo"},human:()=>true, nexts:k=>S.rev?S.prv[k]:S.nodes[k].nx, distTo:()=>0, feedB:()=>false,

@@ -40,6 +40,8 @@ K.ic = {
 
 // ---------- sonido (sintetizado, sin archivos) ----------
 let AC = null;
+// La lectura del medidor no crea ni reactiva un contexto suspendido.
+K.estadoAudio = () => AC?.state || 'inactivo';
 const ac = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { } return AC; };
 // iOS deja el audio «interrumpido» al volver de otra app: se reanuda con el siguiente toque
 ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { try { if (AC && AC.state !== 'running') AC.resume(); } catch (e) { } }, true));

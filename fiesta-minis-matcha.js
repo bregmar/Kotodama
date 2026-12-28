@@ -162,10 +162,11 @@ const teaRoom = (st, sc, DR) => { const TH = T(), FX2 = G.FZ_FX2, S3 = G.FZ_SCN3
 // La consigna permanece junto al reloj y cada bandeja conserva su propio marcador.
 const PASOS = [
   ['Calienta hasta 80°', 'Pulsa 10 veces para calentar.', 'Calienta'],
-  ['Llena la taza', 'El agua cae sola. Pulsa en verde para pararla.', 'Parar'],
+  ['Llena la taza', 'Para en verde. Si te adelantas, prueba una vez más.', 'Parar'],
   ['Dos cucharadas de té', 'Pulsa cuando la cuchara esté sobre la taza.', 'Echar té'],
   ['Bate hasta hacer espuma', 'Sigue la flecha encendida. Alterna 12 veces.', '']
 ];
+const total = p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35;
 const panel = (st, P, C, anchoPuesto, jugadores) => {
   const layer = document.createElement('div'), v = new (T().Vector3)();
   layer.className = 'mt-guia'; layer.dataset.puestos = P.length;
@@ -185,6 +186,7 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
     .mt-puntos i::before{content:"";display:block;height:100%;background:linear-gradient(#fff496,#ff9725);width:var(--valor);border-radius:inherit}
     .mt-objetivo i::before{position:absolute;top:-2px;height:calc(100% + 4px);left:var(--desde);width:var(--ancho);background:#6cef73;box-shadow:0 0 0 1px #102b30}
     .mt-objetivo i::after{content:"";position:absolute;top:50%;left:var(--valor);transform:translate(-50%,-50%);width:.34em;height:1.1em;border-radius:.25em;background:#fff;box-shadow:0 0 0 2px #152437}
+    .mt-puntos[data-sellos]::after{content:attr(data-sellos);display:block;color:#ffde83;font-size:.82em;margin:.35em auto 0}
     .mt-ya{background:linear-gradient(#257745,#105544);color:#fff8a7;border-color:#f6ffaf}
     .mt-ya i::before{background:#9efa76}
     .mt-guia~.fz-pads .fz-pad.tap{border:4px solid ivory;border-radius:34%;font-size:19px;box-shadow:inset 0 5px 1px #fff4,0 5px 0 #622828,0 8px 10px #27140266;text-shadow:0 2px 3px #200a07aa}
@@ -219,6 +221,10 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
     P.forEach((p, i) => {
       p.pad = p.cpu ? null : botones.shift();
       p.puesto = i;
+      if (k > 1) {
+        // Mostrar lo ya ganado sobre 100, con los mismos pesos que el resultado.
+        p.box.dataset.sellos = Math.round(total(p)) + ' pts';
+      }
       p.label = k === 4 ? null : p.pad?.querySelector('b');
       texto(p.label, accion);
       p.box.classList.toggle('mt-objetivo', !!ancho);
@@ -317,6 +323,13 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.heat++; p.flame.scale.setScalar(.52 + p.heat * .044); p.mon.userData.hitK = .3;
         if (!p.cpu) C.tone(360 + p.heat * 38, 0, .075, 'sine', .06);
       } else if (phase === 2 && !p.stop && p.water > 0) {
+        // Una corrección por taza. El chorro se corta un instante y vuelve sin saltar de nivel.
+        if (p.reanuda > 0) return;
+        if (p.water < minAgua && !p.segunda) {
+          p.segunda = true; p.reanuda = .38; p.stream.visible = false;
+          if (!p.cpu) C.tone(345, 0, .13, 'sine', .045, 515);
+          return;
+        }
         p.stop = true; p.stream.visible = false;
         if (!p.cpu) verde(p) ? C.sfx.coin(1) : C.sfx.hit();
       } else if (phase === 3 && p.scoops < 2 && !p.cool) {
@@ -375,29 +388,33 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.ladle.position.set(.79, 1.46, .57); p.ladle.rotation.y = PI; p.tea.material.color.copy(azul);
         p.meta = .7 + G.FZ_K(p.cpu, 'e', rnd(-.2, .2));
       });
-      await paso(2, 5, (p, i, t, dt) => {
+      await paso(2, 5.45, (p, i, tiempo, dt) => {
         if (!p.stop) {
           // Verter en dos tiempos. El chorro se afina al entrar en verde.
           // Se conservan los 4,3 s del paso y la misma curva para el mando y la CPU.
+          const pausa = Math.min(dt, p.reanuda || 0);
+          p.reanuda = (p.reanuda || 0) - pausa;
+          p.demora = (p.demora || 0) + pausa;
+          const t = tiempo - p.demora;
           const u = Math.max(0, Math.min(1, (t - .42) / 4.3));
           p.water = u < .53 ? u * minAgua / .53 : u < .83 ?
             minAgua + (u - .53) * (maxAgua - minAgua) / .30 : maxAgua + (u - .83) * (1 - maxAgua) / .17;
-          if (p.cpu && p.water >= p.meta) input(i);
+          if (p.cpu && p.water >= p.meta && !p.reanuda) input(i);
           if (p.water === 1) p.stop = true;
         }
         const ya = verde(p);
-        p.ladle.rotation.z = p.stop ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, t * 2);
+        p.ladle.rotation.z = p.stop || p.reanuda ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, tiempo * 2);
         p.ladle.visible = !p.stop || p.ladle.rotation.z < 0;
         level(p, Math.max(.02, p.water));
         p.tea.material.opacity = Math.min(.95, p.water * 5);
-        p.stream.visible = !p.stop && p.water > 0;
+        p.stream.visible = !p.stop && !p.reanuda && p.water > 0;
         if (p.stream.visible) {
           p.stream.scale.x = p.stream.scale.z = ya ? .72 : 1;
           const top = 1.39, bot = p.bowl.position.y + liqY(p.f) * p.bowl.scale.y;
           p.stream.scale.y = top - bot; p.stream.position.set(p.bowl.position.x, (top + bot) / 2, p.bowl.position.z);
         }
         borde(p, ya);
-        const msg = p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? (p.water > .47 ? 'Casi' : 'Espera') : '¡Tarde!');
+        const msg = p.reanuda ? '¡Otra vez!' : p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? (p.water > .47 ? 'Casi' : 'Espera') : '¡Tarde!');
         hud.estado(p, msg, p.water, { luz: ya && !p.stop, listo: p.stop, bien: ya });
       }, p => p.stop, p => {
         const distancia = Math.abs(p.water - .7);
@@ -413,7 +430,9 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       const radio = margen / (2 * alcance);
       await paso(3, 8, (p, i, t, dt) => {
         const fase = (t / 1.65) % 2;
-        const dx = -Math.cos(fase * PI) * alcance;
+        // El cucharón se frena al pasar sobre el cuenco, sin cambiar el ritmo de cada pasada.
+        const u = -Math.cos(fase * PI);
+        const dx = u * (.56 + .44*u*u) * alcance;
         p.cool = Math.max(0, p.cool - dt);
         if (!p.cool || !p.acierto) p.spoon.position.x = p.bowl.position.x + dx;
         p.spoon.position.y = 1.13; p.spoon.position.z = p.bowl.position.z + .1;
@@ -435,7 +454,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.tea.material.color.lerp(p.scoops ? jade : azul, Math.min(1, dt * 4));
         borde(p, ya || carga);
         const cuenta = p.scoops + '/2';
-        hud.estado(p, (p.scoops === 2 ? 'Listo ' : carga ? '¡Bien! ' : p.cool ? 'Otra vez ' : ya ? '¡Ya! ' : '') + cuenta,
+        hud.estado(p, (p.scoops === 2 ? 'Listo ' : carga ? '¡Bien! ' : p.cool ? 'Otra vez ' : ya ? '¡Ya! ' : 'Espera ') + cuenta,
           (p.spoon.position.x - p.bowl.position.x) / (2 * alcance) + .5, { luz: ya, listo: p.scoops === 2 });
       }, p => p.scoops === 2 && !p.cool, p => p.scoops * 50, .5 - radio, radio * 2);
 
@@ -471,7 +490,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       P.forEach(p => p.whisk.visible = false);
     }
     // el maestro camina a cada puesto, levanta la taza, la prueba con una reverencia y da su calificación
-    judge.visible = true; await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
+    judge.visible = true; await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(total);
     const walk = async (to, ms) => { const from = judge.position.clone(), a = Math.atan2(to.x - from.x, to.z - from.z); if (from.distanceTo(to) > .2) { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(a - r0), Math.cos(a - r0)) * k; }); }
       await st.tween(ms, (k) => judge.position.lerpVectors(from, to, k)); };
     const stars = [], post = st.post; st.post = null; // el guardián de encuadre alejaría los acercamientos

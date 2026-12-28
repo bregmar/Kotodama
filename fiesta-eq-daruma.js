@@ -44,8 +44,21 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       -Math.PI / 2 - .15, .30), new TH.MeshBasicMaterial({ color: 0xffc83e, transparent: true, opacity: .9, depthWrite: false }));
     centro.rotation.order = 'YXZ'; centro.rotation.x = -Math.PI / 2; centro.position.y = .073;
     sc.add(centro);
+    // La banda interior marca el bloqueo normal. La proyección sobre el suelo
+    // sigue al abanico y enseña qué bolsas se devuelven con una ráfaga.
+    const abanico = (desde, hasta, arco, color) => {
+      const g = new TH.Mesh(new TH.RingGeometry(desde,hasta,32,1,-Math.PI/2-arco,2*arco),
+        new TH.MeshBasicMaterial({ color, transparent:true, depthWrite:false, opacity:.24 }));
+      g.rotation.order = 'YXZ'; g.rotation.x = -Math.PI/2; g.position.y = .06;
+      sc.add(g); return g;
+    };
+    const pasivo = abanico(cerca,lejos,.42,0xffedb7);
+    const soplo = abanico(lejos+.05,RA-.4,1,0x53e5ff);
     const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .95 : .78, halfW = RA + 1.2, halfH = RA * .8 + 2.6;
-    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.2), at = V3(0, 1, RA * .32); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    // En iPad apaisado el mando único queda centrado debajo del tercer lanzador.
+    const mandoCentral = !tall && S0.pl.filter(p => p.kind === 'human').length === 1;
+    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.2);
+    const at = V3(0, 1, RA * (mandoCentral ? .55 : .32)); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xd8c8a6, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'yuyake', { c: V3(0, 0, -7), back: V3(0, 0, -1), floorCol: '#d8c8a6', floorKind: 2 });
     // tarima de piedra del daruma, arco de lanzamiento y fondo de templo
@@ -75,7 +88,9 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       bags.push({ b, a: p.a, r: RA - .4, st: 'in', react: reaction + rnd(-.045, .045), p, spin: V3(rnd(-8, 8), rnd(-8, 8), 0), vy: 0, y: 1 }); act(p.mon, 'throw', .5); C.tone(420, 0, .08, 'triangle', .04, 600); };
     // Una bolsa que ya rebasó el abanico tampoco admite una ráfaga manual.
     const alcanzable = q => q.st === 'in' && q.r > cerca && Math.abs(angD(q.a, Gd.a)) < 1;
-    const gust = () => { if (!st._fzGo || Gd.cd > 0) return; Gd.cd = 4.5; Gd.gust = .45; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
+    const gust = () => {
+      // Un toque en vacío no cuesta la única defensa de los próximos 4,5 s.
+      if (!st._fzGo || Gd.cd > 0 || !bags.some(alcanzable)) return; Gd.cd = 4.5; Gd.gust = .45; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
       bags.forEach(q => { if (alcanzable(q)) { q.st = 'out'; q.vy = 3; Gd.blocks++; } }); scb.set(1, Gd.blocks); };
     // El guardián se compromete con una trayectoria visible. Conserva la
     // puntería hasta que la bolsa rebota o rebasa el arco del abanico.
@@ -169,6 +184,11 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       for (let n = 0; n < steps && !won; n++) simular(dt / steps);
       pads.cd(gI, 1 - Gd.cd / 4.5);
       const alcance = !Gd.cd && bags.some(alcanzable);
+      pasivo.rotation.y = soplo.rotation.y = Gd.a;
+      pasivo.material.opacity = .68;
+      soplo.visible = !Gd.cd || Gd.gust > 0;
+      soplo.material.opacity = Gd.gust > 0 ? .52 * Gd.gust / .45 : alcance ? .34 : .13;
+      soplo.material.color.set(alcance || Gd.gust > 0 ? 0x7bffd4 : 0x379ad6);
       pads.aviso(gI, Gd.cd ? 'espera' : alcance ? 'ya' : 'mueve', Gd.cd ? Math.ceil(Gd.cd) + ' s' : alcance ? '¡Sopla!' : 'Ráfaga');
       // Una sola sacudida por ráfaga, con entrada y salida suaves.
       const cast = 1 - Gd.gust / .45;

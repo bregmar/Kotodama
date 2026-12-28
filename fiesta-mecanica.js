@@ -521,9 +521,27 @@ const descubrir = async (A, n) => {
 };
 
 // ---------- ganchos que llama fiesta.js ----------
-MEC.setup = (st, S) => { S.mec = S.mec || {}; S.mecX = {}; if (off()) return; try { FOX.setup(st, S); } catch (e) { console.warn('zorro', e); } const d = D(S); if (!d) return; try { d.setup && d.setup(st, S); } catch (e) { console.warn('mecánica', e); } };
-MEC.refresh = (S) => { if (off() || !S.mecX) return; FOX.refresh(S); const d = D(S); if (!d) return; try { d.refresh && d.refresh(S); } catch (e) { console.warn('mecánica', e); } };
-MEC.round = async (A) => { const S = A.S, d = D(S); if (!d || off() || !d.round || S.test) return; try { await d.round(A); } catch (e) { console.warn('mecánica', e); } };
+MEC.setup = (st, S) => {
+  S.mec = S.mec || {}; S.mecX = {};
+  if (off()) return;
+  try { FOX.setup(st, S); } catch (e) { console.warn('zorro', e); }
+  try { D(S)?.setup?.(st, S); } catch (e) { console.warn('mecánica', e); }
+  try { G.FZ_DESPERTAR?.setup(st, S); } catch (e) { console.warn('despertar', e); }
+};
+MEC.refresh = (S) => {
+  if (off() || !S.mecX) return;
+  FOX.refresh(S);
+  try { D(S)?.refresh?.(S); } catch (e) { console.warn('mecánica', e); }
+  try { G.FZ_DESPERTAR?.refresh(S); } catch (e) { console.warn('despertar', e); }
+};
+MEC.round = async (A) => {
+  const S = A.S;
+  if (off() || S.test) return;
+  try { await D(S)?.round?.(A); } catch (e) { console.warn('mecánica', e); }
+  if (!S.st.dead) {
+    try { await G.FZ_DESPERTAR?.round(A); } catch (e) { console.warn('despertar', e); }
+  }
+};
 MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n = S.nodes[S.pl[i].pos]; if (n.k === 'blue') {
     try { await descubrir(A, n); } catch (e) { console.warn('recuerdo', e); }
     if (G._fz && G._fz() !== S) return;

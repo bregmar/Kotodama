@@ -1,0 +1,718 @@
+// El segundo paisaje de cada tablero. No hay texturas externas, luces nuevas ni
+// temporizadores sueltos. Cada pieza pertenece al escenario que la creó.
+(function () {
+'use strict';
+const G = K.games, T = () => window.THREE, B = () => G.FZ_FX2.B();
+const pi = Math.PI, oro = 0xffbe45, marfil = 0xfff6ce, laca = 0xab231f, tinta = 0x311e38;
+const mezcla = (a, b, k) => a + (b - a) * k;
+const suave = (a, b, x) => {
+  const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+const pieza = (b, brillo = .14) => b.mesh({cast: false, m: {
+  emissive: 0xffab55, emissiveIntensity: brillo, roughness: .58
+}});
+// En las caras y las escamas conservamos las normales suaves de los
+// elipsoides. El resto de la misma malla conserva aristas de papel doblado.
+function figura() {
+  const b=B(), esferas=[];
+  return {
+    seg(...args) { b.seg(...args); return this; },
+    add(tipo,...args) {
+      if(tipo==='sph')esferas.push(args);
+      else b.add(tipo,...args);
+      return this;
+    },
+    mesh(opt) {
+      if(!esferas.length)return b.mesh(opt);
+      const TH=T(), molde=new TH.SphereGeometry(.5,12,9).toNonIndexed();
+      for(const args of esferas)b.add(molde,...args);
+      const m=b.mesh(opt), n=m.geometry.attributes.normal, origen=molde.attributes.normal;
+      const o=new TH.Object3D(), v=new TH.Vector3(), inv=new TH.Matrix4();
+      let j=n.count-esferas.length*origen.count;
+      for(const [,,,sx,sy,sz,,ry=0,rx=0,rz=0] of esferas) {
+        o.rotation.set(rx,ry,rz,'YXZ');
+        o.scale.set(sx,sy,sz);
+        o.updateMatrix();
+        inv.copy(o.matrix).invert().transpose();
+        for(let i=0;i<origen.count;i++) {
+          v.fromBufferAttribute(origen,i).transformDirection(inv);
+          n.setXYZ(j++,v.x,v.y,v.z);
+        }
+      }
+      m.material.flatShading=false;
+      return m;
+    }
+  };
+}
+// Un escenario, una paleta de luz, una leyenda. Las leyendas son encuentros
+// ficticios inspirados en el folclore japonés, sin recompensas de economía.
+const fiestas = {
+  sensoji:   ['El desfile de las linternas', 'El gato de las dos colas', 'Nekomata guarda una llama en cada pata.', 0xffb496, 0xfd6b4e, 0x853a79],
+  chureito:  ['La primavera del Fuji', 'El guardián de la montaña', 'El abanico de Tengu despierta los cerezos.', 0xffdeeb, 0xff86be, 0x7174c8],
+  katsuoji:  ['La danza de los darumas', 'Un paraguas con un solo ojo', 'Kasa-obake salta entre los deseos.', 0xffc681, 0xff512e, 0xb4433d],
+  kinkakuji: ['El paso de las carpas', 'El dragón de la marea', 'Ryūjin devuelve una perla al lago.', 0xffae73, 0xffb232, 0x303682],
+  ginkakuji: ['El espejo de luna', 'El conejo de la luna', 'Tsuki no Usagi prepara mochi entre las nubes.', 0xb1d7ff, 0xaefbff, 0x454499],
+  yasaka:    ['El baile de los abanicos', 'El trueno de verano', 'Raijū viaja de tambor en tambor.', 0xffc4aa, 0xff8a40, 0x703fd3],
+  nara:      ['El arco de glicinas', 'El mensajero de los dioses', 'Un ciervo blanco inclina la cabeza.', 0xffdfac, 0xd79cff, 0x527f87],
+  shibuya:   ['La constelación de neón', 'La última luz de la ciudad', 'Kitsune cruza entre letreros con sus tres colas.', 0xbfbaff, 0x51fafd, 0x7034d4],
+  kasuga:    ['El sendero de las luciérnagas', 'La voz del bosque', 'Un kodama responde desde los cedros.', 0xffdfa1, 0xe2ff78, 0x1a8e92],
+  zojoji:    ['El viento de los molinillos', 'El ave del amanecer', 'Hōō dibuja el sol con sus alas.', 0xffb497, 0xffdd71, 0xb25596]
+};
+
+function farol(b, x, y, z, r, c) {
+  b.add('sph', x,y,z, r,r*1.21,r,c);
+  for (const d of [-1,1]) {
+    b.add('cyl', x,y+d*.56*r,z, r*.68,r*.13,r*.68,tinta);
+    b.add('cyl', x,y+d*.44*r,z, r*.76,r*.07,r*.76,oro);
+  }
+  b.add('cyl6', x,y-.79*r,z, .12*r,.36*r,.12*r,laca);
+  b.add('ico', x,y-.67*r,z, .2*r,.19*r,.2*r,oro);
+}
+function flor(b,x,y,z,r,c,n=5) {
+  for (let i=0;i<n;i++) {
+    const a = pi*2*i/n;
+    b.add('ico', x+Math.sin(a)*r*.27,y+Math.cos(a)*r*.27,z, .45*r,.65*r,.25*r,c,0,0,-a);
+  }
+  b.add('cyl6', x,y,z+r*.1, r*.28,r*.18,r*.28,oro,0,pi/2);
+}
+function daruma(b,x,y,r) {
+  b.add('sph',x,y,0,r,r,r,0xed3a26);
+  b.add('sph',x,y+r*.07,r*.26,.81*r,.61*r,.55*r,marfil);
+  for(const d of [-1,1]) {
+    b.add('cyl6',x+d*r*.155,y+r*.085,r*.51,.125*r,.055*r,.125*r,tinta,0,pi/2);
+    b.add('box',x+d*r*.16,y+r*.19,r*.5,.2*r,.051*r,.05*r,tinta,0,0,d*.24);
+    b.add('box',x+d*r*.11,y-r*.072,r*.51,.21*r,.048*r,.05*r,tinta,0,0,-d*.31);
+    b.add('box',x+d*r*.16,y-r*.31,r*.355,.054*r,.14*r,.056*r,oro,0,0,-d*.25);
+  }
+}
+function abanico(b,x,y,r,base,c) {
+  for(let i=-4;i<=4;i++) {
+    const a=base+i*.218;
+    const p=(t)=>[x+t*r*Math.sin(a),y+t*r*Math.cos(a),i*.013];
+    b.add('box', ...p(.69),r*.226,r*.635,.09,i%2?marfil:c,0,0,-a);
+    b.add('box', ...p(.975),r*.226,r*.075,.12,oro,0,0,-a);
+    b.seg(p(0),p(.57),.05,.045,0xbc6333);
+  }
+}
+// Dos mallas combinadas por escena. El movimiento relativo es distinto en
+// cada tablero y durante el saludo se abre un hueco central para el espíritu.
+function altar(id,c) {
+  const base=B(), rueda=B(), TH=T(), raiz=new TH.Group();
+  let mover;
+  switch (id) {
+    case 'sensoji':
+      for (let i=-3;i<=3;i++) {
+        const x=i*.87,y=1.25+x*x*.129;
+        if(i<3)base.seg([x,y,0],[x+.87,1.25+(x+.87)**2*.129,0],.034,.034,tinta);
+        farol(rueda,x,y-.57,0,i===0?1.14:.7,i%2?marfil:c);
+      }
+      mover=(g,t)=>{g.rotation.x=.16*Math.sin(t*1.9); g.rotation.z=.05*Math.sin(t);};
+      break;
+    case 'chureito':
+    case 'nara': {
+      const wisteria=id==='nara';
+      for(const d of [-1,1]) {
+        const ramas=[[1.95,-1.24],[2.35,.26],[1.81,1.18],[.74,1.74],[.06,1.84]];
+        for(let i=1;i<ramas.length;i++) {
+          const [x,y]=ramas[i], [a,b]=ramas[i-1];
+          base.seg([a*d,b,0],[x*d,y,0],.27-.036*i,.22-.036*i,wisteria?0x76403b:0x5b263a);
+          base.seg([x*d,y,0],[(x+.45)*d,y+.49,0],.103,.038,0x76403b);
+          flor(base,(x+.42)*d,y+.48,0,.71,i%2?c:marfil);
+          if(wisteria) for(let j=0;j<5;j++) {
+            const r=.39-.048*j;
+            rueda.add('ico',x*d,y-.18-.23*j,.1,r,r*1.35,r,j<3?0xa575ee:0xf8bbff);
+            rueda.add('ico',(x+.32)*d,y+.1-.2*j,.17,r,r*1.15,r,j<3?0xb283fa:0xebd5ff);
+          } else {
+            flor(rueda,x*d,y,.22,.72,c);
+            flor(rueda,(x+.36)*d,y-.14,.28,.45,0xffdeed);
+          }
+        }
+      }
+      mover=(g,t)=>{g.rotation.x=.12*Math.sin(t);g.position.x=.09*Math.sin(t*1.71);};
+      break;
+    }
+    case 'katsuoji':
+      for(let i=-2;i<=2;i++) {
+        const x=i*1.05,y=-.6+.2*i*i;
+        base.add('cyl',x,y-.65,0,1.08,.16,1.08,tinta).add('cyl',x,y-.55,0,1,.06,1,oro);
+        daruma(rueda,x,y,i===0?1.36:1);
+      }
+      mover=(g,t)=>{g.rotation.z=.109*Math.sin(t*3);g.position.y=.24*Math.sin(t*3)**2;};
+      break;
+    case 'kinkakuji':
+    case 'ginkakuji': {
+      const solar=id==='kinkakuji';
+      if(solar) base.add('tor',0,.48,-.53,2.79,2.79,.73,c);
+      for(let i=-9;i<=9;i++) {
+        const a=i*(solar ? .316:.245);
+        const x=Math.sin(a)*1.86,y=.48-Math.cos(a)*1.86;
+        if(solar) base.add('box',x,y,-.53,.1,.35,.13,oro,0,0,a);
+        else base.add('ico',x,y,-.45,.55+.3*Math.cos(a),.76,.43,c,0,0,a);
+      }
+      for(const d of [-1,1])for(let i=0;i<5;i++) {
+        rueda.add('sph',d*(.49+i*.47),-1.24+.22*Math.sin(i),.2-i*.08,1.28,.34,.52,solar?marfil:i%2?0xb39cfe:marfil,0,0,d*.22);
+        rueda.add('sph',d*(.6+i*.44),-1.51,.1,1.15,.16,.4,solar?oro:c);
+      }
+      mover=(g,t)=>{g.position.x=.16*Math.cos(t);g.rotation.z=.05*Math.sin(t*1.46);};
+      break;
+    }
+    case 'yasaka':
+      for(const d of [-1,1]) {
+        base.add('cyl12',d*1.76,-.49,0,1.27,.88,1.27,laca,0,pi/2);
+        base.add('cyl12',d*1.76,-.49,.49,1.19,.13,1.19,marfil,0,pi/2);
+        flor(base,d*1.76,-.49,.58,.8,c);
+        abanico(rueda,d*1.24,0,1.76,d*.38,c);
+      }
+      mover=(g,t)=>{g.rotation.y=.35*Math.cos(t*1.72);g.position.y=.13*Math.sin(t*3);};
+      break;
+    case 'shibuya':
+      for(let i=0;i<8;i++) {
+        const a=i*pi/4;
+        base.add('box',Math.sin(a)*1.91,Math.cos(a)*1.91,-.31,1.6,.13,.14,i%2?0xff4a9f:c,0,0,-a);
+        rueda.add('ico',Math.sin(a)*2.33,Math.cos(a)*2.33,0,.25,i%2 ? .54:1.17,.24,i%2?c:0xc877fc,0,0,-a);
+      }
+      mover=(g,t)=>{g.rotation.z=t*.46;};
+      break;
+    case 'kasuga':
+      for(const d of [-1,1])for(let i=0;i<3;i++) {
+        const x=d*(1.28+i*.59),y=.31+i*.57;
+        base.add('cyl6',x,y-1.05,0,.14,2.1,.14,0x334444);
+        base.add('box',x,y,0,.44,.74,.44,c);
+        base.add('cone4',x,y+.53,0,1.02,.43,1.02,0x245356,pi/4);
+        base.add('box',x,y-.43,0,.59,.12,.59,tinta);
+        for(const h of [-.21,.21])base.add('box',x+h,y,.22,.053,.74,.055,tinta);
+        rueda.add('ico',x,y-.48,.77,.16,.22,.18,marfil);
+        rueda.add('ico',x+.33,y+.6,.49,.1,.15,.1,oro);
+      }
+      mover=(g,t)=>{g.position.y=.41*Math.sin(t*1.7);g.position.x=.29*Math.cos(t);};
+      break;
+    case 'zojoji':
+      base.add('cyl',0,-1,-.29,.14,3,.14,tinta);
+      for(let i=0;i<8;i++) {
+        const a=i*pi/4;
+        rueda.add('cone4',1.11*Math.sin(a),1.11*Math.cos(a),0,1.48,2.16,.46,[c,0xff5853,marfil,0x39ddd8][i%4],.24,0,pi-a);
+      }
+      rueda.add('sph',0,0,.2,.49,.49,.48,oro);
+      mover=(g,t)=>{g.rotation.z=-t*1.42;};
+      break;
+  }
+  const movil=pieza(rueda);
+  raiz.add(pieza(base),movil);
+  return {raiz,animar(t){mover(movil,t);}};
+}
+
+// Los visitantes tienen cuerpo y cabeza separados para poder hacer la
+// reverencia sin deformar la silueta. Solo creamos el del tablero sorteado.
+function espiritu(id) {
+  const TH=T(), raiz=new TH.Group(), cabeza=figura(), cuerpo=figura();
+  const [pelo,marca] = {
+    sensoji:[0x41345d,0xff6653],chureito:[0xe24830,0x313768],
+    katsuoji:[0xfb8135,0xf95355],kinkakuji:[0x57ddbd,0x1b789d],
+    ginkakuji:[0xfff5ef,0xfb98b7],yasaka:[0x5dbcea,0xffbf22],
+    nara:[0xffe8c9,0x96512b],shibuya:[0xff992b,0xf13c30],
+    kasuga:[0xc3f8cc,0x39975d],zojoji:[0xf6532a,0xffbf20]
+  }[id];
+  const ojo=(x,y,z,r)=>{
+    cabeza.add('sph',x,y,z,r*.91,r*1.17,r*.69,0x221a3a);
+    cabeza.add('sph',x-r*.12,y+r*.21,z+r*.3,r*.31,r*.31,r*.25,0xffffff);
+  };
+  if(id==='katsuoji') {
+    cabeza.add('cone',0,.24,0,2.15,1.34,2.15,pelo);
+    cabeza.add('cyl',0,-.37,0,2.16,.16,2.16,laca);
+    cabeza.add('sph',0,.9,0,.23,.22,.22,oro);
+    cabeza.add('sph',0,.02,.88,.81,.81,.36,marfil);
+    ojo(0,.02,1.05,.46);
+    cabeza.add('sph',.18,-.58,.71,.4,.58,.23,marca,0,0,.37);
+    cuerpo.add('tcyl',0,-.75,0,.26,1.02,.24,0xb57b43);
+    cuerpo.add('box',0,-1.27,.1,.48,.21,.73,tinta);
+    cuerpo.add('box',0,-1.13,.1,.5,.14,.75,laca);
+  } else {
+    const ave=id==='zojoji', gato=id==='sensoji', bosque=id==='kasuga', conejo=id==='ginkakuji';
+    const zorro=id==='shibuya', rayo=id==='yasaka', dragon=id==='kinkakuji', ciervo=id==='nara', tengu=id==='chureito';
+    cabeza.add('sph',0,.04,0,1.68,1.46,1.46,pelo);
+    cuerpo.add('sph',0,-.71,0,1.25,1.45,1.21,pelo);
+    cuerpo.add('sph',0,-.82,.32,.91,.99,.73,marfil);
+    cuerpo.add('tor',0,-.4,0,1.11,1.09,1.1,laca,0,pi/2);
+    cuerpo.add('sph',0,-.5,.74,.31,.31,.28,oro);
+    cuerpo.add('box',0,-.54,.88,.21,.038,.042,tinta);
+    if (!ave && !tengu && !bosque) {
+      cabeza.add('sph',0,-.21,.53,.91,.58,.61,marfil);
+      cabeza.add('sph',0,-.13,.84,.22,.15,.13,tinta);
+      cabeza.add('sph',0,-.3,.84,.15,.13,.09,0xc22b39);
+    }
+    for(const d of [-1,1]) {
+      ojo(d*.37,.071,.636,bosque && d===1 ? .38:.296);
+      cabeza.add('sph',d*.57,-.114,.525,.27,.129,.12,0xff8e8c);
+      cuerpo.add('sph',d*.36,-1.26,.32,.47,.39,.59,ciervo?tinta:marfil);
+      cuerpo.add('sph',d*.61,-.69,.46,.41,.61,.53,pelo,0,0,d*.47);
+      if (gato||zorro||rayo||dragon) {
+        cabeza.add('cone',d*.574,.61,0,.79,.99,.65,pelo,0,0,-d*.39);
+        cabeza.add('cone',d*.604,.691,.157,.415,.55,.36,marca,0,0,-d*.39);
+        cabeza.add('box',d*.35,.326,.57,.21,.066,.074,marca,0,0,d*.36);
+      }
+      if(gato) {
+        cuerpo.add('sph',d*.86,-.48,.68,.26,.39,.25,oro);
+        cuerpo.add('cone',d*.91,-.21,.68,.23,.45,.23,0xff5325,0,0,-d*.32);
+      }
+      if(gato||zorro) {
+        cuerpo.add('sph',d*.92,-.48,-.39,.73,1.78,.67,pelo,0,0,-d*.67);
+        cuerpo.add('cone',d*1.53,.29,-.38,.51,.61,.53,marfil,0,0,-d*.67);
+        cabeza.seg([d*.53,-.18,.62],[d*1.03,-.13,.61],.036,.019,marca);
+      }
+      if(conejo||ciervo) {
+        const x=d*(conejo ? .42:.86), y=conejo?1:.44, h=conejo?1.48:.89, r=conejo ? .24:1.02;
+        cabeza.add('sph',x,y,0,.49,h,.38,pelo,0,0,-d*r);
+        cabeza.add('sph',x,y,.078,.33,h*.86,.31,0xffacb8,0,0,-d*r);
+      }
+      if(ciervo||dragon) {
+        const color=ciervo?marca:oro;
+        cabeza.seg([d*.41,.5,-.07],[d*.58,1.31,-.12],.18,.121,color);
+        cabeza.seg([d*.5,.86,-.12],[d*.89,1.17,-.13],.119,.085,color);
+        cabeza.seg([d*.89,1.17,-.13],[d*.91,1.41,-.17],.085,.041,color);
+        cabeza.add('sph',d*.58,1.31,-.12,.15,.15,.15,oro);
+      }
+      if(tengu||ave)for(let i=0;i<5;i++) {
+        const a=.74+i*.25;
+        cuerpo.add('sph',d*(.43+Math.sin(a)*.84),-.49+Math.cos(a)*.84,-.27, .44, 2.23-i*.23,.25,
+          i%2?(ave?0xff9326:0x573b73):marca,0,0,-d*a);
+      }
+      if(rayo)for(let i=0;i<3;i++) cuerpo.add('cone4',d*(.78+i*.27),-.58+i*.32,-.22,.47,.95,.32,marca,0,0,-d*(i===1?1.89:.46));
+      if(dragon) {
+        cabeza.seg([d*.19,-.21,.83],[d*1.11,-.36,.9],.061,.041,oro);
+        cabeza.seg([d*1.11,-.36,.9],[d*1.32,-.09,.77],.041,.023,oro);
+      }
+    }
+    if(tengu) {
+      cabeza.add('cyl6',0,.751,0,.59,.317,.57,tinta);
+      cabeza.add('sph',0,-.1,.92,.35,.34,.99,0xab2426);
+      cabeza.add('box',0,-.36,.64,.33,.065,.122,marfil);
+      abanico(cuerpo,-.66,-.67,.72,-.98,0x53b41f);
+    }
+    if(ave) {
+      cabeza.add('cone',0,-.163,.789,.41,.58,.46,oro,0,1.74);
+      for(let i=-1;i<=1;i++)cabeza.add('sph',i*.26,.875,0,.26,.73,.31,oro,0,0,-i*.53);
+    }
+    if(zorro) {
+      cuerpo.add('sph',-.94,-.04,-.61,.59,2.21,.51,pelo,0,0,.36);
+      cuerpo.add('cone',-1.34,1,-.61,.378,.59,.32,marfil,0,0,.36);
+    }
+    if(bosque) {
+      cabeza.add('sph',0,-.26,.681,.19,.22,.09,tinta);
+      cabeza.seg([0,.69,0],[.12,1.07,.01],.099,.079,marca);
+      cabeza.add('sph',.34,1.11,0,.92,.28,.52,0x5cbd40,0,0,.51);
+      flor(cabeza,-.36,.87,.15,.56,marfil);
+    }
+    if(conejo) {
+      cuerpo.add('cyl',-.71,-.72,.81,.13,1.19,.13,0xc17b4a,0,0,.22);
+      cuerpo.add('cyl',-.84,-.26,.82,.29,.82,.29,0xdb9854,0,0,1.79);
+    }
+    if(dragon) cuerpo.add('sph',0,-.89,.93,.61,.61,.61,0x94f5ff);
+  }
+  const cara=pieza(cabeza,.045);
+  raiz.add(pieza(cuerpo,.045),cara);
+  return {raiz,cara};
+}
+
+// Una carpa tiene una cola articulada y aletas de dos colores. Las otras
+// comparten tanto la geometría como el material, incluso en la estela.
+function carpa() {
+  const TH=T(), raiz=new TH.Group(), b=figura(), cola=figura();
+  b.add('sph',0,0,.08,1.18,1.19,2.59,0xffac21)
+    .add('sph',0,-.16,.11,1.09,.96,2.43,0xffed9d)
+    .add('sph',0,.22,.87,.77,.59,.83,0xfc5023)
+    .add('sph',0,.11,-.95,.63,.68,.93,0xfc7f13)
+    .add('sph',0,.53,-.29,.125,.64,1.24,0xf86620,0,.24)
+    .add('sph',0,.612,-.29,.119,.56,1.11,oro,0,.24)
+    .add('tor',0,-.129,1.333,.28,.205,.24,0xff8133,0,.24)
+    .add('sph',0,-.129,1.328,.266,.19,.09,0x72321e);
+  for(const d of [-1,1]) {
+    b.add('sph',d*.438,.1,.846,.258,.281,.241,marfil)
+      .add('sph',d*.483,.107,.904,.194,.228,.178,tinta)
+      .add('sph',d*.526,.168,.955,.073,.083,.072,0xffffff)
+      .add('sph',d*.72,-.136,-.136,.568,.137,1.11,0xf76c26,d*.76,0,d*.22)
+      .add('sph',d*.81,-.1,-.22,.44,.111,1.05,0xffdf52,d*.76,0,d*.22);
+    b.seg([d*.164,-.136,1.243],[d*.43,-.326,1.39],.054,.026,oro);
+    b.seg([d*.43,-.326,1.39],[d*.55,-.267,1.4],.036,.016,oro);
+    for(let i=0;i<4;i++) {
+      const z=.43-i*.34, x=.53-z*z*.15;
+      b.add('ico',d*x,.252,z,.146,.327,.456,i%2?0xffd434:0xfc7021);
+      b.add('ico',d*x*.76,.415,z-.166,.197,.237,.356,0xffe683);
+    }
+    cola.add('sph',0,d*.27,-.473,.21,.52,1.35,0xf77521,0,d*.584);
+    cola.add('sph',0,d*.41,-.611,.18,.43,1.13,0xffd73f,0,d*.65);
+    cola.add('sph',0,d*.67,-.894,.14,.232,.52,marfil,0,d*.63);
+  }
+  const aleta=pieza(cola,.21);
+  aleta.position.set(0,.124,-1.175);
+  raiz.add(pieza(b,.17),aleta);
+  return raiz;
+}
+function pasoCarpas(S) {
+  const TH=T(), inicio=S.nodes.findIndex(n=>n.br==='arch' && n.x<0), fin=S.shrineAt;
+  if (inicio<0 || !S.prv?.[fin] || S.nodes[inicio].nx.includes(fin)) return;
+  const a=S.pts[inicio], b=S.pts[fin], dx=b.x-a.x, dz=b.z-a.z, L=Math.hypot(dx,dz);
+  const raiz=new TH.Group(), puente=B(), guias=[B(),B()], peces=[], tramos=26, borde=1.02/L;
+  raiz.position.set(a.x,0,a.z);
+  raiz.rotation.y=Math.atan2(dx,dz);
+  const altura=(q)=>mezcla(a.y,b.y,q)+.3+2.36*Math.sin(pi*suave(0,1,q));
+  const z=i=>borde+(1-2*borde)*i/tramos;
+  for(let i=0;i<tramos;i++) {
+    const p=z(i), q=z(i+1), y=altura(p), Y=altura(q);
+    const centro=L*(p+q)*.5, h=(y+Y)*.5, largo=Math.hypot(L*(q-p),Y-y)+.012;
+    const pitch=-Math.atan2(Y-y,L*(q-p));
+    puente.add('box',0,h-.134,centro,1.99,.19,largo,0xaf4222,0,pitch)
+      .add('box',0,h-.048,centro,1.94,.094,largo-.022,i%2?0xf39b32:0xffc64b,0,pitch);
+    for(const d of [-1,1]) {
+      puente.add('box',d*.76,h+.008,centro,.074,.042,largo,marfil,0,pitch);
+      puente.seg([d*.949,y+.25,p*L],[d*.949,Y+.25,q*L],.09,.08,0xffcd5e);
+      if(i%5===2) {
+        // Las flechas también se invierten durante el remolino.
+        for(let j=0;j<2;j++) {
+          const yaw=(j?1:-1)*d*.83;
+          guias[j].add('box',d*.155,h+.031,centro,.148,.049,.486,0xcd5128,yaw,pitch);
+          guias[j].add('box',d*.155,h+.059,centro,.081,.049,.437,marfil,yaw,pitch);
+        }
+      }
+      if(i%2===0 || i===tramos-1) {
+        const t=i===tramos-1?q:p, H=altura(t);
+        puente.add('cyl6',d*.942,H+.14,t*L,.122,.68,.122,laca);
+        puente.add('ico',d*.942,H+.492,t*L,.2,.231,.2,marfil);
+      }
+    }
+  }
+  const senda=pieza(puente,.072), flechas=guias.map(b=>pieza(b,.051));
+  senda.add(...flechas);
+  raiz.add(senda);
+  const koi=carpa(), aro=new TH.Object3D(), ondas=new TH.InstancedMesh(new TH.RingGeometry(.89,1,24),
+    new TH.MeshBasicMaterial({color:0xffefac,transparent:true,opacity:.83,depthWrite:false,side:TH.DoubleSide}),2);
+  ondas.frustumCulled=false;
+  aro.rotation.x=-pi*.5;
+  peces.push(koi,koi.clone());
+  raiz.add(ondas,...peces);
+  raiz.visible=false;
+  S.board.add(raiz);
+  // La elección se hace en una casilla existente, antes del desvío.
+  // Al cerrarse el puente nunca hay una ficha en una casilla suprimida.
+  const cambiar=(vecinos,otro,activo)=>{
+    const i=vecinos.indexOf(otro);
+    if(activo && i===-1) vecinos.push(otro);
+    if(!activo && i!==-1) vecinos.splice(i,1);
+  };
+  const cerca=(S.occ||[]).filter(o=>{
+    const {x,z}=o.position, q=((x-a.x)*dx+(z-a.z)*dz)/(L*L);
+    return q>.11 && q<.93 && Math.hypot(x-a.x-dx*q,z-a.z-dz*q)<1.85;
+  });
+  const acceso=S.prv[S.prv[inicio][0]]?.[0];
+  const paso={
+    inicio,fin,tarifa:S.nodes[acceso]?.cost || 0,activo:false,retorno:false,
+    poner(activo) {
+      cambiar(S.nodes[inicio].nx,fin,activo);
+      cambiar(S.prv[fin],inicio,activo);
+      paso.activo=activo;
+      paso.retorno=false;
+      raiz.visible=activo;
+    },
+    animar(t,alzar) {
+      raiz.visible=(paso.activo || paso.retorno) && alzar>0;
+      if(!raiz.visible)return;
+      for(const o of cerca)o.visible=false; // El oclusor del tablero los repone al retirarse.
+      flechas[0].visible=!S.rev;
+      flechas[1].visible=!!S.rev;
+      senda.scale.z=.06+alzar*.94;
+      senda.position.y=(alzar-1)*2.8;
+      for(let i=0;i<2;i++) {
+        const pez=peces[i], d=i?1:-1, f=t*.86+i*1.73;
+        const lateral=d*(2.43+.41*Math.sin(f*1.43));
+        // Saltan a los lados del arco. Ninguna silueta cruza la franja de juego.
+        const h=Math.sin(f)*.5+.5, salto=suave(.03,1,h), q=.312+.102*Math.cos(f);
+        const s=i ? .937:1.067;
+        pez.position.set(lateral,-.481+salto*3.68,q*L);
+        pez.rotation.set(-.78*Math.cos(f),pi+d*(.92+.25*Math.sin(f)),.13*Math.sin(f),'YXZ');
+        pez.children[1].rotation.y=.48*Math.sin(f*6.15);
+        pez.scale.setScalar(s);
+        aro.position.set(lateral,-.241,q*L);
+        aro.scale.set(1.1+.52*h,.74+.34*h,1);
+        aro.updateMatrix();
+        ondas.setMatrixAt(i,aro.matrix);
+      }
+      ondas.instanceMatrix.needsUpdate=true;
+    }
+  };
+  const anterior=S.bridge;
+  S.bridge={
+    turn:anterior?.turn || (()=>{}),
+    place(from,to,k,pos,lift=0) {
+      const origen=to===fin?a:to===inicio?b:null;
+      if(!origen || Math.hypot(from.x-origen.x,from.z-origen.z)>1.5)
+        return anterior?.place(from,to,k,pos,lift);
+      // Un remolino puede desandar el historial incluso después de la
+      // última ronda del paso. Solo se presta la malla durante ese viaje.
+      paso.retorno=!paso.activo && k>0 && k<1;
+      raiz.visible=paso.activo || paso.retorno;
+      const q=to===fin?k:1-k, w=suave(0,.93,L*Math.min(k,1-k));
+      pos.x=mezcla(pos.x,a.x+dx*q,w);
+      pos.z=mezcla(pos.z,a.z+dz*q,w);
+      pos.y=mezcla(pos.y,altura(q)+lift,w);
+      // La ficha ha recorrido un tramo cinco veces más largo de lo
+      // habitual. Acortar solo la tangente de salida evita que la curva de
+      // la casilla siguiente la lance de vuelta al agua o contra el templo.
+      const prev=S._wPrev;
+      if(k===1 && prev && Math.hypot(prev.x-from.x,prev.z-from.z)<.01) {
+        const destino=to===fin?b:a;
+        prev.x=mezcla(destino.x,from.x,3.4/L);
+        prev.z=mezcla(destino.z,from.z,3.4/L);
+      }
+    }
+  };
+  return paso;
+}
+
+// Interpolamos partiendo del color de cada material, sin sumar tinte de
+// ronda en ronda. La dirección del sol y el atlas de sombras no cambian.
+function luz(st,S,[,,,sol,brillo,noche]) {
+  const TH=T(), canales=new Map();
+  function canal(valor,color,k) {
+    if(valor?.isColor && !canales.has(valor)) canales.set(valor,[valor.clone(),new TH.Color(color),k]);
+  }
+  canal(st.soles?.get(S.board)?.color,sol,.87);
+  S.board.traverse(o=>{
+    const m=o.material;
+    if(o.geometry?.parameters?.radius===320)canal(m?.color,sol,.81);
+    const u=m?.uniforms;
+    if(!u?.uDeep || !u?.uShallow)return;
+    canal(u.uShallow.value,noche,.42);
+    canal(u.uDeep.value,noche,.69);
+    canal(u.uSky?.value,noche,.45);
+    canal(u.uLuz?.value,brillo,.88);
+    canal(u.uCenit?.value,noche,.91);
+    canal(u.uMedio?.value,sol,.48);
+    canal(u.uHorizonte?.value,brillo,.81);
+  });
+  return k=>canales.forEach(([origen,fin,f],valor)=>valor.copy(origen).lerp(fin,f*k));
+}
+
+// Una sola llamada para las pequeñas ofrendas que recorren las orillas del
+// camino. Se apartan de las fichas y nunca tapan el emblema de la casilla.
+function ofrendas(S,id,c) {
+  const TH=T(), b=B(), punto=new TH.Object3D(), pts=S.pts, n=pts.length;
+  if(id==='sensoji' || id==='kasuga') {
+    b.add('cyl6',0,0,0,.24,.34,.24,c);
+    for(const d of [-1,1])b.add('cyl6',0,d*.18,0,.246,.059,.246,tinta);
+    b.add('ico',0,-.29,0,.089,.24,.091,oro);
+  } else if(id==='chureito' || id==='nara')flor(b,0,0,0,.43,c);
+  else if(id==='kinkakuji' || id==='ginkakuji') {
+    b.add('ico',0,0,0,.25,.36,.17,c).add('ico',0,0,0,.438,.109,.179,marfil);
+  } else if(id==='shibuya') {
+    b.add('box',0,0,0,.287,.287,.087,c,0,0,pi/4).add('box',0,0,.05,.15,.15,.046,0xfe67d5,0,0,pi/4);
+  } else {
+    b.add('ico',0,0,0,.292,.307,.269,c);
+    for(const d of [-1,1])b.add('ico',d*.12,.08,0,.14,.197,.04,oro,0,0,-d*.72);
+  }
+  const m=new TH.InstancedMesh(b.geometry(),new TH.MeshBasicMaterial({vertexColors:true}),n);
+  m.frustumCulled=false;
+  m.instanceMatrix.setUsage(TH.DynamicDrawUsage ?? 35048);
+  const posiciones=pts.map((p,i)=>{
+    const a=pts[S.nodes[i].nx[0]] || pts[(i+1)%n];
+    const r=Math.atan2(a.z-p.z,a.x-p.x)+pi*.5;
+    return [p.x+1.53*Math.cos(r),p.z+1.53*Math.sin(r)];
+  });
+  function animar(t,crecer) {
+    const viajero=S.pl[S.cur]?.obj?.position;
+    for(let i=0;i<n;i++) {
+      const [x,z]=posiciones[i], f=t*1.58+i*1.89;
+      const cerca=viajero?1-suave(1.46,3.7,Math.hypot(viajero.x-x,viajero.z-z)):0;
+      punto.position.set(x+.123*Math.sin(f),pts[i].y+.87+.17*Math.sin(f)+cerca*.38,z+.13*Math.cos(f));
+      punto.rotation.set(.09*Math.sin(f),.42*Math.sin(f*.74),.17*Math.cos(f));
+      punto.scale.setScalar(crecer*(.87+.12*Math.sin(f)+.32*cerca));
+      punto.updateMatrix();
+      m.setMatrixAt(i,punto.matrix);
+    }
+    m.instanceMatrix.needsUpdate=true;
+  }
+  return {m,animar};
+}
+
+// Gesto del encuentro y movimiento de reposo. Se mueve el conjunto,
+// salvo la reverencia articulada en el cuello. Nunca se estira el modelo.
+function saludar({raiz,cara},id,t,r,saludo) {
+  const ondeo=Math.sin(t*1.31), paso=Math.cos(t*2.07);
+  let x=0, y=.39+.13*Math.sin(t*1.77), giro=.22*ondeo, apoyo=0, cabeza=.074*Math.sin(t*1.13);
+  switch(id) {
+    case 'sensoji': apoyo=-.091*ondeo; cabeza+=.107*ondeo; break;
+    case 'chureito': x=.12*paso; giro+=.23*paso; break;
+    case 'katsuoji': y+=.84+.32*Math.abs(paso); apoyo=.17*ondeo; break;
+    case 'kinkakuji': x=.27*ondeo; y+=.13*Math.cos(t*1.31); giro+=.27*paso; break;
+    case 'ginkakuji': y+=.32*Math.max(0,Math.cos(t*2.93))**2; break;
+    case 'yasaka': apoyo=.083*Math.sin(t*3.5); x+=.12*Math.cos(t*3.5); break;
+    case 'nara': saludo*=1.27; cabeza+=.09*paso; break;
+    case 'shibuya': giro+=.27*Math.sin(t*2.69); apoyo=.071*paso; break;
+    case 'kasuga': cabeza+=.18*Math.sin(t*2.12); break;
+    case 'zojoji': y+=.193*Math.sin(t*2.18); apoyo=-.105*paso; break;
+  }
+  raiz.position.set(x,y-.65*(1-r),1.29);
+  raiz.rotation.y=giro;
+  raiz.rotation.z=apoyo;
+  cara.rotation.x=.071*paso+saludo;
+  cara.rotation.z=cabeza;
+}
+
+const partidas=new WeakMap();
+function estado(S) {
+  // El azar pertenece a la partida, no a cada carga de la aplicación.
+  return S.mec.rito || (S.mec.rito={semilla:S.seed??0,despierto:false,secreto:false});
+}
+function instalar(st,S) {
+  const id=G.FZ_BOARDS[S.bi]?.id, tema=fiestas[id];
+  if(!tema || window.localStorage?.kFzDespertar==='0' || S.test || partidas.has(S)) return;
+  const TH=T(), luzDelDia=luz(st,S,tema), centro=S.pts[S.shrineAt??S.startAt].clone();
+  centro.y+=4.22;
+  centro.z+=.96;
+  const raiz=new TH.Group(), templo=altar(id,tema[4]), luces=ofrendas(S,id,tema[4]);
+  raiz.name='Despertar · '+id;
+  raiz.position.copy(centro);
+  raiz.add(templo.raiz);
+  raiz.visible=luces.m.visible=false;
+  S.board.add(raiz,luces.m);
+  const paso=id==='kinkakuji'?pasoCarpas(S):null;
+  const primera=Math.max(2,Math.round(S.rounds*.44)), ultima=Math.min(S.rounds-1,primera+Math.max(1,Math.round(S.rounds*.28)-1));
+  const calmo=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const x={tema,centro,primera,ultima,paso,calmo,luzDelDia,apertura:0,revelacion:0,tiempo:0,luz:0,escala:.64};
+  partidas.set(S,x);
+  estado(S);
+  function pintar() {
+    const k=x.apertura, t=calmo ? .89:x.tiempo, r=x.revelacion;
+    luces.m.visible=k>.001;
+    raiz.visible=luces.m.visible && (!paso || r>0);
+    if(k>0) {
+      // La figura ocupa el encuadre durante la ceremonia y queda pequeña
+      // sobre el acceso al santuario durante los turnos siguientes.
+      raiz.scale.setScalar(k*x.escala*(id==='kinkakuji' ? .74:.91));
+      raiz.position.y=centro.y+.118*Math.sin(t*1.28)-(1-k)*1.4;
+      templo.animar(t);
+      luces.animar(t,k);
+      if(r>0) {
+        if(!x.espiritu) {
+          x.espiritu=espiritu(id);
+          raiz.add(x.espiritu.raiz);
+        }
+        const v=x.espiritu;
+        v.raiz.visible=true;
+        v.raiz.scale.setScalar(r);
+        const p=S.pl[S.cur]?.obj?.position;
+        const visita=p && !calmo && !x.ritual ? 1-suave(1.6,4.3,Math.hypot(p.x-centro.x,p.z-centro.z)) : 0;
+        saludar(v,id,t,r,(x.saludo||0)+visita*.29);
+      } else if(x.espiritu)x.espiritu.raiz.visible=false;
+    }
+    paso?.animar(t,paso.retorno?1:k);
+  }
+  x.pintar=pintar;
+  st.upd.push((_,dt)=>{
+    if(st.dead || st.s!==S.board || G.FZ_CURM || (!x.apertura && !paso?.retorno))return;
+    x.tiempo+=Math.min(.065,dt);
+    if(!calmo)x.escala=mezcla(x.escala,x.ritual?1:.64,Math.min(1,dt*5));
+    // El oclusor nativo reevalúa los árboles en cada fotograma.
+    if(calmo || x.tiempo-(x.ultimo||0)<.033) {
+      paso?.animar(calmo ? .89:x.tiempo,paso.retorno?1:x.apertura);
+      return;
+    }
+    x.ultimo=x.tiempo;
+    pintar();
+  });
+}
+
+function actualizar(S) {
+  const x=partidas.get(S);
+  if (!x) return;
+  const e=estado(S), encendido=S.round>=x.primera;
+  x.paso?.poner(encendido && S.round<=x.ultima);
+  x.apertura=encendido?1:0;
+  x.revelacion=encendido && e.secreto?1:0;
+  const amanecer=.28*suave(1,x.primera,S.round);
+  const noche=1-.22*suave(x.ultima,S.rounds,S.round);
+  x.luz=encendido?noche:amanecer;
+  x.luzDelDia(x.luz);
+  x.pintar();
+}
+
+async function ceremonia(A,x,mito) {
+  const S=A.S, st=S.st, lago=x.paso && !mito, [nombre,visita,cuento]=x.tema;
+  const calmo=x.calmo || window.localStorage?.kFzCam==='0', libre=st.orbOn;
+  const foco=lago?S.pts[x.paso.inicio].clone().lerp(S.pts[x.paso.fin],.47).setY(2.4):x.centro.clone();
+  const luzInicial=x.luz;
+  if(mito)foco.z+=1;
+  const campana=G.FZ_MECA?.util?.bell;
+  try {
+    st.orbOn=false;
+    x.ritual=true;
+    if(!calmo) {
+      const ancho=st.portrait ? Math.max(1,.75/(st.cam?.aspect||1)) : 1;
+      if(lago)st.look(foco,16.7,15,5);
+      else st.look(foco,(mito?7.35:9)*ancho,mito?1.48:2.8,.59);
+      await A.sleep(480);
+    }
+    if(st.dead)return;
+    campana?.(mito?740:554,0,.84,.055);
+    campana?.(mito?987:831,.36,1.04,.041);
+    if(!calmo) {
+      await st.tween(mito?1380:1560,(_,t)=>{
+        if(mito) {
+          x.revelacion=suave(.02,.51,t);
+          x.saludo=.51*Math.sin(pi*suave(.47,.95,t));
+        } else {
+          x.apertura=suave(0,.94,t);
+          x.luzDelDia(mezcla(luzInicial,1,x.apertura));
+        }
+      });
+      if(st.dead)return;
+      st.burst(foco,[marfil,x.tema[4],oro],16,{spd:2.66,size:.39,life:940});
+    }
+    actualizar(S);
+    const titulo=mito?visita:nombre;
+    let detalle=mito?cuento:'';
+    if(lago) {
+      const peaje=x.paso.tarifa;
+      const desde=S.rev?'Del templo al arco, gratis':'Del arco al templo, gratis';
+      const acceso=!S.rev && peaje?'Puente rojo · entrada '+peaje+' fichas<br>':'';
+      detalle=acceso+desde+' en 1 paso · hasta la ronda '+x.ultima;
+    }
+    await A.banner('<b>'+titulo+'</b>'+(detalle?'<small>'+detalle+'</small>':''),lago?3190:mito?2470:1620,'gold nb');
+  } finally {
+    st.orbOn=libre;
+    x.ritual=false;
+    x.saludo=0;
+    if(!st.dead)actualizar(S);
+  }
+}
+async function ronda(A) {
+  const S=A.S, x=partidas.get(S);
+  if(!x || S.st.dead)return;
+  const e=estado(S);
+  const entrada=S.round===x.primera && !e.despierto;
+  const visita=e.semilla<2 && S.round===x.primera+1+e.semilla && !e.secreto;
+  const cierre=x.paso?.activo && S.round>x.ultima;
+  if(entrada) {
+    e.despierto=true;
+    x.paso?.poner(true);
+    x.apertura=0;
+    x.pintar();
+    await ceremonia(A,x,false);
+  } else {
+    actualizar(S);
+    if(visita) {
+      e.secreto=true;
+      await ceremonia(A,x,true);
+    } else if(cierre) {
+      await A.banner('<b>Las carpas se sumergen</b><small>El puente rojo sigue abierto</small>',1730,'gold nb');
+    }
+  }
+}
+
+G.FZ_DESPERTAR={
+  setup:instalar, refresh:actualizar, round:ronda,
+  esPaso(S,a,b) {
+    const p=partidas.get(S)?.paso;
+    return !!(p?.activo && ((p.inicio===a && p.fin===b) || (p.inicio===b && p.fin===a)));
+  }
+};
+})();

@@ -181,7 +181,34 @@ const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 // el blanco de su frente con el fondo. La ruta nueva también renueva la caché.
 const pjCut = k => 'img/fiesta/pj-cut/' + (k === 'kodama' ? 'kodama-v2' : k) + '.webp';
 const cutImg = c => c && c.pj ? pjCut(c.pj) : img(c);
-const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
+// Solo el fichero comprimido. Los esqueletos, materiales y texturas vivos
+// tienen su propio ciclo de vida y no se liberan al expulsar estos bytes.
+const pjBuf = new Map(), pjPedidos = new Map(), pjTope = 7*1024*1024;
+let pjBytes=0;
+G.FZ_carga = () => ({bytes:pjBytes,limite:pjTope,modelos:pjBuf.size,pendientes:pjPedidos.size});
+const pjLoad = k => {
+  if(pjBuf.has(k)){
+    const datos=pjBuf.get(k);
+    pjBuf.delete(k); pjBuf.set(k,datos);
+    return Promise.resolve(datos);
+  }
+  if(pjPedidos.has(k)) return pjPedidos.get(k);
+  const pedido=fetch('img/fiesta/pj3d/'+k+'.glb').then(r=>r.ok?r.arrayBuffer():null).then(datos=>{
+    if(!datos?.byteLength) return null;
+    if(datos.byteLength<=pjTope){
+      while(pjBytes+datos.byteLength>pjTope){
+        const antiguo=pjBuf.keys().next().value;
+        pjBytes-=pjBuf.get(antiguo).byteLength;
+        pjBuf.delete(antiguo);
+      }
+      pjBuf.set(k,datos);
+      pjBytes+=datos.byteLength;
+    }
+    return datos;
+  }).catch(()=>null).finally(()=>pjPedidos.delete(k));
+  pjPedidos.set(k,pedido);
+  return pedido;
+};
 const pjParse0 = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
 // Rapidez y memoria (2026-12-19): cada vez que un personaje salía (tablero, cada minijuego) sus texturas (hasta 3 de 2048²) se volvían
 // a subir a la tarjeta gráfica: trabas al empezar y memoria doble. Ahora las copias del mismo personaje comparten las mismas texturas
@@ -2926,16 +2953,16 @@ const shrineStop = async (i) => {
   if (S?.bridge) await S.bridge.turn();
 };
 // Mario (2026-12-18): la casilla «?» abre la Ruleta del Destino (fiesta-ruleta.js); el jugador la para y aquí se aplica lo que tocó.
-const evApply = async (i, k, x = 1) => { const p = S.pl[i], others = S.pl.map((q, j) => j).filter(j => j !== i), cheer = () => act(p.obj, 'cheer', 1.6), pick = () => others[ri(others.length)];
-  if (k === 'lluvia') { cheer(); addF(i, 6 * x); await sleep(600); }
-  else if (k === 'gran') { cheer(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ffd45a', '#fff6c8', '#ff9d2e'], 60, { spd: 6, size: .6 }); addF(i, 15 * x); await sleep(900); }
+const evApply = async (i, k, x = 1) => { const premio = G.FZ_ECONOMIA.ruleta, p = S.pl[i], others = S.pl.map((q, j) => j).filter(j => j !== i), cheer = () => act(p.obj, 'cheer', 1.6), pick = () => others[ri(others.length)];
+  if (k === 'lluvia') { cheer(); addF(i, premio.lluvia * x); await sleep(600); }
+  else if (k === 'gran') { cheer(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ffd45a', '#fff6c8', '#ff9d2e'], 60, { spd: 6, size: .6 }); addF(i, premio.gran * x); await sleep(900); }
   else if (k === 'mapache' && others.length) { const v = pick(); cheer(); await flowF(v, i, 5 * x); }
   else if (k === 'remolino' && others.length) { const v = pick(); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
   else if (k === 'viento') { cheer(); await walk(i, 3 * x); }
-  else if (k === 'fiesta') { S.pl.forEach((q, j) => { addF(j, 3 * x); act(q.obj, 'cheer', 1.4); }); await sleep(700); }
+  else if (k === 'fiesta') { S.pl.forEach((q, j) => { addF(j, premio.fiesta * x); act(q.obj, 'cheer', 1.4); }); await sleep(700); }
   else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello'); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
-  else if (k === 'postal') { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${5 * x} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
-    if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, 5 * x); }
+  else if (k === 'postal') { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${premio.postal * x} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
+    if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, premio.postal * x); }
   else if (k === 'bache') { addF(i, -4 * x); await sleep(700); }
   else if (k === 'oni') { for (const v of others) { if (!p.f) break; await flowF(i, v, 2 * x); } }
   else addF(i, 3);
@@ -2949,16 +2976,16 @@ const eventSpace = async (i) => {
     if (partida !== S) return; // Salió durante la ruleta. El premio pertenece a la partida anterior.
     if (r && r.k) return evApply(i, r.k, r.x || 1);
   }
-  const ev = ri(8), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
+  const premio = G.FZ_ECONOMIA.ruleta, ev = ri(8), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
   sfx.event();
-  if (ev === 0) { await banner('🌧️ <b>¡Lluvia de fichas!</b><small>+6 fichas</small>'); addF(i, 6); }
+  if (ev === 0) { await banner(`<b>¡Lluvia de fichas!</b><small>+${premio.lluvia} fichas</small>`); addF(i, premio.lluvia); }
   else if (ev === 1) { const v = others[ri(others.length)]; await banner(`🦝 <b>¡Mapache travieso!</b><small>Le quitas 5 fichas a ${esc(S.pl[v].name)}</small>`); await flowF(v, i, 5); }
   else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
   else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); await walk(i, 3); }
-  else if (ev === 4) { await banner('🎊 <b>¡Fiesta para todos!</b><small>Todos ganan 3 fichas</small>'); S.pl.forEach((q, k) => addF(k, 3)); }
+  else if (ev === 4) { await banner(`<b>¡Fiesta para todos!</b><small>Todos ganan ${premio.fiesta} fichas</small>`); S.pl.forEach((q, k) => addF(k, premio.fiesta)); }
   else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
-  else if (ev === 6) { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +5 fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
-    if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, 5); }
+  else if (ev === 6) { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${premio.postal} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
+    if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, premio.postal); }
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
 };
 // elegir camino en un cruce
@@ -2967,7 +2994,8 @@ const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && awai
 const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide && !S.tideLow;
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
-  if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (!human(i) && ok.length === 1) return ok[0].b;
+  if (opts.length === 1) return opts[0].b;
+  const ok = opts.filter(o => !o.blocked);
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const lleva = nara && !!p.senbei, precio = sello();
   const guia = G.FZ_MAPA?.consejo?.(S,i,at,goals,lleva ? 0 : precio);
@@ -2979,6 +3007,16 @@ const choose = async (i, at, rem = 1) => {
     let want = L === 2 && guia && ok.find(o => o.b === guia.salida);
     if (!want && L && directas.length && !S.rev && (guia || L === 1))
       want = directas.sort((a,b) => a.d - b.d || (a.m.cost || 0) - (b.m.cost || 0))[0];
+    if(want && L===2 && !S.rev && directas.length>1){
+      // No sacrificar la compra ni cambiar a una ruta con peajes futuros
+      // desconocidos. Evitar una trampa si basta una vuelta libre igual de corta.
+      const riesgo=o=>G.FZ_ECONOMIA.riesgo(S,i,o.b,rem);
+      if(riesgo(want)>0){
+        const segura=directas.filter(o=>!o.m.cost && o.d<=want.d+1 && riesgo(o)<=0 &&
+          G.FZ_MAPA?.consejo?.(S,i,o.b,goals,lleva?0:precio)?.coste===0);
+        if(segura.length) want=segura.sort((a,b)=>a.d-b.d||riesgo(a)-riesgo(b))[0];
+      }
+    }
     const grupo = L && gratis.length ? gratis : ok;
     if (!want) want = grupo[ri(grupo.length)];
     if (want !== opts[0]) p.sx.short++;
@@ -3014,13 +3052,8 @@ const choose = async (i, at, rem = 1) => {
     return k === 'shrine' && nara ? 'Venado' : KNM[k] || 'Casilla';
   };
   opts.forEach((o,k) => {
-    const path = o.path = [o.b], cost = price(o.b), cash = p.f - cost;
-    // Incluso si solo hay una salida abierta, la siguiente elección se explica allí.
-    while (!o.blocked && path.length < rem) {
-      const nx = nexts(path[path.length-1]);
-      if (nx.length !== 1) break;
-      path.push(nx[0]);
-    }
+    const path = o.path = o.blocked ? [o.b] : G.FZ_ECONOMIA.tramo(S,o.b,rem);
+    const cost = price(o.b), cash = p.f - cost;
     o.land = path[path.length-1];
     o.cost = cost;
     o.letter = String.fromCharCode(65 + k);
@@ -3032,7 +3065,7 @@ const choose = async (i, at, rem = 1) => {
       : another ? 'Cruce en ' + pasos(path.length) : tile(o.land);
     const mark = !another && S.marks?.[o.land];
     const sealed = mark && mark.i !== i;
-    o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : sealed ? 'Sin peaje' : 'Gratis';
+    o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : G.FZ_DESPERTAR?.esPaso(S,at,o.b) ? 'Carpas · gratis' : sealed ? 'Sin peaje' : 'Gratis';
     // No prometer un destino final si hay otro cruce. Al pasar por una
     // meta se ofrece la compra, pero aún queda parte del dado por andar.
     const left = rem - path.length;
@@ -3066,10 +3099,19 @@ const choose = async (i, at, rem = 1) => {
     `<div class="fz-guia"><b style="--route:${sugerida.col}">${sugerida.letter}</b>
       <span>${goal} en ${pasos(guia.pasos)}</span>
       <strong>${guia.coste ? 'Peajes · ' + guia.coste : 'Sin peajes'}</strong></div>` : '';
+  const huellas = o => {
+    if(o.blocked || o.path.length<2) return '';
+    const marcas=o.path.map((b,j)=>{
+      const color=goals.includes(b)?'#996008':S.marks?.[b]&&S.marks[b].i!==i?'#87226d':
+        ({blue:'#16619c',red:'#b3274a',jct:'#16619c',start:'#16619c'})[S.nodes[b].k]||'#53458c';
+      return `<i style="--tinta:${color};--n:${j}">${j+1}</i>`;
+    }).join('');
+    return `<span class="fz-huellas" aria-hidden="true">${marcas}</span>`;
+  };
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
     <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
-    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${saldo(o)}`);
+    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${huellas(o)}${saldo(o)}`);
   const referencia = compara && !lleva ? `<span class="fz-meta">${nara ? '' : hudIcon('seal')}${meta} · ${precio}</span>` : '';
   const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>${pista}`;
   let wide = false;
@@ -3301,12 +3343,14 @@ const planoPodio = (st, mons) => {
   st.camT.y += alto * (solo ? .23 : .34) + distancia * .07;
   return frente;
 };
-const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+const endCine = async (pl, wi, gain, lbl, segundos = [], puntos = null) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   const quiet = calmMini(), pace = st.pace;
   st.pace = quiet ? 1 : .32;
   try {
     sayEnd(); bell(784, 0, .5, .08); bell(1175, .12, .7, .07);
-    if (!quiet && st.toma?.mostrar(ws)) {
+    const margen=puntos?.length>1 ? Math.abs(puntos[0]-puntos[1]) : Infinity;
+    const cerca=margen>0 && margen<=Math.max(1,.035*Math.max(Math.abs(puntos?.[0]||0),Math.abs(puntos?.[1]||0)));
+    if (!quiet && st.toma?.mostrar(ws,cerca ? segundos : [])) {
       G.FZ_NET?.msg?.('¡Terminó!');
       await sleep(940);
     } else await banner('<b class="big">¡TERMINÓ!</b>', 940, 'cd');
@@ -3569,12 +3613,12 @@ const turnOf = async (i) => {
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);
-  else if (t === 'bev') { p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (G.FZ_ESTRELLA) { try { await G.FZ_ESTRELLA.play(i, { S, act, focus, sfx }, S.nodes[p.pos], G.FZ_BOARDS[S.bi].id); } catch (e) { console.warn('estrella', e); } if (!S) return; } /* cinemática de la estrella dorada (fiesta-estrella.js) */ if (X && X.event) await X.event(i, { S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }, S.nodes[p.pos]); else { addF(i, 3); } hud(); } // casilla especial del tablero (algo pasa en el mapa)
+  else if (t === 'bev') { if(G.FZ_ESTRELLA) G.FZ_ALBUM?.travesura(S,i,'vuelo'); p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (G.FZ_ESTRELLA) { try { await G.FZ_ESTRELLA.play(i, { S, act, focus, sfx }, S.nodes[p.pos], G.FZ_BOARDS[S.bi].id); } catch (e) { console.warn('estrella', e); } if (!S) return; } /* cinemática de la estrella dorada (fiesta-estrella.js) */ if (X && X.event) await X.event(i, { S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }, S.nodes[p.pos]); else { addF(i, 3); } hud(); } // casilla especial del tablero (algo pasa en el mapa)
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
   else if (t === 'senbei') { if (feedB()) await G.FZ_NARA.stall(naA(), i, true); else addF(i, 3); }
   else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; await revBack(i); }
-  else if (t === 'fox' && G.FZ_MECA && G.FZ_MECA.fox) { p.sx.bad++; await G.FZ_MECA.fox(i, mecA()); }
+  else if (t === 'fox' && G.FZ_MECA && G.FZ_MECA.fox) { p.sx.bad++; G.FZ_ALBUM?.travesura(S,i,'zorro'); await G.FZ_MECA.fox(i, mecA()); }
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
   if (S && t !== 'vs' && S.round > S.rounds - 3) await clashSpace(i); // últimos 3 turnos: si caes donde está otro, ¡batalla!
   await sleep(500); if (S) S.fastCpu = false;
@@ -3590,19 +3634,41 @@ const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL) retur
   const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
   focus(w); act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); if (stake) { await sleep(600); await flowF(l, w, stake); } await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana la batalla${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
 // recta final (últimas 5 rondas): reglas especiales y una ayuda pequeña al último, solo de vez en cuando y solo si va de verdad atrás
-const lastIdx = () => S.pl.map((p, i) => i).sort((a, b) => S.pl[a].lan - S.pl[b].lan || S.pl[a].f - S.pl[b].f)[0];
+const lastIdx = () => {
+  const orden=S.pl.map((p,i)=>i).sort((a,b)=>S.pl[a].lan-S.pl[b].lan||S.pl[a].f-S.pl[b].f);
+  const p=S.pl[orden[0]];
+  const ultimos=orden.filter(i=>S.pl[i].lan===p.lan && S.pl[i].f===p.f);
+  return ultimos.length===1?orden[0]:ultimos[ri(ultimos.length)];
+};
 const behind = (l) => { const a = S.pl[l], top = Math.max(...S.pl.map(p => p.lan)); return a.lan < top || Math.max(...S.pl.map(p => p.f)) - a.f >= 10; };
 const finalStretch = async () => {
   S.fin5 = { red: true, cheap: true }; sfx.fan(); S.st.confetti(S.pts[S.shrineAt].clone().setY(4), 80);
   await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Las casillas rojas quitan solo 2 fichas. ${feedB() ? '¡Lleva galletas a los ciervos!' : 'El sello baja a ' + sello() + ' fichas.'} Sigue ganando minijuegos para llegar al templo.`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
-  const l = lastIdx(), p = S.pl[l]; if (!behind(l)) return; focus(l, 6, 9); await banner(`🎁 Un empujoncito para <b>${esc(p.name)}</b> (último lugar): <b>+5 fichas</b>`, 2000); addF(l, 5); hud();
+  const l = lastIdx(), p = S.pl[l], ayuda=G.FZ_ECONOMIA.ayuda(S,l,5);
+  if (!behind(l) || !ayuda) return;
+  focus(l,6,9);
+  await banner(`<b>Un impulso para ${esc(p.name)}</b><small>+${ayuda} para ${feedB()?'las galletas':'el sello'}</small>`,2000);
+  addF(l,ayuda); hud();
 };
 const surprise = async () => {
-  const l = lastIdx(), kinds = behind(l) ? ['rain', 'shuffle', 'thief', 'dice', 'move'] : ['shuffle'], k = kinds[ri(kinds.length)]; sfx.event();
-  if (k === 'rain') { await banner(`🌧️ <b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} (último lugar) gana 4 fichas</small>`, 2000); addF(l, 4); }
+  const l=lastIdx(), ayuda=G.FZ_ECONOMIA.ayuda(S,l,4);
+  const r=S.pl.reduce((a,p,i)=>p.f>S.pl[a].f?i:a,0);
+  const traspaso=Math.min(ayuda,Math.floor((S.pl[r].f-S.pl[l].f)/2));
+  const kinds=['shuffle'];
+  if(behind(l)){
+    kinds.push('move');
+    if(S.pl[l].items.length<3) kinds.push('dice');
+    if(ayuda) kinds.push('rain');
+    if(traspaso>0) kinds.push('thief');
+  }
+  const k=kinds[ri(kinds.length)]; sfx.event();
+  if (k === 'rain') { await banner(`<b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} recibe +${ayuda}</small>`, 2000); addF(l, ayuda); }
   else if (k === 'shuffle') { await banner('🌀 <b>¡Todos cambian de lugar!</b>', 1500); const ps = S.pl.map(p => p.pos).sort(() => Math.random() - .5); S.pl.forEach((p, i) => { p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
-  else if (k === 'thief') { const r = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; if (r === l) return surprise(); await banner(`🦝 <b>¡El mapache Robin!</b><small>Le quita 4 fichas a ${esc(S.pl[r].name)} y se las da a ${esc(S.pl[l].name)}</small>`, 2400); await flowF(r, l, 4); }
-  else if (k === 'dice') { await banner(`🎲 <b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`, 1800); const p = S.pl[l]; if (p.items.length >= 3) p.items.shift(); p.items.push('dado3'); hud(); }
+  else if (k === 'thief') {
+    await banner(`<b>¡El mapache Robin!</b><small>De ${esc(S.pl[r].name)} a ${esc(S.pl[l].name)} · ${traspaso} ${traspaso===1?'ficha':'fichas'}</small>`,2400);
+    await flowF(r,l,traspaso);
+  }
+  else if (k === 'dice') { await banner(`<b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`,1800); S.pl[l].items.push('dado3'); hud(); }
   else { await banner(`⛩️ <b>¡El templo se acerca!</b><small>${esc(S.pl[l].name)} salta 3 casillas hacia el templo</small>`, 2000); const p = S.pl[l]; for (let s2 = 0; s2 < 3 && p.pos !== S.shrineAt; s2++) { const nx = S.nodes[p.pos].nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]; p.pos = nx; await hopTo(l, nx); } placeAll(); if (p.pos === S.shrineAt) await shrineStop(l); }
 };
 // premios sorpresa del final: 2 categorías al azar de 12, cada una da +1 sello
@@ -3805,7 +3871,7 @@ const play = async () => {
     if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (!S) return; hud(); } // lo que pasa en el mapa al empezar la ronda
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
     if (!S) return;
-    S.who = null; fzSave('m');
+    S.who = null; G.FZ_ALBUM?.puestos(S); fzSave('m');
     if (!S.test) await sleep(420);
     if (!S) return;
     await miniRound();
@@ -3896,8 +3962,10 @@ const miniRound = async () => {
   if (!S.bag?.length) S.bag = bolsaGrupo(Object.keys(MINI), S.lastMini);
   const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
-  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
+  if(!skip) G.FZ_ALBUM?.reto(S,k,order);
+  G.FZ_ALBUM?.puestos(S);
   guardarPodio();
   const mulR = multiplicadorMini(); const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, total: S.pl[i].f, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
@@ -3921,6 +3989,8 @@ const teamRound = async (tp) => { const EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k
   const rows = ws.map(i => fila(i, 0, win >= 0 ? WIN : TIE)).concat(ls.map(i => fila(i, 1, 0)));
   const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
   ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
+  if(!skip && win>=0) G.FZ_ALBUM?.travesura(S,ws[0],ws.length===1?'solo':'equipo',ws[1]);
+  G.FZ_ALBUM?.puestos(S);
   guardarPodio();
   const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, skip, dbl: mul > 1, rows, head }) : ovl(`<div class="modal center fz-mi"><h2>Resultados${skip ? ' <small>saltado</small>' : ''}</h2><p><b>${esc(head.t)}</b></p>${rows.map(r => `<div class="fz-rk" style="--c:${r.color}"><em>${r.rank + 1}°</em><img src="${img(r.c)}" alt=""><b>${esc(r.name)}</b><span>+${r.pts}</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
@@ -4326,7 +4396,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         .add('box',0,.63,1.13,1.31,.22,.12,0x35234b)
         .add('box',0,.87,.66,.92,.34,.2,0x4e2b36)
         .add('box',0,1.04,.66,.93,.065,.21,0xffbd59)
-        .add('box',0,.73,-.64,1.05,.1,.33,0x58394b);
+        .add('box',0,.88,-.53,1.05,.15,.26,0x58394b)
+        // Salpicadero, volante lacado y borde del habitáculo en el mismo lote.
+        .add('sph',0,.86,.09,1.17,.17,1.18,0x281d37)
+        .add('sph',0,1.045,-.34,.55,.39,.08,0x2a223b,0,.5)
+        .add('sph',0,1.045,-.37,.36,.23,.07,0xe99431,0,.5)
+        .add('sph',0,1.045,-.39,.17,.12,.06,0xfff1c4,0,.5);
       for (const l of [-1,1]) {
         b.add('sph',l*.39,.64,1.22,.28,.18,.075,0xff6a32)
           .add('sph',l*.39,.67,1.25,.17,.07,.045,0xffefab)
@@ -4361,12 +4436,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
       }) }));
       dorsal.rotation.set(-Math.PI / 2, 0, Math.PI); dorsal.position.set(0, .917, -.93); g.add(dorsal);
       const wheels = []; [[-.8, -.7], [.8, -.7], [-.8, .75], [.8, .75]].forEach(([x, z]) => { const w = new TH.Mesh(llanta, caucho); w.rotation.z = Math.PI / 2; w.position.set(x, .35, z); w.castShadow = true; g.add(w); wheels.push(w); });
-      const mon = await makeMon(S0.pl[i].c, 1.25); mon.position.set(0, .78, .25); mon.rotation.y = Math.PI; g.add(mon); g.position.set(laneX(i), 0, 0); g.rotation.y = 0; sc.add(g);
+      const mon = await makeMon(S0.pl[i].c, 1.25); mon.position.set(0, festival ? .66 : .78, .25); mon.rotation.y = Math.PI; g.add(mon); g.position.set(laneX(i), 0, 0); g.rotation.y = 0; sc.add(g);
       const flame = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff8a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); flame.position.set(0, .55, 1.3); flame.scale.setScalar(.01); g.add(flame);
       P.push({ g, mon, wheels, flame, huella, z: 0, v: 0, y: 0, vy: 0, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.2, 8.4)), acc: 0 }); }
-    // Conservar solo la aproximación a la primera llegada. Las ruedas giran
+    // La toma se corta en la primera llegada. Las ruedas giran
     // según la distancia, sin recalcular entradas, azar ni premios.
-    const repetir = localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const repetir = localStorage.kFzRepetir !== '0' && localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     let foto = null;
     const resultado = () => {
@@ -4378,22 +4453,46 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
     };
     const mostrarFoto = dt => {
       foto.t += dt;
-      const u = Math.min(1, foto.t / 1.15), meta = foto.fin;
+      const u = Math.min(1, foto.t / foto.duracion), meta = foto.fin;
       const ahora = meta - Math.min(.46, meta - cinta[0].t) * (1-u) * (1-.65*u);
       while (foto.k < cinta.length-1 && cinta[foto.k].t < ahora) foto.k++;
       const a = cinta[foto.k-1], b = cinta[foto.k];
       const f = Math.max(0, Math.min(1, (ahora - a.t) / (b.t - a.t)));
       P.forEach((p, i) => {
-        const z = a.z[i] + f * (b.z[i] - a.z[i]);
-        p.g.position.set(laneX(i), 0, -z);
+        const j=i*5;
+        const valor=k=>a.datos[j+k]+f*(b.datos[j+k]-a.datos[j+k]);
+        const z=valor(0), y=valor(1);
+        p.g.position.set(valor(2),y,-z);
+        p.g.rotation.x=valor(3);
+        p.mon.userData.lean=valor(4);
+        const suelo=1-Math.min(.32,y*.09);
+        p.huella.scale.set(3*suelo,1,4.2*suelo);
         p.huella.position.z = -z; p.huella.visible = true;
         p.wheels.forEach(w => w.rotation.x = -z / .35);
       });
       const z = P[foto.ganador].g.position.z;
       const campo = 2 * Math.tan(st.cam.fov * Math.PI / 360) * st.cam.aspect;
-      const d = Math.max(5.2, (foto.ancho + 3.4) / campo);
-      st.camAt.set(foto.x, 1, z);
-      st.camP.set(foto.x + foto.lado * (2.2 - u), 2.35 + d * .19, z - d - .7 * (1-u));
+      if(foto.cerrada){
+        // Cambiar al contraplano de la recta sin repetir la simulación.
+        // La altura separa ambos carriles y el giro muestra los dos dorsales.
+        const curva=u*u*(3-2*u);
+        const angulo=.82-.28*curva;
+        const d=Math.max(5.5+foto.ancho*.51,(foto.ancho+4.2)/campo+1.2);
+        st.camAt.set(foto.x, .96, z+.18);
+        st.camP.set(foto.x+foto.lado*d*Math.sin(angulo),1.28+d*(.58-.19*curva),z-d*Math.cos(angulo));
+        if(u>=1 && !foto.revelada){
+          foto.revelada=true;
+          foto.placa.textContent=foto.margen ? 'Por '+foto.margen+' ms' : 'Empate exacto';
+          foto.placa.style.color='#27153e';
+          foto.placa.style.background='#ffe28b';
+          foto.placa.style.borderColor='#fff7d4';
+          bell(foto.margen?1046:784,0,.24,.04);
+        }
+      }else{
+        const d = Math.max(5.2, (foto.ancho + 3.4) / campo);
+        st.camAt.set(foto.x, 1, z);
+        st.camP.set(foto.x + foto.lado * (2.2 - u), 2.35 + d * .19, z - d - .7 * (1-u));
+      }
       st.camT.copy(st.camP);
     };
     const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; if (p.y > 0 && p.vy < -2) p.turbo = true;
@@ -4402,7 +4501,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
     let t = 0, end = false, activo = false;
     const off = pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
     await countdown(); activo = true; const order = [];
-    const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < 1.15) mostrarFoto(dt); return; }
+    const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < foto.duracion) mostrarFoto(dt); return; }
       const grabar = repetir && !order.length && dt > 0;
       t += dt;
       P.forEach((p, i) => { if (p.cpu && p.done == null) { p.acc += dt * p.rate * (1 + Math.sin(tt * 1.3 + i) * .15); while (p.acc > 1) { p.acc -= 1; tap(i); } }
@@ -4424,10 +4523,18 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         p.g.position.set(p.g.position.x, p.y, -p.z); const inclinacion = p.vy * .03 * (p.vy < 0 ? Math.min(1, p.y / 1.35) : 1);
         p.g.rotation.x += (inclinacion - p.g.rotation.x) * (1 - Math.exp(-dt * (p.y ? 17 : 30)));
         p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
-        if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
+        if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3((i<n/2?-1:1)*borde, 2.6, -L), 40); } });
       if (grabar && P.some(p => p.z >= L - 14)) {
-        cinta.push({ t, z: P.map(p => p.z) });
-        while (cinta.length > 2 && cinta[1].t < t - .55) cinta.shift();
+        // Reutilizar los fotogramas viejos si alguien se detiene ante la meta.
+        const frame = cinta.length>1 && (cinta[1].t<t-.55 || cinta.length>=90) ?
+          cinta.shift() : {datos:new Float32Array(P.length*5)};
+        frame.t=t;
+        P.forEach((p,i)=>{
+          const j=i*5, a=frame.datos;
+          a[j]=p.z; a[j+1]=p.y; a[j+2]=p.g.position.x;
+          a[j+3]=p.g.rotation.x; a[j+4]=p.mon.userData.lean||0;
+        });
+        cinta.push(frame);
       }
       let cola = Infinity, punta = 0;
       for (const p of P) { cola = Math.min(cola, p.z); punta = Math.max(punta, p.z); }
@@ -4437,17 +4544,27 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         const lista = resultado(), ganador = lista[0], fin = P[ganador].done;
         const ov = document.getElementById('fzov');
         if (ov && fin != null && cinta.length > 1 && cinta[0].t < fin) {
-          const xs = lista.filter((i,k) => lista.sc[k] === lista.sc[0]).map(laneX);
+          const margen = P[lista[1]]?.done!=null ? lista.sc[0]-lista.sc[1] : Infinity;
+          const cerrada=margen<=150;
+          const xs=lista.filter((i,k)=>lista.sc[0]-lista.sc[k]<=(cerrada?150:0)).map(laneX);
           const x = (Math.min(...xs) + Math.max(...xs)) / 2;
           const placa = document.createElement('div');
           placa.style.cssText = 'position:absolute;top:10%;left:50%;transform:translateX(-50%);padding:.38em 1em;background:#181935eb;color:#fff5cf;border:2px solid #ffce67;border-radius:2em;font:800 clamp(15px,2.3vw,24px) system-ui;white-space:nowrap;pointer-events:none';
-          placa.textContent = (xs.length > 1 ? 'Empate' : 'Repetición') + ' · ' + fin.toFixed(3).replace('.', ',') + ' s';
+          if(cerrada){
+            placa.textContent='Foto de meta';
+            placa.style.boxShadow='0 4px 0 #311640ab,0 0 26px #ffce6785';
+            // El arco queda entre la segunda cámara y los pilotos.
+            arch.visible=false;
+          }else placa.textContent = 'Repetición' + ' · ' + fin.toFixed(3).replace('.', ',') + ' s';
           ov.appendChild(placa);
-          foto = { t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
+          foto = { cerrada, margen, duracion:cerrada?1.36:1.15, t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
           P.forEach(p => { p.flame.visible = false; p.g.rotation.x = 0; });
           mostrarFoto(0);
         }
-        setTimeout(() => { if (foto) foto.placa.remove(); resolve(lista); }, 1500);
+        setTimeout(() => {
+          if(foto) { foto.placa.remove(); arch.visible=true; }
+          resolve(lista);
+        }, foto?.cerrada ? 2280 : 1500);
       } };
       st.upd.push(f); S0.miniF = f; });
     off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return clasificacion;
@@ -4551,14 +4668,18 @@ const final = async () => {
     K.save(P.id); lines.push({ p, fz, ess, st, hj }); }
   const FN = G.FZ_FINAL, B0 = G.FZ_BOARDS[S.bi], nx = G.FZ_BOARDS[G.FZ_BYRANK ? G.FZ_BYRANK((G.FZ_RANK(S.bi)) + 1) : S.bi + 1], RKJ = ['一', '二', '三', '四'], seal = '<span class="fzq-seal">印</span>', coin = '<span class="fzq-coin"></span>';
   const o = FN ? ovl(`<div class="pn"><h2>${esc(S.pl[w].name)} gana la Fiesta</h2><div class="sub">${esc(B0.n)} · ${S.rounds} rondas</div>
-    <div>${order.map((i, k) => `<div class="rw${k === 0 ? ' w' : ''}" style="animation-delay:${k * .08}s"><div class="rk">${RKJ[k] || k + 1}</div><img src="${img(S.pl[i].c)}" alt=""><div class="nm"><b>${esc(S.pl[i].name)}</b>${(S.pl[i].prize || []).length ? `<span>${S.pl[i].prize.map(t => esc(FN.strip(t))).join(' · ')}</span>` : ''}</div><div class="sc">${seal}${S.pl[i].lan}<div>${coin}${S.pl[i].f}</div></div></div>`).join('')}</div>
+    <div>${order.map((i, k) => `<div class="rw${k === 0 ? ' w' : ''}" style="animation-delay:${k * .08}s"><div class="rk">${RKJ[k] || k + 1}</div><img src="${cutImg(S.pl[i].c)}" alt=""><div class="nm"><b>${esc(S.pl[i].name)}</b>${(S.pl[i].prize || []).length ? `<span>${S.pl[i].prize.map(t => esc(FN.strip(t))).join(' · ')}</span>` : ''}</div><div class="sc">${seal}${S.pl[i].lan}<div>${coin}${S.pl[i].f}</div></div></div>`).join('')}</div>
     ${lines.length ? `<div class="gn">${lines.map(l => `<div><b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} de Esencia` : ''}${l.st ? ' · <span class="g">goshuin de campeón</span>' : ''}${l.hj ? ' · <span class="g">trofeo misterioso</span>' : ''}</div>`).join('')}</div>` : ''}
     ${lines.unl && nx && G.FZ_RANK(S.bi) + 1 < (G.FZ_ORDER || G.FZ_BOARDS).length ? `<div class="un">${nx.secret ? `Nivel secreto desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>${nx.id === 'yasaka' ? ', el gran león en la cima' : ', con sus venados'}` : `Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>`}</div>` : ''}
     <button class="ok" id="ok">Terminar</button></div>`, 'fz-fin') : ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
     ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}</span></div>`).join('')}
     ${lines.length ? `<div class="card" style="text-align:left;margin-top:8px">${lines.map(l => `<div>• <b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} ✨ Esencia` : ''}${l.st ? ' · 🎴 ¡goshuin de campeón!' : ''}</div>`).join('')}</div>` : ''}
     <button class="btn wide" id="ok">Terminar</button></div>`);
-  if (FN) o.classList.remove('ar-ov', 'fz-anim');
+  if (FN) {
+    o.classList.remove('ar-ov', 'fz-anim');
+    try { G.FZ_ALBUM?.puestos(S); G.FZ_ALBUM?.mostrar(S,o,cutImg); }
+    catch(e) { console.warn('Álbum familiar',e); }
+  }
   await new Promise(r => $('#ok', o).onclick = r); o.remove(); G.FZ_FINAL && G.FZ_FINAL.end();
   const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else toMenu(); }; next();
 };
@@ -4574,9 +4695,11 @@ G.FZ_VISTA_MAPA = (bi) => G.FZ_BOARDS[bi]?.map || `img/fiesta/maps/${bi}.webp`;
 // partida guardada (guardado.js): solo datos simples de cada jugador; los sellos de casilla se vuelven a poner después
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
 const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
+  album:s.album && JSON.parse(JSON.stringify(s.album)),
   premiosFin: x?.ph === 'podio' ? s.premiosFin : undefined,
   bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
 const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5 ? { red: true, cheap: true } : null; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
+  if (r.album) S.album=r.album;
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
 G.FZ_RESUME = (r, rec) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r, rec); };
 G.FZ_SNAP = (x) => S && fzSnap(S, x);
@@ -4641,8 +4764,15 @@ const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); 
   if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = csModel(c, csH(k)).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
 // baja los modelos uno por uno y, si nadie está tocando la pantalla, deja armados los primeros (sin trabar los toques)
 const csPrefetch = (ov, ks) => { let i = 0, last = performance.now(); ov.addEventListener('pointerdown', () => { last = performance.now(); }, true);
-  const nx = () => { if (i >= ks.length || !ov.isConnected) return warm(); const k = ks[i++]; Promise.resolve(pjLoad(k)).then(() => setTimeout(nx, 60)); };
-  let w = 0; const warm = () => { if (!ov.isConnected || w >= Math.min(6, ks.length)) return; if (performance.now() - last < 1800 || CS_PEND.size) return setTimeout(warm, 700); const k = ks[w++]; csBuild({ pj: k, nick: PJ[k] }).then((m) => { const h = ov.querySelector('.fz-cs3d'); if (m && h && h._sel && h._sel.pre) h._sel.pre(m); setTimeout(warm, 500); }); };
+  // Calentar solo los seis retratos que se van a armar. La selección
+  // manual tiene prioridad y aprovecha la misma solicitud si está en curso.
+  const nx = () => {
+    if(!ov.isConnected || navigator.connection?.saveData) return;
+    if(document.hidden || CS_PEND.size || performance.now()-last<550) return setTimeout(nx,380);
+    if(i>=Math.min(ks.length,6)) return warm();
+    pjLoad(ks[i++]).then(()=>setTimeout(nx,90));
+  };
+  let w = 0; const warm = () => { if (!ov.isConnected || w >= Math.min(6, ks.length)) return; if (document.hidden || performance.now() - last < 1800 || CS_PEND.size) return setTimeout(warm, 700); const k = ks[w++]; csBuild({ pj: k, nick: PJ[k] }).then((m) => { const h = ov.querySelector('.fz-cs3d'); if (m && h && h._sel && h._sel.pre) h._sel.pre(m); setTimeout(warm, 500); }); };
   setTimeout(nx, 400); };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));

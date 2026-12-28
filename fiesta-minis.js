@@ -81,7 +81,10 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   const pie = cls.includes('fz-tfoot'), medio = /fz-tmid|fz-tkj/.test(cls);
   // Prioridades si no cabe el marcador: respetar reloj y barra antes
   // de elegir la posición con menos área sobre las siluetas.
-  const pesoReloj = 1e7, pesoBarra = 1e6;
+  const pesoReloj = 1e7, pesoBarra = 1e6, pesoPad = 2e6;
+  // El botón táctil se dibuja por encima de los puntos. Reservar su rectángulo
+  // sin medir todos los botones en cada fotograma (también en una TV emparejada).
+  let controles, anchoPads, altoPads, zonas = [];
   const place = (cam, vp) => {
     // Medir primero, pintar al final. El reloj cambia con la orientación,
     // el área segura y algunas pruebas que lo colocan en el centro.
@@ -91,6 +94,12 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     const reloj = dial?.width ? dial : null;
     const cabecera = reloj && rect(box.parentElement.querySelector('.fz-top'), frame);
     const ancho = frame?.width || innerWidth, alto = frame?.height || innerHeight, activos = [];
+    const pads = box.parentElement?.querySelector('.fz-pads');
+    if (pads !== controles || anchoPads !== ancho || altoPads !== alto) {
+      controles = pads; anchoPads = ancho; altoPads = alto;
+      zonas = pads ? [...pads.children].filter(el => el.matches('.fz-spad,.fz-pad,.fz-pad2,.fz-pad4'))
+        .map(el => rect(el,frame)).filter(r => r?.width && r.height) : [];
+    }
     objs.forEach((o, i) => {
       const e = els[i];
       if (!o || !e.firstChild) return;
@@ -140,6 +149,10 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
         if (reloj && cx - hw < reloj.right + 5 && cx + hw > reloj.left - 5 &&
             cy > reloj.top - 7 && cy - altura < reloj.bottom + 7) coste += pesoReloj;
         if (cabecera && cy - altura < cabecera.bottom + 3) coste += pesoBarra;
+        for (const z of zonas) {
+          if (cx - hw < z.right + 4 && cx + hw > z.left - 4 &&
+              cy > z.top - 6 && cy - altura < z.bottom + 6) coste += pesoPad;
+        }
         for (const otro of activos) {
           const b = otro.cuerpo;
           if (!b || (vp && otro !== a)) continue;
@@ -155,6 +168,11 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
         probar(reloj.left - hw - 5, y);
         probar(x, reloj.top - 7);
         probar(x, reloj.bottom + 7 + altura);
+      }
+      if (mejor >= pesoPad) for (const z of zonas) {
+        if (x - hw >= z.right + 4 || x + hw <= z.left - 4) continue;
+        probar(x,z.top - 6); probar(x,z.bottom + 6 + altura);
+        probar(z.right + hw + 4,y); probar(z.left - hw - 4,y);
       }
       if (mejor >= pesoBarra && cabecera) probar(x, cabecera.bottom + 3 + altura);
       if (mejor > 0 && cuerpo) {

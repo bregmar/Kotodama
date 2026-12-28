@@ -232,10 +232,17 @@ const pads = (players, onStick, onPush, onDodge) => {
   const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (!e.repeat) { const dn = e.type === 'keydown' ? 1 : 0; if (e.key === ' ' && hs[0] != null) onPush(hs[0], dn); if (e.key === 'Enter' && hs[1] != null) onPush(hs[1], dn); if (dn && e.key === 'Shift' && hs[0] != null) onDodge(hs[0]); if (dn && e.key === 'q' && hs[1] != null) onDodge(hs[1]); }
     const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null) onStick(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null) onStick(hs[1], ax('a', 'd'), ax('w', 's')); };
   addEventListener('keydown', kd); addEventListener('keyup', kd); document.getElementById('fzov').appendChild(box);
-  return { cd: (i, k, ch, dk) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); b.style.setProperty('--ch', (ch || 0).toFixed(2)); b.classList.toggle('chg', (ch || 0) > .05); b.classList.toggle('full', (ch || 0) >= 1);
+  return { cd: (i, k, ch, dk, peligro) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); b.style.setProperty('--ch', (ch || 0).toFixed(2)); b.classList.toggle('chg', (ch || 0) > .05); b.classList.toggle('full', (ch || 0) >= 1);
       const hint = b.querySelector('small'), msg = k < 1 ? 'Recargando' : ch >= 1 ? '¡Suelta!' : ch > .05 ? 'Cargando' : 'Toca o mantén';
       if (hint.textContent !== msg) hint.textContent = msg; }
-      const d = dbtns[i]; if (d) { d.style.setProperty('--cd', Math.round((dk == null ? 1 : dk) * 360) + 'deg'); d.classList.toggle('wait', dk != null && dk < 1); } }, off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); const w = box._wl || []; for (let k = 0; k < w.length; k += 2) { removeEventListener('pointermove', w[k]); removeEventListener('pointerup', w[k + 1]); } } };
+      const d = dbtns[i]; if (d) {
+        if (d._alerta !== peligro) {
+          d._alerta = peligro;
+          d.style.outlineOffset = '3px';
+          d.style.outline = peligro ? '5px solid #ffdf51' : '';
+          d.style.setProperty('--bc', peligro ? '#168976' : '');
+        }
+        d.style.setProperty('--cd', Math.round((dk == null ? 1 : dk) * 360) + 'deg'); d.classList.toggle('wait', dk != null && dk < 1); } }, off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); const w = box._wl || []; for (let k = 0; k < w.length; k += 2) { removeEventListener('pointermove', w[k]); removeEventListener('pointerup', w[k + 1]); } } };
 };
 
 // sal que vuela de la mano al ring (shio-maki)
@@ -272,16 +279,40 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       if (p.glow) p.glow.visible = false;
     });
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
+    // Elegir al que ya fijó una trayectoria de choque, aunque otro esté más cerca.
+    const amenaza = p => {
+      const a = p.mon.position;
+      let primera = Infinity, rival = -1;
+      for (let j = 0; j < P.length; j++) {
+        const q = P[j];
+        if (q === p || !q.alive) continue;
+        // En multijugador local, usar solo la flecha de carga ya visible.
+        // La CPU nunca lee las intenciones de la persona que lleva la palanca.
+        const cargaVisible = !p.cpu && q.chg && q.punta?.visible;
+        if (q.aim == null && !cargaVisible) continue;
+        const plazo = q.aim ?? Math.max(.05,carga - q.chg.t);
+        if (plazo >= primera) continue;
+        const x = a.x - q.mon.position.x, z = a.z - q.mon.position.z;
+        const angulo = q.aim == null ? q.base.rotation.y : q.ruta;
+        const dx = Math.sin(angulo), dz = Math.cos(angulo);
+        const avance = x*dx + z*dz;
+        if (avance > 0 && avance < 3.4 && Math.abs(x*dz - z*dx) < 1.05) {
+          primera = plazo; rival = j;
+        }
+      }
+      return rival;
+    };
     const label = i => {
       const p = P[i];
       if (!p.alive) return '';
       const id = (p.cpu ? '' : 'J' + (i+1) + ' · ') + C.esc(S0.pl[i].name);
       if (!live) return id + ' · ' + p.wins;
+      const peligro = !p.cpu && !p.stum && !p.dash && !p.dcd && !p.girando && amenaza(p) >= 0;
       const aviso = p.aim != null ? '¡Cuidado!' : p.counterArc.visible ? '¡Empuja!'
-        : p.noticeT > 0 ? p.notice : p.chg?.t >= carga ? '¡Suelta!'
+        : peligro ? '¡Esquiva!' : p.noticeT > 0 ? p.notice : p.chg?.t >= carga ? '¡Suelta!'
         : p.gripMsg ? '¡Al centro!' : '';
       if (aviso) {
-        const fondo = p.aim != null || p.gripMsg ? '#a92717' : '#066357';
+        const fondo = p.aim != null || peligro || p.gripMsg ? '#a92717' : '#066357';
         return (p.cpu ? '' : 'J' + (i+1) + ' ') + '<b style="background:'+fondo+';color:#fff;border-radius:.6em;padding:0 .45em">'+aviso+'</b>';
       }
       return id + ' · ' + p.wins;
@@ -487,8 +518,11 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       else p.mon.userData.mood?.('effort',.45);
     };
     // esquiva (henka): paso rápido de lado; si el rival te embiste en ese momento, se va de largo
-    const dodge = (i) => { const p = P[i]; if (!live || clock >= 26 || !p.alive || p.girando || p.fly || p.dcd > 0 || p.stum > 0 || p.dash > 0) return; const pos = p.mon.position, q = nearest(i);
-      let sx, sz; if (Math.hypot(p.in[0], p.in[1]) > .3) { sx = p.in[0]; sz = p.in[1]; } else if (q >= 0) { const qp = P[q].mon.position, fx = qp.x - pos.x, fz = qp.z - pos.z, fl = Math.hypot(fx, fz) || 1; const side = (pos.x * fz - pos.z * fx) > 0 ? 1 : -1; sx = -fz / fl * side; sz = fx / fl * side; } else { sx = 1; sz = 0; }
+    const dodge = (i) => { const p = P[i]; if (!live || clock >= 26 || !p.alive || p.girando || p.fly || p.dcd > 0 || p.stum > 0 || p.dash > 0) return; const pos = p.mon.position, enRuta = amenaza(p), q = enRuta >= 0 ? enRuta : nearest(i);
+      let sx, sz; if (Math.hypot(p.in[0], p.in[1]) > .3) { sx = p.in[0]; sz = p.in[1]; } else if (q >= 0) { const qp = P[q].mon.position, fx = qp.x - pos.x, fz = qp.z - pos.z, fl = Math.hypot(fx, fz) || 1; const side = (pos.x * fz - pos.z * fx) > 0 ? 1 : -1; sx = -fz / fl * side; sz = fx / fl * side;
+        const r = Math.hypot(pos.x,pos.z);
+        if (r > R - 1.2) { sx -= .55 * pos.x/r; sz -= .55 * pos.z/r; }
+      } else { sx = -pos.x; sz = -pos.z; }
       const sl = Math.hypot(sx, sz) || 1; p.v.set(sx / sl * 7.5, sz / sl * 7.5); p.dodge = .38; p.dcd = 1.6;
       p.foco = p.mon.rotation.y;
       p.lado = Math.sign(sz * Math.sin(p.foco) - sx * Math.cos(p.foco)) || 1;
@@ -512,7 +546,9 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
         const seg = Math.max(0, Math.ceil(26 - t));
         if (!final && seg !== quedan) {
           quedan = seg;
-          ronda.textContent = 'Combate ' + (b + 1) + '/' + BOUTS + '  ·  ' + seg + ' s';
+          const titulo = seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
+          ronda.innerHTML = '<b style="color:#ffdc82">' + (b + 1) + '/' + BOUTS +
+            '</b> · ' + titulo + ' · <b style="color:' + (seg <= 5 ? '#ffb282' : '#acf2e8') + '">' + seg + ' s</b>';
         }
         if (!final && t > 18 && !late) { late = true; boost = 1.22; C.banner('¡Empujones más fuertes!', 1100); }
         P.forEach((p, i) => { const pos = p.mon.position; const cd0 = p.cd; p.cd = Math.max(0, p.cd - dt); if (cd0 > 0 && p.cd <= 0) p.ready = t; p.dash = Math.max(0, p.dash - dt); if (!p.dash) p.pow = 1; p.dcd = Math.max(0, p.dcd - dt); p.dodge = Math.max(0, p.dodge - dt); p.stum = Math.max(0, p.stum - dt);
@@ -531,7 +567,8 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
             if (p.chg.t > .91) { const c = p.chg; p.chg = null; push(i,1,c.perf); }
           }
           const chk = p.chg ? Math.min(1, p.chg.t / carga) : 0;
-          off.cd(i, 1 - p.cd / (p.recovery || 1), chk, 1 - p.dcd / 1.6);
+          off.cd(i, 1 - p.cd / (p.recovery || 1), chk, 1 - p.dcd / 1.6,
+            !p.cpu && p.alive && !p.stum && !p.dash && !p.dcd && !p.girando && amenaza(p) >= 0);
           if (p.fly) {
             const f = p.fly; f.t += dt;
             const u = Math.min(1,f.t/.75), k = 1-(1-u)**1.35;
@@ -576,7 +613,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
         // choques entre luchadores
         if (!final) for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) { const A = P[a], B = P[c]; if (!A.alive || !B.alive || A.girando || B.girando) continue; const dx = A.mon.position.x - B.mon.position.x, dz = A.mon.position.z - B.mon.position.z, l = Math.hypot(dx, dz), MIN = 1.2;
           if (l < MIN + .05) { A.touch[c] = (A.touch[c] || 0) + dt; B.touch[a] = (B.touch[a] || 0) + dt; } else { A.touch[c] = 0; B.touch[a] = 0; }
-          if (l < MIN && (A.dodge > 0 || B.dodge > 0)) { [[A, B, c, a], [B, A, a, c]].forEach(([D, Q, qi, di]) => { if (D.dodge > 0 && Q.dash > 0 && !Q.stum) { Q.v.multiplyScalar(1.7); Q.stum = .7; Q.dash = 0; Q.hk = { by: di, t: clock }; Q.hit = null; avisar(D, '¡Esquivó!'); hall.cheer(.6); X().tone(600, 0, .15, 'sine', .06, 300); } }); continue; }
+          if (l < MIN && (A.dodge > 0 || B.dodge > 0)) { [[A, B, c, a], [B, A, a, c]].forEach(([D, Q, qi, di]) => { if (D.dodge > 0 && Q.dash > 0 && !Q.stum) { Q.v.multiplyScalar(1.7); Q.stum = .7; Q.dash = 0; Q.hk = { by: di, t: clock }; Q.hit = null; D.cd = 0; avisar(D, '¡Contraataca!', .68); hall.cheer(.6); X().tone(600, 0, .15, 'sine', .06, 300); } }); continue; }
           if (l < MIN && l > 0) { const nx = dx / l, nz = dz / l, mA = A.dash > 0 ? 2.4 * A.pow : 1, mB = B.dash > 0 ? 2.4 * B.pow : 1, rv = (A.v.x - B.v.x) * nx + (A.v.y - B.v.y) * nz;
             if (rv < 0) { const j = -(1.55) * rv / (1 / mA + 1 / mB); A.v.x += j / mA * nx; A.v.y += j / mA * nz; B.v.x -= j / mB * nx; B.v.y -= j / mB * nz;
               if (A.dash > 0) { B.v.x -= nx * 2.6 * boost * A.pow; B.v.y -= nz * 2.6 * boost * A.pow; if (A.pow > 1.6) B.stum = .35; } if (B.dash > 0) { A.v.x += nx * 2.6 * boost * B.pow; A.v.y += nz * 2.6 * boost * B.pow; if (B.pow > 1.6) A.stum = .35; }

@@ -34,17 +34,18 @@ const SND = {
 };
 
 // ---------- gajos de la rueda (orden en el sentido del reloj; Gran Premio angosto entre Bache y Oni para el «¡casi!») ----------
+const pago=G.FZ_ECONOMIA.ruleta;
 const SEG = [
-  { k: 'lluvia', w: 1, c: ['#5fc2ff', '#1557b0'], g: 'cloud', t: '+6', n: '¡Lluvia de fichas!', d: (x) => `Ganas <b>${6 * x} fichas</b>`, v: 1 },
+  { k: 'lluvia', w: 1, c: ['#5fc2ff', '#1557b0'], g: 'cloud', t: '+' + pago.lluvia, n: '¡Lluvia de fichas!', d: (x) => `Ganas <b>${pago.lluvia * x} fichas</b>`, v: 1 },
   { k: 'remolino', w: 1, c: ['#b48cff', '#5a2fb5'], g: 'swirl', t: 'CAMBIO', n: '¡Remolino!', d: () => 'Cambias de lugar con alguien', v: 0 },
   { k: 'viento', w: 1, c: ['#5fe3c5', '#118a77'], g: 'wind', t: '+3 ▶', n: '¡Viento a favor!', d: (x) => `Avanzas <b>${3 * x} casillas</b>`, v: 1 },
   { k: 'bache', w: 1, c: ['#7d6a8e', '#2b2036'], g: 'boom', t: '−4', n: '¡Bache!', d: (x) => `Pierdes <b>${4 * x} fichas</b>`, v: -1 },
-  { k: 'gran', w: .55, c: ['#fff2a8', '#c98a12'], g: 'crown', t: '+15', n: '¡GRAN PREMIO!', d: (x) => `¡Ganas <b>${15 * x} fichas</b> de golpe!`, v: 2 },
+  { k: 'gran', w: .55, c: ['#fff2a8', '#c98a12'], g: 'crown', t: '+' + pago.gran, n: '¡GRAN PREMIO!', d: (x) => `¡Ganas <b>${pago.gran * x} fichas</b> de golpe!`, v: 2 },
   { k: 'oni', w: 1, c: ['#ff6b5a', '#8e1414'], g: 'oni', t: 'ONI', n: '¡Oni travieso!', d: (x) => `Cada rival te quita <b>${2 * x} fichas</b>`, v: -1 },
-  { k: 'fiesta', w: 1, c: ['#ff8ad0', '#b0247a'], g: 'fireworks', t: 'TODOS +3', n: '¡Fiesta para todos!', d: (x) => `Todos ganan <b>${3 * x} fichas</b>`, v: 1 },
+  { k: 'fiesta', w: 1, c: ['#ff8ad0', '#b0247a'], g: 'fireworks', t: 'TODOS +' + pago.fiesta, n: '¡Fiesta para todos!', d: (x) => `Todos ganan <b>${pago.fiesta * x} fichas</b>`, v: 1 },
   { k: 'doble', w: .8, c: ['#ffe066', '#e0602a'], g: 'star', t: '×2', n: '¡Otra vuelta ×2!', d: () => 'Vuelve a girar: lo que toque vale el doble', v: 3 },
   { k: 'mapache', w: 1, c: ['#ffb057', '#b4560e'], g: 'tanuki', t: 'ROBA 5', n: '¡Mapache travieso!', d: (x) => `Le quitas <b>${5 * x} fichas</b> a un rival`, v: 1 },
-  { k: 'postal', w: 1, c: ['#ffc2d6', '#d9577f'], g: 'sakura', t: '+5', n: '¡Postal de recuerdo!', d: (x) => `Un bonito recuerdo y <b>${5 * x} fichas</b>`, v: 1 },
+  { k: 'postal', w: 1, c: ['#ffc2d6', '#d9577f'], g: 'sakura', t: '+' + pago.postal, n: '¡Postal de recuerdo!', d: (x) => `Un bonito recuerdo y <b>${pago.postal * x} fichas</b>`, v: 1 },
   { k: 'regalo', w: 1, c: ['#ff5a6e', '#9c0f2a'], g: 'torii', t: 'REGALO', n: '¡Regalo del templo!', d: (x) => x > 1 ? `Recibes <b>${x} artículos</b>` : 'Recibes un <b>artículo</b>', v: 1 },
 ];
 const TOT = SEG.reduce((a, s) => a + s.w, 0);
