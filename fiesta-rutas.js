@@ -72,6 +72,175 @@ function medusa(b,x,y,z,r,c){
   b.add('hemi',x,y,z,r,r*.87,r,c).add('cyl12',x,y,z,r,.069*r,r,nieve);
   for(const d of [-1,0,1])b.add('sph',x+d*r*.28,y-.265*r,z,.077*r,.58*r,.083*r,c,0,0,.216*d);
 }
+// Reproducciones de los tres sellos del acertijo. La misma figura aparece
+// en la puerta y en el pulsador, para que el color no sea la única pista.
+const sellos=['Luna','Flor','Sol'];
+const paleta=[0x8bedff,0xff8fb9,0xffce53];
+function ficha(k){
+  const formas=[
+    '<path d="M19 2A14 14 0 1 0 30 19 12 12 0 0 1 19 2"/>',
+    Array.from({length:5},(_,i)=>'<ellipse cx="16" cy="9" rx="6.4" ry="8.4" transform="rotate('+72*i+' 16 16)"/>').join('')+'<circle cx="16" cy="16" r="4" fill="#662156"/>',
+    '<circle cx="16" cy="16" r="8"/>'+Array.from({length:8},(_,i)=>'<path d="m13 5 3-5 3 5z" transform="rotate('+45*i+' 16 16)"/>').join('')
+  ];
+  return '<span class="fz-medalla"><svg aria-hidden="true" viewBox="0 0 32 32" fill="#'+paleta[k].toString(16)+'">'+formas[k]+'</svg>'+sellos[k]+'</span>';
+}
+function sello(b,x,y,z,k,s=1){
+  const c=paleta[k];
+  b.add('cyl12',x,y,z,s,.17*s,s,tinta,0,PI/2)
+    .add('tor',x,y,z+.068*s,.9*s,.9*s,.168*s,oro);
+  const h=z+.119*s;
+  if(!k){
+    b.add('cyl12',x,y,h,.65*s,.04*s,.65*s,c,0,PI/2)
+     .add('cyl12',x+.106*s,y+.085*s,h+.031*s,.47*s,.034*s,.47*s,tinta,0,PI/2);
+  }else{
+    const n=k===1?5:8;
+    for(let j=0;j<n;j++){
+      const th=2*PI*j/n,r=(k===1?.166:.296)*s;
+      b.add(k===1?'sph':'ico',x+r*sin(th),y+r*cos(th),h,k===1?.257*s:.087*s,k===1?.355*s:.138*s,.058*s,c,0,0,-th);
+    }
+    const r=(k===1?.154:.377)*s;
+    b.add('cyl12',x,y,h+.042*s,r,.04*s,r,k===1?laca:c,0,PI/2);
+  }
+}
+const claves=[[0,1,2],[2,0,1],[1,2,0],[0,2,1],[2,1,0],[1,0,2]];
+// El fondo se construye solo si se acepta el acertijo.
+function camaraEco(a,clave){
+  const g=a.grupo(a.s,0,26,0),t=B(),b=B(),l=B(),placas=[];
+  g.visible=false;
+  t.add('box',0,2,-10,40,24,.55,0x113760)
+   .add('cyl12',0,-.43,0,6.7,.86,4.4,0x234467)
+   .add('cyl12',0,-.079,0,6.74,.09,4.48,oro)
+   .add('cyl12',0,-.039,0,6.68,.07,4.42,0x239592);
+  for(const d of [-1,1]){
+    for(let j=0;j<4;j++){
+      const x=d*(3.31+j*.96),z=-1-j*1.77;
+      t.add('cyl12',x,2.04,z,.412,6,.412,laca)
+        .add('cyl12',x,1.1,z,.546,.128,.546,oro)
+        .add('box',0,4.3,z,2*Math.abs(x)+.64,.32,.55,teca);
+      farol(l,x-d*.51,2.23+j*.32,z,1.13,j%2?oro:celeste);
+    }
+    for(let j=0;j<36;j++){
+      const x=d*(.68+3.54*(1+sin(j*4.32))),y=1.5+3.1*sin(j*1.26);
+      l.add('tor',x,y,-2-(j%6),.195,.195,.06,j%3?0x367494:0x3d9eaf);
+    }
+  }
+  b.add('tor',0,1.48,-3.28,5.38,5.38,.59,0x2cb8ac)
+   .add('tor',0,1.48,-3.28,4.37,4.37,.37,oro);
+  for(let i=0;i<3;i++){
+    const x=(i-1)*1.33;
+    const m=B();sello(m,x,2.67,-.83,clave[i],1.14);
+    t.add('cyl',x,3.95,-.83,.034,1.9,.034,oro);
+    placas.push(a.lote(g,m,true));
+  }
+  const pez=colocar(g,G.FZ_DESPERTAR.carpa(),0,1.16,-1.67,.68);
+  const resplandor=a.lote(g,b,true);
+  a.lote(g,l,true);a.lote(g,t);a.sombra(g,-.89,.01,.4,1.3);
+  return {g,paso:0,ver(cam,actor,t,acierto){
+    actor.position.set(-.89,26,.4);actor.rotation.y=.51;
+    pez.position.set(.97+.16*sin(t),1.23+.18*cos(t*2)+.38*acierto,-.66);
+    pez.rotation.y=-.62+sin(t*1.53)*.19;pez.children[1].rotation.y=.37*sin(6*t);
+
+    resplandor.position.y=.12*sin(t*2)+acierto*.53;
+    placas.forEach((m,j)=>{
+      const marcado=2-j<this.paso;
+      m.position.y=.039*sin(2*t+j)+acierto*.3+(marcado?.16:0);
+      m.material.color.set(marcado?0x9dffff:0xffffff);
+    });
+    const apaisado=ease(.8,1.42,cam.aspect);
+    a.camara(cam,.14*sin(.75*t),27.81,5.55+acierto*.63+apaisado*2.31,0,27.53-.34*apaisado,-.23,40);
+  }};
+}
+// Pasajeros de la línea escondida. Dos mensajeros, cada uno con una pista
+// para entregar su carta. Las alas responden al despegue y al aterrizaje.
+function mensajero(a,g,x,y,z,buho,s=1){
+  const ave=a.grupo(g,x,y,z,s),b=B(),alas=[];
+  const c=buho?0xae6849:0x2a689f,oscuro=buho?0x4e2c47:0x16356a;
+  b.add('sph',0,.56,0,.96,1.08,.82,c)
+   .add('sph',0,.448,.138,.845,.784,.695,nieve);
+  for(const d of [-1,1]){
+    b.add('sph',.206*d,.07,.08,.284,.134,.396,miel)
+     .add('sph',.195*d,.718,.331,.472,.436,.152,oscuro)
+     .add('sph',.195*d,.718,.353,.407,.39,.152,nieve)
+     .add('sph',.182*d,.72,.418,.213,.257,.071,tinta)
+     .add('sph',.163*d,.772,.453,.077,.081,.029,0xffffff)
+     .add('sph',d*.315,.539,.41,.132,.059,.042,rosa);
+    if(buho)b.add('cone',.32*d,.941,-.03,.29,.52,.37,c,0,0,-d*.34);
+    const ala=a.grupo(ave,.416*d,.627,0),m=B();
+    for(let j=0;j<3;j++)m.add('sph',.107*d,-.168-.067*j,.17-j*.158,.261,.458,.211,j===2?oscuro:c,0,0,d*.26);
+    a.lote(ala,m);alas.push(ala);
+  }
+  b.add('cone',0,.57,.489,.194,.232,.151,miel,0,PI)
+   .add('cyl12',0,1.031,0,.664,.154,.664,oscuro)
+   .add('sph',0,.99,.26,.652,.092,.496,oro)
+   .add('box',0,.296,.47,.56,.32,.064,laca);
+  for(const d of [-1,1])b.seg([.244*d,.418,.51],[0,.268,.51],.017,.017,nieve);
+  a.lote(ave,b);
+  return (t,vuelo=0)=>{
+    ave.position.y=y+.029*sin(t*3)+vuelo;
+    ave.rotation.y=-.33+.16*sin(t*2);
+    alas.forEach((q,j)=>q.rotation.z=(j?1:-1)*(.28+.23*sin(t*4)+vuelo*(.72+.57*sin(t*10))));
+  };
+}
+function parada(a,buho,k){
+  const g=a.grupo(a.s,0,26,0),b=B(),l=B(),cielo=a.grupo(g),mirador=B(),sobre=a.grupo(g);
+  const azul=buho?0x3f476e:0x1f758e;
+  g.visible=false;
+  b.add('box',0,-.75,-4,90,.55,62,azul).add('box',0,-.19,.32,8,.38,3.56,teca);
+  for(let j=-10;j<=10;j++){
+    b.add('box',j*.38,.024,.32,.37,.048,3.6,j%2?0xb65e43:0xc47552);
+    const x=j*1.66;
+    b.add('ico',x,-.42,-11,3.87,6+3*cos(j),3.55,buho?0x654782:0x195075);
+    for(let n=0;n<7;n++)l.add('box',x+.5*sin(j+n),-.46,-1.65-n,.35+.09*cos(n),.014,.067,n%3?0x3694b9:oro);
+  }
+  for(const d of [-1,1]){
+    b.add('cyl12',2.89*d,.59,-1.22,.31,1.24,.31,laca);
+    farol(l,2.89*d,1.45,-1.22,.983,oro);
+    for(let j=0;j<23;j++){
+      const x=d*(j*.37+.26),y=.17+2.81*sin(j*4.57);
+      mirador.add('ico',x,y,-3.15-j%5,.09,.278,.083,j%2?oro:celeste);
+    }
+  }
+  if(buho){
+    for(let n=-3;n<=3;n++){
+      const x=n*2.42;
+      b.add('cyl12',x,1.74,-6,.19,5,.19,teca);
+      for(let j=0;j<6;j++){
+        const ang=j*PI/3;
+        b.add('sph',x+.66*sin(ang),3.41+.66*cos(ang),-5.82,1.13,1.12,.38,j%2?rosa:0xffbac0);
+      }
+      b.add('sph',x,3.41,-5.59,.815,.81,.34,oro);
+    }
+  }else{
+    for(let j=0;j<5;j++){
+      const x=(j-2)*3.46;
+      b.add('tcyl',x,1,-6,1.49,3.52,1.49,nieve);
+      for(let n=0;n<3;n++)b.add('tcyl',x,n*.856+.04,-6,1.59-.14*n,.36,1.59-.14*n,laca);
+      l.add('cyl12',x,3.14,-6,1.06,.81,1.06,oro);
+      b.add('cone',x,3.83,-6,1.73,.83,1.73,mar);
+    }
+  }
+  const signos=buho?[1,2]:[0,2];
+  signos.forEach((v,j)=>{
+    const x=(j?1:-1)*1.32;
+    b.add('box',x,1.16,-2.55,.16,2.58,.23,teca);
+    sello(l,x,2.47,-2.38,v,1.3);
+  });
+  const carta=B();
+  carta.add('box',0,0,0,.773,.485,.107,nieve);
+  for(const d of [-1,1])carta.seg([d*.345,.2,.06],[0,-.01,.06],.018,.018,laca);
+  carta.add('sph',0,-.03,.065,.14,.141,.038,laca);
+  a.lote(sobre,carta);a.lote(g,b);a.lote(g,l,true);a.lote(cielo,mirador,true);
+  const ave=mensajero(a,g,1.05,.059,.33,buho,1.3);
+  a.sombra(g,-1.07,.063,.35,1.21);a.sombra(g,1.05,.063,.33,1.34);
+  return {g,ver(cam,actor,t,fin){
+    actor.position.set(-1.07,26.053,.35);actor.rotation.y=.57;
+    cielo.position.y=2.11+.15*cos(1.31*t)+fin;
+    ave(t,fin*.65);
+    sobre.position.set((k?1:-1)*1.32*fin,.928+.11*sin(t*2)+1.48*fin+.59*sin(PI*fin),.53-2.49*fin);
+    sobre.rotation.z=.14*sin(t+PI*fin);
+    a.camara(cam,-.17*sin(.53*t),28.05,6.3-.66*fin,0,27.38+.44*fin,-.6,40);
+  }};
+}
 // Cada estancia tiene piso continuo y se ve por ambos lados de las puertas.
 // Las tapas del relicario y los animales son piezas independientes.
 function galerias(a){
@@ -193,12 +362,12 @@ function muelle(a,medusas){
     a.camara(cam,.24*sin(t*.4),28,6.29+acierto,0,27.3+.69*acierto,-.12,40);
   }};
 }
-// Al subir a una plataforma se mueve con su pasajero. Las dos avanzan a
+// Al subir a una plataforma se mueve con su pasajero. Las tres avanzan a
 // distintas alturas, se acercan a su embarcadero y suben al cruzar.
 function nubes(a){
   const g=a.grupo(a.s,0,26,0),b=B(),flores=[],playa=B();
   g.visible=false;
-  const fuji=G.FZ_FX2.fuji(18,10);colocar(g,fuji,0,-3.95,-17);
+  const fuji=G.FZ_FX2.fuji(21,11);colocar(g,fuji,0,-3.95,-24);
   for(let j=-17;j<=17;j++){
     const x=j*.87,z=-6.55+4.13*cos(j*3.72);
     playa.add('ico1',x,-1.51+.74*cos(j),z,3.1,2.49,3.43,j%3?rosa:0xffadc1);
@@ -207,18 +376,66 @@ function nubes(a){
   b.add('cyl12',0,-.23,0,2.67,.44,2.67,laca)
    .add('cyl12',0,-.07,0,2.79,.11,2.79,oro)
    .add('cyl12',0,-.015,0,2.58,.04,2.58,nieve);
+  // El fondo mantiene las tres referencias al girar la cámara. El arco
+  // y la espuma son lotes independientes para poder animarlos.
+  const arco=B(),bruma=B(),rio=B(),pagoda=G.FZ_FX2.pagoda(5,{body:0xd72b3e,roof:0x344362,s:1.85,wall:0xffeab1});
+  colocar(g,pagoda,6.22,-.19,-8.38,.86);
+  // La puerta del lago se asienta en dos pilotes con reflejo propio.
+  const aguas=B();
+  playa.add('box',0,-1.37,-9.2,20,1.62,7.16,0x3185a7);
+  for(let j=-16;j<=16;j++){
+    for(let n=0;n<5;n++)
+      aguas.add('box',j*.52+.21*cos(n),-.547,-6.2-n*.61+.19*sin(j*7+n),
+        .18+.41*sin(j+n)**2,.013,.061,j%3?0x58c1c6:0xf9dcca);
+  }
   for(const d of [-1,1]){
+    playa.add('cyl12',1.94*d,-.43,-9,.84,.44,.84,tinta);
+    for(let n=0;n<13;n++)aguas.add('box',1.94*d+.07*sin(n*2.79),-.532,-8.48+.204*n,
+      .31+.28*sin(n*2.39)**2,.018,.088,n%4?0xda566a:oro);
+  }
+  const reflejo=a.lote(g,aguas,true);
+  for(let j=0;j<10;j++){
+    const x=-6.51+.29*(j-5),h=2.84+.4*cos(j*.52);
+    playa.add('ico',x,.45,-8,1.86,5.37+sin(j*.8),2.4,0x497083)
+      .add('ico1',x,h,-7.84,1.37,1.11,1.56,j%2?0x50a884:0x72b967);
+    if(j>1&&j<8){
+      rio.add('box',x,.62,-6.71,.314,4.32,.27,j%2?0x9eeaff:0x56bef4);
+      for(let i=0;i<4;i++)bruma.add('sph',x,.19*sin(j+i),-6.31+i*.17,.74,.514,.59,i%2?celeste:0xffffff);
+    }
+  }
+  for(const d of [-1,1]){
+    playa.add('cyl12',1.94*d,1.55,-9,.47,5.34,.47,laca)
+      .add('cyl12',1.94*d,.49,-9,.58,1.13,.58,tinta)
+      .add('box',1.94*d,3.89,-9,.61,.28,.61,oro);
+    for(let j=0;j<9;j++){
+      const x=d*(.175+.35*j),y=4.28+.35*(j/8)**3;
+      playa.add('box',x,y,-9,.39,.216,.71,mar,0,0,d*(j/8)**2*.36)
+        .add('box',x,y-.18,-9,.39,.158,.61,laca,0,0,d*(j/8)**2*.36);
+    }
+  }
+  playa.add('box',0,3.42,-9,5.84,.21,.44,laca)
+    .add('box',0,3.79,-8.67,.61,1,.14,oro);
+  for(let j=0;j<7;j++){
+    const r=3.86+.31*j,c=[0xff476a,0xff9f39,0xffda55,0x72e1aa,0x72dbff,0x9496ef,0xd89bff][j];
+    for(let i=0;i<24;i++){
+      const ang=PI*(i+.5)/24;
+      arco.add('box',r*cos(ang),r*sin(ang),-10.4,.31,.138*r,.144,c,0,0,ang);
+    }
+  }
+  const arcoiris=a.lote(g,arco,true),espuma=a.lote(g,bruma,true);
+  a.lote(g,rio,true);
+  for(const d of [-1,1,0]){
     const f=a.grupo(g),c=B();
     for(let j=0;j<5;j++){
       const t=j*2*PI/5;
-      const tono=d<0?(j%2?0x5abff6:0xa3f8fb):(j%2?0xffaf54:0xffda73);
+      const tono=!d?(j%2?0x64debe:0x8af7c2):d<0?(j%2?0x5abff6:0xa3f8fb):(j%2?0xffaf54:0xffda73);
       c.add('sph',.64*cos(t),-.168,.64*sin(t),1.38,.33,1.07,tono,-t)
-        .add('sph',.64*cos(t),-.244,.64*sin(t),1.41,.33,1.104,d<0?0x115487:0xba2654,-t);
+        .add('sph',.64*cos(t),-.244,.64*sin(t),1.41,.33,1.104,!d?0x137d83:d<0?0x115487:0xba2654,-t);
     }
     c.add('cyl12',0,-.02,0,1.08,.088,1.08,oro);
     for(const k of [-1,1]){
       c.add('cyl',k*.88,.439,-.422,.066,1.24,.066,tinta);
-      farol(c,k*.88,1.26,-.422,.73,d<0?celeste:oro);
+      farol(c,k*.88,1.26,-.422,.73,!d?0x94ffbd:d<0?celeste:oro);
     }
     a.lote(f,c);flores.push(f);
   }
@@ -229,30 +446,54 @@ function nubes(a){
   for(let j=0;j<lluvia.count;j++)lluvia.setColorAt(j,new a.T.Color([0xff8fca,0xffc562,0xffabd8,0xff4269,0xffefd5][j%5]));
   g.add(lluvia);lluvia.frustumCulled=false;
   return {g,ver(cam,actor,t,op,salto,vuelo){
-    const d=op===0?-1:1;
+    const d=op===2?0:op===0?-1:1;
+    reflejo.position.x=.086*sin(1.58*t);
+    arcoiris.position.y=-5.89*(1-vuelo);
+    arcoiris.visible=vuelo>.022;
+    espuma.position.set(.14*cos(t*1.3),.16+.14*sin(t*4),.12*cos(t*3));
     let px=0,py=0,pz=0;
-    for(let j=0;j<2;j++){
-      const dir=j?1:-1,c=flores[j],u=j===op?vuelo:0;
-      c.position.set(dir*(2.63+.39*cos(2*t+j)-u*.86),.42+.4*sin(2*t+j)+u*2.14,-1.36-.37*cos(1.6*t)-u*4.1);
+    for(let j=0;j<3;j++){
+      const dir=j===2?0:j?1:-1,c=flores[j],u=j===op?vuelo:0;
+      const arco=sin(PI*u);
+      const lateral=dir*(2.86+.26*cos(2*t+j)+arco*.47+u*.46);
+      c.position.set(lateral,(j===2?.72:.42)+.31*sin(2*t+j)+u*1.52+.51*arco,(j===2?-4.41:-1.48)-.29*cos(1.6*t)-u*(j===2?1.73:3.28));
       c.rotation.y=.18*sin(t*1.43+j);
       if(j===op){
         px=c.position.x*salto;py=(c.position.y+.031)*salto;pz=c.position.z*salto;
       }
     }
     actor.position.set(px,26.012+py+1.37*sin(PI*salto),pz);
-    actor.rotation.y=d*1.96*sin(PI*salto);
-    sombra.position.set(px,py+.012,pz);
+    actor.rotation.y=(d*1.96||PI)*sin(PI*salto)+.32*sin(PI*vuelo);
+    sombra.position.set(px,py+.024,pz);
+    sombra.material.opacity=.38*(1-.92*sin(PI*salto));
+    const giro=sin(PI*vuelo),direccion=d||1;
+    const ancho=ease(.89,1.54,cam.aspect);
+    const rx=px+.22*cos(t*.69)+direccion*(giro*2.26+salto*.13);
+    a.camara(cam,rx,29.73+py-1.86*vuelo,pz+7.46-.51*salto-.81*vuelo+2.47*ancho,
+      px+.74*d*salto,27.15+py+.42*giro,-.87+pz,43-2*salto);
+    // Reducir el tamaño de los pétalos que crucen la línea entre la
+    // cámara y la cara. La hélice puede envolver la flor sin tapar los ojos.
+    const altura=actor.position.y-26+1.05;
     for(let j=0;j<lluvia.count;j++){
       const v=(j*.31469+t*.247)%1,ang=j*3.676+v*3.31;
       const r=v*(3.1+6.8*(j%9)/9);
+      const cinta=sin(PI*vuelo)*(j%3===0?1:0);
       tmp.position.set(cos(ang)*r,6.23+1.24*sin(ang)+1.13*sin(v*PI*1.5)-7.01*v,-17+v*20.21);
+      if(cinta){
+        const th=v*PI*4+vuelo*7;
+        tmp.position.x=mezcla(tmp.position.x,px+2.34*cos(th),cinta);
+        tmp.position.y=mezcla(tmp.position.y,py-1.38+3.48*v,cinta);
+        tmp.position.z=mezcla(tmp.position.z,pz+2.49*sin(th),cinta);
+      }
       tmp.rotation.set(ang+4*t,ang,t*3+ang);
-      const k=.09+.11*(j%13)/13;
+      const q=Math.min(1,Math.max(0,(tmp.position.z-pz)/(cam.position.z-pz)));
+      const x=tmp.position.x-mezcla(px,cam.position.x,q),y=tmp.position.y-mezcla(altura,cam.position.y-26,q);
+      const k=(.09+.11*(j%13)/13)*ease(.86,1.44,Math.hypot(x,y,Math.min(0,tmp.position.z-pz)));
       tmp.scale.set(k,.18*k,1.73*k);tmp.updateMatrix();
       lluvia.setMatrixAt(j,tmp.matrix);
     }
     lluvia.instanceMatrix.needsUpdate=true;
-    a.camara(cam,px+.27*cos(t*.69),29.8+py,pz+7.46,px,27.14+py,-.87+pz,43);
+
   }};
 }
 // Bajo los arces de Ginkaku-ji y en el bosque de Kasuga. No se desembarca
@@ -260,25 +501,36 @@ function nubes(a){
 function mercado(S,i,id){
   if(localStorage.kFzRutas==='0')return;
   const p=S.pl[i],noche=id==='kasuga';
-  const costes=[7,14],articulos=['dado2','lento'];
+  const costes=[7,14,0,noche?3:4],articulos=['dado2','lento'];
+  const atributo=noche?'abrigoRuta':'impulsoRuta';
+  const talisman=noche?'Amuleto de luz':'Amuleto de viento';
+  const efecto=noche?'Te salva de la próxima casilla roja.':'Tu próximo dado normal avanza dos pasos más.';
+  const posibleTalisman=()=>!p[atributo]&&p.f>=costes[3];
   const posible=k=>p.f>=costes[k]&&p.items.length<3;
   const reserva=G.FZ_PRECIO_SELLO(S);
   const puedeDoble=posible(0)&&p.f>=reserva+costes[0];
   const puedeLento=posible(1)&&p.f>=reserva+costes[1];
   const lento=puedeLento&&p.items.includes('dado2')&&!p.items.includes('lento');
   const plan={
-    texto:'Llevas '+p.f+' fichas. '+(p.items.length>=3?'Tu bolsa está llena.':'El doble te da dos dados. El lento te deja elegir la cara.'),
-    opciones:['Doble · 7','Lento · 14','Volver gratis'],
-    bloqueos:[!posible(0),!posible(1),false],
-    auto:lento?1:puedeDoble?0:2,
-    resultados:['Dado doble en la bolsa','Dado lento en la bolsa','Paseo entre faroles']
+    texto:'Tienes '+p.f+' fichas. '+(noche?'Luz evita una roja.':'Viento suma 2 al dado normal.')+
+      (p.items.length>=3?' La bolsa está llena.':' Doble tira dos dados. Lento elige la cara.'),
+    opciones:['Doble · 7','Lento · 14','Volver gratis',(noche?'Luz · ':'Viento · ')+costes[3]],
+    bloqueos:[!posible(0),!posible(1),false,!posibleTalisman()],
+    auto:lento?1:puedeDoble?0:posibleTalisman()&&p.f>=reserva+costes[3]?3:2,
+    resultados:['Dado doble en la bolsa','Dado lento en la bolsa','Paseo entre faroles',talisman+' · '+(noche?'evita una roja':'+2 al dado normal')]
   };
-  return {id:'mercado',plan,noche,saldo:p.f,lleno:p.items.length>=3,costes,crear:(_,T,s)=>flotante(T,s,noche),
-    ficha:['舟',noche?'Lago de las luciérnagas':'Estanque de los arces','Sigue las barcas del mercado',null,'Mercado flotante','Dos barcas de dados'],
+  return {id:'mercado',plan,noche,talisman,efecto,yaTiene:!!p[atributo],saldo:p.f,lleno:p.items.length>=3,costes,crear:(_,T,s)=>flotante(T,s,noche),
+    ficha:['舟',noche?'Lago de las luciérnagas':'Estanque de los arces','Sigue las barcas del mercado',null,'Mercado flotante','Dos barcas y un amuleto'],
     comprar(k){
       if(k===2)return true;
-      if(!articulos[k]||!posible(k))return false;
-      p.items.push(articulos[k]);p.f-=costes[k];p.sx.spent+=costes[k];return true;
+      if(k===3){
+        if(!posibleTalisman())return false;
+        p[atributo]=true;
+      }else{
+        if(!articulos[k]||!posible(k))return false;
+        p.items.push(articulos[k]);
+      }
+      p.f-=costes[k];p.sx.spent=(p.sx.spent||0)+costes[k];return true;
     }};
 }
 // La primera barca deja una oferta personal a los demás. Cada jugador
@@ -289,7 +541,7 @@ async function oferta(S,i,A,d){
   if(!trato)return;
   const {plan}=trato;
   let op=2;
-  if(!plan.bloqueos[0]){
+  if(!plan.bloqueos[0]||!plan.bloqueos[3]){
     op=A.human(i)?await A.ask('<h3>Tu barca del mercado</h3><p>'+plan.texto+'</p>',
       plan.opciones,plan.bloqueos,'fz-encuentro fz-viaje-elige'):plan.auto;
   }
@@ -380,6 +632,22 @@ function flotante(T,s,noche){
     const mueve=guia(a,g,d*.81,.539,-.19,d>0,.94);
     barcas.push({g,mueve});
   }
+  // La reliquia se guarda en el torii central. Se puede visitar aunque
+  // la bolsa esté llena, se equipa directamente si se acepta la compra.
+  const talisman=a.grupo(),nudo=B(),adorno=B();
+  nudo.add('box',0,0,0,1.06,1.37,.168,noche?0x166250:0xba3347)
+    .add('box',0,-.01,.083,.934,1.25,.036,oro)
+    .add('box',0,-.01,.108,.871,1.19,.046,noche?0x095253:0x96234f);
+  for(const d of [-1,1]){
+    nudo.add('tor',.139*d,.72,0,.276,.24,.31,oro,0,0,d*.31)
+      .add('box',.1*d,-.814,0,.056,.3,.09,oro);
+    nudo.add('tcyl',.103*d,-1.08,0,.169,.284,.188,laca);
+    if(noche)adorno.add('sph',.155*d,.108,.18,.315,.497,.102,celeste,0,0,-d*.47);
+    else for(let j=0;j<2;j++)adorno.add('box',j*.294-.136,.149*d,.175,.356,.104,.111,oro,0,0,-d*.77);
+  }
+  if(noche)adorno.add('sph',0,-.123,.22,.27,.456,.19,0xffec88)
+    .add('sph',0,.14,.214,.243,.247,.154,tinta);
+  a.lote(talisman,nudo);a.lote(talisman,adorno,true);
   const barco=a.grupo();casco(barco,.81,0xf33c44);
   a.sombra(barco,0,.52,0,1.46);
   const aguaViva=B(),luzViva=a.grupo();
@@ -393,8 +661,10 @@ function flotante(T,s,noche){
       transparent:true,opacity:.6,color:celeste,side:T.DoubleSide,depthWrite:false})));
     r.rotation.x=-PI/2;
   }
-  function ver(cam,actor,t,u,z=0){
-    const x=4.1*u,v=sin(t*2.43),avanza=z;
+  function ver(cam,actor,t,u,z=0,visita=0){
+    const x=4.1*u,v=sin(t*2.43),avanza=z-1.68*visita;
+    talisman.position.set(.89*visita,1.85+.12*sin(t*1.8),-6.68+3.96*visita);
+    talisman.rotation.y=.28*sin(t*1.42)+z*1.36;
     tras.position.x=-1.57*u;reflejo.position.x=.17*sin(t*2);
     luzViva.position.set(.22*sin(t),.18*sin(t*1.6),.32*cos(t));
     for(const [j,{g,mueve}] of barcas.entries()){
@@ -402,30 +672,31 @@ function flotante(T,s,noche){
       g.position.set(d*3.31,.081*sin(t*1.75+d),-2.58+.21*sin(t+d));
       g.rotation.z=.024*sin(2*t+d);mueve(t+d,-.22*d);
     }
-    barco.position.set(x*.574,.083*v,1.15+avanza);
+    barco.position.set(x*.574-.77*visita,.083*v,1.15+avanza);
     barco.rotation.y=.23*sin(PI*u);
     actor.position.copy(barco.position);actor.position.y+=.512;
-    actor.rotation.y=.41*u+.19*sin(t*1.39);
+    actor.rotation.y=.41*u+.19*sin(t*1.39)+.59*visita;
     ondas.position.set(barco.position.x,.046,barco.position.z);
     ondas.children.forEach((o,k)=>{
       const w=(t*.62+k/3)%1;
       o.material.opacity=(1-w)*.63;o.scale.set(1.53+1.11*w,.7+w*.95,1);
     });
-    a.camara(cam,x*.69,3.24,7.94+avanza+2.36*(1-Math.abs(u)),x*.76,1.43,-.67+avanza,42);
+    a.camara(cam,x*.69,3.24,7.94+avanza+2.36*(1-Math.abs(u))-3.18*visita,x*.76,1.43,-.67+avanza,42);
   }
   return {ver,frame(t,op,cam,actor){ver(cam,actor,t*8,op===0?-1:op===1?1:0,7*(1-ease(0,.5,t)));}};
 }
 // Control de la travesía. La pausa, el mando y la franja de botones son los
 // del juego. Cambiar de puerta no confirma la recompensa ni gasta fichas.
 function ampliar(p,base,T,s){
-  const a=utiles(T,s),id=p.id,plan=p.plan,viaje=p.bitacora={visitas:[]};
-  const previos=s.children.filter(o=>!o.isLight);
+  // El modo ligero recorre el mismo árbol de decisiones sin crear mallas.
+  const a=s?utiles(T,s):null,id=p.id,plan=p.plan,viaje=p.bitacora={visitas:[]};
+  const previos=s?.children.filter(o=>!o.isLight);
   let sala,actual=0,salto=0,fin=0,velo=0,reloj=0,cam,actor;
-  let vagon=0,acompanan;
+  let vagon=0,acompanan,visita=0,cristal,eco,flor=0;
   // Conservar únicamente las últimas paradas. Visitar cien veces la sala
   // no aumenta el tamaño de la partida ni vuelve a repartir el premio.
   const guardar=op=>{
-    actual=op?1:-1;
+    actual=op===3?0:op?1:-1;
     if(viaje.visitas.length>=6)viaje.visitas.shift();
     viaje.visitas.push(op);
   };
@@ -437,13 +708,15 @@ function ampliar(p,base,T,s){
   }
   function dibujar(t){
     if(id==='mercado'){
-      base.ver(cam,actor,t,actual,fin*4.61);return;
+      base.ver(cam,actor,t,actual,fin*4.61,visita);return;
     }
     if(id==='espejo'&&sala){
-      sala.ver(cam,actor,t,actual,fin);return;
+      if(cristal)sala.ver(cam,actor,t,fin);
+      else sala.ver(cam,actor,t,actual,fin);
+      return;
     }
     if(id==='floracion'&&sala){
-      sala.ver(cam,actor,t,actual>0?1:0,salto,fin);return;
+      sala.ver(cam,actor,t,flor,salto,fin);return;
     }
     if(id==='nocturno'&&sala){
       sala.ver(cam,actor,t,fin);return;
@@ -453,15 +726,66 @@ function ampliar(p,base,T,s){
       base.frame(k,vagon<0?0:1,cam,actor);
       if(Math.abs(vagon)>.83)actor.rotation.y=(vagon<0?-1:1)*.52;
       acompanan.guias.forEach((f,j)=>f(t+j,j?-.62:.62));
+      acompanan.aves.forEach((f,j)=>f(t+j));
     }
   }
   const cortina=async(e,crear)=>{
+    if(!a)return e.listo();
     let listo=false;
     return e.mover(840,t=>{
       velo=sin(PI*t);
-      if(t>=.5&&!listo){listo=true;sala=crear();entrar();}
+      if(t>=.5&&!listo){
+        listo=true;
+        if(sala)sala.g.visible=false;
+        sala=crear();entrar();
+      }
     });
   };
+  async function reflejo(e,op){
+    const anterior=sala,clave=claves[p.clave];
+    e.rotulo('El espejo de las carpas','Lee de derecha a izquierda');
+    // Si se regresa al acertijo, se reutiliza su única escena.
+    if(!await cortina(e,()=>{
+      if(!eco)eco=camaraEco(a,clave);
+      cristal=eco;
+      return eco;
+    }))return -1;
+    // El texto ofrece la misma pista que los discos aunque se esté jugando
+    // con movimiento reducido o se distinga mal alguno de los tres colores.
+    if(sala)sala.paso=0;
+    const serie=clave.map(k=>sellos[k]).join(' · ');
+    const opciones=sellos.map((_,i)=>ficha(i));
+    let intentos=0,acierto=false;
+    for(let paso=0;paso<2;paso++){
+      const respuesta=clave[2-paso],orden=paso?'segundo':'primero';
+      let escogido=-1;
+      while(escogido!==respuesta){
+        const pista=escogido<0?'¿Cuál es el '+orden+' al revés?':'Prueba con '+sellos[respuesta]+'.';
+        const h=await menu(e,'Reflejo '+(paso+1)+' de 2',serie+'. '+pista,[...opciones,'Volver'],respuesta);
+        if(!e.listo()||h<0)return -1;
+        if(h===3)break;
+        escogido=h;
+        intentos=Math.min(255,intentos+1);
+        if(h===respuesta){
+          if(sala)sala.paso=paso+1;
+          e.util?.bell?.(paso?920:710,0,.47,.043);
+          if(!await e.mover(145,()=>{}))return -1;
+          e.rotulo('El espejo de las carpas',paso?'¡Se abrió el paso del viento!':'¡Bien! Ahora, el siguiente');
+        }
+      }
+      if(escogido!==respuesta)break;
+      if(paso===1)acierto=true;
+    }
+    viaje.reflejo={clave:p.clave,intentos,acierto};
+    if(acierto){
+      const q=await menu(e,'La carpa del viento','Cada jugador suma 2 a su próximo dado normal. El efecto no se acumula.',
+        ['Aceptar el viento','Volver a la sala'],0);
+      if(!e.listo()||q<0)return -1;
+      if(!q){guardar(2);return 2;}
+    }
+    if(!await cortina(e,()=>{cristal=null;return anterior;}))return -1;
+    return op;
+  }
   async function pabellon(e){
     const puertas=['Sala de la perla','Sala del cofre'];
     let op=await menu(e,'El pabellón invertido','Elige una puerta. Podrás visitar la otra sala.',puertas,plan.auto);
@@ -469,12 +793,22 @@ function ampliar(p,base,T,s){
     guardar(op);
     e.rotulo(puertas[op],'Dentro del pabellón');
     if(!await cortina(e,()=>galerias(a)))return -1;
+    plan.opciones.push('El acertijo');plan.resultados.push('Viento · +2 al dado normal');
+    plan.bloqueos.push(!p.impulso);
     while(e.listo()){
+      const opciones=[op?'Abrir el cofre':'Tomar la perla',op?'Ir a la perla':'Ir al cofre'];
+      if(p.impulso)opciones.push('El acertijo');
       const eleccion=await menu(e,puertas[op],op?'El cofre reparte 2 fichas a cada jugador.':
         plan.bloqueos[0]?'Todos tienen protección. Visita el cofre.':'La perla evita una casilla roja a cada jugador.',
-        [op?'Abrir el cofre':'Tomar la perla',op?'Ir a la perla':'Ir al cofre'],0,[plan.bloqueos[op],plan.bloqueos[1-op]]);
+        opciones,plan.bloqueos[op]?1:0,[plan.bloqueos[op],plan.bloqueos[1-op]]);
       if(!e.listo()||eleccion<0)return -1;
       if(!eleccion)return op;
+      if(eleccion===2){
+        const k=await reflejo(e,op);
+        if(k!==op)return k;
+        e.rotulo(puertas[op],'Dentro del pabellón');
+        continue;
+      }
       op=1-op;const antes=actual;
       e.rotulo(puertas[op],'Cruzando el corredor de las carpas');
       if(!await e.mover(1760,t=>actual=antes*(1-2*ease(0,1,t))))return -1;
@@ -482,10 +816,40 @@ function ampliar(p,base,T,s){
       e.rotulo(puertas[op],'Dentro del pabellón');
     }
   }
+  async function correo(e,op){
+    const buho=!op,nombre=buho?'Yoru, el búho':'Umi, la golondrina';
+    const sitio=buho?'Isla de las flores':'Isla de los faros';
+    const historia=buho?'Mamá espera en el buzón del sol. ¿Le mandas mi carta?':'Mi hermano olvidó su mapa. ¡Su faro tiene un sol!';
+    const relato=buho?'Mi abuela cultiva flores. ¿Le das mi carta?':'Mi hermana cuida el faro de la luna. ¿Le llevas su mapa?';
+    const k=p.clave,signos=buho?[1,2]:[0,2];
+    e.rotulo(sitio,nombre);
+    if(!await cortina(e,()=>parada(a,buho,k)))return -1;
+    let error=false;
+    while(e.listo()){
+      const texto=error?'Mi carta lleva el sello de '+sellos[signos[k]].toLowerCase()+'. ¡Busca ese dibujo!':k?historia:relato;
+      const accion=await menu(e,'¿A qué buzón va?',texto,[...signos.map(ficha),'Volver al tren'],k);
+      if(!e.listo()||accion<0)return -1;
+      if(accion===2||accion===k){
+        viaje.auxilio=accion===k;
+        viaje.muelle=buho?'flores':'faros';
+        viaje.carta={sello:k,entregada:viaje.auxilio};
+        if(op!==p.acierto)plan.resultados[op]=viaje.auxilio?'Correo entregado · +1 para todos':'Otra vez será';
+        else plan.resultados[op]=(viaje.auxilio?'Correo entregado':'Billete correcto')+' · +2 para todos';
+        if(viaje.auxilio)e.util?.bell?.(970,.12,.62,.054);
+        return op;
+      }
+      error=true;
+      e.rotulo(sitio,'Ese es otro buzón. ¡Mira la pista!');
+    }
+    return -1;
+  }
   async function ultimoTren(e){
     const nombres=['Mio, la liebre','Don, el mapache'];
-    const g=a.grupo();
-    acompanan={g,guias:[guia(a,g,-6.43,.057,-2.65,true,.91),guia(a,g,6.43,.057,-2.65,false,1)]};
+    if(a){
+      const g=a.grupo();
+      acompanan={g,guias:[guia(a,g,-6.43,.057,-2.65,true,.91),guia(a,g,6.43,.057,-2.65,false,1)],
+        aves:[mensajero(a,g,-4.26,.061,-2.47,true,.94),mensajero(a,g,4.26,.061,-2.47,false,.94)]};
+    }else plan.texto=p.ficha[2]+'. Si aciertas, todos ganan 2 fichas.';
     let op=await menu(e,p.ficha[4],plan.texto,plan.opciones,plan.auto);
     while(e.listo()&&op>=0){
       const desde=vagon,hasta=op?1:-1;
@@ -494,10 +858,12 @@ function ampliar(p,base,T,s){
       guardar(op);
       const acierta=op===p.acierto;
       e.rotulo(nombres[op],acierta?'Tu billete coincide':'Tu billete es del otro vagón');
-      const decide=await menu(e,'¿Dónde te bajas?',acierta?'¡Ese es tu asiento! En el muelle me vendría bien tu ayuda.':
-        'Puedes cambiar de vagón o ayudarme en el muelle por una ficha para cada uno.',
-        ['Bajar al muelle',op?'Ir a la luna':'Ir al sol'],0);
+      const pasajero=op?'Umi lleva mapas a la isla de los faros.':'Yoru lleva cartas a la isla de las flores.';
+      const decide=await menu(e,'¿Dónde te bajas?',acierta?'Todos ganan 2 fichas. '+pasajero:
+        'Cambia de vagón o ayuda en el puerto o la isla para ganar 1 ficha por persona.',
+        ['Bajar al muelle',op?'Ir a la luna':'Ir al sol',op?'Isla de Umi':'Isla de Yoru'],0);
       if(!e.listo()||decide<0)return -1;
+      if(decide===2)return correo(e,op);
       if(decide===0)break;
       op=1-op;
     }
@@ -518,30 +884,64 @@ function ampliar(p,base,T,s){
   async function cima(e){
     if(!await cortina(e,()=>nubes(a)))return -1;
     e.rotulo('Avalancha de pétalos','Elige una flor para subir');
-    const op=await menu(e,'Plataformas del Fuji','La flor azul lleva a la cascada. La dorada va a la pagoda.',
-      ['Azul · cascada','Oro · pagoda'],plan.auto);
+    const nombres=['Cascada','Pagoda','Lago'];
+    const destino=['a la cascada','a la pagoda','al lago'];
+    const flores=['Flor azul','Flor dorada','Flor de jade'];
+    plan.opciones.push('Jade · lago');
+    plan.resultados.push('Paso del lago');
+    const op=await menu(e,'Plataformas del Fuji','Cada puente evita 3 pasos. Elige dónde se abre el primero.',
+      ['Azul · cascada','Oro · pagoda','Jade · lago'],plan.auto);
     if(!e.listo()||op<0)return -1;
+    flor=op;
     guardar(op);e.util?.noise?.(0,.55,.056,1890);
     if(!await e.mover(940,t=>salto=ease(0,1,t)))return -1;
     while(e.listo()){
-      const k=+(actual>0);
-      e.rotulo(k?'Flor dorada':'Flor azul','El primer paso estará abierto dos rondas');
-      const cambiar=await menu(e,k?'Pagoda del este':'Cascada del oeste',
-        'Abre este atajo para todos. Dos rondas después se abre el otro.',
-        ['Abrir el paso','Cambiar de flor'],0);
+      const k=flor,alternar=k===2?[0,1]:[1-k,2];
+      const orden=[k,...alternar];
+      e.rotulo(flores[k],'Paso '+destino[k]+' gratis para todos');
+      const etapas=orden.slice(0,Math.ceil(p.disponibles/2)).map(j=>nombres[j]);
+      const cambiar=await menu(e,'¿Abrimos el paso?',etapas.join(' · ')+'. Cada puente dura hasta 2 rondas.',
+        ['Abrir el paso','Ir '+destino[alternar[0]],'Ir '+destino[alternar[1]]],0);
       if(!e.listo()||cambiar<0)return -1;
-      if(!cambiar)return k;
-      const par=actual;
+      if(!cambiar){
+        viaje.puentes=orden;
+        e.util?.noise?.(0,1.67,.064,1770);
+        return k;
+      }
       if(!await e.mover(1610,t=>{
-        actual=t<.5?par:-par;
+        if(t>=.5)flor=alternar[cambiar-1];
         salto=ease(0,1,Math.abs(t*2-1));
       }))return -1;
-      guardar(1-k);
+      guardar(flor);
     }
+    return -1;
   }
   async function comprar(e){
     e.rotulo('Mercado flotante',p.noche?'Barcas de Kasuga':'El canal de los arces');
-    let k=await menu(e,'¿A qué barca navegamos?',plan.texto,['Roja · doble','Verde · lento','Salir gratis'],plan.auto);
+    while(e.listo()){
+      const k=await menu(e,'Elige una parada',plan.texto,['Roja · doble','Verde · lento','Salir gratis',p.talisman],plan.auto);
+      if(!e.listo()||k<0)return -1;
+      if(k!==3){
+        const resultado=await dadosBarca(e,k);
+        if(resultado!==3)return resultado;
+        const salida=actual;
+        if(!await e.mover(900,t=>actual=salida*(1-ease(0,1,t))))return -1;
+      }
+      e.rotulo(p.talisman,'El secreto del torii');
+      e.util?.noise?.(0,.82,.049,1470);
+      if(!await e.mover(1570,t=>visita=ease(0,1,t)))return -1;
+      const aviso=p.yaTiene?'Ya tienes este poder.':plan.bloqueos[3]?'Te faltan fichas.':'Te quedan '+(p.saldo-p.costes[3])+' fichas si compras.';
+      const q=await menu(e,p.talisman,p.efecto+' '+aviso,
+        ['Comprar · '+p.costes[3],'Ver barcas','Salir gratis'],0,[plan.bloqueos[3],false,false]);
+      if(!e.listo()||q<0)return -1;
+      if(q===0){guardar(3);return 3;}
+      if(q===2)return 2;
+      e.rotulo('Mercado flotante','Barcas de Don y Mio');
+      if(!await e.mover(1260,t=>visita=1-ease(0,1,t)))return -1;
+    }
+    return -1;
+  }
+  async function dadosBarca(e,k){
     while(e.listo()&&k>=0&&k<2){
       const desde=actual,hasta=k?1:-1;
       e.rotulo(k?'Dado lento':'Dado doble',k?'Controla el número de tu tirada':'Tira dos dados de una vez');
@@ -550,10 +950,10 @@ function ampliar(p,base,T,s){
       guardar(k);
       const texto=plan.bloqueos[k]?p.lleno?'Tu bolsa ya tiene tres objetos.':'Faltan fichas para este dado.':'Después de comprar te quedan '+(p.saldo-p.costes[k])+' fichas.';
       const eleccion=await menu(e,k?'Barca de Mio':'Barca de Don',texto,
-        [plan.opciones[k],k?'Ver doble':'Ver lento','Volver gratis'],0,[plan.bloqueos[k],false,false]);
+        [plan.opciones[k],k?'Ver doble':'Ver lento','Volver gratis','Amuleto'],0,[plan.bloqueos[k],false,false,false]);
       if(!e.listo()||eleccion<0)return -1;
       if(eleccion===0)return k;
-      if(eleccion===2)return 2;
+      if(eleccion>=2)return eleccion;
       k=1-k;
     }
     return 2;
@@ -593,5 +993,23 @@ function ampliar(p,base,T,s){
     dispose(){base.dispose?.();}
   };
 }
-G.FZ_RUTAS={mercado,oferta,ampliar};
+async function ligero(p,S,i,A){
+  let cancelado=false,salir;
+  const vivo=()=>!cancelado&&!S.st.dead&&G._fz()===S;
+  const cierre=new Promise(resolve=>salir=()=>{cancelado=true;resolve(-1);});
+  S.st.finTravesia=salir;
+  try{
+    return await ampliar(p).explorar({
+      quieto:true,listo:vivo,rotulo(){},mover(ms,fn){if(!vivo())return false;fn(1);return true;},
+      elegir(h,t,botones,des,auto){
+        if(!vivo())return -1;
+        if(!A.human(i))return auto;
+        return Promise.race([cierre,A.ask('<h3>'+h+'</h3><p>'+t+'</p>',botones,des,'fz-encuentro fz-viaje-elige')]);
+      }
+    });
+  }finally{
+    if(S.st.finTravesia===salir)delete S.st.finTravesia;
+  }
+}
+G.FZ_RUTAS={mercado,oferta,ampliar,ligero};
 })();
