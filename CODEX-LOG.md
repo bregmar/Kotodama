@@ -13,6 +13,14 @@
 - Se comprobaron las tres celebraciones en los 21 modelos, con 441 poses. El barrido de todas las animaciones agotó el tiempo de espera. Las nueve pruebas dirigidas en Node y 588 poses de cuatro modelos en Chromium pasaron las comprobaciones. Se revisaron también siete gestos de Tanuki y 18 de Hakuryū. Las imágenes muestran cuatro figuras en dos instantes de una misma celebración aislada.
 - Pendiente para Claude. Validar el aterrizaje en el tablero con cuatro personas y el mando al cambiar de personaje.
 
+## 2026-12-28 · [PR #826](https://github.com/bregmar/Kotodama/pull/826) · Fiesta · Diez retos con señales más claras y revisión jugable de los 74 minijuegos
+
+- Revisión individual de Gran Sumo, Matcha, Bola Loca, Galope Loco, Humo de la Suerte, Yukigassen, Trompos de Festival, Kanabō, Ninjas y Protege al Daruma.
+- Señal de esquiva en Sumo y encuadres que dejan libre el lanzador en Daruma y Kanabō. Ajustes en ayudas, acción y dificultad, conservando los controles de cada juego.
+- Guía de los 74 títulos con resultado observado y una pregunta de prueba propia para cada juego. Ocho pares de capturas.
+- 78 comprobaciones de Fiesta en Node. 74 cierres con la CPU normal en dos tandas aceleradas. Clasificaciones válidas, sin errores de consola ni controles residuales en la muestra. Seis empates de primer puesto y seis éxitos individuales perfectos.
+- Pendiente para Claude. Una muestra por título no determina la diversión ni el equilibrio. Probar los diez con dos a cuatro personas en iPad, mando y tacto, y usar las preguntas del informe.
+
 ## 2026-12-28 · [PR #813](https://github.com/bregmar/Kotodama/pull/813) · Publicación de Kotodama 2.38 (v442) · Ocho mejoras de Fiesta
 
 - Integra #805, #806, #807, #808, #809, #810, #811 y #812. Se actualizan version.json y sw.js juntos. Incluye reacciones al adelantar, apoyo en pendientes, sonido, acontecimientos de los diez tableros, 64 ajustes individuales de minijuegos, objetivos para los 74, repetición en juegos compatibles, medalla final y ajuste de la calidad bajo carga.
