@@ -54,7 +54,7 @@ Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los 
 
 ## 2026-12-28 · [PR #886](https://github.com/bregmar/Kotodama/pull/886) · Fiesta · Guardianes regionales, feria, desfile y acertijo de los faroles
 
-Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada lugar. Cada señal tiene forma y texto. El bazar ofrece diez reliquias con efectos distintos sobre el dado normal. Tanabata conserva la firma en la cinta y muestra el deseo en el marcador. Quien va detrás elige si la procesión favorece los premios o la protección. El tesoro de los faroles se deduce por una pista y el dibujo.
+Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada lugar. Cada señal tiene forma y texto. El bazar ofrece diez reliquias con efectos distintos sobre el dado normal. El público puede salvar al equipo por un punto después de que jueguen todos. Tanabata ofrece cuatro deseos con tres firmas cada uno. El viento se guarda hasta sumar dos pasos al dado normal sin gastar otro premio de la feria en la misma tirada. Quien va detrás elige si la procesión favorece los premios o la protección. El tesoro de los faroles se deduce por una pista y el dibujo.
 
 Chromium con WebGL en cuatro tamaños y mando simulado para comprobar el foco. Las pruebas fiesta-tanabata, fiesta-feria-noches y fiesta-campanas cubren 414 calendarios, 324 partidas simuladas y 60 encuentros. Se conserva la opción kFzFeria y el modo ligero. Queda observar en familia si las pistas son claras y si los tiempos resultan cómodos. Las fotos fuerzan una visita a cada evento en Kinkaku-ji.
 

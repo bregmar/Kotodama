@@ -27,9 +27,12 @@ for(let bi=0;bi<10;bi++){
   G._fz=()=>S;
   const A={S,esc:v=>v,sfx:{},sleep(){},human:()=>true,act(){},hud(){},banner(){},
    addF(i,v){S.pl[i].f+=v;},ask(txt,botones){
-    if(S.round===4){const j=botones.findIndex(x=>x.includes('fz-listo'));assert(j>=0);return j;}
+    if(S.round===4){
+      assert.match(txt,/<strong>[1-9]\d* \/ \d+<\/strong>/);
+      const j=botones.findIndex(x=>x.includes('fz-listo'));assert(j>=0);return j;
+    }
     if(S.round===5)return 3;
-    if(S.round===6)return 1;
+    if(S.round===6)return lado&&botones.length===4?3:1;
     const nombre=txt.includes('Duerme')?'luna':txt.includes('Nada contra')?'carpa':'grulla';
     return botones.findIndex(x=>x.includes(nombre));
    }};
@@ -37,8 +40,23 @@ for(let bi=0;bi<10;bi++){
   S.round++;await F.ronda(A);const p=S.pl.find(q=>q.feria);
   assert(p);assert.equal(F.usar(S,p,'dado',2)?.extra||0,pasos[1]);assert(!F.usar(S,p,'dado',2));
   S.round++;await F.ronda(A);assert(F.insignia(S,S.pl[f.estrella]).includes('ff-estrella'));
+  if(lado){
+    const q=JSON.parse(JSON.stringify(S.pl[f.estrella]));
+    assert.equal(q.vientoFeria,true);
+    assert.equal(F.usar(S,q,'red'),undefined);
+    q.feria={r:S.round,k:1};
+    assert.equal(F.usar(S,q,'dado',2).nombre,'Sandalias de Kogane');
+    assert.equal(F.usar(S,q,'dado',6).nombre,'Viento de Tanabata');
+    assert(!F.usar(S,q,'dado',1));
+  }
   S.round++;await F.ronda(A);assert(f.faroles.every(x=>x===f.tesoro));
-  S.round++;assert(!F.insignia(S,S.pl[f.estrella]).includes('ff-estrella'));
+  S.round++;
+  const premiado=S.pl[f.estrella];
+  if(lado){
+    assert(F.insignia(S,premiado).includes('Viento de Tanabata'));
+    assert.equal(F.usar(S,premiado,'dado',5).extra,2);
+  }
+  assert(!F.insignia(S,premiado).includes('ff-estrella'));
  }
 }
 assert.equal(planes.size,10);assert.equal(piezas.size,10);
