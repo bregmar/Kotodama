@@ -40,21 +40,26 @@ async function ensayo(tipo, habla = false) {
   const a = new OfflineAudioContext(2, 48000, 24000);
   K.ac = () => a;
   K.VOZ = { hablando: () => habla };
-  const mapa = tipo.startsWith('mapa');
+  const pez=tipo.startsWith('pez'), mapa = pez || tipo.startsWith('mapa');
   const st = { s:{}, upd:[], camAt:{x:0,z:0}, camP:{distanceTo:()=>7} };
-  const bi = mapa ? +tipo.slice(4) : 0;
+  const bi = pez ? 3 : mapa ? +tipo.slice(4) : 0;
   G.FZ_CURM = mapa ? null : {};
   sonido.paisaje({st, board:st.s, bi});
   const tick = st.upd[0];
   if (!tick) throw Error('Sin paisaje para ' + tipo);
   const fila = (sc,x) => {
     const elements = Array(16).fill(0); elements[12] = x;
-    return {sc, mon:{matrixWorld:{elements}}};
+    return {sc, mon:{matrixWorld:{elements},userData:{pc:{pj:x<0?'neko':'kappa'}}}};
   };
   const puntos = (x,y) => sonido.marcador?.([fila(x,-5), fila(y,5)]);
-  if (mapa) tick(0);
-  else if (['igualan','adelantan','izquierda','simultáneo'].includes(tipo)) {
-    if (tipo === 'izquierda') {
+  if (mapa) {
+    tick(0);
+    if(pez) sonido.salto(st,{x:tipo==='pezIzq' ? -3:3,z:0});
+  }
+  else if (['igualan','igualIzq','adelantan','izquierda','simultáneo'].includes(tipo)) {
+    if (tipo === 'igualIzq') {
+      puntos(0,1); tick(0); puntos(1,1);
+    } else if (tipo === 'izquierda') {
       puntos(0,1); tick(0); puntos(2,1);
     } else {
       puntos(1,0); tick(0); puntos(1,tipo === 'igualan' ? 1 : 2);
@@ -100,7 +105,9 @@ function tarjeta(nombre, b) {
 }
 async function probar() {
   for (const [tipo, nombre] of Object.entries({
-    igualan:'Igualan el marcador', izquierda:'Remonta por la izquierda', adelantan:'Remonta por la derecha', empate:'Empate final',
+    igualIzq:'Empata la ficha izquierda', igualan:'Empata la ficha derecha',
+    pezIzq:'Carpa a la izquierda', pezDer:'Carpa a la derecha',
+    izquierda:'Remonta por la izquierda', adelantan:'Remonta por la derecha', empate:'Empate final',
     revancha:'Revancha', equipo:'Victoria en equipo', racha:'Racha de victorias',
     mapa1:'Brisa en Chūreitō', mapa3:'Agua en Kinkaku-ji'
   })) {
@@ -119,7 +126,7 @@ async function probar() {
       if (podios.slice(0,i).some(w => v.every((x,j)=>x===w[j]))) throw Error('Respuestas idénticas');
     });
   }
-  salida.textContent = 'Nueve muestras listas. Sin música ni voces.';
+  salida.textContent = 'Doce muestras listas. Sin música ni voces.';
 }
 probar().catch(e => { salida.textContent = e.message; throw e; });
 </script>

@@ -676,6 +676,11 @@ const observar = (g, k) => {
         const inicio = premio.inicio + (propio ? .35 : 1) * espera * 1000;
         const r = estado.recibe = recibir(premio.tipo, (ahora - inicio) / (premio.fin - inicio), propio, peso);
         if (r) {
+          // La expresión y los apoyos usan la misma fase que las manos.
+          // Una pérdida también empieza con sorpresa, pero no recibe luz.
+          r.sello = premio.tipo === 'sello';
+          r.objeto = premio.tipo === 'objeto';
+          r.pierde = perdido;
           alto += r.alto;
           giro = Math.max(-max, Math.min(max, giro + r.giro));
           lado += r.lado;
@@ -938,11 +943,11 @@ const pjMon = async (k, h) => {
     relax(rest, range, Math.min(1, victoria));
     const dy = g.rotation.y - (orientacion ?? g.rotation.y);
     orientacion = g.rotation.y;
+    const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     const pie = marcha?.tick(saltoPos ? 0 : dt, active, dt ? (spd-velocidadPrevia)/dt : 0,
-      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0);
+      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0, mirada?.recibe);
     if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run, pie);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
-    const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
     const libre = cur === acts.idle && !viaje && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
@@ -2591,6 +2596,15 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
+// Accesorios de uso exclusivo de una ceremonia, fuera del ciclo de los
+// minijuegos. Nunca pasar aquí la ficha, las luces ni la estampa persistente.
+const retirarUtensilios = grupo => {
+  if (!grupo) return;
+  grupo.parent?.remove(grupo);
+  // Patas y tablero comparten madera. La tinta y las páginas tienen sus
+  // propios CanvasTexture. Reunirlos antes de liberar cada recurso una vez.
+  for (const obj of resOf(grupo, new Set())) obj.dispose?.();
+};
 const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
   // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
   // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
@@ -2598,17 +2612,36 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
   let skp = false, skR, gp = null, bk = null, booked = false, HD = null; const PN = G.FZ_PINCEL; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
   const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
-  const tw = (...a) => gate(st.tween(...a)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
+  const tw = (ms,fn,e) => gate(st.tween(ms,(k,t)=>{ if (!skp) fn(k,t); },e)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
   const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
   const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
   const dStr = `令和${kn(now.getFullYear() - 2018)}年${kn(now.getMonth() + 1)}月${kn(now.getDate())}日`;
   const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
   const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2.3).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
-  const glide = (pos, at, ms = 900) => { const a0 = st.camAt.clone(), p0 = st.camP.clone(); return tw(ms, (k) => { const e = k * k * (3 - 2 * k); st.camAt.lerpVectors(a0, at, e); st.camP.lerpVectors(p0, pos, e); st.camT.copy(st.camP); }); }; // cámara guiada a mano (no depende de los cuadros por segundo)
-  st.camAt.copy(mp.clone().setY(mp.y + 1.3)); st.camT.copy(mp.clone().addScaledVector(fwd, 5.6).addScaledVector(side, -2.6).setY(mp.y + 2.8));
+  const quieto = calmMini() || localStorage.kFzCam === '0';
+  // La cámara abre el plano hacia el monje antes de que llegue la ficha.
+  const mover = (pos, at, arco = 0) => {
+    const a0=(st._la || st.camAt).clone(), p0=st.camP.clone();
+    return k => {
+      const e = quieto ? 1 : k*k*(3-2*k);
+      st.camAt.lerpVectors(a0, at, e);
+      st.camP.lerpVectors(p0, pos, e);
+      st.camP.y += arco*4*e*(1-e);
+      st.camT.copy(st.camP);
+      st._la?.copy(st.camAt);
+    };
+  };
+  const glide = (pos, at, ms = 900) => tw(quieto?1:ms, mover(pos,at), t=>t);
+  const entrada = mover(mp.clone().addScaledVector(fwd, st.portrait ? 7.6:5.6)
+    .addScaledVector(side,-2.6).setY(mp.y+2.8), mp.clone().lerp(to,.37).setY(mp.y+1.18), .42);
   try {
-  await tw(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = from.y + (mp.y + .3 - from.y) * k + Math.sin(k * Math.PI) * 1; });
-  PN.snd.bell(); await ban(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
+  await tw(760, k => {
+    entrada(Math.min(1,k*1.14));
+    const a = Math.max(0,(k-.09)/.91), e = a*a*(3-2*a);
+    o.position.lerpVectors(from,to,e);
+    if (!quieto) o.position.y += .72*4*a*(1-a);
+  }, t=>t);
+  PN.snd.bell(); await ban(`<b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
   if (pj) { act(pj, 'bow', 2.6); await zz(500); }
   await tw(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
   // ---- mesita, libro abierto, tintero (suzuri) y sello (hanko) ----
@@ -2647,7 +2680,7 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   const camClose = () => glide(W2(150 + U * .7, 470, 1.05), W2(370 + U, 175, 0), 1100);
   if (tObj && bk) tObj.visible = false; // el templo detallado no tapa la cámara sobre el hombro
   await glide(W2(200, 760, 2.3), W2(330, 180, 0), 900);
-  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('📖 Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
+  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
   hand.visible = true; await camClose();
   // mojar el pincel
   const go = (u, v, y, ms) => { const a = hand.position.clone(), b = P2(u, v, y); return tw(ms, (k) => hand.position.lerpVectors(a, b, k)); };
@@ -2666,7 +2699,18 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   hand.position.copy(brushHome); hand.visible = true;
   // la punta recorre cada trazo de la letra (esqueleto) y la tinta aparece justo debajo; la cámara acompaña a la mano con suavidad
   const cam0 = st.camAt.clone(), camP0 = st.camP.clone(), hw = new (TH.Vector3)();
-  const fk = innerWidth < innerHeight ? .3 : .55, follow = (u, v) => { hw.copy(W2(u, v, 0)).sub(cam0).multiplyScalar(fk).add(cam0); st.camAt.lerp(hw, .045); st.camP.lerp(camP0.clone().add(hw.clone().sub(cam0).multiplyScalar(.35)), .03); st.camT.copy(st.camP); };
+  const fk = st.portrait ? .3 : .5, ojo = new TH.Vector3();
+  let ultimoTrazo=performance.now();
+  const follow = (u,v) => {
+    if (quieto) return;
+    const t=performance.now(), dt=Math.min(.05,(t-ultimoTrazo)*.001);
+    ultimoTrazo=t;
+    hw.copy(W2(u,v,0)).sub(cam0).multiplyScalar(fk);
+    ojo.copy(camP0).addScaledVector(hw,.35);
+    st.camAt.lerp(hw.add(cam0),1-Math.exp(-2.8*dt));
+    st.camP.lerp(ojo,1-Math.exp(-1.85*dt));
+    st.camT.copy(st.camP);
+  };
   PN.snd.brushOn(); let used = 0;
   try { for (let k = 0; k < items.length; k++) { const it = items[k], big = it.fs > 50;
     if (k && big !== (items[k - 1].fs > 50) && used > 2) { PN.snd.brushOff(); await dip(); used = 0; PN.snd.brushOn(); } // vuelve a mojar el pincel
@@ -2677,11 +2721,35 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   // plano general: el monje vuelve a verse y levanta la mirada; brillo dorado sobre el libro
   if (pj) pj.visible = true; if (tObj) tObj.visible = tVis; await glide(mp.clone().addScaledVector(fwd, 4.4).addScaledVector(side, -2.2).setY(mp.y + 2.7), W2(256, 180, .2), 900);
   st.burst(W2(384 + U, 190, .3), ['#ffd45a', '#fff', '#c8102e'], 40, { spd: 3.5, size: .4 }); st.confetti(gp.position.clone().setY(mp.y + 2.6), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer'); sfx.fan();
-  await zz(900);
+  // El último plano conserva el libro en primer término mientras el
+  // monje devuelve el saludo. Sustituye la espera estática.
+  await glide(mp.clone().addScaledVector(fwd,st.portrait ? 5.2 : 4.1)
+    .addScaledVector(side,-1.34).setY(mp.y+2.24),mp.clone().lerp(to,.36).setY(mp.y+1.29),900);
+  if (quieto) await zz(900);
   } catch (e) { if (e !== SKIP) throw e; if (!S) return; if (pj) pj.visible = true; else monk.rotation.x = 0; if (tObj) tObj.visible = tVis; if (gp) gp.visible = false; o.userData.lean = 0; o.position.copy(to); sfx.fan(); }
-  skb.remove(); if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
-  const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}</div>`); photoInto($('#fzph', card), B.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
-  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); if (gp) st.s.remove(gp); if (bk) bk.dispose(); if (HD) HD.dispose(); ov.classList.remove('cine');
+  finally {
+    skb.remove();
+    // Se termina de usar la mesa antes de la postal, también si se salta.
+    // El libro y el pincel son partes del mismo subárbol.
+    retirarUtensilios(gp);
+  }
+  if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
+  // Una misma impronta pasa del libro a la estampa de viaje.
+  const oro = Array.from({length:8},(_,k) =>
+    `<i style="--giro:${k*45}deg;--demora:${.27+k%3*.045}s"></i>`).join('');
+  const card = ovl(`<div class="modal center fz-seal fz-goshuin">
+    <div class="fz-photo"><img id="fzph" src="${G.FZ_ESTAMPA?.(B) || templeArt(B)}" alt="">
+      <div class="fz-tinta${B.kanji.length>4?' fz-larga':''}" aria-hidden="true">${oro}<span>${esc(B.kanji)}</span></div>
+    </div>
+    <div class="fz-washi">
+      <small>GOSHUIN</small><h2>${esc(B.n)}</h2><p>${esc(B.city)}</p>
+      <div class="fz-libro-total">${hudIcon('seal')}<b>${esc(p.name)}</b><strong>${p.lan} ${p.lan===1?'sello':'sellos'}</strong></div>
+      <button class="btn wide" id="ok">¡Gracias, monje!</button>
+      ${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}
+    </div></div>`);
+  photoInto($('#fzph', card), B.photo);
+  K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
+  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); ov.classList.remove('cine');
   await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
@@ -2742,10 +2810,25 @@ const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide 
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (!human(i) && ok.length === 1) return ok[0].b;
-  if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost); return want.b; }
+  const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
+  const lleva = nara && !!p.senbei, precio = sello();
+  const guia = G.FZ_MAPA?.consejo?.(S,i,at,goals,lleva ? 0 : precio);
+  if (!human(i)) {
+    const L = cpuLv(i), gratis = ok.filter(o => S.rev || !o.m.cost);
+    // Fácil conserva su azar. Normal cuida el saldo al pagar el peaje
+    // inmediato. Difícil anticipa también los peajes de los próximos cruces.
+    const directas = ok.filter(o => lleva || p.f - (S.rev ? 0 : o.m.cost || 0) >= precio);
+    let want = L === 2 && guia && ok.find(o => o.b === guia.salida);
+    if (!want && L && directas.length && !S.rev && (guia || L === 1))
+      want = directas.sort((a,b) => a.d - b.d || (a.m.cost || 0) - (b.m.cost || 0))[0];
+    const grupo = L && gratis.length ? gratis : ok;
+    if (!want) want = grupo[ri(grupo.length)];
+    if (want !== opts[0]) p.sx.short++;
+    if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost);
+    return want.b;
+  }
   const LC = ['#8af4c4', '#70dbff', '#cbacff'];
   // No decidir por la familia el siguiente cruce. La previsión termina donde toca elegir de nuevo.
-  const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const goal = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
   const pasos = n => n + (n === 1 ? ' paso' : ' pasos');
   const price = b => S.rev ? 0 : S.nodes[b].cost || 0;
@@ -2807,7 +2890,6 @@ const choose = async (i, at, rem = 1) => {
   // El saldo se compara en el cruce. Ningún premio, compra o robo futuro
   // se adelanta al cálculo. En Nara el sello requiere comida, no otro pago.
   const compara = opts.some(o => o.cost > 0 && !puenteCerrado(o.b));
-  const lleva = nara && !!p.senbei, precio = sello();
   const meta = nara ? 'Galletas' : 'Sello';
   const objetivo = nara ? 'las galletas' : 'el sello';
   const saldo = o => {
@@ -2820,12 +2902,18 @@ const choose = async (i, at, rem = 1) => {
       <span>${hudIcon('coin')}${resto === 1 ? 'Queda 1' : 'Quedan ' + resto}</span><b>${texto}</b></span>`;
   };
   // En ambas escalas se puede elegir directamente. El peaje requiere otra confirmación.
+  // Señal común para el tacto y el mando. No cambia el foco ni selecciona una ruta.
+  const sugerida = opts.find(o => o.b === guia?.salida);
+  const pista = sugerida && !S.marks?.[sugerida.land] && ok.length > 1 ?
+    `<div class="fz-guia"><b style="--route:${sugerida.col}">${sugerida.letter}</b>
+      <span>${goal} en ${pasos(guia.pasos)}</span>
+      <strong>${guia.coste ? 'Peajes · ' + guia.coste : 'Sin peajes'}</strong></div>` : '';
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
     <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
     <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${saldo(o)}`);
   const referencia = compara && !lleva ? `<span class="fz-meta">${nara ? '' : hudIcon('seal')}${meta} · ${precio}</span>` : '';
-  const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>`;
+  const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>${pista}`;
   let wide = false;
   while (true) {
     const toggle = wide ? G.FZ_JUICE?.backBtn?.('Acercar') || 'Acercar' : G.FZ_JUICE?.mapBtn?.('') || 'Ver mapa';
@@ -2914,7 +3002,7 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   await sleep(700);
   // se levanta y se ve la estampa
   await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  st.s.remove(hk); hk.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } }); sealM.tag.visible = true;
+  retirarUtensilios(hk); sealM.tag.visible = true;
   S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
   await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 🎉 a ${esc(p.name)}, hasta el final del juego</small>`, 2600, 'gold');
   st.orbOn = true; focus(i); await sleep(500); };

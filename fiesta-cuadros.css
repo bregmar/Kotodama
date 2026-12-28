@@ -485,3 +485,51 @@
 @media (orientation: landscape) and (max-height: 510px) {
   .ar-ov.fz-bolsa .modal.fz-ask .fz-btns { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
+
+/* El papel de viaje se despliega sobre la escena y recibe la última impresión. */
+.ar-ov .modal.fz-goshuin{display:grid;grid-template-columns:1fr;width:min(410px,92vw);max-width:92vw;
+ max-height:94dvh;padding:0!important;overflow:auto;background:#fff3d4!important;color:#361d32!important;
+ border:4px solid #ffdc8a!important;border-radius:26px;box-shadow:0 0 0 4px #3a203b,0 16px 42px #120d31a8;
+ animation:fzpapel .38s cubic-bezier(.15,.83,.3,1) both}
+.fz-goshuin .fz-photo{position:relative;margin:0;transform:none;border:0;border-radius:0;
+ aspect-ratio:7/4;box-shadow:none;background:#255476}
+.fz-goshuin .fz-photo img{animation:fzpostal 1.8s ease-out both}
+.fz-washi{padding:18px 22px 22px;background:repeating-linear-gradient(110deg,#ffdf841a 0 1px,transparent 1px 5px),linear-gradient(#fff9e6,#ffeac1)}
+.fz-washi small{display:flex;align-items:center;justify-content:center;gap:12px;font:900 14px system-ui;letter-spacing:.25em;color:#ac382e}
+.fz-washi small::before,.fz-washi small::after{content:'';height:2px;width:13%;background:#c69652}
+.fz-washi h2{color:#37213a!important;font:900 clamp(22px,3vw,31px)/1.07 'Baloo 2',system-ui,sans-serif}
+.fz-washi p{color:#704152;font:700 15px/1.26 system-ui;margin:6px 0 14px}
+.fz-libro-total{display:flex;align-items:center;justify-content:center;gap:9px;padding:8px 13px;margin:12px 0;
+ background:#361d43;color:#fff4d2;border-radius:16px;box-shadow:inset 0 0 0 2px #e9b64f;font:800 20px/1.2 'Baloo 2',system-ui}
+.fz-libro-total svg{width:32px;height:32px;flex-shrink:0}
+.fz-libro-total b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fz-libro-total strong{margin-left:auto;color:#ffdd7d;white-space:nowrap}
+.fz-goshuin .fz-tinta{position:absolute;bottom:12%;right:9%;width:21%;aspect-ratio:1;transform:rotate(-9deg)}
+.fz-tinta span{display:grid;place-content:center;height:100%;border:4px solid #ffeed0;border-radius:16%;
+ background:#b22325;color:#fff0c8;box-shadow:0 3px 5px #3013347a,inset 0 0 0 3px #b22325,inset 0 0 0 5px #ffe2af;
+ font:900 22px/1.06 serif;overflow-wrap:anywhere;letter-spacing:.03em;padding:8px;animation:fztampon .39s .13s both}
+.fz-tinta i{position:absolute;top:50%;left:50%;width:6px;height:11px;background:#ffe69a;border-radius:65% 0;
+ opacity:0;animation:fzhojuela .62s var(--demora) both}
+@keyframes fzpapel{from{transform:translateY(25px) scale(.93);opacity:0}}
+@keyframes fzpostal{from{transform:scale(1.09)}to{transform:none}}
+@keyframes fztampon{0%{opacity:0;transform:scale(1.8)}48%{opacity:1;transform:scale(.92)}80%{transform:scale(1.04)}100%{transform:none}}
+@keyframes fzhojuela{from{opacity:1;transform:rotate(var(--giro)) translateY(28px)}to{opacity:0;transform:rotate(var(--giro)) translateY(82px) rotate(140deg)}}
+@media(min-width:740px) and (orientation:landscape),(max-height:590px) and (orientation:landscape){
+ .ar-ov .modal.fz-goshuin{width:min(800px,93vw);grid-template-columns:1fr 1fr}
+ .fz-goshuin .fz-photo{height:100%;aspect-ratio:auto}
+ .fz-goshuin .fz-photo img{position:absolute;inset:0}
+}
+@media(max-height:460px),(max-width:359px){
+ .fz-washi{padding:12px}.fz-libro-total{margin:8px 0;font-size:17px}
+ .fz-washi p{margin:4px 0}.fz-tinta span{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ar-ov .modal.fz-goshuin,.fz-goshuin .fz-photo img,.fz-tinta i,.fz-tinta span{animation:none}
+}
+
+.fz-tinta.fz-larga span{font-size:clamp(12px,4vw,16px);padding:5px}
+@media(max-width:680px) and (orientation:landscape){
+ .fz-goshuin .fz-tinta{min-width:66px}
+ .fz-tinta span{font-size:18px}
+ .fz-tinta.fz-larga span{font-size:14px}
+}

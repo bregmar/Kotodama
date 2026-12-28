@@ -132,6 +132,10 @@
     // En estos ojos también hay esclerótica pintada más allá del iris.
     const ancho = mk0 === 'fz:tengu' || mk0 === 'fz:ryu' || mk0 === 'fz:raijin' || mk0 === 'fz:fenix';
     const hocico = mk0 === 'fz:ryu' || mk0 === 'fz:tengu';
+    // Los lunares de las mejillas rozan el borde inferior del párpado.
+    // La sonrisa no debe arrastrar la pintura ni aplanar el iris de Kodama.
+    const pomulo = ({ 'fz:neko':.59, 'fz:kitsune':.52, 'fz:kodama':.46,
+      'fz:raijin':.63, 'fz:komaa':.67, 'fz:komaun':.65 })[mk0];
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
     if (pupila) E.forEach((f,i) => {
       f.iris = mk0 === 'fz:tengu' && i ? [.005,.025,.62,.71] : curvas[mk0.slice(3)] || iris[mk0.slice(3)] || [.07,-.02,.89,.88];
@@ -211,7 +215,9 @@
             // ojos felices ^ ^: el párpado de arriba baja hasta la línea y1 y el de abajo sube. En ojos altos marcados con «alto» en caras.json (el dragoncito) la línea va más abajo para que el de abajo no suba de más,
             // y bajo el borde del ojo la piel sube lo mismo que el borde, no más (si no, se arma un bulto que tapa medio ojo).
             const asp = cl(ry / rx, 1, 1.8), tl = d.alto && asp > 1.15 ? Math.min(1, (asp - 1.1) * 4) : 0, y1 = -.05 * ry - .45 * tl * ry + (.42 - .17 * tl) * ry * (1 - cl(a * a, 0, 1)), rim = -ry * Math.sqrt(Math.max(.15, 1 - a * a)), wl = tl && w < y1 ? Math.min(y1, Math.max(w, rim)) : w;
-            const Fl = w < y1 && tl ? F * (1 - tl + tl * (1 - sm(1, 1.45, e))) : F; put(1, i, 0, (y1 + (wl - y1) * .05 - wl) * Fl * low + (b < -.6 ? .12 * ry * Fl * (1 - tl) : 0), f);
+            let Fl = w < y1 && tl ? F * (1 - tl + tl * (1 - sm(1, 1.45, e))) : F;
+            if (pomulo) Fl *= 1 - sm(-.07,1.14,-b) * (1 - pomulo + .22*sm(.57,1.29,Math.abs(a)));
+            put(1, i, 0, (y1 + (wl - y1) * .05 - wl) * Fl * low + (b < -.6 ? .12 * ry * Fl * (1 - tl) : 0), f);
             if (b > -.25) { put(2, i, 0, -(w + .25 * ry) * .62 * (.25 + .75 * kout) * F, f); put(3, i, 0, -(w + .25 * ry) * .66 * (.25 + .75 * kin) * F, f); }
             const Fw = plano * (1 - sm(1.1, 2.1, e)); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
           if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb * (d.alto ? .5 : 1), f); } }
@@ -542,10 +548,11 @@
       preparar.call(this, sh, renderer);
       sh.uniforms.uFzOjo = luz.ojo;
       sh.uniforms.uFzFoco = luz.foco;
+      sh.uniforms.uFzPremio = luz.premio;
       sh.uniforms.uFzTono = luz.tono;
       sh.vertexShader = 'attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;');
-      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
             vec2 q = vFzIris.xy;
@@ -560,8 +567,20 @@
             tinta += vec3(.040,.043,.066) * smoothstep(.28, .83, p.y);
             float ventana = length((h - vec2(-.30,.31))*vec2(1.,1.13));
             float punto = length(h - vec2(.28,-.13));
-            tinta = mix(tinta, vec3(.89,.98,1.), 1. - smoothstep(.066,.135,punto));
+            tinta = mix(tinta, vec3(.89,.98,1.), (1. - smoothstep(.066,.135,punto))*(1. - uFzPremio.z));
             tinta = mix(tinta, vec3(1.14,1.10,.94), 1. - smoothstep(.19,.29,ventana));
+            // Un reflejo del premio se desliza sobre el iris al bajar a
+            // las manos. Cuatro puntas curvas dentro de la propia córnea,
+            // sin otra malla ni un plano que pueda atravesar el párpado.
+            if (uFzPremio.z > .01) {
+              vec2 v = abs(h - uFzPremio.xy) * vec2(1.14,.91);
+              float cruz = max(v.x,v.y) + 2.45 * min(v.x,v.y) + 3.8 * v.x*v.y;
+              float luzPremio = uFzPremio.z;
+              float halo = 1. - smoothstep(.02,.63,length(v));
+              float radio = .16 + .31 * luzPremio;
+              tinta += luzPremio * (vec3(.62,.27,.03) * halo*halo + vec3(.28,.11,.015)*luz*aro);
+              tinta = mix(tinta,vec3(1.22,.93,.46),luzPremio*(1.-smoothstep(radio-.12,radio+.07,cruz)));
+            }
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
             outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z);
           }
@@ -689,7 +708,8 @@
       // La mirada, igual que la voz, pertenece a la instancia de cada personaje.
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
-        ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0} } : null;
+        ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
+            premio:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -789,6 +809,16 @@
           // brazos comparten reloj. Un golpe, una voz o un gesto explícito
           // conservan la prioridad, incluso a mitad de la recompensa.
           const recibo = suave && now > until && hold === 'idle' && mirada?.recibe;
+          // Los ojos encuentran primero la moneda. Al recogerla vuelven
+          // a las manos antes que la cabeza. No modificar la voz ni
+          // convertir un saludo o una pérdida en una celebración.
+          const premio = recibo?.propio && !recibo.pierde && recibo;
+          let reflejo = 0, baja = 0;
+          if (premio) {
+            baja = premio.objeto ? premio.sonrisa : premio.risa;
+            const intensidad = premio.sello ? 1 : premio.objeto ? .63 : .76;
+            reflejo = intensidad * Math.max(premio.sorpresa, .78*premio.sonrisa - .62*baja);
+          }
           if (recibo && !recibo.propio && recibo.sorpresa != null) {
             // Quien observa sigue la moneda y responde al compañero. Al
             // perder fichas se relaja la ceja y descienden las comisuras.
@@ -834,6 +864,11 @@
               const reconoce = 1 - sm(0, arranque, t);
               if (!CL) WT[4] = .52 * reconoce;
               WT[5] *= 1 - .74 * reconoce;
+              // El destello de victoria acompaña la reapertura del ojo.
+              if (cur === 'win') {
+                reflejo = sm(arranque,fin,t) - sm(fin,fin+460,t);
+                baja = eco;
+              }
             }
             if (!CL) WT[1] *= .12 + .88 * (pulso + eco);
             if (opening == null && d.mouth) WT[jaw] *= base + (fuerza - base) * (pulso + eco);
@@ -972,6 +1007,7 @@
             // dirige al objetivo. La respuesta se modula por personaje.
             const x = suave ? cl((mirada?.giro || 0) * .62 + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
             const y = suave ? cl((mirada?.alto || 0) * .76 + (pausa?.vistaY || mirada?.vistaY || 0) +
+              .104*reflejo - .153*baja +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
             const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;
@@ -979,6 +1015,10 @@
             o.x += (x-o.x) * reaccion;
             o.y += (y-o.y) * reaccion;
             o.z = 1-sm(.47,.90,Math.max(lid, W[1]));
+            const oro = pupila.premio.value;
+            oro.x = .27 - .14*baja + .32*o.x;
+            oro.y = .21 - .42*baja + .21*o.y;
+            oro.z += (reflejo-oro.z)*(reflejo > oro.z ? reaccion : k);
           }
           if (SP.length) {
             const closed = Math.max(lid, W[1], .5 * W[2], .55 * W[3]);

@@ -42,6 +42,18 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const margen = ({monje:.19,buda:.22,geisha:.32,yukata:.36,abuelo:.54,shafu:.55,
     zumian:.69,kappa:.7,kodama:.58,inoshishi:.43,raijin:.18,grulla:.68,fenix:.58,
     samurai:.81,neko:.44,tengu:.63,komaa:.74,komaun:.74,mono:.65})[id] || .84;
+  // Recibir un premio. El pecho se anticipa a las palmas y la rodilla
+  // amortigua su llegada. Límites en radianes y rapidez de la recogida.
+  const [venia, palmas, tempo] = ({
+    neko:[.093,.24,19], kitsune:[.089,.21,16], kappa:[.11,.22,14],
+    komaa:[.08,.18,21], komaun:[.11,.15,12], inoshishi:[.06,.12,18],
+    raijin:[.057,.095,22], kodama:[.082,.14,13], ryu:[.079,.15,12],
+    grulla:[.12,.064,14], fenix:[.082,.079,19], tengu:[.092,.075,17],
+    samurai:[.104,.19,21], zumian:[.095,.17,14], geisha:[.10,.049,12],
+    monje:[.124,.04,10], buda:[.068,.04,11]
+  })[id] || [0,0,12];
+  const pecho = venia && huesos.Spine && tramo(huesos.Spine);
+  let inclina=0, recoge=0, flexiona=0;
   const ciclos = new Map(), TAU = 2*Math.PI;
   const muestra = (a, fase) => {
     if (!ciclos.has(a)) ciclos.set(a,pies.map(()=>({cos:0,sen:0,min:Infinity,max:-Infinity})));
@@ -88,17 +100,32 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     p.final.copy(p.b.quaternion);
   };
   const gesto = {avance:0,banco:0,retardo:0,vaiven:0,curva:0};
-  const tick = (dt,activos,dV,giro) => {
+  const tick = (dt,activos,dV,giro,premio) => {
     if (!dt || g.userData.ride || g.userData.post) {
-      carga=curva=inercia=torsion=0;
+      carga=curva=inercia=torsion=inclina=recoge=flexiona=0;
       return null;
     }
-    let peso=0, correr=0, apoyo=0, vaiven=0;
-    for(const a of activos) if (ciclos.get(a)?.listo){
+    let peso=0, correr=0, apoyo=0, vaiven=0, pausa=0;
+    for(const a of activos) {
+      if (a===actos.idle) pausa=a.getEffectiveWeight();
+      if (!ciclos.get(a)?.listo) continue;
       const w=a.getEffectiveWeight();
       peso+=w;
       if(a===actos.run)correr+=w;
     }
+    // Los saludos, testigos y viajeros mantienen la pose original.
+    // El gesto se disuelve con el clip de espera si se inicia un paso.
+    if (pausa && venia && (premio?.propio || inclina || recoge || flexiona)) {
+      const r=premio?.propio && premio;
+      const ver=r ? r.sorpresa : 0, caer=r ? r.pena : 0;
+      const alzar=r && !r.pierde ? Math.max(0,r.acento) : 0;
+      const tomar=r ? (r.objeto ? .8*r.sonrisa : r.risa) : 0;
+      const arco=(r?.sello ? .87 : -.28)*ver - .62*alzar + .64*tomar + caer;
+      inclina += (arco-inclina)*(1-Math.exp(-dt*tempo));
+      recoge += (.4*alzar + .75*tomar - .22*caer - recoge)*(1-Math.exp(-dt*tempo*.84));
+      flexiona += (.58*ver + .94*tomar + .74*caer - flexiona)*(1-Math.exp(-dt*tempo*.72));
+      if (!r && Math.abs(inclina)+Math.abs(recoge)+flexiona < .001) inclina=recoge=flexiona=0;
+    } else inclina=recoge=flexiona=0;
     const impulso=Math.tanh(dV/(h*6.4)), viraje=Math.tanh(giro*.32);
     // El torso recibe la frenada antes que la rodilla. La ficha y su
     // colisión siguen en su sitio. Un teletransporte no da un empujón.
@@ -106,10 +133,18 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     curva += (viraje*peso-curva)*(1-Math.exp(-dt*11));
     torsion += (curva-torsion)*(1-Math.exp(-dt*9));
     carga += ((Math.abs(inercia)+.39*Math.abs(curva))-carga)*(1-Math.exp(-dt*17));
-    if(peso<.001) return null;
+    if(peso<.001 && !inclina && !recoge && !flexiona) return null;
+    if (pecho) girar(pecho,venia*inclina*pausa);
     for(let i=0;i<2;i++) {
       const f=pies[i];
       let muslo=0, rodilla=0, tobillo=0;
+      if (flexiona) {
+        // Repartir el giro según las longitudes reales. La suma de los
+        // tres giros es cero. La suela no cabecea durante la reverencia.
+        rodilla=.62*margen*flexiona*pausa;
+        muslo=-Math.atan2(f.parte*Math.sin(rodilla),1-f.parte+f.parte*Math.cos(rodilla));
+        tobillo=-muslo-rodilla;
+      }
       for(const a of activos) {
         const ciclo=ciclos.get(a);
         if (!ciclo?.listo) continue;
@@ -141,13 +176,14 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     gesto.retardo=-.116*torsion*peso*k;
     gesto.vaiven=vaiven*(.61+.39*correr);
     gesto.curva=curva*peso*k;
+    gesto.palmas=recoge*pausa*palmas;
     return gesto;
   };
   // Aplicar después de la postura de reposo y deshacer antes de la
   // siguiente mezcla. Los dedos y las muñecas conservan el agarre.
   const cruzar = () => {
     if (!aplicado) return;
-    for(const {p,lado} of hombros) girar(p,acompana*lado*(gesto.vaiven+.41*gesto.curva));
+    for(const {p,lado} of hombros) girar(p,acompana*lado*(gesto.vaiven+.41*gesto.curva)-gesto.palmas);
   };
   return { muestra,ritmo,tick,cruzar,undo };
 };

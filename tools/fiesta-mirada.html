@@ -42,7 +42,36 @@ async function muestra(k) {
     exige(a.count === o.geometry.attributes.position.count && a.array.every(Number.isFinite), 'Coordenadas de ' + k);
     const sh = { uniforms:{}, vertexShader:'#include <begin_vertex>', fragmentShader:'#include <opaque_fragment>' };
     o.material.onBeforeCompile(sh);
-    exige(sh.uniforms.uFzOjo === luz.ojo && sh.fragmentShader.includes('vFzIris'), 'Material de ' + k);
+    exige(sh.uniforms.uFzOjo === luz.ojo && sh.uniforms.uFzPremio === luz.premio &&
+      sh.fragmentShader.includes('vFzIris'), 'Material de ' + k);
+  }
+  const recibir = G.FZ_ANIM.recibir(k);
+  for (const hz of [30,60,120]) {
+    for (const tipo of ['sello','gana','objeto','pierde','testigo']) {
+      let pico=0, inicio, final;
+      for (let i=1;i<=hz*2;i++) {
+        tiempo+=1000/hz;
+        const t=i/hz;
+        const r=recibir(tipo,t,tipo!=='testigo',1);
+        if (r) {
+          r.sello=tipo==='sello';
+          r.objeto=tipo==='objeto';
+          r.pierde=tipo==='pierde';
+        }
+        control.tick(1/hz,null,{recibe:r});
+        const oro=luz.premio.value;
+        exige(oro.z>=0 && oro.z<=1 && Number.isFinite(oro.x+oro.y),'Luz inválida en '+k);
+        pico=Math.max(pico,oro.z);
+        if (i===hz/5) inicio=luz.ojo.value.y;
+        if (i===hz*.6) final=luz.ojo.value.y;
+      }
+      if (quieto || tipo==='pierde' || tipo==='testigo') exige(pico<.001,'Premio ajeno en '+k);
+      else {
+        exige(pico>.38,'Sin destello en '+k);
+        exige(inicio>final+.035,'No sigue el premio en '+k);
+      }
+      exige(luz.premio.value.z<.001,'Persiste el reflejo en '+k);
+    }
   }
   for (const gesto of ['idle','smile','win','sad','shock','effort','happy','focus','hurt','cry','sleep']) {
     control.set(gesto, 1.4);
