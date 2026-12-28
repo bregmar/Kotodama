@@ -50,6 +50,11 @@
 - El panel de Matcha leía S0 fuera de su ámbito y lanzaba una excepción al empezar a calentar. Ahora recibe la lista de participantes del minijuego y al salir de la preparación retira la guía, los botones y las teclas activas, incluso si se interrumpe una fase.
 - Pendiente para Claude. Probar una partida en iPad con entrada táctil y otra con mando, en particular la sustitución del botón único por las dos flechas al batir.
 
+## 2026-12-28 · [PR #791](https://github.com/bregmar/Kotodama/pull/791) · Fiesta · Llegar al primer sello y saber cuánto quedará en la tienda
+
+- Tanuki anticipa el saldo y el coste del objetivo antes de confirmar. La CPU conserva lo necesario para el sello o las siguientes galletas, y evita comprar portales que no usa. Se ajustan las tarifas según mapa y duración. En partidas nuevas cortas de Shibuya cada participante recibe dos dados triples sin volver a entregarlos al recargar.
+- Pendiente para Claude. Contrastar la duración y la disponibilidad de fichas de Nara y Shibuya con partidas familiares, incluidas las ventajas y los objetos.
+
 ## 2026-12-27 · [PR #775](https://github.com/bregmar/Kotodama/pull/775) · Fiesta · Planos de victoria y empates para 16 duelos y seis minijuegos de equipo
 
 - La cámara sigue a los ganadores al terminar la partida y conserva al grupo en cuadro cuando empatan. Un rótulo identifica el resultado de cada juego durante la celebración.
