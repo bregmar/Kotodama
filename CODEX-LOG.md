@@ -26,6 +26,10 @@ Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico d
 
 Pasaron 100 viajes, 420 comprobaciones de ruta y 1.664 encuadres. [Comparativas de teléfono y tableta](docs/revision/fiesta-viajes448/README.md). Para Claude queda comprobar la orientación, los saldos y la estabilidad en Safari con mando y tacto.
 
+## 2026-12-28 · [PR #862](https://github.com/bregmar/Kotodama/pull/862) · Fiesta · El podio muestra la marca de cada uno de los 38 minijuegos de grupo
+
+Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
+
 ## 2026-12-28 · [PR #850](https://github.com/bregmar/Kotodama/pull/850) · Fiesta · Cuatro excursiones de estrella con decisiones y recuerdos
 
 Cuatro viajes opcionales de estrella en Katsuō-ji, Namba Yasaka, Kasuga y Zōjō-ji. Se verificaron 180 combinaciones y 608 rutas. Para Claude queda comprobar la vuelta al tablero en iOS con audio y mando. Ver `docs/revision/fiesta-viajes449`.
