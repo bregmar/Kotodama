@@ -20,6 +20,10 @@ Las fichas de la partida se miran y responden con ojos, hombros y muñecas en du
 
 Pasaron las pruebas de 19 perfiles y ocho presentaciones en Chromium con recursos estables. [Once comparativas](docs/revision/fiesta-actuacion448/README.md). Para Claude queda revisar las transiciones con dos mandos, alturas distintas y movimiento reducido en Safari.
 
+## 2026-12-28 · [PR #853](https://github.com/bregmar/Kotodama/pull/853) · Fiesta · Los coches ceden el paso y el semáforo dirige Shibuya
+
+Tráfico con prioridad peatonal en Shibuya y salida verde sincronizada con plano, dado y CPU. Se comprobaron 450 turnos y 1.888 fotogramas. Para Claude queda revisar el cruce con mando físico y táctil. Ver `docs/revision/fiesta-semaforo449`.
+
 ## 2026-12-28 · [PR #846](https://github.com/bregmar/Kotodama/pull/846) · Fiesta · Nuestra película reúne remontadas, metas y descubrimientos de la partida
 
 Montaje de remontadas, metas ajustadas, equipos, empates y exploradores al terminar los premios. Los fotogramas solo viven en memoria. Se ofrecen primeros planos de los personajes al recuperar una partida o si la captura pesa demasiado.
