@@ -67,8 +67,8 @@ for(const hz of [30,60,120]){
   azar.random = () => medida;
   const crear = bloque('3','const pulsoPuesto =','const soloTap =','pulsoPuesto',
     {G:{},cpu:p=>p.nivel,Math:azar});
-  assert.equal(crear({nivel:0}),null);
-  const rivales=niveles.map(nivel=>crear({nivel}));
+  assert.equal(crear({pl:[{kind:"human"}],nivel:1}),null);
+  const rivales=niveles.map(nivel=>crear({pl:[{kind:"cpu"}],nivel}));
   for(const [i,rival] of rivales.entries()) {
     assert.ok(rival.acierto(.9)<=1 && rival.acierto(.1)>=0);
     if (i>0) {

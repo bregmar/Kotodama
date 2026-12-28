@@ -563,6 +563,7 @@ const soloScene = async (S0, sky, ground) => { const C = X(), F = Z(), st = S0.s
 // de juego evita que a 120 Hz tenga más oportunidades que a 30 Hz.
 // La precisión gobierna también la memoria y el pulso del pincel.
 const pulsoPuesto = G.FZ_PULSO_PUESTO = S0 => {
+  if (S0.pl[0].kind === 'human') return null;
   const nivel = cpu(S0,0);
   if (!nivel) return null;
   const ritmo = [.58,.72,1][nivel-1], error = [1.62,1.31,1][nivel-1];
