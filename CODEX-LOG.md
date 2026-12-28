@@ -40,6 +40,11 @@
 - Dos gradas responden al resultado con palmadas y reflejos estéreo distintos en empate, revancha, equipo y racha. Los fūrin del camino suenan según la distancia, la cámara y el viento del jardín.
 - Pendiente para Claude. Probar la mezcla en altavoces y con Bluetooth. Las campanillas se activan al integrar el jardín de esta serie y no interrumpen la lectura del mapa.
 
+## 2026-12-28 · [PR #781](https://github.com/bregmar/Kotodama/pull/781) · Fiesta · La grada responde al empate y el estanque al salto de la carpa
+
+- La grada contesta desde la zona del personaje que empata. El personaje puede reaccionar con su voz de sorpresa sin interrumpir frases ni la cuenta final. Las carpas dejan una onda y gotas estéreo en función de su distancia. Se reutilizan las voces y sonidos sintetizados del proyecto.
+- Pendiente para Claude. Escuchar la mezcla en altavoces de iPad, con voces en español y en inglés durante una remontada.
+
 ## 2026-12-27 · [PR #769](https://github.com/bregmar/Kotodama/pull/769) · Fiesta · Reduce el trabajo por cuadro y mide las caídas de ritmo por ronda
 
 - Se retiran materiales y lotes que salen de la escena antes del cierre del minijuego. Las figuras flexibles se actualizan al dibujarse y se evita recorrer todo el tablero una vez extra por cuadro. El medidor opcional separa tablero y minijuegos en un gráfico por ronda.
