@@ -10,6 +10,11 @@
 - Tres hojas vuelan desde el pabellón en arcos escalonados y marcan sus casillas. El encuadre se adapta a la cámara y la pantalla. Se corrige el rectángulo de terreno visible bajo el mar en los planos altos. El Fuji avisa de un cambio de clima con luz o viento. El rugido empuja la cámara sin deformar el templo ni sacudirlo al azar.
 - Pendiente para Claude. Revisar el paso de una ronda a otra en dispositivo físico con rotación manual y vista vertical.
 
+## 2026-12-28 · [PR #794](https://github.com/bregmar/Kotodama/pull/794) · Fiesta · Pelaje mate, plumas, escamas, seda y armadura lacada
+
+- La orientación del tejido modula el reflejo en primer plano y se atenúa a distancia. El casco y la armadura del Samurái separan laca y metal. El cascabel de Neko queda separado del pelaje. Se reutiliza una sola textura de 256 px, sin añadir muestras ni mallas.
+- Pendiente para Claude. Comprobar el detalle del pelo en movimiento en el iPad físico y la transición a la vista general. `kFzPlush` conserva su opción de apagado.
+
 ## 2026-12-28 · [PR #791](https://github.com/bregmar/Kotodama/pull/791) · Fiesta · Llegar al primer sello y saber cuánto quedará en la tienda
 
 - Tanuki anticipa el saldo y el coste del objetivo antes de confirmar. La CPU conserva lo necesario para el sello o las siguientes galletas, y evita comprar portales que no usa. Se ajustan las tarifas según mapa y duración. En partidas nuevas cortas de Shibuya cada participante recibe dos dados triples sin volver a entregarlos al recargar.
