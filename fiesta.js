@@ -1641,7 +1641,7 @@ const buildBoard = (st, S) => {
     const base = new TH.Mesh(new TH.CylinderGeometry(1.05 * big, 1.15 * big, .35, 32), new TH.MeshStandardMaterial({ color: n.sea ? 0x8f949a : 0xffffff, roughness: .5 })); base.position.y = .05; base.castShadow = base.receiveShadow = true; g.add(base);
     const top = new TH.Mesh(new TH.CylinderGeometry(.9 * big, .9 * big, .08, 32), new TH.MeshStandardMaterial({ color: KC[n.k], roughness: .35, emissive: KC[n.k], emissiveIntensity: n.k === 'shrine' ? .6 : .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
     const ic = emojiSprite(n.ico || KI[n.k], .9); const icm = new TH.Mesh(new TH.PlaneGeometry(.9 * big, .9 * big), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
-    if (n.k === 'jct' || n.nx.length > 1) n.nx.forEach((b) => { const m = S.nodes[b]; const ar = new TH.Mesh(new TH.ConeGeometry(.22, .5, 3), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .3 })); const a = Math.atan2(m.x - n.x, m.z - n.z); ar.rotation.set(Math.PI / 2, 0, 0); const hold = new TH.Group(); hold.add(ar); hold.rotation.y = a; hold.position.set(Math.sin(a) * 1.15, .35, Math.cos(a) * 1.15); g.add(hold); });
+    if (!n.hub && (n.k === 'jct' || n.nx.length > 1)) n.nx.forEach((b) => { const m = S.nodes[b]; const ar = new TH.Mesh(new TH.ConeGeometry(.22, .5, 3), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .3 })); const a = Math.atan2(m.x - n.x, m.z - n.z); ar.rotation.set(Math.PI / 2, 0, 0); const hold = new TH.Group(); hold.add(ar); hold.rotation.y = a; hold.position.set(Math.sin(a) * 1.15, .35, Math.cos(a) * 1.15); g.add(hold); });
     if (n.cost) { if (G.FZ_PEAJE) { const pv = S.nodes.find(m => m.nx.includes(i)) || n, nx0 = S.nodes[n.nx[0]] || n, gt = G.FZ_PEAJE(n.cost); gt.rotation.y = Math.atan2(nx0.x - pv.x, nx0.z - pv.z); gt.position.y = .05; g.add(gt); } else { const tag = emojiSprite('🚧', .9); tag.position.set(0, 1.2, 0); g.add(tag); } }
     if (n.k === 'shrine') { const lg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); lg.scale.set(5, 5, 1); lg.position.y = .6; g.add(lg); st.upd.push((t) => { lg.material.opacity = .6 + Math.sin(t * 3) * .3; }); }
     s.add(g); return { g, top, k: n.k }; });
@@ -1659,7 +1659,10 @@ const specialTiles = () => { const N = S.nodes, sh = S.shrineAt, st0 = S.startAt
   const want = ['vs', 'prz', 'vs', 'prz'].concat([1, 3, 4, 5].includes(S.bi) ? ['flip', 'flip'] : []); const step = cand.length / want.length;
   want.forEach((k, j) => { const c = cand[Math.floor(j * step + step / 2)]; if (c != null) N[c].k = k; });
   S.prv = N.map(() => []); N.forEach((n, k) => n.nx.forEach(b => S.prv[b].push(k))); };
-const nexts = (at) => S.rev ? S.prv[at] : S.nodes[at].nx;
+const nexts = (at) => {
+  const luz = S.nodes[at].hub && G.FZ_SEMAFORO?.fase(S);
+  return luz ? [luz.verde] : S.rev ? S.prv[at] : S.nodes[at].nx;
+};
 const distTo = (from, to) => { const q = [[from, 0]], seen = new Set([from]); while (q.length) { const [a, d] = q.shift(); if (a === to) return d; S.nodes[a].nx.forEach(b => { if (!seen.has(b)) { seen.add(b); q.push([b, d + 1]); } }); } return 99; };
 
 // ---------- estado y flujo ----------
@@ -3042,7 +3045,10 @@ const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && awai
 const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide && !S.tideLow;
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
-  if (opts.length === 1) return opts[0].b;
+  if (opts.length === 1) {
+    if(S.nodes[at].hub) G.FZ_SEMAFORO?.avisar(S);
+    return opts[0].b;
+  }
   const ok = opts.filter(o => !o.blocked);
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const lleva = nara && !!p.senbei, precio = sello();

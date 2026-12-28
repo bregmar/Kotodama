@@ -6,6 +6,7 @@
   // La marca de marea está en la entrada normal. En reversa la barrera
   // pasa al extremo opuesto y deja salir a quien ya estaba en el puente.
   const cerrado = (s, k) => {
+    if (G.FZ_SEMAFORO?.rojo(s,k)) return true;
     if (s.tideLow) return false;
     if (!s.rev) return !!s.nodes[k].tide;
     const nx = s.nodes[k].nx;
@@ -161,6 +162,7 @@
   function crear(s, box, opt, volver, libreCam, pista) {
     const i = opt.i ?? s.cur ?? 0, p = s.pl[i], at = opt.at ?? p.pos;
     const baratas = [], datos = rutas(s, i, at, baratas), cruce = opt.opts || [];
+    const luz = G.FZ_SEMAFORO?.fase(s);
     const nara = G.FZ_BOARDS[s.bi].feed && G.FZ_NARA;
     const metas = nara ? nara.goals(s, p) : [s.shrineAt];
     const meta = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
@@ -246,12 +248,12 @@
       const turno = alcance(s, opt, ruta);
       const comparar = sel === at && cruce.length || comunes.length > 1;
       const tarifas = (sel === at ? cruce : comunes).map(o => o.letter + ' · ' +
-        (o.blocked ? (cerrado(s,o.b) ? 'Marea' : (o.cost-p.f===1 ? 'Falta 1' : 'Faltan '+(o.cost-p.f))) : o.cost ? 'Peaje ' + o.cost : 'Gratis')).join('   /   ');
+        (o.blocked ? (o.b===luz?.rojo ? 'Rojo' : cerrado(s,o.b) ? 'Marea' : (o.cost-p.f===1 ? 'Falta 1' : 'Faltan '+(o.cost-p.f))) : o.cost ? 'Peaje ' + o.cost : 'Gratis')).join('   /   ');
       const quien = s.pl.filter((q,j) => j !== i && q.pos === sel && !q.out).map(q=>q.name).join(', ');
       const faltan = falta || (!ruta && importe > p.f ? importe - p.f : 0);
-      const estado = cerrado(s,sel) ? 'Marea alta' : faltan ? (faltan===1 ? 'Falta ' : 'Faltan ') + fichas(faltan) : !ruta ? 'Ruta cerrada'
+      const estado = sel!==at && sel===luz?.rojo ? 'Semáforo rojo' : sel===luz?.verde && ruta ? 'Verde' : sel!==at && cerrado(s,sel) ? 'Marea alta' : faltan ? (faltan===1 ? 'Falta ' : 'Faltan ') + fichas(faltan) : !ruta ? 'Ruta cerrada'
         : importe ? (turno?.despues ? 'Total ' : 'Peaje ') + fichas(importe) : 'Sin peaje';
-      const linea = sel === at && cruce.length ? 'Explora antes de elegir' : final.length ? final.map(o => 'Ruta ' + o.letter).join(' / ') + ' · ' + final[0].title
+      const linea = sel === luz?.origen ? 'Verde al '+luz.rumbo : sel === at && cruce.length ? 'Explora antes de elegir' : final.length ? final.map(o => 'Ruta ' + o.letter).join(' / ') + ' · ' + final[0].title
         : (sel === at ? 'Estás aquí' : nombre(sel));
       $('.fm-lectura b').textContent = linea;
       $('.fm-lectura small').textContent = comparar ? tarifas : [
@@ -325,9 +327,9 @@
         t.textContent=String(txt);
         if (fin.length) grupo.classList.add('fm-caida');
         if (!inicio) cifras.push({k,t,normal:txt,fin:!!fin.length});
-        if (destino || (precio(s,k) && k !== at) || cerrado(s,k)) {
-          const sign = destino ? meta : cerrado(s,k) ? 'Cerrado' : 'Peaje '+precio(s,k);
-          etiqueta(guias,grupo,k,sign,destino ? '#ffe3a5' : color(k));
+        if (destino || (precio(s,k) && k !== at) || cerrado(s,k) || k===luz?.verde) {
+          const sign = destino ? meta : k===luz?.verde ? 'Verde' : k===luz?.rojo ? 'Alto' : cerrado(s,k) ? 'Cerrado' : 'Peaje '+precio(s,k);
+          etiqueta(guias,grupo,k,sign,destino ? '#ffe3a5' : k===luz?.verde ? libre : k===luz?.rojo ? bloqueo : color(k));
         }
         return grupo;
       });
@@ -438,7 +440,7 @@
       direccion=ang;
       if (edge(4)) return guiar(0);
       if (edge(5)) return guiar(1);
-      if (edge(0)) { const sig=salidas(s,sel)[0]; if (sig!=null) ir(sig,true); }
+      if (edge(0)) { const sig=sel===luz?.origen ? luz.verde : salidas(s,sel)[0]; if (sig!=null) ir(sig,true); }
       if (edge(2)) ir(at);
     }
     dibujo.addEventListener('pointerdown', e=>{

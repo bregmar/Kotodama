@@ -63,7 +63,8 @@ G.FZ_ECONOMIA = {
   tramo(s,b,rem) {
     const pasos=[b];
     while(pasos.length<rem){
-      const k=pasos[pasos.length-1], nx=s.rev?s.prv[k]:s.nodes[k].nx;
+      const k=pasos[pasos.length-1], luz=s.nodes[k].hub && G.FZ_SEMAFORO?.fase(s);
+      const nx=luz?[luz.verde]:s.rev?s.prv[k]:s.nodes[k].nx;
       if(nx.length!==1) break;
       pasos.push(nx[0]);
     }

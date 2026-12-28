@@ -136,7 +136,10 @@ const LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'];
 // flecha plana en forma de «V» gruesa que apunta hacia +z (triángulos hechos a mano: este three no trae Shape)
 const chevGeo = (k) => { const TH = T(), P = [[0, .5], [.62, -.12], [.62, -.46], [0, .06], [-.62, -.46], [-.62, -.12]].map(([x, z]) => [x * k, z * k]), I = [0, 1, 3, 1, 2, 3, 0, 3, 5, 3, 4, 5], v = [];
   I.forEach(i => v.push(P[i][0], 0, P[i][1])); const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
-const nx = (s, at) => s.rev ? s.prv[at] : s.nodes[at].nx;
+const nx = (s, at) => {
+  const luz=s.nodes[at].hub && G.FZ_SEMAFORO?.fase(s);
+  return luz ? [luz.verde] : s.rev ? s.prv[at] : s.nodes[at].nx;
+};
 J.forkOff = () => { const s = S(), F = J._fk; J._fk = null; if (!F) return; if (s) { const j = s.st.upd.indexOf(F.f); if (j >= 0) s.st.upd.splice(j, 1); F.objs.forEach(o => s.st.s.remove(o)); } F.objs.forEach(o => o.traverse(c => { if (!c.isSprite) c.geometry?.dispose(); c.material?.dispose(); })); };
 J.forkAhead = (i, steps) => { const s = S(); if (!s || steps <= 0) { J.forkOff(); return; } const p = s.pl[i]; let at = p.pos, d = 0, J0 = null;
   while (d < steps) { const o = nx(s, at) || []; if (o.length > 1) { J0 = at; break; } if (!o.length) break; at = o[0]; d++; }
