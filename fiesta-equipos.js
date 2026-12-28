@@ -126,7 +126,7 @@ EQ.sello = (titulo, detalle, tono) => {
 // Conservar la silueta del mazo, la pareja bajo las varas y la puerta del ninja.
 const encuadres = {
   kanabo: [.53, .23, .36], ninja: [.54,-.22,.47], mamoru: [.65, .30, .58],
-  taue: [.66, -.26, .55], kemari: [.33,.16,.53], mikoshi: [.38,-.11,.75],
+  taue: [.38, -.26, .33], kemari: [.33,.16,.53], mikoshi: [.38,-.11,.75],
   saludo: [.35,.05,.80]
 };
 const suave = u => u <= 0 ? 0 : u >= 1 ? 1 : u*u*(3-2*u);

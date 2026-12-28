@@ -18,6 +18,43 @@ const merge = (list) => { const TH = T(); const P = [], N = [], U = [], I = []; 
   const o = new TH.BufferGeometry(); o.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new TH.Float32BufferAttribute(U, 2)); o.setIndex(I); return o; };
 const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { const o = new (T().Object3D)(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.updateMatrix(); return o.matrix; };
 
+// Tanada, terrazas detrás del campo. Al bajar la cámara para la cosecha
+// se ven las acequias y los bancales. Una geometría estática sin texturas.
+const bancales = (sc, borde) => {
+  const TH=T(), pos=[], colores=[], color=new TH.Color();
+  const tri=(a,b,c,tinta)=>{
+    pos.push(...a,...b,...c); color.set(tinta);
+    for(let i=0;i<3;i++) colores.push(color.r,color.g,color.b);
+  };
+  const quad=(a,b,c,d,col)=>{tri(a,b,c,col);tri(a,c,d,col);};
+  // El borde de una parcela es también el inicio de la siguiente.
+  const z=(x,j)=>borde-1.6-j*2.7+.55*Math.sin(x*.67+j*.51)+.33*Math.sin(x*.23-j*.9);
+  const reflejos=[0x88d9cc,0xc0efe0,0x66adae,0x99decc];
+  for(let j=0;j<6;j++){
+    const y=.27+j*.46;
+    for(let x=-21;x<21;x++){
+      const p=(u,v=0,h=0)=>[x+u,y+h,z(x,j)*(1-u)+z(x+1,j)*u-v];
+      const hierba=[0x98c537,0xc3cf36,0x75b953,0x77bb67][(j+Math.floor((x+21)/8))%4];
+      quad(p(0,0,-.52),p(1,0,-.52),p(1),p(0),j%2?0x54874f:0x618b48);
+      quad(p(0),p(1),p(1,.38),p(0,.38),0xcbe458);
+      quad(p(0,.38),p(1,.38),p(1,.96),p(0,.96),0x51acac);
+      const v=.48+.31*Math.abs(Math.sin(17*x+2*j));
+      quad(p(.08,v,.012),p(.74,v,.012),p(.82,v+.056,.012),p(.12,v+.056,.012),reflejos[(x+j+21)%4]);
+      quad(p(0,.96),p(1,.96),[x+1,y,z(x+1,j+1)],[x,y,z(x,j+1)],hierba);
+      const semilla=x+21+13*j;
+      for (let k=0;k<4;k++) {
+        const u=(k+.5)*.25,h=.24+.115*Math.sin(semilla*5+k);
+        tri(p(u-.14,1),p(u+.14,1),p(u-.13,1.08,h),k%2?0x6dad46:0x75b531);
+        tri(p(u-.12,1),p(u+.09,1),p(u+.23,1.06,h+.04),j%3?0xffdc57:0xd9ed5a);
+      }
+    }
+  }
+  const g=new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(colores,3));
+  const m=new TH.Mesh(g,new TH.MeshBasicMaterial({vertexColors:true,side:TH.DoubleSide}));
+  m.name='fz-tanada'; sc.add(m);
+};
 // mata de arroz: hojas largas que se abren (conos muy delgados inclinados)
 const tuftGeo = () => { const TH = T(), L = []; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + rnd(-.2, .2), lean = rnd(.25, .5), h = rnd(.42, .6); L.push([new TH.ConeGeometry(.022, h, 4, 1), M4(Math.sin(a) * .04, h / 2, Math.cos(a) * .04, Math.cos(a) * lean, 0, -Math.sin(a) * lean)]); } return merge(L); };
 // espantapájaros (kakashi) con sombrero de paja y capa de hojas
@@ -52,6 +89,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     const FX2 = G.FZ_FX2; if (FX2) { const h = FX2.house ? FX2.house({}) : null; if (h) { h.position.set(-W / 2 - 4.5, 0, z0 - 3.5); h.rotation.y = .5; h.scale.setScalar(1.2); sc.add(h); }
       const kk = kakashi(); kk.position.set(W / 2 + 1.6, .25, z0 - 1.2); kk.rotation.y = -.4; sc.add(kk); const k2 = kakashi(); k2.position.set(-W / 2 - 1.4, .25, Dp / 2 - .4); k2.rotation.y = .6; k2.scale.setScalar(.9); sc.add(k2);
       [[W / 2 + 3.5, -Dp / 2 - 3], [-W / 2 - 2.5, -Dp / 2 - 5], [W / 2 + 5, 1]].forEach(([x, z], k) => { const tr = FX2[k % 2 ? 'pine' : 'cedar'](); tr.position.set(x, 0, z); sc.add(tr); }); }
+    if(LJ?.on) bancales(sc,z0);
     // cuadros: agua teñida del equipo (instancias) + matas de arroz (instancias, 5 por cuadro)
     const NC = NX * NZ, own = new Array(NC).fill(-1), grow = new Float32Array(NC), PER = 5;
     const tint = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.PlaneGeometry(CS * .96, CS * .96), new TH.MeshStandardMaterial({ color: kt.hex(t), transparent: true, opacity: .5, roughness: .2, metalness: .1, depthWrite: false }), NC); m.renderOrder = 2; m.frustumCulled = false; sc.add(m); return m; });

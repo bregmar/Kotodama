@@ -99,6 +99,18 @@ async function duelo(id,asp,w){
   } else frente(st,P[w].mon);
 }
 (async()=>{
+  const codigo=require('fs').readFileSync(require.resolve('../fiesta-eq-taue.js'),'utf8');
+  const dibujar=new Function('T',codigo.slice(codigo.indexOf('const bancales ='),codigo.indexOf('const tuftGeo ='))+';return bancales;')(()=>T);
+  for(const filas of [7,10]){
+    const borde=-filas*1.22/2, s=new T.Scene();
+    dibujar(s,borde);
+    assert.equal(s.children.length,1);
+    const g=s.getObjectByName('fz-tanada').geometry;
+    g.computeBoundingBox();
+    assert(g.boundingBox.max.z < borde-.7,'Las terrazas deben respetar el dique y el campo');
+    assert(g.attributes.position.count<=15000 && g.attributes.position.count===g.attributes.color.count);
+    assert(g.attributes.position.array.every(Number.isFinite));
+  }
   for(const id of juegos)for(const asp of formatos){
     for(const hz of [30,60,120])for(const n of [0,1,2,3])await equipo(id,asp,hz,n);
     reducir=true; await equipo(id,asp,60,2,'reducido'); reducir=false;
