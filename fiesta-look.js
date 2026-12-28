@@ -1320,6 +1320,19 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           outgoingLight += uRim*fzOro*cinta*vec3(.92,.71,.29);
           outgoingLight += uRim * (fzOro * (vec3(.63,.39,.11)*banda + vec3(.79,.72,.47)*sol
             + vec3(.22,.087,.026)*(1.-sky)) + fzLaca * vec3(.27,.105,.065)*(sol + .22*banda));` : ''}
+          // Rebote frío en pliegues y contorno de contraluz al girar.
+          // Atenuar la fibra subpíxel en planos generales y conservar el
+          // contraste del bordado. La normal y la luz se calculan arriba.
+          float fzGrano = 1.-smoothstep(.07,.37,fwidth(fzRelieve));
+          float fzRaso = (1.-smoothstep(.12,.71,abs(normal.x+.53*normal.y-.43)));
+          float fzCorola = smoothstep(.54,.97,edge)*smoothstep(-.21,.86,normal.y);
+          vec3 fzRebote = mix(vec3(.52,.37,.67),vec3(.24,.39,.67),uNight);
+          outgoingLight *= 1.-uRim*(1.-ala)*(1.-ventana)*(.24+.1*forro)*vec3(.95,.82,.47);
+          outgoingLight += uRim*sqrt(base)*(.125*fzRebote*forro*shadow+
+            fzCorola*mix(vec3(.36,.24,.12),vec3(.12,.25,.41),uNight));
+          ${kind === 3 ? `outgoingLight *= 1.-uRim*.13*fzTrama*fzGrano*(1.-ala)*raiz;
+          outgoingLight += uRim*.12*felpa*sqrt(base)*plumon;` :
+            `outgoingLight += uRim*fzRaso*fzGrano*shadow*fzTrama*base*.19;`}
           // Comprimir el pico manteniendo la proporción RGB para conservar
           // el color del hilo en los blancos. Pendiente continua en el umbral.
           float pico = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
@@ -1328,7 +1341,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra6-' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra7-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {

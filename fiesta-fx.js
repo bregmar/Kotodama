@@ -1300,6 +1300,12 @@ function aguaClara(TH, U, espejo) {
         float filtro = min(.38,fwidth(banda));
         float cresta = (1.-smoothstep(.04,.27+filtro,banda)) * smoothstep(.05,.79,ondas.x+.34*vetaLuz);
         float reflejo = columna*frente*(.09+.56*cresta)*(1.-.8*playa);
+        // La misma ola dibuja un borde traslúcido y su valle en sombra.
+        // Los planos lejanos se filtran con la huella de la cresta.
+        float ribera = smoothstep(.06,.6,playa)*(1.-smoothstep(.65,.98,playa));
+        float linea = 1.-smoothstep(.03,.16+filtro,abs(playa-.38-.084*ondas.y));
+        col *= 1.-cerca*ribera*(.18-.09*caustica)*vec3(.96,.53,.31);
+        col += cerca*linea*(.13+.19*cresta)*mix(vec3(.4,.66,.94),vec3(.83,.97,1.),uDia);
         col += mix(cielo,uLuz,.74) * reflejo * (.34+.66*uDia) * (.4+.6*cerca);
         col += mix(uShallow,cielo,.50) * (.11+.21*fresnel) * cresta*cerca*(1.-filtro);
         // El fondo gana profundidad sin perder el reflejo del pabellón.

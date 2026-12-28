@@ -591,6 +591,52 @@ const cortinas = {
   kasuga:    ['Mil faroles',     0xff8a4d, 0xb4ffd4, -1, u=>.35*Math.cos(3*Math.PI*u)],
   zojoji:    ['Amanecer',        0xff4c23, 0xffd382,  1, u=>1.8*Math.sin(Math.PI*u)]
 };
+// Partituras propias para el sintetizador de Fiesta. Compás en segundos,
+// grados sobre la tónica y silencios. La altura del motivo también dirige
+// a los dos coros del fondo. No hay nuevos archivos de audio ni relojes.
+const cuadros={
+  sensoji:   [330,.174,[0,7,4,-1,9,7,12],       'fist', .72,1.28,.85],
+  chureito:  [392,.213,[2,4,7,14,12,-1,9,12],   'wave',-.77,1.84,.79],
+  katsuoji:  [294,.179,[0,0,-1,7,5,4,7,12],    'jump', .63,1.06,.93],
+  kinkakuji: [370,.205,[4,7,11,14,-1,11,7,12], 'bow', -.58,1.56,.71],
+  ginkakuji: [415,.218,[7,-1,9,4,11,9,12],     'wave', .53,1.64,.75],
+  yasaka:    [311,.148,[0,3,7,-1,10,7,3,10,12],'fist',-.86,1.14,.94],
+  nara:      [349,.212,[9,7,4,-1,2,4,0],       'bow',  .45,1.08,.68],
+  shibuya:   [330,.152,[7,4,-1,9,11,4,12,9,16],'dance',-.89,1.37,.97],
+  kasuga:    [440,.221,[0,5,7,-1,12,7,5,12],   'wave', .66,1.74,.80],
+  zojoji:    [294,.192,[4,0,5,9,-1,12,14,16],  'cheer',-.64,1.89,.82]
+};
+function saludoMusical(id){
+  if(!cuadros[id]||!K.sfx?.on||K.MUS?.on===false||!AC())return;
+  const [base,pulso,notas]=cuadros[id];
+  const limpio=['kinkakuji','ginkakuji','kasuga','chureito'].includes(id);
+  notas.forEach((n,i)=>{
+    if(n===-1)return;
+    const t=.08+pulso*i,f=base*Math.pow(2,n/12),fin=i===notas.length-1;
+    const dur=fin?1.24:pulso*(limpio?2.7:1.68);
+    osc(f,t,dur,limpio?'sine':'triangle',.091,f*1.002,2900);
+    osc(f*(limpio?2.01:2),t+.009,dur*.42,'sine',.028);
+    if(!i||fin||i===3)osc(base/2,t,.61,'triangle',.061,0,720);
+  });
+}
+function formacion(id,i,a){
+  const lado=i%2?1:-1,j=i>>1;
+  const fase=a*4.6+j*.65, onda=Math.sin(fase);
+  let x=4.1+j*1.02,y=.44,z=-1.43-j*.37,giro=-lado*.36,inclina=0;
+  switch(id){
+    case 'kinkakuji': y+=.31*(1+Math.sin(fase*.54));z-=.41*Math.cos(fase*.54);inclina=.14*onda;break;
+    case 'ginkakuji': x+=.31*Math.cos(fase*.56);y+=.22*(1+Math.sin(fase*.56));giro+=.32*onda;break;
+    case 'chureito': y+=.22*j+.19*Math.sin(a*3+j);x+=.42*Math.sin(a*2);inclina=.18*onda;break;
+    case 'nara': inclina=lado*(.09+.22*Math.max(0,onda));giro-=.27*lado;y+=.08*Math.cos(fase);break;
+    case 'shibuya': x+=.31*Math.sin(a*4);inclina=.23*Math.cos(a*4);y+=.24*Math.max(0,onda);break;
+    case 'yasaka': y+=.61*Math.pow(Math.max(0,onda),3);giro+=.25*onda;break;
+    case 'kasuga': y+=.29*j+.2*Math.cos(a*2);inclina=.12*lado*onda;break;
+    case 'zojoji': y+=.11*j*j+.16*onda;x+=.2*onda;giro+=.16*Math.sin(a*4);break;
+    case 'katsuoji': y+=.21*Math.abs(onda);inclina=lado*.33*onda;break;
+    default: y+=.21*Math.abs(onda);giro-=lado*.4*Math.sin(a*3);inclina=.12*onda;
+  }
+  return {x:x*lado,y,z,giro,inclina};
+}
 // Compañía de barrio. Un lote para los músicos y otro para las figuras
 // suspendidas. El acto no bloquea el paso al podio ni el botón para saltar.
 function comparsa(ctx,id,U,calma){
@@ -664,10 +710,8 @@ function comparsa(ctx,id,U,calma){
     const a=calma?1.68:t;
     const vol=foto?(calma?1:entrada):Math.min(1,a*2.4,Math.max(0,(3.4-a)*2.4));
     for(let i=0;i<fila.count;i++){
-      const d=i%2?1:-1,n=i>>1,ritmo=a*4.6+n*.65;
-      const x=d*(4.1+n*1.02+(1-vol)*2);
-      const y=.42+Math.abs(Math.sin(ritmo))*(id==='nara'?.045:.18);
-      colocar(fila,i,x,y,-1.43-n*.37,-d*.36,Math.cos(ritmo)*.12,.88*vol);
+      const v=formacion(id,i,a),lado=i%2?1:-1;
+      colocar(fila,i,v.x+lado*(1-vol)*2,v.y,v.z,v.giro,v.inclina,.88*vol);
     }
     for(let i=0;i<simbolo.count;i++){
       const d=i%2?1:-1,j=i>>1,fase=j*.86+lado*a;
@@ -754,6 +798,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     const wide = fit(st, st.portrait ? 12.6 : 13.5, 6.5) + 2.5, home = new TH.Vector3(0, 3.6, wide), look = new TH.Vector3(0, 2.2, 0);
     U.bars(true); camTo(st, new TH.Vector3(5.8*(cortinas[G.FZ_BOARDS?.[S.bi]?.id]?.[3]||-1), 2.2, wide * .83), new TH.Vector3(0, 1.6, 0), 0); ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(.15, U.skip ? 50 : 500);
     const id=G.FZ_BOARDS?.[S.bi]?.id;
+    const regional=localStorage.kFzGala!=='0'&&cuadros[id];
     let visita;
     try{visita=despedida(ctx,id,U);}catch(e){console.warn('Visita del podio',e);}
     U.title(visita?.nombre||'Fiesta Kotodama','Resultados finales');
@@ -797,20 +842,37 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3)); wm.userData.mood && wm.userData.mood('win', 6); { const lj = order[order.length - 1]; if (order.length > 2 && mons[lj] && mons[lj].userData.mood) setTimeout(() => mons[lj].userData.mood('sad', 2.5), 3200); }
     // fuegos artificiales en grande
     try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
-    if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`, w.c?.pj);
+    if(!U.skip){
+      if(regional)saludoMusical(id);
+      else if(K.MUS?.on&&K.sfx.on)K.MUS.jingle('final',.95);
+      else if(!K.MUS)SND.fanfare(.15);
+    }
+    U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`, w.c?.pj);
     if(abanico && !calma) st.tween(940,k=>abanico(k),eOut);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
-    const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();
+    const cf = () => { if(U.skip||st.dead||st.ahorro||calma)return; st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();
     cfI = setInterval(() => {
       if (st.dead || S.finCtx !== ctx || st.s !== ctx.sc) { clearInterval(cfI); return; }
       if (!window.kPause?.paused) cf();
     }, 1500);
     G.FZ_ALBUM?.instante?.(S,wi,"El baile del campeón",420);
-    act(wm, 'dance', 11); await U.wait(1900); U.champ(null);
+    if(regional&&!U.skip){
+      const gesto=regional[3];
+      act(wm,!wm.userData.has||wm.userData.has(gesto)?gesto:'cheer',1.86);
+      // El resto contesta al gesto, sin interrumpir la pose de la foto.
+      await U.wait(860);
+      if(!U.skip)order.slice(1).forEach(j=>act(mons[j],gesto==='bow'?'bow':'wave',1.74));
+      await U.wait(1040);
+    }else await U.wait(1900);
+    act(wm,'dance',9);U.champ(null);
     if (abanico && !calma) st.tween(U.skip?40:690,k=>abanico(1-k),ease);
     if (abanico && calma) abanico(0);
-    const c = wp.clone().setY(wp.y + .95), R = Math.max(4.65,fit(st,2.75,2.7)); await orbit(st, c, R, 1.4, calma ? .12 : -.84, U.skip ? 60 : calma ? 800 : 2600, wm); await orbit(st, c, R, 1.4, calma ? .12 : .84, U.skip ? 60 : calma ? 900 : 3200, wm); // vuelta por delante (atrás está el biombo)
+    const c=wp.clone().setY(wp.y+.95),R=Math.max(4.65,fit(st,2.75,2.7));
+    const lado=regional?regional[4]:-.84,altura=regional?regional[5]:1.4;
+    const ritmo=regional?regional[6]:1;
+    await orbit(st,c,R,calma?1.4:altura,calma?.12:lado,U.skip?60:calma?800:2600*ritmo,wm);
+    await orbit(st,c,R,1.4,calma?.12:-lado,U.skip?60:calma?900:3200*ritmo,wm);
     clearInterval(cfI); pil.c.visible = false;
     const lastYaw = wm.rotation.y;
     st.tween(U.skip ? 60 : 1200, k => { wm.rotation.y = lastYaw * (1 - k); }, ease);
