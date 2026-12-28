@@ -580,3 +580,14 @@
 .fz-bolsa .fz-doble{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .fz-bolsa .fz-doble img{width:37px;height:37px;object-fit:contain;flex:none}
 .ar-ov.fz-bolsa .fz-reparto+.fz-btns .btn{padding-inline:8px}
+/* En horizontal conservar las dos filas de dados y la reserva del sello. */
+@media(orientation:landscape) and (max-height:510px){
+  .ar-ov.fz-bolsa .modal.fz-ask{width:min(92vw,780px)!important;max-width:92vw!important;max-height:94dvh;padding:10px 15px 13px!important}
+  .ar-ov.fz-bolsa .modal.fz-ask h3{font-size:21px;line-height:1.12;margin:0 auto 3px}
+  .ar-ov.fz-bolsa .modal.fz-ask h3::after{display:none}
+  .ar-ov.fz-bolsa .fz-reparto{margin:4px auto;font-size:16px}
+  .ar-ov.fz-bolsa .modal.fz-ask .fz-btns{margin:6px auto 0!important;gap:7px}
+  .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn{font-size:17px;line-height:1.13;min-height:61px;padding:5px 8px!important}
+  .ar-ov.fz-bolsa .modal.fz-ask .fz-btns small{font-size:14px;line-height:1.14;margin:2px 0}
+  .ar-ov.fz-bolsa .modal.fz-ask .fz-btns img{width:25px;height:25px;vertical-align:middle;display:inline-block;margin-right:4px}
+}
