@@ -197,14 +197,16 @@ async function salida(i,A,id,plan,op){
   }
 }
 const titulos={ruleta:'Ruleta',roll:'Daruma rodante',monkey:'Monos',omikuji:'Fortuna',roar:'Rugido',wind:'Viento',ropeway:'Teleférico',tub:'Tina del río',koi:'Carpa dorada',dragon:'Cascada',tide:'Compuerta',fall:'Cascada',moon:'Mirador',ciervos:'Parque',linternas:'Linternas',gatito:'Ovillo',tren:'Expreso',scramble:'Multitud'};
-async function visitar(i,A){
-  const {S}=A,{st}=S,p=S.pl[i],obj=p.obj,id=destino(S),n=S.nodes[p.pos];
-  if(!id||S.test||!activo()||!vivo(S)||!obj?.parent||n.k!=='bev'||p.excursion||
+// Las travesías compartidas usan el mismo préstamo de la ficha, pausa,
+// rotación de pantalla y liberación de la escena que las estrellas.
+async function visitar(i,A,pasaje){
+  const {S}=A,{st}=S,p=S.pl[i],obj=p.obj,id=pasaje?.id||destino(S),n=S.nodes[p.pos];
+  if(!id||S.test||!activo()||!vivo(S)||!obj?.parent||(!pasaje&&(n.k!=='bev'||p.excursion))||
     (id==='nara'&&p.vioCiervo&&!p.senbei)||st.render2||st.finTravesia||st.s!==S.board||!G.FZ_FX2)return false;
   const ciudad=id==='shibuya',monte=id==='fuji',estacion=!!estaciones[G.FZ_BOARDS[S.bi].id];
-  const escena=estacion?G.FZ_ESTACIONES:monte||ciudad?G.FZ_ALTURAS:G.FZ_PROCESION;
+  const escena=pasaje?.crear||(estacion?G.FZ_ESTACIONES:monte||ciudad?G.FZ_ALTURAS:G.FZ_PROCESION);
   if(!escena||monte&&!S.scn?.rope||ciudad&&!G.FZ_S2?.W?.shibuya)return false;
-  const [kanji,titulo,texto,entrada,destino2,pista]=fichas[id],humano=A.human(i);
+  const [kanji,titulo,texto,entrada,destino2,pista]=pasaje?.ficha||fichas[id],humano=A.human(i);
   const preguntar=(h,t,botones,des,auto)=>humano?
     A.ask('<h3>'+h+'</h3><p>'+t+'</p>',botones,des,'fz-encuentro fz-viaje-elige'):Promise.resolve(auto);
   const H=window.THREE, mundo=new H.Scene(),cam=new H.PerspectiveCamera(42,st.cam.aspect,.08,210);
@@ -245,7 +247,7 @@ async function visitar(i,A){
     // No hacer correr al pasajero por el avance de la cabina.
     if(gesto?.walk)delete u.aparta;else u.aparta=quietud;
     u.gaze=gesto?.gaze??(.62*Math.sin(Math.PI*t/.6)*(t<.6));
-    panel.style.setProperty('--velo',String(Math.max(0,1-19*t,16*t-15)));
+    panel.style.setProperty('--velo',String(Math.max(0,1-19*t,16*t-15,gesto?.velo||0)));
   };
   const quietud={flexion:0};
   const marca=()=>{
@@ -264,6 +266,7 @@ async function visitar(i,A){
       try{
         const v=quieto?(b===1 ? .89 : .6):a+(b-a)*t;
         cuadro(v);
+        if(!quieto)pasaje?.sonar?.(v,util);
         if(v>=.29)marca();
         if(ciudad&&!quieto&&v>=estrenos[explosion]){
           explosion++;util?.noise?.(0,.28,.08,540);util?.tone?.(115,0,.3,'sine',.1,45);
@@ -277,7 +280,7 @@ async function visitar(i,A){
   const estrenos=[.285,.426,.642,.738,.793,.866];
   try{
     st.finTravesia=restaurar;
-    const entra=await Promise.race([cierre,preguntar(titulo,texto,[titulos[n.ev]||'Ruta habitual',entrada],[],
+    const entra=pasaje?1:await Promise.race([cierre,preguntar(titulo,texto,[titulos[n.ev]||'Ruta habitual',entrada],[],
       +(id!=='nara'||!!p.senbei))]);
     if(!listo())return true;
     if(entra!==1)return false;
@@ -288,21 +291,24 @@ async function visitar(i,A){
     panel.className='fz-paseo fz-paseo-'+id;
     marco.classList.add('fz-en-isla');marco.appendChild(panel);
     const inicio={daruma:'Pintura y pan de oro',shishi:'Al compás del taiko',hotaru:'Un reflejo en el agua',yuki:'Huellas en la nieve'};
-    rotulo(titulo,inicio[id]||(monte?'Próxima parada · El amanecer':ciudad?'Planta 46 · Mirador':id==='nara'?'Sigue sus huellas':'Kioto al caer la noche'));
+    rotulo(titulo,pasaje?.ficha[2]||inicio[id]||(monte?'Próxima parada · El amanecer':ciudad?'Planta 46 · Mirador':id==='nara'?'Sigue sus huellas':'Kioto al caer la noche'));
     st.orbOn=false;st.render2=pintar;st.paisajeViaje=id;
     util?.noise?.(0,.71,.04,monte?1100:1900);util?.bell?.(458,0,.65,.042);
     cuadro(0);
     if(!await recorrer(0,.6))return true;
     pausa=performance.now();
-    const plan=planes(S,i,id);
+    const plan=pasaje?.plan||planes(S,i,id);
     op=await Promise.race([cierre,preguntar(destino2,plan.texto,plan.opciones,plan.bloqueos,plan.auto)]);
     if(!listo())return true;
-    if(!aplicar(p,id,plan,op,S,i))return false;
+    if(pasaje){
+      if(!pasaje.elegir(op))return false;
+    }else if(!aplicar(p,id,plan,op,S,i))return false;
     aceptado=true;
     const sello=!op&&(id==='nara'||monte);
     rotulo(plan.resultados[op],sello?'Un sello más para tu libro':'De vuelta al tablero');
     if(sello)panel.classList.add('fz-sellado');
-    if(sello||ciudad||estacion){A.act(obj,'cheer',1.6);A.sfx.event?.();}
+    if(id==='nocturno'&&pasaje?.acierto!==op){u.saludo?.(true);util?.bell?.(420,0,.6,.04);}
+    else if(sello||ciudad||estacion||pasaje){A.act(obj,'cheer',1.6);A.sfx.event?.();}
     else {u.saludo?.(true);util?.bell?.(700,0,.54,.044);}
     if(!await recorrer(.6,1))return true;
     restaurar();
@@ -313,7 +319,8 @@ async function visitar(i,A){
         const abrir=panel.animate([{opacity:1},{opacity:0}],{duration:410,easing:'ease-out',fill:'forwards'});
         abrir.onfinish=abrir.oncancel=()=>panel.remove();
       }
-      await salida(i,A,id,plan,op);
+      if(pasaje)pasaje.volver(A,op);
+      else await salida(i,A,id,plan,op);
       if(vivo(S))A.sfx.land?.();
     }
     return true;
@@ -323,5 +330,5 @@ async function visitar(i,A){
   }finally{restaurar();}
 }
 G.FZ_VIAJES={visitar,proteger,planes,aplicar,camino,pista,
-  frase:S=>activo()?pistas[destino(S)]:null};
+  frase:S=>activo()?(G.FZ_PASAJES?.pista(S)||pistas[destino(S)]):null};
 })();

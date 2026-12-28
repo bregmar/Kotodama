@@ -3883,6 +3883,10 @@ const turnOf = async (i) => {
   const saludo = saludoVecino(i);
   planoFicha(i, saludo?.vecino);
   try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb turno'); } finally { saludo?.termina(); }
+  if (G.FZ_PASAJES) {
+    await G.FZ_PASAJES.turno(i, mecA());
+    if (S?.pl[i] !== p) return;
+  }
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();

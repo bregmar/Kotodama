@@ -91,7 +91,8 @@ G.FZ_SENDAS = {
       }
       const foco=tramo.find(k=>['shrine','senbei','shop','bev','item','prz','vs','mec'].includes(s.nodes[k].k));
       const lugar={shrine:id==='nara'?'Venado':'Templo',senbei:'Galletas',shop:'Tienda',bev:'Estrella',item:'Artículo',prz:'Premio',vs:'Duelo',mec:'Especial'};
-      o.senda={nombre:!s.rev&&normales?.[j]||'Ruta '+String.fromCharCode(65+j), detalle:''};
+      const alto=G.FZ_PASAJES?.esPuente(s,at,o.b);
+      o.senda={nombre:alto?'Cerezos en flor':!s.rev&&normales?.[j]||'Ruta '+String.fromCharCode(65+j), detalle:''};
       if(foco!=null){
         const n=1+tramo.indexOf(foco);
         const tipo=s.nodes[foco].k;
