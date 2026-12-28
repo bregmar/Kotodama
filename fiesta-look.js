@@ -9,6 +9,53 @@ const L = G.FZ_LOOK = { on: localStorage.kFzLook !== '0', rim: { value: 0 } }; /
 // La niebla de la escena ya describe su ambiente. Interpolar entre las dos
 // paletas también cubre el atardecer, sin crear luces ni recompilar materiales.
 const night = { value: 0 };
+// Compartida por los jugadores y los dos personajes de esqueleto propio.
+// xyz apunta al sol del decorado en coordenadas del mundo. w mide la entrada
+// del efecto. Un solo ajuste por cuadro, incluso si se apaga el posproceso.
+const retratoSol = { value: new Float32Array(4) };
+const dirigirLuz = (st, activo) => {
+  const datos = st.s.userData, luz = retratoSol.value;
+  const sol = datos.solTerreno, foco = datos.sun;
+  let x = sol?.x ?? .55, y = 1, z = sol?.y ?? .48;
+  if (!sol && foco?.position && foco.target?.position) {
+    x = foco.position.x - foco.target.position.x;
+    y = foco.position.y - foco.target.position.y;
+    z = foco.position.z - foco.target.position.z;
+  }
+  const largo = Math.hypot(x,y,z) || 1;
+  luz[0] = x/largo; luz[1] = y/largo; luz[2] = z/largo;
+  luz[3] = activo ? L.rim.value : 0;
+};
+L.luzPersonaje = sh => {
+  sh.uniforms.uFzSol = retratoSol;
+  sh.uniforms.uFzLuna = night;
+  sh.fragmentShader = 'uniform vec4 uFzSol; uniform float uFzLuna;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+    {
+      // La luz que recorta el contorno sigue al escenario. El rebote
+      // frontal más suave garantiza que se lea la cara a contraluz.
+      vec3 sol = mat3(viewMatrix) * uFzSol.xyz;
+      float lado = dot(normal, sol);
+      float cielo = dot(normal,viewMatrix[1].xyz);
+      float perfil = 1. - saturate(dot(normal,geometryViewDir));
+      float cerca = 1. - smoothstep(5.,16.,vViewPosition.z);
+      float peso = uFzSol.w * (.24 + .76*cerca);
+      float filo = smoothstep(.18,.93,perfil) * smoothstep(-.4,.74,lado + .31*cielo);
+      float ventana = smoothstep(-.25,.95,dot(normal,vec3(-.57,.14,.81)));
+      float relleno = 1. - smoothstep(.17,.91,dot(outgoingLight,vec3(.22,.69,.09)));
+      vec3 tinta = max(vec3(0.), diffuseColor.rgb);
+      // Un lado cálido de farol bajo la luna. De día, sombra lavanda
+      // y luz miel en las superficies que miran al sol. Conservar negros.
+      vec3 penumbra = mix(vec3(.79,.81,.94),vec3(.71,.74,.98),uFzLuna);
+      vec3 directa = mix(vec3(1.13,1.05,.95),vec3(.83,.99,1.25),uFzLuna);
+      vec3 ribete = mix(vec3(1.,.75,.41),vec3(.34,.72,1.37),uFzLuna);
+      vec3 farol = mix(vec3(.135,.12,.125),vec3(.62,.27,.078),uFzLuna);
+      vec3 reflejo = tinta * farol * ventana * (.36 + .64*relleno);
+      reflejo += sqrt(tinta) * ribete * filo * (.44 + .34*uFzLuna);
+      outgoingLight *= mix(vec3(1.),mix(penumbra,directa,smoothstep(-.34,.87,lado)),peso);
+      outgoingLight += min(reflejo,max(vec3(0.),1.05-outgoingLight)) * peso;
+    }
+    #include <opaque_fragment>`);
+};
 const nightWeight = s => {
   const c = s.fog && s.fog.color;
   if (!c) return 0;
@@ -840,9 +887,9 @@ function relieveDe(g,k) {
 // La selección y los retratos comparten materiales con el tablero. Restaurar
 // las uniformes incluso si el navegador interrumpe el render del retrato.
 L.retrato = fn => {
-  const r = L.rim.value, n = night.value;
-  try { L.rim.value = L.on ? 1 : 0; night.value = 0; return fn(); }
-  finally { L.rim.value = r; night.value = n; }
+  const r = L.rim.value, n = night.value, sol = retratoSol.value[3];
+  try { L.rim.value = L.on ? 1 : 0; night.value = 0; retratoSol.value[3] = 0; return fn(); }
+  finally { L.rim.value = r; night.value = n; retratoSol.value[3] = sol; }
 };
 // Enseñas propias. Coordenadas en la malla de reposo de cada traje
 // (lateral, altura, fondo y tamaño, en milésimas de la altura total).
@@ -975,6 +1022,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
       kind === 3 ? '(.024 + .066 * uNight) * shadow' : '(.024 + .14 * uNight) * shadow';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night;
+      L.luzPersonaje(sh);
       if (kind) {
         sh.uniforms.uPS = { value: sc }; sh.uniforms.uBase = { value: base };
         sh.uniforms.uDensidad = { value: densidad }; sh.uniforms.uPiel = { value: piel };
@@ -1166,6 +1214,7 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   const A = st.lk = { failed: false, distintivos: true,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
+      dirigirLuz(st, on);
       (A.objs || []).forEach(o => { if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
       sombra.frame(on, dt, t);
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */

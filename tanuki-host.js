@@ -131,6 +131,7 @@ const patch = (mt, U, kind) => {
         outgoingLight += vec3(.063,.033,.018)*borde*borde*pelo;
         outgoingLight += tinta * ojo * .36 * (1.-kLidV);
         #include <opaque_fragment>`);
+    if (kind === 'c' && mt.isMeshStandardMaterial) G.FZ_LOOK?.luzPersonaje?.(sh);
   };
   const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind + (traje ? '|pelo' : ''); mt.needsUpdate = true; };
 

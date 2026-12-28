@@ -153,7 +153,7 @@
   }
   const nacar = mat => {
     mat.userData.rim = 1;
-    mat.customProgramCacheKey = () => 'hakuNacar1';
+    mat.customProgramCacheKey = () => 'hakuNacar2';
     mat.onBeforeCompile = sh => {
       sh.vertexShader = 'attribute vec4 placa; varying vec4 vPlaca;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlaca = placa;');
@@ -189,6 +189,7 @@
           outgoingLight += halo * halo * mix(vec3(.085,.16,.23),vec3(.25,.092,.012),oro);
           outgoingLight += vPlaca.w * (vec3(.29,.18,.05)*smoothstep(.22,.65,tinta.r));
           #include <opaque_fragment>`);
+      G.FZ_LOOK?.luzPersonaje?.(sh);
     };
   };
 
