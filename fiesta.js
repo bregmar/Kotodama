@@ -1505,7 +1505,7 @@ class Stage {
     if (this.lk) this.lk.frame(dt, t);
     try { mixStep(now); } catch (e) { loopErr(e); } // personajes animados justo antes de dibujar
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam);
-      this.toma?.cuadro(now); }
+      this.toma?.cuadro(now); this.filmando?.(now); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
   // Cámara del tablero (Mario 2026-12-20: «movimientos de cámara fluidos»): sigue con resorte suave que no depende de los cuadros por segundo,
   // la mirada también se desliza (antes saltaba de golpe) y en los viajes largos sube en arco para no atravesar techos ni personajes.
@@ -1568,7 +1568,7 @@ class Stage {
     upTrack = null;
     removeEventListener('resize', this.resize);
     this.tvSize?.disconnect();
-    this.toma?.soltar(); this.toma=null;
+    this.toma?.soltar(); this.toma=null; G.FZ_ALBUM?.soltar?.(this);
     this.lk?.dispose();
     // Las fichas y sus mapas pueden sobrevivir en la caché del personaje.
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
@@ -4079,7 +4079,7 @@ const teamRound = async (tp) => { const EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k
   const rows = ws.map(i => fila(i, 0, win >= 0 ? WIN : TIE)).concat(ls.map(i => fila(i, 1, 0)));
   const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
   ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
-  if(!skip && win>=0) G.FZ_ALBUM?.travesura(S,ws[0],ws.length===1?'solo':'equipo',ws[1]);
+  if(!skip && win>=0) G.FZ_ALBUM?.travesura(S,ws[0],ws.length===1?'solo':'equipo',ws[1],ws[2]);
   G.FZ_ALBUM?.puestos(S);
   guardarPodio();
   const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, skip, dbl: mul > 1, rows, head }) : ovl(`<div class="modal center fz-mi"><h2>Resultados${skip ? ' <small>saltado</small>' : ''}</h2><p><b>${esc(head.t)}</b></p>${rows.map(r => `<div class="fz-rk" style="--c:${r.color}"><em>${r.rank + 1}°</em><img src="${img(r.c)}" alt=""><b>${esc(r.name)}</b><span>+${r.pts}</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
@@ -4658,6 +4658,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
           foto = { cerrada, margen, duracion:cerrada?1.36:1.15, t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
           P.forEach(p => { p.flame.visible = false; p.g.rotation.x = 0; });
           mostrarFoto(0);
+          if(st.toma) G.FZ_ALBUM?.carrera?.(st,'carritos',lista);
         }
         setTimeout(() => {
           if(foto) { foto.placa.remove(); arch.visible=true; }
