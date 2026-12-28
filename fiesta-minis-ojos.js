@@ -143,7 +143,10 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       const m = Math.hypot(ax, ay); if (m < .15) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
       if (p.flip) { ax = -ax; ay = -ay; } // vista girada (jugador de arriba): derecha en la pantalla sigue siendo derecha
       if (!p.gp) { p.gp = true; p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
-      const paint = live && [0, 1, 2, 3, 4, 5, 6, 7].some(j => prs(B[j])), sp = IR * (paint ? 1.8 : 2.6) * Math.min(1, Math.hypot(ax, ay) * 1.15), q0 = p.pen;
+      const paint = live && [0, 1, 2, 3, 4, 5, 6, 7].some(j => prs(B[j])), q0 = p.pen;
+      // Ajuste de trazo en la banda del iris. Acompaña el contorno sin corregir la posición.
+      const borde = Math.abs(Math.hypot(q0[0] - C0, q0[1] - C0) - IR) < IR * .19;
+      const sp = IR * (paint ? (borde ? 1.18 : 1.8) : 2.6) * Math.min(1, Math.hypot(ax, ay) * 1.15);
       const q = [Math.max(C0 - IR * 1.6, Math.min(C0 + IR * 1.6, q0[0] + ax * sp * dt)), Math.max(C0 - IR * 1.6, Math.min(C0 + IR * 1.6, q0[1] + ay * sp * dt))];
       if (paint) { if (!p.gpDown) C.tone(rnd(500, 700), 0, .05, 'sine', .03); stroke(p, ...(p.gpDown ? q0 : q), ...q); if ((ax || ay) && Math.random() < .1) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); }
       else p.pen = q;

@@ -414,7 +414,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
         anillo.position.y = .035; anillo.visible = false;
         g.add(anillo);
         g.userData.libre = anillo; g.rotation.y = rnd(-.35, .35); g.position.set(x, 0, z); g.scale.setScalar(.01); sc.add(g); st.tween(300, q => g.scale.setScalar(Math.max(.01, q))); cu.push({ g, x, z, by: -1 }); }
-      alive.forEach((i, k) => { const p = P[i]; p.seat = -1; p.ang = k / alive.length * Math.PI * 2; tags.set(i, ''); }); tags.place(); let seated = 0;
+      alive.forEach((i, k) => { const p = P[i]; p.seat = -1; p.rumbo = null; p.ang = k / alive.length * Math.PI * 2; tags.set(i, ''); }); tags.place(); let seated = 0;
       await C.banner(`Ronda ${round}<small>${m} ${m === 1 ? 'cojín' : 'cojines'} para ${alive.length}</small>`, 1300);
       // música: shamisen sintetizado; para en un momento al azar
       const dur = rnd(3, 6.5); let stopped = false, ct = 0, note = 0;
@@ -430,6 +430,18 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
         const entries = [];
         alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return; const x0 = p.x, z0 = p.z;
           if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
+          // Tras dos segundos, orientar al jugador si no vio qué cojín quedó libre.
+          if (!p.cpu && t - dur > 2) {
+            let distancia = Infinity, rumbo = '';
+            for (const c of cu) if (c.by < 0) {
+              const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz;
+              if (d < distancia) {
+                distancia = d;
+                rumbo = Math.abs(dx) > Math.abs(dz) ? (dx < 0 ? '←' : '→') : (dz < 0 ? '↑' : '↓');
+              }
+            }
+            if (p.rumbo !== rumbo) { p.rumbo = rumbo; tags.set(i, rumbo); }
+          }
           const l = Math.hypot(p.ix, p.iz); if (l > .15) { const s = Math.min(1, l); p.x += p.ix / l * s * 3 * dt; p.z += p.iz / l * s * 3 * dt; X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0;
           const rr = Math.hypot(p.x, p.z); if (rr > R + .4) { p.x *= (R + .4) / rr; p.z *= (R + .4) / rr; }
           cu.forEach(c => {
@@ -448,7 +460,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
           zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'jump', .6);
           emoSit(i, ++seated, m);
         }
-        if (entries.length) tags.place();
+        if (entries.length || t - dur > 2) tags.place();
         // empujoncitos entre los que corren
         // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
         C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });

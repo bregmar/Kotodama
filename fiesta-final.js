@@ -171,6 +171,43 @@ const css = `
 .fzq-champ small{display:block;margin-top:14px;font:700 clamp(12px,2.2vw,17px)/1 'Baloo 2',sans-serif;letter-spacing:.42em;color:#ffd98a;opacity:0;animation:fzqUp .6s .45s forwards}
 .fzq-champ b{display:block;font:800 clamp(38px,9vw,92px)/1.05 'Baloo 2',sans-serif;background:linear-gradient(180deg,#fffbe8,#ffd45a 50%,#c08018 54%,#ffe9a8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #3a1a00) drop-shadow(0 12px 30px #000c);opacity:0;animation:fzqUp .7s .6s forwards}
 .fzq-champ em{display:block;font:600 clamp(14px,2.4vw,19px)/1.2 'Baloo 2',sans-serif;font-style:normal;color:#f6ecd8;text-shadow:0 2px 8px #000;opacity:0;animation:fzqUp .6s .85s forwards}
+/* Reservar la mitad inferior para la figura que aterriza. El retrato se
+   activa sólo tras decodificarse. Si falta, se mantiene el sello de laca. */
+.fzq-champ{--diam:clamp(78px,min(24vw,16vh),158px);top:12.6vh}
+.fzq-champ.on::before{top:calc(var(--diam)*.5)}
+.fzq-champ .s{width:var(--diam);height:var(--diam);font-size:calc(var(--diam)*.41)}
+.fzq-medalla{display:none;width:var(--diam);height:var(--diam);position:relative;margin:0 auto;
+  border-radius:50%;background:linear-gradient(145deg,#fffcd3,#ffa734 52%,#fff8c3 83%,#ef9e30);
+  box-shadow:0 0 0 3px #412035,0 5px 0 2px #99501d,0 12px 24px #0c032a94}
+.fzq-medalla.lista{display:block}
+.fzq-medalla.lista+.s{display:none}
+.fzq-medalla canvas,.fzq-medalla img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.fzq-medalla img{inset:8%;width:84%;height:84%;border-radius:50%;filter:drop-shadow(0 4px 3px #24163499)}
+.fzq-medalla::after{content:"優勝";position:absolute;bottom:-3%;right:-9%;padding:.19em .33em;transform:rotate(-7deg);
+  background:linear-gradient(#e74535,#991a20);border:2px solid #ffe6a4;border-radius:.28em;color:#fffbe9;
+  font:900 calc(var(--diam)*.17)/1.12 ${MIN};box-shadow:0 2px 4px #24072588}
+.fzq-champ small{letter-spacing:.24em;margin-top:1.8vh;font-size:clamp(11px,1.7vh,17px)}
+.fzq-champ b{font-size:clamp(30px,min(8.5vw,7.2vh),82px);max-width:90vw;margin:auto;overflow-wrap:anywhere;text-wrap:balance}
+.fzq-champ em{display:inline-block;font-size:clamp(13px,2vh,19px);padding:.35em 1em;border-radius:2em;
+  background:#1d1638eb;border:1px solid #ffcf7e;color:#fff4da;box-shadow:0 3px 0 #35153277}
+@media (prefers-reduced-motion:no-preference){
+ .fzq-champ.on .fzq-medalla.lista{animation:fzqMedalla .58s cubic-bezier(.2,.8,.28,1) both}
+}
+@keyframes fzqMedalla{from{opacity:0;transform:translateY(-12%) scale(.62) rotate(-12deg)}
+  68%{opacity:1;transform:scale(1.06) rotate(2deg)}to{transform:none}}
+@media(max-height:540px){
+ .fzq-champ{--diam:18vh;display:grid;grid-template-columns:auto auto;align-items:center;width:max-content;max-width:93vw;
+   gap:0 4vw;text-align:left}
+ .fzq-champ .s,.fzq-medalla{grid-column:1;grid-row:1/4}
+ .fzq-champ b,.fzq-champ small,.fzq-champ em{grid-column:2;margin:0;max-width:69vw}
+ .fzq-champ small{font-size:10px;letter-spacing:.1em}
+ .fzq-champ em{font-size:12px;padding:.22em .76em}
+ .fzq-champ b{font-size:clamp(22px,7vh,34px)}
+ .fzq-champ.on::before{left:calc(var(--diam)*.5)}
+}
+@media(prefers-reduced-motion:reduce){
+ .fzq-champ.on :is(.s,small,b,em){animation:none;opacity:1;transform:none}
+}
 @keyframes fzqUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .fzq-tag{position:absolute;transform:translate(-50%,-100%);font:800 clamp(12px,2vw,16px)/1 'Baloo 2',sans-serif;color:#fff;background:#0009;border:2px solid var(--c);border-radius:999px;padding:3px 10px;white-space:nowrap;opacity:0;transition:opacity .4s}.fzq-tag.on{opacity:1}
 .fzq-shake{animation:fzqSh .4s}@keyframes fzqSh{20%{transform:translate(6px,-4px)}40%{transform:translate(-5px,3px)}60%{transform:translate(3px,2px)}80%{transform:translate(-2px,-1px)}}
@@ -204,7 +241,10 @@ const layer = (S, ctx) => { addCss(); const ov = document.getElementById('fzov')
   U.shake = () => { const s = document.getElementById('fzst'); if (!s) return; s.classList.remove('fzq-shake'); void s.offsetWidth; s.classList.add('fzq-shake'); };
   U.title = (kick, big, sub) => { const t = $('.fzq-title'); if (big == null) { t.classList.remove('on'); return; } t.innerHTML = `${kick ? `<small>${kick}</small>` : ''}<b>${big}</b><i></i>${sub ? `<em>${sub}</em>` : ''}`; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); };
   U.lt = (k, kick, big, sub) => { const t = $('.fzq-lt'); if (k == null) { t.classList.remove('on'); return; } t.classList.remove('on'); void t.offsetWidth; t.innerHTML = `<div class="k">${k}</div><div class="c"><small>${kick}</small><b>${big}</b>${sub ? `<span>${sub}</span>` : ''}</div>`; requestAnimationFrame(() => t.classList.add('on')); };
-  U.champ = (name, sub) => { const t = $('.fzq-champ'); if (name == null) { t.classList.remove('on'); return; } t.innerHTML = `<div class="s"><span>優</span><span>勝</span></div><small>CAMPEÓN DE LA FIESTA KOTODAMA</small><b>${name}</b>${sub ? `<em>${sub}</em>` : ''}`; t.classList.add('on'); };
+  U.champ = (name, sub, pj) => { const t = $('.fzq-champ'); if (name == null) { t.classList.remove('on'); return; } t.innerHTML = `<div class="s"><span>優</span><span>勝</span></div><small>CAMPEÓN DE LA FIESTA KOTODAMA</small><b>${name}</b>${sub ? `<em>${sub}</em>` : ''}`;
+    const medalla=G.FZ_SEL?.medalla?.(pj);
+    if (medalla) t.prepend(medalla);
+    t.classList.add('on'); };
   // etiquetas con el nombre encima de cada personaje
   const TH = T(), v = new TH.Vector3(); U.tag = (obj, name, col) => { const d = document.createElement('div'); d.className = 'fzq-tag'; d.style.setProperty('--c', col); d.textContent = name; el.appendChild(d); U.tags.push({ d, obj }); return d; };
   ctx.upd(() => { const st = S.st, w = st.host.clientWidth || innerWidth, h = st.host.clientHeight || innerHeight; U.tags.forEach(({ d, obj }) => { if (!obj.visible) { d.style.display = 'none'; return; } d.style.display = ''; obj.getWorldPosition(v); v.y += (obj.userData.h || 1.4) + .35; v.project(st.cam); d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; }); });
@@ -338,7 +378,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3)); wm.userData.mood && wm.userData.mood('win', 6); { const lj = order[order.length - 1]; if (order.length > 2 && mons[lj] && mons[lj].userData.mood) setTimeout(() => mons[lj].userData.mood('sad', 2.5), 3200); }
     // fuegos artificiales en grande
     try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
-    if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);
+    if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`, w.c?.pj);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
     const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();

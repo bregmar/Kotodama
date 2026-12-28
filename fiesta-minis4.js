@@ -130,6 +130,8 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
     // reloj propio (para medir el toque con precisión entre cuadros)
     let gt = 0, wall = performance.now(); const now = () => gt + (performance.now() - wall) / 1000;
     const pullT = .75, swingT = (k) => Math.max(.5, 1.12 - k * .1 + rnd(-.06, .06)), holdT = (k) => k < 2 ? rnd(.35, .8) : rnd(.15, 1.15);
+    // Cada golpe conserva su sorpresa pero dura lo mismo en todas las calles.
+    const partitura = Array.from({length: NS}, (_, k) => ({ espera: holdT(k), arco: swingT(k) }));
     const ease = (u) => 1 - Math.cos(u * Math.PI / 2); // acelera hasta el golpe, como un péndulo soltado
     const voice = (i, m) => { try { J && J.voice && J.voice(i, m); } catch (_) { } };
     const judge = (e) => { const a = Math.abs(e); for (let g = 0; g < KJ.length; g++) if (a <= KJ[g][0]) return g; return -1; };
@@ -156,7 +158,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
       P.forEach((p, i) => { const U = p.U, el = gt - p.t0;
         if (p.s === 'wait') { if (el > 0) { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.62, .78); act(p.mon, 'push', 1); C.tone(70, 0, .5, 'sawtooth', .01, 55); } }
         else if (p.s === 'pull') { const u = Math.min(1, el / pullT), e2 = u * u * (3 - 2 * u); p.th = p.thA + (p.thB - p.thA) * e2; p.mon.position.x = p.home.x - .38 * e2;
-          if (u >= 1) { p.s = 'hold'; p.t0 = gt; p.hold = holdT(p.k); p.sw = swingT(p.k); p.tI = gt + p.hold + p.sw; p.tap = null; p.early = false; p.ring.visible = p.tgt.visible = true; p.ring.material.color.setHex(col(i));
+          if (u >= 1) { p.s = 'hold'; p.t0 = gt; p.hold = partitura[p.k].espera; p.sw = partitura[p.k].arco; p.tI = gt + p.hold + p.sw; p.tap = null; p.early = false; p.ring.visible = p.tgt.visible = true; p.ring.material.color.setHex(col(i));
             if (p.cpu) { const sd = [.15, .085, .045][Math.max(0, Math.min(2, p.cpu - 1))]; p.cpuAt = p.tI + gauss() * sd * 1.6 + rnd(-.01, .01); } } }
         else if (p.s === 'hold') { p.th = p.thB + Math.sin(gt * 40) * .006; if (el >= p.hold) { p.s = 'swing'; p.t0 = p.tI - p.sw; K.noise && K.noise(0, p.sw * .9, .025, 500); } }
         else if (p.s === 'swing') { const u = Math.min(1, 1 + (gt - p.tI) / p.sw); p.th = p.thB + (U.thC - p.thB) * ease(u); p.mon.position.x = p.home.x - .38 + .62 * Math.min(1, u * 1.6);
@@ -172,6 +174,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         if (p.s === 'hold' || p.s === 'swing' || p.s === 'touch') {
           const distancia = Math.abs(p.tI - gt);
           if (p.tap != null) pulso(i, p.early ? 'Antes' : 'Golpe', p.early ? 'aviso' : 'acierto', 1);
+          else if (distancia <= KJ[0][0]) pulso(i, '¡Exacto!', 'acierto', 1);
           else if (distancia <= KJ[2][0]) pulso(i, '¡Golpea!', 'toca', 1 - distancia);
           else pulso(i, gt > p.tI ? 'Tarde' : 'Espera', 'espera', 1 - distancia);
         } else pulso(i, p.s === 'done' ? 'Fin' : 'Espera', 'espera', 0);
@@ -569,7 +572,7 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       rumbo.position.set(Math.cos(rumbo.rotation.z) * (rad + .32), Y0 + .04, -Math.sin(rumbo.rotation.z) * (rad + .32));
       puffs.forEach(s => { const u = s.userData; u.a += dt * u.sp; u.y += dt * .5; if (u.y > 2.8) u.y = .4; s.position.set(Math.cos(u.a) * u.r * rad * .8, u.y, Math.sin(u.a) * u.r * rad * .8); s.scale.setScalar(rad * (1 + u.y * .25)); s.material.opacity = .25 * Math.sin((u.y - .4) / 2.4 * Math.PI); });
       const inC = (p) => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad;
-      P.forEach((p, i) => { p.cd = Math.max(0, p.cd - dt); pads.cd(i, 1 - p.cd / .9); if (p.stun > 0) p.stun -= dt;
+      P.forEach((p, i) => { p.cd = Math.max(0, p.cd - dt * (inC(p) ? 1 : 1.3)); pads.cd(i, 1 - p.cd / .9); if (p.stun > 0) p.stun -= dt;
         if (p.cpu && p.stun <= 0) { p.seen.lerp(cpos, Math.min(1, dt / p.lag)); const d = p.seen.clone().sub(p.mon.position); d.y = 0; const l = d.length(); p.in = l > .4 ? [d.x / l * .85, d.z / l * .85] : [0, 0];
           p.think -= dt; if (p.think <= 0) { p.think = rnd(.35, .8); const near = P.filter((q, j) => j !== i && q.stun <= 0 && flat(p, q) < 1.3); const inside = inC(p);
             if (near.length && p.cd <= 0 && Math.random() < p.aggr * (inside ? .9 : .5)) hit(i);
@@ -600,7 +603,7 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
           p.rg.material.opacity = .65;
         } else if (inside) p.rg.scale.setScalar(1.12 + .08 * Math.sin(t * 6));
         const pts = points(p);
-        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts)) + (p.stun > 0 ? ' · Pausa' : '');
+        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts) + (p.cd && p.stun <= 0 ? ' · Carga' : '')) + (p.stun > 0 ? ' · Pausa' : '');
         if (aviso !== p.aviso) { p.aviso = aviso; tg.set(i, aviso); }
       });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }

@@ -187,6 +187,27 @@ const drawCrest = (g, key) => {
   }
   g.restore();
 };
+// En el podio reaparece el paisaje del selector, con la orla propia de
+// cada figura. Una sola pintura, sin abrir otra escena ni otro contexto 3D.
+S.medalla = key => {
+  if (!Object.prototype.hasOwnProperty.call(insignias,key) || localStorage.kFzMedalla==='0') return;
+  const medalla = document.createElement('div');
+  medalla.className='fzq-medalla';
+  medalla.setAttribute('aria-hidden','true');
+  const fondo=document.createElement('canvas'), g=fondo.getContext('2d');
+  if (!g) return;
+  fondo.width=fondo.height=320;
+  g.scale(320/512,320/512);
+  drawCrest(g,key);
+  medalla.appendChild(fondo);
+  const foto=new Image();
+  foto.alt='';
+  foto.onload=()=>{ if (foto.naturalWidth) medalla.classList.add('lista'); };
+  foto.onerror=()=>medalla.remove();
+  foto.src=key==='tanuki' ? 'img/fiesta/pj/tanuki-cut.webp' : S.bust(key);
+  medalla.appendChild(foto);
+  return medalla;
+};
 // Una firma por invitado. El vapor y las llamas comparten cuatro sprites
 // de la vitrina, sin texturas ni mallas adheridas a los modelos en caché.
 const firmas = (TH, s, keep, estrella) => {

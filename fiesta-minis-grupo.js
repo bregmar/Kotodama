@@ -466,7 +466,9 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
     await F.runLoop(st, (t, dt) => { ck.set(t); sndT -= dt;
       P.forEach((p, i) => {
         if (p.cpu) zenAim(p, free, i, dt);
-        const SP = 3.3, ajuste = 1 - Math.exp(-dt * 9);
+        // Soltar el rastrillo para cerrar una esquina. Ya no arrastra sobre la siguiente zona.
+        const SP = 3.3, soltado = Math.hypot(p.ix, p.iz) < .12;
+        const ajuste = 1 - Math.exp(-dt * (soltado ? 18 : 9));
         p.vx += (p.ix * SP - p.vx) * ajuste; p.vz += (p.iz * SP - p.vz) * ajuste;
         const marcha = Math.min(1, Math.hypot(p.vx, p.vz) / SP);
         p.rastrillo.rotation.x = p.reposo + Math.sin(t * 9 + i) * marcha * .062;
@@ -481,7 +483,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         const pos = p.mon.position;
         // En reposo la punta no pinta una segunda casilla solo por quedar
         // mirando al interior del tablero desde uno de los puestos del fondo.
-        const reach = Math.hypot(p.vx, p.vz) > .3 ? .45 : 0;
+        const reach = Math.min(.45, Math.max(0, (Math.hypot(p.vx, p.vz) - .3) * .3));
         const fx = pos.x + Math.sin(p.mon.rotation.y) * reach, fz = pos.z + Math.cos(p.mon.rotation.y) * reach;
         const foot = Math.floor(pos.z + H) * N + Math.floor(pos.x + H);
         const c = Math.floor(fx + H), r = Math.floor(fz + H);
@@ -621,7 +623,9 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
         const a = ri(3), b = (a + 1 + ri(2)) % 3;
         // El cruce entre extremos recorre el doble de camino. Darle margen para seguirlo.
         const largo = Math.abs(a - b) === 2;
-        await swap(a, b, Math.max(218, ms * (1 - .32 * k / sw)) * (largo ? 1.28 : 1));
+        // Dar tiempo a leer la segunda mitad sin revelar el sombrero correcto.
+        const remate = k === sw - 1;
+        await swap(a, b, Math.max(243, ms * (1 - .24 * k / sw)) * (largo ? 1.35 : 1) * (remate ? 1.16 : 1));
         P.forEach(p => seguirSombrero(p, a, b, r));
       }
       pos = slot.indexOf(tH);

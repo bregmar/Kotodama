@@ -39,6 +39,11 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     // El patio cambia de escala. El comienzo y el fin del bloqueo deben
     // conservar el mismo tiempo de vuelo en ambos formatos de pantalla.
     const cerca = RS - .30 * SPD / 7.4, lejos = RS + .15 * SPD / 7.4;
+    // Franja dorada solidaria al abanico. Solo el bloqueo pasivo exacto devuelve energía.
+    const centro = new TH.Mesh(new TH.RingGeometry(cerca - .06, lejos + .06, 16, 1,
+      -Math.PI / 2 - .15, .30), new TH.MeshBasicMaterial({ color: 0xffc83e, transparent: true, opacity: .9, depthWrite: false }));
+    centro.rotation.order = 'YXZ'; centro.rotation.x = -Math.PI / 2; centro.position.y = .073;
+    sc.add(centro);
     const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .95 : .78, halfW = RA + 1.2, halfH = RA * .8 + 2.6;
     const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.2), at = V3(0, 1, RA * .32); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xd8c8a6, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
@@ -134,7 +139,7 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       if (Gd.cpu && st._fzGo) guardar(dt);
       else if (Math.hypot(Gd.ix, Gd.iz) > .3) Gd.ta = Math.atan2(Gd.ix, Gd.iz);
       const d = angD(Gd.ta, Gd.a), mx = turnRate * dt;
-      Gd.a += Math.max(-mx, Math.min(mx, d));
+      Gd.a += Math.max(-mx, Math.min(mx, d)); centro.rotation.y = Gd.a;
       // lanzadores
       A.forEach(p => {
         p.cd = Math.max(0, p.cd - dt);
@@ -144,7 +149,12 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       // bolsitas
       for (let k = bags.length - 1; k >= 0 && !won; k--) { const q = bags[k];
         if (q.st === 'in') { q.r -= SPD * dt; q.y = 1 + Math.sin(Math.min(1, (RA - .4 - q.r) / (RA - 1.4)) * Math.PI) * .9;
-          if (q.r <= lejos && q.r > cerca && Math.abs(angD(q.a, Gd.a)) < .42) { q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
+          if (q.r <= lejos && q.r > cerca && Math.abs(angD(q.a, Gd.a)) < .42) {
+            if (Gd.cd && Math.abs(angD(q.a, Gd.a)) < .15) {
+              Gd.cd = Math.max(0, Gd.cd - .65);
+              E.pop(st, fan.position.clone().add(V3(0, 2, 0)), '¡Recarga!', '#ffdc51');
+            }
+            q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
           else if (q.r <= 1.05) { q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
         else if (q.st === 'out') { q.r += 6 * dt; q.vy -= 12 * dt; q.y += q.vy * dt; if (q.y < 0) { sc.remove(q.b); bags.splice(k, 1); continue; } }
         else { q.y -= 4 * dt; q.r = Math.max(.9, q.r - dt); if (q.y < .2) { sc.remove(q.b); bags.splice(k, 1); continue; } }

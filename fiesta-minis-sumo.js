@@ -567,7 +567,9 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
           // Al soltar la palanca, un principiante también puede resistir y contraatacar.
           const brace = !p.cpu && !p.dash && !p.dodge && !p.stum && Math.hypot(...p.in) < .32;
           if (d > R - .95 && (inward > .3 || brace) && p.grip > 0 && vo > 0) { const k = 1 - Math.pow(inward > .3 ? .003 : .045, dt); p.v.x -= u[0] * vo * k; p.v.y -= u[1] * vo * k; p.grip -= dt; if (!reducir && Math.random() < dt * 9) dust(st, pos, 3, .5); p.gripMsg = true; }
-          else if (d < R - 1.2) { p.grip = Math.min(1.2, p.grip + dt * .3); p.gripMsg = false; }
+          else if (d < R - 1.2) { // Replegarse al centro y plantar ambos pies recupera antes el apoyo.
+            const firme = d < R * .55 && !p.dash && !p.dodge && Math.hypot(p.v.x, p.v.y) < 1.3;
+            p.grip = Math.min(1.2, p.grip + dt * (firme ? .67 : .3)); p.gripMsg = false; }
           pos.x += p.v.x * dt; pos.z += p.v.y * dt;
         });
         if (!final) moverGiros(dt);

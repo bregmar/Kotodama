@@ -419,7 +419,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         p.side = -1; p.obj = p.food[type]; p.obj.visible = true;
         p.tag.removeAttribute('data-side');
         p.tag.removeAttribute('data-hit');
-        if (!p.stun) p.result.textContent = '';
+        if (!p.stun) p.result.textContent = p.escudo ? 'Escudo' : '';
         // La CPU ve la pieza al mismo tiempo y confirma una sola elección.
         if (p.cpu) {
           p.react = p.stun * ritmo() + windowS * rnd(.23, .93);
@@ -439,14 +439,23 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           p.sc += points; p.total.textContent = p.sc;
           p.racha = (p.racha || 0) + 1;
           if (p.racha >= 3) p.tag.dataset.racha = p.racha;
+          // Cuatro aciertos protegen de un solo aturdimiento. Nunca se apilan.
+          if (p.racha === 4 && !p.escudo) {
+            p.escudo = true;
+            p.tag.firstElementChild.style.boxShadow = '0 0 0 3px #64ffe9, 0 0 14px #2cb8b9';
+            st.burst(p.mon.position.clone(), ['#54fef0', '#ffe692'], 10, { spd: 2, size: .21 });
+          }
           act(p.mon, 'cheer', .55);
           if (!p.cpu) sound = true;
         }
         if (!hit) { p.racha = 0; delete p.tag.dataset.racha; }
         p.tag.dataset.hit = hit ? 'yes' : 'no';
         if (!hit && p.side >= 0) {
-          stun(p, 2); act(p.mon, 'dizzy', 1.9);
-        } else p.result.textContent = hit ? '+' + points : 'Tarde · 0';
+          if (p.escudo) {
+            p.escudo = false; p.tag.firstElementChild.style.boxShadow = '';
+            p.result.textContent = '¡Salvo!'; act(p.mon, 'jump', .33);
+          } else { stun(p, 2); act(p.mon, 'dizzy', 1.9); }
+        } else p.result.textContent = hit ? (p.escudo && p.racha === 4 ? 'Escudo +' + points : '+' + points) : 'Tarde · 0';
       });
       G.FZ_OIDO?.marcador?.(P);
       if (sound || !humans) {
@@ -702,7 +711,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.ret.scale.setScalar(lk >= 0 ? 1.15 + Math.sin(tt * 10) * .08 : .9); p.mat.opacity = ((lk >= 0 ? .95 : .7) * on + (1 - on) * .25) * (p.hum ? 1 : .6);
         p.dots.forEach((dd, k) => { dd.visible = show; if (show) { const u = ((k + 1) / ND + (p.hold ? tt * .6 : 0)) % 1; path(s.from, s.to, u, dd.position); } });
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
-        const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? '¡Parada!' : p.duck > 0 ? 'Cubierto' :
+        const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? (p.paradaJusta ? '¡Réplica!' : '¡Parada!') : p.duck > 0 ? 'Cubierto' :
           p.hum && p.warn > 0 && p.dcd <= 0 ? '¡Cúbrete!' : p.hum && p.hold && lk >= 0 ? '¡Suelta!' : '';
         tg.set(i, '<b>' + p.sc + '</b>' + (mensaje ? ' · ' + mensaje : '')); });
       for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); b.ball.userData.core.rotation.x += dt * 9; b.ball.userData.trail.forEach((sp, k) => { path(b.from, b.to, Math.max(0, u - (k + 1) * .028), sp.position).sub(b.ball.position); }); const q = b.tgt >= 0 ? P[b.tgt] : null;
@@ -712,6 +721,12 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
           if (q.duck + b.t - b.crossing * b.dur > 0) {
             const hit = path(b.from, b.to, b.crossing, b.ball.position);
             st.burst(hit, ['#ffffff', '#a9e9ff'], 18, { spd: 3, size: .35 });
+            // Bloqueo en los primeros 180 ms. La réplica no añade puntos por sí sola.
+            q.paradaJusta = q.duck + b.t - b.crossing * b.dur >= .77;
+            if (q.paradaJusta) {
+              q.rel = 0; q.dcd = Math.max(0, q.dcd - .32);
+              st.burst(hit, ['#f9cf68', '#fff4d3'], 7, { spd: 2.1, size: .25 });
+            }
             q.flash = 1; q.shield.visible = true; q.shield.scale.y = 1; q.shield.material.opacity = 1;
             C.tone(200, 0, .1, 'triangle', .06);
             sc.remove(b.ball); balls.splice(k, 1); continue;

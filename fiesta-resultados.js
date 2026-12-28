@@ -490,7 +490,7 @@ const monedas = (r, dbl, quieto) => {
     ${saldo ? `<div class="fzr-saldo">Total <span>${r.total - (quieto ? 0 : r.pts)}</span></div>` : ''}
   </div>`;
 };
-const show = ({ rows, skip, dbl, head }) => {
+const show = ({ rows, skip, dbl, head, juego }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k);
   const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
@@ -499,10 +499,17 @@ const show = ({ rows, skip, dbl, head }) => {
   const shared = rows.filter(r => r.rank === 0).length > 1;
   const tied = shared && (!head || rows.every(r => r.rank === 0));
   const momento = historia(rows, skip, head, tied);
+  const tema=!skip && G.FZ_FICHA?.(juego);
+  if (tema) {
+    o.style.setProperty('--luz',tema.luz);
+    o.style.setProperty('--tinta',tema.tinta);
+    o.classList.add('fzr-tema');
+  }
   const title = momento ? momento.titulo : '¡VICTORIA!';
   const stamp = momento ? momento.sello : '勝利';
   const frases = [['¡Lo logré!', '¡Vamos!', '¡Qué bien!', '¡Sí!'], ['¡Casi!', '¡Muy cerca!', '¡Qué ronda!', '¡Bien!'], ['¡Oh, no!', '¡Uy!', '¡Otra vez!', '¡A la próxima!']];
   const decir = rank => {
+    if (!momento && tema && rank===0 && !shared) return tema.voz;
     if (momento && rank === 0 && momento.voces.length) return momento.voces.shift();
     if (momento && rank === 1 && momento.rival && rows.filter(r => r.rank === 1).length === 1) return momento.rival;
     const grupo = frases[rank === 0 ? 0 : rank === 1 && !head ? 1 : 2];

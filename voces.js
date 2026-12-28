@@ -226,7 +226,13 @@
       const gestoBase = tonos[j] + (tonos[j+1]-tonos[j]) * (x-j);
       const m = Math.round((env.inicio + len*i/n)*env.hz);
       const acentoLocal = (.25*vocal(m-1) + .5*vocal(m) + .25*vocal(m+1));
-      const tono = gestoBase * .84 + acentoLocal * .62;
+      // No arrastrar consonantes al rematar. La salida de una pregunta
+      // conserva la subida, una frase de triunfo apoya la última vocal.
+      const aire = (env.aire[m] || 0) / 255;
+      const apoya = e==='gana' || e==='festeja' || e==='goshuin';
+      const salida = e==='wow' || e==='visita' ? .13 : apoya ? -.26 : -.12;
+      const tono = gestoBase * (.81-.27*aire) + acentoLocal * (apoya ? .73 : .56)
+        + salida * Math.max(0,x-3) * (1-aire);
       valores.push(tono);
       suma += i===0 || i===n ? tono*.5 : tono;
     }
@@ -334,20 +340,31 @@
         return s;
       };
     }
-    const grave=formante(123), brillo=formante(184);
+    const grave=formante(111), brillo=formante(170), nasal=formante(94);
+    // Transición de una consonante nasal a la vocal. Los personajes
+    // ligeros articulan antes. Una respuesta cierra los labios al final.
+    const ataque=.26-hz*.00035, final=responde ? .65 : .82;
+    let deriva=0, soplido=0;
     let fase=0, semilla=hz, pico=.001;
     for (let i=0;i<x.length;i++) {
       const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
-      const boca=responde ? (1-u)*(.5+arco) : u*(.78+arco);
+      const abre=Math.min(1,u/ataque), cierra=Math.max(0,(u-final)/(1-final));
+      const boca=abre*abre*(3-2*abre)*(1-cierra*cierra*(3-2*cierra))*(.74+.26*arco);
       const tono=responde ? 1.10+.16*arco-.34*u : .93+.38*u-.09*arco;
-      fase=(fase+hz*(tono+.03*Math.sin(13*u))/fs)%1;
+      fase=(fase+hz*(tono+.021*Math.sin(11*u+hz*.01)+deriva)/fs)%1;
       semilla=(Math.imul(1664525,semilla)+1013904223)>>>0;
-      const pulso=fase<.62 ? Math.sin(tau*fase/.62) : 0;
-      const soplo=aire*(semilla/2147483648-1)*(1-.66*arco);
+      const ruido=semilla/2147483648-1;
+      deriva+=.035*(ruido*.044-deriva);
+      soplido+=.38*(ruido-soplido);
+      const ancho=.69-.12*boca;
+      const pulso=fase<ancho ? Math.sin(tau*fase/ancho)*(.8+.2*Math.sin(Math.PI*fase/ancho)) : 0;
+      const soplo=aire*(ruido-soplido)*(1.25-.94*boca);
       const voz=pulso+soplo;
       const cuerpo=grave(i,280+(f1-280)*boca,voz);
-      const luz=brillo(i,925+(f2-925)*boca,voz);
-      x[i]=arco*(.31+.69*boca)*(cuerpo+.75*luz+.14*voz);
+      const luz=brillo(i,925+(f2-925)*boca+(responde?-160:190)*u*boca,voz);
+      const nariz=nasal(i,hz*1.12+64,voz);
+      const gesto=arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
+      x[i]=gesto*((.34+.66*boca)*(cuerpo+.56*luz)+.35*(1-boca)*nariz+.06*voz);
       pico=Math.max(pico,Math.abs(x[i]));
     }
     for (let i=0;i<x.length;i++) x[i]*=.43/pico;

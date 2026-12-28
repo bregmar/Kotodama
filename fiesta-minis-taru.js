@@ -181,7 +181,9 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       if (!st._fzGo || p.stun > 0) return;
       // Solo reservar en los últimos 90 ms de caída, nunca al despegar.
       if (p.y > .01 || p.vy > 0) {
-        if (p.vy < 0 && p.y + p.vy * .09 <= .01) p.reserva = true;
+        // Al encadenar barriles usamos también la gravedad para anticipar el contacto.
+        const anticipo = p.combo >= 2 ? .14 : .09;
+        if (p.vy < 0 && p.y + p.vy * anticipo - 8 * anticipo * anticipo <= .01) p.reserva = true;
         return;
       }
       p.reserva = false; p.vy = 6.6; C.sfx.jump();
@@ -214,7 +216,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       P.forEach((p, i) => { p.stun -= dt; p.inv -= dt; p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.y = yL(i) + p.y;
         if (p.reserva && p.y <= .01) jump(i);
         const momento = !p.cpu && p.stun <= 0 && p.y === 0 && p.proximo <= .5 && p.proximo >= .24;
-        const fase = momento ? '¡Salta!' : p.stun > 0 ? 'Tropiezo' : '';
+        const fase = p.reserva ? 'En cadena' : momento ? '¡Salta!' : p.stun > 0 ? 'Tropiezo' : '';
         if (fase !== p.fase) {
           p.fase = fase;
           tg.set(i, fase ? '<b>' + p.pts + '</b> · ' + fase : tagOf(p));

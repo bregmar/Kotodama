@@ -1,0 +1,99 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><base href="../">
+<link rel="icon" href="data:,"><title>Fiesta · Articulación de voces</title>
+<style>
+*{box-sizing:border-box}body{background:#121427;color:#fff4d8;font:16px/1.4 system-ui;margin:0}
+main{width:min(94%,880px);margin:4vh auto}small{font-weight:bold;letter-spacing:2px;color:#90ead3}
+h1{font-size:clamp(24px,4vw,36px);margin:.5em 0}article{padding:10px 16px;background:#232946;border-radius:16px;margin:12px auto}
+canvas{width:100%;height:78px;display:block}b{color:#ffd27b}span{float:right}p{color:#c6cce2}
+</style>
+<main><small>KOTODAMA · FIESTA</small><h1>Voces y respiración</h1>
+<p>Pregunta y respuesta aisladas del resto del tablero. Cada fila representa un segundo de sonido generado en el navegador.</p>
+<section></section></main>
+<script>let a;const K={games:{},ac:()=>a,sfx:{on:true}};</script>
+<script src="voces.js"></script><script src="fiesta-oido.js"></script>
+<script>
+(async()=>{
+ const G=K.games, st={s:{}},S={st,board:st.s,pl:[{},{}]};
+ G._fz=()=>S;
+ const registros=[];
+ // Un mismo guion sin conectar el audio a los altavoces del dispositivo.
+ const ctx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+
+ let t=10000;
+ performance.now=()=>t;
+ window.muestra=[];
+ for(const [pj,otro,titulo] of [
+   ['neko','hakuryu','Neko y Hakuryu'],['kappa','samurai','Kappa y Samurái'],
+   ['tengu','kodama','Tengu y Kodama'],['zumian','kitsune','Zumian y Kitsune']
+ ]){
+   const partida={...S,pl:[pj,otro].map(pj=>({c:{pj}}))};
+   G._fz=()=>partida;
+   const v=new Float32Array(24000);
+   for(let j=0;j<2;j++){
+     a=new ctx(1,12000,24000);
+     G.FZ_OIDO.gesto?.(partida,0,1);
+     const b=await a.startRendering();
+     v.set(b.getChannelData(0),j*12000);
+     t+=8000;
+     await new Promise(resolve=>setTimeout(resolve,16));
+   }
+   window.muestra.push(...v);
+   const item=document.createElement('article');
+   item.innerHTML='<b>'+titulo+'</b><span></span><canvas width="840" height="96"></canvas>';
+   document.querySelector('section').append(item);
+   const c=item.querySelector('canvas').getContext('2d');
+   let pico=0,fin=0;
+   for(let j=0;j<840;j++){
+     let h=0;
+     for(let i=Math.floor(j*v.length/840);i<Math.floor((j+1)*v.length/840);i++)h=Math.max(h,Math.abs(v[i]));
+     if(h>.002)fin=(j+1)*1000/840;
+     pico=Math.max(h,pico);
+     c.fillStyle=h>.002?'#89ebd0':'#505c85';
+     h=Math.min(46,210*h);
+     c.fillRect(j,48-h,1,1+2*h);
+   }
+   item.querySelector('span').textContent=fin?Math.round(fin)+' ms':'Sin voz';
+   registros.push([titulo,pico,fin]);
+ }
+
+ // El mismo emisor de la cascada cambia con la orientación de la cámara.
+ G.FZ_BOARDS='sensoji chureito katsuoji kinkakuji ginkakuji yasaka nara shibuya kasuga zojoji'.split(' ').map(id=>({id}));
+ G.FZK={ac:()=>a,fxOut:()=>a.destination};
+ let max=0;
+ const pistas=[];
+ for(const [bi,{id}] of G.FZ_BOARDS.entries()){
+   a=new ctx(2,96000,24000);
+   const st={s:{},upd:[],camAt:{x:0,z:0},cam:{matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,6,9,1]}}};
+   G.FZ_OIDO.paisaje({st,bi,board:st.s});
+   st.upd[0](0);
+   G.FZ_OIDO.evento('paisaje',id);
+   const toma=await a.startRendering();
+   let energia=0;
+   for(let i=0;i<2;i++)for(const y of toma.getChannelData(i)){
+     energia+=y*y;max=Math.max(max,Math.abs(y));
+   }
+   if(!energia || max>1)throw Error(id);
+   pistas.push([id,toma]);
+   G.FZ_OIDO.salir();
+   if(st.upd.length)throw Error('Mezcla pendiente al salir');
+ }
+ let escucha, anterior;
+ const div=document.createElement('p');
+ div.textContent='Escuchar el ambiente de cada tablero';
+ document.querySelector('main').append(div);
+ for(const [id,toma] of pistas){
+   const b=document.createElement('button');
+   b.textContent=id;b.style.cssText='margin:4px;padding:10px;border-radius:10px;border:0;background:#90ead3';
+   b.onclick=()=>{
+     escucha ||= new AudioContext();
+     escucha.resume();anterior?.stop();
+     anterior=escucha.createBufferSource();
+     anterior.buffer=toma;anterior.connect(escucha.destination);anterior.start();
+   };
+   document.querySelector('main').append(b);
+ }
+ window.resultado={registros,max};
+ if(G.FZ_OIDO.gesto && registros.some(x=>x[1]<=.005||x[1]>=1))throw Error('Revisar niveles de saludo');
+})();
+</script></html>

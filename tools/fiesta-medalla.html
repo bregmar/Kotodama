@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../">
+<title>Fiesta · Composición de la medalla de victoria</title>
+<link rel="stylesheet" href="games.css">
+<style>
+body{background:#140c26;margin:0;color:white}
+#fzov {position:fixed;inset:0;background:radial-gradient(ellipse at 50% 75%,#a2503b,#4a1c3b 42%,#1a173c 80%)}
+#fzov::before{content:'';position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 50% 70%,#ffd27312 0deg 7deg,transparent 7deg 16deg)}
+#modelo{position:absolute;left:50%;bottom:14vh;transform:translateX(-50%);height:34vh;max-width:80vw;object-fit:contain;filter:drop-shadow(0 8px 6px #03052eaa)}
+#tarima{position:absolute;border-radius:50%;bottom:11vh;left:50%;transform:translateX(-50%);width:42vmin;height:7vh;background:linear-gradient(#652348,#ad3340);border:3px solid #ffcf61}
+#rotulo{position:absolute;bottom:3.5vh;text-align:center;left:0;right:0;z-index:40000;letter-spacing:.1em;font:700 12px system-ui}
+</style>
+<div id="fzov"><div id="tarima"></div><img id="modelo" src="img/fiesta/pj-cut/neko.webp" alt="Neko"></div>
+<div id="rotulo">PRUEBA DE ENCUADRE · FIESTA</div>
+<script>window.K={games:{}};</script>
+<script src="vendor/three.js"></script>
+<script src="fiesta-sel.js"></script>
+<script type="module">
+// Ensayar la capa final real, aislada del escenario tridimensional.
+const src=await (await fetch('fiesta-final.js')).text();
+const layer=new Function(src.replace('const layer = (S, ctx)', 'window.capa = (S, ctx)')+';return window.capa;')();
+const U=layer({st:{}},{upd(){}});
+U.bars(true);
+const fin=()=>new Promise(r=>requestAnimationFrame(r));
+const ids='buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tengu zumian tanuki'.split(' ');
+let n=0;
+for(const id of ids){
+  U.champ('Hana','<span class="fzq-seal">印</span>4 sellos <span class="fzq-coin"></span>17 fichas · Nara',id);
+  const img=U.el.querySelector('.fzq-medalla img');
+  if (img) { await img.decode(); n++; }
+}
+U.champ('Hana','<span class="fzq-seal">印</span>4 sellos <span class="fzq-coin"></span>17 fichas · Nara','neko');
+await document.getElementById('modelo').decode();
+await document.fonts.ready;
+await fin(); await fin();
+for(const a of document.getAnimations()) a.finish();
+window.resultado={retratos:n};
+</script></html>

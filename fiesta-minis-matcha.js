@@ -377,7 +377,11 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       });
       await paso(2, 5, (p, i, t, dt) => {
         if (!p.stop) {
-          p.water = Math.max(0, Math.min(1, (t - .42) / 4.3));
+          // Verter en dos tiempos. El chorro se afina al entrar en verde.
+          // Se conservan los 4,3 s del paso y la misma curva para el mando y la CPU.
+          const u = Math.max(0, Math.min(1, (t - .42) / 4.3));
+          p.water = u < .53 ? u * minAgua / .53 : u < .83 ?
+            minAgua + (u - .53) * (maxAgua - minAgua) / .30 : maxAgua + (u - .83) * (1 - maxAgua) / .17;
           if (p.cpu && p.water >= p.meta) input(i);
           if (p.water === 1) p.stop = true;
         }
@@ -388,11 +392,12 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.tea.material.opacity = Math.min(.95, p.water * 5);
         p.stream.visible = !p.stop && p.water > 0;
         if (p.stream.visible) {
+          p.stream.scale.x = p.stream.scale.z = ya ? .72 : 1;
           const top = 1.39, bot = p.bowl.position.y + liqY(p.f) * p.bowl.scale.y;
           p.stream.scale.y = top - bot; p.stream.position.set(p.bowl.position.x, (top + bot) / 2, p.bowl.position.z);
         }
         borde(p, ya);
-        const msg = p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? 'Espera' : '¡Tarde!');
+        const msg = p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? (p.water > .47 ? 'Casi' : 'Espera') : '¡Tarde!');
         hud.estado(p, msg, p.water, { luz: ya && !p.stop, listo: p.stop, bien: ya });
       }, p => p.stop, p => {
         const distancia = Math.abs(p.water - .7);

@@ -455,7 +455,14 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, dar, cloth, rod, pump, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
-    const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
+    const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++;
+      // Una descarga por cada cámara de aire. Los toques siguen contando uno a uno.
+      if (p.taps % 10 === 0) {
+        p.valvula = .26;
+        C.tone(480 + Math.min(460, p.taps * 5), 0, .12, 'sine', .04);
+        st.burst(p.pump.getWorldPosition(new TH.Vector3()), ['#f9db73','#fff4cb'], 6, { spd: 1.3, size: .17 });
+      }
+      p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     let activo = false;
     // El último fotograma solo cuenta hasta el límite. La tolerancia evita perder un toque por redondeo.
     const off = C.pads(S0.pl, 'tap', i => activo && tap(i)), pulso = G.FZ_COMPAS(S0.pl);
@@ -463,7 +470,8 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } }
         // Cada diez bombeos se cierra un ciclo. No se revela el tamaño de los demás.
         const ciclo = p.taps ? (p.taps - 1) % 10 + 1 : 0;
-        pulso(i, p.taps ? 'Toca · ' + p.taps : '¡Infla!', ciclo === 10 ? 'acierto' : 'toca', ciclo / 10);
+        p.valvula = Math.max(0, (p.valvula || 0) - dt);
+        pulso(i, p.valvula ? '¡Aire! ' + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.valvula ? 'acierto' : 'toca', ciclo / 10);
         p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
         p.cloth.rotation.z = (.5 - i % 2) * .24 * (1.1 - p.rod.position.y);
         p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
@@ -591,13 +599,19 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     const marcaRama = p => {
-      const pausa = p.stun > 0 ? 'Pausa · ' : '';
+      const pausa = p.stun > 0 ? (p.salvo ? '¡Firme! ' : 'Pausa · ') : p.ancla ? 'Seguro · ' : '';
       const record = p.lv < p.best ? ` · Máx. ${p.best}` : '';
       return `<b>${pausa}${p.lv}</b><span style="color:#593978">${record}</span>`;
     };
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
-      if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
-      else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
+      if (safe[nl] === s) {
+        // Tres saltos limpios afianzan al trepador en la rama actual.
+        p.limpios = (p.limpios || 0) + 1;
+        if (p.limpios === 3) p.ancla = true;
+        p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
+      else {
+        p.limpios = 0; p.salvo = p.ancla; p.ancla = false;
+        p.busy = .5; p.stun = p.salvo ? .52 : 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; if (!p.salvo) { p.side = s; p.lv = Math.max(0, p.lv - 1); } p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
     let activo = false;
     const off = pads2(S0.pl, (i, s) => activo && hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */
     await C.countdown(); activo = true; const ck = clock(D);
@@ -929,7 +943,8 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       const p = P[i];
       if (p.stone > 0 || p.done != null || !p.v) return;
       const v0 = p.v;
-      p.v *= .25;
+      // En el aviso dorado basta un pisotón. Fuera de él se puede dosificar el freno.
+      p.v *= state === 'warn' ? 0 : .25;
       if (p.v < .5) p.v = 0;
       p.brk = .32;
       C.tone(260 + v0 * 30, 0, .07, 'triangle', .06);
@@ -1054,7 +1069,7 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       P.forEach((p, i) => {
         const peligro = state === 'warn' && p.v > .5;
         const indicacion = p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida :
-          peligro ? '¡Frena!' : state !== 'closed' ? 'Quieto' : 'J' + (i + 1);
+          peligro ? '¡Frena!' : state === 'warn' && p.brk ? '¡A salvo!' : state !== 'closed' ? 'Quieto' : 'J' + (i + 1);
         if (p.indicacion === indicacion) return;
         p.indicacion = indicacion; ids.set(i, indicacion);
         if (botones[i]) botones[i].querySelectorAll('button').forEach((btn, j) => {

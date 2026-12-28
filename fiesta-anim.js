@@ -354,17 +354,22 @@ A.apoyo = (g, pivote, actos, h, id, plantar) => {
     if (!g.matrixWorld.determinant()) { altura = 0; return; }
     inv.copy(g.matrixWorld).invert();
     for (const n of orden) n.updateWorldMatrix(false, false);
-    plantar?.(dt, inv);
+    const plano = plantar?.(dt, inv);
     const f = inv.elements;
+    // Proyectar las muestras de las dos plantas sobre el plano del
+    // recorrido. Sólo cambia esta fila de la matriz, no el coste por vértice.
+    const sx=plano?.x || 0, sz=plano?.z || 0;
+    const xx=f[1]-sx*f[0]-sz*f[2], yy=f[5]-sx*f[4]-sz*f[6];
+    const zz=f[9]-sx*f[8]-sz*f[10], tt=f[13]-sx*f[12]-sz*f[14]-(plano?.ajuste || 0);
     let suelo = Infinity;
     // Sólo la componente vertical de skinning, en coordenadas de la ficha.
     for (const muestra of huella) {
       let y = 0;
       for (const { b, w, x, y: py, z } of muestra) {
         const e = b.matrixWorld.elements;
-        y += f[1] * (e[0]*x + e[4]*py + e[8]*z + e[12]*w)
-          + f[5] * (e[1]*x + e[5]*py + e[9]*z + e[13]*w)
-          + f[9] * (e[2]*x + e[6]*py + e[10]*z + e[14]*w) + f[13]*w;
+        y += xx * (e[0]*x + e[4]*py + e[8]*z + e[12]*w)
+          + yy * (e[1]*x + e[5]*py + e[9]*z + e[13]*w)
+          + zz * (e[2]*x + e[6]*py + e[10]*z + e[14]*w) + tt*w;
       }
       suelo = Math.min(suelo, y);
     }
@@ -729,7 +734,7 @@ A.porte = (m, id, actos) => {
     // Utilizar sólo las piezas articuladas del modelo. No añadir canales
     // de deformación ni tocar los gestos de ojos o boca.
     if (b.morphTargetDictionary && localStorage.kFzInercia !== '0') {
-      for (const nombre of ['earL', 'earR', 'cola', 'mangas']) {
+      for (const nombre of ['earL', 'earR', 'cola', 'mangas', 'brote', 'hoja', 'penacho', 'moño', 'plumas']) {
         const i = b.morphTargetDictionary['cara_' + nombre];
         if (i != null) detalles.push({ b, nombre, i, previo: 0, final: 0 });
       }
@@ -857,22 +862,40 @@ A.porte = (m, id, actos) => {
     aplicado = true;
     return gesto;
   };
-  // La punta sigue a la pisada con retraso y cada oreja amortigua el
-  // apoyo de su lado. Si escucha o habla se conserva su expresión.
-  let punta = 0;
-  const seguir = dt => {
-    punta += (compas - punta) * (1 - Math.exp(-dt * (id === 'kitsune' ? 7 : 11)));
+  // Respuesta de un resorte amortiguado. La misma llamada funciona a
+  // 30, 60 y 120 Hz sin integrar a pasos fijos ni acumular energía.
+  // La seda cede lentamente, las plumas se recuperan antes y la hoja
+  // todavía se mueve un instante después de apoyar el segundo pie.
+  const frecuencia=({geisha:10,kitsune:12,ryu:13,grulla:16,kodama:18,kappa:21,zumian:22})[id] || 17;
+  const alfa=.68*frecuencia, beta=Math.sqrt(frecuencia*frecuencia-alfa*alfa);
+  let punta=0, velocidad=0;
+  const seguir = (dt,pie,mirada) => {
+    if (!detalles.length) return;
+    const carga=pie?.carga || 0, freno=pie?.freno || 0, giro=pie?.curva || 0;
+    const aire=ficha?.viajeActivo?.aire || 0;
+    const acento=Math.max(-1,Math.min(1,(gesto?.acento || 0)+aire+acentoPremio));
+    const meta=.67*compas+.23*carga-.61*giro-.95*freno+.38*acento;
+    if (dt>=.12 || !dt || ficha?.post) punta=velocidad=0;
+    else {
+      const c=Math.cos(beta*dt), s=Math.sin(beta*dt)/beta, amortigua=Math.exp(-alfa*dt);
+      const distancia=punta-meta;
+      punta=meta+amortigua*(distancia*c+(velocidad+alfa*distancia)*s);
+      velocidad=amortigua*(velocidad*c-(alfa*velocidad+frecuencia*frecuencia*distancia)*s);
+    }
     for (const d of detalles) {
       const w = d.b.morphTargetInfluences;
       const base = d.previo = w[d.i];
-      const aire = ficha?.viajeActivo?.aire || 0;
-      if (d.nombre === 'cola' || d.nombre === 'mangas') {
-        const acento = Math.max(-1, Math.min(1, (gesto?.acento || 0) + aire + acentoPremio));
-        const impulso = d.nombre === 'cola' ? .55 * punta + .35 * acento : .54 * compas + .18 * acento;
-        w[d.i] = base + (1 - Math.abs(base)) * impulso;
+      if (d.nombre==='earL' || d.nombre==='earR') {
+        const lado=d.nombre==='earL' ? 1 : -1;
+        const busca=mirada?.vistaX || gesto?.vistaX || 0;
+        const oreja=.49*compas+.52*punta+.38*aire+.58*acentoPremio+2.6*busca;
+        const impulso=Math.min(1,Math.max(0,lado*oreja+.4*freno));
+        w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .56 : .46);
       } else {
-        const impulso = Math.min(1, Math.max(0, (d.nombre === 'earL' ? 1 : -1) * (compas + .52 * aire + .82 * acentoPremio + 2 * (gesto?.vistaX || 0))));
-        w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .52 : .38);
+        const impulso = d.nombre==='mangas' ? .68*punta+.19*compas+.35*freno :
+          d.nombre==='cola' || d.nombre==='plumas' ? .85*punta+.21*acento :
+          -.91*punta-.35*(mirada?.lado || 0)-.61*(pie?.cuesta || 0);
+        w[d.i] = base + (1 - Math.abs(base)) * Math.max(-1,Math.min(1,impulso));
       }
       d.final = w[d.i];
     }

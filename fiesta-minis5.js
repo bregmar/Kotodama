@@ -190,7 +190,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           const perfect = Math.abs(diff) < margin;
           p.guide.material.color.setHex(diff > overflow ? 0xff6c61 : perfect ? 0x62ffad : 0x67eaff);
           p.guide.scale.setScalar(perfect ? 1.12 : 1);
-          const cue = p.hold && !p.cpu ? (diff > overflow ? 'Te pasaste' : perfect ? '¡Suelta!' : '') : '';
+          const cue = p.hold && !p.cpu ? (diff > overflow ? 'Te pasaste' : perfect ? '¡Suelta!' : diff > 0 ? '¡Ya!' : diff > -.1 ? 'Casi' : '') : '';
           pulso(i, p.v > 0 ? 'Frenando' : p.hold && (perfect || diff > 0) ? '¡Suelta!' : 'Mantén',
             diff > overflow ? 'aviso' : perfect ? 'acierto' : 'espera', forecast / p.tgt);
           if (cue === '¡Suelta!' && p.cue !== cue) C.tone(660, 0, .09, 'sine', .045);
@@ -198,7 +198,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.cap.position.y = .381 + p.lvl * H; p.cap.visible = p.lvl > .005; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
           if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt;
             if (d > overflow) { pts = 0; txt = '¡Cof, cof!'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
-            else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = ['¡Poquito!', '¡Bien!', 'Muy bien', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
+            else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = [d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Casi' : 'Un poco más', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
             p.pts += pts;
             pulso(i, '+' + pts, pts ? 'acierto' : 'aviso', pts / 3);
             tg.set(i, finalTag(p, txt, pts)); } });
@@ -414,7 +414,9 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         const active = p.st4[p.step].userData;
         active.ring.material.emissiveIntensity = p.ready ? 1.75 : p.stun > 0 ? .15 : .9;
         if (p.ready) active.glow.material.opacity = .95;
-        const cue = p.stun > 0 ? 'Espera' : p.ready ? '¡Ahora!' : '';
+        const proximo = p.st4[p.step].position.x - p.x;
+        const cue = p.stun > 0 ? 'Espera' : p.ready ? '¡Ahora!' :
+          Math.abs(proximo) < .9 && (p.x - prev - p.st4[p.step].position.x) * proximo > 0 ? 'Casi' : '';
         if (cue !== p.cue) {
           p.cue = cue;
           tg.set(i,tagH('drop',p.pts,` · ${p.step+1}/4${cue ? ' · '+cue : ''}`));
@@ -718,7 +720,9 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       }
       round.hit.push(i); throwBean(i, round.d);
       if (round.oni) {
-        const g = round.hit.length === 1 ? 2 : 1;
+        // Una sola ventana para todos evita que el orden de lectura del mando decida el +2.
+        if (round.hit.length === 1) round.primero = now;
+        const g = now - round.primero <= 70 ? 2 : 1;
         p.pts += g; C.sfx.hit(); mark(i, '+' + g, true);
         setTimeout(() => { if (st._fzGo) st.burst(new TH.Vector3(round.d.x, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280);
       } else {

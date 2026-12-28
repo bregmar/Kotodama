@@ -47,7 +47,7 @@
     atributo.count = datos.length / 3;
     return atributo;
   };
-  // Estos dos modelos miran a +X y no tienen articulaciones de oreja.
+  // Estos modelos miran a +X y no tienen articulaciones de oreja.
   // Pivotes medidos en reposo, en coordenadas del modelo, no del esqueleto.
   const ears = {
     'fz:neko': { y: .882, z: .16, turn: .155, period: 4780, delay: 285 },
@@ -70,7 +70,42 @@
   // costura. Neko y Kitsune miran hacia +X y Geisha hacia +Z.
   let conInercia = !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   try { if (localStorage.kFzInercia === '0') conInercia = false; } catch (_) {}
+  if (conInercia) Object.assign(ears, {
+    'fz:inoshishi': { y:.834, z:.224, turn:.151, period:3980, delay:72, borde:.176 },
+    'fz:komaa': { y:.848, z:.184, turn:.134, period:4470, delay:185, borde:.115 },
+    'fz:komaun': { y:.818, z:.207, turn:.128, period:6710, delay:214, borde:.153 }
+  });
+  // En estas figuras la hoja, el penacho o el moño tienen una unión
+  // estrecha sobre la cabeza. El giro se extingue antes de llegar al cráneo.
+  const punta = (y,z,angulo) => (v,q) => {
+    if (v.y<=y) return false;
+    const a=angulo*sm(0,.071,v.y-y), c=Math.cos(a), s=Math.sin(a);
+    q.y=y+c*(v.y-y)-s*(v.z-z);
+    q.z=z+s*(v.y-y)+c*(v.z-z);
+    return true;
+  };
+  // Las colas se mecen horizontalmente. No bajar al suelo una cola
+  // que ya roza la baldosa ni mover las patas al atravesar la base.
+  const cola = (x,y,z,angulo) => (v,q) => {
+    if (v.x>=x || v.y>=y) return false;
+    const a=angulo*sm(0,.122,x-v.x)*sm(0,.084,y-v.y), c=Math.cos(a), s=Math.sin(a);
+    q.x=x+c*(v.x-x)-s*(v.z-z);
+    q.z=z+s*(v.x-x)+c*(v.z-z);
+    return true;
+  };
+  const detalle = {
+    'fz:kodama':'hoja', 'fz:kappa':'brote', 'fz:tengu':'penacho', 'fz:zumian':'moño',
+    'fz:grulla':'plumas', 'fz:geisha':'mangas'
+  };
   const flexion = {
+    'fz:kodama': punta(.798,-.009,.235),
+    'fz:kappa': punta(.888,.014,.178),
+    'fz:tengu': punta(.884,.037,.105),
+    'fz:zumian': punta(.891,-.018,.098),
+    'fz:ryu': cola(-.112,.328,.018,.178),
+    'fz:grulla': cola(-.133,.385,.005,.141),
+    'fz:komaa': cola(-.157,.397,.071,.132),
+    'fz:komaun': cola(-.151,.395,-.181,.147),
     'fz:neko': (v,q) => {
       if (v.z < .06 || v.y > .363 || v.x > -.128 + .14*sm(.167,.21,v.z)) return false;
       const w = sm(.06,.21,v.z);
@@ -100,6 +135,7 @@
   const inercia = (root, key) => {
     const TH = T(), anterior = new TH.Vector3(), delta = new TH.Vector3(), frente = new TH.Vector3();
     const tela = key === 'fz:geisha', gato = key === 'fz:neko';
+    const arriba = detalle[key] && !tela && key!=='fz:grulla';
     let inicio = true, angulo = 0, arrastre = 0, balance = 0;
     return (dt,t) => {
       // Tomar desplazamientos del portador, sin modificar su posición ni sus huesos.
@@ -117,8 +153,10 @@
         inicio = false; arrastre = balance = 0; return 0;
       }
       const avance = (delta.x*frente.x + delta.z*frente.z) / (dt*talla);
-      const empuje = gato ? -.27*delta.y/(dt*talla) + .18*avance : tela ? .33*avance : -.24*giro/dt;
-      const reposo = tela ? .14*Math.sin(2.1*t) : gato ? .47*Math.sin(2.8*t) : .53*Math.sin(2.2*t+.65);
+      const empuje = gato ? -.27*delta.y/(dt*talla) + .18*avance : tela ? .33*avance :
+        arriba ? .14*giro/dt-.23*delta.y/(dt*talla) : -.24*giro/dt;
+      const reposo = tela ? .14*Math.sin(2.1*t) : gato ? .47*Math.sin(2.8*t) :
+        arriba ? .23*Math.sin(2.52*t)+.11*Math.sin(5.17*t+.3) : .53*Math.sin(2.2*t+.65);
       arrastre += (cl(empuje+reposo,-1,1)-arrastre) * (1-Math.exp(-dt*15));
       balance += (arrastre-balance) * (1-Math.exp(-dt*(tela ? 13 : 9)));
       return balance;
@@ -138,7 +176,7 @@
     const pupila = opt?.pupila;
     const doblar = conInercia && flexion[mk0];
     const targets = ear ? MT.concat('earL', 'earR') : MT.slice();
-    if (doblar) targets.push(ear ? 'cola' : 'mangas');
+    if (doblar) targets.push(detalle[mk0] || 'cola');
     const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
     // En estos ojos también hay esclerótica pintada más allá del iris.
     const ancho = mk0 === 'fz:tengu' || mk0 === 'fz:ryu' || mk0 === 'fz:raijin' || mk0 === 'fz:fenix';
@@ -182,7 +220,8 @@
         if (ear && V.y > ear.y && Math.abs(V.z) > .06) {
           const side = Math.sign(V.z), z = Math.abs(V.z) - ear.z, y = V.y - ear.y;
           // Giro hacia fuera con raíz fija. Atenuar antes de alcanzar la frente.
-          const a = ear.turn * sm(0, .082, y) * sm(.06, .13, Math.abs(V.z));
+          const borde=ear.borde || .06;
+          const a = ear.turn * sm(0, .082, y) * sm(borde, borde+.07, Math.abs(V.z));
           const c = Math.cos(a), s = Math.sin(a);
           Q.copy(V);
           Q.y = ear.y + c * y - s * z;
@@ -874,10 +913,16 @@
                 WT[1]=saludo.alegria * (.30+.19*fuerte);
                 WT[3]=saludo.duda*.44;
                 WT[4]=saludo.asombro*.73;
+                if (saludo.rol) {
+                  WT[0]=Math.max(WT[0],saludo.parpado);
+                  WT[2]=saludo.pausa;
+                  WT[3]=saludo.decision;
+                  alturaVista=.046*(saludo.asombro-saludo.parpado);
+                }
               }
               if (d.mouth) {
                 WT[5]=saludo.alegria*(.66+.34*fuerte);
-                WT[6]=0;
+                WT[6]=saludo.pausa || 0;
                 WT[jaw]=saludo.asombro*.19 + saludo.alegria*fuerte*.18;
               }
             }

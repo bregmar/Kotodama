@@ -149,7 +149,8 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
       p.complete = p.lv === 2;
       if (p.complete) p.series = (p.series || 0) + 1;
       p.pts += c[1]; act(p.mon, 'cheer', .9); p.lv = (p.lv + 1) % 3; show(i); };
-    const miss = (i, rim) => { const p = P[i]; if (rim) { C.tone(330, 0, .06, 'square', .06, 200); K.noise && K.noise(0, .03, .08, 1800); } C.sfx.bump(); act(p.mon, 'fall', .7); if (p.lv) { p.lv = 0; show(i); } };
+    const miss = (i, rim) => { const p = P[i]; if (rim) { C.tone(330, 0, .06, 'square', .06, 200); K.noise && K.noise(0, .03, .08, 1800); } C.sfx.bump(); act(p.mon, 'fall', .7); // Rozar el borde solo hace retroceder una copa. Un tiro al aire vuelve al inicio.
+      if (p.lv) { p.lv = rim ? p.lv - 1 : 0; show(i); } };
     // cuando la cuerda se tensa en vuelo, la bola vuelve a ser péndulo conservando su movimiento
     const toSwing = (p) => { const dx = p.pos.x - piv.x, dy = p.pos.y - piv.y, th = Math.atan2(dx, -dy), w = wOf(p), dth = (p.vel.x * Math.cos(th) + p.vel.y * Math.sin(th)) / L;
       p.A = Math.min(1.4, Math.hypot(th, dth / w)); p.ph = Math.atan2(th, dth / w); p.s = 'swing'; if (Math.abs(dth) > 2) C.tone(140, 0, .06, 'sine', .06, 90); };

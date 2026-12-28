@@ -1169,14 +1169,14 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
 const juice = (o, dt, t, on) => { const U = o.userData;
   if (U.bodyMotion) return; // el modelo ya aporta postura, respiración y aterrizaje
   const pv = o.children.find(c => c.isGroup && !c.userData.lookBlob); if (!pv) return; const TH = T();
-  const J = U.jz || (U.jz = { p: o.getWorldPosition(new TH.Vector3()), v: new TH.Vector3(), lx: 0, lz: 0, sq: 0, sv: 0, vy: 0, ph: Math.random() * 6, rx0: pv.rotation.x, rz0: pv.rotation.z, ry0: pv.rotation.y, s0: pv.scale.clone(), ord: pv.rotation.order });
-  if (!on) { if (J.was) { if (J.ax) pv.quaternion.copy(J.ax[4]); pv.scale.copy(J.s0); J.was = false; } J.p = o.getWorldPosition(J.p); return; } J.was = true; if (U.sq) { J.p.copy(o.getWorldPosition(new TH.Vector3())); return; } // aplastado (G.FZ_ANIM.squash) manda en la escala // al apagar se restaura una sola vez (si no, pisa el aplastado de los minijuegos)
-  const w = o.getWorldPosition(new TH.Vector3()), dtt = Math.max(dt, 1e-3), vel = w.clone().sub(J.p).divideScalar(dtt); J.p.copy(w);
+  const J = U.jz || (U.jz = { pos:new TH.Vector3(), delta:new TH.Vector3(), local:new TH.Vector3(), inv:new TH.Quaternion(), p: o.getWorldPosition(new TH.Vector3()), v: new TH.Vector3(), lx: 0, lz: 0, sq: 0, sv: 0, vy: 0, ph: Math.random() * 6, rx0: pv.rotation.x, rz0: pv.rotation.z, ry0: pv.rotation.y, s0: pv.scale.clone(), ord: pv.rotation.order });
+  if (!on) { if (J.was) { if (J.ax) pv.quaternion.copy(J.ax[4]); pv.scale.copy(J.s0); J.was = false; } J.p = o.getWorldPosition(J.p); return; } J.was = true; if (U.sq) { o.getWorldPosition(J.p); return; } // aplastado (G.FZ_ANIM.squash) manda en la escala // al apagar se restaura una sola vez (si no, pisa el aplastado de los minijuegos)
+  const w = o.getWorldPosition(J.pos), dtt = Math.max(dt, 1e-3), vel = J.delta.copy(w).sub(J.p).divideScalar(dtt); J.p.copy(w);
   J.v.lerp(vel, Math.min(1, dt * 10)); const vy = J.v.y;
   if (J.vy < -1.5 && vy > -.3) J.sv -= Math.min(5, -J.vy * 1.4); // aterrizó: se aplasta y rebota
   J.vy = vy;
   // inclinarse hacia donde va (en el espacio del personaje)
-  const inv = o.getWorldQuaternion(new TH.Quaternion()).invert(), lv = new TH.Vector3(J.v.x, 0, J.v.z).applyQuaternion(inv), sp = Math.min(1, lv.length() / 4);
+  const inv = o.getWorldQuaternion(J.inv).invert(), lv = J.local.set(J.v.x, 0, J.v.z).applyQuaternion(inv), sp = Math.min(1, lv.length() / 4);
   const tx = Math.max(-.22, Math.min(.22, lv.z * .06)), tz = Math.max(-.22, Math.min(.22, -lv.x * .06));
   J.lx += (tx - J.lx) * Math.min(1, dt * 8); J.lz += (tz - J.lz) * Math.min(1, dt * 8);
   // resorte del aplastado
@@ -1193,7 +1193,11 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   // Una bajada sostenida en un juego no debe quitar el color y el relieve
   // a todos los siguientes. Distinguir sobrecarga de fallos reales de WebGL.
   const adaptativo = localStorage.kFzRitmoGPU !== '0';
-  const ajustes = new WeakMap();
+  // Al repetir una prueba sólo se recuerda el coste del renderizado. Jamás
+  // guardar la escena, sus objetos ni un fallo de contexto en el catálogo.
+  const ajustes = new WeakMap(), coste = new WeakMap();
+  const ventana = adaptativo ? 48 : 90;
+  const profundidad = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1);
   let escena, perfil;
   let anterior = 0, suma = 0, n = 0, lentas = 0, buenas = 0, saltos = 0;
   let espera = performance.now() + 4000;
@@ -1211,7 +1215,8 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       escena = st.s;
       perfil = ajustes.get(escena);
       if (!perfil) {
-        perfil = { escala:1, directo:false, rebotes:0 };
+        const juego = adaptativo && !escena.userData.look && typeof G.FZ_CURM==='object' && G.FZ_CURM;
+        perfil = { juego, escala:juego && coste.get(juego) || 1, directo:false, rebotes:0 };
         ajustes.set(escena,perfil);
       }
       if (P) P.escala = perfil.escala;
@@ -1228,23 +1233,28 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
     }
     suma += paso;
     if (paso > 32) saltos++;
-    if (++n < 90) return;
-    const ms = suma/n, irregular = adaptativo && saltos >= 14;
+    if (++n < ventana) return;
+    const ms = suma/n, irregular = adaptativo && saltos >= 8;
     n = suma = saltos = 0;
     const grande = P.escala===1 && P.w*P.h>=1e6;
-    lentas = ms>1000/(grande ? 52 : 33) || (grande && irregular) ? lentas+1 : 0;
+    const aliviar = adaptativo && P.escala===.85 && P.w*P.h>=900000;
+    lentas = ms>1000/(grande ? 52 : aliviar ? 43 : 33) || ((grande || aliviar) && irregular) ? lentas+1 : 0;
     buenas = ms<1000/58 && !irregular ? buenas+1 : 0;
     if (lentas>=2) {
-      if (grande) {
-        P.escala = perfil.escala = .85;
+      if (grande || (aliviar && ms<=1000/33)) {
+        // Un escalón intermedio conserva luz, halo y color antes del
+        // renderizado directo. En otra partida se vuelve a probar al 85 %.
+        P.escala = perfil.escala = grande ? .85 : .75;
+        if (perfil.juego) coste.set(perfil.juego,.85);
         espera = ahora + 1500;
       } else if (ms>1000/33) {
         if (adaptativo) perfil.directo=true;
         else A.failed=true;
       }
       reiniciar();
-    } else if (P.escala<1 && buenas>=6+perfil.rebotes*4) {
-      P.escala = perfil.escala = 1;
+    } else if (P.escala<1 && buenas*ventana>=(6+perfil.rebotes*4)*90) {
+      P.escala = perfil.escala = P.escala<.85 ? .85 : 1;
+      if (perfil.juego && P.escala===1) coste.delete(perfil.juego);
       // Tras recuperar detalle, pedir más tiempo estable si vuelve a caer.
       if (adaptativo) perfil.rebotes=Math.min(3,perfil.rebotes+1);
       espera=ahora+3000;
@@ -1253,18 +1263,19 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   };
   const sombra = contactos(st);
   const A = st.lk = { failed: false, distintivos: true,
+    bajoPresion: () => !!(A.failed || perfil?.directo || perfil?.escala<1 || lentas),
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
       dirigirLuz(st, on);
-      (A.objs || []).forEach(o => { if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
+      if (A.objs) for (const o of A.objs) if (o.parent) juice(o, dt, t, on && st.s === o.parent);
       sombra.frame(on, dt, t);
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
       if (P && (A.failed || perfil?.directo || st.noLk || !L.on)) soltarPost();
     },
-    render: (r, s, cam) => { if (!A.active() || A.failed || perfil?.directo) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) { P = post(r); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
-    track: (o) => { L.dress(o); (A.objs = A.objs || []).push(o); },
-    dispose: () => { soltarPost(); escena=perfil=null; try { sombra.dispose(); } catch (e) { } } };
+    render: (r, s, cam) => { if (!A.active() || A.failed || perfil?.directo) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
+    track: (o) => { L.dress(o); if (!A.objs) A.objs=[]; if (!A.objs.includes(o)) A.objs.push(o); },
+    dispose: () => { soltarPost(); escena=perfil=null; A.objs=null; if (L.dofK===profundidad) L.dofK=null; try { sombra.dispose(); } catch (e) { } } };
   return A; };
 })();
