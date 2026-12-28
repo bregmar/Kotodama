@@ -754,6 +754,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { p.mon.position.y = 0; p.mon.rotation.x = 0; p.shield.visible = false; sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
     S0.lastScores = P.map(p => p.sc + '/' + p.got); const base = 1 + Math.max(...P.map(p => p.got));
     const order = F.rankBy(n, i => P[i].sc * base - P[i].got);
+    order.impactos = order.map(i=>P[i].sc);
     C.sfx.fan();
     return F.remate(st, P, order, 1600, { altura: 2.5, elevacion: .53 }); } };
 })();
