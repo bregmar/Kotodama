@@ -11,6 +11,13 @@
 - La cámara de turno reserva espacio para las figuras que comparten casilla y el salto al cobrar. Mantiene el sondeo de laderas y el control manual. Hakuryū recoge la órbita con su propio resorte y se asoma de tres cuartos.
 - Pendiente para Claude. Validar en iPad físico el paso del saludo al dado y el giro manual en las laderas. Se conserva el apagado de cámara con `kFzCam`.
 
+## 2026-12-28 · [PR #807](https://github.com/bregmar/Kotodama/pull/807) · Fiesta · Pisadas en pendiente y movimiento de orejas, ropa y colas
+
+- Ajusta apoyo de los pies y reparto del peso al recorrido real, las subidas y las bajadas. Se suspende en traslados especiales.
+- Integra el movimiento secundario con la zancada, la mirada y la vuelta al reposo sin alargar las extremidades.
+- Se probaron 126 recorridos sintéticos y doce perfiles de movimiento secundario. Comparativa sobre una rampa controlada con los modelos reales de Neko, Kitsune, Ryū y Kodama. Pasaron las regresiones de zancada, memoria de caras, espera, pausa, viaje y recepción.
+- Pendiente para Claude. Revisar en el iPad las pendientes de los puentes y los cambios de dirección en las casillas compartidas. kFzTerreno en 0 permite aislar la adaptación del apoyo.
+
 ## 2026-12-28 · [PR #793](https://github.com/bregmar/Kotodama/pull/793) · Publicación de Kotodama 2.36 (v440) · Siete mejoras de Fiesta
 
 - Integra #786, #787, #788, #789, #790, #791, #792. Sincroniza version.json y sw.js en v440. Pasaron los 60 programas de prueba de Fiesta y la sintaxis de todos los archivos JavaScript modificados. Se compararon 3.000 partidas simuladas por reglamento, se completaron 16 partidas de minijuegos en Chromium y se verificó la lógica de diez rondas de Shibuya con cuatro CPU, 40 turnos y 11 minijuegos, sin dibujar cada fotograma. Los cuatro terminaron con sello. Se probaron 104 combinaciones de toma e idioma sin saturación en la muestra y 144 repartos de oro en cuatro formatos. La migración local de v439 a v440 conservó la caché multimedia y los 13 archivos de juego quedaron disponibles sin conexión. Las capturas son de Chromium. Queda la medición en iPad físico.
