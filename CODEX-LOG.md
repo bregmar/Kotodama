@@ -19,6 +19,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - [ ] Sonido. Escuchar los diálogos en ambos idiomas, el ambiente y el tren con altavoces y auriculares. Comprobar que las voces se entiendan durante el festejo.
 - [ ] Materiales. Revisar en Safari el agua en movimiento, el pelaje, la tela y las sombras en planos cercanos y lejanos.
 
+## 2026-12-28 · [PR #842](https://github.com/bregmar/Kotodama/pull/842) · Fiesta · La capitana y la grulla en español e inglés
+
+Veinticuatro tomas originales de las dos guías, precarga en el idioma elegido, prioridad de la voz y mezcla de ambiente, música y agua. Incluye un reproductor para escuchar cada corte.
+
+- En Chromium se comprobaron 12 cortes por idioma y el silencio. Pasaron las pruebas de dicción, inflexión, ecos y mezcla.
+- Para Claude queda escuchar el conjunto con los altavoces del iPad durante la travesía y revisar el montaje junto al PR de la isla.
+
 ## 2026-12-28 · [PR #831](https://github.com/bregmar/Kotodama/pull/831) · Fiesta · Reparto de Tanuki para gastar las fichas sobrantes en un dado extra
 
 - Tanuki ofrece un dado adicional por 10 fichas cada cuatro rondas desde la quinta en partidas de más de diez rondas. Solo aparece con al menos 40 fichas y si queda dinero para el sello o las galletas. Tirar gratis es la primera opción. Se mantienen los artículos de la bolsa.
