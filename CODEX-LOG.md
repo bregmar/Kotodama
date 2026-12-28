@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #857](https://github.com/bregmar/Kotodama/pull/857) · Fiesta · Miradas, sonrisas y reacciones propias sin aplastar el iris
+
+Reacciones de 16 perfiles y gestos específicos del anfitrión y Hakuryu. Protege iris y mejillas al sonreír. 18 capturas, 20.496 muestras temporales y pruebas con movimiento reducido. Pendiente validar los planos en Safari físico. Los picos rígidos como el de Kappa siguen sin articulación independiente.
+
 ## 2026-12-28 · [PR #856](https://github.com/bregmar/Kotodama/pull/856) · Publicación de Kotodama 2.44 (v448) · Viajes, personajes, cruces, minijuegos y estabilidad de Fiesta
 
 Integra #850, #851, #852, #853, #854 y #855 con 120 capturas comparativas. Viajes de estrella, actuación de 18 personajes, cinco minijuegos, semáforos de Shibuya, cruces de diez mapas, cachés y cierre de escenas. Versión y caché sincronizadas en v448. Pasaron 101 programas de prueba, los 74 minijuegos en tres dificultades y dos simulaciones de 25 rondas en Kinkaku-ji. Pendiente validar cierres en Safari de iPhone y iPad físicos con sonido, mando y pantalla táctil.
