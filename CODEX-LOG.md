@@ -20,6 +20,10 @@ Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, re
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
 
+## 2026-12-28 · [PR #873](https://github.com/bregmar/Kotodama/pull/873) · Fiesta · Taller de Kioto y cuatro prendas desbloqueables
+
+El perfil local puede equipar kimono, armadura, kasa o sakura por progreso, victorias y exploración. Los accesorios siguen el hueso de la cabeza. Se usa un adorno lateral en modelos con casco o astas. Prueba de elegibilidad y duplicados. Visor de prueba con los cuatro modelos reales y el menú en Chromium. Pendiente de validación. Validar todas las poses en Safari. Tanuki y Hakuryu mantienen su diseño por sus esqueletos especiales.
+
 ## 2026-12-28 · [PR #866](https://github.com/bregmar/Kotodama/pull/866) · Fiesta · Ocho duelos y cinco juegos de grupo con ritmo y desenlace propios
 
 Revisa ocho duelos y cinco juegos de grupo. Incluye la retirada de la mano en Pum-Mochi, los anillos en Avioncitos, el aviso del hielo, el medidor de Matcha, la frenada de Shinkansen y la trayectoria de Sumo. 39 partidas automáticas completadas y 26 capturas. Pendiente comprobar legibilidad, sonido y mandos físicos en familia.
