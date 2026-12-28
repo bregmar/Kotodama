@@ -893,6 +893,11 @@ A.porte = (m, id, actos) => {
   const andar={peso:0,aliento:0,corre:0,frena:0,curva:0};
   const firme=id==='geisha'||id==='samurai'||id==='raijin';
   let pulmon=0,codoPrevio=0,ultimoPaso=0,rumbo,curvaVisual=0,frenoVisual=0;
+  const reflejo={alto:0,giro:0,lado:0};
+  // La figura dorada tiene la sonrisa esculpida. Expresa gratitud con
+  // una reverencia a la recompensa y alza el rostro hacia los demás.
+  const dorado=id==='buda' && localStorage.kFzFirmas!=='0';
+  let venia=0,luz=0;
   const tick = (dt, activos, libre, recibe,pie) => {
     tiempo += dt;
     let pausa = 0, paso = 0, balance = 0, carrera=0;
@@ -959,7 +964,22 @@ A.porte = (m, id, actos) => {
       acentoPremio += (pausa * (recibe?.acento || gestoDado?.acento || 0) - acentoPremio) * (1 - Math.exp(-dt * 10));
       if (!recibe && !gestoDado && Math.abs(acentoPremio) < .0001) acentoPremio = 0;
     }
-    const tranquilo = libre && !recibe && !ficha?.viajeActivo && Math.abs(mira) < .01;
+    // Recibir el pulso de la mirada del cuadro anterior. El cuello cede
+    // a la cinemática, al salto y al vecino, sin pisar una pose de agarre.
+    if(dorado){
+      const premio=recibe?.propio && !recibe.encuentro && !mira ? recibe : null;
+      const agradece=premio ? .14*(premio.sonrisa||0)-.085*(premio.sorpresa||0)+
+        .156*(premio.pena||0) : 0;
+      const festeja=triunfo ? .16*triunfo.aire-.09*triunfo.cae+.082*triunfo.eco : 0;
+      venia+=(agradece*pausa-venia)*(1-Math.exp(-dt*11));
+      luz+=(festeja-luz)*(1-Math.exp(-dt*13));
+    }
+    const activoCara=m.userData.expresionFiesta;
+    const reaccion=activoCara && !mira && !ficha?.post && !ficha?.ride &&
+      !ficha?.frenteFiesta && !ficha?.viajeActivo && !recibe && pausa;
+    const poseCara=reaccion && Math.abs(activoCara.alto)+Math.abs(activoCara.lado)+
+      Math.abs(activoCara.giro)+Math.abs(activoCara.pata)>.003;
+    const tranquilo = libre && !poseCara && !recibe && !ficha?.viajeActivo && Math.abs(mira) < .01;
     gesto = reposo?.(dt, tranquilo && pausa > .995);
     m.userData.pausaFiesta = tranquilo ? gesto : null;
     for (const pieza of brazos) {
@@ -984,6 +1004,11 @@ A.porte = (m, id, actos) => {
       if (gesto) {
         if (flexion) meta += lado > 0 ? gesto.cizq : gesto.cder;
         else meta -= lado > 0 ? gesto.izq : gesto.der;
+      }
+      if(poseCara && dado && !firme) {
+        const reacciona=flexion?activoCara.codo:activoCara.pata;
+        const medial=lado===mano ? 1 : .32;
+        meta+=reaccion*medial*DEG*(flexion ? dado[1]*.57 : -dado[0]*.64)*reacciona;
       }
       if (recibe && pausa) {
         const guia = lado === (recibe.mano || mano);
@@ -1030,6 +1055,19 @@ A.porte = (m, id, actos) => {
       abanico.rotateX(abanicar);
     }
     aplicado = true;
+    if(dorado && !ficha?.post && !ficha?.ride && !ficha?.viajeActivo && !ficha?.frenteFiesta &&
+      !recibe?.encuentro && !mira && (Math.abs(venia)+Math.abs(luz)>.001)){
+      reflejo.alto=luz-venia+(gesto?.alto||0);
+      reflejo.giro=(gesto?.giro||0)-.42*luz;
+      reflejo.lado=(gesto?.lado||0)+.47*venia;
+      return reflejo;
+    }
+    if(poseCara){
+      reflejo.alto=reaccion*activoCara.alto+(gesto?.alto||0);
+      reflejo.giro=reaccion*activoCara.giro+(gesto?.giro||0);
+      reflejo.lado=reaccion*activoCara.lado+(gesto?.lado||0);
+      return reflejo;
+    }
     return gesto;
   };
   // Respuesta de un resorte amortiguado. La misma llamada funciona a

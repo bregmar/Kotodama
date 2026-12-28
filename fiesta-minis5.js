@@ -102,7 +102,9 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     jo.add(mesh(lathe([[.0, 4.02], [.2, 4.02], [.24, 4.1], [.14, 4.16], [.2, 4.3], [.16, 4.44], [.06, 4.58], [0, 4.66]], 16), goldJ));
     const ash = mesh(new TH.CircleGeometry(1.32, 32), Mt(0xc9c2b4, { roughness: 1 }), 0, 1.79, 0); ash.rotation.x = -Math.PI / 2; jo.add(ash);
     { const FX2 = G.FZ_FX2; if (FX2) { const B = FX2.B(); for (let k = 0; k < 22; k++) { const a = Math.random() * 7, r = Math.random() * .95; B.seg([Math.cos(a) * r, 1.78, Math.sin(a) * r], [Math.cos(a) * r + rnd(-.12, .12), 2.4, Math.sin(a) * r + rnd(-.12, .12)], .02, .02, k % 3 ? 0x8a3a20 : 0x3f6a2a); } jo.add(B.mesh({ m: { roughness: .8 } })); } }
-    const bigSmoke = setInterval(() => !window.kPause?.paused && st.burst(new TH.Vector3(rnd(-.6, .6), 2.4, -4 + rnd(-.5, .5)), ['#ffffff', '#e9e4dc'], 2, { spd: .5, up: 1.5, g: -1.2, size: 1.2, life: 2200 }), 160);
+    // Las volutas usan el reloj de la escena. Al salir o pausar no
+    // queda un temporizador que siga emitiendo sobre el tablero.
+    let humo=0;
     // materiales compartidos de los faroles (se crean una vez por partida)
     const FM = { stone: new TH.MeshStandardMaterial({ map: granTex(), color: 0xd8d2c6, roughness: .92 }), bronze, gold: goldJ,
       lacq: new TH.MeshStandardMaterial({ color: 0xc0281c, roughness: .32, metalness: .1 }), roof: roofJ,
@@ -143,27 +145,39 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
       const ember = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff6a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); ember.scale.setScalar(.25); ember.position.set(-.2, 1.1, .5); g.add(ember);
       // volutas de humo que suben siempre del incienso
       const wisps = [0, 1, 2].map(k => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: puffTex(), color: 0xf2ecff, transparent: true, opacity: 0, depthWrite: false })); s.userData.o = k / 3; g.add(s); return s; });
-      const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(-.55, 0, 1.1); g.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c,1.4);
+      mon.position.set(-.65,0,1.1); mon.rotation.y=.46; g.add(mon);
       P.push({ g, fill, cap, line, guide, lglow, candle, ember, wisps, mon, lvl: 0, v: 0, hold: false, done: false, pts: 0, tgt: .6, cpu: cpu(S0, i), plan: 0, sm: 0 }); }
-    let alive = true; const tw0 = performance.now(); st.fx.push({ obj: new TH.Object3D(), upd: (now) => { const t = (now - tw0) / 1000; FM.fill.map.offset.set(t * .03, -t * .12);
+    let alive = true; const tw0 = performance.now(); st.fx.push({ obj: new TH.Object3D(), upd: (now,dt) => {
+      if (!alive) return false;
+      humo += dt;
+      if (humo>=.16) {
+        humo-=.16;
+        st.burst(new TH.Vector3(rnd(-.6,.6),2.4,-4+rnd(-.5,.5)),['#ffffff','#e9e4dc'],2,{ spd:.5,up:1.5,g:-1.2,size:1.2,life:2200 });
+      }
+      const t = (now - tw0) / 1000; FM.fill.map.offset.set(t * .03, -t * .12);
       P.forEach((p, k) => { p.wisps.forEach(s => { const u = (t * .35 + s.userData.o + k * .17) % 1; s.position.set(-.2 + Math.sin(u * 6 + k) * .08 * (1 + u * 2), 1.15 + u * 1.5, .5); s.scale.setScalar(.25 + u * .7); s.material.opacity = (p.hold ? .75 : .4) * Math.sin(u * Math.PI); });
         p.lglow.material.opacity = .4 + Math.sin(t * 5 + k) * .15; p.candle.material.opacity = .55 + Math.sin(t * 13 + k * 3) * .08 + Math.sin(t * 7.3) * .05; }); return alive; } });
-    const two = F.grid2(st, n); if (two) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.4 }); // fila de atrás en terraza: nadie tapa a nadie
-    const cv = F.camFor(st, n, W, 3.6); const view = () => two ? st.look(new TH.Vector3(0, 2.7, .6), cv.d, cv.h + 2.6) : st.look(new TH.Vector3(0, 1.3, 1), cv.d, cv.h); view(); st.camP.copy(st.camT);
+    const cerrarBancos = F.bancos(st,sc,P,W,5,(p,x,y,z)=>p.g.position.set(x,y,z+.4));
     const tg = F.tags(st, P.map(p => p.line), 'sm'); P.forEach(p => p.line.userData.tagY = 1.6);
     // El reto consiste en soltar a tiempo. La primera ronda admite más margen.
     const RATE = .42, H = 2.3, BRAKE = RATE / .45, DRIFT = RATE * .45 / 2; // nivel 1 = tope del farol
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.v = RATE; p.mon.userData.lean = 0; act(p.mon, 'idle'); K.noise && K.noise(0, .3, .05, 1600); /* «pff»: el humo sale */ };
-    const off = holdPads(S0.pl, (i, d) => { const p = P[i]; if (p.done || !st._fzGo) return; if (d && !p.hold && p.lvl === 0) { p.hold = true; C.tone(300, 0, .2, 'sine', .04, 500); } else if (!d) release(i); });
+    const off = holdPads(S0.pl, (i, d) => { const p = P[i]; if (p.done || !st._fzGo) return; if (d && !p.hold && p.lvl === 0) { p.hold = true; p.mon.userData.mood?.('focus',1.15); C.tone(300, 0, .2, 'sine', .04, 500); } else if (!d) release(i); });
     const pulso = G.FZ_COMPAS(S0.pl);
     for (let r = 0; r < 3; r++) {
       const margin = [.055, .045, .035][r], overflow = margin + .01;
       const finalTag = (p, txt = 'Tiempo', pts = 0) => tagH('star', p.pts,
         `<small style="display:block;font-size:.83em;color:${pts ? '#075842' : '#942843'}">${txt} +${pts}</small>`);
-      const tgt = [.55, .7, .62][r] + rnd(-.06, .06); P.forEach((p, i) => { Object.assign(p, { lvl: 0, v: 0, hold: false, done: false, tgt, settle: 0 }); p.fill.scale.y = .001; p.fill.position.y = .38; p.cap.visible = p.guide.visible = false; p.mon.userData.lean = 0; p.line.position.y = .38 + tgt * H; p.cough = 0; tg.set(i, tagH('star', p.pts));
+      const tgt = [.55, .7, .62][r] + rnd(-.06, .06); P.forEach((p, i) => { Object.assign(p, { lvl: 0, v: 0, hold: false, done: false, tgt, settle: 0 }); p.fill.scale.y = .001; p.fill.position.y = .38; p.cap.visible = p.guide.visible = false; p.mon.userData.lean = 0; p.line.position.y = .38 + tgt * H; p.cough = 0;
+        p.candle.material.color.setHex(0xffa040); p.candle.scale.setScalar(.75);
+        p.lglow.material.color.setHex(0xffd060); p.lglow.scale.x=1.9;
+        tg.set(i, tagH('star', p.pts));
         pulso(i, 'Espera', 'espera', 0);
         p.cue = '';
-        p.plan = tgt - DRIFT + G.FZ_K(p.cpu, 'b', rnd(-.083, .067)); });
+        // Antes, en difícil, el desvío máximo era menor que el margen
+        // del primer farol. Cada vuelta deja sitio a ganar con precisión.
+        p.plan = tgt - DRIFT + rnd(-.105,.084)*(.32+G.FZ_K(p.cpu,'b',.68)); });
       tg.place(); st._fzGo = false; await C.banner(`Turno ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true;
       for (const p of P) if (p.cpu) p.inicio = rnd(.15,.7);
       await F.runLoop(st, (t, dt) => {
@@ -193,7 +207,11 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           const diff = forecast-p.tgt;
           const perfect = Math.abs(diff) < margin;
           p.guide.material.color.setHex(diff > overflow ? 0xff6c61 : perfect ? 0x62ffad : 0x67eaff);
-          p.guide.scale.setScalar(perfect ? 1.12 : 1);
+          p.guide.scale.setScalar(perfect ? 1.18 : 1);
+          p.lglow.material.color.setHex(perfect?0x4affcc:diff>overflow?0xff7050:0xffd060);
+          p.lglow.scale.x=perfect?2.75:1.9;
+          p.candle.material.color.setHex(perfect?0x69ffcc:0xffa040);
+          p.candle.scale.setScalar(.75+.78*Math.min(1,p.lvl/p.tgt));
           const cue = p.hold && !p.cpu ? (diff > overflow ? 'Te pasaste' : perfect ? '¡Suelta!' : diff > 0 ? '¡Ya!' : diff > -.1 ? 'Casi' : '') : '';
           pulso(i, p.v > 0 ? 'Frenando' : p.hold && (perfect || diff > 0) ? '¡Suelta!' : 'Mantén',
             diff > overflow ? 'aviso' : perfect ? 'acierto' : 'espera', forecast / p.tgt);
@@ -203,12 +221,13 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt;
             if (d > overflow) { pts = 0; txt = '¡Cof, cof!'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
             else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = [d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Casi' : 'Sobró', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
+            p.mon.userData.mood?.(pts===3?'smile':pts?'wow':'hurt',1);
             p.pts += pts;
             pulso(i, '+' + pts, pts ? 'acierto' : 'aviso', pts / 3);
             tg.set(i, finalTag(p, txt, pts)); } });
         tg.place(); return P.every(p => p.done) || t >= 9; });
       P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; pulso(i, 'Tiempo', 'aviso', 0); tg.set(i, finalTag(p)); } }); await sleep(1300); }
-    off(); clearInterval(bigSmoke); alive = false; st._fzGo = false;
+    off(); cerrarBancos(); alive = false; st._fzGo = false;
     // Un desborde en el último farol no puede decidir un empate.
     const order = F.rankBy(n, i => P[i].pts);
     P.forEach((p,i) => tg.set(i, tagH('star', p.pts, ' pts')));
@@ -216,10 +235,11 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     const oro = F.primeros(order), festejo = order.sc[0] > 0;
     if (festejo) C.sfx.fan();
     // La llama del farol ganador crece al apagar la guía de llenado.
+    P.forEach(p=>{p.luzFinal=p.candle.scale.x;});
     const recoger = k => P.forEach((p,i) => {
       p.line.scale.setScalar(1 - k);
       p.line.visible = k < 1;
-      if (festejo && oro.includes(i)) p.candle.scale.setScalar(1.1 + .8 * k);
+      if (festejo && oro.includes(i)) p.candle.scale.setScalar(p.luzFinal + (1.95-p.luzFinal)*k);
     });
     await F.remate(st, P, order, 1600, { tags: tg, gesto: 'propio', espacio: .42, recoger, festejo });
     tg.rm(); return order; } };

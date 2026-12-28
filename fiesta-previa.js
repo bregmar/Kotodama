@@ -21,7 +21,7 @@
       buda:['luna','Avanza sin que te vean','¡Ni un paso!'],caballitos:['hoja','Corre hasta la meta','¡Al galope!'],
       campana:['sol','Acierta en el aro','¡Ding!'],carritos:['rayo','Adelanta en la pista','¡A fondo!'],
       cucharon:['rio','Vierte donde brilla','¡Qué fresco!'],daruma:['flor','Infla tu daruma','¡Gigante!'],
-      farolhumo:['luna','Llena tu farol','¡Hasta arriba!'],gomi:['hoja','Separa cada objeto','¡En su lugar!'],
+      farolhumo:['luna','Llena tu farol','¡Hasta el oro!'],gomi:['hoja','Separa cada objeto','¡En su lugar!'],
       hanabi:['sol','Cuenta los destellos','¡Qué luces!'],incienso:['luna','Sigue la nube','¡Qué aroma!'],
       kane:['sol','Haz sonar la campana','¡Gong!'],kasa:['hoja','Sigue el sombrero','¡Ahí estás!'],
       kendama:['rayo','Calcula la caída','¡En el sitio!'],kusudama:['flor','Pasa la bola','¡Te toca!'],
