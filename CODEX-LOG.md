@@ -22,6 +22,10 @@ Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales 
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
+## 2026-12-28 · [PR #881](https://github.com/bregmar/Kotodama/pull/881) · Fiesta · Reglas especiales en los 70 minijuegos que faltaban
+
+Completa las 74 ediciones, incluidas las seis de equipo. Añade siete ambientes, instrucciones, cambios de mecánica y señales durante la partida. Las 74 ediciones terminaron en Chromium con reloj acelerado y sin gráficos ni sonido durante la simulación. Hubo 39 ensayos con mando y tacto simulados y 40 con CPU, contando cinco repeticiones. Las 18 capturas se renderizaron aparte. Pendiente de validación. Medir comprensión, dificultad y ventaja de la CPU con jugadores de distintas edades.
+
 ## 2026-12-28 · [PR #875](https://github.com/bregmar/Kotodama/pull/875) · Fiesta · Cuatro variantes jugables y decisiones para remontar
 
 Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobre nieve en Shinkansen y empujes en el festival de sumo. Pase de remontada y elección de amuleto en la recta final. 12 partidas simuladas con tres niveles y dos tipos de entrada. El modelo de economía compara diez tableros sin los sucesos de las otras ramas. Pendiente de validación. Contrastar dificultad con familias y repetir el balance con todos los encuentros. Los vídeos de instrucciones muestran los controles clásicos.
