@@ -1,0 +1,123 @@
+// node tools/fiesta-economia.js · Modelo emparejado, no reproduce una partida gráfica.
+// Cuatro rivales de igual habilidad. Turnos normales, atajos, minijuegos, tienda y
+// descuentos. No modela poderes, duelos, premios individuales ni eventos aleatorios.
+'use strict';
+const assert = require('node:assert/strict');
+global.window=global;
+global.document={addEventListener(){},createElement:()=>({getContext:()=>null})};
+global.localStorage={};
+global.K={games:{}};
+require('../vendor/three.js');
+const G=K.games;
+for(const f of ['boards','scene','scene2','nara','shibuya','mecanica','noche','jizo','mapa']) require('../fiesta-'+f+'.js');
+const E=G.FZ_ECONOMIA;
+const precios=Object.entries(G.FZ_ITEMS).sort((a,b)=>a[1].cost-b[1].cost); // importes disponibles en el mostrador
+const anterior=(s,id)=>id==='nara'?6:Math.min([20,25,30,35,40,45][s.bi]||20,s.rounds<=10?30:s.rounds<=15?35:45)-(s.fin5?5:0);
+function serie(bi,rounds,nuevo){
+  const {id}=G.FZ_BOARDS[bi], nara=id==='nara';
+  const {N,start,shrine}=G.FZ_LAYOUT[bi]();
+  const distancia=metas=>{
+    const d=N.map(()=>Infinity),q=metas.slice();
+    metas.forEach(k=>d[k]=0);
+    for(const k of q) N.forEach((v,j)=>{if(v.nx.includes(k)&&d[j]>d[k]+1){d[j]=d[k]+1;q.push(j)}});
+    return d;
+  };
+  const meta=distancia([shrine]), tienda=distancia(N.flatMap((v,i)=>v.k==='senbei'?[i]:[]));
+  const stats={saldo:0,sellos:0,cero:0,compras:0,riesgo:0,acumula:0};
+  const juegos=100;
+  for(let partida=0;partida<juegos;partida++){
+    let sem=14039+bi*139+partida;
+    const azar=()=>((sem=Math.imul(1664525,sem)+1013904223>>>0)/4294967296);
+    const pl=Array.from({length:4},()=>({pos:start,f:10,lan:0,senbei:false,items:[]}));
+    if(nuevo) E.expreso({bi,rounds,pl});
+    for(let r=1;r<=rounds;r++){
+      const s={bi,rounds,fin5:r>=rounds-4?{cheap:true}:null};
+      const precio=nuevo?E.precio(s):anterior(s,id);
+      const orden=[0,1,2,3];
+      for(let j=3;j>0;j--){const a=Math.floor(azar()*(j+1));[orden[a],orden[j]]=[orden[j],orden[a]]}
+      const equipo=azar()<.3;
+      for(const [i,p] of pl.entries()){
+        const tiro=()=>1+Math.floor(azar()*6);
+        const dado=tiro(),extra=tiro()+tiro(),compra=azar()<.7;
+        const pasos=dado+(p.items.pop()==='dado3'?extra:0);
+        for(let k=0;k<pasos;k++){
+          const d=nara&&!p.senbei?tienda:meta;
+          const nx=N[p.pos].nx.filter(j=>!N[j].tide||r%2===0);
+          const saldo=p.f-(p.senbei?0:precio);
+          const elegir=nx.filter(j=>!N[j].cost||N[j].cost<=saldo).sort((a,b)=>d[a]-d[b]);
+          p.pos=elegir[0]??N[p.pos].nx[0];
+          const v=N[p.pos];
+          p.f-=v.cost||0;
+          if(v.k==='senbei'&&!p.senbei&&p.f>=precio){p.senbei=true;p.f-=precio}
+          if(p.pos===shrine&&(nara?p.senbei:p.f>=precio)){
+            if(!nara)p.f-=precio;
+            p.senbei=false;p.lan++;
+          }
+        }
+        const t=N[p.pos].k;
+        if(['start','jct','blue'].includes(t))p.f++;
+        if(t==='red')p.f=Math.max(0,p.f-(s.fin5?2:3));
+        if(t==='shop'&&compra){
+          const reserva=p.senbei?0:precio;
+          const gasto=nuevo?E.disponible(s,p):p.f-(p.f>precio+10?0:precio);
+          const cuesta=precios.filter(([k,v])=>(!nuevo||k!=='azar')&&v.cost<=gasto).pop()?.[1].cost;
+          if(cuesta){
+            p.f-=cuesta;stats.compras++;
+            if(p.f<reserva)stats.riesgo++;
+          }
+        }
+        assert(p.f>=0);
+        p.f+=(equipo?[7,7,0,0]:[9,3,1,0])[orden[i]];
+      }
+    }
+    for(const p of pl){
+      stats.saldo+=p.f;stats.sellos+=p.lan;
+      if(p.lan===0)stats.cero++;
+      if(p.f>=40)stats.acumula++;
+    }
+  }
+  return stats;
+}
+// 100 partidas por combinación. Son las mismas semillas para ambos reglamentos.
+// Las compras restan el coste. No se simula el uso de los artículos comprados.
+// El expreso se usa en los dos primeros turnos. Las CPU sencillas pueden esperar.
+console.log('Mapa, rondas, saldo medio, sellos medios, % sin sello, % con 40+ fichas, compras que gastan la reserva / reglas nuevas');
+let riesgo=0,antes=0,despues=0;
+G.FZ_BOARDS.forEach(({id},bi)=>{
+  for(const n of [10,15,25]){
+    const a=serie(bi,n,false),b=E?serie(bi,n,true):a;
+    const dato=x=>[x.saldo/400,x.sellos/400,x.cero/4,x.acumula/4,x.riesgo].map(v=>+v.toFixed(2)).join(' ');
+    console.log(id,n,dato(a),'/',dato(b));
+    riesgo+=b.riesgo;
+    if(n===10){
+      antes+=a.cero;despues+=b.cero;
+      assert(b.cero<=a.cero,id+' empeora la llegada al primer sello');
+    }
+    if(n===25 && ['kasuga','zojoji','shibuya'].includes(id)){
+      assert(b.acumula < a.acumula,id+' no reduce saldos altos');
+      assert(b.cero<=8,id+' deja más del 2 % de jugadores sin sello');
+    }
+  }
+});
+assert.equal(riesgo,0);
+assert(despues < antes);
+console.log('Sin sello en 10 rondas (de 4000 jugadores):',antes,despues);
+const k=id=>G.FZ_BOARDS.findIndex(b=>b.id===id);
+const s={bi:k('shibuya'),rounds:10,pl:[{items:[]},{hc:1,items:['dado2','azar']}]};
+assert(E.expreso(s));
+assert.deepEqual(s.pl.map(p=>p.items),[['dado3','dado3'],['dado3','azar','dado3']]);
+assert.equal(E.expreso({...s,rounds:15}),false);
+assert.equal(E.expreso({...s,bi:k('nara')}),false);
+assert.equal(E.reserva({bi:k('nara')},{f:10,senbei:true}),0);
+assert.equal(E.disponible({bi:k('nara')},{f:10,senbei:true}),4);
+assert.equal(E.disponible({bi:k('nara')},{f:10}),4);
+assert.equal(E.precio({...s,fin5:{cheap:true}}),15);
+assert.equal(E.precio({...s,rounds:25}),30);
+for(let bi=0;bi<G.FZ_BOARDS.length;bi++) for (const rounds of [10,15,20,25]) {
+  const precio=E.precio({bi,rounds});
+  assert(precio>0);
+  for(let f=0;f<=120;f++){
+    const libre=E.disponible({bi,rounds},{f});
+    assert.equal(libre,Math.max(0,f-precio));
+  }
+}

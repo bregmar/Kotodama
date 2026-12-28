@@ -508,7 +508,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   // Un destino HDR 4x de 3,2 Mpx puede necesitar otros 153,6 MB solo
   // para sus muestras de color y profundidad. Conservar la resolución nativa
   // y el mapa de profundidad, y prescindir de esa copia en pantallas densas.
-  const ahorro = localStorage.kFzAhorro !== '0';
+  const ahorro = localStorage.kFzAhorro !== '0', clasico = localStorage.kFzRitmoGPU==='0';
   const muestras = () => ahorro && sz.x * sz.y >= 1200000 &&
     (r.getPixelRatio?.() || 1) >= 1.35 ? 0 : 4;
   const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, {
@@ -569,7 +569,9 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     const filtro = s.userData.look ? P.halo : P.blur;
     filtrar(cam, filtro, P.a, P.b, 1, 0);
     filtrar(cam, filtro, P.b, P.a, 0, 1);
-    if (filtro === P.blur) {
+    // Con carga alta reutilizar la primera convolución para el brillo
+    // del minijuego, sin sacrificar la profundidad ni la nitidez del HUD.
+    if (filtro === P.blur && (P.escala===1 || clasico)) {
       filtrar(cam, filtro, P.a, P.b, 2, 0);
       filtrar(cam, filtro, P.b, P.a, 0, 2);
     }
@@ -1099,41 +1101,65 @@ const juice = (o, dt, t, on) => { const U = o.userData;
 // ---------- conectar con el escenario (Stage) ----------
 // activo = interruptor encendido y la escena actual es el tablero (marcada con userData.look)
 L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
-  let anterior = 0, suma = 0, n = 0, lentas = 0, buenas = 0, espera = performance.now() + 4000;
-  // El posproceso retiene cinco superficies aunque se deje de dibujar.
-  // Conservarlas en pantalla dividida, que solo lo interrumpe temporalmente.
+  // Una bajada sostenida en un juego no debe quitar el color y el relieve
+  // a todos los siguientes. Distinguir sobrecarga de fallos reales de WebGL.
+  const adaptativo = localStorage.kFzRitmoGPU !== '0';
+  const ajustes = new WeakMap();
+  let escena, perfil;
+  let anterior = 0, suma = 0, n = 0, lentas = 0, buenas = 0, saltos = 0;
+  let espera = performance.now() + 4000;
+  const reiniciar = () => { suma=n=lentas=buenas=saltos=0; };
   const soltarPost = () => {
-    const anterior = P;
+    const viejo = P;
     P = null;
-    try { anterior?.dispose(); } catch (e) { window.kLogErr?.(e, 'fiesta-posproceso'); }
+    try { viejo?.dispose(); } catch (e) { window.kLogErr?.(e, 'fiesta-posproceso'); }
   };
   const ajustar = on => {
-    // dt incluye cámara lenta y aceleración del juego. Medir tiempo real.
     const ahora = performance.now(), paso = ahora - anterior;
     anterior = ahora;
-    if (!on || !P || L.keep || document.hidden || paso > 250 || paso <= 0 || ahora < espera) {
-      suma = n = lentas = buenas = 0;
+    if (escena !== st.s) {
+      const primera = !escena;
+      escena = st.s;
+      perfil = ajustes.get(escena);
+      if (!perfil) {
+        perfil = { escala:1, directo:false, rebotes:0 };
+        ajustes.set(escena,perfil);
+      }
+      if (P) P.escala = perfil.escala;
+      if (!primera) espera = ahora + 1200;
+      reiniciar();
+      return;
+    }
+    // El reloj de la animación puede ir a cámara lenta o acelerado. Este
+    // presupuesto mide el intervalo real, nunca la duración de un gesto.
+    if (!on || !P || L.keep || document.hidden || window.kPause?.paused ||
+        paso > 250 || paso <= 0 || ahora < espera) {
+      reiniciar();
       return;
     }
     suma += paso;
+    if (paso > 32) saltos++;
     if (++n < 90) return;
-    const ms = suma / n;
-    n = suma = 0;
-    lentas = ms > 1000 / (P.escala === 1 && P.w * P.h >= 1e6 ? 52 : 33) ? lentas + 1 : 0;
-    buenas = ms < 1000 / 58 ? buenas + 1 : 0;
-    if (lentas >= 2) {
-      if (P.escala === 1 && P.w * P.h >= 1e6) {
-        P.escala = .85;
+    const ms = suma/n, irregular = adaptativo && saltos >= 14;
+    n = suma = saltos = 0;
+    const grande = P.escala===1 && P.w*P.h>=1e6;
+    lentas = ms>1000/(grande ? 52 : 33) || (grande && irregular) ? lentas+1 : 0;
+    buenas = ms<1000/58 && !irregular ? buenas+1 : 0;
+    if (lentas>=2) {
+      if (grande) {
+        P.escala = perfil.escala = .85;
         espera = ahora + 1500;
-      } else if (ms > 1000 / 33) {
-        A.failed = true;
-        console.warn('FZ_LOOK: posproceso apagado por rendimiento');
+      } else if (ms>1000/33) {
+        if (adaptativo) perfil.directo=true;
+        else A.failed=true;
       }
-      lentas = 0;
-    } else if (P.escala < 1 && buenas >= 6) {
-      P.escala = 1;
-      espera = ahora + 3000;
-      buenas = 0;
+      reiniciar();
+    } else if (P.escala<1 && buenas>=6+perfil.rebotes*4) {
+      P.escala = perfil.escala = 1;
+      // Tras recuperar detalle, pedir más tiempo estable si vuelve a caer.
+      if (adaptativo) perfil.rebotes=Math.min(3,perfil.rebotes+1);
+      espera=ahora+3000;
+      reiniciar();
     }
   };
   const sombra = contactos(st);
@@ -1145,10 +1171,10 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
-      if (P && (A.failed || st.noLk || !L.on)) soltarPost();
+      if (P && (A.failed || perfil?.directo || st.noLk || !L.on)) soltarPost();
     },
-    render: (r, s, cam) => { if (!A.active() || A.failed) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) P = post(r); if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
+    render: (r, s, cam) => { if (!A.active() || A.failed || perfil?.directo) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) { P = post(r); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
     track: (o) => { L.dress(o); (A.objs = A.objs || []).push(o); },
-    dispose: () => { soltarPost(); try { sombra.dispose(); } catch (e) { } } };
+    dispose: () => { soltarPost(); escena=perfil=null; try { sombra.dispose(); } catch (e) { } } };
   return A; };
 })();

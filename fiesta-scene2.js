@@ -271,6 +271,11 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
   st.upd.push((t) => { sea.material.map.offset.set(t * .004, t * .006); });
   // mar de consola (mismo sombreador que los tableros 1-3: olas, reflejo del cielo, orilla clara y espuma que late en la arena)
   const FX2 = G.FZ_FX2; let seaFx = null; if (FX && FX2 && !(window.localStorage && localStorage.kFzPul === '0')) { const wm = FX2.waterMat(st, Object.assign({ cielo: w.mood, deep: 0x0a5fb4, shallow: 0x3fd8ea, sky: 0x5ab4ee, op: .92 }, w.seaFx || {}));
+    // En los planos altos el borde de la malla de tierra se veía a través
+    // del mar. Solo el mar abierto cubre ese fondo. Los estanques y canales
+    // conservan transparencia para sus peces y reflejos.
+    wm.transparent = false;
+    wm.depthWrite = true;
     seaFx = new TH.Mesh(FX2.waterGrid(-(w.gw || 72) / 2, (w.gw || 72) / 2, -(w.gd || 58) / 2, (w.gd || 58) / 2, .5, (x, z) => -.9 - H(w, x, z), 150), wm); seaFx.position.y = -.9; seaFx.renderOrder = 1; s.add(seaFx); sea.position.y = -3.5; }
   // terreno por alturas con color por pendiente (pasto, roca, arena)
   const gw = w.gw || 72, gd = w.gd || 58, gx = Math.round(gw * 2.5), gz = Math.round(gd * 2.5), pg = new TH.PlaneGeometry(gw, gd, gx, gz); pg.rotateX(-Math.PI / 2); const pa = pg.attributes.position;
@@ -487,7 +492,49 @@ const occl = (st, S, o) => { if (!S.occ) { S.occ = []; const TH = T(), v = new T
     S.occ.forEach(q0 => { const q = q0.position, k = Math.max(0, Math.min(1, ((q.x - c.x) * ab.x + (q.y + 2 - c.y) * ab.y + (q.z - c.z) * ab.z) / L2)); const px = c.x + ab.x * k - q.x, py = c.y + ab.y * k - q.y - 2, pz = c.z + ab.z * k - q.z; q0.visible = !(k < .92 && px * px + py * py + pz * pz < 7) && c.distanceTo(q) > 4; }); }); }
   S.occ.push(o); };
 const shadowAll = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
-const one = (fn, wind = .045) => { const M = G.FZ_FX2?.follaje?.() || Merge(); fn(M); const m = M.mesh({ ao: true, mat: G.FZ_FX ? G.FZ_FX.vmat('tree', { flatShading: true, roughness: .85 }, wind) : null }); const g = new (T().Group)(); g.add(m); return g; };
+const one = (fn, wind = .045) => { const M = G.FZ_FX2?.follaje?.() || Merge(); fn(M); const m = M.mesh({ ao: true, mat: G.FZ_FX ? G.FZ_FX.vmat('tree', { flatShading: !G.FZ_FX2?.bosque, roughness: .85 }, wind) : null }); const g = new (T().Group)(); g.add(m); return g; };
+// Corteza del kuromatsu y del arce. Nervaduras desde las raíces hasta la
+// última bifurcación, con la madera más fría donde se separan las ramas.
+const troncos = {};
+const tronco = especie => {
+  if(troncos[especie]) return troncos[especie];
+  const anillos = especie==='niwaki'
+    ? [[.03,-.08,.04,.302],[.01,.26,0,.17],[-.16,.83,.08,.134],[.13,1.26,.03,.118],[-.064,1.76,-.07,.088],[.035,2.38,0,.045]]
+    : especie==='cedro'
+    ? [[0,-.08,0,.286],[0,.24,0,.154],[.05,.86,0,.127],[0,2.42,.02,.042]]
+    : [[.02,-.08,0,.34],[-.04,.23,.01,.198],[.11,.74,0,.147],[-.105,1.32,-.01,.099],[-.13,1.94,.06,.044]];
+  return troncos[especie]=pintar(tri=>{
+    const tintes=[0x884131,0x552d2c,0xa25437,0x5b302c,0x7d4035,0xbf7043,0x77412e,0x4c2631];
+    // Redondear el cambio de dirección manteniendo raíces y último nudo.
+    const curva=[anillos[0]];
+    for(let i=1;i<anillos.length-1;i++) {
+      for(const lado of [-1,1]) curva.push(anillos[i].map((v,j)=>.84*v+.16*anillos[i+lado][j]));
+    }
+    curva.push(anillos[anillos.length-1]);
+    const aro=curva.map(([x,y,z,r],i)=>tintes.map((c,k)=>{
+      const a=k*Math.PI/4+.21*Math.sin(i+k*.22);
+      const d=(i===0 && k%2 ? 1.25:1)*r;
+      return [x+Math.cos(a)*d,y,z+Math.sin(a)*d,i===0 ? 0x392435 : c];
+    }));
+    for(let i=1;i<aro.length;i++) {
+      const a=aro[i-1], b=aro[i];
+      for(let j=0;j<a.length;j++) {
+        const k=(j+1)%a.length;
+        tri(a[j],b[j],b[k]); tri(a[j],b[k],a[k]);
+      }
+    }
+  });
+};
+// Las ramas se abren en Y, su arranque se hunde en el tronco y el
+// último tramo termina dentro de la copa, incluso con viento.
+const horquilla = (M,s,inicio,punta,r,giro)=>{
+  const [x,y,z]=punta;
+  const punto=([u,h,v])=>[u*s,h*s,v*s];
+  const codo=[x*.67+inicio[0]*.33+z*.13,y*.61+inicio[1]*.39-.073,z*.67+inicio[2]*.33-x*.13];
+  M.seg(punto(inicio),punto(codo),r*s,0,0x80462f,'cyl6');
+  M.seg(punto(codo),punto(punta),r*.69*s,0,0x9a5333,'cyl6');
+  M.seg(punto(codo),punto([x+.196*Math.sin(giro),y+.061,z+.196*Math.cos(giro)]),r*.44*s,0,0x733e27,'cyl6');
+};
 // Momiji. Un racimo cerrado con tres hojas plegadas en su contorno.
 // Una plantilla por color de las paletas del tablero. addG lee los atributos
 // en CPU, solo la malla combinada se envía a la GPU.
@@ -545,26 +592,104 @@ const maple = (s = 1, cols) => one(M => {
     }
     return;
   }
-  // Cinco ramas bajas, tres racimos intermedios y una cima. En total,
-  // 9 × 102 triángulos de copa + 192 de madera (antes eran 1112).
+  // Cinco ramas bajas, tres racimos intermedios y una cima.
   const giro = sR(0, 6.28), oro = sr() < .3, nudo = [.11 * s, .74 * s, 0];
   const gama = cols || (oro ? [0xee5215, 0xff8324, 0xffb937] : [0xd50f27, 0xef2416, 0xff6616]);
-  M.seg([0, -.08 * s, 0], nudo, .204 * s, 0, 0x88503a);
-  M.seg(nudo, [-.13 * s, 1.94 * s, .06 * s], .11 * s, 0, 0x80402e, 'cyl6');
+  const bosque=G.FZ_FX2.bosque;
+  if(bosque) M.addG(tronco('arce'),0,0,0,0,null,s);
+  else {
+    M.seg([0, -.08 * s, 0], nudo, .204 * s, 0, 0x88503a);
+    M.seg(nudo, [-.13 * s, 1.94 * s, .06 * s], .11 * s, 0, 0x80402e, 'cyl6');
+  }
+  const copa=(tono,x,h,z,a,r)=>{
+    if(bosque) M.add('momiji',x,h,z,r*1.97,r*1.4,r*1.75,tono,a,.085*Math.sin(a),.106*Math.cos(a));
+    else M.addG(racimo(tono),x,h,z,a,null,r);
+  };
   // Las mismas 36 muestras del generador del tablero (2 + 8×4 + 2).
   for (let i = 0; i < 8; i++) {
     const bajo = i < 5, a = giro + i * 2 * Math.PI / (bajo ? 5 : 3) + sR(-.12, .12);
     const d = (bajo ? .71 : .45) * s, x = d * Math.cos(a), z = d * Math.sin(a);
     const h = ((bajo ? 1.55 : 1.99) + sR(-.18, .18)) * s, r = sR(.54, .65) * s;
     const tono = cols ? pick(cols) : gama[(bajo ? 0 : 1) + (sr() < .31 ? 1 : 0)];
-    if (bajo) M.seg(nudo, [x, h, z], .085 * s, 0, 0x874732);
-    M.addG(racimo(tono), x, h, z, -a + h * 3, null, r);
+    if (bosque) {
+      if(bajo) horquilla(M,s,[.11,.74,0],[x/s,h/s,z/s],.079,a);
+      else M.seg([-.105*s,1.32*s,-.01*s],[x,h,z],.052*s,0,0x7a442f,'cyl6');
+    } else if (bajo) M.seg(nudo, [x, h, z], .085 * s, 0, 0x874732);
+    copa(tono,x,h,z,-a+h*3,r);
   }
-  M.addG(racimo(gama[2] ?? gama[0]), -.12 * s, sR(2.22, 2.38)*s, .06 * s, giro, null, sR(.59, .68)*s);
+  copa(gama[2] ?? gama[0], -.12 * s, sR(2.22, 2.38)*s, .06 * s, giro, sR(.59, .68)*s);
 });
-const pine2 = (s = 1) => one(M => { M.add('cyl', 0, .5 * s, 0, .3 * s, 1 * s, .3 * s, 0x6b4423); for (let k = 0; k < 3; k++) M.add('cone', 0, (1.3 + k * .6) * s, 0, (2.2 - k * .56) * s, 1.3 * s, (2.2 - k * .56) * s, shade(0x2f7d4a, k * .03), sR(0, 6)); });
-const niwaki = (s = 1) => one(M => { M.add('cyl', 0, 1.1 * s, 0, .28 * s, 2.2 * s, .28 * s, 0x5a3d26, 0, 0, .12); [[0, 2.4, 0, .9], [.8, 1.7, .2, .65], [-.7, 1.3, -.2, .6], [.3, 1, .7, .5]].forEach(([x, y, z, r]) => { M.add('sph', x * s, y * s, z * s, r * 2 * s, r * .9 * s, r * 2 * s, shade(0x2f7a3e, sR(-.03, .03))); if (x) M.add('cyl', x / 2 * s, y * s - .05, z / 2 * s, .1 * s, Math.hypot(x, z) * s, .1 * s, 0x5a3d26, -Math.atan2(z, x), 0, Math.PI / 2); }); });
-const bamboo = (n = 7) => one(M => { for (let k = 0; k < n; k++) { const h = sR(4, 6.5), x = sR(-1, 1), z = sR(-1, 1); M.add('cyl6', x, h / 2, z, .15, h, .15, 0x7fb046); M.add('ico', x, h, z, 1.2, .6, 1.2, 0x9ccf5a, sR(0, 6)); } });
+const pine2 = (s = 1) => one(M => {
+  if(!G.FZ_FX2?.bosque || !M.addG) {
+    M.add('cyl',0,.5*s,0,.3*s,s,.3*s,0x6b4423);
+    for(let k=0;k<3;k++) M.add('cone',0,(1.3+k*.6)*s,0,(2.2-k*.56)*s,1.3*s,(2.2-k*.56)*s,shade(0x2f7d4a,k*.03),sR(0,6));
+    return;
+  }
+  // Tres muestras como antes. El crecimiento en espiral rompe el cono
+  // y deja huecos irregulares de sombra entre pisos de ramas.
+  const a=sR(0,6), b=sR(0,6), c=sR(0,6);
+  M.addG(tronco('cedro'),0,0,0,a,null,s);
+  const niebla=[0x104e43,0x146345,0x20794e,0x378b51,0x5c9c43];
+  for(let k=0;k<5;k++) {
+    const t=a+2.4*k+.23*Math.cos(k+b), r=s*(2.08-.346*k);
+    M.add('cone',Math.cos(t)*s*.08,s*(1.025+.388*k),Math.sin(t)*s*.08,
+      r,s*(.83+k*.053),r*.88,niebla[k],t,.083*Math.sin(c+k),.08*Math.sin(t));
+  }
+});
+const niwaki = (s = 1) => one(M => {
+  const bosque=G.FZ_FX2?.bosque && M.addG;
+  if(bosque) M.addG(tronco('niwaki'),0,0,0,0,null,s);
+  else M.add('cyl',0,1.1*s,0,.28*s,2.2*s,.28*s,0x5a3d26,0,0,.12);
+  const copas=[[0,2.4,0,.9],[.8,1.7,.2,.65],[-.7,1.3,-.2,.6],[.3,1,.7,.5]];
+  const nudos=[null,[.13,1.26,.03],[-.16,.83,.08],[-.16,.83,.08]];
+  copas.forEach(([x,y,z,r],i)=>{
+    const tono=sR(-.03,.03);
+    if(!bosque) {
+      M.add('sph',x*s,y*s,z*s,r*2*s,r*.9*s,r*2*s,shade(0x2f7a3e,tono));
+      if(x) M.add('cyl',x/2*s,(y-.05)*s,z/2*s,.1*s,Math.hypot(x,z)*s,.1*s,0x5a3d26,-Math.atan2(z,x),0,Math.PI/2);
+      return;
+    }
+    const a=2.4*i+tono*9;
+    if(i) horquilla(M,s,nudos[i],[x,y,z],.086,a);
+    M.add('sph',x*s,y*s,z*s,r*2*s,r*.875*s,r*1.65*s,shade(0x146745,tono),a,.094*Math.cos(a));
+    M.add('sph',(x-.14*r)*s,(y+.162*r)*s,(z-.122*r)*s,r*1.63*s,r*.69*s,r*1.43*s,shade(0x509334,tono),a+1);
+  });
+});
+// Haz de ocho hojas lanceoladas. El reverso sigue visible desde el camino.
+let bambu;
+const penacho = () => {
+  if(bambu) return bambu;
+  const T3=T(), p=[], fuerza=[];
+  const vert = ([x,y,z,f])=>{p.push(x,y,z); fuerza.push(f);};
+  const tri = (a,b,c)=>{for(const v of [a,b,c,c,b,a]) vert(v);};
+  for(let i=0;i<8;i++){
+    const a=2.4*i, c=Math.cos(a), s=Math.sin(a);
+    const hoja=(t,w,y,f)=>[t*c-w*s,y,t*s+w*c,f];
+    const base=hoja(0,0,0,1), l=hoja(.282,.076,.13,1.42), r=hoja(.282,-.065,.134,1.42);
+    const fin=hoja(.51+.107*Math.sin(i),.03,.026+.171*Math.cos(i),2);
+    tri(base,l,r); tri(r,l,fin);
+  }
+  bambu=new T3.BufferGeometry();
+  bambu.setAttribute('position',new T3.Float32BufferAttribute(p,3));
+  bambu.setAttribute('brote',new T3.Float32BufferAttribute(fuerza,1));
+  bambu.computeVertexNormals();
+  return bambu;
+};
+const bamboo = (n = 7) => one(M => {
+  for(let k=0;k<n;k++) {
+    const h=sR(4,6.5), x=sR(-1,1), z=sR(-1,1), a=sR(0,6);
+    M.add('cyl6',x,h/2,z,.15,h,.15,0x7fb046);
+    if(!G.FZ_FX2?.bosque || !M.addG) {
+      M.add('ico',x,h,z,1.2,.6,1.2,0x9ccf5a,a);
+      continue;
+    }
+    for(let i=0;i<3;i++) {
+      const y=h-.09-h*.187*i;
+      M.add('cyl6',x,y,z,.174,.059,.174,0xbaca63);
+      M.addG(penacho(),x,y,z,a+i*2.39,[0x97ce45,0x53a23b,0x4e933e][i],1.2-i*.16);
+    }
+  }
+});
 const rocks = (M, x, y, z, s = 1, col = 0x8a8f8c) => { for (let k = 0; k < 3; k++) M.add('ico', x + sR(-.5, .5) * s, y + .15 * s, z + sR(-.5, .5) * s, sR(.5, 1) * s, sR(.4, .8) * s, sR(.5, 1) * s, shade(col, sR(-.06, .06)), sR(0, 6)); };
 const bush = (M, x, y, z, s = 1, col = 0x3f9a3a, flw) => {
   for (let k=0;k<3;k++) {

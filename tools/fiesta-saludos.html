@@ -1,0 +1,60 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><base href="../">
+<link rel="icon" href="data:,"><title>Fiesta · Sonido de encuentro</title>
+<style>
+*{box-sizing:border-box}body{background:#121427;color:#fff4d8;font:16px/1.4 system-ui;margin:0}
+main{width:min(94%,880px);margin:4vh auto}small{font-weight:bold;letter-spacing:2px;color:#90ead3}
+h1{font-size:clamp(24px,4vw,36px);margin:.5em 0}article{padding:10px 16px;background:#232946;border-radius:16px;margin:12px auto}
+canvas{width:100%;height:78px;display:block}b{color:#ffd27b}span{float:right}p{color:#c6cce2}
+</style>
+<main><small>KOTODAMA · FIESTA</small><h1>Al compartir una casilla</h1>
+<p>Señal del saludo y la respuesta del compañero. Dos segundos por encuentro, sin música ni sonido de fondo.</p>
+<section></section></main>
+<script>let a;const K={games:{},ac:()=>a,sfx:{on:true}};</script>
+<script src="voces.js"></script><script src="fiesta-oido.js"></script>
+<script>
+(async()=>{
+ const G=K.games, st={s:{}},S={st,board:st.s,pl:[{},{}]};
+ G._fz=()=>S;
+ const registros=[];
+ // Un mismo guion sin conectar el audio a los altavoces del dispositivo.
+ const ctx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ const random=Math.random;
+ Math.random=()=>.31;
+ const loop=[
+   ['neko','hakuryu','Gato y dragón'],['kappa','samurai','Kappa y samurái'],['tengu','kodama','Tengu y Kodama']
+ ];
+ for(const [pj,otro,titulo] of loop){
+   a=new ctx(1,48000,24000);
+   S.pl=[pj,otro].map(pj=>({c:{pj},pos:9}));
+   // Cada fila es la primera visita de una partida independiente.
+   G._fz=()=>partida;
+   const partida={...S};
+   let llamado=false;
+   const crear=a.createBufferSource.bind(a);
+   a.createBufferSource=()=>{llamado=true;return crear()};
+   G.FZ_OIDO.encuentro?.(partida,0,1);
+   if(G.FZ_OIDO.encuentro)for(let i=0;i<80&&!llamado;i++)await new Promise(r=>setTimeout(r,25));
+   const b=await a.startRendering(),v=b.getChannelData(0);
+   const item=document.createElement('article');
+   item.innerHTML='<b>'+titulo+'</b><span></span><canvas width="840" height="96"></canvas>';
+   document.querySelector('section').append(item);
+   const c=item.querySelector('canvas').getContext('2d');
+   let pico=0,fin=0;
+   for(let j=0;j<840;j++){
+     let h=0;
+     for(let i=Math.floor(j*v.length/840);i<Math.floor((j+1)*v.length/840);i++)h=Math.max(h,Math.abs(v[i]));
+     if(h>.002)fin=(j+1)*2000/840;
+     pico=Math.max(h,pico);
+     c.fillStyle=h>.002?'#89ebd0':'#505c85';
+     h=Math.min(46,114*h);
+     c.fillRect(j,48-h,1,1+2*h);
+   }
+   item.querySelector('span').textContent=fin?Math.round(fin)+' ms':'Sin saludo';
+   registros.push([titulo,pico,fin]);
+ }
+ Math.random=random;
+ window.resultado=registros;
+ if(G.FZ_OIDO.encuentro && registros.some(x=>x[1]<=.005||x[1]>=1))throw Error('Revisar niveles de saludo');
+})();
+</script></html>
