@@ -160,6 +160,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     // cuando la cuerda se tensa en vuelo, la bola vuelve a ser péndulo conservando su movimiento
     const toSwing = (p) => { const dx = p.pos.x - piv.x, dy = p.pos.y - piv.y, th = Math.atan2(dx, -dy), w = wOf(p), dth = (p.vel.x * Math.cos(th) + p.vel.y * Math.sin(th)) / L;
       p.A = Math.min(1.4, Math.hypot(th, dth / w)); p.ph = Math.atan2(th, dth / w); p.s = 'swing'; if (Math.abs(dth) > 2) C.tone(140, 0, .06, 'sine', .06, 90); };
+    let compas;
     const step = (t, dt) => { P.forEach((p, i) => { const c = CUPS[p.lv], b = p.ball;
         p.jerk = Math.max(0, p.jerk - dt); const jk = p.jerk > 0 ? Math.sin((1 - p.jerk / .22) * Math.PI) : 0; p.ken.position.y = KY - jk * .12; p.ken.rotation.z = 0;
         let pr = null;
@@ -183,6 +184,16 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
         const hot = !!pr && Math.abs(pr.x - c[2]) <= c[4]; p.ring.position.set(c[2], yLand(p) - R * .35, 0); p.ring.scale.setScalar(c[4] / .17 * (hot ? 1.18 : 1 + Math.sin(t * 7) * .06)); p.ring.material.color.setHex(hot ? 0x3dff6a : 0xffd23a); p.ring.material.opacity = p.s === 'swing' ? .95 : .45;
         // La trayectoria y la copa se encienden juntas. No depender solo del color.
         const vis = !!pr && pr.t;
+        if (compas && !p.cpu && st._fzGo) {
+          // El aro del mando sigue el error de la parábola. Durante el
+          // vuelo no se pide otro toque y se muestra el resultado al encajar.
+          const cerca = pr && Math.abs(pr.x-c[2]) < 2*c[4];
+          const pista = p.s==='sit' ? (p.complete?'¡Serie!':'¡Encajó!') :
+            p.s==='fly' ? (p.noCatch?'Vuelve':'En vuelo') :
+            hot ? '¡Ya! +'+c[1] : cerca ? 'Casi' : p.fallos>=2 ? 'Más lento' : 'Espera';
+          const pulso = pr ? 1-Math.max(0,Math.abs(pr.x-c[2])-c[4])/1.1 : +(p.s==='sit');
+          compas(i,pista,p.s==='sit'?'acierto':hot?'toca':'espera',Math.max(0,pulso));
+        }
         if (!p.cpu && p.caliente !== hot) {
           p.caliente = hot;
           if (hot && st._fzGo) tg.set(i, '<b>' + p.pts + '</b> <small>¡Ya! +' + c[1] + '</small>');
@@ -191,9 +202,14 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
         p.dots.forEach((d, k) => { d.visible = vis; if (!vis) return; const tt = pr.t * (k + 1) / (p.dots.length + 1); d.position.set(pr.bx + pr.vx0 * tt, pr.by + VY0 * tt - GR * tt * tt / 2, ZF * (1 - tt / pr.t)); d.scale.setScalar(.6 + k / p.dots.length * .8 + (hot ? .48 : 0)); });
         p.end.visible = vis; if (vis) { p.end.position.set(pr.x, yLand(p) - R * .3, 0); p.end.material.color.setHex(hot ? 0x3dff6a : col(i)); } }); tg.place(); };
     step(0, 0); const pre = setInterval(() => !window.kPause?.paused && step(0, .016), 16); // ya se mece durante la cuenta regresiva
-    const off = C.pads(S0.pl, 'tap', tap); await sleep(60); fit(); await C.countdown(); clearInterval(pre); st._fzGo = true; const ck = F.clock(D);
+    const off = C.pads(S0.pl, 'tap', tap);
+    compas = G.FZ_COMPAS?.(S0.pl);
+    await sleep(60); fit(); await C.countdown(); clearInterval(pre); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(Math.min(D,t));
-      if (t >= D) st._fzGo = false;
+      if (t>=D && st._fzGo) {
+        st._fzGo=false;
+        P.forEach((p,i)=>compas?.(i,p.s==='fly' && !p.noCatch?'En vuelo':'Fin','espera',0));
+      }
       // Un lanzamiento válido antes del cero puede completar la parábola.
       // Sin nuevas entradas, tampoco se sortean tiros tardíos de la CPU.
       step(t, Math.min(dt, .05));
