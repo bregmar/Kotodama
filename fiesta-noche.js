@@ -37,6 +37,8 @@ const layout = () => { const X = G.FZ_S2, g = X.graph(); X.seed(97); const blob 
   const jB = nr(23.4, 6.5); g.branch(jB, nr(16.5, -14.8), [[18.6, 3.4], [12.6, 1.6], [9.6, -3.6], [11.4, -9.2]], pat('rbeb'));
   // C: senda del bosque de cedros por el oeste
   const jC = nr(-23.4, 6.5); g.branch(jC, nr(-9, 15.2), [[-19, 9.6], [-14.6, 6.6], [-12.4, 10.8]], pat('bib'));
+  // Mismos índices, caminos y ruleta al volver de una partida anterior.
+  for(const at of [12, 30])if(g.N[at].k==='evt')Object.assign(g.N[at],{k:'bev',ev:'ruleta'});
   return X.finalize('kasuga', g, w, { start: L[0], shrine: sh }); };
 
 // ---------- piezas ----------

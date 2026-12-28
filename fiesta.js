@@ -1711,7 +1711,7 @@ const hud = () => {
       bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
         (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
         (G.FZ_DESPERTAR?.ficha?.(S,i) || '') +
-        (p.escudoFarol ? '<s class="fz-don" title="Amparo contra una roja o el zorro"><svg viewBox="0 0 32 32"><path fill="#ffd95e" d="M8 4h16v4H8zM8 24h16v4H8zM7 9h18q7 7 0 14H7Q0 16 7 9"/><path fill="#be3e39" d="M13 10h6v12h-6z"/></svg></s>' : '');
+        (p.escudoFarol ? '<s class="fz-don" title="'+(p.escudoFarol==='shishi'?'Amparo contra un remolino':'Amparo contra una roja o el zorro')+'"><svg viewBox="0 0 32 32"><path fill="#ffd95e" d="M8 4h16v4H8zM8 24h16v4H8zM7 9h18q7 7 0 14H7Q0 16 7 9"/><path fill="#be3e39" d="M13 10h6v12h-6z"/></svg></s>' : '');
     }
   });
   const r = $('#fzround');
@@ -3687,11 +3687,11 @@ const turnOf = async (i) => {
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
   await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
-  const defensa = (t === 'red' || t === 'fox') && (G.FZ_VIAJES?.proteger(p,t) || G.FZ_DESPERTAR?.usar?.(S,i,t));
+  const defensa = G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
   if (defensa) {
     hud(); act(p.obj,'cheer',1.2);
-    await banner('<b>'+defensa.nombre+'</b><small>'+(t === 'fox' ? 'El zorro pasó de largo' : 'No pierdes fichas')+'</small>',1420,'gold nb');
+    await banner('<b>'+defensa.nombre+'</b><small>'+(t === 'rev' ? 'Te quedas en tu casilla' : t === 'fox' ? 'El zorro pasó de largo' : 'No pierdes fichas')+'</small>',1420,'gold nb');
     if (S?.pl[i] !== p) return;
   }
   else if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
@@ -3700,7 +3700,8 @@ const turnOf = async (i) => {
   else if (t === 'prz') await prizeSpace(i);
   else if (t === 'bev') { if(G.FZ_ESTRELLA) G.FZ_ALBUM?.travesura(S,i,'vuelo'); p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (G.FZ_ESTRELLA) { try { await G.FZ_ESTRELLA.play(i, { S, act, focus, sfx }, S.nodes[p.pos], G.FZ_BOARDS[S.bi].id); } catch (e) { console.warn('estrella', e); } if (S !== turno) return; } /* cinemática de la estrella dorada (fiesta-estrella.js) */ const A = { ...mecA(), stepBadge };
     if (!await G.FZ_VIAJES?.visitar(i, A) && S === turno) {
-      if (X && X.event) await X.event(i, A, S.nodes[p.pos]);
+      if (S.nodes[p.pos].ev === 'ruleta') await eventSpace(i);
+      else if (X && X.event) await X.event(i, A, S.nodes[p.pos]);
       else addF(i, 3);
     }
     if (S !== turno) return;

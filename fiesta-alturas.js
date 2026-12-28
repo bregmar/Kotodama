@@ -464,5 +464,7 @@ function mirador(a){
   };
   return {frame,espera(seg){fuego(.6+(.496*seg/5.4)%.496);reflejo.intensity=2.4+sin(seg*2);}};
 }
+// Las escenas estacionales comparten luz, sombra y cámara adaptativa.
+G.FZ_LUZ_VIAJE=mundo;
 G.FZ_ALTURAS=(id,T,s)=>id==='fuji'?amanecer(mundo(T,s,false)):mirador(mundo(T,s,true));
 })();

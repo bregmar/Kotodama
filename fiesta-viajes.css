@@ -10,3 +10,7 @@
 .ar-ov.fz-viaje-elige .fz-ask .fz-btns .btn{min-height:50px;font-size:clamp(15px,2vw,21px)}
 @media(max-width:680px){.fz-paseo{padding-top:calc(env(safe-area-inset-top) + 58px);font-size:clamp(18px,5vw,24px)}}
 @media(max-height:530px){.fz-paseo{padding-top:5px;font-size:17px}.fz-paseo small{font-size:12px}.ar-ov.fz-viaje-elige .fz-ask p{display:block;font-size:14px}.ar-ov.fz-viaje-elige{padding-bottom:6px!important}}
+.fz-paseo-hotaru{--fondo:#0c2746;--luz:#a0ffe0}
+.fz-paseo-yuki{--fondo:#d3e8ff;--luz:#b6ebff}
+.fz-paseo-daruma{--fondo:#74233c}
+.fz-paseo-shishi{--fondo:#231a3b}

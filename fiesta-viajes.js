@@ -4,18 +4,27 @@
 'use strict';
 const G=K.games;
 const fichas={
+  daruma:['勝','El taller de los deseos','Un daruma espera a quien le pinte el otro ojo.','Coger el pincel','Un deseo cumplido','Elige el color de la tinta'],
+  shishi:['獅','La danza del león','Un león de laca despierta al ritmo de los tambores.','Ver la danza','El rugido de Osaka','Sigue su ritmo o pide protección'],
+  hotaru:['蛍','El lago de los faroles','Las luciérnagas han encendido un farol en mitad del lago.','Seguir las luces','La luz del Mantōrō','La noche guarda un regalo'],
+  yuki:['雪','La madriguera de nieve','Un conejo ha tejido un gorrito para los jizō del jardín.','Seguir las huellas','La lana del invierno','Una sorpresa bajo la nieve'],
   fuji:['富士','El mar de nubes','Un teleférico secreto cruza las nubes al amanecer.','Subir al Fuji','Santuario del alba','Elige tu destino en la cima'],
   kyoto:['百鬼','El desfile de los cien espíritus','Los faroles abren un camino que solo existe esta noche.','Ir al desfile','La puerta de medianoche','Sigue las luces de Kioto'],
   nara:['奈良','El ciervo blanco','Lleva galletas al árbol milenario para conseguir un sello.','Seguir al ciervo','El árbol milenario','El guardián te hace una reverencia'],
   shibuya:['渋谷','Tokio desde las alturas','Un ascensor secreto sube hasta la terraza de los fuegos artificiales.','Subir al mirador','La terraza del cielo','Elige dónde bajar']
 };
 const pistas={
+  daruma:'En las estrellas, pide un deseo y pinta el ojo de un daruma.',
+  shishi:'Sigue los tambores de las estrellas para encontrar al león.',
+  hotaru:'Dos estrellas ocultan un lago lleno de faroles.',
+  yuki:'Sigue las huellas del conejo hasta una estrella en la nieve.',
   fuji:'En las estrellas del Fuji, busca un teleférico entre las nubes.',
   kyoto:'Los faroles de las estrellas esconden un desfile nocturno.',
   nara:'El ciervo blanco visita las estrellas. Le encantan las galletas.',
   shibuya:'En las estrellas hay un ascensor que llega hasta las nubes.'
 };
-const destino=S=>({chureito:'fuji',kinkakuji:'kyoto',ginkakuji:'kyoto',nara:'nara',shibuya:'shibuya'})[G.FZ_BOARDS[S.bi]?.id];
+const estaciones={katsuoji:'daruma',yasaka:'shishi',kasuga:'hotaru',zojoji:'yuki'};
+const destino=S=>({...estaciones,chureito:'fuji',kinkakuji:'kyoto',ginkakuji:'kyoto',nara:'nara',shibuya:'shibuya'})[G.FZ_BOARDS[S.bi]?.id];
 const activo=()=>window.localStorage?.kFzViajes!=='0';
 const vivo=S=>!S.st.dead&&G._fz()===S;
 function pista(S,i){
@@ -36,8 +45,48 @@ function camino(S,p){
   }
   return ruta;
 }
+// Buscar por pasos en el sentido de la partida. Se actúa sobre el
+// primer farol o jizō libre, sin mover al jugador ni quitar otra propiedad.
+function vecino(S,p,nombre,ocupacion) {
+  const disponibles=S.mecX?.[nombre],duenos=S.mec?.[ocupacion];
+  if(!disponibles||!duenos)return;
+  const cola=[p.pos],vistos=new Set(cola);
+  for(const at of cola){
+    if(disponibles[at]&&duenos[at]==null&&at!==S.mec.ob)return at;
+    for(const k of S.rev?S.prv[at]:S.nodes[at].nx){
+      if(!vistos.has(k)){cola.push(k);vistos.add(k);}
+    }
+  }
+}
 function planes(S,i,id){
   const p=S.pl[i],precio=G.FZ_PRECIO_SELLO(S),saldo=p.f;
+  if(id==='daruma'){
+    const lleno=p.items.length>=3,libre=saldo>=4&&!lleno&&S.round<S.rounds;
+    const texto=lleno?'Tu bolsa está llena.':S.round>=S.rounds?'Es la última ronda.':saldo<4?'Te faltan fichas.':'Con tinta negra, paga 4 fichas por un dado doble.';
+    return {texto:texto+' Con oro, gana 3 fichas.',opciones:['Dado doble · 4','Oro · +3'],bloqueos:[!libre,false],
+      resultados:['Un dado doble en tu bolsa','El ojo de oro · +3 fichas'],auto:libre&&saldo>=precio+4?0:1};
+  }
+  if(id==='shishi'){
+    const ruta=camino(S,p),n=ruta.length;
+    return {ruta,texto:'El tambor te mueve sin activar casillas. El león te salva de un remolino.',
+      opciones:['Avanzar '+n+(n===1?' paso':' pasos'),'Amparo del león'],bloqueos:[!n,false],
+      resultados:['El paso del tambor','A salvo de un remolino'],auto:n&&S.round+2>=S.rounds?0:1};
+  }
+  if(id==='hotaru'){
+    const at=vecino(S,p,'L','lit'),libre=at!=null&&S.round<S.rounds;
+    return {at,texto:libre?'Enciende la gran linterna libre más cercana para frenar al fantasma o recoge 3 fichas.':
+      'Sin linternas disponibles para la próxima ronda. Recoge las fichas del lago.',
+      opciones:['Encender linterna','Recoger 3 fichas'],bloqueos:[!libre,false],
+      resultados:['Una luz contra el fantasma','Tesoro del lago · +3 fichas'],auto:libre&&saldo>=precio?0:1};
+  }
+  if(id==='yuki'){
+    const at=vecino(S,p,'J','hat'),libre=at!=null&&saldo>=4&&S.round<S.rounds;
+    const texto=at==null?'Los jizō ya tienen gorro.':S.round>=S.rounds?'Es la última ronda.':saldo<4?'Te faltan fichas.':
+      'Por 4 fichas, abriga al jizō libre más cercano. Te dará 3 fichas cada ronda.';
+    return {at,texto:texto+' También puedes recibir 3 fichas ahora.',
+      opciones:['Regalar gorro · 4','Recibir 3 fichas'],bloqueos:[!libre,false],
+      resultados:['Un jizō abrigado en tu jardín','Regalo de invierno · +3 fichas'],auto:libre&&S.round+3<=S.rounds?0:1};
+  }
   if(id==='fuji'){
     const puede=precio>0&&saldo>=precio;
     return {texto:puede?'Tienes '+saldo+' fichas. Con el sello te quedan '+(saldo-precio)+'.':
@@ -59,7 +108,7 @@ function planes(S,i,id){
     opciones:['A 2 pasos del templo','Quedarme · +4'],bloqueos:[false,false],
     resultados:['A dos pasos del templo','Premio de los fuegos · +4 fichas'],auto:saldo>=precio?0:1};
 }
-function aplicar(p,id,plan,op){
+function aplicar(p,id,plan,op,S,i){
   if(p.excursion||![0,1].includes(op)||plan.bloqueos[op])return false;
   if(!op&&id==='fuji'){
     if(!Number.isInteger(plan.precio)||plan.precio<=0||p.f<plan.precio)return false;
@@ -69,6 +118,17 @@ function aplicar(p,id,plan,op){
     if(!p.senbei)return false;
     p.senbei=0;p.sx.shrine++;p.lan++;
   }
+  if(!op&&id==='daruma'){
+    if(p.items.length>=3||p.f<4)return false;
+    p.f-=4;p.items.push('dado2');p.sx.spent+=4;
+  }
+  if(!op&&(id==='hotaru'||id==='yuki')){
+    const frio=id==='yuki',ocupacion=frio?'hat':'lit',objeto=frio?'J':'L';
+    if(plan.at==null||plan.at!==vecino(S,p,objeto,ocupacion)||frio&&p.f<4)return false;
+    if(frio){p.f-=4;p.sx.spent+=4;}
+    S.mec[ocupacion][plan.at]=i;
+  }
+  if(op&&id==='shishi')p.escudoFarol='shishi';
   if(op&&id==='kyoto')p.escudoFarol=true;
   // Guardar la visita junto al jugador. Se puede regresar con galletas
   // si el primer encuentro fue solo para conocer al guardián.
@@ -77,6 +137,11 @@ function aplicar(p,id,plan,op){
   return true;
 }
 function proteger(p,t){
+  if(p?.escudoFarol==='shishi'){
+    if(t!=='rev')return;
+    delete p.escudoFarol;
+    return {nombre:'Amparo del león'};
+  }
   if(!p?.escudoFarol||(t!=='red'&&t!=='fox'))return;
   delete p.escudoFarol;
   return {nombre:'Amparo del farol'};
@@ -98,12 +163,15 @@ function liberar(escena){
 async function salida(i,A,id,plan,op){
   const {S}=A,p=S.pl[i];
   if(id==='shibuya'&&op)A.addF(i,4);
+  if(op&&['daruma','hotaru','yuki'].includes(id))A.addF(i,3);
+  if(!op&&id==='yuki')G.FZ_MECA.defs.zojoji.refresh(S);
+  if(!op&&id==='hotaru')S.mecX.mantoro?.(S.mecX.L[plan.at].position);
   if((id==='fuji'&&op)||(id==='shibuya'&&!op)){
     const w=G.FZ_S2?.W?.shibuya;
     const to=id==='fuji'?S.scn.rope.to:S.rev?w.trainBack:w.trainTo;
     if(S.nodes[to]){p.pos=to;p.hist=[];p.out=0;}
   }
-  if(id==='kyoto'&&!op){
+  if((id==='kyoto'||id==='shishi')&&!op){
     const cuenta=A.stepBadge?.(i,plan.ruta.length);
     S._w0=1;S._wPrev=null;
     try{
@@ -128,12 +196,13 @@ async function salida(i,A,id,plan,op){
     st.camP?.copy(st.camT);st._la?.copy(st.camAt);st._lift=0;
   }
 }
-const titulos={ropeway:'Teleférico',tub:'Tina del río',koi:'Carpa dorada',dragon:'Cascada',tide:'Compuerta',fall:'Cascada',moon:'Mirador',ciervos:'Parque',linternas:'Linternas',gatito:'Ovillo',tren:'Expreso',scramble:'Multitud'};
+const titulos={ruleta:'Ruleta',roll:'Daruma rodante',monkey:'Monos',omikuji:'Fortuna',roar:'Rugido',wind:'Viento',ropeway:'Teleférico',tub:'Tina del río',koi:'Carpa dorada',dragon:'Cascada',tide:'Compuerta',fall:'Cascada',moon:'Mirador',ciervos:'Parque',linternas:'Linternas',gatito:'Ovillo',tren:'Expreso',scramble:'Multitud'};
 async function visitar(i,A){
   const {S}=A,{st}=S,p=S.pl[i],obj=p.obj,id=destino(S),n=S.nodes[p.pos];
   if(!id||S.test||!activo()||!vivo(S)||!obj?.parent||n.k!=='bev'||p.excursion||
     (id==='nara'&&p.vioCiervo&&!p.senbei)||st.render2||st.finTravesia||st.s!==S.board||!G.FZ_FX2)return false;
-  const ciudad=id==='shibuya',monte=id==='fuji',escena=monte||ciudad?G.FZ_ALTURAS:G.FZ_PROCESION;
+  const ciudad=id==='shibuya',monte=id==='fuji',estacion=!!estaciones[G.FZ_BOARDS[S.bi].id];
+  const escena=estacion?G.FZ_ESTACIONES:monte||ciudad?G.FZ_ALTURAS:G.FZ_PROCESION;
   if(!escena||monte&&!S.scn?.rope||ciudad&&!G.FZ_S2?.W?.shibuya)return false;
   const [kanji,titulo,texto,entrada,destino2,pista]=fichas[id],humano=A.human(i);
   const preguntar=(h,t,botones,des,auto)=>humano?
@@ -151,6 +220,7 @@ async function visitar(i,A){
     if(fin)return;
     fin=true;salir(-1);
     if(st.render2===pintar)st.render2=null;
+    if(iniciado){delete st.paisajeViaje;delete st.instanteViaje;}
     if(st.finTravesia===restaurar)delete st.finTravesia;
     if(iniciado){
       st.orbOn=orb;antiguo.add(obj);obj.position.copy(pos);obj.quaternion.copy(rot);
@@ -170,7 +240,7 @@ async function visitar(i,A){
     panel.innerHTML='<span>'+kanji+'</span><div><strong>'+nombre+'</strong><small>'+linea+'</small></div>';
   };
   const cuadro=t=>{
-    tiempo=t;
+    tiempo=t;st.instanteViaje=t;
     const gesto=viaje.frame(t,op,cam,actor);
     // No hacer correr al pasajero por el avance de la cabina.
     if(gesto?.walk)delete u.aparta;else u.aparta=quietud;
@@ -217,8 +287,9 @@ async function visitar(i,A){
     soltar=G.FZ_MIYAJIMA?.aBordo?.(obj);
     panel.className='fz-paseo fz-paseo-'+id;
     marco.classList.add('fz-en-isla');marco.appendChild(panel);
-    rotulo(titulo,monte?'Próxima parada · El amanecer':ciudad?'Planta 46 · Mirador':id==='nara'?'Sigue sus huellas':'Kioto al caer la noche');
-    st.orbOn=false;st.render2=pintar;
+    const inicio={daruma:'Pintura y pan de oro',shishi:'Al compás del taiko',hotaru:'Un reflejo en el agua',yuki:'Huellas en la nieve'};
+    rotulo(titulo,inicio[id]||(monte?'Próxima parada · El amanecer':ciudad?'Planta 46 · Mirador':id==='nara'?'Sigue sus huellas':'Kioto al caer la noche'));
+    st.orbOn=false;st.render2=pintar;st.paisajeViaje=id;
     util?.noise?.(0,.71,.04,monte?1100:1900);util?.bell?.(458,0,.65,.042);
     cuadro(0);
     if(!await recorrer(0,.6))return true;
@@ -226,12 +297,12 @@ async function visitar(i,A){
     const plan=planes(S,i,id);
     op=await Promise.race([cierre,preguntar(destino2,plan.texto,plan.opciones,plan.bloqueos,plan.auto)]);
     if(!listo())return true;
-    if(!aplicar(p,id,plan,op))return false;
+    if(!aplicar(p,id,plan,op,S,i))return false;
     aceptado=true;
     const sello=!op&&(id==='nara'||monte);
     rotulo(plan.resultados[op],sello?'Un sello más para tu libro':'De vuelta al tablero');
     if(sello)panel.classList.add('fz-sellado');
-    if(sello||ciudad){A.act(obj,'cheer',1.6);A.sfx.event?.();}
+    if(sello||ciudad||estacion){A.act(obj,'cheer',1.6);A.sfx.event?.();}
     else {u.saludo?.(true);util?.bell?.(700,0,.54,.044);}
     if(!await recorrer(.6,1))return true;
     restaurar();
