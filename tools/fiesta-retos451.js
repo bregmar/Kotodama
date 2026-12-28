@@ -80,7 +80,7 @@ for(const hz of [30,60,120]) {
 // Temizu. Dejar pasar una estación tres veces no obliga a esperar una vuelta completa.
 // Se puede volver a pulsar y encadenar los 18 pasos a tres frecuencias diferentes.
 for(const hz of [30,60,120]) {
-  const ctx={ST:[0,1,2,3].map(x=>({x,y:x})),path:0,laps:0,spd:.72,volver:false,
+  const ctx={st:{},ST:[0,1,2,3].map(x=>({x,y:x})),path:0,laps:0,spd:.72,volver:false,
     repetir:false,want:0,taken:-1,ok:0,repetido:-1,busy:false};
   const tramo=sacar(P,'const SEQ = [0,1,0,2,0,3]','// La siguiente estación','({at,SEQ})',ctx);
   ctx.at=tramo.at; ctx.near=()=>ctx.at(ctx.path)[2];

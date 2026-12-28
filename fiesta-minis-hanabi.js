@@ -201,7 +201,7 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     // ---------- el plan: mismo para todos (cada quien cuenta su color) ----------
     const total = [], plan = [], decoyC = [VIOLET].concat([0, 1, 2, 3].filter(k => k >= n).map(k => VIVID[k]));
     for (let i = 0; i < n; i++) { total[i] = 9 + ri(7); for (let k = 0; k < total[i]; k++) plan.push({ c: VIVID[i], kind: ['kiku', 'kiku', 'botan', 'ring'][ri(4)] }); }
-    const nd = 11 + ri(5) + (4 - n) * 4; for (let k = 0; k < nd; k++) { const r = Math.random(); plan.push(r < .45 ? { c: SILVER, kind: ['yanagi', 'strobe', 'senrin'][ri(3)] } : { c: decoyC[ri(decoyC.length)], kind: ['kiku', 'botan', 'ring'][ri(3)] }); }
+    const nd = ((st.edicion==='g:hanabi') ? 6 : 11) + ri(5) + (4 - n) * 4; for (let k = 0; k < nd; k++) { const r = Math.random(); plan.push(r < .45 ? { c: SILVER, kind: ['yanagi', 'strobe', 'senrin'][ri(3)] } : { c: decoyC[ri(decoyC.length)], kind: ['kiku', 'botan', 'ring'][ri(3)] }); }
     for (let k = plan.length - 1; k > 0; k--) { const j = ri(k + 1); [plan[k], plan[j]] = [plan[j], plan[k]]; }
     // en salvas: a veces 2, 3 o 4 a la vez; al final una ráfaga cerrada
     const groups = []; let q = 0; const fin = Math.floor(plan.length * .78);
@@ -209,7 +209,7 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     // signos del mismo jugador aunque la mezcla los deje contiguos.
     while (q < plan.length) {
       const cierre=q>=fin;
-      const objetivo=q<3 ? 1 : Math.min(st.portrait ? 2 : 3,cierre ? 2+ri(2) : 1+ri(3));
+      const objetivo=q<3 ? 1 : (st.edicion==='g:hanabi') ? 2 : Math.min(st.portrait ? 2 : 3,cierre ? 2+ri(2) : 1+ri(3));
       const s=[];
       while (q<plan.length && s.length<objetivo) {
         let j=q;

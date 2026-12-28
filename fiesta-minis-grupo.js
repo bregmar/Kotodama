@@ -503,7 +503,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         const pos = p.mon.position;
         // En reposo la punta no pinta una segunda casilla solo por quedar
         // mirando al interior del tablero desde uno de los puestos del fondo.
-        const reach = Math.min(.45, Math.max(0, (Math.hypot(p.vx, p.vz) - .3) * .3));
+        const reach = Math.min((st.edicion==='g:zen') ? .91 : .45, Math.max(0, (Math.hypot(p.vx, p.vz) - .3) * .3));
         const fx = pos.x + Math.sin(p.mon.rotation.y) * reach, fz = pos.z + Math.cos(p.mon.rotation.y) * reach;
         const foot = Math.floor(pos.z + H) * N + Math.floor(pos.x + H);
         const c = Math.floor(fx + H), r = Math.floor(fz + H);
@@ -670,7 +670,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
         const largo = Math.abs(a - b) === 2;
         // Dar tiempo a leer la segunda mitad sin revelar el sombrero correcto.
         const remate = k === sw - 1;
-        await swap(a, b, Math.max(243, ms * (1 - .24 * k / sw)) * (largo ? 1.42 : 1) * (remate ? 1.16 : 1));
+        await swap(a, b, Math.max(243, ms * ((st.edicion==='g:kasa') ? (k%2 ? .72 : 1.18) : 1 - .24 * k / sw)) * (largo ? 1.42 : 1) * (remate ? 1.16 : 1));
         if (k + 1 < sw && (k+1) % 3 === 0) await sleep(145);
         P.forEach(p => seguirSombrero(p, a, b, r));
       }

@@ -314,12 +314,12 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1000; sp.position.y += dt * .5; const s2 = k < .12 ? .6 + k / .12 * .4 : 1; sp.scale.set(2.3 * s2, .45 * s2, 1); sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; if (k >= 1) t.dispose(); return k < 1; } }); };
     const thump = (big) => { C.tone(big ? 95 : 120, 0, .22, 'sine', big ? .3 : .2, 48); C.tone(240, 0, .06, 'triangle', .06, 120); if (K.noise) K.noise(0, .07, big ? .16 : .1, 700); };
     // reglas de cada vuelta (las dos estaciones usan la misma secuencia)
-    const newRing = (p, tt) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'ring'; p.rt = 0; p.rd = (1.05 - .4 * k) * (.85 + rng(p.n, 1) * .3); p.feinted = false; p.fAt = rng(p.n, 2) < .2 + .3 * k && p.n > 1 ? margenMochi(p.rd,.17-.05*k,rng(p.n,3)) : -1; p.win = .17 - .05 * k;
+    const newRing = (p, tt) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'ring'; p.rt = 0; p.rd = (1.05 - .4 * k) * ((st.edicion==='d:mochi') ? (p.n%2 ? 1.19 : .94) : .85 + rng(p.n, 1) * .3); p.feinted = false; p.fAt = rng(p.n, 2) < .2 + .3 * k && p.n > 1 ? margenMochi(p.rd,.17-.05*k,rng(p.n,3)) : -1; p.win = .17 - .05 * k;
       if (p.cpu) { const e = (1 - p.skill) * .42; p.cpuAt = p.rd + (rng(p.n, 7 + p.i) - .5) * 2 * e; p.cpuFake = p.fAt > 0 && Math.random() < (1 - p.skill) * .9 ? p.fAt + .12 : -1; } };
     const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.extra = false;
       if (p.normalMap) p.ring.material.map = p.normalMap;
       p.ring.material.color.setHex(0xffffff);
-      p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * (.85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
+      p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * ((st.edicion==='d:mochi') ? (p.n%2 ? 1.24 : .8) : .85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
     // El segundo golpe no adelanta la secuencia ni vuelve a meter la pata.
     const rebote = p => {
       p.extra = true;

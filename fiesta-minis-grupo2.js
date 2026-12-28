@@ -277,7 +277,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
       st.tween(335, k => B.userData.lid.rotation.x = -Math.sin(k * Math.PI) * .92);
       if (!ok && !p.item.retry) p.review.push({it, due:p.k + 2});
       st.tween(260, k => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * .5; s.scale.setScalar(1.8 * (1 - k * .5)); s.rotation.y = giro + 1.85 * k; }).then(() => { recoger(s); });
-      if (ok) { p.combo++; p.pts += 1; C.tone(880 + Math.min(6, p.combo) * 60, 0, .07, 'sine', .05); st.burst(to.clone().setY(1.3), ['#3cc47c', '#fff'], 8, { spd: 2, size: .3 }); tags.set(i, `<b>+1</b> · ${p.pts} pts${p.combo >= 3 ? ` · Racha ${p.combo}` : ''}`); }
+      if (ok) { p.combo++; const premio = (st.edicion==='g:gomi') && p.combo%3===0 ? 2 : 1; p.pts += premio; C.tone(880 + Math.min(6, p.combo) * 60, 0, .07, 'sine', .05); st.burst(to.clone().setY(1.3), ['#3cc47c', '#fff'], 8, { spd: 2, size: .3 }); tags.set(i, `<b>+${premio}</b> · ${p.pts} pts${p.combo >= 3 ? ` · Racha ${p.combo}` : ''}`); }
       else { p.combo = 0; p.pts -= 1; C.sfx.lose(); act(p.mon, 'fall', .8); tags.set(i, `<b>−1 · ${it.r ? 'Azul' : 'Rojo'}</b><br>${p.pts} pts`); }
       tags.place(); p.mon.userData.lean = side ? -.2 : .2; p.k++; p.item = null; p.wait = ok ? .28 : .56; };
     const bote = (nombre, color, figura) => `<svg width="1.28em" height="1.28em" viewBox="0 0 36 36" aria-label="${nombre}" role="img"><path d="M5 10h26l-3 22H8ZM3 6h9V3h12v3h9v5H3Z" fill="${color}" stroke="#211a37" stroke-width="2" stroke-linejoin="round"/><path fill="#fff" d="${figura}"/></svg>`;
@@ -486,7 +486,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '座', noDress: true, d: 'Sillas musicale
       await C.banner(`Ronda ${round}<small>${m} ${m === 1 ? 'cojín' : 'cojines'} para ${alive.length}</small>`, 1300);
       // música: shamisen sintetizado; para en un momento al azar
       indicar(m===1?'Último cojín · Espera':'Ronda '+round+' · Espera',false);
-      const dur = rnd(2.85, 5.35); let stopped = false, ct = 0, note = 0;
+      const dur = (st.edicion==='g:zabuton') ? rnd(1.42,2.46)+m*.91 : rnd(2.85, 5.35); let stopped = false, ct = 0, note = 0;
       let aspecto;
       await F.runLoop(st, (t, dt) => {
         if (aspecto!==st.cam.aspect) {

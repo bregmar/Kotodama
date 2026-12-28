@@ -3578,6 +3578,7 @@ const minOn = (on, M, practica=false) => {
     st._upd0 = new Set(st.upd);
     st.mandoPrevio = G._gpOwn;
     st.cierresMini = new Set();
+    G.FZ_EDICIONES?.vestir(st, S.board, M);
     st.toma = !practica && G.FZ_TOMA ? G.FZ_TOMA(st,M,G.FZ_CURPL) : null;
     G.FZ_CURM = M;
     loadEnd();
@@ -4627,7 +4628,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
     const panel = new TH.Mesh(new TH.BoxGeometry(2*borde+1,.9,.47),new TH.MeshBasicMaterial({ map: cartel }));
     panel.position.set(0,5,-L); arch.add(panel); sc.add(arch);
     // rampas y charcos de lodo (iguales para todos)
-    const ramps = [35, 72, 108], muds = [52, 90, 125];
+    const ramps = [35, 72, 108], muds = (st.edicion==='g:carritos') ? [43, 80, 116] : [52, 90, 125];
     // Señales al nivel del asfalto, sin tapar los pilotos. Una sola tanda por material.
     const serie = (geo, mat, posiciones, configurar) => {
       const m = new TH.InstancedMesh(geo, mat, posiciones.length * n);
@@ -4950,7 +4951,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
             sfx.jump(); p.mon.userData.hitK = .6 * salida;
           } else sfx.bump();
           p.v *= .68 + .32 * salida; } });
-        muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
+        muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow((st.edicion==='g:carritos') ? .065 : .15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) {
             if (p.turbo) {
               p.turbo=false; p.chispa=.54;

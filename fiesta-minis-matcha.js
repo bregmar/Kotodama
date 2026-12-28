@@ -439,7 +439,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
           p.reanuda = (p.reanuda || 0) - pausa;
           p.demora = (p.demora || 0) + pausa;
           const t = tiempo - p.demora;
-          const u = Math.max(0, Math.min(1, (t - .42) / 4.3));
+          const u = Math.max(0, Math.min(1, (t - .42) / ((st.edicion==='g:matcha') ? 3.38 : 4.3)));
           p.water = u < .53 ? u * minAgua / .53 : u < .83 ?
             minAgua + (u - .53) * (maxAgua - minAgua) / .30 : maxAgua + (u - .83) * (1 - maxAgua) / .17;
           if (p.cpu && p.water >= p.meta && !p.reanuda) input(i);
@@ -476,7 +476,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       // 3. La cuchara se inclina, descarga el té y se recarga. Se puede volver a intentar.
       const radio = margen / (2 * alcance);
       await paso(3, 8, (p, i, t, dt) => {
-        const {pasada, dx} = cucharaMatcha(t,alcance);
+        const {pasada, dx} = cucharaMatcha((st.edicion==='g:matcha') ? t*.84 : t,alcance);
         p.vuelta = pasada;
         p.cool = Math.max(0, p.cool - dt);
         if (!p.cool || !p.acierto) p.spoon.position.x = p.bowl.position.x + dx;

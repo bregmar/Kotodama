@@ -287,10 +287,10 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
       rounds++; first = -1; open = false; fake = false; want = null;
       P.forEach((p,i) => { p.lock = false; aviso(i,'Mira'); }); hush(); playing = true;
       const lv = Math.max(P[0].pts, P[1].pts) / TGT; await sleep(rnd(620, 1260) * (1 - .28 * lv));
-      const s = ri(2), r = Math.random(), fp = rounds >= limite || rounds <= 2 ? 0 : .28 + .14 * lv;
+      const s = ri(2), r = Math.random(), fp = rounds >= limite || rounds <= 2 ? 0 : (st.edicion==='d:hata') ? .58 : .28 + .14 * lv;
       if (r < fp && (P[0].pts + P[1].pts > 0 || rounds < 4)) { // ronda de amague (a veces dos seguidos)
         let kinds = FAKES.filter(k => k !== 'high' || lv > .2); await feint(kinds[ri(kinds.length)], ri(2), lv);
-        if (lv > .4 && Math.random() < .23) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
+        if (lv > .4 && Math.random() < ((st.edicion==='d:hata') ? .46 : .23)) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
         if (Math.random() < .25) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
         await sleep(rnd(290, 490)); } // …y a veces sube de verdad justo después del amago
       // Solo la señal completa abre el brillo del botón. Conservar el

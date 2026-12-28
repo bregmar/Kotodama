@@ -164,7 +164,7 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
       const inicio = j ? 0 : ri(2);
       for (let par=0; par<3; par++) {
         const dir = j ? ri(2) : inicio;
-        seq.push(dir, 1-dir);
+        seq.push(dir, (st.edicion==='g:sensu') && j ? dir : 1-dir);
       }
     }
     const PAP = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a], NPL = 12, PL = 1.3, PD = .82, AMAX = 1.22, TOP = .685;
@@ -530,7 +530,7 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sob
     const copo=Mt(0xc2fcff,{emissive:0x65ccfc,emissiveIntensity:.46,flatShading:true});
     const baseNieve=Mt(0xb3d7fa,{roughness:.85});
     const addPile = () => {
-      const hielo=piles.length%6===0;
+      const hielo=piles.length%((st.edicion==='g:yukidaruma') ? 3 : 6)===0;
       const m=mesh(pileGeos()[piles.length%3],hielo?azul:baseNieve);
       m.userData.hielo=hielo;
       if(hielo){

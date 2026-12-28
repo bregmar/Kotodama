@@ -104,6 +104,7 @@
       pista:'Fíjate en las luces. En el segundo tren el hielo alarga la frenada.'
     }
   };
+  Object.assign(estaciones, G.FZ_EDICIONES?.fichas);
   G.FZ_ESTACION = {
     elegir(s,M) {
       const id = keyOf(M), variante = estaciones[id];
@@ -244,9 +245,10 @@
   G.FZ_COMO_BANDOS = (M, tp) => {
     if (!tp || tp.teams[1].length !== 1) return null;
     const n = tp.teams[0].length;
+    const variante = G.FZ_ESTACION.actual(M);
     const card = (side, role, goal, move, button, action) => {
       const key = (G.FZ_GPFAM?.() ? glyph('A', M) : '') + `<b class="fz-bando-btn">${button}</b>`;
-      return { side, role, html: `<strong>${goal}</strong>
+      return { side, role, html: `<strong>${goal}${variante?.regla ? ' ' + esc(variante.regla) : ''}</strong>
         <div>${glyph('P', M)}<span>${move}</span></div>
         <div>${key}<span>${action}</span></div>` };
     };
@@ -291,7 +293,16 @@
   const instructions = M => {
     const key = keyOf(M), especial = G.FZ_ESTACION.actual(M);
     const lines = (C[key] || auto(M)).slice();
-    if (especial) {
+    if (especial?.regla) {
+      lines[0] += ' ' + especial.regla;
+      if (key === 'g:arbol') lines[2] = 'Salta hacia el daruma para asegurar el apoyo.';
+      if (key === 'g:daruma') lines[2] = 'Aprovecha el brillo de la válvula. ¡No pares!';
+      if (key === 'g:pachinko') lines[2] = 'Pulsa {A} para soltar la canica cuando la flecha se ponga dorada.';
+      if (key === 'g:gomi') lines[3] = 'Los fallos restan un punto y vuelven para repasar.';
+      if (key === 'd:cuerda') lines[1] = 'Pulsa {A} muchas veces. Reserva energía para el final.';
+      if (key === 'e:kemari') lines[1] = 'Pulsa {A} al cerrarse el aro. Un pase perfecto da dos puntos.';
+    }
+    if (especial?.meta) {
       lines[0] = especial.meta;
       if (key === 'g:shinkansen') lines[3] = 'Hay tres trenes. El último vale doble.';
       if (key === 'g:sumo') lines[4] = 'En el borde, toca {A} al ver «¡Empuja!». Si se acaba el tiempo, gana el más cercano al centro.';
@@ -339,7 +350,7 @@
         ${dish('Derecha', 'Vasija roja', 'roja', ['chile','wasabi'], 'Chile y wasabi')}
       </div>
       <div class="som-gains"><span><b>+1</b> Acierto</span><span><b>+2</b> Dorado</span><span><b>2 s</b> Aturdido al fallar</span></div>
-      <div>30 piezas. Antes del rombo puedes corregir una vez. Cuatro aciertos seguidos dan un escudo.</div>
+      <div>30 piezas. Antes del rombo puedes corregir una vez. Cuatro aciertos seguidos dan un escudo. ${esc(G.FZ_ESTACION.actual(M)?.regla || '')}</div>
     </div>`;
   };
   G.FZ_COMO_HTML = (M) => {

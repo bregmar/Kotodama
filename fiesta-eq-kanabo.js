@@ -116,7 +116,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       P.push({ i, mon, insignia, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? Math.min(3.7, Math.max(3.05, G.FZ_K(c, 'f', 3.4))) : 3.7, plan: c ? { angulo: Math.atan2(-x, -z) + rnd(-1.35, 1.35), hasta: 0 } : null, jcd: 0, fly: null }); }
     const byI = {}; P.forEach(p => byI[p.i] = p);
     const scb = E.score(S0, { cls: 'fq-kemari', lbl: (t) => t ? 'Fuera' : 'En pie' }); scb.set(0, run.length); scb.set(1, 0);
-    const WIND = () => O.tt > 15 ? .52 : .62;
+    const WIND = () => (st.edicion==='e:kanabo') ? (O.hits%2 ? .49 : .74) : O.tt > 15 ? .52 : .62;
     // La punta llega al centro de la mira justo al resolver el impacto.
     // El lanzamiento y la vuelta comparten extremos, sin saltos de rotación.
     const aterriza = V3();

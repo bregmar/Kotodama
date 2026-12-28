@@ -35,7 +35,7 @@ const court = (st, sc, cx, cz, w, d, col) => { const TH = T(), E = EQ(), FX2 = G
 
 TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
   d: 'Cada pareja mantiene su pelota de kemari en el aire pasándosela con el pie. Cuando el aro de tu color se cierre a tus pies, toca para devolverla. Perfecto suma 2. Si se cae, se pierde la racha. Gana la pareja con más puntos en 35 segundos. En empate cuenta la mejor racha.',
-  how: () => 'Toca al cerrarse el aro. Perfecto +2, cuarto perfecto +3.',
+  how: (i, pl, s) => 'Toca al cerrarse el aro. Perfecto +2, cuarto perfecto +' + (s?.st?.edicion==='e:kemari' ? 4 : 3) + '.',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#6fb6ff', '#d6efff', '#fff4e6'); st.setScene(sc);
     const kt = E.kit(S0), D = 35, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
     const ROW = [1.6, -3.6], HX = tall ? 1.9 : 2.5, CW = HX * 2 + 3.2, CD = 3.4;
@@ -88,11 +88,11 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
       if (e < 0 && !contacto) { tm.reserva = { e }; return; }
       if (e > .2) return;
       const ae = Math.abs(e), perf = ae < .075, good = ae < .2; const oro = perf && tm.streak % 4 === 3;
-      const pts = oro ? 3 : perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
+      const pts = oro ? ((st.edicion==='e:kemari') ? 4 : 3) : perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
       if (final && perf) st.toma?.destacar?.(oro?'¡Pase de oro!':'¡Pase perfecto!', '+'+pts+' · Racha de '+tm.streak,tm.ball.position,6);
       act(p.mon, 'jump', .45); p.mon.userData.hitK = .7; C.tone(perf ? 880 : 640, 0, .09, 'sine', .07); C.tone(perf ? 1320 : 960, .05, .12, 'sine', .04); if (K.noise) K.noise(0, .03, .06, 2400);
       st.burst(tm.ball.position.clone(), perf ? ['#ffe08a', '#fff'] : [kt.col(tm.t), '#fff'], perf ? 14 : 7, { spd: 2.2, size: .3 });
-      E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), oro ? '¡Oro! +3' : perf ? '¡Ari! +2' : good ? '¡Ari! +1' : '+1', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
+      E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), oro ? '¡Oro! +' + pts : perf ? '¡Ari! +2' : good ? '¡Ari! +1' : '+1', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
       // El cuarto pase dibuja un globo. Se alarga el vuelo, sin ensanchar el instante perfecto.
       const sp = Math.max(.62, 1.22 - tm.streak * .045) * (good ? 1 : 1.12);
       launch(tm, p.j, sp + (tm.streak % 4 === 3 ? .13 : 0)); };
@@ -129,7 +129,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
         const activo = !p.lock && listo;
         if (tm.reserva) aviso(p, 'tomado', '¡Listo!');
         else if (p.lock) aviso(p, 'espera', 'Espera');
-        else if (doble) aviso(p, 'doble', tm.streak % 4 === 3 ? '¡YA! ×3' : '¡YA! ×2');
+        else if (doble) aviso(p, 'doble', tm.streak % 4 === 3 ? ((st.edicion==='e:kemari') ? '¡YA! ×4' : '¡YA! ×3') : '¡YA! ×2');
         else if (listo) aviso(p, 'patea', 'Patea');
         else if (tm.streak % 4 === 3) aviso(p, 'oro', 'Pase de oro');
         else aviso(p, 'prepara', 'Prepárate');

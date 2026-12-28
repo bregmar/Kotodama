@@ -405,7 +405,7 @@
       guia?.refrescar();
     };
     o.innerHTML = `<div class="modal fz-mi fz-mp${bands ? ' fz-mp-bandos' : ''}">
-      <small class="fz-mp-tag">${tema ? tema.emblema : ''}${test ? 'Prueba · ' : ''}${kind(tag)}${tema ? '<span class="fz-mp-meta">'+(estacion ? 'Edición especial' : tema.meta)+'</span>' : ''}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
+      <small class="fz-mp-tag">${tema ? tema.emblema : ''}${test ? 'Prueba · ' : ''}${kind(tag)}${tema ? '<span class="fz-mp-meta">'+(estacion ? (bands ? esc(estacion.nombre) : 'Edición especial') : tema.meta)+'</span>' : ''}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
       <h2 class="fz-mp-h">${badge} <span>${esc(M.n)}</span></h2>
       <div class="fz-mp-body">
         <div class="fz-mp-demo">

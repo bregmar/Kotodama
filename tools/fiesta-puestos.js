@@ -46,7 +46,7 @@ for(const largo of [.001,.03,.05,.45]){
 
 // Una estación omitida se recupera solo una vez. El recorrido nunca se atasca.
 for(const hz of [30,60,120]){
-  const ctx={path:0,laps:1,spd:.72,volver:false,repetir:false,want:1,taken:-1,ok:1,repetido:-1};
+  const ctx={st:{},path:0,laps:1,spd:.72,volver:false,repetir:false,want:1,taken:-1,ok:1,repetido:-1};
   ctx.at=u=>[0,0,u>.745 && u<1.21?1:-1];
   ctx.near=()=>ctx.at(ctx.path)[2];
   const avanzar=bloque('premio','const avanzar = dt => {','const off = X().pads','avanzar',ctx);

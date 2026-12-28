@@ -106,9 +106,9 @@ const azar = () => (semilla=(Math.imul(1664525,semilla)+1013904223)>>>0)/4294967
 const ensayo = vm.runInNewContext(
   tramo('minis4','const gauss =','\n')+'\n'+tramo('minis4','const STEPS =','\n')+
   '\n(cpu,step)=>{const s=STEPS[step],p={cpu,step};'+
-  tramo('minis4','p.spd = .34','\n')+tramo('minis4','const mitad=(s[3]','\n')+tramo('minis4','p.aim = (s[2]','\n')+
+  tramo('minis4','p.spd = (st.edicion','\n')+tramo('minis4','const mitad=(s[3]','\n')+tramo('minis4','p.aim = (s[2]','\n')+
   'const paso=p.spd/30, nivel=Math.ceil(p.aim/paso)*paso;return nivel>=s[2] && nivel<=s[3]}',
-  {Math:{random:azar,ceil:Math.ceil},G:{FZ_K:(c,t,v)=>v*[1.5,1,.6][c-1]}});
+  {st:{},Math:{random:azar,ceil:Math.ceil},G:{FZ_K:(c,t,v)=>v*[1.5,1,.6][c-1]}});
 const perfectas=[1,2,3].map(cpu=>{
   let completas=0;
   for(let i=0;i<10000;i++){

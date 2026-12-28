@@ -257,7 +257,7 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
       P.forEach((p, i) => { p.done = false; p.foul = false; p.t = null; tg.set(i, p.pts + ' / 2'); aviso(i,'Espera'); });
       // Tras un empate se repite la señal sin volver a lanzar un amago.
       tg.place(); state = 'wait'; await espera(sinPunto ? rnd(1.1, 2.2) : rnd(1.3, 3.6));
-      if (!sinPunto && !P.some(p => p.foul) && Math.random() < .4) {
+      if (!sinPunto && !P.some(p => p.foul) && ((st.edicion==='d:kendo') || Math.random() < .4)) {
         C.tone(330, 0, .12, 'sine', .1); C.banner('Espera…', 500);
         P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .08)) tap(i); });
         await espera(rnd(.7, 1.5),true);
@@ -437,7 +437,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     });
     let anuncio = '', signo = 0;
     const senal = (ventaja,t) => {
-      const texto = Math.abs(ventaja)>=18 ? '¡Casi en la meta!' : t >= 9 ? '¡Último esfuerzo!' : !ventaja ? 'Tirones iguales' :
+      const texto = (st.edicion==='d:cuerda') && t>=9 ? '¡Tirón doble!' : Math.abs(ventaja)>=18 ? '¡Casi en la meta!' : t >= 9 ? '¡Último esfuerzo!' : !ventaja ? 'Tirones iguales' :
         ventaja>0 ? 'Ventaja +' + ventaja + '   ›' : '‹   Ventaja +' + (-ventaja);
       if (anuncio !== texto) { titulo.textContent = anuncio = texto; titulo.style.color = t>=9 || Math.abs(ventaja)>=18 ? '#ffdb6b' : '#fff6d9'; }
       if (Math.abs(ventaja)>=3 && signo !== Math.sign(ventaja)) {
@@ -450,8 +450,8 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     const tap = i => {
       const p = P[i];
       if (done || window.kPause?.paused || elapsed - p.lastPull < .07) return;
-      p.lastPull = elapsed; pulls += i ? 1 : -1; p.pull = .19;
-      totales[i].textContent = ++p.count;
+      const tiron = (st.edicion==='d:cuerda') && elapsed>=9 ? 2 : 1; p.lastPull = elapsed; pulls += i ? tiron : -tiron; p.pull = .19;
+      p.count += tiron; totales[i].textContent = p.count;
       aviso(i,elapsed > 9 ? '¡Final! ' + p.count : '¡Tira! ' + p.count,'ya');
       // El tono de la cuerda sigue la tensión y avisa de la remontada.
       C.tone(220 + Math.abs(pulls) * 12, 0, .05, 'sine', .04);
@@ -598,7 +598,7 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
         plano();
         if (t < .12) tg.place();
         // Si ninguno la encuentra, se descartan las mismas dos alternativas en ambos tatamis.
-        if (!pista && t >= 3.5) {
+        if (!pista && t >= ((st.edicion==='d:karuta') ? 2 : 3.5)) {
           pista = true;
           for (const [i, el] of els) if (!lock[i]) {
             for (const b of el.querySelectorAll('button')) {
@@ -716,7 +716,7 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
       if (P.some(p=>p.miss || p.left===1)) tg.place();
       P.forEach((p, i) => {
         const ritmo = ok(p) && (p.left === 1 || p.miss) ? .72 : 1;
-        p.ph += dt * (2.48 + (5-p.left)*.45)*ritmo;
+        p.ph += dt * ((st.edicion==='d:otoshi') ? (p.left%2 ? 2.48 : 4.26) : 2.48 + (5-p.left)*.45)*ritmo;
         const punto = val(p);
         needles[i].style.left = punto * 100 + '%';
         const ready = !done && !p.busy && ok(p);
@@ -1214,7 +1214,7 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
       // Una misma escala temporal para mirilla y estantes. El tiempo
       // de recarga y el reloj siguen corriendo a velocidad normal.
       const blanco = cool<=0 && target();
-      const pulso = dt * (blanco ? (centro(blanco) ? .7 : .84) : 1);
+      const pulso = dt * (blanco ? (centro(blanco) ? ((st.edicion==='s:shateki') ? .41 : .7) : .84) : 1);
       barrido+=pulso;
       items.forEach(s => { s.userData.x += pulso * (s.userData.row ? -1.3 : 1.6) * (1 + t * .03); if (s.userData.x > 5) s.userData.x -= 10; if (s.userData.x < -5) s.userData.x += 10; s.position.x = s.userData.x;
         // Entrada y salida por detrás de los postes, sin juguetes flotando fuera del mueble.
@@ -1333,7 +1333,7 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
     await F.runLoop(st, (t, dt) => { ajustar(); water.tick(t,dt); ck.set(Math.min(40, t));
       // Red y peces desaceleran juntos, también si nadan en sentido opuesto.
       const antes = curso;
-      dip = Math.max(0, dip - dt); curso += dt * (busy ? .26 : pezCerca() ? .64 : 1);
+      dip = Math.max(0, dip - dt); curso += dt * (busy ? .26 : pezCerca() ? ((st.edicion==='s:kingyo') ? .42 : .64) : 1);
       poi.position.set(Math.cos(curso * .9) * 1.4, .72 - Math.sin(Math.min(1, dip / .35) * Math.PI) * .22, Math.sin(curso * 1.3) * 1.4);
       const pesca = curso-antes;
       fish.forEach(o => { if (!o.on) { if (o.bowl) { o.bowl.a += dt * 1.4; o.f.position.set(bowl.position.x + Math.cos(o.bowl.a) * o.bowl.r, .32, bowl.position.z + Math.sin(o.bowl.a) * o.bowl.r); o.f.rotation.y = -o.bowl.a - Math.PI / 2; if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 9) * .4; } return; }
@@ -1464,7 +1464,7 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
     await F.runLoop(st, (t, dt) => { ajustar(); live = t < 20; ck.set(t); fresca=Math.max(0,fresca-dt);
       pulso.material.color.setHex(fresca ? 0x61faff : 0xfff6bf);
       balls.forEach(o => { const prev = o.h;
-        o.h += o.r*dt*(fresca && puntoTako(o.h)==='lista' ? .52 : 1);
+        o.h += o.r*dt*((st.edicion==='s:takoyaki') && Math.abs(o.b.position.x)>1 && Math.abs(o.b.position.z)>1 ? .7 : 1)*(fresca && puntoTako(o.h)==='lista' ? .52 : 1);
         // Si se dora bajo el cursor, hay tiempo de reaccionar antes
         // del salto. Cada pieza cruza este umbral una vez por cocción.
         if (o===balls[cur] && prev<.45 && o.h>=.45) paso=Math.max(paso,ct+.32);
@@ -1641,7 +1641,7 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
         release -= dt;
         // Suavizar el paso sobre bases finas, sin detener ni colocar la pieza por el jugador.
         const slow = (.37+.63*(1-Math.min(1,w))) * Math.max(0, 1-Math.abs(x-top.x)/.82);
-        x += dirn * dt * (frio ? .69 : 1) * (2.2 + lvl * .22) * (1 - slow * .72); if (x > 3) { x = 6-x; dirn = -1; } if (x < -3) { x = -6-x; dirn = 1; } mov.position.x = x; if (rival && Math.abs(x-top.x) < .25*rival.error && rival.intenta(dt,7.8)) tap(); }
+        x += dirn * dt * (frio ? ((st.edicion==='s:kakigori') ? .5 : .69) : 1) * (2.2 + lvl * .22) * (1 - slow * .72); if (x > 3) { x = 6-x; dirn = -1; } if (x < -3) { x = -6-x; dirn = 1; } mov.position.x = x; if (rival && Math.abs(x-top.x) < .25*rival.error && rival.intenta(dt,7.8)) tap(); }
       ck.set(t);
       const corte=corteHielo(x,top,lvl);
       const keep=corte.queda;

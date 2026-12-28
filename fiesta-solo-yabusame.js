@@ -537,7 +537,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const proxima = tgs.find(o => !o.done && !o.shot && Math.abs(zr - o.z) < 3.6);
       // Al ganar velocidad, adelantar el inicio del enfoque sin alterar
       // la duración del centro ni los umbrales para acertar.
-      const entrada=2.6-Math.min(.4,Math.max(0,v-8.2)*.19);
+      const entrada=(st.edicion==='s:yabusame') && proxima && tgs.indexOf(proxima)>=4 ? 1.74 : 2.6-Math.min(.4,Math.max(0,v-8.2)*.19);
       const foco = proxima ? Math.min(1, (3.6 - Math.abs(zr - proxima.z)) / entrada) : 0;
       // Entrar y salir con velocidad continua. En la tabla más estrecha
       // se dispone de más de 300 ms para reaccionar a la línea dorada.

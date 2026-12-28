@@ -137,7 +137,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     const swingPV = (p, w) => { const th = p.A * Math.sin(p.ph), dth = p.A * Math.cos(p.ph) * w; p.th = th; return [piv.x + Math.sin(th) * L, piv.y - Math.cos(th) * L, Math.cos(th) * L * dth, Math.sin(th) * L * dth]; };
     // El péndulo y la predicción comparten velocidad. Tras dos
     // fallos se alarga la ventana hasta acertar, para todos por igual.
-    const wOf = p => W0*CUPS[p.lv][5];
+    const wOf = p => W0*CUPS[p.lv][5]*((st.edicion==='g:kendama') ? [1.16,1,.87][p.lv] : 1);
     // tiempo de vuelo hasta bajar a la altura y (raíz grande de y0 + v·t − g·t²/2 = y)
     const tHit = (y0, vy, y) => { const d = vy * vy - 2 * GR * (y - y0); return d < 0 ? null : (vy + Math.sqrt(d)) / GR; };
     const yLand = (p) => KY + CUPS[p.lv][3];
