@@ -117,6 +117,9 @@ function vestir(g,id){
           vec3 q=vSastre;
           float y=q.y-${cintura.toFixed(2)};
           float torso=(1.-smoothstep(.16,.202,abs(q.x)))*(1.-smoothstep(.004,.011,abs(y+.065)-.118));
+          // En Kitsune y Ryūjin la cola llega a la misma altura que el obi,
+          // detrás del plano de la espalda en coordenadas de reposo.
+          ${(k==='kitsune'||k==='ryu')?'torso*=smoothstep(-.012,.015,q.z);':''}
           float pliegue=abs(fract(q.x*17.+y*.52)-.5);
           vec3 oro=vec3(1.,.61,.13);
           ${id===1?`

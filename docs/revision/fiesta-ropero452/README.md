@@ -12,3 +12,5 @@ Los retratos se tomaron en un visor de prueba de Chromium con los modelos reales
 ![Selección](taller-despues-390.jpg)
 
 La prueba `node tools/fiesta-taller452.js` comprueba premios, perfiles, partida con ventaja inicial y restricciones. Queda comprobar todas las combinaciones en movimiento en Safari.
+
+En la selección se puede bajar con la cruceta y pulsar a la izquierda desde «Elegir tablero» para llegar a «Trajes». Pulsar el stick izquierdo abre el taller directamente. En Chromium se comprobó la selección de Neko, ambos accesos, volver al selector, equipar la armadura y el cierre del panel. La cola de Kitsune se conserva libre de las bandas de la armadura.

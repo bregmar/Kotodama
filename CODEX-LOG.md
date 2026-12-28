@@ -22,7 +22,7 @@ Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto
 
 ## 2026-12-28 · [PR #873](https://github.com/bregmar/Kotodama/pull/873) · Fiesta · Taller de Kioto y cuatro prendas desbloqueables
 
-El perfil local puede equipar kimono, armadura, kasa o sakura por progreso, victorias y exploración. Los accesorios siguen el hueso de la cabeza. Se usa un adorno lateral en modelos con casco o astas. Prueba de elegibilidad y duplicados. Visor de prueba con los cuatro modelos reales y el menú en Chromium. Pendiente de validación. Validar todas las poses en Safari. Tanuki y Hakuryu mantienen su diseño por sus esqueletos especiales.
+El perfil local puede equipar kimono, armadura, kasa o sakura por progreso, victorias y exploración. Los accesorios siguen el hueso de la cabeza. Se usa un adorno lateral en modelos con casco o astas. Cruceta y acceso con el stick izquierdo probados en la selección. Prueba de elegibilidad y duplicados. Visor de prueba con los cuatro modelos reales y el menú en Chromium. Pendiente de validación. Validar todas las poses en Safari. Tanuki y Hakuryu mantienen su diseño por sus esqueletos especiales.
 
 ## 2026-12-28 · [PR #866](https://github.com/bregmar/Kotodama/pull/866) · Fiesta · Ocho duelos y cinco juegos de grupo con ritmo y desenlace propios
 
