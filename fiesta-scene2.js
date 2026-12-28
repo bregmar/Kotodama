@@ -48,8 +48,84 @@ const finalize = (id, g, w, starts) => { const N = g.N; W[id] = w; const lv = w.
 
 // ---------- utilidades 3D ----------
 const MS = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .7 }, o));
+// Formas pintadas por vértice. No necesitan mapas de textura ni luces.
+// Las plantas se fusionan con el terreno y los peces conservan la articulación de la cola.
+const pintar = dibujar => {
+  const TH = T(), g = new TH.BufferGeometry(), p = [], c = [], tinta = new TH.Color();
+  const punto = ([x,y,z,color]) => {
+    p.push(x,y,z); tinta.set(color); c.push(tinta.r,tinta.g,tinta.b);
+  };
+  const tri = (a,b,c) => { punto(a); punto(b); punto(c); };
+  dibujar(tri);
+  g.setAttribute('position',new TH.Float32BufferAttribute(p,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(c,3));
+  g.computeVertexNormals();
+  return g;
+};
+// Radio y desplazamiento en el plano XZ. La cara visible de las hojas mira hacia arriba.
+const radial = (a,r,y,d,color) => [Math.cos(a)*r-Math.sin(a)*d,y,Math.sin(a)*r+Math.cos(a)*d,color];
+const hojasAzalea = tri => {
+  // Volumen oscuro del seto, con dos hileras de hojas que rompen su contorno.
+  for (let i=0;i<9;i++) {
+    const a=i*Math.PI*2/9, b=(i+1)*Math.PI*2/9;
+    const pie = t => radial(t,.37,-.43,0,0x195055);
+    const haz = t => radial(t,.46,.12,0,0x799338);
+    const centro = [0,.5,0,0xb7bd50];
+    tri(pie(a),haz(a),pie(b)); tri(pie(b),haz(a),haz(b));
+    tri(haz(a),centro,haz(b));
+  }
+  for (let i=0;i<17;i++) {
+    const a=i*2.4, alto=i>9, y=alto ? .33 : .08, r=alto ? .38 : .52;
+    const base=radial(a,.14,y-.02,0,0x256052);
+    const punta=radial(a,r+.066*Math.cos(i),y+.04+.1*Math.sin(i),.03,0xc0df51);
+    const l=radial(a,r*.78,y+.065,.12,0x62ac30), d=radial(a,r*.78,y+.06,-.12,0x359040);
+    const centro=radial(a,r*.79,y+.16,0,0x93ca30);
+    tri(base,l,centro); tri(base,centro,d); tri(l,punta,centro); tri(centro,punta,d);
+  }
+};
+const nenufar = tri => {
+  // La lámina se abre en una V. El centro queda hundido y las nervaduras
+  // radiales toman la luz entre los pliegues, sin líneas superpuestas.
+  const hoja = (i,f) => {
+    const a = i * (2*Math.PI-.47)/24;
+    return radial(a,(.47+.024*Math.sin(i*1.77))*f,.024+f*(.002*(i%2)+.0015*Math.sin(3*a)),0,
+      f===1 ? (i%2 ? 0xb9db51 : 0x7db942) : (i%2 ? 0x469849 : 0x196c59));
+  };
+  for (let i=0;i<24;i++) {
+    const a=hoja(i,.81), b=hoja(i+1,.81), c=hoja(i,1), d=hoja(i+1,1);
+    tri([0,.022,0,0x125751],b,a); tri(a,b,c); tri(b,d,c);
+  }
+};
+const florJardin = (tri, loto, tono) => {
+  const fondo=loto ? 0xac254f : 0x9d1c56, borde=0xfff8ea, n=loto ? 8 : 5;
+  for(let j=0;j<(loto ? 2 : 1);j++) {
+    for(let i=0;i<n;i++) {
+      const a=i*Math.PI*2/n + .41*j;
+      const petalo = (f,h,t,c) => radial(a,f*(j ? .31 : .49),h*(j ? 1.52 : 1),t*(loto ? .134 : .248),c);
+      const raiz=petalo(.04,0,0,fondo), ojo=petalo(.49,.12,0,tono);
+      const p=petalo(.72,.31,1,tono), q=petalo(.72,.31,-1,tono);
+      const izq=petalo(.95,.37,loto ? .37 : .64,borde), der=petalo(.95,.37,loto ? -.37 : -.64,borde);
+      const fin=petalo(loto ? 1.12 : .94,loto ? .51 : .32,0,borde);
+      for(const [x,y,z] of [[raiz,p,ojo],[raiz,ojo,q],[p,izq,ojo],[ojo,izq,fin],[ojo,fin,der],[ojo,der,q]]) {
+        tri(x,y,z);
+        // Envés visible al ras del agua.
+        if (loto) tri(z,y,x);
+      }
+    }
+  }
+  for(let j=0;j<8;j++){
+    const a=j*Math.PI/4, b=(j+1)*Math.PI/4;
+    const polen=t=>radial(t,.137,.24,0,0xffaf29);
+    tri([0,.025,0,fondo],polen(a),polen(b));
+    tri(polen(a),[0,.34,0,0xfff281],polen(b));
+  }
+};
 const GEO = {}; const geo = (k) => {
   if (GEO[k]) return GEO[k];
+  if (k === 'azalea') return GEO[k] = pintar(hojasAzalea);
+  if (k === 'nenufar') return GEO[k] = pintar(nenufar);
+  if (k === 'loto') return GEO[k] = pintar(tri => florJardin(tri,true,0xff83ab));
+  if (k.startsWith('flor:')) return GEO[k] = pintar(tri => florJardin(tri,false,Number(k.slice(5))));
   if (k === 'hoja') {
     // Hoja doblada por el nervio, con el haz y el envés en la misma malla.
     // Ocho triángulos frente a los veinte de cada cono cerrado.
@@ -67,9 +143,15 @@ const GEO = {}; const geo = (k) => {
 };
 // junta muchas piezas en una sola malla con colores por vértice (rápido en iPad)
 const Merge = () => { const parts = []; const o = new (T().Object3D)(), c = new (T().Color)(), v = new (T().Vector3)();
-  return { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([geo(k), o.matrix.clone(), col]); },
+  return { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([typeof k === 'string' ? geo(k) : k, o.matrix.clone(), col]); },
     mesh(opt = {}) { const TH = T(); let n = 0; parts.forEach(p => n += p[0].attributes.position.count); const pos = new Float32Array(n * 3), cl = new Float32Array(n * 3); let j = 0;
-      parts.forEach(([g, m, col]) => { const a = g.attributes.position; c.set(col); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; cl[j * 3] = c.r; cl[j * 3 + 1] = c.g; cl[j * 3 + 2] = c.b; j++; } });
+      parts.forEach(([g, m, col]) => { const a = g.attributes.position, t = g.attributes.color; if (col!=null) c.set(col); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; cl[j * 3] = c.r; cl[j * 3 + 1] = c.g; cl[j * 3 + 2] = c.b; j++; }
+        if (t) {
+          const inicio=(j-a.count)*3;
+          if (col==null) cl.set(t.array,inicio);
+          else for(let i=0;i<t.array.length;i++) cl[inicio+i]=t.array[i]*.76+cl[inicio+i]*.24;
+        }
+      });
       if (opt.ao) { let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, pos[i * 3 + 1]); y1 = Math.max(y1, pos[i * 3 + 1]); } for (let i = 0; i < n; i++) { const k = .55 + .6 * Math.pow((pos[i * 3 + 1] - y0) / ((y1 - y0) || 1), .8); cl[i * 3] *= k; cl[i * 3 + 1] *= k; cl[i * 3 + 2] *= k; } }
       const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeVertexNormals();
       const o2 = Object.assign({}, opt);
@@ -484,7 +566,27 @@ const pine2 = (s = 1) => one(M => { M.add('cyl', 0, .5 * s, 0, .3 * s, 1 * s, .3
 const niwaki = (s = 1) => one(M => { M.add('cyl', 0, 1.1 * s, 0, .28 * s, 2.2 * s, .28 * s, 0x5a3d26, 0, 0, .12); [[0, 2.4, 0, .9], [.8, 1.7, .2, .65], [-.7, 1.3, -.2, .6], [.3, 1, .7, .5]].forEach(([x, y, z, r]) => { M.add('sph', x * s, y * s, z * s, r * 2 * s, r * .9 * s, r * 2 * s, shade(0x2f7a3e, sR(-.03, .03))); if (x) M.add('cyl', x / 2 * s, y * s - .05, z / 2 * s, .1 * s, Math.hypot(x, z) * s, .1 * s, 0x5a3d26, -Math.atan2(z, x), 0, Math.PI / 2); }); });
 const bamboo = (n = 7) => one(M => { for (let k = 0; k < n; k++) { const h = sR(4, 6.5), x = sR(-1, 1), z = sR(-1, 1); M.add('cyl6', x, h / 2, z, .15, h, .15, 0x7fb046); M.add('ico', x, h, z, 1.2, .6, 1.2, 0x9ccf5a, sR(0, 6)); } });
 const rocks = (M, x, y, z, s = 1, col = 0x8a8f8c) => { for (let k = 0; k < 3; k++) M.add('ico', x + sR(-.5, .5) * s, y + .15 * s, z + sR(-.5, .5) * s, sR(.5, 1) * s, sR(.4, .8) * s, sR(.5, 1) * s, shade(col, sR(-.06, .06)), sR(0, 6)); };
-const bush = (M, x, y, z, s = 1, col = 0x3f9a3a, flw) => { for (let k = 0; k < 3; k++) { const ox = sR(-.4, .4) * s, oz = sR(-.4, .4) * s; M.add('ico', x + ox, y + .3 * s, z + oz, sR(.6, .9) * s, sR(.5, .7) * s, sR(.6, .9) * s, shade(col, sR(-.05, .05)), sR(0, 6)); if (flw) M.add('ico', x + ox, y + .55 * s, z + oz, .5 * s, .3 * s, .5 * s, flw, sR(0, 6)); } };
+const bush = (M, x, y, z, s = 1, col = 0x3f9a3a, flw) => {
+  for (let k=0;k<3;k++) {
+    // Mismas muestras que las siluetas antiguas para que los árboles,
+    // visitantes y adornos de cada semilla permanezcan en su sitio.
+    const u=x+sR(-.4,.4)*s, v=z+sR(-.4,.4)*s;
+    const w=sR(.6,.9)*s, h=sR(.5,.7)*s, d=sR(.6,.9)*s, base=shade(col,sR(-.05,.05)), a=sR(0,6);
+    const f=flw && geo('flor:'+flw), b=flw && sR(0,6);
+    // El constructor urbano de Shibuya solo recibe formas libres por
+    // addG. Respetar sus dos piezas por maceta y su muestreo de color.
+    if (M.addG) {
+      M.addG(geo('azalea'),u,y+.3*s,v,a,null,h);
+      if (f) M.addG(f,u,y+.3*s+.41*h,v,b,null,.44*s);
+      continue;
+    }
+    M.add(geo('azalea'),u,y+.3*s,v,w,h,d,base,a);
+    if (f) {
+      M.add(f,u,y+.3*s+.41*h,v,.44*s,.4*s,.44*s,null,b,.42);
+      M.add(f,u+.21*s*Math.cos(b),y+.49*s,v-.21*s*Math.sin(b),.31*s,.32*s,.31*s,null,b+1.57,.82);
+    }
+  }
+};
 const tufts = (M, x, y, z, col, nodes) => {
   // scatter comprueba el centro. El desplazamiento de las cuatro hojas
   // también debe caber entre la raíz y el canto del sendero.
@@ -579,10 +681,75 @@ const estelaKoi = st => {
   st.s.add(ondas);
   return ondas;
 };
+// Nishikigoi. Una sola malla para el cuerpo, los ojos y las aletas.
+// La cola bífida tiene su origen en el pedúnculo, incluido al saltar.
+const pintarKoi = (tono, cola) => pintar(tri => {
+  const tinta=0x301f38, oro=0xffc448, marfil=0xffefd9;
+  const rojo=tono===0xffc21a ? 0xed6517 : 0xe43923;
+  const seda=tono===0xffffff ? marfil : tono;
+  const lamina=(a,b,c)=>{tri(a,b,c);tri(c,b,a);};
+  if(cola) {
+    for(const signo of [-1,1]) {
+      const base=[0,0,.03,rojo], nervio=[.055*signo,.016,-.16,oro];
+      const ala=[.077*signo,0,-.076,rojo], punta=[.16*signo,-.012,-.3,marfil];
+      const media=[.061*signo,-.015,-.254,0xff963c], corte=[0,0,-.183,rojo];
+      lamina(base,ala,nervio); lamina(ala,punta,nervio);
+      lamina(nervio,punta,media); lamina(nervio,media,corte); lamina(base,nervio,corte);
+    }
+    return;
+  }
+  // Anillos de sección oval. Las marcas de color envuelven el lomo.
+  const cuerpo=[[-.31,0,0],[-.26,.04,.043],[-.16,.085,.079],[-.05,.125,.11],
+    [.075,.143,.126],[.18,.134,.112],[.26,.1,.091],[.325,.057,.048],[.343,0,0]];
+  const banda=(j,k)=>{
+    const a=k*Math.PI/6, [z,w,h]=cuerpo[j], x=Math.cos(a), y=Math.sin(a);
+    const claro=tono===0xffffff;
+    const mancha=(j===6 || j===5 && x>.2 || j===3 && x<.3 || j===2 && x<-.35) && y>-.08;
+    const c=y<-.5 ? marfil : mancha ? (claro ? rojo : marfil) : seda;
+    return [w*x,h*y,z,c];
+  };
+  for(let j=0;j<cuerpo.length-1;j++) for(let k=0;k<12;k++) {
+    const a=banda(j,k), b=banda(j,k+1), c=banda(j+1,k), d=banda(j+1,k+1);
+    if(j) tri(a,b,c);
+    if(j+2<cuerpo.length) tri(b,d,c);
+  }
+  for(const s of [-1,1]) {
+    const base=[s*.105,0,.133,rojo], hombro=[s*.237,-.041,.082,oro];
+    const punta=[s*.242,-.058,-.044,marfil], vena=[s*.132,-.021,-.012,rojo];
+    lamina(base,hombro,punta); lamina(base,punta,vena);
+    // Ojos en relieve con iris oscuro, filete dorado y un punto de luz.
+    const ojo=(k,r,d,c)=>{
+      const a=k*Math.PI*.25, x=Math.cos(a)*r;
+      return [s*(.113+d-x*.42),.037+Math.sin(a)*r,.225+x+d*.42,c];
+    };
+    const pupila=ojo(0,0,.015,tinta);
+    for(let i=0;i<8;i++) {
+      const a=ojo(i,.036,0,oro), b=ojo(i+1,.036,0,oro);
+      const c=ojo(i,.026,.008,tinta), d=ojo(i+1,.026,.008,tinta);
+      if(s>0) {tri(a,c,b);tri(c,d,b);tri(c,pupila,d);}
+      else {tri(a,b,c);tri(c,b,d);tri(c,d,pupila);}
+    }
+    const brillo=ojo(1,.013,.018,0xffffff);
+    lamina([brillo[0],brillo[1]-.009,brillo[2]-.01,0xffffff],
+      [brillo[0],brillo[1]+.01,brillo[2],0xffffff],
+      [brillo[0],brillo[1]-.007,brillo[2]+.01,0xffffff]);
+    const boca=[0,-.014,.343,0xff8c48];
+    lamina(boca,[.031*s,-.013,.331,rojo],[.058*s,-.04,.367,oro]);
+  }
+  lamina([0,.086,.153,rojo],[0,.184,-.037,oro],[0,.124,-.173,marfil]);
+  lamina([0,.086,.153,rojo],[0,.124,-.173,marfil],[0,.05,-.194,rojo]);
+});
 const koi = (st, cx, cz, r, agua, n = 5) => {
   const TH = T();
   const ondas = localStorage.kFzAgua !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? estelaKoi(st) : null;
-  for (let k = 0; k < n; k++) { const f = new TH.Group(), col = pick([0xff7a1a, 0xffffff, 0xff4d2a, 0xffc21a]); const b = new TH.Mesh(new TH.SphereGeometry(.22, 10, 8), MS(col, { roughness: .4 })); b.scale.set(.6, .45, 1.6); f.add(b); const tl = new TH.Mesh(new TH.ConeGeometry(.15, .3, 4), MS(col)); tl.rotation.x = Math.PI / 2; tl.position.z = -.42; f.add(tl); if (col === 0xffffff) { const sp = new TH.Mesh(new TH.SphereGeometry(.12, 8, 6), MS(0xff4d2a)); sp.position.set(0, .06, .1); f.add(sp); }
+  const cuerpos = new Map(), cola = pintarKoi(0,true);
+  const escamas = MS(0xffffff, { vertexColors:true, roughness:.49 });
+  for (let k = 0; k < n; k++) {
+    const f = new TH.Group(), col = pick([0xff7a1a, 0xffffff, 0xff4d2a, 0xffc21a]);
+    if(!cuerpos.has(col)) cuerpos.set(col,pintarKoi(col,false));
+    const tl = new TH.Mesh(cola,escamas);
+    tl.position.z = -.27;
+    f.add(new TH.Mesh(cuerpos.get(col),escamas),tl);
     // Inclinar sobre el rumbo local y girar la cola desde su unión con el cuerpo.
     f.rotation.order = tl.rotation.order = 'YXZ';
     st.s.add(f); const ph = sR(0, 6.28), rr = r * sR(.5, 1), sp = sR(.2, .4) * (k % 2 ? 1 : -1);
@@ -611,11 +778,26 @@ const koi = (st, cx, cz, r, agua, n = 5) => {
       f.rotation.y = Math.atan2(-Math.sin(a) * sp, Math.cos(a) * sp * .7) + Math.sin(t * 6 + k) * .2;
       const giro = Math.sin(t * 8 + k) * .4;
       tl.rotation.y = giro;
-      tl.position.set(-.15 * Math.sin(giro), 0, -.27 - .15 * Math.cos(giro));
     });
   }
 };
-const lilies = (M, cx, cz, r, y, n = 10) => { for (let k = 0; k < n; k++) { const a = sR(0, 6.28), d = sR(.4, 1) * r; M.add('cyl', cx + Math.cos(a) * d, y + .02, cz + Math.sin(a) * d * .7, sR(.5, .8), .03, sR(.5, .8), pick([0x4f9a3a, 0x5fae45, 0x3f8a32])); if (sr() < .3) M.add('sph', cx + Math.cos(a) * d, y + .1, cz + Math.sin(a) * d * .7, .18, .12, .18, 0xffb7d0); } };
+const lilies = (M, cx, cz, r, y, n = 10) => {
+  const hojas=[];
+  for(let k=0;k<n;k++) {
+    const a=sR(0,6.28), d=sR(.4,1)*r;
+    const x=cx+Math.cos(a)*d, z=cz+Math.sin(a)*d*.7;
+    const w=sR(.5,.8), l=sR(.5,.8), giro=sr()*Math.PI*2;
+    // Separar las láminas vecinas antes de fundirlas en el estanque.
+    // Una hoja ocupa 5,5 mm de alto. La flor sube con su propia hoja.
+    const radio=Math.max(w,l)*.5;
+    let nivel=0;
+    while(hojas.some(h=>h.nivel===nivel && Math.hypot(x-h.x,z-h.z)<radio+h.radio)) nivel++;
+    hojas.push({x,z,radio,nivel});
+    const base=y+nivel*.008;
+    M.add(geo('nenufar'),x,base,z,w,1,l,null,giro);
+    if(sr()<.3) M.add(geo('loto'),x,base+.025,z,.41,.38,.41,null,a);
+  }
+};
 const placeTemple = (S, w, x, z, ry, y) => { S.groundAt = (gx, gz) => H(w, gx, gz); const tg = S.templeObj; tg.position.set(x, y != null ? y : H(w, x, z), z); tg.rotation.y = ry; const sh = S.nodes[S.shrineAt]; const m = S.monk; const dx = x - sh.x, dz = z - sh.z, L = Math.hypot(dx, dz) || 1;
   m.position.set(sh.x + dx / L * 1.6, sh.y, sh.z + dz / L * 1.6); m.rotation.y = Math.atan2(-dx, -dz); };
 
