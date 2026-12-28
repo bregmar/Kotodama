@@ -1353,6 +1353,12 @@ const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old
   const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep));
   // Al volver al tablero ya se recorrieron todos sus materiales en keep.
   if (!st.keep.has(st.s)) resOf(st.s, keep);
+  // Retirar vínculos fuertes a personajes de una escena ya desechada.
+  // Una figura trasladada al tablero durante la transición sigue viva.
+  if(st.lk?.objs)st.lk.objs=st.lk.objs.filter(o=>{
+    let raiz=o;while(raiz.parent)raiz=raiz.parent;
+    return raiz!==old;
+  });
   const mine = resOf(old, new Set()); recogerSubidas(old, mine);
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
@@ -1475,6 +1481,37 @@ class Stage {
       this.r.renderLists?.dispose();
     } else this.lk?.reposo?.();
   }
+  // Comparar sólo vueltas al mismo tablero, nunca un minijuego con otro.
+  // Los contadores de Three indican objetos, no bytes libres en iOS.
+  margen(s, fase) {
+    if (this.dead || !this.movil || !this.r?.info?.memory || s?.test || !s?.round) return;
+    try {
+      if (localStorage.kFzMargen==='0') return;
+      const {geometries:g=0,textures:t=0}=this.r.info.memory;
+      const actual={r:s.round,fase,g,t,px:this.r.domElement.width*this.r.domElement.height};
+      const historia=this.muestras ||= [];
+      if (historia.at(-1)?.fase===fase && historia.at(-1).r===actual.r) return;
+      historia.push(actual);
+      if(historia.length>12)historia.shift();
+      if (fase==='tablero' && this.s===s.board && !this.retiros.size && !this.render2) {
+        const base=this.baseTablero ||= actual;
+        // Una sola visita con flores o adornos de temporada no es una fuga.
+        const crece=t>base.t+20 || g>base.g+56;
+        this.subidas=crece?(this.subidas||0)+1:0;
+        this.lentas=this.lk?.bajoPresion?.()?(this.lentas||0)+1:0;
+        if(!this.ahorro && (this.subidas>=2 || this.lentas>=3 || this.rescate || this.recuperado)){
+          this.ahorro=true;
+          this.lk?.reposo?.();
+          this.r.renderLists?.dispose();
+          this.postal=null;
+          this.cerrarRetratos();
+          this.resize();
+        }
+      }
+      // Una entrada local de tamaño fijo, sin texto, identificadores ni perfiles.
+      localStorage.kFzMargenUltimo=JSON.stringify({bi:s.bi,ahorro:!!this.ahorro,historia});
+    } catch (_) { /* Incluso sin espacio para el diagnóstico se puede jugar. */ }
+  }
   cerrarRetratos() {
     const r = this.podio?.r;
     this.podio = null;
@@ -1506,7 +1543,7 @@ class Stage {
   resize() {
     if (this.dead) return;
     const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight;
-    const ratio = pxRatio(w, h, this.rescate ? 1.45e6 : this.movil ? 2.45e6 : 3.2e6);
+    const ratio = pxRatio(w, h, this.rescate || this.ahorro ? 1.45e6 : this.movil ? 2.45e6 : 3.2e6);
     if (this.viewW === w && this.viewH === h && this.r.getPixelRatio() === ratio) return;
     this.viewW = w; this.viewH = h;
     this.r.setDrawingBufferSize(w, h, ratio);
@@ -4246,6 +4283,7 @@ const play = async () => {
   for (S.round = R ? R.round : 1; S.round <= S.rounds && S; S.round++) {
     const mid = R && S.round === R.round && R.ph !== 'r';
     if (B.tide) { S.tideLow = S.round % 2 === 0; G.FZ_TIDE(S, S.tideLow); placeAll(); }
+    S.st.margen?.(S,'tablero');
     hud(); if (!mid) { fzSave('r');
     if (G.FZ_RONDA && !S.test) await G.FZ_RONDA(S, S.round, S.rounds, [B.tide && B.tide[S.tideLow ? 0 : 1]]); else await banner(`Ronda <b>${S.round}</b> de ${S.rounds}${S.round === S.rounds ? '<small>¡Última ronda!</small>' : ''}${B.tide ? `<small>${B.tide[S.tideLow ? 0 : 1]}</small>` : ''}`, 1500);
     if (S.round === Math.max(2, S.rounds - 4)) await finalStretch(); else if (S.fin5 && (S.rounds - S.round) % 2 === 0) await surprise();
@@ -4259,9 +4297,11 @@ const play = async () => {
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
     if (!S) return;
     S.who = null; G.FZ_ALBUM?.puestos(S); fzSave('m');
+    S.st.margen?.(S,'previa');
     if (!S.test) await sleep(420);
     if (!S) return;
     await miniRound();
+    if (S) S.st.margen?.(S,'regreso');
   }
   if (S) return ceremonia();
 };

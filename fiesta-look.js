@@ -1427,7 +1427,7 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
     // Descartar los destinos HDR, profundidad y desenfoque durante la pausa
     // del podio. Conservar las escalas aprendidas por escena.
     reposo: () => { sombra.frame(false,0,0); soltarPost(); escena=perfil=null; reiniciar(); },
-    bajoPresion: () => !!(st.rescate || A.failed || perfil?.directo || perfil?.escala<1 || lentas),
+    bajoPresion: () => !!(st.ahorro || st.rescate || A.failed || perfil?.directo || perfil?.escala<1 || lentas),
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
       dirigirLuz(st, on);
@@ -1436,9 +1436,9 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
-      if (P && (st.rescate || A.failed || perfil?.directo || st.noLk || !L.on)) soltarPost();
+      if (P && (st.ahorro || st.rescate || A.failed || perfil?.directo || st.noLk || !L.on)) soltarPost();
     },
-    render: (r, s, cam) => { if (st.rescate || !A.active() || A.failed || perfil?.directo) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r, st.movil); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
+    render: (r, s, cam) => { if (st.ahorro || st.rescate || !A.active() || A.failed || perfil?.directo) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r, st.movil); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
     track: (o) => { L.dress(o); if (!A.objs) A.objs=[]; if (!A.objs.includes(o)) A.objs.push(o); },
     dispose: () => { soltarPost(); escena=perfil=null; A.objs=null; if (L.dofK===profundidad) L.dofK=null; try { sombra.dispose(); } catch (e) { } } };
   return A; };

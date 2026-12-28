@@ -78,7 +78,7 @@
   // local de 16 recortes del juego, sin vídeo externo, capturas de pantalla
   // del sistema, lecturas de píxeles a JS ni otro contexto WebGL.
   G.FZ_TOMA=(st,M,pl)=>{
-    if (!M || M.ownEnd || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' || localStorage.kFzRepeticion==='0' ||
+    if (st.ahorro || st.rescate || !M || M.ownEnd || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' || localStorage.kFzRepeticion==='0' ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const fuente=st.r.domElement;
     let consulta=0, ultimo=-1e4, escena, reloj, panel, tira, copia, pantalla, inicio;
