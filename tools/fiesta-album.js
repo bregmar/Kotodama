@@ -1,0 +1,18 @@
+const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
+const games={FZ_MINI:{carritos:{n:'Carritos'},tako:{n:'Cometa'}}},localStorage={};
+vm.runInNewContext(fs.readFileSync('fiesta-album.js','utf8'),{K:{games},localStorage});
+const a=games.FZ_ALBUM, s={rounds:25,round:1,pl:[1,1,1,1].map(f=>({f,lan:0}))};
+assert.equal(a.lista(s).length,0);
+a.puestos(s);s.pl[1].f=0;a.puestos(s);s.round=4;s.pl[1].lan=1;a.puestos(s);
+const orden=(x,y)=>Object.assign([2,3,0,1],{sc:[x,y,0,0]});
+a.reto(s,'carritos',orden(81120,81110));a.reto(s,'tako',orden(11,10));a.reto(s,'tako',orden(8,8));
+a.travesura(s,0,'zorro');a.travesura(s,2,'equipo',3);
+const copia=JSON.parse(JSON.stringify(s));
+assert.equal(a.lista(copia)[0].detalle,'Del 4.º al 1.º puesto');
+assert.equal(a.lista(copia)[1].detalle,'Carritos · 10 ms');
+assert.equal(a.lista(copia)[2].k,'zorro');
+s.pl.forEach(p=>p.f=2);s.pl[1].lan=0;
+for(let i=0;i<2000;i++)a.puestos(s);
+assert.ok(JSON.stringify(s.album).length<500);
+localStorage.kFzAlbum='0';delete s.album;a.puestos(s);assert.equal(s.album,undefined);
+console.log('Álbum, empate, clasificación, persistencia, tamaño acotado y desactivación correctos');
