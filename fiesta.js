@@ -3257,17 +3257,36 @@ const walk = async (i, n, num) => {
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
-  const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
-  let k;
+  const p = S.pl[i], IT = G.FZ_ITEMS, partida = S;
+  const oferta = G.FZ_ECONOMIA?.reparto?.(S,p);
+  if (!p.items.length && !oferta) return 1;
+  let k, comprar = false;
   if (human(i)) {
-    const partida = S;
     const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
-    const r = await ask('<h3>¿Cómo quieres jugar?</h3>',
-      ['Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
+    let detalle = '';
+    if (oferta) {
+      const meta = feedB() ? 'Galletas' : 'Sello';
+      detalle = `<div class="fz-reparto"><b><i class="fzq-coin"></i> ${p.f} fichas</b><span>${meta} · ${oferta.guardar}</span></div>`;
+      opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado2','sm')} Tirar dos · ${oferta.coste} fichas</span><small>Te quedan ${oferta.quedan} fichas</small>`);
+    }
+    const titulo = oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?';
+    const r = await ask(`<h3>${titulo}</h3>${detalle}`,
+      [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
-    k = p.items.splice(r - 1, 1)[0];
+    comprar = oferta && r === opciones.length;
+    if (!comprar) k = p.items.splice(r - 1, 1)[0];
+  } else if (oferta && (cpuLv(i)>0 || Math.random()<.55)) comprar = true;
+  if (comprar) {
+    if (S!==partida || !G.FZ_ECONOMIA.reparto(S,p)) return 1;
+    p.f -= oferta.coste;
+    p.sx.spent += oferta.coste;
+    hud(); sfx.coin(2);
+    if (!human(i)) await banner(`<b>${esc(p.name)} tira dos dados</b><small>Reparto de Tanuki · −${oferta.coste} fichas</small>`, 1100, 'nb');
+    return 2;
   }
-  else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
+  if (!human(i)) {
+    if (!p.items.length) return 1;
+    const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
