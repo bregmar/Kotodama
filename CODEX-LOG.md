@@ -52,6 +52,7 @@
 - El medidor voluntario muestra cuántas rondas se han observado con tacto, mando y contexto de audio activo, con referencias a las rondas 1, 10, 16 y 25. Leer el estado del audio no lo arranca.
 - El README reúne los ocho frentes, las cinco sorpresas, sus PR, una guía de las diez ceremonias y las pruebas físicas pendientes.
 - node tools/fiesta-carga.js y node tools/fiesta-medidor.js. Para 23 tamaños de GLB, 6 915 960 bytes retenidos frente a 19 072 008. Simulación de 75 minutos, reanudación, pausa y pérdida de contexto. Panel de Chromium en tres tamaños con datos de prueba. Se completaron 100 turnos automatizados sin render continuo, con mando y tacto simulados. Las capturas del medidor no son una medición de FPS.
+- Integración local de los nueve PR. Pasaron 84 comprobaciones y dos recorridos de 25 rondas en Chromium. El último incluyó 34 minijuegos y duelos, audio activo en las 25 rondas y regreso al menú sin errores. El README incluye la galería, ambos idiomas y la comparativa de ruletas. Persisten saldos altos en el modelo.
 - Pendiente para Claude. Completar las 25 rondas en iPad físico con audio, mandos y tacto. Usar la lista de comprobación del README y conservar los CSV.
 
 ## 2026-12-28 · [PR #817](https://github.com/bregmar/Kotodama/pull/817) · Fiesta · Un biombo por tablero y un abanico para el campeón
