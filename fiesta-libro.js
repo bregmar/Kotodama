@@ -92,3 +92,87 @@ G.FZ_BOOK = (o = {}) => { const TH = T(), W = o.W || 1.5, H = W * 360 / 512, hw 
     dispose() { g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); [].concat(m.material).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } }); } };
   B.show([]); return B; };
 })();
+
+// Estampa de viaje cuando aún no se ha descargado la fotografía del lugar.
+// El mismo grabado queda disponible sin red, sin texturas ni modelos extra.
+(() => {
+  const G=K.games;
+  const lugares={
+    sensoji:[3,'#574887','#ffad7d','#cb3b36'], chureito:[5,'#486bac','#ffccb3','#c33733'],
+    katsuoji:[2,'#34536e','#ffc78e','#b5372e'], kinkakuji:[3,'#176c82','#ffe6a4','#f39a39'],
+    ginkakuji:[2,'#43609a','#ffdab6','#d1d9cf'], yasaka:[1,'#244774','#ffce84','#26897f'],
+    nara:[2,'#18757c','#ffe1a0','#bc5541'], shibuya:[0,'#1c215c','#f67f99','#83ece0'],
+    kasuga:[1,'#162652','#ad7080','#df4c34'], zojoji:[2,'#192657','#f89588','#c1333b']
+  };
+  G.FZ_ESTAMPA = B => {
+    const [pisos,cielo,horizonte,laca]=lugares[B.id] || lugares.sensoji;
+    const c=document.createElement('canvas'), g=c.getContext('2d');
+    c.width=840; c.height=480; g.scale(2,2);
+    const color=(x,y,w,h,t)=>{g.fillStyle=t;g.fillRect(x,y,w,h)};
+    const disco=(x,y,r,t)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=t;g.fill()};
+    const banda=(x,y,w,h,t)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,h/2);else g.rect(x,y,w,h);g.fillStyle=t;g.fill()};
+    const degradado=(a,b,u,v)=>{const t=g.createLinearGradient(0,a,0,b);t.addColorStop(0,u);t.addColorStop(1,v);return t};
+    const oro='#ffe193', tinta='#1d2341';
+    let sem=271;
+    const azar=()=>((sem=Math.imul(1664525,sem)+1013904223>>>0)/4294967296);
+    color(0,0,420,240,degradado(0,155,cielo,horizonte));
+    for(let i=0;i<42;i++)disco(azar()*420,azar()*85,.18+azar()*.7,'#fffada8a');
+    disco(303,72,48,'#fff8cd21');disco(303,72,40,'#fff7cd35');disco(303,72,32,'#fff2c0');
+    for(let j=0;j<12;j++){
+      const x=azar()*405-30,y=20+azar()*90;
+      banda(x,y,30+azar()*58,3,'#fff5cd70');banda(x+12,y-3,26,3.8,'#fff5cd70');
+    }
+    for(let j=0;j<3;j++){
+      const y=104+j*20;
+      g.beginPath();g.moveTo(-2,200);
+      for(let x=-2;x<=425;x+=5)g.lineTo(x,y+15*Math.cos(x/31+j*4)+7*Math.sin(x/12)+azar()*4);
+      g.lineTo(425,200);g.fillStyle=['#7b677e70','#45446780','#154350ab'][j];g.fill();
+    }
+    if(!pisos) {
+      for(let j=0;j<23;j++){
+        const x=j*19,y=37+azar()*98,w=19+azar()*10;
+        color(x,y,w,194-y,j%2?tinta:'#382e59');
+        for(let l=y+7;l<180;l+=8)for(let k=x+3;k<x+w-4;k+=6)
+          if(azar()>.33)color(k,l,3,4,azar()>.5?laca:oro);
+        if(j%3===0)color(x+1,y+8,4,25,'#fe6a92');
+      }
+    } else {
+      g.save();g.translate(185,178);
+      const h=Math.min(36,126/pisos), base=pisos===5?51:pisos===1?101:86;
+      for(let p=0;p<pisos;p++){
+        const w=base*(1-p*.09), y=-p*h;
+        color(-w*.74,y-h,w*1.48,h,laca);
+        color(-w*.74,y-h,w*1.48,h*.56,'#5d24385e');
+        for(let i=-3;i<=3;i++){
+          const x=i*w*.206;
+          color(x-w*.08,y-h*.74,w*.16,h*.55,tinta);
+          color(x-w*.063,y-h*.62,w*.126,h*.37,oro);
+          color(x-1,y-h*.65,2,h*.45,laca);
+        }
+        color(-w*.88,y-4,w*1.76,4,tinta);color(-w*.88,y-5,w*1.76,1.3,oro);
+        g.save();g.translate(0,y-h*.8);
+        for(const [dy,t] of [[6,tinta],[3,oro],[1,'#183b48'],[-2,'#315760']]){
+          g.beginPath();g.moveTo(-w,-10+dy);g.quadraticCurveTo(-w*.74,dy,-w*.31,-17+dy);
+          g.lineTo(w*.31,-17+dy);g.quadraticCurveTo(w*.74,dy,w,-10+dy);
+          g.quadraticCurveTo(0,10+dy,-w,-10+dy);g.fillStyle=t;g.fill();
+        }
+        banda(-w*.33,-21,w*.66,4,tinta);disco(0,-22,3.5,oro);g.restore();
+      }
+      g.restore();
+    }
+    for(let j=0;j<2;j++)for(let i=0;i<84;i++){
+      const x=j?420-azar()*125:azar()*124,y=116+azar()*73+Math.min(x,420-x)*.43;
+      disco(x,y,6+azar()*13,['#153644','#225255','#376a61','#a0824b'][i%4]);
+    }
+    color(0,178,420,62,degradado(178,240,'#3b7981','#102b45'));
+    for(let i=0;i<170;i++){
+      const y=180+azar()*60,x=azar()*420;
+      banda(x,y,3+azar()*30,.6+azar()*1.5,Math.abs(x-285)<32||Math.abs(x-170)<53?'#ffcd777a':'#a2dbcf58');
+    }
+    for(let i=0;i<34;i++){
+      const x=azar()*420,y=azar()*196;
+      if(x<85||x>338)disco(x,y,1+azar()*1.7,oro);
+    }
+    return c.toDataURL();
+  };
+})();

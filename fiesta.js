@@ -2598,17 +2598,36 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
   let skp = false, skR, gp = null, bk = null, booked = false, HD = null; const PN = G.FZ_PINCEL; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
   const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
-  const tw = (...a) => gate(st.tween(...a)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
+  const tw = (ms,fn,e) => gate(st.tween(ms,(k,t)=>{ if (!skp) fn(k,t); },e)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
   const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
   const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
   const dStr = `令和${kn(now.getFullYear() - 2018)}年${kn(now.getMonth() + 1)}月${kn(now.getDate())}日`;
   const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
   const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2.3).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
-  const glide = (pos, at, ms = 900) => { const a0 = st.camAt.clone(), p0 = st.camP.clone(); return tw(ms, (k) => { const e = k * k * (3 - 2 * k); st.camAt.lerpVectors(a0, at, e); st.camP.lerpVectors(p0, pos, e); st.camT.copy(st.camP); }); }; // cámara guiada a mano (no depende de los cuadros por segundo)
-  st.camAt.copy(mp.clone().setY(mp.y + 1.3)); st.camT.copy(mp.clone().addScaledVector(fwd, 5.6).addScaledVector(side, -2.6).setY(mp.y + 2.8));
+  const quieto = calmMini() || localStorage.kFzCam === '0';
+  // La cámara abre el plano hacia el monje antes de que llegue la ficha.
+  const mover = (pos, at, arco = 0) => {
+    const a0=(st._la || st.camAt).clone(), p0=st.camP.clone();
+    return k => {
+      const e = quieto ? 1 : k*k*(3-2*k);
+      st.camAt.lerpVectors(a0, at, e);
+      st.camP.lerpVectors(p0, pos, e);
+      st.camP.y += arco*4*e*(1-e);
+      st.camT.copy(st.camP);
+      st._la?.copy(st.camAt);
+    };
+  };
+  const glide = (pos, at, ms = 900) => tw(quieto?1:ms, mover(pos,at), t=>t);
+  const entrada = mover(mp.clone().addScaledVector(fwd, st.portrait ? 7.6:5.6)
+    .addScaledVector(side,-2.6).setY(mp.y+2.8), mp.clone().lerp(to,.37).setY(mp.y+1.18), .42);
   try {
-  await tw(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = from.y + (mp.y + .3 - from.y) * k + Math.sin(k * Math.PI) * 1; });
-  PN.snd.bell(); await ban(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
+  await tw(760, k => {
+    entrada(Math.min(1,k*1.14));
+    const a = Math.max(0,(k-.09)/.91), e = a*a*(3-2*a);
+    o.position.lerpVectors(from,to,e);
+    if (!quieto) o.position.y += .72*4*a*(1-a);
+  }, t=>t);
+  PN.snd.bell(); await ban(`<b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
   if (pj) { act(pj, 'bow', 2.6); await zz(500); }
   await tw(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
   // ---- mesita, libro abierto, tintero (suzuri) y sello (hanko) ----
@@ -2647,7 +2666,7 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   const camClose = () => glide(W2(150 + U * .7, 470, 1.05), W2(370 + U, 175, 0), 1100);
   if (tObj && bk) tObj.visible = false; // el templo detallado no tapa la cámara sobre el hombro
   await glide(W2(200, 760, 2.3), W2(330, 180, 0), 900);
-  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('📖 Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
+  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
   hand.visible = true; await camClose();
   // mojar el pincel
   const go = (u, v, y, ms) => { const a = hand.position.clone(), b = P2(u, v, y); return tw(ms, (k) => hand.position.lerpVectors(a, b, k)); };
@@ -2666,7 +2685,18 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   hand.position.copy(brushHome); hand.visible = true;
   // la punta recorre cada trazo de la letra (esqueleto) y la tinta aparece justo debajo; la cámara acompaña a la mano con suavidad
   const cam0 = st.camAt.clone(), camP0 = st.camP.clone(), hw = new (TH.Vector3)();
-  const fk = innerWidth < innerHeight ? .3 : .55, follow = (u, v) => { hw.copy(W2(u, v, 0)).sub(cam0).multiplyScalar(fk).add(cam0); st.camAt.lerp(hw, .045); st.camP.lerp(camP0.clone().add(hw.clone().sub(cam0).multiplyScalar(.35)), .03); st.camT.copy(st.camP); };
+  const fk = st.portrait ? .3 : .5, ojo = new TH.Vector3();
+  let ultimoTrazo=performance.now();
+  const follow = (u,v) => {
+    if (quieto) return;
+    const t=performance.now(), dt=Math.min(.05,(t-ultimoTrazo)*.001);
+    ultimoTrazo=t;
+    hw.copy(W2(u,v,0)).sub(cam0).multiplyScalar(fk);
+    ojo.copy(camP0).addScaledVector(hw,.35);
+    st.camAt.lerp(hw.add(cam0),1-Math.exp(-2.8*dt));
+    st.camP.lerp(ojo,1-Math.exp(-1.85*dt));
+    st.camT.copy(st.camP);
+  };
   PN.snd.brushOn(); let used = 0;
   try { for (let k = 0; k < items.length; k++) { const it = items[k], big = it.fs > 50;
     if (k && big !== (items[k - 1].fs > 50) && used > 2) { PN.snd.brushOff(); await dip(); used = 0; PN.snd.brushOn(); } // vuelve a mojar el pincel
@@ -2677,10 +2707,28 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   // plano general: el monje vuelve a verse y levanta la mirada; brillo dorado sobre el libro
   if (pj) pj.visible = true; if (tObj) tObj.visible = tVis; await glide(mp.clone().addScaledVector(fwd, 4.4).addScaledVector(side, -2.2).setY(mp.y + 2.7), W2(256, 180, .2), 900);
   st.burst(W2(384 + U, 190, .3), ['#ffd45a', '#fff', '#c8102e'], 40, { spd: 3.5, size: .4 }); st.confetti(gp.position.clone().setY(mp.y + 2.6), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer'); sfx.fan();
-  await zz(900);
+  // El último plano conserva el libro en primer término mientras el
+  // monje devuelve el saludo. Sustituye la espera estática.
+  await glide(mp.clone().addScaledVector(fwd,st.portrait ? 5.2 : 4.1)
+    .addScaledVector(side,-1.34).setY(mp.y+2.24),mp.clone().lerp(to,.36).setY(mp.y+1.29),900);
+  if (quieto) await zz(900);
   } catch (e) { if (e !== SKIP) throw e; if (!S) return; if (pj) pj.visible = true; else monk.rotation.x = 0; if (tObj) tObj.visible = tVis; if (gp) gp.visible = false; o.userData.lean = 0; o.position.copy(to); sfx.fan(); }
   skb.remove(); if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
-  const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}</div>`); photoInto($('#fzph', card), B.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
+  // Una misma impronta pasa del libro a la estampa de viaje.
+  const oro = Array.from({length:8},(_,k) =>
+    `<i style="--giro:${k*45}deg;--demora:${.27+k%3*.045}s"></i>`).join('');
+  const card = ovl(`<div class="modal center fz-seal fz-goshuin">
+    <div class="fz-photo"><img id="fzph" src="${G.FZ_ESTAMPA?.(B) || templeArt(B)}" alt="">
+      <div class="fz-tinta${B.kanji.length>4?' fz-larga':''}" aria-hidden="true">${oro}<span>${esc(B.kanji)}</span></div>
+    </div>
+    <div class="fz-washi">
+      <small>GOSHUIN</small><h2>${esc(B.n)}</h2><p>${esc(B.city)}</p>
+      <div class="fz-libro-total">${hudIcon('seal')}<b>${esc(p.name)}</b><strong>${p.lan} ${p.lan===1?'sello':'sellos'}</strong></div>
+      <button class="btn wide" id="ok">¡Gracias, monje!</button>
+      ${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}
+    </div></div>`);
+  photoInto($('#fzph', card), B.photo);
+  K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
   if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); if (gp) st.s.remove(gp); if (bk) bk.dispose(); if (HD) HD.dispose(); ov.classList.remove('cine');
   await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
