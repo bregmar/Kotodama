@@ -41,6 +41,13 @@
 - El borde iluminado sigue al sol de cada escenario. Un rebote cálido conserva la lectura de la cara de noche y el efecto se atenúa a distancia. Los materiales propios de Tanuki y Hakuryū comparten esa luz. Los retratos conservan su iluminación independiente. No se crean luces adicionales ni nuevas pasadas.
 - Pendiente para Claude. Validar en el iPad físico la fluidez de las escenas de noche y el regreso al tablero. El efecto se desactiva con `kFzLook`.
 
+## 2026-12-28 · [PR #812](https://github.com/bregmar/Kotodama/pull/812) · Fiesta · Presentación por minijuego y repetición de la última jugada
+
+- Asocia 74 objetivos breves y seis motivos de color a las presentaciones y desenlaces. Añade anticipación de la mirada y un arco suave en el acercamiento al podio.
+- En juegos compatibles con reloj y personajes visibles, la última jugada se repite durante el aviso de fin. Sólo se conservan 16 imágenes reducidas del propio juego, en memoria y sin guardarlas. Se descarta ante sobrecarga, giro de pantalla o movimiento reducido.
+- Se probaron los 74 identificadores, 25 ciclos de captura y liberación, y Lluvia de Luces en Chromium a tres tamaños. Las fotos comparan momentos equivalentes de partidas distintas. En la copia local combinada pasaron 75 pruebas de Fiesta en Node. La galería README enlaza los ocho trabajos, sus capturas y el audio.
+- Pendiente para Claude. Revisar la carga de la repetición en iPad físico. Se desactiva con kFzRepetir en 0 y los carteles con kFzCarteles en 0. Validar junto con los PR #805 a #811 antes de publicar.
+
 ## 2026-12-28 · [PR #789](https://github.com/bregmar/Kotodama/pull/789) · Fiesta · Un saludo distinto para el viajero y para quien lo recibe
 
 - Se alterna quién habla en cada encuentro. Se combinan tomas breves del propio reparto con el sonido característico del compañero. Dos entonaciones conservan el reloj de los labios. La pausa, los avisos prioritarios y la salida descartan respuestas tardías.
