@@ -5,7 +5,7 @@
 Barca de madera con cabina y faroles, embarcadero de Hiroshima, guía de origami y revelación de Miyajima. Dos caminos, un altar con sello opcional y un portal bajo el torii. Se mantiene el atajo de tres fichas. La guía incluye la secuencia completa de capturas.
 
 - 15 recorridos lógicos y comprobación visual en Chromium de los dos caminos. El regreso conservó la casilla 30 y el sello se cobró una sola vez. Ruta rápida y salida sin errores de página, con cero geometrías y texturas al cerrar.
-- Para Claude queda probar el cruce con Hakuryū, giro de pantalla, mando y altavoces del iPad, integrando las voces del PR #842.
+- La prueba conjunta con #842 detectó y corrigió el vuelo de Hakuryū fuera de la barca. En el último ensayo se activaron las seis frases, se conservó el sello en el guardado y el dragón cruzó el portal en cubierta. Para Claude queda validar giro de pantalla, mando y altavoces en el iPad.
 
 ## 2026-12-28 · [PR #837](https://github.com/bregmar/Kotodama/pull/837) · Publicación de Kotodama 2.41 (v445) · Fiesta
 

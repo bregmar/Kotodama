@@ -9,6 +9,8 @@ const doc={createElement:()=>({...panel,getContext:()=>({fillRect(){},createLine
 for(const f of ['fx2','miyajima'])new Function('window','K','localStorage','document',leer('fiesta-'+f+'.js'))(win,K,store,doc);
 async function caso(ruta,compra,saldo,humano=true,cerrar=false){
   const s=new THREE.Scene(),obj=new THREE.Group(),host={closest:()=>({...panel,appendChild(){}})};
+  const muestras=[];
+  obj.userData={flyer:1,pj:'hakuryu',hold:false,snap(){muestras.push(!!this.pedestal);}};
   const sol=new THREE.HemisphereLight();s.add(sol,obj);obj.position.set(2,1,3);
   const st={s,host,upd:[],orbOn:true,cam:{aspect:.47},async tween(ms,fn){
     for(let i=0;i<5;i++){fn(i/4);for(const f of st.upd)f(0,.04);}
@@ -26,6 +28,9 @@ async function caso(ruta,compra,saldo,humano=true,cerrar=false){
   const gana=saldo>=20&&(!humano||compra)&&!cerrar;
   assert.equal(p.f,saldo-(gana?20:0));assert.equal(p.lan,gana?2:1);assert.equal(p.sx.shrine,gana?1:0);
   if(gana)assert.equal(await G.FZ_MIYAJIMA.cruzar(0,A),false);
+  assert.equal(obj.userData.hold,false);
+  assert(!('pedestal' in obj.userData)&&!('cap' in obj.userData));
+  assert.deepEqual(muestras,humano||saldo>=20?[true,false]:[]);
   assert.deepEqual(p.hist,[17,29]);assert.equal(p.pos,30);assert.equal(s.children.length,2);
   assert.equal(obj.parent,s);assert.deepEqual(obj.position.toArray(),[2,1,3]);
   assert.ok(st.orbOn&&!st.render2&&!st.upd.length&&!st.finTravesia);

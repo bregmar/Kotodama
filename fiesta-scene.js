@@ -772,7 +772,7 @@ const ride = async (A, i, pts, veh, to, ms, seat = .3, tipo) => { const S = A.S,
   const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1])); const tot = L[L.length - 1] || 1;
   const at = (u) => { const d = u * tot; let k = 1; while (k < L.length - 1 && L[k] < d) k++; const t = (d - L[k - 1]) / ((L[k] - L[k - 1]) || 1); return [pts[k - 1].clone().lerp(pts[k], t), pts[k].clone().sub(pts[k - 1])]; };
   try {
-    const fx = hito(st,tipo);
+    const fx = hito(st,tipo), soltar=veh?.userData.ola && G.FZ_MIYAJIMA?.aBordo?.(o);
     try {
       await st.tween(ms, (q) => { const [pos, dir] = at(q);
         const ola=veh?.userData.ola;
@@ -800,7 +800,7 @@ const ride = async (A, i, pts, veh, to, ms, seat = .3, tipo) => { const S = A.S,
         }else st.look(o.position.clone(),12,8);
         fx?.frame(o.position,q);
       }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-    } finally { fx?.dispose(); }
+    } finally { soltar?.();fx?.dispose(); }
     // Al bajar del vehículo se conserva el salto normal y sus saludos.
     const p = S.pl[i], desde = o.position.clone(), hasta = S.pts[to].clone().setY(A.tileY(to)+.3);
     const estrella = G.FZ_ESTRELLA?.transporte?.(st, desde, hasta, 0xffb082);

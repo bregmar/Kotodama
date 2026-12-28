@@ -24,3 +24,14 @@ Comparar en el PR los dos barcos en el mismo momento del trayecto rápido. Las i
 La isla se construye solo durante el viaje y comparte renderizador y personaje con el tablero. La cámara y la animación respetan la preferencia de movimiento reducido. Se puede omitir el desvío con `localStorage.kFzIsla='0'`. Las voces de la capitana y de la grulla son opcionales y se integran con el PR #842.
 
 Para repetir las pruebas de rutas desde la raíz, ejecutar `node tools/fiesta-isla.js`. Falta revisar en el iPad el cambio de orientación en pleno viaje, comprobar el sonido de la travesía y medir el efecto sobre la memoria en una partida larga.
+
+## El vuelo de Hakuryū
+
+El dragón usa ahora las coordenadas locales de la barca. Al devolver la ficha se restablecen los indicadores de vuelo. Se comprueban también al cancelar. Estas comparaciones muestran el problema encontrado durante la integración de la travesía y la corrección, con las mismas posiciones de cámara.
+
+| Toma | Primer ensayo | Corrección |
+|---|---|---|
+| Puerto | ![Vuelo fuera de la barca](dragon-puerto-antes.jpg) | ![A bordo](dragon-puerto-despues.jpg) |
+| Portal | ![Fuera del plano](dragon-portal-antes.jpg) | ![Regreso a Sensō-ji](dragon-portal-despues.jpg) |
+
+En la prueba conjunta con el PR #842, el motor inició las seis intervenciones del viaje. Se comprobó el guardado después del portal y la limpieza al cerrar. Falta escuchar la mezcla y probar con mando en el dispositivo.

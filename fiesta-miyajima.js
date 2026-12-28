@@ -22,6 +22,23 @@ function quitar(g){
   materiales.forEach(x=>x.dispose());
   g.removeFromParent();
 }
+function aBordo(obj){
+  // El dragón sigue una trayectoria en coordenadas del mundo. Simular su
+  // cadena en el marco del barco evita que persiga la cámara desde la orilla.
+  const u=obj.userData;
+  if(!u?.flyer||u.pj!=='hakuryu'||!u.snap)return;
+  const flags=['hold','pedestal','cap'],previos=flags.map(k=>u[k]);
+  for(const k of flags)u[k]=true;
+  let enViaje=true;
+  const soltar=()=>{
+    if(!enViaje)return;
+    enViaje=false;
+    flags.forEach((k,i)=>{if(previos[i]===undefined)delete u[k];else u[k]=previos[i];});
+    u.snap(1/60);
+  };
+  try{u.snap(1/60);}catch(e){soltar();throw e;}
+  return soltar;
+}
 // Yakatabune con roda elevada, bandas de laca, tablazón, techo de teja,
 // faroles y una cubierta despejada para criaturas de distinta altura.
 function barca(){
@@ -350,7 +367,7 @@ async function cruzar(i,A){
   const marco=st.host.closest('#fzov'),panel=document.createElement('aside');
   panel.className='fz-travesia';
   const rotulo=(lugar,frase)=>{panel.innerHTML='<b>'+lugar+'</b><span>'+frase+'</span>';};
-  let aguaViaje,terminado=false,salir,reloj=0,animar=()=>{},pintar;
+  let soltar,aguaViaje,terminado=false,salir,reloj=0,animar=()=>{},pintar;
   const cerrar=new Promise(r=>salir=r);
   const listo=()=>!terminado&&vivo(S);
   const restaurar=()=>{
@@ -358,7 +375,7 @@ async function cruzar(i,A){
     terminado=true;salir(false);
     if(st.render2===pintar)st.render2=null;
     st.orbOn=orb;
-    antiguo.add(obj);obj.position.copy(pos);obj.quaternion.copy(rot);
+    antiguo.add(obj);obj.position.copy(pos);obj.quaternion.copy(rot);soltar?.();
     const j=st.upd.indexOf(tick);if(j>=0)st.upd.splice(j,1);
     if(st.finTravesia===restaurar)delete st.finTravesia;
     mundo.background?.dispose();quitar(mundo);
@@ -407,6 +424,8 @@ async function cruzar(i,A){
     const barco=poner(mundo,barca(),-3,0,25.7);barco.rotation.y=1.12;
     marco.classList.add('fz-en-isla');marco.appendChild(panel);
     barco.add(obj);obj.position.set(0,.44,.42);obj.rotation.set(0,-.86,0);
+    soltar=aBordo(obj);
+    if(soltar)obj.rotation.y=-.32;
     st.orbOn=false;st.render2=pintar;st.upd.push(tick);
     const navegar=(t,k)=>{
       barco.position.y=.06+.046*sin(t*2.4);
@@ -436,7 +455,7 @@ async function cruzar(i,A){
     const {tesoro,marcas}=isla(mundo),giro=portal(mundo);
     agua.sitio.value=1;
     rotulo('Miyajima','El gran torii de Itsukushima');
-    barco.rotation.y=pi;obj.rotation.y=-pi;
+    barco.rotation.y=pi;obj.rotation.y=soltar ? .41:-pi;
     let anuncio=false;
     if(!await pase(3300,t=>{
       if(!anuncio&&t>.3){anuncio=true;hablar((S.round+i)%2?'tierra':'isla');}
@@ -459,7 +478,7 @@ async function cruzar(i,A){
       }
       return true;
     };
-    obj.position.set(-3.7,.5,5.8);mundo.add(obj);obj.rotation.y=0;
+    obj.position.set(-3.7,.5,5.8);mundo.add(obj);obj.rotation.y=soltar ? .55:0;
     if(!await caminar([muelle,cruce]))return true;
     // La ficha sigue de pie sobre el disco, las alas apuntan a la salida.
     crane.position.set(-5.4,2.66,2.15);
@@ -504,16 +523,15 @@ async function cruzar(i,A){
       if(!await pase(1700,()=>{}))return true;
     }
     rotulo('El torii de la marea','El portal se abre hacia Asakusa');
-    hablar('portal');
     if(!await pase(1300,t=>{
       mira(mix(-2.1,1.24,t),1.55,mix(-4,.88,t),8.3+t*10.7,4.6+t*7.4,0,9+t*7);
-      crane.position.lerpVectors(punto(-.76,2,-5.8),punto(4.58,2,6.4),t);
+      crane.position.lerpVectors(punto(-.76,2,-5.8),punto(soltar ? 2.45:4.58,2.52,6.4),t);
       barco.position.x=mix(-3.7,3.65,t);barco.position.z=6.2+3*sin(t*pi)-1.45*t;
       barco.rotation.y=pi*(1-t);
     }))return true;
     // Baja la cámara mientras el viajero llega al embarcadero. El dintel
     // queda sobre su cara y el piloto se ve a través del arco, incluso en vertical.
-    giro(0);
+    giro(0);hablar('portal');
     if(!await caminar(tramos[4].slice(0,2)))return true;
     if(!await pase(840,t=>{
       mira(mix(1.24,2.1,t),mix(1.55,1.86,t),mix(.88,3.28,t),19-6*t,12-9.95*t,0,16-3*t);
@@ -524,7 +542,7 @@ async function cruzar(i,A){
       obj.position.lerpVectors(embarque,punto(3.65,.51,5.19),t);
       obj.position.y+=1.06*sin(t*pi);
     }))return true;
-    obj.position.set(0,.44,.44);barco.add(obj);obj.rotation.y=0;
+    obj.position.set(0,.44,.44);barco.add(obj);obj.rotation.y=soltar ? .46:0;
     animar=t=>{navegar(t,1);giro(t);};
     campana();
     if(!await pase(1900,t=>{
@@ -550,5 +568,5 @@ async function cruzar(i,A){
     return true;
   } finally{restaurar();}
 }
-G.FZ_MIYAJIMA={cruzar,barca,canjear};
+G.FZ_MIYAJIMA={cruzar,barca,canjear,aBordo};
 })();
