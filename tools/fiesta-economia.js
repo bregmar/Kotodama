@@ -1,6 +1,7 @@
 // node tools/fiesta-economia.js · Modelo emparejado, no reproduce una partida gráfica.
 // Cuatro rivales de igual habilidad. Turnos normales, atajos, minijuegos, tienda y
-// descuentos. No modela poderes, duelos, premios individuales ni eventos aleatorios.
+// descuentos. No modela poderes, duelos ni premios individuales. Con --ruleta
+// se comparan también los cuatro regalos de fichas. Los demás eventos se omiten.
 'use strict';
 const assert = require('node:assert/strict');
 global.window=global;
@@ -13,7 +14,7 @@ for(const f of ['boards','scene','scene2','nara','shibuya','mecanica','noche','j
 const E=G.FZ_ECONOMIA;
 const precios=Object.entries(G.FZ_ITEMS).sort((a,b)=>a[1].cost-b[1].cost); // importes disponibles en el mostrador
 const anterior=(s,id)=>id==='nara'?6:Math.min([20,25,30,35,40,45][s.bi]||20,s.rounds<=10?30:s.rounds<=15?35:45)-(s.fin5?5:0);
-function serie(bi,rounds,nuevo){
+function serie(bi,rounds,nuevo,regalos=null){
   const {id}=G.FZ_BOARDS[bi], nara=id==='nara';
   const {N,start,shrine}=G.FZ_LAYOUT[bi]();
   const distancia=metas=>{
@@ -23,8 +24,8 @@ function serie(bi,rounds,nuevo){
     return d;
   };
   const meta=distancia([shrine]), tienda=distancia(N.flatMap((v,i)=>v.k==='senbei'?[i]:[]));
-  const stats={saldo:0,sellos:0,cero:0,compras:0,riesgo:0,acumula:0};
-  const juegos=100;
+  const stats={saldo:0,sellos:0,cero:0,compras:0,riesgo:0,acumula:0,regalos:0};
+  const juegos=regalos?500:100;
   for(let partida=0;partida<juegos;partida++){
     let sem=14039+bi*139+partida;
     const azar=()=>((sem=Math.imul(1664525,sem)+1013904223>>>0)/4294967296);
@@ -64,6 +65,14 @@ function serie(bi,rounds,nuevo){
           if(cuesta){
             p.f-=cuesta;stats.compras++;
             if(p.f<reserva)stats.riesgo++;
+          }
+        }
+        if(regalos && t==='evt'){
+          const k=regalos.sorteo(azar);
+          const ingreso=(regalos.base[k.id]||0)*k.x;
+          for(const q of (k.id==='fiesta'?pl:[p])){
+            stats.regalos+=ingreso;
+            q.f+=ingreso;
           }
         }
         assert(p.f>=0);
@@ -119,5 +128,40 @@ for(let bi=0;bi<G.FZ_BOARDS.length;bi++) for (const rounds of [10,15,20,25]) {
   for(let f=0;f<=120;f++){
     const libre=E.disponible({bi,rounds},{f});
     assert.equal(libre,Math.max(0,f-precio));
+  }
+}
+
+// Comparación opcional con las mismas semillas de salida. La duración y los
+// importes del resto de la economía no cambian. El sorteo usa la anchura
+// angular de los sectores, sin simular el pulso de quien frena la ruleta.
+if(process.argv.includes('--ruleta')){
+  require('../fiesta-ruleta.js');
+  const segmentos=G.FZ_RULETA.SEG, total=segmentos.reduce((a,s)=>a+s.w,0);
+  function sorteo(azar){
+    for(let j=0;j<4;j++){
+      let indice=azar()*total;
+      const id=segmentos.find(g=>(indice-=g.w)<0).k;
+      if(id!=='doble')return {id,x:2**j};
+    }
+    return {id:'lluvia',x:1};
+  }
+  const anteriores={lluvia:6,gran:15,fiesta:3,postal:5};
+  for(const n of [10,15,25]){
+    const cambio=[anteriores,E.ruleta].map(base=>{
+      const suma={regalos:0,saldo:0,acumula:0,cero:0,sellos:0};
+      for(let bi=0;bi<G.FZ_BOARDS.length;bi++){
+        const datos=serie(bi,n,true,{sorteo,base});
+        for(const k of Object.keys(suma))suma[k]+=datos[k];
+      }
+      const participantes=G.FZ_BOARDS.length*500*4;
+      for(const k of Object.keys(suma)){
+        const porcentaje=k==='acumula'||k==='cero';
+        suma[k]=+(suma[k]*(porcentaje?100:1)/participantes).toFixed(3);
+      }
+      return suma;
+    });
+    console.log('Ruleta',n,JSON.stringify(cambio));
+    assert(cambio[1].regalos<cambio[0].regalos);
+    assert(cambio[1].cero-cambio[0].cero<1,'Más de un punto de aumento sin sello');
   }
 }
