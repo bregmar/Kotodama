@@ -46,6 +46,14 @@
 - Pasaron los 69 programas de prueba de Fiesta y la sintaxis del código modificado. La migración v440 a v441 en Chromium conservó la prueba multimedia y los 24 archivos actualizados de juego coincidieron sin conexión. Durante el desarrollo se completaron 25 rondas de Kinkaku-ji con 100 turnos y 33 minijuegos, con reloj acelerado, sin sonido y con dibujo parcial.
 - Pendiente para Claude. Contrastar 25 rondas en iPad físico con audio y mando en ?rendimiento=1. Guardar el CSV por ronda antes de pulsar Finalizar. Comparar tiempos y pérdidas de contexto en las rondas 1, 10, 16 y 25. Revisar en familia los 18 minijuegos sin modificación y la claridad de las instrucciones durante la primera partida.
 
+## 2026-12-28 · [PR #829](https://github.com/bregmar/Kotodama/pull/829) · Fiesta · Carga acotada, pruebas de 25 rondas y seguimiento de las cinco sorpresas
+
+- Precarga de seis modelos y hasta 7 MiB de GLB retenidos. Una descarga se comparte entre solicitudes concurrentes, los fallos se pueden reintentar y no se tocan las texturas en uso.
+- El medidor voluntario muestra cuántas rondas se han observado con tacto, mando y contexto de audio activo, con referencias a las rondas 1, 10, 16 y 25. Leer el estado del audio no lo arranca.
+- El README reúne los ocho frentes, las cinco sorpresas, sus PR, una guía de las diez ceremonias y las pruebas físicas pendientes.
+- node tools/fiesta-carga.js y node tools/fiesta-medidor.js. Para 23 tamaños de GLB, 6 915 960 bytes retenidos frente a 19 072 008. Simulación de 75 minutos, reanudación, pausa y pérdida de contexto. Panel de Chromium en tres tamaños con datos de prueba. Se completaron 100 turnos automatizados sin render continuo, con mando y tacto simulados. Las capturas del medidor no son una medición de FPS.
+- Pendiente para Claude. Completar las 25 rondas en iPad físico con audio, mandos y tacto. Usar la lista de comprobación del README y conservar los CSV.
+
 ## 2026-12-28 · [PR #817](https://github.com/bregmar/Kotodama/pull/817) · Fiesta · Un biombo por tablero y un abanico para el campeón
 
 - Dibuja diez panoramas de papel e ilustraciones propias, con seis hojas que comparten una textura. Cada uno evoca el lugar donde terminó la partida.
