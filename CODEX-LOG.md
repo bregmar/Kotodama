@@ -33,6 +33,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - Pasaron los 84 programas de prueba de Fiesta y el análisis de sintaxis. En Chromium se conservó la muestra multimedia al cambiar de v443 a v444. Se compararon sin red los 29 archivos JS y CSS del juego que cambiaron, se decodificaron ambas pistas tras descargarlas y respondieron las solicitudes parciales. Inicio sin excepciones en 1180 × 820, 820 × 1180 y 390 × 844.
 - Para Claude y la familia quedan las 25 rondas a velocidad real en iPad con sonido, tacto y mando Bluetooth. Medir fluidez y memoria, valorar la dificultad de los 74 minijuegos en familia y contrastar los saldos de fichas con los del modelo. Los dos recorridos de 25 rondas fueron acelerados con entradas simuladas. [Guía, capturas y voces](docs/revision/fiesta-sesion445/README.md) y [ficha por minijuego](docs/revision/fiesta-retocar445/README.md).
 
+## 2026-12-28 · [PR #838](https://github.com/bregmar/Kotodama/pull/838) · Fiesta · Contactos en el podio, miradas y costuras de Samurái y Yukata
+
+Las manos se encuentran según el tamaño del compañero. En un trío el centro extiende ambos brazos y Hakuryū saluda con el hocico. Las expresiones anticipan el saludo y se corrige la distribución de pesos de la manga de Yukata y el guante de Samurái.
+
+- Seis escenas, 48 secuencias de expresión y 147 poses por modelo en Samurái y Yukata. Pasaron las pruebas de parejas, pausa, dicción, memoria de caras y celebración.
+- Para Claude queda revisar los perfiles y combinaciones de alturas en iPad físico.
+
 ## 2026-12-28 · [PR #834](https://github.com/bregmar/Kotodama/pull/834) · Fiesta · Equilibrio y señales de juego en 22 pruebas de grupo
 
 - En Cojín se centra el último asiento. Se suaviza la pérdida de velocidad en Turbo Carritos y se revisan los tiempos de reacción de Pesca. Se ajustan el metrónomo de Taiko y la puntería del Pachinko.
