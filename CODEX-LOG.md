@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #849](https://github.com/bregmar/Kotodama/pull/849) · Publicación de Kotodama 2.43 (v447) · Fiesta, viajes secretos y nuestra película
+
+Integra #846, #847 y #848 con 84 capturas. Cuatro excursiones voluntarias de estrella en cinco tableros, actuaciones en duelos y equipos y una película al final de la partida. Sincroniza `version.json` y `sw.js` y conserva la caché multimedia.
+
+Pasaron 96 programas de prueba de Fiesta y la comprobación de sintaxis. En Chromium se actualizó de v446 a v447, se comprobaron los 20 archivos de código y estilo modificados sin red y el inicio en tres tamaños. Terminaron los 74 minijuegos en tres niveles de CPU en simulaciones de lógica con modelos sustituidos y sin sonido. En el ensayo prolongado de dificultad media observamos ralentización en Chromium. Los últimos cinco también pasaron en un proceso limpio. En el ensayo conjunto de Kioto se registró el descubrimiento en el álbum y el amparo del farol en la partida guardada.
+
+Para Claude y Mario quedan [las 25 rondas físicas](docs/revision/fiesta-sesion447/README.md) con sonido, mando y tacto, la temperatura y fluidez de Safari, las decisiones y los saldos al jugar en familia, la rotación de pantalla en las excursiones, la película tras reanudar y los contactos entre personajes de distintas alturas.
+
 ## 2026-12-28 · [PR #848](https://github.com/bregmar/Kotodama/pull/848) · Fiesta · Cuatro viajes de estrella por el Fuji, Kioto, Nara y Shibuya
 
 Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico del Fuji, el desfile de Kioto, el ciervo blanco de Nara y el mirador de Shibuya usan la ficha del jugador. Tanuki da pistas y el mapa señala los viajes pendientes.
