@@ -2,6 +2,64 @@
 // de la partida. Se puede desactivar con kFzPaso a cero.
 (function () {
 const G=K.games=K.games||{};
+// Entre decisiones sólo una pareja puede intercambiar miradas. Cada
+// ficha declara que está libre en su propio paso de animación. No hay
+// temporizadores ni llamadas al azar que alteren el resultado del dado.
+const silencios=new WeakMap(), libres=new WeakMap();
+function pareja(s,g,libre,ahora) {
+  const estado=libres.get(g);
+  if (!libre || !s?.pl || !g.visible || s.st?.dead || s.st?.free || window.kPause?.paused || s.fastCpu ||
+      g.userData.premio?.fin>ahora || s.pl[s.focoPremio]?.obj?.userData.premio?.fin>ahora) {
+    estado.desde=null;
+    const cita=silencios.get(s);
+    if (cita?.a===g || cita?.b===g) cita.a=cita.b=null;
+    return;
+  }
+  if (estado.desde==null || ahora-estado.ultimo>260 || estado.turno!==s.cur) {
+    estado.desde=ahora;
+    estado.turno=s.cur;
+  }
+  estado.ultimo=ahora;
+  let cita=silencios.get(s);
+  if (!cita) {
+    cita={n:0,desde:0,proxima:0,a:null,b:null};
+    silencios.set(s,cita);
+  }
+  if (cita.a) {
+    const otro=g===cita.a ? cita.b : cita.a;
+    if (s.cur!==cita.turno || ahora-cita.desde>=1720 ||
+        !otro.visible || otro.parent!==s.board || ahora-libres.get(otro).ultimo>260) {
+      cita.a=cita.b=null;
+    }
+    return cita.a===g || cita.b===g ? cita : null;
+  }
+  // Consultar las distancias únicamente cuando ya se puede empezar.
+  // Esperar al menos un segundo después de cualquier reacción prioritaria.
+  if (s.pl[s.cur]?.obj!==g || ahora<cita.proxima || ahora-estado.desde<1160) return;
+  if (s.pl[s.cur].out || g.parent!==s.board) return;
+  cita.proxima=ahora+180;
+  let vecino=-1, mejor=Infinity;
+  for (let j=0;j<s.pl.length;j++) {
+    const p=s.pl[j], b=p.obj, e=libres.get(b);
+    if (!b || b===g || p.out || !b.visible || b.parent!==s.board ||
+        e?.desde==null || e.turno!==s.cur || ahora-e.ultimo>180 || ahora-e.desde<930) continue;
+    const x=b.position.x-g.position.x, z=b.position.z-g.position.z, d=Math.hypot(x,z);
+    if (d<.82 || d>3.9 || Math.abs(b.position.y-g.position.y)>.75) continue;
+    const frente=o=>x*Math.sin(o.rotation.y)+z*Math.cos(o.rotation.y);
+    if (frente(g)<-.24*d || frente(b)>.24*d) continue;
+    const coste=d+(j===cita.anterior ? 1.65 : 0);
+    if (coste<mejor) { vecino=j; mejor=coste; }
+  }
+  if (vecino<0) return;
+  const invita=(cita.n+(s.round||0))%2===0;
+  const i=invita ? s.cur : vecino, j=invita ? vecino : s.cur;
+  cita.a=s.pl[i].obj; cita.b=s.pl[j].obj;
+  cita.anterior=vecino; cita.desde=ahora; cita.turno=s.cur;
+  cita.proxima=ahora+7200+420*((cita.n+vecino)%4);
+  cita.n++;
+  G.FZ_OIDO?.gesto?.(s,i,j);
+  return cita;
+}
 // El gesto se compone sobre los límites de brazos y orejas del relevo.
 // En una conversación hay una sola llamada por frase. En la ruta manda
 // el reloj del trayecto, incluso si la CPU juega a velocidad rápida.
@@ -82,7 +140,63 @@ G.FZ_ENCUENTRO = (g,id) => {
     const pena=linea.evento==='pierde'||linea.evento==='auch'||linea.evento==='enojo';
     return actuar(gesto,t,rumbo,habla ? 'habla' : 'escucha',pena);
   };
-  return {citar,paso,frase};
+  // Hay personajes con ojos pintados, otros con los ojos cerrados y un
+  // dragón que dibuja su propia curva. Los tres trabajan en coordenadas
+  // del mundo. Reutilizar los vectores, incluso en los saludos de turno.
+  const T=window.THREE;
+  const origen=new T.Vector3(), destino=new T.Vector3(), direccion=new T.Vector3(), boca=new T.Vector3();
+  const orientacion=new T.Quaternion();
+  const vista={x:0,y:0,inclinacion:0};
+  const ojos=(o,out)=>{
+    if (o.userData.ojosMundo) o.userData.ojosMundo(out);
+    else if (o.userData.flyer && o.userData.retrato) o.userData.retrato(out,direccion,boca);
+    else {
+      o.getWorldPosition(out);
+      out.y+=(o.userData.h || 1.4)*.68;
+    }
+  };
+  const contacto=r=>{
+    if (!r.foco || !r.vecino || r.vecino===g) return;
+    ojos(g,origen); ojos(r.vecino,destino);
+    const v=destino.sub(origen).applyQuaternion(g.getWorldQuaternion(orientacion).invert());
+    const d=Math.hypot(v.x,v.z);
+    if (!(d>.14) || !Number.isFinite(d+v.y)) return;
+    const rumbo=Math.atan2(v.x,v.z);
+    const alto=Math.atan2(v.y,d);
+    vista.x=r.foco*limitar((rumbo-r.giro)*.32,.16);
+    vista.y=r.foco*limitar((alto-r.alto)*.52,.13);
+    vista.inclinacion=r.foco*limitar(alto*.47,.11);
+    return vista;
+  };
+  libres.set(g,{desde:null,ultimo:0,turno:-1});
+  let numero=0, firma;
+  const espera=(s,libre,ahora)=>{
+    const cita=pareja(s,g,libre,ahora);
+    if (!cita) { numero=0; firma=null; return; }
+    const invita=cita.a===g, otro=invita ? cita.b : cita.a;
+    if (cita.n!==numero) {
+      firma=saludo(id,g,otro);
+      numero=cita.n;
+    }
+    if (!firma) return;
+    const u=((ahora-cita.desde)*.001-(invita ? 0 : .16+.42*venia))/(.78+.54*duracion);
+    if (u<=0 || u>=1) return;
+    const a=Math.atan2(otro.position.x-g.position.x,otro.position.z-g.position.z)-g.rotation.y;
+    const rumbo=Math.atan2(Math.sin(a),Math.cos(a));
+    if (Math.abs(rumbo)>1.99) return;
+    const r=actuar(firma,u,rumbo,invita ? 'llega' : 'responde');
+    // La primera ficha pregunta con la mirada. La segunda recoge la
+    // llamada y devuelve una sonrisa con su propio ritmo y lado preferido.
+    r.complice=true;
+    r.asombro=pulso((u-.03)/.43)*(invita ? .54 : .97);
+    r.duda=invita ? pulso(u/.39) : 0;
+    r.alegria=pulso((u-.21)/.78)*amplitud;
+    r.cara=null;
+    r.giro=limitar(rumbo,.40)*r.foco;
+    r.lado=limitar(r.lado+ladeo*(invita ? 1 : -1)*r.alegria,.16);
+    return r;
+  };
+  return {citar,paso,frase,espera,contacto};
 };
 // Zancada de los bípedos. Las mallas tienen longitudes de pierna, ejes
 // y tiempos de apoyo distintos. Medimos el ciclo de cada pie sin guardar

@@ -596,12 +596,16 @@ const observar = (g, k) => {
     // puede saludar con la cabeza sin mover el resto de la cadena.
     const enEscena = (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && !g.userData.post && (!g.userData.hold || g.userData.flyer);
-    const visita = encuentro?.paso(enEscena ? performance.now() : 0,enEscena);
+    const ahora = enEscena ? performance.now() : 0;
+    const visita = encuentro?.paso(ahora,enEscena);
     const disponible = (visita || (libre && !g.userData.hold)) && enEscena && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false, saludo, ahora, frase, habla = false;
+    const voz = disponible && typeof K !== 'undefined' && K.VOZ?.intervencion?.();
+    const calma = disponible && !anfitrion && !visita && !relevos.has(g) && !activo?.userData.gaze &&
+      (!voz || voz.evento === 'gesto') && !g.userData.ride && !g.userData.aparta;
+    const complice = encuentro?.espera?.(S, calma, ahora);
+    let objetivo = null, premio = null, ave = false, saludo, frase, habla = false;
     if (disponible) {
-      ahora = performance.now();
       const foco = S.pl[S.focoPremio]?.obj;
       const propio = g.userData.premio;
       if (activo?.userData?.gaze > .35) objetivo = activo;
@@ -610,9 +614,9 @@ const observar = (g, k) => {
       else if (relevos.has(g)) { saludo = relevos.get(g); objetivo = saludo.vecino; }
       else if (visita) { saludo = visita; objetivo = visita.vecino; }
       else if (anfitrion) objetivo = guia;
+      else if (complice) { saludo = complice; objetivo = complice.vecino; }
       else {
-        const voz = typeof K !== 'undefined' && K.VOZ?.intervencion?.();
-        if (voz && voz.evento !== 'elige' && (voz.k !== k || encuentro)) {
+        if (voz && voz.evento !== 'elige' && voz.evento !== 'gesto' && (voz.k !== k || encuentro)) {
           habla = voz.k === k;
           let cerca = Infinity;
           for (const p of S.pl) {
@@ -647,6 +651,14 @@ const observar = (g, k) => {
       giro = Math.max(-max, Math.min(max, saludo.giro));
       alto = saludo.alto;
       lado = saludo.lado;
+      // Los ojos anticipan el giro y siguen al compañero aunque la
+      // cabeza se incline, haya desnivel o el otro esté en pleno vuelo.
+      const ver = encuentro?.contacto?.(saludo);
+      if (ver) {
+        estado.vistaX = ver.x;
+        estado.vistaY = ver.y;
+        if (saludo.complice) alto = Math.max(-.21,Math.min(.21,alto+ver.inclinacion));
+      }
     } else if (objetivo) {
       const dx = objetivo.position.x - g.position.x, dz = objetivo.position.z - g.position.z;
       const ang = Math.atan2(dx, dz) - g.rotation.y;
@@ -729,6 +741,7 @@ const pjMon = async (k, h) => {
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' || NPC3D.includes(k) ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
+  if (CA?.ojosMundo) g.userData.ojosMundo = CA.ojosMundo;
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
