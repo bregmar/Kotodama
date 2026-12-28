@@ -347,6 +347,21 @@ function encuentro(S,i,j) {
   vecinos.set(S,{t,responde});
   V.visita(responde ? b : a, responde ? a : b, responde, vigente);
 }
+// Al cruzar miradas se oye un único murmullo, alternando la iniciativa.
+const charlas = new WeakMap();
+function gesto(S,i,j) {
+  const V=K.VOZ;
+  if (!S || G._fz?.()!==S || !V?.gesto || i===j || S.test || G.FZ_CURM ||
+      S.st.dead || S.st.s!==S.board || S.st.render2 || !K.sfx?.on ||
+      document.hidden || window.kPause?.paused || V.off?.() || V.hablando?.() ||
+      ['frase','dialogo','mapa','reglas','elegir','podio'].includes(K.MUS?.planoFiesta?.())) return;
+  const t=performance.now(), prev=charlas.get(S);
+  if ((prev && t-prev.t<7000) || t-vecinos.get(S)?.t<2600) return;
+  const a=S.pl[i]?.c?.pj, b=S.pl[j]?.c?.pj;
+  if (!a || !b || a===b) return;
+  const responde=V.PJS.includes(b) && (!V.PJS.includes(a) || !!prev && !prev.responde);
+  if (V.gesto(responde ? b : a,responde)) charlas.set(S,{t,responde});
+}
 let sesion;
 function salir() {
   if (!sesion) return;
@@ -359,7 +374,7 @@ function paisaje(S, musica = {}) {
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
-  let anterior, aviso = 0, campana = 0, toma = 0, proximaEstela = 0;
+  let anterior, aviso = 0, campana = 0, toma = 0, proximaEstela = 0, proximaAve = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
@@ -593,6 +608,26 @@ function paisaje(S, musica = {}) {
       apagar();
     },
     acento, marcador,
+    fauna(stage,pos) {
+      // Solo suena el aterrizaje cercano, con el eje de la cámara actual.
+      if (!m || stage!==st || !audible() || nivel<1 || K.VOZ?.hablando?.() ||
+          m.a.currentTime<proximaAve || !pos) return;
+      const x=pos.x-st.camAt.x, z=pos.z-st.camAt.z;
+      const v=1-Math.hypot(x,z)/13;
+      if (!(v>0)) return;
+      const lado=paneo(st,x,z), tono=mapas[id][1]/660;
+      proximaAve=m.a.currentTime+3.6;
+      m.roce(995*tono,0,.136,.045*v,lado,.038);
+      m.roce(1480*tono,.082,.22,.036*v,lado,.058);
+      if (perfil.canto) {
+        const f=perfil.canto;
+        m.silbo(.92*f,1.21*f,.19,.107,.013*v,lado,.03);
+        m.silbo(1.25*f,1.12*f,.31,.16,.008*v,lado,.016);
+      } else {
+        const nieve=mapas[id][0]==='nieve';
+        m.roce(nieve?320:720*tono,.16,nieve ? .44 : .26,.053*v,lado,.021);
+      }
+    },
     salto(stage, pos) {
       if (!m || stage !== st || !audible()) return;
       const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
@@ -613,6 +648,7 @@ function paisaje(S, musica = {}) {
     }
   };
 }
-G.FZ_OIDO = { encuentro, paso, casilla, paisaje, salir, evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
+G.FZ_OIDO = { encuentro, gesto, paso, casilla, paisaje, salir, fauna: (st,pos) => sesion?.fauna(st,pos),
+  evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
   marcador: (filas, campo) => sesion?.marcador(filas, campo), salto: (st, pos) => sesion?.salto(st, pos) };
 })();
