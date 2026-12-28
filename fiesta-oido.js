@@ -418,7 +418,8 @@ function gesto(S,i,j) {
   const saldo=G.FZ_CARACTER?.leer(S,voz)?.saldo || 0;
   const rival=G.FZ_CARACTER?.frecuencia(S,i,j)>=2;
   const anima=G.FZ_CARACTER?.leer(S,escucha)?.saldo<=-2;
-  const matiz=saldo<=-2 ? 'firme' : anima ? 'aliento' : rival ? 'duelo' : saldo>=2 ? 'risa' : null;
+  const matiz=saldo<=-2 ? 'firme' : anima ? 'aliento' : rival ? 'duelo' : saldo>=2 ? 'risa' :
+    responde?'alivio':((S.round||0)+i+j)%2?'pregunta':'saludo';
   if (V.gesto(responde ? b : a,responde,matiz)) charlas.set(S,{t,responde});
 }
 // Una invitación muy corta durante la espera. Comparte el descanso con

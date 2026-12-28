@@ -1201,6 +1201,7 @@ const pjMon = async (k, h) => {
       viaje?.cara || mirada?.cara, saludo ? mirada : viaje || mirada);
     porte?.seguir(dt,pie,mirada);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
+    g.userData.ondularTela?.(dt,spd);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
@@ -4111,7 +4112,10 @@ const tanukiStatic = async (h, vitrina = false) => {
   return g;
 };
 G.FZ_TANUKI3D = (h) => tanukiStatic(h); // el Tanuki 3D bueno para los minijuegos (sin el farol ni la botella: userData.props)
-const getTanuki = async () => { if (S.tanuki) return S.tanuki; const g = await tanukiStatic(2.1).catch(() => null); if (g) { g.userData.pjHost = true; S.tanuki = g; } else S.tanuki = G.FZ_TANUKI(); return S.tanuki; };
+const getTanuki = async () => { if (S.tanuki) return S.tanuki; const g = await tanukiStatic(2.1).catch(() => null); if (g) { g.userData.pjHost = true;
+  const traje=S.pl.find(p=>p.kind==='human'&&p.c?.traje)?.c.traje;
+  if(traje&&g.userData.vestirTanuki)G.FZ_ROPERO?.vestir(g,traje);
+  S.tanuki = g; } else S.tanuki = G.FZ_TANUKI(); return S.tanuki; };
 // Estampas de viaje. La propia línea de Tanuki controla su entrada y salida, incluso al saltar.
 const tourStamp = B => {
   const art = {
@@ -5210,7 +5214,7 @@ const CS_MEM = new Map(), CS_PEND = new Map(); G.FZ_CS_MEM = CS_MEM; const csH =
 const csModel = async (c, h) => {
   if (c.pj === 'tanuki' && G.FZ_TKRIG?.on && localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const tk = await tanukiStatic(h * 1.05, true).catch(() => null);
-    if (tk) { tk.userData.pc = c; return tk; }
+    if (tk) { tk.userData.pc = c; if(c.traje)G.FZ_ROPERO?.vestir(tk,c.traje); return tk; }
   }
   return makeMon(c, h);
 };

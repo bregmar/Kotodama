@@ -384,7 +384,8 @@ const encuentro = (panel, lista, vista, TH) => {
   const estrella=(a,t)=>{
     const p=cuenta(.23,1.04,t), salida=cuenta(1.12,1.42,t);
     if (!p || salida===1) return;
-    const d=a.lado||1, x=solo?700:trio?460-146*d:460,y=solo?190:trio?68:86,R=solo?95:trio?40:54;
+    const d=a.lado||1, largo=actores[1]?.u.flyer && !actores[0].u.flyer;
+    const x=solo?700:trio?460-146*d:largo?576:460,y=solo?190:trio?68:86,R=solo?95:trio?40:54;
     // Una llama corta, orientada hacia la figura, se apaga en brasas.
     if (solo && t>.28 && t<1.3) {
       const q=cuenta(.28,.58,t)-cuenta(1.02,1.3,t), x0=a.fuego.x, y0=a.fuego.y;
@@ -439,6 +440,10 @@ const encuentro = (panel, lista, vista, TH) => {
     inoshishi:92,zumian:96,monje:80,buda:80
   };
   const junto=actores.length===2 && actores.every(a=>a.rig && mejillas[a.u.pj]);
+  // Quien no puede acercar las mejillas mantiene el contacto mientras
+  // ambos hacen una reverencia. El segundo contesta 65 ms más tarde.
+  const pacto=!junto&&!solo && actores.every(a=>a.rig||a.u.flyer);
+  const venia=(t,d)=>pacto ? cuenta(.65,.87,t-(d<0?.065:0))-cuenta(.9,1.15,t-(d<0?.065:0)) : 0;
   const abrazo=t=>junto ? cuenta(.61,.945,t)-cuenta(1.125,1.415,t) : 0;
   const abrazoCorto=(x,y,k)=>{
     // Nudo japonés de dos lazadas que se deshace al soltar los hombros.
@@ -455,12 +460,30 @@ const encuentro = (panel, lista, vista, TH) => {
     }
     chispa(0,-2,12,.46,'#fffdf3');ctx.restore();
   };
+  const sello=(x,y,t)=>{
+    // Cinco lazadas, desde el punto preciso de encuentro de las palmas
+    // o el hocico. Se abre después del destello, sin tapar las miradas.
+    const k=cuenta(.62,.83,t)-cuenta(1.04,1.26,t);
+    if(k<=0)return;
+    ctx.save();ctx.translate(x,y-28*(1-k));ctx.rotate(.38*(1-k));
+    ctx.scale(k,k);ctx.globalAlpha=k;ctx.lineWidth=2;ctx.strokeStyle='#ffe9a9';
+    for(let i=0;i<5;i++){
+      ctx.rotate(Math.PI*2/5);
+      ctx.fillStyle=i%2?'#db385e':'#f56b73';
+      ctx.beginPath();ctx.moveTo(0,0);
+      ctx.bezierCurveTo(-17,-14,-6,-24,0,-19);
+      ctx.bezierCurveTo(6,-24,17,-14,0,0);
+      ctx.fill();ctx.stroke();
+    }
+    chispa(0,0,12,.14,'#fff3b1');ctx.restore();
+  };
   const toma=(a,t,toque,apoyo)=>{
     const {modelo,u,lado:d}=a, atras=!d;
-    const cabeza=cuenta(.02,.44,t)-cuenta(.84,1.27,t);
+    const inclina=venia(t,d);
+    const cabeza=cuenta(.02,.44,t)-(pacto?cuenta(1.04,1.39,t):cuenta(.84,1.27,t));
     const entrada=cuenta(.03,.4,t), salida=cuenta(.82,1.32,t);
-    const alzar=cuenta(.18,.55,t)-cuenta(.73,1.21,t);
-    const acerca=cuenta(.24,.595,t)-cuenta(.67,1.03,t);
+    const alzar=cuenta(.18,.55,t)-(pacto?cuenta(1.05,1.41,t):cuenta(.73,1.21,t));
+    const acerca=cuenta(.24,.595,t)-(pacto?cuenta(1.04,1.4,t):cuenta(.67,1.03,t));
     const vuelo=cuenta(.25,.58,t)-cuenta(.67,.97,t);
     const h=(u.h||1.4)*modelo.scale.y;
     modelo.getWorldPosition(centro);
@@ -496,9 +519,9 @@ const encuentro = (panel, lista, vista, TH) => {
         for(const m of a.manos){
           // Primero avanza el codo. La mano llega algo después y se
           // recoge antes de que termine de bajar el hombro.
-          const flex=cuenta(.27,.58,t)-cuenta(.70,1.10,t);
+          const flex=cuenta(.27,.58,t)-(pacto?cuenta(1.035,1.34,t):cuenta(.70,1.10,t));
           const hondo=atras?.25:.58;
-          const alto=atras?.05:manga?.20:.29;
+          const alto=(atras?.05:manga?.20:.29)-.13*inclina;
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
           girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
@@ -511,7 +534,11 @@ const encuentro = (panel, lista, vista, TH) => {
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*.24*cabeza));
         eje.set(0,0,1).applyQuaternion(mundo).applyQuaternion(inversa);
         const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t);
-        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*(ladea-.154*unido)));
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*(ladea-.154*unido-.086*inclina)));
+        if(inclina){
+          eje.set(1,0,0).applyQuaternion(mundo).applyQuaternion(inversa);
+          a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,inclina*.145));
+        }
       }
       if(a.cuerpo){
         // La cola ondula en tres dimensiones. Comprobar el encuadre sobre
@@ -542,10 +569,10 @@ const encuentro = (panel, lista, vista, TH) => {
         } else {
           const m=a.manos[0].borde;
           const junta=juntas[d>0?0:1];
-          const tx=trio?junta.x:460, ty=trio?junta.y:241;
+          const tx=trio?junta.x:460, ty=trio?junta.y:241+14*venia(t,1);
           // Desplazar el salto, sin invadir al aliado con la cabeza ni
           // sacar las orejas del plano. Un par de píxeles de compresión.
-          const alcance=Math.max(tam*.162,d*m.x*tam*.5-2.8);
+          const alcance=Math.max(tam*(pacto?.141:.162),d*m.x*tam*.5-2.8);
           // Cerrar con una única curva. El abrazo parte del contacto
           // alcanzado, evitando retroceder primero hacia el punto inicial.
           const avanza=junto ? cuenta(.24,.595,t)*(1-cuenta(1.06,1.42,t)) : acerca;
@@ -562,9 +589,10 @@ const encuentro = (panel, lista, vista, TH) => {
         // su propia curva, con un margen hasta el borde del lienzo.
         manoDragon.copy(boca).project(cam);
         const junta=juntas[d>0?0:1];
-        const tx=trio?junta.x:460, ty=trio?junta.y:241;
-        x+=Math.max(-46,Math.min(46,tx-manoDragon.x*tam*.5-x))*acerca;
-        y+=Math.max(-52,Math.min(52,ty+manoDragon.y*tam*.5-y))*acerca;
+        const tx=trio?junta.x:460, ty=trio?junta.y:241+14*venia(t,1);
+        const nariz=manoDragon.x*tam*.5;
+        x+=(tx-nariz-x)*acerca;
+        y+=(Math.min(310,Math.max(176,ty+manoDragon.y*tam*.5))-y)*acerca;
         a.punto.set(x+manoDragon.x*tam*.5,y-manoDragon.y*tam*.5,0);
       } else a.punto.set(460,225,0);
       if(dragon(u)){
@@ -616,8 +644,8 @@ const encuentro = (panel, lista, vista, TH) => {
     tabla(424,47,'#e56c4410',1);
     foco(460,257,300,'#ffb75575');
     for(const a of actores){
-      a.u.gaze=.19*toque-.34*apoyo;
-      if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t));
+      a.u.gaze=.19*toque-.34*apoyo-.31*venia(t,a.lado);
+      if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t),venia(t,a.lado));
     }
     for(let i=actores.length-1;i>=0;i--)toma(actores[i],t,toque,apoyo);
     if(!solo && t>.54 && t<1.12){
@@ -637,6 +665,13 @@ const encuentro = (panel, lista, vista, TH) => {
           j%2?'#ffffcb':'#ffbe45');
       }
       ctx.restore();
+    }
+    if(pacto && t>.62 && t<1.26){
+      const a=actores[0].punto,b=actores[1].punto;
+      if(trio)for(let i=0;i<2;i++){
+        const p=actores[i].punto,j=juntas[i];
+        sello((p.x+j.x)/2,(p.y+j.y)/2,t);
+      }else sello((a.x+b.x)/2,(a.y+b.y)/2,t);
     }
     if(junto && t>.74) {
       const k=cuenta(.74,.97,t)-cuenta(1.17,1.37,t);
