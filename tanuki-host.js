@@ -295,6 +295,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   // ---------- cada cuadro ----------
   function tick() { const now = performance.now() / 1000; let dt = C.last ? Math.min(.05, now - C.last) : 1 / 60; C.last = now; if (dt <= 0) return;
     const t = {}; for (const n in ch) t[n] = 0; t.ps = 1;
+    let invita=0;
     // pose base viva: respira, mira alrededor, mueve la cola, brazos sueltos
     t.tx = Math.sin(now * 1.6) * .02; t.tz = Math.sin(now * .9) * .025; t.hx = Math.sin(now * 1.6 - .5) * .03; t.hy = Math.sin(now * .37) * .14; t.hz = Math.sin(now * .53) * .05;
     t.lz = .05 + Math.sin(now * 1.6 + .3) * .04; t.rz = .05 + Math.sin(now * 1.6 + .9) * .04; t.cy = Math.sin(now * 2.1) * .11; t.cz = Math.sin(now * 1.3) * .04;
@@ -338,6 +339,17 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
           const vuelta = bump(u, .81, 1.18) - bump(u, 1.32, 1.7);
           t.hy += .38 * mirar; t.hx += .21 * mirar - .06 * vuelta;
           t.hz += .12 * vuelta; t.ty += .06 * mirar;
+          // Si continúa leyendo, Tanuki comprueba el farol y después
+          // ofrece su luz. La vista vuelve al jugador antes que el sombrero.
+          if(g.userData.pjHost && lanP?.visible){
+            invita=bump(u,.68,.99)-bump(u,1.21,1.75);
+            t.hy-=.37*invita;
+            t.hz-=.18*invita;
+            t.hx-=.16*invita;
+            t.tx+=.1*invita;
+            t.cy-=.2*invita;
+            t.lz+=.2*invita;
+          }
           t.lz += (lanP?.visible ? .31 : .41) * ofrecer;
           t.ly -= .34 * ofrecer; t.rz += .08 * mirar;
         }
@@ -384,7 +396,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       bump(fin,.08,.26)-bump(fin,.43,.82) : 0;
     if(firma && expresivo && !C.freeze){
       const ojo=1-Math.exp(-dt*21);
-      const x=Math.max(-.162,Math.min(.162,.44*t.hy+.071*duda));
+      const x=Math.max(-.162,Math.min(.162,.44*t.hy+.071*duda-.12*invita));
       const y=Math.max(-.135,Math.min(.135,-.4*t.hx+.067*duda));
       mira.x+=(x-mira.x)*ojo;
       mira.y+=(y-mira.y)*ojo;
@@ -410,7 +422,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     // Ataque dentro de la nota de 55–85 ms y retorno amortiguado al sonreír.
     const age = now - C.talkT;
     const nota = bump(age, 0, .024) * (1 - bump(age, .031, .079));
-    const jaw = C.talk ? 1 - nota * C.vowel * .82 : .49*duda;
+    const jaw = C.talk ? 1 - nota * C.vowel * .82 : .49*duda+.33*invita;
     U.uKJaw.value += (jaw - U.uKJaw.value) * (1 - Math.exp(-dt * (C.talk ? 63 : 22)));
     if (!C.talk && U.uKJaw.value < .001) U.uKJaw.value = 0;
     // parpadeo (a veces doble)

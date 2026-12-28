@@ -160,11 +160,39 @@ const teaRoom = (st, sc, DR) => { const TH = T(), FX2 = G.FZ_FX2, S3 = G.FZ_SCN3
     S3.motes(st, sc, { kind: 'leaf', n: 90, box: [0, 5, -11, 34, 10, 12], size: .32, cols: ['#e8501c', '#f08a1c', '#d8331e', '#f3b02a'], fall: .5, wind: .25 }); } };
 
 // La consigna permanece junto al reloj y cada bandeja conserva su propio marcador.
+// Una misma oscilación para la mano, la zona verde, la CPU y el vertido.
+const cucharaMatcha = (t,alcance) => {
+  const pasada = Math.floor(t/1.65);
+  const u = -Math.cos(t*PI/1.65);
+  return { pasada, dx:u*(.56+.44*u*u)*alcance };
+};
+// La flor se forma por parejas de trazos. El dibujo es propio y se comparte la textura.
+const sakuraMatcha = TH => {
+  const arte = tex(cv(128,128,g => {
+    g.fillStyle = '#fff5b6'; g.beginPath(); g.moveTo(64,121);
+    g.bezierCurveTo(17,84,22,15,53,12); g.lineTo(64,28); g.lineTo(75,12);
+    g.bezierCurveTo(106,15,111,84,64,121); g.fill();
+    g.fillStyle = '#e9ce65'; g.beginPath(); g.moveTo(64,121);
+    g.lineTo(55,56); g.lineTo(64,80); g.lineTo(73,56); g.fill();
+  }));
+  const material = new TH.MeshBasicMaterial({map:arte,transparent:true,depthWrite:false});
+  const forma = new TH.PlaneGeometry(.29,.38);
+  return bowl => {
+    const flor = new TH.Group();
+    for (let k = 0; k < 6; k++) {
+      const a = k*PI/3, petalo = new TH.Mesh(forma,material);
+      petalo.rotation.x = -PI/2; petalo.rotation.z = -a;
+      petalo.position.set(.17*Math.sin(a),0,-.17*Math.cos(a));
+      petalo.renderOrder = 2; flor.add(petalo);
+    }
+    flor.visible = false; bowl.add(flor); return flor;
+  };
+};
 const PASOS = [
   ['Calienta hasta 80°', 'Pulsa 10 veces para calentar.', 'Calienta'],
   ['Llena la taza', 'Para en verde. Si te adelantas, prueba una vez más.', 'Parar'],
   ['Dos cucharadas de té', 'Pulsa cuando la cuchara esté sobre la taza.', 'Echar té'],
-  ['Bate hasta hacer espuma', 'Sigue la flecha encendida. Alterna 12 veces.', '']
+  ['Bate hasta hacer espuma', 'Alterna 12 veces. Cada par dibuja un pétalo.', '']
 ];
 const total = p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35;
 const panel = (st, P, C, anchoPuesto, jugadores) => {
@@ -187,6 +215,7 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
     .mt-objetivo i::before{position:absolute;top:-2px;height:calc(100% + 4px);left:var(--desde);width:var(--ancho);background:#6cef73;box-shadow:0 0 0 1px #102b30}
     .mt-objetivo i::after{content:"";position:absolute;top:50%;left:var(--valor);transform:translate(-50%,-50%);width:.34em;height:1.1em;border-radius:.25em;background:#fff;box-shadow:0 0 0 2px #152437}
     .mt-puntos[data-sellos]::after{content:attr(data-sellos);display:block;color:#ffde83;font-size:.82em;margin:.35em auto 0}
+    .mt-agua.mt-objetivo i::before{background:linear-gradient(90deg,#6cef73 33%,#ffdd57 33% 67%,#6cef73 67%)}
     .mt-ya{background:linear-gradient(#257745,#105544);color:#fff8a7;border-color:#f6ffaf}
     .mt-ya i::before{background:#9efa76}
     .mt-guia~.fz-pads .fz-pad.tap{border:4px solid ivory;border-radius:34%;font-size:19px;box-shadow:inset 0 5px 1px #fff4,0 5px 0 #622828,0 8px 10px #27140266;text-shadow:0 2px 3px #200a07aa}
@@ -228,6 +257,7 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
       p.label = k === 4 ? null : p.pad?.querySelector('b');
       texto(p.label, accion);
       p.box.classList.toggle('mt-objetivo', !!ancho);
+      p.box.classList.toggle('mt-agua', k === 2);
       p.box.style.setProperty('--desde', desde * 100 + '%'); p.box.style.setProperty('--ancho', ancho * 100 + '%');
     });
   };
@@ -264,7 +294,10 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     const C = X(), TH = T(), Fm = F(), { runLoop, pads2, rankBy, floor, slot, grid2, drum } = Fm; const st = S0.st, sc = st.newScene('#f3e2c0', '#f7ecd6', '#fff4e0'); st.setScene(sc); const n = S0.pl.length, W = 3.2;
     const TS = G._mtFast || 1; /* pruebas: G._mtFast acorta los pasos */ const DR = G.FZ_DRESS, fl = floor(sc, 0xc9b78a); if (DR) fl.material = DR.tatami(60, 60);
     if (G.FZ_PAIS) G.FZ_PAIS(st, sc, 'dorada', { birds: true, r: 170, land: [{ k: 'pagoda', a: 30, r: 60 }] }); teaRoom(st, sc, DR);
+    const florDeTe = sakuraMatcha(TH);
     const AR = arareTex(), MT = makieTex(), TT = tinesTex(), FT = foamTex(), TM = thermoTex(), P = []; FT.center.set(.5, .5);
+    // Separar las esterillas del suelo y de la cornisa de la terraza.
+    fl?.position.setY(-.016);
     for (let i = 0; i < n; i++) { const [x, z] = slot(st, i, n, W, 3.8), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g); const Gz = GLAZES[i % 4];
       g.add(mk(new TH.BoxGeometry(2.95, .07, 2.6), [0, 0, std(0xffffff, { map: matTex(C.COLS[i]), roughness: .95 }), 0, 0, 0].map(m => m || std(0x16120f, { roughness: .9 })), 0, .035, 0));
       const fu = furo(TH, st); fu.position.set(-.9, .07, .3); fu.scale.setScalar(.84); g.add(fu); const flame = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff7a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); flame.position.set(0, .5, 0); flame.scale.setScalar(.3); fu.add(flame);
@@ -282,13 +315,13 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       const { g: spoon, pala, heap } = chashaku(TH); spoon.visible = false; g.add(spoon);
       const nat = natsume(TH, MT); nat.position.set(1.15, .07, -.48); nat.scale.setScalar(1.28); g.add(nat);
       const ws = wagashi(TH); ws.position.set(-.1, .07, .85); g.add(ws);
-      const gauge = new TH.Group(); gauge.position.set(-1.32, .07, -.45); g.add(gauge); gauge.add(mk(new TH.BoxGeometry(.32, 1.72, .08), std(0x4a301c, { roughness: .5 }), 0, .9, 0));
+      const gauge = new TH.Group(); gauge.position.set(i%2===0 ? -1.32 : 1.32, .07, -.45); g.add(gauge); gauge.add(mk(new TH.BoxGeometry(.32, 1.72, .08), std(0x4a301c, { roughness: .5 }), 0, .9, 0));
       gauge.add(mk(new TH.PlaneGeometry(.24, 1.6), new TH.MeshStandardMaterial({ map: TM, roughness: .8 }), 0, .9, .045)); gauge.add(mk(new TH.SphereGeometry(.07, 12, 8), std(0xc8281e, { emissive: 0x6a0a0a }), 0, .1, .07));
       const gz = mk(new TH.BoxGeometry(.3, .16, .1), std(0xf3c24e, { emissive: 0x7a5010, metalness: .6, roughness: .3, transparent: true, opacity: .75 }), 0, .1 + 1.5 * .8, .05); gauge.add(gz);
       const fill = mk(new TH.BoxGeometry(.05, 1, .05), std(0xff3a2a, { emissive: 0xaa1408 }), 0, .1, .08); fill.scale.y = .01; gauge.add(fill); gauge.visible = false;
       const mon = await C.makeMon(S0.pl[i].c, 1.32); mon.position.set(-.65, .07, -.92); mon.rotation.y = 0; g.add(mon);
       const cpu = G.FZ_CPU(S0.pl[i]);
-      P.push({ g, fu, flame, kettle, steam, ladle, bowl, tea, foam, line, stream, whisk, spoon, pala, heap, gauge, fill, mon,
+      P.push({ g, flor:florDeTe(bowl), fu, flame, kettle, steam, ladle, bowl, tea, foam, line, stream, whisk, spoon, pala, heap, gauge, fill, mon,
         sc: [0, 0, 0, 0], cpu, heat: 0, water: 0, stop: false, scoops: 0, strokes: 0, cool: 0, f: 0 });
     }
     // el maestro del té: el monje 3D animado del tablero (si no carga, el de piezas)
@@ -296,9 +329,17 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     try { const m = await C.makeMon({ pj: 'monje', nick: 'Monje' }, 2.15); if (m && m.userData.pj === 'monje') judge = m; } catch (e) { }
     if (!judge) judge = G.FZ_MONK(); judge.userData.noFace = true; judge.position.set(0, 0, jz); sc.add(judge);
     const jact = (a) => judge.userData.act && judge.userData.act(a);
-    if (grid2(st, n)) { G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2 }); judge.position.y = 2.08; } // en vertical el monje espera arriba de la terraza
+    if (grid2(st,n)) {
+      const atras = G.FZ_TERRACE.back(P.map(p => p.g));
+      G.FZ_TERRACE(sc,atras,{yb:2,lamps:false});
+      for (const g of atras) g.position.y += .086;
+      judge.position.y = 2.08;
+    }
+    const dos = grid2(st,n);
+    let aspecto;
     const view = () => {
-      const dos = grid2(st, n), cols = dos ? 2 : n;
+      aspecto = st.cam.aspect;
+      const cols = dos ? 2 : n;
       const ancho = (cols - 1) * W / 2 + 1.55;
       const borde = S0.pl.filter(p => p.kind === 'human').length > 2 ? 1.32 : 1;
       G.FZ_FIT(st, new TH.Vector3(0, dos ? 1.66 : .91, dos ? .18 : -.12),
@@ -333,10 +374,11 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.stop = true; p.stream.visible = false;
         if (!p.cpu) verde(p) ? C.sfx.coin(1) : C.sfx.hit();
       } else if (phase === 3 && p.scoops < 2 && !p.cool) {
+        if (p.recogida === p.vuelta) return;
         const bien = encima(p);
         p.cool = bien ? .56 : .23; p.acierto = bien;
         if (!bien) { if (!p.cpu) C.tone(265, 0, .1, 'sine', .08); return; }
-        p.scoops++; p.mon.userData.hitK = .4;
+        p.recogida = p.vuelta; p.scoops++; p.mon.userData.hitK = .4;
         if (!p.cpu) C.sfx.coin(1);
       } else if (phase === 4 && p.strokes < 12 && lado === p.strokes % 2) {
         p.strokes++; p.ladoBatido = lado ? 1 : -1; p.impulso = 1;
@@ -353,6 +395,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       await (k > 1 && G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown());
       phase = k;
       await runLoop(st, (t, dt) => {
+        if (aspecto !== st.cam.aspect) view();
         hud.reloj(segundos * TS - t);
         P.forEach((p, i) => actualizar(p, i, t / TS, dt / TS));
         return t >= segundos * TS || P.every(completo);
@@ -402,7 +445,10 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
           if (p.cpu && p.water >= p.meta && !p.reanuda) input(i);
           if (p.water === 1) p.stop = true;
         }
-        const ya = verde(p);
+        const ya = verde(p), ideal = Math.abs(p.water-.7) < 1/30;
+        if (ya && !p.avisoAgua && !p.cpu) {
+          p.avisoAgua = true; C.tone(780,0,.1,'sine',.046,950);
+        }
         p.ladle.rotation.z = p.stop || p.reanuda ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, tiempo * 2);
         p.ladle.visible = !p.stop || p.ladle.rotation.z < 0;
         level(p, Math.max(.02, p.water));
@@ -414,7 +460,8 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
           p.stream.scale.y = top - bot; p.stream.position.set(p.bowl.position.x, (top + bot) / 2, p.bowl.position.z);
         }
         borde(p, ya);
-        const msg = p.reanuda ? '¡Otra vez!' : p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? (p.water > .47 ? 'Casi' : 'Espera') : '¡Tarde!');
+        if (ideal) p.line.material.color.set(0xffc629);
+        const msg = p.reanuda ? '¡Otra vez!' : p.stop ? (ideal ? '¡Ideal!' : ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ideal ? '¡Ahora!' : ya ? '¡Para!' : p.water < minAgua ? (p.water > .47 ? 'Casi' : 'Espera') : '¡Tarde!');
         hud.estado(p, msg, p.water, { luz: ya && !p.stop, listo: p.stop, bien: ya });
       }, p => p.stop, p => {
         const distancia = Math.abs(p.water - .7);
@@ -429,18 +476,21 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
       // 3. La cuchara se inclina, descarga el té y se recarga. Se puede volver a intentar.
       const radio = margen / (2 * alcance);
       await paso(3, 8, (p, i, t, dt) => {
-        const fase = (t / 1.65) % 2;
-        // El cucharón se frena al pasar sobre el cuenco, sin cambiar el ritmo de cada pasada.
-        const u = -Math.cos(fase * PI);
-        const dx = u * (.56 + .44*u*u) * alcance;
+        const {pasada, dx} = cucharaMatcha(t,alcance);
+        p.vuelta = pasada;
         p.cool = Math.max(0, p.cool - dt);
         if (!p.cool || !p.acierto) p.spoon.position.x = p.bowl.position.x + dx;
         p.spoon.position.y = 1.13; p.spoon.position.z = p.bowl.position.z + .1;
-        const ya = encima(p) && !p.cool && p.scoops < 2;
-        if (p.cpu && ya && p.pasada !== Math.floor(t / 1.65)) {
-          p.pasada = Math.floor(t / 1.65);
-          if (Math.random() < G.FZ_P(p.cpu, .6)) input(i);
+        const ya = encima(p) && !p.cool && p.scoops < 2 && p.recogida !== pasada;
+        if (ya && p.avisoCuchara !== pasada && !p.cpu) {
+          p.avisoCuchara = pasada; C.tone(640,0,.09,'sine',.04,815);
         }
+        if (p.cpu && ya && p.pasada !== pasada) {
+          p.pasada = pasada;
+          p.pulsar = Math.random() < G.FZ_P(p.cpu,.6) ?
+            t + G.FZ_K(p.cpu,'e',rnd(.12,.36)) : Infinity;
+        }
+        if (p.cpu && ya && p.pulsar <= t) { p.pulsar = Infinity; input(i); }
         const carga = p.acierto && p.cool > 0, caida = carga ? 1 - p.cool / .56 : 0;
         if (carga) {
           const destino = p.bowl.position.x + dx * Math.max(0, 3 * caida - 2);
@@ -476,7 +526,16 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         p.impulso = (p.impulso || 0) * Math.exp(-dt * 3.5);
         p.whisk.rotation.y += dt * 4;
         const f = p.strokes / 12, listo = p.strokes === 12;
-        p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3;
+        p.foam.material.opacity = f;
+        p.foam.rotation.z = t*.3 + amplitud*.12;
+        p.flor.visible = p.strokes > 0;
+        p.flor.position.y = p.tea.position.y + .015 + f*.03;
+        p.flor.rotation.y = amplitud*.08;
+        p.flor.children.forEach((petalo,k) => {
+          const nivel = Math.min(1, Math.max(0, (p.strokes - 2*k)/2));
+          petalo.visible = nivel > 0;
+          petalo.scale.setScalar(nivel * (1 + .12*(p.impulso || 0)));
+        });
         p.foam.position.y = p.tea.position.y + .006 + f * .03;
         hud.estado(p, listo ? '¡Listo!' : p.strokes + '/12', f, { listo, lado: listo ? -1 : p.strokes % 2 });
       }, p => p.strokes === 12, p => p.strokes * 100 / 12);
@@ -494,8 +553,9 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     const walk = async (to, ms) => { const from = judge.position.clone(), a = Math.atan2(to.x - from.x, to.z - from.z); if (from.distanceTo(to) > .2) { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(a - r0), Math.cos(a - r0)) * k; }); }
       await st.tween(ms, (k) => judge.position.lerpVectors(from, to, k)); };
     const stars = [], post = st.post; st.post = null; // el guardián de encuadre alejaría los acercamientos
+    try {
     for (let i = 0; i < n; i++) { const p = P[i], to = p.g.position.clone().add(new TH.Vector3(1.05, 0, -1.2)); stars.forEach(s => s.visible = false); await walk(to, 750); // ritmo: antes 1.1 s por puesto
-      st.look(to.clone().setY(to.y + 1.1), 4.4, 1.6); const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; });
+      G.FZ_FIT(st,to.clone().add(new TH.Vector3(-.83,1.15,.7)),4.5,1.8,1.88,1.5); const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; });
       const b0 = p.bowl.position.clone(), b1 = new TH.Vector3(1.05, 1.05, -.72); await st.tween(380, (k) => { p.bowl.position.lerpVectors(b0, b1, k); p.bowl.rotation.x = -k * .35; });
       jact('bow'); await sleep(600); await st.tween(320, (k) => { p.bowl.position.lerpVectors(b1, b0, k); p.bowl.rotation.x = -(1 - k) * .35; });
       const ns = Math.max(1, Math.min(5, Math.round(tot[i] / 20))), s = starSprite(ns); s.position.copy(to).add(new TH.Vector3(-.4, 2.45, .6)); sc.add(s); stars.push(s); drum(400); await sleep(400); C.sfx.hit(); if (ns >= 4) { C.sfx.fan(); st.burst(s.position.clone(), ['#ffe08a', '#fff4c0'], 24, { spd: 2, size: .2, g: 1 }); } p.mon.userData.hitK = 1; await sleep(450); }
@@ -508,6 +568,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
     const ns=Math.max(1,Math.min(5,Math.round(tot[oro[0]]/20)));
     st.toma?.destacar?.(oro.length>1?'¡Tazas gemelas!':'La taza favorita',
       ns+' de 5 estrellas',oro.length>1?null:judge.position.clone().setY(1.4),7);
-    stars.forEach(s => s.visible = true); jact('cheer'); st.post = post; view(); await sleep(1000); return ord;
+    stars.forEach(s => s.visible = true); jact('cheer'); view(); await sleep(1000); return ord;
+    } finally { st.post = post; }
   } };
 })();

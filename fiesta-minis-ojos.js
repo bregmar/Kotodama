@@ -112,20 +112,40 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     // de pantalla a tinta: con el centro y los ejes del ojo proyectados en la vista
     const toInk = (p, e) => { const r = p.el.getBoundingClientRect(); camOf(p, r.width / r.height); const q = p.d.userData.eyeScreen(1, p.cam, r.width, r.height), dx = e.clientX - r.left - q.x, dy = e.clientY - r.top - q.y;
       const det = q.ax[0] * q.ay[1] - q.ay[0] * q.ax[1] || 1; return [C0 + (dx * q.ay[1] - dy * q.ay[0]) / det * IR, C0 + (q.ax[0] * dy - q.ax[1] * dx) / det * IR]; };
+    // Muestra de cobertura sin leer el lienzo en cada cuadro. Cada
+    // celda solo se marca una vez. La nota final usa la tinta real.
+    const lado=22, celdas=[];
+    for (let i=0;i<lado;i++) for(let j=0;j<lado;j++){
+      const x=(2*i+1)/lado-1, y=(2*j+1)/lado-1;
+      if (x*x+y*y<=1) celdas.push([C0+IR*x,C0+IR*y]);
+    }
+    const cobertura=(p,x0,y0,x1,y1)=>{
+      const dx=x1-x0,dy=y1-y0,l2=dx*dx+dy*dy||1;
+      for(let i=0;i<celdas.length;i++) {
+        if (p.cubierto[i]) continue;
+        const sx=celdas[i][0]-x0,sy=celdas[i][1]-y0;
+        const k=Math.max(0,Math.min(1,(sx*dx+sy*dy)/l2));
+        if ((sx-k*dx)**2+(sy-k*dy)**2<=BW*BW/4) {p.cubierto[i]=1;p.tinta++;}
+      }
+    };
     const BW = .3 * IR * 2; // ancho del pincel (como antes: 0.3 del radio)
     // El ancho real del pincel cuenta. Anticipar el derrame sin volver a
     // leer píxeles durante la partida, incluso con cuatro pinceles a la vez.
     const borde = p => {
       const margen = IR + 6 - Math.hypot(p.pen[0] - C0, p.pen[1] - C0) - BW / 2;
       const aviso = !p.down && !p.gp ? '' : margen < 0 ? '¡Borde!' : margen < BW * .2 ? 'Justo' : 'Dentro';
-      if (p.aviso === aviso) return;
+      const tinta=Math.round(100*p.tinta/celdas.length);
+      if (p.aviso===aviso && p.mostrado===tinta) return;
+      p.mostrado=tinta;
       p.aviso = aviso;
       p.el.style.boxShadow = aviso ? 'inset 0 0 0 4px ' +
         (margen < 0 ? '#ff755f' : margen < BW * .2 ? '#ffe776' : '#7af8cb') : '';
-      p.sc.textContent = aviso;
+      p.sc.textContent=(aviso ? aviso+' · ' : '')+'Relleno '+tinta+' %';
       p.sc.style.fontSize = 'clamp(12px,2vw,17px)';
     };
-    const stroke = (p, x0, y0, x1, y1) => { const g = p.ig; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0c0c0e'; g.lineWidth = BW; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); p.pen = [x1, y1]; p.dirty = true; };
+    const stroke = (p, x0, y0, x1, y1) => {
+      if (live && !p.cpu) cobertura(p,x0,y0,x1,y1);
+      const g = p.ig; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0c0c0e'; g.lineWidth = BW; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); p.pen = [x1, y1]; p.dirty = true; };
     let live = false;
     P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live || window.kPause?.paused || p.dedo != null) return;
         p.dedo=e.pointerId; p.toco=true; p.gpDown=false; try { p.el.setPointerCapture(e.pointerId); } catch (_) { } last = toInk(p, e); p.down = true; stroke(p, ...last, ...last); C.tone(rnd(500, 700), 0, .05, 'sine', .03); });
@@ -162,6 +182,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     try { await C.countdown(); } finally { pre = false; }
     const round = async duration => {
       let ancho=st.r.domElement.width,alto=st.r.domElement.height;
+      P.forEach(p=>{ p.tinta=0; p.mostrado=-1; p.cubierto=new Uint8Array(celdas.length); });
       live = P.live = true; const ck = F.clock(duration);
       await F.runLoop(st, (t, dt) => { ck.set(t);
         if(ancho!==st.r.domElement.width || alto!==st.r.domElement.height) {

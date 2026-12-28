@@ -133,8 +133,17 @@ const labelSprite = (txt, c = '#ffd23a', w = 512, sz = 96) => { const TH = T(), 
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); s.renderOrder = 10; s.scale.set(w / 160 * .5, .5, 1); return s; };
 const pop = (st, at, txt, color) => { const s = labelSprite(txt, color, 768, 88); s.scale.multiplyScalar(1.3); s.position.copy(at); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1000; s.position.y += dt * 1.1; s.material.opacity = k < .65 ? 1 : 1 - (k - .65) / .35; return k < 1; } }); };
 
+// Desfase en radianes. Las tres bandas escalan junto con el péndulo.
+const desfaseGong = (p,suerte,punto) => {
+  const borde = .38*p.win, u = Math.abs(punto*2-1);
+  const d = suerte < p.skill*.52 ? borde*u : suerte < p.skill ?
+    borde + (p.win-borde)*u : p.win + .5*u;
+  return punto < .5 ? -d : d;
+};
+const cerrarGong = (t,D,P) => t >= D && (!P.some(p => p.armed) || t >= D + 2.4);
+
 MINI.campana = { n: 'Columpio del Gong', e: '',
-  d: 'Cuando el aro de tu color alcance la marca dorada, pulsa una vez. Enciende un farol con un acierto y dos si es perfecto. Si fallas, pierdes uno. Con cuatro suena la campana. Gana quien consiga más golpes en 30 segundos. En empate cuentan los faroles encendidos.',
+  d: 'Cuando el aro de tu color alcance la marca dorada, pulsa una vez. Enciende un farol con un acierto y dos si es perfecto. Un fallo por poco conserva la carga. Un fallo claro apaga un farol. Con cuatro suena la campana. Gana quien consiga más golpes en 30 segundos. En empate cuentan los faroles encendidos.',
   how: () => 'Pulsa cuando coincidan los aros',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ff6a4d', '#ffae6b', '#ffe6bf'); st.setScene(sc); const n = S0.pl.length, D = 30;
     sc.fog = new TH.Fog(0xffb27a, 45, 160);
@@ -199,10 +208,14 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
       const now = labelSprite('¡AHORA!', '#ffe14a', 512, 92); now.visible = false; g.add(now);
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(-1.25, .24, 1.05); g.add(mon);
       g.userData.tagY = PY + 1.7;
-      P.push({ g, bell, bglow, log, ptas: pt2, ra, rb, pull, ring, tgt, now, lamps, mon, edge, pw: 0, A: .1, th: rnd(.6, 1.6), om: 3.5, win: .6, pushed: false, idle: 0, armed: false, ring2: 0, cool: 0, gongs: 0, flash: 0, cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.62, .82)), err: 0 }); }
+      P.push({ g, bell, bglow, log, ptas: pt2, ra, rb, pull, ring, tgt, now, lamps, mon, edge, pw: 0, A: .1, th: 1.1, om: 3.5, win: .6, pushed: false, idle: 0, armed: false, ring2: 0, cool: 0, gongs: 0, flash: 0, cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.62, .82)), err: 0 }); }
     // cámara: todos completos y de frente
-    if (two) st.look(new TH.Vector3(0, 3.6, ZB * .38), 11.4, 7.6); else { const cv = F.camFor(st, n, W, 6); st.look(new TH.Vector3(-.2, 2.1, 0), cv.d * .92, cv.h * .62); }
-    st.camP.copy(st.camT);
+    let aspecto;
+    const encuadre = () => {
+      aspecto = st.cam.aspect;
+      if (two) st.look(new TH.Vector3(0, 3.6, ZB * .38), Math.max(11.4,5.7/aspecto), 7.6); else { const cv = F.camFor(st, n, W, 6); st.look(new TH.Vector3(-.2, 2.1, 0), cv.d * .92, cv.h * .62); }
+    };
+    encuadre(); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.g), 'sm'); P.forEach((p, i) => tg.set(i, 'Gong · 0'));
     const AMP = (pw) => .1 + pw * .075; // amplitud por farolitos (4 = llega a la campana)
     const lit = (p) => p.lamps.forEach((c, k) => { const on = k < p.pw, mt = c.userData.b.material; mt.color.set(on ? c.userData.pc : 0x6a625a); mt.emissive.set(on ? c.userData.pc : 0x000000); mt.emissiveIntensity = on ? .75 : 0; c.scale.setScalar(on ? 1.15 : .85); });
@@ -244,9 +257,21 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
     // (premium) el tronco y sus cuerdas ya cuelgan en su lugar durante la cuenta regresiva (antes salían hasta empezar)
     P.forEach(p => { const c = logAt(p, -p.A * Math.cos(p.th)); p.log.position.copy(c); linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));
       const hand = p.mon.position.clone().add(new TH.Vector3(.22, .78, .05)); linkTo(p.pull, hand, c.clone().add(new TH.Vector3(-HL, 0, 0))); p.ptas.position.copy(hand).add(new TH.Vector3(-.04, -.04, 0)); p.ring.visible = false; });
+    st._fzGo = false;
+    let ultimoAviso = -1;
     const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); tick(t, dt);
-      P.forEach((p, i) => { p.cool -= dt; const m0 = ((p.th % TAU) + TAU) % TAU; p.th += dt * p.om; const m1 = ((p.th % TAU) + TAU) % TAU;
+    await F.runLoop(st, (t, dt) => { ck.set(Math.min(D,t)); tick(t, dt);
+      if (st.cam.aspect !== aspecto) encuadre();
+      if (t >= D) st._fzGo = false;
+      // Dejar llegar al bronce cada golpe encargado antes de la sirena.
+      // Los demás marcadores quedan congelados, también para el desempate.
+      P.forEach((p, i) => {
+        if (t >= D && !p.armed) {
+          p.ring.visible = p.now.visible = p.tgt.visible = false;
+          p.bell.rotation.z = 0; p.bglow.material.opacity = 0; p.mon.userData.lean = 0;
+          pulso(i, p.pw + '/4', 'espera', p.pw/4); return;
+        }
+        p.cool -= dt; const m0 = ((p.th % TAU) + TAU) % TAU; p.th += dt * p.om; const m1 = ((p.th % TAU) + TAU) % TAU;
         if (m0 < Math.PI && m1 >= Math.PI) { if (!p.pushed && p.pw < 4) { p.idle++; if (p.idle >= 2) { p.idle = 0; p.pw = Math.max(0, p.pw - 1); lit(p); } } p.pushed = false; } // pasó adelante: nuevo ciclo
         const tA = p.armed ? AC + .08 : AMP(p.pw); p.A += (tA - p.A) * (1 - Math.exp(-dt * 2.2));
         let a = -p.A * Math.cos(p.th);
@@ -261,6 +286,17 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
         const m = ((p.th % TAU) + TAU) % TAU, rem = TAU - m, back = logAt(p, -AMP(Math.min(4, p.pw))); p.tgt.position.copy(back); p.ring.position.copy(back); p.now.position.copy(back).add(new TH.Vector3(0, .85, .2));
         const showR = !p.armed && !p.pushed && rem < Math.PI; const u = showR ? rem / Math.PI : 0; p.ring.visible = showR; p.ring.scale.setScalar(1.27 + Math.max(0, rem - p.win) / (Math.PI - p.win) * 2); p.ring.material.opacity = showR ? Math.min(1, (1 - u) * 2.2) : 0;
         p.tgt.visible = !p.armed; p.tgt.scale.setScalar(.95); const inW = !p.armed && !p.pushed && p.cool <= 0 && phaseTo(p) < p.win; p.tgt.material.opacity = inW ? 1 : .6;
+        const anticipo = showR && p.cool <= 0 && rem >= p.win && rem < p.win + .23*p.om;
+        if (anticipo && !p.aviso && !p.cpu && t - ultimoAviso > .18) {
+          ultimoAviso = t; C.tone(780,0,.072,'sine',.026,970);
+        }
+        p.aviso = anticipo;
+        if (!p.armed) for (let j = p.pw; j < 4; j++) {
+          const luz = j === p.pw && (anticipo || inW);
+          p.lamps[j].scale.setScalar(luz ? 1.02 : .85);
+          p.lamps[j].userData.b.material.emissive.set(luz ? 0x76562c : 0x000000);
+          p.lamps[j].userData.b.material.emissiveIntensity = luz ? .7 : 0;
+        }
         if (p.armed || p.pushed) pulso(i, p.pw + '/4', 'acierto', p.pw / 4);
         else if (p.cool > 0) pulso(i, 'Pausa', 'aviso', 1 - p.cool / .4);
         else pulso(i, inW ? (phaseTo(p) < p.win * .38 ? '¡Doble!' : '¡Tira!') : 'Espera',
@@ -277,9 +313,9 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
         // compu: toca cerca del cierre con algo de error
         // Una decisión por ciclo. Evaluar el desfase elegido, no el
         // primer cuadro que lo supera ni el semiciclo anterior.
-        if (p.cpu && !p.armed && !p.pushed) {
+        if (t < D && p.cpu && !p.armed && !p.pushed) {
           if (m0 < Math.PI && m1 >= Math.PI || p.nextPull == null && m >= Math.PI) {
-            p.err = Math.random() < p.skill ? rnd(-.12, .12) : rnd(-.9, -.55);
+            p.err = desfaseGong(p,Math.random(),Math.random());
             p.nextPull = p.th + rem + p.err;
           }
           if (p.nextPull != null && p.th >= p.nextPull) {
@@ -288,7 +324,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
           }
         }
       });
-      tg.place(); return t >= D; });
+      tg.place(); return cerrarGong(t,D,P); });
     st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.ring.visible = p.now.visible = false; }); await C.banner('¡Tiempo!', 1000);
     const order = F.rankBy(n, i => P[i].gongs * 10 + P[i].pw);
     const winners = order.filter(i => P[i].gongs === P[order[0]].gongs && P[i].pw === P[order[0]].pw);

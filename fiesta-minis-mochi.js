@@ -25,7 +25,11 @@ const endTex = (base, dark) => cv(128, 128, (g, w, h) => { g.fillStyle = base; g
   g.strokeStyle = `rgba(${dark},.35)`; g.lineWidth = 1.2; for (let k = 0; k < 3; k++) { const a = rnd(0, 6.28); g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); g.stroke(); } });
 const mochiTex = () => cv(256, 128, (g, w, h) => { g.fillStyle = '#fffdf7'; g.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${rnd(0, 1) < .5 ? '235,226,206' : '255,255,255'},${rnd(.2, .6).toFixed(2)})`; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(.6, 2.4), 0, 7); g.fill(); } });
 // El aviso comparte el umbral del golpe y se reconoce sin distinguir colores.
-const riesgo = p => p.hin > .25;
+// Protección durante la retirada real de la pata y el amago. Es
+// también la señal roja, para que penalización y dibujo coincidan.
+const riesgo = p => p.ph==='feint' || p.hin > .25 || p.hv > .25;
+const carreraMazo = (k,falta) => falta ? .36*k : k;
+const margenMochi = (rd,win,azar) => Math.max(.12, Math.min(rd-win-.14,rd*(.3+azar*.4)));
 const diametroMeta = .82;
 const avisoMano = () => cv(256, 256, g => {
   g.translate(128, 128);
@@ -235,9 +239,9 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         p.bar = bar; sc.add(bar);
       }
     });
-    const grip = V3(), side = V3(), tA = V3(), tB = V3(), pole = V3(), zAx = new TH.Vector3(0, 0, 1);
+    const grip = V3(), side = V3(), centro = V3(), tA = V3(), tB = V3(), pole = V3(), zAx = new TH.Vector3(0, 0, 1);
     // k: 0 = kine arriba, 1 = golpe (abajo)
-    const pose = (p) => { const m = p.mon; m.updateMatrixWorld(true); const S = p.S0.clone().add(m.position), k = p.k, ph = p.phUp + (p.phI - p.phUp) * k, th = p.thUp + (p.thI - p.thUp) * k;
+    const pose = (p) => { const m = p.mon; m.updateMatrixWorld(true); const S = centro.copy(p.S0).add(m.position), k = p.k, ph = p.phUp + (p.phI - p.phUp) * k, th = p.thUp + (p.thI - p.thUp) * k;
       grip.set(S.x + p.f * p.R * Math.cos(ph), S.y + p.R * Math.sin(ph), S.z);
       p.kine.position.copy(grip); p.kine.rotation.set(0, p.f > 0 ? 0 : PI, th);
       if (!p.arms) return; p.bar.position.copy(grip); tilt(p.spine, zAx, -p.f * p.lean * .18); // al golpear se inclina hacia el usu
@@ -290,7 +294,14 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       p.pm.roughness = .55 - p.wet * .45;
     };
     // camara: los dos usus de frente, un poco arriba para ver adentro del mortero
-    if (VERT) { const at = new TH.Vector3(-.42, .45, -.1); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.6, 3.3, 1.4, 1.7); else st.look(at, 7, 5.5); } else { const at = new TH.Vector3(0, .6, -.15); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.2, 1.4, 3.0, .4); else st.look(at, 4.8, 1.6); } st.camP.copy(st.camT);
+    let aspecto;
+    const encuadre = () => {
+      if (aspecto===st.cam.aspect) return;
+      aspecto = st.cam.aspect;
+      if (VERT) { const at = new TH.Vector3(-.42, .45, -.1); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.6, 3.3, 1.96, 1.7); else st.look(at, 7, 5.5); } else { const at = new TH.Vector3(0, .6, -.15); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.2, 1.4, 3.54, .4); else st.look(at, 4.8, 1.6); }
+      st.camP.copy(st.camT);
+    };
+    encuadre();
     const tg = F.tags(st, P.map(p => p.usu), 'sm'); P.forEach(p => { p.usu.userData.tagY = 1.6; }); const show = () => {
       P.forEach((p, i) => {
         const marca = p.extra ? 'Extra' : p.racha + '/2';
@@ -303,7 +314,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1000; sp.position.y += dt * .5; const s2 = k < .12 ? .6 + k / .12 * .4 : 1; sp.scale.set(2.3 * s2, .45 * s2, 1); sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; if (k >= 1) t.dispose(); return k < 1; } }); };
     const thump = (big) => { C.tone(big ? 95 : 120, 0, .22, 'sine', big ? .3 : .2, 48); C.tone(240, 0, .06, 'triangle', .06, 120); if (K.noise) K.noise(0, .07, big ? .16 : .1, 700); };
     // reglas de cada vuelta (las dos estaciones usan la misma secuencia)
-    const newRing = (p, tt) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'ring'; p.rt = 0; p.rd = (1.05 - .4 * k) * (.85 + rng(p.n, 1) * .3); p.feinted = false; p.fAt = rng(p.n, 2) < .2 + .3 * k && p.n > 1 ? p.rd * (.3 + rng(p.n, 3) * .4) : -1; p.win = .17 - .05 * k;
+    const newRing = (p, tt) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'ring'; p.rt = 0; p.rd = (1.05 - .4 * k) * (.85 + rng(p.n, 1) * .3); p.feinted = false; p.fAt = rng(p.n, 2) < .2 + .3 * k && p.n > 1 ? margenMochi(p.rd,.17-.05*k,rng(p.n,3)) : -1; p.win = .17 - .05 * k;
       if (p.cpu) { const e = (1 - p.skill) * .42; p.cpuAt = p.rd + (rng(p.n, 7 + p.i) - .5) * 2 * e; p.cpuFake = p.fAt > 0 && Math.random() < (1 - p.skill) * .9 ? p.fAt + .12 : -1; } };
     const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.extra = false;
       if (p.normalMap) p.ring.material.map = p.normalMap;
@@ -367,8 +378,10 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       P.forEach(p => { if (p.done) return; p.cool = Math.max(0, p.cool - dt); p.ay = Math.max(0, p.ay - dt); p.glow.material.opacity = Math.max(0, p.glow.material.opacity - dt * 3);
         // golpe: baja rápido (acelera), rebota un poquito, y sube despacio por encima de la cabeza
         if (p.sw >= 0) { p.sw += dt; const a = .04, d1 = .1, hold = .08, upT = .42; let k;
-          if (p.sw < a) k = -.12 * (p.sw / a); else if (p.sw < a + d1) { const q = (p.sw - a) / d1; k = -.12 + 1.12 * q * q; } else if (p.sw < a + d1 + hold) { if (!p.hitDone) { p.hitDone = true; impact(p); } k = 1 - Math.sin((p.sw - a - d1) / hold * PI) * .06; } else { const q = Math.min(1, (p.sw - a - d1 - hold) / upT); k = 1 - ease(q); if (q >= 1) { p.sw = -1; p.hitDone = false; } }
-          p.k = k; p.lean = Math.max(0, k); } else { p.k = Math.sin(tt0 * 2.4 + p.i) * .03; p.lean = 0; }
+          if (p.sw < a) k = -.12 * (p.sw / a); else if (p.sw < a + d1) { const q = (p.sw - a) / d1; k = -.12 + 1.12 * q * q; } else if (p.sw < a + d1 + hold) { if (!p.hitDone) { p.hitDone = true; if (p.hit !== 'mal') impact(p); } k = 1 - Math.sin((p.sw - a - d1) / hold * PI) * .06; } else { const q = Math.min(1, (p.sw - a - d1 - hold) / upT); k = 1 - ease(q); if (q >= 1) { p.sw = -1; p.hitDone = false; } }
+          // Si Tanuki aún trabaja, el jugador frena en el aire.
+          p.k = carreraMazo(k,p.hit==='mal');
+          p.lean = Math.max(0,p.k); } else { p.k = Math.sin(tt0 * 2.4 + p.i) * .03; p.lean = 0; }
         if (G._mczK != null) { p.k = G._mczK; p.lean = Math.max(0, p.k); }
         if (!p.arms) pose(p);
         // mochi: se aplasta, tiembla y regresa; la mano lo dobla (bulto que sube y se hunde)
@@ -379,7 +392,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         tanPose(p, tt0, dt); });
       tg.place(); });
     // ¿la mano está dentro? (0 fuera … 1 dentro del usu), anillos y compu
-    const loop = (tt, dt) => { T0 = tt; ck.set(tt);
+    const loop = (tt, dt) => { T0 = tt; ck.set(tt); encuadre();
       P.forEach(p => { if (p.ph === 'fold') { p.t += dt; const k = Math.max(0, p.t) / p.fd; if (p.dipK > 0 && p.t >= 0) { p.dipK = Math.min(1, p.dipK + dt / .45); if (p.dipK >= 1) { p.dipK = 0; p.wet = 1; C.tone(1400, 0, .05, 'sine', .02, 900); } p.hin = 0; p.t = 0; } else p.hin = k < .3 ? k / .3 : k < .72 ? 1 : Math.max(0, 1 - (k - .72) / .28); if (k >= 1 && !p.dipK) { p.hin = 0; newRing(p, tt); } }
         else if (p.ph === 'feint') { p.t += dt; const k = p.t / .5; p.hin = k < .35 ? k / .35 : k < .6 ? 1 : Math.max(0, 1 - (k - .6) / .4); if (k >= 1) { p.hin = 0; p.ph = 'ring'; p.rt = 0; p.rd *= .8; if (p.cpu) p.cpuAt = p.rd + (Math.random() - .5) * (1 - p.skill) * .8; } }
         else if (p.ph === 'ring') { p.rt += dt; if (p.fAt > 0 && !p.feinted && p.rt >= p.fAt) { p.feinted = true; p.ph = 'feint'; p.t = 0; C.tone(330, 0, .12, 'triangle', .05, 520); }
@@ -389,16 +402,23 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         if (riesgo(p)) aviso(p.i,'¡Mano!','alto');
         else if (inWin && p.cool <= 0) aviso(p.i, p.extra ? '¡Otra!' : Math.abs(p.rt - p.rd) <= p.win * .4 ? '¡Centro!' : '¡Golpea!', 'ya');
         else aviso(p.i, p.extra && p.cool > 0 ? 'Rebote' : p.ph === 'ring' && p.cool <= 0 ? 'Prepara' : 'Espera');
-        p.ring.visible = p.ph === 'ring';
+        const previene = p.ph==='ring' && !p.feinted && p.fAt>0 && p.fAt-p.rt < .2;
+        if (previene && !p.previene) C.tone(355,0,.11,'triangle',.048,236);
+        p.previene = previene;
+        p.ring.visible = p.ph === 'ring' && !riesgo(p);
+        if (!p.extra) p.ring.material.color.setHex(previene ? 0xffa538 : 0xffffff);
         if (p.extra) p.ring.material.color.setHex(p.cool > 0 ? 0x9ac9fd : inWin ? 0x64ffb2 : 0xffc730);
         p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
-        p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;
-        p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
+        p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.60 + Math.max(p.hv,p.hin) * .06); p.red.position.y = MT + .54;
+        p.tgt.material.opacity = inWin ? 1 : previene ? .16 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
         // compu: toca a su tiempo (con error según dificultad); a veces cae en la trampa de la mano
         if (p.cpu && tt <= DUR) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
       return tt >= DUR; };
-    P.forEach(p => newFold(p, 0)); await C.countdown(); run = true; await F.runLoop(st, loop); run = false; off();
-    P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.rm(); await sleep(450);
+    try {
+      P.forEach(p => newFold(p, 0)); await C.countdown(); run = true;
+      await F.runLoop(st, loop);
+    } finally { run=false; off(); ck.rm(); }
+    P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); await sleep(450);
     const order = F.rankBy(2, i => P[i].pts);
     try { await finale(S0, st, sc, P, order, tg); }
     catch (e) {

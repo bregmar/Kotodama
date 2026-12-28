@@ -596,7 +596,9 @@ const relax = (rest, range = 1, victoria = 0) => {
     const reposo = propio ? (gr === 'arm' ? 1 - rest.amplitud : 0)
       : victoria > 0 && b.name === 'Head' ? .26 : normal;
     b.quaternion.slerp(q, normal + (reposo - normal) * victoria); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
-const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
+// Anclar el eje del abanico a la palma, en el espacio de RightHand.
+// El nudillo medio está a 6,4 unidades del hueso y la altura es 120.
+const FAN = G.FZ_FAN = { s: .16, p: [-.003, .053, .007], r: [0, 0, -1.8] };
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
 const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
   const tx = canvasTex(256, 256, (c, w) => { const cx = w / 2; c.save(); c.translate(cx, cx); const gr = c.createRadialGradient(0, 0, 20, 0, 0, 128); gr.addColorStop(0, '#7a1020'); gr.addColorStop(.35, '#c8142c'); gr.addColorStop(1, '#e8344a'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 128, 0, Math.PI * 2); c.fill();
@@ -634,7 +636,7 @@ const pjCloseMotion = (clip, secs, TH) => {
 // El reposo del monje contenía un giro de cabeza de 13° en 33 ms.
 // Filtrar una vez en el tiempo del clip. Las dos pistas conservan la
 // duración y los extremos, sin retrasar la mirada a eventos del tablero.
-const pjMonkIdle = (clips, TH) => {
+const pjMonkIdle = (clips, TH, modelo) => {
   const clip = clips.find(c => c.name === 'idle');
   const suma = new TH.Quaternion(), muestra = new TH.Quaternion();
   for (const tr of clip?.tracks || []) {
@@ -658,6 +660,29 @@ const pjMonkIdle = (clips, TH) => {
       suma.normalize().toArray(filtrado, 4*i);
     }
     tr.values = filtrado;
+  }
+  // El reposo heredado gira cadera, columna y cabeza en el mismo
+  // sentido y a veces muestra la nuca. Acercar estas pistas al eje de
+  // reposo del GLB. Dejar la reverencia, la carrera y el festejo intactos.
+  for (const tr of clip?.tracks || []) {
+    const [nombre,tipo]=tr.name.split('.');
+    const b=modelo.getObjectByName(nombre);
+    if (!b) continue;
+    const v=tr.values;
+    if (nombre==='Hips' && tipo==='position') {
+      for(let j=0;j<v.length;j+=3) {
+        v[j]=b.position.x+.05*(v[j]-b.position.x);
+        v[j+1]=b.position.y+.38*(v[j+1]-b.position.y);
+        v[j+2]=b.position.z+.05*(v[j+2]-b.position.z);
+      }
+    }
+    if (tipo!=='quaternion' || !/^(Head|neck|Spine\d*|Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))$/.test(nombre)) continue;
+    const peso=nombre==='Head' ? .22 : nombre==='neck' ? .28 :
+      nombre.startsWith('Spine') ? .21 : .066;
+    for (let i=0;i<v.length;i+=4) {
+      muestra.fromArray(v,i).normalize();
+      suma.copy(b.quaternion).slerp(muestra,peso).normalize().toArray(v,i);
+    }
   }
 };
 // En el festejo del Monje, el hombro derecho pasa de 180° y vuelve.
@@ -710,6 +735,7 @@ const observar = (g, k) => {
   if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const [max, ladeo, espera, estilo] = miradas[k];
   const recibir = G.FZ_ANIM?.recibir?.(k);
+  const testigo = G.FZ_ANIM?.testigo?.(k);
   const encuentro = G.FZ_ENCUENTRO?.(g,k);
   if (encuentro) g.userData.saludar = (otro,modo,ms) => encuentro.citar(otro,modo,ms,performance.now());
   const estado = { giro: 0, alto: 0, lado: 0, cara: null };
@@ -862,13 +888,15 @@ const observar = (g, k) => {
     estado.giro += (giro - estado.giro) * a;
     estado.alto += (alto - estado.alto) * a;
     estado.lado += (lado - estado.lado) * a;
+    estado.espera = testigo?.(dt, S, g, calma && !estado.recibe && !estado.cara &&
+      !frase && !premio && !ave && !g.userData.frenteFiesta, estado.giro);
     return estado;
   };
 };
 const pjMon = async (k, h) => {
   if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) { d.userData.observar = observar(d, k); return d; } } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
   const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
-  if (k === 'monje') pjMonkIdle(gl.animations, TH);
+  if (k === 'monje') pjMonkIdle(gl.animations, TH, m);
   if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
@@ -1144,7 +1172,7 @@ const pjMon = async (k, h) => {
     const libre = cur === acts.idle && !viaje && !mirada?.recibe?.encuentro && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
-    const respiro = porte?.tick(dt, active, libre, mirada?.recibe,pie);
+    const respiro = porte?.tick(dt, active, libre, mirada?.recibe,pie,mirada?.espera);
     marcha?.cruzar();
     const saludo = mirada?.recibe?.encuentro;
     const ruta = saludo ? 1 - .66*mirada.recibe.foco : 1;
@@ -4819,8 +4847,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
       }
       st.camT.copy(st.camP);
     };
-    const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; if (p.y > 0 && p.vy < -2) p.turbo = true;
-      p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
+    const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; if (p.y>0 && p.vy < -2 && !p.turbo) {
+        p.turbo = true;
+        p.perfecto = p.y<.96;
+        if (!p.cpu) tone(p.perfecto?1000:730,0,.09,'sine',.04);
+      }
+      if (p.y<=0) p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
     seguir(0, 0, 0);
     let t = 0, end = false, activo = false;
     const off = pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
@@ -4842,12 +4874,20 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
           p.v *= .68 + .32 * salida; } });
         muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) {
-            if (p.turbo) { p.turbo = false; p.chispa = .39; p.v = Math.min(26, p.v + 2.6); sfx.boost(); }
+            if (p.turbo) {
+              p.turbo=false; p.chispa=.54;
+              p.v=Math.min(26,p.v+(p.perfecto?3.8:2.6)); sfx.boost();
+              if (p.perfecto) {
+                p.mon.userData.mood?.('smile',.6);
+                st.burst(new TH.Vector3(p.g.position.x,.45,-p.z),['#55f7ff','#ffe59d'],12,{spd:2,life:350,size:.22});
+              }
+            }
             p.vy = 0; sfx.land(); st.burst(new TH.Vector3(p.g.position.x, .2, -p.z), '#fff', 8, { spd: 3, size: .4, life: 400, g: 3 }); } }
         const rampa = ramps.some(rz => rz - 1 > p.z && rz - 1 - p.z < 18);
         if (p.done != null) pulso(i, '¡Meta!', 'acierto', 1);
-        else if (p.y > 0) pulso(i, p.turbo ? 'Cargado' : p.vy < -2 ? '¡Turbo!' : '¡Salto!', 'acierto', 1);
-        else if (p.chispa > 0) { p.chispa -= dt; pulso(i, '¡Turbo!', 'acierto', 1); p.flame.scale.setScalar(1.7); }
+        else if (p.y>0) pulso(i,p.turbo ? (p.perfecto?'¡Súper!':'Cargado') :
+          p.vy < -2 ? (p.y<.96?'¡Ahora!':'¡Turbo!') : '¡Salto!',p.vy < -2?'toca':'espera',p.turbo?1:1-Math.min(1,p.y/2.6));
+        else if (p.chispa > 0) { p.chispa -= dt; pulso(i, p.perfecto ? '¡Súper!' : '¡Turbo!', 'acierto', 1); p.flame.scale.setScalar(1.7); }
         else pulso(i, rampa ? (p.v >= 13 ? '¡Listo!' : p.v > 8 ? '¡Más gas!' : '¡Rampa!') : '¡Acelera!', p.v >= 13 ? 'acierto' : rampa ? 'aviso' : 'toca', p.v / 13);
         p.huella.position.z = -p.z;
         const suelo = 1 - Math.min(.32, p.y * .09);

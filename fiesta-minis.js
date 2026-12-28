@@ -482,15 +482,20 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, dar, cloth, rod, pump, manometro, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
-    const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++;
+    const tap = (i) => { const p = P[i]; if (p.lock) return;
+      p.taps++;
+      // Una bocanada por pulsación. La aguja y la lona conservan el
+      // volumen entre ciclos, incluso cuando el último queda a medias.
+      p.aire = Math.min(1, (p.aire || 0) + .48);
+      p.manometro.geometry.setDrawRange(0, Math.round(Math.min(1,p.taps/100)*90)*6);
       // Una descarga por cada cámara de aire. Los toques siguen contando uno a uno.
       if (p.taps % 10 === 0) {
         p.valvula = .26;
-        p.manometro.geometry.setDrawRange(0, Math.min(10, p.taps / 10) * 54);
+        p.mon.userData.mood?.(p.taps>=50?'wow':'smile', .65);
         C.tone(480 + Math.min(460, p.taps * 5), 0, .12, 'sine', .04);
         st.burst(p.pump.getWorldPosition(new TH.Vector3()), ['#f9db73','#fff4cb'], 6, { spd: 1.3, size: .17 });
       }
-      p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
+      p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25;  if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     let activo = false;
     // El último fotograma solo cuenta hasta el límite. La tolerancia evita perder un toque por redondeo.
     const off = C.pads(S0.pl, 'tap', i => activo && tap(i)), pulso = G.FZ_COMPAS(S0.pl);
@@ -502,6 +507,10 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
         pulso(i, p.valvula ? '¡Aire! ' + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.valvula ? 'acierto' : 'toca', ciclo / 10);
         p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
         p.manometro.scale.setScalar(1 + p.valvula * .18);
+        p.aire = (p.aire || 0)*Math.exp(-8*dt);
+        const volumen = Math.min(1,p.taps/72);
+        const ancho = 1 + .045*p.aire + .08*volumen;
+        p.cloth.scale.set(ancho, .35+.4*volumen+.075*p.aire, ancho);
         p.cloth.rotation.z = (.5 - i % 2) * .24 * (1.1 - p.rod.position.y);
         p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => { p.lock = true; p.manometro.visible = false; }); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
@@ -537,10 +546,11 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       });
       p.cloth.visible = false;
       const inicio = st.camP.clone();
-      drum(1500);
+      const duracion = p.taps && p.taps===order.sc[0] ? 1500 : 940;
+      drum(duracion);
       let anterior = -1;
       if (i===order[0] && p.taps>P[order[1]]?.taps) st.toma?.preparar?.(1800);
-      await st.tween(1500, k => {
+      await st.tween(duracion, k => {
         const aire = suave ? k : k + .038 * Math.sin(6 * Math.PI * k) * Math.sin(Math.PI * k);
         const s = .35 + (final - .35) * aire;
         p.dar.scale.set(s, .12 + (s - .12) * aire, s);
@@ -646,11 +656,15 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       if (safe[nl] === s) {
         // Tres saltos limpios afianzan al trepador en la rama actual.
         p.limpios = (p.limpios || 0) + 1;
-        if (p.limpios === 3) p.ancla = true;
+        if (p.limpios === 3) {
+          p.ancla = true; p.mon.userData.mood?.('smile', .52);
+          st.burst(p.mon.getWorldPosition(new TH.Vector3()), ['#fffadd','#ffbe45'],8,{spd:1.25,life:380,size:.18});
+          if (!p.cpu) C.tone(960,0,.16,'sine',.045);
+        }
         p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else {
-        p.limpios = 0; p.salvo = p.ancla; p.ancla = false;
-        p.busy = .5; p.stun = p.salvo ? .52 : 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; if (!p.salvo) { p.side = s; p.lv = Math.max(0, p.lv - 1); } p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
+        p.limpios = 0; p.salvo = p.ancla; p.mon.userData.mood?.(p.salvo?'wow':'sad',.6); p.ancla = false;
+        p.busy = .5; p.stun = p.salvo ? .52 : 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; if (!p.salvo) { p.lv = Math.max(0,p.lv-1); p.side = safe[p.lv]; } p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
     let activo = false;
     const off = pads2(S0.pl, (i, s) => activo && hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */
     await C.countdown(); activo = true; const ck = clock(D);
@@ -663,7 +677,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         p.mon.rotation.z = .14 * Math.sin(p.stun * 4 * Math.PI) * p.stun;
         if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc + 1e-9 >= 1) { p.acc -= 1; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? lateral : -lateral) : 0;
-        const avance = Math.min(1, dt * 16);
+        const avance = 1 - Math.exp(-dt * (p.stun>0?12:21));
         const x = p.mon.position.x + (tx - p.mon.position.x) * avance;
         p.y += (ty - p.y) * avance;
         const salto = p.stun <= 0 && p.busy > 0 ? .3 * Math.sin(Math.min(1, p.busy / .13) * Math.PI) : 0;
@@ -1087,6 +1101,13 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
         }
         // La vigilancia dura toda la fase roja, también al arrancar tarde.
         if (state === 'open' && p.v > .5) { catchP(i); return; }
+        // Las pisadas cesan al frenar. El aro se cierra en la cuenta atrás,
+        // y marca el instante en que es seguro volver a ponerse en marcha.
+        if (state==='warn' && p.v<=.5 && !p.firme) {
+          p.firme = true; p.mon.userData.mood?.('smile',.42);
+          if (!p.cpu) C.tone(860,0,.09,'sine',.035);
+        }
+        if (state==='closed') p.firme=false;
         p.v *= Math.pow(.3, dt);
         if (p.v < .05 || state === 'open') p.v = 0;
         p.z = Math.max(-GOAL, p.z - p.v * dt);
@@ -1094,7 +1115,8 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
         p.mon.position.set(laneX(i, n, W), suelo, p.z);
         // El aro se contrae al frenar. A velocidad cero confirma el apoyo.
         const radio = 1 + Math.min(.32, p.v * .045);
-        p.aro.scale.setScalar(radio);
+        const tension = state==='warn' ? Math.max(0,1-stT/warnD) : 0;
+        p.aro.scale.setScalar(radio + (p.v>.5 ? .34*tension : 0));
         p.aro.position.set(p.mon.position.x, suelo + .04, p.z);
         p.mon.userData.lean = p.brk > 0 ? -.14 * p.brk / .32 : Math.min(.18, p.v * .03);
         p.brk = Math.max(0, p.brk - dt);
@@ -1112,7 +1134,8 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       P.forEach((p, i) => {
         const peligro = state === 'warn' && p.v > .5;
         const indicacion = p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida :
-          peligro ? '¡Frena!' : state === 'warn' && !p.v ? '¡A salvo!' : state !== 'closed' ? 'Quieto' : 'J' + (i + 1);
+          peligro ? '¡Frena!' : state === 'warn' ? '¡A salvo!' :
+          state === 'open' ? 'Quieto' : Math.ceil(GOAL+p.z) + ' m';
         if (p.indicacion === indicacion) return;
         p.indicacion = indicacion; ids.set(i, indicacion);
         if (botones[i]) botones[i].querySelectorAll('button').forEach((btn, j) => {

@@ -1313,10 +1313,12 @@
             if (!CL) {
               WT[4] = pausa.atencion;
               WT[1] = .57 * pausa.sonrisa;
+              WT[3] = pausa.ceja || 0;
+              WT[0] = pausa.parpado || 0;
             }
             if (d.mouth) {
               WT[5] = pausa.sonrisa;
-              WT[jaw] = .19 * pausa.sonrisa;
+              WT[jaw] = pausa.boca ?? .19 * pausa.sonrisa;
             }
           }
           // Reaccionar sobre la actuación que está en pantalla. La mirada
