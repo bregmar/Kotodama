@@ -441,6 +441,9 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
     else { const back = mesh(new TH.BoxGeometry(30, 10, .5), M(0x8a2b1f), 0, 5, -5); sc.add(back); }
     for (let k = 0; k < 9; k++) { const ch = C.emojiSprite('🏮', 1.4); ch.position.set(-12 + k * 3, 7.5, -4.4); sc.add(ch); }
     const P = [];
+    // Diez segmentos de latón. El público puede comparar cámaras de aire
+    // aun con el paño puesto, sin adelantar la cifra exacta ni el podio.
+    const laton = new TH.MeshBasicMaterial({ color: 0xffdc77, side: TH.DoubleSide });
     for (let i = 0; i < n; i++) { const [x, z] = slot(st, i, n, W), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
       const pc = C.COLS[i].replace('#', '0x') * 1, prem = localStorage.kFzPrem !== '0';
       if (prem) { // tarima de laca negra con orilla dorada y cojín del color del jugador (antes un cilindro blanco)
@@ -470,13 +473,20 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
         const hose = mesh(new TH.TorusGeometry(.42, .035, 8, 24, Math.PI), M(0x1d1d22, { roughness: .6 }), -.45, .1, -.25); hose.rotation.set(Math.PI / 2, 0, .4); pump.add(hose); }
       else { pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0)); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0)); }
       pump.add(rod);
+      const manometro = new TH.Mesh(new TH.RingGeometry(1.31, 1.46, 90), laton);
+      manometro.rotation.x = -Math.PI / 2;
+      manometro.rotation.z = -Math.PI * .95;
+      manometro.position.y = .045;
+      manometro.geometry.setDrawRange(0, 0);
+      g.add(manometro);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, dar, cloth, rod, pump, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
+      P.push({ g, dar, cloth, rod, pump, manometro, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++;
       // Una descarga por cada cámara de aire. Los toques siguen contando uno a uno.
       if (p.taps % 10 === 0) {
         p.valvula = .26;
+        p.manometro.geometry.setDrawRange(0, Math.min(10, p.taps / 10) * 54);
         C.tone(480 + Math.min(460, p.taps * 5), 0, .12, 'sine', .04);
         st.burst(p.pump.getWorldPosition(new TH.Vector3()), ['#f9db73','#fff4cb'], 6, { spd: 1.3, size: .17 });
       }
@@ -491,9 +501,10 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
         p.valvula = Math.max(0, (p.valvula || 0) - dt);
         pulso(i, p.valvula ? '¡Aire! ' + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.valvula ? 'acierto' : 'toca', ciclo / 10);
         p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
+        p.manometro.scale.setScalar(1 + p.valvula * .18);
         p.cloth.rotation.z = (.5 - i % 2) * .24 * (1.1 - p.rod.position.y);
         p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
-    P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
+    P.forEach(p => { p.lock = true; p.manometro.visible = false; }); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
     // La talla se limita para que el daruma quepa en cámara. La puntuación no.
     const resultado = (toques, pct) =>
@@ -617,11 +628,18 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     const marcaRama = p => {
-      const pausa = p.stun > 0 ? (p.salvo ? '¡Firme! ' : 'Pausa · ') : p.ancla ? 'Seguro · ' : '';
+      const pausa = p.stun > 0 ? (p.salvo ? '¡Firme! ' : 'Pausa · ') : p.ancla ? 'Seguro · ' : p.limpios ? p.limpios + '/3 · ' : '';
       const record = p.lv < p.best ? ` · Máx. ${p.best}` : '';
       return `<b>${pausa}${p.lv}</b><span style="color:#593978">${record}</span>`;
     };
-    const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
+    const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i];
+      if (p.stun > 0 || p.lv >= LV) return;
+      // Un solo salto reservado durante la caída. Un fallo borra la reserva.
+      if (p.busy > 0) {
+        if (p.busy <= .07 && p.reserva == null) p.reserva = s;
+        return;
+      }
+      p.reserva = null; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) {
         // Tres saltos limpios afianzan al trepador en la rama actual.
         p.limpios = (p.limpios || 0) + 1;
@@ -635,6 +653,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     await C.countdown(); activo = true; const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt;
+        if (p.busy <= 0 && p.reserva != null) hop(i, p.reserva);
         p.stun = Math.max(0, p.stun - dt);
         const giro = (p.side ? -.5 : .5) + .7 * Math.sin(p.stun * 3 * Math.PI) * p.stun;
         p.mon.rotation.y += (giro - p.mon.rotation.y) * (1 - Math.exp(-dt * 14));
@@ -962,7 +981,7 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       if (p.stone > 0 || p.done != null || !p.v) return;
       const v0 = p.v;
       // En el aviso dorado basta un pisotón. Fuera de él se puede dosificar el freno.
-      p.v *= state === 'warn' ? 0 : .25;
+      p.v *= state === 'warn' || (state === 'closed' && dur - stT <= .135) ? 0 : .25;
       if (p.v < .5) p.v = 0;
       p.brk = .32;
       C.tone(260 + v0 * 30, 0, .07, 'triangle', .06);
@@ -1070,6 +1089,9 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
         p.z = Math.max(-GOAL, p.z - p.v * dt);
         const suelo = .16 * Math.max(0, 1 - (p.z + GOAL) / .7);
         p.mon.position.set(laneX(i, n, W), suelo, p.z);
+        // El aro se contrae al frenar. A velocidad cero confirma el apoyo.
+        const radio = 1 + Math.min(.32, p.v * .045);
+        p.aro.scale.setScalar(radio);
         p.aro.position.set(p.mon.position.x, suelo + .04, p.z);
         p.mon.userData.lean = p.brk > 0 ? -.14 * p.brk / .32 : Math.min(.18, p.v * .03);
         p.brk = Math.max(0, p.brk - dt);
@@ -1087,7 +1109,7 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       P.forEach((p, i) => {
         const peligro = state === 'warn' && p.v > .5;
         const indicacion = p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida :
-          peligro ? '¡Frena!' : state === 'warn' && p.brk ? '¡A salvo!' : state !== 'closed' ? 'Quieto' : 'J' + (i + 1);
+          peligro ? '¡Frena!' : state === 'warn' && !p.v ? '¡A salvo!' : state !== 'closed' ? 'Quieto' : 'J' + (i + 1);
         if (p.indicacion === indicacion) return;
         p.indicacion = indicacion; ids.set(i, indicacion);
         if (botones[i]) botones[i].querySelectorAll('button').forEach((btn, j) => {

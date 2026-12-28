@@ -218,6 +218,14 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
       const p = P[i];
       if (p.cool > 0 || !st._fzGo || p.armed || p.pushed) return;
       p.cool = .18;
+      // Rozar el aro no cuesta un farol. Distinguir el roce de un
+      // lanzamiento en otra mitad del ciclo para poder corregir el ritmo.
+      if (d >= p.win && d < p.win + p.om * .05) {
+        p.cool = .25;
+        const tarde = Math.sin(p.th) >= 0;
+        pop(st, p.g.position.clone().add(new TH.Vector3(-.5,2.2,.6)), tarde ? 'Tarde' : 'Antes', '#ffe9ad');
+        return;
+      }
       if (d < p.win) { p.pushed = true; p.idle = 0; const perf = d < p.win * .38; p.pw = Math.min(4, p.pw + (perf ? 2 : 1)); lit(p);
         C.tone(perf ? 660 : 440, 0, .14, 'triangle', .06, perf ? 880 : 560); act(p.mon, 'jump', .7); p.pullTime = .28;
         const at = logAt(p, -p.A).add(p.g.position); st.burst(at, perf ? ['#ffd23a', '#fff'] : [C.COLS[i], '#fff'], perf ? 16 : 8, { spd: perf ? 2.4 : 1.5, size: .3 });
@@ -231,7 +239,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
       pop(st, p.g.position.clone().add(new TH.Vector3(.4, PY + 1.2, .4)), '¡GONG!', '#ffd23a'); tg.set(i, 'Gong · ' + p.gongs); act(p.mon, 'cheer', 1.3);
       // cada gong: más rápido y distinto (no lineal), ventana más justa
       p.pw = 1; lit(p); // Mismo péndulo para jugadores con el mismo número de campanadas.
-      p.om = Math.min(6, 3.78 + p.gongs * .31); p.win = Math.max(.36, .6 - p.gongs * .05); p.A = AMP(4); };
+      p.om = Math.min(6, 3.78 + p.gongs * .31); p.win = Math.max(p.om * .098, .6 - p.gongs * .05); p.A = AMP(4); };
     P.forEach(lit);
     // (premium) el tronco y sus cuerdas ya cuelgan en su lugar durante la cuenta regresiva (antes salían hasta empezar)
     P.forEach(p => { const c = logAt(p, -p.A * Math.cos(p.th)); p.log.position.copy(c); linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));
@@ -255,7 +263,8 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
         p.tgt.visible = !p.armed; p.tgt.scale.setScalar(.95); const inW = !p.armed && !p.pushed && p.cool <= 0 && phaseTo(p) < p.win; p.tgt.material.opacity = inW ? 1 : .6;
         if (p.armed || p.pushed) pulso(i, p.pw + '/4', 'acierto', p.pw / 4);
         else if (p.cool > 0) pulso(i, 'Pausa', 'aviso', 1 - p.cool / .4);
-        else pulso(i, inW ? '¡Tira!' : 'Espera', inW ? 'toca' : 'espera', 1 - phaseTo(p) / Math.PI);
+        else pulso(i, inW ? (phaseTo(p) < p.win * .38 ? '¡Doble!' : '¡Tira!') : 'Espera',
+          inW ? 'toca' : 'espera', 1 - phaseTo(p) / Math.PI);
         if (inW) {
           const perfect = phaseTo(p) < p.win * .38;
           p.ring.visible = true; p.ring.material.opacity = 1;

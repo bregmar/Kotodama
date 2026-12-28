@@ -354,7 +354,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     let active = false;
     const setStep = i => {
       const p = P[i], s = STEPS[p.step], u = p.b.userData;
-      p.lvl = 0; p.pour = false; p.wait = 0; p.inZone = false;
+      p.lvl = 0; p.pour = false; p.wait = 0; p.inZone = false; p.aviso = false;
       p.spd = .34 + p.step * .065;
       u.zone.scale.y = (s[3] - s[2]) * 2;
       u.zone.position.y = .2 + s[2] + s[3];
@@ -398,13 +398,20 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
         }
         if (!p.done && !p.pour) pulso(i, 'Vierte', 'toca', 0);
         if (p.pour) {
-          p.lvl += p.spd * dt;
+          // Un aviso de aproximación y un pequeño remanso al
+          // entrar en el tramo más estrecho. Mismo caudal para la CPU.
+          const inicio = STEPS[p.step][2];
+          if (!p.aviso && p.lvl >= inicio - .12) {
+            p.aviso = true; tg.set(i, 'Prepara');
+          }
+          const remanso = p.step === 2 && p.inZone;
+          p.lvl += p.spd * dt * (remanso ? .78 : 1);
           u.fill.scale.y = Math.min(2, p.lvl * 2);
           u.fill.position.y = .2 + u.fill.scale.y / 2;
           u.lad.rotation.z = Math.min(1.1, u.lad.rotation.z + dt * 4);
           const target = STEPS[p.step], inside = p.lvl >= target[2] && p.lvl <= target[3];
           pulso(i, inside ? '¡Para!' : p.lvl > target[3] ? '¡Corta!' : 'Espera',
-            inside ? 'toca' : p.lvl > target[3] ? 'aviso' : 'espera', p.lvl / target[2]);
+            inside ? 'acierto' : p.lvl > target[3] ? 'aviso' : p.aviso ? 'toca' : 'espera', p.lvl / target[2]);
           if (inside !== p.inZone) {
             p.inZone = inside;
             tg.set(i, inside ? '<b style="background:#11604e;color:white;padding:2px 8px;border-radius:12px">¡Para!</b>' : 'Te pasaste');

@@ -4507,7 +4507,15 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
       P.forEach((p, i) => { if (p.cpu && p.done == null) { p.acc += dt * p.rate * (1 + Math.sin(tt * 1.3 + i) * .15); while (p.acc > 1) { p.acc -= 1; tap(i); } }
         p.v *= Math.pow(.42, dt); if (p.done != null) p.v *= Math.pow(.2, dt);
         const z0 = p.z; p.z += p.v * dt;
-        ramps.forEach(rz => { if (z0 < rz - 1 && p.z >= rz - 1 && p.y <= 0) { if (p.v > 13) { p.vy = 5 + p.v * .18; sfx.jump(); p.mon.userData.hitK = .6; } else { p.v *= .45; sfx.bump(); } } });
+        // La rampa convierte parte de la velocidad en salto. Antes
+        // se perdía el 55 % por una centésima de diferencia.
+        ramps.forEach(rz => { if (z0 < rz - 1 && p.z >= rz - 1 && p.y <= 0) {
+          const salida = Math.min(1, Math.max(0, (p.v - 8) / 5));
+          if (salida > 0) {
+            p.vy = (5 + p.v * .18) * salida;
+            sfx.jump(); p.mon.userData.hitK = .6 * salida;
+          } else sfx.bump();
+          p.v *= .68 + .32 * salida; } });
         muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) {
             if (p.turbo) { p.turbo = false; p.chispa = .39; p.v = Math.min(26, p.v + 2.6); sfx.boost(); }
@@ -4516,7 +4524,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         if (p.done != null) pulso(i, '¡Meta!', 'acierto', 1);
         else if (p.y > 0) pulso(i, p.turbo ? 'Cargado' : p.vy < -2 ? '¡Turbo!' : '¡Salto!', 'acierto', 1);
         else if (p.chispa > 0) { p.chispa -= dt; pulso(i, '¡Turbo!', 'acierto', 1); p.flame.scale.setScalar(1.7); }
-        else pulso(i, rampa ? (p.v > 13 ? '¡Listo!' : '¡Rampa!') : '¡Acelera!', p.v > 13 ? 'acierto' : rampa ? 'aviso' : 'toca', p.v / 13);
+        else pulso(i, rampa ? (p.v >= 13 ? '¡Listo!' : p.v > 8 ? '¡Más gas!' : '¡Rampa!') : '¡Acelera!', p.v >= 13 ? 'acierto' : rampa ? 'aviso' : 'toca', p.v / 13);
         p.huella.position.z = -p.z;
         const suelo = 1 - Math.min(.32, p.y * .09);
         p.huella.scale.set(3*suelo,1,4.2*suelo);

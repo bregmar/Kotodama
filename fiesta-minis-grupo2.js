@@ -407,6 +407,9 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
     while (P.filter(p => p.alive).length > 1) { round++; const alive = P.map((p, i) => i).filter(i => P[i].alive), m = alive.length - 1;
       // cojines nuevos, en lugares al azar dentro del círculo
       const cu = []; for (let k = 0; k < m; k++) { let x, z, ok = false, tries = 0; while (!ok && tries++ < 40) { const a = rnd(0, Math.PI * 2), r = rnd(0, 1.7); x = Math.cos(a) * r; z = Math.sin(a) * r; ok = cu.every(c => Math.hypot(c.x - x, c.z - z) > 1.1); }
+        // En el duelo final la carrera se decide por los reflejos,
+        // sin regalar a un jugador un cojín a dos pasos de su salida.
+        if (m === 1) x = z = 0;
         const g = zabuton(k % 3);
         const anillo = new TH.Mesh(new TH.RingGeometry(.50, .62, 32),
           new TH.MeshBasicMaterial({ color: 0x007364, transparent: true, depthWrite: false }));
@@ -430,8 +433,9 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
         const entries = [];
         alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return; const x0 = p.x, z0 = p.z;
           if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
-          // Tras dos segundos, orientar al jugador si no vio qué cojín quedó libre.
-          if (!p.cpu && t - dur > 2) {
+          // La carrera suele durar menos de dos segundos. Dar el rumbo
+          // al parar la música y corregirlo en cuanto ocupen el asiento.
+          if (!p.cpu && t - dur >= .17) {
             let distancia = Infinity, rumbo = '';
             for (const c of cu) if (c.by < 0) {
               const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz;
@@ -460,7 +464,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
           zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'jump', .6);
           emoSit(i, ++seated, m);
         }
-        if (entries.length || t - dur > 2) tags.place();
+        if (entries.length || t - dur >= .17) tags.place();
         // empujoncitos entre los que corren
         // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
         C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });
