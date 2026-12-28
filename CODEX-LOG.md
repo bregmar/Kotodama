@@ -30,6 +30,10 @@ Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobr
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
 
+## 2026-12-28 · [PR #883](https://github.com/bregmar/Kotodama/pull/883) · Fiesta · Guardianes regionales, Kogane, Tanabata y dos festivales en el tablero
+
+Los diez guardianes y el puesto comparten el renderizador. Tanabata permite firmar el deseo con tres dibujos. El desfile transforma casillas durante dos rondas y los faroles iluminan un tesoro. La victoria colectiva da una ficha extra a quien va detrás en sellos. 324 agendas entre ocho y 25 rondas con dos a cuatro plazas, 414 agendas de regresión y revisión del escenario en cuatro tamaños de pantalla. Pendiente de validación. Medir la frecuencia de los premios con familias y el coste de los efectos en Safari.
+
 ## 2026-12-28 · [PR #871](https://github.com/bregmar/Kotodama/pull/871) · Fiesta · El pabellón invertido, el último tren y la floración del Fuji
 
 Tres carpas de las casillas azules abren el lago de Kinkaku-ji. En Shibuya se abre una estación secreta. La floración del Fuji permite elegir una ruta sobre las copas. Las decisiones y recompensas quedan en la partida. 30 recorridos y 714 cuadros de prueba. Hay capturas del viaje y del regreso al tablero. Pendiente de validación. Revisar rendimiento en dispositivos físicos y jugar con familias para ajustar la frecuencia y los premios.
