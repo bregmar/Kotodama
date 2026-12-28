@@ -1416,7 +1416,10 @@ class Stage {
     const a = this.camAt, c = this.camT;
     // En el zoom más próximo dejar espacio sobre la cabeza, bajo las tarjetas.
     // Mantener el ángulo elegido y la distancia habitual cuando ya hay margen.
-    const largo = c.distanceTo(a), minimo = this.portrait ? 5.3 : 6.8;
+    // El saludo ya reserva los márgenes de los rostros al calcular el plano.
+    // En marcha y al tomar el control se conserva el límite de la ruta.
+    const ficha = this._last?.[4]?.fichas && !(this.orb && (this.orb.yaw || this.orb.zoom !== 1 || this.orb.tilt !== 1));
+    const largo = c.distanceTo(a), minimo = ficha ? 0 : this.portrait ? 5.3 : 6.8;
     if (largo < minimo && largo > .01) c.sub(a).multiplyScalar(minimo / largo).add(a);
     const suelo = S?.scn?.ground || S?.groundAt;
     if (!suelo || !Number.isFinite(c.y)) return;
@@ -2335,25 +2338,45 @@ const enlaceCamara = (st, ms, acompana, arco = 0) => {
 // queda aire sobre la cabeza para la moneda antes de que llegue al marcador.
 const planoFicha = (i, vecino, premio = false) => {
   const st = S.st, o = S.pl[i].obj, orb = st.orb;
+  if (st.free) return;
   const manual = orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1);
   if (!st.orbOn || manual || calmMini() || localStorage.kFzCam === '0' || st.s !== S.board) {
     if (!premio) focus(i);
     return;
   }
-  const alto = o.userData.h || 1.5, centro = o.position.clone();
-  const recorrido = centro.distanceTo(st._la || st.camAt);
-  if (vecino) {
-    const d = centro.distanceTo(vecino.position);
-    centro.lerp(vecino.position, Math.min(.34, .66 / d));
+  const centro = o.position.clone(), recorrido = centro.distanceTo(st._la || st.camAt);
+  // Aunque ya se hayan saludado, si comparten casilla no ocultar al que
+  // queda detrás. La bisectriz se calcula una sola vez, nunca sobre la malla.
+  const grupo = [o];
+  if (vecino) grupo.push(vecino);
+  for (const p of S.pl) {
+    if (!p.out && p.pos === S.pl[i].pos && p.obj.visible && !grupo.includes(p.obj) &&
+        o.position.distanceToSquared(p.obj.position) < 1.9) grupo.push(p.obj);
   }
-  centro.y = o.position.y + alto * (premio ? 1.21 : .64);
-  // El campo vertical cambia entre tableta y teléfono. Reservar espacio
-  // para los dos rostros en vertical y conservar la comprobación de laderas.
+  let angulo = premio ? .24 : -.23;
+  if (grupo.length > 1) {
+    const b = grupo[1].position, dx = b.x - centro.x, dz = b.z - centro.z;
+    // La perpendicular más cercana al frente separa las dos siluetas.
+    angulo = Math.max(-1.04, Math.min(1.04, Math.atan2(dx < 0 ? dz : -dz, Math.abs(dx))));
+    for (let j = 1; j < grupo.length; j++) centro.lerp(grupo[j].position, 1 / (j + 1));
+  }
+  const sen = Math.sin(angulo), cos = Math.cos(angulo);
   const tan = Math.tan(st.cam.fov * Math.PI / 360);
-  const ancho = vecino ? centro.distanceTo(vecino.position) + .55 : 1.18;
-  const fondo = Math.max((premio ? 2.65 : 2.37) / tan, ancho / (tan * st.cam.aspect * .91));
-  const lado = premio ? 1.35 : vecino ? Math.sign(vecino.position.x - o.position.x) * .64 : -.8;
-  st.look(centro, fondo / (st.portrait ? 1.3 : 1), (premio ? 3.25 : 1.74) / (st.portrait ? 1.25 : 1), lado, true);
+  // Reservar el arco del vuelo de Hakuryū, sin perseguir sus bigotes con
+  // la cámara. En la llegada queda sitio para el salto y la ficha flotante.
+  const vuelo = grupo.some(g => g.userData.flyer);
+  const alto = Math.max(...grupo.map(g => g.userData.h || 1.5));
+  centro.y += premio ? Math.max(1.31, alto * .89) : alto * (vuelo ? .83 : .55);
+  let fondo = Math.max(3, (premio ? 2.04 : vuelo ? 1.93 : alto * 1.04) / tan);
+  for (const g of grupo) {
+    const dx = g.position.x - centro.x, dz = g.position.z - centro.z;
+    const radio = g.userData.flyer ? 1.04 * alto : Math.max(.54 * alto, (g.userData.w || 0) * .59);
+    const ancho = Math.abs(dx * cos - dz * sen) + radio;
+    const avance = dx * sen + dz * cos + radio * .43;
+    fondo = Math.max(fondo, avance + ancho / (tan * st.cam.aspect * .91));
+  }
+  const alza = fondo * (premio ? .34 : vuelo ? .31 : .22);
+  st.look(centro, fondo * cos / (st.portrait ? 1.3 : 1), alza / (st.portrait ? 1.25 : 1), fondo * sen, { fichas: grupo });
   const inicio = o.rotation.y;
   const frente = angTo(inicio, Math.atan2(st.camT.x - o.position.x, st.camT.z - o.position.z));
   const ms = premio ? 740 : 760 + Math.min(300, recorrido * 11);

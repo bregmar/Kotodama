@@ -377,7 +377,7 @@
     const front = new TH.Vector3(), aim = new TH.Vector3(), behind = new TH.Vector3();
     let yaw = 0, pitch = 0, fase = 0, banqueo = 0;
     const rumbo = new TH.Vector3(), tramo = new TH.Vector3();
-    let espera = 0, curiosea = 0;
+    let espera = 0, curiosea = 0, turno = 0;
     const vuelo = ondular && localStorage.kFzVida !== '0';
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false);
       // En selección el usuario gira el pedestal, no la trayectoria del dragón.
@@ -394,6 +394,17 @@
       }
       path(tgt, t);
       const mv = Math.min(1, spd / (h * S * 1.5));
+      // Al entrar en el plano de turno, recoger la órbita con el resorte
+      // de vuelo. La cabeza se asoma y conserva el vaivén. La cola sigue
+      // la cadena real, sin bloquearla como en un retrato de selección.
+      const st = !local && G._fz?.()?.st;
+      const encuadre = st && st.s === g.parent && st._last?.[4]?.fichas?.includes(g);
+      const posa = encuadre && !tirando && !act && !g.userData.hold && mv < .18;
+      turno += ((posa ? 1 : 0) - turno) * (1 - Math.exp(-dt * 9));
+      if (turno > .001) {
+        tgt.x += (h * (.17 + .105 * Math.sin(t * 1.3)) - tgt.x) * turno;
+        tgt.z += (h * .26 - tgt.z) * turno;
+      }
       tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7;
       const viaje = g.userData.viaje?.tick(dt);
       const mirada = g.userData.observar?.(dt, !local && !g.userData.hold && !act && !viaje && mv < .15);
@@ -429,6 +440,7 @@
       front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
       aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
+      if (turno > .001) aim.lerp(tmp.set(front.x - .59 * front.z, 0, front.z + .59 * front.x), turno * .88);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
       if (vuelo) expresar(dt, mirada, viaje);
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
