@@ -274,6 +274,17 @@ const roll = (p, dt, timeout) => {
     if (p.target != null) p.x = p.target;
   }
 };
+// El cursor de cada conductor se queda clavado en la zona que puntuó.
+// La última luz prepara el freno. Un toque casi simultáneo se conserva.
+const esperaFreno = t => t >= OPEN - .075 && t < OPEN;
+const marcaFreno = t => Math.max(0,Math.min(100,50 + t*50/CLOSE));
+const cruzarMarca = (p,guia,t,aceleracion,oro) => {
+  if (p.target != null || guia.t < t) return false;
+  // Interpolar el cruce exacto. No se regala ni se resta un cuadro al rival.
+  const x = p.x - (guia.t - t) * p.v;
+  const punto = brakeGuide(x,p.v,aceleracion,oro);
+  return lockBrake(p,{x:punto.x,t});
+};
 const cab = document.createElement('style');
 cab.textContent = `
 #fzov .fz-tag.fz-cab:not(:empty){padding:0;box-sizing:border-box;width:clamp(25px,4vmin,37px);aspect-ratio:1;border:2px solid white;border-radius:50%;background:radial-gradient(at 40% 20%,white,var(--c) 77%);box-shadow:0 0 0 2px var(--c),0 3px 4px #10214699}
@@ -301,6 +312,9 @@ cab.textContent = `
 .shk-rail b:nth-child(3):after{content:'‹';right:10%}
 .shk-rail i{position:absolute;z-index:2;top:-.2em;bottom:-.2em;width:3px;margin-left:-1.5px;border-radius:4px;background:white;box-shadow:0 0 0 2px #142041}
 .shk-rail i:before{content:'';position:absolute;width:0;height:0;left:50%;transform:translateX(-50%);top:-.42em;border-style:solid;border-width:.52em .38em 0;border-color:#fff transparent transparent;filter:drop-shadow(0 2px #142041)}
+.shk-rail em{position:absolute;z-index:3;top:100%;transform:translateX(-50%);width:.84em;height:.84em;border-radius:50%;background:var(--piloto);box-shadow:0 0 0 1px #0b1738;border:2px solid white}
+.shk-rail em:before{content:'';position:absolute;bottom:98%;width:2px;left:calc(50% - 1px);height:1.32em;background:var(--piloto);box-shadow:0 0 0 1px #0d214c}
+.shk-rail:has(em){margin-bottom:.5em}
 .shk-results{display:flex;justify-content:center;gap:1.4%;margin-top:.5em}
 .shk-results div[data-win]{background:linear-gradient(150deg,#66400e,#27152b);box-shadow:0 0 0 2px #ffed9a,0 0 12px #ffc743}
 .shk-results span{display:block;font-weight:800;font-size:max(.74em,11px);color:#d9edff;margin:.15em 0 .35em}
@@ -366,6 +380,13 @@ const cabView = (P, players) => {
       '<div class="shk-rail"><b>›››</b>' + [3, 5, 3, 1].map(v => '<b>' + (x2 ? v * 2 : v) + '</b>').join('') + '<i></i></div></div>';
     box.style.setProperty('--green', (-OPEN - gold) * 50 / CLOSE + '%');
     box.style.setProperty('--gold', gold * 100 / CLOSE + '%');
+    const vias = humans.length ? humans : P;
+    for (const p of vias) {
+      p.pin = document.createElement('em');
+      p.pin.hidden = true;
+      p.pin.style.setProperty('--piloto',C.COLS[P.indexOf(p)]);
+      box.querySelector('.shk-rail').appendChild(p.pin);
+    }
     lights = box.querySelector('.shk-lights');
     needle = box.querySelector('.shk-rail i');
     message = box.querySelector('strong');
@@ -382,7 +403,15 @@ const cabView = (P, players) => {
       const lamp = lights.children[i], on = t >= OPEN - (2 - i) * .52;
       if (on !== lamp.classList.contains('lit')) lamp.classList.toggle('lit', on);
     }
-    const left = Math.min(100, Math.max(0, 50 + t * 50 / CLOSE)) + '%';
+    let libres = 0;
+    for (const p of (humans.length ? humans : P)) {
+      if (p.target == null) libres++;
+      else if (p.pin.hidden && !p.emer) {
+        p.pin.style.left = marcaFreno(p.needle) + '%'; p.pin.hidden = false;
+      }
+    }
+    needle.hidden = !libres;
+    const left = marcaFreno(t) + '%';
     if (needle.style.left !== left) needle.style.left = left;
     humans.forEach(p => {
       if (p.target != null) {
@@ -408,9 +437,9 @@ const cabView = (P, players) => {
       const card = document.createElement('div'), img = new Image();
       card.style.setProperty('--c', C.COLS[i]);
       if (final && p.pts === top && Math.round(p.err * 100) === closest) card.dataset.win = '';
-      const advice = p.emer ? 'Sin tocar' : scores(p.x) === 5 ? '¡Perfecto!' : p.x < 0 ? 'Muy pronto' : 'Tarde';
+      const advice = p.emer ? 'Sin tocar' : scores(p.x) === 5 ? '¡Perfecto!' : p.x < 0 ? 'Pronto' : 'Tarde';
       const error = Math.round((tie ? p.err : Math.abs(p.x)) * 100);
-      card.innerHTML = '<b> +' + p.gain + '</b><span>' + (tie ? error + ' cm' : advice) + '</span>' +
+      card.innerHTML = '<b> +' + p.gain + '</b><span>' + (tie ? error + ' cm' : p.emer ? advice : advice + ' · ' + error + ' cm') + '</span>' +
         '<strong>Total ' + p.pts + '</strong>';
       img.alt = players[i].name; img.src = p.photo;
       card.prepend(img); row.appendChild(card);
@@ -573,7 +602,8 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
       if (!braking || p.stop || p.target != null) return;
       if (down) {
         const aim = point(p);
-        if (aim.t < OPEN) p.early = .46;
+        if (esperaFreno(aim.t)) p.buffer = true;
+        else if (aim.t < OPEN) p.early = .46;
         else if (lockBrake(p, aim) && !p.emer) C.tone(740, 0, .11, 'sine', .045, 530);
       }
     }, 'FRENA');
@@ -596,7 +626,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         const sd = v0 * v0 / (2 * A);
         const limit = (-X0 - sd) / v0 + v0 / A + 5.4;
         P.forEach((p, i) => {
-          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, early: 0, target: null, needle: null, brakeTime: 0, marked: false });
+          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, early: 0, buffer: false, target: null, needle: null, brakeTime: 0, marked: false });
           // Error de reacción en segundos, no en metros. La CPU utiliza
           // exactamente el freno, los puntos y el límite de los jugadores.
           p.cpuAim = reaction(p.cpu, R.rain);
@@ -617,7 +647,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         hud.begin(R.label, R.x2, gold);
         braking = st._fzGo = true;
         C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05);
-        let warned = false, prepared = false, finish = 0, sounded = false;
+        let centroAnterior = false, warned = false, prepared = false, finish = 0, sounded = false;
         const drivers = humans.length ? humans : P;
         const multiplier = R.x2 ? 2 : 1;
         await F.runLoop(st, (t, dt) => {
@@ -637,7 +667,11 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
             if (!brk) {
               const guide = point(p);
               p.needle = guide.t;
-              if (guide.t >= CLOSE || ((p.cpu || G._shkAuto) && guide.t >= p.cpuAim)) lockBrake(p, guide);
+              if (p.buffer && guide.t >= OPEN) {
+                lockBrake(p,{t:OPEN,x:-1.2});
+                C.tone(740,0,.11,'sine',.045,530);
+              } else if (p.cpu || G._shkAuto) cruzarMarca(p,guide,Math.min(CLOSE,p.cpuAim),decel,gold);
+              if (p.target == null && guide.t >= CLOSE) lockBrake(p,guide);
               p.gd.position.x = Math.max(p.x, Math.min(8, p.target ?? guide.x));
               approach = Math.max(approach, Math.min(1, Math.max(0, 1.5 + guide.t)));
             } else p.gd.position.x = p.target;
@@ -664,7 +698,12 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
                 }
               }
             }
-            p.gd.visible = !p.stop && !p.emer && p.x > -15 && p.v > 2;
+            p.gd.visible = !p.emer && p.x > -15 && (!p.stop || !still);
+            // La diana se cierra bajo la nariz del tren al tocar el andén.
+            if (p.gd.visible && !still) {
+              const llegada = sm(Math.min(1,Math.max(0,1 - p.v / 11)));
+              p.gd.scale.setScalar(1 - .35*llegada + (p.stop ? .03*Math.sin(t*7) : 0));
+            }
             p.zn.arrows.forEach((m, k) => {
               m.opacity = still ? .8 : .58 + .4 * Math.cos(t * 6 + k * 1.45);
               m.color.setHex(brk ? 0xffdc5b : 0xffffff);
@@ -688,6 +727,8 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
             warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
           }
           const centro = ready && Math.abs(dial.needle) < gold;
+          if (centro && !centroAnterior) C.tone(995,0,.13,'sine',.046,1490);
+          centroAnterior = centro;
           const text = !active ? (dial.emer ? 'Freno seguro' : 'Frenando') :
             dial.held && humans.length === 1 ? 'Suelta' : ready ? (centro ? '¡FRENA!' : dial.needle < 0 ? 'Ya casi' : '¡Ahora!') : dial.needle < OPEN - 1.04 ? 'Espera' : 'Prepara';
           hud.tick(dial.needle, text, ready, centro);

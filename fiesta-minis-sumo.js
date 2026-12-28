@@ -252,6 +252,34 @@ const throwSalt = (st, from, to) => { const TH = T(); for (let k = 0; k < 34; k+
   st.burst(from.clone(), ['#ffffff', '#fff6e0'], 10, { spd: 2, size: .25, g: 4 }); };
 const dust = (st, at, n = 14, s = 1) => st.burst(at.clone().setY(TOP + .1), ['#e6cd98', '#fff3d6', '#c9a46a'], n, { spd: 2.6 * s, size: .5 * s, g: 3, up: .5, life: 650 });
 
+// La esquiva automática compara el espacio que dejará cada paso lateral.
+// Si la palanca está inclinada, el jugador siempre conserva su dirección.
+const huecoSumo = (p,q,P) => {
+  const {x,z} = p.mon.position;
+  const fx = q.mon.position.x-x, fz = q.mon.position.z-z;
+  const l = Math.hypot(fx,fz) || 1, r = Math.hypot(x,z);
+  let mejor = -Infinity, salida;
+  for (const lado of [-1,1]) {
+    let dx = -lado*fz/l, dz = lado*fx/l;
+    if (r > R-1.2) { dx -= .6*x/r; dz -= .6*z/r; }
+    const paso = 1.87/(Math.hypot(dx,dz) || 1);
+    const tx = x+dx*paso, tz = z+dz*paso;
+    const borde = R-Math.hypot(tx,tz);
+    let valor = borde < 0 ? 5*borde - 2 : Math.min(1.6,borde);
+    for (const otro of P) if (otro !== p && otro !== q && otro.alive && !otro.girando) {
+      const pos = otro.mon.position;
+      valor -= 1.8*Math.max(0,1.5-Math.hypot(tx-pos.x,tz-pos.z));
+    }
+    if (valor > mejor) { mejor = valor; salida = [dx,dz]; }
+  }
+  return salida;
+};
+// La marca del suelo y el árbitro usan la misma distancia y margen de empate.
+const ventajaSumo = P => {
+  let mejor = Infinity;
+  for (const p of P) if (p.alive) mejor = Math.min(mejor,Math.hypot(p.mon.position.x,p.mon.position.z));
+  return mejor;
+};
 // ===================== ¡Hakkeyoi! Gran Sumo =====================
 MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana más combates en tres rondas. Empuja en la dirección de la flecha y esquiva cuando veas la roja.', how: () => 'Toca para empujar · Esquiva la flecha roja',
   run: async (S0) => {
@@ -263,6 +291,19 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .7, 32), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03;
       P.push({ mon, ring, v: new TH.Vector2(), in: [0, 0], alive: true, cpu: G.FZ_CPU(S0.pl[i]), pts: 0, wins: 0, cd: 0, dash: 0, grip: 1.2, hit: null, touch: {}, iq: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.55, .95)), think: 0, aim: null, fly: null, chg: null, dcd: 0, dodge: 0, stum: 0, pow: 1 }); }
     marcas(TH, sc, P);
+    // El blanco se dibuja sobre la arena y se ajusta a la distancia del líder.
+    const diana = new TH.Mesh(new TH.RingGeometry(.94,1,64),new TH.MeshBasicMaterial({
+      color:0xffef84,transparent:true,opacity:.9,depthWrite:false
+    }));
+    diana.rotation.x = -Math.PI/2; diana.position.y = TOP+.04; diana.visible = false; sc.add(diana);
+    const surco = new TH.PlaneGeometry(.19,1);
+    for (const p of P) {
+      const pista = p.pista = new TH.Mesh(surco,new TH.MeshBasicMaterial({
+        color:0xf14d2d,transparent:true,opacity:.65,depthWrite:false
+      }));
+      pista.rotation.x = -Math.PI/2; pista.position.y = .055;
+      pista.visible = false; p.base.add(pista);
+    }
     let clock = 0;
     const has = (p, a) => p.mon.userData.has && p.mon.userData.has(a);
     const startPos = (i) => { if (n === 2) return [i ? 1.55 : -1.55, 0]; const a = i / n * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 1.7, Math.sin(a) * 1.7]; };
@@ -271,6 +312,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       p.mon.position.set(x, TOP, z); p.base.position.copy(p.mon.position);
       p.base.visible = p.ring.visible = true; p.onda.visible = p.punta.visible = false;
       p.mon.rotation.set(0, Math.atan2(-x, -z), 0, 'YXZ');
+      p.pista.visible = p.lider = false;
       p.girando = false; p.recoil = p.noticeT = p.ondaT = 0; p.lado = 0; p.foco = p.mon.rotation.y; p.notice = ''; p.gripMsg = false;
       p.v.set(0,0); p.in = [0,0]; p.alive = p.mon.visible = true;
       p.cd = p.dash = p.dcd = p.dodge = p.stum = 0;
@@ -310,7 +352,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       const peligro = !p.cpu && !p.stum && !p.dash && !p.dcd && !p.girando && amenaza(p) >= 0;
       const aviso = p.aim != null ? '¡Cuidado!' : p.counterArc.visible ? '¡Empuja!'
         : peligro ? '¡Esquiva!' : p.noticeT > 0 ? p.notice : p.chg?.t >= carga ? '¡Suelta!'
-        : p.gripMsg ? '¡Al centro!' : '';
+        : p.gripMsg ? '¡Al centro!' : p.lider ? 'Centro' : '';
       if (aviso) {
         const fondo = p.aim != null || peligro || p.gripMsg ? '#a92717' : '#066357';
         return (p.cpu ? '' : 'J' + (i+1) + ' ') + '<b style="background:'+fondo+';color:#fff;border-radius:.6em;padding:0 .45em">'+aviso+'</b>';
@@ -399,7 +441,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     };
     const cancelar = p => {
       p.aim = p.chg = p.early = null; p.think = .36;
-      p.glow.visible = p.punta.visible = false;
+      p.glow.visible = p.punta.visible = p.pista.visible = false;
     };
     const impacto = (p, centro, fuerza) => {
       golpe = .35;
@@ -439,6 +481,19 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       }
       // La flecha está en el suelo, en el mismo eje que tomará el empuje.
       p.punta.visible = listo && ang != null && !p.counterArc.visible && (!p.cpu || aviso);
+      p.pista.visible = p.punta.visible && (aviso || !!p.chg);
+      if (p.pista.visible) {
+        const dx = Math.sin(ang), dz = Math.cos(ang);
+        const radial = pos.x*dx + pos.z*dz;
+        // Limitar la proyección al encuentro con el borde del círculo.
+        const borde = Math.sqrt(Math.max(0,radial*radial+R*R-pos.x*pos.x-pos.z*pos.z))-radial;
+        const largo = Math.min(borde,2.35+1.05*cargaK);
+        p.pista.visible = largo > .8;
+        p.pista.position.z = (largo+.68)/2;
+        p.pista.scale.y = Math.max(.01,largo-.68);
+        p.pista.material.color.set(aviso ? 0xe94521 : cargaK === 1 ? 0x1ed5a1 : 0xffcc41);
+        p.pista.material.opacity = .36 + .4*cargaK;
+      }
       if (p.punta.visible) {
         p.base.rotation.y = ang;
         const q = nearest(i,3.4);
@@ -519,9 +574,8 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     };
     // esquiva (henka): paso rápido de lado; si el rival te embiste en ese momento, se va de largo
     const dodge = (i) => { const p = P[i]; if (!live || clock >= 26 || !p.alive || p.girando || p.fly || p.dcd > 0 || p.stum > 0 || p.dash > 0) return; const pos = p.mon.position, enRuta = amenaza(p), q = enRuta >= 0 ? enRuta : nearest(i);
-      let sx, sz; if (Math.hypot(p.in[0], p.in[1]) > .3) { sx = p.in[0]; sz = p.in[1]; } else if (q >= 0) { const qp = P[q].mon.position, fx = qp.x - pos.x, fz = qp.z - pos.z, fl = Math.hypot(fx, fz) || 1; const side = (pos.x * fz - pos.z * fx) > 0 ? 1 : -1; sx = -fz / fl * side; sz = fx / fl * side;
-        const r = Math.hypot(pos.x,pos.z);
-        if (r > R - 1.2) { sx -= .55 * pos.x/r; sz -= .55 * pos.z/r; }
+      let sx, sz; if (Math.hypot(p.in[0], p.in[1]) > .3) { sx = p.in[0]; sz = p.in[1]; } else if (q >= 0) {
+        [sx,sz] = huecoSumo(p,P[q],P);
       } else { sx = -pos.x; sz = -pos.z; }
       const sl = Math.hypot(sx, sz) || 1; p.v.set(sx / sl * 7.5, sz / sl * 7.5); p.dodge = .38; p.dcd = 1.6;
       p.foco = p.mon.rotation.y;
@@ -534,6 +588,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     const ronda = document.createElement('div');
     ronda.className = 'fz-sumo-ronda';
     document.getElementById('fzov').appendChild(ronda);
+    try {
     for (let b = 0; b < BOUTS; b++) {
       let quedan = -1, final = false; clock = golpe = giros.length = 0;
       ronda.textContent = 'Combate ' + (b + 1) + ' de ' + BOUTS;
@@ -591,7 +646,12 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
               const foes = P.filter((q, k) => k !== i && q.alive && !q.girando && !q.fly); const q = foes.sort((a, b2) => (b2.mon.position.length() - a.mon.position.length()) * .6 + (a.mon.position.distanceTo(pos) - b2.mon.position.distanceTo(pos)))[0];
               if (q) { const qp = q.mon.position, qd = Math.hypot(qp.x, qp.z) || 1, ux = qp.x / qd, uz = qp.z / qd; let gx = qp.x - ux * .9 - pos.x, gz = qp.z - uz * .9 - pos.z; // ponerse entre el centro y el rival
                 const dq = Math.hypot(qp.x - pos.x, qp.z - pos.z); if (dq < 2.4 || d < qd - .4) { gx = qp.x - pos.x; gz = qp.z - pos.z; }
-                if (d > R - .9) { gx -= u[0] * 2.2; gz -= u[1] * 2.2; } const gl = Math.hypot(gx, gz) || 1; p.in = [gx / gl * (.75 + .25 * p.iq), gz / gl * (.75 + .25 * p.iq)];
+                if (t >= 21 && dq > 1.8) {
+                  // Al sonar el aviso, regresa al centro y enfréntate al que lo disputa.
+                  gx = -pos.x - .27*p.v.x; gz = -pos.z - .27*p.v.y;
+                  if (d < .5) { gx *= d; gz *= d; }
+                }
+                if (d > R - .9) { gx -= u[0] * 2.2; gz -= u[1] * 2.2; } const gl = Math.max(.46,Math.hypot(gx, gz)); p.in = [gx / gl * (.75 + .25 * p.iq), gz / gl * (.75 + .25 * p.iq)];
                 if (p.aim == null && !p.stum && !p.dodge && p.cd <= 0 && dq < 2.9 && d < qd + .6 && Math.random() < p.iq * .8) { p.aim = p.aviso = rnd(.49,.65);
                   p.ruta = Math.atan2(qp.x-pos.x,qp.z-pos.z);
                   p.mon.userData.mood?.('focus',p.aviso/SLOW); } } else p.in = [-u[0] * .5, -u[1] * .5]; }
@@ -672,6 +732,15 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
           }
           P.forEach(p => { cancelar(p); p.in = [0,0]; p.v.set(0,0); p.dash = p.dodge = 0; });
         }
+        diana.visible = !final && t >= 21;
+        if (diana.visible) {
+          const lider = ventajaSumo(P);
+          diana.scale.setScalar(Math.max(.28,lider));
+          for (const p of P) {
+            const {x,z} = p.mon.position;
+            p.lider = p.alive && Math.hypot(x,z) - lider < .01;
+          }
+        }
         P.forEach((p,i) => posar(p,i,dt));
         camF(dt/SLOW); showPts();
         return final && P.every(p => !p.fly || p.fly.t >= .96);
@@ -712,7 +781,9 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       const idx = st.upd.indexOf(saludo); if (idx >= 0) st.upd.splice(idx,1);
       ref.rotation.set(0,0,0);
     }
-    ronda.remove(); off.off(); tg.rm();
+    } finally {
+      live = false; ronda.remove(); off.off(); tg.rm();
+    }
     const podio = () => {
       P.forEach(p => { p.base.position.copy(p.mon.position); p.ring.visible = false; });
       const semi = Math.max(...P.map(p=>Math.abs(p.mon.position.x))) + 1;

@@ -8,7 +8,7 @@
   const C = G.FZ_COMO = Object.assign({
     // ---------- grupo ----------
     'g:bola': ['Saca a los demás de la cabeza del Gran Buda y sé el último arriba.', 'Muévete con {P}.', 'Pulsa {A} para dar un empujón hacia donde apuntas.', 'Si ves «¡Al centro!», suelta la dirección y pulsa {A} para regresar.', 'Las burbujas de pregunta te hacen gigante (empujas más) o mini (sales volando).'],
-    'g:carritos': ['Llega primero a la meta con tu carrito.', 'Pulsa {A} muy rápido, una y otra vez, para acelerar.', 'Vuela por la rampa. Pulsa al bajar para activar el turbo.'],
+    'g:carritos': ['Llega primero a la meta con tu carrito.', 'Pulsa {A} muy rápido, una y otra vez, para acelerar.', 'Pulsa al bajar para conseguir turbo. Espera a «¡Ahora!» para el súper turbo.'],
     'g:daruma': ['Infla tu daruma más que los demás.', 'Pulsa {A} lo más rápido que puedas hasta que se acabe el tiempo.', 'Cada diez pulsaciones se llena otro tramo dorado. Sigue hasta el final.'],
     'g:arbol': ['Trepa el árbol más alto que todos.', 'Pulsa {LR} para saltar a la rama de ese lado.', 'Salta al daruma. Tres aciertos te salvan de una caída.'],
     'g:matcha': ['Prepara el mejor té matcha en cuatro pasos.', 'Pulsa {A} 10 veces para calentar el agua a 80°.', 'El agua cae sola. Pulsa {A} en verde. Puedes adelantarte una vez.', 'Pulsa {A} con la cuchara sobre la taza. Acierta dos veces.', 'Bate 12 veces siguiendo la flecha {LR} que se ilumina.'],
@@ -154,7 +154,7 @@
     's:kakigori': [1, 'Puntería', 'Alinea los bordes para conservar todo el hielo posible.'],
     'g:arbol': [2, 'Rapidez', 'Busca el daruma antes de elegir la siguiente rama.'],
     'd:koma': [3, 'Combate', 'Tras frenar, regresa al centro para recuperar el freno.'],
-    'g:carritos': [1, 'Rapidez', 'Sigue pulsando al aterrizar para aprovechar el impulso.'],
+    'g:carritos': [1, 'Rapidez', 'En el aire, guarda el primer toque para justo antes de aterrizar.'],
     'g:buda': [2, 'Reflejos', 'Frena al oír la campana. Esperar a los ojos es arriesgado.'],
     'g:yukigassen': [3, 'Combate', 'Suelta a cubierto para lanzar en cuanto bajes el escudo.']
   };

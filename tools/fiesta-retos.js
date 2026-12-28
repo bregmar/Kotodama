@@ -166,7 +166,7 @@ for(const hz of [30,60,120]) {
   const p={dcd:0,duck:0,rel:.7,stun:0};
   let tiros=0;
   const fire=()=>{tiros++;p.queue=0;};
-  const input=regla('minis-somen','const release = (i)','const accion =','input',{P:[p],C:{tone:nada},fire});
+  const input=regla('minis-somen','const release = (i)','const accion =','input',{P:[p],C:{tone:nada},fire,enJuego:true});
   input(0,0); input(0,1); input(0,1,true); input(0,1);
   assert(!p.hold && p.queue>.95);
   const avanzar = regla('minis-somen','if (p.queue > 0) { p.queue -= dt;','// Repliegue',

@@ -204,6 +204,13 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         if (p.cpu) { p.cool -= dt; if (p.cool <= 0) { const err = (1 - p.skill) * Math.sin(t * 1.3 + i) * .9; const d = (zx + err) - (p.x + p.v * .45); if (Math.abs(d) > .2) press(i, d > 0 ? 1 : 0); p.cool = rnd(.18, .35); } }
         p.v += gust * dt; p.v *= Math.pow(.25, dt); p.x += p.v * dt; if (Math.abs(p.x) > 1.9) { p.x = Math.sign(p.x) * 1.9; p.v = 0; }
         const inside = Math.abs(p.x - zx) < .75;
+        const centro=Math.abs(p.x-zx)<.22;
+        // En el núcleo de la corriente se estabiliza el carrete. El
+        // brillo marca el momento de soltar, antes de pasarse al otro lado.
+        if (centro) p.v *= Math.exp(-dt*1.3);
+        p.zone.material.opacity+=( (centro ? .96 : inside ? .73 : .55) - p.zone.material.opacity)*(1-Math.exp(-dt*8));
+        if (centro && !p.centro && p.run>1) p.mon.userData.mood?.('smile',.38);
+        p.centro=centro;
         // dentro del viento la cometa SIEMPRE sube (más rápido mientras más tiempo seguido); fuera baja. La altura visual se comprime para que siga subiendo sin salirse.
         if (inside) { p.away = 0; p.in += dt; p.run += dt; p.alt += dt * (3 + Math.min(4, p.run * .5)); } else { p.away = (p.away || 0) + dt; if (p.away > .12) p.run = Math.max(0, p.run - dt * 5); p.alt = Math.max(5, p.alt - dt * 4); }
         p.h = 3 + 3.9 * (1 - Math.exp(-(p.alt - 5) / 40)); p.kite.scale.setScalar(1 - .22 * (p.h - 3) / 3.9);
@@ -221,7 +228,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         }
         arr.needsUpdate = true;
         // En vertical, mostrar metros y segundos en dos filas.
-        const metros = Math.round(p.alt), tiempo = p.in.toFixed(1);
+        const metros = Math.round(p.alt), tiempo = p.in.toFixed(1).replace('.',',');
         // Mismo viento para los cuatro. Avisar antes de salir de la corriente por inercia.
         const adelante = t + .22;
         const destino = Math.sin(adelante * .9 + seed) * 1.15 +
@@ -229,6 +236,9 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         const desvio = p.x + p.v * .22 - destino;
         const corregir = !p.cpu && (!inside || Math.abs(desvio) > .72);
         const rumbo = corregir ? (desvio < 0 ? '→' : '←') : '';
+        const lectura=rumbo+metros+'/'+tiempo+'/'+inside+'/'+(p.run>=3);
+        if (lectura===p.lectura) return;
+        p.lectura=lectura;
         tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${p.run >= 3 ? 'Ráfaga ' : ''}${tiempo} s</span></span>`); });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm();
@@ -467,16 +477,19 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       if (state !== 'go' || !p.inW) return;
       p.inW = false;
       p.got = Math.round(rt * 10) / 10;
+      const cerca=boil-rt<=.45;
+      p.mon.userData.mood?.(cerca?'wow':'smile',.86);
+      if (cerca) st.burst(p.home.clone().setY(.45),['#ffdf86','#fffae8'],10,{spd:1.1,size:.25,g:1.8});
       C.sfx.hop();
       salto(p, p.out);
       tg.set(i, total7('+' + p.got));
-      compas(i, 'A salvo','acierto',1);
+      compas(i, cerca?'¡Por poco!':'A salvo','acierto',1);
     };
     const off = C.pads(S0.pl, 'tap', leave), compas = G.FZ_COMPAS(S0.pl);
     for (let r = 0; r < 3; r++) {
       rt = 0; state = 'wait'; boil = rnd(5, 10.5);
       P.forEach((p, i) => {
-        p.inW = true; p.got = 0; compas(i,'Al agua','espera',0);
+        p.inW = true; p.got = 0; p.decima=-1; compas(i,'Al agua','espera',0);
         if (r) salto(p, p.home);
         tg.set(i, total7(p.pts + ' pts'));
       });
@@ -496,6 +509,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         if (t >= boil) return true;
         if (pulse < 3 && boil - t <= (3 - pulse) * intervalo) {
           vapor(++pulse);
+          P.forEach(p=>{ if (p.inW) p.mon.userData.mood?.(pulse===3?'wow':'focus',.45); });
           if (r===2) st.toma?.preparar?.(1200);
           C.tone(380 + 130 * pulse, 0, .11, 'sine', .055);
           for (const x of [-.45, 0, .45]) st.burst(V3(R * x, .45, 0), ['#fff8da', '#fff'], 5, { spd: .55, up: 1.5, g: -1, size: .45, life: 440 });
@@ -506,14 +520,17 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         P.forEach((p, i) => {
           if (!p.inW) return;
           p.mon.position.y = p.home.y + (quiet ? 0 : Math.sin(t * 3 + i) * .03);
-          p.mon.rotation.z = quiet ? 0 : Math.sin(t * 10) * .025 * heat;
+          p.mon.rotation.z = quiet ? 0 : Math.sin(t * (4 + heat * 5) + i*1.7) * .022 * heat;
           compas(i, pulse === 3 ? '¡Sal!' : pulse ? 'Vapor '+pulse : 'Espera',
             pulse === 3 ? 'aviso' : pulse ? 'toca' : 'espera',
             pulse === 3 ? (boil-t)/intervalo : pulse/3);
           // El número es exactamente lo que se suma al salir en este instante.
           const riesgo = pulse === 3 ? '#b62139' : pulse ? '#955007' : '#11644d';
-          tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') +
+          if (p.vapor!==pulse || p.decima!==Math.round(t*10)) {
+            p.vapor=pulse; p.decima=Math.round(t*10);
+            tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') +
             '<b style="color:' + riesgo + '">' + (pulse === 3 ? '¡Sal! +' : '+') + (Math.round(t * 10) / 10).toFixed(1) + '</b>'));
+          }
           if (p.cpu && t >= p.plan) leave(i);
         });
         tg.place();
@@ -707,8 +724,10 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
     });
     const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.aguja.visible = false; p.premio = 0; p.left--; p.hist.length = 0; p.slow = 0; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, pkTag(p)); };
     const off = C.pads(S0.pl, 'tap', drop), compas = G.FZ_COMPAS(S0.pl); await C.countdown(); st._fzGo = true;
+    // El cielo del gato muestra dónde saldrá la canica. La
+    // iluminación inferior sigue el hueco real al dejar atrás los clavos.
     let lastSecond = 6;
-    await F.runLoop(st, (t, dt) => { const sub = 4, h = Math.min(dt, .05) / sub;
+    await F.runLoop(st, (t, dt) => { const sub = Math.max(1,Math.ceil(dt*90)), h = dt/sub;
       if (t >= 60) st._fzGo = false;
       const sec = Math.max(0, Math.ceil(60 - t));
       if (sec < lastSecond) {
@@ -726,18 +745,21 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
         p.swat = Math.max(0, (p.swat || 0) - dt * 3); const pw = p.neko.userData.paw; pw.rotation.z = Math.sin(t * (p.party > 0 ? 22 : 6)) * .35 - p.swat * 1.2; p.neko.userData.head.rotation.z = Math.sin(t * 2 + i) * .08; p.neko.position.y = BH + .52 + Math.abs(Math.sin(t * 3)) * .04 + (p.party > 0 ? Math.abs(Math.sin(t * 14)) * .2 : 0);
         for (let k = 0; k < 26; k++) ihsl7(p.lights, k, p.party > 0 ? ((k / 26 + t * 2) % 1) : .13, p.party > 0 ? 1 : .9, ((k + Math.floor(t * 10)) % 6 < 2) || p.party > 0 && Math.sin(t * 25 + k) > 0 ? .75 : .3); p.lights.instanceColor.needsUpdate = true;
         const mira = p.left > 0 && !p.fall && t < 60 ? Math.floor((nx+BW/2)/sw) : -1;
+        const salida = p.fall && p.by < 1.65 ?
+          Math.max(0,Math.min(SL.length-1,Math.floor((p.bx+BW/2)/sw))) : -1;
         p.aguja.visible = mira >= 0; p.aguja.position.x = nx;
         p.aguja.material.color.setHex(mira === 2 ? 0xffe569 : 0x69ffec);
         compas(i, mira < 0 ? (p.fall ? 'Rebote' : 'Fin') : mira === 2 ? '¡Centro!' : 'Suelta',
           mira === 2 ? 'acierto' : mira >= 0 ? 'toca' : 'espera', 1-Math.abs(nx)/(BW/2));
-        p.slots.forEach((sl, k) => { sl.f = Math.max(0, sl.f - dt * 1.4); const on = sl.f > 0 ? (Math.sin(t * 30) > -.3 ? 1 : .7) : k === mira ? .63 : 0;
-          sl.lb.scale.setScalar(k === mira ? 1.12 : 1); sl.lb.material.color.setScalar(.72 + .28 * Math.max(on, SL[k] === 10 ? .3 + .3 * Math.sin(t * 5) : 0)); sl.gl.material.opacity = .12 + (SL[k] === 10 ? .12 : 0) + on * .8; sl.gl.scale.setScalar(sw * (1.6 + on * .9)); });
+        p.slots.forEach((sl, k) => { sl.f = Math.max(0, sl.f - dt * 1.4); const on = sl.f > 0 ? (Math.sin(t * 30) > -.3 ? 1 : .7) : k===salida ? .88 : 0;
+          sl.lb.scale.setScalar(k === salida ? 1.14 : 1); sl.lb.material.color.setScalar(.72 + .28 * Math.max(on, SL[k] === 10 ? .3 + .3 * Math.sin(t * 5) : 0)); sl.gl.material.opacity = .12 + (SL[k] === 10 ? .12 : 0) + on * .8; sl.gl.scale.setScalar(sw * (1.6 + on * .9)); });
         p.trayB.forEach((b, k) => { b.visible = k < p.left - (p.fall ? 0 : 1); });
         p.jack.material.opacity = .35 + Math.sin(t * 5 + i) * .2 + (p.party > 0 ? .5 : 0); const op = p.party > 0 ? .55 : .25 + Math.sin(t * 4) * .1; p.tul.userData[-1].rotation.z = -op; p.tul.userData[1].rotation.z = op;
         let fl = 0; p.hits = p.hits.filter(hh => { hh.t -= dt; const q = Math.max(0, hh.t) / .45, c = col7().setRGB(GOLD7[0] + (1 - GOLD7[0]) * q, GOLD7[1] + (1 - GOLD7[1]) * q, GOLD7[2] + (1 - GOLD7[2]) * q); p.heads.setColorAt(hh.k, c); p.pins.setColorAt(hh.k, c); if (q > fl) { fl = q; p.pflash.position.set(p.pegs[hh.k][0], p.pegs[hh.k][1], .2); } return hh.t > 0; }); p.pflash.material.opacity = fl * .9; p.heads.instanceColor.needsUpdate = p.pins.instanceColor.needsUpdate = true;
         if (!p.fall) { p.bx = nx; p.by = BH + .45; if (p.cpu && p.left > 0) { p.cool -= dt; if (p.cool <= 0 && Math.abs(nx) < (1.2 - p.skill) * .8 + .05) { drop(i); p.cool = 1; } else if (p.cool <= -5) drop(i); } }
         else for (let s = 0; s < sub; s++) { p.vy -= 9 * h; p.bx += p.vx * h; p.by += p.vy * h; if (Math.abs(p.bx) > BW / 2 - .12) { p.bx = Math.sign(p.bx) * (BW / 2 - .12); p.vx *= -.5; }
-          for (let q = 0; q < p.pegs.length; q++) { const [x, y] = p.pegs[q]; const dx = p.bx - x, dy = p.by - y, d = Math.hypot(dx, dy); if (d < .16 && d > 0) { const nxv = dx / d, nyv = dy / d, dot = p.vx * nxv + p.vy * nyv; if (dot < 0) { p.vx -= 1.5 * dot * nxv; p.vy -= 1.5 * dot * nyv; p.vx += rnd(-.25, .25); p.hits.push({ k: q, t: .45 }); if (Math.random() < .3) C.tone(1400 + ri(400), 0, .03, 'sine', .015); } p.bx = x + nxv * .16; p.by = y + nyv * .16; } }
+          for (let q = 0; q < p.pegs.length; q++) { const [x, y] = p.pegs[q]; const dx = p.bx - x, dy = p.by - y, d = Math.hypot(dx, dy); if (d < .16 && d > 0) { const nxv = dx / d, nyv = dy / d, dot = p.vx * nxv + p.vy * nyv; if (dot < 0) { p.vx -= 1.5 * dot * nxv; p.vy -= 1.5 * dot * nyv; // El desvío depende del punto de choque, no de quién lanzó primero.
+                p.vx += .22*Math.sin(47*dx+q*2.4); p.hits.push({ k: q, t: .45 }); if (Math.random() < .3) C.tone(1400 + ri(400), 0, .03, 'sine', .015); } p.bx = x + nxv * .16; p.by = y + nyv * .16; } }
           if (p.by < .35 || t >= 66) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; p.premio = .82; p.slots[k].f = v === 10 ? 2.2 : 1.1; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); const at = p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)); H5().pop(st, at, '+' + v, v === 10 ? '#ffd23a' : '#fff');
             if (v === 10) { p.party = 2.2; st.burst(p.g.position.clone().add(V3(0, 1, .4)), ['#ffd23a', '#ff4f8a', '#fff'], 34, { spd: 3.5 }); st.confetti && st.confetti(p.g.position.clone().add(V3(0, BH + 1, .5)), 30); act(p.mon, 'cheer', 1.4); C.tone(880, 0, .14, 'sine', .055); C.tone(1320, .1, .24, 'sine', .05); }
             else if (v === 3) { st.burst(at, ['#6ab8ff', '#fff'], 14, { spd: 2.5 }); act(p.mon, 'jump', .6); }
@@ -836,6 +858,16 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
     let hold = 0, target = -1, moving = false, outOrder = [], kNow = 0; tick7(st, sc, (t) => { kz.anim(t, kNow); P.forEach((p, i) => { p.rimM.emissiveIntensity = !p.out && i === (moving ? target : hold) && ball.visible ? .5 + .4 * Math.sin(t * 8) : 0; }); });
     const alive = () => P.map((p, i) => i).filter(i => !P[i].out); const nextOf = (i) => { const a = alive(); return a[(a.indexOf(i) + 1) % a.length]; };
     const quiet = suave7();
+    // El cordón anuncia la dirección real y se retira al salir el pase.
+    const guia = new TH.Group();
+    sc.add(guia);
+    const luz = new TH.MeshBasicMaterial({color:0xffdf70});
+    const punta = new TH.ConeGeometry(.13,.34,8);
+    for (let j=0;j<3;j++) {
+      const u = new TH.Mesh(punta,luz);
+      u.rotation.x=Math.PI/2; u.position.z=.22*j;
+      guia.add(u);
+    }
     const pos = i => V3(P[i].x * .87, 1.98, P[i].z * .87);
     let preparado = false, espera = 0;
     st._fzGo = false;
@@ -867,6 +899,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
     while (alive().length > 1) {
       const a = alive();
       hold = a[ri(a.length)];
+      guia.visible=false;
       ball.position.copy(pos(hold)); ball.visible = true;
       kz.open(0); spark.visible = fuse.visible = true; kNow = 0;
       const life = rnd(5, 10);
@@ -908,6 +941,13 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           C.tone(510 + 110 * pulso++, 0, .13, 'sine', .055);
         }
         const siguiente = moving ? target : nextOf(hold);
+        guia.visible=!moving && st._fzGo;
+        if (guia.visible) {
+          const a=P[hold], b=P[siguiente], f=quiet ? .42 : .42+.055*Math.sin(t*8);
+          guia.position.set(.87*(a.x+(b.x-a.x)*f),1.75,.87*(a.z+(b.z-a.z)*f));
+          guia.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
+          luz.color.setHex(restante<=2 ? 0xff865e : 0xffdf70);
+        }
         for (let i = 0; i < n; i++) {
           const recibe = moving && i === target;
           const turno = !moving && i === hold;

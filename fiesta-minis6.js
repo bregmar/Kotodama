@@ -205,8 +205,16 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
     const foldTo = (p, a1) => { const a0 = p.ang; p.ang = a1; st.tween(170, k => { const e = a0 + (a1 - a0) * k + Math.sin(k * Math.PI) * .18; setPleat(p.pg, NPL, PL, PD, Math.max(0, e)); p.paper.position.y = TOP + Math.sin(k * Math.PI) * .08; }); };
     // Dos hileras de tres, dejando libre la borla del abanico superior.
     const hangAt = k => V3([-.81, .81, 0][k % 3], k % 6 < 3 ? .24 : -.38, 0);
-    const hang = (p, i) => { const to = hangAt(p.pts - 1), slot = (p.pts - 1) % 6; const f = fanStatic(p.pc); f.scale.setScalar(.62); f.position.copy(to); f.rotation.z = (slot % 2 ? -1 : 1) * .06; p.line.add(f);
-      if (p.line.children.length > 6) p.line.remove(p.line.children[0]); st.tween(260, k => f.scale.setScalar(.62 * (1 + Math.sin(k * Math.PI) * .25))); };
+    const hang = p => {
+      // Una sola pieza por hueco. La séptima vuelve al primero en vez
+      // de retirar del árbol de escena un modelo con geometrías vivas.
+      const slot=(p.pts-1)%6;
+      let pieza=p.line.children[slot];
+      if (!pieza) { pieza=fanStatic(p.pc); p.line.add(pieza); }
+      pieza.position.copy(hangAt(slot));
+      pieza.rotation.z=(slot%2?-1:1)*.06;
+      st.tween(260,k=>pieza.scale.setScalar(.62*(1+Math.sin(k*Math.PI)*.25)));
+    };
     const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo) return;
       if (p.busy) { if (p.ready && p.queued == null) p.queued = s; return; }
       // Bloquear solo los rebotes del mismo toque durante el primer
@@ -227,15 +235,17 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
               }); }, 170); }
         setArrow(p, i); }
       else { p.stun = p.fold === 5 ? .4 : .6; C.sfx.bump(); act(p.mon, 'fall', p.stun);
-        tg.set(i, '<b style="color:#9b2539">Gira a ' + (seq[p.k] ? 'derecha' : 'izquierda') + '</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
+        tg.set(i, '<b style="color:#9b2539">Gira a ' + (seq[p.k] ? 'derecha' : 'izquierda') + '</b>'); p.recordatorio = true; st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
     const off = F.pads2(S0.pl, press); await C.banner('Sigue la flecha grande de tu mesa<small>La pequeña anuncia la siguiente · 6 dobleces = 1 abanico</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.rebote = Math.max(0,(p.rebote || 0)-dt); if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
+        if (p.recordatorio && p.stun<=0) { p.recordatorio=false; tg.set(i,prog(p)); }
         if (p.siguiente) p.siguiente.visible = !p.busy && p.stun <= 0 && p.fold < 5;
         if (p.busy) p.arrow.visible = p.ready && p.queued == null;
-        else p.arrow.visible = true;
+        else if (p.fold===5) { p.arrow.visible=true; p.arrow.material.color.setHex(0xffe58c); }
+        else {p.arrow.visible = true; p.arrow.material.color.setHex(0xffffff);}
         const s = 1 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1); p.arrow.position.x = (seq[p.k] ? 1 : -1) * Math.max(0, Math.sin(t * 8)) * .07;
-        if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });
+        if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc >= 1) { p.acc -= 1; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm();
     P.forEach(p => { p.arrow.visible = false; if (p.siguiente) p.siguiente.visible = false; });

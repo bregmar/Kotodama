@@ -252,18 +252,31 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     }
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '0 pts'));
     let run = false; const TOP = 3.1, BOT = 1.25;
+    // Al esconder un objeto se conserva bajo la escena para que el
+    // desmontaje libere sus recursos. Solo se construye si todo el lote
+    // de ese tipo sigue en el aire.
+    const bandeja = new Map();
+    const recoger = s => { s.visible=false; bandeja.get(s.userData.tipoGomi).push(s); };
+    const sacar = tipo => {
+      if (!bandeja.has(tipo)) bandeja.set(tipo,[]);
+      const objeto=bandeja.get(tipo).pop() || gomiItem(tipo);
+      objeto.userData.tipoGomi=tipo;
+      objeto.visible=true;
+      if (!objeto.parent) sc.add(objeto);
+      return objeto;
+    };
     let medir = true;
     const spawn = (i, t) => { const p = P[i];
       // El repaso ocupa un turno propio y nunca borra el siguiente objeto de la lista.
       const retry = p.review.length && p.review[0].due <= p.k;
-      const it = retry ? p.review.shift().it : seq[p.cursor++ % seq.length]; const s = gomiItem(it.e); s.scale.setScalar(1.8); s.rotation.set(rnd(-.4, .4), rnd(0, 6), rnd(-.3, .3)); s.position.set(p.x, TOP, -.9); sc.add(s); p.item = { s, it, retry, t0: t, fall: Math.max(1.3, 2.4 - p.k * .05) }; p.cpuAt = t + rnd(.55, 1.1); };
+      const it = retry ? p.review.shift().it : seq[p.cursor++ % seq.length]; const s = sacar(it.e); s.scale.setScalar(1.8); s.rotation.set(rnd(-.4, .4), rnd(0, 6), rnd(-.3, .3)); s.position.set(p.x, TOP, -.9); p.item = { s, it, retry, t0: t, fall: (retry ? .45 : 0) + Math.max(1.3, 2.4 - p.k * .05) }; p.cpuAt = t + rnd(.55, 1.1); };
     const sort = (i, side) => { const p = P[i]; if (!run || !p.item || p.item.go) return; const { s, it } = p.item; p.item.go = true; const ok = (side === 1) === it.r, B = side ? p.br : p.bl;
       const from = s.position.clone(), to = B.position.clone().setY(1.05), giro = s.rotation.y;
       const pista = p.item.retry && (it.r ? p.br : p.bl);
       if (pista?.userData?.lid) pista.userData.lid.rotation.x = 0;
       st.tween(335, k => B.userData.lid.rotation.x = -Math.sin(k * Math.PI) * .92);
       if (!ok && !p.item.retry) p.review.push({it, due:p.k + 2});
-      st.tween(260, k => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * .5; s.scale.setScalar(1.8 * (1 - k * .5)); s.rotation.y = giro + 1.85 * k; }).then(() => { sc.remove(s); });
+      st.tween(260, k => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * .5; s.scale.setScalar(1.8 * (1 - k * .5)); s.rotation.y = giro + 1.85 * k; }).then(() => { recoger(s); });
       if (ok) { p.combo++; p.pts += 1; C.tone(880 + Math.min(6, p.combo) * 60, 0, .07, 'sine', .05); st.burst(to.clone().setY(1.3), ['#3cc47c', '#fff'], 8, { spd: 2, size: .3 }); tags.set(i, `<b>+1</b> · ${p.pts} pts${p.combo >= 3 ? ` · Racha ${p.combo}` : ''}`); }
       else { p.combo = 0; p.pts -= 1; C.sfx.lose(); act(p.mon, 'fall', .8); tags.set(i, `<b>−1 · ${it.r ? 'Azul' : 'Rojo'}</b><br>${p.pts} pts`); }
       tags.place(); p.mon.userData.lean = side ? -.2 : .2; p.k++; p.item = null; p.wait = ok ? .28 : .56; };
@@ -283,7 +296,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
               if (p.item === q && !q.go) tapa.rotation.x = -.84 * Math.sin(k * Math.PI);
             });
           }
-          tags.set(i, '<b>' + (q.retry ? 'Repaso · ' : '') + p.pts + ' pts</b><br>' + GNAME[q.it.e]);
+          tags.set(i, '<b>' + (q.retry ? (q.it.r ? 'Azul → · ' : '← Rojo · ') : '') + p.pts + ' pts</b><br>' + GNAME[q.it.e]);
         }
         return; }
         const q = p.item; if (q.go) return; const k = Math.min(1, (t - q.t0) / q.fall); q.s.position.y = TOP - (TOP - BOT) * k; q.s.rotation.y += dt * 1.6; q.s.rotation.z = Math.sin(t * 3 + i) * .25;
@@ -296,7 +309,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
             q.s.position.y += Math.sin(u * Math.PI) * .64;
             q.s.rotation.y = yaw + u * 1.2;
             q.s.scale.setScalar(1.8 - u);
-          }).then(() => { sc.remove(q.s); bin.userData.lid.rotation.x = 0; });
+          }).then(() => { recoger(q.s); bin.userData.lid.rotation.x = 0; });
           if (!q.retry) p.review.push({it:q.it, due:p.k + 2});
           p.item = null; p.combo = 0; p.k++; p.wait = .45;
           tags.set(i, '<b>' + GNAME[q.it.e] + '</b><br>' + (q.it.r ? 'Se recicla' : 'Se quema') + ' · ' + p.pts);
@@ -306,7 +319,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
       // Un nombre largo cambia el tamaño de la etiqueta al aparecer, antes de clasificar.
       if (medir) { tags.place(); medir = false; }
       return t >= D; });
-    run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = F.rankBy(n, i => P[i].pts); const oro = F.primeros(ord);
+    run = false; ck.rm(); off(); P.forEach(p => { if (p.item) recoger(p.item.s); }); const ord = F.rankBy(n, i => P[i].pts); const oro = F.primeros(ord);
     P.forEach((p, i) => tags.set(i, `${oro.includes(i) ? '<b>1.º</b> · ' : ''}${p.pts} pts`)); tags.place();
     await C.banner(oro.length > 1 ? '¡Empate en primer lugar!' : `¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300);
     C.sfx.fan();

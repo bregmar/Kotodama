@@ -12,7 +12,7 @@ const bloque = (archivo,desde,hasta,retorno,contexto={})=>{
 
 // Un plato por jugador. El rombo solo bloquea rectificaciones.
 for(const tarde of [false,true]){
-  const p={side:-1,stun:0,tag:{dataset:{}},result:{}};
+  const p={mon:{userData:{}},side:-1,stun:0,tag:{dataset:{}},result:{}};
   const juego={accepting:true,P:[p],cerrado:tarde,window:{kPause:{}},C:{tone(){}}};
   const elegir=bloque('somen','const choose = (i, side)','const ritmo =','choose',juego);
   juego.window.kPause.paused=true; elegir(0,1); assert.equal(p.side,-1);

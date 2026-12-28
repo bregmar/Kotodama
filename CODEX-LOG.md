@@ -1,16 +1,36 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #868](https://github.com/bregmar/Kotodama/pull/868) · Publicación de Kotodama 2.46 (v450) · Espera de los personajes y 52 minijuegos
+
+Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
+
+## 2026-12-28 · [PR #864](https://github.com/bregmar/Kotodama/pull/864) · Fiesta · Gestos propios para los 18 personajes mientras esperan y para Tanuki
+
+Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
+
 ## 2026-12-28 · [PR #863](https://github.com/bregmar/Kotodama/pull/863) · Publicación de Kotodama 2.45 (v449) · Gestos, 17 minijuegos y marcas del podio
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
+
+## 2026-12-28 · [PR #865](https://github.com/bregmar/Kotodama/pull/865) · Fiesta · Once juegos de premio y dos duelos con señales y controles precisos
+
+Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
 ## 2026-12-28 · [PR #862](https://github.com/bregmar/Kotodama/pull/862) · Fiesta · El podio muestra la marca de cada uno de los 38 minijuegos de grupo
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
 
+## 2026-12-28 · [PR #866](https://github.com/bregmar/Kotodama/pull/866) · Fiesta · Ocho duelos y cinco juegos de grupo con ritmo y desenlace propios
+
+Revisa ocho duelos y cinco juegos de grupo. Incluye la retirada de la mano en Pum-Mochi, los anillos en Avioncitos, el aviso del hielo, el medidor de Matcha, la frenada de Shinkansen y la trayectoria de Sumo. 39 partidas automáticas completadas y 26 capturas. Pendiente comprobar legibilidad, sonido y mandos físicos en familia.
+
 ## 2026-12-28 · [PR #861](https://github.com/bregmar/Kotodama/pull/861) · Fiesta · Pesca de Koi, Agua Pura y Farol de Humo en movimiento
 
 Ajusta postura y salto del koi, bancos adaptativos y referencias de precisión en Agua Pura y Farol de Humo. Incluye 18 capturas y 30.000 ensayos de puntería. Pendiente confirmar la lectura de los medidores en familia y en Safari.
+
+## 2026-12-28 · [PR #867](https://github.com/bregmar/Kotodama/pull/867) · Fiesta · Mejoras de precisión, trayectoria y respuesta en 26 juegos de grupo
+
+Revisa individualmente 26 juegos de grupo. Corrige el cierre de lanzamientos de nieve, el apoyo en las ramas, la entrada de cada barril, la decisión del cucharón y el pulso del aterrizaje. Añade 52 capturas. Pendiente probar las ventanas de precisión en mandos físicos, Safari y partidas familiares.
 
 ## 2026-12-28 · [PR #860](https://github.com/bregmar/Kotodama/pull/860) · Fiesta · Caligrafía con dirección, viento del té y recuerdo de kanji
 

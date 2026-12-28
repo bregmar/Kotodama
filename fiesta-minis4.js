@@ -628,9 +628,16 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       if (best) { knock(best, fx, fz, 9, .6); const at = best.mon.position.clone().setY(best.mon.position.y + 1); st.burst(at, ['#ffd23a', '#ffffff', '#ff7a3a'], 16, { spd: 4, size: .35 }); FM5 && FM5.pop ? FM5.pop(st, at.clone().setY(at.y + .6), '¡PAF!', '#ffd23a') : 0; C.sfx.bump && C.sfx.bump(); } };
     const FM5 = G.FZM5; const pads = smokePads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, jump, hit);
     const points = p => Math.floor(p.luck * 10 + 1e-7);
-    let ca = rnd(0, 6.28), cr = 3.5, cv = 1, turn = 0; const cpos = new TH.Vector3(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos);
+    let ca = rnd(0, 6.28), cr = 3.5, cv = 1, corriente = 1, turn = 0; const cpos = new TH.Vector3(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos);
     await C.countdown(); go = true; const D = 30, ck = F.clock(D); let chimeT = 0;
-    await F.runLoop(st, (t, dt) => { ck.set(t); bu.userData.tick(t); const rad = 2.1 - t / D * .9; turn -= dt; if (turn <= 0) { turn = rnd(1.5, 3.2); cv = (Math.random() < .5 ? -1 : 1) * rnd(.35, .6) * (1 + t / D * .5); }
+    await F.runLoop(st, (t, dt) => { ck.set(t); bu.userData.tick(t); const rad = 2.1 - t / D * .9;
+      turn -= dt;
+      if (turn <= 0) {
+        turn = rnd(1.5, 3.2);
+        corriente = (Math.random() < .5 ? -1 : 1) * rnd(.35,.6)*(1+t/D*.5);
+      }
+      // Al cambiar de dirección el humo se recoge antes de desviarse.
+      cv += (corriente - cv) * (1-Math.exp(-dt*5));
       const x0 = cpos.x, z0 = cpos.z;
       ca += cv * dt / Math.max(1.5, cr) * 2.2; cr += (Math.sin(t * .7) * 1.6 + 3.8 - cr) * dt * .5; cpos.set(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos); ring.scale.setScalar(rad); ring.rotation.z = t * .32;
       const ang = Math.atan2(cpos.z - z0, cpos.x - x0);
@@ -665,16 +672,27 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
         p.rg.position.set(p.mon.position.x, Y0 + .02, p.mon.position.z); p.rg.scale.setScalar(1 - Math.min(.5, p.y * .15)); p.rg.material.opacity = 1 - Math.min(.6, p.y * .2);
         p.stars.visible = p.stun > 0 && !(G.FZ_ANIM && G.FZ_ANIM.dizzy && p.mon.userData.has && p.mon.userData.has("hurt")); if (p.stars.visible) { p.stars.position.copy(p.mon.position).setY(p.mon.position.y + 1.6); p.stars.children.forEach((s, k) => { const a = t * 6 + k * 2.09; s.position.set(Math.cos(a) * .4, Math.sin(t * 9 + k) * .05, Math.sin(a) * .4); }); }
         const inside = inC(p);
-        if (inside) { p.luck += dt; p.mon.userData.hitK = .08; }
+        if (inside) {
+          p.luck += dt;
+          if (!p.dentro) {
+            p.mon.userData.mood?.('smile',.45);
+            p.entrada=.42;
+            if (!p.cpu) C.tone(670,0,.08,'sine',.028);
+          }
+        }
+        p.dentro=inside;
+        p.entrada=Math.max(0,(p.entrada||0)-dt);
         if (p.slam) {
           p.rg.scale.setScalar(1.8 / .66);
           p.rg.material.opacity = .65;
         } else if (p.proteccion > 0 && p.stun <= 0) {
           p.rg.scale.setScalar(1.12 + .62 * p.proteccion);
           p.rg.material.opacity = .5 + p.proteccion;
-        } else if (inside) p.rg.scale.setScalar(1.12 + .08 * Math.sin(t * 6));
+        } else if (inside) p.rg.scale.setScalar(1.12 + .08 * Math.sin(t * 6) + p.entrada*.7);
         const pts = points(p);
-        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts) + (p.cd && p.stun <= 0 ? ' · Carga' : '')) + (p.stun > 0 ? ' · Golpe' : p.proteccion > 0 ? ' · Escudo' : '');
+        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts) + (!p.cpu && p.stun<=0 ?
+          ' · '+(Math.abs(cpos.x-p.mon.position.x)>Math.abs(cpos.z-p.mon.position.z) ?
+            (cpos.x>p.mon.position.x?'→':'←') : (cpos.z>p.mon.position.z?'↓':'↑')) : '')) + (p.stun > 0 ? ' · Golpe' : p.proteccion > 0 ? ' · Escudo' : '');
         if (aviso !== p.aviso) { p.aviso = aviso; tg.set(i, aviso); }
       });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }

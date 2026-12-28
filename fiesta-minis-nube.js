@@ -183,7 +183,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
       // Una única marca móvil por jugador. El diámetro vertical indica el tercio central.
       const diamond = new TH.Mesh(new TH.RingGeometry(.65, 1, 4), new TH.MeshBasicMaterial({ color: 0xffce51, side: TH.DoubleSide, fog: false }));
       diamond.position.z = .06; win.add(diamond);
-      return { win, beads, chev, diamond, at: null }; });
+      return { win, beads, chev, diamond, at: null, origen:new TH.Vector3(), destino:new TH.Vector3() }; });
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
     // ayuda en pantalla al empezar (texto, sin emojis)
     const hint = document.createElement('div'); hint.className = 'fz-nube-hint'; hint.innerHTML = '<b>Mantén apretado</b> = sube &nbsp;·&nbsp; <b>suelta</b> = baja<br><small>El rombo central desempata</small>';
@@ -193,7 +193,8 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     let dist = 0, spd = 0, lastAsp = Lo.asp; const W0 = new TH.Vector3();
     const place = (t) => { if (Math.abs((cam.aspect || 1) - lastAsp) > .01) { Lo = layout(); lastAsp = Lo.asp; camSet(); st.camP.copy(st.camT); }
       P.forEach((p, i) => { const L = Lo.lanes[i]; p.g.position.set(L.px, L.y + p.y, L.z); p.g.rotation.z = clamp(p.vy * .07, -.25, .25); p.cl.scale.set(1 + Math.sin(t * 3 + i) * .03, 1 - Math.sin(t * 3 + i) * .03, 1);
-        p.hist.unshift(p.g.position.clone()); if (p.hist.length > 40) p.hist.pop(); p.trail.forEach((s, k) => { const h = p.hist[Math.min(p.hist.length - 1, k * 2 + 1)] || p.g.position; s.position.set(h.x - .95 - k * .16 * (spd / 4), h.y - .05, h.z - .05); }); });
+        const huella=p.hist.length>=40 ? p.hist.pop() : new TH.Vector3();
+        p.hist.unshift(huella.copy(p.g.position)); p.trail.forEach((s, k) => { const h = p.hist[Math.min(p.hist.length - 1, k * 2 + 1)] || p.g.position; s.position.set(h.x - .95 - k * .16 * (spd / 4), h.y - .05, h.z - .05); }); });
       gates.forEach(gt => { const L = Lo.lanes[gt.i], lx = gt.q.s - dist; const vis = lx > L.x0 - L.px - 1.5 && lx < L.x1 - L.px + 1.5; gt.o.visible = vis; if (!vis) return;
         // en 2 columnas, los torii aparecen y desaparecen suavecito en la orilla de su columna
         const e = Lo.cols > 1 ? clamp(Math.min((L.x1 - L.px - lx) / 1.3, (lx - (L.x0 - L.px)) / 1.1), 0, 1) : 1; const bump = gt.wob > 0 ? 1 + Math.sin(gt.wob * 30) * gt.wob * .3 : 1;
@@ -219,15 +220,20 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         tg.set(gt.i, tagOf(p)); });
       // pistas: ventana del siguiente torii, bolitas de luz y flecha
       P.forEach((p, i) => { const L = Lo.lanes[i], cu = cue[i], nx = gates.find(gt => gt.i === i && !gt.done && gt.q.s - dist < L.x1 - L.px - .4);
-        if (!nx) { pulso(i, 'Mantén', 'espera', 0); cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
+        if (!nx) { pulso(i, 'En vuelo', 'espera', 0); cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
         if (cu.at !== nx) { nx.o.add(cu.win); cu.at = nx; cu.diamond.scale.setScalar((nx.q.gold ? .45 : .58) / (3 * TS)); }
         // Un solo pronóstico para todos los avisos. La flecha, la senda
         // y el botón antes podían aconsejar direcciones opuestas.
         const lx = nx.q.s - dist;
-        const desvio = nx.q.y - p.y - p.vy * Math.min(.19, lx / spd);
+        // Proyectar el frenado hasta la puerta, limitado al tiempo de
+        // reacción. Un toque que aún impulsa hacia arriba cuenta al soltar.
+        const margen = Math.min(.25,lx/spd);
+        const frenado = p.vy>0 ? -7.5 : 10;
+        const hasta = Math.min(margen,Math.abs(p.vy/frenado));
+        const desvio = nx.q.y - p.y - (p.vy+.5*frenado*hasta)*hasta;
         cu.diamond.material.color.set(Math.abs(desvio) < (nx.q.gold ? .45 : .58) / 3 ? 0x73ffb4 : 0xffc039);
         const al = Math.abs(desvio) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
-        const from = new TH.Vector3(L.px + .5, L.y + p.y + .6, L.z + .2), to = new TH.Vector3(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
+        const from = cu.origen.set(L.px + .5, L.y + p.y + .6, L.z + .2), to = cu.destino.set(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
         cu.beads.forEach((b, k) => { const u = (k + 1 + ((t * 2.2) % 1)) / (cu.beads.length + 1); b.visible = lx > .8; b.position.lerpVectors(from, to, u); b.material.color.set(al ? 0x8dff9c : 0xfff3b0); b.material.opacity = .9 * Math.sin(u * Math.PI); });
         pulso(i, desvio > .24 ? '¡Sube!' : desvio < -.24 ? 'Suelta' : 'A nivel',
           al ? 'acierto' : 'toca', 1 - lx / (L.x1 - L.px));
