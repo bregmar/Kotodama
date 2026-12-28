@@ -137,6 +137,16 @@ const street = (st, sc, L) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh =
   for (let x = 20; x < L; x += 20) { const s = mesh(new TH.BoxGeometry(.35, .7, .35), E.M(0x8f8a80, { roughness: .95 }), x, .35, 4.2); sc.add(s); }
 };
 
+// En el frenado los dos carros pueden llegar al límite de la barra. La
+// marca decisiva es el cruce interpolado, o la distancia si expiró el tiempo.
+const marcaFinal = (tm, win) => {
+  const marca = tm[win < 0 ? 0 : win];
+  const cifra = (v, n) => v.toFixed(n).replace('.', ',');
+  if (!marca.done) return 'Distancia · ' + cifra(marca.x, 2) + ' m';
+  const tiempo = cifra(marca.tFin / 1000, 3) + ' s';
+  if (win < 0 || !tm[1 - win].done) return 'Meta · ' + tiempo;
+  return tiempo + ' · Por ' + (tm[1 - win].tFin - marca.tFin) + ' ms';
+};
 TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
   d: 'Cada pareja carga su mikoshi por la calle del festival. Toquen POR TURNOS, uno y luego el otro: ¡Wa-sshoi! Si tocas dos veces seguidas, el mikoshi se tambalea. Gana la pareja que cruce primero el gran torii.',
   how: (k, pl, S0) => 'Toca cuando brille tu botón · alterna con tu compañero',
@@ -217,7 +227,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       if (!endAt && TM.some(tm => tm.done)) {
         const [a,b] = TM.map(tm => tm.done ? tm.tFin : Infinity);
         winT = a === b ? -1 : a < b ? 0 : 1;
-        endAt = t + 1.4;
+        endAt = t + 1;
         // La entrada en meta cierra ambos turnos. El carro conserva su
         // inercia, pero nadie recibe una penalización tras el veredicto.
         st._fzGo = false;
@@ -259,10 +269,11 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       const [a,b] = TM.map(tm => Math.round(tm.x * 100));
       winT = a === b ? -1 : a > b ? 0 : 1;
     }
+    kt.marca = marcaFinal(TM, winT);
     if (winT < 0) {
       P.forEach(p => act(p.mon, 'wave', 1));
-      await E.cierre(st, [], 500); bar.remove(); return { win: -1 };
+      await E.cierre(st, [], 1150); bar.remove(); return { win: -1 };
     }
     TM[winT].mem.forEach(i => act(P[i].mon, 'cheer', 3)); TM[1 - winT].mem.forEach(i => act(P[i].mon, 'fall', 1.2));
-    await E.cierre(st, TM[winT].mem.map(i => P[i].mon), 500); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
+    await E.cierre(st, TM[winT].mem.map(i => P[i].mon), 1150); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
 })();

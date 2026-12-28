@@ -357,7 +357,9 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
       u.zone.position.y = .2 + s[2] + s[3];
       u.fill.scale.y = .001;
       tg.set(i, (p.step + 1) + '/3 · ' + s[1]);
-      p.aim = (s[2] + s[3]) / 2 + gauss() * G.FZ_K(p.cpu, 'b', .09);
+      // Con ±.09 el centro nunca salía del verde en las dos primeras
+      // manos. El error se sortea al empezar el paso y aumenta con el caudal.
+      p.aim = (s[2] + s[3]) / 2 + gauss() * G.FZ_K(p.cpu, 'b', .21 + p.step * .014);
     };
     const score = (i) => { const p = P[i], s = STEPS[p.step]; let g = 0, msg; if (p.lvl > 1) { msg = '¡Derrame! +0'; C.sfx.lose(); } else if (p.lvl >= s[2] && p.lvl <= s[3]) { g = 3; msg = '¡Perfecto! +3'; C.sfx.coin(2); X().act && X().act(p.mon, 'cheer', 1.2); } else { const d = p.lvl < s[2] ? s[2] - p.lvl : p.lvl - s[3]; g = d < .1 ? 2 : d < .22 ? 1 : 0; msg = (p.lvl < s[2] ? 'Faltó +' : 'Sobró +') + g; if (g) C.sfx.coin(1); }
       pulso(i, '+' + g, g ? 'acierto' : 'aviso', g / 3);
