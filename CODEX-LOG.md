@@ -82,6 +82,12 @@ Tres carpas de las casillas azules abren el lago de Kinkaku-ji. En Shibuya se ab
 
 Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
+## 2026-12-28 · [PR #888](https://github.com/bregmar/Kotodama/pull/888) · Fiesta · Memoria de alianzas, rivalidad y navegación del álbum
+
+Las parejas de personajes recuerdan hasta doce encuentros y alianzas en el mismo dispositivo. Reacciones de reencuentro y de remontada. El reto de signos muestra la historia de la pareja. Se puede saltar a cualquier recuerdo y retroceder. La película vuelve a reproducir los viajes y rivalidades que carecían de emblema. Las postales permanecen en memoria solo hasta salir.
+
+Pruebas de empates, CPU, invitados, antigüedad de las alianzas y límite local. Comparación de la partida y del álbum en Chromium con tres tamaños. Mando emulado y pantalla táctil. Falta comprobar en familia la legibilidad de las insignias y la variedad de los gestos tras varias partidas.
+
 ## 2026-12-28 · [PR #882](https://github.com/bregmar/Kotodama/pull/882) · Fiesta · Amistades, rivalidad legendaria y postales de la partida
 
 Los personajes recuerdan alianzas y rivalidades en este dispositivo. Dos rivales pueden disputar una insignia mediante signos secretos. El álbum guarda hasta cinco fotos del lienzo 3D en memoria, fuera del autoguardado. Nueve combinaciones del duelo, recuperación por personaje tras cambiar de asiento, exclusión de invitados y revisión de las postales al final. Pendiente de validación. Comprobar las decisiones secretas jugando en familia y el coste de capturar un cuadro en Safari.

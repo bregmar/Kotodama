@@ -151,3 +151,15 @@
 .ar-ov.fza-reto .modal.fz-ask .fz-btns{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
 .ar-ov.fza-reto .fz-btns .btn small{display:block;line-height:1.1;margin-top:4px}
 @media(max-height:475px){.ar-ov.fza-reto .fza-duo img{height:20dvh}.ar-ov.fza-reto .fz-ask h3{font-size:20px;line-height:1.05}}
+.fza-historia{font:750 clamp(13px,2vmin,17px) system-ui;color:#ffe8a1;text-align:center}
+.fza-reto .fz-btns button.btn svg.fza-signo{display:block;width:32px;height:32px;margin:0 auto 4px;color:#bfefff;filter:drop-shadow(0 2px #361641)}
+.fza-reto .fz-btns button.btn svg.s1{color:#ffce73}
+.fza-reto .fz-btns button.btn svg.s2{color:#b0ffb6}
+.fza-indice{display:flex;gap:6px;overflow-x:auto;position:relative;padding:5px 9px;align-items:center;scrollbar-width:none;background:#140f28}
+.fza-indice button{flex:none;height:45px;min-width:45px;max-width:64px;border-radius:10px;background:#282041;color:var(--sello);font:900 16px system-ui;border:2px solid transparent;overflow:hidden;padding:1px}
+.fza-indice button img{width:58px;height:38px;object-fit:cover;display:block;border-radius:7px}
+.fza-indice button[aria-current=true]{border-color:var(--sello);background:#4f3559}
+.fza-indice button:focus-visible,.fza-pie button:focus-visible{outline:3px solid white;outline-offset:1px}
+.fza-pie{flex-wrap:wrap;gap:4px}
+.fza-pie button{min-height:42px}
+@media(max-height:480px){.ar-ov.fza-reto .fza-duo img{height:17dvh}.fza-reto .fz-btns button.btn svg.fza-signo{width:21px;height:21px;margin-bottom:1px}.fza-reto .fza-historia{font-size:12px}.ar-ov.fza-reto .fz-ask p{font-size:14px;margin:4px auto}}
