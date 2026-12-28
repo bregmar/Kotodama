@@ -20,6 +20,11 @@
 - Suzu deja la cara despejada. Temizu corrige el orden del cucharón y Mochimaki permite capturar el último mochi. Omikuji admite tocar cada cajón. Farolito evita cobros dobles, Grulla permite repetir desde la flecha fallada y Bonsái conserva sus brotes en plano. Té sin Derramar alinea la bandeja con Hakuryū y muestra el sentido del viento. Arte y encuadres propios para cada uno.
 - Pendiente para Claude. Repetir con tacto y mandos físicos en iPad, sobre todo los cajones de Omikuji y la bandeja del dragón.
 
+## 2026-12-28 · [PR #796](https://github.com/bregmar/Kotodama/pull/796) · Fiesta · Luz del escenario sobre los personajes de la partida
+
+- El borde iluminado sigue al sol de cada escenario. Un rebote cálido conserva la lectura de la cara de noche y el efecto se atenúa a distancia. Los materiales propios de Tanuki y Hakuryū comparten esa luz. Los retratos conservan su iluminación independiente. No se crean luces adicionales ni nuevas pasadas.
+- Pendiente para Claude. Validar en el iPad físico la fluidez de las escenas de noche y el regreso al tablero. El efecto se desactiva con `kFzLook`.
+
 ## 2026-12-28 · [PR #789](https://github.com/bregmar/Kotodama/pull/789) · Fiesta · Un saludo distinto para el viajero y para quien lo recibe
 
 - Se alterna quién habla en cada encuentro. Se combinan tomas breves del propio reparto con el sonido característico del compañero. Dos entonaciones conservan el reloj de los labios. La pausa, los avisos prioritarios y la salida descartan respuestas tardías.
