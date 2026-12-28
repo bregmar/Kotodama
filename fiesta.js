@@ -1457,6 +1457,24 @@ class Stage {
     // Primero desenganchar las texturas compartidas con el tablero.
     this.cerrarRetratos();
   }
+  // El podio cubre toda la pantalla. El estudio de retratos tiene su propio
+  // contexto. Liberar la escena anterior antes de crear los cuatro retratos.
+  descansoPodio(panel, tablero) {
+    if (!this.movil || this.dead || !this.keep.has(tablero) || !panel?.isConnected ||
+        this.render2 || this._upd0 || !panel.classList?.contains('fzr-ov')) return;
+    const sale = this.s;
+    if (sale !== tablero && this.keep.has(sale)) return;
+    this.panelPodio = panel;
+    panel.classList.add('fzr-descanso');
+    if (sale !== tablero) {
+      this.setScene(tablero);
+      clearTimeout(this.retiros.get(sale));
+      this.retiros.delete(sale);
+      this.lk?.reposo?.();
+      freeScene(this, sale);
+      this.r.renderLists?.dispose();
+    } else this.lk?.reposo?.();
+  }
   cerrarRetratos() {
     const r = this.podio?.r;
     this.podio = null;
@@ -1616,6 +1634,14 @@ class Stage {
     for (let i = limite; i < this.fx.length; i++) this.fx[activos++] = this.fx[i];
     this.fx.length = activos;
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
+    // Mantener reloj, mezclador y transiciones, sin dibujar el fondo oculto.
+    if (this.panelPodio) {
+      if (this.panelPodio.isConnected) {
+        try { mixStep(now); } catch (e) { loopErr(e); }
+        return;
+      }
+      this.panelPodio = null;
+    }
     this.s.userData.horaFiesta = t;
     if (this.free) { this.free(); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); this._cp = null; } else this.camStep(dt); /* this.free: mapa libre con el control (fiesta-mando.js) */ if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
@@ -1687,6 +1713,7 @@ class Stage {
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
+    this.panelPodio = null;
     this.tvSize?.disconnect();
     this.toma?.soltar(); this.toma=null; G.FZ_ALBUM?.soltar?.(this);
     this.lk?.dispose();
@@ -3992,7 +4019,14 @@ const elegirPremios = () => {
 // Guardar antes de la animación de resultados. Se reanuda desde los marcadores
 // definitivos, con el mismo sorteo y sin volver a sumar el último minijuego.
 const guardarPodio = () => {
-  if (!S || S.test || S.round !== S.rounds || S.premiosFin) return;
+  if (!S || S.test || S.premiosFin) return;
+  // El resultado ya se contabilizó. Si iOS interrumpe el podio, continuar
+  // en la ronda siguiente sin repetir el minijuego ni duplicar sus fichas.
+  if (S.round < S.rounds) {
+    K.partidas?.auto('fz', S, { ph:'r', siguiente:S.round + 1 });
+    return;
+  }
+  if (S.round !== S.rounds) return;
   S.premiosFin = elegirPremios();
   fzSave('podio');
 };
@@ -5067,7 +5101,7 @@ G.FZ_SALIR = leave;
 G.FZ_VISTA_MAPA = (bi) => G.FZ_BOARDS[bi]?.map || `img/fiesta/maps/${bi}.webp`;
 // partida guardada (guardado.js): solo datos simples de cada jugador; los sellos de casilla se vuelven a poner después
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
-const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
+const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: x?.siguiente ?? s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
   album:s.album && JSON.parse(JSON.stringify(s.album)),
   premiosFin: x?.ph === 'podio' ? s.premiosFin : undefined,
   bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
@@ -5573,7 +5607,7 @@ G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return
 G.FZK = { localRect, wipe, host, img, pjCut, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
-  meta: (s, x) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: x?.ph === 'podio' ? 'Premios y ganador' : `Ronda ${s.round} de ${s.rounds}`, map: G.FZ_VISTA_MAPA(s.bi), pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
+  meta: (s, x) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: x?.ph === 'podio' ? 'Premios y ganador' : `Ronda ${x?.siguiente ?? s.round} de ${s.rounds}`, map: G.FZ_VISTA_MAPA(s.bi), pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
   open: (d, Q, rec) => G.FZ_RESUME(d, rec) });
 G._fz = () => S; G._fzOpen = (pl, r, bi, test) => open(pl, r, bi, test); G._fzMecA = () => mecA(); G._fzClash = (i) => clashSpace(i); G._fzRev = (i) => revBack(i); G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzEvt = (i) => eventSpace(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzTeamRound = (k) => { S.forceTeam = k; return miniRound().finally(() => { if (S) S.forceTeam = null; }); }; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();

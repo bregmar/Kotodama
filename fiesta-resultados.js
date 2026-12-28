@@ -911,6 +911,11 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
   const momento = historia(rows, skip, head, tied);
   const vencedores=rows.filter(r=>r.rank===0);
   const partida=G._fz?.();
+  // Montar primero la capa opaca. No reservar el estudio sobre el juego saliente.
+  if (partida?.st?.movil && partida.board && partida.st.descansoPodio) {
+    document.body.appendChild(o);
+    partida.st.descansoPodio(o, partida.board);
+  }
   const activos=!reduced && !tied && encuentrosActivos();
   const reunir=activos && (momento?.sonido==='equipo' ||
     vencedores.some(r=>['ryu','hakuryu'].includes(r.c?.pj))) &&
@@ -981,7 +986,7 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
         ${marcas[k] ? '<span class="fzr-marca">'+esc(marcas[k])+'</span>' : ''}
         ${monedas(r,dbl,reduced)}</div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
-  document.body.appendChild(o);
+  if (!o.isConnected) document.body.appendChild(o);
   // Una sola línea de tiempo para todos los contadores. Al volver de otra
   // pestaña se muestran los totales sin reproducir de golpe los sonidos atrasados.
   const labels = o.querySelectorAll('.fzr-pt b'), start = performance.now();
