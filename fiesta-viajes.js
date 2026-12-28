@@ -27,7 +27,9 @@ const estaciones={katsuoji:'daruma',yasaka:'shishi',kasuga:'hotaru',zojoji:'yuki
 const destino=S=>({...estaciones,chureito:'fuji',kinkakuji:'kyoto',ginkakuji:'kyoto',nara:'nara',shibuya:'shibuya'})[G.FZ_BOARDS[S.bi]?.id];
 const activo=()=>window.localStorage?.kFzViajes!=='0';
 const vivo=S=>!S.st.dead&&G._fz()===S;
+const yaViajo=(S,i)=>S.mec?.pasajes?.ronda===S.round&&S.mec?.pasajes?.viajero===i;
 function pista(S,i){
+  if(yaViajo(S,i))return;
   const id=destino(S);
   if(!id||!activo()||S.pl[i]?.excursion||(id==='nara'&&S.pl[i]?.vioCiervo&&!S.pl[i]?.senbei))return;
   return fichas[id][1];
@@ -201,7 +203,7 @@ const titulos={ruleta:'Ruleta',roll:'Daruma rodante',monkey:'Monos',omikuji:'For
 // rotación de pantalla y liberación de la escena que las estrellas.
 async function visitar(i,A,pasaje){
   const {S}=A,{st}=S,p=S.pl[i],obj=p.obj,id=pasaje?.id||destino(S),n=S.nodes[p.pos];
-  if(!id||S.test||!activo()||!vivo(S)||!obj?.parent||(!pasaje&&(n.k!=='bev'||p.excursion))||
+  if(!id||S.test||!activo()||!vivo(S)||!obj?.parent||(!pasaje&&(n.k!=='bev'||p.excursion||yaViajo(S,i)))||
     (id==='nara'&&p.vioCiervo&&!p.senbei)||st.render2||st.finTravesia||st.s!==S.board||!G.FZ_FX2)return false;
   const ciudad=id==='shibuya',monte=id==='fuji',estacion=!!estaciones[G.FZ_BOARDS[S.bi].id];
   const escena=pasaje?.crear||(estacion?G.FZ_ESTACIONES:monte||ciudad?G.FZ_ALTURAS:G.FZ_PROCESION);
@@ -258,7 +260,7 @@ async function visitar(i,A,pasaje){
     G.FZ_ALBUM?.descubrir?.(S,i,id);
   };
   const recorrer=async(a,b)=>{
-    const ms=(b-a)*(humano?10800:7900);
+    const ms=(b-a)*(viaje.explorar?(humano?7800:5200):(humano?10800:7900));
     let falla,instantanea=false;
     const termina=await Promise.race([cierre,st.tween(quieto?730:ms,t=>{
       if(!listo()||falla||instantanea)return;
@@ -285,6 +287,8 @@ async function visitar(i,A,pasaje){
     if(!listo())return true;
     if(entra!==1)return false;
     viaje=escena(id==='kyoto'?'yasaka':id,H,mundo);
+    if(pasaje&&G.FZ_RUTAS&&localStorage.kFzRutas!=='0')
+      viaje=G.FZ_RUTAS.ampliar(pasaje,viaje,H,mundo);
     mundo.add(actor);actor.scale.setScalar(1.55/(u.h||1.55));
     iniciado=true;actor.add(obj);obj.position.set(0,0,0);obj.rotation.set(0,0,0);
     soltar=G.FZ_MIYAJIMA?.aBordo?.(obj);
@@ -298,7 +302,24 @@ async function visitar(i,A,pasaje){
     if(!await recorrer(0,.6))return true;
     pausa=performance.now();
     const plan=pasaje?.plan||planes(S,i,id);
-    op=await Promise.race([cierre,preguntar(destino2,plan.texto,plan.opciones,plan.bloqueos,plan.auto)]);
+    // Cada parada usa la pausa y los controles normales. Salir aborta
+    // tanto la animación como la pregunta sin cobrar compras pendientes.
+    if(viaje.explorar){
+      const elegir=(...args)=>Promise.race([cierre,preguntar(...args)]);
+      const mover=async(ms,fn)=>{
+        if(!listo())return false;
+        pausa=0;
+        let fallo;
+        const termina=await Promise.race([cierre,st.tween(quieto?160:ms,t=>{
+          if(!listo()||fallo)return;
+          try{fn(quieto?1:t);cuadro(.6);}catch(e){fallo=e;}
+        },t=>t).then(()=>1)]);
+        if(fallo)throw fallo;
+        pausa=performance.now();
+        return termina===1&&listo();
+      };
+      op=await viaje.explorar({elegir,mover,rotulo,listo,quieto,humano,util});
+    }else op=await Promise.race([cierre,preguntar(destino2,plan.texto,plan.opciones,plan.bloqueos,plan.auto)]);
     if(!listo())return true;
     if(pasaje){
       if(!pasaje.elegir(op))return false;
@@ -307,7 +328,7 @@ async function visitar(i,A,pasaje){
     const sello=!op&&(id==='nara'||monte);
     rotulo(plan.resultados[op],sello?'Un sello más para tu libro':'De vuelta al tablero');
     if(sello)panel.classList.add('fz-sellado');
-    if(id==='nocturno'&&pasaje?.acierto!==op){u.saludo?.(true);util?.bell?.(420,0,.6,.04);}
+    if((id==='nocturno'&&pasaje?.acierto!==op&&!pasaje?.bitacora?.auxilio)||(id==='mercado'&&op===2)){u.saludo?.(true);util?.bell?.(420,0,.6,.04);}
     else if(sello||ciudad||estacion||pasaje){A.act(obj,'cheer',1.6);A.sfx.event?.();}
     else {u.saludo?.(true);util?.bell?.(700,0,.54,.044);}
     if(!await recorrer(.6,1))return true;

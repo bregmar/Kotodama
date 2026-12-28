@@ -914,7 +914,7 @@
       let inicioRisa = 0, movimiento = null, esperaDado = 0;
       // La pose pertenece a la instancia, incluso con dos figuras idénticas.
       let encuentro = null;
-      const diccion = { aire:0, acento:0 };
+      const diccion = { aire:0, acento:0, redondeo:0, cierre:0 };
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -925,11 +925,12 @@
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
-        saludoEquipo(t,lado,abrazo=0) {
+        saludoEquipo(t,lado,abrazo=0,venia=0) {
           if(t==null){encuentro=null;return;}
           if(!encuentro)encuentro={t,lado};
           encuentro.t=t;
           encuentro.abrazo=abrazo;
+          encuentro.venia=venia;
         },
         ojosMundo: centro ? out => ancla.par.localToWorld(out.copy(centro)) : null,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
@@ -1221,6 +1222,21 @@
               WT[jaw] = .08 + energia * (.32*junta + .72*alegria);
             }
           }
+          if (encuentro?.venia && suave) {
+            // Al devolver la reverencia, seguir la flor con la vista y
+            // cerrar un instante la sonrisa antes de mirar al compañero.
+            const k=encuentro.venia;
+            adelanto+=.092*encuentro.lado*k;
+            alturaVista-=.126*k;
+            if(!CL){
+              WT[0]=Math.max(WT[0],.63*k);
+              WT[4]*=1-.7*k;
+            }
+            if(d.mouth){
+              WT[5]=Math.max(WT[5],.91*k);
+              WT[jaw]*=1-.67*k;
+            }
+          }
           if (encuentro?.abrazo && suave) {
             const k=encuentro.abrazo;
             adelanto*=1-k; alturaVista*=1-k;
@@ -1301,13 +1317,19 @@
             // Un soplo agudo no exige abrir la boca como una vocal. La
             // mirada puntúa el inicio y la mandíbula sigue la sílaba completa.
             const aire = suave ? diccion.aire : 0, acento = suave ? diccion.acento : 0;
-            const apertura = opening * (1 - .58 * aire);
+            const o=suave?diccion.redondeo||0:0, cierra=suave?diccion.cierre||0:0;
+            const apertura = opening*(1-.58*aire)*(1-.26*o)*(1-.21*cierra);
+            if(suave && !reto){
+              reflejo=Math.max(reflejo,.64*acento);
+              alturaVista+=.036*acento-.024*cierra;
+            }
             if (!CL && neutral) WT[4] = Math.max(conversacion?WT[4]:0,(d.mouth ? .15 : .29)*apertura + .33*acento);
             if (d.mouth) {
               // La comisura sube levemente en las sílabas acentuadas. No se
               // superponen una sonrisa plena y una apertura máxima.
               if (neutral && !recibo?.pena) WT[5] = Math.max(WT[5], (.23 + .12 * aire) * opening);
-              WT[5] *= 1 - .32 * apertura;
+              WT[5] *= (1 - .32 * apertura)*(1-.76*o*opening);
+              if(neutral&&!recibo?.pena)WT[5]=Math.max(WT[5],.24*cierra);
               WT[6] *= 1 - .23 * apertura;
               WT[jaw] = apertura;
             }
@@ -1343,6 +1365,7 @@
           const pausa = suave && !reto && now > until && cur === 'idle' && !auto && !recibo &&
             opening == null && !mirada?.escucha && now >= listenUntil && root.userData.pausaFiesta;
           if (pausa) {
+            reflejo=Math.max(reflejo,.48*pausa.atencion);
             if (!CL) {
               WT[4] = pausa.atencion;
               WT[1] = .57 * pausa.sonrisa;

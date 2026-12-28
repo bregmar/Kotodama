@@ -17,3 +17,14 @@
 .fz-paseo-espejo{--fondo:#025678;--luz:#a3fbff}
 .fz-paseo-nocturno{--fondo:#231743;--luz:#ffe592}
 .fz-paseo-floracion{--fondo:#ffcfda;--luz:#ffd1e9}
+.fz-paseo-mercado{--fondo:#173e60;--luz:#ffe679}
+.ar-ov.fz-viaje-elige .fz-ask .fz-btns:has(>.btn:nth-child(3)){
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px
+}
+.ar-ov.fz-viaje-elige .fz-ask .fz-btns:has(>.btn:nth-child(3))>.btn{
+  min-width:0;line-height:1.14;padding:6px 3px;white-space:normal
+}
+.ar-ov.fz-viaje-elige .fz-ask .fz-btns>.btn:nth-child(3){
+  background:linear-gradient(#517785,#134350) padding-box,var(--fq-gold,#ffcc65) border-box!important;
+  text-shadow:0 2px 0 #072433;color:#e9fff4
+}

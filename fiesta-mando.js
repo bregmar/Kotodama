@@ -258,6 +258,7 @@
   addEventListener('webglcontextrestored', e => {
     if (!lienzo(e) || imagen !== 'esperando' || mode !== 'pause') return;
     // El reloj sigue quieto. Exigir una nueva pulsación tras la restauración.
+    S().st.recuperado=true;
     imagen = 'lista';
     pzSel = 0; askExit = false;
     pads().forEach(syncHeld);
@@ -441,7 +442,7 @@
     PB.innerHTML = `<div class="kmd-box" role="dialog" aria-modal="true" aria-labelledby="kmdtitulo" aria-describedby="kmdestado">
       <div class="kmd-vista">
         <img alt="" src="${esc(vista)}" onerror="this.remove()">
-        <div class="kmd-ronda">Ronda ${ronda} de ${s.rounds}</div>
+        <div class="kmd-ronda">Ronda ${ronda} de ${s.rounds}${s.st.ahorro||s.st.rescate?' · Modo ligero':''}</div>
         <div class="kmd-lugar">${esc(B.n).replace(/-/g, '&#8209;')}</div>
       </div>
       <div class="kmd-panel">

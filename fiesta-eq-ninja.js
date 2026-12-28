@@ -104,6 +104,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
   how: (k, pl, S0) => S0?.teams?.[1].includes(k) ? 'Mueve el foco con la palanca · Destello' : 'Corre con la palanca · Humo',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#0b1030', '#1c2350', '#2a2a48'); st.setScene(sc);
     const kt = E.kit(S0), asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
+    const luzLista = (st.edicion==='e:ninja') ? 3.05 : RECARGA, humoListo = (st.edicion==='e:ninja') ? 3.85 : RECARGA_HUMO;
     const ninjas = S0.teams[0], gI = S0.teams[1][0];
     const HW = tall ? 4.6 : 7.2, ZS = tall ? 6.2 : 4.6, ZG = tall ? -6.4 : -4.8;
     // cámara (antes del paisaje)
@@ -247,13 +248,13 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       if (!st._fzGo || p.out || p.cd) return;
       // Recompensar el escape apurado sin inmunizar contra el destello.
       p.fuga = p.seen > 0 && distancia(p, guard) <= R0;
-      p.cd = RECARGA_HUMO; p.smoke = HUMO;
+      p.cd = humoListo; p.smoke = HUMO;
       st.burst(V3(p.x, .6, p.z), ['#9ae7ff', '#badbf8', '#effeff'], 16, { spd: 1.5, up: .9, size: .6, g: -1, life: 550 });
       C.tone(330, 0, .24, 'sine', .05, 165);
     };
     const flash = () => {
       if (!st._fzGo || guard.cd) return;
-      guard.cd = RECARGA; guard.flash = .22;
+      guard.cd = luzLista; guard.flash = .22;
       // La pulsación se valida en la posición mostrada antes del siguiente movimiento.
       for (const p of N) if (!p.out && distancia(p, guard) <= RFLASH) atrapar(p);
       C.tone(784, 0, .15, 'triangle', .06, 1175);
@@ -309,7 +310,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       viento.opacity = .91+.09*oleada;
       guard.cd = Math.max(0, guard.cd - dt); guard.flash = Math.max(0, guard.flash - dt);
       if (guard.cpu) vigilar(guard, N, ZG, dt, flash);
-      pads.cd(gI, 1 - guard.cd / RECARGA);
+      pads.cd(gI, 1 - guard.cd / luzLista);
       avanzar(guard, dt, HW, ZG, ZS);
       const fuerte = guard.flash > 0, R = fuerte ? RFLASH : R0;
       radio.visible = !guard.cd && !fuerte;
@@ -335,7 +336,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         if (p.out) { p.mon.visible = elapsed < p.hasta; continue; }
         p.cd = Math.max(0, p.cd - dt); p.smoke = Math.max(0, p.smoke - dt);
         if (p.cpu) correr(p, guard, ZG, dt, humo);
-        pads.cd(p.i, 1 - p.cd / RECARGA_HUMO);
+        pads.cd(p.i, 1 - p.cd / humoListo);
         const impulso = p.iz < -.3 && Math.abs(Math.abs(p.x) - carrilX) < 1 && Math.abs(p.z - carrilZ) < 2;
         const fuga = p.fuga && p.smoke > HUMO - .62;
         const seMueve = avanzar(p, dt * (fuga ? 1.36 : impulso ? 1.22 : 1), HW, ZG, ZS);

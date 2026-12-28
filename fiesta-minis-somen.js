@@ -415,11 +415,11 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
     const next = tt => {
       round++; type = items[round]; target = family(type);
       remaining.style.background = '';
-      const speed = round / (items.length - 1);
+      const speed = (st.edicion==='g:somen') ? .6*round/(items.length-1) + .4*(round%5)/4 : round / (items.length - 1);
       // Se aprende la bifurcación antes del tramo rápido. La última
       // tanda de cinco deja siempre margen para corregir con el pulgar.
       start = tt; windowS = 1.28 - .73 * speed * (1.45-.45*speed);
-      pause = .41 - .11 * speed;
+      pause = .41 - .11 * speed + ((st.edicion==='g:somen') && round%5===4 ? .37 : 0);
       orderBox.dataset.speed = Math.floor(speed * 2.99);
       accepting = true; graded = false; cerrado = false;
       orderBox.removeAttribute('data-firme');
@@ -694,8 +694,9 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         const dx = s.to.x - wall.x, dz = s.to.z - wall.z;
         crossing -= (dx * dx + dz * dz) / ((s.to.x - s.from.x) * dx + (s.to.z - s.from.z) * dz);
       }
-      balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78, crossing });
-      if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .78 * crossing); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
+      const dur = (st.edicion==='g:yukigassen') ? 1.08 : .78;
+      balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur, crossing });
+      if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, dur * crossing); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; // La mira se queda donde se soltó. La recarga y la cobertura pueden durar más de 600 ms.
       if (p.rel > 0 || p.duck > 0) p.queue = Math.max(p.rel,p.duck) + .1; else fire(i); };
     const input = (i, b, up) => { if (!enJuego) return; const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }

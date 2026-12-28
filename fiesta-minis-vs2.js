@@ -255,6 +255,10 @@ const figurasViento = azar => {
 DUEL.kaze = { n: 'Molinetes al Viento', e: '', noDress: true, d: 'En las fiestas de verano venden molinetes de papel (kazaguruma). Arriba ves de dónde debe soplar el viento: desliza el dedo en tu mitad de la pantalla en esa dirección, una flecha tras otra. Si te equivocas, el viento se corta un momento. ¡Gana quien haga girar sus 5 molinetes primero!', how: () => 'Desliza en tu lado',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d9f2ff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 80); H.backdrop(sc, -7);
     const rand = H.seeded(ri(1e9)), seqs = figurasViento(rand);
+    if ((st.edicion==='d:kaze')) for (const f of seqs) {
+      const mitad = Math.ceil(f.length/2);
+      for(let j=mitad;j<f.length;j++) f[j]=f[f.length-1-j];
+    }
     const P = [], KZ = kazaKit(TH), LEAF = leafMat(TH), leafG = new TH.PlaneGeometry(.34, .34);
     for (let i = 0; i < 2; i++) { const x = i ? 1.6 : -1.6; const stand = kazaStall(TH, H.colOf(S0, i), i ? 1 : -1); stand.position.set(x, 0, .4); sc.add(stand);
       const wh = PINC.map((c, k) => { const w = pinwheel(TH, c[0], c[1], KZ); w.position.set(x - .88 + k * .44, 1.3 + (k % 2) * .2, .4); w.scale.setScalar(.44); sc.add(w); return w; });
@@ -442,7 +446,7 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
        const hall = TP && TP.ginkakuji ? TP.ginkakuji() : null; if (hall) { hall.position.set(-1.5, 0, -16.5); hall.scale.setScalar(1.35); sc.add(hall); }
        L.forest(lx, 'maple', [[-9.5, -4, 1.3], [9.8, -5, 1.35], [-8, -11, 1.2], [8.6, -12, 1.25], [12, 0, 1.1], [-12, 1, 1.1]], { cols: L.MOMIJI }); L.forest(lx, 'pine', [[5.5, -15, 1.6], [-7, -16, 1.5]]);
        L.bamboo(lx, L.scatter(lx, 22, -1.35, -.75, 12, 22, .9, 1.25).concat(L.scatter(lx, 22, .75, 1.35, 12, 22, .9, 1.25))); L.forest(lx, 'cedar', L.scatter(lx, 30, -1.1, 1.1, 26, 55, 1.4, 2.1)); } }
-    const goals = [10, 7, 12];
+    const goals = (st.edicion==='d:zen') ? [5, 9, 11] : [10, 7, 12];
     for (let r = 0; r < 3; r++) { const goal = goals[r]; P.forEach((p, i) => { p.tap = null; aviso(i,'Meta ' + goal + ' s'); tags.set(i, p.pts + (p.pts === 1 ? ' punto' : ' puntos')); }); tags.place();
       meta.innerHTML = `Ronda ${r + 1}/3 · <b>Meta ${goal} s</b>`;
       await C.banner(`Ronda ${r + 1} de 3<small>Toca cuando el reloj llegue a <b>${goal}</b> segundos</small>`, 1800); await C.countdown(); base = 0; last = now(); open = true; clk.style.opacity = 1;
@@ -613,7 +617,7 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
           }
           const impulso = e - ultimaEsquiva < .28;
           aviso(ri2, impulso ? '¡Quiebro!' : near ? '¡Esquiva!' : 'Escapa', impulso ? 'bien' : near ? 'alto' : 'espera');
-          move(O, paso, 2.65); move(Rn, paso, impulso ? 2.88 : 2.35); tags.place();
+          move(O, paso, (st.edicion==='d:oni') ? (e%6>4.7 ? 3.16 : 2.54) : 2.65); move(Rn, paso, impulso ? 2.88 : 2.35); tags.place();
           P.forEach(p => { p.aro.position.set(p.x,.094,p.z); });
           const fin = Math.hypot(O.x - Rn.x, O.z - Rn.z);
           if (fin < .75) {
@@ -785,7 +789,7 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '猫', noDress: true, d: 'En la tie
       const pieza = ri(9), x = pieza % 3, y = Math.floor(pieza / 3);
       odd = [pieza, [2-y+3*x,8-pieza,y+3*(2-x)][ri(3)]]; won = -1; P.forEach((p, i) => { p.stun = 0; grids[i].classList.remove('off'); tags.set(i, MK_SVG + p.pts + '/' + meta); }); tags.place();
       // cortinas: cada casilla tiene su ritmo; se ordena relativo al distinto para que los dos tengan el mismo reto
-      const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; answered = false;
+      const cv = lvl ? [...Array(9)].map(() => ({ w: (st.edicion==='d:maneki') ? 2.45 : rnd(1.4, 2.6), ph: (st.edicion==='d:maneki') ? .8 : rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; answered = false;
       hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}"><img src="${j === odd[i] ? di : bi}" alt=""><i class="sh s${cv ? cv[(j - odd[i] + 9) % 9].side : 0}"></i></button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
       C.tone(880, 0, .1, 'sine', .05); open = true;
       P.forEach((p,i) => { p.cursor = 4; if (p.mando) marco(i); });

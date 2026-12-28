@@ -652,7 +652,7 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
     const ambar = new TH.Mesh(new TH.TorusGeometry(.32,.046,8,24),new TH.MeshBasicMaterial({color:0xffcc54}));
     ambar.visible=false; sc.add(ambar);
     let ph = 0, amp = .12, good = 0, rings = 0, locked = false, ready = false, cool = 0, ring = 0; const tg = F.tags(st, [mon], 'sm fzp-score'); const upd = () => { tg.set(0, `${amparo ? 'Protección' : 'Toques'} ${good}/3 · Campanadas ${rings}`); tg.place(); }; upd();
-    const W = () => .2 - Math.min(.06, rings * .012); // zona verde (se achica un poquito)
+    const W = () => .2 - Math.min(.06, ((st.edicion==='s:suzu') ? rings%3 : rings) * .012); // zona verde (se achica un poquito)
     const pos = () => (Math.sin(ph) + 1) / 2; // 0..1 izquierda-derecha
     const inZone = () => { const p = pos(); return p > 1 - W() || p < W(); };
     // La franja ámbar coincide con la zona de la cuenta protectora.
@@ -815,7 +815,7 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fue
         await st.tween(350,()=>{}); }
       show(); busy = false; if (laps >= 3) done = true; };
     const avanzar = dt => {
-      const paso=dt * spd * (1 + laps * .15);
+      const paso=dt * spd * ((st.edicion==='s:temizu') ? (laps===1 ? 1.32 : 1) : 1 + laps * .15);
       if (volver) {
         const u=path-paso;
         if(u<=Math.round(path)) volver=false;
@@ -965,7 +965,7 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
       const inicio=x;
       cursor.position.set(LX[lane],.055,1.2);
       // Que el reloj nunca suprima una captura que venía en vuelo.
-      if (nx <= 0 && t <= 25-(2.3-Math.min(.5,t*.015))) { spawn(t); nx = rnd(.85, 1.25) - Math.min(.35, t * .012); }
+      if (nx <= 0 && t <= 25-(2.3-Math.min(.5,t*.015))) { spawn(t); nx = (st.edicion==='s:mochimaki') && t>13 ? .68 : rnd(.85, 1.25) - Math.min(.35, t * .012); }
       x += (LX[lane] - x) * (1 - Math.exp(-13 * dt)); mon.position.x = x; YG.tick(t); thr = Math.max(0, thr - dt * 3); if (YG.tan) { YG.tan.position.y = 2.42 + Math.sin(thr * Math.PI) * .14; YG.tan.rotation.z = -Math.sin(thr * Math.PI) * .25; } mon.rotation.z = stun > 0 ? Math.sin(t * 30) * .15 : (LX[lane] - x) * -.12;
       for (const p of puffs) { if (p.done) continue; p.t += dt; const k = Math.min(1, p.t / p.dur); p.o.position.set(.5 + (LX[p.tl] - .5) * k, 2.9 + Math.sin(k * Math.PI) * 2.2 - k * 1.6, -2.4 + 3.6 * k); p.o.rotation.y += dt * 3; p.o.rotation.x += dt * 2; p.sh.material.opacity = .50 + k * .50;
         if (k >= 1) { p.done=true;
@@ -1068,7 +1068,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       big.appendChild(sellos); casillas[r].className='turno';
       // los números pequeños de los botones se ocultan después de las primeras rondas
       nums.btns.forEach((b, i) => b.querySelector('small').style.visibility = r < 5 || (i === cur && hint) ? 'visible' : 'hidden');
-      picked = null; open = true; const lim = r < 3 ? 6 : 5;
+      picked = null; open = true; const lim = r < 3 || ((st.edicion==='s:omikuji') && r>=5) ? 6 : 5;
       let think = bot(S0) ? rnd(1.5, lim-.12) : Infinity;
       // La pista revela tres opciones de la cuadrícula, nunca la respuesta.
       let pista=false;
@@ -1178,7 +1178,7 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
     const move = (s) => { if (!ready || window.kPause?.paused) return; lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(500 + s * 120, 0, .05, 'sine', .04); };
     const off = Z().pads2(S0.pl, (i, s) => move(s)); await C.countdown(); ready = true; const END = -14 - 13 * 17 - 11.5;
     await F.runLoop(st, (t, dt) => { const x0 = x, z0 = z;
-      const v = (9.5+Math.min(5,(t-dt/2)*.28))*ritmoRio(objs,z);
+      const v = (9.5+Math.min(5,((st.edicion==='s:toro') ? Math.max(0,t-5)*.63 : (t-dt/2)*.28)))*ritmoRio(objs,z);
       z -= v * (dt - Math.min(dt, Math.max(0, bump)) * .5);
       bump -= dt; x += (LX[lane] - x) * (1 - Math.exp(-7 * dt));
       lamp.position.set(x, Math.sin(t * 2.4) * .05, z); lamp.rotation.z = -.22*Math.tanh((LX[lane]-x)*.55) + Math.sin(t * 1.7) * .04; lamp.rotation.x = bump > 0 ? Math.sin(t * 25) * .12 : 0; lt.intensity = 2 + Math.sin(t * 9) * .3; lampTick && lampTick(t); objs.forEach(o => { if (o.o.userData.foam && Math.abs(o.z - z) < 30) { const f = o.o.userData.foam, e = (t * .8 + o.z * .1) % 1; f.scale.setScalar(.9 + e * .5); f.material.opacity = .55; } }); for (const o of objs) if (o.kind === 'torii' && Math.abs(o.z - z) < 40) { o.o.rotation.z = Math.sin(t * 1.3 + o.z) * .03; o.o.position.y = Math.sin(t * 1.8 + o.z) * .04; } if ((lamp.userData.wv = (lamp.userData.wv || 0) - dt) <= 0) { lamp.userData.wv = 2.3; act(mon, Math.random() < .7 ? 'wave' : 'cheer', 2.6); }
@@ -1299,7 +1299,7 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
       // escenario se detiene y la hoja vuelve a reposar entre dos flechas.
       const demo = async (delay,inicio=0) => { premio(good / (TOT - 2), 'Observa'); for (let j=inicio;j<seq.length;j++) {
           const d=seq[j];
-          premio(good / (TOT - 2), 'Mira ' + (j+1) + '/' + n); big.style.display = ''; big.className = PA ? 'fzpa-show' : 'fzp-big'; big.innerHTML = PA ? PA.ICO.arrow(d) : `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await st.tween(delay,(_,t)=>{
+          premio(good / (TOT - 2), 'Mira ' + (j+1) + '/' + n); big.style.display = ''; big.className = PA ? 'fzpa-show' : 'fzp-big'; big.innerHTML = PA ? PA.ICO.arrow(d) : `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await st.tween(delay + (st.edicion==='s:grulla' && j>=n/2 ? 220 : 0),(_,t)=>{
             const a=Math.sin(Math.PI*t);
             paper.rotation.z=(d===0 ? 1 : d===2 ? -1 : 0)*.18*a;
             paper.rotation.x=(d===1 ? -1 : d===3 ? 1 : 0)*.18*a;
@@ -1519,7 +1519,7 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
       o.scale.setScalar(.01); if(!reciclado) sc.add(o);
       const fresco=!flower && cadena>=3;
       if(fresco) cadena=0;
-      items.push({ o, flower, fresco, pad: pd, t: 0, life: (flower ? 2.6 : 2.5) - Math.min(.7, t * .03) + (fresco ? .8 : 0) }); return true; };
+      items.push({ o, flower, fresco, pad: pd, t: 0, life: (flower ? 2.6 : 2.5) - Math.min(.7, t * .03) + (fresco ? (st.edicion==='s:bonsai' ? 1.6 : .8) : 0) }); return true; };
     const snip = (it) => { if(it.dead || done || window.kPause?.paused) return; it.dead = true; if (it.flower) { cadena=0; oops++; C.sfx.lose(); act(mon, 'fall', 1); st.burst(it.o.position.clone(), ['#ffb3c8', '#fff'], 14, { spd: 2 }); guardar(it.o,true); }
       else { cadena++; cut++; C.tone(1400, 0, .05, 'square', .04); C.tone(900, .05, .06, 'square', .04); st.burst(it.o.position.clone(), ['#9be37a', '#fff'], 10, { spd: 2.5, size: .3 }); if (cut % 4 === 0) act(mon, 'cheer', .8); const o = it.o, p0 = o.position.clone(), sx = rnd(-1, 1);
         st.tween(600, e => { o.position.set(p0.x + sx * e, p0.y + Math.sin(e * Math.PI) * .4 - e * 1.2, p0.z + e * .5); o.rotation.z = e * 6; }).then(()=>guardar(o,false)); if (SC) { SC.g.visible = true; SC.g.position.copy(p0).add(new TH.Vector3(.12, -.05, .45)); SC.g.rotation.set(-.2, 0, .5); scT = .3; } } upd(); };
@@ -1791,7 +1791,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       timeUp = elapsed >= 60;
     };
     st.upd.push(tick);
-    for (let k = 0; k < KJ.length && !timeUp; k++) { const [ch, rd, mean, strokes] = KJ[k]; done = []; sello=0; cap.innerHTML = `${ch} · <span style="color:#c8202a">${rd}</span>`; let sum = 0, repaso=true;
+    for (let k = 0; k < KJ.length && !timeUp; k++) { const [ch, rd, mean, strokes] = KJ[k]; done = []; sello=0; cap.innerHTML = `${ch} · <span style="color:#c8202a">${rd}</span>`; let sum = 0, repaso=(st.edicion==='s:shodo') ? 2 : 1;
       for (let j = 0; j < strokes.length && !timeUp; j++) { premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Trazo ' + (j + 1) + '/' + strokes.length);
         guide = strokes[j]; num = j + 1; pts = null; res = null; paint();
         if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide,.028), nz=rnd(.014,.05)*rival.error;
@@ -1811,7 +1811,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
         // Una pincelada incompleta por signo se puede rehacer conservando
         // las trazadas correctamente. El reloj sigue contando durante el aviso.
         if(repaso && q<.4 && !timeUp) {
-          repaso=false; guide=null; tip(null);
+          repaso--; guide=null; tip(null);
           mon.userData.mood?.('wow',.52);
           premio((qs.reduce((a,b)=>a+b,0)/KJ.length-.35)/.5,'Del rojo al verde');
           await st.tween(540,()=>{});
@@ -1877,7 +1877,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       gT-=dt;
       recuperado=Math.max(0,recuperado-dt);
       if (gT<1.25 && !warn) {
-        gDir=Math.random()<.5?-1:1; warn=1;
+        gDir=(st.edicion==='s:bandeja') ? -gDir : Math.random()<.5?-1:1; warn=1;
         brisa.hidden=false; brisa.firstChild.style.transform='scaleX('+gDir+')';
         B.gust(sc,gDir,new TH.Vector3(mon.position.x,1.4,z-.6));
         C.tone(520,0,.25,'sine',.025);
@@ -1887,7 +1887,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
         // Las primeras ráfagas permiten aprender la corrección. La última
         // aún se puede contrarrestar sin mantener el botón desde el aviso.
         gust=gDir*(.77+Math.min(.52,t*.022));
-        gT=rnd(3.2,4.6); warn=null; brisa.hidden=true;
+        gT=(st.edicion==='s:bandeja') ? 2.85 : rnd(3.2,4.6); warn=null; brisa.hidden=true;
       }
       gust*=Math.pow(.25,dt);
       const drift = .32 * Math.sin(t * .9) + .22 * Math.sin(t * 2.3 + 1) + gust, inp = hold[1] - hold[0];

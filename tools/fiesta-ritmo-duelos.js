@@ -18,7 +18,7 @@ const barajar = vm.runInNewContext(
   tramo('grupo2','const seq = [];','const tags =') + 'return seq}', {ri});
 const barriles = vm.runInNewContext('() => {' +
   tramo('taru','const plan = [];','// Una pareja') + 'return plan}',
-  {rnd, Math:Object.assign(Object.create(Math), {random:azar}), LABELS:Array(5), D:30, PX:3.2, XL:-24});
+  {st:{},rnd, Math:Object.assign(Object.create(Math), {random:azar}), LABELS:Array(5), D:30, PX:3.2, XL:-24});
 for (let serie=0; serie<500; serie++) {
   const lote = barajar();
   assert.equal(lote.length,80);

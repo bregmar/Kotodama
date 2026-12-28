@@ -9,6 +9,7 @@ function regla(archivo, desde, hasta, usa, variables = {}) {
   const a = texto.indexOf(desde), b = texto.indexOf(hasta, a);
   assert(a >= 0 && b > a, archivo + ' · ' + desde);
   if (typeof usa === 'function') return usa(texto.slice(a,b));
+  variables.st ||= {};
   return vm.runInNewContext(texto.slice(a, b) + '\n' + usa, variables);
 }
 
@@ -193,13 +194,13 @@ for(const hz of [30,60,120]) {
 {
   const Gd={cd:0,a:0,blocks:0}, bags=[{st:'in',a:0,r:1}];
   const gust=regla('eq-daruma','const alcanzable = q =>','// El guardián se compromete','gust',{
-    ola:{rotation:{}},Gd,bags,cerca:1.9,angD:(a,b)=>a-b,st:{_fzGo:true},C:{tone:nada},K:{},E:{pop:nada},
+    recarga:4.5,ola:{rotation:{}},Gd,bags,cerca:1.9,angD:(a,b)=>a-b,st:{_fzGo:true},C:{tone:nada},K:{},E:{pop:nada},
     V3:nada,RS:2,kt:{col:nada},scb:{set:nada}
   });
   gust(); assert.equal(Gd.cd,0);
   bags[0].r=3; gust(); assert.equal(Gd.cd,4.5); assert.equal(Gd.blocks,1);
   const humo=regla('eq-ninja','const humo = p =>','const flash = ()','humo',{
-    guard:{},st:{_fzGo:true,burst:nada},distancia:()=>1,R0:1.65,HUMO:1.18,RECARGA_HUMO:2,
+    guard:{},st:{_fzGo:true,burst:nada},distancia:()=>1,R0:1.65,HUMO:1.18,humoListo:2,
     C:{tone:nada}, V3:nada
   });
   for(const seen of [0,.2]) {

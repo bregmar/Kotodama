@@ -155,7 +155,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
     const judge = (e) => { const a = Math.abs(e); for (let g = 0; g < KJ.length; g++) if (a <= KJ[g][0]) return g; return -1; };
     // resolver el golpe: calificación, sonido, efectos
     const resolve = (p, i, g, e) => { p.s = 'rebound'; p.t0 = gt; const pw = g < 0 ? 0 : [1, .72, .45, .22][g]; p.pw = pw;
-      let pts = g < 0 ? 0 : KJ[g][1]; if (g === 0) { p.combo++; p.perf++; if (p.combo > 1) pts += 25 * (p.combo - 1); } else p.combo = 0; p.best = Math.max(p.best, p.combo); p.pts += pts;
+      let pts = g < 0 ? 0 : KJ[g][1]; if (g === 0) { p.combo++; p.perf++; if (p.combo > 1) pts += ((st.edicion==='g:kane') ? 50 : 25) * (p.combo - 1); } else p.combo = 0; p.best = Math.max(p.best, p.combo); p.pts += pts;
       const lamp = p.U.lamps[p.k]; if (lamp) lamp.emissive.setHex(g === 0 ? 0xffb020 : g === 1 ? 0xfff2d0 : g === 2 ? 0x7fc8ff : g === 3 ? 0xff8a50 : 0x201010), lamp.color.setHex(g < 0 ? 0x3a2a28 : 0xffffff);
       const at = p.seatW.clone().add(new TH.Vector3(-.78, 1.55, .12)); const sub = g === 0 ? (p.combo > 1 ? `combo x${p.combo} · +${pts}` : `+${pts}`) : g < 0 ? (e < 0 ? 'muy pronto' : 'muy tarde') : `${e < 0 ? 'un pelín antes' : 'un pelín tarde'} · +${pts}`;
       kPop(st, at, g < 0 ? (e < 0 ? '¡Uy, pronto!' : '¡Tarde!') : KJ[g][2], sub, g < 0 ? '#ff9a8a' : KJ[g][3], g === 0);
@@ -404,7 +404,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     const setStep = i => {
       const p = P[i], s = STEPS[p.step], u = p.b.userData;
       p.lvl = 0; p.pour = false; p.wait = 0; p.inZone = false; p.aviso = false;
-      p.spd = .34 + p.step * .065;
+      p.spd = (st.edicion==='g:temizu') ? [.34,.53,.31][p.step] : .34 + p.step * .065;
       u.zone.scale.y = (s[3] - s[2]) * 2;
       u.zone.position.y = .2 + s[2] + s[3];
       u.puntas.position.y = u.zone.position.y;
@@ -633,8 +633,8 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
     await F.runLoop(st, (t, dt) => { ck.set(t); bu.userData.tick(t); const rad = 2.1 - t / D * .9;
       turn -= dt;
       if (turn <= 0) {
-        turn = rnd(1.5, 3.2);
-        corriente = (Math.random() < .5 ? -1 : 1) * rnd(.35,.6)*(1+t/D*.5);
+        turn = (st.edicion==='g:incienso') ? rnd(.95,1.85) : rnd(1.5, 3.2);
+        corriente = (Math.random() < .5 ? -1 : 1) * rnd(.35,.6)*(1+t/D*((st.edicion==='g:incienso') ? 1.15 : .5));
       }
       // Al cambiar de dirección el humo se recoge antes de desviarse.
       cv += (corriente - cv) * (1-Math.exp(-dt*5));

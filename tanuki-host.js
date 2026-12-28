@@ -419,6 +419,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     propM(lanP, 0, B.aL, swing); propM(btP, 1, B.aR);
     // raíz rígida: salto, giro de aparición, escala con rebote (sin deformar)
     body.position.y = Math.max(0, c.py.x) * h; body.rotation.set(0, c.pr.x, 0); body.scale.setScalar(Math.max(.01, c.ps.x));
+    ajustarTraje?.(dt);
     // Ataque dentro de la nota de 55–85 ms y retorno amortiguado al sonreír.
     const age = now - C.talkT;
     const nota = bump(age, 0, .024) * (1 - bump(age, .031, .079));
@@ -428,6 +429,16 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     // parpadeo (a veces doble)
     if (now > C.blinkAt) { C.blink = now; C.blinkAt = now + (Math.random() < .2 ? .28 : rnd(2.2, 4.8)); }
     const bk = now - C.blink; U.uKBl.value = C.blinkV != null ? C.blinkV : bump(bk, 0, .07) - bump(bk, .115, .235); }
+  let ajustarTraje;
+  g.userData.vestirTanuki=(pin,local,cabeza)=>{
+    pin.matrixAutoUpdate=false;body.add(pin);
+    ajustarTraje=dt=>{
+      pin.matrix.makeScale(h,h,h).multiply(cabeza?B.head:B.tor).multiply(local);
+      pin.updateWorldMatrix(true,false);
+      g.userData.ondularTela?.(dt,0);
+    };
+    ajustarTraje(0);
+  };
   g.userData.rig = ctl; g.userData.soft = null;
   g.userData.act = (n, secs) => ctl.act(n, secs);
   const FW = new TH.Vector3(); main.onBeforeRender = (r0, s0, cam) => { tick(); // frente de la cara en la vista (párpado liso)

@@ -252,7 +252,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
       pop(st, p.g.position.clone().add(new TH.Vector3(.4, PY + 1.2, .4)), '¡GONG!', '#ffd23a'); tg.set(i, 'Gong · ' + p.gongs); act(p.mon, 'cheer', 1.3);
       // cada gong: más rápido y distinto (no lineal), ventana más justa
       p.pw = 1; lit(p); // Mismo péndulo para jugadores con el mismo número de campanadas.
-      p.om = Math.min(6, 3.78 + p.gongs * .31); p.win = Math.max(p.om * .098, .6 - p.gongs * .05); p.A = AMP(4); };
+      p.om = (st.edicion==='g:campana') ? (p.gongs%2 ? 4.85 : 3.15) : Math.min(6, 3.78 + p.gongs * .31); p.win = Math.max(p.om * .098, .6 - p.gongs * .05); p.A = AMP(4); };
     P.forEach(lit);
     // (premium) el tronco y sus cuerdas ya cuelgan en su lugar durante la cuenta regresiva (antes salían hasta empezar)
     P.forEach(p => { const c = logAt(p, -p.A * Math.cos(p.th)); p.log.position.copy(c); linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));

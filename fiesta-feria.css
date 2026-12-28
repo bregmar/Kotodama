@@ -24,3 +24,14 @@
   .ar-ov.fz-feria .fz-ask p{font-size:15px;line-height:1.1;margin:4px auto}
   .ar-ov.fz-feria .fz-ask .fz-btns .btn{min-height:48px;padding:4px 2px!important}
 }
+.ar-ov.fz-feria.fz-teatro{align-items:flex-end!important;background:linear-gradient(transparent 44%,#130c2b88)!important;padding-bottom:max(3vh,env(safe-area-inset-bottom))}
+.fz-feria.fz-teatro .feria-art{display:none}
+.fz-feria.fz-teatro meter{display:block;margin:5px auto;width:min(260px,60vw);height:17px;accent-color:#ffcb50}
+.ar-ov.fz-feria .fz-btns:has(button:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-aspect-ratio:3/2) and (max-height:560px){
+ .ar-ov.fz-feria.fz-teatro{justify-content:flex-end!important;padding:5px 3vw;align-items:center!important}
+ .ar-ov.fz-feria.fz-teatro .modal.fz-ask{max-width:47vw!important;width:47vw!important;padding:10px}
+ .ar-ov.fz-feria.fz-teatro .modal.fz-ask h3{font-size:20px}
+}
+#fzst.fz-crepusculo:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,#421b6605 13%,#2616596e 67%,#101138c7);animation:fz-cae-noche .55s ease-out}
+@keyframes fz-cae-noche{from{opacity:0}}

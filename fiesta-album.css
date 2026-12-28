@@ -132,3 +132,22 @@
 .fza-remonta b:last-child{background:linear-gradient(135deg,#ffedb5,#ffb82d 78%);color:#481820;
   box-shadow:0 .12em 0 #a24620,0 0 .8em #ffc266c9}
 @keyframes fza-marca{from{opacity:0;transform:translateY(.42em) scale(.85)}}
+.fza-hoja[data-tema=instante]{grid-template-columns:43% 1fr;background:linear-gradient(125deg,#a4413c,#4a234b 60%,#291d4a)}
+.fza-hoja[data-tema=instante]:before{background:repeating-linear-gradient(45deg,#ffe2990e 0 2px,transparent 2px 7px)}
+[data-tema=instante] .fza-figuras img{border:3px solid #ffebb4;border-radius:9px;background:#281732;object-fit:contain}
+.ar-ov.fza-reto{background:radial-gradient(ellipse at center,#67275899,#110e30ec)!important;z-index:226}
+.ar-ov.fza-reto .modal.fz-ask{background:linear-gradient(162deg,#431e54,#231d41)!important;border:2px solid #ffd982!important;max-height:95dvh;overflow:auto}
+.fza-duo{display:flex;align-items:center;justify-content:center;gap:4%;background:linear-gradient(110deg,transparent,#b73751 30% 49.4%,#f9de80 49.6% 50.4%,#1b6caa 50.6% 67%,transparent);border-radius:20px}
+.fza-duo img{height:min(23dvh,28vw,170px);width:32%;object-fit:contain;filter:drop-shadow(0 6px 4px #21103988);animation:fza-llega .58s both}
+.fza-duo img:last-child{--lado:45%}
+.fza-duo b{font:bold italic clamp(23px,6vmin,38px) system-ui;color:#ffdc6c;text-shadow:0 3px #3e1c39;transform:rotate(-9deg)}
+.ar-ov.fza-reto .fz-ask p{display:block!important;color:#fff9e3;font-weight:650;margin:.5em auto;line-height:1.2}
+.ar-ov.fza-reto .fz-btns{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ar-ov.fza-reto .fz-btns .btn{padding:6px 3px!important;min-height:58px}
+.fza-reto .btn small{font-size:13px}
+.fza-sello .fza-duo{box-shadow:0 0 20px #ffc95d91}
+@keyframes fza-llega{from{opacity:.1;transform:translateX(var(--lado,-45%))}70%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.fza-duo img{animation:none}}
+.ar-ov.fza-reto .modal.fz-ask .fz-btns{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+.ar-ov.fza-reto .fz-btns .btn small{display:block;line-height:1.1;margin-top:4px}
+@media(max-height:475px){.ar-ov.fza-reto .fza-duo img{height:20dvh}.ar-ov.fza-reto .fz-ask h3{font-size:20px;line-height:1.05}}

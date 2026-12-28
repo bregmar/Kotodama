@@ -218,8 +218,8 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     F.runLoop(st, (t, dt) => { relojPesca = t * 1000; ripple = state === 'wait' ? Math.max(0, ripple - dt * .34) : 0; swimF(t, dt); return !S0.st || state === 'end'; });
     await C.countdown();
     for (let r = 0; r < 5; r++) { P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, p.pts + ' koi'); }); tg.place(); state = 'ready'; await C.banner(`Ronda ${r + 1} de 5`, 700); state = 'wait';
-      const wait = rnd(1.6, 4.2);
-      const amagos = Array.from({length:ri(3)}, () => rnd(.35, wait - .42)).sort((a,b)=>a-b);
+      const wait = (st.edicion==='g:pesca') ? rnd(2.35,4.1) : rnd(1.6, 4.2);
+      const amagos = (st.edicion==='g:pesca') ? [rnd(.4,.74),wait-rnd(.48,.93)] : Array.from({length:ri(3)}, () => rnd(.35, wait - .42)).sort((a,b)=>a-b);
       await F.runLoop(st, t => {
         if (amagos.length && t >= amagos[0]) {
           amagos.shift(); ripple = .08;
@@ -381,7 +381,9 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     const P = []; const bpm = 116, beat = 60 / bpm; const chart = [];
     // Cuatro frases de ocho pulsos. Primera vuelta regular y después
     // redobles cortos. Las pausas dejan ver el inicio de la frase siguiente.
-    const frases = [[0,1,2,3,4,5,6], [0,1,2,2.5,3,4,5,6],
+    const frases = (st.edicion==='g:taiko') ? [
+      [0,1,2,3,4,5,6], [0,.5,2,2.5,4,5,6], [0,1,2,3,4,4.5,6,6.5], [0,.5,2,2.5,4,4.5,6,7]
+    ] : [[0,1,2,3,4,5,6], [0,1,2,2.5,3,4,5,6],
       [0,1,1.5,2,3,4,4.5,5,6], [0,.5,1,2,3,3.5,4,5,5.5,6,7]];
     frases.forEach((frase,j) => frase.forEach(p => chart.push(1.5 + beat * (8*j + p))));
     // materiales compartidos: todas las vías, aros y tambores se ven exactamente iguales
@@ -1202,7 +1204,7 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
         while (acc >= 1) {
           acc -= 1;
           const k = Math.random();
-          soltar(k < .14 ? 'cloud' : k < .3 ? 'gold' : 'red',
+          soltar(k < ((st.edicion==='g:linternas') ? .23 : .14) ? 'cloud' : k < ((st.edicion==='g:linternas') ? .55 : .3) ? 'gold' : 'red',
             rnd(0, Math.PI * 2), Math.sqrt(Math.random()) * (R - .6), rnd(3.5, 5));
         }
       } else if (!cierre && t >= D - 3.95) {
@@ -1369,7 +1371,7 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
         if (p.pos < seq.length) tg.set(i, signal(p.pos + ' de ' + seq.length));
         if (p.pos === seq.length) { p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
     const off = pads4(S0.pl, press); await C.countdown();
-    for (let round = 1; round <= 14; round++) { seq.push(ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`Mira bien · ${seq.length} faroles`, 900);
+    for (let round = 1; round <= 14; round++) { seq.push((st.edicion==='g:memoria') && seq.length%3===2 ? seq[seq.length-1] : ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`Mira bien · ${seq.length} faroles`, 900);
       const sp = Math.max(265, 515 - round * 24);
       for (let j=0; j<seq.length; j++) {
         // Frases de tres. Separar también dos destellos consecutivos del mismo farol.
