@@ -14,6 +14,10 @@ Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico d
 
 Pasaron 100 viajes, 420 comprobaciones de ruta y 1.664 encuadres. [Comparativas de teléfono y tableta](docs/revision/fiesta-viajes448/README.md). Para Claude queda comprobar la orientación, los saldos y la estabilidad en Safari con mando y tacto.
 
+## 2026-12-28 · [PR #850](https://github.com/bregmar/Kotodama/pull/850) · Fiesta · Cuatro excursiones de estrella con decisiones y recuerdos
+
+Cuatro viajes opcionales de estrella en Katsuō-ji, Namba Yasaka, Kasuga y Zōjō-ji. Se verificaron 180 combinaciones y 608 rutas. Para Claude queda comprobar la vuelta al tablero en iOS con audio y mando. Ver `docs/revision/fiesta-viajes449`.
+
 ## 2026-12-28 · [PR #847](https://github.com/bregmar/Kotodama/pull/847) · Fiesta · Miradas, gestos y cámaras de desafío en duelos y equipos
 
 Las fichas de la partida se miran y responden con ojos, hombros y muñecas en duelos y equipos. Cámara para el hocico y la cola de Hakuryū. Se restauran los huesos al salir.
