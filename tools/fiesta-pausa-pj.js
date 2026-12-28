@@ -110,5 +110,29 @@ assert(pesos[7]>.45 && pesos[1]<.08);
 abertura=null;
 avanzar(20,'sad');
 assert(pesos[2]>.30 && pesos[5]<.1);
+// La dirección, el impulso y la apertura de la voz se arbitran sin
+// cambiar el reloj del festejo ni reemplazar el objetivo del siguiente.
+neko.ficha.userData.escaparate=false;
+for (const lado of [1,-1,0]) {
+  cara.set('win',1.42);
+  let mira, alto, bajo;
+  for (let i=1;i<=fps;i++) {
+    cara.saludoEquipo(i/fps,lado);
+    abertura=i>=.69*fps ? .86 : null;
+    avanzar(1);
+    if (i===Math.round(.23*fps)) {
+      mira=pupila.ojo.value.x;
+      alto=pupila.ojo.value.y;
+    }
+    if (i===Math.round(.6*fps)) bajo=pupila.ojo.value.y;
+  }
+  if (lado) assert(mira*lado>.08);
+  assert(alto>bajo+.035);
+  assert(pesos[7]>.53);
+  abertura=null;
+  cara.saludoEquipo(null);
+  avanzar(1.6*fps,'idle');
+  assert(Math.abs(pupila.ojo.value.x)<.001);
+}
 cara.dispose();
 console.log('42 gestos distintos. Comprobados el relevo del dado, las pupilas, la sonrisa y la prioridad de voz y acción.');

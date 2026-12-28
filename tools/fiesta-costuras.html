@@ -162,7 +162,7 @@ async function especiales() {
   ), 'La copia memorizada de Kappa difiere');
   informe.textContent += 'Kappa repetido desde caché · mismos pesos e índices\n';
   // Límites de regresión del conjunto medido. No sustituyen la revisión visual.
-  const limites = { kappa: 6, kodama: 4, inoshishi: 4, raijin: 4, monje: 6, samurai: 6.5 };
+  const limites = { kappa: 6, kodama: 4, inoshishi: 4, raijin: 4, monje: 6, samurai: 4.4, yukata: 5.2 };
   const fallos = filas.filter(r => r.pico > (limites[r.id] ?? 9) || !(r.error < 1e-5));
   exige(!fallos.length, 'Revisar costuras en ' + fallos.map(r => r.id).join(', '));
   estado.textContent = 'Correcto · ' + filas.reduce((n, r) => n + r.poses, 0) + ' poses y dos controladores especiales';
