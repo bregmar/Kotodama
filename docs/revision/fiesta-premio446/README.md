@@ -28,6 +28,20 @@
 
 Se conservan las tablas de recompensas. Los cambios en los controles y la dificultad sí pueden alterar la puntuación alcanzada.
 
+## Dificultad de los rivales
+
+La CPU tiene más o menos tiempo de reacción, margen de error o memoria según la tarea. Intenta las mismas acciones y usa los mismos umbrales de premio que las personas. Para las decisiones por segundo se convierte una tasa en probabilidad por fotograma, de modo que el refresco del dispositivo no decida cuántos intentos tiene.
+
+Se simularon los catorce puestos con tres secuencias y tres niveles en Chromium. Una partida por combinación con reloj acelerado y sin renderizar todos los fotogramas. Las semillas fueron 3891, 1029 y 743. Se comprobó la vuelta al tablero y la retirada de cada escena.
+
+| CPU | Puntaje medio sobre 100 | Premio mayor |
+|---|---|---|
+| Fácil | 70,6 | 22 de 42 |
+| Normal | 80,8 | 30 de 42 |
+| Difícil | 89,1 | 37 de 42 |
+
+La muestra permite contrastar los niveles. Queda por comprobar la dificultad con jugadores reales.
+
 ## Capturas comparables
 
 Chromium con WebGL por software. Misma escena, semilla y momento de partida. Las medidas corresponden a la ventana simulada en píxeles.

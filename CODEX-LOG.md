@@ -17,6 +17,7 @@
 ## 2026-12-28 · [PR #833](https://github.com/bregmar/Kotodama/pull/833) · Fiesta · Mejoras para 14 puestos individuales y siete pruebas de grupo
 
 - En Shinkansen la escena se ralentiza cerca de la estación para todos. En Sōmen caben los cuatro jugadores y se puede corregir el cuenco al comienzo. También se ajustan Hanabi, Kendama, las dos nubes y Ojito de Daruma.
+- Trece puestos graduaron la reacción, la memoria y la precisión de la CPU. Flecha Veloz ya usaba el nivel. En 126 partidas aceleradas con tres semillas, sobre 42 intentos por nivel, se alcanzó el premio mayor 22 veces en fácil, 30 en normal y 37 en difícil. La muestra no predice la dificultad para una familia.
 - 14 pruebas individuales con señales y márgenes propios. Se conservan los premios. La ficha de docs/revision/fiesta-premio446 explica cómo probar cada cambio.
 
 - 21 simulaciones aceleradas con CPU en Chromium y pruebas de lógica, incluida tools/fiesta-puestos.js. Las capturas se hicieron con escenas controladas en tres tamaños.

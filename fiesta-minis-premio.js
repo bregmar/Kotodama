@@ -611,7 +611,9 @@ const apoyoDelTe=(mon,tray)=>{
 // ================= 1) ¡Suzu-Suzu! — el cascabel del santuario sintoísta =================
 // La cuerda se balancea sola. Toca cuando la cuerda esté en lo más alto (zona verde) para darle impulso; con 3 impulsos buenos suena la campana.
 SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios de Japón se agita una cuerda para hacer sonar el <b>suzu</b>. Pulsa una vez cuando la aguja llegue al <b>verde</b>. La borla se iluminará. Espera al otro extremo para volver a pulsar. ¡Tres aciertos hacen sonar la campana! Tienes 20 segundos.', how: () => 'Pulsa en la zona verde',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffd9a8', '#ffeed6', '#fff8ec'], 0xcfc6b4, { hall: false, torii: false }, 'haru', { fujiTh: .3 });
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffd9a8', '#ffeed6', '#fff8ec'], 0xcfc6b4, { hall: false, torii: false }, 'haru', { fujiTh: .3 });
     const PT = G.FZ_PARTS, hl = PT.hall(6, 3); hl.position.set(0, 0, -5.2); sc.add(hl);
     const SZ = G.FZ_PPROPS.suzu(); sc.add(SZ.g); sc.add(SZ.piv); const piv = SZ.piv, bellG = SZ.bellG, tassel = SZ.tassel; mon.userData.tagY = 1.6; // el marcador no tapa el cascabel // suzu premium (fiesta-premio-props.js)
     tallerPremio(sc,'suzu');
@@ -675,7 +677,7 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
       const used = '#687292', active = '#8ee39f';
       const left = locked && pos() < .5 ? used : active, right = locked && pos() > .5 ? used : active;
       const w = W(); const reserva='#ffc137'; zone.style.left = '0'; zone.style.width = '100%'; zone.style.background = `linear-gradient(90deg,${left===used?used:reserva} 0 ${tramo}%,${left} ${tramo}% ${w * 100}%,transparent ${w * 100}% ${(1 - w)*100}%,${right} ${(1-w)*100}% ${100-tramo}%,${right===used?used:reserva} ${100-tramo}%)`; nd.style.left = (pos() * 100) + '%';
-      mon.rotation.z = Math.sin(ph) * impulso * .25; if (bot(S0) && inZone() && Math.random() < dt * 2.2) tap(); if (bot(S0) && !inZone() && Math.random() < dt * .4) tap(); return !ready; });
+      mon.rotation.z = Math.sin(ph) * impulso * .25; if (rival && rival.intenta(dt,inZone()?2.2:.4,!inZone())) tap(); return !ready; });
     destello.visible=false; ck.rm(); off(); mt.remove(); tg.rm();
     ambar.visible = echo.visible = false;
     const inclinacion = bellG.rotation.z;
@@ -691,7 +693,9 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
 // El cucharón se mueve solo. Primero se llena (tocar cuando baja al agua), luego se vierte en orden: mano izquierda, mano derecha, boca.
 const TZ = [['左', 'Mano izquierda'], ['右', 'Mano derecha'], ['口', 'Boca']];
 SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fuente <b>temizu</b>, pulsa al llegar al <b>agua</b> y vuelve a pulsar sobre la <b>mano izquierda</b>. Llena otra vez para la <b>derecha</b> y una vez más para la <b>boca</b>. Sigue el aro verde y completa tres rituales. Cada ritual sin fallos suma medio punto.', how: () => 'Llena y vierte cuando veas el aro verde',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#bfe3ff', '#e2f3ff', '#fff8ec'], 0xcfc6b4, { temple: 'katsuoji', torii: false }, 'kiri', { fujiTh: -.32 });
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#bfe3ff', '#e2f3ff', '#fff8ec'], 0xcfc6b4, { temple: 'katsuoji', torii: false }, 'kiri', { fujiTh: -.32 });
     const roofG = G.FZ_PARTS.roof ? G.FZ_PARTS.roof(4.2, 2.4, 1, 0x2e3a3a) : null; if (roofG) { roofG.position.set(0, 3.2, -.4); sc.add(roofG); } [-1.8, 1.8].forEach(x => [-1.4, .6].forEach(z => { const p = mesh(new TH.CylinderGeometry(.09, .1, 3.2, 8), Mt(0xc8202a)); p.position.set(x, 1.6, z - .4); sc.add(p); }));
     const PP = G.FZ_PPROPS, TZF = PP.temizu(); TZF.g.position.set(0, 0, -.4); sc.add(TZF.g); const water = TZF.water; // chōzubachi de granito con dragón de bronce
     // estaciones: agua (centro abajo) + izquierda, derecha, boca (arriba, a la altura del pecho): medallones de laca con dibujo dorado
@@ -761,7 +765,7 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fue
       focus.scale.setScalar(sp[want].scale.x * (atGoal ? 1 : 1.12 + .06 * Math.sin(t * 5)));
       focus.material.color.setHex(atGoal ? 0x58ffb8 : 0xffcd48);
       premio((ok + (clean - miss) * .5) / 18, atGoal ? (want ? '¡Vierte!' : '¡Llena!') : busy ? 'Un momento' : want ? TZ[want - 1][1] : 'Al agua', atGoal);
-      if (bot(S0) && !busy && near() === want && Math.random() < dt * 4) tap(); if (bot(S0) && !busy && near() >= 0 && near() !== want && Math.random() < dt * .3) tap(); return done || (!ready && !busy); });
+      if (rival && !busy && near() >= 0 && rival.intenta(dt,atGoal?3.2:.28,!atGoal)) tap(); return done || (!ready && !busy); });
     ck.rm(); off(); steps.remove(); tg.rm();
     focus.visible = ladle.visible = false;
     sp.forEach(o => { o.visible = false; });
@@ -784,7 +788,9 @@ const pasoDeCinco = (previo, alcance, enVuelo) => {
 // ================= 3) ¡Lluvia de Mochis! — mochimaki =================
 // Costumbre real: en fiestas de templos e inauguraciones, desde una torre lanzan mochis a la gente. Caen donde marca el círculo: muévete para atraparlos.
 SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el <b>mochimaki</b> se lanzan pastelitos de arroz desde una torre. Mueve el <b>aro blanco</b> hasta la flor donde caerá el mochi. Cada moneda dorada vale dos puntos. Si ves una <b>cruz roja</b>, ¡apártate! Las espinas te aturden y te quitan un punto. Tienes 25 segundos.', how: () => '◀ ▶ para cambiar de flor',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffcf9a', '#ffe7c8', '#fff6ea'], 0xcfc6b4, { hall: false, torii: false }, 'natsu', { fujiTh: .34 });
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffcf9a', '#ffe7c8', '#fff6ea'], 0xcfc6b4, { hall: false, torii: false }, 'natsu', { fujiTh: .34 });
     const PP = G.FZ_PPROPS, YG = PP.yagura(); YG.g.position.set(0, 0, -2.4); sc.add(YG.g); /* torre (yagura) de madera con Tanuki que lanza */
     const LX = [-2.4, -1.2, 0, 1.2, 2.4]; let lane = 2, x = 0, pts = 0, caught = 0, gold = 0, lost = 0, stun = 0; mon.position.set(0, 0, 1.2); mon.rotation.y = Math.PI;
     tallerPremio(sc,'mochimaki');
@@ -867,7 +873,7 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
       const pasos = first ? Math.abs(lane - first.tl) : 0;
       const hacia = pasos ? (lane < first.tl ? 'Derecha' : 'Izquierda') + (pasos > 1 ? ' ×' + pasos : '') : '';
       premio(pts / 17, stun > 0 ? (salida!==null?(salida?'Sal a la derecha':'Sal a la izquierda'):stun<=.20?'¡Muévete!':'Recupérate') : !first ? (t>22 ? '¡Fin!' : 'Atención') : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : hacia || (first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1'), !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
-      tg.place(); if (bot(S0) && Math.random() < dt * 1.4) { const nxt = puffs.filter(p => !p.done && p.kind !== 'spark').sort((a, b) => (b.t / b.dur) - (a.t / a.dur))[0]; const bad = puffs.find(p => !p.done && p.kind === 'spark' && p.tl === lane && p.t / p.dur > .5); const want = bad ? (lane + (lane < 2 ? 1 : -1)) : nxt ? (Math.random() < .55 ? nxt.tl : lane + ri(3) - 1) : lane; if (want !== lane) move(want > lane ? 1 : 0); }
+      tg.place(); if (rival && rival.intenta(dt,1.95)) { const nxt = puffs.filter(p => !p.done && p.kind !== 'spark').sort((a, b) => (b.t / b.dur) - (a.t / a.dur))[0]; const bad = puffs.find(p => !p.done && p.kind === 'spark' && p.tl === lane && p.t / p.dur > .5); const want = bad ? (lane + (lane < 2 ? 1 : -1)) : nxt ? (Math.random() < rival.acierto(.78) ? nxt.tl : lane + ri(3) - 1) : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       return t > 25; });
     ready=false; ck.rm(); off(); cursor.visible=arrival.visible=false; puffs.forEach(retirar); tg.rm(); return finish(C, premio, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
 
@@ -876,7 +882,9 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
 const KN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'], KR = ['ichi', 'ni', 'san', 'yon', 'go', 'roku', 'nana', 'hachi', 'kyū'];
 const FORT = [['大吉', 'Daikichi: ¡gran suerte!'], ['中吉', 'Chūkichi: buena suerte'], ['小吉', 'Shōkichi: un poquito de suerte'], ['末吉', 'Suekichi: la suerte llegará después']];
 SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palito de la fortuna indica qué cajón abrir. Busca el <b>mismo kanji</b> y pulsa el cajón de madera o su botón en el panel inferior. Hazlo antes de que se apague la mecha. Son 8 rondas y al principio verás una pista.', how: () => 'Elige el cajón con el mismo kanji',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe0e6', '#fff0f2', '#fffaf4'], 0xcfc6b4, { temple: 'sensoji' }, 'yuki', { floorCol: '#eef1f6', groundCol: '#f2f4f8', fujiTh: -.3 });
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe0e6', '#fff0f2', '#fffaf4'], 0xcfc6b4, { temple: 'sensoji' }, 'yuki', { floorCol: '#eef1f6', groundCol: '#f2f4f8', fujiTh: -.3 });
     const PP = G.FZ_PPROPS, OM = PP.omikuji(KN), cab = OM.g, drawers = OM.drawers; cab.position.set(0, 0, -1.6); sc.add(cab); // mueble de cajones de madera con latón
     const KB = PP.kujiBox(), boxG = KB.g, stick = KB.stick; boxG.position.set(2.5, 0, -.6); boxG.scale.setScalar(.75); sc.add(boxG);
     tallerPremio(sc,'omikuji');
@@ -927,7 +935,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
           if(on) nums.btns[i].querySelector('small').style.visibility='visible';
         }
       };
-      await F.runLoop(st, (t) => { ajustar(); if (t >= think && t <= lim && picked == null) picked = Math.random() < .62 ? cur : ri(9); tLeft = lim - t;
+      await F.runLoop(st, (t) => { ajustar(); if (t >= think && t <= lim && picked == null) picked = Math.random() < rival.acierto(.71) ? cur : ri(9); tLeft = lim - t;
         if(rescate && tLeft>=1 && picked!=null && picked!==cur){
           rescate=false;
           nums.btns[picked].className='bad'; picked=null;
@@ -963,7 +971,9 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
 // ================= 5) Farolito Río Abajo — tōrō nagashi =================
 // Guía tu farolito de papel por el río: pasa por los toriis flotantes y esquiva las rocas.
 SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <b>farol de papel</b> río abajo. Cada arco rojo vale un punto. Las ondas doradas señalan el arco y las turquesa, el paso entre las rocas. Si lees <b>Derecha ×2</b>, pulsa dos veces a la derecha.', how: () => '◀ ▶ para cambiar de carril',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#2a2a5a', '#5a4a8a', '#ffb38a'], 0x3f6b3a, false, 'matsuri', { c: new (T().Vector3)(0, 0, -60), follow: true, fogN: 30, fogF: 160, area: [14, 7, 30] }); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null;
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#2a2a5a', '#5a4a8a', '#ffb38a'], 0x3f6b3a, false, 'matsuri', { c: new (T().Vector3)(0, 0, -60), follow: true, fogN: 30, fogF: 160, area: [14, 7, 30] }); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null;
     sc.fog && (sc.fog.near = 25, sc.fog.far = 70); const river = mesh(new TH.PlaneGeometry(8, 300), Mt(0x3a7ad0, { roughness: .15, metalness: .1 })); river.rotation.x = -Math.PI / 2; river.position.set(0, .02, -140); sc.add(river);
     if (lx) { const L = LU(), sak = [], pin = [], lan = []; river.material = L.waterMat(lx, { deep: '#0a1430' }); river.position.y = .03;
       for (let z = 4; z > -290; z -= 4.2) [-1, 1].forEach(s2 => { (Math.random() < .45 ? pin : sak).push([s2 * rnd(5.2, 7.5), z + rnd(-1.5, 1.5), rnd(.9, 1.25)]); if (Math.random() < .4) lan.push(new TH.Vector3(s2 * 4.5, 0, z)); });
@@ -1042,7 +1052,7 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
       const saltos=Math.abs(dest-lane);
       const giro=(dest>lane?'Derecha':'Izquierda')+(saltos>1?' ×'+saltos:'');
       premio(pts/12,!next?'¡Meta!':saltos?giro:adelanta?'Paso al arco':'¡Sigue!', !!next && !saltos);
-      if (bot(S0) && next && next.z > z - 9 && Math.random() < dt * 4) {
+      if (rival && next && next.z > z - 9 && rival.intenta(dt,4)) {
         if ((danger || ((gate || adelanta) && Math.random() < .5)) && dest !== lane) move(dest > lane ? 1 : 0);
       }
       tg.place(); return z < END; });
@@ -1069,7 +1079,9 @@ const table = (sc, w = 2.4, d = 1.3, x = 0, z = 0) => { const TH = T(), g = new 
 // ================= 6) Grulla Express — origami de memoria =================
 const DIRS = [['◀', 0], ['▲', 1], ['▶', 2], ['▼', 3]], DNOTE = [523, 659, 784, 1047];
 SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón se dice que mil <b>grullas de papel</b> conceden un deseo. Mira las flechas y <b>repítelas en orden</b> para plegar tu grulla. La primera vez que falles verás lo que falta más despacio. Puedes seguir desde ahí.', how: () => 'Repite las flechas en orden',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe6f0', '#fff2f6', '#fffaf6'], 0xd9cb8e, false, 'aki', { fujiTh: .25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 2.4, 1.3, 0, .2); else table(sc, 2.4, 1.3, 0, .2);
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe6f0', '#fff2f6', '#fffaf6'], 0xd9cb8e, false, 'aki', { fujiTh: .25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 2.4, 1.3, 0, .2); else table(sc, 2.4, 1.3, 0, .2);
     const PCOL = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a, 0xc39bff]; const paper = new TH.Group(); paper.position.set(0, .7, .2); sc.add(paper);
     const PF = PA ? PA.paperFold(PB) : null, CT = PA ? [0, 1, 2, 3, 4].map(k => PA.chiyoTex(k)) : null; if (PF) { PF.g.scale.setScalar(.95); paper.add(PF.g); paper.position.y = .69; PF.setTex(CT[0]); }
     const sheet = mesh(new TH.PlaneGeometry(1, 1), Mt(PCOL[0], { side: 2, roughness: .8 })); sheet.rotation.x = -Math.PI / 2; if (PF) sheet.visible = false; paper.add(sheet);
@@ -1129,7 +1141,7 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
             shown = sec;
             premio(good / (TOT - 2), 'Repite ' + (k + 1) + '/' + n + ' · ' + sec + ' s', true);
           }
-          if (t >= think && t < 8 && inp == null) inp = Math.random() < .9 - r * .05 ? seq[k] : ri(4);
+          if (t >= think && t < 8 && inp == null) inp = Math.random() < rival.acierto(.92 - r * .05) ? seq[k] : ri(4);
           return inp != null || t >= 8;
         });
         open = false;
@@ -1221,7 +1233,9 @@ const mandoDe = S0 => {
 
 // ================= 7) Tijeras de Bonsái — tocar los brotes =================
 SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los <b>brotes verdes</b> antes de que desaparezcan. El aro se vacía alrededor del primero que se secará. Toca el brote o señala con la cruceta y confirma. ¡Cuida las <b>flores rosas</b>! Cada flor cortada resta un punto y medio. Tienes 22 segundos.', how: () => 'Corta los brotes y evita las flores',
-  run: async (S0, premio = () => {}, mando) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false, 'haru', { fujiTh: -.25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 3, 1.6, 0, -.3); else table(sc, 3, 1.6, 0, -.3);
+  run: async (S0, premio = () => {}, mando) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false, 'haru', { fujiTh: -.25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 3, 1.6, 0, -.3); else table(sc, 3, 1.6, 0, -.3);
     const PADS = [[-.7, 2.05, -.3], [.75, 1.9, -.3], [0, 2.45, -.3], [-.35, 1.65, -.1], [.4, 2.25, -.15], [.95, 2.3, -.3], [-.9, 2.5, -.3]];
     if (PA) PA.bonsai(PB, sc, PADS); else { const pot = mesh(new TH.BoxGeometry(1.8, .35, .9), Mt(0x2b4a7a, { roughness: .3 })); pot.position.set(0, .86, -.3); sc.add(pot); const soil = mesh(new TH.BoxGeometry(1.7, .04, .8), Mt(0x5a3a20)); soil.position.set(0, 1.04, -.3); sc.add(soil);
     const trunk = [[0, 1.05, -.3, .12, .9, .3], [.18, 1.75, -.3, .09, .7, -.9], [-.1, 1.85, -.3, .08, .6, 1.1]]; trunk.forEach(([x, y, z, r, h, rz]) => { const c = mesh(new TH.CylinderGeometry(r * .7, r, h, 8), Mt(0x6b4423)); c.position.set(x, y + h / 2 - .1, z); c.rotation.z = rz * .5; sc.add(c); });
@@ -1335,7 +1349,7 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
         harvest.material.color.setHex(left < .6 ? 0xffcd42 : 0xbbff68);
       }
       premio((cut - oops * 1.5) / 18, green?.fresco ? 'Brote extra' : green ? '¡Corta verde!' : items.length ? 'Cuida la flor' : 'Mira el árbol', !!green);
-      if (bot(S0) && Math.random() < dt * 1.1) { const it = items.find(i => !i.dead && i.t > .3 && (!i.flower || Math.random() < .05)); if (it) snip(it); } return t > 22; });
+      if (rival && rival.intenta(dt,1.15)) { const it = items.find(i => !i.dead && i.t > .3 && (!i.flower || Math.random() < .05*rival.error)); if (it) snip(it); } return t > 22; });
     done = true; reserva.visible=harvest.visible = false; if (SC) SC.g.visible = false; if (ring) ring.remove(); removeEventListener('pointerdown', onTap, true); ck.rm(); items.forEach(it => sc.remove(it.o)); tg.rm(); return finish(C, premio, mon, (cut - oops * 1.5) / 18, `¡Cortaste ${count(cut, 'brote')}${oops ? ` (y ${oops} flor${oops === 1 ? '' : 'es'})` : ''}!`); } };
 
 // ================= 8) Pincel Maestro — caligrafía shodō =================
@@ -1343,7 +1357,9 @@ const KJ = [['一', 'ichi', 'uno', [[[.14, .5], [.86, .5]]]], ['十', 'jū', 'di
   ['川', 'kawa', 'río', [[[.27, .18], [.25, .55], [.13, .86]], [[.5, .26], [.5, .74]], [[.78, .14], [.8, .9]]]], ['山', 'yama', 'montaña', [[[.5, .1], [.5, .82]], [[.18, .36], [.18, .82], [.82, .82]], [[.82, .36], [.82, .82]]]]];
 const samp = (pl, st = .02) => { const o = []; for (let i = 0; i < pl.length - 1; i++) { const [a, b] = [pl[i], pl[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / st)); for (let k = 0; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
 SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>sigue las flechas</b> del punto rojo al verde. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => '✍️ Pinta sobre la guía',
-  run: async (S0, premio = () => {}, mando) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false, 'yuki', { fujiTh: .2, parts: 'snow', area: [10, 7, 10], c: new (T().Vector3)(0, 0, -12), floorCol: '#eef1f6', groundCol: '#f2f4f8' }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.shodoDesk(PB, sc, 0, .3); else table(sc, 2.4, 1.2, 0, .3);
+  run: async (S0, premio = () => {}, mando) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false, 'yuki', { fujiTh: .2, parts: 'snow', area: [10, 7, 10], c: new (T().Vector3)(0, 0, -12), floorCol: '#eef1f6', groundCol: '#f2f4f8' }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.shodoDesk(PB, sc, 0, .3); else table(sc, 2.4, 1.2, 0, .3);
     mon.position.set(-1.9, 0, 1); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.2, 0), 5, 2); st.camP.copy(st.camT);
     const wrap = div(PA ? 'fzpa-sheet' : 'fzp-paper', ''); if (!PA) wrap.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);z-index:6;background:#fffdf5;border-radius:10px;box-shadow:0 10px 30px #0004;border:8px solid #6b4423;touch-action:none';
     const S = Math.round(Math.min(innerWidth * .82, innerHeight * .58, 460)), cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.cssText = `width:${S}px;height:${S}px;display:block;touch-action:none`; let felt = wrap; if (PA) { felt = document.createElement('div'); felt.className = 'felt'; wrap.appendChild(felt); } felt.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
@@ -1447,7 +1463,8 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     for (let k = 0; k < KJ.length && !timeUp; k++) { const [ch, rd, mean, strokes] = KJ[k]; done = []; cap.innerHTML = `${ch} · <span style="color:#c8202a">${rd}</span>`; let sum = 0, repaso=true;
       for (let j = 0; j < strokes.length && !timeUp; j++) { premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Trazo ' + (j + 1) + '/' + strokes.length);
         guide = strokes[j]; num = j + 1; pts = null; res = null; paint();
-        if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide, .03), nz = rnd(.01, .03), ox = rnd(-.06, .06), oy = rnd(-.06, .06); pts = []; for (const [x, y] of sp) { pts.push([x + ox + rnd(-nz, nz), y + oy + rnd(-nz, nz)]); ink(); await sleep(25); } res = pts; tip(null); }
+        if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide, .03), nz = rnd(.01, .03)*rival.error;
+          const margen=.06*rival.error, ox=rnd(-margen,margen), oy=rnd(-margen,margen); pts = []; for (const [x, y] of sp) { pts.push([x + ox + rnd(-nz, nz), y + oy + rnd(-nz, nz)]); ink(); await sleep(25); } res = pts; tip(null); }
         await F.runLoop(st, (t, dt) => { if (mando) pen(dt); return res || timeUp; }); if (!res) break; const q = grade(guide, res);
         // Una pincelada incompleta por signo se puede rehacer conservando
         // las trazadas correctamente. El reloj sigue contando durante el aviso.
@@ -1467,7 +1484,9 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
 // ================= 9) Té sin Derramar — equilibrio =================
 const CUP = '<svg class="fzp-tag-cup" viewBox="0 0 16 14"><path d="M2 3h12l-1.4 8.2a2 2 0 0 1-2 1.8H5.4a2 2 0 0 1-2-1.8z" fill="#7f9a6a" stroke="#3a281a" stroke-width="1.2"/><ellipse cx="8" cy="3" rx="6" ry="1.4" fill="#c9c84a" stroke="#3a281a" stroke-width="1"/></svg>';
 SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <b>té</b> al jardín. Mantén pulsada la dirección iluminada y <b>suelta cuando la burbuja vuelva al verde</b>. Las hojas avisan del viento. Si te inclinas demasiado, se derramará el té. Tras una ráfaga, aguanta un segundo en el centro y recuperarás hasta un 2%.', how: () => 'Mantén ◀ ▶ y suelta en el verde',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false, 'aki', { c: new (T().Vector3)(0, 0, -16), follow: true, area: [12, 7, 20] }); const PT = G.FZ_PARTS;
+  run: async (S0, premio = () => {}) => {
+    const rival = G.FZ_PULSO_PUESTO(S0);
+    const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false, 'aki', { c: new (T().Vector3)(0, 0, -16), follow: true, area: [12, 7, 20] }); const PT = G.FZ_PARTS;
     tallerPremio(sc,'bandeja');
     const LEN = 34; for (let k = 0; k < 30; k++) { const s2 = mesh(new TH.CylinderGeometry(rnd(.35, .45), .45, .12, 9), Mt(0xb8b0a0, { flatShading: true })); s2.position.set(Math.sin(k * .5) * .3, .06, -k * 1.2); sc.add(s2); }
     if (lx) { const L = LU(), mp = [], pn = [], bs = []; for (let z = 2; z > -LEN - 6; z -= 2.6) [-1, 1].forEach(sx => { const r0 = Math.random(); if (r0 < .25) L.toro(lx, sx * rnd(2.2, 2.8), z, 1); else (r0 < .45 ? pn : r0 < .65 ? bs : mp).push([sx * rnd(3.6, 5.2), z + rnd(-1, 1), rnd(.8, 1.05)]); });
@@ -1509,7 +1528,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       mon.position.set(Math.sin(paso*.5)*.3,.12+.041*Math.pow(Math.sin(Math.PI*paso),2),z);
       gT -= dt; if (gT < 1.1 && !warn) { gDir = Math.random() < .5 ? -1 : 1; warn = 1; B.gust(sc, gDir, new TH.Vector3(mon.position.x, 1.4, z - .6)); C.tone(520, 0, .25, 'sine', .025); } if (gT < 0) { recovery = true; steady = 0; gust = gDir * (1 + Math.min(.6, t * .02)); gT = rnd(3.2, 4.6); warn = null; } gust *= Math.pow(.25, dt);
       const drift = .32 * Math.sin(t * .9) + .22 * Math.sin(t * 2.3 + 1) + gust, inp = hold[1] - hold[0];
-      if (bot(S0)) { bt -= dt; if (bt <= 0) { bt = rnd(.25, .5); const e2 = a + drift * .15; hold[0] = e2 > .2 ? 1 : 0; hold[1] = e2 < -.2 ? 1 : 0; if (Math.random() < .3) { hold[0] = hold[1] = 0; } } }
+      if (rival) { bt -= dt; if (bt <= 0) { bt = rnd(.22, .43)*rival.error; const e2 = a + drift * .15; hold[0] = e2 > .2 ? 1 : 0; hold[1] = e2 < -.2 ? 1 : 0; if (Math.random() < .3) { hold[0] = hold[1] = 0; } } }
       // Frenado suave al soltar cerca del centro. Las ráfagas siguen
       // exigiendo una corrección y nunca se compensa una caída libre.
       const freno=!inp && Math.abs(a)<OK ? a*.64*(1-Math.abs(a)/OK):0;

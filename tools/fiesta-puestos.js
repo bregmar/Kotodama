@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const bloque = (archivo,desde,hasta,retorno,contexto={})=>{
-  const texto=fs.readFileSync(require.resolve('../fiesta-minis-'+archivo+'.js'),'utf8');
+  const texto=fs.readFileSync(require.resolve('../fiesta-minis'+(archivo==='3'?'3':'-'+archivo)+'.js'),'utf8');
   const a=texto.indexOf(desde), b=texto.indexOf(hasta,a);
   assert(a>=0 && b>a,archivo+' '+desde);
   return vm.runInNewContext(texto.slice(a,b)+'\n'+retorno,contexto);
@@ -58,4 +58,29 @@ for(const hz of [30,60,120]){
   }
   assert.equal(vueltas,1); assert(ctx.path>1.6);
 }
-console.log('Sōmen, Nube Veloz, Bonsái, Pincel y recuperación de Cucharón (30/60/120 Hz) correctos.');
+
+// La probabilidad acumulada de intentar una acción no depende del refresco.
+{
+  const azar = Object.create(Math);
+  const niveles = [1,2,3];
+  let medida;
+  azar.random = () => medida;
+  const crear = bloque('3','const pulsoPuesto =','const soloTap =','pulsoPuesto',
+    {G:{},cpu:p=>p.nivel,Math:azar});
+  assert.equal(crear({nivel:0}),null);
+  const rivales=niveles.map(nivel=>crear({nivel}));
+  for(const [i,rival] of rivales.entries()) {
+    assert.ok(rival.acierto(.9)<=1 && rival.acierto(.1)>=0);
+    if (i>0) {
+      assert.ok(rival.acierto(.75)>rivales[i-1].acierto(.75));
+      assert.ok(rival.error<rivales[i-1].error);
+    }
+    for(const hz of [30,60,120]) {
+      const p=1-Math.exp(-3*rival.ritmo/hz);
+      medida=p-1e-6; assert.ok(rival.intenta(1/hz,3));
+      medida=p+1e-6; assert.ok(!rival.intenta(1/hz,3));
+      assert.ok(Math.abs(1-(1-p)**hz-(1-Math.exp(-3*rival.ritmo)))<1e-10);
+    }
+  }
+}
+console.log('Puestos · CPU, Sōmen, Nube Veloz, Bonsái, Pincel y Cucharón a 30, 60 y 120 Hz correctos.');
