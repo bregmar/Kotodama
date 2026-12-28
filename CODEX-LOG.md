@@ -6,6 +6,14 @@
 - Pasaron las 78 pruebas de Fiesta y la comprobación de sintaxis. En Chromium se actualizó desde v442, se conservó la muestra multimedia y se comprobaron los 22 archivos JS y CSS modificados sin red. La pantalla inicial abrió sin errores a 1180 × 820, 820 × 1180 y 390 × 844 con la versión 2.39.
 - Para Claude quedan 25 rondas en iPad físico, con mando Bluetooth, tacto y sonido, a velocidad normal. Revisar la manga de Yukata y el guante del samurái en perfil, y contrastar las pistas con la primera partida en familia. [Guía de medición](docs/revision/fiesta-sesion444/README.md) y [resultados de las simulaciones](docs/revision/fiesta-sesion444/RESULTADOS.md).
 
+## 2026-12-28 · [PR #825](https://github.com/bregmar/Kotodama/pull/825) · Fiesta · El despertar de los diez tableros y el camino de carpas del Kinkaku-ji
+
+- Cada tablero cambia durante la partida con una ceremonia propia. Diez visitantes mitológicos tienen una posibilidad de aparecer y su visita se recuerda al guardar.
+- Las carpas del lago abren una ruta temporal al atardecer. El camino respeta el sentido, los peajes del tablero, el consejo de ruta y la reanudación de la partida.
+- Modelos de Three dibujados en código. Lámina de las diez figuras en docs/revision/fiesta-despertar445/visitantes.jpg.
+- node tools/fiesta-despertar.js. Simulación de los diez grafos durante 25 rondas, reversa y movimiento reducido. Capturas a 1180, 390 y 820 px, de 821 a 831, de 727 a 736 y de 803 a 815 llamadas de dibujo respectivamente, con las mismas 75 texturas.
+- Pendiente para Claude. Recorrer la ruta temporal y reanudar una partida en iPad. Revisar la iluminación con brillo bajo y la duración de la visita.
+
 ## 2026-12-28 · [PR #814](https://github.com/bregmar/Kotodama/pull/814) · Fiesta · Gestos de victoria y corrección de las patas de Kitsune y Komaun
 
 - Separa las colas de los huesos de las extremidades. En Kitsune y Komaun el antebrazo y la mano izquierdos pasan de cero a 79 y 36 vértices de influencia dominante respectivamente.
