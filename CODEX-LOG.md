@@ -31,6 +31,14 @@
 - Se probaron 126 recorridos sintéticos y doce perfiles de movimiento secundario. Comparativa sobre una rampa controlada con los modelos reales de Neko, Kitsune, Ryū y Kodama. Pasaron las regresiones de zancada, memoria de caras, espera, pausa, viaje y recepción.
 - Pendiente para Claude. Revisar en el iPad las pendientes de los puentes y los cambios de dirección en las casillas compartidas. kFzTerreno en 0 permite aislar la adaptación del apoyo.
 
+## 2026-12-28 · [PR #819](https://github.com/bregmar/Kotodama/pull/819) · Fiesta · Protección del mando entre escenas e informe familiar por minijuego
+
+- Evita que el último toque del mando active Salir al entrar en un minijuego o busque una plaza al cerrar la partida. Se conservan los menús de pausa y los controles al aparecer.
+- Gestiona los errores de Web Audio al decodificar una pista incompleta en música, premios, tienda y final de prueba. Incluye las pistas de RPG que precarga la aplicación al abrir. No se cambian archivos de sonido.
+- El panel opcional ?rendimiento=1 anota por separado la duración, las entradas y los fallos de cada minijuego. Se pueden valorar las ganas de repetir, la comprensión y la dificultad, y guardar un CSV local sin nombres. Las capturas usan respuestas simuladas.
+- Pasaron las pruebas de almacenamiento y recuperación del medidor, con 25 rondas simuladas. En Chromium se comprobaron 25 cambios de escena con 25 acciones y cero salidas accidentales. Con tres respuestas de audio vacías se pasó de tres errores sin gestionar a cero.
+- Pendiente para Claude. Hacer 25 rondas en Kinkaku-ji a velocidad normal, con música, altavoces del iPad y mando Bluetooth junto a un jugador táctil. Exportar los dos informes antes de Finalizar. Ver la guía de prueba en docs/revision/fiesta-sesion444/README.md.
+
 ## 2026-12-28 · [PR #793](https://github.com/bregmar/Kotodama/pull/793) · Publicación de Kotodama 2.36 (v440) · Siete mejoras de Fiesta
 
 - Integra #786, #787, #788, #789, #790, #791, #792. Sincroniza version.json y sw.js en v440. Pasaron los 60 programas de prueba de Fiesta y la sintaxis de todos los archivos JavaScript modificados. Se compararon 3.000 partidas simuladas por reglamento, se completaron 16 partidas de minijuegos en Chromium y se verificó la lógica de diez rondas de Shibuya con cuatro CPU, 40 turnos y 11 minijuegos, sin dibujar cada fotograma. Los cuatro terminaron con sello. Se probaron 104 combinaciones de toma e idioma sin saturación en la muestra y 144 repartos de oro en cuatro formatos. La migración local de v439 a v440 conservó la caché multimedia y los 13 archivos de juego quedaron disponibles sin conexión. Las capturas son de Chromium. Queda la medición en iPad físico.
