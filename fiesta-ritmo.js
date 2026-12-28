@@ -35,6 +35,13 @@ const R = G.FZ_RITMO = {
 // La ayuda se aplica al adversario automático. Nunca se inventa una
 // pulsación que pueda gastar un turno o adelantar el siguiente paso.
 let ronda;
+// La bonificación de estos retos amplifica las diferencias pequeñas de
+// cadencia. El índice 0 queda libre para las manos de quien juega.
+const pulsosEspeciales = {
+  'g:daruma': [1, .76, .82, .94],
+  'd:cuerda': [1, .82, .90, .96],
+  'g:carritos': [1, .91, .94, .98]
+};
 const ayudas = (S0, M) => {
   const pl = S0?.pl || [];
   const nivel = pl.map(p => R.ayuda(p));
@@ -44,6 +51,7 @@ const ayudas = (S0, M) => {
   return {
     nivel:Math.max(0,...nivel),
     aliado:p => aliados?.some(ids => ids.includes(pl.indexOf(p))),
+    pulsos:pulsosEspeciales[S0?.st?.edicion],
     repetir:M === G.FZ_MINI?.daruma || M === G.FZ_MINI?.carritos || M === G.FZ_DUEL?.cuerda
   };
 };
@@ -61,8 +69,9 @@ const wrapCpu = () => {
       const base = habilidad(c,t,v);
       // Compensa la cadencia sólo en los tres juegos de toque continuo.
       // Se ajusta al preparar la CPU, sin temporizadores entre pulsaciones.
-      if (!c || t !== 'f' || !G.FZ_CURM || !ronda?.repetir || !ronda.nivel) return base;
-      return base * (ronda.nivel === 2 ? .70 : .82);
+      if (!c || t !== 'f' || !G.FZ_CURM || !ronda?.repetir) return base;
+      const ajuste = ronda.pulsos?.[c] || 1;
+      return base * ajuste * (ronda.nivel === 2 ? .70 : ronda.nivel ? .82 : 1);
     };
     G.FZ_K._rt = 1;
   }

@@ -296,7 +296,7 @@
     if (especial?.regla) {
       lines[0] += ' ' + especial.regla;
       if (key === 'g:arbol') lines[2] = 'Salta hacia el daruma para asegurar el apoyo.';
-      if (key === 'g:daruma') lines[2] = 'Aprovecha el brillo de la válvula. ¡No pares!';
+      if (key === 'g:daruma') lines[2] = 'Cada diez pulsaciones aparece «¡Aire!». El siguiente toque vale tres, aunque tardes.';
       if (key === 'g:pachinko') lines[2] = 'Pulsa {A} para soltar la canica cuando la flecha se ponga dorada.';
       if (key === 'g:gomi') lines[3] = 'Los fallos restan un punto y vuelven para repasar.';
       if (key === 'd:cuerda') lines[1] = 'Pulsa {A} muchas veces. Reserva energía para el final.';
