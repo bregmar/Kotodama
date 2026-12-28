@@ -579,6 +579,194 @@ const PR = (() => { const TH = () => T(), RW = 1000;
   const puff = (st, col, op = .5) => { const s = new (TH().Sprite)(new (TH().SpriteMaterial)({ map: st.glow, color: col, transparent: true, opacity: op, depthWrite: false })); return s; };
   return { lathe, tex, freshTex, mat, add, noise, wood, woodM, felt, sign, kanji, fitH, ICO, chochin, puff }; })();
 
+// Los cuatro yatai comparten un tejido teñido a mano. Se dibuja una vez
+// al montar el puesto, sin actualizar la textura durante la partida.
+const tapizYatai = (sc, id, w, h, x, y, z, vertical = false) => {
+  if (G.FZ_DRESS?.on === false) return;
+  const TH = T(), tiro = id === 'shateki', agua = id === 'kingyo', hielo = id === 'kakigori';
+  const [base, claro, hilo, borde] = {
+    shateki:['#461532','#b52d4a','#ffd688','#731839'],
+    kingyo:['#132858','#197f97','#adebdf','#114576'],
+    takoyaki:['#74162e','#db3b30','#ffe491','#471c35'],
+    kakigori:['#164f89','#48c7c7','#e7fcf2','#1868a8']
+  }[id];
+  const map = PR.freshTex(1024, tiro ? 128 : 768, (c, a, b) => {
+    const grad = c.createLinearGradient(0,0,0,b);
+    grad.addColorStop(0,base); grad.addColorStop(.4,claro); grad.addColorStop(1,base);
+    c.fillStyle = grad; c.fillRect(0,0,a,b);
+    c.lineWidth = 2;
+    // Olas seigaiha a dos tintas. La seda queda más oscura bajo la mesa.
+    for (let j=-1;j<b/26+2;j++) for (let i=-1;i<17;i++) {
+      const px = i*64+(j&1)*32, py = j*26;
+      c.beginPath(); c.arc(px,py,32,Math.PI,2*Math.PI);
+      c.fillStyle=grad; c.fill();
+      c.strokeStyle=hilo+'45';
+      for (let r=6;r<=32;r+=8) { c.beginPath(); c.arc(px,py,r,Math.PI,2*Math.PI); c.stroke(); }
+    }
+    const rect=(d,l,color) => { c.lineWidth=l; c.strokeStyle=color; c.strokeRect(d,d,a-2*d,b-2*d); };
+    rect(10,20,borde); rect(6,4,hilo); rect(21,3,hilo); rect(30,2,hilo+'b0');
+    // Escudo de cada puesto. Sombrilla de ocho gajos, flor, diana o burbujas.
+    const emblema = (px,py,r) => {
+      c.save(); c.translate(px,py); c.scale(r,r);
+      const disco = (x,y,s,col) => { c.fillStyle=col; c.beginPath(); c.arc(x,y,s,0,Math.PI*2); c.fill(); };
+      disco(0,0,1,hilo); disco(0,0,.91,borde);
+      if (tiro) {
+        disco(0,0,.67,hilo); disco(0,0,.45,claro); disco(0,0,.21,hilo);
+      } else if (agua) {
+        disco(-.18,.19,.47,hilo); disco(-.12,.13,.34,borde);
+        disco(.36,-.38,.22,hilo); disco(-.21,-.54,.12,hilo);
+      } else {
+        const n = hielo ? 8 : 5;
+        for (let i=0;i<n;i++) {
+          c.rotate(Math.PI*2/n); c.beginPath();
+          c.ellipse(0,-.47,hielo ? .11 : .23,.31,0,0,Math.PI*2); c.fillStyle=hilo; c.fill();
+        }
+        disco(0,0,.15,hilo);
+      }
+      c.restore();
+    };
+    if (tiro) {
+      for (let i=0;i<8;i++) emblema(64+i*128,64,28);
+    } else {
+      for (const px of [86,a-86]) for (const py of [94,b/2,b-94]) emblema(px,py,38);
+      const shadow=c.createRadialGradient(a/2,b/2,120,a/2,b/2,395);
+      shadow.addColorStop(0,'#1d103fc4'); shadow.addColorStop(.8,'#1d103f83'); shadow.addColorStop(1,'#1d103f00');
+      c.fillStyle=shadow; c.fillRect(0,0,a,b);
+    }
+  });
+  const lienzo = PR.add(sc, new TH.PlaneGeometry(w,h), PR.mat(0xffffff,{map,roughness:.92,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.23}),x,y,z,vertical?0:-Math.PI/2);
+  lienzo.castShadow=false;
+};
+
+// El ancho se mide a la altura de la acción, no a la del horizonte. El ajuste
+// de la escena se rehace al girar el móvil y deja libre el botón táctil.
+const planoYatai = (st, at, d, h, ancho, frente) => {
+  let aspecto;
+  const ajustar = () => {
+    if (aspecto === st.cam.aspect) return;
+    aspecto = st.cam.aspect;
+    const minimo = ancho/(2*Math.tan(st.cam.fov*Math.PI/360)*aspecto)+frente;
+    const zoom = Math.max(1,minimo/Math.hypot(d,h));
+    st.look(at,d*zoom/(st.portrait?1.3:1),h*zoom/(st.portrait?1.25:1));
+  };
+  ajustar(); st.camP.copy(st.camT);
+  return ajustar;
+};
+
+// Un lote sin sombras para todos los pequeños objetos de cada tenderete.
+const puestoYatai = (sc, id) => {
+  if (!G.FZ_FX2 || G.FZ_DRESS?.on === false) return;
+  const B = G.FZ_FX2.B(), laca = 0x632239, miel = 0xffc64b;
+  const farol = (x,z,tono) => {
+    B.add('cyl12',x,.10,z,.7,.2,.7,laca);
+    B.add('cyl12',x,.19,z,.6,.07,.6,miel);
+    B.add('sph',x,.71,z,.82,1.08,.82,tono);
+    for (const lado of [-1,1]) {
+      B.add('cyl12',x,.71+lado*.47,z,.45,.12,.45,laca);
+      B.add('cyl12',x,.71+lado*.37,z,.62,.045,.62,miel);
+    }
+    B.add('sph',x,1.33,z,.18,.16,.18,miel);
+  };
+  if (id === 'takoyaki') {
+    // Placa lacada, bandeja de salsas y brochetas de dango.
+    B.add('box',2.93,.035,-.56,.94,.06,1.4,laca);
+    B.add('box',-2.95,.065,-.25,.95,.12,2,laca);
+    B.add('box',-2.95,.135,-.25,.85,.04,1.9,0xffcf81);
+    for(let i=0;i<2;i++){
+      const x=-3.14+i*.38;
+      B.add('cyl',x,.27,-.23,.04,1.57,.04,0xeaba71,0,Math.PI/2);
+      [0xf37799,0xfff0cc,0x93d651].forEach((col,j)=>B.add('sph',x,.33,-.77+j*.39,.36,.36,.36,col));
+    }
+    for (const lado of [-1,1]) {
+      farol(lado*3.1,-2.61,0xff823d);
+      for (let i=-4;i<=4;i++) B.add('sph',lado*2.15,.84,i*.47,.10,.08,.10,miel);
+    }
+  } else if (id === 'kingyo') {
+    for (const lado of [-1,1]) {
+      farol(lado*2.78,-2.12,lado>0?0xff9652:0xff5463);
+      // Lotos de papel junto a las linternas.
+      const x=lado*3.22;
+      for(let j=0;j<7;j++){
+        const a=j*2*Math.PI/7;
+        B.add('sph',x+Math.sin(a)*.24,.15,-.6+Math.cos(a)*.24,.26,.14,.53,j%2?0xff93ad:0xffdfd1,a,-.34);
+      }
+      B.add('hemi',x,.15,-.6,.38,.38,.38,miel);
+    }
+  } else if (id === 'kakigori') {
+    // Sombrillas de papel con varillas de bambú. Dos capas escalonadas
+    // dejan libre todo el recorrido de la máquina y de los bloques de hielo.
+    for(const lado of [-1,1]){
+      const x=lado*4.3,z=-2.5;
+      B.add('cyl',x,1.39,z,.12,2.78,.12,0x975e3e);
+      B.add('cyl12',x,.08,z,.67,.16,.67,laca);
+      B.add('cone',x,2.71,z,4.52,.94,4.52,lado>0?0x31abc1:0xef4550);
+      B.add('cone',x,2.82,z,3.8,.85,3.8,0xfff3cf);
+      B.add('cone',x,2.96,z,2.68,.64,2.68,lado>0?0x1688ac:0xd83e5c);
+      B.add('cyl12',x,3.33,z,.19,.18,.19,miel);
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5;
+        B.seg([x,3.3,z],[x+2.25*Math.sin(a),2.27,z+2.25*Math.cos(a)],.019,.019,0xf6c783,'cyl6');
+      }
+    }
+  }
+  sc.add(B.mesh({cast:false}));
+};
+
+// La tina es poco profunda. Un velo de cáusticas deja leer las siluetas de
+// los peces y las dos ondas nacen en el punto exacto donde entró la red.
+const aguaKingyo = (sc, TH) => {
+  const geo = new TH.CircleGeometry(2.46,48);
+  const u = { reloj:{value:0}, pulso:{value:new TH.Vector3(0,0,9)}, acierto:{value:0} };
+  const shader = G.FZ_PAIS && localStorage.kFzAgua !== '0';
+  const mat = shader ? new TH.ShaderMaterial({
+    transparent:true, depthWrite:false, uniforms:u,
+    vertexShader:`varying vec2 p;
+      void main(){p=vec2(position.x,-position.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p;
+      uniform float reloj,acierto;
+      uniform vec3 pulso;
+      void main(){
+        float r=length(p);
+        vec2 q=4.*p+.44*sin(3.2*p.yx+reloj);
+        float luz=abs(sin(q.x+.52*reloj)+cos(q.y-.72*reloj));
+        float reflejo=(1.-smoothstep(.01,.13,luz))*(.5+.5*sin(p.x*3.+p.y*2.+reloj));
+        float orilla=smoothstep(1.76,2.46,r);
+        vec3 c=mix(vec3(.015,.31,.52),vec3(.18,.94,.87),orilla);
+        c+=vec3(.45,.7,.76)*reflejo;
+        float d=length(p-pulso.xy)-.24-pulso.z*2.15;
+        float aro=(1.-smoothstep(.012,.052,min(abs(d),abs(d+.25))))*(1.-smoothstep(.04,.77,pulso.z));
+        c=mix(c,mix(vec3(.8,.96,1.),vec3(1.,.81,.22),acierto),aro);
+        gl_FragColor=vec4(c,.21+.18*orilla+.24*reflejo+.48*aro);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }) : PR.mat(0x56dadf,{roughness:.2,transparent:true,opacity:.27,depthWrite:false});
+  const agua = new TH.Mesh(geo,mat);
+  agua.rotation.x=-Math.PI/2; agua.position.y=.66; agua.renderOrder=2; sc.add(agua);
+  return {
+    tick(t,dt){ u.reloj.value=t; u.pulso.value.z+=dt; },
+    tocar(p,bien){ u.pulso.value.set(p.x,p.z,0); u.acierto.value=bien?1:0; }
+  };
+};
+
+// En el instante de un acierto se encienden únicamente los remaches del
+// premio ganado. El color por vértice evita crear luces o materiales por tiro.
+const lucesShateki = (sc,TH) => {
+  if(!G.FZ_FX2 || G.FZ_DRESS?.on === false) return ()=>{};
+  const B=G.FZ_FX2.B();
+  // El premio mayor se entrega al sexto acierto, como indica el marcador.
+  PR.add(sc,new TH.BoxGeometry(3.84,.32,.12),PR.mat(0x9d5429,{emissive:0x552411}),0,3.79,.86).castShadow=false;
+  for(let i=0;i<6;i++) B.add('sph',(i-2.5)*.62,3.8,.93,.22,.22,.10,0x542040);
+  const luces=B.mesh({cast:false,mat:new TH.MeshBasicMaterial({vertexColors:true})});
+  sc.add(luces);
+  const col=luces.geometry.attributes.color, n=col.count/6, oro=new TH.Color(0xffed75);
+  return hits=>{
+    if(hits>6) return;
+    for(let i=(hits-1)*n;i<hits*n;i++) col.setXYZ(i,oro.r,oro.g,oro.b);
+    col.needsUpdate=true;
+  };
+};
+
 // ---------- Shateki: puesto de tiro con estantes de fieltro, toldo de rayas, letrero 射的 y escopeta de corcho ----------
 const shatekiStall = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.add(g);
   const wd = P.woodM('#8a5a32', '#4a2a10'), dk = P.woodM('#4a2c18', '#22120a', .5), gold = P.mat(0xd8a640, { metalness: .8, roughness: .3 });
@@ -587,7 +775,7 @@ const shatekiStall = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.ad
   P.add(g, new TH.BoxGeometry(8.4, 3.4, .14), P.mat(0xffffff, { map: back, roughness: .85 }), 0, 2.15, -.75);
   // estantes de fieltro con orilla dorada (arriba de cada uno se paran los premios)
   [1.6, 2.4].forEach(y => { const top = P.mat(0xffffff, { map: P.felt(), roughness: .95 }); P.add(g, new TH.BoxGeometry(8.2, .14, 1.15), [wd, wd, top, wd, wd, wd], 0, y, .05);
-    P.add(g, new TH.BoxGeometry(8.24, .06, .04), gold, 0, y + .04, .64); P.add(g, new TH.BoxGeometry(8.2, .26, .06), P.mat(0xffffff, { map: P.felt(), roughness: .95 }), 0, y - .14, .62);
+    P.add(g, new TH.BoxGeometry(8.24, .06, .04), gold, 0, y + .04, .64); P.add(g, new TH.BoxGeometry(8.2, .14, .06), P.mat(0xffffff, { map: P.felt(), roughness: .95 }), 0, y - .07, .62);
     for (let x = -3.6; x <= 3.6; x += 2.4) P.add(g, new TH.BoxGeometry(.14, .4, .14), dk, x, y - .27, -.35); });
   // postes, travesaño y toldo de rayas rojo/blanco con orilla ondulada
   [-4.3, 4.3].forEach(x => { P.add(g, new TH.CylinderGeometry(.13, .15, 4.8, 12), dk, x, 2.4, .75); P.add(g, new TH.CylinderGeometry(.13, .15, 4.8, 12), dk, x, 2.4, -.75); P.add(g, new TH.CylinderGeometry(.18, .2, .14, 12), gold, x, 4.2, .75); });
@@ -656,7 +844,13 @@ const toy3d = (k) => { const TH = T(), P = PR, g = new TH.Group(), S = (c, o) =>
       add(P.lathe([[0, 0], [.03, .02], [.12, .12], [.24, .22], [.25, .26], [.2, .3], [.06, .32], [.05, .4], [.04, .48], [0, .48]], 32), S(0xffffff, { map: rings, roughness: .25 }));
       add(new TH.ConeGeometry(.025, .06, 10), S(0x9aa0a8, { metalness: .9, roughness: .2 }), 0, -.02, 0, Math.PI); h = .5; }
   }
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); const f = PR.fitH(g, h * .95); const out = new TH.Group(); f.position.y = -.28; out.add(f); return out; };
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  // La balda baja sólo tiene .59 libres. Reservar otro .09 por la
+  // perspectiva del canto, con el origen en la base real del juguete.
+  const f = PR.fitH(g,Math.min(h*.95,k%2 ? .86 : .5));
+  const out = new TH.Group(); f.position.y = -.28; out.add(f);
+  return out;
+};
 // pececito dorado 3D (mira hacia +x): escamas pintadas, cola de velo translúcida, aletas y ojos con brillo; variantes wakin, kohaku, calicó, demekin negro y dorado
 const goldfish = (k) => { const TH = T(), P = PR, g = new TH.Group(), v = k % 5, CV = [['#ff5a1a', '#ffb070', '#ff8a3a'], ['#ffffff', '#ff3b1f', '#ffd0c0'], ['#f4f0e8', '#ff6a1a', '#2a2a3a'], ['#20202a', '#3a3a4a', '#6a6a7a'], ['#ffb01a', '#ffe070', '#ffd040']][v];
   const skin = P.tex('kgf' + v, 256, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, CV[0]); gr.addColorStop(.62, CV[0]); gr.addColorStop(1, '#fff6e8'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
@@ -686,7 +880,7 @@ const makePoi = () => { const TH = T(), P = PR, g = new TH.Group(), pk = P.mat(0
 // tina de kingyo-sukui (plástico azul con labio enrollado) y fondo con piedritas
 const kingyoTub = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.add(g);
   const tm = P.mat(0x3d8bff, { roughness: .22, metalness: .05, side: 2 }); P.add(g, P.lathe([[0, .02], [2.25, .02], [2.42, .1], [2.5, .55], [2.6, .63], [2.66, .66], [2.6, .7], [2.52, .68], [2.44, .6], [2.3, .16], [2.1, .1], [0, .1]], 64), tm);
-  const bed = P.tex('kbed', 256, 256, (c, w, h) => { c.fillStyle = '#5ab4ff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 240; i++) { c.fillStyle = ['#e8f0ff', '#8ac8ff', '#ffffff', '#4a9ae8'][i % 4]; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 1.5 + Math.random() * 3, Math.random() * 3, 0, 7); c.fill(); } c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 30; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 8 + Math.random() * 16, Math.random() * 3, Math.random() * 3 + 2); c.stroke(); } });
+  const bed = P.tex('kbed', 256, 256, (c, w, h) => { c.fillStyle = '#2599b7'; c.fillRect(0, 0, w, h); for (let i = 0; i < 240; i++) { c.fillStyle = ['#4fb8c8', '#339fbe', '#50bcc7', '#258bab'][i % 4]; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 1.5 + Math.random() * 3, Math.random() * 3, 0, 7); c.fill(); } c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; for (let i = 0; i < 30; i++) { c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 8 + Math.random() * 16, Math.random() * 3, Math.random() * 3 + 2); c.stroke(); } });
   P.add(g, new TH.CircleGeometry(2.3, 48), P.mat(0xffffff, { map: bed, roughness: .6 }), 0, .2, 0, -Math.PI / 2);
   // tarima de madera debajo y cubetitas para llevar los peces
   P.add(g, new TH.CylinderGeometry(2.9, 3, .04, 48), P.woodM('#7a4a26', '#3a1e0a'), 0, .005, 0);
@@ -700,16 +894,36 @@ const ripple = (st, sc, at, col = 0xffffff) => { const TH = T(), r = new TH.Mesh
 
 // SOLO 1) Shateki: tiro al blanco del festival
 SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por el estante. Toca cuando uno esté dentro de la mira para tumbarlo con el corcho. 20 segundos.', how: () => '👆 Toca con el premio en la mira',
-  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x8a8478); mon.position.set(0, 0, 3); mon.rotation.y = Math.PI;
-    shatekiStall(sc); const gun = corkGun(); gun.position.set(1.75, 1.25, 1.7); gun.scale.setScalar(1.05); sc.add(gun);
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x8a8478); mon.position.set(-1.04, 0, 2.92); mon.rotation.y = 2.65;
+    const puesto = shatekiStall(sc);
+    tapizYatai(sc,'shateki',8.2,.89,0,.54,1.93,true);
+    const encender = lucesShateki(sc,TH);
+    // El toldo dejaba el blanco a oscuras. El reflejo de las linternas se
+    // integra en los materiales del puesto, sin modificar la luz del personaje.
+    const realzar = (grupo, brillo) => {
+      const vistos = new Set();
+      grupo.traverse(o => {
+        if (!o.isMesh) return;
+        for (const m of Array.isArray(o.material)?o.material:[o.material]) {
+          // Los daruma de adorno reutilizan su material con el tablero.
+          if (!m?.emissive || m.envMap || m.vertexColors || vistos.has(m) || m.emissive.getHex()!==0) continue;
+          vistos.add(m);
+          m.emissive.copy(m.color);
+          m.emissiveMap=m.map;
+          m.emissiveIntensity=brillo;
+        }
+      });
+    };
+    realzar(puesto,.43);
+    const gun = corkGun(); gun.position.set(1.75, 1.25, 1.7); gun.scale.setScalar(1.05); sc.add(gun);
     // mira dorada/roja que brilla (aros, marcas y punto)
     const aim = new TH.Group(), am = (c, o) => new TH.MeshBasicMaterial(Object.assign({ color: c, transparent: true, depthWrite: false }, o || {}));
     aim.add(new TH.Mesh(new TH.RingGeometry(.36, .43, 48), am(0xff2d48))); aim.add(new TH.Mesh(new TH.RingGeometry(.43, .46, 48), am(0xffffff, { opacity: .85 }))); aim.add(new TH.Mesh(new TH.RingGeometry(.18, .2, 32), am(0xffd45a, { opacity: .9 })));
     [0, 1, 2, 3].forEach(q => { const t = new TH.Mesh(new TH.PlaneGeometry(.05, .2), am(0xff2d48)); const a = q * Math.PI / 2; t.position.set(Math.cos(a) * .56, Math.sin(a) * .56, 0); t.rotation.z = a + Math.PI / 2; aim.add(t); }); aim.add(new TH.Mesh(new TH.CircleGeometry(.045, 16), am(0xffffff)));
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff6070, transparent: true, opacity: .35, depthWrite: false })); halo.scale.setScalar(1.6); aim.add(halo); aim.renderOrder = 5; aim.position.set(0, 2.15, .7); sc.add(aim);
-    const items = []; for (let k = 0; k < 9; k++) { const s = toy3d(k); s.userData.row = k % 2; s.userData.x = -4 + k * 1.1; s.position.set(0, k % 2 ? 3.2 : 2, .1); sc.add(s); items.push(s); }
+    const items = []; for (let k = 0; k < 9; k++) { const s = toy3d(k); s.userData.row = k % 2; s.userData.x = -4 + k * 1.1; s.position.set(s.userData.x, k % 2 ? 2.75 : 1.95, .1); sc.add(s); realzar(s,.63); items.push(s); }
     const corkM = PR.mat(0xc9955a, { roughness: .95 }), flying = [];
-    st.look(new TH.Vector3(0, 1.65, 0), 8.6, 1.6); st.camP.copy(st.camT); let hits = 0, cool = 0, recoil = 0; const tg = F.tags(st, [mon], 'sm fzp-score'); tg.set(0, PR.ICO.tgt + ' 0'); tg.place();
+    const ajustar = planoYatai(st,new TH.Vector3(0,1.64,.15),9.35,1.78,4.35,2.4); let hits = 0, cool = 0, recoil = 0; const tg = F.tags(st, [mon], 'sm fzp-score'); tg.set(0, PR.ICO.tgt + ' 0'); tg.place();
     // Fijar la pieza dentro de la retícula al disparar. El corcho la sigue durante 140 ms.
     const target = () => {
       let best = null, dist = .46;
@@ -721,7 +935,7 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
       return best;
     };
     const impact = toy => {
-      hits++; C.sfx.coin(1); st.burst(toy.position.clone(), ['#ffd45a', '#fff'], 14, { spd: 3 });
+      hits++; encender(hits); C.sfx.coin(1); st.burst(toy.position.clone(), ['#ffd45a', '#fff'], 14, { spd: 3 });
       toy.userData.down = .001; act(mon, 'cheer', .8); tg.set(0, PR.ICO.tgt + ' ' + hits); tg.place();
     };
     let live = false;
@@ -734,10 +948,13 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
       flying.push({ m: ck, a: mz, b: aim.position.clone().setZ(.25), toy: target(), t: 0 });
     };
     const off = soloTap(S0, tap); const ck = F.clock(20); await C.countdown();
-    await F.runLoop(st, (t, dt) => { live = t < 20; ck.set(Math.min(20,t)); cool -= dt; items.forEach(s => { s.userData.x += dt * (s.userData.row ? -1.3 : 1.6) * (1 + t * .03); if (s.userData.x > 5) s.userData.x -= 10; if (s.userData.x < -5) s.userData.x += 10; s.position.x = s.userData.x;
+    await F.runLoop(st, (t, dt) => { ajustar(); live = t < 20; ck.set(Math.min(20,t)); cool -= dt; items.forEach(s => { s.userData.x += dt * (s.userData.row ? -1.3 : 1.6) * (1 + t * .03); if (s.userData.x > 5) s.userData.x -= 10; if (s.userData.x < -5) s.userData.x += 10; s.position.x = s.userData.x;
+        // Entrada y salida por detrás de los postes, sin juguetes flotando fuera del mueble.
+        const paso = Math.max(.001,Math.min(1,(4.03-Math.abs(s.position.x))/.5));
+        s.children[0].scale.setScalar(paso*paso*(3-2*paso));
         // el premio tumbado cae hacia atrás y vuelve a aparecer después
         if (s.userData.down) { s.userData.down += dt; const d = s.userData.down; s.rotation.x = -Math.min(1.5, d * 7); if (d > .3 && s.visible) { s.visible = false; } if (d > 2.5) { s.userData.down = 0; s.rotation.x = 0; s.visible = true; } } });
-      aim.position.y = 2.15 + Math.sin(t * 1.3) * .6; items.forEach(s => s.position.y = s.userData.row ? 2.75 : 1.95); aim.rotation.z = Math.sin(t * 2) * .08; const locked = cool <= 0 && target();
+      aim.position.y = 2.15 + Math.sin(t * 1.3) * .6; aim.rotation.z = Math.sin(t * 2) * .08; const locked = cool <= 0 && target();
       premio(hits / 8, !live ? 'Fin' : locked ? '¡Dispara!' : cool > 0 ? 'Recarga' : 'Apunta', !!locked && live);
       // Las cuatro agujas se cierran al fijar la pieza y se abren con el retroceso.
       const ink = locked ? 0x39efac : cool > 0 ? 0xffd45a : 0xff2d48;
@@ -751,7 +968,7 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
       }
       aim.children[2].scale.setScalar(1 + Math.max(0, cool) * 3);
       halo.material.color.setHex(locked ? 0x45ffbe : 0xff6070);
-      halo.material.opacity = locked ? .54 : .25 + Math.sin(t * 6) * .1;
+      halo.material.opacity = locked ? .21 : .12 + Math.sin(t * 6) * .05;
       // la escopeta apunta a la mira y retrocede al disparar
       gun.lookAt(aim.position); gun.rotateY(Math.PI); recoil = Math.max(0, recoil - dt * 6); gun.position.set(1.75, 1.25, 1.7 + recoil * .14); if (gun.userData.cork) gun.userData.cork.visible = cool < .05;
       for (let k = flying.length - 1; k >= 0; k--) { const f = flying[k]; f.t += dt / .14;
@@ -772,10 +989,13 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
 
 // SOLO 2) Kingyo-sukui: pescar pececitos dorados
 SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vueltas sobre la tina. Toca cuando un pececito esté debajo. Cada intento moja el papel: tienes 6 intentos.', how: () => '👆 Toca con un pez debajo',
-  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#141a4a', '#2a2a6a', '#6a4a8a'], 0x8a8478); mon.position.set(0, 0, 3.4); mon.rotation.y = Math.PI;
-    kingyoTub(sc); const WP = G.FZ_PAIS && G.FZ_PAIS.water, water = WP ? WP(new TH.CircleGeometry(2.45, 48), { r: 2.45, deep: '#0d3c8a', shallow: '#4aa8f0', sky: '#a8b8f0', sun: '#ffe2b0' }) : PR.add(sc, new TH.CircleGeometry(2.45, 32), PR.mat(0x9fd8ff, { roughness: .05, transparent: true, opacity: .7 })); water.rotation.x = -Math.PI / 2; water.position.y = .62; sc.add(water);
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#141a4a', '#2a2a6a', '#6a4a8a'], 0x8a8478); mon.position.set(-1.32, 0, 3.04); mon.rotation.y = 2.57;
+    tapizYatai(sc,'kingyo',8.2,7.64,0,.003,0);
+    puestoYatai(sc,'kingyo');
+    kingyoTub(sc);
+    const water=aguaKingyo(sc,TH);
     const bowl = fishBowl(sc); bowl.position.set(1.25, 0, 3.05);
-    const fish = []; for (let k = 0; k < 7; k++) { const f = goldfish(k); f.scale.setScalar(1.6); f.position.y = WP ? .48 : .66; sc.add(f); fish.push({ f, a: rnd(0, 6), r: rnd(.4, 2), s: rnd(.5, 1.1) * (Math.random() < .5 ? 1 : -1), on: true }); }
+    const fish = []; for (let k = 0; k < 7; k++) { const f = goldfish(k); f.scale.setScalar(1.6); f.position.y = .49; sc.add(f); fish.push({ f, a: rnd(0, 6), r: rnd(.4, 2), s: rnd(.5, 1.1) * (Math.random() < .5 ? 1 : -1), on: true }); }
     const poi = makePoi(); poi.position.y = .7; sc.add(poi); let dip = 0, live = false;
     const catchable = () => {
       let best = null, dist = .5;
@@ -786,20 +1006,20 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
       return best;
     };
     const signal = mesh(new TH.RingGeometry(.53,.57,36),new TH.MeshBasicMaterial({color:0xffda63,side:TH.DoubleSide}),0,0,0);
-    signal.rotation.x = -Math.PI/2; signal.visible = false; signal.castShadow = false; poi.add(signal);
-    st.look(new TH.Vector3(0, .4, .62), 6.7, 5.6); st.camP.copy(st.camT); let tries = 6, got = 0, busy = false; const tg = F.tags(st, [mon], 'sm fzp-score');
+    signal.rotation.x = -Math.PI/2; signal.renderOrder=4; signal.visible = false; signal.castShadow = false; poi.add(signal);
+    const ajustar = planoYatai(st,new TH.Vector3(0,.39,.69),6.6,6.1,5.97,.45); let tries = 6, got = 0, busy = false; const tg = F.tags(st, [mon], 'sm fzp-score');
     const tagTxt = () => `${PR.ICO.fish} ${got} <span style="margin-left:.35em">${[...Array(6)].map((_, j) => PR.ICO.poi(j < tries)).join('')}</span>`; tg.set(0, tagTxt()); tg.place();
     const tap = async () => { if (!live || busy || dip > 0 || tries <= 0) return; busy = true; tries--; dip = .35; signal.visible = false; poi.userData.tear(6 - tries);
       const c = catchable();
-      ripple(st, sc, (c ? c.f : poi).position.clone().setY(.68), c ? 0xffdc68 : 0xffffff);
+      water.tocar(poi.position,!!c);
       if (c) { c.on = false; got++; C.sfx.coin(2); act(mon, 'cheer', .8); const p0 = c.f.position.clone(), tgt = bowl.position.clone().add(new TH.Vector3(rnd(-.15, .15), .3, rnd(-.12, .12))); st.burst(p0.clone().setY(.7), ['#bfe8ff', '#fff'], 12, { spd: 2.5 });
         await st.tween(560, k => { c.f.position.set(p0.x + (tgt.x - p0.x) * k, p0.y + (tgt.y - p0.y) * k + Math.sin(k * Math.PI) * 1.5, p0.z + (tgt.z - p0.z) * k); c.f.rotation.z = Math.sin(k * 18) * .6; });
         c.f.scale.setScalar(1.1); c.f.rotation.z = 0; c.bowl = { a: rnd(0, 6), r: rnd(.08, .22) }; ripple(st, sc, tgt.clone().setY(.39), 0xbfe8ff); }
       else { C.sfx.lose(); st.burst(poi.position.clone(), ['#9fd8ff', '#fff'], 10, { spd: 2 }); }
       tg.set(0, tagTxt()); tg.place(); busy = false; };
     const off = soloTap(S0, tap), ck = F.clock(40); await C.countdown();
-    await F.runLoop(st, (t, dt) => { ck.set(Math.min(40, t)); fish.forEach(o => { if (!o.on) { if (o.bowl) { o.bowl.a += dt * 1.4; o.f.position.set(bowl.position.x + Math.cos(o.bowl.a) * o.bowl.r, .32, bowl.position.z + Math.sin(o.bowl.a) * o.bowl.r); o.f.rotation.y = -o.bowl.a - Math.PI / 2; if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 9) * .4; } return; }
-        o.a += o.s * dt; o.f.position.set(Math.cos(o.a) * o.r, WP ? .48 : .66, Math.sin(o.a) * o.r); const vx = -Math.sin(o.a) * o.s, vz = Math.cos(o.a) * o.s; o.f.rotation.y = -Math.atan2(vz, vx); if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 12 + o.a * 5) * .5; });
+    await F.runLoop(st, (t, dt) => { ajustar(); water.tick(t,dt); ck.set(Math.min(40, t)); fish.forEach(o => { if (!o.on) { if (o.bowl) { o.bowl.a += dt * 1.4; o.f.position.set(bowl.position.x + Math.cos(o.bowl.a) * o.bowl.r, .32, bowl.position.z + Math.sin(o.bowl.a) * o.bowl.r); o.f.rotation.y = -o.bowl.a - Math.PI / 2; if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 9) * .4; } return; }
+        o.a += o.s * dt; o.f.position.set(Math.cos(o.a) * o.r, .49, Math.sin(o.a) * o.r); const vx = -Math.sin(o.a) * o.s, vz = Math.cos(o.a) * o.s; o.f.rotation.y = -Math.atan2(vz, vx); if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 12 + o.a * 5) * .5; });
       dip = Math.max(0, dip - dt); poi.position.set(Math.cos(t * .9) * 1.4, .72 - Math.sin(Math.min(1, dip / .35) * Math.PI) * .22, Math.sin(t * 1.3) * 1.4); poi.rotation.y = Math.atan2(-poi.position.x, 3.4 - poi.position.z) * .5; poi.rotation.x = -.12; live = t < 40;
       // Cerrar el aro sobre el pez y bloquear el papel hasta sacar la red del agua.
       const fishInNet = live && tries > 0 && !busy && dip <= 0 && catchable();
@@ -840,26 +1060,34 @@ const takoStand = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.add(g
 const takoPick = () => { const TH = T(), P = PR, g = new TH.Group(); P.add(g, new TH.CylinderGeometry(.012, .006, .9, 8), P.mat(0xc8ccd4, { metalness: .9, roughness: .2 }), 0, -.45, 0); P.add(g, new TH.CylinderGeometry(.045, .04, .55, 12), P.woodM('#c89a60', '#7a5030', .5), 0, .27, 0); return g; };
 const batterTex = () => PR.tex('batter', 256, 128, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); PR.noise(c, w, h, 3000, .3, ['#c8b090', '#ffffff', '#a88a60']); for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(120,80,40,.18)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 4 + Math.random() * 8, 2 + Math.random() * 4, Math.random() * 3, 0, 7); c.fill(); } });
 SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las bolitas de takoyaki. Toca para voltear la que está iluminada: dorada da punto, cruda no sirve y quemada resta. Las quemadas se reponen solas. 20 segundos.', how: () => '👆 Voltea las doradas',
-  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x8a8478); mon.position.set(0, 0, 3.2); mon.rotation.y = Math.PI;
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x8a8478); mon.position.set(-1.53, 0, 3.04); mon.rotation.y = 2.43;
+    tapizYatai(sc,'takoyaki',8.07,6.97,0,.004,0);
+    puestoYatai(sc,'takoyaki');
     takoStand(sc); const bt = batterTex();
     const balls = []; for (let k = 0; k < 9; k++) { const b = PR.add(sc, new TH.SphereGeometry(.42, 32, 22), PR.mat(0xf2e3b0, { map: bt, bumpMap: bt, bumpScale: .02, roughness: .55 })); b.position.set(-1.2 + (k % 3) * 1.2, 1.25, -1.2 + Math.floor(k / 3) * 1.2);
       const sk = PR.add(sc, new TH.RingGeometry(.4, .5, 32), PR.mat(0xf2e3b0, { map: bt, roughness: .7, side: 2 }), b.position.x, 1.07, b.position.z, -Math.PI / 2); sk.castShadow = false; balls.push({ b, sk, h: rnd(0, .4), r: rnd(.12, .2) }); }
     // anillo de luz que recorre las bolitas
     const hl = new TH.Mesh(new TH.TorusGeometry(.56, .05, 10, 40), new TH.MeshBasicMaterial({ color: 0x3dd6ff, transparent: true, opacity: .95, depthWrite: false })); hl.rotation.x = Math.PI / 2; sc.add(hl);
     const hg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0x3dd6ff, transparent: true, opacity: .5, depthWrite: false, blending: TH.AdditiveBlending })); hg.scale.setScalar(1.8); sc.add(hg);
-    const pk = [takoPick(), takoPick()]; pk.forEach(p => sc.add(p)); let pkT = 0;
+    const pk = [takoPick(), takoPick()]; pk.forEach(p => sc.add(p)); let pkT = 0, volteando;
+    const puntero = new TH.Vector3(-1.2,0,-1.2);
+    // Un aro segmentado marca el tiempo restante sobre la pieza seleccionada.
+    const pulso = new TH.Mesh(new TH.RingGeometry(.584,.638,48,1,Math.PI/2),
+      new TH.MeshBasicMaterial({color:0xfff6bf,side:TH.DoubleSide}));
+    pulso.rotation.x = -Math.PI/2;
+    sc.add(pulso);
     // vapor que sube de la plancha
     const steam = []; for (let k = 0; k < 14; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); sc.add(s); steam.push({ s, t: rnd(0, 1.6), x: rnd(-1.5, 1.5), z: rnd(-1.5, 1.5) }); }
     const pale = new TH.Color(0xf0d898), char = new TH.Color(0x784117), raw = new TH.Color(0xf6ecc8), gold = new TH.Color(0xd8902e), gold2 = new TH.Color(0xb8701e), burnt = new TH.Color(0x3a2410), tmp = new TH.Color();
     const colAt = (h) => h < .45 ? tmp.copy(raw).lerp(pale, h / .45) : h < .8 ? tmp.copy(gold).lerp(gold2, (h - .45) / .35) : tmp.copy(char).lerp(burnt, Math.min(1, (h - .8) / .2));
-    st.look(new TH.Vector3(0, .9, .46), 6.7, 5.7); st.camP.copy(st.camT); let pts = 0, cur = 0, ct = 0, live = false; const tg = F.tags(st, [mon], 'sm fzp-score'); tg.set(0, PR.ICO.tako + ' 0'); tg.place();
+    const ajustar = planoYatai(st,new TH.Vector3(0,.68,.48),6.57,6.02,5.34,1.18); let pts = 0, cur = 0, ct = 0, live = false; const tg = F.tags(st, [mon], 'sm fzp-score'); tg.set(0, PR.ICO.tako + ' 0'); tg.place();
     // La marca pequeña avanza un hueco por delante de los palillos.
     const soon = new TH.Mesh(new TH.RingGeometry(.10, .16, 20), new TH.MeshBasicMaterial({ color: 0xfff5c8 }));
     soon.rotation.x = -Math.PI / 2;
     sc.add(soon);
-    const tap = () => { if (!live || pkT > 0) return; const o = balls[cur]; if (o.h >= .45 && o.h < .8) { pts++; C.sfx.coin(1); act(mon, 'cheer', .6); st.burst(o.b.position.clone().setY(1.6), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); } else if (o.h >= .8) { pts = Math.max(0, pts - 1); C.sfx.lose(); st.burst(o.b.position.clone().setY(1.6), ['#3a3a3a', '#777'], 10, { spd: 1.5 }); } else C.tone(200, 0, .08, 'sine', .06); const b0 = o.b.rotation.x; st.tween(250, k => { o.b.rotation.x = b0 + Math.PI * k; o.b.position.y = 1.25 + Math.sin(k * Math.PI) * .25; }); o.h = 0; pkT = .25; tg.set(0, PR.ICO.tako + ' ' + pts); tg.place(); };
+    const tap = () => { if (!live || pkT > 0) return; const o = balls[cur]; if (o.h >= .45 && o.h < .8) { pts++; C.sfx.coin(1); act(mon, 'cheer', .6); st.burst(o.b.position.clone().setY(1.6), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); } else if (o.h >= .8) { pts = Math.max(0, pts - 1); C.sfx.lose(); st.burst(o.b.position.clone().setY(1.6), ['#3a3a3a', '#777'], 10, { spd: 1.5 }); } else C.tone(200, 0, .08, 'sine', .06); const b0 = o.b.rotation.x; st.tween(250, k => { o.b.rotation.x = b0 + Math.PI * k; o.b.position.y = 1.25 + Math.sin(k * Math.PI) * .25; }); o.h = 0; pkT = .25; volteando = o.b; tg.set(0, PR.ICO.tako + ' ' + pts); tg.place(); };
     const off = soloTap(S0, tap); const ck = F.clock(20); await C.countdown();
-    await F.runLoop(st, (t, dt) => { live = t < 20; ck.set(t); balls.forEach(o => { const prev = o.h; o.h += o.r * dt;
+    await F.runLoop(st, (t, dt) => { ajustar(); live = t < 20; ck.set(t); balls.forEach(o => { const prev = o.h; o.h += o.r * dt;
         // Si el jugador evita las piezas quemadas, la plancha debe seguir dando oportunidades.
         if (o.h >= 1.02) {
           o.h = 0;
@@ -875,14 +1103,28 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
       soon.scale.setScalar(1.25 - ct);
       hl.material.color.setHex(tint); hg.material.color.setHex(tint);
       hl.position.set(cb.position.x, 1.07, cb.position.z); hg.position.set(cb.position.x, 1.3, cb.position.z); hl.scale.setScalar(1 + Math.sin(t * 10) * .04);
-      pkT = Math.max(0, pkT - dt); const dp = Math.sin(Math.min(1, pkT / .25) * Math.PI) * .25; pk.forEach((p, j) => { p.position.set(cb.position.x + (j ? .28 : -.28), 2.15 - dp, cb.position.z + .2); p.rotation.set(-.35, 0, (j ? -1 : 1) * .35); });
+      pulso.position.copy(hl.position); pulso.position.y += .035;
+      pulso.geometry.setDrawRange(0,6*Math.ceil(48*(1-ct/.42)));
+      pkT = Math.max(0, pkT - dt);
+      // Al pasar de fila, los pinchos terminan el giro en la pieza que
+      // se tocó y viajan elevados hasta la siguiente en vez de teletransportarse.
+      const destino = pkT > 0 ? volteando : cb;
+      const salto = puntero.distanceToSquared(destino.position)>4;
+      puntero.lerp(destino.position,1-Math.exp(-(salto ? 28 : 38)*dt));
+      const dp = Math.sin(pkT*4*Math.PI);
+      const alzar = Math.min(.38,puntero.distanceTo(destino.position)*.34);
+      pk.forEach((p,j)=>{
+        const lado=j?1:-1;
+        p.position.set(puntero.x+lado*(.34-.075*dp),2.13+alzar-.19*dp,puntero.z+.2);
+        p.rotation.set(-.35,0,-lado*(.35+.05*dp));
+      });
       steam.forEach(q => { q.t += dt; if (q.t > 1.8) { q.t = 0; q.x = rnd(-1.5, 1.5); q.z = rnd(-1.5, 1.5); } const k = q.t / 1.8; q.s.position.set(q.x + Math.sin(q.t * 2) * .1, 1.4 + k * 1.6, q.z); q.s.scale.setScalar(.4 + k * .9); q.s.material.opacity = Math.sin(k * Math.PI) * .22; });
       const flip = pkT <= 0 && heat >= .45 && heat < .8;
       premio(pts / 10, flip ? '¡Voltea!' : heat >= .8 ? 'Quemada' : 'Espera', flip);
       if (S0.pl[0].kind !== 'human' && balls[cur].h >= .5 && balls[cur].h < .78 && Math.random() < dt * 6) tap(); return t > 20; });
     ck.rm(); off(); tg.rm(); const score = pts / 10;
     if (premio.cierre) {
-      hl.visible = hg.visible = soon.visible = false;
+      hl.visible = hg.visible = soon.visible = pulso.visible = false;
       pk.forEach(p => { p.visible = false; });
       return premio.cierre(mon,score,pts + (pts === 1 ? ' takoyaki listo' : ' takoyaki listos'),700);
     }
@@ -894,7 +1136,23 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
 // SOLO 4) Torre de kakigōri
 // hielo raspado con jarabe: costados nevados con el jarabe que escurre y tapa brillante
 const iceMat = (() => { const memo = {}; return (hex) => { if (memo[hex]) return memo[hex]; const P = PR;
-  const side = P.tex('iceS' + hex, 128, 128, (c, w, h) => { c.fillStyle = '#f6fbff'; c.fillRect(0, 0, w, h); const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, hex + 'ee'); gr.addColorStop(.35, hex + '99'); gr.addColorStop(1, hex + '00'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = hex + 'cc'; for (let x = 0; x < w; x += 9) { const d = 20 + Math.random() * 60; c.fillRect(x, 0, 4 + Math.random() * 3, d); c.beginPath(); c.arc(x + 3, d, 3.5, 0, 7); c.fill(); } P.noise(c, w, h, 900, .55, ['#ffffff', '#dff0ff']); });
+  const side = P.tex('iceS' + hex, 256, 96, (c,w,h) => {
+    const gr = c.createLinearGradient(0,0,0,h);
+    gr.addColorStop(0,hex); gr.addColorStop(.42,hex+'bb'); gr.addColorStop(.85,'#f8feff'); gr.addColorStop(1,'#b3d8f6');
+    c.fillStyle='#f6fbff'; c.fillRect(0,0,w,h);
+    c.fillStyle=gr; c.fillRect(0,0,w,h);
+    c.fillStyle=hex; c.beginPath(); c.moveTo(0,0);
+    // El jarabe se agrupa en gotas. Lomos largos y cortos de distinto grosor.
+    for(let i=0;i<16;i++){
+      const x=16*i, d=24+Math.random()*48, r=4+Math.random()*3;
+      c.lineTo(x,17); c.quadraticCurveTo(x+8-r,13,x+8-r,d-r);
+      c.arc(x+8,d-r,r,Math.PI,0,true);
+      c.quadraticCurveTo(x+8+r,15,x+16,17);
+    }
+    c.lineTo(w,0); c.closePath(); c.fill();
+    c.fillStyle='#ffffff88'; c.fillRect(0,3,w,3);
+    P.noise(c,w,h,900,.4,['#ffffff','#dff0ff']);
+  });
   const top = P.tex('iceT' + hex, 128, 128, (c, w, h) => { c.fillStyle = hex; c.fillRect(0, 0, w, h); P.noise(c, w, h, 700, .4, ['#ffffff', '#00000033']); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(w * .35, h * .3, 30, 12, -.4, 0, 7); c.fill(); });
   const s = P.mat(0xffffff, { map: side, roughness: .55, bumpMap: side, bumpScale: .01 }), tp = P.mat(0xffffff, { map: top, roughness: .18 }), bt = P.mat(0xf6fbff, { roughness: .7 });
   return (memo[hex] = [s, s, tp, bt, s, s]); }; })();
@@ -910,13 +1168,27 @@ const kakiSet = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.add(g);
   return g; };
 // máquina de raspar hielo (hierro rojo con rueda dorada) que va encima del bloque
 const iceMachine = () => { const TH = T(), P = PR, g = new TH.Group(), red = P.mat(0xc8202a, { metalness: .5, roughness: .3 }), gold = P.mat(0xd8a640, { metalness: .9, roughness: .25 }), steel = P.mat(0xc8ccd4, { metalness: .9, roughness: .2 });
-  P.add(g, new TH.CylinderGeometry(.42, .5, .5, 24), red, 0, 0, 0); P.add(g, new TH.CylinderGeometry(.52, .52, .06, 24), gold, 0, -.26, 0); P.add(g, new TH.BoxGeometry(.5, .5, .5), P.mat(0xe8f6ff, { transparent: true, opacity: .7, roughness: .05 }), 0, .45, 0);
+  const carcasa=P.add(g, new TH.CylinderGeometry(.42, .5, .5, 24), red.clone()); P.add(g, new TH.CylinderGeometry(.52, .52, .06, 24), gold, 0, -.26, 0); P.add(g, new TH.BoxGeometry(.5, .5, .5), P.mat(0xe8f6ff, { transparent: true, opacity: .7, roughness: .05 }), 0, .45, 0);
   P.add(g, new TH.BoxGeometry(.14, .9, .14), red, 0, .55, 0); P.add(g, new TH.BoxGeometry(.9, .1, .14), red, 0, 1.0, 0);
   const wheel = new TH.Group(); wheel.position.set(.5, .55, 0); g.add(wheel); P.add(wheel, new TH.TorusGeometry(.3, .035, 8, 32), gold, 0, 0, 0, 0, Math.PI / 2); for (let k = 0; k < 6; k++) P.add(wheel, new TH.BoxGeometry(.02, .58, .03), gold, 0, 0, 0, k * Math.PI / 6); P.add(wheel, new TH.CylinderGeometry(.03, .03, .3, 8), steel, 0, .26, 0, 0, 0, Math.PI / 2).position.set(.15, .3, 0);
+  // Un eje real conecta la rueda al cabezal. De perfil sólo se veía una raya.
+  P.add(g,new TH.CylinderGeometry(.055,.055,.58,10),steel,.26,.55,0,0,0,Math.PI/2);
+  P.add(wheel,new TH.CylinderGeometry(.08,.08,.08,12),red,.045,0,0,0,0,Math.PI/2);
+  g.rotation.y=-.83;
+  const placa=PR.sign('frente-hielo',256,96,(c,w,h)=>{
+    c.fillStyle='#b31c35'; c.fillRect(0,0,w,h);
+    c.fillStyle='#ffcb53'; c.fillRect(0,3,w,5); c.fillRect(0,h-8,w,5);
+    for(const x of [44,128,212]) PR.kanji(c,'氷',x,53,58,'#fff5ce','#891535');
+  });
+  const cuerpo=carcasa.material;
+  cuerpo.color.setHex(0xffffff); cuerpo.map=placa; cuerpo.metalness=.13;
+  cuerpo.emissiveMap=placa; cuerpo.emissive.setHex(0x532c1a);
   g.userData.wheel = wheel; return g; };
 SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo raspado va y viene. Toca para soltarlo encima de la torre: lo que sobresale se cae. ¡Haz la torre más alta!', how: () => '👆 Toca para soltar',
   run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#a8e6ff', '#d8f4ff', '#fffaf0'], 0x8fbf6a); mon.position.set(2.4, 0, 1.5); mon.rotation.y = -Math.PI / 4;
-    const SY = ['#ff6b8a', '#7ad3ff', '#ffe066', '#9be37a', '#c39bff']; let w = 1.8, x = 0, lvl = 0, mov = null, dirn = 1, done = true; const H = .38;
+    tapizYatai(sc,'kakigori',7.9,5.89,0,.004,0);
+    puestoYatai(sc,'kakigori');
+    const SY = ['#ff4774', '#3cc3ff', '#ffbc25', '#69d259', '#aa72fc']; let w = 1.8, x = 0, lvl = 0, mov = null, dirn = 1, done = true; const H = .38;
     const set = kakiSet(sc); const mach = iceMachine(); sc.add(mach); let top = { x: 0, w }; const bits = [];
     const snow = []; for (let k = 0; k < 18; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .8, depthWrite: false })); s.scale.setScalar(.12); sc.add(s); snow.push({ s, t: rnd(0, .6), dx: rnd(-.2, .2), dz: rnd(-.2, .2) }); }
     // Mantener el tamaño de las gotas del jarabe al cortar el bloque.
@@ -930,15 +1202,22 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
     // pedazo que sobresale: se corta y cae girando
     const chop = (L0, R0, y, col) => { if (R0 - L0 < .03) return; const b = new TH.Mesh(iceGeo(R0 - L0), iceMat(col)); b.castShadow = true; b.position.set((L0 + R0) / 2, y, 0); sc.add(b); bits.push({ b, v: (L0 + R0) / 2 > top.x ? 1 : -1, vy: 0, t: 0 }); };
     const encuadra = () => {
-      const ancho = Math.max(1, Math.min(1.7, .77 / st.cam.aspect));
-      st.look(new TH.Vector3(0, .85 + lvl * H * .66, 0), 6.5 * ancho + lvl * .24, 2.5);
+      // Se ven el borde del bloque y la rueda en ambos extremos del vaivén.
+      const ancho = 2 * (3+Math.max(w*.5,.71)+.11);
+      const d = ancho/(2*Math.tan(st.cam.fov*Math.PI/360)*st.cam.aspect)+.52;
+      st.look(new TH.Vector3(0,1.25+lvl*H*.62,0),
+        Math.max(6.65+lvl*.36,d)/(st.portrait?1.3:1), 2.52);
     };
     const exact = () => Math.abs(x - top.x) <= Math.max(.06, .05 * top.w);
     // La línea oscura marca la base útil. El color muestra qué parte se conservaría.
     const guide = new TH.Mesh(new TH.BoxGeometry(1,.07,.04), new TH.MeshBasicMaterial({ color: 0x413555 }));
     const overlap = new TH.Mesh(new TH.BoxGeometry(1,.05,.04), new TH.MeshBasicMaterial({ color: 0xffbe44 }));
     guide.visible = overlap.visible = false; sc.add(guide, overlap);
-    let release = 0;
+    // Los topes flanquean los cortes reales, incluso en las bases muy estrechas.
+    const tope = new TH.Mesh(new TH.BoxGeometry(.038,.43,.045), overlap.material);
+    const bordes = [tope, tope.clone()];
+    sc.add(...bordes);
+    let release = 0, aspect = st.cam.aspect;
     const tap = () => { if (!mov || done || release > 0) return;
       release = .18;
       const perfect = exact();
@@ -947,7 +1226,8 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
       const col = SY[lvl % 5], y = mov.position.y; if (x - w / 2 < L) chop(x - w / 2, L, y, col); if (x + w / 2 > R) chop(R, x + w / 2, y, col);
       w = R - L; const cx = (L + R) / 2; if (!perfect) { mov.geometry.dispose(); mov.geometry = iceGeo(w); } mov.position.x = cx; top = { x: cx, w }; lvl++; C.sfx.hit(); act(mon, 'jump', .6); st.burst(new TH.Vector3(cx, y + H / 2, .6), ['#ffffff', col], 10, { spd: 2 }); tg.set(0, PR.ICO.ice + ' ' + lvl + (perfect ? ' · ¡Exacto!' : '')); tg.place(); encuadra(); if (lvl >= 12) { done = true; return; } spawn(); };
     encuadra(); st.camP.copy(st.camT); const off = soloTap(S0, tap), ck = F.clock(45); await C.countdown(); done = false;
-    await F.runLoop(st, (t, dt) => { if (mov && !done) {
+    await F.runLoop(st, (t, dt) => { if (aspect !== st.cam.aspect) { aspect=st.cam.aspect; encuadra(); }
+      if (mov && !done) {
         release -= dt;
         // Suavizar el paso sobre bases finas, sin detener ni colocar la pieza por el jugador.
         const slow = (1 - Math.min(1, w)) * Math.max(0, 1 - Math.abs(x - top.x) / .75);
@@ -962,12 +1242,18 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
       overlap.position.set(exact() ? top.x : (x + top.x) / 2, guide.position.y, .66);
       overlap.scale.x = Math.max(.01, keep);
       overlap.material.color.setHex(exact() ? 0xffffff : aligned ? 0x52ffb1 : 0xffbe44);
+      for (let j=0;j<2;j++) {
+        const borde=bordes[j];
+        borde.visible=overlap.visible;
+        borde.position.set(overlap.position.x+(j ? .5 : -.5)*keep,guide.position.y+H/2,.654);
+      }
       premio(lvl / 9, done ? 'Fin' : exact() ? '¡Exacto!' : aligned ? '¡Suelta!' : 'Centra la capa', aligned);
       const my = .3 + lvl * H + H + .95; mach.position.set(mov && !done ? x : top.x, my, 0); mach.userData.wheel.rotation.x += dt * 9;
       snow.forEach(q => { q.t += dt; if (q.t > .6) { q.t = 0; q.dx = rnd(-.25, .25); q.dz = rnd(-.25, .25); } const k = q.t / .6; q.s.position.set(mach.position.x + q.dx, my - .3 - k * .85, q.dz); q.s.material.opacity = done ? 0 : .85 * (1 - k); });
       for (let k = bits.length - 1; k >= 0; k--) { const p = bits[k]; p.t += dt; p.vy -= dt * 9; p.b.position.x += p.v * dt * 1.2; p.b.position.y += p.vy * dt; p.b.rotation.z -= p.v * dt * 3; if (p.b.position.y < -1) { sc.remove(p.b); p.b.geometry.dispose(); bits.splice(k, 1); } }
       if (set.userData.flag) set.userData.flag.rotation.y = Math.sin(t * 1.6) * .18; return done || t > 45; });
     guide.visible = overlap.visible = false;
+    bordes.forEach(b=>b.visible=false);
     // cereza de premio arriba de la torre
     let cereza;
     if (lvl > 0) { const ch = new TH.Group(); cereza = ch; PR.add(ch, new TH.SphereGeometry(.13, 20, 14), PR.mat(0xd8102a, { roughness: .12 })); PR.add(ch, new TH.CylinderGeometry(.01, .012, .3, 6), PR.mat(0x3a7a2a), .04, .18, 0, 0, 0, -.3); ch.position.set(top.x, .3 + lvl * H + .12, 0); sc.add(ch); }

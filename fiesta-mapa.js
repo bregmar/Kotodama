@@ -464,5 +464,35 @@
     addEventListener('keydown',tecla,true);
     return {actualizar,pad,mostrar(on){ov.hidden=!on;direccion=0;tam=null;},salir(){removeEventListener('keydown',tecla,true);}};
   }
-  G.FZ_MAPA={crear,rutas,cerrado};
+  // Una ruta por salida. Reservar la compra antes de explorar el grafo.
+  // El cruce de origen no es un atajo para recomendar una vuelta completa.
+  function consejo(s, i, at, metas, reserva) {
+    const presupuesto = s.pl[i].f - reserva;
+    if (presupuesto < 0 || !metas.length) return null;
+    let mejor = null, empate = false;
+    for (const salida of salidas(s, at)) {
+      const peaje = precio(s, salida);
+      if (peaje > presupuesto || cerrado(s, salida)) continue;
+      const visto = new Map([[at,0],[salida,peaje]]);
+      const cola = [[salida,peaje,1]];
+      for (const [k,coste,pasos] of cola) {
+        if (mejor && pasos > mejor.pasos) break;
+        if (metas.includes(k)) {
+          if (!mejor || pasos < mejor.pasos || coste < mejor.coste) {
+            mejor = { salida, pasos, coste };
+            empate = false;
+          } else if (salida !== mejor.salida && coste === mejor.coste) empate = true;
+          continue;
+        }
+        for (const j of salidas(s,k)) {
+          const total = coste + precio(s,j);
+          if (total > presupuesto || total >= (visto.get(j) ?? Infinity) || cerrado(s,j)) continue;
+          visto.set(j,total);
+          cola.push([j,total,pasos+1]);
+        }
+      }
+    }
+    return empate ? null : mejor;
+  }
+  G.FZ_MAPA={crear,rutas,cerrado,consejo};
 })();

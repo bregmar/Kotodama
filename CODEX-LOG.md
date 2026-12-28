@@ -1,5 +1,45 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #785](https://github.com/bregmar/Kotodama/pull/785) · Publicación de Kotodama 2.35 (v439) · Siete mejoras de Fiesta
+
+- Integra #778, #779, #780, #781, #782, #783, #784. Sincroniza version.json y sw.js en v439. Pasaron las 53 pruebas de Fiesta y la comprobación de sintaxis. La simulación acelerada de la lógica de rutas y turnos de Kinkaku-ji terminó 25 rondas con 100 turnos y 37 minijuegos y duelos, sin errores, sin dibujar el 3D ni reproducir sonido. En la escena WebGL aislada, 25 entregas de sellos con cinco saltos pasaron de 300 geometrías y 26 texturas retenidas a 0 y 1. Se comprobó la salida al menú en tres tamaños, y la migración local desde v438 conservó la caché multimedia y los 11 archivos del juego modificados sin conexión. Las siete ramas aportan 48 capturas.
+- Pendiente para Claude. Probar 25 rondas en Kinkaku-ji en iPad físico con sonido y mando. Guardar la sesión en CSV y comparar el rendimiento en las rondas 10, 16 y 25.
+
+## 2026-12-28 · [PR #784](https://github.com/bregmar/Kotodama/pull/784) · Fiesta · Llegar al templo con fichas suficientes tras los peajes
+
+- En cada cruce se señala la letra de la mejor ruta viable al precio actual, la distancia y los peajes de todo el recorrido. La CPU normal reserva la compra al tomar un peaje y la difícil mira también los siguientes. Se conserva el azar del nivel fácil y la elección de las familias. En Nara se distingue entre buscar galletas y entregarlas.
+- Pendiente para Claude. Contrastar la comprensión de las rutas en familia y los saldos reales a 10 y 25 rondas antes de ajustar las recompensas.
+
+## 2026-12-28 · [PR #783](https://github.com/bregmar/Kotodama/pull/783) · Fiesta · Cuatro puestos del festival con señales de precisión y cámara adaptada al tacto
+
+- Takoyaki completa el giro antes de mover los palillos y muestra el tiempo en un aro. Kingyo enseña los peces en agua translúcida con ondas al entrar la red. Shateki señala seis aciertos y separa los juguetes de las baldas. Kakigōri permite seguir el vaivén completo y marca ambos cortes del hielo.
+- Pendiente para Claude. Comprobar el alcance de los controles táctiles y la precisión del mando en los cuatro puestos en iPad físico.
+
+## 2026-12-28 · [PR #782](https://github.com/bregmar/Kotodama/pull/782) · Fiesta · Un plano continuo para el monje y una estampa de viaje
+
+- La cámara prepara la llegada antes del salto, acompaña la caligrafía según el tiempo transcurrido y termina con el saludo. La postal animada distingue los sellos de cada jugador y usa una ilustración propia según el lugar mientras carga la foto o falta conexión. Se conserva el botón de recuerdo, el salto y la opción de movimiento reducido.
+- Pendiente para Claude. Revisar el encuadre del monje en iPad durante la caligrafía completa y comparar las estampas en horizontal y vertical.
+
+## 2026-12-28 · [PR #781](https://github.com/bregmar/Kotodama/pull/781) · Fiesta · La grada responde al empate y el estanque al salto de la carpa
+
+- La grada contesta desde la zona del personaje que empata. El personaje puede reaccionar con su voz de sorpresa sin interrumpir frases ni la cuenta final. Las carpas dejan una onda y gotas estéreo en función de su distancia. Se reutilizan las voces y sonidos sintetizados del proyecto.
+- Pendiente para Claude. Escuchar la mezcla en altavoces de iPad, con voces en español y en inglés durante una remontada.
+
+## 2026-12-28 · [PR #780](https://github.com/bregmar/Kotodama/pull/780) · Fiesta · Retirar los recursos de la mesa y el sello del monje
+
+- La mesa, el tintero, el papel y el resto de accesorios de la ceremonia se liberan de una vez al terminar o saltarla. El sello de madera temporal también libera sus materiales. Se conserva la marca en la casilla y el registro en el libro.
+- Pendiente para Claude. Volver a medir la memoria de Safari con 25 rondas reales. El ensayo de la mesa no mide los FPS ni el consumo total del dispositivo.
+
+## 2026-12-28 · [PR #779](https://github.com/bregmar/Kotodama/pull/779) · Fiesta · Carpas moteadas, nenúfares y azaleas de los jardines
+
+- Añadimos aletas y ojos a las carpas de cuatro mapas, flores de doble corona y hojas abiertas en cinco estanques y azaleas en siete tableros. Cambian también las corolas de los senderos.
+- Pendiente para Claude. Medir el coste del follaje y los reflejos en el iPad físico, con atención a los primeros planos.
+
+## 2026-12-28 · [PR #778](https://github.com/bregmar/Kotodama/pull/778) · Fiesta · Mirada y postura al recibir un premio
+
+- Los ojos reflejan la llegada del premio y las palmas y rodillas acompañan la recogida con 17 perfiles. Separamos sonrisa y pómulos y ajustamos el apoyo de los pies.
+- Pendiente para Claude. Comprobar el apoyo y las expresiones con los modelos de cuerpo largo en iPad físico.
+
 ## 2026-12-28 · [PR #777](https://github.com/bregmar/Kotodama/pull/777) · Publicación de Kotodama 2.34 (v438) · Fiesta y reparación de Matcha
 
 - Integra #769, #770, #771, #772, #773, #774, #775 y #776. Actualiza version.json y sw.js a 438. Pasaron 50 pruebas de Fiesta y la migración local de la caché desde v437 con 19 archivos verificados sin conexión. Tras detectar un error en la tercera simulación de 25 rondas se reparó Matcha y se probaron por separado sus cuatro fases, el marcador y la retirada de controles.

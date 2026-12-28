@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiesta · Recursos del libro de sellos</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:950px;background:#12142e;color:#fff4df;font:17px/1.5 system-ui;padding:5vw}
+small{font-weight:bold;letter-spacing:.18em;color:#93e5d5}h1{font-size:clamp(24px,4vw,36px);line-height:1.1}p{color:#d2cfee}
+article{display:flex;justify-content:space-between;align-items:center;background:#27244c;border-radius:12px;padding:12px;margin:6px 0}
+b{color:#ffdc89}output{color:#8eebc9}#fzov{display:none}
+</style>
+<small>KOTODAMA · FIESTA</small><h1>El libro del monje</h1>
+<p>Recursos WebGL que siguen activos al retirar la mesa. Escena aislada, con el libro y el pincel del juego. Cada quinta visita se salta durante la escritura.</p>
+<main></main><output>Preparando el primer sello…</output><div id="fzov"></div>
+<script>window.K={games:{}};</script>
+<script src="vendor/three.js"></script><script src="fiesta-libro.js"></script><script src="fiesta-pincel.js"></script>
+<script type="module">
+const G=K.games, TH=window.THREE, out=document.querySelector('output');
+const js=await (await fetch('fiesta.js')).text();
+function tramo(inicio,fin) {
+  const a=js.indexOf(inicio), b=js.indexOf(fin,a);
+  if(a<0 || b<0) throw Error(inicio);
+  return js.slice(a,b);
+}
+const r=new TH.WebGLRenderer(), cam=new TH.PerspectiveCamera(54,1,.05,30);
+r.setSize(96,96);
+const st={s:new TH.Scene(),camAt:new TH.Vector3(),camP:new TH.Vector3(),camT:new TH.Vector3(),
+  async tween(ms,fn){fn(1,1)},burst(){},confetti(){}};
+const p={name:'Hana',obj:new TH.Group(),lan:0};
+G.FZ_BOARDS=[{kanji:'金閣寺'}];
+const S={pl:[p],bi:0,st,monk:new TH.Group()};
+const fuente=tramo('const texOf =','let upTrack =')+
+ (js.includes('const retirarUtensilios =') ? tramo('const retirarUtensilios =','const sealCine =') : '')+
+ tramo('const sealCine =','const gong =');
+const sellar=new Function('K','S','G',`
+  const T=()=>window.THREE, $=s=>document.querySelector(s), COLS=['#de3232'];
+  const sleep=async()=>{}, banner=sleep, act=sleep, sfx={fan:sleep}, notarPremio=sleep, rnd=a=>a;
+  const calmMini=()=>false,hudIcon=String,placeAll=sleep,focus=sleep,esc=String,ovl=()=>({remove(){}}),photoInto=sleep,templeArt=String,human=()=>false;
+  const canvasTex=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return new THREE.CanvasTexture(c)};
+  ${fuente}
+  return sealCine;
+`)(K,S,G);
+const PN=G.FZ_PINCEL;
+PN.strokes=()=>[];
+let turno, dibujado;
+PN.write=async()=>{
+  if(dibujado)return;
+  dibujado=true;
+  cam.position.copy(st.camP);cam.lookAt(st.camAt);
+  st.s.traverse(o=>{o.frustumCulled=false});
+  r.render(st.s,cam);
+  if(turno%5===0)document.querySelector('.fz-cskip').click();
+};
+for(turno=1;turno<=25;turno++){
+  dibujado=false;
+  await sellar(0);
+  if(!dibujado || p.book.length!==turno || st.s.children.length)throw Error('Visita '+turno);
+  const {geometries:g,textures:t}=r.info.memory;
+  if(turno===1 || turno%5===0)document.querySelector('main').insertAdjacentHTML('beforeend',
+    '<article>Visita '+turno+'<b>'+g+' geometrías · '+t+' texturas</b></article>');
+  out.textContent=turno+' sellos registrados';
+}
+window.resultado={...r.info.memory};
+r.dispose();r.forceContextLoss();
+</script></html>

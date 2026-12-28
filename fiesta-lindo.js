@@ -100,7 +100,7 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       vientoFlor(sh, renderer);
       sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
         #ifdef USE_INSTANCING_COLOR
-          vColor.rgb = mix(vColor.rgb, vec3(1.0), ${prado ? '.69 * smoothstep(.115, .177, length(position.xz))' : '.36 * smoothstep(.10, .16, length(position.xz))'});
+          vColor.rgb = mix(vColor.rgb, vec3(1.0), ${prado ? '.56 * smoothstep(.132, .18, length(position.xz))' : '.36 * smoothstep(.10, .16, length(position.xz))'});
         #endif`);
     };
     // Dos siluetas, un único lote de tallos y centros.
@@ -131,26 +131,35 @@ const FH = .26, petGeo = {};
 // El centro acompaña la curva del borde, sin abrir grietas en las puntas.
 const corola = (count) => {
   const TH = T(), P = [], C = [], I = [], copa = count === 5;
+  // Curva exterior lobulada y dos nervaduras que convergen en el cáliz.
+  // El pliegue interior sigue la dirección radial y aviva el tono local.
   const perfil = copa
-    ? [[.06,0], [.34,.62], [.66,1], [.94,.83], [1,.36], [.91,0], [1,-.36], [.94,-.83], [.66,-1], [.34,-.62]]
-    : [[.05,0], [.34,.78], [.75,.94], [.98,.54], [1.04,0], [.98,-.54], [.75,-.94], [.34,-.78]];
-  for (let j = 0; j < count; j++) {
-    const a = j * Math.PI * 2 / count;
-    const len = (copa ? .18 : .20) * (1 + .06 * Math.cos(4*j));
-    const alza = (copa ? .071 : .032) * (1 + .16 * Math.sin(2*j));
-    const n = P.length / 3;
-    const vert = (u, w, centro) => {
-      const r = u * len, d = w * (copa ? .084 : .05);
-      const y = FH + alza * (u*u + .39*w*w) + .008;
-      P.push(Math.cos(a)*r - Math.sin(a)*d, y, Math.sin(a)*r + Math.cos(a)*d);
-      if (centro) C.push(.95, .54, .53);
-      else C.push(.75 + .47*u, .28 + .86*u, .39 + .85*u);
+    ? [[.04,0],[.34,.66],[.67,1],[.89,.94],[1,.54],[1.02,.29],[.887,0],[1.02,-.29],[1,-.54],[.89,-.94],[.67,-1],[.34,-.66]]
+    : [[.04,0],[.39,.75],[.79,1],[.97,.78],[1.045,.44],[1.068,0],[1.045,-.44],[.97,-.78],[.79,-1],[.39,-.75]];
+  for(let j=0;j<count;j++) {
+    const a=j*Math.PI*2/count;
+    const len=(copa ? .18 : .197)*(1+.058*Math.cos(4*j));
+    const alza=(copa ? .081 : .051)*(1+.20*Math.sin(2*j));
+    const n=P.length/3;
+    const vert=(u,w,tono)=>{
+      const r=u*len, d=w*(copa ? .093 : .056);
+      const giro=w*(.12*Math.cos(j*2.7)+.035);
+      const y=FH+alza*(u*u*(copa ? 1 : 1.75-1.11*u)+.43*w*w+giro)+.007;
+      P.push(Math.cos(a)*r-Math.sin(a)*d,y,Math.sin(a)*r+Math.cos(a)*d);
+      C.push(...tono);
     };
-    vert(.52, 0, true);
-    perfil.forEach(([r, d], k) => {
-      vert(r, d, false);
-      I.push(n, n + k + 1, n + (k+1) % perfil.length + 1);
+    vert(.6,0,[.84,.27,.54]);
+    perfil.forEach(([u,w],k)=>{
+      vert(u,w,[.51+.7*u,.13+1.06*u,.25+.92*u]);
+      // Tres triángulos por lado comparten la vena y evitan una punta plana.
+      if(k!==1 && k!==perfil.length-2) I.push(n,n+k+1,n+(k+1)%perfil.length+1);
     });
+    for(const lado of [-1,1]) {
+      const i=P.length/3;
+      vert(.55,lado*.42,[1.22,.92,.79]);
+      const k=n+(lado===1 ? 2 : perfil.length-1);
+      I.push(n,k,i,k,k+1,i,k+1,n,i);
+    }
   }
   const g = new TH.BufferGeometry();
   g.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
@@ -182,7 +191,7 @@ const petals = (count) => {
   g.computeVertexNormals();
   return petGeo[count] = g;
 };
-const center = () => { if (cenGeo) return cenGeo; const TH = T(), g = new TH.SphereGeometry(.045, 7, 4); g.scale(1, .55, 1); g.translate(0, FH + .03, 0); const n = g.attributes.position.count, col = [];
+const center = () => { if (cenGeo) return cenGeo; const TH = T(), g = new TH.SphereGeometry(prado ? .041 : .045, prado ? 6 : 7, prado ? 3 : 4); g.scale(1, prado ? .45 : .55, 1); g.translate(0, FH + (prado ? .023 : .03), 0); const n = g.attributes.position.count, col = [];
   for (let i = 0; i < n; i++) col.push(1, .78, .18); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3));
   // tallo verde con hojitas, en la misma malla del centro (no lleva color por instancia)
   const pos = Array.from(g.attributes.position.array), nor = Array.from(g.attributes.normal.array), idx = g.index ? Array.from(g.index.array) : null;
@@ -192,12 +201,17 @@ const center = () => { if (cenGeo) return cenGeo; const TH = T(), g = new TH.Sph
     pts.forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.3, .66, .2); }); };
   leaf(.4); leaf(3.4);
   if (prado) {
-    // Estambres iluminados por encima del disco de polen.
-    for (let j = 0; j < 6; j++) {
-      const a = j * Math.PI / 3, x = Math.cos(a)*.029, z = Math.sin(a)*.029, y = FH + .049;
-      P2.push(x-.006,y,z-.004, x,y+.009,z+.007, x+.006,y,z-.004);
-      N2.push(0,1,0, 0,1,0, 0,1,0);
-      C2.push(1,.55,.05, 1,.98,.47, 1,.69,.15);
+    // Seis estambres de ámbar con puntas de polen, visibles a ras del sendero.
+    for(let j=0;j<6;j++) {
+      const a=j*Math.PI/3, dx=Math.cos(a), dz=Math.sin(a);
+      const vert=(r,w,y,verde,azul)=>{
+        P2.push(dx*r-dz*w,FH+y,dz*r+dx*w);
+        N2.push(dx*.35,.94,dz*.35); C2.push(1,verde,azul);
+      };
+      for(let k=0;k<3;k++){
+        const p=t=>vert(.038+.012*Math.cos(t*2.094),.012*Math.sin(t*2.094),.026,.31,.024);
+        p(k+1); p(k); vert(.044,0,.053,.99,.47);
+      }
     }
   }
   const st = (ax, az) => { const w = .011; [[-ax * w, 0, -az * w], [ax * w, 0, az * w], [ax * w * .6, FH, az * w * .6], [-ax * w, 0, -az * w], [ax * w * .6, FH, az * w * .6], [-ax * w * .6, FH, -az * w * .6]].forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.28, .6, .2); }); };

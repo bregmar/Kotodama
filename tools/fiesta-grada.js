@@ -144,3 +144,23 @@ assert.equal(rafaga(true,true,'frase'),lejos);
 assert.equal(rafaga(true,false,'mapa'),lejos);
 assert.equal(oyentes,0);
 console.log('Campana a distancia, pulso del viento, silencio de lectura y retirada correctos.');
+
+// El empate con dos personajes se resuelve al final del cuadro. El silencio
+// del juego, el reloj y una voz que ya está hablando tienen prioridad.
+delete ctx.K.MUS;
+voz=false;
+G.FZ_CURM={}; O.paisaje(S);
+const antesVoces=voces.length;
+jugada(61,1,0); assert.equal(jugada(63,1,1),6);
+assert.deepEqual(voces.at(-1),['kappa','wow',.55]);
+assert.equal(jugada(65,1,1),0);
+jugada(67,1,2); voz=true; jugada(73,2,2);
+assert.equal(voces.length,antesVoces+1);
+voz=false; G.FZ_CURM=null; st.upd[0](74);
+const salto = x => {const a=encendidos;O.salto(st,{x,z:0});return encendidos-a};
+assert.equal(salto(-19),0);
+assert.equal(salto(-3),6);
+assert.equal(salto(3),0);
+a.currentTime+=.6;assert.equal(salto(12),3);
+O.salir();assert.equal(salto(0),0);
+console.log('Empates con voz y estela de carpa por distancia y aislamiento correctos.');

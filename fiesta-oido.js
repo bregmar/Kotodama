@@ -232,6 +232,21 @@ function aplauso(m, motivo, variacion) {
 }
 // Comparar el tanteo real una vez actualizado el cuadro completo.
 // Guardar solo valores. El marcador no debe retener fichas de la escena.
+// Cuando se iguala una partida, el aire se recoge en el centro y las
+// dos gradas contestan por turnos. Solo usamos los búferes del público.
+function tension(m, lado, final) {
+  const x = lado < 0 ? -.66 : .66;
+  m.roce(490,0,.49,.038,-x,.135,.77);
+  m.roce(880,.04,.37,.025,x,.098,1.14);
+  // Respiración colectiva, con un pequeño ascenso y una caída más larga.
+  // Al final quedan huecos para los avisos del reloj.
+  if (!final) {
+    m.silbo(257,342,.04,.36,.006,-x*.32,.122);
+    m.silbo(322,243,.198,.39,.004,x*.24,.06);
+  }
+  m.ovacion(.33,.039,x,1.16);
+  m.ovacion(.49,.024,-x,.96);
+}
 function carrera(st) {
   let lider = -1, igualados = false, pendiente, maximo = -Infinity;
   let puntos = 0, lado = 0, personaje;
@@ -247,7 +262,11 @@ function carrera(st) {
       }
       pendiente = primero;
       puntos = max;
-      const mon = filas[primero]?.mon;
+      // Para la respuesta en un empate identificar a quien alcanzó al
+      // líder. No atribuir el punto si empatan tres o baja el marcador.
+      const alcanzan = primero < 0 && lider >= 0 && filas[lider][campo] === max ?
+        filas.filter((f,i) => i !== lider && f[campo] === max) : null;
+      const mon = alcanzan?.length === 1 ? alcanzan[0].mon : filas[primero]?.mon;
       personaje = mon?.visible !== false ? mon?.userData?.pc?.pj : undefined;
       // La posición local puede ser cero en un puesto o plataforma. Usar
       // las matrices del cuadro visible, sin recalcular la escena.
@@ -258,10 +277,13 @@ function carrera(st) {
       const actual = pendiente;
       pendiente = undefined;
       if (actual == null) return;
-      const sube = puntos > maximo;
+      const anterior = maximo, sube = puntos > maximo;
       maximo = puntos;
       if (actual < 0) {
-        if (lider >= 0 && !igualados) { igualados = true; return { tipo: 'igualan' }; }
+        if (lider >= 0 && !igualados) {
+          igualados = true;
+          return { tipo:'igualan', lado, pj:puntos === anterior ? personaje : null };
+        }
         return;
       }
       const cambio = lider >= 0 && lider !== actual;
@@ -317,7 +339,7 @@ function paisaje(S, musica = {}) {
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
-  let anterior, aviso = 0, campana = 0, toma = 0;
+  let anterior, aviso = 0, campana = 0, toma = 0, proximaEstela = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
@@ -351,6 +373,19 @@ function paisaje(S, musica = {}) {
       // En empate se contestan las dos gradas. En una remontada,
       // la primera palmada nace del lado de la ficha que se adelanta.
       const lado = motivo?.lado || 0, pj = motivo?.pj;
+      // Si llegan las coordenadas del personaje, situar la respuesta.
+      // Los marcadores sin modelos conservan la señal neutra.
+      if (!sube && pj) {
+        tension(publico, lado, queda > 0);
+        const ritmico = juego === G.FZ_MINI?.taiko || juego === G.FZ_DUEL?.zen;
+        if (!ritmico && !queda && a.state === 'running' && a.currentTime - ultimaVoz >= 7 &&
+            K.VOZ?.say && !K.VOZ.off?.() && !K.VOZ.hablando?.()) {
+          ultimaVoz = a.currentTime;
+          K.VOZ.say(pj, 'wow', {vol:.55});
+        }
+        ajustarGrada();
+        return;
+      }
       const v = queda ? .067 : .049;
       publico.roce(420, 0, .84, v, sube ? -.26 + .45*lado : -.44, .15, .84);
       publico.roce(sube ? 1150 : 750, sube ? .08 : .16, .8, v,
@@ -542,11 +577,19 @@ function paisaje(S, musica = {}) {
       if (!m || stage !== st || !audible()) return;
       const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
       const v = Math.max(0, 1 - Math.hypot(x,z) / 16);
-      if (!v) return;
+      if (!v || m.a.currentTime < proximaEstela) return;
+      proximaEstela = m.a.currentTime + .48;
       const lado = paneo(st, x, z);
       m.roce(1450, 0, .37, .085 * v, lado, .022);
       m.silbo(260, 710, .025, .18, .025 * v, lado);
       m.silbo(530, 940, .105, .14, .013 * v, lado);
+      // Onda y gotas que regresan al agua desde cada lado de la carpa.
+      if (v > .36) {
+        const d = .19 * v, tono = 1.12 - .24*v;
+        m.roce(620, .092, .86, .041*v, lado, .105, tono);
+        m.silbo(770*tono, 1330*tono, .178, .077, .009*v, Math.max(-1,lado-d));
+        m.silbo(570*tono, 970*tono, .274, .109, .006*v, Math.min(1,lado+d));
+      }
     }
   };
 }
