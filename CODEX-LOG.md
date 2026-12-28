@@ -53,6 +53,14 @@
 - Se probaron diez estampas y 23 abanicos en nueve puntos de apertura y cierre. Comparación con Neko en la tarima de Kinkaku-ji, en una escena aislada sin rótulos ni confeti. El abanico suma una llamada de dibujo y una textura en esa escena.
 - Pendiente para Claude. Revisar la ceremonia completa con el confeti, los rótulos y el nombre del ganador en las dos orientaciones del iPad.
 
+## 2026-12-28 · [PR #828](https://github.com/bregmar/Kotodama/pull/828) · Fiesta · Foto de meta a cámara lenta y seguimiento de los dos finalistas
+
+- En Carritos el margen oficial de hasta 150 ms activa un segundo ángulo con frenada progresiva y una pausa. El tiempo decide la clasificación sin volver a ejecutar la física. Un empate se conserva.
+- La cinta guarda suspensión, posición lateral, inclinación del piloto y balanceo en un máximo de 90 muestras. El volante se integra en el mismo lote de la carrocería y el confeti deja las caras despejadas.
+- En las repeticiones de grupo compatibles, una puntuación ajustada conserva a ambos finalistas dentro del encuadre y frena la acción antes del veredicto. Respeta el modo de movimiento reducido.
+- node tools/fiesta-fotometa.js y node tools/fiesta-toma.js. Casos de 1, 150 y 151 ms, empate triple y carrera agotada. En Chromium dos modelos reales con pulsaciones controladas terminaron con 87 ms de diferencia antes y después. Tres tamaños de pantalla sin errores.
+- Pendiente para Claude. Probar una llegada ajustada de cuatro personas y el cambio de orientación en el iPad.
+
 ## 2026-12-28 · [PR #795](https://github.com/bregmar/Kotodama/pull/795) · Fiesta · Primeros planos del turno y vuelo de Hakuryū
 
 - La cámara de turno reserva espacio para las figuras que comparten casilla y el salto al cobrar. Mantiene el sondeo de laderas y el control manual. Hakuryū recoge la órbita con su propio resorte y se asoma de tres cuartos.
