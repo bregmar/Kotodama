@@ -125,6 +125,14 @@
 - Se probaron diez estampas y 23 abanicos en nueve puntos de apertura y cierre. Comparación con Neko en la tarima de Kinkaku-ji, en una escena aislada sin rótulos ni confeti. El abanico suma una llamada de dibujo y una textura en esa escena.
 - Pendiente para Claude. Revisar la ceremonia completa con el confeti, los rótulos y el nombre del ganador en las dos orientaciones del iPad.
 
+## 2026-12-28 · [PR #835](https://github.com/bregmar/Kotodama/pull/835) · Fiesta · Cruce peatonal y expreso al templo en Shibuya
+
+- Al caer en el centro, el semáforo se pone en verde y la multitud propone una salida. Se ven el rumbo, los pasos y la opción de quedarse. La estrella del cruce permite avanzar hasta tres pasos. Se respetan la reversa, peajes y casillas marcadas.
+- En la estrella del tren, el jugador viaja en la ventanilla de un expreso con paisaje, señales de estación y campanadas. El destino queda a dos pasos del templo incluso en reversa. Hay una versión breve para movimiento reducido.
+
+- node tools/fiesta-cruce.js pasa con ambos sentidos y diez semillas. Se comprobaron la renuncia, el camino, los bloqueos, el cierre y el destino. Las seis parejas de capturas se tomaron en Chromium con el tablero 3D a 1180 × 820, 820 × 1180 y 390 × 844.
+- Para Claude queda contrastar en el iPad la duración del viaje, el sonido y la selección con mando.
+
 ## 2026-12-28 · [PR #828](https://github.com/bregmar/Kotodama/pull/828) · Fiesta · Foto de meta a cámara lenta y seguimiento de los dos finalistas
 
 - En Carritos el margen oficial de hasta 150 ms activa un segundo ángulo con frenada progresiva y una pausa. El tiempo decide la clasificación sin volver a ejecutar la física. Un empate se conserva.
