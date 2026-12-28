@@ -20,14 +20,14 @@
       arbol:['hoja','Trepa por las ramas','¡A la cima!'], bola:['rayo','Resiste en la pista','¡En pie!'],
       buda:['luna','Avanza sin que te vean','¡Ni un paso!'],caballitos:['hoja','Corre hasta la meta','¡Al galope!'],
       campana:['sol','Acierta en el aro','¡Ding!'],carritos:['rayo','Adelanta en la pista','¡A fondo!'],
-      cucharon:['rio','Sigue el orden del agua','¡Qué fresco!'],daruma:['flor','Infla tu daruma','¡Gigante!'],
+      cucharon:['rio','Vierte donde brilla','¡Qué fresco!'],daruma:['flor','Infla tu daruma','¡Gigante!'],
       farolhumo:['luna','Llena tu farol','¡Hasta arriba!'],gomi:['hoja','Separa cada objeto','¡En su lugar!'],
       hanabi:['sol','Cuenta los destellos','¡Qué luces!'],incienso:['luna','Sigue la nube','¡Qué aroma!'],
       kane:['sol','Haz sonar la campana','¡Gong!'],kasa:['hoja','Sigue el sombrero','¡Ahí estás!'],
       kendama:['rayo','Calcula la caída','¡En el sitio!'],kusudama:['flor','Pasa la bola','¡Te toca!'],
       linternas:['sol','Recoge las luces','¡A brillar!'],matcha:['hoja','Prepara el té','¡Servido!'],
-      memoria:['flor','Encuentra parejas','¡Dos iguales!'],nubes:['rayo','Atrapa rayos dorados','¡Un rayo!'],
-      ojos:['luna','Pinta dentro del ojo','¡Mi deseo!'],omikuji:['flor','Busca al gato de la suerte','¡Qué suerte!'],
+      memoria:['flor','Repite los faroles','¡Qué memoria!'],nubes:['rayo','Atrapa rayos dorados','¡Un rayo!'],
+      ojos:['luna','Pinta dentro del ojo','¡Mi deseo!'],omikuji:['flor','Atrapa el papel del gato','¡Qué suerte!'],
       onsen:['rio','Aguanta el calor','¡Qué calor!'],pachinko:['sol','Suelta la canica','¡Rebota!'],
       pesca:['rio','Espera la picada','¡Picó!'],sensu:['flor','Dobla el papel','¡Listo!'],
       shinkansen:['rayo','Frena en la estación','¡En punto!'],somen:['rio','Separa los sabores','¡A comer!'],
@@ -35,7 +35,7 @@
       tako:['hoja','Lee el viento','¡A volar!'],taru:['rayo','Salta a tiempo','¡Qué salto!'],
       temizu:['rio','Lávate en orden','¡Sin mojarme!'],toriicielo:['luna','Ajusta tu altura','¡En el cielo!'],
       yukidaruma:['rio','Reúne nieve','¡Qué grande!'],yukigassen:['rio','Afina la puntería','¡Bola va!'],
-      zabuton:['flor','Escucha la pausa','¡Mi sitio!'],zen:['hoja','Cuida el jardín','¡Qué calma!']
+      zabuton:['flor','Escucha la pausa','¡Mi sitio!'],zen:['hoja','Pinta más arena','¡Qué calma!']
     },
     e:{
       kanabo:['rayo','Ataca o esquiva','¡Por poco!'],kemari:['sol','Combina tus pases','¡Buen pase!'],
@@ -291,9 +291,16 @@
         </div>
         ${bands ? `<span class="fz-bando-name">${esc(p.name)}</span>` : ''}
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" data-jugador="${esc(p.name)}" aria-label="Listo, ${esc(p.name)}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
-        ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
+        ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="Los rivales de la compu juegan más despacio">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
     const tema=ficha(M);
+    const pista = G.FZ_PISTA?.(M);
+    // El consejo acompaña al ejemplo, sin cubrir ni el juego ni los botones.
+    // Mientras carga o si no se puede reproducir, ocupa el lugar del vídeo.
+    const nivel = pista ? ['','Fácil','Medio','Avanzado'][pista.nivel] : '';
+    const reto = pista ? `<strong class="fz-mp-reto">${tema?.emblema || ''}${esc(pista.habilidad)}
+      <small aria-label="Reto ${nivel}"><svg aria-hidden="true" viewBox="0 0 20 16">${[1,2,3].map(n =>
+        `<rect x="${n*7-7}" y="${15-n*5}" width="5" height="${n*5}" rx="1.5" fill="currentColor" opacity="${n <= pista.nivel ? 1 : .25}"/>`).join('')}</svg>${nivel}</small></strong>` : '';
     if (tema) {
       o.classList.add('fz-mp-tema');
       o.style.setProperty('--luz',tema.luz);
@@ -328,8 +335,8 @@
           <div class="fz-mp-clip wait">
             ${clip ? `<video muted loop playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-label="Demostración de ${esc(M.n)}"></video>` : ''}
             <div class="fz-mp-noclip">
-              <strong>Prueba sin perder puntos</strong>
-              <span>Elige Practicar para ensayar antes de la partida.</span>
+              ${pista ? reto : '<strong>Prueba sin perder puntos</strong>'}
+              <span>${pista ? esc(pista.consejo) : 'Elige Practicar para ensayar antes de la partida.'}</span>
               ${clip ? '<button type="button" class="fz-mp-retry" data-notacto hidden>Ver ejemplo</button>' : ''}
             </div>
             <i class="fz-mp-progress"></i>
@@ -343,6 +350,7 @@
               <button type="button" data-film="ampliar" aria-expanded="false" aria-label="Ampliar ejemplo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg><span>Volver</span></button>
             </div>` : ''}
           </div>
+          ${clip && pista ? `<div class="fz-mp-consejo">${reto}<span>${esc(pista.consejo)}</span></div>` : ''}
         </div>
         <div class="fz-mp-how">${instructions()}</div>
       </div>
@@ -404,7 +412,7 @@
         if (disposed) return;
         if (attempt > 1) {
           retry.textContent = 'Reintentar';
-          cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
+          if (!pista) cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
         }
         guia?.ocultar();
         cine(false); clearTimeout(timer); player.hidden = true; retry.hidden = false; cl.classList.add('wait');

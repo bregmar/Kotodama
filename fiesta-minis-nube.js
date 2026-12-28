@@ -163,7 +163,9 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
       // cinta de su color alrededor de la nube (para saber cuál es la tuya)
       const rib = mesh(new TH.TorusGeometry(.5, .04, 8, 40), Mt(X().COLS[i], { emissive: X().COLS[i], emissiveIntensity: .35 }), 0, .02, 0); rib.scale.set(1.45, 1, .62); rib.rotation.x = Math.PI / 2; g.add(rib);
       const mon = await C.makeMon(S0.pl[i].c, 1.12); mon.position.set(.05, .2, 0); mon.rotation.y = Math.PI / 2 - .6; mon.userData.noFace = true; g.add(mon);
-      const bb = new TH.Box3().setFromObject(mon); mon.userData.tagY = (bb.max.y - bb.min.y) + .45;
+      const bb = new TH.Box3().setFromObject(mon), alto = bb.max.y - bb.min.y;
+      // Sin malla, usar la altura solicitada para mantener el marcador junto a la nube.
+      mon.userData.tagY = (Number.isFinite(alto) && alto > 0 ? alto : 1.12) + .45;
       // estela de su color
       const trail = []; for (let k = 0; k < 10; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, opacity: .5 * (1 - k / 10), depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.55 - k * .035); sc.add(s); trail.push(s); }
       const c = cpu(S0, i); P.push({ g, cl, mon, trail, hist: [], y: 1, vy: 0, hold: false, pts: 0, combo: 0, best: 0, centered: 0, gold: 0, cpu: c, skill: c ? G.FZ_K(c, 'g', rnd(.68, .8)) : 0, human: S0.pl[i].kind === 'human' }); }
