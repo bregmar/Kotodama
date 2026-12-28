@@ -139,15 +139,24 @@
       if(coste>11 || (coste>3 && ++lenta>=2)) return soltar();
       ultimo=t;n++;
     }
-    let destino,indice,x,y;
+    let destino,indice,x,y,duelo;
     function proyectar(t) {
       const u=Math.min(1,Math.max(0,(t-inicio)/935)), pasos=Math.min(15,n);
-      const k=(n-pasos+Math.round((pasos-1)*(u*.68+.32*u*u*(3-2*u))))%16;
-      const f=tomas[k], z=.16*Math.sin(u*Math.PI*.84);
-      x+=((f.foco[indice]??.5)-x)*.21; y+=((f.foco[indice+1]??.5)-y)*.21;
+      // En un final ajustado los dos rivales permanecen dentro del plano.
+      // El tiempo se frena en el desenlace, sin añadir espera al resultado.
+      const avance=duelo ? 1-(1-u)*(1-u) : u*.68+.32*u*u*(3-2*u);
+      const k=(n-pasos+Math.round((pasos-1)*avance))%16, f=tomas[k];
+      let z=.16*Math.sin(u*Math.PI*.84);
+      if(duelo){
+        const [a,b]=duelo, dx=Math.abs(f.foco[a]-f.foco[b]), dy=Math.abs(f.foco[a+1]-f.foco[b+1]);
+        z=Math.min(z,Math.max(0,.7-Math.max(dx,dy)));
+        x=(f.foco[a]+f.foco[b])*.5; y=(f.foco[a+1]+f.foco[b+1])*.5;
+      }else{
+        x+=((f.foco[indice]??.5)-x)*.21; y+=((f.foco[indice+1]??.5)-y)*.21;
+      }
       destino.drawImage(tira,f.x+w*x*z,f.y+h*y*z,w*(1-z),h*(1-z),0,0,w,h);
     }
-    function mostrar(ws) {
+    function mostrar(ws,segundos) {
       if (fin || n<9 || escena!==st.s || st.lk?.bajoPresion?.() ||
           document.hidden || performance.now()-ultimo>3800) return soltar();
       const info=ficha(M);
@@ -155,7 +164,9 @@
       panel.className='fz-toma';
       panel.style.setProperty('--luz',info?.luz||'#ffda71');
       panel.style.setProperty('--tinta',info?.tinta||'#903c38');
-      panel.innerHTML='<div><b>¡Terminó!</b><canvas></canvas><span>'+
+      if(ws.length===1 && segundos?.length===1 && modelos[ws[0]] && modelos[segundos[0]])
+        duelo=[ws[0]*2,segundos[0]*2];
+      panel.innerHTML='<div><b>'+(duelo?'¡Por muy poco!':'¡Terminó!')+'</b><canvas></canvas><span>'+
         (info?.emblema||'')+'Última jugada</span></div>';
       pantalla=panel.querySelector('canvas');
       pantalla.width=w;pantalla.height=h;
@@ -175,7 +186,7 @@
         try { if(reproduciendo)proyectar(t); else registrar(t); }
         catch (_) { soltar(); }
       },
-      mostrar(ws){try{return mostrar(ws)}catch(_){soltar()}},
+      mostrar(ws,segundos){try{return mostrar(ws,segundos)}catch(_){soltar()}},
       soltar
     };
   };

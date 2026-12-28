@@ -55,4 +55,11 @@ for(const caso of ['corto','oculto','lento','giro','sobrecarga','dividido']){
   tomar(r,3);assert(!r.mostrar([0]),caso);limpio();
   document.hidden=false;coste=0;st.lk=st.render2=null;
 }
+const rival=new THREE.Group();
+pl.push({kind:'cpu',c:{}});
+rival.userData.pc=pl[1].c;
+st.s.add(rival);rival.position.x=.9;
+const dos=arrancar();tomar(dos,16);assert(dos.mostrar([0],[1]));
+assert.match(panel.innerHTML,/Por muy poco/);
+tomar(dos,20);dos.soltar();limpio();
 console.log('25 tomas ordenadas, límites de memoria, pausa visual, giro, presión y limpieza correctos.');

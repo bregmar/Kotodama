@@ -3301,12 +3301,14 @@ const planoPodio = (st, mons) => {
   st.camT.y += alto * (solo ? .23 : .34) + distancia * .07;
   return frente;
 };
-const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+const endCine = async (pl, wi, gain, lbl, segundos = [], puntos = null) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   const quiet = calmMini(), pace = st.pace;
   st.pace = quiet ? 1 : .32;
   try {
     sayEnd(); bell(784, 0, .5, .08); bell(1175, .12, .7, .07);
-    if (!quiet && st.toma?.mostrar(ws)) {
+    const margen=puntos?.length>1 ? Math.abs(puntos[0]-puntos[1]) : Infinity;
+    const cerca=margen>0 && margen<=Math.max(1,.035*Math.max(Math.abs(puntos?.[0]||0),Math.abs(puntos?.[1]||0)));
+    if (!quiet && st.toma?.mostrar(ws,cerca ? segundos : [])) {
       G.FZ_NET?.msg?.('¡Terminó!');
       await sleep(940);
     } else await banner('<b class="big">¡TERMINÓ!</b>', 940, 'cd');
@@ -3896,7 +3898,7 @@ const miniRound = async () => {
   if (!S.bag?.length) S.bag = bolsaGrupo(Object.keys(MINI), S.lastMini);
   const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
-  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
   guardarPodio();
   const mulR = multiplicadorMini(); const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, total: S.pl[i].f, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
@@ -4326,7 +4328,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         .add('box',0,.63,1.13,1.31,.22,.12,0x35234b)
         .add('box',0,.87,.66,.92,.34,.2,0x4e2b36)
         .add('box',0,1.04,.66,.93,.065,.21,0xffbd59)
-        .add('box',0,.73,-.64,1.05,.1,.33,0x58394b);
+        .add('box',0,.88,-.53,1.05,.15,.26,0x58394b)
+        // Salpicadero, volante lacado y borde del habitáculo en el mismo lote.
+        .add('sph',0,.86,.09,1.17,.17,1.18,0x281d37)
+        .add('sph',0,1.045,-.34,.55,.39,.08,0x2a223b,0,.5)
+        .add('sph',0,1.045,-.37,.36,.23,.07,0xe99431,0,.5)
+        .add('sph',0,1.045,-.39,.17,.12,.06,0xfff1c4,0,.5);
       for (const l of [-1,1]) {
         b.add('sph',l*.39,.64,1.22,.28,.18,.075,0xff6a32)
           .add('sph',l*.39,.67,1.25,.17,.07,.045,0xffefab)
@@ -4361,12 +4368,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
       }) }));
       dorsal.rotation.set(-Math.PI / 2, 0, Math.PI); dorsal.position.set(0, .917, -.93); g.add(dorsal);
       const wheels = []; [[-.8, -.7], [.8, -.7], [-.8, .75], [.8, .75]].forEach(([x, z]) => { const w = new TH.Mesh(llanta, caucho); w.rotation.z = Math.PI / 2; w.position.set(x, .35, z); w.castShadow = true; g.add(w); wheels.push(w); });
-      const mon = await makeMon(S0.pl[i].c, 1.25); mon.position.set(0, .78, .25); mon.rotation.y = Math.PI; g.add(mon); g.position.set(laneX(i), 0, 0); g.rotation.y = 0; sc.add(g);
+      const mon = await makeMon(S0.pl[i].c, 1.25); mon.position.set(0, festival ? .66 : .78, .25); mon.rotation.y = Math.PI; g.add(mon); g.position.set(laneX(i), 0, 0); g.rotation.y = 0; sc.add(g);
       const flame = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff8a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); flame.position.set(0, .55, 1.3); flame.scale.setScalar(.01); g.add(flame);
       P.push({ g, mon, wheels, flame, huella, z: 0, v: 0, y: 0, vy: 0, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.2, 8.4)), acc: 0 }); }
-    // Conservar solo la aproximación a la primera llegada. Las ruedas giran
+    // La toma se corta en la primera llegada. Las ruedas giran
     // según la distancia, sin recalcular entradas, azar ni premios.
-    const repetir = localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const repetir = localStorage.kFzRepetir !== '0' && localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     let foto = null;
     const resultado = () => {
@@ -4378,22 +4385,46 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
     };
     const mostrarFoto = dt => {
       foto.t += dt;
-      const u = Math.min(1, foto.t / 1.15), meta = foto.fin;
+      const u = Math.min(1, foto.t / foto.duracion), meta = foto.fin;
       const ahora = meta - Math.min(.46, meta - cinta[0].t) * (1-u) * (1-.65*u);
       while (foto.k < cinta.length-1 && cinta[foto.k].t < ahora) foto.k++;
       const a = cinta[foto.k-1], b = cinta[foto.k];
       const f = Math.max(0, Math.min(1, (ahora - a.t) / (b.t - a.t)));
       P.forEach((p, i) => {
-        const z = a.z[i] + f * (b.z[i] - a.z[i]);
-        p.g.position.set(laneX(i), 0, -z);
+        const j=i*5;
+        const valor=k=>a.datos[j+k]+f*(b.datos[j+k]-a.datos[j+k]);
+        const z=valor(0), y=valor(1);
+        p.g.position.set(valor(2),y,-z);
+        p.g.rotation.x=valor(3);
+        p.mon.userData.lean=valor(4);
+        const suelo=1-Math.min(.32,y*.09);
+        p.huella.scale.set(3*suelo,1,4.2*suelo);
         p.huella.position.z = -z; p.huella.visible = true;
         p.wheels.forEach(w => w.rotation.x = -z / .35);
       });
       const z = P[foto.ganador].g.position.z;
       const campo = 2 * Math.tan(st.cam.fov * Math.PI / 360) * st.cam.aspect;
-      const d = Math.max(5.2, (foto.ancho + 3.4) / campo);
-      st.camAt.set(foto.x, 1, z);
-      st.camP.set(foto.x + foto.lado * (2.2 - u), 2.35 + d * .19, z - d - .7 * (1-u));
+      if(foto.cerrada){
+        // Cambiar al contraplano de la recta sin repetir la simulación.
+        // La altura separa ambos carriles y el giro muestra los dos dorsales.
+        const curva=u*u*(3-2*u);
+        const angulo=.82-.28*curva;
+        const d=Math.max(5.5+foto.ancho*.51,(foto.ancho+4.2)/campo+1.2);
+        st.camAt.set(foto.x, .96, z+.18);
+        st.camP.set(foto.x+foto.lado*d*Math.sin(angulo),1.28+d*(.58-.19*curva),z-d*Math.cos(angulo));
+        if(u>=1 && !foto.revelada){
+          foto.revelada=true;
+          foto.placa.textContent=foto.margen ? 'Por '+foto.margen+' ms' : 'Empate exacto';
+          foto.placa.style.color='#27153e';
+          foto.placa.style.background='#ffe28b';
+          foto.placa.style.borderColor='#fff7d4';
+          bell(foto.margen?1046:784,0,.24,.04);
+        }
+      }else{
+        const d = Math.max(5.2, (foto.ancho + 3.4) / campo);
+        st.camAt.set(foto.x, 1, z);
+        st.camP.set(foto.x + foto.lado * (2.2 - u), 2.35 + d * .19, z - d - .7 * (1-u));
+      }
       st.camT.copy(st.camP);
     };
     const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; if (p.y > 0 && p.vy < -2) p.turbo = true;
@@ -4402,7 +4433,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
     let t = 0, end = false, activo = false;
     const off = pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
     await countdown(); activo = true; const order = [];
-    const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < 1.15) mostrarFoto(dt); return; }
+    const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < foto.duracion) mostrarFoto(dt); return; }
       const grabar = repetir && !order.length && dt > 0;
       t += dt;
       P.forEach((p, i) => { if (p.cpu && p.done == null) { p.acc += dt * p.rate * (1 + Math.sin(tt * 1.3 + i) * .15); while (p.acc > 1) { p.acc -= 1; tap(i); } }
@@ -4424,10 +4455,18 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         p.g.position.set(p.g.position.x, p.y, -p.z); const inclinacion = p.vy * .03 * (p.vy < 0 ? Math.min(1, p.y / 1.35) : 1);
         p.g.rotation.x += (inclinacion - p.g.rotation.x) * (1 - Math.exp(-dt * (p.y ? 17 : 30)));
         p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
-        if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
+        if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3((i<n/2?-1:1)*borde, 2.6, -L), 40); } });
       if (grabar && P.some(p => p.z >= L - 14)) {
-        cinta.push({ t, z: P.map(p => p.z) });
-        while (cinta.length > 2 && cinta[1].t < t - .55) cinta.shift();
+        // Reutilizar los fotogramas viejos si alguien se detiene ante la meta.
+        const frame = cinta.length>1 && (cinta[1].t<t-.55 || cinta.length>=90) ?
+          cinta.shift() : {datos:new Float32Array(P.length*5)};
+        frame.t=t;
+        P.forEach((p,i)=>{
+          const j=i*5, a=frame.datos;
+          a[j]=p.z; a[j+1]=p.y; a[j+2]=p.g.position.x;
+          a[j+3]=p.g.rotation.x; a[j+4]=p.mon.userData.lean||0;
+        });
+        cinta.push(frame);
       }
       let cola = Infinity, punta = 0;
       for (const p of P) { cola = Math.min(cola, p.z); punta = Math.max(punta, p.z); }
@@ -4437,17 +4476,27 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         const lista = resultado(), ganador = lista[0], fin = P[ganador].done;
         const ov = document.getElementById('fzov');
         if (ov && fin != null && cinta.length > 1 && cinta[0].t < fin) {
-          const xs = lista.filter((i,k) => lista.sc[k] === lista.sc[0]).map(laneX);
+          const margen = P[lista[1]]?.done!=null ? lista.sc[0]-lista.sc[1] : Infinity;
+          const cerrada=margen<=150;
+          const xs=lista.filter((i,k)=>lista.sc[0]-lista.sc[k]<=(cerrada?150:0)).map(laneX);
           const x = (Math.min(...xs) + Math.max(...xs)) / 2;
           const placa = document.createElement('div');
           placa.style.cssText = 'position:absolute;top:10%;left:50%;transform:translateX(-50%);padding:.38em 1em;background:#181935eb;color:#fff5cf;border:2px solid #ffce67;border-radius:2em;font:800 clamp(15px,2.3vw,24px) system-ui;white-space:nowrap;pointer-events:none';
-          placa.textContent = (xs.length > 1 ? 'Empate' : 'Repetición') + ' · ' + fin.toFixed(3).replace('.', ',') + ' s';
+          if(cerrada){
+            placa.textContent='Foto de meta';
+            placa.style.boxShadow='0 4px 0 #311640ab,0 0 26px #ffce6785';
+            // El arco queda entre la segunda cámara y los pilotos.
+            arch.visible=false;
+          }else placa.textContent = 'Repetición' + ' · ' + fin.toFixed(3).replace('.', ',') + ' s';
           ov.appendChild(placa);
-          foto = { t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
+          foto = { cerrada, margen, duracion:cerrada?1.36:1.15, t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
           P.forEach(p => { p.flame.visible = false; p.g.rotation.x = 0; });
           mostrarFoto(0);
         }
-        setTimeout(() => { if (foto) foto.placa.remove(); resolve(lista); }, 1500);
+        setTimeout(() => {
+          if(foto) { foto.placa.remove(); arch.visible=true; }
+          resolve(lista);
+        }, foto?.cerrada ? 2280 : 1500);
       } };
       st.upd.push(f); S0.miniF = f; });
     off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return clasificacion;
