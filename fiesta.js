@@ -1028,7 +1028,7 @@ const pjMon = async (k, h) => {
     apoyo?.(dt, active);
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : saludo ? mirada.cara :
       viaje?.cara || mirada?.cara, saludo ? mirada : viaje || mirada);
-    porte?.seguir(dt);
+    porte?.seguir(dt,pie,mirada);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };

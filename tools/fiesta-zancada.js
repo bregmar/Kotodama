@@ -194,3 +194,105 @@ for (const id of ids) for (const hz of [30,60,120]) {
   for(const [b,p,q] of huesos) assert(b.position.equals(p) && b.quaternion.equals(q));
 }
 console.log('63 apoyos con cambio de escala y orientación, palmas, teletransporte y liberación correctos.');
+
+// La pendiente se toma tras la interpolación del recorrido, incluidos los
+// puentes. No acceder a la geometría del tablero por cada pie o cada vértice.
+function cuesta(id,hz,yaw,signo) {
+  const {g,pv,actos,paso,pies,huesos}=montar(id,yaw);
+  const board=new T.Group(), s={board,st:{s:board},pl:[{obj:g,pos:0}],tiles:[]};
+  board.add(g);g.rotation.y=yaw;
+  K.games._fz=()=>s;
+  const dt=1/hz, inv=new T.Matrix4(), frente=new T.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+  const tiro=new T.Vector3(), suelo=new T.Quaternion();
+  actos.idle.w=1;
+  const medir=()=>{
+    paso.undo();
+    const gesto=paso.tick(dt,[actos.idle],0,0);
+    paso.cruzar();
+    g.updateMatrixWorld(true);
+    const plano=paso.plantar(dt,inv.copy(g.matrixWorld).invert());
+    return {plano,gesto};
+  };
+  let carga=-1;
+  for(let i=0;i<hz;i++){
+    g.position.addScaledVector(frente,.64*dt);
+    g.position.y+=signo*.16*.64*dt;
+    const {plano,gesto}=medir();
+    assert.ok(Math.abs(plano.x)<1e-6 && Math.abs(plano.z)<=.16001);
+    if (gesto) carga=Math.max(carga,Math.abs(gesto.carga));
+  }
+  assert.ok(carga>.16);
+  const {plano}=medir();
+  cerca(plano.z,.16*signo);
+  for(const pie of pies){
+    tiro.set(0,0,1).applyQuaternion(pie.getWorldQuaternion(suelo));
+    assert.ok(tiro.y*signo>.065,id+' sentido de la suela');
+  }
+  // Compartir una casilla convexa desplaza el apoyo hacia su centro.
+  g.position.set(.5,0,0);g.rotation.y=0;
+  g.userData.alzaCasilla=.028;
+  s.tiles.push({g:{position:new T.Vector3()},alza:.035});
+  for(let i=0;i<hz;i++)medir();
+  cerca(plano.z,0);
+  cerca(plano.x,-.5*1.64*.035);
+  delete g.userData.alzaCasilla;
+  g.userData.ride=true;
+  assert.equal(medir().gesto,null);
+  cerca(plano.x,0);
+  delete g.userData.ride;
+  g.position.set(0,0,9);
+  medir();cerca(plano.z,0);
+  paso.undo();
+  for(const [b,p,q] of huesos)assert(b.position.equals(p)&&b.quaternion.equals(q));
+  delete K.games._fz;
+}
+for(const id of ids)for(const hz of [30,60,120])for(const signo of [-1,1])cuesta(id,hz,signo*Math.PI/2,signo);
+console.log('126 recorridos con pendiente, cambio de pierna, baldosa convexa, nube y traslado sin deriva.');
+
+// Medir la respuesta al mismo impulso a tres frecuencias de refresco.
+const detalle=(id,nombre,hz)=>{
+  const {pv,actos}=montar(id),m=pv.children[0];
+  m.morphTargetDictionary={['cara_'+nombre]:0};m.morphTargetInfluences=[.09];
+  const porte=K.games.FZ_ANIM.porte(m,id,actos);
+  actos.idle.w=1;
+  let max=0, inicial=0;
+  for(let i=0;i<2*hz;i++) {
+    porte.undo();
+    cerca(m.morphTargetInfluences[0],.09);
+    porte.tick(1/hz,[actos.idle],false);
+    porte.seguir(1/hz,{freno:i<hz/2?.7:0});
+    const n=m.morphTargetInfluences[0];
+    assert.ok(n>=-1 && n<=1);
+    max=Math.max(max,Math.abs(n-.09));
+    if (i===hz/2-1) inicial=n;
+  }
+  assert.ok(max>.05);
+  assert.ok(Math.abs(m.morphTargetInfluences[0]-.09)<.001);
+  return inicial;
+};
+for(const [id,canal] of Object.entries({kodama:'hoja',kappa:'brote',tengu:'penacho',zumian:'moño',grulla:'plumas',
+    geisha:'mangas',ryu:'cola',neko:'earL',kitsune:'earR',komaa:'cola',komaun:'cola',inoshishi:'earL'})){
+  const a=[30,60,120].map(h=>detalle(id,canal,h));
+  assert.ok(Math.max(...a)-Math.min(...a)<.00001,id+' cambia con los Hz');
+}
+console.log('Los 12 perfiles secundarios vuelven a su base y conservan la respuesta a 30/60/120 Hz.');
+
+// Dos puntos de suela a distinta profundidad, con el peón rotado y
+// escalado en el mundo. Debe mandar el más alto de los dos apoyos.
+for(const [x,z] of [[.12,.07],[-.09,-.14],[0,0]]) {
+  const g=new T.Group(), pv=new T.Group(), m=new T.Group();
+  g.add(pv);pv.add(m);m.isSkinnedMesh=true;
+  const vec=a=>new T.Float32BufferAttribute(a,4);
+  m.geometry={attributes:{position:new T.Float32BufferAttribute([.24,0,.16,-.24,0,-.16],3),
+    skinIndex:vec([0,0,0,0,0,0,0,0]),skinWeight:vec([1,0,0,0,1,0,0,0])}};
+  m.skeleton={bones:[m],boneInverses:[new T.Matrix4()]};
+  m.bindMatrix=new T.Matrix4();m.applyBoneTransform=(i,p)=>p;
+  const idle={getEffectiveWeight:()=>1};
+  const ajustar=K.games.FZ_ANIM.apoyo(g,pv,{idle},1.4,'prueba',()=>({x,z,ajuste:.012}));
+  g.scale.setScalar(.62);
+  g.rotation.y=1.78;
+  g.position.set(2.3,1.4,6.8);
+  g.userData.alzaCasilla=.026;
+  for(let i=0;i<20;i++)ajustar(1/60,[idle]);
+  cerca(pv.position.y,.026+.012+Math.abs(.24*x+.16*z));
+}
