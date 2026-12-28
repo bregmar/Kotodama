@@ -20,7 +20,7 @@ const {planosPremio, cierrePremio, metaPremio} = new Function(
   'T','G','div','act','sleep', cuerpo + '; return {planosPremio, cierrePremio, metaPremio};'
 )(()=>THREE,{FZ_NET:{msg:s=>mensajes.push(s)}},div,(m,g)=>gestos.push(g),async()=>{});
 const origen = {
-  shateki:[0,0,3], kingyo:[0,0,3.4], takoyaki:[0,0,3.2], kakigori:[2.4,0,1.5],
+  shateki:[-1.04,0,2.92], kingyo:[-1.32,0,3.04], takoyaki:[-1.53,0,3.04], kakigori:[2.4,0,1.5],
   yabusame:[0,1.66,.05], suzu:[0,0,1], temizu:[-2.4,0,1], mochimaki:[2.4,0,1.2],
   omikuji:[-2.4,0,-.2], toro:[0,.82,0], grulla:[-1.9,0,.6], bonsai:[-2.1,0,.8],
   shodo:[-1.9,0,1], bandeja:[.3,0,-32]
@@ -38,7 +38,7 @@ async function comprobar(id,aspecto,puntos,modo) {
   mon.position.set(...origen[id]); mon.rotation.y = Math.PI;
   const h = id === 'yabusame' ? 1.05 : 1.35;
   mon.userData = {h, w:1, noFace:false, festejo:()=> 'triunfoL', has:()=>true};
-  const cam = new THREE.PerspectiveCamera(45,aspecto,.05,400);
+  const cam = new THREE.PerspectiveCamera(aspecto < .8 ? 60 : 45,aspecto,.05,400);
   const pie = mon.getWorldPosition(new THREE.Vector3());
   cam.position.copy(pie).add(new THREE.Vector3(0,6,8));
   let frames=0, recogido=0;
@@ -85,10 +85,10 @@ async function comprobar(id,aspecto,puntos,modo) {
   assert.equal(metaPremio('shateki',.375),'3/6 · Mayor');
   assert.equal(metaPremio('bandeja',.7),'Premio mayor');
   for(const id of Object.keys(origen)) {
-    for(const a of [390/844,1180/820,844/390]) {
+    for(const a of [390/844,1180/820,820/1180,844/390]) {
       for(const s of [-1,.349,.35,.699,.7,1.2]) await comprobar(id,a,s,'normal');
     }
     for(const modo of ['fijo','reducido','abandono']) await comprobar(id,1,.75,modo);
   }
-  console.log('14 cierres. 252 encuadres y 42 casos de cámara fija, movimiento reducido o abandono.');
+  console.log('14 cierres. 336 encuadres y 42 casos de cámara fija, movimiento reducido o abandono.');
 })().catch(err=>{console.error(err);process.exitCode=1;});
