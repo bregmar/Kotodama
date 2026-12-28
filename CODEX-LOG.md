@@ -90,6 +90,12 @@
 - El panel de Matcha leía S0 fuera de su ámbito y lanzaba una excepción al empezar a calentar. Ahora recibe la lista de participantes del minijuego y al salir de la preparación retira la guía, los botones y las teclas activas, incluso si se interrumpe una fase.
 - Pendiente para Claude. Probar una partida en iPad con entrada táctil y otra con mando, en particular la sustitución del botón único por las dos flechas al batir.
 
+## 2026-12-28 · [PR #798](https://github.com/bregmar/Kotodama/pull/798) · Fiesta · Reutiliza el mapa de sombras al volver del minijuego
+
+- Reutiliza la superficie de sombras entre dos escenas compatibles. Se redibuja con la cámara y el sol correctos y se conserva la liberación al salir.
+- Evita recorrer dos veces los mismos materiales del tablero. En el ensayo WebGL de 25 cambios de escena y regreso se pasó de 26 superficies creadas a 1 y el máximo simultáneo bajó de 2 a 1.
+- Pendiente para Claude. Contrastar en iPad físico una partida de 25 rondas con cuatro jugadores, sombras, audio y minijuegos. Revisar memoria, temperatura y tiempo de fotograma.
+
 ## 2026-12-27 · [PR #775](https://github.com/bregmar/Kotodama/pull/775) · Fiesta · Planos de victoria y empates para 16 duelos y seis minijuegos de equipo
 
 - La cámara sigue a los ganadores al terminar la partida y conserva al grupo en cuadro cuando empatan. Un rótulo identifica el resultado de cada juego durante la celebración.
