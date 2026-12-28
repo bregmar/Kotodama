@@ -37,7 +37,7 @@
     if (load.has(id)) return load.get(id);
     const a = ac();
     if (!a) return Promise.resolve(null);
-    const url = id === 'arena' ? 'snd/arena-juez-v1.mp3' : DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3';
+    const url = id.endsWith('/relato-v1') ? 'snd/relatos-v1/'+id.slice(0,2)+'.mp3' : id === 'arena' ? 'snd/arena-juez-v1.mp3' : DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3';
     const request = fetch(url).then(r => {
       if (!r.ok) throw new Error('Voz ausente');
       return r.arrayBuffer();
@@ -436,7 +436,63 @@
   let live = [];
   // El inicio y el final de una frase se mezclan en el reloj de render.
   // La corrección de latencia de salida solo corresponde a la imagen.
-  const hablando = () => !!narrando || live.some(v => {
+  // Dos comentaristas comparten un único archivo por idioma y la caché de voces.
+  // Se programa el relevo en el reloj de audio para no adelantarlo en una pausa.
+  const cortes = [[[0.0, 1.7526], [1.8776, 1.747], [3.7495, 1.7187], [5.5932, 1.7588], [7.477, 1.7472], [9.3491, 1.7989], [11.273, 1.6919], [13.0899, 1.7349], [14.9498, 1.7553], [16.8301, 1.8381]], [[0.0, 1.6673], [1.7923, 1.7654], [3.6827, 1.8012], [5.6089, 1.7988], [7.5327, 1.7895], [9.4472, 1.812], [11.3841, 1.7917], [13.3008, 1.8089], [15.2347, 1.7786], [17.1382, 1.7583]]];
+  let pareja, serial=0, anterior=-Infinity;
+  function callar(){
+    serial++;
+    if (!pareja) return;
+    const p=pareja,a=p.a;
+    pareja=null;
+    p.observador.disconnect();
+    p.g.gain.cancelScheduledValues(a.currentTime);
+    p.g.gain.setTargetAtTime(0,a.currentTime,.008);
+    for (const n of p.nodos) try{n.stop(a.currentTime+.04);}catch(_){}
+    K.MUS?.frase?.();
+  }
+  async function dialogo(tipo,panel,manual=false){
+    if(manual)callar();
+    const idioma=lang(), a=ac(), indice=['meta','equipo','salto','otra','zorro'].indexOf(tipo);
+    if (!a || off() || indice<0 || localStorage.kFzDueto==='0' ||
+      !panel?.isConnected || (!manual && now()-anterior<32)) return;
+    const turno=++serial,inicio=now(), token=selection;
+    const b=await get(idioma+'/relato-v1');
+    if(!b||turno!==serial||token!==selection||off()||idioma!==lang()||!panel.isConnected||
+      a.state!=='running'||document.hidden||hablando()||now()-inicio>(manual?4:1)||now()<reservadoHasta)return;
+    anterior=now();
+    const g=a.createGain(),nodos=[];
+    g.gain.value=.76;
+    g.connect(a.destination);
+    const observador=new MutationObserver(()=>{if(!panel.isConnected && pareja?.g===g)callar()});
+    observador.observe(document.body,{childList:true,subtree:true});
+    pareja={a,g,observador,nodos};
+    let t=a.currentTime+.03;
+    for(const i of [0,1]){
+      const [desde,largo]=cortes[idioma==='es'?0:1][2*indice+i];
+      const n=a.createBufferSource(), pan=a.createStereoPanner?.();
+      n.buffer=b; n.playbackRate.value=i?1.065:1.035;
+      if(pan){pan.pan.value=i?.24:-.24; n.connect(pan).connect(g);}
+      else n.connect(g);
+      nodos.push(n);
+      if(i)n.onended=()=>{if(pareja?.g===g)callar()};
+      n.start(t,desde,largo);
+      t+=largo/n.playbackRate.value+.095;
+    }
+    K.MUS?.frase?.();
+    return true;
+  }
+  // Al pasar de página se relata el suceso visible, aunque esté en otro orden.
+  if (typeof document!=='undefined' && document.addEventListener) {
+    document.addEventListener('click',e=>{
+      const libro=e.target.closest?.('.fza-libro');
+      if(!libro||!e.target.closest('button'))return;
+      const tema=libro.querySelector('.fza-hoja')?.dataset.tema;
+      const tipo=({salto:'salto',meta:'meta',zorro:'zorro',equipo:'equipo'})[tema]||'otra';
+      dialogo(tipo,libro,true).catch(callar);
+    });
+  }
+  const hablando = () => !!pareja || !!narrando || live.some(v => {
     const a = v.src.context;
     return a.state === 'running' && v.start <= a.currentTime + .08 && a.currentTime < v.end;
   });
@@ -690,6 +746,7 @@
   const reserva = ms => {
     reservadoHasta = now() + Math.max(0, ms) / 1000;
     if (!(ms > 0)) return;
+    callar();
     resetPending();
     live.forEach(fade); live = []; labios = [];
     K.MUS?.frase?.();
@@ -700,6 +757,7 @@
     if (k === 'zorro' ? !zorro[e] : !PJS.includes(k) || zorro[e]) return;
     if (!(o.cut && e === 'elige') && last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
     const lk = last[k]; if (lk && lk.e !== 'hup' && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
+    if(pareja){if(PRI[e]<5)return;callar()}
     // lo pequeño espera un instante: si en el mismo momento llega algo más importante (ganar, objeto…), gana eso
     const p = pend[k]; if (p) { if (PRI[p.e] >= PRI[e] && !o.cut) return; clearTimeout(p.id); }
     // Una descarga anterior no debe volver a hablar tras cambiar la selección.
@@ -726,7 +784,7 @@
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
   K.VOZ = {
-    PJS, EV, say, lang, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
+    PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
     gesto: (k,responde) => {
       // Un vistazo no se encola, no consume una toma ni retrasa una frase.
       if (!PJS.includes(k) || off() || now()<reservadoHasta || hablando() ||
@@ -758,6 +816,7 @@
         if (!silencio) localStorage.kVozLang = next;
         localStorage.kVoces = silencio ? '0' : '1';
       } catch (e) { return; }
+      callar();
       resetPending();
       cola.clear();
       for (const key in last) delete last[key];

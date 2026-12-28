@@ -519,6 +519,11 @@ const show = ({ rows, skip, dbl, head, juego }) => {
     if (!skip && !document.hidden && rows.some(r => r.rank === 0 && r.pts > 0)) {
       try { G.FZ_OIDO?.evento?.('premio', momento?.sonido); } catch (_) { /* audio opcional */ }
     }
+    if(!skip && !tied && !document.hidden) {
+      const evento=({equipo:'equipo',revancha:'salto'})[momento?.sonido];
+      if(evento || G._fz?.()?.round%4===1)
+        K.VOZ?.dialogo?.(evento||'otra',o)?.catch(()=>{});
+    }
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
     o.classList.add('fzr-final');
