@@ -201,7 +201,9 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           const [dx, dz] = dirOf(p.in), m = p.pw ? POW[p.pw].m : 1, acc = (onIce ? 7 : 14) * (p.pw ? POW[p.pw].a : 1);
           p.v.x += dx * acc * dt; p.v.z += dz * acc * dt;
           const sl = slope(r) * (onIce ? 6.5 : 3.2); p.v.x -= pos.x / r * sl * dt; p.v.z -= pos.z / r * sl * dt; // la cabeza es redonda: la orilla te jala hacia afuera
-          p.v.multiplyScalar(Math.pow(onIce ? .6 : .35, dt)); // en el hielo casi no frenas
+          // Contravirar hacia la cumbre en el borde aumenta el agarre contra la deriva.
+          const frena = r > R - 1.4 && pos.x * dx + pos.z * dz < -.42 * r && pos.x * p.v.x + pos.z * p.v.z > 0;
+          p.v.multiplyScalar(Math.pow((onIce ? .6 : .35) * (frena ? .29 : 1), dt)); // en el hielo casi no frenas
           pos.x += p.v.x * dt; pos.z += p.v.z * dt; const sp = Math.hypot(p.v.x, p.v.z);
           p.ball.rotation.x += p.v.z * dt / (BR * p.sc); p.ball.rotation.z -= p.v.x * dt / (BR * p.sc);
           if (sp > .3) p.face = Math.atan2(p.v.x, p.v.z); C.turnTo(p.mon, p.face, dt); p.mon.userData.lean = -Math.min(.3, sp * .05);

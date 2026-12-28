@@ -790,8 +790,11 @@ const borders = (st, S, id) => {
     mat.onBeforeCompile = sh => {
       light(sh);
       sh.uniforms.windTime = clock;
-      if(perfil) sh.uniforms.visita=visita;
-      sh.vertexShader = 'attribute float bend; uniform float windTime; uniform vec3 visita;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      if(perfil) {
+        sh.uniforms.visita=visita;
+        sh.uniforms.ola=st.s.userData.festival?.viento||{value:new Float32Array(4)};
+      }
+      sh.vertexShader = 'attribute float bend; uniform float windTime; uniform vec3 visita; uniform vec4 ola;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         perfil ? `#include <begin_vertex>
           vec2 base = position.xz;
           #ifdef USE_INSTANCING
@@ -803,7 +806,9 @@ const borders = (st, S, id) => {
           // lámina desde su anclaje, sin despegar las raíces del terreno.
           vec2 radial = base - visita.xz;
           float soplo = (1.-smoothstep(.2,12.,dot(radial,radial))) * visita.y;
-          float giro = .084*sin(brisa*1.73+lamina.w*.4) + .26*soplo;
+          float fiesta = ola.w*(1.-smoothstep(0.,10.,abs(dot(base,ola.xy)-ola.z)));
+          float giro = .084*sin(brisa*1.73+lamina.w*.4) + .26*soplo + .13*fiesta;
+          transformed.xz += ola.xy*fiesta*bend*.16;
           transformed.xz += radial * (.073*bend*soplo) + lamina.xy*giro;
           transformed.y -= giro * .18 * max(0.,abs(lamina.w)-.045);
           transformed.xz += vec2(.085,.028) * bend * vaiven;

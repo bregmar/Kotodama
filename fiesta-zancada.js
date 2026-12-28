@@ -6,32 +6,144 @@ const G=K.games=K.games||{};
 // ficha declara que está libre en su propio paso de animación. No hay
 // temporizadores ni llamadas al azar que alteren el resultado del dado.
 const silencios=new WeakMap(), libres=new WeakMap();
+// Leer el mismo orden que las medallas del tablero (sellos, luego monedas).
+// El cobro reparte las monedas en varias tandas. Esperar a que el marcador
+// se estabilice evita encadenar falsos adelantamientos durante un pago.
+const carreras=new WeakMap();
+// Segundo tiempo de la remontada, después del vistazo. Apertura de cada
+// hombro y recogida de cada codo en grados, dentro del alcance del saludo.
+// Neko alza una pata, Zumian recoge los puños, las aves abren ambas alas.
+// Samurái y Geisha mantienen la mano ocupada. Hakuryū responde con el cuello.
+const impulso={
+  neko:[37,7,24,4], kitsune:[26,10,17,6], inoshishi:[20,19,13,18],
+  komaa:[25,19,21,15], komaun:[22,7,14,7], ryu:[27,21,15,11],
+  grulla:[21,20,4,5], fenix:[25,23,7,7], tengu:[20,9,9,4],
+  kappa:[26,12,21,13], kodama:[21,9,10,7], raijin:[19,6,19,7],
+  zumian:[16,16,22,22], samurai:[12,3,17,1], geisha:[6,2,5,3],
+  monje:[5,5,4,4], buda:[8,5,5,3]
+};
+function clasificacion(s,g,ahora) {
+  if (!ahora || !s?.board || g.parent!==s.board || s.st?.s!==s.board ||
+      !s.pl || s.pl.length<2 || G.FZ_CURM || window.kPause?.paused) return;
+  let c=carreras.get(s);
+  if (!c || c.filas.length!==s.pl.length) {
+    if (s.pl.some(p=>!Number.isFinite(p.f)||!Number.isFinite(p.lan))) return;
+    c={filas:s.pl.map(p=>({f:p.f,lan:p.lan,puesto:0,rival:-1,veces:0})),
+      revisar:0, cambio:0, disponible:0};
+    carreras.set(s,c);
+  }
+  if (ahora<c.revisar) return c;
+  c.revisar=ahora+85;
+  const filas=c.filas;
+  let toca=false;
+  for(let i=0;i<filas.length;i++) {
+    const a=filas[i], p=s.pl[i];
+    if (a.f!==p.f || a.lan!==p.lan) {
+      a.f=p.f; a.lan=p.lan; toca=true;
+    }
+  }
+  if (toca) c.cambio=ahora+235;
+  if (filas[0].puesto && (!c.cambio || ahora<c.cambio)) return c;
+  c.cambio=0;
+  let sube=-1, otro=-1, ganancia=0;
+  for(let i=0;i<filas.length;i++) {
+    const a=filas[i];
+    a.nuevo=1;
+    for(const b of filas) if (b.lan>a.lan || (b.lan===a.lan && b.f>a.f)) a.nuevo++;
+  }
+  for(let i=0;i<filas.length;i++) {
+    const a=filas[i];
+    // Ni romper un empate por orden de asiento ni celebrar el gasto del
+    // vecino. Hay que ganar algo propio y pasar a alguien que iba delante.
+    if (a.puesto-a.nuevo<=ganancia || a.lan<a.sellos ||
+        (a.lan===a.sellos && a.f<=a.monedas)) continue;
+    let rival=-1;
+    for(let j=0;j<filas.length;j++) {
+      const b=filas[j];
+      if (a.puesto>b.puesto && a.nuevo<b.nuevo && (rival<0 || b.puesto<filas[rival].puesto)) rival=j;
+    }
+    if (rival<0) continue;
+    sube=i; otro=rival; ganancia=a.puesto-a.nuevo;
+  }
+  c.lider=filas.filter(a=>a.nuevo===1).length===1;
+  for(const a of filas) {
+    a.puesto=a.nuevo; a.sellos=a.lan; a.monedas=a.f;
+  }
+  if (c.pendiente && filas[c.pendiente.sube].puesto>=filas[c.pendiente.otro].puesto) c.pendiente=null;
+  if (sube>=0) {
+    const a=filas[sube], b=filas[otro];
+    const veces=a.rival===otro ? Math.min(3,a.veces+1) : 1;
+    a.rival=otro; b.rival=sube; a.veces=b.veces=veces;
+    c.pendiente={sube,otro,vence:ahora+5200};
+  }
+  return c;
+}
 function pareja(s,g,libre,ahora) {
   const estado=libres.get(g);
+  const carrera=clasificacion(s,g,ahora);
   if (!libre || !s?.pl || !g.visible || s.st?.dead || s.st?.free || window.kPause?.paused || s.fastCpu ||
       g.userData.premio?.fin>ahora || s.pl[s.focoPremio]?.obj?.userData.premio?.fin>ahora) {
     estado.desde=null;
     const cita=silencios.get(s);
-    if (cita?.a===g || cita?.b===g) cita.a=cita.b=null;
+    if (cita?.a===g || (cita?.b===g && !cita.cruce)) cita.a=cita.b=null;
     return;
   }
   if (estado.desde==null || ahora-estado.ultimo>260 || estado.turno!==s.cur) {
     estado.desde=ahora;
     estado.turno=s.cur;
+    estado.indice=s.pl.findIndex(p=>p.obj===g);
+    estado.pausa=null;
+    estado.proxima=ahora+1960+442*((estado.indice+s.cur)%4);
   }
   estado.ultimo=ahora;
+  const presente=carrera && estado.indice>=0 && (!s.pl[estado.indice]?.out || s.lobby?.slots?.[estado.indice]);
   let cita=silencios.get(s);
   if (!cita) {
     cita={n:0,desde:0,proxima:0,a:null,b:null};
     silencios.set(s,cita);
   }
+  const pendiente=carrera?.pendiente;
+  if (pendiente && ahora>pendiente.vence) carrera.pendiente=null;
+  else if (pendiente && !carrera.cambio && ahora>=carrera.disponible &&
+      s.pl[pendiente.sube].obj===g && ahora-estado.desde>=95) {
+    const b=s.pl[pendiente.otro].obj;
+    if (b?.visible && b.parent===s.board && !s.pl[pendiente.sube].out && !s.pl[pendiente.otro].out) {
+      carrera.pendiente=null;
+      carrera.disponible=ahora+4600;
+      cita.a=g; cita.b=b; cita.n++; cita.turno=s.cur; cita.desde=ahora;
+      cita.cruce=pendiente; cita.proxima=ahora+4400;
+      G.FZ_OIDO?.evento?.('remontada');
+    }
+  }
   if (cita.a) {
     const otro=g===cita.a ? cita.b : cita.a;
-    if (s.cur!==cita.turno || ahora-cita.desde>=1720 ||
-        !otro.visible || otro.parent!==s.board || ahora-libres.get(otro).ultimo>260) {
+    if (s.cur!==cita.turno || ahora-cita.desde>=(cita.cruce ? 1940 : 1720) ||
+        !otro.visible || otro.parent!==s.board || (!cita.cruce && ahora-libres.get(otro).ultimo>260)) {
       cita.a=cita.b=null;
     }
-    return cita.a===g || cita.b===g ? cita : null;
+    if (!cita.a) return;
+    if (carrera) {
+      estado.pausa=null;
+      estado.proxima=cita.desde+3370+433*((estado.indice+s.cur)%4);
+    }
+    if (cita.a===g || cita.b===g) return cita;
+    // Los testigos siguen el intercambio sin imitar a la pareja. También
+    // tienen un pequeño gesto si están al otro extremo del tablero.
+    return presente && ahora-estado.desde>340 ? cita : null;
+  }
+  // Si nadie está al alcance, mirar brevemente al rival o al que juega.
+  // Mantener un reloj distinto por personaje y alternar con el reposo.
+  if (presente && estado.indice!==s.cur) {
+    if (ahora>=estado.proxima) {
+      const rival=carrera.filas[estado.indice]?.rival;
+      const a=(s.pl[rival] || s.pl[s.cur])?.obj;
+      if (a?.visible && a.parent===s.board && a!==g) {
+        estado.pausa={a,desde:ahora,n:-ahora,sola:true};
+      }
+      estado.proxima=ahora+5350+290*((cita.n+estado.indice)%5);
+    }
+    const p=estado.pausa;
+    if (p && ahora-p.desde<1310 && p.a.visible && p.a.parent===s.board) return p;
   }
   // Consultar las distancias únicamente cuando ya se puede empezar.
   // Esperar al menos un segundo después de cualquier reacción prioritaria.
@@ -47,13 +159,15 @@ function pareja(s,g,libre,ahora) {
     if (d<.82 || d>3.9 || Math.abs(b.position.y-g.position.y)>.75) continue;
     const frente=o=>x*Math.sin(o.rotation.y)+z*Math.cos(o.rotation.y);
     if (frente(g)<-.24*d || frente(b)>.24*d) continue;
-    const coste=d+(j===cita.anterior ? 1.65 : 0);
+    const rival=carrera?.filas[s.cur]?.rival===j;
+    const coste=d+(j===cita.anterior ? 1.65 : 0)-(rival ? .85 : 0);
     if (coste<mejor) { vecino=j; mejor=coste; }
   }
   if (vecino<0) return;
   const invita=(cita.n+(s.round||0))%2===0;
   const i=invita ? s.cur : vecino, j=invita ? vecino : s.cur;
   cita.a=s.pl[i].obj; cita.b=s.pl[j].obj;
+  cita.cruce=null;
   cita.anterior=vecino; cita.desde=ahora; cita.turno=s.cur;
   cita.proxima=ahora+7200+420*((cita.n+vecino)%4);
   cita.n++;
@@ -156,7 +270,7 @@ G.FZ_ENCUENTRO = (g,id) => {
     }
   };
   const contacto=r=>{
-    if (!r.foco || !r.vecino || r.vecino===g) return;
+    if (!r.foco || !r.vecino || r.vecino===g || r.lejos) return;
     ojos(g,origen); ojos(r.vecino,destino);
     const v=destino.sub(origen).applyQuaternion(g.getWorldQuaternion(orientacion).invert());
     const d=Math.hypot(v.x,v.z);
@@ -168,7 +282,8 @@ G.FZ_ENCUENTRO = (g,id) => {
     vista.inclinacion=r.foco*limitar(alto*.47,.11);
     return vista;
   };
-  libres.set(g,{desde:null,ultimo:0,turno:-1});
+  const libreta={desde:null,ultimo:0,turno:-1};
+  libres.set(g,libreta);
   let numero=0, firma;
   const espera=(s,libre,ahora)=>{
     const cita=pareja(s,g,libre,ahora);
@@ -179,12 +294,21 @@ G.FZ_ENCUENTRO = (g,id) => {
       numero=cita.n;
     }
     if (!firma) return;
-    const u=((ahora-cita.desde)*.001-(invita ? 0 : .16+.42*venia))/(.78+.54*duracion);
+    const testigo=!invita && cita.b!==g;
+    const indice=libreta.indice;
+    const fila=carreras.get(s)?.filas[indice];
+    const pique=fila?.rival>=0 && s.pl[fila.rival]?.obj===otro;
+    const lider=fila?.puesto===1 && carreras.get(s).lider;
+    const espera=cita.sola ? 0 : testigo ? .26+.09*((indice+s.cur)%3) :
+      invita ? 0 : .16+.42*venia;
+    const ritmo=.78+.54*duracion;
+    const u=((ahora-cita.desde)*.001-espera)/(testigo ? ritmo*.81 : ritmo);
     if (u<=0 || u>=1) return;
     const a=Math.atan2(otro.position.x-g.position.x,otro.position.z-g.position.z)-g.rotation.y;
     const rumbo=Math.atan2(Math.sin(a),Math.cos(a));
-    if (Math.abs(rumbo)>1.99) return;
-    const r=actuar(firma,u,rumbo,invita ? 'llega' : 'responde');
+    const lejos=Math.abs(rumbo)>1.99 || otro.position.distanceToSquared(g.position)>72;
+    if (lejos && !testigo && !cita.cruce) return;
+    const r=actuar(firma,u,lejos ? 0 : rumbo,invita ? 'llega' : 'responde');
     // La primera ficha pregunta con la mirada. La segunda recoge la
     // llamada y devuelve una sonrisa con su propio ritmo y lado preferido.
     r.complice=true;
@@ -192,8 +316,51 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.duda=invita ? pulso(u/.39) : 0;
     r.alegria=pulso((u-.21)/.78)*amplitud;
     r.cara=null;
-    r.giro=limitar(rumbo,.40)*r.foco;
+    r.lejos=lejos;
+    r.giro=lejos ? 0 : limitar(rumbo,.40)*r.foco;
     r.lado=limitar(r.lado+ladeo*(invita ? 1 : -1)*r.alegria,.16);
+    if (!fila) return r;
+    // Primero la sorpresa, después la réplica y por último un gesto
+    // amable. Una revancha no convierte en perdedor al jugador adelantado.
+    const acento=pulso((u-.18)/.48), segundo=pulso((u-.52)/.43);
+    const sorpresa=pulso((u-.015)/.36), respiro=pulso((u-.42)/.16);
+    const avanza=invita && cita.cruce, cede=!invita && !testigo && cita.cruce;
+    const revancha=pique && fila.veces>1;
+    const animo=fila.puesto===s.pl.length && !cede;
+    r.rol=cita.sola ? 'espera' : testigo ? 'testigo' : avanza ? 'remonta' : cede ? 'cede' :
+      pique ? 'rival' : lider ? 'lider' : 'sigue';
+    r.decision=(revancha ? .64 : pique ? .39 : lider ? .12 : animo ? .46 : .26)*acento;
+    r.parpado=(cede ? .84 : testigo ? .28 : .46)*respiro;
+    r.pausa=cede ? sorpresa*.48 : 0;
+    r.duda=0;
+    r.asombro=sorpresa*(cede ? 1 : avanza ? .74 : .42);
+    r.alegria=amplitud*pulso((u-(cede ? .38 : .18))/(cede ? .62 : .82));
+    const fuerza=testigo ? (cita.sola ? .31 : .51) : cede ? .61 : lider || avanza ? 1 : .82;
+    r.brazo*=fuerza; r.libre*=fuerza; r.codo*=fuerza; r.otro*=fuerza;
+    r.palmas*=fuerza; r.acento*=fuerza;
+    if (avanza && impulso[id]) {
+      const [brazo,secundario,codo,acompanante]=impulso[id];
+      const alzar=pulso((u-.205)/.685), recoger=pulso((u-.29)/.66);
+      const mezclar=(base,grados,peso)=>base+(grados*Math.PI/180-base)*peso;
+      r.brazo=mezclar(r.brazo,brazo,alzar);
+      r.libre=mezclar(r.libre,secundario,alzar);
+      r.codo=mezclar(r.codo,codo,recoger);
+      r.otro=mezclar(r.otro,acompanante,recoger);
+      r.palmas+=.26*recoger;
+      r.acento+=.31*alzar;
+    }
+    if (animo) {
+      // En último lugar se recoge para coger impulso y vuelve a levantar
+      // la barbilla. El primero responde al desafío con más tranquilidad.
+      r.palmas+=.32*segundo;
+      r.acento+=.27*segundo;
+    }
+    const veniaFinal=cede ? .69 : testigo ? .34 : lider ? -.55 : .22;
+    r.pecho=limitar(r.pecho*fuerza+segundo*veniaFinal-.29*acento*(avanza ? 1 : 0),1);
+    r.alto=limitar(r.alto*fuerza+venia*(acento*(avanza ? 1 : .28)-segundo*veniaFinal+
+      (animo ? .68*segundo-.51*acento : 0)),.19);
+    r.lado=limitar(r.lado*fuerza+ladeo*(sorpresa-.48*segundo),.16);
+    if (testigo) r.giro*=.71;
     return r;
   };
   return {citar,paso,frase,espera,contacto};
@@ -223,7 +390,8 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     const a=pos(muslo), b=pos(rodilla), c=pos(pie);
     const largo = a.y - c.y, tibia = b.y - c.y;
     if (!(largo > h*.052 && tibia > h*.02 && tibia < largo)) return;
-    pies.push({ pie, largo, parte:tibia/largo, muslo:tramo(muslo), rodilla:tramo(rodilla),
+    const ejeZ=new TH.Vector3(0,0,1).applyQuaternion(pie.parent.getWorldQuaternion(new TH.Quaternion()).invert());
+    pies.push({ pie, largo, ejeZ, x:c.x, parte:tibia/largo, muslo:tramo(muslo), rodilla:tramo(rodilla),
       tobillo:tramo(pie), lado:Math.sign(c.x) || (lado==='Left' ? 1 : -1) });
   }
   const hombros=[];
@@ -283,6 +451,58 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     return velocidad>0 ? velocidad : original;
   };
   let aplicado=false, carga=0, curva=0, inercia=0, torsion=0;
+  // La altura final del recorrido incluye los puentes y el rodeo de otro
+  // jugador. Tomar su desplazamiento real en lugar de suponer que el
+  // desnivel es constante hasta la casilla siguiente.
+  const adaptar=localStorage.kFzApoyo!=='0' && localStorage.kFzTerreno!=='0';
+  const anterior=new TH.Vector3(), plano={x:0,z:0,ajuste:0};
+  let indice=-1, sobreTablero=false, pulso=0, descanso=0, cargaIzq=0;
+  const terreno=(dt,paso,pausa,ocupado)=>{
+    const s=adaptar && G._fz?.();
+    if (!dt || !s?.board || s.st?.s!==s.board || g.parent!==s.board || !s.pl ||
+        g.userData.aparta || g.userData.ride || g.userData.post || G.FZ_CURM) {
+      sobreTablero=false;
+      plano.x=plano.z=descanso=cargaIzq=0;
+      return;
+    }
+    if (s.pl[indice]?.obj!==g) indice=s.pl.findIndex(p=>p.obj===g);
+    const jugador=s.pl[indice];
+    if (!jugador) { sobreTablero=false; plano.x=plano.z=descanso=cargaIzq=0; return; }
+    const p=g.position, dx=p.x-anterior.x, dz=p.z-anterior.z, dy=p.y-anterior.y;
+    anterior.copy(p);
+    const distancia=Math.hypot(dx,dz);
+    let x=0, z=0;
+    const giro=g.rotation.y, sn=Math.sin(giro), cs=Math.cos(giro);
+    if (!sobreTablero || distancia>.38*h || Math.abs(dy)>.21*h || dt>=.12) {
+      plano.x=plano.z=descanso=cargaIzq=0;
+      sobreTablero=true;
+    } else if (distancia>.0003*h && Math.abs(dy)<.61*distancia) {
+      const subida=Math.max(-.21,Math.min(.21,dy/distancia));
+      x=subida*dx/distancia; z=subida*dz/distancia;
+    } else if (distancia<=.0003*h && !s.tiles?.[jugador.pos]) {
+      // Pausa en mitad de una pendiente sin una casilla de referencia.
+      x=plano.x*cs+plano.z*sn; z=plano.z*cs-plano.x*sn;
+    }
+    // Tangente de la misma tapa convexa que define la altura de la ficha.
+    // Si comparten casilla cada personaje está a un lado distinto del centro.
+    const tile=g.userData.alzaCasilla && s.tiles?.[jugador.pos];
+    if (tile?.alza && tile.g?.position) {
+      const pos=tile.g.position;
+      x-=1.64*tile.alza*(p.x-pos.x);
+      z-=1.64*tile.alza*(p.z-pos.z);
+    }
+    const seguir=1-Math.exp(-dt*26);
+    plano.x+=(Math.max(-.16,Math.min(.16,cs*x-sn*z))-plano.x)*seguir;
+    plano.z+=(Math.max(-.21,Math.min(.21,sn*x+cs*z))-plano.z)*seguir;
+    if (Math.abs(plano.x)+Math.abs(plano.z)<.0001) plano.x=plano.z=0;
+    // Respiración en contrapposto. Cambiar de pierna sin deslizar el
+    // modelo por encima de las suelas ni balancearse al lanzar el dado.
+    pulso+=dt*(.91+tempo*.032);
+    const t=pulso+indice*2.27;
+    const reposo=ocupado || g.userData.gaze || g.userData.viajeActivo ? 0 : pausa;
+    descanso+=(reposo*(.77*Math.sin(t)+.23*Math.sin(t*2.15))-descanso)*(1-Math.exp(-dt*6));
+    if (paso<.001) cargaIzq=0;
+  };
   // El clip describe el paso en el sitio. Medir el tobillo de apoyo en
   // el mundo permite compensar también un cambio de ritmo o de rumbo.
   // Sólo se desplaza el modelo dentro de la ficha, nunca su colisión.
@@ -290,12 +510,16 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const delta = new TH.Vector3(), ajuste = new TH.Vector3();
   let antes=0, despues=0, antesZ=0, despuesZ=0, freno=0, apoyoReal=0, fondo=1, seguir=false;
   const plantar = (dt, inv) => {
-    if (!aplicado || !apoyoReal) { seguir=false; ajuste.set(0,0,0); return; }
+    plano.ajuste=0;
+    if (!aplicado || !apoyoReal) { seguir=false; ajuste.set(0,0,0); return plano; }
     // Las matrices ya están actualizadas por la huella vertical. El apoyo
     // más bajo manda, con un relevo corto al cruzarse las dos suelas.
     const f=inv.elements, a=pies[0].pie.matrixWorld.elements, b=pies[1].pie.matrixWorld.elements;
-    const dy=f[1]*(b[12]-a[12])+f[5]*(b[13]-a[13])+f[9]*(b[14]-a[14]);
+    const dx=b[12]-a[12], dz=b[14]-a[14], altura=b[13]-a[13];
+    const dy=f[1]*dx+f[5]*altura+f[9]*dz-plano.x*(f[0]*dx+f[4]*altura+f[8]*dz)
+      -plano.z*(f[2]*dx+f[6]*altura+f[10]*dz);
     const izq=Math.max(0,Math.min(1,.5+dy/(h*.011)));
+    if (sobreTablero) cargaIzq+=((izq-.5)*2*pies[0].lado-cargaIzq)*(1-Math.exp(-dt*14));
     if (seguir && dt>0 && dt<.1) {
       delta.set((a[12]-previos[0].x)*izq+(b[12]-previos[1].x)*(1-izq),
                 (a[13]-previos[0].y)*izq+(b[13]-previos[1].y)*(1-izq),
@@ -314,6 +538,8 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     previos[1].set(b[12],b[13],b[14]);
     despues=pv.position.x+=ajuste.x;
     despuesZ=pv.position.z+=ajuste.z;
+    plano.ajuste=plano.x*ajuste.x+plano.z*ajuste.z;
+    return plano;
   };
   const undo = () => {
     if (!aplicado) return;
@@ -330,6 +556,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const gesto = {avance:0,banco:0,retardo:0,vaiven:0,curva:0};
   const tick = (dt,activos,dV,giro,premio) => {
     if (!dt || g.userData.ride || g.userData.post) {
+      terreno(0,0,0,true);
       carga=curva=inercia=torsion=inclina=recoge=flexiona=0;
       seguir=false;
       apoyoReal=freno=0;
@@ -374,7 +601,10 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     // el avance en carrera, recuperándolo en cuanto empieza a frenar.
     if (id==='raijin') fondo=1-.74*correr*(1-Math.min(1,Math.max(0,-inercia)*7));
     if (peso<.001 || !apoyoReal) seguir=false;
-    if(peso<.001 && !inclina && !recoge && !flexiona) return null;
+    terreno(dt,peso,pausa,premio);
+    if(peso<.001 && !inclina && !recoge && !flexiona && !descanso && !plano.x && !plano.z) return null;
+    const reparto=cargaIzq*peso+descanso*pausa;
+    const suelo=Math.min(1,pausa+peso);
     if (pecho) girar(pecho,venia*inclina*pausa);
     for(let i=0;i<2;i++) {
       const f=pies[i];
@@ -404,17 +634,35 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
         apoyo+=.5*w*f.lado*paso;
         vaiven+=.5*w*f.lado*(adelantado+.23*paso);
       }
+      // La pierna más alta recoge la rodilla. Resolver el ángulo de la
+      // cadera con los largos reales mantiene la orientación del tobillo.
+      const desnivel=Math.max(0,plano.x*f.x);
+      const cargaPie=Math.max(0,-reparto*f.lado);
+      const recogePie=suelo*margen*(Math.min(.29,desnivel*4/f.largo)+.13*cargaPie);
+      if (recogePie) {
+        const cadera=-Math.atan2(f.parte*Math.sin(recogePie),1-f.parte+f.parte*Math.cos(recogePie));
+        muslo+=cadera; rodilla+=recogePie; tobillo-=cadera+recogePie;
+      }
+      const flex=suelo*(.4+.6*margen);
+      tobillo-=Math.atan(plano.z)*flex;
       girar(f.muslo,muslo);
       girar(f.rodilla,rodilla);
       girar(f.tobillo,tobillo);
+      if (plano.x) {
+        f.pie.quaternion.premultiply(q.setFromAxisAngle(f.ejeZ,Math.atan(plano.x)*flex)).normalize();
+        f.tobillo.final.copy(f.pie.quaternion);
+      }
     }
     antes=pv.position.x;
     antesZ=despuesZ=pv.position.z;
     despues=pv.position.x=antes+h*(.013-.006*correr)*apoyo;
     aplicado=true;
     const k=g.userData.viajeActivo ? .39 : 1;
-    gesto.avance=.093*inercia*peso*k;
-    gesto.banco=-.093*curva*peso*k-.013*apoyo;
+    gesto.avance=.093*inercia*peso*k+.22*plano.z*peso;
+    gesto.banco=-.093*curva*peso*k-.013*apoyo-.021*reparto-.18*plano.x*suelo;
+    gesto.carga=reparto;
+    gesto.freno=freno;
+    gesto.cuesta=plano.z;
     gesto.retardo=-.116*torsion*peso*k;
     gesto.vaiven=vaiven*(.61+.39*correr);
     gesto.curva=curva*peso*k;

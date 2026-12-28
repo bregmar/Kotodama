@@ -61,7 +61,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
       tm.trail = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: kt.hex(tm.t), transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.5 - k * .05); sc.add(s); tm.trail.push(s); }
       tm.from = 0; tm.dur = 1.25; tm.k = 0; tm.state = 'wait'; tm.wait = .3; tm.reserva = null; tm.ball.position.set(-HX, .5, ROW[tm.t]); });
     const scb = E.score(S0, { cls: 'fq-kemari', lbl: t => kt.nm(t) });
-    const marcar = tm => scb.set(tm.t, tm.pts, tm.streak ? 'Racha ' + tm.streak : kt.nm(tm.t));
+    const marcar = tm => scb.set(tm.t, tm.pts, tm.streak % 4 === 3 ? 'Pase de oro' : tm.streak ? 'Racha ' + tm.streak : kt.nm(tm.t));
     const recv = (tm) => P[tm.mem[1 - tm.from]] || P[tm.mem[0]];
     const launch = (tm, from, dur) => { tm.from = from; tm.dur = dur; tm.k = 0; tm.state = 'fly'; tm.reserva = null; tm.h = rnd(2.6, 3.4) + dur * .6; const r = recv(tm); if (r && r.cpu) { const late = Math.random() < r.slip ? (Math.random() < .5 ? -1 : 1) * rnd(.22, .4) : gauss() * r.sig; r.cpuAt = dur + late; } };
     const dropBall = (tm, why) => { tm.state = 'drop'; tm.wait = 1.15; tm.streak = 0; marcar(tm); tm.vy = 2.2; tm.vx = (tm.from ? -1 : 1) * 1.4; C.tone(220, 0, .22, 'sine', .08, 110); E.pop(st, tm.ball.position.clone().add(V3(0, .8, 0)), why || '¡Se cayó!', '#ffffff'); const r = recv(tm); if (r) act(r.mon, 'fall', .9); };
@@ -71,10 +71,11 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
       // Conserva la precisión original. El balón debe llegar al pie antes del pase.
       if (e < 0 && !contacto) { tm.reserva = { e }; return; }
       if (e > .2) return;
-      const ae = Math.abs(e), perf = ae < .075, good = ae < .2; const pts = perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
+      const ae = Math.abs(e), perf = ae < .075, good = ae < .2; const oro = perf && tm.streak % 4 === 3;
+      const pts = oro ? 3 : perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
       act(p.mon, 'jump', .45); p.mon.userData.hitK = .7; C.tone(perf ? 880 : 640, 0, .09, 'sine', .07); C.tone(perf ? 1320 : 960, .05, .12, 'sine', .04); if (K.noise) K.noise(0, .03, .06, 2400);
       st.burst(tm.ball.position.clone(), perf ? ['#ffe08a', '#fff'] : [kt.col(tm.t), '#fff'], perf ? 14 : 7, { spd: 2.2, size: .3 });
-      E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), perf ? '¡Ari! +2' : good ? '¡Ari! +1' : '+1', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
+      E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), oro ? '¡Oro! +3' : perf ? '¡Ari! +2' : good ? '¡Ari! +1' : '+1', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
       const sp = Math.max(.62, 1.22 - tm.streak * .045) * (good ? 1 : 1.12); launch(tm, p.j, sp); };
     const pads = E.tapPads(S0.pl, kick, 'Espera');
     for (const p of P) {
@@ -105,7 +106,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
         const activo = !p.lock && listo;
         if (tm.reserva) aviso(p, 'tomado', '¡Listo!');
         else if (p.lock) aviso(p, 'espera', 'Espera');
-        else if (doble) aviso(p, 'doble', '¡YA! ×2');
+        else if (doble) aviso(p, 'doble', tm.streak % 4 === 3 ? '¡YA! ×3' : '¡YA! ×2');
         else if (listo) aviso(p, 'patea', 'Patea');
         else aviso(p, 'prepara', 'Prepárate');
         const oro = activo && doble;
@@ -113,6 +114,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
         p.ring.material.opacity = activo ? 1 : .68;
         p.ring.scale.setScalar(.78 + Math.min(1, Math.abs(falta) / .75) * .95);
         p.tgtR.scale.setScalar(1.75);
+        p.tgtR.material.color.setHex(tm.streak % 4 === 3 ? 0xffba18 : 0xffffff);
         p.tgtR.material.opacity = activo ? .98 : .62;
       }
     };

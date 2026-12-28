@@ -81,12 +81,17 @@ async function yabusame() {
 async function esperaGrulla() {
   const espera=section(src,'const think = bot(S0) ? rnd(.45, .9)','// Una segunda lectura automática');
   for(const cpu of [true,false]) {
-    const avisos=[];
+    const avisos=[],pistas=[];
     const script='let inp=null,open=true; const PF=null,st={},S0={},good=0,TOT=22,r=0,k=0,n=3,seq=[1];'+espera+'return {inp,open};';
-    const exec=new Function('F','bot','premio','rnd','ri','return (async()=>{'+script+'})();');
+    const exec=new Function('F','bot','premio','rnd','ri','memory','big','pad','return (async()=>{'+script+'})();');
     let fin;
     const F={runLoop(st,cb){for(let j=0;j<=500;j++) if(cb(j/60,1/60)){fin=j;break;}}};
-    const q=await exec(F,()=>cpu,(_,txt)=>avisos.push(txt),()=>.5,()=>1);
+    const big={firstChild:{}}, teclas=new Set(), pad={btns:[null,{classList:teclas}]};
+    teclas.remove=teclas.delete;
+    const q=await exec(F,()=>cpu,(_,txt)=>avisos.push(txt),()=>.5,()=>1,
+      (k,ayuda)=>pistas.push([k,ayuda]),big,pad);
+    check(pistas.length===(cpu?0:1) && !teclas.size,'pista única y recogida al cerrar');
+    if (!cpu) check(pistas[0][0]===0 && pistas[0][1] && big.firstChild.textContent==='Pista del pliegue','pista correcta');
     check(!q.open && fin===(cpu?30:480),'límite de Grulla');
     check(avisos[0].endsWith('8 s') && (cpu?q.inp===1:avisos.at(-1).endsWith('0 s')),'cuenta atrás');
   }

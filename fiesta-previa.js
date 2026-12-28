@@ -5,6 +5,180 @@
 // localStorage.kFzPrevia = '0' vuelve a la pantalla vieja.
 (() => {
   const G = K.games = K.games || {};
+  // Un objetivo corto para orientarse de un vistazo y una exclamación
+  // para el desenlace. La modalidad distingue juegos como los dos Zen.
+  const temas={
+    sol:['#ffd875','#a0461e','M16 2v4m0 20v4M2 16h4m20 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3M9 16a7 7 0 1 1 14 0 7 7 0 1 1-14 0'],
+    rio:['#78eaff','#175686','M2 18Q8 10 15 17T30 15M2 24Q8 16 15 23T30 21M7 11Q15 3 23 10'],
+    flor:['#ffacc1','#9a2c61','M16 11C7-1 1 9 10 15C-1 17 6 30 14 21C13 32 26 31 22 20C34 22 32 9 22 13C28 2 15 1 16 11ZM16 16h1'],
+    hoja:['#a7f3a0','#216458','M5 29L22 12M9 25Q3 8 28 5Q26 28 9 25ZM15 19V13M14 20H21'],
+    luna:['#d2bbff','#534399','M23 4A13 13 0 1 0 28 22Q7 28 23 4ZM25 10V16M22 13H28'],
+    rayo:['#ffbf81','#aa342b','M18 3L6 18H15L12 30L27 12H18L21 3Z']
+  };
+  const fichas={
+    g:{
+      arbol:['hoja','Trepa por las ramas','¡A la cima!'], bola:['rayo','Resiste en la pista','¡En pie!'],
+      buda:['luna','Avanza sin que te vean','¡Ni un paso!'],caballitos:['hoja','Corre hasta la meta','¡Al galope!'],
+      campana:['sol','Acierta en el aro','¡Ding!'],carritos:['rayo','Adelanta en la pista','¡A fondo!'],
+      cucharon:['rio','Sigue el orden del agua','¡Qué fresco!'],daruma:['flor','Infla tu daruma','¡Gigante!'],
+      farolhumo:['luna','Llena tu farol','¡Hasta arriba!'],gomi:['hoja','Separa cada objeto','¡En su lugar!'],
+      hanabi:['sol','Cuenta los destellos','¡Qué luces!'],incienso:['luna','Sigue la nube','¡Qué aroma!'],
+      kane:['sol','Haz sonar la campana','¡Gong!'],kasa:['hoja','Sigue el sombrero','¡Ahí estás!'],
+      kendama:['rayo','Calcula la caída','¡En el sitio!'],kusudama:['flor','Pasa la bola','¡Te toca!'],
+      linternas:['sol','Recoge las luces','¡A brillar!'],matcha:['hoja','Prepara el té','¡Servido!'],
+      memoria:['flor','Encuentra parejas','¡Dos iguales!'],nubes:['rayo','Atrapa rayos dorados','¡Un rayo!'],
+      ojos:['luna','Pinta dentro del ojo','¡Mi deseo!'],omikuji:['flor','Busca al gato de la suerte','¡Qué suerte!'],
+      onsen:['rio','Aguanta el calor','¡Qué calor!'],pachinko:['sol','Suelta la canica','¡Rebota!'],
+      pesca:['rio','Espera la picada','¡Picó!'],sensu:['flor','Dobla el papel','¡Listo!'],
+      shinkansen:['rayo','Frena en la estación','¡En punto!'],somen:['rio','Separa los sabores','¡A comer!'],
+      sumo:['rayo','Domina el círculo','¡Qué fuerza!'],taiko:['sol','Sigue el ritmo','¡Don, don!'],
+      tako:['hoja','Lee el viento','¡A volar!'],taru:['rayo','Salta a tiempo','¡Qué salto!'],
+      temizu:['rio','Lávate en orden','¡Sin mojarme!'],toriicielo:['luna','Ajusta tu altura','¡En el cielo!'],
+      yukidaruma:['rio','Reúne nieve','¡Qué grande!'],yukigassen:['rio','Afina la puntería','¡Bola va!'],
+      zabuton:['flor','Escucha la pausa','¡Mi sitio!'],zen:['hoja','Cuida el jardín','¡Qué calma!']
+    },
+    e:{
+      kanabo:['rayo','Ataca o esquiva','¡Por poco!'],kemari:['sol','Combina tus pases','¡Buen pase!'],
+      mamoru:['flor','Protege o golpea','¡Daruma!'],mikoshi:['rayo','Avancen al compás','¡Wasshoi!'],
+      ninja:['luna','Luz contra sombras','¡En la noche!'],taue:['hoja','Planten en pareja','¡A crecer!']
+    },
+    d:{
+      avion:['hoja','Calcula tu lanzamiento','¡Buen vuelo!'],cuerda:['rayo','Tira con fuerza','¡Un tirón!'],
+      hane:['flor','Devuelve el volante','¡De vuelta!'],hata:['rayo','Imita la bandera','¡Esa era!'],
+      karuta:['luna','Busca la carta','¡La tengo!'],kaze:['hoja','Sopla en la dirección justa','¡Qué viento!'],
+      kendo:['rayo','Espera la señal','¡Men!'],koma:['sol','Domina el giro','¡Qué giro!'],
+      mame:['flor','Vigila las ventanas','¡Fuera, oni!'],maneki:['sol','Descubre la diferencia','¡Te vi!'],
+      mochi:['flor','Cuida las manos','¡Mochi listo!'],oni:['luna','Persigue o escapa','¡Qué carrera!'],
+      otoshi:['rayo','Golpea en la zona verde','¡Justo ahí!'],sushi:['rio','Sirve en orden','¡Buen sabor!'],
+      tronco:['rio','Mantén el equilibrio','¡A salvo!'],zen:['luna','Cuenta en silencio','¡Diez!']
+    },
+    s:{
+      bandeja:['hoja','Equilibra el té','¡Ni una gota!'],bonsai:['hoja','Recorta las ramas','¡Buen corte!'],
+      grulla:['flor','Dobla la grulla','¡Despega!'],kakigori:['rio','Centra cada piso','¡Más alto!'],
+      kingyo:['rio','Atrapa los peces','¡Qué pesca!'],mochimaki:['flor','Atrapa los mochis','¡Qué rico!'],
+      omikuji:['luna','Busca el mismo signo','¡Coincide!'],shateki:['rayo','Apunta a los premios','¡Le di!'],
+      shodo:['luna','Sigue el trazo','¡Qué trazo!'],suzu:['sol','Afina el toque','¡Suena!'],
+      takoyaki:['rayo','Voltea a tiempo','¡Doradito!'],temizu:['rio','Apunta el cucharón','¡Agua va!'],
+      toro:['sol','Cruza los arcos','¡Río abajo!'],yabusame:['hoja','Apunta al galope','¡Al blanco!']
+    }
+  };
+  function ficha(M) {
+    if (!M || localStorage.kFzCarteles==='0') return;
+    for (const [t,lista] of [['g',G.FZ_MINI],['e',G.FZ_TEAM],['d',G.FZ_DUEL],['s',G.FZ_SOLO]]) {
+      if (!lista) continue;
+      const id=Object.keys(lista).find(k=>lista[k]===M);
+      if (!id || !fichas[t][id]) continue;
+      const [tema,meta,voz]=fichas[t][id], [luz,tinta,trazo]=temas[tema];
+      const emblema='<svg aria-hidden="true" viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="'+trazo+'"/></svg>';
+      return {meta,voz,emblema,luz,tinta};
+    }
+  }
+  G.FZ_FICHA=ficha;
+  // Repetir la última jugada visible durante el cartel de fin. Un atlas
+  // local de 16 recortes del juego, sin vídeo externo, capturas de pantalla
+  // del sistema, lecturas de píxeles a JS ni otro contexto WebGL.
+  G.FZ_TOMA=(st,M,pl)=>{
+    if (!M || M.ownEnd || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fuente=st.r.domElement;
+    let consulta=0, ultimo=-1e4, escena, reloj, panel, tira, copia, pantalla, inicio;
+    let w=0,h=0, ancho,alto, n=0, lenta=0, reproduciendo=false, fin=false;
+    const tomas=[], modelos=[], v=new THREE.Vector3();
+    function soltar(){
+      fin=true;
+      panel?.remove();
+      if(tira) tira.width=tira.height=0;
+      if(pantalla) pantalla.width=pantalla.height=0;
+      modelos.length=tomas.length=0;
+      escena=panel=tira=copia=pantalla=reloj=destino=null;
+    }
+    function preparar() {
+      ancho=fuente.width;alto=fuente.height;
+      const factor=Math.min(1,510/Math.max(ancho,alto),Math.sqrt(94000/(ancho*alto)));
+      w=Math.floor(ancho*factor);h=Math.floor(alto*factor);
+      if (Math.min(w,h)<88) return false;
+      // 16 x 94 000 píxeles como máximo, independientemente del DPR.
+      tira=document.createElement('canvas');tira.width=w*4;tira.height=h*4;
+      copia=tira.getContext('2d',{alpha:false});
+      escena=st.s;
+      escena.traverseVisible(o=>{
+        if (!o.userData.pc) return;
+        const i=pl.findIndex(p=>p.c===o.userData.pc && p.obj!==o);
+        if (i>=0 && !modelos[i]) modelos[i]=o;
+      });
+      return !!copia && modelos.length>0;
+    }
+    function registrar(t) {
+      if(t<consulta || t-ultimo<59) return;
+      if(document.hidden || window.kPause?.paused || st.render2 || st.lk?.bajoPresion?.()) return soltar();
+      if(!reloj?.isConnected) reloj=document.querySelector('#fzov .fz-clock.hurry');
+      if(!reloj || !reloj.classList.contains('hurry') || Number(reloj.textContent.trim())>2) {
+        consulta=t+174;
+        return;
+      }
+      if (!tira && !preparar()) return soltar();
+      if (st.s!==escena || fuente.width!==ancho || fuente.height!==alto) return soltar();
+      if (t-ultimo>185) n=0;
+      const k=n%16;
+      const toma=tomas[k] ||= {x:k%4*w,y:(k>>2)*h,foco:new Float32Array(pl.length*2)};
+      toma.foco.fill(.5);
+      modelos.forEach((m,i)=>{
+        if (!m.visible || !m.parent) return;
+        v.setFromMatrixPosition(m.matrixWorld);
+        v.y+=(m.userData.h||1.5)*.58;
+        v.project(st.cam);
+        if(Math.abs(v.x)<1 && Math.abs(v.y)<1 && Math.abs(v.z)<1){
+          toma.foco[i*2]=(1+v.x)*.5; toma.foco[i*2+1]=(1-v.y)*.5;
+        }
+      });
+      const antes=performance.now();
+      copia.drawImage(fuente,toma.x,toma.y,w,h);
+      // En algunos dispositivos la transferencia bloquea al controlador.
+      // Abandonar la toma antes de afectar al siguiente intercambio.
+      const coste=performance.now()-antes;
+      if(coste>11 || (coste>3 && ++lenta>=2)) return soltar();
+      ultimo=t;n++;
+    }
+    let destino,indice,x,y;
+    function proyectar(t) {
+      const u=Math.min(1,Math.max(0,(t-inicio)/935)), pasos=Math.min(15,n);
+      const k=(n-pasos+Math.round((pasos-1)*(u*.68+.32*u*u*(3-2*u))))%16;
+      const f=tomas[k], z=.16*Math.sin(u*Math.PI*.84);
+      x+=((f.foco[indice]??.5)-x)*.21; y+=((f.foco[indice+1]??.5)-y)*.21;
+      destino.drawImage(tira,f.x+w*x*z,f.y+h*y*z,w*(1-z),h*(1-z),0,0,w,h);
+    }
+    function mostrar(ws) {
+      if (fin || n<9 || escena!==st.s || st.lk?.bajoPresion?.() ||
+          document.hidden || performance.now()-ultimo>3800) return soltar();
+      const info=ficha(M);
+      panel=document.createElement('div');
+      panel.className='fz-toma';
+      panel.style.setProperty('--luz',info?.luz||'#ffda71');
+      panel.style.setProperty('--tinta',info?.tinta||'#903c38');
+      panel.innerHTML='<div><b>¡Terminó!</b><canvas></canvas><span>'+
+        (info?.emblema||'')+'Última jugada</span></div>';
+      pantalla=panel.querySelector('canvas');
+      pantalla.width=w;pantalla.height=h;
+      pantalla.style.width='min(82vw,'+(55*w/h)+'dvh,'+Math.round(w*1.14)+'px)';
+      destino=pantalla.getContext('2d',{alpha:false});
+      if (!destino) return soltar();
+      indice=ws.length===1 ? ws[0]*2 : -2;
+      x=y=.5;reproduciendo=true;
+      inicio=performance.now();
+      proyectar(inicio);
+      document.getElementById('fzov').appendChild(panel);
+      return true;
+    }
+    return {
+      cuadro(t){
+        if(fin)return;
+        try { if(reproduciendo)proyectar(t); else registrar(t); }
+        catch (_) { soltar(); }
+      },
+      mostrar(ws){try{return mostrar(ws)}catch(_){soltar()}},
+      soltar
+    };
+  };
   if (localStorage.kFzPrevia === '0') return;
   const BUSTO = 'buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tengu zumian'.split(' ');
   const face = (c, img) => c && c.pj ? (G.FZ_SEL && G.FZ_SEL.bust ? G.FZ_SEL.bust(c.pj) : BUSTO.includes(c.pj) ? 'img/fiesta/pj-busto/' + c.pj + '.webp' : img(c)) : img(c);
@@ -119,6 +293,12 @@
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" data-jugador="${esc(p.name)}" aria-label="Listo, ${esc(p.name)}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
         ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
+    const tema=ficha(M);
+    if (tema) {
+      o.classList.add('fz-mp-tema');
+      o.style.setProperty('--luz',tema.luz);
+      o.style.setProperty('--tinta',tema.tinta);
+    }
     const band = ({side, role, html}) => `
       <section class="fz-bando" data-color="${tp.cols[side]}" aria-label="${role}">
         <header>
@@ -141,7 +321,7 @@
       guia?.refrescar();
     };
     o.innerHTML = `<div class="modal fz-mi fz-mp${bands ? ' fz-mp-bandos' : ''}">
-      <small class="fz-mp-tag">${test ? 'Prueba · ' : ''}${kind(tag)}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
+      <small class="fz-mp-tag">${tema ? tema.emblema : ''}${test ? 'Prueba · ' : ''}${kind(tag)}${tema ? '<span class="fz-mp-meta">'+tema.meta+'</span>' : ''}${x.premio ? `<span class="fz-mp-premio">Hasta ${x.premio} monedas</span>` : ''}</small>
       <h2 class="fz-mp-h">${badge} <span>${esc(M.n)}</span></h2>
       <div class="fz-mp-body">
         <div class="fz-mp-demo">

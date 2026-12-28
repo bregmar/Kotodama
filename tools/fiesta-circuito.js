@@ -9,7 +9,7 @@ function tramo(id, inicio, fin) {
   return src.slice(a, b);
 }
 const nada = () => {};
-const P = [{sc:0,stun:0,total:{},result:{},food:{},stars:{},tag:{dataset:{},toggleAttribute:nada,removeAttribute:nada}}];
+const P = [{sc:0,stun:0,total:{},result:{},food:{},stars:{},tag:{dataset:{},firstElementChild:{style:{}},toggleAttribute:nada,removeAttribute:nada},mon:{position:{clone:nada}}}];
 const avisos = [];
 const G = {FZ_OIDO:{marcador:filas=>avisos.push(filas[0].sc)}};
 let azar = 103;
@@ -19,7 +19,7 @@ const {siguiente, elegir, evaluar, pieza, recupera} = vm.runInNewContext(
   tramo('somen', 'const items =', 'const hud =') +
   tramo('somen', 'let round = -1', 'const off = F.pads2') +
   '({siguiente:next,elegir:choose,evaluar:score,pieza:()=>({type,target,windowS}),recupera:stun})',
-  {ri,P,G,humans:1,st:{},window:{},C:{tone:nada},act:nada,counter:{},label:{},remaining:{style:{}},
+  {ri,P,G,humans:1,st:{burst:nada},window:{},C:{tone:nada},act:nada,counter:{},label:{},remaining:{style:{}},
     orderBox:{dataset:{},querySelectorAll:()=>[]}, sides:[0,1].map(()=>({classList:{add:nada,remove:nada}}))}
 );
 const p = P[0];
@@ -30,10 +30,22 @@ for (let j=0;j<30;j++) {
   const {type,target,windowS} = pieza();
   assert(windowS < segundos); segundos = windowS;
   assert.equal(target, ['chile','wasabi'].includes(type) ? 1 : 0);
-  elegir(0,j===8 ? 1-target : target);
-  elegir(0,j===8 ? target : 1-target);
+  const fallo = j===7 || j===8;
+  elegir(0,fallo ? 1-target : target);
+  elegir(0,fallo ? target : 1-target);
   evaluar();
-  if (j===8) {
+  if (j===3) {
+    assert.equal(p.escudo,true);
+    assert.match(p.result.textContent,/Escudo/);
+    assert(p.tag.firstElementChild.style.boxShadow);
+  }
+  if (j===7) {
+    assert.equal(p.stun,0);
+    assert.equal(p.escudo,false);
+    assert.equal(p.racha,0);
+    assert.equal(p.tag.firstElementChild.style.boxShadow,'');
+    assert.equal(p.result.textContent,'¡Salvo!');
+  } else if (j===8) {
     assert.equal(p.stun,2);
     assert.equal(p.racha,0);
     assert.equal(p.tag.dataset.racha,undefined);

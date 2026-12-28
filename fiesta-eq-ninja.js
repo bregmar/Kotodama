@@ -137,6 +137,23 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     const patio = E.mesh(new TH.PlaneGeometry(HW * 2 + 1, ZS - ZG + 1.3),
       E.M(0xffffff, { map: piedra, roughness: .9 }), 0, .015, (ZS + ZG) / 2, false);
     patio.rotation.x = -Math.PI / 2; sc.add(patio);
+    // Atajos a ambos lados del patio. Solo aceleran si se avanza hacia el pergamino.
+    const carril = cvT(128, 256, c => {
+      const luz = c.createLinearGradient(0, 0, 0, 256);
+      luz.addColorStop(0, '#065a7100'); luz.addColorStop(.5, '#00636ce8'); luz.addColorStop(1, '#065a7100');
+      c.fillStyle = luz; c.fillRect(0, 0, 128, 256); c.lineJoin = 'round'; c.lineCap = 'round';
+      for (let y = 30; y < 200; y += 62) {
+        c.beginPath(); c.moveTo(22,y+33); c.lineTo(64,y); c.lineTo(106,y+33);
+        c.strokeStyle = '#07878b'; c.lineWidth = 28; c.stroke();
+        c.strokeStyle = '#affff3'; c.lineWidth = 14; c.stroke();
+      }
+    });
+    const viento = new TH.MeshBasicMaterial({ map: carril, transparent: true, depthWrite: false });
+    const carrilX = HW * .62, carrilZ = ZG + (ZS - ZG) * .58;
+    for (const x of [-carrilX, carrilX]) {
+      const m = new TH.Mesh(new TH.PlaneGeometry(2, 4), viento);
+      m.rotation.x = -Math.PI / 2; m.position.set(x, .028, carrilZ); sc.add(m);
+    }
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'matsuri', { c: V3(0, 0, ZG - 4), back: V3(0, 0, -1), retex: false, groundCol: 0x2a3a2a, pool: 0, parts: 'motes' });
     // castillo al fondo: muro, puerta y torre (yagura); el guardia está en el muro
     const wall = castleWall(HW * 2 + 8, 2.2); wall.position.set(0, 0, ZG - 2.4); sc.add(wall);
@@ -296,7 +313,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         p.cd = Math.max(0, p.cd - dt); p.smoke = Math.max(0, p.smoke - dt);
         if (p.cpu) correr(p, guard, ZG, dt, humo);
         pads.cd(p.i, 1 - p.cd / RECARGA_HUMO);
-        const seMueve = avanzar(p, dt, HW, ZG, ZS);
+        const impulso = p.iz < -.3 && Math.abs(Math.abs(p.x) - carrilX) < 1 && Math.abs(p.z - carrilZ) < 2;
+        const seMueve = avanzar(p, dt * (impulso ? 1.22 : 1), HW, ZG, ZS);
         if (seMueve) C.turnTo(p.mon, Math.atan2(p.ix, p.iz), dt);
         const anterior = p.mon.userData.lean || 0;
         p.mon.userData.lean = anterior + ((seMueve ? .14 : 0) - anterior) * (1 - Math.exp(-dt * 14));
@@ -306,7 +324,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         if (resultado === 'meta') won = true;
         const peligro = distancia(p, guard) <= (guard.cd ? R0 : RFLASH);
         pads.aviso(p.i, p.cd ? 'espera' : peligro ? 'ya' : 'mueve',
-          p.smoke ? 'Oculto' : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : 'Humo');
+          p.smoke ? 'Oculto' : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : impulso ? '¡Viento!' : 'Humo');
         luz(p, p.smoke > 0);
         p.base.position.set(p.x, .07, p.z);
         p.meter.visible = p.seen > 0 || p.smoke > 0;

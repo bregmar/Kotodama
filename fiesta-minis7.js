@@ -201,7 +201,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         p.v += gust * dt; p.v *= Math.pow(.25, dt); p.x += p.v * dt; if (Math.abs(p.x) > 1.9) { p.x = Math.sign(p.x) * 1.9; p.v = 0; }
         const inside = Math.abs(p.x - zx) < .75;
         // dentro del viento la cometa SIEMPRE sube (más rápido mientras más tiempo seguido); fuera baja. La altura visual se comprime para que siga subiendo sin salirse.
-        if (inside) { p.away = 0; p.in += dt; p.run += dt; p.alt += dt * (3 + Math.min(4, p.run * .5)); } else { p.away = (p.away || 0) + dt; if (p.away > .12) p.run = 0; p.alt = Math.max(5, p.alt - dt * 4); }
+        if (inside) { p.away = 0; p.in += dt; p.run += dt; p.alt += dt * (3 + Math.min(4, p.run * .5)); } else { p.away = (p.away || 0) + dt; if (p.away > .12) p.run = Math.max(0, p.run - dt * 5); p.alt = Math.max(5, p.alt - dt * 4); }
         p.h = 3 + 3.9 * (1 - Math.exp(-(p.alt - 5) / 40)); p.kite.scale.setScalar(1 - .22 * (p.h - 3) / 3.9);
         if (inside && !p.was) { st.burst(p.kite.getWorldPosition(V3()), ['#ffe27a', '#ffffff'], 6, { spd: 1.2, size: .3 }); } p.was = inside;
         p.zone.material.opacity = inside ? .95 : .55; p.sparks.forEach((s, k) => { const u = ((t * .35 + s.userData.o) % 1); s.position.set(Math.sin(t * 2 + k) * .45 * VX, -4.5 + u * 9, .05); s.material.opacity = Math.sin(u * Math.PI) * (inside ? 1 : .5); });
@@ -222,7 +222,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         const desvio = p.x + p.v * .22 - zx;
         const corregir = !p.cpu && (!inside || Math.abs(desvio) > .72);
         const rumbo = corregir ? (desvio < 0 ? '→' : '←') : '';
-        tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${tiempo} s</span></span>`); });
+        tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${p.run >= 3 ? 'Ráfaga ' : ''}${tiempo} s</span></span>`); });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm();
     P.forEach(p => {
@@ -500,7 +500,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
           // El número es exactamente lo que se suma al salir en este instante.
           const riesgo = pulse === 3 ? '#b62139' : pulse ? '#955007' : '#11644d';
           tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') +
-            '<b style="color:' + riesgo + '">+' + (Math.round(t * 10) / 10).toFixed(1) + '</b>'));
+            '<b style="color:' + riesgo + '">' + (pulse === 3 ? '¡Sal! +' : '+') + (Math.round(t * 10) / 10).toFixed(1) + '</b>'));
           if (p.cpu && t >= p.plan) leave(i);
         });
         tg.place();
@@ -678,7 +678,9 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       for (let k = 0; k < bpts.length; k++) ihsl7(bulbs, k, (k * .07 + t * .4) % 1, .9, Math.sin(t * 6 + k) > .3 ? .65 : .35); bulbs.instanceColor.needsUpdate = true;
       P.forEach((p, i) => {
         if (p.premio > 0 && (p.premio -= dt) <= 0) tg.set(i, pkTag(p) + (sec <= 5 && sec && p.left ? ' · ' + sec + ' s' : ''));
-        p.ph += dt * 1.6; const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
+        // Última canica, apuntar al centro con precisión. El tiempo no se alarga.
+        const centro = !p.fall && p.left === 1 && Math.abs(Math.sin(p.ph)) < .23;
+        p.ph += dt * (centro ? .98 : 1.6); const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
         // la patita saluda siempre; al soltar da un manotazo
         p.swat = Math.max(0, (p.swat || 0) - dt * 3); const pw = p.neko.userData.paw; pw.rotation.z = Math.sin(t * (p.party > 0 ? 22 : 6)) * .35 - p.swat * 1.2; p.neko.userData.head.rotation.z = Math.sin(t * 2 + i) * .08; p.neko.position.y = BH + .52 + Math.abs(Math.sin(t * 3)) * .04 + (p.party > 0 ? Math.abs(Math.sin(t * 14)) * .2 : 0);
         for (let k = 0; k < 26; k++) ihsl7(p.lights, k, p.party > 0 ? ((k / 26 + t * 2) % 1) : .13, p.party > 0 ? 1 : .9, ((k + Math.floor(t * 10)) % 6 < 2) || p.party > 0 && Math.sin(t * 25 + k) > 0 ? .75 : .3); p.lights.instanceColor.needsUpdate = true;
@@ -807,6 +809,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
         ball.rotation.y = quiet ? 0 : k * Math.PI * 2;
       }).then(() => {
         hold = target; moving = false; espera = 0;
+        if (preparado && !quiet) st.burst(pos(hold), ['#ffdf69','#88fff4'], 7, { spd: 1.5, size: .16 });
         C.tone(560, 0, .09, 'sine', .035);
       });
     };
@@ -856,7 +859,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           const recibe = moving && i === target;
           const turno = !moving && i === hold;
           const proximo = !moving && !turno && i === siguiente;
-          tg.set(i, !st._fzGo ? '' : recibe ? (preparado ? '¡Listo!' : '¡Recibe!') :
+          tg.set(i, !st._fzGo ? '' : recibe ? (preparado ? '¡En cadena!' : '¡Recibe!') :
             turno ? '<b style="color:#af252f">¡Pásala!</b>' : proximo ? 'Después' : '');
         }
         tg.place();

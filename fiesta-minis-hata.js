@@ -267,9 +267,9 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
         let kinds = FAKES.filter(k => k !== 'high' || lv > .2); await feint(kinds[ri(kinds.length)], ri(2), lv);
         if (lv > .4 && Math.random() < .35) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
         if (Math.random() < .5) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
-        await sleep(rnd(120, 420)); } // …y a veces sube de verdad justo después del amago
+        await sleep(rnd(290, 490)); } // …y a veces sube de verdad justo después del amago
       want = s; open = true; cueId++;
-      P.forEach((p,i) => { if (!p.lock) aviso(i,'¡Arriba!','ya'); });
+      P.forEach((p,i) => { if (!p.lock) aviso(i,s ? '¡Blanca!' : '¡Roja!','ya'); });
       to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd'); if (sudden || rounds <= 3) cue(s);
       rays.material.color.setHex(s ? 0xffffff : 0xff3040); st.tween(500, (k) => { rays.material.opacity = Math.sin(k * Math.PI) * .9; rays.material.rotation = k * .6; rays.scale.setScalar(4 + k * 2); });
       st.burst(new TH.Vector3(TS[s] * 1.1, 3.6, SZ + .3), s ? ['#fff', '#cfe8ff', '#ffd45a'] : ['#ff4d6d', '#ffd45a', '#fff'], 18, { spd: 3.4 });

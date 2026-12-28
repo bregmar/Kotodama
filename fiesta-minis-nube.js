@@ -96,7 +96,7 @@ const glowTex = (hex) => tex(cv(128, 160, (g, W, H) => { const r = g.createLinea
   g.strokeStyle = '#ffffff'; g.lineWidth = 18; g.strokeRect(9, 9, W - 18, H - 18); g.strokeStyle = hex; g.lineWidth = 10; g.strokeRect(9, 9, W - 18, H - 18); }));
 
 MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: true,
-  d: 'Cada quien vuela en su nube por su franja del cielo. <b>Mantén apretado para subir</b> y <b>suelta para bajar</b>. Pasa por dentro de cada torii: su puerta brilla y una flecha te dice si subir o bajar. +1 por torii y +3 por los dorados. 25 segundos.',
+  d: 'Cada quien vuela en su nube por su franja del cielo. <b>Mantén apretado para subir</b> y <b>suelta para bajar</b>. Pasa por dentro de cada torii: su puerta brilla y una flecha te dice si subir o bajar. +1 por torii, +3 por los dorados y +4 por el centro dorado. 25 segundos.',
   how: () => '✋ Mantén = sube · suelta = baja',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#3d8be6', '#bfe1ff', '#ffe6cf'); st.setScene(sc); sc.fog = new TH.Fog(0xd6e8ff, 90, 520);
     const n = S0.pl.length, D = 25, cam = st.cam, fv = (cam.fov || 45) * Math.PI / 360, humans = S0.pl.filter(p => p.kind === 'human').length;
@@ -203,9 +203,10 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         p.prevY = p.y; p.vy += (p.hold ? 10 : -7.5) * dt; p.vy *= Math.pow(.35, dt); p.vy = clamp(p.vy, -3.4, 3.4); p.y += p.vy * dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
       gates.forEach(gt => { gt.wob = Math.max(0, gt.wob - dt * 2.2); if (gt.done) return; const lx = gt.q.s - dist; if (lx > 0) return; gt.done = true; const p = P[gt.i], L = Lo.lanes[gt.i], dy = p.y + (p.y - p.prevY) * lx / Math.max(.0001, spd * dt) - gt.q.y, tol = gt.q.gold ? .45 : .58;
         const at = new TH.Vector3(L.px, L.y + gt.q.y + .7, L.z);
-        if (Math.abs(dy) < tol) { const g = gt.q.gold ? 3 : 1; p.pts += g; const centered = Math.abs(dy) < tol / 3; if (centered) p.centered++; p.combo++; p.best = Math.max(p.best, p.combo); if (gt.q.gold) p.gold++; gt.wob = .6;
+        if (Math.abs(dy) < tol) { const centered = Math.abs(dy) < tol / 3;
+          const g = gt.q.gold ? (centered ? 4 : 3) : 1; p.pts += g; if (centered) p.centered++; p.combo++; p.best = Math.max(p.best, p.combo); if (gt.q.gold) p.gold++; gt.wob = .6;
           if (gt.q.gold) C.sfx.coin(3); else C.tone(988 + Math.min(6, p.combo) * 60, 0, .14, 'sine', .05); st.burst(at, gt.q.gold ? ['#ffd23a', '#fff4b8', '#fff'] : ['#ff9a8a', '#fff', '#ffe08a'], gt.q.gold ? 20 : 10, { spd: 2.6, size: .3 });
-          G.FZM5.pop(st, at.clone().add(new TH.Vector3(.4, 2.1, .4)), centered ? '+' + g + ' ¡Centro!' : gt.q.gold ? '+3 ¡Dorado!' : '+1', gt.q.gold ? '#ffd23a' : '#ffffff'); }
+          G.FZM5.pop(st, at.clone().add(new TH.Vector3(.4, 2.1, .4)), centered ? '+' + g + (gt.q.gold ? ' ¡Pleno!' : ' ¡Centro!') : gt.q.gold ? '+3 ¡Dorado!' : '+1', gt.q.gold ? '#ffd23a' : '#ffffff'); }
         else { p.combo = 0; gt.wob = .35; C.tone(220, 0, .16, 'triangle', .04, 150); G.FZM5.pop(st, at.clone().add(new TH.Vector3(.2, dy > 0 ? -.6 : 1.4, .3)), dy > 0 ? '¡Muy alto!' : '¡Muy bajo!', '#cfd8ff'); }
         tg.set(gt.i, tagOf(p)); });
       // pistas: ventana del siguiente torii, bolitas de luz y flecha

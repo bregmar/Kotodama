@@ -330,6 +330,8 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         const perf = Math.abs(p.rt - p.rd) <= p.win * .4;
         p.pts++;
         p.hit = perf ? 'perf' : 'bien';
+        // El golpe limpio acorta la recuperación, nunca el tiempo de aviso de la mano.
+        if (perf) p.cool = .48;
         p.glow.material.opacity = perf ? .8 : .5;
         const doble = p.extra;
         p.racha = doble ? 0 : p.racha + 1;
@@ -381,7 +383,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         // anillos: rojo grande cuando la mano está dentro; el de color se cierra hasta la meta
         const u = p.ph === 'ring' ? Math.max(-.25, 1 - p.rt / p.rd) : 1, inWin = p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win;
         if (riesgo(p)) aviso(p.i,'¡Mano!','alto');
-        else if (inWin && p.cool <= 0) aviso(p.i, p.extra ? '¡Otra!' : '¡Golpea!', 'ya');
+        else if (inWin && p.cool <= 0) aviso(p.i, p.extra ? '¡Otra!' : Math.abs(p.rt - p.rd) <= p.win * .4 ? '¡Centro!' : '¡Golpea!', 'ya');
         else aviso(p.i, p.ph === 'ring' && p.cool <= 0 ? 'Prepara' : 'Espera');
         p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
         p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;

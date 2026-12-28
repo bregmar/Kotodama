@@ -154,9 +154,19 @@ function mezcla(a) {
     g.gain.exponentialRampToValueAtTime(.00001, t + dur);
     salida.connect(g);
     let pan;
-    if (lado && a.createStereoPanner) {
+    if (lado && typeof lado==='object' && a.createPanner) {
+      pan=a.createPanner();
+      pan.panningModel='equalpower';
+      pan.distanceModel='inverse';
+      pan.refDistance=5;
+      pan.rolloffFactor=.24;
+      if (pan.positionX) {
+        pan.positionX.value=lado.x; pan.positionY.value=lado.y; pan.positionZ.value=lado.z;
+      } else pan.setPosition(lado.x,lado.y,lado.z);
+      g.connect(pan).connect(bus);
+    } else if (lado && a.createStereoPanner) {
       pan = a.createStereoPanner();
-      pan.pan.value = lado;
+      pan.pan.value = typeof lado==='object' ? lado.pan : lado;
       g.connect(pan).connect(bus);
     } else g.connect(bus);
     fuentes.add(src);
@@ -247,9 +257,43 @@ function tension(m, lado, final) {
   m.ovacion(.33,.039,x,1.16);
   m.ovacion(.49,.024,-x,.96);
 }
+// Posición del emisor respecto de la cámara. No mover el oyente global
+// porque también se usa para las voces cercanas y el resto de la app.
+function situar(st,x,y,z) {
+  const e=st.cam?.matrixWorld?.elements, foco=st.camAt;
+  if (!e || !foco || !Number.isFinite(e[14])) return paneo(st,x-(foco?.x||0),z-(foco?.z||0));
+  const dx=x-e[12], dy=y-e[13], dz=z-e[14];
+  const eje=i=>e[i]*dx+e[i+1]*dy+e[i+2]*dz;
+  return {x:eje(0),y:eje(4),z:eje(8),pan:paneo(st,x-foco.x,z-foco.z)};
+}
+// Un detalle de material en primer plano y otro más suave que contesta.
+// Se reproduce una sola vez por aparición, sin alterar el azar del tablero.
+const motivos={
+  sensoji:[460,1830,.3], chureito:[890,3160,.63], katsuoji:[1360,2310,.36],
+  kinkakuji:[715,1900,.53], ginkakuji:[430,1520,.72], yasaka:[136,620,.41],
+  nara:[2400,3440,.22], shibuya:[310,1160,.61], kasuga:[730,1420,.38], zojoji:[1860,2600,.89]
+};
+function desfile(m,id,signo) {
+  const [f,g,paso]=motivos[id], x=.58*signo;
+  const vuelo=id==='nara'||id==='kinkakuji', golpe=id==='yasaka', tren=id==='shibuya';
+  const cristal=id==='zojoji'||id==='kasuga';
+  const v=vuelo ? .018 : .031;
+  m.roce(f,.55,tren?3.8:2.1,v,-x,tren?1.5:.54,.75);
+  for (let i=0;i<3;i++) {
+    const t=1.1+i*paso, lado=x*(i-1);
+    if (cristal || golpe || tren) {
+      const hz=f*(1+i*(tren?-.12:.018));
+      m.silbo(hz,golpe ? hz*.45 : tren ? hz*.85 : hz*.998,t,golpe ? .52:1.05,
+        golpe ? .034 : tren ? .011 : .004,lado,tren ? .19:.013);
+    }
+    m.roce(g,t,vuelo ? .21:golpe ? .14:.83,v*(1-.18*i),lado,golpe ? .007:vuelo ? .052:.19,.88+i*.13);
+    if(id==='ginkakuji') m.silbo(450+i*30,930,t+.06,.12,.006,lado);
+  }
+}
 function carrera(st) {
   let lider = -1, igualados = false, pendiente, maximo = -Infinity;
-  let puntos = 0, lado = 0, personaje;
+  let puntos = 0, lado = 0, personaje, tropiezo;
+  const previos=new WeakMap();
   return {
     marcar(filas, campo) {
       if (filas.length < 2) return;
@@ -257,6 +301,14 @@ function carrera(st) {
       for (let i = 0; i < filas.length; i++) {
         const v = filas[i][campo];
         if (!Number.isFinite(v)) return;
+        if (campo==='sc') {
+          const f=filas[i], previo=previos.get(f);
+          if (v<previo && f.mon?.visible!==false && f.mon?.userData?.pc) {
+            const e=f.mon.matrixWorld?.elements;
+            tropiezo={tipo:'rechistan',lado:e && st.camAt ? paneo(st,e[12]-st.camAt.x,e[14]-st.camAt.z) : 0};
+          }
+          previos.set(f,v);
+        }
         if (v > max) { max = v; primero = i; }
         else if (v === max) primero = -1;
       }
@@ -274,7 +326,8 @@ function carrera(st) {
       lado = e && centro ? paneo(st, e[12] - centro.x, e[14] - centro.z) : 0;
     },
     resolver() {
-      const actual = pendiente;
+      const actual = pendiente, baja=tropiezo;
+      tropiezo=null;
       pendiente = undefined;
       if (actual == null) return;
       const anterior = maximo, sube = puntos > maximo;
@@ -291,6 +344,7 @@ function carrera(st) {
       igualados = false;
       // Si el cambio lo provoca una penalización del rival, se oye la
       // grada, pero el personaje no festeja un punto que no consiguió.
+      if (baja && !sube) return baja;
       if (cambio) return { tipo: 'adelantan', lado, pj: sube ? personaje : null };
     }
   };
@@ -379,6 +433,7 @@ function paisaje(S, musica = {}) {
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
   const puedeSonar = () => !document.hidden && !window.kPause?.paused && K.sfx?.on && !st.dead;
+  let ultimaFiesta=-20, ultimoFallo=-10;
   let tanteo, juego, ultimoCambio = -10, ultimaVoz = -10;
   function marcador(filas, campo = 'sc') {
     if (!puedeSonar() || !G.FZ_CURM) return;
@@ -391,7 +446,15 @@ function paisaje(S, musica = {}) {
   function acento(tipo, motivo) {
     if (!puedeSonar()) return;
     const premio = tipo === 'premio' || tipo === 'victoria';
-    if (!premio && !G.FZ_CURM) return;
+    if (tipo==='paisaje') {
+      if (m && audible() && motivo===id && motivos[id] && m.a.currentTime-ultimaFiesta>=8) {
+        ultimaFiesta=m.a.currentTime;
+        desfile(m,id,azar()<.5?1:-1);
+      }
+      return;
+    }
+    const remonta=tipo==='remontada' && audible();
+    if (!premio && !G.FZ_CURM && !remonta) return;
     const a = G.FZK.ac();
     if (!a || a.state === 'closed') return;
     if (!publico || publico.a !== a) {
@@ -401,7 +464,20 @@ function paisaje(S, musica = {}) {
       fuerza = 0;
       ultimoCambio = ultimaVoz = -10;
     }
-    if (tipo === 'igualan' || tipo === 'adelantan') {
+    if (tipo==='rechistan') {
+      if (a.currentTime-ultimoFallo<3 || a.currentTime-ultimoCambio<1 || queda || K.VOZ?.hablando?.()) return;
+      ultimoFallo=a.currentTime;
+      const x=motivo?.lado||0;
+      publico.roce(790,0,.39,.043,x,.09);
+      publico.silbo(303,174,.03,.43,.009,x,.084);
+      publico.silbo(250,192,.11,.46,.005,-x,.078);
+    } else if (remonta) {
+      if (a.currentTime-ultimoCambio<2 || a.currentTime-ultimoPremio<1) return;
+      ultimoCambio=a.currentTime;
+      publico.roce(480,0,1.35,.044,-.34,.35);
+      publico.ovacion(.19,.049,-.61,1.12);
+      publico.ovacion(.38,.037,.61,.92);
+    } else if (tipo === 'igualan' || tipo === 'adelantan') {
       if (a.currentTime - ultimoCambio < 1.7) return;
       ultimoCambio = ultimo = a.currentTime;
       const sube = tipo === 'adelantan';
@@ -456,7 +532,13 @@ function paisaje(S, musica = {}) {
       } else if (a.currentTime - ultimo < 2.4) return;
       ultimo = a.currentTime;
       if (tipo === 'premio') aplauso(publico, motivo, (++toma%5)*.027);
-      else grada(publico, premio ? .9 : queda ? .73 : .46, premio);
+      else {
+        grada(publico, premio ? .9 : queda ? .73 : .46, premio);
+        if (tipo==='victoria') {
+          publico.ovacion(.24,.042,.6,1.04);
+          publico.ovacion(.51,.037,-.6,.94);
+        }
+      }
     }
     ajustarGrada();
   }
@@ -530,7 +612,7 @@ function paisaje(S, musica = {}) {
       agua = t + 1.35;
       const [x,z] = perfil.agua, foco = st.camAt;
       const cerca = 1 / (1 + Math.hypot(x - foco.x, z - foco.z) / 9);
-      const lado = paneo(st, x - foco.x, z - foco.z);
+      const lado = situar(st,x,0,z);
       m.roce(970, 0, 5.6, .089 * cerca, lado, 1.54, .8 + azar() * .4);
       m.roce(2630, .12, 4.6, .037 * cerca, lado, 1.2, .7 + azar() * .4);
       const rio = corriente(rios, foco);

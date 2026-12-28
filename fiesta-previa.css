@@ -409,3 +409,39 @@
   .fz-mp .fz-mp-tag{padding-inline:8px;letter-spacing:.04em}
   .fz-mp .fz-mp-tag .fz-mp-premio{margin-left:.45em;padding-left:.45em}
 }
+
+/* La misma laca, luz rasante y borde de oro desde la elección al podio. */
+.fz-mpov.fz-mp-tema .fz-mp-tag{
+  background:linear-gradient(#ffffff22,#0002),var(--tinta);
+  box-shadow:0 0 0 2px #ffe6a2,0 4px 0 #120c29,inset 0 1px #fff5;
+  letter-spacing:.09em
+}
+.fz-mp-tag svg,.fz-toma svg{height:1.4em;width:1.4em;margin-right:.42em;vertical-align:-.31em;color:var(--luz)}
+.fz-mp-meta{margin-inline-start:.75em;border-left:1px solid #fff9;padding-inline-start:.75em;letter-spacing:0;text-transform:none;font-size:1.1em}
+.fz-mpov.fz-mp-tema .fz-mp-clip{outline:2px solid var(--luz);outline-offset:1px}
+.fz-mpov.fz-mp-tema .fz-mp-h span{ text-shadow:0 3px #130e29,0 0 22px var(--tinta) }
+@media(max-width:650px),(max-height:530px){.fz-mp-meta{display:none}}
+.fzr-tema .fzr-hd .fzr-kj{background:linear-gradient(#fff2,#0002),var(--tinta);box-shadow:0 0 0 2px var(--luz),0 4px #120c29}
+.fzr-tema .fzr-ln{background:linear-gradient(to right,transparent,var(--luz),#fff1bd)}
+.fzr-tema .fzr-p.r1 .fzr-voz{border:1px solid var(--tinta)}
+.fz-toma{display:grid;place-items:center;position:absolute;inset:0;z-index:8;pointer-events:none;
+  background:radial-gradient(ellipse,#15143499,#181435db);animation:fzToma .94s ease-in-out both}
+.fz-toma>div{position:relative;border-radius:18px;padding:5px;background:linear-gradient(#fffce6,#ffbf57 60%,#c17730 83%,#fff0b0);
+  box-shadow:0 0 0 3px #281737,0 12px 34px #06051aca}
+.fz-toma canvas{display:block;height:auto;max-height:55vh;object-fit:contain;border-radius:14px;background:#211b38}
+.fz-toma b,.fz-toma span{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap;
+  font:800 clamp(25px,5.2vmin,48px)/1 'Baloo 2',system-ui,sans-serif;color:#fff8cd}
+.fz-toma b{top:-.08em;text-transform:uppercase;letter-spacing:.055em;-webkit-text-stroke:6px #301731;paint-order:stroke fill;text-shadow:0 4px #8b3726}
+.fz-toma span{top:100%;display:block;padding:.36em 1em .4em;border-radius:32px;border:2px solid #ffe5a0;
+  background:linear-gradient(#fff1,#0003),var(--tinta);box-shadow:0 2px 0 2px #281737;font-size:clamp(14px,2.5vmin,24px);color:#fff}
+@keyframes fzToma{0%{opacity:0;transform:scale(.96)}15%,85%{opacity:1;transform:none}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.fz-toma{animation:none}}
+.fz-mp-tema .fz-mp-noclip{
+  background:var(--fq-wave),radial-gradient(ellipse at 50% 0%,var(--tinta),#161e51 84%)
+}
+.fz-mp-tema .fz-mp-tag{line-height:1.5}
+.fz-mp-tema .fz-mp-clip .fz-mp-retry{flex:none}
+@media(max-width:420px){
+ .fz-mp-tema .fz-mp-tag{font-size:10px}
+ .fz-mp-tema .fz-mp-tag svg{margin-right:.25em}
+}

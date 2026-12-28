@@ -212,7 +212,8 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
                 if (p.queued != null && st.s === sc && st._fzGo) press(i, p.queued);
               }); }, 170); }
         setArrow(p, i); }
-      else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); tg.set(i, '<b style="color:#ff5a5a">¡Al revés!</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
+      else { p.stun = p.fold === 5 ? .4 : .6; C.sfx.bump(); act(p.mon, 'fall', p.stun);
+        tg.set(i, '<b style="color:#9b2539">Gira a ' + (seq[p.k] ? 'derecha' : 'izquierda') + '</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
     const off = F.pads2(S0.pl, press); await C.banner('Sigue la flecha grande de tu mesa<small>La pequeña anuncia la siguiente · 6 dobleces = 1 abanico</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
@@ -488,7 +489,8 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
           if (d < .8 && p.hurt <= 0) {
             p.hurt = .5;
             const antes = p.r;
-            p.r = Math.max(.35, p.r * .8);
+            // Una sola hoguera no puede borrar más de tres montones y un poco de rodadura.
+          p.r = Math.max(.35, p.r - Math.min(.23, p.r * .2));
             p.perdida = Math.round(antes * 100) - Math.round(p.r * 100); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
         P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;

@@ -191,7 +191,8 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
           st.tween(420 + q * 60, k => { leaf.position.set(l0.x + dx * k * 1.5 * sp, l0.y + dy * k * 1.5 * sp + Math.sin(k * 6) * .08, l0.z); leaf.rotation.x += .2; leaf.rotation.z += .15; leaf.scale.setScalar(1 - k * .7); }).then(() => sc.remove(leaf)); }
         if (p.s >= seqs[p.k].length) { p.k++; p.s = 0; p.spin = 0; C.sfx.coin(p.k); tags.set(i, medal(`${p.k}/5`)); tags.place(); w.userData.done = true; st.tween(400, k => w.scale.setScalar(.5 + .22 * Math.sin(k * Math.PI))); st.burst(w.position.clone(), ['#fff', '#ffd45a', '#3dd6ff'], 16, { spd: 3 });
           G.FZ_OIDO?.marcador?.(P, 'k'); H.act(p.mon, 'jump', .7); if (p.k >= 5 && win < 0) win = i; } }
-      else { p.stun = .7; p.spin = 0; C.sfx.lose(); boxes[i].classList.remove('bad'); void boxes[i].offsetWidth; boxes[i].classList.add('bad'); }
+      // Una racha de viento no se pierde entera por cambiar de dirección.
+      else { p.stun = p.s >= 2 ? .42 : .7; p.spin = p.s ? 2.1 : 0; C.sfx.lose(); boxes[i].classList.remove('bad'); void boxes[i].offsetWidth; boxes[i].classList.add('bad'); }
       show(i); };
     // zonas para deslizar (una por jugador humano) + teclado: flechas jugador 1, WASD jugador 2
     // un solo .fz-pads con la zona de cada humano (en orden): fiesta-edges.js pone a cada quien en su lado del iPad y fiesta-live.js la manda a su control
@@ -315,14 +316,19 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
       }, () => st.tween(1200, k => { clk.textContent = (goal*k).toFixed(2); }));
       // Centésimas, igual que el marcador. Una omisión cuesta más que el mayor error posible.
       const d = P.map(p => p.tap == null ? (goal + 1) * 100 : Math.abs(Math.round(p.tap * 100) - goal * 100));
-      const w = compare(d[1], d[0]);
-      if (w >= 0) { P[w].pts++; C.sfx.coin(2); H.act(P[w].mon, 'cheer', 1.2); st.burst(P[w].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 18, { spd: 3 }); }
+      // Ventana común de una décima para un final compartido.
+      const pleno = P.every((p, i) => p.tap != null && d[i] <= 5);
+      const w = pleno ? -1 : compare(d[1], d[0]);
+      if (pleno) {
+        P.forEach(p => { p.pts++; H.act(p.mon, 'cheer', .75); });
+        C.sfx.coin(2);
+      } else if (w >= 0) { P[w].pts++; C.sfx.coin(2); H.act(P[w].mon, 'cheer', 1.2); st.burst(P[w].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 18, { spd: 3 }); }
       P.forEach((p, i) => {
         p.tot += d[i];
         const delta = ((Math.round(p.tap * 100) - goal * 100) / 100).toFixed(2);
-        const label = p.tap == null ? 'Sin toque' : d[i] === 0 ? '¡Exacto!' : (delta > 0 ? '+' : '') + delta + ' s';
-        aviso(i, p.tap == null ? 'Sin toque' : d[i] === 0 ? '¡Exacto!' : delta > 0 ? 'Tarde' : 'Pronto', i === w ? 'bien' : 'espera');
-        tags.set(i, i === w ? medal(label) : label);
+        const label = p.tap == null ? 'Sin toque' : pleno ? '¡Ambos! +1' : d[i] === 0 ? '¡Exacto!' : (delta > 0 ? '+' : '') + delta + ' s';
+        aviso(i, p.tap == null ? 'Sin toque' : pleno ? '¡Ambos!' : d[i] === 0 ? '¡Exacto!' : delta > 0 ? 'Tarde' : 'Pronto', pleno || i === w ? 'bien' : 'espera');
+        tags.set(i, pleno || i === w ? medal(label) : label);
       });
       G.FZ_OIDO?.marcador?.(P, 'pts');
       tags.place(); clk.textContent = goal.toFixed(2);
@@ -393,7 +399,10 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
           around(O); around(Rn);
           const near = distancia < 1.5;
           aviso(ri2,near ? '¡Esquiva!' : 'Escapa', near ? 'alto' : 'espera');
-          move(O, paso, 2.65); move(Rn, paso, 2.35); tags.place();
+          // Un cambio de dirección transversal permite esquivar por poco al oni.
+          const cruz = Math.abs((Rn.x - O.x) * Rn.iz - (Rn.z - O.z) * Rn.ix);
+          const recorte = near && cruz > .78 * distancia;
+          move(O, paso, 2.65); move(Rn, paso, recorte ? 2.63 : 2.35); tags.place();
           const fin = Math.hypot(O.x - Rn.x, O.z - Rn.z);
           if (fin < .75) {
             caught = true;
@@ -520,7 +529,7 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
         if (t < .12) tags.place();
         P.forEach((p, i) => {
           const left = Math.max(0,Math.ceil(11-t)), g = grids[i];
-          const text = p.stun > 0 ? 'Espera · ' + Math.ceil(p.stun * 10) / 10 + ' s' : 'Busca · ' + left + ' s';
+          const text = p.stun > 0 ? 'Espera · ' + Math.ceil(p.stun * 10) / 10 + ' s' : (left <= 3 && cv ? 'Se abre · ' : 'Busca · ') + left + ' s';
           if (left <= 3 && !g.classList.contains('prisa')) g.classList.add('prisa');
           if (g.dataset.reloj !== text) g.dataset.reloj = text;
           if (open && t >= bots[i]) {
@@ -530,7 +539,7 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
           }
           if (p.stun > 0 && (p.stun -= dt) <= 0) { grids[i].classList.remove('off'); tags.set(i, MK_SVG + p.pts + '/5'); tags.place(); }
         });
-        if (cv) hs.forEach((i, k) => panels[k].forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25)); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
+        if (cv) hs.forEach((i, k) => panels[k].forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25 * Math.min(1, (11 - t) / 3))); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
         cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });
         return !open || t >= 11;
       });
