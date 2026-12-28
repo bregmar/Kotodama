@@ -21,7 +21,16 @@ const kanabo = () => { const TH = T(), E = EQ(), g = new TH.Group(), wood = E.M(
     g.add(vuelta);
   }
   [.5, 3.45].forEach(y => { const r = E.mesh(new TH.CylinderGeometry(y > 2 ? .44 : .23, y > 2 ? .44 : .23, .12, 14), iron, 0, y, 0); g.add(r); });
-  for (let ry = 0; ry < 6; ry++) for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + ry * .35, y = 1 + ry * .45, rr = .22 + (y - .3) / 3.2 * .2; const sp = E.mesh(new TH.ConeGeometry(.06, .2, 6), iron, Math.cos(a) * (rr + .06), y, Math.sin(a) * (rr + .06)); sp.rotation.set(0, 0, 0); sp.lookAt(Math.cos(a) * 3, y, Math.sin(a) * 3); sp.rotateX(Math.PI / 2); g.add(sp); }
+  // Un único dibujo de GPU para las seis hileras de nueve remaches.
+  const puas = new TH.InstancedMesh(new TH.ConeGeometry(.06,.2,6),iron,54);
+  const punta = new TH.Object3D();
+  for (let ry=0;ry<6;ry++) for (let k=0;k<9;k++) {
+    const a = k / 9 * TAU + ry * .35, y = 1 + ry * .45, rr = .22 + (y - .3) / 3.2 * .2;
+    punta.position.set(Math.cos(a)*(rr+.06),y,Math.sin(a)*(rr+.06));
+    punta.rotation.set(0,0,0); punta.lookAt(Math.cos(a)*3,y,Math.sin(a)*3);
+    punta.rotateX(Math.PI/2); punta.updateMatrix(); puas.setMatrixAt(ry*9+k,punta.matrix);
+  }
+  puas.castShadow = puas.receiveShadow = true; g.add(puas);
   return g; };
 // plaza de piedra redonda con anillos y kanji 祭 en el centro
 const plaza = (R) => { const TH = T(), E = EQ(), g = new TH.Group();
@@ -37,11 +46,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
   how: (k, pl, S0) => S0 && S0.teams && S0.teams[1].includes(k) ? 'Gigante: mueve la mira · Golpe' : 'Corre con la palanca · Salto esquiva la onda',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#4c7fd0', '#f8d2b0', '#fff0e0'); st.setScene(sc);
     const kt = E.kit(S0), D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9, R = tall ? 4.7 : 5.6, gI = S0.teams[1][0], run = S0.teams[0];
-    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .98 : .82, halfW = R + 1, halfH = R + 4.1 + (asp > 1.7 ? 1.8 : 0);
-    // Dejar libre el sur de la plaza cuando el único mando ocupa el centro.
-    const mandoCentral = !tall && S0.pl.filter(p => p.kind === 'human').length === 1;
-    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5) + (mandoCentral ? 1.6 : 0);
-    const at = V3(0, 1, mandoCentral ? .36 : asp > 1.7 ? -2.2 : -1.2); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    const encuadrar = G.FZ_EQ_CAMPO?.(st, 1, .3, .82, [[R+.3,2.3,-R,R],[2.2,4.8,-R-2.7,-R-2]]);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xb8a888, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'aki', { c: V3(0, 0, -8), back: V3(0, 0, -1), floorCol: '#b8a888', floorKind: 2 });
     sc.add(plaza(R));
@@ -50,7 +55,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     if (PT && PT.lanternStone) [[-R - .9, -1], [R + .9, -1], [-R - .9, 2.4], [R + .9, 2.4]].forEach(([x, z]) => { const l = PT.lanternStone(1); l.position.set(x, 0, z); sc.add(l); });
     // el gigante: el personaje del solitario en grande, detrás de la plaza, con su kanabō
     const giant = await C.makeMon(S0.pl[gI].c, 4.4); giant.position.set(0, 0, -R - 2.6); giant.userData.noFace = true; giant.userData.tagY = 4.9; sc.add(giant);
-    const club = kanabo(); club.name = 'kanabo'; club.scale.setScalar(.95); sc.add(club); const pivot = V3(1.5, 3.4, -R - 2.2); club.position.copy(pivot); club.rotation.set(-.4, 0, .5);
+    const club = kanabo(); club.name = 'kanabo'; club.scale.setScalar(.95); sc.add(club); const pivot = V3(1.92, 2.58, -R - 1.54); club.position.copy(pivot); club.rotation.set(-.4, 0, -.64);
     // mira en el suelo (color del solitario), aviso rojo que se cierra y onda de choque
     const ret = new TH.Group(); sc.add(ret); const rm = new TH.MeshBasicMaterial({ color: kt.hex(1), transparent: true, opacity: .9, depthWrite: false });
     const r1 = new TH.Mesh(new TH.RingGeometry(1.36, 1.5, 56), rm); r1.rotation.x = -Math.PI / 2; ret.add(r1); for (let k = 0; k < 4; k++) { const tk = new TH.Mesh(new TH.PlaneGeometry(.1, .45), rm); tk.rotation.x = -Math.PI / 2; tk.rotation.z = k * Math.PI / 2; tk.position.set(Math.sin(k * Math.PI / 2) * 1.05, .01, Math.cos(k * Math.PI / 2) * 1.05); ret.add(tk); }
@@ -68,12 +73,47 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       aspa.rotation.x = -Math.PI / 2; aspa.rotation.z = signo * Math.PI / 4;
       aspa.position.y = .04; aspa.renderOrder = 2; ret.add(aspa);
     }
-    const wave = new TH.Mesh(new TH.RingGeometry(.9, 1, 64), new TH.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, depthWrite: false, side: TH.DoubleSide })); wave.rotation.x = -Math.PI / 2; sc.add(wave);
-    const crack = new TH.Mesh(new TH.CircleGeometry(1.2, 24), new TH.MeshBasicMaterial({ color: 0x2a2018, transparent: true, opacity: 0, depthWrite: false })); crack.rotation.x = -Math.PI / 2; crack.position.y = .04; sc.add(crack);
+    // El sello ocupa la huella del golpe. La onda de tinta va por el
+    // suelo, por debajo de los corredores. Sin partículas sobre sus caras.
+    const sello = cvT(256,256,c => {
+      c.translate(128,128);
+      const tinta = c.createRadialGradient(0,0,5,0,0,120);
+      tinta.addColorStop(0,'#39152e'); tinta.addColorStop(.64,'#761e35');
+      tinta.addColorStop(.95,'#cd4d1e'); tinta.addColorStop(1,'#ffce52');
+      c.fillStyle = tinta; c.beginPath(); c.arc(0,0,119,0,TAU); c.fill();
+      c.strokeStyle = '#ffe489'; c.lineWidth = 4;
+      c.beginPath(); c.arc(0,0,94,0,TAU); c.stroke();
+      for (let i=0;i<12;i++) {
+        c.rotate(TAU/12); c.fillStyle = '#fff3b8';
+        c.beginPath(); c.arc(0,106,5,0,TAU); c.fill();
+        if (!(i%3)) {
+          c.beginPath(); c.moveTo(0,15); c.lineTo(24,52); c.lineTo(0,85); c.lineTo(-24,52); c.fill();
+        }
+      }
+    });
+    const estallido = cvT(256,256,c => {
+      c.translate(128,128); c.fillStyle = '#ffe067';
+      for (let i=0;i<24;i++) {
+        c.rotate(TAU/24);
+        c.beginPath(); c.moveTo(-9,78); c.lineTo(2,i%2 ? 108 : 127); c.lineTo(8,78); c.fill();
+      }
+      c.beginPath(); c.arc(0,0,82,0,TAU);
+      c.strokeStyle = '#ff9245'; c.lineWidth = 22; c.stroke();
+      c.strokeStyle = '#fff8bd'; c.lineWidth = 12; c.stroke();
+    });
+    const huella = (map,lado) => {
+      const m = new TH.Mesh(new TH.PlaneGeometry(lado,lado),new TH.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+      m.rotation.x = -Math.PI/2; m.visible = false; sc.add(m); return m;
+    };
+    const wave = huella(estallido,3.9), marca = huella(sello,3.2);
+    let edad = 1;
     const O = { i: gI, x: 0, z: 0, ix: 0, iz: 0, st: 'aim', k: 0, cd: 0, cpu: G.FZ_CPU(S0.pl[gI]), hits: 0 };
+    if (!O.cpu) G.FZ_EQ_INSIGNIA?.(giant,gI,kt.col(1),5.14);
     // corredores
     const P = []; for (let k = 0; k < run.length; k++) { const i = run[k], mon = await C.makeMon(S0.pl[i].c, 1.15), a = (k - (run.length - 1) / 2) * 1.1 + Math.PI; const x = Math.sin(a) * R * .6, z = Math.cos(a) * R * .6 * -1 + R * .2; mon.position.set(x, 0, z); sc.add(mon); mon.userData.tagY = 1.7;
-      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, mon, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? Math.min(3.7, Math.max(3.05, G.FZ_K(c, 'f', 3.4))) : 3.7, plan: c ? { angulo: Math.atan2(-x, -z) + rnd(-1.35, 1.35), hasta: 0 } : null, jcd: 0, fly: null }); }
+      const c = G.FZ_CPU(S0.pl[i]);
+      const insignia = c ? null : G.FZ_EQ_INSIGNIA?.(mon,i,kt.col(0));
+      P.push({ i, mon, insignia, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? Math.min(3.7, Math.max(3.05, G.FZ_K(c, 'f', 3.4))) : 3.7, plan: c ? { angulo: Math.atan2(-x, -z) + rnd(-1.35, 1.35), hasta: 0 } : null, jcd: 0, fly: null }); }
     const byI = {}; P.forEach(p => byI[p.i] = p);
     const scb = E.score(S0, { cls: 'fq-kemari', lbl: (t) => t ? 'Fuera' : 'En pie' }); scb.set(0, run.length); scb.set(1, 0);
     const WIND = () => O.tt > 15 ? .52 : .62;
@@ -85,9 +125,12 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       const avance = t * t * (3 - 2 * t);
       aterriza.set(O.ax, .29, O.az - 2.94);
       club.position.lerpVectors(pivot, aterriza, avance);
+      // El mazo pasa por fuera del hombro. Mantener la cara visible
+      // tanto al levantarlo como en el regreso después del impacto.
+      club.position.x += Math.sin(t * Math.PI) * (vuelta ? 1.24 : .92);
       club.position.y += Math.sin(t * Math.PI) * (vuelta ? .77 : 1.18);
       const giro = vuelta ? avance : t * t * t;
-      club.rotation.set(-.4 + 1.9 * giro, 0, .5 * (1 - avance));
+      club.rotation.set(-.4 + 1.9 * giro, 0, -.64 * (1 - avance));
     };
     const slam = () => { if (!st._fzGo || O.tt >= D || O.st !== 'aim' || O.cd > 0 || P.every(p => p.out)) return; O.st = 'wind'; O.k = 0; O.ax = O.x; O.az = O.z; act(giant, 'punch', 1); C.tone(160, 0, .5, 'sawtooth', .04, 320); };
     const jump = (p) => { if (!st._fzGo || O.tt >= D || p.out || p.y > .02 || p.jcd > 0) return; p.vy = 6.4; p.jcd = .2; C.sfx.jump && C.sfx.jump(); };
@@ -209,10 +252,11 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let shake = 0;
     const impacto = localStorage.kFzCam !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     await F.runLoop(st, (t, dt) => {
+      encuadrar?.();
       // Durante una última expulsión los demás completan el salto sin
       // ganar distancia ni quedar suspendidos hasta empezar el festejo.
       if (O.tt >= D) {
-        ret.visible = wave.visible = crack.visible = false;
+        ret.visible = wave.visible = marca.visible = false;
         for (const p of P) {
           if (p.fly) caer(p, dt);
           else if (!p.out) {
@@ -251,8 +295,10 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       // La franja de salto conserva su radio incluso al principio del golpe.
       if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; pulso.scale.setScalar(1.5 - .88 * Math.min(1,O.k)); vuelo(O.k, false);
         if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
-          st.burst(V3(O.ax, .3, O.az), ['#c8b89a', '#8a7a62', '#fff0c8'], 36, { spd: 4.2, up: 1.2, size: .55 }); wave.position.set(O.ax, .06, O.az); wave.material.opacity = .9; wave.scale.setScalar(.6); crack.position.set(O.ax, .04, O.az); crack.material.opacity = .45;
-          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
+          st.burst(V3(O.ax, .3, O.az), ['#ffa339', '#f6d991', '#fff8de'], 22, { spd: 3.5, up: 1, size: .39 });
+          wave.position.set(O.ax,.085,O.az); marca.position.set(O.ax,.067,O.az);
+          edad = 0;
+          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; if (p.insignia) p.insignia.visible = false; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
             else if (d < 1.5 && p.y >= .22) {
               p.fuga = .85; E.pop(st, V3(p.x, 2.4, p.z), '¡Impulso!', '#ffe465');
               st.burst(V3(p.x, p.y, p.z), ['#64f4ff', '#ffefa0'], 9, { spd: 1.7, size: .25 });
@@ -263,10 +309,21 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
           for (const p of alive) if (p.out) pads.aviso(p.i, 'espera', 'Fuera');
           scb.set(0, quedan); scb.set(1, P.length - quedan); } }
       else if (O.st === 'hit') { O.k += dt; vuelo((.75 - O.k) / .46, true); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);
-        if (O.k > .75) { O.st = 'aim'; O.cd = .45; club.position.copy(pivot); club.rotation.set(-.4, 0, .5); } }
-      if (wave.material.opacity > 0) { wave.scale.multiplyScalar(1 + dt * 4.5); wave.material.opacity = Math.max(0, wave.material.opacity - dt * 2.2); }
-      if (crack.material.opacity > 0) crack.material.opacity = Math.max(0, crack.material.opacity - dt * .25);
+        if (O.k > .75) { O.st = 'aim'; O.cd = .45; club.position.copy(pivot); club.rotation.set(-.4, 0, -.64); } }
+      // Duración independiente de la tasa de refresco. El sello se
+      // retira antes de que el gigante recupere el control de la mira.
+      if (edad < .72) {
+        const u = Math.min(1,edad/.4);
+        wave.visible = u < 1;
+        wave.scale.setScalar(.55+.72*(1-(1-u)**3));
+        wave.material.opacity = 1-u*u;
+        marca.visible = true;
+        marca.material.opacity = .84 * (1-edad/.72);
+        edad += dt;
+      } else marca.visible = wave.visible = false;
+      ret.visible = O.st !== 'hit';
       giant.rotation.y = Math.atan2(ret.position.x - giant.position.x, ret.position.z - giant.position.z) * .6;
+      rm.color.setHex(O.st === 'wind' ? 0xd52b33 : kt.hex(1));
       pulso.visible = O.st === 'wind';
       peligro.opacity = pulso.visible ? .94 : 0;
       const listo = O.st === 'aim' && !O.cd;
@@ -285,7 +342,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     for (const p of left) p.mon.userData.lean = 0;
     if (win === 0) left.forEach(p => act(p.mon, 'cheer', 3)); else act(giant, 'cheer', 3);
     scb.finish(win, win === 0 ? '¡En pie!' : '¡Derribo!');
-    ret.visible = wave.visible = crack.visible = false;
+    ret.visible = wave.visible = marca.visible = false;
     const origen = club.position.clone(), rx = club.rotation.x, rz = club.rotation.z;
     // Al soltarlo, apoyar el extremo del mango en la plaza, fuera de
     // la silueta del gigante. El mango mide 1,1 y está centrado en -0,2.
