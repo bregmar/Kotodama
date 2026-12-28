@@ -482,16 +482,6 @@
     K.MUS?.frase?.();
     return true;
   }
-  // Al pasar de página se relata el suceso visible, aunque esté en otro orden.
-  if (typeof document!=='undefined' && document.addEventListener) {
-    document.addEventListener('click',e=>{
-      const libro=e.target.closest?.('.fza-libro');
-      if(!libro||!e.target.closest('button'))return;
-      const tema=libro.querySelector('.fza-hoja')?.dataset.tema;
-      const tipo=({salto:'salto',meta:'meta',zorro:'zorro',equipo:'equipo'})[tema]||'otra';
-      dialogo(tipo,libro,true).catch(callar);
-    });
-  }
   const hablando = () => !!pareja || !!narrando || live.some(v => {
     const a = v.src.context;
     return a.state === 'running' && v.start <= a.currentTime + .08 && a.currentTime < v.end;
