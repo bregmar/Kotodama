@@ -123,6 +123,8 @@ assert.equal(sesiones[24][0],25);
 assert(!JSON.stringify(sesiones).includes('PRIVADO'));
 assert.equal(sim.at('#ruta').innerHTML.match(/<i /g).length,25);
 assert.match(sim.at('#ruta').innerHTML,/fallo/);
+assert.match(sim.at('#lectura').textContent,/Mayor intervalo/);
+assert.equal(sim.at('#serie').innerHTML.match(/<div>/g).length,25);
 const recarga = abrir(null,false,JSON.stringify(sesiones));
 assert.equal(recarga.at('#rescate').hidden,false);
 assert.match(recarga.at('#rescate').textContent,/ronda 25/);

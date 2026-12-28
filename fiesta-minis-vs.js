@@ -97,24 +97,97 @@ const planos = {
   sushi: [.43, .24], koma: [.36, .29], kaze: [.23, .32],
   zen: [.18, 0], oni: [.56, 0], maneki: [.26, 0], hata: [.34, .12]
 };
+// Cada remate conserva la duración del juego. El movimiento de la cámara
+// acompaña la trayectoria de la jugada, con una pausa final para leerla.
+// Acento, ángulo del travelling, inicio y fin del movimiento, rótulo.
+const perfiles = {
+  avion:  ['#177bb1', .17, .18, .90, 'Vuelo de papel'],
+  mame:   ['#bd3343',-.12, .23, .86, '¡Fuera, oni!'],
+  tronco: ['#057f87', .13, .32, .94, '¡En equilibrio!'],
+  sushi:  ['#c23a2f',-.16, .21, .87, 'Pedido de sushi'],
+  koma:   ['#4c45c4', .22, .15, .92, 'Duelo de trompos'],
+  kaze:   ['#15957d', .18, .22, .89, 'Molinetes'],
+  zen:    ['#436d93', .08, .10, .96, 'Reloj zen'],
+  oni:    ['#a7352d',-.20, .17, .86, 'La gran fuga'],
+  maneki: ['#c0445e', .14, .28, .90, 'Ojo de gato'],
+  hata:   ['#c32941',-.10, .20, .88, 'Banderas'],
+  kendo:  ['#334990',-.13, .14, .83, '¡Men!'],
+  cuerda: ['#8c4231', .16, .25, .92, 'Tira y afloja'],
+  karuta: ['#187859',-.17, .26, .92, 'Cartas de karuta'],
+  otoshi: ['#bd4724', .18, .22, .88, 'Daruma Otoshi'],
+  hane:   ['#942d84',-.19, .23, .94, 'Hanetsuki']
+};
+const marcaDuelo = (id,P,w) => {
+  if(w<0) return 'Conservan sus fichas';
+  const p=P[w], otro=P[1-w];
+  const par=(clave,valor=x=>x)=>valor(p[clave])+' a '+valor(otro[clave]);
+  switch(id) {
+    case 'tronco': return Number.isFinite(otro.cross) ? 'Sobre el tronco' : 'Menos balanceo';
+    case 'koma': return otro.fell ? 'Fuera del círculo' : 'Más impulso';
+    case 'otoshi': return p.left===otro.left ? 'Desempate de precisión' : 'Piezas · '+par('left',x=>5-x);
+    case 'cuerda': return 'Cinta conquistada';
+    case 'sushi':
+      if (p.done!==otro.done) return 'Pedidos · '+par('done');
+      if (p.got!==otro.got) return 'En curso · '+par('got');
+      return 'Desempate de precisión';
+    case 'kaze': return p.k!==otro.k ? 'Completos · '+par('k') : p.s!==otro.s ? 'Flechas · '+par('s') : 'Flecha decisiva';
+    case 'zen': if (p.pts===otro.pts && p.tot<otro.tot) return 'Error total · '+(p.tot/100).toFixed(2).replace('.',',')+' s'; break;
+    case 'oni': if(p.pts!==otro.pts) return 'Resistió '+p.pts.toFixed(2).replace('.',',')+' s'; break;
+  }
+  return p.pts===otro.pts ? 'Desempate' : 'Puntos · '+par('pts');
+};
+// La marca solo informa del resultado que ya resolvió el minijuego.
+// En caso de empate, saludar juntos y mantener ambas caras en el plano.
+const cierreDuelo = async (id,st,P,orden,ms,opciones={}) => {
+  if(st.dead) return orden;
+  const w=orden.sc && orden.sc[0]===orden.sc[1] ? -1 : orden[0];
+  const [color,giro,desde,hasta,titulo] = perfiles[id] || ['#872654',.1,.22,.93,'Duelo'];
+  const pc=P[w]?.mon?.userData?.pc;
+  const nombre=pc && G._fz?.()?.pl?.find(p=>p.c===pc)?.name;
+  const tituloCorto=nombre ? '¡Gana '+nombre+'!' : titulo;
+  const marca=marcaDuelo(id,P,w);
+  const detalle=nombre && marca.startsWith('Puntos · ') ? titulo+marca.slice(6) : marca;
+  const sello=G.FZ_EQ?.sello?.(w<0?'¡Empate!':tituloCorto,detalle,w<0?null:color);
+  try {
+    if(w<0){
+      const quieto=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      for(const p of P) {
+        if(!quieto) act(p.mon,'wave',1.45);
+        p.mon.userData?.mood?.('smile',1.3);
+      }
+      if(!sello || !st.tween){
+        await X().banner('¡Empate!<small>Los dos conservan sus fichas</small>',ms);
+      }else{
+        await G.FZ_EQ.cierre(st,P.map(p=>p.mon),ms,t=>{
+          const k=Math.min(1,t*2800/ms);
+          opciones.recoger?.(k);
+          opciones.tags?.fade?.(k);
+        },true);
+      }
+      return orden;
+    }
+    const rival=P[1-w].mon;
+    rival.userData.mood?.('smile', .82);
+    const lado=P[w].mon.position.x>0 ? -1 : 1;
+    return await Z().remate(st,P,orden,ms,{
+      ...opciones, gesto:'propio', toma:{desde,hasta,giro:giro*lado}
+    });
+  } finally { sello?.remove(); }
+};
 const winFx = async (st, P, w, tags, juego) => {
   if (st.dead) return;
-  const C = X(), quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (w < 0) {
-    if (!quieto) P.forEach(p => act(p.mon, 'wave', 1.6));
-    C.tone(523, 0, .18, 'sine', .06); C.tone(659, .1, .24, 'sine', .05);
-    await C.banner('¡Empate!<small>Los dos conservan sus monedas</small>', 1500);
-    return;
+  const C=X();
+  if (w<0) {
+    C.tone(523,0,.18,'sine',.06); C.tone(659,.1,.24,'sine',.05);
+    if (!juego) return C.banner('¡Empate!<small>Los dos conservan sus fichas</small>',1500);
+    return cierreDuelo(juego,st,P,outcome(w),1500,{tags});
   }
-  const [elevacion, lateral] = planos[juego] || [.32, 0];
-  const ganador = P[w].mon, rival = P[1 - w].mon;
-  // El rival saluda al campeón sin interrumpir su voz con otro lamento.
-  // El plano se mide con las figuras en su lugar, también sobre el tronco.
-  rival.userData.mood?.('smile', .82);
+  const [elevacion,lateral]=planos[juego] || [.32,0];
+  const ganador=P[w].mon;
   C.sfx.fan();
-  await Z().remate(st, P, outcome(w), 1700, {
-    tags, elevacion, espacio: ganador.position.x > 0 ? -lateral : lateral,
-    gesto: 'propio', altura: (ganador.userData.h || 1.3) * 1.48
+  return cierreDuelo(juego,st,P,outcome(w),1700,{
+    tags,elevacion,espacio:ganador.position.x>0 ? -lateral : lateral,
+    altura:(ganador.userData.h || 1.3)*1.48
   });
 };
 
@@ -1069,5 +1142,5 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
     finally { off(); sayEl.remove(); const k = st.upd.indexOf(poser); if (k >= 0) st.upd.splice(k, 1); }
     const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, tags, 'hata'); tags.rm(); return end(P); } };
 // ayudas compartidas con fiesta-minis-vs2.js
-G.FZV = { outcome, vsPads, el, backdrop, lantern, sprite, fade, winFx, vlook, colOf, end, cpu, seeded, act, KEYS };
+G.FZV = { cierreDuelo, outcome, vsPads, el, backdrop, lantern, sprite, fade, winFx, vlook, colOf, end, cpu, seeded, act, KEYS };
 })();

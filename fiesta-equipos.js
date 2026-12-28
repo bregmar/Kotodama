@@ -86,41 +86,151 @@ const EQ = G.FZ_EQ = {
 
 // ---------- ayudas para los minijuegos de equipo ----------
 // color de cada equipo en 3D, nombre corto y quién es compañero de quién
-EQ.kit = (S0) => { const tp = { teams: S0.teams, cols: S0.tcols || [0, 1] }; const teamOf = S0.pl.map((p, i) => S0.teams[0].includes(i) ? 0 : 1);
-  return { teams: S0.teams, teamOf, col: (t) => SIDE[tp.cols[t]].c, hex: (t) => parseInt(SIDE[tp.cols[t]].c.slice(1), 16), kj: (t) => S0.teams[t].length === 1 ? '独' : SIDE[tp.cols[t]].kj,
-    nm: (t) => S0.teams[t].length === 1 ? S0.pl[S0.teams[t][0]].name : 'Equipo ' + SIDE[tp.cols[t]].nm }; };
-// marcador de equipos arriba al centro: «赤 12 · 9 青» (sin emojis)
-// El premio ya se decidió. Usar el tiempo del festejo para acercar la
-// cámara al grupo ganador, sin cambiar la dirección ni enfocar eliminados.
-// En empate se conserva el plano general. Las figuras terminan su salto
-// incluso si se desactiva el movimiento de cámara.
-EQ.cierre = (st, grupo, ms, terminar) => {
-  const mueve = grupo.length && localStorage.kFzCam !== '0' &&
-    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const ojo = st.camP.clone(), centro = st.camAt.clone();
-  const destino = centro.clone(), camara = ojo.clone();
-  if (mueve) {
-    const foco = centro.clone().set(0,0,0);
-    for (const o of grupo) foco.add(o.position);
-    foco.multiplyScalar(1 / grupo.length);
-    foco.y = centro.y;
-    const distancia = centro.distanceTo(ojo);
-    // Limitar el desplazamiento y la ampliación cuando los compañeros
-    // acaban en esquinas opuestas o el teléfono está en vertical.
-    const radio = grupo.reduce((r,o) => Math.max(r, foco.distanceTo(o.position)), 0);
-    const margen = distancia * Math.tan(st.cam.fov * Math.PI / 360) * Math.min(1, st.cam.aspect);
-    const ancho = Math.max(0, Math.min(1, 1 - radio / Math.max(.01,margen)));
-    destino.lerp(foco, Math.min(.32, distancia * .085 / Math.max(.01, centro.distanceTo(foco))));
-    camara.sub(centro).multiplyScalar(1 - .105 * ancho).add(destino);
+// Cada escena es dueña de su marcador. Una salida anticipada no debe arrastrar
+// a la escena siguiente ni el texto del premio ni los jugadores de la ronda.
+const jornadas = new WeakMap();
+EQ.kit = S0 => {
+  const tp = { teams:S0.teams, cols:S0.tcols || [0,1] };
+  const kit = {
+    teams: S0.teams, teamOf: S0.pl.map((p,i) => S0.teams[0].includes(i) ? 0 : 1),
+    col: t => SIDE[tp.cols[t]].c, hex: t => parseInt(SIDE[tp.cols[t]].c.slice(1),16),
+    kj: t => S0.teams[t].length === 1 ? '独' : SIDE[tp.cols[t]].kj,
+    nm: t => EQ.name(S0,tp,t)
+  };
+  if (S0.st?.s) jornadas.set(S0.st.s,{kit,pl:S0.pl});
+  return kit;
+};
+
+// Abanico de papel con el emblema de la jugada. Indica el motivo del
+// resultado mientras aún se ve el juego. El podio mostrará nombres y fichas.
+EQ.sello = (titulo, detalle, tono) => {
+  const padre = document.getElementById('fzov');
+  if (!padre?.appendChild) return;
+  const cinta = document.createElement('div');
+  cinta.className = 'fq-sello';
+  cinta.setAttribute('role','status');
+  cinta.style.setProperty('--tono',tono || '#6430ac');
+  cinta.innerHTML = `<i aria-hidden="true"><svg viewBox="0 0 56 56" fill="none">
+    <path d="M5 22 Q28 -2 51 22 L28 47Z" fill="#ffefb0" stroke="#632831" stroke-width="2"/>
+    <path d="M6 22 Q28 0 50 22 M11 28 Q28 11 45 28" stroke="#f59a28" stroke-width="2"/>
+    <path d="M16 16L28 47 40 16M28 12V47M7 23L28 47 49 23" stroke="#ad522a" stroke-width="1.5"/>
+    <path d="M18 37 Q28 23 38 37 L28 48Z" fill="#b63629"/>
+    <path d="M10 15V5M5 10H15M46 15V5M41 10H51" stroke="#ffec96" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="28" cy="44" r="2" fill="#fff5aa"/>
+    </svg></i><div><strong>${esc(titulo)}</strong><small>${esc(detalle)}</small></div>`;
+  padre.appendChild(cinta);
+  return cinta;
+};
+
+// Inclinación final, giro respecto al eje del juego y apertura mínima.
+// Conservar la silueta del mazo, la pareja bajo las varas y la puerta del ninja.
+const encuadres = {
+  kanabo: [.53, .23, .36], ninja: [.54,-.22,.47], mamoru: [.65, .30, .58],
+  taue: [.38, -.26, .33], kemari: [.33,.16,.53], mikoshi: [.38,-.11,.75],
+  saludo: [.35,.05,.80]
+};
+const suave = u => u <= 0 ? 0 : u >= 1 ? 1 : u*u*(3-2*u);
+const enfoque = (st,grupo,id) => {
+  if (!grupo.length || !encuadres[id] || st.free || st.render2 || localStorage.kFzCam === '0' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const TH = window.THREE, foco = st.camAt.clone(), eje = st.camP.clone().sub(foco);
+  const origen = eje.length();
+  if (origen < .1) return;
+  const inicio = Math.atan2(eje.x,eje.z), alza = Math.atan2(eje.y,Math.hypot(eje.x,eje.z));
+  const [inclinacion,desvio,apertura] = encuadres[id];
+  const centro = new TH.Vector3(), escala = new TH.Vector3();
+  const figuras = grupo.map(mon=>{
+    const v = mon.getWorldPosition(new TH.Vector3());
+    mon.getWorldScale(escala);
+    const h = Math.abs(escala.y) * (mon.userData.h || 1.3);
+    const r = Math.max(.56*h, (mon.userData.w || 0) * Math.max(Math.abs(escala.x),Math.abs(escala.z)) * .64);
+    // El salto en Kanabō termina sobre el tatami durante este mismo plano.
+    if (id==='kanabo') v.y=0;
+    v.y += h * (mon.userData.flyer ? 1.10 : .79);
+    centro.add(v);
+    return {mon,v,h,r};
+  });
+  centro.divideScalar(figuras.length);
+  const gigante = id==='kanabo' && figuras[0].h > 3;
+  // En el contraplano del superviviente dejamos al gigante por detrás
+  // del borde superior, sin media cara cortada al fondo.
+  const alto = gigante ? .23 : id==='kanabo' && grupo.length===1 ? .79 : inclinacion;
+  // Para compañeros en fila, probar los dos lados de cámara y conservar
+  // el que mejor separe sus caras en la imagen. Solo se calcula al entrar.
+  const separar = giro => {
+    let minimo=Infinity;
+    for(let i=0;i<figuras.length;i++) for(let j=0;j<i;j++){
+      const d=figuras[i].v.clone().sub(figuras[j].v);
+      const x=d.x*Math.cos(giro)-d.z*Math.sin(giro);
+      const y=d.y*Math.cos(alto)-(d.x*Math.sin(giro)+d.z*Math.cos(giro))*Math.sin(alto);
+      minimo=Math.min(minimo,Math.hypot(x,y));
+    }
+    return minimo;
+  };
+  const arco = separar(inicio-desvio)>separar(inicio+desvio)+.06 ? -desvio : desvio;
+  const angulo = inicio + arco, sx = Math.sin(angulo), sz = Math.cos(angulo);
+  const tan = Math.tan(st.cam.fov*Math.PI/360);
+  let distancia = apertura*origen;
+  for (const f of figuras) {
+    const d=f.v.clone().sub(centro), fondo=d.x*sx+d.z*sz;
+    const cerca=fondo*Math.cos(alto)+d.y*Math.sin(alto);
+    const x=Math.abs(d.x*sz-d.z*sx)+f.r;
+    const y=Math.abs(d.y*Math.cos(alto)-fondo*Math.sin(alto))+f.h*.92;
+    distancia=Math.max(distancia,cerca+f.r+Math.max(x/(.84*tan*st.cam.aspect),y/(.72*tan)));
   }
-  return st.tween(ms, k => {
-    if (terminar) terminar(k * ms * .001);
-    if (!mueve) return;
-    const u = Math.min(1, k / .83), paso = u*u*(3-2*u);
-    st.camAt.lerpVectors(centro, destino, paso);
-    st.camP.lerpVectors(ojo, camara, paso);
+  const ojo=centro.clone();
+  ojo.x+=sx*distancia*Math.cos(alto); ojo.y+=distancia*Math.sin(alto); ojo.z+=sz*distancia*Math.cos(alto);
+  for(const f of figuras) {
+    const e=ojo.clone().sub(f.v);
+    if(f.mon.parent && f.mon.parent!==st.s) e.applyQuaternion(f.mon.parent.getWorldQuaternion(new TH.Quaternion()).invert());
+    f.yaw=f.mon.rotation.y;
+    const delta=Math.atan2(e.x,e.z)-f.yaw;
+    // La pareja del mikoshi sigue sujetando el mismo palo durante el cruce.
+    f.giro=id==='mikoshi' || id==='saludo' ? 0 : Math.atan2(Math.sin(delta),Math.cos(delta));
+  }
+  return k=>{
+    const paso=suave((k-.06)/.88);
+    // Interpolar el tamaño aparente. Cambiar la inclinación sin atravesar
+    // el escenario y cerrar con una pausa breve antes de la entrega.
+    const avance=paso*origen/(paso*origen+(1-paso)*distancia);
+    const radio=origen+(distancia-origen)*avance;
+    const yaw=inicio+paso*arco, pitch=alza+(alto-alza)*paso;
+    st.camAt.lerpVectors(foco,centro,avance);
+    st.camP.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(radio).add(st.camAt);
     st.camT.copy(st.camP);
-  }, k => k);
+    for(let i=0;i<figuras.length;i++){
+      const f=figuras[i];
+      f.mon.rotation.y=f.yaw + f.giro*suave((k-.08-i*.045)/.69);
+    }
+  };
+};
+EQ.cierre = async (st, grupo, ms, terminar, saludo=false) => {
+  const escena=st.s;
+  if(st.dead) return;
+  const id=saludo ? 'saludo' : Object.keys(TEAM).find(k=>TEAM[k]===G.FZ_CURM);
+  const mover=enfoque(st,grupo,id);
+  const jornada=!saludo && jornadas.get(escena);
+  let sello;
+  if(jornada && id){
+    const {kit,pl,marcador}=jornada;
+    // La carrera del mikoshi tiene su propia barra y no usa EQ.score.
+    const i=grupo.length ? pl.findIndex(p=>p.c===grupo[0].userData.pc) : -1;
+    const t=marcador?.win ?? (kit.teamOf[i] ?? -1);
+    const detalle=marcador?.detalle || 'Carrera de mikoshi';
+    sello=EQ.sello(t<0?'¡Empate!':kit.nm(t),detalle,t<0?null:kit.col(t));
+    if(sello && marcador) marcador.el.style.display="none";
+    for(const o of grupo) o.userData.mood?.('smile', ms/1000);
+  }
+  try {
+    await st.tween(ms, k => {
+      if (st.dead || st.s!==escena) return;
+      terminar?.(k*ms*.001);
+      mover?.(k);
+    }, k=>k);
+  } finally {
+    sello?.remove();
+    if(jornada) jornadas.delete(escena);
+  }
 };
 EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement('div'); el.className = 'fq-score' + (opt.cls ? ' ' + opt.cls : '');
   el.innerHTML = [0, 1].map(t => `<div class="fq-sc t${t}" style="--c:${k.col(t)}"><i>${k.kj(t)}</i><b>0</b><small>${esc(opt.lbl ? opt.lbl(t) : '')}</small></div>`).join('<em>VS</em>');
@@ -129,6 +239,17 @@ EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement
   // La condición del juego decide quién gana, nunca el número mayor.
   const cards = el.querySelectorAll('.fq-sc');
   const finish = (win, reason) => {
+    const jornada=jornadas.get(S0.st?.s);
+    if(jornada) {
+      const vs = win===1 ? [1,0] : [0,1];
+      const tanto = i => bs[i].textContent;
+      const iguales = S0.teams[0].length===S0.teams[1].length;
+      const logro = win<0 ? 'Misma puntuación' : reason;
+      const dato = iguales ? vs.map(tanto).join(' a ') : tanto(win);
+      // En tres contra uno la victoria por tiempo no exige capturar a todos.
+      const reloj = win===1 && reason==='¡A salvo!';
+      jornada.marcador = {el,win,detalle:reloj?'¡Resistió hasta el final!':logro+' · '+dato};
+    }
     cards.forEach((card,t) => {
       card.classList.toggle('fq-champ', win === t);
       if (win < 0) sm[t].textContent = 'Empate';

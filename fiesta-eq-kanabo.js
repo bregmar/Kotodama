@@ -47,7 +47,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     if (PT && PT.lanternStone) [[-R - .9, -1], [R + .9, -1], [-R - .9, 2.4], [R + .9, 2.4]].forEach(([x, z]) => { const l = PT.lanternStone(1); l.position.set(x, 0, z); sc.add(l); });
     // el gigante: el personaje del solitario en grande, detrás de la plaza, con su kanabō
     const giant = await C.makeMon(S0.pl[gI].c, 4.4); giant.position.set(0, 0, -R - 2.6); giant.userData.noFace = true; giant.userData.tagY = 4.9; sc.add(giant);
-    const club = kanabo(); club.scale.setScalar(.95); sc.add(club); const pivot = V3(1.5, 3.4, -R - 2.2); club.position.copy(pivot); club.rotation.set(-.4, 0, .5);
+    const club = kanabo(); club.name = 'kanabo'; club.scale.setScalar(.95); sc.add(club); const pivot = V3(1.5, 3.4, -R - 2.2); club.position.copy(pivot); club.rotation.set(-.4, 0, .5);
     // mira en el suelo (color del solitario), aviso rojo que se cierra y onda de choque
     const ret = new TH.Group(); sc.add(ret); const rm = new TH.MeshBasicMaterial({ color: kt.hex(1), transparent: true, opacity: .9, depthWrite: false });
     const r1 = new TH.Mesh(new TH.RingGeometry(1.3, 1.45, 56), rm); r1.rotation.x = -Math.PI / 2; ret.add(r1); for (let k = 0; k < 4; k++) { const tk = new TH.Mesh(new TH.PlaneGeometry(.1, .45), rm); tk.rotation.x = -Math.PI / 2; tk.rotation.z = k * Math.PI / 2; tk.position.set(Math.sin(k * Math.PI / 2) * 1.05, .01, Math.cos(k * Math.PI / 2) * 1.05); ret.add(tk); }
@@ -140,9 +140,11 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
         // no los radios, la gravedad, ni el tiempo de aviso de la partida.
         if (q.aviso !== O.hits) {
           q.aviso = O.hits; q.evito = false;
-          q.reaccion = t + G.FZ_T(p.cpu, rnd(.18, .3));
+          // El principiante también dispone de tiempo para apartarse tras
+          // el aviso corto de la segunda mitad.
+          q.reaccion = t + Math.min(.36, G.FZ_T(p.cpu, rnd(.18, .3)));
           // Con dos corredores hay menos margen si cae un compañero.
-          const acierto = (run.length === 2 ? .68 : .57) + .05 * p.cpu;
+          const acierto = (run.length === 2 ? .65 : .57) + .05 * p.cpu;
           q.salto = Math.random() < acierto ? rnd(.48, .69) : Infinity;
         }
         const d = Math.hypot(p.x - O.ax, p.z - O.az);
@@ -159,6 +161,12 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       q.angulo += Math.max(-giro, Math.min(giro, delta));
       const paso = .78 + .22 * Math.cos(delta);
       p.ix = Math.sin(q.angulo) * paso; p.iz = Math.cos(q.angulo) * paso;
+    };
+    // La fórmula del salto y la del cierre coinciden a cualquier frecuencia.
+    const saltar = (p, dt) => {
+      p.y = Math.max(0, p.y + p.vy * dt - 9 * dt * dt);
+      p.vy = p.y > 0 ? p.vy - 18 * dt : 0;
+      p.mon.position.set(p.x, p.y, p.z);
     };
     // El vuelo termina exactamente en el borde exterior y completa una vuelta.
     // Ni la orientación ni el punto de aterrizaje se corrigen de golpe al tocar suelo.
@@ -186,9 +194,18 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let shake = 0;
     const impacto = localStorage.kFzCam !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     await F.runLoop(st, (t, dt) => {
-      // Al agotarse el tiempo solo se completa una expulsión ya decidida.
+      // Durante una última expulsión los demás completan el salto sin
+      // ganar distancia ni quedar suspendidos hasta empezar el festejo.
       if (O.tt >= D) {
-        for (const p of P) if (p.fly) caer(p, dt);
+        ret.visible = wave.visible = crack.visible = false;
+        for (const p of P) {
+          if (p.fly) caer(p, dt);
+          else if (!p.out) {
+            p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.exp(-dt * 12);
+            saltar(p, dt);
+          }
+        }
+        if (impacto && shake > 0) st.camP.copy(st.camT);
         return !P.some(p => p.fly);
       }
       dt = Math.min(dt, D - (O.tt || 0));
@@ -217,7 +234,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
         const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x += p.ix / l * s * dt; p.z += p.iz / l * s * dt; const d = Math.hypot(p.x, p.z); if (d > R - .35) { p.x *= (R - .35) / d; p.z *= (R - .35) / d; } X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); }
         const anterior = p.mon.userData.lean || 0;
         p.mon.userData.lean = anterior + (.13 * Math.min(1, l) - anterior) * (1 - Math.exp(-dt * 12));
-        p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z);
+        saltar(p, dt);
         if (!p.cpu) {
           const d = O.st === 'wind' ? Math.hypot(p.x - O.ax, p.z - O.az) : Infinity;
           if (d < .62) pads.aviso(p.i, 'peligro', '¡Corre!');
@@ -242,11 +259,15 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
     scb.finish(win, win === 0 ? '¡En pie!' : '¡Derribo!');
     ret.visible = wave.visible = crack.visible = false;
     const origen = club.position.clone(), rx = club.rotation.x, rz = club.rotation.z;
+    // Al soltarlo, apoyar el extremo del mango en la plaza, fuera de
+    // la silueta del gigante. El mango mide 1,1 y está centrado en -0,2.
+    const apoyo = V3(2.65, (.55 + .2) * club.scale.y, pivot.z);
     await E.cierre(st, win === 0 ? left.map(p => p.mon) : [giant], 1100, t => {
       // Si sonó el tiempo en pleno salto, completar solo la caída.
       for (const p of left) p.mon.position.y = Math.max(0, p.y + p.vy*t - 9*t*t);
-      const u = Math.min(1, t / .4), v = u*u*(3-2*u);
-      club.position.lerpVectors(origen, pivot, v);
-      club.rotation.set(rx + (-.4-rx)*v, 0, rz + (.5-rz)*v);
+      const u = Math.min(1, t / .48), v = u*u*(3-2*u);
+      club.position.lerpVectors(origen, apoyo, v);
+      club.position.y += .76 * Math.sin(Math.PI * u);
+      club.rotation.set(rx * (1-v), 0, rz * (1-v));
     }); scb.rm(); return { win, sc: [left.length, P.length - left.length] }; } };
 })();

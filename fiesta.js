@@ -578,10 +578,12 @@ const observar = (g, k) => {
   const [max, ladeo, espera, estilo] = miradas[k];
   const recibir = G.FZ_ANIM?.recibir?.(k);
   const estado = { giro: 0, alto: 0, lado: 0, cara: null };
-  let previo = null, dado = false, edad = 0;
+  let previo = null, dado = false, edad = 0, vozAnterior, inicioVoz = 0;
   return (dt, libre) => {
     let giro = 0, alto = 0, lado = 0;
     estado.cara = estado.recibe = null;
+    estado.escucha = null;
+    estado.vistaX = estado.vistaY = 0;
     const tablero = S?.st && S.st.s === S.board;
     const activo = tablero && S.pl?.[S.cur]?.obj;
     // En la presentación todavía puede no haber turno. Esperar a que
@@ -591,7 +593,7 @@ const observar = (g, k) => {
     const disponible = libre && (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
       !g.userData.gaze && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false, saludo, ahora;
+    let objetivo = null, premio = null, ave = false, saludo, ahora, frase;
     if (disponible) {
       ahora = performance.now();
       const foco = S.pl[S.focoPremio]?.obj;
@@ -601,10 +603,24 @@ const observar = (g, k) => {
       else if (foco?.userData.premio?.fin > ahora) { objetivo = foco; premio = foco.userData.premio; }
       else if (relevos.has(g)) { saludo = relevos.get(g); objetivo = saludo.vecino; }
       else if (anfitrion) objetivo = guia;
-      else if (S.aveTablero?.visible && S.aveTablero.parent === S.board) {
-        objetivo = S.aveTablero; ave = true;
-      } else objetivo = activo;
-      if (!objetivo.visible || objetivo.parent !== S.board || (objetivo === g && !premio)) objetivo = null;
+      else {
+        const voz = typeof K !== 'undefined' && K.VOZ?.intervencion?.();
+        if (voz && voz.k !== k && voz.evento !== 'elige') {
+          for (const p of S.pl) {
+            const o = p.obj;
+            if (o?.userData.pj !== voz.k || !o.visible || o.parent !== S.board) continue;
+            const x=o.position.x-g.position.x, z=o.position.z-g.position.z;
+            // Una voz detrás del peón no puede hacerle girar la nuca.
+            if (x*x+z*z > 81 || x*Math.sin(g.rotation.y)+z*Math.cos(g.rotation.y) < 0) continue;
+            objetivo = o; frase = voz; break;
+          }
+        }
+        if (!objetivo && S.aveTablero?.visible && S.aveTablero.parent === S.board) {
+          objetivo = S.aveTablero; ave = true;
+        }
+        objetivo ||= activo;
+      }
+      if (!objetivo?.visible || objetivo.parent !== S.board || (objetivo === g && !premio)) objetivo = null;
     }
     const tirada = !!objetivo && !premio && !ave && objetivo.userData.gaze > .35;
     const clave = premio || objetivo;
@@ -634,6 +650,20 @@ const observar = (g, k) => {
       const impulso = estilo === 'curioso' ? .063 : estilo === 'listo' ? -.034 : -.076;
       giro = propio ? 0 : peso * Math.max(-max, Math.min(max, rumbo));
       lado = peso * ladeo * eco;
+      if (frase && peso > .3) {
+        if (frase !== vozAnterior) { inicioVoz = ahora; vozAnterior = frase; }
+        const seg = Math.max(0,(ahora-inicioVoz)/1000);
+        const u = Math.min(1,Math.max(0,seg-espera*.35)/.78);
+        // Sacada corta antes del giro de cuello. La pupila vuelve al eje
+        // cuando la cabeza ya apunta al interlocutor.
+        estado.vistaX = Math.max(-.14,Math.min(.14,rumbo*.24))*peso*(1-Math.min(1,seg/.29));
+        estado.vistaY = .043*peso*Math.sin(Math.PI*u);
+        estado.escucha = frase.evento;
+        estado.respuesta = Math.sin(Math.PI*u)**2*peso;
+        estado.cara = null;
+        lado += ladeo * estado.respuesta * .34;
+        giro *= Math.min(1,seg/(espera+.035));
+      }
       // Las monedas suben antes de caer. Un ave se posa por debajo de los ojos.
       const perdido = premio?.tipo === 'pierde';
       const altura = dado ? 1.65 : ave ? -.72 : premio ? (perdido ? -.4 : 1.2)
@@ -651,7 +681,7 @@ const observar = (g, k) => {
           lado += r.lado;
         }
       }
-      if (peso > .45 && t > .035 && fase < .88) {
+      if (!frase && peso > .45 && t > .035 && fase < .88) {
         if (perdido) estado.cara = propio ? 'sad' : 'focus';
         else if (premio) estado.cara = fase < .38 ? 'ilusion' : 'smile';
         else estado.cara = estilo === 'listo' ? 'focus' : 'smile';
@@ -738,10 +768,35 @@ const pjMon = async (k, h) => {
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
-  // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
-  const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
-    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
-      const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
+  const marcha = G.FZ_ZANCADA?.(g, pv, acts, h, k);
+  // Calibrar ambos apoyos en las mismas 16 muestras que toma el mezclador.
+  // El control convencional conserva su recorrido si falta alguna pierna.
+  const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 };
+  try {
+    let pie;
+    m.traverse(o => { if (!pie && o.isBone && /foot$/i.test(o.name)) pie = o; });
+    const v = new TH.Vector3();
+    if (pie) for (const cl of ['walk','run']) {
+      const a = acts[cl];
+      if (!a) continue;
+      const dur = a.getClip().duration;
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (let s = 0; s < 16; s++) {
+        a.reset(); a.setEffectiveWeight(1); a.play();
+        mixer.update(dur * s / 16);
+        relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0);
+        g.updateMatrixWorld(true);
+        marcha?.muestra(a,s/16);
+        g.worldToLocal(v.setFromMatrixPosition(pie.matrixWorld));
+        minX = Math.min(minX,v.x); maxX = Math.max(maxX,v.x);
+        minZ = Math.min(minZ,v.z); maxZ = Math.max(maxZ,v.z);
+        mixer.stopAllAction();
+      }
+      const rango = Math.max(maxX-minX,maxZ-minZ);
+      if (rango > .02*h && dur>0) NAT[cl] = 2*rango/dur;
+      if (marcha) NAT[cl] = marcha.ritmo(a,NAT[cl]);
+    }
+  } catch (_) { mixer.stopAllAction(); }
   g.userData.nat = NAT;
   const apoyo = G.FZ_ANIM?.apoyo?.(g, pv, acts, h, k);
   const porte = G.FZ_ANIM?.porte?.(m, k, acts);
@@ -754,14 +809,16 @@ const pjMon = async (k, h) => {
     const side = new TH.Vector3(0, 1, 0).cross(forward).normalize();
     const q = new TH.Quaternion();
     let lean = 0, sway = 0;
-    return (dt, now, wk, run) => {
+    return (dt, now, wk, run, paso) => {
       const phase = wk ? wk.time * Math.PI * 2 / wk.getClip().duration : 0;
       const idle = !cur || cur === acts.idle, breath = Math.sin(now * .002 + ph0);
       const target = run ? .068 : wk ? .025 : idle ? .007 * breath : 0;
       lean += (target - lean) * (1 - Math.exp(-dt * 8));
       const roll = wk ? Math.sin(phase) * (run ? .022 : .016) : idle ? Math.sin(now * .001 + ph0) * .008 : 0;
       sway += (roll - sway) * (1 - Math.exp(-dt * 15));
-      m.quaternion.setFromAxisAngle(side, lean).multiply(q.setFromAxisAngle(forward, sway)).multiply(q0);
+      m.quaternion.setFromAxisAngle(side, lean + (paso?.avance || 0))
+        .multiply(q.setFromAxisAngle(forward, sway + (paso?.banco || 0))).multiply(q0);
+      if (paso) m.rotateY(paso.retardo);
     };
   })();
   g.userData.bodyMotion = !!VIDA;
@@ -809,15 +866,22 @@ const pjMon = async (k, h) => {
   };
   const scale = new TH.Vector3(), gazeBefore = new TH.Quaternion(), gazeAfter = new TH.Quaternion();
   const atencion = observar(g, k);
-  let gazing = false;
+  let gazing = false, orientacion;
   const A = { seen: 0, tick: (dt) => {
+    const velocidadPrevia = spd;
+    let saltoPos = false;
     g.getWorldPosition(W);
     const sc = g.getWorldScale(scale).x || 1;
     if (last && dt > 0) {
       const d = Math.hypot(W.x - last.x, W.z - last.z) / sc;
       // Reubicar una ficha no es una carrera. Al frenar, reducir pronto el arrastre.
-      if (d > h * 1.5) spd = 0;
-      else spd += (d / dt - spd) * (1 - Math.exp(-dt * (d > .0001 ? 11 : 19)));
+      if (d > h * 1.5) { spd = 0; saltoPos = true; }
+      else {
+        // Al soltar la palanca, frenar la cadencia antes del fundido.
+        // Evita que una carrera termine dando varios pasos en el sitio.
+        const tasa = marcha ? (d <= .0001 ? 39 : d/dt < spd ? 18 : 13) : d > .0001 ? 11 : 19;
+        spd += (d / dt - spd) * (1 - Math.exp(-dt * tasa));
+      }
     }
     last = (last || P0).copy(W);
     const now = performance.now();
@@ -848,7 +912,7 @@ const pjMon = async (k, h) => {
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
     g.userData.acentoSel?.undo();
-    porte?.undo();
+    marcha?.undo(); porte?.undo();
     blendStep(dt);
     // Mantener los dos ciclos alineados hasta que el pie saliente ya no
     // aporte peso. El clip entrante dirige el cambio gradual de velocidad.
@@ -871,7 +935,12 @@ const pjMon = async (k, h) => {
       range += ranges.get(clip) * clip.getEffectiveWeight();
       if (victorias.has(clip)) victoria += clip.getEffectiveWeight();
     }
-    relax(rest, range, Math.min(1, victoria)); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
+    relax(rest, range, Math.min(1, victoria));
+    const dy = g.rotation.y - (orientacion ?? g.rotation.y);
+    orientacion = g.rotation.y;
+    const pie = marcha?.tick(saltoPos ? 0 : dt, active, dt ? (spd-velocidadPrevia)/dt : 0,
+      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0);
+    if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run, pie);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
@@ -879,6 +948,7 @@ const pjMon = async (k, h) => {
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
     const respiro = porte?.tick(dt, active, libre, mirada?.recibe);
+    marcha?.cruzar();
     const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + (viaje?.alto || 0);
     const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + (viaje?.lado || 0);
     const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + (viaje?.giro || 0);
@@ -904,7 +974,7 @@ const pjMon = async (k, h) => {
     porte?.seguir(dt);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; marcha?.undo(); porte?.undo(); apoyo?.(0, active); mixer.stopAllAction(); active.clear(); active.add(a); blend = null; if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore); gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
@@ -957,6 +1027,34 @@ const sep = (list, opt = {}) => { const it = []; for (const x of list) { if (!x)
       // quitar solo la parte de la velocidad que va hacia el otro (se deslizan de lado, no se pegan)
       if (A.v) { const vn = A.v.x * dx + A.v.z * dz; if (vn > 0) { A.v.x -= dx * vn; A.v.z -= dz * vn; } } if (B.v) { const vn = B.v.x * dx + B.v.z * dz; if (vn < 0) { B.v.x -= dx * vn; B.v.z -= dz * vn; } } }
     for (const A of it) { if (A.fx) continue; if (opt.R) { const l = Math.hypot(A.p.x, A.p.z), M = opt.R - A.r * (opt.inR ? 1 : 0); if (l > M) { A.p.x *= M / l; A.p.z *= M / l; } } if (opt.box) { const [x0, x1, z0, z1] = opt.box; A.p.x = Math.max(x0, Math.min(x1, A.p.x)); A.p.z = Math.max(z0, Math.min(z1, A.p.z)); } } } };
+// Solo los modelos sin esqueleto usan el material flexible. Actualizarlo
+// al dibujar la primera pieza visible evita recorrer cada árbol y cada hueso
+// del tablero antes de que Three vuelva a recorrerlos para dibujar.
+const vestirFlexible = (g, pv) => {
+  const U = g.userData.soft = K.softBody?.(pv) || null;
+  if (!U) return;
+  let ultimo;
+  const actualizar = (sc) => {
+    const t = sc?.userData?.horaFiesta;
+    if (t == null || ultimo === t || g.userData.soft !== U) return;
+    const dt = ultimo == null || t < ultimo ? 1/60 : Math.min(.25, t-ultimo);
+    ultimo = t;
+    U.uT.value = t; U.uC.value.setFromMatrixPosition(g.matrixWorld);
+    U.uBase.value = U.uC.value.y; U.uH.value = g.userData.h || 1;
+    g.userData.hitK = (g.userData.hitK || 0) * Math.pow(.92, dt*60);
+    U.uHit.value = g.userData.hitK; U.uAmp.value = g.userData.amp || 1;
+    const l = g.userData.lean || 0, x = Math.sin(g.rotation.y), z = Math.cos(g.rotation.y);
+    U.uFwd.value.set(x,0,z); U.uSide.value.set(z,0,-x); U.uBend.value.set(-x*l,0,-z*l);
+  };
+  pv.traverse(o => {
+    if (!o.isMesh) return;
+    const anterior = o.onBeforeRender;
+    o.onBeforeRender = function (r, sc) {
+      actualizar(sc);
+      anterior.apply(this, arguments);
+    };
+  });
+};
 const makeMon = async (c, h) => {
   if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; if (!pm.userData.flyer) G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
@@ -964,7 +1062,7 @@ const makeMon = async (c, h) => {
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
     const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const k = h / (sz.y || 1);
     m.scale.setScalar(k); m.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); g.add(pv);
-    g.userData.soft = K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
+    vestirFlexible(g, pv); g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
   } else { const tx = await loadTex(img(c)); const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, alphaTest: .05 })); const ar = tx ? tx.image.width / tx.image.height : 1; sp.center.set(.5, .02); sp.scale.set(h * ar, h, 1); g.add(sp); g.userData.h = h; g.userData.w = h * ar; }
   g.userData.pc = c; return g;
 };
@@ -979,7 +1077,7 @@ const glowTex = () => canvasTex(128, 128, (g) => { const gr = g.createRadialGrad
 const pxRatio = (w, h) => { const d = Math.min(2, devicePixelRatio || 1), B = 3.2e6; return Math.min(d, Math.sqrt(B / Math.max(1, w * h))); }; // tope de píxeles en pantallas grandes
 const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
 const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
-  sc.traverse(o => { if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
+  sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
 // Un único oyente por escena. Un recurso puede ser compartido entre escenas,
 // así que se retira de cada registro al recibir dispose, incluso si ya no es la actual.
@@ -1009,7 +1107,11 @@ let upTrack = null;
   if (TH && !TH.__kTrack) {
     TH.__kTrack = 1;
     const TP = TH.Texture ? TH.Texture.prototype : TH.CanvasTexture ? Object.getPrototypeOf(TH.CanvasTexture.prototype) : null;
-    for (const P of [TP, TH.BufferGeometry && TH.BufferGeometry.prototype]) {
+    // Un cartel o un lote de partículas puede desaparecer del árbol antes
+    // de salir del minijuego. También hay que recoger su programa y sus
+    // búferes de instancia. Limitar el gancho a estas clases de Three.
+    const mp = TH.MeshBasicMaterial && Object.getPrototypeOf(TH.MeshBasicMaterial.prototype);
+    for (const P of [TP, TH.BufferGeometry?.prototype, mp?.dispose && mp, TH.InstancedMesh?.prototype]) {
       if (!P) continue;
       const base = P.addEventListener;
       P.addEventListener = function (ty, fn) {
@@ -1022,7 +1124,7 @@ let upTrack = null;
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
   const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set()); recogerSubidas(old, mine);
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
-  old.traverse(o => { try { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
+  old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
 let loopErrN = 0; const loopErr = (e) => { if (loopErrN++ < 5) { console.error('fiesta loop', e); window.kLogErr && window.kLogErr(e, 'fiesta-loop'); } };
 
@@ -1257,8 +1359,7 @@ class Stage {
     for (let i = limite; i < this.fx.length; i++) this.fx[activos++] = this.fx[i];
     this.fx.length = activos;
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
-    this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
-      const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
+    this.s.userData.horaFiesta = t;
     if (this.free) { this.free(); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); this._cp = null; } else this.camStep(dt); /* this.free: mapa libre con el control (fiesta-mando.js) */ if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
@@ -3289,7 +3390,7 @@ const tanukiStatic = async (h, vitrina = false) => {
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0);
   const body = new TH.Group(), pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); body.add(pv); g.add(body);
   const RG = G.FZ_TKRIG && G.FZ_TKRIG.on ? G.FZ_TKRIG : null; // esqueleto propio (tanuki-host.js): cabeza y sombrero rígidos, sin «gelatina»
-  g.userData.soft = !RG && K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
+  if (!RG) vestirFlexible(g, pv); g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
   if (vitrina) {
     g.userData.pj = 'tanuki';
     return RG && RG.rig(g, m, body, h, []) ? g : null;

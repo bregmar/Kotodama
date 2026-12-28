@@ -211,7 +211,7 @@ const celebrar = (st, P, order, accion, altura, obj = p => p.mon) => {
 };
 // La jugada ya se resolvió. En el tiempo de lectura del marcador pasamos de
 // la vista de juego a un plano medio. El primer plano queda para el podio.
-const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true } = {}) => {
+const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true, toma } = {}) => {
   if (st.dead) return order;
   if (!festejo) { recoger?.(1); await sleep(ms); return order; }
   const oro = primeros(order);
@@ -307,9 +307,16 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, 
       if (st.dead || st.s !== escena) return;
       // Compensar la perspectiva. Interpolar metros de forma lineal acelera
       // el tamaño aparente de la cara justo antes de detenerse.
-      const u = suave((t - .31) / .69);
+      const u = toma ? suave((t-toma.desde)/(toma.hasta-toma.desde)) : suave((t-.31)/.69);
       const k = u * origen / (u * origen + (1 - u) * distancia);
       st.camP.lerpVectors(inicio, fin, k);
+      if (toma) {
+        // Arco tangente al último plano. Velocidad nula en ambos extremos
+        // y el mismo encuadre final aunque se cambie de lado al ganar.
+        const ola=4*u*(1-u);
+        st.camP.addScaledVector(lado,toma.giro*ola*grupo[0].h);
+        st.camP.y+=ola*.09*grupo[0].h;
+      }
       st.camT.copy(st.camP);
       st.camAt.lerpVectors(mira, centro, k);
       if (recoger && !presentado) recoger(suave(t / .4));

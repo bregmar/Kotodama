@@ -413,6 +413,7 @@ const finale = async (S0, st, sc, P, order, tg) => {
   if (!sigue()) return;
   const puntos = P[w].pts + ' a ' + P[lo].pts;
   if (P[w].pts === P[lo].pts) {
+    P.forEach(p=>p.mon.userData.mood?.('smile',1.45));
     await C.banner('¡Empate!<small>' + puntos + ' · Los dos conservan sus fichas</small>', 1550);
     return;
   }
@@ -439,6 +440,7 @@ const finale = async (S0, st, sc, P, order, tg) => {
     fn(ease(Math.min(1, t / segundos)), t);
     return t >= segundos;
   });
+  let sello;
   try {
     const Z0 = -2.6, tb = mochiTable(); tb.position.set(0, 0, Z0); sc.add(tb); const um = kasa(); um.position.set(-1.9, 0, Z0 - .9); um.rotation.z = .08; sc.add(um);
     const mos = new TH.Mesh(new TH.BoxGeometry(4.2, .02, 2.4), Mt(0xb8141a, { roughness: .95 })); mos.position.set(0, .012, Z0 - .2); mos.receiveShadow = true; sc.add(mos);
@@ -455,8 +457,17 @@ const finale = async (S0, st, sc, P, order, tg) => {
       st.camT.set(st.camAt.x - .3, .95, Z0 + 1.05); st.camP.copy(st.camT);
     });
     if (!sigue()) return;
-    const tgt = new TH.Vector3(0, .9, Z0 - .3), p0 = st.camP.clone(), aA = st.camAt.clone();
-    const p1 = new TH.Vector3(.3, 1.5, Z0 + (st.portrait ? 4.4 : 2.9));
+    // La antigua distancia de mesa cortaba los cuernos y las alas en
+    // vertical. Reservar margen para el salto sin perder el plato de mochi.
+    const u=m.userData, alto=(u.h || 1.4)*Math.abs(m.scale.y);
+    const radio=Math.max(.56*alto, (u.w || 0)*.62*Math.abs(m.scale.x));
+    const retrato=Math.max(.28,st.cam.aspect), tan=Math.tan(st.cam.fov*Math.PI/360);
+    const d=Math.max(2.9,radio/(.82*retrato*tan)-.12,alto*(u.flyer?1.26:.96)/(.82*tan)-.68);
+    const tgt = new TH.Vector3(0, alto*(u.flyer?1:.64), Z0 - .3), p0 = st.camP.clone(), aA = st.camAt.clone();
+    const p1 = new TH.Vector3(lo ? -.3 : .3, tgt.y+.62, Z0 + d);
+    // El rival queda al costado del ganador, fuera del eje de la mirada.
+    rival.userData.mood?.('smile',2.2);
+    m.userData.mood?.('smile',2.2);
     if (!skip) {
       const pose = m.userData.festejo?.(0);
       act(m, pose && m.userData.has?.(pose) ? pose : 'cheer', 2);
@@ -464,6 +475,7 @@ const finale = async (S0, st, sc, P, order, tg) => {
       let golpe = 0;
       await plano(1.7, (k, t) => {
         st.camAt.lerpVectors(aA, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.copy(st.camT);
+        if (!sello && t >= .8) sello = G.FZ_EQ?.sello?.('Maestro del mochi','Puntos · '+puntos,'#ac2550') || null;
         if (golpe < 3 && t >= .2 + .38*golpe) {
           golpe++;
           st.burst(new TH.Vector3(rnd(-1, 1), 1.6, Z0 - .4), [0xffd45a, 0xffffff, 0xff8ab0, 0xf7a8c0], 26, { spd: 3.4, size: .26, life: 900 });
@@ -475,9 +487,11 @@ const finale = async (S0, st, sc, P, order, tg) => {
     }
     if (!sigue()) return;
     st.camAt.copy(tgt); st.camP.copy(p1); st.camT.copy(p1);
+    sello?.remove(); sello=null;
     if (skip || !window.KCINE?.card) await ficha();
     else await window.KCINE.card({ e:'premio', kanji:'餅', title:titulo, sub:'Maestro del mochi · ' + puntos, color:'#ffb800', ms:2300 });
   } finally {
+    sello?.remove();
     removeEventListener('pointerdown', sk);
     bars.remove();
   }

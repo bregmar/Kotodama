@@ -36,6 +36,9 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     const RA = tall ? 5.2 : 6.2, RS = 2.15, NEED = att.length >= 3 ? 15 : 10;
     // Misma ventana para reaccionar en vertical, donde el arco está más cerca.
     const SPD = 7.4 * (RA - .4 - RS) / (6.2 - .4 - RS);
+    // El patio cambia de escala. El comienzo y el fin del bloqueo deben
+    // conservar el mismo tiempo de vuelo en ambos formatos de pantalla.
+    const cerca = RS - .30 * SPD / 7.4, lejos = RS + .15 * SPD / 7.4;
     const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .95 : .78, halfW = RA + 1.2, halfH = RA * .8 + 2.6;
     const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.2), at = V3(0, 1, RA * .32); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xd8c8a6, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
@@ -61,26 +64,29 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     const posA = (a, r) => V3(Math.sin(a) * r, 0, Math.cos(a) * r);
     // Con un tercer frente el guardián reacciona antes. El margen varía una
     // sola vez por bolsa, nunca por fotograma.
-    const reaction = att.length === 2 ? .35 : .3;
+    const reaction = att.length === 2 ? .345 : .31;
     const turnRate = Gd.cpu ? [4.95, 5.4, 5.75][Gd.cpu - 1] : 6.2;
     const throwB = (p) => { if (!st._fzGo || p.cd > 0) return; p.cd = 1.05; const b = otedama(['#ff5a7a', '#ffc21a', '#5ad1ff', '#7ee08a', '#c39bff'][Math.floor(Math.random() * 5)]); const from = posA(p.a, RA - .4); b.position.set(from.x, 1, from.z); sc.add(b);
       bags.push({ b, a: p.a, r: RA - .4, st: 'in', react: reaction + rnd(-.045, .045), p, spin: V3(rnd(-8, 8), rnd(-8, 8), 0), vy: 0, y: 1 }); act(p.mon, 'throw', .5); C.tone(420, 0, .08, 'triangle', .04, 600); };
     // Una bolsa que ya rebasó el abanico tampoco admite una ráfaga manual.
-    const alcanzable = q => q.st === 'in' && q.r > RS - .3 && Math.abs(angD(q.a, Gd.a)) < 1;
+    const alcanzable = q => q.st === 'in' && q.r > cerca && Math.abs(angD(q.a, Gd.a)) < 1;
     const gust = () => { if (!st._fzGo || Gd.cd > 0) return; Gd.cd = 4.5; Gd.gust = .45; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
       bags.forEach(q => { if (alcanzable(q)) { q.st = 'out'; q.vy = 3; Gd.blocks++; } }); scb.set(1, Gd.blocks); };
     // El guardián se compromete con una trayectoria visible. Conserva la
     // puntería hasta que la bolsa rebota o rebasa el arco del abanico.
     const guardar = (dt) => {
-      if (Gd.lock && (Gd.lock.st !== 'in' || Gd.lock.r <= RS - .3)) Gd.lock = null;
+      if (Gd.lock && (Gd.lock.st !== 'in' || Gd.lock.r <= cerca)) Gd.lock = null;
       let first = null, nearby = 0;
       for (const q of bags) {
-        if (q.st !== 'in' || q.r <= RS - .3 || (RA - .4 - q.r) / SPD + dt * .5 < q.react) continue;
+        if (q.st !== 'in' || q.r <= cerca || (RA - .4 - q.r) / SPD + dt * .5 < q.react) continue;
         const angle = Math.abs(angD(q.a, Gd.a));
         if (angle < 1) nearby++;
         // Si quedan menos de 100 ms, evitar un giro brusco por una segunda bolsa.
-        if (angle > .42 && (q.r - RS + .3) / SPD < .10) continue;
-        if (!first || q.r < first.r) first = q;
+        if (angle > .42 && (q.r - cerca) / SPD < .10) continue;
+        // En tiros simultáneos el más cercano al centro del abanico
+        // prevalece sobre el orden de los jugadores en la lista.
+        if (!first || q.r < first.r ||
+            (q.r === first.r && angle < Math.abs(angD(first.a, Gd.a)))) first = q;
       }
       if (!first) return;
       if (!Gd.lock) {
@@ -138,7 +144,7 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       // bolsitas
       for (let k = bags.length - 1; k >= 0 && !won; k--) { const q = bags[k];
         if (q.st === 'in') { q.r -= SPD * dt; q.y = 1 + Math.sin(Math.min(1, (RA - .4 - q.r) / (RA - 1.4)) * Math.PI) * .9;
-          if (q.r <= RS + .15 && q.r > RS - .3 && Math.abs(angD(q.a, Gd.a)) < .42) { q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
+          if (q.r <= lejos && q.r > cerca && Math.abs(angD(q.a, Gd.a)) < .42) { q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
           else if (q.r <= 1.05) { q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
         else if (q.st === 'out') { q.r += 6 * dt; q.vy -= 12 * dt; q.y += q.vy * dt; if (q.y < 0) { sc.remove(q.b); bags.splice(k, 1); continue; } }
         else { q.y -= 4 * dt; q.r = Math.max(.9, q.r - dt); if (q.y < .2) { sc.remove(q.b); bags.splice(k, 1); continue; } }

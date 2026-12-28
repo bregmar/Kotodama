@@ -92,3 +92,37 @@ assert(!observar(uno,'neko')(1/60,true).recibe);
 reducir = true;
 assert(!observar(uno,'neko'));
 console.log(Object.keys(miradas).length+' personajes, 4 reacciones, 30/60/120 Hz, testigos e interrupciones');
+
+// El oyente se orienta hacia el hablante aunque el turno sea de otro.
+// Una figura detrás, un premio o el lanzador del dado tienen prioridad propia.
+reducir=false;
+delete localStorage.kFzVida;
+G.FZ_CURM=null;
+for (const {obj} of S.pl) {
+  obj.rotation.y=0;obj.visible=true;escenario.add(obj);
+  delete obj.userData.premio;delete obj.userData.gaze;
+}
+const frase = {k:'kappa',evento:'wow'};
+const voz = {intervencion:()=>frase};
+S.st.s=S.board=escenario;S.cur=0;S.focoPremio=0;
+uno.position.set(-1.3,0,2);dos.position.set(0,0,0);tres.position.set(1.3,0,2);
+uno.userData.pj='samurai';dos.userData.pj='neko';tres.userData.pj='kappa';
+const oyente=vm.runInNewContext(codigo+'\nobservar',
+  {G,K:{VOZ:voz},S,localStorage,matchMedia,performance:{now:()=>ahora}});
+for(const hz of [30,60,120]) {
+  const mirar=oyente(dos,'neko');
+  const inicial=mirar(1/hz,true);
+  assert(inicial.vistaX>0 && inicial.giro===0);
+  for(let i=0;i<hz*.45;i++){ahora+=1000/hz;mirar(1/hz,true);}
+  assert(inicial.respuesta>.8 && inicial.giro>.25 && inicial.vistaX===0);
+  tres.position.z=-2;
+  assert.equal(mirar(1/hz,true).escucha,null);
+  tres.position.z=2;
+  uno.userData.gaze=1;
+  assert.equal(mirar(1/hz,true).escucha,null);
+  uno.userData.gaze=0;
+  notarPremio(0,'pierde');
+  assert.equal(mirar(1/hz,true).escucha,null);
+  delete uno.userData.premio;
+}
+console.log('La mirada precede al cuello y cede ante el dado y los premios.');
