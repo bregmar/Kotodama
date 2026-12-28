@@ -1232,6 +1232,20 @@ function aguaClara(TH, U, espejo) {
         float filo = smoothstep(.85, .996, rizo) * smoothstep(.38, 1.16, ondas.x + .46 * ondas.y + .61 * vetaLuz);
         col += uRebote*vFrente*(.029+.45*filo+.039*caustica)*cerca;
         col += uLuz * (.15 * sol + cerca * (.175 * filo + 1.28 * smoothstep(.988, 1., l))) * uDia;
+        // El reflejo del sol se alarga hacia la cámara y se fragmenta en
+        // escamas al pasar la ola. El cielo y la cresta ya se han calculado.
+        vec2 astro = uSun.xz * inversesqrt(max(.0001,dot(uSun.xz,uSun.xz)));
+        float frente = smoothstep(.03,.64,dot(-V.xz,astro));
+        float franja = dot(V.xz, vec2(astro.y,-astro.x)) + .058*ondas.x+.027*marea.x;
+        float columna = 1.-smoothstep(.02,.19+.14*ras,abs(franja));
+        float banda = abs(rizo-.42*ondas.y+.13*vetaLuz);
+        float filtro = min(.38,fwidth(banda));
+        float cresta = (1.-smoothstep(.04,.27+filtro,banda)) * smoothstep(.05,.79,ondas.x+.34*vetaLuz);
+        float reflejo = columna*frente*(.09+.56*cresta)*(1.-.8*playa);
+        col += mix(cielo,uLuz,.74) * reflejo * (.34+.66*uDia) * (.4+.6*cerca);
+        col += mix(uShallow,cielo,.50) * (.11+.21*fresnel) * cresta*cerca*(1.-filtro);
+        // El fondo gana profundidad sin perder el reflejo del pabellón.
+        col *= mix(vec3(.81,.93,1.03),vec3(1.),max(playa,fresnel));
         // La primera onda avanza por la orilla. La segunda se rompe en arcos.
         float fase = .5 + .5 * marea.y;
         float borde = vE + .036 * marea.x + .014 * ondas.y + .008 * vetaLuz;
