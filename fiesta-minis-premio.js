@@ -58,6 +58,8 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 .fzp-clappers{position:absolute;bottom:calc(100% + 10px);left:50%;display:flex;gap:8px;transform:translateX(-50%)}
 .fzp-clappers u{width:22px;height:22px;background:radial-gradient(circle at 36% 28%,#626881,#19182b 72%);border:2px solid #ffd578;border-radius:50%;box-shadow:0 3px 0 #421c28}
 .fzp-clappers u.struck{background:radial-gradient(circle at 36% 28%,#fff,#ffcc35 42%,#c14a17);border-color:#fff9b2}
+.fzp-rafaga{position:absolute;left:50%;top:27%;transform:translateX(-50%);padding:3px 14px;border-radius:32px;border:2px solid #ffd982;background:linear-gradient(#315274,#142b4d);box-shadow:0 4px 0 #0e172d55;pointer-events:none;z-index:6}
+.fzp-rafaga svg{display:block}
 .fzp-balance{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 152px);left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;border:2px solid #fde1a0;border-radius:14px;padding:5px 16px 8px;color:#fff5d9;background:#2c1933;box-shadow:0 3px 0 #190e1d99;font:800 15px/1.3 system-ui}
 .fzp-balance{max-width:90vw;box-sizing:border-box;white-space:normal;width:max-content;text-align:center}
 @media(min-aspect-ratio:1/1){.fzp-balance{max-width:44vw}}
@@ -86,6 +88,13 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 .fzp-box button.ok{background:linear-gradient(#d9ffe0,#8ee39f)}.fzp-box button.bad{background:linear-gradient(#ffe0e0,#ff9a9a)}
 .fzp-big{position:absolute;left:50%;top:15%;transform:translateX(-50%);z-index:6;background:#fffdf7ee;border:4px solid #c8202a;border-radius:22px;padding:8px 22px;text-align:center;font:800 22px/1.15 'Baloo 2',system-ui;color:#5a2a12;box-shadow:0 8px 20px #0003;pointer-events:none}
 .fzp-big b{display:block;font-size:54px;color:#c8202a}.fzp-big small{display:block;font-size:15px;color:#8a5a3a}
+.fzp-big.kuji:has(.fzp-sellos){padding:4px 14px}
+.fzp-big.kuji:has(.fzp-sellos) b{font-size:44px}
+.fzp-sellos{display:flex;justify-content:center;gap:4px;margin-top:6px}
+.fzp-sellos span{background:#4a3329;border:1px solid #a4713f;font:900 13px/18px system-ui;height:18px;width:16px;border-radius:4px;box-shadow:inset 0 1px 2px #0005;color:#fff3ce}
+.fzp-sellos span.turno{background:#fccc56;outline:2px solid #884112;outline-offset:1px}
+.fzp-sellos span.acierto{background:#126355;border-color:#054841}
+.fzp-sellos span.repaso{background:#92342e;border-color:#642218}
 .fzp-fuse{height:8px;border-radius:4px;background:#f1e3cf;margin-top:6px;overflow:hidden;width:150px}.fzp-fuse i{display:block;height:100%;background:linear-gradient(90deg,#ff7a3a,#ffd45a)}
 .fzp-box.grid button{min-width:0;width:64px;height:60px;font-size:26px}.fzp-box.grid{grid-template-columns:repeat(3,68px);gap:8px}
 .fzp-big{top:10px}
@@ -892,6 +901,19 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
     const ajustar=encuadrePuesto(st,0,1.18,-.6,7.88,1.57,6.54,.56);
     const big = div('fzp-big kuji', ''); big.style.display = 'none'; let cur = -1, open = false, got = 0, wrong = 0, picked = null, rounds = 8, tLeft = 0;
     const review = new Set();
+    // Una tablilla por ronda. Un hueco conserva el signo a repasar.
+    const sellos = document.createElement('div');
+    sellos.className='fzp-sellos';
+    const casillas = Array.from({length:rounds},()=>{
+      const el=document.createElement('span'); sellos.appendChild(el); return el;
+    });
+    // La misma pista para quien mira los cajones de madera o la botonera.
+    const filaLuz = new TH.Group();
+    const oro=new TH.MeshBasicMaterial({color:0xffd671});
+    const borde=new TH.BoxGeometry(3,.045,.03);
+    for (const lado of [-1,1]) filaLuz.add(mesh(borde,oro,0,lado*.43,.08));
+    filaLuz.visible=false;
+    cab.add(filaLuz);
     // Alternar retos nuevos y repasos. Volver al fallo más antiguo tras otro reto.
     const order = Array.from({ length: 9 }, (_, i) => i);
     const nums = buttons(KN.map((k, i) => `${k}<small>${i + 1}</small>`), (k, b) => { if (!open || picked != null) return; picked = k; }, 'grid kuji');
@@ -922,6 +944,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       await st.tween(250, e => stick.position.y = 1.3 + e * .75); C.sfx.hit();
       const hint = r < 3 || review.has(cur); // primeras 3 rondas muestran el número normal
       big.style.display = ''; big.innerHTML = `<b>${KN[cur]}</b>${KR[cur]}${hint ? `<small>(es el ${cur + 1})</small>` : ''}<div class="fzp-fuse"><i></i></div>`; const fuse = big.querySelector('.fzp-fuse i'); if (K.speak) try { K.speak(KR[cur], 'ja'); } catch (e) { }
+      big.appendChild(sellos); casillas[r].className='turno';
       // los números pequeños de los botones se ocultan después de las primeras rondas
       nums.btns.forEach((b, i) => b.querySelector('small').style.visibility = r < 5 || (i === cur && hint) ? 'visible' : 'hidden');
       picked = null; open = true; const lim = r < 3 ? 6 : 5;
@@ -930,6 +953,8 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       let pista=false;
       const fila=Math.floor(cur/3)*3;
       const pistaFila=on=>{
+        filaLuz.position.copy(drawers[fila+1].position);
+        filaLuz.visible=on;
         for(let i=fila;i<fila+3;i++){
           nums.btns[i].style.boxShadow=on?'inset 0 0 0 3px #ffc84d,0 0 10px #ffd46c':'';
           if(on) nums.btns[i].querySelector('small').style.visibility='visible';
@@ -947,6 +972,9 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
         if(tLeft<=1.55 && !pista){ pista=true; pistaFila(true); }
         fuse.style.width = Math.max(0, tLeft / lim * 100) + '%'; big.style.borderColor = tLeft < 1.5 ? '#ff3b3b' : '#c8202a'; return picked != null || t > lim; }); open = false;
       if(pista) pistaFila(false);
+      casillas[r].textContent=KN[cur];
+      casillas[r].className=picked===cur?'acierto':'repaso';
+      mon.userData.mood?.(picked===cur?'smile':'wow',.76);
       if (picked === cur) { review.delete(cur); got++; nums.btns[cur].className = 'ok'; C.sfx.coin(2); act(mon, 'jump', .7); const d = drawers[cur], z0 = d.position.z; st.burst(d.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); await st.tween(200, e => d.position.z = z0 + e * .4); await st.tween(200, e => d.position.z = z0 + .4 - e * .4); }
       else {
         review.delete(cur); review.add(cur);
@@ -956,6 +984,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
         nums.btns[cur].querySelector('small').style.visibility = 'visible';
         C.sfx.lose();
         big.innerHTML = '<b>' + KN[cur] + '</b>' + KR[cur] + ' · ' + (cur + 1);
+        big.appendChild(sellos);
         const drawer = drawers[cur], z = drawer.position.z;
         await st.tween(800, k => drawer.position.z = z + Math.sin(k * Math.PI) * .32);
       }
@@ -965,7 +994,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       open=false; removeEventListener('pointerdown',directo,true); nums.off(); big.remove(); tg.rm();
     }
     const s = got / rounds, f = FORT[s >= .85 ? 0 : s >= .6 ? 1 : s >= .35 ? 2 : 3];
-    const paper = div('fzp-big kuji', `<b>${f[0]}</b>${f[1]}`); await sleep(1600); paper.remove();
+    const paper = div('fzp-big kuji', `<b>${f[0]}</b>${f[1]}`); paper.appendChild(sellos); await sleep(1600); paper.remove();
     return finish(C, premio, mon, (got - .25 * Math.max(0, wrong - 2)) / 7, `¡Encontraste ${got} de ${rounds} cajones!`); } };
 
 // ================= 5) Farolito Río Abajo — tōrō nagashi =================
@@ -1361,16 +1390,60 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
 const KJ = [['一', 'ichi', 'uno', [[[.14, .5], [.86, .5]]]], ['十', 'jū', 'diez', [[[.14, .45], [.86, .45]], [[.5, .12], [.5, .9]]]], ['人', 'hito', 'persona', [[[.52, .12], [.46, .48], [.14, .88]], [[.48, .46], [.86, .88]]]],
   ['川', 'kawa', 'río', [[[.27, .18], [.25, .55], [.13, .86]], [[.5, .26], [.5, .74]], [[.78, .14], [.8, .9]]]], ['山', 'yama', 'montaña', [[[.5, .1], [.5, .82]], [[.18, .36], [.18, .82], [.82, .82]], [[.82, .36], [.82, .82]]]]];
 const samp = (pl, st = .02) => { const o = []; for (let i = 0; i < pl.length - 1; i++) { const [a, b] = [pl[i], pl[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / st)); for (let k = 0; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
-SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>sigue las flechas</b> del punto rojo al verde. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => '✍️ Pinta sobre la guía',
+// Se mide en coordenadas del papel. Valen dos muestras si la persona
+// dibuja una línea rápida. Volver sobre lo pintado no da más cobertura.
+const notaShodo = (guia, tinta) => {
+  const modelo=samp(guia,.018);
+  let largo=0;
+  for (let j=1;j<tinta.length;j++) {
+    largo+=Math.hypot(tinta[j][0]-tinta[j-1][0],tinta[j][1]-tinta[j-1][1]);
+  }
+  if (largo<.035 || largo>4) return 0;
+  const distancia=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  const primero=guia[0], ultimo=guia[guia.length-1];
+  const salida=distancia(primero,tinta[0]), llegada=distancia(ultimo,tinta[tinta.length-1]);
+  if (salida>.25 || llegada>.25) return 0;
+  const cubierto=new Uint8Array(modelo.length);
+  let n=0, errores=0, desvio=0, retroceso=0, avance=0;
+  for (const p of samp(tinta,.015)) {
+    let d=Infinity, pos=0;
+    for (let j=0;j<modelo.length;j++) {
+      const r=distancia(p,modelo[j]);
+      if (r<.064) cubierto[j]=1;
+      if (r<d) { d=r; pos=j; }
+    }
+    if (pos<avance-4) retroceso++;
+    avance=Math.max(pos,avance);
+    desvio+=Math.max(0,d-.026);
+    if (d>.083) errores++;
+    n++;
+  }
+  const cobertura=cubierto.reduce((a,b)=>a+b,0)/modelo.length;
+  const extremos=Math.max(0,salida-.075)+Math.max(0,llegada-.075);
+  return Math.max(0,cobertura*(1-(errores+retroceso*.8+desvio*4)/n)-extremos*1.25);
+};
+// Pasada corta de tinta. Redondea el temblor de la mano, conserva los
+// extremos y los ángulos. La calificación siempre usa el gesto real.
+const pincelShodo = tinta => tinta.map((p,i) => {
+  if (!i || i===tinta.length-1) return p;
+  const a=tinta[i-1], b=tinta[i+1];
+  if (Math.hypot(a[0]-b[0],a[1]-b[1])>.15) return p;
+  return [(a[0]+p[0]*2+b[0])*.25,(a[1]+p[1]*2+b[1])*.25];
+});
+SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>sigue las flechas</b> del punto rojo al verde. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => 'Del rojo al verde',
   run: async (S0, premio = () => {}, mando) => {
     const rival = G.FZ_PULSO_PUESTO(S0);
     const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false, 'yuki', { fujiTh: .2, parts: 'snow', area: [10, 7, 10], c: new (T().Vector3)(0, 0, -12), floorCol: '#eef1f6', groundCol: '#f2f4f8' }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.shodoDesk(PB, sc, 0, .3); else table(sc, 2.4, 1.2, 0, .3);
     mon.position.set(-1.9, 0, 1); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.2, 0), 5, 2); st.camP.copy(st.camT);
     const wrap = div(PA ? 'fzpa-sheet' : 'fzp-paper', ''); if (!PA) wrap.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);z-index:6;background:#fffdf5;border-radius:10px;box-shadow:0 10px 30px #0004;border:8px solid #6b4423;touch-action:none';
-    const S = Math.round(Math.min(innerWidth * .82, innerHeight * .58, 460)), cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.cssText = `width:${S}px;height:${S}px;display:block;touch-action:none`; let felt = wrap; if (PA) { felt = document.createElement('div'); felt.className = 'felt'; wrap.appendChild(felt); } felt.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const S = 460, cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.cssText = `width:${S}px;height:${S}px;display:block;touch-action:none`; let felt = wrap; if (PA) { felt = document.createElement('div'); felt.className = 'felt'; wrap.appendChild(felt); } felt.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    wrap.style.transform='translate(-50%,-50%)';
+    // El lienzo conserva su resolución. El tamaño CSS sigue el área
+    // disponible sin perder la tinta al girar o cambiar de ventana.
+    cv.style.width=cv.style.height='min(82vw, 56vh, 460px, calc(100vw - 68px), max(120px, 100vh - 256px))';
     let bgC = null; if (PA) { bgC = document.createElement('canvas'); bgC.width = bgC.height = S; PA.washiCanvasBg(bgC.getContext('2d'), S); const bn = document.createElement('div'); bn.className = 'bunchin'; bn.innerHTML = '<i></i>'; wrap.appendChild(bn); }
     const brush = PA ? document.createElement('div') : null; if (brush) { brush.className = 'fzpa-brush'; brush.innerHTML = PA.brushSVG; wrap.appendChild(brush); }
-    const tip = (p) => { if (!brush) return; if (!p) { brush.style.opacity = 0; return; } const off = felt.offsetLeft + cv.offsetLeft, offT = felt.offsetTop + cv.offsetTop; brush.style.opacity = 1; brush.style.left = (off + p[0] * S - 8) + 'px'; brush.style.top = (offT + p[1] * S - 104) + 'px'; };
+    const tip = (p) => { if (!brush) return; if (!p) { brush.style.opacity = 0; return; } const off = felt.offsetLeft + cv.offsetLeft, offT = felt.offsetTop + cv.offsetTop; brush.style.opacity = 1; brush.style.left = (off + p[0] * cv.clientWidth - 8) + 'px'; brush.style.top = (offT + p[1] * cv.clientHeight - 104) + 'px'; };
     const cap = document.createElement('div'); if (PA) cap.className = 'fzpa-cap'; else cap.style.cssText = 'position:absolute;left:0;right:0;bottom:-46px;text-align:center;font:800 28px "Baloo 2",system-ui;color:#5a2a12;text-shadow:0 2px 0 #fff'; wrap.appendChild(cap);
     // Una sola punta de pincel. Si iOS cancela el gesto, permite repetir
     // sin consumir el trazo ni mezclar coordenadas de otra mano.
@@ -1398,7 +1471,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
         const p = pts[pts.length - 1], step = .52 * Math.min(.07, dt);
         const axis = x => Math.max(0, Math.min(1, x));
         const x = axis(p[0] + pad.x * step), y = axis(p[1] + pad.y * step);
-        if (Math.hypot(x - p[0], y - p[1]) >= .001) { pts.push([x, y]); ink(); }
+        if (pts.length < 512 && Math.hypot(x - p[0], y - p[1]) >= .001) { pts.push([x, y]); ink(); }
       }
     };
 
@@ -1408,7 +1481,11 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     const mv = e => {
       if (e.pointerId !== pointer) return;
       const r = cv.getBoundingClientRect();
-      pts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]);
+      const x=(e.clientX-r.left)/r.width, y=(e.clientY-r.top)/r.height;
+      const anterior=pts[pts.length-1];
+      if (anterior && Math.hypot(x-anterior[0],y-anterior[1])<.004) return;
+      if (pts.length>=512) return;
+      pts.push([x,y]);
       ink();
     };
     cv.addEventListener('pointerdown', e => {
@@ -1430,9 +1507,21 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     cv.addEventListener('lostpointercapture', up);
-    let done = [], guide = null, startPt = null, num = 0;
+    let done = [], guide = null, sello = 0, num = 0;
     const paint = () => { g.clearRect(0, 0, S, S); if (bgC) g.drawImage(bgC, 0, 0, S, S); g.strokeStyle = PA ? '#e0b8a8' : '#e8d9b8'; g.lineWidth = 1; g.strokeRect(S * .05, S * .05, S * .9, S * .9); g.beginPath(); g.moveTo(S / 2, S * .05); g.lineTo(S / 2, S * .95); g.moveTo(S * .05, S / 2); g.lineTo(S * .95, S / 2); g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]);
       g.lineCap = g.lineJoin = 'round'; if (PA) done.forEach(([pl, q]) => PA.brushStroke(g, pl, S, S * .075, q > .7 ? '#b8860b' : '#141414', q > .7)); else done.forEach(([pl, q]) => { g.strokeStyle = q > .7 ? '#b8860b' : '#1a1a1a'; g.lineWidth = S * .075; g.beginPath(); pl.forEach(([x, y], i) => i ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); });
+      if (sello) {
+        // Hanko de flor de ciruelo al completar el signo.
+        g.save(); g.translate(.887*S,.114*S); g.rotate(-.095); g.scale(S,S);
+        g.fillStyle='#bc3524'; g.fillRect(-.05,-.05,.1,.1);
+        g.lineWidth=.004; g.strokeStyle='#ffe8bd'; g.strokeRect(-.042,-.042,.084,.084);
+        g.fillStyle='#ffe8bd';
+        for (let i=0;i<5;i++) {
+          g.rotate(2*Math.PI/5); g.beginPath(); g.arc(0,-.022,.012,0,Math.PI*2); g.fill();
+        }
+        g.beginPath(); g.arc(0,0,.007,0,Math.PI*2); g.fill();
+        g.restore();
+      }
       if (guide) { g.strokeStyle = PA ? 'rgba(200,60,40,.22)' : '#cfcfcf'; g.lineWidth = S * .09; g.beginPath(); guide.forEach(([x, y], i) => i ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); g.fillStyle = '#e0262e'; g.beginPath(); g.arc(guide[0][0] * S, guide[0][1] * S, S * .04, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `800 ${Math.round(S * .045)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(num), guide[0][0] * S, guide[0][1] * S + 1);
         // Una pluma por tramo, incluido el codo de montaña. Se dibuja con la guía, no por fotograma.
         g.save(); g.scale(S, S);
@@ -1455,8 +1544,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
         g.restore();
       } };
     const ink = () => { paint(); if (!pts || !pts.length) return; if (PA) { PA.brushStroke(g, pts, S, S * .07, '#141414'); tip(pts[pts.length - 1]); return; } g.strokeStyle = '#1a1a1a'; g.lineWidth = S * .07; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); };
-    const grade = (pl, user) => { const gs = samp(pl), us = samp(user, .015); const cov = gs.filter(a => us.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < .06)).length / gs.length; const off = us.filter(b => !gs.some(a => Math.hypot(a[0] - b[0], a[1] - b[1]) < .075)).length / us.length; return Math.max(0, cov * (1 - off)); };
-    let complete = 0, partial = 0; const qs = []; const tg = PA && innerWidth < innerHeight * .8 ? { set() { }, place() { }, rm() { } } : F.tags(st, [mon], 'sm'); const BI = PA ? PA.ICO.brush : '🖌️'; tg.set(0, BI + ' 0/5'); tg.place(); const ck = F.clock(60); await C.countdown();
+    let complete = 0, partial = 0; const qs = []; const tg = PA && innerWidth < innerHeight * .8 ? { set() { }, place() { }, rm() { } } : F.tags(st, [mon], 'sm'); const BI = PA ? PA.ICO.brush : 'Kanji'; tg.set(0, BI + ' 0/5'); tg.place(); const ck = F.clock(60); await C.countdown();
     // Misma fuente de tiempo que los otros premios. Safari no descuenta los minutos en segundo plano.
     let timeUp = false, elapsed = 0;
     const tick = (_, dt) => {
@@ -1465,25 +1553,39 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       timeUp = elapsed >= 60;
     };
     st.upd.push(tick);
-    for (let k = 0; k < KJ.length && !timeUp; k++) { const [ch, rd, mean, strokes] = KJ[k]; done = []; cap.innerHTML = `${ch} · <span style="color:#c8202a">${rd}</span>`; let sum = 0, repaso=true;
+    for (let k = 0; k < KJ.length && !timeUp; k++) { const [ch, rd, mean, strokes] = KJ[k]; done = []; sello=0; cap.innerHTML = `${ch} · <span style="color:#c8202a">${rd}</span>`; let sum = 0, repaso=true;
       for (let j = 0; j < strokes.length && !timeUp; j++) { premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Trazo ' + (j + 1) + '/' + strokes.length);
         guide = strokes[j]; num = j + 1; pts = null; res = null; paint();
-        if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide, .03), nz = rnd(.01, .03)*rival.error;
-          const margen=.06*rival.error, ox=rnd(-margen,margen), oy=rnd(-margen,margen); pts = []; for (const [x, y] of sp) { pts.push([x + ox + rnd(-nz, nz), y + oy + rnd(-nz, nz)]); ink(); await sleep(25); } res = pts; tip(null); }
-        await F.runLoop(st, (t, dt) => { if (mando) pen(dt); return res || timeUp; }); if (!res) break; const q = grade(guide, res);
+        if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide,.028), nz=rnd(.014,.05)*rival.error;
+          const margen=.056*rival.error, ox=rnd(-margen,margen), oy=rnd(-margen,margen);
+          const arco=rnd(-1,1);
+          pts=[];
+          for (const [x,y] of sp) {
+            if (timeUp) break;
+            const t=pts.length/(sp.length-1);
+            const pulso=nz*Math.sin(t*Math.PI)*arco;
+            pts.push([x+ox+pulso,y+oy+pulso*Math.cos(t*5)]);
+            ink(); await sleep(25);
+          }
+          if (!timeUp) res=pts;
+          tip(null); }
+        await F.runLoop(st, (t, dt) => { if (mando) pen(dt); return res || timeUp; }); if (!res) break; const q = notaShodo(guide,res);
         // Una pincelada incompleta por signo se puede rehacer conservando
         // las trazadas correctamente. El reloj sigue contando durante el aviso.
         if(repaso && q<.4 && !timeUp) {
           repaso=false; guide=null; tip(null);
-          premio((qs.reduce((a,b)=>a+b,0)/KJ.length-.35)/.5,'Repite el trazo');
+          mon.userData.mood?.('wow',.52);
+          premio((qs.reduce((a,b)=>a+b,0)/KJ.length-.35)/.5,'Del rojo al verde');
           await st.tween(540,()=>{});
           j--;continue;
         }
-        sum += q; done.push([res, q]); guide = null; paint(); C.tone(q > .7 ? 880 : 520, 0, .15, 'sine', .07); if (q > .7) st.burst(mon.position.clone().setY(1.8), ['#ffd45a', '#fff'], 8, { spd: 2 }); }
+        sum += q; done.push([pincelShodo(res), q]); guide = null; paint(); C.tone(q > .7 ? 880 : 520, 0, .15, 'sine', .07); if (q > .7) st.burst(mon.position.clone().setY(1.8), ['#ffd45a', '#fff'], 8, { spd: 2 }); }
       const q = sum / strokes.length; qs.push(q);
       premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Signo ' + (k + 1) + '/' + KJ.length, q > .7);
       if (done.length !== strokes.length) { partial = done.length; break; }
-      complete++; tg.set(0, `${BI} ${complete}/5`); tg.place(); const nS = q > .75 ? 3 : q > .5 ? 2 : 1; cap.innerHTML = `${ch} = <b>${mean}</b> ${PA ? [0, 1, 2].map(k => PA.ICO.star(k < nS)).join('') : '⭐'.repeat(nS)}`; if (K.speak) try { K.speak(rd, 'ja'); } catch (e) { } act(mon, q > .5 ? 'cheer' : 'wave', 1.2); if (q > .5) C.sfx.coin(2); await sleep(1300); }
+      sello=1; paint();
+      mon.userData.mood?.(q>.7?'smile':'focus',1.15);
+      complete++; tg.set(0, `${BI} ${complete}/5`); tg.place(); const nS = q > .75 ? 3 : q > .5 ? 2 : 1; cap.innerHTML = `${ch} = <b>${mean}</b> ${PA ? [0, 1, 2].map(k => PA.ICO.star(k < nS)).join('') : nS+' de 3'}`; if (K.speak) try { K.speak(rd, 'ja'); } catch (e) { } act(mon, q > .5 ? 'cheer' : 'wave', 1.2); if (q > .5) C.sfx.coin(2); await sleep(1300); }
     const iTick = st.upd.indexOf(tick); if (iTick >= 0) st.upd.splice(iTick, 1); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, premio, mon, (avg - .35) / .5, `${complete}/${KJ.length} kanji completos${partial ? ' · ' + partial + (partial === 1 ? ' trazo' : ' trazos') + ' del siguiente' : ''}`); } };
 
 // ================= 9) Té sin Derramar — equilibrio =================
@@ -1507,6 +1609,9 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
     guia.style.cssText='position:absolute;z-index:2;top:50%;height:135%;width:5px;transform:translate(-50%,-50%);border:1px solid #643133;border-radius:4px;background:#ffdf87;pointer-events:none';
     lvl.appendChild(guia);
     const balance = div('fzp-balance', '<strong></strong><i></i>');
+    const brisa = div('fzp-rafaga','<svg width="82" height="32" viewBox="0 0 82 32" aria-hidden="true"><g fill="none" stroke="#fff5cd" stroke-width="3.4" stroke-linecap="round"><path d="M6 10h37a4 4 0 1 0-4-4M18 22h28a4 4 0 1 1-4 4M2 16H75m-9-8 10 8-10 8"/></g></svg>');
+    brisa.hidden=true;
+    let recuperado=0, peligro=false;
     const cue = balance.querySelector('strong'), recoveryBar = balance.querySelector('i');
     const hold = [0, 0], pad = buttons(['◀', '▶'], () => {});
     pad.box.style.justifyContent = 'space-between';
@@ -1531,7 +1636,22 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
     await F.runLoop(st, (t, dt) => { ck.set(t); z-=dt*1.35;
       const paso=-z/1.2;
       mon.position.set(Math.sin(paso*.5)*.3,.12+.041*Math.pow(Math.sin(Math.PI*paso),2),z);
-      gT -= dt; if (gT < 1.1 && !warn) { gDir = Math.random() < .5 ? -1 : 1; warn = 1; B.gust(sc, gDir, new TH.Vector3(mon.position.x, 1.4, z - .6)); C.tone(520, 0, .25, 'sine', .025); } if (gT < 0) { recovery = true; steady = 0; gust = gDir * (1 + Math.min(.6, t * .02)); gT = rnd(3.2, 4.6); warn = null; } gust *= Math.pow(.25, dt);
+      gT-=dt;
+      recuperado=Math.max(0,recuperado-dt);
+      if (gT<1.25 && !warn) {
+        gDir=Math.random()<.5?-1:1; warn=1;
+        brisa.hidden=false; brisa.firstChild.style.transform='scaleX('+gDir+')';
+        B.gust(sc,gDir,new TH.Vector3(mon.position.x,1.4,z-.6));
+        C.tone(520,0,.25,'sine',.025);
+      }
+      if (gT<=0) {
+        recovery=true; steady=0;
+        // Las primeras ráfagas permiten aprender la corrección. La última
+        // aún se puede contrarrestar sin mantener el botón desde el aviso.
+        gust=gDir*(.77+Math.min(.52,t*.022));
+        gT=rnd(3.2,4.6); warn=null; brisa.hidden=true;
+      }
+      gust*=Math.pow(.25,dt);
       const drift = .32 * Math.sin(t * .9) + .22 * Math.sin(t * 2.3 + 1) + gust, inp = hold[1] - hold[0];
       if (rival) { bt -= dt; if (bt <= 0) { bt = rnd(.22, .43)*rival.error; const e2 = a + drift * .15; hold[0] = e2 > .2 ? 1 : 0; hold[1] = e2 < -.2 ? 1 : 0; if (Math.random() < .3) { hold[0] = hold[1] = 0; } } }
       // Frenado suave al soltar cerca del centro. Las ráfagas siguen
@@ -1546,6 +1666,10 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       const pronostico=a+velocidad*.24;
       guia.style.left=Math.max(1,Math.min(99,50+(pronostico)/.75*50))+'%';
       guia.style.background=Math.abs(pronostico)>LIM?'#ff785b':'#ffdf87'; a = Math.max(-.75, Math.min(.75, a));
+      if (peligro!==(Math.abs(a)>LIM)) {
+        peligro=!peligro;
+        if (peligro) mon.userData.mood?.('wow',.48);
+      }
       if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 24) B.spill(sc, a, 2); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
       if (recovery) {
         steady = Math.abs(a) <= OK && Math.abs(gust) < .5 ? steady + dt : 0;
@@ -1553,7 +1677,8 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
           recovery = false;
           const gain = Math.min(2, 100 - teaL);
           teaL += gain; saved += gain;
-          if (gain > 0) C.sfx.coin(1);
+          if (gain>0) { C.sfx.coin(1); recuperado=.92; }
+          mon.userData.mood?.('smile',.7);
         }
       }
       mon.rotation.z=-a*.15; colocar(a); B.set(teaL / 100); B.tick(t, dt, a); bub.style.left = (50 + a / .75 * 50) + '%'; lvl.classList.toggle('bad', Math.abs(a) > LIM);
@@ -1561,17 +1686,16 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       const side = Math.abs(a)>OK ? (a>0?0:1) :
         warn && gT<.24 && a*gDir>-.12 ? (gDir>0?0:1) : -1;
       pad.btns.forEach((b, i) => b.classList.toggle('fzp-counter', side === i));
-      balance.hidden = !warn && !recovery;
+      balance.hidden = !warn && !recovery && !recuperado && side<0;
       // Si la bandeja ya cae hacia el lado opuesto a la próxima ráfaga,
       // la corrección actual tiene prioridad. Evitar pedir ambos botones.
-      const aviso=gDir>0?'Viento a la derecha':'Viento a la izquierda';
-      const prompt=warn ? aviso+(side<0?'':side?' · Pulsa derecha':' · Pulsa izquierda') :
-        side<0?'Mantén el centro':side?'Pulsa derecha':'Pulsa izquierda';
+      const prompt=side>=0 ? (side?'Pulsa derecha':'Pulsa izquierda') :
+        inp?'¡Suelta!':warn?'Se acerca el viento':recuperado?'¡Té recuperado!':'Mantén el centro';
       if (cue.textContent !== prompt) cue.textContent = prompt;
-      recoveryBar.style.transform = 'scaleX(' + (warn ? Math.max(0, 1 - gT / 1.1) : Math.min(1, steady)) + ')';
+      recoveryBar.style.transform = 'scaleX(' + (warn ? Math.max(0, 1 - gT / 1.25) : Math.min(1, steady)) + ')';
       premio((teaL - 25) / 65, Math.abs(a) > OK ? (a > 0 ? 'Izquierda' : 'Derecha') : warn ? '¡Viento!' : 'En equilibrio', Math.abs(a) <= OK && !warn);
       tg.set(0, `${CUP} ${Math.round(teaL)}%${recovery && steady > 0 ? ' · Equilibrio ' + Math.min(100, Math.floor(steady * 100)) + '%' : ''}`); tg.place(); seguir(); st.camP.lerp(st.camT, 1 - Math.exp(-13.4 * dt)); return t > 25; });
-    removeEventListener('blur', reset); balance.remove(); ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); B.clear(); tg.rm();
+    removeEventListener('blur', reset); brisa.remove(); balance.remove(); ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); B.clear(); tg.rm();
     return finish(C, premio, mon, (teaL - 25) / 65, `Té restante ${Math.round(teaL)}% · Recuperado ${Math.round(saved)}%`, { recoger:k=>colocar(a*(1-k)) }); } };
 
 // El marcador sigue la fracción que usa prizeSpace, incluso si hay penalizaciones.
