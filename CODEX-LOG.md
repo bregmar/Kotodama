@@ -1,5 +1,10 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #777](https://github.com/bregmar/Kotodama/pull/777) · Publicación de Kotodama 2.34 (v438) · Fiesta y reparación de Matcha
+
+- Integra #769, #770, #771, #772, #773, #774, #775 y #776. Actualiza version.json y sw.js a 438. Pasaron 50 pruebas de Fiesta y la migración local de la caché desde v437 con 19 archivos verificados sin conexión. Tras detectar un error en la tercera simulación de 25 rondas se reparó Matcha y se probaron por separado sus cuatro fases, el marcador y la retirada de controles.
+- Pendiente para Claude. Probar Kinkaku-ji 25 rondas en iPad físico con sonido y mando, guardar el CSV por ronda antes de finalizar la medición y revisar las rondas 16 y 25. Guía en docs/revision/fiesta-sesion438/README.md.
+
 ## 2026-12-28 · [PR #776](https://github.com/bregmar/Kotodama/pull/776) · Fiesta · Recupera los cuatro pasos de Matcha y evita que sus controles tapen el tablero
 
 - El panel de Matcha leía S0 fuera de su ámbito y lanzaba una excepción al empezar a calentar. Ahora recibe la lista de participantes del minijuego y al salir de la preparación retira la guía, los botones y las teclas activas, incluso si se interrumpe una fase.
