@@ -30,6 +30,12 @@
 - Se rehacen ocho modelos de árboles con siluetas irregulares y movimiento de las puntas. Se conservan las raíces, la posición original, las semillas y los adornos. Se respeta el movimiento reducido.
 - Pendiente para Claude. Medir el coste de las nuevas siluetas en Safari con un iPad físico.
 
+## 2026-12-28 · [PR #799](https://github.com/bregmar/Kotodama/pull/799) · Fiesta · Intercambia miradas y gestos entre personajes cercanos
+
+- Se cruzan las miradas de dos jugadores cercanos y disponibles. Alternan quién invita y quién responde, con 18 perfiles y altura de ojos calculada para cada figura.
+- La conversación dura hasta 1,72 s y cede ante el dado, movimiento y premios. Corrige un cálculo de expresión que recibía valores no válidos al dar un premio.
+- Pendiente para Claude. Combinar con el PR #797 para oír las respuestas. Comprobar en el iPad cruces y esperas con cuatro jugadores, con y sin movimiento reducido.
+
 ## 2026-12-28 · [PR #787](https://github.com/bregmar/Kotodama/pull/787) · Fiesta · Miradas, paso lateral y saludos al compartir casilla
 
 - Las fichas anticipan el giro con la mirada, se apartan en el cruce y se saludan al llegar en vez de caerse al azar. Los 18 perfiles distinguen al hablante del oyente. Se conserva la pausa de llegada y se admite una única reacción de voz.
