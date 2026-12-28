@@ -740,6 +740,75 @@ A.viaje = id => {
   };
   return { montar, subir, paso, bajar, apoyar, plantar, tick, brazo, pose };
 };
+// El jugador decide cuándo golpear. El actor sigue el cubo, busca al
+// jugador un instante y vuelve a cargar el apoyo. El reloj es el mismo
+// que el giro, sin consultar la cara del dado ni consumir azar.
+// Duración, amplitud del ladeo, atención, peso, rebote y tipo de voz.
+const rituales={
+  neko:      [1.74,  .175,.78,.48,.56,'trino'],
+  kitsune:   [1.87, -.148,.66,.34,.21,'trino'],
+  komaa:     [1.60,  .092,.83,.69,.62,'salto'],
+  komaun:    [2.01, -.096,.48,.48,.18,'grave'],
+  kappa:     [1.81, -.166,.86,.53,.45,'salto'],
+  inoshishi: [1.58,  .076,.57,.72,.88,'soplo'],
+  ryu:       [2.15,  .125,.67,.52,.27,'soplo'],
+  grulla:    [2.34, -.110,.44,.27,.11,'aire'],
+  fenix:     [1.73,  .144,.87,.39,.53,'aire'],
+  tengu:     [1.98, -.084,.54,.42,.31,'grave'],
+  raijin:    [1.56, -.050,.75,.46,.74,'salto'],
+  geisha:    [2.29,  .117,.59,.20,.20,'aire'],
+  zumian:    [2.10,  .039,.71,.90,.47,'grave'],
+  samurai:   [1.96, -.045,.40,.72,.15,'soplo'],
+  monje:     [2.51,  .078,.35,.26,.13,'aire'],
+  buda:      [2.62, -.054,.37,.27,.08,'grave'],
+  kodama:    [1.90,  .188,.93,.45,.63,'trino'],
+  hakuryu:   [2.38, -.116,.58,.32,.20,'soplo']
+};
+A.prepararDado=(id,lento,turno)=>{
+  const datos=rituales[id];
+  if (!datos || !A.on || localStorage.kFzVida==='0' || localStorage.kFzFirmas==='0' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const [ciclo,lado,fuerza,peso,eco,voz]=datos;
+  const p={voz,encuentro:true};
+  const onda=(t,a,b)=>t<=a||t>=b?0:Math.sin(Math.PI*(t-a)/(b-a))**2;
+  let tiempo=0,llamo=false,n=-1;
+  return (dt,d,k,flex)=>{
+    if (d!==n) {tiempo=0;n=d;}
+    tiempo+=Math.max(0,Math.min(.08,dt));
+    const sec=Math.max(0,tiempo-.65);
+    const vuelta=Math.floor(sec/(ciclo+2.48)), t=(sec-vuelta*(ciclo+2.48))/ciclo;
+    const inversa=(turno+vuelta+n)%2;
+    const guia=inversa ? -1 : 1;
+    // Las pupilas bajan antes que el hocico. En dado lento el jugador
+    // está eligiendo un número y la mirada no abandona el cubo.
+    const busca=onda(t,.05,.62)*(lento ? .16 : 1);
+    const mira=onda(t,-.02,.47)*(lento ? .10 : 1);
+    const junta=onda(t,.07,.54), soltar=onda(t,.36,.83), rebote=onda(t,.64,1)*eco;
+    const atento=rampa(tiempo,0,.38);
+    const osc=Math.sin(tiempo*2.8+fuerza*3)*atento;
+    const balance=Math.sin(tiempo*3.25)*atento;
+    p.llama=!llamo && !lento && !n && t>.25 && t<.42;
+    if(p.llama) llamo=true;
+    p.giro=.115*guia*busca+.085*k*atento+.021*osc;
+    p.alto=-.44*busca+.034*soltar+.020*balance;
+    p.lado=lado*guia*(junta-.62*soltar+.41*rebote+.153*osc);
+    p.ojos=.126*k*atento+.094*mira*guia;
+    p.vista=.127*atento-.25*mira;
+    p.risa=fuerza*(.81*busca+.48*rebote);
+    p.ceja=.82*soltar+.36*rebote;
+    p.cierra=.36*onda(t,.38,.49)+.26*flex;
+    p.pulso=fuerza*(busca+.7*rebote);
+    p.levanta=.08*balance-.83*junta+.29*soltar+.21*rebote;
+    p.segundo=.08*osc+.44*junta-.60*soltar+.39*rebote;
+    p.pecho=peso*(.69*junta-.54*soltar+.52*rebote+.21*balance+.56*flex);
+    p.palmas=fuerza*(.43*junta+.68*soltar+.28*rebote-.14*balance);
+    p.flexion=peso*(.55*junta+.36*rebote+flex);
+    p.carga=guia*peso*(.73*junta-.47*soltar+.31*rebote);
+    p.acento=p.levanta*guia;
+    return p;
+  };
+};
+
 // Las pistas se aceleran al acortar el festejo. Leer su reloj real y
 // sus pesos de mezcla también en la cara, la mano y el movimiento secundario.
 const rampa = (t, a, b) => {
@@ -813,14 +882,20 @@ A.porte = (m, id, actos) => {
     }
     if (abanico) abanico.quaternion.copy(inicio);
     m.userData.pausaFiesta = null;
+    m.userData.andarFiesta = null;
     if (triunfo) m.userData.triunfoFiesta = null;
     aplicado = false;
   };
   // Los dedos conservan su postura de agarre y nunca se escalan. La manga
   // acompaña al antebrazo con un leve retraso al cambiar de ritmo.
-  const tick = (dt, activos, libre, recibe) => {
+  // La mirada se adelanta a la curva y los codos siguen al apoyo. Un
+  // estado por figura, compartido con la cara sin consultar otra vez el rig.
+  const andar={peso:0,aliento:0,corre:0,frena:0,curva:0};
+  const firme=id==='geisha'||id==='samurai'||id==='raijin';
+  let pulmon=0,codoPrevio=0,ultimoPaso=0,rumbo,curvaVisual=0,frenoVisual=0;
+  const tick = (dt, activos, libre, recibe,pie) => {
     tiempo += dt;
-    let pausa = 0, paso = 0, balance = 0;
+    let pausa = 0, paso = 0, balance = 0, carrera=0;
     if (triunfo) {
       triunfo.toma = triunfo.aire = triunfo.cae = triunfo.eco = 0;
       triunfo.peso = triunfo.mira = triunfo.palma = 0;
@@ -830,6 +905,7 @@ A.porte = (m, id, actos) => {
       if (a === actos.idle) pausa = w;
       else if (a === actos.walk || a === actos.run) {
         paso += w;
+        if(a===actos.run)carrera+=w;
         balance += w * Math.sin(a.time * 2 * Math.PI / a.getClip().duration) * (a === actos.run ? 1 : .54);
       } else if (triunfo && !ficha?.post && !ficha?.ride &&
         (a === actos.triunfoL || a === actos.triunfoR || a === actos.orgullo)) {
@@ -838,7 +914,32 @@ A.porte = (m, id, actos) => {
       }
     }
     if (triunfo?.peso) m.userData.triunfoFiesta = triunfo;
-    compas += (balance - compas) * (1 - Math.exp(-dt * 15));
+    const fasePaso=pasoVivo && pie && Number.isFinite(pie.vaiven) ? .52*balance+.48*pie.vaiven : balance;
+    compas += (fasePaso - compas) * (1 - Math.exp(-dt * 15));
+    codoPrevio+=(compas-codoPrevio)*(1-Math.exp(-dt*21));
+    const activo=pasoVivo && !ficha?.ride && !ficha?.post && !ficha?.viajeActivo;
+    // Si el clip no tiene recorrido suficiente para medir los tobillos,
+    // conservar la mirada en curva a partir del giro real del portador.
+    const yaw=m.parent?.parent?.rotation?.y || 0;
+    const delta=rumbo==null ? 0 : Math.sin(yaw-rumbo);
+    rumbo=yaw;
+    const gira=dt>0 && dt<.12 && Math.abs(delta)<.35 ? Math.tanh(delta/(dt*3.6))*paso : 0;
+    curvaVisual+=(gira-curvaVisual)*(1-Math.exp(-dt*11));
+    const soltar=dt>0 ? Math.max(0,Math.min(1,(ultimoPaso-paso)/dt*.14)) : 0;
+    frenoVisual+=(soltar-frenoVisual)*(1-Math.exp(-dt*13));
+    ultimoPaso=paso;
+    const fin=Math.max(pie?.freno||0,frenoVisual);
+    if (activo && (paso>.01 || fin>.015)) {
+      pulmon+=dt*(11.2/periodo+1.22*carrera);
+      andar.aliento=.5-.5*Math.cos(pulmon);
+      andar.peso=Math.min(1,paso);
+      andar.corre=carrera;
+      andar.curva=Math.tanh(.79*(pie?.curva||0)+.97*curvaVisual);
+      andar.frena=Math.min(1,fin);
+      m.userData.andarFiesta=andar;
+    } else {
+      pulmon=0;m.userData.andarFiesta=null;
+    }
     const fase = tiempo * Math.PI * 2 / periodo;
     // Durante el plano del dado, el jugador mira arriba, recoge los
     // brazos antes de saltar y al aterrizar vuelve a esperar el resultado.
@@ -850,12 +951,13 @@ A.porte = (m, id, actos) => {
     // Retrasar el segundo brazo según la personalidad. La respiración
     // continúa durante una espera larga sin repetir la preparación.
     const impulso = listo ? .91 + .13 * Math.sin(Math.PI * Math.min(1, espera * 1.55)) ** 2 : 0;
-    const primero = listo ? impulso * entradaDado(espera) : 0;
-    const segundo = listo ? impulso * entradaDado(espera - demora) * dado[2] : 0;
+    const gestoDado=listo && ficha.compasDado;
+    const primero = listo ? impulso * entradaDado(espera) * (gestoDado ? .79+.58*gestoDado.levanta : 1) : 0;
+    const segundo = listo ? impulso * entradaDado(espera - demora) * (gestoDado ? dado[2]+.45*gestoDado.segundo : dado[2]) : 0;
     const baja = dado && mira < -.5;
-    if (recibe || acentoPremio) {
-      acentoPremio += (pausa * (recibe?.acento || 0) - acentoPremio) * (1 - Math.exp(-dt * 10));
-      if (!recibe && Math.abs(acentoPremio) < .0001) acentoPremio = 0;
+    if (recibe || gestoDado || acentoPremio) {
+      acentoPremio += (pausa * (recibe?.acento || gestoDado?.acento || 0) - acentoPremio) * (1 - Math.exp(-dt * 10));
+      if (!recibe && !gestoDado && Math.abs(acentoPremio) < .0001) acentoPremio = 0;
     }
     const tranquilo = libre && !recibe && !ficha?.viajeActivo && Math.abs(mira) < .01;
     gesto = reposo?.(dt, tranquilo && pausa > .995);
@@ -865,7 +967,11 @@ A.porte = (m, id, actos) => {
       const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
       const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
       const arco = pasoVivo ? limite * (1 - lado * compas * .53) : 0;
-      const andando = flexion ? codo * (.8 - lado * compas * .72) + arco * .81
+      // En un apoyo el codo viaja detrás del hombro. Al correr recoge
+      // el antebrazo sin rotar la empuñadura de espadas o abanicos.
+      const contrapeso=pasoVivo && !firme ? codoPrevio : compas;
+      const recoge=pasoVivo && !firme ? limite*(.81*carrera+.47*fin) : 0;
+      const andando = flexion ? codo * (.8 - lado * contrapeso * .72) + arco * .81 + recoge
         : caida * (.55 + lado * compas * .28) + arco;
       let meta = quieto * pausa + andando * paso;
       // Aflojar el hombro entre acciones. Una pata que se levanta recupera
@@ -904,7 +1010,11 @@ A.porte = (m, id, actos) => {
         // Rotar alrededor de la línea codo-mano. Las falanges, los objetos
         // sujetos y la distancia de la muñeca al codo permanecen intactos.
         const guia = triunfo ? lado * triunfo.palma : 0;
-        const palma = lado * (limite * paso * (.48 - .88 * lado * compas)
+        // La mano ocupada conserva el ángulo del arma o el abanico.
+        const librePalma=!firme;
+        const saludo=librePalma && pausa ? pausa*(gestoDado ? gestoDado.palmas*(lado===mano?1:.5)
+          : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38) : 0) : 0;
+        const palma = lado * (torsion*saludo + limite * paso * (.48 - .88 * lado * contrapeso)
           + torsion * (guia > 0 ? guia : .44 * guia));
         pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
         b.quaternion.multiply(q.setFromAxisAngle(pieza.ejePalma, pieza.palma)).normalize();

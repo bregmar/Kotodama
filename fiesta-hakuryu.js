@@ -272,6 +272,15 @@
         apertura+=(.43*reto.atento-apertura)*(1-Math.exp(-dt*12));
         return;
       }
+      // Al invitar al jugador la mandíbula precede al vaivén de los
+      // bigotes. La cadena de vuelo sigue resolviendo el peso de la cabeza.
+      const listo=g.userData.compasDado;
+      if(listo && !act && t>=hasta){
+        saludo+=(.065+.64*listo.alto-.06*listo.ceja-saludo)*(1-Math.exp(-dt*8));
+        arco+=(.05+.19*listo.risa-.085*listo.ceja-arco)*(1-Math.exp(-dt*7));
+        apertura+=(.11+.39*listo.pulso-apertura)*(1-Math.exp(-dt*12));
+        return;
+      }
       const evento = t < hasta && emocion;
       const pose = evento || (act && ANIMO[REACCION[act.n]]) ||
         (dado > .45 && ANIMO.ilusion) || (g.userData.gaze < -.5 && ANIMO.sad) ||
@@ -418,6 +427,12 @@
       tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7;
       const viaje = g.userData.viaje?.tick(dt);
       const mirada = g.userData.observar?.(dt, !local && !g.userData.hold && !act && !viaje && mv < .15);
+      const compas=g.userData.compasDado;
+      if(vuelo && compas){
+        tgt.y-=h*.19*compas.flexion;
+        tgt.z+=h*.27*compas.pulso;
+        tgt.x+=h*.54*compas.giro;
+      }
       if (vuelo && mirada?.recibe) {
         // El hocico avanza al recoger el premio y la cola lo sigue a
         // través de la cadena de longitud fija. Mantener las colisiones.
@@ -474,7 +489,7 @@
         const asoma = smooth(u / .55) - smooth((u - .88) / .82);
         curiosea += (asoma - curiosea) * (1 - Math.exp(-dt * 12));
       }
-      const turn = Math.atan2(aim.x, aim.z) + (viaje?.giro || 0) + (mirada?.giro || 0) - .43 * curiosea - yaw;
+      const turn = Math.atan2(aim.x, aim.z) + (viaje?.giro || 0) + (mirada?.giro || 0) + (compas?.giro || 0) - .43 * curiosea - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));

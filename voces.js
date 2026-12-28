@@ -397,8 +397,19 @@
     monje:[181,562,1220,277,.08], hakuryu:[155,587,1360,306,.22]
   };
   const ecos = new Map();
-  function murmullo(a,k,responde) {
-    const id = k + (responde ? '!' : '?');
+  // Inflexiones muy cortas antes de golpear. Comparten las gargantas y la
+  // caché de las conversaciones, sin descargar otra colección de muestras.
+  // Ataque, salida, arco tonal, segunda sílaba, aire y vocal final.
+  const llamadas={
+    trino:[1.03,1.20,.082,.72,.92,1.12],
+    salto:[.90,1.09,.251,.50,.71,1.07],
+    aire: [1.01,1.21,.035,.09,1.95,1.15],
+    soplo:[.91,.87,.184,.23,2.5,.77],
+    grave:[.94,.83,.093,.36,1.05,.83]
+  };
+  function murmullo(a,k,responde,matiz) {
+    const forma=Object.prototype.hasOwnProperty.call(llamadas,matiz) && llamadas[matiz];
+    const id = k + (forma ? matiz : responde ? '!' : '?');
     if (ecos.has(id)) return ecos.get(id);
     const [hz,f1,f2,ms,aire] = gargantas[k], fs = 16000, tau = 2*Math.PI;
     const b = a.createBuffer(1,Math.round(ms*fs*(responde ? .00089 : .001)),fs);
@@ -424,7 +435,9 @@
       const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
       const abre=Math.min(1,u/ataque), cierra=Math.max(0,(u-final)/(1-final));
       const boca=abre*abre*(3-2*abre)*(1-cierra*cierra*(3-2*cierra))*(.74+.26*arco);
-      const tono=responde ? 1.10+.16*arco-.34*u : .93+.38*u-.09*arco;
+      const corte=forma ? forma[3]*Math.exp(-138*(u-.48)**2) : 0;
+      const tono=forma ? forma[0]+u*(forma[1]-forma[0])+arco*forma[2]-.215*corte :
+        responde ? 1.10+.16*arco-.34*u : .93+.38*u-.09*arco;
       fase=(fase+hz*(tono+.021*Math.sin(11*u+hz*.01)+deriva)/fs)%1;
       semilla=(Math.imul(1664525,semilla)+1013904223)>>>0;
       const ruido=semilla/2147483648-1;
@@ -432,17 +445,19 @@
       soplido+=.38*(ruido-soplido);
       const ancho=.69-.12*boca;
       const pulso=fase<ancho ? Math.sin(tau*fase/ancho)*(.8+.2*Math.sin(Math.PI*fase/ancho)) : 0;
-      const soplo=aire*(ruido-soplido)*(1.25-.94*boca);
+      const soplo=aire*(ruido-soplido)*(1.25-.94*boca)*(forma ? forma[4] : 1);
       const voz=pulso+soplo;
       const cuerpo=grave(i,280+(f1-280)*boca,voz);
-      const luz=brillo(i,925+(f2-925)*boca+(responde?-160:190)*u*boca,voz);
+      const destino=forma ? (forma[5]-1)*f2 : responde ? -160 : 190;
+      const luz=brillo(i,925+(f2-925)*boca+destino*u*boca,voz);
       const nariz=nasal(i,hz*1.12+64,voz);
-      const gesto=arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
+      const gesto=forma ? arco*(1-corte) : arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
       x[i]=gesto*((.34+.66*boca)*(cuerpo+.56*luz)+.35*(1-boca)*nariz+.06*voz);
       pico=Math.max(pico,Math.abs(x[i]));
     }
     for (let i=0;i<x.length;i++) x[i]*=.43/pico;
-    ecos.set(id,b); // 36 muestras mono como máximo, menos de 0,7 MiB.
+    if (ecos.size>=36) ecos.delete(ecos.keys().next().value);
+    ecos.set(id,b); // 36 muestras mono como máximo.
     return b;
   }
   const last = {}, pend = {};
@@ -709,7 +724,7 @@
       toma = choose(k,e,fallos);
     }
     const a=ac();
-    if (eco && a) b = murmullo(a,k,o.responde);
+    if (eco && a) b = murmullo(a,k,o.responde,o.matiz);
     if (!a || !b) return;
     const { id, bag, take } = toma || {};
     const t = now(), clock = a.currentTime;
@@ -837,11 +852,11 @@
   };
   K.VOZ = {
     preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
-    gesto: (k,responde) => {
+    gesto: (k,responde,matiz) => {
       // Un vistazo no se encola, no consume una toma ni retrasa una frase.
       if (!PJS.includes(k) || off() || now()<reservadoHasta || hablando() ||
           live.length || Object.keys(pend).length || !ac()) return false;
-      play(k,'gesto',{responde,vol:.45},selection,now()).catch(()=>{});
+      play(k,'gesto',{responde,matiz,vol:matiz ? .38 : .45},selection,now()).catch(()=>{});
       return true;
     },
     visita: (k, otro, responde, vigente) => {

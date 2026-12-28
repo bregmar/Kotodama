@@ -1053,21 +1053,30 @@ const pjMon = async (k, h) => {
     const dy = g.rotation.y - (orientacion ?? g.rotation.y);
     orientacion = g.rotation.y;
     const mirada = HB && atencion && atencion(dt, !viaje && cur === acts.idle && idleT > .12);
+    const gestoDado=ficha.compasDado;
+    // Al pulsar a mitad del gesto, recuperar el eje del salto con inercia.
+    if (gestoDado || A.miraDado) {
+      const k=1-Math.exp(-dt*17), d=A.miraDado ||= {alto:0,lado:0,giro:0};
+      d.alto+=((gestoDado?.alto||0)-d.alto)*k;
+      d.lado+=((gestoDado?.lado||0)-d.lado)*k;
+      d.giro+=((gestoDado?.giro||0)-d.giro)*k;
+      if(!gestoDado && Math.abs(d.alto)+Math.abs(d.lado)+Math.abs(d.giro)<.001) A.miraDado=null;
+    }
     const pie = marcha?.tick(saltoPos ? 0 : dt, active, dt ? (spd-velocidadPrevia)/dt : 0,
-      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0, mirada?.recibe);
+      dt ? Math.atan2(Math.sin(dy),Math.cos(dy))/dt : 0, gestoDado || mirada?.recibe);
     if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run, pie);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
     const libre = cur === acts.idle && !viaje && !mirada?.recibe?.encuentro && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
-    const respiro = porte?.tick(dt, active, libre, mirada?.recibe);
+    const respiro = porte?.tick(dt, active, libre, mirada?.recibe,pie);
     marcha?.cruzar();
     const saludo = mirada?.recibe?.encuentro;
     const ruta = saludo ? 1 - .66*mirada.recibe.foco : 1;
-    const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + ruta*(viaje?.alto || 0);
-    const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + ruta*(viaje?.lado || 0);
-    const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + ruta*(viaje?.giro || 0);
+    const vertical = A.gz * GZ + (A.miraDado?.alto || 0) + (mirada?.alto || 0) + (respiro?.alto || 0) + ruta*(viaje?.alto || 0);
+    const lado = (A.miraDado?.lado || 0) + (mirada?.lado || 0) + (respiro?.lado || 0) + ruta*(viaje?.lado || 0);
+    const giro = (A.miraDado?.giro || 0) + (mirada?.giro || 0) + (respiro?.giro || 0) + ruta*(viaje?.giro || 0);
     if (HB && HB.parent && (Math.abs(vertical) > .002 || Math.abs(giro) > .002 || Math.abs(lado) > .002)) {
       HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2);
       GQ.multiply(GQ2);
@@ -2529,7 +2538,8 @@ const alturaRegreso = k => {
 };
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
-  try { return await rollDice0(i, nd0); } finally { hid.forEach(o => { o.visible = true; }); } };
+  const u=S.pl[i].obj.userData;
+  try { return await rollDice0(i, nd0); } finally { delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
@@ -2567,11 +2577,17 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     }
   }
   const corona = DZ?.corona?.();
-  let spin = true, giro = 0;
+  let spin = true, giro = 0, esperaJugador = false, flexion = 0;
+  const animar = !reducido && G.FZ_ANIM?.prepararDado?.(o0.userData.pj,slow,S.round+i);
   const f = (t, dt) => {
     if (st._last === plano.vista && !st.free) {
       for (const arbol of laterales) arbol.visible = false;
     }
+    if (animar && esperaJugador && !st.free && !st.render2 && plano.vista===st._last) {
+      const lado = vals.length - (nd - 1) / 2;
+      const movimiento=o0.userData.compasDado=animar(dt,vals.length,lado,flexion);
+      if (movimiento.llama && human(i)) G.FZ_OIDO?.esperaDado?.(S,i,movimiento.voz);
+    } else if(o0.userData.compasDado) delete o0.userData.compasDado;
     // En tiradas múltiples se orienta al siguiente dado antes del salto.
     if (!reducido && nd > 1 && plano.listo) {
       const lado = spin && vals.length < nd ? vals.length - (nd - 1) / 2 : 0;
@@ -2597,6 +2613,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
+    esperaJugador=true;flexion=0;
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
       const st = S.st;
       await mapPeek(i);
@@ -2616,9 +2633,11 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     const banco = o.rotation.z;
     const gesto = reducido ? 0 : o.userData.flyer ? .58 : 1;
     await st.tween(130, k => {
+      flexion=k;
       o.userData.gaze = 1 - .42 * k;
       o.rotation.x = tilt + .11 * gesto * k;
     }, miniEase);
+    esperaJugador=false;delete o.userData.compasDado;
     J.voice(i, 'hup'); act(o, o.userData.flyer ? 'push' : 'jump', .9);
     await S.st.tween(190, k => {
       const u = k * k * (3 - 2 * k), arco = 4 * k * (1 - k);
