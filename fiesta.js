@@ -1154,7 +1154,10 @@ let upTrack = null;
   }
 }
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
-  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set()); recogerSubidas(old, mine);
+  const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep));
+  // Al volver al tablero ya se recorrieron todos sus materiales en keep.
+  if (!st.keep.has(st.s)) resOf(st.s, keep);
+  const mine = resOf(old, new Set()); recogerSubidas(old, mine);
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
@@ -1225,7 +1228,26 @@ class Stage {
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    // FX.mood puede tomar el control de s.userData.sun. Guardar la referencia
+    // sin prolongar la vida de las escenas ni añadir luces durante la partida.
+    (this.soles || (this.soles = new WeakMap())).set(s, sun);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
+  relevarSombra(old, s) {
+    // Un tablero y un minijuego nunca se dibujan simultáneamente. Transferir
+    // sólo el destino de 2048², no la cámara, la matriz ni el contenido.
+    // Three lo limpia y vuelve a pintar con el sol nuevo antes de usarlo.
+    if (!old || old === s || !this.soles || !this.r?.shadowMap?.enabled ||
+        localStorage.kFzRelevoSombra === '0') return;
+    const sale = this.soles.get(old), entra = this.soles.get(s);
+    if (!sale || !entra || sale.parent !== old || entra.parent !== s || !entra.castShadow) return;
+    const a = sale.shadow, b = entra.shadow, mapa = a.map;
+    if (!mapa || b.map || a.mapPass || b.mapPass || !b.autoUpdate ||
+        mapa.width !== b.mapSize.x || mapa.height !== b.mapSize.y) return;
+    a.map = null;
+    b.map = mapa;
+    b.needsUpdate = true;
+    this.r.shadowMap.needsUpdate = true;
+  }
   // Solo al entrar en la ceremonia definitiva. Hasta aquí, cada minijuego
   // necesita poder volver al tablero y reutilizar los retratos.
   escenaFinal(s) {
@@ -1245,6 +1267,7 @@ class Stage {
   setScene(s) {
     if (this.dead) return;
     const old = this.s;
+    this.relevarSombra(old,s);
     this.s = s; this.mons = [];
     // Si la transición vuelve a la escena anterior, su temporizador ya
     // no debe retirarla durante la siguiente salida.
