@@ -40,6 +40,14 @@
 - Se revisaron 1.110 combinaciones de fichas con cinco modalidades y tres tamaños. Terminaron las 74 simulaciones de reglas en fácil tras corregir y repetir Hanetsuki. El ensayo acelerado omite las mallas, el sonido y el dibujo de cada fotograma. En los dos duelos se probaron los modelos, mandos virtuales y gestos táctiles.
 - Pendiente para Claude. Probar con familias la dificultad y el interés por volver a jugar. El informe incluye una pregunta para cada título. Contrastar los mandos Bluetooth de cada lado del iPad.
 
+## 2026-12-28 · [PR #827](https://github.com/bregmar/Kotodama/pull/827) · Fiesta · Mechas de pelo, brocado, sombras de apoyo y reflejos al sol
+
+- La dirección del pelo cambia con el volumen y el tejido lleva rombos en el canal alfa de la muestra existente.
+- Sombras diferenciadas para talón y puntera. En el agua, el brillo fragmentado se orienta al sol del escenario.
+- Sin luces añadidas ni cambio de los modelos. Comparativas con Neko y Kitsune y materiales del juego en un estudio aislado.
+- Doce pruebas de iluminación y materiales en Node. Chromium WebGL con seis acabados y cinco variantes de agua sin errores ni incremento de recursos tras 25 cuadros. En las tomas de los dos personajes se mantienen 9 llamadas, 9 geometrías y 13 texturas antes y después.
+- Pendiente para Claude. Comprobar en Safari el brillo del agua al mover la cámara y la estabilidad de la trama a distancia.
+
 ## 2026-12-28 · [PR #804](https://github.com/bregmar/Kotodama/pull/804) · Publicación de Kotodama 2.37 (v441) · Diez mejoras de Fiesta
 
 - Integra #794, #795, #796, #797, #798, #799, #800, #801, #802 y #803. Incluye materiales, luz, primeros planos y animación, fauna, sonido, resultados, cámaras de minijuegos y uso de memoria. Actualiza version.json y sw.js en una sola entrega.
