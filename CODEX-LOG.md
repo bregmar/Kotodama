@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #830](https://github.com/bregmar/Kotodama/pull/830) · Publicación de Kotodama 2.40 (v444) · Fiesta
+
+- Integra los PR #821 a #829 con sus nueve historiales. Álbum, conversaciones en español e inglés, rutas, ruleta, celebraciones, diez ceremonias, visitantes, diez minijuegos, materiales, foto de meta y caché de modelos. Sincroniza `version.json` y `sw.js` en v444.
+- Pasaron los 84 programas de prueba de Fiesta y el análisis de sintaxis. En Chromium se conservó la muestra multimedia al cambiar de v443 a v444. Se compararon sin red los 29 archivos JS y CSS del juego que cambiaron, se decodificaron ambas pistas tras descargarlas y respondieron las solicitudes parciales. Inicio sin excepciones en 1180 × 820, 820 × 1180 y 390 × 844.
+- Para Claude y la familia quedan las 25 rondas a velocidad real en iPad con sonido, tacto y mando Bluetooth. Medir fluidez y memoria, valorar la dificultad de los 74 minijuegos en familia y contrastar los saldos de fichas con los del modelo. Los dos recorridos de 25 rondas fueron acelerados con entradas simuladas. [Guía, capturas y voces](docs/revision/fiesta-sesion445/README.md) y [ficha por minijuego](docs/revision/fiesta-retocar445/README.md).
+
 ## 2026-12-28 · [PR #824](https://github.com/bregmar/Kotodama/pull/824) · Fiesta · Choque de manos, saludo del rival y firma de fuego en el podio
 
 - Los aliados celebran juntos en equipos de dos y de tres. Un rival se vuelve hacia quien ganó y lo felicita.
