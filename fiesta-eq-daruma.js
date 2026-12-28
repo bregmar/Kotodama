@@ -35,7 +35,8 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     const kt = E.kit(S0), D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9, gI = S0.teams[1][0], att = S0.teams[0];
     const RA = tall ? 5.2 : 6.2, RS = 2.15, NEED = att.length >= 3 ? 15 : 10;
     // Misma ventana para reaccionar en vertical, donde el arco está más cerca.
-    const SPD = 7.4 * (RA - .4 - RS) / (6.2 - .4 - RS);
+    const recarga = (st.edicion==='e:mamoru') ? 3.5 : 4.5;
+    const SPD = ((st.edicion==='e:mamoru') ? 8.55 : 7.4) * (RA - .4 - RS) / (6.2 - .4 - RS);
     // El patio cambia de escala. El comienzo y el fin del bloqueo deben
     // conservar el mismo tiempo de vuelo en ambos formatos de pantalla.
     const cerca = RS - .30 * SPD / 7.4, lejos = RS + .15 * SPD / 7.4;
@@ -117,7 +118,7 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     const alcanzable = q => q.st === 'in' && q.r > cerca && Math.abs(angD(q.a, Gd.a)) < 1;
     const gust = () => {
       // Un toque en vacío no cuesta la única defensa de los próximos 4,5 s.
-      if (!st._fzGo || Gd.cd > 0 || !bags.some(alcanzable)) return; Gd.cd = 4.5; Gd.gust = .45; ola.rotation.y = Gd.a; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
+      if (!st._fzGo || Gd.cd > 0 || !bags.some(alcanzable)) return; Gd.cd = recarga; Gd.gust = .45; ola.rotation.y = Gd.a; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
       bags.forEach(q => { if (alcanzable(q)) { q.st = 'out'; q.vy = 3; Gd.blocks++; } }); scb.set(1, Gd.blocks); };
     // El guardián se compromete con una trayectoria visible. Conserva la
     // puntería hasta que la bolsa rebota o rebasa el arco del abanico.
@@ -210,7 +211,7 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       // Subdividir solo la física y actualizar los indicadores una vez.
       const steps = Math.max(1, Math.ceil(dt * 60));
       for (let n = 0; n < steps && !won; n++) simular(dt / steps);
-      pads.cd(gI, 1 - Gd.cd / 4.5);
+      pads.cd(gI, 1 - Gd.cd / recarga);
       const alcance = !Gd.cd && bags.some(alcanzable);
       pasivo.rotation.y = soplo.rotation.y = Gd.a;
       pasivo.material.opacity = .68;

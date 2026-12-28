@@ -266,7 +266,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       if (tm.mem.length < 2 || tm.turn === p.slot) { // ¡bien! empuja y le toca al compañero
         tm.racha = (tm.racha || 0) + 1;
         const impulso = tm.racha % 4 === 0;
-        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0) + (impulso ? .32 : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
+        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0) + (impulso ? ((st.edicion==='e:mikoshi') ? .64 : .32) : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
         C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (impulso && reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           st.burst(V3(tm.x-1.9,.25,LZ[tm.t]), ['#fff1af','#ffb029',kt.col(tm.t)], 8, {spd:1.6,size:.22,life:380});

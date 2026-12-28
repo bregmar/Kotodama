@@ -351,7 +351,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
           if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), (rally + 1) + ' seguidos', '#ffd23a');
           to = 1 - to; rally++;
           // Tras cuatro idas y vueltas el volante describe un globo y da un respiro.
-          dur = rally % 8 === 0 ? 1.04 : Math.max(.65, dur * .9);
+          dur = (st.edicion==='d:hane') && rally%4===0 ? 1.3 : rally % 8 === 0 ? 1.04 : Math.max(.65, dur * .9);
           C.tone(880 + Math.min(14, rally) * 30, 0, .06, 'sine', .06);
         }
         else {

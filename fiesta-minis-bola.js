@@ -189,7 +189,7 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
       const sh = new TH.Mesh(new TH.CircleGeometry(.6, 24), new TH.MeshBasicMaterial({ color: 0x7a2ad8, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; const x = Math.sin(a) * r, z = Math.cos(a) * r; sh.position.set(x, hAt(r) + .06, z); sc.add(sh);
       g.position.set(x, 12, z); sc.add(g); bubbles.push({ g, sh, x, z, y: 12, gy: hAt(r) + 1.1, t: 0, life: 9 }); C.sfx.beep && C.sfx.beep(); };
     const popText = (p, txt, col) => { const s = textSprite(C, txt, col); s.position.copy(p.g.position).add(new TH.Vector3(0, 2.6 * p.sc, 0)); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1400; s.position.y += dt * 1.2; s.material.opacity = Math.min(1, 2.2 - k * 2.2); const z = k < .15 ? k / .15 : 1; s.scale.set(3.2 * z, z, 1); return k < 1; } }); };
-    const givePower = (i) => { const p = P[i], k = Math.random() < .5 ? 'big' : 'small', w = POW[k]; p.pw = k; p.pwT = PDUR; popText(p, `¡${w.t}!`, w.col);
+    const givePower = (i) => { const p = P[i], k = Math.random() < .5 ? 'big' : 'small', w = POW[k]; p.pw = k; p.pwT = (st.edicion==='g:bola') ? 4 : PDUR; popText(p, `¡${w.t}!`, w.col);
       if (k === 'big') { C.tone(220, 0, .35, 'sawtooth', .07, 440); C.sfx.fan(); } else { C.tone(880, 0, .3, 'square', .05, 1500); C.sfx.boost(); }
       st.burst(p.g.position.clone().setY(p.g.position.y + .6), [w.col, '#fff', '#c58aff'], 26, { spd: 5, size: .5, life: 600 }); };
     // --- empujón 💨 ---
@@ -221,7 +221,7 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
       const p = P[i]; p.in = [x, y];
       if (p.pending && !aligned(p.pending,x,y)) p.pending = null;
     }, dash);
-    await C.countdown(); jugando = true; let t = 0, nextB = 3.5, shake = 0;
+    await C.countdown(); jugando = true; let t = 0, nextB = (st.edicion==='g:bola') ? 1.5 : 3.5, shake = 0;
     await new Promise((resolve) => {
       const f = (tt, dt) => { if (end) return; t += dt;
         // anillos de hielo: aviso con temblor y luego se rompen
@@ -244,7 +244,7 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
         }
         if (shake > 0) { shake = Math.max(0, shake - dt); st.camP.x += Math.sin(tt * 90) * shake * .25; st.camP.y += Math.cos(tt * 77) * shake * .2; }
         // burbujas
-        if (t > nextB && bubbles.length < 2) { spawnBubble(); nextB = t + rnd(4.5, 7); }
+        if (t > nextB && bubbles.length < 2) { spawnBubble(); nextB = t + ((st.edicion==='g:bola') ? rnd(2.4,3.4) : rnd(4.5, 7)); }
         for (let k = bubbles.length - 1; k >= 0; k--) { const b = bubbles[k]; b.t += dt; b.y = Math.max(b.gy, b.y - dt * 3.2); b.g.position.set(b.x + Math.sin(b.t * 2) * .15, b.y + Math.sin(b.t * 3) * .12, b.z); b.g.children[0].scale.set(1 + Math.sin(b.t * 5) * .05, 1 - Math.sin(b.t * 5) * .05, 1); b.sh.material.opacity = .15 + .25 * (1 - (b.y - b.gy) / 11);
           const got = receptorBola(P,b);
           if (got >= 0 || b.t > b.life) { if (got >= 0) givePower(got); else C.tone(900, 0, .12, 'sine', .04, 1400); st.burst(b.g.position.clone(), ['#ffffff', '#c58aff', '#8fd8ff'], 16, { spd: 3, size: .4, life: 400 }); sc.remove(b.g); sc.remove(b.sh); bubbles.splice(k, 1); } }

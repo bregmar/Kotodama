@@ -52,7 +52,7 @@ const nada=()=>{};
 
 // Pintar otra vez la misma línea no duplica el indicador, ni el exterior suma.
 {
-  const {celdas,cobertura}=vm.runInNewContext(tramo('-ojos','const lado=22','const borde =')+'({celdas,cobertura})',{C0:100,IR:80});
+  const {celdas,cobertura}=vm.runInNewContext(tramo('-ojos','const lado=22','const borde =')+'({celdas,cobertura})',{C0:100,IR:80,st:{}});
   const p={cubierto:new Uint8Array(celdas.length),tinta:0};
   cobertura(p,0,0,0,0);assert.equal(p.tinta,0);
   cobertura(p,25,100,175,100);

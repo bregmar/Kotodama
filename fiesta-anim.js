@@ -897,7 +897,7 @@ A.testigo = id => {
   const hombro=(tirada[id]?.[0]||0)*DEG, codo=(tirada[id]?.[1]||0)*DEG;
   const p={giro:0,alto:0,lado:0,pecho:0,acento:0};
   let edad=0, turno=-1, ronda=-1, indice=0, demora=0, durante=0;
-  let vigor=1, fuerza=0, mezcla=0, sigue=false, saldo=0, pose=0;
+  let vigor=1, fuerza=0, mezcla=0, sigue=false, saldo=0, pose=0, repite=0;
   const arco=(t,a,b,c,d)=>rampa(t,a,b)-rampa(t,c,d);
   const marcar=(giro,alto,lado,izq,der,cizq,cder,pecho)=>{
     if (Math.abs(saldo)>=2) {
@@ -925,7 +925,7 @@ A.testigo = id => {
       saldo=G.FZ_CARACTER?.leer(s,indice)?.saldo || 0;
       demora=retardo+.18*((indice+turno+2)%3);
       durante=largo;
-      vigor=1;
+      repite=0;vigor=1;
       edad=0;
     }
     const puede=juega && libre && indice>=0 && g.visible && !s.st.free &&
@@ -938,7 +938,8 @@ A.testigo = id => {
     if(edad>=demora+durante && puede){
       edad=0;
       demora=3.25+retardo+.28*((indice+turno)%4);
-      vigor = vigor === 1 ? .71 : 1;
+      repite=(repite+1)%3;
+      vigor = repite===1 ? .71 : 1;
       durante=largo*(vigor===1?1:.84);
     }
     const t=puede && edad>demora ? (edad-demora)/durante : 0;
@@ -966,6 +967,25 @@ A.testigo = id => {
     }
     p.parpado=cierra*arco(t,.37,.46,.49,.61);
     p.boca=(id==='ryu' || id==='hakuryu' ? .49 : .23)*c+.13*a;
+    // Una espera larga tiene tres tiempos. Tras la costumbre propia
+    // busca una mirada en la mesa y luego respira antes de volver a jugar.
+    if(repite){
+      const fuera=arco(t,.01,.19,.26,.48),vuelve=arco(t,.39,.57,.64,.86);
+      const lado=(indice+turno)%2?1:-1;
+      if(repite===1){
+        p.vistaX+=lado*(.14*fuera-.08*vuelve);
+        p.vistaY+=.108*vuelve-.052*fuera;
+        p.giro=Math.min(.315,Math.max(-.315,p.giro+mezcla*lado*(.11*b-.06*c)));
+        p.parpado=Math.max(p.parpado,.71*arco(t,.26,.33,.35,.42));
+        p.sonrisa=Math.min(1,p.sonrisa+.28*c);
+      }else{
+        p.pecho=Math.min(.1,Math.max(-.1,p.pecho+mezcla*(.024*a-.037*b)));
+        p.alto=Math.min(.22,Math.max(-.22,p.alto+mezcla*(.084*b-.048*c)));
+        p.vistaY+=.096*fuera-.072*vuelve;
+        p.parpado=Math.max(p.parpado,.96*arco(t,.29,.4,.57,.74));
+        p.boca=Math.max(p.boca,.31*b);
+      }
+    }
     p.acento+=(fuerza*(.82*a-.51*b+.75*c)-p.acento)*mezcla;
     sigue=!!t || Math.abs(p.giro)+Math.abs(p.alto)+Math.abs(p.lado)+
       Math.abs(p.acento)+Math.abs(p.pecho)>.0001;

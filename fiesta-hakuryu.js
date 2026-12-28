@@ -353,8 +353,10 @@
       }
     };
     let voz = 0, hablando = false;
+    const diccion={aire:0,redondeo:0,cierre:0};
     const hablar = dt => {
-      const sonido = K.VOZ?.mouth?.('hakuryu') || 0;
+      const pulso=K.VOZ?.mouth?.('hakuryu',diccion)||0;
+      const sonido=pulso*(1-.53*diccion.aire)*(1-.23*diccion.redondeo)*(1-.19*diccion.cierre);
       // La mandíbula abierta al inspirar no equivale a voz y no debe cortar el gesto.
       hablando = sonido > 0;
       const volumen = sonido || (apertura > .001 ? apertura : 0);
@@ -609,7 +611,7 @@
         legPose(); }
       hablar(dt);
       ondula(bigotes[0], -1); ondula(bigotes[1], 1);
-      bend(R, mesh, Lc, sc, roll, D, g.userData.enCabeza); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
+      bend(R, mesh, Lc, sc, roll, D, g.userData.tocado || g.userData.enCabeza); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // Las chispas nacen en el lomo y se apagan al acercarse a la cara.
       if (!pts.visible) return;
       cara.subVectors(Lc[0], Lc[1]).normalize().multiplyScalar(R.snA * sc * .74).add(Lc[0]);

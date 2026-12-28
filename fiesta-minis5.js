@@ -161,7 +161,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     const cerrarBancos = F.bancos(st,sc,P,W,5,(p,x,y,z)=>p.g.position.set(x,y,z+.4));
     const tg = F.tags(st, P.map(p => p.line), 'sm'); P.forEach(p => p.line.userData.tagY = 1.6);
     // El reto consiste en soltar a tiempo. La primera ronda admite más margen.
-    const RATE = .42, H = 2.3, BRAKE = RATE / .45, DRIFT = RATE * .45 / 2; // nivel 1 = tope del farol
+    const RATE = .42, H = 2.3, frenada = (st.edicion==='g:farolhumo') ? .71 : .45, BRAKE = RATE / frenada, DRIFT = RATE * frenada / 2; // nivel 1 = tope del farol
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.v = RATE; p.mon.userData.lean = 0; act(p.mon, 'idle'); K.noise && K.noise(0, .3, .05, 1600); /* «pff»: el humo sale */ };
     const off = holdPads(S0.pl, (i, d) => { const p = P[i]; if (p.done || !st._fzGo) return; if (d && !p.hold && p.lvl === 0) { p.hold = true; p.mon.userData.mood?.('focus',1.15); C.tone(300, 0, .2, 'sine', .04, 500); } else if (!d) release(i); });
     const pulso = G.FZ_COMPAS(S0.pl);
@@ -416,7 +416,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
       p.cool = .12; p.dip = 1; p.grace = 0;
       if (p.ready) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
         if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
-        else if (p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
+        else if ((st.edicion==='g:cucharon') || p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
       else {
         // Un toque al borde solo interrumpe el gesto. Cuando se está
         // apuntando al letrero incorrecto, sí hay un baño completo.
@@ -767,7 +767,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       if (round.oni) {
         // Una sola ventana para todos evita que el orden de lectura del mando decida el +2.
         if (round.hit.length === 1) round.primero = now;
-        const g = now - round.primero <= 70 ? 2 : 1;
+        const g = now - round.primero <= ((st.edicion==='g:omikuji') ? 250 : 70) ? 2 : 1;
         p.pts += g; C.sfx.hit(); mark(i, '+' + g, true);
         p.mon.userData.mood?.(g===2?'wow':'smile',.58);
         setTimeout(() => { if (st._fzGo) st.burst(new TH.Vector3(round.d.x, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280);

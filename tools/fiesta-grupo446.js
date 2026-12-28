@@ -27,7 +27,7 @@ for (let k=700;k<=1500;k++) {
 // Un solo salto guardado, nunca durante el aturdimiento. La izquierda también vale.
 const salto = fuente('fiesta-minis','arbol','const hop = (i, s)', 'let activo = false');
 const trepador = {busy:.08,stun:0,lv:0,br:[[{},{}]],mon:{userData:{}}};
-const hop = vm.runInNewContext(salto+'hop',{P:[trepador],safe:[null,0],LV:1,C:{sfx:{hop(){}}}});
+const hop = vm.runInNewContext(salto+'hop',{st:{},P:[trepador],safe:[null,0],LV:1,C:{sfx:{hop(){}}}});
 hop(0,1);
 assert.equal(trepador.reserva,undefined);
 trepador.busy = .05;
@@ -42,12 +42,12 @@ hop(0,1);
 assert.equal(trepador.reserva,null);
 
 const taiko = fuente('fiesta-minis2','taiko','const bpm = 116','// materiales compartidos');
-const notas = vm.runInNewContext(taiko+'chart');
+const notas = vm.runInNewContext(taiko+'chart',{st:{}});
 assert.equal(notas[0],1.5);
 assert.equal(notas.length,35);
 assert.ok(notas.at(-1)<19 && notas.slice(1).every((n,i)=>n-notas[i]>.25));
 const pliegues = fuente('fiesta-minis6','sensu','const seq = [];','const PAP =');
-const patron = vm.runInNewContext(pliegues+'seq',{ri:n=>Math.floor(Math.random()*n)});
+const patron = vm.runInNewContext(pliegues+'seq',{st:{},ri:n=>Math.floor(Math.random()*n)});
 for(let k=0;k<patron.length;k+=6) {
   assert.equal(patron.slice(k,k+6).reduce((a,b)=>a+b),3);
 }

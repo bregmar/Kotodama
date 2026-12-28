@@ -314,8 +314,19 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.cierre=pulso((t-.27)/.23)*(pena?.64:habla?.21:.32);
     r.consuelo=pena?pulso((t-.09)/.67):0;
     r.risa=eco*(pena?(habla?0:.39):reto?.67:.93)*amplitud;
-    r.vistaX=.089*cejas*r.sentido;
-    r.vistaY=(pena?-.094:.073)*cejas+(pena?.061:-.03)*eco;
+    // El hablante busca aprobación después del acento. Quien escucha
+    // baja la vista a su boca y vuelve a mirarle a los ojos antes del
+    // asentimiento. Un segundo pestañeo breve remata el gesto cómplice.
+    const duda=pulso((t-(habla?.31:.19))/.39);
+    const vuelve=pulso((t-(habla?.59:.51))/.36);
+    r.vistaX=(.089*cejas-.058*duda+.096*vuelve)*r.sentido;
+    r.vistaY=(pena?-.094:.073)*cejas+(pena?.061:-.03)*eco
+      -(habla?.036:.086)*duda+.057*vuelve;
+    r.atencion=Math.max(r.atencion,vuelve*(pena?.19:habla?.29:.51));
+    r.cierre=Math.max(r.cierre,pulso((t-(habla?.69:.58))/.19)*(pena?.53:reto?.19:.43));
+    r.risa=Math.min(1,r.risa+(pena?.03:.16)*vuelve*amplitud);
+    r.pecho=limitar(r.pecho+(habla?-.13:.18)*duda-.14*vuelve,1);
+    r.giro=limitar(r.giro+.047*r.sentido*pulso((t-.52)/.45),.34);
     r.alto=limitar(r.alto+r.vistaY*.62,.19);
     r.lado=limitar(r.lado+ladeo*(pena?-.54:.42)*eco,.15);
     return r;

@@ -81,19 +81,20 @@ function buhonero() {
 }
 const ficha=(nombre,nota)=>'<span class="fz-regalo"><b>'+nombre+'</b><small>'+nota+'</small></span>';
 const papel=(art,titulo,texto,pie)=>art+'<small class="feria-pie">'+pie+'</small><h3>'+titulo+'</h3><p>'+texto+'</p>';
+const modo=s=>'fz-encuentro fz-feria'+(G.FZ_NOCHE?.ver(s)?' fz-teatro':'');
 async function elegir(A,i,art,titulo,texto,botones,cpu) {
   const {S:s}=A;
   if(!A.human(i))return cpu;
   s.who=i;
   const pie='<span style="color:'+tintas[i]+'">'+A.esc(s.pl[i].name)+'</span> · Ronda '+s.round;
-  const resultado=await A.ask(papel(art,titulo,texto,pie),botones,[],'fz-encuentro fz-feria');
+  const resultado=await A.ask(papel(art,titulo,texto,pie),botones,[],modo(s));
   if(vivo(s)) A.sfx.hit?.();
   return resultado;
 }
 async function revelar(A,art,titulo,texto) {
   const s=A.S;
   s.who=null;
-  const o=G.FZK.ovl('<div class="modal center fz-ask fzq">'+papel(art,titulo,texto,'Fiesta Kotodama')+'</div>','fz-encuentro fz-feria');
+  const o=G.FZK.ovl('<div class="modal center fz-ask fzq">'+papel(art,titulo,texto,'Fiesta Kotodama')+'</div>',modo(s));
   try {
     A.sfx.event?.();
     await A.sleep(2350);
@@ -108,37 +109,43 @@ function asalto(vida,ataques,embiste) {
 }
 async function guardian(A,f) {
   const s=A.S, n=s.pl.length, total=n*2-1;
+  const show=G.FZ_NOCHE?.ver(s), nombre=show?.nombre||'Goro';
   let vida=total;
   const peligro=Math.random()<.5?0:1;
   const orden=s.ord?.length===n?s.ord:s.pl.map((_,i)=>i);
   for(let k=0;k<2&&vida;k++){
     const golpe=k===peligro, acciones=[];
+    show?.actualizar(golpe?1:0);
     for(const i of orden) {
       const cubierto=acciones.includes(1), pendientes=n-acciones.length;
       const pista=golpe?(cubierto?'Escudo listo. ¡Todos al ataque!':'¡Embestida! Hace falta un escudo o recupera 2.'):'¡Está cansado! Es momento de atacar.';
-      const op=await elegir(A,i,demonio(vida,Number(golpe),total),'Todos contra Goro · '+(k+1)+'/2',
-        pista+' Le quedan '+vida+' de fuerza.',
+      const op=await elegir(A,i,demonio(vida,Number(golpe),total),'Contra '+nombre+' · '+(k+1)+'/2',
+        pista+(show?'<meter min="0" max="'+total+'" value="'+vida+'"></meter>':' Le quedan ')+vida+' de fuerza.',
         [ficha('Golpe','Resta 1'),ficha('Escudo',cubierto?'Ya está cubierto':'Protege al grupo')],
         golpe&&!cubierto&&pendientes===1?1:0);
       if(!vivo(s))return;
       acciones.push(op);
+      show?.actualizar(op?1:2);
       A.act(s.pl[i].obj,op?'bow':'fist',.85);
     }
     vida=Math.min(total,asalto(vida,acciones,golpe));
+    show?.actualizar(vida?2:3);
     G.FZ_FINAL?.snd?.taiko?.(0,.73);
     if(!k&&vida)await revelar(A,demonio(vida,Number(!golpe),total),
-      golpe&&!acciones.includes(1)?'Goro recuperó fuerzas':'¡Juntos sumamos!',
+      golpe&&!acciones.includes(1)?nombre+' recuperó fuerzas':'¡Juntos sumamos!',
       'Le quedan '+vida+' de fuerza. '+(!golpe?'En la próxima, que alguien proteja.':'Ahora descansa. ¡A por él!'));
     if(!vivo(s))return;
   }
   f.victoria=vida===0;
-  if(f.victoria) s.pl.forEach((p,j)=>{A.addF(j,2);A.act(p.obj,'cheer',2);});
-  await revelar(A,demonio(vida,0,total),f.victoria?'¡Guardianes del festival!':'Goro se despide',
-    f.victoria?'Todos ganan 2 fichas. ¡Ahora volvéis a ser rivales!':'Esta vez resistió. Nadie pierde fichas.');
+  const lider=Math.max(...s.pl.map(p=>p.lan||0));
+  if(f.victoria) s.pl.forEach((p,j)=>{A.addF(j,p.lan<lider?2:1);A.act(p.obj,'cheer',2);});
+  await revelar(A,demonio(vida,0,total),f.victoria?'¡Guardianes del festival!':nombre+' se despide',
+    f.victoria?'Una ficha por persona. Si tienes menos sellos que el líder, ganas dos.':'Esta vez resistió. Nadie pierde fichas.');
 }
 const deseos=['Que lluevan fichas','Que me protejan','Que gane mi grupo'];
 async function deseo(A,f) {
-  const s=A.S, tiras=[];
+  const s=A.S, tiras=[], dedicatorias=['en el cielo','junto al río','con mis amigos'];
+  f.firmas=[];
   for(let i=0;i<s.pl.length;i++){
     const k=await elegir(A,i,ramas(tiras),'Tanabata · Escribe un deseo',
       'Elige qué escribir en tu cinta. Una estrella cumplirá un deseo.',
@@ -146,30 +153,41 @@ async function deseo(A,f) {
       s.pl[i].f<12?0:Math.random()<.5?1:2);
     if(!vivo(s))return;
     tiras.push(k);
+    G.FZ_NOCHE?.ver(s)?.actualizar(2,tiras.length);
+    const sello=G.FZ_NOCHE?await elegir(A,i,ramas(tiras),'Tu cinta · '+deseos[k],
+      'Elige el dibujo con el que firmarás tu deseo.',
+      [ficha('Luna','En el cielo'),ficha('Carpa','Junto al río'),ficha('Grullas','Con amigos')],i%3):0;
+    if(!vivo(s))return;
+    f.firmas.push(sello);
+    G.FZ_NOCHE?.ver(s)?.actualizar(2,tiras.length);
   }
   const j=Math.floor(Math.random()*tiras.length), k=tiras[j];
   f.cintas=tiras; f.estrella=j;
+  G.FZ_NOCHE?.ver(s)?.actualizar(3,tiras.length);
   if(!k)A.addF(j,3);
   else if(k===1)s.pl[j].deseoFeria=true;
   else s.pl.forEach((p,i)=>A.addF(i,1));
   A.act(s.pl[j].obj,'cheer',2);
   G.FZ_FINAL?.snd?.chime?.(.04);
   await revelar(A,ramas(tiras,j),'La estrella de '+A.esc(s.pl[j].name),
-    '«'+deseos[k]+'». '+['Gana 3 fichas.','La próxima roja no le quita fichas.','Todos ganan una ficha.'][k]);
+    '«'+deseos[k]+', '+dedicatorias[f.firmas[j]]+'». '+['Gana 3 fichas.','La próxima roja no le quita fichas.','Todos ganan una ficha.'][k]);
 }
 async function puesto(A,f) {
   const s=A.S, i=mercado(s);
   if(i==null)return;
   const p=s.pl[i];
   const opciones=[ficha('Guardar','No gastar'),ficha('Sandalias','+2 con 1, 2 o 3'),ficha('Capa','Evita rojo o zorro')];
+  const local=G.FZ_NOCHE?.ficha(s)[3], precio=2+(s.round+s.bi)%2;
+  if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · +1 paso'));
   const k=await elegir(A,i,buhonero(),'El bazar de Kogane',
-    'Tienes '+p.f+' fichas. Por 2, elige una ventaja para esta ronda. Las sandalias solo sirven con el dado normal.',
-    opciones,p.f>5?1:0);
+    'Tienes '+p.f+' fichas. Capa o sandalias por 2. Dura una ronda. Los pasos extra solo con dado normal.',
+    opciones,p.f>=2+(G.FZ_ECONOMIA?.reserva(s,p)??4)?1:0);
   if(!vivo(s)||!k||p.f<2)return;
-  A.addF(i,-2);
+  if(k===3&&p.f<precio)return;
+  A.addF(i,k===3?-precio:-2);
   p.feria={r:s.round,k};
-  await revelar(A,buhonero(),A.esc(p.name)+' elige '+(k===1?'las sandalias':'la capa'),
-    k===1?'Si saca 1, 2 o 3 con el dado normal, avanza 2 pasos más.':'Esta ronda queda a salvo del zorro o de una roja.');
+  await revelar(A,buhonero(),A.esc(p.name)+' elige '+(k===1?'las sandalias':k===3?local:'la capa'),
+    k===3?'Avanzas un paso más con cualquier tirada normal.':k===1?'Si saca 1, 2 o 3 con el dado normal, avanza 2 pasos más.':'Esta ronda queda a salvo del zorro o de una roja.');
 }
 function usar(s,p,t,n) {
   if(!activo())return;
@@ -179,26 +197,75 @@ function usar(s,p,t,n) {
   }
   const f=p.feria;
   if(!f||f.r!==s.round)return;
+  if(t==='dado'&&f.k===3){delete p.feria;return {nombre:G.FZ_NOCHE?.ficha(s)[3]||'Reliquia',extra:1};}
   if(t==='dado'&&f.k===1&&n<=3){delete p.feria;return {nombre:'Sandalias de Kogane',extra:2};}
   if(f.k===2&&(t==='red'||t==='fox')){delete p.feria;return {nombre:'Capa de Kogane'};}
 }
 function insignia(s,p) {
   if(!activo())return '';
   const f=p.feria?.r===s.round?p.feria.k:0;
-  return !f&&!p.deseoFeria?'':'<s class="fz-don" title="'+(f===1?'Sandalias':f===2?'Capa':'Deseo de Tanabata')+'"><svg viewBox="0 0 32 32"><path fill="currentColor" d="'+(f===1?'M1 12H12V1H20V12H31V20H20V31H12V20H1Z':'M16 1L29 6V15Q29 25 16 31Q3 25 3 15V6Z')+'"/></svg></s>';
+  return !f&&!p.deseoFeria?'':'<s class="fz-don" title="'+(f===1?'Sandalias':f===2?'Capa':f===3?'Reliquia':'Deseo de Tanabata')+'"><svg viewBox="0 0 32 32"><path fill="currentColor" d="'+(f===1?'M1 12H12V1H20V12H31V20H20V31H12V20H1Z':'M16 1L29 6V15Q29 25 16 31Q3 25 3 15V6Z')+'"/></svg></s>';
+}
+// Los dos actos de la noche se intercalan sin desplazar otra cita.
+function noches(n,dias) {
+  if(n<8)return;
+  for(const [k,x] of [['desfile',.36],['faroles',.67]]){
+    if(Object.values(dias).includes(k))continue;
+    const libre=Array.from({length:n-2},(_,i)=>i+2).filter(i=>!dias[i]);
+    libre.sort((a,b)=>Math.abs(a-x*n)-Math.abs(b-x*n));
+    if(libre.length)dias[libre[0]]=k;
+  }
+}
+async function desfile(A,f){
+  const s=A.S;
+  const aptas=s.nodes.flatMap((v,i)=>v.k==='blue'||v.k==='red'?[i]:[]);
+  if(!aptas.length)return;
+  const offset=Math.floor(Math.random()*aptas.length),n=Math.min(6,aptas.length);
+  f.luces=Array.from({length:n},(_,i)=>aptas[(offset+Math.floor(i*aptas.length/n))%aptas.length]);
+  f.hasta=s.round+1;
+  G.FZ_NOCHE.cortejo(s,f,true);
+  await A.banner('<b>El desfile de los cien espíritus</b><small>Dos rondas bajo los aros de oro. El rojo protege y el azul vale dos.</small>',3450,'gold nb');
+}
+function premio(s,p,t){
+  const f=s.mec?.feria;
+  return activo()&&f?.hasta>=s.round&&f.luces?.includes(p.pos)&&s.nodes[p.pos]?.k===t;
+}
+async function faroles(A,f){
+  const s=A.S, color=['de coral','de jade','de ámbar'];
+  f.faroles=[];
+  for(let i=0;i<s.pl.length;i++){
+    const j=await elegir(A,i,ramas(f.faroles),'Festival de los faroles','¿Dónde se esconde el tesoro? Elige tu luz y déjala volar.',
+      [ficha('Coral','Al oeste'),ficha('Jade','Al norte'),ficha('Ámbar','Al este')],Math.floor(Math.random()*3));
+    if(!vivo(s))return;
+    f.faroles.push(j);
+    A.act(s.pl[i].obj,'cheer',1);
+  }
+  const tesoro=Math.floor(Math.random()*3);
+  f.tesoro=tesoro;
+  const ganan=[];
+  f.faroles.forEach((j,i)=>{if(j===tesoro){ganan.push(A.esc(s.pl[i].name));A.addF(i,2);}});
+  G.FZ_NOCHE.cortejo(s,f,false);
+  G.FZ_FINAL?.snd?.chime?.(.05);
+  await A.banner('<b>El tesoro '+color[tesoro]+'</b><small>'+(ganan.length?ganan.join(' · ')+' · +2 fichas':'Nadie acertó esta noche')+'</small>',3200,'gold nb');
+}
+function restaurar(s){
+  const f=s.mec?.feria;
+  if(activo()&&f?.hasta>=s.round)G.FZ_NOCHE?.cortejo(s,f,null);
 }
 async function ronda(A) {
   const s=A.S;
   if(!activo()||s.test||!s.mec||s.pl.length<2||!vivo(s))return;
   const f=s.mec.feria ||= {agenda:agenda(s.rounds,Math.floor(Math.random()*6))};
+  if(G.FZ_NOCHE)noches(s.rounds,f.agenda);
   const k=f.agenda[s.round];
   if(!k||f.hecho===s.round)return;
   const quien=s.who,rapido=s.fastCpu;
   s.fastCpu=false;
+  const show=ferias.includes(k)&&G.FZ_NOCHE?.abrir(s,k);
   try {
-    await ({guardian,deseo,puesto})[k](A,f);
+    await ({guardian,deseo,puesto,desfile,faroles})[k](A,f);
     if(vivo(s)){f.hecho=s.round;A.hud();}
-  } finally {s.who=quien;s.fastCpu=rapido;}
+  } finally {if(show)show.cerrar();s.who=quien;s.fastCpu=rapido;}
 }
-G.FZ_FERIA={agenda,asalto,mercado,ronda,usar,insignia};
+G.FZ_FERIA={noches,premio,restaurar,agenda,asalto,mercado,ronda,usar,insignia};
 })();

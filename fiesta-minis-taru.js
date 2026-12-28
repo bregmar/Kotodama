@@ -169,7 +169,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
     const anc = P.map((p, i) => { const a = new TH.Object3D(); a.position.set(PX + (tall ? 1.15 : 1.25), yL(i) + Math.min(.62, p.hh * .5), zL(i)); a.userData.tagY = .001; sc.add(a); return a; });
     const tg = F.tags(st, anc, 'fz-tmid fz-fair'); const tagOf = (p) => `<b style="color:#31224b">${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
     // ritmo de barriles: igual para todos (misma secuencia en cada carril)
-    const plan = []; { let t = .6; while (t < D - 1.2) { const s = 6.2 + t * .13, big = t > 6 && Math.random() < .22, dbl = t > 9 && !big && Math.random() < .28; plan.push({ t, s, big, li: Math.floor(Math.random() * LABELS.length) }); if (dbl) plan.push({ t: t + rnd(.95, 1.1), s, big: false, li: Math.floor(Math.random() * LABELS.length) }); t += (dbl ? 1.25 : 0) + rnd(1.05, 1.9) * (1 - t / 75); } }
+    const plan = []; { let t = .6; while (t < D - 1.2) { const s = 6.2 + t * .13, big = t > 6 && Math.random() < ((st.edicion==='g:taru') ? .51 : .22), dbl = t > 9 && !big && Math.random() < ((st.edicion==='g:taru') ? .12 : .28); plan.push({ t, s, big, li: Math.floor(Math.random() * LABELS.length) }); if (dbl) plan.push({ t: t + rnd(.95, 1.1), s, big: false, li: Math.floor(Math.random() * LABELS.length) }); t += (dbl ? 1.25 : 0) + rnd(1.05, 1.9) * (1 - t / 75); } }
     plan.sort((a, b) => a.t - b.t);
     // La rampa se recorre a distintas velocidades. Separar las llegadas,
     // no solo las salidas, para poder aterrizar entre barriles consecutivos.

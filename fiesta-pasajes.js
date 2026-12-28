@@ -11,6 +11,8 @@ const oro=0xffbf49, crema=0xffecb0, vino=0x742343, noche=0x162243, jade=0x147676
 const caminos=new WeakMap();
 const mapa=S=>G.FZ_BOARDS[S.bi]?.id;
 const pistas={
+  ginkakuji:'Una vez por partida dos barcas llegan al estanque con dados de oferta.',
+  kasuga:'Busca el mercado de luciérnagas entre los faroles del lago.',
   kinkakuji:'Con tres casillas azules entre todos reunís tres carpas de oro. ¡Mirad el lago!',
   chureito:'Cuando el Fuji florezca, busca en los cruces las pasarelas de pétalos.',
   shibuya:'De noche aparece el andén secreto. Recuerda el dibujo de tu billete.'
@@ -35,7 +37,8 @@ function puente(S,origen,meta){
   raiz.name='Sendero de sakura';
   raiz.rotation.y=Math.atan2(dx,dz);
   raiz.position.set(a.x,0,a.z);
-  const altura=u=>lerp(a.y,b.y,u)+.3+4.85*sin(PI*u)**1.28;
+  let balance=0;
+  const altura=u=>lerp(a.y,b.y,u)+.3+4.85*sin(PI*u)**1.28+balance;
   const borde=.93/L;
   for(let i=0;i<28;i++){
     const u=lerp(borde,1-borde,i/28),v=lerp(borde,1-borde,(i+1)/28);
@@ -64,12 +67,14 @@ function puente(S,origen,meta){
     const u=((x-a.x)*dx+(z-a.z)*dz)/(L*L);
     return u>0&&u<1&&Math.hypot(x-a.x-dx*u,z-a.z-dz*u)<.94+1.63*s&&y+4.15*s>altura(u);
   });
+  const quieto=calma()||localStorage.kFzRutas==='0';
   let retorno=false,abierto=false;
-  function mostrar(){
+  function mostrar(t){
     const visible=retorno||abierto;
     if(visible!==raiz.visible)for(const p of cerca)p.pasaje=visible;
     raiz.visible=visible;
     if(!raiz.visible)return;
+    if(Number.isFinite(t)&&!quieto)raiz.position.y=balance=.16*sin(1.4*t+origen);
     flechas[0].visible=!S.rev;flechas[1].visible=!!S.rev;
   }
   function cambiar(estado){
@@ -104,7 +109,7 @@ function restaurar(S){
     if(!G.FZ_FX2||!extremos.every(par=>par.every(k=>S.pts?.[k]&&S.prv?.[k])))return;
     const anterior=S.bridge;
     v=extremos.map(([a,b])=>puente(S,a,b));caminos.set(S,v);
-    S.st.upd.push(()=>v.forEach(p=>p.mostrar()));
+    S.st.upd.push(t=>v.forEach(p=>p.mostrar(t)));
     S.bridge={turn:(...args)=>anterior?.turn?.(...args),place(...args){
       if(!v.some(p=>p.atravesar(...args)))anterior?.place?.(...args);
     }};
@@ -118,6 +123,8 @@ function esPuente(S,a,b){
 }
 function preparar(S,i){
   const id=mapa(S),p=S.pl[i], semilla=S.mec.rito?.semilla??S.seed??0;
+  if((id==='ginkakuji'||id==='kasuga')&&S.round>=Math.max(2,Math.floor(S.rounds*.4)))
+    return G.FZ_RUTAS?.mercado(S,i,id);
   if(id==='kinkakuji'&&S.mec.azules>=3){
     const todos=S.pl.every(q=>q.abrigoRuta);
     return {
@@ -139,7 +146,7 @@ function preparar(S,i){
     const acierto=semilla%2,billete=acierto?'Billete del sol':'Billete de la luna';
     const destino=semilla%4<2?'Bahía de las medusas':'Puerto de los faroles';
     return {
-      id:'nocturno',acierto,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
+      id:'nocturno',acierto,medusas:semilla%4<2,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
       ficha:['夜','El último tren de Shibuya',billete,null,'Andén de medianoche','Próxima parada desconocida'],
       plan:{texto:(calma()?billete+'. ':'Busca el símbolo de tu billete. ')+'Si aciertas, todos ganan 2 fichas.',
         opciones:['Vagón de la luna','Vagón del sol'],bloqueos:[],
@@ -152,6 +159,7 @@ async function turno(i,A){
   try{
     const d=S.mec.pasajes;
     if(d){
+      if(d.id==='mercado'&&activo())await G.FZ_RUTAS?.oferta(S,i,A,d);
       if(d.id==='floracion'&&d.aviso!==S.round){
         const k=abrir(S,S.round),previo=abrir(S,S.round-1);d.aviso=S.round;
         if(k!==previo){
@@ -171,6 +179,7 @@ async function turno(i,A){
     // Una sola pasada por cada señal, incluso si se gira el dispositivo
     // en mitad del viaje. Los efectos cortos respetan el volumen de Fiesta.
     const sonidos={
+      mercado:[[.23,u=>u.noise(0,.86,.055,1030)],[.64,u=>u.noise(0,.96,.06,1250)]],
       espejo:[[.28,u=>{u.noise(0,.6,.073,460);u.tone(236,.09,.36,'sine',.05,920);}],
         [.925,u=>u.noise(0,.49,.058,1450)]],
       nocturno:[[.14,u=>u.noise(0,.78,.042,750)],
@@ -186,8 +195,11 @@ async function turno(i,A){
       while(siguiente<sonidos.length&&t>=sonidos[siguiente][0])sonidos[siguiente++][1](u);
     };
     pasaje.elegir=op=>{
-      if(!valido(S)||S.mec.pasajes||![0,1].includes(op)||pasaje.plan.bloqueos[op])return false;
-      S.mec.pasajes={id:pasaje.id,ronda:S.round,op,aviso:S.round};
+      if(!valido(S)||S.mec.pasajes||!Number.isInteger(op)||op<0||op>=pasaje.plan.opciones.length||pasaje.plan.bloqueos[op])return false;
+      if(pasaje.comprar&&!pasaje.comprar(op))return false;
+      S.mec.pasajes={id:pasaje.id,ronda:S.round,op,aviso:S.round,viajero:i};
+      if(pasaje.id==='mercado')S.mec.pasajes.compras={[i]:op};
+      if(pasaje.bitacora)S.mec.pasajes.itinerario=pasaje.bitacora;
       if(pasaje.id==='floracion')restaurar(S);
       return true;
     };
@@ -195,6 +207,8 @@ async function turno(i,A){
       if(pasaje.id==='espejo'&&!op)S.pl.forEach(p=>p.abrigoRuta=true);
       if((pasaje.id==='espejo'&&op)||(pasaje.id==='nocturno'&&op===pasaje.acierto))
         S.pl.forEach((_,j)=>a.addF(j,2));
+      if(pasaje.id==='nocturno'&&pasaje.bitacora?.auxilio&&op!==pasaje.acierto)
+        S.pl.forEach((_,j)=>a.addF(j,1));
       a.hud();a.focus(i);
     };
     // Una sesión que ya perdió un contexto conserva todas las decisiones

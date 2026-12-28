@@ -26,7 +26,7 @@ for (const pj of ['neko','kitsune','ryu','hakuryu']) {
   }
   hueso(obj,'Head',0,.73);
   obj.userData={h:1,pj,gaze:.04,hold:false,flyer:pj==='hakuryu',has:()=>true,
-    saludoEquipo(t,lado,k){this.equipo=t == null ? null : [t,lado,k];},
+    saludoEquipo(t,lado,k,venia){this.equipo=t == null ? null : [t,lado,k,venia];},
     act(nombre){this.accion=nombre;},mood(gesto){this.expresion=gesto;}};
   obj.position.x=1.8*p.pl.length;
   obj.rotation.y=p.pl.length*-1.56;
@@ -103,6 +103,24 @@ for (const [n,i] of [[3,0],[2,3],[1,2],[1,3]]){
   abrir(n,i);paso(642);assert(panel.encuentro);salir();
 }
 assert.equal(retiradas,5);
+assert.equal(cache,1);
+// Una anatomía larga o un tocado no deben obligar al compañero a
+// abrazarse. La primera venia precede a la réplica y el gesto se suelta.
+for(const pj of ['ryu','hakuryu','raijin','samurai','geisha','grulla','fenix','tengu']){
+  const x=p.pl[3], original=x.obj.userData.pj;
+  x.c.pj=x.obj.userData.pj=pj;x.obj.userData.flyer=pj==='hakuryu';
+  abrir(2,3);
+  for(const ms of [580,750,900,1040,1260]){
+    paso(ms);
+    const duo=[p.pl[0],x].map(j=>j.obj.userData.equipo).sort((a,b)=>b[1]-a[1]);
+    assert(duo.every(v=>v[2]===0&&v[3]>=0&&v[3]<=1),pj);
+    if(ms===750)assert(duo[0][3]>duo[1][3],pj);
+    if(ms===900)assert(duo.every(v=>v[3]>.89),pj);
+    if(ms===1260)assert(duo.every(v=>v[3]===0),pj);
+  }
+  salir();
+  x.c.pj=x.obj.userData.pj=original;x.obj.userData.flyer=true;
+}
 assert.equal(cache,1);
 for(const n of [4,1]){abrir(n);assert(!panel.encuentro);salir();}
 abrir(2,0,true);assert(!panel.encuentro);salir();

@@ -128,7 +128,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
         if ((sx-k*dx)**2+(sy-k*dy)**2<=BW*BW/4) {p.cubierto[i]=1;p.tinta++;}
       }
     };
-    const BW = .3 * IR * 2; // ancho del pincel (como antes: 0.3 del radio)
+    const BW = ((st.edicion==='g:ojos') ? .38 : .3) * IR * 2; // ancho del pincel (como antes: 0.3 del radio)
     // El ancho real del pincel cuenta. Anticipar el derrame sin volver a
     // leer píxeles durante la partida, incluso con cuatro pinceles a la vez.
     const borde = p => {

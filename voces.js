@@ -417,6 +417,15 @@
   // vocal, el acento y la cantidad de aire. Se articulan en la garganta
   // del personaje, antes de medir la apertura de su boca.
   const gestosDeRonda={
+    // Saludo nasal que se abre en dos vocales, réplica ascendente y
+    // pequeño suspiro de alivio al coincidir en una casilla.
+    saludo: [1.84,[[0,.47,.84,1.03,.08,.42,.74,.47,.75],
+                  [.32,.79,.99,1.18,.16,.88,1.10,1,.74],
+                  [.66,1,1.13,.98,.02,.59,1.26,.52,1.36]]],
+    pregunta:[1.72,[[0,.58,1.03,.86,.04,.52,.85,.78,.67],
+                    [.45,1,.94,1.34,.05,.78,1.35,1,1.85]]],
+    alivio: [1.88,[[0,.47,.83,1.23,.04,.68,.82,.62,1.75],
+                  [.32,1,1.19,.79,.09,1.05,.96,1,2.6]]],
     risa:   [1.91,[[0,.46,1.04,1.22,.09,.87,1.16,.82,1.9],
                    [.37,.77,1.16,1.03,.15,1.06,1.02,1,1.4],
                    [.67,1,1.02,.94,.09,.98,.91,.49,2.2]]],
@@ -461,10 +470,14 @@
       };
     }
     const grave=formante(111), brillo=formante(170), nasal=formante(94);
+    // La apertura de labios pertenece al mismo búfer que la voz. Se
+    // conserva en la misma rejilla a 40 Hz y cae junto con la caché.
+    const labiosVoz=verso?new Uint8Array(Math.ceil(x.length/400)+1):null;
+    const brilloOral=verso?formante(270):null;
     // Transición de una consonante nasal a la vocal. Los personajes
     // ligeros articulan antes. Una respuesta cierra los labios al final.
     const ataque=.26-hz*.00035, final=responde ? .65 : .82;
-    let deriva=0, soplido=0;
+    let deriva=0, soplido=0, caudal=0, abierto=.45, anteriorGlotis=0;
     let fase=0, semilla=hz, pico=.001;
     for (let i=0;i<x.length;i++) {
       const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
@@ -476,10 +489,12 @@
         for(const sil of verso[1]){
           if(frase<sil[0]||frase>sil[1])continue;
           const t=(frase-sil[0])/(sil[1]-sil[0]), seno=Math.sin(Math.PI*t);
-          const w=seno*seno*sil[7];
+          // La entrada es más rápida que la salida. El formante se
+          // desplaza hacia la próxima vocal antes de cerrar la glotis.
+          const w=seno*seno*(1.35-.70*t)*sil[7];
           peso+=w;
           tonica+=w*(sil[2]+(sil[3]-sil[2])*t+sil[4]*seno);
-          baja+=w*sil[5]; alta+=w*sil[6];
+          baja+=w*sil[5]*(.9+.21*t); alta+=w*sil[6]*(1.11-.18*t);
           exhala+=w*sil[8]*(1.59-.95*t);
         }
         const inv=1/Math.max(.00001,peso);
@@ -487,6 +502,8 @@
         tonica+=vibrato*arco*Math.sin(tau*i*ritmo/fs)+(responde?.09-.22*u:0);
         baja*=inv; alta*=inv; exhala*=inv*aireExtra;
         boca=Math.min(1,.18+1.14*Math.sqrt(peso));
+        abierto+=.004*(baja-abierto);
+        if(i%400===0)labiosVoz[i/400]=Math.round(255*Math.max(0,Math.min(1,(1.01-abierto)*1.97)));
       }
       const corte=forma ? forma[3]*Math.exp(-138*(u-.48)**2) : 0;
       const tono=verso ? tonica : forma ? forma[0]+u*(forma[1]-forma[0])+arco*forma[2]-.215*corte :
@@ -499,16 +516,32 @@
       const ancho=verso?apertura+.12*(1-boca):.69-.12*boca;
       const pulso=fase<ancho ? Math.sin(tau*fase/ancho)*(.8+.2*Math.sin(Math.PI*fase/ancho)) : 0;
       const soplo=aire*(ruido-soplido)*(1.25-.94*boca)*(verso ? exhala : forma ? forma[4] : 1);
-      const voz=pulso+soplo;
+      let voz=pulso+soplo;
+      if(verso){
+        // Dos fases de glotis. Entrada progresiva, salida más corta.
+        // Derivar el flujo da relieve al cierre sin un salto de presión.
+        const u=fase/ancho, mitad=.62+.11*(1-boca);
+        const a=u<mitad?u/mitad:(1-u)/(1-mitad);
+        const flujo=u<1?a*a*(3-2*a):0;
+        const excitacion=(flujo-anteriorGlotis)*fs*ancho/(hz*3.6);
+        anteriorGlotis=flujo;
+        caudal+=.39*(excitacion-caudal);
+        voz=.46*pulso+.62*caudal+soplo*(1+.62*flujo);
+      }
       const cuerpo=grave(i,280+((verso?f1*baja:f1)-280)*boca,voz);
       const destino=forma ? (forma[5]-1)*f2 : responde ? -160 : 190;
       const luz=brillo(i,925+((verso?f2*alta:f2+destino*u)-925)*boca,voz);
       const nariz=nasal(i,hz*1.12+64,voz);
       const gesto=verso ? peso : forma ? arco*(1-corte) : arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
       x[i]=gesto*((.34+.66*boca)*(cuerpo+.56*luz)+.35*(1-boca)*nariz+.06*voz);
+      if(verso){
+        const claridad=brilloOral(i,2220+1.42*hz+185*alta,voz);
+        x[i]+=.29*gesto*boca*claridad;
+      }
       pico=Math.max(pico,Math.abs(x[i]));
     }
     for (let i=0;i<x.length;i++) x[i]*=.43/pico;
+    if(verso)envelope(b).redondeo=labiosVoz;
     if (ecos.size>=36) ecos.delete(ecos.keys().next().value);
     ecos.set(id,b); // 36 muestras mono como máximo.
     return b;
@@ -705,7 +738,7 @@
   // El segundo argumento es opcional y se reutiliza por cara. La apertura
   // escalar conserva su significado para el dragón y los demás lectores.
   const mouth = (k, diccion) => {
-    if (diccion) diccion.aire = diccion.acento = 0;
+    if (diccion) diccion.aire = diccion.acento = diccion.redondeo = diccion.cierre = 0;
     const tail = labios[labios.length - 1];
     if (!tail) return null;
     if (tail.a.state === 'closed') { labios = []; return null; }
@@ -729,6 +762,12 @@
           // acompaña la entrada de una sílaba, sin vibrar al sostenerla.
           const a = i > 1 ? levels[i-2] : 0, b = i ? levels[i-1] : 0;
           diccion.acento = Math.max(0, nivel - (a + (b - a) * f));
+          // Una boca redonda acompaña «o» y «u». La mandíbula se
+          // prepara para cerrar una muestra antes que las comisuras.
+          const forma=v.env.redondeo;
+          if(forma)diccion.redondeo=(forma[i]+(forma[i+1]-forma[i])*f)/255;
+          const c=levels[i+1],d=levels[i+2]||0;
+          diccion.cierre=Math.max(0,nivel-c-(d-c)*f);
         }
         return nivel;
       }

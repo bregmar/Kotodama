@@ -273,7 +273,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       brillo.opacity = .92 + .08 * Math.sin(t * 4);
       P.forEach(p => {
         p.poza = pozas.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 <= CS * CS / 4);
-        p.cd = Math.max(0, p.cd - dt * (p.poza ? 2 : 1)); pads.cd(p.i, 1 - p.cd / 3.2);
+        p.cd = Math.max(0, p.cd - dt * (p.poza ? ((st.edicion==='e:taue') ? 3 : 2) : 1)); pads.cd(p.i, 1 - p.cd / 3.2);
         if (p.agua > 0) {
           p.agua = Math.max(0,p.agua-dt);
           p.onda.visible = p.agua > 0;
@@ -293,7 +293,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       for (const p of P) if (p.marco) {
         p.marco.visible = !p.cd;
         const k = p.cd ? 0 : parcela(p);
-        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? (p.poza ? 'Agua ×2' : Math.ceil(p.cd) + ' s') : k ? (p.rivales ? 'Recupera +' : 'Salta +') + k : 'Avanza');
+        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? (p.poza ? ((st.edicion==='e:taue') ? 'Agua ×3' : 'Agua ×2') : Math.ceil(p.cd) + ' s') : k ? (p.rivales ? 'Recupera +' : 'Salta +') + k : 'Avanza');
       }
       for (let c = 0; c < NC; c++) if (own[c] >= 0 && grow[c] < 1) { grow[c] = Math.min(1, grow[c] + dt * 2.4); dirty.add(c); }
       flush(); [0, 1].forEach(tt => { if (cnt[tt] !== lastS[tt]) { lastS[tt] = cnt[tt]; scb.set(tt, cnt[tt]); } });

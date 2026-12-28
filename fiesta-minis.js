@@ -483,7 +483,9 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       P.push({ g, dar, cloth, rod, pump, manometro, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return;
-      p.taps++;
+      const rafaga = (st.edicion==='g:daruma') && p.valvula>0 && p.taps%10===0;
+      p.taps += rafaga ? 3 : 1;
+      if (rafaga) p.valvula = 0;
       // Una bocanada por pulsación. La aguja y la lona conservan el
       // volumen entre ciclos, incluso cuando el último queda a medias.
       p.aire = Math.min(1, (p.aire || 0) + .48);
@@ -504,7 +506,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
         // Cada diez bombeos se cierra un ciclo. No se revela el tamaño de los demás.
         const ciclo = p.taps ? (p.taps - 1) % 10 + 1 : 0;
         p.valvula = Math.max(0, (p.valvula || 0) - dt);
-        pulso(i, p.valvula ? '¡Aire! ' + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.valvula ? 'acierto' : 'toca', ciclo / 10);
+        pulso(i, p.valvula ? (st.edicion==='g:daruma' ? '¡Aire! ×3 · ' : '¡Aire! ') + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.valvula ? 'acierto' : 'toca', ciclo / 10);
         p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
         p.manometro.scale.setScalar(1 + p.valvula * .18);
         p.aire = (p.aire || 0)*Math.exp(-8*dt);
@@ -641,7 +643,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     const marcaRama = p => {
-      const pausa = p.stun > 0 ? (p.salvo ? '¡Firme! ' : 'Pausa · ') : p.ancla ? 'Seguro · ' : p.limpios ? p.limpios + '/3 · ' : '';
+      const pausa = p.stun > 0 ? (p.salvo ? '¡Firme! ' : 'Pausa · ') : p.ancla ? 'Seguro · ' : p.limpios ? p.limpios + ((st.edicion==='g:arbol') ? '/2 · ' : '/3 · ') : '';
       const record = p.lv < p.best ? ` · Máx. ${p.best}` : '';
       return `<b>${pausa}${p.lv}</b><span style="color:#593978">${record}</span>`;
     };
@@ -654,9 +656,9 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       }
       p.reserva = null; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) {
-        // Tres saltos limpios afianzan al trepador en la rama actual.
+        // Dos o tres saltos limpios afianzan al trepador en la rama actual.
         p.limpios = (p.limpios || 0) + 1;
-        if (p.limpios === 3) {
+        if (p.limpios === ((st.edicion==='g:arbol') ? 2 : 3)) {
           p.ancla = true; p.mon.userData.mood?.('smile', .52);
           st.burst(p.mon.getWorldPosition(new TH.Vector3()), ['#fffadd','#ffbe45'],8,{spd:1.25,life:380,size:.18});
           if (!p.cpu) C.tone(960,0,.16,'sine',.045);
@@ -1078,7 +1080,7 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
           foxes.forEach(f => f.eg.material.opacity = 1);
         }
       } else if (state === 'open' && stT >= 1.55) {
-        state = 'closed'; stT = 0; dur = rnd(2, 3.6);
+        state = 'closed'; stT = 0; dur = (st.edicion==='g:buda') ? (ronda%2 ? 1.3 : 4) : rnd(2, 3.6);
         setEyes(false); glow.material.opacity = 0;
         foxes.forEach(f => f.eg.material.opacity = 0);
         C.tone(590, 0, .1, 'sine', .06); C.tone(885, .08, .18, 'sine', .05);

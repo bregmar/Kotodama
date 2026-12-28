@@ -606,9 +606,9 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
     // modo 0 normal, 1 amago (se asoma a medias, se esconde y luego sale), 2 se mueve de lado a lado, 3 se da la vuelta (oni ⇄ Otafuku).
     // Cada ventana queda apartada hasta que su máscara termina: nunca se encima nada, así los dos reciben exactamente lo mismo.
     const seq = [], busy = [0, 0, 0]; let tt = .9; while (tt < 19.3) { const q = tt / 20, free = [0, 1, 2].filter(w => busy[w] <= tt);
-      const n = free.length > 1 && tt > 5 && rand() < .15 + q * .3 ? 2 : 1;
+      const n = free.length > 1 && tt > 5 && rand() < ((st.edicion==='d:mame') ? .82 : .15 + q * .3) ? 2 : 1;
       for (let j = 0; j < n && free.length; j++) { const w = free.splice(Math.floor(rand() * free.length), 1)[0], good = rand() < .24, r = rand();
-        const mode = tt < 3 ? 0 : r < .2 ? 1 : r < .5 ? 2 : r < .64 && tt > 7 ? 3 : 0; let life = Math.max(.42, .85 - q * .4 + rand() * .25); if (mode === 1) life += .5; if (mode === 3) life = Math.max(life, 1.15);
+        const mode = tt < 3 ? 0 : r < .2 ? 1 : r < .5 ? 2 : r < .64 && tt > 7 ? 3 : 0; let life = Math.max(.42, .85 - q * .4 + rand() * .25) + ((st.edicion==='d:mame') && n===2 ? .24 : 0); if (mode === 1) life += .5; if (mode === 3) life = Math.max(life, 1.15);
         seq.push([tt, w, good ? 'good' : 'oni', life, mode, rand() < .5 ? 'aka' : 'ao', life * (.4 + rand() * .2)]); busy[w] = tt + life + .5; }
       tt += Math.max(.2, .5 - q * .28 + rand() * .28); }
     // El primer frijol resuelve la jugada. Los otros dos son la estela del lanzamiento.
@@ -834,7 +834,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       if (lh && rh) sc.add(pole); else { pole.rotation.z = Math.PI / 2; pole.position.y = .8; piv.add(pole); }
       P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.76, .9)), cd: 0 }); }
     // ráfagas iguales para los dos: aviso 0.8 s antes
-    const gusts = []; let tt = 1.6; while (tt < 25) { const dir = rand() < .5 ? -1 : 1, str = .9 + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
+    const gusts = []; let tt = 1.6; while (tt < 25) { const dir = (st.edicion==='d:tronco') && gusts.length ? -gusts[gusts.length-1].dir : rand() < .5 ? -1 : 1, str = ((st.edicion==='d:tronco') ? 1.13 : .9) + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
     const wind = el('fzv-wind fzv-gust', '<b></b><svg viewBox="0 0 48 28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M3 14h41M33 4l11 10-11 10M9 6h14M15 22h10"/></svg>');
     wind.style.opacity = 0; let phase = ''; P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm fzv-balance');
     let tiempo = 0;
@@ -1017,7 +1017,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '鮨', noDress: true, d: 'Sirve el pedido e
     const wall = mesh(new TH.BoxGeometry(30, 8, .4), Mt(0xf4e6c8), 0, 4, -14); sc.add(wall); for (let x = -14; x <= 14; x += 2) { const b = mesh(new TH.BoxGeometry(.16, 8, .2), Mt(0x6b3a1e)); b.position.set(x, 4, -13.7); sc.add(b); }
     for (let k = -3; k <= 3; k++) { const nr = mesh(new TH.BoxGeometry(1.7, 1.5, .05), Mt(k % 2 ? 0x1e3a6e : 0xe0262e)); nr.position.set(k * 1.8, 6.1, -13.4); sc.add(nr); }
     if (FX2 && FX2.chochin) for (let k = -4; k <= 4; k++) { const c = FX2.chochin(.32, k % 2 ? 0xffd23a : 0xd42a1e); c.position.set(k * 2.6, 4.2, -12.8); sc.add(c); }
-    const LX = [-1.6, 1.6], SPD = 2.65, LEN = 10.4, ZR = .6, P = [], rand = seeded(ri(1e9)), plateSeed = ri(1e9);
+    const LX = [-1.6, 1.6], SPD = (st.edicion==='d:sushi') ? 3.18 : 2.65, LEN = 10.4, ZR = .6, P = [], rand = seeded(ri(1e9)), plateSeed = ri(1e9);
     const orders = []; for (let k = 0; k < 12; k++) { const L = k < 2 ? 3 : 4, o = []; while (o.length < L) { const v = Math.floor(rand() * NETA.length); if (o[o.length - 1] !== v) o.push(v); } orders.push(o); }
     // cliente: Tanuki 3D en su mesa al fondo, con las pilas de platos de cada quien
     const tbl = mesh(new TH.BoxGeometry(1.5, 1.6, 1.4), VP() ? VP().darkWoodMat() : Mt(0x6b3a1e)); tbl.position.set(0, .8, -6.4); sc.add(tbl); const tt = mesh(new TH.BoxGeometry(2.0, .1, 1.35), VP() ? VP().lacqMat(0x2a120a) : Mt(0x3a2010)); tt.position.set(0, 1.65, -6.4); sc.add(tt); const dais = mesh(new TH.BoxGeometry(1.6, .9, 1.4), VP() ? VP().lacqMat(0xc8102e) : Mt(0xe0262e)); dais.position.set(0, .45, -7.6); sc.add(dais);
@@ -1329,7 +1329,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
         }
         p.antes = p.inp;
         if (Math.abs(p.x) > 1.9 && p.x * p.inp < 0 && p.vx * p.x > 0) p.vx *= Math.exp(-dt * .85);
-        p.vx += p.inp * 3 * dt - p.x * .8 * dt; p.vz += -p.z * 1.1 * dt + Math.sin(t * 2.2 + i * 2) * .5 * dt; p.vx *= Math.pow(.6, dt); p.vz *= Math.pow(.6, dt);
+        p.vx += p.inp * 3 * dt - p.x * ((st.edicion==='d:koma') ? .58 : .8) * dt; p.vz += -p.z * 1.1 * dt + Math.sin(t * 2.2 + i * 2) * .5 * dt; p.vx *= Math.pow((st.edicion==='d:koma') ? .76 : .6, dt); p.vz *= Math.pow(.6, dt);
         p.x += p.vx * dt; p.z += p.vz * dt; p.spin -= dt * (.022 + Math.hypot(p.vx, p.vz) * .004); });
       const a = P[0], b = P[1], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d < 1.0 && !a.out && !b.out) { const nx = d ? dx / d : 1, nz = d ? dz / d : 0, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; choqueTrompo(a,b,rel); if (rel>.35) { C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; } }
