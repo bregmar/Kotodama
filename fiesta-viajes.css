@@ -28,3 +28,21 @@
   background:linear-gradient(#517785,#134350) padding-box,var(--fq-gold,#ffcc65) border-box!important;
   text-shadow:0 2px 0 #072433;color:#e9fff4
 }
+/* En teléfono vertical, dos columnas dejan espacio para los nombres y
+   permiten elegir el amuleto o abandonar el acertijo en cualquier paso. */
+.ar-ov.fz-viaje-elige .fz-ask .fz-btns:has(>.btn:nth-child(4)){
+  grid-template-columns:repeat(4,minmax(0,1fr))
+}
+.fz-viaje-elige .fz-medalla{display:flex;align-items:center;justify-content:center;gap:.38em}
+.fz-viaje-elige .fz-medalla svg{
+  width:1.42em;height:1.42em;padding:3px;box-sizing:content-box;
+  background:#271737;border:1px solid #ffdd82;border-radius:50%;flex:none
+}
+@media(max-width:590px){
+  .ar-ov.fz-viaje-elige .fz-ask .fz-btns:has(>.btn:nth-child(4)){
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+}
+@media(max-height:590px){
+  .ar-ov.fz-viaje-elige .fz-ask p{display:block;font-size:14px}
+}
