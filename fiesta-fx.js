@@ -259,9 +259,18 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
     const rg = g.createRadialGradient(gl[0] * w, gl[1] * h, 0, gl[0] * w, gl[1] * h, h * .55); rg.addColorStop(0, o.sunGlow || 'rgba(255,244,214,.95)'); rg.addColorStop(.12, 'rgba(255,236,200,.45)'); rg.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 26; k++) { const x = Math.random() * w, y = h * rnd(.18, .55), r = rnd(30, 90); for (let j = 0; j < 6; j++) { const cg = g.createRadialGradient(x + j * r * .5, y + Math.sin(j) * r * .15, 0, x + j * r * .5, y, r * rnd(.5, .9)); cg.addColorStop(0, o.cloud || 'rgba(255,255,255,.55)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(x - r * 2, y - r, r * 6, r * 2); } } });
   if (air) t.wrapS = 1000; // RepeatWrapping en el Three recortado
-  const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false })); dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null; st.upd.push((tt) => { dome.position.copy(st.cam.position); if (!perfil) dome.rotation.y = -Math.PI / 2 + tt * .002; });
+  const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false }));
+  dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null;
+  const giro = {value:.25};
+  st.upd.push(tt => {
+    dome.position.copy(st.cam.position);
+    if (!perfil) dome.rotation.y = -Math.PI / 2 + tt * .002;
+    // Los cielos con un sol pintado tienen orientación fija. El estanque
+    // comparte ese ángulo en vez de calcularlo de nuevo a partir del reloj.
+    giro.value = -dome.rotation.y / (2*Math.PI);
+  });
   s.userData.boardSky = air;
-  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o });
+  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o, giro });
   FX.vignette(st, o.grade);
 };
 // viñeta y tono de cine (una capa CSS barata encima del lienzo)
@@ -495,8 +504,20 @@ FX.flowers = (st, n, spot, cols) => { const TH = T(); if (!TH.InstancedMesh) ret
 // La cúpula de la escena ya contiene las nubes y el horizonte. Proyectar la
 // dirección reflejada sobre ese mismo lienzo evita otra cámara y otra textura.
 const cielosDeAgua = new WeakMap();
+// Solo los estanques de Kioto. Proyectar los aleros en la superficie
+// evita dibujar una copia invertida del templo por debajo del terreno.
+FX.reflejarPabellon = (agua, templo, oro) => {
+  const mat = agua?.material;
+  if (!mat?.uniforms?.uDomo || !templo) return false;
+  mat.defines.PABELLON = oro ? 1 : 2;
+  mat.uniforms.uTemplo = { value: templo.position };
+  mat.uniforms.uMedida = { value: templo.scale };
+  mat.needsUpdate = true;
+  return true;
+};
 function aguaClara(TH, U, espejo) {
   U.uDomo = { value: espejo.mapa };
+  U.uGiro = espejo.giro;
   U.uDia = { value: Math.min(1, (espejo.cielo.sunI || 2.4) / 2) };
   return new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `
@@ -513,10 +534,53 @@ function aguaClara(TH, U, espejo) {
       }`,
     fragmentShader: `
       uniform vec3 uDeep, uShallow, uSun, uLuz;
-      uniform float uT, uOp, uFoam, uDia;
+      uniform float uT, uOp, uFoam, uDia, uGiro;
       uniform sampler2D uDomo;
       varying vec3 vP;
       varying float vE;
+      #ifdef PABELLON
+      uniform vec3 uTemplo, uMedida;
+      // Silueta de la fachada a escala del modelo. La proyección sigue
+      // tanto a la cámara como la bajada de marea en Ginkaku-ji.
+      vec4 pabellon(vec3 V, vec2 oleaje) {
+        vec2 delta = uTemplo.xz-vP.xz;
+        float largo = max(.001,length(V.xz));
+        vec2 rumbo = -V.xz/largo;
+        float avance = dot(delta,rumbo);
+        float lateral = dot(delta,vec2(-rumbo.y,rumbo.x));
+        vec2 p = vec2(lateral,(vP.y-uTemplo.y)+V.y*avance/largo)/max(vec2(.01),uMedida.xy);
+        p += oleaje;
+        float x = abs(p.x), y = p.y;
+        if (avance < .1 || x>3.5 || y<-.22 || y>7.23) return vec4(0.);
+        vec3 sombra = vec3(.034,.064,.088);
+        vec3 brillo = vec3(1.,.51,.045);
+        float piso = 0., ancho = 2.5, borde = 3.3, alto = 1.68;
+        vec3 base = vec3(.78,.68,.5);
+        #if PABELLON == 1
+          if (y>2.16) { piso=2.05; ancho=2.1; borde=2.9; alto=3.35; base=brillo; }
+          if (y>3.91) { piso=3.75; ancho=1.45; borde=2.2; alto=4.82; }
+          float cresta=4.82;
+        #else
+          if (y>2.28) { piso=2.18; ancho=1.72; borde=2.4; alto=3.5; base=vec3(.39,.48,.56); }
+          float cresta=3.5;
+          brillo=vec3(.79,.92,.97);
+        #endif
+        float curva = x/borde;
+        float alero = alto + .24*curva*curva;
+        float techo = alto==cresta ? cresta+1.6-1.42*curva : alto+.69-.32*curva;
+        float t = (y-piso)/(alto-piso);
+        if (y < alero && x < ancho+.05) {
+          float ventana = smoothstep(.16,.29,t)*(1.-smoothstep(.76,.88,t));
+          float viga = 1.-smoothstep(.31,.44,abs(fract(x*1.12)-.5));
+          return vec4(mix(base,sombra,viga*ventana*.88),.86);
+        }
+        if (y >= alero-.09 && y < techo && x<borde)
+          return vec4(y<alero+.026 ? brillo : sombra,.89);
+        if (y>=cresta+1.43 && y<cresta+2.25 && x<.14+.31*max(0.,1.-abs(y-cresta-1.96)*6.))
+          return vec4(brillo,.7);
+        return vec4(0.);
+      }
+      #endif
       void main(){
         vec2 p = vP.xz;
         vec3 V = cameraPosition - vP;
@@ -532,17 +596,28 @@ function aguaClara(TH, U, espejo) {
         float ras = 1. - clamp(dot(n, V), 0., 1.);
         float fresnel = ras * ras * (.65 + .35 * ras);
         // Exactamente el mismo giro que el cielo de FX.mood.
-        vec2 uv = vec2(.25 + atan(R.z, -R.x) * .159155 - uT * .00031831,
+        vec2 uv = vec2(uGiro + atan(R.z, -R.x) * .159155,
                        .5 + asin(clamp(R.y, 0., 1.)) * .31831);
         vec3 cielo = texture2D(uDomo, uv).rgb;
         float playa = smoothstep(.26, .96, vE);
         vec3 col = mix(uDeep, uShallow, .12 + .78 * playa);
         // Las bandas de luz se estrechan en el fondo y se apagan a distancia.
         float red = abs(ondas.x + ondas.y * .63 + marea.x * .48);
-        float veta = 1. - smoothstep(.03, .27, red);
+        float aaRed = min(.4, fwidth(red));
+        float veta = 1. - smoothstep(.03, .24 + aaRed, red);
         float brillo = smoothstep(.46, .98, ondas.x * ondas.y);
-        col += uShallow * (.08 + .19 * playa) * (veta + brillo) * cerca * uDia;
-        col = mix(col, cielo, (.095 + fresnel * .72) * (1. - .53 * playa));
+        // Los dos frentes de luz se cruzan en el fondo somero. La
+        // dispersión se apaga en el horizonte para evitar centelleos.
+        float canal = abs(vetaLuz-.36*rizo+.34*marea.y);
+        float arco = 1.-smoothstep(.025,.24+aaRed,canal);
+        float caustica = .68*veta+.55*arco+veta*arco+.8*brillo;
+        col += mix(uShallow,vec3(.46,.93,.87),.24) * (.069 + .26 * playa)
+               * caustica * cerca * uDia * (1.-aaRed);
+        col = mix(col, cielo, (.124 + fresnel * .73) * (1. - .55 * playa));
+        #ifdef PABELLON
+          vec4 templo=pabellon(V,vec2(.09*ondas.x+.13*rizo,.12*ondas.y+.07*vetaLuz));
+          col=mix(col,templo.rgb,templo.a*(.46+.43*fresnel)*(1.-.53*playa));
+        #endif
         // Trazos breves sobre las crestas. Los brillos lejanos no parpadean.
         float l = max(dot(R, uSun), 0.);
         float sol = smoothstep(.835, 1., l);

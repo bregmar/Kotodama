@@ -1364,7 +1364,9 @@ G.FZ_SCENE.kinkakuji = {
   ground: buildGround, leaves: [0xe8532a, 0xf09a2a, 0xd7261e, 0xffc21a],
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 401;
     // pabellón dorado a la orilla del estanque, con su reflejo
-    swapTemple(S, TPL('kinkakuji') || kinkakuModel(), -.72); placeTemple(S, w, -5, -18.4, 0, .05); S.templeObj.scale.setScalar(1.05);
+    const espejo = G.FZ_FX?.reflejarPabellon?.(S.waters?.[0], S.templeObj, true);
+    swapTemple(S, TPL('kinkakuji') || kinkakuModel(), espejo ? null : -.72);
+    placeTemple(S, w, -5, -18.4, 0, .05); S.templeObj.scale.setScalar(1.05);
     life(st, S, w, { gcols: [0x5cb83a, 0x6fc844, 0x4ea52c, 0x8acb4a, 0xb9c24a], fcols: [0xffffff, 0xffd23a, 0xff8ab0, 0xff6a3a] }); extras(st, S, w, { deer: [[-23, -1, 1.2], [23.5, -5, -2], [12, 10.5, 2.6]], npc: [['monk', -9, -17, .4], ['v', 4, -11, 2.4], ['v', 14, 8, -1], ['v', -14, 13.5, 2]], heron: [[5, -4.5, 1]] });
     const R = Merge();
     // islas de pinos en el estanque (como en el jardín real)
@@ -1444,6 +1446,7 @@ G.FZ_SCENE.ginkakuji = {
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 501;
     // pabellón plateado (Kannon-den) al fondo, con su reflejo
     swapTemple(S, TPL('ginkakuji') || ginkakuModel()); placeTemple(S, w, -5.5, -18.6, 0, .02); S.templeObj.scale.setScalar(1.1);
+    G.FZ_FX?.reflejarPabellon?.(S.waters?.[0], S.templeObj, false);
     life(st, S, w, { gtest: (x, z) => bD(w.sand, x, z) < -.6, gcols: [0x4f9e34, 0x5cae3a, 0x3f8a2a, 0x6fb844], fcols: [0xffffff, 0xf2f2ff, 0xffd6e8, 0xb98aff], birds: 5 }); extras(st, S, w, { deer: [[-19, 6, 1.4], [20, -3, -2.2]], npc: [['monk', 6.5, 1.5, 1.2], ['v', -9, -16.5, .3], ['v', 17, 12.8, -2.4], ['monk', -19, -2, 1.6]], heron: [[-7.5, 1.5, 2], [1.5, -5.5, -1]] });
     const R = Merge();
     // mar de arena plateada: bordes de piedra y el cono de la luna (Kōgetsudai)
