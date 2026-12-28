@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #879](https://github.com/bregmar/Kotodama/pull/879) · Fiesta · Comparsas de los diez tableros y luz de los materiales
+
+Ocho habitantes y doce adornos en dos lotes acompañan al anfitrión local en cada final. El entorno se refleja en la seda, el pelo y el metal. Las sombras de contacto se suavizan hacia el borde. Revisión de las diez entradas al podio en WebGL y de materiales en retratos con los mismos modelos y luz. Pendiente de validación. Revisar transiciones con cuatro jugadores y brillo de las telas en pantalla física.
+
 ## 2026-12-28 · [PR #876](https://github.com/bregmar/Kotodama/pull/876) · Publicación de Kotodama 2.47 (v451) · Fiesta
 
 Integra #869 a #875 con 118 capturas y una muestra de voz. Incluye los tres viajes secretos, los encuentros de Goro, Tanabata y Kogane, la indumentaria, las reacciones de los personajes, cuatro variantes de minijuegos, las opciones de remontada, la luz y los finales de los diez tableros. Se liberan recursos antes del podio en móviles y se guarda el progreso después de los premios. La portada del RPG queda fuera de esta entrega.
