@@ -60,6 +60,11 @@
 - Cada tablero recibe un diseño de fūrin con forma, colores y colgante propios. La campana y el papel se mecen con distinta amplitud. La escena expone sus ubicaciones al ambiente sonoro.
 - Pendiente para Claude. Comparar la visibilidad de los colgantes al hacer zoom en los diez mapas y medir el coste en iPad físico.
 
+## 2026-12-28 · [PR #786](https://github.com/bregmar/Kotodama/pull/786) · Fiesta · Recuperar la calidad del tablero tras un minijuego exigente
+
+- Cada escena conserva su nivel de efectos por separado. Una escena lenta reduce antes los pases de desenfoque y puede pasar a renderizado directo. Los fallos de GPU mantienen la protección global.
+- Pendiente para Claude. Registrar fotogramas y memoria en una partida larga en iPad. La simulación comprueba la política de calidad, no mide FPS reales.
+
 ## 2026-12-27 · [PR #773](https://github.com/bregmar/Kotodama/pull/773) · Fiesta · Miradas entre jugadores y gestos al compartir un premio o una pérdida
 
 - Los jugadores siguen a quien está hablando y reaccionan a las ganancias y pérdidas de sus compañeros. La mirada se mantiene en las pausas de la voz. Los dados y los premios conservan el foco cuando es su momento.
