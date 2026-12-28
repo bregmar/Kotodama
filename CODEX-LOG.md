@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #813](https://github.com/bregmar/Kotodama/pull/813) · Publicación de Kotodama 2.38 (v442) · Ocho mejoras de Fiesta
+
+- Integra #805, #806, #807, #808, #809, #810, #811 y #812. Se actualizan version.json y sw.js juntos. Incluye reacciones al adelantar, apoyo en pendientes, sonido, acontecimientos de los diez tableros, 64 ajustes individuales de minijuegos, objetivos para los 74, repetición en juegos compatibles, medalla final y ajuste de la calidad bajo carga.
+- Pasaron los 75 programas de prueba de Fiesta y la comprobación de sintaxis. Al migrar de v441 a v442 en Chromium se conservó la muestra multimedia y coincidieron los 49 archivos de juego modificados sin conexión. Durante el desarrollo se probaron 76 partidas automatizadas de minijuegos y una simulación de 25 rondas con 100 turnos y 34 minijuegos, con reloj acelerado, sin sonido y con dibujo parcial.
+- Pendiente para Claude. Medir 25 rondas de Kinkaku-ji en iPad físico con sonido, mando y pantalla táctil en ?rendimiento=1. Guardar el CSV por ronda antes de pulsar Finalizar y comparar las rondas 1, 10, 16 y 25. Comprobar la claridad de las reglas con niños y el coste de la repetición. Las capturas y muestras de sonido están en docs/revision/fiesta-repeticion443/README.md.
+
 ## 2026-12-28 · [PR #808](https://github.com/bregmar/Kotodama/pull/808) · Fiesta · Miradas, rivalidades y gestos mientras se espera el turno
 
 - Los 18 perfiles reaccionan por separado al adelantar, recuperar el puesto o presenciar el cambio. Neko alza la pata, las aves abren las alas y Zumian recoge los puños.
