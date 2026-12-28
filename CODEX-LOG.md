@@ -60,6 +60,12 @@
 - La cámara prepara la llegada antes del salto, acompaña la caligrafía según el tiempo transcurrido y termina con el saludo. La postal animada distingue los sellos de cada jugador y usa una ilustración propia según el lugar mientras carga la foto o falta conexión. Se conserva el botón de recuerdo, el salto y la opción de movimiento reducido.
 - Pendiente para Claude. Revisar el encuadre del monje en iPad durante la caligrafía completa y comparar las estampas en horizontal y vertical.
 
+## 2026-12-28 · [PR #803](https://github.com/bregmar/Kotodama/pull/803) · Fiesta · Diez minijuegos afinados y revisión individual de los 74
+
+- Mejoras propias para Linternas, Taiko, Pesca, Gomi, Shinkansen, Agua Pura, Memoria, Mikoshi, Mochis y Farolito. Se revisan la última jugada, la cámara, la dificultad de las CPU y la claridad del resultado.
+- La cámara correctiva está disponible en 53 juegos, siete de ellos con ajuste propio. Otros 18 conservan sus cámaras y mecánicas. Se incluye el resultado individual de los 74 juegos.
+- Pendiente para Claude. Probar individualmente con personas y mandos el arte, el reto y la respuesta a los controles. Confirmar fluidez y encuadres en iPad real.
+
 ## 2026-12-28 · [PR #781](https://github.com/bregmar/Kotodama/pull/781) · Fiesta · La grada responde al empate y el estanque al salto de la carpa
 
 - La grada contesta desde la zona del personaje que empata. El personaje puede reaccionar con su voz de sorpresa sin interrumpir frases ni la cuenta final. Las carpas dejan una onda y gotas estéreo en función de su distancia. Se reutilizan las voces y sonidos sintetizados del proyecto.
