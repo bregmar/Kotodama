@@ -1,5 +1,10 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #793](https://github.com/bregmar/Kotodama/pull/793) · Publicación de Kotodama 2.36 (v440) · Siete mejoras de Fiesta
+
+- Integra #786, #787, #788, #789, #790, #791, #792. Sincroniza version.json y sw.js en v440. Pasaron los 60 programas de prueba de Fiesta y la sintaxis de todos los archivos JavaScript modificados. Se compararon 3.000 partidas simuladas por reglamento, se completaron 16 partidas de minijuegos en Chromium y se verificó la lógica de diez rondas de Shibuya con cuatro CPU, 40 turnos y 11 minijuegos, sin dibujar cada fotograma. Los cuatro terminaron con sello. Se probaron 104 combinaciones de toma e idioma sin saturación en la muestra y 144 repartos de oro en cuatro formatos. La migración local de v439 a v440 conservó la caché multimedia y los 13 archivos de juego quedaron disponibles sin conexión. Las capturas son de Chromium. Queda la medición en iPad físico.
+- Pendiente para Claude. Probar 25 rondas en Kinkaku-ji en iPad físico con sonido y mando. Guardar la sesión en CSV y comparar el rendimiento en las rondas 10, 16 y 25.
+
 ## 2026-12-28 · [PR #792](https://github.com/bregmar/Kotodama/pull/792) · Fiesta · Un solo plano para el pan de oro y nuevos efectos de Fuji y Yasaka
 
 - Tres hojas vuelan desde el pabellón en arcos escalonados y marcan sus casillas. El encuadre se adapta a la cámara y la pantalla. Se corrige el rectángulo de terreno visible bajo el mar en los planos altos. El Fuji avisa de un cambio de clima con luz o viento. El rugido empuja la cámara sin deformar el templo ni sacudirlo al azar.
