@@ -1,5 +1,23 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #848](https://github.com/bregmar/Kotodama/pull/848) · Fiesta · Cuatro viajes de estrella por el Fuji, Kioto, Nara y Shibuya
+
+Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico del Fuji, el desfile de Kioto, el ciervo blanco de Nara y el mirador de Shibuya usan la ficha del jugador. Tanuki da pistas y el mapa señala los viajes pendientes.
+
+Pasaron 100 viajes, 420 comprobaciones de ruta y 1.664 encuadres. [Comparativas de teléfono y tableta](docs/revision/fiesta-viajes448/README.md). Para Claude queda comprobar la orientación, los saldos y la estabilidad en Safari con mando y tacto.
+
+## 2026-12-28 · [PR #847](https://github.com/bregmar/Kotodama/pull/847) · Fiesta · Miradas, gestos y cámaras de desafío en duelos y equipos
+
+Las fichas de la partida se miran y responden con ojos, hombros y muñecas en duelos y equipos. Cámara para el hocico y la cola de Hakuryū. Se restauran los huesos al salir.
+
+Pasaron las pruebas de 19 perfiles y ocho presentaciones en Chromium con recursos estables. [Once comparativas](docs/revision/fiesta-actuacion448/README.md). Para Claude queda revisar las transiciones con dos mandos, alturas distintas y movimiento reducido en Safari.
+
+## 2026-12-28 · [PR #846](https://github.com/bregmar/Kotodama/pull/846) · Fiesta · Nuestra película reúne remontadas, metas y descubrimientos de la partida
+
+Montaje de remontadas, metas ajustadas, equipos, empates y exploradores al terminar los premios. Los fotogramas solo viven en memoria. Se ofrecen primeros planos de los personajes al recuperar una partida o si la captura pesa demasiado.
+
+Pasaron 25 ciclos simulados y una llegada por 87 ms en Carritos con captura forzada en Chromium. [Prueba y capturas](docs/revision/fiesta-cine448/README.md). Para Claude queda probar la reproducción en Safari tras una partida larga con mandos.
+
 ## 2026-12-28 · [PR #845](https://github.com/bregmar/Kotodama/pull/845) · Publicación de Kotodama 2.42 (v446) · Fiesta
 
 Integra #838 a #844 con sus 71 capturas. Incluye contactos en el podio, 17 desenlaces, materiales y reflejos, el registro familiar opcional, dos voces para la travesía, ocho encuentros de guardianes y el viaje secreto desde Sensō-ji. Se actualizaron juntos `sw.js` y `version.json` a v446. La portada anterior del RPG sigue aparte.

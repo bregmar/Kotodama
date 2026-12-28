@@ -458,7 +458,7 @@ async function cruzar(i,A){
     barco.rotation.y=pi;obj.rotation.y=soltar ? .41:-pi;
     let anuncio=false;
     if(!await pase(3300,t=>{
-      if(!anuncio&&t>.3){anuncio=true;hablar((S.round+i)%2?'tierra':'isla');}
+      if(!anuncio&&t>.3){anuncio=true;G.FZ_ALBUM?.descubrir?.(S,i,'miyajima');hablar((S.round+i)%2?'tierra':'isla');}
       panel.style.setProperty('--bruma',Math.max(0,1-t*5));
       barco.position.set(-3.7+.9*sin(t*pi),barco.position.y,21-14.8*t);
       crane.position.set(barco.position.x-1.18,2.25+.52*sin(pi*t),barco.position.z-2.1);

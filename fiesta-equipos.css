@@ -181,3 +181,37 @@
   #fzov .fq-sello{bottom:calc(env(safe-area-inset-bottom) + 10px);font-size:14px}
 }
 @media (prefers-reduced-motion:reduce){#fzov .fq-sello{animation:none}}
+
+/* La presentación vive sobre dos abanicos de papel. La luz de las
+   siluetas procede de la cámara del podio, no del tablero. */
+.fq-ov.fz-actores .fq-side{--foco:41%;
+ background:radial-gradient(ellipse 69% 63% at var(--foco) 65%,color-mix(in srgb,var(--c) 27%,#ffffc6),var(--c) 64%,color-mix(in srgb,var(--c) 45%,#240925) 100%)}
+.fq-ov.fz-actores .fq-s1{--foco:59%}
+.fq-ov.fz-actores .fq-side::before{
+ background:repeating-conic-gradient(from 3deg at var(--foco) 73%,#fff0 0 4deg,#fff6ce30 4.1deg 7.8deg,#fff6ce8c 7.9deg 8deg)}
+.fq-ov.fz-actores .fq-kj{opacity:.083}
+.fq-ov.fz-actores .fq-strk i{opacity:.42}
+.fq-ov.fz-actores .fq-pics{height:auto;bottom:18%;align-items:flex-end}
+.fq-ov.fz-actores .fq-pics.n1{height:auto}
+.fq-ov.fz-actores .fq-pics .fq-pic{width:100%;height:auto;aspect-ratio:1;max-width:min(32vh,26vw);margin:0 -3%;max-height:none}
+.fq-ov.fz-actores .n3 .fq-pic{margin:0 -4.6%}
+.fq-ov.fz-actores .n1 .fq-pic{max-width:min(47vh,39vw);margin:0}
+.fq-ov.fz-actores .fq-pic::before{bottom:.8%;height:8%;width:78%;opacity:.76}
+.fq-ov.fz-actores .fq-pic.fz-frente img{display:none}
+.fq-ov.fz-actores .fq-pic.fz-frente{border:none}
+.fq-pic .fz-reto{display:block;width:100%;height:auto;aspect-ratio:1;pointer-events:none}
+.fq-ov.fz-actores .fq-nm b{padding:.14em .52em .13em;border-inline:.09em solid #ffe299;transform:skewX(-7deg);
+ font-size:clamp(19px,4.6vmin,40px);border-radius:.27em .08em;box-shadow:0 .11em 0 #280f3577;background:linear-gradient(#392640ee,#190e2def)}
+.fq-ov.fz-actores .fq-nm small{margin-top:.35em;text-shadow:0 .1em .16em #160927;line-height:1.14;font-weight:700}
+.fq-ov.fz-actores .fq-go{border:2px solid #fff2b5;border-radius:99px;background:linear-gradient(#fff398,#ffcb52 64%,#ffa941);font-size:clamp(15px,2.1vmin,20px);
+ box-shadow:0 4px 0 #773720,0 6px 12px #2a082969;color:#3e1830;min-height:44px;line-height:1.1;font-weight:800}
+.fq-ov.fz-actores .fq-go i{width:10px;height:10px;border:solid currentColor;border-width:3px 3px 0 0;transform:rotate(45deg)}
+@media(max-aspect-ratio:20/21){
+ .fq-ov.fz-actores .fq-side{--foco:50%}
+ .fq-ov.fz-actores .fq-pics .fq-pic{max-width:min(24vh,47vw)}
+ .fq-ov.fz-actores .fq-pics.n1 .fq-pic{max-width:min(27vh,69vw)}
+ .fq-ov.fz-actores .fq-s0 .fq-pics{bottom:22%}
+ .fq-ov.fz-actores .fq-s1 .fq-pics{bottom:16%}
+ .fq-ov.fz-actores .fq-go{top:56%;min-height:42px;padding:0 20px}
+ .fq-ov.fz-actores .fq-nm b{font-size:clamp(16px,3.8vmin,32px)}
+}

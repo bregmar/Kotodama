@@ -998,5 +998,269 @@ const elegir = (host, id) => {
   };
   requestAnimationFrame(pintar);
 };
-G.FZ_RES = { show, off, elegir };
+// Dos tiempos del saludo. El primero sigue el golpe de los tambores,
+// el segundo responde al rival. El solista mira a toda la fila, mientras
+// los aliados se buscan entre sí antes de volver la mirada al otro lado.
+// [estilo, entrada en segundos, inclinación, fuerza del gesto, sonrisa].
+const retos = {
+  samurai:  ['reverencia',.02,.19,.82,.27],
+  geisha:   ['abanico',.06,.12,.82,.72],
+  monje:    ['reverencia',.13,.22,.61,.61],
+  buda:     ['reverencia',.17,.13,.52,.71],
+  zumian:   ['palmas',.13,.14,1,.26],
+  inoshishi:['palmas',.07,.17,.92,.34],
+  raijin:   ['palmas',.01,.09,.95,.82],
+  kappa:    ['patita',.08,.14,.74,.75],
+  neko:     ['patita',.01,.17,1,.99],
+  kitsune:  ['patita',.09,.12,.92,.84],
+  komaa:    ['guardia',.12,.12,.94,.81],
+  komaun:   ['guardia',.03,.18,.79,.39],
+  grulla:   ['alas',.15,.16,.79,.62],
+  fenix:    ['alas',.03,.09,.96,.88],
+  tengu:    ['alas',.08,.15,.90,.43],
+  ryu:      ['guardia',.03,.16,.97,.66],
+  kodama:   ['patita',.12,.20,.82,.89],
+  hakuryu:  ['vuelo',.08,.17,.91,.49],
+  tanuki:   ['saludo',.08,.11,.84,.76]
+};
+// El dragón dobla el lomo incluso durante la entrada. Proyectar una
+// muestra de su malla actual y repartir el espacio entre cola y hocico.
+// Corregir sólo la cámara del retrato, nunca la escala del personaje.
+const encuadrarDragon=(cam,cuerpo,eje)=>{
+  const puntos=cuerpo.geometry.attributes.position;
+  cuerpo.updateWorldMatrix(true,false);
+  cam.updateMatrixWorld(true);
+  let izq=0,der=0,alto=0;
+  for(let i=0;i<puntos.count;i+=24){
+    eje.fromBufferAttribute(puntos,i).applyMatrix4(cuerpo.matrixWorld).project(cam);
+    izq=Math.min(izq,eje.x);der=Math.max(der,eje.x);
+    alto=Math.max(alto,Math.abs(eje.y));
+  }
+  // El margen lateral protege los bigotes y la cresta al girar.
+  const centro=(izq+der)*.41;
+  cam.zoom=1/Math.max(1,(centro-izq)/.83,(der-centro)/.83,alto/.90);
+  cam.updateProjectionMatrix();
+  cam.projectionMatrix.elements[8]=centro*cam.zoom;
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+};
+const pulsoReto = (f, tiempo, vertical) => {
+  const {d,j,n,duelo,perfil,voz}=f;
+  const [estilo,retardo,cabeza,energia,sonrisa]=perfil;
+  const t=tiempo-retardo-(duelo?0:.33)-(d===1?0:.135)-.11*j;
+  const enEquipo=n>1, solo=!duelo && !enEquipo;
+  const saludo=cuenta(.04,.37,t)-cuenta(.43,.8,t);
+  // En solitario recorre la fila con los ojos y lleva el peso hacia atrás.
+  // El codo y la palma responden después del asentimiento del capitán.
+  const replica=solo?cuenta(.48,.85,t)-cuenta(1,1.58,t):0;
+  const entra=cuenta(.30,.67,t), sale=cuenta(1.51,2.24,t);
+  const brio=entra-.86*sale;
+  const eco=cuenta(.72,.97,t)-cuenta(1.01,1.32,t);
+  const ceja=cuenta(.37,.52,t)-cuenta(.57,.78,t);
+  const sonrisaFinal=cuenta(.89,1.39,t)-.6*cuenta(1.70,2.18,t);
+  const respira=Math.sin(3.7*t)*.021;
+  const busca=enEquipo?(j===n-1?-1:1):d;
+  const mira=cuenta(.01,.2,t)-cuenta(.32,.66,t);
+  const rumbo=busca*mira+d*(.78*cuenta(.45,.68,t)-.51*sale);
+  const gravedad=estilo==='reverencia'||estilo==='palmas';
+  const curiosidad=estilo==='patita'||estilo==='abanico';
+  voz.mira=.164*rumbo+.08*d*replica;
+  voz.alto=(vertical?-d*.106*brio:0)-.08*saludo+.08*eco;
+  voz.pulso=saludo;
+  voz.cierre=ceja;
+  voz.atento=energia*brio;
+  voz.risa=sonrisaFinal*sonrisa;
+  voz.sorpresa=solo?saludo*.87:(curiosidad?.72:.38)*saludo;
+  f.cabeza=cabeza*(saludo*(gravedad?1.15:.57)-.35*eco)+respira;
+  f.giro=.16*busca*saludo+d*.18*(entra-.42*sale)-d*.085*eco;
+  f.ladeo=curiosidad?.17*busca*saludo-.086*d*eco:.044*d*eco;
+  f.peso=energia*(.9*saludo-.36*eco+brio*.36);
+  f.brazo=energia*(cuenta(.31,.65,t)-cuenta(1.43,2.14,t));
+  f.antebrazo=energia*(cuenta(.41,.73,t)-cuenta(1.33,2.01,t));
+  f.segundo=curiosidad?eco:0;
+  f.angulo=busca*.15*saludo+d*(.125+.216*entra-.081*sale);
+  f.giro+=d*.068*replica;
+  f.peso-=.47*replica;
+  f.mano=energia*(cuenta(.51,.81,t)-cuenta(1.31,1.93,t));
+  f.palma=curiosidad?.14*eco:solo?.067*replica:0;
+};
+// Los ejes de los GLB cambian entre personajes. Girar sobre los ejes
+// de la ficha y conservar tanto el largo de los huesos como las manos
+// originales. Sólo el estudio ve la pose, sin cambiar clips del tablero.
+const posarReto = TH => {
+  const mundo=new TH.Quaternion(), q=new TH.Quaternion(), v=new TH.Vector3();
+  const rotar=(b,x,y,z)=>{
+    if(!b?.isBone)return;
+    b.parent.getWorldQuaternion(q).invert().multiply(mundo);
+    v.set(x,y,z);
+    const ang=v.length();
+    if (ang>1e-5){
+      v.normalize().applyQuaternion(q);
+      b.quaternion.premultiply(q.setFromAxisAngle(v,ang)).normalize();
+    }
+  };
+  return f=>{
+    const {modelo,d,perfil:[estilo],huesos:h,brazo:a,antebrazo:b,segundo}=f;
+    modelo.getWorldQuaternion(mundo);
+    rotar(h.Spine,f.peso*(estilo==='reverencia'?.134:.077),.063*f.giro,-.22*f.ladeo);
+    rotar(h.Head,f.cabeza,f.giro,f.ladeo);
+    for(const s of [-1,1]){
+      const lado=s>0?'Left':'Right', lider=estilo==='abanico'?s<0:s===d;
+      let hombro=lider?.37:.12, flexion=lider?.47:.26, frente=lider?.23:.10;
+      if(estilo==='reverencia'){hombro=.092;flexion=.18;frente=.17;}
+      if(estilo==='alas'){hombro=lider?.54:.44;flexion=.27;frente=.12;}
+      if(estilo==='palmas'){hombro=.20;flexion=.45;frente=.29;}
+      if(estilo==='abanico'&&!lider){hombro=.06;flexion=.08;frente=.07;}
+      rotar(h[lado+'Arm'],0,-s*frente*a,s*hombro*a);
+      rotar(h[lado+'ForeArm'],0,-s*.18*b,s*(flexion*b-(lider?.18*segundo:0)));
+      // Mantener el abanico y el guante pesado firmes. En el resto, la
+      // muñeca termina el gesto con retardo sin tocar los dedos.
+      if(lider && estilo!=='abanico' && estilo!=='reverencia')
+        rotar(h[lado+'Hand'],.042*f.mano,0,s*(.075*f.mano-f.palma));
+    }
+  };
+};
+const desafio=(panel,grupos,duelo=false)=>{
+  const s=G._fz?.(), TH=window.THREE;
+  if(!s?.st||s.st.dead||!TH||off()||window.localStorage?.kFzFrente==='0'||
+      window.localStorage?.kFzVida==='0'||window.localStorage?.kCine==='0'||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const lista=[];
+  for (const [equipo,grupo] of grupos.entries()){
+    const destino=panel.querySelectorAll(duelo?(equipo?'.kc-r':'.kc-l'):'.fq-s'+equipo+' .fq-pic');
+    for(const [j,p] of grupo.entries()){
+      const caja=destino[j], modelo=p?.obj,u=modelo?.userData;
+      if(!caja||!modelo?.visible||!modelo.parent||!retos[u?.pj]||!s.pl.includes(p))continue;
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      if(!ctx)continue;
+      canvas.className='fz-reto';
+      canvas.setAttribute('aria-hidden','true');
+      const huesos={}, base=[];
+      modelo.traverse(b=>{
+        if(b.isBone && /^(Spine|Head|(Left|Right)(ForeArm|Arm|Hand))$/.test(b.name)){
+          huesos[b.name]=b;base.push([b,new TH.Quaternion()]);
+        }
+      });
+      const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
+      lista.push({modelo,u,cuerpo,d:equipo?-1:1,perfil:retos[u.pj],huesos,base,duelo,
+        caja,canvas,ctx,n:grupo.length,j,voz:{},postura:u.hold});
+    }
+  }
+  if(!lista.length)return;
+  // La misma superficie que usa el podio. Un único contexto secundario
+  // por partida, aun si todos los retos se disputan a cuatro mandos.
+  const ligero=!!s.st.lk?.bajoPresion?.();
+  const lado=duelo?(ligero?352:512):(ligero?256:352);
+  const intervalo=ligero?49:32;
+  const vista=estudio(s.st,TH,lado);
+  if(!vista)return;
+  const {r,cam,escena,sol,borde}=vista;
+  const posar=posarReto(TH);
+  const centro=new TH.Vector3(), frente=new TH.Vector3(), boca=new TH.Vector3(), eje=new TH.Vector3();
+  const dibujar=(f,t,vertical)=>{
+    const {modelo,u,ctx,canvas,caja,d}=f;
+    pulsoReto(f,t,vertical);
+    u.frenteFiesta=f.voz;
+    const primer=duelo||f.n===1;
+    const ataque=cuenta(.23,.67,t)-cuenta(.77,1.32,t);
+    const foco=cuenta(.32,1.74,t)-.72*cuenta(1.86,2.59,t);
+    const [ajuste,altura]=planos[u.pj]||neutro;
+    const h=(u.h||1.47)*modelo.scale.y;
+    modelo.getWorldPosition(centro);
+    frente.set(0,0,1).transformDirection(modelo.matrixWorld);
+    if(u.flyer&&u.retrato){
+      u.hold=true;
+      u.retrato(centro,frente,boca);
+      centro.addScaledVector(frente,-h*(primer?.18:.42));
+      centro.y-=h*(primer?.11:.15);
+    }else centro.y+=h*((primer?.5:.51)+altura*.55+.012*foco);
+    // Avance suave en dos pasos. Dejar espacio a la hoja de Kodama
+    // y seguir la cabeza real del dragón, también al cambiar de lado.
+    const angulo=Math.atan2(frente.x,frente.z)-f.angulo-(u.flyer?.29*d:0);
+    const ancho=u.flyer?(primer?2.51:2.79):
+      primer?(2.39-.21*foco-.03*ataque)*Math.max(.98,ajuste):2.34-.09*foco;
+    const distancia=retroceso*h*ancho;
+    cam.position.set(centro.x+Math.sin(angulo)*distancia,
+      centro.y+h*(.13-.145*foco-.05*ataque)+(u.flyer?frente.y*distancia:0),
+      centro.z+Math.cos(angulo)*distancia);
+    cam.lookAt(centro);
+    sol.position.set(Math.sin(angulo-d*.56),.93,Math.cos(angulo-d*.56));
+    borde.position.set(Math.sin(angulo+d*2.31),.67,Math.cos(angulo+d*2.31));
+    borde.intensity=1.32+1.12*ataque;
+    for(const [b,q] of f.base)q.copy(b.quaternion);
+    try{
+      if(f.cuerpo)encuadrarDragon(cam,f.cuerpo,eje);
+      else if(!u.flyer)posar(f);
+      escena.children.push(modelo);
+      try{
+        if (G.FZ_LOOK?.retrato)G.FZ_LOOK.retrato(()=>r.render(escena,cam));
+        else r.render(escena,cam);
+      }finally{escena.children.pop();}
+    }finally{
+      if(f.cuerpo){
+        boca.project(cam);
+        cam.zoom=1;
+        cam.updateProjectionMatrix();
+      }
+      for(const [b,q] of f.base)b.quaternion.copy(q);
+      modelo.updateMatrixWorld(true);
+    }
+    ctx.clearRect(0,0,lado,lado);
+    ctx.drawImage(r.domElement,0,0);
+    const revelar=t-(duelo?.70:1.03);
+    if(primer && revelar>0 && revelar<.95){
+      const p=revelar/.95;
+      if(f.cuerpo){
+        if(d===1){ctx.save();ctx.translate(lado,0);ctx.scale(-1,1);boca.x=-boca.x;}
+        aliento(ctx,lado,p,boca);
+        if(d===1)ctx.restore();
+      }else if(firmas[u.pj])firma(ctx,lado,p,u.pj);
+    }
+    if(!canvas.parentNode){
+      caja.appendChild(canvas);
+      caja.classList.add('fz-frente');
+    }
+  };
+  let fin=false, solicitud, ultimo=-Infinity, ancho=0, alto=0;
+  const cerrar=(fallo=false)=>{
+    if(fin)return;
+    fin=true;
+    if(s.st.retoFiesta===panel)delete s.st.retoFiesta;
+    cancelAnimationFrame(solicitud);
+    for(const {u,voz,postura,caja,canvas} of lista){
+      if(u.frenteFiesta===voz){
+        delete u.frenteFiesta;
+        if(u.flyer)u.hold=postura;
+      }
+      if(fallo){caja.classList.remove('fz-frente');canvas.remove();}
+    }
+    if(fallo)panel.classList.remove('fz-actores');
+    if(!s.st.dead)r.renderLists.dispose();
+  };
+  for(const f of lista)f.canvas.width=f.canvas.height=lado;
+  const inicio=performance.now();
+  const pintar=ahora=>{
+    if(fin)return;
+    if(!panel.isConnected||G._fz?.()!==s||s.st.dead||panel.classList.contains('out'))return cerrar();
+    if(ahora-ultimo<intervalo){solicitud=requestAnimationFrame(pintar);return;}
+    ultimo=ahora;
+    try{
+      if(r.getContext().isContextLost())return cerrar(true);
+      const t=Math.max(0,(ahora-inicio)/1000),vertical=innerHeight>innerWidth*1.05;
+      if(duelo && (ancho!==innerWidth||alto!==innerHeight)){
+        ancho=innerWidth;alto=innerHeight;
+        const sl=vertical?90-Math.atan(.12*alto/ancho)*180/Math.PI:Math.atan(.14*ancho/alto)*180/Math.PI;
+        panel.classList.toggle('kc-port',vertical);
+        panel.style.setProperty('--sl',sl.toFixed(1)+'deg');
+      }
+      for(const f of lista)dibujar(f,t,vertical);
+      panel.classList.add('fz-actores');
+      if(t>.63)s.st.retoFiesta=panel;
+      if(t>=(duelo?2.68:3.01))return cerrar();
+    }catch(_){cerrar(true);return;}
+    solicitud=requestAnimationFrame(pintar);
+  };
+  solicitud=requestAnimationFrame(pintar);
+  return cerrar;
+};
+G.FZ_RES = { show, off, elegir, desafio };
 })();
