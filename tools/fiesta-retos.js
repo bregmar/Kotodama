@@ -193,7 +193,7 @@ for(const hz of [30,60,120]) {
 {
   const Gd={cd:0,a:0,blocks:0}, bags=[{st:'in',a:0,r:1}];
   const gust=regla('eq-daruma','const alcanzable = q =>','// El guardián se compromete','gust',{
-    Gd,bags,cerca:1.9,angD:(a,b)=>a-b,st:{_fzGo:true},C:{tone:nada},K:{},E:{pop:nada},
+    ola:{rotation:{}},Gd,bags,cerca:1.9,angD:(a,b)=>a-b,st:{_fzGo:true},C:{tone:nada},K:{},E:{pop:nada},
     V3:nada,RS:2,kt:{col:nada},scb:{set:nada}
   });
   gust(); assert.equal(Gd.cd,0);
