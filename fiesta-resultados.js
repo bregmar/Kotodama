@@ -232,7 +232,7 @@ const retroceso = Math.tan(31 * Math.PI / 360) / Math.tan(focal * Math.PI / 360)
 // Conservar una sola superficie de retrato durante la partida, incluida su escena.
 const estudio = (st, TH, lado) => {
   // Recuperación: usar las fotos del podio sin duplicar el contexto 3D.
-  if (!st || st.dead || st.rescate) return null;
+  if (!st || st.dead || st.rescate || st.ahorro) return null;
   let vista = st.podio;
   if (vista && vista.r.getContext().isContextLost()) return null;
   if (!vista) {

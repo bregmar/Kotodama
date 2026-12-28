@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const src=fs.readFileSync('fiesta.js','utf8');
 const localStorage={},tablero={},orden=[];
-const medir=new Function('localStorage','return class {\n'+src.slice(src.indexOf('  margen(s, fase)'),src.indexOf('  cerrarRetratos()'))+'}')(localStorage);
+const medir=new Function('localStorage','return class {\n'+src.slice(src.indexOf('  aligerar(motivo)'),src.indexOf('  cerrarRetratos()'))+'}')(localStorage);
 function ronda(st,r,g,t,sc=tablero){
   st.r.info.memory={geometries:g,textures:t};st.s=sc;
   st.margen({round:r,bi:3,board:tablero,pl:[{name:'PRIVADO'}]},'tablero');

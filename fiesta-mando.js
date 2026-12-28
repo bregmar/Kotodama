@@ -420,6 +420,8 @@
       out.push({ k: 'yes', t: punto.tipo === 'pendiente' ? 'Salir sin guardar lo último' : 'Salir de la Fiesta', bad: true });
     } else {
       if (imagen !== 'esperando' && board(S())) out.push({ k: 'map', t: 'Ver el mapa', g: fam() ? mapG() : '' });
+      if(imagen!=='esperando' && board(S()) && S().st.aligerar && !S().st.ahorro && !S().st.panelPodio?.isConnected)
+        out.push({k:'ligero',t:'Modo ligero hasta el final',icono:'ok'});
       if (K.MUS) out.push({ k: 'mus', t: 'Música', g: `<b>${K.MUS.on ? 'Sí' : 'No'}</b>` });
       out.push({ k: 'exit', t: 'Salir de la Fiesta' });
     }
@@ -500,6 +502,11 @@
   const pick = (k) => {
     if (k === 'go' || k === 'esperar') return closePause();
     if (k === 'map') { closePause(false); if (!openMap(true)) PZ.off(); return; }
+    if(k==='ligero'){
+      const s=S();
+      if(board(s)&&s.st.aligerar?.('pausa')){pzSel=0;snd('in');}
+      drawPause();return;
+    }
     if (k === 'mus') { K.MUS.set(!K.MUS.on); drawPause(); return; }
     if (k === 'retry') {
       fallo = !K.partidas.reintentar('fz', S());
