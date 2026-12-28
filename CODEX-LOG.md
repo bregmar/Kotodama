@@ -20,6 +20,10 @@ Para Claude y Mario quedan [las 25 rondas físicas](docs/revision/fiesta-sesion4
 
 Kaiten Sushi, ¡Al Cojín!, ¡Gooong!, Nube Veloz y Muñeco Gigante. Se ajustaron ritmo, instrucciones, CPU y ayudas en móvil. Quedan pruebas familiares de comprensión y dificultad. Para Claude, 30 capturas en `docs/revision/fiesta-juegos449`.
 
+## 2026-12-28 · [PR #860](https://github.com/bregmar/Kotodama/pull/860) · Fiesta · Caligrafía con dirección, viento del té y recuerdo de kanji
+
+Tres puestos individuales mejorados. Nota por dirección y recorrido del pincel, tablillas de kanji y recuperación de la bandeja tras una ráfaga. 18 capturas y pruebas de caligrafía, dirección del viento, cajones y apoyo. Pendiente contrastar el trazo con dedos y mando físicos.
+
 ## 2026-12-28 · [PR #848](https://github.com/bregmar/Kotodama/pull/848) · Fiesta · Cuatro viajes de estrella por el Fuji, Kioto, Nara y Shibuya
 
 Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico del Fuji, el desfile de Kioto, el ciervo blanco de Nara y el mirador de Shibuya usan la ficha del jugador. Tanuki da pistas y el mapa señala los viajes pendientes.
