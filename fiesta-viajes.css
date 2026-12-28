@@ -1,0 +1,12 @@
+.fz-paseo{--luz:#ffe798;--fondo:#ffefcb;position:absolute;inset:0;z-index:8;pointer-events:none;display:flex;justify-content:center;align-items:start;padding: max(16px,env(safe-area-inset-top)) 6px 0;gap:.58em;background:linear-gradient(180deg,#21133e82,transparent 23%,transparent 78%,#1c113d47);color:#fff8d8;text-shadow:0 2px 3px #230e3b,0 0 9px #271234aa;font:900 clamp(19px,3vw,36px)/1.05 system-ui;letter-spacing:-.045em}
+.fz-paseo-shibuya{--fondo:#221749;--luz:#72f6ff}
+.fz-paseo-kyoto{--fondo:#45122b}
+.fz-paseo-nara{--fondo:#173942;--luz:#b3ffcf}
+.fz-paseo strong,.fz-paseo small{display:block}
+.fz-paseo span{border:2px solid #feeed0;box-shadow:0 2px 9px #23123185,inset 0 0 0 2px #e35034;transform:rotate(-8deg);color:#fff9ce;background:#bf272a;border-radius:.25em;writing-mode:vertical-rl;padding:.21em .14em;font-size:.75em;text-shadow:none}
+.fz-paseo small{color:var(--luz);font-size:clamp(13px,1.5vw,18px);font-weight:780;letter-spacing:0;line-height:1.15;margin-top:5px;text-shadow:0 1px 2px #1d1235;background:#180e36d9;padding:.32em .72em;border-radius:14px;width:fit-content}
+.fz-paseo:after{content:"";position:absolute;inset:0;background:var(--fondo);opacity:var(--velo,0)}
+.fz-paseo.fz-sellado span{background:#b51b24;color:#ffeb94;box-shadow:0 0 20px #ffde77}
+.ar-ov.fz-viaje-elige .fz-ask .fz-btns .btn{min-height:50px;font-size:clamp(15px,2vw,21px)}
+@media(max-width:680px){.fz-paseo{padding-top:calc(env(safe-area-inset-top) + 58px);font-size:clamp(18px,5vw,24px)}}
+@media(max-height:530px){.fz-paseo{padding-top:5px;font-size:17px}.fz-paseo small{font-size:12px}.ar-ov.fz-viaje-elige .fz-ask p{display:block;font-size:14px}.ar-ov.fz-viaje-elige{padding-bottom:6px!important}}

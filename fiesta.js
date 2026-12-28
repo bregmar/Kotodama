@@ -1702,12 +1702,13 @@ const hud = () => {
     const medal = $('.fz-place', card);
     medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
     hudValue($('.seal u', card), p.lan); hudValue($('.coins u', card), p.f);
-    const key = p.items.join(',') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
+    const key = p.items.join(',') + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
       bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
         (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
-        (G.FZ_DESPERTAR?.ficha?.(S,i) || '');
+        (G.FZ_DESPERTAR?.ficha?.(S,i) || '') +
+        (p.escudoFarol ? '<s class="fz-don" title="Amparo contra una roja o el zorro"><svg viewBox="0 0 32 32"><path fill="#ffd95e" d="M8 4h16v4H8zM8 24h16v4H8zM7 9h18q7 7 0 14H7Q0 16 7 9"/><path fill="#be3e39" d="M13 10h6v12h-6z"/></svg></s>' : '');
     }
   });
   const r = $('#fzround');
@@ -3088,6 +3089,7 @@ const choose = async (i, at, rem = 1) => {
   };
   const tile = at => {
     const { k } = S.nodes[at];
+    if (k === 'bev') return G.FZ_VIAJES?.pista(S,i) || 'Especial';
     if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
     if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
     const fuji = S.mec?.fuji;
@@ -3682,7 +3684,7 @@ const turnOf = async (i) => {
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
   await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
-  const defensa = (t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t);
+  const defensa = (t === 'red' || t === 'fox') && (G.FZ_VIAJES?.proteger(p,t) || G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
   if (defensa) {
     hud(); act(p.obj,'cheer',1.2);
@@ -3693,7 +3695,14 @@ const turnOf = async (i) => {
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);
-  else if (t === 'bev') { if(G.FZ_ESTRELLA) G.FZ_ALBUM?.travesura(S,i,'vuelo'); p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (G.FZ_ESTRELLA) { try { await G.FZ_ESTRELLA.play(i, { S, act, focus, sfx }, S.nodes[p.pos], G.FZ_BOARDS[S.bi].id); } catch (e) { console.warn('estrella', e); } if (S !== turno) return; } /* cinemática de la estrella dorada (fiesta-estrella.js) */ if (X && X.event) await X.event(i, { ...mecA(), stepBadge }, S.nodes[p.pos]); else { addF(i, 3); } if (S === turno) hud(); } // casilla especial del tablero (algo pasa en el mapa)
+  else if (t === 'bev') { if(G.FZ_ESTRELLA) G.FZ_ALBUM?.travesura(S,i,'vuelo'); p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (G.FZ_ESTRELLA) { try { await G.FZ_ESTRELLA.play(i, { S, act, focus, sfx }, S.nodes[p.pos], G.FZ_BOARDS[S.bi].id); } catch (e) { console.warn('estrella', e); } if (S !== turno) return; } /* cinemática de la estrella dorada (fiesta-estrella.js) */ const A = { ...mecA(), stepBadge };
+    if (!await G.FZ_VIAJES?.visitar(i, A) && S === turno) {
+      if (X && X.event) await X.event(i, A, S.nodes[p.pos]);
+      else addF(i, 3);
+    }
+    if (S !== turno) return;
+    hud();
+  } // casilla especial del tablero (algo pasa en el mapa)
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
   else if (t === 'senbei') { if (feedB()) await G.FZ_NARA.stall(naA(), i, true); else addF(i, 3); }
   else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
@@ -3888,7 +3897,7 @@ const host = async (lines, at) => {
 };
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
-  L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. Fíjate en las estrellas y en las pistas del camino.`, act: 'wave' });
+  L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. ${G.FZ_VIAJES?.frase(S)||'Fíjate en las estrellas y en las pistas del camino.'}`, act: 'wave' });
   const MQ = G.FZ_MECA && G.FZ_MECA.tour ? G.FZ_MECA.tour(S, P) : null; // Mario: Tanuki explica la mecánica única del mapa, no lo que hay
   L.push({ stamp: B, t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${MQ ? '¡Y aquí pasa algo que no pasa en ningún otro mapa!' : esc(B.d)}`, at: ctr, d: 34, h: 30 });
   if (MQ) MQ.forEach(x => L.push(Object.assign({ key: 'mec' }, x))); else B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
