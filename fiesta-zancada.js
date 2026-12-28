@@ -169,11 +169,43 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     return velocidad>0 ? velocidad : original;
   };
   let aplicado=false, carga=0, curva=0, inercia=0, torsion=0;
-  let antes=0, despues=0;
+  // El clip describe el paso en el sitio. Medir el tobillo de apoyo en
+  // el mundo permite compensar también un cambio de ritmo o de rumbo.
+  // Sólo se desplaza el modelo dentro de la ficha, nunca su colisión.
+  const previos = [new TH.Vector3(),new TH.Vector3()];
+  const delta = new TH.Vector3(), ajuste = new TH.Vector3();
+  let antes=0, despues=0, antesZ=0, despuesZ=0, freno=0, apoyoReal=0, fondo=1, seguir=false;
+  const plantar = (dt, inv) => {
+    if (!aplicado || !apoyoReal) { seguir=false; ajuste.set(0,0,0); return; }
+    // Las matrices ya están actualizadas por la huella vertical. El apoyo
+    // más bajo manda, con un relevo corto al cruzarse las dos suelas.
+    const f=inv.elements, a=pies[0].pie.matrixWorld.elements, b=pies[1].pie.matrixWorld.elements;
+    const dy=f[1]*(b[12]-a[12])+f[5]*(b[13]-a[13])+f[9]*(b[14]-a[14]);
+    const izq=Math.max(0,Math.min(1,.5+dy/(h*.011)));
+    if (seguir && dt>0 && dt<.1) {
+      delta.set((a[12]-previos[0].x)*izq+(b[12]-previos[1].x)*(1-izq),
+                (a[13]-previos[0].y)*izq+(b[13]-previos[1].y)*(1-izq),
+                (a[14]-previos[0].z)*izq+(b[14]-previos[1].z)*(1-izq));
+      const x=f[0]*delta.x+f[4]*delta.y+f[8]*delta.z;
+      const z=f[2]*delta.x+f[6]*delta.y+f[10]*delta.z;
+      // Soltar gradualmente la planta al detenerse. Una mudanza, un salto
+      // o una pausa larga cancelan la referencia sin arrastrarla.
+      if (x*x+z*z < h*h*.012) {
+        ajuste.multiplyScalar(Math.exp(-dt*(9+14*(1-apoyoReal))))
+          .addScaledVector(delta.set(x,0,z*fondo),-.84*apoyoReal).clampLength(0,h*.034);
+      } else ajuste.set(0,0,0);
+    } else ajuste.set(0,0,0);
+    seguir=true;
+    previos[0].set(a[12],a[13],a[14]);
+    previos[1].set(b[12],b[13],b[14]);
+    despues=pv.position.x+=ajuste.x;
+    despuesZ=pv.position.z+=ajuste.z;
+  };
   const undo = () => {
     if (!aplicado) return;
     for(const p of giros) if (p.b.quaternion.equals(p.final)) p.b.quaternion.copy(p.previo);
     if (pv.position.x===despues) pv.position.x=antes;
+    if (pv.position.z===despuesZ) pv.position.z=antesZ;
     aplicado=false;
   };
   const girar = (p, ang) => {
@@ -185,6 +217,8 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const tick = (dt,activos,dV,giro,premio) => {
     if (!dt || g.userData.ride || g.userData.post) {
       carga=curva=inercia=torsion=inclina=recoge=flexiona=0;
+      seguir=false;
+      apoyoReal=freno=0;
       return null;
     }
     let peso=0, correr=0, apoyo=0, vaiven=0, pausa=0;
@@ -218,15 +252,23 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     curva += (viraje*peso-curva)*(1-Math.exp(-dt*11));
     torsion += (curva-torsion)*(1-Math.exp(-dt*9));
     carga += ((Math.abs(inercia)+.39*Math.abs(curva))-carga)*(1-Math.exp(-dt*17));
+    // Recoger el peso al frenar. La flexión llega después del torso y
+    // desaparece con el último paso, sin reutilizarla en otra acción.
+    freno += (Math.max(0,-inercia)-freno)*(1-Math.exp(-dt*15));
+    apoyoReal=salto ? 0 : Math.min(1,peso*2.7)*(g.userData.viajeActivo ? .46 : 1);
+    // Los tambores de Raijin descansan sobre sus patas cortas. Amortiguar
+    // el avance en carrera, recuperándolo en cuanto empieza a frenar.
+    if (id==='raijin') fondo=1-.74*correr*(1-Math.min(1,Math.max(0,-inercia)*7));
+    if (peso<.001 || !apoyoReal) seguir=false;
     if(peso<.001 && !inclina && !recoge && !flexiona) return null;
     if (pecho) girar(pecho,venia*inclina*pausa);
     for(let i=0;i<2;i++) {
       const f=pies[i];
       let muslo=0, rodilla=0, tobillo=0;
-      if (flexiona) {
+      if (flexiona || freno) {
         // Repartir el giro según las longitudes reales. La suma de los
         // tres giros es cero. La suela no cabecea durante la reverencia.
-        rodilla=.62*margen*flexiona*pausa;
+        rodilla=margen*(.62*flexiona*pausa+.53*freno*apoyoReal);
         muslo=-Math.atan2(f.parte*Math.sin(rodilla),1-f.parte+f.parte*Math.cos(rodilla));
         tobillo=-muslo-rodilla;
       }
@@ -253,6 +295,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       girar(f.tobillo,tobillo);
     }
     antes=pv.position.x;
+    antesZ=despuesZ=pv.position.z;
     despues=pv.position.x=antes+h*(.013-.006*correr)*apoyo;
     aplicado=true;
     const k=g.userData.viajeActivo ? .39 : 1;
@@ -270,6 +313,6 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     if (!aplicado) return;
     for(const {p,lado} of hombros) girar(p,acompana*lado*(gesto.vaiven+.41*gesto.curva)-gesto.palmas);
   };
-  return { muestra,ritmo,tick,cruzar,undo };
+  return { muestra,ritmo,tick,cruzar,plantar,undo };
 };
 })();

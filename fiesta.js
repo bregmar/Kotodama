@@ -824,13 +824,14 @@ const pjMon = async (k, h) => {
     }
   } catch (_) { mixer.stopAllAction(); }
   g.userData.nat = NAT;
-  const apoyo = G.FZ_ANIM?.apoyo?.(g, pv, acts, h, k);
+  const apoyo = G.FZ_ANIM?.apoyo?.(g, pv, acts, h, k, marcha?.plantar);
   const porte = G.FZ_ANIM?.porte?.(m, k, acts);
   let HB = null; m.traverse(o => { if (!HB && o.isBone && /^(mixamorig:?)?head$/i.test(o.name)) HB = o; }); const GZ = .5, GQ = new TH.Quaternion(), GQ2 = new TH.Quaternion(), GA = new TH.Vector3();
   // El clip determina el ritmo del apoyo. No estirar la malla ni añadir una
   // segunda elevación de los pies cuando el propio clip ya mueve la cadera.
   const VIDA = localStorage.kFzVida === '0' || k === 'hakuryu' ? null : (() => {
     const q0 = m.quaternion.clone(), ph0 = Math.random() * Math.PI * 2;
+    const basePies = m.position.clone(), inversa = q0.clone().invert();
     const forward = new TH.Vector3(0, 0, 1).applyQuaternion(pv.quaternion.clone().invert());
     const side = new TH.Vector3(0, 1, 0).cross(forward).normalize();
     const q = new TH.Quaternion();
@@ -845,6 +846,9 @@ const pjMon = async (k, h) => {
       m.quaternion.setFromAxisAngle(side, lean + (paso?.avance || 0))
         .multiply(q.setFromAxisAngle(forward, sway + (paso?.banco || 0))).multiply(q0);
       if (paso) m.rotateY(paso.retardo);
+      // El origen del GLB puede estar a media altura. Inclinarse sobre
+      // las plantas mantiene los pies en su sitio al cambiar de marcha.
+      if (marcha) m.position.copy(basePies).applyQuaternion(q.copy(m.quaternion).multiply(inversa));
     };
   })();
   g.userData.bodyMotion = !!VIDA;
@@ -852,7 +856,7 @@ const pjMon = async (k, h) => {
   // cambiar de caminar a correr, mantener el mismo pie en la fase de apoyo.
   const gait = a => a && (a === acts.walk || a === acts.run);
   const active = new Set();
-  let blend = null;
+  let blend = null, sinAvance = 0;
   const go = (n, fade = .35, from = 0) => {
     const a = acts[n];
     if (!a || cur === a) return;
@@ -875,7 +879,8 @@ const pjMon = async (k, h) => {
     if (victorias.has(cur) && (cur.time >= 1.5 || cur.time < .06)) cur.paused = true;
     if (victorias.has(a)) a.paused = false;
     cur = a;
-    blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight(), clip.timeScale]) } : null;
+    blend = active.size > 1 ? { age: 0, fade, detenido: sinAvance > .026,
+      weights: Array.from(active, clip => [clip, clip.getEffectiveWeight(), clip.timeScale]) } : null;
   };
   const blendStep = dt => {
     if (!blend) return;
@@ -884,7 +889,10 @@ const pjMon = async (k, h) => {
     for (const [clip, start, ritmo] of blend.weights) {
       // Apagar también el avance del último paso. Así la planta no sigue
       // caminando en el sitio mientras el cuerpo ya recupera el equilibrio.
-      if (cur === acts.idle && gait(clip)) clip.timeScale = ritmo * (1 - k);
+      if (cur === acts.idle && gait(clip)) {
+        const soltar = blend.detenido ? Math.exp(-blend.age * 28) : 1;
+        clip.timeScale = ritmo * (1 - k) * soltar;
+      }
       if (u === 1 && clip !== cur) { clip.stop(); active.delete(clip); }
       else clip.setEffectiveWeight(start + ((clip === cur ? 1 : 0) - start) * k);
     }
@@ -900,6 +908,7 @@ const pjMon = async (k, h) => {
     const sc = g.getWorldScale(scale).x || 1;
     if (last && dt > 0) {
       const d = Math.hypot(W.x - last.x, W.z - last.z) / sc;
+      sinAvance = marcha && d <= .0001 ? sinAvance + dt : 0;
       // Reubicar una ficha no es una carrera. Al frenar, reducir pronto el arrastre.
       if (g.userData.aparta) spd = 0;
       else if (d > h * 1.5) { spd = 0; saltoPos = true; }
@@ -920,6 +929,9 @@ const pjMon = async (k, h) => {
       // no una carrera de frente disparada por la velocidad del cuerpo.
       mode = g.userData.ride || g.userData.aparta || v < enter * (mode === 'idle' ? 1 : .58) ? 'idle'
         : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk';
+      // Si se detuvo de golpe, no intercalar un clip de andar de dos
+      // fotogramas. Absorber la frenada desde la misma pierna de carrera.
+      if (sinAvance > .026) mode = 'idle';
       const want = mode;
       if (cur !== acts[want]) go(want, want === 'idle' ? .24 : .18); // vuelve a quieto/caminar/correr después de cualquier movimiento (festejos, mareo, golpes…)
       if (gait(cur)) {
