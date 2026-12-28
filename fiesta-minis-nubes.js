@@ -169,18 +169,26 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
     const tg = F.tags(st, P.map(p => p.g), 'sm');
     const mark = (p, i) => {
       const wait = Math.ceil(p.stun * 10);
-      if (p.markWait === wait && p.markPts === p.pts && p.alarma === p.riesgo) return;
+      const carga = p.carga || 0;
+      if (p.markWait === wait && p.markPts === p.pts && p.alarma === p.riesgo && p.bateria === carga) return;
+      p.bateria = carga;
       p.alarma = p.riesgo;
       p.markWait = wait; p.markPts = p.pts;
       const icon = wait
         ? '<path d="M5 9V7a5 5 0 0 1 10 0v2" fill="none" stroke="#542a86" stroke-width="3"/><rect x="2" y="8" width="16" height="11" rx="3" fill="#542a86"/><circle cx="10" cy="13" r="2" fill="white"/>'
         : '<path d="M9 1H17L12 8H18L5 19L8 11H3Z" fill="#ffca30" stroke="#81441a" stroke-width="1.3"/>';
       const bar = p.alarma && !wait ? '<strong style="display:block;background:#74263b;color:white;border-radius:1em;padding:0 .36em;font-size:.82em">¡Sal!</strong>' : wait ? '<i style="display:block;height:4px;background:#d9cdeb;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;background:#622db5;width:'+wait*10+'%"></i></i>' : '';
-      tg.set(i, '<span style="display:flex;align-items:center;gap:4px;min-width:2em"><svg width="17" height="17" viewBox="0 0 20 20" aria-label="'+(wait ? 'Bloqueo temporal' : 'Rayos')+'">'+icon+'</svg>'+p.pts+'</span>'+bar);
+      const reserva = wait || p.alarma ? '' : '<i style="display:block;border-radius:6px;overflow:hidden;background:#263559;height:5px"><i style="display:block;height:100%;width:'+(carga*100/3)+'%;background:'+(carga===3?'#59ffe5':'#ffd052')+'"></i></i>';
+      tg.set(i, '<span style="display:flex;align-items:center;gap:4px;min-width:2em"><svg width="17" height="17" viewBox="0 0 20 20" aria-label="'+(wait ? 'Bloqueo temporal' : 'Rayos')+'">'+icon+'</svg>'+p.pts+'</span>'+bar+reserva);
     };
     let playing = false;
     const move = (p, dir) => {
-      if (!playing || p.stun > 0) return false;
+      if (!playing) return false;
+      // Una dirección al terminar el bloqueo. No se acumulan desplazamientos.
+      if (p.stun > 0) {
+        if (p.stun < .18 && p.lane + dir >= 0 && p.lane + dir <= 2) p.proximo = dir;
+        return false;
+      }
       const lane = p.lane + dir;
       if (lane < 0 || lane > 2) return false;
       p.lane = lane;
@@ -215,6 +223,7 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
       const slide = 1 - Math.exp(-10 * dt);
       P.forEach(p => {
         p.stun = p.stun <= dt + 1e-8 ? 0 : p.stun - dt;
+        if (p.stun === 0 && p.proximo) { move(p,p.proximo); p.proximo=0; }
         p.prevX = p.x;
         p.x += (p.lane - 1 - p.x) * slide;
         p.g.position.x = p.cx + p.x;
@@ -236,7 +245,7 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         if (x < Math.min(x0,x1) - .48 || x > Math.max(x0,x1) + .48) return;
         const at = pos.clone(); at.z = 2; drop(ob);
         // Acumular tres rayos descarga medio segundo del siguiente bloqueo.
-        if (ob.bad) { p.stun = p.carga >= 3 ? .5 : 1; p.carga = 0; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
+        if (ob.bad) { p.proximo=0; p.stun = p.carga >= 3 ? .5 : 1; p.carga = 0; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
         else { p.carga = Math.min(3, (p.carga || 0) + 1); p.pts++; p.glow = 1; if (p.carga === 3) st.burst(at, ['#51eaca','#faf7b2'], 7, { spd: 2, size: .18 }); zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
       });
       // La CPU decide después de los choques, como los botones entre cuadros.
@@ -244,7 +253,9 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         if (!p.cpu || p.stun > 0 || Math.random() >= dt * 3) return;
         const ahead = objs.filter(o => o.on && o.i === i && o.o.position.z > -8 && o.o.position.z < 1);
         const good = ahead.find(o => !o.bad), bad = ahead.find(o => o.bad && o.lane === p.lane);
-        const want = good ? good.lane : bad ? (p.lane + 1 + ri(2)) % 3 : p.lane;
+        // No atravesar un peligro más cercano al perseguir un rayo.
+        const evita = bad && (!good || bad.o.position.z > good.o.position.z);
+        const want = evita ? (p.lane + 1 + ri(2)) % 3 : good ? good.lane : p.lane;
         if (want !== p.lane) move(p, Math.sign(want - p.lane));
       });
       // No reconstruir etiquetas ni forzar la medición de texto en cada cuadro.

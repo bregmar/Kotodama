@@ -183,7 +183,11 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
     const press = (i, s) => {
       if (!st._fzGo) return;
       const p = P[i];
-      p.v = Math.max(-3.2, Math.min(3.2, p.v + (s ? 1 : -1) * 1.5));
+      // El primer tirón al lado opuesto recoge hilo y corrige la deriva.
+      // Evita que haga falta pulsar tres veces para cambiar de rumbo.
+      const dir = s ? 1 : -1;
+      if (p.v * dir < 0) p.v *= .4;
+      p.v = Math.max(-3.2, Math.min(3.2, p.v + dir * 1.5));
       if (!p.cpu) C.tone(500 + s * 80, 0, .04, 'sine', .03);
     };
     st._fzGo = false;
@@ -219,7 +223,10 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         // En vertical, mostrar metros y segundos en dos filas.
         const metros = Math.round(p.alt), tiempo = p.in.toFixed(1);
         // Mismo viento para los cuatro. Avisar antes de salir de la corriente por inercia.
-        const desvio = p.x + p.v * .22 - zx;
+        const adelante = t + .22;
+        const destino = Math.sin(adelante * .9 + seed) * 1.15 +
+          Math.sin(adelante * 2.1 + seed * 2) * .35 * Math.min(1, adelante / 10);
+        const desvio = p.x + p.v * .22 - destino;
         const corregir = !p.cpu && (!inside || Math.abs(desvio) > .72);
         const rumbo = corregir ? (desvio < 0 ? '→' : '←') : '';
         tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${p.run >= 3 ? 'Ráfaga ' : ''}${tiempo} s</span></span>`); });
@@ -463,12 +470,13 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       C.sfx.hop();
       salto(p, p.out);
       tg.set(i, total7('+' + p.got));
+      compas(i, 'A salvo','acierto',1);
     };
-    const off = C.pads(S0.pl, 'tap', leave);
+    const off = C.pads(S0.pl, 'tap', leave), compas = G.FZ_COMPAS(S0.pl);
     for (let r = 0; r < 3; r++) {
       rt = 0; state = 'wait'; boil = rnd(5, 10.5);
       P.forEach((p, i) => {
-        p.inW = true; p.got = 0;
+        p.inW = true; p.got = 0; compas(i,'Al agua','espera',0);
         if (r) salto(p, p.home);
         tg.set(i, total7(p.pts + ' pts'));
       });
@@ -482,10 +490,11 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       };
       vapor(0);
       let pulse = 0;
+      const intervalo = [.72,.63,.56][r];
       P.forEach(p => { if (p.cpu) { p.plan = Infinity; p.warnAt = p.gut < .7 ? 1 : p.gut < .9 ? 2 : 3; } });
       await F.runLoop(st, (t, dt) => { rt = t; const heat = Math.min(1, t / boil); heatV = heat;
         if (t >= boil) return true;
-        if (pulse < 3 && boil - t <= (3 - pulse) * .5) {
+        if (pulse < 3 && boil - t <= (3 - pulse) * intervalo) {
           vapor(++pulse);
           C.tone(380 + 130 * pulse, 0, .11, 'sine', .055);
           for (const x of [-.45, 0, .45]) st.burst(V3(R * x, .45, 0), ['#fff8da', '#fff'], 5, { spd: .55, up: 1.5, g: -1, size: .45, life: 440 });
@@ -497,6 +506,9 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
           if (!p.inW) return;
           p.mon.position.y = p.home.y + (quiet ? 0 : Math.sin(t * 3 + i) * .03);
           p.mon.rotation.z = quiet ? 0 : Math.sin(t * 10) * .025 * heat;
+          compas(i, pulse === 3 ? '¡Sal!' : pulse ? 'Vapor '+pulse : 'Espera',
+            pulse === 3 ? 'aviso' : pulse ? 'toca' : 'espera',
+            pulse === 3 ? (boil-t)/intervalo : pulse/3);
           // El número es exactamente lo que se suma al salir en este instante.
           const riesgo = pulse === 3 ? '#b62139' : pulse ? '#955007' : '#11644d';
           tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') +
@@ -516,7 +528,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         if (!quiet) st.burst(V3(0, .5, 0), ['#fff'], 28, { spd: 3, g: -1, size: .8, life: 950 });
         P.forEach((p, i) => {
           if (!p.inW) return;
-          tg.set(i, total7('+0'));
+          tg.set(i, total7('+0')); compas(i, 'Hirvió','aviso',0);
           salto(p, p.out);
         });
       }
@@ -593,14 +605,31 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
     const ct = C.canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#5a1a4a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffd45a55'; c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(w / 2, h / 2, 12 + k * 16, 0, 7); c.stroke(); } c.fillStyle = '#ff7aa855'; [[0, 0], [w, 0], [0, h], [w, h]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); }); });
     ct.wrapS = ct.wrapT = TH.RepeatWrapping; ct.repeat.set(20, 20); const fl = mesh(new TH.PlaneGeometry(80, 80), new TH.MeshStandardMaterial({ map: ct, roughness: .9 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
     const wall = mesh(new TH.BoxGeometry(60, 30, .4), Mt(0x24123c)); wall.position.set(0, 15, -6); sc.add(wall);
-    const PV = paisPachi(st, sc); if (PV) { const top = G2 ? 2 * ROWY + 1.6 : BH + 1.9; wall.scale.y = top / 30; wall.position.y = top / 2; const eave = mesh(new TH.BoxGeometry(60, .5, 2.2), Mt(0x3a2050, { emissive: 0x2a0a3a })); eave.position.set(0, top + .2, -5.2); sc.add(eave);
+    const PV = paisPachi(st, sc); if (PV) { const top = G2 ? 2 * ROWY + 4.75 : BH + 1.9; wall.scale.y = top / 30; wall.position.y = top / 2; const eave = mesh(new TH.BoxGeometry(60, .5, 2.2), Mt(0x3a2050, { emissive: 0x2a0a3a })); eave.position.set(0, top + .2, -5.2); sc.add(eave);
       for (let k = -14; k <= 14; k++) { const b = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: [0xff4fa0, 0xffe14a, 0x4fd8ff][(k + 15) % 3], transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); b.scale.setScalar(.5); b.position.set(k * 2, top - .05, -4.05); sc.add(b); } }
     const sign = mesh(new TH.PlaneGeometry(9, 2.2), new TH.MeshBasicMaterial({ map: C.canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#1a0a2a'; c.fillRect(0, 0, w, h); c.font = '900 70px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ff4fa0'; c.shadowBlur = 24; c.fillStyle = '#ffe14a'; c.fillText('パチンコ  NEKO', w / 2, h / 2 + 4); }) }));
-    sign.position.set(0, G2 ? 2 * ROWY + 1.4 : BH + 3.4, -5.7); sc.add(sign);
-    const bpts = []; for (let k = -14; k <= 14; k++) for (const y of [G2 ? 2 * ROWY + 3 : BH + 5.2, .9]) bpts.push([k * 1.1, y, -5.7]); const bulbs = inst7(new TH.SphereGeometry(.12, 10, 8), new TH.MeshBasicMaterial({ color: 0xffffff }), bpts); sc.add(bulbs);
-    if (G2) { const shelf = mesh(new TH.BoxGeometry(2 * GAP + 2, .4, 2.4), Mt(0x6b3a1e, { roughness: .6 })); shelf.position.set(0, ROWY - .55, .3); sc.add(shelf); const lip = mesh(new TH.BoxGeometry(2 * GAP + 2.1, .12, .1), Mt(0xffc928, { metalness: .6 })); lip.position.set(0, ROWY - .35, 1.5); sc.add(lip);
-      for (const s of [-1, 1]) { const leg = mesh(new TH.BoxGeometry(.3, ROWY - .6, .3), Mt(0x6b3a1e)); leg.position.set(s * (GAP + .9), (ROWY - .6) / 2, -.6); sc.add(leg); } }
+    // En vertical, reservar al letrero su propio tramo bajo la cornisa
+    // y por encima de los marcadores.
+    if (G2) sign.scale.setScalar(.82);
+    sign.position.set(0, G2 ? 2 * ROWY + 3.46 : BH + 3.4, -5.7); sc.add(sign);
+    const bpts = []; for (let k = -14; k <= 14; k++) for (const y of [G2 ? 2 * ROWY + 4.55 : BH + 5.2, .9]) bpts.push([k * 1.1, y, -5.7]); const bulbs = inst7(new TH.SphereGeometry(.12, 10, 8), new TH.MeshBasicMaterial({ color: 0xffffff }), bpts); sc.add(bulbs);
+    if (G2) {
+      // Tablero estrecho por detrás del gato, por encima de su salto.
+      // La balda profunda tapaba las orejas de la fila inferior.
+      const shelf = mesh(new TH.BoxGeometry(2 * GAP + 2, .18, 1.46), Mt(0x6b3a1e, { roughness: .6 }));
+      shelf.position.set(0, ROWY - .17, -.74); sc.add(shelf);
+      const lip = mesh(new TH.BoxGeometry(2 * GAP + 2.1, .065, .06), Mt(0xffc928, { metalness: .6 }));
+      lip.position.set(0, ROWY - .10, 0); sc.add(lip);
+      const altura = ROWY - .26;
+      for (const s of [-1, 1]) {
+        const leg = mesh(new TH.BoxGeometry(.3, altura, .3), Mt(0x6b3a1e));
+        leg.position.set(s * (GAP + .9), altura / 2, -.6); sc.add(leg);
+      }
+    }
     const SL = [1, 3, 10, 3, 1], sw = BW / SL.length;
+    // El canal de salida va desde la pata hasta la primera fila de
+    // clavos. Abajo se ilumina la vertical. Los rebotes siguen siendo libres.
+    const agujaG = new TH.PlaneGeometry(.068,1.29);
     if (G2) entrada7(st, V3(.3, ROWY * .5 + 3.2, 0), 14.2, 1); else entrada7(st, V3(0, 2.6, 0), 4.8 + n * 2.8, 2.6);
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); if (G2) g.position.set(((i % 2) - .5) * GAP, .3 + (i < 2 ? 0 : ROWY), 0); else g.position.set((i - (n - 1) / 2) * GAP, .3, 0); sc.add(g);
       const env = env7('neon'), chrome = new TH.MeshStandardMaterial({ color: 0xf4f6fa, metalness: 1, roughness: .13, envMap: env, envMapIntensity: 1.3 });
@@ -638,12 +667,17 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       const neko = manekiNeko(); neko.traverse(o => { if (o.material && o.material.userData && o.material.userData.wh) o.material.emissive.setHex(0x7a7672); }); neko.scale.setScalar(.85); neko.position.set(0, BH + .52, .2); g.add(neko);
       const zab = mesh(new TH.BoxGeometry(.7, .08, .42), new TH.MeshStandardMaterial({ color: 0xc8141e, roughness: .5, emissive: 0x2a0004 }), 0, -.02, 0); neko.add(zab); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => neko.add(mesh(new TH.SphereGeometry(.035, 8, 6), Mt(0xffc928, { metalness: .7, roughness: .3 }), a * .35, -.02, b * .21)));
       const ball = mesh(ballG, ballM); g.add(ball);
+      const aguja = new TH.Mesh(agujaG,new TH.MeshBasicMaterial({color:0x69ffec, transparent:true, opacity:.84,depthWrite:false}));
+      aguja.position.set(0,BH-.31,.26);
+      g.add(aguja);
+      const punta = mesh(new TH.ConeGeometry(.135,.21,8),aguja.material,0,-.63,0);
+      punta.rotation.z = Math.PI; aguja.add(punta);
       // El halo indica qué canica está en juego y contrasta con los clavos.
       const halo = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xbcecff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
       halo.scale.setScalar(.86); halo.position.z = -.03; ball.add(halo);
       const trail = [0, 1, 2, 3].map(k => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xbfe0ff, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.32 - k * .05); g.add(s); return s; }); const hist = [];
       const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(BW / 2 + .2, -.3, 1.1); mon.rotation.y = -.5; g.add(mon);
-      P.push({ g, pegs, pins, heads, pflash, slots, trayB, lights, jack, tul, neko, ball, halo, trail, hist, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.4, .85)), cool: 0, party: 0, hits: [] }); }
+      P.push({ g, pegs, pins, heads, aguja, pflash, slots, trayB, lights, jack, tul, neko, ball, halo, trail, hist, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.4, .85)), cool: 0, party: 0, hits: [] }); }
     // Anclar al gabinete, no al gato móvil. El primer toque ya parte de su pata.
     const tg = F.tags(st, P.map(p => {
       const borde = new TH.Group();
@@ -660,12 +694,13 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       p.ball.position.set(p.bx, p.by, .22);
       p.halo.material.opacity = .32;
       p.neko.position.x = p.bx;
+      p.aguja.position.x = p.bx;
       p.cool = G.FZ_T(p.cpu, .35);
       p.trayB[NB - 1].visible = false;
       tg.set(i, pkTag(p));
     });
-    const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.premio = 0; p.left--; p.hist.length = 0; p.slow = 0; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, pkTag(p)); };
-    const off = C.pads(S0.pl, 'tap', drop); await C.countdown(); st._fzGo = true;
+    const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.aguja.visible = false; p.premio = 0; p.left--; p.hist.length = 0; p.slow = 0; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, pkTag(p)); };
+    const off = C.pads(S0.pl, 'tap', drop), compas = G.FZ_COMPAS(S0.pl); await C.countdown(); st._fzGo = true;
     let lastSecond = 6;
     await F.runLoop(st, (t, dt) => { const sub = 4, h = Math.min(dt, .05) / sub;
       if (t >= 60) st._fzGo = false;
@@ -679,12 +714,18 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
       P.forEach((p, i) => {
         if (p.premio > 0 && (p.premio -= dt) <= 0) tg.set(i, pkTag(p) + (sec <= 5 && sec && p.left ? ' · ' + sec + ' s' : ''));
         // Última canica, apuntar al centro con precisión. El tiempo no se alarga.
-        const centro = !p.fall && p.left === 1 && Math.abs(Math.sin(p.ph)) < .23;
-        p.ph += dt * (centro ? .98 : 1.6); const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
+        const centro = !p.fall && Math.abs(Math.sin(p.ph)) < .23;
+        p.ph += dt * (centro ? (p.left === 1 ? .98 : 1.32) : 1.6); const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
         // la patita saluda siempre; al soltar da un manotazo
         p.swat = Math.max(0, (p.swat || 0) - dt * 3); const pw = p.neko.userData.paw; pw.rotation.z = Math.sin(t * (p.party > 0 ? 22 : 6)) * .35 - p.swat * 1.2; p.neko.userData.head.rotation.z = Math.sin(t * 2 + i) * .08; p.neko.position.y = BH + .52 + Math.abs(Math.sin(t * 3)) * .04 + (p.party > 0 ? Math.abs(Math.sin(t * 14)) * .2 : 0);
         for (let k = 0; k < 26; k++) ihsl7(p.lights, k, p.party > 0 ? ((k / 26 + t * 2) % 1) : .13, p.party > 0 ? 1 : .9, ((k + Math.floor(t * 10)) % 6 < 2) || p.party > 0 && Math.sin(t * 25 + k) > 0 ? .75 : .3); p.lights.instanceColor.needsUpdate = true;
-        p.slots.forEach((sl, k) => { sl.f = Math.max(0, sl.f - dt * 1.4); const on = sl.f > 0 ? (Math.sin(t * 30) > -.3 ? 1 : .7) : 0; sl.lb.material.color.setScalar(.72 + .28 * Math.max(on, SL[k] === 10 ? .3 + .3 * Math.sin(t * 5) : 0)); sl.gl.material.opacity = .12 + (SL[k] === 10 ? .12 : 0) + on * .8; sl.gl.scale.setScalar(sw * (1.6 + on * .9)); });
+        const mira = p.left > 0 && !p.fall && t < 60 ? Math.floor((nx+BW/2)/sw) : -1;
+        p.aguja.visible = mira >= 0; p.aguja.position.x = nx;
+        p.aguja.material.color.setHex(mira === 2 ? 0xffe569 : 0x69ffec);
+        compas(i, mira < 0 ? (p.fall ? 'Rebote' : 'Fin') : mira === 2 ? '¡Centro!' : 'Suelta',
+          mira === 2 ? 'acierto' : mira >= 0 ? 'toca' : 'espera', 1-Math.abs(nx)/(BW/2));
+        p.slots.forEach((sl, k) => { sl.f = Math.max(0, sl.f - dt * 1.4); const on = sl.f > 0 ? (Math.sin(t * 30) > -.3 ? 1 : .7) : k === mira ? .63 : 0;
+          sl.lb.scale.setScalar(k === mira ? 1.12 : 1); sl.lb.material.color.setScalar(.72 + .28 * Math.max(on, SL[k] === 10 ? .3 + .3 * Math.sin(t * 5) : 0)); sl.gl.material.opacity = .12 + (SL[k] === 10 ? .12 : 0) + on * .8; sl.gl.scale.setScalar(sw * (1.6 + on * .9)); });
         p.trayB.forEach((b, k) => { b.visible = k < p.left - (p.fall ? 0 : 1); });
         p.jack.material.opacity = .35 + Math.sin(t * 5 + i) * .2 + (p.party > 0 ? .5 : 0); const op = p.party > 0 ? .55 : .25 + Math.sin(t * 4) * .1; p.tul.userData[-1].rotation.z = -op; p.tul.userData[1].rotation.z = op;
         let fl = 0; p.hits = p.hits.filter(hh => { hh.t -= dt; const q = Math.max(0, hh.t) / .45, c = col7().setRGB(GOLD7[0] + (1 - GOLD7[0]) * q, GOLD7[1] + (1 - GOLD7[1]) * q, GOLD7[2] + (1 - GOLD7[2]) * q); p.heads.setColorAt(hh.k, c); p.pins.setColorAt(hh.k, c); if (q > fl) { fl = q; p.pflash.position.set(p.pegs[hh.k][0], p.pegs[hh.k][1], .2); } return hh.t > 0; }); p.pflash.material.opacity = fl * .9; p.heads.instanceColor.needsUpdate = p.pins.instanceColor.needsUpdate = true;
@@ -797,6 +838,9 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
       // Solo el receptor anunciado puede anticiparse durante el vuelo.
       if (moving) { if (i === target) preparado = true; return; }
       if (i !== hold) return;
+      lanzar(i);
+    };
+    const lanzar = i => {
       target = nextOf(i);
       moving = true;
       preparado = false;
@@ -813,7 +857,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
         C.tone(560, 0, .09, 'sine', .035);
       });
     };
-    const off = C.pads(S0.pl, 'tap', pass);
+    const off = C.pads(S0.pl, 'tap', pass), compas = G.FZ_COMPAS(S0.pl);
     while (alive().length > 1) {
       const a = alive();
       hold = a[ri(a.length)];
@@ -847,7 +891,10 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           ball.position.copy(pos(hold));
           if (!quiet) ball.position.y += Math.sin(t * 10) * .04 * (1 + k);
           espera += dt;
-          if (preparado || (P[hold].cpu && espera >= P[hold].rt)) pass(hold);
+          // Respetar un único pase preparado antes de acabarse la mecha,
+          // sin reabrir la entrada a otros jugadores durante el último vuelo.
+          if (preparado) lanzar(hold);
+          else if (P[hold].cpu && espera >= P[hold].rt) pass(hold);
         }
         // Tres golpes claros en vez de un chisporroteo aleatorio y agudo.
         if (pulso < 3 && life - t <= (3 - pulso) * .65) {
@@ -859,6 +906,8 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           const recibe = moving && i === target;
           const turno = !moving && i === hold;
           const proximo = !moving && !turno && i === siguiente;
+          compas(i, !st._fzGo ? 'Fin' : turno ? '¡Pasa!' : recibe ? (preparado ? '¡Listo!' : '¡Recibe!') : proximo ? 'Después' : 'Espera',
+            turno ? 'aviso' : recibe ? (preparado ? 'acierto' : 'toca') : 'espera', 1-k);
           tg.set(i, !st._fzGo ? '' : recibe ? (preparado ? '¡En cadena!' : '¡Recibe!') :
             turno ? '<b style="color:#af252f">¡Pásala!</b>' : proximo ? 'Después' : '');
         }

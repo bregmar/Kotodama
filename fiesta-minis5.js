@@ -164,15 +164,19 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
         pulso(i, 'Espera', 'espera', 0);
         p.cue = '';
         p.plan = tgt - DRIFT + G.FZ_K(p.cpu, 'b', rnd(-.083, .067)); });
-      tg.place(); st._fzGo = false; await C.banner(`Turno ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; const t0 = performance.now();
-      P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (!p.done && p.lvl === 0) p.hold = true; }, rnd(150, 700)); });
+      tg.place(); st._fzGo = false; await C.banner(`Turno ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true;
+      for (const p of P) if (p.cpu) p.inicio = rnd(.15,.7);
       await F.runLoop(st, (t, dt) => {
         P.forEach((p, i) => { if (p.done) return;
+          if (p.cpu && p.lvl === 0 && t >= p.inicio) p.hold = true;
           // Si la CPU suelta entre dos cuadros, el resto del paso ya es frenado.
           let coast = dt;
           if (p.hold) {
-            const held = p.cpu ? Math.min(dt, Math.max(0, (p.plan - p.lvl) / RATE)) : dt;
-            p.lvl += RATE * held; coast -= held; p.sm += held; if (p.sm > .09) { p.sm = 0; if (!p.cpu || i === 0) { C.ac && C.ac() && K.noise(0, .12, .03, 900 + p.lvl * 2600); } st.burst(p.g.position.clone().add(new TH.Vector3(-.2, 1.15, .5)), ['#ffffff', '#ddd6cc'], 1, { spd: .3, up: 1, g: -1.5, size: .45, life: 900 }); } p.mon.userData.lean = .15;
+            // Un frenado progresivo cerca del aro amplía el instante de
+            // soltar. Se conserva la distancia de inercia al levantar el dedo.
+            const rate = Math.abs(p.tgt - DRIFT - p.lvl) < .115 ? RATE * .72 : RATE;
+            const held = p.cpu ? Math.min(dt, Math.max(0, (p.plan - p.lvl) / rate)) : dt;
+            p.lvl += rate * held; coast -= held; p.sm += held; if (p.sm > .09) { p.sm = 0; if (!p.cpu || i === 0) { C.ac && C.ac() && K.noise(0, .12, .03, 900 + p.lvl * 2600); } st.burst(p.g.position.clone().add(new TH.Vector3(-.2, 1.15, .5)), ['#ffffff', '#ddd6cc'], 1, { spd: .3, up: 1, g: -1.5, size: .45, life: 900 }); } p.mon.userData.lean = .15;
             if (p.cpu && p.lvl >= p.plan - 1e-9) release(i);
           }
           if (p.v > 0) {
@@ -198,11 +202,11 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.cap.position.y = .381 + p.lvl * H; p.cap.visible = p.lvl > .005; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
           if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt;
             if (d > overflow) { pts = 0; txt = '¡Cof, cof!'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
-            else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = [d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Casi' : 'Un poco más', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
+            else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = [d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Casi' : 'Sobró', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
             p.pts += pts;
             pulso(i, '+' + pts, pts ? 'acierto' : 'aviso', pts / 3);
             tg.set(i, finalTag(p, txt, pts)); } });
-        tg.place(); return P.every(p => p.done) || (performance.now() - t0) > 9000; });
+        tg.place(); return P.every(p => p.done) || t >= 9; });
       P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; pulso(i, 'Tiempo', 'aviso', 0); tg.set(i, finalTag(p)); } }); await sleep(1300); }
     off(); clearInterval(bigSmoke); alive = false; st._fzGo = false;
     // Un desborde en el último farol no puede decidir un empate.
@@ -392,7 +396,11 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
       if (p.ready) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
         if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
         else if (p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
-      else { p.stun = .8; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#2fb7ff', '#bfe8ff'], 18, { spd: 3, size: .32 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Splash!', '#9cf'); }
+      else {
+        // Un toque al borde solo interrumpe el gesto. Cuando se está
+        // apuntando al letrero incorrecto, sí hay un baño completo.
+        const cerca = Math.abs(p.x - p.st4[p.step].position.x) < .49;
+        p.stun = cerca ? .32 : .68; p.castigo = p.stun; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#2fb7ff', '#bfe8ff'], 18, { spd: 3, size: .32 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), cerca ? '¡Casi!' : '¡Agua!', '#9cf'); }
       p.ready = false; p.cue = null;
     };
     const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
@@ -408,7 +416,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * (1-Math.exp(-9.75*dt)); s.position.y = PY + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
           const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .35 : 0; u.o.rotation.z = on ? Math.sin(t * 2.3) * .06 : 0; u.face.material.color.setScalar(on ? 1 : .72); });
         p.ready = check(p,prev,dt);
-        if (p.stun > 0) pulso(i, 'Pausa', 'aviso', 1 - p.stun / .8);
+        if (p.stun > 0) pulso(i, 'Pausa', 'aviso', 1 - p.stun / p.castigo);
         else pulso(i, p.ready ? '¡Vierte!' : 'Espera', p.ready ? 'toca' : 'espera',
           p.ready ? 1 : 1 - Math.abs(p.x - p.st4[p.step].position.x) / 1.9);
         const active = p.st4[p.step].userData;
@@ -416,7 +424,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         if (p.ready) active.glow.material.opacity = .95;
         const proximo = p.st4[p.step].position.x - p.x;
         const cue = p.stun > 0 ? 'Espera' : p.ready ? '¡Ahora!' :
-          Math.abs(proximo) < .9 && (p.x - prev - p.st4[p.step].position.x) * proximo > 0 ? 'Casi' : '';
+          Math.abs(proximo) < .9 && (p.x - prev - p.st4[p.step].position.x) * proximo > 0 ? 'Casi' : proximo < 0 ? '←' : '→';
         if (cue !== p.cue) {
           p.cue = cue;
           tg.set(i,tagH('drop',p.pts,` · ${p.step+1}/4${cue ? ' · '+cue : ''}`));
@@ -703,13 +711,15 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       st.fx.push({ obj: b, upd: (now) => { const k = Math.min(1, (now - t0) / 280); b.position.lerpVectors(a, to, k); b.position.y += Math.sin(k * Math.PI) * 1.2; return k < 1; } }); act(p.mon, 'jump', .8); };
     // El bloqueo sigue corriendo durante las transiciones, incluso con las puertas cerradas.
     const cooldown = 350;
+    // Un instante de lectura para el gato y la nube. Tras el giro de
+    // cierre, pulsar ya no se considera una salida falsa ni otorga puntos.
     const mark = (i, text = '', good = false) => {
       const badge = text ? ` <span style="display:inline-block;padding:0 .38em;border-radius:8px;background:${good ? '#136348' : '#a62638'};color:white">${text}</span>` : '';
       tg.set(i, tagH('clover', P[i].pts, badge)); tg.place();
     };
     const tap = (i) => {
       const p = P[i], now = performance.now(), round = cur;
-      if (!st._fzGo || now < p.readyAt || round?.hit.includes(i)) return;
+      if (!st._fzGo || round?.cerrado || window.kPause?.paused || now < p.readyAt || round?.hit.includes(i)) return;
       p.readyAt = now + cooldown;
       if (!round || round.open < .6) {
         const loss = Math.min(1, p.pts);
@@ -762,11 +772,11 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       });
       face.visible = false; face.rotation.z = 0; face.userData.pose(0,0);
       d.face.add(face); cur = { d, oni, hit: [], open: 0 };
-      const show = rnd(1.1, 1.6) - r * .03;
+      const show = Math.max(1, rnd(1.16, 1.64) - r * .03);
       const slide = (k,closing=false) => {
         // Abrir el turno, descubrir el guardián y sonar en el mismo cuadro.
         if (k >= .6 && cur.open < .6) {
-          prompt(oni ? '¡Pulsa! · 大吉' : 'No pulses · 凶', oni ? '#105c43' : '#70264d', oni ? '¡PULSA!' : 'ALTO');
+          prompt(oni ? 'Gato · ¡Pulsa!' : 'Nube · No pulses', oni ? '#105c43' : '#70264d', oni ? '¡PULSA!' : 'ALTO');
           C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
         }
         seam.material.opacity = closing ? 0 : .82*(1-k);
@@ -782,18 +792,21 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       P.forEach((p, i) => {
         if (!p.cpu) return;
         const ok = oni ? Math.random() < G.FZ_P(p.cpu, .9) : Math.random() < .12;
-        if (ok) setTimeout(() => { if (cur === round && round.open >= .6) tap(i); }, (p.rt + rnd(0, .35)) * 1000 + 200);
+        p.decideEn = ok ? p.rt + rnd(0,.35) : Infinity;
       });
       await st.tween(200, k=>slide(k)); seam.visible = false;
       await F.runLoop(st, t => {
         face.userData.pose(1,t+.2);
         P.forEach((p,i) => {
+          if (p.cpu && t <= show && t >= p.decideEn) { p.decideEn = Infinity; tap(i); }
           if (round.hit.includes(i)) pulso(i, oni ? '¡Bien!' : 'Fallo', oni ? 'acierto' : 'aviso', 1);
           else if (performance.now() < p.readyAt) pulso(i, 'Antes', 'aviso', 0);
           else pulso(i, oni ? '¡Pulsa!' : 'Alto', oni ? 'toca' : 'aviso', 1 - t / show);
         });
         tg.place(); return t > show;
       });
+      cur.cerrado = true;
+      prompt(oni ? 'Era un gato' : 'Era una nube');
       if (oni && cur.hit.length) await st.tween(220,k=>{
         if (!reduced) face.rotation.z = Math.sin(k*Math.PI*2)*.09;
       });

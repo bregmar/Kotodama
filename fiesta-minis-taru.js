@@ -115,7 +115,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d8f0ff', '#fff6e2'); st.setScene(sc);
     const n = S0.pl.length, D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
     const PX = 3.2, X0 = -1.6, XL = -24, XR = 22, SL = .21, tS = Math.tan(SL), LZ = 1.9, R = .42;
-    const fv = ((st.cam && st.cam.fov) || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .2 : .26, halfW = tall ? 5.2 : 6.4, dep = LZ * (n - 1) * Math.tan(pitch);
+    const fv = ((st.cam && st.cam.fov) || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .36 : .34, halfW = tall ? 5.2 : 6.4, dep = LZ * (n - 1) * Math.tan(pitch);
     // en vertical (celular) las terrazas son más altas para llenar la pantalla; en horizontal, bajitas
     const TY = n < 2 ? 1.45 : Math.max(1.45, Math.min(4, tall ? (.7 * 2 * halfW / asp - 1.9 - dep) / (n - 1) : 1.45));
     const yL = (j) => j * TY, zL = (j) => -j * LZ; // altura y fondo del carril j (el 0 es el de enfrente)
@@ -167,10 +167,36 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
     // marcador al lado de cada quien, en su propio carril (a media altura, entre el personaje y su banderín):
     // sobre la cabeza caía en el carril de arriba y tapaba al otro jugador (pedido de Mario)
     const anc = P.map((p, i) => { const a = new TH.Object3D(); a.position.set(PX + (tall ? 1.15 : 1.25), yL(i) + Math.min(.62, p.hh * .5), zL(i)); a.userData.tagY = .001; sc.add(a); return a; });
-    const tg = F.tags(st, anc, 'fz-tmid fz-fair'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
+    const tg = F.tags(st, anc, 'fz-tmid fz-fair'); const tagOf = (p) => `<b style="color:#31224b">${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
     // ritmo de barriles: igual para todos (misma secuencia en cada carril)
     const plan = []; { let t = .6; while (t < D - 1.2) { const s = 6.2 + t * .13, big = t > 6 && Math.random() < .22, dbl = t > 9 && !big && Math.random() < .28; plan.push({ t, s, big, li: Math.floor(Math.random() * LABELS.length) }); if (dbl) plan.push({ t: t + rnd(.95, 1.1), s, big: false, li: Math.floor(Math.random() * LABELS.length) }); t += (dbl ? 1.25 : 0) + rnd(1.05, 1.9) * (1 - t / 75); } }
     plan.sort((a, b) => a.t - b.t);
+    // La rampa se recorre a distintas velocidades. Separar las llegadas,
+    // no solo las salidas, para poder aterrizar entre barriles consecutivos.
+    const viaje = q => (PX - XL - .5) / (q.s * (q.big ? .92 : 1));
+    let anterior = 0;
+    for (const q of plan) {
+      q.t = Math.max(q.t, anterior + .95 - viaje(q));
+      anterior = q.t + viaje(q);
+      q.llega = anterior;
+    }
+    // Una pareja de chevrones marca la zona de despegue en cada carril.
+    const aviso = tex(cv(256, 92, g => {
+      g.lineJoin = 'round'; g.lineCap = 'round';
+      for (const x of [28,112]) {
+        g.beginPath(); g.moveTo(x,20); g.lineTo(x+48,46); g.lineTo(x,72);
+        g.strokeStyle='#492932'; g.lineWidth=31; g.stroke();
+        g.strokeStyle='#ffde7e'; g.lineWidth=19; g.stroke();
+        g.strokeStyle='#fff9d8'; g.lineWidth=8; g.stroke();
+      }
+    }));
+    const pista = new TH.PlaneGeometry(2.2, .76);
+    P.forEach((p,i) => {
+      p.guia = mesh(pista, new TH.MeshBasicMaterial({map:aviso,transparent:true,depthWrite:false}));
+      p.guia.position.set(0,yL(i)+.46,zL(i)+.46);
+      p.guia.castShadow = false; p.guia.visible = false;
+      sc.add(p.guia);
+    });
     const bars = []; let pi = 0;
     const spawn = (q) => P.forEach((p, i) => { const b = sakeTaru(q.li + i, false); const rr = R * (q.big ? 1.32 : 1); if (q.big) b.scale.setScalar(1.32); const x = XL + .5; b.position.set(x, yOn(i, x) + rr, zL(i)); sc.add(b);
       const o = { b, i, x, s: q.s * (q.big ? .92 : 1), rr, vy: 0, hop: 0, hit: false, done: false, scored: false, spin: b.userData.spin }; bars.push(o);
@@ -191,7 +217,10 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
     const off = C.pads(S0.pl, 'tap', jump); window._taruD = { P, bars, jump };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      while (pi < plan.length && plan[pi].t <= t) spawn(plan[pi++]);
+      while (pi < plan.length && plan[pi].t <= t) {
+        const q = plan[pi++];
+        if (q.llega < D - .18) spawn(q);
+      }
       for (const p of P) p.proximo = Infinity;
       bars.forEach(o => { if (o.done) return; const p = P[o.i];
         o.x += o.s * dt; const ground = yOn(o.i, o.x) + o.rr; o.vy -= 18 * dt; o.hop = Math.max(0, o.hop + o.vy * dt); if (o.hop <= 0) { if (o.vy < -3) C.tone(90, 0, .06, 'sine', .03); o.vy = Math.max(0, -o.vy * .3); }
@@ -199,7 +228,10 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
         // compu: salta cuando faltan cpuAt segundos para que llegue
         if (p.cpu && o.cpuAt != null && !o.cpuDone && (PX - o.x - o.rr) / o.s <= o.cpuAt) { o.cpuDone = true; if (o.cpuAt > .03 || Math.random() < .5) jump(o.i); }
         const dx = Math.abs(o.x - PX);
-        if (!o.hit && o.x < PX) p.proximo = Math.min(p.proximo, dx / o.s);
+        if (!o.hit && o.x < PX && dx / o.s < p.proximo) {
+          p.proximo = dx / o.s;
+          p.guia.position.x = PX - o.s * .405;
+        }
         if (o.x >= PX && o.x - o.s * dt < PX) {
           // Velocidad vertical interpolada en el instante en que el eje pasa bajo los pies.
           const at = Math.max(0, dt - (o.x - PX) / o.s);
@@ -216,10 +248,15 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       P.forEach((p, i) => { p.stun -= dt; p.inv -= dt; p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.y = yL(i) + p.y;
         if (p.reserva && p.y <= .01) jump(i);
         const momento = !p.cpu && p.stun <= 0 && p.y === 0 && p.proximo <= .5 && p.proximo >= .24;
+        p.guia.visible = !p.cpu && p.stun <= 0 && p.proximo <= 1.18 && p.proximo > .19;
+        if (p.guia.visible) {
+          p.guia.material.opacity = momento ? 1 : .63;
+          p.guia.material.color.setHex(momento ? 0x58ffb9 : 0xffffff);
+        }
         const fase = p.reserva ? 'En cadena' : momento ? '¡Salta!' : p.stun > 0 ? 'Tropiezo' : '';
         if (fase !== p.fase) {
           p.fase = fase;
-          tg.set(i, fase ? '<b>' + p.pts + '</b> · ' + fase : tagOf(p));
+          tg.set(i, fase ? '<b style="color:#31224b">' + p.pts + '</b> · ' + fase : tagOf(p));
         }
         p.shade.scale.setScalar(1 - p.y * .22); p.shade.material.opacity = .36 - p.y * .13;
         p.mon.visible = p.inv > 0 && p.stun <= 0 ? Math.floor(t * 14) % 2 === 0 : true;
@@ -227,7 +264,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
         else p.stars.visible = false; });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); bars.forEach(o => sc.remove(o.b));
-    P.forEach(p => { p.stars.visible = false; p.mon.visible = true; });
+    P.forEach(p => { p.guia.visible = false; p.stars.visible = false; p.mon.visible = true; });
     // Terminar un salto en curso durante el cartel. Usar la misma gravedad
     // que en el carril, sin procesar nuevas entradas ni conceder puntos.
     const suelo = (_, t) => {

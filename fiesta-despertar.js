@@ -708,7 +708,128 @@ async function ronda(A) {
   }
 }
 
+// Un saludo jugable al pie de la ficha. Los amuletos viajan en mec,
+// separados del inventario y del monedero, también al reanudar.
+const pactos={
+  sensoji:   ['Nekomata','¿Seguimos las luces o cuidamos la bolsa?', 'paso','zorro'],
+  chureito:  ['Tengu','¡Viento de montaña! ¿Cómo te empujo?', 'brisa','par'],
+  katsuoji:  ['Kasa-obake','¡Hop! ¿Un salto o bajo mi paraguas?', 'impar','abrigo'],
+  kinkakuji: ['Ryūjin','Te presto la fuerza de la corriente.', 'ola','brisa'],
+  ginkakuji: ['Conejo de la luna','¿Saltamos o nos escondemos en la luna?', 'par','abrigo'],
+  yasaka:    ['Raijū','¡El trueno retumba! Elige tu ritmo.', 'par','impar'],
+  nara:      ['Ciervo blanco','¿Corremos o te guío por un camino seguro?', 'paso','abrigo'],
+  shibuya:   ['Kitsune','¿Un atajo de neón o un disfraz de zorro?', 'impar','zorro'],
+  kasuga:    ['Kodama','Las luciérnagas pueden guiarte o protegerte.', 'brisa','abrigo'],
+  zojoji:    ['Hōō','¿Volamos con mis alas o con el viento?', 'paso','ola']
+};
+const dones={
+  paso:['Paso veloz','Avanza 2 pasos extra',()=>2],
+  brisa:['Buen viento','Si sale 1, 2 o 3, avanza 5',n=>n<=3?5-n:0],
+  par:['Dos a dos','Con 2, 4 o 6 suma 3 pasos',n=>n%2?0:3],
+  impar:['Salto largo','Con 1, 3 o 5 suma 3 pasos',n=>n%2?3:0],
+  ola:['Gran ola','Con 1 o 2 suma 5 pasos',n=>n<=2?5:0],
+  zorro:['Camuflaje','Evita un robo del zorro',null,['fox']],
+  abrigo:['Refugio','Te salva de una roja o del zorro',null,['red','fox']]
+};
+const vigente=S=>!S.st.dead && (!G._fz || G._fz()===S);
+const iconoDon=k=>dones[k]?.[2] ?
+  '<path d="M4 12h14l-5-5 4-4 11 13-11 13-4-4 5-5H4z"/>' :
+  '<path d="M16 2Q23 6 28 6V16Q27 25 16 30Q5 25 4 16V6Q9 6 16 2Z"/><path fill="#204767" d="m8 15 3-3 4 4 6-6 3 3-9 9z"/>';
+const simbolo=k=>'<svg aria-hidden="true" fill="currentColor" viewBox="0 0 32 32">'+iconoDon(k)+'</svg>';
+function ficha(S,i){
+  const k=S.mec?.visitas?.[i], d=dones[k];
+  return d?'<s class="fz-don" title="'+d[0]+' · '+d[1]+'">'+simbolo(k)+'</s>':'';
+}
+function usar(S,i,t,n){
+  const r=S?.mec?.visitas, k=r?.[i], d=dones[k];
+  if(!d || !vigente(S))return;
+  const tirada=t==='dado' && d[2] && n>=1 && n<=6;
+  if(!tirada && !d[3]?.includes(t))return;
+  r[i]='usado';
+  return {nombre:d[0],extra:tirada?d[2](n):0};
+}
+async function encuentro(A,i){
+  const S=A.S, m=S.mec, p=S.pl[i], n=S.nodes[p.pos], st=S.st;
+  const id=G.FZ_BOARDS[S.bi]?.id, pacto=pactos[id];
+  if(!pacto || !m || S.test || !vigente(S) || window.localStorage?.kFzVisitas==='0' ||
+      window.localStorage?.kFzDespertar==='0' || S.round<3 || S.round>=S.rounds ||
+      m.visitas?.[i] || n.mec || n.hub || n.k!=='blue' || S.marks?.[p.pos] ||
+      m.gold?.includes(p.pos) || !p.obj || !S.board || st.s!==S.board)return;
+  const [nombre,frase,...opciones]=pacto;
+  const TH=T(), v=espiritu(id), grupo=new TH.Group(), libre=st.orbOn;
+  const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || window.localStorage?.kFzCam==='0';
+  const lugar=p.obj.position.clone();
+  let lado=lugar.x>0?-1:1;
+  const distancia=d=>Math.min(Infinity,...S.pl.filter(q=>q!==p && q.obj?.visible)
+    .map(q=>Math.hypot(q.obj.position.x-lugar.x-1.85*d,q.obj.position.z-lugar.z)));
+  if(distancia(lado)<1.35 && distancia(-lado)>distancia(lado))lado=-lado;
+  // El espíritu flota junto a la casilla, mirando al jugador. No se mueve la ficha.
+  const destino=lugar.clone();
+  destino.x+=lado*1.85; destino.y+=1.18; destino.z+=.12;
+  const centro=lugar.clone().lerp(destino,.5);
+  centro.y-=st.portrait ? .05 : .31;
+  grupo.name='Visita · '+id;
+  grupo.add(v.raiz);
+  grupo.rotation.y=-lado*.32;
+  let tiempo=0, entrada=calma?1:0, saludo=0;
+  const dibujar=(_,dt)=>{
+    tiempo+=calma?0:Math.min(dt,.07);
+    saludar(v,id,tiempo,entrada,saludo);
+    v.raiz.position.z=0;
+    grupo.position.copy(destino);
+    grupo.position.y+=.48*Math.sin(pi*entrada);
+    grupo.position.x+=lado*.64*(1-entrada);
+    grupo.scale.setScalar(.69*entrada);
+  };
+  const campana=G.FZ_MECA?.util?.bell;
+  const boton=k=>{
+    const [titulo,texto,tirada]=dones[k];
+    return '<span class="fz-regalo">'+simbolo(k)+'<b>'+titulo+'</b><small>'+texto+'</small><em>'+
+      (tirada?'Próximo dado normal':'Una sola vez')+'</em></span>';
+  };
+  try{
+    S.board.add(grupo);
+    dibujar(0,0);
+    st.upd.push(dibujar);
+    campana?.(523,0,.37,.032);
+    campana?.(784,.12,.45,.026);
+    if(!calma){
+      st.orbOn=false;
+      st.look(centro,st.portrait?Math.max(6,3.55/st.cam.aspect):5.85,3.18,0,true);
+      await st.tween(780,(_,k)=>{
+        entrada=suave(0,.57,k);
+        saludo=.49*Math.sin(pi*suave(.45,1,k));
+      });
+      if(!vigente(S))return;
+      st.burst(destino,[fiestas[id][4],oro,marfil],9,{spd:1.43,size:.19,life:570});
+    }
+    const humano=A.human(i);
+    const eleccion=humano ? await A.ask('<h3>'+nombre+'</h3><p>'+frase+'</p>',
+      opciones.map(boton),[],'fz-encuentro') :
+      (S.rounds-S.round<=2 && !dones[opciones[1]][2] ? 0 : ((m.rito?.semilla??S.seed??0)+i+S.round)%2);
+    if(!vigente(S) || !opciones[eleccion])return;
+    const k=opciones[eleccion];
+    (m.visitas || (m.visitas={}))[i]=k;
+    A.hud();
+    campana?.(988,0,.46,.028);
+    if(!humano)await A.banner('<b>'+nombre+' · '+dones[k][0]+'</b><small>'+dones[k][1]+'</small>',1370,'gold nb');
+    if(vigente(S) && !calma)await st.tween(470,(_,k)=>{
+      saludo=.45*Math.sin(pi*suave(0,.66,k));
+      entrada=1-suave(.35,1,k);
+    });
+  }finally{
+    const j=st.upd.indexOf(dibujar);
+    if(j>=0)st.upd.splice(j,1);
+    grupo.removeFromParent();
+    v.raiz.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});
+    st.orbOn=libre;
+    if(!calma && vigente(S))A.focus(i);
+  }
+}
+
+
 G.FZ_DESPERTAR={
+  encuentro, usar, ficha,
   setup:instalar, refresh:actualizar, round:ronda,
   esPaso(S,a,b) {
     const p=partidas.get(S)?.paso;

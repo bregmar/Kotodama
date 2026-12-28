@@ -187,19 +187,21 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       const e = pads.el[i]; if (e) {
       const ready = tm.turn === j && st._fzGo && !tm.done;
       e.classList.toggle('fq-turn', ready);
-      e.querySelector('b').textContent = tm.done ? 'Meta' : ready ? '¡Ahora!' : 'Espera';
+      e.querySelector('b').textContent = tm.done ? 'Meta' : ready ? (tm.racha % 4 === 3 ? '¡Impulso!' : '¡Ahora!') : 'Espera';
     } }));
     const tap = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (tm.done) return;
       // Rebote del mismo dedo, nunca se bloquea al compañero.
       if (tm.ultimo === i && reloj - tm.toque < .13) return;
       tm.ultimo = i; tm.toque = reloj;
       if (tm.mem.length < 2 || tm.turn === p.slot) { // ¡bien! empuja y le toca al compañero
-        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
-        C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (tm.steps % 4 === 0 && reloj >= (tm.voz || 0)) {
+        tm.racha = (tm.racha || 0) + 1;
+        const impulso = tm.racha % 4 === 0;
+        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0) + (impulso ? .32 : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
+        C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (impulso && reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), '¡Wasshoi!', kt.col(tm.t));
         } }
-      else { tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
+      else { tm.racha = 0; tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff');
         } act(p.mon, 'hurt', .5); }
@@ -250,7 +252,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         const rest = p.wait - p.period;
         p.period = 0; p.wait = 0;
         if (tm.mem.length > 1 && Math.random() < [.06,.03,.012][p.cpu - 1]) {
-          tm.v *= .6; tm.wob = 1;
+          tm.racha = 0; tm.v *= .6; tm.wob = 1;
         } else tap(p.i);
         const next = P[tm.mem[tm.turn]];
         if (next && next.cpu) next.wait = rest;

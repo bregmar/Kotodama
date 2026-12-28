@@ -294,6 +294,11 @@ cab.textContent = `
 .shk-rail b:first-child{background:#274574;color:#ccedff;border-radius:.55em 0 0 .55em;letter-spacing:.07em}
 .shk-rail b:nth-child(even){background-color:#52e5a7;border-radius:0}
 .shk-rail b:nth-child(3){color:#632900;font-size:1em;background-color:#ffcc3f;box-shadow:0 0 0 2px white,0 0 15px #ffc442;z-index:1;border-radius:.24em}
+.shk-centro .shk-rail b:nth-child(3){background:#fff8af;box-shadow:0 0 0 3px #ffd64f,0 0 20px #ffd663}
+.shk-rail b:nth-child(3):before,.shk-rail b:nth-child(3):after{position:absolute;top:50%;transform:translateY(-50%);font-size:.84em;color:#995612}
+.shk-rail b:nth-child(3){position:relative}
+.shk-rail b:nth-child(3):before{content:'›';left:10%}
+.shk-rail b:nth-child(3):after{content:'‹';right:10%}
 .shk-rail i{position:absolute;z-index:2;top:-.2em;bottom:-.2em;width:3px;margin-left:-1.5px;border-radius:4px;background:white;box-shadow:0 0 0 2px #142041}
 .shk-rail i:before{content:'';position:absolute;width:0;height:0;left:50%;transform:translateX(-50%);top:-.42em;border-style:solid;border-width:.52em .38em 0;border-color:#fff transparent transparent;filter:drop-shadow(0 2px #142041)}
 .shk-results{display:flex;justify-content:center;gap:1.4%;margin-top:.5em}
@@ -366,7 +371,8 @@ const cabView = (P, players) => {
     message = box.querySelector('strong');
     box.hidden = false;
   };
-  const tick = (t, text, ready) => {
+  const tick = (t, text, ready, centro) => {
+    box.classList.toggle('shk-centro', centro);
     if (message.textContent !== text) message.textContent = text;
     if (message.classList.contains('shk-now') !== ready) {
       message.classList.toggle('shk-now', ready);
@@ -383,7 +389,7 @@ const cabView = (P, players) => {
         const gain = scores(p.target) * (double ? 2 : 1);
         pad(p, 'done', p.emer ? 'Seguro' : '+' + gain + (gain === 1 ? ' pt' : ' pts'));
       } else if (p.held) pad(p, 'early', 'Suelta');
-      else if (ready) pad(p, 'go', '¡FRENA!');
+      else if (ready) pad(p, 'go', centro ? '¡FRENA!' : t < 0 ? 'Ya casi' : '¡Ahora!');
       else if (p.early > 0) pad(p, 'early', 'Aún no');
       else pad(p, 'wait', t < OPEN - 1.04 ? 'Espera' : 'Prepara');
     });
@@ -615,12 +621,18 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         const drivers = humans.length ? humans : P;
         const multiplier = R.x2 ? 2 : 1;
         await F.runLoop(st, (t, dt) => {
+          // Cámara lenta local al llegar a la estación. El tren y el freno
+          // siguen el mismo paso físico en todas las vías y no cambian la
+          // puntuación por tener otro piloto que aún no haya frenado.
+          const mark = P.find(p => !p.stop && p.target == null);
+          const a = mark ? Math.abs(point(mark).t) : 2;
+          const paso = dt * (1 - .26 * sm(Math.max(0, Math.min(1, (.69-a)/.36))));
           let approach = 0;
           P.forEach((p, i) => {
             if (p.stop) return;
             p.early -= dt;
             const brk = p.target != null;
-            roll(p, dt, t >= limit);
+            roll(p, paso, t >= limit);
             p.tr.position.x = p.x;
             if (!brk) {
               const guide = point(p);
@@ -675,9 +687,10 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           if (ready && !warned) {
             warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
           }
+          const centro = ready && Math.abs(dial.needle) < gold;
           const text = !active ? (dial.emer ? 'Freno seguro' : 'Frenando') :
-            dial.held && humans.length === 1 ? 'Suelta' : ready ? '¡FRENA!' : dial.needle < OPEN - 1.04 ? 'Espera' : 'Prepara';
-          hud.tick(dial.needle, text, ready);
+            dial.held && humans.length === 1 ? 'Suelta' : ready ? (centro ? '¡FRENA!' : dial.needle < 0 ? 'Ya casi' : '¡Ahora!') : dial.needle < OPEN - 1.04 ? 'Espera' : 'Prepara';
+          hud.tick(dial.needle, text, ready, centro);
           curtain.material.opacity = .16 + .24 * approach;
           if (rain.visible) rainStep(dt, st.camAt.x);
           if (P.every(p => p.target != null)) finish = Math.min(1, finish + dt * .7);

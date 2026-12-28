@@ -156,7 +156,17 @@ const screenOf = (c) => { const TH = T(), g = new TH.Group(), gm = snOnce('goldM
   const fr = B.mesh({ m: { flatShading: false, roughness: .25, metalness: .1 } }); g.add(fr); return g; };
 MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Arriba de TU mesa (de tu color) sale una flecha ◀ o ▶: toca tu botón de ese mismo lado. Cada acierto dobla el papel (🟢). Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => 'Sigue la flecha',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#fff0f3', '#fffaf2'); st.setScene(sc); const n = S0.pl.length, W = 3.4, D = 25;
-    F.floor(sc, 0xc9b78a); const PV = paisSensu(st, sc, n * W); H5().templeBack(sc, -7, { pais: !!PV }); const seq = []; for (let k = 0; k < 400; k++) seq.push(ri(2));
+    F.floor(sc, 0xc9b78a); const PV = paisSensu(st, sc, n * W); H5().templeBack(sc, -7, { pais: !!PV });
+    // El primer abanico enseña la alternancia. En los siguientes,
+    // cada mano dobla tres veces, con patrones por pareja.
+    const seq = [];
+    for (let j=0; j<70; j++) {
+      const inicio = j ? 0 : ri(2);
+      for (let par=0; par<3; par++) {
+        const dir = j ? ri(2) : inicio;
+        seq.push(dir, 1-dir);
+      }
+    }
     const PAP = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a], NPL = 12, PL = 1.3, PD = .82, AMAX = 1.22, TOP = .685;
     // Mario (2026-12-17): los de atrás no se veían y no se entendía. Filas más separadas, cámara más alta, personaje DETRÁS de su mesa y la flecha grande con su progreso
     const G2 = F.grid2(st, n), RD = G2 ? 5.4 : 3.6;
@@ -182,7 +192,7 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
       if (!p.cpu && !p.siguiente) {
         const base = new TH.SpriteMaterial({ transparent: true, depthWrite: false, opacity: .74 });
         p.siguiente = new TH.Sprite(base);
-        p.siguiente.scale.set(.5, .5, 1);
+        p.siguiente.scale.set(.63, .63, 1);
         p.arrow.parent.add(p.siguiente);
       }
       if (p.siguiente) {
@@ -199,6 +209,10 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
       if (p.line.children.length > 6) p.line.remove(p.line.children[0]); st.tween(260, k => f.scale.setScalar(.62 * (1 + Math.sin(k * Math.PI) * .25))); };
     const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo) return;
       if (p.busy) { if (p.ready && p.queued == null) p.queued = s; return; }
+      // Bloquear solo los rebotes del mismo toque durante el primer
+      // tramo del pliegue. Mantiene el gesto de la otra mano disponible.
+      if (p.ultimo === s && p.rebote > 0) return;
+      p.ultimo = s; p.rebote = .075;
       if (s === seq[p.k]) { p.k++; p.fold++; if (p.fold < 6) tg.set(i, prog(p)); C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold;
         foldTo(p, AMAX * f / 6); st.burst(p.paper.getWorldPosition(V3()).add(V3(0, .25, 0)), ['#fff6c8', hexS(p.pc)], 4, { spd: 1.2, size: .14 });
         if (f >= 6) { p.busy = true; p.ready = false; p.queued = null; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2);
@@ -216,8 +230,8 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
         tg.set(i, '<b style="color:#9b2539">Gira a ' + (seq[p.k] ? 'derecha' : 'izquierda') + '</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
     const off = F.pads2(S0.pl, press); await C.banner('Sigue la flecha grande de tu mesa<small>La pequeña anuncia la siguiente · 6 dobleces = 1 abanico</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
-        if (p.siguiente) p.siguiente.visible = !p.busy && p.stun <= 0;
+      P.forEach((p, i) => { p.rebote = Math.max(0,(p.rebote || 0)-dt); if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
+        if (p.siguiente) p.siguiente.visible = !p.busy && p.stun <= 0 && p.fold < 5;
         if (p.busy) p.arrow.visible = p.ready && p.queued == null;
         else p.arrow.visible = true;
         const s = 1 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1); p.arrow.position.x = (seq[p.k] ? 1 : -1) * Math.max(0, Math.sin(t * 8)) * .07;
@@ -471,14 +485,19 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { if (!m.visible || m.userData.go) return; const d = Math.hypot(m.position.x - pos.x, m.position.z - pos.z); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
           fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d > 0 && d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
-        const sp = 7 / (1 + p.r * .5); p.vx += (p.ix * sp - p.vx) * Math.min(1, dt * 3); p.vz += (p.iz * sp - p.vz) * Math.min(1, dt * 3);
+        // Soltar cerca del fuego permite frenar sin invertir el rumbo.
+        const sp = 7 / (1 + p.r * .5), eje = Math.hypot(p.ix,p.iz);
+        const freno = eje < .14 || p.vx*p.ix + p.vz*p.iz < 0;
+        const avance = 1 - Math.exp(-dt * (freno ? 8 : 3.12));
+        p.vx += (p.ix / Math.max(1,eje) * sp - p.vx) * avance;
+        p.vz += (p.iz / Math.max(1,eje) * sp - p.vz) * avance;
         const pos = p.g.position, startRadius = Math.hypot(pos.x, pos.z);
         if (startRadius > R - p.r) { pos.x *= (R - p.r) / startRadius; pos.z *= (R - p.r) / startRadius; }
         const x0 = pos.x, z0 = pos.z; pos.x += p.vx * dt; pos.z += p.vz * dt; const dd = Math.hypot(pos.x, pos.z); if (dd > R - p.r) { pos.x *= (R - p.r) / dd; pos.z *= (R - p.r) / dd; }
         // Solo cuenta el tramo propio, ya limitado al jardín y antes de los empujones.
         const dx = pos.x - x0, dz = pos.z - z0;
         p.ball.rotation.x += dz / p.r; p.ball.rotation.z -= dx / p.r; p.r += Math.hypot(dx, dz) * .012; // crece un poquito al rodar
-        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
+        piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.r += .07; p.copoHasta = t + .5; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
             st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
             setTimeout(() => { if (!st._fzGo || st.s !== sc) return; spot(m); m.visible = true; m.userData.go = 0; m.scale.setScalar(.01); st.tween(320, q => { const e = 1 + Math.sin(q * Math.PI) * .25 * (1 - q); m.scale.set(q * e, q * e, q * e); }); }, 2500); } });
         p.hurt -= dt;
@@ -497,10 +516,11 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
         // surco: deja una huella cada tanto, del ancho de la bola
         const sx = pos.x - p.lx, sz = pos.z - p.lz, sl = Math.hypot(sx, sz), stp = .16 + p.r * .1; if (sl > stp) { dm.position.set((pos.x + p.lx) / 2, .02 + i * .002, (pos.z + p.lz) / 2); dm.rotation.set(0, Math.atan2(sx, sz), 0); dm.scale.set(p.r * 1.25, 1, sl * 1.25); dm.updateMatrix(); trk.setMatrixAt(tHead, dm.matrix); tAge[tHead] = 0; tHead = (tHead + 1) % NT; trk.instanceMatrix.needsUpdate = true; p.lx = pos.x; p.lz = pos.z; }
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
-        const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : '';
+        const ganancia = !cerca && p.hurt <= 0 && t < p.copoHasta;
+        const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : ganancia ? '+7' : '';
         p.ring.material.color.set(cerca ? 0xff763e : col(i));
         tg.set(i, SVG_YUKI + '<b>' + Math.round(p.r * 100) + '</b>' +
-          (alerta ? ' <b style="color:#ac2836">' + alerta + '</b>' : '')); });
+          (alerta ? ' <b style="color:' + (ganancia ? '#096253' : '#ac2836') + '">' + alerta + '</b>' : '')); });
       // los surcos se van rellenando de nieve poco a poco
       for (let k = 0; k < NT; k++) { if (tAge[k] > 9) continue; tAge[k] += dt; cT.copy(cA).lerp(cB, Math.min(1, tAge[k] / 8)); trk.setColorAt(k, cT); } trk.instanceColor.needsUpdate = true;
       tg.place(); return t >= D; });

@@ -133,13 +133,22 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'ready', bite = 0, ripple = 0;
     // Una ola breve avisa del amago. Antes el bucle anulaba el movimiento en el siguiente cuadro.
     const catches = P.map(() => { const fish = koi(); fish.visible = false; sc.add(fish); return fish; });
-    const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null) return; if (state === 'wait') { p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') { p.hit = performance.now() - bite; p.times.push(p.hit); p.mon.userData.hitK = .6; tg.set(i, signal(Math.round(p.hit) + ' ms')); tg.place(); } };
+    // Todo el estanque usa el mismo reloj de juego, incluso los amagos
+    // y la reacción de la CPU. Al pausar no se puede perder una captura.
+    let relojPesca = 0;
+    const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null || window.kPause?.paused) return; if (state === 'wait') { p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') {
+      // Resolver en milisegundos aunque dos entradas caigan en el mismo cuadro.
+      // La CPU espera su turno en el bucle, y puntúa por su reacción programada.
+      const desdeCuadro = Math.max(0, Math.min(50, performance.now() - st.last || 0)) * (st.pace || 1);
+      p.hit = p.cpu ? p.reaccion : Math.max(0, relojPesca - bite + desdeCuadro);
+      if (p.hit > 1300) { p.hit = null; return; }
+      p.times.push(p.hit); p.mon.userData.hitK = .6; tg.set(i, signal(Math.round(p.hit) + ' ms')); tg.place(); } };
     const off = C.pads(S0.pl, 'tap', tap), pulso = G.FZ_COMPAS(S0.pl);
-    let ronda = 0;
+
     const swimF = (t, dt) => {
       if (vivo) {
         const u = pond.material.uniforms;
-        u.uMordida.value = state === 'bite' ? (performance.now() - bite)/1000 : -1;
+        u.uMordida.value = state === 'bite' ? (relojPesca - bite)/1000 : -1;
         u.uAmago.value = ripple/.08;
       }
       swim.forEach(s => {
@@ -154,20 +163,38 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
       P.forEach((p, i) => {
         if (p.tangled) pulso(i, 'Enredo', 'aviso', 1);
         else if (p.hit != null) pulso(i, Math.round(p.hit) + ' ms', 'acierto', 1);
-        else if (state === 'bite') pulso(i, '¡Pesca!', 'toca', 1 - (performance.now() - bite) / 1300);
-        else pulso(i, state === 'show' ? 'Terminó' : 'Espera', 'espera', .12 + ripple);
+        else if (state === 'bite') pulso(i, '¡Pesca!', 'toca', 1 - (relojPesca - bite) / 1300);
+        else pulso(i, state === 'show' ? 'Terminó' : ripple ? 'Amago' : 'Espera', 'espera', .12 + ripple);
         p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - ripple - (state === 'bite' && p.hit == null ? .2 : 0);
         const a = p.line.geometry.attributes.position;
         a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true;
       });
     };
-    F.runLoop(st, (t, dt) => { ripple = state === 'wait' ? Math.max(0, ripple - dt * .34) : 0; swimF(t, dt); return !S0.st || state === 'end'; });
+    F.runLoop(st, (t, dt) => { relojPesca = t * 1000; ripple = state === 'wait' ? Math.max(0, ripple - dt * .34) : 0; swimF(t, dt); return !S0.st || state === 'end'; });
     await C.countdown();
-    for (let r = 0; r < 5; r++) { ronda = r; P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, p.pts + ' koi'); }); tg.place(); state = 'ready'; await C.banner(`Ronda ${r + 1} de 5`, 700); state = 'wait';
-      const wait = rnd(1.6, 4.2); const fakes = ri(3); for (let k = 0; k < fakes; k++) setTimeout(() => { if (r !== ronda || state !== 'wait') return; ripple = .08; C.tone(260, 0, .08, 'sine', .08); P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .07)) tap(i); }); }, rnd(400, wait * 900));
-      await sleep(wait * 1000); state = 'bite'; bite = performance.now(); C.sfx.go(); C.banner('<b class="big">¡PICA!</b>', 700, 'cd');
-      P.forEach((p, i) => { if (p.cpu && !p.tangled) setTimeout(() => { if (r === ronda && state === 'bite') tap(i); }, G.FZ_T(p.cpu, rnd(260, 620))); });
-      await sleep(1300); state = 'show';
+    for (let r = 0; r < 5; r++) { P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, p.pts + ' koi'); }); tg.place(); state = 'ready'; await C.banner(`Ronda ${r + 1} de 5`, 700); state = 'wait';
+      const wait = rnd(1.6, 4.2);
+      const amagos = Array.from({length:ri(3)}, () => rnd(.35, wait - .42)).sort((a,b)=>a-b);
+      await F.runLoop(st, t => {
+        if (amagos.length && t >= amagos[0]) {
+          amagos.shift(); ripple = .08;
+          C.tone(260, 0, .08, 'sine', .08);
+          P.forEach((p,i) => {
+            if (p.cpu && Math.random() < G.FZ_P(p.cpu, .1)) tap(i);
+          });
+        }
+        return t >= wait;
+      });
+      state = 'bite'; bite = relojPesca; C.sfx.go(); C.banner('<b class="big">¡PICA!</b>', 700, 'cd');
+      P.forEach(p => {
+        if (p.cpu) p.reaccion = G.FZ_T(p.cpu, rnd(260, 620));
+        if (!p.tangled) st.burst(p.fl.position.clone(), ['#77eaff','#fff'], 8, {spd:1.2, size:.18});
+      });
+      await F.runLoop(st, t => {
+        P.forEach((p,i) => { if (p.cpu && t * 1000 >= p.reaccion) tap(i); });
+        return t >= 1.3;
+      });
+      state = 'show';
       // Dos pulsaciones en el mismo milisegundo ganan el punto, sin ventaja para el primer asiento.
       const best = Math.min(...P.map(p => p.hit == null ? Infinity : Math.round(p.hit)));
       if (Number.isFinite(best)) {
@@ -283,7 +310,12 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a4a', '#6a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, W = 2.6, L = 14, SPD = 7; tkCss();
     const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 }); if (PA) G.FZ_PAIS.set(st, sc, 'festival', { z0: -6.5, night: true, yagura: true });
     F.floor(sc, 0x3a2a2a, 80); if (!PA) for (let k = 0; k < 14; k++) { const ch = C.emojiSprite('🏮', 1.3); ch.position.set(-14 + k * 2.2, 6 + Math.sin(k) * .4, -10); sc.add(ch); }
-    const P = []; const bpm = 116, beat = 60 / bpm; const chart = []; let tt = 1.5; while (tt < 19) { chart.push(tt); tt += beat * [1, 1, .5, 2, 1][ri(5)]; }
+    const P = []; const bpm = 116, beat = 60 / bpm; const chart = [];
+    // Cuatro frases de ocho pulsos. Primera vuelta regular y después
+    // redobles cortos. Las pausas dejan ver el inicio de la frase siguiente.
+    const frases = [[0,1,2,3,4,5,6], [0,1,2,2.5,3,4,5,6],
+      [0,1,1.5,2,3,4,4.5,5,6], [0,.5,1,2,3,3.5,4,5,5.5,6,7]];
+    frases.forEach((frase,j) => frase.forEach(p => chart.push(1.5 + beat * (8*j + p))));
     // materiales compartidos: todas las vías, aros y tambores se ven exactamente iguales
     const mLane = Mt(0x2a1a14, { roughness: .55 }), mEdge = Mt(0xd9a630, { roughness: .3, metalness: .7 }), mTie = Mt(0x3a2418, { roughness: .8 }), mBody = Mt(0x8a3a1a, { roughness: .45 }), mSkin = Mt(0xf3e9d2, { roughness: .7 }), mRing = new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .95 }), mIn = new TH.MeshBasicMaterial({ color: 0x4a3626 });
     const gLane = new TH.PlaneGeometry(W * .8, L), gEdge = new TH.BoxGeometry(.08, .06, L), gTie = new TH.BoxGeometry(W * .8, .02, .1), gRing = new TH.RingGeometry(.62, .8, 40), gIn = new TH.CircleGeometry(.62, 40);
@@ -334,7 +366,8 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     P.forEach((p, i) => tg.set(i, '0')); tg.place();
     await C.countdown();
     const off = C.pads(S0.pl, 'tap', tap), ck = F.clock(21), pulso = G.FZ_COMPAS(S0.pl);
-    let lastBeat = -1; await F.runLoop(st, (t, dt) => { now = t; ck.set(t); const b = Math.floor(t / beat); if (b !== lastBeat) { lastBeat = b; if (b % 2 === 0) X().tone(55, 0, .12, 'sine', .12); }
+    let lastBeat = -1; await F.runLoop(st, (t, dt) => { now = t; ck.set(t); const b = Math.floor((t - 1.5) / beat);
+      if (b !== lastBeat && b >= 0 && b < 32) { lastBeat = b; X().tone(b % 8 ? 55 : 88, 0, .12, 'sine', b % 8 ? .065 : .13); }
       P.forEach((p, i) => { p.ring.scale.multiplyScalar(Math.pow(.02, dt)); if (p.ring.scale.x < 1) p.ring.scale.setScalar(1);
         let proxima = notaCercana(p.notes, t);
         if (!proxima || t - proxima.tn >= TK_J[2][2]) proxima = p.notes.find(q => !q.done && q.tn > t);
@@ -345,7 +378,8 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
           p.guia.material = tocar ? pulsoBien : pulsoMat;
           p.guia.scale.setScalar(1 + .6 * Math.max(0, delta) / beat);
         }
-        if (!p.cpu) pulso(i, tocar ? '¡Toca!' : delta === Infinity ? 'Fin' : 'Ritmo', tocar ? 'toca' : 'espera', 1 - Math.abs(delta) / beat);
+        const doble = proxima && p.notes.some(q => !q.done && q.tn > proxima.tn && q.tn - proxima.tn < beat * .6);
+        if (!p.cpu) pulso(i, tocar ? (doble ? '¡Doble!' : '¡Toca!') : delta === Infinity ? 'Fin' : 'Ritmo', tocar ? 'toca' : 'espera', 1 - Math.abs(delta) / beat);
         p.notes.forEach(q => { if (q.done) return; const dz = (q.tn - t) * SPD; if (dz > L) return;
           if (t - q.tn > TK_J[3][2]) { q.done = true; free(q); p.combo = 0; judge(i, 3); return; } // se pasó: «Malo»
           if (!q.d) { q.d = p.pool.find(d => !d.visible && !d.userData.busy) || null; if (!q.d) return; q.d.visible = true; }
@@ -1024,15 +1058,16 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
           const x = at ? at.x - m.x : 0, z = at ? at.z - m.z : 0, len = Math.max(.75, Math.hypot(x, z));
           p.in[0] = x / len * .9; p.in[1] = z / len * .9;
         }
-        const sp = p.wet > 0 ? 2.5 : 7; p.wet -= dt; p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * 8); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * 8); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
+        // La nube frena al principio y luego deja recuperar el paso poco a poco.
+        const sp = 7 - 4.5 * Math.min(1, Math.max(0, p.wet) / 1.1); p.wet = Math.max(0,p.wet-dt); p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * 8); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * 8); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = Math.min(.3, Math.hypot(p.v.x, p.v.z) * .04); });
       C.sep(cuerpos, limites); // no se atraviesan: se empujan suavecito
       for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(d.final ? 1.6 : Math.max(.85, 1.42 - d.o.position.y / 16));
         if (d.o.position.y < 1.6) { const who = nearest(P, d.o.position); if (who >= 0 || d.o.position.y < .3) { if (who >= 0) { const p = P[who];
           p.until = t + .65; p.bonus = d.kind === 'cloud' ? 'Lento' : d.kind === 'gold' ? '+3' : '+1';
-          if (d.kind === 'cloud') { p.wet = 2; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { p.sc += d.kind === 'gold' ? 3 : 1; G.FZ_OIDO?.marcador?.(P); C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); guardar(d); drops.splice(k, 1); } } }
+          if (d.kind === 'cloud') { p.wet = 1.75; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { if (d.kind === 'gold') p.wet = 0; p.sc += d.kind === 'gold' ? 3 : 1; G.FZ_OIDO?.marcador?.(P); C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); guardar(d); drops.splice(k, 1); } } }
       P.forEach((p, i) => {
-        const label = t < p.until ? p.bonus + ' · ' + p.sc : p.wet > 0 ? 'Lento · ' + p.sc : String(p.sc);
+        const label = t < p.until ? p.bonus + ' · ' + p.sc : p.wet > 0 ? 'Lento ' + p.wet.toFixed(1).replace('.',',') + ' · ' + p.sc : String(p.sc);
         if (p.label !== label) { p.label = label; tg.set(i, signal(label, p.wet > 0 ? '#344588' : '#765000')); }
       });
       tg.place(); return t >= D; });
@@ -1157,7 +1192,15 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
         if (p.pos === seq.length) { p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
     const off = pads4(S0.pl, press); await C.countdown();
     for (let round = 1; round <= 14; round++) { seq.push(ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`Mira bien · ${seq.length} faroles`, 900);
-      const sp = Math.max(230, 500 - round * 25); for (const s of seq) await flash(s, sp); mirada = 0;
+      const sp = Math.max(245, 500 - round * 25);
+      for (let j=0; j<seq.length; j++) {
+        // Frases de tres. Separar también dos destellos consecutivos del mismo farol.
+        if (j && j % 3 === 0) await sleep(180);
+        else if (j && seq[j] === seq[j-1]) await sleep(100);
+        for (let i=0;i<n;i++) if (P[i].alive) tg.set(i, signal((j+1) + ' de ' + seq.length));
+        tg.place(); await flash(seq[j], sp);
+      }
+      mirada = 0;
       await C.banner('¡Tu turno!', 500); phase = 'input';
       P.forEach((p, i) => { if (p.alive) tg.set(i, '0 de ' + seq.length); });
       // Una orden por vez, ligada a la ronda. Un fallo no deja más pulsaciones programadas.
@@ -1167,7 +1210,7 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
         p.errAt = Math.random() < chance ? -1 : ri(seq.length);
         p.next = .1 + rnd(.25, .42);
       });
-      const lim = 2 + seq.length * .75; const ck = F.clock(lim); await F.runLoop(st, (t) => { ck.set(t);
+      const lim = 2 + seq.length * .75 + Math.floor((seq.length - 1) / 3) * .18; const ck = F.clock(lim); await F.runLoop(st, (t) => { ck.set(t);
         P.forEach((p, i) => {
           if (!p.cpu || !p.alive || p.pos >= seq.length || t < p.next) return;
           const key = seq[p.pos];
