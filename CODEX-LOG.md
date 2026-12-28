@@ -62,6 +62,13 @@
 - Las fichas anticipan el giro con la mirada, se apartan en el cruce y se saludan al llegar en vez de caerse al azar. Los 18 perfiles distinguen al hablante del oyente. Se conserva la pausa de llegada y se admite una única reacción de voz.
 - Pendiente para Claude. Comprobar el audio integrado al llegar y al cruzarse en iPad físico.
 
+## 2026-12-28 · [PR #805](https://github.com/bregmar/Kotodama/pull/805) · Fiesta · Recuperar el detalle al repetir juegos exigentes
+
+- Reutiliza los vectores y cuaterniones del balanceo y evita registrar dos veces al mismo personaje.
+- Ajusta antes el búfer de efectos bajo carga, añade un nivel intermedio y recuerda el coste de cada minijuego durante la partida. La interfaz se mantiene a resolución nativa.
+- Los ensayos de presupuesto y margen pasaron 25 series cada uno. Con intervalos simulados de 25 ms el primer ajuste pasó de 180 a 96 cuadros, con cinco superficies como máximo y ninguna pendiente al salir. Se recuperó el ancho de 2145 px en tablero y al estabilizarse. Capturas de diagnóstico en Chromium.
+- Pendiente para Claude. Contrastar los tiempos de cuadro, la temperatura y la nitidez con 25 rondas en iPad físico. La opción kFzRitmoGPU en 0 permite comparar con el comportamiento clásico.
+
 ## 2026-12-28 · [PR #786](https://github.com/bregmar/Kotodama/pull/786) · Fiesta · Recuperar la calidad del tablero tras un minijuego exigente
 
 - Cada escena conserva su nivel de efectos por separado. Una escena lenta reduce antes los pases de desenfoque y puede pasar a renderizado directo. Los fallos de GPU mantienen la protección global.
