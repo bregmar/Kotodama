@@ -181,7 +181,34 @@ const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 // el blanco de su frente con el fondo. La ruta nueva también renueva la caché.
 const pjCut = k => 'img/fiesta/pj-cut/' + (k === 'kodama' ? 'kodama-v2' : k) + '.webp';
 const cutImg = c => c && c.pj ? pjCut(c.pj) : img(c);
-const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
+// Solo el fichero comprimido. Los esqueletos, materiales y texturas vivos
+// tienen su propio ciclo de vida y no se liberan al expulsar estos bytes.
+const pjBuf = new Map(), pjPedidos = new Map(), pjTope = 7*1024*1024;
+let pjBytes=0;
+G.FZ_carga = () => ({bytes:pjBytes,limite:pjTope,modelos:pjBuf.size,pendientes:pjPedidos.size});
+const pjLoad = k => {
+  if(pjBuf.has(k)){
+    const datos=pjBuf.get(k);
+    pjBuf.delete(k); pjBuf.set(k,datos);
+    return Promise.resolve(datos);
+  }
+  if(pjPedidos.has(k)) return pjPedidos.get(k);
+  const pedido=fetch('img/fiesta/pj3d/'+k+'.glb').then(r=>r.ok?r.arrayBuffer():null).then(datos=>{
+    if(!datos?.byteLength) return null;
+    if(datos.byteLength<=pjTope){
+      while(pjBytes+datos.byteLength>pjTope){
+        const antiguo=pjBuf.keys().next().value;
+        pjBytes-=pjBuf.get(antiguo).byteLength;
+        pjBuf.delete(antiguo);
+      }
+      pjBuf.set(k,datos);
+      pjBytes+=datos.byteLength;
+    }
+    return datos;
+  }).catch(()=>null).finally(()=>pjPedidos.delete(k));
+  pjPedidos.set(k,pedido);
+  return pedido;
+};
 const pjParse0 = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
 // Rapidez y memoria (2026-12-19): cada vez que un personaje salía (tablero, cada minijuego) sus texturas (hasta 3 de 2048²) se volvían
 // a subir a la tarjeta gráfica: trabas al empezar y memoria doble. Ahora las copias del mismo personaje comparten las mismas texturas
@@ -4641,8 +4668,15 @@ const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); 
   if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = csModel(c, csH(k)).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
 // baja los modelos uno por uno y, si nadie está tocando la pantalla, deja armados los primeros (sin trabar los toques)
 const csPrefetch = (ov, ks) => { let i = 0, last = performance.now(); ov.addEventListener('pointerdown', () => { last = performance.now(); }, true);
-  const nx = () => { if (i >= ks.length || !ov.isConnected) return warm(); const k = ks[i++]; Promise.resolve(pjLoad(k)).then(() => setTimeout(nx, 60)); };
-  let w = 0; const warm = () => { if (!ov.isConnected || w >= Math.min(6, ks.length)) return; if (performance.now() - last < 1800 || CS_PEND.size) return setTimeout(warm, 700); const k = ks[w++]; csBuild({ pj: k, nick: PJ[k] }).then((m) => { const h = ov.querySelector('.fz-cs3d'); if (m && h && h._sel && h._sel.pre) h._sel.pre(m); setTimeout(warm, 500); }); };
+  // Calentar solo los seis retratos que se van a armar. La selección
+  // manual tiene prioridad y aprovecha la misma solicitud si está en curso.
+  const nx = () => {
+    if(!ov.isConnected || navigator.connection?.saveData) return;
+    if(document.hidden || CS_PEND.size || performance.now()-last<550) return setTimeout(nx,380);
+    if(i>=Math.min(ks.length,6)) return warm();
+    pjLoad(ks[i++]).then(()=>setTimeout(nx,90));
+  };
+  let w = 0; const warm = () => { if (!ov.isConnected || w >= Math.min(6, ks.length)) return; if (document.hidden || performance.now() - last < 1800 || CS_PEND.size) return setTimeout(warm, 700); const k = ks[w++]; csBuild({ pj: k, nick: PJ[k] }).then((m) => { const h = ov.querySelector('.fz-cs3d'); if (m && h && h._sel && h._sel.pre) h._sel.pre(m); setTimeout(warm, 500); }); };
   setTimeout(nx, 400); };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));

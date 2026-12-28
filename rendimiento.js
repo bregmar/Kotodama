@@ -22,6 +22,7 @@
     #guardar{background:#9fe7d9;color:#102039}#previo{width:100%}
     #rondas{margin-top:12px;border-top:1px solid #7797bd;padding-top:10px}
     #rondas h3{margin:0;font-size:16px;color:#ffe49b}
+    #ensayo{font-size:13px;color:#acf6ef;border-left:3px solid #7af1d0;padding:5px 9px;margin:6px 0;white-space:pre-line}
     #ruta{display:flex;gap:3px;margin:10px 0;height:12px}
     #ruta i{flex:1;background:#455473;border-radius:3px}
     #ruta .vista{background:#76e6c5}#ruta .fallo{background:#ff9874}
@@ -56,7 +57,7 @@
     <div id="ritmo"><div>Ritmo del navegador<b id="hz">Midiendo…</b></div><div>Intervalo P95<b id="p95">—</b></div></div>
     <output aria-live="off"></output>
     <div id="rondas" hidden>
-      <h3 id="tramo"></h3><div id="ruta" aria-hidden="true"></div>
+      <h3 id="tramo"></h3><div id="ruta" aria-hidden="true"></div><div id="ensayo"></div>
       <div id="detalle"></div>
       <div id="historia"><span>Tablero</span> · <em>Minijuegos</em> · Hz por ronda
         <div id="serie" aria-hidden="true"></div><div id="lectura"></div>
@@ -178,7 +179,10 @@
   function tocado(e){
     // Los mandos virtualizan pulsaciones en pantalla. Evitar contarlas
     // como dedos y excluir la propia interfaz de diagnóstico.
-    if(enJuego && e.isTrusted && e.pointerType==='touch' && e.target!==host)enJuego.tacto=true;
+    if(e.isTrusted && e.pointerType==='touch' && e.target!==host){
+      if(enJuego) enJuego.tacto=true;
+      if(current && window.K?.games?._fz?.()?.st) current.tacto=true;
+    }
   }
   function juego(g,s,dt,err,loss){
     const m=g.FZ_CURM;
@@ -202,10 +206,7 @@
     if(!j)return;
     j.ms+=dt;j.pico=Math.max(j.pico,dt);if(dt>50)j.lentos++;
     j.errores+=err;j.perdidas+=loss;j.audio ||= !!window.K?.sfx?.on;
-    if(!j.mando)try{
-      for(const pad of navigator.getGamepads?.()||[])if(pad &&
-        (pad.buttons.some(b=>b?.pressed)||pad.axes.some(x=>Math.abs(x)>.35))){j.mando=true;break;}
-    }catch(_){}
+
     cambiado=true;
   }
   function trackRound(dt, err = 0, loss = 0) {
@@ -233,6 +234,15 @@
     dirty = true;
     const r = current, mini = game.FZ_CURM ? 1 : 0;
     juego(game,s,dt||0,err,loss);
+    r.sonido ||= !!window.K?.sfx?.on && window.K?.estadoAudio?.()==='running';
+    if(!r.mando || (enJuego && !enJuego.mando)) try{
+      for(const pad of navigator.getGamepads?.()||[])if(pad &&
+        (pad.buttons.some(b=>b?.pressed)||pad.axes.some(x=>Math.abs(x)>.35))){
+        r.mando=true;
+        if(enJuego) enJuego.mando=true;
+        break;
+      }
+    }catch(_){}
     r.errors += err; r.lost += loss;
     if (dt > 0) {
       r.ms[mini] += dt; r.frames[mini]++;
@@ -263,6 +273,15 @@
       marks[x.num-1] = x.errors || x.lost ? 'fallo' : 'vista';
       incidents += x.errors + x.lost;
     }
+    // Son rondas observadas durante esta sesión, nunca una extrapolación
+    // a las rondas ausentes si se abrió una partida guardada.
+    const n=k=>rounds.filter(x=>x[k]).length;
+    const cache=window.K?.games?.FZ_carga?.();
+    const hitos=[1,10,16,25].filter(i=>i<=r.total && marks[i-1]);
+    el('#ensayo').textContent='Rondas observadas · '+rounds.length+' de '+r.total+
+      '\nTacto '+n('tacto')+' · Mando '+n('mando')+' · Audio activo '+n('sonido')+
+      '\nControles de ronda · '+(hitos.join(' · ')||'Pendientes')+
+      (cache?'\nModelos comprimidos · '+(cache.bytes/1048576).toFixed(1)+' de '+(cache.limite/1048576)+' MiB':'');
     const route = el('#ruta'), key = marks.join(',');
     if (route.dataset.key !== key) {
       route.dataset.key = key;
