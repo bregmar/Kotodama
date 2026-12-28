@@ -16,6 +16,10 @@ Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los 
 
 Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
+## 2026-12-28 · [PR #869](https://github.com/bregmar/Kotodama/pull/869) · Fiesta · El torneo de Goro, los deseos de Tanabata y la tienda de Kogane
+
+Encuentros de ronda con un guardián cooperativo de dos asaltos, una lluvia de estrellas que concede una petición de las cintas y un mercader con dos objetos de una ronda. Tanabata usa tres deseos preescritos. 414 agendas simuladas. Se probaron los tres encuentros en Chromium con cuatro plazas y cuatro tamaños, con el fondo detenido. El antes muestra el turno ordinario. Pendiente de validación. Validar con familias la elección de escudos, la frecuencia del mercader y el modo remoto.
+
 ## 2026-12-28 · [PR #862](https://github.com/bregmar/Kotodama/pull/862) · Fiesta · El podio muestra la marca de cada uno de los 38 minijuegos de grupo
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
