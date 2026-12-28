@@ -40,6 +40,12 @@
 - Cada escena conserva su nivel de efectos por separado. Una escena lenta reduce antes los pases de desenfoque y puede pasar a renderizado directo. Los fallos de GPU mantienen la protección global.
 - Pendiente para Claude. Registrar fotogramas y memoria en una partida larga en iPad. La simulación comprueba la política de calidad, no mide FPS reales.
 
+## 2026-12-28 · [PR #802](https://github.com/bregmar/Kotodama/pull/802) · Fiesta · Apoyo al frenar, ajuste de palmas y transición de carrera a reposo
+
+- Compensa el movimiento horizontal del tobillo sobre el suelo al caminar, correr y frenar, incluso cuando la ficha cambia de rumbo. El recorrido y las colisiones quedan intactos.
+- Ajusta el apoyo de las plantas, la flexión de rodillas y el giro de las palmas desde el codo. Elimina el paso de andar que interrumpía la transición entre carrera y reposo.
+- Pendiente para Claude. Revisar el paso a velocidad natural en iPad, con especial atención a los cambios de dirección y a los distintos tamaños de personaje.
+
 ## 2026-12-28 · [PR #785](https://github.com/bregmar/Kotodama/pull/785) · Publicación de Kotodama 2.35 (v439) · Siete mejoras de Fiesta
 
 - Integra #778, #779, #780, #781, #782, #783, #784. Sincroniza version.json y sw.js en v439. Pasaron las 53 pruebas de Fiesta y la comprobación de sintaxis. La simulación acelerada de la lógica de rutas y turnos de Kinkaku-ji terminó 25 rondas con 100 turnos y 37 minijuegos y duelos, sin errores, sin dibujar el 3D ni reproducir sonido. En la escena WebGL aislada, 25 entregas de sellos con cinco saltos pasaron de 300 geometrías y 26 texturas retenidas a 0 y 1. Se comprobó la salida al menú en tres tamaños, y la migración local desde v438 conservó la caché multimedia y los 11 archivos del juego modificados sin conexión. Las siete ramas aportan 48 capturas.
