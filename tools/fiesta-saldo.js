@@ -42,11 +42,15 @@ const panel = {isConnected:true,style:{setProperty(){}}, classList:{add(){}},
   querySelector:()=>({}), querySelectorAll:s=>s==='.fzr-pt b'?labels:
     s==='.fzr-cuenta'?saldos.map(x=>({querySelector:()=>x})):[]};
 const doc={createElement:()=>panel,body:{appendChild(){}}};
+const veces = nombre => panel.innerHTML.split('class="'+nombre+'"').length-1;
 const K = {}, win = {matchMedia:()=>({matches:false})};
 new Function('K','window','document','performance','requestAnimationFrame',leer('fiesta-resultados'))(
   K,win,doc,{now:()=>0},f=>cuadro=f);
 K.games.FZ_RES.show({rows,dbl:true});
 assert.equal(panel.innerHTML.split('<small>Doble</small>').length-1,3);
+assert.equal(veces('fzr-vuelo'),3);
+assert.equal(veces('fzr-espigas'),3);
+assert.equal(veces('fzr-espera'),1);
 for (let t=0;t<=2100;t+=20) {
   cuadro(t);
   rows.forEach((r,i)=>{
@@ -59,4 +63,15 @@ assert.deepEqual(saldos.map(x=>+x.textContent),[35,45,55,11]);
 K.games.FZ_RES.show({rows:[{rank:0,total:180,pts:18},{rank:1,pts:0}],skip:true});
 assert(panel.innerHTML.includes('Total <span>180</span>'));
 assert.equal(panel.innerHTML.split('fzr-saldo').length-1,1);
+assert.equal(veces('fzr-vuelo'),0);
+assert.equal(veces('fzr-espera'),0);
+K.games.FZ_RES.show({rows:[{rank:0,total:6,pts:0}]});
+assert.equal(veces('fzr-vuelo'),0);
+assert.equal(veces('fzr-espigas'),0);
+win.matchMedia=()=>({matches:true});
+K.games.FZ_RES.show({rows:getRows(true,true)});
+assert.equal(veces('fzr-vuelo'),0);
+assert.equal(veces('fzr-espera'),0);
+assert.equal(veces('fzr-espigas'),4);
+assert.equal(new Set([...panel.innerHTML.matchAll(/id="(fzEspiga[0-9]+)"/g)].map(m=>m[1])).size,4);
 console.log('31 combinaciones de salida, 4 repartos por equipo, 106 tiempos de podio y salto correctos.');

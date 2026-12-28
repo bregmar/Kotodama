@@ -216,9 +216,6 @@
     animation:fzrDorado .58s ease-out calc(var(--d) + .28s) backwards;
   }
   .fzr-ov:not(.fzr-calma) .fzr-p.r1 .fzr-coin{animation-delay:calc(var(--d) + .585s)}
-  .fzr-ov:not(.fzr-calma) .fzr-crown{
-    animation:fzrCrown .64s cubic-bezier(.24,.86,.35,1.19) calc(var(--d) + .34s) both;
-  }
 }
 @keyframes fzrBloom{
   0%{opacity:0;transform:scale(.12)}
@@ -289,4 +286,71 @@
   .fzr .fzr-pt small{padding-inline:.25em;margin:0}
   .fzr .fzr-saldo{padding:.1em .45em}
   .fzr .fzr-ok{margin-top:10px}
+}
+
+/* Antes de la entrada, un halo ilumina el encabezado del escenario.
+   El destello vive en el fondo para que el puesto siga siendo una sorpresa. */
+.fzr .fzr-hd{position:relative}
+.fzr .fzr-espigas{
+  position:absolute;pointer-events:none;left:-18%;top:4%;width:136%;
+  transform-origin:50% 88%;filter:drop-shadow(0 2px 1px #461536a6);
+}
+.fzr.shared .fzr-espigas{left:-13%;width:126%}
+.fzr .r1 .fzr-pago{
+  padding:.03em clamp(5px,1vw,.57em) .08em;border-radius:1em;
+  background:linear-gradient(115deg,#572551,#341839 70%);
+  box-shadow:inset 0 0 0 1.5px #ffcf69,0 3px 0 #120d26;
+}
+.fzr .fzr-vuelo{
+  --via:calc(var(--m) * -.5);
+  position:absolute;inset:0;border-radius:50%;background:inherit;
+  box-shadow:inherit;pointer-events:none;opacity:0;
+}
+.fzr .fzr-vuelo::after{
+  content:"";position:absolute;inset:32%;background:#763517;
+  box-shadow:0 1px 0 #ffed88;
+}
+@media(prefers-reduced-motion:no-preference){
+  .fzr-ov:not(.fzr-calma) .fzr-espera{
+    position:absolute;pointer-events:none;inset:-1em 4%;
+    background:radial-gradient(closest-side,#ffcc5977,transparent);
+    animation:fzrAliento .59s ease-in-out calc(var(--result) - .22s) both;
+  }
+  .fzr-ov:not(.fzr-calma) .fzr-espigas{
+    animation:fzrAbrir .59s cubic-bezier(.15,.83,.3,1.1) var(--d) backwards;
+  }
+  .fzr-ov:not(.fzr-calma) .fzr-vuelo{
+    animation:fzrCobro .42s cubic-bezier(.42,0,.7,1) calc(var(--d) + .165s) both;
+  }
+  .fzr-ov:not(.fzr-calma) .fzr-pago + .fzr-saldo{
+    animation:fzrAsentar .38s ease-out calc(var(--d) + .585s);
+  }
+  .fzr-ov:not(.fzr-calma) .fzr-crown{
+    animation:fzrCoronar .55s ease-out calc(var(--d) + .13s) both;
+  }
+}
+@keyframes fzrAliento{
+  from,to{opacity:0;transform:scaleX(.45)}45%{opacity:1;transform:scaleX(1)}
+}
+@keyframes fzrAbrir{
+  0%{opacity:0;transform:translateY(-8%) scale(.66,.38)}
+  60%{opacity:1}100%{transform:none}
+}
+/* La ficha viaja por el borde izquierdo. Su destino es la moneda real,
+   incluso si cambia el ancho del contador o se duplica el importe. */
+@keyframes fzrCobro{
+  0%{opacity:0;transform:translate(var(--via),-3.3em) rotateY(0deg) scale(.5)}
+  34%{opacity:1;transform:translate(calc(var(--via) - .36em),-2.16em) rotateY(205deg) scale(.83)}
+  73%{opacity:1;transform:translate(calc(var(--via) * .67),-.53em) rotateY(341deg) scale(1.02)}
+  96%{opacity:1}100%{opacity:0;transform:translate(0,0) rotateY(360deg)}
+}
+@keyframes fzrAsentar{
+  0%{transform:scale(.97)}
+  38%{transform:scale(1.1);background:#804016}
+  100%{transform:none}
+}
+@keyframes fzrCoronar{
+  0%{opacity:0;transform:translate(-50%,25%) rotate(-12deg) scale(.6)}
+  56%{opacity:1;transform:translate(-50%,-6%) rotate(5deg) scale(1.04)}
+  100%{transform:translateX(-50%) rotate(8deg)}
 }

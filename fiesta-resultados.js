@@ -256,7 +256,7 @@ const estudio = (st, TH, lado) => {
 };
 // Retratos de los jugadores del tablero. Una sola superficie pequeña para los
 // cuatro puestos. No se vuelve a descargar, clonar ni reparentar el esqueleto.
-const retratos = (panel, rows, delay, inicio, equipos) => {
+const retratos = (panel, rows, delay, inicio, equipos, motivo) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
   const usados = new Set(), cuadros = panel.querySelectorAll('.fzr-pop');
@@ -271,7 +271,11 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const gesto = rank === 0 ? 'gana' : rank === 1 && !equipos ? 'saluda' : 'animo';
-    lista.push({ modelo, u, caja, canvas, ctx, gesto, espera: delay(rank), mirada: u.gaze, postura: u.hold });
+    // Los empates comparten la pose de orgullo. Los equipos se abren en espejo.
+    // Una remontada y una racha cambian la mano, sin consumir azar de partida.
+    const variante = motivo === 'empate' ? 2 : motivo === 'equipo' ? i%2 :
+      motivo === 'revancha' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
+    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
   // Medir sin la escala de entrada. Muestreo extra limitado a cuatro
@@ -321,7 +325,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
           }
           else if (u.act) {
             // Neko despeja la mano de su cola al celebrar por la izquierda.
-            const triunfo = (gana && u.festejo?.(0)) || (u.pj === 'neko' ? 'triunfoL' : 'triunfoR');
+            const triunfo = (gana && u.festejo?.(f.variante)) || (u.pj === 'neko' ? 'triunfoL' : 'triunfoR');
             f.sentido = triunfo === 'triunfoL' ? 1 : -1;
             if (gana) u.act(u.has && u.has(triunfo) ? triunfo : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
             else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
@@ -356,7 +360,11 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
           centro.y += h * (-.132 - (gana ? .014 : saluda ? -.012 : -.036) * saludo);
         }
         if (!u.flyer) centro.y += h * (alza - .012 * responde);
-        const giro = perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
+        // Al alzar el puño se baja el punto de vista y se abre el plano.
+        // Después se acerca al rostro por la misma curva, sin cambiar la focal.
+        const acento = gana ? (motivo==='revancha' ? 1.2 : f.variante===2 ? .54 : 1) : 0;
+        const barrido = (f.sentido || 1)*acento*(.086*prep-.105*arco);
+        const giro = barrido + perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
         const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco : giro);
         if (gana && !u.flyer) {
           const margen = h * .045 * (f.sentido || 1) * arco;
@@ -364,15 +372,18 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
           centro.z -= Math.sin(angulo) * margen;
         }
         const distancia = h * retroceso * ajuste * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
-          gana ? 2.39-.19*entrada-.20*vuelve :
+          gana ? 2.38-.19*entrada-.16*vuelve+.11*arco*acento :
           saluda ? 2.47-.18*entrada-.22*vuelve : 2.44-.13*entrada-.20*vuelve));
-        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * .1 + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
+        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .69), 1.05, Math.cos(angulo - .69));
         borde.position.set(Math.sin(angulo + 2.29), .64, Math.cos(angulo + 2.29));
         borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo);
         escena.children.push(modelo);
-        try { r.render(escena, cam); } finally { escena.children.pop(); }
+        try {
+          if (G.FZ_LOOK?.retrato) G.FZ_LOOK.retrato(() => r.render(escena, cam));
+          else r.render(escena, cam);
+        } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
         ctx.drawImage(r.domElement, 0, 0);
         if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
@@ -442,15 +453,40 @@ const historia = (rows, skip, equipo, empate) => {
   }
   return null;
 };
+// Dos ramas de arroz para enmarcar el premio. El disco oculta la raíz y el
+// retrato siempre se dibuja por encima. Ninguna pieza invade el rostro.
+function espigas() {
+  const id='fzEspiga'+ ++uid;
+  const rama=`<path d="M75 132Q6 119 12 41" fill="none" stroke="#743911" stroke-width="4"/>
+    <path d="M75 131Q6 119 12 41" fill="none" stroke="#ffe897" stroke-width="2"/>
+    ${[0,1,2,3,4].map((n)=>{
+      const x=[12,13,16,22,32][n], y=48+n*15;
+      return `<g transform="translate(${x} ${y}) rotate(${-n*11})">
+        <path d="M0 0Q-16 -5 -12 -23Q1 -14 0 0M1 -4Q15 -11 9 -26Q-1 -18 1 -4" fill="url(#${id})" stroke="#854519" stroke-width=".76"/>
+        <path d="M-1 -2L-10 -19M2 -7L9 -23" stroke="#fff4bc" stroke-width=".9"/>
+      </g>`;
+    }).join('')}
+    <path fill="url(#${id})" d="M12 30Q5 20 15 7Q21 23 12 30"/>
+    <path fill="#fff5c3" d="M23 32l1.8 6.2L31 40l-6.2 1.8L23 48l-1.8-6.2L15 40l6.2-1.8Z"/>`;
+  return `<svg class="fzr-espigas" viewBox="0 0 200 148" aria-hidden="true">
+    <defs><linearGradient id="${id}" x2=".28" y2="1">
+      <stop stop-color="#fffad2"/><stop offset=".46" stop-color="#ffdc68"/>
+      <stop offset=".75" stop-color="#f8a529"/><stop offset="1" stop-color="#bd5312"/>
+    </linearGradient></defs>
+    <g>${rama}</g><g transform="translate(200 0) scale(-1 1)">${rama}</g>
+  </svg>`;
+}
 // Un único contador alimenta el premio y el saldo. El importe ya incluye
 // el bonificador. Las pantallas antiguas pueden enviar filas sin saldo.
 const monedas = (r, dbl, quieto) => {
+  const oro = r.rank===0 && r.pts>0;
+  const ficha = oro && !quieto ? '<i class="fzr-vuelo" aria-hidden="true"></i>' : '';
   const saldo = Number.isFinite(r.total);
   const extra = dbl && r.pts > 0;
   const texto = '+' + r.pts + (r.pts === 1 ? ' moneda' : ' monedas') +
     (extra ? ', premio doble incluido' : '') + (saldo ? ', total ' + r.total : '');
   return `<div class="fzr-cuenta" role="img" aria-label="${texto}">
-    <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}">+${quieto ? r.pts : 0}</b>${extra ? '<small>Doble</small>' : ''}</div>
+    <div class="fzr-pt${oro ? ' fzr-pago' : ''}"><i class="fzr-coin">${ficha}</i><b data-v="${r.pts}">+${quieto ? r.pts : 0}</b>${extra ? '<small>Doble</small>' : ''}</div>
     ${saldo ? `<div class="fzr-saldo">Total <span>${r.total - (quieto ? 0 : r.pts)}</span></div>` : ''}
   </div>`;
 };
@@ -495,11 +531,11 @@ const show = ({ rows, skip, dbl, head }) => {
   };
   if (reduced) o.classList.add('fzr-calma');
   o.style.setProperty('--result',delay(0)+'ms');
-  o.innerHTML = escenario() + `<div class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
+  o.innerHTML = escenario() + `<div class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd">${!reduced && places.includes(0) ? '<i class="fzr-espera" aria-hidden="true"></i>' : ''}<i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
       return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(r.rank)}ms">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
-        <div class="fzr-med m${rk}"><div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? corona() + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
+        <div class="fzr-med m${rk}">${r.rank === 0 && r.pts > 0 ? espigas() : ''}<div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? corona() + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
         ${skip ? '' : `<span class="fzr-voz">${decir(r.rank)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
         ${monedas(r,dbl,reduced)}</div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
@@ -537,7 +573,7 @@ const show = ({ rows, skip, dbl, head }) => {
     });
     if (counting) requestAnimationFrame(tick);
   };
-  if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head); }
+  if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head, momento?.sonido); }
   return o;
 };
 // En el pedestal se puede rotar el modelo. Los motivos flotan a los lados
