@@ -2742,10 +2742,25 @@ const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide 
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (!human(i) && ok.length === 1) return ok[0].b;
-  if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost); return want.b; }
+  const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
+  const lleva = nara && !!p.senbei, precio = sello();
+  const guia = G.FZ_MAPA?.consejo?.(S,i,at,goals,lleva ? 0 : precio);
+  if (!human(i)) {
+    const L = cpuLv(i), gratis = ok.filter(o => S.rev || !o.m.cost);
+    // Fácil conserva su azar. Normal cuida el saldo al pagar el peaje
+    // inmediato. Difícil anticipa también los peajes de los próximos cruces.
+    const directas = ok.filter(o => lleva || p.f - (S.rev ? 0 : o.m.cost || 0) >= precio);
+    let want = L === 2 && guia && ok.find(o => o.b === guia.salida);
+    if (!want && L && directas.length && !S.rev && (guia || L === 1))
+      want = directas.sort((a,b) => a.d - b.d || (a.m.cost || 0) - (b.m.cost || 0))[0];
+    const grupo = L && gratis.length ? gratis : ok;
+    if (!want) want = grupo[ri(grupo.length)];
+    if (want !== opts[0]) p.sx.short++;
+    if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost);
+    return want.b;
+  }
   const LC = ['#8af4c4', '#70dbff', '#cbacff'];
   // No decidir por la familia el siguiente cruce. La previsión termina donde toca elegir de nuevo.
-  const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const goal = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
   const pasos = n => n + (n === 1 ? ' paso' : ' pasos');
   const price = b => S.rev ? 0 : S.nodes[b].cost || 0;
@@ -2807,7 +2822,6 @@ const choose = async (i, at, rem = 1) => {
   // El saldo se compara en el cruce. Ningún premio, compra o robo futuro
   // se adelanta al cálculo. En Nara el sello requiere comida, no otro pago.
   const compara = opts.some(o => o.cost > 0 && !puenteCerrado(o.b));
-  const lleva = nara && !!p.senbei, precio = sello();
   const meta = nara ? 'Galletas' : 'Sello';
   const objetivo = nara ? 'las galletas' : 'el sello';
   const saldo = o => {
@@ -2820,12 +2834,18 @@ const choose = async (i, at, rem = 1) => {
       <span>${hudIcon('coin')}${resto === 1 ? 'Queda 1' : 'Quedan ' + resto}</span><b>${texto}</b></span>`;
   };
   // En ambas escalas se puede elegir directamente. El peaje requiere otra confirmación.
+  // Señal común para el tacto y el mando. No cambia el foco ni selecciona una ruta.
+  const sugerida = opts.find(o => o.b === guia?.salida);
+  const pista = sugerida && !S.marks?.[sugerida.land] && ok.length > 1 ?
+    `<div class="fz-guia"><b style="--route:${sugerida.col}">${sugerida.letter}</b>
+      <span>${goal} en ${pasos(guia.pasos)}</span>
+      <strong>${guia.coste ? 'Peajes · ' + guia.coste : 'Sin peajes'}</strong></div>` : '';
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
     <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
     <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${saldo(o)}`);
   const referencia = compara && !lleva ? `<span class="fz-meta">${nara ? '' : hudIcon('seal')}${meta} · ${precio}</span>` : '';
-  const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>`;
+  const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>${pista}`;
   let wide = false;
   while (true) {
     const toggle = wide ? G.FZ_JUICE?.backBtn?.('Acercar') || 'Acercar' : G.FZ_JUICE?.mapBtn?.('') || 'Ver mapa';
