@@ -58,6 +58,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - 21 simulaciones aceleradas con CPU en Chromium y pruebas de lógica, incluida tools/fiesta-puestos.js. Las capturas se hicieron con escenas controladas en tres tamaños.
 - Para Claude queda probar las señales sin ayuda en familia, el frenado con control y los gestos táctiles en una pantalla real.
 
+## 2026-12-28 · [PR #841](https://github.com/bregmar/Kotodama/pull/841) · Fiesta · Saldo por ronda, premios y juegos que la familia quiere revisar
+
+El medidor local opcional registra el saldo y los premios de J1 a J4 por ronda y resume qué minijuegos revisar según las tres preguntas familiares. Permite guardar el CSV sin nombres.
+
+- Ensayo automatizado de referencia sobre 2.41 con sonido y entradas simuladas. Kinkaku-ji llegó al podio en 100 turnos, 25 rondas y 34 minijuegos. Comprobada la descarga CSV con los cuatro saldos, el borrado y la recuperación.
+- Para Claude queda validar los 67 minijuegos en familia y una partida de 25 rondas con sonido, mando y tacto en un iPad real.
+
 ## 2026-12-28 · [PR #820](https://github.com/bregmar/Kotodama/pull/820) · Publicación de Kotodama 2.39 (v443) · Seis mejoras de Fiesta
 
 - Integra #814, #815, #816, #817, #818 y #819. Celebraciones, manos, voces de victoria, luz, diez biombos, emblemas de campeón, pistas para los 74 minijuegos, controles e informe de juego en familia. Se sincronizan `sw.js` y `version.json`.
