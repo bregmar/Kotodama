@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #856](https://github.com/bregmar/Kotodama/pull/856) · Publicación de Kotodama 2.44 (v448) · Viajes, personajes, cruces, minijuegos y estabilidad de Fiesta
+
+Integra #850, #851, #852, #853, #854 y #855 con 120 capturas comparativas. Viajes de estrella, actuación de 18 personajes, cinco minijuegos, semáforos de Shibuya, cruces de diez mapas, cachés y cierre de escenas. Versión y caché sincronizadas en v448. Pasaron 101 programas de prueba, los 74 minijuegos en tres dificultades y dos simulaciones de 25 rondas en Kinkaku-ji. Pendiente validar cierres en Safari de iPhone y iPad físicos con sonido, mando y pantalla táctil.
+
 ## 2026-12-28 · [PR #851](https://github.com/bregmar/Kotodama/pull/851) · Fiesta · Expresiones al jugar, pisadas, manos y colas con inercia
 
 Compás y gestos para 18 personajes, articulación de brazos y colas, cinco inflexiones y nueve ambientes. Pruebas a 30, 60 y 120 Hz y capturas del tablero y paseo. Para Claude queda revisar pliegues en el iPhone y comprobar la mezcla real. Ver `docs/revision/fiesta-vida449`.
