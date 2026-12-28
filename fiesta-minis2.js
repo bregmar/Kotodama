@@ -111,7 +111,14 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     // Mario (2026-12-17): no se veían todos (en vertical van más juntos para que quepan). Ahora pescan desde la orilla de atrás, de frente a la cámara, todos dentro de la vista
     const P = []; for (let i = 0; i < n; i++) { const a = -Math.PI * (.5 + (n > 1 ? (i / (n - 1) - .5) * (st.portrait ? .29 : .5) : 0)), x = Math.cos(a) * 7.7, z = Math.sin(a) * 7.7, fx = x * .55, fz = z * .55 + .6;
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(fx - x, fz - z); sc.add(mon);
-      const base = new TH.Vector3(x, 1.15, z).add(new TH.Vector3(fx - x, 0, fz - z).normalize().multiplyScalar(.45)), dir = new TH.Vector3(fx, 2.5, fz).sub(base).normalize(), tip = base.clone().addScaledVector(dir, 2.6);
+      // El mango nace al costado del pescador. La caña no atraviesa
+      // la cara y conserva su longitud al recoger el sedal.
+      const frente = new TH.Vector3(fx-x,0,fz-z).normalize();
+      const base = new TH.Vector3(x,.61,z).addScaledVector(frente,.32);
+      base.x += frente.z*.38;
+      base.z -= frente.x*.38;
+      const dir = new TH.Vector3(fx,1.74,fz).sub(base).normalize();
+      const tip = base.clone().addScaledVector(dir,2.6);
       let rod; if (prem) { // caña de bambú con nudos, mango de hilo del color del jugador y anilla en la punta
         rod = new TH.Group(); const bam = Mt(0xc9b36a, { roughness: .45 }), knot = Mt(0x9a8040, { roughness: .5 }); rod.add(mesh(new TH.CylinderGeometry(.022, .05, 2.6, 10), bam)); for (let k = 1; k < 6; k++) rod.add(mesh(new TH.CylinderGeometry(.05 - k * .0055, .05 - k * .0055, .035, 10), knot, 0, -1.3 + k * .42, 0));
         rod.add(mesh(new TH.CylinderGeometry(.058, .058, .5, 12), Mt(col(i), { roughness: .8 }), 0, -1.02, 0)); [-1.27, -.77].forEach(y => rod.add(mesh(new TH.CylinderGeometry(.062, .062, .04, 12), Mt(0xd8a93a, { metalness: .8, roughness: .3 }), 0, y, 0)));
@@ -126,17 +133,49 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
       if (vivo) {
         pond.material.uniforms.uBoyas.value[i].set(fx, fz);
       }
-      if (jardin) mon.userData.tagY = 1.62;
+      if (jardin) mon.userData.tagY = 1.72;
       const lg = new TH.BufferGeometry().setFromPoints([tip, fl.position.clone()]), line = new TH.Line(lg, new TH.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); sc.add(line);
       P.push({ mon, fl, rod, tip, line, base, rumbo: Math.atan2(dir.x, dir.z), inclinacion: Math.asin(dir.y), pts: 0, times: [], tangled: false, hit: null, cpu: G.FZ_CPU(S0.pl[i]) }); }
     G.FZ_FIT(st, new TH.Vector3(0, .45, -3.65), 10.5, 7.5, jardin && st.portrait ? 4.85 : 6.8, -3.8); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'ready', bite = 0, ripple = 0;
     // Una ola breve avisa del amago. Antes el bucle anulaba el movimiento en el siguiente cuadro.
-    const catches = P.map(() => { const fish = koi(); fish.visible = false; sc.add(fish); return fish; });
+    // El koi que salta es uno de los que nadan. Tras la captura
+    // regresa al estanque desde la boya, sin duplicar mallas ni texturas.
+    const arco = (p,k) => {
+      const angulo = p.inclinacion + .44*Math.sin(k*Math.PI);
+      const largo = 2.6*Math.cos(angulo);
+      p.tip.set(p.base.x+largo*Math.sin(p.rumbo),p.base.y+2.6*Math.sin(angulo),p.base.z+largo*Math.cos(p.rumbo));
+      p.rod.position.copy(p.base).lerp(p.tip,.5);
+      p.rod.lookAt(p.tip); p.rod.rotateX(Math.PI/2);
+      const hilo = p.line.geometry.attributes.position;
+      hilo.setXYZ(0,p.tip.x,p.tip.y,p.tip.z);
+      hilo.needsUpdate=true;
+    };
+    const unirSedal = p => {
+      const hilo=p.line.geometry.attributes.position, q=p.fl.position;
+      hilo.setXYZ(1,q.x,q.y+.1,q.z); hilo.needsUpdate=true;
+    };
+    const salta = (p,s,k) => {
+      const e = Math.sin(k*Math.PI);
+      const f = s.f;
+      f.position.lerpVectors(s.origen,s.destino,k);
+      f.position.y += 1.48*e;
+      // Al mostrar el flanco se ven las aletas y el dibujo del lomo.
+      f.rotation.y = s.rumbo + s.giro*e;
+      f.rotation.x = -.84*Math.cos(k*Math.PI);
+      f.rotation.z = -.42*e;
+      if (f.userData.wag) f.userData.wag(k,16);
+      else f.userData.tail.rotation.y=.46*Math.sin(k*16);
+      p.fl.position.copy(f.position);
+      p.fl.position.y+=.22;
+      arco(p,k);
+      unirSedal(p);
+    };
+    let primera=true;
     // Todo el estanque usa el mismo reloj de juego, incluso los amagos
     // y la reacción de la CPU. Al pausar no se puede perder una captura.
     let relojPesca = 0;
-    const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null || window.kPause?.paused) return; if (state === 'wait') { p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') {
+    const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null || window.kPause?.paused) return; if (state === 'wait') { p.mon.userData.mood?.('wow',.7); p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') {
       // Resolver en milisegundos aunque dos entradas caigan en el mismo cuadro.
       // La CPU espera su turno en el bucle, y puntúa por su reacción programada.
       const desdeCuadro = Math.max(0, Math.min(50, performance.now() - st.last || 0)) * (st.pace || 1);
@@ -152,11 +191,16 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         u.uAmago.value = ripple/.08;
       }
       swim.forEach(s => {
+        if (s.jugando) return;
         s.a += s.s * dt;
         const x = Math.cos(s.a), z = Math.sin(s.a);
         const y = jardin ? -.32 + .04 * Math.sin(1.3*t + s.a) : -.05;
         s.f.position.set(x * s.r, y, z * s.r * .8);
         s.f.rotation.y = Math.atan2(-z, .8*x);
+        if (s.vuelta>0) {
+          s.vuelta=Math.max(0,s.vuelta-dt*1.6);
+          s.f.position.y -= .74*s.vuelta;
+        }
         if (s.f.userData.wag) s.f.userData.wag(t + s.a, 7);
         else s.f.userData.tail.rotation.y = Math.sin(t * 8) * .4;
       });
@@ -165,6 +209,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         else if (p.hit != null) pulso(i, Math.round(p.hit) + ' ms', 'acierto', 1);
         else if (state === 'bite') pulso(i, '¡Pesca!', 'toca', 1 - (relojPesca - bite) / 1300);
         else pulso(i, state === 'show' ? 'Terminó' : ripple ? 'Amago' : 'Espera', 'espera', .12 + ripple);
+        if (p.pescando) return;
         p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - ripple - (state === 'bite' && p.hit == null ? .2 : 0);
         const a = p.line.geometry.attributes.position;
         a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true;
@@ -201,9 +246,19 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         const won = [];
         P.forEach((p, i) => {
           if (p.hit == null || Math.round(p.hit) !== best) return;
-          const fish = catches[i], from = p.fl.position.clone(), to = p.mon.position.clone().setY(1.45);
-          fish.visible = true; fish.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
-          p.pts++; won.push({ p, fish, from, to });
+          const from=p.fl.position.clone(), to=p.base.clone().lerp(from,.34).setY(1.24);
+          let mejor=Infinity, s;
+          for (const candidato of swim) {
+            const d=candidato.f.position.distanceToSquared(from);
+            if (!candidato.jugando && d<mejor) { s=candidato; mejor=d; }
+          }
+          s.jugando=p.pescando=true;
+          s.origen=from; s.destino=to; s.giro=to.x>0 ? -1.18 : 1.18;
+          s.rumbo=Math.atan2(to.x-from.x,to.z-from.z);
+          p.mon.userData.mood?.('smile',1.12);
+          p.pts++; won.push({ p,s,from,to });
+          salta(p,s,0);
+          st.burst(from,['#c4fbff','#66cbe8','#fff'],Math.ceil(16/n),{spd:1.55,size:.21});
           tg.set(i, signal('+1 · ' + best + ' ms'));
         });
         G.FZ_OIDO?.marcador?.(P, 'pts');
@@ -213,24 +268,35 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         const { from, to } = won[0];
         if (r===4) st.toma?.preparar?.(1000);
         await F.instante(st, 1120, {
-          cuando: r === 4 && won.length === 1,
+          cuando: (primera || r===4) && won.length===1,
           foco: from.clone().setY(1.38), hasta: to, alto: 1.94, ancho: 2.2,
-          giro: to.x < 0 ? -.21 : .21, elevacion: .37, distancia: .52, tags: tg
+          giro: to.x < 0 ? -.24 : .24, elevacion: .32, distancia: .48, tags: tg
         }, async () => {
-          await st.tween(640, k => {
-            const arc = Math.sin(k * Math.PI);
-            for (const { fish, from, to } of won) {
-              fish.position.lerpVectors(from, to, k); fish.position.y += arc * 1.85;
-              fish.rotation.x = -.8 * Math.cos(k * Math.PI);
-              fish.userData.tail.rotation.y = Math.sin(k * Math.PI * 5) * .52;
+          primera=false;
+          await st.tween(720,k=>{
+            for (const {p,s} of won) salta(p,s,k);
+          },k=>k);
+          if (r===4) st.toma?.destacar?.('Último koi',best+' ms de reacción',won.length===1?to:null,4);
+          await st.tween(400,k=>{
+            for (const {p,s,from,to} of won) {
+              s.f.position.lerpVectors(to,from,k);
+              s.f.position.y+=.38*Math.sin(Math.PI*k)-.57*k;
+              s.f.rotation.x=.84+.36*Math.sin(k*Math.PI);
+              s.f.rotation.y=s.rumbo+Math.PI*k;
+              p.fl.position.lerpVectors(to,from,k);
+              p.fl.position.y+=.22*(1-k);
+              unirSedal(p);
             }
           });
-          if (r===4) st.toma?.destacar?.('Último koi',best+' ms de reacción',won.length===1?to:null,4);
-          for (const { p, fish, to } of won) {
-            fish.visible = false; st.burst(to, ['#ff7a1a', '#fff', '#3dd6ff'], Math.ceil(20 / won.length), { spd: 3 });
-            p.mon.userData.hitK = 1;
+          for (const {p,s,from} of won) {
+            s.jugando=p.pescando=false;
+            s.a=Math.atan2(from.z/.8,from.x);
+            s.r=Math.hypot(from.x,from.z/.8);
+            s.vuelta=.62;
+            s.f.rotation.set(0,0,0);
+            st.burst(from,['#bcfcff','#fff','#3dd6ff'],Math.ceil(18/won.length),{spd:2.2});
+            p.mon.userData.hitK=.55;
           }
-          await sleep(480);
         });
         await sleep(420);
       } else {

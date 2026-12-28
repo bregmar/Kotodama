@@ -1204,5 +1204,42 @@ G.FZ_COMPAS = jugadores => {
     if (c.texto !== texto) { c.texto = texto; c.titulo.textContent = texto; }
   };
 };
-G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
+// Dos bancos escalonados al girar la pantalla. Cada puesto conserva el
+// mismo índice, estado y controles. La terraza se reutiliza en cada giro.
+const bancos = (st, sc, P, ancho, fondo, colocar) => {
+  const TH = T(), base = new TH.Group(), centro = new TH.Vector3();
+  let aspecto = 0, creada = false;
+  const alto = 2.05;
+  const encuadrar = () => {
+    const a = st.cam.aspect;
+    if (a === aspecto) return;
+    aspecto = a;
+    const doble = grid2(st, P.length);
+    if (doble && !creada) {
+      const fila = [-1,1].map(signo => ({ position: new TH.Vector3(signo*ancho/2,0,-fondo/2+.44) }));
+      G.FZ_TERRACE(base, fila, { yb: alto, pad: ancho*.54, depth: fondo-.36, lamps:false });
+      sc.add(base);
+      creada = true;
+    }
+    base.visible = doble;
+    P.forEach((p,i) => {
+      const [x,z] = slot(st,i,P.length,ancho,fondo);
+      colocar(p,x,doble && i<2 ? alto+.08 : 0,z);
+    });
+    const cols = doble ? 2 : P.length;
+    const lim = Math.tan(st.cam.fov*Math.PI/360)*a;
+    const distancia = Math.max(doble ? 9 : 8.3, (cols*ancho*.505)/lim + (doble ? fondo/2+1 : .8));
+    const altura = doble ? .49 : .31;
+    st.look(centro.set(0,doble ? 2.32 : 1.38,.5),distancia/(st.portrait?1.3:1),distancia*altura/(st.portrait?1.25:1));
+    st.camP.copy(st.camT);
+  };
+  encuadrar();
+  st.upd.push(encuadrar);
+  return () => {
+    const i = st.upd.indexOf(encuadrar);
+    if (i>=0) st.upd.splice(i,1);
+  };
+};
+
+G.FZM = { bancos, runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();
