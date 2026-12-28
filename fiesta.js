@@ -3616,7 +3616,14 @@ const tourShort = (L) => { const mec = L.find(x => x && x.key === 'mec'), goal =
 const fzSave = (ph, i = 0) => { if (S && !S.test && K.partidas) K.partidas.auto('fz', S, { ph, i }); };
 // ventaja al empezar (elegida en la pantalla de rondas): se anuncia y el jugador festeja
 const hcIntro = async () => { const got = S.pl.map((p, i) => [p, i]).filter(([p]) => p.hc); if (!got.length) return;
-  for (const [p, i] of got) { focus(i, 6, 8); act(p.obj, 'cheer', 2); sfx.coin && sfx.coin(2); await banner(`<b>¡Ventaja para ${esc(p.name)}!</b><small>${p.hc === 1 ? `Empieza con ${G.FZ_ICO('dado2', 'sm')} Dado doble y ${G.FZ_ICO('azar', 'sm')} Portal sorpresa` : 'Empieza con 1 sello de goshuin'}</small>`, 2200, 'gold'); } };
+  for (const [p,i] of got) {
+    focus(i,6,8); act(p.obj,'cheer',2); sfx.coin?.(2);
+    const ayuda = p.hc !== 1 ? 'Empieza con 1 sello de goshuin'
+      : p.items.includes('dado3') ? `Tu dado doble ahora es triple. Conservas el ${G.FZ_ICO('azar','sm')} Portal sorpresa.`
+      : `Empieza con ${G.FZ_ICO('dado2','sm')} Dado doble y ${G.FZ_ICO('azar','sm')} Portal sorpresa`;
+    await banner(`<b>¡Ventaja para ${esc(p.name)}!</b><small>${ayuda}</small>`,2200,'gold');
+  }
+};
 // Mario (2026-12-20): «siempre inicia el Jugador 1»: ahora empieza quien más practicó hoy (empate = al azar; la compu al final).
 // S.ord = orden de turnos (índices de S.pl; colores y asientos no cambian). Se guarda con la partida. quien-empieza.js (K.QE).
 const whoFirst = async () => { S.ord = S.pl.map((p, i) => i); if (S.test || !K.QE) return;
