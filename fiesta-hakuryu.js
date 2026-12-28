@@ -285,6 +285,17 @@
         apertura+=(.11+.39*listo.pulso-apertura)*(1-Math.exp(-dt*12));
         return;
       }
+      // Cuando otro jugador piensa, aspira en un arco y deja caer los
+      // bigotes al soltar el aire. Sólo rotan el hocico y los filamentos.
+      const espera=mirada?.espera;
+      if(espera && !act && !forced && t>=hasta && !fija && !viaje && !dado && !hablando &&
+          !mirada.recibe && !mirada.cara && !g.userData.hold && !g.userData.gaze){
+        sesgo+=espera.giro*(1-Math.exp(-dt*9));
+        saludo+=(espera.alto-saludo)*(1-Math.exp(-dt*9));
+        arco+=(.24*espera.acento+.12*espera.sonrisa-arco)*(1-Math.exp(-dt*8));
+        apertura+=(espera.boca-apertura)*(1-Math.exp(-dt*12));
+        return;
+      }
       const evento = t < hasta && emocion;
       const pose = evento || (act && ANIMO[REACCION[act.n]]) ||
         (dado > .45 && ANIMO.ilusion) || (g.userData.gaze < -.5 && ANIMO.sad) ||
@@ -333,9 +344,11 @@
         D.nor[ix+1] = R.nor[ix+1] + w*(s*R.nor[ix]+c*R.nor[ix+1]);
       }
     };
-    let voz = 0;
+    let voz = 0, hablando = false;
     const hablar = dt => {
       const sonido = K.VOZ?.mouth?.('hakuryu') || 0;
+      // La mandíbula abierta al inspirar no equivale a voz y no debe cortar el gesto.
+      hablando = sonido > 0;
       const volumen = sonido || (apertura > .001 ? apertura : 0);
       if (!volumen && !voz) return;
       voz += (volumen - voz) * (1 - Math.exp(-dt * (volumen > voz ? 29 : 16)));
@@ -510,7 +523,7 @@
       // giro no altera la trayectoria, las distancias ni el eje del pedestal.
       if (vuelo) {
         const libre = (local || (mirada?.enTablero && !hold && mv < .15)) &&
-          !act && !forced && !dado && !mirada?.recibe && !mirada?.cara && !g.userData.gaze && !voz;
+          !act && !forced && !dado && !mirada?.espera && !mirada?.recibe && !mirada?.cara && !g.userData.gaze && !voz;
         espera = libre ? espera + dt : 0;
         const u = (espera - 1.2) % 7.3;
         const asoma = smooth(u / .55) - smooth((u - .88) / .82);

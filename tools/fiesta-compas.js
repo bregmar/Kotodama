@@ -124,15 +124,25 @@ async function dragon(){
   const fetch=async()=>({ok:true,arrayBuffer:()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)});
   const documento={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
   win.K=K;win.URL=URL;
-  const fuente=leer('fiesta-hakuryu').replace('Object.assign(g.userData, {','Object.assign(g.userData, {probar:tick,cadena:W,');
+  const fuente=leer('fiesta-hakuryu').replace('Object.assign(g.userData, {','Object.assign(g.userData, {probar:tick,cadena:W,respira:()=>saludo,');
   new Function('window','localStorage','document','fetch',fuente)(win,preferencias,documento,fetch);
   const g=await K.games.FZ_HAKU.mon(1.4);
   assert(g);
   const mundo=new T.Group();mundo.add(g);
   const f=g.userData, preparar=A.prepararDado('hakuryu',false,4);
   const long=1.4*2.7*(1-.38)/40;
+  const tablero={who:0,cur:0,round:1,pl:[{obj:new T.Group()},{obj:g}],st:{s:mundo}};
+  const testigo=A.testigo('hakuryu');
+  f.observar=(dt,libre)=>({enTablero:true,alto:0,giro:0,espera:testigo(dt,tablero,g,libre,0)});
+  let desvio=0,alza=0;
+  for(let j=0;j<110;j++){
+    f.probar(1/60);
+    alza=Math.max(alza,f.respira());
+    for(let i=1;i<41;i++)desvio=Math.max(desvio,Math.abs(f.cadena[i].distanceTo(f.cadena[i-1])-long));
+  }
+  assert(alza>.13 && alza<.23,String(alza));
+  tablero.cur=tablero.who=1;
   f.lean=.1;f.gaze=1;
-  let desvio=0;
   for(let j=0;j<180;j++) {
     if(j<100)f.compasDado=preparar(1/60,0,0,j===99?1:0);
     if(j===100){delete f.compasDado;f.act('push',.9);}
@@ -144,7 +154,7 @@ async function dragon(){
   }
   f.dispose();
   assert(desvio<.001,String(desvio));
-  console.log('Hakuryu conserva los 40 eslabones en vuelo y al golpear el dado. Desvío máximo',desvio);
+  console.log('Hakuryu conserva los 40 eslabones en espera, en vuelo y al golpear el dado. Desvío máximo',desvio);
 }
 dragon().catch(e=>{console.error(e);process.exitCode=1});
 

@@ -815,6 +815,149 @@ const rampa = (t, a, b) => {
   const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
   return u*u*(3-2*u);
 };
+// Gestos al ver jugar a otra persona. El movimiento parte de los ojos (a),
+// llega al pecho y a las manos (b), y tiene una respuesta más corta (c).
+// Los ángulos son grados respecto de la postura normal. Las extremidades
+// usan fracciones de la amplitud que ya admite cada modelo al tirar el dado.
+//                        giro, alza, ladeo, hombros I/D, codos I/D, pecho
+const costumbres = {
+  neko(p,a,b,c) { // Caza al vuelo, recoge la pata y vuelve a probar.
+    p(15*a-6*c,9*a-8*b,-11*b+7*c,.92*b+.63*c,.14*a,b+.68*c,.1*b,-3*b+2*c);
+  },
+  kitsune(p,a,b,c) { // Siente algo detrás de una oreja y acecha de lado.
+    p(-17*a+13*c,-9*b+4*c,-12*a+6*c,.12*b,.7*a+.46*c,.1*c,.81*b,4*b);
+  },
+  inoshishi(p,a,b,c) { // Dos olfateos cortos y cuello hacia el viento.
+    p(7*b,11*a-7*b+10*c,4*c,.47*a+.48*c,.34*a+.64*c,.6*b,.6*b,-3*a+3*b);
+  },
+  komaa(p,a,b,c) { // El guardián A adelanta una pata y se yergue.
+    p(9*a,12*b-6*c,7*a,.9*b,.32*b,.72*a,.46*b,-4*b);
+  },
+  komaun(p,a,b,c) { // El guardián Un afirma el apoyo y cierra la guardia.
+    p(-11*a,-11*b+3*c,-4*c,.33*a,.84*a,.8*b,.96*b,5*b);
+  },
+  kappa(p,a,b,c) { // Equilibra el agua del plato, primero a un lado.
+    p(4*b,-7*a+3*c,9*a-10*b+5*c,.93*a+.5*c,.96*b,.63*b,.61*c,2*b);
+  },
+  ryu(p,a,b,c) { // Toma aire, contiene el soplo y lo deja escapar.
+    p(-8*a+4*b,13*a-7*c,-4*b,.67*b,.84*b,.7*c,.7*c,-4*a+4*c);
+  },
+  grulla(p,a,b,c) { // Acicala un ala y después la estira.
+    p(19*b,-11*a+5*c,-6*b,.98*b,.41*c,.44*b,.47*c,3*a-2*c);
+  },
+  fenix(p,a,b,c) { // Aleteo en dos tiempos, segundo más suave.
+    p(-5*a,6*b+8*c,6*c,.92*a+.54*c,.95*a+.62*c,.65*b,.65*b,-4*b);
+  },
+  tengu(p,a,b,c) { // Escudriña el horizonte desde arriba.
+    p(-17*a+12*c,8*b,-5*c,.12*b,.73*b,.13*b,.7*a,3*b);
+  },
+  kodama(p,a,b,c) { // Sigue una hoja que cambia de rumbo.
+    p(13*a-15*b+4*c,11*b-3*c,12*a-10*b,.61*a,.89*b,.8*b,.84*c,-2*b);
+  },
+  raijin(p,a,b,c) { // Ensaya un redoble con final doble.
+    p(8*a-8*b,5*a-8*b+5*c,-6*a+6*b,.82*a+.55*c,.87*b+.28*c,.73*b,.86*c,3*b);
+  },
+  zumian(p,a,b,c) { // Abre los brazos, baja el mentón y planta la guardia.
+    p(0,6*a-13*b+3*c,0,.98*a+.54*c,.98*a+.54*c,.94*b,.94*b,6*b);
+  },
+  geisha(p,a,b,c) { // Inclina la cabeza tras el abanico y mira de reojo.
+    p(-15*a+7*c,-7*b,9*b,.26*c,.91*b,.27*c,.88*b,2*b);
+  },
+  samurai(p,a,b,c) { // Comprueba la empuñadura y vuelve a vigilar.
+    p(-15*a+5*c,-9*b+5*c,0,.11*b,.6*a,.21*b,.85*b,3*b);
+  },
+  monje(p,a,b,c) { // Respira a fondo antes de inclinarse.
+    p(3*c,7*a-10*b,2*c,.42*a,.42*a,.92*b,.92*b,5*b-2*a);
+  },
+  buda(p,a,b,c) { // Mira al cielo y abre las palmas sin mover la base.
+    p(7*a,12*b-6*c,6*a,.94*b,.94*b,.92*b,.92*b,-3*b+3*c);
+  },
+  hakuryu(p,a,b,c) { // Inspira de lado, levanta el hocico y exhala.
+    p(-15*a+12*c,13*b-8*c,0,0,0,0,0,0);
+  }
+};
+// Duración, retardo, intensidad de la sonrisa, concentración y párpados.
+// El pico y el final son independientes del ritmo de refresco.
+const cadencia = {
+  neko:      [1.45,.31,.88,.24,.12], kitsune: [1.69,.45,.67,.62,.14],
+  inoshishi: [1.32,.21,.49,.31,.42], komaa:   [1.55,.32,.93,.16,.08],
+  komaun:    [1.92,.41,.34,.58,.25], kappa:   [1.68,.23,.8,.13,.06],
+  ryu:       [1.91,.33,.78,.21,.5],  grulla:  [1.84,.35,.52,.15,.32],
+  fenix:     [1.39,.28,.84,.26,.09], tengu:   [1.82,.24,.36,.65,.17],
+  kodama:    [1.54,.35,.9,.12,.05],  raijin:  [1.31,.21,.8,.32,.26],
+  zumian:    [1.72,.23,.55,.71,.24], geisha:  [1.95,.35,.72,.27,.34],
+  samurai:   [1.61,.33,.29,.76,.14], monje:   [2.18,.26,.54,0,0],
+  buda:      [2.12,.38,0,0,0],      hakuryu: [2.05,.31,.71,0,0]
+};
+A.testigo = id => {
+  const gesto=costumbres[id];
+  if (!gesto || localStorage.kFzFirmas==='0' || localStorage.kFzVida==='0' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const [largo,retardo,risa,ceja,cierra]=cadencia[id];
+  const hombro=(tirada[id]?.[0]||0)*DEG, codo=(tirada[id]?.[1]||0)*DEG;
+  const p={giro:0,alto:0,lado:0,pecho:0,acento:0};
+  let edad=0, turno=-1, ronda=-1, indice=0, demora=0, durante=0;
+  let vigor=1, fuerza=0, mezcla=0, sigue=false;
+  const arco=(t,a,b,c,d)=>rampa(t,a,b)-rampa(t,c,d);
+  const marcar=(giro,alto,lado,izq,der,cizq,cder,pecho)=>{
+    p.vistaX=giro*DEG*.67*fuerza;
+    p.vistaY=alto*DEG*.79*fuerza;
+    p.giro+=(giro*DEG*fuerza-p.giro)*mezcla;
+    p.alto+=(alto*DEG*fuerza-p.alto)*mezcla;
+    p.lado+=(lado*DEG*fuerza-p.lado)*mezcla;
+    p.pecho+=(pecho*DEG*fuerza-p.pecho)*mezcla;
+    p.izq=izq*hombro*fuerza; p.der=der*hombro*fuerza;
+    p.cizq=cizq*codo*fuerza; p.cder=cder*codo*fuerza;
+  };
+  return (dt,s,g,libre,giro=0)=>{
+    // El mismo gesto no se reinicia en cada interrupción. Las miradas
+    // compartidas y las recompensas tienen prioridad. Si lo interrumpen,
+    // dejar reposar los brazos antes de probar la siguiente variante.
+    const juega=s?.who!=null && s.who===s.cur && s.pl[s.cur]?.obj!==g;
+    if(juega && (s.cur!==turno || s.round!==ronda)){
+      turno=s.cur; ronda=s.round;
+      indice=s.pl.findIndex(x=>x.obj===g);
+      demora=retardo+.18*((indice+turno+2)%3);
+      durante=largo;
+      vigor=1;
+      edad=0;
+    }
+    const puede=juega && libre && indice>=0 && g.visible && !s.st.free &&
+      !s.st.render2 && !s.st.dead && !window.kPause?.paused;
+    if(!juega) turno=-1;
+    if(puede) edad+=Math.min(.075,dt);
+    else if(edad>demora){
+      edad=0; demora=1.7+retardo;
+    }
+    if(edad>=demora+durante && puede){
+      edad=0;
+      demora=3.25+retardo+.28*((indice+turno)%4);
+      vigor = vigor === 1 ? .71 : 1;
+      durante=largo*(vigor===1?1:.84);
+    }
+    const t=puede && edad>demora ? (edad-demora)/durante : 0;
+    if(!t && !sigue)return null;
+    const a=arco(t,0,.19,.24,.53);
+    const b=arco(t,.14,.43,.53,.79);
+    const c=arco(t,.53,.69,.73,1);
+    const mira=Math.min(1,Math.abs(giro)/.3);
+    fuerza=vigor*(1-.34*mira);
+    mezcla=1-Math.exp(-dt*(t?14:18));
+    gesto(marcar,a,b,c);
+    // Después de un giro hacia el jugador limitar la torsión añadida.
+    p.activo=t ? 1 : 0;
+    p.atencion=.63*a+.22*c;
+    p.ceja=ceja*b;
+    p.sonrisa=risa*arco(t,.32,.62,.74,.99);
+    p.parpado=cierra*arco(t,.37,.46,.49,.61);
+    p.boca=(id==='ryu' || id==='hakuryu' ? .49 : .23)*c+.13*a;
+    p.acento+=(fuerza*(.82*a-.51*b+.75*c)-p.acento)*mezcla;
+    sigue=!!t || Math.abs(p.giro)+Math.abs(p.alto)+Math.abs(p.lado)+
+      Math.abs(p.acento)+Math.abs(p.pecho)>.0001;
+    return sigue ? p : null;
+  };
+};
+
 const acentuar = (p, t, w, lado, enTierra) => {
   const energia = w * (enTierra ? .55 : 1);
   const toma = energia * (rampa(t,0,.16) - rampa(t,.19,.33));
@@ -835,6 +978,7 @@ A.porte = (m, id, actos) => {
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
   const [caida, codo, periodo] = perfil;
+  let pecho;
   const pasoVivo = A.on && localStorage.kFzPaso !== '0';
   const limite = ({geisha:.025, samurai:.045, grulla:.037, fenix:.04, monje:.03, buda:.035,
     raijin:.05, tengu:.05, yukata:.03, shafu:.037, abuelo:.046})[id] || .115;
@@ -853,6 +997,12 @@ A.porte = (m, id, actos) => {
         const i = b.morphTargetDictionary['cara_' + nombre];
         if (i != null) detalles.push({ b, nombre, i, previo: 0, final: 0 });
       }
+    }
+    // Tórax únicamente. No trasladar la pelvis ni modificar los apoyos.
+    if (b.isBone && b.name==='Spine01' && costumbres[id]) {
+      const inv=b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
+      pecho={b,eje:new TH.Vector3(1,0,0).applyQuaternion(inv),
+        antes:b.quaternion.clone(),despues:b.quaternion.clone(),activo:false};
     }
     if (!b.isBone || !/^(Left|Right)(ForeArm|Arm)$/.test(b.name)) return;
     // Ejes en reposo. La orientación del GLB cambia de un personaje a otro.
@@ -880,6 +1030,10 @@ A.porte = (m, id, actos) => {
       const w = d.b.morphTargetInfluences;
       if (w[d.i] === d.final) w[d.i] = d.previo;
     }
+    if (pecho?.activo) {
+      if (pecho.b.quaternion.equals(pecho.despues)) pecho.b.quaternion.copy(pecho.antes);
+      pecho.activo=false;
+    }
     if (abanico) abanico.quaternion.copy(inicio);
     m.userData.pausaFiesta = null;
     m.userData.andarFiesta = null;
@@ -898,7 +1052,7 @@ A.porte = (m, id, actos) => {
   // una reverencia a la recompensa y alza el rostro hacia los demás.
   const dorado=id==='buda' && localStorage.kFzFirmas!=='0';
   let venia=0,luz=0;
-  const tick = (dt, activos, libre, recibe,pie) => {
+  const tick = (dt, activos, libre, recibe,pie,testigo) => {
     tiempo += dt;
     let pausa = 0, paso = 0, balance = 0, carrera=0;
     if (triunfo) {
@@ -980,8 +1134,17 @@ A.porte = (m, id, actos) => {
     const poseCara=reaccion && Math.abs(activoCara.alto)+Math.abs(activoCara.lado)+
       Math.abs(activoCara.giro)+Math.abs(activoCara.pata)>.003;
     const tranquilo = libre && !poseCara && !recibe && !ficha?.viajeActivo && Math.abs(mira) < .01;
-    gesto = reposo?.(dt, tranquilo && pausa > .995);
-    m.userData.pausaFiesta = tranquilo ? gesto : null;
+    const escucha = testigo?.activo && !recibe && !ficha?.viajeActivo && !mira &&
+      !ficha?.post && !ficha?.frenteFiesta && !ficha?.ride && pausa>.995;
+    const descansa = reposo?.(dt, tranquilo && !testigo && pausa > .995);
+    gesto = testigo || descansa;
+    m.userData.pausaFiesta = testigo ? (escucha ? testigo : null) : tranquilo ? gesto : null;
+    if (pecho && Math.abs(gesto?.pecho)>.0001) {
+      pecho.antes.copy(pecho.b.quaternion);
+      pecho.b.quaternion.premultiply(q.setFromAxisAngle(pecho.eje,gesto.pecho)).normalize();
+      pecho.despues.copy(pecho.b.quaternion);
+      pecho.activo=true;
+    }
     for (const pieza of brazos) {
       const { b, lado, flexion, eje, antes, despues } = pieza;
       const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
@@ -996,7 +1159,7 @@ A.porte = (m, id, actos) => {
       let meta = quieto * pausa + andando * paso;
       // Aflojar el hombro entre acciones. Una pata que se levanta recupera
       // su arco de saludo, sin desplazar la mano que sostiene un objeto.
-      if (tranquilo && reposo) {
+      if ((tranquilo || escucha) && reposo) {
         const alza = gesto ? (lado > 0 ? gesto.izq : gesto.der) : 0;
         const extra = postura[flexion ? 2 : lado > 0 ? 0 : 1] * DEG;
         meta += extra * pausa * (1 - Math.min(1, alza / .43));
@@ -1038,7 +1201,8 @@ A.porte = (m, id, actos) => {
         // La mano ocupada conserva el ángulo del arma o el abanico.
         const librePalma=!firme;
         const saludo=librePalma && pausa ? pausa*(gestoDado ? gestoDado.palmas*(lado===mano?1:.5)
-          : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38) : 0) : 0;
+          : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38)
+          : escucha ? .75*(lado>0 ? testigo.cizq : testigo.cder) : 0) : 0;
         const palma = lado * (torsion*saludo + limite * paso * (.48 - .88 * lado * contrapeso)
           + torsion * (guia > 0 ? guia : .44 * guia));
         pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
@@ -1050,7 +1214,8 @@ A.porte = (m, id, actos) => {
       // Dos golpes de abanico y descanso. El pivote sigue en el mango.
       const p = Math.max(0, Math.min(1, (tiempo % 5.6 - .55) / 1.85));
       const rafaga = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI) ** 2;
-      abanicar += (pausa * rafaga * .47 + .27 * acentoPremio + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
+      const abanicarAhora=escucha ? .52*testigo.acento : rafaga*.47;
+      abanicar += (pausa * abanicarAhora + .27 * acentoPremio + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
       abanico.quaternion.copy(inicio);
       abanico.rotateX(abanicar);
     }
