@@ -16,6 +16,10 @@ Pasaron 96 programas de prueba de Fiesta y la comprobación de sintaxis. En Chro
 
 Para Claude y Mario quedan [las 25 rondas físicas](docs/revision/fiesta-sesion447/README.md) con sonido, mando y tacto, la temperatura y fluidez de Safari, las decisiones y los saldos al jugar en familia, la rotación de pantalla en las excursiones, la película tras reanudar y los contactos entre personajes de distintas alturas.
 
+## 2026-12-28 · [PR #861](https://github.com/bregmar/Kotodama/pull/861) · Fiesta · Pesca de Koi, Agua Pura y Farol de Humo en movimiento
+
+Ajusta postura y salto del koi, bancos adaptativos y referencias de precisión en Agua Pura y Farol de Humo. Incluye 18 capturas y 30.000 ensayos de puntería. Pendiente confirmar la lectura de los medidores en familia y en Safari.
+
 ## 2026-12-28 · [PR #852](https://github.com/bregmar/Kotodama/pull/852) · Fiesta · Mejora el ritmo, las señales y los rivales en cinco minijuegos
 
 Kaiten Sushi, ¡Al Cojín!, ¡Gooong!, Nube Veloz y Muñeco Gigante. Se ajustaron ritmo, instrucciones, CPU y ayudas en móvil. Quedan pruebas familiares de comprensión y dificultad. Para Claude, 30 capturas en `docs/revision/fiesta-juegos449`.
