@@ -1284,7 +1284,7 @@ const vestirFlexible = (g, pv) => {
   });
 };
 const makeMon = async (c, h) => {
-  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; if (!pm.userData.flyer) G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); return pm; } }
+  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; if (!pm.userData.flyer) G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); if(c.traje) G.FZ_ROPERO?.vestir(pm,c.traje); return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
   const glb = c && c.pj ? null : K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
@@ -5038,11 +5038,12 @@ const final = async () => {
     if (S.rounds >= 30) F.r30 = 1; if (S.rounds >= 15) F.r15 = 1; if (k <= 1) F.top2 = [...new Set((F.top2 || []).concat(S.bi))];
     if (k === 0) { F.wins = (F.wins || 0) + 1; const B = G.FZ_BOARDS[S.bi]; st = { k: B.kanji.slice(0, 2), t: `Campeón: ${B.n} #${F.wins}`, d: `Ganó la Fiesta Kotodama en ${B.n} (${B.city}) con ${p.lan} sellos`, kind: 'fiesta', temple: B.id, date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
     if (unl) lines.unl = (lines.unl || []).concat(p.name); const hj = G.FZ_HOJU ? G.FZ_HOJU.save(S, p, P) : null; // la esfera de este mapa queda en la vitrina
-    K.save(P.id); lines.push({ p, fz, ess, st, hj }); }
+    const traje = !S.test && G.FZ_ROPERO?.premios(F,S,p,k);
+    K.save(P.id); lines.push({ p, fz, ess, st, hj, traje }); }
   const FN = G.FZ_FINAL, B0 = G.FZ_BOARDS[S.bi], nx = G.FZ_BOARDS[G.FZ_BYRANK ? G.FZ_BYRANK((G.FZ_RANK(S.bi)) + 1) : S.bi + 1], RKJ = ['一', '二', '三', '四'], seal = '<span class="fzq-seal">印</span>', coin = '<span class="fzq-coin"></span>';
   const o = FN ? ovl(`<div class="pn"><h2>${esc(S.pl[w].name)} gana la Fiesta</h2><div class="sub">${esc(B0.n)} · ${S.rounds} rondas</div>
     <div>${order.map((i, k) => `<div class="rw${k === 0 ? ' w' : ''}" style="animation-delay:${k * .08}s"><div class="rk">${RKJ[k] || k + 1}</div><img src="${cutImg(S.pl[i].c)}" alt=""><div class="nm"><b>${esc(S.pl[i].name)}</b>${(S.pl[i].prize || []).length ? `<span>${S.pl[i].prize.map(t => esc(FN.strip(t))).join(' · ')}</span>` : ''}</div><div class="sc">${seal}${S.pl[i].lan}<div>${coin}${S.pl[i].f}</div></div></div>`).join('')}</div>
-    ${lines.length ? `<div class="gn">${lines.map(l => `<div><b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} de Esencia` : ''}${l.st ? ' · <span class="g">goshuin de campeón</span>' : ''}${l.hj ? ' · <span class="g">trofeo misterioso</span>' : ''}</div>`).join('')}</div>` : ''}
+    ${lines.length ? `<div class="gn">${lines.map(l => `<div><b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} de Esencia` : ''}${l.st ? ' · <span class="g">goshuin de campeón</span>' : ''}${l.hj ? ' · <span class="g">trofeo misterioso</span>' : ''}${l.traje ? ' · <span class="g">Taller · '+esc(l.traje)+'</span>' : ''}</div>`).join('')}</div>` : ''}
     ${lines.unl && nx && G.FZ_RANK(S.bi) + 1 < (G.FZ_ORDER || G.FZ_BOARDS).length ? `<div class="un">${nx.secret ? `Nivel secreto desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>${nx.id === 'yasaka' ? ', el gran león en la cima' : ', con sus venados'}` : `Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>`}</div>` : ''}
     <button class="ok" id="ok">Terminar</button></div>`, 'fz-fin') : ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
     ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}</span></div>`).join('')}
@@ -5134,7 +5135,7 @@ const csModel = async (c, h) => {
   }
   return makeMon(c, h);
 };
-const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); const ck = k + '|' + csH(k); const m = CS_MEM.get(ck); if (m) { CS_MEM.delete(ck); CS_MEM.set(ck, m); return Promise.resolve(m); }
+const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); const ck = k + '|' + csH(k) + '|' + (c.traje||0); const m = CS_MEM.get(ck); if (m) { CS_MEM.delete(ck); CS_MEM.set(ck, m); return Promise.resolve(m); }
   if (CS_PEND.has(ck)) return CS_PEND.get(ck); const ciclo=csCiclo; const pr = csModel(c, csH(k)).then(m => { if(ciclo!==csCiclo)return null; CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > (movilFiesta()?4:8)) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { if(ciclo===csCiclo) CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
 // baja los modelos uno por uno y, si nadie está tocando la pantalla, deja armados los primeros (sin trabar los toques)
 const csPrefetch = (ov, ks) => { let i = 0, last = performance.now(); ov.addEventListener('pointerdown', () => { last = performance.now(); }, true);
@@ -5410,7 +5411,7 @@ const fiestaMain = async (P, how, test = null) => {
   const F = K.fichas ? K.fichas(P) : { f: 0 };
   const defPj = (Q) => { const taken = slots.filter(s => s.kind === 'human' && s.pid !== Q.id).map(s => chosen[s.pid]); const own = Object.keys(PJ_OWNER).find(k => PJ_OWNER[k] === Q.id && PJ[k] && !taken.includes('pj:' + k)); const k = own || PJ_READY.find(k => !taken.includes('pj:' + k) && !resv(k, Q.id)) || 'kitsune'; return 'pj:' + k; };
   const resv = (k, pid) => { const o = PJ_OWNER[k]; return !!o && o !== pid && slots.some(s => s.kind === 'human' && s.pid === o) && !(ready[o] && chosen[o] !== 'pj:' + k); }; // apartado para su dueño
-  const myC = (Q) => { const u = chosen[Q.id] || (chosen[Q.id] = defPj(Q)); if (String(u).startsWith('pj:')) { const k = u.slice(3); return { pj: k, nick: PJ[k] }; } return ((Q.arena || {}).coll || {})[u] || { pj: 'kitsune', nick: PJ.kitsune }; };
+  const myC = (Q) => { const u = chosen[Q.id] || (chosen[Q.id] = defPj(Q)); if (String(u).startsWith('pj:')) { const k = u.slice(3); return { pj: k, nick: PJ[k], traje:G.FZ_ROPERO?.equipo(Q,k)||0 }; } return ((Q.arena || {}).coll || {})[u] || { pj: 'kitsune', nick: PJ.kitsune }; };
   const cName = (c) => c.pj ? PJ[c.pj] : (c.nick || A.sp(c.sp).forms[c.f]);
   // personaje secreto nuevo: revelación sorpresa
   const seen = (P.fiesta = P.fiesta || {}).pjSeen = P.fiesta.pjSeen || []; const nw = K.tester(P) ? [] : pjOpen(P).filter(k => PJ_SECRET.some(x => x[0] === k) && !seen.includes(k));
@@ -5451,11 +5452,20 @@ const fiestaMain = async (P, how, test = null) => {
         <div class="fz-cards">${tab === 'pj' ? `<button class="fz-card azar ${isR(Q) ? 'on' : ''}" data-az="1" style="--c:${col};--pn:'${act0 + 1}P'"><span class="fz-q">${G.FZ_SEL ? G.FZ_SEL.cube() : window.KCINE ? `<i class="kc-bi">${window.KCINE.emb('tablero')}</i>` : '🎲'}</span><small>Azar</small></button>` + open_.map(k => { const u = 'pj:' + k, tb = takenBy(u), rv = resv(k, Q.id) && !tb; return `<button class="fz-card ${G.FZ_SEL ? 'pjb' : ''} ${rv ? 'resv' : ''} ${mine === u && !isR(Q) ? 'on' : ''} ${PJ_SECRET.some(x => x[0] === k) ? 'sec' : ''}" data-u="${u}" style="--c:${col};--pn:'${act0 + 1}P'${tb ? `;--t:${tb}` : ''}">${tb ? '<span class="fz-tk"></span>' : ''}${rv ? `<span class="fz-own">${SI('candado', '🔒')} ${esc((K.state.profiles[PJ_OWNER[k]] || {}).name || '')}</span>` : ''}<img src="${G.FZ_SEL ? G.FZ_SEL.bust(k) : pjImg(k)}" alt="" loading="lazy"><small>${esc(PJ[k])}</small></button>`; }).join('') + PJ_SECRET.filter(x => !open_.includes(x[0]) && x[2]).map(x => `<button class="fz-card lock" disabled><span class="fz-q">?</span>${G.FZ_SEL ? `<span class="fz-lk">${SI('candado', '')}</span>` : ''}<small>${esc(x[2])}</small></button>`).join('')
           : Object.entries((Q.arena || {}).coll || {}).map(([u, cc]) => `<button class="fz-card ${mine === u ? 'on' : ''}" data-u="${u}" style="--c:${col}"><img src="${A.img(cc)}" alt="" loading="lazy"><small>${esc(cc.nick || A.sp(cc.sp).forms[cc.f])}</small></button>`).join('')}</div></div>
         <div class="fz-cs-right"><div class="fz-cs3d"></div><div class="fz-name" style="--c:${col}"><span>${act0 + 1}P · ${esc(Q.name)}</span><b>${isR(Q) ? `${G.FZ_SEL ? SI('dado') : window.KCINE ? `<i class="kc-bi">${window.KCINE.emb('tablero')}</i>` : '🎲'} Azar` : esc(cName(c))}</b></div><div class="fz-cstory" hidden></div></div></div>
-      <div class="fz-cs-bot"><button class="btn" id="ok">${humans().every(([s]) => ready[s.pid] || s.pid === Q.id) ? (test ? '¡A probar!' : 'Elegir tablero') : '¡Listo! Siguiente jugador'}${CHEV(1)}</button></div>`;
+      <div class="fz-cs-bot"><button class="fz-ropero" hidden>Trajes</button><button class="btn" id="ok">${humans().every(([s]) => ready[s.pid] || s.pid === Q.id) ? (test ? '¡A probar!' : 'Elegir tablero') : '¡Listo! Siguiente jugador'}${CHEV(1)}</button></div>`;
     st3 && st3.dispose(); st3 = csStage($('.fz-cs3d', ov)); if (!ov._pre) { ov._pre = 1; csPrefetch(ov, open_.filter(k => k !== 'hakuryu').sort((a, b) => (PJ_OWNER[b] === Q.id) - (PJ_OWNER[a] === Q.id))); } // modelos 3D bajados por adelantado: al tocar solo falta armarlo
     st3 && st3.color(col); if (isR(Q)) { try { K.hush && K.hush(); } catch (e) {} const d = document.createElement('div'); d.className = 'fz-cs-dice'; if (G.FZ_SEL && st3 && st3.dice) { st3.dice(true); d.classList.add('fz-3d'); } d.innerHTML = (d.classList.contains('fz-3d') ? '' : window.KCINE ? `<i class="kc-bi kc-big">${window.KCINE.emb('tablero')}</i>` : '🎲') + '<small>Se elige al azar al confirmar.<br>Toca un personaje para escogerlo.</small>'; $('.fz-cs3d', ov).appendChild(d); } else { st3 && st3.show(c); if (c.pj) say(c.pj); }
     $$('[data-az]', ov).forEach(b => b.onclick = () => { rz[Q.id] = true; ready[Q.id] = false; tone(600, 0, .08, 'sine', .06, 900); charScreen(); });
     $('#bk', ov).onclick = () => { G.FZ_NET && G.FZ_NET.stop(); close(); G.menu && G.menu(P); };
+    const taller=$('.fz-ropero',ov);
+    const tallerVisible=()=>{taller.hidden=!!s0.dev||isR(Q)||!G.FZ_ROPERO?.apto(myC(Q)?.pj);};
+    tallerVisible();
+    taller.onclick=()=>G.FZ_ROPERO.menu(Q,myC(Q),()=>{
+      if(!ov.isConnected)return;
+      ready[Q.id]=false;
+      st3?.show(myC(Q));
+      G.FZ_NET?.sync?.();
+    });
     $('#fzlive', ov).onclick = () => G.FZ_NET && G.FZ_NET.menu(net);
     $('#xch', ov).onclick = () => { if (F.f < 10) return; F.f -= 10; K.essGain(P, 10 * K.FICHA_ESS); K.save(P.id); sfx.coin(3); K.toast(`+${10 * K.FICHA_ESS} ✨ Esencia`); charScreen(); };
     $$('[data-tab]', ov).forEach(b => b.onclick = () => { tab = b.dataset.tab; charScreen(); });
@@ -5469,7 +5479,7 @@ const fiestaMain = async (P, how, test = null) => {
           if (modelo && host.isConnected && res && res.elegir) res.elegir(host, c2.pj);
         });
       }
-      pickFx(c2); if (c2.pj) say(c2.pj); else { const bb = $('.fz-cstory', ov); bb.hidden = true; try { K.hush && K.hush(); } catch (e) {} } });
+      tallerVisible(); pickFx(c2); if (c2.pj) say(c2.pj); else { const bb = $('.fz-cstory', ov); bb.hidden = true; try { K.hush && K.hush(); } catch (e) {} } });
     $$('[data-sl]', ov).forEach(d => d.onclick = (e) => { if (e.target.closest('[data-who]')) return; const i = +d.dataset.sl; if (slots[i].kind !== 'human') return; act0 = i; charScreen(); });
     $$('[data-lv]', ov).forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.lv; slots[i].lvl = ((slots[i].lvl ?? 1) + 1) % 3; LV0[i] = slots[i].lvl; saveLv(); tone([520, 700, 900][slots[i].lvl], 0, .07, 'triangle', .04); charScreen(); });
     $$('[data-who]', ov).forEach(b => b.onclick = () => { const i = +b.dataset.who, opts = (i ? ['off'] : []).concat(['cpu'], profs.map(Q2 => Q2.id)); const cur = slots[i].kind === 'human' ? slots[i].pid : slots[i].kind; let k = opts.indexOf(cur);
