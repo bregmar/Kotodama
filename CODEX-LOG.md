@@ -6,6 +6,14 @@
 - Pasaron los 84 programas de prueba de Fiesta y el análisis de sintaxis. En Chromium se conservó la muestra multimedia al cambiar de v443 a v444. Se compararon sin red los 29 archivos JS y CSS del juego que cambiaron, se decodificaron ambas pistas tras descargarlas y respondieron las solicitudes parciales. Inicio sin excepciones en 1180 × 820, 820 × 1180 y 390 × 844.
 - Para Claude y la familia quedan las 25 rondas a velocidad real en iPad con sonido, tacto y mando Bluetooth. Medir fluidez y memoria, valorar la dificultad de los 74 minijuegos en familia y contrastar los saldos de fichas con los del modelo. Los dos recorridos de 25 rondas fueron acelerados con entradas simuladas. [Guía, capturas y voces](docs/revision/fiesta-sesion445/README.md) y [ficha por minijuego](docs/revision/fiesta-retocar445/README.md).
 
+## 2026-12-28 · [PR #834](https://github.com/bregmar/Kotodama/pull/834) · Fiesta · Equilibrio y señales de juego en 22 pruebas de grupo
+
+- En Cojín se centra el último asiento. Se suaviza la pérdida de velocidad en Turbo Carritos y se revisan los tiempos de reacción de Pesca. Se ajustan el metrónomo de Taiko y la puntería del Pachinko.
+- Se revisan las entradas, las ayudas de lectura y el cierre de las demás pruebas del grupo. Lista completa en docs/revision/fiesta-grupo446.
+
+- 22 simulaciones con CPU de nivel normal en Chromium, comprobación de cinco casos tras los ajustes y pruebas de mecanismos concretos con tools/fiesta-grupo446.js. Se usaron escenas controladas para las comparativas.
+- Para Claude queda medir los tiempos de reacción con mando Bluetooth y comprobar las ayudas con niños en el iPad.
+
 ## 2026-12-28 · [PR #824](https://github.com/bregmar/Kotodama/pull/824) · Fiesta · Choque de manos, saludo del rival y firma de fuego en el podio
 
 - Los aliados celebran juntos en equipos de dos y de tres. Un rival se vuelve hacia quien ganó y lo felicita.
