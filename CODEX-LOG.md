@@ -8,7 +8,7 @@ Pasaron las 115 pruebas de Fiesta y la actualización local desde v450 con los 3
 
 ## 2026-12-28 · [PR #880](https://github.com/bregmar/Kotodama/pull/880) · Fiesta · Reducir la carga al detectar presión entre rondas
 
-Compara recursos al volver al tablero, libera referencias a figuras retiradas y activa el modo ligero ante presión sostenida. La pausa indica si está activo. Las doce últimas mediciones se conservan en el dispositivo sin información de jugadores. Pruebas de activación con presión simulada, descarte de picos aislados, 25 podios y conservación de los premios. Pendiente de validación. Repetir 25 rondas en Kinkaku-ji con iPhone e iPad reales, incluyendo la vuelta del minijuego en las rondas 6 y 13.
+Compara recursos al volver al tablero, libera referencias a figuras retiradas y activa el modo ligero ante presión sostenida. La pausa indica si está activo. Las doce últimas mediciones se conservan en el dispositivo sin información de jugadores. Pruebas de activación con presión simulada, descarte de picos aislados, 25 podios y conservación de los premios. La combinación con #877 a #883 superó 120 pruebas. Kinkaku-ji completó dos simulaciones de 25 rondas, 200 turnos y 73 minijuegos o duelos con sonido, mando y tacto simulados, sin dibujo continuo. En 25 visitas a la feria con WebGL, las texturas se mantuvieron en 72 y las geometrías pasaron de 526 a 527. Los dos contadores volvieron a cero al salir. Pendiente de validación. Repetir 25 rondas en Kinkaku-ji con iPhone e iPad reales, incluyendo la vuelta del minijuego en las rondas 6 y 13.
 
 ## 2026-12-28 · [PR #870](https://github.com/bregmar/Kotodama/pull/870) · Fiesta · Liberar el minijuego al mostrar los resultados y recuperar el premio
 
