@@ -151,10 +151,14 @@
       <div class="kc-vstx"><span>V</span><span>S</span></div><div class="kc-flash"></div></div>${o.title ? `<div class="kc-title"><b>${esc(noEmo(o.title))}</b>${o.sub ? `<small>${esc(noEmo(o.sub))}</small>` : ''}</div>` : ''}`;
     document.body.appendChild(v);
     // Un navegador sin edición de fotogramas conserva su animación original.
-    try { encarar(v, port); } catch (e) { }
+    let despedir;
+    try {
+      encarar(v, port);
+      if (o.rivales) despedir = K().games?.FZ_RES?.desafio?.(v, o.rivales.map(p => [p]), true);
+    } catch (_) { /* El retrato 2D sigue disponible sin WebGL. */ }
     try { SND.whoosh(0, .4, .22); SND.whoosh(.12, .4, .18); SND.rise(.05, .5); SND.shing(.3); SND.clash(.62); SND.taiko(.62, .55); SND.taiko(1.05, .3); } catch (er) {}
     const t0 = performance.now(), ms = o.ms || 2750; let done = false;
-    const go = () => { if (done) return; done = true; let out; try { out = fn && fn(); } catch (er) { console.error(er); } v.classList.add('out'); try { SND.back(0); } catch (er) {}
+    const go = () => { if (done) return; done = true; despedir?.(); let out; try { out = fn && fn(); } catch (er) { console.error(er); } v.classList.add('out'); try { SND.back(0); } catch (er) {}
       setTimeout(() => v.remove(), 700); if (fn) Promise.resolve(out).then(res, (er) => { console.error('cine', er && er.stack || er); res(undefined); }); else setTimeout(res, 480); };
     v.addEventListener('pointerdown', () => { if (performance.now() - t0 > 900) go(); }); setTimeout(go, ms); });
 

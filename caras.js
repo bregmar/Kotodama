@@ -1060,6 +1060,28 @@
               WT[jaw] = .08 + energia * (.32*junta + .72*alegria);
             }
           }
+          // Duelo y entrada de los equipos. Los ojos buscan al compañero
+          // antes del giro de cabeza. La voz aún manda en la mandíbula.
+          const reto=suave && root.parent?.parent?.userData.frenteFiesta;
+          if(reto){
+            const {mira,alto,cierre,atento,risa,sorpresa}=reto;
+            adelanto=mira;
+            alturaVista=alto;
+            reflejo=.82*atento;
+            baja=0;
+            if(!CL){
+              WT[0]=.56*cierre;
+              WT[1]=risa*.49;
+              WT[2]=0;
+              WT[3]=atento*.55*(1-risa);
+              WT[4]=.63*sorpresa;
+            }
+            if(d.mouth){
+              WT[5]=.13+.31*atento+.54*risa;
+              WT[6]=0;
+              WT[jaw]=.29*sorpresa+.28*risa;
+            }
+          }
           if (opening != null) {
             lastSound = now;
             listenUntil = -Infinity;
@@ -1078,7 +1100,7 @@
               WT[6] *= 1 - .23 * apertura;
               WT[jaw] = apertura;
             }
-          } else if (suave && mirada?.escucha && (!recibo || saludo?.escucha) && now > until && hold === 'idle' && !auto) {
+          } else if (!reto && suave && mirada?.escucha && (!recibo || saludo?.escucha) && now > until && hold === 'idle' && !auto) {
             const e = mirada.escucha, u = mirada.respuesta;
             const pena = e === 'pierde' || e === 'auch' || e === 'enojo';
             const sorpresa = e === 'wow' || e === 'goshuin' || e === 'objeto';
@@ -1093,7 +1115,7 @@
               WT[6] = pena ? .36*u : 0;
               WT[jaw] = sorpresa ? .24*u : .084*u;
             }
-          } else if (voiced && !CL && neutral && !recibo) {
+          } else if (!reto && voiced && !CL && neutral && !recibo) {
             const other = speaker(now);
             if (other && other !== voice) {
               if (now > listenUntil) listenAt = now + listenDelay;
@@ -1107,7 +1129,7 @@
           }
           // En una pausa del tablero primero sigue el gesto con los ojos y
           // después sonríe. Cede al habla, la escucha y las acciones del juego.
-          const pausa = suave && now > until && cur === 'idle' && !auto && !recibo &&
+          const pausa = suave && !reto && now > until && cur === 'idle' && !auto && !recibo &&
             opening == null && !mirada?.escucha && now >= listenUntil && root.userData.pausaFiesta;
           if (pausa) {
             if (!CL) {

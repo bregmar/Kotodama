@@ -16,7 +16,7 @@ const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
 const RED = '#ff4d6d', BLUE = '#3d8bff';
 const SIDE = [{ c: RED, kj: '赤', nm: 'Rojo' }, { c: BLUE, kj: '青', nm: 'Azul' }];
 // Retratos de los modelos de Fiesta renderizados sin suelo ni fondo. Sólo
-// descargamos los de esta ronda. No se abren contextos WebGL en el anuncio.
+// descargamos los de esta ronda como respaldo del estudio compartido.
 const retratos = new Set('buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tanuki tengu zumian'.split(' '));
 const retrato = (c, j, x) => {
   const pj = c && c.pj, propio = retratos.has(pj);
@@ -75,9 +75,12 @@ const EQ = G.FZ_EQ = {
       };
     });
     document.body.appendChild(o);
+    let despedir;
+    try { despedir = G.FZ_RES?.desafio?.(o, tp.teams.map(ids => ids.map(i => S.pl[i]))); }
+    catch (_) { /* Se conservan las siluetas si no se puede abrir el estudio. */ }
     try { const C = G.KCINE && G.KCINE.SND; if (C) { C.whoosh(0, .4, .2); C.rise(.05, .5); C.clash(.55); C.taiko(.55, .5); C.taiko(.95, .3); } else { tone(196, 0, .4, 'sawtooth', .05, 392); tone(98, .5, .5, 'sine', .25, 50); } } catch (e) { }
     const human = S.pl.some(p => p.kind === 'human'); let done = false; const t0 = performance.now();
-    const go = () => { if (done || performance.now() - t0 < 700) return; done = true; o.classList.add('out'); try { G.KCINE && G.KCINE.SND && G.KCINE.SND.back(0); } catch (e) { } setTimeout(() => o.remove(), 520); setTimeout(res, 300); };
+    const go = () => { if (done || performance.now() - t0 < 700) return; done = true; despedir?.(); o.classList.add('out'); try { G.KCINE && G.KCINE.SND && G.KCINE.SND.back(0); } catch (e) { } setTimeout(() => o.remove(), 520); setTimeout(res, 300); };
     if (human) setTimeout(() => { if (done) return; const b = document.createElement('button'); b.className = 'btn kc-go fzq-go fq-go'; b.id = 'ok'; b.innerHTML = '<span>Seguir</span><i aria-hidden="true"></i>'; b.onclick = (e) => { e.stopPropagation(); go(); }; o.appendChild(b);
       const RT = G.FZ_RITMO, au = RT && RT.autoMs && RT.autoMs(); if (au) setTimeout(go, au + 1200); }, 1100);
     else setTimeout(go, 2600);
