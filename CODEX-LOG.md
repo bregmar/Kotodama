@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #870](https://github.com/bregmar/Kotodama/pull/870) · Fiesta · Liberar el minijuego al mostrar los resultados y recuperar el premio
+
+En móviles el podio permite soltar antes el escenario. Corregí el atributo de color de la sombra y añadí un punto de recuperación tras repartir el premio. 25 podios simulados y control de recursos en Chromium. Al cerrar la escena de prueba quedaron cero texturas y geometrías activas. Pendiente de validación. Reproducir las rondas 6 y 13 y terminar una partida en Safari físico. La causa de los cierres en iOS sigue sin confirmarse.
+
 ## 2026-12-28 · [PR #868](https://github.com/bregmar/Kotodama/pull/868) · Publicación de Kotodama 2.46 (v450) · Espera de los personajes y 52 minijuegos
 
 Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
