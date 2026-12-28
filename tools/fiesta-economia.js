@@ -14,7 +14,7 @@ for(const f of ['boards','scene','scene2','nara','shibuya','mecanica','noche','j
 const E=G.FZ_ECONOMIA;
 const precios=Object.entries(G.FZ_ITEMS).sort((a,b)=>a[1].cost-b[1].cost); // importes disponibles en el mostrador
 const anterior=(s,id)=>id==='nara'?6:Math.min([20,25,30,35,40,45][s.bi]||20,s.rounds<=10?30:s.rounds<=15?35:45)-(s.fin5?5:0);
-function serie(bi,rounds,nuevo,regalos=null,reparto=0){
+function serie(bi,rounds,nuevo,regalos=null,reparto=0,variantes=false){
   const {id}=G.FZ_BOARDS[bi], nara=id==='nara';
   const {N,start,shrine}=G.FZ_LAYOUT[bi]();
   const distancia=metas=>{
@@ -24,15 +24,15 @@ function serie(bi,rounds,nuevo,regalos=null,reparto=0){
     return d;
   };
   const meta=distancia([shrine]), tienda=distancia(N.flatMap((v,i)=>v.k==='senbei'?[i]:[]));
-  const stats={saldo:0,sellos:0,cero:0,compras:0,riesgo:0,acumula:0,regalos:0,pedidos:0};
+  const stats={saldo:0,sellos:0,cero:0,compras:0,riesgo:0,acumula:0,regalos:0,pedidos:0,pases:0,triples:0};
   const juegos=regalos?500:100;
   for(let partida=0;partida<juegos;partida++){
     let sem=14039+bi*139+partida;
     const azar=()=>((sem=Math.imul(1664525,sem)+1013904223>>>0)/4294967296);
-    const pl=Array.from({length:4},()=>({pos:start,f:10,lan:0,senbei:false,items:[]}));
+    const pl=Array.from({length:4},()=>({pos:start,f:10,lan:0,sx:{mini1:0},senbei:false,items:[]}));
     if(nuevo) E.expreso({bi,rounds,pl});
     for(let r=1;r<=rounds;r++){
-      const s={bi,rounds,round:r,fin5:r>=rounds-4?{cheap:true}:null};
+      const s={bi,rounds,pl,round:r,fin5:r>=rounds-4?{cheap:true}:null};
       const precio=nuevo?E.precio(s):anterior(s,id);
       const orden=[0,1,2,3];
       for(let j=3;j>0;j--){const a=Math.floor(azar()*(j+1));[orden[a],orden[j]]=[orden[j],orden[a]]}
@@ -42,14 +42,24 @@ function serie(bi,rounds,nuevo,regalos=null,reparto=0){
         const dado=tiro(),segundo=tiro(),extra=segundo+tiro(),compra=azar()<.7;
         // En ambas ramas se consume la misma secuencia de dados y
         // regalos por puesto. Cambiar de ruta no cambia quién gana.
-        const pedido=reparto && E.reparto(s,p);
+        const opciones=variantes ? E.dados(s,p) : null;
+        const lejos=opciones?.length===2 && (nara || meta[p.pos]>8);
+        const pedido=variantes ? opciones[lejos?1:0] : reparto && E.reparto(s,p);
         const usar=pedido && (reparto===1 || (partida+Math.floor(r/4)+i)%2===0);
         if(usar){
           p.f-=pedido.coste; stats.pedidos++;
           assert(p.f>=precio);
-          if(dado===segundo)p.f+=5;
+          if(pedido.pase){
+            assert(!p.paseUsado && p.sx.mini1>0 && pl.some(q=>q.lan>p.lan));
+            p.paseUsado=true;stats.pases++;
+          }
+          if(pedido.nd===3){
+            const caras=new Set([dado,segundo,extra-segundo]).size;
+            p.f+=caras===1?10:caras===2?5:0;
+            stats.triples++;
+          } else if(dado===segundo)p.f+=5;
         }
-        const pasos=dado+(p.items.pop()==='dado3'?extra:usar?segundo:0);
+        const pasos=dado+(p.items.pop()==='dado3'||(usar && pedido.nd===3)?extra:usar?segundo:0);
         for(let k=0;k<pasos;k++){
           const d=nara&&!p.senbei?tienda:meta;
           const nx=N[p.pos].nx.filter(j=>!N[j].tide||r%2===0);
@@ -86,6 +96,7 @@ function serie(bi,rounds,nuevo,regalos=null,reparto=0){
           }
         }
         assert(p.f>=0);
+        if(orden[i]<(equipo?2:1))p.sx.mini1++;
         p.f+=(equipo?[7,7,0,0]:[9,3,1,0])[orden[i]];
       }
     }
@@ -144,7 +155,7 @@ for(let bi=0;bi<G.FZ_BOARDS.length;bi++) for (const rounds of [10,15,20,25]) {
 // Comparación opcional con las mismas semillas de salida. La duración y los
 // importes del resto de la economía no cambian. El sorteo usa la anchura
 // angular de los sectores, sin simular el pulso de quien frena la ruleta.
-if(process.argv.includes('--ruleta')||process.argv.includes('--reparto')){
+if(process.argv.includes('--ruleta')||process.argv.includes('--reparto')||process.argv.includes('--variantes')){
   require('../fiesta-ruleta.js');
   const segmentos=G.FZ_RULETA.SEG, total=segmentos.reduce((a,s)=>a+s.w,0);
   function sorteo(azar){
@@ -176,6 +187,29 @@ if(process.argv.includes('--ruleta')||process.argv.includes('--reparto')){
         assert(f.acumula<filas[0].acumula);
         assert(f.cero<=filas[0].cero+.25);
       }
+    }
+  }
+  if(process.argv.includes('--variantes')){
+    // Se acepta el reparto siempre que se ofrece. A más de ocho pasos
+    // se prefiere el triple. Se mantiene la misma tirada para cada dado.
+    const totalJugadores=G.FZ_BOARDS.length*500*4;
+    for(const n of [10,15,25]){
+      const [antes,despues]=[false,true].map(activar=>{
+        const suma={saldo:0,sellos:0,cero:0,acumula:0,pases:0,triples:0};
+        for(const bi of G.FZ_BOARDS.keys()){
+          const fila=serie(bi,n,true,{sorteo,base:E.ruleta,porTurno:true},1,activar);
+          for(const k of Object.keys(suma))suma[k]+=fila[k];
+        }
+        for(const k of ['saldo','sellos','cero','acumula']){
+          suma[k]=+(suma[k]*(['cero','acumula'].includes(k)?100:1)/totalJugadores).toFixed(4);
+        }
+        return suma;
+      });
+      console.log('Variantes',n,JSON.stringify({antes,despues}));
+      assert(despues.cero<=antes.cero+.10);
+      assert(despues.acumula<=antes.acumula+.10);
+      assert(despues.pases>0);
+      if(n===25)assert(despues.triples>0);
     }
   }
   if(!process.argv.includes('--ruleta')) return;

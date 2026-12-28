@@ -897,9 +897,14 @@ A.testigo = id => {
   const hombro=(tirada[id]?.[0]||0)*DEG, codo=(tirada[id]?.[1]||0)*DEG;
   const p={giro:0,alto:0,lado:0,pecho:0,acento:0};
   let edad=0, turno=-1, ronda=-1, indice=0, demora=0, durante=0;
-  let vigor=1, fuerza=0, mezcla=0, sigue=false;
+  let vigor=1, fuerza=0, mezcla=0, sigue=false, saldo=0, pose=0;
   const arco=(t,a,b,c,d)=>rampa(t,a,b)-rampa(t,c,d);
   const marcar=(giro,alto,lado,izq,der,cizq,cder,pecho)=>{
+    if (Math.abs(saldo)>=2) {
+      alto=Math.max(-13,Math.min(13,alto*.57+pose*7));
+      pecho=Math.max(-5.9,Math.min(5.9,pecho*.65-pose*2.4));
+      lado=lado*.68+pose*3.4;
+    }
     p.vistaX=giro*DEG*.67*fuerza;
     p.vistaY=alto*DEG*.79*fuerza;
     p.giro+=(giro*DEG*fuerza-p.giro)*mezcla;
@@ -917,6 +922,7 @@ A.testigo = id => {
     if(juega && (s.cur!==turno || s.round!==ronda)){
       turno=s.cur; ronda=s.round;
       indice=s.pl.findIndex(x=>x.obj===g);
+      saldo=G.FZ_CARACTER?.leer(s,indice)?.saldo || 0;
       demora=retardo+.18*((indice+turno+2)%3);
       durante=largo;
       vigor=1;
@@ -943,12 +949,21 @@ A.testigo = id => {
     const mira=Math.min(1,Math.abs(giro)/.3);
     fuerza=vigor*(1-.34*mira);
     mezcla=1-Math.exp(-dt*(t?14:18));
+    // Una pausa tras dos intentos fallidos empieza más recogida y
+    // acaba tomando aire. El líder en racha enseña el pecho brevemente.
+    pose=saldo>=2 ? b : saldo<=-2 ? -.94*a+.52*c : 0;
     gesto(marcar,a,b,c);
     // Después de un giro hacia el jugador limitar la torsión añadida.
     p.activo=t ? 1 : 0;
     p.atencion=.63*a+.22*c;
     p.ceja=ceja*b;
     p.sonrisa=risa*arco(t,.32,.62,.74,.99);
+    if(saldo>=2)p.sonrisa=Math.max(p.sonrisa,.94*risa*b);
+    if(saldo<=-2){
+      p.ceja=Math.min(.88,.68*p.ceja+.56*a);
+      p.sonrisa*=c;
+      p.atencion*=.58;
+    }
     p.parpado=cierra*arco(t,.37,.46,.49,.61);
     p.boca=(id==='ryu' || id==='hakuryu' ? .49 : .23)*c+.13*a;
     p.acento+=(fuerza*(.82*a-.51*b+.75*c)-p.acento)*mezcla;

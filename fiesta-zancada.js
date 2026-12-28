@@ -10,6 +10,42 @@ const silencios=new WeakMap(), libres=new WeakMap();
 // El cobro reparte las monedas en varias tandas. Esperar a que el marcador
 // se estabilice evita encadenar falsos adelantamientos durante un pago.
 const carreras=new WeakMap();
+// Recuerdos de la partida, identificados por asiento. Permanecen al
+// continuar en el mismo tablero sin guardar nombres, voces ni referencias
+// a modelos. Una carrera premia la constancia. Un duelo también deja un
+// recuerdo entre los dos, aunque no se disputen el primer puesto.
+const leer=(s,i)=>s?.mec?.caracter?.[i];
+const frecuencia=(s,i,j)=>leer(s,i)?.cruces?.[j] || 0;
+function anotar(s,ganan,pierden,tipo,plata=[]) {
+  if (!s?.mec || !ganan.length || !pierden.length) return;
+  const participantes=[...ganan,...pierden];
+  if (participantes.some(i=>!Number.isInteger(i)||!s.pl[i]) ||
+      new Set(participantes).size!==participantes.length) return;
+  const valida=p=>Number.isInteger(p?.saldo)&&Array.isArray(p.cruces)&&Array.isArray(p.parejas);
+  if (!Array.isArray(s.mec.caracter) || s.mec.caracter.length!==s.pl.length ||
+      !s.mec.caracter.every(valida))
+    s.mec.caracter=s.pl.map(()=>({saldo:0,cruces:[],parejas:[]}));
+  const guardar=(i,j,campo)=>{
+    const m=leer(s,i)[campo];
+    m[j]=Math.min(25,(m[j]||0)+1);
+  };
+  for (const i of participantes) {
+    const p=leer(s,i), d=ganan.includes(i) ? 1 : -1;
+    p.saldo=d*Math.min(4,1+Math.max(0,p.saldo*d));
+  }
+  if (tipo==='equipo') {
+    for (const i of ganan) for(const j of ganan) if(i!==j)guardar(i,j,'parejas');
+    return;
+  }
+  // Un segundo compartido o un primer puesto compartido nunca crean
+  // falsos rivales por el orden de la foto.
+  const i=ganan[0], j=tipo==='duelo'?pierden[0]:plata.length===1?plata[0]:-1;
+  if (ganan.length===1 && pierden.includes(j)) {
+    guardar(i,j,'cruces');
+    guardar(j,i,'cruces');
+  }
+}
+G.FZ_CARACTER={leer,frecuencia,anotar};
 // Segundo tiempo de la remontada, después del vistazo. Apertura de cada
 // hombro y recogida de cada codo en grados, dentro del alcance del saludo.
 // Neko alza una pata, Zumian recoge los puños, las aves abren ambas alas.
@@ -159,7 +195,7 @@ function pareja(s,g,libre,ahora) {
     if (d<.82 || d>3.9 || Math.abs(b.position.y-g.position.y)>.75) continue;
     const frente=o=>x*Math.sin(o.rotation.y)+z*Math.cos(o.rotation.y);
     if (frente(g)<-.24*d || frente(b)>.24*d) continue;
-    const rival=carrera?.filas[s.cur]?.rival===j;
+    const rival=carrera?.filas[s.cur]?.rival===j || frecuencia(s,s.cur,j)>=2;
     const coste=d+(j===cita.anterior ? 1.65 : 0)-(rival ? .85 : 0);
     if (coste<mejor) { vecino=j; mejor=coste; }
   }
@@ -268,7 +304,21 @@ G.FZ_ENCUENTRO = (g,id) => {
     const t=((ahora-inicio)*.001-(habla ? 0 : .12))/duracion;
     if (!gesto || t<0 || t>=1) return;
     const pena=linea.evento==='pierde'||linea.evento==='auch'||linea.evento==='enojo';
-    return actuar(gesto,t,rumbo,habla ? 'habla' : 'escucha',pena);
+    const r=actuar(gesto,t,rumbo,habla ? 'habla' : 'escucha',pena);
+    // El interlocutor recoge la intención con algo de retraso. Una
+    // noticia inesperada se resuelve en una sonrisa y una mala en apoyo.
+    const sorpresa=linea.evento==='wow'||linea.evento==='objeto'||linea.evento==='goshuin';
+    const reto=linea.evento==='turno'||linea.evento==='visita';
+    const cejas=pulso(t/.43), eco=pulso((t-.26)/.71);
+    r.atencion=cejas*(sorpresa?.94:pena?.37:reto?.53:.68);
+    r.cierre=pulso((t-.27)/.23)*(pena?.64:habla?.21:.32);
+    r.consuelo=pena?pulso((t-.09)/.67):0;
+    r.risa=eco*(pena?(habla?0:.39):reto?.67:.93)*amplitud;
+    r.vistaX=.089*cejas*r.sentido;
+    r.vistaY=(pena?-.094:.073)*cejas+(pena?.061:-.03)*eco;
+    r.alto=limitar(r.alto+r.vistaY*.62,.19);
+    r.lado=limitar(r.lado+ladeo*(pena?-.54:.42)*eco,.15);
+    return r;
   };
   // Hay personajes con ojos pintados, otros con los ojos cerrados y un
   // dragón que dibuja su propia curva. Los tres trabajan en coordenadas
@@ -300,12 +350,13 @@ G.FZ_ENCUENTRO = (g,id) => {
   };
   const libreta={desde:null,ultimo:0,turno:-1};
   libres.set(g,libreta);
-  let numero=0, firma;
+  let numero=0, firma, vecino=-1;
   const espera=(s,libre,ahora)=>{
     const cita=pareja(s,g,libre,ahora);
     if (!cita) { numero=0; firma=null; return; }
     const invita=cita.a===g, otro=invita ? cita.b : cita.a;
     if (cita.n!==numero) {
+      vecino=s.pl.findIndex(p=>p.obj===otro);
       firma=saludo(id,g,otro);
       numero=cita.n;
     }
@@ -313,7 +364,8 @@ G.FZ_ENCUENTRO = (g,id) => {
     const testigo=!invita && cita.b!==g;
     const indice=libreta.indice;
     const fila=carreras.get(s)?.filas[indice];
-    const pique=fila?.rival>=0 && s.pl[fila.rival]?.obj===otro;
+    const conocido=frecuencia(s,indice,vecino)>=2;
+    const pique=conocido || fila?.rival>=0 && s.pl[fila.rival]?.obj===otro;
     const lider=fila?.puesto===1 && carreras.get(s).lider;
     const espera=cita.sola ? 0 : testigo ? .26+.09*((indice+s.cur)%3) :
       invita ? 0 : .16+.42*venia;
@@ -341,7 +393,7 @@ G.FZ_ENCUENTRO = (g,id) => {
     const acento=pulso((u-.18)/.48), segundo=pulso((u-.52)/.43);
     const sorpresa=pulso((u-.015)/.36), respiro=pulso((u-.42)/.16);
     const avanza=invita && cita.cruce, cede=!invita && !testigo && cita.cruce;
-    const revancha=pique && fila.veces>1;
+    const revancha=conocido || pique && fila.veces>1;
     const animo=fila.puesto===s.pl.length && !cede;
     r.rol=cita.sola ? 'espera' : testigo ? 'testigo' : avanza ? 'remonta' : cede ? 'cede' :
       pique ? 'rival' : lider ? 'lider' : 'sigue';
@@ -377,6 +429,28 @@ G.FZ_ENCUENTRO = (g,id) => {
       (animo ? .68*segundo-.51*acento : 0)),.19);
     r.lado=limitar(r.lado*fuerza+ladeo*(sorpresa-.48*segundo),.16);
     if (testigo) r.giro*=.71;
+    const historial=leer(s,indice);
+    const saldo=historial?.saldo || 0;
+    if (!cita.cruce && !testigo && !cita.sola && historial?.parejas?.[vecino]>=2) {
+      // Una pareja que ha ganado dos veces repite la inclinación del
+      // abrazo desde su casilla. La segunda cabeza responde a la primera.
+      r.lado=limitar(r.lado-.117*r.sentido*segundo,.16);
+      r.parpado=Math.max(r.parpado,.77*segundo);
+      r.alegria=Math.max(r.alegria,.95*segundo);
+    }
+    if (!cita.cruce && !testigo && Math.abs(saldo)>=2) {
+      // Después de varias derrotas, recoge el aire y fija la mirada.
+      // Con dos victorias levanta el mentón y ofrece una pequeña sonrisa.
+      const seguro=saldo>0, energia=.7+.075*Math.abs(saldo);
+      const toma=energia*pulso((u-.09)/.61), cierre=energia*pulso((u-.36)/.61);
+      r.alto=limitar(r.alto+(seguro?.108:-.094)*toma+.062*cierre,.19);
+      r.pecho=limitar(r.pecho+(seguro?-.48:.29)*toma-.37*cierre,1);
+      r.decision=seguro?r.decision*.45:Math.max(r.decision,.83*toma);
+      r.alegria=seguro?Math.max(.96*toma,r.alegria):.54*cierre;
+      r.asombro*=seguro?.63:.19;
+      r.parpado=Math.max(r.parpado,(seguro?.32:.17)*cierre);
+      r.giraPalma*=seguro?1:.32;
+    }
     return r;
   };
   return {citar,paso,frase,espera,contacto};

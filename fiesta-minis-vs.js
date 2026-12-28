@@ -33,6 +33,13 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fzv-pad button.red{background:#e0262e}.fzv-pad button.white{background:#f4f4f4;color:#333}
 .fzv-pad img{width:40px;height:40px;object-fit:contain}
 .fzv-bar{position:absolute;width:min(40vw,320px);height:clamp(20px,3.6vh,30px);top:clamp(66px,12vh,96px);border-radius:20px;background:linear-gradient(#0e1431,#353559);border:3px solid var(--c);box-shadow:0 0 0 2px #140d29,0 3px 6px #0005,inset 0 1px 3px #070822;overflow:hidden}
+.fzv-papel{position:absolute;width:min(40vw,320px);top:calc(clamp(66px,12vh,96px) + 31px);text-align:center;white-space:nowrap;line-height:1.4;pointer-events:none}
+.fzv-papel span{display:inline-block;padding:.1em .68em;border-radius:20px;background:#211b3d;color:white;border:2px solid var(--c);font-size:clamp(12px,2vmin,16px);font-weight:850;box-shadow:0 2px 5px #110b3555}
+.fzv-papel strong{color:#ffdc85}
+.fzv-papel.l{left:4vw}.fzv-papel.r{right:4vw}
+.fzv-gliding .fzv-papel{visibility:hidden}
+.fz-has-top .fzv-papel.l{top:auto;bottom:calc(env(safe-area-inset-bottom) + 163px);left:50%;transform:translateX(-50%)}
+.fz-has-top .fzv-papel.r{top:calc(env(safe-area-inset-top) + 213px);left:50%;right:auto;transform:translateX(-50%) rotate(180deg)}
 .fzv-bar.l{left:4vw}.fzv-bar.r{right:4vw}
 .fzv-bar:before{content:'';position:absolute;inset:0 0 72%;background:repeating-linear-gradient(90deg,#fff7 0 2px,transparent 2px 10%)}
 .fzv-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ffffff6b,transparent 50%),linear-gradient(90deg,#46d4ff,#ffcc52);width:0}
@@ -230,6 +237,32 @@ const cargaPapel = (p, dt, meta) => {
     dt -= paso;
   }
 };
+// El aire eleva el papel después de cruzar el remolino. Potencia cero
+// nunca vuela gratis. Visor, CPU y aterrizaje consultan la misma predicción.
+const corrientePapel = (r, t) => 1 + [.14,.28,.21][r] + .062*Math.sin(t*1.75+r);
+const remolinoPapel = (st,sc,x) => {
+  const TH = T(), v=[], rgb=[], a=new TH.Color(0x007284), b=new TH.Color(0x65edff);
+  // Tres cintas con puntas ahusadas en una sola malla por pista.
+  for (let i=0;i<3;i++) {
+    const point = (k,sign) => {
+      const f = k/32, theta = f*4.6 + i*2.094, radio=.83+f*.56;
+      v.push(Math.cos(theta)*radio, .1+1.38*f+sign*.12*Math.sin(Math.PI*f), Math.sin(theta)*radio);
+      const c = a.clone().lerp(b, f); rgb.push(c.r,c.g,c.b);
+    };
+    for (let k=0;k<32;k++) {
+      point(k,-1); point(k+1,-1); point(k,1);
+      point(k,1); point(k+1,-1); point(k+1,1);
+    }
+  }
+  const g=new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(v,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(rgb,3));
+  const m = new TH.Mesh(g,new TH.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.87,depthWrite:false,side:2}));
+  m.position.set(x,.08,-4); sc.add(m);
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    st.upd.push((t,dt)=>{m.rotation.y-=dt*2.1;});
+  return m;
+};
 const paperScore = (P, shot) => {
   const box = el('fzv-paper-score');
   P.forEach(p => {
@@ -322,10 +355,11 @@ const glidePaper = async (st, P, lanes, lz, onLand, ultimo) => {
           // La quilla se apoya sobre la diana, su cuerda o el papel de la pista.
           const base = Math.abs(p.error) < 1.6 ? .14 : Math.abs(p.error) < 1.78 ? .215 : .035;
           const release = smooth(k/.11);
-          const y = pose[i].y + (base + .132 - pose[i].y) * k + wing * (1.6 + p.pow * 1.5);
+          const lift = !still && p.lift ? p.lift * smooth((k-.16)/.28) * (1-smooth((k-.44)/.42)) : 0;
+          const y = lift + pose[i].y + (base + .132 - pose[i].y) * k + wing * (1.6 + p.pow * 1.5);
           p.pl.position.set(x, y, -.9 + (lz[i] + .9) * u);
           const pitch = (.32 - .32 * k - .48 * smooth((k - .43) / .36)) * (1 - land);
-          p.pl.rotation.set(pose[i].x*(1-release) + pitch*release, -.12*bank, pose[i].z*(1-release) + .31*bank);
+          p.pl.rotation.set(pose[i].x*(1-release) + pitch*release + lift*.17*Math.sin(7*k), -.12*bank, pose[i].z*(1-release) + .31*bank);
           p.pl.scale.setScalar(1.05 + .74 * zoom * (1 - land));
           if (p.trail) {
             p.trail.visible = !still && k < .97;
@@ -376,7 +410,7 @@ const glidePaper = async (st, P, lanes, lz, onLand, ultimo) => {
 };
 DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => 'Mantén y suelta',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#7cc8ff', '#d4efff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 120); backdrop(sc, -9);
-    const LX = [-2.2, 2.2], P = [];
+    const LX = [-2.2, 2.2], P = [], aire = st.edicion==='d:avion';
     const washi = i => LU() ? C.canvasTex(128, 1024, (g, W, H) => {
       const color = colOf(S0,i), rand = seeded(204 + i);
       g.scale(.5, 1); W = 256;
@@ -396,18 +430,32 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
       const guia = new TH.Mesh(new TH.BoxGeometry(2.8, .035, .13), new TH.MeshBasicMaterial({color:0x2d335e}));
       guia.visible = false; sc.add(guia);
       P.push({ mon, tg, pl, trail, guia, color: colOf(S0, i), pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
+    if (aire) P.forEach((p,i)=>{p.remolino=remolinoPapel(st,sc,LX[i]);});
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
-    P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<b class="fzv-blanco" style="width:20%"></b><i></i><em style="width:3.75%"></em>', colOf(S0, i)); return b; }); // La franja verde mide 60 cm sobre los 16 m de vuelo.
+    // El tanteo permanece junto a cada medidor. No depende de la proyección
+    // de la cámara mientras vuelve del aterrizaje, ni cruza por la diana.
+    const barras = P.map((p,i)=>{
+      const lado=i?'r':'l', color=colOf(S0,i);
+      const puntos=el('fzv-papel '+lado,'',color);
+      const barra=el('fzv-bar '+lado,'<b class="fzv-blanco" style="width:20%"></b><i></i><em style="width:3.75%"></em>',color);
+      const blanco=barra.querySelector('b'), centro=barra.querySelector('em'), cursor=barra.querySelector('i');
+      // La franja de cinco puntos mide 60 cm, la diana completa 3,2 m.
+      const situar=(meta,factor)=>{
+        blanco.style.left=centro.style.left=100*meta/factor+'%';
+        blanco.style.width=20/factor+'%';
+        centro.style.width=3.75/factor+'%';
+      };
+      return {barra,cursor,situar,puntos};
+    });
+    const marcar=(i,r)=>{
+      barras[i].puntos.innerHTML='<span>Vuelo '+(r+1)+'/3 · <strong>'+P[i].pts+' pts</strong></span>';
+    };
     const off = vsPads(S0, [{ t: ICO('plane') || 'Lanzar' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
     const aviso = G.FZ_AVISO_DUELO(S0);
     const runway = new TH.Vector3(0, .8, -7);
-    let aspect, reposition = false;
+    let aspect;
     const frameLaunch = () => {
-      if (aspect === st.cam.aspect) {
-        if (reposition) { tags.place(); reposition = false; }
-        return;
-      }
-      reposition = true;
+      if (aspect === st.cam.aspect) return;
       aspect = st.cam.aspect;
       // Los lanzadores, a ±2,75 m del eje, también deben caber al girar el teléfono.
       const dist = 6.4 + 3.9 / (Math.tan(st.cam.fov * Math.PI / 360) * aspect);
@@ -426,33 +474,45 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
       L.village(lx, 9, -1, 1, 46, 72); }
     await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = rumboPapel(r, Math.random()); const tz = z0 - tgt * FAR;
-      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.ph = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.scale.setScalar(1.05); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } p.centro = false; bars[i].dataset.centro = 'no'; bars[i].querySelector('b').style.left = bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, ICO('star') + ' ' + p.pts); p.cpuT = rnd(.9, 1.6); });
-      C.banner(`Tiro ${r + 1} de 3 · el blanco está a ${(tgt * FAR).toFixed(1).replace('.', ',')} m`, 1300); tags.place();
+      P.forEach((p, i) => {
+        p.factor = 1; p.lift = 0;
+        if (aire) {
+          p.remolino.visible=true;
+          p.remolino.position.z=z0-tgt*FAR*.46;
+        }
+        p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.ph = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.scale.setScalar(1.05); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } p.centro = false; barras[i].barra.dataset.centro = 'no'; barras[i].situar(tgt,1); marcar(i,r); p.cpuT = rnd(.9, 1.6); });
+      C.banner(aire ? `Tiro ${r+1} · El viento alarga el vuelo` : `Tiro ${r + 1} de 3 · el blanco está a ${(tgt * FAR).toFixed(1).replace('.', ',')} m`, 1300);
       // fase de carga: la barra sube mientras mantienes; si te pasas de 1 vuelve a bajar
       await F.runLoop(st, (t, dt) => {
         frameLaunch();
         P.forEach((p, i) => {
-          if (p.hold) cargaPapel(p, dt, tgt);
-          bars[i].querySelector('i').style.width = p.pow*100 + '%';
+          if (aire && !p.done) {
+            p.factor = corrientePapel(r,t);
+            p.remolino.scale.y = 1+(p.factor-1)*1.8;
+            barras[i].situar(tgt,p.factor);
+          }
+          const meta = tgt/p.factor;
+          if (p.hold) cargaPapel(p,dt,meta);
+          barras[i].cursor.style.width = p.pow*100 + '%';
           if (p.cpu && !p.done) {
             if (!p.hold && t > p.cpuT * .5) {
               p.hold = true; p.pow = 0;
               p.cpuAim = Math.min(.96,tgt + G.FZ_K(p.cpu,'e',rnd(-.09,.09)));
             }
-            if (p.hold && p.pow >= p.cpuAim) { p.hold = false; p.done = true; }
+            if (p.hold && p.pow*p.factor >= p.cpuAim) { p.hold = false; p.done = true; }
           }
-          const center = Math.abs(p.pow-tgt)*FAR < .3;
+          const center = Math.abs(p.pow*p.factor-tgt)*FAR < .3;
           if (p.centro !== center) {
-            p.centro = center; bars[i].dataset.centro = center ? 'si' : 'no';
+            p.centro = center; barras[i].barra.dataset.centro = center ? 'si' : 'no';
             if (center && !p.cpu) C.tone(870,0,.08,'sine',.035);
           }
           p.guia.visible = p.hold;
-          p.guia.position.set(LX[i], .18, z0 - p.pow * FAR);
+          p.guia.position.set(LX[i], .18, z0 - p.pow * p.factor * FAR);
           p.guia.material.color.set(center ? 0x0a9668 : 0x2d335e);
           if (p.done) aviso(i,'Listo','bien');
           else if (!p.hold) aviso(i,'Mantén');
           else if (center) aviso(i,'¡Suelta!','ya');
-          else aviso(i, p.pow > tgt ? (p.ph > 1 ? 'Regresa' : 'Espera') : p.ph > 1 ? 'Espera' : 'Carga');
+          else aviso(i, p.pow > meta ? (p.ph > 1 ? 'Regresa' : 'Espera') : p.ph > 1 ? 'Espera' : 'Carga');
           // El papel toma la corriente al cargar y se centra antes de despegar.
           p.pl.rotation.x = p.pow * .19;
           p.pl.rotation.z = Math.sin(t*4+i)*p.pow*.085;
@@ -462,11 +522,15 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
       P.forEach(p => { p.open = false; p.guia.visible = false; });
       // vuelo: los dos a la vez
       await sleep(250);
-      const lz = P.map(p => z0 - p.pow * FAR);
+      const lz = P.map(p => z0 - p.pow * p.factor * FAR);
+      if (aire) P.forEach(p=>{
+        p.lift = Math.min(1,p.pow*2.8)*(p.factor-1)*3.6;
+      });
       P.forEach((p, i) => { p.error = tz - lz[i]; });
       await glidePaper(st, P, LX, lz, () => {
-        P.forEach((p, i) => { const d = Math.abs(p.error); const s = valorPapel(d); p.hit = s; p.pts += s; tags.set(i, ICO('star') + ' ' + p.pts);
+        P.forEach((p, i) => { const d = Math.abs(p.error); const s = valorPapel(d); p.hit = s; p.pts += s; marcar(i,r);
           if (s >= 3) act(p.mon, 'cheer', 1.4); });
+        if (aire) P.forEach(p=>{p.remolino.visible=false;});
         G.FZ_OIDO?.marcador?.(P, 'pts');
         const best = Math.max(...P.map(p => p.hit));
         if (r===2 && best) {
@@ -477,9 +541,9 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
         if (best) C.sfx.coin(best);
         return paperScore(P, r + 1);
       }, r===2);
-      tags.place(); await sleep(980);
+      await sleep(980);
     }
-    off(); bars.forEach(b => b.remove()); const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, tags, 'avion'); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
+    off(); barras.forEach(({barra,puntos}) => {barra.remove();puntos.remove();}); const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, null, 'avion'); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
 
 // ===================== VS 2) Mamemaki: ¡fuera oni! (tres ventanas) =====================
 DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni rojos y azules se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la Otafuku, la máscara blanca de la buena suerte, no le tires! Cada vez salen más rápido: unos solo se asoman y se esconden, otros se mueven o se dan la vuelta. Tras tres tiros limpios, el amuleto reduce la siguiente pérdida a un punto. Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',

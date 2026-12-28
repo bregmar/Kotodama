@@ -91,7 +91,8 @@ G.FZ_SENDAS = {
       }
       const foco=tramo.find(k=>['shrine','senbei','shop','bev','item','prz','vs','mec'].includes(s.nodes[k].k));
       const lugar={shrine:id==='nara'?'Venado':'Templo',senbei:'Galletas',shop:'Tienda',bev:'Estrella',item:'Artículo',prz:'Premio',vs:'Duelo',mec:'Especial'};
-      o.senda={nombre:!s.rev&&normales?.[j]||'Ruta '+String.fromCharCode(65+j), detalle:''};
+      const alto=G.FZ_PASAJES?.esPuente(s,at,o.b);
+      o.senda={nombre:alto?'Cerezos en flor':!s.rev&&normales?.[j]||'Ruta '+String.fromCharCode(65+j), detalle:''};
       if(foco!=null){
         const n=1+tramo.indexOf(foco);
         const tipo=s.nodes[foco].k;
@@ -158,6 +159,24 @@ G.FZ_ECONOMIA = {
     const coste=G.FZ_ITEMS.dado2.cost+2, guardar=precio(s);
     if (p.f < Math.max(40, guardar+coste)) return null;
     return {coste, guardar, quedan:p.f-coste};
+  },
+  // El pase de remontada cuesta cuatro fichas. Solo se ofrece en dos
+  // turnos y se consume una vez, al confirmar. Haber ganado un minijuego
+  // y seguir por detrás en sellos importa más que ser último por una ficha.
+  dados(s,p) {
+    if(!s || !p || p.out || s.test || p.items.some(id=>['dado2','dado3','sello'].includes(id))) return [];
+    const envio=this.reparto(s,p), guardar=precio(s);
+    const fecha=s.round===Math.floor(s.rounds/2)+1 || s.round===s.rounds-2;
+    const vuelta=s.rounds>=10 && fecha && !p.paseUsado && p.sx?.mini1>0 &&
+      s.pl.some(q=>q.lan>p.lan) && p.f>=guardar+4;
+    const lista=[];
+    if(vuelta) lista.push({nd:2,coste:4,quedan:p.f-4,guardar,pase:true});
+    else if(envio) lista.push({...envio,nd:2});
+    // Ahorro para un portal o carrera hasta el templo. El triple paga
+    // también la entrega y nunca deja sin fichas para el objetivo.
+    const coste=G.FZ_ITEMS.dado3.cost+2;
+    if(envio && p.f>=Math.max(50,guardar+coste)) lista.push({nd:3,coste,quedan:p.f-coste,guardar});
+    return lista;
   },
   // Una ayuda nunca paga más de lo que falta para la próxima compra.
   ayuda(s,i,tope) {

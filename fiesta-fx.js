@@ -212,18 +212,26 @@ function separarPlanos(st, o, id, fill) {
   st.upd.push(enfocar);
   return true;
 }
-const matiz = (st, S, fill) => {
+const matiz = (st, S, fill, sun) => {
   const s = st.s, tono = reflejos[G.FZ_BOARDS?.[S.bi]?.id];
   if (!jardin || !tono) return;
   const TH = T(), base = fill.intensity;
   fill.color.lerp(new TH.Color(tono[0]), .42);
   if (s.fog) s.fog.color.lerp(new TH.Color(tono[1]), .13);
   if (!brisa) return;
+  const indice=()=>Math.min(1,Math.max(0,((S.round||1)-1)/Math.max(1,(S.rounds||10)-1)));
+  const clave=sun?.color?.clone(),rebote=new TH.Color(tono[0]);
+  const luz=s.userData.ocaso={value:new Float32Array([rebote.r,rebote.g,rebote.b,indice()])};
   let fase = 0;
   st.upd.push((t, dt) => {
     if (st.s !== s || !dt || G.FZ_CURM) return;
+    // Las rondas desplazan el color de la luz rasante hacia el horizonte
+    // de cada mundo. Al cargar una partida se restaura el punto exacto.
+    const ocaso=luz.value;
+    ocaso[3]+=(indice()-ocaso[3])*Math.min(.07,.53*dt);
+    if(clave)sun.color.copy(clave).lerp(rebote,.28*ocaso[3]);
     fase += Math.min(.05, dt) * 2 * Math.PI / tono[2];
-    fill.intensity = base * (1 + .085 * Math.sin(fase) + .028 * Math.sin(fase * 2.4));
+    fill.intensity = base * (1 + .24*luz.value[3] + .085 * Math.sin(fase) + .028 * Math.sin(fase * 2.4));
   });
 };
 // Las fiestas del cielo. Una pieza propia por paisaje, repetida en un solo
@@ -807,7 +815,7 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   const fill = new TH.DirectionalLight(o.fill || 0x9fc8ff, o.fillI || .55); fill.position.set(-20, 14, -18); s.add(fill);
   if (o.fog) { s.fog.color.set(o.fog[0]); s.fog.near = o.fog[1]; s.fog.far = o.fog[2]; }
   const planos = perfil && separarPlanos(st, o, G.FZ_BOARDS[S.bi].id, fill);
-  matiz(st, S, fill);
+  matiz(st, S, fill, sun);
   if (!planos && day && o.fog) {
     // Bruma detrás del foco. La vista general conserva la legibilidad de las casillas.
     const start = o.fog[1], end = o.fog[2];
@@ -839,7 +847,7 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   });
   s.userData.boardSky = air;
   if(perfil) panorama(st,S,G.FZ_BOARDS[S.bi].id,fill,o.sunPos);
-  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o, giro, fiesta:s.userData.festival });
+  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o, giro, ocaso:s.userData.ocaso, fiesta:s.userData.festival });
   FX.vignette(st, o.grade);
 };
 // viñeta y tono de cine (una capa CSS barata encima del lienzo)
@@ -1119,6 +1127,7 @@ function aguaClara(TH, U, espejo) {
   U.uDomo = { value: espejo.mapa };
   U.uGiro = espejo.giro;
   U.uOla = espejo.fiesta?.viento || sinOla;
+  U.uOcaso = espejo.ocaso||{value:new Float32Array(4)};
   U.uRebote = {value:espejo.fiesta?.luz||U.uLuz.value};
   U.uDia = { value: Math.min(1, (espejo.cielo.sunI || 2.4) / 2) };
   return new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
@@ -1142,6 +1151,7 @@ function aguaClara(TH, U, espejo) {
       uniform vec3 uDeep, uShallow, uSun, uLuz;
       uniform float uT, uOp, uFoam, uDia, uGiro;
       uniform vec3 uRebote;
+      uniform vec4 uOcaso;
       varying float vFrente;
       uniform sampler2D uDomo;
       varying vec3 vP;
@@ -1274,6 +1284,10 @@ function aguaClara(TH, U, espejo) {
         float l = max(dot(R, uSun), 0.);
         float sol = smoothstep(.835, 1., l);
         float filo = smoothstep(.85, .996, rizo) * smoothstep(.38, 1.16, ondas.x + .46 * ondas.y + .61 * vetaLuz);
+        // Una franja de color cruza el estanque sin muestras de textura extra.
+        float cinta = smoothstep(.73, .998, l+.032*marea.y);
+        float sat = (.08+.56*filo+.27*fresnel)*cinta*(1.-.73*playa);
+        col += uOcaso.rgb*uOcaso.w*sat;
         col += uRebote*vFrente*(.029+.45*filo+.039*caustica)*cerca;
         col += uLuz * (.15 * sol + cerca * (.175 * filo + 1.28 * smoothstep(.988, 1., l))) * uDia;
         // El reflejo del sol se alarga hacia la cámara y se fragmenta en

@@ -280,12 +280,83 @@ const ventajaSumo = P => {
   for (const p of P) if (p.alive) mejor = Math.min(mejor,Math.hypot(p.mon.position.x,p.mon.position.z));
   return mejor;
 };
+// La hoja concede potencia solo al iniciar el empujón. No modifica
+// las colisiones que ya están resueltas ni la fuerza de los contraataques.
+const arceActivo = reloj => reloj>=2 && reloj<21 && (reloj-2)%6<2.6;
+const empujeArce = (reloj,pos) => arceActivo(reloj) && pos.x*pos.x+pos.z*pos.z<=1.55*1.55;
+const arceDohyo = (st,sc,reducir) => {
+  const TH=T(), C=X();
+  const hoja = (g,x,y,lado,angulo) => {
+    g.save(); g.translate(x,y); g.rotate(angulo);g.scale(lado/100,lado/100);
+    g.fillStyle='#df4a0b';g.strokeStyle='#762e2c';g.lineWidth=2.5;
+    g.beginPath();g.moveTo(0,21);
+    for(const [a,b] of [[-31,32],[-19,18],[-48,12],[-27,5],[-40,-24],[-14,-13],[0,-48],[14,-13],[40,-24],[27,5],[48,12],[19,18],[31,32]])g.lineTo(a,b);
+    g.closePath();g.fill();g.stroke();
+    g.strokeStyle='#ffcd53';g.lineWidth=3;
+    for(const [a,b] of [[-32,12],[-24,-8],[0,-28],[24,-8],[32,12],[0,45]]) {
+      g.beginPath();g.moveTo(0,15);g.lineTo(a,b);g.stroke();
+    }
+    g.restore();
+  };
+  const dibujo = C.canvasTex(256,256,g=>{
+    const gr=g.createRadialGradient(128,128,50,128,128,128);
+    gr.addColorStop(0,'#ffe578');gr.addColorStop(.86,'#ffb938');gr.addColorStop(1,'#b53a13');
+    g.fillStyle=gr;g.beginPath();g.arc(128,128,127,0,2*Math.PI);g.fill();
+    g.lineWidth=4;g.strokeStyle='#fffcc8';g.beginPath();g.arc(128,128,117,0,2*Math.PI);g.stroke();
+    hoja(g,128,123,203,.19);
+  });
+  const disco = new TH.Mesh(new TH.PlaneGeometry(3.1,3.1),new TH.MeshBasicMaterial({
+    map:dibujo,transparent:true,opacity:.56,depthWrite:false
+  }));
+  disco.rotation.x=-Math.PI/2; disco.position.y=TOP+.031; sc.add(disco);
+  const hojas = new TH.InstancedMesh(new TH.PlaneGeometry(.49,.49),new TH.MeshBasicMaterial({
+    map:C.canvasTex(64,64,g=>hoja(g,32,32,60,0)),alphaTest:.5,side:2
+  }),96);
+  const pose = new TH.Object3D();
+  hojas.frustumCulled=false;
+  const mover = t=>{
+    for(let i=0;i<96;i++){
+      const a=i*2.398, k=i%4 ? 4.64+Math.sin(i)*.28 : 3.64;
+      pose.position.set(k*Math.cos(a),TOP+.02,k*Math.sin(a));
+      pose.rotation.set(-Math.PI/2,0,a*5);
+      if (i%4===0) {
+        const y=(i*.618+7.8-(t%12)*.65)%6;
+        pose.position.y+=y;
+        pose.position.x+=Math.sin(t*1.6+i)*.56;
+        pose.rotation.set(t+i,a,t*2);
+      }
+      pose.updateMatrix();hojas.setMatrixAt(i,pose.matrix);
+    }
+    hojas.instanceMatrix.needsUpdate=true;
+  };
+  mover(0);sc.add(hojas);sc.userData.kUp?.add(hojas);
+  if(!reducir) st.upd.push(mover);
+  if(G.FZ_FX2) {
+    const b=G.FZ_FX2.B();
+    for(const lado of [-1,1]) for(const fondo of [-1,1]){
+      const x=lado*6.55,z=fondo*5.6;
+      b.seg([x,0,z],[x-.46,2.5,z],.4,.22,0x682c30);
+      for(let j=0;j<12;j++){
+        const a=j*2.398, r=2-j*.115, h=2.8+j*.134;
+        const u=x-.46+r*Math.cos(a),v=z+.83*r*Math.sin(a);
+        b.seg([x-.35,2,z],[u,h,v],.18,.06,0x722c25);
+        b.add('ico',u,h,v,2.3,1.54,2.4,[0xc72b16,0xffab15,0xed6218,0xa91e12][j%4]);
+      }
+    }
+    sc.add(b.mesh({cast:false,noise:.04}));
+  }
+  return reloj=>{
+    disco.material.opacity=arceActivo(reloj)?1:.44;
+    disco.material.color.setHex(arceActivo(reloj)?0xfff4ad:0xd65a3c);
+  };
+};
 // ===================== ¡Hakkeyoi! Gran Sumo =====================
 MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana más combates en tres rondas. Empuja en la dirección de la flecha y esquiva cuando veas la roja.', how: () => 'Toca para empujar · Esquiva la flecha roja',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a3a', '#6a4a5a', '#d9a86a'); st.setScene(sc); const n = S0.pl.length, A2 = S2();
     sc.fog = new TH.Fog(0x4a3040, 26, 70); const reducir = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const hall = buildHall(sc, st, reducir); if (S3on() && !reducir) sumoDeco(st, sc);
+    const arce = st.edicion==='g:sumo' && arceDohyo(st,sc,reducir);
     const ref = gyoji(); ref.scale.setScalar(.55); ref.position.set(0, TOP, -(R + .55)); sc.add(ref);
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.45); sc.add(mon); mon.userData.tagY = 1.82;
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .7, 32), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03;
@@ -383,11 +454,11 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     };
     const stomp = async (p) => { if (has(p, 'shiko')) C.act(p.mon, 'shiko', 2.2); else C.act(p.mon, 'jump', 1.2); await sleep(610); if (st.s !== sc || st.dead) return; if (!reducir) dust(st, p.mon.position, 7); C.tone(70, 0, .35, 'sine', .35, 40); K.noise && C.ac() && K.noise(0, .12, .18, 300); };
     // ---------- intro cinematográfica ----------
-    reset(); showPts(); tg.place(); st.look(new TH.Vector3(0, 3, 0), 22, 12); st.camP.copy(st.camT);
+    reset(); st.look(new TH.Vector3(0, 3, 0), 22, 12); st.camP.copy(st.camT);
     let skip = reducir; const skipEl = document.createElement('button'); skipEl.className = 'fz-skip'; skipEl.textContent = 'Saltar'; skipEl.onclick = () => { skip = true; skipEl.remove(); }; document.getElementById('fzov').appendChild(skipEl);
     const wait = async (ms) => { const t0 = performance.now(); while (!skip && performance.now() - t0 < ms) await sleep(50); };
     if (!skip) { const orbit = (t) => { const a = (t - 3) * .20; st.camT.set(Math.sin(a) * 15, 7.5, Math.cos(a) * 15); st.camAt.set(0, TOP + 1, 0); }; let ot = 0; const ou = (t, dt) => { ot += dt; if (!skip && ot < 4.2) orbit(ot); }; st.upd.push(ou);
-      A2.drum && A2.drum(); hall.cheer(.6); A2.crowd && A2.crowd(1); C.banner('<b class="big">Gran Torneo de Sumo</b>', 1800, 'cd'); await wait(1640);
+      A2.drum && A2.drum(); hall.cheer(.6); A2.crowd && A2.crowd(1); C.banner(arce ? '<b class="big">Festival de los arces</b>' : '<b class="big">Gran Torneo de Sumo</b>', 1800, 'cd'); await wait(1640);
       if (!skip) C.banner('Tanuki gyōji dice «¡Sácalos del círculo!»', 1150);
       await wait(1310); const k = st.upd.indexOf(ou); if (k >= 0) st.upd.splice(k, 1); }
     hall.roof.visible = false;
@@ -563,11 +634,15 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       if (!p.cpu) { K.tacto?.buzz?.('game','down'); K.tacto?.buzz?.('game','click'); }
       const q = counter(i);
       if (q >= 0) { girar(p,P[q]); return; }
-      const pw = (1 + ch * .65) * (perf ? 1.12 : 1); p.pow = pw;
+      const festival = arce && empujeArce(clock,pos);
+      const pw = (1 + ch * .65) * (perf ? 1.12 : 1) * (festival ? 1.18 : 1); p.pow = pw;
       p.v.multiplyScalar(.35);
       p.v.x += dx * (6.4 * boost * pw); p.v.y += dz * (6.4 * boost * pw); p.dash = .38 + ch * .12; p.cd = p.recovery = .77 + ch * .23; A2.whoosh?.();
       if (!reducir) dust(st,pos,4 + Math.floor(ch*4),.6);
-      if (ch > .6) avisar(p,'¡Con fuerza!');
+      if (festival) {
+        avisar(p,'¡Arce!');
+        if (!reducir) st.burst(pos.clone().setY(TOP+.5), ['#ef5921','#ffc325'],7,{spd:1.4,size:.17,life:410});
+      } else if (ch > .6) avisar(p,'¡Con fuerza!');
       else if (perf) { avisar(p,'¡Perfecto!'); C.tone(880,0,.12,'triangle',.05); }
       if (has(p,'push')) C.act(p.mon, 'push', .56);
       else p.mon.userData.mood?.('effort',.45);
@@ -590,18 +665,23 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     document.getElementById('fzov').appendChild(ronda);
     try {
     for (let b = 0; b < BOUTS; b++) {
-      let quedan = -1, final = false; clock = golpe = giros.length = 0;
+      let quedan = -1, final = false, encendido=false; clock = golpe = giros.length = 0;
+      if(arce) arce(0);
       ronda.textContent = 'Combate ' + (b + 1) + ' de ' + BOUTS;
       if (b > 0) { reset(); showPts(); camAt.set(0,TOP+.62,0); camF(0); await C.banner(`Combate ${b + 1} de ${BOUTS}`, 900); hall.cheer(.4); P.forEach(p => stomp(p)); await sleep(900); }
-      showPts(); P.forEach(p => { if (has(p, 'squat')) C.act(p.mon, 'squat', 1.14); });
+      P.forEach(p => { if (has(p, 'squat')) C.act(p.mon, 'squat', 1.14); });
       camAt.set(0, TOP + .62, 0); camF(0);
-      ref.userData.fan && (ref.userData.fan.rotation.z = .9); await C.banner('<b>Prepara el empujón…</b>', 900, 'cd'); C.sfx.go(); ref.userData.fan && (ref.userData.fan.rotation.z = -.6); A2.crowd && A2.crowd(1); hall.cheer(.5);
+      ref.userData.fan && (ref.userData.fan.rotation.z = .9); await C.banner('<b>Prepara el empujón…</b>', 900, 'cd'); C.sfx.go(); showPts(); ref.userData.fan && (ref.userData.fan.rotation.z = -.6); A2.crowd && A2.crowd(1); hall.cheer(.5);
       C.banner('<b class="big">¡Ya!</b>', 700, 'cd'); live = true; boost = 1; const outs = []; let late = false;
       await F.runLoop(st, (t, dt) => { clock = t; dt *= SLOW; // Mario: un poco más lento para que los combates duren más
         const seg = Math.max(0, Math.ceil(26 - t));
-        if (!final && seg !== quedan) {
+        if(arce) arce(t);
+        const activo = arce && arceActivo(t);
+        if (!final && (seg !== quedan || encendido !== activo)) {
+          if (activo && !encendido) { A2.drum?.(); hall.cheer(.37); }
+          encendido = activo;
           quedan = seg;
-          const titulo = seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
+          const titulo = activo ? '¡Fuerza en el arce!' : seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
           ronda.innerHTML = '<b style="color:#ffdc82">' + (b + 1) + '/' + BOUTS +
             '</b> · ' + titulo + ' · <b style="color:' + (seg <= 5 ? '#ffb282' : '#acf2e8') + '">' + seg + ' s</b>';
         }

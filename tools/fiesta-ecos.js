@@ -71,3 +71,39 @@ for(const matiz of ['soplo','trino','salto','grave','aire']) {
 }
 assert.equal(timbres.size,5);
 console.log('Cinco inflexiones distintas, sincronización de labios y descanso compartido correctos.');
+// Para comparar el timbre se conserva la misma emoción y la misma
+// duración de pausa. Se comprueba también la respuesta de la otra ficha.
+const expresiones=new Set();
+for(const k of v.PJS)for(const matiz of ['risa','aliento','duelo','firme'])for(const r of [false,true]){
+  const n=fuentes.length;
+  assert(v.gesto(k,r,matiz));
+  assert.equal(fuentes.length,n+1);
+  const src=fuentes.at(-1), b=src.buffer, x=b.getChannelData(0);
+  assert(x.every(Number.isFinite));
+  assert(Math.abs(Math.max(...x.map(Math.abs))-.43)<.001);
+  assert(Math.abs(x[0])+Math.abs(x[x.length-1])<.0001);
+  assert(b.duration>.13 && b.duration<.68);
+  expresiones.add(x.slice(725,815).toString());
+  a.currentTime+=b.duration*.23;
+  assert.deepEqual(v.intervencion(),{k,evento:'gesto'});
+  assert(v.mouth(k)>.02);
+  assert.equal(v.mouth('otro'),null);
+  a.currentTime+=1;src.onended();
+  assert.equal(v.mouth(k),null);
+}
+assert.equal(expresiones.size,v.PJS.length*8);
+console.log(expresiones.size+' gestos de voz distintos, sin clips ni frase residual.');
+
+const previa=v.gesto;
+const matices=[];
+v.gesto=(k,r,m)=>matices.push(m);
+let saldos,duelos;
+K.games.FZ_CARACTER={leer:(s,i)=>({saldo:saldos[i]}),frecuencia:()=>duelos};
+for(const caso of [[[-2,0],0],[[0,-3],0],[[0,0],3],[[4,0],0]]){
+  [saldos,duelos]=caso;
+  const partida={...s};
+  K.games._fz=()=>partida;
+  K.games.FZ_OIDO.gesto(partida,0,1);
+}
+assert.deepEqual(matices,['firme','aliento','duelo','risa']);
+v.gesto=previa;

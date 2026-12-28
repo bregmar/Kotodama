@@ -1,0 +1,26 @@
+.ar-ov.fz-feria{background:radial-gradient(ellipse at 50% 42%,#3123599e,#0c0a29ec);z-index:224}
+.ar-ov.fz-feria .modal.fz-ask{
+ background:linear-gradient(154deg,#393065,#231939 85%)!important;
+ box-shadow:0 0 0 3px #673a3b,0 12px 32px #12082887!important;
+ border:3px solid #ffd883!important;border-radius:26px;
+ padding:10px 12px 14px!important;max-height:94dvh
+}
+.fz-feria .feria-art{display:block;margin:auto;max-height:34dvh;width:100%;overflow:hidden;border-radius:18px}
+.fz-feria .feria-pie{display:block;font:bold clamp(14px,2.2vw,17px) system-ui;letter-spacing:.02em;color:#e2daf6;margin:6px auto 3px}
+.fz-feria .fz-ask p{color:#fffbeb;max-width:38ch;margin:5px auto;line-height:1.25}
+.ar-ov.fz-feria .fz-btns:has(button:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+.ar-ov.fz-feria .fz-btns button.btn{min-height:54px;letter-spacing:0}
+.ar-ov.fz-feria .btn .fz-regalo b{font-size:clamp(15px,2.3vw,20px)}
+.ar-ov.fz-feria .btn .fz-regalo small{color:inherit;font-weight:700;opacity:1}
+.fz-feria .feria-oni,.fz-feria .feria-papel{transform-origin:center 30%;animation:ff-aliento 2.5s ease-in-out infinite alternate}
+.fz-feria .feria-lluvia{animation:ff-fugaz 1.45s ease-in infinite}
+@keyframes ff-aliento{to{transform:translateY(-4px) rotate(1deg)}}
+@keyframes ff-fugaz{from{opacity:0;transform:translate(55px,-70px)}45%{opacity:.9}to{opacity:0;transform:translate(-112px,157px)}}
+@media(max-height:470px){.fz-feria .feria-art{max-height:25dvh}.fz-feria .feria-pie{margin:1px auto}.ar-ov.fz-feria .fz-ask p{max-width:52ch}}
+@media(prefers-reduced-motion:reduce){.fz-feria .feria-oni,.fz-feria .feria-papel,.fz-feria .feria-lluvia{animation:none}}
+.ar-ov.fz-feria{justify-content:center!important;align-items:center!important;background:radial-gradient(ellipse at 50% 50%,#47326492,#10102dbf)!important}
+.ar-ov.fz-feria .fz-ask p{display:block}
+@media(max-height:480px){
+  .ar-ov.fz-feria .fz-ask p{font-size:15px;line-height:1.1;margin:4px auto}
+  .ar-ov.fz-feria .fz-ask .fz-btns .btn{min-height:48px;padding:4px 2px!important}
+}

@@ -379,3 +379,11 @@
   .fzr-con-marca .modal.fzr{--m:min(16vw,22vh,157px)}
   .fzr-con-marca .fzr-marca{margin-top:.16em}
 }
+/* En pantallas táctiles el escenario de fondo descansa durante el podio.
+   Luz pintada en una sola capa opaca, sin copiar ni desenfocar el lienzo 3D. */
+.ar-ov.fzr-ov.fzr-descanso {
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  background:
+    radial-gradient(ellipse 45% 35% at 50% 107%,#86407980,transparent),
+    radial-gradient(ellipse 74% 72% at 50% 38%,#493573,#211843 63%,#0c0a21);
+}

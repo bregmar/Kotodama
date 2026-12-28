@@ -80,6 +80,49 @@
   }, G.FZ_COMO || {});
 
   const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
+  // Una sola edición desde el anuncio hasta el resultado, incluidas las
+  // prácticas. La rotación viaja con mec en las partidas guardadas.
+  const estaciones = {
+    'd:avion': {
+      nombre:'Corrientes ascendentes', luz:'#73f5ed',
+      meta:'Acércate a la diana en tres vuelos. El remolino alarga cada vuelo.',
+      pista:'La franja verde ya incluye el viento. Sigue la marca, aunque cambie de lugar.'
+    },
+    'g:caballitos': {
+      nombre:'Galope de luna', luz:'#ffe193',
+      meta:'Llega primero. Salta alto sobre cada valla para atrapar su farol.',
+      pista:'Al ver «¡Salta!», espera un instante y salta para atrapar el farol.'
+    },
+    'g:sumo': {
+      nombre:'Festival de los arces', luz:'#ffbd73',
+      meta:'Saca a tus rivales. Cuando el arce se ilumina, empuja desde el centro para ganar fuerza.',
+      pista:'Si no alcanzas el arce, esquiva el empujón y vuelve al centro.'
+    },
+    'g:shinkansen': {
+      nombre:'Expreso de nieve', luz:'#a7edff',
+      meta:'Frena en dorado. Con hielo hay que frenar mucho antes.',
+      pista:'Fíjate en las luces. En el segundo tren el hielo alarga la frenada.'
+    }
+  };
+  G.FZ_ESTACION = {
+    elegir(s,M) {
+      const id = keyOf(M), variante = estaciones[id];
+      s.st.edicion = null;
+      if (!variante) return;
+      let modo;
+      try { modo = localStorage.kFzVariantes; } catch (_) {}
+      if (modo === '0') return;
+      const mec = s.mec || (s.mec = {});
+      const anteriores = mec.estaciones || (mec.estaciones = {});
+      const especial = modo==='1' || (id in anteriores ? !anteriores[id] : Math.random()<.5);
+      anteriores[id] = especial;
+      if (especial) s.st.edicion = id;
+    },
+    actual(M) {
+      const id = G._fz?.()?.st?.edicion;
+      if (id && keyOf(M)===id) return estaciones[id];
+    }
+  };
   // Dificultad de la primera partida según las acciones que hay que coordinar.
   // Independiente del nivel de CPU y de la ayuda de cada jugador.
   const pistas = {
@@ -160,7 +203,7 @@
   };
   G.FZ_PISTA = M => {
     const p = pistas[keyOf(M)];
-    if (p) return { nivel:p[0], habilidad:p[1], consejo:p[2] };
+    if (p) return { nivel:p[0], habilidad:p[1], consejo:G.FZ_ESTACION.actual(M)?.pista || p[2] };
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // dibujo de cada marca (usa los dibujos de gamepad-ayuda.js; si no está, una pastilla de texto)
@@ -246,14 +289,23 @@
     'g:ojos': ['Apunta con {P} y mantén {A} para pintar.', 'Rellena el círculo blanco sin salirte de la línea.']
   };
   const instructions = M => {
-    const key = keyOf(M), lines = C[key] || auto(M);
+    const key = keyOf(M), especial = G.FZ_ESTACION.actual(M);
+    const lines = (C[key] || auto(M)).slice();
+    if (especial) {
+      lines[0] = especial.meta;
+      if (key === 'g:shinkansen') lines[3] = 'Hay tres trenes. El último vale doble.';
+      if (key === 'g:sumo') lines[4] = 'En el borde, toca {A} al ver «¡Empuja!». Si se acaba el tiempo, gana el más cercano al centro.';
+      if (key === 'g:caballitos') lines[2] = 'Cuando leas «¡Salta!», pulsa {A}. Si coges el farol, aceleras.';
+    }
     const mando = G.FZ_GPMAP?.[key];
     if (padSteps[key] && G.FZ_GPFAM?.() && (mando?.b?.length || mando?.nav || mando?.a)) return [lines[0], ...padSteps[key]];
     if (key === 's:yabusame' && !G.FZ_GPFAM?.()) return [
       lines[0], 'Espera en azul. En dorado o verde toca tu botón {A}. El verde marca el centro.', lines[2]
     ];
     if (key === 'g:caballitos' && !G.FZ_GPFAM?.()) return [
-      lines[0], 'Alterna las dos flechas {LR} al ritmo del galope para acelerar.', 'Al ver «¡Salta!», toca el botón del centro {A}. Encadena saltos para acelerar.'
+      lines[0], especial ? 'Alterna las flechas {LR} para acelerar.' : 'Alterna las dos flechas {LR} al ritmo del galope para acelerar.',
+      especial ? 'Al ver «¡Salta!», toca el botón del centro {A}. El farol acelera.' :
+        'Al ver «¡Salta!», toca el botón del centro {A}. Encadena saltos para acelerar.'
     ];
     if (key === 'd:karuta' && !G.FZ_GPFAM?.()) return [
       lines[0], lines[1], 'Toca {DEDO} la carta que coincide. Si tardas, dos cartas se oscurecen.'

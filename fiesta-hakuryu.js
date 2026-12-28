@@ -276,8 +276,16 @@
         apertura+=(.43*reto.atento-apertura)*(1-Math.exp(-dt*12));
         return;
       }
-      // Al invitar al jugador la mandíbula precede al vaivén de los
-      // bigotes. La cadena de vuelo sigue resolviendo el peso de la cabeza.
+      // Los bigotes acompañan la intención de la frase. La mandíbula
+      // del protagonista sigue el sonido que se está reproduciendo.
+      const dialogo=mirada?.recibe;
+      if(dialogo?.dialoga && dialogo.atencion!=null && !act && t>=hasta) {
+        const {atencion,cierre,risa,consuelo,escucha}=dialogo;
+        saludo+=(.11*atencion-.16*consuelo-.08*cierre+.07*risa-saludo)*(1-Math.exp(-dt*9));
+        arco+=(.20*atencion+.19*risa-.21*consuelo-arco)*(1-Math.exp(-dt*7));
+        apertura+=((escucha?.21*atencion:0)-apertura)*(1-Math.exp(-dt*13));
+        return;
+      }
       const listo=g.userData.compasDado;
       if(listo && !act && t>=hasta){
         saludo+=(.065+.64*listo.alto-.06*listo.ceja-saludo)*(1-Math.exp(-dt*8));
