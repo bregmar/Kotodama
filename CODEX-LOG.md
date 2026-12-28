@@ -30,6 +30,11 @@
 - La mesa, el tintero, el papel y el resto de accesorios de la ceremonia se liberan de una vez al terminar o saltarla. El sello de madera temporal también libera sus materiales. Se conserva la marca en la casilla y el registro en el libro.
 - Pendiente para Claude. Volver a medir la memoria de Safari con 25 rondas reales. El ensayo de la mesa no mide los FPS ni el consumo total del dispositivo.
 
+## 2026-12-28 · [PR #792](https://github.com/bregmar/Kotodama/pull/792) · Fiesta · Un solo plano para el pan de oro y nuevos efectos de Fuji y Yasaka
+
+- Tres hojas vuelan desde el pabellón en arcos escalonados y marcan sus casillas. El encuadre se adapta a la cámara y la pantalla. Se corrige el rectángulo de terreno visible bajo el mar en los planos altos. El Fuji avisa de un cambio de clima con luz o viento. El rugido empuja la cámara sin deformar el templo ni sacudirlo al azar.
+- Pendiente para Claude. Revisar el paso de una ronda a otra en dispositivo físico con rotación manual y vista vertical.
+
 ## 2026-12-28 · [PR #779](https://github.com/bregmar/Kotodama/pull/779) · Fiesta · Carpas moteadas, nenúfares y azaleas de los jardines
 
 - Añadimos aletas y ojos a las carpas de cuatro mapas, flores de doble corona y hojas abiertas en cinco estanques y azaleas en siete tableros. Cambian también las corolas de los senderos.
