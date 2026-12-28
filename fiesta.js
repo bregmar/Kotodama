@@ -2591,6 +2591,15 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
+// Accesorios de uso exclusivo de una ceremonia, fuera del ciclo de los
+// minijuegos. Nunca pasar aquí la ficha, las luces ni la estampa persistente.
+const retirarUtensilios = grupo => {
+  if (!grupo) return;
+  grupo.parent?.remove(grupo);
+  // Patas y tablero comparten madera. La tinta y las páginas tienen sus
+  // propios CanvasTexture. Reunirlos antes de liberar cada recurso una vez.
+  for (const obj of resOf(grupo, new Set())) obj.dispose?.();
+};
 const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
   // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
   // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
@@ -2679,9 +2688,15 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
   st.burst(W2(384 + U, 190, .3), ['#ffd45a', '#fff', '#c8102e'], 40, { spd: 3.5, size: .4 }); st.confetti(gp.position.clone().setY(mp.y + 2.6), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer'); sfx.fan();
   await zz(900);
   } catch (e) { if (e !== SKIP) throw e; if (!S) return; if (pj) pj.visible = true; else monk.rotation.x = 0; if (tObj) tObj.visible = tVis; if (gp) gp.visible = false; o.userData.lean = 0; o.position.copy(to); sfx.fan(); }
-  skb.remove(); if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
+  finally {
+    skb.remove();
+    // Se termina de usar la mesa antes de la postal, también si se salta.
+    // El libro y el pincel son partes del mismo subárbol.
+    retirarUtensilios(gp);
+  }
+  if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
   const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}</div>`); photoInto($('#fzph', card), B.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
-  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); if (gp) st.s.remove(gp); if (bk) bk.dispose(); if (HD) HD.dispose(); ov.classList.remove('cine');
+  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); ov.classList.remove('cine');
   await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
@@ -2914,7 +2929,7 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   await sleep(700);
   // se levanta y se ve la estampa
   await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  st.s.remove(hk); hk.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } }); sealM.tag.visible = true;
+  retirarUtensilios(hk); sealM.tag.visible = true;
   S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
   await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 🎉 a ${esc(p.name)}, hasta el final del juego</small>`, 2600, 'gold');
   st.orbOn = true; focus(i); await sleep(500); };
