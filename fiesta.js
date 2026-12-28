@@ -577,6 +577,8 @@ const observar = (g, k) => {
   if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const [max, ladeo, espera, estilo] = miradas[k];
   const recibir = G.FZ_ANIM?.recibir?.(k);
+  const encuentro = G.FZ_ENCUENTRO?.(g,k);
+  if (encuentro) g.userData.saludar = (otro,modo,ms) => encuentro.citar(otro,modo,ms,performance.now());
   const estado = { giro: 0, alto: 0, lado: 0, cara: null };
   let previo = null, dado = false, edad = 0, vozAnterior, inicioVoz = 0;
   return (dt, libre) => {
@@ -590,10 +592,14 @@ const observar = (g, k) => {
     // Tanuki termine de materializarse antes de buscarle la mirada.
     const guia = tablero && S.tanuki;
     const anfitrion = guia?.visible && guia.parent === S.board && guia.scale.x > .75;
-    const disponible = libre && (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
-      !g.userData.gaze && S.pl.some(p => p.obj === g);
+    // Hakuryū detiene su órbita con hold al compartir casilla, pero
+    // puede saludar con la cabeza sin mover el resto de la cadena.
+    const enEscena = (activo || anfitrion) && g.parent === S.board && !G.FZ_CURM &&
+      !g.userData.gaze && !g.userData.post && (!g.userData.hold || g.userData.flyer);
+    const visita = encuentro?.paso(enEscena ? performance.now() : 0,enEscena);
+    const disponible = (visita || (libre && !g.userData.hold)) && enEscena && S.pl.some(p => p.obj === g);
     estado.enTablero = !!disponible;
-    let objetivo = null, premio = null, ave = false, saludo, ahora, frase;
+    let objetivo = null, premio = null, ave = false, saludo, ahora, frase, habla = false;
     if (disponible) {
       ahora = performance.now();
       const foco = S.pl[S.focoPremio]?.obj;
@@ -602,23 +608,28 @@ const observar = (g, k) => {
       else if (propio?.fin > ahora) { objetivo = g; premio = propio; }
       else if (foco?.userData.premio?.fin > ahora) { objetivo = foco; premio = foco.userData.premio; }
       else if (relevos.has(g)) { saludo = relevos.get(g); objetivo = saludo.vecino; }
+      else if (visita) { saludo = visita; objetivo = visita.vecino; }
       else if (anfitrion) objetivo = guia;
       else {
         const voz = typeof K !== 'undefined' && K.VOZ?.intervencion?.();
-        if (voz && voz.k !== k && voz.evento !== 'elige') {
+        if (voz && voz.evento !== 'elige' && (voz.k !== k || encuentro)) {
+          habla = voz.k === k;
+          let cerca = Infinity;
           for (const p of S.pl) {
             const o = p.obj;
-            if (o?.userData.pj !== voz.k || !o.visible || o.parent !== S.board) continue;
+            if (!o?.visible || o === g || (!habla && o.userData.pj !== voz.k) || o.parent !== S.board) continue;
             const x=o.position.x-g.position.x, z=o.position.z-g.position.z;
             // Una voz detrás del peón no puede hacerle girar la nuca.
-            if (x*x+z*z > 81 || x*Math.sin(g.rotation.y)+z*Math.cos(g.rotation.y) < 0) continue;
-            objetivo = o; frase = voz; break;
+            const d2=x*x+z*z;
+            if (d2 > 81 || d2 >= cerca || d2 < .16 || x*Math.sin(g.rotation.y)+z*Math.cos(g.rotation.y) < 0) continue;
+            objetivo = o; frase = voz; cerca = d2;
           }
+          if (habla && !objetivo) frase = voz;
         }
-        if (!objetivo && S.aveTablero?.visible && S.aveTablero.parent === S.board) {
+        if (!frase && !objetivo && S.aveTablero?.visible && S.aveTablero.parent === S.board) {
           objetivo = S.aveTablero; ave = true;
         }
-        objetivo ||= activo;
+        if (!frase) objetivo ||= activo;
       }
       if (!objetivo?.visible || objetivo.parent !== S.board || (objetivo === g && !premio)) objetivo = null;
     }
@@ -658,7 +669,7 @@ const observar = (g, k) => {
         // cuando la cabeza ya apunta al interlocutor.
         estado.vistaX = Math.max(-.14,Math.min(.14,rumbo*.24))*peso*(1-Math.min(1,seg/.29));
         estado.vistaY = .043*peso*Math.sin(Math.PI*u);
-        estado.escucha = frase.evento;
+        estado.escucha = habla ? null : frase.evento;
         estado.respuesta = Math.sin(Math.PI*u)**2*peso;
         estado.cara = null;
         lado += ladeo * estado.respuesta * .34;
@@ -690,6 +701,16 @@ const observar = (g, k) => {
         if (perdido) estado.cara = propio ? 'sad' : 'focus';
         else if (premio) estado.cara = fase < .38 ? 'ilusion' : 'smile';
         else estado.cara = estilo === 'listo' ? 'focus' : 'smile';
+      }
+    }
+    // Los brazos acompañan el sentido de la frase una sola vez. La boca
+    // sigue el audio. El hablante puede dirigirse a cámara si está solo.
+    if (frase && encuentro && (habla || estado.escucha)) {
+      const r=encuentro.frase(frase,objetivo || g,ahora,giro,habla);
+      if (r) {
+        estado.recibe=r;
+        alto=Math.max(-.22,Math.min(.22,alto*.48+r.alto));
+        lado=Math.max(-.15,Math.min(.15,lado*.34+r.lado));
       }
     }
     const a = 1 - Math.exp(-dt * (saludo && objetivo ? 17 : objetivo ? 1.85 / espera : 10));
@@ -880,7 +901,8 @@ const pjMon = async (k, h) => {
     if (last && dt > 0) {
       const d = Math.hypot(W.x - last.x, W.z - last.z) / sc;
       // Reubicar una ficha no es una carrera. Al frenar, reducir pronto el arrastre.
-      if (d > h * 1.5) { spd = 0; saltoPos = true; }
+      if (g.userData.aparta) spd = 0;
+      else if (d > h * 1.5) { spd = 0; saltoPos = true; }
       else {
         // Al soltar la palanca, frenar la cadencia antes del fundido.
         // Evita que una carrera termine dando varios pasos en el sitio.
@@ -894,7 +916,9 @@ const pjMon = async (k, h) => {
       // con margen (histéresis) para no parpadear entre quieto, caminar y correr
       // Las piernas cortas dan un paso natural más lento que el umbral por altura.
       const enter = Math.min(h * .16, NAT.walk * .62), runAt = NAT.walk * 1.8;
-      mode = g.userData.ride || v < enter * (mode === 'idle' ? 1 : .58) ? 'idle'
+      // Al apartarse del viajero los pies hacen un único salto lateral,
+      // no una carrera de frente disparada por la velocidad del cuerpo.
+      mode = g.userData.ride || g.userData.aparta || v < enter * (mode === 'idle' ? 1 : .58) ? 'idle'
         : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk';
       const want = mode;
       if (cur !== acts[want]) go(want, want === 'idle' ? .24 : .18); // vuelve a quieto/caminar/correr después de cualquier movimiento (festejos, mareo, golpes…)
@@ -949,14 +973,16 @@ const pjMon = async (k, h) => {
     if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run, pie);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7));
-    const libre = cur === acts.idle && !viaje && !g.userData.post && !g.userData.ride &&
+    const libre = cur === acts.idle && !viaje && !mirada?.recibe?.encuentro && !g.userData.post && !g.userData.ride &&
       (g.userData.escaparate || (S?.board && S.st?.s === S.board && g.parent === S.board &&
         !G.FZ_CURM && !mirada?.cara && Math.abs(mirada?.giro || 0) < .14));
     const respiro = porte?.tick(dt, active, libre, mirada?.recibe);
     marcha?.cruzar();
-    const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + (viaje?.alto || 0);
-    const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + (viaje?.lado || 0);
-    const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + (viaje?.giro || 0);
+    const saludo = mirada?.recibe?.encuentro;
+    const ruta = saludo ? 1 - .66*mirada.recibe.foco : 1;
+    const vertical = A.gz * GZ + (mirada?.alto || 0) + (respiro?.alto || 0) + ruta*(viaje?.alto || 0);
+    const lado = (mirada?.lado || 0) + (respiro?.lado || 0) + ruta*(viaje?.lado || 0);
+    const giro = (mirada?.giro || 0) + (respiro?.giro || 0) + ruta*(viaje?.giro || 0);
     if (HB && HB.parent && (Math.abs(vertical) > .002 || Math.abs(giro) > .002 || Math.abs(lado) > .002)) {
       HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2);
       GQ.multiply(GQ2);
@@ -975,7 +1001,8 @@ const pjMon = async (k, h) => {
       gazeAfter.copy(HB.quaternion); gazing = true;
     }
     apoyo?.(dt, active);
-    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : viaje?.cara || mirada?.cara, viaje || mirada);
+    if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : saludo ? mirada.cara :
+      viaje?.cara || mirada?.cara, saludo ? mirada : viaje || mirada);
     porte?.seguir(dt);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
@@ -1797,7 +1824,6 @@ const walkStart = t => {
 const walkStop = t => 1 - walkStart(1 - t);
 const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
   const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj && !r.out), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
-  if (!last && others.length) others.forEach(r => { const ro = r.obj; faceTo(ro, a.x, a.z, 250); act(ro, Math.random() < .5 ? 'wave' : 'cheer', 1.4); const r0 = ro.position.clone(); S.st.tween(700, (k) => { ro.position.copy(r0).addScaledVector(side, -.45 * Math.sin(k * Math.PI)); }); });
   // camino suave: curva por las casillas (antes, ahora, la que sigue), paso tranquilo y cámara lateral fija que lo sigue
   const swerve = !last && others.length ? .95 : 0, first = !!S._w0; S._w0 = 0;
   const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? (S._wNx != null ? S._wNx : nexts(to)[0]) : null, nq = nn != null ? S.pts[nn] : null;
@@ -1844,6 +1870,36 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
   let plano = planoRuta(o, first, last, q, others);
   const seconds = ms * RIT() / 1000;
   const viaje = o.userData.viaje;
+  if (!last && others.length) {
+    o.userData.saludar?.(others[0].obj,'pasa',seconds*1000);
+    for (const {obj:ro} of others) {
+      faceTo(ro,a.x,a.z,250);
+      const responde=ro.userData.saludar?.(o,'espera',seconds*1000);
+      if (!responde && !ro.userData.viajeCalmo) act(ro,'wave',.9);
+      // Antes el vecino ya había vuelto al centro al llegar el viajero.
+      // Dejar sitio hasta atravesar la casilla y recuperar su lugar al salir.
+      if (!ro.userData.viajeCalmo) {
+        const r0=ro.position.clone(), total=ms+350;
+        const espacio=o.userData.ride || o.userData.flyer ? .68 : 1.03;
+        const salto=responde && !ro.userData.flyer && !ro.userData.post;
+        const aparta=salto && (ro.userData.aparta={flexion:0});
+        S.st.tween(total,(_,t) => {
+          const tiempo=t*total;
+          // Mantener una duración acotada incluso en un camino largo.
+          const fase=(tiempo-ms)/(tiempo<ms ? Math.min(ms*.67,430) : 350);
+          const u=Math.max(0,1-Math.abs(fase));
+          const avance=u*u*(3-2*u);
+          ro.position.copy(r0).addScaledVector(side,-espacio*avance);
+          if (salto) {
+            const vuelo=4*avance*(1-avance);
+            ro.position.y+=.087*(ro.userData.h || 1.4)*vuelo;
+            aparta.flexion=.54*vuelo+.63*avance**6;
+            if (t===1 && ro.userData.aparta===aparta) delete ro.userData.aparta;
+          }
+        });
+      }
+    }
+  }
   // A pie ya hay contrapeso en las caderas y los brazos del clip.
   const respuesta = o.userData.ride || o.userData.flyer ? 1 : .46;
   await S.st.tween(ms, (k, t) => {
@@ -1900,8 +1956,14 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
     plano?.saludo();
     if (others.length) { others.forEach(r => { const ri2 = S.pl.indexOf(r), [ex, ez] = spot(ri2, to), r0 = r.obj.position.clone(), r1 = new TH.Vector3(q.x + ex, r0.y, q.z + ez); S.st.tween(450, (k) => r.obj.position.lerpVectors(r0, r1, eOut(k))); });
       await sleep(300); const r = others[0].obj; faceTo(o, r.position.x, r.position.z); others.forEach(r2 => faceTo(r2.obj, b.x, b.z)); await sleep(300);
-      const bump = Math.random() < .5; act(o, bump ? 'jump' : 'wave', 1.6); others.forEach(r2 => act(r2.obj, bump ? 'fall' : 'wave', bump ? 1.4 : 1.6));
-      if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
+      // Compartir una casilla no es un ataque. El visitante saluda y
+      // los vecinos responden dentro de la pausa que ya tenía el plano.
+      const saludo=(quien,otro,modo) => {
+        if (!quien.userData.saludar?.(otro,modo,900*RIT()) && !quien.userData.viajeCalmo) act(quien,'wave',.9);
+      };
+      saludo(o,r,'llega');
+      for (const {obj} of others) saludo(obj,o,'responde');
+      G.FZ_OIDO?.encuentro?.(S,i,S.pl.indexOf(others[0]));
       await sleep(900); } }
   if (last && !plano) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
 const hopTo = async (i, to, last, salida, contador) => {

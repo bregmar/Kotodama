@@ -809,6 +809,47 @@
           // brazos comparten reloj. Un golpe, una voz o un gesto explícito
           // conservan la prioridad, incluso a mitad de la recompensa.
           const recibo = suave && now > until && hold === 'idle' && mirada?.recibe;
+          const saludo = recibo?.encuentro && recibo;
+          // Hacer que la concentración siga la curva. El ritmo ya lo
+          // proporciona la pose de viaje, no se añade otro reloj de carrera.
+          const ruta = suave && now > until && hold === 'idle' && mirada?.aire != null;
+          let adelanto=0, alturaVista=0;
+          if (ruta && (cur==='smile'||cur==='focus')) {
+            const tension=cl(Math.abs(mirada.curva),0,1);
+            const aire=cl(mirada.aire,-1,1);
+            const entusiasmo=risa ? risa[2] : .62;
+            adelanto=.083*mirada.curva;
+            alturaVista=.054*aire-.048*tension;
+            if (!CL) {
+              WT[1]*=.52+.36*aire;
+              WT[3]*=.57+.43*tension;
+              WT[0]*=.32+.68*tension;
+              WT[4]=.22*entusiasmo*Math.max(0,aire);
+            }
+            if (d.mouth) {
+              WT[5]*=.61+.34*entusiasmo;
+              WT[jaw]=(.065+.13*entusiasmo)*(1+.63*aire)*(1-.48*tension);
+            }
+          }
+          // Un saludo corto primero busca los ojos del compañero. El
+          // asentimiento acaba con una sonrisa y deja pasar la voz real.
+          if (saludo && !saludo.escucha) {
+            const ve=saludo.pulso, eco=saludo.asiente;
+            const fuerte=risa ? risa[2] : .62;
+            const pena=saludo.penaVoz;
+            alturaVista=.065*ve-.046*eco;
+            adelanto=.087*saludo.sentido*ve;
+            if (!CL) {
+              WT[4]=.55*ve;
+              WT[1]=pena ? 0 : (.32+.46*fuerte)*eco;
+              WT[2]=pena ? .72*eco : 0;
+            }
+            if (d.mouth) {
+              WT[5]=pena ? 0 : Math.max(.69*ve,.91*eco);
+              WT[6]=pena ? .54*eco : 0;
+              WT[jaw]=saludo.dialoga ? 0 : fuerte*(.25*ve+.13*eco);
+            }
+          }
           // Los ojos encuentran primero la moneda. Al recogerla vuelven
           // a las manos antes que la cabeza. No modificar la voz ni
           // convertir un saludo o una pérdida en una celebración.
@@ -891,7 +932,7 @@
               WT[6] *= 1 - .23 * apertura;
               WT[jaw] = apertura;
             }
-          } else if (suave && mirada?.escucha && !recibo && now > until && hold === 'idle' && !auto) {
+          } else if (suave && mirada?.escucha && (!recibo || saludo?.escucha) && now > until && hold === 'idle' && !auto) {
             const e = mirada.escucha, u = mirada.respuesta;
             const pena = e === 'pierde' || e === 'auch' || e === 'enojo';
             const sorpresa = e === 'wow' || e === 'goshuin' || e === 'objeto';
@@ -1005,9 +1046,9 @@
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
             // dirige al objetivo. La respuesta se modula por personaje.
-            const x = suave ? cl((mirada?.giro || 0) * .62 + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
+            const x = suave ? cl((mirada?.giro || 0) * .62 + adelanto + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
             const y = suave ? cl((mirada?.alto || 0) * .76 + (pausa?.vistaY || mirada?.vistaY || 0) +
-              .104*reflejo - .153*baja +
+              .104*reflejo - .153*baja + alturaVista +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
             const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;
