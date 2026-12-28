@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #844](https://github.com/bregmar/Kotodama/pull/844) · Fiesta · Un viaje secreto a Miyajima desde la barca de Sensō-ji
+
+Barca de madera con cabina y faroles, embarcadero de Hiroshima, guía de origami y revelación de Miyajima. Dos caminos, un altar con sello opcional y un portal bajo el torii. Se mantiene el atajo de tres fichas. La guía incluye la secuencia completa de capturas.
+
+- 15 recorridos lógicos y comprobación visual en Chromium de los dos caminos. El regreso conservó la casilla 30 y el sello se cobró una sola vez. Ruta rápida y salida sin errores de página, con cero geometrías y texturas al cerrar.
+- Para Claude queda probar el cruce con Hakuryū, giro de pantalla, mando y altavoces del iPad, integrando las voces del PR #842.
+
 ## 2026-12-28 · [PR #837](https://github.com/bregmar/Kotodama/pull/837) · Publicación de Kotodama 2.41 (v445) · Fiesta
 
 Integra #831 a #836 y sincroniza `sw.js` y `version.json`. Los 64 minijuegos de esta entrega completan los 10 de #826. Shibuya estrena el cruce y el expreso. Los diez guardianes ofrecen amuletos y Tanuki permite gastar el excedente en un dado. Las comparativas están en los seis PR.
