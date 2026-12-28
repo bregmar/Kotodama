@@ -583,11 +583,76 @@ const llegada = async (st, P, order, cinta, L) => {
     });
   } finally { if (relleno) relleno.intensity = luz; placa.remove(); }
 };
+// Faroles de Tsukimi. La marca cubre la misma valla a la que se refiere
+// la cinta de puestos. Una única malla instanciada para los 16 faroles.
+const luzDeLuna = altura => altura >= .88;
+const farolesDeLuna = (sc, n, vallas, lx) => {
+  const TH=T(), C=X();
+  const map = C.canvasTex(128,128,ctx=>{
+    const halo=ctx.createRadialGradient(64,62,21,64,62,64);
+    halo.addColorStop(0,'#ffda52ed'); halo.addColorStop(.47,'#ff9e2e66');halo.addColorStop(1,'#ff9e2e00');
+    ctx.fillStyle=halo;ctx.fillRect(0,0,128,128);
+    ctx.fillStyle='#ffac32';ctx.fillRect(60,98,8,18);
+    ctx.fillStyle='#4c2542';ctx.fillRect(47,16,34,86);
+    ctx.beginPath();ctx.ellipse(64,59,31,37,0,0,2*Math.PI);
+    const luz=ctx.createRadialGradient(64,50,12,64,60,35);
+    luz.addColorStop(0,'#fffcc4');luz.addColorStop(.7,'#ffcf43');luz.addColorStop(1,'#f1671b');
+    ctx.fillStyle=luz;ctx.fill();ctx.strokeStyle='#ffa035';ctx.lineWidth=2;ctx.stroke();
+    ctx.strokeStyle='#a3362555';ctx.lineWidth=1;
+    for(let j=-3;j<=3;j++){
+      const w=30*Math.sqrt(1-j*j/14);
+      ctx.beginPath();ctx.moveTo(64-w,59+9*j);ctx.lineTo(64+w,59+9*j);ctx.stroke();
+    }
+    ctx.fillStyle='#a8322d';ctx.beginPath();ctx.arc(64,59,17,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff7bc';ctx.beginPath();ctx.arc(67,55,14,0,Math.PI*2);ctx.fill();
+  });
+  const brillo = new TH.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:2});
+  const m = new TH.InstancedMesh(new TH.PlaneGeometry(1.76,1.76),brillo,n*vallas.length);
+  const pose = new TH.Matrix4();
+  vallas.forEach((z,k)=>{
+    for (let i=0;i<n;i++) m.setMatrixAt(n*k+i,pose.makeTranslation(lx(i),2.18,-z));
+  });
+  m.frustumCulled=false;sc.add(m);sc.userData.kUp?.add(m);
+  // Un halo en el suelo por cada poste, sin sumar luces a la escena.
+  const tierra=C.canvasTex(64,64,ctx=>{
+    const g=ctx.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,'#ffa637db');g.addColorStop(.33,'#ff8f225e');g.addColorStop(1,'#ff8f2200');
+    ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+  });
+  const postes=[];
+  for (let i=0;i<17;i++)for (let d of [-1,1]) postes.push([d*(n*1.4+1.04),4-i*6]);
+  if (G.FZ_FX2) {
+    const bases=G.FZ_FX2.B(), luces=G.FZ_FX2.B();
+    for (const [x,z] of postes) {
+      bases.add('box',x,1,z,.14,2,.14,0x592f35);
+      bases.add('box',x,2.76,z,.63,.12,.63,0x412236);
+      bases.add('cone4',x,2.94,z,.86,.32,.86,0x983940,Math.PI/4);
+      bases.add('box',x,1.88,z,.61,.12,.61,0x602a34);
+      luces.add('cyl12',x,2.31,z,.47,.74,.47,0xffca52);
+      luces.add('cyl12',x,2.30,z,.5,.41,.5,0xffec9f);
+      for (const lado of [-1,1]) bases.add('box',x+lado*.23,2.31,z+.13,.048,.76,.05,0x833435);
+    }
+    sc.add(bases.mesh({cast:false}),luces.mesh({cast:false,mat:new TH.MeshBasicMaterial({vertexColors:true})}));
+  }
+  const plano = new TH.PlaneGeometry(8.3,6.8); plano.rotateX(-Math.PI/2);
+  const halos = new TH.InstancedMesh(plano,new TH.MeshBasicMaterial({map:tierra,transparent:true,depthWrite:false,blending:TH.AdditiveBlending}),postes.length);
+  postes.forEach(([x,z],i)=>halos.setMatrixAt(i,pose.makeTranslation(x,.042,z)));
+  halos.frustumCulled=false;sc.add(halos);sc.userData.kUp?.add(halos);
+  return (i,k) => {
+    m.setMatrixAt(n*k+i,pose.makeScale(0,0,0)); m.instanceMatrix.needsUpdate=true;
+  };
+};
 MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de Caballitos', e: '🐴', d: 'Llega primero a la meta. Alterna ◀ y ▶ al ritmo del galope. Al ver «¡Salta!», pulsa el botón central. Superar cada valla de un salto te da impulso. Si tropiezas, tu caballo vuelve a saltar solo.', how: () => 'Alterna ◀ ▶ · Salta al ver la señal verde',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
-    const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [0, -50], birds: true, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
+    const noche=st.edicion==='g:caballitos';
+    const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, noche ? 'noche' : 'dia', { c: [0, -50], birds: !noche, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
     F.floor(sc, 0x8fd16a, 300); const track = mesh(new TH.PlaneGeometry(n * LW + 1, L + 20), PREM ? hipTrackMat(n, LW, L + 20) : Mt(0xd9b07a, { roughness: 1 })); track.rotation.x = -Math.PI / 2; track.position.set(0, .01, -L / 2 + 4); sc.add(track);
+    if (noche) {
+      track.material.color.set(0xbbb6e0);
+      if (!PA) sc.background.set?.(0x122c60);
+      if (sc.fog) { sc.fog.color.set(0x293068); sc.fog.near=15; sc.fog.far=99; }
+    }
     if (PREM) hipRails(sc, n * LW / 2 + .5, L);
     // Banderines de festival y rodales de flores, una sola malla para ambas orillas.
     if (PREM && G.FZ_FX2) {
@@ -602,6 +667,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       sc.add(B.mesh({noise:.04}));
     }
     const fences = [20, 42, 64, 80]; const lx = (i) => F.laneX(i, n, LW);
+    const recoger = noche && farolesDeLuna(sc,n,fences,lx);
     if (PREM && G.FZ_FX2) {
       // Un lote por salto. Se descarta la fila completa al dejarla atrás.
       const hg = hipHurdleGeo(LW), hm = new TH.MeshStandardMaterial({ vertexColors:true, roughness:.6 });
@@ -723,7 +789,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); input(i, +b.dataset.s); })); });
     const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], ArrowUp: [0, 2], ' ': [0, 2], a: [1, 0], d: [1, 1], w: [1, 2] }[e.key]; if (m && hs[m[0]] != null) input(hs[m[0]], m[1]); };
     addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); const off = () => { box.remove(); removeEventListener('keydown', kd); };
-    let go = false, T0 = 0; const vmax = () => 5 + Math.min(6, T0 * .55); // arranca lento y va tomando vuelo
+    let go = false, T0 = 0; const vmax = p => 5 + Math.min(6, T0 * .55) + (p.luna>T0 ? 1.65 : 0); // arranca lento y va tomando vuelo
     // Un paso cada 150 ms como máximo. Coger un ritmo regular funciona
     // mejor que machacar los botones. La CPU usa las mismas dos entradas.
     const press = (i, s) => {
@@ -737,7 +803,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
         p.pasos=0; p.cadencia=T0+.44;
         if (!p.cpu) C.tone(652,.06,.11,'triangle',.038);
       }
-      p.v = Math.min(vmax(), p.v + impulso * Math.max(.15, 1 - p.v / vmax()));
+      p.v = Math.min(vmax(p), p.v + impulso * Math.max(.15, 1 - p.v / vmax(p)));
       if (btnJ[i]) {
         const pad = btnJ[i].parentNode;
         pad.firstElementChild.classList.toggle('fz-sigue', s === 1);
@@ -832,7 +898,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             p.zone.position.set(lx(i),.024,-nf+.6+(near+far)/2);
             p.zone.scale.y = far-near;
           }
-          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
+          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.luna > t ? '¡Farol!' : p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
             p.y > 0 || p.vy > 0 ? '' :
             p.cadencia>t && dist>range(p.v,1.1) ? '¡A ritmo!' : nf==null ? Math.max(0,Math.ceil(L-p.z))+' m' :
             p.salto != null ? '¡Listo!' : safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
@@ -858,7 +924,9 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
         if (nf != null && z0 < nf-.6 && p.z >= nf-.6) {
           const cross = -Math.log1p(-drag*dist/v0)/drag;
           const k = fences.indexOf(nf);
-          if (jumpHeight(p.y,p.vy,cross) < .35) {
+          const altura=jumpHeight(p.y,p.vy,cross);
+          if (noche && !p.fences[k]) recoger(i,k);
+          if (altura < .35) {
             p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
             p.serie = 0; p.salto = null; p.last = -1; p.pasos=0; p.cadencia=0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
@@ -867,7 +935,14 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           } else if (!p.fences[k]) {
             p.fences[k] = 'ok'; rows[i].lamps[k].className = 'ok';
             p.serie = (p.serie || 0) + 1;
-            p.praise = t + .66; p.v = Math.min(vmax(), p.v + 1.45 + Math.min(2, p.serie - 1) * .38);
+            const luz = noche && luzDeLuna(altura);
+            if (luz) {
+              p.luna=t+1.3;
+              rows[i].lamps[k].style.background='#ffcc4a';
+              if (!p.cpu) C.tone(1410,.14,.17,'triangle',.05);
+            }
+            p.praise = t + .66;
+            p.v = Math.min(vmax(p), p.v + (luz ? 3.1 : 1.45) + Math.min(2, p.serie - 1) * .38);
             if (!p.cpu) {
               C.tone(784,0,.1,'sine',.048); C.tone(988,.08,.14,'sine',.04);
               st.burst(new TH.Vector3(lx(i),.82,-nf), ['#ffe48a','#83ffcd'], 9, {spd:2.1,life:360,size:.16});

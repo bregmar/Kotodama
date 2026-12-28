@@ -3463,31 +3463,41 @@ const walk = async (i, n, num) => {
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS, partida = S;
-  const oferta = G.FZ_ECONOMIA?.reparto?.(S,p);
-  if (!p.items.length && !oferta) return 1;
-  let k, comprar = false;
+  const ofertas = G.FZ_ECONOMIA?.dados?.(S,p) || [];
+  if (!p.items.length && !ofertas.length) return 1;
+  let k, comprar;
+  const nombreDado = o => o.nd===3 ? 'tres dados' : 'dos dados';
   if (human(i)) {
     const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
     let detalle = '';
+    const oferta=ofertas[0];
     if (oferta) {
       const meta = feedB() ? 'Galletas' : 'Sello';
       detalle = `<div class="fz-reparto"><b><i class="fzq-coin"></i> ${p.f} fichas</b><span>${meta} · ${oferta.guardar}</span></div>`;
-      opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado2','sm')} Tirar dos · ${oferta.coste} fichas</span><small>Te quedan ${oferta.quedan} fichas</small>`);
+      if(oferta.pase) detalle += '<small>Ganaste un minijuego. Tienes un descuento de un solo uso.</small>';
+      for(const o of ofertas) {
+        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>Te quedan ${o.quedan} fichas</small>`);
+      }
     }
-    const titulo = oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?';
+    const titulo = oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?';
     const r = await ask(`<h3>${titulo}</h3>${detalle}`,
       [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
-    comprar = oferta && r === opciones.length;
+    comprar = ofertas[r-1-p.items.length];
     if (!comprar) k = p.items.splice(r - 1, 1)[0];
-  } else if (oferta && (cpuLv(i)>0 || Math.random()<.55)) comprar = true;
+  } else if (ofertas.length && (cpuLv(i)>0 || Math.random()<.55)) {
+    const lejos = ofertas.length>1 && (S.rev || feedB() || distTo(p.pos,S.shrineAt)>8);
+    comprar = ofertas[lejos ? 1 : 0];
+  }
   if (comprar) {
-    if (S!==partida || !G.FZ_ECONOMIA.reparto(S,p)) return 1;
-    p.f -= oferta.coste;
-    p.sx.spent += oferta.coste;
+    const vigente = S===partida && G.FZ_ECONOMIA.dados(S,p).find(o=>o.nd===comprar.nd);
+    if (!vigente || vigente.coste!==comprar.coste || vigente.quedan!==comprar.quedan) return 1;
+    p.f -= comprar.coste;
+    p.sx.spent += comprar.coste;
+    if(comprar.pase) p.paseUsado=true;
     hud(); sfx.coin(2);
-    if (!human(i)) await banner(`<b>${esc(p.name)} tira dos dados</b><small>Reparto de Tanuki · −${oferta.coste} fichas</small>`, 1100, 'nb');
-    return 2;
+    if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.pase?'Pase de remontada':'Reparto de Tanuki'} · −${comprar.coste} fichas</small>`, 1100, 'nb');
+    return comprar.nd;
   }
   if (!human(i)) {
     if (!p.items.length) return 1;
@@ -3959,21 +3969,34 @@ const finalStretch = async () => {
 };
 const surprise = async () => {
   const l=lastIdx(), ayuda=G.FZ_ECONOMIA.ayuda(S,l,4);
-  const r=S.pl.reduce((a,p,i)=>p.f>S.pl[a].f?i:a,0);
-  const traspaso=Math.min(ayuda,Math.floor((S.pl[r].f-S.pl[l].f)/2));
+  const ultimo=S.pl[l];
   const kinds=['shuffle'];
   if(behind(l)){
     kinds.push('move');
     if(S.pl[l].items.length<3) kinds.push('dice');
     if(ayuda) kinds.push('rain');
-    if(traspaso>0) kinds.push('thief');
+    if(!ultimo.abrigoRuta && !ultimo.impulsoRuta) kinds.push('elegir');
   }
   const k=kinds[ri(kinds.length)]; sfx.event();
   if (k === 'rain') { await banner(`<b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} recibe +${ayuda}</small>`, 2000); addF(l, ayuda); }
   else if (k === 'shuffle') { await banner('🌀 <b>¡Todos cambian de lugar!</b>', 1500); const ps = S.pl.map(p => p.pos).sort(() => Math.random() - .5); S.pl.forEach((p, i) => { p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
-  else if (k === 'thief') {
-    await banner(`<b>¡El mapache Robin!</b><small>De ${esc(S.pl[r].name)} a ${esc(S.pl[l].name)} · ${traspaso} ${traspaso===1?'ficha':'fichas'}</small>`,2400);
-    await flowF(r,l,traspaso);
+  else if (k === 'elegir') {
+    // Un jugador rezagado elige entre avanzar o proteger lo ganado. Ninguna
+    // de las dos opciones crea fichas ni le cobra al rival con mejor saldo.
+    const partida=S, turno=S.who;
+    S.who=l;
+    let abrigo;
+    try {
+      abrigo=human(l) ? await ask(`<h3>${esc(ultimo.name)}, elige tu amuleto</h3>`,[
+        'Viento<small>+2 pasos al tirar un dado normal</small>',
+        'Protección<small>La próxima casilla roja no te quita fichas</small>'
+      ],[],'fz-bolsa') : ayuda>0 && S.round<S.rounds;
+    } finally { partida.who=turno; }
+    if(S!==partida) return;
+    if(abrigo) ultimo.abrigoRuta=true;
+    else ultimo.impulsoRuta=true;
+    hud();
+    await banner(`<b>${esc(ultimo.name)} elige ${abrigo?'Protección':'Viento'}</b><small>${abrigo?'La próxima roja no te quita fichas':'+2 pasos al próximo dado normal'}</small>`,1600,'gold nb');
   }
   else if (k === 'dice') { await banner(`<b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`,1800); S.pl[l].items.push('dado3'); hud(); }
   else { await banner(`⛩️ <b>¡El templo se acerca!</b><small>${esc(S.pl[l].name)} salta 3 casillas hacia el templo</small>`, 2000); const p = S.pl[l]; for (let s2 = 0; s2 < 3 && p.pos !== S.shrineAt; s2++) { const nx = S.nodes[p.pos].nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]; p.pos = nx; await hopTo(l, nx); } placeAll(); if (p.pos === S.shrineAt) await shrineStop(l); }
@@ -4209,6 +4232,7 @@ const ceremonia = async () => {
 const MINI = G.FZ_MINI = G.FZ_MINI || {};
 const miHead = (M) => { try { const k = Object.keys(MINI).find(q => MINI[q] === M) || Object.keys(G.FZ_TEAM || {}).find(q => G.FZ_TEAM[q] === M); if (k && G.FZ_ICONH && G.FZ_ICON_KEYS && G.FZ_ICON_KEYS().includes(k)) return G.FZ_ICONH(k, M, 'fz-i3d'); } catch (e) { } return M.e; };
 const miniIntro = async (M, pl, tag, tp = null) => { G.FZ_CURPL = pl; /* tutorial.js: quién juega este minijuego */ const allCpu = pl.every(p => p.kind !== 'human'), S0 = Object.create(S); S0.pl = pl; S0.st = S.st; if (tp) { S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; } const ready = pl.map(p => p.kind !== 'human');
+  G.FZ_ESTACION?.elegir(S, M);
   S.miInfo = { t: `${M.e} ${M.n}`, how: S.pl.map(p => { const k = pl.indexOf(p); return k >= 0 && p.kind === 'human' ? String(M.how(k, pl, S0) || '') : ''; }) };
   while (true) {
     const o = G.FZ_PREVIA ? G.FZ_PREVIA(M, pl, tag, { ready, allCpu,
