@@ -92,6 +92,7 @@ const festejos = {
   yukata:   ['saludo',     1, .047,  6, .13]
 };
 const perfilVictoria = id => festejos[id] || festejos.samurai;
+const pulsoActivo = localStorage.kFzPulso !== '0';
 A.festejo = (id, variante = 0) => {
   if (variante === 2 || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'orgullo';
   const lado = perfilVictoria(id)[1];
@@ -117,12 +118,26 @@ const victoria = lado => [1.6, (t, q, piernas, id) => {
   const arco = lado && alto ? vuelo(t, 1) : 0;
   const alza = curva(.23, .57) - curva(.91, 1.38);
   const eco = pulso(.69, .8, 1.04);
-  const inclinacion = sobrio ? .14 * carga - .045 * alza : .10 * carga - .09 * alza + .026 * eco;
+  // Recoger la rodilla contraria al brazo que sube, extender la pierna
+  // antes del contacto y recibir el peso con las dos. Los apoyos de
+  // reverencia y la opción de movimiento reducido no abandonan el suelo.
+  const acento = pulsoActivo && !sobrio;
+  const vueloLibre = acento ? pulso(.34, .55, .80) : 0;
+  const impacto = acento ? pulso(.78, .94, 1.24) : 0;
+  const salida = acento ? pulso(1.03, 1.24, 1.51) : 0;
+  const peso = acento ? (fuerte ? 1 : .74) * (pulso(.04,.21,.36) + impacto - .38 * salida) : 0;
+  const inclinacion = sobrio ? .14 * carga - .045 * alza : .10 * carga - .09 * alza + .026 * eco + .085 * peso;
   const pose = {
     hip: .32 * arco,
     Head: q('y', lado * giro * DEG * (alza - .34 * eco))
-      .multiply(q('x', inclinacion)).multiply(q('z', -lado * .05 * alza))
+      .multiply(q('x', inclinacion)).multiply(q('z', -lado * (.05 * alza + .072 * vueloLibre - .047 * impacto)))
   };
+  if (acento) {
+    // La cadera dirige el giro. Las piernas y la cabeza se resuelven en
+    // ejes del personaje, no heredan dos veces esta rotación.
+    pose.Hips = q('y', lado * (.117 * vueloLibre - .052 * peso))
+      .multiply(q('z', lado * (.065 * vueloLibre - .048 * impacto)));
+  }
   for (const [signo, prefijo] of [[1, 'Left'], [-1, 'Right']]) {
     const lider = lado === signo;
     const d = lider || !lado ? 0 : demora;
@@ -143,17 +158,24 @@ const victoria = lado => [1.6, (t, q, piernas, id) => {
     } else if (lider) {
       hombro = saludo ? 16 + 9 * eco : 23; codo = saludo ? 76 - 21 * eco : 71; frente = saludo ? 29 : 42;
     }
-    const elev = -63 + (hombro + 63) * brazo - 4 * carga;
-    const flexion = -56 + (codo + 56) * mano + 14 * carga;
+    // El brazo que da equilibrio abre la silueta. Las alas baten en pareja,
+    // la patita hace una llamada corta y el puño vuelve junto al pecho.
+    const libre = lider ? 0 : vueloLibre;
+    const llama = acento && lider && tipo === 'patita' ? pulso(.62,.78,.98) : 0;
+    const elev = -63 + (hombro + 63) * brazo - 4 * carga
+      + (alas ? 13 : lider ? 6 : 0) * vueloLibre - 9 * impacto + 4 * salida;
+    const flexion = -56 + (codo + 56) * mano + 14 * carga
+      + (alas ? 9 : fuerte ? -7 : -22) * libre - 19 * llama + 10 * impacto;
     pose[prefijo + 'Arm'] = q('y', -signo * (12 + (alas ? 5 : 16) * brazo) * DEG).multiply(q('z', signo * elev * DEG));
     pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (frente - 27) * mano) * DEG).multiply(q('z', signo * flexion * DEG));
     const pierna = piernas[prefijo];
     if (!pierna) continue;
-    const flex = .42 * carga + arco * (lider ? .25 : .13);
+    const flex = .42 * carga + arco * (lider ? .25 : .13)
+      + vueloLibre * (lider ? -.11 : fuerte ? .12 : .23) + .055 * impacto;
     const tibia = Math.asin(Math.min(.72, Math.sin(flex) * pierna.muslo / pierna.tibia));
     pose[prefijo + 'UpLeg'] = q('x', -flex);
     pose[prefijo + 'Leg'] = q('x', tibia);
-    pose[prefijo + 'Foot'] = q('x', (lider ? .15 : .09) * arco);
+    pose[prefijo + 'Foot'] = q('x', (lider ? .15 : .09) * arco + (lider ? .08 : -.18) * vueloLibre);
     pose.hip -= .5 * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
   }
   return pose;
@@ -718,6 +740,27 @@ A.viaje = id => {
   };
   return { montar, subir, paso, bajar, apoyar, plantar, tick, brazo, pose };
 };
+// Las pistas se aceleran al acortar el festejo. Leer su reloj real y
+// sus pesos de mezcla también en la cara, la mano y el movimiento secundario.
+const rampa = (t, a, b) => {
+  const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return u*u*(3-2*u);
+};
+const acentuar = (p, t, w, lado, enTierra) => {
+  const energia = w * (enTierra ? .55 : 1);
+  const toma = energia * (rampa(t,0,.16) - rampa(t,.19,.33));
+  const aire = energia * (rampa(t,.19,.44) - rampa(t,.59,.82));
+  const cae = energia * (rampa(t,.69,.89) - rampa(t,.92,1.13));
+  const eco = energia * (rampa(t,.94,1.13) - rampa(t,1.16,1.53));
+  const guia = lado * (enTierra ? .35 : 1);
+  p.toma += toma;
+  p.aire += aire;
+  p.cae += cae;
+  p.eco += eco;
+  p.mira += guia * (aire - .52 * eco);
+  p.palma += guia * (aire - .64 * cae + .37 * eco);
+  p.peso += energia * (rampa(t,0,.16) - rampa(t,1.27,1.58));
+};
 A.porte = (m, id, actos) => {
   const perfil = porte[id];
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -727,7 +770,10 @@ A.porte = (m, id, actos) => {
   const limite = ({geisha:.025, samurai:.045, grulla:.037, fenix:.04, monje:.03, buda:.035,
     raijin:.05, tengu:.05, yukata:.03, shafu:.037, abuelo:.046})[id] || .115;
   const ficha = m.parent?.parent?.userData;
-  const dado = tirada[id], [, mano, , , demora] = perfilVictoria(id);
+  const dado = tirada[id], [tipo, mano, altura, , demora] = perfilVictoria(id);
+  const triunfo = pulsoActivo && actos.triunfoL ? {} : null;
+  const torsion = (tipo === 'patita' ? .24 : tipo === 'saludo' ? .19 :
+    tipo === 'vuelo' ? .10 : tipo === 'abanico' ? .035 : .14);
   const abanico = m.userData.fan, inicio = abanico?.quaternion.clone(), detalles = [];
   m.updateWorldMatrix(true, true);
   m.traverse(b => {
@@ -767,6 +813,7 @@ A.porte = (m, id, actos) => {
     }
     if (abanico) abanico.quaternion.copy(inicio);
     m.userData.pausaFiesta = null;
+    if (triunfo) m.userData.triunfoFiesta = null;
     aplicado = false;
   };
   // Los dedos conservan su postura de agarre y nunca se escalan. La manga
@@ -774,14 +821,23 @@ A.porte = (m, id, actos) => {
   const tick = (dt, activos, libre, recibe) => {
     tiempo += dt;
     let pausa = 0, paso = 0, balance = 0;
+    if (triunfo) {
+      triunfo.toma = triunfo.aire = triunfo.cae = triunfo.eco = 0;
+      triunfo.peso = triunfo.mira = triunfo.palma = 0;
+    }
     for (const a of activos) {
       const w = a.getEffectiveWeight();
       if (a === actos.idle) pausa = w;
       else if (a === actos.walk || a === actos.run) {
         paso += w;
         balance += w * Math.sin(a.time * 2 * Math.PI / a.getClip().duration) * (a === actos.run ? 1 : .54);
+      } else if (triunfo && !ficha?.post && !ficha?.ride &&
+        (a === actos.triunfoL || a === actos.triunfoR || a === actos.orgullo)) {
+        const lado = a === actos.orgullo ? mano : a === actos.triunfoL ? 1 : -1;
+        acentuar(triunfo, a.time, w, lado, !altura || a === actos.orgullo);
       }
     }
+    if (triunfo?.peso) m.userData.triunfoFiesta = triunfo;
     compas += (balance - compas) * (1 - Math.exp(-dt * 15));
     const fase = tiempo * Math.PI * 2 / periodo;
     // Durante el plano del dado, el jugador mira arriba, recoge los
@@ -845,7 +901,11 @@ A.porte = (m, id, actos) => {
       antes.copy(b.quaternion);
       b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();
       if (pieza.ejePalma) {
-        const palma = lado * limite * paso * (.48 - .88 * lado * compas);
+        // Rotar alrededor de la línea codo-mano. Las falanges, los objetos
+        // sujetos y la distancia de la muñeca al codo permanecen intactos.
+        const guia = triunfo ? lado * triunfo.palma : 0;
+        const palma = lado * (limite * paso * (.48 - .88 * lado * compas)
+          + torsion * (guia > 0 ? guia : .44 * guia));
         pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
         b.quaternion.multiply(q.setFromAxisAngle(pieza.ejePalma, pieza.palma)).normalize();
       }
@@ -874,7 +934,8 @@ A.porte = (m, id, actos) => {
     const carga=pie?.carga || 0, freno=pie?.freno || 0, giro=pie?.curva || 0;
     const aire=ficha?.viajeActivo?.aire || 0;
     const acento=Math.max(-1,Math.min(1,(gesto?.acento || 0)+aire+acentoPremio));
-    const meta=.67*compas+.23*carga-.61*giro-.95*freno+.38*acento;
+    const pulso = triunfo ? .47*triunfo.toma-.66*triunfo.aire+.84*triunfo.cae-.32*triunfo.eco : 0;
+    const meta=.67*compas+.23*carga-.61*giro-.95*freno+.38*acento+pulso;
     if (dt>=.12 || !dt || ficha?.post) punta=velocidad=0;
     else {
       const c=Math.cos(beta*dt), s=Math.sin(beta*dt)/beta, amortigua=Math.exp(-alfa*dt);

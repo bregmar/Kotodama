@@ -92,6 +92,12 @@ const brushMesh = () => { const TH = T(), g = new TH.Group(); g.add(mesh(new TH.
 // pinta la marca en la cara: voltea a la cámara, pasa el pincel, salpica y la marca queda pegada a la cabeza
 const paint = async (st, mon, n, faceRot) => { const TH = T(), C = X(), r0 = mon.rotation.y; await st.tween(220, (e) => { mon.rotation.y = r0 + (0 - r0) * e; }); mon.updateMatrixWorld(true);
   const box = new TH.Box3().setFromObject(mon), H = box.max.y - box.min.y, hb = bone(mon, /^head$/i);
+  // Si la malla no llegó a cargar, no construir una pincelada de tamaño
+  // infinito. Recuperar la pose antes de continuar con el siguiente saque.
+  if (!Number.isFinite(H) || H <= 0 || !Number.isFinite(box.max.x - box.min.x) || !Number.isFinite(box.max.z)) {
+    await st.tween(260, e => { mon.rotation.y = faceRot * e; });
+    return;
+  }
   // los huesos no coinciden con la malla visible: la cara se ubica con la caja del personaje (ya volteado a la cámara, +z)
   const fw = new TH.Vector3(0, 0, 1), s = Math.min(H * .5, (box.max.x - box.min.x) * .68), fz = mon.position.z + (box.max.z - mon.position.z) * .97;
   const at = new TH.Vector3(mon.position.x + (box.max.x + box.min.x - 2 * mon.position.x) * .25, box.min.y + H * .64, fz + .03);

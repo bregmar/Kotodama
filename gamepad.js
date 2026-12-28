@@ -68,7 +68,8 @@
   };
 
   // palancas y botones en pantalla de ese jugador (misma regla que el modo «cada quien en su aparato»)
-  const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
+  const padsOf = (i,p) => {
+    const src = G._fzImg && G._fzImg(p.c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
     $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const color = (el.firstElementChild?.style.getPropertyValue('--c') || el.style.getPropertyValue('--c')).trim();
       // Si dos personas usan el mismo retrato, manda el color de su plaza.
       if (color && G._fzCOLS?.includes(color)) { if (color === col) out.push(el); return; }
@@ -101,7 +102,11 @@
     perm([], ['L', 'D', 'R', 'U']); return best; };
   // qué botón en pantalla toca el botón físico j (0-3) de este control
   const btnFor = (T, gp, j) => { if (!T.pos) return T.btns[j] || null; if (T.pos[0] === '*') return T.btns[0]; const q = T.pos.indexOf(posOf(gp, j)); return q >= 0 ? T.btns[q] : null; };
-  const targetsOf = (i) => { const els = padsOf(i).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
+  const targetsOf = (i) => {
+    // Una última lectura al cambiar de pantalla puede llegar tras leave().
+    const p = S()?.pl?.[i];
+    if (!p) return { stick:null, btns:[], arw:{}, pos:null, controls:[] };
+    const els = padsOf(i,p).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
     els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else { btns.push(b); if (b.dataset.d && !arw[b.dataset.d]) arw[b.dataset.d] = b; } }); /* data-d: botón de cara que también va con la cruceta (Farolitos Gemelos) */ if (!bs.length && !sk) btns.push(el); });
     // quien juega arriba (fiesta-edges gira su control y cambia data-s de ◀▶): con el control físico, derecha siempre es derecha en la pantalla
     if (arw.L && arw.R && arw.L.dataset.s === '1' && arw.R.dataset.s === '0' && arw.L.closest('.fz-e-t')) [arw.L, arw.R] = [arw.R, arw.L];
@@ -116,7 +121,7 @@
     // cada botón en pantalla va con el botón del control que está en el mismo lugar (izquierda = Y, abajo/centro = B, derecha = A, arriba = X en Switch)
     const pos = els.length ? slots(btns) : null;
     // «¿Listo?» antes de cada minijuego
-    if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
+    if (!els.length && G._fzImg) { const src = G._fzImg(p.c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
     return { stick, btns, arw, pos, controls: els }; };
 
   // ---------- cuadro de enfoque para menús y tablero ----------
@@ -563,6 +568,15 @@
     if (G.FZ_RULETA?.control) {
       if (focus) setFocus(null);
       if (e0 === 1) G.FZ_RULETA.control();
+      return;
+    }
+    // Mientras se crea o retira el minijuego aún no hay botones para
+    // esta plaza. Una pulsación de juego no debe llegar a Salir o Guardar.
+    // La pausa, los avisos y los botones propios conservan su manejo.
+    if (s && G.FZ_CURM && (a || plus===1 || e3===1 || ax || ay) && !window.kPause?.paused && document.querySelector('#fzov') &&
+        !reachable().some(b=>!b.closest('.fz-top'))) {
+      if (focus) setFocus(null);
+      c.nav=null;
       return;
     }
     if ([e0, e1, e2][backIdx(gp)] === 1) { const top = topLayer();

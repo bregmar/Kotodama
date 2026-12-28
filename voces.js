@@ -197,6 +197,62 @@
     buda: [1.035,.056], monje: [1.012,.035], hakuryu: [.982,.045],
     zorro: [1.19,.128]
   };
+  // Centro de resonancia (Hz), cuerpo (dB), presencia (Hz y dB) y caída
+  // al despedirse. Afinado por figura, común a ambos idiomas. No acelerar
+  // toda una grabación para distinguir a dos personajes.
+  const timbres = {
+    neko:      [ 810, 1.1, 3160,  1.8, .08],
+    kappa:     [ 670, 1.7, 1850,  1.1, .16],
+    kitsune:   [ 890, 1.4, 2670,  1.2, .23],
+    komaa:     [ 520, 1.5, 2470,  1.3, .32],
+    komaun:    [ 390, 2.1, 3100, -1.3, .38],
+    hakuryu:   [ 340, 2.4, 2340, -1.6, .46],
+    ryu:       [ 495, 2.0, 1590,  1.1, .31],
+    tengu:     [ 745, 1.9, 2120,  1.2, .29],
+    raijin:    [ 440, 1.8, 2540,  1.6, .39],
+    inoshishi: [ 420, 1.7, 1310,  1.3, .41],
+    zumian:    [ 375, 2.2, 1770,  1.2, .43],
+    samurai:   [ 485, 1.4, 2350,  1.5, .34],
+    geisha:    [ 720, 1.3, 3460, -1.1, .19],
+    grulla:    [ 935, 1.2, 2790,  1.3, .14],
+    fenix:     [1010, 1.6, 3650,  1.2, .20],
+    kodama:    [ 960, 1.8, 3150, -1.2, .06],
+    buda:      [ 460, 1.8, 2820, -1.6, .36],
+    monje:     [ 360, 1.9, 1980,  -.9, .32],
+    zorro:     [ 780, 1.6, 2120,  1.4, .10]
+  };
+  const conTimbre = k => {
+    try { return !!timbres[k] && localStorage.kFzTimbre !== '0'; }
+    catch (_) { return false; }
+  };
+  // Dos bandas anchas: la segunda acompaña la vocal y suaviza las eses.
+  // El barrido sigue el tiempo de la grabación (no el del juego). Un
+  // silencio deja ambos filtros en reposo. Las firmas sonoras no pasan por aquí.
+  const resonancia = (a,src,k,env,offset,inf,start) => {
+    if (!a.createBiquadFilter || !conTimbre(k)) return null;
+    const [grave,peso,agudo,brillo] = timbres[k];
+    const pecho = a.createBiquadFilter(), voz = a.createBiquadFilter();
+    pecho.type = voz.type = 'peaking';
+    pecho.Q.value = .85;
+    voz.Q.value = 1.08;
+    pecho.frequency.value = grave;
+    voz.frequency.value = agudo;
+    const {paso,puntos} = inf;
+    // Sólo una automatización por tramo labial (como máximo 21).
+    for (let i=0; i<puntos.length; i++) {
+      const j = Math.round((offset+puntos[i])*env.hz);
+      const aire = (env.aire[j] || 0) / 255;
+      const fuerza = Math.min(1, (env.levels[j] || 0)*1.65);
+      const vocal = fuerza*(1-aire);
+      const t = start + paso*i;
+      const metodo = i ? 'linearRampToValueAtTime' : 'setValueAtTime';
+      pecho.gain[metodo](peso*vocal,t);
+      voz.gain[metodo](brillo*vocal - 2.5*aire*fuerza,t);
+    }
+    pecho.connect(voz);
+    src.connect(pecho);
+    return { salida:voz, soltar(){pecho.disconnect();voz.disconnect();} };
+  };
   // Cuatro intervalos de igual duración con desviación media nula. El
   // ascenso del salto, la pregunta y la caída al perder se oyen diferentes.
   const impulso = [-1, .2, 1, -.2, -1], doble = [-.8, 1, -.8, .6, -.8];
@@ -217,6 +273,7 @@
     const media = rate || base + acento + (Math.random() - .5) * .026;
     // Los cuatro gestos principales se adaptan a los núcleos de las
     // sílabas de esta toma. No acentuar una ese, una pausa o una respiración.
+    const natural = !rate && conTimbre(k);
     const n = rate ? 4 : Math.min(20, Math.max(4, Math.round(len / .076)));
     const paso = len / media / n, valores = [];
     const vocal = j => (env.levels[j] || 0) * (1 - (env.aire[j] || 0) / 255);
@@ -233,8 +290,12 @@
       const salida = e==='wow' || e==='visita' ? .13 : apoya ? -.26 : -.12;
       const tono = gestoBase * (.81-.27*aire) + acentoLocal * (apoya ? .73 : .56)
         + salida * Math.max(0,x-3) * (1-aire);
-      valores.push(tono);
-      suma += i===0 || i===n ? tono*.5 : tono;
+      // Una respuesta afirmativa descansa sobre la última vocal. Las
+      // preguntas conservan el ascenso. No ondular las consonantes sordas.
+      const cierre = e==='wow' || e==='visita' ? 0 : Math.max(0,(x-2.4)/1.6);
+      const matiz = natural ? tono*(.89-.32*aire) - timbres[k][4]*cierre : tono;
+      valores.push(matiz);
+      suma += i===0 || i===n ? matiz*.5 : matiz;
     }
     // El área del contorno determina la duración. Restar su media conserva
     // el final de la frase incluso al encadenar dos reacciones.
@@ -391,7 +452,7 @@
     // consonante de una vocal sostenida, aunque lleguen al mismo volumen.
     // Un byte por intervalo. No se conservan muestras ni nodos de audio.
     const aire = new Uint8Array(levels.length);
-    let peak = .01;
+    let peak = .01, pico = .01;
     for (let c = 0; c < b.numberOfChannels; c++) {
       const data = b.getChannelData(c);
       for (let i = 0, j = 0; i < data.length; i += step, j++) {
@@ -399,6 +460,8 @@
         let sum = 0, cambio = 0;
         for (let n = i; n < end; n += 4) {
           const x = data[n], delta = n+1 < end ? data[n+1] - x : 0;
+          pico = Math.max(pico,Math.abs(x),Math.abs(data[n+1] || 0),
+            Math.abs(data[n+2] || 0),Math.abs(data[n+3] || 0));
           sum += x*x;
           cambio += delta*delta;
         }
@@ -431,7 +494,7 @@
     // tomas fuertes sin amplificar el ruido ni comprimir el fraseo.
     const rms = active ? Math.sqrt(energy / active) : 0;
     const trim = rms > .145 ? Math.max(.75, .145 / rms) : 1;
-    const env = { levels, aire, hz, trim, inicio, fin };
+    const env = { levels, aire, hz, trim, inicio, fin, pico };
     envelopes.set(b, env);
     return env;
   };
@@ -571,16 +634,20 @@
     const { end } = inflexion;
     let paneo;
     try { paneo = situar(a,k,e); } catch (_) { /* Salida mono en WebKit antiguo. */ }
-    src.connect(g).connect(paneo || a.destination);
+    let color;
+    try { if (!eco) color = resonancia(a,src,k,env,offset,inflexion,start); }
+    catch (_) { /* WebKit sin automatización disponible. */ }
+    (color?.salida || src).connect(g).connect(paneo || a.destination);
     if (paneo) paneo.connect(a.destination);
     // La voz mantiene su ataque y su reloj. El efecto comparte la salida y
     // el fundido para que al cambiar de ficha no quede una cola superpuesta.
     const presentar = e === 'elige' && !!firmas[k];
-    const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * env.trim);
+    const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * env.trim,
+      color ? .94 / (env.pico * 1.36) : Infinity);
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => {
-      src.disconnect(); g.disconnect(); paneo?.disconnect();
+      src.disconnect(); color?.soltar(); g.disconnect(); paneo?.disconnect();
       live = live.filter(v => v.src !== src);
       K.MUS?.frase?.();
     };

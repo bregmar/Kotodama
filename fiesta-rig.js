@@ -41,10 +41,13 @@ const RIG = G.FZ_RIG = (gl, k) => { const TH = T(); if (!gl || !gl.scene || FRON
     legs[sd] = { UpLeg: new TH.Vector3((ux + x0) / 2 * .4 + ux * .6, hipY - .08 * legH, zc), Leg: new TH.Vector3(lx, yG + .45 * legH, kz), Foot: new TH.Vector3(ax, yG + .14 * legH, az), ToeBase: new TH.Vector3(ax, yG + .05 * legH, az + .6 * (toeZ - az)) };
     for (const n in legs[sd]) if (by[sd + n] != null) tgt[by[sd + n]] = legs[sd][n]; }
   // brazos: la punta más lejana del cuerpo a cada lado, entre la cadera y el cuello
+  // Las colas de Kitsune y Komaun quedan atrás y llegan más lejos que la
+  // pata izquierda. En Neko ocurre lo mismo en la derecha. Evitar que la
+  // punta de la cola decida dónde caen el codo y la mano del modelo.
+  const planoPatas = (k === 'neko' || k === 'kitsune' || k === 'komaun') ? zc - .22 * legH : -Infinity;
   const hY = tgt[by.Head].y, shY = Math.min(nkY, hipY + .8 * (nkY - hipY)); for (const [sd, sg] of [['Left', 1], ['Right', -1]]) {
-    // En Neko la punta de la cola sobresale más que la mano derecha.
-    // Conservar como candidatos sólo los puntos del plano de las patas.
-    const S = P.filter(p => (k !== 'neko' || p.z > zc - .22 * legH) && p.y > hipY - .1 * legH && p.y < (nkY + hY) / 2 && (p.x - x0) * sg > 0); if (!S.length) continue;
+    const limite = k === 'kitsune' || k === 'komaun' ? shY : (nkY + hY) / 2;
+    const S = P.filter(p => p.z > planoPatas && p.y > hipY - .1 * legH && p.y < limite && (p.x - x0) * sg > 0); if (!S.length) continue;
     const far = Math.max(...S.map(p => (p.x - x0) * sg)), tip = S.filter(p => (p.x - x0) * sg > far - .12 * legH), hx = med(tip.map(p => p.x)), hy = med(tip.map(p => p.y)), hz = med(tip.map(p => p.z));
     const sh = new TH.Vector3(x0 + sg * .3 * far, shY, zc), Hn = new TH.Vector3(hx, hy, hz), ar = sh.clone().lerp(Hn, .42); ar.y = Math.max(ar.y, Math.min(shY, hy + .5 * (shY - hy)));
     const pts = { Shoulder: sh, Arm: ar, ForeArm: ar.clone().lerp(Hn, .5), Hand: ar.clone().lerp(Hn, .8) }; for (const n in pts) if (by[sd + n] != null) tgt[by[sd + n]] = pts[n]; }

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm'), fs = require('node:fs');
 const src = fs.readFileSync(require.resolve('../rendimiento.js'), 'utf8');
-function abrir(raw = null, bloqueado = false, rondas = null) {
+function abrir(raw = null, bloqueado = false, rondas = null, juegos = null) {
   const events = {}, nodes = {};
   const at = name => nodes[name] ||= { hidden:true, dataset:{}, setAttribute() {} };
   let raf, retirado = false;
@@ -14,9 +14,9 @@ function abrir(raw = null, bloqueado = false, rondas = null) {
     URLSearchParams, location:{search:'?rendimiento=1'},
     document:{createElement:()=>host,body:{append(){}}},
     localStorage:{
-      getItem(k){if(bloqueado) throw Error(); return k==='kMedidor1' ? raw : rondas;},
-      setItem(k,v){if(bloqueado) throw Error(); if (k==='kMedidor1') raw=v; else rondas=v;},
-      removeItem(k){if(k==='kMedidor1') raw=null; else rondas=null;}
+      getItem(k){if(bloqueado) throw Error(); return k==='kMedidor1' ? raw : k==='kMedidorJuegos1' ? juegos : rondas;},
+      setItem(k,v){if(bloqueado) throw Error(); if(k==='kMedidorJuegos1') juegos=v; else if(k==='kMedidor1') raw=v; else rondas=v;},
+      removeItem(k){if(k==='kMedidorJuegos1') juegos=null; else if(k==='kMedidor1') raw=null; else rondas=null;}
     },
     K:{VER:424,games:{_fz:()=>s}},
     requestAnimationFrame(fn){raf=fn; return 1;},cancelAnimationFrame(){raf=null;},
@@ -25,7 +25,7 @@ function abrir(raw = null, bloqueado = false, rondas = null) {
   };
   ctx.window = ctx;
   vm.runInNewContext(src,ctx);
-  return {events,at,s,ctx,memory,step:n=>raf(n),rows:()=>JSON.parse(raw),sesion:()=>JSON.parse(rondas),
+  return {events,at,s,ctx,memory,step:n=>raf(n),rows:()=>JSON.parse(raw),sesion:()=>JSON.parse(rondas),juegos:()=>JSON.parse(juegos),
     cerrar(){
       at('#cerrar').onclick();
       assert(retirado);
@@ -138,3 +138,31 @@ sim.events.pagehide();
 assert.equal(sim.sesion().length,1);
 sim.cerrar();
 console.log('25 rondas, pausa, podio, 75 minutos, segunda partida y copia local sin datos de perfiles correctos.');
+
+// Entradas durante un juego. El mando emite eventos sintéticos de tacto.
+// Contabilizarlos de nuevo haría parecer que se probaron dos dispositivos.
+const m=abrir(), g=m.ctx.K.games;
+m.s.rounds=25;m.s.bi=3;m.s.round=1;
+m.ctx.K.sfx={on:true};
+g.FZ_TEAM={ninja:{n:'Título'}};
+g.FZ_SOLO={taiko:{n:'Segundo título'}};
+m.ctx.navigator={getGamepads:()=>[{axes:[0,.9],buttons:[]}]};
+m.step(0);m.step(12);
+g.FZ_CURM=g.FZ_TEAM.ninja;
+m.step(30);
+m.events.pointerdown({pointerType:'touch',isTrusted:false});
+m.events.pagehide();
+assert.deepEqual(m.juegos(),[[1,3,424,'e:ninja',.02,18,0,0,0,0,1,1,'','','']]);
+m.events.pointerdown({pointerType:'touch',isTrusted:true});
+g.FZ_CURM=null;m.step(50);
+m.ctx.navigator.getGamepads=()=>[];
+g.FZ_CURM=g.FZ_SOLO.taiko;
+m.step(110);m.events.pagehide();
+const prueba=m.juegos();
+assert.equal(prueba[0][9],1);
+assert.deepEqual(prueba[1],[1,3,424,'s:taiko',.06,60,1,0,0,0,0,1,'','','']);
+assert.equal(abrir(null,false,null,JSON.stringify(prueba)).at('#jPrevio').hidden,false);
+prueba[0][3]='=1+1';
+assert.equal(abrir(null,false,null,JSON.stringify(prueba)).at('#jPrevio').hidden,true);
+m.cerrar();
+console.log('Ficha por minijuego, controles independientes y recuperación del informe correctos.');

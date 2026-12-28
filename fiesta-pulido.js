@@ -229,6 +229,8 @@ const tiles = (st, S) => {
   const id = G.FZ_BOARDS?.[S.bi]?.id;
   const baseM = new TH.MeshStandardMaterial({ map:corona(id), vertexColors:true, roughness:.42, metalness:.09 });
   const seaM = baseM.clone(); seaM.color.set(0xbacfeb);
+  const esmaltar = G.FZ_LOOK?.barniz?.(id);
+  if (esmaltar) { esmaltar(baseM, true); esmaltar(seaM, true); }
   if (!flechaM) flechaM = new TH.MeshBasicMaterial({ vertexColors:true, side:TH.DoubleSide });
   const live = [];
   S.tiles.forEach((t, i) => { const n = S.nodes[i], g = t.g, big = n.k === 'shrine' ? 1.5 : 1, base = g.children[0], top = t.top; if (!base || !top || !top.material) return;
@@ -257,6 +259,7 @@ const tiles = (st, S) => {
       }
     }
     const m = top.material, hex = m.color.getHex(); top.geometry = topGeo(hex, big); m.color.set(0xffffff); m.vertexColors = true; m.roughness = .26; m.emissiveIntensity = Math.min(m.emissiveIntensity, n.k === 'shrine' ? .45 : .1); m.needsUpdate = true;
+    if (esmaltar) esmaltar(m, false);
     // La ficha apoya a .30 de altura. El centro del esmalte alcanza .335.
     t.alza = .035;
     const icm = g.children.find(c => c !== base && c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm) { icm.position.y = .345; icm.renderOrder = 2; if (!G.FZ_PUL_NOICO) { const tx = icoTex(n.k, hex); if (tx) { icm.material.map = tx; icm.material.needsUpdate = true; icm.scale.setScalar(1); } } }

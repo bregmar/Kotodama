@@ -8,6 +8,55 @@ const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.r
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const ov = () => document.getElementById('fzov');
 const now = () => performance.now();
+// Los gestos y el tablero de nueve dibujos no caben en los cuatro botones
+// automáticos de gamepad.js. Las plazas siguen siendo las de toda la partida,
+// aunque se enfrenten, por ejemplo, los jugadores cuarto y segundo.
+G.FZ_GPMAP = Object.assign(G.FZ_GPMAP || {}, {
+  'd:kaze': { a:'Sigue las flechas del molinete' },
+  'd:maneki': { a:'Enmarca un dibujo', b:['Elige el distinto'] }
+});
+const mandosDuelo = (S0, caja, paso) => {
+  const mesa = G._fz?.() || S0;
+  const plazas = S0.pl.map(p => p.kind === 'human' && !p.dev ? mesa.pl.indexOf(p) : -1);
+  if (!G.GP || !navigator.getGamepads || plazas.every(i => i < 0)) return;
+  const previo = G._gpOwn;
+  const propio = i => caja.isConnected && i >= 0 && plazas.includes(i);
+  G._gpOwn = propio;
+  const lectura = plazas.map(() => ({ indice:-1, dir:-1, pulsa:false, visto:false }));
+  const activo = b => b?.pressed || b?.value > .5;
+  return {
+    leer() {
+      let k = 0;
+      for (const e of lectura) e.visto = false;
+      for (const gp of navigator.getGamepads()) {
+        if (!gp) continue;
+        const j = G.GP.playerOf(k++);
+        if (j == null || j < 0) continue;
+        const i = plazas.indexOf(j);
+        if (i < 0) continue;
+        const e = lectura[i], b = gp.buttons;
+        e.visto = true;
+        const x = activo(b[14]) ? -1 : activo(b[15]) ? 1 : gp.axes[0] || 0;
+        const y = activo(b[12]) ? -1 : activo(b[13]) ? 1 : gp.axes[1] || 0;
+        const ax = Math.abs(x), ay = Math.abs(y);
+        // Histéresis. Una diagonal o el rebote de la palanca no cuentan dos veces.
+        const dir = Math.max(ax, ay) < .36 ? -1 : Math.max(ax, ay) < .58 || Math.abs(ax - ay) < .15
+          ? e.dir : ax > ay ? (x < 0 ? 3 : 1) : (y < 0 ? 0 : 2);
+        const pulsa = activo(b[0]) || activo(b[1]) || activo(b[2]) || activo(b[3]);
+        const nuevo = e.indice !== gp.index;
+        if (nuevo || dir !== e.dir || pulsa !== e.pulsa) {
+          paso(i, G.GP.famOf(gp), !nuevo && dir !== e.dir ? dir : -1, !nuevo && pulsa && !e.pulsa);
+        }
+        e.indice = gp.index; e.dir = dir; e.pulsa = pulsa;
+      }
+      lectura.forEach((e, i) => {
+        if (!e.visto && e.indice !== -1) { e.indice = -1; paso(i, null, -1, false); }
+      });
+    },
+    cerrar() { if (G._gpOwn === propio) G._gpOwn = previo; }
+  };
+};
+
 // Último recurso si también empatan en la prueba adicional. Los controles se activan
 // tras la señal, nunca se inventan puntos ni se cambia el tiempo del jugador.
 const tapIcon = '<svg width="34" height="34" viewBox="0 0 36 36" role="img" aria-label="Pulsa"><circle cx="18" cy="18" r="15" fill="none" stroke="#fff5cf" stroke-width="3"/><circle cx="18" cy="18" r="8" fill="#fff8df"/></svg>';
@@ -55,6 +104,14 @@ if (!document.getElementById('fzvs2-css')) { const s = document.createElement('s
 .fzs-zone[data-gesto] .big{opacity:1;display:grid;place-items:center;top:22%}
 .fzs-zone[data-gesto] .big .kz-a{height:58px;width:58px;background:#251e4e;border:3px solid #ffe3ac;color:#ffd55a;border-radius:50%}
 .fzs-zone[data-gesto] .hint{font:900 clamp(14px,2vmin,17px) system-ui;color:#ffefba;background:#251e4e;left:50%;right:auto;transform:translateX(-50%);border-radius:18px;padding:3px 10px;white-space:nowrap}
+.fzs-zone.fzs-mando{background:radial-gradient(ellipse at 50% 35%,#40527cc9,#191d40ed),#17223c66}
+.fzs-zone.fzs-mando[data-gesto] .big{top:37%}
+.fzs-zone.fzs-mando .gph-on{display:none}
+.fzs-mando .kz-cruz{position:absolute;left:50%;top:39%;width:116px;height:116px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 0 #101535)}
+.fzs-mando .kz-cruz path{fill:#111d39;stroke:#98badd;stroke-width:1.6;stroke-linejoin:round}
+.fzs-mando .kz-cruz .kz-tecla{fill:#bcd6ff;stroke:none}
+.fzs-mando .kz-cruz .kz-ilumina{fill:#ffe26e;stroke:#ff983e;stroke-width:1}
+.fzs-zone.fzs-mando[data-gesto] .hint{background:#ffeb93;color:#281d45;padding:4px 11px;letter-spacing:0;box-shadow:0 3px #ae6633}
 .fzs-zone[data-gesto="-1"] .hint{color:white;background:#992e4b}
 .fzs-zone .big{position:absolute;top:30%;left:0;right:0;text-align:center;font-size:52px;opacity:.55;pointer-events:none}
 .fzs-seq{position:absolute;top:92px;display:flex;gap:6px;padding:6px 10px;border-radius:16px;background:#fff8ea;border:3px solid var(--c);font:900 34px system-ui;color:#222}
@@ -167,6 +224,11 @@ const KZ_SVG = { arrow: (d) => `<svg viewBox="0 0 40 40" class="kz-a" style="tra
   check: `<svg viewBox="0 0 40 40" class="kz-a"><circle cx="20" cy="20" r="17" fill="#e8b84a" stroke="#7a5414" stroke-width="2"/><path d="M11 21 L18 28 L30 13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   swipe: `<svg viewBox="0 0 80 80" width="64" height="64"><g fill="#fff" opacity=".8">${[0, 1, 2, 3].map(k => `<path transform="rotate(${k * 90} 40 40)" d="M40 4 L50 16 H44 V28 H36 V16 H30 Z"/>`).join('')}<circle cx="40" cy="40" r="9" fill="none" stroke="#fff" stroke-width="4"/></g></svg>` };
 
+// Una sola silueta coincide con la cruceta real, incluso con el juego sin sonido.
+const vientoPad = dir => '<svg aria-hidden="true" class="kz-cruz" viewBox="0 0 100 100">' +
+  '<path d="M36 4H64V36H96V64H64V96H36V64H4V36H36Z"/>' +
+  [0,1,2,3].map(i => '<path transform="rotate('+i*90+' 50 50)" class="kz-tecla '+(dir===i?'kz-ilumina':'')+'" d="M50 10L61 23H55V31H45V23H39Z"/>').join('') +
+  '<circle cx="50" cy="50" r="7" fill="#526992"/></svg>';
 DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fiestas de verano venden molinetes de papel (kazaguruma). Arriba ves de dónde debe soplar el viento: desliza el dedo en tu mitad de la pantalla en esa dirección, una flecha tras otra. Si te equivocas, el viento se corta un momento. ¡Gana quien haga girar sus 5 molinetes primero!', how: () => '👆 Desliza en tu lado',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d9f2ff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 80); H.backdrop(sc, -7);
     const rand = H.seeded(ri(1e9)), LEN = [3, 4, 4, 5, 5], seqs = LEN.map(n => [...Array(n)].map(() => Math.floor(rand() * 4)));
@@ -201,11 +263,15 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
       const turn = (d) => z.closest('.fz-e-t') ? (d + 2) % 4 : d; // si juegas arriba (girado), tu «arriba» es el «abajo» de la pantalla
       const hint = z.querySelector('.hint'), big = z.querySelector('.big');
       P[i].guide = () => {
-        const p = P[i], dir = p.stun > 0 ? -1 : p.k === 5 ? 4 : turn(finalArrow ?? seqs[p.k][p.s]);
+        const p = P[i], objetivo = finalArrow ?? seqs[p.k]?.[p.s];
+        // La tarjeta y la flecha ya giran con su plaza. Sólo el gesto
+        // táctil llega en coordenadas físicas de pantalla.
+        const dir = p.stun > 0 ? -1 : p.k === 5 ? 4 : objetivo;
         if (z.dataset.gesto === String(dir)) return;
         z.dataset.gesto = dir;
-        big.innerHTML = dir < 0 ? KZ_SVG.wheel : dir === 4 ? KZ_SVG.check : KZ_SVG.arrow(dir);
-        hint.textContent = dir < 0 ? 'Espera' : dir === 4 ? '¡Listo!' : 'Desliza ' + ['arriba','a la derecha','abajo','a la izquierda'][dir];
+        big.innerHTML = dir < 0 ? KZ_SVG.wheel : dir === 4 ? KZ_SVG.check : p.mando ? vientoPad(dir) : KZ_SVG.arrow(dir);
+        hint.textContent = dir < 0 ? 'Espera' : dir === 4 ? '¡Listo!' :
+          p.mando ? 'Pulsa ' + ['arriba','derecha','abajo','izquierda'][dir] : 'Desliza ' + ['arriba','a la derecha','abajo','a la izquierda'][dir];
       };
       z.addEventListener('pointerdown', e => { e.preventDefault(); if (p0 || !run || P[i].stun > 0) return; p0 = [e.clientX, e.clientY, e.pointerId]; try { z.setPointerCapture(e.pointerId); } catch (x) { } });
       z.addEventListener('pointermove', e => { if (!p0 || e.pointerId !== p0[2]) return; const t = document.createElement('div'); t.className = 'fzs-trail'; t.style.left = e.clientX + 'px'; t.style.top = e.clientY + 'px'; ov().appendChild(t); setTimeout(() => t.style.opacity = 0, 30); setTimeout(() => t.remove(), 450);
@@ -226,8 +292,18 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
        if (X2 && X2.stall) [[-6.2, -6.5, .45], [-2.1, -8, .12], [2.1, -8, -.12], [6.2, -6.5, -.45]].forEach(([x, z, ry], k) => { const s2 = X2.stall([0x2a6ad4, 0xe0392b, 0x2aa86a, 0xf39c12][k]); s2.position.set(x, 0, z); s2.rotation.y = ry; s2.scale.setScalar(1.45); sc.add(s2); });
        L.string(lx, new TH.Vector3(-7.5, 4.4, -4.6), new TH.Vector3(7.5, 4.4, -4.6), 14, { sag: .9 }); L.forest(lx, 'sakura', [[-9.5, -2, 1.2], [9.6, -2.5, 1.25], [-11.5, -10, 1.4], [12, -11, 1.4]], { cols: [0x5aa84a, 0x6ab84e, 0x4f9a3e, 0x7ac85a] });
        L.forest(lx, 'cedar', L.scatter(lx, 26, -1.2, 1.2, 30, 64, 1.3, 2)); L.bamboo(lx, L.scatter(lx, 14, -1.3, -.6, 13, 20, .8, 1.1).concat(L.scatter(lx, 14, .6, 1.3, 13, 20, .8, 1.1))); L.village(lx, 8, -1, 1, 40, 62); } }
+    const mando = mandosDuelo(S0, zbox, (i, familia, dir) => {
+      const p = P[i], zona = zones[hs.indexOf(i)];
+      if (p.mando !== familia) {
+        p.mando = familia;
+        zona.classList.toggle('fzs-mando', !!familia);
+        delete zona.dataset.gesto;
+      }
+      if (dir >= 0) stroke(i, dir);
+    });
+    try {
     mine(); await C.countdown(); run = true;
-    await F.runLoop(st, (t, dt) => { mine(); P.forEach((p, i) => { p.stun -= dt; p.guide?.(); p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
+    await F.runLoop(st, (t, dt) => { mando?.leer(); mine(); P.forEach((p, i) => { p.stun -= dt; p.guide?.(); p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
         p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .44 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .44); });
         if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = G.FZ_T(p.cpu,rnd(.42, .85)); const w = seqs[p.k][p.s]; stroke(i, Math.random() < G.FZ_P(p.cpu, .08) ? (w + 1) % 4 : w); } } });
       return win >= 0 || t > 75; });
@@ -235,13 +311,13 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
     if (win < 0) win = compare(P[0].k, P[1].k);
     if (win < 0) win = compare(P[0].s, P[1].s);
     if (win < 0) {
-      await C.banner('¡Empate!<small>Una flecha para los dos. Desliza primero.</small>', 1600);
+      await C.banner('¡Empate!<small>Una flecha para los dos. Marca la dirección primero.</small>', 1600);
       finalArrow = ri(4);
       boxes.forEach(b => { b.innerHTML = `<span class="nx">${KZ_SVG.arrow(finalArrow)}</span>`; });
       P.forEach(p => { p.stun = 0; p.cd = p.cpu ? G.FZ_T(p.cpu, rnd(550, 950)) / 1000 : Infinity; });
       run = true;
       await F.runLoop(st, (t, dt) => {
-        mine(); P.forEach(p => { p.stun -= dt; p.guide?.(); });
+        mando?.leer(); mine(); P.forEach(p => { p.stun -= dt; p.guide?.(); });
         // Dos CPU pueden reaccionar en el mismo cuadro. Decide el instante
         // de cada una, nunca la posición en la lista de jugadores.
         const primero = compare(P[1].cd, P[0].cd);
@@ -253,7 +329,9 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
       });
       run = false;
     }
-    removeEventListener('keydown', kd); zbox.remove(); boxes.forEach(b => b.remove());
+    } finally {
+      mando?.cerrar(); removeEventListener('keydown', kd); zbox.remove(); boxes.forEach(b => b.remove());
+    }
     P.forEach((p, i) => tags.set(i, `<strong>${p.k}/5</strong> · ${p.s} flechas`)); tags.place();
     if (win >= 0) {
       const p = P[win], name = C.esc(S0.pl[win].name);
@@ -507,6 +585,42 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
        L.glows(lx, [-3, -2, -1, 0, 1, 2, 3].map(k => new TH.Vector3(k * 1.3, 3.6, -2.2)), '#ffb35a', .9);
        L.string(lx, new TH.Vector3(-8, 4.6, -1), new TH.Vector3(8, 4.6, -1), 15, { sag: .6, glow: 1, gs: 1 }); L.forest(lx, 'sakura', [[-11, -7, 1.3], [11, -8, 1.35]]); L.forest(lx, 'cedar', L.scatter(lx, 24, -1.1, 1.1, 28, 60, 1.3, 2));
        const TP = G.FZ_TEMPLO, pg = TP && TP.chureito ? TP.chureito() : null; if (pg) { pg.position.copy(lx.at(-.5, 24)); pg.scale.setScalar(1.5); sc.add(pg); } L.village(lx, 8, -1, 1, 18, 34); } }
+    // El marco no revela la respuesta. Parte siempre del centro, a dos
+    // pulsaciones como máximo de cualquiera de las nueve figuras.
+    const marco = i => {
+      const p = P[i], g = grids[i];
+      g.querySelector('.fzs-elegido')?.classList.remove('fzs-elegido');
+      if (p.mando && open) {
+        const actual = g.children[p.cursor];
+        actual.classList.add('fzs-elegido');
+        if (G.FZ_GPSVG) {
+          let sello = g.querySelector('.fzs-elige');
+          if (!sello) {
+            sello = document.createElement('span');
+            sello.className = 'fzs-elige';
+            g.appendChild(sello);
+          }
+          if (sello.dataset.mando !== p.mando) {
+            sello.dataset.mando = p.mando;
+            sello.innerHTML = G.FZ_GPSVG.dpadSvg('UDLR') + ' Mueve ' + G.FZ_GPSVG.one(0,p.mando) + ' Elige';
+          }
+        }
+      } else g.querySelector('.fzs-elige')?.remove();
+    };
+    const mando = mandosDuelo(S0, gbox, (i, familia, dir, pulsa) => {
+      const p = P[i];
+      p.mando = familia;
+      if (open && p.stun <= 0 && dir >= 0) {
+        const x = p.cursor % 3, y = Math.floor(p.cursor / 3);
+        if (dir === 3 && x > 0) p.cursor--;
+        if (dir === 1 && x < 2) p.cursor++;
+        if (dir === 0 && y > 0) p.cursor -= 3;
+        if (dir === 2 && y < 2) p.cursor += 3;
+      }
+      marco(i);
+      if (pulsa && open) pick(i, p.cursor, grids[i].children[p.cursor]);
+    });
+    try {
     await C.banner('Uno de los 9 tiene un detalle distinto', 1500); await C.countdown();
     const THS = Object.keys(ODD_TH); let round = 0, last = '';
     while (P[0].pts < 5 && P[1].pts < 5 && (round < 14 || (round === 14 && P[0].pts === P[1].pts))) {
@@ -517,15 +631,20 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       else { do th = THS[ri(THS.length)]; while (th === last); }
       last = th;
       const T0 = ODD_TH[th], base = { ...T0.p }, dif = { ...T0.p }; const ms = T0.mut[Math.min(lvl, T0.mut.length - 1)]; if (extra) dif.paw = -1; else ms[ri(ms.length)](dif); const bi = oddImg(th, base), di = oddImg(th, dif);
-      odd = [ri(9), ri(9)]; won = -1; P.forEach((p, i) => { p.stun = 0; grids[i].classList.remove('off'); tags.set(i, MK_SVG + p.pts + '/5'); }); tags.place();
+      // Las dos figuras quedan a la misma distancia del centro para el mando.
+      const pieza = ri(9), x = pieza % 3, y = Math.floor(pieza / 3);
+      odd = [pieza, [2-y+3*x,8-pieza,y+3*(2-x)][ri(3)]]; won = -1; P.forEach((p, i) => { p.stun = 0; grids[i].classList.remove('off'); tags.set(i, MK_SVG + p.pts + '/5'); }); tags.place();
       // cortinas: cada casilla tiene su ritmo; se ordena relativo al distinto para que los dos tengan el mismo reto
       const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; answered = false;
       hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}"><img src="${j === odd[i] ? di : bi}" alt=""><i class="sh s${cv ? cv[(j - odd[i] + 9) % 9].side : 0}"></i></button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
-      C.tone(880, 0, .1, 'sine', .05); open = true; if (round === 3) C.banner('¡Ahora con cortinas!', 900);
+      C.tone(880, 0, .1, 'sine', .05); open = true;
+      P.forEach((p,i) => { p.cursor = 4; if (p.mando) marco(i); });
+      if (round === 3) C.banner('¡Ahora con cortinas!', 900);
       const bots = P.map(p => p.cpu ? G.FZ_T(p.cpu,rnd(1.8,3.6)*(1+lvl*.35)) : Infinity);
       // Cada cortina se consulta una sola vez por tablero.
       const panels = grids.map(g => g.isConnected ? [...g.querySelectorAll('.sh')] : []);
       await F.runLoop(st, (t, dt) => {
+        mando?.leer();
         if (t < .12) tags.place();
         P.forEach((p, i) => {
           const left = Math.max(0,Math.ceil(11-t)), g = grids[i];
@@ -541,11 +660,12 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
         });
         if (cv) hs.forEach((i, k) => panels[k].forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25 * Math.min(1, (11 - t) / 3))); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
         cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });
-        return !open || t >= 11;
+        // Si las dos CPU ya fallaron, nadie volverá a pulsar esta ronda.
+        return !open || t >= 11 || P.every((p,i) => p.cpu && bots[i] === Infinity);
       });
       open = false;
       grids.forEach((g,i) => {
-        g.classList.remove('off', 'prisa');
+        g.classList.remove('off', 'prisa'); marco(i);
         g.dataset.reloj = won === i ? '¡Acierto!' : 'Aquí estaba';
       });
       hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach(el => el.style.setProperty('--v', '0%'))); hs.forEach((i, k) => { const b = grids[k].querySelectorAll('button')[odd[i]]; if (b) b.classList.add('show'); });
@@ -553,7 +673,10 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       if (silent >= 3) { await C.banner('Sin pulsaciones · Fin de la búsqueda', 1050); break; }
       if (won >= 0) { P[won].pts++; G.FZ_OIDO?.marcador?.(P, 'pts'); C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, MK_SVG + medal(P[won].pts + '/5')); tags.set(1 - won, MK_SVG + P[1 - won].pts + '/5'); }
       else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(1100); }
-    gbox.remove(); return podium(S0, P, tags, compare(P[0].pts, P[1].pts), 'maneki'); } };
+    } finally {
+      mando?.cerrar(); gbox.remove();
+    }
+    return podium(S0, P, tags, compare(P[0].pts, P[1].pts), 'maneki'); } };
 if (!document.getElementById('fzodd-css')) { const s = document.createElement('style'); s.id = 'fzodd-css'; s.textContent = `
 .fzs-grid.fzs-img[data-reloj]::before{position:absolute;content:attr(data-reloj);left:50%;transform:translateX(-50%);bottom:calc(100% - 8px);padding:4px 10px;white-space:nowrap;color:#fff5ca;background:#22213d;border:2px solid #f5cc7b;border-radius:15px;font:900 15px/1.2 system-ui;pointer-events:none;z-index:2}
 .fzs-grid.fzs-img.prisa[data-reloj]::before{background:#8b3710;color:#fff}
@@ -567,6 +690,20 @@ if (!document.getElementById('fzodd-css')) { const s = document.createElement('s
 /* premium (2026-12-19): marco de laca negra con filo dorado y casillas de washi enmarcadas en oro */
 .fzs-grid.fzs-img{background:linear-gradient(160deg,#3a1a14,#140807 60%,#2a120c);border:3px solid #e0b04a;box-shadow:0 0 0 4px var(--c),0 10px 24px #0007,inset 0 1px 0 #fff4;border-radius:20px;padding:9px;gap:7px}
 .fzs-grid.fzs-img button{border-radius:12px;border:2px solid #c9a24a;background:radial-gradient(circle at 40% 30%,#fffdf6,#f3e6c8 75%,#e2cfa2);box-shadow:inset 0 0 0 2px #fff8,inset 0 -4px 8px #a0784020,0 3px 0 #5a3a10;transition:transform .12s}
+.fzs-grid.fzs-img button.fzs-elegido{
+  z-index:2;border-color:#fff;box-shadow:0 0 0 3px #35f3f7,0 0 0 5px #103064,0 0 19px 6px #35c4ed99,inset 0 0 0 2px #35f3f7}
+.fzs-grid.fzs-img button.fzs-elegido::after{background:linear-gradient(135deg,#0b728f 11%,transparent 12%),linear-gradient(315deg,#0b728f 11%,transparent 12%)}
+.fzs-grid.fzs-img:has(.fzs-elegido)[data-reloj]::before{bottom:calc(100% + 29px);border-color:#35f3f7}
+.fzs-elige{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#14233d;color:white;display:flex;align-items:center;white-space:nowrap;font:800 14px/1 system-ui;gap:6px;padding:3px 11px;border:2px solid #35f3f7;border-radius:15px;pointer-events:none}
+.fzs-elige svg{height:26px;width:26px}
+@media(orientation:portrait) and (min-height:640px){
+ #fzov:not(.fz-has-top) .fzs-grid.fzs-img{--celda:clamp(64px,min(23vw,10.5dvh),108px);grid-template-columns:repeat(3,var(--celda))}
+ #fzov:not(.fz-has-top) .fzs-grid.fzs-img button{height:var(--celda)}
+}
+@media(max-height:540px){
+ .fzs-grid.fzs-img .fzs-elige{display:none}
+ .fzs-grid.fzs-img:has(.fzs-elegido)[data-reloj]::before{bottom:100%}
+}
 .fzs-grid.fzs-img button:active{transform:translateY(2px) scale(.97)}
 .fzs-grid.fzs-img button::after{content:'';position:absolute;inset:0;border-radius:10px;background:linear-gradient(155deg,#ffffff70,#fff0 38%);pointer-events:none}
 .fzs-grid.fzs-img button.good{background:radial-gradient(circle,#e9ffd8,#9ee08a);border-color:#ffd45a;box-shadow:0 0 14px #ffd45a,inset 0 0 0 2px #fff}

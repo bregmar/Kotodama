@@ -32,7 +32,7 @@ const getV = (id, a) => {
     const tarea = fetch(`snd/premio-v2/${id}.mp3`).then(r => {
       if (!r.ok) throw Error('Audio no disponible');
       return r.arrayBuffer();
-    }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)))
+    }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)?.catch(no)))
       .catch(() => { audios.delete(id); return null; });
     audios.set(id, tarea);
   }

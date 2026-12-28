@@ -1,0 +1,70 @@
+<!doctype html><html lang="es">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="data:,"><title>Fiesta · Estampas de victoria</title>
+<style>body{margin:0;background:#191733}canvas{display:block;max-width:100%}</style>
+<script>window.K = {};</script>
+<script src="vendor/three.js"></script><script src="caras.js"></script>
+<script src="fiesta-boards.js"></script><script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script><script src="fiesta-anim.js"></script>
+<script src="fiesta-zancada.js"></script><script src="fiesta-look.js"></script>
+<body><script>
+(async()=>{
+  const G=K.games,T=THREE;
+  let seed=420;
+  Math.random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+  const src=await (await fetch('fiesta-final.js')).text();
+  const codigo=src.replace('addCss();\nF.end', 'F.prueba={buildStage,abrirAbanico,paisajeFinal,sellos,estampas};\nF.end');
+  const antes=new URLSearchParams(location.search).has('antes');
+  new Function('localStorage',codigo)({kFzBiombo:antes?'0':'1'});
+  const {buildStage,abrirAbanico,paisajeFinal,sellos,estampas}=G.FZ_FINAL.prueba;
+  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  document.body.append(r.domElement);
+  const cam=new T.PerspectiveCamera(45,1,.1,400);
+  const st={r,cam,camAt:new T.Vector3(),camP:new T.Vector3(),camT:new T.Vector3(),upd:[],
+    glow:G.FZK.glowTex(),escenaFinal(s){this.s=s;},newScene(){
+      const s=new T.Scene(),sun=new T.DirectionalLight(0xffeed9,2.12);
+      sun.position.set(-3,5,4);
+      s.add(new T.HemisphereLight(0xfffdf5,0xffedf3,1.56),sun);return s;
+    }};
+  const ctx=buildStage(st,3), pod=ctx.pods[0];
+  pod.visible=true;pod.position.y=1;
+  const wp=pod.userData.top(), neko=await G.FZK.makeMon({pj:'neko'},1.4);
+  ctx.sc.add(neko);neko.position.copy(wp);neko.rotation.y=.072;
+  const abrir=antes?null:abrirAbanico(ctx,'neko',wp);
+  window.foto=(w,h,k=1)=>{
+    r.setSize(w,h);cam.aspect=w/h;cam.fov=cam.aspect<.8?60:45;cam.updateProjectionMatrix();
+    cam.position.copy(wp).add(new T.Vector3(1.2,.4,6.6));cam.lookAt(wp.clone().setY(wp.y+1.9));
+    abrir?.(k);st.upd.forEach(f=>f(1,.017));
+    r.render(ctx.sc,cam);
+    return [r.info.render.calls,r.info.memory.textures];
+  };
+  foto(innerWidth,innerHeight);
+  window.mural=()=>{
+    const c=document.createElement('canvas');c.width=1440;c.height=1200;
+    const g=c.getContext('2d');g.fillStyle='#13152a';g.fillRect(0,0,1440,1200);
+    Object.keys(estampas).forEach((id,i)=>g.drawImage(paisajeFinal(id),i%2*720+8,Math.floor(i/2)*240+10,704,220));
+    return c.toDataURL('image/jpeg',.86);
+  };
+  window.probar=()=>{
+    const imgs=new Set();
+    const c=document.createElement('canvas');c.width=128;c.height=40;
+    for(const id of Object.keys(estampas)){
+      c.getContext('2d').drawImage(paisajeFinal(id),0,0,128,40);imgs.add(c.toDataURL());
+    }
+    if(imgs.size!==10)throw Error('Paisajes repetidos');
+    const firmas=new Set();
+    for(const pj of Object.keys(sellos)){
+      const paso=abrirAbanico(ctx,pj,wp);
+      const m=ctx.sc.children.at(-1);
+      for(const k of [0,.16,.33,.65,.9,1,.63,.05,0]){
+        paso(k);
+        if(m.visible!==!!k || !m.geometry.attributes.position.array.every(Number.isFinite))throw Error(pj);
+      }
+      firmas.add(m.material.map.image.toDataURL());
+      ctx.sc.remove(m);m.material.map.dispose();m.material.dispose();m.geometry.dispose();
+    }
+    if(firmas.size!==Object.keys(sellos).length)throw Error('Faltan emblemas');
+    return [imgs.size,firmas.size];
+  };
+})();
+</script>

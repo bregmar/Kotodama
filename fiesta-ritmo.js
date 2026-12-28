@@ -2,7 +2,7 @@
 // - turnos de la compu más rápidos y avisos que siguen solos en su turno (fiesta.js RIT, fiesta-cuadros.js, cine.js)
 // - recorrido de Tanuki corto si todos ya conocen el tablero
 // - ayudas automáticas para los más chicos (8-9 años nivel 1, 7 o menos nivel 2): la compu baja un nivel en
-//   los minijuegos donde juega un niño con ayuda y, cuando el niño toca rápido, de vez en cuando cuenta un toque extra
+//   los minijuegos donde juega un niño con ayuda. Cada pulsación cuenta exactamente una vez.
 // - mide cuánto dura cada minijuego (localStorage.kFzDur) para seguir afinando con datos reales del iPad
 // localStorage.kFzRitmo = '0' apaga lo de las esperas; localStorage.kFzAyuda = '0' apaga las ayudas.
 (function () {
@@ -32,24 +32,48 @@ const R = G.FZ_RITMO = {
   dur: () => { try { return JSON.parse(localStorage.kFzDur || '{}'); } catch (e) { return {}; } },
 };
 
-// la compu baja un nivel (Difícil → Normal → Fácil) si en el minijuego juega un niño con ayuda
-const kidIn = () => (R.pl || []).some(p => R.ayuda(p) > 0);
-const wrapCpu = () => { if (!G.FZ_CPU || G.FZ_CPU._rt) return; const c0 = G.FZ_CPU; G.FZ_CPU = (p) => { const c = c0(p); return c > 1 && G.FZ_CURM && kidIn() ? c - 1 : c; }; G.FZ_CPU._rt = 1; };
-
-// toques extra para el niño que toca rápido (solo cuando ya va a 3+ toques por segundo: así los juegos de un solo toque no cambian)
-const wrapPads = () => { const C = G.FZK; if (!C || !C.pads || C.pads._rt) return; const p0 = C.pads;
-  C.pads = function (players, kind, onInput) { if (kind !== 'tap' || !(players || []).some(p => R.ayuda(p))) return p0.apply(this, arguments);
-    const hist = {}; const f = function (i) { const a = arguments; onInput.apply(this, a); const lv = R.ayuda(players[i]); if (!lv) return;
-      const now = performance.now(), h = hist[i] = (hist[i] || []).filter(t => now - t < 1000); h.push(now); if (h.length >= 3 && Math.random() < [0, .3, .45][lv]) setTimeout(() => { try { onInput.apply(this, a); } catch (e) { } }, 70); };
-    return p0.call(this, players, kind, f); };
-  C.pads._rt = 1; };
+// La ayuda se aplica al adversario automático. Nunca se inventa una
+// pulsación que pueda gastar un turno o adelantar el siguiente paso.
+let ronda;
+const ayudas = (S0, M) => {
+  const pl = S0?.pl || [];
+  const nivel = pl.map(p => R.ayuda(p));
+  // En pareja la compu aliada conserva su habilidad. En dos bandos con
+  // ayuda nadie penaliza al compañero del otro.
+  const aliados = S0?.teams?.filter(ids => ids.some(i => nivel[i]));
+  return {
+    nivel:Math.max(0,...nivel),
+    aliado:p => aliados?.some(ids => ids.includes(pl.indexOf(p))),
+    repetir:M === G.FZ_MINI?.daruma || M === G.FZ_MINI?.carritos || M === G.FZ_DUEL?.cuerda
+  };
+};
+const wrapCpu = () => {
+  const cpu = G.FZ_CPU, habilidad = G.FZ_K;
+  if (cpu && !cpu._rt) {
+    G.FZ_CPU = p => {
+      const c = cpu(p);
+      return c > 1 && G.FZ_CURM && ronda?.nivel && !ronda.aliado(p) ? c - 1 : c;
+    };
+    G.FZ_CPU._rt = 1;
+  }
+  if (habilidad && !habilidad._rt) {
+    G.FZ_K = (c,t,v) => {
+      const base = habilidad(c,t,v);
+      // Compensa la cadencia sólo en los tres juegos de toque continuo.
+      // Se ajusta al preparar la CPU, sin temporizadores entre pulsaciones.
+      if (!c || t !== 'f' || !G.FZ_CURM || !ronda?.repetir || !ronda.nivel) return base;
+      return base * (ronda.nivel === 2 ? .70 : .82);
+    };
+    G.FZ_K._rt = 1;
+  }
+};
 
 // cada minijuego guarda quién juega (para la ayuda) y cuánto duró (promedio de las últimas veces)
-const wrapRuns = () => { [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]].forEach(([t, REG]) => Object.keys(REG || {}).forEach(k => { const M = REG[k]; if (!M || typeof M.run !== 'function' || M.run._rt) return; const r0 = M.run;
-  const run = async function (S0) { const prev = R.pl; R.pl = S0 && S0.pl; const t0 = performance.now(); try { return await r0.apply(this, arguments); } finally { R.pl = prev;
+const wrapRuns = () => { [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]].forEach(([t, REG]) => Object.keys(REG || {}).forEach(k => { const M = REG[k]; if (!M || typeof M.run !== 'function' || M.run._rt) return; const r0 = M.run;
+  const run = async function (S0) { const prev = R.pl, anterior = ronda; ronda = ayudas(S0, M); R.pl = S0 && S0.pl; const t0 = performance.now(); try { return await r0.apply(this, arguments); } finally { ronda = anterior; R.pl = prev;
       const s = (performance.now() - t0) / 1000; if (s > 3) { const d = R.dur(), key = t + ':' + k, o = d[key] || [0, 0]; d[key] = [Math.round((o[0] * Math.min(o[1], 4) + s) / (Math.min(o[1], 4) + 1)), o[1] + 1]; try { localStorage.kFzDur = JSON.stringify(d); } catch (e) { } } } };
   run._rt = 1; M.run = run; })); };
 
-const init = () => { wrapCpu(); wrapPads(); wrapRuns(); };
+const init = () => { wrapCpu(); wrapRuns(); };
 init(); addEventListener('load', init); // por si algún archivo de minijuegos se cargó después
 })();

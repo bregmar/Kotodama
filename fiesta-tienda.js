@@ -15,7 +15,7 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 // ---------- voz de Tanuki (mp3 corto con WebAudio, igual que el anuncio de rondas) ----------
 const buf = {}, load = {};
 const getV = (k) => { const a = K.ac && K.ac(); if (!a) return null; if (buf[k]) return Promise.resolve(buf[k]); if (load[k]) return load[k];
-  load[k] = fetch(`snd/tienda-tanuki/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => (buf[k] = b)).catch(() => { load[k] = null; return null; }); return load[k]; };
+  load[k] = fetch(`snd/tienda-tanuki/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)?.catch(no))).then(b => (buf[k] = b)).catch(() => { load[k] = null; return null; }); return load[k]; };
 const say = async (k, vol = 1) => { if (!ac()) return; const b = await getV(k); const a = ac(); if (!b || !a) return; const s = a.createBufferSource(), g = a.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g).connect(a.destination); s.start(); };
 
 // ---------- piezas dibujadas (sin emojis) ----------
