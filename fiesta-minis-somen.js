@@ -319,12 +319,14 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
     const humans = P.filter(p => !p.cpu).length;
     const view = () => {
       const aspect = st.cam.aspect, top = Math.tan(st.cam.fov * Math.PI / 360);
-      const space = humans > 2 ? .78 : 1;
-      const distance = Math.max(4.7 / top, (n * W / 2 + .25) / (aspect * top * space) + 1.9);
+      // Reservar espacio al ancho completo de ambos cuencos, los dos
+      // personajes exteriores y los marcadores, incluso tras girar el iPad.
+      const space = humans > 2 ? .76 : .92;
+      const distance = Math.max(5.05 / top, (n * W / 2 + .26) / (aspect * top * space) + 2.55);
       aim.z = st.portrait ? ZC - 1.4 : ZC + .18;
       st.look(aim, distance * .871 / (st.portrait ? 1.3 : 1), distance * .491 / (st.portrait ? 1.25 : 1));
     };
-    view();
+    view(); st.camP.copy(st.camT);
     // Mismo recorrido para todos. Cada tanda reparte los dos lados por igual
     // y evita cuatro elecciones idénticas seguidas, incluso al cambiar de tanda.
     const items = types.slice();
@@ -377,10 +379,17 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         }
       });
     };
-    let round = -1, accepting = false, start = 0, windowS = 0, pause = 0, type, target, graded = false;
+    let cerrado = false, round = -1, accepting = false, start = 0, windowS = 0, pause = 0, type, target, graded = false;
     const choose = (i, side) => {
       const p = P[i];
-      if (!accepting || !p || p.stun > 0 || p.side !== -1 || window.kPause?.paused) return;
+      if (!accepting || !p || p.stun > 0 || p.side === side || window.kPause?.paused) return;
+      // Una corrección voluntaria durante la primera mitad. Después, el
+      // plato cruza la marca de la caña y queda comprometido con su cuenco.
+      if (p.side !== -1) {
+        if (p.corregido || cerrado) return;
+        p.corregido = true;
+        p.pad?.querySelector('[data-choice]')?.removeAttribute('data-choice');
+      }
       p.side = side;
       p.pad?.querySelector('[data-s="' + side + '"]')?.setAttribute('data-choice', '');
       p.result.textContent = side ? 'Picante' : 'Fideos';
@@ -409,14 +418,15 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       start = tt; windowS = 1.22 - .70 * speed;
       pause = .41 - .11 * speed;
       orderBox.dataset.speed = Math.floor(speed * 2.99);
-      accepting = true; graded = false;
+      accepting = true; graded = false; cerrado = false;
+      orderBox.removeAttribute('data-firme');
       counter.textContent = (round + 1) + ' / ' + items.length;
       label.textContent = names[type] + (type === 'oro' ? '  +2' : '');
       orderBox.querySelectorAll('img').forEach(im => { im.hidden = im.dataset.food !== type; });
       sides.forEach(el => el.classList.remove('som-right'));
       for (const p of P) {
         p.pad?.querySelector('[data-choice]')?.removeAttribute('data-choice');
-        p.side = -1; p.obj = p.food[type]; p.obj.visible = true;
+        p.side = -1; p.corregido = false; p.obj = p.food[type]; p.obj.visible = true;
         p.tag.removeAttribute('data-side');
         p.tag.removeAttribute('data-hit');
         if (!p.stun) p.result.textContent = p.escudo ? 'Escudo' : '';
@@ -491,16 +501,21 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         const u = Math.min(1, elapsed / windowS);
         const drop = Math.max(0, Math.min(1, (elapsed - windowS) / .28));
         accepting = u < 1;
+        if (!cerrado && u >= .5) {
+          cerrado = true;
+          orderBox.setAttribute('data-firme','');
+        }
         WU.uT.value = tt;
         remaining.style.transform = 'scaleX(' + (1 - u) + ')';
         if (u > .72 && !remaining.style.background) remaining.style.background = '#ff9761';
         if (!graded && u === 1) score();
         const glide = drop * drop * (3 - 2 * drop);
+        const desvio = .18 * Math.max(0, 2 * u - 1);
         P.forEach((p, i) => {
           if (p.cpu && elapsed >= p.react) choose(i, p.pick);
           const x = lane(i), sign = p.side === -1 ? 0 : p.side ? 1 : -1;
           const z = (1 - u) * 5.15, y = Y1 + z * (Y0 - Y1) / L + .21;
-          p.obj.position.set(x + sign * glide * .71, y + .46 * Math.sin(drop * Math.PI) - glide * (sign ? .85 : 1.78), ZC - z + glide * 1.88);
+          p.obj.position.set(x + sign * (desvio + glide * (.71 - desvio)), y + .46 * Math.sin(drop * Math.PI) - glide * (sign ? .85 : 1.78), ZC - z + glide * 1.88);
           p.obj.rotation.set(ang + .08 * Math.sin(tt * 6), .3 * Math.sin(tt * 3), sign * glide * -.3);
           p.obj.scale.setScalar((1.23 - .23 * u) * (1 - Math.pow(drop, 4)));
           if (drop === 1 && p.obj.visible && p.side === target) {

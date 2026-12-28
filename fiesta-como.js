@@ -30,8 +30,8 @@
     'g:omikuji': ['Atrapa la buena suerte. Gana quien sume más puntos.', 'Gato con 大吉, pulsa {A}. Sumas 1 punto o 2 si estás entre los primeros.', 'Nube con 凶, espera. Si pulsas pierdes 2 puntos.'],
     'g:toriicielo': ['Pasa por dentro de más toriis que nadie.', 'Mantén {A} para subir.', 'Suelta {A} para bajar.', 'El dorado vale 3 puntos. Por el centro vale 4.'],
     'g:sensu': ['Dobla y termina más abanicos que nadie.', 'Sigue la flecha grande. La pequeña anuncia el siguiente doblez.', 'Pulsa {LR} del mismo lado que la flecha.', 'Con 6 dobleces bien, tu abanico se abre.'],
-    'g:kendama': ['Atrapa la bola en las copas y suma más puntos.', 'La línea punteada enseña dónde caería la bola.', 'Pulsa {A} al ver «¡Ya!» o cuando la línea llegue a la copa verde.', 'Copa grande 1, copa chica 2 y la punta 3.'],
-    'g:hanabi': ['Cuenta los fuegos con tu símbolo.', 'Mira la figura sobre tu personaje. Cuenta solo las explosiones con esa figura.', 'Ignora las aspas. Aunque exploten varios juntos, cada uno cuenta por separado.', 'Ajusta tu respuesta con {LR} y confirma con {A}.'],
+    'g:kendama': ['Atrapa la bola en las copas y suma más puntos.', 'La línea punteada enseña dónde caería la bola.', 'Pulsa {A} al ver «¡Ya!» o cuando la línea llegue a la copa verde.', 'Copa grande 1, chica 2 y punta 3. El último lanzamiento cuenta aunque se agote el reloj.'],
+    'g:hanabi': ['Cuenta los fuegos con tu símbolo.', 'Mira la figura sobre tu personaje. Cuenta solo las explosiones con esa figura.', 'Ignora las aspas. Aunque exploten varios juntos, cada uno cuenta por separado.', 'Empiezas en 10. Ajusta con {LR} y confirma con {A}, incluso si contaste 10.'],
     'g:shinkansen': ['Deja el tren justo en la zona dorada de tu vía. Son 3 trenes.', 'Espera a que las tres luces se pongan verdes.', 'Al ver ¡FRENA!, pulsa {A} una vez con la aguja en el dorado.', 'Con lluvia la señal llega antes. El último tren vale doble.'],
     'g:yukidaruma': ['Haz el muñeco de nieve más grande.', 'Rueda tu bola con {P} por los montones de nieve para que crezca.', 'Aléjate de las fogatas: derriten tu bola.'],
     'g:tako': ['Haz volar tu cometa en la corriente dorada.', 'Síguela con {LR}. La flecha te indica hacia dónde corregir.', 'Cada segundo en el viento vale cinco puntos. También cuenta la altura final.'],
@@ -39,7 +39,7 @@
     'g:pachinko': ['Consigue más puntos con cinco canicas en 60 segundos.', 'Espera a que el gato pase por encima de la casilla que quieres.', 'Pulsa {A} para soltar la canica. El centro vale diez.', 'Si se acaba el tiempo, las canicas en el aire aún cuentan.'],
     'g:kusudama': ['Evita que la bola de papel se abra en tus manos.', 'Al ver «¡Recibe!», pulsa {A} para preparar el pase.', 'Si se abre mientras la tienes, quedas fuera. Gana el último que siga jugando.'],
     'g:taru': ['Salta más barriles que nadie en 30 segundos.', 'Pulsa {A} al ver «¡Salta!» para caer al otro lado del barril.', 'Bien alto encima del barril es salto perfecto: +2.'],
-    'g:somen': ['Separa 30 alimentos cada vez más rápidos.', 'Usa {LR} para elegir una vasija.', 'Izquierda para los fideos. Derecha para el chile y el wasabi.', 'Acierto +1, dorado +2, fallo 2 s de espera. Cuatro aciertos seguidos dan un escudo.'],
+    'g:somen': ['Separa 30 alimentos cada vez más rápidos.', 'Elige con {LR}. Antes del rombo puedes corregir una vez.', 'Izquierda para los fideos. Derecha para el chile y el wasabi.', 'Acierto +1, dorado +2, fallo 2 s de espera. Cuatro aciertos seguidos dan un escudo.'],
     'g:yukigassen': ['Pega más bolas de nieve que nadie.', 'Mantén {B}: tu mira recorre a los rivales.', 'Suelta {B} para lanzar. Si estás a cubierto, disparas al salir.', 'Pulsa {A} para cubrirte. Si paras la bola justo a tiempo, recargas antes.'],
     'g:zen': ['Pinta más arena de tu color que nadie.', 'Muévete con {P}: donde pasas, la arena se pinta de tu color.', 'Puedes pintar encima del color de los demás.'],
     'g:kasa': ['Encuentra a Tanuki más veces que nadie. Son 4 rondas.', 'Mira bajo qué sombrero se esconde y no le quites el ojo.', 'Cuando paren, elige: {X} izquierda, {A} centro, {B} derecha.'],
@@ -287,7 +287,7 @@
         ${dish('Derecha', 'Vasija roja', 'roja', ['chile','wasabi'], 'Chile y wasabi')}
       </div>
       <div class="som-gains"><span><b>+1</b> Acierto</span><span><b>+2</b> Dorado</span><span><b>2 s</b> Aturdido al fallar</span></div>
-      <div>30 piezas. Cuatro aciertos seguidos te salvan de un aturdimiento.</div>
+      <div>30 piezas. Antes del rombo puedes corregir una vez. Cuatro aciertos seguidos dan un escudo.</div>
     </div>`;
   };
   G.FZ_COMO_HTML = (M) => {

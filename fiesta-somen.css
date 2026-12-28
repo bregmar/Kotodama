@@ -161,3 +161,9 @@
   .som-tag[data-hit=yes] b{animation:somSuma .25s ease-out}
   @keyframes somSuma{45%{transform:translateY(-2px) scale(1.2);color:#fff5a8}}
 }
+
+/* Tramo turquesa para poder cambiar de cuenco. El pasador central
+   marca cuándo termina esa opción, no el tiempo para responder. */
+.som-order:not([data-firme]) i{background:#008e83}
+.som-order:after{content:'';position:absolute;left:50%;bottom:1px;transform:translateX(-50%) rotate(45deg);width:8px;height:8px;border:2px solid #56372b;background:#fff5b7}
+.som-order[data-firme]:after{opacity:.5}

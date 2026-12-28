@@ -638,15 +638,22 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
     const W = () => .2 - Math.min(.06, rings * .012); // zona verde (se achica un poquito)
     const pos = () => (Math.sin(ph) + 1) / 2; // 0..1 izquierda-derecha
     const inZone = () => { const p = pos(); return p > 1 - W() || p < W(); };
-    const tap = () => { if (!ready || locked || cool > 0) return; cool = .28; if (inZone()) { locked = true; if (Math.abs(Math.cos(ph))<.29) amparo=true; good++; amp = Math.min(.5, amp + .12); C.tone(440 + good * 110, 0, .1, 'sine', .07); st.burst(tassel.getWorldPosition(new TH.Vector3()), ['#fff', '#8ee39f'], 8, { spd: 2, size: .3 }); act(mon, 'jump', .6);
+    // La franja ámbar coincide con la zona de la cuenta protectora.
+    // Tras fallar, un toque adicional en la misma pasada no vuelve a restar.
+    const ambarListo = () => Math.abs(Math.cos(ph)) < .36;
+    const tramo = 50 * (1 - Math.sqrt(1 - .36 * .36));
+    let errorLado=0;
+    const tap = () => { if (!ready || locked || cool > 0) return; cool = .28;
+      if (!inZone() && errorLado === Math.sign(Math.cos(ph))) return;
+      if (inZone()) { locked = true; if (ambarListo()) amparo=true; good++; amp = Math.min(.5, amp + .12); C.tone(440 + good * 110, 0, .1, 'sine', .07); st.burst(tassel.getWorldPosition(new TH.Vector3()), ['#fff', '#8ee39f'], 8, { spd: 2, size: .3 }); act(mon, 'jump', .6);
         if (good >= 3) { good = 0; rings++; ring = 1; C.sfx.fan(); [0, .05, .1].forEach((d, k) => C.tone([523, 784, 1047][k], d, 1.4, 'sine', .08)); st.burst(bellG.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 26, { spd: 4 }); act(mon, 'cheer', 1.2); } }
-      else if(amparo){amparo=false;C.tone(420,0,.09,'sine',.06);} else { good = Math.max(0, good - 1); amp = Math.max(.12, amp - .1); C.tone(180, 0, .12, 'sine', .07); } upd(); };
+      else if(amparo){errorLado=Math.sign(Math.cos(ph));amparo=false;C.tone(420,0,.09,'sine',.06);} else { errorLado=Math.sign(Math.cos(ph)); good = Math.max(0, good - 1); amp = Math.max(.12, amp - .1); C.tone(180, 0, .12, 'sine', .07); } upd(); };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(20); await C.countdown(); ready = true;
     await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(20,t)); ready=t<20;
       cool -= dt; ph += dt*2.6;
       impulso += (amp-impulso)*(1-Math.exp(-11*dt));
       piv.rotation.z=Math.sin(ph)*impulso; ring = Math.max(0, ring - dt * 1.2); bellG.rotation.z = Math.sin(t * 40) * .15 * ring; bellG.scale.setScalar(1 + ring * .12); SZ.small.children.forEach((b, k) => { b.rotation.z = Math.sin(t * 9 + k * 1.3) * (.05 + ring * .45); }); SZ.shide.forEach((o, k) => { o.rotation.z = Math.sin(t * 1.7 + k) * .06; }); amp = Math.max(.12, amp - dt * .03);
-      if (pos() >= .2 && pos() <= .8) locked = false;
+      if (pos() >= .2 && pos() <= .8) locked = false; else errorLado=0;
       const countLit = ring > .42 ? 3 : good;
       if (lit !== countLit) {
         lit = countLit;
@@ -662,11 +669,12 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
       if(amparo) { tassel.getWorldPosition(ambar.position); ambar.quaternion.copy(st.cam.quaternion); }
       const canRing = ready && inZone() && !locked && cool <= 0;
       destello.visible=canRing;
+      destello.material.color.setHex(ambarListo()?0xffc641:0x72ffbf);
       destello.scale.setScalar(1+.36*(1-Math.abs(Math.sin(ph))));
-      premio((rings * 3 + good) / 15, ring > 0 && locked ? '¡Campanada!' : canRing ? '¡Sacude!' : locked ? '¡Bien!' : 'Espera', canRing);
+      premio((rings * 3 + good) / 15, ring > 0 && locked ? '¡Campanada!' : canRing ? (ambarListo()?'¡Protege!':'¡Sacude!') : locked ? '¡Bien!' : 'Espera', canRing);
       const used = '#687292', active = '#8ee39f';
       const left = locked && pos() < .5 ? used : active, right = locked && pos() > .5 ? used : active;
-      const w = W(); zone.style.left = '0'; zone.style.width = '100%'; zone.style.background = `linear-gradient(90deg,${left} ${w * 100}%,transparent ${w * 100}%,transparent ${(1 - w) * 100}%,${right} ${(1 - w) * 100}%)`; nd.style.left = (pos() * 100) + '%';
+      const w = W(); const reserva='#ffc137'; zone.style.left = '0'; zone.style.width = '100%'; zone.style.background = `linear-gradient(90deg,${left===used?used:reserva} 0 ${tramo}%,${left} ${tramo}% ${w * 100}%,transparent ${w * 100}% ${(1 - w)*100}%,${right} ${(1-w)*100}% ${100-tramo}%,${right===used?used:reserva} ${100-tramo}%)`; nd.style.left = (pos() * 100) + '%';
       mon.rotation.z = Math.sin(ph) * impulso * .25; if (bot(S0) && inZone() && Math.random() < dt * 2.2) tap(); if (bot(S0) && !inZone() && Math.random() < dt * .4) tap(); return !ready; });
     destello.visible=false; ck.rm(); off(); mt.remove(); tg.rm();
     ambar.visible = echo.visible = false;
@@ -701,20 +709,22 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fue
     // camino del cucharón: recorre las 4 estaciones en un ciclo suave
     // El recorrido sigue el orden que aprende el niño. Hay que rellenar
     // después de cada uso y un fallo obliga a esperar a la siguiente pasada.
-    const SEQ = [0,1,0,2,0,3], ORD = SEQ; const at = (u) => { const n = ORD.length, f = ((u % n) + n) % n, a = ST[ORD[Math.floor(f)]], b = ST[ORD[(Math.floor(f) + 1) % n]], k = f - Math.floor(f), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; return [a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(k * Math.PI) * .25, Math.abs(k - .5) > .29 ? ORD[k < .5 ? Math.floor(f) : (Math.floor(f) + 1) % n] : -1]; };
+    const SEQ = [0,1,0,2,0,3], ORD = SEQ; const at = (u) => { const n = ORD.length, f = ((u % n) + n) % n, a = ST[ORD[Math.floor(f)]], b = ST[ORD[(Math.floor(f) + 1) % n]], k = f - Math.floor(f), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; return [a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(k * Math.PI) * .25, (k < .21 || k > .745) ? ORD[k < .5 ? Math.floor(f) : (Math.floor(f) + 1) % n] : -1]; };
     // La siguiente estación ya deja ver su kanji. Tras un fallo el
     // cucharón baja el ritmo cerca del destino hasta que se complete el paso.
     const siguiente = new TH.Mesh(new TH.RingGeometry(.27,.305,24,1,.12,Math.PI*1.4),
       new TH.MeshBasicMaterial({color:0x79e7ff,transparent:true,opacity:.9,side:2}));
     sc.add(siguiente);
-    let repetir=false;
+    // Una breve espera al llegar a la estación correcta. Si se pasa
+    // sin tocar, el cucharón vuelve una sola vez en un arco corto.
+    let repetir=false, volver=false, repetido=-1;
     const near = () => at(path)[2];
     // El segundo toque al llenar no debe penalizar el mismo instante de paso.
     let taken = -1;
     const tap = async () => {
       if (!ready || busy || done || taken === Math.round(path)) return;
       const s = near(); busy = true;
-      if (s === want) { repetir=false; taken = Math.round(path); ok++; C.sfx.hit(); if (want === 0) { wfill.visible = true; C.tone(300, 0, .3, 'sine', .06, 600); } else { wfill.visible = false; const p = sp[want].position.clone(); st.burst(p, ['#9fd8ff', '#fff'], 14, { spd: 2.5, size: .3 }); C.tone(700, 0, .4, 'sine', .05, 300); await st.tween(250, k => { ladle.rotation.z = -k * 1.2; }); await st.tween(200, k => { ladle.rotation.z = -1.2 + k * 1.2; }); act(mon, 'wave', .8); }
+      if (s === want) { volver=false; repetir=false; taken = Math.round(path); ok++; C.sfx.hit(); if (want === 0) { wfill.visible = true; C.tone(300, 0, .3, 'sine', .06, 600); } else { wfill.visible = false; const p = sp[want].position.clone(); st.burst(p, ['#9fd8ff', '#fff'], 14, { spd: 2.5, size: .3 }); C.tone(700, 0, .4, 'sine', .05, 300); await st.tween(250, k => { ladle.rotation.z = -k * 1.2; }); await st.tween(200, k => { ladle.rotation.z = -1.2 + k * 1.2; }); act(mon, 'wave', .8); }
         const seqPos = ok % 6; want = SEQ[seqPos]; if (seqPos === 0) { laps++;
           const perfect = miss === priorMiss;
           if (perfect) clean++;
@@ -726,8 +736,22 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fue
         // La penalización se pausa con la partida igual que la animación al acertar.
         await st.tween(350,()=>{}); }
       show(); busy = false; if (laps >= 3) done = true; };
+    const avanzar = dt => {
+      const paso=dt * spd * (1 + laps * .15);
+      if (volver) {
+        const u=path-paso;
+        if(u<=Math.round(path)) volver=false;
+        return u;
+      }
+      const anterior=near();
+      const u=path + paso * (anterior===want ? (repetir ? .57 : .82) : 1);
+      if(anterior===want && at(u)[2]!==want && repetido!==ok && taken!==Math.round(path)){
+        volver=true; repetido=ok;
+      }
+      return u;
+    };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(45); await C.countdown(); ready = true; const spd = .72;
-    await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(45,t)); if (t >= 45) ready = false; if (!busy) path += dt * spd * (1 + laps * .15) * (repetir && near()===want ? .57 : 1); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
+    await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(45,t)); if (t >= 45) ready = false; if (!busy) path = avanzar(dt); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
       const atGoal = !done && ready && !busy && taken !== Math.round(path) && near() === want;
       focus.visible = !busy && !done;
       siguiente.visible=focus.visible && ok<17;
@@ -809,15 +833,24 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
     };
     const tg = F.tags(st, [mon], 'sm fzp-score'); tg.set(0, '0 puntos'); tg.place();
     let ready = false;
-    const move = (s) => { if (!ready || stun > 0) return; lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(600 + s * 120, 0, .04, 'sine', .04); };
+    let salida=null;
+    const move = (s) => { if (!ready) return;
+      if(stun>0){ if(stun<=.20) salida=s; return; }
+      lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(600 + s * 120, 0, .04, 'sine', .04); };
     const off = Z().pads2(S0.pl, (i, s) => move(s)); const ck = F.clock(25); await C.countdown(); ready = true; let nx = 0;
     await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(t,25)); stun -= dt; nx -= dt;
+      if(stun<=0 && salida!==null){ move(salida); salida=null; }
+      const inicio=x;
       cursor.position.set(LX[lane],.055,1.2);
       // Que el reloj nunca suprima una captura que venía en vuelo.
       if (nx <= 0 && t <= 25-(2.3-Math.min(.5,t*.015))) { spawn(t); nx = rnd(.85, 1.25) - Math.min(.35, t * .012); }
       x += (LX[lane] - x) * (1 - Math.exp(-13 * dt)); mon.position.x = x; YG.tick(t); thr = Math.max(0, thr - dt * 3); if (YG.tan) { YG.tan.position.y = 2.42 + Math.sin(thr * Math.PI) * .14; YG.tan.rotation.z = -Math.sin(thr * Math.PI) * .25; } mon.rotation.z = stun > 0 ? Math.sin(t * 30) * .15 : (LX[lane] - x) * -.12;
       for (const p of puffs) { if (p.done) continue; p.t += dt; const k = Math.min(1, p.t / p.dur); p.o.position.set(.5 + (LX[p.tl] - .5) * k, 2.9 + Math.sin(k * Math.PI) * 2.2 - k * 1.6, -2.4 + 3.6 * k); p.o.rotation.y += dt * 3; p.o.rotation.x += dt * 2; p.sh.material.opacity = .50 + k * .50;
-        if (k >= 1) { p.done=true; const hit = Math.abs(x - LX[p.tl]) < .6;
+        if (k >= 1) { p.done=true;
+          // La cesta se comprueba justo al aterrizar, incluso a 30 Hz.
+          const instante = Math.max(0,dt-(p.t-p.dur));
+          const cesta = LX[lane] + (inicio-LX[lane])*Math.exp(-13*instante);
+          const hit = Math.abs(cesta - LX[p.tl]) < .6;
           if (hit && p.kind === 'spark') { stun = .9; if (pts > 0) lost++; pts = Math.max(0, pts - 1); C.tone(140, 0, .25, 'sine', .1); act(mon, 'fall', 1); st.burst(p.o.position.clone(), ['#a0703a', '#fff'], 14, { spd: 3 }); }
           else if (hit) { const g = p.kind === 'gold' ? 2 : 1; caught++; if (g === 2) gold++; pts += g; C.sfx.coin(g); st.burst(p.o.position.clone(), p.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#fff', '#ffc0d0'], 16, { spd: 2.5 }); if (p.kind === 'gold') act(mon, 'cheer', .8); }
           retirar(p); tg.set(0, count(caught, 'captura') + ' · ' + count(pts, 'punto')); tg.place(); } }
@@ -833,7 +866,7 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
       const danger = first && first.kind === 'spark';
       const pasos = first ? Math.abs(lane - first.tl) : 0;
       const hacia = pasos ? (lane < first.tl ? 'Derecha' : 'Izquierda') + (pasos > 1 ? ' ×' + pasos : '') : '';
-      premio(pts / 17, stun > 0 ? 'Recupérate' : !first ? (t>22 ? '¡Fin!' : 'Atención') : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : hacia || (first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1'), !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
+      premio(pts / 17, stun > 0 ? (salida!==null?(salida?'Sal a la derecha':'Sal a la izquierda'):stun<=.20?'¡Muévete!':'Recupérate') : !first ? (t>22 ? '¡Fin!' : 'Atención') : danger ? (lane === first.tl ? '¡Esquiva!' : 'Espinas') : hacia || (first.kind === 'gold' ? 'Moneda +2' : 'Mochi +1'), !!first && Math.abs(x - LX[first.tl]) < .6 && !danger && stun <= 0);
       tg.place(); if (bot(S0) && Math.random() < dt * 1.4) { const nxt = puffs.filter(p => !p.done && p.kind !== 'spark').sort((a, b) => (b.t / b.dur) - (a.t / a.dur))[0]; const bad = puffs.find(p => !p.done && p.kind === 'spark' && p.tl === lane && p.t / p.dur > .5); const want = bad ? (lane + (lane < 2 ? 1 : -1)) : nxt ? (Math.random() < .55 ? nxt.tl : lane + ri(3) - 1) : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       return t > 25; });
     ready=false; ck.rm(); off(); cursor.visible=arrival.visible=false; puffs.forEach(retirar); tg.rm(); return finish(C, premio, mon, pts / 17, `${count(caught - gold, 'mochi')} · ${count(gold, 'moneda doble', 'monedas dobles')}${lost ? ' · −' + lost : ''} · ${count(pts, 'punto')}`); } };
@@ -863,6 +896,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
     };
     addEventListener('pointerdown',directo,true);
     try {
+    let rescate=true;
     for (let r = 0; r < rounds; r++) { // agitar la caja
       nums.btns.forEach(b=>b.className='');
       let sonido=-1;
@@ -874,7 +908,8 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
         if(sonido!==golpe && golpe<5){sonido=golpe; C.tone(330+golpe*38,0,.046,'sine',.032);}
       });
       premio((got - .25 * Math.max(0, wrong - 2)) / 7, 'Ronda ' + (r + 1) + '/' + rounds);
-      const retry = [...review].find(i => i !== cur);
+      // Alternar números nuevos y repaso evita el bucle de dos errores.
+      const retry = r%2 ? [...review].find(i => i !== cur) : undefined;
       cur = retry == null ? order.splice(ri(order.length), 1)[0] : retry;
       await st.tween(250, e => stick.position.y = 1.3 + e * .75); C.sfx.hit();
       const hint = r < 3 || review.has(cur); // primeras 3 rondas muestran el número normal
@@ -882,7 +917,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       // los números pequeños de los botones se ocultan después de las primeras rondas
       nums.btns.forEach((b, i) => b.querySelector('small').style.visibility = r < 5 || (i === cur && hint) ? 'visible' : 'hidden');
       picked = null; open = true; const lim = r < 3 ? 6 : 5;
-      const think = bot(S0) ? rnd(1.5, lim-.12) : Infinity;
+      let think = bot(S0) ? rnd(1.5, lim-.12) : Infinity;
       // La pista revela tres opciones de la cuadrícula, nunca la respuesta.
       let pista=false;
       const fila=Math.floor(cur/3)*3;
@@ -893,6 +928,14 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
         }
       };
       await F.runLoop(st, (t) => { ajustar(); if (t >= think && t <= lim && picked == null) picked = Math.random() < .62 ? cur : ri(9); tLeft = lim - t;
+        if(rescate && tLeft>=1 && picked!=null && picked!==cur){
+          rescate=false;
+          nums.btns[picked].className='bad'; picked=null;
+          pista=true; pistaFila(true);
+          think=bot(S0)? t+.85 : Infinity;
+          C.tone(360,0,.09,'sine',.06);
+          premio((got-.25*Math.max(0,wrong-2))/7,'¡Otra vez! Mira la fila');
+        }
         if(tLeft<=1.55 && !pista){ pista=true; pistaFila(true); }
         fuse.style.width = Math.max(0, tLeft / lim * 100) + '%'; big.style.borderColor = tLeft < 1.5 ? '#ff3b3b' : '#c8202a'; return picked != null || t > lim; }); open = false;
       if(pista) pistaFila(false);
@@ -979,7 +1022,12 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
       const next = objs.find(o => !o.done), gate = next && next.kind === 'torii';
       const danger = next && !gate && objs.some(o => o.z === next.z && o.tl === lane);
       const safe = l => !objs.some(o => o.z === next.z && o.tl === l);
-      const dest = !next ? lane : gate ? next.tl : danger
+      // Si el próximo arco ya tiene un paso despejado (también
+      // entre carriles), permite adelantar el viraje sin cruzar una roca.
+      const futuro = next && !gate && objs.find(o=>!o.done && o.kind==='torii');
+      const adelanta = futuro && safe(futuro.tl) && !objs.some(o=>o.z===next.z &&
+        (o.tl-lane)*(o.tl-futuro.tl)<0);
+      const dest = !next ? lane : gate ? next.tl : adelanta ? futuro.tl : danger
         ? LX.reduce((best, _, i) => safe(i) && Math.abs(i - lane) < Math.abs(best - lane) ? i : best, Infinity)
         : lane;
       buoys.forEach((b, i) => {
@@ -993,9 +1041,9 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
       });
       const saltos=Math.abs(dest-lane);
       const giro=(dest>lane?'Derecha':'Izquierda')+(saltos>1?' ×'+saltos:'');
-      premio(pts/12,!next?'¡Meta!':saltos?giro:'¡Sigue!', !!next && !saltos);
+      premio(pts/12,!next?'¡Meta!':saltos?giro:adelanta?'Paso al arco':'¡Sigue!', !!next && !saltos);
       if (bot(S0) && next && next.z > z - 9 && Math.random() < dt * 4) {
-        if ((danger || (gate && Math.random() < .5)) && dest !== lane) move(dest > lane ? 1 : 0);
+        if ((danger || ((gate || adelanta) && Math.random() < .5)) && dest !== lane) move(dest > lane ? 1 : 0);
       }
       tg.place(); return z < END; });
     ready=false; off(); tg.rm();
@@ -1044,7 +1092,9 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
     await C.countdown();
     for (let r = 0; r < LENS.length; r++) { const n = LENS[r], seq = Array.from({ length: n }, () => ri(4)); sheet.material.color.setHex(PCOL[r]); sheet.scale.set(1, 1, 1); paper.rotation.y = 0; sheet.rotation.z = 0; paper.scale.setScalar(1); if (PF) { PF.reset(); PF.setTex(CT[r]); }
       await C.banner(`Grulla ${r + 1}: <b>${n} flechas</b><small>Mira bien…</small>`, 1000); const ms = r < 2 ? 700 : 600;
-      const demo = async (delay,inicio=0) => { premio(good / (TOT - 2), 'Observa'); for (const d of seq.slice(inicio)) { big.style.display = ''; big.className = PA ? 'fzpa-show' : 'fzp-big'; big.innerHTML = PA ? PA.ICO.arrow(d) : `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await sleep(delay); pad.btns[d].classList.remove('ok'); big.style.display = 'none'; await sleep(150); } };
+      const demo = async (delay,inicio=0) => { premio(good / (TOT - 2), 'Observa'); for (let j=inicio;j<seq.length;j++) {
+          const d=seq[j];
+          premio(good / (TOT - 2), 'Mira ' + (j+1) + '/' + n); big.style.display = ''; big.className = PA ? 'fzpa-show' : 'fzp-big'; big.innerHTML = PA ? PA.ICO.arrow(d) : `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await sleep(delay); pad.btns[d].classList.remove('ok'); big.style.display = 'none'; await sleep(seq[j+1]===d ? 310 : 150); } };
       await demo(ms);
       let ok = true;
       const memory = (count, correction = false) => {
@@ -1096,7 +1146,10 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
           memory(k, true);
           const key = pad.btns[seq[k]];
           key.classList.add('ok'); await sleep(720); key.classList.remove('ok');
-          ok = false; break;
+          // Un fallo no borra los pliegues que sí se recordaron. El segundo
+          // o el agotamiento del reloj cierra esta hoja sin alargar la espera.
+          if(!ok || inp==null){ok=false; break;}
+          ok=false; fold(k,n);
         } }
       big.style.display = 'none';
       if (ok) { cranes++; C.sfx.coin(3); act(mon, 'cheer', 1.4); if (PF) { await F.runLoop(st, (t, dt) => { PF.tick(dt); return t > .35; }); await st.tween(380, e => { paper.scale.setScalar(1 - e * .85); paper.rotation.y = e * 4; paper.position.y = .69 + e * .25; }); } const cr = PA ? PA.crane(PB, CT[r], 1.25) : crane(PCOL[r], 1.15); cr.position.copy(paper.position).setY(.85); sc.add(cr); paper.visible = false; st.burst(cr.position.clone(), ['#fff', '#ffd45a'], 22, { spd: 3 });
@@ -1222,11 +1275,14 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
     let focus = null, repeat = 0, direction = '';
     const ring = mando && div('fzp-snip');
     if (ring) ring.hidden = true;
+    const urgente = () => items.reduce((mejor,it) =>
+      !it.dead && !it.flower && it.t>=.15 && (!mejor || it.life-it.t<mejor.life-mejor.t) ? it : mejor, null);
     const cursor = dt => {
       const pad = mando.read();
       if (!pad) { ring.hidden = true; focus = null; return; }
       const available = it => !it.dead && it.t >= .15;
-      if (!focus || !available(focus)) focus = items.find(available);
+      const nuevo=!focus || !available(focus);
+      if(nuevo) focus=urgente() || items.find(available);
       if (!focus) { ring.hidden = true; return; }
       const dx = Math.round(pad.x), dy = Math.round(pad.y);
       const key = dx + ',' + dy;
@@ -1245,13 +1301,13 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
         repeat = .28;
       }
       direction = key;
-      if (pad.press) { snip(focus); ring.hidden = true; return; }
+      if (pad.press && !(nuevo && focus.flower)) { snip(focus); ring.hidden = true; return; }
       center(focus, v).project(st.cam);
       ring.style.left = (v.x + 1) * 50 + '%';
       ring.style.top = (1 - v.y) * 50 + '%';
       ring.hidden = false;
     };
-    const onTap = (e) => { if (done || e.target.closest && e.target.closest('button')) return; const r = st.r.domElement.getBoundingClientRect(); let best = null, bd = 64;
+    const onTap = (e) => { if (done || bot(S0) || !ov()?.contains(e.target) || e.target.closest?.('button')) return; const r = st.r.domElement.getBoundingClientRect(); let best = null, bd = 64;
       items.forEach(it => { if (it.dead || it.t < .15) return; center(it, v).project(st.cam); const sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height, d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = it; } });
       if (best) snip(best); else C.tone(300, 0, .05, 'sine', .03); };
     addEventListener('pointerdown', onTap, true); const ck = F.clock(22); await C.countdown(); let nx = 0;
@@ -1261,7 +1317,7 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
       for (let k = items.length - 1; k >= 0; k--) if (items[k].dead) items.splice(k, 1);
       if (SC && scT > 0) { scT -= dt; SC.open(Math.max(0, Math.min(1, (scT - .1) / .2))); if (scT <= 0) SC.g.visible = false; }
       if (mando) cursor(dt);
-      const green = items.find(it => !it.dead && !it.flower && it.t >= .15);
+      const green = urgente();
       harvest.visible = !!green && !(focus===green && ring && !ring.hidden);
       reserva.visible=!!green?.fresco;
       if (green) {
@@ -1313,7 +1369,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       if (!pad.held) {
         fromPad = false;
         tip(null);
-        if (pts.length > 2) res = pts;
+        if (trazo()) res = pts;
         else { pts = null; paint(); }
         return;
       }
@@ -1325,6 +1381,9 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       }
     };
 
+    // Dos lecturas bastan para una recta rápida. Un toque o temblor
+    // sin desplazamiento no consume el intento.
+    const trazo=()=>pts.some(p=>Math.hypot(p[0]-pts[0][0],p[1]-pts[0][1])>.035);
     const mv = e => {
       if (e.pointerId !== pointer) return;
       const r = cv.getBoundingClientRect();
@@ -1341,9 +1400,10 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     cv.addEventListener('pointermove', mv);
     const up = e => {
       if (e.pointerId !== pointer) return;
+      if(e.type==='pointerup') mv(e);
       pointer = null;
       tip(null);
-      if (e.type === 'pointerup' && pts.length > 2) res = pts;
+      if (e.type === 'pointerup' && trazo()) res = pts;
       else { pts = null; paint(); }
     };
     cv.addEventListener('pointerup', up);
@@ -1454,9 +1514,14 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       // exigiendo una corrección y nunca se compensa una caída libre.
       const freno=!inp && Math.abs(a)<OK ? a*.64*(1-Math.abs(a)/OK):0;
       const corrige=inp*a<0 && Math.abs(a)<OK;
-      a+=(drift+inp*(corrige ? .63 : .95)-freno)*dt;
-      guia.style.left=Math.max(1,Math.min(99,50+(a+drift*.24)/.75*50))+'%';
-      guia.style.background=Math.abs(a+drift*.24)>LIM?'#ff785b':'#ffdf87'; a = Math.max(-.75, Math.min(.75, a));
+      // El testigo incluye la corrección mantenida. Cerca del centro
+      // se dosifica la fuerza para no volcar el té al cruzar la horizontal.
+      const fuerza = corrige ? .48 + .47*Math.abs(a)/OK : .95;
+      const velocidad = drift+inp*fuerza-freno;
+      a+=velocidad*dt;
+      const pronostico=a+velocidad*.24;
+      guia.style.left=Math.max(1,Math.min(99,50+(pronostico)/.75*50))+'%';
+      guia.style.background=Math.abs(pronostico)>LIM?'#ff785b':'#ffdf87'; a = Math.max(-.75, Math.min(.75, a));
       if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 24) B.spill(sc, a, 2); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
       if (recovery) {
         steady = Math.abs(a) <= OK && Math.abs(gust) < .5 ? steady + dt : 0;

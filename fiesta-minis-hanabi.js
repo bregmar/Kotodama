@@ -166,7 +166,7 @@ const countPads = (S0, onStep, onOk) => { css(); const C = X(), pl = S0.pl, box 
     box.appendChild(el); els[i] = el;
     el.querySelectorAll('.hn-st').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (b.disabled) return; stop(i); const s = +b.dataset.s ? 1 : -1; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onStep(i, s);
       // mantener: sube o baja solo, cada vez más rápido
-      let n = 0; const rep = { b, t: 0, id: e.pointerId }; repeats.set(i, rep); b.classList.add('hold'); const go = () => { if (repeats.get(i) !== rep || b.disabled) return; onStep(i, s); n++; rep.t = setTimeout(go, n < 4 ? 120 : 70); }; rep.t = setTimeout(go, 380); }));
+      let n = 0; const rep = { b, t: 0, id: e.pointerId }; repeats.set(i, rep); b.classList.add('hold'); const go = () => { if (repeats.get(i) !== rep || b.disabled || window.kPause?.paused) return; onStep(i, s); n++; rep.t = setTimeout(go, n < 4 ? 120 : 70); }; rep.t = setTimeout(go, 380); }));
     el.querySelector('.hn-ok').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!e.target.disabled) onOk(i); }); });
   const up = e => repeats.forEach((rep, i) => { if (rep.id === e.pointerId) stop(i); }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [0, -1], ArrowUp: [0, 1], a: [1, -1], d: [1, 1] }[e.key]; if (m && hs[m[0]] != null && !els[hs[m[0]]].querySelector('.hn-st').disabled) onStep(hs[m[0]], m[1]); if (e.key === 'Enter' && hs[0] != null) onOk(hs[0]); };
@@ -208,21 +208,36 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     while (q < plan.length) { const r = Math.random(), m = q >= fin ? 2 + ri(3) : r < .42 ? 1 : r < .8 ? 2 : 3; groups.push({ s: plan.slice(q, q + m), fin: q >= fin }); q += m; }
     if (G._hnFast) groups.length = Math.min(groups.length, G._hnFast); // solo pruebas
     await C.banner('¡Cuenta tu símbolo!<small>Descarta las aspas</small>', 1500);
-    const pads = countPads(S0, (i, s) => { const p = P[i]; if (p.lock) return; const v = Math.max(0, Math.min(40, p.guess + s)); if (v === p.guess) return; p.guess = v; pads.set(i, v); tone(520 + v * 16, 0, .06, 'triangle', .05); noise(0, .015, .03, 3500); },
+    const pads = countPads(S0, (i, s) => { const p = P[i]; if (p.lock) return; const v = Math.max(0, Math.min(40, p.guess + s)); if (v === p.guess) return; p.editado = true; p.guess = v; pads.set(i, v); tone(520 + v * 16, 0, .06, 'triangle', .05); noise(0, .015, .03, 3500); },
       (i) => { const p = P[i]; if (p.lock || !st._hnPick) return; p.lock = true; pads.lock(i); tg.set(i, '<span class="hn-ok2">LISTO</span>'); C.sfx && C.sfx.coin && C.sfx.coin(1); });
     const tg = F.tags(st, P.map(p => p.mon), 'big');
     P.forEach((p, i) => tg.set(i, emblem(i)));
     const placeMotifs = () => tg.place();
     st.upd.push(placeMotifs);
+    const sellos=[];
     const mark = (point, color) => {
       if (st.s !== sc) return;
       const screen = point.clone().project(st.cam), id = VIVID.slice(0, n).indexOf(color);
       const badge = document.createElement('div');
       badge.innerHTML = emblem(id);
       badge.style.cssText = `position:absolute;pointer-events:none;left:${(1 + screen.x) * 50}%;top:${(1 - screen.y) * 50}%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid ${color};line-height:0;box-shadow:0 0 0 2px #141436`;
+      // Nunca colocar dos sellos encima, tampoco si se solapan salvas.
       const size = Math.min(42, Math.max(27, innerWidth / 32));
       badge.firstChild.setAttribute('width', size); badge.firstChild.setAttribute('height', size);
-      document.getElementById('fzov')?.appendChild(badge);
+      const host=document.getElementById('fzov');
+      if (!host) return;
+      const w=host.clientWidth, h=host.clientHeight, gap=size+9;
+      const x=Math.max(gap/2,Math.min(w-gap/2,(1+screen.x)*w/2));
+      const y=Math.max(gap/2,Math.min(h-gap/2,(1-screen.y)*h/2));
+      let spotY=y;
+      for (const d of [0,1,-1,2,-2,3,-3]) {
+        const ny=y+d*gap;
+        if (ny<gap/2 || ny>h*.65 || sellos.some(q=>Math.hypot(q.x-x,q.y-ny)<gap)) continue;
+        spotY=ny; break;
+      }
+      const slot={badge,x,y:spotY}; sellos.push(slot);
+      badge.style.left=x+'px'; badge.style.top=spotY+'px';
+      host.appendChild(badge);
       // Sujetar el sello al estallido. Aparición corta y desvanecido para distinguir salvas consecutivas.
       const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       badge.animate?.([
@@ -231,7 +246,7 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
         { opacity: 1, scale: 1, offset: .76 },
         { opacity: 0, scale: 1 }
       ], { duration: 870, fill: 'both' });
-      setTimeout(() => badge.remove(), 880);
+      setTimeout(() => { badge.remove(); const i=sellos.indexOf(slot); if(i>=0) sellos.splice(i,1); }, 880);
     };
     let lastB = 0; for (const gp of groups) { let off = 0; gp.s.forEach((s, j) => { off += j ? rnd(.06, .32) : 0; const target = tgt();
         if (gp.s.length > 1) {
@@ -241,16 +256,23 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
         lastB = Math.max(lastB, HB.shell(s.kind, s.c, target, { onBurst: () => mark(target, s.c), delay: off, big: s.c === SILVER && s.kind === 'yanagi' ? 1.1 : 1 })); });
       await sleep((gp.fin ? rnd(420, 620) : rnd(720, 1150)) * (1 + (gp.s.length - 1) * .12)); }
     while (HB.now() < lastB + 2.2) await sleep(100);
+    sellos.forEach(s=>s.badge.remove());
     const hook = st.upd.indexOf(placeMotifs);
     if (hook >= 0) st.upd.splice(hook, 1);
     P.forEach((p, i) => tg.set(i, ''));
     // ---------- elegir el número ----------
-    P.forEach((p, i) => { p.guess = 0; pads.set(i, 0); if (p.cpu) { const lv = Math.max(1, Math.min(3, p.cpu)), E = [[-3, -2, -1, -1, 0, 0, 1, 1, 2, 3], [-2, -1, -1, 0, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 0, 1]][lv - 1]; p.guess = Math.max(0, total[i] + E[ri(E.length)]); p.cpuAt = rnd(1.5, 5.5); } });
+    P.forEach((p, i) => { // Partir de una estimación fija para que nadie pierda por tardar
+      // en pulsar quince veces. No depende del color ni del resultado.
+      p.guess = 10; pads.set(i, p.guess); if (p.cpu) { const lv = Math.max(1, Math.min(3, p.cpu)), E = [[-3, -2, -1, -1, 0, 0, 1, 1, 2, 3], [-2, -1, -1, 0, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 0, 1]][lv - 1]; p.guess = Math.max(0, total[i] + E[ri(E.length)]); p.cpuAt = rnd(1.5, 5.5); } });
     // al elegir, la cámara baja un poco: los personajes suben y el control ya no los tapa
     let camY = 2.6; const camF = (t, dt) => { st.camAt.y += (camY - st.camAt.y) * (1 - Math.exp(-dt * 4)); }; st.upd.push(camF);
     pads.open(); st._hnPick = true; await C.banner('¿Cuántos de tu símbolo viste?', 1100); const ck = F.clock(12); { const ce = [...document.querySelectorAll('#fzov .fz-clock')].pop(); if (ce) ce.classList.add('hn-ck'); } // el reloj en el cielo: arriba puede estar el control de otro jugador
     await F.runLoop(st, (t) => { ck.set(t); P.forEach((p, i) => { if (p.cpu && !p.lock && t >= p.cpuAt) { p.lock = true; tg.set(i, '<span class="hn-ok2">LISTO</span>'); } }); tg.place(); return t >= 12 || P.every(p => p.lock); });
-    st._hnPick = false; ck.rm(); P.forEach((p, i) => { if (!p.lock) { p.lock = true; pads.lock(i); } }); await sleep(500); pads.rm();
+    st._hnPick = false; ck.rm(); P.forEach((p, i) => { if (!p.lock) {
+      // Dejar el mando en la mesa no confirma la estimación inicial.
+      if(!p.cpu && !p.editado){p.guess=0; pads.set(i,0);}
+      p.lock = true; pads.lock(i);
+    } }); await sleep(500); pads.rm();
     camY = 5.2; setTimeout(() => { const k = st.upd.indexOf(camF); if (k >= 0) st.upd.splice(k, 1); }, 2500);
     // ---------- revelar: cuenta que sube y, si atinó, un fuego de su color en su honor ----------
     for (const [i, p] of P.entries()) { const hc = C.COLS[i]; tg.set(i, `<span class="hn-t" style="--hc:${hc}">${p.guess} <small>de</small> <b>…</b></span>`); tg.place(); await sleep(350);

@@ -517,7 +517,10 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     await F.runLoop(st, (t, dtR) => {
       slow = Math.max(0, slow - dtR);
       const proxima = tgs.find(o => !o.done && !o.shot && Math.abs(zr - o.z) < 3.6);
-      const foco = proxima ? Math.min(1, (3.6 - Math.abs(zr - proxima.z)) / 2.6) : 0;
+      // Al ganar velocidad, adelantar el inicio del enfoque sin alterar
+      // la duración del centro ni los umbrales para acertar.
+      const entrada=2.6-Math.min(.4,Math.max(0,v-8.2)*.19);
+      const foco = proxima ? Math.min(1, (3.6 - Math.abs(zr - proxima.z)) / entrada) : 0;
       // Entrar y salir con velocidad continua. En la tabla más estrecha
       // se dispone de más de 300 ms para reaccionar a la línea dorada.
       const dt = dtR * (slow > 0 ? .30 : 1 - (fallos>=2 ? .72 : .62) * foco * foco * (3 - 2 * foco));
@@ -529,7 +532,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const o = apuntar(), inW = o && Math.abs(zr - o.z) <= radio(o);
       lectura -= dtR;
       const pleno=inW && Math.abs(zr-o.z)<=centroPerfecto(o);
-      premio((hits + perf * .25) / 7, pleno ? '¡Centro!' : inW ? '¡Dispara!' : o ? 'Espera el oro' : flight ? 'En vuelo' : lectura > 0 ? mensaje : 'Al galope', !!inW);
+      premio((hits + perf * .25) / 7, pleno ? '¡Centro!' : inW ? '¡Dispara!' : o ? (zr<o.z?'¡Pasó!':zr-o.z<radio(o)+.5?'Prepara':'Espera el oro') : flight ? 'En vuelo' : lectura > 0 ? mensaje : 'Al galope', !!inW);
       const tint = pleno ? 0x72ffbd : inW ? 0xffd23a : o ? 0x54ddff : 0xffffff;
       aim.visible = aimTip.visible = !flight && !wave && !!proxima;
       // La asistencia se ve también en la mirilla. La diana nunca
@@ -560,7 +563,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
         }
       }
       if (!reduced) for (const c of flags) c.rotation.x = Math.sin(t * 3 + c.position.z) * .08;
-      cam(dtR); return zr < ZEND; });
+      cam(dtR); return zr < ZEND && !flight; });
     ready = false; off(); posture.stop();
     for (const item of fans) item.visible = true;
     bow.visible = aimTip.visible = aim.visible = false;

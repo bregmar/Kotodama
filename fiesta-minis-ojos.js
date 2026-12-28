@@ -100,8 +100,13 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); const au = r.shadowMap.autoUpdate; P.forEach((p, i) => { r.shadowMap.autoUpdate = !i; // la sombra se calcula una vez por cuadro, no en cada vista
       const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); camOf(p, w / h); r.render(sc, p.cam); }); r.shadowMap.autoUpdate = au; r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     // capa de toque y rótulos sobre cada vista (mismo lugar que el canvas)
-    const cr = st.r.domElement.getBoundingClientRect(), ov = document.getElementById('fzov'), orr = ov.getBoundingClientRect();
-    const grid = document.createElement('div'); grid.className = 'fz-split fz-ojos3'; grid.style.cssText = `inset:auto;left:${cr.left - orr.left}px;top:${cr.top - orr.top}px;width:${cr.width}px;height:${cr.height}px;--cols:${cols};--rows:${rows};z-index:6`;
+    const ov = document.getElementById('fzov');
+    const grid = document.createElement('div'); grid.className = 'fz-split fz-ojos3'; grid.style.cssText = `inset:auto;--cols:${cols};--rows:${rows};z-index:6`;
+    const ajustar = () => {
+      const cr=st.r.domElement.getBoundingClientRect(), orr=ov.getBoundingClientRect();
+      Object.assign(grid.style,{left:(cr.left-orr.left)+'px',top:(cr.top-orr.top)+'px',width:cr.width+'px',height:cr.height+'px'});
+    };
+    ajustar();
     grid.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1};position:relative;pointer-events:${p.cpu ? 'none' : 'auto'};touch-action:none"><span class="lb" style="position:absolute;left:10px;top:8px;right:10px;display:flex;gap:6px;align-items:center;font:900 16px system-ui;color:#fff;text-shadow:0 2px 4px #000a;${p.flip ? 'transform:rotate(180deg);transform-origin:50% 0;top:auto;bottom:-8px;flex-direction:row-reverse' : ''}"><img src="${C.img(S0.pl[i].c)}" style="width:30px;height:30px;object-fit:contain">${C.esc(S0.pl[i].name)}${p.cpu ? ' · CPU' : ''}<b class="sc" style="margin-left:auto;font-size:22px"></b></span></div>`).join('');
     ov.appendChild(grid); P.forEach((p, i) => { p.el = grid.children[i]; p.sc = p.el.querySelector('.sc'); });
     // de pantalla a tinta: con el centro y los ejes del ojo proyectados en la vista
@@ -120,11 +125,12 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       p.sc.textContent = aviso;
       p.sc.style.fontSize = 'clamp(12px,2vw,17px)';
     };
-    const stroke = (p, x0, y0, x1, y1) => { const g = p.ig; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0c0c0e'; g.lineWidth = BW * rnd(.94, 1.04); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); p.pen = [x1, y1]; p.dirty = true; };
+    const stroke = (p, x0, y0, x1, y1) => { const g = p.ig; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0c0c0e'; g.lineWidth = BW; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); p.pen = [x1, y1]; p.dirty = true; };
     let live = false;
-    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live) return; try { p.el.setPointerCapture(e.pointerId); } catch (_) { } last = toInk(p, e); p.down = true; stroke(p, ...last, ...last); C.tone(rnd(500, 700), 0, .05, 'sine', .03); });
-      p.el.addEventListener('pointermove', (e) => { if (!last || !p.down || !live) return; const q = toInk(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .12) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
-      const up = () => { last = null; p.down = false; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
+    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live || window.kPause?.paused || p.dedo != null) return;
+        p.dedo=e.pointerId; p.toco=true; p.gpDown=false; try { p.el.setPointerCapture(e.pointerId); } catch (_) { } last = toInk(p, e); p.down = true; stroke(p, ...last, ...last); C.tone(rnd(500, 700), 0, .05, 'sine', .03); });
+      p.el.addEventListener('pointermove', (e) => { if (!last || !p.down || !live || p.dedo!==e.pointerId || window.kPause?.paused) return; const q = toInk(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .12) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
+      const up = e => { if (e.pointerId!==p.dedo) return; p.dedo=null; last = null; p.down = false; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
     // pincel 3D: la punta va al punto de la tinta sobre el ojo (levantado si no pinta)
     const tmp = new TH.Vector3(), up = new TH.Vector3(0, 1, 0);
     const brushTo = (p, dt) => { const d = p.d, eye = d.userData.eye[1], pts = eye.userData.pts, c = eye.localToWorld(pts[0].clone()), ex = eye.localToWorld(pts[1].clone()).sub(c), ey = eye.localToWorld(pts[2].clone()).sub(c);
@@ -138,14 +144,14 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     // Mientras dure el minijuego gamepad.js deja en paz a estos jugadores (G._gpOwn); al salir, el control vuelve solo.
     const prs = (b) => !!b && (b.pressed || b.value > .5);
     G._gpOwn = (i) => grid.isConnected && !!P[i] && !P[i].cpu;
-    const padStep = (dt) => { if (!navigator.getGamepads || !G.GP) return; [...navigator.getGamepads()].filter(Boolean).forEach((gp, k) => { const i = G.GP.playerOf(k), p = i != null ? P[i] : null; if (!p || p.cpu) return;
+    const padStep = (dt) => { if (!navigator.getGamepads || !G.GP) return; [...navigator.getGamepads()].filter(Boolean).forEach((gp, k) => { const i = G.GP.playerOf(k), p = i != null ? P[i] : null; if (!p || p.cpu || p.dedo != null) return;
       const A = gp.axes, B = gp.buttons; let ax = A[0] || 0, ay = A[1] || 0; if (prs(B[14])) ax = -1; if (prs(B[15])) ax = 1; if (prs(B[12])) ay = -1; if (prs(B[13])) ay = 1;
       const m = Math.hypot(ax, ay); if (m < .15) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
       if (p.flip) { ax = -ax; ay = -ay; } // vista girada (jugador de arriba): derecha en la pantalla sigue siendo derecha
-      if (!p.gp) { p.gp = true; p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
+      if (!p.gp) { p.gp = true; if (!p.dirty && !p.toco) p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
       const paint = live && [0, 1, 2, 3, 4, 5, 6, 7].some(j => prs(B[j])), q0 = p.pen;
       // Ajuste de trazo en la banda del iris. Acompaña el contorno sin corregir la posición.
-      const borde = Math.abs(Math.hypot(q0[0] - C0, q0[1] - C0) - IR) < IR * .19;
+      const borde = Math.abs(Math.hypot(q0[0] - C0, q0[1] - C0) - (IR + 6 - BW / 2)) < IR * .15;
       const sp = IR * (paint ? (borde ? 1.18 : 1.8) : 2.6) * Math.min(1, Math.hypot(ax, ay) * 1.15);
       const q = [Math.max(C0 - IR * 1.6, Math.min(C0 + IR * 1.6, q0[0] + ax * sp * dt)), Math.max(C0 - IR * 1.6, Math.min(C0 + IR * 1.6, q0[1] + ay * sp * dt))];
       if (paint) { if (!p.gpDown) C.tone(rnd(500, 700), 0, .05, 'sine', .03); stroke(p, ...(p.gpDown ? q0 : q), ...q); if ((ax || ay) && Math.random() < .1) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); }
@@ -155,13 +161,20 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     let pre = true; (async () => { let t0 = performance.now(); while (pre) { await sleep(33); const t1 = performance.now(), dt = Math.min(.1, (t1 - t0) / 1000); t0 = t1; padStep(dt); P.forEach(p => { if (p.gp) brushTo(p, dt); }); } })(); // el pincel ya se mueve durante la cuenta
     try { await C.countdown(); } finally { pre = false; }
     const round = async duration => {
+      let ancho=st.r.domElement.width,alto=st.r.domElement.height;
       live = P.live = true; const ck = F.clock(duration);
-      await F.runLoop(st, (t, dt) => { ck.set(t); padStep(dt);
+      await F.runLoop(st, (t, dt) => { ck.set(t);
+        if(ancho!==st.r.domElement.width || alto!==st.r.domElement.height) {
+          ancho=st.r.domElement.width; alto=st.r.domElement.height;
+          ajustar();
+          P.forEach(p=>{if(p.dedo!=null){p.dedo=null;p.down=false;}});
+        }
+        padStep(dt);
         P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
           if (!p.cpu) borde(p);
           if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
         H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= duration; });
-      live = P.live = false; P.forEach(p => { p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
+      live = P.live = false; P.forEach(p => { p.dedo=null; p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
       P.forEach(p => { p.el.style.boxShadow = p.sc.style.fontSize = p.sc.textContent = ''; p.aviso = ''; });
       return P.map(score);
     };
