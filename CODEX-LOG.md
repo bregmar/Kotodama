@@ -80,6 +80,12 @@
 - Los ojos reflejan la llegada del premio y las palmas y rodillas acompañan la recogida con 17 perfiles. Separamos sonrisa y pómulos y ajustamos el apoyo de los pies.
 - Pendiente para Claude. Comprobar el apoyo y las expresiones con los modelos de cuerpo largo en iPad físico.
 
+## 2026-12-28 · [PR #797](https://github.com/bregmar/Kotodama/pull/797) · Fiesta · Voces al cruzar miradas y respuestas sonoras del paisaje
+
+- Dos gestos de voz originales por cada uno de los 18 personajes con voz. Se sincronizan con los labios, se alternan y dejan paso a los diálogos. Añade el timbre propio al recibir un goshuin.
+- El aterrizaje de las aves responde al material del tablero, la distancia y la posición de la cámara. No se altera el azar de los dados.
+- Pendiente para Claude. Integrar con los cambios de miradas y fauna para habilitar ambos eventos. Ajustar el volumen con auriculares y altavoz de iPad en una partida real.
+
 ## 2026-12-28 · [PR #777](https://github.com/bregmar/Kotodama/pull/777) · Publicación de Kotodama 2.34 (v438) · Fiesta y reparación de Matcha
 
 - Integra #769, #770, #771, #772, #773, #774, #775 y #776. Actualiza version.json y sw.js a 438. Pasaron 50 pruebas de Fiesta y la migración local de la caché desde v437 con 19 archivos verificados sin conexión. Tras detectar un error en la tercera simulación de 25 rondas se reparó Matcha y se probaron por separado sus cuatro fases, el marcador y la retirada de controles.
