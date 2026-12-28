@@ -3806,6 +3806,8 @@ const tourStamp = B => {
     <div><small>${esc(B.city)}</small><strong>${esc(B.n)}</strong></div></div>`;
 };
 const host = async (lines, at) => {
+  const anunciar=S && lines.some(x=>x?.key==='goal') && K.VOZ?.travesia && !K.VOZ.off();
+  if(anunciar)K.VOZ.preViaje?.();
   if (!S) return; const TH = T(), st = S.st; const tk = await getTanuki(); if (!S) return;
   const c = (at || st.camAt).clone(); const dir = new TH.Vector3(st.camT.x - st.camAt.x, 0, st.camT.z - st.camAt.z); if (dir.lengthSq() < .01) dir.set(0, 0, 1); dir.normalize();
   const pos = c.clone().addScaledVector(dir, 2.2); pos.y = at ? at.y : 0; tk.position.copy(pos); tk.rotation.y = Math.atan2(dir.x, dir.z); tk.scale.setScalar(.01); st.s.add(tk);
@@ -3830,7 +3832,14 @@ const host = async (lines, at) => {
     if (lines[li]?.stamp) box.insertAdjacentHTML('beforeend', tourStamp(lines[li].stamp));
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
-    const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0; V && V.hi(); RG && RG.talk(true);
+    const bienvenida=first && anunciar;
+    let V = !bienvenida && G.FZ_JUICE && G.FZ_JUICE.tanuki, typing = true, ci = 0;
+    V && V.hi(); RG && RG.talk(true);
+    if(bienvenida)K.VOZ.travesia('mapa',box).then(ok=>{
+      if(!ok && typing && box.isConnected && !window.kPause?.paused && !K.VOZ.off()){
+        V=G.FZ_JUICE?.tanuki;V?.hi();
+      }
+    });
     (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k];
       if (/[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) {
         if (V) V.syl(tx.slice(k, k + 12));
@@ -3838,6 +3847,7 @@ const host = async (lines, at) => {
       } else if (RG && /[!?.]/.test(ch)) RG.accent(ch);
       await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; RG && RG.talk(false); })();
     const res = await new Promise(r => { const go = () => { if (Date.now() - t0 < 250) return; if (typing) { typing = false; tn.forEach(([nd, tx]) => { nd.textContent = tx; }); return; } r(0); }, t0 = Date.now(); box.querySelector('.fz-hb button').onclick = (e) => { e.stopPropagation(); go(); }; box.querySelector('.fz-hb').onclick = go; const sk = box.querySelector('.fz-hskip'); if (sk) sk.onclick = (e) => { e.stopPropagation(); typing = false; r(1); }; });
+    if(bienvenida)K.VOZ.finViaje?.();
     typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); if (gi > li && !lastOne) { lastOne = true; li = gi - 1; talk = 0; continue; } break; } if (lastOne) break; talk = 0; }
   box.remove(); if (RG && TR) { RG.talk(false); RG.look(null); RG.act('bow', 1.1); await sleep(650); TR.sfx('out'); TR.puff(st, pos.clone(), 1.1); await sleep(120); tk.scale.setScalar(.01); TR.leaf(st, pos.clone().add(new TH.Vector3(0, 1.3, 0)), pos.clone().add(new TH.Vector3(-.8, 5, 0)), 600); await sleep(200); }
   else { await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); } st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));

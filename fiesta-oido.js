@@ -428,6 +428,7 @@ function paisaje(S, musica = {}) {
   const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
+  let ola=0, babor=1;
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
   let orillaAnterior=0, siguienteEco=0;
   let anterior, aviso = 0, campana = 0, toma = 0, proximaEstela = 0, proximaAve = 0;
@@ -596,6 +597,16 @@ function paisaje(S, musica = {}) {
     if (objetivo !== nivel) {
       m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
       nivel = objetivo;
+    }
+    if(st.finTravesia && st.render2){
+      // Dos orillas alternas. Al hablar el guía se retira la espuma aguda.
+      if(t>=ola){
+        ola=t+1.42+azar()*.62;babor=-babor;
+        m.roce(415,0,2.68,.121,babor*.54,.84,.75+azar()*.12);
+        m.roce(1020,.36,1.83,.063,-babor*.4,.53,.84);
+        if(!voz)m.roce(2700,.55,.73,.031,babor*.33,.24,1.22);
+      }
+      return;
     }
     // El viento cambia de oído al rodear el centro. Una cola de hojas en
     // el lado opuesto sitúa la cámara sin cubrir avisos o voces.
