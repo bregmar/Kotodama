@@ -49,6 +49,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - node tools/fiesta-parejas.js y node tools/fiesta-saldo.js. 39 cuadros controlados, salida y fallos de modelo y render. Comparativas GLB en Chromium a tres tamaños. El estudio termina con las mismas 14 geometrías, 22 texturas y 3 luces en ambas versiones.
 - Pendiente para Claude. Probar una secuencia de 2 contra 2, 3 contra 1 y empates en iPad con mandos y audio.
 
+## 2026-12-28 · [PR #840](https://github.com/bregmar/Kotodama/pull/840) · Fiesta · Pelaje, brocado, luz y reflejos en los estanques
+
+Pelaje mate con luz lateral, tejidos de olas seigaiha, latón, luz del festival y reflejos del paisaje en los estanques.
+
+- Ocho pruebas Node y 18 capturas en Chromium. En el ensayo aislado de 25 cambios de cámara se mantuvieron 12 geometrías, 3 texturas, 12 programas y 12 llamadas. Kinkaku-ji liberó las geometrías y texturas al salir.
+- Para Claude queda comparar los tonos y el movimiento del agua en Safari y medir la carga en iPad.
+
 ## 2026-12-28 · [PR #833](https://github.com/bregmar/Kotodama/pull/833) · Fiesta · Mejoras para 14 puestos individuales y siete pruebas de grupo
 
 - En Shinkansen la escena se ralentiza cerca de la estación para todos. En Sōmen caben los cuatro jugadores y se puede corregir el cuenco al comienzo. También se ajustan Hanabi, Kendama, las dos nubes y Ojito de Daruma.
