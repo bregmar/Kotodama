@@ -8,6 +8,10 @@ Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Ges
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
+## 2026-12-28 · [PR #875](https://github.com/bregmar/Kotodama/pull/875) · Fiesta · Cuatro variantes jugables y decisiones para remontar
+
+Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobre nieve en Shinkansen y empujes en el festival de sumo. Pase de remontada y elección de amuleto en la recta final. 12 partidas simuladas con tres niveles y dos tipos de entrada. El modelo de economía compara diez tableros sin los sucesos de las otras ramas. Pendiente de validación. Contrastar dificultad con familias y repetir el balance con todos los encuentros. Los vídeos de instrucciones muestran los controles clásicos.
+
 ## 2026-12-28 · [PR #863](https://github.com/bregmar/Kotodama/pull/863) · Publicación de Kotodama 2.45 (v449) · Gestos, 17 minijuegos y marcas del podio
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
