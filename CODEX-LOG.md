@@ -76,6 +76,12 @@ Encuentros de ronda con un guardián cooperativo de dos asaltos, una lluvia de e
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
 
+## 2026-12-28 · [PR #891](https://github.com/bregmar/Kotodama/pull/891) · Fiesta · El espejo de Kinkaku-ji, el último tren, los puentes del Fuji y los amuletos
+
+Kinkaku-ji abre una tercera sala con seis secuencias y pistas. El último tren de Shibuya lleva a dos islas nuevas y suma pasajeros y cuatro encargos. La floración del Fuji revela una ruta de jade sobre el lago con tres puentes alternos. El mercado flotante ofrece amuletos regionales con cupo individual en Ginkaku-ji y Kasuga.
+
+76 viajes simulados y 4.386 cuadros en fiesta-pasajes. Cinco visitas en Chromium con WebGL y tacto simulado en tres tamaños, control del guardado y 44 capturas. Queda verificar Safari, mandos físicos, sonido y comprensión de las pistas en familia.
+
 ## 2026-12-28 · [PR #877](https://github.com/bregmar/Kotodama/pull/877) · Fiesta · Galerías del espejo, último tren, plataformas del Fuji y mercado en barca
 
 Nuevas decisiones dentro del pabellón de Kinkaku-ji, pasajeros y destinos en Shibuya, saltos entre plataformas con pétalos y barcas comerciales en Ginkaku-ji y Kasuga. Recorrido automatizado de 43 viajes y 1.887 cuadros, ensayos de rutas, tacto y guardado. Pendiente de validación. Comprobar legibilidad con mando físico y el efecto de las compras en partidas familiares.
