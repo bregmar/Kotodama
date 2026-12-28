@@ -1,5 +1,5 @@
 // Kotodama: «¡Arriba la Roja!» (hata-age) rehecho. Pedido de Mario (2026-12-18): mejores gráficas, juego más largo,
-// con amagues, gana el primero en llegar a 10, marcador claro que no tape la vista, botones claros y que la cruceta
+// con amagues en tandas cortas, marcador claro que no tape la vista, botones claros y que la cruceta
 // del control sirva (izquierda = roja, derecha = blanca). Reemplaza a DUEL.hata de fiesta-minis-vs.js.
 // Escenario: tarima de festival con telón kōhaku (rojo y blanco), biombo dorado detrás de Tanuki y farolitos.
 // Los personajes levantan de verdad el brazo con la bandera (se gira el hueso del brazo después de la animación).
@@ -123,9 +123,9 @@ const DOWN = (side) => new (T().Vector3)(side * .9, -.75, .3), UP = (side) => ne
 // ---------- brazos que suben de verdad (personajes con esqueleto) ----------
 const rigOf = (mon) => { const B = {}; mon.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/^mixamorig:?/i, ''); const m = /^(Left|Right)(Arm|Hand)$/.exec(n); if (m && !B[n]) B[n] = o; }); return B.LeftArm && B.LeftHand && B.RightArm && B.RightHand ? B : null; };
 
-DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas (hata-age). Tanuki sube la bandera ROJA o la BLANCA: toca rápido el botón del mismo color (con control: izquierda roja, derecha blanca). ¡Ojo con los amagues! Si Tanuki solo amaga y tú tocas, pierdes un punto. Gana el primero en llegar a 10.', how: () => 'Botón rojo = bandera roja · botón blanco = bandera blanca',
+DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas (hata-age). Tanuki sube la bandera ROJA o la BLANCA: toca rápido el botón del mismo color (con control: izquierda roja, derecha blanca). ¡Ojo con los amagues! Si Tanuki solo amaga y tú tocas, pierdes un punto. Gana quien llegue a 6 puntos o vaya delante tras 14 rondas.', how: () => 'Botón rojo = bandera roja · botón blanco = bandera blanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, FV = V(); const { vsPads, winFx, vlook, colOf, end } = FV;
-    const prac = !!document.querySelector('#fzov .fz-practice'), TGT = prac ? 4 : 10;
+    const prac = !!document.querySelector('#fzov .fz-practice'), TGT = prac ? 4 : 6, limite = prac ? 8 : 14;
     const sc = st.newScene('#9fd3ff', '#e2f4ff', '#fffaf0'); st.setScene(sc); F.floor(sc, 0xd9c08a, 80); FV.backdrop(sc, -8);
     const upd = [], U = (f) => { upd.push(f); st.upd.push(f); };
     // ---- tarima de Tanuki: madera oscura, telón kōhaku, tapete rojo y orilla dorada ----
@@ -240,7 +240,7 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
     say(`Así subo la <b class="r">ROJA</b> ${RED}`); cue(0); await to(TF[0], 1, 380); await sleep(750); await to(TF[0], 0, 300);
     say(`Y así la <b>BLANCA</b> ${WHITE}`, 'wt'); cue(1); await to(TF[1], 1, 380); await sleep(750); await to(TF[1], 0, 300);
     say('Si solo amago… ¡no toques!', 'fk'); await to(TF[0], .4, 200); await sleep(300); await to(TF[0], 0, 240); await sleep(150); await to(TF[1], .65, 160); await sleep(200); await to(TF[1], 0, 220);
-    say(`¡El primero en llegar a <b>${TGT}</b> gana!`, 'mp'); await sleep(1300); hush();
+    say(`¡A <b>${TGT}</b> puntos o ${limite} rondas!`, 'mp'); await sleep(1300); hush();
     await C.countdown();
     const SAY = ['Aka age!', 'Shiro age!'], FAKES = ['peek', 'peek', 'high', 'body', 'call', 'both'];
     // amago: la bandera (o el cuerpo) se mueve sin subir del todo; quien toca pierde un punto
@@ -253,20 +253,23 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
       else { await Promise.all([to(TF[0], .5, 170), to(TF[1], .5, 170)]); C.tone(480, 0, .07, 'sine', .05); await sleep(220); await Promise.all([to(TF[0], 0, 220), to(TF[1], 0, 220)]); }
       await sleep(420); fake = false; cueId++; };
     let silent = 0;
-    try { while (P[0].pts < TGT && P[1].pts < TGT && rounds <= 70) {
-      sudden = rounds === 70;
+    try { while (P[0].pts < TGT && P[1].pts < TGT && rounds <= limite) {
+      sudden = rounds === limite;
       if (sudden) {
         if (P[0].pts !== P[1].pts) break;
         playing = false; say('Desempate · Sin amagos', 'mp'); await sleep(1400);
       }
+      if (!sudden && rounds===limite-1) {
+        playing=false; say('Última ronda · Sin amagos','mp'); await sleep(1000);
+      }
       rounds++; first = -1; open = false; fake = false; want = null;
       P.forEach((p,i) => { p.lock = false; aviso(i,'Mira'); }); hush(); playing = true;
       const lv = Math.max(P[0].pts, P[1].pts) / TGT; await sleep(rnd(620, 1260) * (1 - .28 * lv));
-      const s = ri(2), r = Math.random(), fp = sudden || rounds <= 2 ? 0 : .3 + .22 * lv;
+      const s = ri(2), r = Math.random(), fp = rounds >= limite || rounds <= 2 ? 0 : .28 + .14 * lv;
       if (r < fp && (P[0].pts + P[1].pts > 0 || rounds < 4)) { // ronda de amague (a veces dos seguidos)
         let kinds = FAKES.filter(k => k !== 'high' || lv > .2); await feint(kinds[ri(kinds.length)], ri(2), lv);
-        if (lv > .4 && Math.random() < .35) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
-        if (Math.random() < .5) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
+        if (lv > .4 && Math.random() < .23) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
+        if (Math.random() < .25) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
         await sleep(rnd(290, 490)); } // …y a veces sube de verdad justo después del amago
       // Solo la señal completa abre el brillo del botón. Conservar el
       // bloqueo de quien cayó en un amago hasta la próxima ronda.

@@ -67,6 +67,7 @@
 ## 2026-12-28 · [PR #832](https://github.com/bregmar/Kotodama/pull/832) · Fiesta · Ajustes de precisión, defensa y cooperación para 21 minijuegos
 
 - 15 duelos, tres pruebas de equipo y tres de grupo. Ajustes de ventana de respuesta, cambios de turno y protección frente a pulsaciones dobles. Las banderas dejan de amagar temporalmente cuando ambos se atascan.
+- Se acortaron los dos duelos más largos. Banderas se decide al alcanzar seis puntos o por ventaja en la ronda catorce. El Gato Distinto termina con tres aciertos o por ventaja en la sexta búsqueda. Se mantiene la ronda de desempate. Ambos cerraron en los tres niveles de CPU.
 - Mejoras de lectura para los barriles en vertical, la separación de residuos, las pistas del gong y los pases de Kemari. Detalle en docs/revision/fiesta-duelos446.
 
 - 21 partidas aceleradas con CPU en Chromium a 390 × 844. Sin excepciones ni indicadores residuales. Pruebas de lógica en tools/fiesta-ritmo-duelos.js, con gestos táctiles, 500 series de reciclaje y barriles y 18 000 platos de sushi.

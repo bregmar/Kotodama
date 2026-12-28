@@ -4,8 +4,8 @@
 
 | Juego | Qué cambia al jugar | Archivo |
 |---|---|---|
-| ¡Arriba la Roja! | La pista del botón acompaña la orden real durante toda la partida. Si ambos siguen a cero tras tres rondas, Tanuki deja de amagar hasta que alguien puntúe. | fiesta-minis-hata.js |
-| ¡El Gato Distinto! | La CPU espera a que la cortina descubra el dibujo. Una elección equivocada queda atenuada y repetirla ya no provoca otro bloqueo. | fiesta-minis-vs2.js |
+| ¡Arriba la Roja! | Seis puntos o ventaja en la ronda catorce, con última señal sin amagos y desempate. La pista del botón acompaña la orden real durante toda la partida. Si ambos siguen a cero tras tres rondas, Tanuki deja de amagar hasta que alguien puntúe. | fiesta-minis-hata.js |
+| ¡El Gato Distinto! | Tres aciertos o ventaja tras seis búsquedas, con desempate sin cortinas. La CPU espera a que la cortina descubra el dibujo. Una elección equivocada queda atenuada y repetirla ya no provoca otro bloqueo. | fiesta-minis-vs2.js |
 | ¡Fuera, Oni! | Un aro anticipa el giro de la máscara. Se alarga la exposición y se ignora el disparo de canto sin consumir la recarga. | fiesta-minis-vs.js |
 | ¡MEN! | La apertura de guardia enciende el destello dorado de ambos cascos. En el choque se comparan los milisegundos de reacción o la salida anticipada. | fiesta-minis3.js |
 | Avioncitos de Papel | Una guía recorre cada pista a la distancia exacta de la carga. Cambia a verde dentro del blanco y se aparta al despegar. | fiesta-minis-vs.js |

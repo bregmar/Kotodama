@@ -57,11 +57,11 @@
     'd:tronco': ['No te caigas del tronco al estanque.', 'Equilíbrate con {LR} contra el viento.', 'La flecha anuncia el viento. Tu botón indica cómo corregir.'],
     'd:sushi': ['Entrega más tablas de sushi en 50 segundos.', 'Busca la pieza resaltada en tu pedido.', 'Pulsa {A} cuando el aro se dore.', 'Un fallo te frena 2 s. Con dos piezas solo pierdes 1,4 s.'],
     'd:koma': ['Saca al otro trompo del plato.', 'Primero pulsa {LR} cuando la barra esté en lo verde para lanzar fuerte.', 'Choca con {LR}. En naranja, pulsa hacia el centro para frenar a cambio de giro.'],
-    'd:hata': ['Llega a 10 puntos primero.', 'Si Tanuki sube la bandera ROJA, pulsa {A} (o izquierda).', 'Si sube la BLANCA, pulsa {B} (o derecha).', 'Si solo amaga y pulsas, pierdes un punto.'],
+    'd:hata': ['Gana con 6 puntos o por ventaja tras 14 rondas.', 'Si Tanuki sube la bandera ROJA, pulsa {A} (o izquierda).', 'Si sube la BLANCA, pulsa {B} (o derecha).', 'Si solo amaga y pulsas, pierdes un punto.'],
     'd:kaze': ['Haz girar tus 5 molinetes primero.', 'Sigue la flecha de tu zona.', 'Desliza {DEDO} en esa dirección. Si fallas, espera y reintenta.'],
     'd:zen': ['Acércate más al número de la ronda. Son 3 rondas.', 'El reloj se oculta tras el 3. Tu botón indica el número que debes alcanzar.', 'Cuenta y pulsa {A} en la meta. Si ambos aciertan por 0,05 s o menos, los dos suman.'],
     'd:oni': ['Aguanta más tiempo sin que te atrapen.', 'Corre con {P} por el jardín.', 'Con máscara, persigue. Sin ella, esquiva de lado para ganar velocidad.'],
-    'd:maneki': ['Junta 5 aciertos antes que tu rival.', 'Encuentra al distinto en 11 s. Las cortinas se abren al final.', 'Tócalo con {DEDO}. Si tocas uno igual, tu cuadro se apaga un momento.'],
+    'd:maneki': ['Gana con 3 aciertos o por ventaja tras 6 búsquedas.', 'Encuentra al distinto en 11 s. Las cortinas se abren al final.', 'Tócalo con {DEDO}. Si tocas uno igual, tu cuadro se apaga un momento.'],
     // ---------- premios (uno solo) ----------
     's:shateki': ['Tumba todos los premios que puedas en 20 segundos.', 'Pulsa {A} al apuntar a un premio. Si aciertas en el centro, recargas antes.'],
     's:kingyo': ['Atrapa peces en 40 segundos. Tienes seis intentos.', 'Los puntos marcan el camino de la red.', 'Espera la señal «¡Atrapa!» y pulsa {A}.'],
