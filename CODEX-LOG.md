@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #831](https://github.com/bregmar/Kotodama/pull/831) · Fiesta · Reparto de Tanuki para gastar las fichas sobrantes en un dado extra
+
+- Tanuki ofrece un dado adicional por 10 fichas cada cuatro rondas desde la quinta en partidas de más de diez rondas. Solo aparece con al menos 40 fichas y si queda dinero para el sello o las galletas. Tirar gratis es la primera opción. Se mantienen los artículos de la bolsa.
+- El reparto usa la misma regla para las personas y la CPU. La pantalla muestra el coste, el precio del objetivo y el saldo posterior.
+
+- Pruebas de inventario, reserva, clic, tacto en Chromium y simulación con node tools/fiesta-economia.js --reparto --ruleta. En el modelo de 25 rondas, 500 partidas por tablero, terminan con 40 fichas o más el 46,69 % sin reparto, el 33,21 % alternando compras y el 21,53 % aceptando siempre. El modelo omite duelos, poderes y el uso de artículos comprados en tienda.
+- Para Claude queda contrastar los saldos reales en Shibuya, Kasuga y Nara y probar el menú con mando en iPad.
+
 ## 2026-12-28 · [PR #830](https://github.com/bregmar/Kotodama/pull/830) · Publicación de Kotodama 2.40 (v444) · Fiesta
 
 - Integra los PR #821 a #829 con sus nueve historiales. Álbum, conversaciones en español e inglés, rutas, ruleta, celebraciones, diez ceremonias, visitantes, diez minijuegos, materiales, foto de meta y caché de modelos. Sincroniza `version.json` y `sw.js` en v444.
