@@ -41,6 +41,13 @@ Las [cinco sorpresas y su guía de prueba](docs/revision/fiesta-sesion445/README
 - 22 simulaciones con CPU de nivel normal en Chromium, comprobación de cinco casos tras los ajustes y pruebas de mecanismos concretos con tools/fiesta-grupo446.js. Se usaron escenas controladas para las comparativas.
 - Para Claude queda medir los tiempos de reacción con mando Bluetooth y comprobar las ayudas con niños en el iPad.
 
+## 2026-12-28 · [PR #839](https://github.com/bregmar/Kotodama/pull/839) · Fiesta · Repeticiones y desenlaces propios en 17 minijuegos
+
+Cámara lenta sobre la jugada real, encuadre del contacto y cierre por modalidad. Reutiliza los 940 ms del letrero final, sin alterar el resultado.
+
+- 23 simulaciones de los 17 títulos en Chromium sin errores, 25 ciclos de repetición y capturas de Kendo en tres tamaños.
+- Para Claude queda probar el desenlace con mando y tacto a velocidad normal en Safari.
+
 ## 2026-12-28 · [PR #824](https://github.com/bregmar/Kotodama/pull/824) · Fiesta · Choque de manos, saludo del rival y firma de fuego en el podio
 
 - Los aliados celebran juntos en equipos de dos y de tres. Un rival se vuelve hacia quien ganó y lo felicita.
