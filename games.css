@@ -1385,3 +1385,14 @@ body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
 @media(max-width:600px),(max-height:520px){
  .fz-fork .fz-guia{font-size:14px;gap:6px;padding:2px 0}
 }
+
+/* Huellas del dado. El contorno marca la llegada o la próxima decisión. */
+.fz-huellas{display:flex;align-items:center;justify-content:center;padding:0 10px 8px;gap:clamp(2px,1vw,9px);flex-wrap:wrap}
+.fz-huellas i{width:23px;height:23px;position:relative;border-radius:50%;background:var(--tinta);color:white;
+  font:850 15px/23px system-ui;box-shadow:inset 0 -2px #10053547}
+.fz-huellas i:last-child{outline:2px solid var(--tinta);outline-offset:1px;margin-inline:2px;border-radius:7px}
+@media(prefers-reduced-motion:no-preference){
+  .fz-huellas i{animation:fzPisada .19s ease-out calc(var(--n)*.055s)}
+}
+@keyframes fzPisada{50%{transform:translateY(-4px)}}
+@media(max-height:510px){.fz-huellas{display:none}}

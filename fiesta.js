@@ -2967,7 +2967,8 @@ const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && awai
 const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide && !S.tideLow;
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
-  if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (!human(i) && ok.length === 1) return ok[0].b;
+  if (opts.length === 1) return opts[0].b;
+  const ok = opts.filter(o => !o.blocked);
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const lleva = nara && !!p.senbei, precio = sello();
   const guia = G.FZ_MAPA?.consejo?.(S,i,at,goals,lleva ? 0 : precio);
@@ -2979,6 +2980,16 @@ const choose = async (i, at, rem = 1) => {
     let want = L === 2 && guia && ok.find(o => o.b === guia.salida);
     if (!want && L && directas.length && !S.rev && (guia || L === 1))
       want = directas.sort((a,b) => a.d - b.d || (a.m.cost || 0) - (b.m.cost || 0))[0];
+    if(want && L===2 && !S.rev && directas.length>1){
+      // No sacrificar la compra ni cambiar a una ruta con peajes futuros
+      // desconocidos. Evitar una trampa si basta una vuelta libre igual de corta.
+      const riesgo=o=>G.FZ_ECONOMIA.riesgo(S,i,o.b,rem);
+      if(riesgo(want)>0){
+        const segura=directas.filter(o=>!o.m.cost && o.d<=want.d+1 && riesgo(o)<=0 &&
+          G.FZ_MAPA?.consejo?.(S,i,o.b,goals,lleva?0:precio)?.coste===0);
+        if(segura.length) want=segura.sort((a,b)=>a.d-b.d||riesgo(a)-riesgo(b))[0];
+      }
+    }
     const grupo = L && gratis.length ? gratis : ok;
     if (!want) want = grupo[ri(grupo.length)];
     if (want !== opts[0]) p.sx.short++;
@@ -3014,13 +3025,8 @@ const choose = async (i, at, rem = 1) => {
     return k === 'shrine' && nara ? 'Venado' : KNM[k] || 'Casilla';
   };
   opts.forEach((o,k) => {
-    const path = o.path = [o.b], cost = price(o.b), cash = p.f - cost;
-    // Incluso si solo hay una salida abierta, la siguiente elección se explica allí.
-    while (!o.blocked && path.length < rem) {
-      const nx = nexts(path[path.length-1]);
-      if (nx.length !== 1) break;
-      path.push(nx[0]);
-    }
+    const path = o.path = o.blocked ? [o.b] : G.FZ_ECONOMIA.tramo(S,o.b,rem);
+    const cost = price(o.b), cash = p.f - cost;
     o.land = path[path.length-1];
     o.cost = cost;
     o.letter = String.fromCharCode(65 + k);
@@ -3032,7 +3038,7 @@ const choose = async (i, at, rem = 1) => {
       : another ? 'Cruce en ' + pasos(path.length) : tile(o.land);
     const mark = !another && S.marks?.[o.land];
     const sealed = mark && mark.i !== i;
-    o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : sealed ? 'Sin peaje' : 'Gratis';
+    o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : G.FZ_DESPERTAR?.esPaso(S,at,o.b) ? 'Carpas · gratis' : sealed ? 'Sin peaje' : 'Gratis';
     // No prometer un destino final si hay otro cruce. Al pasar por una
     // meta se ofrece la compra, pero aún queda parte del dado por andar.
     const left = rem - path.length;
@@ -3066,10 +3072,19 @@ const choose = async (i, at, rem = 1) => {
     `<div class="fz-guia"><b style="--route:${sugerida.col}">${sugerida.letter}</b>
       <span>${goal} en ${pasos(guia.pasos)}</span>
       <strong>${guia.coste ? 'Peajes · ' + guia.coste : 'Sin peajes'}</strong></div>` : '';
+  const huellas = o => {
+    if(o.blocked || o.path.length<2) return '';
+    const marcas=o.path.map((b,j)=>{
+      const color=goals.includes(b)?'#996008':S.marks?.[b]&&S.marks[b].i!==i?'#87226d':
+        ({blue:'#16619c',red:'#b3274a',jct:'#16619c',start:'#16619c'})[S.nodes[b].k]||'#53458c';
+      return `<i style="--tinta:${color};--n:${j}">${j+1}</i>`;
+    }).join('');
+    return `<span class="fz-huellas" aria-hidden="true">${marcas}</span>`;
+  };
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
     <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
-    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${saldo(o)}`);
+    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${huellas(o)}${saldo(o)}`);
   const referencia = compara && !lleva ? `<span class="fz-meta">${nara ? '' : hudIcon('seal')}${meta} · ${precio}</span>` : '';
   const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>${pista}`;
   let wide = false;
@@ -3590,19 +3605,41 @@ const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL) retur
   const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
   focus(w); act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); if (stake) { await sleep(600); await flowF(l, w, stake); } await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana la batalla${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
 // recta final (últimas 5 rondas): reglas especiales y una ayuda pequeña al último, solo de vez en cuando y solo si va de verdad atrás
-const lastIdx = () => S.pl.map((p, i) => i).sort((a, b) => S.pl[a].lan - S.pl[b].lan || S.pl[a].f - S.pl[b].f)[0];
+const lastIdx = () => {
+  const orden=S.pl.map((p,i)=>i).sort((a,b)=>S.pl[a].lan-S.pl[b].lan||S.pl[a].f-S.pl[b].f);
+  const p=S.pl[orden[0]];
+  const ultimos=orden.filter(i=>S.pl[i].lan===p.lan && S.pl[i].f===p.f);
+  return ultimos.length===1?orden[0]:ultimos[ri(ultimos.length)];
+};
 const behind = (l) => { const a = S.pl[l], top = Math.max(...S.pl.map(p => p.lan)); return a.lan < top || Math.max(...S.pl.map(p => p.f)) - a.f >= 10; };
 const finalStretch = async () => {
   S.fin5 = { red: true, cheap: true }; sfx.fan(); S.st.confetti(S.pts[S.shrineAt].clone().setY(4), 80);
   await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Las casillas rojas quitan solo 2 fichas. ${feedB() ? '¡Lleva galletas a los ciervos!' : 'El sello baja a ' + sello() + ' fichas.'} Sigue ganando minijuegos para llegar al templo.`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
-  const l = lastIdx(), p = S.pl[l]; if (!behind(l)) return; focus(l, 6, 9); await banner(`🎁 Un empujoncito para <b>${esc(p.name)}</b> (último lugar): <b>+5 fichas</b>`, 2000); addF(l, 5); hud();
+  const l = lastIdx(), p = S.pl[l], ayuda=G.FZ_ECONOMIA.ayuda(S,l,5);
+  if (!behind(l) || !ayuda) return;
+  focus(l,6,9);
+  await banner(`<b>Un impulso para ${esc(p.name)}</b><small>+${ayuda} para ${feedB()?'las galletas':'el sello'}</small>`,2000);
+  addF(l,ayuda); hud();
 };
 const surprise = async () => {
-  const l = lastIdx(), kinds = behind(l) ? ['rain', 'shuffle', 'thief', 'dice', 'move'] : ['shuffle'], k = kinds[ri(kinds.length)]; sfx.event();
-  if (k === 'rain') { await banner(`🌧️ <b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} (último lugar) gana 4 fichas</small>`, 2000); addF(l, 4); }
+  const l=lastIdx(), ayuda=G.FZ_ECONOMIA.ayuda(S,l,4);
+  const r=S.pl.reduce((a,p,i)=>p.f>S.pl[a].f?i:a,0);
+  const traspaso=Math.min(ayuda,Math.floor((S.pl[r].f-S.pl[l].f)/2));
+  const kinds=['shuffle'];
+  if(behind(l)){
+    kinds.push('move');
+    if(S.pl[l].items.length<3) kinds.push('dice');
+    if(ayuda) kinds.push('rain');
+    if(traspaso>0) kinds.push('thief');
+  }
+  const k=kinds[ri(kinds.length)]; sfx.event();
+  if (k === 'rain') { await banner(`<b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} recibe +${ayuda}</small>`, 2000); addF(l, ayuda); }
   else if (k === 'shuffle') { await banner('🌀 <b>¡Todos cambian de lugar!</b>', 1500); const ps = S.pl.map(p => p.pos).sort(() => Math.random() - .5); S.pl.forEach((p, i) => { p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
-  else if (k === 'thief') { const r = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; if (r === l) return surprise(); await banner(`🦝 <b>¡El mapache Robin!</b><small>Le quita 4 fichas a ${esc(S.pl[r].name)} y se las da a ${esc(S.pl[l].name)}</small>`, 2400); await flowF(r, l, 4); }
-  else if (k === 'dice') { await banner(`🎲 <b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`, 1800); const p = S.pl[l]; if (p.items.length >= 3) p.items.shift(); p.items.push('dado3'); hud(); }
+  else if (k === 'thief') {
+    await banner(`<b>¡El mapache Robin!</b><small>De ${esc(S.pl[r].name)} a ${esc(S.pl[l].name)} · ${traspaso} ${traspaso===1?'ficha':'fichas'}</small>`,2400);
+    await flowF(r,l,traspaso);
+  }
+  else if (k === 'dice') { await banner(`<b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`,1800); S.pl[l].items.push('dado3'); hud(); }
   else { await banner(`⛩️ <b>¡El templo se acerca!</b><small>${esc(S.pl[l].name)} salta 3 casillas hacia el templo</small>`, 2000); const p = S.pl[l]; for (let s2 = 0; s2 < 3 && p.pos !== S.shrineAt; s2++) { const nx = S.nodes[p.pos].nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]; p.pos = nx; await hopTo(l, nx); } placeAll(); if (p.pos === S.shrineAt) await shrineStop(l); }
 };
 // premios sorpresa del final: 2 categorías al azar de 12, cada una da +1 sello

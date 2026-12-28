@@ -42,6 +42,29 @@ const precio = s => {
 const reserva = (s,p) => G.FZ_BOARDS[s.bi]?.feed && p.senbei ? 0 : precio(s);
 G.FZ_ECONOMIA = {
   precio, reserva,
+  // Una ayuda nunca paga más de lo que falta para la próxima compra.
+  ayuda(s,i,tope) {
+    const p = s.pl[i];
+    return Math.max(0,Math.min(tope,reserva(s,p)-p.f));
+  },
+  // Solo mirar casillas visibles antes de la siguiente decisión.
+  tramo(s,b,rem) {
+    const pasos=[b];
+    while(pasos.length<rem){
+      const k=pasos[pasos.length-1], nx=s.rev?s.prv[k]:s.nodes[k].nx;
+      if(nx.length!==1) break;
+      pasos.push(nx[0]);
+    }
+    return pasos;
+  },
+  riesgo(s,i,b,rem) {
+    const pasos=this.tramo(s,b,rem);
+    if(pasos.length!==rem) return 0;
+    const k=pasos[rem-1], mark=s.marks?.[k];
+    if(mark && mark.i!==i) return 5;
+    if(s.mec?.gold?.includes(k)) return -1;
+    return ({red:2,item:-1,prz:-1})[s.nodes[k].k]||0;
+  },
   // La CPU guarda el precio de la próxima compra, incluso si ya lleva
   // un paquete para el venado. El recibo humano sí cuenta el paquete actual.
   disponible: (s,p) => Math.max(0, p.f - precio(s)),
