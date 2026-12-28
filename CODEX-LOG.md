@@ -30,6 +30,11 @@
 - En Arrozal la CPU respeta la velocidad del jugador, reserva destinos y frena. En Ninjas el guardia observa posiciones y tarda en reaccionar según la dificultad. En Kanabō se completan los saltos tras la última expulsión y en Daruma el bloqueo dura lo mismo en ambas orientaciones.
 - Pendiente para Claude. Contrastar la dificultad de Ninjas en 2 contra 1 con personas y mandos reales. La pareja de CPU ganó 35 de 100 en horizontal y 44 de 100 en vertical.
 
+## 2026-12-28 · [PR #782](https://github.com/bregmar/Kotodama/pull/782) · Fiesta · Un plano continuo para el monje y una estampa de viaje
+
+- La cámara prepara la llegada antes del salto, acompaña la caligrafía según el tiempo transcurrido y termina con el saludo. La postal animada distingue los sellos de cada jugador y usa una ilustración propia según el lugar mientras carga la foto o falta conexión. Se conserva el botón de recuerdo, el salto y la opción de movimiento reducido.
+- Pendiente para Claude. Revisar el encuadre del monje en iPad durante la caligrafía completa y comparar las estampas en horizontal y vertical.
+
 ## 2026-12-27 · [PR #771](https://github.com/bregmar/Kotodama/pull/771) · Fiesta · Apoyo de las plantas, contrapeso y frenadas al caminar y correr
 
 - Se calibra la zancada de cada modelo con 16 muestras tomadas durante la carga. Los pies recuperan altura, los hombros acompañan el paso contrario y el cuerpo responde al giro y la frenada sin escalar las extremidades.
