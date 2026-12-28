@@ -263,6 +263,15 @@
       else { emocion = gesto; hasta = t + (secs || 1.65); }
     };
     const expresar = (dt, mirada, viaje) => {
+      // La respiración del reto abre la mandíbula al soltar la brasa.
+      // El sonido conserva la prioridad y el cuello sigue su resorte.
+      const reto=g.userData.frenteFiesta;
+      if(reto){
+        saludo+=(.13*reto.atento-.15*reto.pulso+.07*reto.risa-saludo)*(1-Math.exp(-dt*7));
+        arco+=(.17*reto.atento+.12*reto.risa-arco)*(1-Math.exp(-dt*6));
+        apertura+=(.43*reto.atento-apertura)*(1-Math.exp(-dt*12));
+        return;
+      }
       const evento = t < hasta && emocion;
       const pose = evento || (act && ANIMO[REACCION[act.n]]) ||
         (dado > .45 && ANIMO.ilusion) || (g.userData.gaze < -.5 && ANIMO.sad) ||

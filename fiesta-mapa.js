@@ -189,6 +189,7 @@
       if (metas.includes(k)) return meta;
       if (s.mec?.gold?.includes(k)) return 'Casilla dorada';
       if (nodos[k].k === 'mec') return G.FZ_MECA?.name?.(s,k) || 'Especial';
+      if(nodos[k].k==='bev')return G.FZ_VIAJES?.pista(s,i)||'Especial';
       return clase[nodos[k].k] || 'Casilla';
     };
     // La guía es una vista previa. No modifica la ficha, el dado ni la elección.

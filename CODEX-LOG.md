@@ -1,5 +1,31 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #849](https://github.com/bregmar/Kotodama/pull/849) · Publicación de Kotodama 2.43 (v447) · Fiesta, viajes secretos y nuestra película
+
+Integra #846, #847 y #848 con 84 capturas. Cuatro excursiones voluntarias de estrella en cinco tableros, actuaciones en duelos y equipos y una película al final de la partida. Sincroniza `version.json` y `sw.js` y conserva la caché multimedia.
+
+Pasaron 96 programas de prueba de Fiesta y la comprobación de sintaxis. En Chromium se actualizó de v446 a v447, se comprobaron los 20 archivos de código y estilo modificados sin red y el inicio en tres tamaños. Terminaron los 74 minijuegos en tres niveles de CPU en simulaciones de lógica con modelos sustituidos y sin sonido. En el ensayo prolongado de dificultad media observamos ralentización en Chromium. Los últimos cinco también pasaron en un proceso limpio. En el ensayo conjunto de Kioto se registró el descubrimiento en el álbum y el amparo del farol en la partida guardada.
+
+Para Claude y Mario quedan [las 25 rondas físicas](docs/revision/fiesta-sesion447/README.md) con sonido, mando y tacto, la temperatura y fluidez de Safari, las decisiones y los saldos al jugar en familia, la rotación de pantalla en las excursiones, la película tras reanudar y los contactos entre personajes de distintas alturas.
+
+## 2026-12-28 · [PR #848](https://github.com/bregmar/Kotodama/pull/848) · Fiesta · Cuatro viajes de estrella por el Fuji, Kioto, Nara y Shibuya
+
+Cuatro desvíos voluntarios en las estrellas de cinco tableros. El teleférico del Fuji, el desfile de Kioto, el ciervo blanco de Nara y el mirador de Shibuya usan la ficha del jugador. Tanuki da pistas y el mapa señala los viajes pendientes.
+
+Pasaron 100 viajes, 420 comprobaciones de ruta y 1.664 encuadres. [Comparativas de teléfono y tableta](docs/revision/fiesta-viajes448/README.md). Para Claude queda comprobar la orientación, los saldos y la estabilidad en Safari con mando y tacto.
+
+## 2026-12-28 · [PR #847](https://github.com/bregmar/Kotodama/pull/847) · Fiesta · Miradas, gestos y cámaras de desafío en duelos y equipos
+
+Las fichas de la partida se miran y responden con ojos, hombros y muñecas en duelos y equipos. Cámara para el hocico y la cola de Hakuryū. Se restauran los huesos al salir.
+
+Pasaron las pruebas de 19 perfiles y ocho presentaciones en Chromium con recursos estables. [Once comparativas](docs/revision/fiesta-actuacion448/README.md). Para Claude queda revisar las transiciones con dos mandos, alturas distintas y movimiento reducido en Safari.
+
+## 2026-12-28 · [PR #846](https://github.com/bregmar/Kotodama/pull/846) · Fiesta · Nuestra película reúne remontadas, metas y descubrimientos de la partida
+
+Montaje de remontadas, metas ajustadas, equipos, empates y exploradores al terminar los premios. Los fotogramas solo viven en memoria. Se ofrecen primeros planos de los personajes al recuperar una partida o si la captura pesa demasiado.
+
+Pasaron 25 ciclos simulados y una llegada por 87 ms en Carritos con captura forzada en Chromium. [Prueba y capturas](docs/revision/fiesta-cine448/README.md). Para Claude queda probar la reproducción en Safari tras una partida larga con mandos.
+
 ## 2026-12-28 · [PR #845](https://github.com/bregmar/Kotodama/pull/845) · Publicación de Kotodama 2.42 (v446) · Fiesta
 
 Integra #838 a #844 con sus 71 capturas. Incluye contactos en el podio, 17 desenlaces, materiales y reflejos, el registro familiar opcional, dos voces para la travesía, ocho encuentros de guardianes y el viaje secreto desde Sensō-ji. Se actualizaron juntos `sw.js` y `version.json` a v446. La portada anterior del RPG sigue aparte.

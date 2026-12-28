@@ -26,3 +26,109 @@
 @media(max-height:520px){.fz-fin .pn:has(.fza-libro) .ok{position:relative}}
 @media(prefers-reduced-motion:reduce){.fza-libro *{animation:none!important}}
 .fz-fin .pn .rw img{object-fit:contain;background:radial-gradient(closest-side,#ffdc9366,#ffd37500);filter:drop-shadow(0 2px 2px #130a2a)}
+
+/* Del biombo del podio al pase de la película. La cámara del final sigue
+   pintando la tarima detrás del rótulo, en el mismo contexto de la Fiesta. */
+.fz-fin.fza-en-cine{background:transparent;animation:none;padding:0;isolation:isolate}
+.fza-en-cine .pn{display:none}
+.fza-cine{position:absolute;inset:0;overflow:hidden;isolation:isolate;color:#fff9e0;
+  --luz:#ffe093;--borde:max(14px,env(safe-area-inset-left),env(safe-area-inset-right),4vmin);
+  --base:max(14px,env(safe-area-inset-bottom),3.6vmin);
+  --alto:max(16px,env(safe-area-inset-top),3.4vmin);
+  font-family:'Baloo 2','Avenir Next',system-ui,sans-serif}
+.fza-imagen,.fza-vineta,.fza-iris{position:absolute;inset:0;pointer-events:none}
+.fza-imagen canvas{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);
+  border:2px solid #ffe59e;outline:4px solid #221634c9;
+  height:auto;width:min(88vw,560px,calc(48dvh * var(--ancho)));object-fit:contain;background:#130d21;
+  border-radius:15px;box-shadow:0 8px 44px 12px #120624aa}
+.fza-imagen.fza-toma{background:radial-gradient(ellipse at 50% 42%,#6e4033da,#190f28f0 67%,#130c1e)}
+.fza-vineta{background:linear-gradient(180deg,#0d091be8,#10062200 23%,#1b0e2100 57%,#160c22e8 86%,#0d081b 100%),
+  radial-gradient(ellipse at 50% 44%,transparent 26%,#26102024 48%,#150b238c)}
+.fza-vineta:after,.fza-vineta:before{content:'';position:absolute;height:7px;left:0;right:0;
+  background:linear-gradient(to right,#583438,#f8dd8c 18%,#bd7a3e 36%,#ffedbe 57%,#a06242);border-bottom:2px solid #32122c}
+.fza-vineta:after{bottom:0;transform:rotate(180deg)}
+.fza-poster{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;padding-bottom:8vh;
+ background:radial-gradient(ellipse at 50% 42%,var(--luz) 0,#a44c56 38%,#311539 82%)}
+.fza-poster img{height:42%;width:100%;min-width:0;object-fit:contain;filter:drop-shadow(0 15px 8px #210f294d)}
+.fza-iris{background:linear-gradient(120deg,#f8a55f,#fff7c8 42%,#ffe7b4 56%,#a7404c);opacity:0}
+.fza-titulo,.fza-pasos,.fza-firma,.fza-cine nav{position:absolute;left:var(--borde);right:var(--borde)}
+.fza-titulo{top:var(--alto);display:flex;align-items:center;gap:12px;font-size:clamp(14px,2.5vmin,25px);font-weight:800;
+  text-shadow:0 2px 5px #150a21}
+.fza-titulo b{margin-left:auto;padding:3px 12px;line-height:1.3;border-radius:2em;background:#110925b8;
+  color:#ffe5a1;font-size:85%;font-variant-numeric:tabular-nums}
+.fza-titulo i{position:relative;width:1.65em;height:1.22em;box-sizing:border-box;
+  border:2px solid #ffdd8a;border-radius:4px;background:repeating-linear-gradient(90deg,#ffdd8a 0 10%,transparent 10% 18%) top left/100% 14% no-repeat,
+  repeating-linear-gradient(90deg,#ffdd8a 0 10%,transparent 10% 18%) bottom left/100% 14% no-repeat}
+.fza-titulo i:before{content:'';position:absolute;width:0;height:0;left:41%;top:24%;border-left:.36em solid #ffdd8a;border-top:.26em solid transparent;border-bottom:.26em solid transparent}
+.fza-pasos{top:calc(var(--alto) + clamp(28px,5vmin,48px));display:flex;gap:6px}
+.fza-pasos i{height:4px;background:#fceddb4f;flex:1;border-radius:4px;overflow:hidden}
+.fza-pasos i:before{content:'';display:block;height:100%;background:linear-gradient(to right,var(--luz),#fff7d4);transform-origin:left;transform:scaleX(var(--p,0))}
+.fza-firma{bottom:var(--base);right:min(34vw,354px);pointer-events:none}
+.fza-momento{display:grid;justify-items:start;animation:fza-subir .52s cubic-bezier(.23,.84,.23,1) both}
+.fza-leyenda{padding:14px clamp(16px,4vw,44px) 14px 16px;line-height:1.05;display:flex;align-items:center;gap:16px;
+  background:linear-gradient(104deg,#21132cf7,#301527ed 68%,#42212eaa);border-block:2px solid var(--luz);
+  box-shadow:inset 0 0 0 2px #351c2c55,0 8px 30px #1209216b;border-radius:0 28px 0 18px;
+  max-width:100%;box-sizing:border-box;text-shadow:0 2px 2px #14091a;overflow-wrap:anywhere}
+.fza-leyenda i{font:900 clamp(22px,3.3vmin,32px)/1 serif;flex:none;display:grid;place-items:center;writing-mode:vertical-rl;
+  background:linear-gradient(130deg,#e14938,#8b1827);transform:rotate(-5deg);padding:.24em;border:2px solid #ffddab;
+  color:#fff6d9;border-radius:6px;outline:3px solid #b82b28;text-shadow:none}
+.fza-leyenda small,.fza-leyenda b,.fza-leyenda strong{display:block}
+.fza-leyenda strong{font-size:clamp(23px,4.3vmin,44px);font-weight:900;color:#fff9de;margin:.09em 0;text-wrap:balance}
+.fza-leyenda small,.fza-leyenda b{font-weight:750;line-height:1.18;font-size:clamp(15px,2.5vmin,21px)}
+.fza-leyenda small{color:var(--luz)}
+.fza-leyenda b{color:#fbda9c}
+.fza-reparto{display:flex;gap:8px;align-items:end;padding:0 14px 8px}
+.fza-rol{position:relative;width:clamp(55px,9vmin,89px);aspect-ratio:1;background:radial-gradient(ellipse at 50% 36%,#fff1bc,var(--tono) 64%,#551a3e);
+  border:3px solid #ffe6ac;border-radius:50%;box-shadow:0 3px 0 #31132b,0 4px 14px #190a1ebb;transform:scale(.86);transform-origin:center bottom;transition:transform .24s}
+.fza-rol img{position:absolute;width:105%;height:100%;bottom:3%;left:-2.5%;object-fit:contain;
+  filter:drop-shadow(0 3px 1px #26112f44);animation:fza-saludo .6s both}
+.fza-rol.fza-actua{transform:scale(1.07);border-color:#fff6ce;box-shadow:0 0 0 3px var(--luz),0 3px 30px #ffcf6688}
+.fza-cine nav{bottom:var(--base);left:auto;display:flex;gap:9px}
+.fza-cine nav button{font:800 clamp(14px,2.05vmin,19px) 'Baloo 2',system-ui,sans-serif;
+  color:#261537;background:linear-gradient(#fff8cd,#ffc55b);border:1px solid #ffe39a;
+  border-radius:30px;min-height:46px;box-shadow:0 4px 0 #823f24;padding:8px 18px;cursor:pointer}
+.fza-cine nav button[data-ver=otro]{background:#241834cd;color:#fff4d9;box-shadow:0 4px 0 #170c22}
+.fza-cine nav button:active{transform:translateY(2px)}
+.fza-cine button:focus-visible{outline:3px solid var(--luz);outline-offset:3px}
+.fza-pie .fza-ver{background:linear-gradient(#fff2cc,#ffc360);color:#301934}
+.fza-figuras img:nth-last-child(n+3),.fza-figuras img:nth-last-child(n+3)~img{width:36%;margin:0 -4%;height:84%}
+@keyframes fza-subir{from{transform:translate3d(0,14px,0);opacity:0}}
+@media(max-width:960px) and (orientation:landscape){
+ .fza-firma{right:calc(var(--borde) + 165px)}
+ .fza-cine nav{flex-direction:column}
+ .fza-leyenda{gap:12px;padding:8px 12px}
+}
+@media(orientation:portrait){
+ .fza-firma{right:var(--borde);bottom:calc(var(--base) + 65px)}
+ .fza-momento{justify-items:center}
+ .fza-cine nav{left:var(--borde);justify-content:center}
+ .fza-leyenda{padding:12px 18px;gap:13px}
+ .fza-imagen canvas{top:38%;width:min(88vw,560px,calc(42dvh * var(--ancho)))}
+}
+@media(max-width:510px){
+ .fza-leyenda{gap:10px;padding:10px 12px}
+ .fza-leyenda strong{font-size:clamp(19px,5.1vw,24px)}
+ .fza-leyenda small,.fza-leyenda b{font-size:14px}
+ .fza-leyenda i{font-size:18px}
+ .fza-rol{width:46px}
+ .fza-pie{flex-wrap:wrap;padding:4px;gap:4px;justify-content:center}
+ .fza-pie button,.fza-pie span{font-size:13px;padding:3px 5px}
+}
+@media(max-height:510px){
+ .fza-firma{right:calc(var(--borde) + 155px)}
+ .fza-cine nav button{padding:5px 12px}
+ .fza-reparto{display:none}
+ .fza-leyenda strong{font-size:20px}
+ .fza-leyenda small,.fza-leyenda b{font-size:13px}
+ .fza-imagen canvas{top:43%;width:min(88vw,560px,calc(45dvh * var(--ancho)))}
+}
+
+.fza-remonta{display:flex;gap:.24em;padding-left:6px;transform:rotate(-6deg) translateY(-.25em);
+  font-size:clamp(15px,3vmin,26px);font-weight:900;pointer-events:none}
+.fza-remonta b{display:grid;place-items:center;width:1.9em;height:1.85em;
+  background:linear-gradient(135deg,#2b1e3e,#4c2d38);border:1px solid #ffd59d;color:#fff5d4;
+  box-shadow:0 .1em 0 #130a21,0 .18em .7em #2a101f70;
+  border-radius:.4em;animation:fza-marca .35s calc(.14s + var(--n)*.2s) cubic-bezier(.23,.9,.41,1.38) both}
+.fza-remonta b:last-child{background:linear-gradient(135deg,#ffedb5,#ffb82d 78%);color:#481820;
+  box-shadow:0 .12em 0 #a24620,0 0 .8em #ffc266c9}
+@keyframes fza-marca{from{opacity:0;transform:translateY(.42em) scale(.85)}}

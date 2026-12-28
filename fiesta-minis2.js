@@ -462,6 +462,7 @@ const llegada = async (st, P, order, cinta, L) => {
   const relleno = st.s.children.find(o => o.isHemisphereLight), luz = relleno && relleno.intensity;
   if (relleno) relleno.intensity = luz * 1.55;
   let k = 1, anterior = inicio, foto = false;
+  G.FZ_ALBUM?.carrera?.(st,'caballitos',order);
   try {
     await F.runLoop(st, t => {
       const u = Math.min(1,t / 1.08), ahora = inicio + (fin-inicio) * u * (1.6 - .6*u);

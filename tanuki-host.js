@@ -288,7 +288,15 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     if (C.look) { g.updateMatrixWorld(); const inv = M.copy(g.matrixWorld).invert(); v3.copy(C.look).applyMatrix4(inv); const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v3.x, v3.z))), pit = Math.max(-.35, Math.min(.3, -Math.atan2(v3.y - h * .65, Math.hypot(v3.x, v3.z)) * .5));
       t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
     if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
-    if (firma && expresivo) {
+    const reto=g.userData.frenteFiesta;
+    if (reto && !C.gest && !C.talk && !C.look) {
+      // Asiente con el sombrero y saluda sin separar las patas del cuerpo.
+      t.hy += 1.47 * reto.mira; t.hx += .16 * reto.pulso;
+      t.hz += .09 * reto.risa; t.tx += .05 * reto.pulso;
+      t.lz += .38 * reto.atento; t.ly -= .17 * reto.atento;
+      t.rz += .13 * reto.atento; t.cy += .16 * reto.risa;
+      espera=0;
+    } else if (firma && expresivo) {
       // Durante una pausa en el diálogo comprueba su farol. Sin objetos
       // ofrece una pata, mira al jugador y ladea el sombrero. Usar los
       // mismos resortes y topes que la conversación para poder interrumpirlo.

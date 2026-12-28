@@ -153,3 +153,42 @@
 .fz-ban .kc-bi{width:1.4em;height:1.4em}
 .fz-ban .big .kc-bi{width:.9em;height:.9em;vertical-align:-.1em}
 .fz-cs-dice .kc-big{display:block;width:1em;height:1em;margin:0 auto}
+
+/* Las entradas 3D de Fiesta comparten el estudio del podio. Los retratos
+   de Arena y las imágenes de respaldo conservan el montaje anterior. */
+.kc-vs.fz-actores .kc-side{--tinta:var(--a);--foco:22%;
+  background:radial-gradient(ellipse 35% 70% at var(--foco) 56%,color-mix(in srgb,var(--tinta) 64%,#fff5c8),var(--tinta) 53%,color-mix(in srgb,var(--tinta) 40%,#220e30) 100%)}
+.kc-vs.fz-actores .kc-r{--tinta:var(--b);--foco:78%}
+.kc-side.fz-frente .kc-pic{visibility:hidden}
+.kc-side.fz-frente::before{content:"";position:absolute;left:var(--foco);top:50%;width:min(43vw,69vh);aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;background:repeating-radial-gradient(closest-side,#fff7d60d 0 4.5%,#fff7d650 4.6% 4.8%,transparent 4.9% 6.8%);
+  border:1px solid #ffeab777;box-shadow:0 0 0 6px #ffdfaa55,0 0 0 7px #ffefcc80,inset 0 0 6vmin #ffe7a750}
+.kc-vs.fz-actores .kc-strk i{height:1px;opacity:.36!important}
+.kc-vs.fz-actores .kc-kan{font-size:min(62vh,42vw);opacity:.095}
+.kc-vs.fz-actores .kc-vstx{font-size:min(21vmin,16vw,190px)}
+.kc-vs.fz-actores .kc-sw{width:16vmin;height:48vmin;margin:-15.36vmin 0 0 -8vmin}
+.kc-vs.fz-actores .kc-title{bottom:3%;padding:1vmin 4vmin;max-width:62vw;text-align:center;white-space:normal}
+.kc-vs.fz-actores .kc-title b{font-size:min(4.1vmin,34px);letter-spacing:.1em}
+.kc-vs.fz-actores .kc-title small{font-size:min(3.1vmin,23px);letter-spacing:.025em}
+.kc-side .fz-reto{position:absolute;left:var(--foco);top:50%;width:min(49vw,77vh);height:auto;aspect-ratio:1;
+  transform:translate(-50%,-50%);filter:drop-shadow(0 .8vmin .5vmin #1c113647);pointer-events:none}
+.kc-vs.fz-actores .kc-nm{top:auto;bottom:4%;max-width:32%;z-index:1;gap:.42vmin;
+  border:1px solid #ffe19b;border-inline-width:.58vmin;border-radius:.48em .1em;background:linear-gradient(165deg,#3c2749f5,#100b26f7 88%);box-shadow:0 .55vmin 0 #3b1926a8;padding:.95vmin 2.5vmin}
+.kc-vs.fz-actores .kc-nm b{font-size:min(5vmin,48px);max-width:100%}
+.kc-vs.fz-actores .kc-nm small{font-size:clamp(11px,2.15vmin,18px)}
+@media(max-aspect-ratio:20/21){
+ .kc-port.fz-actores .kc-side{--foco:31%;--base:23%;
+  background:radial-gradient(ellipse 75% 36% at var(--foco) var(--base),#ffdbad,color-mix(in srgb,var(--tinta) 92%,#fff) 46%,color-mix(in srgb,var(--tinta) 45%,#1e112f) 99%)}
+ .kc-port.fz-actores .kc-r{--foco:69%;--base:72%}
+ .kc-port.fz-actores .kc-side::before{width:min(59vw,35vh);top:var(--base)}
+ .kc-port.fz-actores .kc-side .fz-reto{width:min(68vw,38vh);top:var(--base)}
+ .kc-port.fz-actores .kc-nm{top:18%;bottom:auto;max-width:37%}
+ .kc-port.fz-actores .kc-r .kc-nm{top:auto;bottom:23%}
+ .kc-port.fz-actores .kc-title{bottom:calc(1.25% + env(safe-area-inset-bottom,0px));max-width:94vw;width:max-content}
+ .kc-port.fz-actores .kc-vstx{font-size:min(24vmin,162px)}
+}
+@media(min-aspect-ratio:20/21){
+ .kc-vs.fz-actores .kc-l .kc-nm{left:max(4%,calc(env(safe-area-inset-left,0px) + 1vmin))}
+ .kc-vs.fz-actores .kc-r .kc-nm{right:max(4%,calc(env(safe-area-inset-right,0px) + 1vmin))}
+ .kc-vs.fz-actores .kc-nm{max-width:28%}
+}

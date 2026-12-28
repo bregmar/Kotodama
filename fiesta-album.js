@@ -20,28 +20,40 @@
   }
   function reto(s, id, orden) {
     const a=datos(s), puntos=orden?.sc;
-    if(!a || !orden || orden.length<2 || !Array.isArray(puntos) || !puntos.slice(0,2).every(Number.isFinite))return;
+    if(!a || !orden || orden.length<2 || !Array.isArray(puntos) || puntos.length!==orden.length ||
+       !puntos.slice(0,2).every(Number.isFinite)){
+      seleccionar(s,id,null,false);
+      return;
+    }
     const [x,y]=puntos, margen=Math.abs(x-y);
-    if(!margen){travesura(s,orden[0],'empate',orden[1]);return;}
+    if(!margen){
+      const empatados=orden.filter((_,j)=>puntos[j]===x);
+      travesura(s,orden[0],'empate',...empatados.slice(1));
+      seleccionar(s,id,orden[0],false);
+      return;
+    }
     // Se compara la diferencia relativa, sin confundir los milisegundos de una carrera con puntos.
-    const tiempo=id==='carritos' && x>=55000 && y>=55000;
-    const diferencia=margen/(tiempo?Math.max(1,100000-y):Math.max(1,Math.abs(x),Math.abs(y)));
-    if(!a.ajustada||diferencia<a.ajustada.diferencia)
+    const tiempo=(id==='carritos' && x>=55000 && y>=55000) ||
+      (id==='caballitos' && x<=0 && y<=0 && x>-60000 && y>-60000);
+    const diferencia=margen/(tiempo?Math.max(1,id==='carritos'?100000-y:-y):Math.max(1,Math.abs(x),Math.abs(y)));
+    const mejor=!a.ajustada||diferencia<a.ajustada.diferencia;
+    seleccionar(s,id,orden[0],mejor);
+    if(mejor)
       a.ajustada={i:orden[0],j:orden[1],r:s.round,id,diferencia,ms:tiempo?margen:0};
   }
   const anecdotas={
     equipo:['¡Menudo equipo!',1], empate:['¡Como dos gotas de agua!',2],
     vuelo:['Un viaje en estrella',3], zorro:['¡Por ahí va el zorro!',4], solo:['¡Uno contra todos!',5]
   };
-  function travesura(s,i,tipo,j) {
+  function travesura(s,i,tipo,j,h,l) {
     const a=datos(s), nivel=anecdotas[tipo]?.[1];
-    if(a && nivel && nivel>(a.risa?.nivel||0)) a.risa={i,j,r:s.round,tipo,nivel};
+    if(a && nivel && nivel>(a.risa?.nivel||0)) a.risa={i,j,h,l,r:s.round,tipo,nivel};
   }
   function lista(s){
     const a=s.album||{}, recuerdos=[];
     function foto(k,ev,titulo,detalle){
       if(!ev || !Number.isInteger(ev.i)||!s.pl[ev.i])return;
-      const elenco=[ev.i,ev.j].filter(i=>Number.isInteger(i)&&s.pl[i]);
+      const elenco=[ev.i,ev.j,ev.h,ev.l].filter(i=>Number.isInteger(i)&&s.pl[i]);
       recuerdos.push({k,elenco,r:ev.r,titulo,detalle});
     }
     const u=a.subida, f=a.ajustada, b=a.risa;
@@ -52,6 +64,11 @@
       zorro:'La visita más traviesa',vuelo:'Un atajo entre destellos',solo:'Victoria en solitario',
       empate:'Compartieron el primer puesto',equipo:'Ganaron juntos'
     }[b.tipo]);
+    // Un mismo lugar puede haberlo descubierto toda la familia en rondas distintas.
+    for(const ev of Array.isArray(a.lugares)?a.lugares:[]) {
+      if(ev?.bi===s.bi && Object.prototype.hasOwnProperty.call(lugares,ev.id))
+        foto(ev.id,ev,...lugares[ev.id]);
+    }
     return recuerdos;
   }
   function mostrar(s,contenedor,retrato){
@@ -74,7 +91,8 @@
         img.onerror=()=>{img.onerror=null;img.src=G._fzImg(jugador.c);};
         figuras.append(img);
       }
-      const lineas=['Álbum familiar · Ronda '+f.r, f.titulo,f.detalle,p.map(j=>j.name).join(f.k==='meta'?' frente a ':' y ')];
+      const nombres=p.map(j=>j.name);
+      const lineas=['Álbum familiar · Ronda '+f.r, f.titulo,f.detalle,f.k==='meta'?nombres.join(' frente a '):unir(nombres)];
       Array.from(hoja.lastElementChild.children).forEach((e,i)=>e.textContent=lineas[i]);
       album.querySelector('.fza-pie span').textContent=(pagina+1)+' de '+serie.length;
       boton.textContent=serie.length===1?'Volver a ver':pagina===serie.length-1?'Volver al inicio':'Siguiente recuerdo';
@@ -89,6 +107,360 @@
     };
     pintar();
     botonFin.before(album);
+    if(cine()){
+      const ver=document.createElement('button');
+      ver.type='button';ver.textContent='Ver película';ver.className='fza-ver';
+      album.querySelector('.fza-pie span').after(ver);
+      ver.onclick=()=>pelicula(s,contenedor,serie,retrato);
+      if(!G.FZ_FINAL?._U?.skip)ver.onclick();
+    }
   }
-  G.FZ_ALBUM={puestos,reto,travesura,lista,mostrar};
+  const lugares={
+    fuji:['El mar de nubes','Al amanecer, sobre el Fuji'],
+    kyoto:['El desfile de los cien espíritus','Los faroles de Kioto'],
+    nara:['El ciervo blanco','Al pie del árbol milenario'],
+    shibuya:['Tokio desde las alturas','Fuegos en la azotea de Shibuya'],
+    miyajima:['La isla de la grulla','El torii de Miyajima']
+  };
+  const cine=()=>activo() && localStorage.kFzPelicula!=='0' && localStorage.kCine!=='0'
+    && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function descubrir(s,i,id){
+    const a=datos(s);
+    if(!a||!Number.isInteger(i)||!s.pl[i]||!Object.prototype.hasOwnProperty.call(lugares,id))return;
+    const visitas=a.lugares ||= [];
+    if(visitas.some(v=>v.i===i && v.id===id && v.bi===s.bi))return;
+    const primera=!visitas.some(v=>v.id===id);
+    visitas.push({i,id,r:s.round,bi:s.bi});
+    if(primera)grabar(s,id,i);
+  }
+  // Tres tiras y, durante una llegada, una candidata en memoria. Cada una
+  // ocupa a lo sumo 12 x 43 000 píxeles. Los personajes del podio toman el
+  // relevo si el jugador gira la pantalla, reanuda o hay presión gráfica.
+  const tiras=new WeakMap();
+  const liberar=c=>{if(c?.cv)c.cv.width=c.cv.height=0;};
+  function poner(st,clave,clip){
+    let clips=tiras.get(st);
+    if(!clips)tiras.set(st,clips={});
+    liberar(clips[clave]);
+    clips[clave]=clip;
+  }
+  function soltar(st){
+    st.finPelicula?.();
+    st.filmando=null;
+    Object.values(tiras.get(st)||{}).forEach(liberar);
+    tiras.delete(st);
+  }
+  function cinta(st,w,h,k,i,r,id){
+    if(!st || !cine() || st.dead || st.lk?.bajoPresion?.() || document.hidden ||
+      localStorage.kFzRepetir==='0' || localStorage.kFzRepeticion==='0')return;
+    const factor=Math.min(1,390/Math.max(w,h),Math.sqrt(43000/(w*h)));
+    w=Math.floor(w*factor);h=Math.floor(h*factor);
+    if(!(w>=88 && h>=88))return;
+    const cv=document.createElement('canvas');
+    cv.width=w*4;cv.height=h*3;
+    const ctx=cv.getContext('2d',{alpha:false});
+    if(ctx)return {cv,ctx,w,h,k,i,r,id,n:0};
+  }
+  function copiar(c,fuente,x,y,w,h){
+    c.ctx.drawImage(fuente,x,y,w,h,c.n%4*c.w,(c.n>>2)*c.h,c.w,c.h);
+    c.n++;
+  }
+  // Solo se graba al final de los cuadros solicitados. El lienzo WebGL
+  // sigue visible, sin preserveDrawingBuffer ni lecturas de píxeles a JS.
+  function grabar(s,k,i,id){
+    const st=s.st, fuente=st?.r?.domElement;
+    if(!fuente||st.filmando)return;
+    try {
+      const {width:w,height:h}=fuente, escena=st.s, pintar=st.render2;
+      const c=cinta(st,w,h,k,i,s.round,id);
+      if(!c)return;
+      const clave=id?'candidata':k==='zorro'?'risa':'viaje';
+      poner(st,clave,c);
+      let ultimo=-Infinity,lentas=0;
+      function cancelar(){
+        st.filmando=null;
+        poner(st,clave,null);
+      }
+      st.filmando=t=>{
+        try {
+          if(t-ultimo<78)return;
+          if(st.s!==escena || st.render2!==pintar || document.hidden || window.kPause?.paused ||
+             fuente.width!==w || fuente.height!==h || st.lk?.bajoPresion?.() || (c.n && t-ultimo>240))
+            return cancelar();
+          const inicio=performance.now();
+          copiar(c,fuente,0,0,w,h);
+          const ms=performance.now()-inicio;
+          if(ms>10 || (ms>3 && ++lentas>=2))return cancelar();
+          ultimo=t;
+          if(c.n===12)st.filmando=null;
+        }catch(_){cancelar();}
+      };
+    }catch(_){ /* La aventura nunca depende de la captura. */ }
+  }
+  function zorro(s,i){
+    if(s.album?.risa?.tipo==='zorro' && s.album.risa.r===s.round && s.album.risa.i===i)
+      grabar(s,'zorro',i);
+  }
+  function carrera(st,id,orden){
+    const s=G._fz?.();
+    if(s?.st!==st || !st.toma || !orden?.length || s.test)return;
+    grabar(s,'meta',orden[0],id);
+  }
+  function jugada(st,M,pl,fuente,w,h,n){
+    // Reutilizar el anillo de la repetición del minijuego. No se graba
+    // en los entrenamientos ni se vuelve a leer la pantalla del tablero.
+    const s=G._fz?.();
+    if(!s || s.st!==st || pl!==s.pl || s.test)return;
+    const id=Object.keys(G.FZ_MINI||{}).find(key=>G.FZ_MINI[key]===M);
+    if(!id || id==='carritos'||id==='caballitos')return;
+    let c;
+    try {
+      c=cinta(st,w,h,'meta',null,s.round,id);
+      if(!c)return;
+      const pasos=Math.min(n,15),limite=Math.min(12,pasos);
+      for(let j=0;j<limite;j++){
+        const k=(n-pasos+Math.round(j*(pasos-1)/(limite-1)))%16;
+        copiar(c,fuente,k%4*w,(k>>2)*h,w,h);
+      }
+      poner(st,'candidata',c);
+    }catch(_){liberar(c);}
+  }
+  function seleccionar(s,id,ganador,mejor){
+    const clips=tiras.get(s?.st), c=clips?.candidata;
+    if(!c || c.id!==id || c.r!==s.round)return;
+    clips.candidata=null;
+    if(mejor && c.n>=8){
+      c.i=ganador;
+      poner(s.st,'meta',c);
+    }else liberar(c);
+  }
+  function montaje(s,serie){
+    const clips=tiras.get(s.st)||{};
+    // Una secuencia por escenario, con todas las plazas que lo vieron.
+    // En el álbum sí quedan las rondas de cada descubrimiento por separado.
+    const escenas=[];
+    for(const f of serie){
+      const viaje=!!lugares[f.k];
+      const previa=viaje && escenas.find(e=>e.k===f.k);
+      if(previa){previa.elenco.push(...f.elenco);previa.varias=true;continue;}
+      const c=viaje?clips.viaje:f.k==='meta'?clips.meta:clips.risa;
+      const usar=c && c.k===f.k && c.r===f.r && c.i===f.elenco[0] && c.n>=8 && c.cv.width;
+      escenas.push({...f,elenco:f.elenco.slice(),clip:usar?c:null});
+    }
+    // El viaje ya incluye el instante de abrir la estrella.
+    return escenas.filter(f=>f.k!=='vuelo'||!escenas.some(e=>lugares[e.k] &&
+      e.elenco.includes(f.elenco[0]) && (e.r===f.r || e.varias))).sort((a,b)=>a.r-b.r);
+  }
+  // Primer plano de cada protagonista en el escenario de la final.
+  // Se presta la cámara, no se cambian la posición ni los huesos de la ficha.
+  function objetivo(s){
+    const ctx=s.finCtx,st=s.st;
+    if(!ctx?.mons?.length || st?.s!==ctx.sc || !ctx.idle)return;
+    const {camP:p,camT:t,camAt:a}=st;
+    const camara=[p,t,a],antes=camara.map(v=>v.clone());
+    const dir=G.FZ_FINAL?._U;
+    ctx.idle=false;
+    dir?.tagsOn(false);
+    let cara,ancho,alto,yaw,signo;
+    return {
+      retrato(f,j){
+        const i=f.elenco[j],m=ctx.mons[i];
+        if(!m)return;
+        cara=m;
+        ancho=m.userData.flyer || s.pl[i].c?.pj==='hakuryu' ? 3.65 : 2.45;
+        alto=m.userData.h||1.4;
+        signo=m.position.x>0?-1:1;
+        yaw=signo*(ancho>3 ? .21 : .13);
+        const ganador=f.k!=='meta'||!j;
+        const gesto=f.k==='zorro'?'wave':f.k==='salto'?'fist':ganador?'cheer':'wave';
+        G.FZK?.act?.(m,m.userData.has?.(gesto)===false?'cheer':gesto,1.85);
+        m.userData.saludo?.(ganador);
+      },
+      mover(u){
+        if(!cara)return;
+        const q=1-(1-u)**3,angulo=yaw+signo*(q-.5)*.23;
+        const tan=Math.tan(st.cam.fov*Math.PI/360);
+        const d=Math.max((alto*2.03+.34)/(2*tan),ancho/(2*tan*st.cam.aspect));
+        const r=d*(1.15-.14*q);
+        a.copy(cara.position);
+        a.y+=alto*.31;
+        if(ancho>3)a.x-=.12;
+        p.set(a.x+Math.sin(angulo)*r,a.y+.7+.28*(1-q),a.z+Math.cos(angulo)*r);
+        t.copy(p);
+      },
+      fin(){
+        camara.forEach((v,i)=>v.copy(antes[i]));
+        dir?.tagsOn(true);
+        ctx.idle=true;
+      }
+    };
+  }
+  const emblemas={
+    salto:['逆転','#ffab5c'],meta:['決勝','#6fe3ed'],zorro:['狐','#ff9667'],vuelo:['星','#ffc35f'],
+    empate:['結','#8aebd5'],equipo:['絆','#eab6ff'],solo:['力','#ffc873'],
+    fuji:['富士','#ffce81'],kyoto:['百鬼','#fc8a88'],nara:['鹿','#9ee7ac'],shibuya:['夜','#dcb4ff'],miyajima:['島','#84e6e8']
+  };
+  const unir=n=>n.length<2?n[0]:n.slice(0,-1).join(', ')+' y '+n.at(-1);
+  function pelicula(s,contenedor,serie,retrato){
+    const mesa=contenedor.querySelector('.pn'),tomas=montaje(s,serie);
+    if(!mesa||!tomas.length||contenedor.querySelector('.fza-cine'))return;
+    const sala=document.createElement('section');
+    sala.className='fza-cine';sala.setAttribute('role','dialog');
+    sala.setAttribute('aria-modal','true');sala.setAttribute('aria-label','Película de la partida');
+    sala.innerHTML='<div class="fza-imagen"></div><div class="fza-vineta"></div>'+
+      '<div class="fza-titulo"><i></i><span>Nuestra película</span><b></b></div>'+
+      '<div class="fza-pasos"></div><div class="fza-firma" aria-live="polite"></div>'+
+      '<nav><button type="button" id="go" data-ver="otro">Siguiente</button><button type="button" data-ver="salir" id="no">Ver resultados</button></nav>'+
+      '<div class="fza-iris"></div>';
+    const imagen=sala.firstElementChild, firma=sala.querySelector('.fza-firma'), marcas=sala.querySelector('.fza-pasos');
+    const saltar=sala.querySelector('[data-ver=salir]'),otro=sala.querySelector('[data-ver=otro]');
+    for(const _ of tomas)marcas.appendChild(document.createElement('i'));
+    const barras=Array.from(marcas.children);
+    let escena=-1,tiempo=0,anterior,raf,cerrado=false,plano,cam,fotograma,visible,actor;
+    const fin=()=>{
+      if(cerrado)return;
+      cerrado=true;
+      cancelAnimationFrame(raf);
+      sala.remove();mesa.removeAttribute('inert');
+      contenedor.classList.remove('fza-en-cine');
+      document.removeEventListener('keydown',tecla);
+      if(s.st?.finPelicula===fin)s.st.finPelicula=null;
+      cam?.fin();
+      K.VOZ?.callar?.();
+    };
+    const tecla=e=>{if(e.key==='Escape' && !window.kPause?.paused)fin();};
+    function protagonistas(f,j) {
+      actor=j;
+      cam?.retrato(f,j);
+      const frames=firma.querySelectorAll('.fza-rol');
+      frames.forEach((m,z)=>m.classList.toggle('fza-actua',j===z));
+    }
+    function pasar(){
+      try{
+        if(cerrado||++escena>=tomas.length)return fin();
+        tiempo=0;
+        plano=tomas[escena];
+        const f=plano, n=f.elenco.map(i=>s.pl[i].name);
+        K.VOZ?.callar?.();
+        const [sello,tinta]=emblemas[f.k];
+        sala.style.setProperty('--luz',tinta);
+        sala.dataset.escena=f.k;
+        sala.querySelector('.fza-titulo b').textContent=(escena+1)+' / '+tomas.length;
+        otro.hidden=escena===tomas.length-1;
+        saltar.classList.toggle('ktv-main',otro.hidden);
+        barras.forEach((bar,i)=>bar.style.setProperty('--p',i<escena?1:0));
+        const iris=sala.lastElementChild;
+        iris.animate?.([{opacity:.95},{opacity:0}],{duration:380,easing:'ease-out'});
+        const leyenda=document.createElement('div');
+        leyenda.className='fza-momento';
+        leyenda.innerHTML='<div class="fza-reparto"></div><div class="fza-leyenda"><i></i><div><small></small><strong></strong><b></b></div></div>';
+        const reparto=leyenda.firstElementChild;
+        for(const i of f.elenco){
+          const p=s.pl[i],el=document.createElement('div'),img=new Image();
+          el.className='fza-rol';el.style.setProperty('--tono',G._fzCOLS?.[i]||'#ffd678');
+          img.alt='';img.src=retrato(p.c);
+          img.onerror=()=>{img.onerror=null;img.src=G._fzImg(p.c);};
+          el.append(img);reparto.append(el);
+        }
+        const datos=leyenda.lastElementChild;
+        // El abanico enseña únicamente las plazas ganadas en esa remontada.
+        if(f.k==='salto'){
+          const u=s.album.subida;
+          const pasos=document.createElement('div');
+          pasos.className='fza-remonta';pasos.setAttribute('aria-hidden','true');
+          for(let i=u.antes;i>=u.lugar && i>0 && i<=4;i--){
+            const b=document.createElement('b');
+            b.textContent=i+'.º';
+            b.style.setProperty('--n',u.antes-i);
+            pasos.append(b);
+          }
+          reparto.append(pasos);
+        }
+        datos.querySelector('i').textContent=sello;
+        datos.querySelector('small').textContent=(f.varias?'Exploradores':'Ronda '+f.r)+' · '+
+          (f.k==='meta'?n.join(' frente a '):unir(n));
+        datos.querySelector('strong').textContent=f.titulo;
+        datos.querySelector('b').textContent=f.detalle;
+        firma.replaceChildren(leyenda);
+        imagen.replaceChildren();visible=null;imagen.style.opacity='1';
+        imagen.classList.remove('fza-toma');
+        if(f.clip){
+          const c=f.clip,pantalla=document.createElement('canvas');
+          pantalla.width=c.w;pantalla.height=c.h;
+          const ctx=pantalla.getContext('2d',{alpha:false});
+          if(ctx){
+            pantalla.style.setProperty('--ancho', c.w/c.h);
+            imagen.classList.add('fza-toma');
+            imagen.append(pantalla);
+            fotograma=-1;
+            visible=k=>{
+              if(k===fotograma)return;
+              ctx.drawImage(c.cv,k%4*c.w,(k>>2)*c.h,c.w,c.h,0,0,c.w,c.h);
+              fotograma=k;
+            };
+            visible(0);
+          }
+        }
+        if(!cam && !visible){
+          const poster=document.createElement('div');
+          poster.className='fza-poster';
+          for(const el of reparto.querySelectorAll('img'))poster.append(el.cloneNode());
+          imagen.prepend(poster);
+        }
+        protagonistas(f,0);
+        G.FZ_FINAL?.snd?.whoosh?.();
+        G.FZ_FINAL?.snd?.taiko?.(.07,.32);
+        const narrar=['salto','meta','zorro','equipo'].includes(f.k);
+        if(narrar)K.VOZ?.dialogo?.(f.k,leyenda,true)?.catch(()=>{});
+        else if(lugares[f.k])G.FZ_FINAL?.snd?.chime?.(.14);
+      }catch(_){fin();}
+    }
+    function rodar(t){
+      try{
+        if(cerrado||!sala.isConnected||s.st?.dead)return fin();
+        const dt=Math.min(100,t-(anterior??t));anterior=t;
+        if(!document.hidden && !window.kPause?.paused){
+          tiempo+=dt;
+          const reparto=plano.k==='meta'?1:plano.elenco.length;
+          const duracion=Math.max(3800,(visible?1350:0)+reparto*1250);
+          if(tiempo>=duracion){
+            pasar();
+            if(!cerrado)raf=requestAnimationFrame(rodar);
+            return;
+          }
+          const u=tiempo/duracion;
+          barras[escena].style.setProperty('--p',u);
+          // Abrimos en la toma real, frenamos en el contacto y encadenamos
+          // el gesto de regreso al escenario. En móvil se conserva todo el plano.
+          if(visible){
+            const k=Math.min(1,tiempo/1290);
+            visible(Math.round((plano.clip.n-1)*k*(1.37-.37*k)));
+            if(cam)imagen.style.opacity=Math.max(0,Math.min(1,(1650-tiempo)/360));
+          }
+          const tramo=visible?1350:0;
+          const avance=Math.max(0,(tiempo-tramo)/(duracion-tramo));
+          const j=Math.min(reparto-1,Math.floor(avance*reparto));
+          if(j!==actor){
+            sala.lastElementChild.animate?.([{opacity:.69},{opacity:0}],{duration:230});
+            protagonistas(plano,j);
+          }
+          cam?.mover(avance*reparto-j);
+        }
+        raf=requestAnimationFrame(rodar);
+      }catch(_){fin();}
+    }
+    try{
+      contenedor.classList.add('fza-en-cine');
+      mesa.setAttribute('inert','');
+      contenedor.append(sala);
+      document.addEventListener('keydown',tecla);
+      if(s.st)s.st.finPelicula=fin;
+      otro.onclick=pasar;
+      saltar.onclick=fin;
+      cam=objetivo(s);
+      pasar();
+      if(!cerrado)raf=requestAnimationFrame(rodar);
+    }catch(_){fin();}
+  }
+  G.FZ_ALBUM={puestos,reto,travesura,lista,mostrar,descubrir,zorro,jugada,carrera,soltar};
 })();

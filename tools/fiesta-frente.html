@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Ensayo del cara a cara</title>
+<link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="cine.css">
+<link rel="stylesheet" href="fiesta-equipos.css">
+<link rel="stylesheet" href="fiesta-resultados.css">
+<link rel="stylesheet" href="botones.css">
+<style>
+ @font-face{font-family:'Baloo 2';font-weight:400 900;src:url('fonts/baloo2.woff2')}
+ *{box-sizing:border-box;min-width:0}
+ :root{--green:#3cc47c;--green2:#27a362}
+ button{font:inherit;color:inherit;border:0;background:none}
+ .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 22px;border-radius:18px;font-weight:800;font-size:18px;background:var(--green);color:#fff;box-shadow:0 5px 0 var(--green2)}
+ body{margin:0;background:#1d1242;color:#fff;font:18px system-ui}
+ main{max-width:620px;margin:10vh auto;padding:20px}
+ main button{padding:12px;margin:6px;border:0;border-radius:15px;font:bold 16px system-ui}
+</style>
+<main>
+ <h1>Entradas de Fiesta</h1>
+ <output>Selecciona la presentación</output>
+ <div>
+  <button onclick="abrir(['kodama','hakuryu'])">Duelo</button>
+  <button onclick="abrir(['samurai','zumian'])">Samurái y Zumian</button>
+  <button onclick="abrir(['neko','kitsune','ryu','hakuryu'],3)">3 contra 1</button>
+  <button onclick="abrir(['grulla','kappa','tanuki','tengu'],2)">2 contra 2</button>
+  <button onclick="abrir(['fenix','monje','komaa'],2)">2 contra 1</button>
+ </div>
+</main>
+<script>window.K={games:{}};</script>
+<script src="vendor/three.js"></script><script src="caras.js"></script>
+<script src="fiesta-boards.js"></script><script src="fiesta-rig.js"></script>
+<script src="fiesta.js"></script><script src="fiesta-anim.js"></script>
+<script src="fiesta-hakuryu.js"></script><script src="fiesta-zancada.js"></script>
+<script src="fiesta-look.js"></script><script src="tanuki-host.js"></script>
+<script src="cine.js"></script><script src="fiesta-equipos.js"></script>
+<script src="fiesta-resultados.js"></script>
+<script>
+'use strict';
+const G=K.games, st={}, board=new THREE.Scene(), s={st,pl:[],board,round:3};
+const salida=document.querySelector('output');
+const modelos=new Map();
+G._fz=()=>s;
+let ocupado=false;
+async function cargar(ids) {
+  for(const id of ids){
+    if (modelos.has(id)) continue;
+    const c={pj:id},obj=await (id==='tanuki'?G.FZ_TANUKI3D(1.47):G.FZK.makeMon(c,1.4));
+    if(!obj || (id!=='tanuki' && obj.userData.pj!==id))throw Error('No se cargó '+id);
+    if(id==='tanuki'){obj.userData.pj=id;obj.userData.props?.forEach(m=>m.visible=false);}
+    const name=({hakuryu:'Hakuryū',ryu:'Ryū',samurai:'Samurái',fenix:'Fénix'})[id] || id[0].toUpperCase()+id.slice(1);
+    modelos.set(id,{c,obj,name,kind:'human'});
+    board.add(obj);
+    obj.rotation.y=modelos.size*-1.54;
+    obj.position.set(1.3*modelos.size,1,.5);
+    board.updateMatrixWorld(true);
+    obj.userData.snap?.(1);
+  }
+  s.pl=ids.map(id=>modelos.get(id));
+}
+async function abrir(ids,aliados=0) {
+  if(ocupado)return;
+  ocupado=true;
+  salida.textContent='Preparando los personajes';
+  try{
+    await cargar(ids);
+    const {pl}=s,{pjCut,COLS}=G.FZK,cutImg=c=>pjCut(c.pj);
+    const lado=i=>({img:cutImg(pl[i].c),name:pl[i].name,sub:i?'Compu':'Jugador',color:COLS[i]});
+    if(aliados){
+      const teams=[pl.map((_,i)=>i).slice(0,aliados),pl.map((_,i)=>i).slice(aliados)];
+      await G.FZ_EQ.announce(s,{teams,cols:[0,1],mode:aliados+'v'+teams[1].length},{img:cutImg,cutImg,COLS});
+    }else await KCINE.versus({l:lado(0),r:lado(1),kanji:'決闘',title:'Duelo 1 contra 1',sub:'Avioncitos de papel',rivales:pl});
+    salida.textContent='Puedes repetir la presentación';
+  }finally{ocupado=false;}
+}
+</script>
+</html>

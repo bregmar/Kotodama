@@ -231,6 +231,7 @@
       inicio=performance.now();
       proyectar(inicio);
       document.getElementById('fzov').appendChild(panel);
+      G.FZ_ALBUM?.jugada?.(st,M,pl,tira,w,h,n);
       return true;
     }
     return {
