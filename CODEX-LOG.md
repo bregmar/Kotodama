@@ -14,6 +14,12 @@ Barca de madera con cabina y faroles, embarcadero de Hiroshima, guía de origami
 - 15 recorridos lógicos y comprobación visual en Chromium de los dos caminos. El regreso conservó la casilla 30 y el sello se cobró una sola vez. Ruta rápida y salida sin errores de página, con cero geometrías y texturas al cerrar.
 - La prueba conjunta con #842 detectó y corrigió el vuelo de Hakuryū fuera de la barca. En el último ensayo se activaron las seis frases, se conservó el sello en el guardado y el dragón cruzó el portal en cubierta. Para Claude queda validar giro de pantalla, mando y altavoces en el iPad.
 
+## 2026-12-28 · [PR #846](https://github.com/bregmar/Kotodama/pull/846) · Fiesta · Nuestra película reúne remontadas, metas y descubrimientos de la partida
+
+Montaje de remontadas, metas ajustadas, equipos, empates y exploradores al terminar los premios. Los fotogramas solo viven en memoria. Se ofrecen primeros planos de los personajes al recuperar una partida o si la captura pesa demasiado.
+
+Pasaron 25 ciclos simulados y una llegada por 87 ms en Carritos con captura forzada en Chromium. [Prueba y capturas](docs/revision/fiesta-cine448/README.md). Para Claude queda probar la reproducción en Safari tras una partida larga con mandos.
+
 ## 2026-12-28 · [PR #837](https://github.com/bregmar/Kotodama/pull/837) · Publicación de Kotodama 2.41 (v445) · Fiesta
 
 Integra #831 a #836 y sincroniza `sw.js` y `version.json`. Los 64 minijuegos de esta entrega completan los 10 de #826. Shibuya estrena el cruce y el expreso. Los diez guardianes ofrecen amuletos y Tanuki permite gastar el excedente en un dado. Las comparativas están en los seis PR.
