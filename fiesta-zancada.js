@@ -31,10 +31,20 @@ function anotar(s,ganan,pierden,tipo,plata=[]) {
   };
   for (const i of participantes) {
     const p=leer(s,i), d=ganan.includes(i) ? 1 : -1;
+    if(d>0&&p.saldo<=-2&&s.album&&s.round&&!s.test){
+      if(!s.album.revancha||s.album.revancha.n<-p.saldo)
+        s.album.revancha={i,n:-p.saldo,r:s.round};
+      p.resurge=s.round;
+    }
     p.saldo=d*Math.min(4,1+Math.max(0,p.saldo*d));
   }
   if (tipo==='equipo') {
-    for (const i of ganan) for(const j of ganan) if(i!==j)guardar(i,j,'parejas');
+    for (const i of ganan) for(const j of ganan) if(i!==j){
+      guardar(i,j,'parejas');
+      const p=leer(s,i),n=p.parejas[j]-(p.amistad?.[j]||0);
+      if(i<j&&n>=2&&s.album&&s.round&&!s.test&&n>(s.album.alianza?.n||0))
+        s.album.alianza={i,j,n,r:s.round};
+    }
     return;
   }
   // Un segundo compartido o un primer puesto compartido nunca crean
@@ -442,6 +452,18 @@ G.FZ_ENCUENTRO = (g,id) => {
     if (testigo) r.giro*=.71;
     const historial=leer(s,indice);
     const saldo=historial?.saldo || 0;
+    if(!testigo&&!cita.cruce&&historial?.resurge&&s.round-historial.resurge<=1){
+      // La mirada regresa primero. El alivio abre los párpados después.
+      r.alegria=Math.max(r.alegria,.93*segundo);
+      r.parpado=Math.max(r.parpado,.74*acento);
+      r.alto=limitar(r.alto-.043*acento+.054*segundo,.19);
+    }
+    if(!cita.sola&&!testigo&&historial?.cruces?.[vecino]>=4){
+      const veterano=historial.cruces[vecino]>=8;
+      r.decision=Math.max(r.decision,(veterano?.85:.62)*acento);
+      r.alegria=Math.max(r.alegria,(veterano?.97:.7)*segundo);
+      r.pecho=limitar(r.pecho+.21*acento-.12*segundo,1);
+    }
     if (!cita.cruce && !testigo && !cita.sola && historial?.parejas?.[vecino]>=2) {
       // Una pareja que ha ganado dos veces repite la inclinación del
       // abrazo desde su casilla. La segunda cabeza responde a la primera.
