@@ -123,7 +123,7 @@ const DOWN = (side) => new (T().Vector3)(side * .9, -.75, .3), UP = (side) => ne
 // ---------- brazos que suben de verdad (personajes con esqueleto) ----------
 const rigOf = (mon) => { const B = {}; mon.traverse(o => { if (!o.isBone) return; const n = o.name.replace(/^mixamorig:?/i, ''); const m = /^(Left|Right)(Arm|Hand)$/.exec(n); if (m && !B[n]) B[n] = o; }); return B.LeftArm && B.LeftHand && B.RightArm && B.RightHand ? B : null; };
 
-DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas (hata-age). Tanuki sube la bandera ROJA o la BLANCA: toca rápido el botón del mismo color (con control: izquierda roja, derecha blanca). ¡Ojo con los amagues! Si Tanuki solo amaga y tú tocas, pierdes un punto. Gana quien llegue a 6 puntos o vaya delante tras 14 rondas.', how: () => 'Botón rojo = bandera roja · botón blanco = bandera blanca',
+DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásico japonés de banderas (hata-age). Tanuki sube la bandera ROJA o la BLANCA: toca rápido el botón del mismo color (con control: izquierda roja, derecha blanca). ¡Ojo con los amagues! Si Tanuki solo amaga y tú tocas, pierdes un punto. Gana quien llegue a 6 puntos o vaya delante tras 14 rondas.', how: () => 'Botón rojo = bandera roja · botón blanco = bandera blanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, FV = V(); const { vsPads, winFx, vlook, colOf, end } = FV;
     const prac = !!document.querySelector('#fzov .fz-practice'), TGT = prac ? 4 : 6, limite = prac ? 8 : 14;
     const sc = st.newScene('#9fd3ff', '#e2f4ff', '#fffaf0'); st.setScene(sc); F.floor(sc, 0xd9c08a, 80); FV.backdrop(sc, -8);
