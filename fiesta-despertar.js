@@ -741,6 +741,10 @@ function ficha(S,i){
   return d?'<s class="fz-don" title="'+d[0]+' · '+d[1]+'">'+simbolo(k)+'</s>':'';
 }
 function usar(S,i,t,n){
+  if(t==='red' && S.pl?.[i]?.abrigoRuta){
+    const amparo=G.FZ_SENDAS?.usar(S.pl[i],t);
+    if(amparo)return amparo;
+  }
   const r=S?.mec?.visitas, k=r?.[i], d=dones[k];
   if(!d || !vigente(S))return;
   const tirada=t==='dado' && d[2] && n>=1 && n<=6;

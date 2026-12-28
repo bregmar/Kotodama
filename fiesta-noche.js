@@ -32,7 +32,7 @@ const layout = () => { const X = G.FZ_S2, g = X.graph(); X.seed(97); const blob 
   const L = g.loop([[0, 15.6], [9, 15.2], [17, 12.8], [23.4, 6.5], [25.2, -1.5], [22.8, -9.5], [16.5, -14.8], [8.5, -16.2], [0, -15.4], [-8.5, -16.2], [-16.5, -14.8], [-22.8, -9.5], [-25.2, -1.5], [-23.4, 6.5], [-17, 12.8], [-9, 15.2]], 40, pat('bbebrbbibsbbebrbbbibrbebbrbsbbebrbibbebb'));
   const nr = (x, z) => g.near(L, x, z); g.N[L[0]].k = 'start'; const sh = nr(0, -15.4); g.N[sh].k = 'shrine';
   // A: sandō central de linternas de piedra (directo al santuario, peaje 5)
-  const jA = nr(9, 15.2); const a = g.branch(jA, nr(-8.5, -16.2), [[6.2, 10.6], [3.6, 6], [1.8, 1.2], [.6, -3.6], [-1.4, -8.2], [-4.6, -12]], pat('bebrbi')); g.N[a[0]].cost = 5;
+  const jA = nr(9, 15.2); const a = g.branch(jA, sh, [[6.2, 10.6], [3.6, 6], [1.8, 1.2], [.6, -3.6], [0, -8.2], [0, -12]], pat('bebrbi')); g.N[a[0]].cost = 5;
   // B: corredor por el prado de Tobihino (venados dormidos) y el estanque
   const jB = nr(23.4, 6.5); g.branch(jB, nr(16.5, -14.8), [[18.6, 3.4], [12.6, 1.6], [9.6, -3.6], [11.4, -9.2]], pat('rbeb'));
   // C: senda del bosque de cedros por el oeste

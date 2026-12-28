@@ -237,7 +237,7 @@
       const coste = $('.fm-lectura strong');
       coste.textContent = ruta.coste ? (turno?.despues ? 'Total ' : 'Peaje ') + ruta.coste : 'Gratis';
       coste.style.setProperty('--fm-color', ruta.coste ? pago : libre);
-      $('.fm-guia b').textContent = turno?.despues ? ayuda : rama ? rama.letter + ' · ' + rama.title : 'Con tus fichas de ahora';
+      $('.fm-guia b').textContent = turno?.despues ? ayuda : rama ? rama.letter + ' · ' + (rama.senda?.nombre || rama.title) : 'Con tus fichas de ahora';
     }
     const info = () => {
       const importe = ruta?.coste ?? precio(s,sel), marcado = s.marks?.[sel];
@@ -263,7 +263,9 @@
       ].filter(Boolean).join(' · ');
       $('.fm-lectura strong').textContent = sel===at && cruce.length ? pasos(opt.rem) : estado;
       $('.fm-lectura strong').style.setProperty('--fm-color', !ruta ? bloqueo : importe ? pago : libre);
-      $('.fm-guia b').textContent = familia ? 'Palanca o cruceta' : 'Toca una casilla';
+      const beneficio = cruce.find(o=>o.b===sel&&!o.blocked)?.senda;
+      $('.fm-guia b').textContent = beneficio ? (beneficio.don==='doble'?'Ganas un dado doble':beneficio.texto||beneficio.detalle) :
+        familia ? 'Palanca o cruceta' : 'Toca una casilla';
       indicar(turno);
       if (!puntos) return;
       // En el tramo elegido, la cifra cuenta ese recorrido aunque haya un atajo.

@@ -1705,11 +1705,12 @@ const hud = () => {
     const medal = $('.fz-place', card);
     medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
     hudValue($('.seal u', card), p.lan); hudValue($('.coins u', card), p.f);
-    const key = p.items.join(',') + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
+    const key = p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
       bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
         (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
+        (G.FZ_SENDAS?.ficha(p) || '') +
         (G.FZ_DESPERTAR?.ficha?.(S,i) || '') +
         (p.escudoFarol ? '<s class="fz-don" title="Amparo contra una roja o el zorro"><svg viewBox="0 0 32 32"><path fill="#ffd95e" d="M8 4h16v4H8zM8 24h16v4H8zM7 9h18q7 7 0 14H7Q0 16 7 9"/><path fill="#be3e39" d="M13 10h6v12h-6z"/></svg></s>' : '');
     }
@@ -2700,7 +2701,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   o0.rotation.x = base; o0.userData.gaze = 0;
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   // Los dados comprados, múltiples o lentos conservan su resultado exacto.
-  const don = nd0 === 1 && S?.st === st && G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot);
+  const don = nd0 === 1 && S?.st === st && (G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot));
   if (don) {
     num.userData.set(tot + don.extra);
     hud();
@@ -3047,6 +3048,15 @@ const choose = async (i, at, rem = 1) => {
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const lleva = nara && !!p.senbei, precio = sello();
   const guia = G.FZ_MAPA?.consejo?.(S,i,at,goals,lleva ? 0 : precio);
+  G.FZ_SENDAS?.comparar(S,i,at,opts,goals,rem);
+  const recoger = o => {
+    if(S?.pl[i]!==p||!o.senda?.don)return;
+    const premio=G.FZ_SENDAS?.cobrar(p,o.senda);
+    if(!premio)return;
+    hud();
+    sfx.coin(1);
+    float(i,premio,'good');
+  };
   if (!human(i)) {
     const L = cpuLv(i), gratis = ok.filter(o => S.rev || !o.m.cost);
     // Fácil conserva su azar. Normal cuida el saldo al pagar el peaje
@@ -3067,8 +3077,12 @@ const choose = async (i, at, rem = 1) => {
     }
     const grupo = L && gratis.length ? gratis : ok;
     if (!want) want = grupo[ri(grupo.length)];
+    // La CPU puede buscar la protección si no le cuesta peaje ni pasos.
+    const segura=gratis.find(o=>o.senda?.don && o.distancia<=want.distancia && G.FZ_ECONOMIA.riesgo(S,i,o.b,rem)<=0);
+    if(L && segura && !guia)want=segura;
     if (want !== opts[0]) p.sx.short++;
     if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost);
+    recoger(want);
     return want.b;
   }
   const LC = ['#8af4c4', '#70dbff', '#cbacff'];
@@ -3157,10 +3171,16 @@ const choose = async (i, at, rem = 1) => {
     }).join('');
     return `<span class="fz-huellas" aria-hidden="true">${marcas}</span>`;
   };
+  const senda=o=>{
+    const r=o.senda;
+    if(!r||o.blocked)return '';
+    return '<span class="fz-senda'+(r.don?' con-don':'')+'"><b>'+r.nombre+'</b><span>'+
+      (r.don==='doble'?'Ganas un dado doble':r.texto||r.detalle)+'</span></span>';
+  };
   const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
     <span class="fz-letter">${o.letter}</span>
     <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
-    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${huellas(o)}${saldo(o)}`);
+    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>${huellas(o)}${senda(o)}${saldo(o)}`);
   const referencia = compara && !lleva ? `<span class="fz-meta">${nara ? '' : hudIcon('seal')}${meta} · ${precio}</span>` : '';
   const heading = `<div class="fz-dest${referencia ? ' compara' : ''}"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f}<span class="fz-unidad">${p.f === 1 ? 'ficha' : 'fichas'}</span></span>${referencia}</div>${pista}`;
   let wide = false;
@@ -3190,6 +3210,7 @@ const choose = async (i, at, rem = 1) => {
     focus(i);
     if (k > 0) p.sx.short++;
     if (o.cost) await payToll(i,o.b,o.cost);
+    recoger(o);
     return o.b;
   }
 };

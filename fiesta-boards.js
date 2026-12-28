@@ -40,6 +40,111 @@ const precio = s => {
   return Math.min(tarifas[b?.id] || 20, limite) - (s.fin5?.cheap ? 5 : 0);
 };
 const reserva = (s,p) => G.FZ_BOARDS[s.bi]?.feed && p.senbei ? 0 : precio(s);
+// Puestos de camino. Cada pareja de nombres sigue el orden de las salidas
+// de un cruce del plano. El regalo va por el trayecto menos ventajoso, no
+// por su letra. Cuando cambia el sentido se comparan de nuevo los caminos.
+const senderos = {
+  sensoji:  {1:['Faroles','Mercado'],17:['Pórtico','Puestos']},
+  chureito: {3:['Lago','Escalera'],18:['Cerezos','Pinar'],23:['Orilla','Mirador']},
+  katsuoji: {3:['Terrazas','Bosque'],7:['Tienda','Montaña'],17:['Arces','Estanque'],25:['Darumas','Puente']},
+  kinkakuji:{5:['Tienda','Puente rojo'],10:['Arboleda','Estanque'],15:['Bosque','Cascada'],25:['Arces','Orilla'],29:['Pabellón','Mirador']},
+  ginkakuji:{3:['Jardín','Arena'],8:['Tiendas','Piedras'],11:['Ladera','Musgo'],17:['Pinar','Costa'],24:['Orilla','Cima'],28:['Sendero','Cascada']},
+  yasaka:   {2:['Ladera','Puerta'],5:['Paseo','Torii'],7:['Colina','Terraza'],9:['Cuesta','Faroles'],11:['Jardín','Mirador'],14:['Cima','Bajada'],20:['Tienda','Atajo'],23:['Bosque','Puente']},
+  nara:     {2:['Parque','Pradera'],7:['Tienda','Galletas'],21:['Sendero','Puente'],33:['Venados','Estanque']},
+  shibuya:  {6:['Avenida','Tiendas'],27:['Barrio','Estación'],39:['Templo','Cruce'],48:['Sur','Este']},
+  kasuga:   {3:['Bosque','Linternas'],8:['Tienda','Prado'],32:['Faroles','Cedros']},
+  zojoji:   {0:['Paseo','Atajo'],13:['Templo','Jardín'],32:['Entrada','Bosque']}
+};
+const donesRuta = {
+  impulso: ['Viento', '+2 al próximo dado normal'],
+  abrigo: ['Amuleto', 'Te salva de una roja'],
+  doble: ['Dado doble', 'A tu bolsa']
+};
+// No se altera la numeración de las casillas ni se añaden pasos invisibles.
+// Mirar una ruta o cancelar un peaje nunca cobra el regalo.
+G.FZ_SENDAS = {
+  comparar(s,i,at,opts,goals,rem=1) {
+    const p=s.pl[i], id=G.FZ_BOARDS[s.bi]?.id;
+    if(!senderos[id] || !s.round || opts.length<2 || s.nodes[at].hub) return;
+    const normales=senderos[id][at];
+    const salidas=k=>s.rev?s.prv[k]:s.nodes[k].nx;
+    for (const [j,o] of opts.entries()) {
+      const cola=[o.b], vistos=new Set([at,o.b]);
+      let pasos=1, limite=1;
+      // Comparar la distancia al destino de HOY, incluidas galletas y
+      // venados. Ignorar por separado el saldo, que ya explica la tarjeta.
+      for(let q=0;q<cola.length;q++){
+        const k=cola[q];
+        if(q===limite){pasos++;limite=cola.length;}
+        if(goals.includes(k)){o.distancia=pasos;break;}
+        for(const b of salidas(k)) if(!vistos.has(b)&&!G.FZ_MAPA?.cerrado?.(s,b)){
+          vistos.add(b);cola.push(b);
+        }
+      }
+      const tramo=[o.b];
+      while(tramo.length<s.nodes.length){
+        const k=tramo[tramo.length-1];
+        if(goals.includes(k)||salidas(k).length!==1)break;
+        const b=salidas(k)[0], entradas=s.rev?s.nodes[b].nx:s.prv[b];
+        if(entradas.length>1||tramo.includes(b))break;
+        tramo.push(b);
+      }
+      const foco=tramo.find(k=>['shrine','senbei','shop','bev','item','prz','vs','mec'].includes(s.nodes[k].k));
+      const lugar={shrine:id==='nara'?'Venado':'Templo',senbei:'Galletas',shop:'Tienda',bev:'Estrella',item:'Artículo',prz:'Premio',vs:'Duelo',mec:'Especial'};
+      o.senda={nombre:!s.rev&&normales?.[j]||'Ruta '+String.fromCharCode(65+j), detalle:''};
+      if(foco!=null){
+        const n=1+tramo.indexOf(foco);
+        const tipo=s.nodes[foco].k;
+        // Premios, duelos y estrellas solo se activan al caer exactamente.
+        if(n>=rem||['shop','shrine','senbei'].includes(tipo)){
+          o.senda.detalle=lugar[tipo]+(n<rem?' al pasar':n===rem?' al caer':' a '+n+' pasos');
+        }
+      }
+    }
+    const coste=o=>s.rev?0:o.m.cost||0;
+    const d=o=>o.distancia??s.nodes.length;
+    // Un peaje sin atajo ofrece un dado. Con viaje igual de largo,
+    // escoger entre el recorrido de siempre y protección en el desvío.
+    const orden=opts.slice().sort((a,b)=>d(a)-d(b)||coste(a)-coste(b));
+    const corto=orden[0],largo=orden[orden.length-1];
+    for(const o of orden.slice(1,-1))if(!o.senda.detalle)o.senda.detalle="Camino alternativo";
+    const dif=d(largo)-d(corto);
+    if(dif>0&&largo.distancia!=null)corto.senda.detalle=dif+(dif===1?' paso menos':' pasos menos');
+    if(!corto.senda.detalle)corto.senda.detalle=dif>0?'Camino más corto':'Sin desvío';
+    if(!largo.senda.detalle) largo.senda.detalle=dif>0?'Rodeo':'Alternativa';
+    // Un recuerdo por cruce y por jugador. No duplicar al volver, ni
+    // al recargar. En reversa el cruce es otro y no se cobra peaje.
+    const clave=(s.rev?'v':'i')+at;
+    if(largo.blocked || p.rutasVistas?.[clave])return;
+    const ofrece=(coste(largo)>0||dif>=7)?'doble':dif>=2?'impulso':'abrigo';
+    const puede=k=>k==='doble' ? p.items.length<3 : !p[k+'Ruta'];
+    const don=[ofrece,'abrigo','impulso'].find(puede);
+    if(!don)return;
+    Object.assign(largo.senda,{clave,don,texto:donesRuta[don][1]});
+  },
+  cobrar(p,ruta) {
+    const {clave,don}=ruta||{};
+    if(!don||!donesRuta[don]||p.rutasVistas?.[clave]) return;
+    if(don==='doble'){
+      if(p.items.length>=3)return;
+      p.items.push('dado2');
+    }else{
+      if(p[don+'Ruta'])return;
+      p[don+'Ruta']=true;
+    }
+    (p.rutasVistas||(p.rutasVistas={}))[clave]=1;
+    return donesRuta[don][0];
+  },
+  usar(p,t) {
+    if(t==='dado'&&p.impulsoRuta){delete p.impulsoRuta;return {nombre:'Viento del sendero',extra:2};}
+    if(t==='red'&&p.abrigoRuta){delete p.abrigoRuta;return {nombre:'Amuleto del sendero'};}
+  },
+  ficha(p) {
+    const pin=(texto,dibujo)=>'<s class="fz-don" title="'+texto+'"><svg viewBox="0 0 32 32" fill="#ffe482">'+dibujo+'</svg></s>';
+    return (p.impulsoRuta?pin('Próximo dado normal +2','<path d="m1 7 8 9-8 9h10l8-9-8-9zm13 0 8 9-8 9h10l8-9-8-9z"/>'):'')+
+      (p.abrigoRuta?pin('Protección contra una roja','<path d="M16 2 29 7Q29 23 16 30 3 23 3 7Z"/><path fill="#a33155" d="m7 15 4-3 4 5 7-8 3 3-10 12Z"/>'):'');
+  }
+};
 G.FZ_ECONOMIA = {
   precio, reserva,
   // Una victoria de grupo vale 9. Incluso el premio mayor del azar
