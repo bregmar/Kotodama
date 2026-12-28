@@ -33,6 +33,14 @@
 - Escena controlada en Chromium y pruebas a 30, 60 y 120 Hz simulados. Adelantamiento, empate, cancelación de pagos, revancha por sello, espera individual, testigos, cámara libre y CPU rápida. Se comprobó la compatibilidad con los cambios de pisada.
 - Pendiente para Claude. Revisar con cuatro personas si el ritmo de las respuestas resulta natural durante varias rondas. La reacción del público se activa con el PR #806.
 
+## 2026-12-28 · [PR #823](https://github.com/bregmar/Kotodama/pull/823) · Fiesta · Pasos visibles, peajes justos y remontadas sin perder artículos
+
+- Cada alternativa muestra el número y color de las casillas hasta el siguiente cruce. El último número tiene un marco. El atajo de carpas se identifica si está disponible.
+- La CPU paga incluso cuando solo tiene una vía abierta. En difícil evita una mala llegada cuando hay otra ruta segura a un paso de diferencia.
+- La recta final aporta solo lo que falta para el sello o las galletas, con límite. Desempate aleatorio para la ayuda. No se sustituyen artículos pagados ni se repite indefinidamente un robo imposible.
+- node tools/fiesta-rumbo.js verifica las decisiones del cruce y la ayuda en diez mapas. En Chromium, selector aislado a 390, 820 y 1180 px, dos rutas con peaje y confirmación de saldo sin errores.
+- Pendiente para Claude. Verificar legibilidad con la familia y comparar cuánto queda tras 10 y 25 rondas.
+
 ## 2026-12-28 · [PR #818](https://github.com/bregmar/Kotodama/pull/818) · Fiesta · Controles de duelo y pistas para los 74 minijuegos
 
 - El Gato Distinto admite las nueve respuestas por palanca y cruceta. Molinetes al Viento reconoce direcciones del mando y corrige los gestos desde el lado opuesto del iPad.
