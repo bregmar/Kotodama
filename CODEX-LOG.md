@@ -12,6 +12,10 @@ Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto
 
 Ajusta postura y salto del koi, bancos adaptativos y referencias de precisión en Agua Pura y Farol de Humo. Incluye 18 capturas y 30.000 ensayos de puntería. Pendiente confirmar la lectura de los medidores en familia y en Safari.
 
+## 2026-12-28 · [PR #867](https://github.com/bregmar/Kotodama/pull/867) · Fiesta · Mejoras de precisión, trayectoria y respuesta en 26 juegos de grupo
+
+Revisa individualmente 26 juegos de grupo. Corrige el cierre de lanzamientos de nieve, el apoyo en las ramas, la entrada de cada barril, la decisión del cucharón y el pulso del aterrizaje. Añade 52 capturas. Pendiente probar las ventanas de precisión en mandos físicos, Safari y partidas familiares.
+
 ## 2026-12-28 · [PR #860](https://github.com/bregmar/Kotodama/pull/860) · Fiesta · Caligrafía con dirección, viento del té y recuerdo de kanji
 
 Tres puestos individuales mejorados. Nota por dirección y recorrido del pincel, tablillas de kanji y recuperación de la bandeja tras una ráfaga. 18 capturas y pruebas de caligrafía, dirección del viento, cajones y apoyo. Pendiente contrastar el trazo con dedos y mando físicos.
