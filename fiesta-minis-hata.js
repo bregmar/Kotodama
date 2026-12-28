@@ -227,7 +227,7 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
         return true;
       });
     };
-    const press = (i, s) => { const p = P[i]; if (!playing || p.lock) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 240), 650));
+    const press = (i, s) => { const p = P[i]; if (!playing || p.lock || window.kPause?.paused) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 240), 650));
       if (!open) { if (fake || want === null) { p.lock = true; aviso(i,'Bloqueo','alto'); faults[i]++; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
       if (s === want) { aviso(i,'¡Bien!','bien'); if (first < 0) { first = i; if (!sudden) open = false; } else if (sudden && first !== i) first = 2; p.lock = true; } else { p.lock = true; aviso(i,'Otro color','alto'); C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
     const off = vsPads(S0, [{ t: RED + '<b>ROJA</b>', cls: 'red hf hf-r' }, { t: WHITE + '<b>BLANCA</b>', cls: 'white hf hf-w' }], press);
@@ -261,16 +261,19 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
       }
       rounds++; first = -1; open = false; fake = false; want = null;
       P.forEach((p,i) => { p.lock = false; aviso(i,'Mira'); }); hush(); playing = true;
-      const lv = Math.max(P[0].pts, P[1].pts) / TGT; await sleep(rnd(650, 1500) * (1 - .3 * lv));
+      const lv = Math.max(P[0].pts, P[1].pts) / TGT; await sleep(rnd(620, 1260) * (1 - .28 * lv));
       const s = ri(2), r = Math.random(), fp = sudden || rounds <= 2 ? 0 : .3 + .22 * lv;
-      if (r < fp) { // ronda de amague (a veces dos seguidos)
+      if (r < fp && (P[0].pts + P[1].pts > 0 || rounds < 4)) { // ronda de amague (a veces dos seguidos)
         let kinds = FAKES.filter(k => k !== 'high' || lv > .2); await feint(kinds[ri(kinds.length)], ri(2), lv);
         if (lv > .4 && Math.random() < .35) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
         if (Math.random() < .5) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
         await sleep(rnd(290, 490)); } // …y a veces sube de verdad justo después del amago
+      // Solo la señal completa abre el brillo del botón. Conservar el
+      // bloqueo de quien cayó en un amago hasta la próxima ronda.
       want = s; open = true; cueId++;
+      cue(s);
       P.forEach((p,i) => { if (!p.lock) aviso(i,s ? '¡Blanca!' : '¡Roja!','ya'); });
-      to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd'); if (sudden || rounds <= 3) cue(s);
+      to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd');
       rays.material.color.setHex(s ? 0xffffff : 0xff3040); st.tween(500, (k) => { rays.material.opacity = Math.sin(k * Math.PI) * .9; rays.material.rotation = k * .6; rays.scale.setScalar(4 + k * 2); });
       st.burst(new TH.Vector3(TS[s] * 1.1, 3.6, SZ + .3), s ? ['#fff', '#cfe8ff', '#ffd45a'] : ['#ff4d6d', '#ffd45a', '#fff'], 18, { spd: 3.4 });
       if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05); C.tone(110, 0, .18, 'sine', .12, 60);

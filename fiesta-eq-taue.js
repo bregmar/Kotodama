@@ -134,6 +134,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       sc.add(p.marco);
     }
     const parcela = (p, sembrar = false) => {
+      p.rivales = 0;
       const c = cellAt(p.x, p.z);
       if (c < 0) return 0;
       const x = c % NX, z = Math.floor(c / NX);
@@ -144,6 +145,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
         const n = j * NX + i;
         if (own[n] === p.t) continue;
         k++;
+        if (own[n] >= 0) p.rivales++;
         if (sembrar) plant(n, p.t);
       }
       if (p.marco) {
@@ -159,7 +161,8 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       if (!k) return;
       p.cd = 3.2;
       act(p.mon, 'jump', .6); st.burst(V3(p.x, .3, p.z), ['#bfe8ff', '#ffffff', kt.col(p.t)], 26, { spd: 3.4, up: 1.4, size: .32 }); C.tone(300, 0, .2, 'sine', .08, 120); if (K.noise) K.noise(0, .18, .12, 700);
-      if (k) E.pop(st, V3(p.x, 2.2, p.z), '+' + k, kt.col(p.t)); };
+      const cambio = p.rivales ? '  /  −' + p.rivales + ' rival' : '';
+      E.pop(st, V3(p.x, 2.2, p.z), '+' + k + cambio, kt.col(p.t)); };
     const byI = {}; P.forEach(p => byI[p.i] = p);
     const pads = E.stickPads(S0.pl, (i, x, y) => { const p = byI[i]; if (p) { p.ix = x; p.iz = y; } }, (i, down) => { if (down && byI[i]) splash(byI[i]); }, 'SALPICAR');
     // Tomar las cuatro posiciones antes de adjudicar. Si pisan rivales
@@ -207,7 +210,11 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
         p.think += G.FZ_T(p.cpu, .19);
         if (p.goal == null || p.goal < 0 || own[p.goal] === p.t ||
             p.goal === p.casilla || (ocupada[p.goal] & (1 << (1 - p.t)))) elegir(p);
-        if (!p.cd && parcela(p) >= (p.cpu === 3 ? 4 : 5)) p.salpicar = true;
+        if (!p.cd) {
+          // Recuperar un cuadro rival suma uno al equipo y resta uno al contrario.
+          const ganancia = parcela(p) + (p.cpu >= 2 ? p.rivales : 0);
+          if (ganancia >= (p.cpu === 3 ? 4 : 5)) p.salpicar = true;
+        }
       }
       let ix = 0, iz = 0;
       if (p.goal >= 0) {
@@ -239,7 +246,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       for (const p of P) if (p.marco) {
         p.marco.visible = !p.cd;
         const k = p.cd ? 0 : parcela(p);
-        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? (p.poza ? 'Agua ×2' : Math.ceil(p.cd) + ' s') : k ? 'Salta +' + k : 'Avanza');
+        pads.aviso(p.i, p.cd ? 'espera' : k ? 'ya' : 'mueve', p.cd ? (p.poza ? 'Agua ×2' : Math.ceil(p.cd) + ' s') : k ? (p.rivales ? 'Recupera +' : 'Salta +') + k : 'Avanza');
       }
       for (let c = 0; c < NC; c++) if (own[c] >= 0 && grow[c] < 1) { grow[c] = Math.min(1, grow[c] + dt * 2.4); dirty.add(c); }
       flush(); [0, 1].forEach(tt => { if (cnt[tt] !== lastS[tt]) { lastS[tt] = cnt[tt]; scb.set(tt, cnt[tt]); } });

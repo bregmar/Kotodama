@@ -324,7 +324,11 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     };
     let T0 = 0, run = false;
     const swing = (p) => { p.sw = 0; p.hitDone = false; p.cool = .64; };
-    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0 || window.kPause?.paused) return; swing(p); const handIn = riesgo(p);
+    const tap = (i) => { const p = P[i]; if (!run || p.cool > 0 || window.kPause?.paused) return;
+      // Un segundo toque durante el repliegue del mazo no reinicia el
+      // amasado de Tanuki. Si ya entró la mano, sí cuenta la falta.
+      if (p.ph === 'fold' && !riesgo(p)) return;
+      swing(p); const handIn = riesgo(p);
       if (handIn) { p.racha = 0; const pierde = p.pts > 0; if (pierde) p.pts--; p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, pierde ? '¡AY! −1' : '¡Cuidado!', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
       else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) {
         const perf = Math.abs(p.rt - p.rd) <= p.win * .4;
@@ -384,8 +388,10 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         const u = p.ph === 'ring' ? Math.max(-.25, 1 - p.rt / p.rd) : 1, inWin = p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win;
         if (riesgo(p)) aviso(p.i,'¡Mano!','alto');
         else if (inWin && p.cool <= 0) aviso(p.i, p.extra ? '¡Otra!' : Math.abs(p.rt - p.rd) <= p.win * .4 ? '¡Centro!' : '¡Golpea!', 'ya');
-        else aviso(p.i, p.ph === 'ring' && p.cool <= 0 ? 'Prepara' : 'Espera');
-        p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
+        else aviso(p.i, p.extra && p.cool > 0 ? 'Rebote' : p.ph === 'ring' && p.cool <= 0 ? 'Prepara' : 'Espera');
+        p.ring.visible = p.ph === 'ring';
+        if (p.extra) p.ring.material.color.setHex(p.cool > 0 ? 0x9ac9fd : inWin ? 0x64ffb2 : 0xffc730);
+        p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
         p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;
         p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
         // compu: toca a su tiempo (con error según dificultad); a veces cae en la trampa de la mano

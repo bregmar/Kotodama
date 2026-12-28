@@ -274,8 +274,21 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
           p.mando ? 'Pulsa ' + ['arriba','derecha','abajo','izquierda'][dir] : 'Desliza ' + ['arriba','a la derecha','abajo','a la izquierda'][dir];
       };
       z.addEventListener('pointerdown', e => { e.preventDefault(); if (p0 || !run || P[i].stun > 0) return; p0 = [e.clientX, e.clientY, e.pointerId]; try { z.setPointerCapture(e.pointerId); } catch (x) { } });
-      z.addEventListener('pointermove', e => { if (!p0 || e.pointerId !== p0[2]) return; const t = document.createElement('div'); t.className = 'fzs-trail'; t.style.left = e.clientX + 'px'; t.style.top = e.clientY + 'px'; ov().appendChild(t); setTimeout(() => t.style.opacity = 0, 30); setTimeout(() => t.remove(), 450);
-        const dx = e.clientX - p0[0], dy = e.clientY - p0[1]; if (Math.hypot(dx, dy) > Math.min(40, z.clientWidth * .18)) { stroke(i, turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0))); p0 = null; } });
+      const deslizar = (e, final) => {
+        if (!p0 || e.pointerId !== p0[2]) return;
+        const dx = e.clientX - p0[0], dy = e.clientY - p0[1];
+        const mayor = Math.max(Math.abs(dx), Math.abs(dy));
+        // Una diagonal indecisa no cuenta como error. Al soltar, acepta un gesto corto.
+        if (mayor < Math.min(final ? 22 : 40, z.clientWidth * .18) ||
+            mayor < 1.18 * Math.min(Math.abs(dx), Math.abs(dy))) return;
+        const t = document.createElement('div'); t.className = 'fzs-trail';
+        t.style.left = e.clientX + 'px'; t.style.top = e.clientY + 'px'; ov().appendChild(t);
+        setTimeout(() => t.style.opacity = 0, 30); setTimeout(() => t.remove(), 450);
+        stroke(i, turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)));
+        p0 = null;
+      };
+      z.addEventListener('pointermove', e => deslizar(e, false));
+      z.addEventListener('pointerup', e => deslizar(e, true));
       const release = e => { if (p0 && p0[2] === e.pointerId) p0 = null; };
       for (const name of ['pointerup','pointercancel','lostpointercapture']) z.addEventListener(name, release); return z; });
     const KM = [{ ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }, { w: 0, d: 1, s: 2, a: 3 }];
@@ -367,7 +380,8 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, .34, 0); mon.rotation.y = 0; mon.userData.tagY = 1.75; sc.add(mon); P.push({ mon, pts: 0, cpu: H.cpu(S0, i), tap: null, tot: 0 }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm fzs-score'); const clk = H.el('fzs-time fzs-zen', '0'); clk.style.opacity = 0;
     let base = 0, last = 0, open = false;
-    const tap = (i) => { const p = P[i]; if (!open || p.tap != null) return; p.tap = base + Math.min(.05,Math.max(0,(now()-last)/1000));
+    const tap = (i, instante) => { const p = P[i]; if (!open || p.tap != null) return;
+      p.tap = p.cpu && Number.isFinite(instante) ? instante : base + Math.min(.05,Math.max(0,(now()-last)/1000));
       aviso(i,'Listo','bien'); C.tone(1318, 0, .5, 'sine', .05); tags.set(i, 'Listo'); tags.place(); p.mon.userData.hitK = .3; };
     const off = H.vsPads(S0, [{ t: tapIcon }], tap), aviso = G.FZ_AVISO_DUELO(S0); H.vlook(st, new TH.Vector3(0, .9, -.6), 7.4, 3.2); st.camP.copy(st.camT); tags.place();
     { const lx = LJ(st, sc, 'kiri', { c: new TH.Vector3(0, 0, -5), fujiTh: .3, floorCol: '#6f8f4a' }); if (lx) { const L = LU(), TP = G.FZ_TEMPLO;
@@ -381,12 +395,14 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
       let shown = -1;
       await F.runLoop(st, e => {
         base = e; last = now();
-        timings.forEach((when,i) => { if (e >= when && P[i].tap == null) tap(i); });
+        timings.forEach((when,i) => { if (e >= when && P[i].tap == null) tap(i, when); });
         const s = Math.floor(e);
+        // El pulso visible acompaña las tres primeras campanadas. Después, silencio total.
+        if (e < 3.2) clk.style.transform = 'translateX(-50%) scale(' + (1 + .1*Math.pow(1 - (e - s), 4)) + ')';
         if (s !== shown && s <= 3) { shown = s; clk.textContent = s; if (s > 0) C.tone(660, 0, .06, 'sine', .04); } if (e > 3.2) clk.style.opacity = 0; P.forEach(p => { if (p.tap == null) p.mon.userData.lean = Math.sin(e * 1.4) * .04; }); return P.every(p => p.tap != null) || e > goal + 4; });
       open = false; P.forEach(p => { p.mon.userData.lean = 0; });
       // revelación con redoble
-      clk.style.opacity = 1; Z().drum(1200);
+      clk.style.transform = ''; clk.style.opacity = 1; Z().drum(1200);
       // Ambos jugadores siguen visibles hasta que aparece el error de cada uno.
       await F.instante(st, 1200, {
         cuando:r === 2, foco:new TH.Vector3(0,1.1,0), elevacion:.16,
@@ -467,7 +483,7 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
         aviso(oi,'Atrapa','ya'); aviso(ri2,'Escapa');
         O.wall = Rn.wall = null;
         tags.set(oi, ONI_SVG + '¡Atrapa!'); tags.set(ri2, RUN_SVG + '¡Escapa!'); tags.place(); await C.banner(`${limit === 15 ? 'Ronda' : 'Desempate'} ${r + 1} de 2<small>${C.esc(S0.pl[oi].name)} lleva la máscara de oni · ${C.esc(S0.pl[ri2].name)} escapa</small>`, 2000); await C.countdown();
-        const ck = F.clock(limit); let caught = false;
+        const ck = F.clock(limit); let caught = false, ultimaEsquiva = -2;
         await F.runLoop(st, (t, dt) => { const e = Math.min(t, limit); ck.set(e);
           // Solo se juega la parte del último cuadro anterior al límite.
           const paso = Math.max(0, dt - (t - e));
@@ -476,11 +492,16 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
           if (Rn.cpu) { let fx = Rn.x - O.x, fz = Rn.z - O.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const rr = Math.hypot(Rn.x, Rn.z); if (rr > R - 1.2) { fx -= Rn.x / rr * 1.1; fz -= Rn.z / rr * 1.1; } const side = Math.sin(e * 1.3) * .5; Rn.ix = fx - fz * side; Rn.iz = fz + fx * side; const m = Math.hypot(Rn.ix, Rn.iz) || 1; Rn.ix /= m; Rn.iz /= m; }
           around(O); around(Rn);
           const near = distancia < 1.5;
-          aviso(ri2,near ? '¡Esquiva!' : 'Escapa', near ? 'alto' : 'espera');
           // Un cambio de dirección transversal permite esquivar por poco al oni.
           const cruz = Math.abs((Rn.x - O.x) * Rn.iz - (Rn.z - O.z) * Rn.ix);
           const recorte = near && cruz > .78 * distancia;
-          move(O, paso, 2.65); move(Rn, paso, recorte ? 2.63 : 2.35); tags.place();
+          if (recorte && e - ultimaEsquiva > 1.1) {
+            ultimaEsquiva = e;
+            st.burst(Rn.mon.position.clone().setY(.28), ['#d2f4ff','#fff'], 6, {spd: 1.5, life: 240});
+          }
+          const impulso = e - ultimaEsquiva < .28;
+          aviso(ri2, impulso ? '¡Quiebro!' : near ? '¡Esquiva!' : 'Escapa', impulso ? 'bien' : near ? 'alto' : 'espera');
+          move(O, paso, 2.65); move(Rn, paso, impulso ? 2.88 : 2.35); tags.place();
           const fin = Math.hypot(O.x - Rn.x, O.z - Rn.z);
           if (fin < .75) {
             caught = true;
@@ -577,8 +598,8 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       if (P[i].cpu) g.style.pointerEvents = 'none';
       return g; });
     let odd = [0, 0], open = false, won = -1, answered = false, silent = 0;
-    const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; answered = true; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
-      else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); } tags.set(i, '¡Uy!'); tags.place(); } };
+    const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0 || btn?.classList.contains('bad')) return; answered = true; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
+      else { p.stun = 1; C.sfx.lose(); if (btn) { btn.classList.add('bad'); btn.style.opacity = '.48'; } const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); } tags.set(i, '¡Uy!'); tags.place(); } };
     H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, MK_SVG + '0')); tags.place();
     { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), floorCol: '#b8ae9c', floorKind: 4, fujiTh: .32 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
        if (X2 && X2.house) [[-7.2, -4.5, .5], [7.2, -4.5, -.5], [-9.5, .5, 1.2], [9.5, .5, -1.2]].forEach(([x, z, ry], k) => { const h = X2.house({ w: 3, d: 2.4, h: 1.6, noren: [0x2a4a8a, 0xc8202a][k % 2] }); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.3); sc.add(h); });
@@ -642,6 +663,11 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       if (round === 3) C.banner('¡Ahora con cortinas!', 900);
       const bots = P.map(p => p.cpu ? G.FZ_T(p.cpu,rnd(1.8,3.6)*(1+lvl*.35)) : Infinity);
       // Cada cortina se consulta una sola vez por tablero.
+      // La compu espera la misma apertura de la cortina que ve la familia.
+      const cubierto = (i, j, t) => {
+        if (!cv) return 0;
+        const c = cv[(j - odd[i] + 9) % 9]; return Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25 * Math.min(1, (11 - t) / 3)));
+      };
       const panels = grids.map(g => g.isConnected ? [...g.querySelectorAll('.sh')] : []);
       await F.runLoop(st, (t, dt) => {
         mando?.leer();
@@ -651,14 +677,14 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
           const text = p.stun > 0 ? 'Espera · ' + Math.ceil(p.stun * 10) / 10 + ' s' : (left <= 3 && cv ? 'Se abre · ' : 'Busca · ') + left + ' s';
           if (left <= 3 && !g.classList.contains('prisa')) g.classList.add('prisa');
           if (g.dataset.reloj !== text) g.dataset.reloj = text;
-          if (open && t >= bots[i]) {
+          if (open && t >= bots[i] && cubierto(i, odd[i], t) < .45) {
             bots[i] = Infinity;
             const j = Math.random() < G.FZ_P(p.cpu,.85-lvl*.07) ? odd[i] : (odd[i]+1+ri(8))%9;
             pick(i,j,grids[i].querySelectorAll('button')[j]);
           }
           if (p.stun > 0 && (p.stun -= dt) <= 0) { grids[i].classList.remove('off'); tags.set(i, MK_SVG + p.pts + '/5'); tags.place(); }
         });
-        if (cv) hs.forEach((i, k) => panels[k].forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25 * Math.min(1, (11 - t) / 3))); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
+        if (cv) hs.forEach((i, k) => panels[k].forEach((el, j) => { const v = cubierto(i, j, t); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
         cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });
         // Si las dos CPU ya fallaron, nadie volverá a pulsar esta ronda.
         return !open || t >= 11 || P.every((p,i) => p.cpu && bots[i] === Infinity);

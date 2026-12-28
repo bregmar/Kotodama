@@ -128,7 +128,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
       const pc = p.cam.aspect < .8; const jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh; if (pc) { p.cam.position.set(p.cx - .85 + jx, 2.6 + jy, 7.6); p.cam.lookAt(p.cx - 1.1, 2.05, -1); } else { p.cam.position.set(p.cx + .15 + jx, 2.5 + jy, 6.3); p.cam.lookAt(p.cx - 1.15, 1.8, -1); } if (p.flip) p.cam.rotateZ(Math.PI); };
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const tagOf = (p) => `Golpe ${Math.min(p.k + 1, NS)}/${NS} · ${p.pts}${p.combo > 1 ? ' · combo x' + p.combo : ''}`;
     // reloj propio (para medir el toque con precisión entre cuadros)
-    let gt = 0, wall = performance.now(); const now = () => gt + (performance.now() - wall) / 1000;
+    let gt = 0, wall = performance.now(); const now = () => gt + Math.max(0,Math.min(50, performance.now() - wall)) * (st.pace || 1) / 1000;
     const pullT = .75, swingT = (k) => Math.max(.5, 1.12 - k * .1 + rnd(-.06, .06)), holdT = (k) => k < 2 ? rnd(.35, .8) : rnd(.15, 1.15);
     // Cada golpe conserva su sorpresa pero dura lo mismo en todas las calles.
     const partitura = Array.from({length: NS}, (_, k) => ({ espera: holdT(k), arco: swingT(k) }));
@@ -148,7 +148,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         if (g === 0) st.burst(p.U.bp.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .4, 0)), ['#e5391f', '#f26b1d', '#f7b32b'], 22, { spd: 3.5, size: .35, life: 1400, g: 1.2 });
         act(p.mon, g === 0 ? 'cheer' : 'jump', g === 0 ? 1.6 : .8); if (g === 0) voice(i, 'yay'); }
       p.k++; tg.set(i, tagOf(p)); };
-    const hit = (i) => { const p = P[i]; if (!p || p.tap != null) return; if (p.s !== 'hold' && p.s !== 'swing' && p.s !== 'touch') return; const tt = now(), e = tt - p.tI;
+    const hit = (i, instante) => { const p = P[i]; if (!p || p.tap != null || window.kPause?.paused) return; if (p.s !== 'hold' && p.s !== 'swing' && p.s !== 'touch') return; const tt = p.cpu && Number.isFinite(instante) ? instante : now(), e = tt - p.tI;
       if (e < -KJ[3][0]) { p.tap = tt; p.early = true; p.ring.material.color.setHex(0xff6a5a); C.tone(300, 0, .12, 'triangle', .06, 200); return; } // muy pronto: este golpe se pierde
       p.tap = tt; p.g = judge(e); p.e = e; if (p.s === 'touch') { p.th = p.U.thC; resolve(p, i, p.g, e); } };
     P.forEach((p, i) => { camOf(p, 0); tg.set(i, tagOf(p)); });
@@ -156,6 +156,12 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
     await F.runLoop(st, (t, dt) => { dt = Math.min(dt, .05); gt += dt; wall = performance.now();
       clock.set(gt);
       P.forEach((p, i) => { const U = p.U, el = gt - p.t0;
+        // Si el golpe se produjo entre fotogramas, valorarlo antes de cerrar el turno.
+        if (p.cpu && p.cpuAt != null && gt >= p.cpuAt) {
+          const antes = p.s;
+          hit(i, p.cpuAt); p.cpuAt = null;
+          if (p.s !== antes) { camOf(p, dt); return; }
+        }
         if (p.s === 'wait') { if (el > 0) { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.62, .78); act(p.mon, 'push', 1); C.tone(70, 0, .5, 'sawtooth', .01, 55); } }
         else if (p.s === 'pull') { const u = Math.min(1, el / pullT), e2 = u * u * (3 - 2 * u); p.th = p.thA + (p.thB - p.thA) * e2; p.mon.position.x = p.home.x - .38 * e2;
           if (u >= 1) { p.s = 'hold'; p.t0 = gt; p.hold = partitura[p.k].espera; p.sw = partitura[p.k].arco; p.tI = gt + p.hold + p.sw; p.tap = null; p.early = false; p.ring.visible = p.tgt.visible = true; p.ring.material.color.setHex(col(i));
@@ -173,6 +179,14 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         else if (p.s === 'done') { p.th *= Math.pow(.2, dt); p.mon.position.x += (p.home.x - p.mon.position.x) * Math.min(1, dt * 3); }
         if (p.s === 'hold' || p.s === 'swing' || p.s === 'touch') {
           const distancia = Math.abs(p.tI - gt);
+          // Las lámparas del siguiente golpe laten dos veces antes de la
+          // coincidencia. Mantener la referencia blanca incluso sin sonido.
+          const lamp = U.lamps[p.k];
+          if (lamp && !p.early) {
+            const restante = p.tI - gt;
+            const beat = Math.max(0,1 - Math.min(Math.abs(restante),Math.abs(restante-.25),Math.abs(restante-.5))/.11);
+            lamp.emissive.setRGB(.13 + .85*beat, .08 + .58*beat, .02 + .23*beat);
+          }
           if (p.tap != null) pulso(i, p.early ? 'Antes' : 'Golpe', p.early ? 'aviso' : 'acierto', 1);
           else if (distancia <= KJ[0][0]) pulso(i, '¡Exacto!', 'acierto', 1);
           else if (distancia <= KJ[2][0]) pulso(i, '¡Golpea!', 'toca', 1 - distancia);
@@ -190,13 +204,13 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
           p.ring.scale.set(r, r, 1); p.ring.material.opacity = fade * (p.early ? .35 : .98 - .44 * u);
           p.tgt.scale.setScalar(.94); p.tgt.material.opacity = fade;
           p.tgt.material.color.setHex(p.early ? 0xff8266 : near ? 0xffffff : 0xffdd61);
+          if (p.tap == null) p.ring.material.color.setHex(near ? 0xffffff : left < 0 ? 0xff9360 : left < .22 ? 0x5affae : col(i));
         }
         // campana: se mece desde el gancho, vibra y brilla con la fuerza del golpe
         if (p.s === 'rebound' || p.s === 'done') { const tau = gt - p.tI; const a = p.ring2 * Math.exp(-1.4 * Math.max(0, tau)); U.bp.rotation.z = .06 * a * Math.sin(Math.max(0, tau) * 7.5); U.bell.scale.set(1 + .012 * a * Math.sin(tau * 60), 1, 1 + .012 * a * Math.cos(tau * 60)); }
         p.flash = Math.max(0, p.flash - dt * 1.6); const fl = p.flash * p.flash; U.bronze.emissive.setRGB(.12 + fl * .3, .08 + fl * .2, .02 + fl * .04); U.body.material.emissive.copy(U.bronze.emissive);
         p.glow.visible = p.flash > .01; p.glow.material.opacity = p.flash * .9; p.glow.scale.setScalar(2 + (1 - p.flash) * 3);
         U.logMat.emissive.setHex(p.s === 'swing' && p.tI - gt < KJ[0][0] * 2 ? 0x3a2600 : 0x000000);
-        if (p.cpu && p.cpuAt != null && gt >= p.cpuAt) { p.cpuAt = null; hit(i); }
         camOf(p, dt); });
       tg.place(P.map(p => p.cam), VP); return gt >= D || P.every(p => p.s === 'done'); });
     off(); clock.rm(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });

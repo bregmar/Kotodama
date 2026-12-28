@@ -227,9 +227,13 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
     // Alternar el primer receptor de cada punto. El cronómetro solo
     // cuenta vuelos, nunca la espera de la tinta ni del festejo.
     let turno = 1, to = turno, dur = 1.6, rally = 0, playing = false, abierto = false, golpe = '';
+    let reserva = false, margen = false;
     let vuelo = 0, avisoFinal = false, sinToque = 0;
     const tap = i => {
-      if (!playing || i !== to || golpe || window.kPause?.paused) return;
+      if (!playing || i !== to || golpe || reserva || window.kPause?.paused) return;
+      // Anticipación en el último tramo azul. La devolución siempre contacta
+      // en la pala, aunque llegue el toque justo antes de cruzar el aro.
+      if (!abierto && margen) { reserva = true; return; }
       golpe = abierto ? 'listo' : 'antes';
       hud.indica(i,golpe);
       aro.visible = false;
@@ -260,7 +264,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
           avisoFinal = true;
           C.banner('Últimos segundos · Cuenta el marcador', 950);
         }
-        abierto = false; golpe = ''; playing = true;
+        abierto = reserva = margen = false; golpe = ''; playing = true;
         const player = P[to];
         // Incluso los intercambios rápidos dan 320 ms para reaccionar.
         const ventana = Math.max(.32, dur * .28);
@@ -274,7 +278,8 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
         else P[1 - to].pad.localToWorld(start.set(0, .44, .12));
         await F.runLoop(st, t => {
           const k = Math.min(1, t / dur);
-          abierto = t >= abre;
+          abierto = t >= abre; margen = t >= abre - .06;
+          if (abierto && reserva) { reserva = false; tap(to); }
           if (!golpe && abierto) hud.indica(to, 'ya');
           if (t >= respuesta) tap(to);
           player.carga = golpe === 'antes' ? 0 : Math.min(1,k * 2);
@@ -293,7 +298,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'E
             aro.position.copy(sh.position);
             aro.quaternion.copy(st.cam.quaternion);
             aro.scale.setScalar((st.portrait ? 1.24 : 1) * (suave ? 1 : 1 + espera * .84));
-            aro.material.color.setHex(abierto ? 0xffd52f : 0x60eaff);
+            aro.material.color.setHex(abierto ? 0xffd52f : margen ? 0xffefbb : 0x60eaff);
             aro.material.opacity = abierto ? 1 : .82 - espera * .52;
           }
           arc(ahead, k + .002); sh.lookAt(ahead); sh.rotateZ(t * 9);
