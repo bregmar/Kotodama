@@ -1468,8 +1468,7 @@ class Stage {
 
 // ---------- tablero (grafo con cruces, atajos y templo) ----------
 const SELLO = 20; // fichas que cuesta el sello del templo
-const SELLOS = [20, 25, 30, 35, 40, 45]; // sube con la dificultad del tablero
-const sello = () => S ? (feedB() ? G.FZ_NARA.price : Math.min(SELLOS[S.bi] || 20, S.rounds <= 10 ? 30 : S.rounds <= 15 ? 35 : 45) - (S.fin5 && S.fin5.cheap ? 5 : 0)) : SELLO;
+const sello = () => S ? G.FZ_ECONOMIA.precio(S) : SELLO;
 // El plano pregunta al mismo cálculo que la compra, incluido el descuento final.
 G.FZ_PRECIO_SELLO = s => s === S ? sello() : null;
 // tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
@@ -2503,11 +2502,35 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
 };
 // tienda
 const BAG = '<svg class="tn-bag" viewBox="0 0 24 24"><path d="M8 8V6a4 4 0 0 1 8 0v2" fill="none" stroke="#6b3a17" stroke-width="2.4" stroke-linecap="round"/><rect x="3.5" y="8" width="17" height="13.5" rx="4" fill="#e0532a" stroke="#6b3a17" stroke-width="2"/><rect x="8" y="12" width="8" height="4" rx="1.5" fill="#ffd23a"/></svg>';
+const saldoCompra = (p, coste) => {
+  const quedan = p.f - coste;
+  if (quedan < 0) return `<strong class="tn-preve falta">Te faltan ${-quedan} para comprar</strong>`;
+  const reserva = G.FZ_ECONOMIA.reserva(S,p), meta = feedB() ? 'las galletas' : 'el sello';
+  const falta = reserva - quedan;
+  const texto = !reserva ? 'Ya llevas galletas' : falta > 0
+    ? `Te ${falta === 1 ? 'falta' : 'faltan'} ${falta} para ${meta}`
+    : `Alcanza para ${meta} (${reserva})`;
+  return `<strong class="tn-preve ${falta > 0 ? 'falta' : ''}"><span>Te queda${quedan === 1 ? '' : 'n'} ${quedan}</span>${texto}</strong>`;
+};
 const shopStop = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS, ks = Object.keys(IT);
   const HJ = G.FZ_HOJU && G.FZ_HOJU.canBuy(S, p) ? G.FZ_HOJU : null; // esfera misteriosa del mapa (fiesta-hoju.js): no ocupa lugar en la bolsa
   if (p.items.length >= 3 && !HJ) { if (human(i)) await banner(`${BAG} Tu bolsa está llena (3 artículos)`, 1000); return; }
-  if (!human(i)) { const L = cpuLv(i), can = ks.filter(k => IT[k].cost <= p.f - (p.f > sello() + 10 ? 0 : sello())).sort((a, b) => IT[b].cost - IT[a].cost); if (can.length && Math.random() < [.3, .7, .95][L]) { const k = L ? can[0] : can[ri(can.length)]; p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k); sfx.coin(2); await banner(`${esc(p.name)} compró <b>${G.FZ_ICO(k, 'sm')} ${IT[k].n}</b>`, 1200); hud(); } return; }
+  if (!human(i)) {
+    if (p.items.length >= 3) return;
+    const L = cpuLv(i), presupuesto = G.FZ_ECONOMIA.disponible(S,p);
+    // No llenar la bolsa con portales sorpresa que la CPU nunca usa.
+    const can = ks.filter(k => k !== 'azar' && IT[k].cost <= presupuesto)
+      .sort((a,b) => IT[b].cost - IT[a].cost);
+    if (can.length && Math.random() < [.3, .7, .95][L]) {
+      const k = L ? can[0] : can[ri(can.length)];
+      p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k);
+      sfx.coin(2);
+      await banner(`${esc(p.name)} compró <b>${G.FZ_ICO(k, 'sm')} ${IT[k].n}</b>`, 1200);
+      hud();
+    }
+    return;
+  }
   focus(i, 6, 8);
   // Mario 2026-12-18: tienda como puesto de festival con noren y farolitos, sin emojis; se entra con cinemática (fiesta-tienda.js)
   const TN = G.FZ_TIENDA, LN = (ch) => TN ? TN.lantern(0, ch) : '';
@@ -2517,7 +2540,7 @@ const shopStop = async (i) => {
   if (TN && TN.on()) await TN.intro(S, i); else await wipe(null, '店');
   while (p.items.length < 3 || (HJ && HJ.canBuy(S, p))) { const o = shop(); tone(660, 0, .1, 'sine', .06); tone(880, .1, .15, 'sine', .06);
     const r = await new Promise(res => { $('#out', o).onclick = () => res(null); $$('[data-it]', o).forEach(b => b.onclick = () => res(b.dataset.it)); });
-    if (!r) { o.remove(); return; } const it = r === 'hoju' ? HJ.info(S) : IT[r]; if (r !== 'hoju' && p.items.length >= 3) { o.remove(); await banner(`${BAG} Tu bolsa está llena (3 artículos)`, 1000); continue; } $('.fz-say', o).innerHTML = `<span class="tn-name">TANUKI</span><b>${r === 'hoju' ? '' : G.FZ_ICO(r, 'sm')} ${esc(it.n)}</b> · <i class="fz-coin"></i>${it.cost}<br>${esc(it.d)}${it.cost > p.f ? `<br><b style="color:#d7261e">Te faltan ${it.cost - p.f} fichas.</b>` : ''}<div class="fz-buy"><button class="btn ghost" id="no">Volver</button><button class="btn" id="yes" ${it.cost > p.f ? 'disabled' : ''}>¡Comprar!</button></div>`;
+    if (!r) { o.remove(); return; } const it = r === 'hoju' ? HJ.info(S) : IT[r]; if (r !== 'hoju' && p.items.length >= 3) { o.remove(); await banner(`${BAG} Tu bolsa está llena (3 artículos)`, 1000); continue; } $('.fz-say', o).innerHTML = `<span class="tn-name">TANUKI</span><b>${r === 'hoju' ? '' : G.FZ_ICO(r, 'sm')} ${esc(it.n)}</b> · <i class="fz-coin"></i>${it.cost}<br>${esc(it.d)}${saldoCompra(p, it.cost)}<div class="fz-buy"><button class="btn ghost" id="no">Volver</button><button class="btn" id="yes" ${it.cost > p.f ? 'disabled' : ''}>¡Comprar!</button></div>`;
     $$('.fz-it', o).forEach(b => b.classList.toggle('sel', b.dataset.it === r)); tone(990, 0, .06, 'sine', .05);
     const yes = await new Promise(res => { $('#yes', o).onclick = () => res(true); $('#no', o).onclick = () => res(false); $('#out', o).onclick = () => res(null); }); o.remove(); if (yes === null) return;
     if (yes && r === 'hoju') { addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; hud(); if (TN) TN.thanks(); await HJ.buy(S, i); return; }
@@ -3610,7 +3633,13 @@ const play = async () => {
     return ceremonia();
   }
   if (R) { S.pl.forEach(p => act(p.obj, 'wave', 3)); await banner(`<b>¡Seguimos la fiesta!</b><small>Ronda ${R.round} de ${S.rounds} · continúa donde se quedó</small>`, 2200); }
-  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone()); RT && RT.tourMark(S); await hcIntro(); if (S) await whoFirst(); }
+  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone()); RT && RT.tourMark(S);
+    if (S && G.FZ_ECONOMIA.expreso(S)) {
+      hud();
+      await banner(`<b>¡Expreso de Shibuya!</b><small>Llevas dos dados triples. Usa uno por turno para llegar al templo.</small>`, 2200, 'gold');
+    }
+    if (!S) return;
+    await hcIntro(); if (S) await whoFirst(); }
   if (false) await host([`¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama!`, `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`,
     `En tu turno, <b>salta y golpea el dado</b>. Las casillas azules dan fichas 🎉 y las rojas quitan. El camino da vueltas: ¡puedes pasar por el templo muchas veces!`,
     `Llega al templo ⛩️ y el monje sellará tu libro por ${sello()} fichas. <b>Gana quien tenga más sellos.</b>`, `Al final de cada ronda jugamos un minijuego. ¿Listos? ¡Que empiece la fiesta!`], S.pts[S.startAt].clone());
