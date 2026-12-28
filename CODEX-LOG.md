@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #851](https://github.com/bregmar/Kotodama/pull/851) · Fiesta · Expresiones al jugar, pisadas, manos y colas con inercia
+
+Compás y gestos para 18 personajes, articulación de brazos y colas, cinco inflexiones y nueve ambientes. Pruebas a 30, 60 y 120 Hz y capturas del tablero y paseo. Para Claude queda revisar pliegues en el iPhone y comprobar la mezcla real. Ver `docs/revision/fiesta-vida449`.
+
 ## 2026-12-28 · [PR #849](https://github.com/bregmar/Kotodama/pull/849) · Publicación de Kotodama 2.43 (v447) · Fiesta, viajes secretos y nuestra película
 
 Integra #846, #847 y #848 con 84 capturas. Cuatro excursiones voluntarias de estrella en cinco tableros, actuaciones en duelos y equipos y una película al final de la partida. Sincroniza `version.json` y `sw.js` y conserva la caché multimedia.
