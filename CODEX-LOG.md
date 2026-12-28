@@ -50,6 +50,11 @@
 - Integra #762, #763, #764, #765, #766 y #767. Se actualizan version.json y sw.js a 437. Pasaron 45 pruebas de Node, la migración de caché sin red y una partida acelerada de Kinkaku-ji de 25 rondas con cuatro CPU, 100 turnos y 44 minijuegos. Volvió al menú sin errores. Se mantienen los guardados, las invitaciones y la portada.
 - Pendiente para Claude y pruebas en dispositivo. Medir la partida en un iPad con ?rendimiento=1, el sonido activo y el renderizado continuo. La simulación acelerada comprueba la lógica. Las capturas WebGL se hicieron aparte.
 
+## 2026-12-28 · [PR #784](https://github.com/bregmar/Kotodama/pull/784) · Fiesta · Llegar al templo con fichas suficientes tras los peajes
+
+- En cada cruce se señala la letra de la mejor ruta viable al precio actual, la distancia y los peajes de todo el recorrido. La CPU normal reserva la compra al tomar un peaje y la difícil mira también los siguientes. Se conserva el azar del nivel fácil y la elección de las familias. En Nara se distingue entre buscar galletas y entregarlas.
+- Pendiente para Claude. Contrastar la comprensión de las rutas en familia y los saldos reales a 10 y 25 rondas antes de ajustar las recompensas.
+
 ## 2026-12-27 · [PR #767](https://github.com/bregmar/Kotodama/pull/767) · Fiesta · Entonación según las sílabas y posición de la voz en el tablero
 
 - La voz sigue los acentos de cada grabación y su lugar en pantalla. El movimiento de la boca comparte el reloj de las frases. Si falta una toma, se intenta otra del mismo evento dentro de su plazo.
