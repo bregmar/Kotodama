@@ -8,6 +8,7 @@ const w={localStorage:{}, matchMedia:()=>({matches:false})};
 new Function('window',leer('vendor/three'))(w);
 const T=w.THREE, board=new T.Scene(), K={games:{FZK:{pjCut:id=>id+'.png'}}};
 let imagenes=0, cache=0, retiradas=0, choque=0, fallo=false, cola=[], tomas=0;
+const compartidas=[];
 const p={st:{}, pl:[]};
 K.games._fz=()=>p;
 K.games.FZK.tone=f=>{if(f===1070)choque++;};
@@ -50,6 +51,14 @@ T.WebGLRenderer=class{
   render(scene,cam){
     scene.updateMatrixWorld(true);
     cam.updateMatrixWorld(true);
+    if(scene.children.length===5){
+      assert.equal(cam.aspect,920/500);
+      const [a,b]=scene.children.slice(-2);
+      assert(!a.matrixWorldAutoUpdate&&!b.matrixWorldAutoUpdate);
+      const x=a.getObjectByName('LeftHand').getWorldPosition(new T.Vector3());
+      const y=b.getObjectByName('RightHand').getWorldPosition(new T.Vector3());
+      compartidas.push(x.distanceTo(y));
+    }
     const obj=scene.children.at(-1);
     if (Math.abs(obj.getObjectByName('Head').quaternion.y)>.03)tomas++;
     if(fallo)throw Error('Interrupción simulada');
@@ -134,4 +143,29 @@ p.pl[0].obj.visible=false;
 abrir(2);assert(!panel.encuentro);salir();
 p.pl[0].obj.visible=true;
 abrir(2);fallo=true;paso(633);assert(!panel.encuentro);salir();
+// En la prueba anterior las figuras no tenían superficie. Añadir un
+// vértice de contacto por mano para ejercitar la toma conjunta de los
+// esqueletos, bajo un ancestro girado y en una interrupción de render.
+fallo=false;
+for(const [j,lado] of [['0','Left'],['1','Right']]){
+  const o=p.pl[j].obj;
+  const m=new T.Group(), palma=o.getObjectByName(lado+'Hand');
+  m.isSkinnedMesh=true;
+  m.skeleton={bones:[palma,o.getObjectByName(lado+'ForeArm')]};
+  m.geometry={attributes:{
+    skinIndex:new T.Float32BufferAttribute([0,1,0,0],4),
+    skinWeight:new T.Float32BufferAttribute([1,0,0,0],4),
+    position:new T.Float32BufferAttribute([0,0,0],3)
+  }};
+  m.applyBoneTransform=(_,v)=>v;
+  palma.add(m);
+}
+for(const interrupcion of [false,true]){
+  const antes=imagenes;abrir(2);fallo=interrupcion;paso(600);
+  assert.equal(imagenes,antes+(fallo?0:1),'Una sola toma por pareja');
+  assert(compartidas.at(-1)<.018,'El centro de las palmas se separó');
+  assert(p.pl.every(j=>j.obj.matrixWorldAutoUpdate));
+  fallo=false;salir();assert.equal(p.st.podio.cam.aspect,1);
+}
+assert.equal(compartidas.length,2);
 console.log('Celebraciones en pareja, trío y dos dragones, saludo, empate, salto, movimiento reducido y restauración de la escena correctos.');

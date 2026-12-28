@@ -1296,7 +1296,7 @@
             // La ceja sigue el acento y las comisuras recogen el sentido.
             adelanto=saludo.vistaX;
             alturaVista=saludo.vistaY;
-            reflejo=Math.max(reflejo,saludo.atencion);
+            reflejo=Math.max(reflejo,saludo.atencion,saludo.tono||0);
             if(!CL){
               WT[0]=saludo.cierre;
               WT[1]=.58*saludo.risa;
@@ -1306,7 +1306,7 @@
             if(d.mouth){
               WT[5]=saludo.risa;
               WT[6]=.43*saludo.consuelo;
-              if (saludo.escucha)WT[jaw]=.26*saludo.atencion*(1-saludo.consuelo);
+              if (saludo.escucha)WT[jaw]=(.18*saludo.atencion+.092*(saludo.tono||0))*(1-saludo.consuelo);
             }
           }
           if (opening != null) {
@@ -1474,7 +1474,8 @@
                 const j = it.idx + MT.length + side;
                 const impulso = Math.max(0,side ? balance : -balance) * .33;
                 const impulsoPropio=matiz ? Math.max(0,(side?1:-1)*marca.oreja) : 0;
-                const oreja = Math.max(impulsoPropio,(side === 0 ? .84 : .54)*alegria);
+                const escucha=conversacion ? Math.max(0,(side?1:-1)*(saludo.oreja||0)) : 0;
+                const oreja = Math.max(impulsoPropio,escucha,(side === 0 ? .84 : .54)*alegria);
                 const target = Math.max(oreja, impulso, earGain(ear, side, cur, now - born, now - listenAt));
                 inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
               }
