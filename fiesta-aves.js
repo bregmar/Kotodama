@@ -272,6 +272,70 @@ const vecinos = {
   kasuga:    ['Autillo japonés', 0x996153,0x5c3c51,0xffd399,0xffedc3,0xffb842,.26,.085,3.7,1.04],
   zojoji:    ['Mito de Hokkaidō', 0xfff9ef,0x403b50,0xfff7e7,0xffd5bf,0x29283f,.54,.066,6.7,.85]
 };
+// El encuentro solo ocupa el lado libre de la casilla. Cada ave provoca
+// una pequeña escena en ese mismo lado, sin alterar el turno ni el azar.
+const hallazgos = {
+  sensoji:   ['arroz',   0xffc460,0xfffae7],
+  chureito:  ['sakura',  0xff78a0,0xfff6ee],
+  katsuoji:  ['arce',    0xd63023,0xffbe47],
+  kinkakuji: ['gota',    0x51cfe8,0xf5ffff],
+  ginkakuji: ['plata',   0x8fb8ee,0xfffffd],
+  yasaka:    ['ascua',   0xff7431,0xffeb83],
+  nara:      ['hoja',    0x52a337,0xf8ee63],
+  shibuya:   ['papel',   0xec47ad,0x83fffb],
+  kasuga:    ['luciérnaga',0x9ff143,0xffffa3],
+  zojoji:    ['nieve',   0xaccdff,0xffffff]
+};
+const remolino = (st,id) => {
+  const TH=T(), [tipo,base,borde]=hallazgos[id];
+  const semilla=tipo==='arroz', agua=tipo==='gota', luz=tipo==='luciérnaga';
+  const hoja=tipo==='hoja'||tipo==='arce', cae=hoja||tipo==='sakura'||tipo==='nieve';
+  // Siluetas plegadas y bicolores. Un único dibujo instanciado por visita.
+  const dibujo={
+    arroz:[[-.38,0],[-.25,.78],[0,1],[.38,.22],[.2,-.7],[0,-1]],
+    sakura:[[-.52,-.22],[-.72,.59],[-.3,1],[0,.66],[.3,1],[.72,.59],[.52,-.22],[0,-1]],
+    arce:[[-.35,-.65],[-.94,-.32],[-.48,-.17],[-.86,.63],[-.28,.35],[0,1.14],[.28,.35],[.86,.63],[.48,-.17],[.94,-.32],[.35,-.65],[0,-.52]],
+    gota:[[-.5,-.35],[-.37,.19],[0,1],[.4,.15],[.55,-.4],[.32,-.86],[0,-1],[-.31,-.85]],
+    plata:[[-.67,0],[-.12,.15],[0,1],[.12,.15],[.67,0],[.12,-.15],[0,-1],[-.12,-.15]],
+    ascua:[[-.46,-.28],[-.31,.2],[.24,1],[.48,-.5],[.12,-1]],
+    hoja:[[-.48,-.34],[-.49,.18],[0,1],[.46,.21],[.42,-.33],[0,-1]],
+    papel:[[-.43,-1],[-.43,1],[.43,1],[.43,-1]],
+    luciérnaga:[[-1,0],[-.63,.65],[0,1],[.62,.65],[1,0],[.61,-.65],[0,-1],[-.62,-.65]],
+    nieve:Array.from({length:12},(_,i)=>{const a=i*PI/6,r=i%2 ? .34 : 1;return [r*Math.cos(a),r*Math.sin(a)];})
+  }[tipo];
+  const P=[0,0,.26], C=hexRGB(borde), I=[];
+  dibujo.forEach(([x,y],i)=>{
+    P.push(x,y,0);
+    C.push(...hexRGB(x>0||y>.6?borde:base));
+    I.push(0,i+1,1+(i+1)%dibujo.length);
+  });
+  const g=new TH.BufferGeometry(), p=new TH.Object3D();
+  g.setAttribute('position',new TH.Float32BufferAttribute(P,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(C,3)); g.setIndex(I);
+  const m=new TH.InstancedMesh(g,new TH.MeshBasicMaterial({side:TH.DoubleSide,vertexColors:true}),7);
+  m.name='fz-visita-'+tipo; m.visible=false; m.frustumCulled=false; st.s.add(m);
+  const fin=()=>{m.visible=false;};
+  const mover=(t,centro,lado,radial)=>{
+    if(t<.68||t>2.76){fin();return;}
+    m.visible=true;
+    for(let i=0;i<m.count;i++){
+      const a=i*2.4, u=cl((t-.68-.081*i)/(agua ? .91 : 1.55),0,1), arco=4*u*(1-u);
+      const rot=a+u*(hoja?3.5:1.7), giro=Math.sin(rot);
+      const r=semilla ? .27 : .34+.13*Math.cos(a);
+      const x=agua?(.26+.42*u)*(i%2?1:-1):r*giro;
+      const y=cae ? .96*(1-u) : semilla ? .17*arco : agua ? (.48+i*.043)*arco :
+        luz ? .42+.28*Math.sin(rot*2) : .89*u;
+      p.position.copy(centro).addScaledVector(lado,.91+x)
+        .addScaledVector(radial,Math.cos(rot)*.18-.09);
+      p.position.y+=y+.05;
+      p.rotation.set(agua||luz?0:u*4+a,Math.atan2(radial.x,radial.z),agua?x*(1-2*u):rot,'YXZ');
+      p.scale.setScalar((semilla||luz ? .027 : .048+.008*Math.cos(a))*ss(0,.14,u)*(1-ss(.67,1,u)));
+      p.updateMatrix(); m.setMatrixAt(i,p.matrix);
+    }
+    m.instanceMatrix.needsUpdate=true;
+  };
+  return {mover,fin};
+};
 const vecino = (id, perfil) => {
   const TH = T(), [nombre, corona, ala, pecho, cara, pico, cola, largo, hz, tam] = perfil;
   const buho = id === 'kasuga', nieve = id === 'zojoji';
@@ -282,18 +346,27 @@ const vecino = (id, perfil) => {
     const m = new TH.Mesh(b.build(), pluma);
     m.position.set(x,y,z); root.add(m); return m;
   };
-  const cuerpo = GB();
+  const cuerpo = GB(), timon = GB();
   cuerpo.sph(0,.212,0,.417,.407,.476,ala);
   cuerpo.sph(0,.19,.065,.391,.357,.405,pecho);
   for (const d of [-1,1]) {
     cuerpo.sph(.07*d,.022,.082,.098,.042,.143,0xdd823d,0,0,0,8);
     cuerpo.seg([.07*d,.016,.051],[.07*d,.092,.044],.014,.021,0x773e36,false);
-    cuerpo.feather(0,.188,-.115,.28,.16*d,0,cola,.108,ala,corona);
+    timon.feather(0,0,0,.28,.16*d,0,cola,.108,ala,corona,{shaft:cara});
   }
   pieza(cuerpo,0,0,0);
+  const colaAve=pieza(timon,0,.188,-.115);
   const rostro = GB(), ojos = GB();
   rostro.sph(0,0,0,.455,.41,.426,corona);
-  rostro.cone(0,-.025,.182,.05,largo,pico,PI*.51);
+  rostro.cone(0,-.017,.182,.05,largo,pico,PI*.5,0,0,1,.65);
+  const mandibula=GB();
+  // Ambas puntas coinciden en silencio, también en el pico largo del martín.
+  mandibula.cone(0,0,0,.045,Math.hypot(largo,.03),pico,Math.atan2(largo,.03),0,0,1,.45);
+  // Las plumas se orientan hacia atrás para no tapar el ojo al girar.
+  if(!buho) for(const d of [-1,0,1]){
+    rostro.feather(.049*d,.195,.022,.61,-.31*d,.2*d,.17-.038*Math.abs(d),.075,
+      corona, id==='kinkakuji'?0x43f5fc:corona,{shaft:cara,bend:.28});
+  }
   for (const d of [-1,1]) {
     const ox = .108*d, oy = .01, oz = .185;
     rostro.sph(.138*d,-.063,.129,.142,.102,.088,cara,0,.37*d);
@@ -302,10 +375,14 @@ const vecino = (id, perfil) => {
     if (id === 'yasaka' || id === 'ginkakuji' || id === 'kinkakuji')
       rostro.sph(.128*d,.082,.139,.146,.037,.05,id === 'yasaka' ? pecho : cara,0,.63*d,.12*d);
     if (id === 'sensoji') rostro.sph(.176*d,-.066,.145,.059,.048,.045,0x3a2937);
-    ojos.sph(ox,oy,.199,.081,.097,.058,0x231933,0,.47*d,0,12);
-    ojos.sph(ox-.008,.031,.224,.025,.026,.021,0xffffff,0,0,0,8);
+    ojos.sph(ox,oy,.199,.085,.098,.058,0x231933,0,.47*d,0,12);
+    ojos.sph(ox+.011*d,-.006,.218,.048,.045,.02,buho?0x9c5312:0x59446f,0,.47*d,0,8);
+    ojos.sph(ox+.012*d,.016,.222,.047,.051,.021,0x1b112c,0,.47*d,0,8);
+    ojos.sph(ox+.012*d-.006,.034,.232,.027,.028,.022,0xffffff,0,0,0,8);
   }
   const cabeza = pieza(rostro,0,.412,.102);
+  const boca=pieza(mandibula,0,-.047,.182); cabeza.add(boca);
+  boca.name='fz-pico-inferior';
   const mirada = pieza(ojos,0,0,0); cabeza.add(mirada);
   const alas = [-1,1].map(d => {
     const b = GB();
@@ -318,13 +395,32 @@ const vecino = (id, perfil) => {
   });
   return {root, posar(t,vuelo,giro,saludo) {
     const paso = Math.sin(2*PI*hz*t);
-    // La cabeza alza el pico al posarse y hace una reverencia al despedirse.
-    cabeza.rotation.set(.09*Math.sin(t*7) + saludo,giro,.145*Math.sin(4*t));
-    const cerrar = (t*1.05)%1;
-    mirada.visible = cerrar > .063;
+    // Los gestos se funden con el vuelo por ambos extremos. La cola
+    // gira desde la rabadilla, las alas desde el hombro y el pico se abre.
+    const gesto = ss(.83,1.15,t)*(1-ss(1.86,2.18,t));
+    const pulso = gesto*(.5+.5*Math.sin(15*t)), trino=gesto*(.5+.5*Math.sin(31*t));
+    let inclina=0, ladea=0, mira=0, abanico=0, canto=0, salto=0, vaiven=0;
+    switch(id){
+      case 'sensoji': inclina=1.05*pulso; canto=.26*pulso; break;
+      case 'chureito': mira=.51*gesto*Math.cos(5*t); salto=.13*pulso; break;
+      case 'katsuoji': inclina=-.23*pulso; canto=.59*trino; abanico=.3*pulso; break;
+      case 'kinkakuji': ladea=.29*gesto*Math.sin(22*t); abanico=.66*pulso; vaiven=.25*trino;break;
+      case 'ginkakuji': vaiven=.73*pulso-.27*gesto; inclina=.36*(gesto-pulso); break;
+      case 'yasaka': abanico=.76*gesto; inclina=-.16*trino; canto=.46*trino;break;
+      case 'nara': ladea=.56*gesto; inclina=.36*pulso; mira=.31*gesto;break;
+      case 'shibuya': inclina=.46*pulso; vaiven=-.24*pulso; salto=.056*pulso;break;
+      case 'kasuga': mira=gesto*(.8+.65*Math.sin(5*t)); ladea=-.37*gesto; canto=.35*pulso;break;
+      case 'zojoji': salto=.21*gesto*(1-pulso); vaiven=.57*pulso; abanico=.53*trino;break;
+    }
+    root.position.y+=salto;
+    cabeza.rotation.set(.09*Math.sin(t*7)+saludo+inclina,giro+mira,.145*Math.sin(4*t)+ladea);
+    colaAve.rotation.x=.14*Math.sin(t*5)+vaiven;
+    boca.rotation.x=canto;
+    const cerrar = Math.abs((t*1.05)%1-.11);
+    mirada.scale.y = .085+.915*ss(.004,buho ? .108 : .062,cerrar);
     for(let j=0;j<2;j++){
       const lado = j ? 1 : -1;
-      alas[j].rotation.set(.18, lado*(1-vuelo)*1.01, lado*mix(-.41,.94*paso,vuelo),'YXZ');
+      alas[j].rotation.set(.18, lado*(1-vuelo)*(1.01-.7*abanico), lado*mix(-.41+abanico,.94*paso,vuelo),'YXZ');
     }
   }};
 };
@@ -336,17 +432,17 @@ const visita = (st, S, id) => {
   const perfil = vecinos[id], s = st.s;
   if (!perfil || off() || localStorage.kFzVisita === '0' ||
       window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
-  const ave = vecino(id, perfil), TH = T(), o = ave.root;
+  const ave = vecino(id, perfil), TH = T(), o = ave.root, evento=remolino(st,id);
   s.add(o); o.visible = false;
   const centro = new TH.Vector3(), radial = new TH.Vector3(), lado = new TH.Vector3();
   let ronda, t = 0, indice, casilla;
   const retirar = () => {
-    o.visible = false;
+    o.visible = false; evento.fin();
     if (S.aveTablero === o) S.aveTablero = null;
   };
   st.upd.push((_,dt) => {
     if (!dt) return;
-    if (s !== st.s || G.FZ_CURM || st.free || st.render2) { retirar(); return; }
+    if (s !== st.s || G.FZ_CURM || st.free || st.render2 || S.consultaMapa) { retirar(); return; }
     const p = S.pl[S.cur], suelo = p && S.tiles?.[p.pos]?.g;
     if (!o.visible) {
       if (S.who !== S.cur || S.round === ronda || S.test || !p?.obj || p.out || !suelo ||
@@ -367,6 +463,7 @@ const visita = (st, S, id) => {
     // trayectoria y el batido de las alas aunque el dado sea inmediato.
     const salio = !p?.obj || S.cur !== indice || p.pos !== casilla ||
       p.obj.position.distanceToSquared(centro) > .04;
+    const antes=t;
     t += Math.min(.05,dt) * (salio && t > .92 && t < 2.05 ? 1.8 : 1);
     if (t > 3.35) { retirar(); return; }
     const entra = 1-ss(0,.82,t), sale = ss(2.2,3.35,t), viaje = entra + sale;
@@ -381,6 +478,8 @@ const visita = (st, S, id) => {
     if (salio && S.aveTablero === o) S.aveTablero = null;
     const saludo = -.32*mirar + .24*(ss(1.68,1.86,t)-ss(1.86,2.12,t));
     ave.posar(t,vuelo,mirar*(ronda%2 ? -.60 : .60),saludo);
+    evento.mover(t,centro,lado,radial);
+    if(antes<.82 && t>=.82 && !salio) G.FZ_OIDO?.fauna?.(st,o.position);
   });
 };
 

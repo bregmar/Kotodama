@@ -9,6 +9,53 @@ const L = G.FZ_LOOK = { on: localStorage.kFzLook !== '0', rim: { value: 0 } }; /
 // La niebla de la escena ya describe su ambiente. Interpolar entre las dos
 // paletas también cubre el atardecer, sin crear luces ni recompilar materiales.
 const night = { value: 0 };
+// Compartida por los jugadores y los dos personajes de esqueleto propio.
+// xyz apunta al sol del decorado en coordenadas del mundo. w mide la entrada
+// del efecto. Un solo ajuste por cuadro, incluso si se apaga el posproceso.
+const retratoSol = { value: new Float32Array(4) };
+const dirigirLuz = (st, activo) => {
+  const datos = st.s.userData, luz = retratoSol.value;
+  const sol = datos.solTerreno, foco = datos.sun;
+  let x = sol?.x ?? .55, y = 1, z = sol?.y ?? .48;
+  if (!sol && foco?.position && foco.target?.position) {
+    x = foco.position.x - foco.target.position.x;
+    y = foco.position.y - foco.target.position.y;
+    z = foco.position.z - foco.target.position.z;
+  }
+  const largo = Math.hypot(x,y,z) || 1;
+  luz[0] = x/largo; luz[1] = y/largo; luz[2] = z/largo;
+  luz[3] = activo ? L.rim.value : 0;
+};
+L.luzPersonaje = sh => {
+  sh.uniforms.uFzSol = retratoSol;
+  sh.uniforms.uFzLuna = night;
+  sh.fragmentShader = 'uniform vec4 uFzSol; uniform float uFzLuna;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+    {
+      // La luz que recorta el contorno sigue al escenario. El rebote
+      // frontal más suave garantiza que se lea la cara a contraluz.
+      vec3 sol = mat3(viewMatrix) * uFzSol.xyz;
+      float lado = dot(normal, sol);
+      float cielo = dot(normal,viewMatrix[1].xyz);
+      float perfil = 1. - saturate(dot(normal,geometryViewDir));
+      float cerca = 1. - smoothstep(5.,16.,vViewPosition.z);
+      float peso = uFzSol.w * (.24 + .76*cerca);
+      float filo = smoothstep(.18,.93,perfil) * smoothstep(-.4,.74,lado + .31*cielo);
+      float ventana = smoothstep(-.25,.95,dot(normal,vec3(-.57,.14,.81)));
+      float relleno = 1. - smoothstep(.17,.91,dot(outgoingLight,vec3(.22,.69,.09)));
+      vec3 tinta = max(vec3(0.), diffuseColor.rgb);
+      // Un lado cálido de farol bajo la luna. De día, sombra lavanda
+      // y luz miel en las superficies que miran al sol. Conservar negros.
+      vec3 penumbra = mix(vec3(.79,.81,.94),vec3(.71,.74,.98),uFzLuna);
+      vec3 directa = mix(vec3(1.13,1.05,.95),vec3(.83,.99,1.25),uFzLuna);
+      vec3 ribete = mix(vec3(1.,.75,.41),vec3(.34,.72,1.37),uFzLuna);
+      vec3 farol = mix(vec3(.135,.12,.125),vec3(.62,.27,.078),uFzLuna);
+      vec3 reflejo = tinta * farol * ventana * (.36 + .64*relleno);
+      reflejo += sqrt(tinta) * ribete * filo * (.44 + .34*uFzLuna);
+      outgoingLight *= mix(vec3(1.),mix(penumbra,directa,smoothstep(-.34,.87,lado)),peso);
+      outgoingLight += min(reflejo,max(vec3(0.),1.05-outgoingLight)) * peso;
+    }
+    #include <opaque_fragment>`);
+};
 const nightWeight = s => {
   const c = s.fog && s.fog.color;
   if (!c) return 0;
@@ -686,10 +733,11 @@ uniform float uPS, uBase;
 `;
 const PLUSH_F = `varying vec3 vPO, vFibra;
 uniform sampler2D uTejido;
-uniform float uDensidad, uPiel;
+uniform float uDensidad, uPiel, uHerraje;
 `;
 const detalle = `#include <map_fragment>
- float fzRelieve = 0.;
+ float fzRelieve = 0., fzOro = 0., fzLaca = 0., fzTrama = 0.;
+ vec2 fzPendiente = vec2(0.);
  {
    vec3 P = vPO * uDensidad;
    // Los mipmaps de la muestra filtran la trama fina al alejar la cámara.
@@ -702,29 +750,52 @@ const detalle = `#include <map_fragment>
    float oscuro = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
    float tejido = hilo.b;
    float relieve = 0.;
+   // En el kabuto y la campanilla el metal está pintado en el mismo
+   // mapa que la cara. Aislar el latón antes de iluminar el tejido.
+   if (uHerraje > .5) {
+     float amarillo = smoothstep(.055,.185,diffuseColor.g - diffuseColor.b)
+       * smoothstep(.14,.37,diffuseColor.r) * (1.-smoothstep(.085,.21,diffuseColor.b));
+     if (uHerraje > 1.5) {
+       float collar = 1. - smoothstep(.055,.09,abs(vPO.y - .38));
+       fzOro = amarillo * collar * (1. - smoothstep(.06,.095,abs(vPO.z)));
+     } else {
+       fzOro = amarillo;
+       fzLaca = smoothstep(.08,.38,diffuseColor.r) * (1. - smoothstep(.026,.085,diffuseColor.g));
+     }
+   }
    if (uPK == 3.) {
      // Mechones cortos y mates. Reducir el relieve en la nariz y los ojos.
      float pelo = smoothstep(.008, .085, luz);
-     relieve = hilo.r * (.24 + .39 * pelo);
+     fzTrama = pelo * (1. - fzOro);
+     relieve = hilo.r * (.12 + .68 * fzTrama);
    } else if (uPK == 2.) {
      float pluma = 1. - .47 * smoothstep(.30, .64, claro - oscuro);
      if (uPiel > .5) pluma *= 1. - smoothstep(.14, .48, luz);
      else pluma *= 1. - .75 * smoothstep(.15, .45, diffuseColor.g - diffuseColor.b);
-     relieve = mix(.19 * tejido, .88 * hilo.g + .26 * hilo.r, pluma);
+     fzTrama = pluma * smoothstep(.015,.13,luz);
+     relieve = mix(.12 * tejido, 1.28 * hilo.g + .31 * hilo.r, fzTrama);
    } else if (uPK == 4.) {
      float escama = smoothstep(.04, .22, diffuseColor.g - diffuseColor.r);
-     relieve = mix(.09 * hilo.r, .46 * hilo.g, escama);
+     fzTrama = escama;
+     relieve = mix(.09 * hilo.r, .78 * hilo.g, escama);
    } else {
      // No proyectar costuras sobre las caras o las manos. La transición
      // se calcula con la altura del modelo y con los tonos de piel.
      float piel = smoothstep(.06, .24, diffuseColor.r - diffuseColor.b)
        * smoothstep(.17, .42, diffuseColor.g) * smoothstep(.10, .30, diffuseColor.r);
      float tela = (1. - smoothstep(uPiel - .08, uPiel + .09, vPO.y)) * (1. - piel);
-     relieve = mix(.065 * hilo.r, tejido * (uPK == 5. ? .50 : .37), tela);
+     fzTrama = tela * (1. - max(fzOro,fzLaca));
+     relieve = mix(.055 * hilo.r, tejido * (uPK == 5. ? .76 : .48), fzTrama);
    }
    // Evitar el centelleo de la trama cuando la figura se aleja.
    float cerca = 1. - smoothstep(.009, .032, max(fwidth(vPO.y), fwidth(vPO.x)));
-   fzRelieve = relieve * cerca;
+   // Pendiente en pantalla de la muestra ya filtrada. No perturbar las
+   // normales de la boca o del iris, ni tomar muestras adicionales.
+   fzPendiente = clamp(vec2(dFdx(relieve),dFdy(relieve)),vec2(-.14),vec2(.14)) * cerca * fzTrama;
+   fzTrama *= cerca;
+   fzOro *= cerca;
+   fzLaca *= cerca;
+   fzRelieve = clamp(relieve,-.32,.32) * cerca;
    diffuseColor.rgb *= 1. + fzRelieve;
  }`;
 // Oclusión de la propia figura en reposo. Nueve pares de proyecciones
@@ -840,9 +911,9 @@ function relieveDe(g,k) {
 // La selección y los retratos comparten materiales con el tablero. Restaurar
 // las uniformes incluso si el navegador interrumpe el render del retrato.
 L.retrato = fn => {
-  const r = L.rim.value, n = night.value;
-  try { L.rim.value = L.on ? 1 : 0; night.value = 0; return fn(); }
-  finally { L.rim.value = r; night.value = n; }
+  const r = L.rim.value, n = night.value, sol = retratoSol.value[3];
+  try { L.rim.value = L.on ? 1 : 0; night.value = 0; retratoSol.value[3] = 0; return fn(); }
+  finally { L.rim.value = r; night.value = n; retratoSol.value[3] = sol; }
 };
 // Enseñas propias. Coordenadas en la malla de reposo de cada traje
 // (lateral, altura, fondo y tamaño, en milésimas de la altura total).
@@ -966,7 +1037,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
     let sc = 1, base = 0; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); base = -b.min.y * sc; } catch (e) { }
     // Cada modelo comparte un acabado dominante. El tejido admite un reflejo
     // más definido, las plumas uno intermedio y el pelo dispersa más la luz.
-    const densidad = [0, 5.1, 4.25, 4.10, 6.8, 6.4][kind];
+    const densidad = [0, 4.7, 2.85, 3.32, 4.65, 5.1][kind];
     const piel = kind === 2 ? (k === 'tengu' ? 1 : 0) : k === 'geisha' || k === 'yukata' ? .52 : k === 'zumian' ? .27 : .45;
     if (kind) { m.roughness = [0, .85, .87, .98, .74, .78][kind]; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
     const volumen = k && k !== 'tanuki' && k !== 'hakuryu' && o.isSkinnedMesh &&
@@ -975,9 +1046,11 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
       kind === 3 ? '(.024 + .066 * uNight) * shadow' : '(.024 + .14 * uNight) * shadow';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night;
+      L.luzPersonaje(sh);
       if (kind) {
         sh.uniforms.uPS = { value: sc }; sh.uniforms.uBase = { value: base };
         sh.uniforms.uDensidad = { value: densidad }; sh.uniforms.uPiel = { value: piel };
+        sh.uniforms.uHerraje = { value: k === 'samurai' ? 1 : k === 'neko' ? 2 : 0 };
         sh.uniforms.uTejido = { value: tejido() };
         sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vPO = position * uPS;
@@ -988,7 +1061,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
         // constante GLSL se descartan las ramas de los otros acabados.
         sh.fragmentShader = `const float uPK = ${kind}.0;\n` + PLUSH_F + sh.fragmentShader
           .replace('#include <map_fragment>', detalle)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = roughness;')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughness,.41,max(fzOro,fzLaca*.74));')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
       if (volumen) {
         sh.uniforms.uLabrado = volumen;
@@ -1055,6 +1128,22 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           vec3 luzFibra = mix(tela, rim, reflejo);
           outgoingLight += uRim * base * luzFibra * frente *
             (.04 + reflejo * ${['', '.42', '.68', '.32', '1.06', '.89'][kind]});
+          // La luz roza una de las dos caras de cada fibra. Sombra malva
+          // en la raíz y puntas cálidas, más satinadas sobre seda y escama.
+          float surco = dot(fzPendiente,vec2(.57,-.46));
+          float punta = max(0., fzRelieve + surco);
+          outgoingLight += uRim * fzTrama * (base * vec3(1.,.88,.70) * surco
+            + sqrt(base) * luzFibra * (.1 + reflejo * ${kind===3?'.22':'.53'}) * punta);
+          outgoingLight *= 1. - uRim * fzTrama * max(0.,-fzRelieve)*vec3(.39,.31,.12);
+          ${kind === 1 || kind === 3 ? `// Banda de cielo y reflejo del suelo sobre el metal cepillado.
+          // El mismo giro deja un reflejo más ancho sobre la laca roja.
+          float giroMetal = dot(normal, vec3(-.32,.83,.44));
+          float banda = 1. - smoothstep(.035,.21,abs(giroMetal - .57));
+          float sol = smoothstep(.79,.995,dot(normal,vec3(-.43,.57,.70)));
+          vec3 oro = mix(vec3(.63,.36,.19),vec3(1.48,1.29,.94),smoothstep(.20,.42,giroMetal));
+          outgoingLight *= mix(vec3(1.),oro,uRim*fzOro);
+          outgoingLight += uRim * (fzOro * (vec3(.63,.39,.11)*banda + vec3(.79,.72,.47)*sol
+            + vec3(.22,.087,.026)*(1.-sky)) + fzLaca * vec3(.27,.105,.065)*(sol + .22*banda));` : ''}
           // Comprimir el pico manteniendo la proporción RGB para conservar
           // el color del hilo en los blancos. Pendiente continua en el umbral.
           float pico = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
@@ -1063,7 +1152,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra3-' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra4-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {
@@ -1166,6 +1255,7 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   const A = st.lk = { failed: false, distintivos: true,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
+      dirigirLuz(st, on);
       (A.objs || []).forEach(o => { if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
       sombra.frame(on, dt, t);
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */

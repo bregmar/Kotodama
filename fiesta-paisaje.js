@@ -468,7 +468,9 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
     const a = giro + 2.4*j, dx = Math.cos(a), dz = Math.sin(a);
     const baja = j%3 !== 1, r = (baja ? .43 : .22) + rnd()*.09;
     const h = (baja ? .19 : .35) + rnd()*.09, w = espiga ? .055 : .10;
-    const v = (f,d,t,c) => [dx*r*f-dz*d, dz*r*f+dx*d, t*h, c];
+    // Los dos últimos valores recorren la lámina del nervio al borde
+    // y de la raíz a la punta. La distancia negativa identifica hojas.
+    const v = (f,d,t,c) => [dx*r*f-dz*d, dz*r*f+dx*d, t*h, c, dx*r*f,dz*r*f,d/w,-f];
     const pie = v(.045,0,0,sombra), nervio = v(.54,0,1.1,luz);
     const p = v(1,.04,baja ? .51 : 1.24,luz);
     const l = v(.55,-w,.90,hoja), r0 = v(.55,w,.78,sombra);
@@ -490,14 +492,17 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
     if (espiga) {
       const penacho = tipo === 'pluma', w = penacho ? .067 : .042;
       // Una caña, tres o cuatro niveles de espiguillas, punta clara.
-      const pl = (f, s, c) => [u+.11*f*f+w*s,v+.08*f*dz+dx*w*s*.55,h-.055+f*.285,c];
+      // Perfil continuo desde el tallo hasta la punta. El raquis queda
+      // en relieve entre las dos hileras de granos incluso visto de lado.
+      const pl = (f, s, c) => [u+.092*f*f+w*s,v+.08*f*dz+dx*w*s*.55-.023*Math.abs(s),
+        h-.055+f*.285,c,.092*f*f,.08*f*dz,s,f];
       const capas = compacto ? 3 : 4;
       for (let k=0;k<capas;k++) {
-        const f = k/capas, alto = (k+1.35)/capas, ancho = 1.16 - f*.76;
+        const f = k/capas, alto = (k+1.14)/capas, ancho = 1.19 - f*.74;
         for (const lado of [-1,1]) {
-          const p = pl(f,0,interior), q = pl(f+.15,lado*ancho,flor);
-          const punta = pl(alto,lado*ancho*.67,borde);
-          tri(p,q,punta); tri(p,punta,pl(alto,0,borde));
+          const p = pl(f,0,interior), q = pl(f+.09,lado*ancho,flor);
+          const punta = pl(alto,lado*ancho*.78,borde);
+          tri(p,q,punta); tri(p,punta,pl((k+1)/capas,0,borde));
         }
       }
       continue;
@@ -511,7 +516,7 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
       const alto = copa + .064*Math.sin(k*4+a), largo = tipo==='iris' && k%2 ? .82 : 1;
       const pt = (w,f,y,c) => {
         const x = Math.cos(t+w)*f*r, z = Math.sin(t+w)*f*r;
-        return [u+x,v+z,h+y*r-z*.38+x*dx*.1,c];
+        return [u+x,v+z,h+y*r-z*.38+x*dx*.1,c,x,z,w/half,f];
       };
       const left = pt(-half,.72*largo,alto*.78,flor), right = pt(half,.72*largo,alto*.82,flor);
       const mid = pt(0,.58*largo,alto*.42,j===1 ? flor : interior);
@@ -525,7 +530,9 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
       } else {
         tri(left,punta,mid); tri(mid,punta,right);
       }
-      tri(centro,pt(-Math.PI/n,.355,.045,polen),pt(Math.PI/n,.355,.045,polen));
+      // El polen no se pliega con la corola. Su pequeño cono queda
+      // en el centro incluso cuando se levantan los extremos del pétalo.
+      tri(centro,pt(-Math.PI/n,.355,.045,polen).slice(0,4),pt(Math.PI/n,.355,.045,polen).slice(0,4));
     }
   }
 };
@@ -692,16 +699,17 @@ const borders = (st, S, id) => {
   }
   if (!centers.length) return;
 
-  const [petal, rim, leaf, n] = palette, P = [], C = [], bend = [], color = new TH.Color();
+  const [petal, rim, leaf, n] = palette, P = [], C = [], bend = [], lamina = [], color = new TH.Color();
   // Posiciones locales al tallo. La fuerza del viento es cero en el suelo.
   const urban = id === 'shibuya';
   let perfil = botanica[id];
   try { if (localStorage.kFzFloracion === '0') perfil = null; } catch (e) {}
   const compacto = perfil && LOW();
   for (const [x, y, z] of urban ? [[0, 0, 0]] : centers) {
-    const point = (u, v, h, tint) => {
+    const point = (u, v, h, tint, dx=0, dz=0, ancho=0, largo=0) => {
       P.push(x + u, y + h, z + v); color.set(tint); C.push(color.r, color.g, color.b);
       bend.push(Math.max(0, h));
+      if (perfil) lamina.push(dx,dz,ancho,largo);
     };
     if (perfil) { macizo(point, palette, perfil, rnd, compacto); continue; }
     for (let j = 0; j < 12; j++) {
@@ -740,6 +748,7 @@ const borders = (st, S, id) => {
   geo.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
   geo.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
   geo.setAttribute('bend', new TH.Float32BufferAttribute(bend, 1));
+  if (perfil) geo.setAttribute('lamina', new TH.Float32BufferAttribute(lamina, 4));
   // Normales inclinadas hacia la luz del cielo incluso al ver el envés.
   // Las flores ya participan de las sombras y de la luz propia de cada templo.
   geo.computeVertexNormals();
@@ -753,13 +762,36 @@ const borders = (st, S, id) => {
   mat.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+    if (!perfil) return;
+    // Detalle en la propia geometría, sin nuevos materiales o texturas.
+    // Suavizar las nervaduras cuando ocupan menos de un píxel.
+    sh.vertexShader = 'attribute vec4 lamina; varying vec2 vLamina;\n'+sh.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n vLamina = lamina.zw;');
+    sh.fragmentShader = 'varying vec2 vLamina;\n'+sh.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>
+       float largo = abs(vLamina.y);
+       float ancho = abs(vLamina.x);
+       float nitidez = 1. - smoothstep(.16,.88,fwidth(vLamina.x));
+       float nervio = 1. - smoothstep(.015,.14,ancho);
+       float labio = smoothstep(.77,1.,largo);
+       float marca = smoothstep(.1,.32,largo) * nitidez;
+       if (vLamina.y < 0.) {
+         float rama = abs(fract(4.*largo - ancho*.69) - .5);
+         float vena = (1. - smoothstep(.018,.15,rama)) * (1.-ancho);
+         diffuseColor.rgb *= .91 + .2*largo;
+         diffuseColor.rgb += vec3(.24,.25,.07) * marca * (nervio*.64 + vena*.24);
+       } else {
+         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.92,.76),
+           labio*.33 + marca*(.24*nervio + .12*smoothstep(.66,1.,ancho)));
+       }`);
   };
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const clock = { value: 0 }, light = mat.onBeforeCompile;
+    const clock = { value: 0 }, visita = { value: new TH.Vector3() }, light = mat.onBeforeCompile;
     mat.onBeforeCompile = sh => {
       light(sh);
       sh.uniforms.windTime = clock;
-      sh.vertexShader = 'attribute float bend; uniform float windTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      if(perfil) sh.uniforms.visita=visita;
+      sh.vertexShader = 'attribute float bend; uniform float windTime; uniform vec3 visita;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         perfil ? `#include <begin_vertex>
           vec2 base = position.xz;
           #ifdef USE_INSTANCING
@@ -767,11 +799,29 @@ const borders = (st, S, id) => {
           #endif
           float brisa = windTime * 1.64 + dot(base, vec2(.63,.91));
           float vaiven = sin(brisa) + .22 * sin(brisa * 2.27 - bend);
+          // La corriente de la visita se propaga al caer. Solo pliega la
+          // lámina desde su anclaje, sin despegar las raíces del terreno.
+          vec2 radial = base - visita.xz;
+          float soplo = (1.-smoothstep(.2,12.,dot(radial,radial))) * visita.y;
+          float giro = .084*sin(brisa*1.73+lamina.w*.4) + .26*soplo;
+          transformed.xz += radial * (.073*bend*soplo) + lamina.xy*giro;
+          transformed.y -= giro * .18 * max(0.,abs(lamina.w)-.045);
           transformed.xz += vec2(.085,.028) * bend * vaiven;
           transformed.y -= .006 * bend * vaiven * vaiven;`
           : '#include <begin_vertex>\ntransformed.x += bend * .085 * sin(windTime * 1.6 + position.z + position.x * .6);');
     };
-    st.upd.push(t => { clock.value = t; });
+    const scene=st.s;
+    let anterior;
+    st.upd.push(t => {
+      if(st.s!==scene) return;
+      clock.value = t;
+      if(!perfil) return;
+      const ave=S.aveTablero, v=visita.value;
+      const dt=anterior==null?0:Math.min(.1,Math.max(0,t-anterior)); anterior=t;
+      const activo=ave?.visible && !S.consultaMapa;
+      if(activo){ v.x=ave.position.x; v.z=ave.position.z; }
+      v.y += ((activo?1:0)-v.y) * (1-Math.exp(-dt*5));
+    });
   }
   const compile = mat.customProgramCacheKey?.();
   mat.customProgramCacheKey = () => (perfil ? 'floracion:' : 'borde:') + compile;

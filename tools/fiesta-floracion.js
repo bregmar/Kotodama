@@ -30,7 +30,7 @@ function prueba(id,n=1,small=false,off=false,reduce=false) {
   const furin=s.getObjectByName('fz-furin');
   const campana={uniforms:{}, vertexShader:'#include <begin_vertex>'};
   if(furin)furin.material.onBeforeCompile(campana);
-  return {jardin,visita,pos,color,normal,bend,sh,furin,campana,sitios:s.userData.furin};
+  return {jardin,visita,pos,color,normal,bend,sh,furin,campana,sitios:s.userData.furin,st,S};
 }
 for (const id of ids) {
   const full=prueba(id), movil=prueba(id,1,true), base=prueba(id,1,false,true), quieto=prueba(id,1,false,false,true);
@@ -45,6 +45,27 @@ for (const id of ids) {
   check(full.visita.geometry.attributes.position.usage===35048,id+' uso válido de WebGL');
   check(!quieto.visita && !quieto.sh.uniforms.windTime,id+' movimiento reducido');
   check(full.sh.vertexShader.includes('float vaiven') && !base.sh.vertexShader.includes('float vaiven'),id+' apagado');
+  for(const p of [full,movil,quieto]){
+    const lamina=p.jardin.geometry.attributes.lamina;
+    check(lamina.itemSize===4 && lamina.count===p.pos.count && lamina.array.every(Number.isFinite),id+' lámina');
+    let hojas=false, flores=false;
+    for(let i=0;i<lamina.count;i++){
+      hojas ||= lamina.getW(i)<0;
+      flores ||= lamina.getW(i)>0;
+    }
+    check(hojas && flores,id+' nervaduras');
+  }
+  check(!base.jardin.geometry.attributes.lamina && !quieto.sh.uniforms.visita,id+' modos clásicos');
+  const foco=full.sh.uniforms.visita.value;
+  const avanzar=t=>full.st.upd.forEach(f=>f(t));
+  avanzar(0);
+  full.S.aveTablero={visible:true,position:{x:1.75,z:2.5}};
+  avanzar(.1);
+  check(foco.x===1.75 && foco.z===2.5 && foco.y>0 && foco.y<1,id+' soplo de aterrizaje');
+  full.S.consultaMapa={};
+  const fuerza=foco.y;
+  avanzar(.2);
+  check(foco.y<fuerza && foco.y>0,id+' retirada suave');
   check(full.pos.count/3<=195 && movil.pos.count/3<=132 && movil.pos.count<full.pos.count,id+' presupuesto');
   check(full.furin && full.campana.uniforms.hora && full.sitios.length===full.furin.count,id+' fūrin');
   check(quieto.furin && !quieto.campana.uniforms.hora && !quieto.sitios,id+' campana en reposo');

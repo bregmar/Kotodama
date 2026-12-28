@@ -216,7 +216,7 @@ EQ.cierre = async (st, grupo, ms, terminar, saludo=false) => {
     // La carrera del mikoshi tiene su propia barra y no usa EQ.score.
     const i=grupo.length ? pl.findIndex(p=>p.c===grupo[0].userData.pc) : -1;
     const t=marcador?.win ?? (kit.teamOf[i] ?? -1);
-    const detalle=marcador?.detalle || 'Carrera de mikoshi';
+    const detalle=marcador?.detalle || kit.marca || 'Carrera de mikoshi';
     sello=EQ.sello(t<0?'¡Empate!':kit.nm(t),detalle,t<0?null:kit.col(t));
     if(sello && marcador) marcador.el.style.display="none";
     for(const o of grupo) o.userData.mood?.('smile', ms/1000);

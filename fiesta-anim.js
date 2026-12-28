@@ -280,7 +280,7 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
 // puede quedar por debajo de la baldosa aunque el clip esté bien sincronizado.
 // Se guarda únicamente la huella en reposo, nunca una malla por fotograma.
 const huellas = new Map();
-A.apoyo = (g, pivote, actos, h, id) => {
+A.apoyo = (g, pivote, actos, h, id, plantar) => {
   if (!A.on || localStorage.kFzApoyo === '0' || !actos.idle) return;
   const TH = window.THREE, p = new TH.Vector3(), inv = new TH.Matrix4();
   const huella = [], cadena = new Set();
@@ -324,7 +324,15 @@ A.apoyo = (g, pivote, actos, h, id) => {
       if (partes.length) huella.push(partes);
     }
   });
-  if (!huella.length) return;
+  if (!huella.length && !plantar) return;
+  // En las sandalias de Tengu y Zumian la huella no siempre está ligada
+  // a los dos tobillos. Actualizar esas dos cadenas aunque el vértice más
+  // bajo lo mueva otro hueso.
+  if (plantar) g.traverse(b => {
+    if (b.isBone && /^(Left|Right)Foot$/.test(b.name)) {
+      for (let n = b; n && n !== g; n = n.parent) cadena.add(n);
+    }
+  });
   const orden = [];
   g.traverse(n => { if (cadena.has(n)) orden.push(n); });
   let altura = 0;
@@ -346,6 +354,7 @@ A.apoyo = (g, pivote, actos, h, id) => {
     if (!g.matrixWorld.determinant()) { altura = 0; return; }
     inv.copy(g.matrixWorld).invert();
     for (const n of orden) n.updateWorldMatrix(false, false);
+    plantar?.(dt, inv);
     const f = inv.elements;
     let suelo = Infinity;
     // Sólo la componente vertical de skinning, en coordenadas de la ficha.
@@ -709,6 +718,9 @@ A.porte = (m, id, actos) => {
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
   const [caida, codo, periodo] = perfil;
+  const pasoVivo = A.on && localStorage.kFzPaso !== '0';
+  const limite = ({geisha:.025, samurai:.045, grulla:.037, fenix:.04, monje:.03, buda:.035,
+    raijin:.05, tengu:.05, yukata:.03, shafu:.037, abuelo:.046})[id] || .115;
   const ficha = m.parent?.parent?.userData;
   const dado = tirada[id], [, mano, , , demora] = perfilVictoria(id);
   const abanico = m.userData.fan, inicio = abanico?.quaternion.clone(), detalles = [];
@@ -727,7 +739,11 @@ A.porte = (m, id, actos) => {
     const inv = b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
     const lado = b.getWorldPosition(new TH.Vector3()).x > 0 ? 1 : -1;
     const eje = b.name.includes('Fore') ? new TH.Vector3(0, 1, 0) : new TH.Vector3(0, 0, 1);
-    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), antes: b.quaternion.clone(),
+    // Pronar desde el codo alrededor de la línea real codo-muñeca. Así
+    // se orienta la palma como un conjunto, sin desplazar el agarre.
+    const manoHueso = pasoVivo && b.children.find(o => o.isBone && /Hand$/.test(o.name));
+    const ejePalma = manoHueso && manoHueso.position.lengthSq() > 1e-10 ? manoHueso.position.clone().normalize() : null;
+    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), ejePalma, palma: 0, antes: b.quaternion.clone(),
       despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
   });
   const reposo = descanso(id, periodo, ficha);
@@ -787,7 +803,9 @@ A.porte = (m, id, actos) => {
       const { b, lado, flexion, eje, antes, despues } = pieza;
       const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
       const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
-      const andando = flexion ? codo * (.8 - lado * compas * .72) : caida * (.55 + lado * compas * .28);
+      const arco = pasoVivo ? limite * (1 - lado * compas * .53) : 0;
+      const andando = flexion ? codo * (.8 - lado * compas * .72) + arco * .81
+        : caida * (.55 + lado * compas * .28) + arco;
       let meta = quieto * pausa + andando * paso;
       // Aflojar el hombro entre acciones. Una pata que se levanta recupera
       // su arco de saludo, sin desplazar la mano que sostiene un objeto.
@@ -821,6 +839,11 @@ A.porte = (m, id, actos) => {
       pieza.giro += (meta - pieza.giro) * (1 - Math.exp(-dt * (flexion ? 11 : 17)));
       antes.copy(b.quaternion);
       b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();
+      if (pieza.ejePalma) {
+        const palma = lado * limite * paso * (.48 - .88 * lado * compas);
+        pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
+        b.quaternion.multiply(q.setFromAxisAngle(pieza.ejePalma, pieza.palma)).normalize();
+      }
       despues.copy(b.quaternion);
     }
     if (abanico) {

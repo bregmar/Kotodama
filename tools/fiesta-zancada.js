@@ -148,3 +148,49 @@ for(const id of ids.slice(0,17)) for(const hz of [30,60,120]) {
 }
 assert(deriva<.002);
 console.log(pruebas+' secuencias de premio, desplazamiento horizontal máximo del tobillo '+deriva.toFixed(5)+' para altura 1,4.');
+
+// El cambio de posición lógica del tablero y el apoyo gráfico son independientes.
+// Las sandalias pueden estar ligadas a una espinilla, sin peso alguno en el pie.
+for (const id of ids) for (const hz of [30,60,120]) {
+  const {g,pv,actos,paso,pies,huesos}=montar(id,-Math.PI/2);
+  const A=K.games.FZ_ANIM, apoyo=A.apoyo(g,pv,actos,1.4,id,paso.plantar);
+  const porte=A.porte(pv.children[0],id,actos);
+  const manos=huesos.filter(([b])=>/Hand$/.test(b.name));
+  const activos=[actos.walk], dt=1/hz;
+  actos.walk.w=1;
+  g.scale.setScalar(.68);
+  g.rotation.y=1.2;
+  const andar=()=>{
+    paso.undo(); porte.undo();
+    cerca(pv.position.x,0); cerca(pv.position.z,0);
+    paso.tick(dt,activos,0,0);
+    porte.tick(dt,activos,false);
+    paso.cruzar();
+    apoyo(dt,activos);
+    for(const [b,pos,q] of manos) {
+      assert(b.position.equals(pos) && b.quaternion.equals(q));
+      assert(b.parent.quaternion.angleTo(q)>0);
+      cerca(b.getWorldPosition(new T.Vector3()).distanceTo(b.parent.getWorldPosition(new T.Vector3())),pos.length()*.68);
+    }
+    return pies[0].getWorldPosition(new T.Vector3());
+  };
+  const inicio=andar();
+  g.position.set(.007,0,.013);
+  const objetivo=g.position.clone();
+  const fin=andar();
+  assert(fin.distanceTo(inicio) < .24*objetivo.length(),id+' pie sin apoyo');
+  assert(g.position.equals(objetivo));
+  for (let i=0;i<30;i++) {
+    g.position.add(objetivo);
+    andar();
+    assert(Math.abs(pv.position.z)<=1.4*.034+1e-6);
+  }
+  g.position.z+=6;
+  andar();
+  cerca(pv.position.z,0);
+  paso.undo(); porte.undo();
+  paso.tick(0,activos,0,0);
+  cerca(pv.position.x,0); cerca(pv.position.z,0);
+  for(const [b,p,q] of huesos) assert(b.position.equals(p) && b.quaternion.equals(q));
+}
+console.log('63 apoyos con cambio de escala y orientación, palmas, teletransporte y liberación correctos.');

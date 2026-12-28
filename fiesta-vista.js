@@ -21,28 +21,91 @@ G.FZ_TERRACE.back = (groups) => { const zs = groups.map(g => g.position.z), zmin
 G.FZ_FIT = (st, at, d, h, halfW, zObj) => { const a = (st.cam && st.cam.aspect) || 1.4, tf = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360) * a, k = st.portrait ? 1.3 : 1;
   const need = (halfW / tf + zObj - at.z) / k, d2 = Math.max(d, need); st.look(at, d2, h * d2 / d); };
 
-// Que se vean completos todos los jugadores en cualquier pantalla (pedido de Mario, 2026-12-17: «en todos los minijuegos deben verse completos», también en el celular).
-// Se instala en minOn (st.post): cada cuadro proyecta a los personajes de los jugadores (userData.pc) y, si alguno queda fuera o pegado a la orilla,
-// aleja la cámara poco a poco desde su punto de mira (camAt); cuando ya sobra espacio, regresa sola. M.noFit = true lo apaga en un minijuego.
-G.FZ_GUARD = (st, pl) => { const TH = window.THREE, v = new TH.Vector3(), wp = new TH.Vector3(), right = new TH.Vector3(), pcs = new Set((pl || []).map(p => p.c)); let list = [], pads = [], age = 99, k = 1;
-  const MX = .93, MYT = .82, MYB = .86; // márgenes (arriba quedan letreros y botones)
-  return (dt) => { const cam = st.cam; if (!st.s || !cam) return;
-    if (++age > 30) { age = 0; list = []; st.s.traverse(o => { if (o.userData && o.userData.pc && pcs.has(o.userData.pc)) list.push(o); });
-      // botones de los jugadores (abajo, arriba, a los lados): nadie debe quedar debajo de ellos
-      const cr = st.r.domElement.getBoundingClientRect(); pads = []; if (cr.width) document.querySelectorAll('#fzov .fz-pads > *, #fzov .fz-meters > *, #fzov .fzh-say.on').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden' || +getComputedStyle(e).opacity === 0) return;
-        pads.push([e, (r.left - cr.left) / cr.width * 2 - 1, (r.right - cr.left) / cr.width * 2 - 1, 1 - (r.bottom - cr.top) / cr.height * 2, 1 - (r.top - cr.top) / cr.height * 2]); }); }
-    if (k > 1.001) { cam.position.copy(st.camAt).addScaledVector(v.copy(st.camP).sub(st.camAt), k); cam.lookAt(st.camAt); } // se mide ya con la cámara alejada
-    cam.updateMatrixWorld(); right.setFromMatrixColumn(cam.matrixWorld, 0); let worst = 0;
-    for (const o of list) { if (!o.visible || !o.parent) continue; let vis = true, inS = false; for (let q = o.parent; q; q = q.parent) { if (q === st.s) inS = true; if (!q.visible) { vis = false; break; } } if (!vis || !inS) continue; // fuera de la escena (p. ej. un grupo ya quitado) no cuenta: antes alejaba la cámara de los duelos sin razón
-      o.getWorldPosition(wp); if (wp.y < -3) continue; const sc = o.getWorldScale(v).y, h = (o.userData.h || 1.2) * sc, w = (o.userData.w || h * .6) * .5;
-      let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-      for (const [dx, dy] of [[-w, .05], [w, .05], [-w, h], [w, h]]) { v.copy(wp).addScaledVector(right, dx); v.y += dy; v.project(cam);
-        if (v.z > 1) { worst = Math.max(worst, 2); continue; } worst = Math.max(worst, Math.abs(v.x) / MX, v.y > 0 ? v.y / MYT : -v.y / MYB); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
-      // ¿lo tapa un botón?
-      for (const b of pads) { const ox = Math.min(x1, b[2]) - Math.max(x0, b[1]), oy = Math.min(y1, b[4]) - Math.max(y0, b[3]); if (ox > 0 && oy > 0 && ox * oy > .12 * (x1 - x0) * (y1 - y0)) b.hit = true; } }
-    // si un botón tapa a alguien, el botón se vuelve transparente (se puede seguir tocando)
-    for (const b of pads) { const o = b.hit ? '.4' : ''; if (b[0].style.opacity !== o) { b[0].style.transition = 'opacity .25s'; b[0].style.opacity = o; } b.hit = false; }
-    if (worst > 1) k = Math.min(2.6, k * (1 + Math.min(.05, (worst - 1) * .4 + .004))); else if (worst < .85 && k > 1) k = Math.max(1, k * (1 - Math.min(.02, dt * .3)));
-    st.fitK = k; st.fitW = worst; cam.position.copy(st.camAt).addScaledVector(v.copy(st.camP).sub(st.camAt), k); cam.lookAt(st.camAt); cam.updateMatrixWorld(); };
+// Corrección de encuadre tras camStep. Sin tocar ni la trayectoria ni la mirada
+// del director se retrocede sobre el eje óptico lo justo para ver a todos.
+G.FZ_GUARD = (st, pl) => {
+  const V = window.THREE.Vector3, v = new V(), pie = new V(), eje = new V(), escala = new V();
+  const centro = new V(), frente = new V(), boca = new V();
+  const pcs = new Set((pl || []).map(p => p.c)), lista = [], pads = [];
+  let escena, aspecto, edad = 0, inicio = true, k = 1, pausa = 0;
+  let extra, peor, tx, ty, inversa;
+  // Coordenadas locales de cámara. Profundidad necesaria para entrar en los
+  // márgenes igual a semiancho / tangente. Dos muestras por jugador sin basura.
+  const muestra = (b, p, alto, ancho) => {
+    v.copy(p); v.y += alto; v.applyMatrix4(inversa);
+    const x = (Math.abs(v.x) + ancho) / (.93 * tx);
+    const y = (v.y >= 0 ? v.y / .82 : -v.y / .86) / ty;
+    const cerca = Math.max(x, y), z = Math.max(.001, -v.z);
+    extra = Math.max(extra, cerca + v.z);
+    peor = Math.max(peor, cerca / z);
+    if (!pads.length) return;
+    const i = b.n, m = b.m;
+    m[i] = v.x; m[i + 1] = ancho; m[i + 2] = v.y; m[i + 3] = z; b.n += 4;
+  };
+  const tapaBoton = (b, retroceso) => {
+    let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
+    const m = b.m;
+    for (let i = 0; i < b.n; i += 4) {
+      const z = m[i + 3] + retroceso, y = m[i + 2] / (z * ty);
+      x0 = Math.min(x0, (m[i] - m[i + 1]) / (z * tx));
+      x1 = Math.max(x1, (m[i] + m[i + 1]) / (z * tx));
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    for (const p of pads) {
+      const ox = Math.min(x1, p[2]) - Math.max(x0, p[1]), oy = Math.min(y1, p[4]) - Math.max(y0, p[3]);
+      if (ox > 0 && oy > 0 && ox * oy > .12 * (x1 - x0) * (y1 - y0)) p.hit = true;
+    }
+  };
+  return dt => {
+    const cam = st.cam; if (!st.s || !cam) return;
+    edad += dt;
+    const cambio = escena !== st.s || aspecto !== cam.aspect;
+    if (cambio || edad >= .4) {
+      if (cambio) { inicio = true; k = 1; pausa = 0; }
+      edad = 0; escena = st.s; aspecto = cam.aspect; lista.length = pads.length = 0;
+      escena.traverse(o => { if (o.userData.pc && pcs.has(o.userData.pc)) lista.push({ o, m: new Float32Array(12), n: 0 }); });
+      const cr = st.r.domElement.getBoundingClientRect();
+      if (cr.width && cr.height) document.querySelectorAll('#fzov .fz-pads > *, #fzov .fz-meters > *, #fzov .fzh-say.on').forEach(e => {
+        const r = e.getBoundingClientRect(), css = getComputedStyle(e);
+        if (!r.width || css.visibility === 'hidden' || +css.opacity === 0) return;
+        pads.push([e, (r.left - cr.left) / cr.width * 2 - 1, (r.right - cr.left) / cr.width * 2 - 1,
+          1 - (r.bottom - cr.top) / cr.height * 2, 1 - (r.top - cr.top) / cr.height * 2]);
+      });
+    }
+    cam.updateMatrixWorld(); eje.setFromMatrixColumn(cam.matrixWorld, 2); inversa = cam.matrixWorldInverse;
+    ty = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; tx = ty * cam.aspect;
+    extra = peor = 0;
+    let visibles = 0;
+    for (const b of lista) {
+      const o = b.o, u = o.userData; b.n = 0;
+      let q = o; while (q && q.visible && q !== escena) q = q.parent;
+      if (q !== escena) continue;
+      o.getWorldPosition(pie); if (pie.y < -3) continue;
+      visibles++;
+      o.getWorldScale(escala);
+      const h = (u.h || 1.2) * Math.abs(escala.y);
+      const w = (u.w || (u.h || 1.2) * .6) * .5 * Math.max(Math.abs(escala.x), Math.abs(escala.z));
+      muestra(b, pie, 0, w); muestra(b, pie, h, w);
+      if (u.flyer && u.retrato) {
+        u.retrato(centro, frente, boca);
+        if (frente.lengthSq() > .5 && boca.distanceToSquared(pie) < 9 * h * h) muestra(b, boca, h * .22, w * .5);
+      }
+    }
+    const d = Math.max(1, cam.position.distanceTo(st.camAt));
+    const objetivo = Math.min(2.6, 1 + extra / d);
+    // Encuadre resuelto desde el primer plano. Una pausa breve antes de
+    // acercar evita el vaivén en saltos y rebotes. Ritmo independiente de Hz.
+    if (inicio && visibles) { k = objetivo; inicio = false; }
+    if (objetivo >= k) { pausa = .18; k += (objetivo - k) * (1 - Math.exp(-dt * 16)); }
+    else if ((pausa -= dt) <= 0) k += (objetivo - k) * (1 - Math.exp(-dt * 3.2));
+    if (k > 1.0001) { cam.position.addScaledVector(eje, (k - 1) * d); cam.updateMatrixWorld(); }
+    if (pads.length) for (const b of lista) if (b.n) tapaBoton(b, (k - 1) * d);
+    for (const p of pads) {
+      const o = p.hit ? '.4' : '';
+      if (p[0].style.opacity !== o) { p[0].style.transition = 'opacity .25s'; p[0].style.opacity = o; }
+      p.hit = false;
+    }
+    st.fitK = k; st.fitW = peor;
+  };
 };
 })();

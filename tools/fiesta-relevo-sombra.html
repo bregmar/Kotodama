@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiesta · Sombras al volver al tablero</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{max-width:860px;margin:6vh auto;background:#131632;color:#fff4da;padding:0 6vw;font:clamp(15px,2.4vw,19px)/1.45 system-ui}
+small{font-weight:bold;letter-spacing:.13em;color:#82e7d9}h1{font-size:clamp(26px,4vw,42px);line-height:1.04}
+p{color:#d8dcf0}article{display:flex;gap:14px;align-items:center;margin:10px 0}article div{background:#24294d;border-radius:20px;flex:auto;height:.8em}i{display:block;height:100%;border-radius:20px;background:#ffc75f}b{color:#ffdc89}
+output{display:block;padding:18px;border:1px solid #7480b2;border-radius:15px;background:#242948;color:#87edcf}
+</style>
+<small>FIESTA · PRUEBA WEBGL</small>
+<h1>Volver al tablero 25 veces</h1>
+<p>Se alternan dos escenas y se cuentan los mapas de sombras creados desde el inicio. En cada quinta vuelta se interrumpe la transición.</p>
+<main></main><output>Preparando el primer turno…</output>
+<p>Ensayo aislado con un cubo. Se comprueba el uso de recursos, sin estimar los fotogramas por segundo del iPad.</p>
+<script src="vendor/three.js"></script><script src="tools/fiesta-relevo-sombra.js"></script>
+<script type="module">
+const src=await (await fetch('fiesta.js')).text();
+const r=new THREE.WebGLRenderer();r.setSize(96,96);r.shadowMap.enabled=true;
+let v;
+try {
+  v=cambios(THREE,src,r,2048);
+  document.querySelector('main').innerHTML=v.puntos.map(([n,altas])=>
+    '<article>Vuelta '+n+'<div><i style="width:'+100*altas/26+'%"></i></div><b>'+altas+'</b></article>').join('');
+  const gl=r.getContext();
+  if(gl.getError() || gl.isContextLost() || v.resto || v.pendientes)throw Error('Revisar la liberación de recursos');
+  document.querySelector('output').textContent='Creados '+v.altas+' · Máximo simultáneo '+v.pico+' · Pendientes '+v.resto;
+  window.resultado=v;
+}finally{r.dispose();r.forceContextLoss();}
+</script>
+</html>

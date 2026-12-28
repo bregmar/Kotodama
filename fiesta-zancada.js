@@ -2,6 +2,64 @@
 // de la partida. Se puede desactivar con kFzPaso a cero.
 (function () {
 const G=K.games=K.games||{};
+// Entre decisiones sólo una pareja puede intercambiar miradas. Cada
+// ficha declara que está libre en su propio paso de animación. No hay
+// temporizadores ni llamadas al azar que alteren el resultado del dado.
+const silencios=new WeakMap(), libres=new WeakMap();
+function pareja(s,g,libre,ahora) {
+  const estado=libres.get(g);
+  if (!libre || !s?.pl || !g.visible || s.st?.dead || s.st?.free || window.kPause?.paused || s.fastCpu ||
+      g.userData.premio?.fin>ahora || s.pl[s.focoPremio]?.obj?.userData.premio?.fin>ahora) {
+    estado.desde=null;
+    const cita=silencios.get(s);
+    if (cita?.a===g || cita?.b===g) cita.a=cita.b=null;
+    return;
+  }
+  if (estado.desde==null || ahora-estado.ultimo>260 || estado.turno!==s.cur) {
+    estado.desde=ahora;
+    estado.turno=s.cur;
+  }
+  estado.ultimo=ahora;
+  let cita=silencios.get(s);
+  if (!cita) {
+    cita={n:0,desde:0,proxima:0,a:null,b:null};
+    silencios.set(s,cita);
+  }
+  if (cita.a) {
+    const otro=g===cita.a ? cita.b : cita.a;
+    if (s.cur!==cita.turno || ahora-cita.desde>=1720 ||
+        !otro.visible || otro.parent!==s.board || ahora-libres.get(otro).ultimo>260) {
+      cita.a=cita.b=null;
+    }
+    return cita.a===g || cita.b===g ? cita : null;
+  }
+  // Consultar las distancias únicamente cuando ya se puede empezar.
+  // Esperar al menos un segundo después de cualquier reacción prioritaria.
+  if (s.pl[s.cur]?.obj!==g || ahora<cita.proxima || ahora-estado.desde<1160) return;
+  if (s.pl[s.cur].out || g.parent!==s.board) return;
+  cita.proxima=ahora+180;
+  let vecino=-1, mejor=Infinity;
+  for (let j=0;j<s.pl.length;j++) {
+    const p=s.pl[j], b=p.obj, e=libres.get(b);
+    if (!b || b===g || p.out || !b.visible || b.parent!==s.board ||
+        e?.desde==null || e.turno!==s.cur || ahora-e.ultimo>180 || ahora-e.desde<930) continue;
+    const x=b.position.x-g.position.x, z=b.position.z-g.position.z, d=Math.hypot(x,z);
+    if (d<.82 || d>3.9 || Math.abs(b.position.y-g.position.y)>.75) continue;
+    const frente=o=>x*Math.sin(o.rotation.y)+z*Math.cos(o.rotation.y);
+    if (frente(g)<-.24*d || frente(b)>.24*d) continue;
+    const coste=d+(j===cita.anterior ? 1.65 : 0);
+    if (coste<mejor) { vecino=j; mejor=coste; }
+  }
+  if (vecino<0) return;
+  const invita=(cita.n+(s.round||0))%2===0;
+  const i=invita ? s.cur : vecino, j=invita ? vecino : s.cur;
+  cita.a=s.pl[i].obj; cita.b=s.pl[j].obj;
+  cita.anterior=vecino; cita.desde=ahora; cita.turno=s.cur;
+  cita.proxima=ahora+7200+420*((cita.n+vecino)%4);
+  cita.n++;
+  G.FZ_OIDO?.gesto?.(s,i,j);
+  return cita;
+}
 // El gesto se compone sobre los límites de brazos y orejas del relevo.
 // En una conversación hay una sola llamada por frase. En la ruta manda
 // el reloj del trayecto, incluso si la CPU juega a velocidad rápida.
@@ -82,7 +140,63 @@ G.FZ_ENCUENTRO = (g,id) => {
     const pena=linea.evento==='pierde'||linea.evento==='auch'||linea.evento==='enojo';
     return actuar(gesto,t,rumbo,habla ? 'habla' : 'escucha',pena);
   };
-  return {citar,paso,frase};
+  // Hay personajes con ojos pintados, otros con los ojos cerrados y un
+  // dragón que dibuja su propia curva. Los tres trabajan en coordenadas
+  // del mundo. Reutilizar los vectores, incluso en los saludos de turno.
+  const T=window.THREE;
+  const origen=new T.Vector3(), destino=new T.Vector3(), direccion=new T.Vector3(), boca=new T.Vector3();
+  const orientacion=new T.Quaternion();
+  const vista={x:0,y:0,inclinacion:0};
+  const ojos=(o,out)=>{
+    if (o.userData.ojosMundo) o.userData.ojosMundo(out);
+    else if (o.userData.flyer && o.userData.retrato) o.userData.retrato(out,direccion,boca);
+    else {
+      o.getWorldPosition(out);
+      out.y+=(o.userData.h || 1.4)*.68;
+    }
+  };
+  const contacto=r=>{
+    if (!r.foco || !r.vecino || r.vecino===g) return;
+    ojos(g,origen); ojos(r.vecino,destino);
+    const v=destino.sub(origen).applyQuaternion(g.getWorldQuaternion(orientacion).invert());
+    const d=Math.hypot(v.x,v.z);
+    if (!(d>.14) || !Number.isFinite(d+v.y)) return;
+    const rumbo=Math.atan2(v.x,v.z);
+    const alto=Math.atan2(v.y,d);
+    vista.x=r.foco*limitar((rumbo-r.giro)*.32,.16);
+    vista.y=r.foco*limitar((alto-r.alto)*.52,.13);
+    vista.inclinacion=r.foco*limitar(alto*.47,.11);
+    return vista;
+  };
+  libres.set(g,{desde:null,ultimo:0,turno:-1});
+  let numero=0, firma;
+  const espera=(s,libre,ahora)=>{
+    const cita=pareja(s,g,libre,ahora);
+    if (!cita) { numero=0; firma=null; return; }
+    const invita=cita.a===g, otro=invita ? cita.b : cita.a;
+    if (cita.n!==numero) {
+      firma=saludo(id,g,otro);
+      numero=cita.n;
+    }
+    if (!firma) return;
+    const u=((ahora-cita.desde)*.001-(invita ? 0 : .16+.42*venia))/(.78+.54*duracion);
+    if (u<=0 || u>=1) return;
+    const a=Math.atan2(otro.position.x-g.position.x,otro.position.z-g.position.z)-g.rotation.y;
+    const rumbo=Math.atan2(Math.sin(a),Math.cos(a));
+    if (Math.abs(rumbo)>1.99) return;
+    const r=actuar(firma,u,rumbo,invita ? 'llega' : 'responde');
+    // La primera ficha pregunta con la mirada. La segunda recoge la
+    // llamada y devuelve una sonrisa con su propio ritmo y lado preferido.
+    r.complice=true;
+    r.asombro=pulso((u-.03)/.43)*(invita ? .54 : .97);
+    r.duda=invita ? pulso(u/.39) : 0;
+    r.alegria=pulso((u-.21)/.78)*amplitud;
+    r.cara=null;
+    r.giro=limitar(rumbo,.40)*r.foco;
+    r.lado=limitar(r.lado+ladeo*(invita ? 1 : -1)*r.alegria,.16);
+    return r;
+  };
+  return {citar,paso,frase,espera,contacto};
 };
 // Zancada de los bípedos. Las mallas tienen longitudes de pierna, ejes
 // y tiempos de apoyo distintos. Medimos el ciclo de cada pie sin guardar
@@ -169,11 +283,43 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     return velocidad>0 ? velocidad : original;
   };
   let aplicado=false, carga=0, curva=0, inercia=0, torsion=0;
-  let antes=0, despues=0;
+  // El clip describe el paso en el sitio. Medir el tobillo de apoyo en
+  // el mundo permite compensar también un cambio de ritmo o de rumbo.
+  // Sólo se desplaza el modelo dentro de la ficha, nunca su colisión.
+  const previos = [new TH.Vector3(),new TH.Vector3()];
+  const delta = new TH.Vector3(), ajuste = new TH.Vector3();
+  let antes=0, despues=0, antesZ=0, despuesZ=0, freno=0, apoyoReal=0, fondo=1, seguir=false;
+  const plantar = (dt, inv) => {
+    if (!aplicado || !apoyoReal) { seguir=false; ajuste.set(0,0,0); return; }
+    // Las matrices ya están actualizadas por la huella vertical. El apoyo
+    // más bajo manda, con un relevo corto al cruzarse las dos suelas.
+    const f=inv.elements, a=pies[0].pie.matrixWorld.elements, b=pies[1].pie.matrixWorld.elements;
+    const dy=f[1]*(b[12]-a[12])+f[5]*(b[13]-a[13])+f[9]*(b[14]-a[14]);
+    const izq=Math.max(0,Math.min(1,.5+dy/(h*.011)));
+    if (seguir && dt>0 && dt<.1) {
+      delta.set((a[12]-previos[0].x)*izq+(b[12]-previos[1].x)*(1-izq),
+                (a[13]-previos[0].y)*izq+(b[13]-previos[1].y)*(1-izq),
+                (a[14]-previos[0].z)*izq+(b[14]-previos[1].z)*(1-izq));
+      const x=f[0]*delta.x+f[4]*delta.y+f[8]*delta.z;
+      const z=f[2]*delta.x+f[6]*delta.y+f[10]*delta.z;
+      // Soltar gradualmente la planta al detenerse. Una mudanza, un salto
+      // o una pausa larga cancelan la referencia sin arrastrarla.
+      if (x*x+z*z < h*h*.012) {
+        ajuste.multiplyScalar(Math.exp(-dt*(9+14*(1-apoyoReal))))
+          .addScaledVector(delta.set(x,0,z*fondo),-.84*apoyoReal).clampLength(0,h*.034);
+      } else ajuste.set(0,0,0);
+    } else ajuste.set(0,0,0);
+    seguir=true;
+    previos[0].set(a[12],a[13],a[14]);
+    previos[1].set(b[12],b[13],b[14]);
+    despues=pv.position.x+=ajuste.x;
+    despuesZ=pv.position.z+=ajuste.z;
+  };
   const undo = () => {
     if (!aplicado) return;
     for(const p of giros) if (p.b.quaternion.equals(p.final)) p.b.quaternion.copy(p.previo);
     if (pv.position.x===despues) pv.position.x=antes;
+    if (pv.position.z===despuesZ) pv.position.z=antesZ;
     aplicado=false;
   };
   const girar = (p, ang) => {
@@ -185,6 +331,8 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const tick = (dt,activos,dV,giro,premio) => {
     if (!dt || g.userData.ride || g.userData.post) {
       carga=curva=inercia=torsion=inclina=recoge=flexiona=0;
+      seguir=false;
+      apoyoReal=freno=0;
       return null;
     }
     let peso=0, correr=0, apoyo=0, vaiven=0, pausa=0;
@@ -218,15 +366,23 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     curva += (viraje*peso-curva)*(1-Math.exp(-dt*11));
     torsion += (curva-torsion)*(1-Math.exp(-dt*9));
     carga += ((Math.abs(inercia)+.39*Math.abs(curva))-carga)*(1-Math.exp(-dt*17));
+    // Recoger el peso al frenar. La flexión llega después del torso y
+    // desaparece con el último paso, sin reutilizarla en otra acción.
+    freno += (Math.max(0,-inercia)-freno)*(1-Math.exp(-dt*15));
+    apoyoReal=salto ? 0 : Math.min(1,peso*2.7)*(g.userData.viajeActivo ? .46 : 1);
+    // Los tambores de Raijin descansan sobre sus patas cortas. Amortiguar
+    // el avance en carrera, recuperándolo en cuanto empieza a frenar.
+    if (id==='raijin') fondo=1-.74*correr*(1-Math.min(1,Math.max(0,-inercia)*7));
+    if (peso<.001 || !apoyoReal) seguir=false;
     if(peso<.001 && !inclina && !recoge && !flexiona) return null;
     if (pecho) girar(pecho,venia*inclina*pausa);
     for(let i=0;i<2;i++) {
       const f=pies[i];
       let muslo=0, rodilla=0, tobillo=0;
-      if (flexiona) {
+      if (flexiona || freno) {
         // Repartir el giro según las longitudes reales. La suma de los
         // tres giros es cero. La suela no cabecea durante la reverencia.
-        rodilla=.62*margen*flexiona*pausa;
+        rodilla=margen*(.62*flexiona*pausa+.53*freno*apoyoReal);
         muslo=-Math.atan2(f.parte*Math.sin(rodilla),1-f.parte+f.parte*Math.cos(rodilla));
         tobillo=-muslo-rodilla;
       }
@@ -253,6 +409,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       girar(f.tobillo,tobillo);
     }
     antes=pv.position.x;
+    antesZ=despuesZ=pv.position.z;
     despues=pv.position.x=antes+h*(.013-.006*correr)*apoyo;
     aplicado=true;
     const k=g.userData.viajeActivo ? .39 : 1;
@@ -270,6 +427,6 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     if (!aplicado) return;
     for(const {p,lado} of hombros) girar(p,acompana*lado*(gesto.vaiven+.41*gesto.curva)-gesto.palmas);
   };
-  return { muestra,ritmo,tick,cruzar,undo };
+  return { muestra,ritmo,tick,cruzar,plantar,undo };
 };
 })();

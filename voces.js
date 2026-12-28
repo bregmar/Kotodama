@@ -302,6 +302,58 @@
     fx.onended = () => fx.disconnect();
     fx.start(start);
   };
+  // Dos gestos vocales originales por personaje. La glotis excita las
+  // resonancias de una vocal que se abre al preguntar y se cierra al asentir.
+  // Fundamental, primer y segundo formante abiertos (Hz), duración (ms), aire.
+  const gargantas = {
+    kitsune:[283,780,1940,229,.12], komaa:[198,619,1310,205,.07],
+    komaun:[161,510,1080,271,.16], kappa:[246,539,1640,190,.08],
+    tengu:[175,682,1260,197,.10], raijin:[148,650,1120,188,.18],
+    neko:[312,735,2050,241,.13], ryu:[221,584,1250,278,.17],
+    inoshishi:[167,450,1020,204,.24], zumian:[126,512,980,263,.11],
+    samurai:[200,634,1410,189,.06], geisha:[258,718,1880,263,.16],
+    grulla:[294,653,1740,251,.19], fenix:[268,815,1740,211,.13],
+    kodama:[339,815,2110,214,.09], buda:[143,465,1040,292,.13],
+    monje:[181,562,1220,277,.08], hakuryu:[155,587,1360,306,.22]
+  };
+  const ecos = new Map();
+  function murmullo(a,k,responde) {
+    const id = k + (responde ? '!' : '?');
+    if (ecos.has(id)) return ecos.get(id);
+    const [hz,f1,f2,ms,aire] = gargantas[k], fs = 16000, tau = 2*Math.PI;
+    const b = a.createBuffer(1,Math.round(ms*fs*(responde ? .00089 : .001)),fs);
+    const x = b.getChannelData(0);
+    // Filtros de dos polos. Coeficientes nuevos solo cada milisegundo.
+    function formante(ancho) {
+      const r = Math.exp(-Math.PI*ancho/fs);
+      let c=0, y=0, z=0;
+      return (i,f,v) => {
+        if (!(i&15)) c=2*r*Math.cos(tau*f/fs);
+        const s=(1-r)*v+c*y-r*r*z;
+        z=y; y=s;
+        return s;
+      };
+    }
+    const grave=formante(123), brillo=formante(184);
+    let fase=0, semilla=hz, pico=.001;
+    for (let i=0;i<x.length;i++) {
+      const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
+      const boca=responde ? (1-u)*(.5+arco) : u*(.78+arco);
+      const tono=responde ? 1.10+.16*arco-.34*u : .93+.38*u-.09*arco;
+      fase=(fase+hz*(tono+.03*Math.sin(13*u))/fs)%1;
+      semilla=(Math.imul(1664525,semilla)+1013904223)>>>0;
+      const pulso=fase<.62 ? Math.sin(tau*fase/.62) : 0;
+      const soplo=aire*(semilla/2147483648-1)*(1-.66*arco);
+      const voz=pulso+soplo;
+      const cuerpo=grave(i,280+(f1-280)*boca,voz);
+      const luz=brillo(i,925+(f2-925)*boca,voz);
+      x[i]=arco*(.31+.69*boca)*(cuerpo+.75*luz+.14*voz);
+      pico=Math.max(pico,Math.abs(x[i]));
+    }
+    for (let i=0;i<x.length;i++) x[i]*=.43/pico;
+    ecos.set(id,b); // 36 muestras mono como máximo, menos de 0,7 MiB.
+    return b;
+  }
   const last = {}, pend = {};
   let live = [];
   // El inicio y el final de una frase se mezclan en el reloj de render.
@@ -457,7 +509,8 @@
   };
   const play = async (k, e, o, token, solicitud) => {
     if (token !== selection || (o.vigente && !o.vigente())) return;
-    let toma = choose(k,e), b, fallos;
+    const eco = e === 'gesto';
+    let toma = eco ? null : choose(k,e), b, fallos;
     while (toma) {
       b = await get(toma.id);
       if (off() || token !== selection || !toma.bag.left.includes(toma.take)) return;
@@ -469,8 +522,9 @@
       toma = choose(k,e,fallos);
     }
     const a=ac();
+    if (eco && a) b = murmullo(a,k,o.responde);
     if (!a || !b) return;
-    const { id, bag, take } = toma;
+    const { id, bag, take } = toma || {};
     const t = now(), clock = a.currentTime;
     live = live.filter(v => v.end > clock);
     // Un solo hablante y, como máximo, una respuesta próxima. Si quedan pocas
@@ -480,7 +534,7 @@
     if (current) {
       const wait = current.end - clock;
       const important = PRI[e] >= 4;
-      if (o.cut || (important && PRI[e] > PRI[current.e] && wait > .52)) {
+      if (current.e === 'gesto' || o.cut || (important && PRI[e] > PRI[current.e] && wait > .52)) {
         live.forEach(fade); live = []; labios = []; start = Math.max(clock, quietUntil);
       } else {
         const queued = live[1];
@@ -495,7 +549,8 @@
     const env = envelope(b), offset = env.inicio;
     const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
     if (len <= ATTACK + RELEASE) return;
-    const inflexion = entonar(src, start, len, k, e === 'visita' && o.responde ? 'respuesta' : e, o.rate, env);
+    const inflexion = eco ? {end:start+len, paso:len, valores:[1,1], puntos:[0,len]}
+      : entonar(src, start, len, k, e === 'visita' && o.responde ? 'respuesta' : e, o.rate, env);
     const { end } = inflexion;
     let paneo;
     try { paneo = situar(a,k,e); } catch (_) { /* Salida mono en WebKit antiguo. */ }
@@ -519,16 +574,16 @@
       // el corte de la voz, sin arrancar una segunda frase ni otra boca.
       try { firma(a, o.otro, start + Math.min(.26,(end-start)*.46), g); } catch (_) {}
     }
-    if (presentar) { try { firma(a, k, start, g); } catch (_) {} }
+    if (presentar || e === 'goshuin') { try { firma(a, k, start, g); } catch (_) {} }
     src.start(start, offset);
     src.stop(end);
     const heard = audible(a);
     if (o.cut) labios = [];
     labios = labios.filter(v => v.a === a && v.end > heard).slice(-2);
     labios.push({ k, a, start, env, offset, frase:{ k, evento:e }, ...inflexion });
-    const previous = bag.last;
+    const previous = bag?.last;
     const undo = () => {
-      if (bag.last !== take) return;
+      if (!bag || bag.last !== take) return;
       bag.last = previous;
       if (!bag.left.includes(take)) bag.left.push(take);
       if (last[k + e] === t) delete last[k + e];
@@ -536,6 +591,7 @@
     };
     live.push({ k, e, src, start, end, env, gain: g.gain, level, undo });
     K.MUS?.frase?.();
+    if (eco) return;
     bag.left = bag.left.filter(i => i !== take);
     bag.last = take;
     last[k + e] = t;
@@ -587,6 +643,13 @@
   };
   K.VOZ = {
     PJS, EV, say, lang, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
+    gesto: (k,responde) => {
+      // Un vistazo no se encola, no consume una toma ni retrasa una frase.
+      if (!PJS.includes(k) || off() || now()<reservadoHasta || hablando() ||
+          live.length || Object.keys(pend).length || !ac()) return false;
+      play(k,'gesto',{responde,vol:.45},selection,now()).catch(()=>{});
+      return true;
+    },
     visita: (k, otro, responde, vigente) => {
       if (!visitas[k] || hablando() || !vigente()) return;
       say(k, 'visita', {otro,responde,vigente,vol:.61});

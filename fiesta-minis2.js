@@ -181,20 +181,33 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         });
         G.FZ_OIDO?.marcador?.(P, 'pts');
         tg.place(); C.sfx.coin(2);
-        await st.tween(640, k => {
-          const arc = Math.sin(k * Math.PI);
-          for (const { fish, from, to } of won) {
-            fish.position.lerpVectors(from, to, k); fish.position.y += arc * 1.85;
-            fish.rotation.x = -.8 * Math.cos(k * Math.PI);
-            fish.userData.tail.rotation.y = Math.sin(k * Math.PI * 5) * .52;
+        // Solo una captura individual admite el plano corto. Con un empate
+        // se ven todos los peces. La toma usa la pausa que ya tenía el juego.
+        const { from, to } = won[0];
+        await F.instante(st, 1120, {
+          cuando: r === 4 && won.length === 1,
+          foco: from.clone().setY(1.38), hasta: to, alto: 1.94, ancho: 2.2,
+          giro: to.x < 0 ? -.21 : .21, elevacion: .37, distancia: .52, tags: tg
+        }, async () => {
+          await st.tween(640, k => {
+            const arc = Math.sin(k * Math.PI);
+            for (const { fish, from, to } of won) {
+              fish.position.lerpVectors(from, to, k); fish.position.y += arc * 1.85;
+              fish.rotation.x = -.8 * Math.cos(k * Math.PI);
+              fish.userData.tail.rotation.y = Math.sin(k * Math.PI * 5) * .52;
+            }
+          });
+          for (const { p, fish, to } of won) {
+            fish.visible = false; st.burst(to, ['#ff7a1a', '#fff', '#3dd6ff'], Math.ceil(20 / won.length), { spd: 3 });
+            p.mon.userData.hitK = 1;
           }
+          await sleep(480);
         });
-        for (const { p, fish, to } of won) {
-          fish.visible = false; st.burst(to, ['#ff7a1a', '#fff', '#3dd6ff'], Math.ceil(20 / won.length), { spd: 3 });
-          p.mon.userData.hitK = 1;
-        }
-      } else await C.banner('Nadie atrapó al koi…', 800);
-      await sleep(900); }
+        await sleep(420);
+      } else {
+        await C.banner('Nadie atrapó al koi…', 800); await sleep(900);
+      }
+    }
     state = 'end'; off(); P.forEach((p, i) => tg.set(i, p.pts + ' koi' + (p.times.length ? ' · ' + Math.round(medianMs(p.times)) + ' ms' : ''))); tg.place(); const order = F.rankBy(n, i => P[i].pts * 10 - Math.round(medianMs(P[i].times)) / 1000);
     // Depositar las cañas en la orilla antes de acercarse a las caras.
     // El sedal sigue unido a la punta y el bambú mantiene su longitud.
@@ -215,6 +228,18 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
 
 // ===================== 6) Tambores taiko (ritmo) =====================
 // Brenda (2026-12-18): cuatro calificaciones (Perfecto, Casi perfecto, Bueno, Malo), todas las vías iguales y que bajen darumas del color de cada jugador
+// Con dos notas a medio pulso no debe ganar una nota ya perdida
+// frente a otra aún puntuable. La ventana es la misma que muestra el aro.
+const notaCercana = (notas, ahora) => {
+  let mejor = null, distancia = TK_J[3][2];
+  for (const q of notas) {
+    if (q.tn - ahora >= distancia) break;
+    if (q.done) continue;
+    const d = Math.abs(q.tn - ahora);
+    if (d < distancia) { mejor = q; distancia = d; }
+  }
+  return mejor;
+};
 const TK_J = [['perf', 'Perfecto', .05, 5], ['casi', '¡Casi!', .1, 3], ['bien', 'Bueno', .17, 1], ['malo', 'Intenta', .26, 0]];
 const tkCss = () => { if (document.getElementById('fz-tk-css')) return; const s = document.createElement('style'); s.id = 'fz-tk-css';
   s.textContent = `.fz-tag.fz-tkj{background:none;box-shadow:none;border:0;padding:0;font:900 clamp(15px,2.6vw,24px)/1 system-ui;letter-spacing:.02em;white-space:nowrap;opacity:0;transform:translate(-50%,-50%) scale(.6);-webkit-text-stroke:5px #2a1608;paint-order:stroke fill;text-shadow:0 3px 0 #2a1608,0 6px 12px rgba(0,0,0,.45)}
@@ -262,6 +287,10 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     // materiales compartidos: todas las vías, aros y tambores se ven exactamente iguales
     const mLane = Mt(0x2a1a14, { roughness: .55 }), mEdge = Mt(0xd9a630, { roughness: .3, metalness: .7 }), mTie = Mt(0x3a2418, { roughness: .8 }), mBody = Mt(0x8a3a1a, { roughness: .45 }), mSkin = Mt(0xf3e9d2, { roughness: .7 }), mRing = new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .95 }), mIn = new TH.MeshBasicMaterial({ color: 0x4a3626 });
     const gLane = new TH.PlaneGeometry(W * .8, L), gEdge = new TH.BoxGeometry(.08, .06, L), gTie = new TH.BoxGeometry(W * .8, .02, .1), gRing = new TH.RingGeometry(.62, .8, 40), gIn = new TH.CircleGeometry(.62, 40);
+    // Aro de aproximación: la distancia al oro mide el tiempo que falta.
+    const pulsoGeo = new TH.RingGeometry(.83, .91, 40);
+    const pulsoMat = new TH.MeshBasicMaterial({ color: 0xfff0a3, transparent: true, opacity: .9, depthWrite: false });
+    const pulsoBien = new TH.MeshBasicMaterial({ color: 0x7dffdc, depthWrite: false });
     const DAR = !!G.FZ_DARUMA3D, POOL = 10, TKP = PREM && G.FZ_FX2 ? taikoKit() : null; if (TKP) { mLane.map = TKP.laneTex; mLane.color.set(0xffffff); mLane.needsUpdate = true; }
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W);
       const lane = mesh(gLane, mLane); lane.rotation.x = -Math.PI / 2; lane.position.set(x, .02, -L / 2 + 1); sc.add(lane);
@@ -273,7 +302,9 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
       const pool = []; for (let k = 0; k < POOL; k++) { let d; try { d = DAR ? G.FZ_DARUMA3D({ col: col(i), s: .4, eyes: 2, lite: true }) : null; } catch (_) { d = null; } if (!d) { d = new TH.Group(); const b = mesh(new TH.SphereGeometry(.32, 16, 12), Mt(col(i), { roughness: .25 })); b.scale.y = 1.15; b.position.y = .36; d.add(b); }
         d.visible = false; d.position.set(x, 0, -L); sc.add(d); pool.push(d); }
       const notes = chart.map(tn => ({ tn, done: false, d: null }));
-      P.push({ x, mon, ring, notes, pool, sc: 0, combo: 0, cnt: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'b', rnd(.05, .14)) }); }
+      const guia = mesh(pulsoGeo, pulsoMat, x, .09, 0);
+      guia.rotation.x = -Math.PI / 2; guia.visible = false; sc.add(guia);
+      P.push({ x, mon, ring, guia, ultimo: -1, notes, pool, sc: 0, combo: 0, cnt: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'b', rnd(.05, .14)) }); }
     const free = (q) => { if (q.d) { q.d.visible = false; q.d.userData.busy = false; q.d = null; } };
     // Mario (2026-12-17): los de las orillas no se veían; cámara más lejos y más desde arriba para ver cuándo la nota pasa por el círculo
     { const a = (st.cam && st.cam.aspect) || 1.4, tf = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), half = (n - 1) * W / 2 + 2, D = Math.max(half / (tf * a), 6.6 / tf) * 1.1, el = 52 * Math.PI / 180, pz = st.portrait ? 1.3 : 1, ph = st.portrait ? 1.25 : 1;
@@ -284,9 +315,17 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
       tg.set(i, `<b>${p.sc}</b>${p.combo >= 4 ? ' · Racha ' + p.combo : ''}`);
       jg.set(i, `<span class="${cls}">${txt}${hint ? '<small style="display:block;text-align:center;font-size:.78em;margin-top:5px">'+hint+'</small>' : ''}</span>`);
       const box = document.querySelectorAll(".fz-tag.fz-tkj")[i]; if (box) { box.classList.remove('go'); void box.offsetWidth; box.classList.add('go'); } jg.place(); };
-    const tap = (i) => { const p = P[i]; C.tone(90, 0, .18, 'sine', .25, 55); p.mon.userData.hitK = .6; p.ring.scale.setScalar(1.3);
-      const nt = p.notes.filter(q => !q.done && Math.abs(q.tn - now) < TK_J[3][2]).sort((a, b) => Math.abs(a.tn - now) - Math.abs(b.tn - now))[0];
-      if (!nt) { if (p.notes.some(q => !q.done && q.tn - now < .5 && q.tn - now > 0)) { p.combo = 0; judge(i, 3, -1); } return; } // tocar muy antes también es «Malo»
+    const tap = (i) => {
+      const p = P[i];
+      // Evita dos pulsos del mismo golpe (táctil + botón o rebote).
+      // El intervalo mínimo entre notas del patrón es de 259 ms.
+      if (now - p.ultimo < .095) return;
+      p.ultimo = now;
+      C.tone(90, 0, .18, 'sine', .25, 55); p.mon.userData.hitK = .6; p.ring.scale.setScalar(1.3);
+      const nt = notaCercana(p.notes, now);
+      // Fuera de ventana el tambor suena, pero la nota pendiente no
+      // se juzga otra vez ni se corta una racha con un fallo fantasma.
+      if (!nt) return;
       nt.done = true; const e = Math.abs(nt.tn - now), k = TK_J.findIndex(j => e < j[2]); const pts = TK_J[k][3];
       if (k === 3) p.combo = 0; else { p.sc += pts + (k === 0 ? Math.min(3, Math.floor(p.combo / 4)) : 0); p.combo = k <= 1 ? p.combo + 1 : 0; }
       judge(i, k, now - nt.tn);
@@ -297,17 +336,16 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     const off = C.pads(S0.pl, 'tap', tap), ck = F.clock(21), pulso = G.FZ_COMPAS(S0.pl);
     let lastBeat = -1; await F.runLoop(st, (t, dt) => { now = t; ck.set(t); const b = Math.floor(t / beat); if (b !== lastBeat) { lastBeat = b; if (b % 2 === 0) X().tone(55, 0, .12, 'sine', .12); }
       P.forEach((p, i) => { p.ring.scale.multiplyScalar(Math.pow(.02, dt)); if (p.ring.scale.x < 1) p.ring.scale.setScalar(1);
-        // Indicar la nota puntuable más cercana, incluso en parejas rápidas.
-        if (!p.cpu) {
-          let delta = Infinity;
-          for (const q of p.notes) {
-            if (q.done || t - q.tn >= TK_J[2][2]) continue;
-            if (Math.abs(q.tn - t) < Math.abs(delta)) delta = q.tn - t;
-            if (q.tn > t) break;
-          }
-          const tocar = Math.abs(delta) < TK_J[2][2];
-          pulso(i, tocar ? '¡Toca!' : delta === Infinity ? 'Fin' : 'Ritmo', tocar ? 'toca' : 'espera', 1 - Math.abs(delta) / beat);
+        let proxima = notaCercana(p.notes, t);
+        if (!proxima || t - proxima.tn >= TK_J[2][2]) proxima = p.notes.find(q => !q.done && q.tn > t);
+        const delta = proxima ? proxima.tn - t : Infinity;
+        const tocar = Math.abs(delta) < TK_J[2][2];
+        p.guia.visible = delta < beat;
+        if (p.guia.visible) {
+          p.guia.material = tocar ? pulsoBien : pulsoMat;
+          p.guia.scale.setScalar(1 + .6 * Math.max(0, delta) / beat);
         }
+        if (!p.cpu) pulso(i, tocar ? '¡Toca!' : delta === Infinity ? 'Fin' : 'Ritmo', tocar ? 'toca' : 'espera', 1 - Math.abs(delta) / beat);
         p.notes.forEach(q => { if (q.done) return; const dz = (q.tn - t) * SPD; if (dz > L) return;
           if (t - q.tn > TK_J[3][2]) { q.done = true; free(q); p.combo = 0; judge(i, 3); return; } // se pasó: «Malo»
           if (!q.d) { q.d = p.pool.find(d => !d.visible && !d.userData.busy) || null; if (!q.d) return; q.d.visible = true; }
@@ -316,7 +354,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
         if (p.cpu) p.notes.forEach(q => { if (q.plan == null) q.plan = Math.random() < G.FZ_P(p.cpu, .92) ? q.tn + rnd(-p.skill, p.skill) : -1; if (q.plan > 0 && t >= q.plan) { q.plan = -1; if (!q.done) tap(i); } }); });
       tg.place(); jg.place(); return t > 21; });
     off(); ck.rm(); jg.rm(); P.forEach((p, i) => tg.set(i, `<b>${p.sc}</b> pts · ${p.cnt[0]} perfectos`)); tg.place(); const order = F.rankBy(n, i => P[i].sc);
-    await F.remate(st, P, order, 1600, { tags: tg, festejo: order.sc[0] > 0 });
+    await F.remate(st, P, order, 1600, { tags: tg, toma: { desde: .12, hasta: .89, giro: .28 }, festejo: order.sc[0] > 0 });
     tg.rm(); return order;
   } };
 
@@ -799,7 +837,19 @@ const lanKit = (st) => { const TH = T(), C = X();
       const g = c.createRadialGradient(64,64,30,64,64,64);
       g.addColorStop(0,'#201336c0'); g.addColorStop(1,'#20133600');
       c.fillStyle = g; c.fillRect(0,0,128,128);
+      if (oro) {
+        c.save(); c.translate(64,64);
+        c.fillStyle = '#ffcb47'; c.strokeStyle = '#3e2248'; c.lineWidth = 2;
+        for (let j = 0; j < 8; j++) {
+          c.rotate(Math.PI / 4);
+          c.beginPath(); c.moveTo(-8,-44); c.lineTo(0,-60); c.lineTo(8,-44); c.closePath();
+          c.fill(); c.stroke();
+        }
+        c.restore();
+      }
       c.beginPath(); c.arc(64,64,45,0,Math.PI*2);
+      c.fillStyle = oro ? '#581d39' : nube ? '#183464' : '#311e3a';
+      c.fill();
       c.strokeStyle = oro ? '#ffd344' : nube ? '#a1e3ff' : '#ff9284';
       c.lineWidth = 6; c.stroke();
       c.fillStyle = '#fffbea'; c.font = '900 52px system-ui'; c.textAlign = 'center';
@@ -808,24 +858,150 @@ const lanKit = (st) => { const TH = T(), C = X();
     tintas[kind] = new TH.MeshBasicMaterial({map, transparent:true, depthWrite:false});
   }
   return { make: (kind) => kind === 'cloud' ? cloud() : lantern(kind === 'gold'), shadow: kind => new TH.Mesh(shGeo, tintas[kind]) }; };
-MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!', how: () => '🕹️ Muévete',
+// Suelo de madera lacada e incrustaciones de latón. Los aros más luminosos
+// caen fuera de la zona de captura. Una sola textura sustituye al baldosín.
+const plazaFestival = () => {
+  const TH = T(), tau = Math.PI * 2;
+  const mapa = X().canvasTex(768, 768, c => {
+    c.translate(384, 384);
+    const aro = (radio, tinta, ancho) => {
+      c.beginPath(); c.arc(0, 0, radio, 0, tau);
+      c.lineWidth = ancho; c.strokeStyle = tinta; c.stroke();
+    };
+    const grad = c.createRadialGradient(-46, -58, 12, 0, 0, 384);
+    grad.addColorStop(0, '#697ca3'); grad.addColorStop(.76, '#44567f'); grad.addColorStop(1, '#283260');
+    c.fillStyle = grad; c.fillRect(-384, -384, 768, 768);
+    for (let i = -10; i < 10; i++) {
+      const x = i * 40;
+      c.fillStyle = '#1c20414c'; c.fillRect(x, -384, 1.8, 768);
+      c.fillStyle = '#e0edff28'; c.fillRect(x + 2, -384, 1.3, 768);
+      c.fillStyle = '#15254450';
+      for (let y = -374 + (i & 1) * 112; y < 380; y += 224) c.fillRect(x, y, 40, 1.7);
+    }
+    const flor = (n, largo, ancho, tinta, filo) => {
+      c.save();
+      for (let i = 0; i < n; i++) {
+        c.rotate(tau / n); c.beginPath(); c.moveTo(0, 0);
+        c.bezierCurveTo(ancho, -largo * .46, ancho * .72, -largo, 0, -largo);
+        c.bezierCurveTo(-ancho * .72, -largo, -ancho, -largo * .46, 0, 0);
+        c.fillStyle = tinta; c.fill(); c.strokeStyle = filo; c.lineWidth = 2; c.stroke();
+      }
+      c.restore();
+    };
+    flor(12, 170, 45, '#a9bdff14', '#f9dda641');
+    c.rotate(tau / 24);
+    flor(12, 114, 28, '#64719f70', '#ffe8c352');
+    c.rotate(-tau / 24);
+    aro(32, '#d6dfff41', 4); aro(16, '#efcb9147', 22);
+    aro(190, '#d4cfff35', 3); aro(198, '#fff3d833', 2);
+    aro(330, '#dbc9ef5e', 2); aro(339, '#f2ce8888', 3);
+    aro(364, '#472f50', 40); aro(364, '#ac3d47', 31);
+    aro(346, '#ffdc87', 4); aro(379, '#f2a854', 5);
+    for (let i = 0; i < 48; i++) {
+      c.rotate(tau / 48); c.save(); c.translate(0, -363);
+      if (i % 3 === 0) {
+        const luz = c.createRadialGradient(0, 0, 9, 0, 0, 81);
+        luz.addColorStop(0, '#ffb84f99'); luz.addColorStop(1, '#ff905000');
+        c.fillStyle = luz; c.fillRect(-81, -81, 162, 162);
+        flor(5, 14, 6, '#fff5c3', '#ffdda3');
+      } else {
+        c.rotate(.7854); c.fillStyle = '#ffcb78'; c.fillRect(-4, -4, 8, 8);
+      }
+      c.restore();
+    }
+  });
+  const tapa = mesh(new TH.CircleGeometry(7.38, 48), Mt(0xffffff, { map: mapa, roughness: .8 }), 0, .305, 0);
+  tapa.rotation.x = -Math.PI / 2;
+  return tapa;
+};
+MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3 y caen juntas al final. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!', how: () => '🕹️ Muévete',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#1c2a5a', '#4a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, R = 7;
     if (G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 })) G.FZ_PAIS.set(st, sc, 'santuario', { z0: -10, night: true, w: 8 });
-    F.floor(sc, 0x3a5a3a, 100); const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), (G.FZ_PAIS && G.FZ_DRESS && G.FZ_DRESS.floorMat(0xb8b2a4, 16)) || Mt(0xc9b78a), 0, .15, 0); sc.add(plaza);
+    F.floor(sc, 0x3a5a3a, 100); const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), Mt(PREM ? 0x63283b : 0xc9b78a), 0, .15, 0); sc.add(plaza);
+    if (PREM) sc.add(plazaFestival());
     if (PREM && G.FZ_FX2) toroRing(sc, R + 1.6, 16); else for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, l = G.FZ_PARTS.lanternStone(1.2); l.position.set(Math.cos(a) * (R + 1.6), 0, Math.sin(a) * (R + 1.6)); sc.add(l); }
     const LK = PREM ? lanKit(st) : null;
     for (let k = 0; k < 60; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, opacity: .6, depthWrite: false })); s.position.set(rnd(-40, 40), rnd(8, 25), rnd(-40, -10)); s.scale.setScalar(rnd(.2, .6)); sc.add(s); }
     const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .7; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(Math.cos(a) * 3, .3, Math.sin(a) * 3); sc.add(mon); const ring = mesh(new TH.RingGeometry(.6, .8, 24), new TH.MeshBasicMaterial({ color: col(i) })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; mon.add(ring); P.push({ mon, in: [0, 0], v: new TH.Vector3(), sc: 0, wet: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null }); }
-    st.look(new TH.Vector3(0, 0, .5), 11, 12); st.camP.copy(st.camT);
-    const drops = []; const spawn = () => { const k = Math.random(), kind = k < .14 ? 'cloud' : k < .3 ? 'gold' : 'red'; const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * (R - .6); let o;
-      if (LK) o = LK.make(kind); else if (kind === 'cloud') { o = new TH.Group(); for (let j = 0; j < 3; j++) o.add(mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x55607a), (j - 1) * .5, 0, 0)); } else { o = G.FZ_PARTS.daruma ? new TH.Group() : new TH.Group(); const ch = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(kind === 'gold' ? 0xffd45a : 0xd7261e, { emissive: kind === 'gold' ? 0x8a6a00 : 0x6a0a00, emissiveIntensity: .6 })); ch.scale.y = 1.25; o.add(ch); }
-      o.position.set(Math.cos(a) * r, 12, Math.sin(a) * r); sc.add(o); const sh = LK ? LK.shadow(kind) : mesh(new TH.CircleGeometry(.5, 16), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 })); sh.rotation.x = -Math.PI / 2; sh.position.set(o.position.x, .32, o.position.z); sc.add(sh); drops.push({ o, sh, kind, vy: -rnd(3.5, 5) }); };
+    // Reservar el radio completo desde el inicio. La cámara no persigue al
+    // jugador que llegue primero al borde ni desplaza los objetivos al caer.
+    const centro = new TH.Vector3(0, .6, 2.1);
+    let aspecto;
+    const encuadrar = () => {
+      aspecto = st.cam.aspect;
+      const tan = Math.tan(st.cam.fov * Math.PI / 360);
+      const distancia = Math.max(18.2, (R + .55) / (tan * aspecto) + 1.5);
+      const angulo = .94;
+      st.look(centro, distancia * Math.cos(angulo) / (st.portrait ? 1.3 : 1),
+        distancia * Math.sin(angulo) / (st.portrait ? 1.25 : 1));
+      st.camP.copy(st.camT);
+      // Las etiquetas se proyectan antes de camStep incluso al girar el móvil.
+      st.cam.position.copy(st.camP); st.cam.lookAt(centro); st.cam.updateMatrixWorld();
+    };
+    encuadrar();
+    const drops = [], reserva = { cloud: [], red: [], gold: [] };
+    const fabricar = kind => {
+      let o;
+      if (LK) o = LK.make(kind);
+      else {
+        o = new TH.Group();
+        if (kind === 'cloud') {
+          for (let j = 0; j < 3; j++) o.add(mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x55607a), (j - 1) * .5, 0, 0));
+        } else {
+          const oro = kind === 'gold';
+          const ch = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(oro ? 0xffd45a : 0xd7261e,
+            { emissive: oro ? 0x8a6a00 : 0x6a0a00, emissiveIntensity: .6 }));
+          ch.scale.y = 1.25; o.add(ch);
+        }
+      }
+      const sh = LK ? LK.shadow(kind) : mesh(new TH.CircleGeometry(.5, 16),
+        new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 }));
+      sh.rotation.x = -Math.PI / 2;
+      sc.add(o, sh);
+      return { o, sh, kind };
+    };
+    const soltar = (kind, a, r, velocidad, final = false) => {
+      const d = reserva[kind].pop() || fabricar(kind);
+      d.o.visible = d.sh.visible = true; d.final = final; d.vy = -velocidad;
+      d.o.position.set(Math.cos(a) * r, 12, Math.sin(a) * r);
+      d.o.rotation.y = 0; d.o.scale.setScalar(final ? 1.36 : 1);
+      d.sh.position.set(d.o.position.x, .32, d.o.position.z);
+      drops.push(d);
+    };
+    // Las mallas permanecen en la escena para que setScene libere también
+    // sus materiales y texturas. Ninguna CPU sigue una linterna reciclada.
+    const guardar = d => {
+      d.o.visible = d.sh.visible = false;
+      reserva[d.kind].push(d);
+      for (const p of P) if (p.tgt === d) p.tgt = null;
+    };
+    const cuerpos = P.map(p => ({ o: p.mon, v: p.v })), limites = { R: R - .4 };
+    let cierre = false;
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].in = [x, y]; }); await C.countdown(); const D = 30, ck = F.clock(D); let acc = 0;
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     // Tiempo de decisión propio de la dificultad. La velocidad física es la misma para todos.
     P.forEach(p => { p.think = 0; p.delay = G.FZ_K(p.cpu, 'b', .19); });
-    await F.runLoop(st, (t, dt) => { ck.set(t); acc += dt * (1.6 + t * .06); while (acc > 1) { acc -= 1; spawn(); }
+    await F.runLoop(st, (t, dt) => {
+      ck.set(t);
+      if (aspecto !== st.cam.aspect) encuadrar();
+      // Todas las linternas llegan antes de que suene el final. Última
+      // oportunidad en círculo, con un destino de oro por participante.
+      if (t < D - 4.65) {
+        acc += dt * (1.6 + t * .06);
+        while (acc >= 1) {
+          acc -= 1;
+          const k = Math.random();
+          soltar(k < .14 ? 'cloud' : k < .3 ? 'gold' : 'red',
+            rnd(0, Math.PI * 2), Math.sqrt(Math.random()) * (R - .6), rnd(3.5, 5));
+        }
+      } else if (!cierre && t >= D - 3.95) {
+        cierre = true;
+        const a = rnd(0, Math.PI * 2);
+        for (let j = 0; j < n; j++) soltar('gold', a + j * Math.PI * 2 / n, 3.76, 3.32, true);
+        C.tone(740, 0, .22, 'sine', .09);
+        C.tone(1110, .15, .26, 'sine', .07);
+      }
       P.forEach((p, i) => { if (p.cpu) {
           if (t >= p.think) {
             p.think = t + p.delay;
@@ -838,24 +1014,24 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
               if (cost < best) { best = cost; p.tgt = d; }
             }
           }
-          const at = p.tgt && p.tgt.o.parent && p.tgt.o.position, m = p.mon.position;
+          const at = p.tgt && p.tgt.o.position, m = p.mon.position;
           const x = at ? at.x - m.x : 0, z = at ? at.z - m.z : 0, len = Math.max(.75, Math.hypot(x, z));
           p.in[0] = x / len * .9; p.in[1] = z / len * .9;
         }
         const sp = p.wet > 0 ? 2.5 : 7; p.wet -= dt; p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * 8); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * 8); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = Math.min(.3, Math.hypot(p.v.x, p.v.z) * .04); });
-      C.sep(P.map(p => ({ o: p.mon, v: p.v })), { R: R - .4 }); // no se atraviesan: se empujan suavecito
-      for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(Math.max(.68, 1.42 - d.o.position.y / 16));
+      C.sep(cuerpos, limites); // no se atraviesan: se empujan suavecito
+      for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(d.final ? 1.6 : Math.max(.85, 1.42 - d.o.position.y / 16));
         if (d.o.position.y < 1.6) { const who = nearest(P, d.o.position); if (who >= 0 || d.o.position.y < .3) { if (who >= 0) { const p = P[who];
           p.until = t + .65; p.bonus = d.kind === 'cloud' ? 'Lento' : d.kind === 'gold' ? '+3' : '+1';
-          if (d.kind === 'cloud') { p.wet = 2; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { p.sc += d.kind === 'gold' ? 3 : 1; G.FZ_OIDO?.marcador?.(P); C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); sc.remove(d.o); sc.remove(d.sh); drops.splice(k, 1); } } }
+          if (d.kind === 'cloud') { p.wet = 2; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { p.sc += d.kind === 'gold' ? 3 : 1; G.FZ_OIDO?.marcador?.(P); C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); guardar(d); drops.splice(k, 1); } } }
       P.forEach((p, i) => {
         const label = t < p.until ? p.bonus + ' · ' + p.sc : p.wet > 0 ? 'Lento · ' + p.sc : String(p.sc);
         if (p.label !== label) { p.label = label; tg.set(i, signal(label, p.wet > 0 ? '#344588' : '#765000')); }
       });
       tg.place(); return t >= D; });
-    off(); ck.rm(); drops.forEach(d => { sc.remove(d.o); sc.remove(d.sh); }); const order = F.rankBy(n, i => P[i].sc);
-    await F.remate(st, P, order, 1200, { tags: tg, festejo: order.sc[0] > 0 });
+    off(); ck.rm(); drops.forEach(guardar); const order = F.rankBy(n, i => P[i].sc);
+    await F.remate(st, P, order, 1200, { tags: tg, toma: { desde: .05, hasta: .92, giro: -.48 }, festejo: order.sc[0] > 0 });
     tg.rm(); return order;
   } };
 
@@ -941,12 +1117,35 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
       if (PREM && G.FZ_FX2) memYoke(sc, x, 2);
       mon.userData.tagY = (PREM ? 3.62 : 3.3) - mon.position.y; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
     G.FZ_FIT(st, new TH.Vector3(0, 3.3, -1), 9 + n * .5, 2.6, (n - 1) / 2 * W + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
-    let bob = 0, mirada = 0; const tanUpd = (t, dt) => { troot.rotation.y += (mirada - troot.rotation.y) * (1 - Math.exp(-dt * 17)); bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35; };
+    let bob = 0, mirada = 0;
+    // Un solo reloj por farol. Repetir color reinicia el destello sin que
+    // el apagado del toque anterior corte la segunda respuesta.
+    const destello = (m, intensidad) => {
+      const base = PREM ? .08 : .1, k = 1 + .32 * intensidad;
+      m.material.emissiveIntensity = base + (1.3 - base) * intensidad;
+      m.scale.set(k, PREM ? k : 1.25*k, k);
+      if (m.userData.glow) m.userData.glow.material.opacity = .9 * intensidad;
+    };
+    const tanUpd = (t, dt) => {
+      troot.rotation.y += (mirada - troot.rotation.y) * (1 - Math.exp(-dt * 17));
+      bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35;
+      for (const p of P) for (const m of p.mini) {
+        const u = m.userData;
+        if (!(u.pulso > 0)) continue;
+        u.pulso = Math.max(0, u.pulso - dt);
+        destello(m, Math.min(1, u.pulso / .13));
+      }
+    };
     st.upd && st.upd.push && st.upd.push(tanUpd);
     const light = (s, on) => { const u = big[s].userData; u.mat.emissiveIntensity = on ? 1.1 : .08; u.lt.intensity = on ? 3.5 : 0; u.glow.material.opacity = on ? .95 : 0; big[s].scale.setScalar(on ? 1.12 : 1); };
     const flash = async (s, ms) => { light(s, true); bob = 1; mirada = [0, -.5, 0, .5][s]; C.tone(LAN[s].f, 0, ms / 1000, 'triangle', .1); await sleep(ms); light(s, false); await sleep(Math.max(70, ms * .25)); };
     const seq = []; let phase = 'show';
-    const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.3; m.scale.setScalar(1.4); if (m.userData.glow) m.userData.glow.material.opacity = .9; setTimeout(() => { m.material.emissiveIntensity = PREM ? .08 : .1; if (PREM) m.scale.setScalar(1); else m.scale.set(1, 1.25, 1); if (m.userData.glow) m.userData.glow.material.opacity = 0; }, 200); C.tone(LAN[s].f, 0, .12, 'triangle', .06);
+    const press = (i, s) => {
+      const p = P[i];
+      if (phase !== 'input' || !p.alive || p.pos >= seq.length) return;
+      const m = p.mini[s];
+      m.userData.pulso = .2; destello(m, 1);
+      C.tone(LAN[s].f, 0, .12, 'triangle', .06);
       if (seq[p.pos] === s) { p.pos++;
         if (p.pos < seq.length) tg.set(i, signal(p.pos + ' de ' + seq.length));
         if (p.pos === seq.length) { p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
