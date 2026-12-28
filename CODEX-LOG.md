@@ -26,6 +26,14 @@
 - Once pruebas de Node y dos escenas WebGL sin errores. Kinkaku-ji con cuatro jugadores dio 831 llamadas a 1180 × 820 y 705 a 390 × 844. Las geometrías y texturas no aumentaron frente a v442. Chūreitō se probó con una escena aislada a 820 × 1180. Tras cerrar quedaron cero geometrías y texturas en el contador.
 - Pendiente para Claude. Revisar en iPad físico el primer giro de cámara y la lectura de las casillas a pleno sol.
 
+## 2026-12-28 · [PR #822](https://github.com/bregmar/Kotodama/pull/822) · Fiesta · Dos voces para el festival y el álbum familiar
+
+- Dos voces sintéticas originales creadas para Kotodama, con cinco diálogos en español e inglés, cortes sincronizados y separación estéreo. No se usan grabaciones de terceros.
+- Las voces comentan resultados y recuerdos. Se cancelan al cerrar la vista, silenciar o cambiar de idioma. Sin red o sin audio se conserva el juego.
+- Ambiente espacial y visor local de los turnos de voz en tools/fiesta-relatos.html.
+- Web Audio en Chromium a 390, 820 y 1180 px. Comprobé el relevo de 95 ms, las cinco respuestas en inglés, castellano, cambio de idioma, silencio y cierre.
+- Pendiente para Claude. Escuchar con la familia en iPad. Al publicar, incluir los dos mp3 nuevos en la caché si se desea precarga sin conexión.
+
 ## 2026-12-28 · [PR #808](https://github.com/bregmar/Kotodama/pull/808) · Fiesta · Miradas, rivalidades y gestos mientras se espera el turno
 
 - Los 18 perfiles reaccionan por separado al adelantar, recuperar el puesto o presenciar el cambio. Neko alza la pata, las aves abren las alas y Zumian recoge los puños.
