@@ -46,6 +46,10 @@ Encuentros de ronda con un guardián cooperativo de dos asaltos, una lluvia de e
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
 
+## 2026-12-28 · [PR #877](https://github.com/bregmar/Kotodama/pull/877) · Fiesta · Galerías del espejo, último tren, plataformas del Fuji y mercado en barca
+
+Nuevas decisiones dentro del pabellón de Kinkaku-ji, pasajeros y destinos en Shibuya, saltos entre plataformas con pétalos y barcas comerciales en Ginkaku-ji y Kasuga. Recorrido automatizado de 43 viajes y 1.887 cuadros, ensayos de rutas, tacto y guardado. Pendiente de validación. Comprobar legibilidad con mando físico y el efecto de las compras en partidas familiares.
+
 ## 2026-12-28 · [PR #873](https://github.com/bregmar/Kotodama/pull/873) · Fiesta · Taller de Kioto y cuatro prendas desbloqueables
 
 El perfil local puede equipar kimono, armadura, kasa o sakura por progreso, victorias y exploración. Los accesorios siguen el hueso de la cabeza. Se usa un adorno lateral en modelos con casco o astas. Cruceta y acceso con el stick izquierdo probados en la selección. Prueba de elegibilidad y duplicados. Visor de prueba con los cuatro modelos reales y el menú en Chromium. Pendiente de validación. Validar todas las poses en Safari. Tanuki y Hakuryu mantienen su diseño por sus esqueletos especiales.
