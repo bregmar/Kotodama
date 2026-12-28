@@ -275,7 +275,7 @@ const bambooTex = () => PX.bb || (PX.bb = wrapT(X().canvasTex(128, 256, (g, w, h
 const carveTex = (txt) => PX['cv' + txt] || (PX['cv' + txt] = X().canvasTex(256, 128, (g, w, h) => { g.drawImage(stoneTex(0).image, 0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(40,36,30,.5)'; g.lineWidth = 3; g.strokeRect(14, 12, w - 28, h - 24); g.strokeStyle = 'rgba(255,255,255,.3)'; g.strokeRect(16, 14, w - 28, h - 24);
   g.font = '700 84px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.38)'; g.fillText(txt, w / 2 + 2, h / 2 + 4); g.fillStyle = 'rgba(32,29,25,.88)'; g.fillText(txt, w / 2, h / 2 + 1); }));
-const zoneTex = () => PX.z || (PX.z = X().canvasTex(16, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.1, 'rgba(255,255,255,.35)'); gr.addColorStop(.5, 'rgba(255,255,255,.2)'); gr.addColorStop(.9, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
+const zoneTex = () => PX.z || (PX.z = X().canvasTex(16, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.1, 'rgba(255,255,255,.35)'); gr.addColorStop(.5, 'rgba(255,255,255,.89)'); gr.addColorStop(.9, 'rgba(255,255,255,.65)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
 const smokeTex = () => PX.sm || (PX.sm = X().canvasTex(128, 128, (g, w, h) => { for (let q = 0; q < 9; q++) { const x = 64 + rnd(-22, 22), y = 64 + rnd(-22, 22), r = rnd(22, 40), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(.6, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } }));
 // farol de piedra (ishidōrō, estilo kasuga) metido en dos constructores: B = piedra, L = papel encendido (dos mallas para todos los faroles)
 const hexCone = () => PX.hc || (PX.hc = new (T().ConeGeometry)(.5, 1, 6).toNonIndexed());
@@ -343,7 +343,7 @@ const basin = (i, k) => { const TH = T(), g = new TH.Group(), Gk = k.G, U = {}, 
   [-1, 1].forEach(sd => { meter.add(mesh(new TH.CylinderGeometry(.035, .042, 2.74, 12), k.lac, sd * .32, 1.31, 0)); meter.add(mesh(new TH.CylinderGeometry(.06, .06, .08, 12), k.black, sd * .32, -.02, 0)); const tip = mesh(new TH.BoxGeometry(.16, .075, .13), k.black, sd * .5, 2.71, 0); tip.rotation.z = sd * .28; meter.add(tip); });
   meter.add(mesh(new TH.BoxGeometry(.9, .075, .13), k.black, 0, 2.68, 0)); meter.add(mesh(new TH.BoxGeometry(.8, .06, .1), k.lac, 0, 2.6, 0)); meter.add(mesh(new TH.BoxGeometry(.72, .05, .07), k.lac, 0, 2.48, 0)); meter.add(mesh(new TH.BoxGeometry(.06, .12, .04), k.brass, 0, 2.55, .04));
   if (FX2) { const B = FX2.B(); for (let q = 0; q <= 10; q++) B.add('box', -.27, .2 + q * .2, .045, q % 5 ? .05 : .09, .016, .02, 0xffe08a); meter.add(B.mesh({ cast: false, m: { roughness: .3, metalness: .5, emissive: 0x3a2a00 } })); } // rayitas de medida
-  const zone = mesh(Gk.unit, new TH.MeshBasicMaterial({ map: zoneTex(), color: 0x2fe07a, transparent: true, opacity: .85, side: 2, depthWrite: false })); zone.scale.set(.188, 1, .188); zone.renderOrder = 2; zone.castShadow = false; meter.add(zone);
+  const zone = mesh(Gk.unit, new TH.MeshBasicMaterial({ map: zoneTex(), color: 0x2fe07a, transparent: true, opacity: .95, side: 2, depthWrite: false })); zone.scale.set(.188, 1, .188); zone.renderOrder = 2; zone.castShadow = false; meter.add(zone);
   const zt = [0, 1].map(() => { const r = mesh(Gk.tor, k.brass); r.scale.set(.192, .192, .1); r.rotation.x = Math.PI / 2; meter.add(r); return r; });
   const fill = mesh(new TH.CylinderGeometry(.14, .14, 1, 20), k.fill); fill.scale.y = .001; fill.position.y = .2; fill.castShadow = false; meter.add(fill);
   const men = mesh(new TH.CylinderGeometry(.142, .142, .03, 20), k.foam); men.castShadow = false; meter.add(men);
@@ -358,7 +358,18 @@ const basin = (i, k) => { const TH = T(), g = new TH.Group(), Gk = k.G, U = {}, 
     if (pour.visible) { lad.localToWorld(v3.set(-.17, .1, 0)); g.worldToLocal(v3); const L = Math.max(.05, v3.y - .12); pour.position.set(v3.x, v3.y - L / 2, v3.z); pour.scale.set(.02, L, .02); }
     if (fl > 0) { fl = Math.max(0, fl - dt * 1.4); zone.material.color.copy(zc).lerp(fc, fl); zone.material.opacity = .85 + fl * .15; zone.scale.x = zone.scale.z = .188 * (1 + fl * .15); } };
   const flash = (pts, spill) => { fl = 1; fc.setHex(spill ? 0xff5a4a : pts >= 3 ? 0xffe066 : pts ? 0xffffff : 0xffb08a); };
-  g.userData = { lad, water, zone, fill, tick, flash }; return g; };
+  // Las dos puntas marcan el intervalo incluso sin distinguir los colores.
+  const puntas = new TH.Group(), punta = new TH.ConeGeometry(.105,.2,4);
+  const jade = new TH.MeshBasicMaterial({ color:0x006348 });
+  for (const lado of [-1,1]) {
+    const flecha = mesh(punta,jade,lado*.39,0,.235);
+    flecha.castShadow=false; flecha.rotation.z=lado*Math.PI/2;
+    puntas.add(flecha);
+  }
+  meter.add(puntas);
+  meter.scale.x=1.15;
+  lad.scale.setScalar(1.25);
+  g.userData = { lad, water, zone, fill, tick, flash, puntas, jade }; return g; };
 const STEPS = [['🤚', 'Mano izquierda', .55, .78], ['✋', 'Mano derecha', .5, .72], ['👄', 'Boca', .4, .56]];
 // paisaje: mañana de primavera en un santuario de montaña (sakura, cedros, linternas de piedra, estanque y Fuji entre la bruma)
 const paisTemizu = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return; const TH = T(), FX2 = G.FZ_FX2;
@@ -376,15 +387,17 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     F.floor(sc, 0xd9cdb0, 120); const tor = G.FZ_PARTS.torii(1.6, 0xe03a2a); tor.position.set(0, 0, -9); sc.add(tor);
     paisTemizu(st, sc, n * W);
     const roofG = false && G.FZ_PARTS.roof ? G.FZ_PARTS.roof(Math.max(6, n * W + 1), 3, 1.2, 0x3a3a3a) : null; if (roofG) { roofG.position.set(0, 3.6, -.3); sc.add(roofG); [-1, 1].forEach(s => sc.add(mesh(new TH.BoxGeometry(.25, 3.6, .25), Mt(0x8a5a2a), s * (Math.max(6, n * W + 1) / 2 - .3), 1.8, -.3))); }
-    const g2 = F.grid2(st, n); const P = [], kit = tzKit(); for (let i = 0; i < n; i++) { const [x, z0] = F.slot(st, i, n, W, 4.6); const z = g2 ? z0 : 0; const b = basin(i, kit); b.position.set(x, 0, z - .6); sc.add(b);
-      const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x - .6, 0, z + 1.2); sc.add(mon);
-      P.push({ b, mon, step: 0, lvl: 0, pour: false, spd: 0, pts: 0, done: false, cpu: G.FZ_CPU(S0.pl[i]), aim: 0 }); }
-    const cam = F.camFor(st, n, W, 5.5);
-    // En teléfono la primera fila quedaba fuera del plano por los dos
-    // lados. Mantener la inclinación y abrir solo en pantallas estrechas.
-    const margen = g2 ? Math.max(1, .59 / (st.cam.aspect || 1)) : 1;
-    st.look(new TH.Vector3(0, 1, g2 ? .4 : 0), g2 ? 8.5 * margen : cam.d, g2 ? 5.5 * margen : 3.4);
-    st.camP.copy(st.camT);
+    const P = [], kit = tzKit();
+    for (let i=0;i<n;i++) {
+      const b = basin(i,kit), mon = await C.makeMon(S0.pl[i].c,1.37);
+      sc.add(b,mon);
+      P.push({ b,mon,step:0,pts:0,done:false,cpu:G.FZ_CPU(S0.pl[i]) });
+    }
+    const cerrarBancos=F.bancos(st,sc,P,W,4.8,(p,x,y,z)=>{
+      p.b.position.set(x,y,z-.6);
+      p.mon.position.set(x-.62,y,z+1.2);
+      p.mon.rotation.y=.42;
+    });
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     // El ritmo de cada paso es idéntico para todas las plazas.
     let active = false;
@@ -394,15 +407,21 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
       p.spd = .34 + p.step * .065;
       u.zone.scale.y = (s[3] - s[2]) * 2;
       u.zone.position.y = .2 + s[2] + s[3];
+      u.puntas.position.y = u.zone.position.y;
+      u.jade.color.setHex(0x006348);
       u.fill.scale.y = .001;
       tg.set(i, (p.step + 1) + '/3 · ' + s[1]);
       // Con ±.09 el centro nunca salía del verde en las dos primeras
       // manos. El error se sortea al empezar el paso y aumenta con el caudal.
-      p.aim = (s[2] + s[3]) / 2 + gauss() * G.FZ_K(p.cpu, 'b', .21 + p.step * .014);
+      const mitad=(s[3]-s[2])*.5;
+      // Un error proporcional al intervalo evita que el nivel alto
+      // clave siempre las dos primeras manos por construcción.
+      p.aim = (s[2]+s[3])*.5+gauss()*mitad*(.98+G.FZ_K(p.cpu,'b',1.41+p.step*.16));
     };
     const score = (i) => { const p = P[i], s = STEPS[p.step]; let g = 0, msg; if (p.lvl > 1) { msg = '¡Derrame! +0'; C.sfx.lose(); } else if (p.lvl >= s[2] && p.lvl <= s[3]) { g = 3; msg = '¡Perfecto! +3'; C.sfx.coin(2); X().act && X().act(p.mon, 'cheer', 1.2); } else { const d = p.lvl < s[2] ? s[2] - p.lvl : p.lvl - s[3]; g = d < .1 ? 2 : d < .22 ? 1 : 0; msg = (p.lvl < s[2] ? 'Faltó +' : 'Sobró +') + g; if (g) C.sfx.coin(1); }
       pulso(i, '+' + g, g ? 'acierto' : 'aviso', g / 3);
-      p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, `${msg} · ${p.pts}`); st.burst(p.mon.position.clone().setY(1.3), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++;
+      p.mon.userData.mood?.(g===3?'smile':g?'wow':'hurt',.66);
+      p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, msg+' · '+p.pts); st.burst(p.mon.position.clone().setY(p.mon.position.y+1.45), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++;
       p.done = p.step === STEPS.length;
       p.wait = .8;
     };
@@ -411,7 +430,8 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
       if (!active || p.done || p.wait > 0) return;
       if (!p.pour) {
         p.pour = true;
-        tg.set(i, 'Busca el verde');
+        p.mon.userData.mood?.('focus',1.1);
+        tg.set(i, p.pts+' pts · Al verde');
         C.tone(500, 0, .08, 'sine', .05);
       } else {
         p.pour = false;
@@ -438,7 +458,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
           // entrar en el tramo más estrecho. Mismo caudal para la CPU.
           const inicio = STEPS[p.step][2];
           if (!p.aviso && p.lvl >= inicio - .12) {
-            p.aviso = true; tg.set(i, 'Prepara');
+            p.aviso = true; tg.set(i, p.pts+' pts · Prepara');
           }
           const remanso = p.step === 2 && p.inZone;
           p.lvl += p.spd * dt * (remanso ? .78 : 1);
@@ -450,6 +470,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
             inside ? 'acierto' : p.lvl > target[3] ? 'aviso' : p.aviso ? 'toca' : 'espera', p.lvl / target[2]);
           if (inside !== p.inZone) {
             p.inZone = inside;
+            u.jade.color.setHex(inside ? 0xffeb64 : 0xd6321f);
             tg.set(i, inside ? '<b style="background:#11604e;color:white;padding:2px 8px;border-radius:12px">¡Para!</b>' : 'Te pasaste');
             if (inside && !p.cpu) C.tone(880, 0, .09, 'sine', .05);
           }
@@ -457,7 +478,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
           if (p.lvl > 1) { p.pour = false; score(i); } else if (p.cpu && p.lvl >= p.aim) tap(i); }
         else { u.lad.rotation.z *= Math.pow(.9, dt * 60); if (p.cpu && !p.done && p.lvl === 0 && !p.pour) { p.wt = (p.wt || 0) + dt; if (p.wt > .8) { p.wt = 0; tap(i); } } } });
       tg.place(); return t >= D || P.every(p => p.done); });
-    active = false; off(); ck.rm(); await sleep(800);
+    active = false; off(); ck.rm(); await sleep(800); cerrarBancos();
     const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step);
     P.forEach((p, i) => tg.set(i, p.pts + ' pts'));
     tg.place();

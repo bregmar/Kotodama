@@ -72,12 +72,11 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     const NX = tall ? 7 : 11, NZ = tall ? 10 : 7, CS = 1.22, W = NX * CS, Dp = NZ * CS, x0 = -W / 2, z0 = -Dp / 2;
     const cx = (ix) => x0 + (ix + .5) * CS, cz = (iz) => z0 + (iz + .5) * CS;
     // cámara (antes del paisaje)
-    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), halfW = W / 2 + 1, halfH = Dp / 2 + 1.6, pitch = tall ? .95 : .8;
-    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1) * (tall ? 1.02 : 1.06), at = V3(0, 0, tall ? .4 : .6); st.camAt.copy(at); st.camT.set(0, d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    const encuadrar = G.FZ_EQ_CAMPO?.(st, 0, .93, .82, [[W/2+.15,2.12,z0,-z0]]);
     // dique de tierra (aze) alrededor y agua del arrozal con reflejo
     const mud = cvT(256, 256, (g, w, h) => { g.fillStyle = '#6a5236'; g.fillRect(0, 0, w, h); for (let k = 0; k < 1600; k++) { g.fillStyle = ['#5a4430', '#7a6040', '#4e3a28', '#8a6e4a'][k % 4]; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 4), rnd(1, 3)); } }, [W / 3, Dp / 3]);
     const bed = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0xffffff, { map: mud, roughness: 1 }), 0, -.02, 0, false); bed.rotation.x = -Math.PI / 2; sc.add(bed);
-    const water = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0x3f6f76, { transparent: true, opacity: .5, roughness: .08, metalness: .25, envMap: E.env(), envMapIntensity: .55 }), 0, .04, 0, false); water.rotation.x = -Math.PI / 2; sc.add(water);
+    const water = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0x418698, { transparent: true, opacity: .74, roughness: .08, metalness: .25, envMap: E.env(), envMapIntensity: .55 }), 0, .04, 0, false); water.rotation.x = -Math.PI / 2; sc.add(water);
     // Flor de agua. Cuatro pozas, en espejo, con la misma huella que la bonificación.
     const loto = cvT(128, 128, c => {
       c.translate(64, 64);
@@ -109,7 +108,27 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     if(LJ?.on) bancales(sc,z0);
     // cuadros: agua teñida del equipo (instancias) + matas de arroz (instancias, 5 por cuadro)
     const NC = NX * NZ, own = new Array(NC).fill(-1), grow = new Float32Array(NC), PER = 5;
-    const tint = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.PlaneGeometry(CS * .96, CS * .96), new TH.MeshStandardMaterial({ color: kt.hex(t), transparent: true, opacity: .5, roughness: .2, metalness: .1, depthWrite: false }), NC); m.renderOrder = 2; m.frustumCulled = false; sc.add(m); return m; });
+    // El dibujo se repite en las instancias, una espiga o dos por
+    // equipo para que el color no sea la única pista de propiedad.
+    const parcelaTex = t => cvT(128,128,c => {
+      const azul = kt.kj(t) === '青';
+      const grad = c.createLinearGradient(0,0,22,128);
+      grad.addColorStop(0,azul ? '#93e5ff' : '#ffaba1');
+      grad.addColorStop(.44,kt.col(t));
+      grad.addColorStop(1,azul ? '#2244b2' : '#bd244f');
+      c.fillStyle = grad; c.fillRect(0,0,128,128);
+      c.strokeStyle = '#fff4d98a'; c.lineWidth = 3;
+      c.strokeRect(3,3,122,122);
+      c.fillStyle = '#fffae3';
+      for (let i=0;i<=t;i++) {
+        c.beginPath(); c.ellipse(20+i*18,20,7,13,.66,0,TAU); c.fill();
+      }
+      c.strokeStyle = '#ffffff7a'; c.lineWidth = 4;
+      for (let j=0;j<2;j++) {
+        c.beginPath(); c.arc(74,75,26+j*9,.09,2.8); c.stroke();
+      }
+    });
+    const tint = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.PlaneGeometry(CS * .96, CS * .96), new TH.MeshBasicMaterial({ map: parcelaTex(t), transparent: true, opacity: .9, depthWrite: false }), NC); m.renderOrder = 2; m.frustumCulled = false; sc.add(m); return m; });
     const tufts = [0, 1].map(t => { const m = new TH.InstancedMesh(tuftGeo(), new TH.MeshStandardMaterial({ color: t ? 0x7ad05a : 0x8ad85a, roughness: .7 }), NC * PER); m.castShadow = true; m.frustumCulled = false; sc.add(m); return m; });
     const flags = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.BoxGeometry(.05, .3, .03), new TH.MeshStandardMaterial({ color: kt.hex(t), roughness: .6 }), NC); m.frustumCulled = false; sc.add(m); return m; });
     const tp = []; for (let c = 0; c < NC; c++) { const a = []; for (let k = 0; k < PER; k++) a.push([rnd(-.38, .38) * CS, rnd(-.38, .38) * CS, rnd(0, TAU), rnd(.85, 1.15)]); tp.push(a); }
@@ -128,9 +147,28 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     for (let i = 0; i < n; i++) { const t = S0.teams[0].includes(i) ? 0 : 1, k = sl[t]++, mon = await C.makeMon(S0.pl[i].c, 1.15); const x = (t ? 1 : -1) * (W / 2 - 1.1), z = (k ? 1 : -1) * Dp * .25; mon.position.set(x, 0, z); mon.rotation.y = t ? -Math.PI / 2 : Math.PI / 2; mon.userData.tagY = 1.7; sc.add(mon);
       const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? [2.66, 2.83, 3.03][c - 1] : 3.1, goal: null, think: 0, wake: 0 }); }
     // El marco, el cálculo de la compu y el salto usan las mismas casillas, también en las esquinas.
-    for (const p of P) if (!p.cpu) {
-      const forma = new TH.BufferGeometry().setFromPoints([V3(-.5,0,-.5), V3(.5,0,-.5), V3(.5,0,.5), V3(-.5,0,.5), V3(-.5,0,-.5)]);
-      p.marco = new TH.Line(forma, new TH.LineBasicMaterial({ color: 0xfff6bf, transparent: true, depthWrite: false }));
+    const marco = cvT(192,192,c => {
+      c.translate(96,96);
+      c.fillStyle = '#fff2a514'; c.fillRect(-94,-94,188,188);
+      c.strokeStyle = '#ffe680'; c.lineWidth = 2;
+      c.strokeRect(-89,-89,178,178);
+      for(let i=0;i<4;i++) {
+        c.rotate(Math.PI/2);
+        c.beginPath(); c.moveTo(-88,-54); c.lineTo(-88,-88); c.lineTo(-54,-88);
+        c.strokeStyle = '#542d28'; c.lineWidth = 13; c.stroke();
+        c.strokeStyle = '#ffed72'; c.lineWidth = 8; c.stroke();
+        c.strokeStyle = '#fffde1'; c.lineWidth = 4; c.stroke();
+      }
+    });
+    const reticula = new TH.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+    const onda = new TH.RingGeometry(.94,1,40);
+    for (const p of P) {
+      p.onda = new TH.Mesh(onda, new TH.MeshBasicMaterial({color:0xcfffff,transparent:true,depthWrite:false}));
+      p.onda.rotation.x = -Math.PI/2; p.onda.visible = false; p.onda.renderOrder = 4; sc.add(p.onda);
+      if (p.cpu) continue;
+      G.FZ_EQ_INSIGNIA?.(p.mon, p.i, kt.col(p.t));
+      p.marco = new TH.Mesh(reticula,new TH.MeshBasicMaterial({map:marco,transparent:true,depthWrite:false}));
+      p.marco.renderOrder = 5;
       sc.add(p.marco);
     }
     const parcela = (p, sembrar = false) => {
@@ -160,6 +198,8 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       const k = parcela(p, true);
       if (!k) return;
       p.cd = 3.2;
+      p.onda?.position.set(p.x,.13,p.z);
+      p.agua = .5;
       act(p.mon, 'jump', .6); st.burst(V3(p.x, .3, p.z), ['#bfe8ff', '#ffffff', kt.col(p.t)], 26, { spd: 3.4, up: 1.4, size: .32 }); C.tone(300, 0, .2, 'sine', .08, 120); if (K.noise) K.noise(0, .18, .12, 700);
       const cambio = p.rivales ? '  /  −' + p.rivales + ' rival' : '';
       E.pop(st, V3(p.x, 2.2, p.z), '+' + k + cambio, kt.col(p.t)); };
@@ -228,11 +268,18 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
     };
     window._tuD = { P, own, cnt };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
-    await F.runLoop(st, (t, dt) => { ck.set(t);
+    await F.runLoop(st, (t, dt) => {
+      encuadrar?.(); ck.set(t);
       brillo.opacity = .92 + .08 * Math.sin(t * 4);
       P.forEach(p => {
         p.poza = pozas.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 <= CS * CS / 4);
         p.cd = Math.max(0, p.cd - dt * (p.poza ? 2 : 1)); pads.cd(p.i, 1 - p.cd / 3.2);
+        if (p.agua > 0) {
+          p.agua = Math.max(0,p.agua-dt);
+          p.onda.visible = p.agua > 0;
+          p.onda.scale.setScalar(.4+1.55*(1-4*p.agua*p.agua));
+          p.onda.material.opacity = 2*p.agua;
+        }
         if (p.cpu) guiar(p, dt);
       });
       // Decidir con las cuatro posiciones del mismo instante.
@@ -253,7 +300,12 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       water.material.envMapIntensity = .55 + Math.sin(t * 1.3) * .06;
       return t >= D; });
     if (window._tuD?.P === P) delete window._tuD;
-    st._fzGo = false; for (const p of P) if (p.marco) p.marco.visible = false; pads.off(); ck.rm(); P.forEach(p => p.mon.userData.lean = 0);
+    st._fzGo = false; pads.off(); ck.rm();
+    for (const p of P) {
+      if (p.marco) p.marco.visible = false;
+      p.onda.visible = false;
+      p.mon.userData.lean = 0;
+    }
     const win = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
     P.forEach(p => act(p.mon, win < 0 ? 'wave' : p.t === win ? 'cheer' : 'fall', win < 0 ? 1 : 1.8));
     scb.finish(win, '¡Cosecha!');

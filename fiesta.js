@@ -4273,7 +4273,7 @@ const miniRound = async () => {
   if(!skip) G.FZ_ALBUM?.reto(S,k,order);
   G.FZ_ALBUM?.puestos(S);
   guardarPodio();
-  const mulR = multiplicadorMini(); const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, total: S.pl[i].f, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
+  const mulR = multiplicadorMini(); const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ juego:M, modo:k, orden:order, skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, total: S.pl[i].f, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
   await new Promise(r => $('#ok', res).onclick = r);
   $('#ok', res).disabled = true;

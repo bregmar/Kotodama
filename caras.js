@@ -632,9 +632,10 @@
       sh.uniforms.uFzFoco = luz.foco;
       sh.uniforms.uFzPremio = luz.premio;
       sh.uniforms.uFzTono = luz.tono;
+      sh.uniforms.uFzActitud = luz.expresion;
       sh.vertexShader = 'attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;');
-      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
             vec2 q = vFzIris.xy;
@@ -663,6 +664,18 @@
               tinta += luzPremio * (vec3(.62,.27,.03) * halo*halo + vec3(.28,.11,.015)*luz*aro);
               tinta = mix(tinta,vec3(1.22,.93,.46),luzPremio*(1.-smoothstep(radio-.12,radio+.07,cruz)));
             }
+            // La luz viaja en la córnea sin escalarla. El borde inferior
+            // refleja la escena al sonreír y retiene humedad al apenarse.
+            float risaFz=uFzActitud.x, penaFz=uFzActitud.y, retoFz=uFzActitud.z;
+            float filoFz=(1.-smoothstep(.028,.092,abs(d-.742)))*smoothstep(.31,.72,-p.y);
+            float lagrima=(1.-smoothstep(.072,.179,length((h-vec2(.24,-.61))*vec2(.65,1.26))));
+            vec3 reflejoFz=mix(uFzTono,vec3(1.,.6,.153),.48*risaFz);
+            tinta+=reflejoFz*(.26+.58*risaFz+.39*penaFz)*filoFz;
+            tinta+=vec3(.59,.84,1.)*lagrima*penaFz;
+            float superior=smoothstep(.08,.69,p.y);
+            tinta*=1.-.31*retoFz*superior;
+            float brilloFz=1.-smoothstep(.018,.076,abs(h.y-.37+.52*h.x));
+            tinta+=brilloFz*vec3(.47,.36,.14)*risaFz*(1.-smoothstep(.04,.36,ventana));
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
             outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z);
           }
@@ -739,6 +752,99 @@
   // Amplitudes en Fiesta. El cierre de risa, la ceja, la apertura por
   // sorpresa y la mandíbula se calibran según la forma real de cada cara.
   // En los ojos saltones conviene conservar iris incluso en la carcajada.
+  // El ojo llega primero. La barbilla y las orejas siguen con el retardo
+  // propio del personaje. Los ángulos se suman sólo sobre la espera.
+  // Tiempo de respuesta, ladeo, asentimiento, mano, entusiasmo y segundo gesto.
+  const actores={
+    neko:      [.37, .203,.132, 1,.93,.42],
+    kitsune:   [.52,-.189,.114,-1,.81,.29],
+    zumian:    [.56, .086,.218, 1,.82,.32],
+    geisha:    [.64, .127,.164, 1,.65,.14],
+    tengu:     [.45,-.115,.162,-1,.76,.33],
+    kappa:     [.43, .167,.178,-1,.93,.54],
+    grulla:    [.67,-.097,.185, 1,.55,.18],
+    inoshishi: [.36,-.105,.198, 1,.96,.66],
+    raijin:    [.41, .118,.146, 1,1,.60],
+    komaa:     [.39, .152,.136,-1,.95,.59],
+    komaun:    [.62,-.145,.143, 1,.64,.20],
+    fenix:     [.42,-.164,.143,-1,.83,.49],
+    ryu:       [.57,-.115,.136, 1,.81,.36],
+    samurai:   [.55, .078,.170,-1,.61,.18],
+    monje:     [.75,-.103,.213, 1,.47,.11],
+    kodama:    [.61, .184,.146,-1,.82,.41]
+  };
+  const actuar = id => {
+    const datos=actores[id];
+    if(!datos)return;
+    const [largo,ladeo,barbilla,mano,energia,eco]=datos;
+    const r={alto:0,giro:0,lado:0,pata:0,codo:0,oreja:0,mira:0,brillo:0,risa:0,pena:0,ceja:0};
+    let anterior='',edad=0;
+    return (dt,clave,t,objetivo,esPropio) => {
+      if(clave!==anterior){anterior=clave;edad=0;}
+      edad+=Math.min(dt,.075);
+      const gana=clave==='win'||clave==='happy';
+      const saluda=clave==='smile'||clave==='ilusion';
+      const pena=clave==='sad'||clave==='cry'||clave==='hurt';
+      const duda=clave==='wow'||clave==='shock';
+      const listo=clave==='focus'||clave==='effort'||clave==='angry';
+      // Las reacciones breves no reinician la actuación si se encadenan
+      // varios objetos. Los temporizadores del juego nunca se prolongan.
+      const u=(esPropio ? Math.max(0,t) : edad)/largo;
+      const ve=sm(0,.23,u)-sm(.28,.69,u);
+      const responde=sm(.09,.45,u)-sm(.57,1.19,u);
+      const asiente=sm(.43,.81,u)-sm(.83,1.33,u);
+      const segundo=eco*(sm(.83,1.18,u)-sm(1.2,1.66,u));
+      const espera=sm(0,.56,u);
+      const lado=Math.abs(objetivo)>.065?Math.sign(objetivo):mano;
+      let alza=0,vuelta=0,inclina=0,pata=0,codo=0,ojos=0,oreja=0,brillo=0,risa=0,baja=0,ceja=0;
+      if(gana||saluda){
+        const fuerza=gana?1:.82;
+        const hombro=(responde+.31*segundo)*fuerza;
+        alza=barbilla*(1.09*responde-.58*asiente+segundo+.19*espera)*fuerza;
+        vuelta=lado*(.135*ve-.09*asiente+.052*espera)*fuerza;
+        inclina=ladeo*(1.09*responde-.61*asiente+.68*segundo+.23*espera);
+        pata=energia*(hombro+.32*asiente);
+        codo=energia*(.41*ve+.76*responde+.34*segundo);
+        ojos=lado*(.118*ve-.046*asiente);
+        oreja=lado*(.72*ve-.34*asiente+segundo);
+        brillo=energia*(.27*espera+.58*ve+.55*asiente);
+        risa=energia*(.42*espera+.55*responde+.32*segundo)*fuerza;
+      }else if(pena){
+        // Mira al suelo, suelta el aire y vuelve a buscar al compañero.
+        alza=-barbilla*(.39*ve+1.22*responde+.31*espera-.54*segundo);
+        vuelta=-lado*.105*asiente;
+        inclina=-ladeo*(.71*responde+.44*asiente);
+        ojos=lado*(-.083*ve+.118*asiente);
+        oreja=-lado*.32*ve;
+        baja=.46*espera+.48*responde;
+        pata=-.32*responde;
+        codo=.15*asiente;
+      }else if(duda||listo){
+        alza=barbilla*(duda ? .95*ve+.65*responde-.37*asiente : -.82*responde-.23*espera);
+        vuelta=lado*(.12*ve-.11*segundo);
+        inclina=ladeo*(duda ? responde-.42*asiente : -.46*responde);
+        ojos=lado*(.102*ve-.087*asiente);
+        pata=energia*(duda ? .72 : .38)*responde;
+        codo=energia*((duda ? .56 : .95)*responde+.23*espera);
+        oreja=lado*.79*ve;
+        ceja=listo ? .47*responde+.38*espera : 0;
+        brillo=duda ? .73*ve+.38*responde : 0;
+      }
+      const sigue=1-Math.exp(-dt*(18.8-6*largo)), pronto=1-Math.exp(-dt*24);
+      r.alto+=(alza-r.alto)*sigue;
+      r.giro+=(vuelta-r.giro)*sigue;
+      r.lado+=(inclina-r.lado)*sigue;
+      r.pata+=(pata-r.pata)*sigue;
+      r.codo+=(codo-r.codo)*sigue;
+      r.mira+=(ojos-r.mira)*pronto;
+      r.oreja+=(oreja-r.oreja)*sigue;
+      r.brillo+=(brillo-r.brillo)*pronto;
+      r.risa+=(risa-r.risa)*sigue;
+      r.pena+=(baja-r.pena)*sigue;
+      r.ceja+=(ceja-r.ceja)*sigue;
+      return r;
+    };
+  };
   const rasgos = {
     neko: [.54, .82, .66, .75], kitsune: [.61, .73, .61, .80],
     tengu: [.34, .69, .52, 0], ryu: [.32, .74, .51, .65],
@@ -796,7 +902,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            premio:{value:new TH.Vector3()} } : null;
+            premio:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -812,6 +918,7 @@
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
+      const interpretar=dinamica && localStorage.kFzFirmas!=='0' && actuar(voice);
       const mover = conInercia && flexion[opt.key] ? inercia(root, opt.key) : null;
       const ear = ears[opt.key], born = performance.now();
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
@@ -1212,6 +1319,33 @@
               WT[jaw] = .19 * pausa.sonrisa;
             }
           }
+          // Reaccionar sobre la actuación que está en pantalla. La mirada
+          // de premio o de escucha tiene preferencia sobre una mirada propia.
+          const juega=suave && interpretar && !encuentro && !turno && !reto && !ruta && !triunfo;
+          const marca=interpretar && interpretar(dt,juega ? cur : 'idle',(now-inicioRisa)*.001,
+            mirada?.giro||0,now<until);
+          if(interpretar) {
+            const portador=root.parent?.parent?.userData;
+            const libre=juega && !portador?.post && !portador?.viajeActivo &&
+              !portador?.ride && !portador?.gaze && !saludo;
+            root.userData.expresionFiesta=libre ? marca : null;
+            if(libre){
+              if(!recibo && !mirada?.escucha && Math.abs(mirada?.giro||0)<.075){
+                adelanto+=marca.mira;
+                alturaVista+=.28*marca.alto;
+              }
+              if(!CL){
+                WT[3]=Math.max(WT[3],marca.ceja);
+                WT[4]=Math.max(WT[4],marca.brillo*.48);
+                WT[2]=Math.max(WT[2],marca.pena*.7);
+              }
+              if(d.mouth && opening==null && !recibo){
+                WT[5]=Math.max(WT[5],marca.risa);
+                WT[jaw]=Math.max(WT[jaw],.31*marca.risa);
+                WT[6]=Math.max(WT[6],marca.pena*.4);
+              }
+            }
+          }
           // Al acabar una frase se cierra la mandíbula antes de recuperar la
           // apertura del gesto que sigue activo, sin un salto tras el silencio.
           const release = now - lastSound;
@@ -1264,17 +1398,25 @@
           // Ceder espacio al habla y soltar las comisuras antes de sonreír.
           // Los pesos originales siguen intactos para la siguiente transición.
           const pena = ajustarBoca ? sm(0, .86, W[6]) * (1 - .54 * W[jaw]) * (1 - W[5]) : W[6];
+          // El gesto de risa y el cierre parcial no aplastan simultáneamente
+          // las mejillas. Conservar el cierre completo del parpadeo natural.
+          const matiz=suave && interpretar;
+          const recoger=matiz ? 1/(1+2.8*W[1]) : 1;
+          const parpado=matiz && cur!=='sleep' && cur!=='hurt' && cur!=='cry' ?
+            bl+(1-bl)*W[0]*(1-.46*sm(.13,.42,W[2]+W[3])) : lid;
           if (MW) for (const it of MW) {
             const inf = it.mesh.morphTargetInfluences; if (!inf) continue;
             for (let i = 0; i < MT.length; i++) {
-              inf[it.idx + i] = i === 0 ? lid : i >= 1 && i <= 4 ? W[i] * room : i === 6 ? pena : W[i];
+              const peso=i===1 ? recoger : matiz && i===2 ? .68 : 1;
+              inf[it.idx + i] = i === 0 ? parpado : i >= 1 && i <= 4 ? W[i] * room * peso : i === 6 ? pena : W[i];
             }
             if (mover) inf[it.idx + MT.length + (ear ? 2 : 0)] = balance;
             if (ear) {
               for (let side = 0; side < 2; side++) {
                 const j = it.idx + MT.length + side;
                 const impulso = Math.max(0,side ? balance : -balance) * .33;
-                const oreja = (side === 0 ? .84 : .54)*alegria;
+                const impulsoPropio=matiz ? Math.max(0,(side?1:-1)*marca.oreja) : 0;
+                const oreja = Math.max(impulsoPropio,(side === 0 ? .84 : .54)*alegria);
                 const target = Math.max(oreja, impulso, earGain(ear, side, cur, now - born, now - listenAt));
                 inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
               }
@@ -1296,6 +1438,13 @@
             o.x += (x-o.x) * reaccion;
             o.y += (y-o.y) * reaccion;
             o.z = 1-sm(.47,.90,Math.max(lid, W[1]));
+            const mat=pupila.expresion.value;
+            const risaOjo=matiz?Math.max(W[1],.64*W[5],marca.risa):0;
+            const penaOjo=matiz?Math.max(W[2],marca.pena):0;
+            const retoOjo=matiz?Math.max(W[3],marca.ceja):0;
+            mat.x+=(risaOjo-mat.x)*reaccion;
+            mat.y+=(penaOjo-mat.y)*reaccion;
+            mat.z+=(retoOjo-mat.z)*reaccion;
             const oro = pupila.premio.value;
             oro.x = .27 - .14*baja + .32*o.x;
             oro.y = .21 - .42*baja + .21*o.y;

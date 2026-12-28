@@ -107,11 +107,10 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     const ninjas = S0.teams[0], gI = S0.teams[1][0];
     const HW = tall ? 4.6 : 7.2, ZS = tall ? 6.2 : 4.6, ZG = tall ? -6.4 : -4.8;
     // cámara (antes del paisaje)
-    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? 1.02 : .9, halfW = HW + 1.2, halfH = (ZS - ZG) / 2 + (tall ? 6 : 5.9);
-    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5), cz0 = (ZS + ZG) / 2 + .35; st.camAt.set(0, .6, cz0); st.camT.set(0, .6 + d0 * Math.sin(pitch), cz0 + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    const encuadrar = G.FZ_EQ_CAMPO?.(st, .6, .62, .9, [[HW+.3,2, ZG, ZS+.4],[2.6,3.7,ZG-1.4,ZG]]);
     // patio de grava con camino de losas y faroles de piedra
-    const grav = cvT(512, 512, (c, W, H) => { c.fillStyle = '#5c5a62'; c.fillRect(0, 0, W, H); for (let k = 0; k < 6000; k++) { c.fillStyle = ['#6a6870', '#4e4c55', '#77757d', '#55535c'][k % 4]; c.beginPath(); c.arc(rnd(0, W), rnd(0, H), rnd(1, 2.6), 0, TAU); c.fill(); } }, [8, 8]);
-    const fl = E.mesh(new TH.PlaneGeometry(40, 40), E.M(0xffffff, { map: grav, roughness: .95 }), 0, 0, 0, false); fl.rotation.x = -Math.PI / 2; sc.add(fl);
+    const grav = cvT(512, 512, (c, W, H) => { c.fillStyle = '#5c5a62'; c.fillRect(0, 0, W, H); for (let k = 0; k < 6000; k++) { c.fillStyle = ['#6a6870', '#4e4c55', '#77757d', '#55535c'][k % 4]; c.beginPath(); c.arc(rnd(0, W), rnd(0, H), rnd(1, 2.6), 0, TAU); c.fill(); } }, [16, 16]);
+    const fl = E.mesh(new TH.PlaneGeometry(80, 80), E.M(0xffffff, { map: grav, roughness: .95 }), 0, 0, 0, false); fl.rotation.x = -Math.PI / 2; sc.add(fl);
     // Una sola textura para el patio. Las juntas y las incrustaciones conducen al pergamino.
     const piedra = cvT(768, 768, (c, w, h) => {
       const cols = tall ? 9 : 13, filas = tall ? 15 : 11, a = w / cols, b = h / filas;
@@ -148,11 +147,14 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         c.strokeStyle = '#affff3'; c.lineWidth = 14; c.stroke();
       }
     });
+    // Un único material para las dos corrientes. Animar las flechas
+    // dentro de los límites del atajo sin cortar las puntas al subir.
+    const corrientes = [];
     const viento = new TH.MeshBasicMaterial({ map: carril, transparent: true, depthWrite: false });
     const carrilX = HW * .62, carrilZ = ZG + (ZS - ZG) * .58;
     for (const x of [-carrilX, carrilX]) {
-      const m = new TH.Mesh(new TH.PlaneGeometry(2, 4), viento);
-      m.rotation.x = -Math.PI / 2; m.position.set(x, .028, carrilZ); sc.add(m);
+      const m = new TH.Mesh(new TH.PlaneGeometry(2, 3.55), viento);
+      m.rotation.x = -Math.PI / 2; m.position.set(x, .028, carrilZ); sc.add(m); corrientes.push(m);
     }
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'matsuri', { c: V3(0, 0, ZG - 4), back: V3(0, 0, -1), retex: false, groundCol: 0x2a3a2a, pool: 0, parts: 'motes' });
     // castillo al fondo: muro, puerta y torre (yagura); el guardia está en el muro
@@ -179,10 +181,22 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     }
     sc.add(E.mesh(new TH.BoxGeometry(2.62, .09, .16), madera, galeria, 1.78, ZG - .46));
     guard.mon.position.set(galeria - .33, 1.35, ZG - 1.08); guard.mon.rotation.y = 0; guard.mon.userData.noFace = true; sc.add(guard.mon);
+    if (!guard.cpu) G.FZ_EQ_INSIGNIA?.(guard.mon,gI,kt.col(1),1.97);
     const lamp = FX2 && FX2.chochin ? FX2.chochin(.32, 0xf2e6c8) : new TH.Mesh(new TH.SphereGeometry(.3, 12, 10), E.M(0xfff0c8)); lamp.position.set(galeria + .49, 2.15, ZG - .88); sc.add(lamp); lamp.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.emissive = new TH.Color(0xffc870); o.material.emissiveIntensity = 1.2; } });
     // (el three recortado no trae SpotLight: la luz es un círculo pintado + luz puntual que lo sigue)
     const pool = new TH.PointLight(0xfff0c0, 18, 5.5, 1.6); sc.add(pool);
-    const circ = new TH.Mesh(new TH.CircleGeometry(1, 48), new TH.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: .42, depthWrite: false, blending: TH.AdditiveBlending })); circ.rotation.x = -Math.PI / 2; sc.add(circ);
+    const luzTex = cvT(192,192,c => {
+      c.translate(96,96);
+      const centro = c.createRadialGradient(0,0,0,0,0,96);
+      centro.addColorStop(0,'#ffefa8'); centro.addColorStop(.64,'#ffaa51');
+      centro.addColorStop(.95,'#ffe594'); centro.addColorStop(1,'#fff1cc00');
+      c.fillStyle = centro; c.fillRect(-96,-96,192,192);
+      c.fillStyle = '#fffde4';
+      for (let i=0;i<12;i++) {
+        c.rotate(TAU/12); c.beginPath(); c.moveTo(-9,83); c.lineTo(0,i%3 ? 72 : 53); c.lineTo(9,83); c.fill();
+      }
+    });
+    const circ = new TH.Mesh(new TH.PlaneGeometry(2,2), new TH.MeshBasicMaterial({ map:luzTex, transparent: true, opacity: .42, depthWrite: false, blending: TH.AdditiveBlending })); circ.rotation.x = -Math.PI / 2; sc.add(circ);
     const edge = new TH.Mesh(new TH.RingGeometry(.94, 1, 56), new TH.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .9, depthWrite: false })); edge.rotation.x = -Math.PI / 2; sc.add(edge);
     const beamG = new TH.CylinderGeometry(.08, 1, 1, 32, 1, true); beamG.translate(0, -.5, 0); const beam = new TH.Mesh(beamG, new TH.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .12, depthWrite: false, blending: TH.AdditiveBlending, side: TH.DoubleSide })); sc.add(beam);
     // Solo cambia el tramo visible del aro. Se conserva la geometría toda la partida.
@@ -218,7 +232,8 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         };
         o.material = Array.isArray(o.material) ? o.material.map(copia) : copia(o.material);
       });
-      const base = aro(.52, .076, C.COLS[i]), meter = aro(.69, .115, 0xff544e);
+      if (!cpu) G.FZ_EQ_INSIGNIA?.(mon,i,kt.col(0));
+      const base = aro(.52, .076, kt.hex(0)), meter = aro(.69, .115, 0xff544e);
       base.position.set(x, .07, ZS); meter.visible = false;
       N.push({ i, mon, mats, base, meter, x, z: ZS, x0: x, ix: 0, iz: 0, seen: 0,
         smoke: 0, cd: 0, out: false, rumbo: 0, cpu, lado: Math.random() < .5 ? -1 : 1, reaccion: rnd(0, .2),
@@ -285,9 +300,13 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
     await C.countdown(); st._fzGo = true;
     const ck = F.clock(D);
     await F.runLoop(st, (_, paso) => {
+      encuadrar?.();
       // El último cuadro no regala distancia al ninja ni exposición al foco.
       const dt = Math.min(D - elapsed, paso / (st.pace || 1));
       elapsed += dt; ck.set(elapsed);
+      const oleada = Math.sin(elapsed*4.8);
+      for (const m of corrientes) m.position.z = carrilZ - .2*oleada;
+      viento.opacity = .91+.09*oleada;
       guard.cd = Math.max(0, guard.cd - dt); guard.flash = Math.max(0, guard.flash - dt);
       if (guard.cpu) vigilar(guard, N, ZG, dt, flash);
       pads.cd(gI, 1 - guard.cd / RECARGA);
@@ -304,7 +323,9 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       edge.position.copy(circ.position); edge.scale.setScalar(R);
       edge.material.color.set(fuerte ? 0xff873e : 0xffe08a);
       pool.position.set(guard.x, 2.4, guard.z); pool.intensity = fuerte ? 14 : 8;
-      circ.material.opacity = fuerte ? .53 : .24;
+      circ.rotation.z = elapsed*.52;
+      circ.material.opacity = fuerte ? .87 : .49;
+      radio.material.color.setHex(alAlcance ? 0xff954b : 0xffee9c);
       punto.set(guard.x, .05, guard.z);
       beam.position.copy(lamp.position); beam.scale.set(R, lamp.position.distanceTo(punto), R);
       beam.lookAt(punto); beam.rotateX(-Math.PI / 2); beam.material.opacity = fuerte ? .22 : .09;
@@ -327,9 +348,11 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         if (resultado === 'meta') won = true;
         const peligro = distancia(p, guard) <= (guard.cd ? R0 : RFLASH);
         pads.aviso(p.i, p.cd ? 'espera' : peligro ? 'ya' : 'mueve',
-          fuga ? '¡Escapa!' : p.smoke ? 'Oculto' : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : impulso ? '¡Viento!' : 'Humo');
+          fuga ? '¡Escapa!' : p.smoke ? (!guard.cd && peligro ? '¡Corre!' : 'Oculto') : p.cd ? Math.ceil(p.cd) + ' s' : peligro ? '¡Humo!' : impulso ? '¡Viento!' : 'Humo');
         luz(p, p.smoke > 0);
         p.base.position.set(p.x, .07, p.z);
+        p.base.material.color.set(peligro && !guard.cd ? 0xff9648 : impulso ? 0x67ffec : kt.hex(0));
+        p.base.scale.setScalar(impulso ? 1.22 : 1);
         p.meter.visible = p.seen > 0 || p.smoke > 0;
         if (p.meter.visible) {
           p.meter.position.set(p.x, .08, p.z);

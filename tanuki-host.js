@@ -30,7 +30,7 @@ mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
   float aL = arm * step(0.0, q.x), aR = arm - aL, to = max(0.0, 1.0 - hd - arm - tl);
   return uKB[0] * (1.0 - up) + (uKB[1] * to + uKB[2] * hd + uKB[3] * aL + uKB[4] * aR + uKB[5] * tl) * up; }
 `;
-const BLINK = `float kChin = 0.0; float kLidV = 0.0; uniform float uKBl; uniform float uKJaw; uniform vec4 uKE; uniform vec3 uKE2; uniform vec3 uKFw;
+const BLINK = `float kChin = 0.0; float kLidV = 0.0; uniform float uKBl; uniform float uKJaw; uniform vec4 uKE; uniform vec3 uKE2; uniform vec3 uKFw; uniform vec3 uKSigue;
 vec2 kEd(vec2 c) { return (vKR.xy - c) / uKE2.xy; }
 float kCov(vec2 c) { vec2 d = kEd(c); float r = length(d); if (r > 1.4 || vKR.z < uKE2.z) return 0.0;
   float edge = 1.0 - 2.3 * uKBl; // borde del párpado: baja de arriba (1) hasta abajo (-1.3), curvo como un párpado de verdad
@@ -130,6 +130,20 @@ const patch = (mt, U, kind) => {
         float borde = 1. - saturate(dot(normal,geometryViewDir));
         outgoingLight += vec3(.063,.033,.018)*borde*borde*pelo;
         outgoingLight += tinta * ojo * .36 * (1.-kLidV);
+        // El párpado y la esclerótica permanecen en el sitio. Tanuki mueve
+        // sólo el iris sobre la propia malla durante el diálogo.
+        if(ojo > .09 && uKSigue.z > .001 && kLidV < .999) {
+          vec2 p = kEd(vKR.x>.013 ? uKE.xy : uKE.zw) - uKSigue.xy;
+          p.x *= 1.17;
+          float r = length(p);
+          float aro = smoothstep(.24,.49,r)*(1.-smoothstep(.49,.65,r));
+          vec3 miel = vec3(.017,.008,.022) + aro*vec3(.84,.276,.071)*(.53-.63*p.y);
+          float luz = 1.-smoothstep(.117,.172,length(p-vec2(-.139,.199)));
+          luz += .76*(1.-smoothstep(.042,.088,length(p-vec2(.13,-.078))));
+          miel += vec3(1.28,1.19,1.04)*luz;
+          float cobertura = (1.-smoothstep(.56,.72,r))*ojo*(1.-kLidV);
+          outgoingLight = mix(outgoingLight,miel,cobertura*uKSigue.z);
+        }
         #include <opaque_fragment>`);
     if (kind === 'c' && mt.isMeshStandardMaterial) G.FZ_LOOK?.luzPersonaje?.(sh);
   };
@@ -155,6 +169,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const A = new TH.Matrix4().copy(body.matrixWorld).invert().multiply(main.matrixWorld); // malla → cuerpo
   const An = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(A), Ai = new TH.Matrix4().copy(An).invert();
   const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 }, uKJaw: { value: 0 },
+    uKSigue: { value:new TH.Vector3() },
     uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) }, uKFw: { value: new TH.Vector3(0, 0, 1) } };
   if (localStorage.kFzPlush !== '0' && pelo()) U.uPelo = { value: fibra };
   // Cada instancia maneja su boca y sus párpados. El original del memo
@@ -360,6 +375,24 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
         t.ry += .082 * pulso;
       }
     }
+    // Los ojos buscan al interlocutor antes de que se incline el sombrero.
+    // Una pregunta deja una pequeña sonrisa. La sílaba tiene prioridad.
+    const mira=U.uKSigue.value;
+    const fin=now-C.finLinea;
+    const duda=firma && expresivo && C.pregunta && fin>=0 && fin<.84 &&
+      !C.talk && !C.look && !C.gest && !C.freeze && !reto ?
+      bump(fin,.08,.26)-bump(fin,.43,.82) : 0;
+    if(firma && expresivo && !C.freeze){
+      const ojo=1-Math.exp(-dt*21);
+      const x=Math.max(-.162,Math.min(.162,.44*t.hy+.071*duda));
+      const y=Math.max(-.135,Math.min(.135,-.4*t.hx+.067*duda));
+      mira.x+=(x-mira.x)*ojo;
+      mira.y+=(y-mira.y)*ojo;
+      mira.z+=((.89+.1*duda)-mira.z)*ojo;
+      t.hz+=.063*duda;
+      t.hy+=.094*duda;
+      t.ry+=.17*duda;
+    }
     t.lz = Math.min(t.lz, ARM_UP); t.rz = Math.min(t.rz, ARM_UP); // la cabeza es grande: más arriba, las manos se meten en ella
     if (!C.freeze) for (const n in ch) { ch[n].t = t[n]; stepS(ch[n], dt); }
     ['lz', 'rz'].forEach(n => { const s = ch[n]; if (s.x > ARM_UP + .08) { s.x = ARM_UP + .08; if (s.v > 0) s.v = 0; } });
@@ -377,7 +410,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     // Ataque dentro de la nota de 55–85 ms y retorno amortiguado al sonreír.
     const age = now - C.talkT;
     const nota = bump(age, 0, .024) * (1 - bump(age, .031, .079));
-    const jaw = C.talk ? 1 - nota * C.vowel * .82 : 0;
+    const jaw = C.talk ? 1 - nota * C.vowel * .82 : .49*duda;
     U.uKJaw.value += (jaw - U.uKJaw.value) * (1 - Math.exp(-dt * (C.talk ? 63 : 22)));
     if (!C.talk && U.uKJaw.value < .001) U.uKJaw.value = 0;
     // parpadeo (a veces doble)

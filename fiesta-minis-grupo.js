@@ -691,6 +691,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
     tanu.visible = true;
     const base = 1 + Math.max(...P.map(p => Math.round(p.spd)));
     const orden = F.rankBy(n, i => P[i].pts * base - Math.round(P[i].spd));
+    orden.aciertos = orden.map(i=>P[i].pts);
     try {
       return await F.remate(st,P,orden,1080,{tags:tg, gesto:'propio',
         altura:1.55, elevacion:.35, festejo:P[orden[0]].pts>0});

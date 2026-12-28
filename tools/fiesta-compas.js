@@ -89,6 +89,25 @@ for(const k of id) {
     }
   }
   assert(maximo>.05 && maximo<1.4,k);
+  // El vecino, la pausa y la salida pueden interrumpir una reacción.
+  const gesto={alto:.155,giro:.10,lado:-.19,pata:.86,codo:.71};
+  if(k!=='buda')m.userData.expresionFiesta=gesto;
+  const recibir=A.recibir(k);
+  let pico=0;
+  for(let j=0;j<180;j++) {
+    porte.undo();
+    if(j===32)f.post=()=>{};
+    if(j===41){delete f.post;delete m.userData.expresionFiesta;}
+    const gestoBuda=k==='buda' && j<32 ? recibir('sello',j/60,true,1) : null;
+    const r=porte.tick(1/60,[idle],false,gestoBuda);
+    if(j>=32 && j<41 || j===179)assert(!r,k);
+    if(r)pico=Math.max(pico,Math.abs(r.alto));
+    for(const {b,q,x,s} of brazos) {
+      assert(b.position.equals(x)&&b.scale.equals(s));
+      if(/Hand$/.test(b.name))assert(b.quaternion.equals(q),k);
+    }
+  }
+  assert(pico>.041 && pico<.3,k+' · gesto ausente o extremo');
   porte.undo();
   for(const {b,q} of brazos)assert(b.quaternion.equals(q));
   total+=brazos.length;
@@ -117,6 +136,8 @@ async function dragon(){
   for(let j=0;j<180;j++) {
     if(j<100)f.compasDado=preparar(1/60,0,0,j===99?1:0);
     if(j===100){delete f.compasDado;f.act('push',.9);}
+    if(j===119){f.gaze=0;f.mood('wow',.68);}
+    if(j===153)f.mood('sad',.54);
     f.probar(1/60);
     for(let i=1;i<41;i++)desvio=Math.max(desvio,Math.abs(f.cadena[i].distanceTo(f.cadena[i-1])-long));
     if(j%15===0)assert(g.children[0].geometry.attributes.position.array.every(Number.isFinite));
@@ -143,6 +164,9 @@ function anfitrion(botella) {
       reloj.t+=1000/60;
       if(j===7)ctl.talk(false);
       ctl.tick();
+      const iris=ctl.C.U.uKSigue.value;
+      assert(Math.abs(iris.x)<=.163 && Math.abs(iris.y)<=.136 && iris.z<=1);
+      assert(iris.z>0);
       if(signo==='?')pico=Math.max(pico,ctl.ch.rz.t);
       for(const matriz of [farol.matrix,jarra.matrix,...ctl.C.U.uKB.value]){
         assert(matriz.elements.every(Number.isFinite));

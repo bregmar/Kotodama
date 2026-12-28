@@ -17,8 +17,8 @@ const cvT = (w, h, f, rep) => { const c = document.createElement('canvas'); c.wi
 let MARI = null; const mariTex = () => MARI || (MARI = cvT(256, 128, (g, W, H) => { g.fillStyle = '#f6f1e4'; g.fillRect(0, 0, W, H); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(150,130,100,${rnd(.02, .07)})`; g.fillRect(rnd(0, W), rnd(0, H), rnd(1, 3), rnd(1, 3)); }
   g.fillStyle = '#5b2a86'; g.fillRect(0, H / 2 - 9, W, 18); g.strokeStyle = '#f2d27a'; g.lineWidth = 2; [H / 2 - 9, H / 2 + 9].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); });
   g.strokeStyle = '#8a6a4a'; g.lineWidth = 2; g.setLineDash([4, 4]); for (let k = 0; k < 4; k++) { const x = k * W / 4 + W / 8; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); } }));
-const mari = () => { const TH = T(), E = EQ(), g = new TH.Group(); const b = E.mesh(new TH.SphereGeometry(.24, 24, 16), E.M(0xffffff, { map: mariTex(), roughness: .55 })); g.add(b);
-  const k = E.mesh(new TH.TorusGeometry(.245, .018, 6, 30), E.M(0x5b2a86, { roughness: .5 })); k.rotation.x = Math.PI / 2; g.add(k); g.userData.b = b; return g; };
+const mari = color => { const TH = T(), E = EQ(), g = new TH.Group(); const b = E.mesh(new TH.SphereGeometry(.24, 24, 16), E.M(0xffffff, { map: mariTex(), roughness: .55 })); g.add(b);
+  const k = E.mesh(new TH.TorusGeometry(.24, .045, 8, 30), E.M(color, { roughness: .5 })); k.rotation.x = Math.PI / 2; g.add(k); g.userData.b = b; return g; };
 
 // cancha de kemari (mariba): arena rastrillada, cerca de bambú baja y los cuatro árboles de las esquinas (kakari)
 const court = (st, sc, cx, cz, w, d, col) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh = E.mesh;
@@ -35,13 +35,12 @@ const court = (st, sc, cx, cz, w, d, col) => { const TH = T(), E = EQ(), FX2 = G
 
 TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
   d: 'Cada pareja mantiene su pelota de kemari en el aire pasándosela con el pie. Cuando el aro de tu color se cierre a tus pies, toca para devolverla. Perfecto suma 2. Si se cae, se pierde la racha. Gana la pareja con más puntos en 35 segundos. En empate cuenta la mejor racha.',
-  how: () => 'Toca al cerrarse el aro. Dorado suma dos puntos.',
+  how: () => 'Toca al cerrarse el aro. Perfecto +2, cuarto perfecto +3.',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#6fb6ff', '#d6efff', '#fff4e6'); st.setScene(sc);
     const kt = E.kit(S0), D = 35, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
     const ROW = [1.6, -3.6], HX = tall ? 1.9 : 2.5, CW = HX * 2 + 3.2, CD = 3.4;
     // cámara (antes del paisaje)
-    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), halfW = CW / 2 + .8, d0 = Math.max(halfW / (tf * asp), 5.4 / tf);
-    const at = V3(0, 1.1, -1.2); st.camAt.copy(at); st.camT.set(0, 1.1 + d0 * .5, -1.2 + d0 * .87); st.camP.copy(st.camT);
+    const encuadrar = G.FZ_EQ_CAMPO?.(st, 1.24, -.78, .58, [[CW/2+.12,2,-5.3,3.3],[HX,5.1,-3.6,1.6]]);
     // suelo general (pasto del jardín) y canchas
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0x8fbf5a, { roughness: 1 }), 0, 0, -4, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
     [0, 1].forEach(t => court(st, sc, 0, ROW[t], CW, CD, kt.hex(t)));
@@ -55,9 +54,25 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
     for (const tm of TM) for (let j = 0; j < tm.mem.length; j++) { const i = tm.mem[j], mon = await C.makeMon(S0.pl[i].c, 1.25); mon.userData.noFace = true; const x = (j ? 1 : -1) * HX; mon.position.set(x, 0, ROW[tm.t]); mon.rotation.y = j ? -Math.PI / 2 + .5 : Math.PI / 2 - .5; sc.add(mon);
       const ring = new TH.Mesh(new TH.RingGeometry(.86, 1, 48), new TH.MeshBasicMaterial({ color: kt.hex(tm.t), transparent: true, opacity: 0, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .04, ROW[tm.t]); sc.add(ring);
       const tgtR = new TH.Mesh(new TH.RingGeometry(.3, .38, 40), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); tgtR.rotation.x = -Math.PI / 2; tgtR.position.set(x, .045, ROW[tm.t]); sc.add(tgtR);
-      const c = G.FZ_CPU(S0.pl[i]); P[i] = { i, mon, tm, j, x, ring, tgtR, cpu: c, lock: 0, sig: c ? G.FZ_K(c, 'b', .085) : 0, slip: c ? G.FZ_K(c, 'b', .07) : 0 }; }
+      const c = G.FZ_CPU(S0.pl[i]);
+      if (!c) G.FZ_EQ_INSIGNIA?.(mon,i,kt.col(tm.t),1.88);
+      P[i] = { i, mon, tm, j, x, ring, tgtR, cpu: c, lock: 0, sig: c ? G.FZ_K(c, 'b', .085) : 0, slip: c ? G.FZ_K(c, 'b', .07) : 0 }; }
     // pelotas: una por pareja, con sombra en la arena y estela
-    TM.forEach(tm => { tm.ball = mari(); sc.add(tm.ball); const sh = new TH.Mesh(new TH.CircleGeometry(.26, 24), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sc.add(sh); tm.sh = sh;
+    TM.forEach(tm => { tm.ball = mari(kt.hex(tm.t)); tm.ball.scale.setScalar(1.16); sc.add(tm.ball); const sh = new TH.Mesh(new TH.CircleGeometry(.26, 24), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sc.add(sh); tm.sh = sh;
+      // Costura de la cancha. Las puntas indican quién recibe y el
+      // tinte dorado anuncia el cuarto pase desde el inicio del vuelo.
+      const direccion = cvT(384,80,c => {
+        c.lineJoin = 'round'; c.lineCap = 'round';
+        for (let x=0;x<384;x+=64) {
+          c.beginPath(); c.moveTo(x+12,12); c.lineTo(x+45,40); c.lineTo(x+12,68);
+          c.lineWidth = 25; c.strokeStyle = '#45272f9c'; c.stroke();
+          c.lineWidth = 17; c.strokeStyle = '#fff'; c.stroke();
+        }
+      });
+      tm.rumbo = new TH.Mesh(new TH.PlaneGeometry(HX*2-2.4,.66),
+        new TH.MeshBasicMaterial({map:direccion,transparent:true,depthWrite:false}));
+      tm.rumbo.rotation.x = -Math.PI/2; tm.rumbo.position.set(0,.042,ROW[tm.t]);
+      tm.rumbo.visible = false; sc.add(tm.rumbo);
       tm.trail = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: kt.hex(tm.t), transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.5 - k * .05); sc.add(s); tm.trail.push(s); }
       tm.from = 0; tm.dur = 1.25; tm.k = 0; tm.state = 'wait'; tm.wait = .3; tm.reserva = null; tm.ball.position.set(-HX, .5, ROW[tm.t]); });
     const scb = E.score(S0, { cls: 'fq-kemari', lbl: t => kt.nm(t) });
@@ -98,6 +113,10 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
     };
     const orientar = tm => {
       const r = tm.state === 'fly' ? recv(tm) : null;
+      tm.rumbo.visible = !!r;
+      tm.rumbo.rotation.z = tm.from ? Math.PI : 0;
+      tm.rumbo.material.color.setHex(tm.streak % 4 === 3 ? 0xffaa09 : kt.hex(tm.t));
+      tm.rumbo.material.opacity = .51 + .44 * Math.min(1,tm.k);
       for (const i of tm.mem) {
         const p = P[i];
         if (p !== r) {
@@ -117,8 +136,8 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
         const oro = activo && doble;
         if (p.oro !== oro) { p.oro = oro; p.ring.material.color.setHex(oro ? 0xffb21d : kt.hex(tm.t)); }
         p.ring.material.opacity = activo ? 1 : .68;
-        p.ring.scale.setScalar(.78 + Math.min(1, Math.abs(falta) / .75) * .95);
-        p.tgtR.scale.setScalar(1.75);
+        p.ring.scale.setScalar(.75 + Math.min(1, Math.abs(falta) / .75) * .95);
+        p.tgtR.scale.setScalar(1.98);
         p.tgtR.material.color.setHex(tm.streak % 4 === 3 ? 0xffba18 : 0xffffff);
         p.tgtR.material.opacity = activo ? .98 : .62;
       }
@@ -126,7 +145,8 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
     window._kmD = { TM, P, kick };
     await C.countdown(); st._fzGo = true; const reloj = F.clock(D);
     TM.forEach(tm => { tm.state = 'wait'; tm.wait = .3; });
-    await F.runLoop(st, (t, dt) => { // Una devolución perfecta no debe prolongar la partida después de cero.
+    await F.runLoop(st, (t, dt) => {
+      encuadrar?.(); // Una devolución perfecta no debe prolongar la partida después de cero.
       if (t >= D) { st._fzGo = false; return true; }
       reloj.set(t);
       if(t>D-3) {final=true; st.toma?.preparar?.(450);}
@@ -151,7 +171,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
     else P.forEach(p => act(p.mon, 'wave', 1));
     scb.finish(win, win >= 0 && TM[0].pts === TM[1].pts ? 'Racha ' + TM[win].best : '¡Victoria!');
     TM.forEach(tm => {
-      tm.ball.visible = tm.sh.visible = false;
+      tm.rumbo.visible = tm.ball.visible = tm.sh.visible = false;
       tm.trail.forEach(s => s.visible = false);
     });
     await E.cierre(st, win < 0 ? [] : TM[win].mem.map(i => P[i].mon), 1100); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };

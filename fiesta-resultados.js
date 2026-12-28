@@ -858,7 +858,49 @@ const monedas = (r, dbl, quieto) => {
     ${saldo ? `<div class="fzr-saldo">Total <span>${r.total - (quieto ? 0 : r.pts)}</span></div>` : ''}
   </div>`;
 };
-const show = ({ rows, skip, dbl, head, juego }) => {
+// La clasificación contiene valores de desempate, milisegundos negativos
+// y contadores internos. No son el número de monedas ni la marca visible.
+const marcaGrupo = (id,orden,k) => {
+  if (!Array.isArray(orden) || k<0 || k>=orden.length) return '';
+  const cantidad=(n,uno,muchos=uno+'s')=>n+' '+(n===1?uno:muchos);
+  const decimal=(n,d=1)=>Number(n.toFixed(d)).toString().replace('.',',');
+  const pts=n=>decimal(n,2)+' pts';
+  const reloj=n=>n.toFixed(3).replace('.',',')+' s';
+  if (id==='kusudama') return k===0?'A salvo':'Ronda '+(orden.length-k);
+  const v=orden.sc?.[k];
+  if (!Number.isFinite(v)) return '';
+  switch (id) {
+    case 'arbol': return 'Rama '+Math.ceil(v/10000);
+    case 'buda': return v < -50 ? 'Sin cruzar' : reloj(-v);
+    case 'caballitos': return v<=-60000?'Sin meta':reloj(-v/1000);
+    case 'carritos': return v<55000?decimal(v/100)+' m':reloj((100000-v)/1000);
+    case 'zabuton': return v===99?'Último cojín':'Ronda '+v;
+    case 'shinkansen': return pts(Math.ceil(v/100));
+    case 'pesca': return Math.ceil(v/10)+' koi';
+    case 'daruma': return cantidad(v,'toque');
+    case 'sumo': return cantidad(Math.floor(v/100),'victoria');
+    case 'kasa': return Number.isFinite(orden.aciertos?.[k]) ? cantidad(orden.aciertos[k],'acierto') : '';
+    case 'sensu': return cantidad(Math.floor(v/10),'abanico');
+    case 'temizu': return pts(Math.floor(v/10));
+    case 'cucharon': return cantidad(Math.floor(v/10),'ritual','rituales');
+    case 'bola': return v>-50000?'En pista':reloj((100000+v)/1000);
+    case 'matcha': return decimal(v/100,2)+' / 100';
+    case 'campana': return cantidad(Math.floor(v/10),'gong');
+    case 'hanabi': return !v?'¡Exacto!':'A '+decimal(-v);
+    case 'memoria': return 'Serie '+Math.floor(v%100);
+    case 'kendama': return pts(Math.floor(v/1000));
+    case 'toriicielo': return pts(Math.floor(v/1000000));
+    case 'ojos': return pts(Math.floor(v));
+    case 'zen': return cantidad(v,'zona');
+    case 'taru': return pts(Math.floor(v/10000));
+    case 'yukigassen': return Number.isFinite(orden.impactos?.[k]) ? pts(orden.impactos[k]) : '';
+    case 'farolhumo': case 'gomi': case 'kane': case 'omikuji': case 'onsen':
+    case 'tako': case 'taiko': case 'incienso': case 'linternas': case 'yukidaruma':
+    case 'somen': case 'nubes': case 'pachinko': return pts(v);
+    default: return '';
+  }
+};
+const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k);
   const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
@@ -882,6 +924,9 @@ const show = ({ rows, skip, dbl, head, juego }) => {
     230 + 420 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 290 : 0);
   const revelar = reunir ? 210 : delay(0);
   const tema=!skip && G.FZ_FICHA?.(juego);
+  const marcas=!skip && !head && orden && rows.length===orden.length ?
+    rows.map((_,k)=>marcaGrupo(modo,orden,k)) : [];
+  if (marcas.length && marcas.every(Boolean)) o.classList.add('fzr-con-marca');
   if (tema) {
     o.style.setProperty('--luz',tema.luz);
     o.style.setProperty('--tinta',tema.tinta);
@@ -933,6 +978,7 @@ const show = ({ rows, skip, dbl, head, juego }) => {
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
         <div class="fzr-med m${rk}">${r.rank === 0 && r.pts > 0 ? espigas() : ''}<div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? corona() + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
         ${skip ? '' : `<span class="fzr-voz">${decir(r)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
+        ${marcas[k] ? '<span class="fzr-marca">'+esc(marcas[k])+'</span>' : ''}
         ${monedas(r,dbl,reduced)}</div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
   document.body.appendChild(o);

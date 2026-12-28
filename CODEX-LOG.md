@@ -1,5 +1,29 @@
 # Registro de Codex
 
+## 2026-12-28 · [PR #862](https://github.com/bregmar/Kotodama/pull/862) · Fiesta · El podio muestra la marca de cada uno de los 38 minijuegos de grupo
+
+Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
+
+## 2026-12-28 · [PR #861](https://github.com/bregmar/Kotodama/pull/861) · Fiesta · Pesca de Koi, Agua Pura y Farol de Humo en movimiento
+
+Ajusta postura y salto del koi, bancos adaptativos y referencias de precisión en Agua Pura y Farol de Humo. Incluye 18 capturas y 30.000 ensayos de puntería. Pendiente confirmar la lectura de los medidores en familia y en Safari.
+
+## 2026-12-28 · [PR #860](https://github.com/bregmar/Kotodama/pull/860) · Fiesta · Caligrafía con dirección, viento del té y recuerdo de kanji
+
+Tres puestos individuales mejorados. Nota por dirección y recorrido del pincel, tablillas de kanji y recuperación de la bandeja tras una ráfaga. 18 capturas y pruebas de caligrafía, dirección del viento, cajones y apoyo. Pendiente contrastar el trazo con dedos y mando físicos.
+
+## 2026-12-28 · [PR #859](https://github.com/bregmar/Kotodama/pull/859) · Fiesta · Encuadres y jugadas de los seis retos por equipos
+
+Revisión de los seis retos por equipos. Nuevas señales de turno, impulso y peligro, encuadre al rotar, trayectorias de las bolsas y mazo al hombro. 37 capturas, 270 comprobaciones de cámara y 18 partidas simuladas. Falta la prueba con varios jugadores, sonido y controles físicos.
+
+## 2026-12-28 · [PR #858](https://github.com/bregmar/Kotodama/pull/858) · Fiesta · Ritmo, decisiones y señales en cinco duelos
+
+Cambios individuales en Onigokko, Zen, Daruma Otoshi, Tsunahiki y Tronco y liberación de los controles compartidos. Se comprobaron los cinco duelos en tres niveles, 180 encuadres y 30 capturas en tres formatos. Pendiente contrastar dificultad en familia y con dos mandos físicos.
+
+## 2026-12-28 · [PR #857](https://github.com/bregmar/Kotodama/pull/857) · Fiesta · Miradas, sonrisas y reacciones propias sin aplastar el iris
+
+Reacciones de 16 perfiles y gestos específicos del anfitrión y Hakuryu. Protege iris y mejillas al sonreír. 18 capturas, 20.496 muestras temporales y pruebas con movimiento reducido. Pendiente validar los planos en Safari físico. Los picos rígidos como el de Kappa siguen sin articulación independiente.
+
 ## 2026-12-28 · [PR #856](https://github.com/bregmar/Kotodama/pull/856) · Publicación de Kotodama 2.44 (v448) · Viajes, personajes, cruces, minijuegos y estabilidad de Fiesta
 
 Integra #850, #851, #852, #853, #854 y #855 con 120 capturas comparativas. Viajes de estrella, actuación de 18 personajes, cinco minijuegos, semáforos de Shibuya, cruces de diez mapas, cachés y cierre de escenas. Versión y caché sincronizadas en v448. Pasaron 101 programas de prueba, los 74 minijuegos en tres dificultades y dos simulaciones de 25 rondas en Kinkaku-ji. Pendiente validar cierres en Safari de iPhone y iPad físicos con sonido, mando y pantalla táctil.

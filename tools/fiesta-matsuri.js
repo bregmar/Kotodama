@@ -138,7 +138,7 @@ console.log('120 apoyos de bandeja, cinco cruces de río y foco exclusivo del ú
 // Una ráfaga prevista no puede recomendar el botón contrario al actual.
 const desde=src.indexOf('const side = Math.abs(a)>OK');
 const aviso=new Function('a','gDir','gT',`
-  const pad={btns:[]},OK=.3,warn=true,recovery=true,balance={};
+  const pad={btns:[]},OK=.3,warn=true,recovery=true,balance={},inp=0,recuperado=0;
   ${src.slice(desde,src.indexOf('if (cue.textContent',desde))}
   return {side,prompt};`);
 let casos=0;

@@ -366,3 +366,16 @@
    que el salto. Al retirar el lienzo vuelve la ficha, también si el
    renderer falla y el resultado se recupera con las imágenes normales. */
 .fzr-row:has(> .fzr-encuentro) > .fzr-p { visibility:hidden }
+
+/* El dato de cada prueba acompaña al nombre. El oro se reserva al pago. */
+.fzr-con-marca .fzr-marca{
+  display:block;white-space:nowrap;line-height:1.2;
+  margin-top:.46em;color:#a3f2ed;text-shadow:0 1px 3px #0e143f;
+  font:800 clamp(13px,min(2.2vw,2.45vh),20px)/1.2 'Baloo 2',system-ui,sans-serif;
+  font-variant-numeric:tabular-nums
+}
+.fzr-con-marca .fzr .fzr-pt{margin-top:.14em}
+@media(max-height:520px){
+  .fzr-con-marca .modal.fzr{--m:min(16vw,22vh,157px)}
+  .fzr-con-marca .fzr-marca{margin-top:.16em}
+}

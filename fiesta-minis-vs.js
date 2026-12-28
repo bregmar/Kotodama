@@ -50,6 +50,11 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:rotate(180deg)}
 .fz-has-top .fzs-seq.l{bottom:calc(env(safe-area-inset-bottom) + 230px)}.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 282px)!important}
 .fz-tag.fzv-balance{background:#172247;border-color:var(--c);padding:5px 7px;box-shadow:0 3px 0 #090f26;color:#fff;font:800 13px/1.2 system-ui}
+#fzov .fz-tag.fzv-balance{border:2px solid var(--c);border-radius:17px;background:linear-gradient(#28324d,#121739);padding:5px 8px 8px;box-shadow:0 3px #12182f;color:#fffbe5}
+.fzv-track+strong{display:block;text-align:center;margin:7px auto -3px;font:900 clamp(11px,1.55vmin,16px)/1.1 system-ui;letter-spacing:.01em;text-shadow:none}
+.fzv-track+strong[data-fase="ya"]{color:#ffdb72}
+.fzv-track+strong[data-fase="alto"]{color:#ffb8b1}
+.fzv-track+strong[data-fase="bien"]{color:#86f4c8}
 .fzv-track{position:relative;display:block;width:clamp(66px,10vw,104px);height:9px;border:1px solid #050c27;border-radius:8px;background:linear-gradient(90deg,#fc7669 15%,#ffd56c 28%,#69eabf 42% 58%,#ffd56c 72%,#fc7669 85%)}
 .fzv-track:before{content:'';position:absolute;left:49%;width:2%;height:100%;background:#0d354f}
 .fzv-track i{position:absolute;left:var(--tilt);top:50%;transform:translate(-50%,-50%);width:6px;height:14px;background:white;border-radius:4px;box-shadow:0 0 0 2px #15213c}
@@ -75,7 +80,17 @@ const vsPads = (S0, btns, onDown, onUp) => { const C = X(), box = document.creat
       const up = (e) => { if (!b.classList.contains('hold')) return; b.classList.remove('hold'); onUp && onUp(i, s); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); }); });
   const kmap = (e) => { for (const [k, i] of [[0, hs[0]], [1, hs[1]]]) { if (i == null) continue; const j = KEYS[k].indexOf(e.key); if (j < 0) continue; const s = btns.length === 1 ? 0 : btns.length === 2 ? (j === 3 ? 1 : 0) : j === 1 ? 0 : j === 2 || j === 0 ? 1 : 2; return [i, s]; } return null; };
   const kd = (e) => { if (e.repeat) return; const m = kmap(e); if (m) onDown(m[0], m[1]); }, ku = (e) => { const m = kmap(e); if (m && onUp) onUp(m[0], m[1]); };
-  addEventListener('keydown', kd); addEventListener('keyup', ku); ov().appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); }; };
+  // Salir a mitad de una demostración o interrumpir un duelo también
+  // debe soltar las teclas que retienen la escena y sus dos personajes.
+  const cierres = S0.st?.cierresMini;
+  const off = () => {
+    cierres?.delete(off); box.remove();
+    removeEventListener('keydown', kd); removeEventListener('keyup', ku);
+  };
+  cierres?.add(off);
+  addEventListener('keydown',kd); addEventListener('keyup',ku); ov().appendChild(box);
+  return off;
+};
 // pads = true: va dentro de un .fz-pads para que el modo «cada quien en su aparato» (fiesta-live.js) lo mande al control de ese jugador
 const el = (cls, html, c, pads) => { const e = document.createElement('div'); e.className = cls; if (c) e.style.setProperty('--c', c); e.innerHTML = html || ''; let par = ov(); if (pads) { par = document.createElement('div'); par.className = 'fz-pads'; ov().appendChild(par); e._box = par; } par.appendChild(e); const rm = e.remove.bind(e); e.remove = () => { rm(); if (e._box) e._box.remove(); }; return e; };
 // escenario de lujo (fiesta-lujo.js): cielo pintado, cordilleras, Fuji, luz del momento del día y partículas
@@ -658,6 +673,31 @@ const pondOrder = (P, limit, extra = false) => {
   if (Math.abs(wob) < 1e-8) return extra ? outcome(-1) : [];
   return wob < 0 ? [0, 1] : [1, 0];
 };
+// Evita que varios pulsos de una palanca en un mismo cuadro acumulen
+// un impulso imposible de deshacer. Mismo freno y límite para ambos.
+const corregirTronco = (p, lado, t) => {
+  if (t - p.ultimo < .09) return false;
+  p.ultimo = t;
+  const fuerza = lado*p.v < 0 && lado*p.a < 0 ? .62 : .49;
+  p.v = Math.max(-1.72,Math.min(1.72,p.v + lado*fuerza));
+  return true;
+};
+const balanceTronco = (p, t, dt, viento, extra) => {
+  // Las dos primeras ráfagas enseñan el contrapeso. El viento crece
+  // de forma continua. La prórroga empieza ya a velocidad de torneo.
+  const curva = extra ? 1 : Math.min(1,t/16);
+  const f = viento * (.59 + .56*curva);
+  const prev = p.a;
+  p.v += (p.a*(1.15+.45*curva) + f + Math.sin(t*2.3)*.25)*dt;
+  const aplomo = !viento && p.a*p.v < 0 && Math.abs(p.a) < .24;
+  p.v *= Math.pow(aplomo ? .16 : .47+.08*curva,dt);
+  p.a += p.v*dt; p.wob += Math.abs(p.a)*dt;
+  p.cross = Math.abs(p.a)>1 ? (Math.sign(p.a)-prev)/(p.a-prev) : Infinity;
+  const futuro = p.a + .34*p.v + f*.06;
+  if (Math.abs(futuro)<.1) p.correction=0;
+  else if (Math.abs(futuro)>.23) p.correction=-Math.sign(futuro);
+  return aplomo;
+};
 DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos. Si empatan, hay una ráfaga extra.', how: () => '◀ ▶ No te caigas',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#4ab4ff', '#c8ecff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x6cc23a, 120); backdrop(sc, -10);
     const FX2 = G.FZ_FX2; if (FX2 && FX2.sakura) { for (const [x, z] of [[-9, -5], [9, -6], [-11, 2], [11, 1], [-6, -10], [7, -11]]) { const tr = Math.abs(x) > 10 ? FX2.maple() : FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(1.3, 1.7)); sc.add(tr); } }
@@ -684,12 +724,20 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
     const gusts = []; let tt = 1.6; while (tt < 25) { const dir = rand() < .5 ? -1 : 1, str = .9 + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
     const wind = el('fzv-wind fzv-gust', '<b></b><svg viewBox="0 0 48 28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M3 14h41M33 4l11 10-11 10M9 6h14M15 22h10"/></svg>');
     wind.style.opacity = 0; let phase = ''; P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm fzv-balance');
-    const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (!run) return; p.v += (s ? 1 : -1) * .55; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
+    let tiempo = 0;
+    const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { if (!run || !corregirTronco(P[i],s?1:-1,tiempo)) return; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
     const aviso = G.FZ_AVISO_DUELO(S0);
     const A = V(), B = V(), M = V(), LA = V(), UP = new TH.Vector3(0, 1, 0), XA = V();
     const grip = (p, dt) => { if (!p.lh || !p.rh) return; p.lh.getWorldPosition(A); p.rh.getWorldPosition(B); M.addVectors(A, B).multiplyScalar(.5); XA.subVectors(B, A); XA.y *= .4; const L = XA.length(), rz = p.piv.rotation.z; LA.set(Math.cos(rz), Math.sin(rz), 0); if (L > .3) { XA.normalize(); if (XA.dot(LA) < 0) XA.negate(); LA.lerp(XA, .7).normalize(); } p.dir.lerp(LA, Math.min(1, (dt || .016) * 12)).normalize(); // siempre atravesada (de lado a lado) y pasando por las manos
       p.pole.position.copy(M); p.pole.quaternion.setFromUnitVectors(UP, p.dir); };
-    let run = false; vlook(st, new TH.Vector3(0, 1.1, 0), 8.5, 3); st.camP.copy(st.camT); { const lx = LJ(st, sc, 'haru', { c: new TH.Vector3(0, 0, -1), retex: true, fujiTh: .28 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
+    let run = false, aspecto;
+    const encuadra = () => {
+      if (aspecto === st.cam.aspect) return;
+      aspecto = st.cam.aspect;
+      const margen = 3.82/(Math.tan(st.cam.fov*Math.PI/360)*aspecto);
+      st.look(new TH.Vector3(0,1.12,0),Math.max(7.4,margen/(st.portrait?1.3:1)),3);
+      st.camP.copy(st.camT);
+    }; encuadra(); { const lx = LJ(st, sc, 'haru', { c: new TH.Vector3(0, 0, -1), retex: true, fujiTh: .28 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
        L.forest(lx, 'sakura', L.scatter(lx, 10, -1.2, 1.2, 14, 22, 1.2, 1.6)); L.forest(lx, 'cedar', L.scatter(lx, 28, -1.1, 1.1, 30, 60, 1.3, 2)); L.forest(lx, 'maple', L.scatter(lx, 5, -1.3, 1.3, 12, 18, 1.1, 1.4), { cols: L.MOMIJI });
        if (X2 && X2.pagoda) { const pg = X2.pagoda(5, { body: 0xc8202a, roof: 0x34343c, s: 2.2 }); pg.position.copy(lx.at(-.38, 24)); pg.scale.setScalar(1.25); sc.add(pg); }
        L.torii(lx, ...[lx.at(.42, 19)].map(v => [v.x, v.z])[0], 2.2, Math.atan2(-lx.b.x, -lx.b.z)); } }
@@ -697,6 +745,9 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
     let order = null, seconds = 25;
     let clock = F.clock(seconds);
     const play = (t, dt) => {
+      encuadra();
+      dt = Math.max(0,Math.min(dt,seconds-(t-dt)));
+      tiempo = t = Math.min(t,seconds);
       clock.set(t);
       const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
       const state = g ? (on ? 'live' : 'ready') + g.dir : '';
@@ -712,19 +763,35 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       // La ráfaga entra y se disipa de forma gradual en ambos carriles.
       const fuerza = on ? Math.min(1, (t - g.t) / .12, (g.t + g.len - t) / .18) : 0;
       const f = on ? g.dir * g.str * fuerza : 0;
-      P.forEach((p, i) => { grip(p, dt); const prev = p.a; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3) * .25) * dt; // Una corrección contraria al balanceo asienta los pies cerca de la vertical.
-        const aplomo = !on && p.a * p.v < 0 && Math.abs(p.a) < .24;
-        p.v *= Math.pow(aplomo ? .16 : .55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
+      P.forEach((p, i) => {
+        grip(p,dt);
+        const aplomo = balanceTronco(p,t,dt,f,seconds===3);
         // la compu juega de verdad: ve tarde, se equivoca a veces y puede caerse
-        if (p.cpu) { p.cd -= dt; if (p.cd <= 0) { const sk = p.skill, see = p.a + p.v * (.2 + sk * .25) + (on ? g.dir * .08 * sk : 0) + rnd(-.18, .18) * (1.2 - sk); if (Math.abs(see) > rnd(.1, .28) && Math.random() >= (1 - sk) * .25) { const k = Math.random() < (1 - sk) * .12 ? -1 : 1; p.v -= k * Math.sign(see) * .55; C.tone(k > 0 ? 480 : 300, 0, .04, 'sine', .02); } p.cd = rnd(.2, .4) * (1.55 - sk); } }
-        const prediction = p.a + .34*p.v + f*.06;
-        if (Math.abs(prediction) < .1) p.correction = 0;
-        else if (Math.abs(prediction) > .23) p.correction = -Math.sign(prediction);
-        if (p.correction) aviso(i,p.correction > 0 ? 'Derecha' : 'Izquierda', Math.abs(p.a) > .65 ? 'alto' : 'ya');
-        else aviso(i,aplomo ? '¡Firme!' : 'Equilibrio','bien');
+        if (p.cpu) {
+          p.cd -= dt;
+          if (p.cd<=0) {
+            const sk = p.skill;
+            const see = p.a + p.v*(.2+sk*.25) + (on?g.dir*.08*sk:0) + rnd(-.18,.18)*(1.2-sk);
+            if (Math.abs(see)>rnd(.1,.28) && Math.random()>=(1-sk)*.25) {
+              const k = Math.random() < (1-sk)*.12 ? -1 : 1;
+              if (corregirTronco(p,-k*Math.sign(see),t)) C.tone(k>0?480:300,0,.04,'sine',.02);
+            }
+            p.cd += rnd(.2,.4)*(1.55-sk);
+          }
+        }
+        if (Math.abs(p.a)>.6) p.riesgo = true;
+        if (p.riesgo && Math.abs(p.a)<.14 && Math.abs(p.v)<.5) {
+          p.riesgo=false; p.salvado=t+.65;
+          st.burst(p.piv.position,['#94eff7','#fff6cf'],6,{spd:1.6,life:300});
+        }
+        const texto = p.correction ? (p.correction>0?'Derecha':'Izquierda') :
+          t<p.salvado ? '¡Salvado!' : aplomo ? '¡Firme!' : 'Centro';
+        const fase = !p.correction ? 'bien' : Math.abs(p.a)>.65 ? 'alto' : 'ya';
+        if (p.label.textContent !== texto || p.label.dataset.fase !== fase) {
+          aviso(i,texto,fase);
+          p.label.textContent=texto; p.label.dataset.fase=fase;
+        }
         p.piv.rotation.z = -p.a * .9; p.mon.userData.lean = p.a * .3;
-        // Fracción del fotograma en la que se cruzó el borde. No gana por turno de iteración.
-        p.cross = Math.abs(p.a) > 1 ? (Math.sign(p.a) - prev) / (p.a - prev) : Infinity;
         const tilt = Math.round(50 + Math.max(-1, Math.min(1, p.a)) * 50);
         if (p.tilt !== tilt) { p.tilt = tilt; p.track.style.setProperty('--tilt', tilt + '%'); }
       });
@@ -732,8 +799,10 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
     };
     do {
       P.forEach((p, i) => {
-        tags.set(i, `<span class="fzv-track" id="fzv-tilt-${i}" style="--tilt:50%"><i></i></span>`);
+        tags.set(i, `<span class="fzv-track" id="fzv-tilt-${i}" style="--tilt:50%"><i></i></span><strong></strong>`);
         p.track = document.getElementById('fzv-tilt-' + i);
+        p.label = p.track.nextElementSibling; p.ultimo = -1;
+        p.riesgo = false; p.salvado = 0; tiempo = 0;
       });
       run = true; await F.runLoop(st, play); run = false; wind.style.opacity = 0; phase = '';
       if (order && !order.length) {
