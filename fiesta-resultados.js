@@ -254,9 +254,276 @@ const estudio = (st, TH, lado) => {
   if (vista.r.domElement.width !== lado) vista.r.setSize(lado, lado, false);
   return vista;
 };
+// Encuentro en el tablado. La misma cámara de retratos mira a cada jugador
+// desde el lado de su compañero. Las proyecciones de las dos palmas deciden
+// la distancia del salto, nunca la escala de una mano ni la longitud del brazo.
+// Permite volver al podio de retratos sin quitar los resultados 3D.
+const encuentrosActivos=()=>{
+  try { return window.localStorage?.kFzParejas !== '0'; }
+  catch (_) { return true; }
+};
+const cuenta = (a,b,x) => {
+  const k = Math.max(0,Math.min(1,(x-a)/(b-a)));
+  return k*k*(3-2*k);
+};
+const dragon = u => u?.flyer || u?.pj === 'ryu';
+const encuentro = (panel, lista, vista, TH) => {
+  const grupo=lista.filter(f=>f.gesto==='gana');
+  const solo=grupo.length===1, trio=grupo.length===3;
+  if (!grupo.length || (solo && !dragon(grupo[0].u))) return;
+  const fila=panel.querySelector('.fzr-row'), lienzo=document.createElement('canvas');
+  const ctx=lienzo.getContext('2d');
+  if (!fila || !ctx) return;
+  // Si hay un tercero, asoma entre los dos al dar el salto. Geisha ofrece
+  // la mano libre y conserva el abanico en la otra.
+  grupo.sort((a,b)=>Number(!!a.u.flyer)-Number(!!b.u.flyer) ||
+    Number(b.u.pj==='geisha')-Number(a.u.pj==='geisha'));
+  const {r,cam,sol,borde,escena}=vista;
+  const ancho=920, alto=500;
+  lienzo.width=ancho; lienzo.height=alto;
+  lienzo.setAttribute('aria-hidden','true');
+  lienzo.className='fzr-encuentro';
+  fila.append(lienzo);
+  const v=()=>new TH.Vector3();
+  const nudo=v(), mano=v(), eje=v(), meta=v(), boca=v(), centro=v(), frente=v();
+  const rot=new TH.Quaternion(), inversa=new TH.Quaternion(), mundo=new TH.Quaternion();
+  const actores=grupo.map(({u,modelo},i)=>{
+    const lado=i===0?1:i===1?-1:0, nombre=lado>0?'Left':'Right';
+    const brazo=modelo.getObjectByName(nombre+'Arm'), codo=modelo.getObjectByName(nombre+'ForeArm');
+    const palma=modelo.getObjectByName(nombre+'Hand'), cabeza=modelo.getObjectByName('Head');
+    const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
+    return {u,modelo,lado,brazo,codo,palma,cabeza,cuerpo,
+      rig:!solo && lado && brazo?.isBone && codo?.isBone && palma?.isBone,
+      original:[brazo,codo,cabeza].filter(b=>b?.isBone).map(b=>[b,new TH.Quaternion()]),
+      postura:u.hold, mirada:u.gaze, punto:v(), fuego:v()};
+  });
+  // Giro rígido en el espacio del padre. El mezclador recibe la pose
+  // intacta después de cada toma, también al salir o perder el contexto.
+  const girar = (hijo,padre,x,y,z,k) => {
+    if (!k) return;
+    padre.getWorldPosition(nudo);
+    hijo.getWorldPosition(eje).sub(nudo);
+    if (eje.lengthSq()<1e-10) return;
+    padre.parent.getWorldQuaternion(inversa).invert();
+    eje.normalize().applyQuaternion(inversa);
+    meta.set(x,y,z).normalize().applyQuaternion(mundo).applyQuaternion(inversa);
+    rot.identity().slerp(inversa.setFromUnitVectors(eje,meta),k);
+    padre.quaternion.premultiply(rot).normalize();
+  };
+  const foco = (x,y,R,color) => {
+    const halo=ctx.createRadialGradient(x,y,0,x,y,R);
+    halo.addColorStop(0,color);halo.addColorStop(1,'rgba(255,143,30,0)');
+    ctx.fillStyle=halo;ctx.fillRect(x-R,y-R,R*2,R*2);
+  };
+  const chispa=(x,y,s,a,color)=>{
+    ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(s,s);
+    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,-1);
+    for(let i=0;i<4;i++){ctx.quadraticCurveTo(.12,-.12,1,0);ctx.rotate(Math.PI/2);}
+    ctx.fill();ctx.restore();
+  };
+  // De la boca sale una brasa que traza una estrella de cinco puntas.
+  // El primer tramo está anclado al hocico real del dragón, no al lienzo.
+  const estrella=(a,t)=>{
+    const p=cuenta(.23,1.04,t), salida=cuenta(1.12,1.42,t);
+    if (!p || salida===1) return;
+    const d=a.lado||1, x=solo?700:trio?460-146*d:460,y=solo?190:trio?68:86,R=solo?95:trio?40:54;
+    // Una llama corta, orientada hacia la figura, se apaga en brasas.
+    if (solo && t>.28 && t<1.3) {
+      const q=cuenta(.28,.58,t)-cuenta(1.02,1.3,t), x0=a.fuego.x, y0=a.fuego.y;
+      ctx.save();ctx.translate(x0,y0);ctx.rotate(Math.atan2(y-y0,x-x0));
+      const l=Math.max(14,Math.hypot(x-x0,y-y0)-R*.95);
+      for(let i=0;i<3;i++){
+        const h=(27-8*i)*q,b=l*(1-.19*i)*q;
+        ctx.beginPath();ctx.moveTo(0,0);
+        ctx.bezierCurveTo(.4*b,-h*1.6,.45*b,h*.18,b,-h*.65*Math.sin(19*t));
+        ctx.quadraticCurveTo(.68*b,h,.31*b,h*.26);ctx.lineTo(0,0);
+        ctx.fillStyle=['#ff6035','#ffbb36','#fff5a4'][i];ctx.fill();
+      }
+      for(let i=0;i<8;i++){
+        const j=(i/8+t*1.8)%1;
+        chispa(j*l,(i%2?1:-1)*(8+39*j*j),q*(2+i%4),j*6,i%2?'#ffbf3a':'#ffe49c');
+      }
+      ctx.restore();
+    }
+    const camino=[[a.fuego.x,a.fuego.y]];
+    for(let i=0;i<=10;i++){
+      const ang=Math.PI*.5+d*Math.PI*i/5, radio=i%2?R:R*.51;
+      camino.push([x+Math.cos(ang)*radio,y+Math.sin(ang)*radio]);
+    }
+    ctx.save();
+    ctx.lineJoin=ctx.lineCap='round';
+    const fin=Math.min(11,p*11), inicio=cuenta(.14,.42,p);
+    let px,py;
+    for(const [w,c] of [[22,'#fc461790'],[12,'#ff8a1f'],[7,'#ffdb52'],[3,'#fffce2']]){
+      ctx.beginPath();ctx.strokeStyle=c;ctx.lineWidth=w*(solo ? 1 : .74);
+      for(let j=1;j<=Math.ceil(fin);j++){
+        const [ax,ay]=camino[j-1], [bx,by]=camino[j], k=Math.min(1,fin-j+1);
+        if(j===1)ctx.moveTo(ax+(bx-ax)*inicio,ay+(by-ay)*inicio);
+        px=ax+(bx-ax)*k;py=ay+(by-ay)*k;ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+    }
+    foco(px,py,54,'#fff8b5');chispa(px,py,24,t*4,'#fffdf1');
+    if(p>.92){
+      foco(x,y,R*1.5,'#ffd33099');
+      for(let j=0;j<10;j++){
+        const a=j*2*Math.PI/10, s=R*(1+.5*cuenta(.92,1.3,t));
+        chispa(x+s*Math.cos(a),y+s*Math.sin(a),7+j%3*3,a+t,'#fffad9');
+      }
+    }
+    ctx.restore();
+  };
+  const toma=(a,t,toque,apoyo)=>{
+    const {modelo,u,lado:d}=a, atras=!d;
+    const cabeza=cuenta(.02,.44,t)-cuenta(.84,1.27,t);
+    const entrada=cuenta(.03,.4,t), salida=cuenta(.82,1.32,t);
+    const alzar=cuenta(.22,.57,t)-cuenta(.76,1.17,t);
+    const vuelo=cuenta(.25,.58,t)-cuenta(.67,.97,t);
+    const h=(u.h||1.4)*modelo.scale.y;
+    modelo.getWorldPosition(centro);
+    frente.set(0,0,1).transformDirection(modelo.matrixWorld);
+    if (u.flyer && u.retrato) {
+      u.retrato(centro,frente,boca);
+      // El hocico está en un extremo. Retroceder el punto de mira por el
+      // lomo para que quepan también el penacho y la cola en el encuadre.
+      centro.addScaledVector(frente,-h*.88);
+      centro.y-=h*.19;
+    } else {
+      centro.y+=h*.51;
+      if(u.ojosMundo){u.ojosMundo(boca);boca.addScaledVector(frente,h*.105);boca.y-=h*.157;}
+      else boca.copy(centro).addScaledVector(frente,h*.19).addScaledVector(eje.set(0,1,0),h*.135);
+    }
+    const giro=d*((u.flyer ? .72 : solo ? .52 : .16)+(u.flyer ? .08 : .25)*cabeza);
+    const angulo=Math.atan2(frente.x,frente.z)-giro;
+    const dist=h*retroceso*(u.flyer?3.72:2.57);
+    cam.position.set(centro.x+Math.sin(angulo)*dist,centro.y+.075*h,centro.z+Math.cos(angulo)*dist);
+    cam.lookAt(centro);
+    sol.position.set(Math.sin(angulo-.75),1.14,Math.cos(angulo-.75));
+    borde.position.set(Math.sin(angulo+2.2),.81,Math.cos(angulo+2.2));
+    borde.intensity=1.23+toque;
+    const tam=trio ? (atras?383:428) : solo ? (u.flyer?610:532) : 506;
+    let x=460-d*(solo?203:(trio?293:u.flyer?197:221)+27*(1-entrada)+9*salida);
+    let y=(trio?284:246)+10*apoyo-(atras?57:33)*vuelo+(u.flyer?31:0);
+    for(const [hueso,q] of a.original)q.copy(hueso.quaternion);
+    try {
+      if(a.rig){
+        modelo.getWorldQuaternion(mundo);
+        girar(a.codo,a.brazo,d*.87,.18,.60,alzar);
+        girar(a.palma,a.codo,d*.83,u.pj==='kitsune' && d<0?1.08:.59,.60,alzar);
+      }
+      if(a.cabeza?.isBone && d){
+        a.cabeza.parent.getWorldQuaternion(inversa).invert();
+        eje.set(0,1,0).applyQuaternion(inversa);
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*.29*cabeza));
+      }
+      if(a.cuerpo){
+        // La cola ondula en tres dimensiones. Comprobar el encuadre sobre
+        // la geometría actual de Hakuryū, que cambia de forma en pleno vuelo.
+        const puntos=a.cuerpo.geometry.attributes.position;
+        let limite=1;
+        a.cuerpo.updateWorldMatrix(true,false);
+        cam.updateMatrixWorld(true);
+        for(let i=0;i<puntos.count;i+=24){
+          eje.fromBufferAttribute(puntos,i).applyMatrix4(a.cuerpo.matrixWorld).project(cam);
+          limite=Math.max(limite,Math.abs(eje.x)/.88,Math.abs(eje.y)/.88);
+        }
+        cam.zoom=1/limite;
+        cam.updateProjectionMatrix();
+      }
+      escena.children.push(modelo);
+      try {
+        if(G.FZ_LOOK?.retrato)G.FZ_LOOK.retrato(()=>r.render(escena,cam));
+        else r.render(escena,cam);
+      } finally { escena.children.pop(); }
+      if(a.rig){
+        a.palma.getWorldPosition(mano);
+        a.codo.getWorldPosition(nudo);
+        mano.addScaledVector(eje.subVectors(mano,nudo).normalize(),h*.040).project(cam);
+        const k=cuenta(.28,.6,t)-cuenta(.68,.96,t);
+        // En un trío el tercero salta entre las dos palmas y recoge el destello.
+        // En Kitsune el extremo de la pata derecha queda bajo el hueso.
+        const ajuste=u.pj==='kitsune' && d<0 ? tam*.047 : 0;
+        x+=(460-d*((trio?108:0)+Math.max(tam*.211,d*mano.x*tam*.5))-x)*k;
+        y+=((trio?254:239)+mano.y*tam*.5-ajuste-y)*k;
+        a.punto.set(x+mano.x*tam*.5,y-mano.y*tam*.5+ajuste,0);
+      }else a.punto.set(460,225,0);
+      if(dragon(u)){
+        boca.project(cam);
+        a.fuego.set(x+boca.x*tam*.5,y-boca.y*tam*.5+(u.flyer?tam*.015:0),0);
+      }
+      ctx.fillStyle='#2e122580';ctx.beginPath();
+      ctx.ellipse(x,atras?390:436,(124-30*toque)*(trio ? .76:1),13,0,0,Math.PI*2);ctx.fill();
+      ctx.drawImage(r.domElement,x-tam/2,y-tam/2,tam,tam);
+    } finally {
+      if(a.cuerpo){cam.zoom=1;cam.updateProjectionMatrix();}
+      for(const [hueso,q] of a.original)hueso.quaternion.copy(q);
+      modelo.updateMatrixWorld(true);
+    }
+  };
+  const cerrar=()=>{
+    lienzo.remove();
+    lienzo.width=lienzo.height=1;
+    for(const a of actores) {
+      a.u.gaze=a.mirada;
+      if(a.u.flyer)a.u.hold=a.postura;
+    }
+  };
+  let inicio=false, golpe=false;
+  const pintar=t=>{
+    if(t>1.42)return false;
+    if(!inicio){
+      inicio=true;
+      for(const a of actores){
+        if(a.u.flyer)a.u.hold=true;
+        a.u.act?.(a.u.flyer?'fist':a.rig?'orgullo':a.u.festejo?.()||'cheer',1.42);
+        a.u.mood?.('win',1.42);
+      }
+    }
+    const toque=cuenta(.52,.62,t)-cuenta(.67,.96,t);
+    const apoyo=cuenta(.08,.23,t)-cuenta(.23,.32,t)+cuenta(.82,.96,t)-cuenta(.96,1.18,t);
+    ctx.clearRect(0,0,ancho,alto);
+    // Tablado lacado y dos hilos de oro. Las sombras se recogen al despegar.
+    const tarima=ctx.createLinearGradient(0,372,0,482);
+    tarima.addColorStop(0,'#ba5554');tarima.addColorStop(.52,'#e0664e');tarima.addColorStop(1,'#b43245');
+    const tabla=(y,h,relleno,ancho)=>{
+      ctx.beginPath();ctx.ellipse(460,y,396,h,0,0,Math.PI*2);
+      ctx.fillStyle=relleno;ctx.fill();
+      ctx.strokeStyle='#ffce77';ctx.lineWidth=ancho;ctx.stroke();
+    };
+    tabla(437,54,'#5e2338',2);
+    tabla(424,54,tarima,4);
+    tabla(424,47,'#e56c4410',1);
+    foco(460,257,300,'#ffb75575');
+    for(const a of actores){
+      a.u.gaze=.19*toque-.34*apoyo;
+    }
+    for(let i=actores.length-1;i>=0;i--)toma(actores[i],t,toque,apoyo);
+    if(!solo && t>.54 && t<1.12){
+      const p=(t-.54)/.58,k=1-p;
+      const x=(actores[0].punto.x+actores[1].punto.x)/2,y=trio?296:239;
+      if(!golpe&&t>=.6){golpe=true;tone(1070,0,.095,'sine',.058,1430);}
+      for (const lado of trio?[-1,1]:[0]){
+        const cx=x+lado*103, cy=trio?254:y;
+        foco(cx,cy,80*toque,'#fffacb');
+        chispa(cx,cy,28*toque,.2,'#fffdee');
+      }
+      for(let j=0;j<18;j++){
+        const ang=j*Math.PI/9+t*.2, s=(50+j%3*26)*(1-k*k)+(trio?122:30);
+        chispa(x+Math.cos(ang)*s,y+Math.sin(ang)*s,Math.sin(Math.PI*p)*(7+j%4*4),ang,
+          j%2?'#ffffcb':'#ffbe45');
+      }
+    }
+    const llama=actores.find(a=>dragon(a.u));
+    if(llama)estrella(llama,t);
+    lienzo.style.opacity=cuenta(0,.14,t)-cuenta(1.15,1.42,t);
+    return true;
+  };
+  return {pintar,cerrar};
+};
+
 // Retratos de los jugadores del tablero. Una sola superficie pequeña para los
 // cuatro puestos. No se vuelve a descargar, clonar ni reparentar el esqueleto.
-const retratos = (panel, rows, delay, inicio, equipos, motivo) => {
+const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
   const usados = new Set(), cuadros = panel.querySelectorAll('.fzr-pop');
@@ -270,26 +537,29 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo) => {
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const gesto = rank === 0 ? 'gana' : rank === 1 && !equipos ? 'saluda' : 'animo';
+    const saluda = rows[i] === felicita;
+    const gesto = rank === 0 ? 'gana' : saluda || (rank === 1 && !equipos) ? 'saluda' : 'animo';
     // Los empates comparten la pose de orgullo. Los equipos se abren en espejo.
     // Una remontada y una racha cambian la mano, sin consumir azar de partida.
     const variante = motivo === 'empate' ? 2 : motivo === 'equipo' ? i%2 :
       motivo === 'revancha' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
-    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, espera: delay(rank), mirada: u.gaze, postura: u.hold });
+    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
   // Medir sin la escala de entrada. Muestreo extra limitado a cuatro
   // lienzos 2D y una sola superficie WebGL compartida, incluso en Retina.
   const ancho = Math.max(...lista.map(f => f.caja.offsetWidth));
-  const lado = Math.min(352, Math.max(192, Math.ceil(ancho * Math.min(2, window.devicePixelRatio || 1))));
+  const lado = reunir ? 352 : Math.min(352, Math.max(192, Math.ceil(ancho * Math.min(2, window.devicePixelRatio || 1))));
   const volumen = 1 / Math.sqrt(Math.max(1, lista.filter(f => f.gesto === 'gana').length));
-  const vista = estudio(partida.st, TH, lado);
+  const vista = reunir ? partida.st.podio : estudio(partida.st, TH, lado);
   if (!vista) return;
   const { r, escena, cam, sol, borde } = vista;
   const boca = new TH.Vector3(), hocico = new TH.Vector3();
   const centro = new TH.Vector3(), frente = new TH.Vector3();
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  let duo = reunir ? encuentro(panel, lista, vista, TH) : null;
   const limpiar = () => {
+    duo?.cerrar();
     lista.forEach(f => { if (f.activo && !f.fin) { f.u.gaze = f.mirada; if (f.u.flyer) f.u.hold = f.postura; } });
     // El último cuadro ya está copiado. Soltar las listas sin destruir la superficie.
     if (!partida.st.dead) r.renderLists.dispose();
@@ -301,6 +571,14 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo) => {
     ultimo = ahora;
     let seguir = false;
     try {
+      if (duo) {
+        if(duo.pintar((ahora-inicio)/1000)){
+          requestAnimationFrame(pintar);
+          return;
+        }
+        duo.cerrar();
+        duo=null;
+      }
       for (const f of lista) {
         const t = (ahora - inicio - f.espera) / 1000;
         if (t < 0) { seguir = true; continue; }
@@ -329,6 +607,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo) => {
             f.sentido = triunfo === 'triunfoL' ? 1 : -1;
             if (gana) u.act(u.has && u.has(triunfo) ? triunfo : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
             else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
+            else if (f.felicita && u.has?.('orgullo')) u.act('orgullo',1.38);
             else if (!saluda && u.has?.('bow') && ['samurai','monje','geisha'].includes(u.pj)) u.act('bow', 1.12);
           }
           if (u.mood) u.mood(gana ? 'win' : saluda ? 'smile' : 'sad', gana ? 1.86 : saluda ? 1.5 : .76);
@@ -364,7 +643,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo) => {
         // Después se acerca al rostro por la misma curva, sin cambiar la focal.
         const acento = gana ? (motivo==='revancha' ? 1.2 : f.variante===2 ? .54 : 1) : 0;
         const barrido = (f.sentido || 1)*acento*(.086*prep-.105*arco);
-        const giro = barrido + perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
+        const giro = (f.felicita ? .45*saludo : 0) + barrido + perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
         const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco : giro);
         if (gana && !u.flyer) {
           const margen = h * .045 * (f.sentido || 1) * arco;
@@ -495,10 +774,24 @@ const show = ({ rows, skip, dbl, head, juego }) => {
   const n = rows.length, ord = rows.map((r, k) => k);
   const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
   const reduced = skip || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const delay = rank => reduced ? 0 : 230 + 420 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 290 : 0);
+
   const shared = rows.filter(r => r.rank === 0).length > 1;
   const tied = shared && (!head || rows.every(r => r.rank === 0));
   const momento = historia(rows, skip, head, tied);
+  const vencedores=rows.filter(r=>r.rank===0);
+  const partida=G._fz?.();
+  const activos=!reduced && !tied && encuentrosActivos();
+  const reunir=activos && (momento?.sonido==='equipo' ||
+    vencedores.some(r=>['ryu','hakuryu'].includes(r.c?.pj))) &&
+    !!window.THREE && partida?.st && !partida.st.dead &&
+    vencedores.every(r=>partida.pl?.some(j=>j.c===r.c && j.name===r.name && j.obj?.visible &&
+      (vencedores.length>1 || dragon(j.obj.userData)))) &&
+    !!estudio(partida.st,window.THREE,352);
+  const felicita=activos && rows.find(r=>r.rank===1);
+  // El encuentro ocupa el primer compás del resultado y nunca bloquea Seguir.
+  const delay = rank => reduced ? 0 : reunir ? 1390 + 104 * places.indexOf(rank) :
+    230 + 420 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 290 : 0);
+  const revelar = reunir ? 210 : delay(0);
   const tema=!skip && G.FZ_FICHA?.(juego);
   if (tema) {
     o.style.setProperty('--luz',tema.luz);
@@ -508,7 +801,9 @@ const show = ({ rows, skip, dbl, head, juego }) => {
   const title = momento ? momento.titulo : '¡VICTORIA!';
   const stamp = momento ? momento.sello : '勝利';
   const frases = [['¡Lo logré!', '¡Vamos!', '¡Qué bien!', '¡Sí!'], ['¡Casi!', '¡Muy cerca!', '¡Qué ronda!', '¡Bien!'], ['¡Oh, no!', '¡Uy!', '¡Otra vez!', '¡A la próxima!']];
-  const decir = rank => {
+  const decir = fila => {
+    const rank = fila.rank;
+    if (fila===felicita && !momento?.rival) return head ? '¡Bien hecho!' : '¡Qué jugada!';
     if (!momento && tema && rank===0 && !shared) return tema.voz;
     if (momento && rank === 0 && momento.voces.length) return momento.voces.shift();
     if (momento && rank === 1 && momento.rival && rows.filter(r => r.rank === 1).length === 1) return momento.rival;
@@ -537,13 +832,13 @@ const show = ({ rows, skip, dbl, head, juego }) => {
     }
   };
   if (reduced) o.classList.add('fzr-calma');
-  o.style.setProperty('--result',delay(0)+'ms');
+  o.style.setProperty('--result',revelar+'ms');
   o.innerHTML = escenario() + `<div class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd">${!reduced && places.includes(0) ? '<i class="fzr-espera" aria-hidden="true"></i>' : ''}<i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
       return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(r.rank)}ms">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
         <div class="fzr-med m${rk}">${r.rank === 0 && r.pts > 0 ? espigas() : ''}<div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? corona() + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
-        ${skip ? '' : `<span class="fzr-voz">${decir(r.rank)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
+        ${skip ? '' : `<span class="fzr-voz">${decir(r)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
         ${monedas(r,dbl,reduced)}</div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
   document.body.appendChild(o);
@@ -561,7 +856,7 @@ const show = ({ rows, skip, dbl, head, juego }) => {
   const tick = now => {
     if (!o.isConnected) return;
     const elapsed = now - start;
-    if (pending && elapsed >= delay(0)) { reveal(); pending = false; }
+    if (pending && elapsed >= revelar) { reveal(); pending = false; }
     while (next < beats.length && elapsed >= beats[next]) {
       if (!document.hidden && elapsed - beats[next] < 150) accent(places[next]);
       next++;
@@ -580,7 +875,7 @@ const show = ({ rows, skip, dbl, head, juego }) => {
     });
     if (counting) requestAnimationFrame(tick);
   };
-  if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head, momento?.sonido); }
+  if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head, momento?.sonido, reunir, felicita); }
   return o;
 };
 // En el pedestal se puede rotar el modelo. Los motivos flotan a los lados
