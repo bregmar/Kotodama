@@ -21,6 +21,13 @@
 - Tres hojas vuelan desde el pabellón en arcos escalonados y marcan sus casillas. El encuadre se adapta a la cámara y la pantalla. Se corrige el rectángulo de terreno visible bajo el mar en los planos altos. El Fuji avisa de un cambio de clima con luz o viento. El rugido empuja la cámara sin deformar el templo ni sacudirlo al azar.
 - Pendiente para Claude. Revisar el paso de una ronda a otra en dispositivo físico con rotación manual y vista vertical.
 
+## 2026-12-28 · [PR #810](https://github.com/bregmar/Kotodama/pull/810) · Fiesta · Diez acontecimientos de cielo y viento para los tableros
+
+- Farolillos, carpas de tela, cometas, fénix, barcas, tambores, mariposas, tren, ciervos de luz y cristales. Seis variantes por escenario y una versión de gala desde la tercera visita.
+- La ráfaga llega al follaje, al césped y al agua. Se añade bruma sin luces extra. Se oculta al mirar el mapa y se respeta el movimiento reducido.
+- Ocho pruebas de regresión y diez escenas WebGL aisladas. Fuji y Kinkaku-ji se probaron completos con tres tamaños y entre 388 y 700 llamadas de dibujo. Al cerrar quedaron cero geometrías y texturas registradas. Máximo nueve apariciones espaciadas en 25 rondas simuladas.
+- Pendiente para Claude. Comprobar el ritmo de aparición y el consumo en iPad real. El PR #806 aporta la respuesta sonora. Se puede desactivar con kFzPanorama en 0.
+
 ## 2026-12-28 · [PR #794](https://github.com/bregmar/Kotodama/pull/794) · Fiesta · Pelaje mate, plumas, escamas, seda y armadura lacada
 
 - La orientación del tejido modula el reflejo en primer plano y se atenúa a distancia. El casco y la armadura del Samurái separan laca y metal. El cascabel de Neko queda separado del pelaje. Se reutiliza una sola textura de 256 px, sin añadir muestras ni mallas.
