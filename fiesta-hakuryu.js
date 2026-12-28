@@ -187,7 +187,10 @@
         .replace('#include <opaque_fragment>', `
           float halo = 1.-saturate(dot(normal,geometryViewDir));
           outgoingLight += halo * halo * mix(vec3(.085,.16,.23),vec3(.25,.092,.012),oro);
-          outgoingLight += vPlaca.w * (vec3(.29,.18,.05)*smoothstep(.22,.65,tinta.r));
+          // Reflejo en el iris al volver la cabeza hacia la luz.
+          float destello = smoothstep(.93,.995,dot(normal,vec3(-.256,.421,.87)));
+          outgoingLight += vPlaca.w * (vec3(.29,.18,.05)*smoothstep(.22,.65,tinta.r)
+            + vec3(.87,.91,1.)*destello);
           #include <opaque_fragment>`);
       G.FZ_LOOK?.luzPersonaje?.(sh);
     };
@@ -255,17 +258,18 @@
       if (ondular && z > .846 && y > .084 && Math.abs(x) > .05)
         bigotes[x > 0 ? 1 : 0].push(i, smooth((Math.abs(x) - .05) / .034));
     }
-    let fija = null, emocion = null, hasta = 0;
+    let fija = null, emocion = null, hasta = 0, desde = 0, sesgo = 0;
     let saludo = 0, arco = 0, apertura = 0, dado = 0;
     const mood = (n, secs) => {
       const gesto = Object.hasOwn(ANIMO,n) && n !== 'idle' ? ANIMO[n] : null;
       if (secs === 0) fija = gesto;
-      else { emocion = gesto; hasta = t + (secs || 1.65); }
+      else { if(gesto!==emocion || t>=hasta)desde=t; emocion = gesto; hasta = t + (secs || 1.65); }
     };
     const expresar = (dt, mirada, viaje) => {
       // La respiración del reto abre la mandíbula al soltar la brasa.
       // El sonido conserva la prioridad y el cuello sigue su resorte.
       const reto=g.userData.frenteFiesta;
+      sesgo*=Math.exp(-dt*9);
       if(reto){
         saludo+=(.13*reto.atento-.15*reto.pulso+.07*reto.risa-saludo)*(1-Math.exp(-dt*7));
         arco+=(.17*reto.atento+.12*reto.risa-arco)*(1-Math.exp(-dt*6));
@@ -287,11 +291,34 @@
         (viaje && ANIMO[viaje.cara]) || (mirada && ANIMO[mirada.cara]) || fija || ANIMO.idle;
       // Hocico, bigotes y mandíbula llegan por separado al nuevo gesto.
       // Un segundo acontecimiento parte del gesto visible, incluso a mitad de vuelo.
-      saludo += (pose[0] - saludo) * (1 - Math.exp(-dt*7));
+      // Levanta el hocico, reconoce lo sucedido y suelta aire. Las
+      // vibrisas responden con retraso. No reorientar el vuelo si ya
+      // hay un compañero, un objeto o una ruta señalando adónde mirar.
+      const u=evento ? t-desde : act ? t-act.t0 : -1;
+      const ve=smooth(u/.135)-smooth((u-.24)/.28);
+      const eco=smooth((u-.23)/.23)-smooth((u-.59)/.45);
+      const suelta=smooth((u-.56)/.22)-smooth((u-.83)/.46);
+      const feliz=pose===ANIMO.win || pose===ANIMO.happy || pose===ANIMO.ilusion || pose===ANIMO.smile;
+      const pena=pose===ANIMO.sad || pose===ANIMO.cry || pose===ANIMO.hurt;
+      const sorpresa=pose===ANIMO.wow;
+      const atento=pose===ANIMO.focus || pose===ANIMO.angry;
+      const alto=feliz ? -.112*ve+.172*eco-.09*suelta :
+        pena ? .074*ve-.159*eco+.082*suelta :
+        sorpresa ? .224*ve-.185*eco+.129*suelta : atento ? -.106*ve+.063*eco : 0;
+      const hilos=feliz ? .174*ve-.145*eco+.122*suelta :
+        pena ? -.21*ve+.097*suelta : sorpresa ? .205*ve-.251*eco+.071*suelta : 0;
+      const soplo=sorpresa ? .37*ve+.22*eco-.17*suelta :
+        feliz ? .27*eco+.12*suelta : pena ? .17*suelta : 0;
+      if(!mirada?.recibe && !mirada?.giro && !viaje && !dado && !g.userData.gaze) {
+        const vuelve=feliz ? -.157*ve+.088*eco : pena ? -.204*eco :
+          sorpresa ? .156*ve-.261*eco+.1*suelta : 0;
+        sesgo+=vuelve*(1-Math.exp(-dt*9));
+      }
+      saludo += (pose[0]+alto - saludo) * (1 - Math.exp(-dt*7));
       const r = !evento && mirada?.recibe?.propio && mirada.recibe;
-      const meta = r ? .15*r.sonrisa + .09*r.sorpresa - .17*r.pena : pose[1];
+      const meta = r ? .15*r.sonrisa + .09*r.sorpresa - .17*r.pena : pose[1]+hilos;
       arco += (meta - arco) * (1 - Math.exp(-dt*5));
-      apertura += ((r ? r.boca : pose[2]) - apertura) * (1 - Math.exp(-dt*11));
+      apertura += ((r ? r.boca : pose[2]+soplo) - apertura) * (1 - Math.exp(-dt*11));
     };
     const ondula = (l, lado) => {
       if (!l.length) return;
@@ -489,7 +516,7 @@
         const asoma = smooth(u / .55) - smooth((u - .88) / .82);
         curiosea += (asoma - curiosea) * (1 - Math.exp(-dt * 12));
       }
-      const turn = Math.atan2(aim.x, aim.z) + (viaje?.giro || 0) + (mirada?.giro || 0) + (compas?.giro || 0) - .43 * curiosea - yaw;
+      const turn = Math.atan2(aim.x, aim.z) + (viaje?.giro || 0) + (mirada?.giro || 0) + (compas?.giro || 0) - .43 * curiosea + sesgo - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
