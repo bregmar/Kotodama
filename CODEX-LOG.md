@@ -10,6 +10,11 @@
 - El panel de Matcha leía S0 fuera de su ámbito y lanzaba una excepción al empezar a calentar. Ahora recibe la lista de participantes del minijuego y al salir de la preparación retira la guía, los botones y las teclas activas, incluso si se interrumpe una fase.
 - Pendiente para Claude. Probar una partida en iPad con entrada táctil y otra con mando, en particular la sustitución del botón único por las dos flechas al batir.
 
+## 2026-12-28 · [PR #779](https://github.com/bregmar/Kotodama/pull/779) · Fiesta · Carpas moteadas, nenúfares y azaleas de los jardines
+
+- Añadimos aletas y ojos a las carpas de cuatro mapas, flores de doble corona y hojas abiertas en cinco estanques y azaleas en siete tableros. Cambian también las corolas de los senderos.
+- Pendiente para Claude. Medir el coste del follaje y los reflejos en el iPad físico, con atención a los primeros planos.
+
 ## 2026-12-27 · [PR #775](https://github.com/bregmar/Kotodama/pull/775) · Fiesta · Planos de victoria y empates para 16 duelos y seis minijuegos de equipo
 
 - La cámara sigue a los ganadores al terminar la partida y conserva al grupo en cuadro cuando empatan. Un rótulo identifica el resultado de cada juego durante la celebración.
