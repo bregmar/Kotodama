@@ -13,7 +13,7 @@
   const LIB = {}; const AUD = {};
 
   // ------------------------------------------------------------------ sonido del video (WebAudio: en iPad el video va mudo)
-  const loadAud = (src) => AUD[src] || (AUD[src] = fetch(src + '.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => { const a = E.ac(); if (!a) return no(); a.decodeAudioData(b, ok, no); })).catch(() => null));
+  const loadAud = (src) => AUD[src] || (AUD[src] = fetch(src + '.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => { const a = E.ac(); if (!a) return no(); a.decodeAudioData(b, ok, no)?.catch(no); })).catch(() => null));
   const playAud = (buf, at = 0) => { const a = E.ac(); if (!a || !buf) return null; try { if (a.state === 'suspended') a.resume(); const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; g.gain.value = .9; s.connect(g); g.connect(a.destination); s.start(0, at); return { stop: () => { try { g.gain.setTargetAtTime(0, a.currentTime, .08); s.stop(a.currentTime + .4); } catch (e) { } } }; } catch (e) { return null; } };
   const sinCine = () => E.modoCine && E.modoCine() === 'ninguna';
   const vidOn = () => { if (sinCine()) return false; try { return !new URLSearchParams(location.search).has('sinvideo') && (localStorage.kRpgCine !== '0' || !!localStorage.getItem('koto.rpg.cine')); } catch (e) { return true; } };
