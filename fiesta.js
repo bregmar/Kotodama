@@ -1668,11 +1668,12 @@ const hud = () => {
     const medal = $('.fz-place', card);
     medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
     hudValue($('.seal u', card), p.lan); hudValue($('.coins u', card), p.f);
-    const key = p.items.join(',') + '/' + !!p.senbei;
+    const key = p.items.join(',') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
       bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
-        (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '');
+        (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
+        (G.FZ_DESPERTAR?.ficha?.(S,i) || '');
     }
   });
   const r = $('#fzround');
@@ -2660,6 +2661,15 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   }, t => t)]);
   o0.rotation.x = base; o0.userData.gaze = 0;
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
+  // Los dados comprados, múltiples o lentos conservan su resultado exacto.
+  const don = nd0 === 1 && S?.st === st && G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot);
+  if (don) {
+    num.userData.set(tot + don.extra);
+    hud();
+    const cuenta = don.extra ? tot+' + '+don.extra+' = '+(tot+don.extra)+' pasos' : 'Sin pasos extra esta vez';
+    await banner('<b>'+don.nombre+'</b><small>'+cuenta+'</small>',1250,'gold nb');
+    return { n:tot+don.extra, num:S?.st === st ? num : null };
+  }
   return { n: tot, num };
 };
 // tienda
@@ -3609,7 +3619,15 @@ const turnOf = async (i) => {
   const t = S.forceTile || S.nodes[p.pos].k;
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
   await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
-  const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
+  if (S?.pl[i] !== p) return;
+  const defensa = (t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t);
+  const F5 = S.fin5 || {};
+  if (defensa) {
+    hud(); act(p.obj,'cheer',1.2);
+    await banner('<b>'+defensa.nombre+'</b><small>'+(t === 'fox' ? 'El zorro pasó de largo' : 'No pierdes fichas')+'</small>',1420,'gold nb');
+    if (S?.pl[i] !== p) return;
+  }
+  else if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);

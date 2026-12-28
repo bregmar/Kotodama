@@ -12,6 +12,44 @@
     linear-gradient(45deg,#f6d36a 0 9px,#8f5d14 9px 11px,#0000 11px) bottom left/34px 34px no-repeat,
     linear-gradient(315deg,#f6d36a 0 9px,#8f5d14 9px 11px,#0000 11px) bottom right/34px 34px no-repeat;
 }
+/* El guardián y la ficha comparten el plano encima de las dos opciones. */
+.ar-ov.fz-encuentro {
+  align-items:flex-end!important; justify-content:center!important;
+  padding:8px 6px max(20px,env(safe-area-inset-bottom))!important;
+  background:linear-gradient(180deg,transparent 38%,#10082933 68%,#0e0b36c9)!important;
+  backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
+}
+.ar-ov.fz-encuentro .modal.fz-ask {
+  width:min(580px,96vw); max-width:96vw!important;
+  padding:12px 15px 17px!important; max-height:90dvh; overflow-y:auto;
+}
+.fz-encuentro .fz-ask h3 {margin:0;font-size:clamp(21px,3vw,27px);color:#ffe49f}
+.fz-encuentro .fz-ask h3::after {display:none}
+.fz-encuentro .fz-ask p {margin:2px 0;font-size:clamp(16px,2.2vw,20px);line-height:1.14}
+.ar-ov.fz-encuentro .fz-ask .fz-btns {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0 0;
+}
+.ar-ov.fz-encuentro .fz-ask .fz-btns .btn {
+  min-width:0;white-space:normal; padding:7px 3px!important; height:auto; line-height:1.05;
+}
+.fz-encuentro .fz-regalo {display:grid;gap:3px;justify-items:center;text-transform:none}
+.fz-encuentro .fz-regalo b {font-size:clamp(16px,2.4vw,21px)}
+.fz-encuentro .fz-regalo svg {height:23px;background:#242052;border:1px solid #fff9;border-radius:9px;color:#ffdb64;padding:1px 7px}
+.ar-ov.fz-encuentro .fz-ask .fz-btns .btn .fz-regalo small {
+  font-size:clamp(14px,1.9vw,17px);margin:0;line-height:1.05;text-shadow:none;color:inherit;
+}
+.fz-encuentro .fz-regalo em {font-style:normal;font-size:clamp(12px,1.65vw,15px);font-weight:700}
+#fzov #fzhud .fz-bag .fz-don {color:#fff3a4;background:#292164;border-color:#ffce65}
+.fz-don svg {width:100%;height:100%}
+@media(max-height:590px) {
+  .ar-ov.fz-encuentro .modal.fz-ask {padding:7px 14px 11px!important}
+  .fz-encuentro .fz-regalo svg,.fz-encuentro .fz-ask p {display:none}
+  .fz-encuentro .fz-ask h3 {font-size:19px}
+  .fz-encuentro .fz-regalo b {font-size:17px}
+  .ar-ov.fz-encuentro .fz-ask .fz-btns {margin-top:5px}
+}
+
+
 /* ---------- placa de pregunta (¿Pides el sello?, tienda, artículo, a quién retas…) ---------- */
 .ar-ov .modal.fz-ask.fzq{
   position:relative;box-sizing:border-box;width:min(560px,92vw);max-width:min(560px,92vw)!important;overflow:visible;
