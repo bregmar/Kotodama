@@ -60,6 +60,11 @@
 - Cada puesto de premio encuadra su jugada decisiva y muestra la siguiente meta. El seguimiento de la primera y la última grulla acompaña el resultado, con una salida segura en movimiento reducido.
 - Pendiente para Claude y pruebas en dispositivo. Comprobar el tiempo de lectura de la meta y el ritmo del festejo con mando y sonido en iPad.
 
+## 2026-12-28 · [PR #780](https://github.com/bregmar/Kotodama/pull/780) · Fiesta · Retirar los recursos de la mesa y el sello del monje
+
+- La mesa, el tintero, el papel y el resto de accesorios de la ceremonia se liberan de una vez al terminar o saltarla. El sello de madera temporal también libera sus materiales. Se conserva la marca en la casilla y el registro en el libro.
+- Pendiente para Claude. Volver a medir la memoria de Safari con 25 rondas reales. El ensayo de la mesa no mide los FPS ni el consumo total del dispositivo.
+
 ## 2026-12-27 · [PR #765](https://github.com/bregmar/Kotodama/pull/765) · Fiesta · Corrige el cruce de Kinkaku-ji y el paso por 31 puentes
 
 - Una sola calzada pasa bajo el arco giratorio de Kinkaku-ji. Las señales de jade siguen el sentido del recorrido y los pies se apoyan a la altura de los puentes en siete tableros.
