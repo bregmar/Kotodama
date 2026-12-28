@@ -7,6 +7,12 @@ Integra #838 a #844 con sus 71 capturas. Incluye contactos en el podio, 17 desen
 - Pasaron los 92 programas de prueba de Fiesta y la comprobación de sintaxis. En la integración se completaron las 222 simulaciones de lógica de minijuegos en Chromium con modelos simplificados. La actualización local desde v445 conservó el dato de prueba y la caché multimedia. Se comprobaron los 30 archivos de juego JS y CSS sin red y los audios en español e inglés tras almacenarlos, y la versión 2.42 arrancó en los tres tamaños de pantalla.
 - Para Claude y Mario quedan la [partida real de 25 rondas y las valoraciones en familia](docs/revision/fiesta-sesion447/README.md), los saldos y peajes, el rendimiento con mando, sonido y tacto, y la [travesía de la grulla](docs/revision/fiesta-isla447/README.md) en Safari. Revisar las manos en el podio, la rotación en las repeticiones y el portal, la voz con los altavoces del iPad y el aspecto del pelaje, los tejidos y el agua.
 
+## 2026-12-28 · [PR #847](https://github.com/bregmar/Kotodama/pull/847) · Fiesta · Miradas, gestos y cámaras de desafío en duelos y equipos
+
+Las fichas de la partida se miran y responden con ojos, hombros y muñecas en duelos y equipos. Cámara para el hocico y la cola de Hakuryū. Se restauran los huesos al salir.
+
+Pasaron las pruebas de 19 perfiles y ocho presentaciones en Chromium con recursos estables. [Once comparativas](docs/revision/fiesta-actuacion448/README.md). Para Claude queda revisar las transiciones con dos mandos, alturas distintas y movimiento reducido en Safari.
+
 ## 2026-12-28 · [PR #844](https://github.com/bregmar/Kotodama/pull/844) · Fiesta · Un viaje secreto a Miyajima desde la barca de Sensō-ji
 
 Barca de madera con cabina y faroles, embarcadero de Hiroshima, guía de origami y revelación de Miyajima. Dos caminos, un altar con sello opcional y un portal bajo el torii. Se mantiene el atajo de tres fichas. La guía incluye la secuencia completa de capturas.
