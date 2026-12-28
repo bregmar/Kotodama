@@ -7,7 +7,7 @@ const grad=()=>({addColorStop(){}});
 const dibujo=new Proxy({createRadialGradient:grad,createLinearGradient:grad},{get:(o,k)=>o[k]||(()=>{})});
 const panel={remove(){},classList:{add(){},remove(){}},style:{setProperty(){}},appendChild(){}};
 const doc={createElement:()=>({...panel,getContext:()=>dibujo}),addEventListener(){}};
-for(const nombre of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','noche','jizo','miyajima','despertar','viajes','pasajes','alturas','procesion','estaciones','album']){
+for(const nombre of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','noche','jizo','miyajima','despertar','viajes','pasajes','rutas','alturas','procesion','estaciones','album']){
   new Function('window','K','localStorage','document',leer('fiesta-'+nombre+'.js'))(win,K,store,doc);
 }
 const P=G.FZ_PASAJES;
@@ -49,13 +49,15 @@ function caso(bi,op,modo,semilla=0){
     human:i=>modo==='cpu'?false:i===0,
     ask(h,botones,bloqueos){
       preguntas++;
-      if(modo==='calma'&&bi===7)assert.match(h,/Billete de la luna/);
-      assert.equal(botones.length,2);assert.ok(!bloqueos[op]);
+      if(modo==='calma'&&bi===7&&preguntas===1)assert.match(h,/Billete de la luna/);
+      assert.equal(botones.length,2);
+      const indice=preguntas===1?op:bi===7&&preguntas===3?1:0;
+      assert.ok(!bloqueos[indice]);assert.ok(preguntas<=3);
       if(modo==='salir'){st.finTravesia();st.dead=true;return new Promise(()=>{});}
-      return op;
+      return indice;
     }};
   return {S,a,verificar(){
-    assert.equal(preguntas,+(modo!=='cpu'));
+    assert.equal(preguntas,modo==='cpu'?0:['salir','rescate'].includes(modo)?1:bi===7?3:2);
     if(modo!=='rescate')assert.ok(propios.size>8);
     assert.equal(retirados.size,propios.size);
     assert.equal(st.orbOn,true);assert.ok(!st.finTravesia&&!st.render2);
@@ -125,6 +127,72 @@ function caso(bi,op,modo,semilla=0){
     for(const campo of ['kFzPasajes','kFzViajes','kFzMec']){
       store[campo]='0';await P.turno(0,a);delete store[campo];assert.ok(!S.mec.pasajes);
     }
+  }
+  // Cambiar de sala sin confirmar, volver sin compra ni pena y comprar
+  // una única vez antes de enlazar con otra estrella durante el mismo turno.
+  for(const [bi,pasos,resultado] of [
+    [1,[0,1,0],1],[3,[1,1,0],0],[7,[1,1,0,0],0],
+    [4,[0,1,0],1],[8,[1,1,0],0],[4,[1,2],2],[4,[2],2]
+  ]){
+    win.matchMedia=()=>({matches:false});
+    const {S,a}=caso(bi,0,'persona');
+    S.pl[0].sx.spent=0;
+    const cola=pasos.slice();
+    a.ask=(_,opciones,bloqueos)=>{
+      const q=cola.shift();assert.ok(opciones[q]&&!bloqueos[q]);return q;
+    };
+    await P.turno(0,a);
+    assert.equal(cola.length,0);
+    assert.equal(S.mec.pasajes.op,resultado);
+    assert.equal(S.mec.pasajes.viajero,0);
+    assert.equal(S.mec.pasajes.itinerario.visitas.length,pasos[0]===2?0:pasos[1]===1?2:1);
+    if(bi===4||bi===8){
+      const coste=[7,14,0][resultado];
+      assert.equal(S.pl[0].f,18-coste);assert.equal(S.pl[0].sx.spent,coste);
+      assert.deepEqual(S.pl[0].items,resultado===2?[]:[[ 'dado2','lento'][resultado]]);
+      S.nodes[S.pl[0].pos].k='bev';
+      assert.equal(await G.FZ_VIAJES.visitar(0,a),false);
+      assert.ok(!G.FZ_VIAJES.pista(S,0));
+      S.round++;assert.ok(G.FZ_VIAJES.pista(S,0));
+      await P.turno(0,a);assert.equal(S.pl[0].f,18-coste);
+      const otro=S.pl[1];otro.sx.spent=0;otro.f=39;
+      a.human=j=>j<2;let veces=0;
+      a.ask=(_,opciones)=>{assert.equal(opciones.length,3);veces++;return 1;};
+      for(let n=0;n<3;n++)await P.turno(1,a);
+      assert.equal(veces,1);assert.equal(otro.f,25);
+      assert.deepEqual(otro.items,['lento']);assert.equal(otro.sx.spent,14);
+      const cpu=S.pl[2];cpu.sx.spent=0;cpu.f=32;
+      await P.turno(2,a);await P.turno(2,a);
+      assert.deepEqual(cpu.items,['dado2']);assert.equal(cpu.f,25);
+      assert.equal(S.mec.pasajes.compras[1],1);
+      assert.equal(S.mec.pasajes.compras[2],0);
+      assert.equal(S.mec.pasajes.compras[0],resultado);
+    }
+    if(bi===7)assert.equal(S.mec.pasajes.itinerario.muelle,'bahía');
+    assert.deepEqual(G.FZ_MECA.snap(S).pasajes,S.mec.pasajes);
+    pasajes++;
+  }
+  for(const tipo of ['llena','saldo','salida','cpu','simple','apagado']){
+    const {S,a}=caso(4,0,tipo);
+    const p=S.pl[0];p.sx.spent=0;
+    if(tipo==='llena')p.items=['dado2','lento','dado2'];
+    if(tipo==='saldo')p.f=4;
+    if(tipo==='simple')S.st.rescate=true;
+    if(tipo==='apagado')store.kFzRutas='0';
+    let n=0;
+    a.ask=(_,opciones,bloqueos)=>{
+      assert.equal(opciones.length,3);n++;
+      if(tipo==='salida'&&n===2){S.st.finTravesia();return new Promise(()=>{});}
+      if(tipo==='simple')return 2;
+      if(n===1)return 0;
+      assert.ok(bloqueos[0]);return 2;
+    };
+    await P.turno(0,a);
+    delete store.kFzRutas;
+    assert.equal(p.f,tipo==='saldo'?4:18);assert.equal(p.sx.spent,0);assert.ok(!S.st.render2);
+    if(tipo==='apagado'||tipo==='salida')assert.equal(S.mec.pasajes,undefined);
+    else assert.equal(S.mec.pasajes.op,2);
+    pasajes++;
   }
   console.log(pasajes,'viajes,',cuadros,'cuadros. Rutas reversibles, controles, CPU, premios, memoria, álbum, cancelación y guardado verificados.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
