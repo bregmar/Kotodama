@@ -14,6 +14,14 @@
 - node tools/fiesta-parejas.js y node tools/fiesta-saldo.js. 39 cuadros controlados, salida y fallos de modelo y render. Comparativas GLB en Chromium a tres tamaños. El estudio termina con las mismas 14 geometrías, 22 texturas y 3 luces en ambas versiones.
 - Pendiente para Claude. Probar una secuencia de 2 contra 2, 3 contra 1 y empates en iPad con mandos y audio.
 
+## 2026-12-28 · [PR #833](https://github.com/bregmar/Kotodama/pull/833) · Fiesta · Mejoras para 14 puestos individuales y siete pruebas de grupo
+
+- En Shinkansen la escena se ralentiza cerca de la estación para todos. En Sōmen caben los cuatro jugadores y se puede corregir el cuenco al comienzo. También se ajustan Hanabi, Kendama, las dos nubes y Ojito de Daruma.
+- 14 pruebas individuales con señales y márgenes propios. Se conservan los premios. La ficha de docs/revision/fiesta-premio446 explica cómo probar cada cambio.
+
+- 21 simulaciones aceleradas con CPU en Chromium y pruebas de lógica, incluida tools/fiesta-puestos.js. Las capturas se hicieron con escenas controladas en tres tamaños.
+- Para Claude queda probar las señales sin ayuda en familia, el frenado con control y los gestos táctiles en una pantalla real.
+
 ## 2026-12-28 · [PR #820](https://github.com/bregmar/Kotodama/pull/820) · Publicación de Kotodama 2.39 (v443) · Seis mejoras de Fiesta
 
 - Integra #814, #815, #816, #817, #818 y #819. Celebraciones, manos, voces de victoria, luz, diez biombos, emblemas de campeón, pistas para los 74 minijuegos, controles e informe de juego en familia. Se sincronizan `sw.js` y `version.json`.
