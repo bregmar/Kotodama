@@ -1146,8 +1146,8 @@ try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
 // versión que de verdad se cargó: sw.js la escribe en index.html (<meta name="kv">). 0 = no se sabe (primera vez o sin sw.js nuevo).
 K.VER = +((document.querySelector('meta[name=kv]') || {}).content) || 0;
-// Nombre visible: la v404 (primera versión conjunta con Codex) es la 2.0 y cada publicación suma 0.1 en la enumeración (2.1, 2.2… 2.10). El número interno sigue para la caché.
-K.verName = (v) => { v = +v || 0; return v >= 404 ? '2.' + (v - 404) : String(v || ''); };
+// La caché conserva su número consecutivo. v404 inicia 2.x y v460 inicia 3.x.
+K.verName = (v) => { v = +v || 0; return v >= 460 ? '3.' + (v - 460) : v >= 404 ? '2.' + (v - 404) : String(v || ''); };
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
