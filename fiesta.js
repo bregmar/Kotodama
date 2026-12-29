@@ -2248,7 +2248,7 @@ const buildBoard = (st, S) => {
     if (!n.hub && (n.k === 'jct' || n.nx.length > 1)) n.nx.forEach((b) => { const m = S.nodes[b]; const ar = new TH.Mesh(new TH.ConeGeometry(.22, .5, 3), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .3 })); const a = Math.atan2(m.x - n.x, m.z - n.z); ar.rotation.set(Math.PI / 2, 0, 0); const hold = new TH.Group(); hold.add(ar); hold.rotation.y = a; hold.position.set(Math.sin(a) * 1.15, .35, Math.cos(a) * 1.15); g.add(hold); });
     if (n.cost) { if (G.FZ_PEAJE) { const pv = S.nodes.find(m => m.nx.includes(i)) || n, nx0 = S.nodes[n.nx[0]] || n, gt = G.FZ_PEAJE(n.cost); gt.rotation.y = Math.atan2(nx0.x - pv.x, nx0.z - pv.z); gt.position.y = .05; g.add(gt); } else { const tag = emojiSprite('🚧', .9); tag.position.set(0, 1.2, 0); g.add(tag); } }
     if (n.k === 'shrine') { const lg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); lg.scale.set(5, 5, 1); lg.position.y = .6; g.add(lg); st.upd.push((t) => { lg.material.opacity = .6 + Math.sin(t * 3) * .3; }); }
-    s.add(g); return { g, top, k: n.k }; });
+    s.add(g); return { g, top, k: n.k, icono:icm }; });
   G.FZ_DECOR(S.bi, st, S); G.FZ_PETALS && G.FZ_PETALS(st, B);
   // El cielo de FX ya lleva nubes. Reservar las esferas para la ruta clásica.
   if (!s.userData.boardSky) {
@@ -2899,7 +2899,7 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
       if (d) pin(k, d, 'fz-dot', d <= 6 ? '#ffdc63' : '#fff');
     });
     S.nodes.forEach((n, k) => {
-      if (!S.rev && n.cost) pin(k, 'Peaje ' + n.cost, 'fz-sign', '#ffe483');
+      if (!S.rev && n.cost) pin(k, S.marks?.[k]?.i===S.cur ? 'Tu peaje · gratis' : 'Peaje ' + n.cost, 'fz-sign', '#ffe483');
       else if (n.tide && !S.tideLow) pin(k, 'Marea alta', 'fz-sign', '#cfe5ff');
     });
   } else {
@@ -3701,10 +3701,17 @@ const eventSpace = async (i) => {
 };
 // elegir camino en un cruce
 const KNM = { senbei: 'Puesto de galletas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
-const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && await G.FZ_MECA.toll(i, mecA(), at, cost)) return; addF(i, -cost); await banner(`<b>Pagas el peaje: ${cost} fichas</b><small>al ${(G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje').replace(/^el /, '')}</small>`, 1100); };
+const payToll = async (i, at, cost) => {
+  // En un atajo se redirige la tarifa del cartel, sin tocar el bote del zorro.
+  const marca=S.marks?.[at];
+  if(marca && S.pl[marca.i]){
+    if(marca.i!==i)await sealToll(i, at, cost);
+    return;
+  }
+  if (G.FZ_MECA && G.FZ_MECA.toll && await G.FZ_MECA.toll(i, mecA(), at, cost)) return; addF(i, -cost); await banner(`<b>Pagas el peaje: ${cost} fichas</b><small>al ${(G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje').replace(/^el /, '')}</small>`, 1100); };
 const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide && !S.tideLow;
 const choose = async (i, at, rem = 1) => {
-  const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
+  const p = S.pl[i], opts = nexts(at).map(b => { const nodo = S.nodes[b], m = nodo.cost && S.marks?.[b]?.i===i ? {...nodo,cost:0} : nodo; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) {
     if(S.nodes[at].hub) G.FZ_SEMAFORO?.avisar(S);
     return opts[0].b;
@@ -3754,7 +3761,7 @@ const choose = async (i, at, rem = 1) => {
   // No decidir por la familia el siguiente cruce. La previsión termina donde toca elegir de nuevo.
   const goal = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
   const pasos = n => n + (n === 1 ? ' paso' : ' pasos');
-  const price = b => S.rev ? 0 : S.nodes[b].cost || 0;
+  const price = b => S.rev || S.marks?.[b]?.i===i ? 0 : S.nodes[b].cost || 0;
   const open = (b, cash) => !puenteCerrado(b) && price(b) <= cash;
   // La distancia orientativa respeta el sentido actual y evita rutas cerradas.
   const nearest = (start, cash) => {
@@ -3771,6 +3778,7 @@ const choose = async (i, at, rem = 1) => {
   };
   const tile = at => {
     const { k } = S.nodes[at];
+    if (k === 'fox' && S.marks?.[at]) return S.marks[at].i===i?'Tu sello':'Casilla sellada';
     if (k === 'bev') return G.FZ_VIAJES?.pista(S,i) || 'Especial';
     if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
     if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
@@ -3805,7 +3813,8 @@ const choose = async (i, at, rem = 1) => {
     const pasa = step && step < rem;
     const llegaPortal=path.findIndex(k=>G.FZ_SORA?.puede(S,i,k))+1;
     o.note = o.blocked ? (tide ? 'Espera a que baje' : 'Elige otra ruta') :
-      sealed ? 'Sello rival · pagas hasta 10' :
+      sealed ? (o.land===o.b && cost ? 'Peaje para ' : 'Hasta 10 para ')+esc(S.pl[mark.i].name) :
+      cost && S.marks?.[o.b] ? 'Peaje para '+esc(S.pl[S.marks[o.b].i].name) :
       llegaPortal ? 'Portal de Sora en '+pasos(llegaPortal) :
       another ? (pasa ? goal : 'Elige otra vez') + ' · ' + sigue :
       pasa ? goal + ' al pasar · ' + pasos(step) :
@@ -3873,9 +3882,9 @@ const choose = async (i, at, rem = 1) => {
     }
     const o = opts[k];
     if (o.cost) {
-      const who = G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje';
+      const dueno = S.pl[S.marks?.[o.b]?.i], quien = dueno ? 'a '+esc(dueno.name) : 'al '+(G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje').replace(/^el /,'');
       const pago = o.cost + (o.cost === 1 ? ' ficha' : ' fichas');
-      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p><b>${o.title}</b><br>${o.note}</p><p>Pagas <b>${pago}</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${pago}`, 'Volver al cruce']);
+      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p><b>${o.title}</b><br>${o.note}</p><p>Pagas <b>${pago}</b> ${quien}.<br>Tienes ${p.f}. ${p.f - o.cost === 1 ? 'Te queda' : 'Te quedan'} <b>${p.f - o.cost}</b>.<br><b>${o.aviso}</b></p>`, [`Pagar ${pago}`, 'Volver al cruce']);
       if (yes !== 0) continue;
     }
     focus(i);
@@ -3899,7 +3908,8 @@ const stepFx = (i, at, n, last) => { const t = S.tiles[at]; if (!t) return; cons
     if (mk) mk.dec.scale.setScalar(1 + .15 * pz); }).then(() => { g.scale.setScalar(1); g.position.y = y0; m.emissive.copy(base); m.emissiveIntensity = e0; g.remove(ring); g.remove(glow); ring.geometry.dispose(); ring.material.dispose(); glow.material.dispose(); }); };
 // estampa roja estilo goshuin con la cara del personaje (se dibuja una vez por jugador)
 const loadImg = (src) => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
-const sealTex = async (i) => { S.sealT = S.sealT || {}; if (S.sealT[i]) return S.sealT[i]; const p = S.pl[i], face = await loadImg(img(p.c)), RED = '#c8201a';
+const sealTex = async (i) => { const partida=S; S.sealT = S.sealT || {}; if (S.sealT[i]) return S.sealT[i]; const p = S.pl[i], face = await loadImg(img(p.c)), RED = '#c8201a';
+  if(S!==partida || partida.st.dead)return null;
   const t = canvasTex(512, 512, (g) => { g.translate(256, 256); g.rotate(-.05);
     // tinta: aro doble con borde irregular
     g.fillStyle = RED; g.beginPath(); for (let k = 0; k <= 180; k++) { const a = k / 180 * Math.PI * 2, r = 238 + Math.sin(a * 13) * 2 + (Math.random() - .5) * 4; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
@@ -3916,69 +3926,137 @@ const sealTex = async (i) => { S.sealT = S.sealT || {}; if (S.sealT[i]) return S
     g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .5})`; g.beginPath(); g.arc((Math.random() - .5) * 500, (Math.random() - .5) * 500, Math.random() * 2.6, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over'; });
   t.anisotropy = 4; return S.sealT[i] = t; };
 // pone (o vuelve a poner) la estampa en la casilla, con aro del color del jugador y una carita flotando para verla desde lejos
-const putSeal = async (i, at) => { const TH = T(), t = S.tiles[at], tex = await sealTex(i); S.marks = S.marks || {}; const big = t.k === 'shrine' ? 1.5 : 1;
+const putSeal = async (i, at) => {
+  const partida=S, TH=T(), t=S.tiles[at], tex=await sealTex(i);
+  if(S!==partida || partida.st.dead)return null;
+  S.marks ||= {};
+  const anterior=S.marks[at];
+  if(anterior){
+    const k=S.st.upd.indexOf(anterior.bob);
+    if(k>=0)S.st.upd.splice(k,1);
+    // Las texturas de las caras se reutilizan en otras casillas del mismo jugador.
+    for(const o of [anterior.tag,anterior.dec,anterior.ring]){
+      o.parent?.remove(o);
+      if(!o.isSprite)o.geometry.dispose();
+      o.material.dispose();
+    }
+  }
+  if(t.icono && t.k==='fox')t.icono.visible=false;
+  const big = t.k === 'shrine' ? 1.5 : 1;
   const dec = new TH.Mesh(new TH.PlaneGeometry(1.72 * big, 1.72 * big), new TH.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); dec.rotation.set(-Math.PI / 2, 0, -.2 + Math.random() * .4); dec.position.y = .335; dec.renderOrder = 3; t.g.add(dec);
   const ring = new TH.Mesh(new TH.TorusGeometry(1.08 * big, .07, 6, 40), new TH.MeshStandardMaterial({ color: COLS[i], emissive: COLS[i], emissiveIntensity: .5, roughness: .4 })); ring.rotation.x = Math.PI / 2; ring.position.y = .2; t.g.add(ring);
   const tag = new TH.Sprite(new TH.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); tag.scale.set(.95, .95, 1); tag.position.y = 2; t.g.add(tag); const ph = Math.random() * 6;
-  const bob = (tt) => { tag.position.y = 1.9 + Math.sin(tt * 2 + ph) * .12; }; S.st.upd.push(bob);
+  const bob = (tt) => {
+    const ocupada=S?.pl.some(q=>!q.out && q.pos===at && q.obj?.visible);
+    tag.position.y = (ocupada ? 3.1 : 1.9) + Math.sin(tt * 2 + ph) * .12;
+    tag.position.x = ocupada ? .8 : 0;
+  }; S.st.upd.push(bob);
   S.marks[at] = { i, dec, ring, tag, bob }; return S.marks[at]; };
 // cinemática: el gran sello de madera baja despacio, golpea y deja la estampa
 const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin'); const TH = T(), st = S.st, t = S.tiles[at], c = t.g.position.clone(), p = S.pl[i];
-  st.orbOn = false; st.look(c.clone(), 2.6, 8.2, .4); await sleep(900);
-  const hk = new TH.Group(), wood = new TH.MeshStandardMaterial({ color: 0x9a6638, roughness: .6 }), red = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .5 });
+  const partida=S, escena=st.s, vigente=()=>S===partida&&!st.dead&&st.s===escena;
+  const hk=new TH.Group(), ocultos=[];
+  const ocultar=o=>{if(o?.visible){o.visible=false;ocultos.push(o);}};
+  const volver=()=>{for(const o of ocultos)o.visible=true;ocultos.length=0;};
+  const antes=st.orbOn;
+  try{
+  st.orbOn=false;st.look(c.clone(), 3.8, 8.2, .4);
+  await Promise.all([sleep(560),sealTex(i)]);
+  if(!vigente())return;
+  // No se modifica la postura ni el lugar lógico, ni se encienden fichas ocultas.
+  for(const q of S.pl)if(q.pos===at && !q.out)ocultar(q.obj);
+  for(const o of t.g.children)if(o.userData.peaje)ocultar(o);
+  ocultar(S.marks?.[at]?.tag);
+  const wood = new TH.MeshStandardMaterial({ color: 0x9a6638, roughness: .6 }), red = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .5 });
   const foot = new TH.Mesh(new TH.CylinderGeometry(.95, .95, .3, 32), red); foot.position.y = .15; hk.add(foot);
   const body = new TH.Mesh(new TH.CylinderGeometry(.78, .9, 1.5, 32), wood); body.position.y = 1.05; hk.add(body);
   const band = new TH.Mesh(new TH.CylinderGeometry(.8, .8, .14, 32), new TH.MeshStandardMaterial({ color: new TH.Color(COLS[i]), roughness: .4, emissive: new TH.Color(COLS[i]), emissiveIntensity: .2 })); band.position.y = 1.3; hk.add(band);
   const knob = new TH.Mesh(new TH.SphereGeometry(.55, 20, 14), wood); knob.position.y = 2; knob.scale.y = .8; hk.add(knob);
   hk.traverse(o => { if (o.isMesh) o.castShadow = true; }); const top = c.y + 6.5, rest = c.y + .36; hk.position.set(c.x, top, c.z); st.s.add(hk);
   S.st.burst(new TH.Vector3(c.x, top + 1, c.z), ['#ffd45a', '#fff'], 20, { spd: 2, size: .35, g: 0 }); [392, 523, 659].forEach((f, k) => bell(f, k * .12, .5, .05));
-  await st.tween(1500, (k) => { hk.position.y = top + (rest + 1.3 - top) * k; hk.rotation.y = (1 - k) * Math.PI * 2; }, (x) => 1 - Math.pow(1 - x, 3));
-  await sleep(450);
+  await st.tween(910, (k) => { hk.position.y = top + (rest + 1.3 - top) * k; hk.rotation.y = (1 - k) * Math.PI * 2; }, (x) => 1 - Math.pow(1 - x, 3));
+  if(!vigente())return;
+  await sleep(210);
+  if(!vigente())return;
   await st.tween(200, (k) => { hk.position.y = rest + 1.3 - 1.3 * k * k; });
+  if(!vigente())return;
   // ¡golpe!: sonido seco, tinta, polvo y la cámara tiembla
   tone(110, 0, .25, 'sine', .25, 55); fxNoise(0, .08, .14, 500); bell(1568, .08, .5, .05);
-  hk.scale.set(1.12, .82, 1.12); const sealM = await putSeal(i, at); sealM.dec.material.opacity = 0; sealM.tag.visible = false; sealM.ring.scale.setScalar(.01);
+  hk.scale.set(1.12, .82, 1.12); const sealM = await putSeal(i, at); if(!sealM||!vigente())return; sealM.dec.material.opacity = 0; sealM.tag.visible = false; sealM.ring.scale.setScalar(.01);
   S.st.burst(c.clone().setY(c.y + .4), ['#c8201a', '#e8453c', '#ff8a7a'], 34, { spd: 4.5, size: .3, life: 700, g: 6, up: .6 }); S.st.burst(c.clone().setY(c.y + .3), '#fff3d6', 14, { spd: 3, size: .45, life: 600, g: 1 });
   const c0 = st.camP.clone(); await st.tween(380, (k) => { const a = (1 - k) * .18; st.camP.set(c0.x + (Math.random() - .5) * a, c0.y + (Math.random() - .5) * a, c0.z + (Math.random() - .5) * a); hk.scale.set(1.12 - .12 * k, .82 + .18 * k, 1.12 - .12 * k); });
-  await sleep(700);
+  if(!vigente())return;
+  await sleep(160);
+  if(!vigente())return;
   // se levanta y se ve la estampa
-  await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  // El hanko comprado tiene su propia geometría. La madera se comparte
-  // entre piezas del sello, nunca con la marca que queda en la casilla.
-  hk.parent?.remove(hk);
-  for (const obj of resOf(hk, new Set())) obj.dispose?.();
-  sealM.tag.visible = true;
+  await st.tween(760, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
+  if(!vigente())return;
+  hk.visible=false;
+  volver();
+  sealM.tag.visible=true;
+  sealM.bob(0);
   S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
-  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 fichas a ${esc(p.name)} hasta el final de la partida</small>`, 2600, 'gold');
-  st.orbOn = true; focus(i); await sleep(500); };
+  const precio=S.nodes?.[at]?.cost;
+  const aviso=precio?'El peaje de '+precio+' fichas es para ti. Tú pasas gratis.':'Quien caiga aquí te paga hasta 10 fichas.';
+  await banner(`<b>¡Sello de ${esc(p.name)}!</b><small>${aviso} Hasta que cambien el sello.</small>`,2150,'gold');
+  }finally{
+    volver();
+    hk.parent?.remove(hk);
+    for (const obj of resOf(hk,new Set())) obj.dispose?.();
+    if(vigente()){st.orbOn=antes??true;focus(i);}
+  }
+  if(vigente())await sleep(300);
+};
 // elegir dónde sellar: la casilla de antes, esta o la que sigue
-const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at] || [])[0], next = S.nodes[at].nx[0];
-  const ok = (k) => k != null && S.nodes[k] && S.nodes[k].k !== 'shrine' && !(S.marks && S.marks[k]);
-  const opts = [[prev, '⬅️', 'La casilla de atrás'], [at, '📍', 'Aquí donde estoy'], [next, '➡️', 'La casilla que sigue']].filter(o => ok(o[0]));
-  if (!opts.length) { await banner('No hay casilla libre para sellar aquí. ¡Guárdalo para después!', 1600); return null; }
+const sealSpot = async (i) => { const partida=S,p=S.pl[i],at=p.pos;
+  const [prev]=(S.rev?S.nodes[at].nx:S.prv[at])||[],[next]=(S.rev?S.prv[at]:S.nodes[at].nx)||[];
+  const ok = (k) => k != null && S.nodes[k] && S.nodes[k].k !== 'shrine' && S.marks?.[k]?.i!==i;
+  const opts = [[prev, '1', 'Atrás'], [at, '2', 'Aquí'], [next, '3', 'Adelante']].filter(([k],j,lista)=>ok(k)&&lista.findIndex(o=>o[0]===k)===j);
+  if (!opts.length) { await banner('Aquí ya tienes tu sello. Guárdalo para después.', 1600); return null; }
   if (!human(i)) { const o = opts.find(o => o[0] === next) || opts[opts.length - 1]; return o[0]; }
   const TH = T(), marks = opts.map(([k, e]) => { const sp = emojiSprite(e, 1.1); const v = S.pts[k]; sp.position.set(v.x, tileY(k) + 2.4, v.z); S.st.s.add(sp); return sp; });
   const pulse = (t) => marks.forEach((m, k) => { m.position.y = tileY(opts[k][0]) + 2.4 + Math.sin(t * 4 + k) * .2; }); S.st.upd.push(pulse);
   const mid = opts.reduce((a, o) => a.add(S.pts[o[0]]), new TH.Vector3()).divideScalar(opts.length); S.st.look(mid, 8, 9);
   const KN = { blue: 'azul', red: 'roja', evt: 'de evento', shop: 'tienda', item: 'de artículo', jct: 'cruce', rev: 'remolino', fox: 'zorro', start: 'salida', vs: 'VS', prz: 'premio', flip: 'reversa', bev: 'especial' };
-  const r = await ask(`<div style="font-size:44px;color:#c8201a">㊞</div><h3>¿Dónde pones tu sello?</h3><p class="small">Quien caiga ahí te paga 10 🎉 el resto del juego.</p>`, opts.map(([k, e, l]) => `${e} ${l}<small>casilla ${KN[S.nodes[k].k] || ''}</small>`));
-  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => {
-    m.parent?.remove(m);
-    m.material.map.dispose();
-    m.material.dispose();
-  }); return opts[r][0]; };
-// alguien cae en una casilla sellada: paga 10 al dueño (monedas que vuelan)
-const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos]; if (!mk || mk.i === i) return; const o = S.pl[mk.i], TH = T();
-  S.st.look(p.obj.position.clone(), 7, 6.5); await sleep(400); sfx.event();
-  await S.st.tween(700, (k) => { const s2 = 1 + .3 * Math.sin(k * Math.PI); mk.dec.scale.setScalar(s2); mk.tag.scale.setScalar(.95 * s2); });
-  const pay = Math.min(10, p.f);
-  await banner(`<span style="color:#c8201a">㊞</span> <b>Casilla sellada por ${esc(o.name)}</b><small>${pay ? `${esc(p.name)} le paga ${pay} 🎉` : `${esc(p.name)} no tiene fichas para pagar`}</small>`, 1800, 'bad');
-  if (!pay) return; act(p.obj, 'fall', 1.4); act(o.obj, 'cheer', 1.8);
-  const a = p.obj.position.clone().setY(p.obj.position.y + 1.6), b = o.obj.position.clone().setY(o.obj.position.y + 1.6), coins = [];
-  S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8); const CN = G.FZ_JUICE && G.FZ_JUICE.coin;
-  if (CN) { await flowF(i, mk.i, pay, { cam: false }); return; } else { for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
-  await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); })))); }
-  addF(i, -pay); addF(mk.i, pay); await sleep(700); };
+  try {
+    const r=await ask('<h3>¿Dónde pones tu sello?</h3><p class="small">Solo cobra el último dueño. Tú pasas gratis.</p>',opts.map(([k,e,l])=>{
+      const nombre=S.pl[S.marks?.[k]?.i]?.name, n=S.nodes[k];
+      const regla=n.cost?'Peaje de '+n.cost:n.k==='fox'?'En vez del zorro · hasta 10':'Hasta 10 al caer';
+      return `${e} · ${l}<small>${nombre?'Reemplaza a '+esc(nombre):KN[n.k]||'Casilla'} · ${regla}</small>`;
+    }));
+    return S===partida?opts[r]?.[0]??null:null;
+  } finally {
+    const k=partida.st.upd.indexOf(pulse);if(k>=0)partida.st.upd.splice(k,1);
+    for(const m of marks){m.parent?.remove(m);m.material.map.dispose();m.material.dispose();}
+  }
+};
+// El peaje se cobra al pasar. Una marca corriente cobra solo al caer.
+const sealToll = async (i, at=S.pl[i].pos, tarifa=10) => {
+  const partida=S,p=S.pl[i],mk=S.marks?.[at],o=S.pl[mk?.i];
+  if(!o || o===p)return;
+  const vigente=()=>S===partida&&!partida.st.dead&&partida.marks[at]===mk;
+  const st=S.st;
+  st.look(p.obj.position.clone(),7,6.5);
+  await sleep(300);
+  if(!vigente())return;
+  sfx.event();
+  await st.tween(620,k=>{
+    const f=1+.28*Math.sin(k*Math.PI);
+    mk.dec.scale.setScalar(f);mk.tag.scale.setScalar(.95*f);
+  });
+  if(!vigente())return;
+  const pay=Math.min(tarifa,p.f);
+  const texto=pay?esc(p.name)+' le paga '+pay+(pay===1?' ficha':' fichas'):esc(p.name)+' no tiene fichas para pagar';
+  await banner(`<b>Sello de ${esc(o.name)}</b><small>${texto}</small>`,1600,'bad');
+  if(pay&&vigente())await flowF(i,mk.i,pay,{cam:false});
+};
+const resolverSello = async i=>{
+  const p=S.pl[i],n=S.nodes[p.pos],mk=S.marks?.[p.pos];
+  if(!mk||!S.pl[mk.i])return false;
+  // En sentido normal la entrada de pago ya se resolvió en choose.
+  if(!(n.cost&&!S.rev))await sealToll(i);
+  return n.k==='fox';
+};
 G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a andar
   const s0 = dice.map(d => d.scale.x); dice.forEach(d => d.material.forEach(m => { m.transparent = true; }));
@@ -4122,7 +4200,7 @@ const useItem = async (i) => {
     if(S?.pl[i]!==p)return 1;
     if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
   if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
-  if (k === 'hanko') { const at = await sealSpot(i); if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
+  if (k === 'hanko') { const at = await sealSpot(i); if(S!==partida)return 1; if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
   return 1;
 };
 // minijuego aparte (duelo o premio) con su presentación
@@ -4582,7 +4660,13 @@ const jugarTurno = async (i) => {
   // La casilla de embarque no es un segundo premio. También se excluye
   // el duelo por coincidencia si el viaje empezó en la última losa.
   if(G.FZ_SORA?.activo(S,i))return;
-  await sealToll(i); if (S?.pl[i]!==p) return;
+  const zorroSellado=await resolverSello(i);
+  if(S?.pl[i]!==p)return;
+  if(zorroSellado){
+    if(S.round>S.rounds-3)await clashSpace(i);
+    if(S?.pl[i]===p)S.fastCpu=false;
+    return;
+  }
   // La casilla activada sigue siendo el cruce. El desplazamiento de
   // cortesía no dispara otra ruleta, otra estrella ni una segunda renta.
   const turno = S;
