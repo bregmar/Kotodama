@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #949](https://github.com/bregmar/Kotodama/pull/949) · Publicación de Fiesta 2.53 (v457)
+
+Integré los PR #939 a #948 con 87 capturas en docs/revision. Ajusté version.json y sw.js como responsable de la publicación. Quedan fuera los cambios de la portada del RPG. En Fiesta se limpian los recursos al cambiar de escena, se refuerza la expresión y el contacto en el podio, se acercan los retratos de los seis minijuegos y los 35 de Arcade, se ajustan las ventanas de ¡Fuera, Oni! y se añaden los encuentros en 3D del dragón y las mascotas.
+
+Pasaron los 171 programas de prueba de Fiesta después de actualizar la prueba de la ventana del Oni y repetir los controles afectados. En Chromium se actualizó desde 2.52 manteniendo la ronda 16 de Kinkaku-ji y se comprobó el arranque sin conexión en cuatro tamaños, 28 archivos de programa, los 18 retratos almacenados y audio en español e inglés. Las dos partidas aceleradas de 25 rondas y la prueba separada de liberación de recursos se detallan en #939.
+
+Para Claude y la siguiente revisión quedan las partidas completas con sonido, mando y tacto en iPad y iPhone físicos. Vigilar memoria tras cada minijuego y al volver del podio, en especial en Kinkaku-ji. No dar por resueltos los cierres en iOS basándose en las simulaciones.
+
 ## 2026-12-29 · [PR #939](https://github.com/bregmar/Kotodama/pull/939) · Fiesta · Retirar los recursos del tablero antes de abrir el podio
 
 Liberé objetos temporales del tablero, las escenas pendientes al abrir el podio y los destinos de imagen sin uso en pantalla dividida. En 25 transiciones de WebGL la prueba pasó de 25 texturas residuales a cero. Dos recorridos acelerados llegaron al final de Kinkaku-ji con 100 turnos cada uno. La repetición con la interfaz visible registró 1 527 entradas de mando y 1 642 táctiles simuladas, 15 pausas por desconexión y sonido en las 25 rondas. Esta prueba de lógica omite el dibujo 3D continuo.
