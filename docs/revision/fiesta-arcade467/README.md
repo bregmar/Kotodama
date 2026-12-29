@@ -79,6 +79,7 @@ Capturas del salón local con semilla 331. La primera plaza recibe pulsaciones p
 | `node tools/fiesta-arcade456.js` | 261 rondas con CPU de tres niveles. Se prueban las tres dificultades y todos los cupos. |
 | `node tools/fiesta-arcade458.js` | 87 distribuciones de plazas, comparadas con dibujo, sin dibujo y con movimiento reducido. |
 | `node tools/fiesta-arcade462.js` | 87 distribuciones de plazas con reproducción y sin ella. Se comparan la semilla y el resultado en ambas modalidades. |
+| `node tools/fiesta-circulos458.js` | 372.240 lecturas en 87 distribuciones. El rostro se concentra enseguida si vuelve la pelota tras una parada. En los demás modos un aviso breve permanece visible 240 ms. |
 | `node tools/fiesta-arcade-invitados.js` | Reordenación, desconexiones, entradas cortas y caducadas. |
 | `node tools/fiesta-mina457.js` y `node tools/fiesta-jugadas466.js` | Entradas en las tres minas, aturdimiento, premio por equipo, disputas, finales de tanda y remontadas. |
 

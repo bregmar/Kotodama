@@ -41,3 +41,35 @@ assert.deepEqual(ver(),['idle','idle','idle','idle']);
 p.p[1].puntos--;
 assert.equal(ver()[1],'perder');
 console.log(R.lista.length+' juegos, '+n+' combinaciones, '+total+' lecturas. Cinco expresiones, sin alterar la simulación.');
+
+// En una parada rápida la pelota puede volver antes de que se disipe el
+// alivio. En las palas prima el borde de llegada, incluso con reloj parado.
+for(const [id,plazas,i,x,y,vx,vy] of [
+  ['palas',2,0,15,160,-.6,.8],   // Banda izquierda antes de la defensa.
+  ['parejas',4,1,305,160,.6,.8], // Banda derecha. Solo J2 debe reaccionar.
+  ['cuatro',4,2,29,94,-1,0]      // Defensa vertical de J3.
+]){
+  const a=R.simular(id,Array.from({length:plazas},()=>({}))),q=a.p[i],c={};
+  const v=()=>gesto(c,a,q,'juego');
+  gesto(c,a,q,'cuenta');
+  Object.assign(a.pelota,{x,y,vx,vy,v:116,espera:0});
+  assert.equal(v(),'atento',id);
+  q.golpe=.14;a.pelota.vx=-vx;a.pelota.vy=-vy;
+  assert.equal(v(),'alivio',id);
+  a.t+=.24;q.golpe=0;
+  a.pelota.vx=vx;a.pelota.vy=vy;
+  assert.equal(v(),'atento',id);
+  a.t+=.3;a.pelota.vx=-vx;a.pelota.vy=-vy;
+  assert.equal(v(),'idle',id);
+}
+// Fuera de las palas las llamadas breves sí se mantienen el tiempo
+// suficiente para poder leerlas en el círculo del marcador.
+for(const id of ['foco','bici','campanas']){
+  const a=R.simular(id,[{},{}]),c={},q=a.p[0];
+  gesto(c,a,q,'cuenta');q.atento=true;
+  assert.equal(gesto(c,a,q,'juego'),'atento',id);
+  q.atento=false;a.t+=.10;
+  assert.equal(gesto(c,a,q,'juego'),'atento',id);
+  a.t+=.20;assert.equal(gesto(c,a,q,'juego'),'idle',id);
+}
+console.log('Retorno rápido de pelota en las tres defensas y lectura sostenida en patio, pista y feria.');

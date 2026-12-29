@@ -118,7 +118,11 @@ function gesto(c,A,q,modo,final){
   const tocado=A.veta?q.cd>0:A.t-q.impacto<.34||A.t-q.fallo<.32||A.t-q.rayo<.54;
   c.base=q.puntos;
   const golpe=tocado&&!c.tocado, salvada=parada&&!c.parada;
-  if(enGuardia(A,q))c.alerta=A.t+.24;
+  // En las palas el siguiente rebote puede volver antes de acabar
+  // el gesto de alivio. La trayectoria actual manda en ambos sentidos.
+  const peligro=enGuardia(A,q);
+  if(!q.nombreLado&&peligro)c.alerta=A.t+.24;
+  const atento=q.nombreLado?peligro:A.t<c.alerta;
   c.parada=parada;c.tocado=tocado;
   // En los murales hay varios cambios por segundo. Agrupar los trazos
   // evita alternar entre sonrisa y tristeza a cada baldosa.
@@ -126,7 +130,7 @@ function gesto(c,A,q,modo,final){
     const anterior=c.reaccion;
     c.reaccion=golpe||delta<0?'perder':salvada?'alivio':'ganar';
     if(c.reaccion!==anterior||A.t>=c.hasta){
-      c.prev=c.racha;
+      c.prev=c.racha||0;
       const signo=c.reaccion==='perder'?-1:1;
       c.racha=Math.sign(c.prev)===signo?signo*Math.min(6,Math.abs(c.prev)+1):signo;
       c.inicio=A.t;
@@ -136,10 +140,10 @@ function gesto(c,A,q,modo,final){
     c.hasta=Math.min(c.inicio+1.7,A.t+(c.reaccion==='perder'?1.62:salvada ? .52 : 1.42));
   }
   if(A.t<c.hasta){
-    if(A.t-c.inicio>.46&&A.t<c.alerta)return 'atento';
+    if(atento&&(c.reaccion==='alivio'||A.t-c.inicio>.46))return 'atento';
     return c.reaccion;
   }
-  return A.t<c.alerta?'atento':'idle';
+  return atento?'atento':'idle';
 }
 function retratos(c,A,q,modo,final,reducido){
   const pose=gesto(c,A,q,modo,final);
