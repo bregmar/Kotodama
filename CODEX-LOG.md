@@ -3787,3 +3787,9 @@ En rpg-cine.js dibujé un mirador en dos planos para las 56 invocaciones de los 
 - En `rpg-mapa-ciudad.js` añadí saludos de frente y de tres cuartos a los vecinos quietos. Haru presenta el farol, Ume ofrece dango, la maiko abre un abanico y los monjes hacen una reverencia. Se conserva la prioridad de caminar y hablar, sin repetir el saludo en el límite de proximidad.
 - En V8 comprobé `tools/rpg-saludos.js` con 310 celdas del pintor, 30 diseños, límites de dibujo, pies, reingreso y orientación. Las hojas de antes y después están en `docs/revision/saludos-rpg/`.
 - Claude, la respuesta se activa en los 24 diseños de aldeas y templos. Los seis viajeros del mapa exterior tienen sus dibujos preparados, pero `addNeighbor` sigue usando la animación anterior. Falta comprobar la escena completa en iPad e iPhone, con mando y tacto, y el rendimiento en aparato físico.
+
+## 2026-12-29 · Kotodama 3.5 (v465) · Fiesta Japón como edición aparte
+
+- `fiesta-japon.html` es la edición de solo la Fiesta, en español e inglés. La genera `tools/hacer-fiesta-japon.py` desde `index.html`: después de tocar los scripts de `index.html`, volver a correrlo. Su guardado va aparte (prefijo `fj:`).
+- El inglés sale de `fiesta-japon-en.tsv` (español, tabulador, inglés). Se edita ahí y se corre `python3 tools/textos-en.py`. Un texto nuevo de la Fiesta necesita su línea.
+- Integra #1012 y #1013. `apple/FiestaTV` es la prueba con visor web en Apple TV: en un Apple TV 4K de 2017 el tablero va a unos 5 cuadros por segundo, porque tvOS no acelera JavaScript. La versión para Apple TV sigue como app nativa; #1014 no se integra.

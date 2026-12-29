@@ -11,3 +11,12 @@
 @media (max-width:600px){.kfj-bs{grid-template-columns:1fr}}
 /* Sin Arena ni salas con teléfonos en esta edición */
 .kfj .fz-cs-tabs,.kfj #fzlive{display:none!important}
+/* Tele: los jugadores se leen desde el sofá */
+.kfj-tv .fz-el-r .fz-el-pp{width:150px}
+.kfj-tv .fz-el-r :is(.fz-el-pp img,.fz-el-cpu){width:84px;height:84px;font-size:22px;border-width:4px}
+.kfj-tv .fz-el-r .fz-el-pp b{font-size:20px;min-height:1.2em}
+.kfj-tv .fz-el-r .fz-el-pp small{font-size:14px}
+.kfj-tv .fz-el .fz-el-hc{width:130px}.kfj-tv .fz-el .fz-el-hc small{font-size:15px}
+.kfj-tv .fz-el-r .fz-el-sm{width:112px;height:72px}.kfj-tv .fz-el-r .fz-el-sb b{font-size:20px}.kfj-tv .fz-el-r .fz-el-sb small{font-size:13px}
+.kfj-tv .fz-el-r .fz-el-note{font-size:15px}.kfj-tv .fz-el-r .fz-el-rc p{font-size:17px}
+.kfj-tv .fz-el{padding:14px 26px}

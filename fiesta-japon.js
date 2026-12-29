@@ -4,6 +4,7 @@
   const IDS = ['j1', 'j2', 'j3', 'j4'];
   // En esta edición de prueba todo está abierto y ningún personaje queda apartado para nadie.
   K.tester = () => true; Object.keys(G.PJ_OWNER || {}).forEach(k => { G.PJ_OWNER[k] = 'nadie'; });
+  if (en && KFJ.tr) { const di = K.speak; K.speak = (t, l, ...r) => l === 'es' ? di(KFJ.tr(t), 'en', ...r) : di(t, l, ...r); }
   K.load();
   const base = K.blankProfile(K.order()[0]), S = K.state;
   const perfiles = {};
@@ -46,11 +47,13 @@
   if (localStorage.kFjVozIni && K.VOZ) { K.VOZ.setLang(localStorage.kFjVozIni); localStorage.removeItem('kFjVozIni'); }
   addEventListener('kotodama-pad', () => { const b = app.querySelector('#fjN b'); if (b) b.textContent = L('Jugadores', 'Players') + ' · ' + plazas(); });
   menu();
-  // ?auto: arranca sola una partida de la compu. Sirve para medir la fluidez en un aparato sin tocar nada.
+  // ?auto: arranca sola una partida y pulsa el botón principal del mando cada poco. Sirve para medir la fluidez en un aparato sin tocar nada.
   if (/[?&]auto\b/.test(location.search)) {
+    const pulsa = (v) => window.KFJ_MANDOS && KFJ_MANDOS([['Siri Remote', [v, ...Array(16).fill(0)], [0, 0, 0, 0]]]);
+    const jugar = () => setInterval(() => { pulsa(1); setTimeout(() => pulsa(0), 160); }, 1500);
     let n = 0; const t = setInterval(() => {
       const q = (x) => document.querySelector(x), ult = q('[data-r]'), b = ult ? q('#go') : q('#go') || q('#ok') || q('#fjJ');
-      if (!b) { n = 0; return; } if (++n < 3) return; n = 0; if (ult) clearInterval(t);
+      if (!b) { n = 0; return; } if (++n < 3) return; n = 0; if (ult) { clearInterval(t); setTimeout(jugar, 4000); }
       b.click();
     }, 1000);
   }

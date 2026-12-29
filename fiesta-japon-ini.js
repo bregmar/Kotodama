@@ -26,5 +26,11 @@
     if (!caja.kFjVoz) { caja.kFjVoz = '1'; caja.kFjVozIni = KFJ.en ? 'en' : 'es'; }
   } catch (_) { }
   document.documentElement.lang = KFJ.en ? 'en' : 'es';
+  // En la tele se ve de lejos: se acomoda como en 1280×720 y así todo sale 1.5 veces más grande. El 3D conserva su nitidez.
+  if (window.KFJ_TV) {
+    const m = document.querySelector('meta[name=viewport]'); if (m) m.content = 'width=1280, viewport-fit=cover';
+    const n = +(location.search.match(/[?&]nitidez=([\d.]+)/) || [])[1] || 1.5; Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => n });
+  }
+  if (KFJ.en) document.write('<script src="fiesta-japon-en.js"><\/script>');
   document.documentElement.classList.add('kfj'); document.documentElement.classList.toggle('kfj-tv', KFJ.tv);
 })();
