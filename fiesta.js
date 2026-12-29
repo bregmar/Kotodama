@@ -173,13 +173,14 @@ const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!s
   try { K.speak && K.speak(st[1], 'es'); } catch (e) {}
   const end = (v) => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
-const pjImg = (k) => k === 'hakuryu' ? 'img/fiesta/pj-cut/hakuryu.webp' : 'img/fiesta/pj/' + k + '.png'; // Hakuryū: su foto tiene fondo blanco, se usa el recorte
+// Siluetas renderizadas contra transparencia real. El blanco del pelo
+// no interviene en el recorte. La ruta nueva evita la antigua caché de iOS.
+const SILUETAS = new Set('neko kitsune kappa ryu komaa komaun tengu inoshishi zumian raijin geisha buda fenix grulla monje tanuki samurai hakuryu kodama'.split(' '));
+const pjCut = k => 'img/fiesta/pj-cut/' + k + (SILUETAS.has(k) ? '-luz' : '') + '.webp';
+const pjImg = k => SILUETAS.has(k) ? pjCut(k) : 'img/fiesta/pj/' + k + '.png';
 G.FZ_PJINFO = () => ({ PJ, PJ_SECRET, PJ_READY, PJ_OWNER, pjOpen, pjImg }); // vitrina.js muestra los personajes
 G._fzPjMon = (k, h) => pjMon(k, h); // pruebas: arma un personaje suelto (tools/patas)
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
-// Render de Kodama con transparencia del modelo. La foto recortada confundía
-// el blanco de su frente con el fondo. La ruta nueva también renueva la caché.
-const pjCut = k => 'img/fiesta/pj-cut/' + (k === 'kodama' ? 'kodama-v2' : k) + '.webp';
 const cutImg = c => c && c.pj ? pjCut(c.pj) : img(c);
 // Solo el fichero comprimido. Los esqueletos, materiales y texturas vivos
 // tienen su propio ciclo de vida y no se liberan al expulsar estos bytes.

@@ -19,7 +19,7 @@
 .fq-s0 .fq-pics{left:4%;right:25%}.fq-s1 .fq-pics{left:25%;right:4%}
 .fq-pic{position:relative;display:flex;flex:0 1 auto;min-width:0;height:100%;align-items:flex-end;justify-content:center;isolation:isolate;animation:fqPop .45s cubic-bezier(.2,1.28,.4,1) both;animation-delay:calc(.35s + var(--j) * .12s)}
 .fq-pic img{height:100%;min-width:0;max-width:100%;width:auto;object-fit:contain;object-position:center bottom}
-.fq-s0 .fq-pic img[src$="/equipos/hakuryu.webp"]{transform:scaleX(-1)}
+.fq-s1 .fq-pic img[src$="/pj-cut/hakuryu-luz.webp"]{transform:scaleX(-1)}
 .fq-pic::before{content:"";position:absolute;bottom:-2%;width:94%;height:10%;z-index:-1;background:radial-gradient(ellipse,#180b35a3 0%,#17062757 39%,#1e063100 72%)}
 .fq-pic.fq-busto{align-items:center;aspect-ratio:1/1;max-height:72%}
 .fq-pic.fq-busto img{height:auto;aspect-ratio:1;object-fit:cover;object-position:50% 5%;border-radius:50%;border:3px solid #ffe19b;background:#221a40}
@@ -215,3 +215,7 @@
  .fq-ov.fz-actores .fq-go{top:56%;min-height:42px;padding:0 20px}
  .fq-ov.fz-actores .fq-nm b{font-size:clamp(16px,3.8vmin,32px)}
 }
+/* El margen del lienzo cuadrado deja respirar orejas y colas. Aprovechar
+   ese margen en el trío sin afectar al estudio de retratos en movimiento. */
+.fq-ov:not(.fz-actores) .fq-pics.n3 .fq-pic:not(.fq-busto){margin-inline:-3%}
+.fq-ov:not(.fz-actores) .fq-pics.n3 .fq-pic::before{bottom:0;height:7%;width:74%}
