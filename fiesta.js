@@ -383,6 +383,30 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
       M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
       const k = mix / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
+  // Zumian tiene un hombro, un codo y una muñeca por lado, pero el
+  // modelo asignaba el antebrazo completo y los dedos al húmero. Repartir
+  // solo ese peso, una vez por vértice soldado, sin soltar el cinturón.
+  if (PJK === 'zumian') {
+    const cadenas = ['Left', 'Right'].map(lado => ['Arm','ForeArm','Hand'].map(nombre =>
+      B.findIndex(b => b.name === lado + nombre))).filter(fila => fila.every(b => b >= 0));
+    const hecho = new Uint8Array(m);
+    const curva = u => { const t = Math.min(1, Math.max(0, u)); return t*t*(3-2*t); };
+    for (let i = 0; i < n; i++) {
+      const v = wid[i];
+      if (hecho[v]) continue;
+      hecho[v] = 1;
+      const M = cur[v], x = Math.abs(pos.getX(i));
+      if (x <= .47) continue;
+      const flexion = curva((x-.47)/.23), giro = curva((x-.65)/.15);
+      for (const [brazo, codo, mano] of cadenas) {
+        const w = M.get(brazo);
+        if (!w) continue;
+        M.set(brazo,w*(1-flexion));
+        M.set(codo,(M.get(codo)||0)+w*flexion*(1-giro));
+        M.set(mano,(M.get(mano)||0)+w*flexion*giro);
+      }
+    }
+  }
   // En Tengu, el bajo de la túnica comparte triángulos con las dos
   // sandalias. El salto entre puntera, caña y empeine dejaba una punta
   // al correr y al caer. Reunir el peso en el empeine de SU lado y
@@ -417,6 +441,74 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
         return next;
       });
       borde.forEach((v, i) => cur[v] = filas[i]);
+    }
+  }
+  // Una costura une varios sectores de piel. Cuando los dos lados del
+  // escote o del bajo comparten vértices, el hueso dominante puede ser el
+  // mismo a ambos lados y aún tiran en direcciones opuestas. Difuminar
+  // solo las franjas mixtas antes de reducir a cuatro pesos. Tengu tiene
+  // su propia solución para las sandalias y Samurái para la armadura.
+  if (/^(neko|kitsune|kappa|ryu|komaa|komaun|zumian|grulla|fenix|raijin|geisha|inoshishi|monje|buda|kodama|samurai)$/.test(PJK)) {
+    const zona = B.map((_,i) => brazos[i] ? (sides[i]==='L'?1:2) : lower[i] ? (sides[i]==='L'?3:4) : 0);
+    // Cuatro extremidades y tronco en cinco bits. El sexto marca los
+    // apoyos intocables. El monje solo necesita corregir los brazos.
+    const sectores = new Uint8Array(m), indices = new Int32Array(m);
+    const franja = [];
+    for (let v=0; v<m; v++) {
+      for (const [b,w] of cur[v]) if (w>.001) sectores[v]|=1<<zona[b];
+    }
+    // Las plantas de Neko ya tienen sus pesos definitivos. Conservarlos
+    // como borde fijo impide que el interior del talón herede la cadera.
+    if(PJK==='neko')for(let i=0;i<n;i++)if(pos.getY(i)<=-.927)sectores[wid[i]]|=32;
+    for (let v=0; v<m; v++) {
+      if (sectores[v]&32) continue;
+      let mascara=sectores[v];
+      for (const u of nb[v]) mascara|=sectores[u];
+      if (PJK==='monje' && !(mascara&6)) continue;
+      if (!(mascara&(mascara-1)) || !nb[v].size || rigidHead(cur[v])) continue;
+      indices[v]=franja.push(v);
+    }
+    // Pesos en dos filas reutilizables. La geometría se procesa una vez
+    // por modelo y PJ_MEMO conserva solo el resultado final.
+    const fin=franja.length, vecinos=new Int32Array(fin+1);
+    let largo=0;
+    for(let i=0;i<fin;i++) vecinos[i+1]=largo+=nb[franja[i]].size;
+    const enlaces=new Int32Array(largo);
+    let k=0;
+    // Los vecinos interiores tienen un índice positivo de fila. El
+    // negativo identifica la piel que mantiene sus pesos de partida.
+    for(const v of franja) for(const u of nb[v]) enlaces[k++]=indices[u] || -(u+1);
+    let fila=new Float32Array(fin+1), otra=new Float32Array(fin+1);
+    const base=new Float32Array(fin+1);
+    // Una tira de kimono o de plumaje ocupa más filas que una pata.
+    const veces=/^(geisha|zumian|fenix|raijin|monje)$/.test(PJK) ? 28 : 15;
+    for(let b=0;b<B.length;b++){
+      let existe=false;
+      for(let i=1;i<=fin;i++){
+        fila[i]=cur[franja[i-1]].get(b)||0;
+        let fija=0;
+        for(let j=vecinos[i-1];j<vecinos[i];j++){
+          const u=enlaces[j];
+          if(u<0)fija+=cur[-u-1].get(b)||0;
+        }
+        base[i]=fija;
+        if(fija || fila[i])existe=true;
+      }
+      if(!existe)continue;
+      for(let j=0;j<veces;j++){
+        for(let i=1;i<=fin;i++){
+          const hasta=vecinos[i], inicio=vecinos[i-1];
+          let suma=base[i];
+          for(let e=inicio;e<hasta;e++)if(enlaces[e]>0)suma+=fila[enlaces[e]];
+          otra[i]=.42*fila[i]+.58*suma/(hasta-inicio);
+        }
+        const previa=fila; fila=otra; otra=previa;
+      }
+      for(let i=1;i<=fin;i++){
+        const M=cur[franja[i-1]];
+        if(fila[i]>.0002) M.set(b,fila[i]);
+        else M.delete(b);
+      }
     }
   }
   // La túnica de Monje llega a los tobillos. En el centro del bajo
@@ -475,6 +567,38 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
       for (const [b, w] of usados) M.set(b, w * (brazos[b] ? brazo / fijoBrazo : cuerpo / fijoCuerpo));
     }
   }
+  // Kimono y faldón central. La tela del centro sigue ambos
+  // muslos incluso si un triángulo cae por completo a un lado del eje.
+  // Las suelas se quedan libres por debajo del bajo de cada personaje.
+  const bajo = ({
+    geisha: [.61,.98,.31], raijin: [.64,.93,.25],
+    kodama: [.66,.92,.20], ryu: [.63,.94,.21]
+  })[PJK];
+  if (bajo) {
+    const [sube,termina,ancho] = bajo;
+    const piernas=['RightLeg','LeftLeg'].map(nombre=>B.findIndex(b=>b.name===nombre));
+    const curva = x => {const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
+    const visto=new Uint8Array(m);
+    if(piernas.every(b=>b>=0))for(let i=0;i<n;i++){
+      const v=wid[i];
+      if(visto[v])continue;
+      visto[v]=1;
+      const x=pos.getX(i), y=-pos.getY(i);
+      if(y<sube || y>termina || Math.abs(x)>ancho)continue;
+      const alfa=curva((y-sube)/.14)*curva((termina-y)/.10)*curva((ancho-Math.abs(x))/(.83*ancho));
+      const izq=curva(.5+.5*x/ancho);
+      const M=cur[v];
+      let fuerza=0;
+      for(const [b,w] of M)if(lower[b]){
+        fuerza+=w*alfa;
+        M.set(b,w*(1-alfa));
+      }
+      if(!fuerza)continue;
+      const [dr,iz]=piernas;
+      M.set(dr,(M.get(dr)||0)+fuerza*(1-izq));
+      M.set(iz,(M.get(iz)||0)+fuerza*izq);
+    }
+  }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
@@ -495,7 +619,7 @@ const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIn
   const cadera = B.findIndex(b => b.name === 'Hips');
   const izquierdo = B.findIndex(b => b.name === 'LeftArm'), derecho = B.findIndex(b => b.name === 'RightArm');
   if (Math.min(izquierdo, derecho, cadera) < 0) return 0;
-  for (let it = 0; it < 15; it++) { const F2 = C; for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } C = F; F = F2; }
+  for (let it = 0; it < 27; it++) { const F2 = C; for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } C = F; F = F2; }
   let n = 0; const W = [0, 0, 0, 0];
   for (let i = 0; i < N; i++) {
     const punto=id[i], valor=F[punto];
@@ -571,7 +695,17 @@ const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
     const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
-    if (o.userData.keepW) { pjMemo(ck, o.geometry, () => armW(o)); B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
+    if (o.userData.keepW) {
+      pjMemo(ck, o.geometry, () => {
+        armW(o);
+        // Respetar el trabajo manual del GLB. En la sisa del samurái,
+        // casar también los bordes duplicados del mapa de textura.
+        const g=o.geometry;
+        if (PJK==='samurai') seam(g,g.attributes.skinIndex,g.attributes.skinWeight,H,B,null,true,true);
+      });
+      B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()]));
+      return;
+    }
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new TH.Vector3();
     pjMemo(ck, g, () => {
     // En estas manos los dedos llegan más lejos del último hueso de lo
@@ -616,6 +750,14 @@ const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK
       r[5] = /UpLeg/.test(nombre) ? .59 : .54;
       r.pesoVictoria = .25 * r[5];
     } else if (/Foot$/.test(nombre)) r.pesoVictoria = .25;
+  }
+  // El mawashi cruza ambos muslos. Reducir la torsión interior
+  // cuando el luchador flexiona profundamente al caer.
+  if (PJK==='zumian') for (const r of rest) {
+    if (/Leg$/.test(r[0].name)) {
+      r[5]=/UpLeg/.test(r[0].name)?.62:.43;
+      r.pesoVictoria=.13;
+    }
   }
   return rest; };
 // Los huesos se acercan a su pose de reposo después de cada cuadro de animación: cabeza y columna fijas, torso suave,
@@ -1014,11 +1156,11 @@ const pjMon = async (k, h) => {
       rest.push([b, b.quaternion.clone(), 'arm', b.position.clone(), b.scale.clone(), /Hand/.test(b.name) ? 1 : .35]);
     // Las piernas siguen el faldón, las sandalias no se doblan con él.
     if (b.isBone && /Leg|Foot|Toe/.test(b.name)) {
-      const k = /UpLeg/.test(b.name) ? 0.22 : /Leg/.test(b.name) ? 0.42 : 1;
+      const k = /UpLeg/.test(b.name) ? 0.32 : /Leg/.test(b.name) ? 0.46 : 1;
       const pierna = [b, b.quaternion.clone(), 'leg', b.position.clone(), b.scale.clone(), k];
       // En el aire recoger más la rodilla y abrir menos los muslos, sin
       // separar las dos mitades del bajo ni cambiar la carrera.
-      if (/Leg/.test(b.name)) pierna.pesoSalto = /UpLeg/.test(b.name) ? .40 : .30;
+      if (/Leg/.test(b.name)) pierna.pesoSalto = /UpLeg/.test(b.name) ? .43 : .38;
       rest.push(pierna);
     }
   });
@@ -1056,7 +1198,8 @@ const pjMon = async (k, h) => {
   // Mangas y muñecas con vértices compartidos con el torso. Al subir el
   // puño preservamos la flexión de piernas, pero moderamos el brazo.
   rest.amplitud = ({ mono: .71, yukata: .77, abuelo: .72, shafu: .75, buda: .78,
-    monje: .76, fenix: .71, geisha: .67, neko: .83, kodama: .77, raijin: .80, kappa: .82 })[k] || 1;
+    monje: .72, fenix: .71, geisha: .62, neko: .83, kodama: .77, raijin: .80, kappa: .68,
+    grulla: .82, samurai: .82, zumian: .80 })[k] || 1;
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
