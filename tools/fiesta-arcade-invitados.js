@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 global.K={games:{}};global.window={};global.document={hidden:false};
 let ahora=0;
 global.performance={now:()=>ahora};
-for(const n of ['arcade','arcade-juegos','arcade-pista','arcade-sala','arcade-red'])require('../fiesta-'+n+'.js');
+for(const n of ['arcade','arcade-juegos','arcade-mina','arcade-pista','arcade-sala','arcade-red'])require('../fiesta-'+n+'.js');
 const {FZ_ARCADE_RED,FZ_ARCADE}=K.games;
 assert.ok(FZ_ARCADE.lista.length>=32);
 for(const f of FZ_ARCADE.lista){

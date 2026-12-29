@@ -27,7 +27,7 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     cpu:j.kind==='cpu',nivel:limitar(j.lvl??1,0,2),puntos:0,x:0,y:0,dx:0,dy:0,cd:0,
     tecla:{},mente:{},pulso:false,pulsado:false,proximo:0,mirar:1
   }));
-  const confeti=[],rotulos=[];
+  const confeti=[],rotulos=[],ecos=[];
   const A={id,n,p,ficha,azar,rango,dado,t:0,sonar,fin:false,
     ai:()=>({}),paso:()=>{},pintar:()=>{},
     chispas(x,y,c,k=9) {
@@ -35,6 +35,12 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
         const a=circulo*j/k;
         confeti.push({x,y,c,dx:Math.cos(a)*(24+j*4),dy:Math.sin(a)*(32+j*3)-19,t:.38});
       }
+    },
+    // Cada impacto se registra una vez en el paso fijo. Los fotogramas pueden
+    // omitirse o repetirse sin sortear nada ni cambiar la trayectoria siguiente.
+    efecto(x,y,c,tipo='luz',radio=17){
+      if(A.reducido||ecos.length>=16)return;
+      ecos.push({x,y,c,tipo,radio,inicio:A.t});
     },
     sumar(q,v,x=q.x,y=q.y){
       if(!v)return;
@@ -73,6 +79,7 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       q.destello=Math.max(0,(q.destello||0)-dt);
     }
     A.paso(dt);
+    for(let i=ecos.length-1;i>=0;i--)if(A.t-ecos[i].inicio>=.38)ecos.splice(i,1);
     for(let i=confeti.length-1;i>=0;i--){
       const k=confeti[i];k.t-=dt;k.x+=k.dx*dt;k.y+=k.dy*dt;k.dy+=175*dt;
       if(k.t<=0)confeti.splice(i,1);
@@ -91,6 +98,28 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       g.r(x,y,i%4?1:2,1,i%3?'#ffe8ae8a':'#a1fef480');
     }
     A.pintar(g);
+    if(!A.reducido)for(const e of ecos){
+      const u=(A.t-e.inicio)/.38,d=e.radio*(1-(1-u)**2),a=1-u;
+      const {tipo,x,y,c}=e;
+      if(tipo==='onda'||tipo==='agua'){
+        for(let i=0;i<34;i++){
+          const b=circulo*i/34;
+          g.r(x+Math.cos(b)*d,y+Math.sin(b)*d*(tipo==='agua'?.45:1),2,1,a>.5?blanco:c);
+        }
+      }else if(tipo==='hojas'){
+        for(let i=0;i<7;i++){
+          const b=circulo*i/7;
+          g.r(x+Math.cos(b)*d,y+Math.sin(b)*d-8*Math.sin(u*Math.PI),i%2?2:3,1+i%2,i%2?c:oro);
+        }
+      }else{
+        for(let i=0;i<8;i++){
+          const b=circulo*i/8+(tipo==='corte'?.38:0),k=i%2?.66:1;
+          const l=Math.cos(b)*k,h=Math.sin(b)*k;
+          g.linea(x+l*(d-e.radio*a*.47),y+h*(d-e.radio*a*.47),x+l*d,y+h*d,i%2?blanco:c);
+        }
+        if(u<.32)g.luz(x,y,blanco,5);
+      }
+    }
     if(!A.reducido)for(const k of confeti)g.r(k.x,k.y,2,2,k.c);
     for(const k of rotulos)g.texto(k.s,k.x,k.y,k.c,10);
   };
@@ -160,7 +189,24 @@ function pincel(c) {
     }
     r(x-3,y-h-4,7,2,q.color);r(x-1,y-h-2,3,1,q.color);
   }
-  return {c,r,linea,disco,aro,texto,gema,bola,pj};
+  function luz(x,y,col=blanco,t=3){
+    r(x-t,y,t*2+1,1,col);r(x,y-t,1,2*t+1,col);
+    if(t>=3)r(x-1,y-1,3,3,blanco);
+  }
+  function flecha(x,y,dx,dy,col=blanco){
+    for(let i=0;i<5;i++){
+      r(x+(2-i)*dx+i*dy,y+(2-i)*dy+i*dx,2,2,col);
+      r(x+(2-i)*dx-i*dy,y+(2-i)*dy-i*dx,2,2,col);
+    }
+  }
+  function arco(x,y,radio,proporcion,col){
+    const n=Math.ceil(radio*4),m=Math.round(n*limitar(proporcion,0,1));
+    for(let i=0;i<m;i++){
+      const a=circulo*i/n;
+      r(x+Math.sin(a)*radio,y-Math.cos(a)*radio,2,2,col);
+    }
+  }
+  return {c,r,linea,disco,aro,texto,gema,bola,pj,luz,flecha,arco};
 }
 function fondo(g,clima){
   const {r,disco,linea}=g, [alto,medio,bajo,f1,f2,f3]=paletas[clima];
