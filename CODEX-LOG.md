@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #988](https://github.com/bregmar/Kotodama/pull/988) · El invierno de las mil bufandas en Zōjō-ji
+
+Al abrigar tres jizō distintos, la próxima ronda descubre el trineo. Elegid entre sumar pasos o entregar bufandas para obtener fichas y más impulso en la siguiente bajada. Las entregas de todos visten la carpa que sobrevuela la Torre de Tokio en la última bajada. Dura hasta tres rondas.
+
+Se comprobaron las 4.096 secuencias de entregas con cuatro jugadores, 49.152 decisiones, 12 turnos con reanudación y 84 cuadros en dos calidades. [Comparativas y controles](docs/revision/fiesta-zojoji464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
+[Guía de integración conjunta para Claude](docs/revision/fiesta-viajes464/README.md). Pasaron los 206 guiones de Fiesta. Queda la validación física.
+
 ## 2026-12-29 · [PR #987](https://github.com/bregmar/Kotodama/pull/987) · El río de las constelaciones en Kasuga
 
 Al encender tres linternas distintas se abre en la siguiente ronda un puente que dura hasta tres rondas. Se puede sumar dos o tres pasos a la tirada o encender el farol inferior para recibir un dado doble. La bolsa llena, las visitas repetidas y la última ronda dan fichas en su lugar. La luna señala el amanecer.
