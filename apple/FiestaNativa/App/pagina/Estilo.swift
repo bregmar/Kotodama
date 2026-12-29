@@ -149,7 +149,7 @@ final class Est { var p: [String: String] = [:], v: [String: String] = [:], fs: 
 final class Nodo { let id: Int; var tag = "" { didSet { nTag = Nombre.de(tag) } }
   var clases = Set<String>() { didSet { nCl = clases.map { Nombre.de("." + $0) } } }
   var ident = "" { didSet { nId = ident.isEmpty ? 0 : Nombre.de("#" + ident) } }
-  var at: [String: String] = [:], nTag = 0, nId = 0, nCl: [Int] = [], texto = "", hijos: [Nodo] = [], inlT = "", inl: [(String, String, Bool)] = []; weak var padre: Nodo?; var e = Est(), antes: Nodo?, despues: Nodo?, foco = false, gl = false, clave: [Int] = [], clA: [Int] = [], clD: [Int] = [], inlN = 0; weak var cb: Nodo?; var paE: Est?, cbx: CGFloat = 0, cby: CGFloat = 0
+  var at: [String: String] = [:], nTag = 0, nId = 0, nCl: [Int] = [], texto = "", hijos: [Nodo] = [], inlT = "", inl: [(String, String, Bool)] = []; weak var padre: Nodo?; var e = Est(), antes: Nodo?, despues: Nodo?, foco = false, clave: [Int] = [], clA: [Int] = [], clD: [Int] = [], inlN = 0; weak var cb: Nodo?; var paE: Est?, cbx: CGFloat = 0, cby: CGFloat = 0
   var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, lineas: [Linea] = [], bor = [CGFloat](repeating: 0, count: 4), rel = [CGFloat](repeating: 0, count: 4), mar = [CGFloat](repeating: 0, count: 4), estX: CGFloat = 0, estY: CGFloat = 0, imin: CGFloat = -1, imax: CGFloat = -1, frag: [CGRect] = [], capa: Capa?, natW: CGFloat = 0, natH: CGFloat = 0, version = 0
   init(_ i: Int) { id = i }
   func vecino(_ d: Int) -> Nodo? { guard let L = padre?.hijos, var i = L.firstIndex(where: { $0 === self }) else { return nil }; i += d; while i >= 0 && i < L.count { if L[i].tag != "#text" { return L[i] }; i += d }; return nil }

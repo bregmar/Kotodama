@@ -29,7 +29,8 @@ for f in L:
     n=f.split('/')[-1]; N.append(n[:-3])
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)
 i=N.index('three')+1; N[i:i]=['pantalla']
-open(D+'/guiones.txt','w').write('\n'.join(['nav','dom']+N+['cocido','glsl','estandar','dibujo','mandos']))
+shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
+open(D+'/guiones.txt','w').write('\n'.join(['nav','dom','audio']+N+['cocido','glsl','estandar','dibujo','mandos']))
 P
 mkdir -p "$D/modelos"; [ -f "$D/modelos/mono.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
@@ -49,3 +50,7 @@ mkdir -p "$D/ui/img" && find "$D/ui" -name '*.heic' -delete; rsync -a --include=
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {}; du -sh "$D/ui"; find "$D/ui" -name '*.webp' | wc -l
+mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/"
+# voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
+rsync -a --delete --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
+cat apple/FiestaNativa/Exportar/tele.css >> "$D/pagina.css"

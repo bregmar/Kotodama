@@ -5,7 +5,7 @@ JS = """<script>addEventListener('load',()=>{document.querySelectorAll('[data-st
 css = '*{font-family:ui-rounded,system-ui!important}' if False else ''
 P = ('<!DOCTYPE html>' + V['html'].replace('</head>', '<link rel="stylesheet" href="/pagina.css"><style>%s</style>%s</head>' % (css, JS), 1)).encode()
 class H(http.server.SimpleHTTPRequestHandler):
-    def __init__(s, *a, **k): super().__init__(*a, directory=os.path.join(juego, 'ui'), **k)
+    def __init__(s, *a, **k): super().__init__(*a, directory=os.path.join(juego, '../../../..'), **k)
     def do_POST(s): R.update(json.loads(s.rfile.read(int(s.headers['Content-Length'])))); s.send_response(204); s.end_headers(); fin.set()
     def do_GET(s):
         if s.path in ('/', '/pagina.css'):

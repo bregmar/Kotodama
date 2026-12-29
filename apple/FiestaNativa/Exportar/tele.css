@@ -1,0 +1,2 @@
+/* Solo en la app de tele: el menú usa todo el ancho. */
+.ktv-on #app:has(.kfj-menu){max-width:none;padding:0}
