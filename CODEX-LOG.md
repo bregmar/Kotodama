@@ -12,6 +12,14 @@ Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienz
 
 Para Claude queda comprobar la reproducción y el salto con un mando Bluetooth en Safari físico. [Pruebas y capturas](docs/revision/fiesta-repeticion462/README.md)
 
+## 2026-12-29 · [PR #972](https://github.com/bregmar/Kotodama/pull/972) · Fiesta · Kioto, el tesoro de los faroles y atajos con destino claro
+
+En Kioto se elige avanzar gratis o cobrar tres fichas. Los koi de luz guían al jugador. El pabellón da el regalo sin acertijo, el tren recuerda el billete y el Fuji muestra la distancia y el peaje.
+
+180 viajes, 608 rutas, 131 visitas secretas y 1664 encuadres de la procesión. Capturas de la misma elección con la vista del escenario en Chromium. [Capturas antes y después](docs/revision/fiesta-aventura463/README.md).
+
+Para Claude queda integrar con los PR #970 a #975 y validar la partida de Kinkaku-ji con medición. Validar con la familia si el valor de quedarse compensa los pasos en las últimas rondas.
+
 ## 2026-12-29 · [PR #967](https://github.com/bregmar/Kotodama/pull/967) · Fiesta · Manos de Zumian y saludos de pareja
 
 En fiesta.js recuperé el antebrazo y la palma a ambos lados de Zumian, suavicé costuras de 16 modelos y conservé las sandalias de Tengu. En fiesta-anim.js ajusté el saludo a la distancia y la altura del compañero. En fiesta-resultados.js cada pareja tiene recorridos de brazo propios. Las 136 combinaciones de los 17 modelos articulados comparten profundidad, incluidas las 16 de Zumian. En 45 combinaciones compatibles hay abrazo tras la palmada.
