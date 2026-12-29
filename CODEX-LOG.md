@@ -14,6 +14,12 @@ Pasaron las 161 comprobaciones de Fiesta. Verifiqué en Chromium el cambio de v4
 
 Queda probar en iPad y iPhone físicos las 25 rondas con renderizado 3D, sonido, tacto y mandos, la transmisión a invitados por la red familiar y la dificultad de los nuevos retos con niños. Se mantiene la portada actual del RPG.
 
+## 2026-12-29 · [PR #940](https://github.com/bregmar/Kotodama/pull/940) · Fiesta · Escenarios, señales y efectos propios para los 35 juegos Arcade
+
+Revisé individualmente los 35 juegos del salón, con avisos, escenarios y efectos específicos. Ajusté la feria y el límite de velocidad en la regata. Dejé un inventario de los cambios y 18 capturas en docs/revision/fiesta-arcade458.
+
+Pendiente contrastar dificultad con familias y comprobar la fluidez en iPad con mandos e invitados.
+
 ## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
 
 Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.

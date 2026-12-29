@@ -120,7 +120,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const $=s=>root.querySelector(s),lienzo=$('canvas'),continuar=$('.fxa-entrar');
   const ctx=lienzo.getContext('2d',{alpha:false});
   const fondoFijo=document.createElement('canvas');fondoFijo.width=W;fondoFijo.height=H;
-  fondo(pincel(fondoFijo.getContext('2d',{alpha:false})),ficha.clima);
+  const decorado=pincel(fondoFijo.getContext('2d',{alpha:false}));
+  fondo(decorado,ficha.clima);
+  R.paisaje?.(decorado,partida);
   const g=pincel(ctx);
   const sello=String(R.lista.indexOf(ficha)+1).padStart(2,'0');
   $('.fxa-sello b').textContent=sello; $('h2').textContent=ficha.n;
