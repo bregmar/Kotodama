@@ -1541,11 +1541,6 @@ const glowTex = () => canvasTex(128, 128, (g) => { const gr = g.createRadialGrad
 // ---------- memoria: cada minijuego crea su escena; al salir se libera lo que solo usaba esa escena ----------
 // (sin esto, la memoria de gráficas crece con cada minijuego y el iPad/iPhone termina cerrando la app)
 const pxRatio = (w, h, B = 3.2e6) => { const d = Math.min(2, devicePixelRatio || 1); return Math.min(d, Math.sqrt(B / Math.max(1, w * h))); }; // tope de píxeles en pantallas grandes
-const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
-const resOf = (sc, out, retirada = false) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
-  sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry && !(retirada && o.isSprite)) out.add(o.geometry);
-    if (retirada && o.isSkinnedMesh && o.skeleton?.boneTexture) out.add(o.skeleton.boneTexture);
-    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
 // Un invitado puede compartir la textura de piel y las de los ojos con
 // una ficha en juego. No descargar esas texturas al cerrar otra escena.
 G._fzRetirarActor = (st,obj) => {
@@ -1558,6 +1553,11 @@ G._fzRetirarActor = (st,obj) => {
   }
   for(const r of propios)if(!vivos.has(r) && !r.isRenderTargetTexture)r.dispose?.();
 };
+const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
+const resOf = (sc, out, retirada = false) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
+  sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry && !(retirada && o.isSprite)) out.add(o.geometry);
+    if (retirada && o.isSkinnedMesh && o.skeleton?.boneTexture) out.add(o.skeleton.boneTexture);
+    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
 // Un único oyente por escena. Un recurso puede ser compartido entre escenas,
 // así que se retira de cada registro al recibir dispose, incluso si ya no es la actual.
