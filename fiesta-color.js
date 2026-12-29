@@ -59,6 +59,7 @@ async function comprar(A,i){
   const S=A.S;
   if(!tablero(S)||!vivo(S)||activo(S)||!S.mec||S.mec.cuentos?.sumi&&!S.mec.cuentos.sumi.fin)return;
   const c=S.mec.color=jardin(S);
+  G.FZ_SENDAS_SECRETAS?.actualizar(S);
   await mostrar('abrir',A,i);
   if(!vivo(S)||estado(S)!==c)return;
   const mensaje=c.vez===1?'¡El jardín perdió su color!':'¡Otra vez en plata!';
@@ -89,6 +90,7 @@ async function premio(A,c,final){
   // Resolver antes de cualquier espera. Si se carga el punto de control
   // del podio se parte siempre de las puntuaciones previas a los premios.
   c.activo=false;
+  G.FZ_SENDAS_SECRETAS?.actualizar(S);
   c.ganadores=ganan;
   c.incompleto=final;
   for(const j of ganan){
