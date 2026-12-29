@@ -20,8 +20,8 @@ const SIDE = [{ c: RED, kj: '赤', nm: 'Rojo' }, { c: BLUE, kj: '青', nm: 'Azul
 const retratos = new Set('buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tanuki tengu zumian'.split(' '));
 const retrato = (c, j, x) => {
   const pj = c && c.pj, propio = retratos.has(pj);
-  const src = propio ? 'img/fiesta/equipos/' + pj + '.webp' : x.cutImg(c);
-  const respaldo = propio && pj !== 'tanuki' ? 'img/fiesta/pj-busto/' + pj + '.webp' : x.img(c);
+  const src = x.cutImg(c);
+  const respaldo = propio ? pj === 'tanuki' ? 'img/fiesta/pj/tanuki-cut.webp' : 'img/fiesta/pj-busto/' + pj + '.webp' : x.img(c);
   return `<div class="fq-pic" style="--j:${j}"><img src="${esc(src)}" data-respaldo="${esc(respaldo)}" alt=""></div>`;
 };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

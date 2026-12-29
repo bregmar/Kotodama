@@ -15,3 +15,6 @@ for (const id of SILUETAS) {
 assert.equal(pjCut('maneki'), 'img/fiesta/pj-cut/maneki.webp');
 assert.equal(pjImg('otro'), 'img/fiesta/pj/otro.png');
 console.log('19 siluetas WebP transparentes enlazadas y dos rutas alternativas');
+const equipos=fs.readFileSync('fiesta-equipos.js','utf8');
+assert(equipos.includes('const src = x.cutImg(c);'));
+assert(!equipos.includes('img/fiesta/equipos/'));
