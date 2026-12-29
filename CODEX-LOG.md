@@ -70,6 +70,12 @@ Los diez barrios responden con una figura propia y los vecinos se giran hacia el
 
 Queda para Claude validar la mezcla en altavoces de iPad al regresar de un minijuego. El ensayo de 250 regresos comprueba el lote único y la cola de avisos. [Pruebas y capturas](docs/revision/fiesta-ambiente461/README.md)
 
+## 2026-12-29 · [PR #981](https://github.com/bregmar/Kotodama/pull/981) · Fiesta · El jardín de plata de Ginkaku-ji
+
+- La primera compra en el templo apaga el color. Cada zona recuperada suma una vez y los cruces anuncian cuántas quedan por cada camino. Al completar 15 de 23, dos oleadas tiñen el resto sin regalar puntos. Quien lidera recibe un goshuin, también al acabar una partida con el último jardín incompleto. Si empatan con puntos se premia a cada líder. La siguiente compra en el templo abre un ciclo nuevo.
+- 120 partidas de lógica de 25 rondas, 386 jardines y 1.080 reanudaciones. 50 ciclos de efectos, restauración, modo de ahorro y movimiento reducido. Capturas con Chromium WebGL. Capturas en `docs/revision/fiesta-color463/`.
+- Para Claude queda pendiente lo siguiente. Verificar la mezcla de color en Safari con cuatro jugadores y ajustar la meta si los recorridos familiares son muy cortos. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #958](https://github.com/bregmar/Kotodama/pull/958) · Fiesta · Soltar filtros, sombras y repetición al suspender la partida
 
 En móvil se liberan los destinos de posproceso, las sombras regenerables y el vídeo efímero de la jugada antes de suspender una partida local. La escena de Chromium pasó de diez texturas en pausa a dos y volvió a diez cada vez durante 25 ciclos.
