@@ -76,6 +76,22 @@ st.tween=async(ms,fn)=>{
   assert.deepEqual(duenos,[2,1,1]);assert.equal(S.pl[1].f,6);
   assert.equal(S.pl[0].f,14);
   assert.equal(await f.resolverSello(3),false);
-  assert.match(src,/if\(zorroSellado\)\{[^}]*return;/);
+  // Ejecución del turno entero con la misma función del tablero. El
+  // zorro no recibe ni una llamada, aunque conserve su casilla de origen.
+  let hurtos=0;
+  const juego={...G,FZ_CUENTOS:{pintar:noop,usar:noop},FZ_MECA:{land:noop,fox(){hurtos++;}}};
+  const mesa={...A,G:juego,resolverSello:f.resolverSello,planoFicha:noop,hud:noop,placeAll:noop,
+    saludoVecino:noop,useItem:()=>1,rollDice:()=>({n:1,num:{userData:{}}}),walk:noop};
+  const turno=new Function(...Object.keys(mesa),parte('const jugarTurno = async','\n};')+'\n};return jugarTurno;')(...Object.values(mesa));
+  S.round=1;S.rounds=10;delete S.nodes[1].cost;
+  S.pl[0].sx.bad=0;
+  for(const j of [0,1,0,0])await turno(j);
+  assert.equal(hurtos,0);
+  assert.equal(S.pl[0].f,0);
+  assert.equal(S.pl[1].f,20);
+  assert.equal(S.pl[0].sx.bad,0);
+  assert.deepEqual(S.pl[0].items,['dado2']);
+  delete S.marks[1];await turno(0);
+  assert.equal(hurtos,1);assert.equal(S.pl[0].sx.bad,1);
   console.log('60 reemplazos, '+cerradas+' fases sin atravesar fichas, salida a mitad de escena, pago único a dos dueños sucesivos, peaje y mapa correctos.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
