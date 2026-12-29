@@ -29,7 +29,11 @@ function calle(A) {
     if(!b)return {};
     const d=b.x-q.x-q.total;
     if(saltos)return {a:d<rango(23,46)||q.alt<base&&b.escaso};
-    if(tren)return {a:d<q.vel*.36+rango(3,17)&&q.vel>1};
+    if(tren){
+      // Mantiene la misma decisión de frenado que se anuncia en pantalla.
+      if(q.frenando!==b&&d<q.vel*q.vel/340+rango(4,20))q.frenando=b;
+      return {a:q.frenando===b&&q.vel>1};
+    }
     if(velas)return {a:q.vel<75+q.nivel*9};
     if(alto)return {a:y(b)<q.alt+q.vy*.19+rango(-7,7)};
     if(pistas){
@@ -64,7 +68,10 @@ function calle(A) {
       }else q.vel=maximo();
       q.total+=q.vel*dt;
       if(saltos||tunel||comida){
-        if(q.pulsado&&q.alt>=base&&!q.cd){q.vy=-122;q.cd=.52;A.sonar(492);}
+        // Recordar un toque al aterrizar. Mantener para el salto alto
+        // nunca debe disparar el próximo salto sin una segunda pulsación.
+        q.salto=q.pulso ? .115 : Math.max(0,(q.salto||0)-dt);
+        if(q.salto&&q.alt>=base&&!q.cd){q.salto=0;q.vy=-122;q.cd=.52;A.sonar(492);}
         // El salto alto requiere sostener el botón durante el ascenso.
         if(saltos&&q.vy<0&&q.pulsado)q.vy-=dt*61;
         q.vy+=dt*352;
@@ -151,7 +158,15 @@ function calle(A) {
           g.r(x-5,z+base-7,10,12,tinta);g.r(x-4,z+base-6,8,9,'#b55847');g.r(x-5,z+base-6,10,2,oro);g.r(x-5,z+base+1,10,2,oro);
         }
       }
-      if(tren)trenDibujo(g,q,q.x,q.y);
+      if(tren){
+        trenDibujo(g,q,q.x,q.y);
+        // La marca indica dónde acabaría una frenada iniciada ahora.
+        const fin=q.x+q.vel*q.vel/340;
+        const d=Math.abs((patron[q.ultimo]?.x??Infinity)-q.total-fin);
+        const color=d<9?oro:d<=23?aqua:blanco;
+        g.r(fin-1,z+base-12,2,15,color);
+        for(let j=0;j<4;j++)g.r(fin-4+j,z+base-17+j,9-2*j,1,color);
+      }
       else if(velas){
         g.r(q.x-12,q.y,25,4,q.color);g.r(q.x-8,q.y+4,16,2,q.borde);
         g.r(q.x,q.y-17,1,18,blanco);
@@ -174,7 +189,7 @@ juego('tejas','Azoteas de Kioto','Salta cuando el barril esté cerca. Si hay dos
 juego('tunel','Gruta de ámbar','Salta los barriles de oro. Bajo el techo rojo pasa sin saltar. Suelta entre obstáculos.','Salta','noche',23,calle);
 juego('cometas','Ronda de cometas','Mantén para subir y suelta para bajar. Pasa por los huecos entre los postes.','Sube','alba',23,calle);
 juego('perlas','Perlas de Ise','Mantén para bucear y suelta para subir. Las perlas doradas valen tres puntos.','Bucea','jade',25,calle);
-juego('estacion','Paradas del valle','Mantén el freno hasta parar dentro de la estación. El centro vale tres. Suelta para arrancar.','Frena','nieve',26,calle);
+juego('estacion','Paradas del valle','Frena al entrar la flecha en la estación. Mantén hasta parar y suelta para arrancar. Centro +3.','Frena','nieve',26,calle);
 juego('velas','Regata del estrecho','Mantén para acelerar. Suelta antes de entrar en rojo. Cruzar rápido vale hasta tres.','Acelera','puerto',24,calle);
 juego('bici','Tres carriles','Sube o baja para esquivar la barrera. Pasar por el carril central vale el doble.','Sube o baja','bosque',21,calle);
 juego('merienda','Arroz en ruta','Corre sobre los bocados de arroz. Salta solo las cruces rojas para evitar perder dos puntos.','Salta','bosque',23,calle);
@@ -252,6 +267,7 @@ function feria(A){
       if(q.s!==paso()){
         if(banco&&q.contador>0&&seq[q.s].b===0){q.contador=0;A.sonar(173);}
         q.s=paso();q.ya=false;
+        if(martillo){q.contador=0;q.cargando=false;}
         if(banco&&seq[q.s].b!==0)q.contador++;
       }
       if(q.ya){
@@ -278,22 +294,24 @@ function feria(A){
           q.ya=true;
           if(faros)cont(q,b.c!==0&&listo()?(fase()<.58?3:1):-1);
           if(tambor)cont(q,Math.abs(fase()-.68)<.08?3:Math.abs(fase()-.68)<.2?1:-1);
-          if(eco)cont(q,Math.abs(fase()-.5)<.05?3:Math.abs(fase()-.5)<.14?1:-1);
+          if(eco)cont(q,fase()<.45||fase()>.64?-1:fase()<=.55?3:1);
         }
       }else if(martillo){
-        if(q.pulsado)q.contador+=dt;
-        if(q.yaPulsado&&!q.pulsado){
+        if(q.pulso)q.cargando=true;
+        if(q.cargando&&q.pulsado)q.contador+=dt;
+        if(q.cargando&&!q.pulsado){
           const d=Math.abs(q.contador-.94);
           cont(q,d<.11?3:d<.28?1:-1);q.ya=true;q.contador=0;
         }
-        if(fase()>.97)q.contador=0;
-        q.yaPulsado=q.pulsado;
+        if(!q.pulsado)q.cargando=false;
       }else if(banco){
         if(q.pulso&&q.contador>0){cont(q,q.contador+(q.contador>=3?2:0));q.contador=0;q.ya=true;}
       }else if(color||guia||ninja){
         const elegido=lado(q);
         if(elegido===null)q.direccion=0;
-        if(fase()>(guia ? .5 : .22)&&elegido!=null&&!q.direccion){
+        // No aceptar una dirección memorizada antes de la señal.
+        if(guia&&fase()<.5&&elegido!=null)q.direccion=1;
+        if(fase()>=(guia ? .5 : .22)&&elegido!=null&&!q.direccion){
           const rapidez=guia&&fase()<.66;
           q.direccion=1;q.ya=true;cont(q,elegido===correcto(q)?(rapidez?3:2):-1);
         }
@@ -343,10 +361,11 @@ function feria(A){
       }else if(eco){
         g.texto(fase()<.24?'Mira':fase()<.45?'Espera':fase()<=.64?'¡Tú!':'Siguiente',x,34,blanco);
         g.r(x-27,73,54,3,oro);
-        g.bola(x,97-41*Math.abs(Math.sin(circulo*fase())),7,fase()<.5?coral:aqua);
+        g.bola(x,97-41*Math.abs(Math.sin(circulo*fase())),7,fase()<.45?coral:aqua);
       }else if(martillo){
         g.r(x-9,29,18,82,tinta);g.r(x-8,110-L(q.contador*66,0,81),16,L(q.contador*66,0,81),q.color);
         g.r(x-16,40,32,14,'#ffdd5688');g.r(x-16,47,32,2,oro);
+        if(!q.ya)g.texto(q.cargando?Math.abs(q.contador-.94)<.11?'¡Suelta!':'Carga':q.pulsado?'Suelta':'Mantén',x,128,oro,9);
       }else if(banco){
         g.texto(b.b===0?'¡Rayo!':'Cosecha',x,36,b.b===0?coral:aqua,10);
         g.gema(x,75,b.b===0?coral:oro,20);g.texto(q.contador,x,75,blanco,15);
@@ -357,7 +376,7 @@ function feria(A){
             g.r(x+19*s-10,43,20,48,tinta);g.r(x+19*s-8,45,16,44,q.borde);
             if(v===s&&fase()<.32)g.gema(x+19*s,66,oro,7);
           }
-          g.texto(fase()<.32?'Mira':fase()<.50?'Recuerda':'¡Elige!',x,101,blanco);
+          g.texto(fase()<.32?'Mira':fase()<.50?'Recuerda':q.direccion&&!q.ya?'Centra':'¡Elige!',x,101,blanco);
         }else if(color){
           g.bola(x,53,19,[coral,aqua,oro][d+1]);g.texto(['I','II','III'][d+1],x,53);
           for(let j=0;j<3;j++){g.bola(x+(j-1)*22,98,9,[coral,aqua,oro][j]);g.texto(['I','II','III'][j],x+(j-1)*22,98);}
