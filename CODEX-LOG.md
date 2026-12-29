@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · Integración de revisión de Fiesta, PR #970 a #982
+
+Se reunieron los trece cambios en `codex/fiesta-integracion463` desde `e00af25ba`. Los PR siguen abiertos y las entradas individuales están debajo. Las resoluciones de los cruces entre cambios conservan la ayuda de los dados, el portal, el cobro único y la recuperación de color. Segunda ejecución completa de los 200 guiones de Fiesta sin fallos, más la comprobación de capas de plata. [Guía de revisión para Claude](docs/revision/fiesta-integracion463/README.md) y [los diez secretos, con cinco propuestas aún sin implementar](docs/revision/fiesta-integracion463/SECRETOS.md).
+
+Para Claude queda probar la combinación en Safari, iPad y iPhone reales con sonido, mandos y tacto. La revisión no modifica main, la versión ni la caché.
+
 ## 2026-12-29 · [PR #970](https://github.com/bregmar/Kotodama/pull/970) · Fiesta · Abrir el paso del torii en la carrera de Mikoshi
 
 Separa los postes de la trayectoria de equipos y carros. El farol, la cámara y los patines dejan ver la llegada y el saludo. La variante de arces indica los relevos y el impulso.
