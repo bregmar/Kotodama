@@ -86,7 +86,7 @@
   // PS5 y Xbox llegan por posición (0 abajo ✕/A, 1 derecha ○/B, 2 izquierda □/X, 3 arriba △/Y).
   const POS = { ns: ['R', 'D', 'U', 'L'], ps: ['D', 'R', 'L', 'U'], xb: ['D', 'R', 'L', 'U'], gen: ['D', 'R', 'L', 'U'] };
   const posOf = (gp, j) => (POS[famOf(gp)] || POS.xb)[j];
-  // centro del botón en el marco de quien juega: offsetLeft/Top no ven el giro de fiesta-edges (arriba, a los lados), así su izquierda es su izquierda
+  // Centro del botón en el grupo del jugador.
   const lc = (el) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2; for (let p = el; p; p = p.offsetParent) { x += p.offsetLeft; y += p.offsetTop; } return [x, y]; };
   // lugar de cada botón: '*' = uno solo (cualquier botón lo toca); en fila = Y B A (2: Y A); en columna = X B; rombo o rejilla 2×2 = por su lado
   const slots = (bs) => { const n = bs.length; if (!n) return []; if (n === 1) return ['*']; if (n > 4) return null;
@@ -108,8 +108,6 @@
     if (!p) return { stick:null, btns:[], arw:{}, pos:null, controls:[] };
     const els = padsOf(i,p).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
     els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else { btns.push(b); if (b.dataset.d && !arw[b.dataset.d]) arw[b.dataset.d] = b; } }); /* data-d: botón de cara que también va con la cruceta (Farolitos Gemelos) */ if (!bs.length && !sk) btns.push(el); });
-    // quien juega arriba (fiesta-edges gira su control y cambia data-s de ◀▶): con el control físico, derecha siempre es derecha en la pantalla
-    if (arw.L && arw.R && arw.L.dataset.s === '1' && arw.R.dataset.s === '0' && arw.L.closest('.fz-e-t')) [arw.L, arw.R] = [arw.R, arw.L];
     // premios de un jugador (fiesta-minis-premio.js): sus flechas ◀▶▲▼ van en .fzp-box, sin dueño; la cruceta las toca directo
     if (!els.length) $$('#fzov .fzp-box').forEach(bx => { if (!visible(bx)) return; const bs = $$('button', bx).filter(b => !b.disabled && visible(b)); if (!bs.some(dirOf)) return; bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else btns.push(b); }); });
     // 3 en fila que no son ◀ ⤴ ▶: los tres son opciones (¡Fuera, Oni!, ¿Dónde está Tanuki?), aunque alguno lleve flecha

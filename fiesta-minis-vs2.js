@@ -287,12 +287,9 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '', noDress: true, d: 'En las fiestas
     // un solo .fz-pads con la zona de cada humano (en orden): fiesta-edges.js pone a cada quien en su lado del iPad y fiesta-live.js la manda a su control
     const hs = [0, 1].filter(i => !P[i].cpu), zbox = document.createElement('div'); zbox.className = 'fz-pads'; ov().appendChild(zbox);
     const zones = hs.map(i => { const z = document.createElement('div'); z.className = 'fzs-zone ' + (hs.length === 1 ? 'full' : i ? 'r' : 'l'); z.style.setProperty('--c', H.colOf(S0, i)); z.innerHTML = `<div class="big">${KZ_SVG.swipe}</div><div class="hint">Desliza aquí</div>`; zbox.appendChild(z); let p0 = null;
-      const turn = (d) => z.closest('.fz-e-t') ? (d + 2) % 4 : d; // si juegas arriba (girado), tu «arriba» es el «abajo» de la pantalla
       const hint = z.querySelector('.hint'), big = z.querySelector('.big');
       P[i].guide = () => {
         const p = P[i], objetivo = finalArrow ?? seqs[p.k]?.[p.s];
-        // La tarjeta y la flecha ya giran con su plaza. Sólo el gesto
-        // táctil llega en coordenadas físicas de pantalla.
         const dir = p.stun > 0 ? -1 : p.k === 5 ? 4 : objetivo;
         const otra = dir>=0 && dir===p.paso && finalArrow===null;
         const clave = dir + '/' + otra + '/' + p.k + '/' + p.s;
@@ -314,7 +311,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '', noDress: true, d: 'En las fiestas
         const t = document.createElement('div'); t.className = 'fzs-trail';
         t.style.left = e.clientX + 'px'; t.style.top = e.clientY + 'px'; ov().appendChild(t);
         setTimeout(() => t.style.opacity = 0, 30); setTimeout(() => t.remove(), 450);
-        stroke(i, turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)));
+        stroke(i, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
         p0 = null;
       };
       z.addEventListener('pointermove', e => deslizar(e, false));

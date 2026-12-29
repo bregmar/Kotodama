@@ -60,7 +60,7 @@ if (!document.getElementById('fzhata-css')) { const s = document.createElement('
   #fzov .fzh-say.hs{top:calc(env(safe-area-inset-top) + 50px);font-size:17px;max-width:40vw}#fzov .fzh-say.hs.rd,#fzov .fzh-say.hs.wt{font-size:21px}}
 #fzov.fz-has-top .fzh-sb{top:0;bottom:0}
 #fzov.fz-has-top .fzh-sbp.l{top:auto;bottom:calc(env(safe-area-inset-bottom) + 14px)}
-#fzov.fz-has-top .fzh-sbp.r{top:calc(env(safe-area-inset-top) + 60px);transform:rotate(180deg)}
+#fzov.fz-has-top .fzh-sbp.r{top:calc(env(safe-area-inset-top) + 60px);transform:none}
 #fzov.fz-has-top .fzh-say.hs{top:calc(env(safe-area-inset-top) + 190px)}
 @media (max-width:700px){#fzov.fz-has-top .fzh-sbp{width:auto;min-width:0}#fzov.fz-has-top .fzh-sbp .fzh-pips{display:none}}
 `; document.head.appendChild(s); }
