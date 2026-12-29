@@ -17,6 +17,7 @@ var GLSL=(()=>{ const N={float:1,vec2:2,vec3:3,vec4:4,int:1,bool:1}, sw=n=>['','
 using namespace metal;
 template<typename T> static T mod_(T x, T y) { return x - y * floor(x / y); }
 template<typename T> static T mod_(T x, float y) { return x - y * floor(x / y); }
+static float mod_(float x, float y) { return x - y * floor(x / y); }
 static float atan_(float y, float x) { return atan2(y, x); } static float atan_(float x) { return atan(x); } template<typename T> static T radians_(T x) { return x * .017453292; }
 template<typename T> static T dfdy_(T x) { return -dfdy(x); }
 static float4 tex_(texture2d<float> t, sampler s, float v, float2 u) { if (v > 0) u.y = 1 - u.y; float4 c = t.sample(s, u); return c.a > 0 ? float4(c.rgb / c.a, c.a) : c; } static float4 tex_(texture2d<float> t, sampler s, float v, float2 u, float l) { if (v > 0) u.y = 1 - u.y; float4 c = t.sample(s, u, level(l)); return c.a > 0 ? float4(c.rgb / c.a, c.a) : c; }

@@ -13,12 +13,12 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(s):
         if s.path.split('?')[0] == '/fiesta-japon.html':
             b = open(os.path.join(juego, 'fiesta-japon.html'), 'rb').read(); i = b.index(b'src="vendor/three.js'); j = b.index(b'</script>', i) + 9
-            b = b[:j] + b'<script>window.COMPARA=' + Q + b';' + open(os.path.join(aqui, 'compara.js'), 'rb').read() + b'</script>' + b[j:]
+            b = b[:j] + b'<script>window.COMPARA=' + Q + b';' + open(os.path.join(aqui, 'encuadre.js'), 'rb').read() + open(os.path.join(aqui, 'compara.js'), 'rb').read() + b'</script>' + b[j:]
             s.send_response(200); s.send_header('Content-Type', 'text/html; charset=utf-8'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
         else: super().do_GET()
     def log_message(s, *a): pass
 S = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=S.serve_forever, daemon=True).start()
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-    p = subprocess.Popen(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--headless=new', '--use-angle=metal', '--mute-audio', '--no-first-run', '--window-size=1920,1080', '--user-data-dir=' + d, f'http://127.0.0.1:{S.server_port}/fiesta-japon.html?auto'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--headless=new', '--use-angle=metal', '--mute-audio', '--no-first-run', '--window-size=1920,1080', '--user-data-dir=' + d, f'http://127.0.0.1:{S.server_port}/fiesta-japon.html' + ('' if sys.argv[3] == 'tablero' else '?auto')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok = fin.wait(100); p.terminate(); p.wait(10)
 print('terminado' if ok else 'SIN TERMINAR')
