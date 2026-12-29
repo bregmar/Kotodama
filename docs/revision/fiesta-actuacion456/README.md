@@ -71,3 +71,23 @@ Chromium, reloj de animación controlado y escenas de prueba con los modelos rea
 | Vista | Antes | Después |
 |---|---|
 | 1180 × 820 | ![Antes](torii-antes-1180.jpg) | ![Después](torii-despues-1180.jpg) |
+
+## Lo que cuentan las orejas y la cola
+
+Al celebrar, Neko y Kitsune levantan las orejas, relajan una antes que la otra y a veces dan un segundo respingo. Si pierden monedas, la sorpresa da paso a las orejas bajas y se calma la cola. Un testigo reacciona con menos intensidad. La dirección de la mirada, el reconocimiento entre jugadores, el dado y la espera también influyen. Se conserva la posición de las raíces de las orejas y la longitud de las extremidades.
+
+Neko tiene cuatro bigotes nuevos en una malla de 72 vértices ligada al hueso de la cabeza. Al sonreír, oír una voz o perder, las puntas cambian de curvatura. Hakuryū mueve a distinto tiempo los bigotes largos y transmite un segundo impulso a la cola, conservando el largo de sus 40 eslabones. En el anfitrión Tanuki, la cola da la réplica al saludo, el baile, el tropiezo y la conversación.
+
+Las capturas usan los modelos reales en un escenario de prueba de Chromium con WebGL y el reloj controlado. Se aisló la actuación para comparar el mismo gesto sin mover el cuerpo. La versión anterior corresponde a la primera revisión de este PR.
+
+| Momento | Antes | Después |
+| --- | --- | --- |
+| Victoria | ![Antes](feliz-antes-1180.jpg) | ![Después](feliz-despues-1180.jpg) |
+| Pérdida | ![Antes](pena-antes-1180.jpg) | ![Después](pena-despues-1180.jpg) |
+| Perfil | ![Antes](colas-antes-1180.jpg) | ![Después](colas-despues-1180.jpg) |
+| Victoria en vertical | [Antes](feliz-antes-390.jpg) | [Después](feliz-despues-390.jpg) |
+| Pérdida en vertical | [Antes](pena-antes-390.jpg) | [Después](pena-despues-390.jpg) |
+
+- En `caras.js`, doce ritmos distintos para orejas, colas, plumas, brotes, moño, penacho y mangas. `fiesta-anim.js` comparte el tiempo de cada recompensa y conserva la amplitud de las orejas durante la marcha. `fiesta-hakuryu.js` y `tanuki-host.js` usan sus articulaciones originales.
+- `node tools/fiesta-vibrisas456.js` comprueba los doce perfiles a 30, 60 y 120 Hz, la respuesta si se entra en plano con la recompensa ya iniciada, los dos signos de la reacción, los testigos y las raíces de los bigotes. Pasaron también las pruebas de recepción, compás, actuación, inercia de las colas, memoria de caras, encuentro, reposo, palmas, taller y telar.
+- Queda verificar la legibilidad en televisores, las texturas en Safari y el coste en un dispositivo físico. La malla de los bigotes añade una llamada de dibujo por Neko en la escena de prueba. El dispositivo en modo de movimiento reducido mantiene las poses anteriores.

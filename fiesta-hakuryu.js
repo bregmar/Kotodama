@@ -393,9 +393,38 @@
       arco += (meta - arco) * (1 - Math.exp(-dt*5));
       apertura += ((r ? r.boca : pose[2]+soplo) - apertura) * (1 - Math.exp(-dt*11));
     };
+    // El hilo del lado al que atiende se adelanta a su pareja. El giro
+    // se calcula sobre la base del GLB, antes de doblar la cadena, nunca
+    // sobre la punta del cuadro anterior. Una segunda onda viaja a la cola.
+    let vibrisa=0,contrapunto=0,ecoCola=0,clase=0,demora=0,alternancia=1;
+    const resuena=(dt,mirada)=>{
+      const r=mirada?.recibe,postura=t<hasta?emocion:act?ANIMO[REACCION[act.n]]:fija;
+      const premio=r?.sorpresa!=null&&!r.encuentro;
+      const pierde=postura===ANIMO.sad||postura===ANIMO.cry||postura===ANIMO.hurt;
+      const gana=postura===ANIMO.win||postura===ANIMO.happy||postura===ANIMO.ilusion;
+      const tono=premio?(r.pierde?-1:1):pierde?-1:gana?1:r?.dialoga?2:0;
+      if(tono!==clase){
+        clase=tono;demora=0;
+        if(tono)alternancia=alternancia>0?-.87:1;
+      }
+      demora+=dt;
+      const u=demora*(alternancia>0?1:1.15);
+      const alza=smooth(u/.136)-smooth((u-.14)/.26);
+      const baja=smooth((u-.12)/.32)-smooth((u-.53)/.49);
+      const eco=smooth((u-.36)/.19)-smooth((u-.57)/.22);
+      const fuerza=premio&&!r.propio?.28:1;
+      const alegre=.142*alza-.065*baja+.124*eco,pena=.055*alza-.161*baja;
+      const vozActiva=hablando?.043*voz:0;
+      const gesto=tono===1?alegre:tono===-1?pena:tono===2?.06*(r.risa||0):0;
+      vibrisa+=(fuerza*gesto+vozActiva-vibrisa)*(1-Math.exp(-dt*17));
+      const lado=.24*(mirada?.vistaX||0)+.044*(r?.oreja||0);
+      contrapunto+=(lado+fuerza*(tono?.041:0)*alternancia*(alza-eco)-contrapunto)*(1-Math.exp(-dt*13));
+      ecoCola+=((tono===1?baja:tono===-1?-.77*baja:0)*fuerza-ecoCola)*(1-Math.exp(-dt*6));
+    };
     const ondula = (l, lado) => {
       if (!l.length) return;
-      const a = lado * (arco + (.058 + .028 * activity) * Math.sin(t * 3.8 + lado * .43));
+      const oscilacion=(.05+.028*activity)*Math.sin(t*3.8+lado*.43+.49*Math.sin(t*.78));
+      const a=lado*Math.max(-.40,Math.min(.40,arco+vibrisa+lado*contrapunto+oscilacion));
       const c = Math.cos(a) - 1, s = Math.sin(a);
       for (let j = 0; j < l.length; j += 2) {
         const i = l[j], w = l[j+1], ix = i*3;
@@ -572,7 +601,7 @@
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       if (turno > .001) aim.lerp(tmp.set(front.x - .59 * front.z, 0, front.z + .59 * front.x), turno * .88);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
-      if (vuelo) expresar(dt, mirada, viaje);
+      if (vuelo) { expresar(dt, mirada, viaje); resuena(dt,mirada); }
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
       // Durante el saludo, la velocidad de la órbita en reposo podría
       // orientar el hocico en dirección opuesta al vecino. Dar prioridad
@@ -633,8 +662,11 @@
       rumbo.set(0, 0, -1);
       for (let j = 1; j <= NB; j++) {
         const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s);
-        const a = Math.sin(s * 9.5 - ph) * h * .064 * e;
-        const b = Math.cos(s * 9.5 - ph * 1.1) * h * .032 * e;
+        // El golpe se extingue antes de las patas traseras. El paso
+        // siguiente mantiene la longitud exacta de cada segmento.
+        const respuesta=ecoCola*smooth((s-.47)/.53);
+        const a = Math.sin(s * 9.5 - ph) * h * (.064+.033*respuesta) * e;
+        const b = (Math.cos(s * 9.5 - ph * 1.1)*.032+.041*Math.max(0,respuesta))*h*e;
         Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b);
         roll[j] = (Math.sin(s * 9.5 - ph - .8) * .18 + banqueo * (1 - .7 * s)) * e;
         // La onda añadida después de resolver la cadena cambiaba la
