@@ -256,6 +256,12 @@ La ballena Sora transporta al grupo por siete losas sobre el Fuji con seis secue
 
 120 viajes y 9.044 cuadros simulados. Se verificaron los destinos en Chromium con WebGL, tacto simulado, foco y cuatro tamaños. Las 54 capturas se incluyen en la galería. Pendiente comprobar los viajes en Safari con mando real y escuchar el resultado en el dispositivo.
 
+## 2026-12-29 · [PR #917](https://github.com/bregmar/Kotodama/pull/917) · Fiesta · Katanas en la feria para premio, duelo y grupo
+
+Corta melocotones, sandías y mandarinas en diez tandas. Hay dos cortes, un premio por doble tajo y un talismán que conviene evitar. Gesto libre y línea de corte con un botón.
+
+750 partidas con reproducción de impulsos de CPU, umbrales de premio y empates. Incluye guía, capturas y desenlaces. Pendiente validar dificultad con niños y mandos físicos.
+
 ## 2026-12-28 · [PR #891](https://github.com/bregmar/Kotodama/pull/891) · Fiesta · El espejo de Kinkaku-ji, el último tren, los puentes del Fuji y los amuletos
 
 Kinkaku-ji abre una tercera sala con seis secuencias y pistas. El último tren de Shibuya lleva a dos islas nuevas y suma pasajeros y cuatro encargos. La floración del Fuji revela una ruta de jade sobre el lago con tres puentes alternos. El mercado flotante ofrece amuletos regionales con cupo individual en Ginkaku-ji y Kasuga.
