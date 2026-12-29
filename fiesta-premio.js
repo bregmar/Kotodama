@@ -213,7 +213,7 @@ const overlay = (p, top, low, title) => { const o = document.createElement('div'
     <div class="fzpc-lbl">${[['Inténtalo', `3 fichas`], ['¡Bien!', IT(low).n], ['¡Muy bien!', IT(top).n]].map(([a, b], k) => `<div class="z${k}"><em>${a}</em><b>${esc(b)}</b></div>`).join('')}</div>
     <div class="fzpc-meter"><div class="fzpc-tr"><i class="z0"></i><i class="z1"></i><i class="z2"></i><b class="fill"></b><s class="sh"></s></div><u class="mk"></u><span class="tk t1"></span><span class="tk t2"></span></div>
     <div class="fzpc-go"></div><div class="fzpc-seal"></div></div>
-  <div class="fzpc-tanu"><img src="img/fiesta/pj/tanuki-cut.webp" alt="" draggable="false"><div class="fzpc-say"><b>Tanuki</b><p></p></div></div>
+  <div class="fzpc-tanu"><img src="img/fiesta/pj-cut/tanuki-luz.webp" alt="" draggable="false"><div class="fzpc-say"><b>Tanuki</b><p></p></div></div>
 `;
   document.getElementById('fzov').appendChild(o);
   // en las orejas de la barra: pequeños emblemas de pedestal de color (sin emojis)

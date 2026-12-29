@@ -19,7 +19,7 @@ const handSVG = () => { const k = ++gid; return `<svg viewBox="0 0 100 120" aria
 <g stroke="#1d2340" stroke-width="7" stroke-linejoin="round" fill="#1d2340">${SH}<rect x="27" y="90" width="50" height="22" rx="6"/></g><g fill="url(#ktg${k})">${SH}</g>
 <g fill="none" stroke="#1d2340" stroke-width="2.6" stroke-linecap="round" opacity=".7"><path d="M45.5 47v8"/><path d="M58 51v8"/><path d="M68.5 57v7"/><path d="M28 64q6 10 14 10"/></g>
 <path d="M30 12q-1 14 0 26" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".9"/><rect x="27" y="90" width="50" height="22" rx="6" fill="url(#ktc${k})"/><path d="M31 97h42" stroke="#fff8" stroke-width="3" stroke-linecap="round"/></svg>`; };
-const TANU = 'img/fiesta/pj/tanuki-cut.webp';
+const TANU = 'img/fiesta/pj-cut/tanuki-luz.webp';
 
 const layer = () => { let l = document.getElementById('ktu'); if (!l) { l = document.createElement('div'); l.id = 'ktu'; document.body.appendChild(l); } return l; };
 const rectOf = (el) => { if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return null; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) return null; return r; };
@@ -230,9 +230,9 @@ G.KTUTO = { ctrls, gest, RULES, ruleTarget, reset: (pid) => { const d = db(); if
         <div class="ktp-mapa">${jardin()}
           <span class="ktp-peaje">Peaje de 5</span><span class="ktp-libre">Gratis</span>
           <span class="ktp-precio">${sello} <b>25</b> ${ficha}</span>
-          <span class="ktp-ficha"><img alt="" src="img/fiesta/pj/tanuki-cut.webp"></span>
+          <span class="ktp-ficha"><img alt="" src="img/fiesta/pj-cut/tanuki-luz.webp"></span>
           <div class="ktp-sello" aria-hidden="true">${sello}</div>
-          <div class="ktp-neko"><img src="img/fiesta/pj-cut/neko.webp" alt=""></div>
+          <div class="ktp-neko"><img src="img/fiesta/pj-cut/neko-luz.webp" alt=""></div>
         </div>
       </div>
       <div class="ktp-guia"><div aria-live="polite" aria-atomic="true" class="ktp-texto"></div>
@@ -319,7 +319,7 @@ G.KTUTO = { ctrls, gest, RULES, ruleTarget, reset: (pid) => { const d = db(); if
     fila.className = 'ktp-fila';
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'kx-more ktp-abrir';
-    b.innerHTML = '<img alt="" src="img/fiesta/pj/tanuki-cut.webp"><span>Cómo jugar</span>';
+    b.innerHTML = '<img alt="" src="img/fiesta/pj-cut/tanuki-luz.webp"><span>Cómo jugar</span>';
     b.querySelector('img').onerror = e => { e.target.remove(); b.classList.add('ktp-sin-img'); };
     b.onclick = () => practicar(b);
     mas.before(fila); fila.append(b, mas);

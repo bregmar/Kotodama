@@ -204,7 +204,7 @@ S.medalla = key => {
   foto.alt='';
   foto.onload=()=>{ if (foto.naturalWidth) medalla.classList.add('lista'); };
   foto.onerror=()=>medalla.remove();
-  foto.src=key==='tanuki' ? 'img/fiesta/pj/tanuki-cut.webp' : S.bust(key);
+  foto.src=key==='tanuki' ? 'img/fiesta/pj-cut/tanuki-luz.webp' : S.bust(key);
   medalla.appendChild(foto);
   return medalla;
 };
