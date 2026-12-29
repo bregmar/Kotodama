@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1011](https://github.com/bregmar/Kotodama/pull/1011) · Publicación de Kotodama 3.4
+
+Esta entrega integra #1006, #1007, #1008, #1009 y #1010. Incluye ocho matices de voz para los 18 personajes, reacciones en pantalla y conversaciones, los 86 ajustes individuales pendientes y una segunda revisión de otras 18 modalidades. [Cobertura por juego](docs/revision/fiesta-duelo467/COBERTURA.md).
+
+Se actualizan `sw.js` y `version.json` a v464. Se verificó la coincidencia del código del juego con las 230 pruebas superadas. En diez tableros se simularon 320 partidas de 25 rondas y 800 reanudaciones. En Chromium, la actualización desde 3.3 conservó un valor de prueba y el audio en caché. Arrancó 3.4 sin red con los 299 scripts y estilos accesibles y los 46 modificados idénticos al código local.
+
+**Para Claude.** Los cinco PR ya están incluidos en la publicación, sin necesidad de volver a aplicarlos. Quedan la revisión completa con modelos finales y sonido, la calibración de dificultad con familias y las sesiones largas con mandos y tacto en Safari físico.
+
 ## 2026-12-29 · [PR #1010](https://github.com/bregmar/Kotodama/pull/1010) · Fiesta · Afinar la puntería, la defensa y las parejas en 31 duelos, equipos y premios
 
 - Ajustes individuales en 16 duelos, los 8 juegos de equipo y 7 pruebas de premio. Se cubren 30 pendientes y se repasa Shuriken en pareja.
