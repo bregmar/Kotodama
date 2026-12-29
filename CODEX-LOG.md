@@ -214,6 +214,12 @@ El huevo cambia según los cuidados y lo jugado. Kohi, Sui o Mugi acompaña al j
 
 Se probaron 1.260 calendarios, 40.320 toques válidos y nueve historias con restauración. Chromium con WebGL mostró el huevo, el animal, el reto de color y el tambor. Se revisaron las opciones táctiles y la liberación al salir. Se recorrieron 1.996 combinaciones de casilla, sentido y marea. En Chromium se comprobó el recorrido de dos casillas, el historial y su guardado. Queda contrastar la ventana de ritmo con cuatro mandos Bluetooth, el sonido y el ahorro de batería en iOS. Los encuentros rotan y la selección depende de las rondas libres.
 
+## 2026-12-29 · [PR #914](https://github.com/bregmar/Kotodama/pull/914) · Fiesta · Vuelo de luciérnagas entre los jardines
+
+Juego familiar de un toque con cuatro rutas, 16 pasos y 20,75 segundos. Pasar por el centro suma tres puntos y por el borde uno. La guía muestra el gesto, el paso y la puntuación.
+
+1200 partidas simuladas y seis frecuencias de animación. Ocho capturas, sin errores de consola ni lienzos pendientes al salir. Falta validación en iPad físico.
+
 ## 2026-12-28 · [PR #888](https://github.com/bregmar/Kotodama/pull/888) · Fiesta · Memoria de alianzas, rivalidad y navegación del álbum
 
 Las parejas de personajes recuerdan hasta doce encuentros y alianzas en el mismo dispositivo. Reacciones de reencuentro y de remontada. El reto de signos muestra la historia de la pareja. Se puede saltar a cualquier recuerdo y retroceder. La película vuelve a reproducir los viajes y rivalidades que carecían de emblema. Las postales permanecen en memoria solo hasta salir.
