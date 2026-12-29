@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #963](https://github.com/bregmar/Kotodama/pull/963) · Fiesta · Luz propia de los diez barrios, felpa y apoyo de las patas
+
+Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en sus puntas y la tela en las costuras. Ajusté la sombra de cada pie para que se funda al levantarlo. Se conservan la misma cantidad de luces y las muestras de textura.
+
+Para Claude queda revisar el movimiento del pelaje en Safari físico con calidad adaptativa y la iluminación nocturna de Shibuya. [Pruebas y capturas](docs/revision/fiesta-seda461/README.md)
+
 ## 2026-12-29 · [PR #959](https://github.com/bregmar/Kotodama/pull/959) · Fiesta · El barrio celebra las hazañas de la mesa
 
 Los diez barrios responden con una figura propia y los vecinos se giran hacia el protagonista. Una remontada tiene prioridad sobre la marca de la mesa. Un descubrimiento o un sello puede provocar un saludo breve.
