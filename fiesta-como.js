@@ -356,7 +356,7 @@
     'g:farolhumo': ['Mantén {A}', 'Suelta en la línea'],
     'g:cucharon': ['Mira el cucharón', 'Pulsa {A} al pasar'],
     'g:campana': ['Pulsa {A} al cerrar', '4 faroles dan un gong'],
-    'g:ojos': ['Pinta con {DEDO}', 'Dentro del círculo'],
+    'g:ojos': ['Arrastra {DEDO}', 'Desde un lado del ojo'],
     'g:omikuji': ['Pulsa {A} con el gato', 'Con la nube espera'],
     'g:toriicielo': ['Mantén {A} para subir', 'Arco dorado +3'],
     'g:sensu': ['Sigue la flecha {LR}', '6 pliegues por abanico'],
