@@ -11,6 +11,7 @@ var GLSL=(()=>{ const N={float:1,vec2:2,vec3:3,vec4:4,int:1,bool:1}, sw=n=>['','
     const dec=(re,to)=>{s=s.replace(re,(a,t,l)=>{l.split(',').forEach(x=>{const m=x.trim().match(/^(\w+)\s*(?:\[\s*(\w+)\s*\])?$/);if(!m)return;let n=m[2];if(n&&isNaN(n)){const d=D.find(q=>q[0]===n);n=d?d[2]:n}to.push({t,n:m[1],a:n?+n:0})});return ''})};
     dec(/\buniform\s+(?:lowp\s+|mediump\s+|highp\s+)?(\w+)\s+([^;]+);/g,uni);dec(/\bvarying\s+(?:lowp\s+|mediump\s+|highp\s+)?(\w+)\s+([^;]+);/g,vary);if(vert)dec(/\battribute\s+(\w+)\s+([^;]+);/g,attr);
     s=s.replace(/^([ \t]*)const\s+(\w+)\s+(\w+)\s*=\s*([^;]+);/gm,(a,e,t,k,v,o)=>{let q=0;for(let i=0;i<o;i++){if(s[i]==='{')q++;if(s[i]==='}')q--}if(q)return a;D.push([k,'','('+v+')']);return ''});
+    for(const k in def)if(def[k]!==''&&def[k]!==true&&def[k]!==false&&!D.find(q=>q[0]===k))D.unshift([k,'',String(def[k])]);
     return {s:cuerpo(s).replace(/\bvoid\s+main\s*\(\s*(void)?\s*\)/,'void main_()'),D,uni,vary,attr} };
   const PRE=`#include <metal_stdlib>
 using namespace metal;
