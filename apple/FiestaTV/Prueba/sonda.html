@@ -1,0 +1,9 @@
+<!doctype html><meta name=viewport content="width=device-width"><body style="background:#224;color:#fff;font:28px sans-serif"><pre id=o></pre><script>
+const r={ua:navigator.userAgent,w:innerWidth,h:innerHeight,dpr:devicePixelRatio,pads:!!navigator.getGamepads,ptr:!!window.PointerEvent,ac:!!(window.AudioContext||window.webkitAudioContext),wasm:!!window.WebAssembly,sw:'serviceWorker'in navigator,speech:'speechSynthesis'in window};
+try{localStorage.t='1';r.ls=localStorage.t}catch(e){r.ls=''+e}
+for(const k of['webgl','webgl2']){try{const g=document.createElement('canvas').getContext(k);r[k]=g?g.getParameter(g.VERSION)+' '+g.getParameter(g.MAX_TEXTURE_SIZE):null;if(g){const x=g.getExtension('WEBGL_debug_renderer_info');r[k+'R']=x&&g.getParameter(x.UNMASKED_RENDERER_WEBGL)}}catch(e){r[k]=''+e}}
+let t=performance.now(),s=0;for(let i=0;i<3e7;i++)s=(s*31+i)|0;r.bucle30M=Math.round(performance.now()-t);
+try{eval('class A{#x=1;get y(){return this.#x?.z??2}};r.es=new A().y')}catch(e){r.es=''+e}
+let n=0,t0=performance.now();function f(){n++;if(performance.now()-t0<2000)requestAnimationFrame(f);else{r.fps=n/2;fin()}}requestAnimationFrame(f);
+function fin(){o.textContent=JSON.stringify(r,null,1);const m='SONDA '+JSON.stringify(r);try{webkit.messageHandlers.kotodama.postMessage(m)}catch(e){document.title=m}}
+</script>

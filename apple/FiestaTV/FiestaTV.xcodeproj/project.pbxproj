@@ -1,0 +1,30 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  F1E57A000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = "main.m"; path = "App/main.m"; sourceTree = "<group>"; };
+  F1E57A000000000000000030 = {isa = PBXBuildFile; fileRef = F1E57A000000000000000010; };
+  F1E57A000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "mandos.js"; path = "App/mandos.js"; sourceTree = "<group>"; };
+  F1E57A000000000000000031 = {isa = PBXBuildFile; fileRef = F1E57A000000000000000011; };
+  F1E57A000000000000000012 = {isa = PBXFileReference; lastKnownFileType = text.html; name = "sonda.html"; path = "Prueba/sonda.html"; sourceTree = "<group>"; };
+  F1E57A000000000000000032 = {isa = PBXBuildFile; fileRef = F1E57A000000000000000012; };
+  F1E57A000000000000000020 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+  F1E57A000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FiestaTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  F1E57A000000000000000002 = {isa = PBXGroup; children = (F1E57A000000000000000010, F1E57A000000000000000011, F1E57A000000000000000012, F1E57A000000000000000020, F1E57A000000000000000003); sourceTree = "<group>"; };
+  F1E57A000000000000000003 = {isa = PBXGroup; children = (F1E57A000000000000000001); name = Products; sourceTree = "<group>"; };
+  F1E57A000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F1E57A000000000000000030); runOnlyForDeploymentPostprocessing = 0; };
+  F1E57A000000000000000005 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (F1E57A000000000000000031, F1E57A000000000000000032); runOnlyForDeploymentPostprocessing = 0; };
+  F1E57A000000000000000006 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  F1E57A000000000000000007 = {isa = PBXNativeTarget; buildConfigurationList = F1E57A000000000000000009; buildPhases = (F1E57A000000000000000004, F1E57A000000000000000006, F1E57A000000000000000005); buildRules = (); dependencies = (); name = FiestaTV; productName = FiestaTV; productReference = F1E57A000000000000000001; productType = "com.apple.product-type.application"; };
+  F1E57A000000000000000008 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1540; }; buildConfigurationList = F1E57A000000000000000050; compatibilityVersion = "Xcode 14.0"; developmentRegion = es; hasScannedForEncodings = 0; knownRegions = (es, en, Base); mainGroup = F1E57A000000000000000002; productRefGroup = F1E57A000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (F1E57A000000000000000007); };
+  F1E57A000000000000000051 = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; SDKROOT = appletvos; TVOS_DEPLOYMENT_TARGET = 16.0; ONLY_ACTIVE_ARCH = YES; GCC_OPTIMIZATION_LEVEL = 0;}; name = Debug; };
+  F1E57A000000000000000052 = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; SDKROOT = appletvos; TVOS_DEPLOYMENT_TARGET = 16.0; }; name = Release; };
+  F1E57A000000000000000053 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = jp.kotodama.fiesta3d; PRODUCT_NAME = FiestaTV; TARGETED_DEVICE_FAMILY = 3; }; name = Debug; };
+  F1E57A000000000000000054 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = jp.kotodama.fiesta3d; PRODUCT_NAME = FiestaTV; TARGETED_DEVICE_FAMILY = 3; }; name = Release; };
+  F1E57A000000000000000050 = {isa = XCConfigurationList; buildConfigurations = (F1E57A000000000000000051, F1E57A000000000000000052); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  F1E57A000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (F1E57A000000000000000053, F1E57A000000000000000054); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+ };
+ rootObject = F1E57A000000000000000008;
+}

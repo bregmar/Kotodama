@@ -1,0 +1,14 @@
+name: Fiesta TV compila para tvOS
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apple/FiestaTV/**']
+permissions: { contents: read }
+jobs:
+  compilar:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: apple, persist-credentials: false }
+      - run: xcodebuild -project apple/FiestaTV/FiestaTV.xcodeproj -scheme FiestaTV -configuration Release -sdk appletvos -destination 'generic/platform=tvOS' CODE_SIGNING_ALLOWED=NO build

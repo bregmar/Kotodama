@@ -174,6 +174,17 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const read = key => { try { return localStorage.getItem(key) === '1'; } catch (_) { return false; } };
   const save = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch (_) {} };
   let enabled = read('kModoTV'), touch = read('kTVTactil'), panel = null;
+  // El marco ajusta el diseño antes de dibujar, sin reescalar el lienzo.
+  // Hasta un 6 % por borde. Una preferencia dañada no puede ocultar el menú.
+  const fit = (full, size) => ({ full: full === true,
+    size: Number.isInteger(size) ? Math.max(88, Math.min(100, size)) : 100 });
+  let saved = fit(false, 100), draft = null;
+  try {
+    const data = JSON.parse(localStorage.getItem('kTVMarco'));
+    if (data) saved = fit(data.full, data.size);
+  } catch (_) {}
+  const frameOn = () => enabled || !!draft;
+  const format = p => (p.full ? 'Pantalla' : '16:9') + ' · ' + p.size + ' %';
   const pads = () => {
     try { return Array.from(navigator.getGamepads?.() || []).filter(p => p && p.connected !== false).slice(0, 4); }
     catch (_) { return []; }
@@ -193,7 +204,11 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   </svg></div>`;
   const sync = () => {
     const list = pads();
-    root.classList.toggle('ktv-on', enabled);
+    root.classList.toggle('ktv-on', frameOn());
+    const view = draft || saved;
+    root.classList.toggle('ktv-full', frameOn() && view.full);
+    if (frameOn() && view.size !== 100) root.style.setProperty('--tv-scale', String(view.size / 100));
+    else root.style.removeProperty('--tv-scale');
     root.classList.toggle('ktv-pad', enabled && !touch && !!list.length);
     document.querySelectorAll('.ktv-open').forEach(b => {
       if (b.getAttribute('aria-pressed') === String(enabled)) return;
@@ -226,44 +241,138 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
       <p>Enlaza los mandos al iPad o iPhone por Bluetooth.</p></div></div>
       <div class="ktv-ports" aria-live="polite"></div><p class="ktv-tip"></p>
       <button class="ktv-touch" role="switch" aria-checked="${touch}">Mantener los botones táctiles con mando<i></i></button>
-      <button class="ktv-main btn">${enabled ? 'Desactivar modo TV' : 'Activar modo TV'}</button>
+      <div class="ktv-actions">
+        <button class="ktv-fit"><svg viewBox="0 0 32 26" aria-hidden="true"><path d="M10 2H2v7m20-7h8v7M2 17v7h8m12 0h8v-7M8 8h16v10H8z"/></svg><span>Ajustar imagen<small>${format(saved)}</small></span></button>
+        <button class="ktv-main btn">${enabled ? 'Desactivar modo TV' : 'Activar modo TV'}</button>
+      </div>
+    </section>
+    <section class="ktv-check" hidden>
+      ${screen}
+      <div class="ktv-border" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="ktv-guide">
+        <h2 id="ktv-tune">Ajustar imagen</h2>
+        <p class="ktv-side">Reduce el tamaño hasta ver las cuatro esquinas doradas en la tele.</p>
+        <p class="ktv-up">Gira el dispositivo en horizontal para ver las cuatro esquinas.</p>
+      </div>
+      <div class="ktv-adjust">
+        <div class="ktv-modes" role="group" aria-label="Proporción">
+          <button data-fit="wide">TV 16:9</button>
+          <button data-fit="full">Usar pantalla</button>
+        </div>
+        <p id="ktv-about"></p>
+        <div class="ktv-scale">
+          <button data-fit="minus" aria-label="Reducir tamaño">−</button>
+          <div><output aria-live="polite"></output><div class="ktv-meter" aria-hidden="true"></div></div>
+          <button data-fit="plus" aria-label="Aumentar tamaño">+</button>
+        </div>
+        <div class="ktv-last">
+          <button data-fit="cancel">Cancelar</button>
+          <button data-fit="reset">Restablecer</button>
+          <button data-fit="apply">${enabled ? 'Guardar' : 'Activar y guardar'}</button>
+        </div>
+      </div>
     </section>`;
     document.body.appendChild(el);
     sync();
     const main = el.querySelector('.ktv-main'), option = el.querySelector('.ktv-touch');
+    const setup = el.querySelector('.ktv-panel'), tune = el.querySelector('.ktv-check');
+    const start = el.querySelector('.ktv-fit'), cancel = tune.querySelector('[data-fit=cancel]');
+    const focus = b => {
+      b.focus({preventScroll:true});
+      if (pads().length) G.GP.setFocus(b);
+      else b.scrollIntoView({block:'nearest'});
+    };
     const close = () => {
       removeEventListener('keydown', keys, true);
       el.remove(); panel = null;
-      if (opener.isConnected) { opener.focus({preventScroll:true}); if (pads().length) G.GP.setFocus(opener); }
+      if (opener.isConnected) focus(opener);
+    };
+    const apply = on => {
+      enabled = on; save('kModoTV', enabled);
+      sync(); close();
+      window.dispatchEvent(new Event('resize'));
+      K.toast?.(enabled ? (innerWidth > innerHeight ? 'Modo TV · ' + format(saved) : 'Gira el dispositivo para ver el modo TV') : 'Modo TV desactivado');
+    };
+    const show = () => {
+      sync();
+      for (const b of tune.querySelectorAll('.ktv-modes button')) {
+        b.setAttribute('aria-pressed', String((b.dataset.fit === 'full') === draft.full));
+      }
+      tune.querySelector('#ktv-about').textContent = draft.full
+        ? 'El juego se adapta a tu pantalla. AirPlay puede añadir franjas en la TV.'
+        : 'Formato panorámico de TV. Para aprovechar todo el móvil, elige Usar pantalla.';
+      tune.querySelector('output').value = draft.size + ' %';
+      tune.style.setProperty('--ktv-level', ((draft.size - 88) / 12 * 100) + '%');
+      for (const b of tune.querySelectorAll('.ktv-scale button')) {
+        b.classList.toggle('at-limit', draft.size === (b.dataset.fit === 'minus' ? 88 : 100));
+      }
+    };
+    // Volver descarta el ensayo sin modificar la preferencia del dispositivo.
+    const page = editing => {
+      setup.hidden = editing;
+      tune.hidden = !editing;
+      el.classList.toggle('ktv-preview', editing);
+      el.setAttribute('aria-labelledby', editing ? 'ktv-tune' : 'ktv-title');
+      el.scrollTop = 0;
+      if (editing) {
+        draft = {...saved}; show();
+        focus(tune.querySelector('[aria-pressed=true]'));
+      } else {
+        draft = null; sync(); focus(start);
+      }
+    };
+    start.onclick = () => page(true);
+    const adjust = delta => {
+      draft = fit(draft.full, draft.size + delta); show();
+    };
+    tune.onclick = e => {
+      switch (e.target.closest('button')?.dataset.fit) {
+        case 'wide': draft.full = false; show(); break;
+        case 'full': draft.full = true; show(); break;
+        case 'minus': adjust(-1); break;
+        case 'plus': adjust(1); break;
+        case 'reset': draft = fit(false, 100); show(); break;
+        case 'cancel': page(false); break;
+        case 'apply':
+          saved = draft; draft = null;
+          try { localStorage.setItem('kTVMarco', JSON.stringify(saved)); } catch (_) {}
+          apply(true); break;
+      }
     };
     const keys = e => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
-      if (e.key === 'Tab') {
-        const controls = [...el.querySelectorAll('button')], i = controls.indexOf(document.activeElement);
+      const k = e.key;
+      if (k === 'Escape') { e.preventDefault(); if (!e.repeat) (draft ? cancel.click() : close()); }
+      else if (draft && ['+', '=', '-'].includes(k)) { e.preventDefault(); adjust(k === '-' ? -1 : 1); }
+      else if (k === 'Tab' || k.startsWith('Arrow')) {
         e.preventDefault();
-        controls[(i + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus();
+        const controls = [...(draft ? tune : setup).querySelectorAll('button')];
+        if (k === 'Tab') {
+          const i = controls.indexOf(document.activeElement);
+          focus(controls[(i + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]);
+        } else {
+          const gp = G.GP;
+          if (!controls.includes(gp.focus()) && controls.includes(document.activeElement)) gp.setFocus(document.activeElement);
+          gp.move(Number(k === 'ArrowRight') - Number(k === 'ArrowLeft'), Number(k === 'ArrowDown') - Number(k === 'ArrowUp'), controls);
+          const next = gp.focus();
+          if (controls.includes(next)) next.focus({preventScroll:true});
+          if (!pads().length) gp.setFocus(null);
+        }
       }
       e.stopPropagation();
     };
     addEventListener('keydown', keys, true);
     el.querySelector('.ktv-close').onclick = close;
-    el.onclick = e => { if (e.target === el) close(); };
+    el.onclick = e => { if (!draft && e.target === el) close(); };
     option.onclick = () => {
       touch = !touch; save('kTVTactil', touch);
       option.setAttribute('aria-checked', String(touch));
       sync();
     };
-    main.onclick = () => {
-      enabled = !enabled; save('kModoTV', enabled);
-      close(); sync();
-      window.dispatchEvent(new Event('resize'));
-      K.toast?.(enabled ? (innerWidth > innerHeight ? 'Modo TV activo · 16:9' : 'Gira el dispositivo para ver el modo TV') : 'Modo TV desactivado');
-    };
-    main.focus({preventScroll:true});
-    if (pads().length) G.GP.setFocus(main);
+    main.onclick = () => apply(!enabled);
+    focus(main);
   };
   K.tv = {
-    frame() { return enabled && innerWidth > innerHeight ? document.body.getBoundingClientRect() : null; },
+    frame() { return frameOn() && innerWidth > innerHeight ? document.body.getBoundingClientRect() : null; },
     // Las capas sobre el juego usan el origen del marco. Los eventos del
     // puntero siguen en coordenadas de la ventana, sin esta conversión.
     rect(el, frame = this.frame()) {
