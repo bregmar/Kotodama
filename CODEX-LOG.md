@@ -168,12 +168,6 @@ Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales 
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
-## 2026-12-29 · [PR #926](https://github.com/bregmar/Kotodama/pull/926) · Fiesta · Retrato y nombre en la pista de cada jugador
-
-Señales de ubicación en las 32 pruebas originales de Arcade, Katana en la feria, Duelo de katanas, Jardín de luciérnagas y El patio de los faroles. Se incluyen las posiciones para las tres nuevas minas al añadirlas al catálogo. Cada jugador aparece con su nombre y su color en la zona asignada. Las señales se retiran al empezar y reutilizan los retratos del juego.
-
-Comprobaciones en Chromium con las cuatro orillas, las parejas y las pistas. Queda validar la legibilidad a distancia en televisión e iPad y las partidas con invitados físicos. Comparativas en docs/revision/fiesta-sitios457.
-
 ## 2026-12-29 · [PR #903](https://github.com/bregmar/Kotodama/pull/903) · Fiesta · Siluetas limpias en las fotos de los 19 personajes
 
 Las fotos de personaje y las composiciones de equipos usan una exportación WebGL con fondo transparente y encuadre individual. Se conservan las zonas de pelo blanco, las hojas de Kodama y los bigotes de Hakuryu. La ruta cambia para renovar la caché anterior.
@@ -263,6 +257,12 @@ Cada tablero tiene su propio motivo de victoria. Los focos se reparten entre la 
 El huevo cambia según los cuidados y lo jugado. Kohi, Sui o Mugi acompaña al jugador. El festival suma ocho pulsos por persona, con tres ritmos y fuegos de premio. El mundo de tinta permite recuperar los colores y elegir entre protección y avance, sin saltarse peajes, rivales ni templos. Se amplía el catálogo de recuerdos.
 
 Se probaron 1.260 calendarios, 40.320 toques válidos y nueve historias con restauración. Chromium con WebGL mostró el huevo, el animal, el reto de color y el tambor. Se revisaron las opciones táctiles y la liberación al salir. Se recorrieron 1.996 combinaciones de casilla, sentido y marea. En Chromium se comprobó el recorrido de dos casillas, el historial y su guardado. Queda contrastar la ventana de ritmo con cuatro mandos Bluetooth, el sonido y el ahorro de batería en iOS. Los encuentros rotan y la selección depende de las rondas libres.
+
+## 2026-12-29 · [PR #926](https://github.com/bregmar/Kotodama/pull/926) · Fiesta · Retrato y nombre en la pista de cada jugador
+
+Señales de ubicación en las 32 pruebas originales de Arcade, Katana en la feria, Duelo de katanas, Jardín de luciérnagas y El patio de los faroles. Se incluyen las posiciones para las tres nuevas minas al añadirlas al catálogo. Cada jugador aparece con su nombre y su color en la zona asignada. Las señales se retiran al empezar y reutilizan los retratos del juego.
+
+Comprobaciones en Chromium con las cuatro orillas, las parejas y las pistas. Queda validar la legibilidad a distancia en televisión e iPad y las partidas con invitados físicos. Comparativas en docs/revision/fiesta-sitios457.
 
 ## 2026-12-29 · [PR #914](https://github.com/bregmar/Kotodama/pull/914) · Fiesta · Vuelo de luciérnagas entre los jardines
 
