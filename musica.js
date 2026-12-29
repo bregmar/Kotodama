@@ -50,6 +50,7 @@
   // Brillo (dB), ganancia relativa y tiempo de entrada. Los efectos de voz,
   // fanfarria y el silencio del usuario siguen teniendo prioridad sobre la escena.
   const planos = {
+    tinta: [-12,.14,.14], pixel: [-7,0,.12], cielo: [2,.08,.21], agua: [-16,.09,.25],
     travesia: [-1.8,.68,.17], paseo: [0,1,.32], final: [1.6,1,.3], reloj: [1,.83,.09],
     dialogo: [-4,.42,.04], frase: [-2.5,.58,.025], pausa: [-5,.21,.08],
     mapa: [-3,.64,.19], elegir: [-1.6,.69,.1], reglas: [-2.5,.61,.12],
@@ -57,14 +58,19 @@
   };
   let plano = 'paseo', junto = false, dinamica = true;
   try { dinamica = localStorage.getItem('kFzMezcla') !== '0'; } catch (_) {}
+  // El motor de ambientes publica la orquestación sólo al poder tocarla.
+  // Así no se silencia el tablero si falta audio o el usuario lo desactivó.
+  const mundo = S => dinamica && S?.st?.partitura || '';
   const situacion = (S, tabla) => {
     if (dinamica && S && window.kPause?.paused) return 'pausa';
     const ov = document.getElementById('fzov');
+    if (mundo(S) && document.querySelector('.fxa[data-m="pausa"]')) return 'pausa';
     if (ov?.querySelector('.fz-host, .fz-recuerdo')) return 'dialogo';
     if (K.VOZ?.hablando?.()) return 'frase';
     if (ov?.querySelector('.fz-clock.hurry')) return 'reloj';
     if (!S) return 'paseo';
     if (dinamica) {
+      if(mundo(S) && planos[mundo(S)])return mundo(S);
       if(S.st?.finTravesia && S.st.render2)return 'travesia';
       // Los paneles viven al lado del lienzo, fuera de fzov.
       const panel = document.querySelector('.fzr-ov, .fz-mpov, .fz-fork, .fz-bolsa');
@@ -86,12 +92,13 @@
     if (!S && !c?.eq) { junto = false; plano = 'paseo'; return plano; }
     const tabla = c?.k !== 'duelo' && c?.k !== 'minijuego';
     plano = situacion(S, tabla);
-    if (!c?.eq || c.modo === plano) return plano;
+    const escena=mundo(S);
+    if (!c?.eq || (c.modo===plano && c.escena===escena)) return plano;
     const [brillo, nivel, entrada] = planos[plano], t = c.g.context.currentTime;
     const salida = c.modo && planos[c.modo][1] < nivel;
-    c.modo = plano;
+    c.modo = plano;c.escena=escena;
     c.eq.gain.setTargetAtTime(brillo, t, salida ? .24 : .13);
-    c.ambiente.gain.setTargetAtTime(nivel, t, salida ? .25 : entrada);
+    c.ambiente.gain.setTargetAtTime(escena?0:nivel, t, salida ? .25 : entrada);
     return plano;
   };
   const start = async (k) => {
@@ -114,7 +121,8 @@
     frase: () => mezclar(cur),
     planoFiesta: () => mezclar(cur),
     // Los tableros con acompañamiento sintetizado leen el nivel ya calculado.
-    nivelFiesta: () => dinamica ? planos[plano][1] * level() : 1,
+    nivelFiesta: () => mundo(G_fz()) ? 0 : dinamica ? planos[plano][1] * level() : 1,
+    nivelMundo: () => !allowed() || !dinamica ? 0 : level(),
     get on() { return on; },
     set(v) { on = !!v; try { localStorage.setItem('kotodama_mus', on ? '1' : '0'); } catch (e) { } if (!on) { stopCur(.4); } else if (want) start(want); },
     // zona(k): cambia a ese tema con fundido (o lo apaga con null). Devuelve true si hay tema para esa zona.
