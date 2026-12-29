@@ -1,7 +1,7 @@
 ## Cambios
 
 - `caras.js` y `fiesta.js` siguen los ojos de cada modelo y adaptan ilusión, apuro, frustración, llanto, estupor y desgana. Los párpados también cierran los dibujos del iris. El jabalí conserva el tono ámbar al desanimarse y al sorprenderse. Se cubre el blanco de los ojos en el cierre de Fénix y Tengu.
-- `fiesta-resultados.js` acerca la cámara, reserva sitio para la cresta y el puño y baja la mirada de cámara en el samurái. El cierre de los dos ojos acompaña el gesto al perder y la sonrisa de recuperación ya no provoca un guiño. La gota de susto nace sobre la frente. La de apuro se desliza bajo el ojo. Si no se pueden situar los ojos se omite el trazo.
+- `fiesta-resultados.js` acerca la cámara, reserva sitio para la cresta y el puño y baja la mirada de cámara en el samurái. El cierre de los dos ojos acompaña el gesto al perder y la sonrisa de recuperación ya no provoca un guiño. El retrato permanece animado 1,5 segundos más. El parpadeo conserva su duración y «Seguir» sigue disponible. La gota de susto nace sobre la frente. La de apuro se desliza bajo el ojo. Si no se pueden situar los ojos se omite el trazo.
 - `tools/fiesta-manpu458.js` prueba el anclaje, la zona libre de los párpados y la rotación de las reacciones. El azar de la partida queda separado de los gestos.
 
 ## Pruebas

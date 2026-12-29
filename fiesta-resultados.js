@@ -1160,6 +1160,21 @@ const manpu = (c,lado,r,t,tipo=0) => {
   c.restore();
 };
 
+// El rostro se mantiene en movimiento entre el arranque y el parpadeo.
+// Dos rampas de 80 ms enlazan el gesto con su velocidad normal.
+const extraRetrato = 1.5;
+const compasRetrato = segundos => {
+  const inicio=.30, fin=.56, rampa=.08;
+  if(segundos<=inicio)return segundos;
+  if(segundos>=fin+extraRetrato)return segundos-extraRetrato;
+  const avance=segundos-inicio, resto=fin+extraRetrato-segundos;
+  const lento=(fin-inicio-rampa)/(fin-inicio+extraRetrato-rampa);
+  const borde=t=>t-(1-lento)*t*t/(2*rampa);
+  if(avance<rampa)return inicio+borde(avance);
+  if(resto<rampa)return fin-borde(resto);
+  return inicio+borde(rampa)+(avance-rampa)*lento;
+};
+
 const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
@@ -1232,7 +1247,10 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         duo=null;
       }
       for (const f of lista) {
-        const t = (ahora - inicio - f.espera) / 1000;
+        const segundos = (ahora - inicio - f.espera) / 1000;
+        const rostro = compasRetrato(segundos);
+        // Los saludos, sonidos y efectos de victoria conservan el ritmo del clip corporal.
+        const t = f.animo ? rostro : segundos;
         if (t < 0) { seguir = true; continue; }
         if (f.fin) continue;
         const { u, modelo, gesto, caja, canvas, ctx } = f;
@@ -1262,7 +1280,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
             else if (f.felicita && u.has?.('orgullo')) u.act('orgullo',1.38);
             else if (!saluda && !f.animo && u.has?.('bow') && ['samurai','monje','geisha'].includes(u.pj)) u.act('bow', 1.12);
           }
-          if (u.mood) u.mood(caraPodio(f.tinta,gesto), gana ? 1.86 : saluda ? 1.5 : .76);
+          if (u.mood) u.mood(caraPodio(f.tinta,gesto), (gana ? 1.86 : saluda ? 1.5 : .76) + (gana || saluda || f.animo ? extraRetrato : 0));
         }
         // Anticipación, impulso a los 590 ms y reposo. El encuadre
         // acompaña al brazo hasta que pasa el acento del clip de 1,6 s.
@@ -1317,8 +1335,8 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         sol.position.set(Math.sin(angulo - .69), 1.05, Math.cos(angulo - .69));
         borde.position.set(Math.sin(angulo + 2.29), .64, Math.cos(angulo + 2.29));
         borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo);
-        const instante=t-(f.animo?.demora||0);
-        const tinta=f.tinta===1?curva((t-.21)/.17)*(1-curva((t-.63)/.24)):
+        const instante=rostro-(f.animo?.demora||0);
+        const tinta=f.tinta===1?curva((t-.21)/.17)*(1-curva((rostro-.63)/.24)):
           curva((instante-.083)/.10)*(1-curva((instante-.48)/.21));
         u.vigneta?.(f.tinta,tinta,f.animo?.signo||1);
         escena.children.push(modelo);
@@ -1361,7 +1379,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
           if (u.flyer) caja.classList.add('fzr-alado');
           caja.classList.add('fzr-vivo');
         }
-        f.fin = t >= (gana ? 1.78 : 1.58);
+        f.fin = segundos >= (gana ? 1.78 : 1.58) + extraRetrato;
         if (f.fin) devolver(f);
         else seguir = true;
       }

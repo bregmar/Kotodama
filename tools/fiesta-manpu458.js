@@ -2,7 +2,15 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const src=fs.readFileSync('fiesta-resultados.js','utf8');
-const {emocionPodio,anclarSigno,manpu,caraPodio}=new Function(src.slice(src.indexOf('// Cada participante alterna'),src.indexOf('const retratos ='))+'return {emocionPodio,anclarSigno,manpu,caraPodio};')();
+const {compasRetrato,emocionPodio,anclarSigno,manpu,caraPodio}=new Function(src.slice(src.indexOf('// Cada participante alterna'),src.indexOf('const retratos ='))+'return {compasRetrato,emocionPodio,anclarSigno,manpu,caraPodio};')();
+// El gesto gana 1,5 s de lectura sin saltos ni fotogramas congelados.
+for(let i=1;i<=3400;i++){
+  const t=i/1000, gesto=compasRetrato(t);
+  const delta=gesto-compasRetrato(t-.001);
+  assert(delta>0 && delta<=.001001);
+  if(t<=.30)assert.equal(gesto,t);
+  if(t>=2.06)assert(Math.abs(gesto-t+1.5)<1e-9);
+}
 for(const pj of ['kappa','neko','tengu','samurai','hakuryu','fenix']){
   const p={c:{pj}},tipos=new Set();
   for(let i=0;i<8;i++)tipos.add(emocionPodio(p,false,false,{estilo:0}));
@@ -65,8 +73,8 @@ for(const id of Object.keys(taller().estado.miradaViva)){
   for(let estilo=0;estilo<4;estilo++)for(const hz of [30,60,120]){
     const s=taller(),{cara,pupila,pesos}=s.crear(id), r={estilo,signo:1,demora:.06};
     let cerrado=0;
-    for(let i=0;i<hz*2;i++){
-      const t=i/hz;
+    for(let i=0;i<hz*3.5;i++){
+      const t=compasRetrato(i/hz);
       consuelo(r,t,curva);
       s.avanzar(1/hz);
       cara.tick(1/hz,t<.88?['ilusion','sad','sad','angry'][estilo]:'smile',null,r);
