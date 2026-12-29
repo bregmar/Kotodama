@@ -109,6 +109,7 @@ function puente(S,origen,meta){
 }
 function restaurar(S){
   if(mapa(S)!=='chureito'||S.mec?.pasajes?.id!=='floracion')return;
+  G.FZ_SORA?.actualizar(S);
   let v=caminos.get(S);
   if(!v){
     if(!G.FZ_FX2||!extremos.every(par=>par.every(k=>S.pts?.[k]&&S.prv?.[k])))return;
@@ -209,14 +210,18 @@ async function turno(i,A){
       S.mec.pasajes={id:pasaje.id,ronda:S.round,op,aviso:S.round,viajero:i};
       if(pasaje.id==='mercado')S.mec.pasajes.compras={[i]:op};
       if(pasaje.bitacora)S.mec.pasajes.itinerario=pasaje.bitacora;
-      if(pasaje.id==='floracion')restaurar(S);
+      if(pasaje.id==='floracion'){
+        if(localStorage.kFzHorizonte!=='0'){
+          G.FZ_SORA?.abrir(S,i,!!pasaje.bitacora?.ballena?.embarque);
+        }
+        restaurar(S);
+      }
       return true;
     };
     pasaje.volver=(a,op)=>{
       const diario=pasaje.bitacora;
       // Un solo premio por persona. Los gatos cambian las fichas del
       // billete por un don del barrio, que nunca se acumula con otro igual.
-      if(diario?.ballena?.aciertos===3)S.pl.forEach(p=>p.impulsoRuta=true);
       if(diario?.gatos?.premio){
         S.pl.forEach(p=>p[diario.gatos.premio===1?'impulsoRuta':'abrigoRuta']=true);
         a.hud();a.focus(i);return;
@@ -231,7 +236,7 @@ async function turno(i,A){
         S.pl.forEach((_,j)=>a.addF(j,2));
       if(pasaje.id==='nocturno'&&pasaje.bitacora?.auxilio&&op!==pasaje.acierto)
         S.pl.forEach((_,j)=>a.addF(j,1));
-      a.hud();a.focus(i);
+      a.hud();if(!G.FZ_SORA?.activo(S,i))a.focus(i);
     };
     // Una sesión que ya perdió un contexto conserva todas las decisiones
     // sin crear otro paisaje. La ruta sobre el tablero sigue siendo jugable.
