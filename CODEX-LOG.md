@@ -1,5 +1,15 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1004](https://github.com/bregmar/Kotodama/pull/1004) · Shibuya se convierte en Arcade por franjas
+
+Un desfile de zorros de neón abre paso a la ciudad pixelada. Respeta la transición corta, la reanudación y la posición de cada ficha.
+
+Cambios en `fiesta-pixel-ciudad.js`, `fiesta-pixel.js`, `tools/fiesta-invasion466.js`. [Antes y después](docs/revision/fiesta-invasion466/README.md). Entrada, movimiento reducido, reanudación, salida y retirada del recorte del lienzo.
+
+Para Claude, revisar el cambio 11 de 11 sobre `codex/fiesta-guardian466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+[Galería de los once cambios y resultados combinados](docs/revision/fiesta-466/README.md). Pasaron 223 comprobaciones. Se simularon 320 partidas de 25 rondas y 800 reanudaciones sin gráficos ni audio. El banco de Chromium verificó por separado 1.260 muestras de voz en dos idiomas.
+
 ## 2026-12-29 · [PR #1003](https://github.com/bregmar/Kotodama/pull/1003) · El guardián del espejo de Kinkaku-ji
 
 El dragón emerge entre las carpas, cruza delante del pabellón y se sumerge antes de completar el giro. La partida sigue aunque el modelo no llegue a tiempo.
