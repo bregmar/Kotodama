@@ -46,7 +46,7 @@ El ensayo completo toma cinco instantes de cada clip disponible en reposo, march
 | Excesos en Geisha | 555 | 378 |
 | Excesos en Tengu | 0 | 0 |
 
-En 32 796 aristas de ambas manos, la desviación relativa máxima al girar la muñeca fue del 13,08 % frente al límite del 15 %. Los 583 vértices de apoyo de Neko conservaron su carga en la pata correcta. La prueba de contacto a 0,60 y 0,64 s dejó una distancia máxima del 2,19 % de la altura del modelo entre vértices de mano muestreados.
+En 32 762 aristas de ambas manos, la desviación relativa máxima al girar la muñeca fue del 13,08 % frente al límite del 15 %. Los 583 vértices de apoyo de Neko conservaron su carga en la pata correcta. La prueba de contacto a 0,60 y 0,64 s dejó una distancia máxima del 2,19 % de la altura del modelo entre vértices de mano muestreados.
 
 Para repetir la prueba rápida desde la raíz, usar `node tools/fiesta-manos462.js`. Para los 17 modelos y sus 136 parejas, añadir `--completa`. Para comparar con otra copia del repositorio, añadir también `--base ../entrega461`.
 
