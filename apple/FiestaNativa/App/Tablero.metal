@@ -39,7 +39,7 @@ fragment half4 fTablero(Sal i [[stage_in]], bool frente [[front_facing]], consta
   if (!plano) { float3 n = normalize(i.n); if (!frente) n = -n; float3 v = normalize(C.ojo.xyz - i.w), l = C.sol.xyz, h = normalize(l + v); float nl = saturate(dot(n, l)), s = nl > 0 ? luzSol(SF, SV, i.s) : 0; float ru = max(.08, float(i.e.a)), g = mix(180., 6., sqrt(ru));
     float3 amb = mix(C.suelo.rgb, C.cielo.rgb, n.y * .5 + .5); float3 luz = amb + C.solC.rgb * nl * s + C.ladoC.rgb * saturate(dot(n, C.lado.xyz));
     c = c * luz + C.solC.rgb * s * nl * pow(saturate(dot(n, h)), g) * (1 - ru) * .35 + C.cielo.rgb * pow(1 - saturate(dot(n, v)), 4.) * .06; }
-  c += float3(e); return half4(cod(aces(sinNiebla ? c : conNiebla(c, i.w, C), C.aj.y)), b.a);
+  c += float3(e); return half4(half3(sinNiebla ? c : conNiebla(c, i.w, C)), b.a);
 }
 fragment half4 fMar(Sal i [[stage_in]], constant Cuadro &C [[buffer(1)]], constant Mar &M [[buffer(2)]], depth2d<float> SF [[texture(1)]], depth2d<float> SV [[texture(2)]]) {
   float t = C.aj.x; float2 p = i.w.xz; float2 g = 0; for (int k = 0; k < 5; k++) { float a = k * 1.9 + .4, f = .55 + k * .62; float2 d = float2(cos(a), sin(a)); g += d * cos(dot(p, d) * f + t * (.7 + k * .23) + sin(p.x * .3 + k)) * (.085 / (1 + k * .35)); }
@@ -47,5 +47,5 @@ fragment half4 fMar(Sal i [[stage_in]], constant Cuadro &C [[buffer(1)]], consta
   float3 ci = mix(M.horizonte.rgb, M.medio.rgb, smoothstep(0., .3, r.y)); ci = mix(ci, M.cenit.rgb, smoothstep(.3, .95, r.y));
   float orilla = 1 - smoothstep(18., 34., length(p - float2(2, -2))); float3 c = mix(M.hondo.rgb, M.bajo.rgb, saturate(orilla * .75 + .12 + g.x * 1.1)); float s = luzSol(SF, SV, C.sombra * float4(i.w, 1));
   c = mix(c * (.55 + .45 * s), ci, fr * .8) + C.solC.rgb * pow(saturate(dot(r, C.sol.xyz)), 220.) * 1.4 * s; float esp = smoothstep(.105, .16, g.x + g.y); c += esp * .22 * orilla;
-  return half4(cod(aces(conNiebla(c, i.w, C), C.aj.y)), 1);
+  return half4(half3(conNiebla(c, i.w, C)), 1);
 }
