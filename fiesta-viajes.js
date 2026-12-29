@@ -94,7 +94,7 @@ function planes(S,i,id){
     return {texto:puede?'Tienes '+saldo+' fichas. Con el sello te quedan '+(saldo-precio)+'.':
       'Te faltan '+(precio-saldo)+' fichas para el sello. El viaje a la cima es gratis.',
       opciones:['Sello · '+precio+' fichas','Ir a la cima'],bloqueos:[!puede,false],precio,
-      resultados:['Goshuin del alba','Rumbo a la cima'],auto:puede?0:1};
+      resultados:['Goshuin del alba','A un paso del templo'],auto:puede?0:1};
   }
   if(id==='nara')return {texto:p.senbei?'Si le das tus galletas, recibirás un goshuin.':
     'Vuelve con galletas de un puesto para ganar el sello.',
@@ -169,8 +169,8 @@ async function salida(i,A,id,plan,op){
   if(!op&&id==='yuki')G.FZ_MECA.defs.zojoji.refresh(S);
   if(!op&&id==='hotaru')S.mecX.mantoro?.(S.mecX.L[plan.at].position);
   if((id==='fuji'&&op)||(id==='shibuya'&&!op)){
-    const w=G.FZ_S2?.W?.shibuya;
-    const to=id==='fuji'?S.scn.rope.to:S.rev?w.trainBack:w.trainTo;
+    const fuji=id==='fuji';
+    const to=G.FZ_TK.antesDelTemplo(S,i,fuji?S.scn.rope.to:G.FZ_S2.W.shibuya.trainTo,fuji?1:2);
     if(S.nodes[to]){p.pos=to;p.hist=[];p.out=0;}
   }
   if((id==='kyoto'||id==='shishi')&&!op){

@@ -1145,7 +1145,7 @@ const event = async (i, A, n) => { const S = A.S, p = S.pl[i], st = S.st, SB = S
     A.act(p.obj, 'cheer', 1.4); A.addF(i, 6); A.hud(); return; }
   if (n.ev === 'tren') {
     const w=X.W.shibuya;
-    await expreso(i,A,S.rev?w.trainBack:w.trainTo);
+    await expreso(i,A,G.FZ_TK.antesDelTemplo(S,i,w.trainTo,2));
   } else await corriente(i,A,true);
   if(activo(S)){A.addF(i,2);A.hud();}
 };
