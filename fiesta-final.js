@@ -328,11 +328,22 @@ const buildStage = (st, bi) => { const TH = T(); const sc = st.newScene(); st.es
   const kh = kohakuTex(), kh2 = kohakuTex(); kh2.repeat.set(4, 1); const skirt = new TH.MeshStandardMaterial({ map: kh, roughness: .85 }), skirt2 = new TH.MeshStandardMaterial({ map: kh2, roughness: .85 });
   const top = new TH.MeshStandardMaterial({ map: woodTex(), roughness: .55 }), dark = new TH.MeshStandardMaterial({ color: 0x1a1008, roughness: .6 });
   const base = new TH.Mesh(new TH.BoxGeometry(15, STAGE_Y, 7.5), [skirt2, skirt2, top, dark, skirt, skirt]); base.position.set(0, STAGE_Y / 2, -.5); base.receiveShadow = true; base.castShadow = true; sc.add(base);
-  const lip = new TH.Mesh(new TH.BoxGeometry(15.3, .12, 7.8), new TH.MeshStandardMaterial({ color: 0x2a1408, roughness: .4 })); lip.position.set(0, STAGE_Y + .02, -.5); lip.receiveShadow = true; sc.add(lip);
+  // La tapa quedaba por encima del entablado y lo ocultaba por completo.
+  const barniz=top.clone();
+  barniz.roughness=.41;
+  barniz.emissiveMap=top.map;
+  barniz.emissive.set(0x92472d);
+  barniz.emissiveIntensity=.34;
+  const lip = new TH.Mesh(new TH.BoxGeometry(15.3, .12, 7.8), barniz); lip.position.set(0, STAGE_Y + .02, -.5); lip.receiveShadow = true; sc.add(lip);
   for (let k = 0; k < 3; k++) { const s = new TH.Mesh(new TH.BoxGeometry(4.2, STAGE_Y * (k + 1) / 4, .45), top); s.position.set(0, STAGE_Y * (k + 1) / 8, 3.6 - k * .45 + .45); s.receiveShadow = true; sc.add(s); }
   // biombo dorado de 6 hojas en zigzag
   const id = G.FZ_BOARDS?.[bi]?.id;
   const pintura = tinta() && estampas[id];
+  for(const tela of [skirt,skirt2]){
+    tela.emissiveMap=tela.map;
+    tela.emissive.set(0xffc595);
+    tela.emissiveIntensity=.21;
+  }
   // Las seis hojas comparten una textura y ajustan sus coordenadas UV.
   const t = tex(pintura ? paisajeFinal(id) : byobuTex()), bw = 2.25, bh = 4.4;
   const lienzo = pintura ? new TH.MeshBasicMaterial({map:t}) :
@@ -639,6 +650,22 @@ function formacion(id,i,a){
 }
 // Compañía de barrio. Un lote para los músicos y otro para las figuras
 // suspendidas. El acto no bloquea el paso al podio ni el botón para saltar.
+// Dos abanicos dibujados con luz en el borde de la tarima. Una firma por barrio.
+function estela(id,t,a){
+  const sen=Math.sin,cos=Math.cos;
+  switch(id){
+    case 'kinkakuji':return [sen(t)*1.72,sen(t*2)*.94];
+    case 'ginkakuji':return [cos(t)*1.6,sen(t)*(.81+.44*cos(t*3))];
+    case 'nara':return [sen(t)*1.74,-cos(t)*.86-.31*cos(2*t)];
+    case 'chureito':return [cos(t)*(.94+.53*cos(t*5)),sen(t)*(.94+.53*cos(t*5))];
+    case 'kasuga':return [cos(t)*1.54,sen(t)*1.2];
+    case 'katsuoji':return [cos(t)*(1.1+.39*cos(2*t)),sen(t)*1.27];
+    case 'zojoji':return [cos(t)*1.74,sen(t)*.7+.65*sen(t*3)];
+    case 'yasaka':return [cos(t)*1.3,sen(t)*1.28-.32*cos(t*4+a)];
+    case 'shibuya':return [cos(t)*1.62,sen(t*3)*.96];
+    default:return [cos(t)*1.46,sen(t)*.76+.41*sen(t*2)];
+  }
+}
 function comparsa(ctx,id,U,calma){
   const TH=T(), B=G.FZ_FX2.B,[,tono,oro,lado]=cortinas[id];
   const tinta=0x271932, crema=0xffefc6, laca=0xad3044;
@@ -699,19 +726,23 @@ function comparsa(ctx,id,U,calma){
     obj.frustumCulled=false;ctx.sc.add(obj);return obj;
   }
   const fila=lote(vecino,8,.44),simbolo=lote(adorno,12,noche?.78:.61),pose=new TH.Object3D();
+  const luces=lote(B().add('box',0,0,0,.1,.34,.1,crema).add('box',0,0,0,.24,.105,.1,oro),80,.93);
   const colocar=(o,i,x,y,z,giro,u,escala)=>{
     pose.position.set(x,y,z);pose.rotation.set(0,giro,u);pose.scale.setScalar(escala);
     pose.updateMatrix();o.setMatrixAt(i,pose.matrix);
   };
   return (t,foto,entrada)=>{
     const fiesta=!U.skip&&(foto||t<=3.4);
-    fila.visible=simbolo.visible=fiesta;
+    luces.visible=fila.visible=simbolo.visible=fiesta;
     if(!fiesta)return;
     const a=calma?1.68:t;
     const vol=foto?(calma?1:entrada):Math.min(1,a*2.4,Math.max(0,(3.4-a)*2.4));
     for(let i=0;i<fila.count;i++){
       const v=formacion(id,i,a),lado=i%2?1:-1;
-      colocar(fila,i,v.x+lado*(1-vol)*2,v.y,v.z,v.giro,v.inclina,.88*vol);
+      // La tarima mide 1,08. Los pies de la primera fila quedaban enterrados.
+      const apoyo=1.08+Math.abs(Math.sin(v.inclina))*.19;
+      const alto=apoyo+Math.max(0,v.y-.44);
+      colocar(fila,i,v.x+lado*(1-vol)*2,alto,v.z,v.giro,v.inclina,.88*vol);
     }
     for(let i=0;i<simbolo.count;i++){
       const d=i%2?1:-1,j=i>>1,fase=j*.86+lado*a;
@@ -723,7 +754,13 @@ function comparsa(ctx,id,U,calma){
       const ang=id==='kinkakuji'?.53*Math.sin(fase):id==='chureito'||id==='nara'?fase:.18*Math.cos(fase);
       colocar(simbolo,i,x,y,-2.45,d*.14,ang,(.55+.105*Math.cos(fase*3))*vol);
     }
-    fila.instanceMatrix.needsUpdate=simbolo.instanceMatrix.needsUpdate=true;
+    const fase=a*2.17;
+    for(let j=0;j<40;j++){
+      const h=fase-j*Math.PI/20,[x,y]=estela(id,h,a);
+      const tam=vol*(.14+.76*Math.pow(1-j/40,2)+.11*Math.sin(h*6));
+      for(let d=-1;d<=1;d+=2)colocar(luces,2*j+(d>0?1:0),d*(5.69+x),4.22+y,-1.86,0,h*.5,tam);
+    }
+    luces.instanceMatrix.needsUpdate=fila.instanceMatrix.needsUpdate=simbolo.instanceMatrix.needsUpdate=true;
   };
 }
 function despedida(ctx, id, U) {
