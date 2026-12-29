@@ -108,35 +108,224 @@ A.dado3 = { col: '#c69bff', async run(c) { const { TH, root, side, st } = c, col
   c.on((t) => { D.forEach((d, k) => { d.position.y = p1[k].y + Math.sin(t * 3 + k * 2) * .06; }); x3.material.rotation = Math.sin(t * 2.4) * .06; });
   await c.wait(1300); } };
 
-// Dado lento: una tortuguita sale del suelo con un dado verde en el caparazón; camina despacio y el dado cambia en orden 1…6
-A.lento = { col: '#8ff0b0', async run(c) { const { TH, root, side, st } = c, M = c.M, std = c.std, tu = new TH.Group();
-  const hexT = c.tex(256, 128, (g) => { g.fillStyle = '#3f9a4a'; g.fillRect(0, 0, 256, 128); const r = 16; for (let y = 0; y < 8; y++) for (let x = 0; x < 11; x++) { const cx = x * r * 1.5 + 8, cy = y * r * 1.73 + (x % 2 ? r * .86 : 0); g.beginPath(); for (let a = 0; a < 6; a++) g.lineTo(cx + Math.cos(a * Math.PI / 3) * r * .92, cy + Math.sin(a * Math.PI / 3) * r * .92); g.closePath(); g.fillStyle = (x + y) % 3 ? '#5cbf5a' : '#79d06a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2d6e35'; g.stroke(); } });
-  const shell = M(new TH.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), std('#ffffff', { map: hexT, roughness: .45 })); shell.scale.set(.95, .62, 1.08); tu.add(shell);
-  const rim = M(new TH.TorusGeometry(1, .08, 10, 40), std('#e6c25a', { roughness: .4, metalness: .2 })); rim.rotation.x = Math.PI / 2; rim.scale.set(.95, 1.08, 1); tu.add(rim);
-  const belly = M(new TH.CylinderGeometry(.9, .84, .16, 32), std('#f2e6b6')); belly.scale.set(1, 1, 1.12); belly.position.y = -.07; tu.add(belly);
-  const skin = std('#9ed97c', { roughness: .5 }), head = new TH.Group(); head.position.set(0, .12, 1.18); tu.add(head);
-  const hd = M(new TH.SphereGeometry(.36, 24, 16), skin); hd.scale.set(1, .92, 1.08); head.add(hd); const neck = M(new TH.CylinderGeometry(.2, .24, .4, 16), skin); neck.rotation.x = Math.PI / 2; neck.position.z = -.25; head.add(neck);
-  const eyeM = std('#1b1b1b', { roughness: .15 }), hiM = c.keep(new TH.MeshBasicMaterial({ color: '#ffffff' })), chM = c.glo('#ff8fa8', { blending: TH.NormalBlending, opacity: .55 });
-  [-1, 1].forEach(sx => { const e = M(new TH.SphereGeometry(.075, 12, 10), eyeM); e.position.set(.15 * sx, .08, .3); head.add(e); const h = M(new TH.SphereGeometry(.025, 8, 6), hiM); h.position.set(.15 * sx + .02, .11, .37); head.add(h);
-    const ck = M(new TH.CircleGeometry(.06, 16), chM); ck.position.set(.23 * sx, -.04, .29); ck.rotation.y = .5 * sx; head.add(ck); });
-  const legs = [[-.68, .6], [.68, .6], [-.62, -.62], [.62, -.62]].map(([x, z]) => { const l = M(new TH.SphereGeometry(.22, 16, 12), skin); l.scale.set(1, .7, 1.25); l.position.set(x, -.16, z); tu.add(l); return l; });
-  const tail = M(new TH.ConeGeometry(.1, .3, 10), skin); tail.rotation.x = -Math.PI / 2; tail.position.set(0, -.05, -1.15); tu.add(tail);
-  const d = c.die(DIE_COL.lento, .62); root.add(d);
-  const fwd = side.clone().multiplyScalar(.85).addScaledVector(c.dir, .55).normalize(); tu.rotation.y = Math.atan2(fwd.x, fwd.z); tu.scale.setScalar(.01); const x0 = -1.5, x1 = .35;
-  const at = (s) => side.clone().multiplyScalar(s).setY(-.95); tu.position.copy(at(x0)); root.add(tu);
-  let walk = 0, face = 1, show = 1; const place = (t) => { const bob = Math.abs(Math.sin(t * 5)) * .05 * walk; tu.position.y = -.95 + bob; d.position.copy(tu.position).setY(tu.position.y + .62 + .38 + Math.sin(t * 5) * .03 * walk); };
-  const fq = () => faceQ(wpos(d), show, st.cam);
-  c.on((t, dt) => { legs.forEach((l, k) => { l.rotation.x = Math.sin(t * 5 + (k % 3 ? Math.PI : 0)) * .55 * walk; }); head.rotation.x = Math.sin(t * 2.5) * .08; head.position.y = .12 + Math.sin(t * 5) * .03 * walk; tu.rotation.z = Math.sin(t * 5) * .04 * walk; tail.rotation.y = Math.sin(t * 9) * .4; place(t); d.quaternion.slerp(fq(), Math.min(1, dt * 7)); });
-  // sale del suelo con un ¡pop!
-  c.dust({ position: root.localToWorld(at(x0).setY(-1.2)) }); SND.thud(); tone(660, .05, .15, 'triangle', .06, 990); await c.tw(520, (e) => tu.scale.setScalar(.85 * eBack(e)), (k) => k); d.quaternion.copy(fq());
-  // camina muy despacio y el dado cambia en orden: así puedes saltar en el número que quieras
-  walk = 1; const Dm = 2600; c.tw(Dm, (e) => tu.position.copy(at(x0 + (x1 - x0) * e)), (k) => k);
-  await c.tw(Dm, (e) => { const n = Math.min(6, 1 + Math.floor(e * 6)); if (n !== show) { show = n; SND.tick(n); } }, (k) => k);
-  walk = 0; c.caption();
-  // se detiene, mira a la cámara y el dado queda en el 6 brillando
-  const yaw0 = tu.rotation.y, toCam = Math.atan2(c.dir.x, c.dir.z); await c.tw(380, (e) => { tu.rotation.y = yaw0 + (((toCam - yaw0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * e * .7; }, eOut);
-  J().reveal && J().reveal(6); c.shock(d, '#ffffff'); c.squash(d, .62, .6); tone(880, 0, .2, 'triangle', .05, 1320);
-  await c.wait(1200); } };
+// Dado lento. Superficies indexadas, unidas por articulación. No se crea
+// una textura para cada escama, ni un material por cada dibujo de la cara.
+const modelarKame = c => {
+  const {TH,M,std}=c, tu=new TH.Group(), torso=new TH.Group(), cabeza=new TH.Group();
+  tu.name='kame';tu.add(torso);torso.add(cabeza);
+  const piel=std(0xffffff,{vertexColors:true,roughness:.71,metalness:0});
+  const esmalte=std(0xffffff,{vertexColors:true,roughness:.36,metalness:.08});
+  const pupila=std(0xffffff,{vertexColors:true,roughness:.24,metalness:0});
+  const luz=c.keep(new TH.MeshBasicMaterial({vertexColors:true}));
+  const tau=2*Math.PI,cos=Math.cos,sin=Math.sin;
+  const marfil=0xffeeb5,menta=0x7ad68f,azul=0x182140;
+  const construir=()=>{
+    const pos=[],col=[],idx=[];
+    const superficie=(n,m,color,punto,tinte=()=>1)=>{
+      const rgb=new TH.Color(color),base=pos.length/3;
+      for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+        const u=i/n,v=j/m,lum=tinte(u,v);
+        pos.push(...punto(u,v));
+        if(typeof lum==='number')col.push(lum*rgb.r,lum*rgb.g,lum*rgb.b);
+        else col.push(...lum);
+        if(i<n&&j<m){
+          const a=base+j*(n+1)+i,b=a+1,d=a+n+1;
+          idx.push(a,b,d,b,d+1,d);
+        }
+      }
+    };
+    const oval=(x,y,z,w,h,d,color,n=10,m=7,angulo=0)=>{
+      const ca=cos(angulo),sa=sin(angulo);
+      n=Math.ceil(n*.80);m=Math.ceil(m*.79);
+      superficie(n,m,color,(u,v)=>{
+        const s=sin(v*Math.PI),xx=w*sin(u*tau)*s,zz=d*cos(u*tau)*s;
+        return [x+ca*xx+sa*zz,y-h*cos(v*Math.PI),z+ca*zz-sa*xx];
+      },(_,v)=>.77+.29*v);
+    };
+    const malla=(padre,mat=piel)=>{
+      const geo=new TH.BufferGeometry();
+      geo.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+      geo.setAttribute('color',new TH.Float32BufferAttribute(col,3));
+      geo.setIndex(idx);geo.computeVertexNormals();
+      const obj=M(geo,mat);padre.add(obj);return obj;
+    };
+    return {superficie,oval,malla};
+  };
+  // Cúpula de jade en tres coronas biseladas sobre la base de sombra.
+  const coraza=construir();
+  const cupula=(a,b,h)=>[.96*sin(a)*cos(b),.65*sin(b)+h,1.04*cos(a)*cos(b)];
+  coraza.superficie(26,7,0x103d4e,(u,v)=>cupula(tau*u,v*Math.PI/2,-.006));
+  for(const [piso,tope,n,offset] of [[.02,.56,12,.5],[.565,1.21,8,0],[1.22,1.57,4,.5]]){
+    for(let i=0;i<n;i++){
+      const color=[0x18826e,0x278962,0x0d7965,0x309771][i%4];
+      const borde=(u,v)=>Math.min(u,v,1-u,1-v);
+      coraza.superficie(5,4,color,(u,v)=>{
+        const b=piso+(tope-piso)*v;
+        const a=(i+offset+.019+.962*u+.14*cos(v*Math.PI))*tau/n;
+        const relieve=.022+.033*sin(Math.PI*u)*sin(Math.PI*v);
+        const [x,y,z]=cupula(a,b,relieve);
+        return [x*1.017,y,z*1.017];
+      },(u,v)=>borde(u,v)<.01 ? .48 : 1+.4*sin(v*Math.PI));
+    }
+  }
+  const aro=(altura,radio,grosor,h,color)=>{
+    coraza.superficie(30,5,color,(u,v)=>{
+      const r=radio+grosor*cos(v*tau);
+      return [.97*r*sin(u*tau),altura+h*sin(v*tau),1.05*r*cos(u*tau)];
+    });
+  };
+  aro(.023,1,.054,.068,0xffcc6d);
+  aro(-.047,.991,.031,.035,0xb56836);
+  aro(.629,.34,.072,.057,0x98333b);
+  aro(.68,.328,.041,.028,0xffc859);
+  for(let j=0;j<12;j++){
+    const a=tau*j/12;
+    coraza.oval(.99*sin(a),.15,1.07*cos(a),.062,.033,.024,0xffd780,7,5,a);
+  }
+  coraza.malla(torso,esmalte);
+  const pecho=construir();
+  pecho.oval(0,-.061,.015,.935,.244,.986,marfil,24,9);
+  pecho.oval(0,.06,.95,.29,.245,.38,menta,14,8);
+  pecho.oval(0,.048,.988,.32,.256,.191,0xda4243,16,9);
+  pecho.malla(torso);
+  const rabo=construir();
+  rabo.superficie(10,6,menta,(u,v)=>{
+    const r=.128*(1-v*v);
+    return [r*sin(tau*u),-.024+r*cos(tau*u)+.18*v*v,-.42*v];
+  });
+  const cola=rabo.malla(torso);cola.position.set(0,-.07,-.917);
+  // Cabeza ancha de cría, con mejillas modeladas y la barbilla crema.
+  const cara=construir();
+  const verde=new TH.Color(menta),crema=new TH.Color(0xfff1bc),mejilla=new TH.Color(0xfe8581);
+  const color=new TH.Color();
+  const sat=x=>Math.max(0,Math.min(1,x));
+  // La frente, la barbilla y la nariz comparten una única superficie
+  // continua. El colorete sigue el contorno de la cara sin recortes.
+  cara.superficie(40,22,menta,(u,v)=>{
+    const a=tau*u,t=v*Math.PI,s=sin(t),altura=-cos(t);
+    const hocico=Math.max(0,cos(a))**2*Math.exp(-((altura+.26)**2)*6);
+    return [.515*sin(a)*s*(1-.09*altura),.461*altura,(.468+.087*hocico)*cos(a)*s];
+  },(u,v)=>{
+    const a=tau*u,t=v*Math.PI,y=-cos(t);
+    const mascara=sat((cos(a)-.24)*3.9)*sat((.115-y-.55*(1-cos(a)))*11);
+    const rubor=sat((1-Math.hypot((Math.abs(sin(a))-.715)*7,(y+.16)*7))*1.6)*sat(cos(a)*3);
+    color.copy(verde).lerp(crema,mascara).lerp(mejilla,rubor).multiplyScalar(.75+.37*v);
+    return [color.r,color.g,color.b];
+  });
+  for(const lado of [-1,1]){
+    cara.oval(lado*.049,-.039,.538,.015,.013,.015,0x754239,7,5);
+    cara.oval(lado*.288,.239,.258,.057,.039,.043,0xb6ed96,9,6);
+    cara.oval(lado*.397,.178,.191,.039,.036,.04,0xb6ed96,8,6);
+  }
+  cara.superficie(14,6,0x572839,(u,v)=>{
+    const x=2*u-1;
+    const y=-.112-.094*(1-x*x)*(1-v);
+    return [x*.115,y,.541+.037*(y+.113)*5-.029*x*x];
+  });
+  cara.oval(0,-.171,.536,.057,.025,.013,0xf57578,14,6);
+  cara.malla(cabeza);
+  const ojos=[];
+  for(const lado of [-1,1]){
+    const ojo=new TH.Group();ojo.position.set(lado*.237,.08,.404);ojo.rotation.y=lado*.39;
+    cabeza.add(ojo);
+    const lente=construir();
+    lente.oval(0,0,0,.119,.149,.053,azul,16,10);
+    lente.oval(0,-.036,.029,.097,.096,.036,0x167579,14,8);
+    lente.oval(0,.009,.042,.089,.107,.035,0x1b1430,14,8);
+    lente.malla(ojo,pupila);
+    const reflejo=construir();
+    reflejo.oval(-.035,.055,.078,.035,.037,.01,0xfffef1,8,6);
+    reflejo.oval(.036,-.033,.073,.015,.015,.008,0xc1f7ff,7,5);
+    reflejo.malla(ojo,luz);
+    ojos.push(ojo);
+  }
+  // Cuatro patas anchas con dedos redondeados. Las cuatro usan la misma
+  // geometría. El balanceo del caparazón no levanta las patas apoyadas.
+  const pie=construir();
+  pie.superficie(14,6,menta,(u,v)=>{
+    const r=1-.21*v+.09*sin(tau*v);
+    return [.223*sin(tau*u)*r,.335*v,.25*cos(tau*u)*r-.11*v];
+  },(_,v)=>.9+.2*sin(Math.PI*v));
+  pie.oval(0,.077,.018,.229,.074,.275,0xa7de89,14,6);
+  for(let j=-1;j<=1;j++)pie.oval(j*.109,.058,.229-.03*j*j,.051,.047,.076,marfil,8,5);
+  const primero=pie.malla(tu);
+  const patas=[];
+  for(const lado of [-1,1]) for(const frente of [1,-1]){
+    const pata=patas.length?new TH.Mesh(primero.geometry,piel):primero;
+    if(patas.length)tu.add(pata);
+    pata.name='pie-kame';pata.rotation.y=lado*.22;
+    patas.push({pata,lado,frente});
+  }
+  return {tu,torso,cabeza,ojos,cola,patas};
+};
+
+A.lento={col:'#50c8b9',cam:{R:6.15,H:.61,foco:-.79},async run(c){
+  const {TH,root,side,st}=c;
+  const {tu,torso,cabeza,ojos,cola,patas}=modelarKame(c);
+  const d=c.die(DIE_COL.lento,.62);root.add(tu,d);
+  const suave=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const eje=Math.atan2(c.dir.x,c.dir.z);
+  const x0=-1.11,x1=.055;
+  const frente=.84,altura=-1.35,talla=.82;
+  let paso=0,giro=0,show=1,entrando=true;
+  const at=s=>side.clone().multiplyScalar(s).setY(altura);
+  tu.position.copy(at(x0));tu.rotation.y=eje+frente;tu.scale.setScalar(.01);
+  const ejeDado=new TH.Vector3(), centroDado=new TH.Vector3();
+  const referencia=new TH.Object3D(),giroDado=new TH.Quaternion();
+  const fq=()=>{
+    referencia.position.copy(d.getWorldPosition(centroDado));referencia.lookAt(st.cam.position);
+    const [x,y,z,a]=DIE_Q[show];
+    return referencia.quaternion.multiply(giroDado.setFromAxisAngle(ejeDado.set(x,y,z),a));
+  };
+  const postura=t=>{
+    const caminar=sin(Math.min(1,paso*8)*Math.PI/2)*sin(Math.min(1,(1-paso)*8)*Math.PI/2);
+    const a=paso*6*Math.PI;
+    const balance=sin(a)*caminar;
+    torso.position.y=.423+.017*balance*balance+.007*sin(t*3);
+    torso.rotation.z=.031*balance;
+    for(const {pata,lado,frente:f} of patas){
+      const signo=lado*f;
+      // Al apoyar una diagonal compensar el avance lateral en
+      // los dos ejes locales. El par contrario vuelve hacia delante.
+      const z=cos(a)*signo*caminar;
+      const h=Math.max(0,sin(a)*signo)*caminar;
+      pata.position.set(lado*(f===1 ? .598 : .59)-.119*sin(frente)*z,.001+.095*h*h,f*.59-.119*cos(frente)*z);
+    }
+    const pausa=sin(giro*Math.PI);
+    cabeza.position.set(0,.204+.017*balance+.032*pausa,1.193+.023*sin(t*3.3));
+    cabeza.rotation.set(-.082+.027*balance-.079*pausa,-.295-.19*paso+.375*giro,.04*balance+.073*giro);
+    cola.rotation.y=.25*sin(t*4);
+    const cierre=suave?0:Math.max(0,1-Math.abs((t+.8)%3.27-1.6)/.112);
+    for(const ojo of ojos)ojo.scale.y=1-.95*cierre*cierre*(3-2*cierre);
+    // El dado apoya su cara inferior sobre el cojín, también en el salto de entrada.
+    d.position.copy(tu.position);
+    d.position.y+=tu.scale.y*(torso.position.y+.691)+.60*d.scale.y;
+  };
+  const {sin,cos}=Math;
+  d.scale.setScalar(.01);postura(0);
+  c.on((t,dt)=>{
+    postura(t);
+    if(!entrando)d.quaternion.slerp(fq(),1-Math.exp(-dt*15));
+  });
+  c.dust({position:root.localToWorld(at(x0))});SND.thud();tone(660,.05,.15,'triangle',.06,990);
+  await c.tw(520,e=>{
+    const s=Math.max(.001,eBack(e));
+    tu.scale.setScalar(talla*s);d.scale.setScalar(.62*s);d.quaternion.copy(fq());
+  },k=>k);
+  entrando=false;
+  await c.tw(2600,e=>{
+    // El desplazamiento sigue la misma curva que la pata apoyada.
+    paso=e;
+    const progreso=e-sin(6*Math.PI*e)*cos(6*Math.PI*e)/(12*Math.PI);
+    tu.position.copy(side).multiplyScalar(x0+(x1-x0)*progreso).setY(altura);
+    const n=Math.min(6,1+Math.floor(e*6));
+    if(n!==show){show=n;SND.tick(n);}
+  },k=>k);
+  c.caption();
+  await c.tw(380,e=>{giro=e;tu.rotation.y=eje+frente*(1-.66*e);},eOut);
+  J().reveal&&J().reveal(6);c.shock(d,'#ffffff');c.squash(d,.62,.6);tone(880,0,.2,'triangle',.05,1320);
+  await c.wait(1200);
+}};
 
 // Portal sorpresa: remolino morado y turquesa que se abre girando, chupa chispas y lanza un «?» dorado
 A.azar = { col: '#b98aff', async run(c) { const { TH, root, st } = c, P = new TH.Group(); root.add(P); P.lookAt(st.cam.position.clone().setY(wpos(root).y)); // mira a la cámara
@@ -248,6 +437,18 @@ O.show = async (i, k) => { const s = S(), it = G.FZ_ITEMS[k], def = A[k]; if (!s
   const hid = s.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(x => { x.visible = false; });
   // barras de cine + rótulo; tocar salta
   const ov = document.getElementById('fzov') || document.body, ui = document.createElement('div'); ui.className = 'fzo-cine'; ui.innerHTML = `<i class="fzo-bar t"></i><i class="fzo-bar b"></i><div class="fzo-cap"><span class="fzo-kan">${KAN[k] || ''}</span><div><em>${esc(p.name)} consiguió</em><b>${esc(it.n)}</b><small>${esc(it.d)}</small></div></div><div class="fzo-skip">Toca para seguir</div>`; ov.appendChild(ui);
+  // En el teléfono horizontal, aprovechar la franja inferior de cine para
+  // el rótulo. Se retira con esta escena y responde a los cambios de giro.
+  if(k==='lento'){
+    ui.classList.add('fzo-kame');
+    const estilo=document.createElement('style');
+    estilo.textContent='@media(orientation:landscape) and (max-height:640px){'+
+      '.fzo-kame .fzo-cap{bottom:calc(6px + env(safe-area-inset-bottom));padding:5px 12px;gap:8px}'+
+      '.fzo-kame .fzo-kan{width:34px;height:34px;font-size:21px}'+
+      '.fzo-kame .fzo-cap b{font-size:18px}.fzo-kame .fzo-cap em{font-size:12px}'+
+      '.fzo-kame .fzo-cap small{font-size:14px}.fzo-kame .fzo-skip{bottom:auto;top:10px}}';
+    ui.appendChild(estilo);
+  }
   ui.addEventListener('pointerdown', () => { skip = true; skipR(); });
   requestAnimationFrame(() => ui.classList.add('on'));
   // dónde ocurre: frente al personaje, del lado de la cámara
@@ -265,7 +466,7 @@ O.show = async (i, k) => { const s = S(), it = G.FZ_ITEMS[k], def = A[k]; if (!s
   kt.on((t) => starsS.forEach(sp => { sp.material.opacity = .45 + .55 * Math.abs(Math.sin(t * 1.5 + sp.userData.tw)); }));
   const unBoard = () => { if (!hidB.length) return; hidB.forEach(x => { x.visible = true; }); hidB.length = 0; sky.visible = false; halo.visible = false; starsS.forEach(sp => { sp.visible = false; }); };
   const camF = kt.on(() => { if (!camOn) return; const q = Math.min(1, (performance.now() - T0) / DUR), a = a0 + (a1 - a0) * eIO(q), R = cam.R * port * (1 - .08 * q);
-    const v = dir.clone().applyAxisAngle(new TH.Vector3(0, 1, 0), a); st.camT.copy(root.position).addScaledVector(v, R); st.camT.y += cam.H * port + .3; camAt.lerp(root.position.clone().setY(root.position.y + .1), .12); st.camAt.copy(camAt); });
+    const v = dir.clone().applyAxisAngle(new TH.Vector3(0, 1, 0), a); st.camT.copy(root.position).addScaledVector(v, R); st.camT.y += cam.H * port + .3; camAt.lerp(root.position.clone().setY(root.position.y + (cam.foco ?? .1)), .12); st.camAt.copy(camAt); });
   try { C.faceTo ? C.faceTo(o, st.camT.x, st.camT.z, 300) : null; } catch (e) { }
   const sc = stageFx(Object.assign({ root, dir, col: def.col }, kt));
   let capOn = false;
