@@ -42,6 +42,14 @@ En fiesta.js recuperé el antebrazo y la palma a ambos lados de Zumian, suavicé
 
 Añadí tools/fiesta-manos462.js y reforcé tools/fiesta-palmas456.js. En 35 628 975 muestras, los excesos de tensión bajaron de 22 027 a 3 125. [Capturas y método](docs/revision/fiesta-manos462/README.md). Para Claude queda comprobar en iPad e iPhone físicos la carga inicial, los contactos con accesorios y los pliegues que persisten en los saltos de Monje y el kimono de Geisha.
 
+## 2026-12-29 · [PR #973](https://github.com/bregmar/Kotodama/pull/973) · Fiesta · Sustituir preguntas por pulsos cooperativos y aclarar los dados
+
+El guardián se vence al pulsar juntos. Los faroles premian la puntería. Tanabata se decide en una elección y la tienda ayuda a quien va detrás en sellos. El dado múltiple enseña su procedencia. El bucle descarta intervalos negativos. El origen desaparece al lanzar y queda fuera del guardado.
+
+60 encuentros y 18 recorridos con pausa, doble toque, salida y reparto. Capturas Chromium en dos formatos con una y cuatro personas simuladas. Prueba de reserva, CPU, compra y cancelación con inventario intacto. [Capturas antes y después](docs/revision/fiesta-feria463/README.md).
+
+Para Claude queda integrar con los PR #970 a #975 y validar la partida de Kinkaku-ji con medición. Verificar la sincronía del pulso con cuatro mandos físicos y la legibilidad del dado en teléfono.
+
 ## 2026-12-29 · [PR #966](https://github.com/bregmar/Kotodama/pull/966) · Fiesta · Conversaciones en el tablero y voces de presentación
 
 Los 18 personajes se contestan al coincidir según la relación entre ambos. La voz sigue la entonación propia del personaje y el momento de la partida. Tanuki acompaña la puntuación del texto. El zorro y las fichas conservan interjecciones incluso sin conexión. Tienda, premio y ronda se ceden la palabra y la caché de ronda guarda hasta tres anuncios.
