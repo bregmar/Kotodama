@@ -14,7 +14,7 @@ for(const f of ['boards','scene','scene2','nara','shibuya','mecanica','noche','j
 const E=G.FZ_ECONOMIA;
 const precios=Object.entries(G.FZ_ITEMS).sort((a,b)=>a[1].cost-b[1].cost); // importes disponibles en el mostrador
 const anterior=(s,id)=>id==='nara'?6:Math.min([20,25,30,35,40,45][s.bi]||20,s.rounds<=10?30:s.rounds<=15?35:45)-(s.fin5?5:0);
-function serie(bi,rounds,nuevo,regalos=null,reparto=0,variantes=false){
+function serie(bi,rounds,nuevo,regalos=null,reparto=0,variantes=false,economia=E){
   const {id}=G.FZ_BOARDS[bi], nara=id==='nara';
   const {N,start,shrine}=G.FZ_LAYOUT[bi]();
   const distancia=metas=>{
@@ -42,13 +42,14 @@ function serie(bi,rounds,nuevo,regalos=null,reparto=0,variantes=false){
         const dado=tiro(),segundo=tiro(),extra=segundo+tiro(),compra=azar()<.7;
         // En ambas ramas se consume la misma secuencia de dados y
         // regalos por puesto. Cambiar de ruta no cambia quién gana.
-        const opciones=variantes ? E.dados(s,p) : null;
+        const opciones=variantes ? economia.dados(s,p) : null;
         const lejos=opciones?.length===2 && (nara || meta[p.pos]>8);
         const pedido=variantes ? opciones[lejos?1:0] : reparto && E.reparto(s,p);
-        const usar=pedido && (reparto===1 || (partida+Math.floor(r/4)+i)%2===0);
+        const usar=pedido && reparto && (reparto===1 || (partida+Math.floor(r/4)+i)%2===0);
         if(usar){
           p.f-=pedido.coste; stats.pedidos++;
           assert(p.f>=precio);
+          if(pedido.enlace)p.enlaceUsado=true;
           if(pedido.pase){
             assert(!p.paseUsado && p.sx.mini1>0 && pl.some(q=>q.lan>p.lan));
             p.paseUsado=true;stats.pases++;
@@ -155,7 +156,7 @@ for(let bi=0;bi<G.FZ_BOARDS.length;bi++) for (const rounds of [10,15,20,25]) {
 // Comparación opcional con las mismas semillas de salida. La duración y los
 // importes del resto de la economía no cambian. El sorteo usa la anchura
 // angular de los sectores, sin simular el pulso de quien frena la ruleta.
-if(process.argv.includes('--ruleta')||process.argv.includes('--reparto')||process.argv.includes('--variantes')){
+if(process.argv.includes('--paradas')||process.argv.includes('--ruleta')||process.argv.includes('--reparto')||process.argv.includes('--variantes')){
   require('../fiesta-ruleta.js');
   const segmentos=G.FZ_RULETA.SEG, total=segmentos.reduce((a,s)=>a+s.w,0);
   function sorteo(azar){
@@ -165,6 +166,24 @@ if(process.argv.includes('--ruleta')||process.argv.includes('--reparto')||proces
       if(id!=='doble')return {id,x:2**j};
     }
     return {id:'lluvia',x:1};
+  }
+  if(process.argv.includes('--paradas')){
+    // Mismas tiradas, mismos premios de ruleta y misma preferencia de compra.
+    // Para comparar con 3.2 se desactivan solo las dos ofertas nuevas.
+    const base={...E,parada:()=>null};
+    for(const id of ['nara','shibuya'])for(const n of [15,25]){
+      const muestras=2000;
+      for(const acepta of [0,.5,1]){
+        const filas=[base,E].map(tabla=>serie(k(id),n,true,{sorteo,base:E.ruleta,porTurno:true},acepta,true,tabla));
+        const [a,b]=filas;
+        for(const f of filas)assert.equal(f.riesgo,0);
+        if(!acepta)assert.deepEqual(a,b);
+        if(n===25&&acepta)assert(b.acumula<a.acumula);
+        assert(b.cero<=a.cero+4);
+        const resumen=f=>[f.acumula*100,f.saldo,f.sellos,f.cero*100,f.pedidos].map(v=>+(v/muestras).toFixed(2)).join(' ');
+        console.log('Paradas',id,n,acepta,resumen(a),'/',resumen(b));
+      }
+    }
   }
   if(process.argv.includes('--reparto')){
     // Límite del modelo. Los artículos de tienda se contabilizan como gasto,
