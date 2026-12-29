@@ -7,7 +7,7 @@ const grad=()=>({addColorStop(){}});
 const dibujo=new Proxy({createRadialGradient:grad,createLinearGradient:grad},{get:(o,k)=>o[k]||(()=>{})});
 const panel={remove(){},classList:{add(){},remove(){}},style:{setProperty(){}},appendChild(){}};
 const doc={createElement:()=>({...panel,getContext:()=>dibujo}),addEventListener(){}};
-for(const nombre of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','noche','jizo','miyajima','despertar','viajes','pasajes','rutas','alturas','procesion','estaciones','album']){
+for(const nombre of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','noche','jizo','miyajima','despertar','viajes','pasajes','horizonte','rutas','alturas','procesion','estaciones','album']){
   new Function('window','K','localStorage','document',leer('fiesta-'+nombre+'.js'))(win,K,store,doc);
 }
 const P=G.FZ_PASAJES;
@@ -51,7 +51,7 @@ function caso(bi,op,modo,semilla=0){
       preguntas++;
       if(modo==='calma'&&bi===7&&preguntas===1)assert.match(h,/Billete de la luna/);
       const ampliado=bi===1 || preguntas===2;
-      assert.equal(botones.length,ampliado?3:2);
+      assert.equal(botones.length,ampliado?(preguntas===2&&bi!==3?4:3):2);
       const indice=preguntas===1?op:bi===7&&preguntas===3?1:0;
       assert.ok(!bloqueos[indice]);assert.ok(preguntas<=3);
       if(modo==='salir'){st.finTravesia();st.dead=true;return new Promise(()=>{});}
@@ -308,5 +308,76 @@ function caso(bi,op,modo,semilla=0){
     anterior.round=2+edad;P.restaurar(anterior);
     for(const [j,[u,v]] of [[2,6],[14,18],[19,23]].entries())assert.equal(P.esPuente(anterior,u,v),j===puente);
   }
+  // El viento se entrega al cerrar, una sola vez, sin duplicar aristas.
+  const rumbos=[[0,1,0],[1,0,1],[1,1,0],[0,0,1],[0,1,1],[1,0,0]];
+  for(const [k,rumbo] of rumbos.entries()){
+    const inicio=k%3,otros=[0,1,2].filter(n=>n!==inicio);
+    if(k%2)otros.reverse();
+    const {S}=await excursion(1,k,[inicio,3,...rumbo,k%2]);
+    const d=S.mec.pasajes.itinerario;
+    assert.deepEqual(d.puentes,[inicio,...otros]);assert.deepEqual(d.ballena,{rumbos:rumbo,aciertos:3});
+    assert(S.pl.every((p,i)=>p.impulsoRuta&&p.f===18+i));
+    for(const p of S.pl){
+      assert.equal(G.FZ_SENDAS.usar(p,'dado').extra,2);
+      assert(!G.FZ_SENDAS.usar(p,'dado'));
+    }
+    for(let n=0;n<6;n++){
+      S.round=6+n;P.restaurar(S);P.restaurar(S);
+      for(const [j,[u,v]] of [[2,6],[14,18],[19,23]].entries()){
+        assert.equal(S.nodes[u].nx.filter(b=>b===v).length,+(j===d.puentes[Math.floor(n/2)]));
+      }
+    }
+  }
+  for(const [pasos,n] of [[[1,3,2,1],0],[[2,3,0,2,1],1],[[0,3,0,1,1,0],2]]){
+    const {S}=await excursion(1,0,pasos);
+    assert.equal(S.mec.pasajes.itinerario.ballena.aciertos,n);
+    assert(S.pl.every(p=>!p.impulsoRuta));
+  }
+  for(const pasos of [[0,3,-1],[1,3,0,1,0,-1]])await excursion(1,0,pasos);
+  // Salir con o sin un acierto y elegir entre tres recompensas mutuamente
+  // excluyentes. Los pedidos se pueden servir en ambos órdenes.
+  for(const k of [0,1])for(const premio of [0,1,2]){
+    const pasos=k?[0,3,1,1,0,1,premio]:[0,3,0,0,1,1,premio];
+    const {S}=await excursion(7,k,pasos);
+    const d=S.mec.pasajes.itinerario;
+    assert.deepEqual(d.gatos,{tiendas:[k,1-k],aciertos:2,premio:[1,2,0][premio]});
+    assert.equal(d.muelle,'gatos');
+    assert(S.pl.every((p,i)=>p.f===18+i+(premio===2?2-k:0)&&!!p.impulsoRuta===(premio===0)&&!!p.abrigoRuta===(premio===1)));
+  }
+  for(const [pasos,n] of [[[0,3,2],0],[[0,3,0,0,2],0],[[0,3,0,1,2],1],[[0,3,0,1,1,2],1]]){
+    const {S}=await excursion(7,1,pasos);
+    assert.equal(S.mec.pasajes.itinerario.gatos.aciertos,n);
+    assert(S.pl.every((p,i)=>!p.impulsoRuta&&!p.abrigoRuta&&p.f===18+i+n));
+  }
+  for(const pasos of [[0,3,-1],[0,3,1,1,-1],[1,3,0,0,1,1,-1]])await excursion(7,0,pasos);
+  for(const bi of [4,8])for(const k of [0,1,2]){
+    const precio=bi===4?3:2;
+    const {S,a}=await excursion(bi,k,[3,3,k,0],s=>s.pl[0].f=precio);
+    assert.equal(S.pl[0].f,0);assert.equal(S.pl[0].sx.spent,precio);
+    assert(S.mec.pasajes.itinerario.canje);
+    a.human=()=>true;
+    a.ask=(_,botones)=>{assert(botones[3].endsWith(' '+precio));return 3;};
+    await P.turno(1,a);await P.turno(1,a);
+    assert.equal(S.pl[1].f,19-precio);assert.equal(S.pl[1].sx.spent,precio);
+  }
+  await excursion(4,1,[3,3,1,-1]);
+  const perdio=await excursion(8,1,[3,3,2,0]);assert.equal(perdio.S.pl[0].f,15);
+  const mixta=await excursion(3,0,[0,2,2,1,2,0,0],s=>s.pl[0].lan=2);
+  assert(mixta.S.pl.every((p,i)=>i===0?p.abrigoRuta&&!p.impulsoRuta:p.impulsoRuta&&!p.abrigoRuta));
+  const desandar=await excursion(3,0,[0,2,2,1,2,3,0]);
+  assert.equal(desandar.S.mec.pasajes.op,0);
+  const simple=await excursion(3,0,[0,2,2,1,2,0,1]);
+  assert(simple.S.pl.every(p=>p.impulsoRuta&&!p.abrigoRuta));
+  await excursion(3,0,[0,2,2,1,2,0,-1]);
+  for(const [bi,pasos] of [[1,[0,3,0,1,0,1]],[7,[0,3,0,0,1,1,1]],[3,[0,2,2,1,2,0,0]],[4,[3,3,0,0]]]){
+    const {S}=await excursion(bi,0,pasos,s=>{
+      s.st.ahorro=true;
+      s.st.tween=()=>{throw Error('El modo ligero no usa mallas adicionales');};
+    });
+    assert(S.mec.pasajes.itinerario);
+  }
+  store.kFzHorizonte='0';
+  for(const [bi,pasos] of [[1,[0,0]],[7,[0,0,1]],[3,[0,2,2,1,0]],[8,[3,0]]])await excursion(bi,0,pasos);
+  delete store.kFzHorizonte;
   console.log(pasajes,'viajes,',cuadros,'cuadros. Rutas reversibles, controles, CPU, premios, memoria, álbum, cancelación y guardado verificados.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
