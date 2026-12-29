@@ -132,6 +132,12 @@
   border:2px solid var(--px);image-rendering:pixelated;pointer-events:none;
   background:radial-gradient(circle at 45% 78%,var(--px),#302652 75%)
 }
+.fxa-cara{position:relative}
+/* Las orejas salen por encima del aro. El cuello queda detrás del borde. */
+.fxa-ficha .fxa-cara canvas{
+  position:absolute;bottom:0;left:0;width:100%;height:auto;
+  border-radius:15% 15% 50% 50% / 14% 14% 44% 44%;image-rendering:pixelated
+}
 .fxa-ficha[data-gesto="atento"] .fxa-cara{border-color:#fff0ac;background-color:#714a28}
 .fxa-ficha:is([data-gesto="ganar"],[data-gesto="alivio"]) .fxa-cara{border-color:#fff7ba;box-shadow:0 0 7px #ffdc6988}
 .fxa-ficha[data-gesto="perder"] .fxa-cara{background:linear-gradient(#423361,#8198d7)}

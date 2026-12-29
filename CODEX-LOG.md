@@ -54,7 +54,7 @@ Chromium instaló v454 desde v453 con 31 archivos de programa utilizables sin re
 
 ## 2026-12-29 · [PR #944](https://github.com/bregmar/Kotodama/pull/944) · Fiesta · Retratos que reaccionan a la jugada en los 35 juegos de Arcade
 
-Añadí los retratos del marcador de Arcade, su anticipación de la pelota y sus reacciones a puntos, pérdidas y paradas. Comparé 87 combinaciones de plazas con la simulación sin retratos y cuatro formatos de pantalla.
+Añadí los retratos del marcador de Arcade, su anticipación de la pelota y sus reacciones a puntos, pérdidas y paradas. El encuadre acerca las caras un 27 % y deja asomar las orejas por arriba. Las reacciones al perder incluyen ojos muy abiertos, cejas de enfado, lágrimas y sudor según el personaje. Comparé 87 combinaciones de plazas con la simulación sin retratos y cuatro formatos de pantalla.
 
 Pendiente validar legibilidad con una familia en Safari físico. Los retratos pertenecen a la pantalla de juego común.
 

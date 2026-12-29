@@ -200,6 +200,12 @@ function dibujo(pj,pose,f) {
       oval(u,y+1,3,3,tinta);r(u-1,y+2,3,2,'#4878a1');
       r(u-2,y-1,2,2,nieve);r(u+1,y+1,1,1,nieve);
       linea(u-2*d,y-3,u+2*d,y-5,pj==='tengu'?crema:tinta,2);
+    }else if(cae && es('kappa','kodama','grulla','mono','komaa','zumian')){
+      oval(u,y+1,4,4,tinta);oval(u,y+1,3,3,nieve);
+      r(u-1,y-1,2,2,tinta);
+    }else if(cae && es('raijin','inoshishi','samurai','komaun','ryu','hakuryu')){
+      pol(tinta,[u-4*d,y-1],[u+4*d,y-5],[u+3*d,y+3],[u-3*d,y+3]);
+      pol(nieve,[u-2*d,y],[u+2*d,y-3],[u+2*d,y+2],[u-2*d,y+2]);
     }else if(cae&&pj==='tengu'&&d<0){
       oval(u,y+1,2,3,tinta);r(u-1,y-1,2,2,nieve);linea(u-3,y-4,u+2,y-6,crema,2);
     }else if(alivio||gana||cae||f===7){r(u-2,y+1,5,1,tinta);if(f!==7)r(u-1,y+(gana||alivio?0:2),3,1,tinta);}
@@ -208,6 +214,12 @@ function dibujo(pj,pose,f) {
     }
     r(u+3*d-1,y+4,3,1,cae?cielo:fruta);
     if(alivio||gana)r(u+3*d-1,y+5,3,1,fruta);
+    if(cae&&d===1&&es('neko','kitsune','geisha','tanuki','yukata','shafu')){
+      r(u+3,y+2,1,2,cielo);r(u+2,y+4,3,3,tinta);r(u+2,y+4,2,2,cielo);r(u+2,y+4,1,1,nieve);
+    }
+    if(cae&&es('fenix','monje','buda','abuelo')){
+      r(u-1,y+2,3,4,cielo);r(u-1,y+2,1,3,nieve);
+    }
   }
   if(ave||pj==='kappa'){
     oval(x+1,y+5,4,2,tinta);oval(x+1,y+5,3,1,miel);r(x,y+4,3,1,oro);
