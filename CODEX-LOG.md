@@ -28,7 +28,7 @@ Revisé individualmente los 35 juegos del salón, con avisos, escenarios y efect
 
 Pendiente contrastar dificultad con familias y comprobar la fluidez en iPad con mandos e invitados.
 
-## 2026-12-29 · PR #PENDIENTE · Fiesta · Reacciones durante los minijuegos
+## 2026-12-29 · PR #952 · Fiesta · Reacciones durante los minijuegos
 
 Integré retratos que reaccionan a las jugadas en las 77 modalidades que faltaban. Las seis que tenían su propio marcador lo conservan. En los 35 Arcade amplié la duración de los gestos e incorporé un salto y una negación suave. Solo las jugadas humanas pueden solicitar la nueva voz breve. Las señales se retiran al salir del juego.
 
