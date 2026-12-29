@@ -62,7 +62,7 @@ Integré retratos que reaccionan a las jugadas en las 77 modalidades que faltaba
 
 Verifiqué los 83 registros convencionales con 229 plazas en el sistema nuevo, los 35 Arcade en 87 combinaciones y partidas de muestra en Chromium. Capturas y alcance en docs/revision/fiesta-graderia460. Para Claude quedan la matriz completa en navegador y la prueba en iPhone e iPad físicos con mando, tacto y sonido. No se cambia la versión.
 
-## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Ritmo familiar, marcadores y segunda cámara
+## 2026-12-29 · [PR #961](https://github.com/bregmar/Kotodama/pull/961) · Fiesta · Ritmo familiar, marcadores y segunda cámara
 
 Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
 
