@@ -1022,6 +1022,10 @@ const consuelo = (r,t,curva) => {
   const u=Math.max(0,t-r.demora),s=r.signo;
   const pulso=(a,b,c)=>curva((u-a)/(b-a))-curva((u-b)/(c-b));
   const aire=pulso(.03,.36,.96),vuelve=pulso(.78,1.16,1.44);
+  // Ambos ojos se cierran después de leer la reacción. La demora del
+  // gesto y la inclinación de cabeza comparten el mismo reloj.
+  const pausa=.56+.03*r.estilo;
+  r.cerrar=curva((u-pausa)/.104)-curva((u-pausa-.192)/.156);
   r.lado=0;r.giro=0;r.vistaX=0;
   if(r.estilo===0){
     // Negación corta. El mentón baja primero y el segundo giro se apaga.

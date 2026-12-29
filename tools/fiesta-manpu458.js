@@ -52,3 +52,36 @@ for (const lado of [192,300,352]) for(const signo of [-1,1]) for(let tipo of [0,
   assert(pinceladas>antes);
 }
 console.log(cuadros+' cuadros de seis variantes, tres tamaños, dos lados, sin estado residual.');
+
+// Reproducir la recuperación con los mismos controladores de la partida.
+const control=fs.readFileSync('tools/fiesta-expresiones458.js','utf8');
+const extraer=new Function('require',control.slice(0,control.indexOf('const escena=taller()'))+'return taller;');
+const taller=extraer(require);
+const consuelo=new Function(src.slice(src.indexOf('const consuelo ='),src.indexOf('// Cada participante alterna'))+'return consuelo;')();
+const curva=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+let secuencias=0;
+for(const id of Object.keys(taller().estado.miradaViva)){
+  if(id==='buda'||id==='monje')continue; // Ojos cerrados en el modelo.
+  for(let estilo=0;estilo<4;estilo++)for(const hz of [30,60,120]){
+    const s=taller(),{cara,pupila,pesos}=s.crear(id), r={estilo,signo:1,demora:.06};
+    let cerrado=0;
+    for(let i=0;i<hz*2;i++){
+      const t=i/hz;
+      consuelo(r,t,curva);
+      s.avanzar(1/hz);
+      cara.tick(1/hz,t<.88?['ilusion','sad','sad','angry'][estilo]:'smile',null,r);
+      assert.equal(Math.abs(pupila.guino.value.x),0,'guiño en la derrota de '+id);
+      if(pesos[0]>.98 && r.cerrar>.99)cerrado++;
+    }
+    assert(cerrado>=2 && r.cerrar===0,id+' cierra los dos ojos y los vuelve a abrir');
+    if(id==='inoshishi'){
+      for(const [tipo,adaptado] of [[2,8],[6,7],[0,0]]){
+        cara.vigneta(tipo,.94,1);
+        assert.equal(pupila.vigneta.value.x,adaptado);
+      }
+    }
+    cara.dispose();secuencias++;
+  }
+}
+assert.equal(secuencias,180);
+console.log(secuencias+' secuencias de derrota sin guiños, incluida la recuperación. Dos variantes propias del jabalí.');
