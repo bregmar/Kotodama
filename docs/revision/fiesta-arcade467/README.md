@@ -76,18 +76,18 @@ Capturas del salón local con semilla 331. La primera plaza recibe pulsaciones p
 | Prueba | Cobertura |
 | --- | --- |
 | `node tools/fiesta-arcade467.js` | 70 partidas con entradas de mando programadas, comparadas con movimiento reducido. Pruebas dirigidas de la costura de las palas, alertas de rocas, balón disputado, minas, altura de calles, giro en bicicleta, distribución del arroz y recargas. |
-| `node tools/fiesta-arcade456.js` | 261 rondas con CPU de tres niveles. En la pasada de control hubo 53 empates. |
+| `node tools/fiesta-arcade456.js` | 261 rondas con CPU de tres niveles. Se prueban las tres dificultades y todos los cupos. |
 | `node tools/fiesta-arcade458.js` | 87 distribuciones de plazas, comparadas con dibujo, sin dibujo y con movimiento reducido. |
-| `node tools/fiesta-arcade462.js` | 87 distribuciones de plazas con reproducción y sin ella. 21.284 copias de fotograma, misma semilla y mismo resultado en ambas modalidades. |
+| `node tools/fiesta-arcade462.js` | 87 distribuciones de plazas con reproducción y sin ella. Se comparan la semilla y el resultado en ambas modalidades. |
 | `node tools/fiesta-arcade-invitados.js` | Reordenación, desconexiones, entradas cortas y caducadas. |
 | `node tools/fiesta-mina457.js` y `node tools/fiesta-jugadas466.js` | Entradas en las tres minas, aturdimiento, premio por equipo, disputas, finales de tanda y remontadas. |
 
-Para reproducir las comparaciones visuales desde otra copia de 3.3 se puede ejecutar `python3 tools/fiesta-arcade467.py --base ../revision-anterior --capturas /tmp/cartuchos`. El guion carga los archivos de cada copia en una página local aislada, reemplaza la voz por un contador y comprueba la consola. Las comparaciones conservadas aquí corresponden a cinco de los diecisiete cartuchos capturados en Chromium a 1180 × 820 y 390 × 844.
+Para reproducir las comparaciones visuales desde otra copia de 3.3 se puede ejecutar `python3 tools/fiesta-arcade467.py --base ../revision-anterior --capturas /tmp/cartuchos`. El guion carga los archivos de cada copia en una página local aislada, reemplaza la voz por un contador y comprueba la consola. Las comparaciones conservadas aquí corresponden a cinco de los diecisiete cartuchos capturados en Chromium a 1180 × 820 y 390 × 844. En una pasada de sala de los 35 cartuchos, también a 820 × 1180, todos mostraron al menos un retrato atento al jugar y se verificó que el cierre no dejara bucles de animación ni ventanas abiertas. Tras corregir la simetría se volvieron a capturar las dos vistas de Vetas gemelas.
 
 
 ## Muestra de equilibrio
 
-Con `node tools/fiesta-arcade467.js --muestra` se juega cada cartucho con todas sus plazas ocupadas por la CPU de nivel medio, en 16 semillas. Se usaron las mismas semillas y configuración para 560 partidas en 3.3 y otras 560 en esta revisión. Hubo 124 y 131 empates respectivamente. Los promedios son puntos del marcador de cada cartucho. No cambian la conversión a monedas en Fiesta.
+Con `node tools/fiesta-arcade467.js --muestra` se juega cada cartucho con todas sus plazas ocupadas por la CPU de nivel medio, en 16 semillas. Se usaron las mismas semillas y configuración para 560 partidas en 3.3 y otras 560 en esta revisión. Hubo 124 y 132 empates respectivamente. Los promedios son puntos del marcador de cada cartucho. No cambian la conversión a monedas en Fiesta.
 
 | Cartucho | Puntos medios por plaza en 3.3 | Tras los cambios | Empates antes y después |
 | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ Con `node tools/fiesta-arcade467.js --muestra` se juega cada cartucho con todas 
 | `foco` | 5.1 · 6.4 · 4.9 · 8.1 | 20.8 · 21.6 · 18.9 · 23.6 | 3 y 0 |
 | `estanques` | 19.9 · 21.0 · 21.3 · 22.2 | 20.7 · 21.3 · 19.6 · 20.7 | 1 y 3 |
 | `pozo` | 31.2 · 33.3 | 31.5 · 31.6 | 0 y 1 |
-| `veta` | 31.8 · 31.8 · 33.9 · 33.9 | 30.3 · 30.3 · 35.6 · 35.6 | 0 y 0 |
+| `veta` | 31.8 · 31.8 · 33.9 · 33.9 | 31.2 · 31.2 · 33.8 · 33.8 | 0 y 1 |
 | `ambar` | 14.1 · 18.4 · 13.2 · 21.9 | 15.9 · 15.0 · 17.3 · 18.6 | 1 y 1 |
 | `tejas` | 19.6 · 18.9 · 18.5 · 16.6 | 19.6 · 19.3 · 19.3 · 17.2 | 1 y 3 |
 | `cometas` | 37.6 · 38.0 · 38.0 · 35.3 | 41.5 · 41.3 · 44.3 · 39.6 | 4 y 5 |
@@ -108,4 +108,11 @@ Con `node tools/fiesta-arcade467.js --muestra` se juega cada cartucho con todas 
 | `torre` | 25.6 · 24.8 · 26.2 · 25.2 | 26.3 · 26.5 · 27.3 · 27.6 | 4 y 5 |
 | `arco` | 57.0 · 59.1 · 60.4 · 58.6 | 58.4 · 57.1 · 59.0 · 53.0 | 2 y 2 |
 
-La tabla recoge las medias que cambiaron. En Pozo de luna, rotar la posición de salida acercó las medias de las dos plazas en esta muestra. En Vetas gemelas se mantiene una diferencia entre equipos que conviene observar en más partidas. En el claro de la luna se puede seguir el círculo más tiempo. En Correo del bosque resulta más difícil cobrar entregas seguidas sin salir de casa. Estos datos describen partidas automatizadas. No miden la comprensión o la diversión de los niños.
+La tabla recoge las medias que cambiaron. En Pozo de luna, rotar la posición de salida acercó las medias de las dos plazas en esta muestra. En Vetas gemelas la muestra corta se amplió con otras 96 partidas. En el claro de la luna se puede seguir el círculo más tiempo. En Correo del bosque resulta más difícil cobrar entregas seguidas sin salir de casa. Estos datos describen partidas automatizadas. No miden la comprensión o la diversión de los niños.
+
+## Vetas gemelas, prueba de simetría
+
+El terreno inicial es simétrico. La patrulla de los oni, el orden de búsqueda al empatar dos salidas y la reposición de cristales no lo eran. En la prueba de espejo falló primero el destino del guardián del paso 87. Ahora ambos equipos buscan rutas en el mismo orden relativo a su salida. Si los dos oni patrullan sin rastro en el mismo paso comparten sorteo. Se resuelven ambos destinos antes de aplicar contactos. Los cristales nuevos aparecen a la misma altura en las dos mitades. Si no quedan pares bajo tierra, pueden aparecer en túneles despejados sin caer sobre un jugador.
+
+- `node tools/fiesta-vetas467.js` verifica 12 partidas con el mismo calendario para los dos equipos. Coincidieron las 4.314 parejas de decisiones de la CPU, el terreno, las rutas de los oni, los aturdimientos y el tanteo, reflejando las coordenadas horizontales.
+- `node tools/fiesta-vetas467.js --muestra` añade 96 partidas independientes con su reloj habitual. La primera revisión promedió 31,4 y 33,9 puntos por equipo. Al corregir la simetría se obtuvieron 32,8 y 32,4. Las victorias pasaron de 39 y 55 con dos empates a 51 y 40 con cinco empates. La prueba comprueba las reglas y no fuerza empates ni resultados.

@@ -11,6 +11,10 @@ function vecinos(i){
   return v;
 }
 const pasos=Array.from({length:N*H},(_,i)=>vecinos(i));
+const espejo=i=>i+N-1-2*(i%N);
+// En Vetas las dos parejas comparten el eje vertical. Cada una mira
+// hacia el centro. A igual distancia explorar en el mismo orden local.
+const reflejados=pasos.map((_,i)=>pasos[espejo(i)].map(espejo));
 function mina(A){
   const {p,n,id,dado}=A,duo=id==='veta',celdas=new Uint8Array(N*H).fill(1),sacos=[],joyas=new Set();
   const luna=id==='pozo',ambar=id==='ambar';
@@ -50,13 +54,13 @@ function mina(A){
   // Una sola cola acotada a 209 celdas sirve a las cuatro vagonetas y
   // a los dos guardianes. Buscar no anida consultas ni reserva por nodo.
   const vistos=new Uint8Array(N*H),cola=new Uint8Array(N*H),primero=new Uint8Array(N*H);
-  function buscar(i,objetivo,camino){
+  function buscar(i,objetivo,camino,orden=pasos){
     vistos.fill(0);vistos[i]=1;cola[0]=i;
     let fin=1;
     for(let j=0;j<fin;j++){
       const u=cola[j];
       if(u!==i&&objetivo(u))return primero[u];
-      for(const v of pasos[u])if(!vistos[v]&&camino(v)){
+      for(const v of orden[u])if(!vistos[v]&&camino(v)){
         vistos[v]=1;primero[v]=u===i?v:primero[u];cola[fin++]=v;
       }
     }
@@ -81,8 +85,9 @@ function mina(A){
       if(s.abierto)objetivos.add(s.i);
       else if(!s.alerta&&!s.caida)objetivos.add(s.i+N);
     }
-    const v=buscar(a,i=>objetivos.has(i)||joyas.has(i),i=>!bloqueado(i)&&(!riesgo||!peligro(i)));
-    const u=(v===a||riesgo&&peligro(a))?pasos[a].find(i=>!bloqueado(i)&&!peligro(i)):v;
+    const orden=duo&&q.i>=2?reflejados:pasos;
+    const v=buscar(a,i=>objetivos.has(i)||joyas.has(i),i=>!bloqueado(i)&&(!riesgo||!peligro(i)),orden);
+    const u=(v===a||riesgo&&peligro(a))?orden[a].find(i=>!bloqueado(i)&&!peligro(i)):v;
     return u==null?{}:{x:Math.sign(X(u)-X(a)),y:Math.sign(Y(u)-Y(a))};
   };
   function puntos(q,v){
@@ -127,11 +132,12 @@ function mina(A){
   }
   function renueva(){
     const opciones=[];
+    const pareja=duo?espejo:i=>celdas.length-1-i;
     for(let i=0;i<celdas.length;i++){
       if(celdas[i]!==1||bloqueado(i)||joyas.has(i))continue;
-      const par=celdas.length-1-i;
-      // Primero, parejas opuestas a la misma profundidad y distancia
-      // de la salida. Si queda poca tierra, se usa la reserva restante.
+      const par=pareja(i);
+      // En equipos, misma profundidad en ambas mitades aun cuando
+      // la gravedad haya abierto un camino distinto en otra fila.
       if(i<par&&celdas[par]===1&&!bloqueado(par)&&!joyas.has(par))opciones.push(i);
     }
     const brotar=i=>{
@@ -141,9 +147,19 @@ function mina(A){
     let nuevas=0;
     while(opciones.length&&nuevas<4){
       const i=opciones.splice(dado(opciones.length),1)[0];
-      brotar(i);brotar(celdas.length-1-i);nuevas+=2;
+      brotar(i);brotar(pareja(i));nuevas+=2;
     }
-    if(nuevas<4){
+    if(duo&&nuevas<4){
+      // Si ya no queda una pareja bajo tierra, colocar ambos cristales
+      // en túneles abiertos en espejo sin aparecer sobre un jugador.
+      const libre=i=>!celdas[i]&&!joyas.has(i)&&!sacos.some(s=>s.i===i)&&
+        !p.some(q=>cerca(q,X(i),Y(i)));
+      for(let i=0;i<celdas.length;i++)if(i<espejo(i)&&libre(i)&&libre(espejo(i)))opciones.push(i);
+      while(opciones.length&&nuevas<4){
+        const i=opciones.splice(dado(opciones.length),1)[0];
+        brotar(i);brotar(espejo(i));nuevas+=2;
+      }
+    }else if(nuevas<4){
       for(let i=0;i<celdas.length;i++)if(celdas[i]===1&&!bloqueado(i)&&!joyas.has(i))opciones.push(i);
       for(;nuevas<4&&opciones.length;nuevas++)brotar(opciones.splice(dado(opciones.length),1)[0]);
     }
@@ -165,16 +181,24 @@ function mina(A){
       if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);}
     }
     for(const i of joyas)if(!celdas[i]&&cobrar(X(i),Y(i),1))joyas.delete(i);
+    // Patrulla gemela cuando no hay rastro. Un único sorteo por paso
+    // sin destino y todos los contactos después de decidir las dos rutas.
+    let patrulla;
     for(const q of guardias){
       if(q.cd){q.cd=Math.max(0,q.cd-dt);continue;}
       mover(q,dt,2.1+A.t*.023,()=>{
         const op=i=>!celdas[i]&&!bloqueado(i);
-        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0),op);
+        const orden=duo&&q===guardias[1]?reflejados:pasos;
+        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0),op,orden);
         if(i!==q.pos)return i;
-        const libres=pasos[q.pos].filter(op);return libres[dado(libres.length)];
+        const libres=orden[q.pos].filter(op);
+        if(!duo)return libres[dado(libres.length)];
+        if(patrulla===undefined)patrulla=A.azar();
+        return libres[Math.floor(patrulla*libres.length)];
       });
-      for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
+      if(!duo)for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
     }
+    if(duo)for(const q of guardias)if(!q.cd)for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
     for(let j=sacos.length-1;j>=0;j--){
       const s=sacos[j],x=X(s.i);
       if(s.abierto){if(cobrar(x,s.y,4))sacos.splice(j,1);continue;}

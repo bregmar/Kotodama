@@ -71,7 +71,7 @@ for(const id of ['pozo','veta','ambar']){
   const antes=new Set(b.veta.joyas);pasos(b,421);
   const nuevas=[...b.veta.joyas].filter(i=>!antes.has(i));
   assert.equal(nuevas.length,4);
-  for(const i of nuevas)assert(nuevas.includes(208-i),id+' brote por parejas');
+  for(const i of nuevas)assert(nuevas.includes(id==='veta'?i+18-2*(i%19):208-i),id+' brote por parejas');
 }
 // Igual aceleración en proporción a la altura en las dos y cuatro calles.
 for(const id of ['cometas','perlas']){
