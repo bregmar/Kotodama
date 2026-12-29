@@ -106,6 +106,12 @@ Tres carpas de las casillas azules abren el lago de Kinkaku-ji. En Shibuya se ab
 
 Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
+## 2026-12-29 · [PR #901](https://github.com/bregmar/Kotodama/pull/901) · Fiesta · Criar una mascota, tocar el taiko y recuperar el color del tablero
+
+El huevo cambia según los cuidados y lo jugado. Kohi, Sui o Mugi acompaña al jugador. El festival suma ocho pulsos por persona, con tres ritmos y fuegos de premio. El mundo de tinta permite recuperar los colores y elegir entre protección y avance, sin saltarse peajes, rivales ni templos. Se amplía el catálogo de recuerdos.
+
+Se probaron 1.260 calendarios, 40.320 toques válidos y nueve historias con restauración. Chromium con WebGL mostró el huevo, el animal, el reto de color y el tambor. Se revisaron las opciones táctiles y la liberación al salir. Se recorrieron 1.996 combinaciones de casilla, sentido y marea. En Chromium se comprobó el recorrido de dos casillas, el historial y su guardado. Queda contrastar la ventana de ritmo con cuatro mandos Bluetooth, el sonido y el ahorro de batería en iOS. Los encuentros rotan y la selección depende de las rondas libres.
+
 ## 2026-12-28 · [PR #888](https://github.com/bregmar/Kotodama/pull/888) · Fiesta · Memoria de alianzas, rivalidad y navegación del álbum
 
 Las parejas de personajes recuerdan hasta doce encuentros y alianzas en el mismo dispositivo. Reacciones de reencuentro y de remontada. El reto de signos muestra la historia de la pareja. Se puede saltar a cualquier recuerdo y retroceder. La película vuelve a reproducir los viajes y rivalidades que carecían de emblema. Las postales permanecen en memoria solo hasta salir.
