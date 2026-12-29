@@ -167,7 +167,7 @@
     const metas = nara ? nara.goals(s, p) : [s.shrineAt];
     const meta = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
     const opciones = propuestas(metas, datos, baratas);
-    const valor = nara ? (p.senbei ? 0 : nara.price) : G.FZ_PRECIO_SELLO?.(s);
+    const valor = nara ? (p.senbei ? 0 : nara.price) : G.FZ_PRECIO_SELLO?.(s,i);
     let guia = -1, marca;
     const ov = document.createElement('section');
     ov.className = 'fm-plano';
