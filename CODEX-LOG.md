@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
+
+Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.
+
+Queda probar WebRTC en la red familiar, reconexión física y Safari.
+
 ## 2026-12-29 · [PR #923](https://github.com/bregmar/Kotodama/pull/923) · Publicación de Fiesta 2.51 (v455)
 
 Se integran #903 a #922 y se sincronizan sw.js y version.json. La revisión incluye 383 capturas, ocho muestras de audio y el vídeo del goshuin. Se conserva la portada actual del RPG. Los cambios y las comparativas de cada rama están en sus respectivas entradas y en docs/revision.
