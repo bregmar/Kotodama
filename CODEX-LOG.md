@@ -100,6 +100,12 @@ Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales 
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
+## 2026-12-29 · [PR #903](https://github.com/bregmar/Kotodama/pull/903) · Fiesta · Siluetas limpias en las fotos de los 19 personajes
+
+Las fotos de personaje y las composiciones de equipos usan una exportación WebGL con fondo transparente y encuadre individual. Se conservan las zonas de pelo blanco, las hojas de Kodama y los bigotes de Hakuryu. La ruta cambia para renovar la caché anterior.
+
+Node verificó 19 WebP de 800 × 800 con alfa y las rutas alternativas. Chromium comprobó el borde y los fondos de contraste a 390, 820 y 1180 px. Queda revisar el tamaño final en la aplicación instalada en iOS.
+
 ## 2026-12-29 · [PR #894](https://github.com/bregmar/Kotodama/pull/894) · Fiesta · Repasar los 74 minijuegos paso a paso y mejorar cuatro ediciones
 
 Las guías se pueden detener, ampliar y recorrer por pasos. Hay una ayuda de lectura cuando las instrucciones no caben. Ajustamos el salto de caballitos, la corriente en avioncitos, la frenada en nieve del Shinkansen y las señales y controles en sumo.
