@@ -492,12 +492,12 @@ const recuerdos = {
   zojoji: ['Kazaguruma', 'Molinillo', '#ff9a97', '<path d="M50 46v46" stroke="#ffdba1" stroke-width="6"/>' + ['#fc6661','#5fd6e6','#ffd45a','#81df8f'].map((c,i)=>`<path transform="rotate(${90*i} 50 46)" d="M50 46Q24 35 43 7L60 27Z" fill="${c}"/>`).join('') + '<circle cx="50" cy="46" r="7" fill="#fff2be"/>']
 };
 const pista = '<path d="M32 48V33a18 18 0 0 1 36 0v15" fill="none" stroke-width="10"/><rect x="20" y="40" width="60" height="43" rx="12" fill="#ffcb4a"/><circle cx="50" cy="58" r="6"/><path d="M50 62v8" stroke-width="6"/>';
-const descubrir = async (A, n) => {
+const descubrir = async (A, n, carpa) => {
   const S = A.S, m = S.mec, zona = recuerdos[G.FZ_BOARDS[S.bi]?.id];
-  if (S.test || !zona || !m || n.k !== 'blue' || m.azules >= 3) return;
+  if (S.test || !zona || !m || n.k !== 'blue' || (!carpa && (m.azules >= 3 || G.FZ_PASAJES?.carpas?.(S)))) return;
   const ov = document.getElementById('fzov');
   if (!ov) return;
-  m.azules = (m.azules || 0) + 1;
+  if (!carpa) m.azules = (m.azules || 0) + 1;
   const [palabra, significado, color, dibujo] = zona;
   const premio = m.azules === 3, d = document.createElement('div');
   d.className = 'fz-recuerdo' + (premio ? ' abierto' : '');
@@ -506,10 +506,13 @@ const descubrir = async (A, n) => {
   d.innerHTML = `<svg aria-hidden="true" viewBox="0 0 100 100" stroke="#3a1e3c" fill="#3a1e3c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${premio ? dibujo : pista}</svg><div><small>${premio ? 'Secreto descubierto' : 'Secreto de las azules'}</small>${premio ? `<strong>${palabra}</strong><span>${significado}</span>` : `<strong>${m.azules} de 3</strong>`}</div>`;
   ov.appendChild(d);
   try {
-    if(G.FZ_PASAJES?.carpas(S)){
-      d.querySelector('small').textContent=premio?'El lago se abre':'Carpas doradas';
-      d.querySelector('strong').textContent=premio?'¡Tres carpas!':m.azules+' de 3';
-      if(!premio)d.querySelector('svg').innerHTML=dibujo;
+    if(carpa){
+      d.querySelector('small').textContent='Carpas de todos · '+m.azules+' de 3';
+      d.querySelector('strong').textContent=premio?'¡Lago ×2!':'¡Una carpa dorada!';
+      if(premio){
+        const l=m.lago;
+        d.querySelector('span').textContent=l.hasta===l.desde?'En la próxima ronda':'Rondas '+l.desde+' a '+l.hasta;
+      }else d.querySelector('svg').innerHTML=dibujo;
     }
     const suave = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!suave) {
@@ -518,12 +521,23 @@ const descubrir = async (A, n) => {
     }
     bell([523,659,784][m.azules-1],0,.42,.038);
     if (premio) { bell(988,.15,.48,.033); bell(1047,.3,.7,.032); }
-    await A.sleep(premio ? 2450 : 950);
+    await A.sleep(carpa ? (premio ? 2100 : 1300) : (premio ? 2450 : 950));
     if (!suave && d.isConnected) {
       d.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'});
       await A.sleep(160);
     }
   } finally { d.remove(); }
+};
+
+// Anotar el hallazgo antes de animar. El mismo paso no puede entregar dos
+// carpas si acaba en azul o si el jugador regresa por otra ruta.
+MEC.carpa = async (i,A,at) => {
+  const S=A.S, cantidad=G.FZ_PASAJES?.encontrar?.(S,i,at);
+  if(!cantidad)return;
+  const efecto=async()=>{
+    try{await G.FZ_LAGO?.carpa?.(A,i,at,cantidad);}catch(e){console.warn('Salto de la carpa',e);}
+  };
+  await Promise.all([descubrir(A,S.nodes[at],true).catch(e=>console.warn('Carpa dorada',e)),efecto()]);
 };
 
 // ---------- ganchos que llama fiesta.js ----------
@@ -553,7 +567,7 @@ MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n
     const descubierto = S.mec?.azules >= 3;
     try { await descubrir(A, n); } catch (e) { console.warn('recuerdo', e); }
     if (G._fz && G._fz() !== S) return;
-    if (descubierto) {
+    if (descubierto && !S.mec?.lago?.girado && S.mec?.lago?.desde!==S.round+1) {
       try { await G.FZ_DESPERTAR?.encuentro?.(A,i); } catch (e) { console.warn('visita',e); }
       if (S.st.dead || G._fz && G._fz() !== S) return;
     }
@@ -879,6 +893,8 @@ MEC.defs.katsuoji = {
 const GOLD = 8, NG = 3;
 MEC.defs.kinkakuji = {
   setup(st, S) { const X = S.mecX; S.mec.gold = S.mec.gold || []; X.h = {}; this.refresh(S);
+    // La semilla forma parte del primer autoguardado, antes de comenzar a andar.
+    if(G.FZ_PASAJES?.carpas?.(S)) G.FZ_PASAJES.sembrarLago(S);
     // pan de oro que cae siempre, poquito, sobre todo el tablero
     const TH = T(), n = 260, pos = new Float32Array(n * 3); for (let k = 0; k < n; k++) { pos[k * 3] = rnd(-28, 28); pos[k * 3 + 1] = rnd(0, 18); pos[k * 3 + 2] = rnd(-22, 22); }
     const gg = new TH.BufferGeometry(); gg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); const pm = new TH.PointsMaterial({ map: st.glow, color: 0xffd23a, size: .35, transparent: true, opacity: .6, depthWrite: false, blending: TH.AdditiveBlending }); const pts = new TH.Points(gg, pm); pts.frustumCulled = false; st.s.add(pts);
@@ -959,7 +975,7 @@ MEC.defs.yasaka = {
 const _ys = MEC.defs.yasaka.setup; MEC.defs.yasaka.setup = function (st, S) { _ys.call(this, st, S); S.nodes.forEach((n, k) => { if (!n.cost) return; let a = k, g = 0; while (a != null && g++ < 6 && S.nodes[a].k !== 'jct' && S.nodes[a].k !== 'shrine') { S.nodes[a].zone = 'torii'; a = S.nodes[a].nx[0]; } }); };
 
 // ---------- textos de la tarjeta del tablero: la regla de la mecánica va primero ----------
-const RULE = { sensoji: 'Mecánica: jinrikisha que te lleva corriendo 6 casillas', chureito: 'Mecánica: el Fuji despejado duplica las azules; con sombrero de nube, las rojas', katsuoji: 'Mecánica: torre de darumas con bote; quien la derrumba se lleva todo', kinkakuji: 'Mecánica: casillas de pan de oro que cambian cada ronda (+8)', ginkakuji: 'Mecánica: la marea abre y cierra el puente de piedras', yasaka: 'Mecánica: cada 2 rondas el león ruge y empuja cuesta abajo' };
+const RULE = { sensoji: 'Mecánica: jinrikisha que te lleva corriendo 6 casillas', chureito: 'Mecánica: el Fuji despejado duplica las azules; con sombrero de nube, las rojas', katsuoji: 'Mecánica: torre de darumas con bote; quien la derrumba se lleva todo', kinkakuji: 'Pan de oro +8. Al pasar por azules busquen tres carpas entre todos. El lago duplica dados, azules y rojas hasta cinco rondas.', ginkakuji: 'Mecánica: la marea abre y cierra el puente de piedras', yasaka: 'Mecánica: cada 2 rondas el león ruge y empuja cuesta abajo' };
 const putRules = () => (G.FZ_BOARDS || []).forEach(B => { const r = RULE[B.id]; if (r && B.rules && !B.rules.includes(r)) B.rules.unshift(r); });
 putRules(); document.addEventListener('DOMContentLoaded', putRules);
 G._fzMec = () => D(G._fz && G._fz());
