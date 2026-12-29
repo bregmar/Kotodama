@@ -170,9 +170,9 @@ function ballena(a){
     faros.push(faro);
   }
   a.lote(r,b);a.lote(r,luces,true);
-  const sol=colocar(cielo,new a.T.Mesh(new a.T.CircleGeometry(3.74,42),new a.T.MeshBasicMaterial({color:0xfff2cc,fog:false})),4,4,-31);
+  const sol=colocar(cielo,new a.T.Mesh(new a.T.CircleGeometry(3.74,42),new a.T.MeshBasicMaterial({color:0xffefb8,fog:false,depthWrite:false})),4,4,-31);
   const fuji=G.FZ_FX2.fuji(17,9);colocar(cielo,fuji,-2,-8.51,-25);
-  const fulgor=luz(cielo,0,0,0,23,0xffae6a,.64);
+  const fulgor=luz(cielo,0,0,0,23,0xffae6a,.41);
   const cumbres=lote();
   for(let j=-8;j<=8;j++){
     const h=6.38+2.74*cos(1.43*j);
@@ -180,13 +180,58 @@ function ballena(a){
   }
   a.lote(cielo,cumbres);
   const chispas=brillos(a,cielo,125,0xffefa1);
-  for(let j=0;j<84;j++){
-    const x=sin(j*17.29)*23,z=-29+(j%17)*1.91,y=-4.87+2.13*cos(j*2.797)+.54*sin(j*.77);
-    nubes.add('sph',x,y,z,6.65,2.19,4.22,j%3?0xffb3b2:0xb0a4eb)
-      .add('sph',x,y+.49,z,6.14,1.77,3.83,j%3?0xffe0bf:0xffc9cc);
-    if(j%3===1)tierra.add('ico1',x,-5+.3*sin(j),z,5.7,3.7,6.6,0xff80ad);
+  // Tres capas de nubes de algodón, con luz rosada que nace bajo cada lóbulo.
+  // Una única geometría de color, sin transparencias ni sombras de cada nube.
+  for(let j=0;j<38;j++){
+    const x=sin(j*17.29)*23,z=-28+(j%13)*2.05,y=-5.5+1.76*cos(j*2.797);
+    const luz=j%3?0xffe6ca:0xffd7df;
+    nubes.add('sph',x,y-.61,z,8.7,2.59,4.52,j%3?0xfbb3be:0xd9b2dd);
+    for(let k=-2;k<=2;k++){
+      const h=(1.6+cos(k*1.15)+.52*sin(j*3+k))*1.47;
+      nubes.add('sph',x+k*1.55,y,z+.42*sin(k),3.84,h,3.18,luz)
+        .add('sph',x+k*1.55,y+h*.18,z-.21,3.53,h*.75,2.72,0xfff3d9);
+    }
+    if(j%3===1)tierra.add('ico1',x,-7+.3*sin(j),z,5.7,3.7,6.6,0xdd85a7);
   }
-  a.lote(cielo,tierra);const algodon=a.lote(cielo,nubes);
+  a.lote(cielo,tierra);const algodon=a.lote(cielo,nubes,true);
+  // El rocío de Sora se separa en cuatro arcos y se afina en la punta.
+  // Los cuatro bordes nacen en el eje de la cola. Tiras continuas
+  // sin solapes entre cajas ni parpadeo al ladear la cámara.
+  const estela=a.grupo(r,3.22,.52,0);
+  const colores=[0xff847c,0xffd37c,0xfff2be,0x8fe8cf],pos=[],rgb=[];
+  function borde(w,k){
+    const grosor=.161*(1-w)*paso(0,.135,w);
+    pos.push(w*10,.055+1.96*sin(w*PI*.96)+(k-1.5)*grosor,-.21-.39*w);
+  }
+  for(let k=0;k<4;k++){
+    const c=new a.T.Color(colores[k]);
+    for(let i=0;i<32;i++){
+      const w=i/32,v=(i+1)/32;
+      borde(w,k);borde(v,k);borde(v,k+1);borde(w,k);borde(v,k+1);borde(w,k+1);
+      for(let j=0;j<6;j++)rgb.push(c.r,c.g,c.b);
+    }
+  }
+  const banda=new a.T.BufferGeometry();
+  banda.setAttribute('position',new a.T.Float32BufferAttribute(pos,3));
+  banda.setAttribute('color',new a.T.Float32BufferAttribute(rgb,3));
+  estela.add(new a.T.Mesh(banda,new a.T.MeshBasicMaterial({vertexColors:true,side:a.T.DoubleSide})));
+  // Una V de grullas de papel. Las alas comparten un batido desfasado.
+  const grullas=[];
+  for(let j=-2;j<=2;j++){
+    const o=a.grupo(cielo),c=lote(),alas=[];
+    c.add('ico',0,0,0,.83,.34,.39,seda)
+     .add('box',-.37,.146,0,.091,.55,.094,seda,0,0,.69)
+     .add('ico',-.59,.36,0,.28,.14,.14,rojo)
+     .add('ico',-.77,.318,0,.36,.089,.084,oro,0,0,.32);
+    a.lote(o,c,true);
+    for(const d of [-1,1]){
+      const q=lote();
+      q.add('ico',.12,0,d*.46,.69,.126,1.08,j%2?0xffb081:0xffda87)
+       .add('ico',.27,0,d*.81,.34,.086,.67,seda);
+      alas.push(a.lote(o,q,true));
+    }
+    o.scale.setScalar(1-.116*Math.abs(j));grullas.push({o,alas,j});
+  }
   const chorro=a.grupo(r,-2.28,1.4,0);
   for(const d of [-1,1]){
     const rama=lote();
@@ -236,7 +281,14 @@ function ballena(a){
       m.position.y=2.37+.093*cos(t*2.19);
     });
     algodon.position.x=1.75*sin(t*.32)+sin(v*PI)*2;
-    sol.position.set(4.7-4.6*giro,-.91,-30);
+    estela.rotation.z=.25*cola.rotation.z;
+    for(const {o,alas,j} of grullas){
+      o.position.set(4.9+Math.abs(j)*1.55+1.7*sin(.42*t)-7*v,2.63+.38*j+.22*sin(1.96*t+j),-8-1.5*j);
+      o.rotation.y=.14+.46*giro;
+      const batido=.27+.73*sin(t*4.4+j*.74);
+      alas[0].rotation.x=batido;alas[1].rotation.x=-batido;
+    }
+    sol.position.set(8.25-4.6*giro,-.1,-30);
     fulgor.position.copy(sol.position);fulgor.position.z+=.13;
     fuji.position.x=-4.62+4.62*giro;
     const acercar=.51*giro+.063*pasoFinal*(1-fin),movil=paso(1.48,2.12,cam.aspect);
@@ -292,7 +344,7 @@ function vecino(a,g,num){
 const pasoCierre=t=>paso(.957,1,cos(t*.52));
 // Un santuario de papel entre dos puestos iluminados. El brillo y la
 // madera se separan al hornear las piezas, sin añadir luces a la escena.
-function barrio(a,farol,sello){
+function barrio(a,farol,sello,bordado=1){
   const g=a.grupo(a.s,0,26,0),casas=lote(),luces=lote(),suelo=lote(),adorno=lote();
   const vecinos=[0,1,2].map(i=>vecino(a,g,i)),luz=halo(a);
   g.visible=false;
@@ -331,7 +383,7 @@ function barrio(a,farol,sello){
       .add('box',x,1.12,z+1.93,4.49,.135,.88,oro);
     for(let j=-3;j<=3;j++){
       casas.add('box',x+.59*j,.53,z+2.321,.51,.939,.083,color)
-        .add('box',x+.59*j,2.54,z+2.099,.559,.697,.083,j%2?color:0xffe5a5);
+        .add('box',x+.59*j,2.75,z+2.099,.559,.457,.083,j%2?color:0xffe5a5);
       luces.add('box',x+.59*j,1.72,z+1.359,.533,1.49,.144,j%2?seda:0xffb040);
 
     }
@@ -343,8 +395,8 @@ function barrio(a,farol,sello){
         casas.add('box',xx,3.21+.31*k**3,z+.47,.387,.32,3.678,0x242149,0,0,e*.329*k*k)
           .add('box',xx,3.023+.31*k**3,z+.47,.387,.128,3.653,oro,0,0,e*.329*k*k);
       }
-      farol(adorno,x+e*1.68,2.134,z+2.55,1.32,e>0?0xff9f5d:0xff6572);
-      luz(g,x+e*1.68,2.134,z+2.89,2.349,0xff8053,.65);
+      farol(adorno,x+e*1.68,2.351,z+2.55,1.32,e>0?0xff9f5d:0xff6572);
+      luz(g,x+e*1.68,2.351,z+2.89,2.349,0xff8053,.65);
       luces.add('cyl12',x+e*1.62,1.367,z+2.075,.389,.34,.389,seda);
       if(d===-1){
         casas.add('cyl12',x+e*1.062,1.3,z+1.967,.07,.97,.07,oro);
@@ -374,7 +426,27 @@ function barrio(a,farol,sello){
     bol.add('sph',(k-1)*.387,.236,0,.39,.39,.39,[rosa,seda,menta][k]);
   }
   bol.add('cyl12',0,.236,0,.049,1.612,.049,oro,0,0,PI/2);
-  sello(flor,0,.395,0,1,1.173);
+  sello(flor,0,.395,0,bordado,1.083);
+  // Bordado de la cofradía y charcos de luz bajo cada puesto.
+  const agua=lote(),vivas=lote();
+  for(const d of [-1,1]){
+    for(const e of [-1,1]){
+      const x=3.71*d+1.68*e;
+      for(let k=0;k<22;k++){
+        const u=k/21;
+        agua.add('box',x+.104*sin(k*1.77),.009,-.89+4.79*u,
+          (.136+.59*sin(k*2.61)**2)*(1-u*.7),.01,.054+.05*cos(k*3)**2,
+          k%4?e<0?0xe07692:0xe59b7e:0xffdf85);
+      }
+    }
+    for(let j=-3;j<=3;j+=2){
+      const x=3.71*d+j*.59;
+      luces.add('sph',x,2.681,-1.203,.168,.136,.041,seda);
+      for(let i=-1;i<=1;i++)luces.add('sph',x+i*.099,2.796-.037*Math.abs(i),-1.203,.06,.082,.04,seda);
+    }
+  }
+  for(let j=0;j<34;j++)vivas.add('ico',1.41*cos(j*2.4),.81+.24*j%1.52,.53*sin(j*2.4),.096,.21,.082,[seda,rosa,menta,oro][j%4]);
+  const charcos=a.lote(g,agua,true),papel=a.lote(g,vivas,true);
   a.lote(cesta,bol);a.lote(llave,flor,true);a.lote(candiles,adorno,true);
   a.lote(g,casas);a.lote(g,suelo);a.lote(g,luces,true);
   vecinos[1].raiz.scale.setScalar(1.12);vecinos[2].raiz.scale.setScalar(1.12);
@@ -390,6 +462,10 @@ function barrio(a,farol,sello){
     actor.position.set(x-.817,26,z);
     actor.rotation.y=PI*(1-entrada)+.39+1.12*marcha*Math.sign(u);
     brillo.position.y=.467*sin(t*.67)+fin*3;
+    charcos.position.x=.071*sin(t*1.85);charcos.scale.z=1+.046*sin(t*2.4);
+    papel.visible=presto>.04;
+    papel.position.set(x,.19+1.12*presto,-.71);
+    papel.rotation.y=t*3;papel.scale.setScalar(.41+.68*presto);
     candiles.position.y=.063*sin(2.7*t);
     luna.position.y=5.37+.24*sin(t);
     const k=Math.abs(u),l=.94+presto*.16;
