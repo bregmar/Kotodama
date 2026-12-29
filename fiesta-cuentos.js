@@ -615,9 +615,11 @@ function pistaMascota(s,i){
   const t=e.fase===2?e.tipo:especie(s.pl[i],e),faltan=cupo(s)-(e.usos||0);
   if(!faltan)return '';
   if(e.ultima&&e.ultima+6>s.rounds)return '';
+  // La ayuda se sigue viendo con el ahorro activo, sin reservar una malla.
+  const cara=(s.st?.ahorro||s.st?.rescate)&&e.fase===2&&localStorage.kFzMascotas!=='0'?retrato(t):'';
   const estado=s.round<sale(s)?'Desde la ronda '+sale(s):energia(s,e)?(faltan===1?'1 ayuda':'2 ayudas'):'Descansa hasta la ronda '+(e.ultima+6);
-  if(e.fase===2&&!energia(s,e)&&e.ultima)return '<small class="fc-ayuda">'+nombres[t]+' · '+estado+'</small>';
-  return '<small class="fc-ayuda">'+(e.fase<2?'Huevo · Parece ':'')+nombres[t]+' · '+estado+' · '+talentos[t]+'</small>';
+  if(e.fase===2&&!energia(s,e)&&e.ultima)return '<small class="fc-ayuda">'+cara+nombres[t]+' · '+estado+'</small>';
+  return '<small class="fc-ayuda">'+cara+(e.fase<2?'Huevo · Parece ':'')+nombres[t]+' · '+estado+' · '+talentos[t]+'</small>';
 }
 function tambor(){
   let tachuelas='';

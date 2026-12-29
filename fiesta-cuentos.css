@@ -147,3 +147,5 @@
 .ar-ov.fc-revelacion{pointer-events:none}
 body:has(>.fc-revelacion) #fzov .fz-top .fz-tr>:not(.kmd-pzb){visibility:hidden}
 .fc-revelacion header{max-width:calc(100vw - 124px);text-wrap:balance}
+
+#fzov .fc-ayuda svg.fc-retrato{display:inline-block;width:1.8em!important;height:1.5em!important;vertical-align:middle;margin-right:.24em}
