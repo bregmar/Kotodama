@@ -747,7 +747,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         P.forEach((p, i) => {
           const photo = new Image(); photo.src = p.photo; photo.alt = '';
           tg.set(i, photo.outerHTML);
-          p.cara=G.FZ_MEDALLON?.(tg.foto?.(i),S0.pl[i].c?.pj);
+          p.cara=G.FZ_MEDALLON?.(tg.foto?.(i),S0.pl[i].c?.pj,S0.pl[i]);
         });
         hud.begin(R.label, R.x2, gold);
         braking = st._fzGo = true;

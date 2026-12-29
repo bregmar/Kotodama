@@ -96,3 +96,86 @@ const st={cierresMini:new Set(),upd:[]};
 G.FZ_GRADERIA(st,G.FZ_MINI.daruma,[{kind:'human',c:{pj:'neko'}}]);
 assert(!st.grada&&!st.upd.length);
 console.log(total+' juegos registrados. '+todos.length+' con marcador integrado, '+tradicionales.length+' propios, '+plazas+' plazas verificadas. Reloj, voz humana, movimiento reducido y liberación correctos.');
+
+// Segundo pase con la cabecera real simulada. Los seis juegos con marcador
+// propio siguen enviando reacciones aunque no instalen st.grada.
+delete localStorage.kFzVida;
+class Elemento extends Foto{
+  constructor(){
+    super();
+    this.dataset={};this.children=[];this.classList=new Set();
+    this.classList.remove=k=>this.classList.delete(k);
+  }
+  querySelector(){return null;}
+  setAttribute(){}
+  append(...nodos){this.children.push(...nodos);}
+  insertBefore(nodo){this.append(nodo);nodo.padre=this;}
+  remove(){this.padre.children.splice(this.padre.children.indexOf(this),1);}
+}
+const barra=new Elemento();
+document.createElement=()=>new Elemento();
+document.getElementById=id=>id==='fzov'?{querySelector:()=>barra}:null;
+require('../fiesta-zancada.js');
+const personajes='neko kitsune kappa ryu hakuryu komaa komaun tengu inoshishi zumian raijin geisha fenix grulla monje buda samurai kodama'.split(' ');
+let eventos=0;
+K.VOZ.jugada=(pj,ok,saldo)=>voces.push([pj,ok,saldo]);
+for(const [tipo,registro] of Object.entries(registros)){
+  for(const [id,juego] of Object.entries(G[registro])){
+    const st={upd:[],cierresMini:new Set(),ahorro:true};
+    const n=tipo==='s'?1:tipo==='d'?2:4;
+    const pl=Array.from({length:n},(_,i)=>({
+      kind:i?'cpu':'human',name:'Jugadora '+i,c:{pj:personajes[(i+eventos)%personajes.length]}
+    }));
+    const mesa={st,pl:[...pl].reverse(),mec:{caracter:pl.map((_,i)=>({saldo:i===n-1?-2:2}))}};
+    G._fz=()=>mesa;
+    quieto=eventos%2>0;
+    G.FZ_GRADERIA(st,juego,pl);
+    assert.equal(barra.children.length,1,id);
+    const fila=barra.children[0], primero=fila.children[0];
+    assert.equal(primero.dataset.pose,'atento');
+    assert.equal(primero.children[1].textContent,'J'+n);
+    const reloj=dt=>st.upd.forEach(f=>f(0,dt));
+    const registrar=[];
+    const emitir=pl.map((p,i)=>{
+      const dragon=p.c.pj==='hakuryu';
+      const modelo={userData:{pc:p.c,[dragon?'mood':'expresionMini']:(m,t)=>registrar.push([i,m,t])}};
+      st.primerPlano.modelo(modelo);
+      return st.grada?n=>st.grada.dar(i,n):G.FZ_MEDALLON(new Foto(),p.c.pj,p);
+    });
+    voces.length=0;
+    for(const [i,cambiar] of emitir.entries()){
+      cambiar('pena');cambiar('pena');
+      assert.equal(fila.children[i].dataset.pose,'pena');
+      assert.equal(registrar[i][1],'sad');
+      eventos++;
+    }
+    assert.equal(registrar.length,n);
+    assert.deepEqual(voces,[[pl[0].c.pj,false,-2]]);
+    reloj(0);
+    reloj(1.03);
+    assert.equal(primero.dataset.pose,'pena');
+    emitir[0]('alegria');
+    assert.equal(primero.dataset.pose,'triunfo');
+    assert.equal(registrar[n][1],'win');
+    assert.equal(fila.children[n].children[1].textContent,'¡Volví!');
+    assert.equal(fila.children[n].children[0].textContent,pl[0].name);
+    assert.deepEqual(voces.at(-1),[pl[0].c.pj,true,-2]);
+    reloj(2.1);
+    assert.equal(primero.dataset.pose,'reposo');
+    assert(!fila.classList.has('hablando'));
+    if(st.grada){
+      st.grada.marca(0,'9/10');st.grada.marca(0,'10/10');
+      assert.equal(primero.children.length,3);assert.equal(primero.children[2].textContent,'10/10');
+      st.grada.dar(0,'atento');reloj(.8);
+      assert.equal(primero.dataset.pose,'reposo');
+    }
+    for(const cerrar of st.cierresMini)cerrar();
+    assert(!st.primerPlano&&!st.grada&&!G.FZ_GESTOS);
+    assert(!barra.children.length);
+  }
+}
+localStorage.kFzPlano='0';
+G.FZ_GRADERIA(st,G.FZ_MINI.daruma,[{kind:'human',c:{pj:'neko'}}]);
+assert(st.grada&&!st.primerPlano);
+for(const cerrar of st.cierresMini)cerrar();
+console.log(eventos+' plazas con primer plano. Ahorro, gesto 3D, voz sin duplicar, remontada, marcadores y liberación correctos.');
