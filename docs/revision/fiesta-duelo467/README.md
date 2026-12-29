@@ -1,5 +1,7 @@
 # Fiesta · 16 duelos, 8 juegos por equipos y 7 individuales
 
+[Ver los 86 juegos pendientes y los otros 18 retoques de la serie](COBERTURA.md)
+
 La señal anticipa una acción, acompaña el contacto y desaparece al resolverse. La respuesta sigue el estado de la partida. En particular, un disparo aún en vuelo no enciende la gema de acierto y un intento de atrapar un pez deja una onda distinta si se escapa.
 
 ## Duelos
@@ -67,5 +69,6 @@ Misma semilla inicial y mismo tiempo de simulación en Chromium. Las decisiones 
 * `node tools/fiesta-duelos-limites.js`, `node tools/fiesta-duelos450.js` y `node tools/fiesta-duelos-planos.js` comprueban empates, cierres, entradas, frecuencias y encuadres.
 * `node tools/fiesta-equipos-cierre.js` ejecuta 18 partidas en seis juegos 3D con el lote de efectos activo. Comprueba los seis emisores, que el equipo ganador sea válido y que la celebración corresponda al resultado. `node tools/fiesta-ecos457.js` y `node tools/fiesta-shuriken456.js` prueban las reglas de las otras dos modalidades.
 * `node tools/fiesta-yatai.js` cubre 16 partidas en cuatro premios, con y sin intervención, cambios de orientación y doble toque. `node tools/fiesta-premios467.js` ejecuta las otras tres pruebas individuales a 30 y 60 Hz, con y sin efectos. Comprueba que coincidan puntuación, número de tramos y duración. Al crear los identificadores de objetos, Three consume números aleatorios. Se inicializan las mismas clases una vez por escena incluso al omitir los efectos, para mantener las mismas decisiones con la misma semilla.
-* En las seis partidas de comparación con el código nuevo, el juego llegó al resultado, no hubo errores en la consola y se retiraron los indicadores al salir.
+* Se completaron 36 partidas en Chromium que cubren las 31 modalidades de este grupo. Seis llegaron al resultado con capturas, 30 comprobaron la lógica con el dibujo desactivado y el reloj simulado. Se verificó el cierre de los indicadores y no aparecieron errores en la consola de los recorridos completados. En Mochi se simuló el botón Seguir al final. En Taue se repitió la prueba con más margen para cargar la escena.
+* Los tres premios de Toro, Grulla y Yabusame se ejecutaron también a 30 y 60 Hz con efectos normales y reducidos. La semilla idéntica conservó puntos, número de jugadas y duración.
 * Los recorridos con CPU y las capturas comprueban código y composición en los tamaños indicados. Quedan por validar respuesta táctil y mandos físicos, red con invitados, rendimiento sostenido y percepción de las señales en partidas familiares.
