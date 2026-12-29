@@ -52,6 +52,12 @@ En móviles el podio permite soltar antes el escenario. Corregí el atributo de 
 
 Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
 
+## 2026-12-29 · [PR #899](https://github.com/bregmar/Kotodama/pull/899) · Fiesta · Miradas entre rivales, celebración de tres y voz de cada personaje
+
+Los compañeros y rivales se buscan con la mirada durante los diálogos. En los triunfos compartidos hay contacto de manos o de hocico para Hakuryu. La luz y la ropa dan volumen al torso y se preserva la mano de Kitsune. Se diferencian las reacciones vocales según el personaje y la emoción.
+
+14 pruebas de regresión, escenas en Chromium con WebGL y muestras de sonido de antes y después. Se revisaron diálogos, vestuario y seis celebraciones. Pendiente contrastar las reacciones vocales sintetizadas y los gestos en una partida en familia en iOS.
+
 ## 2026-12-28 · [PR #890](https://github.com/bregmar/Kotodama/pull/890) · Fiesta · Miradas, voces, contacto en pareja y trajes regionales
 
 El ritmo de los diálogos dirige la expresión y la postura. Las parejas con manos se acercan en un escenario compartido del podio. Hay diez estampas de viaje desbloqueables y un manto que sigue el cuerpo de Hakuryū. El selector de prendas admite mando. Los tríos y Hakuryū conservan el saludo proyectado.
