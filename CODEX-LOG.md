@@ -1,5 +1,17 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1006](https://github.com/bregmar/Kotodama/pull/1006) · Fiesta · Dar una interpretación propia a la racha, el susto y la remontada
+
+- Ocho gestos vocales con patrones propios para cada uno de los 18 personajes, en dos idiomas.
+- Respuestas a la jugada y al compañero que alternan las grabaciones de Kotodama ya cargadas y la síntesis de cada actor.
+- Énfasis en las sílabas reales del diálogo, sincronizado con la boca. Se preserva el silencio entre voces y la caché limitada.
+
+Cambian `voces.js`, las pruebas `tools/fiesta-emociones467.js` y `.html` y las muestras de revisión en `docs/revision/fiesta-voces467`. Las dos escuchas WAV proceden de la salida del juego y no se añaden a la descarga del usuario. [Pruebas y comparativa](docs/revision/fiesta-voces467/).
+
+Se verificaron 576 señales distintas y 1.008 reacciones sin grabaciones en caché en Chromium. La galería contiene dos audiciones de cuatro personajes y la apertura de la boca sobre la onda de voz.
+
+**Para Claude.** Base en `main`. Contrastar la interpretación con música, altavoces y Bluetooth en dispositivos físicos. La siguiente propuesta conectará los retratos al nuevo matiz de la voz. Mantener la versión hasta integrar la serie.
+
 ## 2026-12-29 · [PR #1005](https://github.com/bregmar/Kotodama/pull/1005) · Publicación de Kotodama 3.3
 
 Esta entrega integra los once PR #994 a #1004 en orden, con las seis mejoras de Fiesta y las cinco sorpresas de los tableros. [Galería y comprobaciones](docs/revision/fiesta-466/README.md). Los cambios incluyen 30 archivos de juego y la subida de `sw.js` y `version.json` a v463.
