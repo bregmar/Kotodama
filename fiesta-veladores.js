@@ -208,7 +208,10 @@ function cortejo(s,f,inicio){
     f.luces.forEach((i,j)=>{const p=s.pts[i];situar(aro,j,p.x,p.y+.48,p.z,1.03);});
     if(inicio&&!suave&&!st.ahorro&&!st.rescate){
       const b=B().add('sph',0,0,0,.78,.86,.72,marfil).add('cone',0,-.27,0,.93,.62,.85,0xaf71e4);
-      for(const d of [-1,1])b.add('box',.135*d,.05,.34,.073,.172,.08,tinta).add('cone',.22*d,.36,0,.21,.31,.19,oro);
+      for(const d of [-1,1])b.add('box',.135*d,.05,.34,.073,.172,.08,tinta).add('cone',.22*d,.36,0,.21,.31,.19,oro)
+        .add('box',.235*d,-.053,.285,.09,.042,.035,0xff7a7b);
+      b.add('box',-.28,-.24,0,.53,.12,.19,0xa1f9da,0,0,.22)
+        .add('box',-.62,-.27,0,.21,.081,.11,0xdcfffb,0,0,-.41);
       grupo=lote(b,100);
       for(let i=0;i<100;i++)grupo.setColorAt(i,new H.Color([0xffffff,0xffcabc,0x9cfbea,0xffe3a6,0xdbccff][i%5]));
     }
@@ -248,9 +251,10 @@ function cortejo(s,f,inicio){
     for(let i=0;i<grupo.count;i++){
       if(desfile){
         const fila=Math.floor(i/20),x=(f.senda?-1:1)*(1.34*(i%20-10)+u*27-12-fila*.42),z=1.49*(fila-2);
-        const altura=.38*Math.sin(i+tiempo*4)+.52*Math.sin(x*.65+fila);
+        const ola=Math.sin(x*.47+fila*.67+tiempo);
+        const altura=.26*Math.sin(i+tiempo*4)+.47*Math.sin(x*.65+fila)+.72*ola;
         const escala=.78+.17*Math.cos(i*3.63);
-        situar(grupo,i,ori.x+x,ori.y+2.7+altura,ori.z+z+.52*Math.sin(x*.6),k*escala);
+        situar(grupo,i,ori.x+x,ori.y+2.7+altura,ori.z+z+.82*ola+.39*Math.sin(x*.6),k*escala);
       }else{
         const p=s.pl[i].obj.position,c=f.faroles[i];
         situar(grupo,i,p.x+(c-1)*u*4+i*.42,p.y+2+u*(suave?1:4),p.z-(i%2)*1.2,k*(c===f.tesoro?1.42:.89));

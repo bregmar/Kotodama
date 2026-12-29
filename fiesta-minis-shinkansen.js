@@ -296,6 +296,10 @@ const cruzarMarca = (p,guia,t,aceleracion,oro) => {
   const punto = brakeGuide(x,p.v,aceleracion,oro);
   return lockBrake(p,{x:punto.x,t});
 };
+// Las tres luces se completan con el dorado. Antes, el último
+// aviso coincidía con el verde y sugería frenar antes de tiempo.
+const lucesFreno = (t, centro) => centro ? 3 : t >= 0 ? 0 :
+  t >= OPEN-.52 ? 2 : t >= OPEN-1.04 ? 1 : 0;
 const cab = document.createElement('style');
 cab.textContent = `
 #fzov .fz-tag.fz-cab:not(:empty){padding:0;box-sizing:border-box;width:clamp(25px,4vmin,37px);aspect-ratio:1;border:2px solid white;border-radius:50%;background:radial-gradient(at 40% 20%,white,var(--c) 77%);box-shadow:0 0 0 2px var(--c),0 3px 4px #10214699}
@@ -305,10 +309,13 @@ cab.textContent = `
 .shk-panel{padding:.42em .75em .68em;background:linear-gradient(155deg,#224581,#122047 75%);border:.14em solid #fff;border-radius:1em;box-shadow:inset 0 -4px #090e303d,0 4px 0 #0b1f40,0 8px 14px #13274744}
 .shk-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .shk-heading small{font-weight:800;font-size:.8em;color:#d5eaff}
-.shk-lights{display:flex;gap:.2em;border-radius:1em;background:#081833;padding:.23em;border:1px solid #fff5}
-.shk-lights i{display:block;width:.68em;height:.68em;border-radius:50%;background:radial-gradient(at 35% 25%,#6884a8,#233453 63%);box-shadow:inset 0 2px 3px #0004}
+.shk-lights{display:flex;gap:.26em;border-radius:1em;background:#081833;padding:.23em;border:1px solid #fff5}
+.shk-lights i{display:block;width:.87em;height:.87em;border-radius:50%;background:radial-gradient(at 35% 25%,#6884a8,#233453 63%);box-shadow:inset 0 2px 3px #0004}
 .shk-lights .lit{background:radial-gradient(at 35% 25%,#fffde4,#ffad22 63%);box-shadow:0 0 8px #ffc145}
 .shk-lights.on .lit{background:radial-gradient(at 35% 25%,#fff,#28ef9f 65%);box-shadow:0 0 8px #27ff9d}
+.shk-centro .shk-panel{border-color:#ffe275;box-shadow:0 0 0 3px #643923,0 0 18px #ffe988,inset 0 -5px #090e306d}
+.shk-centro .shk-heading strong{outline:2px solid #fff4c8}
+.shk-lights.on i:last-child{outline:2px solid white}
 .shk-heading strong{font:inherit;padding:.2em .65em;background:#345997;border-radius:.65em}
 .shk-heading .shk-now{background:linear-gradient(#fff9a1,#ffc23e);color:#412106;box-shadow:0 0 13px #ffdc5a8a}
 .shk-rail{position:relative;margin-top:.68em;display:grid;grid-template-columns:1fr var(--green) var(--gold) var(--green) 1fr;height:1.28em;background:#59bcff;border-radius:.55em;box-shadow:0 0 0 3px #081834}
@@ -406,12 +413,12 @@ const cabView = (P, players) => {
   const tick = (t, text, ready, centro) => {
     box.classList.toggle('shk-centro', centro);
     if (message.textContent !== text) message.textContent = text;
-    if (message.classList.contains('shk-now') !== ready) {
-      message.classList.toggle('shk-now', ready);
-      lights.classList.toggle('on', ready);
-    }
+    const ya=centro || (ready && t>=0);
+    if (message.classList.contains('shk-now') !== ya) message.classList.toggle('shk-now', ya);
+    if (lights.classList.contains('on') !== centro) lights.classList.toggle('on',centro);
+    const nLuces=lucesFreno(t,centro);
     for (let i = 0; i < 3; i++) {
-      const lamp = lights.children[i], on = t >= OPEN - (2 - i) * .52;
+      const lamp = lights.children[i], on = i<nLuces;
       if (on !== lamp.classList.contains('lit')) lamp.classList.toggle('lit', on);
     }
     let libres = 0;
@@ -429,7 +436,7 @@ const cabView = (P, players) => {
         const gain = scores(p.target) * (double ? 2 : 1);
         pad(p, 'done', p.emer ? 'Seguro' : '+' + gain + (gain === 1 ? ' pt' : ' pts'));
       } else if (p.held) pad(p, 'early', 'Suelta');
-      else if (ready) pad(p, 'go', centro ? '¡FRENA!' : t < 0 ? 'Ya casi' : '¡Ahora!');
+      else if (ready) pad(p, ya?'go':'wait', centro ? '¡FRENA!' : t < 0 ? 'Ya casi' : '¡Ahora!');
       else if (p.early > 0) pad(p, 'early', 'Aún no');
       else pad(p, 'wait', t < OPEN - 1.04 ? 'Espera' : 'Prepara');
     });
@@ -467,7 +474,7 @@ const cabView = (P, players) => {
 // ventana de reacción. Incluso a velocidad máxima hay tiempo para prepararse.
 const trenesDeNieve = [
   { t:'Tren 1 · Primera nevada', s:'Prueba el freno en el dorado', v:27, A:11.5, label:'1/3 · Nieve' },
-  { t:'Tren 2 · ¡Hielo!', s:'La señal se adelanta. Mira las luces.', v:30, A:7.2, rain:true, label:'2/3 · Hielo' },
+  { t:'Tren 2 · ¡Hielo!', s:'La señal llega antes. Frena con tres luces.', v:30, A:7.2, rain:true, label:'2/3 · Hielo' },
   { t:'Tren 3 · Nieve polvo', s:'El último tren vale doble', v:35, A:11, x2:true, label:'3/3 · Nieve' }
 ];
 MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
@@ -702,7 +709,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         hud.begin(R.label, R.x2, gold);
         braking = st._fzGo = true;
         C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05);
-        let centroAnterior = false, warned = false, prepared = false, finish = 0, sounded = false;
+        let warned = false, prepared = false, finish = 0, sounded = false;
         const drivers = humans.length ? humans : P;
         const multiplier = R.x2 ? 2 : 1;
         await F.runLoop(st, (t, dt) => {
@@ -711,7 +718,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           // puntuación por tener otro piloto que aún no haya frenado.
           const mark = P.find(p => !p.stop && p.target == null);
           const a = mark ? Math.abs(point(mark).t) : 2;
-          const paso = dt * (1 - .26 * sm(Math.max(0, Math.min(1, (.69-a)/.36))));
+          const paso = dt * (1 - (nieve && R.rain ? .4 : .26) * sm(Math.max(0, Math.min(1, (.69-a)/.36))));
           let approach = 0;
           P.forEach((p, i) => {
             if (p.stop) return;
@@ -778,12 +785,10 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           if (!prepared && !ready && active && dial.needle >= OPEN - 1.04) {
             prepared = true; C.tone(520, 0, .1, 'sine', .045);
           }
-          if (ready && !warned) {
+          const centro = ready && Math.abs(dial.needle) < gold;
+          if (centro && !warned) {
             warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
           }
-          const centro = ready && Math.abs(dial.needle) < gold;
-          if (centro && !centroAnterior) C.tone(995,0,.13,'sine',.046,1490);
-          centroAnterior = centro;
           const text = !active ? (dial.emer ? 'Freno seguro' : 'Frenando') :
             dial.held && humans.length === 1 ? 'Suelta' : ready ? (centro ? '¡FRENA!' : dial.needle < 0 ? 'Ya casi' : '¡Ahora!') : dial.needle < OPEN - 1.04 ? 'Espera' : 'Prepara';
           hud.tick(dial.needle, text, ready, centro);

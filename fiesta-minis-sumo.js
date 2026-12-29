@@ -217,6 +217,14 @@ const pads = (players, onStick, onPush, onDodge) => {
   const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']]; const btns = {}, dbtns = {};
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-spad ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
     el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><div class="fz-sbtns"><button class="fz-spush"><b style="font-size:15px">Empuja</b><small>Toque rápido</small></button><button class="fz-sdodge"><b style="font-size:12px">Esquiva</b></button></div>`; box.appendChild(el);
+    // Un solo jugador puede apoyar los pulgares en las dos esquinas.
+    // Con varios se mantiene la posición de su lado alrededor del iPad.
+    if (hs.length===1) {
+      el.style.gap='clamp(30px, 100vw - 356px, 1050px)';
+      el.style.pointerEvents='none';
+      el.querySelector('.stick').style.pointerEvents='auto';
+      el.querySelector('.fz-sbtns').style.pointerEvents='auto';
+    }
     const st = $('.stick', el), knob = $('.knob', el); let id = null, c0 = null; const RR = 46;
     st.addEventListener('pointerdown', (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { st.setPointerCapture(id); } catch (_) { } const r = st.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); st.classList.add('on'); mv(e); });
     const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const m = Math.min(1, l / RR), k = m < .1 ? 0 : (m - .1) / .9 / (m || 1); onStick(i, dx / RR * k, dy / RR * k); };
@@ -284,6 +292,10 @@ const ventajaSumo = P => {
 // las colisiones que ya están resueltas ni la fuerza de los contraataques.
 const arceActivo = reloj => reloj>=2 && reloj<21 && (reloj-2)%6<2.6;
 const empujeArce = (reloj,pos) => arceActivo(reloj) && pos.x*pos.x+pos.z*pos.z<=1.55*1.55;
+const avisoArce = t => {
+  const falta=2+Math.ceil((t-2)/6)*6-t;
+  return t<20 && falta>0 && falta<1.2 ? 1-falta/1.2 : 0;
+};
 const arceDohyo = (st,sc,reducir) => {
   const TH=T(), C=X();
   const hoja = (g,x,y,lado,angulo) => {
@@ -309,6 +321,10 @@ const arceDohyo = (st,sc,reducir) => {
     map:dibujo,transparent:true,opacity:.56,depthWrite:false
   }));
   disco.rotation.x=-Math.PI/2; disco.position.y=TOP+.031; sc.add(disco);
+  const aro = new TH.Mesh(new TH.RingGeometry(1.45,1.55,64),
+    new TH.MeshBasicMaterial({color:0xfff1c1,depthWrite:false,transparent:true}));
+  aro.rotation.x=-Math.PI/2; aro.position.y=TOP+.043;
+  aro.visible=false; sc.add(aro);
   const hojas = new TH.InstancedMesh(new TH.PlaneGeometry(.49,.49),new TH.MeshBasicMaterial({
     map:C.canvasTex(64,64,g=>hoja(g,32,32,60,0)),alphaTest:.5,side:2
   }),96);
@@ -346,7 +362,14 @@ const arceDohyo = (st,sc,reducir) => {
     sc.add(b.mesh({cast:false,noise:.04}));
   }
   return reloj=>{
-    disco.material.opacity=arceActivo(reloj)?1:.44;
+    const aviso=avisoArce(reloj), activo=arceActivo(reloj);
+    aro.visible=activo || aviso>0;
+    if (aro.visible) {
+      aro.scale.setScalar(activo || reducir ? 1 : 1+.85*(1-aviso)**2);
+      aro.material.opacity=activo?1:.5+aviso*.5;
+      aro.material.color.setHex(activo ? 0xfffa92 : 0xffdda0);
+    }
+    disco.material.opacity=activo?1:.44;
     disco.material.color.setHex(arceActivo(reloj)?0xfff4ad:0xd65a3c);
   };
 };
@@ -423,6 +446,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       const peligro = !p.cpu && !p.stum && !p.dash && !p.dcd && !p.girando && amenaza(p) >= 0;
       const aviso = p.aim != null ? '¡Cuidado!' : p.counterArc.visible ? '¡Empuja!'
         : peligro ? '¡Esquiva!' : p.noticeT > 0 ? p.notice : p.chg?.t >= carga ? '¡Suelta!'
+        : arce && !p.cpu && !p.cd && !p.chg && !p.stum && empujeArce(clock,p.mon.position) ? '¡Empuja!'
         : p.gripMsg ? '¡Al centro!' : p.lider ? 'Centro' : '';
       if (aviso) {
         const fondo = p.aim != null || peligro || p.gripMsg ? '#a92717' : '#066357';
@@ -434,10 +458,13 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     const showPts = () => { P.forEach((p, i) => tg.set(i, label(i))); tg.place(); };
     const camAt = new TH.Vector3(0, TOP + .62, 0), centro = new TH.Vector3();
     let live = false, boost = 1, golpe = 0;
+    const tactil=P.some(p=>!p.cpu);
     const camF = dt => {
       centro.set(0,0,0); let total = 0;
       for (const p of P) if (p.alive) { centro.add(p.mon.position); total++; }
       if (total) centro.multiplyScalar(.82/total);
+      // Reservar el primer plano para los botones sin ocultar al jugador.
+      if (st.cam && !st.portrait && tactil) centro.z+=.52;
       centro.y = TOP + .62;
       camAt.lerp(centro, 1-Math.exp(-dt*6));
       let ancho = 0, spread = 0;
@@ -665,7 +692,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     document.getElementById('fzov').appendChild(ronda);
     try {
     for (let b = 0; b < BOUTS; b++) {
-      let quedan = -1, final = false, encendido=false; clock = golpe = giros.length = 0;
+      let quedan = -1, final = false, encendido=false, avisando=false; clock = golpe = giros.length = 0;
       if(arce) arce(0);
       ronda.textContent = 'Combate ' + (b + 1) + ' de ' + BOUTS;
       if (b > 0) { reset(); showPts(); camAt.set(0,TOP+.62,0); camF(0); await C.banner(`Combate ${b + 1} de ${BOUTS}`, 900); hall.cheer(.4); P.forEach(p => stomp(p)); await sleep(900); }
@@ -677,11 +704,13 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
         const seg = Math.max(0, Math.ceil(26 - t));
         if(arce) arce(t);
         const activo = arce && arceActivo(t);
-        if (!final && (seg !== quedan || encendido !== activo)) {
+        const avisa = !!arce && avisoArce(t)>0;
+        if (!final && (seg !== quedan || encendido !== activo || avisa !== avisando)) {
+          avisando=avisa;
           if (activo && !encendido) { A2.drum?.(); hall.cheer(.37); }
           encendido = activo;
           quedan = seg;
-          const titulo = activo ? '¡Fuerza en el arce!' : seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
+          const titulo = avisa ? '¡Ve al arce!' : activo ? '¡Fuerza en el arce!' : seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
           ronda.innerHTML = '<b style="color:#ffdc82">' + (b + 1) + '/' + BOUTS +
             '</b> · ' + titulo + ' · <b style="color:' + (seg <= 5 ? '#ffb282' : '#acf2e8') + '">' + seg + ' s</b>';
         }
@@ -746,7 +775,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
           if (d > R - .95 && (inward > .3 || brace) && p.grip > 0 && vo > 0) { const k = 1 - Math.pow(inward > .3 ? .003 : .045, dt); p.v.x -= u[0] * vo * k; p.v.y -= u[1] * vo * k; p.grip -= dt; if (!reducir && Math.random() < dt * 9) dust(st, pos, 3, .5); p.gripMsg = true; }
           else if (d < R - 1.2) { // Replegarse al centro y plantar ambos pies recupera antes el apoyo.
             const firme = d < R * .55 && !p.dash && !p.dodge && Math.hypot(p.v.x, p.v.y) < 1.3;
-            p.grip = Math.min(1.2, p.grip + dt * (firme ? .67 : .3)); p.gripMsg = false; }
+            p.grip = Math.min(1.2, p.grip + dt * (firme ? arce && empujeArce(t,pos) ? 1.2 : .67 : .3)); p.gripMsg = false; }
           pos.x += p.v.x * dt; pos.z += p.v.y * dt;
         });
         if (!final) moverGiros(dt);

@@ -442,7 +442,21 @@
     firme:  [1.44,[[0,.67,.97,.85,.035,.49,.69,.78,.73],
                    [.62,1,1.13,.91,.08,.78,.78,1,2.11]]],
     duelo:  [1.73,[[0,.61,.91,1.04,.19,.69,1.15,.66,1.7],
-                   [.53,1,1.04,1.3,-.16,1,.94,1,.90]]]
+                   [.53,1,1.04,1.3,-.16,1,.94,1,.90]]],
+    // Dos amigos repiten su contraseña. La segunda vocal es corta y
+    // ascendente. Los rivales contestan con una sola sílaba acentuada.
+    alianza:[1.96,[[0,.43,.94,1.09,.10,.56,.87,.69,.47],
+                   [.35,.68,1.09,1.32,.08,.82,1.14,.92,.74],
+                   [.59,1,1.24,.92,-.11,.76,1.32,.63,1.27]]],
+    desafio:[1.69,[[0,.53,.91,.74,-.02,.44,.87,.55,.61],
+                   [.41,1,.82,1.12,.29,1.09,.89,1.08,1.28]]],
+    // Al recuperarse se oye entrar el aire, una vocal abierta y el
+    // alivio del final. Al dar ánimos se conserva una salida cálida.
+    respiro:[2.06,[[0,.42,.94,1.14,-.065,.48,.86,.41,3.50],
+                   [.27,.77,1.02,1.17,.19,1.09,1.13,1,1.49],
+                   [.63,1,1.06,.77,-.04,.71,.84,.57,2.19]]],
+    apoyo:  [1.99,[[0,.56,1.04,.89,.066,.52,.79,.69,.92],
+                   [.43,1,.92,1.03,.08,.73,1.19,.90,1.46]]]
   };
   // El gesto usa el fraseo de cada figura. Desplazamiento de la sílaba
   // tónica, apertura de glotis, paso de aire, vibración y frecuencia del trino.
@@ -526,7 +540,9 @@
       const ruido=semilla/2147483648-1;
       deriva+=.035*(ruido*.044-deriva);
       soplido+=.38*(ruido-soplido);
-      const ancho=verso?apertura+.12*(1-boca):.69-.12*boca;
+      // Las sílabas aspiradas abren la glotis y las tónicas cierran
+      // antes. Al soltar el aire la consonante final pierde dureza.
+      const ancho=verso?Math.min(.91,apertura+.096*(1-boca)+.016*exhala-.039*peso):.69-.12*boca;
       const pulso=fase<ancho ? Math.sin(tau*fase/ancho)*(.8+.2*Math.sin(Math.PI*fase/ancho)) : 0;
       const soplo=aire*(ruido-soplido)*(1.25-.94*boca)*(verso ? exhala : forma ? forma[4] : 1);
       let voz=pulso+soplo;
@@ -539,7 +555,7 @@
         const excitacion=(flujo-anteriorGlotis)*fs*ancho/(hz*3.6);
         anteriorGlotis=flujo;
         caudal+=.39*(excitacion-caudal);
-        voz=.46*pulso+.62*caudal+soplo*(1+.62*flujo);
+        voz=.46*pulso+(.53+.115*peso)*caudal+soplo*(1+.62*flujo);
       }
       const cuerpo=grave(i,280+((verso?f1*baja:f1)-280)*boca,voz);
       const destino=forma ? (forma[5]-1)*f2 : responde ? -160 : 190;

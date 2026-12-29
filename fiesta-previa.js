@@ -405,6 +405,8 @@
         how.querySelectorAll('.fz-bando-copy').forEach((el, i) => { el.innerHTML = next[i].html; });
       } else how.innerHTML = instructions();
       how.scrollTop = top;
+      if (!bands) how.querySelector('.fz-mp-tt')?.append(mas);
+      verPasos();
       o.querySelector('.fz-mp-keys').innerHTML = controls();
       guia?.refrescar();
     };
@@ -446,6 +448,30 @@
     // único destino hasta terminar el fundido, incluso con varios mandos.
     const modal = o.querySelector('.fz-mp');
     estadoSalida(modal);
+    // Cuando hay más pasos debajo del pliegue, ofrecer el siguiente grupo
+    // sin obligar a descubrir por casualidad el desplazamiento del panel.
+    const how=o.querySelector('.fz-mp-how');
+    const mas=document.createElement('button');
+    mas.type='button';
+    mas.className='fz-mp-mas';
+    mas.dataset.film='pasos';
+    mas.hidden=true;
+    const verPasos=()=>{
+      const alto=how.clientHeight;
+      mas.hidden=!alto || how.scrollHeight<=alto+3;
+      const volver=how.scrollTop+alto>=how.scrollHeight-3;
+      const texto=volver?'Volver arriba':'Más pasos';
+      if (mas.textContent!==texto) mas.textContent=texto;
+      mas.dataset.volver=volver?'si':'no';
+    };
+    mas.onclick=()=>{
+      const volver=mas.dataset.volver==='si';
+      how.scrollTop=volver ? 0 : how.scrollTop+Math.max(30,how.clientHeight-64);
+      verPasos();
+    };
+    how.addEventListener('scroll',verPasos,{passive:true});
+    o.querySelector('.fz-mp-tt')?.append(mas);
+    if (bands) o.querySelector('.fz-mp-h').append(mas);
     modal.addEventListener('click', e => {
       const b = e.target.closest('#pr,#go,#sk');
       if (!b || b.disabled || !b.onclick || modal.classList.contains('fz-mp-out')) return;
@@ -458,6 +484,10 @@
       setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230);
     }, true);
     document.body.appendChild(o);
+    const medir=window.ResizeObserver && new ResizeObserver(verPasos);
+    medir?.observe(how);
+    medir?.observe(o.querySelector('.fz-mp-demo'));
+    verPasos();
     addEventListener('kotodama-pad', refresh);
     const v = o.querySelector('video'), cl = o.querySelector('.fz-mp-clip');
     const guia = v && guiar(o,v,M);
@@ -493,7 +523,7 @@
       const modo = player.querySelector('[data-film="modo"]');
       const lienzo = modo && document.createElement('canvas');
       let ilustrado = false, reloj = 0, velocidad = 1, anterior, cuadro, ultima = -1;
-      let escena;
+      let escena, repaso, paso=-1;
       if (lienzo) {
         lienzo.width=640; lienzo.height=360;
         lienzo.className='fz-mp-regla';
@@ -517,6 +547,10 @@
         if (ultima!==muestra) {
           ultima=muestra;
           escena(reloj);
+          if (paso!==Math.floor(reloj/2)) {
+            paso=Math.floor(reloj/2);
+            lienzo.setAttribute('aria-label',estacion.nombre+'. Paso '+(paso+1)+' de 3. '+(escena.pasos?.[paso] || estacion.regla || estacion.meta || ''));
+          }
           bar.style.transform='scaleX('+(reloj/6)+')';
         }
         if (!stopped && !document.hidden) cuadro=requestAnimationFrame(animar);
@@ -528,7 +562,8 @@
         cl.classList.toggle('ilustrada',on);
         modo.textContent=on?'Ver clásico':'Ver regla';
         modo.setAttribute('aria-label',on?'Ver el vídeo del juego base':'Ver la regla de esta edición');
-        lienzo.hidden=!on;
+        lienzo.hidden=repaso.hidden=!on;
+        ultima=-1;
         state(pausa);
         if (!on) { play(); return; }
         v.pause();
@@ -540,6 +575,25 @@
       };
       if (escena) {
         v.after(lienzo);
+        // Se puede estudiar una señal sin perseguirla con el botón de pausa.
+        // Las flechas conservan el foco y el centro sigue ampliando la imagen.
+        repaso=document.createElement('div');
+        repaso.className='fz-mp-repaso';
+        for (const d of [-1,1]) {
+          const b=document.createElement('button');
+          b.type='button';
+          b.dataset.film=d<0?'anterior':'siguiente';
+          b.setAttribute('aria-label',d<0?'Paso anterior':'Paso siguiente');
+          b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+          b.onclick=()=>{
+            parar();
+            state(true);
+            reloj=2*((Math.floor(reloj/2)+3+d)%3)+1.22;
+            animar(performance.now());
+          };
+          repaso.append(b);
+        }
+        cl.append(repaso);
         modo.hidden=false;
         modo.onclick=()=>teatro(!ilustrado);
         lienzo.onclick=()=>ampliar.click();
@@ -613,6 +667,7 @@
         if (o.isConnected) return;
         parar();
         if (lienzo) lienzo.width=lienzo.height=0;
+        medir?.disconnect();
         disposed = true; guia?.fin(); ob.disconnect(); clearTimeout(timer);
         document.removeEventListener('visibilitychange', visibility);
         document.removeEventListener('keydown', escape);
@@ -620,12 +675,12 @@
         v.pause(); v.removeAttribute('src'); v.load();
       }).observe(document.body, { childList: true });
       const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (escena) teatro(true,quieto);
+      if (escena) { teatro(true,quieto); verPasos(); }
       else if (quieto) fallback();
       else play();
     } else {
       new MutationObserver((_, ob) => {
-        if (!o.isConnected) { ob.disconnect(); removeEventListener('kotodama-pad', refresh); }
+        if (!o.isConnected) { medir?.disconnect(); ob.disconnect(); removeEventListener('kotodama-pad', refresh); }
       }).observe(document.body, { childList: true });
     }
     return o;

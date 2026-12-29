@@ -163,3 +163,38 @@
 .fza-pie{flex-wrap:wrap;gap:4px}
 .fza-pie button{min-height:42px}
 @media(max-height:480px){.ar-ov.fza-reto .fza-duo img{height:17dvh}.fza-reto .fz-btns button.btn svg.fza-signo{width:21px;height:21px;margin-bottom:1px}.fza-reto .fza-historia{font-size:12px}.ar-ov.fza-reto .fz-ask p{font-size:14px;margin:4px auto}}
+.fza-sello .fza-duo{position:relative}
+.fza-sello .fza-duo img:nth-of-type(2){--lado:45%}
+.fza-medalla{position:absolute;bottom:0;left:28%;width:clamp(36px,7vmin,62px);aspect-ratio:1;display:grid;place-items:center;background:radial-gradient(at 38% 20%,#54496f,#181431);color:#76dbff;border:3px solid #c4c8f9;border-radius:50%;box-shadow:0 4px 9px #130c30a6}
+.fza-medalla:last-child{left:auto;right:28%}
+.fza-medalla.s1{color:#ff9062}.fza-medalla.s2{color:#8fffaa}
+.fza-medalla svg{width:72%}
+.fza-medalla.oro{border-color:#ffdb64;box-shadow:0 0 0 3px #ffe49166,0 0 24px #ffbb24}
+@media(prefers-reduced-motion:no-preference){
+ .fza-medalla{animation:fza-girar .64s .21s both}
+ @keyframes fza-girar{from{transform:translateY(-38%) rotateY(-135deg) scale(.32);opacity:0}75%{transform:scale(1.13)}}
+}
+.fza-cine nav button:not([data-ver=salir]){background:#271940de;color:#ffebbf;box-shadow:0 4px #120823;padding:0;min-width:44px;min-height:44px}
+.fza-cine nav button[aria-pressed=true]{background:#804128}
+.fza-cine nav svg{display:block;width:22px;margin:auto;fill:currentColor;pointer-events:none}
+@media(orientation:landscape) and (max-width:960px){
+ .fza-cine nav{display:grid;grid-template-columns:repeat(3,44px);gap:6px}
+ .fza-cine nav [data-ver=salir]{grid-area:2 / 1 / 3 / 4;padding-inline:4px}
+}
+@media(max-width:430px){
+ .fza-cine nav{gap:5px}.fza-cine nav button[data-ver=salir]{padding-inline:9px}
+}
+/* Plano de respaldo cuando no hay repetición ni escenario 3D. Un retrato
+   enmarcado por persona evita enseñar la base de los recortes de cuerpo entero. */
+.fza-cine .fza-poster{gap:1.5vw;padding:0 5vw 14dvh;background:
+  radial-gradient(ellipse at 50% 36%,#0000 18%,#100d32ad 83%),
+  repeating-radial-gradient(circle at 50% 42%,#ffe8ac23 0 1px,transparent 2px 16px),
+  radial-gradient(ellipse at 50% 42%,var(--luz) 0,#5f3050 54%,#291631 83%)}
+.fza-poster .fza-cameo{position:relative;isolation:isolate;aspect-ratio:1;min-width:0;width:min(73vw,47dvh);border-radius:50%;overflow:hidden;background:radial-gradient(at 45% 33%,#ffedba,var(--luz) 49%,#331434 91%);box-shadow:0 6px 0 #612b36,0 14px 38px #0c0e37a1}
+.fza-poster .fza-cameo:after{position:absolute;content:'';inset:0;border-radius:50%;box-shadow:inset 0 0 0 2px #73363f,inset 0 0 0 5px #fff0bf,inset 0 0 0 8px #ca873e,inset 0 0 0 10px #ffdd7a,inset 0 8px 24px #5323399e}
+.fza-poster .fza-cameo img{position:absolute;left:1%;top:11%;height:113%;width:98%;object-position:center top}
+.fza-poster .fza-cameo[data-largo] img{height:98%;width:97%;left:1.5%;top:2%;object-position:center}
+@media(prefers-reduced-motion:no-preference){
+ .fza-cameo{animation:fza-cameo .61s cubic-bezier(.18,.8,.24,1) both}
+ @keyframes fza-cameo{from{opacity:0;transform:scale(.87) rotate(-5deg)}}
+}

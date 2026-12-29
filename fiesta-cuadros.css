@@ -591,3 +591,7 @@
   .ar-ov.fz-bolsa .modal.fz-ask .fz-btns small{font-size:14px;line-height:1.14;margin:2px 0}
   .ar-ov.fz-bolsa .modal.fz-ask .fz-btns img{width:25px;height:25px;vertical-align:middle;display:inline-block;margin-right:4px}
 }
+
+.ar-ov.fz-bolsa .fz-btns .btn .fz-reserva{display:flex;align-items:center;justify-content:center;gap:6px;color:#d0ffeb;font:800 14px/1.2 system-ui;margin:4px auto 0;padding:3px 10px;border-radius:20px;background:#103543b5;width:fit-content}
+.fz-bolsa .fz-reserva svg{flex:none;width:15px;height:15px;filter:none}
+@media(max-height:510px){.ar-ov.fz-bolsa .fz-btns .btn .fz-reserva{font-size:13px;margin:1px auto 0;padding:1px 7px}}

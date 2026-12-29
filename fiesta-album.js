@@ -145,6 +145,13 @@
     }
   }
   const lugares={
+    ballena:['La ballena del cielo','El circuito sobre las nubes del Fuji'],
+    gatos:['El barrio de los gatos','De compras con Mikan'],
+    tinta:['El mundo de tinta','Volvió el color al paisaje'],
+    tambor:['Festival de los tambores','Ocho golpes bajo los faroles'],
+    kohi:['Kohi','Una chispa de fuego salió del cascarón'],
+    sui:['Sui','Una nutria de río salió del cascarón'],
+    mugi:['Mugi','Un brote de trigo salió del cascarón'],
     mercado:['El mercado flotante','Las barcas del estanque'],
     espejo:['El pabellón invertido','Tres carpas bajo el oro'],
     nocturno:['El último tren','La estación oculta de Shibuya'],
@@ -335,6 +342,8 @@
     };
   }
   const emblemas={
+    ballena:['鯨','#86d6ff'],gatos:['猫','#ffc787'],tinta:['墨','#efcb92'],tambor:['鼓','#ff9785'],
+    kohi:['火','#ffb799'],sui:['水','#7cedde'],mugi:['麦','#f9d366'],
     espejo:['鏡','#62e7de'],floracion:['桜','#ffafd5'],mercado:['市','#66dbcf'],nocturno:['月','#bdb0ff'],
     campeon:['冠','#ffe47a'],amistad:['友','#9fe1e2'],revancha:['勇','#ff9076'],instante:['光','#ffde9c'],
     shishi:['獅','#ffab67'],daruma:['達','#ff866a'],hotaru:['蛍','#afeaa3'],yuki:['雪','#b5e8ff'],
@@ -353,12 +362,14 @@
     sala.innerHTML='<div class="fza-imagen"></div><div class="fza-vineta"></div>'+
       '<div class="fza-titulo"><i></i><span>Nuestra película</span><b></b></div>'+
       '<div class="fza-pasos"></div><div class="fza-firma" aria-live="polite"></div>'+
-      '<nav><button type="button" id="go" data-ver="otro">Siguiente</button><button type="button" data-ver="salir" id="no">Ver resultados</button></nav>'+
+      '<nav aria-label="Película"><button type="button" data-ver="volver" aria-label="Escena anterior"><svg viewBox="0 0 24 24"><path d="M5 4H8V20H5ZM9 12L20 4V20Z"/></svg></button><button type="button" data-ver="pausa" aria-label="Pausar película" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 4H10V20H5ZM14 4H19V20H14Z"/></svg></button><button type="button" id="go" data-ver="otro" aria-label="Escena siguiente"><svg viewBox="0 0 24 24"><path d="M19 4H16V20H19ZM15 12L4 4V20Z"/></svg></button><button type="button" data-ver="salir" id="no">Ver resultados</button></nav>'+
       '<div class="fza-iris"></div>';
     const imagen=sala.firstElementChild, firma=sala.querySelector('.fza-firma'), marcas=sala.querySelector('.fza-pasos');
     const saltar=sala.querySelector('[data-ver=salir]'),otro=sala.querySelector('[data-ver=otro]');
     for(const _ of tomas)marcas.appendChild(document.createElement('i'));
     const barras=Array.from(marcas.children);
+    const volver=sala.querySelector('[data-ver=volver]'),pausa=sala.querySelector('[data-ver=pausa]');
+    let quieto=false;
     let escena=-1,tiempo=0,anterior,raf,cerrado=false,plano,cam,fotograma,visible,actor;
     const fin=()=>{
       if(cerrado)return;
@@ -378,9 +389,11 @@
       const frames=firma.querySelectorAll('.fza-rol');
       frames.forEach((m,z)=>m.classList.toggle('fza-actua',j===z));
     }
-    function pasar(){
+    function pasar(destino=escena+1){
       try{
-        if(cerrado||++escena>=tomas.length)return fin();
+        if(cerrado||destino>=tomas.length)return fin();
+        escena=Math.max(destino,0);
+        volver.setAttribute('aria-label',escena===0?'Repetir primera escena':'Escena anterior');
         tiempo=0;
         plano=tomas[escena];
         const f=plano, n=f.elenco.map(i=>s.pl[i].name);
@@ -447,14 +460,19 @@
         if(!cam && !visible){
           const poster=document.createElement('div');
           poster.className='fza-poster';
-          for(const el of reparto.querySelectorAll('img'))poster.append(el.cloneNode());
+          reparto.querySelectorAll('img').forEach((el,j)=>{
+            const marco=document.createElement('div');
+            marco.className='fza-cameo';
+            if(s.pl[f.elenco[j]].c?.pj==='hakuryu')marco.setAttribute('data-largo','');
+            marco.append(el.cloneNode());poster.append(marco);
+          });
           imagen.prepend(poster);
         }
         protagonistas(f,0);
         G.FZ_FINAL?.snd?.whoosh?.();
         G.FZ_FINAL?.snd?.taiko?.(.07,.32);
         const narrar=['salto','meta','zorro','equipo'].includes(f.k);
-        if(narrar)K.VOZ?.dialogo?.(f.k,leyenda,true)?.catch(()=>{});
+        if(narrar&&!quieto)K.VOZ?.dialogo?.(f.k,leyenda,true)?.catch(()=>{});
         else if(lugares[f.k])G.FZ_FINAL?.snd?.chime?.(.14);
       }catch(_){fin();}
     }
@@ -462,7 +480,7 @@
       try{
         if(cerrado||!sala.isConnected||s.st?.dead)return fin();
         const dt=Math.min(100,t-(anterior??t));anterior=t;
-        if(!document.hidden && !window.kPause?.paused){
+        if(!quieto && !document.hidden && !window.kPause?.paused){
           tiempo+=dt;
           const reparto=plano.k==='meta'?1:plano.elenco.length;
           const duracion=Math.max(3800,(visible?1350:0)+reparto*1250);
@@ -498,7 +516,15 @@
       contenedor.append(sala);
       document.addEventListener('keydown',tecla);
       if(s.st)s.st.finPelicula=fin;
-      otro.onclick=pasar;
+      otro.onclick=()=>pasar();
+      volver.onclick=()=>pasar(escena-1);
+      pausa.onclick=()=>{
+        quieto=!quieto;
+        pausa.setAttribute('aria-pressed',String(quieto));
+        pausa.setAttribute('aria-label',quieto?'Continuar película':'Pausar película');
+        pausa.querySelector('path').setAttribute('d',quieto?'M6 3L21 12L6 21Z':'M5 4H10V20H5ZM14 4H19V20H14Z');
+        if(quieto)K.VOZ?.callar?.();
+      };
       saltar.onclick=fin;
       cam=objetivo(s);
       pasar();
@@ -545,7 +571,7 @@
   async function leyenda(A){
     const s=A.S;
     if(!activo()||!s?.mec||s.test||s.round<Math.max(3,Math.ceil(s.rounds*.58))||
-       s.mec.leyenda||s.mec.feria?.agenda?.[s.round]||!G.FZ_CARACTER)return;
+       s.mec.leyenda||Object.values(s.mec.cuentos?.dias||{}).includes(s.round)||s.mec.feria?.agenda?.[s.round]||!G.FZ_CARACTER)return;
     let mejores=1,duo;
     for(let i=0;i<s.pl.length;i++)for(let j=i+1;j<s.pl.length;j++){
       const n=G.FZ_CARACTER.frecuencia(s,i,j);
@@ -585,7 +611,9 @@
       const respuesta=ganador==null?'Los dos eligieron '+signos[a]+'.':signos[ganador===i?a:b]+' vence a '+signos[ganador===i?b:a]+'.';
       const nombre=ganador==null?'¡La insignia es de los dos!':'¡Leyenda de la noche, '+A.esc(s.pl[ganador].name)+'!';
       s.who=null;
-      const o=G.FZK.ovl('<div class="modal center fz-ask fzq">'+retratos+'<h3>'+signos[a]+' contra '+signos[b]+'</h3><p>'+respuesta+' '+nombre+'</p></div>','fz-encuentro fza-reto fza-sello');
+      const medallon=(h,k)=>'<i class="fza-medalla s'+k+(ganador==null||ganador===h?' oro':'')+'"><svg viewBox="0 0 36 36"><path fill="currentColor" d="'+simbolos[k]+'"/></svg></i>';
+      const ver=retratos.replace('</div>',medallon(i,a)+medallon(j,b)+'</div>');
+      const o=G.FZK.ovl('<div class="modal center fz-ask fzq">'+ver+'<h3>'+signos[a]+' contra '+signos[b]+'</h3><p>'+respuesta+' '+nombre+'</p></div>','fz-encuentro fza-reto fza-sello');
       try{
         for(const h of duo)A.act(s.pl[h].obj,ganador==null||ganador===h?'cheer':'bow',2);
         G.FZ_FINAL?.snd?.chime?.(.04);

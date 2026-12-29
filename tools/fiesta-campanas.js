@@ -33,10 +33,10 @@ for(let bi=0;bi<10;bi++){
     }
     if(S.round===5)return 3;
     if(S.round===6)return lado&&botones.length===4?3:1;
-    const nombre=txt.includes('Duerme')?'luna':txt.includes('Nada contra')?'carpa':'grulla';
+    const nombre=txt.includes('Duerme')?'luna':txt.includes('Nada contra')?'carpa':txt.includes('velas')?'velero':txt.includes('cinco puntas')?'estrella':txt.includes('oruga')?'mariposa':'grulla';
     return botones.findIndex(x=>x.includes(nombre));
    }};
-  await F.ronda(A);assert(f.victoria&&f.cadena===n);
+  await F.ronda(A);assert(f.victoria&&f.perfecto&&f.cadena===n);
   S.round++;await F.ronda(A);const p=S.pl.find(q=>q.feria);
   assert(p);assert.equal(F.usar(S,p,'dado',2)?.extra||0,pasos[1]);assert(!F.usar(S,p,'dado',2));
   S.round++;await F.ronda(A);assert(F.insignia(S,S.pl[f.estrella]).includes('ff-estrella'));

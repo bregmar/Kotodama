@@ -52,7 +52,15 @@ function demonio(vida,turno,signo) {
     <g transform="translate(260 183)">${Array.from({length:signo},(_,j)=>`<rect x="${(j-signo/2)*34+1}" y="-8" width="32" height="14" rx="6" stroke="#fff1ac" stroke-width="2" fill="${j<vida?'#fc5b4c':'#312345'}"/>`).join('')}</g>
     <g transform="translate(${turno===0?49:471} 50)"><circle r="23" fill="#ffcd54" stroke="white" stroke-width="4"/><path d="M0 -16V5M0 10V15" stroke="#7f2629" stroke-width="7"/></g>`);
 }
-function ramas(tiras=[],alumbra=-1) {
+const pictos=[
+ 'M14 -26A29 29 0 1 0 27 14A25 25 0 0 1 14 -26',
+ 'M-12 0Q4 -30 32 0Q4 30 -12 0L-31 14L-31 -14ZM15 0a4 4 0 1 1 0 .1Z',
+ 'M-32 -25L-4 -4L16 -32L12 -4L31 -14L23 4L1 21L-26 8L-6 8Z',
+ 'M-32 14H32L16 24H-15ZM0 -32V9H-28Q-23 -17 0 -32M4 -24Q22 -13 25 9H4Z',
+ 'M0 -31L8 -10L30 -9L13 5L19 27L0 14L-19 27L-13 5L-30 -9L-8 -10Z',
+ 'M-31 -25Q-5 -23 0 -3Q5 -23 31 -25Q38 -1 17 4Q34 12 16 26Q5 27 0 9Q-5 27 -16 26Q-34 12 -17 4Q-38 -1 -31 -25'
+];
+function ramas(tiras=[],alumbra=-1,firmas=[]) {
   let hojas='',papel='';
   for(let j=0;j<4;j++){
     const x=100+j*106,y=42+(j%2)*16;
@@ -60,7 +68,8 @@ function ramas(tiras=[],alumbra=-1) {
     if(tiras[j]!=null)papel+=`<g class="feria-papel" style="animation-delay:-${j*.71}s"><path stroke="#ffeec2" d="M${x} ${y}v22"/>
       <g transform="translate(${x} ${y+20}) rotate(${j%2?8:-6})"><rect x="-22" width="44" height="103" rx="3" fill="${tintas[j]}" stroke="${alumbra===j?'#fffcba':'#fff8'}" stroke-width="${alumbra===j?6:2}"/>
       <circle cy="8" r="3" fill="#483c55"/><path d="M-14 18H14M-14 88H14" stroke="#fff9"/>
-      <text y="67" text-anchor="middle" fill="#2c2042" font-size="34" font-weight="900">${['福','守','友','風'][tiras[j]]}</text></g></g>`;
+      <text y="57" text-anchor="middle" fill="#2c2042" font-size="34" font-weight="900">${['福','守','友','風'][tiras[j]]}</text>
+      ${firmas[j]==null?'':'<path transform="translate(0 74) scale(.36)" fill="#38233d" d="'+pictos[firmas[j]]+'"/>'}</g></g>`;
   }
   return telon('deseo',`<path d="M-12 178Q42 3 207 52T534 36" stroke="#76d588" stroke-width="12" fill="none"/>${hojas}${papel}`+
     (alumbra<0?'':Array.from({length:11},(_,i)=>`<path class="feria-lluvia" style="animation-delay:-${i*.13}s" d="M${i*59} 3l-66 74" stroke="#fff7c5" stroke-width="3"/>`).join('')));
@@ -156,7 +165,7 @@ async function guardian(A,f) {
   const espejo=Math.random()<.5, plan=[0,1].map(k=>oleada(id,n,k,espejo));
   const total=plan.reduce((v,w)=>v+resolver(w.notas,w.notas).puntos,0);
   const orden=s.ord?.length===n?s.ord:s.pl.map((_,i)=>i);
-  let vida=total,racha=0;
+  let vida=total,racha=0,combo=0;
   for(const [k,w] of plan.entries()){
     const acciones=[],nombres=['Golpe','Escudo',w.util];
     for(const i of orden){
@@ -165,7 +174,7 @@ async function guardian(A,f) {
       show?.actualizar(actual===1?1:0);
       const fila=w.notas.map((a,j)=>senal(a,j,j===pos?'turno':j>pos?'futura':a===acciones[j]?'hecha':'fallo')).join('');
       const texto=['Ataca el punto débil','Devuelve el ataque','Rompe la coraza'][actual];
-      const paso=pos?acciones[pos-1]===w.notas[pos-1]?'¡Acierto! ':'¡Sigue! ':'';
+      const paso=combo?'Cadena ×'+combo+' · ':pos?'¡Sigue! ':'';
       const op=await elegir(A,i,demonio(vida,actual===1,total),w.nombre+' · '+(k+1)+'/2',
         '<span class="ff-ritmo">'+fila+'<strong>'+vida+' / '+total+'</strong></span>'+
         paso+texto+' con '+nombres[actual]+'.',
@@ -173,7 +182,9 @@ async function guardian(A,f) {
       if(!vivo(s))return;
       acciones.push(op);
       const acierto=op===actual;
+      combo=acierto?combo+1:0;
       if(acierto)vida=Math.max(0,vida-(actual===2?2:1));
+      if(combo===n||combo===2*n)G.FZ_FINAL?.snd?.chime?.(.12);
       show?.actualizar(acierto?2:1);
       A.act(s.pl[i].obj,op===1?'bow':op===2?'wave':'fist',.85);
       if(A.human(i)&&acierto)G.FZ_FINAL?.snd?.taiko?.(0,.52);
@@ -193,10 +204,10 @@ async function guardian(A,f) {
     show?.actualizar(3);
     G.FZ_FINAL?.snd?.chime?.(.04);
   }
-  f.victoria=vida===0; f.cadena=racha;
+  f.victoria=vida===0; f.cadena=racha;f.perfecto=combo===2*n;
   const lider=Math.max(...s.pl.map(p=>p.lan||0));
   if(f.victoria) s.pl.forEach((p,j)=>{A.addF(j,p.lan<lider?2:1);A.act(p.obj,'cheer',2);});
-  await revelar(A,demonio(vida,0,total),ayuda?'¡El público resta el último punto!':f.victoria?'¡Guardianes del festival!':nombre+' se despide',
+  await revelar(A,demonio(vida,0,total),f.perfecto?'¡Doble cadena perfecta!':ayuda?'¡El público resta el último punto!':f.victoria?'¡Guardianes del festival!':nombre+' se despide',
     f.victoria?'Una ficha por persona. Si tienes menos sellos que el líder, ganas dos.':'Esta vez resistió. Nadie pierde fichas.');
 }
 const deseos=['Que lluevan fichas','Que me protejan','Que gane mi grupo','Que me lleve el viento'];
@@ -210,14 +221,14 @@ async function deseo(A,f) {
   const s=A.S, tiras=[], dedicatorias=['en el cielo','junto al río','con mis amigos'];
   f.firmas=[];
   for(let i=0;i<s.pl.length;i++){
-    const k=await elegir(A,i,ramas(tiras),'Tanabata · Escribe un deseo',
+    const k=await elegir(A,i,ramas(tiras,-1,f.firmas),'Tanabata · Escribe un deseo',
       'Elige qué escribir en tu cinta. Una estrella cumplirá un deseo.',
       [ficha('Fortuna','3 fichas para mí'),ficha('Refugio','Evitar una roja'),ficha('Amistad','1 ficha para todos'),ficha('Viento','+2 al dado normal')],
       s.pl[i].f<12?0:1+Math.floor(Math.random()*3));
     if(!vivo(s))return;
     tiras.push(k);
     G.FZ_NOCHE?.ver(s)?.actualizar(2,tiras.length);
-    const sello=G.FZ_NOCHE?await elegir(A,i,ramas(tiras),'Tu cinta · '+deseos[k],
+    const sello=G.FZ_NOCHE?await elegir(A,i,ramas(tiras,-1,f.firmas),'Tu cinta · '+deseos[k],
       'Elige el dibujo con el que firmarás tu deseo.',
       [ficha('Luna','En el cielo'),ficha('Carpa','Junto al río'),ficha('Grullas','Con amigos')],i%3):0;
     if(!vivo(s))return;
@@ -233,7 +244,7 @@ async function deseo(A,f) {
   else s.pl.forEach((p,i)=>A.addF(i,1));
   A.act(s.pl[j].obj,'cheer',2);
   G.FZ_FINAL?.snd?.chime?.(.04);
-  await revelar(A,ramas(tiras,j),cuentos[k][f.firmas[j]],
+  await revelar(A,ramas(tiras,j,f.firmas),cuentos[k][f.firmas[j]],
     A.esc(s.pl[j].name)+' · «'+deseos[k]+', '+dedicatorias[f.firmas[j]]+'». '+['Gana 3 fichas.','La próxima roja no le quita fichas.','Todos ganan una ficha.','Suma 2 pasos al próximo dado normal sin otro premio de la feria.'][k]);
 }
 // Las diez piezas se consumen una sola vez. Las del dado sólo responden
@@ -255,11 +266,13 @@ async function puesto(A,f) {
   const s=A.S, i=mercado(s);
   if(i==null)return;
   const p=s.pl[i];
-  const opciones=[ficha('Guardar','No gastar'),ficha('Sandalias','+2 con 1, 2 o 3'),ficha('Capa','Evita rojo o zorro')];
+  const reserva=G.FZ_ECONOMIA?.reserva(s,p)??4;
+  const saldo=coste=>'Quedan '+(p.f-coste)+(p.f>=reserva&&p.f-coste<reserva?' · bajo reserva':'');
+  const opciones=[ficha('Guardar','Conservas '+p.f),ficha('Sandalias','+2 con 1, 2 o 3 · '+saldo(2)),ficha('Capa','Evita rojo o zorro · '+saldo(2))];
   const local=G.FZ_NOCHE?.ficha(s)[3], precio=2+(s.round+s.bi)%2;
-  if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · '+pieza(s)[0]));
+  if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · '+pieza(s)[0]+' · '+saldo(precio)));
   const k=await elegir(A,i,buhonero(),'El bazar de Kogane',
-    'Tienes '+p.f+' fichas. Capa o sandalias por 2. Dura una ronda. Los pasos extra solo con dado normal.',
+    'Tienes '+p.f+' fichas. Reserva '+reserva+'. Capa o sandalias por 2. Una ronda. Pasos extra con dado normal.',
     opciones,p.f>=2+(G.FZ_ECONOMIA?.reserva(s,p)??4)?1:0);
   if(!vivo(s)||!k||p.f<2)return;
   if(k===3&&p.f<precio)return;
@@ -303,6 +316,23 @@ function noches(n,dias) {
     if(libre.length)dias[libre[0]]=k;
   }
 }
+// Luces de papel a distintas profundidades. La guía lleva el abanico de oro.
+function comitiva(){
+  return telon('deseo',`<circle cx="389" cy="61" r="42" fill="#fff0b7"/>
+    <path d="M-10 63Q124 209 240 114T530 128" fill="none" stroke="#ffb047" stroke-width="12" opacity=".48"/>
+    <path d="M-10 63Q124 209 240 114T530 128" fill="none" stroke="#fff7ad" stroke-width="3"/>
+    ${Array.from({length:15},(_,j)=>estrella(j*37,108+Math.sin(j*.49)*41,.54+j%3*.14)).join('')}
+    ${[0,6,1,5,2,4,3].map(j=>`<g transform="translate(${41+73*j} ${93+Math.sin(j)*27}) scale(${j===3?1.22:.64+j%3*.1})">
+    <g class="feria-oni" style="animation-delay:-${j*.28}s">
+    <path d="M-24 8C-68 35 -10 57 -67 61Q-10 75 13 26Z" fill="#c1f6f2"/>
+    <path d="M-35 -3L-40 -46L-15 -29Q0 -36 15 -29L40 -46L35 -3Q38 34 0 32Q-38 34 -35 -3" fill="${['#fff3d5','#98faf1','#ffd8d5'][j%3]}" stroke="#41294c" stroke-width="3"/>
+    <path d="M-10 -30L0 -16L10 -30M-35 -10L-23 0L-35 -3M35 -10L23 0L35 -3" fill="#e45345"/>
+    <path d="M-20 4q6 -13 12 0M8 4q6 -13 12 0M-5 10q5 6 10 0" stroke="#312543" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M-23 24Q3 36 24 21L20 34Q5 42 -20 33" fill="#e84345"/>
+    <circle cy="35" r="7" fill="url(#ff-oro)"/>
+    ${j===3?'<path d="M28 54L3 22Q34 -1 55 30Z" fill="url(#ff-oro)" stroke="#ad482f" stroke-width="3"/><circle cx="29" cy="24" r="8" fill="#dd353d"/>':''}
+    </g></g>`).join('')}`);
+}
 async function desfile(A,f){
   const s=A.S;
   const aptas=s.nodes.flatMap((v,i)=>v.k==='blue'||v.k==='red'?[i]:[]);
@@ -316,17 +346,22 @@ async function desfile(A,f){
   const cercanas=t=>aptas.filter(i=>s.nodes[i].k===t&&i!==actual&&distancia.has(i))
     .sort((i,j)=>distancia.get(i)-distancia.get(j));
   const azul=cercanas('blue'),rojo=cercanas('red');
+  // En un tablero sin grafo (ensayos antiguos) se conservan los aros
+  // globales. Con conexiones reales se excluyen los tramos inaccesibles.
+  const accesibles=s.nodes[actual]?.nx||s.prv?.[actual]?azul.concat(rojo):aptas;
+  if(!accesibles.length)return;
+  const cerca=lista=>distancia.get(lista[0])===1?'A 1 paso':'A '+distancia.get(lista[0])+' pasos';
   let preferidas=[];
   if(azul.length&&rojo.length){
-    const k=await elegir(A,guia,ramas([0,1,2]),'Guía a los cien espíritus',
-      '¿Dónde encendemos más aros durante dos rondas?',
-      [ficha('Ruta dorada','Más azules · 2 fichas'),ficha('Ruta segura','Más rojas · sin pérdida')],s.pl[guia].f>=10?1:0);
+    const k=await elegir(A,guia,comitiva(),'Guía a los cien espíritus',
+      'Elige el camino de los aros por dos rondas. Distancia al primero desde tu casilla.',
+      [ficha('Ruta dorada',cerca(azul)+' · Azul vale 2'),ficha('Ruta segura',cerca(rojo)+' · Rojo protege')],s.pl[guia].f>=10?1:0);
     if(!vivo(s))return;
     preferidas=(k?rojo:azul).slice(0,4);
     f.guia=guia;f.senda=k;
   }
-  const offset=Math.floor(Math.random()*aptas.length),n=Math.min(6,aptas.length);
-  f.luces=Array.from({length:n},(_,i)=>aptas[(offset+Math.floor(i*aptas.length/n))%aptas.length]);
+  const offset=Math.floor(Math.random()*accesibles.length),n=Math.min(6,accesibles.length);
+  f.luces=Array.from({length:n},(_,i)=>accesibles[(offset+Math.floor(i*accesibles.length/n))%accesibles.length]);
   f.luces=[...new Set(preferidas.concat(f.luces))].slice(0,n);
   f.hasta=s.round+1;
   G.FZ_NOCHE.cortejo(s,f,true);
@@ -340,15 +375,11 @@ async function faroles(A,f){
   const s=A.S, color=['de coral','de jade','de ámbar'];
   // El tesoro se fija antes de elegir. En todos los casos hay una pista
   // que identifica un único farol por su dibujo, no sólo por el color.
-  const tesoro=Math.floor(Math.random()*3), forma=['luna','carpa','grulla'];
-  const dibujos=Array.from({length:3},(_,i)=>(i+s.bi+s.round)%3);
+  const tesoro=Math.floor(Math.random()*3), forma=['luna','carpa','grulla','velero','estrella','mariposa'];
+  const dibujos=Array.from({length:3},(_,i)=>(i+s.bi+s.round)%3+3*((s.bi+s.round+i)%2));
   f.faroles=[];
-  const pista=['Duerme de día y crece en el cielo','Nada contra la corriente','Tiene alas de papel'][dibujos[tesoro]];
-  const farol=(d,i)=>'<g transform="translate('+(115+145*i)+' 98)"><ellipse rx="49" ry="63" fill="'+['#fb4c49','#00a78c','#e78c1c'][i]+'" stroke="#ffea9c" stroke-width="4"/><path d="M-28 -62H28M-28 62H28" stroke="#331e39" stroke-width="13"/><path fill="#fff8c4" d="'+[
-   'M14 -26A29 29 0 1 0 27 14A25 25 0 0 1 14 -26',
-   'M-12 0Q4 -30 32 0Q4 30 -12 0L-31 14L-31 -14ZM15 0a4 4 0 1 1 0 .1Z',
-   'M-32 -25L-4 -4L16 -32L12 -4L31 -14L23 4L1 21L-26 8L-6 8Z'
-  ][d]+'"/></g>';
+  const pista=['Duerme de día y crece en el cielo','Nada contra la corriente','Tiene alas de papel','El viento hincha sus velas','Brilla en el cielo con cinco puntas','Fue oruga antes de volar'][dibujos[tesoro]];
+  const farol=(d,i)=>'<g transform="translate('+(115+145*i)+' 98)"><ellipse rx="49" ry="63" fill="'+['#fb4c49','#00a78c','#e78c1c'][i]+'" stroke="#ffea9c" stroke-width="4"/><path d="M-28 -62H28M-28 62H28" stroke="#331e39" stroke-width="13"/><path fill="#fff8c4" fill-rule="evenodd" d="'+pictos[d]+'"/></g>';
   const art=telon('deseo',dibujos.map(farol).join(''));
   for(let i=0;i<s.pl.length;i++){
     const j=await elegir(A,i,art,'El tesoro de los faroles','«'+pista+'». Busca su dibujo para ganar 2 fichas.',
@@ -356,14 +387,14 @@ async function faroles(A,f){
       Math.random()<[.45,.65,.82][Math.min(2,Math.max(0,s.pl[i].lvl||0))]?tesoro:(tesoro+1+i%2)%3);
     if(!vivo(s))return;
     f.faroles.push(j);
-    A.act(s.pl[i].obj,'cheer',1);
+    A.act(s.pl[i].obj,'bow',1);
   }
   f.tesoro=tesoro;
   const ganan=[];
-  f.faroles.forEach((j,i)=>{if(j===tesoro){ganan.push(A.esc(s.pl[i].name));A.addF(i,2);}});
+  f.faroles.forEach((j,i)=>{if(j===tesoro){ganan.push(A.esc(s.pl[i].name));A.addF(i,2);A.act(s.pl[i].obj,'cheer',2);}});
   G.FZ_NOCHE.cortejo(s,f,false);
   G.FZ_FINAL?.snd?.chime?.(.05);
-  await A.banner('<b>El tesoro '+color[tesoro]+'</b><small>'+(ganan.length?ganan.join(' · ')+' · +2 fichas':'Nadie acertó esta noche')+'</small>',3200,'gold nb');
+  await A.banner('<b>'+forma[dibujos[tesoro]].toUpperCase()+' · El tesoro '+color[tesoro]+'</b><small>'+(ganan.length?ganan.join(' · ')+' · +2 fichas':'Nadie acertó esta noche')+'</small>',3200,'gold nb');
 }
 function restaurar(s){
   const f=s.mec?.feria;

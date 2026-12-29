@@ -36,6 +36,8 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fzv-papel{position:absolute;width:min(40vw,320px);top:calc(clamp(66px,12vh,96px) + 31px);text-align:center;white-space:nowrap;line-height:1.4;pointer-events:none}
 .fzv-papel span{display:inline-block;padding:.1em .68em;border-radius:20px;background:#211b3d;color:white;border:2px solid var(--c);font-size:clamp(12px,2vmin,16px);font-weight:850;box-shadow:0 2px 5px #110b3555}
 .fzv-papel strong{color:#ffdc85}
+.fzv-brisa{display:block;margin:-1px auto 0;width:fit-content;color:#fff9d3;background:#134a61;padding:.15em .79em;border-radius:0 0 14px 14px;font:900 clamp(12px,1.85vmin,15px) system-ui;font-variant-numeric:tabular-nums}
+.fzv-brisa:empty{display:none}
 .fzv-papel.l{left:4vw}.fzv-papel.r{right:4vw}
 .fzv-gliding .fzv-papel{visibility:hidden}
 .fz-has-top .fzv-papel.l{top:auto;bottom:calc(env(safe-area-inset-bottom) + 163px);left:50%;transform:translateX(-50%)}
@@ -58,6 +60,12 @@ background:linear-gradient(90deg,#fffbd9 15.625%,#7ddff9 15.625% 28.125%,#4464c2
 @media (max-width:560px){.fzv-pad button{min-width:58px;height:74px;font-size:26px;border-radius:20px}.fzv-pad img{width:30px;height:30px}.fzv-pad.l.two{bottom:calc(env(safe-area-inset-bottom) + 108px)}.fzv-order{font-size:26px}.fzv-order.r{top:146px}}
 .fz-has-top .fzv-bar.l,.fz-has-top .fzv-order.l,.fz-has-top .fzs-seq.l{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 132px);left:50%;right:auto;transform:translateX(-50%)}
 .fz-has-top .fzv-bar.r,.fz-has-top .fzv-order.r,.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 182px)!important;bottom:auto;left:50%;right:auto;transform:translateX(-50%) rotate(180deg)}
+/* Sentados enfrente en un teléfono apaisado, los dos visores no
+   caben en la misma columna. Cada uno sigue a su botón por su derecha. */
+@media (max-height:470px) and (orientation:landscape){
+  .fz-has-top .fzv-bar.l,.fz-has-top .fzv-papel.l{left:74%;width:36vw}
+  .fz-has-top .fzv-bar.r,.fz-has-top .fzv-papel.r{left:26%;width:36vw}
+}
 .fz-has-top .fzv-wind,.fz-has-top .fzs-time{top:50%!important;transform:translate(-50%,-50%)}
 .fz-has-top .fz-meters{top:50%;transform:translateY(-50%)}
 .fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:rotate(180deg)}
@@ -226,20 +234,23 @@ const winFx = async (st, P, w, tags, juego) => {
 // reutiliza las mismas distancias de puntuación en el blanco y el visor.
 const rumboPapel = (vuelo, giro) => [.42, .63, .83][vuelo] + .1*(giro-.5);
 const valorPapel = d => d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0;
-const cargaPapel = (p, dt, meta) => {
+const cargaPapel = (p, dt, meta, aire=false) => {
   // La aguja recorre ambos sentidos. Pasos de hasta 1/120 evitan que un
   // cuadro largo salte la zona lenta. Nunca fijar la potencia al centro.
   while (dt>0) {
     const paso = Math.min(dt, 1/120), vuelta = p.ph > 1;
     const cerca = Math.min(1, Math.abs(p.pow-meta)/.09);
-    p.ph = (p.ph + paso*(.17+.6*cerca*cerca)*(vuelta && cerca < .6 ? .8 : 1)) % 2;
+    // El viento mueve la diana. Compensar el movimiento extra en la
+    // aproximación, manteniendo el control de la suelta y el regreso.
+    const ajuste=aire ? .74+.26*cerca : 1;
+    p.ph = (p.ph + paso*ajuste*(.17+.6*cerca*cerca)*(vuelta && cerca < .6 ? .8 : 1)) % 2;
     p.pow = p.ph < 1 ? p.ph : 2-p.ph;
     dt -= paso;
   }
 };
 // El aire eleva el papel después de cruzar el remolino. Potencia cero
 // nunca vuela gratis. Visor, CPU y aterrizaje consultan la misma predicción.
-const corrientePapel = (r, t) => 1 + [.14,.28,.21][r] + .062*Math.sin(t*1.75+r);
+const corrientePapel = (r, t) => 1 + [.14,.28,.21][r] + .062*Math.max(-1,Math.min(1,1.18*Math.sin(t*1.52+r)));
 const remolinoPapel = (st,sc,x) => {
   const TH = T(), v=[], rgb=[], a=new TH.Color(0x007284), b=new TH.Color(0x65edff);
   // Tres cintas con puntas ahusadas en una sola malla por pista.
@@ -257,10 +268,10 @@ const remolinoPapel = (st,sc,x) => {
   const g=new TH.BufferGeometry();
   g.setAttribute('position',new TH.Float32BufferAttribute(v,3));
   g.setAttribute('color',new TH.Float32BufferAttribute(rgb,3));
-  const m = new TH.Mesh(g,new TH.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.87,depthWrite:false,side:2}));
+  const m = new TH.Mesh(g,new TH.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.62,depthWrite:false,side:2}));
   m.position.set(x,.08,-4); sc.add(m);
   if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-    st.upd.push((t,dt)=>{m.rotation.y-=dt*2.1;});
+    st.upd.push((t,dt)=>{m.rotation.y-=dt*1.9*m.scale.y;});
   return m;
 };
 const paperScore = (P, shot) => {
@@ -437,6 +448,8 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
     const barras = P.map((p,i)=>{
       const lado=i?'r':'l', color=colOf(S0,i);
       const puntos=el('fzv-papel '+lado,'',color);
+      const viento = aire ? document.createElement('b') : null;
+      if (viento) viento.className='fzv-brisa';
       const barra=el('fzv-bar '+lado,'<b class="fzv-blanco" style="width:20%"></b><i></i><em style="width:3.75%"></em>',color);
       const blanco=barra.querySelector('b'), centro=barra.querySelector('em'), cursor=barra.querySelector('i');
       // La franja de cinco puntos mide 60 cm, la diana completa 3,2 m.
@@ -445,10 +458,11 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
         blanco.style.width=20/factor+'%';
         centro.style.width=3.75/factor+'%';
       };
-      return {barra,cursor,situar,puntos};
+      return {barra,cursor,situar,puntos,viento};
     });
     const marcar=(i,r)=>{
       barras[i].puntos.innerHTML='<span>Vuelo '+(r+1)+'/3 · <strong>'+P[i].pts+' pts</strong></span>';
+      if (aire) barras[i].puntos.append(barras[i].viento);
     };
     const off = vsPads(S0, [{ t: ICO('plane') || 'Lanzar' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
     const aviso = G.FZ_AVISO_DUELO(S0);
@@ -488,11 +502,16 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
         P.forEach((p, i) => {
           if (aire && !p.done) {
             p.factor = corrientePapel(r,t);
-            p.remolino.scale.y = 1+(p.factor-1)*1.8;
+            p.remolino.scale.y = .72+(p.factor-1)*1.8;
+            const brisa = Math.round((p.factor-1)*100);
+            if (brisa!==p.brisa) {
+              p.brisa=brisa;
+              barras[i].viento.textContent='Viento +'+brisa+' %';
+            }
             barras[i].situar(tgt,p.factor);
           }
           const meta = tgt/p.factor;
-          if (p.hold) cargaPapel(p,dt,meta);
+          if (p.hold) cargaPapel(p,dt,meta,aire);
           barras[i].cursor.style.width = p.pow*100 + '%';
           if (p.cpu && !p.done) {
             if (!p.hold && t > p.cpuT * .5) {
@@ -506,7 +525,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
             p.centro = center; barras[i].barra.dataset.centro = center ? 'si' : 'no';
             if (center && !p.cpu) C.tone(870,0,.08,'sine',.035);
           }
-          p.guia.visible = p.hold;
+          p.guia.visible = p.hold && !p.cpu;
           p.guia.position.set(LX[i], .18, z0 - p.pow * p.factor * FAR);
           p.guia.material.color.set(center ? 0x0a9668 : 0x2d335e);
           if (p.done) aviso(i,'Listo','bien');
