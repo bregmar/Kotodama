@@ -261,7 +261,7 @@ const abrirAbanico=(ctx,pj,wp)=>{
   abanico.position.copy(wp);abanico.position.z-=1.12;abanico.position.y+=.08;
   abanico.position.x-=1.12*1.2/6.6;
   abanico.rotation.y=Math.atan2(1.2,6.6);
-  const ajustar=()=>{abanico.scale.x=Math.min(1,Math.max(.52,ctx.st.cam.aspect*1.8));};
+  const ajustar=()=>{abanico.scale.x=Math.min(1,Math.max(.58,ctx.st.cam.aspect*.91));};
   ajustar();
   abanico.frustumCulled=false;ctx.sc.add(abanico);
   return (k)=>{
@@ -425,6 +425,31 @@ const css = `
 /* Reservar la mitad inferior para la figura que aterriza. El retrato se
    activa sólo tras decodificarse. Si falta, se mantiene el sello de laca. */
 .fzq-champ{--diam:clamp(78px,min(24vw,16vh),158px);top:12.6vh}
+/* Medallón y nombre en una única banda. El gesto queda libre desde
+   el primer fotograma, incluso antes de recibir la foto del personaje. */
+.fzq-cine .fzq-champ{
+  --diam:clamp(56px,min(14vh,18vw),112px);
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  text-align:left;gap:.2vh clamp(16px,2.5vw,32px);
+  width:max-content;max-width:92vw;padding:.7vh 3.2vw .7vh .7vh;
+  top:max(4.8vh,env(safe-area-inset-top));
+  border-radius:65px 24px 24px 65px;
+  background:linear-gradient(108deg,#21102fd1,#231738ef 55%,#161436c9);
+  box-shadow:0 1px 0 #ffd780c9,inset 0 1px #fff6ae85,0 5px 16px #230f2a4a;
+}
+.fzq-cine .fzq-champ .s,.fzq-cine .fzq-medalla{grid-column:1;grid-row:1/4}
+.fzq-cine .fzq-champ small,.fzq-cine .fzq-champ b,.fzq-cine .fzq-champ em{
+  grid-column:2;margin:0;max-width:min(58vw,760px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+}
+.fzq-cine .fzq-champ small{font-size:clamp(10px,1.8vh,18px);letter-spacing:.12em;margin-top:.35vh}
+.fzq-cine .fzq-champ b{line-height:1.26;font-size:clamp(22px,min(7.7vw,6.2vh),76px)}
+.fzq-cine .fzq-champ em{background:none;box-shadow:none;padding:0 0 .42vh;border:0;font-size:clamp(12px,2.2vh,20px)}
+.fzq-cine .fzq-champ.on::before{left:calc(var(--diam)*.5)}
+@media(max-width:490px){
+ .fzq-cine .fzq-champ{border-radius:48px 18px 18px 48px}
+ .fzq-cine .fzq-champ small{font-size:10px;letter-spacing:.05em}
+ .fzq-cine .fzq-champ em{font-size:12px;white-space:normal;line-height:1.3}
+}
 .fzq-champ.on::before{top:calc(var(--diam)*.5)}
 .fzq-champ .s{width:var(--diam);height:var(--diam);font-size:calc(var(--diam)*.41)}
 .fzq-medalla{display:none;width:var(--diam);height:var(--diam);position:relative;margin:0 auto;
@@ -508,6 +533,42 @@ const camTo = (st, pos, at, ms, e = ease) => { const a0 = st.camAt.clone(), p0 =
   return st.tween(ms, (k) => { st.camAt.lerpVectors(a0, at, k); st.camP.lerpVectors(p0, pos, k); st.camT.copy(st.camP); }, e); };
 // distancia para que quepa un ancho w (y un alto h) con la cámara actual (iPhone vertical incluido)
 const fit = (st, w, h) => { const c = st.cam, vf = c.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * c.aspect); return Math.max(w / 2 / Math.tan(hf / 2), h / 2 / Math.tan(vf / 2)); };
+// Un punto de llegada calculado con el campo de visión y las medidas
+// del intérprete. El centro óptico queda por encima de los ojos para
+// dejar libre el espacio del medallón. No se escala nunca el cuerpo.
+function planoEstrella(st,pie,actor,pj){
+  const alto=actor.userData.h||1.47;
+  const largo=pj==='hakuryu',alas=pj==='fenix'||pj==='grulla';
+  const ancho=largo?2.45:alas?2.09:1.86;
+  const cuadro=Math.max(alto*(largo?2.58:2.08),ancho*alto/st.cam.aspect);
+  const radio=cuadro/(2*Math.tan(st.cam.fov*Math.PI/360));
+  const at=pie.clone(),pos=pie.clone(),b=alto*(largo?.71:.54);
+  at.y+=b+cuadro*.096;
+  const giro=Math.atan2(1.2,6.6);
+  pos.x+=Math.sin(giro)*radio;
+  pos.y+=b+cuadro*.017;
+  pos.z+=Math.cos(giro)*radio;
+  return {pos,at};
+}
+// Desacelerar el acercamiento desde el plano general. Volver a calcular
+// el encuadre sólo si la tableta gira antes del segundo saludo.
+function retratoFinal(st,pie,actor,pj,calma,skip){
+  const ojo=st.camP.clone(),mira=st.camAt.clone();
+  let aspecto=st.cam.aspect,final=planoEstrella(st,pie,actor,pj),inicio=0;
+  return st.tween(skip?50:calma?660:1110,t=>{
+    if(aspecto!==st.cam.aspect){
+      aspecto=st.cam.aspect;final=planoEstrella(st,pie,actor,pj);
+      ojo.copy(st.camP);mira.copy(st.camAt);inicio=t;
+    }
+    const k=t>=1?1:(t-inicio)/(1-inicio);
+    // Distancia geométrica para que el zoom en vertical no acelere al llegar.
+    const a=ojo.distanceTo(mira),b=final.pos.distanceTo(final.at);
+    const mezcla=a<.001||Math.abs(a-b)<.001?k:(a-a*Math.pow(b/a,k))/(a-b);
+    st.camAt.lerpVectors(mira,final.at,mezcla);
+    st.camP.lerpVectors(ojo,final.pos,mezcla);
+    st.camT.copy(st.camP);
+  },k=>k*k*(3-2*k));
+}
 // Partir de la posición real del plano anterior, sin salto de altura ni de radio.
 const orbit = (st, c, R, y, destino, ms, actor) => {
   const dx = st.camP.x - c.x, dz = st.camP.z - c.z;
@@ -530,9 +591,17 @@ const act = (o, n, s) => {
   f(o, n, s);
 };
 
+// La simulación de la cola debe seguir al podio desde el primer cuadro.
+// En coordenadas de mundo intentaría alcanzar al hocico desde el origen.
+function posarDragon(m){
+  if(!m.userData.flyer)return;
+  m.userData.hold=true;
+  m.userData.pedestal=true;
+  m.userData.snap?.(1/60);
+}
 // personajes del escenario (copias nuevas; las del tablero se quedan como estaban)
 const cast = async (S, ctx) => { if (ctx.mons) return ctx.mons; const mk = FK().makeMon; ctx.mons = [];
-  for (const p of S.pl) { let m = null; try { m = mk ? await mk(p.c, 1.4) : null; } catch (e) { console.warn('final mon', e); } if (!m) { m = new (T().Group)(); m.userData.h = 1.4; } m.userData.noFace = true; m.traverse(o => { if (o.isMesh) o.castShadow = true; }); S.st.s.add(m); S.st.lk && S.st.lk.track && S.st.lk.track(m); ctx.mons.push(m); }
+  for (const p of S.pl) { let m = null; try { m = mk ? await mk(p.c, 1.4) : null; } catch (e) { console.warn('final mon', e); } if (!m) { m = new (T().Group)(); m.userData.h = 1.4; } m.userData.noFace = true; posarDragon(m); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); S.st.s.add(m); S.st.lk && S.st.lk.track && S.st.lk.track(m); ctx.mons.push(m); }
   return ctx.mons; };
 const lineX = (n, i) => (i - (n - 1) / 2) * Math.min(2.6, 9 / Math.max(1, n - 1 || 1));
 
@@ -981,11 +1050,11 @@ function remate(S,ctx,id,U,wp,wm,pil,calma){
     for(let j=0;j<2;j++){
       const l=j*2-1,m=sellos[j],k=calma?1.4:t;
       const [x,y,a]=testigo(id,l,k);
-      const margen=Math.min(1,Math.max(.46,st.cam.aspect*1.21));
-      const dist=(1.96+x+(.49*(1-revelar)))*margen;
+      const margen=Math.min(1,Math.max(.61,st.cam.aspect*.88));
+      const dist=(1.75+x*.73+(.39*(1-revelar)))*margen;
       m.visible=!U.skip&&eco>.002;
       m.position.set(wp.x-.09+l*dist,wp.y+1.1+y+.5*(1-revelar),wp.z-.5-.18*l*dist);
-      m.scale.setScalar((.67+.35*Math.min(1,st.cam.aspect))*eco);
+      m.scale.setScalar((.46+.42*Math.min(1,st.cam.aspect))*eco);
       m.material.rotation=l*a;
     }
     if(!calma)wm.userData.gaze=mirada*revelar*(1-apartar);
@@ -1029,8 +1098,8 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     const wi = order[0], wm = mons[wi], wp = pods[0].userData.top(), w = S.pl[wi];
     ctx.spots.forEach(s => { s.on = 0; s.r = 1.2; }); camTo(st, new TH.Vector3(0, 2.6, wide - 2.5), new TH.Vector3(0, 2.4, 0), U.skip ? 50 : 1600); await ctx.dim(.06, U.skip ? 50 : 800);
     U.title('Y el campeón es…', ''); const tb = U.el.querySelector('.fzq-title b'); if (tb) tb.remove();
-    SND.roll(3.2); const fly = []; ctx.spots.forEach((s, k) => { s.set(wp.clone().add(new TH.Vector3(rnd(-4, 4), 0, rnd(-1, 2))), STAGE_Y); fly.push(st.tween(250, (e) => { s.on = e; })); });
-    const t0 = performance.now(); while (performance.now() - t0 < 2900 && !U.skip) { const fr = ctx.spots.map(s => s.at.clone()), to = ctx.spots.map(() => new TH.Vector3(rnd(-6, 6), STAGE_Y, rnd(-2, 3))); await st.tween(380, (e) => ctx.spots.forEach((s, k) => s.at.lerpVectors(fr[k], to[k], e))); }
+    SND.roll(2.58); const fly = []; ctx.spots.forEach((s, k) => { s.set(wp.clone().add(new TH.Vector3(rnd(-4, 4), 0, rnd(-1, 2))), STAGE_Y); fly.push(st.tween(250, (e) => { s.on = e; })); });
+    const t0 = performance.now(); while (performance.now() - t0 < 2230 && !U.skip) { const fr = ctx.spots.map(s => s.at.clone()), to = ctx.spots.map(() => new TH.Vector3(rnd(-6, 6), STAGE_Y, rnd(-2, 3))); await st.tween(380, (e) => ctx.spots.forEach((s, k) => s.at.lerpVectors(fr[k], to[k], e))); }
     { const fr = ctx.spots.map(s => s.at.clone()); await st.tween(U.skip ? 50 : 350, (e) => ctx.spots.forEach((s, k) => { s.at.lerpVectors(fr[k], wp, e); s._y = wp.y; s.r = 1.2 - .25 * e; }), eOut); }
     if (!U.skip) await U.wait(340);
     U.title(null); SND.gong(0, 1.2); SND.stamp(.05); U.flash(); U.shake();
@@ -1063,7 +1132,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     }
     if(abanico && !calma) st.tween(940,k=>abanico(k),eOut);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
-    await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
+    await retratoFinal(st,wp,wm,w.c?.pj,calma,U.skip);
     const cf = () => { if(U.skip||st.dead||st.ahorro||calma)return; st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();
     cfI = setInterval(() => {
       if (st.dead || S.finCtx !== ctx || st.s !== ctx.sc) { clearInterval(cfI); return; }
@@ -1083,18 +1152,19 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     act(wm,cierre,cierre==='dance'?9:2.6);U.champ(null);
     if (abanico && !calma) st.tween(U.skip?40:690,k=>abanico(1-k),ease);
     if (abanico && calma) abanico(0);
-    const c=wp.clone().setY(wp.y+.95),R=Math.max(4.65,fit(st,2.75,2.7));
+    const c=wp.clone().setY(wp.y+(wm.userData.flyer?1.15:.91));
+    const R=Math.max(3.25,fit(st,wm.userData.flyer?3.65:2.68,wm.userData.flyer?3.84:2.95));
     const lado=regional?regional[4]:-.84,altura=regional?regional[5]:1.4;
     const ritmo=regional?regional[6]:1;
-    await orbit(st,c,R,calma?1.4:altura,calma?.12:lado,U.skip?60:calma?800:2600*ritmo,wm);
-    await orbit(st,c,R,1.4,calma?.12:-lado,U.skip?60:calma?900:3200*ritmo,wm);
+    await orbit(st,c,R,calma?.17:altura*.66,calma?.18:lado*.71,U.skip?60:calma?800:2200*ritmo,wm);
+    await orbit(st,c,R*(calma?1:1.14),calma?.17:.39,calma?.18:-lado*.58,U.skip?60:calma?900:2420*ritmo,wm);
     clearInterval(cfI); pil.c.visible = false;
     const lastYaw = wm.rotation.y;
     st.tween(U.skip ? 60 : 1200, k => { wm.rotation.y = lastYaw * (1 - k); }, ease);
     visita?.foto();
     // para la tabla: plano general con todo el podio y vuelta lenta
     await camTo(st, new TH.Vector3(0, 4, wide + 1), new TH.Vector3(0, 2.4, 0), U.skip ? 60 : 1200); U.tagsOn(true); mons.forEach(m => act(m, 'cheer', 2));
-    let a = 0; ctx.upd((t, dt) => { if (ctx.idle) { a += dt * .25; const yw = Math.sin(a) * .5; st.camP.set(Math.sin(yw) * (wide + 1), 4 + Math.sin(a * 1.7) * .4, Math.cos(yw) * (wide + 1)); st.camT.copy(st.camP); st.camAt.set(0, 2.4, 0); } }); ctx.idle = true;
+    let a = 0; ctx.upd((t, dt) => { if (ctx.idle) { a += calma?0:dt*.18; const yw = Math.sin(a)*.29; st.camP.set(Math.sin(yw) * (wide + 1), 4 + Math.sin(a * 1.7) * .4, Math.cos(yw) * (wide + 1)); st.camT.copy(st.camP); st.camAt.set(0, 2.4, 0); } }); ctx.idle = true;
     U.bars(false);
   } catch (e) { console.error('final winner', e); }
   finally { clearInterval(cfI); if (U) { const el = U.el; el.querySelector('.fzq-skip') && el.querySelector('.fzq-skip').remove(); F._U = U; } }
