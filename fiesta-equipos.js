@@ -188,8 +188,7 @@ const enfoque = (st,grupo,id) => {
     if(f.mon.parent && f.mon.parent!==st.s) e.applyQuaternion(f.mon.parent.getWorldQuaternion(new TH.Quaternion()).invert());
     f.yaw=f.mon.rotation.y;
     const delta=Math.atan2(e.x,e.z)-f.yaw;
-    // La pareja del mikoshi sigue sujetando el mismo palo durante el cruce.
-    f.giro=id==='mikoshi' || id==='saludo' ? 0 : Math.atan2(Math.sin(delta),Math.cos(delta));
+    f.giro=id==='saludo' ? 0 : Math.atan2(Math.sin(delta),Math.cos(delta));
   }
   return k=>{
     const paso=suave((k-.06)/.88);
@@ -201,6 +200,8 @@ const enfoque = (st,grupo,id) => {
     st.camAt.lerpVectors(foco,centro,avance);
     st.camP.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(radio).add(st.camAt);
     st.camT.copy(st.camP);
+    // Mikoshi controla el paso y el giro al soltar las varas en su propio cierre.
+    if(id==='mikoshi') return;
     for(let i=0;i<figuras.length;i++){
       const f=figuras[i];
       f.mon.rotation.y=f.yaw + f.giro*suave((k-.08-i*.045)/.69);
