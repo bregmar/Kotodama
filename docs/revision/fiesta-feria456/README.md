@@ -23,3 +23,5 @@ Nuevo minijuego regular de grupo para dos, tres o cuatro personas. Cada uno cond
 `node tools/fiesta-impulso456.js` cubre igualdad de tiempos en las tres cantidades de plazas, estrategia, marca máxima y 120 carreras de CPU. Con 160 participantes por nivel se observó una media de 28,9 s, 25,6 s y 19,6 s respectivamente, contabilizando 34 s para quien no cruzó. La conducción precisa completó el recorrido en 18,12 s.
 
 La prueba de Chromium local usó el selector, la guía y la partida con datos de prueba y barra superior simplificada, entrada de teclado y eventos de pulsar y soltar. Se verificó la retirada de controles y lienzo. Falta jugar en familia con sonido y mando Bluetooth en el iPad físico.
+
+Comprobación conjunta del 29 de diciembre. Se usa el mismo reloj de actualización del tablero para la partida. Las ocho modalidades nuevas terminaron de forma consecutiva en el simulador de Chromium móvil, sin errores ni indicadores residuales.

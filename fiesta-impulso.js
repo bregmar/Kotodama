@@ -356,10 +356,10 @@ function carrera(S){
     telon.style='position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at top,#514280,#20152e)';
     host.append(telon,cv);st.retoFiesta=cv;
     const mandosJuego=mandos(s,host);
-    let cuenta=2.95,anterior=0,acum=0,raf=0,hecho=false,cerrado=false;
+    let cuenta=2.95,acum=0,hecho=false,cerrado=false;
     function cerrar(){
       if(cerrado)return;
-      cerrado=true;cancelAnimationFrame(raf);mandosJuego.fin();cv.remove();telon.remove();dib.fin();
+      cerrado=true;retirar();mandosJuego.fin();cv.remove();telon.remove();dib.fin();
       st.cierresMini?.delete(cerrar);if(st.retoFiesta===cv)st.retoFiesta=antes;
       if(!hecho)resolve(resultado(s));
     }
@@ -369,13 +369,18 @@ function carrera(S){
       if(tipo==='meta')G.FZK.sfx?.go?.();
       else G.FZK.tone?.(550+55*p.racha,0,.12,'sine',.034,880+55*p.racha);
     }
-    function bucle(t){
+    // Misma línea temporal que el tablero y los demás minijuegos.
+    // La previa del menú conserva su animación autónoma.
+    function retirar(){
+      const i=st.upd.indexOf(bucle);
+      if(i!==-1)st.upd.splice(i,1);
+    }
+    function bucle(_,dt){
       try{
         if(cerrado||!cv.isConnected||st.dead){cerrar();return;}
         if(window.kPause?.paused||document.hidden){
-          anterior=0;mandosJuego.liberar();raf=requestAnimationFrame(bucle);return;
+          mandosJuego.liberar();return;
         }
-        const dt=anterior?Math.min(.1,(t-anterior)/1000):0;anterior=t;
         const btn=mandosJuego.leer();
         if(cuenta>0){
           cuenta-=dt;
@@ -385,16 +390,18 @@ function carrera(S){
           while(acum>=paso&&!hecho){hecho=!!avanzar(s,btn,sonido);acum-=paso;}
         }
         if(hecho){
+          retirar();
           const orden=resultado(s);s.termino=true;
           s.ganadores=orden.filter((i,j)=>orden.sc[j]===orden.sc[0]);
           dib.ver(s,cuenta);mandosJuego.fin();resolve(orden);
           // El último plano queda detrás del anuncio de ganadores. La
           // ceremonia normal libera el lienzo al terminar, también en práctica.
           if(!st.cierresMini)cerrar();
-        }else{dib.ver(s,cuenta);raf=requestAnimationFrame(bucle);}
+        }else{dib.ver(s,cuenta);}
       }catch(error){hecho=true;cerrar();reject(error);}
     }
-    bucle(performance.now());
+    st.upd.push(bucle);
+    bucle(0,0);
   });
 }
 const M=G.FZ_MINI.impulso={
