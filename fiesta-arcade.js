@@ -39,6 +39,7 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     sumar(q,v,x=q.x,y=q.y){
       if(!v)return;
       q.puntos+=v;
+      q.ultimoCambio=v;
       q.destello=.38;
       if(rotulos.length<18)rotulos.push({x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?oro:coral,t:.68});
       A.chispas(x,y,v>0?q.color:coral);

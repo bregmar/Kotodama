@@ -33,7 +33,8 @@ function paletas(A){
     const pos=q.vertical?b.y:b.x;
     const v=q.vertical?b.vy:b.vx;
     const anticipar=q.nivel*5+3;
-    return {x:L((pos+v*anticipar+q.error-q.pos)*.09,-1,1)};
+    const mov=L((pos+v*anticipar+q.error-q.pos)*.09,-1,1);
+    return q.vertical?{y:mov}:{x:mov};
   };
   function rebote(lado){
     const vertical=lado>=2,pos=vertical?b.y:b.x;
@@ -88,7 +89,13 @@ function paletas(A){
       }
       if(equipo)g.r(x+a*.5-4,y,8,6,q.lado?aqua:oro);
     }
-    if(b.espera>0)g.linea(160,94,160+b.vx*29,94+b.vy*29,oro,2);
+    if(b.espera>0){
+      // Anticipa el primer bote sin dar la trayectoria después del saque.
+      const d=Math.min((W/2-12)/Math.abs(b.vx),(H/2-12)/Math.abs(b.vy));
+      for(let k=12;k<d;k+=9)g.disco(160+b.vx*k,94+b.vy*k,1,oro);
+      g.aro(160+b.vx*d,94+b.vy*d,5,oro);
+      g.linea(160,94,160+b.vx*26,94+b.vy*26,oro,2);
+    }
     else for(let i=3;i>0;i--)g.disco(b.x-i*b.vx*5,b.y-i*b.vy*5,4-i,'#ffd757aa');
     g.bola(b.x,b.y,4,oro);
   };
@@ -100,6 +107,7 @@ juego('cuatro','Cuatro orillas','Cada cual defiende un borde. Rebota con la punt
 function naves(A){
   const {p,n,dado,rango,azar}=A,rocas=A.id==='astros',tiros=[],piedras=[];
   A.piedras=piedras;A.tiros=tiros;
+  const impactos=new Map();
   function piedra(x,y,t,v=23){
     const a=rango(0,circulo);piedras.push({x,y,t,vx:Math.cos(a)*v,vy:Math.sin(a)*v});
   }
@@ -118,6 +126,10 @@ function naves(A){
     for(const q of p){
       mover(q,dt,78);
       q.escudo-=dt;
+    }
+    // Todos apuntan al mismo instante de la simulación, también cuando
+    // se agota la protección de varias naves en el mismo fotograma.
+    for(const q of p){
       const o=objetivo(q);
       if(o)q.ang=Math.atan2(o.y-q.y,o.x-q.x);
       if(q.pulsado&&!q.cd){
@@ -126,12 +138,18 @@ function naves(A){
         A.sonar(350);
       }
     }
+    impactos.clear();
     for(let i=tiros.length-1;i>=0;i--){
       const b=tiros[i];b.x+=b.vx*dt;b.y+=b.vy*dt;
       if(b.x<0||b.y<0||b.x>W||b.y>H){tiros.splice(i,1);continue;}
       const o=(rocas?piedras:p).find(x=>x!==b.dueno&&(rocas||x.escudo<=0)&&dist(b,x)<(rocas?x.t+2:8));
       if(!o)continue;
       tiros.splice(i,1);
+      // Un crédito por tirador. Los fragmentos nuevos solo son objetivos
+      // desde el siguiente paso, independientemente del orden de los tiros.
+      impactos.set(o,(impactos.get(o)||0)|(1<<b.dueno.i));
+    }
+    for(const [o,autores] of impactos){
       if(rocas){
         const posicion=piedras.indexOf(o);
         if(posicion<0)continue;
@@ -139,7 +157,7 @@ function naves(A){
         if(o.t>=7)for(const s of [-1,1])piedra(o.x+5*s,o.y,o.t-4,52-o.t);
         if(piedras.length<4)piedra(dado(2)?10:310,rango(25,163),12);
       }else o.escudo=.9;
-      A.sumar(b.dueno,rocas?1:2,o.x,o.y);
+      for(const q of p)if(autores&(1<<q.i))A.sumar(q,rocas?1:2,q.x,q.y);
     }
     for(const b of piedras){
       b.x+=dt*b.vx;b.y+=dt*b.vy;
@@ -191,7 +209,34 @@ function patio(A){
   const balon={x:160,y:94,vx:0,vy:0};
   if(id==='coronas')p[guia].escudo=1.4;
   if(id==='bomba')for(const q of p)q.puntos=8;
-  if(id==='futbol')for(const q of p)q.y=94;
+  if(id==='futbol'){
+    A.balon=balon;
+    for(const q of p)q.y=94;
+  }
+  function disputar(){
+    const b=balon,a=p[0],c=p[1],da=dist(a,b),dc=dist(c,b);
+    const tiroA=da<16&&a.pulsado&&!a.cd,tiroC=dc<16&&c.pulsado&&!c.cd;
+    if(tiroA||tiroC){
+      if(tiroA)a.cd=.36;
+      if(tiroC)c.cd=.36;
+      if(tiroA&&tiroC&&Math.abs(da-dc)<1){
+        // A igual distancia los dos tiros se bloquean. Desviar hacia la
+        // banda deja una segunda oportunidad a ambos lados.
+        b.vx=0;b.vy=(b.y<=94?1:-1)*135;
+        A.chispas(b.x,b.y,oro);A.sonar(263);return;
+      }
+      const gana=tiroA&&(!tiroC||da<dc)?a:c;
+      b.vx=gana.i?-209:209;b.vy=gana.dy*91;
+      A.chispas(b.x,b.y,gana.color,5);A.sonar(420);return;
+    }
+    if(Math.abs(b.vx)>=92)return;
+    const izq=da<16&&b.x>a.x,der=dc<16&&b.x<c.x;
+    if(izq&&der&&Math.abs(da-dc)<1){b.vx=0;return;}
+    if(izq||der){
+      const cerca=izq&&(!der||da<dc)?a:c;
+      b.vx=cerca.i?-82:82;b.vy=(b.y-cerca.y)*6;
+    }
+  }
   if(id==='paquetes'||id==='estanques')for(let i=0;i<7;i++)tesoros.push(lugar());
   function meta(q){
     if(id==='murales'){
@@ -257,15 +302,9 @@ function patio(A){
         const b=cerca(q,tesoros);
         if(b&&dist(q,b)<22){A.sumar(q,1);Object.assign(b,lugar());}
         else q.cd=.86;
-      }else if(id==='futbol'&&dist(q,balon)<16){
-        const b=balon,d=q.i?-1:1;
-        if(q.pulsado&&!q.cd){
-          b.vx=209*d;b.vy=q.dy*91;q.cd=.36;A.sonar(420);
-        }else if(d*(b.x-q.x)>0 && Math.abs(b.vx)<92){
-          b.vx=d*82;b.vy=(b.y-q.y)*6;
-        }
       }
     }
+    if(id==='futbol')disputar();
     if((id==='coronas'||id==='bomba')&&p[guia].escudo<=0){
       const siguiente=rival(p[guia]);
       if(dist(siguiente,p[guia])<15){
@@ -297,7 +336,17 @@ function patio(A){
       if(id==='coronas'){g.aro(q.x,q.y,14,oro,2);g.gema(q.x,Math.max(7,q.y-16),oro,5);}
       if(id==='bomba'){g.bola(q.x+7,q.y,7,coral);g.texto(Math.ceil(cuenta),q.x+7,q.y,blanco);}
     }
-    if(id==='futbol')g.bola(balon.x,balon.y,5,blanco);
+    if(id==='futbol'){
+      const b=balon;
+      for(const q of p)if(!q.cd&&dist(q,b)<16){
+        const d=q.i?-1:1;
+        g.aro(b.x,b.y,10,q.color);
+        for(let k=1;k<4;k++)g.disco(b.x+d*8*k,b.y+3.5*q.dy*k,1.5,q.color);
+      }
+      if(!A.reducido&&Math.abs(b.vx)>100)
+        for(let k=3;k>0;k--)g.disco(b.x-b.vx*k*.034,b.y-b.vy*k*.034,4-k,'#ffe98999');
+      g.bola(b.x,b.y,5,blanco);
+    }
   };
 }
 juego('murales','Mural de las mareas','Pisa las baldosas para pintarlas. Puedes cubrir la pintura rival. Gana quien conserve más.','Muévete','jade',22,patio);
@@ -306,5 +355,5 @@ juego('bomba','Paquete de truenos','Pasa el tambor rojo tocando a un rival. Al a
 juego('paquetes','Correo del bosque','Busca una gema y regresa a tu casa de color. Cada entrega vale tres puntos.','Reparte','bosque',26,patio);
 juego('foco','El claro de la luna','Quédate dentro del círculo dorado en movimiento. Puedes compartirlo con tus amigos.','Sigue la luz','noche',20,patio);
 juego('estanques','Pesca con red','Entra en el agua y lanza la red cuando una perla quede dentro de tu aro. Si fallas tardas más.','Pesca','jade',23,patio);
-juego('futbol','Balón de bambú','Lleva la pelota a la portería rival. Apunta arriba o abajo y chuta cuando estés cerca.','Chuta','bosque',28,patio,'duelo');
+juego('futbol','Balón de bambú','Lleva la pelota a la portería rival. Al ver tu aro, apunta arriba o abajo y chuta. Dos tiros iguales se bloquean.','Chuta','bosque',28,patio,'duelo');
 })(K.games.FZ_ARCADE);
