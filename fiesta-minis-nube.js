@@ -215,13 +215,15 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         st.grada?.dar(gt.i,Math.abs(dy)>=tol?'pena':gt.q.gold?'triunfo':'alegria');
         if (Math.abs(dy) < tol) { const centered = Math.abs(dy) < tol / 3;
           const g = gt.q.gold ? (centered ? 4 : 3) : 1; p.pts += g; if (centered) p.centered++; p.combo++; p.best = Math.max(p.best, p.combo); if (gt.q.gold) p.gold++; gt.wob = .6;
+          // Portales concéntricos al cruzar el tercio central.
+          if (centered) G.FZ_HUELLA?.(st,gt.i,at,'M-14-12Q0-7 14-12L12-6L-12-6ZM-9-3H9V11H6V1H-6V11H-9Z','#fa5833',4,gt.q.gold ? 1.98 : 1.48,0,0);
           if (gt.q.gold) C.sfx.coin(3); else C.tone(988 + Math.min(6, p.combo) * 60, 0, .14, 'sine', .05); st.burst(at, gt.q.gold ? ['#ffd23a', '#fff4b8', '#fff'] : ['#ff9a8a', '#fff', '#ffe08a'], gt.q.gold ? 20 : 10, { spd: 2.6, size: .3 });
           G.FZM5.pop(st, at.clone().add(new TH.Vector3(.4, 2.1, .4)), centered ? '+' + g + (gt.q.gold ? ' ¡Pleno!' : ' ¡Centro!') : gt.q.gold ? '+3 ¡Dorado!' : '+1', gt.q.gold ? '#ffd23a' : '#ffffff'); }
         else { p.combo = 0; gt.wob = .35; C.tone(220, 0, .16, 'triangle', .04, 150); G.FZM5.pop(st, at.clone().add(new TH.Vector3(.2, dy > 0 ? -.6 : 1.4, .3)), dy > 0 ? '¡Muy alto!' : '¡Muy bajo!', '#cfd8ff'); }
         tg.set(gt.i, tagOf(p)); });
       // pistas: ventana del siguiente torii, bolitas de luz y flecha
       P.forEach((p, i) => { const L = Lo.lanes[i], cu = cue[i], nx = gates.find(gt => gt.i === i && !gt.done && gt.q.s - dist < L.x1 - L.px - .4);
-        if (!nx) { pulso(i, 'En vuelo', 'espera', 0); cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
+        if (!nx) { tg.guia?.(i,null); pulso(i, 'En vuelo', 'espera', 0); cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
         if (cu.at !== nx) { nx.o.add(cu.win); cu.at = nx; cu.diamond.scale.setScalar((nx.q.gold ? .45 : .58) / (3 * TS)); }
         // Un solo pronóstico para todos los avisos. La flecha, la senda
         // y el botón antes podían aconsejar direcciones opuestas.
@@ -233,6 +235,8 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         const hasta = Math.min(margen,Math.abs(p.vy/frenado));
         const desvio = nx.q.y - p.y - (p.vy+.5*frenado*hasta)*hasta;
         cu.diamond.material.color.set(Math.abs(desvio) < (nx.q.gold ? .45 : .58) / 3 ? 0x73ffb4 : 0xffc039);
+        const margenCentro=(nx.q.gold ? .45 : .58)/3;
+        tg.guia?.(i,.5-desvio*.5,.5-margenCentro*.5,.5+margenCentro*.5);
         const al = Math.abs(desvio) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
         const from = cu.origen.set(L.px + .5, L.y + p.y + .6, L.z + .2), to = cu.destino.set(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
         cu.beads.forEach((b, k) => { const u = (k + 1 + ((t * 2.2) % 1)) / (cu.beads.length + 1); b.visible = lx > .8; b.position.lerpVectors(from, to, u); b.material.color.set(al ? 0x8dff9c : 0xfff3b0); b.material.opacity = .9 * Math.sin(u * Math.PI); });

@@ -33,22 +33,28 @@ for (const lado of [-1, 1]) {
   }
   for (const a of [.14, .16]) {
     const Gd = { a:0, cd:.9 };
+    const efectos=[];
+    const G={FZ_TRAZO:(st,p,forma)=>efectos.push(forma)};
     regla('eq-daruma', 'if (Gd.cd && Math.abs(angD', "q.st = 'out'", '', {
-      Gd, q:{a:lado * a}, angD:(a,b)=>a-b, st:{}, E:{pop:nada}, V3:nada,
+      G,Gd, q:{a:lado * a,b:{position:{}}}, angD:(a,b)=>a-b, st:{}, E:{pop:nada}, V3:nada,
       fan:{position:{clone:()=>({add:nada})}}
     });
     cerca(Gd.cd, a < .15 ? .25 : .9);
+    assert.deepEqual(efectos,['abanico']);
   }
 }
 
 for (const [x,y,fuera,impulso] of [[.61,1,true,false],[.62,.22,false,true],[1,.21,true,false],[1.5,.3,false,false]]) {
   const p = { x, y, z:0 };
+  const efectos=[];
+  const G={FZ_TRAZO:(st,p,forma)=>efectos.push(forma)};
   regla('eq-kanabo', 'alive.forEach(p => { const d = Math.hypot(p.x - O.ax', 'const quedan =', '', {
-    alive:[p], O:{ax:0,az:0}, lanzar:nada, act:nada, V3:nada,
+    G, alive:[p], O:{ax:0,az:0}, lanzar:nada, act:nada, V3:nada,
     st:{burst:nada}, E:{pop:nada}, kt:{col:nada}, C:{tone:nada}
   });
   assert.equal(!!p.out, fuera);
   assert.equal(!!p.fuga, impulso);
+  assert.deepEqual(efectos,impulso?['viento']:[]);
 }
 for (const [streak,e,valor] of [[0,.01,2],[2,.01,2],[3,.01,3],[3,.1,1],[7,-.01,3]]) {
   const pts = regla('eq-kemari', 'const ae = Math.abs(e)', 'tm.pts += pts;', 'pts', {tm:{streak},e});

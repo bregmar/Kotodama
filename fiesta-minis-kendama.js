@@ -147,6 +147,8 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     const catchIt = (i) => { const p = P[i], c = CUPS[p.lv]; p.s = 'sit'; p.tm = .55; p.pos.set(c[2], yLand(p), 0); p.vel.set(0, 0, 0); p.sq = .18;
       C.tone(260, 0, .07, 'square', .09, 180); C.tone(1500, 0, .05, 'sine', .05); K.noise && K.noise(0, .04, .12, 2600); C.sfx.coin(c[1]); // ¡kon! madera
       H5().pop(st, p.g.position.clone().add(V3(c[2], KY + 1.25, 0)), '+' + c[1] + (p.lv === 2 ? ' ¡Punta!' : ''), p.lv === 2 ? '#ffd23a' : '#fff');
+      // La copa recoge la bola. Cada dificultad abre más el círculo.
+      G.FZ_HUELLA?.(st,i,p.g.position.clone().add(V3(c[2],yLand(p),0)),'M-11-8Q0 6 11-8L9 4L3 7L2 13H-2L-3 7L-9 4Z','#ed5341',4,1.45+p.lv*.27,.02);
       st.burst && st.burst(p.g.position.clone().add(V3(c[2], yLand(p), 0)), [X().COLS[i], '#fff', '#ffd23a'], p.lv === 2 ? 26 : 14, { spd: 2 });
       p.complete = p.lv === 2;
       if (p.complete) p.series = (p.series || 0) + 1;
@@ -202,6 +204,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
         tg.cara?.(i,S0.pl[i],p.s==='sit'?p.complete?'triunfo':'alegria':
           p.s==='fly'&&p.noCatch&&p.fallos?'pena':hot||p.s==='fly'?'atento':'reposo');
         p.dots.forEach((d, k) => { d.visible = vis; if (!vis) return; const tt = pr.t * (k + 1) / (p.dots.length + 1); d.position.set(pr.bx + pr.vx0 * tt, pr.by + VY0 * tt - GR * tt * tt / 2, ZF * (1 - tt / pr.t)); d.scale.setScalar(.6 + k / p.dots.length * .8 + (hot ? .48 : 0)); });
+        tg.guia?.(i,pr ? .5+(pr.x-c[2])/3 : null,.5-c[4]/3,.5+c[4]/3);
         p.end.visible = vis; if (vis) { p.end.position.set(pr.x, yLand(p) - R * .3, 0); p.end.material.color.setHex(hot ? 0x3dff6a : col(i)); } }); tg.place(); };
     step(0, 0); const pre = setInterval(() => !window.kPause?.paused && step(0, .016), 16); // ya se mece durante la cuenta regresiva
     const off = C.pads(S0.pl, 'tap', tap);

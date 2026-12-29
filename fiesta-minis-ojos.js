@@ -163,6 +163,12 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
       const tinta=Math.round(100*p.tinta/celdas.length);
       if (p.aviso===aviso && p.mostrado===tinta) return;
       p.mostrado=tinta;
+      // El relleno se lee sin levantar el pincel. Si pisa el borde, la barra lo señala.
+      const tono=margen<0 && aviso ? '#ff735f' : '#4bffd5';
+      p.sc.style.backgroundImage='linear-gradient(to right,'+tono+' '+tinta+'%,transparent '+tinta+'%)';
+      p.sc.style.backgroundSize='100% 3px';
+      p.sc.style.backgroundRepeat='no-repeat';
+      p.sc.style.backgroundPosition='left bottom';
       st.grada?.fase(p.plaza,aviso&&margen<0?'susto':tinta>80?'triunfo':tinta>45?'alegria':'atento');
       p.aviso = aviso;
       p.el.style.boxShadow = aviso ? 'inset 0 0 0 4px ' +
@@ -259,7 +265,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
           if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
         H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= duration; });
       live = P.live = false; P.forEach(p => { p.soltar?.(); p.ocultarPista?.(); p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
-      P.forEach(p => { p.el.style.boxShadow = p.sc.style.fontSize = p.sc.textContent = ''; p.aviso = ''; });
+      P.forEach(p => { p.el.style.boxShadow = p.sc.style.backgroundImage = p.sc.style.fontSize = p.sc.textContent = ''; p.aviso = ''; });
       return P.map(score);
     };
     let scores = await round(D);
@@ -283,6 +289,8 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
     for (let i = 0; i < n; i++) { const p = P[i], r = scores[i]; p.pts = r.s;
       st.grada?.dar(i,!r.fill?'pena':r.s>=80?'triunfo':r.s>=50?'alegria':'susto');
       p.sc.textContent = `${r.s} pts`; note(p, !r.fill ? 'Sin tinta en el ojo' : `Relleno ${Math.round(r.fill * 100)}%${r.spill > .01 ? ` · se salió ${Math.round(r.spill * 100)}%` : ' · ¡limpio!'}`); if (!r.fill) continue; C.sfx.coin(1);
+      // Pinceladas alrededor de la pupila al presentar un trazo limpio.
+      if (r.spill<=.01 && r.s>=50) G.FZ_HUELLA?.(st,i,p.d.localToWorld(p.d.userData.eyeAt(1)),'M-13 13L-9-6Q-6-15 4-13L15-10L9-8L8 3L4 3L2 7L-9 10Z','#f54e55',5,ER*3,.02,-.23);
       st.tween(420, (k) => { p.d.rotation.z = Math.sin(k * Math.PI * 3) * .1 * (1 - k); }); st.burst(p.d.localToWorld(p.d.userData.eyeAt(1)), ['#ffffff', '#ffd45a'], 12, { spd: 1.5, size: .25 }); await sleep(420); }
     const order = F.rankBy(n, i => P[i].pts + (scores[i].fill ? .5 : 0)), win = order.filter(i => scores[i].fill && P[i].pts === P[order[0]].pts);
     // ¡deseo cumplido!: al ganador se le pinta el segundo ojo

@@ -96,49 +96,73 @@ function enGuardia(A,q){
     const dist=hacia>0?fondo-12-pos:pos-12;
     const t=dist/(b.v*Math.abs(v));
     if(t<0||t>.46)return false;
-    // La primera pared manda. En parejas se concentra el que cubre esa mitad.
-    const cruce=(q.vertical?b.y:b.x)+t*b.v*(q.vertical?b.vy:b.vx);
+    // En la pista de parejas también cuenta el rebote en la pared.
+    let cruce=(q.vertical?b.y:b.x)+t*b.v*(q.vertical?b.vy:b.vx);
+    if(A.id!=='cuatro'){
+      if(cruce<12)cruce=24-cruce;
+      else if(cruce>W-12)cruce=2*(W-12)-cruce;
+    }
     return cruce>=Math.max(12,q.min)&&cruce<Math.min((q.vertical?H:W)-12,q.max);
   }
-  if(A.veta&&!q.cd&&!q.escudo)
-    return A.veta.guardias.some(j=>!j.cd&&Math.abs(q.x-j.x)+Math.abs(q.y-j.y)<29);
-  return q.cargando||q.carga||A.id==='velas'&&q.vel>108||A.id==='bancos'&&q.contador>=3;
+  if(A.veta)return !q.cd&&!q.escudo&&(q.atento||
+    A.veta.guardias.some(j=>!j.cd&&Math.abs(q.x-j.x)+Math.abs(q.y-j.y)<29));
+  return q.atento||q.cargando||q.carga||A.id==='bancos'&&q.contador>=3;
 }
 function gesto(c,A,q,modo,final){
   if(modo==='resultado')return final;
   if(modo!=='juego'){
-    c.base=q.puntos;c.hasta=0;c.parada=false;c.tocado=false;
+    c.base=q.puntos;c.hasta=0;c.parada=false;c.tocado=false;c.alerta=0;c.racha=0;c.prev=0;c.inicio=c.voz=undefined;
     return 'idle';
   }
-  const delta=q.puntos-c.base,parada=!!q.nombreLado&&q.golpe>0,tocado=!!A.veta&&q.cd>0;
+  const delta=q.puntos-c.base,parada=!!q.nombreLado&&q.golpe>0;
+  const tocado=A.veta?q.cd>0:A.t-q.impacto<.34||A.t-q.fallo<.32||A.t-q.rayo<.54;
   c.base=q.puntos;
   const golpe=tocado&&!c.tocado, salvada=parada&&!c.parada;
+  // En las palas el siguiente rebote puede volver antes de acabar
+  // el gesto de alivio. La trayectoria actual manda en ambos sentidos.
+  const peligro=enGuardia(A,q);
+  if(!q.nombreLado&&peligro)c.alerta=A.t+.24;
+  const atento=q.nombreLado?peligro:A.t<c.alerta;
   c.parada=parada;c.tocado=tocado;
   // En los murales hay varios cambios por segundo. Agrupar los trazos
   // evita alternar entre sonrisa y tristeza a cada baldosa.
   if(golpe||salvada||delta&&(A.id!=='murales'||A.t>=c.hasta)){
+    const anterior=c.reaccion;
     c.reaccion=golpe||delta<0?'perder':salvada?'alivio':'ganar';
-    // Dejar leer cada tanto. Una parada se disipa antes de que el
-    // rival devuelva la pelota y vuelva a necesitarse la señal de alerta.
-    c.hasta=A.t+(c.reaccion==='perder'?1.62:salvada ? .52 : 1.42);
+    if(c.reaccion!==anterior||A.t>=c.hasta){
+      c.prev=c.racha||0;
+      const signo=c.reaccion==='perder'?-1:1;
+      c.racha=Math.sign(c.prev)===signo?signo*Math.min(6,Math.abs(c.prev)+1):signo;
+      c.inicio=A.t;
+    }
+    // Con puntos cada medio segundo, dejar que se recupere el rostro
+    // entre dos sonrisas en lugar de fijar el mismo fotograma toda la ronda.
+    c.hasta=Math.min(c.inicio+1.7,A.t+(c.reaccion==='perder'?1.62:salvada ? .52 : 1.42));
   }
   if(A.t<c.hasta){
-    if(c.reaccion==='alivio'&&enGuardia(A,q))return 'atento';
+    if(atento&&(c.reaccion==='alivio'||A.t-c.inicio>.46))return 'atento';
     return c.reaccion;
   }
-  return enGuardia(A,q)?'atento':'idle';
+  return atento?'atento':'idle';
 }
 function retratos(c,A,q,modo,final,reducido){
   const pose=gesto(c,A,q,modo,final);
   const parpadeo=!reducido&&modo==='juego'&&pose==='idle'&&(A.t+q.i*.83)%3.73>3.62;
-  const clave=parpadeo?'parpadeo':pose;
+  // Dos dibujos existentes por gesto con una transición de recuperación.
+  // La misma tarjeta y sus lienzos sirven también para la repetición.
+  const movimiento=!reducido&&modo==='juego';
+  const sube=movimiento&&pose==='ganar'&&A.t-c.inicio<.34;
+  const respira=movimiento&&(pose==='idle'||pose==='atento')&&(A.t+q.i*.32)%2.1<.72;
+  const clave=parpadeo?'parpadeo':sube?'salto':respira?pose+'-aire':pose;
   if(c.clave===clave)return;
   c.clave=clave;
-  if(modo==='juego'&&!q.cpu&&K.sfx?.on!==false&&(pose==='ganar'||pose==='perder'))
-    K.VOZ?.jugada?.(q.pj,pose==='ganar');
+  if(modo==='juego'&&!q.cpu&&K.sfx?.on!==false&&c.voz!==c.inicio&&(pose==='ganar'||pose==='perder')){
+    c.voz=c.inicio;
+    K.VOZ?.jugada?.(q.pj,pose==='ganar',c.prev);
+  }
   const acerca=c.cara,entero=c.entero;
   acerca.clearRect(0,0,36,41);entero.c.clearRect(0,0,48,50);
-  const tiempo=parpadeo?1.75:0;
+  const tiempo=parpadeo?1.75:sube ? .25:respira ? .75:0;
   // Acercar el rostro y compensar la posición al agachar la cabeza.
   // El cuerpo entero sigue visible en la galería, a su escala habitual.
   if(G.FZ_PIXEL?.pintar)G.FZ_PIXEL.pintar(acerca,q.pj,17,56-(pose==='perder'?3:0),56,pose,tiempo);

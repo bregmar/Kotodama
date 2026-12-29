@@ -1200,10 +1200,17 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'Guía tu <
         const hit = Math.abs(LX[o.tl] - crossing) < .65;
         if (o.kind==='torii' && hit && o.z<END+12)
           st.toma?.destacar?.('Último torii',(pts+1)+' de 14 arcos',new TH.Vector3(x,1,z),5);
-        if (o.kind === 'torii' && hit) { estela?.acierto(); pts++; C.sfx.coin(1); st.burst(new TH.Vector3(LX[o.tl], 1.4, o.z), ['#ffd45a', '#ff8a5a', '#fff'], 16, { spd: 3 }); tg.set(0, TI + ' ' + pts); }
+        if (o.kind === 'torii' && hit) {
+          const centro=Math.abs(LX[o.tl]-crossing)<.19;
+          K.games?.FZ_TRAZO?.(st,new TH.Vector3(LX[o.tl],.19,o.z),centro?'flor':'onda',centro?0xffcc52:0x90f9ff,1.22,true);
+          st.grada?.dar(0,centro?'triunfo':'alegria');
+          estela?.acierto(); pts++; C.sfx.coin(1); st.burst(new TH.Vector3(LX[o.tl], 1.4, o.z), ['#ffd45a', '#ff8a5a', '#fff'], 16, { spd: 3 }); tg.set(0, TI + ' ' + pts); }
         // Dos rocas contiguas comparten una pequeña franja de impacto.
         // Un solo paso entre ellas cuenta como un único choque.
-        else if (o.kind === 'rock' && hit && choqueZ !== o.z) { choqueZ=o.z; crashes++; bump = .9; C.tone(150, 0, .2, 'sine', .1, 90); st.burst(new TH.Vector3(LX[o.tl], .5, o.z), ['#9fd8ff', '#fff'], 14, { spd: 3 }); tg.set(0, SP + ' ' + TI + ' ' + pts); } }
+        else if (o.kind === 'rock' && hit && choqueZ !== o.z) {
+          st.grada?.dar(0,'susto');
+          K.games?.FZ_TRAZO?.(st,new TH.Vector3(crossing,.19,o.z),'abanico',0x8ef4ff,1.3,true,Math.PI/2);
+          choqueZ=o.z; crashes++; bump = .9; C.tone(150, 0, .2, 'sine', .1, 90); st.burst(new TH.Vector3(LX[o.tl], .5, o.z), ['#9fd8ff', '#fff'], 14, { spd: 3 }); tg.set(0, SP + ' ' + TI + ' ' + pts); } }
       // El siguiente arco comparte carril seguro con las rocas que le siguen.
       // No guiar hacia el arco siguiente antes de pasar ese grupo de rocas.
       const next = objs.find(o => !o.done), gate = next && next.kind === 'torii';
@@ -1363,7 +1370,12 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
           k--; continue;
         }
         if (inp !== seq[k]) st.grada?.dar(0,'pena');
-        if (inp === seq[k]) { good++; premio(good / (TOT - 2), '¡Bien!', true); C.tone(DNOTE[inp], 0, .25, 'sine', .08); fold(k, n); } else {
+        if (inp === seq[k]) {
+          // Cada doblez responde en su propia dirección. El sello completo
+          // se reserva para la llegada de la grulla a la repisa.
+          G.FZ_TRAZO?.(st,paper.position,'abanico',0x9effe3,.72,false,(2-inp)*Math.PI/2);
+          if(k===n-1) st.grada?.dar(0,reparado<0?'triunfo':'alegria');
+          good++; premio(good / (TOT - 2), '¡Bien!', true); C.tone(DNOTE[inp], 0, .25, 'sine', .08); fold(k, n); } else {
           memory(k, true);
           const key = pad.btns[seq[k]];
           key.classList.add('ok'); await st.tween(720,()=>{}); key.classList.remove('ok');
@@ -1389,6 +1401,7 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
           await F.instante(st,1100,{foco:p0.clone().setY(1.48),hasta:p1,ancho:1.55,alto:1.4,elevacion:.3},vuelo);
         } else await vuelo();
         if (r===LENS.length-1) st.toma?.destacar?.('¡Al vuelo!',cranes+' de 5 grullas',p1,4);
+        G.FZ_TRAZO?.(st,p1,'flor',0xffb869,.68);
         st.burst(p1,['#fff0aa','#fff','#f9b391'],9,{spd:1.6,size:.17});
         paper.visible = true; if (PF) { paper.scale.setScalar(1); paper.rotation.y = 0; paper.position.y = .69; } }
       else { C.sfx.lose(); act(mon, 'fall', 1.2); await st.tween(400, e => { if (PF) { paper.scale.set(1 - e * .5, 1 - e * .2, 1 - e * .6); paper.rotation.y = e * 2; } else { sheet.scale.set(1 - e * .5, 1 - e * .5, 1); sheet.rotation.z = e * 3; } }); await C.banner('¡Ups! Esa grulla se arrugó…', 900); }

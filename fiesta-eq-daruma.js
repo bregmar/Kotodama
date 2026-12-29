@@ -55,12 +55,47 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     };
     const pasivo = abanico(cerca,lejos,.42,0xffedb7);
     const soplo = abanico(lejos+.05,RA-.4,1,0x53e5ff);
+    // El dorado señala la defensa que recupera energía. Se ve en la
+    // franja exterior del abanico, incluso con la ráfaga en recarga.
+    const centroFirme=abanico(lejos+.02,lejos+.48,.15,0xffcf32);
+    centroFirme.position.y=.12; centroFirme.renderOrder=3;
     const encuadrar = G.FZ_EQ_CAMPO?.(st, 1, RA*.55, .78, [[RA+.65,2.2,0,RA+.55],[2.6,3.55,-1.8,0]]);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xd8c8a6, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'yuyake', { c: V3(0, 0, -7), back: V3(0, 0, -1), floorCol: '#d8c8a6', floorKind: 2 });
     // tarima de piedra del daruma, arco de lanzamiento y fondo de templo
     sc.add(E.mesh(new TH.CylinderGeometry(1.35, 1.5, .35, 32), E.M(0x8f877a, { roughness: .9 }), 0, .17, 0));
     const arc = new TH.Mesh(new TH.RingGeometry(RA - .25, RA + .25, 80, 1, -Math.PI / 2 - 1.45, 2.9), new TH.MeshBasicMaterial({ color: kt.hex(0), transparent: true, opacity: .35, depthWrite: false, side: TH.DoubleSide })); arc.rotation.x = -Math.PI / 2; arc.position.y = .03; sc.add(arc);
+    // Alfombra de lanzamiento. Los radios guían hacia el centro y los
+    // doce sectores dejan leer el giro del abanico desde la vista aérea.
+    const tatami=cvT(512,512,(g,w)=>{
+      const r=w/2;
+      g.translate(r,r);
+      for(const lado of [-1,1]){
+        g.save();g.scale(lado,1);
+        for(let j=0;j<6;j++){
+          g.beginPath();g.arc(0,0,219,Math.PI/2-1.45/6,Math.PI/2);
+          g.arc(0,0,RS/RA*219+.5,Math.PI/2,Math.PI/2-1.45/6,true);
+          g.closePath();g.fillStyle=j%2?'#ffefa234':'#86461918';g.fill();
+          g.strokeStyle='#67333742';g.lineWidth=1;g.stroke();
+          g.rotate(-1.45/6);
+        }
+        g.restore();
+      }
+      for(const radio of [219,237]){
+        g.beginPath();g.arc(0,0,radio,Math.PI/2-1.45,Math.PI/2+1.45);
+        g.strokeStyle='#6b363b';g.lineWidth=5;g.stroke();
+        g.strokeStyle='#ffda89';g.lineWidth=2;g.stroke();
+      }
+      for(let j=-12;j<=12;j++){
+        g.save();g.rotate(j*1.45/12);
+        g.fillStyle='#7e3035';g.fillRect(-6,223,12,10);
+        g.fillStyle='#ffdc84';g.fillRect(-4,225,8,6);g.restore();
+      }
+    });
+    const piso=new TH.Mesh(new TH.PlaneGeometry(RA*512/228,RA*512/228),new TH.MeshBasicMaterial({
+      map:tatami,transparent:true,depthWrite:false
+    }));
+    piso.rotation.x=-Math.PI/2;piso.position.y=.036;piso.renderOrder=1;sc.add(piso);
     const guardRing = new TH.Mesh(new TH.RingGeometry(RS - .06, RS + .06, 80), new TH.MeshBasicMaterial({ color: kt.hex(1), transparent: true, opacity: .35, depthWrite: false })); guardRing.rotation.x = -Math.PI / 2; guardRing.position.y = .04; sc.add(guardRing);
     const FX2 = G.FZ_FX2, PT = G.FZ_PARTS; if (FX2) { const h = FX2.hall({ w: 11, d: 6, post: 0xc8231c, roof: 0x30323a }); h.position.set(0, 0, -8.5); h.scale.setScalar(1.15); sc.add(h); [[-7.5, -4], [7.5, -4]].forEach(([x, z]) => { const s = FX2.sakura(); s.position.set(x, 0, z); s.scale.setScalar(1.2); sc.add(s); }); }
     if (PT && PT.lanternStone) [[-3.6, -3.2], [3.6, -3.2]].forEach(([x, z]) => { const l = PT.lanternStone(1); l.position.set(x, 0, z); sc.add(l); });
@@ -197,8 +232,13 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
               Gd.cd = Math.max(0, Gd.cd - .65);
               E.pop(st, fan.position.clone().add(V3(0, 2, 0)), '¡Recarga!', '#ffdc51');
             }
+            st.grada?.dar(gI,'alegria');
+            G.FZ_TRAZO?.(st,q.b.position,'abanico',0xffda52,.83,true,Math.PI/2-q.a);
             q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
-          else if (q.r <= 1.05) { q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
+          else if (q.r <= 1.05) {
+            st.grada?.dar(q.p.i,'alegria');
+            G.FZ_TRAZO?.(st,q.b.position,'corte',0xff8057,.84,false,q.a*.42);
+            q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
         else if (q.st === 'out') { q.r += 6 * dt; q.vy -= 12 * dt; q.y += q.vy * dt; if (q.y < 0) { q.b.visible = false; bags.splice(k, 1); continue; } }
         else { q.y -= 4 * dt; q.r = Math.max(.9, q.r - dt); if (q.y < .2) { q.b.visible = false; bags.splice(k, 1); continue; } }
         q.b.position.set(Math.sin(q.a) * q.r, q.y, Math.cos(q.a) * q.r); q.b.rotation.x += q.spin.x * dt; q.b.rotation.y += q.spin.y * dt; }
@@ -213,7 +253,9 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
       for (let n = 0; n < steps && !won; n++) simular(dt / steps);
       pads.cd(gI, 1 - Gd.cd / recarga);
       const alcance = !Gd.cd && bags.some(alcanzable);
-      pasivo.rotation.y = soplo.rotation.y = Gd.a;
+      centroFirme.rotation.y = pasivo.rotation.y = soplo.rotation.y = Gd.a;
+      centroFirme.visible=Gd.cd>0;
+      centroFirme.material.opacity=.84;
       pasivo.material.opacity = .68;
       soplo.visible = !Gd.cd || Gd.gust > 0;
       soplo.material.opacity = Gd.gust > 0 ? .52 * Gd.gust / .45 : alcance ? .34 : .13;
@@ -239,10 +281,18 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
         const tapado = Math.abs(angD(p.a, Gd.a)) < .42;
         const hasta = tapado ? RS : 1.3;
         if (!p.cpu) {
-          p.line.material.color.setHex(tapado ? 0xff943c : 0x78ffde);
           pads.aviso(p.i, p.cd ? 'espera' : tapado ? 'mueve' : 'ya', p.cd ? 'Recarga' : tapado ? 'Gira' : '¡Lanza!');
         }
-        const mid = posA(p.a, (RA + hasta) / 2); p.line.position.set(mid.x, .088, mid.z); p.line.scale.y = RA - hasta; p.line.rotation.z = p.a; p.line.material.opacity = p.cd <= 0 ? (p.cpu ? .36 : .83) : .15; });
+        // La trayectoria se mantiene visible durante la recarga si la
+        // bolsita está en vuelo, incluso cuando quien lanza no usa el mando.
+        const bolsa=bags.find(q=>q.p===p && q.st==='in');
+        const enVuelo=!!bolsa;
+        const angulo=enVuelo ? bolsa.a : p.a;
+        const fin=enVuelo?Math.max(1.3,bolsa.r):hasta;
+        const bloqueo=enVuelo?bolsa.r>cerca && Math.abs(angD(angulo,Gd.a))<.42:tapado;
+        p.line.material.color.setHex(bloqueo ? 0xff943c : 0x78ffde);
+        const mid = posA(angulo, (RA + fin) / 2);
+        p.line.position.set(mid.x,.088,mid.z);p.line.scale.y=RA-fin;p.line.rotation.z=angulo; p.line.material.opacity = p.cd <= 0 ? (p.cpu ? .46 : .83) : enVuelo ? .68 : .15; });
       fan.scale.setScalar(1 + (fan.scale.x - 1) * Math.exp(-8 * dt));
       wob = Math.max(0, wob - dt * 1.6); DR.rotation.z = Math.sin(t * 18) * .12 * wob; DR.rotation.x = Math.cos(t * 15) * .06 * wob;
       return won || t >= D; });
@@ -250,7 +300,7 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '守', sz: ['3v1', '2v1'], noFace: fa
     st._fzGo = false; pads.off(); ck.rm(); bags.forEach(q => { if (q.b) q.b.visible = false; }); const win = won ? 0 : 1;
     if (win === 0) A.forEach(p => act(p.mon, 'cheer', 3)); else act(gm, 'cheer', 3);
     scb.finish(win, win === 0 ? '¡Objetivo!' : '¡A salvo!');
-    ola.visible = soplo.visible = centro.visible = pasivo.visible = false;
+    centroFirme.visible = ola.visible = soplo.visible = centro.visible = pasivo.visible = false;
     A.forEach(p => p.line.visible = false);
     await E.cierre(st, win === 0 ? A.map(p => p.mon) : [gm], 1100); scb.rm(); return { win, sc: [hits, Gd.blocks] }; } };
 })();

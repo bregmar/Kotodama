@@ -449,6 +449,8 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const c = o.g.position.clone().setY(1.75);
       halo.position.copy(c); halo.position.x -= .12;
       halo.material.color.setHex(perfect ? 0xffcc2d : 0x70f8c3);
+      st.grada?.dar(0,perfect?'triunfo':'alegria');
+      G.FZ_TRAZO?.(st,c,'corte',perfect?0xffb32b:0x84ffca,perfect?1.3:.83,false,Math.PI*.19);
       wave = reduced ? 0 : .44; slow = Math.max(.34,slow);
       st.burst(c, perfect ? ['#ffec89','#ffaa3a'] : ['#f2e2bf','#c9a676'], reduced ? 4 : 12, {spd:3.7,size:.12,life:360});
     };
@@ -507,6 +509,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
           if (pf) C.tone(1568,.08,.35,'sine',.06);
           breakBoard(o,pf); pop(pf ? '¡Perfecto!' : '¡Le diste!');
         } else {
+          st.grada?.dar(0,'susto');
           fallos++; mark(tgs.indexOf(o),'miss',dz); pop(dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!');
           C.tone(180,0,.2,'sine',.07,120);
         }
@@ -567,7 +570,11 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
         const espacio=reduced ? .17 : .13+.36*Math.min(1,Math.abs(zr-q.z)/3.6);
         m.position.set(TX-.13,1.75+(k?-1:1)*(.45*q.s+.12+espacio),q.z);
         m.material.color.setHex(tint);
-        m.scale.setScalar(pleno?1.17:1);
+        // Las marcas se abren en el último tramo para recordar la dirección
+        // del galope sin ampliar el intervalo válido.
+        const antes=zr>q.z;
+        m.scale.setScalar(pleno?1.17:!inW&&!antes?.78:1);
+        if (!inW && !antes) m.material.color.setHex(0xf78672);
       }
       drawBow(dtR,foco);
       aimM.color.set(tint); aimM.opacity = inW ? 1 : o ? .88 : .36;

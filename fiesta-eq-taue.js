@@ -189,6 +189,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       if (p.marco) {
         p.marco.position.set((cx(a) + cx(b)) / 2, .11, (cz(u) + cz(v)) / 2);
         p.marco.scale.set(CS * (b - a + 1), 1, CS * (v - u + 1));
+        p.marco.material.color.setHex(p.rivales?0xffce74:k?0xffffff:0xaabbdd);
         p.marco.material.opacity = k ? .96 : .32;
       }
       return k;
@@ -198,6 +199,13 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '田', sz: ['2v2'], noFace: false, noFi
       const k = parcela(p, true);
       if (!k) return;
       p.cd = 3.2;
+      // Acento de oro al recuperar tierra. El área coincide con el marco
+      // recortado al borde del arrozal y se mantiene dentro del tablero.
+      st.grada?.dar(p.i,p.rivales?'triunfo':'alegria');
+      if(p.rivales){
+        const centro=p.marco?.position;
+        K.games?.FZ_TRAZO?.(st,V3(centro?.x??p.x,.18,centro?.z??p.z),'flor',0xffcf75,CS*.88,true);
+      }
       p.onda?.position.set(p.x,.13,p.z);
       p.agua = .5;
       act(p.mon, 'jump', .6); st.burst(V3(p.x, .3, p.z), ['#bfe8ff', '#ffffff', kt.col(p.t)], 26, { spd: 3.4, up: 1.4, size: .32 }); C.tone(300, 0, .2, 'sine', .08, 120); if (K.noise) K.noise(0, .18, .12, 700);

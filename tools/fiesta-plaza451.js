@@ -24,13 +24,16 @@ const nada=()=>{};
 
 // Al caer se vuelve a una rama que sí aguanta. El ancla protege una sola vez.
 {
-  const safe=[0,1,0,1,1];
+  const safe=[0,1,0,1,1], hojas=[];
   const p={lv:0,best:0,br:safe.map(()=>[0,1].map(()=>({userData:{}}))),
     mon:{userData:{},getWorldPosition:nada},g:{position:{clone:()=>({add:nada})}}};
   const hop=vm.runInNewContext(tramo('','const hop = (i, s)','let activo =','arbol')+'hop',
-    {P:[p],LV:4,safe,H:1,st:{burst:nada},TH:{Vector3:class{}},C:{sfx:{hop:nada,bump:nada},tone:nada}});
+    {G:{FZ_HUELLA:(_,i,rama)=>hojas.push([i,rama])},
+     P:[p],LV:4,safe,H:1,st:{burst:nada},TH:{Vector3:class{}},C:{sfx:{hop:nada,bump:nada},tone:nada}});
   for(const s of [1,0,1,0]){p.busy=0;hop(0,s);}
   assert.equal(p.lv,3);assert(p.salvo&&!p.ancla);
+  assert.equal(hojas.length,1);assert.equal(hojas[0][0],0);
+  assert.equal(hojas[0][1],p.br[2][1]);
   p.busy=p.stun=0;hop(0,0);
   assert.equal(p.lv,2);assert.equal(p.side,safe[2]);
 }

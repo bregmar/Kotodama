@@ -18,6 +18,18 @@ function paletas(A){
   // Anotamos el punto de contacto, no el centro de la pala. Los reflejos
   // se desvanecen con el reloj del juego y nunca cambian la pelota.
   let zona=-1,fallo=-1,marca=0;
+  // Los dos extremos pueden cubrir la costura a la vez. Gana el punto
+  // de impacto más próximo. Para un empate exacto se suman los impulsos.
+  function defensa(lado,pos){
+    let q=null,d=Infinity;
+    for(const j of p)if(j.lado===lado){
+      const e=Math.abs(pos-j.pos);
+      if(e>largo*.5+3)continue;
+      if(e<d){q=j;d=e;}
+    }
+    return q;
+  }
+  const anterior=[-1,-1];
 
   function saque(lado) {
     const a=rango(-.5,.5)+[Math.PI*.5,-Math.PI*.5,Math.PI,0][lado];
@@ -42,10 +54,10 @@ function paletas(A){
   };
   function rebote(lado){
     const vertical=lado>=2,pos=vertical?b.y:b.x;
-    const q=p.find(x=>x.lado===lado&&Math.abs(x.pos-pos)<=largo*.5+3);
+    const q=defensa(lado,pos);
     const pared=!todos&&vertical;
     if(!q&&!pared) {
-      zona=lado;fallo=A.t;marca=pos;
+      zona=lado;fallo=A.t;marca=pos;anterior.fill(-1);
       A.efecto(b.x,b.y,coral,'corte',25);
       const perdedores=p.filter(x=>x.lado===lado);
       for(const x of perdedores)A.sumar(x,-1,vertical?b.x:x.pos,vertical?x.pos:b.y,b.x,b.y);
@@ -57,7 +69,17 @@ function paletas(A){
     const signo=lado===0||lado===3?-1:1;
     b[eje]=signo>0?13:(vertical?W:H)-13;
     if(q){
-      b[u]=L(.75*(pos-q.pos)/(largo*.5)+q.mov*.17,-.84,.84);
+      let impulso=.75*(pos-q.pos)/(largo*.5)+q.mov*.17;
+      if(equipo){
+        const socio=p[q.i^1];
+        if(Math.abs(pos-socio.pos)===Math.abs(pos-q.pos)){
+          impulso=(q.mov+socio.mov)*.085;
+          socio.golpe=.14;
+        }
+        if(anterior[lado]===socio.i)q.relevo=A.t;
+        anterior[lado]=q.i;
+      }
+      b[u]=L(impulso,-.84,.84);
       b[v]=signo*Math.sqrt(1-b[u]**2);b.v=Math.min(283,b.v*1.086);
       q.error=rango(-22,22)*(1.2-q.nivel*.19);q.golpe=.14;
       A.chispas(b.x,b.y,q.color,4);
@@ -65,7 +87,7 @@ function paletas(A){
       A.jugada?.(q,0,b.x,b.y);
       A.efecto(b.x,b.y,q.color,'luz',b.v>210?23:16);
     }else{
-      b[v]=signo*Math.abs(b[v]);A.efecto(b.x,b.y,aqua,'onda',10);
+      b[v]=signo*Math.abs(b[v]);b.banda=A.t;b.pared=lado;b.altura=pos;A.efecto(b.x,b.y,aqua,'onda',10);
     }
     sonar(q?494:315);return true;
   }
@@ -138,11 +160,25 @@ function paletas(A){
     // puede cambiar por completo el ángulo al devolver la pelota.
     if(b.espera<=0){
       const tx=((b.vx<0?12:W-12)-b.x)/b.vx,ty=((b.vy<0?12:H-12)-b.y)/b.vy;
-      const d=Math.min(tx,ty),lado=ty<=tx?b.vy<0?1:0:b.vx<0?2:3;
-      if(d>0&&d<b.v*.31&&(todos||lado<2)){
-        const x=b.x+b.vx*d,y=b.y+b.vy*d;
-        const color=p.find(q=>q.lado===lado&&(!equipo||x>=q.min&&x<=q.max))?.color||oro;
-        g.aro(x,y,5,color);g.aro(x,y,7,color+'90');
+      const d=todos?Math.min(tx,ty):ty,lado=d===ty?b.vy<0?1:0:b.vx<0?2:3;
+      if(d>0&&d<b.v*.36){
+        // Incluso antes del rebote lateral se ve la zona a defender.
+        const recta=b.x+b.vx*d,y=b.y+b.vy*d;
+        const x=todos||tx>=ty?recta:2*(b.vx<0?12:W-12)-recta;
+        const defensor=defensa(lado,lado<2?x:y);
+        const color=defensor?.color||coral;
+        if(!todos&&tx<ty){
+          const px=b.x+b.vx*tx,py=b.y+b.vy*tx;
+          for(let k=1;k<5;k++)disco(px+(x-px)*k/5,py+(y-py)*k/5,1,aqua);
+        }
+        const radio=5+Math.round(d/b.v*12);
+        if(todos){
+          // Un chevrón dirigido a la orilla amenazada, visible incluso
+          // cuando el remache de una esquina oculta el aro de impacto.
+          const sx=lado===2?-1:lado===3?1:0,sy=lado===1?-1:lado===0?1:0;
+          g.flecha(x-sx*14,y-sy*14,sx,sy,color);
+        }
+        g.aro(x,y,5,color);g.aro(x,y,radio,color+'90');
       }
     }
     if(!todos)for(const x of [4,312]){g.r(x,7,4,174,aqua);g.r(x,7,1,174,blanco);}
@@ -163,6 +199,11 @@ function paletas(A){
         g.r(x+a*.5-4,y,8,6,q.lado?aqua:oro);
         for(let j=0;j<q.puntos;j++)r(x+12+j*5,y+(q.lado?8:-4),3,2,q.lado?aqua:oro);
       }
+      if(equipo&&A.t-q.relevo<.52){
+        const medio=q.lado?23:H-23;
+        linea(q.pos,medio,160,medio,oro);
+        luz(q.pos,medio,blanco,4);
+      }
       const t=q.vertical;
       r(x+(t?4:5),y+(t?5:4),t?2:largo-10,t?largo-10:2,q.borde);
       if(q.golpe>0&&!A.reducido){
@@ -182,6 +223,13 @@ function paletas(A){
       for(let i=5;i>0;i--)g.disco(b.x-i*b.vx*b.v*.017,b.y-i*b.vy*b.v*.017,4-i*.5,col+'88');
       if(b.v>205)for(const s of [-1,1])linea(b.x-b.vx*17+s*b.vy*5,b.y-b.vy*17-s*b.vx*5,b.x-b.vx*8+s*b.vy*5,b.y-b.vy*8-s*b.vx*5,oro);
     }
+    if(!todos&&!A.reducido&&A.t-b.banda<.32){
+      const u=(A.t-b.banda)/.32;
+      for(const j of [-1,1])for(let k=0;k<4;k++){
+        const d=5+u*16;
+        r(b.pared===2?8+k:310-k,b.altura+j*(d+k),2,2,k?blanco:aqua);
+      }
+    }
     g.bola(b.x,b.y,4,oro);
   };
 }
@@ -193,14 +241,23 @@ function naves(A){
   const {p,n,dado,rango,azar}=A,rocas=A.id==='astros',tiros=[],piedras=[];
   A.piedras=piedras;A.tiros=tiros;
   const impactos=new Map();
-  function piedra(x,y,t,v=23){
-    const a=rango(0,circulo);piedras.push({x,y,t,vx:Math.cos(a)*v,vy:Math.sin(a)*v});
+  function piedra(x,y,t,v=23,nueva=false){
+    const a=rango(0,circulo);
+    piedras.push({x,y,t,vx:Math.cos(a)*v,vy:Math.sin(a)*v,activa:A.t+(nueva ? .42:0)});
   }
   for(let i=0;i<4&&rocas;i++)piedra(125+i%2*70,35+(i>>1)*101,12);
   p.forEach((q,i)=>{
     q.x=i%2?276:44;q.y=n===2?94:i<2?42:146;q.escudo=1;
   });
-  const objetivo=q=>cerca(q,rocas?piedras:p.filter(e=>e!==q&&e.escudo<=0));
+  function objetivo(q){
+    let o=null,d=Infinity;
+    for(const e of rocas?piedras:p){
+      if(rocas?A.t<e.activa:e===q||e.escudo>0)continue;
+      const m=dist(e,q);
+      if(m<d){d=m;o=e;}
+    }
+    return o;
+  }
   A.ai=q=>{
     const o=objetivo(q);
     if(!o)return ir(q,160,94);
@@ -218,7 +275,9 @@ function naves(A){
       const o=objetivo(q);
       q.enMira=!!o;
       if(o)q.ang=Math.atan2(o.y-q.y,o.x-q.x);
-      if(q.pulsado&&!q.cd){
+      q.atento=q.escudo<=0&&(rocas?o&&dist(q,o)<o.t+31:
+        tiros.some(b=>b.dueno!==q&&dist(q,b)<42));
+      if(o&&q.pulsado&&!q.cd){
         q.cd=.25;
         tiros.push({dueno:q,x:q.x,y:q.y,vx:202*Math.cos(q.ang||0),vy:202*Math.sin(q.ang||0)});
         A.sonar(350);q.ignicion=A.t;
@@ -229,7 +288,7 @@ function naves(A){
     for(let i=tiros.length-1;i>=0;i--){
       const b=tiros[i];b.x+=b.vx*dt;b.y+=b.vy*dt;
       if(b.x<0||b.y<0||b.x>W||b.y>H){tiros.splice(i,1);continue;}
-      const o=(rocas?piedras:p).find(x=>x!==b.dueno&&(rocas||x.escudo<=0)&&dist(b,x)<(rocas?x.t+2:8));
+      const o=(rocas?piedras:p).find(x=>x!==b.dueno&&(rocas?A.t>=x.activa:x.escudo<=0)&&dist(b,x)<(rocas?x.t+2:8));
       if(!o)continue;
       tiros.splice(i,1);
       // Un crédito por tirador. Los fragmentos nuevos solo son objetivos
@@ -243,11 +302,12 @@ function naves(A){
         if(posicion<0)continue;
         piedras.splice(posicion,1);
         if(o.t>=7)for(const s of [-1,1])piedra(o.x+5*s,o.y,o.t-4,52-o.t);
-        if(piedras.length<4)piedra(dado(2)?10:310,rango(25,163),12);
-      }else o.escudo=.9;
+        if(piedras.length<4)piedra(dado(2)?10:310,rango(25,163),12,23,true);
+      }else {o.escudo=.9;o.impacto=A.t;}
       for(const q of p)if(autores&(1<<q.i))A.sumar(q,rocas?1:2,q.x,q.y,o.x,o.y);
     }
     for(const b of piedras){
+      if(A.t<b.activa)continue;
       b.x+=dt*b.vx;b.y+=dt*b.vy;
       if(b.x<-b.t)b.x=W+b.t;if(b.x>W+b.t)b.x=-b.t;
       if(b.y<-b.t)b.y=H+b.t;if(b.y>H+b.t)b.y=-b.t;
@@ -258,6 +318,17 @@ function naves(A){
     g.r(0,0,W,H,'#0a113545');
     if(!A.reducido)for(let k=0;k<20;k++)g.r(320-((73*k+A.t*(k%3*6+6))%320),k*k*47%188,1+k%3,1,'#b4eef896');
     for(const b of piedras){
+      if(A.t<b.activa){
+        g.aro(b.x,b.y,12,coral);
+        g.arco(b.x,b.y,12,1-(b.activa-A.t)/.42,oro);
+        g.texto('!',b.x,b.y,blanco,11);
+        continue;
+      }
+      // Marcas laterales de peligro al envolver un fragmento por el borde.
+      if(b.x<0||b.y<0||b.x>W||b.y>H){
+        const x=L(b.x,5,W-5),y=L(b.y,5,H-5);
+        g.flecha(x,y,Math.sign(x-b.x),Math.sign(y-b.y),coral);
+      }
       if(!A.reducido)for(let i=1;i<=3;i++)g.disco(b.x-b.vx*i*.078,b.y-b.vy*i*.078,b.t*.85/i,'#ff834548');
       g.disco(b.x,b.y,b.t+1,tinta);g.disco(b.x,b.y,b.t,'#87679e');
       g.disco(b.x-b.t*.2,b.y-b.t*.24,b.t*.76,'#d8adc7');
@@ -278,7 +349,10 @@ function naves(A){
       }
       const x=Math.cos(q.ang||0),y=Math.sin(q.ang||0);
       function parte(a,b,k,c){g.r(q.x+a*x-b*y-k*.5,q.y+a*y+b*x-k*.5,k,k,c);}
-      // Visor de proa, retroceso y dos chorros de plasma.
+      if(!rocas&&A.t-q.impacto<.34)for(const s of [-1,1]){
+        const u=A.reducido?14:12+14*(A.t-q.impacto);
+        g.linea(q.x+s*u,q.y-4,q.x+s*u,q.y+4,coral,2);
+      }
       if(q.enMira){
         for(const d of [-1,1]){
           parte(14,d*3,2,q.color);parte(16,d*2,2,q.color);parte(18,d,1,blanco);
@@ -300,19 +374,34 @@ function naves(A){
       for(let i=-6;i<10;i++)parte(i,0,10-Math.floor(Math.abs(i)*.65),tinta);
       for(let i=-6;i<10;i++)parte(i,0,8-Math.floor(Math.abs(i)*.65),q.color);
       parte(1,0,6,tinta);parte(2,-1,4,'#75f6ff');parte(3,-2,2,blanco);parte(7,0,2,blanco);
+      // Las dos células del cañón se encienden conforme se recarga.
+      for(const d of [-1,1])parte(-7,d*2,2,!q.enMira?tinta:q.cd>(d<0 ? .14:0)?q.borde:oro);
     }
   };
 }
-juego('cometa','Escuadrón luciérnaga','Dispara a las otras naves. Tu morro busca al rival más cercano. Un impacto vale dos puntos.','Dispara','cosmos',24,naves);
-juego('astros','Cantera de estrellas','Rompe las rocas grandes y luego los fragmentos. Esquiva los trozos o pierdes un punto.','Dispara','cosmos',25,naves);
+juego('cometa','Escuadrón luciérnaga','Mantén para disparar. Tu nave apunta al rival sin escudo más cercano. Cada impacto vale dos puntos.','Dispara','cosmos',24,naves);
+juego('astros','Cantera de estrellas','Mantén para disparar. Cada roca o fragmento vale uno. Esquiva los trozos y las alertas rojas para no perder puntos.','Dispara','cosmos',25,naves);
 
 function patio(A){
   const {p,n,id,azar,rango,dado}=A;
   const foco={x:160,y:94},tesoros=[];
-  const lugar=()=>({x:rango(21,299),y:rango(22,168)});
+  // Muestreo limitado. Las entregas nunca se generan dentro de una
+  // casa y dos objetivos quedan separados incluso en un campo lleno.
+  function lugar(){
+    for(let i=0;i<12;i++){
+      const b={x:rango(21,299),y:rango(22,168)};
+      if(id==='paquetes'&&p.some(q=>dist(b,q.casa)<41))continue;
+      if(!tesoros.some(o=>dist(b,o)<26))return b;
+    }
+    for(let y=22;y<168;y+=30)for(let x=99;x<=221;x+=30){
+      if(!tesoros.some(o=>dist({x,y},o)<26))return {x,y};
+    }
+    return {x:160,y:94};
+  }
+  const luzX=t=>160+101*Math.sin(.78*t),luzY=t=>94+51*Math.sin(1.43*t);
   const suelo=new Int8Array(16*9).fill(-1);
   const pintado=new Float32Array(suelo.length).fill(-1);
-  let ultimoPase=-1;
+  let ultimoPase=-1,anterior=-1,ultimoGol=-1,arcoGol=0;
   p.forEach((q,i)=>{
     q.x=i%2?280:40;q.y=i<2?48:142;q.escudo=0;q.tiempo=0;
     q.casa={x:q.x,y:q.y};
@@ -339,7 +428,7 @@ function patio(A){
         A.chispas(b.x,b.y,oro);A.efecto(b.x,b.y,oro,'corte',22);A.sonar(263);return;
       }
       const gana=tiroA&&(!tiroC||da<dc)?a:c;
-      b.vx=gana.i?-209:209;b.vy=gana.dy*91;
+      b.vx=gana.i?-209:209;b.vy=gana.dy*91;gana.tiro=A.t;
       A.efecto(b.x,b.y,gana.color,'onda',20);
       A.chispas(b.x,b.y,gana.color,5);A.sonar(420);return;
     }
@@ -400,7 +489,9 @@ function patio(A){
   const disputado=id==='paquetes'||id==='estanques'||id==='murales';
   A.paso=dt=>{
     cuenta-=dt;
-    foco.x=160+109*Math.sin(.87*A.t);foco.y=94+56*Math.sin(A.t*1.87);
+    if(id==='foco'){
+      foco.x=luzX(A.t);foco.y=luzY(A.t);
+    }
     if(id==='futbol'){
       const b=balon;
       b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=Math.exp(-dt);b.vy*=Math.exp(-dt);
@@ -409,13 +500,17 @@ function patio(A){
         if(Math.abs(b.y-94)<36){
           const q=p[b.x<8?1:0];A.sumar(q,1,b.x,b.y);
           A.efecto(b.x,b.y,oro,'luz',31);q.gol=A.t;
-          Object.assign(b,{x:160,y:94,vx:0,vy:0});for(const o of p){o.x=o.casa.x;o.y=94;}
+          ultimoGol=A.t;arcoGol=1-q.i;
+          Object.assign(b,{x:160,y:94,vx:0,vy:0});
+          for(const o of p){o.x=o.casa.x;o.y=94;o.cd=0;}
         }else b.vx=(b.x<8?1:-1)*Math.abs(b.vx);
       }
     }
     if(id==='bomba'&&cuenta<1e-6){
       A.efecto(p[guia].x,p[guia].y,coral,'luz',28);
       A.sumar(p[guia],-1);guia=(guia+1)%n;p[guia].escudo=.6;cuenta=3;
+      // El nuevo portador también necesita ver su periodo de respiro.
+      ultimoPase=A.t;anterior=-1;
     }
     for(const q of p){
       q.escudo-=dt;
@@ -433,7 +528,10 @@ function patio(A){
         }
       }else if(id==='foco'||id==='coronas'){
         if(id==='foco'?dist(q,foco)<29:q.i===guia){
-          q.tiempo+=dt;if(q.tiempo>=.5){q.tiempo-=.5;A.sumar(q,1);}
+          q.tiempo+=dt;
+          if(q.tiempo+1e-7>=.5){
+            q.tiempo=Math.max(0,q.tiempo-.5);A.sumar(q,1);
+          }
         }
       }else if(id==='paquetes'){
         if(q.carga&&dist(q,q.casa)<14){A.efecto(q.casa.x,q.casa.y,oro,'hojas',24);A.sumar(q,3);q.carga=false;tesoros.push(lugar());}
@@ -444,17 +542,30 @@ function patio(A){
       }else if(id==='estanques'&&q.pulsado&&!q.cd){
         q.cd=.46;q.lance=A.t;
         const b=adjudicar(q.i);
-        if(b){q.recarga=.46;A.efecto(b.x,b.y,aqua,'agua',22);A.sumar(q,1,q.x,q.y,b.x,b.y);Object.assign(b,lugar());}
+        if(b){q.redX=b.x;q.redY=b.y;q.recarga=.46;A.efecto(b.x,b.y,aqua,'agua',22);A.sumar(q,1,q.x,q.y,b.x,b.y);Object.assign(b,lugar());}
         else q.cd=q.recarga=solicitudes[q.i] ? .18:.86;
       }
     }
     if(id==='futbol')disputar();
+    for(const q of p){
+      // El momento de atención pertenece a la propia regla de cada juego.
+      // No adelanta un resultado ni depende de que se pinte el marcador.
+      if(id==='futbol')q.atento=!q.cd&&dist(q,balon)<32;
+      if(id==='coronas')q.atento=q.i===guia||dist(q,p[guia])<37;
+      if(id==='bomba')q.atento=q.i===guia||cuenta<1&&dist(q,p[guia])<33;
+      if(id==='foco')q.atento=dist(q,foco)<48;
+      if(id==='estanques')q.atento=!q.cd&&tesoros.some(b=>dist(q,b)<22);
+      if(id==='murales'){
+        const z=solicitudes[q.i];
+        q.atento=p.some(j=>j!==q&&solicitudes[j.i]===z);
+      }
+    }
     if((id==='coronas'||id==='bomba')&&p[guia].escudo<=0){
       const siguiente=rival(p[guia]);
       const d=dist(siguiente,p[guia]);
       if(d<15&&!p.some(q=>q!==siguiente&&q!==p[guia]&&Math.abs(dist(q,p[guia])-d)<1e-6)){
         ultimoPase=A.t;A.efecto(siguiente.x,siguiente.y,id==='bomba'?coral:oro,'onda',24);
-        guia=siguiente.i;siguiente.escudo=.77;
+        anterior=guia;guia=siguiente.i;siguiente.escudo=.77;
         A.chispas(siguiente.x,siguiente.y,oro);A.sonar(815);
       }
     }
@@ -470,9 +581,17 @@ function patio(A){
         r(x+1+d,y+d,17-2*d,16-2*d,q.color);
         if(!d){
           r(x+2,y+1,14,1,'#fffbd683');
-          for(let k=0;k<4;k++){
-            const dx=[-4,4,0,0][k],dy=[0,0,4,-4][k];
-            r(x+8+dx,y+7+dy,3,3,q.borde+'8c');
+          // Una firma por pintor para reconocer su zona sin depender
+          // del color de la baldosa. Flor, bambú, sol o monte.
+          const c=q.borde+'b0';
+          if(v===0){
+            r(x+4,y+7,11,3,c);r(x+8,y+3,3,11,c);
+          }else if(v===1){
+            r(x+5,y+5,3,8,c);r(x+10,y+3,3,10,c);r(x+5,y+8,8,1,blanco);
+          }else if(v===2){
+            r(x+5,y+5,9,7,c);r(x+6,y+4,7,9,c);
+          }else{
+            r(x+3,y+10,13,2,c);r(x+5,y+8,9,2,c);r(x+7,y+6,5,2,c);
           }
           r(x+8,y+7,3,3,'#fff4bd94');
         }
@@ -483,7 +602,10 @@ function patio(A){
       for(const q of p){
         const x=q.i?319:0,s=q.i?-1:1;
         r(x,58,s*8,72,q.color+'9e');r(x,58,s*3,72,q.color);
-        for(let j=0;j<12;j++)r(x,59+j*6,s*7,1,'#fffbdc84');
+        const gol=arcoGol===q.i&&A.t-ultimoGol<.65;
+        const tira=gol&&!A.reducido?Math.sin((A.t-ultimoGol)*Math.PI/.65)*6:0;
+        for(let j=0;j<12;j++)r(x,59+j*6,s*(7+tira*Math.sin(j*.28)),1,gol?oro:'#fffbdc84');
+        if(gol)g.texto('¡Gol!',x+s*35,44,oro,14);
         for(const y of [58,130]){
           r(x,y,s*37,2,blanco);disco(x+s*5,y,3,oro);disco(x+s*4,y-1,2,blanco);
         }
@@ -494,10 +616,21 @@ function patio(A){
     if(id==='foco'){
       disco(foco.x,foco.y,33,'#fffebf33');disco(foco.x,foco.y,29,'#fffb927e');
       aro(foco.x,foco.y,29,oro,2);
-      // Una estela de luciérnagas señala el sentido de avance. No es objetivo.
-      if(!A.reducido)for(let k=1;k<=5;k++){
-        const u=A.t+.061*k;
-        disco(160+109*Math.sin(.87*u),94+56*Math.sin(1.87*u),3-.34*k,'#fff3ad95');
+      // Un creciente en el centro y una hilera de luciérnagas que
+      // llega más allá del borde. Antes quedaba dentro del propio foco.
+      disco(foco.x,foco.y,15,'#ffe196b3');disco(foco.x+5,foco.y-4,14,'#7771a2');
+      for(let k=1;k<=5;k++){
+        const u=A.t+.145*k;
+        luz(luzX(u),luzY(u),k===5?aqua:blanco,k===5?4:2);
+      }
+      for(const q of p){
+        // Un pétalo por jugador se enciende al entrar, incluso cuando
+        // los cuatro personajes ocupan la misma posición.
+        const a=circulo*(q.i+.5)/n;
+        const x=foco.x+29*Math.cos(a),y=foco.y+29*Math.sin(a);
+        disco(x,y,5,tinta);
+        if(dist(q,foco)<29)g.gema(x,y,q.color,4);
+        else r(x-2,y,5,1,q.color);
       }
       for(let i=0;i<8;i++){
         const a=circulo*i/8+t;
@@ -520,6 +653,7 @@ function patio(A){
           }
         }
         luz(x,y-14,oro,3);
+        if(d>30)g.flecha(q.x+14*(x-q.x)/d,q.y+14*(y-q.y)/d,(x-q.x)/d,(y-q.y)/d,oro);
       }
     }
     for(const b of tesoros){
@@ -532,6 +666,13 @@ function patio(A){
         disco(b.x,y,5,tinta);disco(b.x,y,4,'#6799cd');disco(b.x-1,y-1,3,'#c9f3ff');luz(b.x-2,y-2,blanco,2);
       }else g.gema(b.x,b.y);
     }
+    // El relevo deja un breve hilo de luz entre los dos contendientes.
+    if(anterior>=0&&A.t-ultimoPase<.28&&!A.reducido){
+      const a=p[anterior],b=p[guia],u=(A.t-ultimoPase)/.28;
+      const x=a.x+(b.x-a.x)*u,y=Math.max(4,a.y+(b.y-a.y)*u-15*Math.sin(u*Math.PI));
+      linea(a.x,a.y,x,y,id==='bomba'?coral:oro);
+      luz(x,y,blanco,4);
+    }
     // Entre rivales superpuestos se dibuja al portador el último. Esto no
     // cambia ni el orden de la simulación ni el cálculo de los contactos.
     for(let i=0;i<n;i++){
@@ -541,20 +682,29 @@ function patio(A){
         aro(q.x,q.y,22,q.cd?'#fff5':dentro?oro:q.color);
         if(q.cd)g.arco(q.x,q.y,22,1-q.cd/q.recarga,q.color);
         if(dentro)for(let i=0;i<4;i++)luz(q.x+Math.cos(i*1.57)*22,q.y+Math.sin(i*1.57)*22,blanco,2);
-        if(q.cd>0&&A.t-q.lance<.19){
+        if(q.cd>0&&A.t-q.lance<.25){
+          const exito=q.recarga===.46;
+          const u=A.reducido?1:Math.min(1,(A.t-q.lance)*6);
+          const x=exito?q.x+(q.redX-q.x)*u:q.x,y=exito?q.y+(q.redY-q.y)*u:q.y;
+          const radio=18-u*9;
+          linea(q.x,q.y,x,y,oro,2);aro(x,y,radio,exito?aqua:coral);
           for(let i=-2;i<=2;i++){
-            const d=6*i,h=Math.sqrt(18*18-d*d);
-            linea(q.x+d,q.y-h,q.x+d,q.y+h,'#fff6');
-            linea(q.x-h,q.y+d,q.x+h,q.y+d,'#fff6');
+            const d=radio*i/3,h=Math.sqrt(radio*radio-d*d);
+            linea(x+d,y-h,x+d,y+h,'#fff6');
+            linea(x-h,y+d,x+h,y+d,'#fff6');
           }
+          if(exito)g.bola(x,y,4,blanco);
         }
       }
       if(id==='foco'&&dist(q,foco)<29)g.arco(q.x,q.y,13,q.tiempo*2,blanco);
       if(id==='coronas'&&q.i===guia){
         aro(q.x,q.y,14,oro);g.arco(q.x,q.y,14,q.tiempo*2,blanco);
-        if(q.escudo>0)aro(q.x,q.y,16,'#abffee');
+        if(q.escudo>0)g.arco(q.x,q.y,16,q.escudo/(anterior<0?1.4:.77),aqua);
       }
-      g.pj(q,q.x,q.y+9,17,A.t-q.gol<.54?'ganar':q.dx||q.dy?'correr':'idle',A.t);
+      const reacciona=q.destello>0&&id!=='foco'&&id!=='coronas';
+      const pose=A.t-q.gol<.54?'ganar':reacciona?q.ultimoCambio>0?'ganar':'perder':q.dx||q.dy?'correr':'idle';
+      const paso=A.reducido?0:Math.sin(L((A.t-(q.tiro??-1))/.17,0,1)*Math.PI);
+      g.pj(q,q.x+(q.i?-3:3)*paso,q.y+9,17,pose,t);
       if(q.carga)g.gema(q.x+7,q.y-4,oro,4);
       if(q.i!==guia)continue;
       if(id==='coronas'){
@@ -568,7 +718,11 @@ function patio(A){
       if(id==='bomba'){
         const x=L(q.x+10,10,309),y=L(q.y-8,11,177);
         if(cuenta<1)aro(q.x,q.y,16+Math.sin(t*11)*2,coral);
-        if(q.escudo>0&&A.t-ultimoPase<.8)g.arco(q.x,q.y,14,q.escudo/.77,aqua);
+        if(q.escudo>0)g.arco(q.x,q.y,14,q.escudo/(anterior<0 ? .6:.77),aqua);
+        else{
+          const b=rival(q),d=dist(q,b);
+          if(d>25)flecha(q.x+15*(b.x-q.x)/d,q.y+15*(b.y-q.y)/d,(b.x-q.x)/d,(b.y-q.y)/d,oro);
+        }
         disco(x,y,10,tinta);disco(x,y,9,'#c72752');aro(x,y,8,'#ffbe58');
         g.arco(x,y,10,cuenta/3,cuenta>1?oro:coral);
         linea(x+5,y-6,x+8,y-10,tinta,2);luz(x+8,y-10,oro,2);
@@ -597,7 +751,7 @@ juego('murales','Mural de las mareas','Pisa las baldosas para pintarlas. Si dos 
 juego('coronas','El tesoro del ciervo','Toca al portador para quitarle la gema. Cada medio segundo que la conserves ganas un punto.','Persigue','bosque',22,patio);
 juego('bomba','Paquete de truenos','Pasa el tambor al tocar a un rival. Mientras veas el aro azul, espera. Al llegar a cero pierdes un punto.','Pásalo','alba',24,patio);
 juego('paquetes','Correo del bosque','Busca una gema y regresa a tu casa de color. Cada entrega vale tres puntos.','Reparte','bosque',26,patio);
-juego('foco','El claro de la luna','Quédate dentro del círculo dorado en movimiento. Puedes compartirlo con tus amigos.','Sigue la luz','noche',20,patio);
+juego('foco','El claro de la luna','Sigue las chispas y enciende tu pétalo dentro de la luna. Sumas uno cada medio segundo. Podéis compartirla.','Sigue la luz','noche',20,patio);
 juego('estanques','Pesca con red','Busca perlas. Cuando tu aro sea dorado, lanza la red. Si fallas tardas más.','Pesca','jade',23,patio);
 juego('futbol','Balón de bambú','Lleva la pelota a la portería rival. Al ver tu aro, apunta arriba o abajo y chuta. Dos tiros iguales se bloquean.','Chuta','bosque',28,patio,'duelo');
 })(K.games.FZ_ARCADE);

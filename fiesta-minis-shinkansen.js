@@ -772,6 +772,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
             if (!brk) {
               const guide = point(p);
               p.needle = guide.t;
+              tg.guia?.(i,guide.t/3+.5,.5-gold/3,.5+gold/3,guide.t>gold);
               p.cara?.(guide.t>-.8?'atento':'reposo');
               if(hielo && p.buffer && guide.t>=OPEN){
                 // Guardar el primer toque en verde. Si no se confirma, se
@@ -813,6 +814,8 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
                 if (!still) {
                   act(p.mon, grade === 5 ? 'cheer' : 'bow', 1);
                   st.burst(V3(p.x, .55, p.z), ['#fff7cf', C.COLS[i], '#ffe168'], grade === 5 ? 12 : 5, { spd: 2, life: 450 });
+                  // Las cuatro marcas convergen en el morro al quedar bien alineado.
+                  if (grade>=3) G.FZ_HUELLA?.(st,i,V3(p.x,.55,p.z),'M-12-10H12L9 7H-9ZM-9-5H9ZM-6 12H6Z','#1aeca9',4,grade===5 ? 2.2 : 1.53,.32,0);
                 }
               }
             }

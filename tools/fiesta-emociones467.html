@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="data:,"><title>Fiesta · Prueba de voz</title>
+<style>
+*{box-sizing:border-box}body{background:#11112c;color:#fff7eb;font:16px/1.4 system-ui;margin:0}
+main{width:min(93%,860px);margin:3vh auto}small{font:bold 13px system-ui;letter-spacing:2px;color:#82e8db}
+h1{font-size:clamp(24px,4vw,36px);margin:.2em 0}
+article{display:flex;align-items:center;gap:12px;padding:11px 15px;background:linear-gradient(110deg,#212e55,#22203e);border-radius:18px;margin:11px auto}
+figure{background:radial-gradient(#ecd3a0,#b86146);flex-shrink:0;margin:0;width:72px;height:72px;border-radius:50%;background-size:600% 100%,cover;border:2px solid #ffce72}div{flex:auto}
+canvas{width:100%;height:74px;display:block}b{color:#ffda91}span{float:right;font-variant-numeric:tabular-nums}p{color:#ccd6ee}
+button{font:inherit;font-weight:bold;padding:12px 24px;color:#19122f;background:#ffda77;border:0;border-radius:32px}
+@media(max-width:540px){body{font-size:14px}figure{width:54px;height:54px}canvas{height:52px}article{padding:10px;gap:8px}}
+</style>
+<main><small>KOTODAMA &nbsp; / &nbsp; FIESTA</small>
+<h1>El pulso de la jugada</h1>
+<p>La voz se ve en turquesa. La línea dorada sigue la apertura de la boca. Son reacciones del juego sin grabaciones en caché.</p>
+<section></section><button disabled>Escuchar las cuatro</button>
+<p id="estado">Preparando las tomas…</p></main>
+<script>
+// Abrir desde el mismo origen. ?todo recorre los 18 actores y los dos
+// idiomas. Renderizar el mezclador del juego, incluso con la caché fría.
+(async()=>{
+  const hz=24000,estado=document.querySelector('#estado'),params=new URLSearchParams(location.search);
+  const code=await (await fetch('voces.js')).text();
+  const cargar=new Function('K','localStorage','performance',code.replace('K.VOZ = {',
+    'K.prueba={labios:()=>labios,fin:()=>live=[]}; K.VOZ = {'));
+  const muestra=[
+    ['neko','Neko · Remontada',true,-2,'alegria'],
+    ['zumian','Zumian · Racha',true,3,'triunfo'],
+    ['fenix','Fénix · Sorpresa',false,0,'susto'],
+    ['hakuryu','Hakuryū · Tropiezo',false,1,'pena']
+  ];
+  const seccion=document.querySelector('section'),boton=document.querySelector('button');
+  const lista=[];
+  window.banco=[];
+  function representar(datos,inf,id,nom,nivel){
+    lista.push(datos);
+    const a=document.createElement('article');
+    a.innerHTML='<figure></figure><div><b>'+nom+'</b><span>'+nivel.toFixed(1).replace('.',',')+' dBFS</span><canvas width="820" height="96"></canvas></div>';
+    a.querySelector('figure').style.backgroundImage='url(img/fiesta/gestos458/'+id+'.webp),radial-gradient(#fae7b8,#cd805c)';
+    seccion.appendChild(a);
+    const c=a.querySelector('canvas').getContext('2d'),N=datos.length;
+    c.fillStyle='#70d9dd';
+    for(let j=0;j<820;j++){
+      let h=0;
+      for(let i=Math.floor(j*N/820);i<(j+1)*N/820;i++)h=Math.max(h,Math.abs(datos[i]));
+      c.fillRect(j,48-46*h,1,1+92*h);
+    }
+    // Curva de apertura real de la boca durante la intervención.
+    c.strokeStyle='#ffd775';c.lineWidth=3;c.beginPath();
+    inf.forEach((v,i)=>c.lineTo(820*i/(inf.length-1),86-73*v));c.stroke();
+  }
+  function resumen(datos){
+    let pico=0,total=0,n=0,mas=0;
+    const niveles=[];
+    for(let i=0;i<datos.length;i+=600){
+      let energia=0;
+      for(let j=i;j<i+600&&j<datos.length;j++){
+        energia+=datos[j]**2;pico=Math.max(pico,Math.abs(datos[j]));
+      }
+      niveles.push(energia);
+      mas=Math.max(mas,energia);
+    }
+    for(const nivel of niveles)if(nivel>mas*.05*.05){total+=nivel;n+=600;}
+    if(!(n>0 && pico>0 && pico<1))throw Error('Pico fuera de rango '+pico);
+    return {pico,nivel:10*Math.log10(total/n)};
+  }
+  async function probar(k,l,filas){
+    const a=new OfflineAudioContext(1,filas.length*hz,hz);
+    let t=0;
+    const mezcla={state:'running',destination:a.destination,get currentTime(){return t}};
+    for(const metodo of ['createBuffer','createBufferSource','createGain','createBiquadFilter','createStereoPanner'])
+      mezcla[metodo]=a[metodo].bind(a);
+    const K={games:{},sfx:{on:true},ac:()=>mezcla};
+    cargar(K,{kVozLang:l},{now:()=>10000+t*7200});
+    const marcas=[];
+    for(const [i,[,nombre,bien,saldo,gesto]] of filas.entries()){
+      t=i;K.prueba.fin();
+      if(!K.VOZ.jugada(k,bien,saldo,gesto))throw Error('Sin réplica de '+k);
+      const f=K.prueba.labios().at(-1);
+      if(!f||f.frase.k!==k||f.start!==i||f.end>i+1)throw Error('Fuera de tiempo '+k);
+      const boca=[];
+      for(let j=0;j<=40;j++){
+        t=i+(f.end-i)*j/40;
+        boca.push(K.VOZ.mouth(k)||0);
+      }
+      if(Math.max(...boca)<.15)throw Error('Sin boca '+k);
+      marcas.push({nombre,l,k,i,boca,fin:f.end});
+    }
+    const pcm=(await a.startRendering()).getChannelData(0);
+    for(const {nombre,i,boca,fin} of marcas){
+      const x=pcm.slice(i*hz,Math.ceil(fin*hz));
+      const m=resumen(x);
+      banco.push({nombre:l+'/'+k+'/'+nombre,...m,duracion:fin-i});
+      if(filas.length===1)representar(x,boca,k,nombre,m.nivel);
+    }
+    estado.textContent=banco.length+' interpretaciones verificadas';
+  }
+  const K={};cargar(K,{},performance);
+  if(params.has('todo')){
+    const pruebas=[];
+    for(const [bien,saldo,gesto] of [[true,0,'alegria'],[false,0,'pena'],[true,3,'triunfo'],
+        [false,-3,'pena'],[false,0,'susto'],[true,-2,'alegria'],[false,2,'pena']]){
+      for(let j=0;j<4;j++)pruebas.push([null,gesto+' '+saldo+' '+j,bien,saldo,gesto]);
+    }
+    for(const l of ['es','en'])for(const k of K.VOZ.PJS)await probar(k,l,pruebas);
+  }else{
+    for(const f of muestra)await probar(f[0],'es',[f]);
+    window.pcm=()=>lista.map(x=>Array.from(x));
+    boton.disabled=false;
+    boton.onclick=async()=>{
+      const ctx=new AudioContext();await ctx.resume();
+      let t=ctx.currentTime+.05;
+      for(const x of lista){
+        const b=ctx.createBuffer(1,x.length,hz);b.getChannelData(0).set(x);
+        const fuente=ctx.createBufferSource();fuente.buffer=b;fuente.connect(ctx.destination);
+        fuente.start(t);t+=b.duration+.25;
+        if(x===lista.at(-1))fuente.onended=()=>ctx.close();
+      }
+    };
+  }
+  window.listo=true;
+})().catch(e=>{window.fallo=e.stack;console.error(e);});
+</script></html>

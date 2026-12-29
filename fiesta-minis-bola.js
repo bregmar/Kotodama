@@ -191,6 +191,8 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
     const popText = (p, txt, col) => { const s = textSprite(C, txt, col); s.position.copy(p.g.position).add(new TH.Vector3(0, 2.6 * p.sc, 0)); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1400; s.position.y += dt * 1.2; s.material.opacity = Math.min(1, 2.2 - k * 2.2); const z = k < .15 ? k / .15 : 1; s.scale.set(3.2 * z, z, 1); return k < 1; } }); };
     const givePower = (i) => { const p = P[i], k = Math.random() < .5 ? 'big' : 'small', w = POW[k]; p.pw = k; p.pwT = (st.edicion==='g:bola') ? 4 : PDUR; popText(p, `¡${w.t}!`, w.col);
       if (k === 'big') { C.tone(220, 0, .35, 'sawtooth', .07, 440); C.sfx.fan(); } else { C.tone(880, 0, .3, 'square', .05, 1500); C.sfx.boost(); }
+      // Runas opuestas al crecer o encogerse al recibir el poder.
+      G.FZ_HUELLA?.(st,i,p.g,'M-11-6L0-14L11-6L7 2L12 9L6 13L0 5L-6 13L-12 9L-7 2Z','#ce5eff',4,k==='big' ? 3.12 : 1.8,.64,k==='big' ? .5 : -.5);
       st.burst(p.g.position.clone().setY(p.g.position.y + .6), [w.col, '#fff', '#c58aff'], 26, { spd: 5, size: .5, life: 600 }); };
     // --- empujón 💨 ---
     const dirOf = (inp) => { const cx = st.cam.position.x, cz = st.cam.position.z, fl = Math.hypot(cx, cz) || 1, fx = -cx / fl, fz = -cz / fl; return [inp[0] * -fz + -inp[1] * fx, inp[0] * fx + -inp[1] * fz]; }; // relativo a la cámara: arriba = hacia adelante
@@ -325,13 +327,15 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
               st.grada.marca(i,!p.alive?'Fuera':seconds?seconds+'s':'J'+(i+1));
             }
           }
-          if (seconds === p.seconds && p.lastPower === p.pw && riesgo === p.riesgo && refugio === p.refugio) return;
-          p.refugio = refugio;
-          p.riesgo = riesgo;
-          p.seconds = seconds; p.lastPower = p.pw;
-          powerTags.set(i, riesgo ? '<b style="background:' + (refugio ? '#075450' : '#82223b') + ';color:#fff;border-radius:1em;padding:0 .4em">' +
-            (refugio ? '¡Impulso al centro!' : '¡Al centro!') +
-            (seconds ? ' · ' + seconds + ' s' : '') + '</b>' : seconds ? '<b style="color:' + (seconds <= 2 ? '#a92d21' : '#332158') + '">' + POW[p.pw].t + ' · ' + seconds + ' s</b>' : '');
+          if (seconds !== p.seconds || p.lastPower !== p.pw || riesgo !== p.riesgo || refugio !== p.refugio) {
+            p.refugio = refugio;
+            p.riesgo = riesgo;
+            p.seconds = seconds; p.lastPower = p.pw;
+            powerTags.set(i, riesgo ? '<b style="background:' + (refugio ? '#075450' : '#82223b') + ';color:#fff;border-radius:1em;padding:0 .4em">' +
+              (refugio ? '¡Impulso al centro!' : '¡Al centro!') +
+              (seconds ? ' · ' + seconds + ' s' : '') + '</b>' : seconds ? '<b style="color:' + (seconds <= 2 ? '#a92d21' : '#332158') + '">' + POW[p.pw].t + ' · ' + seconds + ' s</b>' : '');
+          }
+          powerTags.guia?.(i,riesgo ? radio/Math.max(.1,seguro+.25*p.sc) : seconds ? p.pwT/(st.edicion==='g:bola' ? 4 : PDUR) : null,riesgo ? .82 : 0,1,riesgo);
         });
         if (powered) powerTags.place();
         const alive = P.map((p, i) => i).filter(i => P[i].alive); if (G._bolaDbg && Math.floor(t) !== Math.floor(t - dt)) console.log('BOLA t=' + t.toFixed(1) + ' R=' + R + ' ' + P.map(p => p.alive ? Math.hypot(p.g.position.x, p.g.position.z).toFixed(1) + (p.pw || '') : 'x').join(' '));

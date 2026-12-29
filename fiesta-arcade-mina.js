@@ -11,6 +11,10 @@ function vecinos(i){
   return v;
 }
 const pasos=Array.from({length:N*H},(_,i)=>vecinos(i));
+const espejo=i=>i+N-1-2*(i%N);
+// En Vetas las dos parejas comparten el eje vertical. Cada una mira
+// hacia el centro. A igual distancia explorar en el mismo orden local.
+const reflejados=pasos.map((_,i)=>pasos[espejo(i)].map(espejo));
 function mina(A){
   const {p,n,id,dado}=A,duo=id==='veta',celdas=new Uint8Array(N*H).fill(1),sacos=[],joyas=new Set();
   const luna=id==='pozo',ambar=id==='ambar';
@@ -26,6 +30,12 @@ function mina(A){
   };
   const coloresEquipo=['#ff9684','#79f5d7'];
   const bases=n===2?[0,N*H-1]:[0,N*(H-1),N-1,N*H-1];
+  // Con tres mineros no dejar sistemáticamente la esquina libre entre
+  // los mismos rivales. La semilla decide qué salida queda sin usar.
+  if(n===3)bases.splice(dado(4),1);
+  // La gravedad da un acceso diferente a la cara inferior de los sacos.
+  // Sortear arriba y abajo conserva los equipos y rota esa ventaja.
+  if(dado(2))for(let i=0;i<bases.length;i++)bases[i]=N*(H-1)-Math.floor(bases[i]/N)*N+bases[i]%N;
   function colocar(q,i){q.pos=i;q.meta=i;q.t=0;q.x=X(i);q.y=Y(i);}
   function hueco(i){celdas[i]=0;}
   const duro=i=>celdas[i]===2;
@@ -41,14 +51,17 @@ function mina(A){
   const guardias=[{},{}];
   guardias.forEach((q,i)=>colocar(q,5*N+6+i*6));
   p.forEach((q,i)=>{colocar(q,bases[i]);q.escudo=2;});
-  // Una ola de distancias se comparte al buscar el destino más próximo.
-  function buscar(i,objetivo,camino){
-    const vistos=new Set([i]),cola=[i],primero=[];
-    for(let j=0;j<cola.length;j++){
+  // Una sola cola acotada a 209 celdas sirve a las cuatro vagonetas y
+  // a los dos guardianes. Buscar no anida consultas ni reserva por nodo.
+  const vistos=new Uint8Array(N*H),cola=new Uint8Array(N*H),primero=new Uint8Array(N*H);
+  function buscar(i,objetivo,camino,orden=pasos){
+    vistos.fill(0);vistos[i]=1;cola[0]=i;
+    let fin=1;
+    for(let j=0;j<fin;j++){
       const u=cola[j];
       if(u!==i&&objetivo(u))return primero[u];
-      for(const v of pasos[u])if(!vistos.has(v)&&camino(v)){
-        vistos.add(v);primero[v]=u===i?v:primero[u];cola.push(v);
+      for(const v of orden[u])if(!vistos[v]&&camino(v)){
+        vistos[v]=1;primero[v]=u===i?v:primero[u];cola[fin++]=v;
       }
     }
     return i;
@@ -72,8 +85,9 @@ function mina(A){
       if(s.abierto)objetivos.add(s.i);
       else if(!s.alerta&&!s.caida)objetivos.add(s.i+N);
     }
-    const v=buscar(a,i=>objetivos.has(i)||joyas.has(i),i=>!bloqueado(i)&&(!riesgo||!peligro(i)));
-    const u=(v===a||riesgo&&peligro(a))?pasos[a].find(i=>!bloqueado(i)&&!peligro(i)):v;
+    const orden=duo&&q.i>=2?reflejados:pasos;
+    const v=buscar(a,i=>objetivos.has(i)||joyas.has(i),i=>!bloqueado(i)&&(!riesgo||!peligro(i)),orden);
+    const u=(v===a||riesgo&&peligro(a))?orden[a].find(i=>!bloqueado(i)&&!peligro(i)):v;
     return u==null?{}:{x:Math.sign(X(u)-X(a)),y:Math.sign(Y(u)-Y(a))};
   };
   function puntos(q,v){
@@ -81,7 +95,8 @@ function mina(A){
     A.efecto(q.x,q.y,v===4?oro:'#b2ffff',v===4?'luz':'onda',v===4?25:14);
     if(duo){
       const socio=p[q.i^1];
-      socio.puntos=q.puntos;socio.relevo=A.t;
+      socio.puntos=q.puntos;socio.relevo=A.t;socio.origenX=q.x;socio.origenY=q.y;
+      socio.valor=v;
       A.efecto(socio.x,socio.y,coloresEquipo[q.i>>1],'onda',15);
     }
   }
@@ -104,31 +119,86 @@ function mina(A){
   }
   let recarga=7;
   const brote=new Float32Array(N*H).fill(-1);
+  // Convertir el próximo destino en una sola orden, incluso si en la
+  // cruceta se pulsan dos direcciones a la vez.
+  function destino(q){
+    const horizontal=Math.abs(q.dx)>Math.abs(q.dy);
+    for(let i=0;i<2;i++){
+      const d=(horizontal===(i===0))?(Math.abs(q.dx)>.3?Math.sign(q.dx):0):
+        (Math.abs(q.dy)>.3?Math.sign(q.dy)*N:0);
+      const u=q.meta+d;
+      if(d&&pasos[q.meta].includes(u)&&!bloqueado(u))return u;
+    }
+  }
+  function renueva(){
+    const opciones=[];
+    const pareja=duo?espejo:i=>celdas.length-1-i;
+    for(let i=0;i<celdas.length;i++){
+      if(celdas[i]!==1||bloqueado(i)||joyas.has(i))continue;
+      const par=pareja(i);
+      // En equipos, misma profundidad en ambas mitades aun cuando
+      // la gravedad haya abierto un camino distinto en otra fila.
+      if(i<par&&celdas[par]===1&&!bloqueado(par)&&!joyas.has(par))opciones.push(i);
+    }
+    const brotar=i=>{
+      joyas.add(i);brote[i]=A.t;
+      A.efecto(X(i),Y(i),'#8eefff','onda',15);
+    };
+    let nuevas=0;
+    while(opciones.length&&nuevas<4){
+      const i=opciones.splice(dado(opciones.length),1)[0];
+      brotar(i);brotar(pareja(i));nuevas+=2;
+    }
+    if(duo&&nuevas<4){
+      // Si ya no queda una pareja bajo tierra, colocar ambos cristales
+      // en túneles abiertos en espejo sin aparecer sobre un jugador.
+      const libre=i=>!celdas[i]&&!joyas.has(i)&&!sacos.some(s=>s.i===i)&&
+        !p.some(q=>cerca(q,X(i),Y(i)));
+      for(let i=0;i<celdas.length;i++)if(i<espejo(i)&&libre(i)&&libre(espejo(i)))opciones.push(i);
+      while(opciones.length&&nuevas<4){
+        const i=opciones.splice(dado(opciones.length),1)[0];
+        brotar(i);brotar(espejo(i));nuevas+=2;
+      }
+    }else if(nuevas<4){
+      for(let i=0;i<celdas.length;i++)if(celdas[i]===1&&!bloqueado(i)&&!joyas.has(i))opciones.push(i);
+      for(;nuevas<4&&opciones.length;nuevas++)brotar(opciones.splice(dado(opciones.length),1)[0]);
+    }
+  }
   A.paso=dt=>{
     for(const q of p){
       q.escudo=Math.max(0,q.escudo-dt);
       if(q.cd)continue;
+      q.atento=sacos.some(s=>s.alerta&&!s.abierto&&Math.abs(q.x-X(s.i))<10&&q.y>s.y&&q.y-s.y<37);
+      // Una pulsación entre dos casillas se recuerda hasta llegar al
+      // cruce, pero nunca inicia un segundo desplazamiento por sí sola.
+      const d=destino(q);
+      if(q.meta!==q.pos&&d!==undefined&&d!==q.pos&&
+         Math.abs(d-q.meta)!==Math.abs(q.meta-q.pos))q.giro=d;
       mover(q,dt,5.4,()=>{
-        const dx=Math.abs(q.dx)>.3?Math.sign(q.dx):0,dy=Math.abs(q.dy)>.3?Math.sign(q.dy)*N:0;
-        const dirs=Math.abs(q.dx)>Math.abs(q.dy)?[dx,dy]:[dy,dx];
-        for(const d of dirs){
-          const u=q.pos+d;
-          if(d&&pasos[q.pos].includes(u)&&!bloqueado(u))return u;
-        }
+        const siguiente=d??q.giro;q.giro=undefined;
+        if(siguiente!==undefined&&!bloqueado(siguiente))return siguiente;
       });
       if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);}
     }
     for(const i of joyas)if(!celdas[i]&&cobrar(X(i),Y(i),1))joyas.delete(i);
+    // Patrulla gemela cuando no hay rastro. Un único sorteo por paso
+    // sin destino y todos los contactos después de decidir las dos rutas.
+    let patrulla;
     for(const q of guardias){
       if(q.cd){q.cd=Math.max(0,q.cd-dt);continue;}
       mover(q,dt,2.1+A.t*.023,()=>{
         const op=i=>!celdas[i]&&!bloqueado(i);
-        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0),op);
+        const orden=duo&&q===guardias[1]?reflejados:pasos;
+        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0),op,orden);
         if(i!==q.pos)return i;
-        const libres=pasos[q.pos].filter(op);return libres[dado(libres.length)];
+        const libres=orden[q.pos].filter(op);
+        if(!duo)return libres[dado(libres.length)];
+        if(patrulla===undefined)patrulla=A.azar();
+        return libres[Math.floor(patrulla*libres.length)];
       });
-      for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
+      if(!duo)for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
     }
+    if(duo)for(const q of guardias)if(!q.cd)for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
     for(let j=sacos.length-1;j>=0;j--){
       const s=sacos[j],x=X(s.i);
       if(s.abierto){if(cobrar(x,s.y,4))sacos.splice(j,1);continue;}
@@ -149,14 +219,7 @@ function mina(A){
       for(const q of p)if(cerca(q,x,s.y))golpe(q);
     }
     if((recarga-=dt)<=0){
-      recarga=7;
-      const opciones=[];
-      for(let i=0;i<celdas.length;i++)if(celdas[i]===1&&!bloqueado(i)&&!joyas.has(i))opciones.push(i);
-      for(let k=0;k<4&&opciones.length;k++){
-        const i=opciones.splice(dado(opciones.length),1)[0];
-        joyas.add(i);brote[i]=A.t;
-        A.efecto(X(i),Y(i),'#8eefff','onda',15);
-      }
+      recarga+=7;renueva();
     }
   };
   // Soles con agujero cuadrado. Cada hilera deja el fondo visible en el
@@ -308,6 +371,12 @@ function mina(A){
     for(const i of joyas){
       const x=X(i),y=Y(i);cristal(g,x,y);
       if(A.t-brote[i]<.72)g.luz(x-4,y-4,blanco,4);
+      if(ambar&&brote[i]>0&&A.t-brote[i]<2.1){
+        const d=A.reducido?7:8-Math.min(2,(A.t-brote[i])*3);
+        for(const s of [-1,1]){
+          r(x+s*d,y-5,1,11,oro);r(x+s*d,y-6,-s*3,1,blanco);r(x+s*d,y+6,-s*3,1,blanco);
+        }
+      }
       if(!A.reducido&&Math.sin(A.t*4+i)>.8)r(x+4,y-5,2,2,blanco);
     }
     for(const s of sacos){
@@ -337,6 +406,11 @@ function mina(A){
       }
       if(luna&&p.some(j=>!j.escudo&&Math.hypot(q.x-j.x,q.y-j.y)<34)){
         disco(q.x,q.y,10,'#ff486545');texto('!',q.x,Math.max(7,q.y-12),coral,10);
+        // El farol rojo delata el giro en la próxima bifurcación.
+        if(q.meta!==q.pos){
+          const x=X(q.meta),y=Y(q.meta);
+          g.flecha(x,y,Math.sign(x-q.x),Math.sign(y-q.y),coral);
+        }
       }
       oni(g,q.x,q.y+(A.reducido?0:Math.sin(A.t*8)),A.t);
     }
@@ -346,12 +420,32 @@ function mina(A){
       if(duo){
         const equipo=q.i>>1;
         r(x-7,y+8,15,2,coloresEquipo[equipo]);
-        if(A.t-q.relevo<.54)g.luz(x+7,y-5,coloresEquipo[equipo],4);
+        if(A.t-q.relevo<.54){
+          const u=(A.t-q.relevo)/.54;
+          g.luz(x+7,y-5,coloresEquipo[equipo],4);
+          if(!A.reducido){
+            // El brillo se desplaza hacia el compañero, no es otra moneda.
+            for(let k=0;k<4;k++){
+              const v=Math.max(0,u-.055*k);
+              const a=q.origenX+(x-q.origenX)*v,b=q.origenY+(y-q.origenY)*v;
+              g.luz(a,b,k?coloresEquipo[equipo]:blanco,k?1:q.valor===4?4:2);
+            }
+          }
+        }
       }
       g.pj(q,x,y+2,12,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
       r(x-8,y+1,17,6,tinta);r(x-7,y+1,15,4,borde);r(x-7,y+1,15,2,color);
       for(const a of [-4,4]){disco(x+a,y+6,2,tinta);r(x+a-1,y+5,2,2,oro);}
       r(x-1,y+3,3,2,oro);r(x-6,y+3,2,1,blanco);r(x+5,y+3,2,1,blanco);
+      if(q.meta!==q.pos&&!q.cd){
+        const dx=Math.sign(X(q.meta)-x),dy=Math.sign(Y(q.meta)-y);
+        if(celdas[q.meta]===1){
+          const a=x+dx*9,b=y+dy*9;
+          linea(a-dy*3,b+dx*3,a+dy*3,b-dx*3,blanco);
+          linea(a-dx*4,b-dy*4,a,b,oro,2);
+        }
+        if(!A.reducido)r(x-10*dx,y+3-10*dy,2,2,galeria.filo);
+      }
       if(q.cd){
         const t=A.reducido?0:A.t*7;
         for(const d of [-1,1])g.luz(x+d*6*Math.cos(t),y-8+d*2*Math.sin(t),oro,2);
@@ -375,7 +469,7 @@ function mina(A){
   A.veta={sacos,celdas,joyas,guardias};
 }
 for(const [id,n,modo] of [['pozo','Pozo de luna','duelo'],['veta','Vetas gemelas','equipos'],['ambar','Ámbar bajo tierra','todos']]){
-  const pista=id==='veta'?'Tu pareja comparte puntos.':id==='pozo'?'La alerta roja avisa de un oni.':'La barra anuncia nuevos cristales.';
+  const pista=id==='veta'?'Comparte los puntos con tu pareja.':id==='pozo'?'La flecha roja anuncia por dónde viene el oni.':'Al llenarse la barra, busca cristales enmarcados en oro.';
   juego(id,n,'Cava bajo el saco y apártate. Moneda +4 y cristal +1. '+pista,'Excavar','noche',32,mina,modo);
 }
 })(K.games.FZ_ARCADE);

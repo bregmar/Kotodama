@@ -46,6 +46,34 @@ const rachaMini=p=>{
   const s=G._fz?.(),i=s?.pl?.indexOf(p)??-1;
   return i>=0?G.FZ_CARACTER?.leer?.(s,i)?.saldo||0:0;
 };
+// La segunda tira utiliza las mismas mallas desde seis ángulos/gestos.
+// Se decodifica una vez por actor de la mesa. Al faltar la tira o salir,
+// siempre queda el retrato clásico. No hay un segundo renderizador 3D.
+const tomasCortas=new Map();
+function prepararToma(aro,pj,quieto){
+  if(quieto||!tiras.has(pj)||window.localStorage?.kFzTomas==='0'||
+     typeof Image==='undefined'||typeof Image.prototype.decode!=='function')return;
+  let tira=tomasCortas.get(pj);
+  if(!tira){
+    const img=new Image();
+    img.src='img/fiesta/dialogo467/'+pj+'.webp';
+    tira={img,lista:false};
+    tomasCortas.set(pj,tira);
+    img.decode().then(()=>{tira.lista=img.naturalHeight>0&&img.naturalWidth===6*img.naturalHeight;},
+      ()=>{if(tomasCortas.get(pj)===tira)tomasCortas.delete(pj);});
+    if(tomasCortas.size>4)tomasCortas.delete(tomasCortas.keys().next().value);
+  }
+  aro.style.setProperty('--hoja','url("img/fiesta/dialogo467/'+pj+'.webp")');
+  return tira;
+}
+function tomaCorta(f,n){
+  if(!f?.tiraCorta?.lista)return;
+  const a=f.aro||f.ficha;
+  if(f.corte===n)return;
+  f.corte=n;
+  if(n==null)delete a.dataset.corte;
+  else a.dataset.corte=n;
+}
 G.FZ_MEDALLON=(img,pj,jugador)=>{
   if(!img||!tiras.has(pj)||window.localStorage?.kFzVida==='0')return;
   const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -56,8 +84,8 @@ G.FZ_MEDALLON=(img,pj,jugador)=>{
     const anterior=actual;
     actual=gesto;
     if(jugador)G._fz?.()?.st?.primerPlano?.propio(jugador,gesto);
-    if (jugador?.kind==='human' && (gesto==='pena'||gesto==='alegria'||gesto==='triunfo'))
-      K.VOZ?.jugada?.(pj,gesto!=='pena',rachaMini(jugador));
+    if (jugador?.kind==='human' && (gesto==='pena'||gesto==='alegria'||gesto==='triunfo'||gesto==='susto'))
+      K.VOZ?.jugada?.(pj,gesto!=='pena'&&gesto!=='susto',rachaMini(jugador),gesto);
     if(!lista)return;
     img.style.objectPosition=((estadosCara[gesto]||0)*20)+'% 50%';
     if(!quieto&&anterior&&gesto!=='reposo'&&gesto!=='atento'){
@@ -130,12 +158,48 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     foto.src='img/fiesta/gestos458/'+pj+'.webp';
     aro.append(foto);
     carta.append(aro);
-    const f={carta,aro,foto,pj,ritmo,resto:0,pendiente:0,proximo:1.85+i*.43+ritmo,pose:''};
+    const f={carta,aro,foto,pj,ritmo,tiraCorta:prepararToma(aro,pj,quieto),resto:0,pendiente:0,proximo:1.85+i*.43+ritmo,pose:''};
     pose(f,'reposo');
     return f;
   });
   if(!elenco.some(Boolean))return;
   let reloj=0;
+  // Los interlocutores se miran, después toman la palabra por turnos.
+  // El altavoz manda si hay voz. En silencio conservan la misma conversación.
+  let dialogo;
+  function soltarDialogo(){
+    if(!dialogo)return;
+    for(const f of [dialogo.a,dialogo.b]){
+      tomaCorta(f,null);
+      delete f.aro.dataset.habla;
+    }
+    dialogo=null;
+  }
+  function dialogar(dt){
+    const d=dialogo;
+    d.t+=dt;
+    if(d.t>1.68||window.kPause?.paused||st.free)return soltarDialogo();
+    const linea=K.VOZ?.intervencion?.();
+    const voz=(linea?.evento==='gesto'||linea?.evento==='visita') && (linea.k===d.a.pj||linea.k===d.b.pj);
+    const replica=voz?linea.k===d.b.pj:d.t>=d.relevo;
+    const activo=replica?d.b:d.a,oyente=replica?d.a:d.b;
+    const impulso=voz?K.VOZ.inflexionFrase?.(linea)||0:0;
+    const inicio=replica?d.relevo:.055;
+    const abre=voz?impulso>.23:d.t>=inicio&&d.t<inicio+.34;
+    if(abre)d.hasta=d.t+.10;
+    const toma=d.t<d.hasta||abre;
+    if(d.actual!==activo||d.pulso!==toma){
+      d.actual=activo;d.pulso=toma;
+      delete oyente.aro.dataset.habla;
+      if(toma)activo.aro.dataset.habla='si';
+      else delete activo.aro.dataset.habla;
+    }
+    // En la réplica el primero acusa recibo y ambos vuelven a su pose.
+    const cierre=d.t>1.22&&!voz;
+    tomaCorta(oyente,cierre?null:replica&&d.t>.91?'alivio':oyente===d.a?d.miraA:d.miraB);
+    tomaCorta(activo,cierre?null:toma?(d.reto?'esfuerzo':replica?'alivio':'asombro'):
+      activo===d.a?d.miraA:d.miraB);
+  }
   function pose(f,n){
     if(f.pose===n)return;
     f.pose=n;
@@ -161,7 +225,12 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     if(quieto||G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead||s.fastCpu||
         st.free||window.kPause?.paused||i===j)return;
     const a=elenco[i],b=elenco[j];
-    if(!a||!b||a.resto||b.resto||a.pendiente||b.pendiente)return;
+    if(!a||!b)return;
+    // Una llegada puede coincidir con los últimos décimos del anuncio
+    // de avance. No debe borrar un premio ni la reacción a un revés.
+    const llegada=tipo==='llegada';
+    if(a.resto&&!(llegada&&a.tipo==='avanza')||b.resto||a.pendiente||b.pendiente)return;
+    if(llegada&&a.tipo==='avanza')a.tipo=null;
     const reto=tipo==='desafio'||tipo==='revancha',apoyo=tipo==='apoyo'||tipo==='firme';
     // Una llamada y una respuesta, jamás una derrota o un premio ficticios.
     a.resto=1.76;a.cambio=1.38;a.segunda='atento';a.principal=reto?'atento':'alegria';
@@ -172,6 +241,10 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     b.eco=apoyo||reto?'atento':'alegria';
     b.respuesta=apoyo||reto?'alegria':'atento';
     mirar(i,j);mirar(j,i);
+    soltarDialogo();
+    const derecha=(i%2===(j%2))?i<j:i%2===0;
+    dialogo={a,b,t:0,hasta:0,relevo:llegada?.43:.59,reto,miraA:derecha?'derecha':'izquierda',miraB:derecha?'izquierda':'derecha'};
+    dialogar(0);
   }
   function marcar(i,tipo,vecino=-1){
     const f=elenco[i];
@@ -185,6 +258,8 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     const principal=mala?'pena':atento?'atento':grande?'triunfo':'alegria';
     const duracion=listo?1.24:turno?1.66:grande?2.72:mala?2.36:2.08;
     if(f.tipo===tipo&&f.resto>duracion-.65)return;
+    if(dialogo&&(f===dialogo.a||f===dialogo.b))soltarDialogo();
+    tomaCorta(f,null);
     f.tipo=tipo;f.resto=duracion;f.pendiente=0;f.vistazo=0;
     f.respuesta=null;soltarMirada(f);
     if(!quieto&&(grande||mala||tipo==='gana'||tipo==='objeto'))f.aro.dataset.primer='si';
@@ -214,12 +289,19 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     otro.eco=mala?'susto':grande?'alegria':'atento';
   }
   function retratoTick(t,dt){
-    if(G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead)return;
+    if(G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead)return soltarDialogo();
     reloj+=dt;
+    if(dialogo)dialogar(dt);
     for(const f of elenco){
       if(!f)continue;
       if(f.resto>0){
         f.resto=Math.max(0,f.resto-dt);
+        if(f.tipo&&!quieto){
+          const baja=f.tipo==='corto'||f.tipo==='pierde';
+          const sube=f.tipo==='pleno'||f.tipo==='sello'||f.tipo==='victoria';
+          tomaCorta(f,baja&&f.resto<=1.58&&f.resto>1.12?'cierra':
+            sube&&f.resto<=.89&&f.resto>.36?'alivio':f.tipo==='prepara'&&f.resto>.80?'esfuerzo':null);
+        }
         if(!f.resto){
           pose(f,'reposo');f.tipo=null;soltarMirada(f);
           delete f.aro.dataset.primer;
@@ -241,6 +323,7 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
   }
   function soltar(){
     if(st.rostrosMesa!==api)return;
+    soltarDialogo();
     const k=st.upd.indexOf(retratoTick);
     if(k>=0)st.upd.splice(k,1);
     for(const f of elenco)if(f){
@@ -284,7 +367,7 @@ const primerPlano=(st,pl)=>{
     ficha.style.setProperty('--ritmo',Math.round(790*ritmo)+'ms');
     ficha.className='fz-reaccion';
     const inicial=desafia||saldo<=-2?'atento':saldo>=2||matiz==='alianza'?'alegria':'reposo';
-    const f={p,pj,img,ficha,plaza,desafia,humano:p.kind==='human',base:'reposo',tiempo:0,espera:0,saldo,
+    const f={p,pj,img,ficha,plaza,tiraCorta:prepararToma(ficha,pj,quieto),desafia,humano:p.kind==='human',base:'reposo',tiempo:0,espera:0,saldo,
       fase:'',inicial,proximo:1.4+ritmo+i*.37,ritmo};
     if(tiras.has(pj)){
       img.alt='';
@@ -326,9 +409,10 @@ const primerPlano=(st,pl)=>{
   function acento(i,n,puntual=false){
     const f=fichas[i];
     if(!f||!Object.hasOwn(estadosCara,n))return;
+    if(f.secundario&&n!=='reposo'){f.secundario=0;tomaCorta(f,null);}
     if(n==='atento'||n==='reposo'){
       if(puntual){
-        if(!f.tiempo&&n==='atento'){f.vistazo=0;posar(f,n);f.tiempo=.68;}
+        if(!f.tiempo&&n==='atento'){f.vistazo=0;posar(f,n);f.tiempo=.68;f.pasado=0;}
         return;
       }
       f.base=n;
@@ -338,7 +422,18 @@ const primerPlano=(st,pl)=>{
     // No encadenar una sacudida por cada fotograma de una barra creciente.
     if(f.espera>0 && (f.ultimo===n || f.espera>.54&&n!=='triunfo'))return;
     f.ultimo=n;f.espera=.83;
-    f.tiempo=n==='triunfo'?1.96:n==='susto'?1.10:1.55;
+    f.secundario=0;f.pasado=0;
+    tomaCorta(f,null);
+    if(!quieto){
+      // El compañero más cercano mira la acción. El rival no celebra
+      // un punto ajeno. Ninguna reacción interrumpe la de su propia jugada.
+      const otro=fichas[i%2===0?i+1:i-1];
+      if(otro&&!otro.tiempo&&otro.base==='reposo'){
+        otro.secundario=.86;
+        otro.ladoMirada=i%2===0?'izquierda':'derecha';
+      }
+    }
+    f.tiempo=n==='triunfo'?2.04:n==='susto'?1.40:1.89;
     const gesto=n==='alegria'&&f.saldo<=-2?'triunfo':n;
     const u=f.actor?.userData;
     if(u){
@@ -359,6 +454,16 @@ const primerPlano=(st,pl)=>{
     for(const f of fichas){
       if(f.espera>0)f.espera=Math.max(0,f.espera-dt);
       if(f.tiempo>0){
+        if(!quieto){
+          f.pasado+=dt;
+          const t=f.pasado;
+          let corte=null;
+          if(f.fase==='pena'&&t>.45&&t<1.03)corte='cierra';
+          if(f.fase==='susto'&&t>.48&&t<1.12)corte='asombro';
+          if(f.fase==='alegria'&&t>.65&&t<1.27)corte='alivio';
+          if(f.fase==='triunfo'&&t<.20)corte='asombro';
+          tomaCorta(f,corte);
+        }
         const antes=f.tiempo;
         f.tiempo=Math.max(0,f.tiempo-dt);
         if(!quieto&&antes>.47&&f.tiempo<=.47){
@@ -366,9 +471,13 @@ const primerPlano=(st,pl)=>{
           if(f.fase==='pena'&&f.saldo<=-2)posar(f,'atento');
         }
         if(!f.tiempo){
+          tomaCorta(f,null);
           if(foco===f)fila.classList.remove('hablando');
           posar(f,f.base);
         }
+      }else if(f.secundario){
+        f.secundario=Math.max(0,f.secundario-dt);
+        tomaCorta(f,f.secundario&&f.secundario<.70&&f.base==='reposo'?f.ladoMirada:null);
       }else if(reloj>.85){
         // Un vistazo breve, a distinto ritmo, si el juego está en calma.
         if(!quieto && reloj>=f.proximo){
@@ -432,8 +541,8 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     f.gesto=gesto;
     if(!quieto && gesto!=='reposo' && gesto!=='atento') f.pulso=.36;
     f.cambiar?.(gesto);
-    if (f.humano && (gesto==='triunfo'||gesto==='alegria'||gesto==='pena'))
-      K.VOZ?.jugada?.(f.pj,gesto!=='pena',rachaMini(f.jugador));
+    if (f.humano && (gesto==='triunfo'||gesto==='alegria'||gesto==='pena'||gesto==='susto'))
+      K.VOZ?.jugada?.(f.pj,gesto!=='pena'&&gesto!=='susto',rachaMini(f.jugador),gesto);
   }
   // Separar el estado sostenido (p. ej. esperar el golpe) de un acierto
   // puntual. Al terminar el acento vuelve al estado más reciente.
@@ -591,7 +700,8 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   };
   // Algunos juegos rellenan la puntuación antes de la cuenta atrás.
   // Hasta que llegue la primera cámara todos tendrían la misma posición.
-  box.style.visibility = 'hidden';
+  // Mantenerlos fuera del flujo hasta que la primera cámara esté lista.
+  box.style.display = 'none';
   const pie = cls.includes('fz-tfoot'), medio = /fz-tmid|fz-tkj/.test(cls);
   // Prioridades si no cabe el marcador: respetar reloj y barra antes
   // de elegir la posición con menos área sobre las siluetas.
@@ -600,6 +710,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   // sin medir todos los botones en cada fotograma (también en una TV emparejada).
   let controles, anchoPads, altoPads, zonas = [];
   const place = (cam, vp) => {
+    if (box.style.display === 'none') box.style.display = '';
     // Medir primero, pintar al final. El reloj cambia con la orientación,
     // el área segura y algunas pruebas que lo colocan en el centro.
     const frame = K.tv?.frame() || null, rect = X().localRect;
@@ -705,9 +816,40 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
       if (e.style.left !== l) e.style.left = l;
       if (e.style.top !== t) e.style.top = t;
     });
-    if (box.style.visibility) box.style.visibility = '';
   };
-  return { set, place, cara, foto:i=>els[i]?.querySelector('img'), fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
+  // Ventana de acción anclada a la etiqueta. El pequeño testigo
+  // siempre se mueve dentro de la pista, incluso con zoom o pantalla partida.
+  // Reutilizar la pista cuando se reemplaza el HTML de puntos o de avisos.
+  const pistas=[];
+  const guia=(i,k,desde=0,hasta=1,alerta=false)=>{
+    const el=els[i];
+    let pista=pistas[i];
+    if (!el?.firstChild || !Number.isFinite(k) || !Number.isFinite(desde) || !Number.isFinite(hasta)){
+      if(pista?.parentNode)pista.remove();
+      return;
+    }
+    if (!pista){
+      pista=pistas[i]=document.createElement('i');
+      pista.setAttribute('aria-hidden','true');
+      pista.style.cssText='position:absolute;pointer-events:none;left:13%;right:13%;bottom:-4px;height:6px;border:1px solid #fffde7;box-shadow:0 1px 2px #1a12296b;border-radius:6px';
+      const aguja=document.createElement('i');
+      aguja.style.cssText='display:block;position:absolute;width:4px;top:-2px;bottom:-2px;transform:translateX(-50%);border-radius:2px;background:#fffbcb;box-shadow:0 0 0 1px #342046';
+      pista.appendChild(aguja);
+    }
+    if(pista.parentNode!==el)el.appendChild(pista);
+    const cua=n=>Math.round(40*Math.max(0,Math.min(1,n)))*2.5;
+    const x=cua(k),a=cua(desde),b=cua(hasta);
+    const tramo=a*202+b*2+Number(alerta);
+    if(pista.tramo!==tramo){
+      pista.tramo=tramo;
+      const tono=alerta?'#ff6775':'#07bb92';
+      pista.style.background='linear-gradient(to right,#29204b '+a+'%,'+tono+' '+a+'% '+b+'%,#29204b '+b+'%)';
+    }
+    if(pista.paso!==x){
+      pista.paso=x;pista.firstChild.style.left=x+'%';
+    }
+  };
+  return { set, place, cara, guia, foto:i=>els[i]?.querySelector('img'), fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
 };
 // controles de dos botones (izquierda / derecha) por jugador en su esquina
 const pads2 = (players, onInput, labels = ['◀', '▶']) => {
@@ -1079,6 +1221,10 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       else { pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0)); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0)); }
       pump.add(rod);
       const manometro = new TH.Mesh(new TH.RingGeometry(1.31, 1.46, 90), laton);
+      // La aguja interior avanza por décimas hasta abrir la válvula.
+      const ciclo=new TH.Mesh(new TH.RingGeometry(1.12,1.24,60),new TH.MeshBasicMaterial({color:0x32dfd7,side:TH.DoubleSide}));
+      ciclo.geometry.setDrawRange(0,0);
+      manometro.add(ciclo);
       manometro.rotation.x = -Math.PI / 2;
       manometro.rotation.z = -Math.PI * .95;
       manometro.position.y = .045;
@@ -1098,10 +1244,15 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       // volumen entre ciclos, incluso cuando el último queda a medias.
       p.aire = Math.min(1, (p.aire || 0) + .48);
       p.manometro.geometry.setDrawRange(0, Math.round(Math.min(1,p.taps/100)*90)*6);
+      const aguja=p.manometro.children[0], paso=(p.pulsaciones-1)%10+1;
+      aguja.geometry.setDrawRange(0,paso*36);
+      aguja.material.color.setHex(paso===10 ? 0xfff4a2 : paso>=8 ? 0xff963e : 0x32dfd7);
       // Una descarga por cada cámara de aire. Los toques siguen contando uno a uno.
       if (p.pulsaciones % 10 === 0) {
         p.cargada = st.edicion==='g:daruma';
         p.valvula = .26;
+        // La válvula suelta aire al décimo toque y se abre más con el bono triple.
+        G.FZ_HUELLA?.(st,i,p.pump,'M-12 4Q-6-13 0-15Q6-13 12 4Q0 18-12 4Z','#35dede',6,p.cargada ? 1.6 : 1.18,.88);
         p.mon.userData.mood?.(p.taps>=50?'wow':'smile', .65);
         C.tone(480 + Math.min(460, p.taps * 5), 0, .12, 'sine', .04);
         st.burst(p.pump.getWorldPosition(new TH.Vector3()), ['#f9db73','#fff4cb'], 6, { spd: 1.3, size: .17 });
@@ -1274,6 +1425,8 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         st.grada?.dar(i,p.limpios===((st.edicion==='g:arbol')?2:3)?'triunfo':'alegria');
         if (p.limpios === ((st.edicion==='g:arbol') ? 2 : 3)) {
           p.ancla = true; p.mon.userData.mood?.('smile', .52);
+          // Las hojas brotan de la rama de destino al ganar el anclaje.
+          G.FZ_HUELLA?.(st,i,b,'M-13 8Q-12-10 8-13L12-14Q13 6-6 10L5-5Z','#85cd49',5,1.78,.25,s ? .4 : -.4);
           st.burst(p.mon.getWorldPosition(new TH.Vector3()), ['#fffadd','#ffbe45'],8,{spd:1.25,life:380,size:.18});
           if (!p.cpu) C.tone(960,0,.16,'sine',.045);
         }
@@ -1305,6 +1458,10 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         p.desfase = (p.desfase || 0) + ((p.side ? .6 : -.6) - (p.desfase || 0)) * (1 - Math.exp(-dt * 9));
         p.cam.position.set(p.g.position.x + p.desfase, p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); const marca = marcaRama(p);
         if (marca !== p.ultimaMarca) { tg.set(i, marca); p.ultimaMarca = marca; } });
+      P.forEach((p,i)=>{
+        const firmeza=p.ancla ? 1 : (p.limpios||0)/(st.edicion==='g:arbol' ? 2 : 3);
+        tg.guia?.(i,p.stun>0 ? 1-p.stun/(p.salvo ? .52 : 1) : firmeza,0,1,p.stun>0);
+      });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
     off(); ck.rm();
     P.forEach((p, i) => {
@@ -1749,9 +1906,13 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       encuadre(dt);
       P.forEach((p, i) => {
         const peligro = state === 'warn' && p.v > .5;
+        // La flor de loto confirma el frenado antes de abrirse los ojos.
+        if (p.enPeligro && !peligro && state==='warn' && !p.stoned) G.FZ_HUELLA?.(st,i,p.mon,'M-15 6Q-10-1-12-9L-3-4L0-14L3-4L12-9Q10-1 15 6Q0 14-15 6Z','#39d1b8',4,2.18,.32,0);
+        p.enPeligro = peligro;
         const indicacion = p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida :
           peligro ? '¡Frena!' : state === 'warn' ? '¡A salvo!' :
           state === 'open' ? 'Quieto' : Math.ceil(GOAL+p.z) + ' m';
+        ids.guia?.(i,state==='warn' && p.done==null ? stT/warnD : null,0,1,peligro);
         if (p.indicacion === indicacion) return;
         p.indicacion = indicacion; ids.set(i, indicacion);
         st.grada?.fase(i,p.done!=null?'triunfo':p.stone>0?'pena':peligro?'susto':state==='warn'?'alegria':'atento');
@@ -1881,5 +2042,81 @@ const bancos = (st, sc, P, ancho, fondo, colocar) => {
   };
 };
 
+// Grabados de jugada en el propio escenario. Se dibuja una sola matriz
+// por prueba. La corona queda abierta para que se siga viendo el objeto
+// que la activó. No hay texto ni colores de equipo que memorizar.
+const grabado = (TH, trazo, esmalte, hojas) => {
+  const papel=document.createElement('canvas');
+  papel.width=papel.height=192;
+  const c=papel.getContext('2d');
+  if (!c) return null;
+  c.translate(96,96);
+  c.lineCap=c.lineJoin='round';
+  const sello=new Path2D(trazo);
+  const pincel=(ancho,color)=>{c.lineWidth=ancho;c.strokeStyle=color;c.stroke();};
+  const pan=c.createLinearGradient(0,-15,0,14);
+  pan.addColorStop(0,'#fffde3');pan.addColorStop(.44,'#ffdf8d');pan.addColorStop(.5,esmalte);pan.addColorStop(1,esmalte);
+  for(let j=0;j<hojas;j++){
+    const paso=2*Math.PI/hojas;
+    c.save();
+    c.rotate(j*paso);
+    // Dos surcos, uno de tinta y otro de oro, con un arco por motivo.
+    const a=-Math.PI/2;
+    c.beginPath();
+    c.arc(0,0,53,a-paso*.39,a+paso*.39);
+    pincel(6,'#391844be');pincel(3,'#fff3ac');
+    c.beginPath();c.arc(0,0,81,a+paso*.38,a+paso*.62);
+    pincel(3,'#fff9cf');
+    c.translate(0,-73);
+    c.fillStyle=pan;c.fill(sello);
+    c.lineWidth=5;c.strokeStyle='#381435';c.stroke(sello);
+    c.lineWidth=2;c.strokeStyle='#fff9d8';c.stroke(sello);
+    c.restore();
+  }
+  const tex=new TH.CanvasTexture(papel);
+  tex.colorSpace=TH.SRGBColorSpace||'srgb';
+  return tex;
+};
+// Una sola corona por plaza. Un evento nuevo reutiliza la suya. No se
+// añaden temporizadores y el mismo barrido de la escena retira el material.
+G.FZ_HUELLA = (st,i,obj,trazo,esmalte,hojas,tam,alto=0,giro=.24) => {
+  const TH=T(), escena=st.s;
+  if(st.dead || !escena?.isScene || st.keep?.has(escena) || !st.upd || typeof Path2D!=='function')return;
+  if(!Number.isInteger(i) || i<0 || i>3 || !(obj?.isObject3D || obj?.isVector3))return;
+  let matriz=escena.userData.huella;
+  if(!matriz){
+    const quieto=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const aros=[], mapa=grabado(TH,trazo,esmalte,hojas);
+    // Safari puede negar un lienzo por presión de memoria. El aviso de
+    // juego sigue intacto, sin reintentos de reserva en esta escena.
+    matriz=escena.userData.huella={aros,mapa};
+    if (!mapa) return;
+    st.upd.push((_,dt)=>{
+      for(const aro of aros){
+        if(!aro?.visible)continue;
+        const u=Math.min(1,aro.userData.t+=dt/(quieto ? .55 : .68));
+        if(u>=1){aro.visible=false;continue;}
+        const avance=1-(1-u)**3;
+        aro.material.opacity=.95*Math.min(1,u*10,(1-u)*2.25);
+        if(!quieto){
+          aro.material.rotation=avance*aro.userData.giro;
+          aro.scale.setScalar(aro.userData.tam*(.52+avance*.48));
+        }
+      }
+    });
+  }
+  if(!matriz.mapa) return;
+  let aro=matriz.aros[i];
+  if(!aro){
+    aro=new TH.Sprite(new TH.SpriteMaterial({map:matriz.mapa,transparent:true,depthWrite:false,fog:false}));
+    escena.add(aro);matriz.aros[i]=aro;
+  }
+  if(obj.isObject3D)obj.getWorldPosition(aro.position);
+  else aro.position.copy(obj);
+  aro.position.y+=alto;
+  aro.userData.t=0;aro.userData.tam=tam;aro.userData.giro=giro;
+  aro.scale.setScalar(tam);aro.visible=true;
+  aro.material.rotation=0;aro.material.opacity=0;
+};
 G.FZM = { contraplano, bancos, runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();

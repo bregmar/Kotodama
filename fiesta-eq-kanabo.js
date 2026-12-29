@@ -287,7 +287,14 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
           const d = O.st === 'wind' ? Math.hypot(p.x - O.ax, p.z - O.az) : Infinity;
           if (d < .62) pads.aviso(p.i, 'peligro', '¡Corre!');
           else if (p.y > .02 || p.jcd) pads.aviso(p.i, 'espera', 'En salto');
-          else if (d < 1.5) pads.aviso(p.i, 'ya', '¡Salta!');
+          else if (d < 1.5) {
+            // No pedir el salto durante el principio de un amago largo
+            // si el corredor ya estaría en el suelo al caer el kanabō.
+            const falta=WIND()*(1-O.k);
+            const y=6.4*falta-9*falta*falta;
+            if(y<.22 && falta>.35) pads.aviso(p.i,'espera','Prepara');
+            else pads.aviso(p.i,'ya','¡Salta!');
+          }
           else pads.aviso(p.i, 'mueve', 'Saltar');
         }
       });
@@ -300,6 +307,8 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
           edad = 0;
           alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; st.grada?.dar(p.i,'pena'); if (p.insignia) p.insignia.visible = false; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
             else if (d < 1.5 && p.y >= .22) {
+              st.grada?.dar(p.i,'triunfo');
+              G.FZ_TRAZO?.(st,V3(p.x,.17,p.z),'viento',0x76f9ff,.72,true);
               p.fuga = .85; E.pop(st, V3(p.x, 2.4, p.z), '¡Impulso!', '#ffe465');
               st.burst(V3(p.x, p.y, p.z), ['#64f4ff', '#ffefa0'], 9, { spd: 1.7, size: .25 });
             } });

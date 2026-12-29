@@ -1,5 +1,73 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1011](https://github.com/bregmar/Kotodama/pull/1011) · Publicación de Kotodama 3.4
+
+Esta entrega integra #1006, #1007, #1008, #1009 y #1010. Incluye ocho matices de voz para los 18 personajes, reacciones en pantalla y conversaciones, los 86 ajustes individuales pendientes y una segunda revisión de otras 18 modalidades. [Cobertura por juego](docs/revision/fiesta-duelo467/COBERTURA.md).
+
+Se actualizan `sw.js` y `version.json` a v464. Se verificó la coincidencia del código del juego con las 230 pruebas superadas. En diez tableros se simularon 320 partidas de 25 rondas y 800 reanudaciones. En Chromium, la actualización desde 3.3 conservó un valor de prueba y el audio en caché. Arrancó 3.4 sin red con los 299 scripts y estilos accesibles y los 46 modificados idénticos al código local.
+
+**Para Claude.** Los cinco PR ya están incluidos en la publicación, sin necesidad de volver a aplicarlos. Quedan la revisión completa con modelos finales y sonido, la calibración de dificultad con familias y las sesiones largas con mandos y tacto en Safari físico.
+
+## 2026-12-29 · [PR #1010](https://github.com/bregmar/Kotodama/pull/1010) · Fiesta · Afinar la puntería, la defensa y las parejas en 31 duelos, equipos y premios
+
+- Ajustes individuales en 16 duelos, los 8 juegos de equipo y 7 pruebas de premio. Se cubren 30 pendientes y se repasa Shuriken en pareja.
+- Otoshi conserva la posición del golpe, el balón de Kemari anticipa el contacto y Kanabo calcula el salto con el tiempo de vuelo. Ecos destaca las cartas de una pareja. Los aciertos de Shuriken se validan al llegar.
+- Los juegos 3D comparten una malla para hasta cuatro efectos simultáneos. El [inventario completo](https://github.com/bregmar/Kotodama/blob/9c8b8e1a58e28656bb25d7b3deab59722759ab06/docs/revision/fiesta-duelo467/COBERTURA.md) compara la versión 3.3 y esta entrega.
+
+Cambian los módulos `fiesta-eq-{daruma,ecos,kanabo,kemari,mikoshi,ninja,taue}.js`, `fiesta-minis-{hane,hata,mochi,premio,vs,vs2}.js`, `fiesta-minis3.js`, `fiesta-shuriken.js`, `fiesta-solo-yabusame.js` y las pruebas `tools/fiesta-{duelos467,premios467,equipos-cierre,retos,yatai}.js`. [Pruebas y comparativa](docs/revision/fiesta-duelo467/).
+
+36 partidas en Chromium para las 31 modalidades, seis con las capturas de Otoshi, Mamoru y Kakigori y 30 simulaciones sin dibujo. Se retiraron los indicadores y las partidas completadas no dieron errores. Pruebas de efectos a 20/60/120 Hz y de tres premios a 30/60 Hz con movimiento normal y reducido.
+
+**Para Claude.** Base en `codex/fiesta-mesa467`. Validar con familia en iPhone y iPad, con invitados, sonido, mando y tacto. Orden para Claude, desde el PR #1006 hasta este último pasando por #1007, #1008 y #1009. Mantener la versión hasta integrar la serie.
+
+## 2026-12-29 · [PR #1009](https://github.com/bregmar/Kotodama/pull/1009) · Fiesta · Dar una señal propia a las 38 pruebas de grupo pendientes
+
+- Treinta y dos pruebas muestran una guía en su marcador. Las otras seis dan una indicación propia sobre el objeto, la puntuación o el escenario.
+- El tren anticipa la distancia de frenado, Daruma enseña el próximo pulso de válvula, Matcha muestra la carga de la cuchara y el Onsen avisa del último salto.
+- Se crean 38 motivos para esos momentos, reutilizando una sola textura por ronda y como máximo cuatro figuras en escena. El juego conserva sus señales aunque el navegador deniegue el lienzo auxiliar.
+
+Cambian `fiesta.js`, `fiesta-minis.js`, `fiesta-minis2.js`, `fiesta-minis4.js` a `fiesta-minis7.js` y 15 módulos temáticos de `fiesta-minis-*.js`. La galería enumera las 38 pruebas y su efecto. Pruebas en `tools/fiesta-grupo467.js`, `tools/fiesta-plaza451.js` y `tools/fiesta-teatro454.js`. [Pruebas y comparativa](docs/revision/fiesta-grupo467/).
+
+38 rondas simuladas con cuatro CPU en Chromium, incluidas las repeticiones de Nube y Sensu. Se usaron modelos simplificados en la simulación y los de Fiesta para las capturas de Taiko y Memoria. Controles adicionales del décimo pulso, anclaje de rama, tinta y recepción del balón.
+
+**Para Claude.** Base en `codex/fiesta-rostros467`. Probar la dificultad y lectura de las ayudas con familias y mandos físicos. Revisar Safari al volver repetidamente al tablero. Mantener la versión hasta integrar la serie.
+
+## 2026-12-29 · [PR #1008](https://github.com/bregmar/Kotodama/pull/1008) · Fiesta · Mostrar las cuatro reacciones y animar la conversación de los 18 personajes
+
+- Se mantienen los retratos cuando hay un acierto en móvil. En 320 px se acomodan en dos filas y el tanteo conserva prioridad si falta sitio.
+- Seis tomas nuevas por personaje para dirigir la mirada, reaccionar al compañero, acusar un revés y tomar la palabra. Se aprovecha la pausa de saludo al compartir casilla.
+- La voz guía el gesto facial. Hakuryū articula el hocico y las vibrisas con su propio controlador. Se añade un ensayo interactivo para comparar parejas y estados.
+
+Cambian `caras.js`, `fiesta-hakuryu.js`, `fiesta-minis.js`, `fiesta.js`, `games.css`, `img/fiesta/dialogo467/`, `tools/fiesta-dialogo467.js`, `tools/fiesta-dialogo467.html` y la galería. [Pruebas y comparativa](docs/revision/fiesta-rostros467/).
+
+2.700 conversaciones y 108 llegadas simuladas a 30/60/120 Hz. Pruebas de las 253 plazas en 83 modalidades de mesa. Capturas en Chromium de Kinkaku-ji y Matcha. El panel de prueba reprodujo sus cinco ejemplos y ambas voces en el saludo, sin errores de consola.
+
+**Para Claude.** Base en `codex/fiesta-sala467`. Verificar la lectura del marcador y la sincronización en Safari físico, con altavoz y mando Bluetooth. Revisar las poses con todos los tamaños de texto del sistema. Mantener la versión hasta integrar la serie.
+
+## 2026-12-29 · [PR #1007](https://github.com/bregmar/Kotodama/pull/1007) · Fiesta · Afinar los 35 juegos de Shibuya y corregir la simetría de Vetas gemelas
+
+- Los 18 juegos pendientes reciben ajustes propios y los otros 17 una segunda pasada de mecánicas, escenarios o señales.
+- Bici comprueba el cruce real antes del premio doble. Pareja relámpago resuelve la defensa compartida y Rayo del puerto anticipa el rebote.
+- Se corrigen la patrulla de los oni, el desempate de salidas y la reposición de cristales en Vetas gemelas. Los retratos reaccionan a lo que sucede en cada juego.
+
+Cambian `fiesta-arcade-juegos.js`, `fiesta-arcade-mina.js`, `fiesta-arcade-paisajes.js`, `fiesta-arcade-pista.js`, `fiesta-arcade-sala.js`, las pruebas `tools/fiesta-arcade467.js`, `.py`, `tools/fiesta-vetas467.js` y la galería. [Pruebas y comparativa](docs/revision/fiesta-arcade467/).
+
+560 partidas con CPU por revisión, 70 partidas con entradas simuladas de mando, 35 salas en tres tamaños y 4.314 pares de decisiones de IA en espejo. Con 96 semillas distintas, la diferencia media en Vetas pasó de 2,5 a 0,4 puntos entre equipos tras corregir la simetría.
+
+**Para Claude.** Base en `codex/fiesta-voces467`. Contrastar los empates y la dificultad con familias, en especial las minas y las partidas de invitado en iPad. Mantener la versión hasta integrar la serie.
+
+## 2026-12-29 · [PR #1006](https://github.com/bregmar/Kotodama/pull/1006) · Fiesta · Dar una interpretación propia a la racha, el susto y la remontada
+
+- Ocho gestos vocales con patrones propios para cada uno de los 18 personajes, en dos idiomas.
+- Respuestas a la jugada y al compañero que alternan las grabaciones de Kotodama ya cargadas y la síntesis de cada actor.
+- Énfasis en las sílabas reales del diálogo, sincronizado con la boca. Se preserva el silencio entre voces y la caché limitada.
+
+Cambian `voces.js`, las pruebas `tools/fiesta-emociones467.js` y `.html` y las muestras de revisión en `docs/revision/fiesta-voces467`. Las dos escuchas WAV proceden de la salida del juego y no se añaden a la descarga del usuario. [Pruebas y comparativa](docs/revision/fiesta-voces467/).
+
+Se verificaron 576 señales distintas y 1.008 reacciones sin grabaciones en caché en Chromium. La galería contiene dos audiciones de cuatro personajes y la apertura de la boca sobre la onda de voz.
+
+**Para Claude.** Base en `main`. Contrastar la interpretación con música, altavoces y Bluetooth en dispositivos físicos. La siguiente propuesta conectará los retratos al nuevo matiz de la voz. Mantener la versión hasta integrar la serie.
+
 ## 2026-12-29 · [PR #1005](https://github.com/bregmar/Kotodama/pull/1005) · Publicación de Kotodama 3.3
 
 Esta entrega integra los once PR #994 a #1004 en orden, con las seis mejoras de Fiesta y las cinco sorpresas de los tableros. [Galería y comprobaciones](docs/revision/fiesta-466/README.md). Los cambios incluyen 30 archivos de juego y la subida de `sw.js` y `version.json` a v463.

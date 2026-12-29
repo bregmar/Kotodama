@@ -34,7 +34,7 @@ async function partida(id,fps,modo) {
     tone:nada, sfx:{coin:nada,lose:nada,hit:nada}
   };
   const st={
-    glow:new TH.CanvasTexture({}),cam:new TH.PerspectiveCamera(), camT:new TH.Vector3(),camP:new TH.Vector3(),
+    upd:[],glow:new TH.CanvasTexture({}),cam:new TH.PerspectiveCamera(), camT:new TH.Vector3(),camP:new TH.Vector3(),
     newScene:()=>new TH.Scene(), setScene(sc){this.s=sc;},
     look(at,d,h){
       this.camT.copy(at).add(new TH.Vector3(0,h*(this.portrait?1.25:1),d*(this.portrait?1.3:1)));
@@ -65,6 +65,7 @@ async function partida(id,fps,modo) {
       }
       for(let i=1;i<=46*fps;i++){
         if(i%fps===0) vista(i/fps);
+        for(const actualizar of st.upd)actualizar(i/fps,1/fps);
         if(f(i/fps,1/fps)) return;
         if(i%fps===0||i===1){
           const pie=humano.position.clone().project(st.cam);

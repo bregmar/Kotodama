@@ -262,6 +262,8 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
           st.burst(p.mon.position.clone().setY(yL(o.i) + .9), ['#e4d29c', '#c49a52', '#fff'], 16, { spd: 3 }); p.stars.visible = true; tg.set(o.i, tagOf(p)); }
         if (!o.hit && !o.scored && sale <= dt) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); st.grada?.dar(o.i,perf?'triunfo':'alegria'); p.pts += perf ? 2 : 1;
             if (o.center) { p.centers++; C.tone(1648, .14, .1, 'sine', .045); }
+            // Aros de barril en cada salto perfecto. La racha ensancha el arco.
+            if (perf) G.FZ_HUELLA?.(st,o.i,p.mon,'M-9-11Q-15 0-9 11H9Q15 0 9-11ZM-9-5H9M-9 5H9Z','#d97929',4,1.44+Math.min(.65,p.combo*.13),.15,.31);
             p.combo++; p.best = Math.max(p.best, p.combo); C.tone(perf ? 880 : 660, 0, .08, 'sine', .04); if (perf) { C.tone(1320, .07, .1, 'sine', .04); st.burst(p.mon.position.clone().setY(yL(o.i) + p.y + 1.2), ['#ffd23a', '#fff'], 10, { spd: 2.2 }); } tg.set(o.i, tagOf(p)); } }
         if (o.x > XR + 1) { o.done = true; o.b.visible=false; libres.push(o.b); } });
       P.forEach((p, i) => { p.stun -= dt; p.inv -= dt;
@@ -279,6 +281,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
           p.fase = fase;
           tg.set(i, fase ? '<b style="color:#31224b">' + p.pts + '</b> · ' + fase : tagOf(p));
         }
+        tg.guia?.(i,p.guia.visible ? 1-p.proximo/1.18 : null,1-.5/1.18,1-.24/1.18);
         p.shade.scale.setScalar(1 - p.y * .22); p.shade.material.opacity = .36 - p.y * .13;
         p.mon.visible = p.inv > 0 && p.stun <= 0 ? Math.floor(t * 14) % 2 === 0 : true;
         if (p.stun > 0) { p.stars.visible = true; p.stars.position.set(PX, yL(i) + p.hh + .15, zL(i)); p.stars.children.forEach((s, k) => { if (!s.isSprite) return; const a = t * 7 + k * TAU / 3; s.position.set(Math.cos(a) * .38, Math.sin(a * 2) * .05, Math.sin(a) * .38); s.userData.c.position.copy(s.position); s.userData.c.rotation.set(t * 5, t * 4, 0); }); }
