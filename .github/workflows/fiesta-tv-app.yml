@@ -1,35 +1,14 @@
-name: Fiesta TV en el simulador
+name: Fiesta TV compila para tvOS
 on:
-  push:
-    branches: [claude/project-thread-gmsuw6]
-    paths: ['apple/FiestaTV/**', '.github/workflows/fiesta-tv-app.yml']
+  workflow_dispatch:
+  pull_request:
+    paths: ['apple/FiestaTV/**']
 permissions: { contents: read }
 jobs:
-  sonda:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15, macos-26] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+  compilar:
+    runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: apple, persist-credentials: false }
-      - name: Entorno
-        run: |
-          xcodebuild -version; ls /Applications | grep Xcode; xcrun simctl list runtimes; xcrun simctl list devices available | grep -A9 tvOS
-      - name: Compilar y abrir
-        run: |
-          mkdir -p s/F.app; cp apple/FiestaTV/Prueba/sonda.html s/F.app/
-          cat > s/F.app/Info.plist <<P
-          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>jp.kotodama.sonda</string><key>CFBundleExecutable</key><string>F</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string><key>CFBundleShortVersionString</key><string>1</string><key>MinimumOSVersion</key><string>16.0</string><key>UIDeviceFamily</key><array><integer>3</integer></array><key>UILaunchScreen</key><dict/></dict></plist>
-          P
-          xcrun -sdk appletvsimulator clang -fobjc-arc -fmodules -target $(uname -m)-apple-tvos16.0-simulator apple/FiestaTV/App/main.m -framework UIKit -framework Foundation -o s/F.app/F
-          codesign -s - --force s/F.app
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'tvOS' in k for x in d[k]][-1])")
-          xcrun simctl boot $id; xcrun simctl bootstatus $id -b | tail -2
-          xcrun simctl install $id s/F.app
-          for m in -wk -uiweb; do
-            (xcrun simctl launch --console-pty --terminate-running-process $id jp.kotodama.sonda $m > s/log$m.txt 2>&1 &) ; sleep 30
-            xcrun simctl io $id screenshot s/cap$m.png; echo "== $m"; grep KTV s/log$m.txt || tail -20 s/log$m.txt
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'sonda-${{ matrix.os }}', path: 's/*.*' }
+      - run: xcodebuild -project apple/FiestaTV/FiestaTV.xcodeproj -scheme FiestaTV -configuration Release -sdk appletvos -destination 'generic/platform=tvOS' CODE_SIGNING_ALLOWED=NO build
