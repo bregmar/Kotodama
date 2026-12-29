@@ -6,6 +6,26 @@ Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en su
 
 Para Claude queda revisar el movimiento del pelaje en Safari físico con calidad adaptativa y la iluminación nocturna de Shibuya. [Pruebas y capturas](docs/revision/fiesta-seda461/README.md)
 
+## 2026-12-29 · [PR #962](https://github.com/bregmar/Kotodama/pull/962) · Fiesta · Tengu, parejas, rivalidades y desenlaces
+
+Ajusté el bajo, la articulación de las alas y el saludo de Tengu. Las mismas 205.380 muestras pasan de 13 estiramientos a cero. En 13.559.700 mediciones de aristas únicas pasaron de 733 a cero y en las 3.389.925 del modo de victoria, de 30.620 a cero. La prueba de muñecas mantiene el límite anterior. Los dedos siguen el hueso de la mano.
+
+En fiesta-resultados.js y caras.js las parejas se reconocen, levantan la mano libre y se abrazan cuando su anatomía lo permite. La insignia de los rivales florece por cruces. El retrato distingue victoria, segundo puesto, derrota, empate y primera victoria tras varias derrotas. Las pruebas de 19 perfiles, la documentación y las comparativas con 2.54 están en tools y docs/revision/fiesta-gesto461.
+
+Para Claude queda validar las celebraciones, los accesorios y la duración percibida en iPhone y iPad físicos, también con el movimiento reducido y al interrumpir la toma con Seguir. No cambié la versión ni la caché.
+
+## 2026-12-29 · [PR #961](https://github.com/bregmar/Kotodama/pull/961) · Fiesta · Ritmo familiar, marcadores y segunda cámara
+
+Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
+
+Comprobé el acceso y el restablecimiento en 83 juegos, dos pasadas por 87 distribuciones de Arcade, ocho encuadres 3D y muestras aceleradas en Chromium. Hay 14 capturas en docs/revision/fiesta-juegos461. Para Claude queda comparar con familias la comprensión y la dificultad, y verificar en Safari con iPhone e iPad, sonido, tacto y mandos. No se cambia la versión.
+
+## 2026-12-29 · [PR #960](https://github.com/bregmar/Kotodama/pull/960) · Fiesta · Risas, asombro, protestas y respuesta del público
+
+Los 18 personajes alternan tomas del guion en español e inglés con respuestas sintetizadas para cada voz. Tanuki distingue preguntas y exclamaciones. El zorro varía sus escapadas. La grada acompaña remontadas, récords y descubrimientos, comparte las palmas del premio y cede volumen al diálogo.
+
+Se probaron 216 combinaciones en Chromium, 288 jugadas y 25 series de ovaciones sin aumentar el número de muestras. Capturas y tres audios en docs/revision/fiesta-voces461. Queda probar la mezcla con música y auriculares Bluetooth en Safari físico durante 25 rondas.
+
 ## 2026-12-29 · [PR #959](https://github.com/bregmar/Kotodama/pull/959) · Fiesta · El barrio celebra las hazañas de la mesa
 
 Los diez barrios responden con una figura propia y los vecinos se giran hacia el protagonista. Una remontada tiene prioridad sobre la marca de la mesa. Un descubrimiento o un sello puede provocar un saludo breve.
@@ -23,7 +43,6 @@ Para Claude queda repetir en un dispositivo físico con el tablero completo. [Pr
 Tanuki destaca en el álbum la jugada ajustada, la remontada y la anécdota del grupo. La racha conserva el orden de las plazas al cambiar de pareja o reanudar. Revisé la navegación táctil en cuatro vistas y el tratamiento de empates, Arcade y partidas sin grabaciones.
 
 Para Claude queda comprobar en iPad el mando y los casos sin conexión. [Pruebas y capturas](docs/revision/fiesta-recuerdos461/README.md)
-
 
 ## 2026-12-29 · [PR #956](https://github.com/bregmar/Kotodama/pull/956) · Publicación de Fiesta 2.54 (v458)
 
@@ -87,25 +106,11 @@ Integré retratos que reaccionan a las jugadas en las 77 modalidades que faltaba
 
 Verifiqué los 83 registros convencionales con 229 plazas en el sistema nuevo, los 35 Arcade en 87 combinaciones y partidas de muestra en Chromium. Capturas y alcance en docs/revision/fiesta-graderia460. Para Claude quedan la matriz completa en navegador y la prueba en iPhone e iPad físicos con mando, tacto y sonido. No se cambia la versión.
 
-## 2026-12-29 · [PR #961](https://github.com/bregmar/Kotodama/pull/961) · Fiesta · Ritmo familiar, marcadores y segunda cámara
-
-Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
-
-Comprobé el acceso y el restablecimiento en 83 juegos, dos pasadas por 87 distribuciones de Arcade, ocho encuadres 3D y muestras aceleradas en Chromium. Hay 14 capturas en docs/revision/fiesta-juegos461. Para Claude queda comparar con familias la comprensión y la dificultad, y verificar en Safari con iPhone e iPad, sonido, tacto y mandos. No se cambia la versión.
-
 ## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
 
 Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.
 
 Queda probar WebRTC en la red familiar, reconexión física y Safari.
-
-## 2026-12-29 · [PR #962](https://github.com/bregmar/Kotodama/pull/962) · Fiesta · Tengu, parejas, rivalidades y desenlaces
-
-Ajusté el bajo, la articulación de las alas y el saludo de Tengu. Las mismas 205.380 muestras pasan de 13 estiramientos a cero. En 13.559.700 mediciones de aristas únicas pasaron de 733 a cero y en las 3.389.925 del modo de victoria, de 30.620 a cero. La prueba de muñecas mantiene el límite anterior. Los dedos siguen el hueso de la mano.
-
-En fiesta-resultados.js y caras.js las parejas se reconocen, levantan la mano libre y se abrazan cuando su anatomía lo permite. La insignia de los rivales florece por cruces. El retrato distingue victoria, segundo puesto, derrota, empate y primera victoria tras varias derrotas. Las pruebas de 19 perfiles, la documentación y las comparativas con 2.54 están en tools y docs/revision/fiesta-gesto461.
-
-Para Claude queda validar las celebraciones, los accesorios y la duración percibida en iPhone y iPad físicos, también con el movimiento reducido y al interrumpir la toma con Seguir. No cambié la versión ni la caché.
 
 ## 2026-12-29 · [PR #954](https://github.com/bregmar/Kotodama/pull/954) · Fiesta · Gestos del reparto y reacciones entre vecinos
 
@@ -356,12 +361,6 @@ Diez pruebas de Node, revisión WebGL y navegación con mando simulado en cuatro
 ## 2026-12-28 · [PR #878](https://github.com/bregmar/Kotodama/pull/878) · Fiesta · Gestos de conversación, saludos, trajes y voz por personaje
 
 Personaliza los gestos y la respuesta de la boca, corrige el encuentro de palmas, hocicos y alas, y adapta la ropa y las insignias a los distintos cuerpos. Ensayos de silueta, vestuario, contactos y voces en Chromium y pruebas de regresión de los personajes. Pendiente de validación. Revisar telas en movimiento y sincronización de voz con altavoces y auriculares en iOS.
-
-## 2026-12-29 · [PR #960](https://github.com/bregmar/Kotodama/pull/960) · Fiesta · Risas, asombro, protestas y respuesta del público
-
-Los 18 personajes alternan tomas del guion en español e inglés con respuestas sintetizadas para cada voz. Tanuki distingue preguntas y exclamaciones. El zorro varía sus escapadas. La grada acompaña remontadas, récords y descubrimientos, comparte las palmas del premio y cede volumen al diálogo.
-
-Se probaron 216 combinaciones en Chromium, 288 jugadas y 25 series de ovaciones sin aumentar el número de muestras. Capturas y tres audios en docs/revision/fiesta-voces461. Queda probar la mezcla con música y auriculares Bluetooth en Safari físico durante 25 rondas.
 
 ## 2026-12-29 · [PR #950](https://github.com/bregmar/Kotodama/pull/950) · Fiesta · Voces del reparto, Tanuki y respuestas de jugada
 
