@@ -48,11 +48,10 @@
   menu();
   // ?auto: arranca sola una partida de la compu. Sirve para medir la fluidez en un aparato sin tocar nada.
   if (/[?&]auto\b/.test(location.search)) {
-    G.FZ_PLAZAS = () => []; const pasos = ['#fjJ', '#ok', '#go', '#go']; let n = 0, listo = 0;
-    const t = setInterval(() => {
-      if (n >= pasos.length) return clearInterval(t);
-      const b = document.querySelector(pasos[n]); if (!b || (n === 3 && !document.querySelector('[data-r]'))) { listo = 0; return; }
-      if (++listo < 3) return; listo = 0; n++; b.click();
+    let n = 0; const t = setInterval(() => {
+      const q = (x) => document.querySelector(x), ult = q('[data-r]'), b = ult ? q('#go') : q('#go') || q('#ok') || q('#fjJ');
+      if (!b) { n = 0; return; } if (++n < 3) return; n = 0; if (ult) clearInterval(t);
+      b.click();
     }, 1000);
   }
   T.press(app, () => { });
