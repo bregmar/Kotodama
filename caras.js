@@ -486,7 +486,7 @@
     // Un único valor por grupo, con los mismos materiales y texturas.
     let gota = 0, mareo = 0, chispa = 0, edadGota = 0;
     const mezclar = (v, activo, paso) => cl(v + (activo ? paso : -paso), 0, 1);
-    return { tick: (dt, list, fiesta, suave) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
+    return { tick: (dt, list, fiesta, suave, matiz) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
       on(F.vein, has('vein')); if (has('vein')) { const k = 1 + .22 * Math.abs(Math.sin(t * 9)); F.vein.scale.setScalar(F.vein.userData.s * k); }
       const paso = suave ? dt * 9 : 1;
       if (!gota) edadGota = 0;
@@ -500,11 +500,19 @@
       }
       on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
       if (fiesta) {
-        const target = has('blush') ? (fiesta === 'neko' || fiesta === 'zumian' ? .14 : .24) : 0;
+        const base = has('blush') ? (fiesta === 'neko' || fiesta === 'zumian' ? .14 : .24) : 0;
+        const target = Math.min(.42,base+(matiz?.calor||0));
         blush += (target - blush) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 9));
         for (const cheek of F.blush) {
           cheek.visible = blush > .01;
-          cheek.material.opacity = blush;
+          const lado=cheek===F.blush[0]?1:-1;
+          cheek.material.opacity = blush*(1+lado*(matiz?.x||0));
+          if(cheek.visible){
+            // La misma rejilla bajo el ojo. No cambia el contorno de la
+            // mejilla ni se añade ninguna lámina delante del hocico.
+            const luz=matiz?.luz||0;
+            cheek.material.color.setRGB(1, (matiz?.calor ? .89 : 1)+.18*luz, 1-.36*luz);
+          }
         }
       } else on(F.blush, has('blush'));
       mareo = mezclar(mareo, has('stars'), paso);
@@ -633,13 +641,15 @@
       sh.uniforms.uFzPremio = luz.premio;
       sh.uniforms.uFzTono = luz.tono;
       sh.uniforms.uFzActitud = luz.expresion;
+      sh.uniforms.uFzAnimo = luz.animo;
       sh.vertexShader = 'attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;');
-      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
             vec2 q = vFzIris.xy;
             vec2 p = q - uFzOjo.xy;
+            p.x-=sign(vFzIris.z)*uFzAnimo.y;
             float d = length(p);
             float aro = smoothstep(.43,.61,d-uFzFoco) * (1. - smoothstep(.75,.94,d));
             float luz = smoothstep(-.03, .83, -p.y);
@@ -676,6 +686,13 @@
             tinta*=1.-.31*retoFz*superior;
             float brilloFz=1.-smoothstep(.018,.076,abs(h.y-.37+.52*h.x));
             tinta+=brilloFz*vec3(.47,.36,.14)*risaFz*(1.-smoothstep(.04,.36,ventana));
+            // Una media luna cálida al recibir un objeto. Con el párpado
+            // entornado, la sombra avanza por la córnea sin pisar la piel.
+            float albaFz=max(0.,uFzAnimo.x);
+            float sombraFz=max(0.,-uFzAnimo.x);
+            float lunaFz=aro*smoothstep(.1,.65,-p.y);
+            tinta+=lunaFz*(vec3(.72,.36,.07)*albaFz+vec3(.11,.23,.64)*sombraFz);
+            tinta*=1.-.35*uFzAnimo.z*smoothstep(.09,.66,q.y);
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
             outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z);
           }
@@ -845,6 +862,104 @@
       return r;
     };
   };
+  // Tiempo de reacción, calor de la cara, amplitud de la mirada y recogida
+  // del párpado. El monje conserva los ojos cerrados de su pintura.
+  const miradaViva = {
+    neko:     [1.19,.64,1.15,.93], kitsune:   [1.13,.96,1.08,.76],
+    kodama:   [ .89,.80, .92,.72], kappa:     [1.07,.91, .84,.87],
+    ryu:      [ .97,.86, .94,.76], inoshishi: [1.02,.95, .82,.85],
+    komaa:    [1.12,.87, .99,.94], komaun:    [ .92,.81, .72,.67],
+    raijin:   [1.15,.78, .99,.77], geisha:    [ .90,.71, .84,.86],
+    tengu:    [ .97,.56, .64,.77], samurai:   [1.05,.74, .72,.78],
+    zumian:   [ .81,.61, .76,.66], monje:     [ .80,.71, .60,0],
+    fenix:    [1.08,.79, .88,.86], grulla:    [ .94,.68, .83,.71],
+    buda:     [ .83,.51, .62,0]
+  };
+  // Un estado por copia de la ficha. El azar local tampoco consume tiradas
+  // del tablero y la secuencia solo cambia al comenzar otra reacción.
+  function matizar(id,semilla) {
+    const perfil=miradaViva[id];
+    if(!perfil)return null;
+    const [ritmo,tono,curiosidad,cierre]=perfil;
+    let sem=(semilla*997 + id.charCodeAt(0)*149 + id.length*181)>>>0;
+    const variar=()=>((sem=(Math.imul(sem,1664525)+1013904223)>>>0)/4294967296);
+    let anterior='',edad=0,lado=1,energia=1,pausa=2+variar()*3,gesto=0;
+    const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0};
+    return (dt,cur,r,cerca,libre,habla)=>{
+      const gana=cur==='happy'||cur==='smile'||cur==='win'||cur==='ilusion';
+      const pena=cur==='sad'||cur==='cry';
+      const atento=cur==='focus'||cur==='angry'||cur==='effort';
+      const sorpresa=cur==='shock'||cur==='wow';
+      const entrega=r?.sorpresa!=null && !r.encuentro;
+      const triste=entrega?r.pierde||r.pena>0:pena||r?.consuelo>.14;
+      const evento=entrega?(triste?'pierde':r.sello?'sello':r.objeto?'objeto':'moneda'):
+        r?.dialoga?'charla':cerca?'saludo':triste?'pena':gana?'gana':sorpresa?'asombro':atento?'reto':'';
+      if(evento!==anterior || (entrega&&r.fase!=null&&r.fase<gesto-.05)){
+        anterior=evento;edad=0;
+        lado=variar()>.5?1:-1;
+        energia=.8+.2*variar();
+        pausa=2+3.6*variar();
+      }
+      gesto=entrega?r.fase||0:0;
+      edad+=dt;
+      const t=entrega && Number.isFinite(r.fase) ? r.fase*(.9+.1*ritmo) : edad*ritmo;
+      const acento=sm(.01,.13,t)-sm(.14,.34,t);
+      const eco=sm(.14,.36,t)-sm(.41,.68,t);
+      const suspiro=sm(.4,.67,t)-sm(.74,1.08,t);
+      const testigo=entrega&&!r.propio;
+      const fuerza=energia*(testigo?.48:1);
+      const penaCara=triste?(entrega?r.pena||0:r?.consuelo||eco+.53*suspiro):0;
+      const gozo=triste ? 0 : entrega ? r.sonrisa||0 : r?.risa||((gana||cerca) ? .63*eco+.78*suspiro : 0);
+      const ve=entrega?r.sorpresa:acento;
+      let x=0,y=0,parpado=0,calor=0,foco=0,luz=0;
+      if(evento){
+        if(triste) {
+          // La moneda cae. Primero la sigue, luego mira un instante hacia
+          // un lado, toma aire y vuelve a buscar al otro jugador.
+          x=lado*.093*eco;
+          y=.07*ve-.112*penaCara+.073*suspiro;
+          parpado=.18*penaCara+.19*eco;
+          calor=.12*ve+.13*penaCara;
+          foco=-.079*ve+.091*penaCara;
+          luz=-penaCara;
+        } else if(atento&&!entrega&&!cerca){
+          foco=-.109*eco-.052*suspiro;
+          parpado=.13*eco;
+          y=-.05*eco+.024*suspiro;
+        } else {
+          // El destello tira del ojo un instante antes que la sonrisa.
+          // Al sostener el objeto los dos ojos convergen ligeramente.
+          const objeto=entrega&&r.objeto;
+          y=.083*ve+(objeto?-.084:.055)*eco-.045*suspiro;
+          x=lado*(objeto?.079:.043)*suspiro;
+          foco=.13*ve+.075*gozo-(objeto?.09:0)*eco;
+          calor=gozo*(r?.sello ? .39 : .31)+.06*eco;
+          parpado=(objeto?.145:.105)*suspiro;
+          luz=.67*ve+.74*gozo;
+        }
+      }else if(libre&&!habla){
+        // Mirada de reojo ocasional, con una corrección breve en lugar
+        // de un recorrido sinusoidal perpetuo. Cede al llegar un objetivo.
+        pausa-=dt*ritmo;
+        if(pausa<=0){
+          const u=-pausa;
+          const busca=sm(0,.07,u)-sm(.30,.52,u);
+          x=lado*.097*busca;
+          y=.034*busca-.032*(sm(.16,.21,u)-sm(.25,.46,u));
+          foco=.056*busca;
+          if(u>.72){pausa=2.1+4.2*variar();lado=variar()<.41?lado:-lado;}
+        }
+      }
+      const k=1-Math.exp(-dt*ritmo*22);
+      m.x+=(x*fuerza*curiosidad-m.x)*k;m.y+=(y*fuerza*curiosidad-m.y)*k;
+      m.foco+=(foco*fuerza-m.foco)*k;
+      m.mirada+=((entrega&&r.objeto ? .031*gozo*fuerza : 0)-m.mirada)*k;
+      m.luz+=(luz*fuerza-m.luz)*k;
+      m.parpado+=(parpado*cierre*fuerza-m.parpado)*k;
+      m.calor+=(calor*tono*fuerza-m.calor)*(1-Math.exp(-dt*ritmo*(calor>m.calor?8:3.7)));
+      return m;
+    };
+  }
   const rasgos = {
     neko: [.54, .82, .66, .75], kitsune: [.61, .73, .61, .80],
     tengu: [.34, .69, .52, 0], ryu: [.32, .74, .51, .65],
@@ -902,7 +1017,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            premio:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
+            premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -923,6 +1038,7 @@
       const ear = ears[opt.key], born = performance.now();
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
+      const sentir=dinamica && localStorage.kFzFirmas!=='0' && matizar(voice,born + root.id);
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
         saludoEquipo(t,lado,abrazo=0,venia=0) {
@@ -1422,6 +1538,14 @@
             WT[4] *= perfil[2];
             WT[jaw] *= perfil[3];
           }
+          const emocion=suave&&sentir&&sentir(dt,cur,recibo,encuentro||saludo,
+            !turno&&!reto&&!pausa&&!paso&&!ruta&&!mirada?.giro&&!dado&&cur==='idle',opening!=null);
+          if(emocion){
+            if(!CL&&cur!=='sleep'&&cur!=='hurt'&&cur!=='cry'){
+              WT[0]+=emocion.parpado*(1-WT[0])*(1-WT[1]);
+              adelanto+=emocion.x; alturaVista+=emocion.y;
+            }
+          }
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0;
           // Un golpe o una risa en pleno parpadeo no debe reabrir los ojos
@@ -1489,7 +1613,7 @@
             }
           }
           if (!fiesta) show(MW ? f.o : f.o0 != null ? f.o0 : f.o);
-          FX.tick(dt, f.fx, voice, suave);
+          FX.tick(dt, f.fx, voice, suave, emocion);
           if (pupila) {
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
@@ -1499,7 +1623,8 @@
               .104*reflejo - .153*baja + alturaVista +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
-            const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;
+            const foco = suave ? cl(.089*W[4] + .056*W[1] - .078*W[3]+(emocion?.foco||0),-.144,.15) : 0;
+            pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);
             pupila.foco.value += (foco-pupila.foco.value) * k;
             o.x += (x-o.x) * reaccion;
             o.y += (y-o.y) * reaccion;

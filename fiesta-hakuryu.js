@@ -161,10 +161,11 @@
     if (L) for (let j=0; j<L.idx.length; j++) uv[4*L.idx[j]+2] *= 1 - smooth(L.w[j]*2.8);
     return new (T().Float32BufferAttribute)(uv, 4);
   }
-  const nacar = (mat,capa) => {
+  const nacar = (mat,capa,iris) => {
     mat.userData.rim = 1;
     mat.customProgramCacheKey = () => capa ? 'hakuManto' : 'hakuNacar2';
     mat.onBeforeCompile = sh => {
+      sh.uniforms.uHakuAnimo=iris;
       if(capa){
         sh.uniforms.uTejido={value:capa.mapa};
         sh.uniforms.uSeco=capa.seco;
@@ -172,7 +173,7 @@
       }
       sh.vertexShader = 'attribute vec4 placa; varying vec4 vPlaca;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlaca = placa;');
-      sh.fragmentShader = 'varying vec4 vPlaca;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform vec3 uHakuAnimo; varying vec4 vPlaca;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 tinta = diffuseColor.rgb;
           float oro = smoothstep(.06,.26,tinta.r-tinta.b);
@@ -219,9 +220,16 @@
           float halo = 1.-saturate(dot(normal,geometryViewDir));
           outgoingLight += halo * halo * mix(vec3(.085,.16,.23),vec3(.25,.092,.012),oro);
           // Reflejo en el iris al volver la cabeza hacia la luz.
-          float destello = smoothstep(.93,.995,dot(normal,vec3(-.256,.421,.87)));
-          outgoingLight += vPlaca.w * (vec3(.29,.18,.05)*smoothstep(.22,.65,tinta.r)
-            + vec3(.87,.91,1.)*destello);
+          if (vPlaca.w > .001) {
+            vec3 luz = normalize(vec3(-.256+uHakuAnimo.x,.421+uHakuAnimo.y,.87));
+            float destello = smoothstep(.93,.995,dot(normal,luz));
+            float sombra = 1.-smoothstep(.20,.50,tinta.g);
+            vec3 anillo = vec3(.29,.18,.05)+sombra*(vec3(.27,.052,0.)*max(0.,uHakuAnimo.z)
+              + vec3(-.23,.07,.53)*max(0.,-uHakuAnimo.z));
+            float luna = smoothstep(.10,.38,tinta.b)*sombra*(.5+.5*uHakuAnimo.z);
+            outgoingLight += vPlaca.w * (anillo*smoothstep(.22,.65,tinta.r)
+              + vec3(.87,.91,1.)*destello*(1.+.43*uHakuAnimo.z)+vec3(.087,.26,.33)*luna);
+          }
           #include <opaque_fragment>`);
       G.FZ_LOOK?.luzPersonaje?.(sh);
     };
@@ -245,6 +253,15 @@
   const mon = async (h = 1.4) => {
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
+    // Cada ejemplar posee su mirada. Siguen compartidos el programa,
+    // las texturas y los atributos de la piel en reposo.
+    const iris={value:new TH.Vector3()};
+    let capa=null;
+    const vestir=mat=>{
+      if(mesh.material!==R.mat) mesh.material.dispose();
+      mesh.material=mat;
+      if(mesh.geometry.attributes.placa)nacar(mat,capa,iris);
+    };
     // La espalda se curva en CPU. Conservar el dibujo UV y suavizar solo el reflejo.
     if (localStorage.kFzPlush !== '0') {
       if (!R.satin) {
@@ -252,17 +269,12 @@
         R.satin.roughness = .86; R.satin.metalness = 0;
         R.satin.metalnessMap = null;
         R.placas = escamas(R);
-        nacar(R.satin);
       }
       mesh.geometry.setAttribute('placa', R.placas);
-      mesh.material = R.satin;
+      vestir(R.satin.clone());
       g.userData.manto = mapa => {
-        // El satén se comparte en las figuras sin ropa. El uniforme del
-        // baño y el del tejido pertenecen exclusivamente a esta figura.
-        const capa={mapa,seco:{value:1}};
-        const mat=R.satin.clone();
-        nacar(mat,capa);
-        mesh.material=mat;
+        capa={mapa,seco:{value:1}};
+        vestir(R.satin.clone());
         g.userData.seco=capa.seco;
       };
     }
@@ -322,6 +334,16 @@
       // La respiración del reto abre la mandíbula al soltar la brasa.
       // El sonido conserva la prioridad y el cuello sigue su resorte.
       const reto=g.userData.frenteFiesta;
+      // El brillo alcanza el borde del ojo antes de que gire el
+      // cuello. Usa la mirada del tablero, el premio o la pose de podio.
+      const ojo=iris.value, actual=mirada?.recibe;
+      const emocionOjo=emocion&&t<hasta ? emocion : (act&&ANIMO[REACCION[act.n]])||fija||ANIMO[mirada?.cara];
+      const animo=actual ? (actual.sonrisa||actual.risa||0)-(actual.pena||actual.consuelo||0) : reto?.risa||6*(emocionOjo?.[0]||0);
+      const velo=(actual?.sorpresa||0)+(reto?.atento||0);
+      const sigue=1-Math.exp(-dt*16);
+      ojo.x+=(.29*Math.tanh(3*(mirada?.giro||reto?.mira||0))-ojo.x)*sigue;
+      ojo.y+=(.17*velo+.098*animo+.36*(mirada?.alto||0)-ojo.y)*sigue;
+      ojo.z+=(Math.tanh(1.6*animo+.71*velo)-ojo.z)*sigue;
       sesgo*=Math.exp(-dt*9);
       if(reto){
         saludo+=(.13*reto.atento-.15*reto.pulso+.07*reto.risa-saludo)*(1-Math.exp(-dt*7));
@@ -686,10 +708,10 @@
     let seen = 0, last = 0, run = false; const loop = (now) => { if (now - seen > 400 || !g.parent) { run = false; last = 0; return; } const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now; try { tick(dt); } catch (e) { console.warn('hakuryu', e); } requestAnimationFrame(loop); };
     mesh.onBeforeRender = () => { seen = performance.now(); if (!run) { run = true; requestAnimationFrame(loop); } };
     const startAct = (n, secs) => { if (n === 'idle' || n === 'walk' || n === 'run') { act = null; return; } act = { n, t0: t, d: secs || ACT[n] || 2 }; if (K.VOZ) try { K.VOZ.act('hakuryu', n, g); } catch (e) { } };
-    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); mesh.material = mesh.material.clone(); if (mesh.geometry.attributes.placa) nacar(mesh.material); mesh.material.transparent = true; mesh.material.depthWrite = true; };
+    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); vestir(mesh.material.clone()); mesh.material.transparent = true; mesh.material.depthWrite = true; };
     Object.assign(g.userData, {
       act: (n, secs) => startAct(n, secs), mood, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
-      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
+      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { if(mesh.material!==R.mat)mesh.material.dispose(); mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
       snap: (tt = 2) => { init = false; for (let k = 0; k < Math.round(tt * 60); k++) tick(1 / 60); } }); // arma la pose sin esperar (fotos, selección)
     // primera pose ya enroscada (la caja de medidas no queda como dragón recto)
     try { g.updateMatrixWorld(true); const keep = g.parent; const tmpP = new TH.Group(); tmpP.add(g); for (let k = 0; k < 90; k++) tick(1 / 60); tmpP.remove(g); if (keep) keep.add(g); } catch (e) { console.warn('hakuryu pose', e); }
