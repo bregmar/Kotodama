@@ -1,6 +1,6 @@
 # Registro de Codex
 
-## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Medición de partidas largas desde la pausa
+## 2026-12-29 · [PR #955](https://github.com/bregmar/Kotodama/pull/955) · Fiesta · Medición de partidas largas desde la pausa
 
 Añadí un registro opcional en Pausa → Estabilidad. Conserva los últimos 32 intentos en el dispositivo y separa las reanudaciones y las salidas voluntarias. Pasaron las pruebas de cálculo, almacenamiento, mando simulado, tacto, pérdida de imagen y recuperación.
 
