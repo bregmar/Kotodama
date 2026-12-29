@@ -1,7 +1,7 @@
 ## Cambios
 
 - `fiesta-arcade-sala.js` muestra el rostro de cada participante al lado de los puntos. En las palas anticipa el cruce con la línea de fondo y distingue una parada de un punto perdido. En las minas avisa de la cercanía de un guardián.
-- `fiesta-pixel-reparto.js` añade atención, alivio y un gesto asimétrico de Tengu. El personaje de la galería y el círculo cambian a la vez.
+- `fiesta-pixel-reparto.js` añade atención, alivio y un gesto asimétrico de Tengu. El encuadre acerca las caras un 27 % y deja asomar las orejas por arriba. Las reacciones al perder incluyen ojos muy abiertos, cejas de enfado, lágrimas y sudor según el personaje. El personaje de la galería y el círculo cambian a la vez.
 - `fiesta-arcade.css` conserva el espacio de cada marcador y las zonas de toque. `tools/fiesta-circulos458.js` compara las partidas con y sin lectura de los gestos.
 
 ## Pruebas

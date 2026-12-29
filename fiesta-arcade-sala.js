@@ -130,10 +130,12 @@ function retratos(c,A,q,modo,final,reducido){
   if(c.clave===clave)return;
   c.clave=clave;
   const acerca=c.cara,entero=c.entero;
-  acerca.clearRect(0,0,36,36);entero.c.clearRect(0,0,48,50);
+  acerca.clearRect(0,0,36,41);entero.c.clearRect(0,0,48,50);
   const tiempo=parpadeo?1.75:0;
-  if(G.FZ_PIXEL?.pintar)G.FZ_PIXEL.pintar(acerca,q.pj,18,43,44,pose,tiempo);
-  else pincel(acerca).pj(q,18,41,40,pose,tiempo);
+  // Acercar el rostro y compensar la posición al agachar la cabeza.
+  // El cuerpo entero sigue visible en la galería, a su escala habitual.
+  if(G.FZ_PIXEL?.pintar)G.FZ_PIXEL.pintar(acerca,q.pj,17,56-(pose==='perder'?3:0),56,pose,tiempo);
+  else pincel(acerca).pj(q,18,46,40,pose,tiempo);
   entero.pj(q,24,46,40,pose,tiempo);
   c.el.dataset.gesto=pose;
 }
@@ -193,9 +195,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
     const retrato=document.createElement('canvas');
     retrato.width=48;retrato.height=50;
     const dibujo=pincel(retrato.getContext('2d'));
-    const cara=document.createElement('canvas');
-    cara.className='fxa-cara';cara.setAttribute('aria-hidden','true');
-    cara.width=cara.height=36;d.prepend(cara);
+    const aro=document.createElement('span'),cara=document.createElement('canvas');
+    aro.className='fxa-cara';aro.setAttribute('aria-hidden','true');
+    cara.width=36;cara.height=41;aro.append(cara);d.prepend(aro);
     const tarjeta={el:d,pts:d.querySelector('b'),entero:dibujo,cara:cara.getContext('2d')};
     retratos(tarjeta,partida,q,'cuenta',null,reducido);
     $('.fxa-galeria').append(retrato);
