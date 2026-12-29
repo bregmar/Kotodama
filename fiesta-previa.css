@@ -568,3 +568,45 @@
 }
 .fz-mp-h:has(.fz-mp-mas:not([hidden])) span{font-size:clamp(17px,4.8vw,34px)}
 @media(max-height:500px),(max-width:500px){.fz-mp-tt:has(.fz-mp-mas:not([hidden])){top:-9px}}
+
+/* Solo se ven durante la cuenta. El tablero y los mandos siguen recibiendo eventos. */
+.fz-sitios{
+  position:absolute;inset:0;container-type:size;pointer-events:none;user-select:none;
+  z-index:6;text-align:center;overflow:hidden;
+}
+.fz-sitio{
+  position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:0;
+  color:#fff9da;font:900 clamp(10px,2.25cqw,22px)/1.12 system-ui,sans-serif;
+}
+.fz-sitio-aro{
+  position:relative;border-radius:50%;width:min(8.8cqw,13.8cqh,82px);aspect-ratio:1;
+  box-sizing:border-box;border:2px solid #fff6db;
+  box-shadow:0 0 0 2px var(--tono),0 0 0 4px #28183a,0 .22em .32em #14082494;
+  background:radial-gradient(circle at 42% 34%,#fff7be,var(--tono) 67%,#331645);
+}
+.fz-sitio-aro img{
+  position:absolute;left:0;top:-6%;width:100%;height:106%;object-fit:contain;
+  border-radius:0 0 50% 50%;transform-origin:50% 90%;
+}
+.fz-sitio-aro[data-busto=hakuryu] img{width:94%;left:3%;top:0;height:100%}
+.fz-sitio-aro small{position:absolute;bottom:0;right:84%;border-radius:2em;background:#211639;
+  color:#fffbea;padding:.12em .3em;border:2px solid var(--tono);font:inherit;font-size:.8em}
+.fz-sitio strong{
+  position:relative;max-width:20cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  background:#211639;border:2px solid var(--tono);border-radius:1em;
+  font:inherit;padding:.14em .52em;margin-top:.06em;box-shadow:0 2px #160e32;
+}
+.fz-sitio[data-dir]:not([data-dir=""]):before{
+  content:"";position:absolute;width:0;height:0;border:.34em solid transparent;
+  border-top:.57em solid var(--tono);filter:drop-shadow(0 1px 1px #160e32)
+}
+.fz-sitio[data-dir=abajo]:before{top:103%}
+.fz-sitio[data-dir=arriba]:before{bottom:111%;transform:rotate(180deg)}
+.fz-sitio[data-dir=izquierda]:before{right:106%;top:41%;transform:rotate(90deg)}
+.fz-sitio[data-dir=derecha]:before{left:106%;top:41%;transform:rotate(-90deg)}
+@media(prefers-reduced-motion:no-preference){
+  .fz-sitio-aro{animation:fzApareceAro .38s both}
+  .fz-sitio-aro img{animation:fzSaludoAro 1.25s .27s both}
+  @keyframes fzApareceAro{from{transform:translateY(.35em) scale(.85);opacity:0}68%{transform:translateY(-.1em) scale(1.045)}}
+  @keyframes fzSaludoAro{0%,100%{transform:none}27%{transform:rotate(-7deg)}64%{transform:rotate(4deg)}}
+}

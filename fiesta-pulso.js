@@ -515,7 +515,11 @@
     try {
       ({off,caja}=controles(C,ov,pl,toque));
       pintar();st.upd.push(cuadro);
-      await C.countdown();
+      const quitarSitios=G.FZ_UBICAR?.(ov,pl,()=>{
+        const w=st.viewW||st.host.clientWidth,h=st.viewH||st.host.clientHeight;
+        return marcas.map((a,i)=>({x:100*(a.x+a.w*.18)/w,y:100*(a.y+(a.cab||0)+a.h*.55)/h,color:C.COLS[i]}));
+      });
+      try{await C.countdown();}finally{quitarSitios?.();}
       if(soltado||st.dead) return orden();
       activo=st._fzGo=true;
       return await new Promise(resolve=>{terminar=resolve;});

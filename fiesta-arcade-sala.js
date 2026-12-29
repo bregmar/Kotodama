@@ -171,9 +171,25 @@ R.jugar=async function(S,id,indices,opciones={}) {
     reinicios.forEach(f=>f());teclas.clear();retenido.clear();
     for(const e of manuales)Object.assign(e,{a:false,x:0,y:0,toque:false});
   };
+  // El saque es fijo. La demo puede haber terminado en otra esquina.
+  const sitios=()=>partida.p.map(q=>{
+    const color=q.color;
+    if(q.nombreLado){
+      const dir=['abajo','arriba','izquierda','derecha'][q.lado];
+      return q.vertical?{x:q.lado===2?17:83,y:50,dir,color}:
+        {x:q.pos/W*100,y:q.lado===0?76:24,dir,color};
+    }
+    if(q.suelo!=null)return {x:33,y:100*(q.i+.5)/partida.n,dir:'izquierda',color};
+    if(q.bloques)return {x:100*(q.i+.5)/partida.n,y:30,dir:'abajo',color};
+    return {x:q.x<W/2?24:76,y:q.y/H*100,dir:q.x<W/2?'izquierda':'derecha',color};
+  });
+  let quitarSitios;
   const cambiar=m=>{
     modo=m;trans=0;acum=0;root.dataset.m=m;cuenta.textContent='';
     ocultar();instruccion();
+    quitarSitios?.();quitarSitios=null;
+    if(m==='cuenta'&&partida.t===0&&claves[id])
+      quitarSitios=G.FZ_UBICAR?.($('.fxa-filo'),grupo,sitios);
     if(m==='pausa')cuenta.textContent='Pausa';
     if(m==='resultado'){
       res=resultado(partida,indices);continuar.disabled=true;
@@ -185,6 +201,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   };
   function salir(cancelado=false){
     if(fin)return;
+    quitarSitios?.();
     fin=true;cancelAnimationFrame(raf);observador.disconnect();
     if(G.GP_SEL===mando)G.GP_SEL=prev;
     if(st.retoFiesta===root)st.retoFiesta=viejo;
