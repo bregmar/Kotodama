@@ -344,6 +344,11 @@ function caso(bi,op,modo,semilla=0){
     assert.equal(d.muelle,'gatos');
     assert(S.pl.every((p,i)=>p.f===18+i+(premio===2?2-k:0)&&!!p.impulsoRuta===(premio===0)&&!!p.abrigoRuta===(premio===1)));
   }
+  // Los tres bordados y las tres posiciones del dango se combinan.
+  for(const semilla of [2,16,17,18,32,33,34]){
+    const {S}=await excursion(7,semilla,[0,3,0,semilla%3,1,(1+(semilla>>>4))%3,0]);
+    assert.equal(S.mec.pasajes.itinerario.gatos.aciertos,2);
+  }
   for(const [pasos,n] of [[[0,3,2],0],[[0,3,0,0,2],0],[[0,3,0,1,2],1],[[0,3,0,1,1,2],1]]){
     const {S}=await excursion(7,1,pasos);
     assert.equal(S.mec.pasajes.itinerario.gatos.aciertos,n);

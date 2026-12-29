@@ -151,7 +151,7 @@ function preparar(S,i){
     const acierto=semilla%2,billete=acierto?'Billete del sol':'Billete de la luna';
     const destino=semilla%4<2?'Bahía de las medusas':'Puerto de los faroles';
     return {
-      id:'nocturno',acierto,viento:S.pl.some(q=>!q.impulsoRuta),luz:S.pl.some(q=>!q.abrigoRuta),medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%2,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
+      id:'nocturno',acierto,viento:S.pl.some(q=>!q.impulsoRuta),luz:S.pl.some(q=>!q.abrigoRuta),medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%3,bordado:(1+(semilla>>>4))%3,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
       ficha:['夜','El último tren de Shibuya',billete,null,'Andén de medianoche','Próxima parada desconocida'],
       plan:{texto:(calma()?billete+'. ':'Busca el símbolo de tu billete. ')+'Si aciertas, todos ganan 2 fichas.',
         opciones:['Vagón de la luna','Vagón del sol'],bloqueos:[],
