@@ -681,7 +681,9 @@ async function ronda(A){
     if(c.sumi&&!c.sumi.fin&&s.round>c.sumi.inicio)await terminar(A,c.sumi);
     if(!vivo(s))return;
     if(c.dias.tambor===s.round)await taiko(A,c);
-    if(c.dias.tinta===s.round&&vivo(s))await sumi(A,c);
+    // Ginkaku-ji tiene su propia recuperación de color. Las tormentas ya
+    // guardadas se cierran arriba, sin perder sus recompensas.
+    if(c.dias.tinta===s.round&&vivo(s)&&!G.FZ_COLOR?.tablero(s))await sumi(A,c);
     if(vivo(s)){c.r=s.round;A.hud();}
   }finally{s.who=who;s.fastCpu=fastCpu;}
 }

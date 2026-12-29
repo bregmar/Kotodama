@@ -2138,6 +2138,7 @@ class Stage {
     this.neo?.cerrar();
     this.finTravesia?.();
     this.finFeria?.();
+    G.FZ_PIGMENTO?.soltar?.(this);
     this.finCuento?.();
     this.finGoshuin?.();
     this.dead = true;
@@ -2727,7 +2728,16 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
       G.FZ_OIDO?.encuentro?.(S,i,S.pl.indexOf(others[0]));
       await sleep(900); } }
   if (last && !plano) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
-const hopTo = async (i, to, last, salida, contador) => {
+// Pasos normales, reversa y trayectos especiales usan la misma llegada.
+// Un portal pinta solo el destino. Nunca las casillas que se ha saltado.
+const llegadaColor = async (accion,i,to,...args) => {
+  const partida=S;
+  const resultado=await accion(i,to,...args);
+  if(S===partida&&S?.mec?.color?.activo&&S.pl[i].pos===to)await G.FZ_COLOR?.paso(mecA(),i,to);
+  return resultado;
+};
+const hopTo = (i,to,...args) => llegadaColor(saltoTablero,i,to,...args);
+const saltoTablero = async (i, to, last, salida, contador) => {
   const p = S.pl[i], o = p.obj;
   p.out = 0;
   if (o?.userData.act) {
@@ -2802,7 +2812,8 @@ const ask = (html, btns, dis = [], cls = '') => new Promise(res => {
   });
 });
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
-const teleport = async (i, to) => { const p = S.pl[i]; p.out = 0; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
+const teleport = (i,to) => llegadaColor(cruzarPortal,i,to);
+const cruzarPortal = async (i, to) => { const p = S.pl[i]; p.out = 0; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
 // dado 3D giratorio: la criatura salta y lo golpea con la cabeza
 const DIE_COL = { 1: '#e8453c', 2: '#2f7bff', 3: '#9b4dff', '-1': '#25b46a' };
@@ -3592,7 +3603,9 @@ const visitaTemplo = async (i) => {
   if (!yes||S?.pl[i]!==p) return;
   if (SELLO<sello()) G.FZ_CUENTOS.bono(S,i,'sello',sello(),true);
   addF(i, -SELLO, 'sello'); p.sx.lost -= SELLO; p.sx.shrine++; p.lan++; hud(); await sealCine(i);
-  if (S?.bridge) await S.bridge.turn();
+  if (S?.pl[i]!==p)return;
+  if (S.bridge) await S.bridge.turn();
+  if(S?.pl[i]===p&&G.FZ_COLOR?.tablero(S))await G.FZ_COLOR.comprar(mecA(),i);
 };
 // Mario (2026-12-18): la casilla «?» abre la Ruleta del Destino (fiesta-ruleta.js); el jugador la para y aquí se aplica lo que tocó.
 const evApply = async (i, k, x = 1) => { const premio = G.FZ_ECONOMIA.ruleta, p = S.pl[i], others = S.pl.map((q, j) => j).filter(j => j !== i), cheer = () => act(p.obj, 'cheer', 1.6), pick = () => others[ri(others.length)];
@@ -3758,6 +3771,13 @@ const choose = async (i, at, rem = 1) => {
     `<div class="fz-guia"><b style="--route:${sugerida.col}">${sugerida.letter}</b>
       <span>${goal} en ${pasos(guia.pasos)}</span>
       <strong>${guia.coste ? 'Peajes · ' + guia.coste : 'Sin peajes'}</strong></div>` : '';
+  // Comparar sólo hasta el siguiente cruce y contar una vez cada zona.
+  if(G.FZ_COLOR?.activo(S)){
+    for(const o of opts)if(!o.blocked){
+      const n=G.FZ_COLOR.ruta(S,o.path);
+      if(n)o.note+=(n===1?' · 1 zona gris':' · '+n+' zonas grises');
+    }
+  }
   const huellas = o => {
     if(o.blocked || o.path.length<2) return '';
     const marcas=o.path.map((b,j)=>{
@@ -4008,7 +4028,14 @@ const useItem = async (i) => {
   }
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
+  // La llegada por intercambio pertenece a quien gastó el artículo.
+  const salida=p.pos;
+  try{
   if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
+  }finally{
+    if(k==='cambio'&&S===partida&&p.pos!==salida&&!p.out&&S.mec?.color?.activo)
+      await G.FZ_COLOR?.paso(mecA(),i,p.pos);
+  }
   if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
   if (k === 'hanko') { const at = await sealSpot(i); if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
   return 1;
@@ -4720,6 +4747,10 @@ const host = async (lines, at) => {
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
   L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. ${G.FZ_VIAJES?.frase(S)||'Fíjate en las estrellas y en las pistas del camino.'}`, act: 'wave' });
+  if(G.FZ_COLOR?.tablero(S)){
+    L[0].t='¡Soy <b>Tanuki</b>! El primer sello deja el jardín gris. Pasa por zonas grises para devolverles el color. <b>Quien más pinte gana otro sello.</b>';
+    L.push({t:'Cuando vuelva el color, la próxima compra empieza otro jardín. Si queda a medias, <b>tras el último minijuego</b> también premiamos al que más pintó. En empate, ¡un sello por persona!',act:'wave'});
+  }
   const MQ = G.FZ_MECA && G.FZ_MECA.tour ? G.FZ_MECA.tour(S, P) : null; // Mario: Tanuki explica la mecánica única del mapa, no lo que hay
   L.push({ stamp: B, t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${MQ ? '¡Y aquí pasa algo que no pasa en ningún otro mapa!' : esc(B.d)}`, at: ctr, d: 34, h: 30 });
   if (MQ) MQ.forEach(x => L.push(Object.assign({ key: 'mec' }, x))); else B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
@@ -4846,6 +4877,10 @@ const play = async () => {
 const ceremonia = async () => {
   S?.st?.neo?.cerrar();
   const partida = S;
+  if (G.FZ_COLOR?.activo(S)) {
+    await G.FZ_COLOR.final(mecA());
+    if(S!==partida)return;
+  }
   try { await awards(); } catch (e) { console.error('awards', e); }
   if (S !== partida) return;
   try { await final(); } catch (e) {
@@ -5784,6 +5819,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null, rec = null
   }
   if (res) G.FZ_FERIA?.restaurar?.(S);
   if (res) G.FZ_CUENTOS?.restaurar(S);
+  if (res && res.ph!=='podio') G.FZ_COLOR?.restaurar(S);
   if (res && S.marks0) { for (const [at, i] of Object.entries(S.marks0)) { try { if (S.tiles[at] && S.pl[i]) await putSeal(+i, +at); } catch (e) { console.warn('sello', e); } } S.marks0 = null; }
   $('#fzx').onclick = () => {
     if (G.FZ_MANDO?.salir?.()) return;
