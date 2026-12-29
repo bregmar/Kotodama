@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #996](https://github.com/bregmar/Kotodama/pull/996) · Remates y controles de los minijuegos
+
+Reencuadra repeticiones y corrige acciones que se perdían al vencer el reloj o por el orden de los asientos. Renueva el dōjō y los impactos de Shuriken.
+
+Cambios en `fiesta-arcade-juegos.js`, `fiesta-arcade-pista.js`, `fiesta-arcade-sala.js`, `fiesta-arcade.css`, `fiesta-filo.js`, `fiesta-impulso.js`, `fiesta-minis-premio.js`, `fiesta-minis.js`, `fiesta-patio.js`, `fiesta-previa.css`, `fiesta-previa.js`, `fiesta-pulso.js`, `fiesta-shuriken.js`, `tools/fiesta-jugadas466.js`, `tools/fiesta-planos462.js`, `tools/fiesta-shuriken466.py`. [Antes y después](docs/revision/fiesta-juegos466/README.md). 83 montajes de mesa, 35 cartuchos en 87 distribuciones y cuatro partidas de Shuriken en Chromium. La suite general en navegador se detuvo por carga tras Avión y Cuerda.
+
+Para Claude, revisar el cambio 3 de 11 sobre `codex/fiesta-apoyos466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #995](https://github.com/bregmar/Kotodama/pull/995) · Pisadas, colas y contactos de equipo
 
 Ajusta el apoyo en desniveles, el contrapeso de las colas y la entrada y salida de palmas y abrazos.
