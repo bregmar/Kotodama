@@ -58,6 +58,12 @@ Integra #869 a #875 con 118 capturas y una muestra de voz. Incluye los tres viaj
 
 Pasaron las 115 pruebas de Fiesta y la actualización local desde v450 con los 31 archivos de código y estilos sin conexión, una entrada de prueba en la caché multimedia, datos locales y arranque en tres tamaños. Kinkaku-ji completó 25 rondas, 100 turnos y 43 minijuegos con sonido y entradas simuladas en Chromium con reloj acelerado y sin dibujo continuo. Pendiente reproducir los cierres tras un minijuego de las rondas 6 y 13 en iOS físico, medir memoria y fluidez, contrastar el balance con familias y probar las combinaciones de prendas y celebraciones en Safari.
 
+## 2026-12-29 · [PR #907](https://github.com/bregmar/Kotodama/pull/907) · Fiesta · Shibuya se convierte en una ciudad de píxeles por unas rondas
+
+El mismo trazado de 66 casillas se convierte en ciudad nocturna. El reparto tiene sprites específicos, hay un calendario que evita la tinta y un salón para los minijuegos del PR #906. Se conservan las posiciones, premios y objetos. Con un invitado desde otro dispositivo se mantienen las pruebas tradicionales.
+
+Se ensayó en Chromium con el catálogo unido, mando simulado y tacto. Se comprobaron 32 fichas, 12 desmontajes, guardados anteriores y una victoria por parejas. El test de Node cubre el calendario y los premios. Para probar el salón integrar #906 antes de esta rama. Pendiente comprobar iOS físico.
+
 ## 2026-12-29 · [PR #898](https://github.com/bregmar/Kotodama/pull/898) · Fiesta · Liberar los controles y proteger la transición al podio
 
 Se reemplazaron los escuchadores de tamaño retenidos por cada caja de controles por uno compartido. La escena recuerda una ralentización sostenida y activa el modo ligero antes del podio cuando corresponde. La pausa indica la ronda y el motivo del ajuste.
