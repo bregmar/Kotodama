@@ -630,3 +630,28 @@
 .fz-salida>.fz-gesto{position:absolute;left:50%;top:116%;transform:translateX(-50%);
   font-size:clamp(13px,2.55vh,22px);width:min(92vw,29em);box-shadow:0 3px #301b47,0 5px 8px #15052b44}
 .fz-salida.ya>.fz-gesto{display:none}
+
+/* El mismo selector funciona con el dedo y con el foco de la previa. */
+.fz-mp .fz-mp-ritmo{
+  display:flex;align-items:center;justify-content:center;gap:.36em;
+  padding:0 12px;min-height:42px;min-width:68px;border-radius:18px;
+  color:#fff;background:linear-gradient(#483875,#28214d);border:2px solid #9586bd;
+  font:800 14px/1 system-ui,sans-serif;box-shadow:0 3px #100b27;
+}
+.fz-mp .fz-mp-ritmo svg{flex:none;width:27px;fill:none;stroke:#ffdc7c;stroke-width:2.7;stroke-linecap:round}
+.fz-mp .fz-mp-ritmo[aria-pressed=true]{background:linear-gradient(#137967,#0c4944);border-color:#71f4cb}
+.fz-mp .fz-mp-ritmo[aria-pressed=true] svg{transform:scaleX(-1)}
+.fz-mp .fz-mp-p .fz-mp-cpu{padding-inline:6px;font-variant-numeric:tabular-nums}
+@media(max-width:960px),(max-height:510px){
+  .fz-mp .fz-mp-ritmo{padding:2px 5px;gap:2px;min-width:55px;flex-direction:column;font-size:12px}
+  .fz-mp .fz-mp-ritmo svg{width:20px}
+  .fz-mp .fz-mp-btns{gap:6px}
+}
+.fz-otra-toma{
+  position:absolute;z-index:340;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);
+  padding:.4em 1em;border:2px solid #ffe2a6;border-radius:99px;box-shadow:0 4px #1c113962;
+  display:flex;align-items:center;gap:.7em;background:linear-gradient(#453764,#231b40);
+  color:#ffd065;white-space:nowrap;font:900 clamp(13px,2.15vmin,21px)/1.23 system-ui,sans-serif;pointer-events:none
+}
+.fz-otra-toma::before{content:"";width:1em;height:.85em;background:#ff827c;clip-path:polygon(0 0,50% 50%,50% 0,100% 50%,50% 100%,50% 50%,0 100%)}
+.fz-otra-toma b{color:#fff6d9;padding-left:.8em;border-left:1px solid #ac9cb2}

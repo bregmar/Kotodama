@@ -17,6 +17,9 @@
   };
   const fichas={
     g:{
+      filo:['rayo','Corta parejas de fruta','¡Un solo corte!'],patio:['luna','Acierta en dorado','¡Derribo!'],
+      impulso:['rio','Suelta al saltar','¡Al cielo!'],pulso:['flor','Vuela entre flores','¡Qué vuelo!'],
+      shuriken:['sol','Apunta al centro','¡En la diana!'],
       arbol:['hoja','Trepa por las ramas','¡A la cima!'], bola:['rayo','Resiste en la pista','¡En pie!'],
       buda:['luna','Avanza sin que te vean','¡Ni un paso!'],caballitos:['hoja','Corre hasta la meta','¡Al galope!'],
       campana:['sol','Acierta en el aro','¡Ding!'],carritos:['rayo','Adelanta en la pista','¡A fondo!'],
@@ -38,11 +41,13 @@
       zabuton:['flor','Escucha la pausa','¡Mi sitio!'],zen:['hoja','Pinta más arena','¡Qué calma!']
     },
     e:{
+      estrellas:['sol','Encadenen aciertos','¡En pareja!'],ecos:['hoja','Recuerden las parejas','¡Iguales!'],
       kanabo:['rayo','Ataca o esquiva','¡Por poco!'],kemari:['sol','Combina tus pases','¡Buen pase!'],
       mamoru:['flor','Protege o golpea','¡Daruma!'],mikoshi:['rayo','Avancen al compás','¡Wasshoi!'],
       ninja:['luna','Luz contra sombras','¡En la noche!'],taue:['hoja','Planten en pareja','¡A crecer!']
     },
     d:{
+      filo:['rayo','Suma más en diez tandas','¡Qué reflejos!'],
       avion:['hoja','Calcula tu lanzamiento','¡Buen vuelo!'],cuerda:['rayo','Tira con fuerza','¡Un tirón!'],
       hane:['flor','Devuelve el volante','¡De vuelta!'],hata:['rayo','Imita la bandera','¡Esa era!'],
       karuta:['luna','Busca la carta','¡La tengo!'],kaze:['hoja','Sopla en la dirección justa','¡Qué viento!'],
@@ -53,6 +58,7 @@
       tronco:['rio','Mantén el equilibrio','¡A salvo!'],zen:['luna','Cuenta en silencio','¡Diez!']
     },
     s:{
+      filo:['rayo','Esquiva el amuleto','¡Fruta fresca!'],
       bandeja:['hoja','Equilibra el té','¡Ni una gota!'],bonsai:['hoja','Recorta las ramas','¡Buen corte!'],
       grulla:['flor','Dobla la grulla','¡Despega!'],kakigori:['rio','Centra cada piso','¡Más alto!'],
       kingyo:['rio','Atrapa los peces','¡Qué pesca!'],mochimaki:['flor','Atrapa los mochis','¡Qué rico!'],
@@ -98,10 +104,10 @@
     }
     function preparar() {
       ancho=fuente.width;alto=fuente.height;
-      const factor=Math.min(1,510/Math.max(ancho,alto),Math.sqrt(94000/(ancho*alto)));
+      const factor=Math.min(1,510/Math.max(ancho,alto),Math.sqrt((st.movil?65536:94000)/(ancho*alto)));
       w=Math.floor(ancho*factor);h=Math.floor(alto*factor);
       if (Math.min(w,h)<88) return false;
-      // 16 x 94 000 píxeles como máximo, independientemente del DPR.
+      // 16 cuadros de hasta 65 536 píxeles en móvil y 94 000 en escritorio.
       tira=document.createElement('canvas');tira.width=w*4;tira.height=h*4;
       copia=tira.getContext('2d',{alpha:false});
       escena=st.s;
@@ -235,6 +241,7 @@
       return true;
     }
     return {
+      get activa(){return !fin;},
       // Llamar solo en la aproximación. Un reloj rojo sigue siendo el
       // respaldo de los títulos que no reconocen una acción concreta.
       preparar(ms=1250) {
@@ -405,7 +412,7 @@
           <i class="fz-mp-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4.6 4.5L19 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
         </div>
         ${bands ? `<span class="fz-bando-name">${esc(p.name)}</span>` : ''}
-        ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" data-jugador="${esc(p.name)}" aria-label="Listo, ${esc(p.name)}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
+        ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" data-jugador="${esc(p.name)}" aria-label="Listo, ${esc(p.name)}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu" data-rival="'+k+'">CPU</span>'}
         ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="Los rivales de la compu juegan más despacio">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
     const tema=ficha(M), estacion=G.FZ_ESTACION?.actual(M);
@@ -478,7 +485,9 @@
       </div>
       <div class="fz-mp-foot">
         ${bands ? '' : `<div class="fz-ctl fz-mp-pl">${ordK.map(player).join('')}</div>`}
-        <div class="fz-mp-btns"><button class="btn ghost" id="pr" data-tacto="opt">Practicar</button><button class="btn" id="go" data-tacto="ok" aria-live="polite" ${ready.every(v => v) ? '' : 'disabled'}>¡Empezar!</button></div>
+        <div class="fz-mp-btns">
+          ${!allCpu && R?.elegirRitmo ? '<button class="fz-mp-ritmo" type="button" data-film="ritmo" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 32 22"><path d="M4 17a12 12 0 1 1 24 0M8 13l2 1m14-1-2 1M16 9V7"/><path d="M16 17l7-8"/><circle cx="16" cy="17" r="1.5"/></svg><span></span></button>':''}
+          <button class="btn ghost" id="pr" data-tacto="opt">Practicar</button><button class="btn" id="go" data-tacto="ok" aria-live="polite" ${ready.every(v => v) ? '' : 'disabled'}>¡Empezar!</button></div>
       </div>
       ${allCpu ? '<button class="btn ghost fz-skipcpu fz-mp-sk" id="sk">Saltar <small>(solo juega la compu)</small></button>' : ''}
     </div>`;
@@ -486,6 +495,30 @@
     // único destino hasta terminar el fundido, incluso con varios mandos.
     const modal = o.querySelector('.fz-mp');
     estadoSalida(modal);
+    const ritmo=modal.querySelector('.fz-mp-ritmo');
+    if(ritmo){
+      const actualizar=()=>{
+        const lento=R.tranquilo(M);
+        ritmo.querySelector('span').textContent=lento?'Suave':'Normal';
+        ritmo.setAttribute('aria-label','Ritmo de juego '+(lento?'suave. Volver al normal':'normal. Jugar más despacio'));
+        ritmo.setAttribute('aria-pressed',String(lento));
+      };
+      ritmo.onclick=()=>{R.elegirRitmo(M,!R.tranquilo(M));actualizar();};
+      actualizar();
+    }
+    // El nivel anunciado debe coincidir con el que se aplica a los rivales,
+    // incluso si la familia cambia la ayuda tras confirmar las plazas.
+    function rivales(){
+      const apoyo=pl.map(p=>R?.ayuda?.(p));
+      for(const el of modal.querySelectorAll('[data-rival]')){
+        const i=Number(el.dataset.rival), familia=tp?.teams[tOf(i)]?.some(k=>apoyo[k]);
+        const nivel=Math.max(0,(pl[i].lvl??1)-(apoyo.some(Boolean)&&!familia?1:0));
+        el.textContent=['Fácil','Normal','Difícil'][nivel];
+        el.setAttribute('aria-label','CPU '+el.textContent);
+      }
+    }
+    rivales();
+    modal.addEventListener('click',e=>{if(e.target.closest('[data-ay]'))rivales();});
     // Cuando hay más pasos debajo del pliegue, ofrecer el siguiente grupo
     // sin obligar a descubrir por casualidad el desplazamiento del panel.
     const how=o.querySelector('.fz-mp-how');

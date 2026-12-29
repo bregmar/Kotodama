@@ -47,6 +47,19 @@ async function probar() {
   comprobar(!kPause.paused, 'Participante remoto');
   juegos.FZ_NET = {code: () => 'sala'}; perder(); delete juegos.FZ_NET;
   comprobar(!kPause.paused, 'Sala conectada');
+  let llamadas=0;
+  st.segundoPlano=()=>{llamadas++; st.enReposo=true;};
+  for(let i=1;i<=3;i++){
+    dispatchEvent(new Event('pagehide'));
+    comprobar(kPause.paused && st.enReposo && llamadas===i,'Suspender');
+    dispatchEvent(new Event('pageshow'));
+    comprobar(kPause.paused && !st.enReposo,'Esperar al jugador');
+    pulsar('go');
+  }
+  partida.pl[0].dev='invitado';
+  dispatchEvent(new Event('pagehide'));
+  comprobar(!kPause.paused && llamadas===3,'No interrumpir a los invitados');
+  delete partida.pl[0].dev;
   for (const modo of ['pausa','mapa','tablero','minijuego']) {
     if (modo === 'mapa') controles.map(false);
     if (modo === 'pausa') controles.pause();

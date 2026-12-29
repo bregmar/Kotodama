@@ -321,6 +321,55 @@ const cuenta = (a,b,x) => {
   return k*k*(3-2*k);
 };
 const dragon = u => u?.flyer || u?.pj === 'ryu';
+// Dos cordones de mizuhiki siguen el relevo de la pareja. La forma se
+// completa al tocarse las manos. En el abrazo sube hasta el lazo de oro.
+// Se dibuja detrás de ambos personajes en el mismo lienzo del tablado.
+const lazosEquipo=(c,t,actores,eco,junto)=>{
+  const tira=cuenta(.18,.66,t)-cuenta(1.11,1.37,t);
+  if(tira<=0)return;
+  const junta=(junto?1:0)*cuenta(.63,.99,t);
+  const celebra=cuenta(.53,.73,t)-cuenta(1.04,1.36,t);
+  c.save();
+  c.translate(460,272);
+  c.scale(.08+.92*tira,.65+.35*tira);
+  c.globalAlpha=.74*tira;
+  c.lineCap='round';
+  for(let i=0;i<2;i++){
+    const d=i?-1:1;
+    const {pj}=actores[i].u;
+    const color=firmas[pj]?.[1]||'#ffc84a';
+    const pulso=cuenta(.48+i*.07,.75+i*.07,t)-cuenta(.92,1.28,t);
+    c.save();c.scale(d,1);
+    // Dos pasadas de hilo de seda y una de metal, sobre la misma curva.
+    const alto=-149-junta*55;
+    c.beginPath();
+    c.moveTo(0,alto+42*(1-junta));
+    c.bezierCurveTo(-101,alto-69,-354,-206-33*pulso,-372,-67);
+    c.bezierCurveTo(-392,86,-225,75,-268,-1);
+    c.bezierCurveTo(-303,-63,-447,59,-414,124-44*pulso);
+    for(const [ancho,tono] of [[10,'#79264b'],[7,color],[2,'#fff6c4']]){
+      c.lineWidth=ancho;c.strokeStyle=tono;c.stroke();
+    }
+    if(celebra>0){
+      c.fillStyle=color;c.strokeStyle='#fff4cc';c.lineWidth=1.8;
+      const n=eco?7:4;
+      for(let j=0;j<n;j++){
+        const paso=t-.48-.043*j-.05*i;
+        const vida=cuenta(0,.14,paso)-cuenta(.40,.78,paso);
+        if(vida<=0)continue;
+        const a=.31*j+.19, r=258+97*paso+42*(j%3);
+        c.save();
+        c.translate(-161-Math.sin(a)*r*.63,74-Math.cos(a)*r*.82-64*paso);
+        c.rotate(1.9*j+paso*(j%2?2.94:-2.21));c.scale(vida,vida);
+        c.beginPath();c.moveTo(0,11);
+        c.bezierCurveTo(-10,3,-12,-13,-2,-13);c.lineTo(0,-9);c.lineTo(3,-13);
+        c.bezierCurveTo(14,-8,8,5,0,11);c.fill();c.stroke();c.restore();
+      }
+    }
+    c.restore();
+  }
+  c.restore();
+};
 const encuentro = (panel, lista, vista, TH) => {
   const grupo=lista.filter(f=>f.gesto==='gana');
   const solo=grupo.length===1, trio=grupo.length===3;
@@ -410,13 +459,30 @@ const encuentro = (panel, lista, vista, TH) => {
     grupo.sort((a,b)=>libre(a)-libre(b));
     if(grupo[0].u.flyer||grupo[1].u.pj==='geisha') [grupo[0],grupo[1]]=[grupo[1],grupo[0]];
   }
+  // Una pareja que ya ganó junta se reconoce antes de saltar.
+  // Mantener la identidad de cada asiento aunque se cambie de peón.
+  const partida=G._fz?.();
+  const asiento=grupo.map(f=>partida?.pl?.findIndex(p=>p.obj===f.modelo));
+  const eco=grupo.length===2 && asiento.every((i,k)=>
+    G.FZ_CARACTER?.leer?.(partida,i)?.parejas?.[asiento[1-k]]>=2);
   const actores=grupo.map(({u,modelo},i)=>{
     const lado=i===0?1:i===1?-1:0;
     const cabeza=modelo.getObjectByName('Head');
     const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
     const manos=solo || u.flyer ? [] : (lado?[lado]:[-1,1]).map(d=>preparar(modelo,d)).filter(Boolean);
-    const huesos=[cabeza,...manos.flatMap(m=>[m.brazo,m.codo,m.palma])].filter(b=>b?.isBone);
-    return {u,modelo,lado,cabeza,cuerpo,manos,rig:manos.length>0,
+    // La otra mano equilibra el salto. El ala, abanico, espada, caña o
+    // tambor mantienen su pose propia. No muestrear una segunda malla.
+    let libre;
+    if(lado && manos.length && /^(neko|kitsune|komaa|komaun|kodama|inoshishi|zumian|buda)$/.test(u.pj)){
+      const ladoLibre=lado>0?'Right':'Left';
+      const brazo=modelo.getObjectByName(ladoLibre+'Arm');
+      const codo=modelo.getObjectByName(ladoLibre+'ForeArm');
+      const palma=modelo.getObjectByName(ladoLibre+'Hand');
+      if(brazo?.isBone && codo?.isBone && palma?.isBone)libre={brazo,codo,palma,d:-lado};
+    }
+    const huesos=[cabeza,...manos.flatMap(m=>[m.brazo,m.codo,m.palma]),
+      libre?.brazo,libre?.codo,libre?.palma].filter(b=>b?.isBone);
+    return {u,modelo,lado,cabeza,cuerpo,manos,libre,rig:manos.length>0,
       original:huesos.map(b=>[b,new TH.Quaternion()]),
       postura:u.hold, mirada:u.gaze, punto:v(), fuego:v()};
   });
@@ -646,7 +712,8 @@ const encuentro = (panel, lista, vista, TH) => {
       nudos[1].copy(a.segunda).add(trasladar);
     }else{
       const lado=d>0?0:1;
-      const posicion=trio?nudos[lado]:meta.set(0,.572-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
+      const alza=junto ? (eco?.124:.096)*(cuenta(.28,.54,t)-cuenta(.64,.91,t)) : 0;
+      const posicion=trio?nudos[lado]:meta.set(0,.572+alza-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
       const cerca=trio?.004:.002;
       // Ambos reciben el mismo impacto, con una amortiguación corta
       // antes de levantarse. No separar las palmas durante el rebote.
@@ -796,6 +863,11 @@ const encuentro = (panel, lista, vista, TH) => {
   const toma=(a,t,toque,apoyo)=>{
     const {modelo,u,lado:d}=a, atras=!d;
     const inclina=venia(t,d);
+    // El de la izquierda ofrece el relevo. El de la derecha lo devuelve
+    // una décima después. La pareja aterriza sobre el mismo compás.
+    const aviso=t-(d<0?.106:0);
+    const senal=eco ? cuenta(.01,.13,aviso)-cuenta(.15,.32,aviso) : 0;
+    const patita=eco ? cuenta(.79,1.02,aviso)-cuenta(1.09,1.30,aviso) : 0;
     const cabeza=cuenta(.02,.44,t)-(pacto?cuenta(1.04,1.39,t):cuenta(.84,1.27,t));
     const entrada=cuenta(.03,.4,t), salida=cuenta(.82,1.32,t);
     const alzar=cuenta(.18,.55,t)-(pacto?cuenta(1.05,1.41,t):cuenta(.73,1.21,t));
@@ -840,16 +912,27 @@ const encuentro = (panel, lista, vista, TH) => {
           const eleva=impulso(t,atras?-m.d:d)*(manga?.66:1)*(junto?.15:1);
           // Aceptar el impacto con los codos, sin comprimir el guante.
           const absorbe=cuenta(.56,.635,t)-cuenta(.635,.77,t);
-          const hondo=(atras?.37:.58)-.11*eleva+.095*absorbe;
-          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva-.086*absorbe;
+          const hondo=(atras?.37:.58)-.11*eleva+.095*absorbe+.07*senal;
+          const ofrece=junto ? cuenta(.26,.54,t)-cuenta(.59,.84,t) : 0;
+          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva-.086*absorbe+.135*ofrece;
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
           girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
-          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)-.82*unido+.42*eleva,hondo-1.23*unido,Math.max(flex,unido));
+          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)+.12*ofrece-.82*unido+.42*eleva,
+            hondo-1.23*unido-.055*patita,Math.max(flex,unido));
           if(margenPalma(u.pj)){
             const muestra=cuenta(.26,.54,t)-cuenta(.65,1.15,t);
             palmaAbierta(m,margenPalma(u.pj)*(.16*muestra-.075*eleva-.057*unido));
           }
+        }
+        if(a.libre){
+          const m=a.libre;
+          const abre=cuenta(.135,.42,t)-cuenta(.58,.86,t);
+          const hombro=.25*abre+(.46+.24*patita)*unido;
+          const codo=.32*abre+(.56+.29*patita)*unido;
+          girar(m.codo,m.brazo,m.d*.85,.055+.24*patita,.42-.56*abre,hombro);
+          girar(m.palma,m.codo,m.d*.48,.48+.46*patita,.81,codo);
+          palmaAbierta(m,margenPalma(u.pj)*(.061*patita-.063*abre));
         }
       }
       if(a.cabeza?.isBone && a.rig){
@@ -864,9 +947,9 @@ const encuentro = (panel, lista, vista, TH) => {
         const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t)
           -.063*unido*(cuenta(.77,.98,replica)-cuenta(1,1.17,replica));
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*(ladea-.154*unido-.086*inclina)));
-        if(inclina){
+        if(inclina || senal || patita){
           eje.set(1,0,0).applyQuaternion(mundo).applyQuaternion(inversa);
-          a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,inclina*.145));
+          a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,inclina*.145+senal*.121-patita*.063));
         }
       }
       if(conjunto){
@@ -987,9 +1070,10 @@ const encuentro = (panel, lista, vista, TH) => {
     tabla(424,54,tarima,4);
     tabla(424,47,'#e56c4410',1);
     foco(460,257,300,'#ffb75575');
+    if(!solo)lazosEquipo(ctx,t,actores,eco,junto);
     for(const a of actores){
       a.u.gaze=.19*toque-.34*apoyo-.31*venia(t,a.lado);
-      if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t),venia(t,a.lado));
+      if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t),venia(t,a.lado),eco);
     }
     if(conjunto){
       let iniciadas=0;
@@ -1006,13 +1090,17 @@ const encuentro = (panel, lista, vista, TH) => {
     if(!solo && t>.54 && t<1.12){
       ctx.save();ctx.globalAlpha=1-.9*abrazo(t);
       const p=(t-.54)/.58,k=1-p;
-      const x=(actores[0].punto.x+actores[1].punto.x)/2,y=trio?296:239;
+      const x=(actores[0].punto.x+actores[1].punto.x)/2;
+      const y=trio?296:(actores[0].punto.y+actores[1].punto.y)/2;
       if(!golpe&&t>=.6){golpe=true;tone(1070,0,.095,'sine',.058,1430);}
       for (const lado of trio?[-1,1]:[0]){
         const p1=actores[lado>0?1:0].punto, p2=trio?juntas[lado>0?1:0]:actores[1].punto;
         const cx=.5*(p1.x+p2.x), cy=.5*(p1.y+p2.y);
-        foco(cx,cy,56*toque,'#ffe999bb');
-        chispa(cx,cy,16*toque,.2,'#fffdee');
+        // Dejar libre la unión de los dedos. La luz salta por fuera
+        // del contacto, sin cubrirlo en el instante de la palmada.
+        foco(cx,cy,38*toque,'#ffe9994a');
+        chispa(cx-7,cy-26,11*toque,.2,'#fffdee');
+        chispa(cx+7,cy+25,9*toque,.2,'#fffdee');
       }
       for(let j=0;j<18;j++){
         const ang=j*Math.PI/9+t*.2, s=(50+j%3*26)*(1-k*k)+(trio?122:30);
@@ -1227,6 +1315,104 @@ const compasRetrato = segundos => {
   return inicio+borde(rampa)+(avance-rampa)*lento;
 };
 
+// Todos los planos usan los huesos y las proporciones del propio peón.
+// Guardamos la pose al entrar en cada toma, incluso si un cambio de
+// orientación o la pérdida del contexto interrumpe la presentación.
+const poseEstudio=(modelo,u)=>{
+  const huesos={},base=[];
+  if(!u.flyer)modelo.traverse(b=>{
+    if(b.isBone && /^(Spine|Head|(Left|Right)(ForeArm|Arm|Hand))$/.test(b.name)){
+      huesos[b.name]=b;
+      base.push([b,b.quaternion.clone()]);
+    }
+  });
+  return {modelo,huesos,base,perfil:retos[u.pj],voz:{}};
+};
+
+// Dar un segundo acento una vez que el puño desciende, en lugar de
+// congelar la cara durante los 1,5 s adicionales. Se usa tiempo real
+// para el cuerpo y el reloj del retrato sólo para el dibujo del gesto.
+const compasFinal=(f,t)=>{
+  const r=f.papel;
+  const [estilo,demora,cabeza,energia,risa]=r.perfil;
+  const gana=f.gesto==='gana', pierde=f.gesto==='animo';
+  const d=r.d, u=t-demora;
+  const toma=cuenta(.08,.27,u)-cuenta(.31,.60,u);
+  const alto=cuenta(.26,.67,u)-cuenta(.81,1.31,u);
+  const mira=cuenta(1.03,1.41,u)-cuenta(1.96,2.49,u);
+  const eco=cuenta(1.45,1.81,u)-cuenta(1.96,2.49,u);
+  const rinde=cuenta(2.02,2.37,u)-cuenta(2.46,2.91,u);
+  const patita=estilo==='patita'||estilo==='abanico';
+  const solemne=estilo==='reverencia'||estilo==='palmas';
+  const lado=gana&&!f.igual?(f.sentido||1):d;
+  const pecho=f.vuelve?1.28:gana?.85:.56;
+  const respuesta=pierde?rinde:eco;
+  // En una remontada el mentón se recoge, se alza y el jugador suspira.
+  // En empate cada pareja se busca y contesta con un cabeceo en espejo.
+  r.peso=pierde?.37*toma+.44*rinde-.22*eco:
+    f.vuelve?.62*toma-.55*alto+.29*eco:f.igual?.28*mira-.16*eco:.16*toma;
+  r.giro=lado*(pierde?.085*rinde:f.igual?.18*alto+.088*mira:.092*mira-.041*eco);
+  r.ladeo=lado*(patita?.097:.044)*(pierde?-rinde:f.vuelve?-toma+eco:alto-.67*mira);
+  r.cabeza=cabeza*(pierde?.6*rinde-.33*eco:f.vuelve?.77*toma-.58*alto+.45*eco:
+    f.igual?.59*eco:.31*toma-.36*mira+.19*eco);
+  // Las patas que se abren al celebrar y las alas que dan las gracias
+  // regresan en orden inverso. La muñeca es la última en asentarse.
+  r.brazo=energia*(pierde?.18*rinde:.36*pecho*mira);
+  r.antebrazo=energia*(pierde?.22*rinde:.49*pecho*eco);
+  r.segundo=patita?.22*respuesta:0;
+  r.mano=.26*respuesta;
+  r.palma=.07*respuesta*(patita?1:.42);
+  r.orbita=lado*(pierde?.069*rinde-.025*toma:f.igual?.117*alto-.047*mira:
+    f.vuelve?.165*toma-.148*alto+.066*mira:.095*mira-.033*alto);
+  r.tilt=(pierde?.085*alto-.062*rinde:f.vuelve?.097*toma-.129*alto:
+    f.igual?.061*eco:-.053*mira)*energia;
+  r.luz=pierde?.51*rinde:f.vuelve?1.31*alto:f.igual?.54*alto:.42*mira;
+  r.voz.ojos=lado*(pierde?.11*rinde:f.igual?.14*alto+.1*mira:.088*mira);
+  r.voz.brillo=f.vuelve?alto:0;
+  r.voz.cierre=pierde?0:(solemne?.72:.38)*eco;
+  r.voz.risa=(.6+.4*risa)*respuesta;
+  r.voz.alivio=f.vuelve?eco:0;
+};
+
+// Un abanico de papel recortado. Se abre por pliegues en la remontada,
+// desde el compañero en el empate y al recuperar el ánimo si se pierde.
+// El dibujo queda siempre detrás del peón, en su lienzo de retrato.
+const abanicoFinal=(c,lado,f,t)=>{
+  const pierde=f.gesto==='animo';
+  const u=t-f.papel.perfil[1]-(pierde?1.96:f.igual?.19:f.vuelve?.08:.43);
+  const k=cuenta(0,.52,u)-cuenta(pierde?.62:.92,pierde?.98:1.53,u);
+  if(k<=0)return;
+  const color=firmas[f.u.pj]?.[1]||'#ffdc6b';
+  const fondo=pierde?'#4da7ad':f.vuelve?'#bb2440':f.igual?'#4553af':'#b46c32';
+  const d=f.papel.d;
+  c.save();c.scale(lado/320,lado/320);c.translate(160,179);
+  c.globalAlpha=k*(f.vuelve?.91:f.igual?.78:.58);
+  const alas=f.igual?1:2;
+  for(let n=0;n<alas;n++){
+    c.save();c.scale(n?-d:d,1);
+    const delta=.153*k;
+    c.lineWidth=1.25;
+    for(let j=0;j<9;j++){
+      const a=-Math.PI/2+delta*j;
+      const x=Math.cos(a),y=Math.sin(a), x2=Math.cos(a+delta),y2=Math.sin(a+delta);
+      const r=135+4*(j%2);
+      c.beginPath();c.moveTo(0,0);c.lineTo(x*r,y*r);c.lineTo(x2*(274-r),y2*(274-r));c.closePath();
+      c.fillStyle=fondo;c.fill();
+      const tinta=c.globalAlpha;
+      c.globalAlpha=tinta*(j%2?.12:.55);c.fillStyle=color;c.fill();
+      c.globalAlpha=tinta;
+      c.strokeStyle='#ffd783';c.stroke();
+      c.beginPath();c.moveTo(120*x,120*y);c.lineTo(120*x2,120*y2);c.stroke();
+      c.beginPath();c.moveTo(131*x,131*y);c.lineTo(131*x2,131*y2);c.stroke();
+      const centro=a+.5*delta;
+      c.fillStyle='#fff5c4';c.beginPath();
+      c.arc(125*Math.cos(centro),125*Math.sin(centro),2.1*k,0,Math.PI*2);c.fill();
+    }
+    c.restore();
+  }
+  c.restore();
+};
+
 const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
@@ -1248,11 +1434,14 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
     // Los empates comparten la pose de orgullo. Los equipos se abren en espejo.
     // Una remontada y una racha cambian la mano, sin consumir azar de partida.
     const variante = motivo === 'empate' ? 2 : motivo === 'equipo' ? i%2 :
-      motivo === 'revancha' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
+      motivo === 'revancha' || motivo === 'remontada' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
     const animo = gesto==='animo' && (planos[u.pj] || u.flyer) && window.localStorage?.kFzVida!=='0'
       ? nuevoGesto(p,ocupados) : null;
     const tinta=window.localStorage?.kFzVida==='0'?0:emocionPodio(p,gesto==='gana',saluda,animo);
-    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, animo, tinta, anterior:u.consuelo, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
+    const papel=retos[u.pj] && window.localStorage?.kFzVida!=='0' ? poseEstudio(modelo,u) : null;
+    if(papel)papel.d=motivo==='empate'?(i%2?-1:1):rank===0?1:-1;
+    const vuelve=rank===0 && motivo==='remontada',igual=rank===0 && motivo==='empate';
+    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, animo, tinta, papel, vuelve, igual, anterior:u.consuelo, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
   // Medir sin la escala de entrada. Muestreo extra limitado a cuatro
@@ -1269,7 +1458,9 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   let duo = reunir ? encuentro(panel, lista, vista, TH) : null;
   const sienA=new TH.Vector3(),sienB=new TH.Vector3();
+  const posar=posarReto(TH);
   const devolver=f=>{
+    if(f.papel && f.u.finalFiesta===f.papel.voz)delete f.u.finalFiesta;
     f.u.vigneta?.(0,0,0);
     f.u.gaze=f.mirada;
     if(f.u.flyer)f.u.hold=f.postura;
@@ -1351,6 +1542,11 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         if(f.animo)u.consuelo=f.animo;
         u.gaze = f.animo ? consuelo(f.animo,t,curva) : gana ? -.17*prep + .38*saludo - .12*responde :
           saluda ? -.38*saludo + .17*responde : -.74*arco + .32*responde;
+        const papel=f.papel;
+        if(papel){
+          compasFinal(f,segundos);
+          u.finalFiesta=papel.voz;
+        }
         const [ajuste, alza, perfil] = planos[u.pj] || neutro;
         const h = (u.h || 1.4) * modelo.scale.y;
         modelo.getWorldPosition(centro);
@@ -1370,7 +1566,8 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         const giro = (f.felicita ? .45*saludo : 0) + barrido + perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
         // Dejar que el hocico de Hakuryū se aparte ligeramente del eje.
         // El seguimiento exacto del cuello compensaría su negación.
-        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco-.52*(f.animo?.giro||0) : giro);
+        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco-.52*(f.animo?.giro||0) : giro)
+          +(papel?.orbita||0)*(u.flyer?.42:1);
         if (gana && !u.flyer) {
           const margen = h * .045 * (f.sentido || 1) * arco;
           centro.x += Math.cos(angulo) * margen;
@@ -1383,23 +1580,32 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         const distancia = h * retroceso * ajuste * margenCabeza * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
           gana ? 2.38-.19*entrada-.16*vuelve+.11*arco*acento :
           saluda ? 2.47-.18*entrada-.22*vuelve : 2.44-.13*entrada-.20*vuelve));
-        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 - (u.pj==='samurai' && !gana ? .385*entrada : 0) + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
+        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 + (papel?.tilt||0) - (u.pj==='samurai' && !gana ? .385*entrada : 0) + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .69), 1.05, Math.cos(angulo - .69));
         borde.position.set(Math.sin(angulo + 2.29), .64, Math.cos(angulo + 2.29));
-        borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo);
+        borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo) + (papel?.luz||0);
         const instante=rostro-(f.animo?.demora||0);
         const tinta=f.tinta===1?curva((t-.21)/.17)*(1-curva((rostro-.63)/.24)):
           curva((instante-.083)/.10)*(1-curva((instante-.48)/.21));
         u.vigneta?.(f.tinta,tinta,f.animo?.signo||1);
         escena.children.push(modelo);
+        if(papel)for(const [b,q] of papel.base)q.copy(b.quaternion);
         try {
+          if(papel?.base.length)posar(papel);
           dibujarRetrato(vista);
-        } finally { escena.children.pop(); }
+          if(f.animo)anclarSigno(f.animo,u,cam,sienA,sienB);
+        } finally {
+          escena.children.pop();
+          if(papel?.base.length){
+            for(const [b,q] of papel.base)b.quaternion.copy(q);
+            modelo.updateMatrixWorld(true);
+          }
+        }
         ctx.clearRect(0, 0, lado, lado);
+        if(papel)abanicoFinal(ctx,lado,f,segundos);
         copiarRetrato(vista,ctx,0,0,lado,lado);
         if(f.animo){
-          anclarSigno(f.animo,u,cam,sienA,sienB);
           manpu(ctx,lado,f.animo,t,f.tinta);
         }
         if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
@@ -1561,6 +1767,15 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
   const momento = historia(rows, skip, head, tied);
   const vencedores=rows.filter(r=>r.rank===0);
   const partida=G._fz?.();
+  // La memoria de carácter ya anotó el resultado. No inferir una
+  // remontada por el orden de los colores ni por el saldo de monedas.
+  const oro=vencedores[0];
+  const asiento=oro && partida?.pl?.findIndex(p=>p.c===oro.c && p.name===oro.name);
+  const recuerdo=asiento>=0 && G.FZ_CARACTER?.leer?.(partida,asiento);
+  const resurge=!!(!skip && !head && !shared && recuerdo?.resurge &&
+    recuerdo.resurge===partida.round && recuerdo.saldo===1);
+  // Conservar el número y orden de frases que consume el sorteo original.
+  const desenlace=resurge?'remontada':momento?.sonido;
   // Montar primero la capa opaca. No reservar el estudio sobre el juego saliente.
   if (partida?.st?.movil && partida.board && partida.st.descansoPodio) {
     document.body.appendChild(o);
@@ -1588,8 +1803,8 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
     o.style.setProperty('--tinta',tema.tinta);
     o.classList.add('fzr-tema');
   }
-  const title = momento ? momento.titulo : '¡VICTORIA!';
-  const stamp = momento ? momento.sello : '勝利';
+  const title = resurge ? '¡REMONTADA!' : momento ? momento.titulo : '¡VICTORIA!';
+  const stamp = resurge ? '復活' : momento ? momento.sello : '勝利';
   const frases = [['¡Lo logré!', '¡Vamos!', '¡Qué bien!', '¡Sí!'], ['¡Casi!', '¡Muy cerca!', '¡Qué ronda!', '¡Bien!'], ['¡Oh, no!', '¡Uy!', '¡Otra vez!', '¡A la próxima!']];
   const decir = fila => {
     const rank = fila.rank;
@@ -1602,7 +1817,7 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
   };
   const reveal = () => {
     if (!skip && !document.hidden && rows.some(r => r.rank === 0 && r.pts > 0)) {
-      try { G.FZ_OIDO?.evento?.('premio', momento?.sonido); } catch (_) { /* audio opcional */ }
+      try { G.FZ_OIDO?.evento?.('premio', resurge?'revancha':momento?.sonido); } catch (_) { /* audio opcional */ }
     }
     if(!skip && !tied && !document.hidden) {
       const evento=({equipo:'equipo',revancha:'salto'})[momento?.sonido];
@@ -1612,7 +1827,7 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
     o.classList.add('fzr-final');
-    if (momento) {
+    if (momento || resurge) {
       o.classList.add('fzr-fiesta');
       // Dos pequeñas ráfagas de pétalos dibujadas en CSS. Se retiran con el panel.
       if (!reduced) o.querySelectorAll('.fzr-ln').forEach(linea => {
@@ -1671,7 +1886,7 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
     });
     if (counting) requestAnimationFrame(tick);
   };
-  if (!reduced) { requestAnimationFrame(tick); if(opaco) retratos(o, rows, delay, start, !!head, momento?.sonido, reunir, felicita); }
+  if (!reduced) { requestAnimationFrame(tick); if(opaco) retratos(o, rows, delay, start, !!head, desenlace, reunir, felicita); }
   return o;
 };
 // En el pedestal se puede rotar el modelo. Los motivos flotan a los lados
@@ -1746,6 +1961,39 @@ const encuadrarDragon=(cam,cuerpo,eje)=>{
   cam.projectionMatrix.elements[8]=centro*cam.zoom;
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 };
+// Emblema de la pareja rival. El cordón bicolor se completa desde
+// extremos opuestos. Dos cruces forman las primeras aspas, las siguientes
+// aparecen al volver a enfrentarse. La quinta completa la flor de ciruelo.
+const divisa=(c,lado,f,t)=>{
+  const abre=cuenta(.26,.74,t)-cuenta(2.06,2.55,t);
+  if(abre<=0)return;
+  const d=f.d, centro=120, x=centro-65*d;
+  const color=firmas[f.u.pj]?.[1]||'#fff8ad';
+  const otro=firmas[f.contrario]?.[1]||'#fed48f';
+  c.save();c.scale(lado/240,lado/240);c.globalAlpha=abre;
+  c.translate(x,74-19*abre);c.scale(abre,abre);
+  c.rotate(d*(.27*(1-abre)-.043*Math.sin(t*3)));
+  c.fillStyle='#361442';c.strokeStyle='#fff4b2';c.lineWidth=1.5;
+  c.beginPath();c.arc(0,0,25,0,Math.PI*2);c.fill();c.stroke();
+  for(let i=0;i<2;i++){
+    c.beginPath();c.lineWidth=2.3;c.lineCap='round';c.strokeStyle=i?otro:color;
+    c.arc(0,0,21.6,i*Math.PI+.07,(i+1)*Math.PI-.07);c.stroke();
+  }
+  c.rotate(f.cruces%2?Math.PI/5:0);
+  for(let j=0;j<5;j++){
+    const tinta=j<f.cruces;
+    c.save();c.rotate(j*2*Math.PI/5);
+    const k=tinta?cuenta(.34+j*.064,.56+j*.064,t):1;
+    c.scale(.55+.45*k,.55+.45*k);
+    c.beginPath();c.moveTo(0,-1.5);
+    c.bezierCurveTo(-11,-15,-3,-22,0,-16);
+    c.bezierCurveTo(3,-22,11,-15,0,-1.5);
+    c.fillStyle=tinta?(j%2?otro:color):'#705079';
+    c.fill();c.restore();
+  }
+  c.fillStyle='#fff7cc';c.beginPath();c.arc(0,0,2.8,0,Math.PI*2);c.fill();
+  c.restore();
+};
 const pulsoReto = (f, tiempo, vertical) => {
   const {d,j,n,duelo,perfil,voz}=f;
   const [estilo,retardo,cabeza,energia,sonrisa]=perfil;
@@ -1800,6 +2048,25 @@ const pulsoReto = (f, tiempo, vertical) => {
     voz.cierre=Math.max(voz.cierre,.51*contesta);
     voz.sorpresa=Math.max(voz.sorpresa,.94*mira);
     f.palma+=mira*.06;
+    // La voz del primer duelista arranca a 1,09 s. El segundo contesta a
+    // 1,82 s. La mirada se fija antes de cada intervención. Tras compartir
+    // equipo se saludan, y un quinto cruce ya merece una venia más larga.
+    const habla=tiempo-(d>0?1.09:1.82);
+    const pulso=cuenta(-.20,.025,habla)-cuenta(.08,.35,habla);
+    const asiente=cuenta(-.11,.095,habla)-cuenta(.14,.42,habla);
+    const amistad=f.aliados?.76:0;
+    const veterano=cuenta(2,5,f.cruces);
+    voz.atento=Math.max(voz.atento,pulso*(.64+.32*veterano));
+    voz.cierre=Math.max(voz.cierre,asiente*(.27+.34*amistad));
+    voz.risa=Math.max(voz.risa,pulso*(.47+.51*amistad));
+    voz.mira+=d*.044*pulso;
+    f.brazo+=energia*asiente*(gravedad?.057:.13);
+    f.antebrazo+=energia*pulso*(curiosidad?.23:.082);
+    f.giro+=d*(.073*pulso-.037*asiente);
+    f.cabeza+=asiente*(.043+.068*veterano+.059*amistad);
+    f.ladeo-=d*(.04+.052*amistad)*pulso;
+    f.peso+=asiente*(.12+.18*veterano);
+    f.angulo-=d*.061*asiente;
   }
   if(Math.abs(f.saldo)>=2) {
     const orgulloso=f.saldo>0;
@@ -1873,18 +2140,16 @@ const desafio=(panel,grupos,duelo=false)=>{
       if(!ctx)continue;
       canvas.className='fz-reto';
       canvas.setAttribute('aria-hidden','true');
-      const huesos={}, base=[];
-      modelo.traverse(b=>{
-        if(b.isBone && /^(Spine|Head|(Left|Right)(ForeArm|Arm|Hand))$/.test(b.name)){
-          huesos[b.name]=b;base.push([b,new TH.Quaternion()]);
-        }
-      });
       const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
       const i=s.pl.indexOf(p), memoria=G.FZ_CARACTER;
-      const saldo=memoria?.leer(s,i)?.saldo || 0;
-      const rival=duelo && memoria?.frecuencia(s,i,s.pl.indexOf(grupos[1-equipo][0]))>=2;
-      lista.push({modelo,u,cuerpo,d:equipo?-1:1,perfil:retos[u.pj],huesos,base,duelo,rival,saldo,
-        caja,canvas,ctx,n:grupo.length,j,voz:{},postura:u.hold});
+      const recuerdo=memoria?.leer?.(s,i);
+      const saldo=recuerdo?.saldo||0;
+      const otro=duelo && grupos[1-equipo]?.[0], vecino=otro?s.pl.indexOf(otro):-1;
+      const contrario=otro?.obj?.userData.pj;
+      const cruces=vecino>=0?memoria?.frecuencia?.(s,i,vecino)||0:0;
+      const rival=duelo && cruces>=2, aliados=rival && recuerdo?.parejas?.[vecino]>0;
+      lista.push({...poseEstudio(modelo,u),u,cuerpo,d:equipo?-1:1,duelo,rival,cruces,contrario,aliados,saldo,
+        caja,canvas,ctx,n:grupo.length,j,postura:u.hold});
     }
   }
   if(!lista.length)return;
@@ -1946,6 +2211,7 @@ const desafio=(panel,grupos,duelo=false)=>{
       modelo.updateMatrixWorld(true);
     }
     ctx.clearRect(0,0,lado,lado);
+    if(f.rival)divisa(ctx,lado,f,t);
     copiarRetrato(vista,ctx,0,0,lado,lado);
     const revelar=t-(duelo?.70:1.03);
     if(primer && revelar>0 && revelar<.95){

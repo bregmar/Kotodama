@@ -272,6 +272,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
         p.pad.rotation.z = dir * -.35;
       });
       const contact = (p, point) => point.copy(p.pad.position).add(p.contact);
+      const segunda=F.contraplano?.(st,[sh]);
       const arc = (point, u) => {
         point.lerpVectors(start, end, u);
         point.y += arcoVolante(rally,u);
@@ -333,6 +334,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
             aro.material.opacity = abierto ? 1 : .82 - espera * .52;
           }
           arc(ahead, k + .002); sh.lookAt(ahead); sh.rotateZ(t * 9);
+          if(P[0].pts===2 && P[1].pts===2)segunda?.tomar(vuelo+Math.min(t,dur));
           // Muestreo en segundos, independiente de la frecuencia de pantalla.
           trail.forEach((s, j) => {
             const u = k - .024 * (j + 1) / dur;
@@ -381,6 +383,9 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
             await paint(st, P[l].mon, P[l].ink, P[l].ry);
             await bn;
           });
+          if(segunda && P[1-l].pts===3 && P[l].pts===2){
+            await segunda.ver('Punto de partido',{giro:l?-.52:.52,elevacion:.24,margen:1.65});
+          }
           dur = 1.6; to = turno = 1 - turno;
         }
       }

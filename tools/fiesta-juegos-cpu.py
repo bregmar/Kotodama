@@ -1,6 +1,7 @@
 """Simula Fiesta en Chromium con la misma instalación local de Playwright de fiesta-salida.py.
 
 python3 tools/fiesta-juegos-cpu.py
+python3 tools/fiesta-juegos-cpu.py --ritmo-suave d:avion d:koma d:hane
 python3 tools/fiesta-juegos-cpu.py --movil g:temizu g:linternas d:zen e:mikoshi
 python3 tools/fiesta-juegos-cpu.py --movil --reacciones d:avion e:kanabo g:arbol s:shateki
 No dibuja cada cuadro ni estima rendimiento de un dispositivo físico.
@@ -31,6 +32,7 @@ class Local(http.server.ThreadingHTTPServer):
 # El reloj de la partida se mueve en pasos de 40 ms. Dejamos turnos al
 # navegador para que pueda resolver la carga asíncrona de modelos y texturas.
 SIMULAR = """(reacciones=false) => {
+  const suave=!!window.pruebaRitmoSuave;
   K.sfx.on=false;
   const G=K.games;
   localStorage.kFzVolumen="0";
@@ -85,7 +87,23 @@ SIMULAR = """(reacciones=false) => {
         return mostrar&&(gesto=>{anotar(pj,gesto);mostrar(gesto);});
       };
     }
+    const cpu=G.FZ_CPU;
+    // Una plaza humana con ayuda de CPU solo en la prueba de ritmo.
+    // La CPU da las órdenes para poder comparar las trayectorias sin tocar.
+    if(suave){
+      G.FZ_CURPL=ss.pl;
+      ss.pl[0].kind='human';
+      G.FZ_CPU=p=>p===ss.pl[0]?2:cpu(p);
+      G.FZ_RITMO.elegirRitmo(M,true);
+    }
     visual.minOn(1,M);
+    const cine=G.FZM.contraplano;
+    if(suave)G.FZM.contraplano=(st,p)=>{
+      estado.cine=0;
+      const c=cine(st,p);
+      if(!c)return;
+      return {tomar(t){c.tomar(t);estado.cine++},async ver(...args){estado.ver=await c.ver(...args)}};
+    };
     if(reacciones&&st.grada){
       const pintar=st.grada.pintar;
       st.grada.pintar=(c,i,x,y,d,color,gesto)=>{
@@ -99,6 +117,7 @@ SIMULAR = """(reacciones=false) => {
     M.run(ronda).then(o=>{
       estado.resultado=o; estado.puntos=o?.sc; estado.fin=true;
     }).catch(e=>{estado.fallo=String(e.stack); estado.fin=true});
+    if(suave)estado.ritmo=st.pace;
     let pasos=0;
     for(let j=0;j<320&&!estado.fin;j++){
       for(let i=0;i<24&&!estado.fin;i++){
@@ -139,6 +158,10 @@ SIMULAR = """(reacciones=false) => {
       estado.sinCambios=![...cambios.values()].some(g=>g.size>=2);
       estado.retenido=!!G.FZ_GESTOS||!!st.grada;
     }
+    if(suave){
+      G.FZM.contraplano=cine;
+      G.FZ_CPU=cpu;ss.pl[0].kind='cpu';
+    }
     return estado;
   };
   window.apagar=()=>st.dispose();
@@ -175,11 +198,15 @@ def probar(chrome, base, args):
     pagina.add_init_script("window.AudioContext=window.webkitAudioContext=undefined")
     pagina.goto(base, wait_until="domcontentloaded")
     pagina.wait_for_selector(".kt-start")
+    suave = getattr(args, "ritmo_suave", False)
+    if suave:
+        pagina.evaluate("window.pruebaRitmoSuave=true")
     ids = pagina.evaluate(SIMULAR, args.reacciones)
     assert ids and len(ids) == len(set(ids)) and set(args.ids) <= set(ids)
     assert not errores, errores
+    seleccion = args.ids or (["d:avion", "d:koma", "d:hane"] if suave else sorted(ids))
     try:
-        for clave in args.ids or sorted(ids):
+        for clave in seleccion:
             errores.clear()
             ficha = pagina.evaluate("id=>rondaCPU(id)", clave)
             ficha["errores"] = errores[:2]
@@ -199,6 +226,8 @@ if __name__ == "__main__":
     parser.add_argument("--movil", action="store_true")
     parser.add_argument("--reacciones", action="store_true",
                         help="Comprobar carga, cambios y retirada de retratos del marcador")
+    parser.add_argument("--ritmo-suave", action="store_true",
+                        help="Simular una plaza humana y medir la segunda cámara en duelos")
     parser.add_argument("ids", nargs="*")
     opciones = parser.parse_args()
     with Local(("127.0.0.1", 0), Archivos) as servidor, sync_playwright() as pw:

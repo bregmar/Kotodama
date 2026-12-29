@@ -144,6 +144,17 @@ function retratos(c,A,q,modo,final,reducido){
   c.el.dataset.gesto=pose;
 }
 
+// Las parejas de palas y de mina ocupan los asientos consecutivos del
+// salón. Las plazas pueden llegar en un orden distinto al del tablero.
+R.rivales=(ficha,grupo)=>{
+  const apoyo=grupo.map(p=>G.FZ_RITMO?.ayuda?.(p));
+  if(!apoyo.some(Boolean))return grupo;
+  return grupo.map((q,i)=>{
+    const aliado=ficha.modo==='equipos' && apoyo[i^1];
+    return q.kind==='cpu'&&!aliado?{...q,lvl:Math.max(0,(q.lvl??1)-1)}:q;
+  });
+};
+
 let cerrarActiva;
 R.jugar=async function(S,id,indices,opciones={}) {
   const ficha=R.lista.find(j=>j.id===id);
@@ -152,13 +163,13 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const grupo=indices.map(i=>S.pl[i]);
   if(new Set(indices).size!==indices.length || grupo.some(q=>!q))throw Error('Plazas repetidas o ausentes');
   const seed=opciones.semilla??Math.floor(Math.random()*4294967295);
-  let modo='guia',trans=0,ultimoSonido=-1;
+  let modo='guia',trans=0,ultimoSonido=-1,suave=false;
   const sonido=f=>{
     if(modo!=='juego'||K.sfx?.on===false||performance.now()-ultimoSonido<60)return;
     ultimoSonido=performance.now();
     G.FZK?.tone?.(f,0,.09,'triangle',.042,f*1.24);
   };
-  const partida=simular(id,grupo,seed,sonido);
+  const partida=simular(id,R.rivales(ficha,grupo),seed,sonido);
   let vista=simular(id,grupo,seed+1);
   cerrarActiva?.();
   const root=document.createElement('section');
@@ -176,7 +187,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     '<div class="fxa-zona"><div class="fxa-filo"><canvas width="320" height="188"></canvas>'+
     '<div class="fxa-cuenta" aria-live="polite"></div></div></div>'+
     '<div class="fxa-pista"></div>'+
-    '<div class="fxa-pie"><div class="fxa-texto"><b></b><span></span></div><button class="fxa-entrar" type="button"></button></div>'+
+    '<div class="fxa-pie"><button type="button" class="fxa-ritmo" aria-pressed="false" hidden></button><div class="fxa-texto"><b></b><span></span></div><button class="fxa-entrar" type="button"></button></div>'+
     '<div class="fxa-controles"></div></div>';
   const $=s=>root.querySelector(s),lienzo=$('canvas'),continuar=$('.fxa-entrar');
   const ctx=lienzo.getContext('2d',{alpha:false});
@@ -194,7 +205,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const tarjetas=partida.p.map(q=>{
     const d=document.createElement('div');
     d.style.setProperty('--px',q.color);d.className='fxa-ficha';
-    d.innerHTML='<small></small><strong></strong><b></b>';
+    d.innerHTML='<small></small><strong></strong><b></b><em hidden></em>';
     d.querySelector('small').textContent='J'+(q.i+1);
     d.querySelector('strong').textContent=q.nombreLado||q.nombre;
     d.querySelector('b').textContent='0';
@@ -204,7 +215,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     const aro=document.createElement('span'),cara=document.createElement('canvas');
     aro.className='fxa-cara';aro.setAttribute('aria-hidden','true');
     cara.width=36;cara.height=41;aro.append(cara);d.prepend(aro);
-    const tarjeta={el:d,pts:d.querySelector('b'),entero:dibujo,cara:cara.getContext('2d')};
+    const tarjeta={el:d,pts:d.querySelector('b'),cambio:d.querySelector('em'),entero:dibujo,cara:cara.getContext('2d')};
     retratos(tarjeta,partida,q,'cuenta',null,reducido);
     $('.fxa-galeria').append(retrato);
     $('.fxa-marcador').append(d);
@@ -231,9 +242,18 @@ R.jugar=async function(S,id,indices,opciones={}) {
     const fam=G.GP?.famOf(gp);
     return fam==='ps'?'Pulsa ×':fam==='gen'?'Pulsa 1':'Pulsa A';
   };
+  const ritmo=$('.fxa-ritmo');
+  function elegirRitmo(){
+    if(!cuantos||modo!=='guia')return;
+    suave=!suave;ritmo.setAttribute('aria-pressed', String(suave));
+    ritmo.textContent=suave?'Ritmo suave':'Ritmo normal';
+  }
+  ritmo.textContent='Ritmo normal';ritmo.hidden=!cuantos;
+  ritmo.onclick=elegirRitmo;
   const instruccion=()=>{
     if(modo==='resultado'&&res)return;
     const acc=soloPalanca.has(id)?'Palanca o cruceta':dosManos.has(id)?'Palanca y '+botonTexto().toLowerCase():botonTexto();
+    ritmo.hidden=modo!=='guia'||!cuantos;
     $('.fxa-texto b').textContent=acc+' · '+ficha.boton;
     $('.fxa-pista').textContent=modo==='juego'||modo==='cuenta'?ficha.d:ficha.modo==='equipos'?'Dos contra dos':ficha.modo==='duelo'?'Duelo':'Todos contra todos';
     continuar.textContent=modo==='pausa'?'Continuar':modo==='resultado'?'Volver al mapa':cuantos?'Jugar':'Ver partida';
@@ -308,25 +328,27 @@ R.jugar=async function(S,id,indices,opciones={}) {
     if(modo==='juego'&&cuantos)pausa();
   }
   const mapa=[['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'],['KeyA','KeyD','KeyW','KeyS','KeyF'],['KeyJ','KeyL','KeyI','KeyK','KeyH'],['Numpad4','Numpad6','Numpad8','Numpad5','Numpad0']];
-  const atajos=new Set(['Escape','Enter','KeyP',...mapa.flat()]);
+  const atajos=new Set(['KeyR','Escape','Enter','KeyP',...mapa.flat()]);
   const plazas=partida.p.filter(q=>!q.cpu).map(q=>q.i);
   function keyboard(e){
     if(!atajos.has(e.code))return;
     e.stopImmediatePropagation();e.preventDefault();
     if(e.type==='keyup'){teclas.delete(e.code);return;}
     if(e.repeat)return;
+    if(modo==='guia'&&e.code==='KeyR'){elegirRitmo();return;}
     if(e.code==='Escape'||e.code==='KeyP'){if(modo==='resultado')accion();else pausa();return;}
     if(modo!=='juego'&&(e.code==='Enter'||e.code==='Space')){accion();return;}
     teclas.add(e.code);retenido.add(e.code);
   }
   const mando=(gp,k)=>{
     if(window.kPause?.paused)return false;
-    const datos=entrada(gp),plus=tecla(gp,9),volver=tecla(gp,1);
+    const datos=entrada(gp),cambio=tecla(gp,4),plus=tecla(gp,9),volver=tecla(gp,1);
     const old=lectores.get(gp.index);
-    lectores.set(gp.index,{a:datos.a,plus,volver});
+    lectores.set(gp.index,{a:datos.a,plus,volver,cambio});
     const asignado=G.GP?.playerOf?.(k);
     const i=asignado!=null?indices.indexOf(asignado):plazas[k];
     if(old){
+      if(modo==='guia'&&cambio&&!old.cambio&&i>=0){elegirRitmo();return true;}
       if(plus&&!old.plus || volver&&!old.volver){if(modo==='resultado')accion();else pausa();return true;}
       if(datos.a&&!old.a&&modo!=='juego'){accion();return true;}
       if(i>=0&&manuales[i]&&modo==='juego'){
@@ -392,6 +414,18 @@ R.jugar=async function(S,id,indices,opciones={}) {
       const final=modo==='resultado'?(res.ganadores.includes(indices[q.i])?
         res.empate?'alivio':'ganar':'perder'):null;
       retratos(c,A,q,modo,final,reducido);
+      // El tanteo de la demo no arranca en cero en las palas. Calcular la
+      // variación desde la entrada al juego y reunir aciertos consecutivos.
+      if(jugando && c.antes!==undefined && q.puntos!==c.antes){
+        const delta=q.puntos-c.antes;
+        c.suma=(A.t<c.seVe&&c.suma*delta>0?c.suma:0)+delta;
+        c.seVe=A.t+.95;
+        c.cambio.textContent=(c.suma>0?'+':'−')+Math.abs(c.suma);
+        c.cambio.classList.toggle('baja',c.suma<0);
+      }
+      c.antes=modo==='guia'?undefined:q.puntos;
+      const oculto=!jugando||!(A.t<c.seVe);
+      if(c.cambio.hidden!==oculto)c.cambio.hidden=oculto;
       const puntos=String(q.puntos);
       if(c.pts.textContent!==puntos){
         c.pts.textContent=puntos;
@@ -421,7 +455,8 @@ R.jugar=async function(S,id,indices,opciones={}) {
         if(cuenta.textContent!==dato)cuenta.textContent=dato;
         if(trans>=2.39)cambiar('juego');
       }else if(modo==='juego'){
-        acum+=dt;
+        // Se conservan las 60 muestras de física por segundo de juego.
+        acum+=dt*(suave?.84:1);
         while(acum>=1/60&&!partida.fin){
           partida.avanzar(1/60,leer());acum-=1/60;
         }
