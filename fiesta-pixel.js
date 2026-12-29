@@ -115,7 +115,7 @@ async function paso(A,mid=false){
 }
 function disponibles(s,duelo){
   const n=duelo?2:s.pl.length;
-  if(!activo(s)||s.forceTeam||s.forceMini||s.forceSub||s.pl.some(p=>p.dev)||
+  if(!activo(s)||s.forceTeam||s.forceMini||s.forceSub||s.pl.some(p=>p.dev&&(typeof p.dev!=='string'||!G.FZ_NET?.arcade))||
      !G.FZ_ARCADE?.jugar||localStorage.kFzArcade==='0')return [];
   return G.FZ_ARCADE.lista.filter(m=>n>=m.min&&n<=m.max&&(duelo?m.modo==='duelo':n===2||m.modo!=='duelo'));
 }
@@ -174,7 +174,12 @@ async function partida(A,E,duelo){
   if(!disponibles(s,!!duelo).length)return;
   if(!duelo&&s.mec.pixel.cobrado===s.round)return true;
   const indices=duelo||s.pl.map((_,i)=>i);
-  const m=await elegir(A,indices,!!duelo);
+  let m;
+  const anterior=s.who;
+  try{
+    s.who=indices.find(i=>A.human(i))??anterior;
+    m=await elegir(A,indices,!!duelo);
+  }finally{s.who=anterior;}
   if(!m||!vivo(s))return;
   if(m.modo==='equipos'){
     const b=(s.round+s.mec.pixel.semilla)%3+1;
