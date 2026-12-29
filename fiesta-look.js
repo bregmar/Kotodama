@@ -291,7 +291,7 @@ uniform vec4 uBruma, uClaro;
 uniform vec2 uSol;
 uniform sampler2D tDosel;
 varying vec2 vHaz;
-uniform float uSombra, uFase, uLadera;
+uniform float uSombra, uFase, uLadera, uRasante;
 varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
@@ -371,6 +371,19 @@ void main(){
         float velo = smoothstep(.9, 5.4, z - uFoc.x) * aire * (1.-.62*estrato);
         float haz = texture2D(tDosel, vHaz).r;
         float luz = haz * (.65 + haz * .35);
+        // Luz oblicua entre las copas. El claro se mueve con el tablero
+        // y el borde de luz aparece al mirar hacia el sol de este lugar.
+        // Reutilizar la profundidad y las dos muestras del dosel.
+        float banda = smoothstep(.19,.64,claro*.63+haz*.37);
+        float lateral = smoothstep(-.45,.73,dot(vRayo.xz,uSol));
+        float clave = aire*uRasante*(.4+.6*lateral);
+        float campo = suelo * smoothstep(.06,.44, length(vUv-.5));
+        vec3 frio = mix(vec3(.54,.68,.87),vec3(.59,.63,.91),uNight);
+        c *= mix(vec3(1.),frio,clave*campo*(1.-banda));
+        c += clave*campo*banda*(.27*c+.073)*uClaro.rgb;
+        float linde = medio*(1.-smoothstep(3.,10.,y));
+        vec3 perfil = mix(uClaro.rgb,uBruma.rgb,.18);
+        c += clave*linde*(.055+.17*banda)*perfil*(1.-clamp(c,0.,1.));
         vec3 sombra = mix(vec3(.71,.84,1.03), vec3(.82,.88,1.), uNight);
         c *= mix(vec3(1.), sombra, velo * (1. - luz));
         c = mix(c, uBruma.rgb, lejos * aire * (.037 - .017*estrato));
@@ -673,6 +686,15 @@ const contactos = st => {
       if (activo) {
         apoyar(S.monk?.userData?.pj || S.monk);
         apoyar(S.tanuki);
+        const ave=S.aveTablero, suelo=ave?.userData?.posadero;
+        if (suelo!=null && visible(ave)) {
+          const v=ave.position, altura=Math.max(0,v.y-suelo);
+          const sombra=Math.max(0,1-altura/1.25);
+          const r=.31*ave.scale.x+.18*altura;
+          const sol=escena.userData.solTerreno;
+          marcar(v.x-(sol?.x||0)*altura,suelo+.009,v.z-(sol?.y||0)*altura,
+            r,r*.82,.55*sombra*sombra);
+        }
       }
     } else {
       if (performance.now() >= revisar) {
@@ -723,6 +745,8 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
     uEspejo: { value: 0 }, uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
   P.comp.uniforms.uCerca = { value: 0 };
+  const rasante = localStorage.kFzRasante !== '0';
+  P.comp.uniforms.uRasante = {value:0};
   P.comp.uniforms.uLadera = { value: acabado ? 1 : 0 };
   P.comp.uniforms.uPixel = { value: new TH.Vector2() };
   P.fondo = sh(FONDO, { tC: { value: null }, tD: { value: null }, uRango: { value: new TH.Vector2() }, uD: { value: new TH.Vector2() } });
@@ -798,6 +822,9 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
         if (perfil && sol && retiro > 0) {
           if (!P.doselProbado) { P.doselProbado = true; U.tDosel.value = dosel(TH); }
           if (U.tDosel.value) {
+            // La tarde se recupera del estado de la partida, sin reloj real.
+            const hora=s.userData.ocaso?.value?.[3] || 0;
+            U.uRasante.value=rasante&&P.escala===1 ? .66+.34*hora : 0;
             U.uSol.value.copy(sol);
             U.uClaro.value.set(perfil);
             U.uClaro.value[3] *= retiro*retiro*(3-2*retiro);

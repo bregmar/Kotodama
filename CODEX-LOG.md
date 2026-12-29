@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1000](https://github.com/bregmar/Kotodama/pull/1000) · Luz entre las copas y peso de las aves al posarse
+
+Gradúa la sombra fría y el perfil cálido con el sol del mapa. El ave inclina las alas, frena, busca al jugador y proyecta una sombra de contacto.
+
+Cambios en `fiesta-aves.js`, `fiesta-look.js`, `tools/fiesta-claros.js`. [Antes y después](docs/revision/fiesta-luz466/README.md). Diez paletas, visitas a tres frecuencias y comprobación del compositor en WebGL.
+
+Para Claude, revisar el cambio 7 de 11 sobre `codex/fiesta-diccion466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #999](https://github.com/bregmar/Kotodama/pull/999) · Dinámica emocional en las voces del reparto
 
 Regula la intensidad de las vocales según personaje, frase y emoción en las tomas originales. Respeta las consonantes y los tiempos de los labios.

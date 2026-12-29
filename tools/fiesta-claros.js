@@ -32,6 +32,8 @@ for (const id of ['sensoji','chureito','katsuoji','kinkakuji','ginkakuji','yasak
   p.render(s,cam);
   assert.equal(r.pases,7);
   assert(u.uClaro.value[3]>0);
+  assert(u.uRasante.value>=.66);
+  p.escala=.85;p.render(s,cam);assert.equal(u.uRasante.value,0);p.escala=1;
   assert.equal(u.uFase.value,0);
   paletas.add(u.uClaro.value.join());
 }
