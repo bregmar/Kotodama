@@ -238,6 +238,7 @@ function pareja(s,g,libre,ahora) {
   cita.anterior=vecino; cita.desde=ahora; cita.turno=s.cur;
   cita.proxima=ahora+7200+420*((cita.n+vecino)%4);
   cita.n++;
+  s.st.rostrosMesa?.conversar?.(i,j,matiz(s,i,j));
   G.FZ_OIDO?.gesto?.(s,i,j);
   return cita;
 }
@@ -481,8 +482,10 @@ G.FZ_ENCUENTRO = (g,id) => {
     if (!(d>.14) || !Number.isFinite(d+v.y)) return;
     const rumbo=Math.atan2(v.x,v.z);
     const alto=Math.atan2(v.y,d);
-    vista.x=r.foco*limitar((rumbo-r.giro)*.32,.16);
-    vista.y=r.foco*limitar((alto-r.alto)*.52,.13);
+    // Al mirar a alguien de cerca, pasar de su gesto a sus ojos.
+    // La cabeza conserva su giro. Los ojos no deben sumarlo dos veces.
+    vista.x=r.foco*limitar((rumbo-r.giro)*.42,.16);
+    vista.y=r.foco*limitar((alto-r.alto)*.62,.13);
     vista.inclinacion=r.foco*limitar(alto*.47,.11);
     return vista;
   };
@@ -525,6 +528,17 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.lejos=lejos;
     r.giro=lejos ? 0 : limitar(rumbo,.40)*r.foco;
     r.lado=limitar(r.lado+ladeo*(invita ? 1 : -1)*r.alegria,.16);
+    // El que recibe sigue la mano del compañero, luego vuelve a mirarle.
+    // Los testigos solo acompañan con los ojos. Cada figura conserva su
+    // tempo y no es necesario ensanchar las órbitas o escalar la cabeza.
+    const replica=!testigo&&!cita.sola&&!lejos;
+    const gesto=replica?pulso((u-(invita?.24:.09))/.37):0;
+    const vuelve=replica?pulso((u-(invita?.48:.36))/.49):0;
+    r.siguePalma=gesto*hombro;
+    r.chispa=vuelve*ojosVivos;
+    r.recogeRisa=vuelve*sonrisa;
+    r.oreja=preferido*(.52*gesto-.31*vuelve);
+    r.alto=limitar(r.alto+venia*(.49*vuelve-.32*gesto),.19);
     if (!fila) return r;
     // Primero la sorpresa, después la réplica y por último un gesto
     // amable. Una revancha no convierte en perdedor al jugador adelantado.

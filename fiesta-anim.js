@@ -673,6 +673,9 @@ A.relevo = (id, ficha, vecino) => {
     r.foco = t < .18 ? pulso(t/.36) : t > .64 ? pulso((1-t)/.72) : 1;
     r.giro = Math.max(-.39, Math.min(.39, rumbo)) * r.foco;
     r.cara = t < .09 || t > .85 ? null : t < .25 ? 'ilusion' : 'smile';
+    // Durante el cambio de turno la expresión sigue el gesto del vecino.
+    // No usar «encuentro», reservado al saludo en movimiento con piernas.
+    r.relevo=t;
     gesto(marcar, pulso((t-.03)/.57), pulso((t-.18)/.68), pulso((t-.49)/.46));
     if(ofrecer){
       const talla=(ficha.userData.h||1.4)+(vecino.userData.h||1.4);
