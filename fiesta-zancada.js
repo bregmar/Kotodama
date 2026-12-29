@@ -325,7 +325,10 @@ G.FZ_ENCUENTRO = (g,id) => {
     const firma=vecino && saludo(id,g,vecino);
     if (!firma || !(ms>0)) return false;
     const espera=modo==='responde' ? .16 : modo==='pasa' ? .23 : modo==='espera' ? .10 : 0;
-    visita={vecino,firma,modo,inicio:ahora+espera*ms,fin:ahora+ms};
+    const s=G._fz?.();
+    const i=s?.pl?.findIndex(p=>p.obj===g),j=s?.pl?.findIndex(p=>p.obj===vecino);
+    const motivo=modo==='llega'?matiz(s,i,j):modo==='responde'?matiz(s,j,i):null;
+    visita={vecino,firma,modo,inicio:ahora+espera*ms,fin:ahora+ms,motivo};
     return true;
   };
   const paso = (ahora,permitido) => {
@@ -339,7 +342,37 @@ G.FZ_ENCUENTRO = (g,id) => {
     const ang=Math.atan2(dx,dz)-g.rotation.y;
     const rumbo=Math.atan2(Math.sin(ang),Math.cos(ang));
     if ((modo==='pasa' || modo==='espera') && Math.abs(rumbo)>1.77) return;
-    return actuar(firma,(ahora-inicio)/(fin-inicio),rumbo,modo);
+    const r=actuar(firma,(ahora-inicio)/(fin-inicio),rumbo,modo);
+    if(modo!=='llega' && modo!=='responde')return r;
+    // El visitante reconoce al compañero y este devuelve el saludo. El
+    // impulso se resuelve dentro de los mismos 900 ms, también con la CPU.
+    // Los perfiles modulan el desfase del párpado, la oreja y la reverencia.
+    const motivo=visita.motivo;
+    const rival=motivo==='desafio'||motivo==='revancha';
+    const amigo=motivo==='alianza'||motivo==='reunion';
+    const anima=motivo==='firme'||motivo==='apoyo';
+    const llega=modo==='llega';
+    const u=r.relevo;
+    const nota=pulso((u-.018)/.47);
+    const oye=pulso((u-.14-latencia)/.55);
+    const venia=pulso((u-.27-latencia)/.51);
+    const feliz=pulso((u-.32-latencia)/.61);
+    const recoge=pulso((u-.51)/.48);
+    r.visita=true;
+    r.memoria=motivo;
+    r.atencion=nota*ojosVivos*(anima?.43:rival?.69:1);
+    r.desafio=rival?.81*oye:0;
+    r.consuelo=anima?(llega?.58:.69)*oye:0;
+    r.cierre=(amigo?.99:anima?.62:rival?.13:.42)*pulso((u-.17-latencia)/.32);
+    r.risa=Math.min(1,sonrisa*((amigo?1.34:anima?.78:rival?.61:1.12)*feliz+.27*recoge));
+    r.oreja=preferido*(.68*nota-.48*venia+.36*recoge);
+    r.pecho=limitar(r.pecho+(anima?.29:rival?-.27:.12)*venia,1);
+    r.alto=limitar(r.alto+(rival?.053:-.067)*venia+.074*recoge,.19);
+    r.lado=limitar(r.lado+ladeo*(llega?-.61:.53)*oye,.15);
+    // La cabeza compensa parte de la apertura de los hombros frente
+    // a cámara. La pupila sólo corrige el ángulo que queda por recorrer.
+    r.giro=limitar(rumbo,.36)*r.foco;
+    return r;
   };
   const frase = (linea,otro,ahora,rumbo,habla) => {
     if (linea!==voz) {

@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1012](https://github.com/bregmar/Kotodama/pull/1012) · Fiesta · Ajuste del televisor
+
+En `gamepad-ayuda.js` y `gamepad-ayuda.css` se elige el marco 16:9 o el área disponible, con guías, tamaño del 88 al 100 % y ajuste local. La prueba en `tools/tv-calibracion.py` pasó seis resoluciones, dos formatos, tacto, teclado, mando simulado y recarga. [Capturas](docs/revision/fiesta-pantalla468/).
+
+**Para Claude.** Queda comprobar el recorte de cada tele, la duplicación AirPlay y la latencia con mandos físicos. El modo TV no controla las franjas exteriores de AirPlay.
+
 ## 2026-12-29 · [PR #1011](https://github.com/bregmar/Kotodama/pull/1011) · Publicación de Kotodama 3.4
 
 Esta entrega integra #1006, #1007, #1008, #1009 y #1010. Incluye ocho matices de voz para los 18 personajes, reacciones en pantalla y conversaciones, los 86 ajustes individuales pendientes y una segunda revisión de otras 18 modalidades. [Cobertura por juego](docs/revision/fiesta-duelo467/COBERTURA.md).
@@ -7,6 +13,12 @@ Esta entrega integra #1006, #1007, #1008, #1009 y #1010. Incluye ocho matices de
 Se actualizan `sw.js` y `version.json` a v464. Se verificó la coincidencia del código del juego con las 230 pruebas superadas. En diez tableros se simularon 320 partidas de 25 rondas y 800 reanudaciones. En Chromium, la actualización desde 3.3 conservó un valor de prueba y el audio en caché. Arrancó 3.4 sin red con los 299 scripts y estilos accesibles y los 46 modificados idénticos al código local.
 
 **Para Claude.** Los cinco PR ya están incluidos en la publicación, sin necesidad de volver a aplicarlos. Quedan la revisión completa con modelos finales y sonido, la calibración de dificultad con familias y las sesiones largas con mandos y tacto en Safari físico.
+
+## 2026-12-29 · [PR #1013](https://github.com/bregmar/Kotodama/pull/1013) · Fiesta · Llegadas, miradas y abrazos
+
+En `fiesta.js`, `fiesta-zancada.js`, `caras.js` y `fiesta-hakuryu.js` se reserva sitio antes de llegar, se coordinan la mirada y las respuestas de cada pareja y se corrigen los bigotes de Neko al abrazar a Kitsune. [Capturas y pruebas](docs/revision/fiesta-gestos468/). Pasaron 17 pruebas, entre ellas 864 llegadas en `tools/fiesta-cita468.js`, 136 parejas, 45 abrazos y 34 palmas.
+
+**Para Claude.** Revisar ropa, colas y plumas desde otros ángulos y la fluidez en dispositivos reales. Esta mejora del tablero 3D es independiente de la edición para tvOS.
 
 ## 2026-12-29 · [PR #1010](https://github.com/bregmar/Kotodama/pull/1010) · Fiesta · Afinar la puntería, la defensa y las parejas en 31 duelos, equipos y premios
 

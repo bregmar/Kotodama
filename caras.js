@@ -183,7 +183,7 @@
     m.frustumCulled=false;m.renderOrder=6;m.userData.cara=1;
     ancla.par.add(m);
     let a=0,b=0;
-    const mover=(dt,izq,der,pena,sonrisa,habla)=>{
+    const mover=(dt,izq,der,pena,sonrisa,habla,abrazo=0)=>{
       const k=1-Math.exp(-dt*15);
       const alto=.014*sonrisa-.021*pena+.007*habla;
       a+=(alto-.021*izq-a)*k;
@@ -191,11 +191,14 @@
       for(let j=0;j<4;j++){
         const inferior=j%2,lado=j<2?-1:1;
         const eleva=(j<2?a:b)*(inferior?.71:1);
+        // Al apoyar la mejilla los bigotes cercanos se curvan hacia el
+        // pecho de Neko. El compañero queda libre y el arranque no salta.
+        const recoge=Math.max(0,-lado*abrazo);
         for(let i=0;i<muestras;i++){
           const u=i/(muestras-1);
           const x=.192+.066*Math.sin(u*2.29)-.061*u*u;
-          const y=.611-.019*inferior+(.038-.076*inferior)*u-.013*u*u+eleva*u*u;
-          const z=-.0129+lado*(.094+u*(inferior?.216:.239));
+          const y=.611-.019*inferior+(.038-.076*inferior)*u-.013*u*u+(eleva-.083*recoge)*u*u;
+          const z=-.0129+lado*(.094+u*(inferior?.216:.239)*(1-.59*recoge*u));
           const ancho=.0038*(1-u*u)+.00043;
           const ix=2*(j*muestras+i);
           p.set(x,y-ancho,z).applyMatrix4(ancla.inv);pos.setXYZ(ix,p.x,p.y,p.z);
@@ -1875,6 +1878,25 @@
               if(opening==null)WT[jaw]=Math.max(WT[jaw],.27*final.brillo+.20*final.risa);
             }
           }
+          // Primero buscar la cara, luego reconocer la emoción y terminar
+          // la venia con una sonrisa. En las aves se cierran ambos ojos.
+          const visita=!reto && saludo?.visita;
+          if(visita){
+            const {atencion,cierre,risa,desafio,consuelo}=saludo;
+            reflejo=Math.max(reflejo,.7*atencion+.32*risa);
+            adelanto=0;
+            alturaVista=-.092*saludo.asiente+.054*risa;
+            if(!CL){
+              WT[0]=cierre;WT[1]=.58*risa;
+              WT[2]=.64*consuelo;WT[3]=.57*desafio;
+              WT[4]=.86*atencion;
+            }
+            if(d.mouth && opening==null){
+              WT[5]=Math.min(1,.24*atencion+.98*risa);
+              WT[6]=.41*consuelo;
+              WT[jaw]=.49*atencion+.34*risa;
+            }
+          }
           const conversacion=!reto && saludo?.dialoga && saludo.atencion!=null;
           if(conversacion) {
             // La mirada pasa del interlocutor a los ojos antes de asentir.
@@ -2098,13 +2120,17 @@
           // Cerrar simultáneamente al soltar una ficha, incluso en Tengu.
           // La ceja de duda sólo vuelve a leerse al abrir los ojos.
           if(recibo?.propio && recibo.pierde && !CL)bl=Math.max(bl,recibo.parpado||0);
+          // El cierre de contacto ha de llegar al final de su arco antes
+          // de separarse. La interpolación a 30 Hz solía dejar una rendija.
+          if(!CL && suave && encuentro?.abrazo)bl=Math.max(bl,sm(.31,.92,encuentro.abrazo));
+          if(!CL && visita)bl=Math.max(bl,saludo.cierre);
           const lid = suave ? W[0] + bl * (1 - W[0]) : Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
           const punta=suave && animar && animar(dt,cur,recibo,triunfo,alegria,mirada,
             adelanto,now-listenAt,marca,W);
           if(punta && voice==='neko'){
             if(!vibrisas)vibrisas=vibrisasNeko(ancla);
-            vibrisas.mover(dt,punta.izq,punta.der,W[2],W[1],W[jaw]);
+            vibrisas.mover(dt,punta.izq,punta.der,W[2],W[1],W[jaw],encuentro?.abrazo ? encuentro.lado*encuentro.abrazo : 0);
           }
           const balance = mover && MW ? mover(dt,(now-born)/1000,punta) : 0;
           // Ceder espacio al habla y soltar las comisuras antes de sonreír.
@@ -2128,9 +2154,10 @@
                 const j = it.idx + MT.length + side;
                 const impulso = Math.max(0,side ? balance : -balance) * .33;
                 const impulsoPropio=matiz ? Math.max(0,(side?1:-1)*marca.oreja) : 0;
-                const escucha=conversacion ? Math.max(0,(side?1:-1)*(saludo.oreja||0)) : 0;
+                const escucha=conversacion || visita ? Math.max(0,(side?1:-1)*(saludo.oreja||0)) : 0;
                 const oreja = Math.max(impulsoPropio,escucha,(side === 0 ? .84 : .54)*alegria);
-                const target = punta ? cl((side?punta.der:punta.izq)+.42*impulso,-.91,1) :
+                const salta=encuentro?Math.max(0,(side?1:-1)*encuentro.lado)*alegria:0;
+                const target = punta ? cl((side?punta.der:punta.izq)+.42*impulso+.43*escucha+.18*salta,-.91,1) :
                   Math.max(oreja, impulso, earGain(ear, side, cur, now - born, now - listenAt));
                 inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
               }
@@ -2142,7 +2169,7 @@
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
             // dirige al objetivo. La respuesta se modula por personaje.
-            const miraDeCerca=(relevo||saludo?.complice||conversacion)&&!recibo.lejos;
+            const miraDeCerca=(relevo||saludo?.complice||visita||conversacion)&&!recibo.lejos;
             const x = suave ? cl((mirada?.giro || 0) * (miraDeCerca?.08:.62) + adelanto + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
             const y = suave ? cl((mirada?.alto || 0) * (miraDeCerca?.12:.76) + (pausa?.vistaY || mirada?.vistaY || 0) +
               .104*reflejo - .153*baja + alturaVista +
@@ -2153,7 +2180,7 @@
             const margen=room*Math.max(0,1-W[1]*recoger-.52*(W[2]+W[3]));
             // Completar el cierre del guiño tras descontar la recogida
             // de ambos párpados. El otro ojo permanece libre para mirar.
-            const guino=!pausaPodio && blinkT<0 ? emocion?.guino||0 : 0;
+            const guino=!pausaPodio && !encuentro && !visita && blinkT<0 ? emocion?.guino||0 : 0;
             const duda=(emocion?.duda||0)*(1-sm(.03,.5,parpado))*(1-Math.abs(guino));
             pupila.guino.value.set(guino*margen,(emocion?.ceja||0)*margen,duda);
             pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);

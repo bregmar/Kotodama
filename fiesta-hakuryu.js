@@ -330,6 +330,23 @@
       if (secs === 0) fija = gesto;
       else { if(gesto!==emocion || t>=hasta)desde=t; emocion = gesto; hasta = t + (secs || 1.65); }
     };
+    // En el podio el hocico marca la palmada y las vibrisas responden
+    // después. Los tiempos los da la misma toma que el resto de la pareja.
+    let saludoDuo=null;
+    g.userData.saludoEquipo=(tiempo,lado,abrazo,venia=0,eco,demora=0)=>{
+      if(tiempo==null){saludoDuo=null;return;}
+      const r=saludoDuo ||= {};
+      const u=tiempo-demora;
+      const toca=smooth((tiempo-.27)/.29)-smooth((tiempo-.59)/.19);
+      const reconoce=smooth(u/.18)-smooth((u-.51)/.31);
+      const contesta=smooth((u-.54)/.23)-smooth((u-.88)/.27);
+      r.x=lado*(.136*reconoce+.07*contesta);
+      r.y=-.11*toca+.05*contesta;
+      r.ojos=.34*reconoce+.44*contesta;
+      r.morro=.093*reconoce-.164*venia+.05*contesta;
+      r.fibras=.21*toca+(eco?.24:.14)*contesta;
+      r.boca=.18*reconoce+.39*contesta;
+    };
     const expresar = (dt, mirada, viaje) => {
       // La respiración del reto abre la mandíbula al soltar la brasa.
       // El sonido conserva la prioridad y el cuello sigue su resorte.
@@ -345,13 +362,19 @@
       // devolución del saludo. Con voz, la luz sigue el acento y no el mero
       // movimiento de la mandíbula al respirar.
       const esperaOjo=actual||reto||act||viaje||t<hasta||hablando ? null : mirada?.espera;
-      const vistaX=(actual?.vistaX||0)+(esperaOjo?.giro||0)-.11*curiosea;
-      const vistaY=(actual?.vistaY||0)+(esperaOjo?.alto||0)+.09*acentoVoz+.06*curiosea;
-      const luz=(esperaOjo?.sonrisa||0)+.31*acentoVoz+.23*curiosea-.41*(actual?.parpado||0);
+      const vistaX=(saludoDuo?.x||0)+(actual?.visita?mirada.vistaX||0:actual?.vistaX||0)+(esperaOjo?.giro||0)-.11*curiosea;
+      const vistaY=(saludoDuo?.y||0)+(actual?.visita?mirada.vistaY||0:actual?.vistaY||0)+(esperaOjo?.alto||0)+.09*acentoVoz+.06*curiosea;
+      const luz=(saludoDuo?.ojos||0)+(esperaOjo?.sonrisa||0)+.31*acentoVoz+.23*curiosea-.41*(actual?.parpado||0);
       ojo.x+=(.29*Math.tanh(3*((mirada?.giro||reto?.mira||0)+vistaX))-ojo.x)*sigue;
       ojo.y+=(.17*velo+.098*animo+.36*(mirada?.alto||0)+vistaY-ojo.y)*sigue;
       ojo.z+=(Math.tanh(1.6*animo+.71*velo+luz)-ojo.z)*sigue;
       sesgo*=Math.exp(-dt*9);
+      if(saludoDuo){
+        saludo+=(saludoDuo.morro-saludo)*(1-Math.exp(-dt*12));
+        arco+=(saludoDuo.fibras-arco)*(1-Math.exp(-dt*9));
+        apertura+=(saludoDuo.boca-apertura)*(1-Math.exp(-dt*14));
+        return;
+      }
       if(reto){
         saludo+=(.13*reto.atento-.15*reto.pulso+.07*reto.risa-saludo)*(1-Math.exp(-dt*7));
         arco+=(.17*reto.atento+.12*reto.risa-arco)*(1-Math.exp(-dt*6));
@@ -361,7 +384,7 @@
       // Los bigotes acompañan la intención de la frase. La mandíbula
       // del protagonista sigue el sonido que se está reproduciendo.
       const dialogo=mirada?.recibe;
-      if(dialogo?.dialoga && dialogo.atencion!=null && !act && t>=hasta) {
+      if((dialogo?.dialoga || dialogo?.visita) && dialogo.atencion!=null && !act && t>=hasta) {
         const {atencion,cierre,risa,consuelo,escucha}=dialogo;
         const {desafio=0,oreja=0,tono=0}=dialogo;
         saludo+=(.11*atencion-.16*consuelo-.08*cierre+.07*risa-.08*desafio+.056*tono-saludo)*(1-Math.exp(-dt*9));
@@ -622,6 +645,7 @@
         tgt.x += h * r.giro * .60;
         tgt.y += h * r.acento * .16;
         tgt.z += h * r.acento * .23;
+        if(r.visita)tgt.z-=h*(.19*r.foco+.09*r.acento);
       }
       if (viaje) {
         // En vuelo el hocico guía el arco. Al frenar, recoger la cabeza
