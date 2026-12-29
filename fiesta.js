@@ -1472,6 +1472,9 @@ class Stage {
         this.render2 || this._upd0 || !panel.classList?.contains('fzr-ov')) return;
     const sale = this.s;
     if (sale !== tablero && this.keep.has(sale)) return;
+    // La caída ocurrió en el minijuego. Medir antes de crear el segundo
+    // contexto para el podio, pues el cambio de escena reinicia la cadencia.
+    const presion=this.recuperado||this.rendimiento?.pendiente;
     this.panelPodio = panel;
     panel.classList.add('fzr-descanso');
     if (sale !== tablero) {
@@ -1482,6 +1485,11 @@ class Stage {
       freeScene(this, sale);
       this.r.renderLists?.dispose();
     } else this.lk?.reposo?.();
+    if(presion&&!this.ahorro&&localStorage.kFzMargen!=='0'){
+      this.panelPodio=null;
+      try{this.aligerar(this.recuperado?'imagen':'ritmo');}
+      finally{this.panelPodio=panel;}
+    }
   }
   // Comparar sólo vueltas al mismo tablero, nunca un minijuego con otro.
   // Los contadores de Three indican objetos, no bytes libres en iOS.
@@ -1521,7 +1529,7 @@ class Stage {
       if(this.s===s.board && !this.retiros.size && !this.render2) {
         // Tras volver de una prueba no esperar hasta otra ronda para
         // responder a una pérdida de contexto o a una caída sostenida.
-        if(this.recuperado||this.rendimiento?.lentas>=3)
+        if(this.recuperado||this.rendimiento?.pendiente||this.rendimiento?.lentas>=3)
           this.aligerar(this.recuperado?'imagen':'ritmo');
       }
       if (fase==='tablero' && this.s===s.board && !this.retiros.size && !this.render2) {
@@ -1550,6 +1558,9 @@ class Stage {
     if(++z.n<48)return;
     z.ms=Math.round(z.suma/z.n);
     z.lentas=z.ms>=39?Math.min(3,z.lentas+1):0;
+    // No perder la petición en el primer cuadro de transición. Hasta
+    // entonces se mantienen las dimensiones y los controles de la prueba.
+    if(z.lentas>=3&&this.keep&&!this.keep.has(this.s))z.pendiente=true;
     z.suma=z.n=0;
   }
   cerrarRetratos() {

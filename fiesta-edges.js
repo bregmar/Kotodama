@@ -20,12 +20,33 @@ const swapArrows = (el) => { const bs = [...el.querySelectorAll('button[data-s]'
 // la palanca dibuja la perilla en coordenadas de pantalla: la regresamos al marco girado del jugador
 const fixKnob = (el, deg) => { el.querySelectorAll('.knob').forEach(kn => { let last = ''; new MutationObserver(() => { const v = kn.style.transform; if (!v || v === last) return; const m = /translate\(([-\d.e]+)px,\s*([-\d.e]+)px\)/.exec(v); if (!m) return;
     const a = -deg * Math.PI / 180, x = +m[1], y = +m[2]; last = `translate(${(x * Math.cos(a) - y * Math.sin(a)).toFixed(1)}px,${(x * Math.sin(a) + y * Math.cos(a)).toFixed(1)}px)`; kn.style.transform = last; last = kn.style.transform; /* el navegador reescribe el texto (espacios, -0): sin esto se giraba una y otra vez y la página se congelaba */ }).observe(kn, { attributes: true, attributeFilter: ['style'] }); }); };
+// Una sola escucha global. Las cajas de los minijuegos ya cerrados no
+// deben quedar retenidas en window a la espera de una rotación del iPad.
+const ajustar=box=>{if(box.isConnected)box.querySelectorAll('.fz-ew').forEach(place);};
+addEventListener('resize',()=>document.querySelectorAll('#fzov .fz-pads').forEach(ajustar));
 const layout = (box) => { if (box.dataset.edges) return; box.dataset.edges = '1'; const kids = [...box.children].filter(c => !c.classList.contains('fz-ew')); const n = kids.length; if (!n) return;
   kids.forEach((el, k) => { const e = edgeOf(k, n), w = document.createElement('div'); w.className = 'fz-ew fz-e-' + e; w.dataset.edge = e; box.insertBefore(w, el); w.appendChild(el); el.classList.add('fz-in-edge');
     if (e === 't') swapArrows(el); if (ROT[e]) fixKnob(el, ROT[e]); });
   const ov = document.getElementById('fzov'); if (ov) ov.classList.toggle('fz-has-top', n > 1);
-  const go = () => box.querySelectorAll('.fz-ew').forEach(place); go(); requestAnimationFrame(go); setTimeout(go, 120);
-  const ro = () => { if (!box.isConnected) { removeEventListener('resize', ro); return; } go(); }; addEventListener('resize', ro); };
-new MutationObserver((ms) => { for (const m of ms) for (const nd of m.addedNodes) { if (nd.nodeType !== 1) continue; if (nd.classList.contains('fz-pads')) layout(nd); else nd.querySelectorAll && nd.querySelectorAll('.fz-pads').forEach(layout); } })
+  const go = () => ajustar(box);
+  go(); requestAnimationFrame(go); setTimeout(go,120);
+};
+new MutationObserver(ms=>{
+  let retiro=false;
+  for(const m of ms){
+    for(const nd of m.removedNodes){
+      if(nd.nodeType===1&&nd.classList.contains('fz-pads'))retiro=true;
+    }
+    for(const nd of m.addedNodes){
+      if(nd.nodeType!==1||!nd.isConnected)continue;
+      if(nd.classList.contains('fz-pads'))layout(nd);
+      else nd.querySelectorAll?.('.fz-pads').forEach(layout);
+    }
+  }
+  if(retiro){
+    const ov=document.getElementById('fzov');
+    ov?.classList.toggle('fz-has-top',!!ov.querySelector('.fz-pads .fz-e-t'));
+  }
+})
   .observe(document.body, { childList: true, subtree: true });
 })();

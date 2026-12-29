@@ -91,6 +91,9 @@
 #kmdpz .kmd-vista img,#kmdpz .kmd-vista:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
 #kmdpz .kmd-vista:after{content:'';background:linear-gradient(transparent 30%,#10204520 46%,#0c1031ed 100%);z-index:-1}
 #kmdpz .kmd-ronda{border-radius:50px;background:linear-gradient(#fff6c8,#ffcc5e);color:#512a14;box-shadow:0 3px #aa5923,0 4px 12px #14133399;padding:6px 13px;font-size:16px}
+#kmdpz .kmd-avance{height:7px;background:#170e38bf;border-radius:10px;box-shadow:0 1px 0 #fff5;align-self:stretch;overflow:hidden}
+#kmdpz .kmd-avance i{display:block;height:100%;background:linear-gradient(90deg,#ffa245,#fff0a1);border-radius:10px}
+#kmdpz .kmd-ahorro{display:flex;align-items:center;gap:6px;font:800 14px/1.15 system-ui;border:1px solid #8decbe;color:#b1ffdb;padding:6px 9px;border-radius:14px;background:#103744ee}
 #kmdpz .kmd-lugar{font-size:clamp(22px,3vw,27px);line-height:1.08;text-wrap:balance;text-shadow:0 3px 0 #0c173e,0 0 10px #10142e;overflow-wrap:anywhere}
 #kmdpz .kmd-panel{padding:24px 26px 26px;min-width:0}
 #kmdpz h2{margin:0;color:#fff2c4;font:inherit;font-size:1.9em;letter-spacing:-.015em;text-align:left;text-shadow:0 3px 0 #131531}
@@ -152,7 +155,7 @@
   // ---------- estado ----------
   let mode = null; // null | 'map' | 'pause'
   let loopOn = false, held = {}, navT = 0, navK = '';
-  const board = (s) => s && s.st && s.board && s.st.s === s.board && !s.st.render2 && !$('#fzov.fz-mini-on');
+  const board = (s) => s && s.st && s.board && s.st.s === s.board && !s.st.render2 && !s.st.finCuento && !$('#fzov.fz-mini-on');
   const inGame = () => { const s = S(); return !!(s && s.st && s.board && $('#fzov')); };
 
   // ---------- mapa libre ----------
@@ -441,10 +444,15 @@
     punto = estado();
     const [icono, titulo, detalle] = parte(), it = pzItems(), f = fam();
     const ronda = Math.min(s.round, s.rounds);
+    const estadoGrafico = s.st.rescate?'Reanudación protegida':
+      s.st.ahorro?({ritmo:'Menos carga gráfica',imagen:'Imagen recuperada',recursos:'Ahorro de memoria'}[s.st.motivo]||'Hasta el final de la partida'):'';
+    const progreso=Math.min(100,Math.max(0,ronda/s.rounds*100));
     PB.innerHTML = `<div class="kmd-box" role="dialog" aria-modal="true" aria-labelledby="kmdtitulo" aria-describedby="kmdestado">
       <div class="kmd-vista">
         <img alt="" src="${esc(vista)}" onerror="this.remove()">
         <div class="kmd-ronda">Ronda ${ronda} de ${s.rounds}${s.st.ahorro||s.st.rescate?' · Modo ligero':''}</div>
+        <div class="kmd-avance"><i style="width:${progreso}%"></i></div>
+        ${estadoGrafico?'<div class="kmd-ahorro">'+picto('ok')+estadoGrafico+'</div>':''}
         <div class="kmd-lugar">${esc(B.n).replace(/-/g, '&#8209;')}</div>
       </div>
       <div class="kmd-panel">

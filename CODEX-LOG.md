@@ -34,6 +34,12 @@ Integra #869 a #875 con 118 capturas y una muestra de voz. Incluye los tres viaj
 
 Pasaron las 115 pruebas de Fiesta y la actualización local desde v450 con los 31 archivos de código y estilos sin conexión, una entrada de prueba en la caché multimedia, datos locales y arranque en tres tamaños. Kinkaku-ji completó 25 rondas, 100 turnos y 43 minijuegos con sonido y entradas simuladas en Chromium con reloj acelerado y sin dibujo continuo. Pendiente reproducir los cierres tras un minijuego de las rondas 6 y 13 en iOS físico, medir memoria y fluidez, contrastar el balance con familias y probar las combinaciones de prendas y celebraciones en Safari.
 
+## 2026-12-29 · [PR #898](https://github.com/bregmar/Kotodama/pull/898) · Fiesta · Liberar los controles y proteger la transición al podio
+
+Se reemplazaron los escuchadores de tamaño retenidos por cada caja de controles por uno compartido. La escena recuerda una ralentización sostenida y activa el modo ligero antes del podio cuando corresponde. La pausa indica la ronda y el motivo del ajuste.
+
+Prueba de 100 ciclos de controles, tres tamaños de pausa en Chromium y comprobación de que el modo ligero se conserva al guardar. Al salir quedaron cero geometrías y texturas registradas por Three.js. Pendiente reproducir una partida larga en iPhone y iPad físicos con sonido, mando y tacto. Los contadores de WebGL no miden toda la memoria del proceso.
+
 ## 2026-12-28 · [PR #885](https://github.com/bregmar/Kotodama/pull/885) · Fiesta · Aligerar la partida desde pausa y evitar un segundo contexto 3D
 
 En el tablero se puede activar el modo ligero para lo que resta de partida. Se recuerda al guardar. Tras tres lotes lentos de 48 cuadros se reduce la carga al volver al tablero. Se liberan el estudio de retratos, las repeticiones y el mapa de sombras grande. El podio ligero deja de recrear su renderizador. Las pausas y cambios de escena interrumpen el muestreo.
