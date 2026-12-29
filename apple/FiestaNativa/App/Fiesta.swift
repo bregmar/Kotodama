@@ -17,15 +17,24 @@ final class Bitacora { // se lee desde la Mac con devicectl
 
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
-  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, capa = CAMetalLayer(), muestras = 4, aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
-  var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true
+  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras = 4, aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
+  var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
   override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
-    let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init()
-    capa.device = dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = 3; capa.actions = Capa.quieto; capa.anchorPoint = .zero }
+    let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
+  /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
+  final class Sup { let capa = CAMetalLayer(), aca: Acabado; init(_ p: Pintor) { aca = Acabado(p.aca); capa.device = p.dev; capa.pixelFormat = .bgra8Unorm; capa.colorspace = Tinta.esp; capa.maximumDrawableCount = 3; capa.actions = Capa.quieto; capa.anchorPoint = .zero } }
+  var sups: [Int: Sup] = [:], sombras: [MTLTexture] = []
+  func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
+  func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
   func corre() { reloj = CADisplayLink(target: self, selector: #selector(cuadro)); reloj!.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60); reloj!.add(to: .main, forMode: .common) }
   @objc func cuadro() { autoreleasepool { guard let m = motor else { return }; let ya = CACurrentMediaTime(), dt = antes > 0 ? min(ya - antes, 3) : 1 / 60.0; if antes > 0 { peor = max(peor, ya - antes) } else { desde = ya }; antes = ya; n += 1
-    if ya - desde > 5 { Bitacora.di(String(format: "fluidez %.1f cps, peor %.0f ms, gráfica %.1f ms, %.0f MB, %.0fx%.0f, calor %d", Double(n) / (ya - desde), peor * 1000, gpu * 1000, memoriaMB(), capa.drawableSize.width, capa.drawableSize.height, ProcessInfo.processInfo.thermalState.rawValue)); n = 0; peor = 0; desde = ya; gpu = 0 }
-    let k = m.avanza(dt); guard k > 0, capa.superlayer != nil, capa.drawableSize.width > 8 else { return }; sem.wait(); guard let d = capa.nextDrawable(), let b = cola.makeCommandBuffer() else { sem.signal(); return }; aca.talla(d.texture.width, d.texture.height, muestras); m.dibuja(b, aca.escena(), k, d.texture); aca.remata(b, d.texture); b.present(d)
+    if ya - desde > 5 { Bitacora.di(String(format: "fluidez %.1f cps, peor %.0f ms, gráfica %.1f ms, %.0f MB, %.0fx%.0f, calor %d", Double(n) / (ya - desde), peor * 1000, gpu * 1000, memoriaMB(), sups.values.map { $0.capa.drawableSize.width }.max() ?? 0, sups.values.map { $0.capa.drawableSize.height }.max() ?? 0, ProcessInfo.processInfo.thermalState.rawValue)); if let m = motor { Bitacora.di(m.cuentas()) }; n = 0; peor = 0; desde = ya; gpu = 0 }
+    
+    #if targetEnvironment(simulator)
+    if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
+    #endif
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 }; if P.isEmpty { return }; sem.wait(); guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
+    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; guard let d = s.capa.nextDrawable() else { continue }; s.aca.talla(d.texture.width, d.texture.height, muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
     b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
   /// Texturas ASTC en archivos KTX.
   func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? { d.withUnsafeBytes { p in func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }; let w = u(36), h = u(40), n = max(1, u(56)), g = u(28), k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
@@ -38,9 +47,10 @@ final class Pantalla: UIViewController {
   let pintor = Pintor(), mandos = Mandos()
   override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .black; abre() }
   func abre() { let a = ProcessInfo.processInfo.arguments; view.layer.sublayers?.forEach { $0.removeFromSuperlayer() }; let z = Motor(pintor); pintor.motor = z; z.mandos = mandos; z.recarga = { [weak self] in DispatchQueue.main.async { self?.pintor.motor = nil; self?.abre() } }
-    let e = view.bounds.width / Vista.w, q = z.pagina, r = view.traitCollection.displayScale; Pincelada.K = min(2.25, e * max(1, r)); q.escala3D = min(1.5, e * max(1, r)); q.capa3D = pintor.capa; q.lienzo.anchorPoint = .zero; q.lienzo.bounds = CGRect(x: 0, y: 0, width: Vista.w, height: Vista.h); q.lienzo.position = .zero; q.lienzo.transform = CATransform3DMakeScale(e, e, 1); view.layer.addSublayer(q.lienzo)
+    let e = view.bounds.width / Vista.w, q = z.pagina, r = view.traitCollection.displayScale; Pincelada.K = min(2.25, e * max(1, r)); q.escala3D = min(1.5, e * max(1, r)); q.crea3D = { [unowned pintor] in pintor.capa($0) }; pintor.sups = [:]; q.lienzo.anchorPoint = .zero; q.lienzo.bounds = CGRect(x: 0, y: 0, width: Vista.w, height: Vista.h); q.lienzo.position = .zero; q.lienzo.transform = CATransform3DMakeScale(e, e, 1); view.layer.addSublayer(q.lienzo)
     #if targetEnvironment(simulator)
     if let i = a.firstIndex(of: "--volcado"), i + 1 < a.count { for (k, t) in a[i + 1].split(separator: ",").enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(t) ?? 5)) { z.vuelcaPagina(k + 1) } } }
+    if let i = a.firstIndex(of: "--rapido"), i + 1 < a.count { pintor.rapido = Int(a[i + 1]) ?? 1 }
     for (i, x) in a.enumerated() where x == "--js" && i + 2 < a.count { let c = a[i + 2]; DispatchQueue.main.asyncAfter(deadline: .now() + (Double(a[i + 1]) ?? 5)) { let r = z.js.evaluateScript(c); Bitacora.di("js: \(r?.toString().prefix(3000) ?? "")") } }
     #endif
     z.js.evaluateScript("abre({tablero:\(a.contains("--auto")),auto:\(a.contains("--auto"))})"); if pintor.reloj == nil { pintor.corre() } }
@@ -54,9 +64,11 @@ final class Pantalla: UIViewController {
 final class Mandos { var teclas = 0, ultimo = [Double](), orden: [ObjectIdentifier] = []
   func tecla(_ k: Int, _ on: Bool) { if on { teclas |= 1 << k } else { teclas &= ~(1 << k) } }
   /// Por mando: lugar, si es control remoto, botones, palanca izquierda y derecha. nil si nada cambió.
+  /// 0 genérico, 2 PlayStation, 3 Xbox, 4 Switch; el juego enseña los botones de ese control.
+  func marca(_ g: GCController) -> Double { if g.extendedGamepad is GCDualSenseGamepad || g.extendedGamepad is GCDualShockGamepad { return 2 }; if g.extendedGamepad is GCXboxGamepad { return 3 }; let n = ((g.vendorName ?? "") + " " + g.productCategory).lowercased(); return n.contains("dualsense") || n.contains("dualshock") ? 2 : n.contains("xbox") ? 3 : n.contains("switch") || n.contains("joy-con") || n.contains("pro controller") ? 4 : 0 }
   func lee() -> [Double]? { var r: [Double] = []; let G = GCController.controllers(); orden = orden.filter { o in G.contains { ObjectIdentifier($0) == o } }; for g in G where !orden.contains(ObjectIdentifier(g)) { orden.append(ObjectIdentifier(g)) }; let hayJuego = G.contains { $0.extendedGamepad != nil }; var i = 0
     for o in orden { guard let g = G.first(where: { ObjectIdentifier($0) == o }) else { continue }; var m = 0; func b(_ k: Int, _ x: GCControllerButtonInput?) { if x?.isPressed == true { m |= 1 << k } }
-      if let e = g.extendedGamepad { b(0, e.buttonA); b(1, e.buttonB); b(2, e.buttonX); b(3, e.buttonY); b(4, e.leftShoulder); b(5, e.rightShoulder); b(6, e.leftTrigger); b(7, e.rightTrigger); b(8, e.buttonOptions); b(9, e.buttonMenu); b(10, e.leftThumbstickButton); b(11, e.rightThumbstickButton); b(12, e.dpad.up); b(13, e.dpad.down); b(14, e.dpad.left); b(15, e.dpad.right); r += [Double(i), 0, Double(m), Double(e.leftThumbstick.xAxis.value), Double(-e.leftThumbstick.yAxis.value), Double(e.rightThumbstick.xAxis.value), Double(-e.rightThumbstick.yAxis.value)]; i += 1 }
+      if let e = g.extendedGamepad { b(0, e.buttonA); b(1, e.buttonB); b(2, e.buttonX); b(3, e.buttonY); b(4, e.leftShoulder); b(5, e.rightShoulder); b(6, e.leftTrigger); b(7, e.rightTrigger); b(8, e.buttonOptions); b(9, e.buttonMenu); b(10, e.leftThumbstickButton); b(11, e.rightThumbstickButton); b(12, e.dpad.up); b(13, e.dpad.down); b(14, e.dpad.left); b(15, e.dpad.right); r += [Double(i), marca(g), Double(m), Double(e.leftThumbstick.xAxis.value), Double(-e.leftThumbstick.yAxis.value), Double(e.rightThumbstick.xAxis.value), Double(-e.rightThumbstick.yAxis.value)]; i += 1 }
       else if let e = g.microGamepad, !hayJuego { b(0, e.buttonA); b(9, e.buttonX); b(1, e.buttonMenu); let x = e.dpad.xAxis.value, y = e.dpad.yAxis.value; if max(abs(x), abs(y)) > 0.45 { m |= abs(x) > abs(y) ? (x > 0 ? 1 << 15 : 1 << 14) : (y > 0 ? 1 << 12 : 1 << 13) }; r += [Double(i), 1, Double(m | teclas), 0, 0, 0, 0]; i += 1 } }
     if r.isEmpty { r = [0, 1, Double(teclas), 0, 0, 0, 0] }; if r == ultimo { return nil }; ultimo = r; return r } }
 

@@ -30,7 +30,7 @@ for f in L:
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)
 i=N.index('three')+1; N[i:i]=['pantalla']
 shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
-open(D+'/guiones.txt','w').write('\n'.join(['nav','dom','audio']+N+['cocido','glsl','estandar','dibujo','mandos']))
+open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','mandos']))
 P
 mkdir -p "$D/modelos"; [ -f "$D/modelos/hakuryu.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
@@ -46,7 +46,7 @@ t=open('fiesta-japon.html').read(); r=[]
 for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http)([^":?]+)[^"]*">',t,re.S): r.append(m.group(1) or open(m.group(2)).read())
 open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
 P
-mkdir -p "$D/ui/img" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+mkdir -p "$D/ui/img" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {}; du -sh "$D/ui"; find "$D/ui" -name '*.webp' | wc -l

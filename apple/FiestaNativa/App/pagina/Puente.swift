@@ -21,8 +21,8 @@ extension Motor {
     let ca: @convention(block) (Int, String) -> String = { p.calc($0, $1) }; pon("nCalc", ca)
     let en: @convention(block) (Double, Double) -> Int = { p.en(CGFloat($0), CGFloat($1)) }; pon("nEn", en)
     let fo: @convention(block) (Int) -> Void = { p.enfoca($0) }; pon("nFoco", fo)
-    let li: @convention(block) (Int, Int) -> Void = { p.repinta($0, $1) }; pon("nLienzoVivo", li); let gl: @convention(block) (Int) -> Void = { p.marcaGL($0) }; pon("nGL", gl) }
-  func puentesSistema() { let gu: @convention(block) (String, String) -> Void = { Guardado.pon($0, $1) }; pon("nGuarda", gu); let qu: @convention(block) (String) -> Void = { Guardado.pon($0, nil) }; pon("nOlvida", qu); let re: @convention(block) () -> Void = { [weak self] in self?.recarga?() }; pon("nRecarga", re) }
+    let li: @convention(block) (Int, Int) -> Void = { p.repinta($0, $1) }; pon("nLienzoVivo", li); let gl: @convention(block) ([Int]) -> Void = { p.marcaGL($0) }; pon("nGL", gl) }
+  func puentesSistema() { puentesCinta(); let fo: @convention(block) (Int, Int, Int, Int) -> Void = { [unowned self] in foto($0, $1, $2, $3) }; pon("nFoto", fo); let co: @convention(block) (Int, Int) -> Void = { Lienzo.todos[$1] = Lienzo.todos[$0] }; pon("nCopia", co); let gu: @convention(block) (String, String) -> Void = { Guardado.pon($0, $1) }; pon("nGuarda", gu); let qu: @convention(block) (String) -> Void = { Guardado.pon($0, nil) }; pon("nOlvida", qu); let re: @convention(block) () -> Void = { [weak self] in self?.recarga?() }; pon("nRecarga", re) }
   var enInicio: Bool { js.evaluateScript("enInicio()")?.toBool() ?? true }
   func oculta(_ si: Bool) { js.evaluateScript("aFondo(\(si))"); audio.calla(si); if si { Guardado.escribe() } }
   /// Una vez por cuadro: trae los cambios del árbol y actualiza las capas.
