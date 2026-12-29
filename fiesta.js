@@ -939,6 +939,7 @@ const notarPremio = (i, tipo) => {
   if (!S?.st || S.st.s !== S.board || G.FZ_CURM || !S.pl[i]?.obj) return;
   const ahora = performance.now(), p = S.pl[i];
   const vecino=interlocutor(i,ahora);
+  S.st.rostrosMesa?.marcar(i,tipo,vecino);
   p.obj.userData.premio = { tipo, vecino, inicio: ahora, fin: ahora + (tipo === 'sello' ? 1650 : 1070) };
   // Para los testigos, preferir al jugador del turno ante premios simultáneos.
   const actual = S.pl[S.cur]?.obj?.userData.premio;
@@ -1474,6 +1475,7 @@ const pjMon = async (k, h) => {
     if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.6 * Math.max(1, Math.round(dur / 1.6)) / dur));
     until = performance.now() + 1000 * dur;
   };
+  g.userData.puedeRecibir = () => !!atencion && !!HB && cur===acts.idle && idleT>.12 && !g.userData.gaze;
   g.userData.expresionMini = (n, secs) => CA?.set(n, secs);
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   // Es suficiente con observar el cuerpo. Las piezas de la cara ya tienen
@@ -2141,6 +2143,7 @@ class Stage {
     this.finFeria?.();
     this.finCuento?.();
     this.finGoshuin?.();
+    this.rostrosMesa?.soltar();
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
@@ -2282,6 +2285,7 @@ const hud = () => {
         <span class="fz-stat seal">${hudIcon('seal')}<small>Sellos</small><strong></strong><u></u></span>
         <span class="fz-stat coins">${hudIcon('coin')}<small>Fichas</small><strong></strong><u id="fzc${i}"></u></span>
       </span><i class="fz-bag"></i></div></div>`).join('');
+    G.FZ_ROSTROS_MESA?.(S,box);
   }
   S.pl.forEach((p, i) => {
     const card = box.children[i], bag = $('.fz-bag', card);
@@ -2348,7 +2352,16 @@ const addF = (i, n, compra) => {
   const CN=G.FZ_JUICE?.coin;
   if(p.obj && d && !compra){
     const gesto=d>0?'happy':d<=-10?'shock':d<=-5?'angry':'sad';
-    if(Math.abs(d)<=4 && interpretaFicha(p.obj)) K.VOZ?.mood?.(p.obj.userData.pj,gesto,p.obj);
+    if(Math.abs(d)<=4 && interpretaFicha(p.obj)){
+      K.VOZ?.mood?.(p.obj.userData.pj,gesto,p.obj);
+      // Cuando el personaje aún se está moviendo, observar() no puede
+      // interpretar la recogida. Mantener en ese caso la cara por separado.
+      const u=p.obj.userData;
+      if(!u.puedeRecibir?.()){
+        const expresar=u.expresionMini||(u.pj==='hakuryu'?u.mood:null);
+        expresar?.(gesto,1.78);
+      }
+    }
     else p.obj.userData.mood?.(gesto,2);
   }
   if(d){
@@ -2371,10 +2384,10 @@ const flowF = async (from, to, n, o = {}) => { if (!S) return 0; const A = from 
   const shown = Math.min(10, pay), ch = Array.from({ length: shown }, (_, k) => Math.floor(pay * (k + 1) / shown) - Math.floor(pay * k / shown)); let took = 0, gave = 0;
   const at = (ob) => ob.getWorldPosition(new TH.Vector3()), a = at(src), b = at(dst); a.y += (src.userData.h || 1.2) * 1.05;
   if (o.cam !== false) { S.st.look(a.clone().lerp(b, .5), Math.max(7.5, a.distanceTo(b) * .95), 6.5); await sleep(450); }
-  if (A) { act(A.obj, 'fall', 1.4); CN.drop(); } await sleep(250);
+  if (A) { notarPremio(from,'pierde'); act(A.obj, 'fall', 1.4); CN.drop(); } await sleep(250);
   await CN.burst(S.st, { mode: 'pay', from: a, to: dst, n: shown,
     onLeave: (k) => { if (!A) return; A.f -= ch[k]; A.sx.lost += ch[k]; took += ch[k]; bumpPc(from, 'drop'); hud(); },
-    onEach: (k) => { if (!B) return; B.f += ch[k]; gave += ch[k]; bumpPc(to, 'bump'); if (k === 0) act(B.obj, 'cheer', 1.8); hud(); } });
+    onEach: (k) => { if (!B) return; B.f += ch[k]; gave += ch[k]; bumpPc(to, 'bump'); if (k === 0) { notarPremio(to,'gana'); act(B.obj, 'cheer', 1.8); } hud(); } });
   if (A && took < pay) { A.f = Math.max(0, A.f - (pay - took)); A.sx.lost += pay - took; } if (B && gave < pay) B.f += pay - gave;
   if (A) float(from, '-' + pay + ' 🎉', 'bad'); if (B) float(to, '+' + pay + ' 🎉', 'good'); hud(); await sleep(350); return pay; };
 const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at && !p.out).length, idx = S.pl.filter((p, k) => p.pos === at && !p.out && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
@@ -3199,6 +3212,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
   // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
   const st = S.st, reducido = calmMini(), cine = !reducido && localStorage.kFzCam !== '0';
+  st.rostrosMesa?.marcar(i,'prepara');
   let plano = planoDado(i, nd, slow);
   // Hasta decidir la cara, sólo acompañar con la mirada de cámara.
   // Cambiar la posición del ojo alteraría frontFace y el resultado.
@@ -3355,6 +3369,13 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
   const celebra = dbl || avg >= 4.5, bajo = !celebra && avg <= 2;
+  st.rostrosMesa?.marcar(i,celebra?'pleno':bajo?'corto':'avanza');
+  // El recorrido empieza en 700 ms. Dejar que la cara termine el gesto
+  // aunque el cuerpo ya haya enlazado con caminar.
+  if(!celebra && localStorage.kFzVida!=='0'){
+    const u=o0.userData,expresar=u.expresionMini||(u.pj==='hakuryu'?u.mood:null);
+    expresar?.(bajo?'sad':'smile',1.84);
+  }
   if (celebra) { act(o0, 'cheer', 1.6); J.emote(o0, 'luz'); J.voice(i, 'yay'); }
   else if (bajo) { J.emote(o0, 'gotas'); J.voice(i, 'aw'); J.sad(); }
   else { J.emote(o0, 'nota', 1000); J.voice(i, 'ok'); }
@@ -3563,7 +3584,7 @@ const sealCine = async i => {
   }finally{
     delete st.finGoshuin;
     card?.remove();ov.classList.remove('cine');st.orbOn=orb;
-    if(vigente()){placeAll();focus(i);G.FZ_REACT?.aplauso?.(S,'especial',i);}
+    if(vigente()){placeAll();focus(i);st.rostrosMesa?.marcar(i,'sello');G.FZ_REACT?.aplauso?.(S,'especial',i);}
   }
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
@@ -4248,6 +4269,10 @@ const boardBack = async (winners, skip, panel) => {
       }
     }
     if (S !== game) return;
+    if(st.rostrosMesa){
+      const empate=players.length===game.pl.length;
+      game.pl.forEach((p,i)=>st.rostrosMesa.marcar(i,empate?'avanza':players.includes(p)?'victoria':'pierde'));
+    }
     players.forEach(p => {
       act(p.obj, players.length > 1 ? 'cheer' : 'jump', 1.1);
       if (!quiet) st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
@@ -4429,6 +4454,7 @@ const jugarTurno = async (i) => {
   if (K.VOZ) setTimeout(() => S?.pl[i]===p && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   G.FZ_CUENTOS?.montar?.(S,i);
   const saludo = saludoVecino(i);
+  S.st.rostrosMesa?.marcar(i,'turno',saludo?S.pl.findIndex(q=>q.obj===saludo.vecino):-1);
   planoFicha(i, saludo?.vecino);
   try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${human(i)?G.FZ_CUENTOS?.pista?.(S,i)||'':''}`, 1000, 'nb turno'); } finally { saludo?.termina(); }
   if (S?.pl[i]!==p) return;

@@ -1622,3 +1622,39 @@ body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
   #fzov .fz-plano.con-cifras .fz-reaccion img{display:none}
   #fzov .fz-plano.con-cifras .fz-cifra{left:50%;right:auto;transform:translateX(-50%);font-size:9px}
 }
+
+/* Fiesta · las cuatro fichas miran la partida. La medalla de posición,
+   los dos contadores y la bolsa mantienen su posición y siguen por delante. */
+#fzov #fzhud .fz-stat.seal{opacity:1}
+#fzov #fzhud .fz-busto{
+  position:absolute;left:6px;top:6px;width:var(--photo);height:var(--photo);
+  pointer-events:none;display:none;transform-origin:50% 78%;border-radius:50%;
+  background:radial-gradient(ellipse at 52% 18%,#fff9,transparent 75%),var(--c);
+  box-shadow:0 0 0 2px #fff7dc,0 1px 0 3px #362340;
+}
+#fzov:not(.fp-viaje) #fzhud .fz-con-rostro>.fz-busto{display:block}
+#fzov:not(.fp-viaje) #fzhud .fz-con-rostro>img{visibility:hidden}
+#fzov #fzhud .fz-con-rostro .fz-place{z-index:1}
+#fzov #fzhud .fz-busto img{
+  position:absolute;max-width:none;left:-9%;bottom:0;width:118%;height:118%;
+  object-fit:cover;transform-origin:50% 78%;border:none;background:none;
+  border-radius:17% 17% 50% 50% / 14% 14% 44% 44%;
+}
+#fzov #fzhud :is([data-actitud=alegria],[data-actitud=triunfo]) .fz-busto::after{
+  content:"";position:absolute;right:-3%;top:-10%;width:29%;height:38%;
+  background:#ffe54c;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 63%,50% 100%,35% 63%,0 50%,35% 36%);
+}
+#fzov #fzhud [data-actitud=pena] .fz-busto::after{
+  content:"";position:absolute;right:4%;top:8%;width:14%;height:19%;
+  background:linear-gradient(135deg,#fff 20%,#99f0ff 36%,#2e8ad8);
+  border-radius:0 75% 65%;border:1px solid #3d3962;transform:rotate(-17deg);
+}
+@media(max-width:540px),(max-height:540px){
+  #fzov #fzhud .fz-busto{left:4px;top:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #fzov #fzhud :is([data-actitud=triunfo],[data-actitud=alegria]) .fz-busto img{animation:fzCelebra var(--ritmo) ease-out}
+  #fzov #fzhud [data-actitud=pena] .fz-busto img{animation:fzDesconsuelo var(--ritmo) ease-in-out}
+  #fzov #fzhud [data-actitud=susto] .fz-busto img{animation:fzSorpresa var(--ritmo) ease-out}
+  #fzov #fzhud [data-actitud=atento] .fz-busto img{transform:rotate(var(--vuelta)) translateY(1%)}
+}

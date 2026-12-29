@@ -103,6 +103,112 @@ const exclamaciones={
   fenix:['¡Brillo!','¡Ay!'],grulla:['¡Así!','¡Uy!'],monje:['¡Bien!','Mmm…'],
   buda:['¡Jo, jo!','¡Oh!'],samurai:['¡Ha!','¡Aún!'],kodama:['¡Eco!','¡Eep!']
 };
+// Una interpretación por asiento, también cuando la cámara está lejos o
+// la ficha aún está saltando. Sólo cambia la pose al cruzar un acento.
+// El retrato original sigue en primer lugar para el viaje Arcade de Shibuya.
+G.FZ_ROSTROS_MESA=(s,caja)=>{
+  const st=s.st;
+  st.rostrosMesa?.soltar();
+  if(window.localStorage?.kFzVida==='0'||window.localStorage?.kFzPlano==='0')return;
+  const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const elenco=s.pl.map((p,i)=>{
+    const pj=p.c?.pj;
+    if(!tiras.has(pj))return;
+    const carta=caja.children[i],aro=document.createElement('span'),foto=document.createElement('img');
+    const [giro,salto,ritmo]=firmasPlano[pj];
+    aro.className='fz-busto';
+    aro.setAttribute('aria-hidden','true');
+    aro.style.setProperty('--lado',giro+'deg');
+    aro.style.setProperty('--vuelta',(-giro*.6)+'deg');
+    aro.style.setProperty('--alto',(-salto)+'%');
+    aro.style.setProperty('--ritmo',Math.round(860*ritmo)+'ms');
+    foto.alt='';foto.draggable=false;
+    foto.onload=()=>{
+      if(foto.naturalHeight&&foto.naturalWidth===foto.naturalHeight*6)
+        carta.classList.add('fz-con-rostro');
+    };
+    foto.src='img/fiesta/gestos458/'+pj+'.webp';
+    aro.append(foto);
+    carta.append(aro);
+    const f={carta,aro,foto,pj,ritmo,resto:0,pendiente:0,proximo:1.85+i*.43+ritmo,pose:''};
+    pose(f,'reposo');
+    return f;
+  });
+  if(!elenco.some(Boolean))return;
+  let reloj=0;
+  function pose(f,n){
+    if(f.pose===n)return;
+    f.pose=n;
+    f.carta.dataset.actitud=n;
+    f.foto.style.objectPosition=estadosCara[n]*20+'% 50%';
+  }
+  function marcar(i,tipo,vecino=-1){
+    const f=elenco[i];
+    if(!f||st.dead||st.s!==s.board||G.FZ_CURM||st.neo)return;
+    const saldo=rachaMini(s.pl[i]),mala=tipo==='pierde'||tipo==='corto';
+    const turno=tipo==='turno',listo=tipo==='prepara';
+    if(turno&&f.resto>1&&f.tipo==='victoria')return;
+    const grande=tipo==='sello'||tipo==='pleno'||tipo==='victoria'||tipo==='gana'&&saldo<=-2;
+    const atento=listo||turno&&saldo<=-2;
+    // La tirada corta decepciona, la compra del sello no es una pérdida.
+    const principal=mala?'pena':atento?'atento':grande?'triunfo':'alegria';
+    const duracion=listo?1.24:turno?1.66:grande?2.72:mala?2.36:2.08;
+    if(f.tipo===tipo&&f.resto>duracion-.65)return;
+    f.tipo=tipo;f.resto=duracion;f.pendiente=0;f.vistazo=0;
+    f.segunda=quieto||atento?'':grande?'alegria':mala?'atento':'';
+    f.principal=principal;
+    // Breve asombro antes de bajar la cabeza. Un buen lanzamiento o un
+    // sello comienza con los ojos abiertos y acaba en una sonrisa.
+    const entrada=!quieto&&mala;
+    pose(f,entrada?'susto':principal);
+    f.cambio=entrada?duracion-.35:0;
+    f.proximo=reloj+duracion+f.ritmo*2;
+    // Durante la tirada se ocultan los demás modelos para no tapar el
+    // dado. Desde su esquina, quien juega a continuación puede responder.
+    if(vecino<0 && (tipo==='pleno'||tipo==='corto')){
+      const orden=s.ord?.length===elenco.length?s.ord:null;
+      vecino=orden?orden[(orden.indexOf(i)+1)%orden.length]:(i+1)%elenco.length;
+    }
+    const otro=elenco[vecino];
+    if(!otro||otro===f||otro.resto>0||quieto)return;
+    otro.pendiente=.21*otro.ritmo;
+    otro.eco=mala?'susto':grande?'alegria':'atento';
+  }
+  function retratoTick(t,dt){
+    if(G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead)return;
+    reloj+=dt;
+    for(const f of elenco){
+      if(!f)continue;
+      if(f.resto>0){
+        f.resto=Math.max(0,f.resto-dt);
+        if(!f.resto){pose(f,'reposo');f.tipo=null;}
+        else if(f.resto<=.55&&f.segunda)pose(f,f.segunda);
+        else if(f.cambio&&f.resto<=f.cambio){pose(f,f.principal);f.cambio=0;}
+      }else if(f.pendiente){
+        f.pendiente=Math.max(0,f.pendiente-dt);
+        if(!f.pendiente){pose(f,f.eco);f.resto=1.24;f.cambio=0;f.segunda='atento';}
+      }else if(!quieto&&reloj>=f.proximo){
+        f.proximo=reloj+f.ritmo*5.1;
+        f.vistazo=reloj+.43;
+        pose(f,'atento');
+      }else if(f.vistazo&&reloj>=f.vistazo){f.vistazo=0;pose(f,'reposo');}
+    }
+  }
+  function soltar(){
+    if(st.rostrosMesa!==api)return;
+    const k=st.upd.indexOf(retratoTick);
+    if(k>=0)st.upd.splice(k,1);
+    for(const f of elenco)if(f){
+      f.foto.onload=null;
+      f.aro.remove();f.carta.classList.remove('fz-con-rostro');
+      delete f.carta.dataset.actitud;
+    }
+    delete st.rostrosMesa;
+  }
+  const api=st.rostrosMesa={marcar,soltar};
+  st.upd.push(retratoTick);
+};
+
 const primerPlano=(st,pl)=>{
   const mesa=G._fz?.(),cabecera=document.getElementById('fzov')?.querySelector('.fz-top');
   if(!cabecera||!pl.some(p=>tiras.has(p.c?.pj))||window.localStorage?.kFzPlano==='0')return;
