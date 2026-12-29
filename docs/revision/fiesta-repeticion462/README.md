@@ -6,7 +6,7 @@
 
 ## Cómo comprobarlo
 
-Ejecutar `node tools/fiesta-toma.js` y `node tools/fiesta-planos462.js`. Recorrer los registros reales verifica 83 rótulos, omisión, duración, descarte y memoria con imágenes simuladas. Probar también `python3 tools/fiesta-juegos-cpu.py --movil d:oni e:ecos g:impulso s:shodo` para comprobar cierres. En una partida local de Carpas al viento, dejar que entre la repetición y probar un toque. Con movimiento reducido se conserva el anuncio habitual.
+Ejecutar `node tools/fiesta-toma.js`, `node tools/fiesta-fotometa.js` y `node tools/fiesta-planos462.js`. Recorrer los registros reales verifica 83 rótulos, omisión, duración, descarte y memoria con imágenes simuladas. Probar también `python3 tools/fiesta-juegos-cpu.py --movil d:oni e:ecos g:impulso s:shodo` para comprobar cierres. En una partida local de Carpas al viento, dejar que entre la repetición y probar un toque. Con movimiento reducido se conserva el anuncio habitual.
 
 ## Carpas al viento
 
