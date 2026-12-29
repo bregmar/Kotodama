@@ -217,6 +217,7 @@ async function partida(A,E,duelo){
   }else G.FZ_ALBUM?.reto(s,m.id,Object.assign([...orden],{sc}));
   if(!equipo||victorias.length===2)G.FZ_CARACTER?.anotar(s,victorias,pierden,equipo?'equipo':'grupo',orden.filter((_,j)=>rank[j]===1));
   G.FZ_ALBUM?.puestos(s);
+  G.FZ_CUENTOS?.resultado?.(s,victorias,'pixel');
   E.guardarPodio();A.hud();
   if(st.neo)st.neo.festejo=victorias;
   try{
