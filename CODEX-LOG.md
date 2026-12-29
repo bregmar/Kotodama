@@ -56,6 +56,14 @@ Los 18 personajes se contestan al coincidir según la relación entre ambos. La 
 
 Se probaron 288 conversaciones con latencia simulada y 113 mezclas estéreo en Chromium. Para Claude queda revisar la sincronía y el volumen con música en iPad e iPhone físicos, especialmente con Bluetooth tras reanudar. [Muestras y pruebas](docs/revision/fiesta-matices462/README.md)
 
+## 2026-12-29 · [PR #974](https://github.com/bregmar/Kotodama/pull/974) · Fiesta · Diálogo de gestos, voces de racha y guías de temporada
+
+Las parejas se buscan con la mirada después de la palmada. El podio responde por turnos. Se distingue una remontada de un tropiezo. Una victoria perfecta en equipo da acceso al obi local. Las guías animadas explican impulso, hielo, arce y aire.
+
+108 mediciones de muñeca, voces en dos idiomas, 19 anatomías del taller, 74 guiones y 13 320 fotogramas de demostración. Las voces de racha y los premios reciben datos adicionales de las ramas de gestos y feria. [Capturas antes y después](docs/revision/fiesta-gala463/README.md).
+
+Para Claude queda integrar con los PR #970 a #975 y validar la partida de Kinkaku-ji con medición. Escuchar el equilibrio con el público en iPad y revisar la ceremonia final con sonido.
+
 ## 2026-12-29 · [PR #965](https://github.com/bregmar/Kotodama/pull/965) · Fiesta · Repeticiones en los 35 Arcade
 
 Integré una jugada real seleccionada por puntos, acciones y posición en la partida, con encuadre por cartucho y omisión en la mesa y en el teléfono invitado. La tira conserva 16 cuadros nativos. Probé las 87 distribuciones con y sin cámara y comparé puntos, posiciones, resultados y azar. Hay 12 imágenes y el detalle de las pruebas en docs/revision/fiesta-arcade462.
