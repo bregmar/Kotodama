@@ -483,6 +483,9 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '座', noDress: true, d: 'Sillas musicale
         anillo.position.y = .035; anillo.visible = false;
         g.add(anillo);
         g.userData.libre = anillo; g.rotation.y = rnd(-.35, .35); g.position.set(x, 0, z); g.scale.setScalar(.01); sc.add(g); st.tween(300, q => g.scale.setScalar(Math.max(.01, q))); cu.push({ g, x, z, by: -1 }); }
+      // En CPU el primer gesto puede durar solo medio segundo antes de la
+      // cinemática. Preparar la imagen al aparecer los cojines, sin mostrarla.
+      if (round===1) alive.forEach(i => st.grada?.colocar(i));
       alive.forEach((i, k) => { const p = P[i]; p.seat = -1; p.rumbo = null; p.ang = k / alive.length * Math.PI * 2; tags.set(i, ''); }); tags.place(); let seated = 0;
       await C.banner(`Ronda ${round}<small>${m} ${m === 1 ? 'cojín' : 'cojines'} para ${alive.length}</small>`, 1300);
       // música: shamisen sintetizado; para en un momento al azar
