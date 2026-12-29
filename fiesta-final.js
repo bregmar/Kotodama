@@ -838,7 +838,7 @@ function despedida(ctx, id, U) {
   const plan=cortinas[id], vecinos=G.FZ_DESPERTAR;
   if(!plan || !vecinos?.espiritu || !G.FZ_FX2 || U.skip)return;
   const [nombre,acento,oro,lado,arco]=plan,TH=T(),st=ctx.st;
-  const actor=vecinos.espiritu(id),g=actor.raiz;
+  const actor=vecinos.espiritu(id,st),g=actor.raiz;
   const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   ctx.rim.color.set(acento).lerp(new TH.Color(0xf4efff),.23);
   ctx.key.color.lerp(new TH.Color(oro),.26);
