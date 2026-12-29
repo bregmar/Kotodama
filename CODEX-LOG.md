@@ -50,6 +50,12 @@ A tres rondas del final, una victoria previa permite comprar una tirada doble o 
 
 Pruebas de inventario, cancelación y reserva. En el modelo de herramientas, 500 partidas por mapa y duración, aceptando las ofertas y con las mismas semillas, el porcentaje de saldos finales de 40 o más en 25 rondas baja del 15,03 % al 13,30 % en el conjunto de los diez mapas. El simulador omite poderes y duelos. Se comparó el menú de Shibuya en tres tamaños. Queda medir en partidas humanas cuántos jugadores prefieren gastar, ahorrar o perseguir un sello.
 
+## 2026-12-29 · [PR #929](https://github.com/bregmar/Kotodama/pull/929) · Fiesta · La silla de Sora y el podio de los diez tableros
+
+- Ajusté la silla al lomo de Sora y vinculé la inclinación del pasajero. En la final, el resultado ocupa una cabecera compacta, el saludo se acerca al ganador y el dragón usa la simulación local del pedestal.
+- Pasaron 320 trayectorias de cámara, 64 uniones de la tela, 40 cierres de los diez escenarios y 127 viajes. Las [comparativas en Chromium](docs/revision/fiesta-camaras457/README.md) incluyen ambos sentidos de pantalla.
+- Pendiente medir en Safari real el giro de la pantalla durante el saludo y la suavidad del vuelo. Sin cambios de premios, versión ni caché.
+
 ## 2026-12-29 · [PR #919](https://github.com/bregmar/Kotodama/pull/919) · Fiesta · Párpados, mejillas y pupilas según lo que ocurra en la partida
 
 El personaje sigue la pérdida de una moneda y recupera el contacto visual. Cambian la atención, el brillo y el rubor para sellos, sorpresas, espectadores y espera. Se sincronizan con la fase de las orejas y colas de #909. Tanuki y Hakuryū usan su propio modelo.

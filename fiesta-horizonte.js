@@ -66,15 +66,16 @@ function brillos(a,g,n,c){
 }
 // La piel de Sora se dibuja con anillos. Las secciones se estrechan hacia
 // la cola. La franja de luz, la garganta y los pliegues son color por vértice.
-function piel(a,raiz){
-  const T=a.T,pts=[],col=[],norm=[],anillos=[],indices=[],c=new T.Color();
-  const perfil=[
+const perfilSora=[
     [-3.68,-.26,.015,.012],[-3.64,-.22,.44,.46],[-3.48,-.12,.89,.86],
     [-3.17,-.04,1.20,1.19],[-2.74,0,1.43,1.43],[-2.28,.015,1.53,1.56],
     [-1.8,.001,1.58,1.63],[-1.17,-.035,1.59,1.61],[-.46,-.057,1.51,1.52],
     [.2,-.089,1.34,1.32],[.84,-.126,1.11,1.11],[1.5,-.142,.82,.87],
     [2.05,-.089,.59,.62],[2.59,.09,.37,.46],[3.01,.33,.26,.34],[3.37,.61,.124,.21]
   ];
+function piel(a,raiz){
+  const T=a.T,pts=[],col=[],norm=[],anillos=[],indices=[],c=new T.Color();
+  const perfil=perfilSora;
   const n=48;
   for(let i=0;i<perfil.length;i++){
     const [x,y,h,r]=perfil[i],fila=[];
@@ -104,6 +105,55 @@ function piel(a,raiz){
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   geo.setIndex(indices);
   colocar(raiz,new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.72})));
+}
+// Montura del festival. Proyectamos la falda acolchada sobre las
+// mismas elipses del animal, en el espacio local del lomo. El vivo
+// inferior entra en la piel para evitar grietas al inclinarse.
+function lomoSora(x,z){
+  const i=perfilSora.findIndex(p=>p[0]>=x);
+  if(i<1)return 0;
+  const a=perfilSora[i-1],b=perfilSora[i],k=(x-a[0])/(b[0]-a[0]);
+  const radio=mezcla(a[3],b[3],k);
+  return mezcla(a[1],b[1],k)+mezcla(a[2],b[2],k)*Math.sqrt(Math.max(0,1-(z/radio)**2));
+}
+function montura(T,b){
+  const p=[],rgb=[],tinte=new T.Color(),n=64;
+  const costura=(a,r,f,h)=>{
+    const x=-1.03+cos(a)*r,z=sin(a)*r;
+    return [x,mezcla(1.59,lomoSora(x,z),f)+h,z];
+  };
+  // Por fuera, ribete oro, bandas de coral y cordón azul marino.
+  const filas=[[1.365,0,.065],[1.418,.03,.048],[1.426,.09,.03],[1.436,.56,.036],
+    [1.432,.68,.04],[1.414,.82,.03],[1.395,.9,.022],[1.377,1,.028],[1.34,1,-.117]];
+  const colores=[0xe73952,0xffc34a,0xab2144,0xffc752,0x612149,0x343d7f,0x233663,0x193458];
+  for(let j=0;j<n;j++){
+    const u=vuelta*j/n,v=vuelta*(j+1)/n;
+    for(let k=0;k<filas.length-1;k++){
+      const a=costura(u,...filas[k]),c=costura(v,...filas[k]);
+      const d=costura(u,...filas[k+1]),e=costura(v,...filas[k+1]);
+      tinte.set(k===2&&j%4<2?0xe1324a:colores[k]);
+      for(const pt of [a,c,d,c,e,d]){
+        p.push(...pt);rgb.push(tinte.r,tinte.g,tinte.b);
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  b.addG(g);
+  // Dos nudos de cordón y un cascabel a cada lado.
+  for(const d of [-1,1]){
+    const q=1.45*d;
+    b.add('ico1',-1.03,1.21,q,.176,.183,.147,oro)
+      .add('ico',-1.03,1.21,q+.077*d,.089,.092,.046,0x5ae8e2);
+    for(const l of [-1,1]){
+      b.add('tor',-1.03+.135*l,1.24,q,.26,.169,.124,oro,0,0,.45*l);
+      b.seg([-1.03,1.21,q],[-1.03+.125*l,1.04,q+d*.065],.031,.024,0xe73541);
+    }
+    b.seg([-1.03,1.17,q],[-1.03,.933,1.561*d],.026,.026,oro,'cyl');
+    b.add('ico1',-1.03,.901,1.574*d,.201,.199,.175,oro)
+      .add('ico',-1.03,.872,1.65*d,.04,.041,.02,noche);
+  }
 }
 function ballena(a){
   const g=a.grupo(a.s,0,26,0),cielo=a.grupo(g),r=a.grupo(g),cola=a.grupo(r,3.22,.52,0);
@@ -146,9 +196,9 @@ function ballena(a){
   // Manta cosida sobre el lomo y circuito de siete losas. Los nodos 1-3
   // y 4-6 forman dos arcos, las dos corrientes llegan al mismo embarcadero.
   const y=1.711;
-  b.add('cyl12',-1.03,1.512,0,2.79,.228,2.81,0x224781)
-    .add('cyl12',-1.03,1.596,0,2.85,.113,2.85,oro)
-    .add('cyl12',-1.03,1.651,0,2.74,.087,2.74,0xd33a50);
+  montura(a.T,b);
+  b.add(new a.T.CylinderGeometry(1.378,1.378,.091,64).toNonIndexed(),
+    -1.03,1.651,0,1,1,1,0xd33a50);
   for(let j=0;j<32;j++){
     const t=j*PI/16;
     b.add('box',-1.03+1.29*cos(t),1.697,1.29*sin(t),.08,.025,.033,seda,-t);
@@ -261,7 +311,8 @@ function ballena(a){
     r.rotation.z=.157*(this.curva||0)+.033*sin(t*1.83)+.19*(1-u)+.065*fin;
     cola.rotation.z=.39*sin(t*2.95)+.23;
     aletas.forEach((f,j)=>f.rotation.x=(j?-1:1)*(.33+.32*sin(t*2.19+j*.56)));
-    ojos.forEach(o=>o.scale.y=1-.91*paso(.955,1,cos(1.65*t)));
+    const parpado=1-.91*paso(.964,1,cos(1.65*t+.34*sin(t*1.22)));
+    ojos.forEach(o=>o.scale.y=parpado);
     faros.forEach((m,j)=>{
       m.visible=j!==0&&idx(j)>h;
       m.rotation.y=t*2.11;m.position.y=y+.25+.047*sin(3*t+j);
@@ -270,7 +321,9 @@ function ballena(a){
     chorro.scale.set(ola,ola*(1+fin),ola);
     sombra.position.set(x,y+.067,z);sombra.material.opacity=.34-.59*brinco;
     actor.position.set(x,y+.07+brinco,z).applyQuaternion(r.quaternion).add(r.position).add(g.position);
-    actor.rotation.y=r.rotation.y+(giro*.83*sin(PI*tramo/3)*this.lado);
+    // Los pies y la sombra comparten el plano inclinado de las losas.
+    actor.quaternion.copy(r.quaternion);
+    actor.rotateY(giro*.83*sin(PI*tramo/3)*this.lado);
     chispas.position.x=sin(t*.84)+.74*sin(3*v);
     fiesta.visible=this.aciertos===3;
     fiesta.rotation.y=t*.73;fiesta.position.y=.19+.21*sin(t*2.1)+fin*3;
@@ -291,7 +344,7 @@ function ballena(a){
     sol.position.set(8.25-4.6*giro,-.1,-30);
     fulgor.position.copy(sol.position);fulgor.position.z+=.13;
     fuji.position.x=-4.62+4.62*giro;
-    const acercar=.51*giro+.063*pasoFinal*(1-fin),movil=paso(1.48,2.12,cam.aspect);
+    const acercar=.64*giro+.063*pasoFinal*(1-fin),movil=paso(1.48,2.12,cam.aspect);
     encuadre(cam,-1.93+giro*4.66,29.7+4.37*giro,14.44-giro*2,.55-1.63*acercar,26.4-.54*movil+.53*acercar,.18,10.75-3.88*acercar,8.44+1.89*movil-2.32*acercar);
   }};
 }
