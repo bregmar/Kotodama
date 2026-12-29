@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #997](https://github.com/bregmar/Kotodama/pull/997) · Dos paradas y límites de recompensa en las excursiones
+
+Hace opcional compartir la recompensa y protege la reserva para el sello. Aplica la misma regla a personas y CPU.
+
+Cambios en `fiesta-boards.js`, `fiesta-zonas.js`, `tools/fiesta-economia.js`, `tools/fiesta-paradas466.js`. [Antes y después](docs/revision/fiesta-economia466/README.md). 1.080 excursiones, 8.640 turnos y comparación con compra alterna durante 25 rondas.
+
+Para Claude, revisar el cambio 4 de 11 sobre `codex/fiesta-jugadas466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #996](https://github.com/bregmar/Kotodama/pull/996) · Remates y controles de los minijuegos
 
 Reencuadra repeticiones y corrige acciones que se perdían al vencer el reloj o por el orden de los asientos. Renueva el dōjō y los impactos de Shuriken.
