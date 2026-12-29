@@ -292,13 +292,23 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     wave(side, secs) { C.gest = { n: 'wave', f: GEST.wave, o: { side, secs } }; C.g0 = performance.now() / 1000; },
     // mirar hacia un punto del mundo (o null): voltea cabeza y un poco el torso
     look(p) { C.look = p ? p.clone() : null; },
-    talk(on) { C.talk = on ? 1 : 0; },
+    talk(on) { C.talk = on ? 1 : 0; C.frase = 0; },
     // una sílaba: asiente un poquito; «!» abre los brazos; «?» ladea la cabeza
     syl(chr) {
       if (!C.talk) return;
       C.talkT = performance.now() / 1000;
       C.vowel = /[aá]/i.test(chr) ? 1 : /[oóeé]/i.test(chr) ? .74 : .43;
-      const s = ch; s.hx.v += rnd(.55, 1.05); s.hy.v += rnd(-.5, .5); if (Math.random() < .25) { s.lz.v += rnd(1, 2.5); s.rz.v += rnd(1, 2.5); } s.tx.v += rnd(.1, .3); },
+      // Una inclinación por grupo de sílabas. El farol conserva su
+      // péndulo y el otro brazo se abre antes de la siguiente pausa.
+      const parte=C.frase++%6;
+      if(parte===1 || parte===4){
+        const lado=parte===1?1:-1;
+        ch.hx.v+=.42+.27*C.vowel;
+        ch.hy.v+=lado*.33;
+        ch.tx.v+=.14;
+        if(!C.gest)(lado===1?ch.rz:ch.lz).v+=.75+.67*C.vowel;
+      }
+    },
     accent(kind) { C.finLinea=performance.now()/1000;C.pregunta=kind==='?';const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
     blink() { C.blinkAt = 0; },
     pop() { ch.ps.x = .02; ch.ps.v = 0; ch.ps.t = 1; ch.pr.x = -Math.PI * 2; ch.pr.v = 0; ch.pr.t = 0; },
@@ -470,7 +480,8 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     // Ataque dentro de la nota de 55–85 ms y retorno amortiguado al sonreír.
     const age = now - C.talkT;
     const nota = bump(age, 0, .024) * (1 - bump(age, .031, .079));
-    const jaw = C.talk ? 1 - nota * C.vowel * .82 : .49*duda+.33*invita;
+    const nivel=C.talk ? K.VOZ?.bocaTanuki?.() : null;
+    const jaw = C.talk ? 1 - (nivel==null ? nota*C.vowel*.82 : nivel) : .49*duda+.33*invita;
     U.uKJaw.value += (jaw - U.uKJaw.value) * (1 - Math.exp(-dt * (C.talk ? 63 : 22)));
     if (!C.talk && U.uKJaw.value < .001) U.uKJaw.value = 0;
     // parpadeo (a veces doble)

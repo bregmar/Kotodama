@@ -436,7 +436,8 @@
       const eco=smooth((u-.36)/.19)-smooth((u-.57)/.22);
       const fuerza=premio&&!r.propio?.28:1;
       const alegre=.142*alza-.065*baja+.124*eco,pena=.055*alza-.161*baja;
-      const vozActiva=hablando?.043*voz:0;
+      // Los bigotes prolongan el énfasis de la sílaba después del cierre.
+      const vozActiva=.039*voz+.083*acentoVoz;
       const gesto=tono===1?alegre:tono===-1?pena:tono===2?.06*(r.risa||0):0;
       vibrisa+=(fuerza*gesto+vozActiva-vibrisa)*(1-Math.exp(-dt*17));
       const lado=.24*(mirada?.vistaX||0)+.044*(r?.oreja||0);
@@ -458,13 +459,16 @@
       }
     };
     let voz = 0, hablando = false;
-    const diccion={aire:0,redondeo:0,cierre:0};
+    const diccion={aire:0,redondeo:0,cierre:0,acento:0};
+    let acentoVoz=0;
     const hablar = dt => {
       const nivel=K.VOZ?.mouth?.('hakuryu',diccion);
       const pulso=nivel||0;
       const sonido=pulso*(1-.53*diccion.aire)*(1-.23*diccion.redondeo)*(1-.19*diccion.cierre);
       // La mandíbula abierta al inspirar no equivale a voz y no debe cortar el gesto.
       hablando = nivel != null;
+      const pico=hablando ? (diccion.acento||0)*(1-.41*diccion.aire) : 0;
+      acentoVoz+=(pico-acentoVoz)*(1-Math.exp(-dt*(pico>acentoVoz?26:7)));
       const volumen = hablando ? sonido : (apertura > .001 ? apertura : 0);
       if (!volumen && !voz) return;
       voz += (volumen - voz) * (1 - Math.exp(-dt * (volumen > voz ? 29 : 16)));
@@ -649,7 +653,7 @@
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + (viaje?.alto || 0) + .07 * voz + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + (viaje?.alto || 0) + .052 * voz + .082 * acentoVoz + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo

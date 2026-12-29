@@ -742,6 +742,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     const giro=g.rotation.y, sn=Math.sin(giro), cs=Math.cos(giro);
     if (!sobreTablero || distancia>.38*h || Math.abs(dy)>.21*h || dt>=.12) {
       plano.x=plano.z=descanso=cargaIzq=0;
+      seguir=false;
       sobreTablero=true;
     } else if (distancia>.0003*h && Math.abs(dy)<.61*distancia) {
       const subida=Math.max(-.21,Math.min(.21,dy/distancia));
@@ -758,9 +759,9 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       x-=1.64*tile.alza*(p.x-pos.x);
       z-=1.64*tile.alza*(p.z-pos.z);
     }
-    const seguir=1-Math.exp(-dt*26);
-    plano.x+=(Math.max(-.16,Math.min(.16,cs*x-sn*z))-plano.x)*seguir;
-    plano.z+=(Math.max(-.21,Math.min(.21,sn*x+cs*z))-plano.z)*seguir;
+    const interpolar=1-Math.exp(-dt*26);
+    plano.x+=(Math.max(-.16,Math.min(.16,cs*x-sn*z))-plano.x)*interpolar;
+    plano.z+=(Math.max(-.21,Math.min(.21,sn*x+cs*z))-plano.z)*interpolar;
     if (Math.abs(plano.x)+Math.abs(plano.z)<.0001) plano.x=plano.z=0;
     // Respiración en contrapposto. Cambiar de pierna sin deslizar el
     // modelo por encima de las suelas ni balancearse al lanzar el dado.
@@ -775,7 +776,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   // Sólo se desplaza el modelo dentro de la ficha, nunca su colisión.
   const previos = [new TH.Vector3(),new TH.Vector3()];
   const delta = new TH.Vector3(), ajuste = new TH.Vector3();
-  let antes=0, despues=0, antesZ=0, despuesZ=0, freno=0, apoyoReal=0, fondo=1, seguir=false;
+  let apoyoIzq=.5, antes=0, despues=0, antesZ=0, despuesZ=0, freno=0, apoyoReal=0, fondo=1, seguir=false;
   const plantar = (dt, inv) => {
     plano.ajuste=0;
     if (!aplicado || !apoyoReal) { seguir=false; ajuste.set(0,0,0); return plano; }
@@ -785,7 +786,13 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     const dx=b[12]-a[12], dz=b[14]-a[14], altura=b[13]-a[13];
     const dy=f[1]*dx+f[5]*altura+f[9]*dz-plano.x*(f[0]*dx+f[4]*altura+f[8]*dz)
       -plano.z*(f[2]*dx+f[6]*altura+f[10]*dz);
-    const izq=Math.max(0,Math.min(1,.5+dy/(h*.011)));
+    // Relevo continuo del apoyo. Al nivelarse los tobillos, trasladar
+    // el peso a la nueva pierna sin saltar de una suela a la otra por
+    // una variación de milímetros. El giro del cuerpo llega después.
+    const relevo=Math.max(0,Math.min(1,.5+dy/(h*.032)));
+    const meta=relevo*relevo*(3-2*relevo);
+    apoyoIzq=seguir ? apoyoIzq+(meta-apoyoIzq)*(1-Math.exp(-dt*42)) : meta;
+    const izq=apoyoIzq;
     if (sobreTablero) cargaIzq+=((izq-.5)*2*pies[0].lado-cargaIzq)*(1-Math.exp(-dt*14));
     if (seguir && dt>0 && dt<.1) {
       delta.set((a[12]-previos[0].x)*izq+(b[12]-previos[1].x)*(1-izq),
@@ -796,8 +803,13 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       // Soltar gradualmente la planta al detenerse. Una mudanza, un salto
       // o una pausa larga cancelan la referencia sin arrastrarla.
       if (x*x+z*z < h*h*.012) {
-        ajuste.multiplyScalar(Math.exp(-dt*(9+14*(1-apoyoReal))))
-          .addScaledVector(delta.set(x,0,z*fondo),-.84*apoyoReal).clampLength(0,h*.034);
+        // Promediar el impulso durante el cuadro. La misma pisada no debe
+        // recibir una corrección mayor al bajar temporalmente de 60 a 30 Hz.
+        const tasa=dt*(9+14*(1-apoyoReal)), retener=Math.exp(-tasa);
+        const anclar=(1-retener)/tasa;
+        ajuste.multiplyScalar(retener)
+          .addScaledVector(delta.set(x,0,z*fondo),-.9*anclar*apoyoReal)
+          .clampLength(0,h*.034*Math.min(1,apoyoReal*3));
       } else ajuste.set(0,0,0);
     } else ajuste.set(0,0,0);
     seguir=true;
