@@ -1,6 +1,6 @@
 # Registro de Codex
 
-## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Repeticiones de los 83 minijuegos de mesa
+## 2026-12-29 · [PR #968](https://github.com/bregmar/Kotodama/pull/968) · Fiesta · Repeticiones de los 83 minijuegos de mesa
 
 Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienzo, los finales propios, los empates y los encuadres de varios jugadores. La cámara respeta los límites de memoria y las llegadas con segunda cámara.
 
