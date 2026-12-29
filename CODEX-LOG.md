@@ -8,6 +8,12 @@ Se actualizan `sw.js` y `version.json` a v464. Se verificó la coincidencia del 
 
 **Para Claude.** Los cinco PR ya están incluidos en la publicación, sin necesidad de volver a aplicarlos. Quedan la revisión completa con modelos finales y sonido, la calibración de dificultad con familias y las sesiones largas con mandos y tacto en Safari físico.
 
+## 2026-12-29 · [PR #1013](https://github.com/bregmar/Kotodama/pull/1013) · Fiesta · Llegadas, miradas y abrazos
+
+En `fiesta.js`, `fiesta-zancada.js`, `caras.js` y `fiesta-hakuryu.js` se reserva sitio antes de llegar, se coordinan la mirada y las respuestas de cada pareja y se corrigen los bigotes de Neko al abrazar a Kitsune. [Capturas y pruebas](docs/revision/fiesta-gestos468/). Pasaron 17 pruebas, entre ellas 864 llegadas en `tools/fiesta-cita468.js`, 136 parejas, 45 abrazos y 34 palmas.
+
+**Para Claude.** Revisar ropa, colas y plumas desde otros ángulos y la fluidez en dispositivos reales. Esta mejora del tablero 3D es independiente de la edición para tvOS.
+
 ## 2026-12-29 · [PR #1010](https://github.com/bregmar/Kotodama/pull/1010) · Fiesta · Afinar la puntería, la defensa y las parejas en 31 duelos, equipos y premios
 
 - Ajustes individuales en 16 duelos, los 8 juegos de equipo y 7 pruebas de premio. Se cubren 30 pendientes y se repasa Shuriken en pareja.
