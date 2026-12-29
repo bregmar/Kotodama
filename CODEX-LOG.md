@@ -1,5 +1,19 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #949](https://github.com/bregmar/Kotodama/pull/949) · Publicación de Fiesta 2.53 (v457)
+
+Integré los PR #939 a #948 con 87 capturas en docs/revision. Ajusté version.json y sw.js como responsable de la publicación. Quedan fuera los cambios de la portada del RPG. En Fiesta se limpian los recursos al cambiar de escena, se refuerza la expresión y el contacto en el podio, se acercan los retratos de los seis minijuegos y los 35 de Arcade, se ajustan las ventanas de ¡Fuera, Oni! y se añaden los encuentros en 3D del dragón y las mascotas.
+
+Pasaron los 171 programas de prueba de Fiesta después de actualizar la prueba de la ventana del Oni y repetir los controles afectados. En Chromium se actualizó desde 2.52 manteniendo la ronda 16 de Kinkaku-ji y se comprobó el arranque sin conexión en cuatro tamaños, 28 archivos de programa, los 18 retratos almacenados y audio en español e inglés. Las dos partidas aceleradas de 25 rondas y la prueba separada de liberación de recursos se detallan en #939.
+
+Para Claude y la siguiente revisión quedan las partidas completas con sonido, mando y tacto en iPad y iPhone físicos. Vigilar memoria tras cada minijuego y al volver del podio, en especial en Kinkaku-ji. No dar por resueltos los cierres en iOS basándose en las simulaciones.
+
+## 2026-12-29 · [PR #939](https://github.com/bregmar/Kotodama/pull/939) · Fiesta · Retirar los recursos del tablero antes de abrir el podio
+
+Liberé objetos temporales del tablero, las escenas pendientes al abrir el podio y los destinos de imagen sin uso en pantalla dividida. En 25 transiciones de WebGL la prueba pasó de 25 texturas residuales a cero. Dos recorridos acelerados llegaron al final de Kinkaku-ji con 100 turnos cada uno. La repetición con la interfaz visible registró 1 527 entradas de mando y 1 642 táctiles simuladas, 15 pausas por desconexión y sonido en las 25 rondas. Esta prueba de lógica omite el dibujo 3D continuo.
+
+Pendiente comprobar 25 rondas de Kinkaku-ji con sonido, mando y tacto en iPhone y iPad reales. Este ensayo no mide memoria física ni confirma la causa del cierre comunicado.
+
 ## 2026-12-29 · [PR #938](https://github.com/bregmar/Kotodama/pull/938) · Publicación de Fiesta 2.52 (v456)
 
 Integré los PR #924 a #937 y sincronicé la versión en sw.js y version.json. Se suman El jardín de los ecos, tres expediciones de minería, cinco encuentros de tablero, los controles de invitados en Arcade y el álbum. La orientación común permite jugar al Daruma sin invertir la vista ni el trazo. Las 103 capturas y dos muestras de voz están en docs/revision, con los cambios y pruebas por rama en este registro.
@@ -8,11 +22,23 @@ Pasaron las 161 comprobaciones de Fiesta. Verifiqué en Chromium el cambio de v4
 
 Queda probar en iPad y iPhone físicos las 25 rondas con renderizado 3D, sonido, tacto y mandos, la transmisión a invitados por la red familiar y la dificultad de los nuevos retos con niños. Se mantiene la portada actual del RPG.
 
+## 2026-12-29 · [PR #940](https://github.com/bregmar/Kotodama/pull/940) · Fiesta · Escenarios, señales y efectos propios para los 35 juegos Arcade
+
+Revisé individualmente los 35 juegos del salón, con avisos, escenarios y efectos específicos. Ajusté la feria y el límite de velocidad en la regata. Dejé un inventario de los cambios y 18 capturas en docs/revision/fiesta-arcade458.
+
+Pendiente contrastar dificultad con familias y comprobar la fluidez en iPad con mandos e invitados.
+
 ## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
 
 Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.
 
 Queda probar WebRTC en la red familiar, reconexión física y Safari.
+
+## 2026-12-29 · [PR #941](https://github.com/bregmar/Kotodama/pull/941) · Fiesta · Guiños completos y expresiones que acompañan a la voz
+
+Revisé las expresiones de los 17 perfiles, el parpadeo y la reacción a la voz de Tanuki y Hakuryū. Probé tres frecuencias de actualización y el ajuste de movimiento reducido. Tengu tiene una expresión asimétrica de consternación al perder y Fénix conserva su mirada simétrica. Ajusté la cobertura del párpado para que no asome el blanco del ojo junto a la sien.
+
+Pendiente validar en Safari físico los primeros planos durante una partida y escuchar el diálogo con altavoz y auriculares.
 
 ## 2026-12-29 · [PR #923](https://github.com/bregmar/Kotodama/pull/923) · Publicación de Fiesta 2.51 (v455)
 
@@ -22,17 +48,35 @@ Pasaron 150 pruebas de Fiesta en la integración. El cambio desde v454 en Chromi
 
 Queda probar una partida de 25 rondas en iPhone e iPad con Safari y la app instalada, incluyendo mandos, tacto, pausa y reanudación. Una prueba anterior perdió la vista al salir de Carritos. Se repitió la ronda 13 correctamente, pero la causa de los cierres en iOS sigue sin confirmar.
 
+## 2026-12-29 · [PR #942](https://github.com/bregmar/Kotodama/pull/942) · Fiesta · Volar con el Dragón de las tormentas y saltar entre las islas de las mascotas
+
+Implementé el vuelo del dragón y los saltos en la isla con la ficha de la partida y el mismo renderizador. Conservé la alternativa 2D y probé tres formatos, una secuencia de premio y la retirada de escenas.
+
+Pendiente jugar ambos relatos en Safari con iPhone, iPad y mando físicos.
+
 ## 2026-12-29 · [PR #902](https://github.com/bregmar/Kotodama/pull/902) · Publicación de Fiesta 2.50 (v454)
 
 Se integran #894 a #901 y se actualizan sw.js y version.json. El recorrido de los cambios y las pruebas consta en las entradas de cada PR, con 198 imágenes y dos audios. No se modifica la portada del RPG.
 
 Chromium instaló v454 desde v453 con 31 archivos de programa utilizables sin red, conservó el guardado de prueba y reprodujo intervalos de sonido sin conexión en ambos idiomas. Arranque comprobado en tres tamaños. La prueba acelerada de 25 rondas en Kinkaku-ji terminó con 100 turnos, 35 juegos y duelos, audio, mando y tacto simulados. Pendiente confirmar estabilidad y sonido reales en iPhone y iPad.
 
+## 2026-12-29 · [PR #944](https://github.com/bregmar/Kotodama/pull/944) · Fiesta · Retratos que reaccionan a la jugada en los 35 juegos de Arcade
+
+Añadí los retratos del marcador de Arcade, su anticipación de la pelota y sus reacciones a puntos, pérdidas y paradas. El encuadre acerca las caras un 27 % y deja asomar las orejas por arriba. Las reacciones al perder incluyen ojos muy abiertos, cejas de enfado, lágrimas y sudor según el personaje. Comparé 87 combinaciones de plazas con la simulación sin retratos y cuatro formatos de pantalla.
+
+Pendiente validar legibilidad con una familia en Safari físico. Los retratos pertenecen a la pantalla de juego común.
+
 ## 2026-12-29 · [PR #911](https://github.com/bregmar/Kotodama/pull/911) · Fiesta · Cuatro ambientes musicales para tinta, píxeles, cielo y agua
 
 Sonido de pincel y cuerda por colores, bajos y pulsos para Shibuya, flauta aérea y corrientes graves con burbujas en el pabellón. Las cuatro piezas son originales para el sintetizador del juego. Se atenúa la música anterior solo al activar el relevo y se devuelve al salir. Se respetan pausa, voces y silencio.
 
 25 ciclos de cuatro ambientes, regreso al tema normal y pruebas de la mezcla. Se renderizaron seis muestras con Web Audio sin saturación en los fragmentos medidos. Falta valorar la mezcla durante una conversación en el altavoz del iPhone. Las muestras son aisladas.
+
+## 2026-12-29 · [PR #945](https://github.com/bregmar/Kotodama/pull/945) · Fiesta · Cuatro formas de reaccionar a una derrota en los retratos 3D
+
+Añadí cuatro reacciones alternas al perder en los retratos del podio de Fiesta. Comprobé 100 podios simulados sin repeticiones consecutivas y la recuperación de la pose a tres frecuencias.
+
+Queda revisar la lectura de los gestos en la pantalla del iPhone y del iPad físicos.
 
 ## 2026-12-29 · [PR #893](https://github.com/bregmar/Kotodama/pull/893) · Publicación de Fiesta 2.49 (v453)
 
@@ -51,6 +95,12 @@ Pasaron 127 recorridos y 10.234 cuadros de prueba. En Chromium se jugaron cuatro
 En partidas de 15 rondas o más, perder por dos sellos en la penúltima ronda permite recuperar una ocasión de comprar el pase si se ganó algún minijuego y aún no se usó el pase ni el enlace. Cuesta cuatro fichas, respeta la reserva y el dado gratuito sigue primero. El panel actualiza las protecciones activas.
 
 Pruebas del pase, inventario y reserva. En Chromium, se comprobó el menú en tres formatos y el dado gratuito conservó las 55 fichas y el objeto de prueba. Pendiente medir cuántas familias eligen el pase o ahorran. Las simulaciones de economía son orientativas.
+
+## 2026-12-29 · [PR #943](https://github.com/bregmar/Kotodama/pull/943) · Fiesta · Corregir las patas de Neko y afinar las posturas y el contacto en el podio
+
+Recentré los apoyos de Neko, suavicé la espera y ajusté el contacto durante las celebraciones. En los 583 vértices de las dos plantas la influencia de la otra pata quedó a cero. Incluí las capturas y una comprobación sobre el modelo real.
+
+Pendiente comparar en Safari físico los encuentros de distinta altura y las transiciones en movimiento.
 
 ## 2026-12-29 · [PR #937](https://github.com/bregmar/Kotodama/pull/937) · Fiesta · El jardín de los ecos, memoria de dos contra dos
 
@@ -164,9 +214,21 @@ En el tablero se puede activar el modo ligero para lo que resta de partida. Se r
 
 Se probaron el menú y la activación en Chromium, en tres tamaños. El guardado de prueba incluye la preferencia y al cerrar la escena se liberaron las texturas y las geometrías. La pausa de las fotos corresponde a un escenario aislado sin autoguardado real. Las pruebas fiesta-cadencia y fiesta-respiro cubren los umbrales. Pendiente repetir 25 rondas con sonido, tacto y mandos físicos en Safari y en la PWA. El recuento de objetos del renderizador no mide la memoria libre del dispositivo.
 
+## 2026-12-29 · [PR #946](https://github.com/bregmar/Kotodama/pull/946) · Fiesta · Reacciones de 18 personajes en los marcadores de seis minijuegos
+
+Añadí retratos de 18 personajes con seis estados en los marcadores de seis juegos de Fiesta. Las poses proceden de los modelos propios. Las tomas se acercan a los rostros y dejan sobresalir orejas y crestas por encima del aro. La gota del susto se coloca en la frente cuando hay referencia de ambos ojos. Se afinó la mirada del jabalí en la cuarta y la quinta toma. Se verificaron las seis partidas con controles simulados y el tamaño de las 18 tiras.
+
+Pendiente probar la legibilidad en Safari físico con la familia y evaluar qué otros juegos requieren un retrato adicional.
+
 ## 2026-12-28 · [PR #880](https://github.com/bregmar/Kotodama/pull/880) · Fiesta · Reducir la carga al detectar presión entre rondas
 
 Compara recursos al volver al tablero, libera referencias a figuras retiradas y activa el modo ligero ante presión sostenida. La pausa indica si está activo. Las doce últimas mediciones se conservan en el dispositivo sin información de jugadores. Pruebas de activación con presión simulada, descarte de picos aislados, 25 podios y conservación de los premios. La combinación con #877 a #883 superó 120 pruebas. Kinkaku-ji completó dos simulaciones de 25 rondas, 200 turnos y 73 minijuegos o duelos con sonido, mando y tacto simulados, sin dibujo continuo. En 25 visitas a la feria con WebGL, las texturas se mantuvieron en 72 y las geometrías pasaron de 526 a 527. Los dos contadores volvieron a cero al salir. Pendiente de validación. Repetir 25 rondas en Kinkaku-ji con iPhone e iPad reales, incluyendo la vuelta del minijuego en las rondas 6 y 13.
+
+## 2026-12-29 · [PR #947](https://github.com/bregmar/Kotodama/pull/947) · Fiesta · Aumentar poco a poco la dificultad de ¡Fuera, Oni!
+
+Gradué la apertura de los paneles del duelo de máscaras. Se mantienen los puntos, el premio y el amuleto. Revisé con la CPU una partida completa en Chromium.
+
+Pendiente comparar con la familia la dificultad de la última tanda en iPad y en iPhone.
 
 ## 2026-12-28 · [PR #870](https://github.com/bregmar/Kotodama/pull/870) · Fiesta · Liberar el minijuego al mostrar los resultados y recuperar el premio
 
@@ -431,6 +493,12 @@ Revisa individualmente 26 juegos de grupo. Corrige el cierre de lanzamientos de 
 ## 2026-12-28 · [PR #860](https://github.com/bregmar/Kotodama/pull/860) · Fiesta · Caligrafía con dirección, viento del té y recuerdo de kanji
 
 Tres puestos individuales mejorados. Nota por dirección y recorrido del pincel, tablillas de kanji y recuperación de la bandeja tras una ráfaga. 18 capturas y pruebas de caligrafía, dirección del viento, cajones y apoyo. Pendiente contrastar el trazo con dedos y mando físicos.
+
+## 2026-12-29 · [PR #948](https://github.com/bregmar/Kotodama/pull/948) · Fiesta · Primeros planos y seis reacciones de manga para el podio
+
+Acercamos los rostros en el podio y añadimos seis recursos expresivos de manga con trazos propios. Los dibujos siguen la inclinación de la cara. El retrato permanece animado 1,5 segundos más. El parpadeo conserva su duración y «Seguir» sigue disponible. Se probaron 15 552 cuadros y la separación de la gota respecto a los ojos. Al perder, los dos ojos se cierran al compás del gesto y vuelven a abrirse sin guiñar en la sonrisa. Hay dos variantes de iris ámbar para el jabalí.
+
+Queda comprobar en Safari de iPhone y iPad la lectura de los primeros planos con los niños. Las caras de ojos cerrados y el dragón conservan su actuación propia.
 
 ## 2026-12-28 · [PR #859](https://github.com/bregmar/Kotodama/pull/859) · Fiesta · Encuadres y jugadas de los seis retos por equipos
 

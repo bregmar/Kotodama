@@ -436,13 +436,15 @@ function montar(pl,ov,pads){
     panel.querySelector('span').textContent=p.name;
     ov.append(panel);
     const boton=p.kind==='human'?pads.shift():null;
-    return {panel,boton,letra:boton?.querySelector('b'),ctx:panel.querySelector('canvas').getContext('2d'),
+    const cara=G.FZ_MEDALLON?.(panel.querySelector('img'),p.c.pj);
+    return {panel,boton,cara,letra:boton?.querySelector('b'),ctx:panel.querySelector('canvas').getContext('2d'),
       cue:panel.querySelector('.fpt-cue'),puntos:panel.querySelector('b'),total:0};
   });
   return fichas;
 }
 function rotulo(f,q,h){
   const puntos=f.total+q.puntos;
+  f.cara?.(q.choque?q.puntos>=5?'triunfo':q.puntos?'alegria':'pena':q.tiro?'susto':h.oro?'atento':'reposo');
   if(f.ultimo!==puntos){f.ultimo=puntos;f.puntos.textContent=puntos;}
   const texto=q.choque?q.puntos?'+'+q.puntos+' pts':'¡Casi!':q.tiro?'En vuelo':h.oro?'¡Ahora!':Math.ceil(turno-q.t)+' s';
   if(texto===f.ant)return;

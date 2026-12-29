@@ -125,3 +125,34 @@
   .fxa .fxa-brilla b{animation:fxaPunto .2s ease-out}
   @keyframes fxaPunto{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
 }
+
+/* Ventanas del marcador. La pista y la zona de toque quedan libres. */
+.fxa-cara{
+  display:block;flex:none;width:clamp(32px,4.8vmin,46px);aspect-ratio:1;border-radius:50%;
+  border:2px solid var(--px);image-rendering:pixelated;pointer-events:none;
+  background:radial-gradient(circle at 45% 78%,var(--px),#302652 75%)
+}
+.fxa-cara{position:relative}
+/* Las orejas salen por encima del aro. El cuello queda detrás del borde. */
+.fxa-ficha .fxa-cara canvas{
+  position:absolute;bottom:0;left:0;width:100%;height:auto;
+  border-radius:15% 15% 50% 50% / 14% 14% 44% 44%;image-rendering:pixelated
+}
+.fxa-ficha[data-gesto="atento"] .fxa-cara{border-color:#fff0ac;background-color:#714a28}
+.fxa-ficha:is([data-gesto="ganar"],[data-gesto="alivio"]) .fxa-cara{border-color:#fff7ba;box-shadow:0 0 7px #ffdc6988}
+.fxa-ficha[data-gesto="perder"] .fxa-cara{background:linear-gradient(#423361,#8198d7)}
+@media(max-width:620px){
+  .fxa .fxa-ficha{grid-template-columns:auto 1fr auto;gap:1px 3px;padding:3px}
+  .fxa-cara{grid-row:1 / 3;width:clamp(24px,7.9vw,34px);border-width:1px}
+  .fxa .fxa-ficha strong{grid-column:2 / -1}
+  .fxa .fxa-ficha small{font-size:10px}
+  .fxa .fxa-ficha b{font-size:14px}
+}
+@media(max-width:359px){
+  .fxa .fxa-ficha{gap:1px 2px;padding:3px 1px}
+  .fxa .fxa-ficha b{font-size:12px}
+  .fxa .fxa-ficha strong{font-size:10px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .fxa-cara{width:24px;border-width:1px}
+}

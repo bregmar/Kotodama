@@ -1009,11 +1009,26 @@ const acentuar = (p, t, w, lado, enTierra) => {
   p.palma += guia * (aire - .64 * cae + .37 * eco);
   p.peso += energia * (rampa(t,0,.16) - rampa(t,1.27,1.58));
 };
+// Relajar el reposo sin retocar la pose original. Correcciones de hombro,
+// codo y torsión de tronco en grados. La última columna marca el costado
+// ocupado (ambos en las alas y en las herramientas a dos manos).
+const apoyosSuaves = {
+  neko:[32,27,3.1],kitsune:[11,16,3.7],inoshishi:[12,13,2.2],
+  komaa:[18,15,2.8],komaun:[16,21,2.4],ryu:[13,15,3.2],
+  kappa:[15,14,2.9,-1],kodama:[19,21,4],zumian:[8,16,2.1],
+  grulla:[4,0,2,2],fenix:[4,0,3,2],tengu:[3,2,2,2],
+  samurai:[0,0,2.1,2],geisha:[0,0,1.65,2],raijin:[0,0,2.45,2],
+  monje:[2,3,1.2,2],buda:[2,2,1.6,2],
+  mono:[9,13,4],shafu:[4,6,2.2],yukata:[3,6,2],abuelo:[2,3,1.5,2]
+};
 A.porte = (m, id, actos) => {
   const perfil = porte[id];
   if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
   const [caida, codo, periodo] = perfil;
+  const [hombroSuelto, pliegue, vaiven, ocupado] = apoyosSuaves[id];
+  const vivo = localStorage.kFzDescanso !== '0';
+  let apoyoSuave=0;
   let pecho;
   const pasoVivo = A.on && localStorage.kFzPaso !== '0';
   const limite = ({geisha:.025, samurai:.045, grulla:.037, fenix:.04, monje:.03, buda:.035,
@@ -1035,9 +1050,11 @@ A.porte = (m, id, actos) => {
       }
     }
     // Tórax únicamente. No trasladar la pelvis ni modificar los apoyos.
-    if (b.isBone && b.name==='Spine01' && costumbres[id]) {
+    if (b.isBone && b.name==='Spine01') {
       const inv=b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
       pecho={b,eje:new TH.Vector3(1,0,0).applyQuaternion(inv),
+        frente:new TH.Vector3(0,0,1).applyQuaternion(inv),
+        altura:new TH.Vector3(0,1,0).applyQuaternion(inv),
         antes:b.quaternion.clone(),despues:b.quaternion.clone(),activo:false};
     }
     if (!b.isBone || !/^(Left|Right)(ForeArm|Arm)$/.test(b.name)) return;
@@ -1181,9 +1198,22 @@ A.porte = (m, id, actos) => {
     const descansa = reposo?.(dt, tranquilo && !testigo && pausa > .995);
     gesto = testigo || descansa;
     m.userData.pausaFiesta = testigo ? (escucha ? testigo : null) : tranquilo ? gesto : null;
-    if (pecho && Math.abs(gesto?.pecho)>.0001) {
+    // Sobre una pierna, breve pausa y relevo hacia la otra. El hombro
+    // llega primero. El codo y el borde de la mano terminan después.
+    // Sólo la caja torácica gira sobre el apoyo, sin mover la ficha.
+    const reposar=vivo && !recibe && !listo && !baja && !ficha?.viajeActivo &&
+      !ficha?.ride && !ficha?.post && !ficha?.frenteFiesta && !ficha?.compasDado;
+    const objetivo=reposar ? pausa*(testigo?.activo ? .31 : habla ? .60 : 1) : 0;
+    apoyoSuave+=(objetivo-apoyoSuave)*(1-Math.exp(-dt*(objetivo>apoyoSuave?8:23)));
+    const peso=reposar ? Math.min(pausa,apoyoSuave) : 0;
+    const ciclo=fase*.463+mano*1.04+.24*Math.sin(fase*.31);
+    const apoyo=Math.tanh(1.33*Math.sin(ciclo));
+    const inclina=vaiven*DEG*peso*(apoyo+.17*Math.sin(fase-.42));
+    if (pecho && (Math.abs(gesto?.pecho)>.0001 || peso>.0001)) {
       pecho.antes.copy(pecho.b.quaternion);
-      pecho.b.quaternion.premultiply(q.setFromAxisAngle(pecho.eje,gesto.pecho)).normalize();
+      pecho.b.quaternion.premultiply(q.setFromAxisAngle(pecho.eje,(gesto?.pecho||0)+peso*DEG*(.85+1.08*Math.sin(fase))));
+      pecho.b.quaternion.premultiply(q.setFromAxisAngle(pecho.frente,inclina));
+      pecho.b.quaternion.premultiply(q.setFromAxisAngle(pecho.altura,-.78*inclina)).normalize();
       pecho.despues.copy(pecho.b.quaternion);
       pecho.activo=true;
     }
@@ -1199,6 +1229,14 @@ A.porte = (m, id, actos) => {
       const andando = flexion ? codo * (.8 - lado * contrapeso * .72) + arco * .81 + recoge
         : caida * (.55 + lado * compas * .28) + arco;
       let meta = quieto * pausa + andando * paso;
+      const suelta=ocupado===lado ? 0 : peso;
+      const tarda=flexion ? .22 : 0;
+      const acompasa=lado*Math.sin(ciclo-tarda);
+      if (suelta) {
+        const cierra=flexion ? pliegue : hombroSuelto;
+        const matiz=flexion ? -.26 : .18;
+        meta+=suelta*cierra*DEG*(1+matiz*acompasa+.087*aire);
+      }
       // Aflojar el hombro entre acciones. Una pata que se levanta recupera
       // su arco de saludo, sin desplazar la mano que sostiene un objeto.
       if ((tranquilo || escucha) && reposo) {
@@ -1251,7 +1289,7 @@ A.porte = (m, id, actos) => {
           : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38)
           : escucha ? .75*(lado>0 ? testigo.cizq : testigo.cder) : 0) : 0;
         const eco=frase ? frase*(.36*habla.eco+.52*habla.acento) : 0;
-        const palma = lado * (torsion*(saludo+eco) + limite * paso * (.48 - .88 * lado * contrapeso)
+        const palma = lado * (torsion*(saludo+eco+(ocupado===2?0:suelta*(.38-.26*acompasa+.14*aire))) + limite * paso * (.48 - .88 * lado * contrapeso)
           + torsion * (guia > 0 ? guia : .44 * guia));
         pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
         b.quaternion.multiply(q.setFromAxisAngle(pieza.ejePalma, pieza.palma)).normalize();

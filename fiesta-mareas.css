@@ -1,0 +1,59 @@
+/* El área central queda libre para la montura y para tocar los islotes. */
+body .ar-ov.fl-oceano{
+  z-index:240;padding:0;overflow:hidden;
+  background:linear-gradient(#1e154463,transparent 30%,transparent 65%,#1c145581)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+.fl-oceano .modal.fl-marco{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;
+  flex-direction:column;margin:0;max-width:none;max-height:none;width:100%;height:100%;
+  padding:max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  border:0;border-radius:0;box-shadow:none;color:white;background:transparent;overflow:hidden;text-align:center
+}
+.fl-marco section{display:contents}
+.fl-marco h3,.fl-marco p{margin:0 auto;text-wrap:balance}
+.fl-marco h3{font-size:clamp(22px,4vmin,40px);letter-spacing:-.025em;color:#fff4ce;line-height:1.14;text-shadow:0 3px #3e1c44,0 0 4px #402452,0 3px 11px #1d1a43}
+.fl-marco p{font-size:clamp(15px,2.46vmin,22px);font-weight:800;color:#fff7ea;line-height:1.23}
+.fl-marco header p,.fl-sendero .fl-marco p{
+  margin-top:7px;max-width:580px;box-shadow:inset 0 0 0 1.5px #ffdb8b,0 3px 0 #201d41aa;
+  padding:8px 20px;border-radius:26px;background:linear-gradient(105deg,#1a295be8,#45265cef)
+}
+.fl-marco p b{color:#ffdc74}
+.fl-marco .fl-signos{display:flex;justify-content:center;align-items:center;gap:clamp(11px,1.8vmin,19px);margin-top:11px}
+.fl-signos :is(i,strong){width:clamp(57px,9vmin,94px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(#fffefa,#ffdd93);box-shadow:inset 0 0 0 2px #fff9ca,inset 0 0 0 5px #efae32,0 4px #923c35,0 6px 12px #531d55a8}
+.fl-signos svg{width:76%}
+.fl-signos strong{color:#ffefb1;background:linear-gradient(#643d8c,#23173c);font-size:clamp(31px,5vmin,57px)}
+.fl-signos strong:has(svg){background:linear-gradient(#ffffda,#ffed95)}
+.fl-oceano .fl-rastro .fl-joyas{width:min(100%,570px);gap:clamp(7px,1.6vmin,14px)}
+.fl-sendero .fl-rastro .fl-joyas{margin-top:auto}
+.fl-sendero .fl-rastro .fl-huellas{margin-top:13px}
+.fl-oceano .fl-rastro .fl-joyas .btn{
+  padding:9px 2px;min-height:52px;line-height:1.1;
+  border:none;border-radius:clamp(17px,3vmin,26px);font-size:clamp(14px,2.54vmin,22px);
+  box-shadow:inset 0 0 0 2px #fffad6,inset 0 -5px 10px #ffa26a8c,0 5px #c05c32,0 9px 12px #37254b77
+}
+.fl-oceano .fl-rastro .fl-joyas .btn.fl-luz{box-shadow:0 0 0 4px #ffdb68,0 0 28px 5px #ffec42,0 8px #db6622}
+.fl-oceano .fl-rastro .fl-joyas .btn.fl-error{background:#ff9a96}
+.fl-oceano .fl-rastro .fl-pie{margin-top:14px}
+.fl-oceano .fl-rastro .fl-pie .btn{background:#211e4aeb;border:1px solid #ffe8ae;box-shadow:0 3px #251a36}
+.fl-oceano .fl-rastro .fl-joyas .btn:first-child:nth-last-child(2){background:linear-gradient(#fffbad,#ffb12a)}
+@media(orientation:portrait){
+  .fl-oceano .modal.fl-marco{padding-top:max(55px,env(safe-area-inset-top))}
+  .fl-marco h3{font-size:clamp(22px,6vw,36px)}
+  .fl-marco header p,.fl-sendero .fl-marco p{padding:9px 14px}
+  .fl-oceano .fl-rastro .fl-joyas .btn svg{width:clamp(41px,11vw,69px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .fl-oceano .modal.fl-marco{padding-top:6px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .fl-marco h3{font-size:18px}
+  .fl-marco header p,.fl-sendero .fl-marco p{font-size:14px;margin-top:4px;padding:5px 11px}
+  .fl-marco .fl-signos{position:absolute;left:max(14px,env(safe-area-inset-left));top:26%;flex-direction:column;gap:7px;margin:0}
+  .fl-signos :is(i,strong){width:clamp(42px,14vmin,59px)}
+  .fl-oceano .fl-rastro .fl-joyas{max-width:515px}
+  .fl-oceano .fl-rastro .fl-joyas .btn{display:flex;justify-content:center;min-height:45px;padding:3px}
+  .fl-sendero .fl-rastro .fl-huellas{position:absolute;left:max(14px,env(safe-area-inset-left));top:21%;flex-direction:column;margin:0;gap:7px}
+  .fl-sendero .fl-rastro .fl-huellas i{width:clamp(26px,8vmin,35px)}
+  .fl-oceano .fl-rastro .fl-pie{position:absolute;right:max(10px,env(safe-area-inset-right));top:32%;flex-direction:column}
+  .fl-oceano .fl-rastro .fl-pie .btn{font-size:13px;width:76px;padding:3px}
+}

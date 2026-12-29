@@ -199,6 +199,8 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
           if (hot && st._fzGo) tg.set(i, '<b>' + p.pts + '</b> <small>¡Ya! +' + c[1] + '</small>');
           else show(i);
         }
+        tg.cara?.(i,S0.pl[i],p.s==='sit'?p.complete?'triunfo':'alegria':
+          p.s==='fly'&&p.noCatch&&p.fallos?'pena':hot||p.s==='fly'?'atento':'reposo');
         p.dots.forEach((d, k) => { d.visible = vis; if (!vis) return; const tt = pr.t * (k + 1) / (p.dots.length + 1); d.position.set(pr.bx + pr.vx0 * tt, pr.by + VY0 * tt - GR * tt * tt / 2, ZF * (1 - tt / pr.t)); d.scale.setScalar(.6 + k / p.dots.length * .8 + (hot ? .48 : 0)); });
         p.end.visible = vis; if (vis) { p.end.position.set(pr.x, yLand(p) - R * .3, 0); p.end.material.color.setHex(hot ? 0x3dff6a : col(i)); } }); tg.place(); };
     step(0, 0); const pre = setInterval(() => !window.kPause?.paused && step(0, .016), 16); // ya se mece durante la cuenta regresiva

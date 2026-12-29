@@ -83,6 +83,63 @@ const claves={
 };
 for(const f of R.lista)f.claves=claves[f.id]||[f.d,f.d];
 
+// Cada tarjeta recuerda su propio gesto. Solo lee la simulación, incluso en
+// la demo. Sin consumir azar, añadir relojes ni cambiar las físicas.
+function enGuardia(A,q){
+  const b=A.pelota;
+  if(b&&q.nombreLado){
+    if(b.espera>0)return false;
+    const v=q.vertical?b.vx:b.vy;
+    const hacia=q.lado===0||q.lado===3?1:-1;
+    if(v*hacia<=0)return false;
+    const fondo=q.vertical?W:H, pos=q.vertical?b.x:b.y;
+    const dist=hacia>0?fondo-12-pos:pos-12;
+    const t=dist/(b.v*Math.abs(v));
+    if(t<0||t>.46)return false;
+    // La primera pared manda. En parejas se concentra el que cubre esa mitad.
+    const cruce=(q.vertical?b.y:b.x)+t*b.v*(q.vertical?b.vy:b.vx);
+    return cruce>=Math.max(12,q.min)&&cruce<Math.min((q.vertical?H:W)-12,q.max);
+  }
+  if(A.veta&&!q.cd&&!q.escudo)
+    return A.veta.guardias.some(j=>!j.cd&&Math.abs(q.x-j.x)+Math.abs(q.y-j.y)<29);
+  return q.cargando||q.carga||A.id==='velas'&&q.vel>108||A.id==='bancos'&&q.contador>=3;
+}
+function gesto(c,A,q,modo,final){
+  if(modo==='resultado')return final;
+  if(modo!=='juego'){
+    c.base=q.puntos;c.hasta=0;c.parada=false;c.tocado=false;
+    return 'idle';
+  }
+  const delta=q.puntos-c.base,parada=!!q.nombreLado&&q.golpe>0,tocado=!!A.veta&&q.cd>0;
+  c.base=q.puntos;
+  const golpe=tocado&&!c.tocado, salvada=parada&&!c.parada;
+  c.parada=parada;c.tocado=tocado;
+  // En los murales hay varios cambios por segundo. Agrupar los trazos
+  // evita alternar entre sonrisa y tristeza a cada baldosa.
+  if(golpe||salvada||delta&&(A.id!=='murales'||A.t>=c.hasta)){
+    c.reaccion=golpe||delta<0?'perder':salvada?'alivio':'ganar';
+    c.hasta=A.t+(c.reaccion==='perder'?.66:.46);
+  }
+  if(A.t<c.hasta)return c.reaccion;
+  return enGuardia(A,q)?'atento':'idle';
+}
+function retratos(c,A,q,modo,final,reducido){
+  const pose=gesto(c,A,q,modo,final);
+  const parpadeo=!reducido&&modo==='juego'&&pose==='idle'&&(A.t+q.i*.83)%3.73>3.62;
+  const clave=parpadeo?'parpadeo':pose;
+  if(c.clave===clave)return;
+  c.clave=clave;
+  const acerca=c.cara,entero=c.entero;
+  acerca.clearRect(0,0,36,41);entero.c.clearRect(0,0,48,50);
+  const tiempo=parpadeo?1.75:0;
+  // Acercar el rostro y compensar la posición al agachar la cabeza.
+  // El cuerpo entero sigue visible en la galería, a su escala habitual.
+  if(G.FZ_PIXEL?.pintar)G.FZ_PIXEL.pintar(acerca,q.pj,17,56-(pose==='perder'?3:0),56,pose,tiempo);
+  else pincel(acerca).pj(q,18,46,40,pose,tiempo);
+  entero.pj(q,24,46,40,pose,tiempo);
+  c.el.dataset.gesto=pose;
+}
+
 let cerrarActiva;
 R.jugar=async function(S,id,indices,opciones={}) {
   const ficha=R.lista.find(j=>j.id===id);
@@ -120,7 +177,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const $=s=>root.querySelector(s),lienzo=$('canvas'),continuar=$('.fxa-entrar');
   const ctx=lienzo.getContext('2d',{alpha:false});
   const fondoFijo=document.createElement('canvas');fondoFijo.width=W;fondoFijo.height=H;
-  fondo(pincel(fondoFijo.getContext('2d',{alpha:false})),ficha.clima);
+  const decorado=pincel(fondoFijo.getContext('2d',{alpha:false}));
+  fondo(decorado,ficha.clima);
+  R.paisaje?.(decorado,partida);
   const g=pincel(ctx);
   const sello=String(R.lista.indexOf(ficha)+1).padStart(2,'0');
   $('.fxa-sello b').textContent=sello; $('h2').textContent=ficha.n;
@@ -138,7 +197,11 @@ R.jugar=async function(S,id,indices,opciones={}) {
     const retrato=document.createElement('canvas');
     retrato.width=48;retrato.height=50;
     const dibujo=pincel(retrato.getContext('2d'));
-    dibujo.pj(q,24,46,40,'idle',0);
+    const aro=document.createElement('span'),cara=document.createElement('canvas');
+    aro.className='fxa-cara';aro.setAttribute('aria-hidden','true');
+    cara.width=36;cara.height=41;aro.append(cara);d.prepend(aro);
+    const tarjeta={el:d,pts:d.querySelector('b'),entero:dibujo,cara:cara.getContext('2d')};
+    retratos(tarjeta,partida,q,'cuenta',null,reducido);
     $('.fxa-galeria').append(retrato);
     $('.fxa-marcador').append(d);
     if(!q.cpu){
@@ -151,7 +214,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
       $('.fxa-controles').append(el);
       reinicios.push(controlTactil(el,q,id,tactiles[q.i]));
     }
-    return {el:d,pts:d.querySelector('b')};
+    return tarjeta;
   });
   const prev=G.GP_SEL,st=S.st||{},viejo=st.retoFiesta;
   const destino=document.getElementById('fzov')||document.body;
@@ -322,6 +385,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
     }else A.dibujar(g);
     for(const q of A.p){
       const c=tarjetas[q.i];
+      const final=modo==='resultado'?(res.ganadores.includes(indices[q.i])?
+        res.empate?'alivio':'ganar':'perder'):null;
+      retratos(c,A,q,modo,final,reducido);
       const puntos=String(q.puntos);
       if(c.pts.textContent!==puntos){
         c.pts.textContent=puntos;

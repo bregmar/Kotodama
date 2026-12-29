@@ -252,7 +252,7 @@ const estudio = (st, TH, lado) => {
       return null;
     }
   }
-  if (vista.r.domElement.width !== lado) vista.r.setSize(lado, lado, false);
+  if (vista.r.domElement.width !== lado || vista.r.domElement.height !== lado) vista.r.setSize(lado, lado, false);
   return vista;
 };
 // Encuentro en el tablado. Las parejas con manos comparten plano y
@@ -466,6 +466,44 @@ const encuentro = (panel, lista, vista, TH) => {
     inoshishi:92,zumian:96,monje:80,buda:80
   };
   const junto=actores.length===2 && actores.every(a=>a.rig && mejillas[a.u.pj]);
+  // La anchura del casco o las orejas no sirve para medir la mejilla.
+  // Conservar una muestra acotada de la piel ligada a Head. Durante el
+  // abrazo medimos a la altura de los ojos y descartamos sienes y barbilla.
+  if (junto) for (const a of actores) {
+    const piel=a.manos[0].piel;
+    const i=piel?.skeleton?.bones.indexOf(a.cabeza);
+    if (!(i>=0) || !a.u.ojosMundo) continue;
+    const {skinIndex,skinWeight}=piel.geometry.attributes;
+    const ids=[];
+    for (let j=0;j<skinIndex.count;j++) {
+      for (let k=0;k<4;k++) if (skinIndex.getComponent(j,k)===i && skinWeight.getComponent(j,k)>.58) {
+        ids.push(j);break;
+      }
+    }
+    if (ids.length<48) continue;
+    const paso=ids.length/Math.min(240,ids.length);
+    a.perfil={piel,ojos:v(),puntos:[],margen:null};
+    for (let j=0;j<ids.length;j+=paso) a.perfil.puntos.push(ids[Math.floor(j)]);
+  }
+  const bordeCara=(a,ancho)=>{
+    const p=a.perfil;
+    if (!p) return ancho;
+    const {ojos,piel,puntos}=p;
+    a.u.ojosMundo(ojos);
+    ojos.applyMatrix4(a.raiz);
+    let borde=-Infinity;
+    for(const id of puntos) {
+      eje.fromBufferAttribute(piel.geometry.attributes.position,id);
+      piel.applyBoneTransform(id,eje).applyMatrix4(piel.matrixWorld).applyMatrix4(a.raiz);
+      const y=eje.y-ojos.y;
+      if (y<-.135 || y>.04 || eje.z<ojos.z-.30) continue;
+      borde=Math.max(borde,a.lado*eje.x-.53*Math.abs(y+.046));
+    }
+    if (!Number.isFinite(borde)) return ancho;
+    // Limitar el efecto de adornos salientes y filtrar cambios de vértice.
+    const x=Math.max(ancho-.018,Math.min(ancho+.058,borde+.005));
+    return p.margen=p.margen==null ? x : p.margen+.37*(x-p.margen);
+  };
   // Quien no puede acercar las mejillas mantiene el contacto mientras
   // ambos hacen una reverencia. El segundo contesta 65 ms más tarde.
   const pacto=!junto&&!solo && actores.every(a=>a.rig||a.u.flyer);
@@ -531,6 +569,7 @@ const encuentro = (panel, lista, vista, TH) => {
       u.saludoDragon(palma,frente);
       giro=d*(.73+.164*acerca)-Math.atan2(frente.x,frente.z);
     }
+    let mejilla=((mejillas[u.pj]||90)+.5)/368;
     const talla=volador?(trio?.75:.79):1;
     a.raiz.compose(trasladar.set(0,0,0),qDuo.setFromAxisAngle(ejeY,giro),escala.setScalar(talla/h));
     a.base.copy(modelo.matrixWorld).invert();
@@ -539,6 +578,7 @@ const encuentro = (panel, lista, vista, TH) => {
     else {
       a.raiz.multiply(a.base);
       medirPalma(a,a.manos[0],palma);
+      if (unido>0) mejilla=bordeCara(a,mejilla);
       if(!d)medirPalma(a,a.manos[1],a.segunda);
       a.raiz.multiply(modelo.matrixWorld);
     }
@@ -553,8 +593,10 @@ const encuentro = (panel, lista, vista, TH) => {
     }else{
       const lado=d>0?0:1;
       const posicion=trio?nudos[lado]:meta.set(0,.572-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
-      const cerca=trio?.006:.004;
-      const sonrisa=mejillas[u.pj]||90;
+      const cerca=trio?.004:.002;
+      // Ambos reciben el mismo impacto, con una amortiguación corta
+      // antes de levantarse. No separar las palmas durante el rebote.
+      const rebote=cuenta(.574,.641,t)-cuenta(.641,.782,t);
       const aire=.034*Math.sin(t*6);
       // En vuelo usar siempre el hocico como pivote. El cuello puede
       // tomar otra dirección sin perder el punto de encuentro.
@@ -562,11 +604,12 @@ const encuentro = (panel, lista, vista, TH) => {
       else {
         const inicial=(trio?.957:.62)+.06*(1-cuenta(.03,.4,t));
         const x=-d*inicial*(1-paso)+(posicion.x-palma.x+d*cerca)*paso;
-        const y=salto*(1-paso)+(posicion.y-palma.y)*paso;
+        const y=salto*(1-paso)+(posicion.y-palma.y-(trio||pacto?0:.021*rebote))*paso;
         const z=(posicion.z-palma.z)*paso;
-        trasladar.set(x*(1-unido)-d*(sonrisa+.5)/368*unido,
-          y*(1-unido)+(.024+.011*d+.013*Math.sin((t-.89)*12))*unido,
-          z*(1-unido)+.042*d*unido);
+        const caricia=cuenta(.84,1,t)-cuenta(1.04,1.22,t);
+        trasladar.set(x*(1-unido)-d*mejilla*unido,
+          y*(1-unido)+(.039-.014*caricia+.004*d)*unido,
+          z*(1-unido)+.018*d*unido);
       }
     }
     palma.add(trasladar);
@@ -742,8 +785,10 @@ const encuentro = (panel, lista, vista, TH) => {
           // recoge antes de que termine de bajar el hombro.
           const flex=cuenta(.27,.58,t)-(pacto?cuenta(1.035,1.34,t):cuenta(.70,1.10,t));
           const eleva=impulso(t,atras?-m.d:d)*(manga?.66:1)*(junto?.15:1);
-          const hondo=(atras?.37:.58)-.11*eleva;
-          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva;
+          // Aceptar el impacto con los codos, sin comprimir el guante.
+          const absorbe=cuenta(.56,.635,t)-cuenta(.635,.77,t);
+          const hondo=(atras?.37:.58)-.11*eleva+.095*absorbe;
+          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva-.086*absorbe;
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
           girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
@@ -762,7 +807,9 @@ const encuentro = (panel, lista, vista, TH) => {
         eje.set(0,1,0).applyQuaternion(inversa);
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*.24*cabeza));
         eje.set(0,0,1).applyQuaternion(mundo).applyQuaternion(inversa);
-        const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t);
+        const replica=t-(d<0?.064:0);
+        const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t)
+          -.063*unido*(cuenta(.77,.98,replica)-cuenta(1,1.17,replica));
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*(ladea-.154*unido-.086*inclina)));
         if(inclina){
           eje.set(1,0,0).applyQuaternion(mundo).applyQuaternion(inversa);
@@ -947,10 +994,191 @@ const encuentro = (panel, lista, vista, TH) => {
 
 // Retratos de los jugadores del tablero. Una sola superficie pequeña para los
 // cuatro puestos. No se vuelve a descargar, clonar ni reparentar el esqueleto.
+// Cada participante agota sus cuatro gestos antes de repetir. La semilla
+// de esta mezcla es visual y no consume tiradas ni cambia la CPU.
+const recuerdos = new WeakMap();
+const nuevoGesto = (jugador, ocupados) => {
+  let bolsa=recuerdos.get(jugador);
+  if(!bolsa){
+    bolsa={cola:[],ultimo:-1,sal:performance.now()*1000>>>0};
+    for(const c of jugador.c?.pj||'')bolsa.sal=Math.imul(bolsa.sal^c.charCodeAt(0),16777619);
+    recuerdos.set(jugador,bolsa);
+  }
+  const azar=()=>((bolsa.sal=Math.imul(bolsa.sal,1664525)+1013904223>>>0)/4294967296);
+  const {cola,ultimo}=bolsa;
+  if(!cola.length)cola.push(0,1,2,3);
+  let libres=cola.filter(v=>v!==ultimo&&!ocupados.has(v));
+  // Si el último de la bolsa ya está en escena, adelantar otro gesto y
+  // conservar el pendiente para la siguiente ocasión.
+  if(!libres.length)libres=[0,1,2,3].filter(v=>v!==ultimo&&!ocupados.has(v));
+  const estilo=libres[Math.floor(azar()*libres.length)];
+  const i=cola.indexOf(estilo);
+  if(i>=0)cola.splice(i,1);
+  bolsa.ultimo=estilo;
+  ocupados.add(estilo);
+  return {estilo,signo:azar()<.5?-1:1,demora:azar()*.09,giro:0,lado:0,vistaX:0};
+};
+const consuelo = (r,t,curva) => {
+  const u=Math.max(0,t-r.demora),s=r.signo;
+  const pulso=(a,b,c)=>curva((u-a)/(b-a))-curva((u-b)/(c-b));
+  const aire=pulso(.03,.36,.96),vuelve=pulso(.78,1.16,1.44);
+  // Ambos ojos se cierran después de leer la reacción. La demora del
+  // gesto y la inclinación de cabeza comparten el mismo reloj.
+  const pausa=.56+.03*r.estilo;
+  r.cerrar=curva((u-pausa)/.104)-curva((u-pausa-.192)/.156);
+  r.lado=0;r.giro=0;r.vistaX=0;
+  if(r.estilo===0){
+    // Negación corta. El mentón baja primero y el segundo giro se apaga.
+    r.giro=s*(.128*pulso(.07,.285,.485)-.106*pulso(.32,.565,.835)+.039*pulso(.64,.85,1.09));
+    r.lado=s*.077*aire;
+    r.vistaX=s*.051*(pulso(.02,.16,.39)-pulso(.25,.45,.75));
+    return -.43*aire+.16*vuelve;
+  }
+  if(r.estilo===1){
+    // Mirar al vecino de reojo, con los ojos por delante del cuello.
+    r.vistaX=s*.126*pulso(.015,.21,.62);
+    r.giro=s*.128*pulso(.12,.48,.93);r.lado=-s*.102*pulso(.22,.55,1.04);
+    return -.24*aire+.19*vuelve;
+  }
+  if(r.estilo===2){
+    // Soltar el aire, ceder los hombros y volver a erguirse.
+    r.lado=s*.05*aire;
+    return .11*pulso(0,.14,.32)-.64*pulso(.14,.59,1.08)+.094*vuelve;
+  }
+  // Un instante de duda y un asentimiento para la próxima ronda.
+  r.lado=s*.086*pulso(.04,.29,.63);
+  return -.29*aire+.22*pulso(.54,.79,.96)-.22*pulso(.87,1.05,1.29)+.1*vuelve;
+};
+
+// Cada participante alterna las viñetas en su propio orden. La selección
+// se hace una vez al abrir el podio y nunca consume azar de los dados.
+const turnosDeTinta=new WeakMap();
+const emocionPodio=(p,gana,saluda,animo)=>{
+  let n=turnosDeTinta.get(p);
+  if(n==null){
+    n=0;
+    for(const c of p.c?.pj||'')n=(n*31+c.charCodeAt(0))%8;
+  }
+  turnosDeTinta.set(p,n+1);
+  if(gana || saluda)return n%3===1?0:1;
+  if(!animo)return 0;
+  // Un gesto sencillo entre las reacciones más teatrales.
+  const tipo=[2,6,0,3,5,0,4,0][n%8];
+  return p.c?.pj==='tengu' && animo.estilo===1 ? 0 : tipo;
+};
+const caraPodio=(tipo,gesto)=>{
+  if(gesto==='gana')return 'win';
+  if(gesto==='saluda')return 'smile';
+  return ['sad','ilusion','ilusion','angry','sad','ilusion','sad'][tipo]||'sad';
+};
+// La referencia la dan los centros de los ojos. La posición sigue la
+// inclinación y la escala del rostro incluso con el retrato en movimiento.
+const anclarSigno=(r,u,cam,a,b)=>{
+  r.escala=0;
+  if(!u.sienes)return;
+  u.sienes(a,b);a.project(cam);b.project(cam);
+  if(a.x>b.x){const aux=a;a=b;b=aux;}
+  const dx=(b.x-a.x)*160,dy=(a.y-b.y)*160;
+  const separacion=Math.hypot(dx,dy);
+  if(!Number.isFinite(separacion)||separacion<9)return;
+  r.x=160+(a.x+b.x)*80;r.y=160-(a.y+b.y)*80;
+  r.angulo=Math.atan2(dy,dx);r.escala=Math.min(1.25,separacion/75);
+};
+// Manpu del podio. Un acento por gesto. No abre una escena auxiliar.
+const manpu = (c,lado,r,t,tipo=0) => {
+  if(!r.escala)return;
+  const estilo=tipo===2 ? 0 : tipo===3 ? 4 : tipo===4 ? 5 : tipo===5 ? 3 : tipo===6 ? 1 : r.estilo;
+  const inicio=estilo===2?.38:estilo===1?.20:.15;
+  const fase=(t-r.demora-inicio)/.59;
+  if(!(fase>0 && fase<1))return;
+  const suave=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  const sale=suave((fase-.66)/.34),k=suave(fase/.27);
+  const tam=(.61+.39*k+.13*Math.sin(Math.PI*suave(fase/.46))-.18*sale);
+  const s=r.signo;
+  // La gota de susto nace en la frente. La de apuro se desliza
+  // por debajo del ojo. Nunca cruzan la línea de los párpados.
+  const frente=tipo===2;
+  const dx=frente?41:estilo===2?35+fase*16:estilo===1?45:estilo===5?38:estilo===4?48:estilo===0?50:52;
+  const y=frente?-47+8*fase:estilo===0?30+4*fase*fase:estilo===1?-32+7*fase:estilo===2?30-9*fase:estilo===5?17+20*fase:-35;
+  c.save();
+  c.translate(lado*r.x/320,lado*r.y/320);
+  c.rotate(r.angulo||0);
+  const base=r.escala*lado/320;
+  c.scale(-s*base,base);
+  c.translate(dx,y);
+  const z=tam*(estilo===0?.51:estilo===5?.49:.68);
+  c.scale(z,z);
+  c.globalAlpha*=suave(fase/.13)*(1-sale);
+  c.lineCap='round';c.lineJoin='round';
+  const pintar=(color,borde='#362346',ancho=3.2)=>{
+    c.fillStyle=color;c.fill();c.strokeStyle=borde;c.lineWidth=ancho;c.stroke();
+  };
+  if(estilo===4){
+    // Ceño de tinta, cuatro trazos que se tensan y se relajan.
+    c.rotate(-.27+.11*k);
+    for(let j=0;j<4;j++){
+      c.beginPath();c.moveTo(2,-17);c.quadraticCurveTo(2,-2,17,-2);
+      c.lineWidth=8;c.strokeStyle='#fff1ca';c.stroke();
+      c.lineWidth=4.8;c.strokeStyle='#b62b46';c.stroke();c.rotate(Math.PI/2);
+    }
+  }else if(estilo===0||estilo===5){
+    c.rotate(estilo===0?-.25+.22*fase:0);
+    const agua=c.createLinearGradient(-6,-20,5,22);
+    agua.addColorStop(0,'#e2feff');agua.addColorStop(.42,'#67ddff');agua.addColorStop(1,'#3982ee');
+    c.beginPath();c.moveTo(-3,-25);
+    c.bezierCurveTo(-5,-16,-16,-4,-16,6);c.bezierCurveTo(-16,26,15,26,15,6);
+    c.bezierCurveTo(15,-5,4,-12,-3,-25);c.closePath();pintar(agua,'#23386a');
+    c.fillStyle='white';c.beginPath();c.ellipse(-7,2,3.2,6,.29,0,Math.PI*2);c.fill();
+    c.beginPath();c.arc(-5,11,1.8,0,Math.PI*2);c.fill();
+  }else if(estilo===1){
+    c.rotate(.16);
+    for(let i=0;i<3;i++){
+      const largo=[24,34,19][i]*suave((fase-.074*i)/.25);
+      if(largo<2)continue;
+      const x=10*i-10;
+      c.beginPath();c.moveTo(x-3,-16);c.quadraticCurveTo(x,-20,x+3,-16);
+      c.lineTo(x+1,-16+largo);c.quadraticCurveTo(x,-13+largo,x-1,-16+largo);c.closePath();
+      pintar(['#c7a4ff','#9989ff','#9dd7ff'][i],'#312259',2.7);
+    }
+  }else if(estilo===2){
+    c.rotate(-.24);
+    c.beginPath();c.moveTo(-22,3);c.quadraticCurveTo(-15,1,-11,-4);
+    c.bezierCurveTo(-12,-18,4,-21,10,-13);c.bezierCurveTo(25,-16,28,1,18,5);
+    c.bezierCurveTo(19,18,3,20,-2,11);c.quadraticCurveTo(-7,5,-22,3);
+    c.closePath();pintar('#fff6e6');
+    c.strokeStyle='#e5b8b1';c.lineWidth=3;c.beginPath();c.moveTo(4,9);c.quadraticCurveTo(11,14,12,6);c.stroke();
+  }else{
+    c.rotate(-.22+.24*k);
+    for(let i=0;i<3;i++){
+      const largo=(i===1?31:21)*suave((fase-.04*i)/.21);
+      if(largo<3)continue;
+      c.save();c.rotate((i-1)*.63);
+      c.beginPath();c.moveTo(1,0);c.lineTo(largo,-5);c.lineTo(largo+2,4);c.closePath();
+      pintar(i===1?'#fff6af':'#ffbc60','#48253c',3);c.restore();
+    }
+  }
+  c.restore();
+};
+
+// El rostro se mantiene en movimiento entre el arranque y el parpadeo.
+// Dos rampas de 80 ms enlazan el gesto con su velocidad normal.
+const extraRetrato = 1.5;
+const compasRetrato = segundos => {
+  const inicio=.30, fin=.56, rampa=.08;
+  if(segundos<=inicio)return segundos;
+  if(segundos>=fin+extraRetrato)return segundos-extraRetrato;
+  const avance=segundos-inicio, resto=fin+extraRetrato-segundos;
+  const lento=(fin-inicio-rampa)/(fin-inicio+extraRetrato-rampa);
+  const borde=t=>t-(1-lento)*t*t/(2*rampa);
+  if(avance<rampa)return inicio+borde(avance);
+  if(resto<rampa)return fin-borde(resto);
+  return inicio+borde(rampa)+(avance-rampa)*lento;
+};
+
 const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
-  const usados = new Set(), cuadros = panel.querySelectorAll('.fzr-pop');
+  const usados = new Set(), ocupados = new Set(), cuadros = panel.querySelectorAll('.fzr-pop');
   const lista = [];
   rows.forEach(({ c, rank, name }, i) => {
     const p = partida.pl.find(j => !usados.has(j) && j.c === c && j.name === name);
@@ -961,13 +1189,18 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
     canvas.setAttribute('aria-hidden', 'true');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const saluda = rows[i] === felicita;
-    const gesto = rank === 0 ? 'gana' : saluda || (rank === 1 && !equipos) ? 'saluda' : 'animo';
+    // En un duelo el segundo puesto es una derrota. Con tres o cuatro
+    // participantes, conservar el saludo de plata y el de un buen rival.
+    const saluda = rows.length>2 && rows[i] === felicita;
+    const gesto = rank === 0 ? 'gana' : saluda || (rows.length>2 && rank === 1 && !equipos) ? 'saluda' : 'animo';
     // Los empates comparten la pose de orgullo. Los equipos se abren en espejo.
     // Una remontada y una racha cambian la mano, sin consumir azar de partida.
     const variante = motivo === 'empate' ? 2 : motivo === 'equipo' ? i%2 :
       motivo === 'revancha' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
-    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
+    const animo = gesto==='animo' && (planos[u.pj] || u.flyer) && window.localStorage?.kFzVida!=='0'
+      ? nuevoGesto(p,ocupados) : null;
+    const tinta=window.localStorage?.kFzVida==='0'?0:emocionPodio(p,gesto==='gana',saluda,animo);
+    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, animo, tinta, anterior:u.consuelo, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
   // Medir sin la escala de entrada. Muestreo extra limitado a cuatro
@@ -982,9 +1215,19 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
   const centro = new TH.Vector3(), frente = new TH.Vector3();
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   let duo = reunir ? encuentro(panel, lista, vista, TH) : null;
+  const sienA=new TH.Vector3(),sienB=new TH.Vector3();
+  const devolver=f=>{
+    f.u.vigneta?.(0,0,0);
+    f.u.gaze=f.mirada;
+    if(f.u.flyer)f.u.hold=f.postura;
+    if(f.animo && f.u.consuelo===f.animo){
+      if(f.anterior)f.u.consuelo=f.anterior;
+      else delete f.u.consuelo;
+    }
+  };
   const limpiar = () => {
     duo?.cerrar();
-    lista.forEach(f => { if (f.activo && !f.fin) { f.u.gaze = f.mirada; if (f.u.flyer) f.u.hold = f.postura; } });
+    lista.forEach(f => { if (f.activo && !f.fin) devolver(f); });
     // El último cuadro ya está copiado. Soltar las listas sin destruir la superficie.
     if (!partida.st.dead) r.renderLists.dispose();
   };
@@ -1004,7 +1247,10 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         duo=null;
       }
       for (const f of lista) {
-        const t = (ahora - inicio - f.espera) / 1000;
+        const segundos = (ahora - inicio - f.espera) / 1000;
+        const rostro = compasRetrato(segundos);
+        // Los saludos, sonidos y efectos de victoria conservan el ritmo del clip corporal.
+        const t = f.animo ? rostro : segundos;
         if (t < 0) { seguir = true; continue; }
         if (f.fin) continue;
         const { u, modelo, gesto, caja, canvas, ctx } = f;
@@ -1023,7 +1269,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
           // Hakuryū orbita y sale del círculo al celebrar. Usa su vuelo frontal.
           if (u.flyer) {
             u.hold = true;
-            u.act?.(gana ? 'fist' : saluda ? 'wave' : 'bow', 1.48);
+            if(gana || saluda || !f.animo)u.act?.(gana ? 'fist' : saluda ? 'wave' : 'bow', 1.48);
           }
           else if (u.act) {
             // Neko despeja la mano de su cola al celebrar por la izquierda.
@@ -1032,9 +1278,9 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
             if (gana) u.act(u.has && u.has(triunfo) ? triunfo : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
             else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
             else if (f.felicita && u.has?.('orgullo')) u.act('orgullo',1.38);
-            else if (!saluda && u.has?.('bow') && ['samurai','monje','geisha'].includes(u.pj)) u.act('bow', 1.12);
+            else if (!saluda && !f.animo && u.has?.('bow') && ['samurai','monje','geisha'].includes(u.pj)) u.act('bow', 1.12);
           }
-          if (u.mood) u.mood(gana ? 'win' : saluda ? 'smile' : 'sad', gana ? 1.86 : saluda ? 1.5 : .76);
+          if (u.mood) u.mood(caraPodio(f.tinta,gesto), (gana ? 1.86 : saluda ? 1.5 : .76) + (gana || saluda || f.animo ? extraRetrato : 0));
         }
         // Anticipación, impulso a los 590 ms y reposo. El encuadre
         // acompaña al brazo hasta que pasa el acento del clip de 1,6 s.
@@ -1042,14 +1288,15 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         const entrada = curva((t-.14)/.46), vuelve = curva((t-.8)/.78);
         const saludo = Math.sin(Math.PI*curva(t/1.15));
         const arco = entrada-vuelve;
-        if (!gana && !saluda && !f.animo && t >= .82) {
-          f.animo = true;
+        if (!gana && !saluda && !f.recupera && t >= .82+(f.animo?.demora||0)) {
+          f.recupera = true;
           u.mood?.('smile',.9);
         }
         // Asentir después del saludo y recuperar la mirada tras el disgusto.
         // Solo se anima la intención de la mirada a través del rig de cada peón.
         const responde = Math.sin(Math.PI * curva((t - .83) / .65));
-        u.gaze = gana ? -.17*prep + .38*saludo - .12*responde :
+        if(f.animo)u.consuelo=f.animo;
+        u.gaze = f.animo ? consuelo(f.animo,t,curva) : gana ? -.17*prep + .38*saludo - .12*responde :
           saluda ? -.38*saludo + .17*responde : -.74*arco + .32*responde;
         const [ajuste, alza, perfil] = planos[u.pj] || neutro;
         const h = (u.h || 1.4) * modelo.scale.y;
@@ -1068,20 +1315,30 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         const acento = gana ? (motivo==='revancha' ? 1.2 : f.variante===2 ? .54 : 1) : 0;
         const barrido = (f.sentido || 1)*acento*(.086*prep-.105*arco);
         const giro = (f.felicita ? .45*saludo : 0) + barrido + perfil * (.55 + .45 * vuelve) + (f.sentido || 1)*(.16*(1-entrada)-.036*arco);
-        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco : giro);
+        // Dejar que el hocico de Hakuryū se aparte ligeramente del eje.
+        // El seguimiento exacto del cuello compensaría su negación.
+        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .465+.074*arco-.52*(f.animo?.giro||0) : giro);
         if (gana && !u.flyer) {
           const margen = h * .045 * (f.sentido || 1) * arco;
           centro.x += Math.cos(angulo) * margen;
           centro.z -= Math.sin(angulo) * margen;
         }
-        const distancia = h * retroceso * ajuste * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
+        // Dejar aire para las orejas. En la celebración el puño necesita
+        // algo más de espacio que en la reacción del segundo y tercer puesto.
+        const margenCabeza = u.flyer ? .95 : (gana ? .97 : .935) + .022*prep - .045*entrada;
+        if(!u.flyer)centro.y+=h*(.024+.023*entrada);
+        const distancia = h * retroceso * ajuste * margenCabeza * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
           gana ? 2.38-.19*entrada-.16*vuelve+.11*arco*acento :
           saluda ? 2.47-.18*entrada-.22*vuelve : 2.44-.13*entrada-.20*vuelve));
-        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
+        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 - (u.pj==='samurai' && !gana ? .385*entrada : 0) + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .69), 1.05, Math.cos(angulo - .69));
         borde.position.set(Math.sin(angulo + 2.29), .64, Math.cos(angulo + 2.29));
         borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo);
+        const instante=rostro-(f.animo?.demora||0);
+        const tinta=f.tinta===1?curva((t-.21)/.17)*(1-curva((rostro-.63)/.24)):
+          curva((instante-.083)/.10)*(1-curva((instante-.48)/.21));
+        u.vigneta?.(f.tinta,tinta,f.animo?.signo||1);
         escena.children.push(modelo);
         try {
           if (G.FZ_LOOK?.retrato) G.FZ_LOOK.retrato(() => r.render(escena, cam));
@@ -1089,6 +1346,10 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
         ctx.drawImage(r.domElement, 0, 0);
+        if(f.animo){
+          anclarSigno(f.animo,u,cam,sienA,sienB);
+          manpu(ctx,lado,f.animo,t,f.tinta);
+        }
         if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
           if (!f.sono) {
             f.sono = true;
@@ -1118,8 +1379,8 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
           if (u.flyer) caja.classList.add('fzr-alado');
           caja.classList.add('fzr-vivo');
         }
-        f.fin = t >= (gana ? 1.78 : 1.58);
-        if (f.fin) { u.gaze = f.mirada; if (u.flyer) u.hold = f.postura; }
+        f.fin = segundos >= (gana ? 1.78 : 1.58) + extraRetrato;
+        if (f.fin) devolver(f);
         else seguir = true;
       }
     } catch (e) {

@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiesta · Ciclo de escenas</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 12% 0,#284669,#141930 70%);display:grid;place-items:center;color:#fff;font:600 17px/1.5 system-ui}
+main{padding:24px;width:min(100%,620px)}small{letter-spacing:.1em;color:#f4d897}h1{font-size:clamp(24px,6vw,36px);margin:6px 0 24px}
+section{background:#0a142ac9;padding:12px 20px;border:1px solid #557795;border-radius:22px}
+div{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0}
+div+div{border-top:1px solid #40506a}b{font-size:26px;color:#6fe7cb}b.bad{color:#ffb39a}
+p{font-weight:400;color:#cad8ee}
+#escena{position:absolute;left:-200px;top:0;width:128px;height:96px}
+</style>
+<div id="escena"></div>
+<main><small>FIESTA · PRUEBA LOCAL</small><h1>Del tablero al podio</h1>
+<section id="lista">Preparando WebGL…</section>
+<p>25 ciclos con WebGL. Cada uno retira una pieza temporal del tablero y dos escenas consecutivas. Medición al abrir el podio, antes de dibujar los retratos. Son recursos de Three.js, sin estimar memoria física ni FPS.</p></main>
+<script src="../vendor/three.js"></script>
+<script>
+(async () => {
+  // Solo el constructor de escena y sus dependencias. El ensayo controla
+  // cada dibujo sin abrir partidas, perfiles ni servicios de red.
+  const fuente = await (await fetch('../fiesta.js')).text();
+  const inicio = fuente.indexOf('const canvasTex ='), fin = fuente.indexOf('// ---------- tablero (grafo', inicio);
+  if (inicio < 0 || fin <= inicio) throw Error('Falta el bloque de escena');
+  const Stage = Function('K','G','T','requestAnimationFrame','movilFiesta','limpiarMapas',fuente.slice(inicio,fin)+'\nreturn Stage')({}, {}, () => THREE, () => {}, () => true, () => {});
+  const st = new Stage(document.querySelector('#escena')), base = st.s;
+  const T = THREE, r = st.r, cam = st.cam;
+  r.shadowMap.enabled = false;
+  cam.position.set(0,0,4);
+  // Three conserva el plano de fondo hasta r.dispose(). Obtener su coste
+  // antes de que exista la primera geometría de la partida.
+  r.render(base, cam);
+  const fondo = r.info.memory.geometries;
+  let finCompartido = 0;
+  const comun = new T.BoxGeometry(.2,.2,.2);
+  comun.addEventListener('dispose', () => finCompartido++);
+  base.add(new T.Mesh(comun, new T.MeshBasicMaterial()));
+  const pintar = () => r.render(st.s,cam);
+  pintar();
+
+  const panel = document.createElement('div');
+  panel.className='fzr-ov';
+  document.body.append(panel);
+
+  const referencia = {...r.info.memory};
+  const temporal = sc => {
+    const tex = new T.CanvasTexture(document.createElement('canvas'));
+    const obj = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({map:tex}));
+    const grupo = new T.Group();
+    grupo.add(obj,new T.Mesh(comun,new T.MeshBasicMaterial()));
+    sc.add(grupo);
+    pintar();
+    return grupo;
+  };
+  let maxG=0, maxT=0, maxR=0, previas=0;
+  for (let i=1;i<=25;i++) {
+    const grupo=temporal(base);
+    base.remove(grupo);
+    st.margen({board:base,round:i},'previa');
+    for(let j=0;j<2;j++) {
+      st.setScene(st.newScene());
+      temporal(st.s);
+    }
+    // El minijuego devuelve el tablero mientras se prepara el podio.
+    st.setScene(base);
+    st.descansoPodio(panel,base);
+    maxR=Math.max(maxR,st.retiros.size);
+    maxG=Math.max(maxG,r.info.memory.geometries-referencia.geometries);
+    maxT=Math.max(maxT,r.info.memory.textures-referencia.textures);
+    st.panelPodio=null;
+    // Respetar el fundido. No mezclar la cola de dos rondas.
+    await new Promise(ok=>setTimeout(ok,430));
+    previas=Math.max(previas,r.info.memory.textures-referencia.textures);
+  }
+  const valores = {
+    'Geometrías adicionales al abrir el podio':maxG,
+    'Texturas adicionales al abrir el podio':maxT,
+    'Escenas pendientes al abrir el podio':maxR,
+    'Texturas que quedan tras el fundido':previas,
+    'Daños en el recurso compartido':finCompartido
+  };
+  st.dispose();
+  if (finCompartido!==1) throw Error('Retirada incorrecta del recurso común');
+  document.querySelector('#lista').innerHTML=Object.entries(valores).map(([k,v])=>'<div>'+k+'<b class="'+(v?'bad':'')+'">'+v+'</b></div>').join('');
+  window.resultado = valores;
+})().catch(e=>{document.querySelector('#lista').textContent=e.message; throw e;});
+</script>

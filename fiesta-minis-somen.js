@@ -360,6 +360,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       const tag = document.createElement('div');
       tag.className = 'som-tag'; tag.style.setProperty('--col', C.COLS[i]);
       tag.innerHTML = `<div><img src="${S0.pl[i].c?.pj && C.pjCut ? C.pjCut(S0.pl[i].c.pj) : (C.img || C.AR().img)(S0.pl[i].c)}" alt=""><small>${p.cpu ? 'CPU' : 'J' + (i + 1)}</small><b>0</b></div><span></span>`;
+      p.cara=G.FZ_MEDALLON?.(tag.querySelector('img'),S0.pl[i].c?.pj);
       p.tag = tag; p.total = tag.querySelector('b'); p.result = tag.querySelector('span');
       const stars = p.stars = document.createElement('div');
       stars.className = 'som-stars'; stars.hidden = true;
@@ -395,6 +396,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       p.result.textContent = side ? 'Picante →' : '← Fideos';
       p.mon.userData.lean=.1;
       p.tag.dataset.side = side;
+      p.cara?.('atento');
       if (!p.cpu) C.tone(side ? 590 : 440, 0, .085, 'sine', .05);
     };
     // El reloj de Fiesta aplica un factor de ritmo al dt de toda la escena.
@@ -432,6 +434,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         p.side = -1; p.corregido = false; p.aviso=false; p.ramal=0; p.obj = p.food[type]; p.obj.visible = true;
         p.tag.removeAttribute('data-side');
         p.tag.removeAttribute('data-hit');
+        if(!p.stun)p.cara?.('reposo');
         if (!p.stun) p.result.textContent = p.escudo ? 'Escudo' : '';
         // La CPU ve la pieza al mismo tiempo y confirma una sola elección.
         if (p.cpu) {
@@ -466,6 +469,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         }
         if (!hit) { p.racha = 0; delete p.tag.dataset.racha; }
         p.tag.dataset.hit = hit ? 'yes' : 'no';
+        p.cara?.(hit ? p.racha===4||points>1?'triunfo':'alegria' : p.escudo&&p.side>=0?'susto':'pena');
         if (!hit && p.side >= 0) {
           if (p.escudo) {
             p.escudo = false; p.tag.firstElementChild.style.boxShadow = '';
@@ -755,7 +759,10 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
         const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? (p.paradaJusta ? '¡Réplica!' : '¡Parada!') : p.queue > 0 ? 'Tiro listo' : p.duck > 0 ? 'Cubierto' :
           p.hum && p.warn > 0 && p.dcd <= 0 ? '¡Cúbrete!' : p.hum && p.hold && lk >= 0 ? '¡Suelta!' : '';
-        tg.set(i, '<b>' + p.sc + '</b>' + (mensaje ? ' · ' + mensaje : '')); });
+        tg.set(i, '<b>' + p.sc + '</b>' + (mensaje ? ' · ' + mensaje : ''));
+        tg.cara?.(i,S0.pl[i],p.stun>0?'susto':p.flash>0?p.paradaJusta?'triunfo':'alegria':
+          p.hold||p.warn>0?'atento':'reposo');
+      });
       for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); b.ball.userData.core.rotation.x += dt * 9; b.ball.userData.trail.forEach((sp, k) => { path(b.from, b.to, Math.max(0, u - (k + 1) * .028), sp.position).sub(b.ball.position); }); const q = b.tgt >= 0 ? P[b.tgt] : null;
         if (q && !b.chk && u >= b.crossing) {
           b.chk = true;
