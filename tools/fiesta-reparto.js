@@ -6,7 +6,7 @@ require('../fiesta-boards.js');
 const G=K.games, E=G.FZ_ECONOMIA;
 const src=require('fs').readFileSync('fiesta.js','utf8');
 const flujo=src.slice(src.indexOf('const useItem ='),src.indexOf('// minijuego aparte'));
-const S={bi:3,rounds:25,round:5,pl:[]};
+const S={st:{},bi:3,rounds:25,round:5,pl:[]};
 const jugador=()=>({f:45,items:['hanko'],sx:{items:0,spent:0},name:'Neko'});
 const decidir=(r,humano=true)=>new Function('S','G','ask','human','hud','sfx','esc','banner','cpuLv','feedB','distTo',flujo+'return useItem(0)')(
   S,G,r,()=>humano,()=>{},{coin(){}},n=>n,()=>{},()=>1,()=>false,()=>9);
@@ -22,11 +22,13 @@ const decidir=(r,humano=true)=>new Function('S','G','ask','human','hud','sfx','e
   for(const cpu of [true,false]){
     const p=S.pl[0]=jugador();
     assert.equal(await decidir((titulo,ops)=>{assert.equal(ops.length,3);return 2},!cpu),2);
+    assert.match(S.st.origenDado,/Tanuki · −10 fichas/);
     assert.deepEqual(p,{...jugador(),f:35,sx:{spent:10,items:0}});
   }
   const p=S.pl[0]=jugador();
   assert.equal(await decidir(()=>0),1);
   assert.deepEqual(p,jugador());
+  assert.equal(S.st.origenDado,undefined);
   assert.equal(await decidir(()=>{p.f=44;return 2}),1);
   assert.equal(p.f,44);
   assert.equal(p.sx.spent,0);

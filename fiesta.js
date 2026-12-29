@@ -3195,6 +3195,9 @@ const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese
   try { return await rollDice0(i, nd0); } finally { if(neon)delete neon.dado;delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
+  // El motivo es efímero. Nunca se guarda con la ficha ni se hereda al repetir.
+  const origenDado = S.st.origenDado;
+  delete S.st.origenDado;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
   // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
   const st = S.st, reducido = calmMini(), cine = !reducido && localStorage.kFzCam !== '0';
@@ -3268,7 +3271,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
-    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${p.origenDado ? '<small>'+esc(p.origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 ? async () => {
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 ? async () => {
       const st = S.st;
       await mapPeek(i);
       if (S && S.st === st) plano = planoDado(i, nd, slow);
@@ -3372,7 +3375,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     o0.rotation.x = base + amplitud * (bajo ? .14 : celebra ? -.055 : .08) * u;
   }, t => t)]);
   o0.rotation.x = base; o0.userData.gaze = 0;
-  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot} pasos</b>${p.origenDado ? '<small>'+esc(p.origenDado)+'</small>' : ''}`, nd === 3 ? 1850 : 1650, 'nb');
+  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot} pasos</b>${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}`, nd === 3 ? 1850 : 1650, 'nb');
   // Los dados comprados, múltiples o lentos conservan su resultado exacto.
   const don = nd0 === 1 && S?.st === st && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_CUENTOS?.usar(p,'dado') || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot) || G.FZ_CUENTOS?.bono?.(S,i,'dado',tot,true));
   if (don) {
@@ -3942,7 +3945,7 @@ const walk = async (i, n, num) => {
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS, partida = S;
-  p.origenDado = null;
+  if(S.st)delete S.st.origenDado;
   const ofertas = G.FZ_ECONOMIA?.dados?.(S,p) || [];
   if (!p.items.length && !ofertas.length) return 1;
   let k, comprar, objetivo;
@@ -3995,7 +3998,7 @@ const useItem = async (i) => {
     if(comprar.enlace) p.enlaceUsado=true;
     hud(); sfx.coin(2);
     if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.enlace||(comprar.pase?'Pase de remontada':'Reparto de Tanuki')} · −${comprar.coste} fichas</small>`, 1100, 'nb');
-    p.origenDado = (comprar.enlace || (comprar.pase?'Pase de remontada':'Reparto de Tanuki'))+' · −'+comprar.coste+' fichas';
+    if(S.st)S.st.origenDado = (comprar.enlace || (comprar.pase?'Pase de remontada':'Reparto de Tanuki'))+' · −'+comprar.coste+' fichas';
     return comprar.nd;
   }
   if (!human(i)&&!k) {
@@ -4008,7 +4011,7 @@ const useItem = async (i) => {
     await banner(G.FZ_ICO(k,'sm')+'<b>'+IT[k].n+'</b><small>'+detalle+'</small>',1700,'nb gold');
     return 1;
   }
-  if (k === 'dado2' || k === 'dado3') p.origenDado = IT[k].n+' · de tu bolsa';
+  if (S.st && (k === 'dado2' || k === 'dado3')) S.st.origenDado = IT[k].n+' · de tu bolsa';
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
   if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
@@ -4432,7 +4435,8 @@ const jugarTurno = async (i) => {
   G.FZ_CUENTOS?.montar?.(S,i);
   const saludo = saludoVecino(i);
   planoFicha(i, saludo?.vecino);
-  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${human(i)?G.FZ_CUENTOS?.pista?.(S,i)||'':''}`, 1000, 'nb turno'); } finally { saludo?.termina(); }
+  const pistaTurno = human(i) ? G.FZ_CUENTOS?.pista?.(S,i)||'' : '';
+  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${pistaTurno}`, pistaTurno ? 1950 : 1000, 'nb turno'); } finally { saludo?.termina(); }
   if (S?.pl[i]!==p) return;
   if (G.FZ_PASAJES) {
     await G.FZ_PASAJES.turno(i, mecA());
