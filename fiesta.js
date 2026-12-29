@@ -3645,6 +3645,8 @@ const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const nodo = S.nodes[b], m = nodo.cost && S.marks?.[b]?.i===i ? {...nodo,cost:0} : nodo; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) {
     if(S.nodes[at].hub) G.FZ_SEMAFORO?.avisar(S);
+    const unica=opts[0];
+    if(!S.rev && unica.m.cost && S.marks?.[unica.b])await payToll(i,unica.b,unica.m.cost);
     return opts[0].b;
   }
   const ok = opts.filter(o => !o.blocked);
@@ -3885,45 +3887,45 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   const volver=()=>{for(const o of ocultos)o.visible=true;ocultos.length=0;};
   const antes=st.orbOn;
   try{
-  st.orbOn=false;st.look(c.clone(), 3.8, 8.2, .4);
-  await Promise.all([sleep(560),sealTex(i)]);
-  if(!vigente())return;
-  // No se modifica la postura ni el lugar lógico, ni se encienden fichas ocultas.
-  for(const q of S.pl)if(q.pos===at && !q.out)ocultar(q.obj);
-  for(const o of t.g.children)if(o.userData.peaje)ocultar(o);
-  ocultar(S.marks?.[at]?.tag);
-  const wood = new TH.MeshStandardMaterial({ color: 0x9a6638, roughness: .6 }), red = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .5 });
-  const foot = new TH.Mesh(new TH.CylinderGeometry(.95, .95, .3, 32), red); foot.position.y = .15; hk.add(foot);
-  const body = new TH.Mesh(new TH.CylinderGeometry(.78, .9, 1.5, 32), wood); body.position.y = 1.05; hk.add(body);
-  const band = new TH.Mesh(new TH.CylinderGeometry(.8, .8, .14, 32), new TH.MeshStandardMaterial({ color: new TH.Color(COLS[i]), roughness: .4, emissive: new TH.Color(COLS[i]), emissiveIntensity: .2 })); band.position.y = 1.3; hk.add(band);
-  const knob = new TH.Mesh(new TH.SphereGeometry(.55, 20, 14), wood); knob.position.y = 2; knob.scale.y = .8; hk.add(knob);
-  hk.traverse(o => { if (o.isMesh) o.castShadow = true; }); const top = c.y + 6.5, rest = c.y + .36; hk.position.set(c.x, top, c.z); st.s.add(hk);
-  S.st.burst(new TH.Vector3(c.x, top + 1, c.z), ['#ffd45a', '#fff'], 20, { spd: 2, size: .35, g: 0 }); [392, 523, 659].forEach((f, k) => bell(f, k * .12, .5, .05));
-  await st.tween(910, (k) => { hk.position.y = top + (rest + 1.3 - top) * k; hk.rotation.y = (1 - k) * Math.PI * 2; }, (x) => 1 - Math.pow(1 - x, 3));
-  if(!vigente())return;
-  await sleep(210);
-  if(!vigente())return;
-  await st.tween(200, (k) => { hk.position.y = rest + 1.3 - 1.3 * k * k; });
-  if(!vigente())return;
-  // ¡golpe!: sonido seco, tinta, polvo y la cámara tiembla
-  tone(110, 0, .25, 'sine', .25, 55); fxNoise(0, .08, .14, 500); bell(1568, .08, .5, .05);
-  hk.scale.set(1.12, .82, 1.12); const sealM = await putSeal(i, at); if(!sealM||!vigente())return; sealM.dec.material.opacity = 0; sealM.tag.visible = false; sealM.ring.scale.setScalar(.01);
-  S.st.burst(c.clone().setY(c.y + .4), ['#c8201a', '#e8453c', '#ff8a7a'], 34, { spd: 4.5, size: .3, life: 700, g: 6, up: .6 }); S.st.burst(c.clone().setY(c.y + .3), '#fff3d6', 14, { spd: 3, size: .45, life: 600, g: 1 });
-  const c0 = st.camP.clone(); await st.tween(380, (k) => { const a = (1 - k) * .18; st.camP.set(c0.x + (Math.random() - .5) * a, c0.y + (Math.random() - .5) * a, c0.z + (Math.random() - .5) * a); hk.scale.set(1.12 - .12 * k, .82 + .18 * k, 1.12 - .12 * k); });
-  if(!vigente())return;
-  await sleep(160);
-  if(!vigente())return;
-  // se levanta y se ve la estampa
-  await st.tween(760, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  if(!vigente())return;
-  hk.visible=false;
-  volver();
-  sealM.tag.visible=true;
-  sealM.bob(0);
-  S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
-  const precio=S.nodes?.[at]?.cost;
-  const aviso=precio?'El peaje de '+precio+' fichas es para ti. Tú pasas gratis.':'Quien caiga aquí te paga hasta 10 fichas.';
-  await banner(`<b>¡Sello de ${esc(p.name)}!</b><small>${aviso} Hasta que cambien el sello.</small>`,2150,'gold');
+    st.orbOn=false;st.look(c.clone(), 3.8, 8.2, .4);
+    await Promise.all([sleep(560),sealTex(i)]);
+    if(!vigente())return;
+    // No se modifica la postura ni el lugar lógico, ni se encienden fichas ocultas.
+    for(const q of S.pl)if(q.pos===at && !q.out)ocultar(q.obj);
+    for(const o of t.g.children)if(o.userData.peaje)ocultar(o);
+    ocultar(S.marks?.[at]?.tag);
+    const wood = new TH.MeshStandardMaterial({ color: 0x9a6638, roughness: .6 }), red = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .5 });
+    const foot = new TH.Mesh(new TH.CylinderGeometry(.95, .95, .3, 32), red); foot.position.y = .15; hk.add(foot);
+    const body = new TH.Mesh(new TH.CylinderGeometry(.78, .9, 1.5, 32), wood); body.position.y = 1.05; hk.add(body);
+    const band = new TH.Mesh(new TH.CylinderGeometry(.8, .8, .14, 32), new TH.MeshStandardMaterial({ color: new TH.Color(COLS[i]), roughness: .4, emissive: new TH.Color(COLS[i]), emissiveIntensity: .2 })); band.position.y = 1.3; hk.add(band);
+    const knob = new TH.Mesh(new TH.SphereGeometry(.55, 20, 14), wood); knob.position.y = 2; knob.scale.y = .8; hk.add(knob);
+    hk.traverse(o => { if (o.isMesh) o.castShadow = true; }); const top = c.y + 6.5, rest = c.y + .36; hk.position.set(c.x, top, c.z); st.s.add(hk);
+    S.st.burst(new TH.Vector3(c.x, top + 1, c.z), ['#ffd45a', '#fff'], 20, { spd: 2, size: .35, g: 0 }); [392, 523, 659].forEach((f, k) => bell(f, k * .12, .5, .05));
+    await st.tween(910, (k) => { hk.position.y = top + (rest + 1.3 - top) * k; hk.rotation.y = (1 - k) * Math.PI * 2; }, (x) => 1 - Math.pow(1 - x, 3));
+    if(!vigente())return;
+    await sleep(210);
+    if(!vigente())return;
+    await st.tween(200, (k) => { hk.position.y = rest + 1.3 - 1.3 * k * k; });
+    if(!vigente())return;
+    // ¡golpe!: sonido seco, tinta, polvo y la cámara tiembla
+    tone(110, 0, .25, 'sine', .25, 55); fxNoise(0, .08, .14, 500); bell(1568, .08, .5, .05);
+    hk.scale.set(1.12, .82, 1.12); const sealM = await putSeal(i, at); if(!sealM||!vigente())return; sealM.dec.material.opacity = 0; sealM.tag.visible = false; sealM.ring.scale.setScalar(.01);
+    S.st.burst(c.clone().setY(c.y + .4), ['#c8201a', '#e8453c', '#ff8a7a'], 34, { spd: 4.5, size: .3, life: 700, g: 6, up: .6 }); S.st.burst(c.clone().setY(c.y + .3), '#fff3d6', 14, { spd: 3, size: .45, life: 600, g: 1 });
+    const c0 = st.camP.clone(); await st.tween(380, (k) => { const a = (1 - k) * .18; st.camP.set(c0.x + (Math.random() - .5) * a, c0.y + (Math.random() - .5) * a, c0.z + (Math.random() - .5) * a); hk.scale.set(1.12 - .12 * k, .82 + .18 * k, 1.12 - .12 * k); });
+    if(!vigente())return;
+    await sleep(160);
+    if(!vigente())return;
+    // se levanta y se ve la estampa
+    await st.tween(760, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
+    if(!vigente())return;
+    hk.visible=false;
+    volver();
+    sealM.tag.visible=true;
+    sealM.bob(0);
+    S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
+    const precio=S.nodes?.[at]?.cost;
+    const aviso=precio?'El peaje de '+precio+' fichas es para ti. Tú pasas gratis.':'Quien caiga aquí te paga hasta 10 fichas.';
+    await banner(`<b>¡Sello de ${esc(p.name)}!</b><small>${aviso} Hasta que cambien el sello.</small>`,2150,'gold');
   }finally{
     volver();
     hk.parent?.remove(hk);
@@ -3939,7 +3941,7 @@ const sealSpot = async (i) => { const partida=S,p=S.pl[i],at=p.pos;
   const opts = [[prev, '1', 'Atrás'], [at, '2', 'Aquí'], [next, '3', 'Adelante']].filter(([k],j,lista)=>ok(k)&&lista.findIndex(o=>o[0]===k)===j);
   if (!opts.length) { await banner('Aquí ya tienes tu sello. Guárdalo para después.', 1600); return null; }
   if (!human(i)) { const o = opts.find(o => o[0] === next) || opts[opts.length - 1]; return o[0]; }
-  const TH = T(), marks = opts.map(([k, e]) => { const sp = emojiSprite(e, 1.1); const v = S.pts[k]; sp.position.set(v.x, tileY(k) + 2.4, v.z); S.st.s.add(sp); return sp; });
+  const TH = T(), marks = opts.map(([k, e]) => { const sp = emojiSprite(e, 1.1, '#41327c'); const v = S.pts[k]; sp.position.set(v.x, tileY(k) + 2.4, v.z); S.st.s.add(sp); return sp; });
   const pulse = (t) => marks.forEach((m, k) => { m.position.y = tileY(opts[k][0]) + 2.4 + Math.sin(t * 4 + k) * .2; }); S.st.upd.push(pulse);
   const mid = opts.reduce((a, o) => a.add(S.pts[o[0]]), new TH.Vector3()).divideScalar(opts.length); S.st.look(mid, 8, 9);
   const KN = { blue: 'azul', red: 'roja', evt: 'de evento', shop: 'tienda', item: 'de artículo', jct: 'cruce', rev: 'remolino', fox: 'zorro', start: 'salida', vs: 'VS', prz: 'premio', flip: 'reversa', bev: 'especial' };
@@ -4088,7 +4090,7 @@ const useItem = async (i) => {
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
   if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
   if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
-  if (k === 'hanko') { const at = await sealSpot(i); if(S!==partida)return 1; if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
+  if (k === 'hanko') { const at = await sealSpot(i); if(S!==partida)return 1; if (at == null) { p.items.push('hanko'); p.sx.items--; hud(); return 1; } await stampCine(i, at); return 1; }
   return 1;
 };
 // minijuego aparte (duelo o premio) con su presentación
