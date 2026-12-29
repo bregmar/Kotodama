@@ -65,3 +65,11 @@ Como criterio de diseño para la sensibilidad, la respuesta de los controles y e
 | La cosecha y el rayo | 2 a 4 | Guarda antes de que termine el aviso rojo. Si guardas tres o más gemas juntas ganas dos extra. |
 | Dos ecos | 2 | Respeta el primer salto rojo. Toca al empezar el segundo salto, justo cuando aparece «¡Tú!». |
 | Mensajes del monte | 2 a 4 | Recuerda en qué puerta apareció la gema. Cuando leas «¡Elige!», señala izquierda o derecha. |
+
+## Antes de entrar en el salón
+
+La partida de Shibuya en 2.50 seguía en el tablero convencional. Estas dos vistas sirven de punto de partida para comparar con los juegos de palas mostrados al inicio. El PR del mapa conecta este catálogo con la partida.
+
+| Tablero en horizontal | Tablero en vertical |
+| --- | --- |
+| ![Shibuya](tablero-antes-1180.jpg) | ![Shibuya](tablero-antes-390.jpg) |
