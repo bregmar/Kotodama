@@ -337,6 +337,7 @@
   // El primer gesto y su consecuencia deben caber durante los tres pulsos.
   // Se usan las mismas posiciones físicas de la guía y de la demostración.
   const gestos = {
+    'e:ecos': ['Toca una carta', 'Busca la pareja'],
     'g:bola': ['Acércate con {P}', '{A} para empujar'],
     'g:carritos': ['Pulsa {A} rápido', 'Acelera al bajar'],
     'g:daruma': ['Pulsa {A} sin parar', 'Infla tu daruma'],
@@ -421,6 +422,7 @@
     'e:estrellas': ['Lancen con {A}', 'Dos aciertos dan +2']
   };
   const gestosMando = {
+    'e:ecos': ['Mueve la mano con {P}', 'Elige con {A}'],
     'g:ojos': ['Mueve {P} y mantén {A}', 'Pinta el círculo'],
     'd:kaze': ['Sigue la flecha {DP}', 'Suelta al acertar'],
     'd:maneki': ['Busca al distinto {DP}', 'Elige con {A}'],
