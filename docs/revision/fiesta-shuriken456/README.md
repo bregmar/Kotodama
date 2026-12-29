@@ -21,3 +21,5 @@ Dos modalidades de una competición de puntería en un dōjō. Cada jugador tien
 - `fiesta-shuriken.js` aporta el juego y el dibujo, `index.html` registra el archivo. Las texturas de fondo y abanicos se dibujan una vez. Al salir se liberan las tres y el lienzo visible.
 - `node tools/fiesta-shuriken456.js` comprueba las dos modalidades, el tiro único, los empates, las rachas, los turnos simultáneos y alternos de aliados y la puntuación máxima. En 120 partidas simuladas de cuatro CPU se obtuvieron medias de 15,7, 24,7 y 36,8 puntos según dificultad.
 - Chromium local con plazas de prueba, barra superior simplificada y sonido desactivado. Se comprueban el selector, la guía, el [final del grupo](meta.jpg), la entrada en parejas y el cierre. Pendiente jugar en iPad real con mandos Bluetooth.
+
+Comprobación conjunta del 29 de diciembre. Se usa el mismo reloj de actualización del tablero para la partida. Las ocho modalidades nuevas terminaron de forma consecutiva en el simulador de Chromium móvil, sin errores ni indicadores residuales.

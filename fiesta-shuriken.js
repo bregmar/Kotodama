@@ -373,7 +373,7 @@ function juego(S,parejas){
     const dibujo=escena(cv,false,st.rescate||st.ahorro);
     const botones=document.createElement('div');botones.className='fz-pads';
     const teclas=['Space','Enter','KeyA','KeyL'];
-    let antes=0,acum=0,raf=0,cuenta=2.6,fin=false,cerrado=false;
+    let acum=0,cuenta=2.6,fin=false,cerrado=false;
     pantalla.className='fi-dojo';
     pantalla.style.cssText='position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,#5e2866,#21133c 70%);display:flex';
     cv.style.cssText='width:100%;height:100%;min-width:0;min-height:0;border-radius:12px';
@@ -402,17 +402,23 @@ function juego(S,parejas){
     function cerrar(){
       if(cerrado)return;
       cerrado=true;st.cierresMini?.delete(cerrar);
-      cancelAnimationFrame(raf);dibujo.fin();botones.remove();pantalla.remove();
+      retirar();dibujo.fin();botones.remove();pantalla.remove();
       removeEventListener('keydown',teclado);removeEventListener('resize',ajustar);
       if(st.retoFiesta===pantalla)st.retoFiesta=previo;
       if(!fin)resolve(resultado(s));
     }
     st.cierresMini?.add(cerrar);
-    function bucle(t){
+    // Misma línea temporal que el tablero y los demás minijuegos.
+    // La previa del menú conserva su animación autónoma.
+    function retirar(){
+      const i=st.upd.indexOf(bucle);
+      if(i!==-1)st.upd.splice(i,1);
+    }
+    function bucle(_,dt){
       try{
         if(cerrado||!cv.isConnected||st.dead){cerrar();return;}
-        if(window.kPause?.paused||document.hidden){antes=0;raf=requestAnimationFrame(bucle);return;}
-        const dt=antes?limitar((t-antes)/1000,0,.1):0;antes=t;
+        if(window.kPause?.paused||document.hidden){return;}
+
         if(cuenta>0){cuenta-=dt;if(cuenta<=0)G.FZK.sfx?.go?.();}
         else{
           acum+=dt;
@@ -420,13 +426,14 @@ function juego(S,parejas){
         }
         dibujo.ver(s,cuenta);
         if(s.fin){
+          retirar();
           fin=true;botones.remove();removeEventListener('keydown',teclado);
           resolve(resultado(s));if(!st.cierresMini)cerrar();return;
         }
-        raf=requestAnimationFrame(bucle);
       }catch(e){fin=true;cerrar();reject(e);}
     }
-    bucle(performance.now());
+    st.upd.push(bucle);
+    bucle(0,0);
   });
 }
 const crear=pareja=>({
