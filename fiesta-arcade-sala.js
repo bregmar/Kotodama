@@ -148,9 +148,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
   };
   function salir(cancelado=false){
     if(fin)return;
-    red?.cerrar();
     fin=true;cancelAnimationFrame(raf);observador.disconnect();
     if(G.GP_SEL===mando)G.GP_SEL=prev;
+    red?.cerrar();
     if(st.retoFiesta===root)st.retoFiesta=viejo;
     if(faltaba)destino.classList.remove('fz-mini-on');
     removeEventListener('keydown',keyboard,true);removeEventListener('keyup',keyboard,true);
