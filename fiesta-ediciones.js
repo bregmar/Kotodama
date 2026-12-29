@@ -113,7 +113,7 @@
       'radial-gradient(ellipse at 50% 43%,transparent 53%,' + cielo + '59)';
     let hojas = '';
     const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const n = quieto ? 0 : st.rescate ? 4 : st.movil ? 11 : 16;
+    const n = quieto ? 0 : st.rescate || st.ahorro ? 4 : st.movil ? 11 : 16;
     for (let i=0; i<n; i++) {
       // El centro de la pantalla queda libre para blancos y señales.
       const lado = i%2 ? 79 : 1;
@@ -158,7 +158,7 @@
     'g:arbol':['Salta a la rama','Otro salto limpio','¡Seguro de caída!'],
     'g:bola':['Busca la burbuja','¡Atrápala!','Actúa antes de 4 s'],
     'g:buda':['Ojos cerrados','La siesta es corta','¡Frena al oír la campana!'],
-    'g:caballitos':['Alterna los lados','¡Salta sobre la valla!','Farol y acelerón'],
+    'g:caballitos':['Alterna los lados','¡Salta sobre la valla!','¡Dos faroles, más impulso!'],
     'g:campana':['Espera al aro','¡Gong!','El aro cambia de ritmo'],
     'g:carritos':['Acelera en la subida','Salta sobre el barro','Turbo al aterrizar'],
     'g:cucharon':['Busca tu color','Vierte en el azul','¡Se han movido!'],
@@ -181,9 +181,9 @@
     'g:pachinko':['Mira los dos oros','Suelta sobre un lado','El centro solo vale uno'],
     'g:pesca':['Primera onda, espera','Otra onda, espera','¡PICA! Pulsa ahora'],
     'g:sensu':['Termina un abanico','Dos veces al mismo lado','Otra pareja de dobleces'],
-    'g:shinkansen':['Segundo tren, hielo','Frena antes en dorado','Desliza hasta el andén'],
+    'g:shinkansen':['Segundo tren, hielo','¡Tres luces, frena!','Desliza hasta el andén'],
     'g:somen':['Fideos a la izquierda','Picante a la derecha','Descanso cada cinco'],
-    'g:sumo':['Busca el arce','Espera a que se encienda','¡Empuja desde el centro!'],
+    'g:sumo':['Busca el arce','El aro se cierra','¡Empuja desde el centro!'],
     'g:taiko':['Dos golpes juntos','Espera el siguiente par','Encadena los redobles'],
     'g:tako':['Viento fuerte','Corrige con toques','Cambia de lado'],
     'g:taru':['Mira el tamaño','Salta antes del grande','¡Pasa por encima!'],
@@ -193,7 +193,7 @@
     'g:yukigassen':['Espera la bola','Vuela más despacio','¡Agáchate ahora!'],
     'g:zabuton':['Camina con la música','Quedan pocos cojines','¡Busca asiento ya!'],
     'g:zen':['Pinta la arena','Toma velocidad','Llega una casilla más'],
-    'd:avion':['Mira el remolino','Suelta en verde','El aire alarga el vuelo'],
+    'd:avion':['Mantén para cargar','Suelta en verde','El aire alarga el vuelo'],
     'd:cuerda':['Tira varias veces','Quedan tres segundos','Cada toque vale dos'],
     'd:hane':['Tres devoluciones','Cuarto vuelo más alto','Espera el aro'],
     'd:hata':['Amaga, espera','Puede amagar dos veces','¡Ahora la roja!'],
@@ -317,7 +317,21 @@
           caja(-w*.56,y-8,w*1.12,43,tinta+'90');
           trazo([-w,y-7,-w*.83,y-4,0,y-34,w*.83,y-4,w,y-7,w*.84,y+6,-w*.84,y+6],tinta+'cf');
         });linea([0,-128,0,-103],tinta,5);});
-        cada(5,i=>{const a=(t/6+i*.193)%1;chispa(x+d*sin(a*tau)*47,36+a*182,3+5*sin(pi*a),blanco+'ca');});
+        cada(6,i=>{
+          const a=(t/6+i/6)%1, y=15+a*213, px=x+d*sin(a*tau)*(35+i*8);
+          const k=sin(pi*a);
+          pieza(px,y,k,clima==='lluvia'?0:a*tau,()=>{
+            switch(clima){
+              case 'sakura':disco(0,1,6,'#ffe0ee',12);disco(0,-8,2,'#ef8baa');break;
+              case 'arce':trazo([0,10,-13,2,-7,2,-9,-6,-3,-3,0,-14,3,-3,10,-6,7,2,13,2],i%2?oro:rojo);break;
+              case 'bambu':trazo([0,-17,6,-1,0,13,-5,-2],'#cdff8a');break;
+              case 'nieve':cada(3,j=>pieza(0,0,1,pi*j/3,()=>linea([-8,0,8,0],blanco,3)));break;
+              case 'lluvia':linea([-4,14,3,-11],azul,4);break;
+              case 'brisa':linea([-16,3,7,3,12,-1,8,-6],blanco+'bd',4);break;
+              default:chispa(0,0,8,blanco);
+            }
+          });
+        });
       }
       caja(0,246,640,114,'#31183d',0);caja(0,251,640,25,'#8b3946',0);caja(0,246,640,5,oro,0);
       caja(0,265,640,95,tinta,0);
@@ -655,12 +669,18 @@
           caja(0,195,640,15,tinta);caja(374,207,152,21,oro,4,4);caja(146,207,228,21,azul);
           const d=curva(v)*300+131;
           pieza(d,144,1,0,()=>{caja(-280,-47,328,95,blanco,46,5);caja(-289,-47,254,95,blanco,5);caja(-278,17,315,12,azul);cada(4,i=>caja(-244+66*i,-27,49,30,tinta,6));});
-          if(paso===1)letra('¡FRENA!',287,58,41,oro);if(listo)estallido(435,137,a);
+          const luces=paso?3:1+Math.floor(2*u);
+          caja(121,28,136,52,tinta,26);
+          cada(3,i=>disco(147+42*i,54,15,i>=luces?'#5d557a':luces===3?verde:oro));
+          if(paso===1)letra('¡FRENA!',376,58,41,oro);if(listo)estallido(435,137,a);
           break;
         }
         case 'g:sumo': {
           disco(320,200,211,'#e9a36a',52,5);disco(320,193,203,'#c16545',46,5);
-          cada(8,i=>{pieza(320,193,1,i*pi/4,()=>trazo([-20,0,0,47,20,0],paso?oro:'#ffd68375'));});
+          const radio=92+(paso===1?(1-a)*88:paso?0:88);
+          disco(320,196,radio,listo?oro:'#ffb149',radio*.25,5);
+          disco(320,196,radio-10,listo?'#ba5531':'#953549',radio*.25-4);
+          trazo([320,217,254,196,284,196,276,179,309,190,320,175,331,190,362,179,356,196,386,196],listo?oro:rojo);
           gato(163+143*sat(z),158,.93);gato(403+(listo?125*a:0),158-25*(listo?salto:0),.93,azul,.39*curva(z-2));
           if(listo){flecha(399,120);estallido(374,146,a);}break;
         }
@@ -751,9 +771,17 @@
         }
       }
       // Los tres versos se pueden leer incluso con el movimiento reducido.
-      cada(3,i=>caja(214+i*74,276,63,7,i<=paso?oro:'#71618e',4));
+      caja(236,268,168,6,'#897192',3);
+      caja(236,268,paso*84,6,oro,3);
+      cada(3,i=>{
+        const x=236+i*84;
+        disco(x,271,19,i===paso?oro:'#555778',19,4);
+        c.font='1000 24px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+        c.fillStyle=i===paso?tinta:blanco;c.fillText(String(i+1),x,272);
+      });
       letra(guiones[id][paso],320,316,35);
     }
+    escena.pasos=guiones[id];
     return escena;
   }
   G.FZ_EDICIONES = {fichas, vestir, teatro};

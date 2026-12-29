@@ -588,6 +588,10 @@ const llegada = async (st, P, order, cinta, L) => {
 // Faroles de Tsukimi. La marca cubre la misma valla a la que se refiere
 // la cinta de puestos. Una única malla instanciada para los 16 faroles.
 const luzDeLuna = altura => altura >= .88;
+// Guardar la orden nocturna hasta que el arco pase por el farol. La
+// distancia usa la fricción del caballo, igual con tacto, mando o CPU.
+const despegue = noche => noche ? .43 : .62;
+const impulsoLuna = racha => racha >= 2 ? 1.8 : 1.3;
 const farolesDeLuna = (sc, n, vallas, lx) => {
   const TH=T(), C=X();
   const map = C.canvasTex(128,128,ctx=>{
@@ -818,7 +822,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       if (p.done != null || p.stun > 0 || p.y > 0 || p.vy > 0) return;
       // Aceptar una sola orden apenas antes de la franja, sin premiar saltos a distancia.
       const valla = nextF(p), d = valla == null ? Infinity : valla - .6 - p.z;
-      if (d > range(p.v,.62) && d <= range(p.v,.78)) { p.salto = valla; return; }
+      if (d > range(p.v,despegue(noche)) && d <= range(p.v,.78)) { p.salto = valla; return; }
       p.salto = null;
       p.vy = 6.2; p.v = Math.max(p.v, 4.2); C.sfx.jump();
     };
@@ -826,7 +830,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     const nextF = (p) => { for (const fz of fences) if (fz - .6 > p.z) return fz; return null; };
     // Cada jinete ve sobre la tierra el tramo en que puede despegar.
     const chalk = C.canvasTex(128,256,(ctx,w,h) => {
-      ctx.fillStyle = '#0b855c65'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = noche ? '#008d87d2' : '#0b855c65'; ctx.fillRect(0,0,w,h);
       ctx.fillStyle = '#ffdf63'; ctx.fillRect(0,0,5,h); ctx.fillRect(w-5,0,5,h);
       for (let y=36;y<h;y+=82) {
         ctx.beginPath(); ctx.moveTo(22,y+32); ctx.lineTo(64,y); ctx.lineTo(106,y+32);
@@ -848,7 +852,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     // El puesto sigue visible aunque dos corredores se tapen. Cada
     // farol indica una valla, con forma distinta para salto y tropiezo.
     const ribbon = document.createElement('div');
-    ribbon.className = 'fz-hip';
+    ribbon.className = noche ? 'fz-hip fz-luna' : 'fz-hip';
     ribbon.innerHTML = '<style>' +
       '.fz-hip{position:absolute;top:calc(env(safe-area-inset-top) + 48px);left:50%;transform:translateX(-50%);display:flex;gap:clamp(3px,1vw,10px);pointer-events:none;z-index:6}' +
       '.fz-hip>div{display:flex;align-items:center;gap:4px;background:linear-gradient(#382b50,#201a3b);box-shadow:0 3px 0 #281638b5,0 4px 9px #38234276;border:2px solid #fff1ca;padding:3px 8px 4px 4px;border-radius:34px 18px 18px 34px;white-space:nowrap;color:#fff6df;font:900 clamp(13px,1.7vmin,18px) system-ui;font-variant-numeric:tabular-nums}' +
@@ -856,6 +860,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       '.fz-hip b{color:#ffdf7c;font-size:1.12em}.fz-hip small{display:inline-block;min-width:3em;text-align:right;font-weight:800}' +
       '.fz-hip span{display:flex;gap:5px;justify-content:space-between;margin:3px 2px 0}' +
       '.fz-hip i{display:block;border-radius:3px;width:21%;height:6px;background:#211933;border:1px solid #b9aac4}.fz-hip i.ok{background:#50efaf;border-color:#dcffeb}.fz-hip i.no{background:#fa6668;border-radius:50%;border-color:#ffcbad}' +
+      '.fz-luna i{height:10px;border-radius:42%;border-width:1px 1px 2px}.fz-luna i.luz{border-color:#fff7a7;background:radial-gradient(#fffdd5,#ffbe31 48%,#e54616);box-shadow:0 0 6px #ffc542}' +
       '#fzov .fz-pad3 button.fz-sigue{outline:5px solid #fffaac;outline-offset:2px;filter:brightness(1.14)}' +
       '#fzov .fz-pad3 button.fz-jmp.fz-on{--bc:#00b378;outline:5px solid #95ffd1;outline-offset:2px}' +
       '@media(max-width:550px),(max-height:490px){.fz-hip>div{padding:2px 5px 3px;border-radius:15px;gap:2px;font-size:12px}.fz-hip img{width:1.8em;height:1.8em}.fz-hip{top:calc(env(safe-area-inset-top) + 36px)}}' +
@@ -888,19 +893,19 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     const repetir = PREM && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     await F.runLoop(st, (t, dt) => { T0 = t; P.forEach((p, i) => { const nf = nextF(p), dist = nf == null ? 99 : nf - .6 - p.z;
-        if (p.salto != null && p.salto === nf && dist <= range(p.v,.62)) jump(i);
+        if (p.salto != null && p.salto === nf && dist <= range(p.v,despegue(noche))) jump(i);
         if (p.cpu && p.done == null && p.stun <= 0) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); }
           if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * p.anticipa); if (dist < want) { p.jAt = nf; p.anticipa = rnd(.18,.4); if (Math.random() < p.skill) jump(i); } } }
         if (!p.cpu) {
           // Distancia a la altura segura del salto, con la misma fricción y velocidad mínima.
-          const near = range(p.v,.1), far = range(p.v,.62);
+          const near = range(p.v,noche ? .22 : .1), far = range(p.v,.62);
           const safe = dist >= near && dist <= far;
           p.zone.visible = nf != null && dist < 12 && p.y <= 0 && p.vy <= 0;
           if (p.zone.visible) {
             p.zone.position.set(lx(i),.024,-nf+.6+(near+far)/2);
             p.zone.scale.y = far-near;
           }
-          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.luna > t ? '¡Farol!' : p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
+          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.luna > t ? (p.faroles>1 ? '¡Luna! ×'+p.faroles : '¡Farol!') : p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
             p.y > 0 || p.vy > 0 ? '' :
             p.cadencia>t && dist>range(p.v,1.1) ? '¡A ritmo!' : nf==null ? Math.max(0,Math.ceil(L-p.z))+' m' :
             p.salto != null ? '¡Listo!' : safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
@@ -930,7 +935,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           if (noche && !p.fences[k]) recoger(i,k);
           if (altura < .35) {
             p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
-            p.serie = 0; p.salto = null; p.last = -1; p.pasos=0; p.cadencia=0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
+            p.serie = p.faroles = 0; p.salto = null; p.last = -1; p.pasos=0; p.cadencia=0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
             p.mon.userData.hitK = 1;
             st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
@@ -938,16 +943,17 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             p.fences[k] = 'ok'; rows[i].lamps[k].className = 'ok';
             p.serie = (p.serie || 0) + 1;
             const luz = noche && luzDeLuna(altura);
+            p.faroles = luz ? (p.faroles || 0)+1 : 0;
             if (luz) {
-              p.luna=t+1.3;
-              rows[i].lamps[k].style.background='#ffcc4a';
+              p.luna=t+impulsoLuna(p.faroles);
+              rows[i].lamps[k].className='luz';
               if (!p.cpu) C.tone(1410,.14,.17,'triangle',.05);
             }
             p.praise = t + .66;
             p.v = Math.min(vmax(p), p.v + (luz ? 3.1 : 1.45) + Math.min(2, p.serie - 1) * .38);
             if (!p.cpu) {
               C.tone(784,0,.1,'sine',.048); C.tone(988,.08,.14,'sine',.04);
-              st.burst(new TH.Vector3(lx(i),.82,-nf), ['#ffe48a','#83ffcd'], 9, {spd:2.1,life:360,size:.16});
+              st.burst(new TH.Vector3(lx(i),.82,-nf), luz ? ['#fffbe4','#ffb320','#ff7545'] : ['#ffe48a','#83ffcd'], luz ? 13 : 9, {spd:2.1,life:360,size:.16});
             }
           }
         }

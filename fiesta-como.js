@@ -91,17 +91,17 @@
     'g:caballitos': {
       nombre:'Galope de luna', luz:'#ffe193',
       meta:'Llega primero. Salta alto sobre cada valla para atrapar su farol.',
-      pista:'Al ver «¡Salta!», espera un instante y salta para atrapar el farol.'
+      pista:'Salta al ver «¡Salta!». Dos faroles seguidos alargan el impulso.'
     },
     'g:sumo': {
       nombre:'Festival de los arces', luz:'#ffbd73',
       meta:'Saca a tus rivales. Cuando el arce se ilumina, empuja desde el centro para ganar fuerza.',
-      pista:'Si no alcanzas el arce, esquiva el empujón y vuelve al centro.'
+      pista:'Ve al centro cuando se cierre el aro. Empuja al brillar el arce.'
     },
     'g:shinkansen': {
       nombre:'Expreso de nieve', luz:'#a7edff',
       meta:'Frena en dorado. Con hielo hay que frenar mucho antes.',
-      pista:'Fíjate en las luces. En el segundo tren el hielo alarga la frenada.'
+      pista:'Pulsa al encenderse la tercera luz. En el segundo tren se enciende antes por el hielo.'
     }
   };
   Object.assign(estaciones, G.FZ_EDICIONES?.fichas);

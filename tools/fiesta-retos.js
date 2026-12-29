@@ -148,7 +148,7 @@ for(const [x,esperado] of [[0,-.6],[1,1]]) {
   const valla=range(7,.73)+.6;
   let saltos=0;
   const jump=regla('minis2','const jump = i =>','const input = (i, s)','jump',{
-    P:[p],range,nextF:()=>valla,C:{sfx:{jump:()=>saltos++}}
+    P:[p],range,noche:false,despegue:regla('minis2','const despegue =','const impulsoLuna =','despegue'),nextF:()=>valla,C:{sfx:{jump:()=>saltos++}}
   });
   jump(0); assert.equal(p.salto,valla); assert.equal(saltos,0);
   p.z=valla-.6-range(7,.6); jump(0); jump(0);
