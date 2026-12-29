@@ -3425,9 +3425,13 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   await sleep(700);
   // se levanta y se ve la estampa
   await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  retirarUtensilios(hk); sealM.tag.visible = true;
+  // El hanko comprado tiene su propia geometría. La madera se comparte
+  // entre piezas del sello, nunca con la marca que queda en la casilla.
+  hk.parent?.remove(hk);
+  for (const obj of resOf(hk, new Set())) obj.dispose?.();
+  sealM.tag.visible = true;
   S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
-  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 🎉 a ${esc(p.name)}, hasta el final del juego</small>`, 2600, 'gold');
+  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 fichas a ${esc(p.name)} hasta el final de la partida</small>`, 2600, 'gold');
   st.orbOn = true; focus(i); await sleep(500); };
 // elegir dónde sellar: la casilla de antes, esta o la que sigue
 const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at] || [])[0], next = S.nodes[at].nx[0];
