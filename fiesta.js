@@ -1738,6 +1738,7 @@ class Stage {
     // Las dos mitades del reto ya cubren el tablero. La simulación y el
     // mezclador siguen activos para que los retratos usen la misma postura.
     if (!this.render2 && this.retoFiesta?.isConnected) return;
+    if (this.neo?.cuadro(now)) { this.filmando?.(now); this.postal?.(now); return; }
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam);
       this.toma?.cuadro(now); this.filmando?.(now); this.postal?.(now); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
@@ -1797,6 +1798,7 @@ class Stage {
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
   dispose() {
     if (this.dead) return;
+    this.neo?.cerrar();
     this.finTravesia?.();
     this.finFeria?.();
     this.finCuento?.();
@@ -1962,6 +1964,7 @@ const hud = () => {
   const r = $('#fzround');
   if (r) r.innerHTML = S.test ? `Prueba · ${esc((testM(S.test) || {}).n || '')}` :
     `<span>${esc(G.FZ_BOARDS[S.bi].n)} · </span>${S.rev ? 'Reversa · ' : ''}Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
+  if (r && S.st.neo && G.FZ_PIXEL?.activo(S)) r.innerHTML = G.FZ_PIXEL.marca(S);
   G.FZ_NET && G.FZ_NET.hud(S);
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
@@ -2645,6 +2648,7 @@ const stepBadge = (i, n, from) => {
     }
   };
   data.n = n;
+  if(st.neo)st.neo.pasos=data;
   data.point = (at,to) => {
     origin = pts[at]; destination = pts[to];
     pointer.visible = !!(origin && destination && !closing);
@@ -2659,6 +2663,7 @@ const stepBadge = (i, n, from) => {
   };
   data.off = async () => {
     if (closing) return;
+    if(st.neo?.pasos===data)delete st.neo.pasos;
     closing = true; pointer.visible = false;
     if (!reduced && sp.parent) await st.tween(220,k=>{ sp.material.opacity = 1-k; });
     const j = st.upd.indexOf(follow);
@@ -2775,7 +2780,8 @@ const alturaRegreso = k => {
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
   const u=S.pl[i].obj.userData;
-  try { return await rollDice0(i, nd0); } finally { delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
+  const neon=S.st.neo;
+  try { return await rollDice0(i, nd0); } finally { if(neon)delete neon.dado;delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
@@ -2848,6 +2854,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
@@ -2932,6 +2939,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
   if (dbl) { let r = null; try { r = await DZ.dragon({ i, dice, vals, th: dth, bonus }); } catch (e) { console.warn('dragón', e); dice.forEach(die => J.shatter(die, dth.chip)); } if (!S) return { n: tot, num: null }; if (r) at0 = r; }
   else dice.forEach(die => { if (DZ) DZ.burst(dth, die.position.clone(), 12, .9); J.shatter(die, dth ? dth.chip : dcol); });
+  if(st.neo)delete st.neo.dado;
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
   const celebra = dbl || avg >= 4.5, bajo = !celebra && avg <= 2;
@@ -3892,6 +3900,10 @@ const cerrarSinGanador = async (ord, i, j, apuesta) => {
   if (S) hud();
 };
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
+  if(pl.length===2&&S.st.neo){
+    const orden=await minijuegoPixel(pl.map(p=>S.pl.indexOf(p)));
+    if(orden||S?.st!==S0.st)return orden||[];
+  }
   const salida = await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'));
   if (S?.st !== S0.st) return pl.length === 1 ? 0 : [];
   if (salida === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res;
@@ -4372,6 +4384,11 @@ const play = async () => {
       await G.FZ_ALBUM.leyenda(mecA());
       if(S!==partida)return;
     }
+    if (G.FZ_PIXEL && B.id === 'shibuya') {
+      const partida=S;
+      await G.FZ_PIXEL.paso(mecA(),mid);
+      if(S!==partida)return;
+    }
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
     if (!S) return;
     S.who = null; G.FZ_ALBUM?.puestos(S); fzSave('m');
@@ -4384,6 +4401,7 @@ const play = async () => {
   if (S) return ceremonia();
 };
 const ceremonia = async () => {
+  S?.st?.neo?.cerrar();
   const partida = S;
   try { await awards(); } catch (e) { console.error('awards', e); }
   if (S !== partida) return;
@@ -4475,8 +4493,11 @@ const bolsaGrupo = (ids, anterior, azar = Math.random) => {
   }
   return bolsa;
 };
+const minijuegoPixel = duelo => G.FZ_PIXEL.partida(mecA(),
+  {premiosGrupo,premioEquipo,multiplicadorMini,repartirEmpates,music,guardarPodio},duelo);
 const miniRound = async () => {
   const partida = S;
+  if(S.st.neo && (await minijuegoPixel() || S!==partida))return;
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
   if (S.bag?.length && !MINI[S.bag[S.bag.length - 1]]) S.bag = S.bag.filter(k => MINI[k]);
   if (!S.bag?.length) S.bag = bolsaGrupo(Object.keys(MINI), S.lastMini);
