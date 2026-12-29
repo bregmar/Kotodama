@@ -552,7 +552,12 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '座', noDress: true, d: 'Sillas musicale
         return cu.every(c => c.by >= 0) || t > dur + 12; });
       compas.hidden=true;
       const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[ri(loser.length)] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN; st.grada?.dar(lo,'pena');
-      if (E) { tags.set(lo, st.grada?'Sin cojín':''); E.mark(st, P[lo].mon, 'shock', 900); C.sfx.lose(); if (G.FZ_ANIM && G.FZ_ANIM.dizzy) G.FZ_ANIM.dizzy(P[lo].mon, 3.6); else act(P[lo].mon, 'fall', 3); await sleep(550);
+      if (E) {
+        // La frase es más ancha que la flecha. Reubicarla antes de la pausa
+        // y retirar los marcadores al entrar en el primer plano.
+        tags.set(lo, st.grada?'Sin cojín':''); tags.place();
+        E.mark(st, P[lo].mon, 'shock', 900); C.sfx.lose(); if (G.FZ_ANIM && G.FZ_ANIM.dizzy) G.FZ_ANIM.dizzy(P[lo].mon, 3.6); else act(P[lo].mon, 'fall', 3); await sleep(550);
+        alive.forEach(i => tags.set(i, ''));
         await E.cine(st, P[lo].mon, { ...pinfo(lo), mood: 'lose', kanji: '落', title: '¡SIN COJÍN!', sub: `${S0.pl[lo].name} queda fuera`, ms: 2100 }); vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); }
       else { act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, 'Sin cojín'); tags.place(); await C.banner(`¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); } const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
       // Conservar los cojines ocultos en la escena para que Stage libere también los aros.
