@@ -827,6 +827,175 @@ function despedida(ctx, id, U) {
   ctx.upd(cuadro);
   return {nombre,lado, foto(){foto=true;cuadro(0,0);}};
 }
+// Parejas de amuletos pintados a mano. Se mueven detrás del intérprete,
+// nunca entre la cámara y la cara. Una textura compartida para cada función.
+function amuleto(id,pj,recuerdo){
+  return cv(256,256,g=>{
+    const [nombre,c1,c2]=cortinas[id];
+    const tinta='#250f36',oro='#ffdb73',marfil='#fff8da',a='#'+c1.toString(16).padStart(6,'0'),b='#'+c2.toString(16).padStart(6,'0');
+    const forma=(c,...p)=>{
+      g.beginPath();for(let j=0;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);
+      g.closePath();g.fillStyle=c;g.fill();g.strokeStyle=tinta;g.lineWidth=4;g.stroke();
+    };
+    const oval=(x,y,r,h,c,ancho=0)=>{
+      g.beginPath();g.ellipse(x,y,r,h,0,0,7);g.fillStyle=c;g.fill();
+      if(ancho){g.lineWidth=ancho;g.strokeStyle=tinta;g.stroke();}
+    };
+    const linea=(c,w,...p)=>{
+      g.beginPath();for(let j=0;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);
+      g.strokeStyle=c;g.lineWidth=w;g.stroke();
+    };
+    g.translate(128,128);g.lineCap='round';g.lineJoin='round';
+    const agua=g.createRadialGradient(0,-7,30,0,-7,124);
+    agua.addColorStop(0,b+'af');agua.addColorStop(1,a+'00');oval(0,-7,124,124,agua);
+    // Marco de laca mate, remache y cordel trenzado.
+    for(const [r,c] of [[94,tinta],[90,oro],[86,'#b45732'],[81,marfil],[78,'#271537']])oval(0,-7,r,r,c);
+    for(let j=0;j<32;j++){
+      g.save();g.translate(0,-7);g.rotate(j*Math.PI/16);
+      oval(0,84,2,2,marfil);oval(0,71,1.7,1.7,b);g.restore();
+    }
+    linea(tinta,11,0,81,0,108);linea(oro,5,0,82,0,108);
+    for(const d of [-1,1])oval(11*d,87,11,7,a,3);
+    forma(a,-8,95,8,95,15,119,-15,119);oval(0,93,6,6,marfil,2);
+    g.translate(0,-7);
+    if(recuerdo){
+      G.FZ_PIXEL.pintar(g,pj,0,56,115,'ganar',.16,1);return;
+    }
+    const ojos=()=>{for(const d of [-1,1]){
+      oval(19*d,-4,6,10,tinta);oval(19*d-2,-7,2,3,marfil);oval(29*d,10,7,4,'#ef6c69');
+    }};
+    switch(id){
+      case 'kinkakuji':
+        // Koi y su reflejo en tres ondas.
+        for(let j=0;j<3;j++)linea(a,4,-35+j*9,31+j*9,30-j*9,31+j*9);
+        g.rotate(-.46);forma(oro,-14,-6,-56,-36,-47,-5,-58,22,-14,7);
+        forma('#ff883d',-30,-9,-20,-40,8,-21);oval(6,-3,44,25,marfil,4);
+        oval(-8,-9,13,14,'#f8822b');oval(18,-18,11,8,'#ed521e');
+        oval(29,-7,6,6,tinta);oval(27,-9,2,2,marfil);forma(oro,0,5,-24,25,-5,23,11,11);
+        break;
+      case 'ginkakuji':
+        oval(-4,0,55,55,b);oval(13,-12,47,48,'#271537');
+        forma(marfil,19,-34,26,-9,46,-1,26,5,19,33,12,5,-10,-1,12,-9);break;
+      case 'chureito':
+        for(let j=0;j<5;j++){
+          g.rotate(Math.PI*.4);forma(a,0,0,-23,-33,-18,-58,0,-46,18,-58,23,-33);
+          linea(marfil,4,0,-5,0,-35);
+        }
+        oval(0,0,18,18,oro,4);break;
+      case 'katsuoji':
+        oval(0,1,50,54,'#e2362e',5);oval(0,-10,41,32,marfil,4);ojos();
+        for(const d of [-1,1])linea(tinta,6,d*8,-16,d*27,-24);
+        linea(oro,5,-22,29,22,29);linea(oro,5,-16,40,16,40);break;
+      case 'shibuya':
+        for(const d of [-1,1])forma(a,45*d,0,45*d,-54,9*d,-29);
+        forma(marfil,0,52,-49,7,-30,-27,0,-16,30,-27,49,7);ojos();oval(0,19,8,5,tinta);break;
+      case 'yasaka':
+        forma(oro,4,-58,-46,7,-3,7,-16,61,47,-9,10,-9,32,-58);
+        linea(marfil,6,14,-47,-12,-6,18,-6,-3,28);break;
+      case 'nara':
+        for(const d of [-1,1]){
+          linea(oro,8,14*d,-14,32*d,-36,29*d,-53);
+          linea(oro,7,32*d,-36,47*d,-41);oval(39*d,-14,17,11,'#da8343',3);
+        }
+        oval(0,8,39,40,'#d68548',4);ojos();oval(0,23,22,18,marfil);oval(0,16,8,6,tinta);break;
+      case 'zojoji':
+        oval(0,-4,46,46,a);
+        forma(marfil,-41,44,-15,6,-5,-53,5,-53,15,6,41,44,22,44,0,18,-22,44);
+        linea(tinta,6,-21,0,21,0);linea(oro,7,-20,8,20,8);break;
+      default:{
+        const roja=id==='sensoji',r=roja?40:29;
+        oval(0,0,r,47,roja?a:b,4);
+        for(let j=-2;j<=2;j++)linea(roja?'#ab233c':'#438b7d',3,-r*.81,15*j,r*.81,15*j);
+        for(const d of [-1,1]){linea(tinta,13,-18,44*d,18,44*d);linea(oro,4,-16,44*d,16,44*d);}
+        if(roja){oval(0,1,22,26,marfil);linea(tinta,6,-12,-7,12,-7,0,10,-12,-7);oval(0,10,5,6,tinta);}
+        else{oval(0,1,16,26,'#ff9034');oval(0,9,10,17,marfil);}
+      }
+    }
+  });
+}
+// Disposición, contraste y respuesta de los dos testigos de la victoria.
+const gala={
+  sensoji:   ['ola',  'fist', .27],
+  chureito:  ['viento','wave',.33],
+  katsuoji:  ['salto','jump', .21],
+  kinkakuji: ['nado', 'bow',  .13],
+  ginkakuji: ['orbita','wave',.32],
+  yasaka:    ['ritmo','fist', .25],
+  nara:      ['saludo','bow',-.18],
+  shibuya:   ['juego','dance',.17],
+  kasuga:    ['vuelo','wave', .29],
+  zojoji:    ['alba','cheer', .23]
+};
+function testigo(id,l,t){
+  const v=Math.sin(t*2.3+l*.82);
+  switch(gala[id][0]){
+    case 'viento':return [.22*v,.29*Math.cos(t*2.5+l),v*.46];
+    case 'salto':return [0,.36*Math.abs(v),v*.16];
+    case 'nado':return [.21*Math.cos(2*t),Math.sin(4*t+l)*.14,.25*v];
+    case 'orbita':return [.13*Math.cos(t*2),v*.25,.05*v];
+    case 'ritmo':return [.17*v,.21*Math.max(0,Math.cos(t*6))**2,.14*v];
+    case 'saludo':return [0,-.18*Math.abs(v),-.21*Math.abs(v)];
+    case 'juego':return [.09*v,.22*Math.max(0,Math.sin(t*5+l)),.08*v];
+    case 'vuelo':return [.16*v,.42*Math.sin(t+l),.07*v];
+    case 'alba':return [0,.12+.19*Math.cos(t*2),0];
+    default:return [v*.13,.21*v,.24*v];
+  }
+}
+function remate(S,ctx,id,U,wp,wm,pil,calma){
+  const st=ctx.st,TH=T(),plan=gala[id];
+  if(!plan||U.skip||st.rescate||st.ahorro||localStorage.kFzRemate==='0')return;
+  const [,acento,oro]=cortinas[id];
+  const recuerdo=!!(id==='shibuya'&&S.mec?.pixel?.visitas?.length&&G.FZ_PIXEL?.pintar);
+  const atlas=tex(amuleto(id,wm.userData.pc?.pj||'neko',recuerdo));
+  const sellos=[-1,1].map(l=>{
+    const mat=new TH.SpriteMaterial({map:atlas,transparent:true,depthWrite:false});
+    const m=new TH.Sprite(mat);ctx.sc.add(m);return m;
+  });
+  const punto=ctx.pods[0].children[1].material;
+  // Tres focos coincidentes blanqueaban el pelo y el barniz. Separar
+  // el rebote frío, el contraluz del distrito y la luz de la cara.
+  const c=new TH.Color(acento),d=new TH.Color(oro);
+  punto.roughness=.46;punto.emissiveIntensity=.15;
+  ctx.spots[0].L.color.copy(c);ctx.spots[1].L.color.copy(d);
+  ctx.spots[2].L.color.set(0xfff2df);
+  pil.m.uniforms.uC.value.lerp(c,.64);
+  const bases=ctx.spots.map(o=>o.at.clone());
+  const suave=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
+  let t=0,fin=false;
+  const gesto=plan[1],mirada=plan[2];
+  ctx.upd((_,dt)=>{
+    if(fin)return;
+    t+=Math.min(.09,dt||0);
+    const revelar=calma?1:suave((t-.37)*1.63),apartar=suave((t-3.31)*1.52);
+    const inicio=suave(t*2.35);
+    ctx.spots.forEach((f,i)=>{
+      const fuerza=[.47,.39,.29][i];
+      f.on=U.skip?.11:1-inicio*(1-fuerza);
+      f.at.copy(bases[i]);
+      if(i!==2){
+        f.at.x+=(i===0?-1:1)*1.86*inicio;
+        f.at.z-=inicio*(i===0?3.42:1.66);
+      }
+    });
+    const eco=calma?.86:revelar*(1-apartar);
+    for(let j=0;j<2;j++){
+      const l=j*2-1,m=sellos[j],k=calma?1.4:t;
+      const [x,y,a]=testigo(id,l,k);
+      const margen=Math.min(1,Math.max(.46,st.cam.aspect*1.21));
+      const dist=(1.96+x+(.49*(1-revelar)))*margen;
+      m.visible=!U.skip&&eco>.002;
+      m.position.set(wp.x-.09+l*dist,wp.y+1.1+y+.5*(1-revelar),wp.z-.5-.18*l*dist);
+      m.scale.setScalar((.67+.35*Math.min(1,st.cam.aspect))*eco);
+      m.material.rotation=l*a;
+    }
+    if(!calma)wm.userData.gaze=mirada*revelar*(1-apartar);
+    if(U.skip||t>4.02){
+      for(const m of sellos)m.visible=false;
+      wm.userData.gaze=0;fin=true;
+    }
+  });
+  return {recuerdo,gesto};
+}
 F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U, cfI;
   try {
     if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st,S.bi); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st,S.bi); ctx.st = st; S.finCtx = ctx; }
@@ -871,6 +1040,9 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     catch(_){ /* El podio se completa también sin la textura de papel. */ }
     abanico?.(calma?1:0);
     const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.position.y += 1.4;
+    let epilogo;
+    if(regional)try{epilogo=remate(S,ctx,id,U,wp,wm,pil,calma);}
+    catch(e){console.warn('Amuletos de la gala',e);}
     st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
     await st.tween(U.skip ? 50 : 520, k => {
       wm.position.y = wp.y + 1.4 * (1 - k);
@@ -885,6 +1057,10 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
       else if(!K.MUS)SND.fanfare(.15);
     }
     U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`, w.c?.pj);
+    if(epilogo?.recuerdo){
+      const rotulo=U.el.querySelector('.fzq-champ small');
+      if(rotulo)rotulo.textContent='Campeón de Shibuya Arcade';
+    }
     if(abanico && !calma) st.tween(940,k=>abanico(k),eOut);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
@@ -895,14 +1071,16 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     }, 1500);
     G.FZ_ALBUM?.instante?.(S,wi,"El baile del campeón",420);
     if(regional&&!U.skip){
-      const gesto=regional[3];
+      const gesto=epilogo?.gesto||regional[3];
       act(wm,!wm.userData.has||wm.userData.has(gesto)?gesto:'cheer',1.86);
       // El resto contesta al gesto, sin interrumpir la pose de la foto.
       await U.wait(860);
       if(!U.skip)order.slice(1).forEach(j=>act(mons[j],gesto==='bow'?'bow':'wave',1.74));
       await U.wait(1040);
     }else await U.wait(1900);
-    act(wm,'dance',9);U.champ(null);
+    const propio=epilogo&&wm.userData.festejo?.(1);
+    const cierre=propio&&wm.userData.has?.(propio)?propio:'dance';
+    act(wm,cierre,cierre==='dance'?9:2.6);U.champ(null);
     if (abanico && !calma) st.tween(U.skip?40:690,k=>abanico(1-k),ease);
     if (abanico && calma) abanico(0);
     const c=wp.clone().setY(wp.y+.95),R=Math.max(4.65,fit(st,2.75,2.7));

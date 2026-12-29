@@ -196,6 +196,12 @@ Tres carpas de las casillas azules abren el lago de Kinkaku-ji. En Shibuya se ab
 
 Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
+## 2026-12-29 · [PR #910](https://github.com/bregmar/Kotodama/pull/910) · Fiesta · Los diez escenarios despiden al campeón con sus propios amuletos
+
+Cada tablero tiene su propio motivo de victoria. Los focos se reparten entre la cara, las prendas y los adornos sin añadir luces durante la celebración. Si la partida pasó por el Arcade se recuerda al llegar a la ceremonia de Shibuya.
+
+40 situaciones simuladas, pruebas de coros y capturas WebGL de diez desenlaces más las vistas móviles de Shibuya. Quedan por contrastar el brillo y el coste de renderizado en Safari físico.
+
 ## 2026-12-29 · [PR #901](https://github.com/bregmar/Kotodama/pull/901) · Fiesta · Criar una mascota, tocar el taiko y recuperar el color del tablero
 
 El huevo cambia según los cuidados y lo jugado. Kohi, Sui o Mugi acompaña al jugador. El festival suma ocho pulsos por persona, con tres ritmos y fuegos de premio. El mundo de tinta permite recuperar los colores y elegir entre protección y avance, sin saltarse peajes, rivales ni templos. Se amplía el catálogo de recuerdos.
