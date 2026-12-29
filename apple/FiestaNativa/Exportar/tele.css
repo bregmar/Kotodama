@@ -5,3 +5,10 @@ body.remoto .kmd-hint .kmd-g{display:none}
 body.remoto .kmd-hint span::before{content:"⏯︎";margin-right:6px}
 body.remoto .kmd-hint span:first-child::after{content:" (mantén ⏯︎)"}
 body.remoto.tele-en .kmd-hint span:first-child::after{content:" (hold ⏯︎)"}
+/* El control remoto no tiene botones con número: «Siguiente» es ⏯ y se esconden los que no existen. */
+body.remoto .fz-gph span:has(>b+b){display:none}
+body.remoto .fz-gph span>b{font-size:0}
+body.remoto .fz-gph span>b::before{content:"⏯︎";font-size:13px}
+body.remoto #kmdpz .kmd-b .kmd-g{display:none}
+/* En la tele no se toca la pantalla. */
+.ktv-on .fz-cs3d::after{display:none}
