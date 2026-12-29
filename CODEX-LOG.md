@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #986](https://github.com/bregmar/Kotodama/pull/986) · Las siete caras del deseo en Katsuō-ji
+
+En la ronda posterior al primer derrumbe de la torre, abre la aldea de madera. Se puede elegir entre un cofre, un impulso hacia el templo y continuar sin pintar. Cada visita completa uno o varios ojos. Al completar siete, los darumas se inclinan y todos salen. El número de ojos se adapta a las rondas disponibles y al tamaño de la mesa.
+
+Se comprobaron 72 mesas de dos a cuatro jugadores, 207 cuadros, cierre, bolsa llena y premios de la última ronda. [Comparativas y controles](docs/revision/fiesta-katsuoji464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
 ## 2026-12-29 · [PR #985](https://github.com/bregmar/Kotodama/pull/985) · El teatro dentro del león de Yasaka
 
 En la ronda del segundo rugido, las sombras recuerdan el último dado de cada jugador. Antes de tirar, elegid si mantener el decorado o girarlo para cambiar qué palanca concede pasos y cuál fichas. El siguiente jugador se encuentra el escenario que dejó el anterior. Dura hasta tres rondas.

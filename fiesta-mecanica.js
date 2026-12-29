@@ -1073,6 +1073,7 @@ MEC.defs.katsuoji = {
     noise(0, .6, .12, 300); tone(140, 0, .5, 'sawtooth', .07, 60); const base = X.twP.clone();
     await Promise.all(X.dars.map((dd, k) => { const a = rnd(0, 6.28), r = rnd(2, 5), p0 = dd.position.clone(), p1 = V3(Math.cos(a) * r, 0, Math.sin(a) * r); return st.tween(900 + k * 60, (q) => { dd.position.lerpVectors(p0, p1, q); dd.position.y = lerp(p0.y, 0, q) + Math.sin(q * Math.PI) * 1.5; dd.rotation.z = q * 4; }); }));
     st.burst(base.clone().setY(base.y + 2), ['#d7261e', '#ffd45a', '#fff'], 50, { spd: 6 }); await card(A, '大勝利', '¡Se derrumbó la torre!', `${p.name} se lleva el bote: ${tw.pot} fichas`, '#d7261e', 1700, 'premio');
+    G.FZ_SECRETOS?.evento(S,'katsuoji',S.round);
     const win = tw.pot; tw.pot = 4; tw.h = 0; await A.flowF(null, i, win, { src: X.tw }); A.act(p.obj, 'cheer', 2);
     await A.sleep(400); X.dars.forEach(dd => st.tween(400, (q) => dd.scale.setScalar(1 - q * .99)).then(() => X.stack.remove(dd))); await A.sleep(450); X.dars = []; X.sign.material.map = potTex(tw.pot); }
 };
