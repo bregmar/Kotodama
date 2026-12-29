@@ -22,6 +22,12 @@ Pasaron las 161 comprobaciones de Fiesta. Verifiqué en Chromium el cambio de v4
 
 Queda probar en iPad y iPhone físicos las 25 rondas con renderizado 3D, sonido, tacto y mandos, la transmisión a invitados por la red familiar y la dificultad de los nuevos retos con niños. Se mantiene la portada actual del RPG.
 
+## 2026-12-29 · [PR #951](https://github.com/bregmar/Kotodama/pull/951) · Fiesta · Regresar al paisaje de cada tablero
+
+Pinté diez horizontes en la textura ya compartida por el cielo y el agua. El regreso de los minijuegos de grupo y equipo muestra el escenario y la próxima ronda sin añadir esperas. Probé los diez lienzos y cuatro tamaños de pantalla en Chromium. Queda comprobar el fundido en Safari con la cámara de cada recorrido.
+
+[Pruebas y comparaciones](docs/revision/fiesta-paisaje460/README.md)
+
 ## 2026-12-29 · [PR #940](https://github.com/bregmar/Kotodama/pull/940) · Fiesta · Escenarios, señales y efectos propios para los 35 juegos Arcade
 
 Revisé individualmente los 35 juegos del salón, con avisos, escenarios y efectos específicos. Ajusté la feria y el límite de velocidad en la regata. Dejé un inventario de los cambios y 18 capturas en docs/revision/fiesta-arcade458.

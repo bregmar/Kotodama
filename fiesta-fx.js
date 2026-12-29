@@ -26,6 +26,127 @@ const estaciones = {
   kasuga:    { sky:['#13174a','#4550aa','#fd9b72'], fondo:'#201e57', tipo:'cedro', hierba:0x317679, flores:[0xff8929,0xffce68,0xc3bcff] },
   zojoji:    { sky:['#557ad3','#bce5ff','#fff0f9'], fondo:'#778fca', tipo:'nieve', hierba:0xb0d7ee, flores:[0xe9f9ff,0x78a6f9,0xe43257] }
 };
+// Friso a tinta sobre la misma cúpula que refleja el agua. Coordenadas en
+// el atlas de 1024 por 512. Se pinta una vez, sin objetos ni luces en la escena.
+function friso(g,w,h,perfil) {
+  const id=Object.keys(estaciones).find(k=>estaciones[k]===perfil);
+  if(!id)return;
+  const {fondo,sky}=perfil;
+  const acento={
+    sensoji:'#ffdc99',chureito:'#fff1f2',katsuoji:'#ffd596',kinkakuji:'#ffca4e',
+    ginkakuji:'#d3fffb',yasaka:'#ffcb60',nara:'#ffedaf',shibuya:'#8cfeff',
+    kasuga:'#ffc55f',zojoji:'#f6fbff'
+  }[id];
+  g.save();g.scale(w/1024,h/512);
+  const silueta=(color,...p)=>{
+    g.fillStyle=color;g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.closePath();g.fill();
+  };
+  const piedra=(x,y,a,b,color=fondo)=>{g.fillStyle=color;g.fillRect(x,y,a,b)};
+  const sol=(x,y,r,color)=>{
+    g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+  };
+  function templo(x,y,n,esc,teja=fondo){
+    g.save();g.translate(x,y);g.scale(esc,esc);
+    for(let j=0;j<n;j++){
+      const a=26-j*3,b=a*.62,t=-j*13;
+      piedra(-b,t-12,b*2,13,teja);
+      piedra(-b+2,t-9,2*b-4,6,acento);
+      for(let k=-2;k<=2;k++)piedra(k*b*.31-1,t-9,2,6,teja);
+      silueta(fondo,-a,t-14,-a+3,t-10,0,t-9,a-3,t-10,a,t-14,a-6,t-13,4,t-22,-4,t-22,-a+6,t-13);
+      silueta(acento,-a,t-14,-a+6,t-14,-4,t-23,4,t-23,a-6,t-14,a,t-14,a-6,t-13,4,t-22,-4,t-22,-a+6,t-13);
+    }
+    const cima=-13*n-9;
+    piedra(-1,cima-12,2,13);sol(0,cima-8,2,acento);sol(0,cima-12,1.8,fondo);
+    g.restore();
+  }
+  function pino(x,y,t){
+    piedra(x-1,y-t,2,t);
+    for(let j=0;j<3;j++){
+      const a=t*(.13+j*.032),b=y-t*(1-j*.2);
+      silueta(fondo,x,b,x+a,b+t*.39,x-a,b+t*.39);
+      if(id==='zojoji')silueta(acento,x,b,x+a*.6,b+t*.24,x,b+t*.19,x-a*.6,b+t*.24);
+    }
+  }
+  function puente(x,y,a){
+    g.save();g.translate(x,y);g.scale(a/48,1);g.strokeStyle=fondo;
+    for(const j of [0,-7]){
+      g.beginPath();g.moveTo(-48,j);g.quadraticCurveTo(0,j-39,48,j);
+      g.lineWidth=j?1.6:5;g.stroke();
+    }
+    for(let k=-4;k<=4;k++)piedra(k*10-1,-29+19.5*(k*10/48)**2,2,11);
+    g.restore();
+  }
+  function torre(x,y,roja){
+    g.save();g.translate(x,y);
+    const metal=roja?'#d85364':fondo;
+    silueta(metal,-18,0,-7,-29,-2,-70,2,-70,7,-29,18,0,10,0,0,-27,-10,0);
+    for(const b of [-28,-52]){
+      piedra(-7,b,14,5,metal);piedra(-6,b+1,12,2,acento);
+    }
+    piedra(-1,-86,2,19,metal);sol(0,-86,2,'#fff4bb');
+    g.restore();
+  }
+  function torii(x,y){
+    for(const j of [-13,10])piedra(x+j,y-36,3,36);
+    piedra(x-18,y-29,36,3);piedra(x-2,y-38,4,10,acento);
+    silueta(fondo,x-23,y-41,x-13,y-38,x+13,y-38,x+23,y-41,x+20,y-35,x-20,y-35);
+  }
+  const farol=(x,y)=>{
+    piedra(x-1,y,2,17);piedra(x-3,y-5,6,7);piedra(x-2,y-4,4,5,acento);
+    silueta(fondo,x-5,y-5,x,y-10,x+5,y-5);
+  };
+  // Los hitos forman dos vistas distintas al rodear el tablero.
+  g.globalAlpha=.77;
+  switch(id) {
+    case 'sensoji':
+      templo(628,249,5,1);torre(169,245,false);puente(399,254,77);templo(884,248,2,.82);break;
+    case 'chureito':
+      for(const x of [156,604]){
+        const y=x===604?162:192;
+        silueta(fondo,x-154,254,x-60,y+46,x-21,y+2,x+19,y,x+61,y+46,x+154,254);
+        silueta(acento,x-49,y+34,x-21,y+2,x+19,y,x+46,y+31,x+24,y+21,x+27,y+32,x+6,y+19,x-6,y+29,x-14,y+17,x-37,y+34,x-30,y+22);
+      }
+      templo(360,250,4,.97);templo(807,251,3,.82);break;
+    case 'katsuoji':
+      puente(579,242,93);templo(706,244,2,1.17);torii(395,243);templo(181,240,2,.94);
+      for(let j=0;j<13;j++)farol(482+j*16,237-22*Math.sin(j*Math.PI/12));
+      break;
+    case 'kinkakuji':
+      templo(604,243,3,1.2,'#c48c36');puente(420,248,79);templo(119,242,2,.97);torii(874,239);break;
+    case 'ginkakuji':
+      templo(410,236,2,1.26);puente(641,232,56);templo(885,241,2,1);
+      for(let j=0;j<10;j++)pino(186+j*11,249,45+19*Math.sin(j*1.8));break;
+    case 'yasaka':
+      templo(392,247,5,1.07);templo(834,254,4,.84);torii(696,236);
+      for(let j=0;j<11;j++){const x=445+j*20;templo(x,251,1,.48+.32*Math.cos(j)**2);farol(x,238)}
+      break;
+    case 'nara':
+      torii(363,244);templo(651,252,5,1);templo(176,252,2,1.35);puente(843,254,78);
+      for(let j=0;j<5;j++)farol(449+24*j,236-6*Math.sin(j));break;
+    case 'shibuya':
+      for(const x of [136,385,651,783,925]){
+        const y=166+14*Math.sin(x);
+        piedra(x-14,y,28,69);piedra(x-9,y-5,18,6);piedra(x+3,y-15,2,12);
+        for(let j=0;j<10;j++)piedra(x-12,y+j*6+2,j%3?15:23,2,j%2?acento:sky[1]);
+        sol(x+4,y-15,1.8,'#ff9e85');
+      }
+      torre(543,219,false);break;
+    case 'kasuga':
+      torii(611,225);torii(209,237);templo(411,235,3,.94);
+      for(let j=0;j<26;j++)farol(20+38*j,226-9*Math.cos(j));break;
+    case 'zojoji':
+      torre(621,223,true);templo(421,231,2,1.2);templo(157,237,3,.92);torii(862,227);break;
+  }
+  if(!['shibuya','sensoji','yasaka'].includes(id)){
+    for(let k=0;k<62;k++){
+      const x=12+k*16+4*Math.cos(k);
+      pino(x,252,17+22*Math.sin(k*.27)**2+11*Math.sin(3*k)**2);
+    }
+  }
+  g.restore();
+}
 // Dos planos de tinta en el lienzo del cielo, también visibles en el agua.
 // Ondas con periodos enteros para empalmar los extremos en una vuelta completa.
 function paisaje(g, w, h, perfil, random) {
@@ -55,6 +176,7 @@ function paisaje(g, w, h, perfil, random) {
       }
     }
     g.lineTo(w,h); g.closePath(); g.fill();
+    if (!i) friso(g,w,h,perfil);
     if (tipo === 'neon' && i) {
       g.save(); g.clip();
       for (let x = 0; x < w; x += 8) {
@@ -849,6 +971,30 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   if(perfil) panorama(st,S,G.FZ_BOARDS[S.bi].id,fill,o.sunPos);
   if (air) cielosDeAgua.set(s, { mapa: t, cielo: o, giro, ocaso:s.userData.ocaso, fiesta:s.userData.festival });
   FX.vignette(st, o.grade);
+};
+// Regreso desde el minijuego. El lienzo ya está en memoria y pertenece
+// a este tablero. Solo se copia una franja, sin leer píxeles de la GPU.
+FX.regreso = () => {
+  const s=G._fz?.(), b=G.FZ_BOARDS?.[s?.bi];
+  if (!s?.board || !b || s.st?.dead || s.st?.rescate ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  const mapa=cielosDeAgua.get(s.board)?.mapa?.image;
+  const perfil=estaciones[b.id];
+  if(!perfil || !mapa?.width)return;
+  const panel=document.createElement('div');
+  panel.className='fz-pais';
+  const lienzo=document.createElement('canvas');
+  lienzo.width=864;lienzo.height=173;
+  const ctx=lienzo.getContext('2d');
+  if(!ctx)return;
+  ctx.drawImage(mapa,80,112,864,173,0,0,864,173);
+  panel.style.setProperty('--fz-niebla',perfil.fondo);
+  panel.style.setProperty('--fz-cenit',perfil.sky[0]);
+  const titulo=document.createElement('strong'), motivo=document.createElement('span');
+  titulo.textContent=b.n;
+  motivo.textContent=s.round>=s.rounds?'Gran final':'Ronda '+(s.round+1)+' de '+s.rounds;
+  panel.append(lienzo,titulo,motivo);
+  return panel;
 };
 // viñeta y tono de cine (una capa CSS barata encima del lienzo)
 FX.vignette = (st, grade) => { const h = st.host; if (!h || h.querySelector('.fz-vig')) return; const d = document.createElement('div'); d.className = 'fz-vig';
