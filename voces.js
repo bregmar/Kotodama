@@ -1425,7 +1425,7 @@
   // del banco de diálogo ni poner una réplica en espera. Tras una misma
   // exclamación, alternar con la garganta sintetizada del personaje.
   let ultimaJugada=-Infinity;
-  function jugada(k,acierto){
+  function jugada(k,acierto,saldo=0){
     const t=now();
     if(!PJS.includes(k) || off() || !conTimbre(k) || t-ultimaJugada<6 ||
         t<reservadoHasta || document.hidden || window.kPause?.paused ||
@@ -1435,6 +1435,18 @@
     const clave=lang()+k+(acierto?'+':'-'), n=siguienteGesto.get(clave)||0;
     siguienteGesto.set(clave,(n+1)%4);
     ultimaJugada=t;
+    // Contestar a la racha previa. Una remontada empieza con alivio, una
+    // derrota repetida con decisión. Respetar siempre el silencio entre voces.
+    if(Number.isFinite(saldo)&&saldo!==0&&(n===0||n===2)){
+      const corte=acierto?saldo<0:saldo>0;
+      if(corte||Math.abs(saldo)>=2){
+        const tono=acierto?(corte?['alivio','respiro']:['aliento','risa']):
+          (corte?['sorpresa','fallo']:['firme','apoyo']);
+        const matiz=tono[n===0?0:1];
+        replica(k,!acierto,matiz,t,reaccionesDe.indexOf(matiz),.44);
+        return true;
+      }
+    }
     if(n===1 || n===2){
       const indice=acierto?0:2;
       replica(k,!acierto,reaccionesDe[indice],t,n===2?indice:-1,.46);

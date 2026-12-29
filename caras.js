@@ -1403,13 +1403,14 @@
           const gesto=voice==='inoshishi' ? (tipo===6 ? 7 : tipo===2 ? 8 : tipo) : tipo;
           pupila.vigneta.value.set(gesto,k,lado);
         } : null,
-        saludoEquipo(t,lado,abrazo=0,venia=0,eco=false) {
+        saludoEquipo(t,lado,abrazo=0,venia=0,eco=false,demora=0) {
           if(t==null){encuentro=null;return;}
           if(!encuentro)encuentro={t,lado};
           encuentro.t=t;
           encuentro.abrazo=abrazo;
           encuentro.venia=venia;
           encuentro.eco=eco;
+          encuentro.demora=demora;
         },
         ojosMundo: centro ? out => ancla.par.localToWorld(out.copy(centro)) : null,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
@@ -1684,7 +1685,7 @@
             const mira = sm(.01,.18,t) - sm(.66,1.03,t);
             const junta = sm(.27,.55,t) - sm(.63,.81,t);
             const golpe = sm(.50,.61,t) - sm(.635,.77,t);
-            const responde = t - eco / 1000;
+            const responde = t - eco / 1000 - (encuentro.demora||0)*.56;
             alegria = sm(.52,.72,responde) - sm(.75,1.07,responde);
             const complice = lado || (2 * sm(.23,.45,t) - 1);
             const alza=sm(.68,.832,t)-sm(.847,1.056,t);
@@ -1751,6 +1752,15 @@
               WT[5]=Math.max(WT[5],.95*k);
               WT[jaw]*=1-.81*k;
             }
+          }
+          // Tras el contacto, buscar la mirada del compañero antes de
+          // volver al público. Evitar guiños parciales durante el abrazo.
+          if(encuentro?.demora && suave){
+            const t=encuentro.t-encuentro.demora;
+            const sale=(sm(.93,1.08,t)-sm(1.14,1.3,t))*(1-encuentro.abrazo);
+            adelanto+=encuentro.lado*sale*.136;
+            alturaVista+=sale*.05;
+            if(!CL)WT[1]=Math.max(WT[1],.48*sale);
           }
           // En la espera del dado la boca sigue la voz, incluso cuando
           // el jugador interrumpe la mirada con un salto.
