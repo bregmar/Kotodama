@@ -52,6 +52,12 @@ En fiesta-resultados.js y caras.js las parejas se reconocen, levantan la mano li
 
 Para Claude queda validar las celebraciones, los accesorios y la duración percibida en iPhone y iPad físicos, también con el movimiento reducido y al interrumpir la toma con Seguir. No cambié la versión ni la caché.
 
+## 2026-12-29 · [PR #978](https://github.com/bregmar/Kotodama/pull/978) · Fiesta · El dragón del espejo cobra vida con el modelo de Ryū
+
+- El guardián del lago usa el modelo articulado de Ryū con su textura y sus ojos. Unas ondas acompañan el gesto. Se liberan los recursos temporales respetando los compartidos con el tablero. Las capturas del encuentro incluyen los pulsos de #973.
+- 25 ciclos y los diez escenarios del despertar. Capturas WebGL del encuentro y el saludo, con respaldo si falta el modelo. Capturas en `docs/revision/fiesta-espejo463/`.
+- Para Claude queda pendiente lo siguiente. Comprobar la entrada del modelo en frío y la ceremonia en iPad. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #961](https://github.com/bregmar/Kotodama/pull/961) · Fiesta · Ritmo familiar, marcadores y segunda cámara
 
 Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
