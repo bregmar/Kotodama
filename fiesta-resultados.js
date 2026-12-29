@@ -999,6 +999,67 @@ const consuelo = (r,t,curva) => {
   return -.29*aire+.22*pulso(.54,.79,.96)-.22*pulso(.87,1.05,1.29)+.1*vuelve;
 };
 
+// Manpu del podio. Un acento en el borde libre del retrato, sin otra
+// escena 3D, ni azar de partida, ni relojes que sobrevivan al resultado.
+const manpu = (c,lado,r,t) => {
+  const estilo=r.estilo;
+  const fase=(t-r.demora-[.17,.28,.41,.20][estilo])/[.63,.56,.58,.57][estilo];
+  if(!(fase>0 && fase<1))return;
+  const suave=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  const sale=suave((fase-.66)/.34),k=suave(fase/.27);
+  const tam=(.61+.39*k+.13*Math.sin(Math.PI*suave(fase/.46))-.18*sale)*lado/320;
+  const s=r.signo;
+  // La gota resbala, el suspiro se aleja y las líneas de duda se
+  // despliegan de una en una, al otro lado de la mirada.
+  const dx=estilo===2?94+fase*20:estilo===1?96:100;
+  const y=estilo===0?81+40*fase*fase:estilo===1?96+10*fase:estilo===2?153-27*fase:91;
+  c.save();
+  c.translate(lado*(.5-s*dx/320),lado*y/320);
+  c.scale(-s*tam,tam);
+  c.globalAlpha*=suave(fase/.13)*(1-sale);
+  c.lineCap='round';c.lineJoin='round';
+  const pintar=(color,borde='#362346',ancho=3.2)=>{
+    c.fillStyle=color;c.fill();c.strokeStyle=borde;c.lineWidth=ancho;c.stroke();
+  };
+  if(estilo===0){
+    c.rotate(-.33+.32*fase);
+    const agua=c.createLinearGradient(-6,-20,5,22);
+    agua.addColorStop(0,'#e2feff');agua.addColorStop(.42,'#67ddff');agua.addColorStop(1,'#3982ee');
+    c.beginPath();c.moveTo(-3,-25);
+    c.bezierCurveTo(-5,-16,-16,-4,-16,6);c.bezierCurveTo(-16,26,15,26,15,6);
+    c.bezierCurveTo(15,-5,4,-12,-3,-25);c.closePath();pintar(agua,'#23386a');
+    c.fillStyle='white';c.beginPath();c.ellipse(-7,2,3.2,6,.29,0,Math.PI*2);c.fill();
+    c.beginPath();c.arc(-5,11,1.8,0,Math.PI*2);c.fill();
+  }else if(estilo===1){
+    c.rotate(.16);
+    for(let i=0;i<3;i++){
+      const largo=[24,34,19][i]*suave((fase-.074*i)/.25);
+      if(largo<2)continue;
+      const x=10*i-10;
+      c.beginPath();c.moveTo(x-3,-16);c.quadraticCurveTo(x,-20,x+3,-16);
+      c.lineTo(x+1,-16+largo);c.quadraticCurveTo(x,-13+largo,x-1,-16+largo);c.closePath();
+      pintar(['#c7a4ff','#9989ff','#9dd7ff'][i],'#312259',2.7);
+    }
+  }else if(estilo===2){
+    c.rotate(-.24);
+    c.beginPath();c.moveTo(-22,3);c.quadraticCurveTo(-15,1,-11,-4);
+    c.bezierCurveTo(-12,-18,4,-21,10,-13);c.bezierCurveTo(25,-16,28,1,18,5);
+    c.bezierCurveTo(19,18,3,20,-2,11);c.quadraticCurveTo(-7,5,-22,3);
+    c.closePath();pintar('#fff6e6');
+    c.strokeStyle='#e5b8b1';c.lineWidth=3;c.beginPath();c.moveTo(4,9);c.quadraticCurveTo(11,14,12,6);c.stroke();
+  }else{
+    c.rotate(-.22+.24*k);
+    for(let i=0;i<3;i++){
+      const largo=(i===1?31:21)*suave((fase-.04*i)/.21);
+      if(largo<3)continue;
+      c.save();c.rotate((i-1)*.63);
+      c.beginPath();c.moveTo(1,0);c.lineTo(largo,-5);c.lineTo(largo+2,4);c.closePath();
+      pintar(i===1?'#fff6af':'#ffbc60','#48253c',3);c.restore();
+    }
+  }
+  c.restore();
+};
+
 const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
@@ -1156,6 +1217,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
         ctx.drawImage(r.domElement, 0, 0);
+        if(f.animo)manpu(ctx,lado,f.animo,t);
         if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
           if (!f.sono) {
             f.sono = true;
