@@ -1,0 +1,109 @@
+.fxa{position:absolute;inset:0;z-index:19000;pointer-events:auto;touch-action:none;user-select:none;
+  -webkit-user-select:none;color:#fffbdb;display:grid;place-items:stretch center;
+  background:repeating-linear-gradient(135deg,#9171e009 0 2px,transparent 2px 18px),
+  radial-gradient(ellipse at 48% 38%,#4f3080,#241440 53%,#0b0b28 100%);
+  padding:max(9px,env(safe-area-inset-top)) max(11px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(11px,env(safe-area-inset-left));
+  font:800 clamp(14px,2.1vmin,20px)/1.2 system-ui,sans-serif}
+.fxa *{box-sizing:border-box}
+.fxa [hidden]{display:none!important}
+.fxa-cuerpo{min-width:0;width:min(100%,1024px);height:100%;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:clamp(7px,1.4vmin,15px)}
+.fxa header{display:flex;align-items:center;gap:.65em}
+.fxa h2{flex:1;min-width:0;line-height:1.04;letter-spacing:-.02em;font:1000 clamp(18px,3.8vmin,34px)/1.06 'Baloo 2',system-ui,sans-serif;
+  text-shadow:0 3px #190f32;margin:0;color:#fff8d1}
+.fxa-sello,.fxa-reloj{display:flex;align-items:center;justify-content:center;gap:.5em;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.fxa-sello{color:#ffdb65;padding-right:.12em}
+.fxa-sello i{background:#ffda69;width:.55em;height:.55em;box-shadow:0 -.35em #ffdb65,0 .35em #ffdb65,.35em 0 #ffdb65,-.35em 0 #ffdb65;margin-left:.35em}
+.fxa-reloj{color:#75fbe2;font-weight:900;font-size:1.24em}
+.fxa button{font:inherit;touch-action:none;cursor:pointer;border:0;-webkit-tap-highlight-color:transparent}
+.fxa button:active{transform:translateY(2px)}
+.fxa button.fxa-pausa{width:44px;height:44px;padding:8px;display:grid;place-items:center;border:2px solid #f1c98d;border-radius:13px;background:#37264b}
+.fxa-pausa svg{stroke:#fff1c8;stroke-width:4;width:20px;height:20px}
+.fxa-marcador,.fxa-controles{display:flex;justify-content:center;gap:clamp(4px,1vw,14px)}
+.fxa-ficha{flex:1;display:flex;min-width:0;align-items:center;gap:.45em;padding:.33em .6em;background:#17102f;border-radius:10px;
+  color:#fff6d2;border:2px solid var(--px);box-shadow:0 3px #100b23;line-height:1.05}
+.fxa-ficha small,.fxa-jugador strong{color:var(--px);font-weight:1000;white-space:nowrap}
+.fxa-ficha strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fxa-ficha b{font:1000 1.36em/1 system-ui;color:var(--px);font-variant-numeric:tabular-nums}
+.fxa-brilla{background:#482f5e}.fxa-gana{outline:2px solid #ffedab}
+.fxa-zona{position:relative;display:grid;min-height:0;min-width:0;place-items:center;container-type:size}
+.fxa-filo{position:relative;width:min(calc(100cqw - 12px),calc((100cqh - 12px)*320/188));aspect-ratio:320/188;
+  background:#201733;box-shadow:0 0 0 2px #171027,0 0 0 4px #ffbf60,0 0 0 6px #9b4a39,0 8px 0 #0b0923}
+.fxa-filo canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+.fxa-cuenta:not(:empty){position:absolute;inset:0;display:grid;place-items:center;font:1000 clamp(34px,8.5vmin,80px) 'Baloo 2',system-ui;
+  text-shadow:0 5px 0 #62244c,0 0 6px #100c29;background:#180c3155;color:#fff6b4}
+.fxa-pie{display:flex;align-items:center;justify-content:center;gap:1em;padding:.8em 1em;
+  background:linear-gradient(125deg,#2e2754,#190f34);border:2px solid #8661af;border-radius:18px}
+.fxa-texto{flex:1;display:grid;gap:.25em;line-height:1.36}
+.fxa-texto b{color:#ffd862;font-weight:1000}.fxa-texto span{color:#fffbe3}
+.fxa button.fxa-entrar{border:2px solid #fff2ae;min-height:48px;padding:.64em 2.2em;border-radius:25px;
+  background:linear-gradient(#ffe474,#ffb93b);color:#421538;box-shadow:0 4px 0 #ad532e;font-weight:1000}
+.fxa:is([data-m=juego],[data-m=cuenta]) .fxa-pie,.fxa:not([data-m=juego],[data-m=cuenta]) .fxa-controles,
+.fxa[data-m=resultado] .fxa-pausa,.fxa[data-n="0"] .fxa-controles{display:none}
+.fxa-controles{flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-around}
+.fxa-jugador{display:flex;align-items:center;gap:10px;justify-content:center}
+.fxa-jugador button{touch-action:none;padding:0;box-shadow:0 4px #0b0923}
+.fxa-jugador button.fxa-a,.fxa-jugador button.fxa-palo{height:clamp(68px,12vmin,102px);border:3px solid var(--px);color:white;
+  font:900 clamp(12px,1.9vmin,18px)/1.1 system-ui;border-radius:50%;background:radial-gradient(at 39% 25%,var(--px),var(--borde) 74%);text-shadow:0 1px 4px #200823}
+.fxa-jugador .fxa-a{max-width:120px;min-width:72px;padding:3px 10px!important}
+.fxa-jugador .fxa-a.fxa-down{filter:brightness(1.4)}
+.fxa-jugador button.fxa-palo{display:grid;place-items:center;aspect-ratio:1;background:radial-gradient(#090822,#282454 58%,#05051e)}
+.fxa-palo i{display:block;width:49%;height:49%;border-radius:50%;background:radial-gradient(at 40% 25%,#fffee5,var(--px) 42%,var(--borde));border:2px solid #fff8}
+.fxa[data-n="1"] .fxa-jugador{width:min(100%,630px);justify-content:space-between}
+.fxa[data-n="1"] .fxa-jugador:has(.fxa-a[hidden],.fxa-palo[hidden]){justify-content:center}
+@media(max-width:620px){
+  .fxa header{gap:.45em}.fxa h2{font-size:19px}
+  .fxa-ficha{display:grid;grid-template-columns:1fr auto;gap:2px;padding:.32em .4em}
+  .fxa-ficha b{font-size:1.2em}
+  .fxa-ficha strong{grid-row:2;grid-column:1 / -1;font-size:11px}
+  .fxa-pie{flex-direction:column;align-items:stretch;gap:.52em}
+  .fxa-texto{font-size:15px}
+  .fxa-controles{gap:12px 5px}.fxa-jugador{gap:4px}
+  .fxa:not([data-n="1"]) .fxa-jugador button.fxa-a,.fxa:not([data-n="1"]) .fxa-jugador button.fxa-palo{height:60px;font-size:11px;min-width:60px;padding:1px 4px!important}
+  .fxa:not([data-n="1"]) .fxa-jugador .fxa-a{width:64px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .fxa{padding-block:4px}.fxa-cuerpo{gap:3px}
+  .fxa button.fxa-pausa{width:36px;height:36px;padding:3px}
+  .fxa-pie{padding:.3em .78em}.fxa-texto{font-size:12px;gap:.1em}
+  .fxa button.fxa-entrar{min-height:42px;padding:.45em 1.45em}
+  .fxa-ficha{padding:.18em .5em}.fxa-ficha b{font-size:1.12em}
+  .fxa-controles{gap:4px}.fxa-jugador{gap:5px}
+  .fxa-jugador button.fxa-a,.fxa-jugador button.fxa-palo{height:60px;padding:0 4px!important;min-width:60px}
+}
+
+.fxa-galeria,.fxa-pista{display:none}
+@media (orientation:portrait) and (min-height:680px){
+  .fxa-cuerpo{grid-template-rows:auto auto minmax(0,.62fr) auto minmax(0,.48fr) auto}
+  .fxa-galeria{display:flex;align-self:end;align-items:flex-end;justify-content:space-around;overflow:hidden;height:100%;padding-bottom:.5em}
+  .fxa-galeria canvas{max-width:22%;max-height:100%;object-fit:contain;height:clamp(66px,11vh,135px);width:auto;image-rendering:pixelated}
+  .fxa-zona{container-type:inline-size;aspect-ratio:320/188;width:100%}
+  .fxa-filo{width:calc(100% - 12px)}
+  .fxa-pista{display:grid;text-align:center;place-self:center;align-content:center;max-width:42ch;
+    color:#ffdf8a;padding:3px 12px;line-height:1.3;font-size:clamp(14px,2.1vmin,19px);max-height:100%;overflow:hidden}
+  .fxa-controles{padding-block:6px}
+  .fxa-sello{background:#21142b;padding:.35em .65em;border:1px solid #965384;border-radius:1em}
+}
+@media(orientation:portrait) and (max-height:775px){
+  .fxa-cuerpo{grid-template-rows:auto auto minmax(0,.5fr) minmax(0,1.6fr) minmax(0,.45fr) auto}
+  .fxa-zona{container-type:size;aspect-ratio:auto}
+  .fxa-filo{width:min(calc(100cqw - 12px),calc((100cqh - 12px)*320/188))}
+}
+@media(orientation:portrait) and (max-height:679px){
+  .fxa-cuerpo{grid-template-rows:auto auto minmax(0,1fr) auto}
+}
+@media(max-height:460px) and (orientation:landscape){
+  .fxa-cuerpo{grid-template-columns:minmax(0,1fr) minmax(180px,37%);grid-template-rows:auto auto minmax(0,1fr);gap:6px 14px}
+  .fxa header,.fxa-marcador{grid-column:1 / 3}
+  .fxa-pie{flex-direction:column;align-items:stretch;gap:4px}
+  .fxa-pie .fxa-texto{align-content:center;gap:6px;font-size:14px}
+  .fxa[data-m=juego] .fxa-zona,.fxa[data-m=cuenta] .fxa-zona{grid-column:1 / 3}
+  .fxa:is([data-m=juego],[data-m=cuenta]) .fxa-controles{grid-column:1 / 3}
+  .fxa:is([data-m=juego],[data-m=cuenta]) .fxa-cuerpo{grid-template-rows:auto auto minmax(0,1fr) auto}
+}
+@media(orientation:landscape) and (max-height:460px) and (min-aspect-ratio:18/9){
+  .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-controles{
+    position:absolute;inset:50% 2vw auto;pointer-events:none;justify-content:stretch}
+  .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador{width:100%;pointer-events:none;justify-content:space-between}
+  .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador button{pointer-events:auto}
+  .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador strong{display:none}
+}
