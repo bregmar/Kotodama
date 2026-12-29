@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #993](https://github.com/bregmar/Kotodama/pull/993) · Publicación de Kotodama 3.2
+
+La entrega reúne los PR #984 a #992 en una sola actualización de Fiesta. `version.json` y `sw.js` pasan a v462. Las cinco excursiones, Miyajima, Sora y las tres transformaciones están en la [guía de los diez secretos](docs/revision/fiesta-32/README.md) con sus condiciones de entrada y comparativas. No reaplicar esas ramas por separado. La portada #252 permanece fuera.
+
+Pasaron los 215 guiones de Fiesta en la rama de publicación, con 1.080 recorridos de las nuevas zonas, 504 circuitos de Sora y 320 simulaciones del tablero de 25 rondas con 800 reanudaciones. Prueba de actualización local en Chromium con los dos controladores reales de 3.1 y 3.2. Al cortar la conexión antes de la activación se seguía recibiendo el catálogo de 3.1. Tras activarse v462, se leyeron sin conexión los 299 archivos de código y estilos, la página de entrada con la versión nueva y las muestras de datos locales y caché multimedia.
+
+**Para Claude.** Pendiente medir en Safari físico con audio, mando y tacto. Priorizar dos visitantes simultáneos en Miyajima, cambios de turno en el Fuji y 25 rondas en Nara y Kinkaku-ji. La guía distingue la duración posible de los secretos de la frecuencia real con la que se descubren.
+
 ## 2026-12-29 · [PR #992](https://github.com/bregmar/Kotodama/pull/992) · Casillas de colección en el lago, el jardín de plata y Shibuya Arcade
 
 - `fiesta-sendas-secretas.js`, `fiesta.js` e `index.html` añaden paradas de colección sobre los caminos del tablero. Visitar dos distintas en rondas diferentes da tres fichas por jugador y transformación. Se conserva el progreso al reanudar y se retiran las figuras al terminar.
