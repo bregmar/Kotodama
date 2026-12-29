@@ -70,6 +70,14 @@ Integré una jugada real seleccionada por puntos, acciones y posición en la par
 
 Para Claude quedan las pruebas físicas con Safari, invitados y mandos Bluetooth y el ritmo percibido durante una partida larga. Sin cambios de versión.
 
+## 2026-12-29 · [PR #975](https://github.com/bregmar/Kotodama/pull/975) · Fiesta · Primeros planos durante la acción en minijuegos y Arcade
+
+El marcador destaca la reacción de la persona que juega y la coordina con el modelo. Hay réplicas según personaje, racha y rivalidad. En Arcade, el gesto de alivio cede al aviso de la pelota que regresa.
+
+Señales de 83 minijuegos en 253 plazas simuladas. En Arcade, 35 juegos en 87 distribuciones. Capturas de Impulso y Shuriken en Chromium con ahorro. [Capturas antes y después](docs/revision/fiesta-gestos463/README.md).
+
+Para Claude queda integrar con los PR #970 a #975 y validar la partida de Kinkaku-ji con medición. Comprobar los gestos en una partida larga y la legibilidad a distancia en pantallas estrechas.
+
 ## 2026-12-29 · [PR #964](https://github.com/bregmar/Kotodama/pull/964) · Publicación de Fiesta 2.55 (v459)
 
 Integré los PR #957 a #963 con 52 capturas y tres muestras de audio. Actualicé sw.js y version.json para publicar. [Comparativa de las tres versiones](docs/revision/fiesta-entrega461/Informe-Fiesta.pdf).
