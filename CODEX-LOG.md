@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #995](https://github.com/bregmar/Kotodama/pull/995) · Pisadas, colas y contactos de equipo
+
+Ajusta el apoyo en desniveles, el contrapeso de las colas y la entrada y salida de palmas y abrazos.
+
+Cambios en `caras.js`, `fiesta-anim.js`, `fiesta-resultados.js`, `fiesta-zancada.js`, `tools/fiesta-apoyos466.js`, `tools/fiesta-manos462.js`. [Antes y después](docs/revision/fiesta-apoyos466/README.md). 136 parejas de bípedos, 204 relevos, 126 recorridos en pendiente y 6 colas.
+
+Para Claude, revisar el cambio 2 de 11 sobre `codex/fiesta-miradas466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #994](https://github.com/bregmar/Kotodama/pull/994) · Reacciones visibles y respuestas entre compañeros
 
 El compañero devuelve la mirada al recibir el turno. El marcador reproduce la emoción y su respuesta sin levantar otra escena.
