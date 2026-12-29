@@ -370,6 +370,11 @@ function carrera(S){
     }
     st.cierresMini?.add(cerrar);
     function sonido(p,tipo){
+      if(tipo==='meta'){
+        st.toma?.punto?.(p.i,p.fin.toFixed(2).replace('.',',')+' s',6);
+        // El resto conserva los cuatro segundos para completar la carrera.
+        st.toma?.cerrar?.(380);
+      }
       if(p.cpu&&humanos)return;
       if(tipo==='meta')G.FZK.sfx?.go?.();
       else G.FZK.tone?.(550+55*p.racha,0,.12,'sine',.034,880+55*p.racha);

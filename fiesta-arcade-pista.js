@@ -25,12 +25,15 @@ function calle(A) {
   }
   function siguiente(q){return patron.find(b=>b.x>q.total+q.x-4);}
   A.ai=q=>{
-    const b=siguiente(q);
+    const b=tren?patron[q.ultimo]:siguiente(q);
     if(!b)return {};
     const d=b.x-q.x-q.total;
     if(saltos)return {a:d<rango(23,46)||q.alt<base&&b.escaso};
     if(tren){
       // Mantiene la misma decisión de frenado que se anuncia en pantalla.
+      // Si se queda antes del andén, volver a aproximarse en vez
+      // de repetir pulsos de freno hasta agotar el reloj.
+      if(q.frenando===b&&q.vel<1&&d>23)q.frenando=null;
       if(q.frenando!==b&&d<q.vel*q.vel/340+rango(4,20))q.frenando=b;
       return {a:q.frenando===b&&q.vel>1};
     }
@@ -322,11 +325,15 @@ function feria(A){
     q.x=centro(q);q.y=151;q.serie=0;q.s=0;q.pos=0;q.direccion=0;q.ya=false;q.bloques=[];
     q.base=0;q.ancho=44;q.contador=banco?1:0;
   }
-  const paso=()=>Math.floor(A.t/1.65);
-  const fase=()=>A.t/1.65%1;
+  // La primera señal conserva el ritmo de aprendizaje. Repartir el resto
+  // en tandas completas evita abrir una última diana imposible de alcanzar.
+  const tandas=Math.round(A.ficha.segs/1.65),periodo=(A.ficha.segs-1.65)/(tandas-1);
+  const reloj=()=>Math.min(tandas-1e-7,A.t<1.65?A.t/1.65:1+(A.t-1.65)/periodo);
+  const paso=()=>Math.floor(reloj());
+  const fase=()=>reloj()%1;
   const onda=(q)=>Math.sin(A.t*(torre?3.4:2.8))*(w*.5-13);
   const meta=q=>(seq[q.s].c-1)*w*.28;
-  const lado=q=>q.dx<-.36?-1:q.dx>.36?1:q.dy<-.38?0:null;
+  const lado=q=>q.dx<-.36?-1:q.dx>.36?1:color&&q.dy<-.38?0:null;
   const correcto=q=>ninja?-seq[q.s].s:guia?seq[q.s].s:seq[q.s].c-1;
   const giro=q=>Math.sin(A.t*4.1)*(w*.5-14);
   const cont=(q,val)=>{
@@ -435,7 +442,12 @@ function feria(A){
         }
         if(!q.pulsado)q.cargando=false;
       }else if(banco){
-        if(q.pulso&&q.contador>0){cont(q,q.contador+(q.contador>=3?2:0));q.contador=0;q.ya=true;}
+        if(q.pulso&&q.contador>0){
+          // Cerrar al caer el rayo es más arriesgado que guardar pronto.
+          q.valiente=b.b===0&&fase()>=.73;
+          cont(q,q.contador+(q.contador>=3?2:0)+(q.valiente?1:0));
+          q.contador=0;q.ya=true;
+        }
       }else if(color||guia||ninja){
         const elegido=lado(q);
         if(elegido===null)q.direccion=0;
@@ -642,7 +654,8 @@ function feria(A){
         linea(x+d,34,x+d-5,52,oro,3);linea(x+d-5,52,x+d+5,52,oro,3);linea(x+d+5,52,x+d-3,71,oro,3);
       }
     }
-    g.texto(riesgo?'¡Rayo!':'Cosecha',x,32,riesgo?coral:aqua,11);
+    const bonus=riesgo&&fase()>=.73&&!q.ya&&q.contador;
+    g.texto(bonus?'¡Ahora +1!':riesgo?'¡Rayo!':'Cosecha',x,32,bonus?oro:riesgo?coral:aqua,11);
     r(x-22,81,45,19,'#532538');r(x-20,82,41,15,'#b96034');
     for(const k of [83,92]){r(x-22,k,45,4,'#79333c');r(x-19,k,39,2,oro);}
     for(let k=0;k<Math.min(q.contador,5);k++)g.gema(x+(k-(Math.min(q.contador,5)-1)*.5)*8,76-Math.sin(k)*3,riesgo?coral:oro,6);
@@ -736,11 +749,11 @@ function feria(A){
           const d=w*.72,z=x-d/2;
           r(z-1,118,d+2,6,tinta);r(z,119,d*fase(),4,q.color);
           if(!q.ya){
-            const margen=tambor?[.6,.76]:eco?[.45,.55]:guia?[.5,.66]:faros?[.42,.58]:null;
+            const margen=banco&&b.b===0?[.73,1]:tambor?[.6,.76]:eco?[.45,.55]:guia?[.5,.66]:faros?[.42,.58]:null;
             if(margen)r(z+d*margen[0],119,d*(margen[1]-margen[0]),4,oro);
           }
           if(q.ya){
-            const aviso=q.serie?bien&&q.ultimoCambio>=3?'¡Perfecto!':'¡Bien!':'Otra vez';
+            const aviso=banco&&q.valiente?'¡Rayo +1!':q.serie?bien&&q.ultimoCambio>=3?'¡Perfecto!':'¡Bien!':'Otra vez';
             texto(aviso,x,martillo?129:108,q.serie?aqua:coral,9,w-10);
           }
         }
@@ -758,7 +771,7 @@ juego('campanas','Fuerza de bronce','Mantén para subir el nivel y suelta en el 
 juego('pulso','Gran tambor del río','Cuando el aro dorado coincida con el tambor, toca una vez. El golpe exacto vale tres.','Toca','noche',23,feria);
 juego('fuegos','Código del cielo','Elige la esfera indicada. Izquierda para I, arriba para II, derecha para III. Centra la palanca entre señales.','Elige','noche',24,feria);
 juego('espejos','El espejo del zorro','Mueve la palanca al lado contrario de la flecha. Vuelve al centro antes de la siguiente señal.','Invierte','alba',21,feria,'duelo');
-juego('bancos','La cosecha y el rayo','Guarda antes de que termine el aviso rojo. Si guardas tres o más gemas juntas ganas dos extra.','Guarda','jade',25,feria);
+juego('bancos','La cosecha y el rayo','Guarda antes de que termine el aviso rojo. Tres gemas juntas o más dan +2. En la franja dorada del rayo ganas +1.','Guarda','jade',25,feria);
 juego('eco','Dos ecos','Respeta el primer salto rojo. Toca al empezar el segundo salto, justo cuando aparece «¡Tú!».','Responde','cosmos',21,feria,'duelo');
 juego('sendas','Mensajes del monte','Recuerda en qué puerta apareció la gema. Cuando leas «¡Elige!», señala izquierda o derecha.','Sigue','bosque',21,feria);
 })(K.games.FZ_ARCADE);

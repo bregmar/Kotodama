@@ -671,8 +671,8 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
       if (!ready || locked || cool>0 || window.kPause?.paused) return;
       if (!inZone() && errorLado===Math.sign(Math.cos(ph))) return;
       cool=.22;
-      if (inZone()) { recuperar=false; locked = true; if (ambarListo()) amparo=true; good++; amp = Math.min(.5, amp + .12); C.tone(440 + good * 110, 0, .1, 'sine', .07); st.burst(tassel.getWorldPosition(new TH.Vector3()), ['#fff', '#8ee39f'], 8, { spd: 2, size: .3 }); act(mon, 'jump', .6);
-        if (good >= 3) { good = 0; rings++; ring = 1; C.sfx.fan(); [0, .05, .1].forEach((d, k) => C.tone([523, 784, 1047][k], d, 1.4, 'sine', .08)); st.burst(bellG.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 26, { spd: 4 }); act(mon, 'cheer', 1.2); } }
+      if (inZone()) { recuperar=false; locked = true; if (ambarListo()) amparo=true; good++; st.toma?.punto?.(0,'Toque '+good+'/3',3); amp = Math.min(.5, amp + .12); C.tone(440 + good * 110, 0, .1, 'sine', .07); st.burst(tassel.getWorldPosition(new TH.Vector3()), ['#fff', '#8ee39f'], 8, { spd: 2, size: .3 }); act(mon, 'jump', .6);
+        if (good >= 3) { good = 0; rings++; ring = 1; st.toma?.punto?.(0,count(rings, 'campanada'),6); C.sfx.fan(); [0, .05, .1].forEach((d, k) => C.tone([523, 784, 1047][k], d, 1.4, 'sine', .08)); st.burst(bellG.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 26, { spd: 4 }); act(mon, 'cheer', 1.2); } }
       else if(amparo){errorLado=Math.sign(Math.cos(ph));amparo=false;seguro=.54;C.tone(420,0,.09,'sine',.06);} else { errorLado=Math.sign(Math.cos(ph)); recuperar=true; good = Math.max(0, good - 1); amp = Math.max(.12, amp - .1); C.tone(180, 0, .12, 'sine', .07); } upd(); };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(20); await C.countdown(); ready = true;
     await F.runLoop(st, (t, dt) => { ajustar(); ck.set(Math.min(20,t)); ready=t<20;
@@ -802,11 +802,14 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'En la fue
           st.burst(sp[want].position.clone(),['#9fd8ff','#fff'],11,{spd:1.7,size:.22});
           await st.tween(170,k=>{ladle.rotation.x=1.1*(1-k);});
           sirviendo=false; retorno=1;
+          st.toma?.punto?.(0,'Paso '+ok+'/18',4);
           act(mon,'wave',.8);
         }
         const seqPos = ok % 6; want = SEQ[seqPos]; if (seqPos === 0) { laps++;
           const perfect = miss === priorMiss;
           if (perfect) clean++;
+          st.toma?.punto?.(0,perfect?'Ritual perfecto':'Ritual '+laps+'/3',6);
+          if(laps===3)st.toma?.cerrar?.(290);
           priorMiss = miss;
           sI.forEach(e => { e.classList.remove('on'); e.classList.add('done'); });
           C.sfx.coin(3); act(mon, 'cheer', 1.2);
@@ -974,8 +977,8 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En el
           const instante = Math.max(0,dt-(p.t-p.dur));
           const cesta = LX[lane] + (inicio-LX[lane])*Math.exp(-13*instante);
           const hit = Math.abs(cesta - LX[p.tl]) < .6;
-          if (hit && p.kind === 'spark') { stun = .9; if (pts > 0) lost++; pts = Math.max(0, pts - 1); C.tone(140, 0, .25, 'sine', .1); act(mon, 'fall', 1); st.burst(p.o.position.clone(), ['#a0703a', '#fff'], 14, { spd: 3 }); }
-          else if (hit) { const g = p.kind === 'gold' ? 2 : 1; caught++; if (g === 2) gold++; pts += g; C.sfx.coin(g); st.burst(p.o.position.clone(), p.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#fff', '#ffc0d0'], 16, { spd: 2.5 }); if (p.kind === 'gold') act(mon, 'cheer', .8); }
+          if (hit && p.kind === 'spark') { st.toma?.punto?.(0,'¡Espinas!',2); stun = .9; if (pts > 0) lost++; pts = Math.max(0, pts - 1); C.tone(140, 0, .25, 'sine', .1); act(mon, 'fall', 1); st.burst(p.o.position.clone(), ['#a0703a', '#fff'], 14, { spd: 3 }); }
+          else if (hit) { const g = p.kind === 'gold' ? 2 : 1; caught++; if (g === 2) gold++; pts += g; st.toma?.punto?.(0,g===2?'Moneda +2':'Mochi +1',3+g); C.sfx.coin(g); st.burst(p.o.position.clone(), p.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#fff', '#ffc0d0'], 16, { spd: 2.5 }); if (p.kind === 'gold') act(mon, 'cheer', .8); }
           retirar(p); tg.set(0, count(caught, 'captura') + ' · ' + count(pts, 'punto')); tg.place(); } }
       for (let k = puffs.length - 1; k >= 0; k--) if (puffs[k].done) puffs.splice(k, 1);
       const first = puffs.reduce((a, b) => !a || b.dur - b.t < a.dur - a.t ? b : a, null);
@@ -1097,6 +1100,10 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       casillas[r].textContent=KN[cur];
       casillas[r].className=picked===cur?'acierto':'repaso';
       mon.userData.mood?.(picked===cur?'smile':'wow',.76);
+      if(r===rounds-1){
+        st.toma?.punto?.(0,picked===cur?'¡Coincide!':'Era el '+(cur+1),5);
+        st.toma?.cerrar?.(430);
+      }
       if (picked === cur) { review.delete(cur); got++; nums.btns[cur].className = 'ok'; C.sfx.coin(2); act(mon, 'jump', .7); const d = drawers[cur], z0 = d.position.z; st.burst(d.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); await st.tween(200, e => d.position.z = z0 + e * .4); await st.tween(200, e => d.position.z = z0 + .4 - e * .4); }
       else {
         review.delete(cur); review.add(cur);
@@ -1523,7 +1530,7 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
       if(fresco) cadena=0;
       items.push({ o, flower, fresco, pad: pd, t: 0, life: (flower ? 2.6 : 2.5) - Math.min(.7, t * .03) + (fresco ? (st.edicion==='s:bonsai' ? 1.6 : .8) : 0) }); return true; };
     const snip = (it) => { if(it.dead || done || window.kPause?.paused) return; it.dead = true; if (it.flower) { cadena=0; oops++; st.grada?.dar(0,'pena'); C.sfx.lose(); act(mon, 'fall', 1); st.burst(it.o.position.clone(), ['#ffb3c8', '#fff'], 14, { spd: 2 }); guardar(it.o,true); }
-      else { cadena++; cut++; C.tone(1400, 0, .05, 'square', .04); C.tone(900, .05, .06, 'square', .04); st.burst(it.o.position.clone(), ['#9be37a', '#fff'], 10, { spd: 2.5, size: .3 }); if (cut % 4 === 0) act(mon, 'cheer', .8); const o = it.o, p0 = o.position.clone(), sx = rnd(-1, 1);
+      else { cadena++; cut++; st.toma?.punto?.(0,count(cut,'brote'),cadena>=3?5:3); C.tone(1400, 0, .05, 'square', .04); C.tone(900, .05, .06, 'square', .04); st.burst(it.o.position.clone(), ['#9be37a', '#fff'], 10, { spd: 2.5, size: .3 }); if (cut % 4 === 0) act(mon, 'cheer', .8); const o = it.o, p0 = o.position.clone(), sx = rnd(-1, 1);
         st.tween(600, e => { o.position.set(p0.x + sx * e, p0.y + Math.sin(e * Math.PI) * .4 - e * 1.2, p0.z + e * .5); o.rotation.z = e * 6; }).then(()=>guardar(o,false)); if (SC) { SC.g.visible = true; SC.g.position.copy(p0).add(new TH.Vector3(.12, -.05, .45)); SC.g.rotation.set(-.2, 0, .5); scT = .3; } } upd(); };
     // El aro salta al brote más cercano en la dirección elegida. Incluye las
     // flores. El tamaño y la caducidad son iguales al apuntar con el dedo.
@@ -1826,6 +1833,8 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Signo ' + (k + 1) + '/' + KJ.length, q > .7);
       if (done.length !== strokes.length) { partial = done.length; break; }
       sello=1; paint();
+      st.toma?.punto?.(0,ch+' · '+mean,6);
+      if(k===KJ.length-1)st.toma?.cerrar?.(240);
       mon.userData.mood?.(q>.7?'smile':'focus',1.15);
       complete++; tg.set(0, `${BI} ${complete}/5`); tg.place(); const nS = q > .75 ? 3 : q > .5 ? 2 : 1; cap.innerHTML = `${ch} = <b>${mean}</b> ${PA ? [0, 1, 2].map(k => PA.ICO.star(k < nS)).join('') : nS+' de 3'}`; if (K.speak) try { K.speak(rd, 'ja'); } catch (e) { } act(mon, q > .5 ? 'cheer' : 'wave', 1.2); if (q > .5) C.sfx.coin(2); await sleep(1300); }
     const iTick = st.upd.indexOf(tick); if (iTick >= 0) st.upd.splice(iTick, 1); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, premio, mon, (avg - .35) / .5, `${complete}/${KJ.length} kanji completos${partial ? ' · ' + partial + (partial === 1 ? ' trazo' : ' trazos') + ' del siguiente' : ''}`); } };
@@ -1920,6 +1929,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
           recovery = false;
           const gain = Math.min(2, 100 - teaL);
           teaL += gain; saved += gain;
+          st.toma?.punto?.(0,'Té al '+Math.round(teaL)+' %',4);
           st.grada?.dar(0,gain?'triunfo':'alegria');
           if (gain>0) { C.sfx.coin(1); recuperado=.92; }
           mon.userData.mood?.('smile',.7);

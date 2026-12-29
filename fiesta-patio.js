@@ -538,6 +538,10 @@ async function partida(ss){
           const f=fichas[q.i],h=dibujar(f.ctx,q,bg);
           rotulo(f,q,h);
           if(!viejo&&q.choque){
+            if(r===2){
+              st.toma?.punto?.(q.i,'Último tiro',q.puntos>0?5:2);
+              if(Q.every(j=>j.choque))st.toma?.cerrar?.(460);
+            }
             if(!q.cpu||reserva===0){
               C.tone(h.oro?165:120,0,.18,'triangle',.112,56);
               K.noise?.(0,.17,.052,370);

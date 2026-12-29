@@ -200,9 +200,6 @@
 
 /* La última jugada. El dorado del marco pasa al color del cartucho,
    mientras el marcador sigue mostrando los puntos de cada fotograma. */
-.fxa[data-m=repeticion]{
-  background:radial-gradient(ellipse at 50% 47%,#402a71 8%,#161130 74%,#0a0920);
-}
 .fxa[data-m=repeticion] .fxa-filo{
   box-shadow:0 0 0 2px #160e2a,0 0 0 4px var(--destello),0 0 0 6px #4d396a,0 6px 18px #07041b;
 }
@@ -249,3 +246,35 @@
   .fxa .fxa-prota{animation:fxa-aparece .38s cubic-bezier(.2,1.4,.6,1)}
 }
 @keyframes fxa-aparece{from{transform:scale(.65) rotate(-10deg);opacity:0}}
+
+/* El marco de la repetición comparte los tonos del cartucho. Sobre los
+   márgenes caben las ondas del puerto y el título. */
+.fxa[data-m=repeticion]{--cielo:#45205c;
+  background:radial-gradient(ellipse at 50% 47%,var(--cielo) 8%,#161130 74%,#0a0920)}
+.fxa[data-m=repeticion]:is([data-clima=puerto],[data-clima=jade]){--cielo:#10647a}
+.fxa[data-m=repeticion]:is([data-clima=nieve],[data-clima=noche]){--cielo:#374489}
+.fxa[data-m=repeticion][data-clima=bosque]{--cielo:#166958}
+.fxa[data-m=repeticion][data-clima=alba]{--cielo:#943657}
+@media(orientation:portrait) and (min-height:780px){
+  .fxa[data-m=repeticion] .fxa-galeria{
+    position:relative;isolation:isolate;padding:0;
+    background:linear-gradient(0deg,#140f36 1%,transparent 48%)
+  }
+  .fxa[data-m=repeticion] .fxa-galeria::before{
+    content:"";position:absolute;inset:0;z-index:-1;opacity:.46;
+    background:repeating-radial-gradient(circle at 50% 100%,transparent 0 6px,var(--destello) 7px 8px,transparent 9px 12px) 0 0/50px 25px;
+    mask-image:linear-gradient(transparent 62%,#000 100%)
+  }
+  .fxa[data-m=repeticion] .fxa-galeria canvas{
+    background:radial-gradient(ellipse at 50% 95%,#110c33 20%,transparent 22%);
+    height:clamp(66px,12vh,131px)
+  }
+  .fxa[data-m=repeticion] .fxa-pista{
+    display:flex;gap:.7em;align-items:center;justify-content:center;width:100%;
+    border-block:1px solid #ffffff28;background:#100b2c80;color:#fff5cd;padding:12px
+  }
+  .fxa[data-m=repeticion] .fxa-pista::before,.fxa[data-m=repeticion] .fxa-pista::after{
+    content:"";width:1em;aspect-ratio:1;background:var(--destello);
+    clip-path:polygon(38% 0,62% 0,62% 25%,75% 25%,75% 38%,100% 38%,100% 62%,75% 62%,75% 75%,62% 75%,62% 100%,38% 100%,38% 75%,25% 75%,25% 62%,0 62%,0 38%,25% 38%,25% 25%,38% 25%)
+  }
+}
