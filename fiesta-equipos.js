@@ -241,7 +241,26 @@ EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement
   // En tres contra uno los contadores miden cosas distintas.
   // La condición del juego decide quién gana, nunca el número mayor.
   const cards = el.querySelectorAll('.fq-sc');
+  const tantos=[0,0];
+  if (S0.st?.grada) cards.forEach((card,t)=>{
+    const hueco=card.querySelector('i');
+    hueco.classList.add('fq-caras');
+    hueco.textContent='';
+    for(const i of [...S0.teams[t]].reverse()) S0.st.grada.colocar(i,hueco);
+  });
+  const reaccion=(t,v)=>{
+    const puntos=parseInt(v,10);
+    if(!S0.st?.grada || !Number.isFinite(puntos) || puntos===tantos[t]) return;
+    // «En pie» cuenta supervivientes, no puntos. El impacto se indica
+    // directamente sobre el corredor, no sobre los tres compañeros.
+    if(!(G.FZ_CURM===TEAM.kanabo&&t===0)){
+      const gesto=puntos<tantos[t]?'pena':puntos-tantos[t]>=2?'triunfo':'alegria';
+      for(const i of S0.teams[t]) S0.st.grada.dar(i,gesto);
+    }
+    tantos[t]=puntos;
+  };
   const finish = (win, reason) => {
+    S0.teams.forEach((lista,t)=>lista.forEach(i=>S0.st?.grada?.dar(i,win<0?'atento':t===win?'triunfo':'pena')));
     const jornada=jornadas.get(S0.st?.s);
     if(jornada) {
       const vs = win===1 ? [1,0] : [0,1];
@@ -259,7 +278,7 @@ EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement
       else if (win === t) sm[t].textContent = reason;
     });
   };
-  return { finish, set: (t, v, sub) => { const s = String(v); if (bs[t].textContent !== s) { bs[t].textContent = s; bs[t].classList.remove('pop'); void bs[t].offsetWidth; bs[t].classList.add('pop'); } if (sub != null && sm[t].textContent !== sub) sm[t].textContent = sub; }, el, rm: () => el.remove() }; };
+  return { finish, set: (t, v, sub) => { reaccion(t,v); const s = String(v); if (bs[t].textContent !== s) { bs[t].textContent = s; bs[t].classList.remove('pop'); void bs[t].offsetWidth; bs[t].classList.add('pop'); } if (sub != null && sm[t].textContent !== sub) sm[t].textContent = sub; }, el, rm: () => el.remove() }; };
 // controles: un botón grande por persona (label sin emojis); devuelve { off, el: {i: elemento} }
 EQ.tapPads = (pl, onTap, label = '¡TOCA!') => { const C = G.FZK, box = document.createElement('div'); box.className = 'fz-pads'; const hs = pl.map((p, i) => i).filter(i => pl[i].kind === 'human'); const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']], el = {};
   hs.forEach((i, k) => { const [x, y] = cs[k]; const d = document.createElement('div'); d.className = `fz-pad tap ${x} ${y}`; d.style.setProperty('--c', C.COLS[i]); d.innerHTML = `<b>${esc(typeof label === 'function' ? label(i) : label)}</b><img src="${C.pjCut && pl[i].c.pj ? C.pjCut(pl[i].c.pj) : C.img(pl[i].c)}" alt="">`; box.appendChild(d); el[i] = d;

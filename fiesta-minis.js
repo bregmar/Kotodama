@@ -41,7 +41,7 @@ const clock = secs => {
 // existente conserva tanto el espacio del marcador como la zona de toque.
 const tiras=new Set('neko kitsune kappa ryu hakuryu komaa komaun tengu inoshishi zumian raijin geisha fenix grulla monje buda samurai kodama'.split(' '));
 const estadosCara={reposo:0,atento:1,alegria:2,pena:3,susto:4,triunfo:5};
-G.FZ_MEDALLON=(img,pj)=>{
+G.FZ_MEDALLON=(img,pj,jugador)=>{
   if(!img||!tiras.has(pj)||window.localStorage?.kFzVida==='0')return;
   const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const tira=new Image();
@@ -50,6 +50,8 @@ G.FZ_MEDALLON=(img,pj)=>{
     if(gesto===actual)return;
     const anterior=actual;
     actual=gesto;
+    if (jugador?.kind==='human' && (gesto==='pena'||gesto==='alegria'||gesto==='triunfo'))
+      K.VOZ?.jugada?.(pj,gesto!=='pena');
     if(!lista)return;
     img.style.objectPosition=((estadosCara[gesto]||0)*20)+'% 50%';
     if(!quieto&&anterior&&gesto!=='reposo'&&gesto!=='atento'){
@@ -75,6 +77,122 @@ G.FZ_MEDALLON=(img,pj)=>{
   return poner;
 };
 
+// Una ficha por plaza y partida. Las señales proceden de la lógica del
+// minijuego. Ningún retrato lee el marcador, consume azar ni controla el reloj.
+G.FZ_GRADERIA=(st,juego,pl)=>{
+  if (!pl?.length || window.localStorage?.kFzVida==='0') return;
+  const clave=lista=>Object.keys(lista||{}).find(id=>lista[id]===juego);
+  const grupo=clave(MINI), duelo=clave(G.FZ_DUEL), equipo=clave(G.FZ_TEAM), solo=clave(G.FZ_SOLO);
+  // Estos seis ya tienen retrato propio. Arcade usa su atlas de píxeles.
+  if ((!grupo&&!duelo&&!equipo&&!solo)||['patio','sumo','shinkansen','yukigassen','kendama','somen'].includes(grupo)) return;
+  const etiqueta=(grupo&&!['bola','carritos','daruma','caballitos','ojos','matcha'].includes(grupo))||
+    (duelo&&!['avion','cuerda','hane','otoshi'].includes(duelo));
+  const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const mesa=G._fz?.()?.pl;
+  const fichas=pl.map((p,i)=>{
+    const plaza=mesa?.indexOf(p);
+    return {pj:p.c?.pj,color:X().COLS[plaza>=0?plaza:i],humano:p.kind==='human',
+      gesto:'reposo',base:'reposo',queda:0,pulso:0};
+  });
+  let fila;
+  function mostrar(f,gesto) {
+    if (f.gesto===gesto) return;
+    f.gesto=gesto;
+    if(!quieto && gesto!=='reposo' && gesto!=='atento') f.pulso=.36;
+    f.cambiar?.(gesto);
+    if (f.humano && (gesto==='triunfo'||gesto==='alegria'||gesto==='pena'))
+      K.VOZ?.jugada?.(f.pj,gesto!=='pena');
+  }
+  // Separar el estado sostenido (p. ej. esperar el golpe) de un acierto
+  // puntual. Al terminar el acento vuelve al estado más reciente.
+  function fase(i,gesto) {
+    const f=fichas[i];
+    if (!f||f.base===gesto) return;
+    f.base=gesto;
+    if (!f.queda) mostrar(f,gesto);
+  }
+  function dar(i,gesto) {
+    const f=fichas[i];
+    if (!f || (f.queda && gesto==='atento')) return;
+    f.queda=gesto==='triunfo'?1.38:gesto==='atento'?.54:1.04;
+    mostrar(f,gesto);
+  }
+  const tick=(_,dt)=>{
+    for (const f of fichas) {
+      if (f.pulso) f.pulso=Math.max(0,f.pulso-dt);
+      if (!f.queda) continue;
+      f.queda=Math.max(0,f.queda-dt);
+      if (!f.queda) mostrar(f,f.base);
+    }
+  };
+  function colocar(i,el,existente) {
+    const f=fichas[i];
+    if (!f||!tiras.has(f.pj)) return;
+    if (!f.foto) {
+      const foto=existente||document.createElement('img');
+      if (!existente) {
+        foto.className='fz-mini-cara'; foto.alt=''; foto.src=X().pjCut(f.pj);
+      }
+      foto.style.setProperty('--col',f.color);
+      f.cambiar=G.FZ_MEDALLON(foto,f.pj);
+      f.foto=foto;
+      f.cambiar?.(f.gesto);
+    }
+    // Un rótulo que sustituye su HTML reutiliza la misma imagen.
+    if (el && f.foto.parentNode!==el) el.prepend(f.foto);
+  }
+  function pintar(ctx,i,x,y,d,color,gesto) {
+    const f=fichas[i];
+    if (!f||!tiras.has(f.pj)) return false;
+    fase(i,gesto);
+    if (!f.tira) {
+      f.tira=new Image();
+      f.tira.src='img/fiesta/gestos458/'+f.pj+'.webp';
+    }
+    const lado=f.tira.naturalHeight;
+    if (!f.tira.complete||!lado||f.tira.naturalWidth!==6*lado) return false;
+    const r=d*.435;
+    ctx.save(); ctx.translate(x,y);
+    if (f.pulso) {
+      const impulso=Math.sin(Math.PI*f.pulso/.36);
+      ctx.rotate((f.gesto==='pena'?-.085:.064)*impulso);
+      ctx.translate(0,d*(f.gesto==='pena'?.024:-.036)*impulso);
+    }
+    ctx.beginPath(); ctx.arc(0,d*.05,r,0,Math.PI*2);
+    ctx.fillStyle=color; ctx.fill(); ctx.strokeStyle='#fff1c5'; ctx.lineWidth=d*.048; ctx.stroke();
+    // El cuello termina en el borde del aro. Orejas, cuernos y
+    // penachos pueden sobresalir sin cortar la silueta superior.
+    ctx.beginPath();ctx.arc(0,d*.05,r,0,Math.PI);
+    ctx.lineTo(-d*.5,-d*.5);ctx.lineTo(d*.5,-d*.5);ctx.closePath();ctx.clip();
+    ctx.drawImage(f.tira,lado*estadosCara[f.gesto],0,lado,lado,-d/2,-d/2,d,d);
+    ctx.restore();
+    return true;
+  }
+  function marca(i,texto) {
+    if (!fila) {
+      fila=document.createElement('div');
+      fila.className='fz-grada';
+      document.getElementById('fzov').append(fila);
+      fichas.forEach((f,k)=>{
+        const hueco=document.createElement('span');
+        hueco.style.setProperty('--c',f.color);
+        f.marca=document.createElement('b');
+        hueco.append(f.marca); fila.append(hueco); colocar(k,hueco);
+      });
+    }
+    const b=fichas[i].marca;
+    if (b.textContent!==texto) b.textContent=texto;
+  }
+  const api={colocar,dar,fase,pintar,marca,etiqueta};
+  st.grada=G.FZ_GESTOS=api;
+  st.upd.push(tick);
+  st.cierresMini.add(()=>{
+    fila?.remove();
+    if(st.grada===api) delete st.grada;
+    if(G.FZ_GESTOS===api) delete G.FZ_GESTOS;
+  });
+};
+
 // marcador por jugador (etiqueta HTML flotante sobre un objeto 3D)
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
@@ -96,7 +214,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
       const foto=document.createElement('img');
       foto.className='fz-mini-cara';foto.alt='';
       foto.src=X().pjCut(pj);
-      const mostrar=G.FZ_MEDALLON(foto,pj);
+      const mostrar=G.FZ_MEDALLON(foto,pj,p);
       ficha=caras[i]={foto,mostrar};
     }
     if(!ficha.mostrar)return;
@@ -108,6 +226,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     anterior[i] = html;
     const el = els[i];
     el.innerHTML = html;
+    if (html!=='' && html!=null && st.grada?.etiqueta && !el.classList.contains('fz-tkj')) st.grada.colocar(i,el);
     if (!acumula || cls === 'big') return;
     const texto = el.textContent.trim();
     const total = texto.match(/^[^0-9+−-]*(\d{1,5})(?:\s*(?:pts?|puntos?))?$/i);
@@ -543,6 +662,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       // provocaba que la siguiente válvula llegara antes para la CPU.
       p.pulsaciones = (p.pulsaciones || 0) + 1;
       p.taps += p.cargada ? 3 : 1;
+      if(p.cargada || p.pulsaciones%10===0) st.grada?.dar(i,p.cargada?'triunfo':'alegria');
       if (p.cargada) { p.cargada = false; p.valvula = 0; }
       // Una bocanada por pulsación. La aguja y la lona conservan el
       // volumen entre ciclos, incluso cuando el último queda a medias.
@@ -564,6 +684,11 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } }
         // Cada diez bombeos se cierra un ciclo. No se revela el tamaño de los demás.
         const ciclo = p.pulsaciones ? (p.pulsaciones - 1) % 10 + 1 : 0;
+        if(st.grada && p.ciclo!==ciclo){
+          p.ciclo=ciclo;
+          st.grada.marca(i,ciclo+'/10');
+          st.grada.fase(i,ciclo>7?'atento':'reposo');
+        }
         p.valvula = Math.max(0, (p.valvula || 0) - dt);
         pulso(i, p.cargada ? '¡Aire! ×3 · ' + p.taps : p.valvula ? '¡Aire! ' + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.cargada || p.valvula ? 'acierto' : 'toca', ciclo / 10);
         p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
@@ -716,6 +841,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       if (safe[nl] === s) {
         // Dos o tres saltos limpios afianzan al trepador en la rama actual.
         p.limpios = (p.limpios || 0) + 1;
+        st.grada?.dar(i,p.limpios===((st.edicion==='g:arbol')?2:3)?'triunfo':'alegria');
         if (p.limpios === ((st.edicion==='g:arbol') ? 2 : 3)) {
           p.ancla = true; p.mon.userData.mood?.('smile', .52);
           st.burst(p.mon.getWorldPosition(new TH.Vector3()), ['#fffadd','#ffbe45'],8,{spd:1.25,life:380,size:.18});
@@ -723,7 +849,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         }
         p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else {
-        p.limpios = 0; p.salvo = p.ancla; p.mon.userData.mood?.(p.salvo?'wow':'sad',.6); p.ancla = false;
+        p.limpios = 0; p.salvo = p.ancla; st.grada?.dar(i,p.salvo?'susto':'pena'); p.mon.userData.mood?.(p.salvo?'wow':'sad',.6); p.ancla = false;
         p.busy = .5; p.stun = p.salvo ? .52 : 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; if (!p.salvo) { p.lv = Math.max(0,p.lv-1); p.side = safe[p.lv]; } p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
     let activo = false;
     const off = pads2(S0.pl, (i, s) => activo && hop(i, s));
@@ -1198,6 +1324,7 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
           state === 'open' ? 'Quieto' : Math.ceil(GOAL+p.z) + ' m';
         if (p.indicacion === indicacion) return;
         p.indicacion = indicacion; ids.set(i, indicacion);
+        st.grada?.fase(i,p.done!=null?'triunfo':p.stone>0?'pena':peligro?'susto':state==='warn'?'alegria':'atento');
         if (botones[i]) botones[i].querySelectorAll('button').forEach((btn, j) => {
           const activo = p.done == null && p.stone <= 0 && (j ? state === 'closed' : peligro);
           btn.style.outline = activo ? '4px solid #ffed8d' : '';

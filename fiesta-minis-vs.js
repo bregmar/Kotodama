@@ -498,6 +498,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
     });
     const marcar=(i,r)=>{
       barras[i].puntos.innerHTML='<span>Vuelo '+(r+1)+'/3 · <strong>'+P[i].pts+' pts</strong></span>';
+      st.grada?.colocar(i,barras[i].puntos.firstElementChild);
       if (aire) barras[i].puntos.append(barras[i].viento);
     };
     const off = vsPads(S0, [{ t: ICO('plane') || 'Lanzar' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
@@ -588,6 +589,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
         P.forEach((p, i) => { const d = Math.abs(p.error); const s = valorPapel(d);
           p.extra=aire?ecoPapel(p.hit,s):0;
           p.hit = s; p.pts += s+p.extra; marcar(i,r);
+          st.grada?.dar(i,s>=3?'triunfo':s?'alegria':'pena');
           if (s >= 3) act(p.mon, 'cheer', 1.4); });
         if (aire) P.forEach(p=>{p.remolino.visible=false;});
         G.FZ_OIDO?.marcador?.(P, 'pts');
@@ -719,7 +721,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Lanza frijoles al on
           if (k !== 0) return;
           if (target) W.pending = false;
           if (target === 'oni') {
-            W.kind = 'hit'; W.hitT = 0; p.pts++; p.limpias = (p.limpias || 0) + 1;
+            W.kind = 'hit'; W.hitT = 0; p.pts++; st.grada?.dar(i,'alegria'); p.limpias = (p.limpias || 0) + 1;
             // Golpe de madera y dos notas cortas en la escala pentatónica.
             const note = W.col === 'ao' ? 587 : 784;
             C.tone(234, 0, .09, 'triangle', .08, 92);
@@ -735,7 +737,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Lanza frijoles al on
             W.kind = 'sad'; W.hitT = 0;
             const loss = pierdeOni(p);
             p.limpias = 0;
-            p.pts -= loss; p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9);
+            p.pts -= loss; p.stun = .8; st.grada?.dar(i,'pena'); C.sfx.lose(); act(p.mon, 'fall', .9);
             tags.set(i, (loss ? '−' + loss : 'Bloqueo') + ' · ' + p.pts);
           } else {
             // Un tiro al vacío rompe la cadena. El amuleto ya obtenido
@@ -991,6 +993,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
         if (p.label.textContent !== texto || p.label.dataset.fase !== fase) {
           aviso(i,texto,fase);
           p.label.textContent=texto; p.label.dataset.fase=fase;
+          st.grada?.fase(i,t<p.salvado?'triunfo':fase==='alto'?'susto':fase==='ya'?'atento':'alegria');
         }
         p.piv.rotation.z = -p.a * .9; p.mon.userData.lean = p.a * .3;
         const tilt = Math.round(50 + Math.max(-1, Math.min(1, p.a)) * 50);
@@ -1162,7 +1165,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '鮨', noDress: true, d: 'Sirve el pedido e
     P.forEach(p => newBoard(p)); showOrd(); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const pen = (i) => { const v = P[i].mon.getWorldPosition(new TH.Vector3()).setY(2.4).project(st.cam), r = G.FZK.localRect(st.r.domElement); const d = document.createElement('div'); d.className = 'fzsu-pen'; d.textContent = '−' + String(P[i].stun).replace('.', ',') + ' s'; d.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; d.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; ov().appendChild(d); setTimeout(() => d.remove(), 1300); };
     let run = false, spawnT = 0, tb = 0, extra = null;
-    const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.got = 0; p.done++; p.pts = p.done; G.FZ_OIDO?.marcador?.(P, 'done'); C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
+    const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.got = 0; p.done++; p.pts = p.done; st.grada?.dar(i,'triunfo'); G.FZ_OIDO?.marcador?.(P, 'done'); C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
       const a = b.g.position.clone(), z = new TH.Vector3((i ? 1 : -1) * .9, 1.75, -6.2); tags.set(i, `${ICO('geta')} ¡Tabla ${p.done}!`); tags.place();
       await st.tween(650, (k) => { b.g.position.lerpVectors(a, z, k); b.g.position.y += Math.sin(k * Math.PI) * 2.2; b.g.rotation.y = k * Math.PI * 2; });
       // Solo al completar la comanda. No alterar el reloj ni las señales de juego.
@@ -1193,13 +1196,13 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '鮨', noDress: true, d: 'Sirve el pedido e
       }
       const p = P[i]; if (!run || p.stun > 0 || p.cool > 0 || !p.board || p.got >= p.board.o.length) return; p.cool = .3; const pl = enAro(p); act(p.mon, 'jump', .5);
       if (!pl) { C.tone(220, 0, .06, 'sine', .03); return; } pl.userData.taken = true; const v = pl.userData.v, b = p.board;
-      if (v === b.o[p.got]) { const k = p.got++, s = b.slots[k], piece = pl.children[2].clone(); C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
+      if (v === b.o[p.got]) { st.grada?.dar(i,'alegria'); const k = p.got++, s = b.slots[k], piece = pl.children[2].clone(); C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
         const from = pl.position.clone().setY(1.1), to = new TH.Vector3(); s.sl.getWorldPosition(to); pl.children[2].visible = false; sc.add(piece); piece.position.copy(from); piece.scale.setScalar(1.25);
         st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => recoger(p,pl));
         const landed = st.tween(380, (q) => { piece.position.lerpVectors(from, to, q); piece.position.y += Math.sin(q * Math.PI) * 1.1; piece.scale.setScalar(1.25 - q * .25); }).then(() => { if (p.board !== b) { sc.remove(piece); return; } sc.remove(piece); s.sl.remove(s.gh); piece.position.set(0, 0, 0); piece.scale.setScalar(1); s.sl.add(piece); });
         // La tabla sólo parte cuando la última pieza ha aterrizado.
         showOrd(); if (p.got >= b.o.length) p.delivery = landed.then(() => deliver(i)); }
-      else { p.stun = p.got >= 2 ? 1.4 : 2; C.sfx.lose(); act(p.mon, 'fall', 1.2); pen(i); tags.set(i, `¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);
+      else { p.stun = p.got >= 2 ? 1.4 : 2; st.grada?.dar(i,'pena'); C.sfx.lose(); act(p.mon, 'fall', 1.2); pen(i); tags.set(i, `¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);
         const v0 = pl.position.clone(); st.tween(700, (q) => { pl.position.set(v0.x + (i ? 1 : -1) * q * 1.6, v0.y + Math.sin(q * Math.PI) * 1.2 - q * q * 1.1, v0.z + q * .4); pl.rotation.z = q * 6; }).then(() => recoger(p,pl)); } };
     const off = vsPads(S0, [{ t: ICO('hashi') || 'Atrapar' }], grab), aviso = G.FZ_AVISO_DUELO(S0);
     if (VP()) P.forEach((p, i) => { const r = p.ring; r.material = new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .85 }); r.geometry = new TH.TorusGeometry(.6, .035, 8, 48); const gl = mesh(new TH.RingGeometry(.4, .62, 48), new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .18, depthWrite: false, side: 2 })); gl.rotation.x = -Math.PI / 2; gl.position.set(p.x, .9, ZR); sc.add(gl); });
@@ -1437,6 +1440,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
         p.g.rotation.y += dt * (8 + p.spin * 30); const wob = Math.max(0, .35 - p.spin) * 1.6;
         p.g.rotation.z = Math.sin(t * 9) * wob; p.g.rotation.x = Math.cos(t * 9) * wob; p.g.position.set(p.x, .52, p.z);
         const pct = (giroVisible(p) / 10).toFixed(1);
+        st.grada?.fase(i,Math.hypot(p.x,p.z)>R*.86?'susto':pct<32?'pena':'atento');
         tags.set(i, `${ICO('koma')} ${pct}%${Math.hypot(p.x, p.z) > R * .86 ? ' · Borde' : ''}`);
         p.g.userData.fx && p.g.userData.fx(p.spin, t);
       });

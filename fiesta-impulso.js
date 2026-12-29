@@ -232,7 +232,10 @@ function pistaVisual(g,s,p,fondo,ancho,alto,calma,demo){
   texto(msg,cx,h*.22,tam,accion==='Suelta'||p.aviso?oro:'#86fff3','center',anchoMsg-7);
   if(!demo){
     caja(6,6,Math.min(w*.45,167),24,10,'#171537e8');
-    oval(19,18,9,9,a);texto(p.i+1,19,18,13);
+    const gesto=p.fin?'triunfo':p.aviso?(p.aire?p.racha?'triunfo':'alegria':'pena'):p.boton?'atento':'reposo';
+    if(!G.FZ_GESTOS?.pintar(g,p.i,19,18,24,a,gesto)){
+      oval(19,18,9,9,a);texto(p.i+1,19,18,13);
+    }
     texto(p.nombre,33,18,14,crema,'left',Math.min(80,w*.205));
     texto(p.fin?p.fin.toFixed(2)+' s':Math.floor(p.x)+' m',w-11,18,16,crema,'right');
   }

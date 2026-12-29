@@ -339,9 +339,12 @@ function escena(cv,demo=false,ligero=false){
       const equipo=p.grupo<0?'':p.grupo?'Azul':'Rojo';
       const empate=gana&&(equipos?ganador.win===-1:ganador.sc[0]===ganador.sc[1]);
       const nombre=gana?empate?'¡Empate!':'¡Victoria!':'J'+(i+1)+' '+p.nombre;
-      texto(nombre,x+9,y+banda*(vertical?.36:.5),z,gana?oro:col,'left',ancho*.55);
+      const gesto=gana&&!empate?'triunfo':p.nota>0?(p.rotulo==='Fuera'?'pena':p.tiro?.central?'triunfo':'alegria'):p.tiro?'atento':'reposo';
+      const diam=Math.min(ancho*.21,banda*.82);
+      const margen=G.FZ_GESTOS?.pintar(g,i,x+8+diam*.5,y+banda*.5,diam,col,gesto)?diam:0;
+      texto(nombre,x+9+margen,y+banda*(vertical?.36:.5),z,gana?oro:col,'left',ancho*.55-margen);
       texto(p.puntos,x+ancho-11,y+banda*.5,z*1.38,crema,'right',ancho*.3);
-      if(vertical)texto(equipo||'Racha '+p.racha+'/3',x+9,y+banda*.73,z*.78,p.grupo===1?'#71e5ff':p.grupo===0?'#ffb3ac':crema,'left',ancho*.62);
+      if(vertical)texto(equipo||'Racha '+p.racha+'/3',x+9+margen,y+banda*.73,z*.78,p.grupo===1?'#71e5ff':p.grupo===0?'#ffb3ac':crema,'left',ancho*.62-margen);
       if(!vertical&&equipo)texto(equipo,x+ancho*.68,y+banda*.5,z*.84,p.grupo?'#74daff':'#ffb3ac','center',ancho*.19);
     });
   }

@@ -3766,6 +3766,7 @@ const minOn = (on, M, practica=false) => {
     G.FZ_EDICIONES?.vestir(st, S.board, M);
     st.toma = !practica && G.FZ_TOMA ? G.FZ_TOMA(st,M,G.FZ_CURPL) : null;
     G.FZ_CURM = M;
+    G.FZ_GRADERIA?.(st,M,G.FZ_CURPL||S.pl);
     loadEnd();
     st.pace = PACE;
     // La cámara de puntería de premios de un jugador se respeta.
@@ -5217,6 +5218,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) {
             if (p.turbo) {
               p.turbo=false; p.chispa=.54;
+              st.grada?.dar(i,p.perfecto?'triunfo':'alegria');
               p.v=Math.min(26,p.v+(p.perfecto?3.8:2.6)); sfx.boost();
               if (p.perfecto) {
                 p.mon.userData.mood?.('smile',.6);
@@ -5236,6 +5238,14 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         p.g.position.set(p.g.position.x, p.y, -p.z); const inclinacion = p.vy * .03 * (p.vy < 0 ? Math.min(1, p.y / 1.35) : 1);
         p.g.rotation.x += (inclinacion - p.g.rotation.x) * (1 - Math.exp(-dt * (p.y ? 17 : 30)));
         p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
+        if (st.grada) {
+          const metros=Math.max(0,Math.ceil(L-p.z));
+          if(p.restantes!==metros){
+            p.restantes=metros;
+            st.grada.marca(i,metros?metros+'m':'Meta');
+          }
+          st.grada.fase(i,!metros?'triunfo':p.y>0?'atento':'reposo');
+        }
         if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3((i<n/2?-1:1)*borde, 2.6, -L), 40); } });
       if (grabar && P.some(p => p.z >= L - 14)) {
         // Reutilizar los fotogramas viejos si alguien se detiene ante la meta.

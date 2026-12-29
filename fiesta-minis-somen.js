@@ -360,7 +360,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       const tag = document.createElement('div');
       tag.className = 'som-tag'; tag.style.setProperty('--col', C.COLS[i]);
       tag.innerHTML = `<div><img src="${S0.pl[i].c?.pj && C.pjCut ? C.pjCut(S0.pl[i].c.pj) : (C.img || C.AR().img)(S0.pl[i].c)}" alt=""><small>${p.cpu ? 'CPU' : 'J' + (i + 1)}</small><b>0</b></div><span></span>`;
-      p.cara=G.FZ_MEDALLON?.(tag.querySelector('img'),S0.pl[i].c?.pj);
+      p.cara=G.FZ_MEDALLON?.(tag.querySelector('img'),S0.pl[i].c?.pj,S0.pl[i]);
       p.tag = tag; p.total = tag.querySelector('b'); p.result = tag.querySelector('span');
       const stars = p.stars = document.createElement('div');
       stars.className = 'som-stars'; stars.hidden = true;

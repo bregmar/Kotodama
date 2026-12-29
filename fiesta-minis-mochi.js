@@ -365,6 +365,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff');
         newFold(p, T0, .32);
       }
+      st.grada?.dar(p.i,p.hit==='mal'?'pena':p.hit==='fuera'?'susto':p.hit==='perf'?'triunfo':'alegria');
       G.FZ_OIDO?.marcador?.(P, 'pts');
       show(); };
     const impact = (p) => { const w = p.mo.getWorldPosition(V3()).setY(MT + .04); p.sq = 1; const good = p.hit === 'bien' || p.hit === 'perf'; thump(good);

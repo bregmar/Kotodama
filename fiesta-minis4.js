@@ -152,7 +152,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
     const reaccionGong = nivel => gauss() * [.39,.28,.19][nivel-1] + rnd(-.014,.014);
     const judge = (e) => { const a = Math.abs(e); for (let g = 0; g < KJ.length; g++) if (a <= KJ[g][0]) return g; return -1; };
     // resolver el golpe: calificación, sonido, efectos
-    const resolve = (p, i, g, e) => { p.s = 'rebound'; p.t0 = gt; const pw = g < 0 ? 0 : [1, .72, .45, .22][g]; p.pw = pw;
+    const resolve = (p, i, g, e) => { st.grada?.dar(i,g<0?'pena':g===0?'triunfo':'alegria'); p.s = 'rebound'; p.t0 = gt; const pw = g < 0 ? 0 : [1, .72, .45, .22][g]; p.pw = pw;
       let pts = g < 0 ? 0 : KJ[g][1]; if (g === 0) { p.combo++; p.perf++; if (p.combo > 1) pts += ((st.edicion==='g:kane') ? 50 : 25) * (p.combo - 1); } else p.combo = 0; p.best = Math.max(p.best, p.combo); p.pts += pts;
       const lamp = p.U.lamps[p.k]; if (lamp) lamp.emissive.setHex(g === 0 ? 0xffb020 : g === 1 ? 0xfff2d0 : g === 2 ? 0x7fc8ff : g === 3 ? 0xff8a50 : 0x201010), lamp.color.setHex(g < 0 ? 0x3a2a28 : 0xffffff);
       const at = p.seatW.clone().add(new TH.Vector3(-.78, 1.55, .12)); const sub = g === 0 ? (p.combo > 1 ? `combo x${p.combo} · +${pts}` : `+${pts}`) : g < 0 ? (e < 0 ? 'muy pronto' : 'muy tarde') : `${e < 0 ? 'un pelín antes' : 'un pelín tarde'} · +${pts}`;
@@ -418,6 +418,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     };
     const score = (i) => { const p = P[i], s = STEPS[p.step]; let g = 0, msg; if (p.lvl > 1) { msg = '¡Derrame! +0'; C.sfx.lose(); } else if (p.lvl >= s[2] && p.lvl <= s[3]) { g = 3; msg = '¡Perfecto! +3'; C.sfx.coin(2); X().act && X().act(p.mon, 'cheer', 1.2); } else { const d = p.lvl < s[2] ? s[2] - p.lvl : p.lvl - s[3]; g = d < .1 ? 2 : d < .22 ? 1 : 0; msg = (p.lvl < s[2] ? 'Faltó +' : 'Sobró +') + g; if (g) C.sfx.coin(1); }
       pulso(i, '+' + g, g ? 'acierto' : 'aviso', g / 3);
+      st.grada?.dar(i,g===3?'triunfo':g?'alegria':'pena');
       p.mon.userData.mood?.(g===3?'smile':g?'wow':'hurt',.66);
       p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, msg+' · '+p.pts); st.burst(p.mon.position.clone().setY(p.mon.position.y+1.45), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++;
       p.done = p.step === STEPS.length;
@@ -688,6 +689,7 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
           p.rg.material.opacity = .5 + p.proteccion;
         } else if (inside) p.rg.scale.setScalar(1.12 + .08 * Math.sin(t * 6) + p.entrada*.7);
         const pts = points(p);
+        st.grada?.fase(i,p.stun>0?'pena':p.proteccion>0?'triunfo':inside?'alegria':'atento');
         const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts) + (!p.cpu && p.stun<=0 ?
           ' · '+(Math.abs(cpos.x-p.mon.position.x)>Math.abs(cpos.z-p.mon.position.z) ?
             (cpos.x>p.mon.position.x?'→':'←') : (cpos.z>p.mon.position.z?'↓':'↑')) : '')) + (p.stun > 0 ? ' · Golpe' : p.proteccion > 0 ? ' · Escudo' : '');

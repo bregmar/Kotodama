@@ -118,7 +118,9 @@ function gesto(c,A,q,modo,final){
   // evita alternar entre sonrisa y tristeza a cada baldosa.
   if(golpe||salvada||delta&&(A.id!=='murales'||A.t>=c.hasta)){
     c.reaccion=golpe||delta<0?'perder':salvada?'alivio':'ganar';
-    c.hasta=A.t+(c.reaccion==='perder'?.66:.46);
+    // Dejar leer cada tanto. Una parada se disipa antes de que el
+    // rival devuelva la pelota y vuelva a necesitarse la señal de alerta.
+    c.hasta=A.t+(c.reaccion==='perder'?1.02:salvada?.5:.84);
   }
   if(A.t<c.hasta)return c.reaccion;
   return enGuardia(A,q)?'atento':'idle';
@@ -129,6 +131,8 @@ function retratos(c,A,q,modo,final,reducido){
   const clave=parpadeo?'parpadeo':pose;
   if(c.clave===clave)return;
   c.clave=clave;
+  if(modo==='juego'&&!q.cpu&&K.sfx?.on!==false&&(pose==='ganar'||pose==='perder'))
+    K.VOZ?.jugada?.(q.pj,pose==='ganar');
   const acerca=c.cara,entero=c.entero;
   acerca.clearRect(0,0,36,41);entero.c.clearRect(0,0,48,50);
   const tiempo=parpadeo?1.75:0;

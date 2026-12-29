@@ -436,7 +436,7 @@ function montar(pl,ov,pads){
     panel.querySelector('span').textContent=p.name;
     ov.append(panel);
     const boton=p.kind==='human'?pads.shift():null;
-    const cara=G.FZ_MEDALLON?.(panel.querySelector('img'),p.c.pj);
+    const cara=G.FZ_MEDALLON?.(panel.querySelector('img'),p.c.pj,p);
     return {panel,boton,cara,letra:boton?.querySelector('b'),ctx:panel.querySelector('canvas').getContext('2d'),
       cue:panel.querySelector('.fpt-cue'),puntos:panel.querySelector('b'),total:0};
   });

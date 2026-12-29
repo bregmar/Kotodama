@@ -249,9 +249,9 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
           to(f,0,240); return true;
         });
       });
-      if (!open) { if (fake || want === null) { p.lock = true; aviso(i,'Bloqueo','alto'); faults[i]++; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
-      if (s === want) { aviso(i,'¡Bien!','bien'); if (first < 0) { first=i; primera=reloj; }
-        else if (first !== i && comparteBandera(primera,reloj)) first=2; p.lock = true; } else { p.lock = true; aviso(i,'Otro color','alto'); C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
+      if (!open) { if (fake || want === null) { p.lock = true; aviso(i,'Bloqueo','alto'); faults[i]++; st.grada?.dar(i,'susto'); const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
+      if (s === want) { aviso(i,'¡Bien!','bien'); st.grada?.dar(i,'alegria'); if (first < 0) { first=i; primera=reloj; }
+        else if (first !== i && comparteBandera(primera,reloj)) first=2; p.lock = true; } else { p.lock = true; aviso(i,'Otro color','alto'); st.grada?.dar(i,'pena'); C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
     const off = vsPads(S0, [{ t: RED + '<b>ROJA</b>', cls: 'red hf hf-r' }, { t: WHITE + '<b>BLANCA</b>', cls: 'white hf hf-w' }], press);
     const aviso = G.FZ_AVISO_DUELO(S0);
     const btnsOf = (s) => [...document.querySelectorAll('#fzov .fzv-pad button.' + (s ? 'hf-w' : 'hf-r'))];
