@@ -486,6 +486,12 @@ Revisa individualmente 26 juegos de grupo. Corrige el cierre de lanzamientos de 
 
 Tres puestos individuales mejorados. Nota por dirección y recorrido del pincel, tablillas de kanji y recuperación de la bandeja tras una ráfaga. 18 capturas y pruebas de caligrafía, dirección del viento, cajones y apoyo. Pendiente contrastar el trazo con dedos y mando físicos.
 
+## 2026-12-29 · [PR #948](https://github.com/bregmar/Kotodama/pull/948) · Fiesta · Primeros planos y seis reacciones de manga para el podio
+
+Acercamos los rostros en el podio y añadimos seis recursos expresivos de manga con trazos propios. Los dibujos siguen la inclinación de la cara. Se probaron 15 552 cuadros y la separación de la gota respecto a los ojos.
+
+Queda comprobar en Safari de iPhone y iPad la lectura de los primeros planos con los niños. Las caras de ojos cerrados y el dragón conservan su actuación propia.
+
 ## 2026-12-28 · [PR #859](https://github.com/bregmar/Kotodama/pull/859) · Fiesta · Encuadres y jugadas de los seis retos por equipos
 
 Revisión de los seis retos por equipos. Nuevas señales de turno, impulso y peligro, encuadre al rotar, trayectorias de las bolsas y mazo al hombro. 37 capturas, 270 comprobaciones de cámara y 18 partidas simuladas. Falta la prueba con varios jugadores, sonido y controles físicos.

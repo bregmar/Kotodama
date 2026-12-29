@@ -1046,6 +1046,116 @@ const consuelo = (r,t,curva) => {
   return -.29*aire+.22*pulso(.54,.79,.96)-.22*pulso(.87,1.05,1.29)+.1*vuelve;
 };
 
+// Cada participante alterna las viñetas en su propio orden. La selección
+// se hace una vez al abrir el podio y nunca consume azar de los dados.
+const turnosDeTinta=new WeakMap();
+const emocionPodio=(p,gana,saluda,animo)=>{
+  let n=turnosDeTinta.get(p);
+  if(n==null){
+    n=0;
+    for(const c of p.c?.pj||'')n=(n*31+c.charCodeAt(0))%8;
+  }
+  turnosDeTinta.set(p,n+1);
+  if(gana || saluda)return n%3===1?0:1;
+  if(!animo)return 0;
+  // Un gesto sencillo entre las reacciones más teatrales.
+  const tipo=[2,6,0,3,5,0,4,0][n%8];
+  return p.c?.pj==='tengu' && animo.estilo===1 ? 0 : tipo;
+};
+const caraPodio=(tipo,gesto)=>{
+  if(gesto==='gana')return 'win';
+  if(gesto==='saluda')return 'smile';
+  return ['sad','ilusion','ilusion','angry','sad','ilusion','sad'][tipo]||'sad';
+};
+// La referencia la dan los centros de los ojos. La posición sigue la
+// inclinación y la escala del rostro incluso con el retrato en movimiento.
+const anclarSigno=(r,u,cam,a,b)=>{
+  r.escala=0;
+  if(!u.sienes)return;
+  u.sienes(a,b);a.project(cam);b.project(cam);
+  if(a.x>b.x){const aux=a;a=b;b=aux;}
+  const dx=(b.x-a.x)*160,dy=(a.y-b.y)*160;
+  const separacion=Math.hypot(dx,dy);
+  if(!Number.isFinite(separacion)||separacion<9)return;
+  r.x=160+(a.x+b.x)*80;r.y=160-(a.y+b.y)*80;
+  r.angulo=Math.atan2(dy,dx);r.escala=Math.min(1.25,separacion/75);
+};
+// Manpu del podio. Un acento por gesto. No abre una escena auxiliar.
+const manpu = (c,lado,r,t,tipo=0) => {
+  if(!r.escala)return;
+  const estilo=tipo===2 ? 0 : tipo===3 ? 4 : tipo===4 ? 5 : tipo===5 ? 3 : tipo===6 ? 1 : r.estilo;
+  const inicio=estilo===2?.38:estilo===1?.20:.15;
+  const fase=(t-r.demora-inicio)/.59;
+  if(!(fase>0 && fase<1))return;
+  const suave=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  const sale=suave((fase-.66)/.34),k=suave(fase/.27);
+  const tam=(.61+.39*k+.13*Math.sin(Math.PI*suave(fase/.46))-.18*sale);
+  const s=r.signo;
+  // La gota de susto nace en la frente. La de apuro se desliza
+  // por debajo del ojo. Nunca cruzan la línea de los párpados.
+  const frente=tipo===2;
+  const dx=frente?41:estilo===2?35+fase*16:estilo===1?45:estilo===5?38:estilo===4?48:estilo===0?50:52;
+  const y=frente?-47+8*fase:estilo===0?30+4*fase*fase:estilo===1?-32+7*fase:estilo===2?30-9*fase:estilo===5?17+20*fase:-35;
+  c.save();
+  c.translate(lado*r.x/320,lado*r.y/320);
+  c.rotate(r.angulo||0);
+  const base=r.escala*lado/320;
+  c.scale(-s*base,base);
+  c.translate(dx,y);
+  const z=tam*(estilo===0?.51:estilo===5?.49:.68);
+  c.scale(z,z);
+  c.globalAlpha*=suave(fase/.13)*(1-sale);
+  c.lineCap='round';c.lineJoin='round';
+  const pintar=(color,borde='#362346',ancho=3.2)=>{
+    c.fillStyle=color;c.fill();c.strokeStyle=borde;c.lineWidth=ancho;c.stroke();
+  };
+  if(estilo===4){
+    // Ceño de tinta, cuatro trazos que se tensan y se relajan.
+    c.rotate(-.27+.11*k);
+    for(let j=0;j<4;j++){
+      c.beginPath();c.moveTo(2,-17);c.quadraticCurveTo(2,-2,17,-2);
+      c.lineWidth=8;c.strokeStyle='#fff1ca';c.stroke();
+      c.lineWidth=4.8;c.strokeStyle='#b62b46';c.stroke();c.rotate(Math.PI/2);
+    }
+  }else if(estilo===0||estilo===5){
+    c.rotate(estilo===0?-.25+.22*fase:0);
+    const agua=c.createLinearGradient(-6,-20,5,22);
+    agua.addColorStop(0,'#e2feff');agua.addColorStop(.42,'#67ddff');agua.addColorStop(1,'#3982ee');
+    c.beginPath();c.moveTo(-3,-25);
+    c.bezierCurveTo(-5,-16,-16,-4,-16,6);c.bezierCurveTo(-16,26,15,26,15,6);
+    c.bezierCurveTo(15,-5,4,-12,-3,-25);c.closePath();pintar(agua,'#23386a');
+    c.fillStyle='white';c.beginPath();c.ellipse(-7,2,3.2,6,.29,0,Math.PI*2);c.fill();
+    c.beginPath();c.arc(-5,11,1.8,0,Math.PI*2);c.fill();
+  }else if(estilo===1){
+    c.rotate(.16);
+    for(let i=0;i<3;i++){
+      const largo=[24,34,19][i]*suave((fase-.074*i)/.25);
+      if(largo<2)continue;
+      const x=10*i-10;
+      c.beginPath();c.moveTo(x-3,-16);c.quadraticCurveTo(x,-20,x+3,-16);
+      c.lineTo(x+1,-16+largo);c.quadraticCurveTo(x,-13+largo,x-1,-16+largo);c.closePath();
+      pintar(['#c7a4ff','#9989ff','#9dd7ff'][i],'#312259',2.7);
+    }
+  }else if(estilo===2){
+    c.rotate(-.24);
+    c.beginPath();c.moveTo(-22,3);c.quadraticCurveTo(-15,1,-11,-4);
+    c.bezierCurveTo(-12,-18,4,-21,10,-13);c.bezierCurveTo(25,-16,28,1,18,5);
+    c.bezierCurveTo(19,18,3,20,-2,11);c.quadraticCurveTo(-7,5,-22,3);
+    c.closePath();pintar('#fff6e6');
+    c.strokeStyle='#e5b8b1';c.lineWidth=3;c.beginPath();c.moveTo(4,9);c.quadraticCurveTo(11,14,12,6);c.stroke();
+  }else{
+    c.rotate(-.22+.24*k);
+    for(let i=0;i<3;i++){
+      const largo=(i===1?31:21)*suave((fase-.04*i)/.21);
+      if(largo<3)continue;
+      c.save();c.rotate((i-1)*.63);
+      c.beginPath();c.moveTo(1,0);c.lineTo(largo,-5);c.lineTo(largo+2,4);c.closePath();
+      pintar(i===1?'#fff6af':'#ffbc60','#48253c',3);c.restore();
+    }
+  }
+  c.restore();
+};
+
 const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita) => {
   const TH = window.THREE, partida = G._fz && G._fz();
   if (!TH || !partida || !partida.pl) return;
@@ -1070,7 +1180,8 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
       motivo === 'revancha' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
     const animo = gesto==='animo' && (planos[u.pj] || u.flyer) && window.localStorage?.kFzVida!=='0'
       ? nuevoGesto(p,ocupados) : null;
-    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, animo, anterior:u.consuelo, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
+    const tinta=window.localStorage?.kFzVida==='0'?0:emocionPodio(p,gesto==='gana',saluda,animo);
+    lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, animo, tinta, anterior:u.consuelo, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
   // Medir sin la escala de entrada. Muestreo extra limitado a cuatro
@@ -1085,7 +1196,9 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
   const centro = new TH.Vector3(), frente = new TH.Vector3();
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   let duo = reunir ? encuentro(panel, lista, vista, TH) : null;
+  const sienA=new TH.Vector3(),sienB=new TH.Vector3();
   const devolver=f=>{
+    f.u.vigneta?.(0,0,0);
     f.u.gaze=f.mirada;
     if(f.u.flyer)f.u.hold=f.postura;
     if(f.animo && f.u.consuelo===f.animo){
@@ -1145,7 +1258,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
             else if (f.felicita && u.has?.('orgullo')) u.act('orgullo',1.38);
             else if (!saluda && !f.animo && u.has?.('bow') && ['samurai','monje','geisha'].includes(u.pj)) u.act('bow', 1.12);
           }
-          if (u.mood) u.mood(gana ? 'win' : saluda ? 'smile' : 'sad', gana ? 1.86 : saluda ? 1.5 : .76);
+          if (u.mood) u.mood(caraPodio(f.tinta,gesto), gana ? 1.86 : saluda ? 1.5 : .76);
         }
         // Anticipación, impulso a los 590 ms y reposo. El encuadre
         // acompaña al brazo hasta que pasa el acento del clip de 1,6 s.
@@ -1188,14 +1301,22 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
           centro.x += Math.cos(angulo) * margen;
           centro.z -= Math.sin(angulo) * margen;
         }
-        const distancia = h * retroceso * ajuste * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
+        // Dejar aire para las orejas. En la celebración el puño necesita
+        // algo más de espacio que en la reacción del segundo y tercer puesto.
+        const margenCabeza = u.flyer ? .95 : (gana ? .97 : .935) + .022*prep - .045*entrada;
+        if(!u.flyer)centro.y+=h*(.024+.023*entrada);
+        const distancia = h * retroceso * ajuste * margenCabeza * (.055*prep + (u.flyer ? 2.12-.37*entrada-.075*vuelve :
           gana ? 2.38-.19*entrada-.16*vuelve+.11*arco*acento :
           saluda ? 2.47-.18*entrada-.22*vuelve : 2.44-.13*entrada-.20*vuelve));
-        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
+        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * (.1 - (u.pj==='samurai' && !gana ? .385*entrada : 0) + (u.flyer ? 0 : acento*(.08*prep-.21*arco))) + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .69), 1.05, Math.cos(angulo - .69));
         borde.position.set(Math.sin(angulo + 2.29), .64, Math.cos(angulo + 2.29));
         borde.intensity = 1.18 + (gana ? .85 * arco : .22 * saludo);
+        const instante=t-(f.animo?.demora||0);
+        const tinta=f.tinta===1?curva((t-.21)/.17)*(1-curva((t-.63)/.24)):
+          curva((instante-.083)/.10)*(1-curva((instante-.48)/.21));
+        u.vigneta?.(f.tinta,tinta,f.animo?.signo||1);
         escena.children.push(modelo);
         try {
           if (G.FZ_LOOK?.retrato) G.FZ_LOOK.retrato(() => r.render(escena, cam));
@@ -1203,6 +1324,10 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
         ctx.drawImage(r.domElement, 0, 0);
+        if(f.animo){
+          anclarSigno(f.animo,u,cam,sienA,sienB);
+          manpu(ctx,lado,f.animo,t,f.tinta);
+        }
         if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
           if (!f.sono) {
             f.sono = true;

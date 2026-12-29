@@ -648,7 +648,7 @@
     const F = { vein: spr(X.vein, .6 * ED), sweat: spr(X.sweat, (rejilla ? .26 : .42) * ED), gloom: spr(X.gloom, 1.05 * ED, .85), blush: rubor, stars: [0, 1, 2].map(() => spr(X.star, .26 * ED)), spark: [0, 1, 2].map(() => spr(X.spark, .34 * ED)), tears: Array.from({ length: rejilla ? 4 : 18 }, () => spr(X.drop, .13 * ED)) };
     F.vein.position.copy(L(at(c1, .5, .3 + ry / ED * 1.3, .06))); F.gloom.position.copy(L(at(mid, 0, .12 + ry / ED * 1.5, .3)));
     if (!rejilla) { F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06))); }
-    const sw0 = at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
+    const sw0 = rejilla ? at(c1, .158, -.303, .089) : at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
     const V = new TH.Vector3(); let siguiente = 0, t = 0, em = 0, blush = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
     // Los adornos acompañan la expresión aunque se interrumpa el gesto.
     // Un único valor por grupo, con los mismos materiales y texturas.
@@ -663,7 +663,7 @@
       if (gota > 0) {
         edadGota += dt;
         const k = ((suave ? edadGota : t) * .7) % 1;
-        F.sweat.position.copy(V.copy(sw0).addScaledVector(U, -k * .35 * ED).applyMatrix4(Minv));
+        F.sweat.position.copy(V.copy(sw0).addScaledVector(U, -k * (rejilla ? .109 : .35) * ED).applyMatrix4(Minv));
         F.sweat.material.opacity = sm(0, 1, gota) * (k < .8 ? 1 : (1 - k) * 5);
       }
       on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
@@ -815,6 +815,7 @@
       sh.uniforms.uFzActitud = luz.expresion;
       sh.uniforms.uFzAnimo = luz.animo;
       sh.uniforms.uFzGuino = luz.guino;
+      sh.uniforms.uFzVigneta = luz.vigneta;
       sh.vertexShader = 'uniform vec3 uFzGuino; attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;')
         .replace('#include <morphtarget_vertex>', `
@@ -827,7 +828,7 @@
             if (ladoFz * uFzGuino.y > .002) transformed += getMorph(gl_VertexID, 4, 0).xyz * (ladoFz*uFzGuino.y);
           #endif
         `);
-      sh.fragmentShader = 'uniform vec3 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform vec3 uFzVigneta; uniform vec3 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74) {
             vec2 q = vFzIris.xy;
@@ -884,6 +885,45 @@
             float cerradoFz = max(1.-uFzOjo.z,smoothstep(.33,.66,guinoFz));
             float lineaFz = (1.-smoothstep(.98,1.30,length(q*vec2(.94,1.18))))*smoothstep(.74,.94,abs(vFzIris.z));
             vec3 peloFz = vec3(.027,.013,.026)+.015*uFzTono;
+            // El chiste queda dentro de la córnea del modelo. Un parpadeo
+            // cierra también el dibujo. El resto del cuerpo no cambia.
+            if (uFzVigneta.x>.5 && uFzVigneta.y>.001) {
+              float tipo=uFzVigneta.x;
+              float fuerza=uFzVigneta.y*(1.-cerradoFz);
+              vec3 trazo=vec3(.022,.009,.031);
+              vec3 papel=mix(vec3(.64,.72,.86),vec3(1.,.97,.88),smoothstep(.91,1.59,1.36-q.y));
+              vec3 dibujo=tinta;
+              if(tipo<1.5){
+                // Ilusión. Dos reflejos en forma de estrella sobre el iris.
+                vec2 v=abs(h-vec2(-.21,.23));
+                float luz=1.-smoothstep(.415,.50,max(v.x,v.y)+2.8*min(v.x,v.y));
+                dibujo+=vec3(.24,.11,.03)*aro;
+                dibujo=mix(dibujo,vec3(1.45,1.16,.71),luz);
+                dibujo+=vec3(.8,.61,.48)*(1.-smoothstep(.1,.19,length(h-vec2(.27,-.34))));
+              }else if(tipo<2.5){
+                // Sorpresa. Un punto pequeño se queda arriba al mirar de lado.
+                float punto=length((p-vec2(uFzVigneta.z*.16,.13))*vec2(1.,.87));
+                dibujo=mix(papel,trazo,1.-smoothstep(.145,.213,punto));
+              }else if(tipo<3.5){
+                // Frustración: el ángulo de las cejas se refleja en los ojos.
+                float l=q.y+.39*q.x*sign(vFzIris.z)-.14;
+                dibujo=mix(papel,trazo,smoothstep(-.065,.047,l));
+              }else if(tipo<4.5){
+                // Lagrimón cómico y borde de agua al que llega la luz.
+                float agua=-q.y-.14+.092*sin(5.*q.x+uFzVigneta.z);
+                dibujo=mix(papel,vec3(.21,.64,1.),smoothstep(.00,.12,agua));
+                dibujo+=vec3(.6,.7,.75)*(1.-smoothstep(.02,.095,abs(agua)));
+              }else if(tipo<5.5){
+                dibujo=papel;
+              }else{
+                // Incredulidad: el iris queda al lado y el párpado a media asta.
+                float l=q.y-.13+.083*q.x*sign(vFzIris.z);
+                float punto=length(p-vec2(.27*uFzVigneta.z,.02));
+                dibujo=mix(papel,trazo,1.-smoothstep(.38,.46,punto));
+                dibujo=mix(dibujo,trazo,smoothstep(-.06,.055,l));
+              }
+              tinta=mix(tinta,dibujo,fuerza);
+            }
             outgoingLight = mix(outgoingLight,tinta,borde);
             outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
           }
@@ -1279,7 +1319,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            guino:{value:new TH.Vector3()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
+            vigneta:{value:new TH.Vector3()},guino:{value:new TH.Vector3()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -1307,7 +1347,15 @@
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const sentir=dinamica && localStorage.kFzFirmas!=='0' && matizar(voice,born + root.id);
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
+      // Puntos locales medidos, no posiciones fijas en pantalla. La gota
+      // acompaña al pómulo en el giro y al acercarse la cámara.
+      const sienes=centro && d.eyes.map(e=>new TH.Vector3(...e.c).applyMatrix4(ancla.inv));
       const ctl = { meshes,
+        sienes: sienes ? (a,b)=>{
+          ancla.par.localToWorld(a.copy(sienes[0]));
+          ancla.par.localToWorld(b.copy(sienes[1]));
+        } : null,
+        vigneta: pupila && dinamica ? (tipo,k,lado)=>pupila.vigneta.value.set(tipo,k,lado) : null,
         saludoEquipo(t,lado,abrazo=0,venia=0) {
           if(t==null){encuentro=null;return;}
           if(!encuentro)encuentro={t,lado};
