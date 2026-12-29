@@ -610,6 +610,7 @@ async function jugar(S){
         esc.ajustar(u.ov);
         u.mandos.leer(dt);
         const f=avanzar(j,dt);
+        if(f==='mostrar' && j.mesas.some(m=>m.puntos===4))st.toma?.cerrar?.(480);
         if(f==='listo'){cerrar();return;}
         if(f)evento(j,mesas,f);
         u.actualizar();

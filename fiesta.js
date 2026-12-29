@@ -1923,7 +1923,7 @@ class Stage {
     try { mixStep(now); } catch (e) { loopErr(e); } // personajes animados justo antes de dibujar
     // Las dos mitades del reto ya cubren el tablero. La simulación y el
     // mezclador siguen activos para que los retratos usen la misma postura.
-    if (!this.render2 && this.retoFiesta?.isConnected) return;
+    if (!this.render2 && this.retoFiesta?.isConnected) { this.toma?.cuadro(now); return; }
     if (this.neo?.cuadro(now)) { this.filmando?.(now); this.postal?.(now); return; }
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam);
       this.toma?.cuadro(now); this.filmando?.(now); this.postal?.(now); }
@@ -3994,7 +3994,7 @@ const endCine = async (pl, wi, gain, lbl, segundos = [], puntos = null) => { con
     const cerca=margen>0 && margen<=Math.max(1,.035*Math.max(Math.abs(puntos?.[0]||0),Math.abs(puntos?.[1]||0)));
     if (!quiet && st.toma?.mostrar(ws,cerca ? segundos : [])) {
       G.FZ_NET?.msg?.('¡Terminó!');
-      await sleep(940);
+      await (st.toma.esperar?.()||sleep(940));
     } else await banner('<b class="big">¡TERMINÓ!</b>', 940, 'cd');
   } finally { st.toma?.soltar(); st.pace = pace; }
   if (!S || S.st !== st) return;
@@ -4141,7 +4141,17 @@ const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.s
     if (S?.st !== S0.st) return res;
     if (pl.length===2 && !sinGanador(res))
       G.FZ_CARACTER?.anotar(S,[S.pl.indexOf(pl[res[0]])],[S.pl.indexOf(pl[1-res[0]])],'duelo');
-    try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && !sinGanador(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); else if (pl.length === 1) jingle('pierde'); } catch (e) { console.error(e); }
+    try {
+      const gana=pl.length>1 ? !sinGanador(res) : !!res;
+      if (!M.ownEnd && gana) await endCine(pl,pl.length>1?res[0]:0,0);
+      else {
+        // Un empate o una tanda sin premio también tienen jugada, pero
+        // no se anuncian como victorias ni se vuelven a ejecutar sus reglas.
+        if (!M.ownEnd && pl.length===1) jingle('pierde');
+        const ws=gana ? [pl.length>1?res[0]:0] : [];
+        if (!calmMini() && S0.st.toma?.mostrar(ws,[])) await (S0.st.toma.esperar?.()||sleep(940));
+      }
+    } catch (e) { console.error(e); }
   } finally { if (S?.st === S0.st) minOn(0); }
   if (S?.st !== S0.st) return res;
   S.st.orbOn = true; S.miInfo = null; await wipe(() => { if (S?.st === S0.st) S.st.setScene(S.board); }, '🎲'); return res; };
@@ -5306,7 +5316,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
       P.push({ g, mon, wheels, flame, huella, z: 0, v: 0, y: 0, vy: 0, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.2, 8.4)), acc: 0 }); }
     // La toma se corta en la primera llegada. Las ruedas giran
     // según la distancia, sin recalcular entradas, azar ni premios.
-    const repetir = localStorage.kFzRepetir !== '0' && localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const repetir = localStorage.kFzCam!=='0' && !window.KCINE?.off?.() && localStorage.kFzRepetir !== '0' && localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     let foto = null;
     const resultado = () => {
@@ -5454,6 +5464,7 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
           foto = { cerrada, margen, duracion:cerrada?1.36:1.15, t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
           P.forEach(p => { p.flame.visible = false; p.g.rotation.x = 0; });
           mostrarFoto(0);
+          st.toma?.soltar?.();
           if(st.toma) G.FZ_ALBUM?.carrera?.(st,'carritos',lista);
         }
         setTimeout(() => {

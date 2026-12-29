@@ -277,6 +277,8 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
         }
         lastB = Math.max(lastB, HB.shell(s.kind, s.c, target, { onBurst: () => mark(target, s.c), delay: off, big: s.c === SILVER && s.kind === 'yanagi' ? 1.1 : 1 })); });
       await sleep((gp.fin ? rnd(555, 680) : rnd(665, 950)) * (1 + (gp.s.length - 1) * .12)); }
+    while (HB.now() < lastB) await sleep(100);
+    st.toma?.cerrar?.(560);
     while (HB.now() < lastB + 2.2) await sleep(100);
     sellos.forEach(s=>s.badge.remove());
     const hook = st.upd.indexOf(placeMotifs);
