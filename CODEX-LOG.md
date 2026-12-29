@@ -88,6 +88,12 @@ Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobr
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
 
+## 2026-12-29 · [PR #897](https://github.com/bregmar/Kotodama/pull/897) · Fiesta · Dar vida al desfile y a las cinco fiestas nocturnas
+
+El guía de los cien espíritus ve la distancia al primer aro de las dos rutas. Hay seis siluetas y acertijos de faroles, una firma sobre las tiras de deseos y una celebración si el grupo encadena ambos asaltos del guardián. Kogane muestra cuánto queda tras comprar y avisa si se toca la reserva.
+
+Pasaron 324 agendas con restauración y 60 encuentros de guardianes, objetos, acertijos y deseos. Se revisaron los menús de los faroles y la procesión en cuatro tamaños de Chromium. Pendiente validar en familia que los niños relacionan cada pista con su dibujo y leen la distancia con facilidad.
+
 ## 2026-12-28 · [PR #886](https://github.com/bregmar/Kotodama/pull/886) · Fiesta · Guardianes regionales, feria, desfile y acertijo de los faroles
 
 Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada lugar. Cada señal tiene forma y texto. El bazar ofrece diez reliquias con efectos distintos sobre el dado normal. El público puede salvar al equipo por un punto después de que jueguen todos. Tanabata ofrece cuatro deseos con tres firmas cada uno. El viento se guarda hasta sumar dos pasos al dado normal sin gastar otro premio de la feria en la misma tirada. Quien va detrás elige si la procesión favorece los premios o la protección. El tesoro de los faroles se deduce por una pista y el dibujo.
