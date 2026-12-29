@@ -1735,12 +1735,14 @@ class Stage {
     if (this.movil) vigilarTablero(this,this.s);
     this.resize(); requestAnimationFrame(this.loop);
   }
-  newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
+  // Una excursión entre turnos ya trae su propio cielo. No instalar
+  // además los fondos, espectadores y partículas de los minijuegos.
+  newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6', decorar = true) { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.rescate || this.ahorro ? 1024 : this.movil ? 1536 : 2048);
     // FX.mood puede tomar el control de s.userData.sun. Guardar la referencia
     // sin prolongar la vida de las escenas ni añadir luces durante la partida.
     (this.soles || (this.soles = new WeakMap())).set(s, sun);
-    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
+    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && decorar && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
   relevarSombra(old, s) {
     // Un tablero y un minijuego nunca se dibujan simultáneamente. Transferir
     // sólo el destino de 2048², no la cámara, la matriz ni el contenido.
@@ -2152,6 +2154,7 @@ class Stage {
   dispose() {
     if (this.dead) return;
     this.neo?.cerrar();
+    this.finCielo?.();
     this.finTravesia?.();
     this.finFeria?.();
     this.finCuento?.();
@@ -2306,7 +2309,11 @@ const hud = () => {
     const card = box.children[i], bag = $('.fz-bag', card);
     const rank = 1 + S.pl.filter(q => q.lan > p.lan || (q.lan === p.lan && q.f > p.f)).length;
     card.classList.toggle('on', i === S.cur);
-    $('.fz-now', card).textContent = i === S.cur ? 'Juega' : i === next ? 'Sigue' : '';
+    const turno = $('.fz-now', card), cielo = G.FZ_SORA?.posicion(S,i) ?? -1;
+    const aviso = i === S.cur ? 'Juega' : i === next ? 'Sigue' : '';
+    turno.textContent = cielo<0 ? aviso : cielo+'/'+G.FZ_SORA.total;
+    if(cielo>=0)turno.setAttribute('aria-label',aviso+' en las nubes, losa '+cielo+' de '+G.FZ_SORA.total);
+    else turno.removeAttribute('aria-label');
     const medal = $('.fz-place', card);
     medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
     hudValue($('.seal u', card), p.lan); hudValue($('.coins u', card), p.f);
@@ -2347,7 +2354,7 @@ const hud = () => {
 const fitBig = (b) => { const ov = b.parentNode; if (!ov) return; const W = ov.clientWidth * .92, H = ov.clientHeight * .4; b.querySelectorAll('.big').forEach(e => { e.style.fontSize = ''; const f = parseFloat(getComputedStyle(e).fontSize) || 110, w = e.scrollWidth, h = e.scrollHeight; const k = Math.min(1, w ? W / w : 1, h ? H / h : 1); if (k < 1) e.style.fontSize = Math.floor(f * k) + 'px'; }); };
 const banner = async (html, ms = 1500, cls = '') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && !G.FZ_CURM && !cls) { const ev = KC.event(html, ms); if (ev) { G.FZ_NET && G.FZ_NET.msg(KC.clean(html)); return ev; } } const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on; if (KC && !CQ) html = KC.clean(html); G.FZ_NET && G.FZ_NET.msg(KC ? KC.clean(html) : html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); const wq = G.FZ_CUADRO && G.FZ_CUADRO.ban(b, html, cls); fitBig(b); if (wq) await wq; else await sleep(/\bnb\b/.test(cls) && CQ ? Math.max(ms, 1500) : ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
 const localRect = (el, frame) => K.tv?.rect(el, frame) || el?.getBoundingClientRect();
-const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = localRect(S.st.r.domElement);
+const float = (i, txt, cls = '') => { if (!S?.pl[i]?.obj) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = localRect(S.st.r.domElement);
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
   const m = new TH.Mesh(S.coinGeo, [S.coinMat[0], S.coinMat[1], S.coinMat[1]]); m.rotation.x = Math.PI / 2; return m; };
@@ -3100,6 +3107,7 @@ const stepBadge = (i, n, from) => {
     }
   };
   data.n = n;
+  if(from&&S.mec?.sora)data.rutaSora=true;
   if(st.neo)st.neo.pasos=data;
   data.point = (at,to) => {
     origin = pts[at]; destination = pts[to];
@@ -3313,7 +3321,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
-    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 ? async () => {
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 && !G.FZ_SORA?.activo(S,i) ? async () => {
       const st = S.st;
       await mapPeek(i);
       if (S && S.st === st) plano = planoDado(i, nd, slow);
@@ -3651,7 +3659,10 @@ const evApply = async (i, k, x = 1) => { const premio = G.FZ_ECONOMIA.ruleta, p 
   if (k === 'lluvia') { cheer(); addF(i, premio.lluvia * x); await sleep(600); }
   else if (k === 'gran') { cheer(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ffd45a', '#fff6c8', '#ff9d2e'], 60, { spd: 6, size: .6 }); addF(i, premio.gran * x); await sleep(900); }
   else if (k === 'mapache' && others.length) { const v = pick(); cheer(); await flowF(v, i, 5 * x); }
-  else if (k === 'remolino' && others.length) { const v = pick(); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
+  else if (k === 'remolino' && others.length) {
+    const rivales=others.filter(j=>!G.FZ_SORA?.activo(S,j));
+    if(!rivales.length){addF(i,3);return;}
+    const v=rivales[ri(rivales.length)]; const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
   else if (k === 'viento') { cheer(); await walk(i, 3 * x); }
   else if (k === 'fiesta') { S.pl.forEach((q, j) => { addF(j, premio.fiesta * x); act(q.obj, 'cheer', 1.4); }); await sleep(700); }
   else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello' && !G.FZ_ITEMS[q].soloTienda); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
@@ -3674,7 +3685,13 @@ const eventSpace = async (i) => {
   sfx.event();
   if (ev === 0) { await banner(`<b>¡Lluvia de fichas!</b><small>+${premio.lluvia} fichas</small>`); addF(i, premio.lluvia); }
   else if (ev === 1) { const v = others[ri(others.length)]; await banner(`🦝 <b>¡Mapache travieso!</b><small>Le quitas 5 fichas a ${esc(S.pl[v].name)}</small>`); await flowF(v, i, 5); }
-  else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
+  else if (ev === 2) {
+    const rivales=others.filter(j=>!G.FZ_SORA?.activo(S,j));
+    if(!rivales.length){addF(i,3);return;}
+    const v=rivales[ri(rivales.length)];
+    await banner(`<b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`);
+    if(S?.pl[i]!==p)return;
+    const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
   else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); await walk(i, 3); }
   else if (ev === 4) { await banner(`<b>¡Fiesta para todos!</b><small>Todos ganan ${premio.fiesta} fichas</small>`); S.pl.forEach((q, k) => addF(k, premio.fiesta)); }
   else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello' && !G.FZ_ITEMS[k].soloTienda), k = ks[ri(ks.length)]; await banner(`<b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
@@ -3786,8 +3803,10 @@ const choose = async (i, at, rem = 1) => {
     const left = rem - path.length;
     const sigue = left === 1 ? 'queda 1 paso' : 'quedan ' + pasos(left);
     const pasa = step && step < rem;
+    const llegaPortal=path.findIndex(k=>G.FZ_SORA?.puede(S,i,k))+1;
     o.note = o.blocked ? (tide ? 'Espera a que baje' : 'Elige otra ruta') :
       sealed ? 'Sello rival · pagas hasta 10' :
+      llegaPortal ? 'Portal de Sora en '+pasos(llegaPortal) :
       another ? (pasa ? goal : 'Elige otra vez') + ' · ' + sigue :
       pasa ? goal + ' al pasar · ' + pasos(step) :
       step ? 'Llegas en ' + pasos(step) :
@@ -3989,6 +4008,24 @@ const walk = async (i, n, num) => {
       await G.FZ_LEYENDAS?.cruzar(mecA(),i,p.hist.at(-1),p.pos);
       if(S!==partida)return;
     }
+    if(num?.userData.rutaSora && G.FZ_SORA?.puede(S,i,p.pos)){
+      J?.forkOff();
+      if(k>1)num.userData.set?.(k-1);
+      const nube=p.obj?.userData.ride;
+      if(nube)await cloudOff(i);
+      if(S?.pl[i]!==p)return;
+      if(await G.FZ_SORA.ofrecer(mecA(),i,k-1)){
+        await num.userData.off?.();
+        if(S?.pl[i]!==p)return;
+        if(k===1&&S.marks?.[p.pos])await sealToll(i);
+        if(S?.pl[i]===p)await G.FZ_SORA.turno(soraA(),i,k-1);
+        return;
+      }
+      if(S?.pl[i]!==p)return;
+      if(nube&&k>1)await cloudOn(i);
+      if(S?.pl[i]!==p)return;
+      J?.forkAhead(i,k-1);
+    }
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (S.mec?.lago?.peces?.includes(p.pos) && !(S.mec.lago.turnos & (1<<i))) {
       await G.FZ_MECA?.carpa?.(i,mecA(),p.pos);
@@ -4073,7 +4110,17 @@ const useItem = async (i) => {
   if (S.st && (k === 'dado2' || k === 'dado3')) S.st.origenDado = IT[k].n+' · de tu bolsa';
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
-  if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
+  if (k === 'cambio') {
+    const os=S.pl.map((q,j)=>j).filter(j=>j!==i&&!G.FZ_SORA?.activo(S,j));
+    if(!os.length){
+      p.items.push(k);p.sx.items--;hud();
+      await banner('<b>Tus rivales están con Sora</b><small>Guardas el cambio de lugar.</small>',1400,'nb');
+      return 1;
+    }
+    const v=os[ri(os.length)];
+    await banner(`¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000);
+    if(S?.pl[i]!==p)return 1;
+    if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
   if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
   if (k === 'hanko') { const at = await sealSpot(i); if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
   return 1;
@@ -4478,9 +4525,12 @@ const saludoVecino = i => {
   });
   return { termina, vecino };
 };
+const soraA = () => ({...mecA(),rollDice,stepBadge});
 const turnOf = async (i) => {
   const partida=S;
-  const giro=G.FZ_REVES?.empezar(S,i);
+  // El circuito no invierte su sentido. La reversa individual se conserva
+  // hasta el siguiente turno en tierra.
+  const giro=!G.FZ_SORA?.activo(S,i)&&G.FZ_REVES?.empezar(S,i);
   try{
     if(giro){
       S.cur=S.who=i;hud();
@@ -4496,6 +4546,11 @@ const jugarTurno = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S?.pl[i]===p && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   G.FZ_CUENTOS?.montar?.(S,i);
+  if(G.FZ_SORA?.activo(S,i)){
+    await G.FZ_PASAJES?.turno(i,mecA());
+    if(S?.pl[i]===p)await G.FZ_SORA.turno(soraA(),i);
+    return;
+  }
   const saludo = saludoVecino(i);
   S.st.rostrosMesa?.marcar(i,'turno',saludo?S.pl.findIndex(q=>q.obj===saludo.vecino):-1);
   planoFicha(i, saludo?.vecino);
@@ -4506,6 +4561,11 @@ const jugarTurno = async (i) => {
     await G.FZ_PASAJES.turno(i, mecA());
     if (S?.pl[i] !== p) return;
   }
+  if(G.FZ_SORA?.activo(S,i) || G.FZ_SORA?.puede(S,i,p.pos)&&await G.FZ_SORA.ofrecer(mecA(),i)){
+    if(S?.pl[i]===p)await G.FZ_SORA.turno(soraA(),i);
+    return;
+  }
+  if(S?.pl[i]!==p)return;
   const nd = await useItem(i); if (S?.pl[i]!==p) return;
   const resultado = await rollDice(i, nd);
   const {num}=resultado;
@@ -4519,6 +4579,9 @@ const jugarTurno = async (i) => {
     await banner('<b>Lago ×2</b><small>'+caras+' × 2'+(ayuda?' + '+ayuda:'')+' = '+n+' pasos</small>',1540,'gold nb');
   }
   if (S?.pl[i]!==p || !num) return; await walk(i, n, num); if (S?.pl[i]!==p) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); if(S?.pl[i]!==p)return; } if (n <= 0) num.userData.off(); placeAll();
+  // La casilla de embarque no es un segundo premio. También se excluye
+  // el duelo por coincidencia si el viaje empezó en la última losa.
+  if(G.FZ_SORA?.activo(S,i))return;
   await sealToll(i); if (S?.pl[i]!==p) return;
   // La casilla activada sigue siendo el cruce. El desplazamiento de
   // cortesía no dispara otra ruleta, otra estrella ni una segunda renta.
@@ -4596,7 +4659,7 @@ const jugarTurno = async (i) => {
   await sleep(500); if (S) S.fastCpu = false;
 };
 // Brenda (2026-12-18): en los últimos 3 turnos, si dos caen en la misma casilla hay batalla (duelo 1 contra 1 por 10 fichas)
-const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL) return; const os = S.pl.map((q, j) => j).filter(j => j !== i && S.pl[j].pos === p.pos); if (!os.length) return;
+const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL || G.FZ_SORA?.activo(S,i)) return; const os = S.pl.map((q, j) => j).filter(j => j !== i && S.pl[j].pos === p.pos && !G.FZ_SORA?.activo(S,j)); if (!os.length) return;
   let v; if (os.length === 1) v = os[0]; else if (human(i)) { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; v = os[await ask(CQ ? `<div class="fzq-head">${CQ.face(img(p.c), p.name, COLS[i], 'retador', 'big')}</div><h3>Hay varios aquí. ¿Contra quién peleas?</h3>` : `<h3>${esc(p.name)}, hay varios aquí. ¿Contra quién peleas?</h3>`, os.map(j => CQ ? CQ.face(img(S.pl[j].c), S.pl[j].name, COLS[j], `${CQ.coin}${S.pl[j].f}`) : `${esc(S.pl[j].name)} · 🎉 ${S.pl[j].f}`), [], CQ ? 'fzq-pick' : '')]; } else v = os.sort((a, b) => S.pl[b].f - S.pl[a].f)[0];
   const q = S.pl[v]; focus(i); act(p.obj, 'jump', 1.4); act(q.obj, 'jump', 1.4); sfx.event && sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ff5a3d', '#ffd45a', '#fff'], 36, { spd: 5 });
   if (window.KCINE && !window.KCINE.off()) { G.FZ_NET && G.FZ_NET.msg('<b>¡BATALLA!</b><small>Cayeron en la misma casilla</small>'); await window.KCINE.card({ e: 'duelo', kanji: '合戦', title: '¡Batalla!', sub: `${p.name} y ${q.name} cayeron en la misma casilla`, color: '#ff5a3d', ms: 1700 }); } else await banner(`⚔️ <b>¡BATALLA!</b><small>${esc(p.name)} y ${esc(q.name)} cayeron en la misma casilla</small>`, 1600);
@@ -4625,16 +4688,22 @@ const finalStretch = async () => {
 const surprise = async () => {
   const l=lastIdx(), ayuda=G.FZ_ECONOMIA.ayuda(S,l,4);
   const ultimo=S.pl[l];
-  const kinds=['shuffle'];
+  const tierra=S.pl.filter((_,j)=>!G.FZ_SORA?.activo(S,j));
+  const kinds=tierra.length>1?['shuffle']:[];
   if(behind(l)){
-    kinds.push('move');
+    if(!G.FZ_SORA?.activo(S,l))kinds.push('move');
     if(S.pl[l].items.length<3) kinds.push('dice');
     if(ayuda) kinds.push('rain');
     if(!ultimo.abrigoRuta && !ultimo.impulsoRuta) kinds.push('elegir');
   }
+  if(!kinds.length)return;
   const k=kinds[ri(kinds.length)]; sfx.event();
   if (k === 'rain') { await banner(`<b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} recibe +${ayuda}</small>`, 2000); addF(l, ayuda); }
-  else if (k === 'shuffle') { await banner('🌀 <b>¡Todos cambian de lugar!</b>', 1500); const ps = S.pl.map(p => p.pos).sort(() => Math.random() - .5); S.pl.forEach((p, i) => { p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
+  else if (k === 'shuffle') {
+    await banner(tierra.length===S.pl.length?'<b>¡Todos cambian de lugar!</b>':'<b>Solo las fichas en tierra cambian de lugar</b>',1500);
+    if(!S||S.pl[l]!==ultimo)return;
+    const ps=tierra.map(p=>p.pos).sort(()=>Math.random()-.5);
+    tierra.forEach((p,i)=>{ p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
   else if (k === 'elegir') {
     // Un jugador rezagado elige entre avanzar o proteger lo ganado. Ninguna
     // de las dos opciones crea fichas ni le cobra al rival con mejor saldo.
@@ -4877,6 +4946,7 @@ const play = async () => {
     `Llega al templo ⛩️ y el monje sellará tu libro por ${sello()} fichas. <b>Gana quien tenga más sellos.</b>`, `Al final de cada ronda jugamos un minijuego. ¿Listos? ¡Que empiece la fiesta!`], S.pts[S.startAt].clone());
   for (S.round = R ? R.round : 1; S.round <= S.rounds; S.round++) {
     const mid = R && S.round === R.round && R.ph !== 'r';
+    G.FZ_SORA?.actualizar(S);
     if (B.tide) { S.tideLow = S.round % 2 === 0; G.FZ_TIDE(S, S.tideLow); placeAll(); }
     S.st.margen?.(S,'tablero');
     hud(); if (!mid) { fzSave('r');

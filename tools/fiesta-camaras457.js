@@ -12,7 +12,7 @@ const fragmento=(archivo,de,hasta)=>{
   return src.slice(ini,fin);
 };
 const {montura,lomoSora}=new Function('mezcla','vuelta','cos','sin','oro','noche',
-  fragmento('fiesta-horizonte.js','const perfilSora=','function ballena(a)')+'return {montura,lomoSora}')(
+  fragmento('fiesta-horizonte.js','const perfilSora=','function ballena(')+'return {montura,lomoSora}')(
   (a,b,t)=>a+(b-a)*t,2*Math.PI,Math.cos,Math.sin,0xffb739,0x25203f);
 let geo;
 montura(T,{addG(g){geo=g;return this;},add(){return this;},seg(){return this;}});
