@@ -64,6 +64,12 @@ Sonido de pincel y cuerda por colores, bajos y pulsos para Shibuya, flauta aére
 
 25 ciclos de cuatro ambientes, regreso al tema normal y pruebas de la mezcla. Se renderizaron seis muestras con Web Audio sin saturación en los fragmentos medidos. Falta valorar la mezcla durante una conversación en el altavoz del iPhone. Las muestras son aisladas.
 
+## 2026-12-29 · [PR #945](https://github.com/bregmar/Kotodama/pull/945) · Fiesta · Cuatro formas de reaccionar a una derrota en los retratos 3D
+
+Añadí cuatro reacciones alternas al perder en los retratos del podio de Fiesta. Comprobé 100 podios simulados sin repeticiones consecutivas y la recuperación de la pose a tres frecuencias.
+
+Queda revisar la lectura de los gestos en la pantalla del iPhone y del iPad físicos.
+
 ## 2026-12-29 · [PR #893](https://github.com/bregmar/Kotodama/pull/893) · Publicación de Fiesta 2.49 (v453)
 
 Integra los PR #885 a #892. Estabilidad, expresiones de diálogo, voces, encuentros y vestuario, finales, viajes, guardianes y saldos, 74 demostraciones y ajuste de seis variantes. Hay 179 capturas y muestras de antes y después. Se sincronizan sw.js y version.json.
