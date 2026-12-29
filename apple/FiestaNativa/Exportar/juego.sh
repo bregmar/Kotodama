@@ -12,8 +12,18 @@ import sys
 t=open('fiesta.js').read(); a='G._fzPjMon = '; assert t.count(a)==1
 open(sys.argv[1],'w').write(t.replace(a,'G._ktv = { makeMon: (c, h) => makeMon(c, h), face: (v) => { FACE = v; }, S: (v) => { S = v; } }; '+a))
 P
-mkdir -p "$D/modelos"; [ -f "$D/modelos/ual2.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
+# ventanitas para guardar y reponer resultados ya calculados
+python3 - "$D" <<'P'
+import sys
+D=sys.argv[1]
+def v(f,a,b):
+    t=open(f).read(); assert t.count(a)==1,(f,a); open(D+'/'+f.split('/')[-1],'w').write(t.replace(a,b))
+v('fiesta-look.js','const relieves = new Map(), pendientes = new Map();','const relieves = new Map(), pendientes = new Map(); L._relieves = relieves; L._huecos = d => calcularHuecos(d);')
+v('vendor/three.js','window.THREE={','window.THREE={AnimationClip:Ui,QuaternionKeyframeTrack:Jn,VectorKeyframeTrack:pi,NumberKeyframeTrack:jn,')
+P
+mkdir -p "$D/modelos"; [ -f "$D/modelos/mono.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
 # texturas de personajes en ASTC, que la gráfica lee sin descomprimir
 pasa() { f="$1"; t=$(mktemp -d); sips -s format png "$f" --out "$t/a.png" > /dev/null && xcrun TextureConverter --compression_format=ASTC5x5 --compressor=ARM --compression_quality=Normal --max_extent=2048 --wrap_mode=Repeat --output="${f%.webp}.ktx" "$t/a.png" > /dev/null 2>&1 && rm "$f"; rm -r "$t"; }; export -f pasa
 ls "$D"/modelos/*.webp 2>/dev/null | xargs -P 4 -I{} bash -c 'pasa {}'
 ls "$D" "$D/modelos" | wc -l
+[ "$D/modelos/cocido.bin" -nt fiesta-anim.js ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/cocina.js -- "$PWD/$D" "$PWD/$D/modelos/cocido.bin"
