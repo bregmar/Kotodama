@@ -341,9 +341,16 @@
       const animo=actual ? (actual.sonrisa||actual.risa||0)-(actual.pena||actual.consuelo||0) : reto?.risa||6*(emocionOjo?.[0]||0);
       const velo=(actual?.sorpresa||0)+(reto?.atento||0);
       const sigue=1-Math.exp(-dt*16);
-      ojo.x+=(.29*Math.tanh(3*(mirada?.giro||reto?.mira||0))-ojo.x)*sigue;
-      ojo.y+=(.17*velo+.098*animo+.36*(mirada?.alto||0)-ojo.y)*sigue;
-      ojo.z+=(Math.tanh(1.6*animo+.71*velo)-ojo.z)*sigue;
+      // Los reflejos de los ojos se adelantan al giro del hocico y a la
+      // devolución del saludo. Con voz, la luz sigue el acento y no el mero
+      // movimiento de la mandíbula al respirar.
+      const esperaOjo=actual||reto||act||viaje||t<hasta||hablando ? null : mirada?.espera;
+      const vistaX=(actual?.vistaX||0)+(esperaOjo?.giro||0)-.11*curiosea;
+      const vistaY=(actual?.vistaY||0)+(esperaOjo?.alto||0)+.09*acentoVoz+.06*curiosea;
+      const luz=(esperaOjo?.sonrisa||0)+.31*acentoVoz+.23*curiosea;
+      ojo.x+=(.29*Math.tanh(3*((mirada?.giro||reto?.mira||0)+vistaX))-ojo.x)*sigue;
+      ojo.y+=(.17*velo+.098*animo+.36*(mirada?.alto||0)+vistaY-ojo.y)*sigue;
+      ojo.z+=(Math.tanh(1.6*animo+.71*velo+luz)-ojo.z)*sigue;
       sesgo*=Math.exp(-dt*9);
       if(reto){
         saludo+=(.13*reto.atento-.15*reto.pulso+.07*reto.risa-saludo)*(1-Math.exp(-dt*7));

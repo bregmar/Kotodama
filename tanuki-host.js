@@ -309,7 +309,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
         if(!C.gest)(lado===1?ch.rz:ch.lz).v+=.75+.67*C.vowel;
       }
     },
-    accent(kind) { C.finLinea=performance.now()/1000;C.pregunta=kind==='?';const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
+    accent(kind) { C.finLinea=performance.now()/1000;C.pregunta=kind==='?';C.exclama=kind==='!';const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
     blink() { C.blinkAt = 0; },
     pop() { ch.ps.x = .02; ch.ps.v = 0; ch.ps.t = 1; ch.pr.x = -Math.PI * 2; ch.pr.v = 0; ch.pr.t = 0; },
     tick, ch, C,
@@ -448,13 +448,20 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       const muestra=n==='point'||n==='present';
       const caida=n==='fall', saludo=n==='bow'||n==='nod';
       const voz=C.talk ? 1-bump(now-C.talkT,0,.22) : 0;
-      const calidez=alegre ? .87*eco : .47*duda+.31*invita+.21*voz+.32*(reto?.risa||0);
-      a.x+=((caida?-.08:.093)*abre+.068*duda+.04*voz-a.x)*ojo;
+      // Pregunta, afirmación y exclamación se leen incluso sin sonido.
+      // Las dos primeras buscan al jugador y recogen el párpado al asentir.
+      // La alegría queda un poco más en los pómulos tras el acento final.
+      const remate=C.finLinea && fin>=0 && !C.talk && !C.look && !C.gest && !reto ?
+        bump(fin,.015,.18)-bump(fin,.34,.65) : 0;
+      const alegria=C.exclama ? remate : 0;
+      const asiente=!C.exclama && !C.pregunta ? remate : 0;
+      const calidez=alegre ? .87*eco : .47*duda+.31*invita+.21*voz+.32*(reto?.risa||0)+.60*alegria;
+      a.x+=((caida?-.08:.093)*abre+.068*duda+.04*voz+.09*alegria-a.x)*ojo;
       a.y+=(calidez-a.y)*(1-Math.exp(-dt*(calidez>a.y?8:4)));
-      a.z+=((caida?.16:saludo?.12:alegre?.061:0)*eco-a.z)*ojo;
+      a.z+=((caida?.16:saludo?.12:alegre?.061:0)*eco+.22*asiente+.08*alegria-a.z)*ojo;
       const busca=muestra ? .082*(C.gest.o.side||1)*abre : 0;
       const x=Math.max(-.162,Math.min(.162,.44*t.hy+.071*duda-.12*invita+busca));
-      const y=Math.max(-.135,Math.min(.135,-.4*t.hx+.067*duda+(alegre?.063*abre:caida?-.08*eco:0)));
+      const y=Math.max(-.135,Math.min(.135,-.4*t.hx+.067*duda+.102*alegria-.067*asiente+(alegre?.063*abre:caida?-.08*eco:0)));
       mira.x+=(x-mira.x)*ojo;
       mira.y+=(y-mira.y)*ojo;
       mira.z+=((.89+.1*duda)-mira.z)*ojo;
