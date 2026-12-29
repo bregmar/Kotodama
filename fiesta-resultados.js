@@ -1082,7 +1082,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
     // Una remontada y una racha cambian la mano, sin consumir azar de partida.
     const variante = motivo === 'empate' ? 2 : motivo === 'equipo' ? i%2 :
       motivo === 'revancha' ? 1 : motivo === 'racha' ? (partida.round || 0)%2 : 0;
-    const animo = gesto==='animo' && planos[u.pj] && window.localStorage?.kFzVida!=='0'
+    const animo = gesto==='animo' && (planos[u.pj] || u.flyer) && window.localStorage?.kFzVida!=='0'
       ? nuevoGesto(p,ocupados) : null;
     lista.push({ modelo, u, caja, canvas, ctx, gesto, variante, animo, anterior:u.consuelo, felicita:saluda, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
