@@ -1669,6 +1669,34 @@ class Stage {
     if(z.lentas>=3&&this.keep&&!this.keep.has(this.s))z.pendiente=true;
     z.suma=z.n=0;
   }
+  // Al bloquear el dispositivo Safari puede detener hasta los temporizadores
+  // de limpieza. Devolver ahora los destinos que se reconstruyen al dibujar.
+  // Conservar el búfer visible y las escenas, incluidos sus recursos en uso.
+  segundoPlano() {
+    if(this.dead || !this.movil || this.enReposo || this.r.getRenderTarget?.() ||
+       this.r.getContext?.()?.isContextLost?.())return;
+    this.enReposo=true;
+    const intentar=fn=>{try{fn();}catch(e){loopErr(e);}};
+    intentar(()=>this.lk?.reposo?.());
+    intentar(()=>this.toma?.soltar?.());
+    this.toma=this.postal=null;
+    intentar(()=>this.r.renderLists?.dispose());
+    const escenas=new Set([this.s,...this.keep,...this.retiros.keys()]);
+    for(const sc of escenas){
+      const sombra=this.soles?.get(sc)?.shadow;
+      if(!sombra?.map || !sombra.autoUpdate)continue;
+      intentar(()=>{
+        sombra.dispose();
+        sombra.map=sombra.mapPass=null;
+        sombra.needsUpdate=true;
+      });
+    }
+    // Una pausa larga no cuenta como un lote de fotogramas lentos.
+    if(this.rendimiento){
+      const z=this.rendimiento;
+      z.ultimo=z.suma=z.n=z.lentas=z.atascos=0;
+    }
+  }
   cerrarRetratos() {
     const r = this.podio?.r;
     this.podio = null;

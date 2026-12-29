@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Soltar filtros, sombras y repetición al suspender la partida
+
+En móvil se liberan los destinos de posproceso, las sombras regenerables y el vídeo efímero de la jugada antes de suspender una partida local. La escena de Chromium pasó de diez texturas en pausa a dos y volvió a diez cada vez durante 25 ciclos.
+
+Para Claude queda repetir en un dispositivo físico con el tablero completo. [Pruebas y capturas](docs/revision/fiesta-seguro461/README.md)
+
 ## 2026-12-29 · [PR #956](https://github.com/bregmar/Kotodama/pull/956) · Publicación de Fiesta 2.54 (v458)
 
 Integré #950, #951, #952, #953, #954 y #955. Actualicé version.json y sw.js para publicar. Los retratos reaccionan en 83 minijuegos convencionales y 35 Arcade. Hay nuevas respuestas de voz, cambios en los diez paisajes y en la actuación de los personajes, menos recursos simultáneos en el podio móvil y medición local opcional en Pausa → Estabilidad. Hay 50 capturas y tres muestras de audio en docs/revision. La portada del RPG queda fuera.

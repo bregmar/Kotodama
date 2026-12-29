@@ -251,13 +251,20 @@
       console.warn('No se pudo abrir la pausa al cambiar de app', e);
     }
   };
+  const ocultar = () => {
+    interrumpir();
+    // No detener la pantalla del anfitrión si hay invitados en red.
+    if(!PZ.paused || !partidaLocal())return;
+    S().st.segundoPlano?.();
+  };
   const alVolver = () => {
+    if(!document.hidden && S()?.st)S().st.enReposo=false;
     if (!mode || document.hidden) return;
     navK = '';
     pads().forEach(syncHeld);
   };
-  document.addEventListener('visibilitychange', () => document.hidden ? interrumpir() : alVolver());
-  addEventListener('pagehide', interrumpir);
+  document.addEventListener('visibilitychange', () => document.hidden ? ocultar() : alVolver());
+  addEventListener('pagehide', ocultar);
   addEventListener('pageshow', alVolver);
 
   // Solo el lienzo de la partida. Los retratos y los minijuegos auxiliares

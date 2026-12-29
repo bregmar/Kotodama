@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiesta · Antes de volver</title><link rel="icon" href="data:,">
+<style>
+body{background:radial-gradient(ellipse at 80% 35%,#273760,#101427 75%);color:#fff8e8;min-height:100vh;display:grid;place-items:center;margin:0;font:600 clamp(16px,2vw,19px)/1.45 system-ui}
+main{max-width:33em;padding:1.2em}small{letter-spacing:.1em;color:#ffe391}h1{font:800 1.7em/1.07 system-ui;margin:.45em 0}p{color:#ced7ed}
+section{border-radius:16px;padding:.25em .95em;background:#0c1025c9}section div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:.55em 0}
+div+div{border-top:1px solid #343755}b{color:#81f4d0;font-size:1.25em}#prueba{position:fixed;left:-300px;width:160px;height:100px}
+</style>
+<div id="prueba"></div>
+<main><small>KOTODAMA   /   FIESTA · WEBGL</small><h1>Al cambiar de aplicación</h1>
+<p>25 suspensiones y regresos en una escena de prueba. Se cuenta la memoria gráfica en texturas, sin estimar los bytes libres del dispositivo.</p>
+<section>Comprobando las sombras y los filtros…</section>
+<p>Cada regreso vuelve a dibujar la misma escena con el mismo contexto y la misma resolución.</p></main>
+<script>window.K={games:{}};</script>
+<script src="../vendor/three.js"></script><script src="../fiesta-look.js"></script>
+<script>
+(async()=>{
+ const T=THREE,G=K.games,src=await (await fetch('../fiesta.js')).text();
+ const Stage=Function('K','G','T','requestAnimationFrame','movilFiesta','limpiarMapas',
+   src.slice(src.indexOf('const canvasTex ='),src.indexOf('// ---------- tablero (grafo'))+'\nreturn Stage;')(K,G,()=>T,()=>{},()=>true,()=>{});
+ const st=new Stage(document.getElementById('prueba')), r=st.r, lk=G.FZ_LOOK.attach(st);
+ const tablero=st.s, cam=st.cam;
+ const cubo=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial({color:0xd53f49}));
+ cubo.castShadow=true;tablero.add(cubo);cam.position.set(0,1,4);cam.lookAt(0,0,0);
+ const sol=st.soles.get(tablero);
+ sol.shadow.mapSize.setScalar(256);
+ const gl=r.getContext();
+ const pintar=()=>{
+   lk.frame(.016,1);
+   if(!lk.render(r,tablero,cam))throw Error('Falta el pase de color');
+   if(!sol.shadow.map||gl.isContextLost()||gl.getError())throw Error('Escena incompleta');
+   return r.info.memory.textures;
+ };
+ const inicial=pintar();
+ let pausadas=0,retorno=0,limpias=0;
+ for(let n=0;n<25;n++){
+   st.segundoPlano?.();st.segundoPlano?.();
+   pausadas=Math.max(pausadas,r.info.memory.textures);
+   if(!sol.shadow.map)limpias++;
+   st.enReposo=false;
+   retorno=Math.max(retorno,pintar());
+   if(retorno>inicial||st.s!==tablero)throw Error('Aumento al reanudar');
+   await new Promise(requestAnimationFrame);
+ }
+ st.dispose();
+ const datos={'Texturas en juego':inicial,'Texturas en pausa':pausadas,'Máximo al regresar':retorno,'Sombras liberadas':limpias,'Texturas al salir':r.info.memory.textures};
+ document.querySelector('section').innerHTML=Object.entries(datos).map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
+ window.resultado=datos;
+})().catch(e=>{window.fallo=e.stack;throw e});
+</script></html>
