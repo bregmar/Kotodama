@@ -420,10 +420,27 @@ const encuentro = (panel, lista, vista, TH) => {
       if(ids.length<9)for(const n of candidatos)ids.push(n);
       if(ids.length>puntos.length){piel=o;puntos=ids;}
     });
-    const muestra=[];
-    for(let i=0;i<puntos.length;i+=Math.max(1,puntos.length/64)) {
-      muestra.push({id:puntos[Math.floor(i)],p:v()});
+    // El orden del GLB favorece los flecos y las mangas. Reservar los
+    // extremos de la mano y repartir el resto de la muestra por la piel.
+    // La selección se hace una vez, con el mismo tope de 64 vértices.
+    const usados=new Set();
+    if(puntos.length>64){
+      const pos=piel.geometry.attributes.position;
+      const xyz=v();
+      for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+        if(!x&&!y&&!z)continue;
+        let valor=-Infinity,id;
+        for(const i of puntos){
+          xyz.fromBufferAttribute(pos,i);
+          const borde=x*xyz.x+y*xyz.y+z*xyz.z;
+          if(borde>valor){valor=borde;id=i;}
+        }
+        usados.add(id);
+      }
     }
+    const resto=Math.min(64,puntos.length)-usados.size;
+    for(let j=0;j<resto;j++)usados.add(puntos[Math.floor(j*puntos.length/resto)]);
+    const muestra=Array.from(usados,id=>({id,p:v()}));
     return {brazo,codo,palma,d,piel,muestra,borde:v()};
   };
   const proyectar=(a,h)=>{
@@ -465,6 +482,20 @@ const encuentro = (panel, lista, vista, TH) => {
   const asiento=grupo.map(f=>partida?.pl?.findIndex(p=>p.obj===f.modelo));
   const eco=grupo.length===2 && asiento.every((i,k)=>
     G.FZ_CARACTER?.leer?.(partida,i)?.parejas?.[asiento[1-k]]>=2);
+  // Alcance del codo, acento de muñeca, profundidad del abrazo y
+  // altura de la palmada. La pareja comparte la meta. El camino hasta
+  // ella depende de las proporciones y el objeto que lleva cada uno.
+  const firma={
+    neko:[.96,.21,.87,.023], kitsune:[.94,.13,1.02,.006],
+    komaa:[.91,.16,.91,.012], komaun:[.89,.24,1.04,-.029],
+    inoshishi:[.92,.08,.86,-.007], zumian:[.85,.12,1.23,.006],
+    kodama:[.98,.20,.83,-.015], kappa:[.89,.11,.96,.026],
+    grulla:[.82,.25,1,.044], fenix:[.91,.18,1,.012],
+    raijin:[.82,.09,1,.018], tengu:[.82,.06,1,-.008],
+    ryu:[.92,.14,1,.032], geisha:[.77,.08,1,.022],
+    samurai:[.84,.09,1,-.003], buda:[.91,.13,.89,-.012],
+    monje:[.78,.07,.84,.004], hakuryu:[1,0,1,.018]
+  };
   const actores=grupo.map(({u,modelo},i)=>{
     const lado=i===0?1:i===1?-1:0;
     const cabeza=modelo.getObjectByName('Head');
@@ -483,6 +514,7 @@ const encuentro = (panel, lista, vista, TH) => {
     const huesos=[cabeza,...manos.flatMap(m=>[m.brazo,m.codo,m.palma]),
       libre?.brazo,libre?.codo,libre?.palma].filter(b=>b?.isBone);
     return {u,modelo,lado,cabeza,cuerpo,manos,libre,rig:manos.length>0,
+      estilo:firma[u.pj]||[1,.12,1,0],
       original:huesos.map(b=>[b,new TH.Quaternion()]),
       postura:u.hold, mirada:u.gaze, punto:v(), fuego:v()};
   });
@@ -501,7 +533,8 @@ const encuentro = (panel, lista, vista, TH) => {
   };
   // Pronación de la palma sobre el eje del antebrazo. El gesto se aplica
   // antes de medir el borde del guante y se deshace junto al resto del rig.
-  const margenPalma=id=>/^(geisha|samurai|kappa|tengu|zumian|monje)$/.test(id)?0:
+  const margenPalma=id=>/^(geisha|samurai|kappa|tengu|monje)$/.test(id)?0:
+    id==='zumian'?.29:
     /^(neko|raijin|buda)$/.test(id)?.48:/^(ryu|kodama|kitsune)$/.test(id)?.78:1;
   const palmaAbierta=(m,k)=>{
     if(!k)return;
@@ -585,6 +618,7 @@ const encuentro = (panel, lista, vista, TH) => {
     neko:89,kitsune:85,kappa:92,komaa:108,komaun:108,kodama:77,
     inoshishi:92,zumian:96,monje:80,buda:80
   };
+  const altura=actores.reduce((s,a)=>s+a.estilo[3],0)/actores.length;
   const junto=actores.length===2 && actores.every(a=>a.rig && mejillas[a.u.pj]);
   // La anchura del casco o las orejas no sirve para medir la mejilla.
   // Conservar una muestra acotada de la piel ligada a Head. Durante el
@@ -628,7 +662,7 @@ const encuentro = (panel, lista, vista, TH) => {
   // ambos hacen una reverencia. El segundo contesta 65 ms más tarde.
   const pacto=!junto&&!solo && actores.every(a=>a.rig||a.u.flyer);
   const venia=(t,d)=>pacto ? cuenta(.65,.87,t-(d<0?.065:0))-cuenta(.9,1.15,t-(d<0?.065:0)) : 0;
-  const abrazo=t=>junto ? cuenta(.61,.945,t)-cuenta(1.125,1.415,t) : 0;
+  const abrazo=t=>junto ? cuenta(.65,.945,t)-cuenta(1.125,1.415,t) : 0;
   // El impulso de las manos atraviesa el grupo de izquierda a derecha.
   // En los tríos el compañero central sostiene ambos extremos del movimiento.
   const impulso=(t,lado)=>{
@@ -713,7 +747,7 @@ const encuentro = (panel, lista, vista, TH) => {
     }else{
       const lado=d>0?0:1;
       const alza=junto ? (eco?.124:.096)*(cuenta(.28,.54,t)-cuenta(.64,.91,t)) : 0;
-      const posicion=trio?nudos[lado]:meta.set(0,.572+alza-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
+      const posicion=trio?nudos[lado]:meta.set(0,.572+altura+alza-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
       const cerca=trio?.004:.002;
       // Ambos reciben el mismo impacto, con una amortiguación corta
       // antes de levantarse. No separar las palmas durante el rebote.
@@ -905,6 +939,11 @@ const encuentro = (panel, lista, vista, TH) => {
       if(a.rig){
         modelo.getWorldQuaternion(mundo);
         const manga=/^(samurai|geisha|monje|yukata)$/.test(u.pj);
+        const [alcance,acento,rodeo]=a.estilo;
+        // Cada uno ofrece la mano con una anticipación distinta. La
+        // rotación del antebrazo absorbe el golpe antes del repliegue.
+        const muestra=cuenta(.16,.43,t)-cuenta(.48,.61,t);
+        const palma=cuenta(.29,.55,t)-cuenta(.63,.76,t);
         for(const m of a.manos){
           // Primero avanza el codo. La mano llega algo después y se
           // recoge antes de que termine de bajar el hombro.
@@ -914,24 +953,28 @@ const encuentro = (panel, lista, vista, TH) => {
           const absorbe=cuenta(.56,.635,t)-cuenta(.635,.77,t);
           const hondo=(atras?.37:.58)-.11*eleva+.095*absorbe+.07*senal;
           const ofrece=junto ? cuenta(.26,.54,t)-cuenta(.59,.84,t) : 0;
-          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva-.086*absorbe+.135*ofrece;
+          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva-.086*absorbe+.135*ofrece
+            +acento*(.76*muestra-.39*absorbe);
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
-          girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
-          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)+.12*ofrece-.82*unido+.42*eleva,
-            hondo-1.23*unido-.055*patita,Math.max(flex,unido));
+          girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.89*unido*rodeo,Math.max(alzar,unido)*alcance);
+          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)+.12*ofrece-.82*unido+.42*eleva+acento*palma,
+            hondo-1.31*unido*rodeo-.055*patita,Math.max(flex,unido)*(.62+.38*alcance));
           if(margenPalma(u.pj)){
-            const muestra=cuenta(.26,.54,t)-cuenta(.65,1.15,t);
-            palmaAbierta(m,margenPalma(u.pj)*(.16*muestra-.075*eleva-.057*unido));
+            const abre=cuenta(.26,.54,t)-cuenta(.65,1.15,t);
+            palmaAbierta(m,margenPalma(u.pj)*((.102+.22*acento)*abre-.075*eleva-.057*unido));
           }
         }
         if(a.libre){
           const m=a.libre;
           const abre=cuenta(.135,.42,t)-cuenta(.58,.86,t);
-          const hombro=.25*abre+(.46+.24*patita)*unido;
+          // El brazo exterior se recoge hacia el pecho al tocar
+          // mejillas y se abre de nuevo al soltar al compañero.
+          const recoge=cuenta(.68,.93,aviso)-cuenta(1.055,1.34,aviso);
+          const hombro=.25*abre+(.46+.24*patita)*unido+.17*recoge;
           const codo=.32*abre+(.56+.29*patita)*unido;
-          girar(m.codo,m.brazo,m.d*.85,.055+.24*patita,.42-.56*abre,hombro);
-          girar(m.palma,m.codo,m.d*.48,.48+.46*patita,.81,codo);
+          girar(m.codo,m.brazo,m.d*(.85-.56*recoge),.055+.24*patita,.42-.56*abre+.47*recoge,hombro);
+          girar(m.palma,m.codo,m.d*(.48-.82*recoge),.48+.46*patita+.23*recoge,.81,codo);
           palmaAbierta(m,margenPalma(u.pj)*(.061*patita-.063*abre));
         }
       }

@@ -650,6 +650,12 @@ A.relevo = (id, ficha, vecino) => {
   const r = { vecino, mano: id === 'geisha' || id === 'samurai' ? 0 : Math.sign(lado) };
   const ojos = o => o.position.y + (o.userData.h || 1.4) * (o.userData.flyer ? .95 : .68);
   const pendiente = (ojos(vecino) - ojos(ficha)) / Math.max(1, ficha.position.distanceTo(vecino.position));
+  // Girar la palma hacia un compañero más bajo. Un viajero que se
+  // acerca a mitad del saludo recibe un arco cada vez más recogido.
+  // El propio personaje conserva la mano elegida hasta terminarlo.
+  const libre = !/^(geisha|samurai|raijin|tengu|monje|grulla|fenix|hakuryu)$/.test(id);
+  const ofrecer = libre && (id!=='kappa'||r.mano>0);
+  const saluda = id==='neko'||id==='kodama' ? .118 : id==='zumian'||id==='buda' ? .065 : .09;
   const marcar = (alto, lado, brazo, libre, codo, otro) => {
     const mirada = r.foco * Math.max(-.12, Math.min(.12, pendiente));
     r.alto = Math.max(-.23, Math.min(.23, alto * DEG + mirada));
@@ -668,6 +674,16 @@ A.relevo = (id, ficha, vecino) => {
     r.giro = Math.max(-.39, Math.min(.39, rumbo)) * r.foco;
     r.cara = t < .09 || t > .85 ? null : t < .25 ? 'ilusion' : 'smile';
     gesto(marcar, pulso((t-.03)/.57), pulso((t-.18)/.68), pulso((t-.49)/.46));
+    if(ofrecer){
+      const talla=(ficha.userData.h||1.4)+(vecino.userData.h||1.4);
+      const separacion=ficha.position.distanceTo(vecino.position)/talla;
+      const cerca=Math.max(0,Math.min(1,(.65-separacion)*3));
+      const extiende=pulso((t-.12)/.62), recoge=pulso((t-.46)/.49);
+      const altura=Math.max(-.35,Math.min(.35,(ojos(vecino)-ojos(ficha))/talla));
+      r.presenta=saluda*((1-.59*cerca)*extiende-.37*recoge);
+      r.codo+=saluda*(.45*cerca-.51*altura)*extiende;
+      r.brazo*=1-.22*cerca;
+    } else r.presenta=0;
     return r;
   };
 };
@@ -1212,7 +1228,8 @@ A.porte = (m, id, actos) => {
     // se orienta la palma como un conjunto, sin desplazar el agarre.
     const manoHueso = pasoVivo && b.children.find(o => o.isBone && /Hand$/.test(o.name));
     const ejePalma = manoHueso && manoHueso.position.lengthSq() > 1e-10 ? manoHueso.position.clone().normalize() : null;
-    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), ejePalma, palma: 0, antes: b.quaternion.clone(),
+    const ejeFrente=ejePalma ? new TH.Vector3(1,0,0).applyQuaternion(inv) : null;
+    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), ejePalma, ejeFrente, palma: 0, ofrece:0, antes: b.quaternion.clone(),
       despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
   });
   const reposo = descanso(id, periodo, ficha);
@@ -1426,17 +1443,25 @@ A.porte = (m, id, actos) => {
       antes.copy(b.quaternion);
       b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();
       if (pieza.ejePalma) {
+        // El codo hace el primer arco, la palma lo alcanza después.
+        // Aplicar la amortiguación también al interrumpir un saludo.
+        const libre=!firme && ocupado!==lado && ocupado!==2;
+        const ofrece=libre && recibe?.presenta && !ficha?.post && !ficha?.ride
+          ? recibe.presenta*pausa*(lado===(recibe.mano||mano) ? 1 : -.28) : 0;
+        pieza.ofrece+=(ofrece-pieza.ofrece)*(1-Math.exp(-dt*16));
+        if(Math.abs(pieza.ofrece)>.00005)
+          b.quaternion.premultiply(q.setFromAxisAngle(pieza.ejeFrente,-pieza.ofrece));
         // Rotar alrededor de la línea codo-mano. Las falanges, los objetos
         // sujetos y la distancia de la muñeca al codo permanecen intactos.
         const guia = triunfo ? lado * triunfo.palma : 0;
         // La mano ocupada conserva el ángulo del arma o el abanico.
-        const librePalma=!firme;
+        const librePalma=!firme && ocupado!==lado;
         const saludo=librePalma && pausa ? pausa*(gestoDado ? gestoDado.palmas*(lado===mano?1:.5)
           : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38)
           : recibe?.ofrece && lado===recibe.mano ? .68*recibe.ofrece
           : escucha ? .75*(lado>0 ? testigo.cizq : testigo.cder) : 0) : 0;
-        const eco=frase ? frase*(.36*habla.eco+.52*habla.acento) : 0;
-        const palma = lado * (torsion*(saludo+eco+(ocupado===2?0:suelta*(.38-.26*acompasa+.14*aire))) + limite * paso * (.48 - .88 * lado * contrapeso)
+        const eco=frase && librePalma ? frase*(.36*habla.eco+.52*habla.acento) : 0;
+        const palma = lado * (.51*pieza.ofrece+torsion*(saludo+eco+(ocupado===2?0:suelta*(.38-.26*acompasa+.14*aire))) + limite * paso * (.48 - .88 * lado * contrapeso)
           + torsion * (guia > 0 ? guia : .44 * guia));
         pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
         b.quaternion.multiply(q.setFromAxisAngle(pieza.ejePalma, pieza.palma)).normalize();

@@ -29,8 +29,8 @@ async function medir(id){
   let max=0,total=0;
   for(const d of [-1,1]){
     const m=preparar(scene,d);
-    if(!m?.muestra?.length){assert.equal(id,'zumian');continue;}
-    assert(m.muestra.length<=65,id);
+    assert(m?.muestra?.length,id+' sin palma, lado '+d);
+    assert(m.muestra.length<=64,id);
     const {palma,piel}=m,antes=palma.quaternion.clone(),vertices=piel.geometry.attributes.position;
     const indices=piel.geometry.index.array,ids=new Set(m.muestra.map(x=>x.id));
     const muestra=[];
