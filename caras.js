@@ -372,7 +372,8 @@
       return frente;
     };
     const cierreBoca = labios[mk0];
-    const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), ejeBoca(), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
+    const bisagra=d.mouth?.bisagra;
+    const Mo = d.mouth && !bisagra ? Object.assign(frame(new TH.Vector3(...d.mouth.c), ejeBoca(), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
     root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
       const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
@@ -442,6 +443,22 @@
             if (b > -.25) { put(2, i, 0, -(w + .25 * ry) * .62 * (.25 + .75 * kout) * F, f); put(3, i, 0, -(w + .25 * ry) * .66 * (.25 + .75 * kin) * F, f); }
             const Fw = plano * (1 - sm(1.1, 2.1, e)); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
           if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb * (d.alto ? .5 : 1), f); } }
+        // El pico y la mandíbula pivotan bajo el puente de la nariz.
+        // No estirar la punta, los colmillos ni la cara entera al hablar.
+        // Canal de apertura existente, calculado una sola vez por modelo.
+        if (bisagra) {
+          const [x,y,z,radio,largo,angulo]=bisagra;
+          const a=(V.x-x)/largo, b=(V.y-y)/radio, c=Math.abs(V.z-z)/radio;
+          if(a>0 && a<1.64 && b> -1.43 && b<.48 && c<1.32) {
+            const w=sm(0,.58,a)*(1-sm(1.19,1.64,a))*sm(-1.43,-.68,b)
+              *(1-sm(-.27,.48,b))*(1-sm(.58,1.32,c));
+            const u=angulo*w, co=Math.cos(u), si=Math.sin(u);
+            Q.set(x+co*(V.x-x)+si*(V.y-y),y-si*(V.x-x)+co*(V.y-y),V.z);
+            L1.copy(Q).applyMatrix4(MI).sub(L0.copy(V).applyMatrix4(MI));
+            L1.toArray(D[7],i*3);
+            any=true;
+          }
+        }
         if (Mo) { const f = Mo, q = V.clone().sub(f.c), u = q.dot(f.R), w = q.dot(f.U), z = q.dot(f.N), r = f.r; if (z > -r * 1.2 && Math.abs(u) < 3 * r && Math.abs(w) < 3 * r) {
           const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2);
           const labio = mk0 ? (1 - sm(.7, 1.2, Math.abs(z) / r)) * (1 - sm(.24, 1.02, b)) : 1;
@@ -595,7 +612,7 @@
       for (let i = 0; i <= rejilla; i++) {
         const p = 3 * (rejilla * paso + i);
         for (let j = 0; j < 2; j++) {
-          punto.fromArray(e.g, p).addScaledVector(U, (.69 - j * 1.38) * e.r[1])
+          punto.fromArray(e.mejilla || e.g, e.mejilla ? 3*i : p).addScaledVector(U, (.69 - j * 1.38) * e.r[1])
             .addScaledVector(normal, e.r[0] * .085).applyMatrix4(Minv);
           pos.push(punto.x, punto.y, punto.z);
           uv.push(i / rejilla, 1 - j);
@@ -781,9 +798,21 @@
       sh.uniforms.uFzTono = luz.tono;
       sh.uniforms.uFzActitud = luz.expresion;
       sh.uniforms.uFzAnimo = luz.animo;
-      sh.vertexShader = 'attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;');
-      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.uniforms.uFzGuino = luz.guino;
+      sh.vertexShader = 'uniform vec2 uFzGuino; attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;')
+        .replace('#include <morphtarget_vertex>', `
+          #include <morphtarget_vertex>
+          #ifdef USE_MORPHTARGETS
+            // El guiño usa las dos curvas existentes del ojo, sólo en la
+            // mitad de la cara elegida. El otro párpado mantiene la mirada.
+            float ladoFz = sign(fzIris.z);
+            float gestoFz = ladoFz * uFzGuino.x;
+            if (gestoFz > .002) transformed += getMorph(gl_VertexID, 1, 0).xyz * gestoFz;
+            if (ladoFz * uFzGuino.y > .002) transformed += getMorph(gl_VertexID, 4, 0).xyz * (ladoFz*uFzGuino.y);
+          #endif
+        `);
+      sh.fragmentShader = 'uniform vec2 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
             vec2 q = vFzIris.xy;
@@ -833,7 +862,15 @@
             tinta+=lunaFz*(vec3(.72,.36,.07)*albaFz+vec3(.11,.23,.64)*sombraFz);
             tinta*=1.-.35*uFzAnimo.z*smoothstep(.09,.66,q.y);
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
-            outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z);
+            // Al plegar el párpado, el brillo pintado de algunos GLB
+            // quedaba blanco o rojo bajo las pestañas. Usar la tinta de
+            // la propia córnea hasta recuperar la apertura.
+            float guinoFz = sign(vFzIris.z)*uFzGuino.x;
+            float cerradoFz = smoothstep(.35,.66,guinoFz);
+            float lineaFz = 1.-smoothstep(.98,1.26,length(q));
+            vec3 peloFz = vec3(.028,.014,.026)+.014*uFzTono;
+            outgoingLight = mix(outgoingLight,tinta,borde*uFzOjo.z*(1.-cerradoFz));
+            outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
           }
           #include <opaque_fragment>`);
     };
@@ -899,7 +936,7 @@
     neko: [95,380,.7,.26], kitsune: [130,485,.76,.31],
     samurai: [200,620,.42,.12], zumian: [165,540,.92,.42],
     inoshishi: [95,420,.88,.4], geisha: [210,610,.53,.19],
-    monje: [270,630,.38,.15], tengu: [140,400,.66,.23],
+    buda: [282,710,.44,.17], monje: [270,630,.38,.15], tengu: [140,400,.66,.23],
     kappa: [155,465,.8,.32], kodama: [190,510,.56,.21],
     komaa: [90,490,.94,.4], komaun: [180,580,.46,.12],
     raijin: [100,410,.96,.45], ryu: [250,650,.62,.28],
@@ -926,6 +963,7 @@
     fenix:     [.42,-.164,.143,-1,.83,.49],
     ryu:       [.57,-.115,.136, 1,.81,.36],
     samurai:   [.55, .078,.170,-1,.61,.18],
+    buda:      [.69, .057,.182,-1,.52,.19],
     monje:     [.75,-.103,.213, 1,.47,.11],
     kodama:    [.61, .184,.146,-1,.82,.41]
   };
@@ -1016,12 +1054,21 @@
   };
   // Un estado por copia de la ficha. El azar local tampoco consume tiradas
   // del tablero y la secuencia solo cambia al comenzar otra reacción.
+  // Tiempo del guiño de complicidad y amplitud. En las caras más
+  // solemnes sólo se levanta la ceja del lado contrario.
+  const complicidad={
+    neko:[.38,1], kitsune:[.50,1], kappa:[.41,.86], kodama:[.56,.72],
+    inoshishi:[.32,.43], komaa:[.36,.55], komaun:[.55,.32], ryu:[.61,.33],
+    geisha:[.57,.72], samurai:[.49,.13], zumian:[.44,.55], raijin:[.33,.49],
+    fenix:[.46,.52], grulla:[.62,.19], tengu:[.43,.46]
+  };
   function matizar(id,semilla) {
     const perfil=miradaViva[id];
     if(!perfil)return null;
     const [ritmo,tono,curiosidad,cierre]=perfil;
     let sem=(semilla*997 + id.charCodeAt(0)*149 + id.length*181)>>>0;
     const variar=()=>((sem=(Math.imul(sem,1664525)+1013904223)>>>0)/4294967296);
+    const firma=complicidad[id];
     let anterior='',edad=0,lado=1,energia=1,pausa=2+variar()*3,gesto=0;
     const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0};
     return (dt,cur,r,cerca,libre,habla)=>{
@@ -1089,7 +1136,15 @@
           if(u>.72){pausa=2.1+4.2*variar();lado=variar()<.41?lado:-lado;}
         }
       }
+      // Reservado para victorias, encuentros y alianzas. La pérdida,
+      // el susto o un rival interrumpen el gesto con una salida corta.
+      const guino=firma && !triste && !testigo && !r?.desafio &&
+        (evento==='sello'||evento==='saludo'||evento==='gana'||r?.pacto>.2);
+      const fase=guino ? t-firma[0] : -1;
+      const cierra=guino ? firma[1]*(sm(-.107,0,fase)-sm(.052,.218,fase)) : 0;
       const k=1-Math.exp(-dt*ritmo*22);
+      m.guino=guino && fase>=-.107 ? lado*cierra : (m.guino||0)*(1-k);
+      m.ceja=guino ? -lado*.19*cierra : (m.ceja||0)*(1-k)-lado*k*.12*acento*(atento||sorpresa?1:0);
       m.x+=(x*fuerza*curiosidad-m.x)*k;m.y+=(y*fuerza*curiosidad-m.y)*k;
       m.foco+=(foco*fuerza-m.foco)*k;
       m.mirada+=((entrega&&r.objeto ? .031*gozo*fuerza : 0)-m.mirada)*k;
@@ -1101,13 +1156,14 @@
   }
   const rasgos = {
     neko: [.54, .82, .66, .75], kitsune: [.61, .73, .61, .80],
-    tengu: [.34, .69, .52, 0], ryu: [.32, .74, .51, .65],
+    tengu: [.34, .69, .52, .86], ryu: [.32, .74, .51, .65],
     geisha: [.62, .81, .62, .76], zumian: [.47, .74, .67, .56],
-    kappa: [.43, .78, .56, 0], monje: [0, .57, .38, .72],
-    samurai: [.53, .7, .54, .83], inoshishi: [.43, .55, .48, 0],
+    kappa: [.43, .78, .56, .72], monje: [0, .57, .38, .72],
+    samurai: [.53, .7, .54, .83], inoshishi: [.43, .55, .48, .79],
     kodama: [.68, .79, .7, .81], komaa: [.47, .68, .56, .49],
     komaun: [.53, .81, .52, .7], raijin: [.41, .64, .49, .62],
-    fenix: [.46, .65, .52, 0], grulla: [.46, .72, .54, 0]
+    fenix: [.46, .65, .52, .82], grulla: [.46, .72, .54, .89],
+    buda: [0, .43, .32, .67]
   };
   let heard = null, heardAt = -Infinity;
   const speaker = now => {
@@ -1156,7 +1212,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
+            guino:{value:new TH.Vector2()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -1169,6 +1225,8 @@
       // La pose pertenece a la instancia, incluso con dos figuras idénticas.
       let encuentro = null;
       const diccion = { aire:0, acento:0, redondeo:0, cierre:0 };
+      const frase=dinamica && actores[voice] ? {mano:actores[voice][3],tono:0,acento:0,eco:0} : null;
+      if(frase)root.userData.fraseFiesta=frase;
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -1685,6 +1743,16 @@
           }
           // Al acabar una frase se cierra la mandíbula antes de recuperar la
           // apertura del gesto que sigue activo, sin un salto tras el silencio.
+          if(frase){
+            // Los tres impulsos no llegan juntos. El aliento inicia la
+            // frase, el codo acentúa y la palma se relaja al final.
+            const habla=suave && opening!=null;
+            const energia=habla ? opening*(1-.39*diccion.aire) : 0;
+            const acento=habla ? (diccion.acento||0)*actores[voice][4] : 0;
+            frase.tono+=(energia-frase.tono)*(1-Math.exp(-dt*(energia>frase.tono?16:5)));
+            frase.acento+=(acento-frase.acento)*(1-Math.exp(-dt*(acento>frase.acento?24:7)));
+            frase.eco+=(frase.tono-frase.eco)*(1-Math.exp(-dt*10));
+          }
           const release = now - lastSound;
           if (opening == null && release < 350 && d.mouth) WT[jaw] *= sm(100, 350, release);
           if (perfil) {
@@ -1787,6 +1855,9 @@
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
             const foco = suave ? cl(.089*W[4] + .056*W[1] - .078*W[3]+(emocion?.foco||0),-.144,.15) : 0;
+            // Sumar hasta el cierre natural y liberar espacio al parpadear.
+            const margen=room*Math.max(0,1-W[1]*recoger-.52*(W[2]+W[3]));
+            pupila.guino.value.set((emocion?.guino||0)*margen,(emocion?.ceja||0)*margen);
             pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);
             pupila.foco.value += (foco-pupila.foco.value) * k;
             o.x += (x-o.x) * reaccion;
@@ -1812,10 +1883,35 @@
         mood: () => mood,
         dispose: () => { vibrisas?.fin(); FX.dispose(); SP.forEach(q => q.dispose()); meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }); } };
       show(0); return ctl; } catch (e) { console.warn('caras', e); return null; } };
+  // Mediciones en reposo con tools/caras-medir.html. Los rostros con
+  // pico y el jabalí no tenían mandíbula en el atlas de ojos. Disponer de
+  // estos puntos aquí sirve también a una instalación con el atlas anterior.
+  // Bisagra x, altura, centro z, semiancho, recorrido y ángulo.
+  const mandibulas={
+    tengu:     [.222,.532,.021,.049,.075,.235],
+    grulla:    [.306,.616,-.001,.043,.057,.149],
+    fenix:     [.174,.512,.035,.050,.063,.241],
+    inoshishi: [.078,.526,.006,.058,.067,.328],
+    kappa:     [.157,.512,-.001,.071,.086,.252]
+  };
+  // En Buda los dos arcos ya están pintados cerrados. Conservar también
+  // la curva del pómulo, sin reservar las 8 filas de la cara que no usamos.
+  const buda={
+    closed:1,
+    eyes:[
+      {c:[.1825,.65,.1145],n:[.899,.42,.122],r:[.0415,.018],skin:'#cfa868',
+        mejilla:[.1793,.6212,.1866,.1914,.6212,.1686,.1994,.6212,.1506,.2022,.6212,.1325,.2022,.6212,.1145,.2022,.6212,.0965,.2011,.6212,.0784,.1958,.6212,.0604,.1958,.6212,.0424]},
+      {c:[.1828,.65,-.0947],n:[.96,.263,-.098],r:[.0415,.018],skin:'#cfa564',
+        mejilla:[.1943,.6212,-.0225,.1954,.6212,-.0406,.2016,.6212,-.0586,.2023,.6212,-.0766,.2023,.6212,-.0947,.2023,.6212,-.1127,.1991,.6212,-.1307,.1901,.6212,-.1488,.1783,.6212,-.1668]}
+    ],
+    mouth:{bisagra:[.150,.592,.0099,.063,.067,.219]}
+  };
   // Fiesta: personaje k con su hueso de la cabeza
-  C.fiesta = async (k, root) => { if (!C.on) return null; const D = await C.load('fiesta'); const d = D && D.pj && D.pj[k]; if (!d) return null;
+  C.fiesta = async (k, root) => { if (!C.on) return null; const D = await C.load('fiesta'); let d = D?.pj?.[k] || (k==='buda' && buda);
+    if (!d) return null;
+    if (!d.mouth && mandibulas[k]) d={...d,mouth:{bisagra:mandibulas[k]}};
     let hb = null; root.traverse(o => { if (!hb && o.isBone && /^head$/i.test(o.name)) hb = o; }); if (!hb) return null;
-    return C.attach(root, hb, d, D.box, D.G, { key: 'fz:' + k, size: 1, closed: d.closed }); };
+    return C.attach(root, hb, d, D?.box, d===buda ? 8 : D.G, { key: 'fz:' + k, size: 1, closed: d.closed }); };
   // Arena: criatura (especie+forma) sin huesos: la cara va pegada al modelo
   C.arena = async (k, root) => { if (!C.on) return null; const D = await C.load('arena'); const d = D && D.m && D.m[k]; if (!d) return null;
     const c = C.attach(root, null, d, D.box, D.G, { key: 'ar:' + k, size: d.h || 1 }); if (c) c.morph(); return c; };

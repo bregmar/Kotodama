@@ -479,11 +479,31 @@
     kodama:   [-.27,.68,1.61,.085,10], buda:    [.06,.75,.81,.015,4],
     monje:    [-.06,.63,.94,.023,4],   hakuryu: [-.23,.42,1.73,.061,7]
   };
+  // Firma de articulación. Cada boca tiene un ataque distinto, incluso
+  // con el mismo gesto. Fracción nasal, aire consonántico, amplitud de
+  // la caída de registro y desplazamiento del segundo formante.
+  const ataques={
+    neko:     [.54,.21,.12, 305], kitsune: [.24,.63,.13, 192],
+    komaa:    [.18,.37,.15, -82], komaun:  [.64,.23,.08,-220],
+    kappa:    [.52,.43,.17,-312], tengu:   [.14,.77,.09, 230],
+    raijin:   [.19,.88,.17,-175], ryu:     [.28,.69,.10,-279],
+    inoshishi:[.75,.51,.19,-124], zumian:  [.56,.19,.14,-195],
+    samurai:  [.16,.43,.08,  55], geisha:  [.46,.31,.07, 257],
+    grulla:   [.17,.47,.08, 367], fenix:   [.14,.62,.16, 418],
+    kodama:   [.31,.34,.22, 463], buda:    [.69,.12,.05,-121],
+    monje:    [.59,.18,.07, -30], hakuryu: [.22,.92,.13,-224]
+  };
+  const ultimaVoz=new Map();
   function murmullo(a,k,responde,matiz) {
     const forma=Object.prototype.hasOwnProperty.call(llamadas,matiz) && llamadas[matiz];
     const verso=Object.prototype.hasOwnProperty.call(gestosDeRonda,matiz) && gestosDeRonda[matiz];
     const castellano=!!verso && lang()==='es';
-    const id = k + (forma||verso?matiz:'') + (responde ? '!' : '?')+(castellano?'es':'');
+    // La réplica de un mismo personaje cambia de ataque y de cadencia.
+    // Sin azar compartido con la partida, ni agrandar la caché de muestras.
+    const toma=ultimaVoz.get(k) ? 0 : 1;
+    ultimaVoz.set(k,toma);
+    const id = k + (forma||verso?matiz:'') + (responde ? '!' : '?')+(castellano?'es':'')+toma;
+    const [hum,siseo,caida,desvio]=ataques[k];
     if (ecos.has(id)) return ecos.get(id);
     const [hz,f1,f2,ms,aire] = gargantas[k], fs = 16000, tau = 2*Math.PI;
     const [acento,apertura,aireExtra,vibrato,ritmo]=diccionGesto[k];
@@ -515,14 +535,16 @@
     const calor=matiz==='reunion'||matiz==='alianza'||matiz==='apoyo'||matiz==='respiro';
     const firme=matiz==='revancha'||matiz==='desafio'||matiz==='firme';
     const pulsoVocal=verso?formante(136):null;
-    let lengua=.64, brisa=0;
+    let lengua=.64, brisa=0, apoyo=0, micro=0;
+    const caja=formante(126), aireAlto=formante(630);
+    const registro=toma ? 1 : -1;
     for (let i=0;i<x.length;i++) {
       const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
       const abre=Math.min(1,u/ataque), cierra=Math.max(0,(u-final)/(1-final));
       let boca=abre*abre*(3-2*abre)*(1-cierra*cierra*(3-2*cierra))*(.74+.26*arco);
       let peso=0, tonica=0, baja=0, alta=0, exhala=0;
       if(verso) {
-        const frase=u+(acento+(responde?-.09:0))*u*(1-u)
+        const frase=u+(acento+(responde?-.09:0)+registro*.046)*u*(1-u)
           +(castellano?.023*Math.sin(tau*u):0);
         for(const sil of verso[1]){
           if(frase<sil[0]||frase>sil[1])continue;
@@ -555,7 +577,19 @@
       const corte=forma ? forma[3]*Math.exp(-138*(u-.48)**2) : 0;
       const tono=verso ? tonica : forma ? forma[0]+u*(forma[1]-forma[0])+arco*forma[2]-.215*corte :
         responde ? 1.10+.16*arco-.34*u : .93+.38*u-.09*arco;
-      fase=(fase+hz*(tono+.021*Math.sin(11*u+hz*.01)+deriva)/fs)%1;
+      // Ligar altura, lengua y aire entre sílabas. La voz tarda algo
+      // más en relajarse que en arrancar. La irregularidad ocurre por
+      // ciclo de glotis, no por muestra, para conservar una vocal limpia.
+      const fuerte=verso ? Math.min(1,peso) : arco;
+      apoyo+=(fuerte-apoyo)*(fuerte>apoyo?.009:.0037);
+      const impulso=Math.max(0,fuerte-apoyo);
+      const curva=caida*(.42-u+.34*arco)+registro*(.017+.031*Math.sin(tau*u));
+      const paso=hz*(tono+curva+deriva+micro+.057*impulso)/fs;
+      fase+=Math.max(.0001,paso);
+      if(fase>=1){
+        fase-=1;
+        micro=(semilla/2147483648-1)*(.004+.009*aireExtra);
+      }
       semilla=(Math.imul(1664525,semilla)+1013904223)>>>0;
       const ruido=semilla/2147483648-1;
       deriva+=.035*(ruido*.044-deriva);
@@ -579,7 +613,8 @@
       }
       const cuerpo=grave(i,280+((verso?f1*baja:f1)-280)*boca,voz);
       const destino=forma ? (forma[5]-1)*f2 : responde ? -160 : 190;
-      const luz=brillo(i,925+((verso?f2*alta:f2+destino*u)-925)*boca,voz);
+      const matizOral=desvio*(.28*(1-u)+impulso)*(toma?1:.53);
+      const luz=brillo(i,925+((verso?f2*alta:f2+destino*u)-925+matizOral)*boca,voz);
       const nariz=nasal(i,hz*1.12+64,voz);
       const gesto=verso ? peso : forma ? arco*(1-corte) : arco*(1-(responde ? .24:.08)*Math.exp(-160*(u-.52)**2));
       x[i]=gesto*((.34+.66*boca)*(cuerpo+.56*luz)+.35*(1-boca)*nariz+.06*voz);
@@ -593,6 +628,13 @@
         x[i]+=gesto*(abre*boca*claridad+(.46+.25*(1-boca))*pecho);
         x[i]*=1.+.18*acento*(2*u-1)+.085*arco*Math.sin(3*Math.PI*u+apertura);
       }
+      // Ataque redondeado en las nasales y escape breve de aire al
+      // empezar cada sílaba. La cola comparte la envolvente de la voz.
+      const presion=impulso+Math.max(0,.4-u);
+      const consonante=caja(i,261+.42*hz+73*apoyo,voz);
+      const aspirada=aireAlto(i,2050+2.12*hz+desvio,ruido-soplido);
+      x[i]=x[i]*(1-.39*hum*presion)+gesto*presion*
+        (hum*1.68*consonante+.61*siseo*aspirada);
       pico=Math.max(pico,Math.abs(x[i]));
     }
     for (let i=0;i<x.length;i++) x[i]*=.43/pico;
@@ -695,6 +737,7 @@
     resetPending();
     live.forEach(fade);live=[];labios=[];
     viaje={a,n,g,fin};
+    if(clave==='mapa') viaje.anuncio={env:envelope(b),inicio,desde,velocidad};
     n.start(inicio,desde,duracion);
     K.MUS?.frase?.();
     return true;
@@ -833,6 +876,78 @@
     }
     return 0;
   };
+  // Tanuki articula vocales muy breves al descubrir el texto. El
+  // reloj de salida se comparte con el hocico y con el saludo narrado.
+  // Cuatro sílabas cubren también el retardo de un altavoz inalámbrico.
+  const silabas=new Map(), dichas=[];
+  const vocales=[[785,1440,1],[559,2010,.83],[365,2300,.55],[506,975,.72],[381,894,.48]];
+  function silabaTanuki(texto,n){
+    const a=ac();
+    if(!a || a.state!=='running' || off() || viaje || window.kPause?.paused || document.hidden)return;
+    const letra=texto.slice(0,3).normalize('NFD').toLowerCase().match(/[aeiou]/)?.[0];
+    const v=letra ? 'aeiou'.indexOf(letra) : 4;
+    const tonica=/[?!]/.test(texto.slice(0,5)) ? 2 : /[.,]/.test(texto.slice(0,5)) ? 3 : n%3===1 ? 1 : 0;
+    const clave=v*4+tonica;
+    let b=silabas.get(clave);
+    if(!b){
+      const fs=16000, tau=2*Math.PI;
+      const [f1,f2]=vocales[v], largo=[.069,.081,.099,.084][tonica];
+      b=a.createBuffer(1,Math.round(fs*largo),fs);
+      const x=b.getChannelData(0);
+      // Pulso glotal con tres resonancias. La forma de la vocal
+      // cambia durante la emisión, sin secuencias de notas.
+      const filtro=(f,ancho)=>{
+        const r=Math.exp(-Math.PI*ancho/fs), c=2*r*Math.cos(tau*f/fs);
+        let y=0,z=0;
+        return p=>{const q=(1-r)*p+c*y-r*r*z;z=y;y=q;return y;};
+      };
+      const cuerpo=filtro(f1,132), boca=filtro(f2,209), nariz=filtro(374,133);
+      let fase=0,max=.001;
+      const dir=[-.066,.108,.316,-.24][tonica];
+      for(let i=0;i<x.length;i++){
+        const u=i/(x.length-1), arco=Math.sin(Math.PI*u),abre=Math.min(1,4*u);
+        const hz=234*(.96+.17*arco+dir*u+.016*v);
+        fase=(fase+hz/fs)%1;
+        const p=fase<.65?Math.sin(tau*fase/.65):0;
+        const vocal=cuerpo(p)+.62*boca(p);
+        x[i]=arco*(1.18-.43*u)*(abre*vocal+(1-.85*abre)*nariz(p));
+        max=Math.max(max,Math.abs(x[i]));
+      }
+      for(let i=0;i<x.length;i++)x[i]*=.29/max;
+      silabas.set(clave,b);
+    }
+    const fuente=a.createBufferSource();
+    fuente.buffer=b;
+    fuente.connect(a.destination);
+    fuente.onended=()=>fuente.disconnect();
+    const t=a.currentTime;
+    fuente.start(t);
+    if(dichas.length>=4)dichas.shift();
+    dichas.push({a,t,env:envelope(b),dur:b.duration,abre:vocales[v][2]});
+  }
+  function bocaTanuki(){
+    if(off())return null;
+    const nivel=(env,t)=>{
+      const p=t*env.hz,i=Math.floor(p),f=p-i;
+      return (env.levels[i]||0)*(1-f)+(env.levels[i+1]||0)*f;
+    };
+    if(viaje?.anuncio){
+      const {env,inicio,desde,velocidad}=viaje.anuncio;
+      const t=audible(viaje.a);
+      return t<inicio || t>viaje.fin ? 0 : nivel(env,desde+(t-inicio)*velocidad);
+    }
+    const fin=dichas[dichas.length-1];
+    if(!fin)return null;
+    if(fin.a.state!=='running'){dichas.length=0;return null;}
+    const t=audible(fin.a);
+    if(t>fin.t+fin.dur+.06){dichas.length=0;return null;}
+    let salida=0;
+    for(const s of dichas){
+      const edad=t-s.t;
+      if(s.a===fin.a && edad>=0 && edad<s.dur)salida=Math.max(salida,s.abre*nivel(s.env,edad));
+    }
+    return salida;
+  }
   // null deja el gesto original. Cero devuelve la mandíbula a su posición de reposo.
   // El segundo argumento es opcional y se reutiliza por cara. La apertura
   // escalar conserva su significado para el dragón y los demás lectores.
@@ -1042,7 +1157,7 @@
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
   K.VOZ = {
-    inflexionFrase,
+    inflexionFrase, silabaTanuki, bocaTanuki,
     preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
     gesto: (k,responde,matiz) => {
       // Un vistazo no se encola, no consume una toma ni retrasa una frase.
