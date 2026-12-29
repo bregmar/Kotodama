@@ -89,13 +89,19 @@ function valvula() {
   const toque=tramo('fiesta-minis','p.pulsaciones = (p.pulsaciones','// Una bocanada');
   const cargar=tramo('fiesta-minis','if (p.pulsaciones % 10','p.mon.userData.mood');
   for(const edicion of ['g:daruma',null]) {
-    const p={taps:0};
-    const tap=vm.runInNewContext('()=>{'+toque+cargar+'}}',{st:{edicion},p});
+    const p={taps:0,pump:{}},avisos=[];
+    const G={FZ_HUELLA(st,i,bomba,trazo,color,hojas,tam){
+      assert.equal(i,2);assert.equal(bomba,p.pump);
+      assert.equal(tam,edicion?1.6:1.18);avisos.push(p.pulsaciones);
+    }};
+    const tap=vm.runInNewContext('()=>{'+toque+cargar+'}}',{st:{edicion},p,G,i:2});
     for(let i=1;i<=90;i++){
       p.valvula=0;
       tap();
       assert.equal(p.taps,i+(edicion?Math.floor((i-1)/10)*2:0));
       assert.equal(!!p.cargada,!!edicion&&i%10===0);
+      assert.equal(avisos.length,Math.floor(i/10));
+      if(i%10===0)assert.equal(avisos.at(-1),i);
     }
   }
 }
