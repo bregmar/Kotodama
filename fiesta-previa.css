@@ -655,3 +655,16 @@
 }
 .fz-otra-toma::before{content:"";width:1em;height:.85em;background:#ff827c;clip-path:polygon(0 0,50% 50%,50% 0,100% 50%,50% 100%,50% 50%,0 100%)}
 .fz-otra-toma b{color:#fff6d9;padding-left:.8em;border-left:1px solid #ac9cb2}
+
+/* La repetición comparte el tiempo de cierre con el cartel de meta. */
+.fz-toma.fz-estreno{z-index:58;pointer-events:auto;touch-action:manipulation;
+  background:radial-gradient(ellipse at 50% 47%,#210b2680,#120d28ed 79%),var(--tinta)}
+.fz-toma.fz-estreno>div{transform:none}
+.fz-estreno .fzt-plano{box-shadow:inset 0 0 0 1px #fffb}
+.fz-estreno .fzt-plano::after{content:"";position:absolute;inset:0;border-radius:inherit;
+  box-shadow:inset 0 12px 15px -7px #18092073,inset 0 -12px 15px -7px #18092073}
+.fz-estreno b{z-index:1;top:-.44em;font-size:clamp(18px,min(6.8vw,5.5vmin),42px)}
+.fz-estreno span{max-width:88vw;top:calc(100% + 4px);font-size:clamp(13px,2.6vmin,21px)}
+.fz-estreno small{font-size:clamp(11px,2.25vmin,17px);letter-spacing:.18em;
+  bottom:calc(100% + clamp(28px,6.1vmin,54px));color:var(--luz)}
+.fz-estreno .fzt-plano em{height:4px;z-index:1;box-shadow:0 -1px 5px #26153288}

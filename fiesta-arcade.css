@@ -181,3 +181,55 @@
   .fxa .fxa-ficha em{bottom:0;right:1.9em}
   .fxa .fxa-pie .fxa-ritmo{min-height:38px;max-width:none}
 }
+
+/* La última jugada. El dorado del marco pasa al color del cartucho,
+   mientras el marcador sigue mostrando los puntos de cada fotograma. */
+.fxa[data-m=repeticion]{
+  background:radial-gradient(ellipse at 50% 47%,#402a71 8%,#161130 74%,#0a0920);
+}
+.fxa[data-m=repeticion] .fxa-filo{
+  box-shadow:0 0 0 2px #160e2a,0 0 0 4px var(--destello),0 0 0 6px #4d396a,0 6px 18px #07041b;
+}
+.fxa[data-m=repeticion] .fxa-reloj{
+  font-size:.9em;color:var(--destello);border:1px solid;border-radius:2em;padding:.4em .82em;
+  background:#24183e;letter-spacing:.02em;
+}
+.fxa[data-m=repeticion] .fxa-reloj::before{
+  content:"";width:1em;height:.76em;background:currentColor;
+  clip-path:polygon(0 50%,50% 0,50% 44%,100% 0,100% 100%,50% 56%,50% 100%);
+}
+.fxa[data-m=repeticion] .fxa-enfocado{
+  border-color:var(--destello);background:#362153;box-shadow:0 3px var(--destello);
+}
+.fxa[data-m=repeticion] .fxa-pie{
+  background:linear-gradient(115deg,#44326c,#191231 80%);border-color:#796b9a;
+}
+.fxa[data-m=repeticion] .fxa-texto b{font-size:1.32em;line-height:1;color:var(--destello)}
+.fxa[data-m=repeticion] .fxa-texto span{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw;
+}
+.fxa[data-m=repeticion] .fxa-entrar{min-height:44px}
+@media(max-width:620px){
+  .fxa[data-m=repeticion] .fxa-sello{display:none}
+  .fxa[data-m=repeticion] .fxa-pie{flex-direction:row;align-items:center;padding:.7em}
+  .fxa[data-m=repeticion] .fxa-reloj{font-size:.86em;padding:.5em}
+  .fxa[data-m=repeticion] .fxa-entrar{padding-inline:1.25em}
+}
+@media(max-height:460px) and (orientation:landscape){
+  .fxa[data-m=repeticion] .fxa-texto span{max-width:29vw}
+}
+.fxa .fxa-prota{
+  height:clamp(50px,8.5vmin,78px);width:auto;image-rendering:pixelated;
+  background:radial-gradient(circle,#635486 34%,#271b44 67%,transparent 68%);
+}
+@media(orientation:portrait) and (min-height:680px){
+  .fxa[data-m=repeticion] .fxa-galeria{align-items:center}
+  .fxa[data-m=repeticion] .fxa-galeria canvas{height:clamp(48px,9vh,105px)}
+}
+@media(max-height:460px) and (orientation:landscape){
+  .fxa[data-m=repeticion] .fxa-prota{align-self:center;height:min(65px,16vh)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .fxa .fxa-prota{animation:fxa-aparece .38s cubic-bezier(.2,1.4,.6,1)}
+}
+@keyframes fxa-aparece{from{transform:scale(.65) rotate(-10deg);opacity:0}}

@@ -1,5 +1,35 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #969](https://github.com/bregmar/Kotodama/pull/969) · Publicación de Kotodama 3.0
+
+Integré #965, #966, #967 y #968. Fiesta cubre 118 minijuegos con repeticiones, 136 parejas de modelos articulados y el diálogo entre 18 personajes. Actualicé el nombre visible en app.js y la caché interna a 460 en version.json y sw.js. [Informe, capturas y pruebas](docs/revision/fiesta-lanzamiento462/README.md).
+
+Pasaron 189 programas de prueba, 320 partidas de lógica, 800 reanudaciones y un recorrido acelerado de Kinkaku-ji con 25 guardados, audio y entradas simuladas. En otro recorrido se reprodujeron las nueve jugadas con el mando conectado. Para Claude queda la prueba de 25 rondas en Safari físico con mando, tacto y audio, revisar los pliegues del salto de Monje y de las mangas de Geisha y escuchar las voces por Bluetooth.
+
+## 2026-12-29 · [PR #968](https://github.com/bregmar/Kotodama/pull/968) · Fiesta · Repeticiones de los 83 minijuegos de mesa
+
+Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienzo, los finales propios, los empates y los encuadres de varios jugadores. La cámara respeta los límites de memoria y las llegadas con segunda cámara.
+
+Para Claude queda comprobar la reproducción y el salto con un mando Bluetooth en Safari físico. [Pruebas y capturas](docs/revision/fiesta-repeticion462/README.md)
+
+## 2026-12-29 · [PR #967](https://github.com/bregmar/Kotodama/pull/967) · Fiesta · Manos de Zumian y saludos de pareja
+
+En fiesta.js recuperé el antebrazo y la palma a ambos lados de Zumian, suavicé costuras de 16 modelos y conservé las sandalias de Tengu. En fiesta-anim.js ajusté el saludo a la distancia y la altura del compañero. En fiesta-resultados.js cada pareja tiene recorridos de brazo propios. Las 136 combinaciones de los 17 modelos articulados comparten profundidad, incluidas las 16 de Zumian. En 45 combinaciones compatibles hay abrazo tras la palmada.
+
+Añadí tools/fiesta-manos462.js y reforcé tools/fiesta-palmas456.js. En 35 628 975 muestras, los excesos de tensión bajaron de 22 027 a 3 125. [Capturas y método](docs/revision/fiesta-manos462/README.md). Para Claude queda comprobar en iPad e iPhone físicos la carga inicial, los contactos con accesorios y los pliegues que persisten en los saltos de Monje y el kimono de Geisha.
+
+## 2026-12-29 · [PR #966](https://github.com/bregmar/Kotodama/pull/966) · Fiesta · Conversaciones en el tablero y voces de presentación
+
+Los 18 personajes se contestan al coincidir según la relación entre ambos. La voz sigue la entonación propia del personaje y el momento de la partida. Tanuki acompaña la puntuación del texto. El zorro y las fichas conservan interjecciones incluso sin conexión. Tienda, premio y ronda se ceden la palabra y la caché de ronda guarda hasta tres anuncios.
+
+Se probaron 288 conversaciones con latencia simulada y 113 mezclas estéreo en Chromium. Para Claude queda revisar la sincronía y el volumen con música en iPad e iPhone físicos, especialmente con Bluetooth tras reanudar. [Muestras y pruebas](docs/revision/fiesta-matices462/README.md)
+
+## 2026-12-29 · [PR #965](https://github.com/bregmar/Kotodama/pull/965) · Fiesta · Repeticiones en los 35 Arcade
+
+Integré una jugada real seleccionada por puntos, acciones y posición en la partida, con encuadre por cartucho y omisión en la mesa y en el teléfono invitado. La tira conserva 16 cuadros nativos. Probé las 87 distribuciones con y sin cámara y comparé puntos, posiciones, resultados y azar. Hay 12 imágenes y el detalle de las pruebas en docs/revision/fiesta-arcade462.
+
+Para Claude quedan las pruebas físicas con Safari, invitados y mandos Bluetooth y el ritmo percibido durante una partida larga. Sin cambios de versión.
+
 ## 2026-12-29 · [PR #964](https://github.com/bregmar/Kotodama/pull/964) · Publicación de Fiesta 2.55 (v459)
 
 Integré los PR #957 a #963 con 52 capturas y tres muestras de audio. Actualicé sw.js y version.json para publicar. [Comparativa de las tres versiones](docs/revision/fiesta-entrega461/Informe-Fiesta.pdf).

@@ -19,7 +19,7 @@ function central({grupo,lienzo,id,modo,accion}){
       const i=plazas.get(dev);
       if(i==null||m.sesion!==sesion||document.hidden||window.kPause?.paused)return;
       if(m.seguir===true){
-        if(['guia','resultado','pausa'].includes(modo()))accion();
+        if(['guia','repeticion','resultado','pausa'].includes(modo()))accion();
         return;
       }
       if(modo()!=='juego')return;
@@ -44,11 +44,11 @@ function telefono(ov,link,m){
     '<div class="fxa-jugador"><button class="fxa-palo" aria-label="Palanca"><i></i></button>'+
     '<button class="fxa-a"></button></div><button class="fp-listo"></button>';
   const $=s=>el.querySelector(s), btn=$('.fp-listo');
-  const jugando=m.modo==='juego'&&m.jugador, listo=m.jugador&&['guia','pausa','resultado'].includes(m.modo);
-  const estado={guia:'Jugar',pausa:'Continuar',cuenta:'Prepárate',resultado:'Volver al tablero'};
+  const jugando=m.modo==='juego'&&m.jugador, listo=m.jugador&&['guia','pausa','repeticion','resultado'].includes(m.modo);
+  const estado={repeticion:'Omitir repetición',guia:'Jugar',pausa:'Continuar',cuenta:'Prepárate',resultado:'Volver al tablero'};
   $('strong').textContent=m.jugador?'J'+m.jugador:'Público';
   $('b').textContent=f.n;
-  $('span').textContent=m.jugador?(m.modo==='cuenta'?estado.cuenta:f.d):'Mira el duelo en la pantalla central';
+  $('span').textContent=m.jugador?(m.modo==='repeticion'?'La jugada del partido':m.modo==='cuenta'?estado.cuenta:f.d):'Mira el duelo en la pantalla central';
   $('.fxa-a').textContent=f.boton;
   $('.fxa-jugador').hidden=!jugando;
   btn.hidden=!listo;btn.textContent=estado[m.modo]||'';

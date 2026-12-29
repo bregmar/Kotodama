@@ -541,6 +541,7 @@ const llegada = async (st, P, order, cinta, L) => {
   const relleno = st.s.children.find(o => o.isHemisphereLight), luz = relleno && relleno.intensity;
   if (relleno) relleno.intensity = luz * 1.55;
   let k = 1, anterior = inicio, foto = false;
+  st.toma?.soltar?.();
   G.FZ_ALBUM?.carrera?.(st,'caballitos',order);
   try {
     await F.runLoop(st, t => {
@@ -934,7 +935,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
     positions();
     await C.countdown(); go = true; let order = [];
     P.forEach(p => { p.stun = 0; p.skill = G.FZ_K(p.cpu, 'g', rnd(.75, .95)); p.jAt = null; p.anticipa = rnd(.18, .4); });
-    const repetir = PREM && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const repetir = PREM && localStorage.kFzRepetir!=='0' && localStorage.kFzRepeticion!=='0' && localStorage.kFzCam!=='0' && !window.KCINE?.off?.() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cinta = [];
     await F.runLoop(st, (t, dt) => { T0 = t; P.forEach((p, i) => { const nf = nextF(p), dist = nf == null ? 99 : nf - .6 - p.z;
         if (p.salto != null && p.salto === nf && dist <= range(p.v,despegue(noche))) jump(i);

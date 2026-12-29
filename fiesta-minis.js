@@ -27,6 +27,7 @@ const clock = secs => {
     }
     if (last === r) return;
     last = r;
+    G._fz?.()?.st?.toma?.reloj?.(r);
     number.textContent = r;
     el.setAttribute('aria-label', r === 1 ? '1 segundo' : r + ' segundos');
     el.classList.toggle('hurry', r <= 5);
@@ -114,6 +115,7 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
   function dar(i,gesto) {
     const f=fichas[i];
     if (!f || (f.queda && gesto==='atento')) return;
+    st.toma?.acento?.(gesto);
     f.queda=gesto==='triunfo'?1.38:gesto==='atento'?.54:1.04;
     mostrar(f,gesto);
   }
@@ -406,6 +408,7 @@ const celebrar = (st, P, order, accion, altura, obj = p => p.mon) => {
 // la vista de juego a un plano medio. El primer plano queda para el podio.
 const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, altura = 1.65, gesto = 'cheer', elevacion = .32, festejo = true, toma } = {}) => {
   if (st.dead) return order;
+  st.toma?.cerrar?.();
   if (!festejo) { recoger?.(1); await sleep(ms); return order; }
   const oro = primeros(order);
   const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

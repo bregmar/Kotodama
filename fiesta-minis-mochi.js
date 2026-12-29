@@ -453,7 +453,12 @@ const finale = async (S0, st, sc, P, order, tg) => {
     return ficha();
   }
   document.querySelectorAll('#fzov .fz-pads, #fzov .fz-tags').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
-  C.banner('<b class="big">¡TIEMPO!</b>', 1100, 'cd'); C.tone(784, 0, .5, 'sine', .08); C.tone(1175, .12, .7, 'sine', .07); await sleep(1200);
+  C.tone(784, 0, .5, 'sine', .08); C.tone(1175, .12, .7, 'sine', .07);
+  if(st.toma?.mostrar?.([w],[])){
+    try { await st.toma.esperar(); } finally { st.toma?.soltar?.(); }
+  }else{
+    C.banner('<b class="big">¡TIEMPO!</b>', 1100, 'cd'); await sleep(1200);
+  }
   // la mesa aparece donde estaban los usus: se apartan los morteros y los personajes van detrás de la mesa
   if (!sigue()) return;
   const bars = document.createElement('div'); bars.className = 'mcz-bars'; bars.innerHTML = '<i></i><i></i>';

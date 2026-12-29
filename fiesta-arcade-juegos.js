@@ -48,7 +48,7 @@ function paletas(A){
       zona=lado;fallo=A.t;marca=pos;
       A.efecto(b.x,b.y,coral,'corte',25);
       const perdedores=p.filter(x=>x.lado===lado);
-      for(const x of perdedores)A.sumar(x,-1,vertical?b.x:x.pos,vertical?x.pos:b.y);
+      for(const x of perdedores)A.sumar(x,-1,vertical?b.x:x.pos,vertical?x.pos:b.y,b.x,b.y);
       if(perdedores[0].puntos<=0)A.fin=true;
       saque(todos?A.dado(4):lado);
       return false;
@@ -62,6 +62,7 @@ function paletas(A){
       q.error=rango(-22,22)*(1.2-q.nivel*.19);q.golpe=.14;
       A.chispas(b.x,b.y,q.color,4);
       b.color=q.color;b.toque=A.t;
+      A.jugada?.(q,0,b.x,b.y);
       A.efecto(b.x,b.y,q.color,'luz',b.v>210?23:16);
     }else{
       b[v]=signo*Math.abs(b[v]);A.efecto(b.x,b.y,aqua,'onda',10);
@@ -229,7 +230,7 @@ function naves(A){
         if(o.t>=7)for(const s of [-1,1])piedra(o.x+5*s,o.y,o.t-4,52-o.t);
         if(piedras.length<4)piedra(dado(2)?10:310,rango(25,163),12);
       }else o.escudo=.9;
-      for(const q of p)if(autores&(1<<q.i))A.sumar(q,rocas?1:2,q.x,q.y);
+      for(const q of p)if(autores&(1<<q.i))A.sumar(q,rocas?1:2,q.x,q.y,o.x,o.y);
     }
     for(const b of piedras){
       b.x+=dt*b.vx;b.y+=dt*b.vy;
@@ -387,6 +388,7 @@ function patio(A){
       if(id==='murales'){
         const z=Math.min(15,q.x/20|0)+16*Math.min(8,(q.y-4)/20|0),v=suelo[z];
         if(v!==q.i){if(v>=0)p[v].puntos--;q.puntos++;suelo[z]=q.i;pintado[z]=A.t;
+          A.jugada?.(q,1,q.x,q.y);
           if(v>=0)A.efecto(q.x,q.y,q.color,'hojas',11);
         }
       }else if(id==='foco'||id==='coronas'){
@@ -402,7 +404,7 @@ function patio(A){
       }else if(id==='estanques'&&q.pulsado&&!q.cd){
         q.cd=.46;q.lance=A.t;
         const b=cerca(q,tesoros);
-        if(b&&dist(q,b)<22){q.recarga=.46;A.efecto(b.x,b.y,aqua,'agua',22);A.sumar(q,1);Object.assign(b,lugar());}
+        if(b&&dist(q,b)<22){q.recarga=.46;A.efecto(b.x,b.y,aqua,'agua',22);A.sumar(q,1,q.x,q.y,b.x,b.y);Object.assign(b,lugar());}
         else q.cd=q.recarga=.86;
       }
     }
