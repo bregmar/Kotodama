@@ -108,6 +108,12 @@ Se reemplazaron los escuchadores de tamaño retenidos por cada caja de controles
 
 Prueba de 100 ciclos de controles, tres tamaños de pausa en Chromium y comprobación de que el modo ligero se conserva al guardar. Al salir quedaron cero geometrías y texturas registradas por Three.js. Pendiente reproducir una partida larga en iPhone y iPad físicos con sonido, mando y tacto. Los contadores de WebGL no miden toda la memoria del proceso.
 
+## 2026-12-29 · [PR #932](https://github.com/bregmar/Kotodama/pull/932) · Fiesta · Proteger la pausa y detectar tirones prolongados
+
+Protegí la confirmación de salida frente a entradas retenidas y añadí la detección de tirones prolongados. Probé la pausa en Chromium y la cadencia en Node.
+
+Pendiente reproducir el cierre de iOS en una partida completa con mando, tacto y audio. Esta protección no acredita que se haya eliminado su causa.
+
 ## 2026-12-29 · [PR #920](https://github.com/bregmar/Kotodama/pull/920) · Fiesta · Goshuin en menos de tres segundos y once improntas de viaje
 
 La ceremonia abre el libro, un pincel de bambú traza un círculo de tinta y el sello de madera deja la impronta del destino. Se retiran la mano, el antebrazo y la larga secuencia anterior. Hay diez diseños propios y otro para Miyajima. Se puede saltar sin duplicar el premio.
