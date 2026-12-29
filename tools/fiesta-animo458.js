@@ -29,3 +29,4 @@ for(let estilo=0;estilo<4;estilo++)for(const hz of [30,60,120])for(const signo o
   if(!estilo)assert(min<-.09&&max>.09);
 }
 console.log('100 podios sin gestos simultáneos repetidos. Cuatro gestos a 30, 60 y 120 Hz, con recuperación completa.');
+assert.match(archivo,/gesto==='animo' && \(planos\[u.pj\] \|\| u.flyer\)/,'Hakuryū usa cámara propia y también debe reaccionar');
