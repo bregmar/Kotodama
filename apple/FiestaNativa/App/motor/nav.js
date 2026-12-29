@@ -30,3 +30,4 @@ if(typeof TextDecoder==='undefined')TextDecoder=class{decode(b){const u=b instan
 // El sombreado de pliegues usa un Worker en la web; aquí corre en el mismo hilo (y casi siempre viene ya cocido).
 if(!URL.createObjectURL){URL.createObjectURL=()=>'blob:';URL.revokeObjectURL=()=>{}}if(typeof Blob==='undefined')Blob=class{};
 if(!window.Worker)window.Worker=class{postMessage(d){Promise.resolve().then(()=>{const r=K.games.FZ_LOOK._huecos(d);this.onmessage&&this.onmessage({data:[d.key,r]})})}terminate(){}};if(typeof Worker==='undefined')Worker=window.Worker;
+window.CanvasRenderingContext2D=Pincel;
