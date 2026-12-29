@@ -130,6 +130,12 @@ El guía de los cien espíritus ve la distancia al primer aro de las dos rutas. 
 
 Pasaron 324 agendas con restauración y 60 encuentros de guardianes, objetos, acertijos y deseos. Se revisaron los menús de los faroles y la procesión en cuatro tamaños de Chromium. Pendiente validar en familia que los niños relacionan cada pista con su dibujo y leen la distancia con facilidad.
 
+## 2026-12-29 · [PR #918](https://github.com/bregmar/Kotodama/pull/918) · Fiesta · Shibuya a vista de pájaro, de la calle al cruce
+
+Eleva y estabiliza la cámara en Shibuya, abre el plano antes de decidir, marca el origen y conserva visibles las casillas de ambas rutas. Aparta las fachadas y el viaducto por donde pasa el trazo. Vuelve a mostrar los edificios al salir.
+
+17 360 muestras de los movimientos y aterrizajes, 108 casos de cámara y 450 turnos de tráfico. Capturas en cuatro tamaños de Chromium sin errores de consola. Pendiente verificar confort en iPhone e iPad físicos.
+
 ## 2026-12-28 · [PR #886](https://github.com/bregmar/Kotodama/pull/886) · Fiesta · Guardianes regionales, feria, desfile y acertijo de los faroles
 
 Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada lugar. Cada señal tiene forma y texto. El bazar ofrece diez reliquias con efectos distintos sobre el dado normal. El público puede salvar al equipo por un punto después de que jueguen todos. Tanabata ofrece cuatro deseos con tres firmas cada uno. El viento se guarda hasta sumar dos pasos al dado normal sin gastar otro premio de la feria en la misma tirada. Quien va detrás elige si la procesión favorece los premios o la protección. El tesoro de los faroles se deduce por una pista y el dibujo.
