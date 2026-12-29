@@ -278,7 +278,7 @@ async function puesto(A,f) {
       p.f>=reserva+5&&p.lan===Math.max(...s.pl.map(q=>q.lan))?2:1);
   if(!vivo(s)||!k||p.f<2)return;
   if(k===3&&p.f<precio)return;
-  A.addF(i,k===3?-precio:-2);
+  A.addF(i,k===3?-precio:-2,'objeto');
   p.feria={r:s.round,k};
   await revelar(A,buhonero(),A.esc(p.name)+' elige '+(k===1?'las sandalias':k===3?local:'la capa'),
     k===3?pieza(s)[0]+' con el dado normal.':k===1?'Si saca 1, 2 o 3 con el dado normal, avanza 2 pasos más.':'Esta ronda queda a salvo del zorro o de una roja.');

@@ -430,6 +430,67 @@ const tirada = {
   zumian: [18, 25, .85], geisha: [13, 12, .36], samurai: [31, 20, .43],
   monje: [6, 6, .9], buda: [8, 6, .9]
 };
+// Respuesta al último acento de la jugada. Primero busca con la vista,
+// después toma aire y por último se lo cuenta al vecino. Cada intérprete
+// usa sólo el alcance ya calibrado para sus mangas, patas o alas.
+// Parámetros de la pose en grados y fracciones del alcance del dado.
+//                        giro, barbilla, ladeo, brazo, libre, codo, eco, ceja
+const matices = {
+  neko(p,a,b,c) { // Atrapa a dos tiempos. La pata se queda un instante en alto.
+    p(9*a-6*b,7*a-8*b+4*c,-10*b+7*c,.90*a+.81*c,.14*b,.96*b+.34*c,.11*c,.55*b);
+  },
+  kitsune(p,a,b,c) { // Examina, vuelve a mirar y finge indiferencia.
+    p(-13*a+8*c,-7*b+7*c,9*b,.69*b,.04*a,.81*b,.13*c,.87*a);
+  },
+  komaa(p,a,b,c) { // Dos patas abiertas, luego un gesto de invitación.
+    p(6*c,9*a-7*b,4*c,.92*a+.85*c,.90*a,.64*b,.34*b,.36*c);
+  },
+  komaun(p,a,b,c) { // La guardia cerrada acaba con una venia breve.
+    p(-6*a,-11*b+5*c,-5*a,.51*a,.32*b,.89*a,.94*a,.92*b);
+  },
+  inoshishi(p,a,b,c) { // Dos resoplidos, el último con el hocico en alto.
+    p(-4*b,-9*a+10*b-5*c,4*c,.70*a+.52*c,.73*a+.50*c,.53*b,.52*b,.85*a+.43*c);
+  },
+  kappa(p,a,b,c) { // Salva el equilibrio del plato con la otra pata.
+    p(10*a-8*c,5*b,-12*a+10*b-6*c,.88*a+.51*c,.90*b,.32*b,.74*c,.50*c);
+  },
+  ryu(p,a,b,c) { // Retiene el aliento, lo suelta abriendo las dos alas.
+    p(-7*a,11*b-8*c,5*b,.84*b,.94*b,.62*a,.70*a,.63*a);
+  },
+  grulla(p,a,b,c) { // Una reverencia de origami que despliega primero un ala.
+    p(9*a-4*c,-12*b+3*c,7*a,.95*a,.90*b,.18*c,.33*c,.28*b);
+  },
+  fenix(p,a,b,c) { // Abanica hacia arriba y recoge las alas a la vez.
+    p(-7*b,9*a-5*b+8*c,7*c,.95*a+.85*c,.96*a+.80*c,.52*b,.50*b,.39*a);
+  },
+  tengu(p,a,b,c) { // Mira de medio lado y esconde el pico tras el abanico.
+    p(-15*b+6*c,7*a-8*b,-7*c,.95*b,.14*a,.84*b,.31*a,.98*b);
+  },
+  kodama(p,a,b,c) { // Sigue una hoja, pierde el rastro y vuelve a encontrarla.
+    p(11*a-13*b+6*c,12*a-8*b+8*c,11*a-11*c,.62*b,.72*c,.26*b,.56*c,.42*b);
+  },
+  raijin(p,a,b,c) { // Redoble izquierda, derecha y remate.
+    p(-6*a+7*b,6*a-6*b+7*c,-7*a+8*b,.75*a+.91*c,.81*b,.8*b,.86*c,.76*b);
+  },
+  zumian(p,a,b,c) { // Guardia baja, recoge ambos puños y planta el pecho.
+    p(0,-12*a+8*c,0,.83*b,.83*b,.90*a+.63*c,.90*a+.63*c,.94*a);
+  },
+  geisha(p,a,b,c) { // Vuelve la cara tras la manga, muestra el perfil y asiente.
+    p(-11*b+6*c,-8*c,9*b,.70*b,.27*a,.57*b,.25*c,.58*a);
+  },
+  samurai(p,a,b,c) { // Pulso en la empuñadura, mirada al frente.
+    p(-8*a,-9*b+7*c,2*c,.35*b,.11*c,.81*a,.06*b,.95*b);
+  },
+  monje(p,a,b,c) { // Acerca las manos, venia y exhalación.
+    p(0,-12*b+4*c,3*c,.65*a,.65*a,.9*b,.9*b,0);
+  },
+  buda(p,a,b,c) { // Conserva la mano elevada, ofrece la palma contraria.
+    p(6*a,9*b-6*c,-6*a,.9*b,.48*c,.41*b,.57*c,0);
+  },
+  hakuryu(p,a,b,c) { // Frena el hocico y la onda pasa a los bigotes.
+    p(-12*a+11*c,11*b-9*c,0,0,0,0,0,.58*a);
+  }
+};
 // Un mismo pulso enlaza los ojos, la cabeza, el brazo conductor y su eco.
 // Reutiliza la lateralidad de los festejos y los topes de la tirada. La
 // respuesta es local a la ficha, incluso en repartos a varios jugadores.
@@ -441,13 +502,30 @@ A.recibir = id => {
   const ala = estilo === 'vuelo', palma = estilo === 'fuerza', inclina = estilo === 'reverencia';
   const pata = estilo === 'patita', guarda = estilo === 'guardia';
   const r = {};
+  const firma=matices[id], ocupado=apoyosSuaves[id]?.[3];
+  // Cada receptor conserva su propio estado. Se reutiliza en cada cuadro.
+  let escala=0, actitud=0;
+  const marcar=(giro,alto,lado,brazo,otro,codo,eco,ceja)=>{
+    r.giro=.56*r.giro+giro*DEG*escala;
+    r.alto=.60*r.alto+alto*DEG*escala;
+    r.lado=.48*r.lado+lado*DEG*escala;
+    r.vistaX=giro*DEG*escala*.54;
+    r.vistaY=alto*DEG*escala*.57;
+    r.decision=ceja*actitud;
+    if(limites) {
+      r.brazo=.39*r.brazo+brazo*limites[0]*DEG*escala;
+      r.libre=.39*r.libre+otro*limites[0]*DEG*escala;
+      r.codo=.46*r.codo+codo*limites[1]*DEG*escala;
+      r.otro=.46*r.otro+eco*limites[1]*DEG*escala;
+    }
+  };
   const sube = (t, a, b) => {
     const x = Math.max(0, Math.min(1, (t - a) / (b - a)));
     return x*x*(3 - 2*x);
   };
   // El tiempo procede del premio, nunca del número de cuadros. Si el
   // peón aterriza tarde entra en la fase que corresponda sin reiniciarla.
-  return (tipo, t, propio, peso) => {
+  return (tipo, t, propio, peso, vecino=0) => {
     if (!Number.isFinite(t) || t <= 0 || t >= 1 || !peso) return null;
     const pierde = tipo === 'pierde', objeto = tipo === 'objeto', sello = tipo === 'sello';
     const ve = sube(t,0,.12) - sube(t,.16,.33);
@@ -490,6 +568,49 @@ A.recibir = id => {
       r.libre = fuerza * limites[0] * DEG * libre;
       r.codo = fuerza * limites[1] * DEG * Math.min(1, flexiona);
       r.otro = r.codo * (ala || palma || objeto ? .94 : limites[2]);
+    }
+    if(firma){
+      r.mano=0;
+      r.ofrece=0;
+      // Tanto la ficha que recibe como la que observa actúan desde el
+      // mismo reloj. Primero el impulso propio, luego la respuesta del otro.
+      const d=demora*.44+(propio?0:.034);
+      const a=sube(t,d,.18+d)-sube(t,.23+d,.45+d);
+      const b=sube(t,.21+d,.43+d)-sube(t,.50+d,.73+d);
+      const c=sube(t,.56+d,.74+d)-sube(t,.79+d,1);
+      const mira=sube(t,.48,.65)-sube(t,.76,.96);
+      const vuelve=sube(t,.59,.76)-sube(t,.81,1);
+      const cercania=Math.abs(vecino);
+      const ayuda=!propio && pierde && cercania>0;
+      const escucha=propio ? 1 : peso*(.23+.12*cercania);
+      escala=escucha*(pierde ? .36 : objeto ? .54 : .60);
+      actitud=(propio ? 1 : .52)*(pierde ? .63 : objeto ? .26 : .14);
+      firma(marcar,a,b,c);
+      // Si la recompensa tiene interlocutor, los ojos llegan antes
+      // que la cabeza. Al perder, el vecino ofrece apoyo sin festejar.
+      r.giro+=vecino*(propio ? .155 : .038)*vuelve;
+      r.vistaX+=vecino*(.15*mira-.053*vuelve);
+      r.vistaY+=(pierde ? -.096 : .056)*b+.04*c;
+      r.oreja=mano*(.53*a-.38*b)+vecino*.56*mira;
+      r.carga=escucha*(.18*mano*(a-b)+.11*vecino*vuelve);
+      r.flexion=propio ? .57*a+.43*c : 0;
+      r.acento+=fuerza*(.19*a-.17*b+.20*c);
+      r.parpado=(pierde && propio ? .98 : .34)*(sube(t,.27+d,.37+d)-sube(t,.43+d,.59+d));
+      r.alto+=escucha*(pierde ? -.065*b+.063*c : .029*c);
+      if(ayuda) {
+        r.alto-=.067*b-.051*c;
+        r.pena*=1-.65*c;
+        r.parpado+=.25*c;
+        r.decision*=.36;
+        // Con las alas o las dos manos ocupadas basta el asentimiento.
+        // Kappa saluda con la mano opuesta a la que sostiene el pepino.
+        if(limites && ocupado!==2){
+          r.mano=ocupado ? -ocupado : Math.sign(vecino);
+          r.ofrece=vuelve*peso;
+          r.brazo+=.43*limites[0]*DEG*r.ofrece;
+          r.codo+=.45*limites[1]*DEG*r.ofrece;
+        }
+      }
     }
     return r;
   };
@@ -891,7 +1012,7 @@ const cadencia = {
   buda:      [2.12,.38,0,0,0],      hakuryu: [2.05,.31,.71,0,0]
 };
 A.testigo = id => {
-  const gesto=costumbres[id];
+  const gesto=costumbres[id], replica=matices[id];
   if (!gesto || localStorage.kFzFirmas==='0' || localStorage.kFzVida==='0' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const [largo,retardo,risa,ceja,cierra]=cadencia[id];
@@ -915,6 +1036,17 @@ A.testigo = id => {
     p.izq=izq*hombro*fuerza; p.der=der*hombro*fuerza;
     p.cizq=cizq*codo*fuerza; p.cder=cder*codo*fuerza;
   };
+  let recuerda=false, enfoque=0, elige=0;
+  const segunda=(giro,alto,lado,brazo,libre,codo,otro,ceja)=>{
+    // El lado del arma o del abanico permanece fijo aunque el jugador
+    // esté a su derecha. Sólo se ofrecen las manos libres.
+    const derecha=perfilVictoria(id)[1]<0;
+    const x=recuerda ? .48 : .68;
+    marcar(giro*x+enfoque*7,.78*alto,.81*lado,
+      derecha ? libre : brazo, derecha ? brazo : libre, derecha ? otro : codo, derecha ? codo : otro,
+      -alto*.26+lado*.11);
+    p.ceja=.74*ceja;
+  };
   return (dt,s,g,libre,giro=0)=>{
     // El mismo gesto no se reinicia en cada interrupción. Las miradas
     // compartidas y las recompensas tienen prioridad. Si lo interrumpen,
@@ -923,7 +1055,12 @@ A.testigo = id => {
     if(juega && (s.cur!==turno || s.round!==ronda)){
       turno=s.cur; ronda=s.round;
       indice=s.pl.findIndex(x=>x.obj===g);
-      saldo=G.FZ_CARACTER?.leer(s,indice)?.saldo || 0;
+      const diario=G.FZ_CARACTER?.leer(s,indice);
+      saldo=diario?.saldo || 0;
+      recuerda=!!(diario?.parejas?.[turno] || diario?.cruces?.[turno]);
+      // Cambiar el primer ademán de ronda en ronda, también si la espera
+      // anterior fue demasiado breve para llegar a su segunda mitad.
+      elige=(ronda+turno+indice)%3;
       demora=retardo+.18*((indice+turno+2)%3);
       durante=largo;
       repite=0;vigor=1;
@@ -954,12 +1091,21 @@ A.testigo = id => {
     // Una pausa tras dos intentos fallidos empieza más recogida y
     // acaba tomando aire. El líder en racha enseña el pecho brevemente.
     pose=saldo>=2 ? b : saldo<=-2 ? -.94*a+.52*c : 0;
-    gesto(marcar,a,b,c);
+    const responde=replica && repite===(elige===1 || recuerda ? 0 : 1);
+    if(responde) {
+      enfoque=Math.tanh(giro*5)*(.66*a+.73*c);
+      replica(segunda,a,b,c);
+    } else gesto(marcar,a,b,c);
     // Después de un giro hacia el jugador limitar la torsión añadida.
     p.activo=t ? 1 : 0;
     p.atencion=.63*a+.22*c;
-    p.ceja=ceja*b;
+    p.ceja=responde?p.ceja:ceja*b;
     p.sonrisa=risa*arco(t,.32,.62,.74,.99);
+    if(responde){
+      p.vistaX+=.074*enfoque;
+      p.sonrisa=Math.min(1,p.sonrisa+.26*(recuerda?a:c));
+      p.atencion=Math.min(1,p.atencion+.38*c);
+    }
     if(saldo>=2)p.sonrisa=Math.max(p.sonrisa,.94*risa*b);
     if(saldo<=-2){
       p.ceja=Math.min(.88,.68*p.ceja+.56*a);
@@ -1287,6 +1433,7 @@ A.porte = (m, id, actos) => {
         const librePalma=!firme;
         const saludo=librePalma && pausa ? pausa*(gestoDado ? gestoDado.palmas*(lado===mano?1:.5)
           : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38)
+          : recibe?.ofrece && lado===recibe.mano ? .68*recibe.ofrece
           : escucha ? .75*(lado>0 ? testigo.cizq : testigo.cder) : 0) : 0;
         const eco=frase ? frase*(.36*habla.eco+.52*habla.acento) : 0;
         const palma = lado * (torsion*(saludo+eco+(ocupado===2?0:suelta*(.38-.26*acompasa+.14*aire))) + limite * paso * (.48 - .88 * lado * contrapeso)

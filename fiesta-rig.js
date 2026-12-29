@@ -34,14 +34,17 @@ const RIG = G.FZ_RIG = (gl, k) => { const TH = T(); if (!gl || !gl.scene || FRON
   // La mediana del torso caía sobre la pata derecha (-.24) y separaba
   // la almohadilla de sus dedos. Usar el punto medio entre las dos huellas
   // y el centro de los tobillos, sin que intervengan la cola o el cascabel.
-  if (k === 'neko') {
+  // En Tengu las dos alas y el abanico sesgan ese mismo cálculo.
+  // Centrar entre las dos patas evita arrastrar los dedos con el muslo.
+  if (k === 'neko' || k === 'tengu') {
     const planta = P.filter(p => p.y < yG + .18 * legH);
     const xs = planta.map(p => p.x);
     const mitad = (Math.min(...xs) + Math.max(...xs)) / 2;
     const a = xs.filter(x => x < mitad), b = xs.filter(x => x > mitad);
     if (a.length > 8 && b.length > 8) {
       x0 = (med(a) + med(b)) / 2;
-      zc = med(P.filter(p => p.y < yG + .46 * legH && p.y > yG + .22 * legH).map(p => p.z));
+      const fin = k === 'tengu' ? .28 : .46, inicio = k === 'tengu' ? .12 : .22;
+      zc = med(P.filter(p => p.y < yG + fin * legH && p.y > yG + inicio * legH).map(p => p.z));
     }
   }
   const tgt = {}; const rot = (i) => bp[i].clone().applyMatrix4(Rg);
@@ -51,6 +54,23 @@ const RIG = G.FZ_RIG = (gl, k) => { const TH = T(); if (!gl || !gl.scene || FRON
   const legs = {}; for (const [sd, sg] of [['Left', 1], ['Right', -1]]) {
     const sl = (y0, y1) => P.filter(p => p.y >= y0 && p.y <= y1 && (p.x - x0) * sg > .015 * legH && p.z > zc - .6 * legH);
     const s0 = sl(yG, yG + .12 * legH), s1 = sl(yG + .3 * legH, yG + .5 * legH), s2 = sl(yG + .5 * legH, yG + .75 * legH);
+    // El abanico y las plumas de Tengu llegan por debajo de la rodilla.
+    // El tobillo y la planta identifican el eje de cada pierna.
+    if (k === 'tengu' && s0.length) {
+      const ax = med(s0.map(p => p.x)), az = med(s0.map(p => p.z));
+      const cerca = p => Math.abs(p.x - ax) < .22 * legH && Math.abs(p.z - az) < .22 * legH;
+      const rodilla = s1.filter(cerca);
+      const lx = med(rodilla.map(p => p.x)) || ax, kz = med(rodilla.map(p => p.z)) || az;
+      const toeZ = Math.max(...s0.map(p => p.z));
+      legs[sd] = {
+        UpLeg: new TH.Vector3(.67*lx+.33*x0, hipY-.08*legH, zc),
+        Leg: new TH.Vector3(lx, yG+.45*legH, kz),
+        Foot: new TH.Vector3(ax, yG+.14*legH, az),
+        ToeBase: new TH.Vector3(ax, yG+.05*legH, toeZ)
+      };
+      for (const n in legs[sd]) if (by[sd+n] != null) tgt[by[sd+n]] = legs[sd][n];
+      continue;
+    }
     const lx = med((s1.length > 20 ? s1 : s0).map(p => p.x)) || x0 + sg * .2 * legH, ax = med(s0.map(p => p.x)) || lx, az = med(s0.map(p => p.z)) || zc, kz = med(s1.map(p => p.z)) || az, ux = med(s2.map(p => p.x)) || lx;
     const toeZ = s0.length ? Math.max(...s0.map(p => p.z)) : az + .1 * legH;
     legs[sd] = { UpLeg: new TH.Vector3((ux + x0) / 2 * .4 + ux * .6, hipY - .08 * legH, zc), Leg: new TH.Vector3(lx, yG + .45 * legH, kz), Foot: new TH.Vector3(ax, yG + .14 * legH, az), ToeBase: new TH.Vector3(ax, yG + .05 * legH, az + .6 * (toeZ - az)) };

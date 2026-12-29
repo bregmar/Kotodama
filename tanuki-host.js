@@ -316,6 +316,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   };
   let espera = 0;
   let anterior=null, ladoCola=1, variante=0;
+  let miraAnterior, cambio=-1, direccion=0;
   // ---------- cada cuadro ----------
   function tick() { const now = performance.now() / 1000; let dt = C.last ? Math.min(.05, now - C.last) : 1 / 60; C.last = now; if (dt <= 0) return;
     const t = {}; for (const n in ch) t[n] = 0; t.ps = 1;
@@ -327,6 +328,27 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     // mirar: cabeza hasta ±0.75 rad, el torso acompaña un tercio
     if (C.look) { g.updateMatrixWorld(); const inv = M.copy(g.matrixWorld).invert(); v3.copy(C.look).applyMatrix4(inv); const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v3.x, v3.z))), pit = Math.max(-.35, Math.min(.3, -Math.atan2(v3.y - h * .65, Math.hypot(v3.x, v3.z)) * .5));
       t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
+    // Seguir un nuevo punto del recorrido. Los ojos señalan primero.
+    // El hombro ofrece el farol después. La voz conserva la mandíbula.
+    let enfoca=0, comparte=0;
+    if(firma && expresivo && !C.freeze && C.look && !g.userData.frenteFiesta){
+      if(!miraAnterior || miraAnterior.distanceToSquared(C.look)>.09){
+        cambio=now;
+        direccion=Math.tanh(t.hy*3.4);
+      }
+      const u=now-cambio;
+      enfoca=bump(u,0,.075)-bump(u,.12,.34);
+      comparte=bump(u,.29,.57)-bump(u,.82,1.21);
+      t.hz-=.086*direccion*comparte;
+      t.tx+=.043*comparte;
+      if(!C.gest){
+        t.lz+=(lanP?.visible ? .19 : .27)*comparte;
+        t.ly-=.11*comparte;
+      }
+      t.cy+=.14*direccion*(bump(u,.17,.49)-bump(u,.54,.99));
+      t.hx+=.066*(bump(u,.67,.85)-bump(u,.87,1.17));
+    }
+    miraAnterior=C.look;
     if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
     const reto=g.userData.frenteFiesta;
     if (reto && !C.gest && !C.talk && !C.look) {
@@ -455,11 +477,11 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
         bump(fin,.015,.18)-bump(fin,.34,.65) : 0;
       const alegria=C.exclama ? remate : 0;
       const asiente=!C.exclama && !C.pregunta ? remate : 0;
-      const calidez=alegre ? .87*eco : .47*duda+.31*invita+.21*voz+.32*(reto?.risa||0)+.60*alegria;
+      const calidez=alegre ? .87*eco : .31*comparte+.47*duda+.31*invita+.21*voz+.32*(reto?.risa||0)+.60*alegria;
       a.x+=((caida?-.08:.093)*abre+.068*duda+.04*voz+.09*alegria-a.x)*ojo;
       a.y+=(calidez-a.y)*(1-Math.exp(-dt*(calidez>a.y?8:4)));
       a.z+=((caida?.16:saludo?.12:alegre?.061:0)*eco+.22*asiente+.08*alegria-a.z)*ojo;
-      const busca=muestra ? .082*(C.gest.o.side||1)*abre : 0;
+      const busca=.136*direccion*enfoca+(muestra ? .082*(C.gest.o.side||1)*abre : 0);
       const x=Math.max(-.162,Math.min(.162,.44*t.hy+.071*duda-.12*invita+busca));
       const y=Math.max(-.135,Math.min(.135,-.4*t.hx+.067*duda+.102*alegria-.067*asiente+(alegre?.063*abre:caida?-.08*eco:0)));
       mira.x+=(x-mira.x)*ojo;

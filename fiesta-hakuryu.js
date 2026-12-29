@@ -347,7 +347,7 @@
       const esperaOjo=actual||reto||act||viaje||t<hasta||hablando ? null : mirada?.espera;
       const vistaX=(actual?.vistaX||0)+(esperaOjo?.giro||0)-.11*curiosea;
       const vistaY=(actual?.vistaY||0)+(esperaOjo?.alto||0)+.09*acentoVoz+.06*curiosea;
-      const luz=(esperaOjo?.sonrisa||0)+.31*acentoVoz+.23*curiosea;
+      const luz=(esperaOjo?.sonrisa||0)+.31*acentoVoz+.23*curiosea-.41*(actual?.parpado||0);
       ojo.x+=(.29*Math.tanh(3*((mirada?.giro||reto?.mira||0)+vistaX))-ojo.x)*sigue;
       ojo.y+=(.17*velo+.098*animo+.36*(mirada?.alto||0)+vistaY-ojo.y)*sigue;
       ojo.z+=(Math.tanh(1.6*animo+.71*velo+luz)-ojo.z)*sigue;
@@ -418,7 +418,11 @@
       }
       saludo += (pose[0]+alto - saludo) * (1 - Math.exp(-dt*7));
       const r = !evento && mirada?.recibe?.propio && mirada.recibe;
-      const meta = r ? .15*r.sonrisa + .09*r.sorpresa - .17*r.pena : pose[1]+hilos;
+      // Al ver perder a otro inclina los bigotes hacia la ficha y después
+      // los eleva en respuesta. El cuello no absorbe la inclinación lateral.
+      const vecino=!evento && actual?.sorpresa!=null && !actual.propio && !actual.encuentro ? actual : null;
+      const meta = r ? .15*r.sonrisa + .09*r.sorpresa - .17*r.pena :
+        vecino ? .082*vecino.sonrisa-.135*vecino.pena+.21*(vecino.vistaY||0) : pose[1]+hilos;
       arco += (meta - arco) * (1 - Math.exp(-dt*5));
       apertura += ((r ? r.boca : pose[2]+soplo) - apertura) * (1 - Math.exp(-dt*11));
     };
@@ -447,7 +451,7 @@
       const vozActiva=.039*voz+.083*acentoVoz;
       const gesto=tono===1?alegre:tono===-1?pena:tono===2?.06*(r.risa||0):0;
       vibrisa+=(fuerza*gesto+vozActiva-vibrisa)*(1-Math.exp(-dt*17));
-      const lado=.24*(mirada?.vistaX||0)+.044*(r?.oreja||0);
+      const lado=.24*(mirada?.vistaX||0)+.044*(r?.oreja||0)+.061*(mirada?.espera?.acento||0);
       contrapunto+=(lado+fuerza*(tono?.041:0)*alternancia*(alza-eco)-contrapunto)*(1-Math.exp(-dt*13));
       ecoCola+=((tono===1?baja:tono===-1?-.77*baja:0)*fuerza-ecoCola)*(1-Math.exp(-dt*6));
     };
