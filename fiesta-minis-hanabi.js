@@ -311,8 +311,11 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
       const steps = Math.max(1, total[i]); for (let k = 1; k <= steps; k++) { tg.set(i, `<span class="hn-t" style="--hc:${hc}">${p.guess} <small>de</small> <b>${k}</b></span>`); tg.place(); tone(400 + k * 30, 0, .05, 'triangle', .035); await sleep(Math.max(28, 340 / steps)); }
       const d = Math.abs(p.guess - total[i]);
       st.grada?.dar(i,d===0?'triunfo':d<=2?'alegria':'pena');
+      // Un crisantemo a escala del personaje confirma su cuenta exacta.
+      if (d===0) G.FZ_HUELLA?.(st,i,p.mon,'M0 12C-2-2-12-3-4-13L0-19L4-13C12-3 2-2 0 12Z','#ff6c96',9,2.46,.83,-.34);
       if (d === 0) { tg.set(i, `<span class="hn-t" style="--hc:${hc}">${p.guess} <small>de</small> <b>${total[i]}</b></span><span class="hn-x">¡EXACTO!</span>`); C.sfx.coin(3); act(p.mon, 'cheer', 1.6); HB.shell('kiku', VIVID[i], new TH.Vector3(p.mon.position.x * 2.2, Math.min(yTop, yLo + 2), ZB + 4), { up: .9, R: 4.2 }); }
       else if (d <= 2) { tg.set(i, `<span class="hn-t" style="--hc:${hc}">${p.guess} <small>de</small> <b>${total[i]}</b></span><span class="hn-x" style="background:#fff">${p.guess < total[i] ? 'Faltó ' : 'Sobró '}${d}</span>`); C.sfx.coin(1); }
+      tg.guia?.(i,p.guess/Math.max(1,p.guess,total[i]),0,total[i]/Math.max(1,p.guess,total[i]),p.guess>total[i]);
       tg.place(); await sleep(750); }
     // gana quien se acerque más; con «Ayuda» encendida un niño tiene un poco de margen
     const order = F.rankBy(n, i => -Math.max(0, Math.abs(P[i].guess - total[i]) - P[i].ay * .5)); await sleep(1100);

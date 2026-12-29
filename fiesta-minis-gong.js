@@ -247,6 +247,8 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
       else { p.pw = Math.max(0, p.pw - 1); lit(p); p.cool = .4; C.tone(150, 0, .18, 'sine', .07, 100); act(p.mon, 'fall', .8); pop(st, p.g.position.clone().add(new TH.Vector3(-1.2, 2.2, .6)), '¡Uy!', '#ff9a9a'); } };
     const gong = (p, i) => { p.gongs++; p.ring2 = 1; p.pushed = false; p.nextPull = null; p.armed = false; const f = 82 * (1 + i * .07); C.tone(f, 0, 3.4, 'sine', .22); C.tone(f * 2.76, 0, 2.2, 'sine', .07); C.tone(f * 5.4, 0, 1.1, 'sine', .03); C.tone(f * 1.5, .02, 2.6, 'triangle', .05);
       const at = p.bell.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(-.5, -1.2, .3)); st.burst(at, ['#ffd23a', '#fff', C.COLS[i]], 34, { spd: 4.5, size: .5 });
+      // Cuatro batientes en el punto de contacto del gong.
+      G.FZ_HUELLA?.(st,i,at,'M-14-6Q0-15 14-6L8 7L0 11L-8 7Z','#fe6729',4,2.35,0,-.37);
       // onda de sonido que se expande
       const wv = mesh(new TH.RingGeometry(.5, .62, 40), new TH.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, depthWrite: false, side: 2 })); wv.position.copy(at); st.s.add(wv); const t0 = performance.now();
       st.fx.push({ obj: wv, upd: (now2) => { const k = (now2 - t0) / 900; wv.scale.setScalar(1 + k * 5); wv.material.opacity = 1 - k; wv.quaternion.copy(st.cam.quaternion); return k < 1; } });
@@ -298,6 +300,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
           p.lamps[j].userData.b.material.emissive.set(luz ? 0x76562c : 0x000000);
           p.lamps[j].userData.b.material.emissiveIntensity = luz ? .7 : 0;
         }
+        tg.guia?.(i,p.armed || p.pushed ? null : 1-phaseTo(p)/Math.PI,1-p.win/Math.PI,1,p.cool>0);
         if (p.armed || p.pushed) pulso(i, p.pw + '/4', 'acierto', p.pw / 4);
         else if (p.cool > 0) pulso(i, 'Pausa', 'aviso', 1 - p.cool / .4);
         else pulso(i, inW ? (phaseTo(p) < p.win * .38 ? '¡Doble!' : '¡Tira!') : 'Espera',

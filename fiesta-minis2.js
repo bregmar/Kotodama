@@ -210,6 +210,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         else if (state === 'bite') pulso(i, '¡Pesca!', 'toca', 1 - (relojPesca - bite) / 1300);
         else pulso(i, state === 'show' ? 'Terminó' : ripple ? 'Amago' : 'Espera', 'espera', .12 + ripple);
         if (p.pescando) return;
+        tg.guia?.(i,state==='bite' && !p.tangled && p.hit==null ? 1-(relojPesca-bite)/1300 : null);
         p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - ripple - (state === 'bite' && p.hit == null ? .2 : 0);
         const a = p.line.geometry.attributes.position;
         a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true;
@@ -231,8 +232,10 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
         return t >= wait;
       });
       state = 'bite'; bite = relojPesca; C.sfx.go(); C.banner('<b class="big">¡PICA!</b>', 700, 'cd');
-      P.forEach(p => {
+      P.forEach((p,i) => {
         if (p.cpu) p.reaccion = G.FZ_T(p.cpu, rnd(260, 620));
+        // Seis gotas al picar de verdad. El señuelo mantiene sólo sus ondas.
+        if (!p.tangled) G.FZ_HUELLA?.(st,i,p.fl,'M-14 10C-12-14 0-9 0-17C14-1 7 12-14 10Z','#00bff7',6,1.5,.19,-.12);
         if (!p.tangled) st.burst(p.fl.position.clone(), ['#77eaff','#fff'], 8, {spd:1.2, size:.18});
       });
       await F.runLoop(st, t => {
@@ -438,6 +441,8 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
       nt.done = true; const e = Math.abs(nt.tn - now), k = TK_J.findIndex(j => e < j[2]); const pts = TK_J[k][3];
       if (k === 3) p.combo = 0; else { p.sc += pts + (k === 0 ? Math.min(3, Math.floor(p.combo / 4)) : 0); p.combo = k <= 1 ? p.combo + 1 : 0; }
       judge(i, k, now - nt.tn);
+      // Tambores en cruz. Se ensancha en cada golpe exacto de la cadena.
+      if (k===0) G.FZ_HUELLA?.(st,i,p.ring,'M-11-5L-6-12L9-12L13 0L8 9L-8 9ZM-10-2L12-2Z','#fa4852',4,1.56+Math.min(.8,p.combo*.05),.04,0);
       if (k===0 && p.combo && p.combo%4===0) {
         p.eco=.38; p.mon.userData.mood?.('smile',.55);
         if (!p.cpu) C.tone(440,.075,.14,'triangle',.045);
@@ -464,6 +469,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
         }
         const doble = proxima && p.notes.some(q => !q.done && q.tn > proxima.tn && q.tn - proxima.tn < beat * .6);
         if (!p.cpu) pulso(i, tocar ? (doble ? '¡Doble!' : '¡Toca!') : delta === Infinity ? 'Fin' : 'Ritmo', tocar ? 'toca' : 'espera', 1 - Math.abs(delta) / beat);
+        tg.guia?.(i,proxima ? (1-delta/beat)*.75 : null,.75-.75*TK_J[2][2]/beat,.75+.75*TK_J[2][2]/beat,delta<0 && !tocar);
         p.notes.forEach(q => { if (q.done) return; const dz = (q.tn - t) * SPD; if (dz > L) return;
           if (t - q.tn > TK_J[3][2]) { q.done = true; free(q); p.combo = 0; judge(i, 3); return; } // se pasó: «Malo»
           if (!q.d) { q.d = p.pool.find(d => !d.visible && !d.userData.busy) || null; if (!q.d) return; q.d.visible = true; }
@@ -960,6 +966,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             if (btnJ[i]) btnJ[i].classList.toggle('fz-on', cue === '¡Salta!');
             hints.set(i, cue ? signal(cue, cue === '¡Salta!' || p.praise > t ? '#006044' : cue === 'Prepárate' ? '#78400c' : '#413063') : '');
           }
+          hints.guia?.(i,p.zone.visible ? 1-dist/12 : null,1-far/12,1-near/12,dist<near);
         }
         // Tras tropezar, todos recuperan el paso sin una segunda pulsación.
         if (p.stun > 0) {
@@ -991,6 +998,8 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             p.serie = (p.serie || 0) + 1;
             const luz = noche && luzDeLuna(altura);
             p.faroles = luz ? (p.faroles || 0)+1 : 0;
+            // Las herraduras marcan el plano que se acaba de superar.
+            G.FZ_HUELLA?.(st,i,new TH.Vector3(lx(i),0,-nf),'M-12 11Q-19-15 0-15Q19-15 12 11L6 11Q12-7 0-8Q-12-7-6 11Z','#ffaa29',4,luz ? 2.9 : 2.2,.9);
             if (luz) {
               p.luna=t+impulsoLuna(p.faroles);
               rows[i].lamps[k].className='luz';
@@ -1295,11 +1304,14 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
         if (d.halo.visible) d.halo.scale.setScalar(.64+Math.max(0,segundos)*.76);
         if (d.o.position.y < 1.6) { const who = nearest(P, d.o.position); if (who >= 0 || d.o.position.y < .3) { if (who >= 0) { const p = P[who];
           st.grada?.dar(who,d.kind==='cloud'?'pena':d.kind==='gold'?'triunfo':'alegria');
+          // Tres farolillos al recoger el premio triple.
+          if (d.kind==='gold') G.FZ_HUELLA?.(st,who,p.mon,'M-4-11L4-11L4-8C15-5 15 6 4 8L4 12L-4 12L-4 8C-15 5-15-5-4-8Z','#fd6927',3,2,.42);
           p.until = t + .65; p.bonus = d.kind === 'cloud' ? 'Lento' : d.kind === 'gold' ? '+3' : '+1';
           if (d.kind === 'cloud') { p.wet = 1.75; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { if (d.kind === 'gold') p.wet = 0; p.sc += d.kind === 'gold' ? 3 : 1; G.FZ_OIDO?.marcador?.(P); C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); guardar(d); drops.splice(k, 1); } } }
       P.forEach((p, i) => {
         const label = t < p.until ? p.bonus + ' · ' + p.sc : p.wet > 0 ? 'Lento ' + p.wet.toFixed(1).replace('.',',') + ' · ' + p.sc : String(p.sc);
         if (p.label !== label) { p.label = label; tg.set(i, signal(label, p.wet > 0 ? '#344588' : '#765000')); }
+        tg.guia?.(i,p.wet>0 ? 1-p.wet/1.75 : null,0,1,true);
       });
       tg.place(); return t >= D; });
     off(); ck.rm(); drops.forEach(guardar); const order = F.rankBy(n, i => P[i].sc);
@@ -1426,7 +1438,10 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
       if (seq[p.pos] === s) { p.pos++; p.wrong=null;
         if (p.pos%3===0) p.mon.userData.mood?.('smile',.38);
         if (p.pos < seq.length) tg.set(i, signal(p.pos + ' de ' + seq.length));
-        if (p.pos === seq.length) { p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
+        if (p.pos === seq.length) {
+          // Cuatro destellos sólo cuando se ha repetido la secuencia completa.
+          G.FZ_HUELLA?.(st,i,p.mon,'M0-14L4-5L12 0L4 5L0 14L-4 5L-12 0L-4-5Z','#ffc337',4,2.28,.9,s%2 ? .45 : -.45);
+           p.best = seq.length; tg.set(i, signal('Completo')); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; p.partial = p.pos; p.wrong = s; tg.set(i, 'Paso ' + (p.pos + 1)); C.sfx.lose(); p.mon.userData.hitK = 1; } };
     const off = pads4(S0.pl, press); await C.countdown();
     for (let round = 1; round <= 14; round++) { seq.push((st.edicion==='g:memoria') && seq.length%3===2 ? seq[seq.length-1] : ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`Mira bien · ${seq.length} faroles`, 900);
       const sp = Math.max(265, 515 - round * 24);
@@ -1454,7 +1469,9 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
           press(i, p.pos === p.errAt ? (key + 1 + ri(3)) % 4 : key);
           p.next = t + rnd(.25, .42);
         });
+        P.forEach((p,i)=>tg.guia?.(i,p.alive ? p.pos/seq.length : null,0,p.pos/seq.length));
         tg.place(); return t > lim || P.every(p => !p.alive || p.pos >= seq.length); }); ck.rm();
+        P.forEach((p,i)=>tg.guia?.(i,null));
       P.forEach((p, i) => { if (p.alive && p.pos < seq.length) { p.alive = false; p.outAt = seq.length; p.partial = p.pos; }
         if (p.outAt === seq.length) {
           const step = p.partial + 1, expected = LAN[seq[p.partial]].sym;

@@ -5870,6 +5870,8 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) {
             if (p.turbo) {
               p.turbo=false; p.chispa=.54;
+              // Flechas de aceleración. El diámetro distingue el aterrizaje perfecto.
+              G.FZ_HUELLA?.(st,i,p.g,'M-13 7L0-13L13 7L0 1ZM-9 12L0 7L9 12L0 10Z','#21dfff',5,p.perfecto ? 2.7 : 1.9,.29,0);
               st.grada?.dar(i,p.perfecto?'triunfo':'alegria');
               p.v=Math.min(26,p.v+(p.perfecto?3.8:2.6)); sfx.boost();
               if (p.perfecto) {
@@ -5879,6 +5881,12 @@ MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_
             }
             p.vy = 0; sfx.land(); st.burst(new TH.Vector3(p.g.position.x, .2, -p.z), '#fff', 8, { spd: 3, size: .4, life: 400, g: 3 }); } }
         const rampa = ramps.some(rz => rz - 1 > p.z && rz - 1 - p.z < 18);
+        // El escape vuelve a encenderse al poder cargar el turbo. El
+        // indicador sobre el coche también funciona con mandos sin panel.
+        const baja=p.y>0 && p.vy< -2, punto=baja && p.y<.96;
+        const color=p.turbo || p.chispa>0 ? 0x38f3ff : punto ? 0xfff3ba : baja ? 0xffce46 : 0xff8a1a;
+        if(p.luzEscape!==color){p.luzEscape=color;p.flame.material.color.setHex(color);}
+        if(baja)p.flame.scale.setScalar(p.turbo ? 1.9 : punto ? 1.64 : 1.1);
         if (p.done != null) pulso(i, '¡Meta!', 'acierto', 1);
         else if (p.y>0) pulso(i,p.turbo ? (p.perfecto?'¡Súper!':'Cargado') :
           p.vy < -2 ? (p.y<.96?'¡Ahora!':'¡Turbo!') : '¡Salto!',p.vy < -2?'toca':'espera',p.turbo?1:1-Math.min(1,p.y/2.6));
