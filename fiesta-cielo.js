@@ -346,6 +346,7 @@ async function abrir(A,i,datos){
     sora.animar(t,k,fin);
     correo.animar(t,control,k,quieto);
     sora.g.position.set(control.x*.91,-.49,-1.73+control.z*.35);
+    sora.migrar?.(t,k,control,st.portrait,st.rescate||st.ahorro);
     // Al llegar al muelle, Sora rodea el torii. En vertical, donde no
     // cabe a un lado, se eleva sobre el dintel sin cubrir al viajero.
     const muelle=suave(Math.max(0,1-Math.min(rumbo,total-rumbo)/1.76));
@@ -451,7 +452,9 @@ async function abrir(A,i,datos){
       st.orbOn=false;st.setScene(escena);st.dofOff=true;
       escena.fog=new T.Fog(0xffd8ce,18,58);
       camino3d=camino(escena,casillas,T,ligero);
-      sora=G.FZ_HORIZONTE.ballena({grupo,lote,s:escena,T,marNubes:c=>marNubes(c,ligero)},true);
+      // Sólo las losas centrales atraviesan la corriente de las crías.
+      const migracion=!ligero&&desde<12&&localStorage.kFzMigracion!=='0';
+      sora=G.FZ_HORIZONTE.ballena({grupo,lote,s:escena,T,migracion,marNubes:c=>marNubes(c,ligero)},true);
       correo=viento(escena,ligero);
       escena.add(o);o.visible=true;o.rotation.set(0,0,0);posicion(camino3d[desde]);
       st.upd.push(reloj);reloj(0,0);
