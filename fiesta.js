@@ -136,7 +136,7 @@ const texCache = new Map();
 const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); const p = new Promise(res => new (T().TextureLoader)().load(src, t => { t.colorSpace = 'srgb'; res(t); }, undefined, () => res(null))); texCache.set(src, p); return p; };
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
 const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', inoshishi: 'Inoshishi', zumian: 'Zumian', geisha: 'Geisha' };
-const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros'], ['monje', 'Monje del templo', 'Practica 7 días seguidos'], ['hakuryu', 'Hakuryū, dragón divino', '']]; // hakuryu: secreto sin pistas (fiesta-hoju.js); no sale en las listas hasta ganarlo // el monje se gana practicando (vitrina.js: G.FZ_PJ_HAS)
+const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas o más'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en todos los tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en todos los tableros'], ['monje', 'Monje del templo', 'Practica 7 días seguidos'], ['hakuryu', 'Hakuryū, dragón divino', '']]; // hakuryu: secreto sin pistas (fiesta-hoju.js); no sale en las listas hasta ganarlo // el monje se gana practicando (vitrina.js: G.FZ_PJ_HAS)
 const pjHas = (Q, k) => { if (K.tester && K.tester(Q)) return true; const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : k === 'hakuryu' ? !!F.hakuryu : G.FZ_PJ_HAS ? !!G.FZ_PJ_HAS(Q, k) : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 // personajes propios (pedido de Mario): G.PJ_OWNER[clave] = id de perfil. Solo su dueño lo elige si está jugando, salvo que confirme otro personaje.
@@ -5651,6 +5651,7 @@ G.fiestaMenu = (P) => {
     ${has ? '' : '<p class="small muted">En este aparato todavía no hay criaturas, pero sí puedes unirte a la fiesta de otro aparato.</p>'}
     <button class="btn wide ghost fz-testb" id="fzst" ${has ? '' : 'disabled'}>Minijuegos <small>Elige y juega sin tablero</small></button>
     <button class="btn wide ghost" id="fzsx">← Volver</button></div>`, 'dark');
+  G.FZ_DESBLOQUEOS?.boton(o,P);
   $('#fzst', o).onclick = () => { o.remove(); G.fiestaTest(P); };
   $('#fzs1', o).onclick = () => { o.remove(); fiestaMain(P); };
   $('#fzs2', o).onclick = () => { $('#fzs2', o).classList.add('on'); $('#fzs1', o).classList.remove('on'); $('#fzs2b', o).hidden = false; };
@@ -5766,22 +5767,23 @@ const fiestaMain = async (P, how, test = null) => {
   const elBg = (k) => `<div class="fz-el-bg"><div style="background-image:url(${mapImg(k)})"></div></div><div class="fz-el-vig"></div><div class="fz-el-dust">${Array.from({ length: 16 }, () => `<i style="--x:${ri(100)}%;--d:${(Math.random() * 8).toFixed(1)}s;--s:${(6 + Math.random() * 7).toFixed(1)}s"></i>`).join('')}</div>`;
   const noEm = (t) => String(t).replace(/\p{Extended_Pictographic}\uFE0F?\s?/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
   const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0) && !K.tester(P), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
-  const lockMsg = (Bk, sec) => Bk.lockTxt ? Bk.lockTxt + (sec ? ' para descubrirlo' : ' para abrirlo') : sec ? 'Gana el templo 5 para descubrirlo' : 'Gana el tablero anterior para abrirlo';
+  const lockMsg = (Bk, sec) => sec ? '???' : 'Gana o consigue un sello en un tablero del nivel anterior';
+  const papel = (k,oculto) => oculto?'radial-gradient(#615581,#241937)':`url(${mapImg(k)})`;
   const mapScreen = () => {
     if (test) return startGame(); // en pruebas no se elige tablero
     try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); st3 = null;
     ov.innerHTML = `<div class="fz-el" style="--a:${hexA(G.FZ_BOARDS[bi])}">${elBg(bi)}
       <div class="fz-el-top"><button class="fz-el-bk" id="bk" title="Volver">${CHEV(0)}</button><div class="fz-el-h"><small>Paso 2 de 3</small><h2>Elige el tablero</h2></div>${steps3(2)}</div>
       <div class="fz-el-map"><div class="fz-el-hero"></div>
-        <div class="fz-el-list">${G.FZ_BOARDS.map((Bk, k) => [Bk, k]).sort((x, y) => RK(x[1]) - RK(y[1])).map(([Bk, k]) => { const lk = boardLock(k), sec = isSec(Bk); return `<button class="fz-el-th ${k === bi ? 'on' : ''} ${lk ? 'lock' : ''}" data-b="${k}" style="--a:${hexA(Bk)}"><span class="fz-el-ti" style="background-image:url(${mapImg(k)})"></span>${lk ? `<span class="fz-el-lk">${LOCK}</span>` : ''}<span class="fz-el-tn"><b>${lk && sec ? 'Nivel secreto' : esc(Bk.n)}</b><small><i class="fz-el-st">${STAR}</i>${Bk.diff}</small></span></button>`; }).join('')}</div></div>
+        <div class="fz-el-list">${G.FZ_BOARDS.map((Bk, k) => [Bk, k]).sort((x, y) => RK(x[1]) - RK(y[1])).map(([Bk, k]) => { const lk = boardLock(k), sec = isSec(Bk); return `<button class="fz-el-th ${k === bi ? 'on' : ''} ${lk ? 'lock' : ''}" data-b="${k}" style="--a:${hexA(Bk)}"><span class="fz-el-ti" style="background-image:${papel(k,lk && sec)}"></span>${lk ? `<span class="fz-el-lk">${LOCK}</span>` : ''}<span class="fz-el-tn"><b>${lk && sec ? '???' : esc(Bk.n)}</b><small><i class="fz-el-st">${STAR}</i>${lk && sec ? '?' : Bk.diff}</small></span></button>`; }).join('')}</div></div>
       <div class="fz-el-bot"><button class="fz-el-go" id="go"><span>Siguiente</span><b>Rondas</b>${CHEV(1)}</button></div></div>`;
     const hero = () => { const Bk = G.FZ_BOARDS[bi], lk = boardLock(bi), sec = isSec(Bk), a = hexA(Bk), h = $('.fz-el-hero', ov);
       $('.fz-el', ov).style.setProperty('--a', a);
-      const bgd = $('.fz-el-bg', ov), nd = document.createElement('div'); nd.style.backgroundImage = `url(${mapImg(bi)})`; bgd.appendChild(nd); while (bgd.children.length > 2) bgd.firstChild.remove();
-      h.innerHTML = `<div class="fz-el-pic ${lk ? 'lock' : ''}" style="background-image:url(${mapImg(bi)})"><div class="fz-el-shine"></div>${lk ? `<div class="fz-el-pl">${LOCK}<b>${esc(lockMsg(Bk, sec))}</b></div>` : ''}</div>
+      const bgd = $('.fz-el-bg', ov), nd = document.createElement('div'); nd.style.backgroundImage = `${papel(bi,lk && sec)}`; bgd.appendChild(nd); while (bgd.children.length > 2) bgd.firstChild.remove();
+      h.innerHTML = `<div class="fz-el-pic ${lk ? 'lock' : ''}" style="background-image:${papel(bi,lk && sec)}"><div class="fz-el-shine"></div>${lk ? `<div class="fz-el-pl">${LOCK}<b>${esc(lockMsg(Bk, sec))}</b></div>` : ''}</div>
         <div class="fz-el-plq"><b class="${Bk.kanji.length > 4 ? 'xl' : ''}">${(lk && sec ? '？' : Bk.kanji).split('').map(ch => `<span>${ch}</span>`).join('')}</b></div>
-        <div class="fz-el-card"><div class="fz-el-nm"><small>${lk && sec ? '???' : esc(Bk.city)}</small><h3>${lk && sec ? 'Nivel secreto' : esc(Bk.n)}</h3><div class="fz-el-dif">${Array.from({ length: 6 }, (_, k) => `<i class="${k < Bk.diff ? 'on' : ''}">${STAR}</i>`).join('')}<span>Dificultad</span></div></div>
-          ${lk && sec ? `<p>Un tablero escondido que solo descubren los campeones. ${esc(lockMsg(Bk, 1))}.</p>` : `<div class="fz-el-dato"><small>${Bk.dato ? 'Dato del lugar real' : 'El tablero'}</small><p>${esc(noEm(Bk.dato || Bk.d))}</p></div>`}</div>`;
+        <div class="fz-el-card"><div class="fz-el-nm"><small>${lk && sec ? '???' : esc(Bk.city)}</small><h3>${lk && sec ? '???' : esc(Bk.n)}</h3><div class="fz-el-dif">${Array.from({ length: 6 }, (_, k) => `<i class="${!(lk && sec) && k < Bk.diff ? 'on' : ''}">${STAR}</i>`).join('')}<span>Dificultad</span></div></div>
+          ${lk && sec ? `<p>???</p>` : `<div class="fz-el-dato"><small>${Bk.dato ? 'Dato del lugar real' : 'El tablero'}</small><p>${esc(noEm(Bk.dato || Bk.d))}</p></div>`}</div>`;
       h.classList.remove('in'); void h.offsetWidth; h.classList.add('in');
       $('#go', ov).disabled = lk; };
     hero();
