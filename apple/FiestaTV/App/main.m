@@ -8,6 +8,9 @@
 
 static id Llama(id o, NSString *s, id a) { return ((id(*)(id,SEL,id))objc_msgSend)(o, NSSelectorFromString(s), a); }
 static id Llama2(id o, NSString *s, id a, id b) { return ((id(*)(id,SEL,id,id))objc_msgSend)(o, NSSelectorFromString(s), a, b); }
+// Para métodos que no devuelven nada: con Llama, ARC retendría un valor basura y la app se cae.
+static void Haz(id o, NSString *s, id a) { ((void(*)(id,SEL,id))objc_msgSend)(o, NSSelectorFromString(s), a); }
+static void Haz2(id o, NSString *s, id a, id b) { ((void(*)(id,SEL,id,id))objc_msgSend)(o, NSSelectorFromString(s), a, b); }
 static void Pon(id o, NSString *s, NSInteger v) { SEL q = NSSelectorFromString(s); if ([o respondsToSelector:q]) ((void(*)(id,SEL,NSInteger))objc_msgSend)(o, q, v); }
 
 @interface Pantalla : GCEventViewController
@@ -54,9 +57,9 @@ static void Pon(id o, NSString *s, NSInteger v) { SEL q = NSSelectorFromString(s
   if (self.wk) {
     id cfg = [NSClassFromString(@"WKWebViewConfiguration") new], ucc = [cfg valueForKey:@"userContentController"];
     Pon(cfg, @"setMediaTypesRequiringUserActionForPlayback:", 0); Pon(cfg, @"setAllowsInlineMediaPlayback:", 1);
-    Llama2(ucc, @"addScriptMessageHandler:name:", self, @"kotodama");
+    Haz2(ucc, @"addScriptMessageHandler:name:", self, @"kotodama");
     id sc = ((id(*)(id,SEL,id,NSInteger,BOOL))objc_msgSend)([NSClassFromString(@"WKUserScript") alloc], NSSelectorFromString(@"initWithSource:injectionTime:forMainFrameOnly:"), js, 0, YES);
-    Llama(ucc, @"addUserScript:", sc);
+    Haz(ucc, @"addUserScript:", sc);
     self.web = ((id(*)(id,SEL,CGRect,id))objc_msgSend)([W alloc], NSSelectorFromString(@"initWithFrame:configuration:"), self.view.bounds, cfg);
     [self.web setValue:self forKey:@"navigationDelegate"];
     if ([self.web respondsToSelector:NSSelectorFromString(@"setInspectable:")]) Pon(self.web, @"setInspectable:", 1);
@@ -68,7 +71,7 @@ static void Pon(id o, NSString *s, NSInteger v) { SEL q = NSSelectorFromString(s
   UIScrollView *sv = [self.web valueForKey:@"scrollView"]; sv.scrollEnabled = NO; sv.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
   [self.view addSubview:self.web];
   if (url.isFileURL && self.wk) Llama2(self.web, @"loadFileURL:allowingReadAccessToURL:", url, url.URLByDeletingLastPathComponent);
-  else Llama(self.web, @"loadRequest:", [NSURLRequest requestWithURL:url]);
+  else Haz(self.web, @"loadRequest:", [NSURLRequest requestWithURL:url]);
 }
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews]; self.web.frame = self.view.bounds;

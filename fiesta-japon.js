@@ -46,5 +46,14 @@
   if (localStorage.kFjVozIni && K.VOZ) { K.VOZ.setLang(localStorage.kFjVozIni); localStorage.removeItem('kFjVozIni'); }
   addEventListener('kotodama-pad', () => { const b = app.querySelector('#fjN b'); if (b) b.textContent = L('Jugadores', 'Players') + ' · ' + plazas(); });
   menu();
+  // ?auto: arranca sola una partida de la compu. Sirve para medir la fluidez en un aparato sin tocar nada.
+  if (/[?&]auto\b/.test(location.search)) {
+    G.FZ_PLAZAS = () => []; const pasos = ['#fjJ', '#ok', '#go', '#go']; let n = 0, listo = 0;
+    const t = setInterval(() => {
+      if (n >= pasos.length) return clearInterval(t);
+      const b = document.querySelector(pasos[n]); if (!b || (n === 3 && !document.querySelector('[data-r]'))) { listo = 0; return; }
+      if (++listo < 3) return; listo = 0; n++; b.click();
+    }, 1000);
+  }
   T.press(app, () => { });
 })();
