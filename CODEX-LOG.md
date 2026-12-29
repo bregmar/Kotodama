@@ -8,6 +8,12 @@ Pasaron los 171 programas de prueba de Fiesta después de actualizar la prueba d
 
 Para Claude y la siguiente revisión quedan las partidas completas con sonido, mando y tacto en iPad y iPhone físicos. Vigilar memoria tras cada minijuego y al volver del podio, en especial en Kinkaku-ji. No dar por resueltos los cierres en iOS basándose en las simulaciones.
 
+## 2026-12-29 · [PR #953](https://github.com/bregmar/Kotodama/pull/953) · Fiesta · Compartir WebGL al volver del minijuego y aislar las partidas
+
+El podio y los duelos en móvil usan el contexto del tablero. Al abandonar la partida, las esperas del turno y del recorrido comprueban la sesión antes de seguir. Verifiqué 25 ciclos WebGL, 24 salidas, 320 partidas simuladas de 25 rondas y 800 reanudaciones. Quedan sesiones completas en iOS físico con audio, mando y tacto.
+
+[Pruebas y comparaciones](docs/revision/fiesta-memoria460/README.md)
+
 ## 2026-12-29 · [PR #939](https://github.com/bregmar/Kotodama/pull/939) · Fiesta · Retirar los recursos del tablero antes de abrir el podio
 
 Liberé objetos temporales del tablero, las escenas pendientes al abrir el podio y los destinos de imagen sin uso en pantalla dividida. En 25 transiciones de WebGL la prueba pasó de 25 texturas residuales a cero. Dos recorridos acelerados llegaron al final de Kinkaku-ji con 100 turnos cada uno. La repetición con la interfaz visible registró 1 527 entradas de mando y 1 642 táctiles simuladas, 15 pausas por desconexión y sonido en las 25 rondas. Esta prueba de lógica omite el dibujo 3D continuo.
