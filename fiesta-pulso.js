@@ -487,6 +487,8 @@
             if(avanzar(p,tick,ruta) && !p.nivel) sonido=Math.max(sonido,p.premio);
           }
           if(tick===fin) {
+            pasos.forEach((p,i)=>st.toma?.punto?.(i,p.premio===3?'¡Al centro!':p.premio?'Paso limpio':'¡Casi!',2+p.premio));
+            st.toma?.cerrar?.(310);
             mejor=Math.max(...pasos.map(p=>p.puntos));
             for(const p of pasos) p.vel=0;
           }

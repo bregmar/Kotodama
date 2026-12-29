@@ -583,12 +583,22 @@
         if(libre)suma+=HZ*dt;
         while(t+1<=suma+1e-6&&t<fin+130) {
           t++;
+          if(t===fin)st.toma?.cerrar?.(80);
           if(t>=fin)continue;
           if(vuelta<9 && t===lista[vuelta+1].inicio){
             vuelta++;trazando.clear();
             C.tone(263,0,.055,'sine',.032,426);
           }
           ps.forEach((p,i)=>paso(p,t,lista[vuelta],areas[i]));
+        }
+        if(libre&&vuelta===9&&st.toma?.activa){
+          for(let i=0;i<ps.length;i++){
+            const p=ps[i];
+            // Esperar al final del barrido por si el talismán anula el doble.
+            if(p.gesto||p.acento<lista[9].inicio||p.ultimoPlano===p.acento)continue;
+            p.ultimoPlano=p.acento;
+            st.toma.punto?.(i,p.aviso,p.aviso.includes('Doble')?6:4);
+          }
         }
         if(libre||dim!==st.viewW+'/'+st.viewH)pintar();
         if(t>=fin+130) acabar();

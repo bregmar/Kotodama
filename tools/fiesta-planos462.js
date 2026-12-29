@@ -82,6 +82,18 @@ async function test(){
   st.rescate=true;avanzar(r,1);await fin;termina(r);st.rescate=false;
   assert(uso<=16*65536 && dibujadas>=830);
   delete st.retoFiesta;
+  // Varios contactos en una captura comparten pista. Un acierto individual
+  // debe sobrevivir al cierre, pero no colarse en la ronda siguiente.
+  for(const doble of [false,true]){
+    const c=G.FZ_TOMA(st,m,pl);
+    avanzar(c,24);c.punto(0,'Marca caducada',9);avanzar(c,18);
+    c.punto(1,'En el blanco',5);
+    if(doble)c.punto(0,'Otro blanco',5);
+    avanzar(c,3);c.cerrar();avanzar(c,18);
+    assert(c.mostrar([1],[]));
+    assert.equal(panel.querySelector('strong').textContent,doble?m.n:'J2 · En el blanco');
+    termina(c);
+  }
   localStorage.kFzCam='0';assert(!G.FZ_TOMA(st,m,pl));delete localStorage.kFzCam;
   global.KCINE={off:()=>true};assert(!G.FZ_TOMA(st,m,pl));delete global.KCINE;
   const q=G.FZ_TOMA(st,m,pl);avanzar(q,20);st.lk={bajoPresion:()=>true};

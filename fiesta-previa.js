@@ -154,7 +154,7 @@
       panel?.remove();
       if(tira) tira.width=tira.height=0;
       if(pantalla) pantalla.width=pantalla.height=0;
-      modelos.length=tomas.length=0;
+      modelos.length=tomas.length=senales.length=0;
       escena=panel=tira=copia=pantalla=reloj=destino=jugada=brillo=barra=null;
     }
     // Las pruebas de pincel, puntería y vuelo tienen su propio lienzo.
@@ -162,6 +162,30 @@
     let capas, origen, anchoBase, altoBase, compartido=false, arrancado=false;
     let marca=-1, despues=-1e4, siguienteModelo=0, final=false, reposo=false;
     let restan=0, omitir, soltado=false;
+    // Las señales se asocian al primer fotograma que puede mostrarlas.
+    // Reutilizar como máximo las mismas dieciséis celdas del atlas.
+    const senales=[];
+    function senal(i,peso,detalle){
+      if(!guion||fin||reproduciendo||jugada||!n||!Number.isInteger(i)||!pl[i])return;
+      const pos=n%16, actual=senales[pos]||={};
+      if(actual.n===n){
+        if(actual.peso>peso)return;
+        if(actual.peso===peso&&actual.i!==i){
+          // Aciertos equivalentes en el mismo cuadro. Conservar el conjunto.
+          actual.i=-1;actual.detalle='';return;
+        }
+      }
+      actual.n=n;actual.i=i;actual.peso=peso;actual.detalle=detalle;
+    }
+    function elegir(ws){
+      let mejor,valor=-Infinity;
+      for(const s of senales){
+        if(!s||s.n<Math.max(3,n-12)||s.n>n-1)continue;
+        const puntos=s.peso+(ws.includes(s.i)?1:0)-(n-s.n-3)**2*.055;
+        if(puntos>valor){mejor=s;valor=puntos;}
+      }
+      return mejor;
+    }
     function saltar(){
       if(!omitir)return;
       const salir=omitir;
@@ -253,7 +277,7 @@
       }
       if (!reposo && t-ultimo>(guion?320:185)) {
         if(jugada && jugada.cuadro!==null) return soltar();
-        n=0; marca=-1;
+        n=0; marca=-1;senales.length=0;
       }
       reposo=false;
       if(jugada) {
@@ -301,8 +325,8 @@
       // El segundo tramo recorre la salpicadura, la estela o el festejo.
       if(jugada?.montaje){
         // Acelerar la entrada y dejar respirar el remate sin detener la imagen.
-        const r=.64;
-        avance=u<r ? golpe*(1-(1-u/r)**1.4) : golpe+(1-golpe)*((u-r)/(1-r))**1.38;
+        const r=.46+.24*golpe;
+        avance=u<r ? golpe*(1-(1-u/r)**1.46) : golpe+(1-golpe)*((u-r)/(1-r))**1.38;
         barra.style.transform='scaleX('+avance+')';
       }else if(jugada) {
         avance=u<.59 ? golpe*(1-(1-u/.59)**2) : golpe+(1-golpe)*((u-.59)/.41)**2;
@@ -311,7 +335,7 @@
       const k=(n-pasos+Math.round((pasos-1)*avance))%16, f=tomas[k];
       let z=.16*Math.sin(u*Math.PI*.84);
       if(jugada?.montaje){
-        const modo=compartido?'A':guion.camara, pulso=Math.sin(u*Math.PI);
+        const modo=compartido||jugada.i===-1?'A':guion.camara, pulso=Math.sin(u*Math.PI);
         const blanco=(i)=>f.foco[i]??.5;
         if(modo==='A'){ z=0; }
         else if(modo==='P'){
@@ -349,14 +373,18 @@
           (jugada ? jugada.cuadro===null || jugada.cuadro<n-15 || performance.now()-ultimo>9500 : performance.now()-ultimo>(final?24000:guion?8600:3800))) return soltar();
       const info=ficha(M);
       if(guion && !jugada){
-        const cuadro=marca>=n-12 && marca<=n-3 && marca>=3 ? marca : n-5;
-        jugada={titulo:guion.titulo,detalle:M.n,cuadro,montaje:true};
+        const s=elegir(ws),i=s?.i;
+        const cuadro=s?.n??(marca>=n-12 && marca<=n-3 && marca>=3 ? marca : n-5);
+        const quien=i>=0?(pl[i].name||('J'+(i+1))):'';
+        const detalle=i>=0&&s.detalle?quien+' · '+s.detalle:M.n;
+        jugada={titulo:guion.titulo,detalle,cuadro,montaje:true,i};
       }
       panel=document.createElement('div');
       panel.className='fz-toma';
       panel.style.setProperty('--luz',info?.luz||'#ffda71');
       panel.style.setProperty('--tinta',info?.tinta||'#903c38');
-      if(ws.length===1 && segundos?.length===1 && modelos[ws[0]] && modelos[segundos[0]])
+      if((jugada?.i==null||jugada.i===ws[0]||jugada.i===segundos?.[0])&&
+         ws.length===1 && segundos?.length===1 && modelos[ws[0]] && modelos[segundos[0]])
         duelo=[ws[0]*2,segundos[0]*2];
       if(!jugada) panel.innerHTML='<div><b>'+(duelo?'¡Por muy poco!':'¡Terminó!')+'</b><canvas></canvas><span>'+
         (info?.emblema||'')+'Última jugada</span></div>';
@@ -374,13 +402,14 @@
         }
         const pasos=Math.min(15,n);
         golpe=(jugada.cuadro-(n-pasos))/(pasos-1);
+        panel.style.setProperty('--impacto',100*golpe+'%');
       }
       pantalla=panel.querySelector('canvas');
       pantalla.width=w;pantalla.height=h;
       pantalla.style.width='min(82vw,'+(55*w/h)+'dvh,'+Math.round(w*(guion?1.65:1.14))+'px)';
       destino=pantalla.getContext('2d',{alpha:false});
       if (!destino) return soltar();
-      indice=ws.length===1 ? ws[0]*2 : -2;
+      indice=jugada?.i>=0?jugada.i*2:ws.length===1?ws[0]*2:-2;
       x=y=.5;reproduciendo=true;
       inicio=performance.now();
       proyectar(inicio);
@@ -407,9 +436,11 @@
           window.addEventListener?.('keydown',teclado);
         });
       },
-      acento(gesto){
+      punto(i,detalle,peso=4){senal(i,peso,detalle);},
+      acento(gesto,i){
         if(!guion||fin||reproduciendo||jugada||!n||gesto==='atento'||gesto==='reposo')return;
         marca=n-1;
+        senal(i,gesto==='triunfo'?3:gesto==='alegria'?2:1);
       },
       // Llamar solo en la aproximación. Un reloj rojo sigue siendo el
       // respaldo de los títulos que no reconocen una acción concreta.

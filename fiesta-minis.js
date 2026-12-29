@@ -448,7 +448,7 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     const f=fichas[i];
     if (!f || (f.queda && gesto==='atento')) return;
     toma?.acento(i,gesto,true);
-    st.toma?.acento?.(gesto);
+    st.toma?.acento?.(gesto,i);
     f.queda=gesto==='triunfo'?1.38:gesto==='atento'?.54:1.04;
     mostrar(f,gesto);
   }
@@ -577,6 +577,9 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     const cambio = valor - (puntos[i] ?? valor);
     puntos[i] = valor;
     if (cambio) {
+      // La cámara usa la misma diferencia que ve el jugador. No inferir
+      // una victoria a partir de la reacción de su medallón.
+      st.toma?.punto?.(i,(cambio>0?'+':'−')+Math.abs(cambio)+'  (total '+valor+')',cambio>0?5:3);
       if (avisos[i]) avisos[i].remove();
       const extra = document.createElement('span');
       extra.className = 'fz-suma' + (cambio < 0 ? ' baja' : '');
