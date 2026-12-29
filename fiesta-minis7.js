@@ -495,6 +495,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         if (r) salto(p, p.home);
         tg.set(i, total7(p.pts + ' pts'));
       });
+      tg.place();
       await C.banner(`Ronda ${r + 1} de 3 · ¡Al agua!<small>Tras tres avisos de vapor, el agua hierve</small>`, 1000);
       await (r && G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown());
       state = 'go';
@@ -551,6 +552,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
           tg.set(i, total7('+0')); st.grada?.dar(i,'pena'); compas(i, 'Hirvió','aviso',0);
           salto(p, p.out);
         });
+        tg.place();
       }
       // El salto se decide antes de la cámara. En la última ronda
       // seguir al bañista rezagado del vapor a la orilla sin perder la toalla.
