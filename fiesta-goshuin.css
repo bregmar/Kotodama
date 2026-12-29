@@ -1,0 +1,15 @@
+.fz-sumi-ceremonia{
+ position:absolute;inset:0;z-index:9;display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(ellipse,#763e37a6 0%,#271a3796 42%,#151122e8 95%);isolation:isolate}
+.fz-sumi-hoja{position:absolute;width:min(116%,101vh);height:auto;overflow:visible;
+ transform:rotate(-4deg);pointer-events:none}
+.fz-sumi-ceremonia .fz-cskip{top:max(14px,env(safe-area-inset-top));min-height:46px;min-width:88px}
+.fz-goshuin .fz-tinta.fg-lacre{width:28%;right:6%;bottom:7%;background:#fff4d8;border:2px solid #ffedd0;
+ box-shadow:0 4px 10px #21162581;transform:rotate(-7deg);border-radius:7%;padding:3px;box-sizing:border-box}
+.fg-lacre svg,.fz-travesia .fg-isla svg{display:block}
+.fz-travesia .fg-isla{position:absolute;width:clamp(88px,18vw,160px);aspect-ratio:1;left:60%;top:34%;
+ background:#fff3d9;border:4px solid #ffe4a1;transform:rotate(10deg);border-radius:7%;box-shadow:0 6px 16px #25162e80}
+.fz-travesia.sellado.fg-propio:before{content:none}
+@media(prefers-reduced-motion:no-preference){
+ .fg-lacre>svg,.fg-isla>svg{animation:fztampon .34s both}
+}
