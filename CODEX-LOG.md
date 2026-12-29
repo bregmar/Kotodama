@@ -76,6 +76,12 @@ En móvil se liberan los destinos de posproceso, las sombras regenerables y el v
 
 Para Claude queda repetir en un dispositivo físico con el tablero completo. [Pruebas y capturas](docs/revision/fiesta-seguro461/README.md)
 
+## 2026-12-29 · [PR #982](https://github.com/bregmar/Kotodama/pull/982) · Fiesta · Que cobre el último sello en lugar del zorro
+
+- El sello reemplaza al anterior, retira su figura y su animación y bloquea el robo del zorro incluso al caer el dueño o alguien sin dinero. En un peaje se transfiere la tarifa al propietario al pasar, una sola vez. En las casillas de zorro sin peaje se pagan hasta 10 fichas al caer. El dueño pasa gratis. Los ocupantes dejan libre el espacio durante el golpe y reaparecen con su visibilidad original.
+- 60 estampados y 240 fases sin invadir a los ocupantes. Se probaron propiedad sucesiva, cartera vacía o insuficiente, mapa de costes y cierre interrumpido. La escena real del Templo de Oro se comprobó con dos fichas en la misma casilla. Capturas en `docs/revision/fiesta-hanko463/`.
+- Para Claude queda pendiente lo siguiente. Probar en iOS la selección de un sello rival con los mandos. El precio del cartel sustituye a las 10 fichas al entrar por el peaje. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #957](https://github.com/bregmar/Kotodama/pull/957) · Fiesta · El álbum de Tanuki y las rachas de la partida
 
 Tanuki destaca en el álbum la jugada ajustada, la remontada y la anécdota del grupo. La racha conserva el orden de las plazas al cambiar de pareja o reanudar. Revisé la navegación táctil en cuatro vistas y el tratamiento de empates, Arcade y partidas sin grabaciones.
