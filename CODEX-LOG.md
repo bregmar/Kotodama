@@ -10,7 +10,7 @@ Para Claude queda comprobar la reproducción y el salto con un mando Bluetooth e
 
 En fiesta.js recuperé el antebrazo y la palma a ambos lados de Zumian, suavicé costuras de 16 modelos y conservé las sandalias de Tengu. En fiesta-anim.js ajusté el saludo a la distancia y la altura del compañero. En fiesta-resultados.js cada pareja tiene recorridos de brazo propios. Las 136 combinaciones de los 17 modelos articulados comparten profundidad, incluidas las 16 de Zumian. En 45 combinaciones compatibles hay abrazo tras la palmada.
 
-Añadí tools/fiesta-manos462.js y reforcé tools/fiesta-palmas456.js. En 35 628 975 muestras, los excesos de tensión bajaron de 22 027 a 3 302. [Capturas y método](docs/revision/fiesta-manos462/README.md). Para Claude queda comprobar en iPad e iPhone físicos la carga inicial, los contactos con accesorios y los pliegues que persisten en los saltos de Monje y el kimono de Geisha.
+Añadí tools/fiesta-manos462.js y reforcé tools/fiesta-palmas456.js. En 35 628 975 muestras, los excesos de tensión bajaron de 22 027 a 3 125. [Capturas y método](docs/revision/fiesta-manos462/README.md). Para Claude queda comprobar en iPad e iPhone físicos la carga inicial, los contactos con accesorios y los pliegues que persisten en los saltos de Monje y el kimono de Geisha.
 
 ## 2026-12-29 · [PR #966](https://github.com/bregmar/Kotodama/pull/966) · Fiesta · Conversaciones en el tablero y voces de presentación
 

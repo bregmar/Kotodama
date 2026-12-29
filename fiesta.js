@@ -481,7 +481,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
     let fila=new Float32Array(fin+1), otra=new Float32Array(fin+1);
     const base=new Float32Array(fin+1);
     // Una tira de kimono o de plumaje ocupa más filas que una pata.
-    const veces=/^(geisha|zumian|fenix|raijin|monje)$/.test(PJK) ? 28 : 15;
+    // La manga de Geisha abarca más filas al alzar el abanico. Extender
+    // esa transición solo aquí evita llevar el tirón al bajo de Monje.
+    const veces=PJK==='geisha' ? 42 : /^(zumian|fenix|raijin|monje)$/.test(PJK) ? 28 : 15;
     for(let b=0;b<B.length;b++){
       let existe=false;
       for(let i=1;i<=fin;i++){
