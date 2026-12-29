@@ -608,7 +608,11 @@
       try{
         medir();ps.forEach((p,i)=>paso(p,0,lista[0],areas[i]));
         pintar();st.upd.push(cuadro);
-        await C.countdown();
+        const quitarSitios=G.FZ_UBICAR?.(ov,pl,()=>{
+          const w=st.viewW||st.host.clientWidth,h=st.viewH||st.host.clientHeight;
+          return areas.map((a,i)=>({x:100*(a.x+a.w*.18)/w,y:100*(a.y+(a.cab||0)+a.h*.55)/h,color:C.COLS[indices[i]]}));
+        });
+        try{await C.countdown();}finally{quitarSitios?.();}
         if(cerrado||st.dead)return resultado(modo,ps);
         libre=st._fzGo=true;
         return await new Promise(resolve=>{terminar=resolve;});

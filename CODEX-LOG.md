@@ -270,6 +270,12 @@ El huevo cambia según los cuidados y lo jugado. Kohi, Sui o Mugi acompaña al j
 
 Se probaron 1.260 calendarios, 40.320 toques válidos y nueve historias con restauración. Chromium con WebGL mostró el huevo, el animal, el reto de color y el tambor. Se revisaron las opciones táctiles y la liberación al salir. Se recorrieron 1.996 combinaciones de casilla, sentido y marea. En Chromium se comprobó el recorrido de dos casillas, el historial y su guardado. Queda contrastar la ventana de ritmo con cuatro mandos Bluetooth, el sonido y el ahorro de batería en iOS. Los encuentros rotan y la selección depende de las rondas libres.
 
+## 2026-12-29 · [PR #926](https://github.com/bregmar/Kotodama/pull/926) · Fiesta · Retrato y nombre en la pista de cada jugador
+
+Señales de ubicación en las 32 pruebas originales de Arcade, Katana en la feria, Duelo de katanas, Jardín de luciérnagas y El patio de los faroles. Se incluyen las posiciones para las tres nuevas minas al añadirlas al catálogo. Cada jugador aparece con su nombre y su color en la zona asignada. Las señales se retiran al empezar y reutilizan los retratos del juego.
+
+Comprobaciones en Chromium con las cuatro orillas, las parejas y las pistas. Queda validar la legibilidad a distancia en televisión e iPad y las partidas con invitados físicos. Comparativas en docs/revision/fiesta-sitios457.
+
 ## 2026-12-29 · [PR #914](https://github.com/bregmar/Kotodama/pull/914) · Fiesta · Vuelo de luciérnagas entre los jardines
 
 Juego familiar de un toque con cuatro rutas, 16 pasos y 20,75 segundos. Pasar por el centro suma tres puntos y por el borde uno. La guía muestra el gesto, el paso y la puntuación.
