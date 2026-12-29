@@ -1403,12 +1403,13 @@
           const gesto=voice==='inoshishi' ? (tipo===6 ? 7 : tipo===2 ? 8 : tipo) : tipo;
           pupila.vigneta.value.set(gesto,k,lado);
         } : null,
-        saludoEquipo(t,lado,abrazo=0,venia=0) {
+        saludoEquipo(t,lado,abrazo=0,venia=0,eco=false) {
           if(t==null){encuentro=null;return;}
           if(!encuentro)encuentro={t,lado};
           encuentro.t=t;
           encuentro.abrazo=abrazo;
           encuentro.venia=venia;
+          encuentro.eco=eco;
         },
         ojosMundo: centro ? out => ancla.par.localToWorld(out.copy(centro)) : null,
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
@@ -1706,6 +1707,18 @@
               WT[jaw] = .08 + energia * (.32*junta + .72*alegria);
             }
           }
+          if(encuentro?.eco && suave){
+            const {t,lado}=encuentro;
+            const u=t-(lado<0?.106:0);
+            const reconoce=sm(.01,.125,u)-sm(.16,.34,u);
+            adelanto+=.047*lado*reconoce;
+            alturaVista+=.059*reconoce;
+            if(!CL){
+              WT[1]=Math.max(WT[1],.51*reconoce);
+              WT[4]=Math.max(WT[4],.6*reconoce);
+            }
+            if(d.mouth)WT[5]=Math.max(WT[5],.92*reconoce);
+          }
           if (encuentro?.venia && suave) {
             // Al devolver la reverencia, seguir la flor con la vista y
             // cerrar un instante la sonrisa antes de mirar al compañero.
@@ -1777,6 +1790,23 @@
               WT[5]=.13+.31*atento+.54*risa;
               WT[6]=0;
               WT[jaw]=.29*sorpresa+.28*risa;
+            }
+          }
+          // El rival responde con los ojos y el cuerpo. Los párpados se
+          // cierran juntos, y la voz conserva prioridad en la mandíbula.
+          const final=suave && !reto && !encuentro && root.parent?.parent?.userData.finalFiesta;
+          if(final){
+            adelanto+=final.ojos;
+            alturaVista+=.059*final.brillo-.042*final.alivio;
+            reflejo=Math.max(reflejo,.73*final.brillo+.39*final.risa);
+            if(!CL){
+              WT[0]=Math.max(WT[0],final.cierre);
+              WT[1]=Math.max(WT[1],.48*final.risa);
+              WT[4]=Math.max(WT[4],.79*final.brillo);
+            }
+            if(d.mouth){
+              WT[5]=Math.max(WT[5],.82*final.risa);
+              if(opening==null)WT[jaw]=Math.max(WT[jaw],.27*final.brillo+.20*final.risa);
             }
           }
           const conversacion=!reto && saludo?.dialoga && saludo.atencion!=null;
@@ -1879,7 +1909,7 @@
           }
           // Reaccionar sobre la actuación que está en pantalla. La mirada
           // de premio o de escucha tiene preferencia sobre una mirada propia.
-          const juega=suave && interpretar && !encuentro && !turno && !reto && !ruta && !triunfo;
+          const juega=suave && interpretar && !encuentro && !turno && !reto && !ruta && !triunfo && !final;
           const marca=interpretar && interpretar(dt,juega ? cur : 'idle',(now-inicioRisa)*.001,
             mirada?.giro||0,now<until);
           if(interpretar) {

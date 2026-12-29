@@ -106,7 +106,7 @@ const paso=t=>{const pendientes=cola;cola=[];pendientes.forEach(f=>f(t));comprob
 const salir=()=>{
   panel.isConnected=false;paso(5000);
   assert(!panel.encuentro && !cola.length);
-  assert(p.pl.every(j=>!j.obj.userData.equipo));
+  assert(p.pl.every(j=>!j.obj.userData.equipo && !j.obj.userData.finalFiesta));
   assert(p.pl.every(j=>j.obj.userData.gaze===.04 && j.obj.userData.hold===false));
 };
 abrir(2);
@@ -186,6 +186,20 @@ for(const interrupcion of [false,true]){
   fallo=false;salir();assert.equal(p.st.podio.cam.aspect,1);
 }
 assert.equal(compartidas.length,2);
+// Con dos victorias, primero dar la mano y luego abrazar por detrás.
+// En ambos casos hay una sola pasada compartida y la pose se restituye.
+K.games.FZ_CARACTER={leer:()=>({parejas:[2,2,2,2]})};
+abrir(2);
+paso(600);
+assert(compartidas.at(-1)<.018);
+assert(p.pl[0].obj.userData.equipo[2]===0);
+paso(1000);
+assert(p.pl[0].obj.userData.equipo[2]===1);
+assert(compartidas.at(-1)>.15);
+paso(1580);
+assert(p.pl[0].obj.userData.finalFiesta);
+salir();
+delete K.games.FZ_CARACTER;
 // El hocico y la segunda mano están a distintas profundidades. Unir
 // sólo sus coordenadas en pantalla no supera estas pruebas.
 const haku=p.pl[3].obj;

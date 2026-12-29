@@ -93,6 +93,14 @@ Activé la selección y los controles de Arcade para invitados, el cambio de lie
 
 Queda probar WebRTC en la red familiar, reconexión física y Safari.
 
+## 2026-12-29 · [PR #962](https://github.com/bregmar/Kotodama/pull/962) · Fiesta · Tengu, parejas, rivalidades y desenlaces
+
+Ajusté el bajo, la articulación de las alas y el saludo de Tengu. Las mismas 205.380 muestras pasan de 13 estiramientos a cero. En 13.559.700 mediciones de aristas únicas pasaron de 733 a cero y en las 3.389.925 del modo de victoria, de 30.620 a cero. La prueba de muñecas mantiene el límite anterior. Los dedos siguen el hueso de la mano.
+
+En fiesta-resultados.js y caras.js las parejas se reconocen, levantan la mano libre y se abrazan cuando su anatomía lo permite. La insignia de los rivales florece por cruces. El retrato distingue victoria, segundo puesto, derrota, empate y primera victoria tras varias derrotas. Las pruebas de 19 perfiles, la documentación y las comparativas con 2.54 están en tools y docs/revision/fiesta-gesto461.
+
+Para Claude queda validar las celebraciones, los accesorios y la duración percibida en iPhone y iPad físicos, también con el movimiento reducido y al interrumpir la toma con Seguir. No cambié la versión ni la caché.
+
 ## 2026-12-29 · [PR #954](https://github.com/bregmar/Kotodama/pull/954) · Fiesta · Gestos del reparto y reacciones entre vecinos
 
 Añadí una respuesta individual para los 18 jugadores al cobrar, perder fichas, comprar y recibir sellos. La espera recuerda las parejas y los duelos. Tanuki anticipa el recorrido con la mirada y Hakuryū acompaña a otros con los bigotes. Corregí el apoyo de Tengu, probé el cierre bilateral a 30, 60 y 120 Hz y comparé dos parejas con la versión 2.53 en Chromium.

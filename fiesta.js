@@ -345,7 +345,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const dominante = new Int32Array(m), tela = new Uint8Array(m);
   let cur = W;
   const fijaBajo = PJK === 'yukata' ? new Uint8Array(m) : null;
-  const pasadas = PJK === 'yukata' ? 20 : PJK === 'mono' || PJK === 'geisha' || PJK === 'monje' ? 11 : 8;
+  const pasadas = PJK === 'yukata' ? 20 : PJK === 'tengu' ? 14 : PJK === 'mono' || PJK === 'geisha' || PJK === 'monje' ? 11 : 8;
   for (let it = 0; it < pasadas; it++) {
     // Un cálculo por punto, reutilizado por los triángulos adyacentes.
     for (let i = 0; i < m; i++) {
@@ -383,6 +383,42 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
       M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
       const k = mix / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
+  // En Tengu, el bajo de la túnica comparte triángulos con las dos
+  // sandalias. El salto entre puntera, caña y empeine dejaba una punta
+  // al correr y al caer. Reunir el peso en el empeine de SU lado y
+  // difuminar sólo la costura central, sin tocar la planta ni el abanico.
+  // Se prepara una vez por geometría, nunca en el bucle de animación.
+  if (PJK === 'tengu') {
+    const pie = B.map(b => /Leg|Toe/.test(b.name)
+      ? B.findIndex(a => a.name === b.name.replace(/(UpLeg|Leg|Toe.*)$/, 'Foot')) : -1);
+    const curva = u => { const t = Math.max(0, Math.min(1, u)); return t*t*(3-2*t); };
+    const listo = new Uint8Array(m), borde = [];
+    for (let i = 0; i < n; i++) {
+      const v = wid[i];
+      if (listo[v]) continue;
+      listo[v] = 1;
+      const M = cur[v], x = Math.abs(pos.getX(i)), y = pos.getY(i);
+      const tela = curva((-.64 - y) / .15) * curva((.28 - x) / .16);
+      if (!tela) continue;
+      if (y > -.9 && x < .15 && nb[v].size) borde.push(v);
+      M.forEach((w, b) => {
+        if (pie[b] < 0) return;
+        M.set(pie[b], (M.get(pie[b]) || 0) + w * tela);
+        M.set(b, (1 - tela) * w);
+      });
+    }
+    // No propagar a los vecinos exteriores. Hacerlo terminaría
+    // cruzando las dos punteras después de varias pasadas.
+    for (let j = 0; j < 18; j++) {
+      const filas = borde.map(v => {
+        const next = new Map(), k = .6 / nb[v].size;
+        cur[v].forEach((w, b) => next.set(b, w * .4));
+        nb[v].forEach(u => cur[u].forEach((w, b) => next.set(b, (next.get(b) || 0) + w * k)));
+        return next;
+      });
+      borde.forEach((v, i) => cur[v] = filas[i]);
+    }
+  }
   // La túnica de Monje llega a los tobillos. En el centro del bajo
   // quedaban vértices gobernados por una puntera y otros por la rodilla
   // contraria. Repartir la tela de forma continua sobre las dos piernas.
@@ -567,6 +603,20 @@ const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK
     seam(g, si, sw, H, B, xHip, m.userData.rigFixed || m.userData.noCut);
     si.needsUpdate = true; sw.needsUpdate = true; });
     rest.auto = true; B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
+  // El abanico de Tengu comparte piel con la manga derecha y el
+  // hombro izquierdo con el plumaje del cuello. Calibrar por articulación.
+  // Al celebrar se conserva la flexión de piernas, con menos torsión en
+  // el bajo. El salto y el apoyo en el suelo siguen el clip original.
+  if (PJK === 'tengu') for (const r of rest) {
+    const nombre = r[0].name;
+    if (/Arm$|Shoulder$/.test(nombre)) {
+      r[5] = .706;
+      r.pesoVictoria = /^Right/.test(nombre) ? .57 : .65;
+    } else if (/Leg$/.test(nombre)) {
+      r[5] = /UpLeg/.test(nombre) ? .59 : .54;
+      r.pesoVictoria = .25 * r[5];
+    } else if (/Foot$/.test(nombre)) r.pesoVictoria = .25;
+  }
   return rest; };
 // Los huesos se acercan a su pose de reposo después de cada cuadro de animación: cabeza y columna fijas, torso suave,
 // y manos, pies y dedos SIEMPRE en reposo (el auto-esqueleto los doblaba de más y aplastaba pies y manos). Antebrazo y
@@ -594,7 +644,7 @@ const relax = (rest, range = 1, victoria = 0) => {
     const normal = gr === 'arm' ? 1 - (1 - k) * range
       : salto && r.pesoSalto != null ? k + (r.pesoSalto - k) * salto : k;
     const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
-    const reposo = propio ? (gr === 'arm' ? 1 - rest.amplitud : 0)
+    const reposo = propio ? r.pesoVictoria ?? (gr === 'arm' ? 1 - rest.amplitud : 0)
       : victoria > 0 && b.name === 'Head' ? .26 : normal;
     b.quaternion.slerp(q, normal + (reposo - normal) * victoria); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 // Anclar el eje del abanico a la palma, en el espacio de RightHand.
