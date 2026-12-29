@@ -20,6 +20,12 @@ Cambian los módulos `fiesta-eq-{daruma,ecos,kanabo,kemari,mikoshi,ninja,taue}.j
 
 **Para Claude.** Base en `codex/fiesta-mesa467`. Validar con familia en iPhone y iPad, con invitados, sonido, mando y tacto. Orden para Claude, desde el PR #1006 hasta este último pasando por #1007, #1008 y #1009. Mantener la versión hasta integrar la serie.
 
+## 2026-12-29 · [PR #1014](https://github.com/bregmar/Kotodama/pull/1014) · Kotodama Fiesta Japón · Proyecto independiente para tvOS
+
+En `apple/TV/` se añade la edición local bilingüe con 35 juegos de Shibuya, 18 personajes de pixel art, una ruta de 24 casillas durante cinco rondas, mandos, sonido y calibración. [Guía para el Mac](apple/TV/INSTALAR.md) y [ZIP verificado, capturas y pruebas](docs/revision/fiesta-appletv468/). En Node se recorrieron 320 rutas, 6.400 turnos, 87 partidas y 125.280 fotogramas del motor. La descarga coincide con las 20 fuentes y recursos previstos.
+
+**Para Claude.** La edición de televisión va por separado. No se cargan cuentas ni se descarga código de la web. Pendientes la verificación en Xcode, la firma y las pruebas de mando, suspensión y rendimiento sobre tvOS, además del traslado del resto de la Fiesta en 3D. Al modificar módulos compartidos regenerar el ZIP con `python3 tools/empaquetar-fiesta-tv.py`.
+
 ## 2026-12-29 · [PR #1009](https://github.com/bregmar/Kotodama/pull/1009) · Fiesta · Dar una señal propia a las 38 pruebas de grupo pendientes
 
 - Treinta y dos pruebas muestran una guía en su marcador. Las otras seis dan una indicación propia sobre el objeto, la puntuación o el escenario.
