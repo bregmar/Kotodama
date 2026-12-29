@@ -30,6 +30,12 @@ En partidas de 15 rondas o más, perder por dos sellos en la penúltima ronda pe
 
 Pruebas del pase, inventario y reserva. En Chromium, se comprobó el menú en tres formatos y el dado gratuito conservó las 55 fichas y el objeto de prueba. Pendiente medir cuántas familias eligen el pase o ahorran. Las simulaciones de economía son orientativas.
 
+## 2026-12-29 · [PR #916](https://github.com/bregmar/Kotodama/pull/916) · Fiesta · Derribos con parábolas en el Patio de los faroles
+
+Juego de puntería de tres lanzamientos por persona. Anticipa el viento con la trayectoria, derriba soportes y encadena caídas. Incluye demostración e instrucciones.
+
+6903 tiros, 480 partidas simuladas y Chromium a dos, tres y cuatro plazas. Verificada la búsqueda en el catálogo. Falta la prueba familiar en dispositivo físico.
+
 ## 2026-12-28 · [PR #889](https://github.com/bregmar/Kotodama/pull/889) · Fiesta · Hacer útiles las fichas sobrantes de Nara y Shibuya
 
 A tres rondas del final, una victoria previa permite comprar una tirada doble o triple sin recargo de entrega. El dado gratis sigue primero y la compra conserva la reserva del objetivo. La decisión muestra el rango de pasos y el saldo. Menú compacto para teléfonos en horizontal.
