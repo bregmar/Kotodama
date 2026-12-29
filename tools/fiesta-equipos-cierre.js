@@ -13,11 +13,20 @@ const win={THREE:T, matchMedia:()=>({matches:false})};
 const azar=Object.create(Math);
 let semilla = 17;
 azar.random=()=>((semilla=Math.imul(1664525,semilla)+1013904223>>>0)/4294967296);
-for(const nombre of ['equipos','eq-ninja','eq-kanabo','eq-daruma','eq-taue','eq-mikoshi','eq-kemari']) {
+for(const nombre of ['minis3','equipos','eq-ninja','eq-kanabo','eq-daruma','eq-taue','eq-mikoshi','eq-kemari']) {
   const archivo=require.resolve('../fiesta-'+nombre+'.js');
   new Function('window','K','document','localStorage','Math',fs.readFileSync(archivo,'utf8'))(win,K,doc,{},azar);
 }
 const E=G.FZ_EQ;
+const emitir=G.FZ_TRAZO;
+const impactos=new Set();
+let enCurso;
+G.FZ_TRAZO=(st,pos,forma,color,radio,...resto)=>{
+  assert(pos.toArray().every(Number.isFinite),enCurso);
+  assert(Number.isFinite(radio)&&radio>0,enCurso);
+  impactos.add(enCurso);
+  emitir(st,pos,forma,color,radio,...resto);
+};
 E.pop=nada;
 E.env=()=>null;
 E.score=()=>({set:nada,finish:nada,rm:nada});
@@ -55,6 +64,7 @@ G.FZK={img:nada,countdown:nada,turnTo:nada,tone:nada,COLS:['#fa1','#f88','#3fa',
 let fps;
 G.FZM={clock:()=>({set:nada,rm:nada}),runLoop(st,paso){
   for(let i=1;i<=60*fps;i++){
+    for(const actualizar of st.upd)actualizar(i/fps,1/fps);
     if(paso(i/fps,1/fps))return;
   }
   throw Error('Partida sin cierre');
@@ -63,6 +73,7 @@ G.FZM={clock:()=>({set:nada,rm:nada}),runLoop(st,paso){
   let n=0;
   for(const [nombre,juego] of Object.entries(G.FZ_TEAM)) for(const modo of juego.sz) {
     for(fps of [30,60]) {
+      enCurso=nombre;
       figuras.length=0;
       const st=tablero();
       st.cam.aspect=fps===30?.72:1.45;
@@ -81,6 +92,7 @@ G.FZM={clock:()=>({set:nada,rm:nada}),runLoop(st,paso){
     }
   }
   assert.equal(n,18);
+  assert.deepEqual([...impactos].sort(),Object.keys(G.FZ_TEAM).sort());
   // Construir situaciones límite al margen del azar de las partidas.
   G.FZ_CPU=()=>0;
   const ensayo=async(nombre,teams,guion)=>{

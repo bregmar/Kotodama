@@ -229,7 +229,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
     const ring = (at, c) => { const r = new TH.Mesh(new TH.TorusGeometry(.2, .03, 6, 24), new TH.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false })); r.position.copy(at); r.quaternion.copy(st.cam.quaternion); sc.add(r); const t0 = performance.now(); st.fx.push({ obj: r, upd: (now) => { const k = (now - t0) / 350; r.scale.setScalar(.6 + 2.4 * k * (2 - k)); r.material.opacity = (1 - k) ** 2; return k < 1; } }); };
     // Un único aro por partida. Se cierra durante la aproximación y
     // cambia a oro justo en el cuadro en que la entrada será válida.
-    const aro = new TH.Mesh(new TH.TorusGeometry(.22,.025,6,32),
+    const aro = new TH.Mesh(new TH.RingGeometry(.195,.245,32,1,PI/2),
       new TH.MeshBasicMaterial({color:0xffda49,transparent:true,depthWrite:false}));
     aro.visible = false; sc.add(aro);
     // Flor de seis pétalos sobre la pala del receptor. Cuando se abre
@@ -331,6 +331,10 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
             aro.quaternion.copy(st.cam.quaternion);
             aro.scale.setScalar((st.portrait ? 1.24 : 1) * (suave ? 1 : 1 + espera * .84));
             aro.material.color.setHex(abierto ? 0xffd52f : margen ? 0xffefbb : 0x60eaff);
+            // Segmentos que quedan en la ventana de devolución. El aro
+            // conserva su color y diámetro para reconocerlo en una pantalla chica.
+            const partes=abierto?Math.max(2,Math.ceil(32*(dur-t)/ventana)):32;
+            aro.geometry.setDrawRange(0,6*partes);
             aro.material.opacity = abierto ? 1 : .82 - espera * .52;
           }
           arc(ahead, k + .002); sh.lookAt(ahead); sh.rotateZ(t * 9);
@@ -351,6 +355,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '', get noDress() { return S3on(); }, d: 'El vo
           player.sw = 5 / 6;
           C.sfx.hit(); player.carga = 0;
           ring(sh.position, col(to));
+          G.FZ_TRAZO?.(st,sh.position,'abanico',rally%4===3?0xffda52:col(to),.76,false,to?2.5:.64);
           st.burst(sh.position, [0xffffff, col(to), 0xffd45a], 12, { spd: 3.2, size: .24, life: 340 });
           if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), (rally + 1) + ' seguidos', '#ffd23a');
           to = 1 - to; rally++;

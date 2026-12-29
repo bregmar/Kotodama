@@ -1,5 +1,17 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1010](https://github.com/bregmar/Kotodama/pull/1010) · Fiesta · Afinar la puntería, la defensa y las parejas en 31 duelos, equipos y premios
+
+- Ajustes individuales en 16 duelos, los 8 juegos de equipo y 7 pruebas de premio. Se cubren 30 pendientes y se repasa Shuriken en pareja.
+- Otoshi conserva la posición del golpe, el balón de Kemari anticipa el contacto y Kanabo calcula el salto con el tiempo de vuelo. Ecos destaca las cartas de una pareja. Los aciertos de Shuriken se validan al llegar.
+- Los juegos 3D comparten una malla para hasta cuatro efectos simultáneos. El [inventario completo](https://github.com/bregmar/Kotodama/blob/9c8b8e1a58e28656bb25d7b3deab59722759ab06/docs/revision/fiesta-duelo467/COBERTURA.md) compara la versión 3.3 y esta entrega.
+
+Cambian los módulos `fiesta-eq-{daruma,ecos,kanabo,kemari,mikoshi,ninja,taue}.js`, `fiesta-minis-{hane,hata,mochi,premio,vs,vs2}.js`, `fiesta-minis3.js`, `fiesta-shuriken.js`, `fiesta-solo-yabusame.js` y las pruebas `tools/fiesta-{duelos467,premios467,equipos-cierre,retos,yatai}.js`. [Pruebas y comparativa](docs/revision/fiesta-duelo467/).
+
+36 partidas en Chromium para las 31 modalidades, seis con las capturas de Otoshi, Mamoru y Kakigori y 30 simulaciones sin dibujo. Se retiraron los indicadores y las partidas completadas no dieron errores. Pruebas de efectos a 20/60/120 Hz y de tres premios a 30/60 Hz con movimiento normal y reducido.
+
+**Para Claude.** Base en `codex/fiesta-mesa467`. Validar con familia en iPhone y iPad, con invitados, sonido, mando y tacto. Orden para Claude, desde el PR #1006 hasta este último pasando por #1007, #1008 y #1009. Mantener la versión hasta integrar la serie.
+
 ## 2026-12-29 · [PR #1009](https://github.com/bregmar/Kotodama/pull/1009) · Fiesta · Dar una señal propia a las 38 pruebas de grupo pendientes
 
 - Treinta y dos pruebas muestran una guía en su marcador. Las otras seis dan una indicación propia sobre el objeto, la puntuación o el escenario.

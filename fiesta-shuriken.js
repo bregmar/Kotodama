@@ -337,6 +337,22 @@ function escena(cv,demo=false,ligero=false){
       caja(210,261,220,31,13,tinta);
       texto('Rojo '+equipos[0],266,276,20,'#ff9d9b');
       texto('Azul '+equipos[1],374,276,20,'#7de2ff');
+      // Dos gemas por equipo. Se encienden sólo al llegar el proyectil
+      // y se enlazan al validar la bonificación compartida.
+      for(let e=0;e<2;e++){
+        const ids=s.equipos[e],x=e?465:175;
+        const duo=s.eco[e],tintaEquipo=e?'#89deff':'#ff9d94';
+        if(ids.length!==2)continue;
+        caja(x-30,261,60,31,13,tinta);
+        if(duo)raya(oro,4,x-13,276,x+13,276);
+        for(let k=0;k<2;k++){
+          const p=s.pl[ids[k]],f=p.tiro,a=x+(k?13:-13);
+          const listo=f?.impacto&&f.valor;
+          const r=duo&&!calma?10+2*Math.sin(limitar((f.t-.185)*4)*Math.PI):10;
+          forma(duo?oro:tintaEquipo,a-r,276,a,276-r,a+r,276,a,276+r);
+          forma(listo?crema:tinta,a-6,276,a,270,a+6,276,a,282);
+        }
+      }
     }
     if(!demo&&vertical&&extra>48){
       texto('Dōjō de los abanicos',320,-extra*.5,30,crema);
