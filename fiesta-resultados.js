@@ -466,6 +466,44 @@ const encuentro = (panel, lista, vista, TH) => {
     inoshishi:92,zumian:96,monje:80,buda:80
   };
   const junto=actores.length===2 && actores.every(a=>a.rig && mejillas[a.u.pj]);
+  // La anchura del casco o las orejas no sirve para medir la mejilla.
+  // Conservar una muestra acotada de la piel ligada a Head. Durante el
+  // abrazo medimos a la altura de los ojos y descartamos sienes y barbilla.
+  if (junto) for (const a of actores) {
+    const piel=a.manos[0].piel;
+    const i=piel?.skeleton?.bones.indexOf(a.cabeza);
+    if (!(i>=0) || !a.u.ojosMundo) continue;
+    const {skinIndex,skinWeight}=piel.geometry.attributes;
+    const ids=[];
+    for (let j=0;j<skinIndex.count;j++) {
+      for (let k=0;k<4;k++) if (skinIndex.getComponent(j,k)===i && skinWeight.getComponent(j,k)>.58) {
+        ids.push(j);break;
+      }
+    }
+    if (ids.length<48) continue;
+    const paso=ids.length/Math.min(240,ids.length);
+    a.perfil={piel,ojos:v(),puntos:[],margen:null};
+    for (let j=0;j<ids.length;j+=paso) a.perfil.puntos.push(ids[Math.floor(j)]);
+  }
+  const bordeCara=(a,ancho)=>{
+    const p=a.perfil;
+    if (!p) return ancho;
+    const {ojos,piel,puntos}=p;
+    a.u.ojosMundo(ojos);
+    ojos.applyMatrix4(a.raiz);
+    let borde=-Infinity;
+    for(const id of puntos) {
+      eje.fromBufferAttribute(piel.geometry.attributes.position,id);
+      piel.applyBoneTransform(id,eje).applyMatrix4(piel.matrixWorld).applyMatrix4(a.raiz);
+      const y=eje.y-ojos.y;
+      if (y<-.135 || y>.04 || eje.z<ojos.z-.30) continue;
+      borde=Math.max(borde,a.lado*eje.x-.53*Math.abs(y+.046));
+    }
+    if (!Number.isFinite(borde)) return ancho;
+    // Limitar el efecto de adornos salientes y filtrar cambios de vértice.
+    const x=Math.max(ancho-.018,Math.min(ancho+.058,borde+.005));
+    return p.margen=p.margen==null ? x : p.margen+.37*(x-p.margen);
+  };
   // Quien no puede acercar las mejillas mantiene el contacto mientras
   // ambos hacen una reverencia. El segundo contesta 65 ms más tarde.
   const pacto=!junto&&!solo && actores.every(a=>a.rig||a.u.flyer);
@@ -531,6 +569,7 @@ const encuentro = (panel, lista, vista, TH) => {
       u.saludoDragon(palma,frente);
       giro=d*(.73+.164*acerca)-Math.atan2(frente.x,frente.z);
     }
+    let mejilla=((mejillas[u.pj]||90)+.5)/368;
     const talla=volador?(trio?.75:.79):1;
     a.raiz.compose(trasladar.set(0,0,0),qDuo.setFromAxisAngle(ejeY,giro),escala.setScalar(talla/h));
     a.base.copy(modelo.matrixWorld).invert();
@@ -539,6 +578,7 @@ const encuentro = (panel, lista, vista, TH) => {
     else {
       a.raiz.multiply(a.base);
       medirPalma(a,a.manos[0],palma);
+      if (unido>0) mejilla=bordeCara(a,mejilla);
       if(!d)medirPalma(a,a.manos[1],a.segunda);
       a.raiz.multiply(modelo.matrixWorld);
     }
@@ -553,8 +593,10 @@ const encuentro = (panel, lista, vista, TH) => {
     }else{
       const lado=d>0?0:1;
       const posicion=trio?nudos[lado]:meta.set(0,.572-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
-      const cerca=trio?.006:.004;
-      const sonrisa=mejillas[u.pj]||90;
+      const cerca=trio?.004:.002;
+      // Ambos reciben el mismo impacto, con una amortiguación corta
+      // antes de levantarse. No separar las palmas durante el rebote.
+      const rebote=cuenta(.574,.641,t)-cuenta(.641,.782,t);
       const aire=.034*Math.sin(t*6);
       // En vuelo usar siempre el hocico como pivote. El cuello puede
       // tomar otra dirección sin perder el punto de encuentro.
@@ -562,11 +604,12 @@ const encuentro = (panel, lista, vista, TH) => {
       else {
         const inicial=(trio?.957:.62)+.06*(1-cuenta(.03,.4,t));
         const x=-d*inicial*(1-paso)+(posicion.x-palma.x+d*cerca)*paso;
-        const y=salto*(1-paso)+(posicion.y-palma.y)*paso;
+        const y=salto*(1-paso)+(posicion.y-palma.y-(trio||pacto?0:.021*rebote))*paso;
         const z=(posicion.z-palma.z)*paso;
-        trasladar.set(x*(1-unido)-d*(sonrisa+.5)/368*unido,
-          y*(1-unido)+(.024+.011*d+.013*Math.sin((t-.89)*12))*unido,
-          z*(1-unido)+.042*d*unido);
+        const caricia=cuenta(.84,1,t)-cuenta(1.04,1.22,t);
+        trasladar.set(x*(1-unido)-d*mejilla*unido,
+          y*(1-unido)+(.039-.014*caricia+.004*d)*unido,
+          z*(1-unido)+.018*d*unido);
       }
     }
     palma.add(trasladar);
@@ -742,8 +785,10 @@ const encuentro = (panel, lista, vista, TH) => {
           // recoge antes de que termine de bajar el hombro.
           const flex=cuenta(.27,.58,t)-(pacto?cuenta(1.035,1.34,t):cuenta(.70,1.10,t));
           const eleva=impulso(t,atras?-m.d:d)*(manga?.66:1)*(junto?.15:1);
-          const hondo=(atras?.37:.58)-.11*eleva;
-          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva;
+          // Aceptar el impacto con los codos, sin comprimir el guante.
+          const absorbe=cuenta(.56,.635,t)-cuenta(.635,.77,t);
+          const hondo=(atras?.37:.58)-.11*eleva+.095*absorbe;
+          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva-.086*absorbe;
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
           girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
@@ -762,7 +807,9 @@ const encuentro = (panel, lista, vista, TH) => {
         eje.set(0,1,0).applyQuaternion(inversa);
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*.24*cabeza));
         eje.set(0,0,1).applyQuaternion(mundo).applyQuaternion(inversa);
-        const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t);
+        const replica=t-(d<0?.064:0);
+        const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t)
+          -.063*unido*(cuenta(.77,.98,replica)-cuenta(1,1.17,replica));
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*(ladea-.154*unido-.086*inclina)));
         if(inclina){
           eje.set(1,0,0).applyQuaternion(mundo).applyQuaternion(inversa);

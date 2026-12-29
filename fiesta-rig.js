@@ -28,7 +28,22 @@ const RIG = G.FZ_RIG = (gl, k) => { const TH = T(); if (!gl || !gl.scene || FRON
   // 2) dónde va cada articulación (en el espacio de la malla: y arriba, +z al frente, +x a su izquierda)
   const P = []; meshes.forEach(o => { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) P.push(new TH.Vector3().fromBufferAttribute(a, i)); });
   const yG = Math.min(...P.map(p => p.y)), hipY = bp[by.Hips].y, nkY = bp[by.neck].y, legH = Math.max(.05, hipY - yG);
-  const band = P.filter(p => p.y > hipY && p.y < nkY), x0 = med(band.map(p => p.x)), zc = med(band.map(p => p.z));
+  const band = P.filter(p => p.y > hipY && p.y < nkY);
+  let x0 = med(band.map(p => p.x)), zc = med(band.map(p => p.z));
+  // En Neko la cola curva concentra tantos vértices como la barriga.
+  // La mediana del torso caía sobre la pata derecha (-.24) y separaba
+  // la almohadilla de sus dedos. Usar el punto medio entre las dos huellas
+  // y el centro de los tobillos, sin que intervengan la cola o el cascabel.
+  if (k === 'neko') {
+    const planta = P.filter(p => p.y < yG + .18 * legH);
+    const xs = planta.map(p => p.x);
+    const mitad = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const a = xs.filter(x => x < mitad), b = xs.filter(x => x > mitad);
+    if (a.length > 8 && b.length > 8) {
+      x0 = (med(a) + med(b)) / 2;
+      zc = med(P.filter(p => p.y < yG + .46 * legH && p.y > yG + .22 * legH).map(p => p.z));
+    }
+  }
   const tgt = {}; const rot = (i) => bp[i].clone().applyMatrix4(Rg);
   // columna, cuello y cabeza: giran con la malla y se centran
   const h0 = rot(by.Hips), off = new TH.Vector3(x0 - h0.x, 0, zc - h0.z); B.forEach((b, i) => { if (!/Leg|Foot|Toe|Arm|Hand|Shoulder/.test(b.name)) tgt[i] = rot(i).add(off); });
