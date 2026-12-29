@@ -47,7 +47,7 @@ function calle(A) {
   };
   const premio=(q,v)=>{
     const alt=L(q.alt,10,base);
-    A.sumar(q,v,q.x+25,q.suelo+L(alt-12,21,h-14));q.rebote=v>0?.21:.46;
+    A.sumar(q,v,q.x+25,q.suelo+L(alt-12,21,h-14),q.x,q.suelo+alt);q.rebote=v>0?.21:.46;
     A.efecto(q.x,q.suelo+alt,v<0?coral:v>1?oro:q.color,buceo||velas?'agua':v<0?'corte':'luz',v>1?16:12);
   };
   A.paso=dt=>{
@@ -338,7 +338,7 @@ function feria(A){
     const tono=val<0?coral:val>=3?oro:aqua;
     A.efecto(q.x+dx,y,tono,tambor||eco?'onda':seta||torre?'hojas':color?'corte':'luz',val>=3?25:16);
     q.serie=val>0?q.serie+1:0;
-    A.sumar(q,val,q.x+21,154);q.cd=val>0?.27:.53;
+    A.sumar(q,val,q.x+21,154,q.x+dx,y);q.cd=val>0?.27:.53;
   };
   const listo=()=>fase()>.42;
   A.ai=q=>{

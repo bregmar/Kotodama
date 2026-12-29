@@ -155,6 +155,178 @@ R.rivales=(ficha,grupo)=>{
   });
 };
 
+// Dirección por cartucho. Encuadre, ritmo del acercamiento y nombre del
+// lance. Solo se anuncia un logro si ocurrió en la simulación compartida.
+const planos={
+  pozo:['Tesoro de luna',2.10,'oro'],veta:['Relevo en la mina',1.88,'oro'],ambar:['Brillo de ámbar',2.03,'oro'],
+  palas:['Duelo en el puerto',1.54,'rebote'],parejas:['La pareja al rescate',1.46,'rebote'],cuatro:['De orilla a orilla',1.40,'rebote'],
+  cometa:['Ráfaga estelar',1.61,'chispa'],astros:['Lluvia de astros',1.79,'chispa'],
+  murales:['Un mar de color',1.75,'hojas'],coronas:['La gema del ciervo',1.83,'oro'],
+  bomba:['Retumba el trueno',1.80,'chispa'],paquetes:['Entrega especial',1.94,'hojas'],
+  foco:['Bajo la luna',1.60,'luna'],estanques:['Perla en la red',1.89,'agua'],futbol:['Camino del gol',1.44,'rebote'],
+  tejas:['Sobre los tejados',1.86,'hojas'],tunel:['Paso en la gruta',1.92,'oro'],
+  cometas:['Entre dos postes',1.72,'hojas'],perlas:['Bajo las olas',1.91,'agua'],
+  estacion:['Llegada al andén',1.81,'luna'],velas:['Viento en popa',1.84,'agua'],
+  bici:['Cambio de carril',1.66,'hojas'],merienda:['Pícnic a la carrera',1.81,'oro'],
+  cesta:['Caída de gemas',1.65,'oro'],torre:['Una viga más',1.45,'hojas'],
+  arco:['El vuelo de la flecha',1.46,'luna'],setas:['Mazo en acción',1.60,'hojas'],
+  faros:['La señal del faro',1.44,'agua'],campanas:['El bronce canta',1.48,'luna'],
+  pulso:['El golpe del tambor',1.55,'rebote'],fuegos:['El cielo se enciende',1.51,'chispa'],
+  espejos:['La mirada del zorro',1.58,'luna'],bancos:['Antes del rayo',1.61,'chispa'],
+  eco:['El segundo salto',1.48,'rebote'],sendas:['La puerta secreta',1.52,'oro']
+};
+const tintas={oro:'#ffd158',rebote:'#80ffe5',chispa:'#ff9eba',hojas:'#b8f578',agua:'#81e4ff',luna:'#edb8ff'};
+function permitido(st,movimiento){
+  return !(st.dead||st.ahorro||st.rescate||st.filmando||st.postal||st.toma?.activa||st.lk?.bajoPresion?.()||
+    window.KCINE?.off?.()||movimiento?.matches||
+    localStorage.kFzCam==='0'||localStorage.kFzRepetir==='0'||localStorage.kFzRepeticion==='0');
+}
+// 16 celdas de 320×188. Hasta diez quedan protegidas para la mejor jugada
+// y seis guardan la aproximación a la siguiente. Sin leer píxeles a JS,
+// volver a simular, redibujar una escena ni reservar un segundo atlas.
+R.repeticion=(A,fuente)=>{
+  const [titulo,zoom,estilo]=planos[A.id]||[A.ficha.n,1.5,'luna'];
+  let atlas,copia,ultimo=-1,lenta=0,mejor,pendiente,fin=false;
+  const libres=[],cola=[],elegida=[];
+  for(let j=0;j<16;j++)libres.push({x:j%4*W,y:(j>>2)*H,puntos:new Float64Array(A.n)});
+  function soltar(){
+    if(fin)return;
+    fin=true;
+    if(A.jugada===evento)delete A.jugada;
+    if(atlas)atlas.width=atlas.height=0;
+    atlas=copia=mejor=pendiente=null;
+    libres.length=cola.length=elegida.length=0;
+  }
+  function evento(q,v,x,y){
+    if(fin||cola.length<4||!Number.isFinite(x+y))return;
+    // Ponderar la jugada por su valor, el tiempo y la disputa del primer
+    // puesto. Un empate de acciones simultáneas no modifica el marcador.
+    let rival=-Infinity;
+    for(const p of A.p)if(p!==q&&(A.ficha.modo!=='equipos'||(q.i>>1)!==(p.i>>1)))
+      rival=Math.max(rival,p.puntos);
+    const remonta=v>0&&q.puntos>rival&&q.puntos-v<=rival;
+    const parada=v===0, afilada=parada&&A.pelota?.v>191;
+    const peso=(q.cpu?0:1.3)+(remonta?2.1:0)+(v<0?1:parada?afilada?4:2:3+Math.min(4,v))+
+      3.8*A.t/A.ficha.segs+(Math.abs(q.puntos-rival)<=1?1:0);
+    if(peso<=((pendiente||mejor)?.peso??-1))return;
+    pendiente={i:q.i,v,x:L(x,0,W),y:L(y,0,H),peso};
+  }
+  A.jugada=evento;
+  function cuadro(){
+    if(fin||(!pendiente&&!A.fin&&A.t-ultimo<.0832))return;
+    try {
+      if(!atlas){
+        atlas=document.createElement('canvas');atlas.width=W*4;atlas.height=H*4;
+        copia=atlas.getContext('2d',{alpha:false});
+        if(!copia)return soltar();
+      }
+      if(pendiente){
+        // La cola de otro lance no se mezcla con éste si está demasiado lejos.
+        libres.push(...elegida);elegida.length=0;
+        while(cola.length&&A.t-cola[0].t>.77)libres.push(cola.shift());
+        elegida.push(...cola);cola.length=0;
+        mejor=pendiente;pendiente=null;mejor.contacto=elegida.length;
+      }
+      const q=libres.pop()||cola.shift(),inicio=performance.now();
+      copia.drawImage(fuente,q.x,q.y);
+      const coste=performance.now()-inicio;
+      if(coste>11||coste>3&&++lenta>=2)return soltar();
+      q.t=ultimo=A.t;
+      for(const p of A.p)q.puntos[p.i]=p.puntos;
+      // En juegos de pelota, conservar también la posición anterior al
+      // contacto. Al marcar gol el siguiente saque ya estará en el centro.
+      const balon=A.pelota||A.balon;
+      if(balon){q.bx=balon.x;q.by=balon.y;}
+      if(mejor&&elegida.length<mejor.contacto+4)elegida.push(q);
+      else{
+        cola.push(q);
+        if(cola.length>6)libres.push(cola.shift());
+      }
+    }catch(_){soltar();}
+  }
+  function cerrar(){
+    if(fin)return;
+    if(A.jugada===evento)delete A.jugada;
+    // Si no hubo acierto, enseñar los últimos movimientos sin inventar un punto.
+    if(!mejor){
+      elegida.push(...cola);cola.length=0;
+      const foco=A.pelota||A.balon;
+      mejor={x:foco?.x??W/2,y:foco?.y??H/2,t:A.t,contacto:elegida.length-1};
+    }
+    if(elegida.length<5){soltar();return;}
+    const {i,v,contacto}=mejor;
+    let nombre=titulo;
+    if(i==null)nombre=A.ficha.n;
+    if(v===4&&A.veta)nombre='¡Moneda de oro!';
+    if(v===3&&A.id==='arco')nombre='¡En el centro!';
+    if(v===3&&A.id==='estacion')nombre='¡Frenada perfecta!';
+    if(v>0&&A.id==='futbol')nombre='¡Gol de bambú!';
+    if(A.pelota&&v<0)nombre='Al borde de la pista';
+    if(v<0&&A.id==='torre')nombre='La torre se inclina';
+    if(v<0&&A.id==='astros')nombre='Cruce de rocas';
+    const detalle=v===undefined?'Último tramo':v===0?'¡Devolución!':
+      (v>0?'+':'−')+Math.abs(v)+(Math.abs(v)===1?' punto':' puntos');
+    const color=tintas[estilo];
+    const equipo=A.id==='parejas'&&v<0;
+    return {i,v,x:mejor.x,nombre,detalle,color,estilo,equipo,contacto,n:elegida.length,
+      ms:estilo==='rebote'?1660:estilo==='luna'?1920:1810};
+  }
+  function pintar(g,u){
+    const {contacto,x,y,i}=mejor,ultimo=elegida.length-1;
+    // Abrir el campo, seguir el gesto, sostener el contacto y volver al plano
+    // general. Una fracción de segundo extra para leer el cambio de puntos.
+    const centro=contacto===ultimo ? .8 : .59;
+    const paso=u<centro?contacto*u/centro:
+      contacto+Math.max(0,u-centro-.13)*(ultimo-contacto)/(1-centro-.13);
+    const f=elegida[L(Math.round(paso),0,ultimo)];
+    const suave=t=>{t=L(t,0,1);return t*t*(3-2*t);};
+    const k=suave(u/centro)*suave((1-u)/.23);
+    const z=1+((i==null?1.15:zoom)-1)*k;
+    const ancho=Math.round(W/z),alto=Math.round(H/z);
+    const seguir=f.bx!=null&&u<centro ? .56*(1-suave(u/centro)) : 0;
+    const px=seguir?x+(f.bx-x)*seguir:x,py=seguir?y+(f.by-y)*seguir:y;
+    const a=L(Math.round(px-ancho/2),0,W-ancho),b=L(Math.round(py-alto/2),0,H-alto);
+    g.c.drawImage(atlas,f.x+a,f.y+b,ancho,alto,0,0,W,H);
+    // En las pruebas por calles resaltar la pista completa del participante.
+    // No ampliar la mitad de un personaje de la calle contigua como protagonista.
+    const p=A.p[i];
+    if(p&&(p.suelo!=null||p.bloques)){
+      const horizontal=p.suelo!=null;
+      const paso=horizontal?H/A.n:W/A.n;
+      const limite=horizontal?H:W,escala=horizontal?H/alto:W/ancho,desde=horizontal?b:a;
+      const ini=L(Math.round((i*paso-desde)*escala),0,limite);
+      const fin=L(Math.round(((i+1)*paso-desde)*escala),0,limite);
+      const tono=tinta+Math.round(192*k).toString(16).padStart(2,'0');
+      if(horizontal){g.r(0,0,W,ini,tono);g.r(0,fin,W,H-fin,tono);}
+      else{g.r(0,0,ini,H,tono);g.r(fin,0,W-fin,H,tono);}
+    }
+    const t=(u-centro+.035)/.34;
+    if(i!=null&&t>0&&t<1)destacar(g,(x-a)*W/ancho,(y-b)*H/alto,t,estilo);
+    return f;
+  }
+  return {cuadro,cerrar,pintar,soltar,get activa(){return !fin;}};
+};
+function destacar(g,x,y,t,estilo){
+  const c=tintas[estilo],ciclo=t*(2-t),radio=21+23*ciclo;
+  const a=estilo==='agua' ? .56 : 1;
+  // Las partículas se abren alrededor del contacto, dejando libre el centro.
+  for(let j=0;j<12;j++){
+    const d=j*Math.PI/6+(estilo==='hojas'?t*.6:0);
+    const dx=Math.cos(d),dy=Math.sin(d)*a;
+    const px=x+dx*radio,py=y+dy*radio;
+    const col=j%3?c:blanco;
+    if(estilo==='oro')g.luz(px,py,col,1+Math.round(3*(1-t)));
+    else if(estilo==='hojas')g.r(px,py-6*Math.sin(t*Math.PI),1+3*(1-t),2,col);
+    else if(estilo==='agua'||estilo==='luna'){
+      const l=6*(1-t);g.linea(px-l*dy,py+l*dx*a,px+l*dy,py-l*dx*a,col);
+    }
+    else{
+      const l=(estilo==='chispa'?14:8)*(1-t);
+      g.linea(px,py,px+l*dx,py+l*dy,col,j%2?1:2);
+    }
+  }
+}
+
 let cerrarActiva;
 R.jugar=async function(S,id,indices,opciones={}) {
   const ficha=R.lista.find(j=>j.id===id);
@@ -174,7 +346,8 @@ R.jugar=async function(S,id,indices,opciones={}) {
   cerrarActiva?.();
   const root=document.createElement('section');
   const cuantos=grupo.filter(q=>q.kind!=='cpu').length;
-  const reducido=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam==='0';
+  const movimiento=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reducido=movimiento?.matches || localStorage.kFzCam==='0';
   partida.reducido=vista.reducido=reducido;
   root.className='fxa'; root.setAttribute('role','dialog');
   root.setAttribute('aria-modal','true');root.setAttribute('aria-label',ficha.n);
@@ -234,7 +407,12 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const prev=G.GP_SEL,st=S.st||{},viejo=st.retoFiesta;
   const destino=document.getElementById('fzov')||document.body;
   const faltaba=!destino.classList.contains('fz-mini-on');
-  let raf,fin=false,resolver,ultimo=0,acum=0,res,antes;
+  let raf,fin=false,resolver,ultimo=0,acum=0,res,antes,cinta,lance;
+  const grabable=cuantos&&!reducido&&!opciones.practica&&!opciones.demo&&!opciones.ensayo;
+  const abrir=()=>{
+    if(grabable&&!cinta&&permitido(st,movimiento))cinta=R.repeticion(partida,lienzo);
+  };
+  const liberar=()=>{cinta?.soltar();cinta=lance=null;};
   const hecho=new Promise(resolve=>{resolver=resolve;});
   const botonTexto=()=>{
     const gp=(()=>{try{return [...(navigator.getGamepads?.()||[])].find(Boolean);}catch(_){return null;}})();
@@ -252,6 +430,18 @@ R.jugar=async function(S,id,indices,opciones={}) {
   ritmo.onclick=elegirRitmo;
   const instruccion=()=>{
     if(modo==='resultado'&&res)return;
+    if(modo==='repeticion'){
+      ritmo.hidden=true;
+      const actor=lance.i==null?'':lance.equipo?partida.p.filter(q=>(q.i>>1)===(lance.i>>1))
+        .map(q=>q.nombre).join(' · '):partida.p[lance.i].nombre;
+      $('.fxa-pista').textContent=ficha.n;
+      $('.fxa-texto b').textContent=lance.detalle;
+      $('.fxa-texto span').textContent=actor;
+      continuar.textContent='Omitir';
+      continuar.setAttribute('aria-label','Omitir repetición');
+      return;
+    }
+    continuar.removeAttribute('aria-label');
     const acc=soloPalanca.has(id)?'Palanca o cruceta':dosManos.has(id)?'Palanca y '+botonTexto().toLowerCase():botonTexto();
     ritmo.hidden=modo!=='guia'||!cuantos;
     $('.fxa-texto b').textContent=acc+' · '+ficha.boton;
@@ -282,13 +472,40 @@ R.jugar=async function(S,id,indices,opciones={}) {
   });
   let quitarSitios;
   const cambiar=m=>{
+    if(modo==='repeticion'&&lance?.i!=null&&!lance.equipo){
+      const c=tarjetas[lance.i];
+      c.entero.c.canvas.classList.remove('fxa-prota');
+      $('.fxa-galeria').insertBefore(c.entero.c.canvas,tarjetas[lance.i+1]?.entero.c.canvas||null);
+    }
     modo=m;trans=0;acum=0;root.dataset.m=m;cuenta.textContent='';
     ocultar();instruccion();
     quitarSitios?.();quitarSitios=null;
     if(m==='cuenta'&&partida.t===0&&claves[id])
       quitarSitios=G.FZ_UBICAR?.($('.fxa-filo'),grupo,sitios);
+    if(m==='juego')abrir();
     if(m==='pausa')cuenta.textContent='Pausa';
+    if(m==='repeticion'){
+      root.style.setProperty('--destello',lance.color);
+      if(lance.i!=null&&!lance.equipo){
+        const c=tarjetas[lance.i];
+        // La misma ficha pasa de la galería al panel lateral en apaisado.
+        // Reutilizar su lienzo evita duplicar el dibujo o la textura.
+        c.entero.c.canvas.classList.add('fxa-prota');
+        $('.fxa-pie').prepend(c.entero.c.canvas);
+      }
+      titulo.textContent=lance.nombre;
+      titulo.classList.remove('fxa-consigna');
+      segundos.classList.remove('fxa-ultimos');
+      segundos.textContent='Repetición';
+      for(const c of tarjetas){
+        c.cambio.hidden=true;
+        c.el.classList.remove('fxa-brilla','fxa-resta','fxa-lider');
+      }
+    }
     if(m==='resultado'){
+      liberar();
+      root.style.removeProperty('--destello');
+      for(const c of tarjetas)c.el.classList.remove('fxa-enfocado');
       res=resultado(partida,indices);continuar.disabled=true;
       const titulo=res.empate?'¡Empate!':ficha.modo==='equipos'?'¡Victoria en pareja!':'¡Victoria!';
       $('.fxa-texto b').textContent=titulo;
@@ -298,7 +515,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   };
   function salir(cancelado=false){
     if(fin)return;
-    quitarSitios?.();
+    quitarSitios?.();liberar();
     fin=true;cancelAnimationFrame(raf);observador.disconnect();
     if(G.GP_SEL===mando)G.GP_SEL=prev;
     red?.cerrar();
@@ -314,18 +531,20 @@ R.jugar=async function(S,id,indices,opciones={}) {
     resolver(cancelado?{orden:[],ganadores:[],puntos:[],empate:false,cancelado:true}:res);
   }
   const accion=()=>{
+    if(fin||window.kPause?.paused||document.hidden)return;
     if(modo==='guia')cambiar('cuenta');
+    else if(modo==='repeticion')cambiar('resultado');
     else if(modo==='resultado'&&trans>.44)salir();
-    else if(modo==='pausa')cambiar(antes==='guia'?'guia':'cuenta');
+    else if(modo==='pausa')cambiar(antes==='repeticion'?'resultado':antes==='guia'?'guia':'cuenta');
   };
   function pausa() {
     if(modo==='pausa')accion();
-    else if(modo!=='resultado'){antes=modo;cambiar('pausa');}
+    else if(modo!=='resultado'){antes=modo;cambiar('pausa');liberar();}
   }
   function visibilidad(){if(document.hidden&&modo!=='pausa'&&cuantos)pausa();ultimo=0;}
   function desconectado(e){
     lectores.delete(e.gamepad.index);ocultar();instruccion();
-    if(modo==='juego'&&cuantos)pausa();
+    if((modo==='juego'||modo==='repeticion')&&cuantos)pausa();
   }
   const mapa=[['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'],['KeyA','KeyD','KeyW','KeyS','KeyF'],['KeyJ','KeyL','KeyI','KeyK','KeyH'],['Numpad4','Numpad6','Numpad8','Numpad5','Numpad0']];
   const atajos=new Set(['KeyR','Escape','Enter','KeyP',...mapa.flat()]);
@@ -336,6 +555,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     if(e.type==='keyup'){teclas.delete(e.code);return;}
     if(e.repeat)return;
     if(modo==='guia'&&e.code==='KeyR'){elegirRitmo();return;}
+    if(modo==='repeticion'&&e.code==='Escape'){accion();return;}
     if(e.code==='Escape'||e.code==='KeyP'){if(modo==='resultado')accion();else pausa();return;}
     if(modo!=='juego'&&(e.code==='Enter'||e.code==='Space')){accion();return;}
     teclas.add(e.code);retenido.add(e.code);
@@ -349,6 +569,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     const i=asignado!=null?indices.indexOf(asignado):plazas[k];
     if(old){
       if(modo==='guia'&&cambio&&!old.cambio&&i>=0){elegirRitmo();return true;}
+      if(modo==='repeticion'&&volver&&!old.volver){accion();return true;}
       if(plus&&!old.plus || volver&&!old.volver){if(modo==='resultado')accion();else pausa();return true;}
       if(datos.a&&!old.a&&modo!=='juego'){accion();return true;}
       if(i>=0&&manuales[i]&&modo==='juego'){
@@ -435,6 +656,30 @@ R.jugar=async function(S,id,indices,opciones={}) {
       c.el.classList.toggle('fxa-lider',jugando&&mayor!==menor&&q.puntos===mayor);
     }
   };
+  function repetir(){
+    if(!permitido(st,movimiento))return false;
+    const u=Math.min(1,trans*1000/lance.ms);
+    if(u>=1)return false;
+    const cuadro=cinta.pintar(g,u);
+    for(const q of partida.p){
+      const c=tarjetas[q.i], activo=lance.i===q.i||lance.equipo&&(lance.i^1)===q.i;
+      const marca=String(cuadro.puntos[q.i]);
+      if(c.pts.textContent!==marca)c.pts.textContent=marca;
+      c.el.classList.toggle('fxa-enfocado',activo);
+      const contacto=lance.contacto===lance.n-1 ? .8 : .59;
+      const gesto=activo?u<contacto?'atento':lance.v<0?'perder':lance.v?'ganar':'alivio':'idle';
+      retratos(c,partida,q,'resultado',gesto,reducido);
+    }
+    // El canal de invitados solo comparte el lienzo. Señal mínima en la
+    // esquina opuesta al lance para distinguir el vídeo de otra ronda.
+    if(red){
+      const x=lance.x>W/2?5:W-69;
+      g.r(x,5,64,14,tinta);g.r(x,5,2,14,lance.color);
+      g.texto('Repetición',x+33,12,blanco,10,58);
+    }
+    g.r(0,H-2,W,2,tinta);g.r(0,H-2,W*u,2,lance.color);
+    return true;
+  }
   function paso(ahora) {
     if(fin)return;
     if(!root.isConnected||st.dead){salir(true);return;}
@@ -460,12 +705,25 @@ R.jugar=async function(S,id,indices,opciones={}) {
         while(acum>=1/60&&!partida.fin){
           partida.avanzar(1/60,leer());acum-=1/60;
         }
-        if(partida.fin)cambiar('resultado');
+        if(cinta?.activa&&!permitido(st,movimiento))liberar();
+        if(partida.fin){
+          if(cinta?.activa){
+            dibujar(partida);cinta.cuadro();lance=cinta.cerrar();
+          }
+          cambiar(lance?'repeticion':'resultado');
+        }
       }else if(!cuantos&&trans>2.6){salir();return;}
+      if(modo==='repeticion'){
+        let visible=false;
+        try{visible=repetir();}catch(_){/* si falla la copia conservar el resultado */}
+        if(visible){raf=requestAnimationFrame(bucle);return;}
+        cambiar('resultado');
+      }
       if(modo==='resultado'&&continuar.disabled&&trans>.44)continuar.disabled=false;
       const texto=modo==='guia'?'Demo':modo==='resultado'?'Fin':Math.max(0,Math.ceil(ficha.segs-partida.t))+' s';
       if(texto!==segundos.textContent)segundos.textContent=texto;
       dibujar(modo==='guia'?vista:partida);
+      if(modo==='juego')cinta?.cuadro();
     }
     raf=requestAnimationFrame(bucle);
   }
@@ -480,6 +738,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   if(destino!==document.body)observador.observe(document.body,{childList:true});
   if(S.pl.some(p=>p.dev))red=G.FZ_NET?.arcade?.({grupo,indices,lienzo,id,modo:()=>modo,accion});
   continuar.onclick=accion;$('.fxa-pausa').onclick=pausa;
+  lienzo.onclick=()=>{if(modo==='repeticion')accion();};
   root.oncontextmenu=e=>e.preventDefault();
   addEventListener('keydown',keyboard,true);addEventListener('keyup',keyboard,true);
   addEventListener('gamepadconnected',instruccion);
