@@ -446,7 +446,7 @@ Tres puestos individuales mejorados. Nota por dirección y recorrido del pincel,
 
 ## 2026-12-29 · [PR #948](https://github.com/bregmar/Kotodama/pull/948) · Fiesta · Primeros planos y seis reacciones de manga para el podio
 
-Acercamos los rostros en el podio y añadimos seis recursos expresivos de manga con trazos propios. Los dibujos siguen la inclinación de la cara. Se probaron 15 552 cuadros y la separación de la gota respecto a los ojos.
+Acercamos los rostros en el podio y añadimos seis recursos expresivos de manga con trazos propios. Los dibujos siguen la inclinación de la cara. Se probaron 15 552 cuadros y la separación de la gota respecto a los ojos. Al perder, los dos ojos se cierran al compás del gesto y vuelven a abrirse sin guiñar en la sonrisa. Hay dos variantes de iris ámbar para el jabalí.
 
 Queda comprobar en Safari de iPhone y iPad la lectura de los primeros planos con los niños. Las caras de ojos cerrados y el dragón conservan su actuación propia.
 

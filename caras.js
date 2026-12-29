@@ -419,19 +419,22 @@
           // sin tocar ni la parte del hocico que sobresale ni las mejillas.
           const cierre = ancho ? margen * (1 - sm(.87, 1.3, Math.abs(z) / profundidad)) *
             (1 - sm(1.55, 1.96, Math.abs(a))) * (1 - sm(1.51, 2.06, Math.abs(b))) : F;
-          if (ojo && plano > 0) {
+          if (ojo && (plano > 0 || (mk0==='fz:tengu' && cierre>.003))) {
             const [inset, lift, sx, sy] = f.iris;
             ojo[i*3] = (a - inset) * f.sg / sx;
             ojo[i*3+1] = (b - lift) / sy;
             // Separar los dos dominios. En la nariz los valores interiores
             // de un ojo y el otro tienen sentidos opuestos. El signo evita
             // interpolar un tercer iris entre ambos.
-            ojo[i*3+2] = plano * f.sg;
+            ojo[i*3+2] = (mk0==='fz:tengu' ? Math.max(plano,.13*cierre) : plano) * f.sg;
           }
-          const low = b < -.38 ? .85 : 1;
+          const ave = mk0==='fz:tengu' || mk0==='fz:fenix';
+          const low = b < -.38 && !ave ? .85 : 1;
           if (cierre > 0) {
             const y0 = (mk0 ? -.32 + .16 * Math.min(1, a*a) : -.38) * ry;
-            put(0, i, 0, (y0 + (w - y0) * .03 - w) * cierre * low, f);
+            // Dejar una pestaña de grosor continuo al recoger las plumas.
+            const pliegue = ave ? .115 : .03;
+            put(0, i, 0, (y0 + (w - y0) * pliegue - w) * cierre * low, f);
           }
           if (pupila && cierre>0) {
             // Fiesta. Una sola curva para el arco de risa y la pestaña
@@ -816,6 +819,7 @@
       sh.uniforms.uFzAnimo = luz.animo;
       sh.uniforms.uFzGuino = luz.guino;
       sh.uniforms.uFzVigneta = luz.vigneta;
+      sh.uniforms.uFzAve = luz.ave;
       sh.vertexShader = 'uniform vec3 uFzGuino; attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;')
         .replace('#include <morphtarget_vertex>', `
@@ -828,7 +832,7 @@
             if (ladoFz * uFzGuino.y > .002) transformed += getMorph(gl_VertexID, 4, 0).xyz * (ladoFz*uFzGuino.y);
           #endif
         `);
-      sh.fragmentShader = 'uniform vec3 uFzVigneta; uniform vec3 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform float uFzAve; uniform vec3 uFzVigneta; uniform vec3 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74) {
             vec2 q = vFzIris.xy;
@@ -915,17 +919,54 @@
                 dibujo+=vec3(.6,.7,.75)*(1.-smoothstep(.02,.095,abs(agua)));
               }else if(tipo<5.5){
                 dibujo=papel;
-              }else{
+              }else if(tipo<6.5){
                 // Incredulidad: el iris queda al lado y el párpado a media asta.
                 float l=q.y-.13+.083*q.x*sign(vFzIris.z);
                 float punto=length(p-vec2(.27*uFzVigneta.z,.02));
                 dibujo=mix(papel,trazo,1.-smoothstep(.38,.46,punto));
                 dibujo=mix(dibujo,trazo,smoothstep(-.06,.055,l));
+              }else{
+                // El jabalí lleva cejas gruesas y el hocico muy alto.
+                // Dejar el iris entero entre ambos y conservar el ámbar.
+                float susto=step(7.5,tipo);
+                vec2 centro=vec2(.035*uFzVigneta.z,mix(-.12,.04,susto));
+                vec2 ojo=(q-centro)*vec2(1.,.90);
+                float radio=mix(.74,.54,susto);
+                float r=length(ojo)/radio;
+                vec3 miel=mix(vec3(.035,.013,.027),vec3(.63,.27,.053),smoothstep(.04,.62,-ojo.y));
+                vec3 iris=mix(miel,trazo,smoothstep(.77,.94,r));
+                iris=mix(trazo,iris,smoothstep(.47,.61,r));
+                dibujo=mix(iris,mix(papel,vec3(.79,.63,.48),.18),smoothstep(.88,1.055,r));
+                float brillo=1.-smoothstep(.119,.222,length(ojo-vec2(-.16,.19)));
+                dibujo=mix(dibujo,vec3(1.,1.,.98),brillo);
+                dibujo+=vec3(.76,.88,1.)*(1.-smoothstep(.046,.13,length(ojo-vec2(.145,-.114))));
+                if(susto<.5){
+                  float lagrima=abs(q.y+.64-.067*cos(4.*q.x));
+                  dibujo+=vec3(.31,.49,.58)*(1.-smoothstep(.025,.122,lagrima));
+                }
               }
               tinta=mix(tinta,dibujo,fuerza);
             }
             outgoingLight = mix(outgoingLight,tinta,borde);
             outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
+          }
+          // Al cerrar el ojo también se recoge el margen blanco pintado
+          // fuera del iris. La pestaña curva conserva su trazo oscuro.
+          if (uFzAve>.5 && abs(vFzIris.z)>.0001) {
+            float lado=sign(vFzIris.z);
+            float k=max(1.-uFzOjo.z,smoothstep(.51,.86,lado*uFzGuino.x));
+            if(k>.005){
+              bool cuervo=uFzAve<1.5;
+              // Solo la esclerótica. La frente del fénix es coral y la
+              // pintura clara del cuervo se prolonga hacia la sien.
+              float blanco=cuervo ? smoothstep(.081,.167,min(diffuseColor.r,diffuseColor.g))
+                                  : smoothstep(.22,.42,min(diffuseColor.g,diffuseColor.b));
+              vec3 tinta=cuervo?vec3(.012,.006,.023):vec3(.059,.009,.026);
+              float cerca=1.-smoothstep(1.62,2.50,abs(vFzIris.y));
+              float borde=1.-smoothstep(2.44,3.94,abs(vFzIris.x));
+              float plumaje=cuervo ? max(cerca*borde,smoothstep(.23,.58,min(diffuseColor.r,diffuseColor.g))) : cerca*borde;
+              outgoingLight=mix(outgoingLight,tinta,blanco*k*plumaje);
+            }
           }
           // Tengu duda. La esclerótica llega más lejos que la córnea. El
           // párpado se extiende sobre ese borde claro, sin pintar encima
@@ -1222,8 +1263,7 @@
           if(u>.72){pausa=2.1+4.2*variar();lado=variar()<.41?lado:-lado;}
         }
       }
-      // Reservado para victorias, encuentros y alianzas. La pérdida,
-      // el susto o un rival interrumpen el gesto con una salida corta.
+      // La ceja sigue las victorias, los encuentros y las alianzas.
       const amable=firma && !triste && !testigo && !r?.desafio &&
         (evento==='sello'||evento==='saludo'||evento==='gana'||r?.pacto>.2);
       // Reloj local independiente del premio. Un cuadro sostenido durante
@@ -1244,10 +1284,14 @@
           sonrisa+=.30*vocal;
         }
       }
+      // La sonrisa de alivio no es un premio. El guiño se reserva
+      // para la elección, una victoria o el propio premio.
+      const premio=cur==='win'||(entrega && r.propio && !triste);
+      if(!premio)concede=false;
       const cierra=concede && amable ? sm(-.087,-.021,fase)-sm(.066,.184,fase) : 0;
       const k=1-Math.exp(-dt*ritmo*22);
       if(cierra>.5){descanso=1.6;estreno=false;}
-      m.guino=concede && amable && fase>=-.087 ? lado*cierra : m.guino*(1-k);
+      m.guino=!premio?0:concede && amable && fase>=-.087 ? lado*cierra : m.guino*(1-k);
       const levanta=.22*silaba+ceja*(concede?.17:.23)+.15*acento*(atento||sorpresa?1:0)+.12*sonrisa;
       m.duda+=(acoge-m.duda)*k;
       m.ceja+=((duda ? .36*acoge : -lado*levanta)-m.ceja)*k;
@@ -1319,7 +1363,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            vigneta:{value:new TH.Vector3()},guino:{value:new TH.Vector3()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
+            ave:{value:voice==='tengu'?1:voice==='fenix'?2:0},vigneta:{value:new TH.Vector3()},guino:{value:new TH.Vector3()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -1355,7 +1399,10 @@
           ancla.par.localToWorld(a.copy(sienes[0]));
           ancla.par.localToWorld(b.copy(sienes[1]));
         } : null,
-        vigneta: pupila && dinamica ? (tipo,k,lado)=>pupila.vigneta.value.set(tipo,k,lado) : null,
+        vigneta: pupila && dinamica ? (tipo,k,lado)=>{
+          const gesto=voice==='inoshishi' ? (tipo===6 ? 7 : tipo===2 ? 8 : tipo) : tipo;
+          pupila.vigneta.value.set(gesto,k,lado);
+        } : null,
         saludoEquipo(t,lado,abrazo=0,venia=0) {
           if(t==null){encuentro=null;return;}
           if(!encuentro)encuentro={t,lado};
@@ -1369,7 +1416,7 @@
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
         set: (n, secs) => { movimiento = null; if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
-        tick: (dt, auto, mirada) => { const now = performance.now(); dt = cl((now - last) / 1000, 0, .1); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
+        tick: (dt, auto, mirada, consuelo) => { const now = performance.now(); dt = cl((now - last) / 1000, 0, .1); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           // El dado suspendido atrae la atención, sin la gota de sudor de
           // un susto. Abrir los ojos primero y luego sonreír. Si el jugador
           // tarda en saltar, recuperar el parpadeo en lugar de quedar fijo.
@@ -1931,6 +1978,8 @@
           // blink y happyE comprimen la misma piel. Al parpadear se cede
           // progresivamente el párpado a blink sin modificar los pesos en memoria.
           // Unir ambos cierres sin sobrepasar la piel ni sumar deformaciones.
+          const pausaPodio=dinamica && consuelo;
+          if(pausaPodio && !CL)bl=Math.max(bl,consuelo.cerrar||0);
           const lid = suave ? W[0] + bl * (1 - W[0]) : Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
           const punta=suave && animar && animar(dt,cur,recibo,triunfo,alegria,mirada,
@@ -1985,7 +2034,7 @@
             const margen=room*Math.max(0,1-W[1]*recoger-.52*(W[2]+W[3]));
             // Completar el cierre del guiño tras descontar la recogida
             // de ambos párpados. El otro ojo permanece libre para mirar.
-            const guino=blinkT<0 ? emocion?.guino||0 : 0;
+            const guino=!pausaPodio && blinkT<0 ? emocion?.guino||0 : 0;
             const duda=(emocion?.duda||0)*(1-sm(.03,.5,parpado))*(1-Math.abs(guino));
             pupila.guino.value.set(guino*margen,(emocion?.ceja||0)*margen,duda);
             pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);

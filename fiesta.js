@@ -1209,7 +1209,7 @@ const pjMon = async (k, h) => {
     }
     apoyo?.(dt, active);
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : saludo ? mirada.cara :
-      viaje?.cara || mirada?.cara, saludo ? mirada : viaje || mirada);
+      viaje?.cara || mirada?.cara, saludo ? mirada : viaje || mirada, g.userData.consuelo);
     porte?.seguir(dt,pie,mirada);
     if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     g.userData.ondularTela?.(dt,spd);
