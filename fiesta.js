@@ -1306,8 +1306,10 @@ const glowTex = () => canvasTex(128, 128, (g) => { const gr = g.createRadialGrad
 // (sin esto, la memoria de gráficas crece con cada minijuego y el iPad/iPhone termina cerrando la app)
 const pxRatio = (w, h, B = 3.2e6) => { const d = Math.min(2, devicePixelRatio || 1); return Math.min(d, Math.sqrt(B / Math.max(1, w * h))); }; // tope de píxeles en pantallas grandes
 const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
-const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
-  sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
+const resOf = (sc, out, retirada = false) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
+  sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry && !(retirada && o.isSprite)) out.add(o.geometry);
+    if (retirada && o.isSkinnedMesh && o.skeleton?.boneTexture) out.add(o.skeleton.boneTexture);
+    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
 // Un único oyente por escena. Un recurso puede ser compartido entre escenas,
 // así que se retira de cada registro al recibir dispose, incluso si ya no es la actual.
@@ -1351,6 +1353,51 @@ let upTrack = null;
     }
   }
 }
+// Las visitas, monedas y decorados temporales del tablero no pasan por
+// upTrack. Recoger solo los recursos de las ramas que salen, sin conservar
+// el árbol ni recorrer el tablero en cada cuadro. Un dispose explícito los
+// saca del lote inmediatamente, incluso durante un cambio de escena.
+const vigilarTablero = (st, tablero) => {
+  const lote = st.descartes = new Set();
+  const candidatos = new Set();
+  st.alQuitar = ({child}) => {
+    if (st.dead || !child || !child.traverse) return;
+    resOf(child,candidatos,true);
+    for (const x of candidatos) {
+      if (!x?.dispose || !x.addEventListener || x.isRenderTargetTexture ||
+          x.isDepthTexture || x === st.glow || x === st.destellos) continue;
+      registrarSubida(lote,x,x.addEventListener);
+    }
+    candidatos.clear();
+  };
+  tablero.addEventListener('childremoved',st.alQuitar);
+};
+// Una ficha puede cambiar de padre, compartir material con otra o volver
+// al siguiente lanzamiento. Comprobar todas las referencias antes de soltar.
+const depurarTablero = (st, tablero, cierre) => {
+  const lote = st.descartes;
+  if (!lote) return;
+  if (cierre) {
+    tablero.removeEventListener('childremoved',st.alQuitar);
+    st.alQuitar = st.descartes = null;
+  }
+  if (!lote.size) return;
+  const vivos = new Set([st.glow,st.destellos,st.moldeDado?.geo,
+    ...st.moldeDado?.mapas || [], ...st.gestosDado?.values() || []]);
+  if (!cierre) st.keep.forEach(sc => resOf(sc,vivos,true));
+  if (!cierre && !st.keep.has(st.s)) resOf(st.s,vivos,true);
+  // Al salir, el barrido general se encargará de evitar duplicados.
+  let n = 0;
+  for (const x of lote) {
+    x.removeEventListener('dispose',lote.alLiberar);
+    if (cierre) cierre.add(x);
+    else if (!vivos.has(x)) {
+      try { x.dispose(); n++; } catch (e) { loopErr(e); }
+    }
+  }
+  lote.clear();
+  st.retiradosTablero = (st.retiradosTablero || 0) + n;
+};
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
   const keep = new Set(); if (st.glow) keep.add(st.glow); if (st.destellos) keep.add(st.destellos); st.keep.forEach(k => resOf(k, keep));
   // Al volver al tablero ya se recorrieron todos sus materiales en keep.
@@ -1433,7 +1480,9 @@ class Stage {
       this.tvSize.observe(host);
     }
     this.retiros = new Map();
-    this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.s.userData.kUp = null; upTrack = null; this.resize(); requestAnimationFrame(this.loop);
+    this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.s.userData.kUp = null; upTrack = null;
+    if (this.movil) vigilarTablero(this,this.s);
+    this.resize(); requestAnimationFrame(this.loop);
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.rescate || this.ahorro ? 1024 : this.movil ? 1536 : 2048);
@@ -1462,6 +1511,11 @@ class Stage {
   escenaFinal(s) {
     const tablero = this.s;
     this.setScene(s);
+    if (this.descartes) {
+      // Integrar lo retirado en el barrido de la ceremonia, que respeta
+      // las texturas que los ganadores llevan a la escena final.
+      depurarTablero(this,tablero,tablero.userData.kUp ||= new Set());
+    }
     if (this.keep.delete(tablero)) freeScene(this, tablero);
     // Primero desenganchar las texturas compartidas con el tablero.
     this.cerrarRetratos();
@@ -1478,14 +1532,19 @@ class Stage {
     const presion=this.recuperado||this.rendimiento?.pendiente;
     this.panelPodio = panel;
     panel.classList.add('fzr-descanso');
-    if (sale !== tablero) {
-      this.setScene(tablero);
-      clearTimeout(this.retiros.get(sale));
-      this.retiros.delete(sale);
-      this.lk?.reposo?.();
-      freeScene(this, sale);
+    if (sale !== tablero) this.setScene(tablero);
+    this.lk?.reposo?.();
+    // A veces el juego ya devolvió el tablero, pero quedan escenas de
+    // sus fases anteriores durante 32–400 ms. No solaparlas con el estudio.
+    if (this.retiros?.size) {
+      for (const [sc,timer] of this.retiros) {
+        clearTimeout(timer);
+        this.retiros.delete(sc);
+        freeScene(this,sc);
+      }
       this.r.renderLists?.dispose();
-    } else this.lk?.reposo?.();
+    }
+    if (this.descartes?.size) depurarTablero(this,tablero);
     if(presion&&!this.ahorro&&localStorage.kFzMargen!=='0'){
       this.panelPodio=null;
       try{this.aligerar(this.recuperado?'imagen':'ritmo');}
@@ -1521,6 +1580,8 @@ class Stage {
     if (this.dead || !this.movil || !this.r?.info?.memory || s?.test || !s?.round) return;
     try {
       if (localStorage.kFzMargen==='0') return;
+      if (this.descartes && fase==='previa' && this.s===s.board && !this.retiros.size && !this.render2)
+        depurarTablero(this,s.board);
       const {geometries:g=0,textures:t=0}=this.r.info.memory;
       const actual={r:s.round,fase,g,t,ms:this.rendimiento?.ms||0,px:this.r.domElement.width*this.r.domElement.height};
       const historia=this.muestras ||= [];
@@ -1827,6 +1888,7 @@ class Stage {
     // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
     const recursos = new Set([this.glow, ...this.gestosDado?.values() || []]);
     if (this.destellos) recursos.add(this.destellos);
+    if (this.descartes) depurarTablero(this,this.keep.values().next().value,recursos);
     this.gestosDado?.clear();
     // Incluir las caras aunque se cierre entre tiradas. El Set cubre también
     // el cierre en mitad de un lanzamiento con varios dados en pantalla.
