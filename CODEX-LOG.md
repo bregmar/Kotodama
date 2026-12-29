@@ -1,5 +1,15 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #956](https://github.com/bregmar/Kotodama/pull/956) · Publicación de Fiesta 2.54 (v458)
+
+Integré #950, #951, #952, #953, #954 y #955. Actualicé version.json y sw.js para publicar. Los retratos reaccionan en 83 minijuegos convencionales y 35 Arcade. Hay nuevas respuestas de voz, cambios en los diez paisajes y en la actuación de los personajes, menos recursos simultáneos en el podio móvil y medición local opcional en Pausa → Estabilidad. Hay 50 capturas y tres muestras de audio en docs/revision. La portada del RPG queda fuera.
+
+Pasaron los 178 programas de prueba de Fiesta tras corregir la simulación de una compra con descuento. La prueba de lógica completó 320 partidas de 25 rondas en diez tableros con 800 reanudaciones. En Chromium, Kinkaku-ji completó 100 turnos y 45 minijuegos con sonido y entradas simuladas de mando y tacto, en modo acelerado con dibujo simplificado y sin ceremonia. Al actualizar desde 2.53 se conservó la partida de la ronda 16 y se comprobaron sin conexión 53 archivos de código, 18 retratos y el audio en dos idiomas. También se verificó el inicio en cuatro tamaños de pantalla.
+
+Repetí la medición de tools/fiesta-sandalias460.js con el código completo de cada versión, dejando continuar las mediciones cuando las anteriores no cumplen los umbrales. De 205.380 muestras de la malla de Tengu hubo 195 estiramientos en 2.52, 195 en 2.53 y 13 en 2.54. Es una comparación entre versiones completas. La comparación aislada de la corrección de piernas en #954 mantiene el gesto fijo.
+
+Para Claude queda medir en iPhone y iPad físicos con sonido, mando y tacto, empezando por Kinkaku-ji y Shibuya. Separar las salidas voluntarias de los cierres y revisar las 13 muestras de tensión restantes de Tengu. Las simulaciones no acreditan una tasa de estabilidad de iOS.
+
 ## 2026-12-29 · [PR #955](https://github.com/bregmar/Kotodama/pull/955) · Fiesta · Medición de partidas largas desde la pausa
 
 Añadí un registro opcional en Pausa → Estabilidad. Conserva los últimos 32 intentos en el dispositivo y separa las reanudaciones y las salidas voluntarias. Pasaron las pruebas de cálculo, almacenamiento, mando simulado, tacto, pérdida de imagen y recuperación.
