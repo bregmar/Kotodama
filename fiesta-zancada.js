@@ -28,6 +28,10 @@ function anotar(s,ganan,pierden,tipo,plata=[]) {
   const guardar=(i,j,campo)=>{
     const m=leer(s,i)[campo];
     m[j]=Math.min(25,(m[j]||0)+1);
+    // Dos bits por vecino bastan para recordar qué pasó más recientemente.
+    // No inferir quién ganó por el orden de retratos o por la puntuación.
+    const a=leer(s,i),desplaza=2*j;
+    a.ultimo=((a.ultimo||0)&~(3<<desplaza))|((campo==='parejas'?1:2)<<desplaza);
   };
   for (const i of participantes) {
     const p=leer(s,i), d=ganan.includes(i) ? 1 : -1;
@@ -62,6 +66,11 @@ function matiz(s,i,j){
   const a=leer(s,i),b=leer(s,j);
   if(!a||!b)return;
   if(a.resurge && s.round-a.resurge<=1 && a.saldo>0)return 'respiro';
+  if(a.parejas?.[j]>=1&&a.cruces?.[j]>=1){
+    const encuentro=((a.ultimo||0)>>(2*j))&3;
+    if(encuentro===1)return 'reunion';
+    if(encuentro===2&&(a.saldo||0)>-2&&(b.saldo||0)>-2)return 'revancha';
+  }
   if(b.saldo<=-2)return 'apoyo';
   if(a.saldo<=-2)return 'firme';
   if(a.parejas?.[j]>=2)return 'alianza';
@@ -399,8 +408,40 @@ G.FZ_ENCUENTRO = (g,id) => {
     const respuesta=pulso((t-(habla?.22:.35))/.63);
     const timido=memoria==='firme' || pena, amigo=memoria==='alianza';
     r.memoria=memoria;
+    r.pacto=0;r.revancha=0;
     r.desafio=memoria==='desafio'&&!pena?pulso((t-.095)/.47):0;
-    if(timido || memoria==='apoyo'){
+    if(!pena&&(memoria==='reunion'||memoria==='revancha')){
+      // Amigos ayer, hoy se desafían. La primera mirada comprueba la mano
+      // del otro, la siguiente va a los ojos. La respuesta llega a destiempo
+      // a propósito. Nunca abrir el abanico sobre la cara del interlocutor.
+      const pacto=memoria==='reunion';
+      const tono=pulso((t-.016)/.55), toque=pulso((t-(habla?.23:.18))/.59);
+      const acepta=pulso((t-(habla?.47:.43))/.51);
+      const respiro=pulso((t-(habla?.25:.35))/.24);
+      const impulso=pacto?toque:tono;
+      r.pacto=pacto?Math.max(.45*toque,acepta):0;
+      r.revancha=pacto?0:impulso;
+      r.giro=limitar(r.giro+(pacto?.074:.108)*r.sentido*impulso,.4);
+      r.lado=limitar(r.lado+(pacto?-.109:.086)*r.sentido*toque,.17);
+      r.alto=limitar(r.alto+(pacto?-.091:.081)*tono+(pacto?.073:-.085)*toque+.051*acepta,.19);
+      r.pecho=limitar(r.pecho+(pacto?.42:-.31)*tono+(pacto?-.34:.34)*toque,1);
+      r.atencion=Math.min(1,r.atencion+.35*tono+(pacto?.15:.39)*acepta);
+      r.cierre=Math.max(r.cierre,(pacto?.81:.29)*respiro);
+      r.risa=Math.min(1,pacto?.39*tono+.94*acepta:r.risa*(1-.91*tono)+.47*acepta);
+      r.desafio=pacto?.24*tono:.96*tono;
+      r.vistaY=limitar(r.vistaY-.10*toque+.059*acepta,.152);
+      r.vistaX=limitar(r.vistaX+.085*r.sentido*(tono-.87*toque+.59*acepta),.16);
+      r.oreja+=preferido*.34*(tono-acepta);
+      r.flexion=.26*impulso;
+      r.carga=r.sentido*.29*(toque-acepta);
+      const libre=!/^(geisha|samurai|kappa|tengu)$/.test(id);
+      if(libre&&otro!==g&&otro.position.distanceToSquared(g.position)>1.72){
+        r.codo=limitar(r.codo+.27*toque-.062*acepta,1.03);
+        r.brazo=limitar(r.brazo+.14*impulso,.84);
+        r.giraPalma=Math.min(1,r.giraPalma+.46*toque);
+        r.palmas=Math.min(1,r.palmas+.37*toque);
+      }
+    }else if(timido || memoria==='apoyo'){
       r.vistaY=limitar(r.vistaY-.068*busca+.052*respuesta,.15);
       r.consuelo=Math.max(r.consuelo,.54*busca);
       r.pecho=limitar(r.pecho+.23*busca-.19*respuesta,1);
@@ -541,6 +582,20 @@ G.FZ_ENCUENTRO = (g,id) => {
     }
     const historial=leer(s,indice);
     const saldo=historial?.saldo || 0;
+    const historia=!testigo&&!cita.cruce&&!cita.sola&&matiz(s,indice,vecino);
+    if(historia==='reunion'||historia==='revancha'){
+      // El recuerdo también se entiende sin voz. Una inclinación doble
+      // para el reencuentro y una pausa con el ceño firme para el duelo.
+      const paz=historia==='reunion', acento=pulso((u-.085)/.45), cierra=pulso((u-.42)/.55);
+      r.parpado=Math.max(r.parpado,(paz?.83:.25)*pulso((u-.36)/.18));
+      r.alto=limitar(r.alto+(paz?-.083:.076)*acento+.064*cierra,.19);
+      r.lado=limitar(r.lado+r.sentido*(paz?-.116:.093)*acento,.16);
+      r.decision=paz?.23*acento:.91*acento;
+      r.alegria=Math.max((paz?.46:.09)*acento,.94*cierra);
+      r.acento+=preferido*.26*(acento-.89*cierra);
+      r.giraPalma=Math.min(1,r.giraPalma+.24*acento);
+      return r;
+    }
     if(!testigo&&!cita.cruce&&historial?.resurge&&s.round-historial.resurge<=1){
       // La mirada regresa primero. El alivio abre los párpados después.
       r.alegria=Math.max(r.alegria,.93*segundo);

@@ -301,15 +301,20 @@ const encuentro = (panel, lista, vista, TH) => {
       const {skinIndex:si,skinWeight:sw}=o.geometry.attributes;
       const i=o.skeleton.bones.indexOf(palma), j=o.skeleton.bones.indexOf(codo);
       if(!sw || !si || i<0 || j<0) return;
-      const ids=[];
+      const ids=[],candidatos=[];
       for(let n=0;n<si.count;n++){
-        let peso=0;
+        let mano=0,antebrazo=0;
         for(let k=0;k<4;k++){
           const h=si.getComponent(n,k);
-          if(h===i || h===j)peso+=sw.getComponent(n,k);
+          if(h===i)mano+=sw.getComponent(n,k);
+          else if(h===j)antebrazo+=sw.getComponent(n,k);
         }
-        if(peso>.45)ids.push(n);
+        // El puño del kimono suele tener más vértices que los dedos.
+        // Reservar la muestra para la mano siempre que tenga peso propio.
+        if(mano>.46)ids.push(n);
+        else if(mano+antebrazo>.45)candidatos.push(n);
       }
+      if(ids.length<9)for(const n of candidatos)ids.push(n);
       if(ids.length>puntos.length){piel=o;puntos=ids;}
     });
     const muestra=[];
@@ -356,7 +361,7 @@ const encuentro = (panel, lista, vista, TH) => {
     const cabeza=modelo.getObjectByName('Head');
     const cuerpo=u.flyer && modelo.children.find(n=>n.isMesh && n.geometry?.attributes.position);
     const manos=solo || u.flyer ? [] : (lado?[lado]:[-1,1]).map(d=>preparar(modelo,d)).filter(Boolean);
-    const huesos=[cabeza,...manos.flatMap(m=>[m.brazo,m.codo])].filter(b=>b?.isBone);
+    const huesos=[cabeza,...manos.flatMap(m=>[m.brazo,m.codo,m.palma])].filter(b=>b?.isBone);
     return {u,modelo,lado,cabeza,cuerpo,manos,rig:manos.length>0,
       original:huesos.map(b=>[b,new TH.Quaternion()]),
       postura:u.hold, mirada:u.gaze, punto:v(), fuego:v()};
@@ -373,6 +378,19 @@ const encuentro = (panel, lista, vista, TH) => {
     meta.set(x,y,z).normalize().applyQuaternion(mundo).applyQuaternion(inversa);
     rot.identity().slerp(inversa.setFromUnitVectors(eje,meta),k);
     padre.quaternion.premultiply(rot).normalize();
+  };
+  // Pronación de la palma sobre el eje del antebrazo. El gesto se aplica
+  // antes de medir el borde del guante y se deshace junto al resto del rig.
+  const margenPalma=id=>/^(geisha|samurai|kappa|tengu|zumian|monje)$/.test(id)?0:
+    /^(neko|raijin|buda)$/.test(id)?.48:/^(ryu|kodama|kitsune)$/.test(id)?.78:1;
+  const palmaAbierta=(m,k)=>{
+    if(!k)return;
+    m.palma.getWorldPosition(eje);m.codo.getWorldPosition(nudo);
+    eje.sub(nudo);
+    if(eje.lengthSq()<1e-10)return;
+    m.palma.parent.getWorldQuaternion(inversa).invert();
+    eje.normalize().applyQuaternion(inversa);
+    m.palma.quaternion.premultiply(rot.setFromAxisAngle(eje,k*m.d)).normalize();
   };
   const foco = (x,y,R,color) => {
     const halo=ctx.createRadialGradient(x,y,0,x,y,R);
@@ -453,10 +471,16 @@ const encuentro = (panel, lista, vista, TH) => {
   const pacto=!junto&&!solo && actores.every(a=>a.rig||a.u.flyer);
   const venia=(t,d)=>pacto ? cuenta(.65,.87,t-(d<0?.065:0))-cuenta(.9,1.15,t-(d<0?.065:0)) : 0;
   const abrazo=t=>junto ? cuenta(.61,.945,t)-cuenta(1.125,1.415,t) : 0;
+  // El impulso de las manos atraviesa el grupo de izquierda a derecha.
+  // En los tríos el compañero central sostiene ambos extremos del movimiento.
+  const impulso=(t,lado)=>{
+    const u=t-(trio&&lado<0?.073:0);
+    return cuenta(.625,.808,u)-cuenta(.82,1.044,u);
+  };
   const largo=actores.find(a=>a.cuerpo&&a.u.saludoDragon);
   const conjunto=!solo && actores.every(a=>a.cuerpo&&a.u.saludoDragon?a.lado:
     a.manos.length===(a.lado?1:2)&&a.manos.every(m=>m.muestra.length));
-  const anchoDuo=648,altoDuo=352;
+  const anchoDuo=768,altoDuo=418;
   if(conjunto){
     for(const a of actores){
       a.raiz=new TH.Matrix4();
@@ -528,7 +552,7 @@ const encuentro = (panel, lista, vista, TH) => {
       nudos[1].copy(a.segunda).add(trasladar);
     }else{
       const lado=d>0?0:1;
-      const posicion=trio?nudos[lado]:meta.set(0,.572-.026*venia(t,1),.148);
+      const posicion=trio?nudos[lado]:meta.set(0,.572-.026*venia(t,1)+.128*impulso(t,1)*(pacto?1:0),.148);
       const cerca=trio?.006:.004;
       const sonrisa=mejillas[u.pj]||90;
       const aire=.034*Math.sin(t*6);
@@ -573,12 +597,15 @@ const encuentro = (panel, lista, vista, TH) => {
     const cx=(izq+der)*.5;
     const cy=(arriba+abajo)*.5;
     const seguir=1-Math.exp(-15*Math.max(0,t-anterior));
+    // Segundo plano. Solemos acercarnos a la pareja tras el salto,
+    // conservando el margen calculado de la cola en cada fotograma.
+    const acercar=cuenta(.53,.915,t)-cuenta(1.11,1.415,t);
     anterior=t;
     centroX=centroX==null?cx:centroX+seguir*(cx-centroX);
     altoCam=altoCam==null?cy:altoCam+seguir*(cy-altoCam);
     const radioX=Math.max(der-centroX,centroX-izq);
     const radioY=Math.max(arriba-altoCam,altoCam-abajo);
-    const dist=Math.max(trio?3.69:largo?3.53:junto?3.27:3.48,radioX*2.79+.08,radioY*5.06+.08)-.086*toque;
+    const dist=Math.max((trio?3.69:largo?3.53:junto?3.27:3.48)-.23*acercar,radioX*2.79+.08,radioY*5.06+.08)-.086*toque;
     camZ=camZ==null?dist:Math.max(dist,camZ+seguir*(dist-camZ));
     cam.position.set(centroX+.125*Math.sin(3*t),altoCam+.087,camZ);
     cam.lookAt(centroX,altoCam,0);
@@ -630,6 +657,27 @@ const encuentro = (panel, lista, vista, TH) => {
       }
     }
     chispa(0,-2,12,.46,'#fffdf3');ctx.restore();
+  };
+  // Cada palma suelta un pequeño abanico de hojas de arce. Las puntas
+  // nacen bajo las manos y se abren hacia fuera, lejos de las caras.
+  const arce=[[-11,5],[-7,1],[-12,-5],[-5,-4],[-6,-12],[-2,-7],[0,-18],[3,-7],[6,-12],[5,-4],[12,-5],[7,1],[11,5],[0,8],[1,13]];
+  const hojas=(x,y,d,t)=>{
+    const u=cuenta(.61,1.255,t-(trio&&d<0?.073:0));
+    if(u<=0||u>=1)return;
+    for(let j=0;j<5;j++){
+      const dir=(d||1)*(j%2?1:-1);
+      ctx.save();
+      ctx.translate(x+dir*(26+16*j)*u,y+12+u*(32+j*15));
+      ctx.rotate(dir*(3.9*u+.86*j));
+      ctx.globalAlpha=.86*Math.sin(Math.PI*u);
+      const escala=(.54+.16*(j%3))*(trio?.85:1);
+      ctx.scale(escala,escala);
+      ctx.fillStyle=j%2?'#ff7953':'#ffcc67';
+      ctx.strokeStyle='#ffeda0';ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.moveTo(0,8);
+      for(const [px,py] of arce)ctx.lineTo(px,py);
+      ctx.fill();ctx.stroke();ctx.restore();
+    }
   };
   const sello=(x,y,t)=>{
     // Cinco lazadas, desde el punto preciso de encuentro de las palmas
@@ -693,12 +741,17 @@ const encuentro = (panel, lista, vista, TH) => {
           // Primero avanza el codo. La mano llega algo después y se
           // recoge antes de que termine de bajar el hombro.
           const flex=cuenta(.27,.58,t)-(pacto?cuenta(1.035,1.34,t):cuenta(.70,1.10,t));
-          const hondo=atras?.37:.58;
-          const alto=(atras?.24:manga?.20:.29)-.13*inclina;
+          const eleva=impulso(t,atras?-m.d:d)*(manga?.66:1)*(junto?.15:1);
+          const hondo=(atras?.37:.58)-.11*eleva;
+          const alto=(atras?.24:manga?.20:.29)-.13*inclina+.34*eleva;
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
           girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
-          girar(m.palma,m.codo,m.d*.83,atras?.31:.69-.82*unido,hondo-1.23*unido,Math.max(flex,unido));
+          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)-.82*unido+.42*eleva,hondo-1.23*unido,Math.max(flex,unido));
+          if(margenPalma(u.pj)){
+            const muestra=cuenta(.26,.54,t)-cuenta(.65,1.15,t);
+            palmaAbierta(m,margenPalma(u.pj)*(.16*muestra-.075*eleva-.057*unido));
+          }
         }
       }
       if(a.cabeza?.isBone && a.rig){
@@ -873,8 +926,12 @@ const encuentro = (panel, lista, vista, TH) => {
       const a=actores[0].punto,b=actores[1].punto;
       if(trio)for(let i=0;i<2;i++){
         const p=actores[i].punto,j=juntas[i];
+        hojas((p.x+j.x)/2,(p.y+j.y)/2,i?-1:1,t);
         sello((p.x+j.x)/2,(p.y+j.y)/2,t);
-      }else sello((a.x+b.x)/2,(a.y+b.y)/2,t);
+      }else {
+        hojas((a.x+b.x)/2,(a.y+b.y)/2,1,t);
+        sello((a.x+b.x)/2,(a.y+b.y)/2,t);
+      }
     }
     if(junto && t>.74) {
       const k=cuenta(.74,.97,t)-cuenta(1.17,1.37,t);

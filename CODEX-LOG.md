@@ -36,6 +36,12 @@ Integra #877 a #883 con 123 capturas y una muestra de voz. Hay nuevas rutas y fi
 
 Pasaron las 120 pruebas de Fiesta y la actualización local desde v451. Se conservaron los datos de prueba y la caché multimedia. Se comprobaron sin conexión 57 archivos de código y estilos y el arranque en tres tamaños. Las 74 ediciones terminaron en Chromium. Dos simulaciones de Kinkaku-ji de 25 rondas y una prueba WebGL independiente de 25 ciclos llegaron al final. Queda reproducir o descartar los cierres en iPhone y iPad físicos, sobre todo al regresar de los minijuegos de las rondas 6 y 13, y comprobar la dificultad y los premios con familias.
 
+## 2026-12-29 · [PR #909](https://github.com/bregmar/Kotodama/pull/909) · Fiesta · Manos, miradas y voces para aliados que vuelven a competir
+
+Las respuestas entre personajes reflejan su historial de alianzas y rivalidades. Se ajustan las muñecas y los pliegues por anatomía, las miradas al contacto y la celebración en cadena. La galería incluye muestras de audio originales.
+
+Se probaron los gestos y la recuperación de la escena tras un fallo de dibujo. El banco de voz cubre 936 combinaciones para 18 personajes en español e inglés. Queda validar en un iPad los contactos más rápidos y escuchar la mezcla en altavoces reales.
+
 ## 2026-12-29 · [PR #900](https://github.com/bregmar/Kotodama/pull/900) · Fiesta · Recuperar la tarima, animar diez finales y controlar la película
 
 El suelo de madera y la cortina recuperan su textura en penumbra. Se corrigió la altura del coro y cada uno de los diez barrios dibuja otra figura de luz con partículas instanciadas. La rivalidad descubre dos medallones al resolver el duelo. Se puede pausar la película, regresar a otra escena y repetir desde el inicio.

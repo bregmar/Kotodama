@@ -292,6 +292,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     tick, ch, C,
   };
   let espera = 0;
+  let anterior=null, ladoCola=1, variante=0;
   // ---------- cada cuadro ----------
   function tick() { const now = performance.now() / 1000; let dt = C.last ? Math.min(.05, now - C.last) : 1 / 60; C.last = now; if (dt <= 0) return;
     const t = {}; for (const n in ch) t[n] = 0; t.ps = 1;
@@ -362,6 +363,27 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
       t.cy += -.21 * giro + .12 * (ch.rz.x - ch.lz.x);
       t.cx = .06 + .043 * Math.sin(now * 2.5) + .12 * alza - .085 * golpe;
       t.cz += .045 * giro;
+      // Tras saludar, la cola devuelve el gesto con un retardo propio.
+      // Una caída recoge la cola. La fuerza de cada réplica cambia sin
+      // consumir el azar del tablero ni flexionar el sombrero del anfitrión.
+      if (C.gest && C.gest!==anterior) {
+        ladoCola=-ladoCola;
+        variante=(variante+1)%3;
+      }
+      anterior=C.gest;
+      if (C.gest) {
+        const u=(now-C.g0)*(.87+.12*variante);
+        const oye=bump(u,.05,.21)-bump(u,.24,.53);
+        const devuelve=bump(u,.27,.56)-bump(u,.59,.95);
+        const cae=C.gest.n==='fall';
+        const fiesta=C.gest.n==='cheer'||C.gest.n==='dance'||C.gest.n==='barriga';
+        const lado=C.gest.n==='wave'||C.gest.n==='point' ? C.gest.o.side : ladoCola;
+        t.cy=cae?t.cy*.23:t.cy+lado*(fiesta?.235:.146)*(oye-.79*devuelve);
+        t.cx+=cae?-.091*devuelve:fiesta?.106*devuelve:.05*oye;
+        t.cz+=lado*.06*(oye-devuelve);
+      } else if(C.talk){
+        t.cy+=.046*(bump(now-C.talkT,0,.084)-bump(now-C.talkT,.085,.26));
+      }
       const ofrece = C.gest?.n === 'point' || C.gest?.n === 'present';
       if (ofrece) {
         t.tx += .067 * alza;
