@@ -1,2 +1,7 @@
 /* Solo en la app de tele: el menú usa todo el ancho. */
 .ktv-on #app:has(.kfj-menu){max-width:none;padding:0}
+/* Con el control remoto: ⏯ pausa, mantenido abre el mapa. */
+body.remoto .kmd-hint .kmd-g{display:none}
+body.remoto .kmd-hint span::before{content:"⏯︎";margin-right:6px}
+body.remoto .kmd-hint span:first-child::after{content:" (mantén ⏯︎)"}
+body.remoto.tele-en .kmd-hint span:first-child::after{content:" (hold ⏯︎)"}

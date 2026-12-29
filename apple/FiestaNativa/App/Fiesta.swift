@@ -61,16 +61,18 @@ final class Pantalla: UIViewController {
 }
 
 /// Mandos de juego y control remoto, con el orden de botones que usa la web.
-final class Mandos { var teclas = 0, ultimo = [Double](), orden: [ObjectIdentifier] = []
+final class Mandos { var teclas = 0, ultimo = [Double](), orden: [ObjectIdentifier] = [], pausaDesde = 0.0, pulsoHasta = 0.0, largo = false
   func tecla(_ k: Int, _ on: Bool) { if on { teclas |= 1 << k } else { teclas &= ~(1 << k) } }
   /// Por mando: lugar, si es control remoto, botones, palanca izquierda y derecha. nil si nada cambió.
   /// 0 genérico, 2 PlayStation, 3 Xbox, 4 Switch; el juego enseña los botones de ese control.
   func marca(_ g: GCController) -> Double { if g.extendedGamepad is GCDualSenseGamepad || g.extendedGamepad is GCDualShockGamepad { return 2 }; if g.extendedGamepad is GCXboxGamepad { return 3 }; let n = ((g.vendorName ?? "") + " " + g.productCategory).lowercased(); return n.contains("dualsense") || n.contains("dualshock") ? 2 : n.contains("xbox") ? 3 : n.contains("switch") || n.contains("joy-con") || n.contains("pro controller") ? 4 : 0 }
+  /// Control remoto: pausa corta es Pausa (9); mantenida medio segundo es Mapa (8).
+  func remoto(_ m: Int) -> Int { let t = CACurrentMediaTime(); var r = m & ~(1 << 9); if m >> 9 & 1 == 1 { if pausaDesde == 0 { pausaDesde = t; largo = false }; if t - pausaDesde > 0.5 { largo = true; r |= 1 << 8 } } else if pausaDesde > 0 { if !largo { pulsoHasta = t + 0.12 }; pausaDesde = 0 }; return t < pulsoHasta ? r | 1 << 9 : r }
   func lee() -> [Double]? { var r: [Double] = []; let G = GCController.controllers(); orden = orden.filter { o in G.contains { ObjectIdentifier($0) == o } }; for g in G where !orden.contains(ObjectIdentifier(g)) { orden.append(ObjectIdentifier(g)) }; let hayJuego = G.contains { $0.extendedGamepad != nil }; var i = 0
     for o in orden { guard let g = G.first(where: { ObjectIdentifier($0) == o }) else { continue }; var m = 0; func b(_ k: Int, _ x: GCControllerButtonInput?) { if x?.isPressed == true { m |= 1 << k } }
       if let e = g.extendedGamepad { b(0, e.buttonA); b(1, e.buttonB); b(2, e.buttonX); b(3, e.buttonY); b(4, e.leftShoulder); b(5, e.rightShoulder); b(6, e.leftTrigger); b(7, e.rightTrigger); b(8, e.buttonOptions); b(9, e.buttonMenu); b(10, e.leftThumbstickButton); b(11, e.rightThumbstickButton); b(12, e.dpad.up); b(13, e.dpad.down); b(14, e.dpad.left); b(15, e.dpad.right); r += [Double(i), marca(g), Double(m), Double(e.leftThumbstick.xAxis.value), Double(-e.leftThumbstick.yAxis.value), Double(e.rightThumbstick.xAxis.value), Double(-e.rightThumbstick.yAxis.value)]; i += 1 }
-      else if let e = g.microGamepad, !hayJuego { b(0, e.buttonA); b(9, e.buttonX); b(1, e.buttonMenu); let x = e.dpad.xAxis.value, y = e.dpad.yAxis.value; if max(abs(x), abs(y)) > 0.45 { m |= abs(x) > abs(y) ? (x > 0 ? 1 << 15 : 1 << 14) : (y > 0 ? 1 << 12 : 1 << 13) }; r += [Double(i), 1, Double(m | teclas), 0, 0, 0, 0]; i += 1 } }
-    if r.isEmpty { r = [0, 1, Double(teclas), 0, 0, 0, 0] }; if r == ultimo { return nil }; ultimo = r; return r } }
+      else if let e = g.microGamepad, !hayJuego { b(0, e.buttonA); b(9, e.buttonX); b(1, e.buttonMenu); let x = e.dpad.xAxis.value, y = e.dpad.yAxis.value; if max(abs(x), abs(y)) > 0.45 { m |= abs(x) > abs(y) ? (x > 0 ? 1 << 15 : 1 << 14) : (y > 0 ? 1 << 12 : 1 << 13) }; r += [Double(i), 1, Double(remoto(m | teclas)), 0, 0, 0, 0]; i += 1 } }
+    if r.isEmpty { r = [0, 1, Double(remoto(teclas)), 0, 0, 0, 0] }; if r == ultimo { return nil }; ultimo = r; return r } }
 
 @main final class App: UIResponder, UIApplicationDelegate { var window: UIWindow?
   func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { _ = arranque; a.isIdleTimerDisabled = true; let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Pantalla(); w.makeKeyAndVisible(); window = w; return true }
