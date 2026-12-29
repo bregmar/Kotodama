@@ -21,20 +21,24 @@ for(let bi=0;bi<10;bi++){
     assert.equal(F.resolver(notas,notas).max,n);
     assert.equal(F.resolver(notas,notas.map(a=>(a+1)%3)).puntos,0);
   }
+  for(const rio of [false,true]){
+    const ritmo=F.rondaLuz(id,n,rio);
+    assert.equal(ritmo.length,rio?2:3);
+    for(const p of ritmo){
+      assert.ok(p.ms>=1500&&p.ms*p.ancho*2>510);
+      assert.deepEqual([0,.37,.5,.63,1].map(u=>F.medir(u,p.ancho)),[0,1,2,1,0]);
+    }
+  }
   const S={st:{},round:4,rounds:25,bi,pl:Array.from({length:n},()=>({lan:1,f:12})),
     mec:{feria:{agenda:{4:'guardian',5:'puesto',6:'deseo',7:'faroles'}}}};
   const f=S.mec.feria;
   G._fz=()=>S;
   const A={S,esc:v=>v,sfx:{},sleep(){},human:()=>true,act(){},hud(){},banner(){},
    addF(i,v){S.pl[i].f+=v;},ask(txt,botones){
-    if(S.round===4){
-      assert.match(txt,/<strong>[1-9]\d* \/ \d+<\/strong>/);
-      const j=botones.findIndex(x=>x.includes('fz-listo'));assert(j>=0);return j;
-    }
     if(S.round===5)return 3;
-    if(S.round===6)return lado&&botones.length===4?3:1;
-    const nombre=txt.includes('Duerme')?'luna':txt.includes('Nada contra')?'carpa':txt.includes('velas')?'velero':txt.includes('cinco puntas')?'estrella':txt.includes('oruga')?'mariposa':'grulla';
-    return botones.findIndex(x=>x.includes(nombre));
+    assert.equal(S.round,6,'Ni el guardián ni los faroles requieren contestar preguntas');
+    assert.equal(botones.length,4);
+    return lado?3:1;
    }};
   await F.ronda(A);assert(f.victoria&&f.perfecto&&f.cadena===n);
   S.round++;await F.ronda(A);const p=S.pl.find(q=>q.feria);
@@ -60,5 +64,5 @@ for(let bi=0;bi<10;bi++){
  }
 }
 assert.equal(planes.size,10);assert.equal(piezas.size,10);
-console.log('60 encuentros. Diez partituras, diez objetos, deseo y acertijo de los faroles.');
+console.log('60 encuentros. Diez partituras, diez objetos, deseos y pulsos de los faroles.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
