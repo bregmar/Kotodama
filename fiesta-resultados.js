@@ -227,9 +227,57 @@ const neutro = [1, 0, 0];
 // Una óptica más larga mantiene la proporción entre los puños y el rostro.
 const focal = 24;
 const retroceso = Math.tan(31 * Math.PI / 360) / Math.tan(focal * Math.PI / 360);
-// Three registra callbacks en los materiales de las fichas del tablero.
-// Un renderer nuevo en cada ronda dejaba esos callbacks vivos hasta salir.
-// Conservar una sola superficie de retrato durante la partida, incluida su escena.
+// El tablero ya tiene las mallas, texturas, esqueletos y programas de
+// cada participante en la GPU. En móvil pintar sólo un rectángulo de su
+// lienzo, detrás del panel opaco. Ni setSize ni readPixels por retrato.
+const areaRetrato = (vista,w,h) => {
+  const {r,compartido}=vista;
+  vista.ancho=w;vista.alto=h;
+  if(!compartido && (r.domElement.width!==w || r.domElement.height!==h))
+    r.setSize(w,h,false);
+};
+const copiarRetrato = (vista,ctx,x,y,w,h) => {
+  const {r,recorte}=vista;
+  if(!vista.compartido)ctx.drawImage(r.domElement,x,y,w,h);
+  else ctx.drawImage(r.domElement,0,r.domElement.height-recorte.h,recorte.w,recorte.h,x,y,w,h);
+};
+const dibujarRetrato = vista => {
+  const {r,escena,cam,recorte:a}=vista;
+  const dibujar=()=>{
+    if(G.FZ_LOOK?.retrato) G.FZ_LOOK.retrato(()=>r.render(escena,cam));
+    else r.render(escena,cam);
+  };
+  if(!vista.compartido)return dibujar();
+  // El panel puede rotar o el jugador pulsar «Seguir» entre dos cuadros.
+  // Guardar también el área de recorte de una pantalla dividida anterior.
+  const ratio=r.getPixelRatio(), cv=r.domElement;
+  const k=Math.min(1.5,cv.width/vista.ancho,cv.height/vista.alto);
+  a.w=Math.max(1,Math.floor(vista.ancho*k));
+  a.h=Math.max(1,Math.floor(vista.alto*k));
+  const destino=r.getRenderTarget(), tijera=r.getScissorTest(), sombra=r.shadowMap.enabled;
+  const tono=r.toneMapping, exp=r.toneMappingExposure, alfa=r.getClearAlpha();
+  r.getViewport(a.vista);r.getScissor(a.corte);r.getClearColor(a.color);
+  try {
+    if(destino)r.setRenderTarget(null);
+    r.setViewport(0,0,a.w/ratio,a.h/ratio);
+    r.setScissor(0,0,a.w/ratio,a.h/ratio);
+    r.setScissorTest(true);
+    r.setClearColor(0,0);
+    r.shadowMap.enabled=false;
+    r.toneMapping=0;r.toneMappingExposure=1;
+    dibujar();
+  } finally {
+    r.shadowMap.enabled=sombra;
+    r.toneMapping=tono;r.toneMappingExposure=exp;
+    r.setClearColor(a.color,alfa);
+    const v=a.vista,c=a.corte;
+    r.setViewport(v.x,v.y,v.z,v.w);
+    r.setScissor(c.x,c.y,c.z,c.w);r.setScissorTest(tijera);
+    if(destino)r.setRenderTarget(destino);
+  }
+};
+// El paquete recortado de Three no exporta Vector4.
+const rectangulo = () => ({copy({x,y,z,w}){this.x=x;this.y=y;this.z=z;this.w=w;return this;}});
 const estudio = (st, TH, lado) => {
   // Recuperación: usar las fotos del podio sin duplicar el contexto 3D.
   if (!st || st.dead || st.rescate || st.ahorro) return null;
@@ -237,22 +285,28 @@ const estudio = (st, TH, lado) => {
   if (vista && vista.r.getContext().isContextLost()) return null;
   if (!vista) {
     let r;
+    const compartido=!!(st.movil && st.r && window.localStorage?.kFzEstudio!=='0');
     try {
-      r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-      r.setClearColor(0, 0);
+      if(compartido) {
+        r=st.r;
+        if(r.getContext().isContextLost() || !r.getContext().getContextAttributes()?.alpha)return null;
+      } else {
+        r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+        r.setClearColor(0, 0);
+      }
       const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(focal, 1, .01, 200);
       // El contraluz pertenece al estudio, nunca entra en la escena del tablero.
       const sol = new TH.DirectionalLight(0xffefd7, 1.93);
       const borde = new TH.DirectionalLight(0xffdf9f, 1.48);
       escena.add(sol, borde, new TH.HemisphereLight(0xfffbf4, 0xdecfff, 1.72));
-      vista = st.podio = { r, escena, cam, sol, borde };
+      const recorte=compartido ? {vista:rectangulo(),corte:rectangulo(),color:new TH.Color()} : null;
+      vista = st.podio = { r, escena, cam, sol, borde, compartido, recorte };
     } catch (_) {
-      r?.dispose();
-      r?.forceContextLoss?.();
+      if(!compartido){r?.dispose();r?.forceContextLoss?.();}
       return null;
     }
   }
-  if (vista.r.domElement.width !== lado || vista.r.domElement.height !== lado) vista.r.setSize(lado, lado, false);
+  areaRetrato(vista,lado,lado);
   return vista;
 };
 // Encuentro en el tablado. Las parejas con manos comparten plano y
@@ -527,7 +581,7 @@ const encuentro = (panel, lista, vista, TH) => {
       a.contacto=v();
       a.segunda=v();
     }
-    r.setSize(anchoDuo,altoDuo,false);
+    areaRetrato(vista,anchoDuo,altoDuo);
     cam.aspect=ancho/alto;cam.updateProjectionMatrix();
   }
   // Una base común y un punto de contacto en el espacio de la toma.
@@ -675,9 +729,8 @@ const encuentro = (panel, lista, vista, TH) => {
         ctx.fillStyle='#2e122580';ctx.beginPath();
         ctx.ellipse((1+trasladar.x)*460,suelo,(121-32*toque)*(trio?.74:1),13,0,0,Math.PI*2);ctx.fill();
       }
-      if(G.FZ_LOOK?.retrato)G.FZ_LOOK.retrato(()=>r.render(escena,cam));
-      else r.render(escena,cam);
-      ctx.drawImage(r.domElement,0,0,ancho,alto);
+      dibujarRetrato(vista);
+      copiarRetrato(vista,ctx,0,0,ancho,alto);
     }finally{
       for(let j=0;j<escena.children.length-n;j++){
         const a=actores[j];
@@ -840,8 +893,7 @@ const encuentro = (panel, lista, vista, TH) => {
       }
       escena.children.push(modelo);
       try {
-        if(G.FZ_LOOK?.retrato)G.FZ_LOOK.retrato(()=>r.render(escena,cam));
-        else r.render(escena,cam);
+        dibujarRetrato(vista);
       } finally { escena.children.pop(); }
       if(a.rig){
         if(acerca>0 || junto)for(const m of a.manos)proyectar(m,h);
@@ -885,7 +937,7 @@ const encuentro = (panel, lista, vista, TH) => {
       }
       ctx.fillStyle='#2e122580';ctx.beginPath();
       ctx.ellipse(x,atras?390:436,(124-30*toque)*(trio ? .76:1),13,0,0,Math.PI*2);ctx.fill();
-      ctx.drawImage(r.domElement,x-tam/2,y-tam/2,tam,tam);
+      copiarRetrato(vista,ctx,x-tam/2,y-tam/2,tam,tam);
     } finally {
       if(a.cuerpo){cam.zoom=1;cam.updateProjectionMatrix();}
       if(!conjunto)restaurar(a);
@@ -899,7 +951,7 @@ const encuentro = (panel, lista, vista, TH) => {
   const cerrar=()=>{
     if(conjunto){
       cam.aspect=1;cam.updateProjectionMatrix();
-      if(!r.getContext().isContextLost())r.setSize(altoDuo,altoDuo,false);
+      if(!r.getContext().isContextLost())areaRetrato(vista,352,352);
     }
     lienzo.remove();
     lienzo.width=lienzo.height=1;
@@ -1210,6 +1262,7 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
   const volumen = 1 / Math.sqrt(Math.max(1, lista.filter(f => f.gesto === 'gana').length));
   const vista = reunir ? partida.st.podio : estudio(partida.st, TH, lado);
   if (!vista) return;
+  if(vista.compartido && partida.st.panelPodio!==panel)return;
   const { r, escena, cam, sol, borde } = vista;
   const boca = new TH.Vector3(), hocico = new TH.Vector3();
   const centro = new TH.Vector3(), frente = new TH.Vector3();
@@ -1341,11 +1394,10 @@ const retratos = (panel, rows, delay, inicio, equipos, motivo, reunir, felicita)
         u.vigneta?.(f.tinta,tinta,f.animo?.signo||1);
         escena.children.push(modelo);
         try {
-          if (G.FZ_LOOK?.retrato) G.FZ_LOOK.retrato(() => r.render(escena, cam));
-          else r.render(escena, cam);
+          dibujarRetrato(vista);
         } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
-        ctx.drawImage(r.domElement, 0, 0);
+        copiarRetrato(vista,ctx,0,0,lado,lado);
         if(f.animo){
           anclarSigno(f.animo,u,cam,sienA,sienB);
           manpu(ctx,lado,f.animo,t,f.tinta);
@@ -1515,7 +1567,8 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
     partida.st.descansoPodio(o, partida.board);
   }
   const activos=!reduced && !tied && encuentrosActivos();
-  const reunir=activos && (momento?.sonido==='equipo' ||
+  const opaco=!partida?.st?.movil || partida.st.panelPodio===o || window.localStorage?.kFzEstudio==='0';
+  const reunir=activos && opaco && (momento?.sonido==='equipo' ||
     vencedores.some(r=>['ryu','hakuryu'].includes(r.c?.pj))) &&
     !!window.THREE && partida?.st && !partida.st.dead &&
     vencedores.every(r=>partida.pl?.some(j=>j.c===r.c && j.name===r.name && j.obj?.visible &&
@@ -1618,7 +1671,7 @@ const show = ({ rows, skip, dbl, head, juego, modo, orden }) => {
     });
     if (counting) requestAnimationFrame(tick);
   };
-  if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head, momento?.sonido, reunir, felicita); }
+  if (!reduced) { requestAnimationFrame(tick); if(opaco) retratos(o, rows, delay, start, !!head, momento?.sonido, reunir, felicita); }
   return o;
 };
 // En el pedestal se puede rotar el modelo. Los motivos flotan a los lados
@@ -1881,8 +1934,7 @@ const desafio=(panel,grupos,duelo=false)=>{
       else if(!u.flyer)posar(f);
       escena.children.push(modelo);
       try{
-        if (G.FZ_LOOK?.retrato)G.FZ_LOOK.retrato(()=>r.render(escena,cam));
-        else r.render(escena,cam);
+        dibujarRetrato(vista);
       }finally{escena.children.pop();}
     }finally{
       if(f.cuerpo){
@@ -1894,7 +1946,7 @@ const desafio=(panel,grupos,duelo=false)=>{
       modelo.updateMatrixWorld(true);
     }
     ctx.clearRect(0,0,lado,lado);
-    ctx.drawImage(r.domElement,0,0);
+    copiarRetrato(vista,ctx,0,0,lado,lado);
     const revelar=t-(duelo?.70:1.03);
     if(primer && revelar>0 && revelar<.95){
       const p=revelar/.95;
@@ -1935,6 +1987,8 @@ const desafio=(panel,grupos,duelo=false)=>{
     try{
       if(r.getContext().isContextLost())return cerrar(true);
       const t=Math.max(0,(ahora-inicio)/1000),vertical=innerHeight>innerWidth*1.05;
+      // La cortina de entrada termina a los 180 ms. Antes se ve el tablero.
+      if(vista.compartido && t<.20){solicitud=requestAnimationFrame(pintar);return;}
       if(duelo && (ancho!==innerWidth||alto!==innerHeight)){
         ancho=innerWidth;alto=innerHeight;
         const sl=vertical?90-Math.atan(.12*alto/ancho)*180/Math.PI:Math.atan(.14*ancho/alto)*180/Math.PI;
@@ -1954,7 +2008,7 @@ const desafio=(panel,grupos,duelo=false)=>{
         }
       }
       panel.classList.add('fz-actores');
-      if(t>.63)s.st.retoFiesta=panel;
+      if(vista.compartido || t>.63)s.st.retoFiesta=panel;
       if(t>=(duelo?2.68:3.01))return cerrar();
     }catch(_){cerrar(true);return;}
     solicitud=requestAnimationFrame(pintar);

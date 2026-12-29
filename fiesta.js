@@ -1530,15 +1530,13 @@ class Stage {
     // Primero desenganchar las texturas compartidas con el tablero.
     this.cerrarRetratos();
   }
-  // El podio cubre toda la pantalla. El estudio de retratos tiene su propio
-  // contexto. Liberar la escena anterior antes de crear los cuatro retratos.
+  // Sólo el podio opaco permite reutilizar el lienzo sin mostrar el recorte.
   descansoPodio(panel, tablero) {
     if (!this.movil || this.dead || !this.keep.has(tablero) || !panel?.isConnected ||
         this.render2 || this._upd0 || !panel.classList?.contains('fzr-ov')) return;
     const sale = this.s;
     if (sale !== tablero && this.keep.has(sale)) return;
-    // La caída ocurrió en el minijuego. Medir antes de crear el segundo
-    // contexto para el podio, pues el cambio de escena reinicia la cadencia.
+    // El cambio de escena reinicia la cadencia. Medir antes de volver.
     const presion=this.recuperado||this.rendimiento?.pendiente;
     this.panelPodio = panel;
     panel.classList.add('fzr-descanso');
@@ -1642,7 +1640,7 @@ class Stage {
   cerrarRetratos() {
     const r = this.podio?.r;
     this.podio = null;
-    if (!r) return;
+    if (!r || r===this.r) return;
     try { r.dispose(); r.forceContextLoss?.(); } catch (_) {}
     r.domElement.remove();
   }
@@ -3632,22 +3630,30 @@ const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a
   }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
 const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 0; if (!L || !p.obj) return; sfx.coin && sfx.coin(1); S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 1.2), [COLS[i], '#fff', '#ffd45a'], 22, { spd: 3.5, size: .5 }); S._w0 = 1; S._wPrev = null; await hopTo(i, S.startAt, !more, L.salida); S._wPrev = null; };
 const walk = async (i, n, num) => {
-  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
+  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); if(S?.pl[i]!==p)return; } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
+  if(S?.pl[i]!==p)return;
   if (p.out) await enterBoard(i, n > 0); // primer dado: de la plataforma a la casilla de salida
+  if(S?.pl[i]!==p)return;
   if (!num && n > 0) num = stepBadge(i,n); // también en los avances extra por viento
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
-  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k);
+  for (let k = n; k > 0; k--) {
+    const nx = await choose(i, p.pos, k);
+    if(S?.pl[i]!==p)return;
     num?.userData.point?.(p.pos,nx);
     const pasoRelato=G.FZ_LEYENDAS?.trayecto(S,p.pos,nx);
-    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, pasoRelato, num); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
+    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, pasoRelato, num);
+    if(S?.pl[i]!==p)return;
+    stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if(S?.mec?.relatos?.tipo===6){
       const partida=S;
       await G.FZ_LEYENDAS?.cruzar(mecA(),i,p.hist.at(-1),p.pos);
       if(S!==partida)return;
     }
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
-    if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (S?.pl[i]!==p) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); }
+    if(S?.pl[i]!==p)return;
+  }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
@@ -4123,19 +4129,20 @@ const turnOf = async (i) => {
 };
 const jugarTurno = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
-  if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
+  if (K.VOZ) setTimeout(() => S?.pl[i]===p && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   G.FZ_CUENTOS?.montar?.(S,i);
   const saludo = saludoVecino(i);
   planoFicha(i, saludo?.vecino);
   try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${human(i)?G.FZ_CUENTOS?.pista?.(S,i)||'':''}`, 1000, 'nb turno'); } finally { saludo?.termina(); }
+  if (S?.pl[i]!==p) return;
   if (G.FZ_PASAJES) {
     await G.FZ_PASAJES.turno(i, mecA());
     if (S?.pl[i] !== p) return;
   }
-  const nd = await useItem(i); if (!S) return;
+  const nd = await useItem(i); if (S?.pl[i]!==p) return;
   const { n, num } = await rollDice(i, nd);
-  if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
-  await sealToll(i); if (!S) return;
+  if (S?.pl[i]!==p || !num) return; await walk(i, n, num); if (S?.pl[i]!==p) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); if(S?.pl[i]!==p)return; } if (n <= 0) num.userData.off(); placeAll();
+  await sealToll(i); if (S?.pl[i]!==p) return;
   // La casilla activada sigue siendo el cruce. El desplazamiento de
   // cortesía no dispara otra ruleta, otra estrella ni una segunda renta.
   const turno = S;
@@ -4148,7 +4155,7 @@ const jugarTurno = async (i) => {
   if (!multitud && G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (S !== turno) return; }
   const t = multitud ? 'jct' : S.forceTile || S.nodes[p.pos].k;
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
-  await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
+  await sleep(250); if(S?.pl[i]!==p)return; if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
   const trazo=G.FZ_CUENTOS?.pintar(S,i,t);
   if(trazo){
@@ -4452,8 +4459,12 @@ const whoFirst = async () => { S.ord = S.pl.map((p, i) => i); if (S.test || !K.Q
   const w = S.pl[r.ord[0]]; G.FZ_NET && G.FZ_NET.msg && G.FZ_NET.msg(`Empieza <b>${esc(w.name)}</b>`);
   try { await K.QE.show(rows, r, { game: 'Fiesta Kotodama' }); } catch (e) { console.warn('qe', e); } if (!S) return; focus(r.ord[0], 6, 8); act(w.obj, 'cheer', 2); await sleep(700); };
 const play = async () => {
+  // Al salir, una espera puede terminar cuando ya se abrió otra partida.
+  // Nunca pasar el turno ni escribir el autoguardado en la nueva sesión.
+  const actual=S;
   G.FZ_ALBUM?.lazos?.(S);
   hud(); placeAll(); focus(0, 22, 26); await sleep(400);
+  if(S!==actual)return;
   const B = G.FZ_BOARDS[S.bi], R = S.res; S.res = null;
   if (R?.ph === 'podio') {
     S.round = S.rounds;
@@ -4462,25 +4473,31 @@ const play = async () => {
     return ceremonia();
   }
   if (R) { S.pl.forEach(p => act(p.obj, 'wave', 3)); await banner(`<b>¡Seguimos la fiesta!</b><small>Ronda ${R.round} de ${S.rounds} · ${S.st.rescate ? 'Modo ligero' : 'continúa donde se quedó'}</small>`, 2200); }
-  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone()); RT && RT.tourMark(S);
+  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone());
+    if(S!==actual)return;
+    RT && RT.tourMark(S);
     if (S && G.FZ_ECONOMIA.expreso(S)) {
       hud();
       await banner(`<b>¡Expreso de Shibuya!</b><small>Llevas dos dados triples. Usa uno por turno para llegar al templo.</small>`, 2200, 'gold');
     }
-    if (!S) return;
-    await hcIntro(); if (S) await whoFirst(); }
+    if (S!==actual) return;
+    await hcIntro(); if (S===actual) await whoFirst(); }
+  if(S!==actual)return;
   if (false) await host([`¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama!`, `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`,
     `En tu turno, <b>salta y golpea el dado</b>. Las casillas azules dan fichas 🎉 y las rojas quitan. El camino da vueltas: ¡puedes pasar por el templo muchas veces!`,
     `Llega al templo ⛩️ y el monje sellará tu libro por ${sello()} fichas. <b>Gana quien tenga más sellos.</b>`, `Al final de cada ronda jugamos un minijuego. ¿Listos? ¡Que empiece la fiesta!`], S.pts[S.startAt].clone());
-  for (S.round = R ? R.round : 1; S.round <= S.rounds && S; S.round++) {
+  for (S.round = R ? R.round : 1; S.round <= S.rounds; S.round++) {
     const mid = R && S.round === R.round && R.ph !== 'r';
     if (B.tide) { S.tideLow = S.round % 2 === 0; G.FZ_TIDE(S, S.tideLow); placeAll(); }
     S.st.margen?.(S,'tablero');
     hud(); if (!mid) { fzSave('r');
     if (G.FZ_RONDA && !S.test) await G.FZ_RONDA(S, S.round, S.rounds, [B.tide && B.tide[S.tideLow ? 0 : 1]]); else await banner(`Ronda <b>${S.round}</b> de ${S.rounds}${S.round === S.rounds ? '<small>¡Última ronda!</small>' : ''}${B.tide ? `<small>${B.tide[S.tideLow ? 0 : 1]}</small>` : ''}`, 1500);
+    if (S!==actual) return;
     if (S.round === Math.max(2, S.rounds - 4)) await finalStretch(); else if (S.fin5 && (S.rounds - S.round) % 2 === 0) await surprise();
+    if (S!==actual) return;
     if (S.round === S.rounds - 2 && S.rounds >= 4) await host([`¡Quedan solo <b>3 turnos</b>! Desde ahora, si caes en la <b>misma casilla</b> que otro jugador… ¡hay <b>BATALLA</b>! El que gane se lleva 10 fichas.`], S.pts[S.shrineAt].clone()); }
-    if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (!S) return; hud(); } // lo que pasa en el mapa al empezar la ronda
+    if (S!==actual) return;
+    if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (S!==actual) return; hud(); } // lo que pasa en el mapa al empezar la ronda
     if (!mid && G.FZ_FERIA) {
       const partida=S;
       await G.FZ_FERIA.ronda(mecA());
@@ -4506,14 +4523,19 @@ const play = async () => {
       await G.FZ_PIXEL.paso(mecA(),mid);
       if(S!==partida)return;
     }
-    const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
-    if (!S) return;
+    const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i);
+    for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length; k++) {
+      fzSave('t', k);
+      await turnOf(ord[k]);
+      if (S!==actual) return;
+    }
     S.who = null; G.FZ_ALBUM?.puestos(S); fzSave('m');
     S.st.margen?.(S,'previa');
     if (!S.test) await sleep(420);
-    if (!S) return;
+    if (S!==actual) return;
     await miniRound();
-    if (S) S.st.margen?.(S,'regreso');
+    if(S!==actual)return;
+    S.st.margen?.(S,'regreso');
   }
   if (S) return ceremonia();
 };

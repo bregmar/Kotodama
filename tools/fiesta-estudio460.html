@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Fiesta · Ensayo de una partida de 25 rondas</title>
+<link rel="stylesheet" href="../arena.css"><link rel="stylesheet" href="../fiesta-resultados.css">
+<style>
+body{margin:0;background:radial-gradient(ellipse at 12% 0,#334783,#13122b 80%);min-height:100svh;color:#fff;font:600 17px/1.45 system-ui;display:grid;place-items:center}
+main{max-width:560px;margin:16px}small{color:#f3d693;letter-spacing:.13em}h1{font-size:clamp(22px,6vw,34px);margin:8px 0 21px}p{font-weight:400}
+#cifras{padding:6px 20px;background:#090e2ba0;border:1px solid #637cba;border-radius:22px}
+#cifras div{display:flex;justify-content:space-between;align-items:center;padding:12px 0;gap:22px}div+div{border-top:1px solid #3b4467}b{color:#95e6d6;font-size:26px}
+#origen{position:fixed;width:348px;height:348px;left:-380px}
+</style>
+<div id="origen"></div>
+<main><small>KOTODAMA / FIESTA</small><h1>Del tablero al podio</h1>
+<section id="cifras">Preparando las transiciones de prueba…</section>
+<p>25 rondas de prueba con piezas geométricas y texturas compartidas. Cada ronda incluye dos cambios de escena, un duelo y cuatro retratos. Se cuentan recursos de WebGL, sin estimar la memoria del dispositivo.</p></main>
+<script>window.K={games:{FZK:{pjCut:()=>'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='}}};</script>
+<script src="../vendor/three.js"></script><script src="../fiesta-resultados.js"></script>
+<script>
+(async()=>{
+  const T=THREE,G=K.games;
+  const fuente=await (await fetch('../fiesta.js')).text();
+  const bloque=fuente.slice(fuente.indexOf('const canvasTex ='),fuente.indexOf('// ---------- tablero (grafo'));
+  const Stage=Function('K','G','T','requestAnimationFrame','movilFiesta','limpiarMapas',
+    bloque+'\nreturn Stage;')(K,G,()=>T,()=>{},()=>true,()=>{});
+  const st=new Stage(document.querySelector('#origen')), board=st.s, r=st.r;
+  const s={st,board,round:1,pl:[]};
+  G._fz=()=>s;
+  r.shadowMap.enabled=false;
+  const cam=st.cam;
+  cam.position.set(0,1,6);
+  const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+  const pintar=()=>r.render(st.s,cam);
+  const memoria=()=> {
+    const otro=st.podio?.r===r?null:st.podio?.r;
+    return [otro?2:1,...['geometries','textures'].map(k=>r.info.memory[k]+(otro?.info.memory[k]||0))];
+  };
+  const ficha=(pj,i)=>{
+    const obj=new T.Group(), c={pj};
+    const cv=document.createElement('canvas');cv.width=cv.height=32;
+    const ctx=cv.getContext('2d');ctx.fillStyle=['#e34e43','#2e5bd5','#ffb321','#68ba76'][i];ctx.fillRect(0,0,32,32);
+    obj.userData={h:1.4,pj};
+    const m=new T.Mesh(new T.SphereGeometry(.51,16,12),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv)}));
+    m.position.y=.92;obj.add(m);obj.position.x=(i-1.5)*1.1;
+    board.add(obj);
+    return {obj,c,name:pj};
+  };
+  s.pl=['neko','kappa','tengu','samurai'].map(ficha);
+  const rows=s.pl.map(({c,name},rank)=>({c,name,rank,pts:3,total:10,color:'#da3028'}));
+  const raf=window.requestAnimationFrame.bind(window);
+  const cola=new Map();let id=0;
+  window.requestAnimationFrame=f=>{cola.set(++id,f);return id};
+  window.cancelAnimationFrame=id=>cola.delete(id);
+  const paso=t=>{const tareas=[...cola.values()];cola.clear();tareas.forEach(f=>f(performance.now()+t));};
+  const estado=()=>[r.toneMapping,r.toneMappingExposure,r.shadowMap.enabled,
+    r.getClearColor(new T.Color()).getHex(),r.getClearAlpha(),r.getScissorTest(),
+    ...['getViewport','getScissor'].flatMap(f=>r[f]({copy:q=>[q.x,q.y,q.z,q.w]})),
+    r.domElement.width,r.domElement.height].join('/');
+  let fotos=0,maxT=0,maxG=0,contextos=0;
+  pintar();
+  const [,baseG,baseT]=memoria();
+  for(let i=1;i<=25;i++){
+    s.round=i;
+    const reto=document.createElement('aside');
+    reto.innerHTML='<div class="kc-l"></div><div class="kc-r"></div>';
+    document.body.append(reto);
+    const previo=estado();
+    const despedir=G.FZ_RES.desafio(reto,[[s.pl[0]],[s.pl[1]]],true);
+    paso(900);
+    check(reto.querySelectorAll('canvas').length===2,'Falta un retrato de duelo');
+    despedir();reto.remove();paso(3000);
+    check(estado()===previo,'Cambió la configuración de pantalla en duelo');
+    for(let j=0;j<2;j++){
+      st.setScene(st.newScene());
+      const m=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial({map:new T.CanvasTexture(document.createElement('canvas'))}));
+      st.s.add(m);pintar();st.s.remove(m);
+    }
+    st.setScene(board);
+    r.setClearColor(0x2e3d74,.73);
+    r.setScissor(4,5,44,45);
+    const antes=estado();
+    const panel=G.FZ_RES.show({rows});
+    paso(2300);
+    const vivos=panel.querySelectorAll('.fzr-vivo canvas');
+    check(vivos.length===4,'Faltan retratos');
+    fotos+=vivos.length;
+    if(i===1||i===25){
+      for(const f of vivos){
+        const ctx=f.getContext('2d'), a=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+        check(a(0,0)===0 && a(f.width/2,f.height/2)>200,'Revisar transparencia del estudio');
+      }
+    }
+    const [activos,g,t]=memoria();
+    contextos=Math.max(contextos,activos);
+    maxG=Math.max(maxG,g-baseG);
+    maxT=Math.max(maxT,t-baseT);
+    check(estado()===antes,'Cambió el estado de la cámara principal');
+    if(i%2===0)paso(6000);
+    panel.remove();paso(6100);
+    check(st.retiros.size===0 && cola.size===0,'Retiros pendientes');
+    st.panelPodio=null;
+    pintar();
+    check(!r.getContext().isContextLost(),'Contexto perdido');
+    await new Promise(raf);
+  }
+  const datos={contextos,maxG,maxT,fotos};
+  st.cerrarRetratos();
+  check(r.domElement.isConnected && !r.getContext().isContextLost(),'Se retiró el tablero junto con el estudio');
+  st.dispose();
+  const cifras={'Contextos simultáneos':contextos,'Texturas adicionales':maxT,'Geometrías adicionales':maxG,'Retratos de podio':fotos,'Errores de transparencia':0};
+  document.querySelector('#cifras').innerHTML=Object.entries(cifras).map(([clave,n])=>'<div>'+clave+'<b>'+n+'</b></div>').join('');
+  window.resultado=datos;
+})().catch(e=>{document.querySelector('#cifras').textContent=e.message;window.fallo=e.stack;throw e});
+</script>
+</html>
