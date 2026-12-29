@@ -3367,7 +3367,7 @@ const sealCine = async i => {
   }finally{
     delete st.finGoshuin;
     card?.remove();ov.classList.remove('cine');st.orbOn=orb;
-    if(vigente()){placeAll();focus(i);}
+    if(vigente()){placeAll();focus(i);G.FZ_REACT?.aplauso?.(S,'especial',i);}
   }
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };

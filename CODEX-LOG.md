@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #959](https://github.com/bregmar/Kotodama/pull/959) · Fiesta · El barrio celebra las hazañas de la mesa
+
+Los diez barrios responden con una figura propia y los vecinos se giran hacia el protagonista. Una remontada tiene prioridad sobre la marca de la mesa. Un descubrimiento o un sello puede provocar un saludo breve.
+
+Queda para Claude validar la mezcla en altavoces de iPad al regresar de un minijuego. El ensayo de 250 regresos comprueba el lote único y la cola de avisos. [Pruebas y capturas](docs/revision/fiesta-ambiente461/README.md)
+
 ## 2026-12-29 · [PR #958](https://github.com/bregmar/Kotodama/pull/958) · Fiesta · Soltar filtros, sombras y repetición al suspender la partida
 
 En móvil se liberan los destinos de posproceso, las sombras regenerables y el vídeo efímero de la jugada antes de suspender una partida local. La escena de Chromium pasó de diez texturas en pausa a dos y volvió a diez cada vez durante 25 ciclos.
