@@ -2,7 +2,7 @@
 (() => {
   const G = K.games = K.games || {};
   const salidas = (s, k) => s.rev ? s.prv[k] : s.nodes[k].nx;
-  const precio = (s, k) => s.rev ? 0 : s.nodes[k].cost || 0;
+  const precio = (s, k, i) => s.rev || (i!=null && s.marks?.[k]?.i===i) ? 0 : s.nodes[k].cost || 0;
   // La marca de marea está en la entrada normal. En reversa la barrera
   // pasa al extremo opuesto y deja salir a quien ya estaba en el puente.
   const cerrado = (s, k) => {
@@ -30,7 +30,7 @@
     const cola = [[at, inicio]];
     for (const [a, prev] of cola) {
       for (const b of salidas(s, a)) {
-        const coste = prev.coste + precio(s, b);
+        const coste = prev.coste + precio(s, b, i);
         if (cerrado(s, b) || coste > dinero || coste >= (baratas[b]?.coste ?? Infinity)) continue;
         const ruta = { pasos: prev.pasos + 1, coste, camino: [...prev.camino, b] };
         baratas[b] = ruta;
@@ -129,7 +129,7 @@
     const tramo = ruta.camino.slice(0, n);
     return {
       parada: tramo[n - 1], quedan: opt.rem - n, despues: ruta.pasos - n,
-      coste: tramo.reduce((total, k) => total + precio(s,k), 0)
+      coste: tramo.reduce((total, k) => total + precio(s,k,opt.i??s.cur??0), 0)
     };
   }
 
@@ -189,6 +189,7 @@
     const color = k => !datos[k] ? bloqueo : datos[k].coste ? pago : libre;
     const nombre = k => {
       if (metas.includes(k)) return meta;
+      if (s.marks?.[k] && nodos[k].k==='fox')return s.marks[k].i===i?'Tu sello':'Casilla sellada';
       if (s.mec?.gold?.includes(k)) return 'Casilla dorada';
       if (nodos[k].k === 'mec') return G.FZ_MECA?.name?.(s,k) || 'Especial';
       if(nodos[k].k==='bev')return G.FZ_VIAJES?.pista(s,i)||'Especial';
@@ -242,7 +243,7 @@
       $('.fm-guia b').textContent = turno?.despues ? ayuda : rama ? rama.letter + ' · ' + (rama.senda?.nombre || rama.title) : 'Con tus fichas de ahora';
     }
     const info = () => {
-      const importe = ruta?.coste ?? precio(s,sel), marcado = s.marks?.[sel];
+      const importe = ruta?.coste ?? precio(s,sel,i), marcado = s.marks?.[sel];
       const final = cruce.filter(r => r.land === sel && (!ruta || r.path.every((k,j) => ruta.camino[j]===k)));
       const comunes = cruce.filter(r => r.land === sel);
       const turno = alcance(s, opt, ruta);
@@ -260,7 +261,7 @@
         turno?.despues ? 'Dado · ' + nombre(turno.parada) :
         turno?.quedan ? 'Sigues ' + pasos(turno.quedan) :
         turno ? 'Caes aquí' : ruta ? pasos(ruta.pasos) : 'No puedes pasar',
-        marcado && marcado.i !== i ? 'Sello rival' : quien,
+        marcado ? (marcado.i===i?'Tu sello':'Cobra '+s.pl[marcado.i].name) : quien,
         turno?.despues ? 'Luego ' + pasos(turno.despues) : ruta && importe ? 'Quedan ' + fichas(p.f - importe) : ''
       ].filter(Boolean).join(' · ');
       $('.fm-lectura strong').textContent = sel===at && cruce.length ? pasos(opt.rem) : estado;
@@ -329,8 +330,8 @@
         t.textContent=String(txt);
         if (fin.length) grupo.classList.add('fm-caida');
         if (!inicio) cifras.push({k,t,normal:txt,fin:!!fin.length});
-        if (destino || (precio(s,k) && k !== at) || cerrado(s,k) || k===luz?.verde) {
-          const sign = destino ? meta : k===luz?.verde ? 'Verde' : k===luz?.rojo ? 'Alto' : cerrado(s,k) ? 'Cerrado' : 'Peaje '+precio(s,k);
+        if (destino || (precio(s,k,i) && k !== at) || cerrado(s,k) || k===luz?.verde) {
+          const sign = destino ? meta : k===luz?.verde ? 'Verde' : k===luz?.rojo ? 'Alto' : cerrado(s,k) ? 'Cerrado' : 'Peaje '+precio(s,k,i);
           etiqueta(guias,grupo,k,sign,destino ? '#ffe3a5' : k===luz?.verde ? libre : k===luz?.rojo ? bloqueo : color(k));
         }
         return grupo;
@@ -410,9 +411,9 @@
         ruta=oferta.blocked ? null : {pasos:tramo.length,camino:tramo,coste:oferta.cost};
       } else if (local && previo>=0) {
         const tramo=camino.slice(1,previo+1);
-        ruta={pasos:previo,camino:tramo,coste:tramo.reduce((n,j)=>n+precio(s,j),0)};
+        ruta={pasos:previo,camino:tramo,coste:tramo.reduce((n,j)=>n+precio(s,j,i),0)};
       } else if (local && ruta && salidas(s,sel).includes(k) && !cerrado(s,k)) {
-        const coste=ruta.coste+precio(s,k);
+        const coste=ruta.coste+precio(s,k,i);
         falta=Math.max(0,coste-p.f);
         ruta=falta ? null : {pasos:ruta.pasos+1,camino:[...ruta.camino,k],coste};
       } else ruta=datos[k];
@@ -476,7 +477,7 @@
     if (presupuesto < 0 || !metas.length) return null;
     let mejor = null, empate = false;
     for (const salida of salidas(s, at)) {
-      const peaje = precio(s, salida);
+      const peaje = precio(s, salida, i);
       if (peaje > presupuesto || cerrado(s, salida)) continue;
       const visto = new Map([[at,0],[salida,peaje]]);
       const cola = [[salida,peaje,1]];
@@ -490,7 +491,7 @@
           continue;
         }
         for (const j of salidas(s,k)) {
-          const total = coste + precio(s,j);
+          const total = coste + precio(s,j,i);
           if (total > presupuesto || total >= (visto.get(j) ?? Infinity) || cerrado(s,j)) continue;
           visto.set(j,total);
           cola.push([j,total,pasos+1]);

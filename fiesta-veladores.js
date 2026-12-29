@@ -22,6 +22,39 @@ function liberar(sc){
   sc.traverse(m=>{if(m.geometry)cosas.add(m.geometry);if(m.material)cosas.add(m.material);});
   cosas.forEach(o=>o.dispose());
 }
+// Una superficie, sin copiar la pantalla ni crear una segunda cámara.
+// Las ondas concéntricas alcanzan el cerco de oro después de cada acierto.
+function lago(H){
+  const m=new H.ShaderMaterial({
+    uniforms:{t:{value:0},latido:{value:0}},
+    vertexShader:`varying vec2 punto;
+      void main(){
+        punto=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec2 punto;
+      uniform float t,latido;
+      void main(){
+        vec2 p=punto;
+        float r=length(p);
+        float a=sin(p.y*31.+t*2.2+p.x*3.5)+.62*sin(p.x*8.-p.y*19.-t*1.55);
+        float veta=sin(r*11.-t*3.+a*.18);
+        float seno=cos(p.x*3.21+1.7*a+p.y*1.6);
+        float reflejo=smoothstep(.7,1.,seno)*smoothstep(.04,1.,abs(p.x)*.7);
+        vec3 col=mix(vec3(.012,.069,.156),vec3(.025,.47,.52),.49+.19*veta+.083*a);
+        col+=vec3(1.,.58,.13)*reflejo*.7;
+        col+=vec3(.29,.79,.65)*smoothstep(.82,1.,veta)*(.37+latido);
+        col*=.34+.66*smoothstep(.25,1.33,r);
+        col=mix(col,vec3(1.,.64,.17),smoothstep(3.22,3.27,r));
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const disco=new H.Mesh(new H.CircleGeometry(3.31,64),m);
+  disco.scale.y=.88;disco.rotation.x=-Math.PI*.5;
+  disco.position.y=.36;
+  return disco;
+}
 function abrir(s,tipo) {
   const st=s.st,H=window.THREE,barra=st.host?.closest('#fzov');
   if(!barra||!H||!G.FZ_FX2||!G.FZ_BOARDS?.[s.bi]||st.render2||st.finTravesia||st.rescate||st.ahorro||localStorage.kFzTeatro==='0')return;
@@ -45,9 +78,11 @@ function abrir(s,tipo) {
       if(p)st.burst(p.clone().add(new H.Vector3(0,4.1,0)),['#ffcc4d','#fffbe5','#88edff'],32,{spd:3.6,g:3.7,size:.47,life:1750});
     }
     const j=st.upd.indexOf(paso);if(j!==-1)st.upd.splice(j,1);
+    visitante?.cerrar?.();
     liberar(sc);
   };
-  let actor,visitante,lluvia,escudo,chispa,tesoros,ataque=0,inverso=1;
+  const espejo=tipo==='guardian'&&id==='kinkakuji';
+  let agua,actor,visitante,lluvia,escudo,chispa,tesoros,ataque=0,inverso=1;
   function paso(_,dt){
     if(!dt||fin)return;
     t+=Math.min(dt,.06);eco=Math.max(0,eco-dt*1.7);
@@ -56,10 +91,11 @@ function abrir(s,tipo) {
     const a=st.cam.aspect;
     if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix();}
     const u=calma?0:t,golpe=calma?0:Math.sin(Math.PI*eco);
-    const distancia=Math.max(12.4,9.38/a)+.29*Math.cos(u*.56);
+    const entrada=calma?1:Math.min(1,u/1.1);
+    const distancia=Math.max(12.4,9.38/a)+.29*Math.cos(u*.56)+2.4*(1-entrada)**3-(tipo==='guardian'?.55*golpe:0);
     cam.position.set(.18*Math.sin(u*.61),2.6+golpe*.14,distancia);
-    const lado=a>=1.5&&innerHeight<=560;
-    cam.lookAt(lado?distancia*a*.176:0,lado?2.55:2.32-distancia*.085,0);
+    const lado=a>=1.5&&innerHeight<=560&&!(tipo==='guardian'&&st.finCuento);
+    cam.lookAt(lado?distancia*a*.176:0,lado?2.55:2.32-distancia*(tipo==='guardian'&&st.finCuento ? .032 : .085),0);
     const arco=Math.sin(u*1.67);
     if(visitante){
       if(escudo){
@@ -68,7 +104,12 @@ function abrir(s,tipo) {
         escudo.material.emissiveIntensity=(ataque===0?.22:.47)+golpe*.28;
       }
       G.FZ_DESPERTAR.saludar(visitante,id,u,1,modo===3?.53:golpe*.28);
-      actor.position.set(0,2.94+arco*.12-(modo===3?.56:0),.28-golpe*.82);
+      if(espejo){
+        actor.position.set(.104*arco,2.89+.066*arco+.115*golpe,.33-golpe*.36);
+        actor.rotation.y=.18*Math.sin(1.13*u+.52)+.082*inverso*golpe;
+        agua.material.uniforms.t.value=u;
+        agua.material.uniforms.latido.value=golpe;
+      }else actor.position.set(0,2.94+arco*.12-(modo===3?.56:0),.28-golpe*.82);
       actor.scale.setScalar(id==='katsuoji'?1.11:1.31);
       alas.forEach((o,i)=>{
         o.position.y=2.37+.12*arco+(modo===1?.35:0)+golpe*.55;
@@ -123,7 +164,11 @@ function abrir(s,tipo) {
     luna.add('sph',2.8,4.75,-7,4,4,.18,marfil);
     poner(luna,0,0,0,.3);poner(tarima);poner(prado);
     if(tipo==='guardian'){
-      visitante=G.FZ_DESPERTAR.espiritu(id);
+      visitante=G.FZ_DESPERTAR.espiritu(id,st);
+      if(espejo){
+        agua=lago(H);
+        sc.add(agua);
+      }
       actor=visitante.raiz;sc.add(actor);
       const corona=B();
       for(let i=0;i<24;i++){
@@ -140,7 +185,7 @@ function abrir(s,tipo) {
       chispa=poner(marcas,0,2.7,-1.26,.3);
       escudo=poner(corona,0,2.7,0,.25);
       escudo.geometry.translate(0,-2.7,0);
-      for(const d of [-1,1]){
+      if(!espejo)for(const d of [-1,1]){
         const mano=B().add('sph',0,.02,0,1.12,1.13,1.03,piel);
         for(let i=0;i<3;i++)mano.add('sph',-.34+i*.34,.28,.36,.41,.53,.51,piel);
         mano.add('sph',-.41*d,-.01,.43,.46,.65,.42,piel);
@@ -219,7 +264,7 @@ function abrir(s,tipo) {
     const show={nombre,cerrar,ataque(k,color,j){
       ataque=k;inverso=j?-1:1;
       escudo?.material.emissive.setHex(color);
-    },actualizar(k,n=0){modo=k;eco=1;estrellas=k===3;
+    },actualizar(k,n=0){modo=k;visitante?.pulso?.(k);eco=1;estrellas=k===3;
       cintas.forEach((o,i)=>{o.visible=i<n;sellos[i].forEach((m,j)=>m.visible=j===s.mec.feria.firmas[i]);o.scale.setScalar(estrellas&&i===s.mec.feria.estrella?1.26:1);});}};
     vivos.set(s,show);
     return show;

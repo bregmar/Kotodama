@@ -1087,6 +1087,10 @@ const encuentro = (panel, lista, vista, TH) => {
       if(a.u.flyer)a.u.hold=a.postura;
     }
   };
+  // Los dos compañeros fijan la palma antes de la palmada. Cada uno
+  // recupera la mirada a su ritmo, incluso si hay un tercero en el centro.
+  const miradas=actores.map(a=>/^(samurai|monje|buda|zumian|hakuryu)$/.test(a.u.pj)?.105:
+    /^(neko|kitsune|fenix|kappa)$/.test(a.u.pj)?.025:.062);
   let inicio=false, golpe=false;
   const pintar=t=>{
     if(t>1.42)return false;
@@ -1114,9 +1118,14 @@ const encuentro = (panel, lista, vista, TH) => {
     tabla(424,47,'#e56c4410',1);
     foco(460,257,300,'#ffb75575');
     if(!solo)lazosEquipo(ctx,t,actores,eco,junto);
-    for(const a of actores){
-      a.u.gaze=.19*toque-.34*apoyo-.31*venia(t,a.lado);
-      if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t),venia(t,a.lado),eco);
+    for(let j=0;j<actores.length;j++){
+      const a=actores[j],u=t-miradas[j],baja=venia(t,a.lado),junta=abrazo(t);
+      const busca=cuenta(.16,.39,u)-cuenta(.39,.52,t);
+      const asiente=cuenta(.72,.86,u)-cuenta(.86,1.03,u);
+      const vuelve=cuenta(1.03,1.17,u)-cuenta(1.17,1.31,u);
+      a.u.gaze=.19*toque-.34*apoyo-.31*baja+(solo?0:
+        (-.09*busca-.106*asiente+.082*vuelve)*(1-junta)*(1-baja));
+      if(!solo)a.u.saludoEquipo?.(t,a.lado,junta,baja,eco,miradas[j]);
     }
     if(conjunto){
       let iniciadas=0;

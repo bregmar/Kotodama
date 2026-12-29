@@ -71,81 +71,296 @@ function retrato(k,huevo=false){
   return '<svg viewBox="-83 -72 166 143" aria-hidden="true" class="fc-retrato">'+defs+'<ellipse cx="0" cy="57" rx="48" ry="8" fill="#241336" opacity=".4"/><g class="fc-nido">'+alas+
     '<g stroke="'+linea+'" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">'+(huevo?cascaron:cara)+'</g></g></svg>';
 }
-// Un acompañante visible por turno. Las piezas rígidas se agrupan por
-// material y movimiento, sin crear geometría ni vectores a cada fotograma.
-// Referencias fuera del guardado, también si se abandona con la cámara activa.
+// Taller de figuras. Los anillos dibujan el perfil de cada volumen y el color
+// por vértice simula el baño de luz del farol. La cámara del nido y el tablero
+// comparten el modelo sin luces nuevas, mapas de textura ni animación de piel.
+const ladosNido=[-1,1],tau=Math.PI*2;
+const suave=x=>{const u=Math.max(0,Math.min(1,x));return u*u*(3-2*u);};
+function tallerNido(H){
+  const mat=new H.MeshBasicMaterial({vertexColors:true,side:H.DoubleSide,toneMapped:false});
+  const grupo=(padre,x=0,y=0,z=0)=>{
+    const g=new H.Group();padre.add(g);g.position.set(x,y,z);return g;
+  };
+  function piezas(padre,x=0,y=0,z=0){
+    const p=[],rgb=[],ind=[];
+    const V=H.Vector3,c=new H.Color(),n=new V(),u=new V(),v=new V();
+    function parche(nx,ny,col,evalua){
+      const base=p.length/3;
+      // Construir la cuadrícula una vez. El cierre duplicado permite
+      // cambiar de tono en el borde de las plumas sin costuras negras.
+      for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+        const a=j/ny,b=i/nx,[x,y,z]=evalua(a,b);
+        p.push(x,y,z);
+        if(i&&j){
+          const h=base+j*(nx+1)+i;
+          ind.push(h-nx-2,h-nx-1,h,h-nx-2,h,h-1);
+        }
+      }
+      const punto=(i,j)=>3*(base+j*(nx+1)+i);
+      for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+        const k=punto(i,j),a=punto(Math.max(i-1,0),j),b=punto(Math.min(i+1,nx),j),
+          l=punto(i,Math.max(j-1,0)),r=punto(i,Math.min(j+1,ny));
+        u.set(p[b]-p[a],p[b+1]-p[a+1],p[b+2]-p[a+2]);
+        v.set(p[r]-p[l],p[r+1]-p[l+1],p[r+2]-p[l+2]);
+        n.crossVectors(u,v).normalize();
+        const luz=.38+.68*Math.max(0,.64*n.y+.65*n.z-.41*n.x)+.27*(1-Math.abs(n.z));
+        c.set(typeof col==='function'?col(j/ny,i/nx):col);
+        rgb.push(c.r*luz,c.g*luz,c.b*(luz+.09*(1-luz)));
+      }
+    }
+    // Perfil, del mentón a la coronilla. [altura, radio x, radio z, centro x, centro z].
+    function perfil(col,filas,n=22){
+      parche(n,filas.length-1,col,(a,b)=>{
+        const [h,w,d,cx=0,cz=0]=filas[Math.round(a*(filas.length-1))];
+        return [cx+w*Math.sin(b*tau),h,cz+d*Math.cos(b*tau)];
+      });
+    }
+    function oval(col,x,y,z,w,h,d,r=0,n=10){
+      const co=Math.cos(r),si=Math.sin(r);
+      parche(n,Math.max(5,Math.floor(n*.55)),col,(a,b)=>{
+        const f=(a-.5)*Math.PI*.998,q=Math.cos(f),dx=w*q*Math.sin(tau*b),dy=h*Math.sin(f);
+        return [x+co*dx-si*dy,y+si*dx+co*dy,z+d*q*Math.cos(tau*b)];
+      });
+    }
+    // Tubo curvo de grosor variable. El trayecto discurre en el plano XY.
+    function arco(col,puntos,relieve=1){
+      parche(8,puntos.length-1,col,(a,b)=>{
+        const j=Math.round(a*(puntos.length-1)),[x,y,z,r]=puntos[j],
+          ant=puntos[Math.max(0,j-1)],sig=puntos[Math.min(j+1,puntos.length-1)],
+          ang=Math.atan2(sig[1]-ant[1],sig[0]-ant[0]),s=r*Math.sin(tau*b);
+        return [x+s*Math.sin(ang),y-s*Math.cos(ang),z+r*relieve*Math.cos(tau*b)];
+      });
+    }
+    function unir(){
+      const g=new H.BufferGeometry();
+      g.setAttribute('position',new H.Float32BufferAttribute(p,3));
+      g.setAttribute('color',new H.Float32BufferAttribute(rgb,3));
+      g.setIndex(ind);
+      const m=new H.Mesh(g,mat);
+      m.position.set(x,y,z);padre.add(m);return m;
+    }
+    return {parche,perfil,oval,arco,unir};
+  }
+  return {piezas,grupo};
+}
+function figuraNido(H,k,lazo){
+  const {piezas,grupo}=tallerNido(H),raiz=new H.Group(),cabeza=grupo(raiz,0,.28,.05);
+  const manto=[0xff592b,0x22c5b8,0xffad23][k],base=[0xc93132,0x106a87,0xe67a19][k];
+  const marfil=0xfff4d8,negro=0x261935,oro=0xffcb49,rosa=0xff827c,rojo=0xcc2444;
+  const cara=piezas(cabeza),iris=piezas(cabeza,0,.006,0),torso=piezas(raiz);
+  const orejas=[],patas=[],alas=[];
+  // Una cabeza de frente ancha, ceja baja y mejillas más anchas que la sien.
+  cara.perfil(a=>a<.21?base:manto,[
+    [-.55,.02,.02],[-.51,.29,.25],[-.423,.516,.408],[-.32,.632,.51],[-.2,.697,.567],
+    [-.04,.707,.59],[.12,.68,.57],[.27,.632,.505],[.412,.536,.416],
+    [.506,.396,.306],[.565,.245,.197],[.589,.01,.01]
+  ],32);
+  // Dos lóbulos que se tocan sobre el hocico. La arista del antifaz
+  // sube hacia cada ceja, sin usar láminas transparentes.
+  cara.oval(marfil,0,-.189,.378,.585,.313,.263,0,26);
+  for(const d of ladosNido){
+    cara.oval(marfil,d*.225,-.037,.433,.315,.306,.205,d*.21,22);
+    cara.oval(rosa,d*.418,-.176,.559,.098,.054,.035,-d*.19,14);
+    cara.oval(0xffd4aa,d*.416-.024,-.161,.592,.024,.01,.009);
+    cara.arco(base,[[d*.147,.288,.526,.003],[d*.205,.318,.51,.017],[d*.269,.303,.49,.004]]);
+    iris.oval(negro,d*.244,0,.628,.109,.146,.053,0,18);
+    iris.oval([0xbc4637,0x336f93,0x955338][k],d*.244,-.042,.667,.078,.086,.019,0,14);
+    iris.oval(negro,d*.244,.013,.679,.071,.089,.022,0,14);
+    iris.oval(0xffffff,d*.244-.029,.058,.698,.041,.045,.014,0,12);
+    iris.oval(0xfff9d5,d*.244+.041,-.061,.684,.02,.018,.011);
+    // Plumitas en forma de abanico con bisel dorado.
+    const ala=piezas(raiz,d*.37,-.31,-.115);
+    for(let j=0;j<3;j++){
+      const a=.77-.27*j,r=.68-j*.064;
+      const pluma=(x,w)=>[d*x*Math.cos(a),x*Math.sin(a),.046*j,w];
+      ala.arco(u=>u>.74?0xffda81:marfil,[pluma(0,.057),pluma(.22,.113),pluma(.77*r,.092),pluma(r,.011)],.71);
+    }
+    ala.oval(marfil,d*.124,.098,.103,.22,.117,.083,d*.63);
+    alas.push(ala.unir());
+    const pie=piezas(raiz,.216*d,-.64,.033);
+    pie.oval(k===2?0xf57a26:base,0,-.07,.079,.156,.113,.202,d*.22,14);
+    pie.oval(k===2?oro:marfil,0,-.04,.206,.136,.09,.105,d*.23);
+    patas.push(pie.unir());
+    if(k!==2){
+      const oreja=piezas(cabeza,d*.466,.363,-.016);
+      if(k===1){
+        oreja.oval(base,0,0,-.024,.243,.23,.134,0,18);
+        oreja.oval(manto,d*.018,.018,.024,.215,.208,.123,0,16);
+        oreja.oval(0x82415b,d*.02,.019,.115,.143,.134,.057,0,14);
+        oreja.oval(0xffac99,d*.037,-.023,.165,.084,.069,.021);
+      }else{
+        oreja.arco(manto,[[-d*.032,-.11,0,.214],[d*.051,.098,0,.182],[d*.11,.247,-.036,.118],[d*.128,.413,-.072,.013]],.8);
+        oreja.arco(oro,[[0,.017,.121,.101],[d*.048,.131,.108,.078],[d*.097,.286,.027,.008]],.45);
+      }
+      orejas.push(oreja.unir());
+    }
+  }
+  if(k===0){
+    cara.arco(0xff6c29,[[-.09,.39,.125,.277],[.028,.643,.096,.205],[.099,.789,.055,.129],[.079,.91,.015,.063],[.035,1,-.023,.002]]);
+    cara.arco(oro,[[-.06,.438,.375,.113],[.045,.6,.278,.102],[.09,.753,.18,.044],[.081,.846,.108,.005]],.81);
+    cara.oval(0x67233c,0,-.159,.635,.113,.099,.048,0,14);
+    cara.oval(0xfe7898,0,-.202,.669,.07,.047,.018,0,12);
+  }else if(k===1){
+    for(const d of ladosNido){
+      cara.arco(negro,[[0,-.136,.657,.011],[d*.048,-.165,.66,.018],[d*.093,-.164,.65,.014],[d*.129,-.14,.639,.004]]);
+      for(let j=0;j<2;j++)cara.arco(base,[[d*.47,-.132-j*.077,.564,.014],[d*.584,-.112-j*.099,.53,.015],[d*.712,-.092-j*.129,.459,.003]]);
+    }
+    cara.oval(negro,0,-.096,.659,.076,.054,.045,0,14);
+    cara.oval(0xe9cfb9,-.017,-.079,.701,.023,.011,.007);
+  }else{
+    cara.oval(0xec6819,0,-.169,.652,.109,.089,.115);
+    cara.oval(0xffca3d,0,-.117,.688,.14,.072,.134,0,16);
+    for(const d of ladosNido){
+      const hoja=piezas(cabeza,0,.54,0);
+      hoja.arco(d===1?0x83ce34:0x1d9b62,[[0,0,0,.03],[.145*d,.16,.04,.1],[.298*d,.229,.07,.126],[.446*d,.265,.041,.091],[.621*d,.264,0,.001]],.56);
+      hoja.arco(0xb6ef65,[[0,0,.031,.009],[.148*d,.131,.109,.015],[.319*d,.219,.135,.012],[.487*d,.251,.093,.002]]);
+      orejas.push(hoja.unir());
+    }
+  }
+  for(const d of ladosNido)cara.oval(k===1?base:0xffed83,d*.042,.339,.489,.086,.037,.046,d*.81);
+  // Bufanda anudada, medallón de latón y dos patitas que sujetan la cinta.
+  torso.perfil(a=>a<.32?base:manto,[[-.752,.025,.025],[-.687,.24,.207],[-.52,.372,.299],[-.323,.413,.361],[-.17,.378,.32],[-.044,.27,.25],[0,.05,.05]],18);
+  torso.oval(marfil,0,-.46,.238,.318,.235,.11,0,16);
+  torso.oval(rojo,0,-.247,.058,.44,.123,.386,0,20);
+  for(const d of ladosNido){
+    torso.oval(manto,d*.349,-.37,.218,.145,.167,.149,-d*.42);
+    torso.oval(marfil,d*.286,-.414,.305,.128,.13,.124,-d*.42,14);
+    if(lazo)torso.oval(oro,d*.157,-.302,.46,.171,.1,.07,d*.48,14);
+  }
+  torso.oval(oro,0,-.344,.438,.126,.13,.11,0,16);
+  torso.oval(0xfffaad,-.039,-.291,.532,.038,.025,.012);
+  torso.oval(0x903c33,0,-.401,.534,.028,.043,.018);
+  const cola=piezas(raiz,.23,-.53,-.183);
+  cola.arco(u=>u>.6?(k===2?0x9adf51:marfil):manto,[[0,0,0,.086],[.233,-.042,-.098,.112],[.417,.038,-.172,.144],[.51,.171,-.259,.094],[.499,.322,-.329,.005]]);
+  const rabo=cola.unir(),ojos=iris.unir();
+  torso.unir();cara.unir();
+  const sin=Math.sin;
+  return {raiz,animar(t,festejo,marcha,quieto){
+    const ritmo=t*(k===0?2.9:k===1?2.22:3.31),b=quieto?0:sin(ritmo);
+    cabeza.rotation.z=quieto?0:.062*b+.188*sin(festejo*Math.PI*2);
+    cabeza.rotation.y=quieto?0:.13*sin(ritmo*.53)+.16*marcha;
+    cabeza.rotation.x=quieto?0:-.052*sin(ritmo+.8)-.125*festejo;
+    ojos.scale.y=quieto?1:1-.94*Math.max(0,1-Math.abs(t%(3.2+.25*k)-1.92)/.106);
+    rabo.rotation.z=.14+.39*b+.13*marcha;
+    for(let j=0;j<2;j++){
+      const d=j*2-1;
+      alas[j].rotation.z=d*(quieto ? .12 : .09+.295*sin(ritmo*3.3)+.105*festejo);
+      patas[j].rotation.x=quieto?0:d*(.16+.3*Math.abs(marcha))*sin(ritmo*1.8);
+      orejas[j].rotation.z=d*(quieto?0:.064*sin(ritmo*1.36+j*.36)+.16*festejo);
+    }
+  }};
+}
+function cascaronNido(H,k,partido){
+  const grupo=new H.Group(),{piezas}=tallerNido(H),ceramica=[0xff6743,0x1bc4b8,0xffb32a][k];
+  for(const d of ladosNido){
+    const a=piezas(grupo);
+    // Los bordes de ambas cáscaras coinciden diente por diente.
+    a.parche(32,12,(u,v)=>d<0&&u>.08?u<.21?0xffd16d:ceramica:0xfff6d9,(u,v)=>{
+      const pico=(Math.round(v*32)%4-2),borde=(Math.abs(pico)-1)*.134;
+      const theta=d*Math.PI*.5*(d<0?1-u:u)+borde*(d<0?u:1-u),y=Math.sin(theta),r=.68*(1-.14*y)*Math.cos(theta);
+      return [r*Math.sin(tau*v),.9*y,r*Math.cos(tau*v)];
+    });
+    for(let j=0;j<6;j++){
+      const ang=j*tau/6;
+      a.oval(d<0?0xffedaa:ceramica,.65*Math.sin(ang),d<0?-.369:.234,.65*Math.cos(ang),.059,.062,.054);
+    }
+    if(d>0&&partido){
+      const estilo=0xb76057;
+      a.arco(estilo,[[-.073,-.01,.679,.027],[.035,.131,.657,.021],[-.012,.24,.625,.022],[.083,.374,.572,.003]]);
+    }
+    a.unir();
+  }
+  return grupo;
+}
+function retirarNido(g){
+  const recursos=new Set();
+  g.traverse(o=>{if(o.geometry)recursos.add(o.geometry);if(o.material)recursos.add(o.material);});
+  for(const x of recursos)x.dispose();
+}
+// El tablero conserva una sola mascota visible, la de quien juega. El
+// movimiento sigue al hombro libre, con retraso de vuelo y corrección si una
+// ficha vecina se cruza o si la cámara se acerca en vertical.
 const montados=new WeakMap();
 function montar(s,i=s.cur??s.mec.cuentos?.nido?.i){
   if(!s.mec?.cuentos?.nido)return;
-  const st=s.st,e=companero(s,i),B=G.FZ_FX2?.B;
+  const st=s.st,e=companero(s,i),H=window.THREE;
   const cache=montados.get(st)||new Map();
   if(!montados.has(st))montados.set(st,cache);
   cache.actual=i;
-  if(!B||!e||!s.board||!st.cam||!s.pl[e.i]?.obj||st.ahorro||st.rescate)return;
-  const lazo=e.fase===2&&(e.lazo||!!perfil(s,s.pl[i])?.fiesta?.lazos?.includes(e.tipo));
-  if(cache.get(i)?.fase===e.fase&&cache.get(i).lazo===lazo)return;
+  if(!H||!e||!s.board||!st.cam||!s.pl[e.i]?.obj||st.ahorro||st.rescate||localStorage.kFzMascotas==='0')return;
+  const k=e.tipo,lazo=e.fase===2&&(e.lazo||!!perfil(s,s.pl[i])?.fiesta?.lazos?.includes(k));
+  if(cache.get(i)?.fase===e.fase&&cache.get(i).tipo===k&&cache.get(i).lazo===lazo)return;
   cache.get(i)?.fin();
-  const H=window.THREE, g=new H.Group(),b=B(),a=B(),o=B(),k=e.tipo,base=[0xff7351,0x49d9ca,0xf8b64d][k],marfil=0xffefc5;
-  if(e.fase<2){
-    b.add('sph',0,0,0,.85,1.1,.85,marfil).add('tor',0,-.32,0,.78,.78,.32,0xf2953e,0,Math.PI/2);
-    for(let j=0;j<6;j++)b.add('sph',.39*Math.cos(j*1.047),-.08,.39*Math.sin(j*1.047),.14,.16,.14,j%2?base:0xe87549);
-    if(e.fase===1)b.add('ico',0,.16,.41,.22,.26,.12,base);
-  }else{
-    b.add('sph',0,.05,0,1.27,1.13,1.12,base).add('sph',0,-.04,.21,1.11,.91,.87,marfil)
-     .add('sph',0,-.17,.65,.13,.075,.06,0x642334).add('sph',0,-.22,.637,.078,.063,.043,0xfe7084);
-    for(const d of [-1,1]){
-      o.add('sph',.209*d,0,.612,.163,.228,.095,0x291831).add('sph',.208*d-.022,.046,.652,.068,.077,.032,0xffffff)
-       .add('sph',.22*d,-.055,.652,.032,.034,.022,0xffffce);
-      b.add('sph',.35*d,-.129,.535,.147,.084,.089,0xf27a76).add('sph',.184*d,-.43,.18,.29,.17,.39,0xf78a46)
-       .add('sph',.346*d,-.349,.39,.224,.27,.207,marfil,0,0,d*-.47);
-      if(k===1)b.add('sph',d*.47,.43,0,.32,.34,.22,base).add('sph',d*.47,.43,.08,.22,.24,.17,0xa7624a);
-      else if(k===2)b.add('sph',d*.19,.72,0,.58,.21,.22,0x73b853,0,0,d*.54);
-      else b.add('cone',d*.25,.54,0,.35,.59,.3,0xff6536,0,0,-d*.28);
-    }
-    if(k===0)b.add('cone',.02,.66,.01,.42,.75,.32,0xffad34,0,0,-.25).add('ico',0,.4,.46,.117,.17,.1,0xfff572);
-    if(k===1)b.add('sph',0,-.113,.65,.135,.083,.08,0x371534);
-    if(k===2)b.add('cone',0,-.143,.65,.20,.11,.129,0xf8aa3c,0,1.8);
-    if(lazo)for(const d of [-1,1]){
-      b.add('ico',.15*d,-.392,.49,.28,.19,.18,0xffc43b,0,0,d*.38)
-       .add('box',d*.082,-.53,.465,.088,.21,.034,0xff8e26,0,0,d*.34);
-    }
-    b.add('sph',0,-.429,.395,.24,.17,.18,0xa53643).add('sph',0,-.458,.466,.139,.146,.158,0xffc847);
-  }
-  for(const d of [-1,1]){
-    for(let j=0;j<3;j++)a.add('sph',d*(.62+j*.056),-.09+.086*j,-.05,.43,.124,.267,0xfff4d7,0,0,d*(.14+j*.24));
-  }
-  const cuerpo=b.mesh({cast:false}),alas=a.mesh({cast:false}),ojos=e.fase===2?o.mesh({cast:false}):null;
-  g.add(cuerpo,alas);if(ojos)g.add(ojos);s.board.add(g);
-  const lento=leve(s),p=s.pl[e.i].obj, v=new H.Vector3(),lateral=new H.Vector3();
-  let reloj=0,inicio=true,salto=0;
+  const modelo=e.fase===2?figuraNido(H,k,lazo):null,g=modelo?.raiz||cascaronNido(H,k,e.fase===1);
+  g.name='Nido · '+nombres[k];s.board.add(g);
+  const lento=leve(s)||localStorage.kFzCam==='0',p=s.pl[i].obj,v=new H.Vector3(),derecha=new H.Vector3(),arriba=new H.Vector3();
+  const anterior=p.position.clone(),dist=new H.Vector3();
+  let reloj=0,inicio=true,salto=0,lado=-1,sentido=0,volando=0;
   function paso(_,dt){
-    if(st.dead||st.ahorro||st.rescate||!g.parent){fin();return;}
-    g.visible=cache.actual===i&&st.s===s.board&&!st.render2&&p.visible&&!s.pl[e.i].out&&!p.userData.ride;
+    if(st.dead||st.ahorro||st.rescate||!g.parent||localStorage.kFzMascotas==='0'){fin();return;}
+    g.visible=cache.actual===i&&st.s===s.board&&!st.render2&&p.visible&&!s.pl[i].out&&!st.free;
     if(!g.visible){inicio=true;return;}
-    reloj+=dt||0;
-    salto=Math.max(0,salto-(dt||0)*1.5);
-    const gozo=lento?0:Math.sin(salto*Math.PI);
-    lateral.set(1,0,0).applyQuaternion(st.cam.quaternion);
-    v.copy(p.position).addScaledVector(lateral,-.79);
-    v.y+=(p.userData.h||1.4)*.92+.2+gozo*.32+(lento?0:.085*Math.sin(reloj*(3+k*.5)));
-    if(inicio||g.position.distanceTo(v)>2.35)g.position.copy(v);
-    else g.position.lerp(v,1-Math.exp(-(dt||0)*10));
+    const t=Math.min(.07,Math.max(0,dt||0));
+    reloj+=t;salto=Math.max(0,salto-t*1.1);
+    const gozo=lento?0:Math.sin(salto*Math.PI),h=p.userData.h||1.4;
+    derecha.set(1,0,0).applyQuaternion(st.cam.quaternion);
+    arriba.set(0,1,0).applyQuaternion(st.cam.quaternion);
+    const radio=(p.userData.flyer ? .82 : .54)*h;
+    const ancho=Math.max(.1,p.position.distanceTo(st.cam.position)*Math.tan(st.cam.fov*Math.PI/360)*st.cam.aspect);
+    // La distancia útil se expresa en coordenadas de la cámara. Cuando
+    // el plano es estrecho, preferir el hueco superior al lado cortado.
+    const dx=dist.subVectors(p.position,st.cam.position).dot(derecha);
+    let izq=ancho+dx,der=ancho-dx;
+    for(const q of s.pl){
+      if(q.obj===p||!q.obj?.visible||q.out)continue;
+      dist.subVectors(q.obj.position,p.position);
+      const x=dist.dot(derecha),y=dist.dot(arriba);
+      if(Math.abs(y)>.96*h||Math.abs(x)<.01)continue;
+      const hueco=Math.abs(x)-.42*(q.obj.userData.h||1.4);
+      if(x<0)izq=Math.min(izq,hueco);else der=Math.min(der,hueco);
+    }
+    const margen=radio+.94, espacio=lado<0?izq:der;
+    if(espacio<margen&&(lado<0?der:izq)>espacio+.36)lado=-lado;
+    const estrecho=Math.max(0,Math.min(1,(margen-Math.max(izq,der))/.9));
+    const escala=(modelo ? .426 : .36)*(1-estrecho*.25);
+    v.copy(p.position);
+    v.y+=h*(.61+.29*estrecho)+.12;
+    const punto=Math.max(.41,Math.min(radio+.44,(lado<0?ancho+dx:ancho-dx)-escala*.99));
+    v.addScaledVector(derecha,punto*lado);
+    v.addScaledVector(arriba,(lento?0:.073*Math.sin(reloj*(3+k*.5)))+gozo*.236);
+    // El seguimiento se detiene en teletransportes. En pasos normales
+    // orienta cabeza y alas hacia la marcha sin dejar atrás a la mascota.
+    const viaje=dist.subVectors(p.position,anterior),saltoLargo=viaje.lengthSq()>4;
+    anterior.copy(p.position);
+    if(inicio||saltoLargo){
+      g.position.copy(v);sentido=volando=0;
+    }else{
+      const factor=1-Math.exp(-t*9);
+      sentido+=(Math.max(-1,Math.min(1,viaje.dot(derecha)*15))-sentido)*factor;
+      volando+=(Math.min(1,viaje.length()*15)-volando)*factor;
+      const x=dist.subVectors(g.position,p.position).dot(derecha);
+      if(Math.abs(x)<punto*.72)v.addScaledVector(arriba,.84*(1-Math.abs(x)/(punto*.72)));
+      g.position.lerp(v,1-Math.exp(-t*13));
+    }
     inicio=false;
     g.quaternion.copy(st.cam.quaternion);
-    g.rotateZ(lento?0:Math.sin(reloj*3.1)*.08);
-    g.scale.setScalar(e.fase===2?.54:.43);
-    alas.rotation.x=lento?0:Math.sin(reloj*(12-k)+gozo)*.60;
-    g.rotateY(lento?0:.155+.125*Math.sin(reloj*2.3)+gozo*.35);
-    if(ojos)ojos.scale.y=lento?1:1-.94*Math.max(0,1-Math.abs(reloj%(3.4+.39*k)-2.4)/.11);
+    g.scale.setScalar(escala);
+    if(!lento){
+      g.rotateZ(.054*Math.sin(reloj*3.1)-.14*sentido);
+      g.rotateY(-.24*lado+.24*sentido+.05*Math.sin(reloj*2.3));
+      g.rotateX(.165*volando-.13*gozo);
+    }
+    modelo?.animar(reloj,gozo,sentido,lento);
   }
   function fin(){
     const j=st.upd.indexOf(paso);if(j>=0)st.upd.splice(j,1);
-    s.board.remove(g);
-    for(const o of g.children){o.geometry.dispose();o.material.dispose();}
-    cache.delete(i);
+    s.board.remove(g);retirarNido(g);cache.delete(i);
   }
-  st.upd.push(paso);cache.set(i,{fase:e.fase,lazo,fin,salto(){salto=1;}});paso(0,0);
+  st.upd.push(paso);
+  cache.set(i,{fase:e.fase,tipo:k,lazo,fin,salto(){salto=1;}});
+  paso(0,0);
 }
+
 function especie(p,e){
   const v=p.sx||{},a=e.base;
   // El cuidado da la ventaja inicial. Dos experiencias distintas aún pueden cambiarla.
@@ -163,7 +378,7 @@ async function lamina(A,arte,nombre,txt,ms=2260){
 const camada=c=>c?.nido?[c.nido,...(c.otros||[])]:[];
 const sale=s=>Math.min(6,s.rounds-1);
 const cupo=s=>s.rounds>=15?2:1;
-const talentos=['+1 paso al sacar 1 o 2 con un dado','+1 ficha en azul o pierde 1 menos en roja','1 ficha menos en tienda o sello a precio normal'];
+const talentos=['Si sacas 1 o 2 con un solo dado, avanzas 1 paso más','En azul ganas 2 fichas. En roja pierdes 2 en vez de 3','Ahorras 1 ficha en la tienda o al comprar un sello sin rebaja'];
 const semilla=['Ganar minijuegos','Eventos y atajos','Caer en azules'];
 function perfil(s,p){
   if(s.mec.cuentos?.remota||!p.pid||s.pl.some(q=>q.dev!=null)||!K.fichas||!K.save)return;
@@ -207,7 +422,7 @@ async function nido(A,c){
     const p=s.pl[i],v=p.sx||{},jugador=A.human(i);
     const q=jugador&&perfil(s,p),vistos=coleccion(q);
     s.who=i;
-    const aviso=vistos.length===3?'Elige a un amigo para esta partida.':'Elige un huevo y ayúdalo con tus acciones. Puede nacer otro amigo.';
+    const aviso=vistos.length===3?'Elige a un amigo para esta partida.':'Elige un huevo. Lo que hagas influye en quién nacerá.';
     const k=jugador?await A.ask('<h3>'+A.esc(p.name)+' · Tu nido</h3><p>'+aviso+'</p>'+
       '<div class="fc-regla">'+(q?'Colección '+vistos.length+'/3 · ':'')+'Ayuda desde la ronda '+sale(s)+' · '+(cupo(s)===1?'1 sola vez':'2 veces, con 6 rondas de descanso')+'</div>',
       [0,1,2].map(j=>fichaNido(j,vistos.includes(j))).concat('Jugar sin compañía'),[],clase+' fc-elegir'):(s.bi+i)%3;
@@ -218,6 +433,125 @@ async function nido(A,c){
   c.nido=crias.shift();c.otros=crias;
   montar(s,primero);sonido()?.chime?.();
 }
+// Revelación en el mismo contexto WebGL. El paisaje de papel se pinta una
+// vez. Las cáscaras, el animal y los motivos del premio sí tienen volumen.
+function cuna(A,jugadores,regla){
+  const s=A.S,st=s.st,H=window.THREE,marco=st.host?.closest?.('#fzov');
+  if(!H||!marco||!st.r||!st.cam||!G.FZK?.canvasTex||st.ahorro||st.rescate||st.dead||
+    st.s!==s.board||st.render2||st.finCuento||localStorage.kFzMascotas==='0'||localStorage.kCine==='0'||localStorage.kFzCam==='0')return;
+  const mundo=new H.Scene(),cam=new H.PerspectiveCamera(33,1,.1,24);
+  const quieto=leve(s),n=jugadores.length,orb=st.orbOn;
+  const {piezas,grupo}=tallerNido(H),fila=[],brillos=[];
+  let reloj=0,cartel,fin=false,salir,activado=false;
+  const cierre=new Promise(r=>salir=r);
+  function cerrar(){
+    if(fin)return;
+    fin=true;salir();cartel?.remove();
+    if(st.finCuento===cerrar)delete st.finCuento;
+    const j=st.upd.indexOf(paso);if(j>=0)st.upd.splice(j,1);
+    if(st.render2===pintar)st.render2=null;
+    if(activado){st.orbOn=orb;marco.classList.remove('fz-en-isla');}
+    mundo.background?.dispose?.();retirarNido(mundo);
+  }
+  function paisaje(ctx,w,h){
+    const cielo=ctx.createLinearGradient(0,0,0,h);
+    for(const [u,c] of [[0,'#161531'],[.36,'#5e398a'],[.64,'#de657b'],[.71,'#f9bd82'],[.92,'#452866'],[1,'#151535']])cielo.addColorStop(u,c);
+    ctx.fillStyle=cielo;ctx.fillRect(0,0,w,h);
+    const luna=ctx.createRadialGradient(w*.5,h*.454,0,w*.5,h*.454,h*.39);
+    luna.addColorStop(0,'#fff2bf');luna.addColorStop(.39,'#ffc987ab');luna.addColorStop(1,'#f98fb400');
+    ctx.fillStyle=luna;ctx.fillRect(0,0,w,h);
+    for(let j=0;j<108;j++){
+      const x=(j*139)%w,y=j*j*11%(h*.57),r=1+j%3;
+      ctx.fillStyle=j%3?'#fff2bea1':'#ffe2886d';
+      ctx.beginPath();ctx.arc(x,y,r*.68,0,tau);ctx.fill();
+    }
+    for(let j=0;j<3;j++){
+      ctx.fillStyle=['#9b4576','#6f3473','#422459'][j];
+      const y=h*(.548+.056*j);
+      ctx.beginPath();ctx.moveTo(0,y);
+      for(let i=0;i<=32;i++)ctx.lineTo(w*i/32,y-33*Math.cos(i*.37+j*.359)-11*Math.cos(i*1.52+j));
+      ctx.lineTo(w,h*.7);ctx.lineTo(0,h*.7);ctx.fill();
+    }
+    for(let j=0;j<172;j++){
+      const x=(j*149)%w,y=.702*h+j*21%(h*.294);
+      ctx.fillStyle=j%2?'#ffda913b':'#58287035';ctx.fillRect(x,y,j%49+8,1+j%3);
+    }
+    for(const d of ladosNido){
+      ctx.save();ctx.translate(d===1?0:w,0);ctx.scale(d,1);
+      for(let i=0;i<4;i++){
+        const x=26+i*45,y=74+Math.sin(i*.89)*71;
+        ctx.fillStyle='#332047';ctx.fillRect(x-2,0,4,y);
+        ctx.fillStyle=i%2?'#ffa538':'#ee5055';
+        ctx.beginPath();ctx.ellipse(x,y,18,28,0,0,tau);ctx.fill();
+        ctx.fillStyle='#32183c';ctx.fillRect(x-12,y-29,24,6);ctx.fillRect(x-12,y+23,24,6);
+        ctx.fillStyle='#ffeb98';ctx.fillRect(x-16,y-10,32,3);ctx.fillRect(x-16,y+7,32,3);
+        ctx.fillRect(x-4,y-4,8,8);
+      }
+      ctx.restore();
+    }
+  }
+  function paso(_,dt){
+    if(fin||window.kPause?.paused)return;
+    if(st.ahorro||st.rescate||!vivo(s)){cerrar();return;}
+    reloj+=Math.max(0,Math.min(.08,dt||0));
+    const aspecto=st.cam.aspect,cols=n<3? (aspecto<.96?1:n) : (aspecto>1.48?n:2);
+    const filas=Math.ceil(n/cols),alto=6,ancho=alto*aspecto;
+    const espacio=Math.min(1.27,ancho/cols/2.65,alto*.666/filas/2.53);
+    cam.aspect=aspecto;cam.position.z=alto/(2*Math.tan(cam.fov*Math.PI/360));cam.updateProjectionMatrix();
+    const paso=quieto?2.1:reloj;
+    const abre=suave((paso-.47)/.47),vuelo=suave((paso-.49)/.51),saludo=suave((paso-1.1)/.76);
+    const nace=paso>=.66;
+    cartel.classList.toggle('fc-abierto',nace);
+    for(let i=0;i<n;i++){
+      const {grupo:g,animal,huevo}=fila[i],r=Math.floor(i/cols),c=i%cols;
+      const cantidad=Math.min(cols,n-r*cols);
+      g.position.set((c-(cantidad-1)/2)*ancho/cols, .44+(filas-1-2*r)*.939,0);
+      g.scale.setScalar(espacio);
+      const cuerpo=animal.raiz;
+      cuerpo.visible=vuelo>.006;
+      cuerpo.position.y=-.17+(vuelo-1)*.36+.37*Math.sin(vuelo*Math.PI)+(quieto?0:.06*Math.sin(4*paso+i));
+      cuerpo.rotation.y=quieto ? .13 : Math.sin(2.89*paso+i)*.3+Math.PI*2*(1-vuelo);
+      cuerpo.scale.setScalar(.34+.66*vuelo);
+      animal.animar(quieto?0:paso+i,Math.sin(saludo*Math.PI),0,quieto);
+      huevo.visible=abre<1;
+      huevo.rotation.z=(1-abre)*Math.sin(paso*24)*.104;
+      for(let j=0;j<2;j++){
+        const d=2*j-1,h=huevo.children[j];
+        h.position.set(d*.64*abre,d*1.014*abre,.01);
+        h.rotation.z=d*.76*abre;h.scale.setScalar(1-abre**3);
+      }
+    }
+    for(let i=0;i<brillos.length;i++){
+      const m=brillos[i],t=quieto?0:paso*.86,f=i/6*tau+t*.37;
+      m.position.set(Math.cos(f)*ancho*.398,Math.sin(f)*alto*.292+.39,-.71);
+      m.rotation.z=t+i;m.scale.setScalar(quieto ? .88 : .84+.43*Math.sin(3*t+i));
+    }
+  }
+  function pintar(r){
+    if(cam.aspect!==st.cam.aspect)paso(0,0);
+    if(!fin)r.render(mundo,cam);
+  }
+  try{
+    mundo.background=G.FZK.canvasTex(896,672,paisaje);
+    const titulo=n===1?'¡Ha nacido '+nombres[jugadores[0].tipo]+'!':'¡Han nacido!';
+    const lista=jugadores.map(({i,tipo:k})=>'<div style="--tono:'+color[k]+'"><b>'+A.esc(s.pl[i].name)+' · '+nombres[k]+'</b><span>'+talentos[k]+'</span></div>').join('');
+    cartel=G.FZK.ovl('<header><span>Compañeros del viaje</span><b>'+titulo+'</b></header><footer><div class="fc-premios">'+lista+'</div><strong>'+regla+'</strong></footer>','fc-revelacion');
+    for(const {tipo:k} of jugadores){
+      const g=grupo(mundo),animal=figuraNido(H,k,false),huevo=cascaronNido(H,k,true);
+      g.add(animal.raiz,huevo);fila.push({grupo:g,animal,huevo});
+    }
+    for(let j=0;j<6;j++){
+      const estrella=piezas(mundo);
+      for(const d of ladosNido)estrella.oval(0xffe797,0,0,0,.041,.16,.049,d===1?Math.PI/2:0,8);
+      brillos.push(estrella.unir());
+    }
+    activado=true;
+    st.finCuento=cerrar;st.orbOn=false;marco.classList.add('fz-en-isla');
+    st.upd.push(paso);st.render2=pintar;paso(0,0);
+    return {cierre,cerrar};
+  }catch(_){cerrar();}
+}
+
 async function nacer(A,c){
   const s=A.S,pendientes=camada(c).filter(e=>!e.solo&&e.fase!==2);
   if(!pendientes.length)return;
@@ -234,9 +568,16 @@ async function nacer(A,c){
     if(!jugadores.length)return;
     A.focus(jugadores[0].i,5,6);montar(s,jugadores[0].i);
     sonido()?.rise?.(.78);
-    const fila=jugadores.map(({i,tipo:k})=>'<div>'+retrato(k)+'<b>'+nombres[k]+' · '+A.esc(s.pl[i].name)+'</b><small>'+talentos[k]+'</small></div>').join('');
-    await lamina(A,'<div class="fc-camada">'+fila+'</div>',jugadores.length>1?'¡Han nacido!':'¡Ha nacido '+nombres[jugadores[0].tipo]+'!',
-      (cupo(s)===1?'Una sola ayuda':'Dos ayudas separadas por 6 rondas')+' por jugador. Se activa automáticamente.',3300+300*jugadores.length);
+    const regla=cupo(s)===1?'Una ayuda automática':'Dos ayudas automáticas · Descansa 6 rondas tras la primera';
+    const escena=cuna(A,jugadores,regla);
+    if(escena){
+      try{await Promise.race([escena.cierre,A.sleep(3670+380*jugadores.length)]);}
+      finally{escena.cerrar();}
+    }else{
+      const fila=jugadores.map(({i,tipo:k})=>'<div>'+retrato(k)+'<b>'+nombres[k]+' · '+A.esc(s.pl[i].name)+'</b><small>'+talentos[k]+'</small></div>').join('');
+      await lamina(A,'<div class="fc-camada">'+fila+'</div>',jugadores.length>1?'¡Han nacido!':'¡Ha nacido '+nombres[jugadores[0].tipo]+'!',
+        (cupo(s)===1?'Una sola ayuda':'Dos ayudas separadas por 6 rondas')+' por jugador. Se activa automáticamente.',3300+300*jugadores.length);
+    }
     if(vivo(s))sonido()?.chime?.();
   }else if(s.round>=3&&pendientes.some(e=>!e.fase)){
     for(const e of pendientes)e.fase=1;
@@ -266,7 +607,7 @@ function bono(s,i,accion,importe,usar=false){
     montados.get(s.st)?.get(i)?.salto();
     sonido()?.chime?.();
   }
-  return {nombre:nombres[k],extra:1};
+  return {nombre:k===0?'Kohi te da un paso más':nombres[k],extra:1};
 }
 function pistaMascota(s,i){
   const e=companero(s,i);
@@ -274,8 +615,11 @@ function pistaMascota(s,i){
   const t=e.fase===2?e.tipo:especie(s.pl[i],e),faltan=cupo(s)-(e.usos||0);
   if(!faltan)return '';
   if(e.ultima&&e.ultima+6>s.rounds)return '';
-  const estado=s.round<sale(s)?'Ronda '+sale(s):energia(s,e)?(faltan===1?'1 ayuda':'2 ayudas'):'Vuelve en la ronda '+(e.ultima+6);
-  return '<small class="fc-ayuda">'+(e.fase<2?'Huevo · Parece ':'')+nombres[t]+' · '+estado+' · '+talentos[t]+'</small>';
+  // La ayuda se sigue viendo con el ahorro activo, sin reservar una malla.
+  const cara=(s.st?.ahorro||s.st?.rescate)&&e.fase===2&&localStorage.kFzMascotas!=='0'?retrato(t):'';
+  const estado=s.round<sale(s)?'Desde la ronda '+sale(s):energia(s,e)?(faltan===1?'1 ayuda':'2 ayudas'):'Descansa hasta la ronda '+(e.ultima+6);
+  if(e.fase===2&&!energia(s,e)&&e.ultima)return '<small class="fc-ayuda">'+cara+nombres[t]+' · '+estado+'</small>';
+  return '<small class="fc-ayuda">'+cara+(e.fase<2?'Huevo · Parece ':'')+nombres[t]+' · '+estado+' · '+talentos[t]+'</small>';
 }
 function tambor(){
   let tachuelas='';
@@ -681,7 +1025,9 @@ async function ronda(A){
     if(c.sumi&&!c.sumi.fin&&s.round>c.sumi.inicio)await terminar(A,c.sumi);
     if(!vivo(s))return;
     if(c.dias.tambor===s.round)await taiko(A,c);
-    if(c.dias.tinta===s.round&&vivo(s))await sumi(A,c);
+    // Ginkaku-ji tiene su propia recuperación de color. Las tormentas ya
+    // guardadas se cierran arriba, sin perder sus recompensas.
+    if(c.dias.tinta===s.round&&vivo(s)&&!G.FZ_COLOR?.tablero(s))await sumi(A,c);
     if(vivo(s)){c.r=s.round;A.hud();}
   }finally{s.who=who;s.fastCpu=fastCpu;}
 }

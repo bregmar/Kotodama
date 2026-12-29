@@ -838,7 +838,7 @@ function despedida(ctx, id, U) {
   const plan=cortinas[id], vecinos=G.FZ_DESPERTAR;
   if(!plan || !vecinos?.espiritu || !G.FZ_FX2 || U.skip)return;
   const [nombre,acento,oro,lado,arco]=plan,TH=T(),st=ctx.st;
-  const actor=vecinos.espiritu(id),g=actor.raiz;
+  const actor=vecinos.espiritu(id,st),g=actor.raiz;
   const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   ctx.rim.color.set(acento).lerp(new TH.Color(0xf4efff),.23);
   ctx.key.color.lerp(new TH.Color(oro),.26);
@@ -1078,7 +1078,8 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     const regional=localStorage.kFzGala!=='0'&&cuadros[id];
     let visita;
     try{visita=despedida(ctx,id,U);}catch(e){console.warn('Visita del podio',e);}
-    U.title(visita?.nombre||'Fiesta Kotodama','Resultados finales');
+    const coro=regional&&S.mec?.feria?.victoria&&S.mec.feria.perfecto;
+    U.title(visita?.nombre||'Fiesta Kotodama',coro?'Guardián vencido sin fallos en equipo':'Resultados finales');
     camTo(st,home,look,U.skip?60:3200);
     // el podio sube de la tarima con humo y tres golpes de taiko
     const pods = ctx.pods.slice(0, Math.max(1, n)); pods.forEach(p => { p.visible = true; }); SND.rise(1.8);
@@ -1144,10 +1145,23 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     if(regional&&!U.skip){
       const gesto=epilogo?.gesto||regional[3];
       act(wm,!wm.userData.has||wm.userData.has(gesto)?gesto:'cheer',1.86);
-      // El resto contesta al gesto, sin interrumpir la pose de la foto.
-      await U.wait(860);
-      if(!U.skip)order.slice(1).forEach(j=>act(mons[j],gesto==='bow'?'bow':'wave',1.74));
-      await U.wait(1040);
+      // Respuesta escalonada, en los mismos 1,9 s. En el Templo de Oro
+      // pasan la reverencia de un extremo al otro. Sin temporizadores sueltos.
+      const solemne=gesto==='bow'||id==='kinkakuji'||id==='zojoji';
+      const invitados=order.slice(1).sort((j,k)=>mons[j].position.x-mons[k].position.x);
+      if(id==='shibuya'||id==='nara'||id==='yasaka')invitados.reverse();
+      const vivo=()=>!U.skip&&!st.dead&&S.finCtx===ctx&&st.s===ctx.sc;
+      if(vivo())K.VOZ?.gesto?.(w.c?.pj,false,coro?'alianza':solemne?'alivio':'risa');
+      let anterior=0;
+      for(let j=0;j<invitados.length&&vivo();j++){
+        const inicio=calma?860:650+j*182;
+        if(inicio>anterior)await U.wait(inicio-anterior);
+        anterior=inicio;
+        if(!vivo())break;
+        const m=mons[invitados[j]],accion=solemne?'bow':coro?'cheer':'wave';
+        act(m,m.userData.has&&!m.userData.has(accion)?'cheer':accion,1.74);
+      }
+      if(vivo())await U.wait(1900-anterior);
     }else await U.wait(1900);
     const propio=epilogo&&wm.userData.festejo?.(1);
     const cierre=propio&&wm.userData.has?.(propio)?propio:'dance';

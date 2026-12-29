@@ -23,7 +23,7 @@ const prendas=[
   ['Armadura del sol','Gana una fiesta','#dd5035'],
   ['Kasa de Nara','Consigue un sello en Nara','#d69640'],
   ['Sakura de Fuji','Descubre una excursión','#eb6399'],
-  ...regiones.map(([,t,l,c])=>[t,'Gana un sello en '+l,c])
+  ...regiones.map(([,t,l,c])=>[t,l+' · Gana un sello o vence al guardián sin fallos en equipo',c])
 ];
 function premios(F,s,p,puesto) {
   const prev=F.taller||0;
@@ -32,7 +32,11 @@ function premios(F,s,p,puesto) {
   if(G.FZ_BOARDS[s.bi]?.id==='nara' && p.lan>(p.hc===2?1:0))num|=8;
   if(p.excursion||s.album?.lugares?.some(a=>s.pl[a.i]===p))num|=16;
   const zona=regiones.findIndex(a=>a[0]===G.FZ_BOARDS[s.bi]?.id);
-  if(zona>=0 && p.sx?.shrine>0)num|=1<<(5+zona);
+  // El brocado regional también recuerda una victoria compartida.
+  // Exigir participación del perfil y el encuentro resuelto.
+  const feria=s.mec?.feria;
+  const coro=feria?.perfecto&&feria.victoria&&s.pl.includes(p)&&p.kind==='human';
+  if(zona>=0 && (p.sx?.shrine>0||coro))num|=1<<(5+zona);
   F.taller=num;
   return prendas.filter((_,i)=>((num&~prev)>>i)&1).map(a=>a[0]).join(' · ');
 }

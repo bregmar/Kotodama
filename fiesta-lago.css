@@ -1,0 +1,16 @@
+#fzov .fz-top #fzround[data-lago]:not([data-lago="0"]){
+  color:#fff3b5;background:linear-gradient(135deg,#143d68,#19314e 39%,#145768);
+  border:2px solid #76efdc;box-shadow:0 2px 0 #14274b,0 0 13px #4effe536
+}
+#fzov .fz-reflejo,#fzov .fz-agua-oro{
+  position:absolute;inset:0;pointer-events:none;overflow:hidden;
+  background:radial-gradient(ellipse at 49% 48%,transparent 42%,#52eff717 71%,#30207065);
+}
+#fzov .fz-reflejo{z-index:1}
+#fzov .fz-reflejo:before,#fzov .fz-reflejo:after{
+  content:"";position:absolute;width:36%;height:28%;border-radius:50%;
+  background:radial-gradient(ellipse,#ffdf7a29,transparent 70%);left:-9%;top:-8%
+}
+#fzov .fz-reflejo:after{left:75%;top:74%;background:radial-gradient(ellipse,#6effee38,transparent 70%)}
+#fzov .fz-agua-oro{z-index:3;background:radial-gradient(ellipse,#fffdea 5%,#ffe48b 36%,#85eadf 69%,#87bfea)}
+#fzov.fz-cristal :is(.fz-hud,.kmd-hint,#fzround,.fz-rc,.fz-vig){visibility:hidden}

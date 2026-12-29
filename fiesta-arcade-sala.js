@@ -120,9 +120,12 @@ function gesto(c,A,q,modo,final){
     c.reaccion=golpe||delta<0?'perder':salvada?'alivio':'ganar';
     // Dejar leer cada tanto. Una parada se disipa antes de que el
     // rival devuelva la pelota y vuelva a necesitarse la señal de alerta.
-    c.hasta=A.t+(c.reaccion==='perder'?1.02:salvada?.5:.84);
+    c.hasta=A.t+(c.reaccion==='perder'?1.62:salvada ? .52 : 1.42);
   }
-  if(A.t<c.hasta)return c.reaccion;
+  if(A.t<c.hasta){
+    if(c.reaccion==='alivio'&&enGuardia(A,q))return 'atento';
+    return c.reaccion;
+  }
   return enGuardia(A,q)?'atento':'idle';
 }
 function retratos(c,A,q,modo,final,reducido){
@@ -378,6 +381,12 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const tarjetas=partida.p.map(q=>{
     const d=document.createElement('div');
     d.style.setProperty('--px',q.color);d.className='fxa-ficha';
+    // El impulso sigue la personalidad del retrato, sin consumir azar.
+    const aplomo=['zumian','buda','monje','hakuryu','geisha'].includes(q.pj);
+    const brio=['ryu','neko','raijin','fenix','kodama'].includes(q.pj);
+    d.style.setProperty('--salto',aplomo?'-4%':brio?'-12%':'-8%');
+    d.style.setProperty('--ritmo',aplomo?'1.05s':brio?'.78s':'.9s');
+    d.style.setProperty('--perfil',['neko','kappa','monje','kitsune','tengu','komaun','grulla'].includes(q.pj)?'-6deg':'6deg');
     d.innerHTML='<small></small><strong></strong><b></b><em hidden></em>';
     d.querySelector('small').textContent='J'+(q.i+1);
     d.querySelector('strong').textContent=q.nombreLado||q.nombre;

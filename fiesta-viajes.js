@@ -102,9 +102,16 @@ function planes(S,i,id){
     resultados:['Goshuin del ciervo blanco','Hasta pronto, pequeño guardián'],auto:p.senbei?0:1};
   if(id==='kyoto'){
     const ruta=camino(S,p), pasos=ruta.length;
-    return {ruta,texto:'El sendero solo te mueve. El amparo evita una roja o un robo del zorro.',
-      opciones:['Avanzar '+pasos+(pasos===1?' paso':' pasos'),'Amparo del farol'],bloqueos:[!pasos,false],
-      resultados:['Sendero de faroles','A salvo de una roja o del zorro'],auto:pasos&&S.round>=S.rounds-1?0:(pasos&&(i+S.round)%2===0?0:1)};
+    const cobro=3, junta=saldo<precio&&saldo+cobro>=precio;
+    const mensaje=pasos?'Camina gratis sin activar casillas o quédate con las fichas.':
+      'El paso está cerrado. Recoge el tesoro aquí.';
+    const avance=pasos?'Avanzar '+pasos+(pasos===1?' paso':' pasos'):'Sin paso';
+    return {ruta,cobro,texto:mensaje,
+      opciones:[avance,'Quedarme · +'+cobro+' fichas'],bloqueos:[!pasos,false],
+      resultados:['Sendero de faroles · '+pasos+(pasos===1?' paso':' pasos'),
+        'Tesoro de Kioto · +'+cobro+(junta?' · ¡Ya puedes pagar el sello!':' fichas')],
+      auto:pasos&&(saldo>=precio||(!junta&&S.round>=S.rounds-1))?0:1};
+
   }
   return {texto:'Baja a dos pasos del templo o vuelve a tu casilla con cuatro fichas.',
     opciones:['A 2 pasos del templo','Quedarme · +4'],bloqueos:[false,false],
@@ -131,7 +138,6 @@ function aplicar(p,id,plan,op,S,i){
     S.mec[ocupacion][plan.at]=i;
   }
   if(op&&id==='shishi')p.escudoFarol='shishi';
-  if(op&&id==='kyoto')p.escudoFarol=true;
   // Guardar la visita junto al jugador. Se puede regresar con galletas
   // si el primer encuentro fue solo para conocer al guardián.
   if(id!=='nara'||!op)p.excursion=id;
@@ -164,6 +170,7 @@ function liberar(escena){
 }
 async function salida(i,A,id,plan,op){
   const {S}=A,p=S.pl[i];
+  if(id==='kyoto'&&op)A.addF(i,plan.cobro);
   if(id==='shibuya'&&op)A.addF(i,4);
   if(op&&['daruma','hotaru','yuki'].includes(id))A.addF(i,3);
   if(!op&&id==='yuki')G.FZ_MECA.defs.zojoji.refresh(S);
@@ -210,7 +217,7 @@ async function visitar(i,A,pasaje){
   if(!escena||monte&&!S.scn?.rope||ciudad&&!G.FZ_S2?.W?.shibuya)return false;
   const [kanji,titulo,texto,entrada,destino2,pista]=pasaje?.ficha||fichas[id],humano=A.human(i);
   const preguntar=(h,t,botones,des,auto)=>humano?
-    A.ask('<h3>'+h+'</h3><p>'+t+'</p>',botones,des,'fz-encuentro fz-viaje-elige'):Promise.resolve(auto);
+    A.ask('<h3>'+h+'</h3><p>'+t+'</p>',botones,des,'fz-encuentro fz-viaje-elige'+(id==='kyoto'&&h===destino2?' fz-farol-elige':'')):Promise.resolve(auto);
   const H=window.THREE, mundo=new H.Scene(),cam=new H.PerspectiveCamera(42,st.cam.aspect,.08,210);
   const actor=new H.Group(),antiguo=obj.parent,pos=obj.position.clone(),rot=obj.quaternion.clone(),orb=st.orbOn;
   const u=obj.userData,gaze=u.gaze,aparta=u.aparta;

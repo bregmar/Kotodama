@@ -587,20 +587,24 @@ function luzCamino(a){
     p.position.set(0,.038,-1.68-j*.676);
     tramos.push(p);
   }
-  const sello=B();
-  for(let j=0;j<11;j++){
-    const u=j*tau/11;
-    sello.add('box',.961*sin(u),.961*cos(u),0,.172,.172,.093,luz,0,0,PI/4-u);
+  // Tres monedas con hueco cuadrado. Los aros y el relieve comparten malla.
+  const monedas=[];
+  for(let j=0;j<3;j++){
+    const sello=B();
+    for(let m=0;m<24;m++){
+      const u=tau*m/24,x=sin(u),y=cos(u);
+      sello.add('box',x*.62,y*.62,0,.27,.71,.126,0xf99313,0,0,-u);
+      sello.add('box',x*.936,y*.936,.005,.263,.128,.19,m<7||m>19?0xffef8a:oro,0,0,-u);
+    }
+    for(const d of lados){
+      sello.add('box',d*.3,0,.016,.103,.69,.197,luz);
+      sello.add('box',0,d*.3,.016,.69,.103,.197,luz);
+      sello.add('box',0,d*.634,.088,.13,.22,.072,luz,0,0,PI/4);
+      sello.add('box',d*.634,0,.088,.13,.22,.072,luz,0,0,PI/4);
+    }
+    monedas.push(malla(g,sello,true));
   }
-  const fino=new T.TorusGeometry(1,.026,5,48);
-  sello.add(fino,0,0,0,.855,.855,.855,oro);
-  sello.add(fino,0,0,0,1.031,1.031,1.031,0xffd993);
-  for(let i=0;i<33;i++){
-    const f=tau*i/33;
-    if(i%3)sello.add('ico',.958*sin(f),.958*cos(f),0,.066,.062,.054,oro);
-  }
-  malla(g,sello,true);
-  foco(g,0,0,0,3.1,0x41f8fe,.55);
+  foco(g,0,.7,0,3.1,0xffbb56,.47);
   return (t,camino,z)=>{
     tramos.forEach((v,i)=>{
       const k=camino?tramo(.605+i*.012,.688+i*.012,t):0;
@@ -609,9 +613,12 @@ function luzCamino(a){
     });
     const k=camino?0:tramo(.62,.79,t);
     g.visible=k>0;
-    g.position.set(0,1.034,z-.36);
-    g.scale.setScalar(k*1.127);
-    g.rotation.z=t*4;
+    g.position.set(0,.2,z-.18);
+    monedas.forEach((m,j)=>{
+      const u=tramo(.627+.04*j,.888+.04*j,t);
+      m.position.set((j-1)*.86*(1-.36*u),u*(j===1?2.25:1.85)+.61*sin(PI*u),.11);
+      m.scale.setScalar(.286*u);m.rotation.y=tau*u;m.rotation.z=.24*(1-j);
+    });
   };
 }
 function relatoNara(a){
@@ -746,11 +753,54 @@ function relatoKioto(a){
   claro.material=cielo.material;
   claro.position.set(2.369,5.72,-19.49);
   foco(escena,2.369,5.72,-19.16,10,0xff9458,.41);
+  // Dos koi de luz nadan sobre los adoquines. Toda la estela queda
+  // agrupada con el pez, sin partículas nuevas ni luces por fotograma.
+  const koi=lados.map(d=>{
+    const v=B(),escamas=d>0?0xff7334:0x34c3db;
+    v.add('sph',0,0,0,.36,.044,.82,marfil);
+    v.add('sph',.012,.012,-.211,.272,.05,.216,escamas);
+    v.add('sph',-.043,.012,.091,.211,.048,.209,escamas);
+    for(const h of lados){
+      v.add('sph',h*.112,.023,-.25,.053,.016,.064,tinta);
+      v.add('sph',h*.193,0,.025,.131,.032,.277,escamas,h*.61);
+      v.add('sph',h*.08,0,.441,.116,.029,.304,escamas,h*.64);
+      for(let j=0;j<6;j++)v.add('sph',h*(.14+.095*sin(j)),0,.69+j*.127,.047-.005*j,.016,.065,oro);
+    }
+    return malla(escena,v,true);
+  });
+  const hilo=B(),cuerdas=B();
+  for(const d of lados){
+    for(let j=0;j<12;j++){
+      const z=6.98-j*.948,x=1.332*d;
+      for(let h=0;h<3;h++){
+        hilo.add('box',x+d*.21*sin(j*4+h*3),.029,z-.18*h,.233+.12*cos(h+j),.016,.044,h===1?0xffdc96:0xe26655);
+      }
+    }
+    let ini=[0,3.14,-3.44];
+    for(let j=1;j<=6;j++){
+      const x=d*.465*j, y=3.14+j*j*.018;
+      cuerdas.seg(ini,[x,y,-3.44],.023,.023,0x532637);ini=[x,y,-3.44];
+      cuerdas.add('cyl6',x,y-.17,-3.44,.015,.34,.015,oro);
+      for(let m=0;m<5;m++){
+        const u=tau*m/5;
+        hilo.add('sph',x+.084*sin(u),y-.32+.084*cos(u),-3.44,.12,.124,.052,j%2?0xff92a6:marfil);
+      }
+      hilo.add('sph',x,y-.32,-3.398,.102,.106,.052,0xffbd42);
+      hilo.add('cone',x,y-.56,-3.44,.096,.27,.084,j%2?0x51e5c7:0xff6843);
+    }
+  }
+  malla(escena,hilo,true);malla(escena,cuerdas);
   const personajes=Array.from({length:10},(_,i)=>visitante(a,(i*2+1)%3));
   return (t,choice,cam,actor,reloj)=>{
     const p=tramo(.04,.52,t),k=tramo(.68,.995,t),baja=sin(PI*p),pronto=tramo(.42,.54,t);
     const via=choice===0, salida=via?k:0, premio=via?0:k;
     const z=7.861-8.677*p-7.1*salida;
+    koi.forEach((pez,j)=>{
+      const d=lados[j],u=reloj*3.1+j*PI;
+      pez.position.set(d*(.926+.192*sin(u)),.065,z-.52+.53*cos(u*.64));
+      pez.rotation.y=d*.38*cos(u);
+      pez.scale.setScalar(1-.98*premio);
+    });
     actor.position.set(.276*sin(tau*p),0,z);
     actor.rotation.y=2.45+.69*p-(.46*pronto*(1-k))-(PI-.19)*premio;
     umbral(t,via);rastro(t,via,z);llamas(t,reloj,via);

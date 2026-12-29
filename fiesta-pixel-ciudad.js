@@ -217,6 +217,7 @@ function capa(s){
   function calles(z,mapa,paso){
     const vivo=G.FZ_SEMAFORO?.fase(s),ancho=mapa?3:9;
     const centroActual=s.pl[s.cur??0]?.pos;
+    const paga=j=>s.nodes[j].cost&&!s.rev&&s.marks?.[j]?.i!==(s.cur??0);
     for(let j=0;j<s.nodes.length;j++){
       const [x,y]=z[j],n=s.nodes[j];
       const salidas=s.rev?s.prv[j]:n.nx;
@@ -225,7 +226,7 @@ function capa(s){
         if(!len||!visible(x,y,len+18))continue;
         const dx=(a-x)/len,dy=(b-y)/len;
         const cerrado=n.hub&&vivo?.rojo===fin;
-        const color=cerrado?'#904570':s.nodes[fin].cost&&!s.rev?dorado:j===centroActual?aqua:'#779de5';
+        const color=cerrado?'#904570':paga(fin)?dorado:j===centroActual?aqua:'#779de5';
         if(mapa){
           g.lineWidth=3;g.strokeStyle=color;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke();
           continue;
@@ -250,10 +251,10 @@ function capa(s){
       if(k>3)o(x,y,k-2,k-3,color);else o(x,y,2,1,color);
       if(k>8){
         o(x,y-2,k-4,k-6,color);
-        letra(x,y,signos[n.k]||'?',n.k==='vs'?9:13,oro?noche:blanco,oro?limon:noche);
+        letra(x,y,s.marks?.[j]&&n.k==='fox'?'S':signos[n.k]||'?',n.k==='vs'?9:13,oro?noche:blanco,oro?limon:noche);
         r(x-6,y-8,5,1,blanco);r(x+5,y+6,3,1,aro);
       }
-      if(n.cost&&!s.rev&&!mapa){
+      if(paga(j)&&!mapa){
         o(x+11,y-11,7,7,noche);o(x+11,y-11,6,6,dorado);letra(x+11,y-11,n.cost,8,noche,limon);
       }
       if(s.marks?.[j])r(x-11,y-9,6,6,colores[s.marks[j].i]);

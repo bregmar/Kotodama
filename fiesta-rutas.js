@@ -865,6 +865,24 @@ function ampliar(p,base,T,s){
     return op;
   }
   async function pabellon(e){
+    // Un solo reparto al salir. La galería anterior se puede recorrer en
+    // instalaciones que habilitan los acertijos de forma explícita.
+    if(localStorage.kFzAcertijos!=='1'){
+      if(p.impulso){
+        plan.opciones.push('Viento · +2 pasos');
+        plan.bloqueos.push(false);
+        plan.resultados.push('Viento · +2 al próximo dado normal');
+      }
+      const op=await menu(e,'El regalo de las carpas',
+        'Para todos. La perla evita una roja.'+(p.impulso?' El viento suma 2 al próximo dado normal.':''),
+        plan.opciones,plan.auto,plan.bloqueos);
+      if(!e.listo()||op<0||plan.bloqueos[op]||!plan.opciones[op])return -1;
+      guardar(op);
+      e.rotulo(plan.resultados[op],'El pabellón invertido');
+      if(op===2)return op;
+      if(!await cortina(e,()=>galerias(a)))return -1;
+      return op;
+    }
     const puertas=['Sala de la perla','Sala del cofre'];
     let op=await menu(e,'El pabellón invertido','Elige una puerta. Podrás visitar la otra sala.',puertas,plan.auto);
     if(!e.listo()||op<0)return -1;
@@ -894,57 +912,13 @@ function ampliar(p,base,T,s){
       e.rotulo(puertas[op],'Dentro del pabellón');
     }
   }
-  // El tablero comparte el orden de tres puentes. Sobre la ballena cada
-  // cruce de corriente mueve dos o tres losas del circuito y da una pista.
-  // Sólo se confirman los efectos al desembarcar con el último botón.
-  async function circuito(e,orden,nombres){
-    e.rotulo('Sora, la ballena del cielo','Una vuelta por las siete estrellas');
-    if(!await cortina(e,()=>desvio=G.FZ_HORIZONTE.ballena(a)))return -1;
-    const recorrido=viaje.ballena={rumbos:[],aciertos:0};
-    e.util?.tone?.(146,0,.89,'sine',.055,329);
-    e.util?.noise?.(.04,1.44,.049,920);
-    if(!await e.mover(1840,t=>{if(desvio)desvio.entrada=ease(0,1,t);}))return -1;
-    const paradas=[0,2,5,7],inicio=orden[0];
-    const opciones=['Por la izquierda','Por la derecha','Aterrizar'];
-    const ordenViento=[[0,1,0],[1,0,1],[1,1,0],[0,0,1],[0,1,1],[1,0,0]][p.clave];
-    for(let j=0;j<3;j++){
-      const direccion=ordenViento[j],lado=direccion?'derecha':'izquierda';
-      const texto=['Una brisa viene de la ','La corriente gira a la ','El sol te guía a la '][j];
-      if(desvio)desvio.guia=direccion?1:-1;
-      e.rotulo('Sobre el Fuji',paradas[j]+' de 7 losas · '+recorrido.aciertos+' aciertos');
-      const r=await menu(e,'Corriente '+(j+1)+' de 3',texto+lado+'. Sigue las tres para ganar viento para todos.',opciones,direccion);
-      if(!e.listo()||r<0)return -1;
-      if(r===2)break;
-      recorrido.rumbos.push(r);
-      if(desvio){
-        if(j===0)desvio.lado=r?-1:1;
-        desvio.inclina=r?1:-1;desvio.guia=0;
-      }
-      if(r===direccion)recorrido.aciertos++;
-      e.rotulo(r===direccion?'¡Corriente a favor!':'¡Sora endereza el rumbo!',paradas[j+1]+' de 7 losas');
-      e.util?.noise?.(.04,.87,.045,1620);
-      if(r===direccion)e.util?.bell?.(730+140*j,.1,.57,.038);
-      if(!await e.mover(j===1?1750:1370,t=>{
-        if(!desvio)return;
-        desvio.vuelo=mezcla(paradas[j],paradas[j+1],ease(0,1,t))/7;
-        desvio.curva=sin(PI*t)*desvio.inclina;
-      }))return -1;
-    }
-    if(desvio)desvio.guia=0;
-    if(recorrido.aciertos===3){
-      e.rotulo('¡Las siete estrellas!','+2 al próximo dado normal de cada jugador');
-      e.util?.bell?.(1150,0,.75,.043);
-      if(desvio)desvio.aciertos=3;
-    }
-    let siguiente=0;
-    if(p.disponibles>2){
-      siguiente=await menu(e,'Primero, '+nombres[inicio],'¿Qué puente quieres abrir dos rondas después?',
-        [nombres[orden[1]],nombres[orden[2]]],0);
-      if(!e.listo()||siguiente<0)return -1;
-    }
-    viaje.puentes=siguiente?[inicio,orden[2],orden[1]]:orden;
-    plan.resultados[inicio]=nombres[inicio]+(recorrido.aciertos===3?' · +2 al dado normal para todos':' · Puente abierto');
-    return inicio;
+  // Reservar una plaza para el dado de este turno. El viaje sólo
+  // empieza al confirmar el pasaje y restaurar el peón del Fuji.
+  function circuito(orden){
+    viaje.puentes=orden;
+    viaje.ballena={embarque:true};
+    plan.resultados[orden[0]]='¡Subimos al cielo con Sora!';
+    return orden[0];
   }
   // Hay dos oficios en el barrio. El trío de dango se lee también en
   // texto para jugar sin colores. No se puede pedir dos veces el regalo.
@@ -1050,7 +1024,7 @@ function ampliar(p,base,T,s){
       const gato=nuevo?['Seguir al gato']:[];
       const decide=await menu(e,'¿Dónde te bajas?',acierta?'Todos ganan 2 fichas. '+pasajero:
         'Cambia de vagón o ayuda en el puerto o la isla para ganar 1 ficha por persona.',
-        ['Bajar al muelle',op?'Ir a la luna':'Ir al sol',op?'Isla de Umi':'Isla de Yoru',...gato],0);
+        [p.medusas?'Rescatar a la medusa':'Encender faroles',op?'Ir a la luna':'Ir al sol',op?'Isla de Umi':'Isla de Yoru',...gato],0);
       if(!e.listo()||decide<0)return -1;
       if(decide===3)return callejon(e,op);
       if(decide===2)return correo(e,op);
@@ -1062,12 +1036,9 @@ function ampliar(p,base,T,s){
     const sitio=medusas?'Bahía de las medusas':'Puerto de los faroles';
     e.rotulo(sitio,medusas?'Una cría se ha perdido':'La luz del puerto se apaga');
     if(!await cortina(e,()=>muelle(a,medusas)))return -1;
-    const accion=await menu(e,nombres[medusas?0:1],medusas?
-      'La pequeña medusa está lejos del agua. ¿Me ayudas a reunirla con su familia?':
-      'Las barcas buscan el puerto. ¿Me ayudas a iluminar el cielo?',
-      [medusas?'Devolverla al mar':'Soltar los faroles','Volver al tren'],0);
-    if(!e.listo()||accion<0)return -1;
-    viaje.auxilio=accion===0;viaje.muelle=medusas?'bahía':'puerto';
+    // La decisión ya se tomó en el tren. Dejar que se vea el rescate.
+    if(!await e.mover(710,()=>{}))return -1;
+    viaje.auxilio=true;viaje.muelle=medusas?'bahía':'puerto';
     if(viaje.auxilio&&op!==p.acierto)plan.resultados[op]='Gracias por ayudar · +1 para todos';
     return op;
   }
@@ -1079,8 +1050,12 @@ function ampliar(p,base,T,s){
     const flores=['Flor azul','Flor dorada','Flor de jade'];
     plan.opciones.push('Jade · lago');
     plan.resultados.push('Paso del lago');
-    const op=await menu(e,'Plataformas del Fuji','Cada puente evita 3 pasos. Elige dónde se abre el primero.',
-      ['Azul · cascada','Oro · pagoda','Jade · lago'],plan.auto);
+    const op=await menu(e,'Plataformas del Fuji','El atajo ahorra 3 pasos. Distancia hasta cada entrada',
+      ['Cascada','Pagoda','Lago'].map((n,j)=>{
+        const r=p.accesos?.[j];
+        if(!r)return n;
+        return n+' · '+(r.pasos?r.pasos+(r.pasos===1?' paso':' pasos'):'aquí')+(r.coste?' · peaje '+r.coste:'');
+      }),p.cercano??plan.auto);
     if(!e.listo()||op<0)return -1;
     flor=op;
     guardar(op);e.util?.noise?.(0,.55,.056,1890);
@@ -1090,10 +1065,12 @@ function ampliar(p,base,T,s){
       const orden=[k,...alternar];
       e.rotulo(flores[k],'Paso '+destino[k]+' gratis para todos');
       const etapas=orden.slice(0,Math.ceil(p.disponibles/2)).map(j=>nombres[j]);
-      const cambiar=await menu(e,'¿Abrimos el paso?',etapas.join(' · ')+'. Cada puente dura hasta 2 rondas.',
-        ['Abrir el paso','Ir '+destino[alternar[0]],'Ir '+destino[alternar[1]],...(nuevo?['Subir a la ballena']:[])],0);
+      const abierto=nuevo&&G.FZ_SORA&&p.disponibles>1;
+      const pista=abierto?' Pasa por el portal para subir más tarde.':'';
+      const cambiar=await menu(e,'Puentes del Fuji',etapas.join(' · ')+'. Hasta 2 rondas por puente.'+pista,
+        ['Abrir el paso','Ir '+destino[alternar[0]],'Ir '+destino[alternar[1]],...(abierto?['Subir a la ballena<small>14 losas · sello con descuento</small>']:[])],0);
       if(!e.listo()||cambiar<0)return -1;
-      if(cambiar===3)return circuito(e,orden,nombres);
+      if(cambiar===3)return circuito(orden);
       if(!cambiar){
         viaje.puentes=orden;
         e.util?.noise?.(0,1.67,.064,1770);

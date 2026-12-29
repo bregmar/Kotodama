@@ -13,7 +13,7 @@ const mapa=S=>G.FZ_BOARDS[S.bi]?.id;
 const pistas={
   ginkakuji:'En el mercado flotante, busca el amuleto de viento entre las barcas.',
   kasuga:'En el mercado flotante, las luciérnagas guardan un amuleto contra las casillas rojas.',
-  kinkakuji:'Con tres casillas azules entre todos reunís tres carpas de oro. ¡Mirad el lago!',
+  kinkakuji:'Pasen por las azules. Hay tres carpas escondidas. Busquen una por turno antes de que cambien de sitio.',
   chureito:'Elige un puente de pétalos en el Fuji. ¡Una ballena vuela sobre las nubes!',
   shibuya:'Recuerda el dibujo del billete. Si ves un gato en el tren, síguelo hasta su barrio.'
 };
@@ -109,6 +109,7 @@ function puente(S,origen,meta){
 }
 function restaurar(S){
   if(mapa(S)!=='chureito'||S.mec?.pasajes?.id!=='floracion')return;
+  G.FZ_SORA?.actualizar(S);
   let v=caminos.get(S);
   if(!v){
     if(!G.FZ_FX2||!extremos.every(par=>par.every(k=>S.pts?.[k]&&S.prv?.[k])))return;
@@ -130,18 +131,13 @@ function preparar(S,i){
   const id=mapa(S),p=S.pl[i], semilla=S.mec.rito?.semilla??S.seed??0;
   if((id==='ginkakuji'||id==='kasuga')&&S.round>=Math.max(2,Math.floor(S.rounds*.4)))
     return G.FZ_RUTAS?.mercado(S,i,id);
-  if(id==='kinkakuji'&&S.mec.azules>=3){
-    const todos=S.pl.every(q=>q.abrigoRuta);
-    return {
-      id:'espejo',crear:espejo,clave:(semilla>>>0)%6,impulso:S.pl.some(q=>!q.impulsoRuta),
-      ficha:['鏡','El lago de las tres carpas','El agua se vuelve un espejo',null,'El pabellón invertido','Un regalo para todos'],
-      plan:{texto:'La perla protege a cada jugador de una roja. El cofre reparte 2 fichas por persona.',
-        opciones:['Perla · protección','Cofre · 2 fichas'],bloqueos:[todos,false],
-        resultados:['Una defensa por persona','Dos fichas por persona'],auto:+(todos||p.f<G.FZ_PRECIO_SELLO(S))}};
-  }
   if(id==='chureito'&&S.round>=Math.max(2,Math.floor(S.rounds*.25))){
+    const rutas=G.FZ_MAPA?.rutas?.(S,i,p.pos);
+    const accesos=extremos.map(par=>rutas?.[par[+!!S.rev]]);
+    const cerca=accesos.map((r,j)=>r&&{j,pasos:r.pasos,coste:r.coste}).filter(Boolean)
+      .sort((a,b)=>a.pasos-b.pasos||a.coste-b.coste)[0];
     return {
-      id:'floracion',crear:floracion,clave:(semilla>>>0)%6,disponibles:S.rounds-S.round+1,
+      id:'floracion',accesos,cercano:cerca?.j,crear:floracion,clave:(semilla>>>0)%6,disponibles:S.rounds-S.round+1,
       ficha:['桜','El Fuji está floreciendo','Una ráfaga de pétalos sube hasta la cima',null,'Puentes de sakura','Elige qué camino abrir primero'],
       plan:{texto:'Todos pueden cruzar gratis. El primer puente dura 2 rondas. Después se abre el otro.',
         opciones:['Cascada · al oeste','Pagoda · al este'],bloqueos:[],
@@ -153,7 +149,7 @@ function preparar(S,i){
     return {
       id:'nocturno',acierto,viento:S.pl.some(q=>!q.impulsoRuta),luz:S.pl.some(q=>!q.abrigoRuta),medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%3,bordado:(1+(semilla>>>4))%3,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
       ficha:['夜','El último tren de Shibuya',billete,null,'Andén de medianoche','Próxima parada desconocida'],
-      plan:{texto:(calma()?billete+'. ':'Busca el símbolo de tu billete. ')+'Si aciertas, todos ganan 2 fichas.',
+      plan:{texto:billete+' · '+destino+'. Viaja con tu billete para ganar 2 fichas por persona.',
         opciones:['Vagón de la luna','Vagón del sol'],bloqueos:[],
         resultados:[0,1].map(j=>destino+(acierto===j?' · +2':' · ¡Casi!')),auto:acierto}};
   }
@@ -185,8 +181,6 @@ async function turno(i,A){
     // en mitad del viaje. Los efectos cortos respetan el volumen de Fiesta.
     const sonidos={
       mercado:[[.23,u=>u.noise(0,.86,.055,1030)],[.64,u=>u.noise(0,.96,.06,1250)]],
-      espejo:[[.28,u=>{u.noise(0,.6,.073,460);u.tone(236,.09,.36,'sine',.05,920);}],
-        [.925,u=>u.noise(0,.49,.058,1450)]],
       nocturno:[[.14,u=>u.noise(0,.78,.042,750)],
         [.225,u=>u.noise(0,.52,.037,2040)],
         [.459,u=>{u.noise(0,.58,.045,720);u.tone(63,.08,.53,'sine',.042,112);}],
@@ -205,29 +199,27 @@ async function turno(i,A){
       S.mec.pasajes={id:pasaje.id,ronda:S.round,op,aviso:S.round,viajero:i};
       if(pasaje.id==='mercado')S.mec.pasajes.compras={[i]:op};
       if(pasaje.bitacora)S.mec.pasajes.itinerario=pasaje.bitacora;
-      if(pasaje.id==='floracion')restaurar(S);
+      if(pasaje.id==='floracion'){
+        if(localStorage.kFzHorizonte!=='0'){
+          G.FZ_SORA?.abrir(S,i,!!pasaje.bitacora?.ballena?.embarque);
+        }
+        restaurar(S);
+      }
       return true;
     };
     pasaje.volver=(a,op)=>{
       const diario=pasaje.bitacora;
       // Un solo premio por persona. Los gatos cambian las fichas del
       // billete por un don del barrio, que nunca se acumula con otro igual.
-      if(diario?.ballena?.aciertos===3)S.pl.forEach(p=>p.impulsoRuta=true);
       if(diario?.gatos?.premio){
         S.pl.forEach(p=>p[diario.gatos.premio===1?'impulsoRuta':'abrigoRuta']=true);
         a.hud();a.focus(i);return;
       }
-      if(pasaje.id==='espejo'&&op===3){
-        const maximo=Math.max(...S.pl.map(p=>p.lan));
-        S.pl.forEach(p=>p[p.lan<maximo?'impulsoRuta':'abrigoRuta']=true);
-      }
-      if(pasaje.id==='espejo'&&!op)S.pl.forEach(p=>p.abrigoRuta=true);
-      if(pasaje.id==='espejo'&&op===2)S.pl.forEach(p=>p.impulsoRuta=true);
-      if((pasaje.id==='espejo'&&op===1)||(pasaje.id==='nocturno'&&op===pasaje.acierto))
+      if(pasaje.id==='nocturno'&&op===pasaje.acierto)
         S.pl.forEach((_,j)=>a.addF(j,2));
       if(pasaje.id==='nocturno'&&pasaje.bitacora?.auxilio&&op!==pasaje.acierto)
         S.pl.forEach((_,j)=>a.addF(j,1));
-      a.hud();a.focus(i);
+      a.hud();if(!G.FZ_SORA?.activo(S,i))a.focus(i);
     };
     // Una sesión que ya perdió un contexto conserva todas las decisiones
     // sin crear otro paisaje. La ruta sobre el tablero sigue siendo jugable.
@@ -248,8 +240,101 @@ async function turno(i,A){
     await G.FZ_VIAJES.visitar(i,A,pasaje);
   }catch(e){console.warn('Pasajes del tablero',e);}
 }
+// Kinkaku-ji. Solo viajan con la partida índices de casilla y rondas.
+// El espejo es una regla del tablero compartido, independiente de la cámara.
+const carpas=S=>mapa(S)==='kinkakuji'&&activo()&&!S.test;
+function rondasEspejo(S){
+  const lago=S?.mec?.lago;
+  if(!lago?.desde||lago.cerrado||!carpas(S)||S.round<lago.desde||S.round>lago.hasta)return 0;
+  return lago.hasta-S.round+1;
+}
+function azulLibre(S,at){
+  const n=S.nodes[at];
+  return n?.k==='blue'&&!n.cost&&!n.mec&&!n.hub&&!S.marks?.[at]&&!S.mec.gold?.includes(at);
+}
+function sembrarLago(S){
+  return S.mec.lago ||= {semilla:Math.floor(Math.random()*4294967296),peces:[],halladas:[]};
+}
+function nadar(S){
+  if(!carpas(S)||!S.mec||S.mec.pasajes?.id==='espejo')return;
+  const m=S.mec;
+  // Una partida antigua que ya había recibido el regalo no cobra otra vez.
+  // Si había reunido tres carpas y aún no vio el pasaje, conservar su avance.
+  const lago=sembrarLago(S);
+  if(lago.desde||lago.ronda===S.round)return;
+  lago.ronda=S.round;lago.turnos=0;lago.peces=[];
+  if(m.azules>=3){
+    lago.desde=S.round;lago.hasta=Math.min(S.rounds,S.round+4);
+    return;
+  }
+  if(S.round>=S.rounds)return;
+  // A cada amanecer nadan a otras azules. Sorteamos entre los tramos que
+  // los viajeros pueden recorrer con un dado, sin favorecer a quien empieza.
+  // Las encontradas quedan descartadas para el resto de la partida.
+  let x=(lago.semilla+Math.imul(S.round,0x9e3779b9))>>>0;
+  const azar=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+  const maximo=(S.rounds-S.round<=5||S.round>=4)?4:6;
+  const origenes=new Set(S.pl.map(p=>p.out?S.startAt:p.pos));
+  const pasos=new Map(),cola=[...origenes];
+  for(const at of cola)pasos.set(at,0);
+  for(const at of cola){
+    const d=pasos.get(at);
+    if(d>=maximo)continue;
+    for(const b of (S.rev?S.prv[at]:S.nodes[at].nx)){
+      if(pasos.has(b)||S.nodes[b].cost)continue;
+      pasos.set(b,d+1);cola.push(b);
+    }
+  }
+  const bolsa=[];
+  S.nodes.forEach((_,at)=>{
+    if(!azulLibre(S,at)||origenes.has(at)||lago.halladas.includes(at))return;
+    const d=pasos.get(at);
+    // Reserva más lejana cuando hay muy pocas azules en la ruta principal.
+    bolsa.push({at,orden:d?azar()*(1+d*.33):4+azar()});
+  });
+  bolsa.sort((a,b)=>a.orden-b.orden);
+  lago.peces=bolsa.slice(0,3-(m.azules||0)).map(e=>e.at);
+}
+function encontrar(S,i,at){
+  const lago=S.mec?.lago;
+  if(!lago||lago.desde||lago.ronda!==S.round||!carpas(S)||S.round>=S.rounds||
+    (lago.turnos&(1<<i))||S.pl[i]?.pos!==at||!azulLibre(S,at))return 0;
+  const j=lago.peces.indexOf(at);
+  if(j<0)return 0;
+  lago.peces.splice(j,1);
+  lago.halladas.push(at);
+  lago.turnos|=1<<i;
+  const n=S.mec.azules=(S.mec.azules||0)+1;
+  if(n===3){
+    lago.desde=S.round+1;lago.hasta=Math.min(S.rounds,S.round+5);
+  }
+  return n;
+}
+async function rondaLago(A){
+  const S=A.S;
+  if(mapa(S)!=='kinkakuji'||S.test||!S.mec)return;
+  nadar(S);
+  const lago=S.mec.lago;
+  if(!lago?.desde||lago.cerrado)return;
+  const quedan=rondasEspejo(S),inicio=quedan>0;
+  if(inicio===!!lago.girado)return;
+  lago.girado=inicio;
+  if(!inicio)lago.cerrado=true;
+  if(inicio){
+    for(let i=0;i<S.pl.length;i++)G.FZ_ALBUM?.descubrir?.(S,i,'espejo');
+  }
+  // El marcador, las ayudas y las recompensas siguen funcionando aunque
+  // falte el efecto gráfico o no pueda arrancar en un navegador antiguo.
+  try{await G.FZ_LAGO?.girar(A,inicio);}
+  catch(e){console.warn('Giro del lago',e);}
+  if(!valido(S))return;
+  A.hud();
+  const duracion=quedan===1?'esta ronda':'estas '+quedan+' rondas';
+  if(inicio)await A.banner('<b>¡El lago multiplica por dos!</b><small>Para todos, '+duracion+' · Dados y fichas de azules y rojas al doble</small>',2800,'gold nb');
+  else if(S.round<=S.rounds)await A.banner('<b>El lago vuelve a la calma</b><small>Dados y casillas vuelven a su valor normal</small>',1770,'nb');
+}
 G.FZ_PASAJES={turno,restaurar,esPuente,preparar,
-  carpas:S=>activo()&&mapa(S)==='kinkakuji',
+  carpas,sembrarLago,nadar,encontrar,rondaLago,espejo:rondasEspejo,
   pista:S=>{
     if(!activo())return;
     const id=mapa(S);
@@ -258,7 +343,7 @@ G.FZ_PASAJES={turno,restaurar,esPuente,preparar,
     return pistas[id];
   }};
 
-// Dirección de los tres viajes. El motor de estrellas mantiene la duración,
+// Dirección de los viajes. El motor de estrellas mantiene la duración,
 // el giro del aparato, los gestos del muñeco y el reloj de pausa.
 function flor(b,x,y,z,r){
   for(let i=0;i<5;i++){
@@ -284,138 +369,6 @@ function escena(T,s,noche){
   };
   return a;
 }
-function sendero(a,grupo,x,y,z,ancho=1.6){
-  const base=B();
-  base.add('cyl12',0,-.177,0,2.12,.34,2.12,vino)
-    .add('cyl12',0,-.086,0,2.15,.073,2.15,oro)
-    .add('cyl12',0,-.032,0,1.94,.082,1.94,0xe68b47)
-    .add('cyl12',0,.003,0,1.65,.04,1.65,crema);
-  a.lote(grupo,base).position.set(x,y,z);
-  a.sombra(grupo,x,y+.024,z,ancho,ancho*.79);
-}
-function castillo(a){
-  const {s,lote}=a;
-  const b=B(),h=B();
-  for(let i=0;i<3;i++){
-    const w=[7.2,6.1,4.3][i],d=w*.68,y=[.15,1.97,3.78][i];
-    b.add('box',0,y,0,w+.93,.21,d+.89,i===0?0x702c28:oro);
-    b.add('box',0,y+.56,0,w,.95,d,i===0?0x73402b:0xd97926);
-    for(let j=-2;j<=2;j++){
-      const x=j*w*.187;
-      b.add('box',x,y+.63,d*.5+.03,w*.175,.96,.15,0x5c2828);
-      h.add('box',x,y+.64,d*.5+.102,w*.162,.77,.018,j%2?0xffda65:0xffa535);
-      for(let n=-2;n<3;n++)
-        b.add('box',x+w*n*.032,y+.64,d*.5+.12,.033,.78,.03,0x9d4323);
-      b.add('box',x,y+.6,d*.5+.129,w*.17,.037,.02,vino);
-    }
-    for(let j=0;j<=10;j++){
-      const x=(j/10-.5)*w;
-      b.add('cyl',x,y+.69,d*.5+.17,.15,1.32,.15,j%2?0xf79f33:0xffcf65);
-      b.add('box',x,y+.32,d*.5+.38,.057,.6,.06,oro);
-    }
-    for(const k of [.26,.55])b.add('box',0,y+k,d*.5+.38,w+.16,.058,.064,oro);
-    b.add('box',0,y+1.19,0,w+.76,.15,d+.76,0xffcc43);
-    G.FZ_FX2.roof(b,0,y+1.24,0,w+1.63,d+1.63,i===2?1.28:.95,
-      {lift:.39,tile:.355,t1:i===2?1:.6,col:0x47303a,soffit:0x883822,trim:0xffba35});
-  }
-  b.add('sph',0,6.66,0,.33,.46,.39,crema);
-  for(const d of [-1,1])b.add('ico',d*.32,6.84,0,.82,.28,.15,oro,0,0,d*.66);
-  const casa=a.grupo(s,0,0,-5);
-  lote(casa,b);lote(casa,h,true);
-  for(const d of [-1,1]){
-    a.luz(casa,d*2.03,2.72,2.37,4.72,0xff7829,.36);
-    a.luz(casa,d*3.09,.71,2.75,3.2,oro,.29);
-  }
-  return casa;
-}
-function espejo(_,T,s){
-  const a=escena(T,s,false),{lote,luz,azar}=a;
-  const casa=castillo(a),reflejo=casa.clone();reflejo.scale.y=-1;s.add(reflejo);
-  const b=B(),fondo=B();
-  for(let i=0;i<77;i++){
-    const x=azar()*58-29,z=-13-azar()*10;
-    b.add('cone',x,0,z,6,4+azar()*9,6,i%2?0x277474:0x374669);
-  }
-  for(let i=0;i<153;i++){
-    const x=azar()*38-19,z=azar()*14-13;
-    const cerca=Math.abs(x)<4&&z>-8;
-    fondo.add('ico',x,-9.69,z,2+azar()*3,cerca?2:2+azar()*6,4.2,[0x085578,0x086673,0x024057][i%3]);
-    if(!cerca)for(let j=0;j<3;j++)fondo.add('ico',x+j*.61,-8,z,.21,1+4*azar(),.56,j%2?jade:0x299f89,0,0,.23*sin(x+j));
-  }
-  lote(s,b);lote(s,fondo);
-  const agua=poner(s,new T.Mesh(new T.PlaneGeometry(100,100),new T.MeshBasicMaterial({
-    color:0x4ec6dc,opacity:.36,transparent:true,side:T.DoubleSide,depthWrite:false})));
-  agua.rotation.x=-PI*.5;
-  const destellos=B();
-  for(let j=0;j<180;j++){
-    const x=(azar()-.5)*30;
-    destellos.add('box',x,.012,azar()*18-11,.1+azar()*.84,.008,.037,Math.abs(x)<3?crema:0xabfdfa);
-  }
-  const espuma=lote(s,destellos,true);
-  // Ondas variando de fuera hacia dentro cuando el pasajero cruza la superficie.
-  const ondas=Array.from({length:4},()=>poner(s,new T.Mesh(new T.RingGeometry(.964,1,42),
-    new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:crema}))));
-  const azul=new T.Color(0x02638b),claro=s.fog.color.clone(),fondoCielo=s.background;
-  const burbujas=B();
-  for(let j=0;j<96;j++){
-    const r=.038+azar()*.076;
-    burbujas.add('tor',azar()*20-10,-12+azar()*10,azar()*8-5,r,r,r,0x8adee5);
-  }
-  const aire=lote(s,burbujas,true);
-  const rays=Array.from({length:5},(_,k)=>{
-    const m=poner(s,new T.Mesh(new T.PlaneGeometry(1.12+k*.38,13),
-      new T.MeshBasicMaterial({transparent:true,opacity:.073,color:0x89faff,depthWrite:false,blending:T.AdditiveBlending})),4.1-k*2.84,-5,-6+k*.88);
-    m.rotation.z=-.29;return m;
-  });
-  const pez=G.FZ_DESPERTAR.carpa();
-  const peces=[pez,pez.clone(),pez.clone()];
-  peces.forEach(o=>s.add(o));
-  const isla=a.grupo();sendero(a,isla,0,0,0);
-  luz(isla,0,-.31,.14,3.9,0x2ed2ff,.68);
-  const premio=a.grupo(),cofre=B();
-  cofre.add('box',0,0,0,1.06,.54,.6,vino).add('box',0,.29,0,1.06,.12,.63,oro)
-    .add('box',0,.15,.34,.16,.27,.09,oro);
-  const tesoro=lote(premio,cofre);
-  const perla=poner(premio,new T.Mesh(new T.SphereGeometry(.37,18,12),new T.MeshStandardMaterial({
-    color:0xfff7e8,emissive:0x92dafe,roughness:.21})));
-  luz(premio,0,0,0,2.73,0xffd065,.75);
-  let reloj=0;
-  const animar=(v,y)=>{
-    for(const [j,o] of peces.entries()){
-      const d=j===0?1:-1;
-      const x=j===2?sin(v*.74)*1.58:d*(1.56+.21*sin(1.42*v+j));
-      o.position.set(x,y+(j===2?2.21:.58)+sin(v*2.3+j)*.19,j===2?-1.6:.06+cos(v+j)*.43);
-      o.rotation.set(.09*sin(v*2+j),-d*(1.21+.21*cos(v+j)),.09*cos(3*v+j),'YXZ');
-      o.children[1].rotation.y=.45*sin(v*7+j);o.scale.setScalar(j===2?.395:.44);
-    }
-    aire.position.y=sin(v)*.6+2.6;
-    espuma.position.x=sin(v*.65)*.48;
-    rays.forEach((m,k)=>m.material.opacity=.043+.027*sin(v*2+k));
-  };
-  function frame(t,op,cam,ficha){
-    const baja=fase(.159,.505,t),sube=fase(.854,.998,t);
-    const y=.3-6.38*baja+6.38*sube,opcion=fase(.61,.76,t);
-    const c=1-fase(-2,-.4,y);
-    s.fog.color.copy(claro).lerp(azul,c);
-    s.fog.near=lerp(12,6,c);s.fog.far=lerp(52,33,c);
-    s.background=y< -2?azul:fondoCielo;
-    isla.position.y=y;ficha.position.set(0,y+.036,0);ficha.rotation.y=.18*sin(t*10);
-    for(const [k,o] of ondas.entries()){
-      o.rotation.x=-PI*.5;o.position.y=.02;
-      const q=(t*3.8+k*.25)%1;o.scale.setScalar(.56+3.6*q);o.material.opacity=.96*(1-q);
-    }
-    premio.visible=opcion>0;premio.scale.setScalar(.01+opcion*.86);
-    premio.position.set(.95,y+.95+sin(t*22)*.14,1);
-    tesoro.visible=op===1;perla.visible=op===0;
-    const camY=lerp(2.35,-4.92,baja)+7.27*sube;
-    a.vista(cam,1.06*sin(PI*t*1.5),camY,7.18+.5*cos(2*PI*t)+.79*(1-fase(.46,.81,cam.aspect)),0,y+1.31+1.3*(1-baja),-1.2,48);
-    animar(reloj=t*8,y);
-    return {velo:1-fase(.03,.84,Math.abs(y+2))};
-
-  }
-  return {frame,espera:t=>animar(reloj+t,-6.08),dispose(){s.background=fondoCielo;}};
-}
-
 // Estación y vagones de corte abierto. De noche la ciudad desfila detrás
 // del cristal. El signo que muestra el billete al salir es la pista.
 function tren(T,s,acierto,semilla){

@@ -92,7 +92,10 @@ const caso=(bi,op,modo,rev=false)=>{
             assert.deepEqual(copia[ocupacion],S.mec[ocupacion]);
           }
           if([3,4].includes(bi)){
-            assert.equal(!!p.escudoFarol,!!op);
+            assert.equal(!!p.escudoFarol,false);
+            assert.equal(p.f,op?36:33);
+            // Una partida de la versión anterior puede traer este amparo.
+            if(op)p.escudoFarol=true;
             assert.equal(p.hist.length,p.sx.steps);
             assert.equal(V.proteger(p,'blue'),undefined);
             if(op)assert.ok(V.proteger(p,rev?'fox':'red'));

@@ -42,6 +42,10 @@ const clock = secs => {
 // existente conserva tanto el espacio del marcador como la zona de toque.
 const tiras=new Set('neko kitsune kappa ryu hakuryu komaa komaun tengu inoshishi zumian raijin geisha fenix grulla monje buda samurai kodama'.split(' '));
 const estadosCara={reposo:0,atento:1,alegria:2,pena:3,susto:4,triunfo:5};
+const rachaMini=p=>{
+  const s=G._fz?.(),i=s?.pl?.indexOf(p)??-1;
+  return i>=0?G.FZ_CARACTER?.leer?.(s,i)?.saldo||0:0;
+};
 G.FZ_MEDALLON=(img,pj,jugador)=>{
   if(!img||!tiras.has(pj)||window.localStorage?.kFzVida==='0')return;
   const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -51,8 +55,9 @@ G.FZ_MEDALLON=(img,pj,jugador)=>{
     if(gesto===actual)return;
     const anterior=actual;
     actual=gesto;
+    if(jugador)G._fz?.()?.st?.primerPlano?.propio(jugador,gesto);
     if (jugador?.kind==='human' && (gesto==='pena'||gesto==='alegria'||gesto==='triunfo'))
-      K.VOZ?.jugada?.(pj,gesto!=='pena');
+      K.VOZ?.jugada?.(pj,gesto!=='pena',rachaMini(jugador));
     if(!lista)return;
     img.style.objectPosition=((estadosCara[gesto]||0)*20)+'% 50%';
     if(!quieto&&anterior&&gesto!=='reposo'&&gesto!=='atento'){
@@ -78,21 +83,302 @@ G.FZ_MEDALLON=(img,pj,jugador)=>{
   return poner;
 };
 
+// La puntuación sigue junto al objeto. Aquí se ve la reacción incluso cuando
+// cambia ese rótulo, se oculta el modelo o se juega en pantalla dividida.
+// Cada personaje tiene una entrada, una inclinación y una recuperación.
+const firmasPlano={
+  neko:[-7,12,1.03],kitsune:[5,10,.94],kappa:[-4,8,1.12],ryu:[6,11,.95],
+  hakuryu:[-5,6,1.23],komaa:[7,9,.92],komaun:[-6,9,1.05],tengu:[-8,7,1.08],
+  inoshishi:[4,7,.92],zumian:[-3,6,1.13],raijin:[6,13,.85],geisha:[-5,5,1.18],
+  fenix:[8,13,.95],grulla:[-4,11,1.17],monje:[3,5,1.24],buda:[-3,4,1.29],
+  samurai:[4,7,.97],kodama:[-7,12,1.14]
+};
+// Una frase por impulso, siempre breve. Están escritas para el bocadillo
+// de juego. El marcador conserva fuera de él el nombre y la puntuación.
+const exclamaciones={
+  neko:['¡Miau!','¡Mrr!'],kitsune:['¡Ajá!','¡Uy!'],kappa:['¡Plis!','¡Plaf!'],
+  ryu:['¡Roa!','¡Jop!'],hakuryu:['¡Vuela!','¡Ay!'],komaa:['¡Guau!','¡Grr!'],
+  komaun:['¡Eso!','¡Uf!'],tengu:['¡Craa!','¡Casi!'],inoshishi:['¡Oinc!','¡Oh!'],
+  zumian:['¡Dosu!','¡Uff!'],raijin:['¡Zum!','¡Puf!'],geisha:['¡Olé!','¡Vaya!'],
+  fenix:['¡Brillo!','¡Ay!'],grulla:['¡Así!','¡Uy!'],monje:['¡Bien!','Mmm…'],
+  buda:['¡Jo, jo!','¡Oh!'],samurai:['¡Ha!','¡Aún!'],kodama:['¡Eco!','¡Eep!']
+};
+// Una interpretación por asiento, también cuando la cámara está lejos o
+// la ficha aún está saltando. Sólo cambia la pose al cruzar un acento.
+// El retrato original sigue en primer lugar para el viaje Arcade de Shibuya.
+G.FZ_ROSTROS_MESA=(s,caja)=>{
+  const st=s.st;
+  st.rostrosMesa?.soltar();
+  if(window.localStorage?.kFzVida==='0'||window.localStorage?.kFzPlano==='0')return;
+  const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const elenco=s.pl.map((p,i)=>{
+    const pj=p.c?.pj;
+    if(!tiras.has(pj))return;
+    const carta=caja.children[i],aro=document.createElement('span'),foto=document.createElement('img');
+    const [giro,salto,ritmo]=firmasPlano[pj];
+    aro.className='fz-busto';
+    aro.setAttribute('aria-hidden','true');
+    aro.style.setProperty('--lado',giro+'deg');
+    aro.style.setProperty('--vuelta',(-giro*.6)+'deg');
+    aro.style.setProperty('--alto',(-salto)+'%');
+    aro.style.setProperty('--ritmo',Math.round(860*ritmo)+'ms');
+    foto.alt='';foto.draggable=false;
+    foto.onload=()=>{
+      if(foto.naturalHeight&&foto.naturalWidth===foto.naturalHeight*6)
+        carta.classList.add('fz-con-rostro');
+    };
+    foto.src='img/fiesta/gestos458/'+pj+'.webp';
+    aro.append(foto);
+    carta.append(aro);
+    const f={carta,aro,foto,pj,ritmo,resto:0,pendiente:0,proximo:1.85+i*.43+ritmo,pose:''};
+    pose(f,'reposo');
+    return f;
+  });
+  if(!elenco.some(Boolean))return;
+  let reloj=0;
+  function pose(f,n){
+    if(f.pose===n)return;
+    f.pose=n;
+    f.carta.dataset.actitud=n;
+    f.foto.style.objectPosition=estadosCara[n]*20+'% 50%';
+  }
+  function marcar(i,tipo,vecino=-1){
+    const f=elenco[i];
+    if(!f||st.dead||st.s!==s.board||G.FZ_CURM||st.neo)return;
+    const saldo=rachaMini(s.pl[i]),mala=tipo==='pierde'||tipo==='corto';
+    const turno=tipo==='turno',listo=tipo==='prepara';
+    if(turno&&f.resto>1&&f.tipo==='victoria')return;
+    const grande=tipo==='sello'||tipo==='pleno'||tipo==='victoria'||tipo==='gana'&&saldo<=-2;
+    const atento=listo||turno&&saldo<=-2;
+    // La tirada corta decepciona, la compra del sello no es una pérdida.
+    const principal=mala?'pena':atento?'atento':grande?'triunfo':'alegria';
+    const duracion=listo?1.24:turno?1.66:grande?2.72:mala?2.36:2.08;
+    if(f.tipo===tipo&&f.resto>duracion-.65)return;
+    f.tipo=tipo;f.resto=duracion;f.pendiente=0;f.vistazo=0;
+    f.segunda=quieto||atento?'':grande?'alegria':mala?'atento':'';
+    f.principal=principal;
+    // Breve asombro antes de bajar la cabeza. Un buen lanzamiento o un
+    // sello comienza con los ojos abiertos y acaba en una sonrisa.
+    const entrada=!quieto&&mala;
+    pose(f,entrada?'susto':principal);
+    f.cambio=entrada?duracion-.35:0;
+    f.proximo=reloj+duracion+f.ritmo*2;
+    // Durante la tirada se ocultan los demás modelos para no tapar el
+    // dado. Desde su esquina, quien juega a continuación puede responder.
+    if(vecino<0 && (tipo==='pleno'||tipo==='corto')){
+      const orden=s.ord?.length===elenco.length?s.ord:null;
+      vecino=orden?orden[(orden.indexOf(i)+1)%orden.length]:(i+1)%elenco.length;
+    }
+    const otro=elenco[vecino];
+    if(!otro||otro===f||otro.resto>0||quieto)return;
+    otro.pendiente=.21*otro.ritmo;
+    otro.eco=mala?'susto':grande?'alegria':'atento';
+  }
+  function retratoTick(t,dt){
+    if(G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead)return;
+    reloj+=dt;
+    for(const f of elenco){
+      if(!f)continue;
+      if(f.resto>0){
+        f.resto=Math.max(0,f.resto-dt);
+        if(!f.resto){pose(f,'reposo');f.tipo=null;}
+        else if(f.resto<=.55&&f.segunda)pose(f,f.segunda);
+        else if(f.cambio&&f.resto<=f.cambio){pose(f,f.principal);f.cambio=0;}
+      }else if(f.pendiente){
+        f.pendiente=Math.max(0,f.pendiente-dt);
+        if(!f.pendiente){pose(f,f.eco);f.resto=1.24;f.cambio=0;f.segunda='atento';}
+      }else if(!quieto&&reloj>=f.proximo){
+        f.proximo=reloj+f.ritmo*5.1;
+        f.vistazo=reloj+.43;
+        pose(f,'atento');
+      }else if(f.vistazo&&reloj>=f.vistazo){f.vistazo=0;pose(f,'reposo');}
+    }
+  }
+  function soltar(){
+    if(st.rostrosMesa!==api)return;
+    const k=st.upd.indexOf(retratoTick);
+    if(k>=0)st.upd.splice(k,1);
+    for(const f of elenco)if(f){
+      f.foto.onload=null;
+      f.aro.remove();f.carta.classList.remove('fz-con-rostro');
+      delete f.carta.dataset.actitud;
+    }
+    delete st.rostrosMesa;
+  }
+  const api=st.rostrosMesa={marcar,soltar};
+  st.upd.push(retratoTick);
+};
+
+const primerPlano=(st,pl)=>{
+  const mesa=G._fz?.(),cabecera=document.getElementById('fzov')?.querySelector('.fz-top');
+  if(!cabecera||!pl.some(p=>tiras.has(p.c?.pj))||window.localStorage?.kFzPlano==='0')return;
+  const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const fila=document.createElement('div'),asientos=pl.map(p=>mesa?.pl?.indexOf(p)??-1);
+  fila.className='fz-plano';
+  const dueto=pl.length===2;
+  const globo=document.createElement('span');
+  globo.className='fz-globo';globo.setAttribute('aria-hidden','true');
+  const lema=document.createElement('span'),nombre=document.createElement('span');
+  globo.append(nombre,lema);
+  function hacer(p,i){
+    const pj=p.c?.pj,asiento=asientos[i];
+    const ficha=document.createElement('span');
+    const plaza=asiento>=0?asiento:i;
+    const id=document.createElement('small');
+    id.textContent='J'+(plaza+1);
+    ficha.style.setProperty('--jugador',X().COLS[plaza]);
+    const img=document.createElement('img');
+    const [giro,salto,ritmo]=firmasPlano[pj]||[4,8,1];
+    const saldo=rachaMini(p);
+    const rival=dueto?asientos[1-i]:asientos.find(j=>j!==asiento&&G.FZ_CARACTER?.frecuencia?.(mesa,asiento,j)>=2);
+    const matiz=rival>=0?G.FZ_CARACTER?.matiz?.(mesa,asiento,rival):null;
+    const desafia=matiz==='revancha'||matiz==='desafio';
+    ficha.style.setProperty('--lado',giro+'deg');
+    ficha.style.setProperty('--vuelta',(-giro*.6)+'deg');
+    ficha.style.setProperty('--alto',(-salto-(saldo>=2?2:0))+'%');
+    ficha.style.setProperty('--ritmo',Math.round(790*ritmo)+'ms');
+    ficha.className='fz-reaccion';
+    const inicial=desafia||saldo<=-2?'atento':saldo>=2||matiz==='alianza'?'alegria':'reposo';
+    const f={p,pj,img,ficha,plaza,desafia,humano:p.kind==='human',base:'reposo',tiempo:0,espera:0,saldo,
+      fase:'',inicial,proximo:1.4+ritmo+i*.37,ritmo};
+    if(tiras.has(pj)){
+      img.alt='';
+      img.onerror=()=>{img.onerror=null;img.className='fz-repuesto';img.src=X().pjCut(pj);};
+      img.src='img/fiesta/gestos458/'+pj+'.webp';
+      ficha.append(img);
+    }
+    ficha.append(id);fila.append(ficha);
+    return f;
+  }
+  const fichas=pl.map(hacer);
+  fila.append(globo);
+  function comentar(f,n){
+    const [festejo,fallo]=exclamaciones[f.pj]||['¡Sí!','¡Ay!'];
+    const frase=n==='susto'?'¡¿Eh?!':n==='pena'?(f.saldo<=-2?'¡Otra!':fallo):
+      f.saldo<=-2?'¡Volví!':n==='triunfo'?(f.desafia?'¡Toma!':'¡Genial!'):festejo;
+    nombre.textContent=f.p.name||'J'+(f.plaza+1);
+    lema.textContent=frase;
+    globo.style.setProperty('--jugador',X().COLS[f.plaza]);
+    fila.classList.add('hablando');
+  }
+  let reloj=0,foco,siguiente=0;
+  function enfocar(f){
+    if(!f||f===foco)return;
+    if(foco)foco.ficha.classList.remove('actua');
+    foco=f;
+    f.ficha.classList.add('actua');
+  }
+  function posar(f,n){
+    if(n===f.fase)return;
+    f.fase=n;
+    f.img.style.objectPosition=estadosCara[n]*20+'% 50%';
+    f.ficha.dataset.pose=n;
+  }
+  for(const f of fichas)posar(f,f.inicial);
+  enfocar(fichas.find(f=>f.humano)||fichas[0]);
+  const enlace=cabecera.querySelector('#fzround');
+  cabecera.insertBefore(fila,enlace||cabecera.lastElementChild);
+  function acento(i,n,puntual=false){
+    const f=fichas[i];
+    if(!f||!Object.hasOwn(estadosCara,n))return;
+    if(n==='atento'||n==='reposo'){
+      if(puntual){
+        if(!f.tiempo&&n==='atento'){f.vistazo=0;posar(f,n);f.tiempo=.68;}
+        return;
+      }
+      f.base=n;
+      if(!f.tiempo&&reloj>.85)posar(f,n);
+      return;
+    }
+    // No encadenar una sacudida por cada fotograma de una barra creciente.
+    if(f.espera>0 && (f.ultimo===n || f.espera>.54&&n!=='triunfo'))return;
+    f.ultimo=n;f.espera=.83;
+    f.tiempo=n==='triunfo'?1.96:n==='susto'?1.10:1.55;
+    const gesto=n==='alegria'&&f.saldo<=-2?'triunfo':n;
+    const u=f.actor?.userData;
+    if(u){
+      const cambio=u.expresionMini||(f.pj==='hakuryu'?u.mood:null);
+      cambio?.(gesto==='pena'?'sad':gesto==='susto'?'wow':gesto==='triunfo'?'win':'happy',f.tiempo*.85);
+    }
+    if(foco===f||reloj>=siguiente||f.humano&&!foco.humano){
+      enfocar(f);siguiente=reloj+(f.humano?1.46:1.08);
+      comentar(f,gesto);
+    }
+    // Un segundo acierto sostenido conserva su sonrisa sin reiniciar la
+    // animación. Al recuperar puntos tras varias derrotas brillan los ojos.
+    posar(f,gesto);
+    if(!puntual)f.base='reposo';
+  }
+  function tick(_,dt){
+    reloj+=dt;
+    for(const f of fichas){
+      if(f.espera>0)f.espera=Math.max(0,f.espera-dt);
+      if(f.tiempo>0){
+        const antes=f.tiempo;
+        f.tiempo=Math.max(0,f.tiempo-dt);
+        if(!quieto&&antes>.47&&f.tiempo<=.47){
+          if(f.fase==='triunfo')posar(f,'alegria');
+          if(f.fase==='pena'&&f.saldo<=-2)posar(f,'atento');
+        }
+        if(!f.tiempo){
+          if(foco===f)fila.classList.remove('hablando');
+          posar(f,f.base);
+        }
+      }else if(reloj>.85){
+        // Un vistazo breve, a distinto ritmo, si el juego está en calma.
+        if(!quieto && reloj>=f.proximo){
+          f.proximo=reloj+4.3*f.ritmo;
+          f.vistazo=reloj+.46;
+        }
+        posar(f,reloj<f.vistazo?(f.base==='atento'?'reposo':'atento'):f.base);
+      }
+    }
+  }
+  const api={acento,
+    marcar(i,texto){
+      const f=fichas[i];
+      if(!f)return;
+      if(!f.dato){
+        f.dato=document.createElement('span'); f.dato.className='fz-cifra';
+        fila.classList.add('con-cifras');f.ficha.append(f.dato);
+      }
+      if(f.dato.textContent!==texto)f.dato.textContent=texto;
+    },
+    modelo(actor){
+      const f=fichas.find(a=>a.p.c===actor.userData.pc);
+      if(f)f.actor=actor;
+    },
+    propio(p,n){
+      const i=pl.indexOf(p);
+      acento(i,n);
+    }};
+  st.primerPlano=api;
+  st.upd.push(tick);
+  st.cierresMini.add(()=>{
+    fila.remove();
+    if(st.primerPlano===api)delete st.primerPlano;
+    for(const f of fichas){f.actor=null;f.img.onerror=null;}
+  });
+  return api;
+};
+
 // Una ficha por plaza y partida. Las señales proceden de la lógica del
 // minijuego. Ningún retrato lee el marcador, consume azar ni controla el reloj.
 G.FZ_GRADERIA=(st,juego,pl)=>{
   if (!pl?.length || window.localStorage?.kFzVida==='0') return;
   const clave=lista=>Object.keys(lista||{}).find(id=>lista[id]===juego);
   const grupo=clave(MINI), duelo=clave(G.FZ_DUEL), equipo=clave(G.FZ_TEAM), solo=clave(G.FZ_SOLO);
+  if(!grupo&&!duelo&&!equipo&&!solo)return;
+  const toma=primerPlano(st,pl);
   // Estos seis ya tienen retrato propio. Arcade usa su atlas de píxeles.
-  if ((!grupo&&!duelo&&!equipo&&!solo)||['patio','sumo','shinkansen','yukigassen','kendama','somen'].includes(grupo)) return;
+  if (['patio','sumo','shinkansen','yukigassen','kendama','somen'].includes(grupo)) return;
   const etiqueta=(grupo&&!['bola','carritos','daruma','caballitos','ojos','matcha'].includes(grupo))||
     (duelo&&!['avion','cuerda','hane','otoshi'].includes(duelo));
   const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const mesa=G._fz?.()?.pl;
   const fichas=pl.map((p,i)=>{
     const plaza=mesa?.indexOf(p);
-    return {pj:p.c?.pj,color:X().COLS[plaza>=0?plaza:i],humano:p.kind==='human',
+    return {jugador:p,pj:p.c?.pj,color:X().COLS[plaza>=0?plaza:i],humano:p.kind==='human',
       gesto:'reposo',base:'reposo',queda:0,pulso:0};
   });
   let fila;
@@ -102,7 +388,7 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     if(!quieto && gesto!=='reposo' && gesto!=='atento') f.pulso=.36;
     f.cambiar?.(gesto);
     if (f.humano && (gesto==='triunfo'||gesto==='alegria'||gesto==='pena'))
-      K.VOZ?.jugada?.(f.pj,gesto!=='pena');
+      K.VOZ?.jugada?.(f.pj,gesto!=='pena',rachaMini(f.jugador));
   }
   // Separar el estado sostenido (p. ej. esperar el golpe) de un acierto
   // puntual. Al terminar el acento vuelve al estado más reciente.
@@ -110,11 +396,13 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     const f=fichas[i];
     if (!f||f.base===gesto) return;
     f.base=gesto;
+    toma?.acento(i,gesto);
     if (!f.queda) mostrar(f,gesto);
   }
   function dar(i,gesto) {
     const f=fichas[i];
     if (!f || (f.queda && gesto==='atento')) return;
+    toma?.acento(i,gesto,true);
     st.toma?.acento?.(gesto);
     f.queda=gesto==='triunfo'?1.38:gesto==='atento'?.54:1.04;
     mostrar(f,gesto);
@@ -171,6 +459,7 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     return true;
   }
   function marca(i,texto) {
+    if(toma)return toma.marcar(i,texto);
     if (!fila) {
       fila=document.createElement('div');
       fila.className='fz-grada';

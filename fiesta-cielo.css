@@ -1,0 +1,8 @@
+#fzov .fs-aire{pointer-events:none;position:absolute;inset:0;z-index:6;background:linear-gradient(177deg,#fffaf7,#fff1db 54%,#f9d1db);opacity:0}
+#fzov .fs-aire:before,#fzov .fs-aire:after{content:"";position:absolute;inset:-40%;background:radial-gradient(ellipse 32% 26% at 29% 56%,white,#fff9e7a6 58%,transparent 60%),radial-gradient(ellipse 28% 25% at 75% 46%,white,#fff5efaf 60%,transparent 63%);transform:translateY(var(--altura,0))}
+#fzov .fs-aire:after{transform:rotate(161deg) translateY(var(--altura,0))}
+#fzov .fs-ruta{position:absolute;pointer-events:none;left:50%;z-index:3;bottom:calc(3vh + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 14px;color:#fff8db;font:800 clamp(14px,2vw,19px)/1.2 'Baloo 2',system-ui,sans-serif;border-radius:16px;border:2px solid #ffefb3;background:linear-gradient(140deg,#42407deb,#162c50eb);box-shadow:0 4px 0 #37245257;text-align:center;max-width:94vw;width:max-content;text-wrap:balance}
+#fzov .fs-ruta b{color:#ffde71}
+#fzov .fs-ruta small{display:block;color:#e2fcff;font-size:.82em}
+#fzov .fs-ruta[hidden]{display:none}
+#fzov.fz-sobre-fuji .fz-rc{visibility:hidden}

@@ -121,3 +121,31 @@
 .ar-ov.fc-cuento .fz-ask:has(.fc-camada){width:min(94vw,670px)!important;max-width:94vw!important}
 .ar-ov.fc-elegir .fz-ask button .fc-insignia svg.fc-retrato{height:min(21dvh,144px)!important}
 @media(max-width:520px){.ar-ov.fc-elegir .fz-ask button .fc-insignia svg.fc-retrato{height:76px!important}}
+/* El centro de esta pantalla se dibuja en la cámara del tablero. */
+.ar-ov.fc-revelacion{position:fixed;inset:0;display:flex!important;flex-direction:column;justify-content:space-between!important;
+ align-items:center!important;text-align:center;background:linear-gradient(#17132d67,transparent 28%,transparent 60%,#160e33bf)!important;
+ color:#fff6d9;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))!important;box-sizing:border-box}
+.fc-revelacion header,.fc-revelacion footer{font-family:system-ui;line-height:1.12;text-shadow:0 2px 5px #230a37}
+.fc-revelacion header span{font-size:clamp(12px,1.8vmin,18px);letter-spacing:.15em;text-transform:uppercase;font-weight:850;color:#ffdf8c}
+.fc-revelacion header b{display:block;margin-top:.17em;font-size:clamp(24px,5.6vmin,52px);font-weight:950}
+.fc-revelacion footer{max-width:min(95vw,940px)}
+.fc-revelacion footer strong{display:block;margin-top:.45em;font-size:clamp(14px,2.18vmin,22px);color:#fff1ad}
+.fc-revelacion .fc-premios{display:flex;gap:8px;justify-content:center}
+.fc-premios div{flex:1;min-width:0;padding:10px 15px 13px;border:2px solid var(--tono);border-radius:18px;
+ background:linear-gradient(160deg,#392246e8,#141a3cf5);box-shadow:inset 0 2px #ffffff30,0 6px 16px #180e3845}
+.fc-premios b,.fc-premios span{display:block;overflow-wrap:anywhere}
+.fc-premios b{color:var(--tono);font-weight:900;font-size:clamp(16px,2.84vmin,26px)}
+.fc-premios span{font-size:clamp(14px,2.32vmin,21px);font-weight:720;color:#fff;margin:.3em auto 0;max-width:34ch}
+@media(max-aspect-ratio:1/1){.fc-revelacion .fc-premios:has(div:nth-child(3)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fc-premios div{padding:7px}.fc-revelacion .fc-premios{gap:4px}}
+@media(max-height:530px){.fc-premios div{padding:4px 6px}.fc-revelacion .fc-premios{gap:5px}.fc-premios span{font-size:13px}
+ .fc-revelacion footer strong{font-size:13px}.fc-revelacion header span{display:none}}
+@media(prefers-reduced-motion:no-preference){.fc-revelacion header b,.fc-revelacion footer{opacity:0;transition:opacity .26s ease-out}
+ .fc-revelacion.fc-abierto header b,.fc-revelacion.fc-abierto footer{opacity:1}}
+/* Reservar las esquinas para salir y pausar. En vertical los controles
+   secundarios del tablero quedarían justo detrás del nombre de la cría. */
+.ar-ov.fc-revelacion{pointer-events:none}
+body:has(>.fc-revelacion) #fzov .fz-top .fz-tr>:not(.kmd-pzb){visibility:hidden}
+.fc-revelacion header{max-width:calc(100vw - 124px);text-wrap:balance}
+
+#fzov .fc-ayuda svg.fc-retrato{display:inline-block;width:1.8em!important;height:1.5em!important;vertical-align:middle;margin-right:.24em}

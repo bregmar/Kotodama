@@ -1503,3 +1503,158 @@ body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
   #fzov .mt-con-cara img.fz-mini-cara{position:absolute;right:calc(100% - .78em);top:-.15em}
   #fzov .mt-con-cara b{font-size:.68em;padding:.18em .21em}
 }
+
+/* Fiesta · primeros planos en la cabecera del juego. Su sitio queda fuera
+   del área de juego, del reloj y de los botones, también en horizontal. */
+#fzov.fz .fz-top:has(>.fz-plano){display:flex}
+#fzov .fz-top>.fz-plano{
+  display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.2vw,16px);
+  min-width:0;flex:1;height:44px;pointer-events:none;user-select:none;
+}
+#fzov .fz-top .fz-plano+#fzround{order:-1;white-space:nowrap;max-width:32vw;overflow:hidden;text-overflow:ellipsis}
+#fzov .fz-top:has(>.fz-plano)>#fzx{order:-2}
+#fzov .fz-reaccion{
+  position:relative;flex:0 1 43px;min-width:0;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 4%,#fff9,transparent 68%),var(--jugador);
+  box-shadow:0 0 0 2px #fff6d9,0 2px 0 3px #211430;isolation:isolate;
+}
+#fzov .fz-reaccion.actua{box-shadow:0 0 0 2px #ffda69,0 2px 0 3px #211430,0 0 10px #ffca44aa}
+#fzov .fz-reaccion img{
+  position:absolute;left:-8%;bottom:0;width:116%;height:116%;max-width:none;
+  border-radius:17% 17% 50% 50% / 14% 14% 44% 44%;
+  object-fit:cover;transform-origin:50% 76%;
+}
+#fzov .fz-reaccion img.fz-repuesto{object-fit:contain;object-position:50% 50%!important}
+#fzov .fz-reaccion small{
+  position:absolute;left:-5px;bottom:-1px;padding:1px 3px;
+  color:#fff;border:1.5px solid var(--jugador);border-radius:6px 6px 2px;
+  background:#201639;font:900 10px/1.05 system-ui;
+}
+#fzov .fz-reaccion:is([data-pose=alegria],[data-pose=triunfo],[data-pose=susto])::after{
+  content:"";position:absolute;top:-7%;right:-10%;background:#fff6a7;width:31%;height:40%;
+  clip-path:polygon(50% 0,65% 36%,100% 50%,65% 63%,50% 100%,35% 63%,0 50%,35% 36%);
+}
+#fzov .fz-reaccion[data-pose=susto]::after{
+  background:#ffd576;clip-path:polygon(36% 72%,75% 2%,100% 24%,44% 86%,100% 73%,100% 100%,0 92%,19% 0%,38% 0%);
+}
+#fzov .fz-reaccion[data-pose=pena]::after{
+  content:"";position:absolute;top:8%;right:0;width:14%;height:18%;transform:rotate(-18deg);
+  background:linear-gradient(135deg,#fff 20%,#8ce9ff 45%,#3b91db);
+  border-radius:0 75% 65%;border:1px solid #3d3962;
+}
+@media(prefers-reduced-motion:no-preference){
+  #fzov .fz-reaccion:is([data-pose=triunfo],[data-pose=alegria]) img{animation:fzCelebra var(--ritmo) ease-out}
+  #fzov .fz-reaccion[data-pose=pena] img{animation:fzDesconsuelo var(--ritmo) ease-in-out}
+  #fzov .fz-reaccion[data-pose=susto] img{animation:fzSorpresa var(--ritmo) ease-out}
+  #fzov .fz-reaccion[data-pose=atento] img{transform:rotate(var(--vuelta)) translateY(2%)}
+}
+@keyframes fzCelebra{
+  14%{transform:translateY(4%) rotate(var(--vuelta))}
+  36%{transform:translateY(var(--alto)) rotate(var(--lado)) scale(1.09)}
+  62%{transform:translateY(1%) rotate(var(--vuelta))}
+  78%{transform:translateY(-4%)}
+}
+@keyframes fzDesconsuelo{
+  25%,72%{transform:translateY(4%) rotate(var(--lado))}
+  48%{transform:translateY(5%) rotate(var(--vuelta))}
+}
+@keyframes fzSorpresa{
+  18%,33%{transform:translateY(-4%) scale(1.13) rotate(var(--vuelta))}
+  52%{transform:rotate(var(--lado))}
+}
+@media(max-width:820px){
+  #fzov .fz-top .fz-plano+#fzround{display:none}
+}
+@media(max-width:470px){
+  #fzov .fz-top>.fz-plano{gap:6px}
+  #fzov .fz-reaccion:not(.actua){flex-basis:28px}
+  #fzov .fz-reaccion.actua{flex-shrink:0}
+  #fzov .fz-reaccion:not(.actua) small{display:none}
+}
+@media(max-width:375px){
+  #fzov .fz-plano .fz-reaccion:not(.actua){display:none}
+}
+/* El bocadillo ocupa un hueco fijo, sin desplazar las caras al hablar.
+   Donde el juego sólo tiene un contador por jugador, éste tiene prioridad. */
+#fzov .fz-globo{
+  position:relative;flex:none;width:95px;padding:2px 5px;
+  border:2px solid var(--jugador);border-radius:14px;box-shadow:0 2px 0 #170e33;
+  background:#fff3d1;color:#281637;text-align:center;
+  font:900 17px/1.1 system-ui;visibility:hidden;
+}
+@media(min-width:386px) and (max-width:630px){
+#fzov .fz-globo::before{
+  content:"";position:absolute;left:-7px;bottom:8px;width:8px;height:8px;
+  transform:rotate(45deg);border:solid var(--jugador);border-width:0 0 2px 2px;background:inherit;
+}
+}
+#fzov .fz-globo span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#fzov .fz-globo span:first-child{font-size:11px;color:#5c3a65}
+#fzov .hablando .fz-globo{visibility:visible}
+#fzov .fz-cifra{
+  position:absolute;bottom:-2px;left:50%;transform:translateX(-50%);
+  padding:1px 3px;border:1px solid var(--jugador);border-radius:10px;
+  font:900 12px/1 system-ui;white-space:nowrap;color:#fffada;background:#211737;
+}
+#fzov .con-cifras .fz-reaccion small{display:none}
+@media(max-width:630px){
+  #fzov .fz-globo{display:none}
+  #fzov .hablando:not(.con-cifras) .fz-globo{display:block;width:clamp(60px,17vw,85px);font-size:14px;padding:2px 1px;box-sizing:border-box}
+  #fzov .hablando:not(.con-cifras) .fz-reaccion:not(.actua){display:none}
+}
+@media(max-width:470px){
+  #fzov .fz-plano.con-cifras{gap:4px}
+  #fzov .fz-plano.con-cifras .fz-reaccion{display:block;flex:0 1 32px}
+  #fzov .fz-plano.con-cifras .fz-cifra{bottom:-8px;font-size:10px;padding-inline:1px}
+}
+@media(max-width:385px){
+  #fzov .hablando:not(.con-cifras) .fz-globo{display:none}
+  #fzov .fz-top:has(>.con-cifras) .fz-tr{gap:2px}
+}
+@media(max-width:381px){
+  #fzov .fz-plano.con-cifras{display:grid;grid-template-columns:repeat(2,1fr);gap:1px 2px;padding:0}
+  #fzov .fz-plano.con-cifras .fz-reaccion{aspect-ratio:auto;height:17px;border-radius:8px}
+  #fzov .fz-plano.con-cifras .fz-cifra{bottom:1px;right:0;left:auto;transform:none}
+  #fzov .fz-plano.con-cifras .fz-reaccion img{width:18px;height:18px;left:0}
+  #fzov .fz-plano.con-cifras .fz-reaccion::after{display:none}
+}
+@media(max-width:359px){
+  #fzov .fz-plano.con-cifras .fz-reaccion img{display:none}
+  #fzov .fz-plano.con-cifras .fz-cifra{left:50%;right:auto;transform:translateX(-50%);font-size:9px}
+}
+
+/* Fiesta · las cuatro fichas miran la partida. La medalla de posición,
+   los dos contadores y la bolsa mantienen su posición y siguen por delante. */
+#fzov #fzhud .fz-stat.seal{opacity:1}
+#fzov #fzhud .fz-busto{
+  position:absolute;left:6px;top:6px;width:var(--photo);height:var(--photo);
+  pointer-events:none;display:none;transform-origin:50% 78%;border-radius:50%;
+  background:radial-gradient(ellipse at 52% 18%,#fff9,transparent 75%),var(--c);
+  box-shadow:0 0 0 2px #fff7dc,0 1px 0 3px #362340;
+}
+#fzov:not(.fp-viaje) #fzhud .fz-con-rostro>.fz-busto{display:block}
+#fzov:not(.fp-viaje) #fzhud .fz-con-rostro>img{visibility:hidden}
+#fzov #fzhud .fz-con-rostro .fz-place{z-index:1}
+#fzov #fzhud .fz-busto img{
+  position:absolute;max-width:none;left:-9%;bottom:0;width:118%;height:118%;
+  object-fit:cover;transform-origin:50% 78%;border:none;background:none;
+  border-radius:17% 17% 50% 50% / 14% 14% 44% 44%;
+}
+#fzov #fzhud :is([data-actitud=alegria],[data-actitud=triunfo]) .fz-busto::after{
+  content:"";position:absolute;right:-3%;top:-10%;width:29%;height:38%;
+  background:#ffe54c;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 63%,50% 100%,35% 63%,0 50%,35% 36%);
+}
+#fzov #fzhud [data-actitud=pena] .fz-busto::after{
+  content:"";position:absolute;right:4%;top:8%;width:14%;height:19%;
+  background:linear-gradient(135deg,#fff 20%,#99f0ff 36%,#2e8ad8);
+  border-radius:0 75% 65%;border:1px solid #3d3962;transform:rotate(-17deg);
+}
+@media(max-width:540px),(max-height:540px){
+  #fzov #fzhud .fz-busto{left:4px;top:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #fzov #fzhud :is([data-actitud=triunfo],[data-actitud=alegria]) .fz-busto img{animation:fzCelebra var(--ritmo) ease-out}
+  #fzov #fzhud [data-actitud=pena] .fz-busto img{animation:fzDesconsuelo var(--ritmo) ease-in-out}
+  #fzov #fzhud [data-actitud=susto] .fz-busto img{animation:fzSorpresa var(--ritmo) ease-out}
+  #fzov #fzhud [data-actitud=atento] .fz-busto img{transform:rotate(var(--vuelta)) translateY(1%)}
+}
