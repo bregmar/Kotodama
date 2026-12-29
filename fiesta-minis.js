@@ -142,6 +142,37 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     f.carta.dataset.actitud=n;
     f.foto.style.objectPosition=estadosCara[n]*20+'% 50%';
   }
+  // Cuando están lejos, la respuesta se lee en los mismos retratos.
+  // El gesto y su eco comparten el reloj de la mesa. Sin temporizadores,
+  // otro lienzo o escrituras de estilos mientras la expresión no cambia.
+  function mirar(i,j){
+    const f=elenco[i];
+    if(quieto||!elenco[j]||i===j)return;
+    const dx=(j%2)-(i%2),dy=(j>>1)-(i>>1);
+    f.aro.style.setProperty('--hacia',dx*4+'%');
+    f.aro.style.setProperty('--altura',dy*3+'%');
+    f.aro.style.setProperty('--inclinacion',(dx*(dy||1)*4)+'deg');
+    f.aro.dataset.busca='si';
+  }
+  function soltarMirada(f){
+    if(f.aro.dataset.busca)delete f.aro.dataset.busca;
+  }
+  function conversar(i,j,tipo){
+    if(quieto||G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead||s.fastCpu||
+        st.free||window.kPause?.paused||i===j)return;
+    const a=elenco[i],b=elenco[j];
+    if(!a||!b||a.resto||b.resto||a.pendiente||b.pendiente)return;
+    const reto=tipo==='desafio'||tipo==='revancha',apoyo=tipo==='apoyo'||tipo==='firme';
+    // Una llamada y una respuesta, jamás una derrota o un premio ficticios.
+    a.resto=1.76;a.cambio=1.38;a.segunda='atento';a.principal=reto?'atento':'alegria';
+    a.proximo=b.proximo=reloj+4.5;
+    a.vistazo=b.vistazo=0;
+    pose(a,'atento');
+    b.pendiente=.19*b.ritmo;
+    b.eco=apoyo||reto?'atento':'alegria';
+    b.respuesta=apoyo||reto?'alegria':'atento';
+    mirar(i,j);mirar(j,i);
+  }
   function marcar(i,tipo,vecino=-1){
     const f=elenco[i];
     if(!f||st.dead||st.s!==s.board||G.FZ_CURM||st.neo)return;
@@ -155,6 +186,9 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     const duracion=listo?1.24:turno?1.66:grande?2.72:mala?2.36:2.08;
     if(f.tipo===tipo&&f.resto>duracion-.65)return;
     f.tipo=tipo;f.resto=duracion;f.pendiente=0;f.vistazo=0;
+    f.respuesta=null;soltarMirada(f);
+    if(!quieto&&(grande||mala||tipo==='gana'||tipo==='objeto'))f.aro.dataset.primer='si';
+    else delete f.aro.dataset.primer;
     f.segunda=quieto||atento?'':grande?'alegria':mala?'atento':'';
     f.principal=principal;
     // Breve asombro antes de bajar la cabeza. Un buen lanzamiento o un
@@ -171,7 +205,12 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     }
     const otro=elenco[vecino];
     if(!otro||otro===f||otro.resto>0||quieto)return;
+    if(turno||tipo==='gana'||tipo==='sello')mirar(i,vecino);
+    mirar(vecino,i);
     otro.pendiente=.21*otro.ritmo;
+    otro.respuesta=null;
+    otro.vistazo=0;
+    otro.proximo=reloj+3.2;
     otro.eco=mala?'susto':grande?'alegria':'atento';
   }
   function retratoTick(t,dt){
@@ -181,12 +220,18 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
       if(!f)continue;
       if(f.resto>0){
         f.resto=Math.max(0,f.resto-dt);
-        if(!f.resto){pose(f,'reposo');f.tipo=null;}
+        if(!f.resto){
+          pose(f,'reposo');f.tipo=null;soltarMirada(f);
+          delete f.aro.dataset.primer;
+        }
         else if(f.resto<=.55&&f.segunda)pose(f,f.segunda);
         else if(f.cambio&&f.resto<=f.cambio){pose(f,f.principal);f.cambio=0;}
       }else if(f.pendiente){
         f.pendiente=Math.max(0,f.pendiente-dt);
-        if(!f.pendiente){pose(f,f.eco);f.resto=1.24;f.cambio=0;f.segunda='atento';}
+        if(!f.pendiente){
+          pose(f,f.eco);f.resto=1.24;f.cambio=0;
+          f.segunda=f.respuesta||'atento';f.respuesta=null;
+        }
       }else if(!quieto&&reloj>=f.proximo){
         f.proximo=reloj+f.ritmo*5.1;
         f.vistazo=reloj+.43;
@@ -205,7 +250,7 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     }
     delete st.rostrosMesa;
   }
-  const api=st.rostrosMesa={marcar,soltar};
+  const api=st.rostrosMesa={marcar,conversar,soltar};
   st.upd.push(retratoTick);
 };
 
@@ -403,7 +448,7 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     const f=fichas[i];
     if (!f || (f.queda && gesto==='atento')) return;
     toma?.acento(i,gesto,true);
-    st.toma?.acento?.(gesto);
+    st.toma?.acento?.(gesto,i);
     f.queda=gesto==='triunfo'?1.38:gesto==='atento'?.54:1.04;
     mostrar(f,gesto);
   }
@@ -532,6 +577,9 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     const cambio = valor - (puntos[i] ?? valor);
     puntos[i] = valor;
     if (cambio) {
+      // La cámara usa la misma diferencia que ve el jugador. No inferir
+      // una victoria a partir de la reacción de su medallón.
+      st.toma?.punto?.(i,(cambio>0?'+':'−')+Math.abs(cambio)+'  (total '+valor+')',cambio>0?5:3);
       if (avisos[i]) avisos[i].remove();
       const extra = document.createElement('span');
       extra.className = 'fz-suma' + (cambio < 0 ? ' baja' : '');

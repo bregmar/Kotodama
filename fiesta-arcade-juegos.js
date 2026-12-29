@@ -76,8 +76,23 @@ function paletas(A){
     }
     if((b.espera-=dt)>0)return;
     b.x+=b.v*b.vx*dt;b.y+=b.v*b.vy*dt;
-    if(b.x<12||b.x>W-12)if(!rebote(b.x<12?2:3))return;
-    if(b.y<12||b.y>H-12)rebote(b.y<12?1:0);
+    const x=b.x<12?2:b.x>W-12?3:-1,y=b.y<12?1:b.y>H-12?0:-1;
+    // En la esquina juzgar la primera línea cruzada, no siempre la
+    // vertical. Si coinciden exactamente, el remache devuelve el balón.
+    if(todos&&x>=0&&y>=0){
+      const tx=(x===2?12-b.x:b.x-W+12)/Math.abs(b.vx);
+      const ty=(y===1?12-b.y:b.y-H+12)/Math.abs(b.vy);
+      if(Math.abs(tx-ty)<1e-6){
+        b.x=x===2?13:W-13;b.y=y===1?13:H-13;
+        b.vx=-b.vx;b.vy=-b.vy;A.efecto(b.x,b.y,oro,'luz',15);sonar(315);return;
+      }
+      if(ty>tx){
+        if(rebote(y))rebote(x);
+        return;
+      }
+    }
+    if(x>=0&&!rebote(x))return;
+    if(y>=0)rebote(y);
   };
   A.pintar=g=>{
     const {r,linea,disco,luz}=g;
@@ -343,7 +358,7 @@ function patio(A){
       suelo.forEach((v,i)=>{
         if(v===q.i)return;
         const b={x:i%16*20+10,y:Math.floor(i/16)*20+14};
-        const k=dist(q,b)+q.i*Math.cos(i)*8;
+        const k=dist(q,b)+Math.cos(i*7.1+q.i*1.57)*9;
         if(k<d){m=b;d=k;}
       });
       return m||foco;
@@ -363,6 +378,26 @@ function patio(A){
     const d=meta(q);
     return {...ir(q,d.x+rango(-5,5),d.y+rango(-5,5)),a:dist(q,d)<26};
   };
+  // Decidir todos los contactos sobre el mismo instante. Cada uno elige
+  // un solo blanco. En un empate exacto éste queda libre hasta separarse.
+  const solicitudes=new Array(n),distancias=new Float64Array(n);
+  function reclamar(q){
+    solicitudes[q.i]=null;
+    if(id==='murales'){
+      const x=Math.min(15,q.x/20|0),y=Math.min(8,(q.y-4)/20|0);
+      solicitudes[q.i]=x+16*y;distancias[q.i]=(q.x-10-x*20)**2+(q.y-14-y*20)**2;
+    }else if(id==='paquetes'?!q.carga:q.pulsado&&!q.cd){
+      const b=cerca(q,tesoros),d=b&&dist(q,b);
+      if(b&&d<(id==='paquetes'?11:22)){solicitudes[q.i]=b;distancias[q.i]=d;}
+    }
+  }
+  function adjudicar(i){
+    const b=solicitudes[i];
+    if(b===null)return null;
+    for(let j=0;j<n;j++)if(j!==i&&solicitudes[j]===b&&distancias[j]<=distancias[i]+1e-6)return null;
+    return b;
+  }
+  const disputado=id==='paquetes'||id==='estanques'||id==='murales';
   A.paso=dt=>{
     cuenta-=dt;
     foco.x=160+109*Math.sin(.87*A.t);foco.y=94+56*Math.sin(A.t*1.87);
@@ -385,8 +420,13 @@ function patio(A){
     for(const q of p){
       q.escudo-=dt;
       mover(q,dt,q.carga?64:(id==='coronas'&&q.i===guia||id==='bomba'&&q.i!==guia)?69:90,10);
+      if(disputado)reclamar(q);
+    }
+    for(const q of p){
       if(id==='murales'){
-        const z=Math.min(15,q.x/20|0)+16*Math.min(8,(q.y-4)/20|0),v=suelo[z];
+        const z=adjudicar(q.i);
+        if(z===null)continue;
+        const v=suelo[z];
         if(v!==q.i){if(v>=0)p[v].puntos--;q.puntos++;suelo[z]=q.i;pintado[z]=A.t;
           A.jugada?.(q,1,q.x,q.y);
           if(v>=0)A.efecto(q.x,q.y,q.color,'hojas',11);
@@ -398,20 +438,21 @@ function patio(A){
       }else if(id==='paquetes'){
         if(q.carga&&dist(q,q.casa)<14){A.efecto(q.casa.x,q.casa.y,oro,'hojas',24);A.sumar(q,3);q.carga=false;tesoros.push(lugar());}
         else if(!q.carga){
-          const i=tesoros.findIndex(b=>dist(q,b)<11);
+          const i=tesoros.indexOf(adjudicar(q.i));
           if(i>=0){tesoros.splice(i,1);q.carga=true;A.efecto(q.x,q.y,q.color,'onda',17);A.sonar(510);}
         }
       }else if(id==='estanques'&&q.pulsado&&!q.cd){
         q.cd=.46;q.lance=A.t;
-        const b=cerca(q,tesoros);
-        if(b&&dist(q,b)<22){q.recarga=.46;A.efecto(b.x,b.y,aqua,'agua',22);A.sumar(q,1,q.x,q.y,b.x,b.y);Object.assign(b,lugar());}
-        else q.cd=q.recarga=.86;
+        const b=adjudicar(q.i);
+        if(b){q.recarga=.46;A.efecto(b.x,b.y,aqua,'agua',22);A.sumar(q,1,q.x,q.y,b.x,b.y);Object.assign(b,lugar());}
+        else q.cd=q.recarga=solicitudes[q.i] ? .18:.86;
       }
     }
     if(id==='futbol')disputar();
     if((id==='coronas'||id==='bomba')&&p[guia].escudo<=0){
       const siguiente=rival(p[guia]);
-      if(dist(siguiente,p[guia])<15){
+      const d=dist(siguiente,p[guia]);
+      if(d<15&&!p.some(q=>q!==siguiente&&q!==p[guia]&&Math.abs(dist(q,p[guia])-d)<1e-6)){
         ultimoPase=A.t;A.efecto(siguiente.x,siguiente.y,id==='bomba'?coral:oro,'onda',24);
         guia=siguiente.i;siguiente.escudo=.77;
         A.chispas(siguiente.x,siguiente.y,oro);A.sonar(815);
@@ -552,7 +593,7 @@ function patio(A){
     }
   };
 }
-juego('murales','Mural de las mareas','Pisa las baldosas para pintarlas. Puedes cubrir la pintura rival. Gana quien conserve más.','Muévete','jade',22,patio);
+juego('murales','Mural de las mareas','Pisa las baldosas para pintarlas. Si dos pisan la misma, gana quien esté más cerca del centro. Conserva más que tus rivales.','Muévete','jade',22,patio);
 juego('coronas','El tesoro del ciervo','Toca al portador para quitarle la gema. Cada medio segundo que la conserves ganas un punto.','Persigue','bosque',22,patio);
 juego('bomba','Paquete de truenos','Pasa el tambor al tocar a un rival. Mientras veas el aro azul, espera. Al llegar a cero pierdes un punto.','Pásalo','alba',24,patio);
 juego('paquetes','Correo del bosque','Busca una gema y regresa a tu casa de color. Cada entrega vale tres puntos.','Reparte','bosque',26,patio);

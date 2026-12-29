@@ -1324,13 +1324,50 @@
     }
     return null;
   };
+  // Dinámica de la interpretación. Se apoya en las vocales de la
+  // grabación original y sigue la misma escala de tiempo que la boca.
+  // Los valles de una risita o una pregunta no se rellenan con ruido.
+  function dinamica(k,e,env,inf){
+    const frase=inf.acentoVocal,perfil=intencion[k];
+    if(!frase||!perfil||inf.end==null||localStorage.kFzDiccion==='0')return;
+    const {puntos,paso}=inf,n=puntos.length-1;
+    if(n*paso<.18)return;
+    const bajo=e==='pierde'||e==='auch'||e==='vacio',firme=e==='enojo';
+    const alto=e==='festeja'||e==='gana'||e==='goshuin'||e==='botin';
+    const pregunta=e==='visita'||e==='wow'||e==='respuesta';
+    const acento=frase.ancla;
+    const fuerza=Math.min(1,n*paso/.48);
+    const tramos=[1];
+    for(let i=1;i<n;i++){
+      const u=i/n,x=3*u,j=Math.floor(x);
+      const m=Math.round((env.inicio+puntos[i])*env.hz);
+      const vocal=Math.min(1,1.84*(env.levels[m]||0))*(1-(env.aire[m]||0)/255);
+      const apoyo=(env.tonica[m]||0)/255;
+      const matiz=perfil[j]+(x-j)*(perfil[j+1]-perfil[j]);
+      const golpe=Math.exp(-38*(u-acento)**2);
+      const gesto=bajo ? -.29*u+.08*golpe :
+        firme ? .13*(1-u)-.2*u :
+        alto ? .17*golpe+.07*apoyo-.1 : pregunta ? .21*(u-.63) : .08*golpe-.055;
+      const envolvente=1+fuerza*vocal*(.017*matiz+gesto);
+      tramos.push(Math.max(.69,Math.min(1.082,envolvente)));
+    }
+    tramos.push(1);
+    return {tramos,paso};
+  }
   const ATTACK = .008, RELEASE = .024;
+  function nivelAlCortar(curva,t){
+    if(!curva)return 1;
+    const {paso,tramos}=curva,n=tramos.length-1;
+    const i=Math.min(n-1,Math.floor(t/paso));
+    const a=i===0?ATTACK:i*paso,b=i===n-1?n*paso-RELEASE:(i+1)*paso;
+    return tramos[i]+(tramos[i+1]-tramos[i])*Math.min(1,Math.max(0,(t-a)/(b-a)));
+  }
   let selection = 0, quietUntil = 0, reservadoHasta = 0;
-  const fade = ({ src, gain, start, end, level, undo }) => {
+  const fade = ({ src, gain, start, end, level, curva, undo }) => {
     const t = src.context.currentTime;
     if (t <= start) { src.stop(); undo(); return; }
     // Safari también admite la rampa básica sin cancelAndHoldAtTime.
-    const current = level * Math.min(1, (t - start) / ATTACK, Math.max(0, end - t) / RELEASE);
+    const current = level * nivelAlCortar(curva,t-start) * Math.min(1, (t - start) / ATTACK, Math.max(0, end - t) / RELEASE);
     gain.cancelScheduledValues(t);
     gain.setValueAtTime(current, t);
     gain.linearRampToValueAtTime(0, t + RELEASE);
@@ -1604,8 +1641,9 @@
       Math.max(.8,Math.min(1.38,.132/env.rms)) :
       color && env.rms>.016 ? Math.min(1.16,meta/env.rms) : env.trim;
     const margen=presentar || e==='goshuin' || e==='visita' ? .81 : .92;
+    const curva=color&&dinamica(k,e,env,inflexion);
     const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * nivel,
-      color ? margen / (env.pico * 1.36) : Infinity);
+      color ? margen / (env.pico * (curva?1.472:1.36)) : Infinity);
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => {
@@ -1613,7 +1651,11 @@
       live = live.filter(v => v.src !== src);
       K.MUS?.frase?.();
     };
-    g.gain.setValueAtTime(level, end - RELEASE);
+    if(curva){
+      for(let i=1;i<curva.tramos.length-1;i++)
+        g.gain.linearRampToValueAtTime(level*curva.tramos[i],start+i*curva.paso);
+      g.gain.linearRampToValueAtTime(level,end-RELEASE);
+    }else g.gain.setValueAtTime(level, end - RELEASE);
     g.gain.linearRampToValueAtTime(0, end);
     if (e === 'visita' && firmas[o.otro]) {
       // El compañero contesta con su propio sonido de material. Comparte
@@ -1635,7 +1677,7 @@
       if (last[k + e] === t) delete last[k + e];
       if (last[k]?.t === t) delete last[k];
     };
-    live.push({ k, e, src, start, end, env, gain: g.gain, level, undo });
+    live.push({ k, e, src, start, end, env, gain: g.gain, level, curva, undo });
     K.MUS?.frase?.();
     if (eco) return;
     if(bag){

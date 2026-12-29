@@ -21,7 +21,7 @@ function iniciar(S){
   const b=S.mec.secretos,id=G.FZ_BOARDS[S.bi].id;
   if(!lugares[id]||!G.FZ_BOSQUES?.[id]||!S.st?.newScene||b.total<2)return false;
   try{if(localStorage.kFzZonas==='0')return false;}catch{}
-  b.zona={id,pos:S.pl.map(()=>0)};
+  b.zona={id,pos:S.pl.map(()=>0),cobrado:S.pl.map(()=>0)};
   return true;
 }
 function activo(S){
@@ -39,9 +39,16 @@ function rutas(c){
   const desde=z.pos[i],meta=4*(r+1);
   const doble=ultimo&&p.items.length<3&&S.round<S.rounds&&G.FZ_ITEMS?.dado2;
   const rapido=n>=4,eco=(prev%2===0)!==!!d.giro;
+  // Cada viaje ofrece hasta ocho fichas. En la última etapa se puede
+  // elegir progreso (doble), o liquidez (fichas) y, si se ha reunido
+  // bastante, una protección. El inventario lleno nunca anula la elección.
   const opciones=[];
+  const ganado=z.cobrado?.[i]||0;
+  const hayVuelta=ultimo&&S.round<S.rounds;
+  const rezagado=ultimo&&S.pl.some(q=>q.lan>p.lan);
+  const falta=rezagado?G.FZ_ECONOMIA?.ayuda?.(S,i,6)||0:0;
   function ruta(nombre,modo,fichas,accion,detalle=''){
-    const vel=modo===0, impulso=id==='zojoji'&&d.impulso[i]?1:0;
+    const vel=modo===0, avance=id==='zojoji'&&d.impulso[i]?1:0;
     // Los ritmos nunca empatan antes de la meta. El atajo deja una losa
     // de ventaja al menos, incluso si llegaste adelantado del turno anterior.
     const base=meta-1+Number(rapido);
@@ -49,17 +56,24 @@ function rutas(c){
     const objeto=ultimo&&vel&&doble?'dado2':null;
     // La ventaja del turno anterior sobrevive al cambio de tramo.
     const ventaja=+(desde===4*r+1);
-    const bonus=ventaja+impulso+(ultimo?Number(rapido):+(pos>meta));
-    const paga=fichas+bonus;
-    const premio=[objeto?'Dado doble':'',paga?'+'+paga+(paga===1?' ficha':' fichas'):'',detalle].filter(Boolean).join(' · ');
-    opciones.push({nombre,pos,paga,objeto,premio,accion});
+    const bonus=ventaja+avance+(ultimo?Number(rapido):+(pos>meta));
+    const bruto=fichas+bonus;
+    const recolectado=id==='kasuga'?d.faroles[i]>=2:id==='nara'?d.viajeros[i].gotas>=4:bruto>=5;
+    const defensa=hayVuelta&&!vel&&!p.abrigoRuta&&recolectado;
+    const impulso=hayVuelta&&vel&&!objeto&&!p.impulsoRuta;
+    const limite=ultimo?(objeto?2:impulso?4:6):3;
+    const efectivo=Math.min(bruto,limite);
+    const ayuda=vel?0:Math.min(2,Math.max(0,falta-efectivo));
+    const paga=Math.max(0,Math.min(8-ganado,efectivo+ayuda));
+    const premio=[defensa?'Protege de una roja':'',impulso?'+2 al dado normal':'',objeto?'Dado doble':'',paga?'+'+paga+(paga===1?' ficha':' fichas'):'',detalle].filter(Boolean).join(' · ');
+    opciones.push({nombre,pos,paga,objeto,premio,accion,defensa,impulso});
   }
   const fin=doble?0:4;
   switch(id){
     case 'nara':{
       const gotas=d.viajeros[i].gotas;
       ruta(ultimo?'Tocar la campana':'Saltar sobre la hoja',0,ultimo?fin+gotas:1,'hoja');
-      ruta(ultimo?'Regar la flor':'Recoger rocío',1,ultimo?3+2*gotas:0,'gota',ultimo?'':'+2 gotas');
+      ruta(ultimo?'Regar la flor':'Recoger rocío',1,ultimo?3+gotas:0,'gota',ultimo?'':'+2 gotas');
       break;
     }
     case 'yasaka':
@@ -76,7 +90,7 @@ function rutas(c){
     }
     case 'kasuga':
       ruta(ultimo?'Cruzar la luna':'Seguir las estrellas',0,ultimo?fin:2,'estrella');
-      ruta(ultimo?'Soltar los faroles':'Encender un farol',1,ultimo?3+2*d.faroles[i]:0,'luz',ultimo?'':'+1 farol');
+      ruta(ultimo?'Soltar los faroles':'Encender un farol',1,ultimo?3+d.faroles[i]:0,'luz',ultimo?'':'+1 farol');
       break;
     case 'zojoji':
       ruta(ultimo?'Subir a la carpa':'Tomar el trineo',0,ultimo?fin+d.entregas[i]:1,'trineo');
@@ -90,7 +104,7 @@ function pista({d,z,i,prev,ultimo}){
     case 'nara':return 'Rocío · '+d.viajeros[i].gotas+' gotas'+(ultimo?'':' para la flor final');
     case 'katsuoji':return d.caras===7?'¡Aldea despierta!':'Despertad la aldea · '+d.caras+' de 7 ojos';
     case 'yasaka':return 'Eco del dado · '+prev+' · '+(d.giro?'Teatro invertido':'Teatro de frente');
-    case 'kasuga':return 'Faroles encendidos · '+d.faroles[i]+(ultimo?'':' · Valen 2 al final');
+    case 'kasuga':return 'Faroles encendidos · '+d.faroles[i]+(ultimo?'':' · Alumbran la salida');
     case 'zojoji':return 'Bufandas · '+d.escamas.length+(d.impulso[i]?' · Impulso +1':' · Ayuda a los jizō');
   }
 }
@@ -109,6 +123,10 @@ function resolver(A,c,x){
       break;
   }
   if(x.objeto)p.items.push(x.objeto);
+  if(x.impulso)p.impulsoRuta=true;
+  if(x.defensa)p.abrigoRuta=true;
+  z.cobrado||=S.pl.map(()=>0);
+  z.cobrado[i]+=x.paga;
   if(x.paga)A.addF(i,x.paga);
   A.hud();
   return true;
@@ -169,6 +187,10 @@ function abrir(A,c){
   const previo={pos:o.position.clone(),rot:o.quaternion.clone(),padre:o.parent,ver:o.visible,
     orb:st.orbOn,mons:st.mons,dof:st.dofOff,last:st._last,cam:st.camP.clone(),dest:st.camT.clone(),at:st.camAt.clone()};
   const pts=Array.from({length:13},(_,j)=>{const x=-11+22*j/12;return new T.Vector3(x,.15,1.6*Math.cos(x*.58));});
+  // Después del primer rocío los ciervos doblan la hierba hacia el
+  // estanque. Las doce posiciones lógicas no se renumeran. Mover las
+  // coordenadas antes de hornear las losas mantiene unido el camino.
+  if(id==='nara')G.FZ_BOSQUES.nara.sendero?.(pts,c);
   const marco=document.createElement('div');
   marco.className='ar-ov fzz';
   marco.innerHTML='<div class="fzz-titulo"><small></small><b></b><span></span></div><div class="fzz-pie"><strong></strong><div></div></div>';
@@ -196,7 +218,7 @@ function abrir(A,c){
   function reloj(_,dt){
     if(cerrado||st.s!==s)return;
     if(!quieto)t+=Math.min(.07,dt||0);
-    arte.animar(t,hasta/12,op,c);
+    arte.animar(t,hasta/12,op,c,!dado);
     if(!dado)vista(hasta);
   }
   function cerrar(){
@@ -313,8 +335,8 @@ async function turno(A,i){
     const lista=rutas(c);
     const valor=x=>{
       // Incluye el valor de lo cosechado aunque se cobre en la última ronda.
-      const futuro=({gota:4,luz:2,abrigo:1,deseo:1})[x.accion]||0;
-      return x.paga+(x.objeto?5:0)+.65*x.pos+(c.ultimo?0:futuro);
+      const futuro=({gota:2,luz:1,abrigo:1,deseo:1})[x.accion]||0;
+      return x.paga+(x.objeto?4:x.defensa||x.impulso?2:0)+.65*x.pos+(c.ultimo?0:futuro);
     };
     const auto=valor(lista[0])===valor(lista[1])?(i+c.r)%2:+(valor(lista[1])>valor(lista[0]));
     const op=escena?await escena.elegir(lista,auto):A.human(i)?await A.ask('<h3>'+pista(c)+'</h3>',lista.map(x=>x.nombre+' · '+x.premio)):auto;

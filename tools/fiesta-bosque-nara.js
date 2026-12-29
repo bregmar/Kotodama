@@ -61,9 +61,9 @@ function ensayo(ligero,ver){
     }
     temporales.push(o.material);
   });
-  assert.equal(actores.length,2);
+  assert.equal(actores.length,pts.huellas&&!ligero?3:2);
   assert(actores[0].gestoNara!==actores[1].gestoNara);
-  const parpadeos=[0,0],movimientos=[0,0];
+  const parpadeos=actores.map(()=>0),movimientos=actores.map(()=>0);
   const antes=resOf(s,new Set());
   for(let j=0;j<=600;j++){
     f.animar(j/60,j/600,j%2,{});
@@ -92,6 +92,12 @@ function ensayo(ligero,ver){
 async function comprobar(){
   G.FZ_CIERVO={list:[{g:grupo,m:ciervo}],load(){throw Error('ya está en memoria');}};
   for(let k=0;k<12;k++)ensayo(k%2===0,k<2);
+  const base=pts.map(p=>p.clone());
+  crear.sendero(pts,{r:0,total:3});assert(!pts.huellas);
+  crear.sendero(pts,{r:1,total:3});assert(pts.huellas);
+  assert(pts[6].distanceTo(base[6])>1);
+  for(const j of [0,3,4,5,7,8,9,12])assert(pts[j].equals(base[j]));
+  ensayo(false,true);ensayo(true,true);
   assert(pico>ligera);
   // La carga tardía nunca debe añadir un ciervo a una escena cerrada.
   let completar;

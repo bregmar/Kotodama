@@ -673,7 +673,19 @@ A.relevo = (id, ficha, vecino) => {
     r.foco = t < .18 ? pulso(t/.36) : t > .64 ? pulso((1-t)/.72) : 1;
     r.giro = Math.max(-.39, Math.min(.39, rumbo)) * r.foco;
     r.cara = t < .09 || t > .85 ? null : t < .25 ? 'ilusion' : 'smile';
+    // Durante el cambio de turno la expresión sigue el gesto del vecino.
+    // No usar «encuentro», reservado al saludo en movimiento con piernas.
+    r.relevo=t;
     gesto(marcar, pulso((t-.03)/.57), pulso((t-.18)/.68), pulso((t-.49)/.46));
+    // El pie recoge el peso antes de girar la palma. El cuerpo sigue al
+    // brazo desde la pelvis. La despedida cae sobre el apoyo contrario.
+    const prepara=pulso((t-.008)/.32), apoya=pulso((t-.12)/.56);
+    const venia=pulso((t-.29)/.48), suelta=pulso((t-.51)/.46);
+    const guia=r.mano || r.sentido;
+    r.carga=guia*(.65*apoya-.27*prepara-.32*suelta);
+    r.flexion=.33*prepara+.54*venia+.14*suelta;
+    r.pecho=.75*venia-.28*apoya-.16*suelta;
+    r.palmas=r.palmaTurno=r.recogeCodo=0;
     if(ofrecer){
       const talla=(ficha.userData.h||1.4)+(vecino.userData.h||1.4);
       const separacion=ficha.position.distanceTo(vecino.position)/talla;
@@ -683,6 +695,12 @@ A.relevo = (id, ficha, vecino) => {
       r.presenta=saluda*((1-.59*cerca)*extiende-.37*recoge);
       r.codo+=saluda*(.45*cerca-.51*altura)*extiende;
       r.brazo*=1-.22*cerca;
+      // El brazo se recoge al acercarse. La mano da una respuesta más
+      // corta y tardía, sin alargar huesos ni abrir los dedos del modelo.
+      const toque=pulso((t-.28)/.34), eco=pulso((t-.54)/.22);
+      r.palmas=(.76-.34*cerca)*apoya-.18*suelta;
+      r.palmaTurno=(.39+.32*cerca)*extiende+.29*toque-.33*eco;
+      r.recogeCodo=(.07+.11*cerca)*toque-.044*eco;
     } else r.presenta=0;
     return r;
   };
@@ -1423,7 +1441,11 @@ A.porte = (m, id, actos) => {
       }
       if (recibe && pausa) {
         const guia = lado === (recibe.mano || mano);
-        if (flexion) meta += pausa * (guia ? recibe.codo : recibe.otro);
+        if (flexion) {
+          const recoge=guia && !recibe.encuentro && !firme && ocupado!==lado && ocupado!==2
+            ? recibe.recogeCodo || 0 : 0;
+          meta+=pausa*((guia ? recibe.codo : recibe.otro)+recoge);
+        }
         else meta -= pausa * (guia ? recibe.brazo : recibe.libre);
       }
       if (ficha?.viajeActivo && dado && (pausa || paso)) {
@@ -1458,6 +1480,7 @@ A.porte = (m, id, actos) => {
         const librePalma=!firme && ocupado!==lado;
         const saludo=librePalma && pausa ? pausa*(gestoDado ? gestoDado.palmas*(lado===mano?1:.5)
           : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38)
+          : recibe?.palmaTurno && libre && lado===(recibe.mano||mano) ? recibe.palmaTurno
           : recibe?.ofrece && lado===recibe.mano ? .68*recibe.ofrece
           : escucha ? .75*(lado>0 ? testigo.cizq : testigo.cder) : 0) : 0;
         const eco=frase && librePalma ? frase*(.36*habla.eco+.52*habla.acento) : 0;

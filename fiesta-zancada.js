@@ -238,6 +238,7 @@ function pareja(s,g,libre,ahora) {
   cita.anterior=vecino; cita.desde=ahora; cita.turno=s.cur;
   cita.proxima=ahora+7200+420*((cita.n+vecino)%4);
   cita.n++;
+  s.st.rostrosMesa?.conversar?.(i,j,matiz(s,i,j));
   G.FZ_OIDO?.gesto?.(s,i,j);
   return cita;
 }
@@ -481,8 +482,10 @@ G.FZ_ENCUENTRO = (g,id) => {
     if (!(d>.14) || !Number.isFinite(d+v.y)) return;
     const rumbo=Math.atan2(v.x,v.z);
     const alto=Math.atan2(v.y,d);
-    vista.x=r.foco*limitar((rumbo-r.giro)*.32,.16);
-    vista.y=r.foco*limitar((alto-r.alto)*.52,.13);
+    // Al mirar a alguien de cerca, pasar de su gesto a sus ojos.
+    // La cabeza conserva su giro. Los ojos no deben sumarlo dos veces.
+    vista.x=r.foco*limitar((rumbo-r.giro)*.42,.16);
+    vista.y=r.foco*limitar((alto-r.alto)*.62,.13);
     vista.inclinacion=r.foco*limitar(alto*.47,.11);
     return vista;
   };
@@ -525,6 +528,17 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.lejos=lejos;
     r.giro=lejos ? 0 : limitar(rumbo,.40)*r.foco;
     r.lado=limitar(r.lado+ladeo*(invita ? 1 : -1)*r.alegria,.16);
+    // El que recibe sigue la mano del compañero, luego vuelve a mirarle.
+    // Los testigos solo acompañan con los ojos. Cada figura conserva su
+    // tempo y no es necesario ensanchar las órbitas o escalar la cabeza.
+    const replica=!testigo&&!cita.sola&&!lejos;
+    const gesto=replica?pulso((u-(invita?.24:.09))/.37):0;
+    const vuelve=replica?pulso((u-(invita?.48:.36))/.49):0;
+    r.siguePalma=gesto*hombro;
+    r.chispa=vuelve*ojosVivos;
+    r.recogeRisa=vuelve*sonrisa;
+    r.oreja=preferido*(.52*gesto-.31*vuelve);
+    r.alto=limitar(r.alto+venia*(.49*vuelve-.32*gesto),.19);
     if (!fila) return r;
     // Primero la sorpresa, después la réplica y por último un gesto
     // amable. Una revancha no convierte en perdedor al jugador adelantado.
@@ -717,7 +731,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     lista.listo = true;
     return velocidad>0 ? velocidad : original;
   };
-  let aplicado=false, carga=0, curva=0, inercia=0, torsion=0;
+  let aplicado=false, carga=0, curva=0, inercia=0, torsion=0, repartoSaludo=0;
   // La altura final del recorrido incluye los puentes y el rodeo de otro
   // jugador. Tomar su desplazamiento real en lugar de suponer que el
   // desnivel es constante hasta la casilla siguiente.
@@ -836,7 +850,7 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
   const tick = (dt,activos,dV,giro,premio) => {
     if (!dt || g.userData.ride || g.userData.post) {
       terreno(0,0,0,true);
-      carga=curva=inercia=torsion=inclina=recoge=flexiona=0;
+      carga=curva=inercia=torsion=inclina=recoge=flexiona=repartoSaludo=0;
       seguir=false;
       apoyoReal=freno=0;
       return null;
@@ -849,17 +863,19 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
       peso+=w;
       if(a===actos.run)correr+=w;
     }
-    // Los saludos, testigos y viajeros mantienen la pose original.
+    // La reverencia de relevo también tiene apoyo. Conservar la suela
+    // mientras el brazo se ofrece y al interrumpir el saludo para caminar.
+    const saludo=premio?.encuentro || premio?.relevo!=null;
     // El gesto se disuelve con el clip de espera si se inicia un paso.
     const salto=g.userData.aparta?.flexion || 0;
-    if (pausa && venia && (salto || premio?.propio || premio?.encuentro || inclina || recoge || flexiona)) {
+    if (pausa && venia && (salto || premio?.propio || saludo || inclina || recoge || flexiona)) {
       const r=premio?.propio && premio;
       const ver=r ? r.sorpresa : 0, caer=r ? r.pena : 0;
       const alzar=r && !r.pierde ? Math.max(0,r.acento) : 0;
       const tomar=r ? (r.objeto ? .8*r.sonrisa : r.risa) : 0;
-      const arco=premio?.encuentro ? premio.pecho :
+      const arco=saludo ? premio.pecho :
         (r?.sello ? .87 : -.28)*ver - .62*alzar + .64*tomar + caer;
-      const manos=premio?.encuentro ? premio.palmas : .4*alzar + .75*tomar - .22*caer;
+      const manos=saludo ? premio.palmas : .4*alzar + .75*tomar - .22*caer;
       inclina += (arco-inclina)*(1-Math.exp(-dt*tempo));
       recoge += (manos-recoge)*(1-Math.exp(-dt*tempo*.84));
       flexiona += (Math.max(salto,premio?.flexion||0,.58*ver + .94*tomar + .74*caer) - flexiona)*(1-Math.exp(-dt*tempo*.72));
@@ -881,8 +897,16 @@ G.FZ_ZANCADA = (g, pv, actos, h, id) => {
     if (id==='raijin') fondo=1-.74*correr*(1-Math.min(1,Math.max(0,-inercia)*7));
     if (peso<.001 || !apoyoReal) seguir=false;
     terreno(dt,peso,pausa,premio);
-    if(peso<.001 && !inclina && !recoge && !flexiona && !descanso && !plano.x && !plano.z) return null;
-    const reparto=cargaIzq*peso+(descanso+(premio?.carga||0))*pausa;
+    // No saltar de un pie al otro cuando el interlocutor se aleja.
+    // El filtro sigue el ritmo de rodilla de cada personaje.
+    const metaReparto=pausa && venia && saludo ? premio.carga||0 : 0;
+    if(metaReparto || repartoSaludo){
+      repartoSaludo+=(metaReparto-repartoSaludo)*(1-Math.exp(-dt*tempo*1.25));
+      if(!pausa || !metaReparto && Math.abs(repartoSaludo)<.001)repartoSaludo=0;
+    }
+    if(peso<.001 && !repartoSaludo && !inclina && !recoge && !flexiona && !descanso && !plano.x && !plano.z) return null;
+    const otraCarga=saludo ? 0 : premio?.carga||0;
+    const reparto=cargaIzq*peso+(descanso+repartoSaludo+otraCarga)*pausa;
     const suelo=Math.min(1,pausa+peso);
     if (pecho) girar(pecho,venia*inclina*pausa);
     for(let i=0;i<2;i++) {

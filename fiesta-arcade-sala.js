@@ -77,7 +77,7 @@ const claves={
   pulso:['Espera que cierre','Golpe exacto +3'],
   fuegos:['Izq. I · Arriba II · Der. III','Centra al terminar'],
   espejos:['Ve al lado contrario','Centra tras la flecha'],
-  bancos:['Guarda antes del rayo','3 juntas dan +2 extra'],
+  bancos:['Guarda antes del rayo','Franja dorada +1'],
   eco:['Toca solo en «¡Tú!»','Al empezar +3'],
   sendas:['Memoriza la puerta','Espera «¡Elige!»']
 };
@@ -178,6 +178,41 @@ const planos={
   espejos:['La mirada del zorro',1.58,'luna'],bancos:['Antes del rayo',1.61,'chispa'],
   eco:['El segundo salto',1.48,'rebote'],sendas:['La puerta secreta',1.52,'oro']
 };
+// Texto que se lee en el propio campo, también en la pantalla de un
+// invitado. El sufijo depende del contacto y nunca del ganador al final.
+const acciones={
+  pozo:'Cristal',veta:'En pareja',ambar:'Ámbar',
+  palas:'Rebote',parejas:'Relevo',cuatro:'Defensa',
+  cometa:'Impacto',astros:'Asteroide',murales:'Baldosa',
+  coronas:'Custodia',bomba:'Trueno',paquetes:'Entrega',
+  foco:'Luz de luna',estanques:'Pesca',futbol:'Gol',
+  tejas:'Salto',tunel:'Paso libre',cometas:'Entre postes',
+  perlas:'Perla',estacion:'Parada',velas:'Viento',
+  bici:'Esquiva',merienda:'Bocado',cesta:'Gema',torre:'Viga',
+  arco:'Diana',setas:'Golpe',faros:'Señal',campanas:'Campana',
+  pulso:'Compás',fuegos:'Destello',espejos:'Reflejo',
+  bancos:'Cosecha',eco:'Respuesta',sendas:'Memoria'
+};
+function motivo(A,v){
+  if(v<0)return A.pelota?'Por poco':A.id==='bomba'?'Trueno':A.id==='torre'?'Caída':'¡Uy!';
+  if(!v&&A.pelota&&A.pelota.v>191)return '¡A toda prisa!';
+  if(A.veta&&v===4)return 'Moneda';
+  if(A.id==='bici'&&v===2)return 'Por el centro';
+  if(A.id==='cesta'&&v===4)return 'Oro al centro';
+  if(A.id==='velas'&&v===3)return '¡A toda vela!';
+  if(A.id==='torre'&&v===2)return 'Apoyo firme';
+  if(A.id==='perlas'&&v===3)return 'Perla de oro';
+  if(A.id==='arco'&&v===3)return '¡Diana!';
+  if(A.id==='estacion'&&v===3)return 'Al andén';
+  if(A.id==='sendas'&&v===3)return '¡Qué reflejos!';
+  if(A.id==='campanas'&&v===3)return '¡Resuena!';
+  if(A.id==='pulso'&&v===3)return '¡Al compás!';
+  if(A.id==='eco'&&v===3)return '¡Justo!';
+  if(A.id==='setas'&&v===3)return 'Al brotar';
+  if(A.id==='faros'&&v===3)return 'Al encender';
+  if(A.id==='cometas'&&v===3)return 'Vuelo preciso';
+  return acciones[A.id]||'Jugada';
+}
 const tintas={oro:'#ffd158',rebote:'#80ffe5',chispa:'#ff9eba',hojas:'#b8f578',agua:'#81e4ff',luna:'#edb8ff'};
 function permitido(st,movimiento){
   return !(st.dead||st.ahorro||st.rescate||st.filmando||st.postal||st.toma?.activa||st.lk?.bajoPresion?.()||
@@ -200,22 +235,43 @@ R.repeticion=(A,fuente)=>{
     atlas=copia=mejor=pendiente=null;
     libres.length=cola.length=elegida.length=0;
   }
+  // Un hueco por participante, aunque la simulación ejecute varios pasos
+  // antes del siguiente dibujo. Valorar el marcador una vez resueltos todos
+  // los contactos. Así dos aciertos simultáneos no inventan una remontada.
+  const candidatos=A.p.map(()=>({activo:false}));
+  let hay=false;
   function evento(q,v,x,y){
     if(fin||cola.length<4||!Number.isFinite(x+y))return;
-    // Ponderar la jugada por su valor, el tiempo y la disputa del primer
-    // puesto. Un empate de acciones simultáneas no modifica el marcador.
-    let rival=-Infinity;
-    for(const p of A.p)if(p!==q&&(A.ficha.modo!=='equipos'||(q.i>>1)!==(p.i>>1)))
-      rival=Math.max(rival,p.puntos);
-    const remonta=v>0&&q.puntos>rival&&q.puntos-v<=rival;
-    const parada=v===0, afilada=parada&&A.pelota?.v>191;
-    const peso=(q.cpu?0:1.3)+(remonta?2.1:0)+(v<0?1:parada?afilada?4:2:3+Math.min(4,v))+
-      3.8*A.t/A.ficha.segs+(Math.abs(q.puntos-rival)<=1?1:0);
-    if(peso<=((pendiente||mejor)?.peso??-1))return;
-    pendiente={i:q.i,v,x:L(x,0,W),y:L(y,0,H),peso};
+    const c=candidatos[q.i];
+    if(c.activo&&c.v>v)return;
+    c.activo=hay=true;c.x=L(x,0,W);c.y=L(y,0,H);c.v=v;
+    c.antes=q.puntos-v;c.tras=q.puntos;
+    c.rapida=v===0&&A.pelota?.v>191;
+    c.accion=motivo(A,v);
+  }
+  function elegir(){
+    hay=false;
+    const previos=cola[cola.length-1].puntos;
+    for(const q of A.p){
+      const c=candidatos[q.i];
+      if(!c.activo)continue;
+      c.activo=false;
+      let rival=-Infinity,anterior=-Infinity;
+      for(const p of A.p)if(p!==q&&(A.ficha.modo!=='equipos'||(q.i>>1)!==(p.i>>1))){
+        rival=Math.max(rival,p.puntos);
+        anterior=Math.max(anterior,previos[p.i]);
+      }
+      const {v,x,y,antes,tras,accion}=c;
+      const remonta=v>0&&q.puntos>rival&&previos[q.i]<anterior&&q.puntos===tras;
+      const peso=(q.cpu?0:1.3)+(remonta?2.1:0)+(v<0?1:v===0?c.rapida?4:2:3+Math.min(4,v))+
+        3.8*A.t/A.ficha.segs+(Math.abs(q.puntos-rival)<=1?1:0);
+      if(peso<=((pendiente||mejor)?.peso??-1))continue;
+      pendiente={i:q.i,v,x,y,peso,antes,tras,accion,remonta};
+    }
   }
   A.jugada=evento;
   function cuadro(){
+    if(!fin&&hay)elegir();
     if(fin||(!pendiente&&!A.fin&&A.t-ultimo<.0832))return;
     try {
       if(!atlas){
@@ -299,33 +355,70 @@ R.repeticion=(A,fuente)=>{
       const limite=horizontal?H:W,escala=horizontal?H/alto:W/ancho,desde=horizontal?b:a;
       const ini=L(Math.round((i*paso-desde)*escala),0,limite);
       const fin=L(Math.round(((i+1)*paso-desde)*escala),0,limite);
-      const tono=tinta+Math.round(192*k).toString(16).padStart(2,'0');
+      const tono=tinta+Math.round(176*k).toString(16).padStart(2,'0');
       if(horizontal){g.r(0,0,W,ini,tono);g.r(0,fin,W,H-fin,tono);}
       else{g.r(0,0,ini,H,tono);g.r(fin,0,W-fin,H,tono);}
     }
     const t=(u-centro+.035)/.34;
-    if(i!=null&&t>0&&t<1)destacar(g,(x-a)*W/ancho,(y-b)*H/alto,t,estilo);
+    if(i!=null&&t>0&&t<1)destacar(g,(x-a)*W/ancho,(y-b)*H/alto,t,estilo,mejor.v);
+    if(p&&u>=centro-.1&&u<=.99&&g.c.fillText){
+      // La cartela entra por la esquina opuesta al choque. No tapa la
+      // acción, la barra inferior ni el letrero del invitado.
+      const progreso=Math.min(suave((u-centro+.10)/.09),suave((1-u)/.085));
+      const izq=x>W/2,arriba=y>H/2;
+      const dx=Math.round((izq?7:223)+(izq?-1:1)*98*(1-progreso));
+      const dy=arriba?23:145;
+      const color=mejor.v<0?R.coral:tintas[estilo];
+      const {r,texto}=g;
+      r(dx+2,dy+3,88,31,'#110c29aa');r(dx,dy,90,31,tinta);
+      r(dx+2,dy-1,86,33,tinta);r(dx+3,dy,84,1,color);
+      r(dx+3,dy+29,84,1,color);r(dx+3,dy+3,4,24,p.color);
+      r(dx+9,dy+3,78,11,'#493061');
+      texto(mejor.remonta?'¡Remontada!':mejor.accion,dx+48,dy+9,color,10,74);
+      if(mejor.v===0)texto('¡Devuelta!',dx+48,dy+22,blanco,11,74);
+      else{
+        texto(String(mejor.antes),dx+26,dy+22,blanco,11,26);
+        texto(String(mejor.tras),dx+70,dy+22,color,13,27);
+        r(dx+40,dy+21,12,2,color);
+        for(let i=0;i<5;i++)r(dx+50+i,dy+17+i,2,10-2*i,color);
+      }
+    }
     return f;
   }
   return {cuadro,cerrar,pintar,soltar,get activa(){return !fin;}};
 };
-function destacar(g,x,y,t,estilo){
-  const c=tintas[estilo],ciclo=t*(2-t),radio=21+23*ciclo;
+function destacar(g,x,y,t,estilo,v){
+  const c=v<0?R.coral:tintas[estilo],ciclo=t*(2-t),radio=24+25*ciclo;
   const a=estilo==='agua' ? .56 : 1;
-  // Las partículas se abren alrededor del contacto, dejando libre el centro.
+  // Los trazos se abren sobre la copia. Una acción fallida nunca recibe
+  // el oro ni la corona de los aciertos.
+  const k=Math.sin(Math.PI*t);
   for(let j=0;j<12;j++){
     const d=j*Math.PI/6+(estilo==='hojas'?t*.6:0);
     const dx=Math.cos(d),dy=Math.sin(d)*a;
     const px=x+dx*radio,py=y+dy*radio;
     const col=j%3?c:blanco;
-    if(estilo==='oro')g.luz(px,py,col,1+Math.round(3*(1-t)));
-    else if(estilo==='hojas')g.r(px,py-6*Math.sin(t*Math.PI),1+3*(1-t),2,col);
-    else if(estilo==='agua'||estilo==='luna'){
-      const l=6*(1-t);g.linea(px-l*dy,py+l*dx*a,px+l*dy,py-l*dx*a,col);
-    }
-    else{
-      const l=(estilo==='chispa'?14:8)*(1-t);
+    if(v<0){
+      if(j%2===0)g.linea(px+dx*4,py+dy*4,px+dx*13*k,py+dy*13*k+9*t,col);
+    }else if(estilo==='oro'){
+      const l=Math.round((j%2?4:7)*k);
+      g.luz(px,py,col,l);
+      if(j%2===0&&l>3){
+        g.r(px-1,py-1,3,3,blanco);
+        g.r(px-1,py-l-3,2,2,c);
+      }
+    }else if(estilo==='hojas'){
+      const y0=py-10*k+10*t,ancho=(j%2?3:5)*k,der=dx>0?1:-1;
+      g.linea(px-ancho,y0+der*ancho,px+ancho,y0-der*ancho,col,2);
+      g.r(px-2*k,y0-2*k,5*k,5*k,j%2?oro:c);g.r(px,y0,2*k,2*k,blanco);
+    }else if(estilo==='agua'||estilo==='luna'){
+      const l=10*k;
+      g.linea(px-l*dy,py+l*dx*a,px+l*dy,py-l*dx*a,col,j%3?1:2);
+      if(!(j%2))g.luz(px+dx*8,py+dy*8-k*6,blanco,Math.round(3*k));
+    }else{
+      const l=(estilo==='chispa'?17:9)*k;
       g.linea(px,py,px+l*dx,py+l*dy,col,j%2?1:2);
+      if(j%2)g.linea(px+dy*4,py-dx*4,px+l*.6*dx+dy*4,py+l*.6*dy-dx*4,blanco);
     }
   }
 }
@@ -687,6 +780,8 @@ R.jugar=async function(S,id,indices,opciones={}) {
       g.texto('Repetición',x+33,12,blanco,10,58);
     }
     g.r(0,H-2,W,2,tinta);g.r(0,H-2,W*u,2,lance.color);
+    const m=W*(lance.contacto===lance.n-1 ? .8 : .59);
+    for(let d=0;d<4;d++)g.r(m-3+d,H-6+d,7-2*d,1,blanco);
     return true;
   }
   function paso(ahora) {

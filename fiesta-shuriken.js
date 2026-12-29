@@ -126,12 +126,37 @@ function dojo(){
   g.fillStyle=luz;g.fillRect(0,0,640,360);
   for(let k=0;k<110;k++)oval(k*117%640,17+k*37%137,.9,.87,'#ffe7e0ac');
   for(const r of [65,56,46,39])oval(431,103,r,r,r===39?'#ffedb9':'#ffddb925');
+  // La luna del puerto ilumina el alero y su reflejo sobre el canal.
   oval(443,95,29,27,'#ffe0ad');
+  for(let j=0;j<3;j++){
+    const v=62+j*22;
+    raya('#ffd3c772',1.2,270,v,350,v,359,v-5,406,v-5);
+    raya('#ffefc982',1.7,401,v+8,487,v+8);
+  }
   for(let i=0;i<9;i++)oval(30+i*83,133+i*43%65,73,5,'#fb8ca65a');
   for(let j=0;j<3;j++){
     g.beginPath();g.moveTo(0,360);
     for(let i=0;i<=660;i+=11)g.lineTo(i,175+34*j+10*Math.sin(i*.032+j)+17*Math.cos(i*.057+j));
     g.lineTo(640,360);g.closePath();g.fillStyle=['#584578','#403168','#28214d'][j];g.fill();
+  }
+  // Pagoda a contraluz. El perfil de cada tejado sigue la curvatura
+  // de las tejas, con un único filo iluminado al oeste.
+  g.save();g.translate(394,97);
+  raya('#381c49',2,0,-29,0,127);
+  for(let k=0;k<5;k++)raya('#f49652',1.6,-3-k*.5,-21+k*4,3+k*.5,-21+k*4);
+  for(let j=3;j>=0;j--){
+    const v=j*24,w=22+6*j;
+    caja(-w*.65,v+9,w*1.3,30,0,'#341a44');
+    for(let i=-2;i<=2;i++)caja(i*w*.24-2,v+19,4,8,0,i%2?'#c0605c':'#ffbe68');
+    forma('#241538',0,v-5,w*.65,v+7,w,v+6,w-5,v+13,w*.5,v+17,-w*.5,v+17,-w+5,v+13,-w,v+6,-w*.65,v+7);
+    raya('#ffbd6e',1.6,-w,v+5,-w*.68,v+7,0,v-5,w*.68,v+7,w,v+5);
+    raya('#c95649',2,-w+5,v+12,0,v+15,w-5,v+12);
+  }
+  g.restore();
+  caja(0,214,640,70,0,'#301d51');
+  for(let j=0;j<56;j++){
+    const x=37*j%426+105,y=216+23*j%53;
+    raya(Math.abs(x-397)<39?'#ffb25abb':'#9364a694',1+j%2,x,y,x+6+j%16,y);
   }
   // Jardín de arces y celosías que enmarcan la zona de lanzamiento.
   for(let d=0;d<2;d++){
@@ -141,6 +166,12 @@ function dojo(){
     for(let k=0;k<28;k++){
       const x=31+k*43%160,y=115+33*Math.sin(k*5.6);
       for(let j=0;j<3;j++)oval(x,y+j*6,25,9,['#f9776c','#c6345f','#781c52'][j]);
+    }
+    for(let k=0;k<86;k++){
+      const x=42+k*61%169,y=124+32*Math.sin(k*2.36)+k%22;
+      g.save();g.translate(x,y);g.rotate(k*2.4);
+      forma(['#5d1244','#d4314e','#fa664f','#ffa761'][k%4],0,3,-7,1,-4,-1,-7,-7,-1,-5,0,-10,3,-4,8,-6,5,-1,8,1,1,4);
+      raya('#ffbd764f',1,0,6,0,-4);g.restore();
     }
     caja(0,0,63,306,1,'#331732');caja(0,48,48,226,1,'#ffaf7a');
     for(let k=0;k<9;k++)raya('#823537',4,0,57+k*25,54,57+k*25);
@@ -153,7 +184,12 @@ function dojo(){
       oval(0,0,24,32,'#cf2149');oval(0,0,18,32,'#ff663b');oval(0,-3,13,24,'#ffbd5a');
       for(let j=-3;j<=3;j++)raya('#9a2a3c99',1,-20,j*7,20,j*7);
       for(const v of [-1,1])caja(-13,v*31-3,26,6,2,tinta);
+      for(let j=0;j<5;j++){
+        g.save();g.rotate(j*tau/5);forma('#981138',0,0,-4,-7,-1,-12,0,-9,2,-12,5,-7);g.restore();
+      }
+      oval(0,0,3,3,crema);
       forma(oro,-6,38,6,38,9,54,-9,54);
+      for(let i=-1;i<=1;i++)raya('#dd7436',1.3,i*4,42,i*5,53);
       g.restore();
     }
     g.restore();
@@ -170,7 +206,11 @@ function dojo(){
     const x=j*40-20;
     forma('#804046',x,285,x+38,285,x+38+(x-300)*.42,360,x+(x-300)*.42,360);
   }
-  for(let y=292;y<340;y+=13)raya('#5d2434',2,0,y,640,y);
+  for(let y=292;y<360;y+=13)raya('#5d2434',2,0,y,640,y);
+  for(let j=0;j<56;j++){
+    const x=83+j*57%460,y=290+j*23%70;
+    raya('#f58a556b',1.2,x,y,x+5+j%16,y);
+  }
   caja(0,0,640,45,1,tinta);raya('#bb3340',8,0,40,640,40);raya(oro,2,0,44,640,44);
   return c;
 }
@@ -194,6 +234,11 @@ function abanico(doble){
     forma('#fff6ce',0,0,-8,-14,-7,-21,0,-16,7,-21,8,-14);g.restore();
   }
   oval(0,-56,7,7,tinta);oval(0,-56,4,4,oro);
+  for(let j=0;j<24;j++){
+    g.save();g.translate(0,-56);g.rotate(j*tau/24);
+    forma('#8f133b',0,-47,-2,-41,2,-41);
+    raya('#fff9bf',1,0,-34,0,-31);g.restore();
+  }
   return c;
 }
 function estrella(g,x,y,angulo,k,col){
@@ -220,7 +265,7 @@ function escena(cv,demo=false,ligero=false){
     const q=info(s),n=s.pl.length,vertical=w/h<1.06;
     const banda=demo?0:vertical?Math.min(74,h*.148):Math.min(51,h*.19);
     const alto=h-banda*(vertical?2:1);
-    const escala=Math.min(w/604,alto/344),bloque=w/escala;
+    const escala=Math.min(w/(vertical?562:604),alto/344),bloque=w/escala;
     const cx=w/2,cy=demo?h*.5:alto*.5+(vertical?banda:0);
     g.fillStyle=tinta;g.fillRect(0,0,w,h);
     g.save();g.translate(cx,cy);g.scale(escala,escala);g.translate(-320,-180);
@@ -302,21 +347,45 @@ function escena(cv,demo=false,ligero=false){
       if(!p.lanzo){
         oval(x,z+17,31,6,'#230e3990');
         estrella(g,x,z,calma?0:s.hora*2,.88,col);
-      }else if(!p.tiro.impacto){
-        const k=limitar(p.tiro.t/.185),a=x+(320-x)*k,b=z+(p.tiro.y-z)*k-42*Math.sin(Math.PI*k);
-        raya(col,4,a,b,a-.1*(320-x),b+15);
-        estrella(g,a,b,k*8,.91-.38*k,col);
       }else if(p.tiro.t<.52){
-        const k=limitar((p.tiro.t-.185)/.335);
-        const xx=p.tiro.valor?q.x+(i-(n-1)/2)*12:320;
-        const yy=p.tiro.valor?q.y:165-k*54;
-        g.save();g.globalAlpha=1-k*k;
-        estrella(g,xx,yy,p.tiro.valor?.6:k*7,.56,col);
-        if(p.tiro.valor&&!calma)for(let j=0;j<13;j++){
-          const a=j*tau/13,dist=27+57*k;
-          oval(xx+Math.cos(a)*dist,yy+Math.sin(a)*dist,6,2,j%2?oro:col,a);
+        // El punto de entrada se fija al soltar. La estrella sigue a la
+        // varilla del abanico durante y después del vuelo, sin saltos.
+        const f=p.tiro,dx=f.valor?q.x+(320-f.x)*.54+(i-(n-1)/2)*11:320;
+        const dy=f.valor?q.y+(i%2?5:-5):165;
+        const k=limitar(f.t/.185);
+        if(!f.impacto){
+          const a=x+(dx-x)*k,b=z+(dy-z)*k-42*Math.sin(Math.PI*k);
+          if(!calma){
+            const j=Math.max(0,k-.26),y0=z+(dy-z)*j-42*Math.sin(Math.PI*j);
+            const x0=x+(dx-x)*j;
+            forma(col+'88',a-8,b,a+8,b,x0,y0);
+            raya(crema,2,a,b,x0,y0);
+          }
+          estrella(g,a,b,k*8,.91-.38*k,col);
+        }else{
+          const t=limitar((f.t-.185)/.335),yy=f.valor?dy:dy-t*54;
+          g.save();g.globalAlpha=1-t*t;
+          if(!calma&&f.valor){
+            const v=t*(2-t),radio=22+v*(f.central?75:41);
+            g.lineWidth=2.5*(1-t);
+            for(let k=0;k<3;k++){
+              const a=tau*k/3+v*1.4+i*.39;
+              g.beginPath();g.arc(dx,yy,radio,a,a+1.36);g.strokeStyle=crema;g.stroke();
+              g.beginPath();g.arc(dx,yy,radio+4,a+.36,a+1.44);g.strokeStyle=col;g.stroke();
+            }
+          }
+          estrella(g,dx,yy,8+(f.valor?0:t*7),.53,col);
+          if(f.valor&&!calma){
+            g.translate(dx,yy);g.rotate(i*.46+t*.36);
+            for(let j=0;j<8;j++){
+              const d=22+t*(f.central?51:32),l=(1-t)*(j%2?11:21);
+              forma(j%2?col:oro,d,-3,d+l,0,d,3,d+3,0);
+              raya(crema,1.6,d,0,d+l*.7,0);
+              g.rotate(tau/8);
+            }
+          }
+          g.restore();
         }
-        g.restore();
       }
       if(!demo){
         const t=p.nota>0?p.rotulo:'J'+(i+1);
@@ -393,6 +462,10 @@ function juego(S,parejas){
     }
     ajustar();pantalla.append(cv);ov.appendChild(pantalla);st.retoFiesta=pantalla;
     const sonar=(p,k)=>{
+      if(s.ronda===total-1&&k!=='tirar'){
+        st.toma?.punto?.(p.i,p.rotulo,p.tiro.central?6:p.tiro.valor?4:1);
+        if(s.pl.every(j=>j.tiro?.impacto))st.toma?.cerrar?.(310);
+      }
       if(p.nivel&&(n||p.i))return;
       if(k==='tirar')G.FZK.fxNoise?.(0,.075,.042,2200);
       else G.FZK.tone?.(k==='bien'?770:245,0,.11,'sine',.045,k==='bien'?1080:188);

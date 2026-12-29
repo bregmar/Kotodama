@@ -639,7 +639,7 @@ const encuentro = (panel, lista, vista, TH) => {
     a.perfil={piel,ojos:v(),puntos:[],margen:null};
     for (let j=0;j<ids.length;j+=paso) a.perfil.puntos.push(ids[Math.floor(j)]);
   }
-  const bordeCara=(a,ancho)=>{
+  const bordeCara=(a,ancho,t)=>{
     const p=a.perfil;
     if (!p) return ancho;
     const {ojos,piel,puntos}=p;
@@ -656,7 +656,12 @@ const encuentro = (panel, lista, vista, TH) => {
     if (!Number.isFinite(borde)) return ancho;
     // Limitar el efecto de adornos salientes y filtrar cambios de vértice.
     const x=Math.max(ancho-.018,Math.min(ancho+.058,borde+.005));
-    return p.margen=p.margen==null ? x : p.margen+.37*(x-p.margen);
+    // Referencia de 60 Hz. Un móvil que baje a 30 Hz debe alcanzar la
+    // misma distancia entre mejillas al mismo tiempo que la tableta.
+    const dt=t-p.tiempo;
+    p.tiempo=t;
+    const sigue=dt>=0 && dt<.12 ? 1-Math.pow(.63,dt*60) : 1;
+    return p.margen=p.margen==null ? x : p.margen+sigue*(x-p.margen);
   };
   // Quien no puede acercar las mejillas mantiene el contacto mientras
   // ambos hacen una reverencia. El segundo contesta 65 ms más tarde.
@@ -732,7 +737,7 @@ const encuentro = (panel, lista, vista, TH) => {
     else {
       a.raiz.multiply(a.base);
       medirPalma(a,a.manos[0],palma);
-      if (unido>0) mejilla=bordeCara(a,mejilla);
+      if (unido>0) mejilla=bordeCara(a,mejilla,t);
       if(!d)medirPalma(a,a.manos[1],a.segunda);
       a.raiz.multiply(modelo.matrixWorld);
     }
@@ -923,6 +928,11 @@ const encuentro = (panel, lista, vista, TH) => {
       else boca.copy(centro).addScaledVector(frente,h*.19).addScaledVector(eje.set(0,1,0),h*.135);
     }
     const unido=abrazo(t);
+    // Un aliado estrecha el abrazo y el otro contesta. La palma hace
+    // una caricia corta a la espalda. El codo le sigue, sin escalar ni
+    // trasladar dedos. Esperar a que ya haya pasado el choque de manos.
+    const estrecha=unido*(cuenta(.79,.93,aviso)-cuenta(.94,1.10,aviso));
+    const acaricia=unido*(cuenta(.86,.991,aviso)-cuenta(1.01,1.17,aviso));
     const giro=d*((u.flyer ? .72 : solo ? .52 : .16)+(u.flyer ? .08 : .25)*cabeza-.28*unido);
     const angulo=Math.atan2(frente.x,frente.z)-giro;
     const dist=h*retroceso*(u.flyer?3.72:2.57);
@@ -957,9 +967,9 @@ const encuentro = (panel, lista, vista, TH) => {
             +acento*(.76*muestra-.39*absorbe);
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
-          girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.89*unido*rodeo,Math.max(alzar,unido)*alcance);
-          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)+.12*ofrece-.82*unido+.42*eleva+acento*palma,
-            hondo-1.31*unido*rodeo-.055*patita,Math.max(flex,unido)*(.62+.38*alcance));
+          girar(m.codo,m.brazo,m.d*.93,alto-.19*unido+.105*estrecha,hondo-.89*unido*rodeo-.061*estrecha,Math.max(alzar,unido)*alcance);
+          girar(m.palma,m.codo,m.d*.83,(atras?.31:.69)+.12*ofrece-.82*unido+.42*eleva+acento*palma+.19*acaricia,
+            hondo-1.31*unido*rodeo-.055*patita-.095*acaricia,Math.max(flex,unido)*(.62+.38*alcance));
           if(margenPalma(u.pj)){
             const abre=cuenta(.26,.54,t)-cuenta(.65,1.15,t);
             palmaAbierta(m,margenPalma(u.pj)*((.102+.22*acento)*abre-.075*eleva-.057*unido));
@@ -990,9 +1000,9 @@ const encuentro = (panel, lista, vista, TH) => {
         const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t)
           -.063*unido*(cuenta(.77,.98,replica)-cuenta(1,1.17,replica));
         a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*(ladea-.154*unido-.086*inclina)));
-        if(inclina || senal || patita){
+        if(inclina || senal || patita || estrecha){
           eje.set(1,0,0).applyQuaternion(mundo).applyQuaternion(inversa);
-          a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,inclina*.145+senal*.121-patita*.063));
+          a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,inclina*.145+senal*.121-patita*.063+.066*estrecha));
         }
       }
       if(conjunto){

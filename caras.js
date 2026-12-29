@@ -153,9 +153,14 @@
         perdido?-.43*pulso(u,.06,.29,.49,1.36):
         episodio===3?.63*pulso(u,.03,.19,.23,.53)-.28*pulso(u,.23,.41,.48,.83):
         episodio===6?.29*azote:.22*atencion;
-      const meta=testigo*signo*(key==='fz:neko'&&perdido?ecoCola:ecoCola*(gira===mano?1:-1));
+      // Antes de tender la pata, compensar el peso con la punta. El
+      // resorte de cada especie se encarga de que vuelva tras el cuerpo.
+      const saludo=recibo?.relevo!=null && !recibo.dialoga && !recibo.lejos;
+      const contrapeso=saludo ? -(recibo.carga||0)*.53+(recibo.palmas||0)*.14 : 0;
+      const meta=contrapeso*signo+testigo*signo*(key==='fz:neko'&&perdido?ecoCola:ecoCola*(gira===mano?1:-1));
       r.impulso+=(meta-r.impulso)*(1-Math.exp(-dt*22));
-      const calma=perdido?cl(.32+pena*.57,0,.92):alegre?.53*cede:0;
+      const calma=perdido?cl(.32+pena*.57,0,.92):
+        saludo ? .55*(recibo.foco||0) : alegre ? .53*cede : 0;
       r.quietud+=(calma-r.quietud)*(1-Math.exp(-dt*9));
       return r;
     };
@@ -1549,6 +1554,30 @@
           }
           // Un saludo corto primero busca los ojos del compañero. El
           // asentimiento acaba con una sonrisa y deja pasar la voz real.
+          // El relevo del turno ya mueve la cabeza hacia el compañero.
+          // Antes solo cambiaba de expresión dos veces y al enfocar la
+          // mirada se volvía a sumar el giro completo del cuello.
+          const relevo=recibo && !saludo && recibo.relevo!=null;
+          if(relevo){
+            const u=recibo.relevo, fuerza=risa?.[2]||.69;
+            const llega=sm(.014,.15,u)-sm(.22,.45,u);
+            const reconoce=sm(.16,.41,u)-sm(.65,.95,u);
+            const responde=sm(.29,.51,u)-sm(.67,.94,u);
+            const venia=sm(.32,.45,u)-sm(.48,.61,u);
+            const eco=sm(.53,.65,u)-sm(.72,.93,u);
+            const intensidad=miradaViva[voice]?.[2]||.87;
+            adelanto=.077*recibo.sentido*llega;
+            alturaVista=-.091*venia+.03*eco;
+            if(!CL){
+              WT[0]=.28*venia*intensidad;
+              WT[1]=.38*responde*fuerza;
+              WT[4]=.73*llega+.35*eco;
+            }
+            if(d.mouth){
+              WT[5]=(.52+.45*fuerza)*reconoce;
+              WT[jaw]=.17*llega+.29*responde*fuerza;
+            }
+          }
           if (saludo && !saludo.escucha) {
             const ve=saludo.pulso, eco=saludo.asiente;
             const fuerte=risa ? risa[2] : .62;
@@ -1569,10 +1598,12 @@
               // La respuesta empieza en las cejas. Conservar la sonrisa
               // tras el asentimiento, sin acompañarla con habla ficticia.
               adelanto=alturaVista=0;
+              const sigue=saludo.siguePalma||0,chispa=saludo.chispa||0,risa=saludo.recogeRisa||0;
+              adelanto=-.032*saludo.sentido*sigue;
               if (!CL) {
-                WT[1]=saludo.alegria * (.30+.19*fuerte);
+                WT[1]=Math.min(.79,saludo.alegria*(.30+.19*fuerte)+risa*.21);
                 WT[3]=saludo.duda*.44;
-                WT[4]=saludo.asombro*.73;
+                WT[4]=Math.max(saludo.asombro*.73,chispa*.46);
                 if (saludo.rol) {
                   WT[0]=Math.max(WT[0],saludo.parpado);
                   WT[2]=saludo.pausa;
@@ -1580,10 +1611,11 @@
                   alturaVista=.046*(saludo.asombro-saludo.parpado);
                 }
               }
+              alturaVista+=.033*chispa-.14*sigue;
               if (d.mouth) {
-                WT[5]=saludo.alegria*(.66+.34*fuerte);
+                WT[5]=Math.min(1,saludo.alegria*(.66+.34*fuerte)+risa*.41);
                 WT[6]=saludo.pausa || 0;
-                WT[jaw]=saludo.asombro*.19 + saludo.alegria*fuerte*.18;
+                WT[jaw]=saludo.asombro*.27+saludo.alegria*fuerte*.18+risa*.26;
               }
             }
           }
@@ -2068,8 +2100,9 @@
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
             // dirige al objetivo. La respuesta se modula por personaje.
-            const x = suave ? cl((mirada?.giro || 0) * .62 + adelanto + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
-            const y = suave ? cl((mirada?.alto || 0) * .76 + (pausa?.vistaY || mirada?.vistaY || 0) +
+            const miraDeCerca=(relevo||saludo?.complice||conversacion)&&!recibo.lejos;
+            const x = suave ? cl((mirada?.giro || 0) * (miraDeCerca?.08:.62) + adelanto + (pausa?.vistaX || mirada?.vistaX || 0), -.175,.175) : 0;
+            const y = suave ? cl((mirada?.alto || 0) * (miraDeCerca?.12:.76) + (pausa?.vistaY || mirada?.vistaY || 0) +
               .104*reflejo - .153*baja + alturaVista +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.

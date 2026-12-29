@@ -169,6 +169,25 @@ G.FZ_ECONOMIA = {
        s.round!==s.rounds-3||p.f<Math.max(37,precio(s)+G.FZ_ITEMS.dado2.cost))return;
     return id==='nara'?'Senda del ciervo':'Tren de enlace';
   },
+  // Dos ventanas intermedias en los circuitos largos. Cada pedido usa
+  // la pantalla de dados habitual, sin cobros al pasar ni diálogos extra.
+  parada(s,p){
+    if(s.rounds<15||!p.sx?.mini1||p.f<40||s.pl.length<2)return;
+    const id=G.FZ_BOARDS[s.bi]?.id;
+    if(id!=='nara'&&id!=='shibuya')return;
+    if(s.round!==Math.round(s.rounds*.44)&&s.round!==Math.round(s.rounds*.76))return;
+    // No convertir una ventaja de sellos en más tiradas. Si están
+    // empatados se ofrece el doble. El triple ayuda a recuperar distancia.
+    const maxRival=Math.max(...s.pl.filter(q=>q!==p).map(q=>q.lan));
+    if(!(p.lan<=maxRival))return;
+    const guardar=precio(s);
+    const lista=[];
+    for(const nd of p.lan<maxRival?[2,3]:[2]){
+      const coste=G.FZ_ITEMS['dado'+nd].cost+2;
+      if(p.f-coste>=guardar)lista.push({nd,coste,guardar,quedan:p.f-coste});
+    }
+    return lista;
+  },
   // El pase de remontada cuesta cuatro fichas. Solo se ofrece en dos
   // turnos y se consume una vez, al confirmar. Haber ganado un minijuego
   // y seguir por detrás en sellos importa más que ser último por una ficha.
@@ -195,7 +214,7 @@ G.FZ_ECONOMIA = {
       lista.push({nd:2,coste:doble,quedan:p.f-doble,guardar,enlace:nombre});
       if(p.f>=guardar+triple)lista.push({nd:3,coste:triple,quedan:p.f-triple,guardar,enlace:nombre});
     }
-    return lista;
+    return lista.length?lista:this.parada(s,p)||lista;
   },
   // Una ayuda nunca paga más de lo que falta para la próxima compra.
   ayuda(s,i,tope) {

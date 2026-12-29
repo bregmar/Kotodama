@@ -127,11 +127,22 @@ const crows = (st, n, cx, cz, R, y) => { const TH = T(), g = crowGeo(), m = MAT(
     root.scale.setScalar(S * rnd(.9, 1.1));
     const grp = k % 3 === 2 ? 1 : 0; // un tercio hace ochos, el resto círculos en bandada
     B.push({ root, body, head, sL, hL, sR, hR, ph: grp ? rnd(0, 6.28) : k * .55 + rnd(-.1, .1), r: R * (grp ? rnd(.5, .8) : rnd(.75, 1.05)), sp: rnd(.1, .15) * dir, hy: y + rnd(-2, 2.5), grp, f: rnd(0, 6.28), look: 0, lookT: rnd(1, 4), lookTo: 0, prev: null, yaw: 0, bank: 0, pitch: 0, flap: 1 }); }
-  const P = new TH.Vector3(), Q = new TH.Vector3(), wp = {}; let lt = null;
+  const P = new TH.Vector3(), Q = new TH.Vector3(), wp = {};
+  const paisaje=st.s;
+  const rasante=localStorage.kFzRasante!=='0'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  let lt = null;
   const at = (b, t, out) => { const a = b.ph + t * b.sp; const r = b.r * (.85 + .15 * Math.sin(t * .13 + b.ph));
     if (b.grp) out.set(cx + Math.sin(a) * b.r, b.hy + Math.sin(t * .19 + b.ph) * 1.8, cz + Math.sin(a * 2) * b.r * .45);
-    else out.set(cx + Math.cos(a) * r + Math.sin(t * .31 + b.ph) * 1.2, b.hy + Math.sin(t * .21 + b.ph) * 1.6 + Math.sin(t * .08) * .8, cz + Math.sin(a) * r * .75 + Math.cos(t * .27 + b.ph) * 1.2); return out; };
-  st.upd.push((t, dt0) => { const dt = Math.min(.1, dt0 != null ? dt0 : (lt == null ? .016 : t - lt)); lt = t; if (!(dt >= 0)) return;
+    else out.set(cx + Math.cos(a) * r + Math.sin(t * .31 + b.ph) * 1.2, b.hy + Math.sin(t * .21 + b.ph) * 1.6 + Math.sin(t * .08) * .8, cz + Math.sin(a) * r * .75 + Math.cos(t * .27 + b.ph) * 1.2);
+    // Dos aves cercanas comparten una térmica. La curva se deriva también
+    // en el punto de anticipación, de modo que inclinan el ala antes de subir.
+    if(rasante && !b.grp){
+      const h=t*.21+b.ph*.71, c=Math.cos(h), s=Math.sin(h);
+      out.y+=1.24*c-.47*s;
+      out.x+=1.85*s;out.z-=1.85*c;
+    }
+    return out; };
+  st.upd.push((t, dt0) => { if(st.s!==paisaje||st.render2||st.free||G.FZ_CURM){lt=null;return;} const dt = Math.min(.1, dt0 != null ? dt0 : (lt == null ? .016 : t - lt)); lt = t; if (!(dt >= 0)) return;
     B.forEach((b, k) => { at(b, t, P); at(b, t + .08, Q); if (G.FZ_AVES.fix) { const F = G.FZ_AVES.fix; P.set(cx + k * 2.4, y, cz); Q.set(P.x + Math.sin(F.yaw) * .4, y + (F.vy || 0) * .08, cz + Math.cos(F.yaw) * .4); } const vx = (Q.x - P.x) / .08, vy = (Q.y - P.y) / .08, vz = (Q.z - P.z) / .08, hv = Math.hypot(vx, vz) || 1e-3;
       const yaw = Math.atan2(vx, vz); let dy = yaw - b.yaw; while (dy > PI) dy -= 2 * PI; while (dy < -PI) dy += 2 * PI; const turn = dy / Math.max(dt, 1e-3);
       b.yaw = yaw; b.bank += (cl(-turn * .55, -.9, .9) - b.bank) * Math.min(1, dt * 3); b.pitch += (cl(-Math.atan2(vy, hv) * .8, -.5, .5) - b.pitch) * Math.min(1, dt * 3);
@@ -432,6 +443,7 @@ const visita = (st, S, id) => {
   const perfil = vecinos[id], s = st.s;
   if (!perfil || off() || localStorage.kFzVisita === '0' ||
       window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const rasante=localStorage.kFzRasante!=='0';
   const ave = vecino(id, perfil), TH = T(), o = ave.root, evento=remolino(st,id);
   s.add(o); o.visible = false;
   const centro = new TH.Vector3(), radial = new TH.Vector3(), lado = new TH.Vector3();
@@ -457,6 +469,7 @@ const visita = (st, S, id) => {
       if (radial.lengthSq() < .1) return;
       radial.normalize();
       lado.set(radial.z,0,-radial.x).multiplyScalar(S.round%2 ? 1 : -1);
+      if(rasante)o.userData.posadero=centro.y;
       ronda = S.round; indice = S.cur; casilla = p.pos; t = 0; o.visible = true; S.aveTablero = o;
     }
     // Si el jugador sale antes, acortar solo la pausa. Conservar la
@@ -477,7 +490,22 @@ const visita = (st, S, id) => {
     o.rotation.x = .23*entra - .23*sale;
     if (salio && S.aveTablero === o) S.aveTablero = null;
     const saludo = -.32*mirar + .24*(ss(1.68,1.86,t)-ss(1.86,2.12,t));
-    ave.posar(t,vuelo,mirar*(ronda%2 ? -.60 : .60),saludo);
+    // Frenar antes del contacto. La cabeza sigue la altura del compañero,
+    // incluida la diferencia entre un personaje terrestre y uno volador.
+    let asentir=saludo, giro=mirar*(ronda%2 ? -.60 : .60);
+    if(rasante){
+      const freno=ss(.42,.78,t)-ss(.78,1.02,t);
+      const apoyo=ss(.73,.88,t)-ss(.88,1.16,t);
+      const arranque=ss(1.93,2.13,t)-ss(2.13,2.37,t);
+      const mira=ss(1.02,1.37,t)-ss(1.76,2.12,t);
+      const alto=p?.obj?.userData?.h||1.3;
+      o.rotation.x+=-.27*freno+.13*apoyo+.135*arranque;
+      o.rotation.z=.21*(entra-sale)*(ronda%2?1:-1);
+      o.position.y+=.051*freno;
+      asentir+=.19*apoyo-.14*arranque-mira*cl(.2*(alto-1),0,.2);
+      giro+=mira*(ronda%2?-.23:.23);
+    }
+    ave.posar(t,vuelo,giro,asentir);
     evento.mover(t,centro,lado,radial);
     if(antes<.82 && t>=.82 && !salio) G.FZ_OIDO?.fauna?.(st,o.position);
   });

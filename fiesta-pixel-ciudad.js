@@ -289,6 +289,38 @@ function capa(s){
     r(x-1,z+2,3,1,noche);
   }
   function visible(x,y,k){return x>=-k&&x<=cv.width+k&&y>=-k&&y<=cv.height+k;}
+  // Un desfile de zorros de neón rompe la ciudad en bandas por las que
+  // asoma la misma calle en 8 bits. Se conserva el último fotograma 3D.
+  function invasion(u,w,h){
+    if(u>=1){cv.style.clipPath='';return;}
+    const filas=24,k=Math.max(1,Math.floor(Math.min(w,h)/192));
+    const avance=(u*u*(3-2*u)*1.36-.18)*w;
+    let recorte='polygon(0 0,';
+    for(let j=0;j<filas;j++){
+      const y=Math.round(j*h/filas),b=Math.round((j+1)*h/filas);
+      const x=4*Math.floor((avance+w*(.055*Math.sin(2.9*j)+.066*Math.sin(j*.57+4*u)))/4);
+      const v=entre(x,0,w);
+      recorte+=(100*v/w)+'% '+(100*y/h)+'%,'+(100*v/w)+'% '+(100*b/h)+'%,';
+      if(x<1||x>w+84)continue;
+      const c=j%6<3?aqua:rosa;
+      r(x-7,y,7,b-y,turquesa);r(x-4,y,4,b-y,c);r(x-2,y,2,b-y,blanco);
+      for(let m=0;m<4;m++){
+        const largo=1+(m+j)%4,dx=12+(j*71+m*23+Math.floor(65*u))%54;
+        r(x-dx,y+(m*7+j)%(b-y),largo*2,largo,m?c:limon);
+      }
+      if(j%6===3){
+        const a=x-19*k,d=y-6*k+Math.round(Math.sin(16*u+j)*3),paso=(j+Math.floor(11*u))%2;
+        const piel=[coral,dorado,rosa,aqua][(j-3)/6];
+        const paleta=[null,noche,piel,blanco,limon];
+        ['..1......1..','..11....11..','..12111121..','..13222231..','..12244221..',
+        '11221222121.','12121333131.','12213311331.','.122133331..','..1221111...',
+        paso?'...13..13...':'..131...131.'].forEach((fila,i)=>{
+          for(let t=0;t<fila.length;t++)if(fila[t]!=='.')r(a+k*t,d+k*i,k,k,paleta[fila[t]]);
+        });
+      }
+    }
+    cv.style.clipPath=recorte+'0 100%)';
+  }
   function dibujar(now){
     const ov=st.host.parentElement;
     if(st.s!==s.board||st.render2||G.FZ_CURM||st.panelPodio||!F.activo(s)||
@@ -384,6 +416,7 @@ function capa(s){
         letra(x,y,n,21,limon);
       });
     }
+    if(pix.invasion!=null)invasion(pix.invasion,w,h);
     return true;
   }
   return {cv,dibujar,soltar(){

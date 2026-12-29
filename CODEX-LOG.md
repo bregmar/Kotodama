@@ -1,5 +1,106 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1005](https://github.com/bregmar/Kotodama/pull/1005) · Publicación de Kotodama 3.3
+
+Esta entrega integra los once PR #994 a #1004 en orden, con las seis mejoras de Fiesta y las cinco sorpresas de los tableros. [Galería y comprobaciones](docs/revision/fiesta-466/README.md). Los cambios incluyen 30 archivos de juego y la subida de `sw.js` y `version.json` a v463.
+
+El código de juego coincide con el de las 223 pruebas aprobadas. El simulador recorrió 320 partidas de 25 rondas con 800 reanudaciones y el banco de audio procesó 1.260 muestras. En la prueba de actualización desde 3.2 en Chromium, la portada de Fiesta arrancó sin conexión con los 299 recursos de código disponibles y los 30 archivos cambiados confirmados byte a byte. Se conservaron el dato local de prueba y la muestra de audio.
+
+**Para Claude.** No volver a aplicar los once PR de esta serie tras integrar #1005. Falta la prueba en Safari físico con sonido, mando y tacto durante 25 rondas, en especial al salir de las zonas secretas. Quedan por contrastar la economía en partidas familiares, la naturalidad de las tomas y los minijuegos que solo se comprobaron por simulación.
+
+## 2026-12-29 · [PR #1004](https://github.com/bregmar/Kotodama/pull/1004) · Shibuya se convierte en Arcade por franjas
+
+Un desfile de zorros de neón abre paso a la ciudad pixelada. Respeta la transición corta, la reanudación y la posición de cada ficha.
+
+Cambios en `fiesta-pixel-ciudad.js`, `fiesta-pixel.js`, `tools/fiesta-invasion466.js`. [Antes y después](docs/revision/fiesta-invasion466/README.md). Entrada, movimiento reducido, reanudación, salida y retirada del recorte del lienzo.
+
+Para Claude, revisar el cambio 11 de 11 sobre `codex/fiesta-guardian466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+[Galería de los once cambios y resultados combinados](docs/revision/fiesta-466/README.md). Pasaron 223 comprobaciones. Se simularon 320 partidas de 25 rondas y 800 reanudaciones sin gráficos ni audio. El banco de Chromium verificó por separado 1.260 muestras de voz en dos idiomas.
+
+## 2026-12-29 · [PR #1003](https://github.com/bregmar/Kotodama/pull/1003) · El guardián del espejo de Kinkaku-ji
+
+El dragón emerge entre las carpas, cruza delante del pabellón y se sumerge antes de completar el giro. La partida sigue aunque el modelo no llegue a tiempo.
+
+Cambios en `fiesta-lago.js`, `tools/fiesta-guardian466.js`. [Antes y después](docs/revision/fiesta-guardian466/README.md). Pruebas del espejo, entrada tardía del modelo y liberación de geometría en WebGL.
+
+Para Claude, revisar el cambio 10 de 11 sobre `codex/fiesta-migracion466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #1002](https://github.com/bregmar/Kotodama/pull/1002) · La migración de Sora sobre el Fuji
+
+Dos ballenas cruzan el cielo al atardecer. Comparten geometría con Sora y mueven las aletas, la cola y los ojos a distinto ritmo.
+
+Cambios en `fiesta-cielo.js`, `fiesta-horizonte.js`, `tools/fiesta-migracion466.js`. [Antes y después](docs/revision/fiesta-migracion466/README.md). Ruta de 14 losas, regreso al tablero, modo ligero y recursos compartidos.
+
+Para Claude, revisar el cambio 9 de 11 sobre `codex/fiesta-manada466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #1001](https://github.com/bregmar/Kotodama/pull/1001) · Huellas y cruce de la manada de Nara
+
+En la segunda etapa del bosque, la senda se desvía hacia las huellas. Los ciervos cruzan junto al cervatillo al salir de la tirada.
+
+Cambios en `fiesta-bosque-nara.js`, `fiesta-zonas.js`, `tools/fiesta-bosque-nara.js`. [Antes y después](docs/revision/fiesta-manada466/README.md). Casillas y reanudación, geometría de la manada, cámara y retorno al tablero.
+
+Para Claude, revisar el cambio 8 de 11 sobre `codex/fiesta-luz466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #1000](https://github.com/bregmar/Kotodama/pull/1000) · Luz entre las copas y peso de las aves al posarse
+
+Gradúa la sombra fría y el perfil cálido con el sol del mapa. El ave inclina las alas, frena, busca al jugador y proyecta una sombra de contacto.
+
+Cambios en `fiesta-aves.js`, `fiesta-look.js`, `tools/fiesta-claros.js`. [Antes y después](docs/revision/fiesta-luz466/README.md). Diez paletas, visitas a tres frecuencias y comprobación del compositor en WebGL.
+
+Para Claude, revisar el cambio 7 de 11 sobre `codex/fiesta-diccion466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #999](https://github.com/bregmar/Kotodama/pull/999) · Dinámica emocional en las voces del reparto
+
+Regula la intensidad de las vocales según personaje, frase y emoción en las tomas originales. Respeta las consonantes y los tiempos de los labios.
+
+Cambios en `tools/fiesta-dinamica466.js`, `voces.js`. [Antes y después](docs/revision/fiesta-diccion466/README.md). Banco de 4 tomas reales en Chromium, pruebas de dicción, corte de voz y timbre.
+
+Para Claude, revisar el cambio 6 de 11 sobre `codex/fiesta-marea466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #998](https://github.com/bregmar/Kotodama/pull/998) · Bajamar y cofre del torii de Miyajima
+
+El mar deja al descubierto un paso de piedra y un cofre lacado. El magatama protege en una casilla roja o suma dos al siguiente dado normal si ya había protección.
+
+Cambios en `fiesta-miyajima.js`, `tools/fiesta-isla465.js`. [Antes y después](docs/revision/fiesta-marea466/README.md). 40 entradas y reanudaciones con control de las seis mallas y liberación de recursos.
+
+Para Claude, revisar el cambio 5 de 11 sobre `codex/fiesta-economia466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #997](https://github.com/bregmar/Kotodama/pull/997) · Dos paradas y límites de recompensa en las excursiones
+
+Hace opcional compartir la recompensa y protege la reserva para el sello. Aplica la misma regla a personas y CPU.
+
+Cambios en `fiesta-boards.js`, `fiesta-zonas.js`, `tools/fiesta-economia.js`, `tools/fiesta-paradas466.js`. [Antes y después](docs/revision/fiesta-economia466/README.md). 1.080 excursiones, 8.640 turnos y comparación con compra alterna durante 25 rondas.
+
+Para Claude, revisar el cambio 4 de 11 sobre `codex/fiesta-jugadas466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #996](https://github.com/bregmar/Kotodama/pull/996) · Remates y controles de los minijuegos
+
+Reencuadra repeticiones y corrige acciones que se perdían al vencer el reloj o por el orden de los asientos. Renueva el dōjō y los impactos de Shuriken.
+
+Cambios en `fiesta-arcade-juegos.js`, `fiesta-arcade-pista.js`, `fiesta-arcade-sala.js`, `fiesta-arcade.css`, `fiesta-filo.js`, `fiesta-impulso.js`, `fiesta-minis-premio.js`, `fiesta-minis.js`, `fiesta-patio.js`, `fiesta-previa.css`, `fiesta-previa.js`, `fiesta-pulso.js`, `fiesta-shuriken.js`, `tools/fiesta-jugadas466.js`, `tools/fiesta-planos462.js`, `tools/fiesta-shuriken466.py`. [Antes y después](docs/revision/fiesta-juegos466/README.md). 83 montajes de mesa, 35 cartuchos en 87 distribuciones y cuatro partidas de Shuriken en Chromium. La suite general en navegador se detuvo por carga tras Avión y Cuerda.
+
+Para Claude, revisar el cambio 3 de 11 sobre `codex/fiesta-apoyos466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #995](https://github.com/bregmar/Kotodama/pull/995) · Pisadas, colas y contactos de equipo
+
+Ajusta el apoyo en desniveles, el contrapeso de las colas y la entrada y salida de palmas y abrazos.
+
+Cambios en `caras.js`, `fiesta-anim.js`, `fiesta-resultados.js`, `fiesta-zancada.js`, `tools/fiesta-apoyos466.js`, `tools/fiesta-manos462.js`. [Antes y después](docs/revision/fiesta-apoyos466/README.md). 136 parejas de bípedos, 204 relevos, 126 recorridos en pendiente y 6 colas.
+
+Para Claude, revisar el cambio 2 de 11 sobre `codex/fiesta-miradas466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
+## 2026-12-29 · [PR #994](https://github.com/bregmar/Kotodama/pull/994) · Reacciones visibles y respuestas entre compañeros
+
+El compañero devuelve la mirada al recibir el turno. El marcador reproduce la emoción y su respuesta sin levantar otra escena.
+
+Cambios en `Warning:`, `truncated`, `output`, `(original`, `token`, `count:`, `2953)
+Total`, `output`, `lines:`, `1
+
+CODEX-LOG.md`, `FIESTA-EDICION-INDEPENDIENTE.md`, `app.js`, `arena-data.js`, `arena-escena.js`, `arena-fx.js`, `arena-gamepad.js`, `arena-panel.js`, `arena.css`, `arena.js`, `arena3d.js`, `caras.js`, `cine.css`, `cine.js`, `core.js`, `core2.js`, `fiesta-album.css`, `fiesta-album.js`, `fiesta-alturas.js`, `fiesta-anim.js`, `fiesta-arcade-juegos.js`, `fiesta-arcade-mina.js`, `fiesta-arcade-paisajes.js`, `fiesta-arcade-pista.js`, `fiesta-arcade-red.js`, `fiesta-arcade-sala.js`, `fiesta-arcade.css`, `fiesta-arcade.js`, `fiesta-aves.js`, `fiesta-boards.js`, `fiesta-bosque-jizo.js`, `fiesta-bosque-kasuga.js`, `fiesta-bosque-katsuoji.js`, `fiesta-bosque-nara.js`, `fiesta-bosque-yasaka.js`, `fiesta-caballo.js`, `fiesta-cesped.js`, `fiesta-cielo.css`, `fiesta-cielo.js`, `fiesta-color.js`, `fiesta-como.js`, `fiesta-cuadros.css`, `fiesta-cuentos.css`, `fiesta-cuentos.js`, `fiesta-dado.js`, `fiesta-dados.js`, `fiesta-desbloqueos.css`, `fiesta-desbloqueos.js`, `fiesta-despertar.js`, `fiesta-edges.js`, `fiesta-ediciones.js`, `fiesta-eq-daruma.js`, `fiesta-eq-ecos.css`, `fiesta-eq-ecos.js`, `fiesta-eq-kanabo.js`, `fiesta-eq-kemari.js`, `fiesta-eq-mikoshi.js`, `fiesta-eq-ninja.js`, `fiesta-eq-taue.js`, `fiesta-equipos.css`, `fiesta-equipos.js`, `fiesta-estaciones.js`, `fiesta-estampas.css`, `fiesta-estampas.js`, `fiesta-feria.css`, `fiesta-feria.js`, `fiesta-filo.js`, `fiesta-final.js`, `fiesta-fx…2353`, `tokens`, `truncated…-sitios457.js`, `tools/fiesta-sora463.js`, `tools/fiesta-sumo.js`, `tools/fiesta-suspension461.html`, `tools/fiesta-suspension461.js`, `tools/fiesta-tablero458.js`, `tools/fiesta-taller-mando.py`, `tools/fiesta-taller452.js`, `tools/fiesta-tanabata.js`, `tools/fiesta-teatro.html`, `tools/fiesta-teatro454.js`, `tools/fiesta-telar453.js`, `tools/fiesta-testigo.js`, `tools/fiesta-timbres.html`, `tools/fiesta-timbres460.js`, `tools/fiesta-toma.js`, `tools/fiesta-tomas460.html`, `tools/fiesta-torii463.js`, `tools/fiesta-tortuga463.js`, `tools/fiesta-travesia.html`, `tools/fiesta-trazos455.js`, `tools/fiesta-ventaja455.js`, `tools/fiesta-viaje.js`, `tools/fiesta-viajes.js`, `tools/fiesta-viajes458.js`, `tools/fiesta-vibrisas456.js`, `tools/fiesta-vinculos.js`, `tools/fiesta-visita.js`, `tools/fiesta-visitas-test.js`, `tools/fiesta-visitas.js`, `tools/fiesta-wagasa.js`, `tools/fiesta-yatai.js`, `tools/fiesta-zancada.js`, `tools/fiesta-zonas465.js`, `tools/fiesta-zorro463.js`, `tools/inventario-apple.py`, `tools/probar-fiesta-pigmento.js`, `tools/procedencia-glb.py`, `tools/retratos-fiesta.py`, `tools/rpg-biwa.py`, `tools/rpg-cierre.js`, `tools/rpg-giro-ipad.html`, `tools/rpg-posturas.html`, `tools/rpg-saludos.js`, `tools/test-derechos-arena.py`, `tools/test-procedencia-glb.py`, `tutorial.js`, `version.json`, `vitrina.js`, `voces.js`. [Antes y después](docs/revision/fiesta-miradas466/README.md). 18 retratos, 17 caras 3D y señales a tres frecuencias, con pausa y movimiento reducido.
+
+Para Claude, revisar el cambio 1 de 11 sobre `main` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #993](https://github.com/bregmar/Kotodama/pull/993) · Publicación de Kotodama 3.2
 
 La entrega reúne los PR #984 a #992 en una sola actualización de Fiesta. `version.json` y `sw.js` pasan a v462. Las cinco excursiones, Miyajima, Sora y las tres transformaciones están en la [guía de los diez secretos](docs/revision/fiesta-32/README.md) con sus condiciones de entrada y comparativas. No reaplicar esas ramas por separado. La portada #252 permanece fuera.
