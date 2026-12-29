@@ -55,3 +55,54 @@
 }
 @keyframes ff-colgar{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 @keyframes ff-abrir{0%{transform:scale(.85)}55%{transform:scale(1.19)}}
+/* El dibujo del guardián queda visible por encima del arco. */
+#fzov .ff-pulso{position:absolute;inset:0;pointer-events:none;z-index:8;display:grid;place-items:center;font-family:"Baloo 2",system-ui,sans-serif}
+#fzov .ff-papel{background:radial-gradient(ellipse at 50% 38%,#33467c,#19112e 80%);grid-template-rows:54% 46%}
+#fzov .ff-rio{background:linear-gradient(#12162d90,#1f1339ec)}
+#fzov .ff-pulso .feria-art{width:min(74vw,640px);max-height:34dvh;align-self:end;filter:drop-shadow(0 8px 14px #16091e6b)}
+#fzov .ff-tiro{position:absolute;bottom:11%;width:min(55vw,475px);text-align:center;color:#fff9ef;padding:13px 18px 12px;border:2px solid #ffe69b;border-radius:23px;background:linear-gradient(160deg,#302655f7,#171332f7);box-shadow:0 5px #733744,0 10px 26px #160d2e88;font-variant-numeric:tabular-nums}
+#fzov .ff-tiro h3{font:900 clamp(17px,2.25vw,26px)/1.12 "Baloo 2",system-ui,sans-serif;color:#ffdc83;margin:0}
+#fzov .ff-tiro strong{display:block;font-size:clamp(16px,2.1vw,22px);line-height:1.2}
+#fzov .ff-tiro small{display:block;font-weight:700;font-size:clamp(13px,1.53vw,16px);color:#a3e5ff;margin-top:4px;line-height:1.2}
+.ff-metas{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px auto}
+.ff-metas i{width:clamp(17px,2.4vw,26px);height:13px;border-radius:10px;background:#141226;border:1px solid #9b82a1}
+.ff-metas .ff-si{background:linear-gradient(#fffbd0,#ffbc49);border-color:#ffe648;box-shadow:0 0 7px #ffac45}
+.ff-metas span{font-size:clamp(12px,1.8vw,17px);font-weight:900;color:var(--t)}
+.ff-metas span+span{border-left:1px solid #fff5;padding-left:6px}
+.ff-pista{height:23px;position:relative;border:2px solid #bbb2dc;border-radius:22px;background:linear-gradient(#0e0e2c,#31255f);margin:13px 6px}
+.ff-pista i,.ff-pista em{position:absolute;left:50%;width:calc(2 * var(--oro,20%));transform:translateX(-50%);top:0;bottom:0;background:#21aa98;border:solid #90ffe1;border-width:0 2px}
+.ff-pista em{width:calc(.84 * var(--oro,20%));background:linear-gradient(#fff5ac,#ffad16);border-color:#ffef7f}
+.ff-pista b{position:absolute;left:0;top:50%;width:13px;height:32px;border-radius:100%;background:white;border:3px solid #291533;box-shadow:0 0 0 2px white,0 0 12px #f9b964;transform:translate(-50%,-50%)}
+.ff-pista.ff-ya{border-color:#fff699;box-shadow:0 0 12px #ffdb6f92}
+.ff-pista.ff-ya+strong{color:#ffec97}
+.ff-cierra b{opacity:0}
+#fzov .ff-manos{z-index:9}
+#fzov .ff-manos .fz-pad.tap{width:clamp(84px,min(18vw,20dvh),134px);height:clamp(84px,min(18vw,20dvh),134px);border:4px solid #ffde98;border-radius:50%;overflow:visible}
+#fzov .ff-manos .fz-pad.tap img{height:60%;width:60%;object-fit:contain}
+#fzov .ff-manos .fz-pad.tap b{padding:3px 8px;font-size:clamp(12px,1.5vw,16px)}
+#fzov .ff-manos .fz-pad.tap:is([data-luz=listo],[data-luz=bien]){border-color:white;box-shadow:0 0 0 4px #69f9c3,0 0 25px #69f9c3aa}
+#fzov .ff-manos .fz-pad.tap[data-luz=bien] b{background:#165246;color:#baffc3}
+@media(max-aspect-ratio:1/1){
+ #fzov .ff-tiro{bottom:23%;width:min(87vw,480px)}
+ #fzov .ff-papel{grid-template-rows:49% 51%}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #fzov .ff-tiro{bottom:4%;padding:6px 12px;width:53vw}
+ #fzov .ff-tiro h3{font-size:15px}
+ #fzov .ff-tiro strong{font-size:15px}
+ #fzov .ff-tiro small{font-size:12px}
+ #fzov .ff-pista{height:15px;margin:8px}
+ #fzov .ff-pista b{height:23px}
+ #fzov .ff-metas{margin:4px auto}
+}
+/* Mantener el carril central libre también con una única persona. */
+#fzov .fz-pads.ff-manos .fz-pad.tap{position:absolute;transform:none;margin:0}
+#fzov .fz-pads.ff-manos .fz-pad.tap.l{left:calc(4vw + env(safe-area-inset-left))!important;right:auto!important}
+#fzov .fz-pads.ff-manos .fz-pad.tap.r{right:calc(4vw + env(safe-area-inset-right))!important;left:auto!important}
+#fzov .fz-pads.ff-manos .fz-pad.tap.t{top:calc(7dvh + env(safe-area-inset-top))!important;bottom:auto!important}
+#fzov .fz-pads.ff-manos .fz-pad.tap.b{top:auto!important;bottom:calc(5dvh + env(safe-area-inset-bottom))!important}
+@media(max-aspect-ratio:1/1){
+ #fzov .fz-pads.ff-manos .fz-pad.tap{height:clamp(72px,15dvh,120px);width:clamp(72px,15dvh,120px)}
+ #fzov .ff-tiro{bottom:max(23%,calc(17dvh + env(safe-area-inset-bottom) + 35px))}
+}
+#fzov .fz-hitbox .fz-hit span small{display:block;margin-top:4px;max-width:52vw;font:800 clamp(12px,1.6vw,16px)/1.14 system-ui;white-space:normal}

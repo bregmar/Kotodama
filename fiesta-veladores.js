@@ -56,10 +56,11 @@ function abrir(s,tipo) {
     const a=st.cam.aspect;
     if(cam.aspect!==a){cam.aspect=a;cam.updateProjectionMatrix();}
     const u=calma?0:t,golpe=calma?0:Math.sin(Math.PI*eco);
-    const distancia=Math.max(12.4,9.38/a)+.29*Math.cos(u*.56);
+    const entrada=calma?1:Math.min(1,u/1.1);
+    const distancia=Math.max(12.4,9.38/a)+.29*Math.cos(u*.56)+2.4*(1-entrada)**3-(tipo==='guardian'?.55*golpe:0);
     cam.position.set(.18*Math.sin(u*.61),2.6+golpe*.14,distancia);
-    const lado=a>=1.5&&innerHeight<=560;
-    cam.lookAt(lado?distancia*a*.176:0,lado?2.55:2.32-distancia*.085,0);
+    const lado=a>=1.5&&innerHeight<=560&&!(tipo==='guardian'&&st.finCuento);
+    cam.lookAt(lado?distancia*a*.176:0,lado?2.55:2.32-distancia*(tipo==='guardian'&&st.finCuento ? .032 : .085),0);
     const arco=Math.sin(u*1.67);
     if(visitante){
       if(escudo){
