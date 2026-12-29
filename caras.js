@@ -153,9 +153,14 @@
         perdido?-.43*pulso(u,.06,.29,.49,1.36):
         episodio===3?.63*pulso(u,.03,.19,.23,.53)-.28*pulso(u,.23,.41,.48,.83):
         episodio===6?.29*azote:.22*atencion;
-      const meta=testigo*signo*(key==='fz:neko'&&perdido?ecoCola:ecoCola*(gira===mano?1:-1));
+      // Antes de tender la pata, compensar el peso con la punta. El
+      // resorte de cada especie se encarga de que vuelva tras el cuerpo.
+      const saludo=recibo?.relevo!=null && !recibo.dialoga && !recibo.lejos;
+      const contrapeso=saludo ? -(recibo.carga||0)*.53+(recibo.palmas||0)*.14 : 0;
+      const meta=contrapeso*signo+testigo*signo*(key==='fz:neko'&&perdido?ecoCola:ecoCola*(gira===mano?1:-1));
       r.impulso+=(meta-r.impulso)*(1-Math.exp(-dt*22));
-      const calma=perdido?cl(.32+pena*.57,0,.92):alegre?.53*cede:0;
+      const calma=perdido?cl(.32+pena*.57,0,.92):
+        saludo ? .55*(recibo.foco||0) : alegre ? .53*cede : 0;
       r.quietud+=(calma-r.quietud)*(1-Math.exp(-dt*9));
       return r;
     };

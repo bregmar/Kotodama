@@ -1,6 +1,7 @@
 // Desde la raíz, node tools/fiesta-manos462.js revisa la pareja Zumian y Neko.
 // Con --completa cubre las 136 parejas y las aristas de 17 modelos. Para comparar
 // con la publicación 2.55 usar --base ../entrega461 --completa.
+// --parejas comprueba los 136 contactos con modelos reales sin recorrer las costuras de cada clip.
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
 global.window=global;global.matchMedia=()=>({matches:false});global.localStorage={};global.K={games:{}};
@@ -8,6 +9,7 @@ require('../vendor/three.js');
 require('../fiesta-rig.js');require('../fiesta-anim.js');
 const T=THREE,G=K.games;
 const control=process.argv.includes('--base'), completa=process.argv.includes('--completa');
+const parejas=completa||process.argv.includes('--parejas');
 const raiz=control?process.argv[process.argv.indexOf('--base')+1]:'.';
 const codigo=fs.readFileSync(raiz+'/fiesta.js','utf8'),codigo2=fs.readFileSync(raiz+'/fiesta-resultados.js','utf8');
 const tramo=(a,b)=>codigo.slice(codigo.indexOf(a),codigo.indexOf(b,codigo.indexOf(a)));
@@ -76,7 +78,7 @@ function comprobar(a,b) {
  duos++;
  if(duo.junto)abrazos++;
  const huesos=duo.actores.flatMap(j=>j.original.map(([h])=>[h,h.position.clone(),h.scale.clone(),h.quaternion.clone()]));
- for(const t of [.6,.64,1,1.28]) {
+ for(const t of [.6,.64,.81,.94,1,1.08,1.28]) {
   duo.pintar(t);
   const [p,q]=duo.actores;
   for(const [h,pos,escala,rot] of huesos) {
@@ -160,7 +162,7 @@ function costuras(id,{g,mixer,acts,rest,relax,victorias,ranges}) {
   if(!control && id==='geisha')assert(total<=400,'mangas y bajo de Geisha');
 }
 (async()=>{
- for(const k of completa||control ? ids : ids.slice(0,2)){
+ for(const k of parejas||control ? ids : ids.slice(0,2)){
    const r=await cargar(k);
    const {g,mixer,acts,rest,relax,victorias,ranges}=r;
    if(completa)costuras(k,r);
@@ -179,9 +181,9 @@ function costuras(id,{g,mixer,acts,rest,relax,victorias,ranges}) {
  for(const [i,a] of lista.entries())for(const b of lista.slice(i+1))comprobar(a,b);
  console.log({palmas,duos,abrazos,separacionMaxima:pico,aristas,excesos,brazos});
  if(!control){
-   assert.equal(palmas,completa?34:4);
-   assert.equal(duos,completa?136:1,JSON.stringify(restantes));
-   assert.equal(abrazos,completa?45:1);
+   assert.equal(palmas,parejas?34:4);
+   assert.equal(duos,parejas?136:1,JSON.stringify(restantes));
+   assert.equal(abrazos,parejas?45:1);
    if(completa){
      assert(aristas>34000000);
      assert(excesos<4200);
