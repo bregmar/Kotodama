@@ -179,17 +179,25 @@ function secuencia(s,e){
 async function recordar(A,e){
   const s=A.S,i=e.i;
   if(!A.human(i))return true;
-  const camino=secuencia(s,e);
-  const inicio=await consulta(A,i,7,'Mira qué tesoros se iluminan y repite los '+camino.length+' en orden. Tu compañero puede ganar un lazo dorado.',['Ver el camino','Pasar'],0,{e});
+  s.who=i;
+  const vista=G.FZ_MAREAS?.abrir(s,i,e);
+  try{return await sendero(A,e,vista);}finally{vista?.cerrar();}
+}
+async function sendero(A,e,vista){
+  const s=A.S,i=e.i,camino=secuencia(s,e);
+  const inicio=vista?await G.FZ_MAREAS.inicio(A,vista,i,camino.length):await consulta(A,i,7,'Mira qué tesoros se iluminan y repite los '+camino.length+' en orden. Tu compañero puede ganar un lazo dorado.',['Ver el camino','Pasar'],0,{e});
   if(!vivo(s)||inicio!==0)return false;
-  const imagen=G.FZ_ESTAMPA_RELATO(7,s,{e});
+  const imagen=vista?'':G.FZ_ESTAMPA_RELATO(7,s,{e});
   const botones=tesoros.map((v,k)=>'<button class="btn" type="button" data-t="'+k+'">'+joya(k)+'<span>'+v+'</span></button>').join('');
-  const o=G.FZK.ovl('<div class="modal center fz-ask fl-rastro">'+imagen+'<section><h3>El sendero de la marea</h3><p aria-live="polite"></p><div class="fl-huellas">'+camino.map((_,k)=>'<i>'+(k+1)+'</i>').join('')+'</div><div class="fl-joyas">'+botones+'</div><div class="fl-pie"><button class="btn fl-otra">Ver otra vez</button><button class="btn fl-salir">Pasar</button></div></section></div>','fl-leyenda fl-prueba');
+  const clase=vista?'fl-marco':'center fz-ask';
+  const o=G.FZK.ovl('<div class="modal '+clase+' fl-rastro">'+imagen+'<section><h3>El sendero de la marea</h3><p aria-live="polite"></p><div class="fl-huellas">'+camino.map((_,k)=>'<i>'+(k+1)+'</i>').join('')+'</div><div class="fl-joyas">'+botones+'</div><div class="fl-pie"><button class="btn fl-otra">Ver otra vez</button><button class="btn fl-salir">Pasar</button></div></section></div>',vista?'fl-oceano fl-sendero':'fl-leyenda fl-prueba');
   const caja=o.querySelector('.fl-rastro'),frase=caja.querySelector('p'),huellas=[...caja.querySelectorAll('.fl-huellas i')],bs=[...caja.querySelectorAll('[data-t]')];
   const otra=caja.querySelector('.fl-otra'),salir=caja.querySelector('.fl-salir');
   let fase='mirar',paso=0,errores=0,repite=true,acabar;
   const fin=new Promise(r=>acabar=r);
   const cancelar=()=>{fase='fin';acabar(false);};
+  vista?.cierre.then(cancelar);
+  vista?.tocar(o,bs);
   const pausa=async ms=>{
     await A.sleep(ms);
     while(vivo(s)&&window.kPause?.paused&&fase!=='fin')await A.sleep(100);
@@ -207,7 +215,7 @@ async function recordar(A,e){
     frase.textContent='Mira el orden de los tesoros';
     if(!await pausa(480))return;
     for(const [j,k] of camino.entries()){
-      const b=bs[k];b.classList.add('fl-luz');sonar(k);
+      const b=bs[k];b.classList.add('fl-luz');sonar(k);vista?.pulso(k,'mira');
       frase.textContent=(j+1)+' de '+camino.length+' · '+tesoros[k];
       huellas[j].className='fl-activa';
       if(!await pausa(730))return;
@@ -225,7 +233,7 @@ async function recordar(A,e){
     if(fase!=='jugar'||window.kPause?.paused)return;
     fase='respuesta';
     if(k!==camino[paso]){
-      errores++;b.classList.add('fl-error');
+      errores++;b.classList.add('fl-error');vista?.pulso(k,'error');
       frase.textContent=errores===1?'Una ola borró tu huella. ¡Prueba otra vez!':'Era '+tesoros[camino[paso]].toLowerCase()+'. ¡Ya casi!';
       if(!await pausa(700))return;
       b.classList.remove('fl-error');
@@ -233,14 +241,15 @@ async function recordar(A,e){
     }else{
       sonar(k);b.classList.add('fl-luz');
       const h=huellas[paso++];h.innerHTML=joya(k);h.className='fl-bien';
+      vista?.pulso(k,paso===camino.length?'premio':'bien');
       if(paso===camino.length){
         frase.textContent='¡Camino completo!';A.sfx?.coin?.();
-        if(await pausa(610)){fase='fin';acabar(true);}
+        if(await pausa(vista?1030:610)){fase='fin';acabar(true);}
         return;
       }
       huellas[paso].className='fl-activa';
       frase.textContent='¡Bien! ¿Cuál sigue?';
-      if(!await pausa(150))return;
+      if(!await pausa(vista?436:150))return;
       b.classList.remove('fl-luz');
     }
     fase='jugar';
@@ -281,7 +290,8 @@ async function reto(A,f,tipo,i){
     const senales=['Ola','Luna','Sol'];
     for(let j=0;j<s.pl.length;j++){
       const u=(i+j)%s.pl.length,v=(s.round+u*2+(s.mec.rito?.semilla||0))%3;
-      const k=await consulta(A,u,tipo,'Viaja sobre el dragón. Busca el símbolo que falta entre las dos nubes. '+aciertos+' de '+Math.ceil(s.pl.length*.6)+' para calmarlo.',senales,(s.round+u)%5?v:(v+1)%3,{v,j});
+      const vuelo=A.human(u)?await G.FZ_MAREAS?.dragon(A,u,v,aciertos,Math.ceil(s.pl.length*.6),senales):null;
+      const k=vuelo??await consulta(A,u,tipo,'Viaja sobre el dragón. Busca el símbolo que falta entre las dos nubes. '+aciertos+' de '+Math.ceil(s.pl.length*.6)+' para calmarlo.',senales,(s.round+u)%5?v:(v+1)%3,{v,j});
       if(!vivo(s))return;
       if(k===v){aciertos++;A.sfx?.coin?.();}
     }
