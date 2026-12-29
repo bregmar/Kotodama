@@ -92,7 +92,7 @@ final class Hojas { var clase: [String: [Regla]] = [:], ident: [String: [Regla]]
 
 // ---------- estilo calculado ----------
 final class Est { var p: [String: String] = [:], v: [String: String] = [:], fs: CGFloat = 16; var memo: [String: Lon] = [:]
-  static let hereda: Set<String> = ["color", "font-size", "font-family", "font-weight", "font-style", "line-height", "text-align", "letter-spacing", "white-space", "text-transform", "text-shadow", "visibility", "-webkit-text-stroke", "-webkit-text-fill-color", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "text-wrap", "writing-mode", "paint-order", "word-break", "overflow-wrap", "list-style"]
+  static let hereda: Set<String> = ["color", "font-size", "font-family", "font-weight", "font-style", "line-height", "text-align", "letter-spacing", "white-space", "text-transform", "text-shadow", "visibility", "-webkit-text-stroke", "-webkit-text-fill-color", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-opacity", "fill-opacity", "fill-rule", "stroke-dasharray", "stroke-dashoffset", "text-anchor", "text-wrap", "writing-mode", "paint-order", "word-break", "overflow-wrap", "list-style"]
   static let bloque: Set<String> = ["div", "p", "h1", "h2", "h3", "h4", "h5", "section", "main", "header", "footer", "article", "nav", "ul", "ol", "li", "body", "html", "figure", "figcaption", "form", "fieldset", "details", "summary", "dialog", "aside", "blockquote", "pre", "hr", "table", "tr", "tbody", "thead", "dl", "dt", "dd"]
   subscript(_ k: String) -> String { p[k] ?? "" }
   func l(_ k: String) -> Lon { if let m = memo[k] { return m }; let r = lon(p[k] ?? "", fs); memo[k] = r; return r }
