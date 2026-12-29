@@ -180,7 +180,7 @@
     'e:ninja': [3, 'Estrategia', 'Usa humo dentro del foco para escapar con un impulso.'],
     'g:toriicielo': [2, 'Movimiento', 'Suelta un poco antes de llegar al centro de la puerta.'],
     'g:nubes': [2, 'Movimiento', 'Deja libre un carril de escape junto a cada tormenta.'],
-    'g:ojos': [2, 'Precisión', 'Levanta el dedo y vuelve a apoyarlo donde quieras. El pincel se queda en su sitio.'],
+    'g:ojos': [2, 'Precisión', 'Al levantar el dedo, el pincel se queda en su sitio.'],
     's:omikuji': [2, 'Atención', 'Compara los trazos de arriba antes de mirar el resto.'],
     'd:oni': [2, 'Estrategia', 'Al escapar, rodea las linternas para cambiar de dirección.'],
     'g:pachinko': [1, 'Puntería', 'Suelta cerca del centro. Los rebotes pueden desviarte.'],
