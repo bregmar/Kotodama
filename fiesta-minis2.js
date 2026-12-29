@@ -592,6 +592,9 @@ const luzDeLuna = altura => altura >= .88;
 // distancia usa la fricción del caballo, igual con tacto, mando o CPU.
 const despegue = noche => noche ? .43 : .62;
 const impulsoLuna = racha => racha >= 2 ? 1.8 : 1.3;
+// El reflejo del farol se puede rescatar con cuatro pasos de buen ritmo.
+// Nunca repone la serie de saltos perfectos ni devuelve el tiempo perdido.
+const rescateLuna = (p,t) => p.ultimoFallo!=null && p.pasos===4 && p.stun<=0 && t-p.ultimoFallo<=3.35;
 const farolesDeLuna = (sc, n, vallas, lx) => {
   const TH=T(), C=X();
   const map = C.canvasTex(128,128,ctx=>{
@@ -612,6 +615,25 @@ const farolesDeLuna = (sc, n, vallas, lx) => {
     ctx.fillStyle='#a8322d';ctx.beginPath();ctx.arc(64,59,17,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#fff7bc';ctx.beginPath();ctx.arc(67,55,14,0,Math.PI*2);ctx.fill();
   });
+  // El conejo de la luna y las nubes de papel comparten una sola textura.
+  const cielo=C.canvasTex(512,384,g=>{
+    const halo=g.createRadialGradient(273,191,51,273,191,185);
+    halo.addColorStop(0,'#ffeebdf7');halo.addColorStop(.42,'#ffd69662');halo.addColorStop(1,'#ffbc7800');
+    g.fillStyle=halo;g.fillRect(0,0,512,384);
+    const el=(x,y,a,b,c,r=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,r,0,Math.PI*2);g.fill();};
+    el(273,191,86,86,'#ffe6ac');el(272,186,82,81,'#fff9d1');
+    for(const [x,y,a,b,r] of [[284,211,34,28,-.68],[259,176,22,19,0],[263,149,6,24,-.52],[277,151,7,26,.35],[313,204,9,10,0],[256,225,8,14,.8]])
+      el(x,y,a,b,'#f3c795',r);
+    el(253,171,3,3,'#bd7551');
+    for(const [x,y,w] of [[305,230,163],[124,161,96],[70,238,148],[352,108,86]]){
+      g.lineWidth=6;g.lineCap='round';g.strokeStyle='#ffe1acb5';
+      for(const [a,b,d] of [[0,1,0],[.26,.79,10],[.4,.62,-10]]){
+        g.beginPath();g.moveTo(x+w*a,y+d);g.lineTo(x+w*b,y+d);g.stroke();
+      }
+    }
+  });
+  const luna=new TH.Mesh(new TH.PlaneGeometry(25,18.75),new TH.MeshBasicMaterial({map:cielo,fog:false,transparent:true,depthWrite:false}));
+  luna.position.set(-4.8,14.5,-58);sc.add(luna);
   const brillo = new TH.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:2});
   const m = new TH.InstancedMesh(new TH.PlaneGeometry(1.76,1.76),brillo,n*vallas.length);
   const pose = new TH.Matrix4();
@@ -644,7 +666,20 @@ const farolesDeLuna = (sc, n, vallas, lx) => {
   const halos = new TH.InstancedMesh(plano,new TH.MeshBasicMaterial({map:tierra,transparent:true,depthWrite:false,blending:TH.AdditiveBlending}),postes.length);
   postes.forEach(([x,z],i)=>halos.setMatrixAt(i,pose.makeTranslation(x,.042,z)));
   halos.frustumCulled=false;sc.add(halos);sc.userData.kUp?.add(halos);
-  return (i,k) => {
+  const reflejos=new TH.InstancedMesh(new TH.PlaneGeometry(2.36,4.6).rotateX(-Math.PI/2),
+    new TH.MeshBasicMaterial({map:tierra,transparent:true,depthWrite:false,blending:TH.AdditiveBlending}),n);
+  reflejos.frustumCulled=false;sc.add(reflejos);sc.userData.kUp?.add(reflejos);
+  for(let i=0;i<n;i++)reflejos.setMatrixAt(i,pose.makeScale(0,0,0));
+  return (i,k,p,t) => {
+    if(p){
+      if(i===0)luna.position.z=-58-(k||0);
+      const u=Math.min(1,Math.max(0,(p.luna||0)-t)*2.4);
+      if(!u&&!p.reflejo)return;
+      p.reflejo=u;
+      pose.makeScale(u,1,u).setPosition(lx(i),.069,-p.z+.36);
+      reflejos.setMatrixAt(i,pose);reflejos.instanceMatrix.needsUpdate=true;
+      return;
+    }
     m.setMatrixAt(n*k+i,pose.makeScale(0,0,0)); m.instanceMatrix.needsUpdate=true;
   };
 };
@@ -805,6 +840,13 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       const ritmo = gap >= .18 && gap <= .5;
       p.pasos = ritmo ? (p.pasos||0)+1 : 0;
       const impulso = ritmo ? 1.88 : 1.35;
+      if(noche && rescateLuna(p,T0)){
+        const lampara=rows[i].lamps[p.rescate];
+        lampara.className='rescate';
+        p.luna=T0+.84;p.recuperado=T0+.72;p.praise=T0+.72;
+        p.ultimoFallo=null;
+        if(!p.cpu) C.tone(984,.12,.13,'triangle',.04);
+      }
       if (p.pasos===4) {
         p.pasos=0; p.cadencia=T0+.44;
         if (!p.cpu) C.tone(652,.06,.11,'triangle',.038);
@@ -860,7 +902,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       '.fz-hip b{color:#ffdf7c;font-size:1.12em}.fz-hip small{display:inline-block;min-width:3em;text-align:right;font-weight:800}' +
       '.fz-hip span{display:flex;gap:5px;justify-content:space-between;margin:3px 2px 0}' +
       '.fz-hip i{display:block;border-radius:3px;width:21%;height:6px;background:#211933;border:1px solid #b9aac4}.fz-hip i.ok{background:#50efaf;border-color:#dcffeb}.fz-hip i.no{background:#fa6668;border-radius:50%;border-color:#ffcbad}' +
-      '.fz-luna i{height:10px;border-radius:42%;border-width:1px 1px 2px}.fz-luna i.luz{border-color:#fff7a7;background:radial-gradient(#fffdd5,#ffbe31 48%,#e54616);box-shadow:0 0 6px #ffc542}' +
+      '.fz-luna i.rescate{background:#44ecf0;border-color:#bffffe;box-shadow:0 0 4px #5df}.fz-luna i{height:10px;border-radius:42%;border-width:1px 1px 2px}.fz-luna i.luz{border-color:#fff7a7;background:radial-gradient(#fffdd5,#ffbe31 48%,#e54616);box-shadow:0 0 6px #ffc542}' +
       '#fzov .fz-pad3 button.fz-sigue{outline:5px solid #fffaac;outline-offset:2px;filter:brightness(1.14)}' +
       '#fzov .fz-pad3 button.fz-jmp.fz-on{--bc:#00b378;outline:5px solid #95ffd1;outline-offset:2px}' +
       '@media(max-width:550px),(max-height:490px){.fz-hip>div{padding:2px 5px 3px;border-radius:15px;gap:2px;font-size:12px}.fz-hip img{width:1.8em;height:1.8em}.fz-hip{top:calc(env(safe-area-inset-top) + 36px)}}' +
@@ -905,7 +947,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             p.zone.position.set(lx(i),.024,-nf+.6+(near+far)/2);
             p.zone.scale.y = far-near;
           }
-          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.praise > t ? (p.luna > t ? (p.faroles>1 ? '¡Luna! ×'+p.faroles : '¡Farol!') : p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
+          const cue = p.done != null ? '' : p.stun > 0 ? '¡Ánimo!' : p.recuperado>t ? '¡Rescate!' : p.ultimoFallo!=null && t-p.ultimoFallo<3.35 && dist>range(p.v,1.1) ? 'Ritmo '+(p.pasos||0)+'/4' : p.praise > t ? (p.luna > t ? (p.faroles>1 ? '¡Luna! ×'+p.faroles : '¡Farol!') : p.serie > 1 ? '¡Galope! ×' + p.serie : '¡Impulso!') :
             p.y > 0 || p.vy > 0 ? '' :
             p.cadencia>t && dist>range(p.v,1.1) ? '¡A ritmo!' : nf==null ? Math.max(0,Math.ceil(L-p.z))+' m' :
             p.salto != null ? '¡Listo!' : safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' :
@@ -934,12 +976,14 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           const altura=jumpHeight(p.y,p.vy,cross);
           if (noche && !p.fences[k]) recoger(i,k);
           if (altura < .35) {
+            if(noche&&!p.fences[k]){p.ultimoFallo=t;p.rescate=k;p.beat=-1;p.luna=0;}
             p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
             p.serie = p.faroles = 0; p.salto = null; p.last = -1; p.pasos=0; p.cadencia=0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
             p.mon.userData.hitK = 1;
             st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
           } else if (!p.fences[k]) {
+            p.ultimoFallo=null;
             p.fences[k] = 'ok'; rows[i].lamps[k].className = 'ok';
             p.serie = (p.serie || 0) + 1;
             const luz = noche && luzDeLuna(altura);
@@ -964,6 +1008,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
             st.burst(new TH.Vector3(lx(i),.12,-p.z+.32),['#edcf9f','#ffe4ac'],6,{spd:1.35,size:.25,life:300,g:3});
           }
         }
+        if(noche)recoger(i,follow,p,t);
         p.g.position.set(lx(i),p.y,-p.z-p.recoil);
         p.ajustaSombra?.();
         if (p.h.userData.run) {

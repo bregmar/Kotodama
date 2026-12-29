@@ -300,6 +300,9 @@ const cruzarMarca = (p,guia,t,aceleracion,oro) => {
 // aviso coincidía con el verde y sugería frenar antes de tiempo.
 const lucesFreno = (t, centro) => centro ? 3 : t >= 0 ? 0 :
   t >= OPEN-.52 ? 2 : t >= OPEN-1.04 ? 1 : 0;
+// El hielo concede un intento de corregir al soltar un freno muy temprano.
+// El segundo toque sigue con la misma física. No corrige un fallo tardío.
+const ensayarHielo = (p,t,oro) => !p.ensayo && t>=OPEN && t<=-oro;
 const cab = document.createElement('style');
 cab.textContent = `
 #fzov .fz-tag.fz-cab:not(:empty){padding:0;box-sizing:border-box;width:clamp(25px,4vmin,37px);aspect-ratio:1;border:2px solid white;border-radius:50%;background:radial-gradient(at 40% 20%,white,var(--c) 77%);box-shadow:0 0 0 2px var(--c),0 3px 4px #10214699}
@@ -436,6 +439,7 @@ const cabView = (P, players) => {
         const gain = scores(p.target) * (double ? 2 : 1);
         pad(p, 'done', p.emer ? 'Seguro' : '+' + gain + (gain === 1 ? ' pt' : ' pts'));
       } else if (p.held) pad(p, 'early', 'Suelta');
+      else if (p.ensayo) pad(p, centro?'go':'wait',centro?'¡Otra vez!':'Repite');
       else if (ready) pad(p, ya?'go':'wait', centro ? '¡FRENA!' : t < 0 ? 'Ya casi' : '¡Ahora!');
       else if (p.early > 0) pad(p, 'early', 'Aún no');
       else pad(p, 'wait', t < OPEN - 1.04 ? 'Espera' : 'Prepara');
@@ -474,7 +478,7 @@ const cabView = (P, players) => {
 // ventana de reacción. Incluso a velocidad máxima hay tiempo para prepararse.
 const trenesDeNieve = [
   { t:'Tren 1 · Primera nevada', s:'Prueba el freno en el dorado', v:27, A:11.5, label:'1/3 · Nieve' },
-  { t:'Tren 2 · ¡Hielo!', s:'La señal llega antes. Frena con tres luces.', v:30, A:7.2, rain:true, label:'2/3 · Hielo' },
+  { t:'Tren 2 · ¡Hielo!', s:'Si tocas en el primer verde, repite en dorado.', v:30, A:7.2, rain:true, label:'2/3 · Hielo' },
   { t:'Tren 3 · Nieve polvo', s:'El último tren vale doble', v:35, A:11, x2:true, label:'3/3 · Nieve' }
 ];
 MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
@@ -619,6 +623,39 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
       const tag = new TH.Group(); tag.position.set(.35, 1.3, 0); tag.userData.tagY = .4; tr.add(tag);
       P.push({ tr, mon, z, zn, gd, tag, pilot, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), held: false });
     }
+    // Una baliza para cada tercer travesaño. Pintamos sobre la nieve el
+    // semáforo del cuadro de mandos sin añadir luces ni ocultar los trenes.
+    let balizas;
+    if(nieve) {
+      const marca=C.canvasTex(128,128,g=>{
+        const luz=g.createRadialGradient(64,64,29,64,64,64);
+        luz.addColorStop(0,'#ffffffff');luz.addColorStop(.63,'#ffffff77');luz.addColorStop(1,'#ffffff00');
+        g.fillStyle=luz;g.fillRect(0,0,128,128);
+        g.strokeStyle='#fff';g.lineCap='round';g.lineJoin='round';g.lineWidth=13;
+        for(const x of [38,74]){
+          g.beginPath();g.moveTo(x-15,32);g.lineTo(x+14,64);g.lineTo(x-15,96);g.stroke();
+        }
+      });
+      const placa=new TH.PlaneGeometry(1.78,1.75);placa.rotateX(-Math.PI/2);
+      const panel=new TH.InstancedMesh(placa,new TH.MeshBasicMaterial({map:marca,transparent:true,depthWrite:false}),n*3);
+      const alza=new TH.Matrix4(), matiz=new TH.Color();
+      panel.frustumCulled=false;sc.add(panel);sc.userData.kUp?.add(panel);
+      balizas=(gold,activo)=>{
+        panel.visible=activo;
+        if(!activo)return;
+        P.forEach((p,i)=>{
+          const listo=p.target==null&&p.needle!=null,centro=listo&&Math.abs(p.needle)<gold;
+          const luces=listo?lucesFreno(p.needle,centro):0;
+          for(let j=0;j<3;j++){
+            const k=i*3+j;
+            panel.setMatrixAt(k,alza.makeTranslation(p.x+2.7+j*2.25,RT+.064,p.z));
+            panel.setColorAt(k,matiz.setHex(!listo || j>=luces?0x4a77a5:centro?0xffb71b:0x00b58d));
+          }
+        });
+        panel.instanceColor.needsUpdate=true;panel.instanceMatrix.needsUpdate=true;
+      };
+      panel.visible=false;
+    }
     const tg = F.tags(st, P.map(p => p.tag), 'sm fz-cab');
     // cámara que SIEMPRE encuadra a todos los trenes y la meta (x = 0)
     const up = V3(0, 1, 0), dirL = V3(-.49, .97, 1.04).normalize(), dirP = V3(-1, 1.52, .12).normalize();
@@ -654,7 +691,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
     P.forEach(p => { p.x = X0; });
     // presentación: primero la META de cerca, luego el tren lejos
     fit([-6, 6]); st.camP.copy(st.camT); tg.place();
-    let braking = false, decel = 15, gold = .32;
+    let hielo=false, braking = false, decel = 15, gold = .32;
     const point = p => brakeGuide(p.x, p.v, decel, gold);
     // La señal abre la entrada. Una pulsación durante la cuenta o mantener
     // pulsado desde la salida nunca gasta el intento de ese jugador.
@@ -664,7 +701,10 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
       if (!braking || p.stop || p.target != null) return;
       if (down) {
         const aim = point(p);
-        if (esperaFreno(aim.t)) p.buffer = true;
+        if(hielo && ensayarHielo(p,aim.t,gold)){
+          p.ensayo=aim;p.buffer=true;
+          C.tone(520,0,.1,'sine',.052,710);
+        } else if (esperaFreno(aim.t)) p.buffer = true;
         else if (aim.t < OPEN) p.early = .46;
         else if (lockBrake(p, aim) && !p.emer) C.tone(740, 0, .11, 'sine', .045, 530);
       }
@@ -680,6 +720,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true, label: '3/3 · Doble' }];
       const humans = P.filter(p => !p.cpu);
       for (const [r, R] of ROUNDS.entries()) {
+        hielo=nieve&&!!R.rain;
         const v0 = R.v + rnd(-2, 2), A = R.A;
         decel = A;
         // Una franja más amplia al aprender o si costó la anterior. En
@@ -688,7 +729,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         const sd = v0 * v0 / (2 * A);
         const limit = (-X0 - sd) / v0 + v0 / A + 5.4;
         P.forEach((p, i) => {
-          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, early: 0, buffer: false, target: null, needle: null, brakeTime: 0, marked: false });
+          Object.assign(p, { x: X0, v: v0, stop: false, emer: false, ensayo:false, cpuRepite:null, sp: 0, scr: 0, early: 0, buffer: false, target: null, needle: null, brakeTime: 0, marked: false });
           // Error de reacción en segundos, no en metros. La CPU utiliza
           // exactamente el freno, los puntos y el límite de los jugadores.
           p.cpuAim = reaction(p.cpu, R.rain);
@@ -729,9 +770,21 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
             if (!brk) {
               const guide = point(p);
               p.needle = guide.t;
-              if (p.buffer && guide.t >= OPEN) {
+              if(hielo && p.buffer && guide.t>=OPEN){
+                // Guardar el primer toque en verde. Si no se confirma, se
+                // conserva su valor sin convertirlo en una frenada perfecta.
+                if(!p.ensayo)p.ensayo={t:OPEN,x:-1.2};
+                if(p.cpu && p.cpuRepite!=null && guide.t>=p.cpuRepite)
+                  cruzarMarca(p,guide,p.cpuRepite,decel,gold);
+                else if(guide.t>gold) lockBrake(p,p.ensayo);
+              } else if (p.buffer && guide.t >= OPEN) {
                 lockBrake(p,{t:OPEN,x:-1.2});
                 C.tone(740,0,.11,'sine',.045,530);
+              } else if (hielo && p.cpu && guide.t>=p.cpuAim && ensayarHielo(p,p.cpuAim,gold)) {
+                const correccion=reaction(p.cpu,R.rain);
+                p.ensayo=brakeGuide(p.x-(guide.t-p.cpuAim)*p.v,p.v,decel,gold);
+                p.buffer=true;
+                p.cpuRepite=Math.max(p.cpuAim+.19,correccion);
               } else if (p.cpu || G._shkAuto) cruzarMarca(p,guide,Math.min(CLOSE,p.cpuAim),decel,gold);
               if (p.target == null && guide.t >= CLOSE) lockBrake(p,guide);
               p.gd.position.x = Math.max(p.x, Math.min(8, p.target ?? guide.x));
@@ -791,7 +844,8 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           }
           const text = !active ? (dial.emer ? 'Freno seguro' : 'Frenando') :
             dial.held && humans.length === 1 ? 'Suelta' : ready ? (centro ? '¡FRENA!' : dial.needle < 0 ? 'Ya casi' : '¡Ahora!') : dial.needle < OPEN - 1.04 ? 'Espera' : 'Prepara';
-          hud.tick(dial.needle, text, ready, centro);
+          hud.tick(dial.needle, active?.ensayo&&centro&&humans.length===1?'¡Otra vez!':text, ready, centro);
+          balizas?.(gold,!!active);
           curtain.material.opacity = .16 + .24 * approach;
           if (rain.visible) rainStep(dt, st.camAt.x);
           if (P.every(p => p.target != null)) finish = Math.min(1, finish + dt * .7);
@@ -799,6 +853,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
           if (R.x2 && P.every(p=>p.target!=null && p.v<13)) st.toma?.preparar?.(500);
           return P.every(p => p.stop);
         });
+        balizas?.(gold,false);
         braking = st._fzGo = false;
         curtain.material.opacity = .22;
         let best = 0;

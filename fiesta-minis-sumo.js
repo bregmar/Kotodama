@@ -296,6 +296,12 @@ const avisoArce = t => {
   const falta=2+Math.ceil((t-2)/6)*6-t;
   return t<20 && falta>0 && falta<1.2 ? 1-falta/1.2 : 0;
 };
+// Plantar los pies en un arce encendido absorbe el primer golpe de
+// cada floración. Consumirlo al chocar evita invulnerabilidad y empates.
+const florece = t => Math.floor((t-2)/6);
+const apoyoArce = (t,p) => empujeArce(t,p.mon.position) && p.defensa!==florece(t) &&
+  !p.dash && !p.dodge && !p.stum && !p.chg && p.aim==null &&
+  Math.hypot(...p.in)<.32 && Math.hypot(p.v.x,p.v.y)<1.35;
 const arceDohyo = (st,sc,reducir) => {
   const TH=T(), C=X();
   const hoja = (g,x,y,lado,angulo) => {
@@ -315,7 +321,12 @@ const arceDohyo = (st,sc,reducir) => {
     gr.addColorStop(0,'#ffe578');gr.addColorStop(.86,'#ffb938');gr.addColorStop(1,'#b53a13');
     g.fillStyle=gr;g.beginPath();g.arc(128,128,127,0,2*Math.PI);g.fill();
     g.lineWidth=4;g.strokeStyle='#fffcc8';g.beginPath();g.arc(128,128,117,0,2*Math.PI);g.stroke();
-    hoja(g,128,123,203,.19);
+    for(let k=0;k<20;k++){
+      g.save();g.translate(128,128);g.rotate(k*Math.PI/10);
+      g.beginPath();g.moveTo(0,-97);g.lineTo(5,-106);g.lineTo(0,-114);g.lineTo(-5,-106);
+      g.fillStyle=k%2?'#8d201c':'#fffad7';g.fill();g.restore();
+    }
+    hoja(g,128,123,177,.12);
   });
   const disco = new TH.Mesh(new TH.PlaneGeometry(3.1,3.1),new TH.MeshBasicMaterial({
     map:dibujo,transparent:true,opacity:.56,depthWrite:false
@@ -329,6 +340,11 @@ const arceDohyo = (st,sc,reducir) => {
     map:C.canvasTex(64,64,g=>hoja(g,32,32,60,0)),alphaTest:.5,side:2
   }),96);
   const pose = new TH.Object3D();
+  // La corona se abre alrededor del suelo sin cruzar las caras o las manos.
+  const brotes=new TH.InstancedMesh(hojas.geometry,hojas.material,28);
+  const tono=new TH.Color();
+  for(let i=0;i<28;i++)brotes.setColorAt(i,tono.setHex(i%2===1?0xffbf88:0xffffaf));
+  brotes.frustumCulled=false;sc.add(brotes);sc.userData.kUp?.add(brotes);
   hojas.frustumCulled=false;
   const mover = t=>{
     for(let i=0;i<96;i++){
@@ -368,6 +384,20 @@ const arceDohyo = (st,sc,reducir) => {
       aro.scale.setScalar(activo || reducir ? 1 : 1+.85*(1-aviso)**2);
       aro.material.opacity=activo?1:.5+aviso*.5;
       aro.material.color.setHex(activo ? 0xfffa92 : 0xffdda0);
+    }
+    brotes.visible=activo||aviso>0;
+    if (brotes.visible) {
+      const fase=reducir?0:activo?(reloj-2)%6:aviso-1;
+      for(let j=0;j<28;j++){
+        const k=2*Math.PI*j/28, a=k+.55*fase;
+        const r=1.83+(activo ? .12:(1-aviso)*1.35)+.105*Math.sin(7*k+fase*4);
+        pose.position.set(r*Math.cos(a),TOP+.052,r*Math.sin(a));
+        pose.rotation.set(-Math.PI/2,0,-a+Math.PI/2);
+        pose.scale.setScalar((j%2 ? .74:.95)*(activo?1:.78));
+        pose.updateMatrix();brotes.setMatrixAt(j,pose.matrix);
+      }
+      pose.scale.setScalar(1);
+      brotes.instanceMatrix.needsUpdate=true;
     }
     disco.material.opacity=activo?1:.44;
     disco.material.color.setHex(arceActivo(reloj)?0xfff4ad:0xd65a3c);
@@ -410,7 +440,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       p.girando = false; p.recoil = p.noticeT = p.ondaT = 0; p.lado = 0; p.foco = p.mon.rotation.y; p.notice = ''; p.gripMsg = false;
       p.v.set(0,0); p.in = [0,0]; p.alive = p.mon.visible = true;
       p.cd = p.dash = p.dcd = p.dodge = p.stum = 0;
-      p.grip = 1.2; p.touch = {}; p.pow = 1; p.ready = -9; p.think = .35;
+      p.grip = 1.2; p.defensa=-1; p.touch = {}; p.pow = 1; p.ready = -9; p.think = .35;
       p.early = p.hit = p.fly = p.chg = p.aim = p.hk = null;
       if (p.glow) p.glow.visible = false;
     });
@@ -446,6 +476,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       const peligro = !p.cpu && !p.stum && !p.dash && !p.dcd && !p.girando && amenaza(p) >= 0;
       const aviso = p.aim != null ? '¡Cuidado!' : p.counterArc.visible ? '¡Empuja!'
         : peligro ? '¡Esquiva!' : p.noticeT > 0 ? p.notice : p.chg?.t >= carga ? '¡Suelta!'
+        : arce && !p.cpu && apoyoArce(clock,p) ? '¡Apoyo!'
         : arce && !p.cpu && !p.cd && !p.chg && !p.stum && empujeArce(clock,p.mon.position) ? '¡Empuja!'
         : p.gripMsg ? '¡Al centro!' : p.lider ? 'Centro' : '';
       if (aviso) {
@@ -568,6 +599,11 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       p.base.visible = p.alive;
       if (!p.alive) return;
       const listo = live && !p.girando && !p.stum && !p.dodge && !p.cd;
+      if(arce){
+        const firme=apoyoArce(clock,p);
+        p.ring.material.color.set(firme?0x04c89a:C.COLS[i]);
+        p.ring.scale.setScalar(firme?1.22:1);
+      }
       p.counterArc.visible = listo && !p.cpu && counter(i) >= 0;
       if (p.counterArc.visible && !reducir) p.counterArc.rotation.z = clock*2;
       const ang = rumbo(i), aviso = p.aim != null;
@@ -650,6 +686,13 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
         giros.splice(j,1);
       }
     };
+    const aguantar = (p,px,pz) => {
+      p.defensa=florece(clock);
+      p.v.x=px+(p.v.x-px)*.52;p.v.y=pz+(p.v.y-pz)*.52;
+      p.stum=0; avisar(p,'¡Firme!',.66);
+      if(!p.cpu)C.tone(364,0,.16,'triangle',.07,640);
+      if(!reducir)st.burst(p.mon.position.clone().setY(TOP+.42),['#abe856','#76efca','#fffaca'],10,{life:380,spd:1.8,size:.19});
+    };
     const push = (i, ch = 0, perf = false) => {
       const p = P[i];
       if (!live || clock >= 26 || !p.alive || p.girando || p.fly || p.cd > 0 || p.stum > 0 || p.dodge > 0) return;
@@ -710,7 +753,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
           if (activo && !encendido) { A2.drum?.(); hall.cheer(.37); }
           encendido = activo;
           quedan = seg;
-          const titulo = avisa ? '¡Ve al arce!' : activo ? '¡Fuerza en el arce!' : seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
+          const titulo = avisa ? '¡Ve al arce!' : activo ? '¡Empuja o resiste!' : seg <= 5 ? '¡Gana el centro!' : seg > 21 ? 'Saca al rival' : 'Combate';
           ronda.innerHTML = '<b style="color:#ffdc82">' + (b + 1) + '/' + BOUTS +
             '</b> · ' + titulo + ' · <b style="color:' + (seg <= 5 ? '#ffb282' : '#acf2e8') + '">' + seg + ' s</b>';
         }
@@ -755,6 +798,8 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
               const foes = P.filter((q, k) => k !== i && q.alive && !q.girando && !q.fly); const q = foes.sort((a, b2) => (b2.mon.position.length() - a.mon.position.length()) * .6 + (a.mon.position.distanceTo(pos) - b2.mon.position.distanceTo(pos)))[0];
               if (q) { const qp = q.mon.position, qd = Math.hypot(qp.x, qp.z) || 1, ux = qp.x / qd, uz = qp.z / qd; let gx = qp.x - ux * .9 - pos.x, gz = qp.z - uz * .9 - pos.z; // ponerse entre el centro y el rival
                 const dq = Math.hypot(qp.x - pos.x, qp.z - pos.z); if (dq < 2.4 || d < qd - .4) { gx = qp.x - pos.x; gz = qp.z - pos.z; }
+                if (arce && avisa && d>1.4 && dq>1.8) {gx=-pos.x;gz=-pos.z;}
+                if (arce && activo && d<1.4 && p.defensa!==florece(t) && q.dash>0) gx=gz=0;
                 if (t >= 21 && dq > 1.8) {
                   // Al sonar el aviso, regresa al centro y enfréntate al que lo disputa.
                   gx = -pos.x - .27*p.v.x; gz = -pos.z - .27*p.v.y;
@@ -786,7 +831,10 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
         if (!final) for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) { const A = P[a], B = P[c]; if (!A.alive || !B.alive || A.girando || B.girando) continue; const dx = A.mon.position.x - B.mon.position.x, dz = A.mon.position.z - B.mon.position.z, l = Math.hypot(dx, dz), MIN = 1.2;
           if (l < MIN + .05) { A.touch[c] = (A.touch[c] || 0) + dt; B.touch[a] = (B.touch[a] || 0) + dt; } else { A.touch[c] = 0; B.touch[a] = 0; }
           if (l < MIN && (A.dodge > 0 || B.dodge > 0)) { [[A, B, c, a], [B, A, a, c]].forEach(([D, Q, qi, di]) => { if (D.dodge > 0 && Q.dash > 0 && !Q.stum) { Q.v.multiplyScalar(1.7); Q.stum = .7; Q.dash = 0; Q.hk = { by: di, t: clock }; Q.hit = null; D.cd = 0; avisar(D, '¡Contraataca!', .68); hall.cheer(.6); X().tone(600, 0, .15, 'sine', .06, 300); } }); continue; }
-          if (l < MIN && l > 0) { const nx = dx / l, nz = dz / l, mA = A.dash > 0 ? 2.4 * A.pow : 1, mB = B.dash > 0 ? 2.4 * B.pow : 1, rv = (A.v.x - B.v.x) * nx + (A.v.y - B.v.y) * nz;
+          if (l < MIN && l > 0) {
+            const apoyaA=arce&&B.dash>0&&apoyoArce(clock,A), apoyaB=arce&&A.dash>0&&apoyoArce(clock,B);
+            const ax=A.v.x,az=A.v.y,bx=B.v.x,bz=B.v.y;
+            const nx = dx / l, nz = dz / l, mA = A.dash > 0 ? 2.4 * A.pow : 1, mB = B.dash > 0 ? 2.4 * B.pow : 1, rv = (A.v.x - B.v.x) * nx + (A.v.y - B.v.y) * nz;
             if (rv < 0) { const j = -(1.55) * rv / (1 / mA + 1 / mB); A.v.x += j / mA * nx; A.v.y += j / mA * nz; B.v.x -= j / mB * nx; B.v.y -= j / mB * nz;
               if (A.dash > 0) { B.v.x -= nx * 2.6 * boost * A.pow; B.v.y -= nz * 2.6 * boost * A.pow; if (A.pow > 1.6) B.stum = .35; } if (B.dash > 0) { A.v.x += nx * 2.6 * boost * B.pow; A.v.y += nz * 2.6 * boost * B.pow; if (B.pow > 1.6) A.stum = .35; }
               const hard = -rv > 3 || A.dash > 0 || B.dash > 0; const fA = Math.atan2(nx, nz), backA = Math.cos(A.mon.rotation.y - fA) > .5, backB = Math.cos(B.mon.rotation.y - fA - Math.PI) > .5; // ¿le pegaron por la espalda?
@@ -795,8 +843,8 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
                 const medio = A.mon.position.clone().add(B.mon.position).multiplyScalar(.5);
                 impacto(A, medio, -rv > 7 ? 2.72 : 1.86);
                 C.sfx.bump(); C.tone(175,0,.13,'sine',.15,57); hall.cheer(.25);
-                if (A.dash) rechazo(B,A);
-                if (B.dash) rechazo(A,B);
+                if (apoyaB) aguantar(B,bx,bz); else if (A.dash) rechazo(B,A);
+                if (apoyaA) aguantar(A,ax,az); else if (B.dash) rechazo(A,B);
               }
             }
             const push2 = (MIN - l) / 2; A.mon.position.x += nx * push2; A.mon.position.z += nz * push2; B.mon.position.x -= nx * push2; B.mon.position.z -= nz * push2; } }
