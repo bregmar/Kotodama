@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Medición de partidas largas desde la pausa
+
+Añadí un registro opcional en Pausa → Estabilidad. Conserva los últimos 32 intentos en el dispositivo y separa las reanudaciones y las salidas voluntarias. Pasaron las pruebas de cálculo, almacenamiento, mando simulado, tacto, pérdida de imagen y recuperación.
+
+Para Claude queda medir las partidas físicas de 25 rondas en Kinkaku-ji y otros tableros con audio, mando y tacto. El porcentaje de finalización se calcula por versión y duración. Una sesión sin final registrado no identifica la causa de la interrupción.
+
 ## 2026-12-29 · [PR #949](https://github.com/bregmar/Kotodama/pull/949) · Publicación de Fiesta 2.53 (v457)
 
 Integré los PR #939 a #948 con 87 capturas en docs/revision. Ajusté version.json y sw.js como responsable de la publicación. Quedan fuera los cambios de la portada del RPG. En Fiesta se limpian los recursos al cambiar de escena, se refuerza la expresión y el contacto en el podio, se acercan los retratos de los seis minijuegos y los 35 de Arcade, se ajustan las ventanas de ¡Fuera, Oni! y se añaden los encuentros en 3D del dragón y las mascotas.
