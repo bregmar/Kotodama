@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #984](https://github.com/bregmar/Kotodama/pull/984) · A la altura del rocío en Nara
+
+Entre todos entregad tres galletas. En la siguiente ronda el grupo se encoge y juega entre las raíces durante tres rondas o hasta el final. La posición del parque, las galletas que aún se llevan, la reversa pendiente y los objetos se conservan. El dado mueve al escarabajo o permite recoger rocío. Se muestra el premio del último salto antes de elegir.
+
+Se probaron 5.652 recorridos y 441 cuadros. El director compartido conserva los datos en el guardado normal y libera el lienzo al salir. Con `localStorage.kFzSecretos="0"` se puede desactivar. [Comparativas y controles](docs/revision/fiesta-nara464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama contiene el director común y conserva v461.
+
 ## 2026-12-29 · [PR #983](https://github.com/bregmar/Kotodama/pull/983) · Publicación de Kotodama 3.1
 
 La entrega reúne #970 a #982 en la caché v461. La [guía y capturas](docs/revision/fiesta-integracion463/README.md) detallan los trece cambios verificados juntos. No volver a aplicarlos por separado. La portada del RPG de #252 permanece fuera. Pasaron los 200 guiones de Fiesta y la revisión de las 285 referencias de código y estilos.
