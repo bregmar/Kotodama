@@ -82,6 +82,12 @@ En móviles el podio permite soltar antes el escenario. Corregí el atributo de 
 
 Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
 
+## 2026-12-29 · [PR #908](https://github.com/bregmar/Kotodama/pull/908) · Fiesta · Capítulos de la película, guardianes, procesión y faroles
+
+La película se puede explorar por capítulos en pausa y distingue el lienzo de Shibuya. La galería libera capturas en segundo plano. El duelo diferencia el empate, la victoria y la reverencia. Se animan la corona del guardián, la estrella de Tanabata, los talismanes del bazar y la solución de los faroles. La procesión consulta peajes, mareas y semáforos reales.
+
+Se probaron 25 ciclos de grabación, 324 agendas, 16 capítulos y cuatro tamaños de pantalla. Nueva prueba de rutas bloqueadas y de alternancia entre lienzos 3D y 2D. Pendiente validar en dispositivos iOS el uso de memoria tras varias suspensiones.
+
 ## 2026-12-29 · [PR #899](https://github.com/bregmar/Kotodama/pull/899) · Fiesta · Miradas entre rivales, celebración de tres y voz de cada personaje
 
 Los compañeros y rivales se buscan con la mirada durante los diálogos. En los triunfos compartidos hay contacto de manos o de hocico para Hakuryu. La luz y la ropa dan volumen al torso y se preserva la mano de Kitsune. Se diferencian las reacciones vocales según el personaje y la emoción.

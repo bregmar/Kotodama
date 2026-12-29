@@ -188,6 +188,22 @@
     liberar(clips[clave]);
     clips[clave]=clip;
   }
+  // Si el sistema suspende Safari se pueden soltar las tiras sin
+  // interrumpir el turno ni borrar los hitos de la partida. El visor
+  // abierto tiene referencias vivas y termina por su ruta habitual.
+  function suspender(){
+    const st=G._fz?.()?.st;
+    if(!st||st.finPelicula||!st.movil)return;
+    st.filmando=st.postal=null;
+    Object.values(tiras.get(st)||{}).forEach(liberar);
+    tiras.delete(st);
+  }
+  if(typeof document!=='undefined'){
+    document.addEventListener?.('visibilitychange',()=>{if(document.hidden)suspender();});
+    document.addEventListener?.('webglcontextlost',e=>{
+      if(e.target===G._fz?.()?.st?.r?.domElement)suspender();
+    },true);
+  }
   function soltar(st){
     st.finPelicula?.();
     st.filmando=st.postal=null;postales.delete(st);
@@ -204,6 +220,7 @@
     cv.width=w*4;cv.height=h*3;
     const ctx=cv.getContext('2d',{alpha:false});
     if(ctx)return {cv,ctx,w,h,k,i,r,id,n:0};
+    cv.width=cv.height=0;
   }
   function copiar(c,fuente,x,y,w,h){
     c.ctx.drawImage(fuente,x,y,w,h,c.n%4*c.w,(c.n>>2)*c.h,c.w,c.h);
@@ -211,8 +228,14 @@
   }
   // Solo se graba al final de los cuadros solicitados. El lienzo WebGL
   // sigue visible, sin preserveDrawingBuffer ni lecturas de píxeles a JS.
+  // En Shibuya la ciudad de píxeles sustituye a la vista 3D. Si se
+  // abre un viaje, la fuente vuelve a ser el lienzo de la escena prestada.
+  function superficie(st){
+    const pixel=st?.neo?.escena?.cv;
+    return pixel && !pixel.hidden && !st.render2 ? pixel : st?.r?.domElement;
+  }
   function grabar(s,k,i,id){
-    const st=s.st, fuente=st?.r?.domElement;
+    const st=s.st, fuente=superficie(st);
     if(!fuente||st.filmando)return;
     try {
       const {width:w,height:h}=fuente, escena=st.s, pintar=st.render2;
@@ -228,7 +251,7 @@
       st.filmando=t=>{
         try {
           if(t-ultimo<78)return;
-          if(st.s!==escena || st.render2!==pintar || document.hidden || window.kPause?.paused ||
+          if(st.dead || st.rescate || st.ahorro || superficie(st)!==fuente || st.s!==escena || st.render2!==pintar || document.hidden || window.kPause?.paused ||
              fuente.width!==w || fuente.height!==h || st.lk?.bajoPresion?.() || (c.n && t-ultimo>240))
             return cancelar();
           const inicio=performance.now();
@@ -258,6 +281,11 @@
     if(!s || s.st!==st || pl!==s.pl || s.test)return;
     const id=Object.keys(G.FZ_MINI||{}).find(key=>G.FZ_MINI[key]===M);
     if(!id || id==='carritos'||id==='caballitos')return;
+    // Soltar primero el candidato descartado. En una ronda interrumpida
+    // o sin ocho cuadros válidos no se reserva otra tira completa.
+    const prev=tiras.get(st)?.candidata;
+    if(prev && prev.r!==s.round)poner(st,'candidata',null);
+    if(!(n>=8) || !fuente)return;
     let c;
     try {
       c=cinta(st,w,h,'meta',null,s.round,id);
@@ -366,16 +394,36 @@
       '<div class="fza-iris"></div>';
     const imagen=sala.firstElementChild, firma=sala.querySelector('.fza-firma'), marcas=sala.querySelector('.fza-pasos');
     const saltar=sala.querySelector('[data-ver=salir]'),otro=sala.querySelector('[data-ver=otro]');
-    for(const _ of tomas)marcas.appendChild(document.createElement('i'));
+    // Los capítulos entran en el foco del mando únicamente al pausar.
+    // Así se puede recorrer la película sin atravesar 16 botones al salir.
+    marcas.setAttribute('role','group');marcas.setAttribute('aria-label','Capítulos');
+    const pistas=document.createElement('div');
+    pistas.className='fza-capitulos';pistas.hidden=true;
+    marcas.after(pistas);
+    tomas.forEach((t,i)=>{
+      const m=document.createElement('i'),boton=document.createElement('button');
+      boton.type='button';
+      const nombre=document.createElement('span');
+      nombre.textContent=t.titulo;boton.textContent=(i+1)+' · '+insignia(t.k)[0];boton.append(nombre);
+      boton.title=t.titulo;boton.setAttribute('aria-label',(i+1)+' · '+t.titulo);
+      boton.onclick=()=>pasar(i);
+      pistas.append(boton);marcas.append(m);
+    });
     const barras=Array.from(marcas.children);
     const volver=sala.querySelector('[data-ver=volver]'),pausa=sala.querySelector('[data-ver=pausa]');
     let quieto=false;
     let escena=-1,tiempo=0,anterior,raf,cerrado=false,plano,cam,fotograma,visible,actor;
+    const vaciar=()=>{
+      // Desmontar del DOM no obliga a WebKit a devolver el búfer.
+      const cv=imagen.querySelector('canvas');
+      if(cv)cv.width=cv.height=0;
+      visible=null;
+    };
     const fin=()=>{
       if(cerrado)return;
       cerrado=true;
       cancelAnimationFrame(raf);
-      sala.remove();mesa.removeAttribute('inert');
+      vaciar();sala.remove();mesa.removeAttribute('inert');
       contenedor.classList.remove('fza-en-cine');
       document.removeEventListener('keydown',tecla);
       if(s.st?.finPelicula===fin)s.st.finPelicula=null;
@@ -389,6 +437,10 @@
       const frames=firma.querySelectorAll('.fza-rol');
       frames.forEach((m,z)=>m.classList.toggle('fza-actua',j===z));
     }
+    function centrar(){
+      const b=pistas.children[escena];
+      if(b)pistas.scrollLeft=b.offsetLeft+(b.offsetWidth-pistas.clientWidth)/2;
+    }
     function pasar(destino=escena+1){
       try{
         if(cerrado||destino>=tomas.length)return fin();
@@ -401,6 +453,8 @@
         const [sello,tinta]=insignia(f.k);
         sala.style.setProperty('--luz',tinta);
         sala.dataset.escena=f.k;
+        for(let j=0;j<pistas.children.length;j++)pistas.children[j].setAttribute('aria-current',String(j===escena));
+        if(quieto)centrar();
         sala.querySelector('.fza-titulo b').textContent=(escena+1)+' / '+tomas.length;
         otro.hidden=escena===tomas.length-1;
         saltar.classList.toggle('ktv-main',otro.hidden);
@@ -438,7 +492,7 @@
         datos.querySelector('strong').textContent=f.titulo;
         datos.querySelector('b').textContent=f.detalle;
         firma.replaceChildren(leyenda);
-        imagen.replaceChildren();visible=null;imagen.style.opacity='1';
+        vaciar();imagen.replaceChildren();imagen.style.opacity='1';
         imagen.classList.remove('fza-toma');
         if(f.clip){
           const c=f.clip,pantalla=document.createElement('canvas');
@@ -520,6 +574,8 @@
       volver.onclick=()=>pasar(escena-1);
       pausa.onclick=()=>{
         quieto=!quieto;
+        pistas.hidden=!quieto;
+        if(quieto)centrar();
         pausa.setAttribute('aria-pressed',String(quieto));
         pausa.setAttribute('aria-label',quieto?'Continuar película':'Pausar película');
         pausa.querySelector('path').setAttribute('d',quieto?'M6 3L21 12L6 21Z':'M5 4H10V20H5ZM14 4H19V20H14Z');
@@ -612,7 +668,8 @@
       const nombre=ganador==null?'¡La insignia es de los dos!':'¡Leyenda de la noche, '+A.esc(s.pl[ganador].name)+'!';
       s.who=null;
       const medallon=(h,k)=>'<i class="fza-medalla s'+k+(ganador==null||ganador===h?' oro':'')+'"><svg viewBox="0 0 36 36"><path fill="currentColor" d="'+simbolos[k]+'"/></svg></i>';
-      const ver=retratos.replace('</div>',medallon(i,a)+medallon(j,b)+'</div>');
+      const estado=ganador==null?'pareja':ganador===i?'primero':'segundo';
+      const ver=retratos.replace('class="fza-duo"', 'class="fza-duo" data-triunfo="'+estado+'"').replace('</div>',medallon(i,a)+medallon(j,b)+'</div>');
       const o=G.FZK.ovl('<div class="modal center fz-ask fzq">'+ver+'<h3>'+signos[a]+' contra '+signos[b]+'</h3><p>'+respuesta+' '+nombre+'</p></div>','fz-encuentro fza-reto fza-sello');
       try{
         for(const h of duo)A.act(s.pl[h].obj,ganador==null||ganador===h?'cheer':'bow',2);
@@ -634,7 +691,7 @@
       st.postal=null;
       if(now-ahora>demora+1200||st.s!==escena||st.dead||st.ahorro||document.hidden||
          st.lk?.bajoPresion?.()||window.kPause?.paused)return;
-      const papel=document.createElement('canvas'),cv=st.r.domElement;
+      const papel=document.createElement('canvas'),cv=superficie(st);
       try{
         if(!cv.width||!cv.height)return;
         const escala=Math.min(320/cv.width,252/cv.height,1);

@@ -3,7 +3,9 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const localStorage={},copias=[],pantallas=[];
 let coste=0,t=0,lento=false;
 const G={FZ_MINI:{carritos:{n:'Carritos'},caballitos:{n:'Caballitos'},sumo:{n:'Sumo'}}};
+const listeners={};
 const document={
+  addEventListener(n,fn){listeners[n]=fn;},
   createElement(){
     const cv={getContext:()=>({drawImage:(origen,...coords)=>{copias.push([origen,...coords]);t+=coste;}})};
     pantallas.push(cv);return cv;
@@ -48,6 +50,8 @@ for(let j=0;j<25;j++){
   assert(a.montaje(restaurado,a.lista(restaurado)).every(p=>!p.clip));
   assert.equal(a.lista(restaurado).length,4);
   a.soltar(st);a.soltar(st);
+  // El zorro se graba únicamente en la ronda de su travesura.
+  s.round=s.album.risa.r;
   assert(!pantallas.some(c=>c.width));
   for(const tipo of ['giro','lento','oculto','presion','cancelar']){
     st.lk={bajoPresion:()=>tipo==='presion'};
@@ -60,7 +64,23 @@ for(let j=0;j<25;j++){
     assert(!st.filmando && !pantallas.some(c=>c.width));
     document.hidden=false;coste=0;
   }
-  const n=pantallas.length;st.lk=null;
+  st.lk=null;st.movil=true;
+  const pix={width:400,height:256,hidden:false};
+  st.neo={escena:{cv:pix}};
+  a.zorro(s,0);filmar(1);
+  assert.equal(copias.at(-1)[0],pix);
+  pix.hidden=true;filmar(1);
+  assert(!st.filmando && !pantallas.some(c=>c.width));
+  a.zorro(s,0);filmar(1);
+  assert.equal(copias.at(-1)[0],cv);
+  listeners.webglcontextlost({target:pix});assert(st.filmando);
+  listeners.webglcontextlost({target:cv});
+  assert(!st.filmando && !pantallas.some(c=>c.width));
+  a.zorro(s,0);filmar(12);
+  document.hidden=true;listeners.visibilitychange();
+  assert(!pantallas.some(c=>c.width));document.hidden=false;
+  delete st.neo;
+  const n=pantallas.length;
   lento=true;a.zorro(s,0);lento=false;
   for(const key of ['kFzPelicula','kFzAlbum','kCine','kFzRepetir','kFzRepeticion']){
     localStorage[key]='0';a.zorro(s,0);delete localStorage[key];

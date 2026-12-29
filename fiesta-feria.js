@@ -273,7 +273,9 @@ async function puesto(A,f) {
   if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · '+pieza(s)[0]+' · '+saldo(precio)));
   const k=await elegir(A,i,buhonero(),'El bazar de Kogane',
     'Tienes '+p.f+' fichas. Reserva '+reserva+'. Capa o sandalias por 2. Una ronda. Pasos extra con dado normal.',
-    opciones,p.f>=2+(G.FZ_ECONOMIA?.reserva(s,p)??4)?1:0);
+    opciones,p.f<2+reserva?0:
+      opciones.length===4&&p.f-precio>=reserva&&[1,2,3,4,5,6].reduce((n,t)=>n+pieza(s)[1](t),0)>6?3:
+      p.f>=reserva+5&&p.lan===Math.max(...s.pl.map(q=>q.lan))?2:1);
   if(!vivo(s)||!k||p.f<2)return;
   if(k===3&&p.f<precio)return;
   A.addF(i,k===3?-precio:-2);
@@ -339,9 +341,17 @@ async function desfile(A,f){
   if(!aptas.length)return;
   // La persona con menos sellos dirige la procesión a una rama cercana.
   const guia=s.pl.map((_,i)=>i).sort((i,j)=>s.pl[i].lan-s.pl[j].lan||s.pl[i].f-s.pl[j].f)[0];
-  const actual=s.pl[guia].pos, pasos=[actual], distancia=new Map([[actual,0]]);
-  for(const a of pasos)for(const j of (s.rev?s.prv?.[a]:s.nodes[a]?.nx)||[]){
-    if(!distancia.has(j)){distancia.set(j,distancia.get(a)+1);pasos.push(j);}
+  const actual=s.pl[guia].pos,distancia=new Map([[actual,0]]);
+  // La misma búsqueda del mapa descarta semáforos rojos, mareas y
+  // acumulaciones de peajes que la persona guía no podría pagar.
+  const conGrafo=s.nodes.every(v=>Array.isArray(v.nx))&&(!s.rev||s.prv);
+  const rutas=conGrafo&&G.FZ_MAPA?.rutas?.(s,guia,actual);
+  if(rutas)rutas.forEach((r,j)=>{if(r)distancia.set(j,r.pasos);});
+  else{
+    const pasos=[actual];
+    for(const a of pasos)for(const j of (s.rev?s.prv?.[a]:s.nodes[a]?.nx)||[]){
+      if(!distancia.has(j)){distancia.set(j,distancia.get(a)+1);pasos.push(j);}
+    }
   }
   const cercanas=t=>aptas.filter(i=>s.nodes[i].k===t&&i!==actual&&distancia.has(i))
     .sort((i,j)=>distancia.get(i)-distancia.get(j));
@@ -350,11 +360,14 @@ async function desfile(A,f){
   // globales. Con conexiones reales se excluyen los tramos inaccesibles.
   const accesibles=s.nodes[actual]?.nx||s.prv?.[actual]?azul.concat(rojo):aptas;
   if(!accesibles.length)return;
-  const cerca=lista=>distancia.get(lista[0])===1?'A 1 paso':'A '+distancia.get(lista[0])+' pasos';
+  const cerca=lista=>{
+    const j=lista[0],n=distancia.get(j),precio=rutas?.[j]?.coste;
+    return (n===1?'A 1 paso':'A '+n+' pasos')+(precio?' · Peaje '+precio:' · Gratis');
+  };
   let preferidas=[];
   if(azul.length&&rojo.length){
     const k=await elegir(A,guia,comitiva(),'Guía a los cien espíritus',
-      'Elige el camino de los aros por dos rondas. Distancia al primero desde tu casilla.',
+      'Dos rondas con aros de oro. Pasos y coste hasta el primero desde aquí.',
       [ficha('Ruta dorada',cerca(azul)+' · Azul vale 2'),ficha('Ruta segura',cerca(rojo)+' · Rojo protege')],s.pl[guia].f>=10?1:0);
     if(!vivo(s))return;
     preferidas=(k?rojo:azul).slice(0,4);
@@ -380,7 +393,10 @@ async function faroles(A,f){
   f.faroles=[];
   const pista=['Duerme de día y crece en el cielo','Nada contra la corriente','Tiene alas de papel','El viento hincha sus velas','Brilla en el cielo con cinco puntas','Fue oruga antes de volar'][dibujos[tesoro]];
   const farol=(d,i)=>'<g transform="translate('+(115+145*i)+' 98)"><ellipse rx="49" ry="63" fill="'+['#fb4c49','#00a78c','#e78c1c'][i]+'" stroke="#ffea9c" stroke-width="4"/><path d="M-28 -62H28M-28 62H28" stroke="#331e39" stroke-width="13"/><path fill="#fff8c4" fill-rule="evenodd" d="'+pictos[d]+'"/></g>';
-  const art=telon('deseo',dibujos.map(farol).join(''));
+  const farolVivo=(d,i)=>'<g class="ff-farol" style="--j:'+i+'">'+farol(d,i)
+    .replace('<ellipse','<path d="M0 -65V-108M0 64V82M-5 94L0 77L5 94Z" stroke="#ffe091" stroke-width="4"/><ellipse')
+    .replace('<path fill=', '<path d="M-38 -34Q-48 0 -38 34M38 -34Q48 0 38 34" fill="none" stroke="#fffaae" opacity=".4" stroke-width="3"/><path fill=')+'</g>';
+  const art=telon('deseo',dibujos.map(farolVivo).join(''));
   for(let i=0;i<s.pl.length;i++){
     const j=await elegir(A,i,art,'El tesoro de los faroles','«'+pista+'». Busca su dibujo para ganar 2 fichas.',
       dibujos.map((d,i)=>ficha(['Coral','Jade','Ámbar'][i],forma[d])),
@@ -394,7 +410,9 @@ async function faroles(A,f){
   f.faroles.forEach((j,i)=>{if(j===tesoro){ganan.push(A.esc(s.pl[i].name));A.addF(i,2);A.act(s.pl[i].obj,'cheer',2);}});
   G.FZ_NOCHE.cortejo(s,f,false);
   G.FZ_FINAL?.snd?.chime?.(.05);
-  await A.banner('<b>'+forma[dibujos[tesoro]].toUpperCase()+' · El tesoro '+color[tesoro]+'</b><small>'+(ganan.length?ganan.join(' · ')+' · +2 fichas':'Nadie acertó esta noche')+'</small>',3200,'gold nb');
+  const premio=telon('deseo',dibujos.map((d,j)=>'<g class="'+(tesoro===j?'ff-premio':'ff-apagado')+'">'+farolVivo(d,j)+'</g>').join(''));
+  await revelar(A,premio,forma[dibujos[tesoro]].toUpperCase()+' · El tesoro '+color[tesoro],
+    ganan.length?ganan.join(' · ')+' · +2 fichas':'Nadie acertó esta noche');
 }
 function restaurar(s){
   const f=s.mec?.feria;

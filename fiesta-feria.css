@@ -46,3 +46,12 @@
 .fz-don.ff-estrella{color:#ffdc60;filter:drop-shadow(0 1px 2px #8c4012)}
 @media(max-height:480px),(max-width:480px){.fz-feria .ff-nota{width:25px;height:25px}.fz-feria .ff-ritmo{margin:.2em auto}.ar-ov.fz-feria .btn .fz-regalo small{font-size:12px}}
 .ar-ov.fz-feria .fz-regalo .ff-nota svg{display:block;padding:0;border:0;border-radius:0;color:inherit;background:none;width:73%;height:73%}
+.ff-apagado{opacity:.33}
+.ff-premio{transform-box:fill-box;transform-origin:center;transform:scale(1.13)}
+.ff-farol{transform-box:fill-box;transform-origin:center top}
+@media(prefers-reduced-motion:no-preference){
+ .ff-farol{animation:ff-colgar 3s ease-in-out infinite alternate;animation-delay:calc(-1s * var(--j))}
+ .ff-premio{animation:ff-abrir .7s ease-out both}
+}
+@keyframes ff-colgar{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes ff-abrir{0%{transform:scale(.85)}55%{transform:scale(1.19)}}
