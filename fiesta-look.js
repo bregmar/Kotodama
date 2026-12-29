@@ -285,7 +285,7 @@ void main() {
 }`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
 uniform vec2 uPixel;
-uniform float uBloom, uSat, uVig, uDof, uNight, uCerca;
+uniform float uBloom, uSat, uVig, uDof, uNight, uCerca, uEspejo;
 uniform vec3 uFoc, uOrigen;
 uniform vec4 uBruma, uClaro;
 uniform vec2 uSol;
@@ -379,7 +379,20 @@ void main(){
       }
     }
   }
-  c += texture2D(tB, vUv).rgb * uBloom;
+  // El halo del estanque usa el desenfoque ya calculado. Sin pases ni
+  // lecturas de profundidad adicionales. El HUD queda fuera del lienzo.
+  vec3 halo = texture2D(tB, vUv).rgb;
+  c += halo * uBloom;
+  if (uEspejo > 0.) {
+    vec2 margen = abs(vUv-.5);
+    float bruma = smoothstep(.24,.59,length(margen));
+    float oro = smoothstep(.18,.62,c.r - c.b);
+    vec3 lago = c*vec3(.74,.93,1.17) + vec3(.025,.019,.064);
+    lago = mix(lago, c*vec3(1.21,1.03,.96),oro);
+    lago += halo*(.11+.27*bruma);
+    lago = mix(lago,vec3(.20,.42,.85),bruma*.19);
+    c = mix(c,lago,uEspejo);
+  }
   float l = dot(c, vec3(.2126, .7152, .0722));
   // Menos saturación en las sombras profundas. Evitar canales negativos en ACES.
   c = max(vec3(0.), mix(vec3(l), c, mix(1.02, uSat, smoothstep(.015, .25, l))));
@@ -707,7 +720,7 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
     uClaro: { value: new Float32Array(4) }, uSol: { value: new TH.Vector2() },
     tDosel: { value: null },
     uOrigen: { value: new TH.Vector3() }, uBruma: { value: new Float32Array(4) },
-    uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
+    uEspejo: { value: 0 }, uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
   P.comp.uniforms.uCerca = { value: 0 };
   P.comp.uniforms.uLadera = { value: acabado ? 1 : 0 };
@@ -759,6 +772,7 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
     }
     // Desenfoque del fondo independiente del halo de las luces.
     const U = P.comp.uniforms, dof = P.dofOK && L.dofK ? L.dofK(cam) : 0; U.uDof.value = dof;
+    U.uEspejo.value = s.userData?.lagoDorado || 0;
     if (dof > 0) {
       const foco = L.focus || 10, t = Math.min(1, Math.max(0, (16 - foco) / 10));
       const cerca = t * t * (3 - 2 * t);

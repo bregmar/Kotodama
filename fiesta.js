@@ -2089,7 +2089,8 @@ class Stage {
       const lt = rem > 4 ? Math.min((rem - 4) * .3, 8) : 0; this._lift += (lt - this._lift) * (1 - Math.exp(-dt * (lt > this._lift ? 3 : 1.6)));
       if (this._la.distanceToSquared(A) > 900) this._la.copy(A); else this._la.lerp(A, 1 - Math.exp(-dt * 6.5)); }
     (this._cp || (this._cp = new TH.Vector3())).copy(P); this.cam.position.copy(P); this.cam.position.y += this._lift; this.cam.lookAt(this._la); }
-  look(at, dist = 12, h = 10, side = 0, ruta = false, toma = null) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
+  rumboLago() { return this.orbOn && this.espejoDe===this.s && this.s ? Math.PI : 0; }
+  look(at, dist = 12, h = 10, side = 0, ruta = false, toma = null) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = (o ? o.yaw : 0) + this.rumboLago(), dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
     this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = toma || [at.clone(), dist, h, side, ruta];
     if (ruta && this.calm && this.calm() && localStorage.kFzCam !== '0') this.despejarRuta();
   }
@@ -2140,6 +2141,8 @@ class Stage {
     this.finFeria?.();
     this.finCuento?.();
     this.finGoshuin?.();
+    this.replegarLago?.();
+    this.finLago?.();
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
@@ -2310,6 +2313,17 @@ const hud = () => {
   if (r) r.innerHTML = S.test ? `Prueba · ${esc((testM(S.test) || {}).n || '')}` :
     `<span>${esc(G.FZ_BOARDS[S.bi].n)} · </span>${S.rev ? 'Reversa · ' : ''}Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
   if (r && S.st.neo && G.FZ_PIXEL?.activo(S)) r.innerHTML = G.FZ_PIXEL.marca(S);
+  if (r) {
+    const lago=G.FZ_PASAJES?.espejo?.(S);
+    if (lago) {
+      r.dataset.lago=String(lago);
+      r.textContent=(S.rev?'Rev · ':'')+'R'+S.round+'/'+S.rounds+' · ×2 ('+lago+')';
+      r.title='Lago espejo · Dados y casillas azules y rojas al doble · '+(lago===1?'Última ronda':lago+' rondas, incluida esta');
+      r.setAttribute('aria-label',r.title);
+    } else if (r.dataset.lago) {
+      delete r.dataset.lago;r.removeAttribute('title');r.removeAttribute('aria-label');
+    }
+  }
   G.FZ_NET && G.FZ_NET.hud(S);
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
@@ -2819,7 +2833,8 @@ const fitBoard = (pad = 1.5, tilt = .98) => { const st = S.st, P = S.pts, TH = T
   const ex = (rot ? z1 - z0 : x1 - x0) / 2 + pad, ez = (rot ? x1 - x0 : z1 - z0) / 2 + pad, v = st.cam.fov * Math.PI / 360, h = Math.atan(Math.tan(v) * st.cam.aspect);
   const top = (document.querySelector('#fzhud') || {}).offsetHeight || 0, H = st.host.clientHeight || innerHeight, use = Math.max(.55, 1 - (top + 60) / H); // deja libre lo que tapan las tarjetas
   const dist = Math.max(ex / Math.tan(h) + ez * Math.cos(tilt) * .9, (ez * Math.sin(tilt) + 2) / (Math.tan(v) * use) * 1.12), dx = rot ? 1 : 0, dz = rot ? 0 : 1, sh = ez * (1 - use) * .9;
-  c.x -= dx * sh; c.z -= dz * sh; st.camAt.copy(c); st.camT.set(c.x + dx * dist * Math.cos(tilt), c.y + dist * Math.sin(tilt), c.z + dz * dist * Math.cos(tilt)); st._last = null; };
+  const signo = st.espejoDe===S.board && S.board ? -1 : 1;
+  c.x -= signo * dx * sh; c.z -= signo * dz * sh; st.camAt.copy(c); st.camT.set(c.x + signo * dx * dist * Math.cos(tilt), c.y + dist * Math.sin(tilt), c.z + signo * dz * dist * Math.cos(tilt)); st._last = null; };
 G.FZ_FIT = () => S && fitBoard(); G._fzFitBoard = (pad, tilt) => S && fitBoard(pad, tilt); // (fiesta-vista.js reemplaza G.FZ_FIT: el mapa libre usa este)
 // La vista y el mapa leen los mismos nodos que walk, también al recorrerlos al revés.
 // Los indicadores se dibujan en píxeles de pantalla. No se crean texturas por paso.
@@ -2890,7 +2905,7 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     const margen = lado ? parseFloat(getComputedStyle(panel.parentElement).paddingRight) || 0 : 0;
     const reserva = lado ? panel.offsetWidth + margen : 0;
     const tilt = urbano ? 1.365 : wide ? 1.18 : 1;
-    const yaw = st.orbOn ? st.orb?.yaw || 0 : 0;
+    const yaw = st.orbOn ? (st.orb?.yaw || 0) + (st.rumboLago?.() || 0) : 0;
     const right = new TH.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const axis = new TH.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
     const up = new TH.Vector3().crossVectors(axis, right);
@@ -3380,7 +3395,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     hud();
     const cuenta = don.extra ? tot+' + '+don.extra+' = '+(tot+don.extra)+' pasos' : 'Sin pasos extra esta vez';
     await banner('<b>'+don.nombre+'</b><small>'+cuenta+'</small>',1250,'gold nb');
-    return { n:tot+don.extra, num:S?.st === st ? num : null };
+    return { n:tot+don.extra, tirada:tot, num:S?.st === st ? num : null };
   }
   return { n: tot, num };
 };
@@ -3706,6 +3721,10 @@ const choose = async (i, at, rem = 1) => {
     if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
     if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
     const fuji = S.mec?.fuji;
+    if ((k==='blue'||k==='red')&&G.FZ_PASAJES?.espejo?.(S)) {
+      const sui=(k==='blue'||p.f>4)&&G.FZ_CUENTOS?.bono?.(S,i,k,0);
+      return k==='red'?'Roja ×2 · pierdes '+(S.fin5?.red||sui?4:6):'Azul ×2 · ganas '+(sui?4:2);
+    }
     if (k === 'red') return 'Roja · pierdes ' + (S.fin5?.red ? 2 : 3) * (fuji === 0 ? 2 : 1);
     if (['blue', 'start', 'jct'].includes(k)) return 'Azul · ganas ' + (k === 'blue' && fuji ? 2 : 1);
     return k === 'shrine' && nara ? 'Venado' : KNM[k] || 'Casilla';
@@ -3934,6 +3953,10 @@ const walk = async (i, n, num) => {
       if(S!==partida)return;
     }
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
+    if (S.mec?.lago?.peces?.includes(p.pos) && !(S.mec.lago.turnos & (1<<i))) {
+      await G.FZ_MECA?.carpa?.(i,mecA(),p.pos);
+      if(S?.pl[i]!==p)return;
+    }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (S?.pl[i]!==p) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S?.pl[i]===p) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); }
     if(S?.pl[i]!==p)return;
@@ -3947,6 +3970,7 @@ const useItem = async (i) => {
   let k, comprar, objetivo;
   const nombreDado = o => o.nd===3 ? 'tres dados' : 'dos dados';
   if (human(i)) {
+    const factor=G.FZ_PASAJES?.espejo?.(S)?2:1;
     const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
     let detalle = '';
     const oferta=ofertas[0];
@@ -3956,10 +3980,11 @@ const useItem = async (i) => {
       if(oferta.enlace) detalle += '<small>Ganaste un minijuego. Hoy el envío es gratis.</small>';
       if(oferta.pase) detalle += '<small>Ganaste un minijuego. '+(oferta.ultima?'Última ocasión para usar tu descuento.':'Tienes un descuento de un solo uso.')+'</small>';
       for(const o of ofertas) {
-        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>De ${o.nd} a ${6*o.nd} pasos · Saldo ${o.quedan}</small><small class="fz-reserva"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path fill="none" stroke="#8af1bd" stroke-width="3" stroke-linecap="round" d="M2 8l4 4 8-9"/></svg>${meta} + ${o.quedan-o.guardar} libres</small>`);
+        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>De ${factor*o.nd} a ${factor*6*o.nd} pasos · Saldo ${o.quedan}</small><small class="fz-reserva"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path fill="none" stroke="#8af1bd" stroke-width="3" stroke-linecap="round" d="M2 8l4 4 8-9"/></svg>${meta} + ${o.quedan-o.guardar} libres</small>`);
       }
     }
     const titulo = oferta?.enlace || (oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?');
+    if (factor===2)detalle+='<small>Lago ×2 · Se duplica la suma de los dados</small>';
     const r = await ask(`<h3>${titulo}</h3>${detalle}${G.FZ_CUENTOS?.pista?.(S,i)||''}`,
       [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
@@ -4436,7 +4461,17 @@ const jugarTurno = async (i) => {
     if (S?.pl[i] !== p) return;
   }
   const nd = await useItem(i); if (S?.pl[i]!==p) return;
-  const { n, num } = await rollDice(i, nd);
+  const resultado = await rollDice(i, nd);
+  const {num}=resultado;
+  let n=resultado.n;
+  if (S?.pl[i]===p && num && G.FZ_PASAJES?.espejo?.(S)) {
+    // Sólo se duplica lo que salió en los dados. Kohi, el pincel y los
+    // demás efectos conservan sus pasos y condiciones de activación.
+    const caras=resultado.tirada??n, ayuda=n-caras;
+    n+=caras;
+    num.userData.set(n);
+    await banner('<b>Lago ×2</b><small>'+caras+' × 2'+(ayuda?' + '+ayuda:'')+' = '+n+' pasos</small>',1540,'gold nb');
+  }
   if (S?.pl[i]!==p || !num) return; await walk(i, n, num); if (S?.pl[i]!==p) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); if(S?.pl[i]!==p)return; } if (n <= 0) num.userData.off(); placeAll();
   await sealToll(i); if (S?.pl[i]!==p) return;
   // La casilla activada sigue siendo el cruce. El desplazamiento de
@@ -4469,23 +4504,27 @@ const jugarTurno = async (i) => {
     if (S?.pl[i] !== p) return;
   }
   else if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') {
-    const sui=!luz&&G.FZ_CUENTOS?.bono?.(S,i,t,0,true);
+    const doble=(t==='red'||t==='blue')&&G.FZ_PASAJES?.espejo?.(S)?2:1;
+    // Con cuatro fichas o menos, reducir una pérdida de seis a cuatro
+    // no cambia el saldo. Reservar la ayuda para cuando sea útil.
+    const sui=!luz&&(doble===1||t!=='red'||p.f>4)&&G.FZ_CUENTOS?.bono?.(S,i,t,0,true);
     if(t==='red'){
       p.sx.bad++;
-      const cambio=addF(i, F5.red||sui ? -2 : -3);
+      const cambio=addF(i, doble*(F5.red||sui ? -2 : -3));
       if(!interpretaFicha(p.obj)){
         p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500);
       }else if(!cambio)p.obj.userData.mood?.('focus',.52);
     }else{
       p.sx.blue++;
-      const cambio=addF(i, luz||sui ? 2 : 1);
+      const cambio=addF(i, doble*(luz||sui ? 2 : 1));
       // Conservar la elección original. La recogida individual sustituye
       // al salto sencillo solo en la casilla de una ficha.
       const gesto=Math.random()<.5?'cheer':'jump';
       if(gesto==='cheer' || cambio>1 || !interpretaFicha(p.obj))act(p.obj,gesto,1.6);
     }
     if(sui){
-      await banner('<b>Sui te ayuda</b><small>'+(t==='red'?'Pierdes 2 en vez de 3':'Ganas 2 en vez de 1')+'</small>',1250,'gold nb');
+      const valor=t==='red'?'Pierdes '+2*doble+' en vez de '+3*doble:'Ganas '+2*doble+' en vez de '+doble;
+      await banner('<b>Sui te ayuda'+(doble===2?' · Lago ×2':'')+'</b><small>'+valor+'</small>',1420,'gold nb');
       if(S?.pl[i]!==p)return;
     }
   }
@@ -4530,7 +4569,7 @@ const lastIdx = () => {
 const behind = (l) => { const a = S.pl[l], top = Math.max(...S.pl.map(p => p.lan)); return a.lan < top || Math.max(...S.pl.map(p => p.f)) - a.f >= 10; };
 const finalStretch = async () => {
   S.fin5 = { red: true, cheap: true }; sfx.fan(); S.st.confetti(S.pts[S.shrineAt].clone().setY(4), 80);
-  await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Las casillas rojas quitan solo 2 fichas. ${feedB() ? '¡Lleva galletas a los ciervos!' : 'El sello baja a ' + sello() + ' fichas.'} Sigue ganando minijuegos para llegar al templo.`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
+  await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `${G.FZ_PASAJES?.espejo?.(S)?'Las rojas bajan a 2 fichas. Con el lago ×2 quitan 4.':'Las casillas rojas quitan solo 2 fichas.'} ${feedB() ? '¡Lleva galletas a los ciervos!' : 'El sello baja a ' + sello() + ' fichas.'} Sigue ganando minijuegos para llegar al templo.`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
   const l = lastIdx(), p = S.pl[l], ayuda=G.FZ_ECONOMIA.ayuda(S,l,5);
   if (!behind(l) || !ayuda) return;
   focus(l,6,9);
@@ -4802,6 +4841,10 @@ const play = async () => {
     if (S.round === S.rounds - 2 && S.rounds >= 4) await host([`¡Quedan solo <b>3 turnos</b>! Desde ahora, si caes en la <b>misma casilla</b> que otro jugador… ¡hay <b>BATALLA</b>! El que gane se lleva 10 fichas.`], S.pts[S.shrineAt].clone()); }
     if (S!==actual) return;
     if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (S!==actual) return; hud(); } // lo que pasa en el mapa al empezar la ronda
+    if (!mid && B.id==='kinkakuji') {
+      await G.FZ_PASAJES?.rondaLago?.(mecA());
+      if(S!==actual)return;
+    }
     if (!mid && G.FZ_FERIA) {
       const partida=S;
       await G.FZ_FERIA.ronda(mecA());
@@ -4840,6 +4883,10 @@ const play = async () => {
     await miniRound();
     if(S!==actual)return;
     S.st.margen?.(S,'regreso');
+  }
+  if (S?.mec?.lago?.girado) {
+    await G.FZ_PASAJES?.rondaLago?.(mecA());
+    if(S!==actual)return;
   }
   if (S) return ceremonia();
 };
@@ -5784,6 +5831,11 @@ const open = async (players, rounds, bi = 0, test = null, res = null, rec = null
   }
   if (res) G.FZ_FERIA?.restaurar?.(S);
   if (res) G.FZ_CUENTOS?.restaurar(S);
+  if (res && G.FZ_BOARDS[S.bi]?.id==='kinkakuji') {
+    // Las partidas anteriores al lago podían retomarse a mitad de ronda.
+    if(res.ph!=='r'&&!S.mec?.lago&&S.mec?.azules!==3)G.FZ_PASAJES?.nadar?.(S);
+    try{G.FZ_LAGO?.restaurar?.(S);}catch(e){console.warn('Restaurar el lago',e);}
+  }
   if (res && S.marks0) { for (const [at, i] of Object.entries(S.marks0)) { try { if (S.tiles[at] && S.pl[i]) await putSeal(+i, +at); } catch (e) { console.warn('sello', e); } } S.marks0 = null; }
   $('#fzx').onclick = () => {
     if (G.FZ_MANDO?.salir?.()) return;
