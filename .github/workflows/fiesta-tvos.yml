@@ -1,0 +1,27 @@
+name: Comprobar Fiesta en tvOS
+on:
+  push:
+    branches: [codex/appletv468]
+    paths:
+      - 'apple/TV/**'
+      - '.github/workflows/fiesta-tvos.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tvos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apple/TV
+      - name: Compilar para Apple TV sin firma
+        run: |
+          xcodebuild -version
+          xcodebuild -project apple/TV/Fiesta.xcodeproj -scheme Fiesta -sdk appletvos -destination 'generic/platform=tvOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build
