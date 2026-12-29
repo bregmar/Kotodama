@@ -2315,7 +2315,10 @@ const hud = () => {
     const turno = $('.fz-now', card), cielo = G.FZ_SORA?.posicion(S,i) ?? -1;
     const aviso = i === S.cur ? 'Juega' : i === next ? 'Sigue' : '';
     turno.textContent = cielo<0 ? aviso : cielo+'/'+G.FZ_SORA.total;
-    if(cielo>=0)turno.setAttribute('aria-label',aviso+' en las nubes, losa '+cielo+' de '+G.FZ_SORA.total);
+    if(G.FZ_MIYAJIMA?.activo?.(S,i)){
+      turno.textContent='Isla '+S.mec.isla[i].fase+'/3';
+      turno.setAttribute('aria-label',aviso+' en Miyajima');
+    }else if(cielo>=0)turno.setAttribute('aria-label',aviso+' en las nubes, losa '+cielo+' de '+G.FZ_SORA.total);
     else turno.removeAttribute('aria-label');
     const medal = $('.fz-place', card);
     medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
@@ -3334,7 +3337,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
-    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 && !G.FZ_SORA?.activo(S,i) && !G.FZ_ZONAS?.activo(S) ? async () => {
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 && !G.FZ_SORA?.activo(S,i)&&!G.FZ_MIYAJIMA?.activo?.(S,i) && !G.FZ_ZONAS?.activo(S) ? async () => {
       const st = S.st;
       await mapPeek(i);
       if (S && S.st === st) plano = planoDado(i, nd, slow);
@@ -3675,7 +3678,7 @@ const evApply = async (i, k, x = 1) => { const premio = G.FZ_ECONOMIA.ruleta, p 
   else if (k === 'gran') { cheer(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ffd45a', '#fff6c8', '#ff9d2e'], 60, { spd: 6, size: .6 }); addF(i, premio.gran * x); await sleep(900); }
   else if (k === 'mapache' && others.length) { const v = pick(); cheer(); await flowF(v, i, 5 * x); }
   else if (k === 'remolino' && others.length) {
-    const rivales=others.filter(j=>!G.FZ_SORA?.activo(S,j));
+    const rivales=others.filter(j=>!G.FZ_SORA?.activo(S,j)&&!G.FZ_MIYAJIMA?.activo?.(S,j));
     if(!rivales.length){addF(i,3);return;}
     const v=rivales[ri(rivales.length)]; const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
   else if (k === 'viento') { cheer(); await walk(i, 3 * x); }
@@ -3701,7 +3704,7 @@ const eventSpace = async (i) => {
   if (ev === 0) { await banner(`<b>¡Lluvia de fichas!</b><small>+${premio.lluvia} fichas</small>`); addF(i, premio.lluvia); }
   else if (ev === 1) { const v = others[ri(others.length)]; await banner(`🦝 <b>¡Mapache travieso!</b><small>Le quitas 5 fichas a ${esc(S.pl[v].name)}</small>`); await flowF(v, i, 5); }
   else if (ev === 2) {
-    const rivales=others.filter(j=>!G.FZ_SORA?.activo(S,j));
+    const rivales=others.filter(j=>!G.FZ_SORA?.activo(S,j)&&!G.FZ_MIYAJIMA?.activo?.(S,j));
     if(!rivales.length){addF(i,3);return;}
     const v=rivales[ri(rivales.length)];
     await banner(`<b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`);
@@ -4216,7 +4219,7 @@ const useItem = async (i) => {
   const salida=p.pos;
   try{
   if (k === 'cambio') {
-    const os=S.pl.map((q,j)=>j).filter(j=>j!==i&&!G.FZ_SORA?.activo(S,j));
+    const os=S.pl.map((q,j)=>j).filter(j=>j!==i&&!G.FZ_SORA?.activo(S,j)&&!G.FZ_MIYAJIMA?.activo?.(S,j));
     if(!os.length){
       p.items.push(k);p.sx.items--;hud();
       await banner('<b>Tus rivales están con Sora</b><small>Guardas el cambio de lugar.</small>',1400,'nb');
@@ -4639,7 +4642,7 @@ const turnOf = async (i) => {
   const partida=S;
   // El circuito no invierte su sentido. La reversa individual se conserva
   // hasta el siguiente turno en tierra.
-  const giro=!G.FZ_SORA?.activo(S,i)&&!G.FZ_SECRETOS?.sustituye(S)&&G.FZ_REVES?.empezar(S,i);
+  const giro=!G.FZ_SORA?.activo(S,i)&&!G.FZ_MIYAJIMA?.activo?.(S,i)&&!G.FZ_SECRETOS?.sustituye(S)&&G.FZ_REVES?.empezar(S,i);
   try{
     if(giro){
       S.cur=S.who=i;hud();
@@ -4655,6 +4658,11 @@ const jugarTurno = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S?.pl[i]===p && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   G.FZ_CUENTOS?.montar?.(S,i);
+  if(G.FZ_MIYAJIMA?.activo?.(S,i)){
+    try{if(await G.FZ_MIYAJIMA.cruzar(i,mecA()))return;}
+    catch(e){console.warn('Volver de la isla',e);}
+    if(S?.pl[i]!==p)return;
+  }
   if(G.FZ_ZONAS?.activo(S)){
     await G.FZ_ZONAS.turno({...soraA(),diceAway},i);
     return;
@@ -4712,7 +4720,7 @@ const jugarTurno = async (i) => {
   if (S?.pl[i]!==p || !num) return; await walk(i, n, num); if (S?.pl[i]!==p) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); if(S?.pl[i]!==p)return; } if (n <= 0) num.userData.off(); placeAll();
   // La casilla de embarque no es un segundo premio. También se excluye
   // el duelo por coincidencia si el viaje empezó en la última losa.
-  if(G.FZ_SORA?.activo(S,i))return;
+  if(G.FZ_SORA?.activo(S,i)||G.FZ_MIYAJIMA?.activo?.(S,i))return;
   const zorroSellado=await resolverSello(i);
   if(S?.pl[i]!==p)return;
   if(zorroSellado){
@@ -4796,7 +4804,7 @@ const jugarTurno = async (i) => {
   await sleep(500); if (S) S.fastCpu = false;
 };
 // Brenda (2026-12-18): en los últimos 3 turnos, si dos caen en la misma casilla hay batalla (duelo 1 contra 1 por 10 fichas)
-const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL || G.FZ_SORA?.activo(S,i)) return; const os = S.pl.map((q, j) => j).filter(j => j !== i && S.pl[j].pos === p.pos && !G.FZ_SORA?.activo(S,j)); if (!os.length) return;
+const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL || G.FZ_SORA?.activo(S,i) || G.FZ_MIYAJIMA?.activo?.(S,i)) return; const os = S.pl.map((q, j) => j).filter(j => j !== i && S.pl[j].pos === p.pos && !G.FZ_SORA?.activo(S,j)&&!G.FZ_MIYAJIMA?.activo?.(S,j)); if (!os.length) return;
   let v; if (os.length === 1) v = os[0]; else if (human(i)) { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; v = os[await ask(CQ ? `<div class="fzq-head">${CQ.face(img(p.c), p.name, COLS[i], 'retador', 'big')}</div><h3>Hay varios aquí. ¿Contra quién peleas?</h3>` : `<h3>${esc(p.name)}, hay varios aquí. ¿Contra quién peleas?</h3>`, os.map(j => CQ ? CQ.face(img(S.pl[j].c), S.pl[j].name, COLS[j], `${CQ.coin}${S.pl[j].f}`) : `${esc(S.pl[j].name)} · 🎉 ${S.pl[j].f}`), [], CQ ? 'fzq-pick' : '')]; } else v = os.sort((a, b) => S.pl[b].f - S.pl[a].f)[0];
   const q = S.pl[v]; focus(i); act(p.obj, 'jump', 1.4); act(q.obj, 'jump', 1.4); sfx.event && sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ff5a3d', '#ffd45a', '#fff'], 36, { spd: 5 });
   if (window.KCINE && !window.KCINE.off()) { G.FZ_NET && G.FZ_NET.msg('<b>¡BATALLA!</b><small>Cayeron en la misma casilla</small>'); await window.KCINE.card({ e: 'duelo', kanji: '合戦', title: '¡Batalla!', sub: `${p.name} y ${q.name} cayeron en la misma casilla`, color: '#ff5a3d', ms: 1700 }); } else await banner(`⚔️ <b>¡BATALLA!</b><small>${esc(p.name)} y ${esc(q.name)} cayeron en la misma casilla</small>`, 1600);
@@ -4825,10 +4833,10 @@ const finalStretch = async () => {
 const surprise = async () => {
   const l=lastIdx(), ayuda=G.FZ_ECONOMIA.ayuda(S,l,4);
   const ultimo=S.pl[l];
-  const tierra=S.pl.filter((_,j)=>!G.FZ_SORA?.activo(S,j));
+  const tierra=S.pl.filter((_,j)=>!G.FZ_SORA?.activo(S,j)&&!G.FZ_MIYAJIMA?.activo?.(S,j));
   const kinds=tierra.length>1?['shuffle']:[];
   if(behind(l)){
-    if(!G.FZ_SORA?.activo(S,l))kinds.push('move');
+    if(!G.FZ_SORA?.activo(S,l)&&!G.FZ_MIYAJIMA?.activo?.(S,l))kinds.push('move');
     if(S.pl[l].items.length<3) kinds.push('dice');
     if(ayuda) kinds.push('rain');
     if(!ultimo.abrigoRuta && !ultimo.impulsoRuta) kinds.push('elegir');
