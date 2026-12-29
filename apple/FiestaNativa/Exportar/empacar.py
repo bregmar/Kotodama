@@ -1,6 +1,7 @@
 """Convierte el volcado en un solo archivo para Metal: mallas unidas por material, color horneado en el vértice y animaciones en media precisión.
 Uso: empacar.py carpeta_del_volcado salida.fnt"""
-import json, math, struct, sys, os
+import json, math, struct, subprocess, sys, os, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from array import array
 ent, sal = sys.argv[1:3]; J = json.load(open(ent + '/tablero.json')); B = open(ent + '/tablero.bin', 'rb').read()
 G, M, T, D = J['geos'], J['mats'], J['texs'], J['dib']
@@ -67,7 +68,46 @@ for d in D:
                 for i in range(ini, nv, 7):
                     P = struct.unpack_from('<3f', V, i * 40)
                     for k in range(3): caja[k] = min(caja[k], P[k]); caja[k + 3] = max(caja[k + 3], P[k])
-for K, L in estaticos.items(): a0 = len(I); I.extend(L); dibujos.append({'i': [a0, len(L)], 'k': K})
+# Zonas: lo que queda fuera de cámara no se dibuja. Lejos se usa una malla con menos triángulos sobre los mismos vértices.
+CELDA = 11.0; LEJOS = 0.24
+pos = lambda v: struct.unpack_from('<3f', V, v * 40)
+def bola(ps):
+    a = [min(p[k] for p in ps) for k in range(3)]; b = [max(p[k] for p in ps) for k in range(3)]; c = [(a[k] + b[k]) / 2 for k in range(3)]
+    return [round(x, 3) for x in c] + [round(max(math.dist(c, p) for p in ps) + .02, 3)]
+def simple(L, paso):
+    rep = {}; de = {}; out = array('I')
+    for v in L:
+        if v in de: continue
+        x, y, z, n0, n1, n2, _, u, w, r0, g0, b0 = struct.unpack_from('<3f4b2f3e', V, v * 40)
+        q = (int(x // paso), int(y // paso), int(z // paso), n0 > 0, n1 > 40, n1 < -40, n2 > 0, round(u * 5), round(w * 5), round(r0 * 5), round(g0 * 5), round(b0 * 5)); de[v] = rep.setdefault(q, v)
+    for k in range(0, len(L), 3):
+        a, b, c = de[L[k]], de[L[k + 1]], de[L[k + 2]]
+        if a != b and b != c and a != c: out.extend((a, b, c))
+    return out
+def lejano(d, L, paso):
+    q = simple(L, paso)
+    if len(q) < len(L) * .7: d['l'] = [len(I), len(q)]; I.extend(q)
+for K, L in estaticos.items():
+    zona = {}
+    if len(L) < 1500: zona[0] = L
+    else:
+        for k in range(0, len(L), 3): x, _, z = pos(L[k]); zona.setdefault((x // CELDA, z // CELDA), array('I')).extend(L[k:k + 3])
+    for q in zona.values(): d = {'i': [len(I), len(q)], 'k': K, 'b': bola([pos(v) for v in set(q)])}; I.extend(q); (len(q) > 2400 and lejano(d, q, LEJOS)); dibujos.append(d)
+partidos = []; X2 = bytearray()
+for d in dibujos:
+    L = I[d['i'][0]:sum(d['i'])]
+    if 'e' in d: ps = [pos(v) for v in set(L)]; lejano(d, L, bola(ps)[3] / 26); partidos.append(d); continue
+    if 'x' not in d: partidos.append(d); continue
+    x0, n = d['x']; b = bola([pos(v) for v in set(L)]); es = []
+    for q in range(x0, x0 + n):
+        m = struct.unpack_from('<12f', X, q * 64); c = [m[0 + k] * b[0] + m[3 + k] * b[1] + m[6 + k] * b[2] + m[9 + k] for k in range(3)]; es.append((c, b[3] * max(math.hypot(*m[k:k + 3]) for k in (0, 3, 6)), q))
+    if len(L) > 1800: lejano(d, L, b[3] / 11)
+    zona = {}
+    for e in es: zona.setdefault((e[0][0] // CELDA, e[0][2] // CELDA) if n * len(L) > 6000 else 0, []).append(e)
+    for g in zona.values():
+        c = [sum(e[0][k] for e in g) / len(g) for k in range(3)]; partidos.append({**d, 'x': [len(X2) // 64, len(g)], 'b': [round(x, 3) for x in c] + [round(max(math.dist(c, e[0]) + e[1] for e in g), 3)]})
+        for e in g: X2.extend(X[e[2] * 64:e[2] * 64 + 64])
+dibujos = partidos; X = X2
 esq = []; vistos = {}
 for e in J['esq']:
     cl = {}
@@ -76,9 +116,16 @@ for e in J['esq']:
             a = F(c['d']); cl[c['n']] = [len(An) // 24 * 3, c['nf'], c['dur']]; An.extend(struct.pack(f'<{len(a)}e', *a))
     esq.append({'huesos': e['huesos'], 'raiz': e['raiz'], 'clips': cl})
 usadas = sorted({d['k'][0] for d in dibujos if d['k'][0] >= 0} | {0}); tx = bytearray(); LT = {}
-for t in usadas:
+def comprime(t):
     q = T[t]
-    if q['d']: LT[t] = [len(tx), q['d'][1], int(q['ws'] == 1000), int(q['wt'] == 1000), int(q['srgb'])]; tx.extend(B[q['d'][0]:sum(q['d'])]); tx.extend(bytes(-len(tx) % 16))
+    if not q['d']: return None
+    with tempfile.TemporaryDirectory() as td:
+        open(td + '/a.png', 'wb').write(B[q['d'][0]:sum(q['d'])]); gris = ['--srgb_format', '--gamma_in=sRGB', '--gamma_out=sRGB'] if q['srgb'] else []
+        subprocess.run(['xcrun', 'TextureConverter', '--compression_format=ASTC' + ('6x6' if t else '5x5'), '--compressor=ARM', '--compression_quality=Normal', '--max_extent=1024', '--wrap_mode=' + ('Repeat' if q['ws'] == 1000 else 'Clamp'), *gris, '--output=' + td + '/a.ktx', td + '/a.png'], check=True, capture_output=True)
+        return open(td + '/a.ktx', 'rb').read()
+with ThreadPoolExecutor(4) as ex: hechas = list(ex.map(comprime, usadas))
+for t, b in zip(usadas, hechas):
+    if b: q = T[t]; tx.extend(bytes(-len(tx) % 16)); LT[t] = [len(tx), len(b), int(q['ws'] == 1000), int(q['wt'] == 1000), int(q['srgb'])]; tx.extend(b)
 Sk.extend(bytes(8 * (nv - len(Sk) // 8)))
 sec = {}; cuerpo = bytearray()
 for n, b in (('v', V), ('i', I.tobytes()), ('sk', Sk), ('x', X), ('an', An), ('tx', tx)): cuerpo.extend(bytes(-len(cuerpo) % 256)); sec[n] = [len(cuerpo), len(b)]; cuerpo.extend(b)

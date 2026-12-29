@@ -41,7 +41,7 @@
       if (raiz) { const mx = new TH.AnimationMixer(raiz); for (const [n, clip] of [...V.mix.get(raiz)]) { mx.stopAllAction(); ca.call(mx, clip).reset().play(); const nf = Math.max(2, Math.min(150, Math.round(clip.duration * 30))), F = new Float32Array(nf * K.bones.length * 12); for (let f = 0; f < nf; f++) { mx.setTime(clip.duration * f / nf); foto(F, f); } e.clips.push({ n, dur: clip.duration, nf, d: mete(F) }); } mx.stopAllAction(); }
       E.push(e); }
     const luces = []; s.traverse(o => { if (o.isLight && visible(o)) luces.push({ t: o.type, c: col(o.color), g: col(o.groundColor), i: o.intensity, p: new TH.Vector3().setFromMatrixPosition(o.matrixWorld).toArray(), q: o.target && new TH.Vector3().setFromMatrixPosition(o.target.matrixWorld).toArray(), d: o.distance }); });
-    const Z = K.games._fz && K.games._fz(); const cas = Z ? { inicio: Z.startAt, n: Z.nodes.map(n => ({ x: n.x, y: n.y || 0, z: n.z, k: n.k, nx: n.nx })) } : null;
+    const Z = K.games._fz && K.games._fz(); const cas = Z ? { inicio: Z.startAt, n: Z.nodes.map(n => ({ x: n.x, y: n.y || 0, z: n.z, k: n.k, mec: n.mec || '', ev: n.ev || '', nx: n.nx })) } : null;
     const cab = { casillas: cas, geos, mats, texs, dib, esq: E, luces, omit, niebla: s.fog ? { c: col(s.fog.color), near: s.fog.near, far: s.fog.far, dens: s.fog.density } : null, fondo: await tex(s.background && s.background.isTexture ? s.background : null), cam: { w: c.matrixWorld.toArray(), fov: c.fov }, exp: r.toneMappingExposure, tm: r.toneMapping };
     await fetch('/volcado?bin', { method: 'POST', body: new Blob(partes) }); await fetch('/volcado?json', { method: 'POST', body: JSON.stringify(cab) }); V.alto = false; return 'ok';
   };
