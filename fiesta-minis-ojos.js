@@ -1,6 +1,6 @@
 // Kotodama: «Ojito de Daruma» rehecho con darumas 3D de verdad (pedido de Mario, 2026-12-17). Sobrescribe MINI.ojos de fiesta-minis5.js.
 // Salón de un templo de darumas: escalones con tela roja llenos de darumas, pilares bermellón, cuerda sagrada y faroles.
-// Pantalla dividida: cada quien ve de cerca SU daruma en su lado del iPad y pinta el ojo con el dedo; un pincel 3D sigue el dedo
+// Pantalla dividida: cada quien ve de cerca SU daruma en su lado del iPad y pinta el ojo con el dedo; un pincel 3D sigue el desplazamiento
 // (y el de la compu). La tinta se pinta en el ojo 3D (lo que se sale queda sobre la cara). Puntos = relleno − lo que se salió.
 // Al final se ven todos los darumas y al ganador se le pinta el segundo ojo: ¡deseo cumplido!
 (function () {
@@ -74,7 +74,14 @@ const fude = (TH, Mt) => { const b = new TH.Group(), h = new TH.Group(); b.add(h
   const cap = new TH.Mesh(new TH.SphereGeometry(.05, 10, 8), Mt(0x6b1d12)); cap.position.y = 1.44; h.add(cap);
   b.traverse(o => { if (o.isMesh) o.castShadow = true; }); return b; };
 
-MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un deseo y pinta con el dedo el ojo de tu daruma. Rellena todo el círculo blanco con tinta… ¡sin salirte de la línea! Gana quien lo pinte más completo y más limpio. Al ganador se le cumple el deseo: ¡su daruma recibe el otro ojo! 10 segundos.', how: () => '☝️ Pinta el ojo con el dedo',
+// El mismo desplazamiento físico mueve lo mismo a ambos lados de la mesa.
+// Al llegar al margen se consume el exceso para poder retroceder enseguida.
+function deslizar(punta,dx,dy,w,h,giro,c,r){
+  const escala=(giro?-1:1)*r/Math.max(30,.258*Math.min(w,h));
+  const limite=x=>Math.max(c-r*1.23,Math.min(c+r*1.23,x));
+  return [limite(punta[0]+dx*escala),limite(punta[1]+dy*escala)];
+}
+MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el dedo a un lado del ojo. Arrastra para pintar sin tapar el pincel. Puedes levantar el dedo y seguir desde otro sitio. Gana quien mejor rellene el círculo sin salirse.', how: () => 'Arrastra desde un lado del ojo',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, n = S0.pl.length, D = G._fzOjosD || 14 /* ritmo: antes 10 */, Mt = (c, o) => F.M(c, o), mesh = (...a) => F.mesh(...a);
     const sc = st.newScene(); st.setScene(sc); const SP = n <= 2 ? 7 : 4, W = Math.max(14, n * SP + 6); const H = hall(sc, W, C, TH, Mt, mesh);
     // mesa larga y baja, laqueada, con camino de tela
@@ -85,7 +92,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       const br = fude(TH, Mt); sc.add(br); const ink = document.createElement('canvas'); ink.width = ink.height = INK; const ig = ink.getContext('2d');
       P.push({ x, d: s.d, mon, br, ink, ig, cam: new TH.PerspectiveCamera(38, 1, .05, 200), cpu: G.FZ_CPU(S0.pl[i]), pts: 0, pen: [C0 + IR * 1.5, C0 + IR * 1.2], down: false, bp: null }); }
     // pantalla dividida: cada humano ve su daruma en su lado del iPad; arriba girado hacia él (como ¡Gooong!)
-    const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
+    const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n === 1 ? [[0,0]] : n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
     S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
     S0.pl.forEach((q, i) => { if (cell[i]) return; const k = n <= 1 ? 0 : CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cell[i] = n <= 1 ? [0, 0] : CELLS[k]; });
     P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && !p.cpu; });
@@ -109,6 +116,8 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     ajustar();
     grid.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1};position:relative;pointer-events:${p.cpu ? 'none' : 'auto'};touch-action:none"><span class="lb" style="position:absolute;left:10px;top:8px;right:10px;display:flex;gap:6px;align-items:center;font:900 16px system-ui;color:#fff;text-shadow:0 2px 4px #000a;${p.flip ? 'transform:rotate(180deg);transform-origin:50% 0;top:auto;bottom:-8px;flex-direction:row-reverse' : ''}"><img src="${C.img(S0.pl[i].c)}" style="width:30px;height:30px;object-fit:contain">${C.esc(S0.pl[i].name)}${p.cpu ? ' · CPU' : ''}<b class="sc" style="margin-left:auto;font-size:22px"></b></span></div>`).join('');
     ov.appendChild(grid); P.forEach((p, i) => { p.el = grid.children[i]; p.sc = p.el.querySelector('.sc'); });
+    // Proyección para ratón y lápiz. El dedo usa la mesa completa como
+    // superficie relativa para poder pintar sin cubrir el ojo con la mano.
     // de pantalla a tinta: con el centro y los ejes del ojo proyectados en la vista
     const toInk = (p, e) => { const r = p.el.getBoundingClientRect(); camOf(p, r.width / r.height); const q = p.d.userData.eyeScreen(1, p.cam, r.width, r.height), dx = e.clientX - r.left - q.x, dy = e.clientY - r.top - q.y;
       const det = q.ax[0] * q.ay[1] - q.ay[0] * q.ax[1] || 1; return [C0 + (dx * q.ay[1] - dy * q.ay[0]) / det * IR, C0 + (q.ax[0] * dy - q.ax[1] * dx) / det * IR]; };
@@ -147,10 +156,49 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       if (live && !p.cpu) cobertura(p,x0,y0,x1,y1);
       const g = p.ig; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0c0c0e'; g.lineWidth = BW; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); p.pen = [x1, y1]; p.dirty = true; };
     let live = false;
-    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live || window.kPause?.paused || p.dedo != null) return;
-        p.dedo=e.pointerId; p.toco=true; p.gpDown=false; try { p.el.setPointerCapture(e.pointerId); } catch (_) { } last = toInk(p, e); p.down = true; stroke(p, ...last, ...last); C.tone(rnd(500, 700), 0, .05, 'sine', .03); });
-      p.el.addEventListener('pointermove', (e) => { if (!last || !p.down || !live || p.dedo!==e.pointerId || window.kPause?.paused) return; const q = toInk(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .12) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
-      const up = e => { if (e.pointerId!==p.dedo) return; p.dedo=null; last = null; p.down = false; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
+    P.forEach(p=>{
+      if(p.cpu)return;
+      let last=null,ancla=null;
+      p.pen=[C0,C0];
+      const pista=document.createElement('small');
+      pista.textContent='Arrastra aquí';
+      pista.style.cssText='position:absolute;right:5%;bottom:9%;border:2px dashed #ffe6a0;border-radius:2em;padding:.52em .8em;color:white;background:#211337b8;font:800 clamp(12px,1.8vmin,16px) system-ui;pointer-events:none';
+      if(p.flip)Object.assign(pista.style,{left:'5%',top:'9%',right:'auto',bottom:'auto',transform:'rotate(180deg)'});
+      p.el.append(pista);
+      p.el.addEventListener('pointerdown',e=>{
+        e.preventDefault();
+        if(!live||window.kPause?.paused||p.dedo!=null)return;
+        p.dedo=e.pointerId;p.toco=true;p.gpDown=false;pista.hidden=true;
+        try{p.el.setPointerCapture(e.pointerId);}catch(_){}
+        const dedo=e.pointerType==='touch';
+        ancla=dedo?{x:e.clientX,y:e.clientY}:null;
+        last=dedo?p.pen.slice():toInk(p,e);
+        p.down=true;
+        // No sumar un punto de tinta al recolocar el dedo, ni al tocar
+        // por accidente el borde del teléfono. El primer arrastre pinta.
+        if(!dedo)stroke(p,...last,...last);
+        C.tone(rnd(500,700),0,.05,'sine',.03);
+      });
+      p.el.addEventListener('pointermove',e=>{
+        if(!last||!p.down||!live||p.dedo!==e.pointerId)return;
+        if(window.kPause?.paused){p.soltar();return;}
+        let q;
+        if(ancla){
+          const r=p.el.getBoundingClientRect();
+          q=deslizar(last,e.clientX-ancla.x,e.clientY-ancla.y,r.width,r.height,p.flip,C0,IR);
+          ancla.x=e.clientX;ancla.y=e.clientY;
+        }else q=toInk(p,e);
+        if(q[0]===last[0]&&q[1]===last[1])return;
+        stroke(p,...last,...q);last=q;
+        if(Math.random()<.12)C.tone(rnd(1800,2400),0,.03,'sine',.01);
+      });
+      p.soltar=e=>{
+        if(e&&e.pointerId!==p.dedo)return;
+        p.dedo=null;last=ancla=null;p.down=false;
+      };
+      for(const k of ['pointerup','pointercancel','lostpointercapture'])p.el.addEventListener(k,p.soltar);
+      p.ocultarPista=()=>{pista.hidden=true;};
+    });
     // pincel 3D: la punta va al punto de la tinta sobre el ojo (levantado si no pinta)
     const tmp = new TH.Vector3(), up = new TH.Vector3(0, 1, 0);
     const brushTo = (p, dt) => { const d = p.d, eye = d.userData.eye[1], pts = eye.userData.pts, c = eye.localToWorld(pts[0].clone()), ex = eye.localToWorld(pts[1].clone()).sub(c), ey = eye.localToWorld(pts[2].clone()).sub(c);
@@ -168,7 +216,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       const A = gp.axes, B = gp.buttons; let ax = A[0] || 0, ay = A[1] || 0; if (prs(B[14])) ax = -1; if (prs(B[15])) ax = 1; if (prs(B[12])) ay = -1; if (prs(B[13])) ay = 1;
       const m = Math.hypot(ax, ay); if (m < .15) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
       if (p.flip) { ax = -ax; ay = -ay; } // vista girada (jugador de arriba): derecha en la pantalla sigue siendo derecha
-      if (!p.gp) { p.gp = true; if (!p.dirty && !p.toco) p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
+      if (!p.gp) { p.gp = true; p.ocultarPista?.(); if (!p.dirty && !p.toco) p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
       const paint = live && [0, 1, 2, 3, 4, 5, 6, 7].some(j => prs(B[j])), q0 = p.pen;
       // Ajuste de trazo en la banda del iris. Acompaña el contorno sin corregir la posición.
       const borde = Math.abs(Math.hypot(q0[0] - C0, q0[1] - C0) - (IR + 6 - BW / 2)) < IR * .15;
@@ -188,14 +236,14 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
         if(ancho!==st.r.domElement.width || alto!==st.r.domElement.height) {
           ancho=st.r.domElement.width; alto=st.r.domElement.height;
           ajustar();
-          P.forEach(p=>{if(p.dedo!=null){p.dedo=null;p.down=false;}});
+          P.forEach(p=>p.soltar?.());
         }
         padStep(dt);
         P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
           if (!p.cpu) borde(p);
           if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
         H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= duration; });
-      live = P.live = false; P.forEach(p => { p.dedo=null; p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
+      live = P.live = false; P.forEach(p => { p.soltar?.(); p.ocultarPista?.(); p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
       P.forEach(p => { p.el.style.boxShadow = p.sc.style.fontSize = p.sc.textContent = ''; p.aviso = ''; });
       return P.map(score);
     };
@@ -208,7 +256,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
         stroke(p, C0 - IR * .48, C0, C0 + IR * (k - .5) * .96, C0);
         p.d.userData.eye[1].paint(p.ink); brushTo(p, 1);
       }));
-      await C.banner('Pinta dentro del ojo<small>Arrastra o mueve la palanca con un botón pulsado</small>', 1500);
+      await C.banner('Pinta dentro del ojo<small>Arrastra desde un lado o mueve la palanca con un botón pulsado</small>', 1500);
       P.forEach(p => { clear(p); p.pen = [C0, C0]; p.gpDown = false; p.prev = null; });
       scores = await round(Math.min(7, D));
     }
