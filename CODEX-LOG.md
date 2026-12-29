@@ -82,6 +82,12 @@ Los compañeros y rivales se buscan con la mirada durante los diálogos. En los 
 
 14 pruebas de regresión, escenas en Chromium con WebGL y muestras de sonido de antes y después. Se revisaron diálogos, vestuario y seis celebraciones. Pendiente contrastar las reacciones vocales sintetizadas y los gestos en una partida en familia en iOS.
 
+## 2026-12-29 · [PR #915](https://github.com/bregmar/Kotodama/pull/915) · Fiesta · Shuriken de luna y shuriken por parejas
+
+Dos retos de puntería originales, en grupo o dos contra dos, con rachas, puntuación y una demostración propia.
+
+120 partidas simuladas y pruebas de puntuación, parejas, empates y rachas. Chromium en cuatro tamaños, grupo hasta el final y entrada y salida de parejas sin errores ni residuos. Pendiente comprobar con mandos físicos en iOS.
+
 ## 2026-12-28 · [PR #890](https://github.com/bregmar/Kotodama/pull/890) · Fiesta · Miradas, voces, contacto en pareja y trajes regionales
 
 El ritmo de los diálogos dirige la expresión y la postura. Las parejas con manos se acercan en un escenario compartido del podio. Hay diez estampas de viaje desbloqueables y un manto que sigue el cuerpo de Hakuryū. El selector de prendas admite mando. Los tríos y Hakuryū conservan el saludo proyectado.
