@@ -166,7 +166,7 @@ Se probaron el menú y la activación en Chromium, en tres tamaños. El guardado
 
 ## 2026-12-29 · [PR #946](https://github.com/bregmar/Kotodama/pull/946) · Fiesta · Reacciones de 18 personajes en los marcadores de seis minijuegos
 
-Añadí retratos de 18 personajes con seis estados en los marcadores de seis juegos de Fiesta. Las poses proceden de los modelos propios. Se verificaron las seis partidas con controles simulados y el tamaño de las 18 tiras.
+Añadí retratos de 18 personajes con seis estados en los marcadores de seis juegos de Fiesta. Las poses proceden de los modelos propios. Las tomas se acercan a los rostros y dejan sobresalir orejas y crestas por encima del aro. La gota del susto se coloca en la frente cuando hay referencia de ambos ojos. Se afinó la mirada del jabalí en la cuarta y la quinta toma. Se verificaron las seis partidas con controles simulados y el tamaño de las 18 tiras.
 
 Pendiente probar la legibilidad en Safari físico con la familia y evaluar qué otros juegos requieren un retrato adicional.
 

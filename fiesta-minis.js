@@ -60,7 +60,14 @@ G.FZ_MEDALLON=(img,pj)=>{
   };
   tira.onload=()=>{
     if(!tira.naturalHeight||tira.naturalWidth!==tira.naturalHeight*6)return;
-    img.style.objectFit='cover';img.style.borderRadius='50%';
+    img.style.objectFit='cover';
+    // La mitad inferior remata en círculo. Arriba quedan libres orejas,
+    // hojas y cuernos, sin agrandar el espacio reservado a la puntuación.
+    img.style.borderRadius='17% 17% 50% 50% / 14% 14% 44% 44%';
+    img.style.background='radial-gradient(circle closest-side at 50% 56%,var(--col,var(--c,#62508b)) 88%,#fff2c8 92% 97%,transparent 100%)';
+    img.style.transformOrigin='50% 85%';
+    img.style.transform='scale(1.10)';
+    img.style.pointerEvents='none';
     img.style.objectPosition=((estadosCara[actual]||0)*20)+'% 50%';
     img.src=tira.src;lista=true;
   };

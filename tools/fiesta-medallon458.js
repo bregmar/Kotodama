@@ -30,6 +30,8 @@ for(const pj of reparto){
   assert.equal(img.src,'base');
   pendientes.pop().cargar();
   assert.equal(img.style.objectPosition,'60% 50%');
+  assert.match(img.style.background,/transparent 100%/);
+  assert.equal(img.style.pointerEvents,'none');
   ['reposo','atento','alegria','pena','susto','triunfo'].forEach((estado,i)=>{
     gesto(estado);gesto(estado);
     assert.equal(img.style.objectPosition,i*20+'% 50%');
