@@ -228,6 +228,12 @@ Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada l
 
 Chromium con WebGL en cuatro tamaños y mando simulado para comprobar el foco. Las pruebas fiesta-tanabata, fiesta-feria-noches y fiesta-campanas cubren 414 calendarios, 324 partidas simuladas y 60 encuentros. Se conserva la opción kFzFeria y el modo ligero. Queda observar en familia si las pistas son claras y si los tiempos resultan cómodos. Las fotos fuerzan una visita a cada evento en Kinkaku-ji.
 
+## 2026-12-29 · [PR #933](https://github.com/bregmar/Kotodama/pull/933) · Fiesta · Pintar el Daruma sin tapar el ojo con el dedo
+
+Cambié la pintura táctil del Daruma por arrastre relativo, conservé los otros controles y añadí una guía al costado. Verifiqué dos gestos simultáneos, la orientación superior y la interrupción del trazo en Chromium.
+
+Pendiente comprobar la sensibilidad con dos personas en un iPad físico.
+
 ## 2026-12-29 · [PR #921](https://github.com/bregmar/Kotodama/pull/921) · Fiesta · La estrella deja el templo por delante en ambos sentidos
 
 Siete viajes de estrella en cinco tableros buscan la entrada correcta según la dirección del próximo turno. El viajero de Kinkaku-ji que necesitaba 23 pasos en reversa llega en uno. La barca y el expreso conservan los dos pasos previstos. Se respetan la compra y los precios del sello.
