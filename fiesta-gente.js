@@ -37,7 +37,17 @@ const encuentro = g => {
     let cerca = false;
     r.inicio = false;
     descanso = Math.max(0, descanso - dt);
-    if (o && o.visible && o.parent === g.parent) {
+    const ov=g.userData.ovacion;
+    if(ov && (ov.dt+=dt)>=0){
+      if(!ov.visto){
+        ov.visto=true;
+        const dx=ov.x-g.position.x,dz=ov.z-g.position.z;
+        const a=g.rotation.y;
+        rumbo=Math.max(-.73,Math.min(.73,Math.atan2(dx*Math.cos(a)-dz*Math.sin(a),dz*Math.cos(a)+dx*Math.sin(a))));
+        tiempo=0;r.inicio=true;descanso=4;
+      }
+      if(ov.dt>2.4)delete g.userData.ovacion;
+    }else if (o && o.visible && o.parent === g.parent) {
       const dx = o.position.x - g.position.x, dz = o.position.z - g.position.z;
       const a = g.rotation.y, ca = Math.cos(a), sa = Math.sin(a);
       const derecha = dx * ca - dz * sa - x, frente = dz * ca + dx * sa;
@@ -159,7 +169,7 @@ const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); 
       if (visita?.inicio) {
         gesture = 0;
         next = Math.max(next, 2.8);
-        if (!girl) m.userData.act('wave', 1.85);
+        if (!girl) m.userData.act(g.userData.ovacion?.m==='record'?'cheer':'wave', 1.85);
       }
       next -= dt;
       if (next <= 0) {
