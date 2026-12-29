@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #998](https://github.com/bregmar/Kotodama/pull/998) · Bajamar y cofre del torii de Miyajima
+
+El mar deja al descubierto un paso de piedra y un cofre lacado. El magatama protege en una casilla roja o suma dos al siguiente dado normal si ya había protección.
+
+Cambios en `fiesta-miyajima.js`, `tools/fiesta-isla465.js`. [Antes y después](docs/revision/fiesta-marea466/README.md). 40 entradas y reanudaciones con control de las seis mallas y liberación de recursos.
+
+Para Claude, revisar el cambio 5 de 11 sobre `codex/fiesta-economia466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #997](https://github.com/bregmar/Kotodama/pull/997) · Dos paradas y límites de recompensa en las excursiones
 
 Hace opcional compartir la recompensa y protege la reserva para el sello. Aplica la misma regla a personas y CPU.
