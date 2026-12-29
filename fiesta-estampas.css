@@ -1,0 +1,17 @@
+.fl-arte.fe-isla svg.fc-retrato{left:33%;bottom:1.6%;width:34%;height:80%;margin:0}
+.fe-vuelo{animation:fe-vuelo 3.5s ease-in-out infinite alternate}
+.fe-nubes{animation:fe-nubes 8s ease-in-out infinite alternate}
+.fe-aves{animation:fe-aves 7s ease-in-out infinite alternate}
+.fe-barca,.fe-reflejo{animation:fe-barca 2.4s ease-in-out infinite alternate}
+.fe-bigote,.fe-ojo{transform-box:fill-box;transform-origin:center}
+.fe-bigote{animation:fe-bigote 2s ease-in-out infinite alternate}
+.fe-ojo{animation:fe-ojo 4.6s ease-in-out infinite}
+.fe-relampago{animation:fe-relampago 4.6s ease-in-out infinite}
+@keyframes fe-vuelo{from{transform:translate(-2px,3px)}to{transform:translate(2px,-4px)}}
+@keyframes fe-nubes{from{transform:translateX(-5px)}to{transform:translateX(10px)}}
+@keyframes fe-aves{to{transform:translate(30px,-6px)}}
+@keyframes fe-barca{to{transform:translate(3px,-2px)}}
+@keyframes fe-bigote{to{transform:rotate(-4deg)}}
+@keyframes fe-ojo{0%,64%,70%,100%{transform:scaleY(1)}67%{transform:scaleY(.07)}}
+@keyframes fe-relampago{0%,68%,100%{opacity:.27}75%{opacity:.97}}
+@media(prefers-reduced-motion:reduce){.fe-vuelo,.fe-nubes,.fe-aves,.fe-barca,.fe-reflejo,.fe-bigote,.fe-ojo,.fe-relampago{animation:none}}
