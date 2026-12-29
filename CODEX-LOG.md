@@ -12,6 +12,12 @@ Integra los PR #885 a #892. Estabilidad, expresiones de diálogo, voces, encuent
 
 Pasaron las 126 pruebas de Fiesta, 25 ciclos de escenas con WebGL y, en una prueba preliminar independiente, 100 turnos acelerados de Kinkaku-ji con audio y entradas simuladas. En Chromium se comprobó el cambio desde v452 con 32 archivos sin red, reproducción de audio en dos idiomas, datos locales de prueba, caché de medios y arranque en tres tamaños. Pendiente validar con familias en iPhone e iPad físicos con mando y tacto.
 
+## 2026-12-29 · [PR #905](https://github.com/bregmar/Kotodama/pull/905) · Fiesta · Una travesía al amanecer y encargos variables en el tren nocturno
+
+Sora deja un arco de luz que nace de la cola entre grullas y nubes. En el barrio de Mikan cambian los bordados y los pedidos de dulces. La galería de Kinkaku-ji tiene corrientes de burbujas y el mercado flotante dos hileras de faroles con reflejos.
+
+Pasaron 127 recorridos y 10.234 cuadros de prueba. En Chromium se jugaron cuatro desvíos y se capturaron los nuevos planos en tres tamaños sin errores de página. Quedan por comprobar el coste de dibujo y la suavidad en Safari físico.
+
 ## 2026-12-29 · [PR #896](https://github.com/bregmar/Kotodama/pull/896) · Fiesta · Explicar el saldo y dar una última oportunidad de remontada
 
 En partidas de 15 rondas o más, perder por dos sellos en la penúltima ronda permite recuperar una ocasión de comprar el pase si se ganó algún minijuego y aún no se usó el pase ni el enlace. Cuesta cuatro fichas, respeta la reserva y el dado gratuito sigue primero. El panel actualiza las protecciones activas.
