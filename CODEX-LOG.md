@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #999](https://github.com/bregmar/Kotodama/pull/999) · Dinámica emocional en las voces del reparto
+
+Regula la intensidad de las vocales según personaje, frase y emoción en las tomas originales. Respeta las consonantes y los tiempos de los labios.
+
+Cambios en `tools/fiesta-dinamica466.js`, `voces.js`. [Antes y después](docs/revision/fiesta-diccion466/README.md). Banco de 4 tomas reales en Chromium, pruebas de dicción, corte de voz y timbre.
+
+Para Claude, revisar el cambio 6 de 11 sobre `codex/fiesta-marea466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #998](https://github.com/bregmar/Kotodama/pull/998) · Bajamar y cofre del torii de Miyajima
 
 El mar deja al descubierto un paso de piedra y un cofre lacado. El magatama protege en una casilla roja o suma dos al siguiente dado normal si ya había protección.
