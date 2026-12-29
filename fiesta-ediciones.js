@@ -181,9 +181,9 @@
     'g:pachinko':['Mira los dos oros','Suelta sobre un lado','El centro solo vale uno'],
     'g:pesca':['Primera onda, espera','Otra onda, espera','¡PICA! Pulsa ahora'],
     'g:sensu':['Termina un abanico','Dos veces al mismo lado','Otra pareja de dobleces'],
-    'g:shinkansen':['Segundo tren, hielo','¡Tres luces, frena!','Desliza hasta el andén'],
+    'g:shinkansen':['Con hielo frena antes','¡Tres luces, frena!','Si frenaste pronto, repite en oro'],
     'g:somen':['Fideos a la izquierda','Picante a la derecha','Descanso cada cinco'],
-    'g:sumo':['Busca el arce','El aro se cierra','¡Empuja desde el centro!'],
+    'g:sumo':['Busca el arce','Suelta en el centro para resistir','O empuja al brillar'],
     'g:taiko':['Dos golpes juntos','Espera el siguiente par','Encadena los redobles'],
     'g:tako':['Viento fuerte','Corrige con toques','Cambia de lado'],
     'g:taru':['Mira el tamaño','Salta antes del grande','¡Pasa por encima!'],
@@ -193,7 +193,7 @@
     'g:yukigassen':['Espera la bola','Vuela más despacio','¡Agáchate ahora!'],
     'g:zabuton':['Camina con la música','Quedan pocos cojines','¡Busca asiento ya!'],
     'g:zen':['Pinta la arena','Toma velocidad','Llega una casilla más'],
-    'd:avion':['Mantén para cargar','Suelta en verde','El aire alarga el vuelo'],
+    'd:avion':['Mantén para cargar','Suelta en verde','Dos aciertos de 3 o más dan +1'],
     'd:cuerda':['Tira varias veces','Quedan tres segundos','Cada toque vale dos'],
     'd:hane':['Tres devoluciones','Cuarto vuelo más alto','Espera el aro'],
     'd:hata':['Amaga, espera','Puede amagar dos veces','¡Ahora la roja!'],
@@ -362,7 +362,19 @@
         case 'g:caballitos': {
           const x=124+390*v,h=sin(pi*sat((v-.26)/.52));
           caja(291,178,58,68,rojo,2,5);caja(282,173,76,16,blanco,4,4);
-          if(v<.5)farol(321,69,.87);else estallido(321,82,(v-.5)*3.3);
+          // Dos huecos en la correa. Del segundo farol nace la estela de impulso.
+          for(let j=0;j<2;j++){
+            const x=64+j*53;
+            disco(x,48,25,tinta,25,2);
+            if(!j||v>=.5)farol(x,49,.54);else aro(x,48,17,blanco,3);
+          }
+          if(v<.5)farol(321,69,.87);else{
+            estallido(321,82,(v-.5)*3.3);
+            cada(3,i=>{
+              const y=179-h*106+i*14;
+              linea([x-134-13*sin(11*v+i),y,x-71,y],i===1?blanco:oro,5);
+            });
+          }
           base(x,244,65);pieza(x,199-h*105-8*Math.abs(pulso),1,0,()=>{
             trazo([-34,0,-65,-19,-90,-3+pulso*5,-77,-4,-85,6,-54,-4],'#603049',3);
             for(const d of [-1,1]){
@@ -668,11 +680,22 @@
         case 'g:shinkansen': {
           caja(0,195,640,15,tinta);caja(374,207,152,21,oro,4,4);caja(146,207,228,21,azul);
           const d=curva(v)*300+131;
+          const hielo=curva(z-1);
+          for(let i=0;i<7;i++){
+            const x=167+i*28-30*hielo;
+            linea([x,222,x+11,211],blanco,3);
+          }
+          if(paso){
+            const x=338+(listo?92*a:0);
+            trazo([x-12,194,x+12,194,x,210],listo?oro:verde,3);
+            for(let i=0;i<4;i++)disco(d-34-i*21,192-11*Math.abs(sin(t*7+i)),5+i*.8,blanco);
+          }
           pieza(d,144,1,0,()=>{caja(-280,-47,328,95,blanco,46,5);caja(-289,-47,254,95,blanco,5);caja(-278,17,315,12,azul);cada(4,i=>caja(-244+66*i,-27,49,30,tinta,6));});
           const luces=paso?3:1+Math.floor(2*u);
           caja(121,28,136,52,tinta,26);
           cada(3,i=>disco(147+42*i,54,15,i>=luces?'#5d557a':luces===3?verde:oro));
-          if(paso===1)letra('¡FRENA!',376,58,41,oro);if(listo)estallido(435,137,a);
+          if(paso===1)letra('¡FRENA!',376,58,41,oro);
+          if(listo){letra('¡OTRA VEZ!',387,58,34,oro);estallido(435,137,a);}
           break;
         }
         case 'g:sumo': {
@@ -681,6 +704,14 @@
           disco(320,196,radio,listo?oro:'#ffb149',radio*.25,5);
           disco(320,196,radio-10,listo?'#ba5531':'#953549',radio*.25-4);
           trazo([320,217,254,196,284,196,276,179,309,190,320,175,331,190,362,179,356,196,386,196],listo?oro:rojo);
+          pieza(320,205,.87+.06*pulso,0,()=>{
+            trazo([0,23,-23,10,-14,8,-25,-4,-10,-1,-12,-17,-4,-10,0,-28,6,-10,13,-16,12,-1,25,-4,15,8,23,10],listo?oro:rojo,2);
+          });
+          if(paso===1){
+            disco(304,67,31,tinta,31,4);aro(304,67,23,verde,3);
+            disco(304+17*(1-a),67,11,blanco,11,2);
+            cada(2,i=>aro(302,185,42+i*9,verde,4));
+          }
           gato(163+143*sat(z),158,.93);gato(403+(listo?125*a:0),158-25*(listo?salto:0),.93,azul,.39*curva(z-2));
           if(listo){flecha(399,120);estallido(374,146,a);}break;
         }
@@ -717,7 +748,16 @@
             aguja(151+169*curva(z-1),85);
             const vuelo=curva((z-1.6)/1.35),x=147+356*vuelo,y=150-62*sin(vuelo*pi);
             disco(503,165,60,blanco,20,4);disco(503,165,46,rojo,14);disco(503,165,23,verde,7);
-            cada(3,i=>linea([245,162-22*i,275,166-22*i,320,154-22*i,382,152-22*i],blanco,6));
+            cada(3,i=>{
+              const y=174-23*i;
+              linea([243,y,264,y+6,316,y-9,360,y-27,368,y-36],blanco,5);
+              trazo([355,y-35,372,y-47,373,y-29],oro,3);
+            });
+            if(listo){
+              const v=curva((vuelo-.7)/.3);
+              cada(2,i=>disco(51+36*i,43,14,i&&!v?tinta:oro,14,3));
+              if(v>0){letra('+1',136,45,34,oro);estallido(504,143,v);}
+            }
             trazo([x+45,y-18,x-29,y+24,x-19,y+6,x-43,y-8],blanco,4);linea([x-19,y+6,x+45,y-18],'#51879f',4);
           }else{diana(378,133,1.5);const x=145+233*f;
             if(id==='s:yabusame'){

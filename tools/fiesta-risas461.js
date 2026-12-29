@@ -89,6 +89,15 @@ for(const idioma of ['es','en']){
       }
       assert.equal(conjunto.size,4);
     }
+    for(const saldo of [-3,3]){
+      for(const gana of [false,true]){
+        for(let n=0;n<4;n++){
+          assert(V.jugada(k,gana,saldo));
+          assert(!V.jugada(k,!gana,-saldo),'Una sola voz por jugada');
+          comprobarVoz(k);
+        }
+      }
+    }
     assert(P.ecos.size<=36);
   }
 }

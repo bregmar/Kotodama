@@ -75,6 +75,12 @@ for(let bi=0;bi<10;bi++){
   const id=bi+5;
   perfil.fiesta.indumentaria=id;
   jugador.sx.shrine=0;
+  const invitado={kind:'human'}, F={taller:31};
+  const prueba={bi,pl:[invitado],mec:{feria:{victoria:true,perfecto:false}}};
+  assert.equal(G.FZ_ROPERO.premios(F,prueba,invitado,1),'');
+  prueba.mec.feria.perfecto=true;
+  assert(G.FZ_ROPERO.premios(F,prueba,invitado,1).length);
+  assert(F.taller&(1<<id));assert.equal(G.FZ_ROPERO.premios(F,prueba,invitado,1),'');
   assert.equal(G.FZ_ROPERO.premios(perfil.fiesta,s,jugador,1),'');
   assert.equal(G.FZ_ROPERO.equipo(perfil,'neko'),0);
   jugador.sx.shrine=1;
