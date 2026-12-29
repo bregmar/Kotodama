@@ -282,7 +282,7 @@ Personaliza los gestos y la respuesta de la boca, corrige el encuentro de palmas
 
 Ajusté el volumen y el fraseo de las voces en español e inglés. Los 18 personajes eligen frases de racha y remontada y responden a aciertos y errores. Tanuki enlaza las sílabas de diálogo. Hay audios y capturas comparativas en docs/revision/fiesta-timbres460.
 
-Se probaron 216 selecciones y 144 jugadas con y sin caché. Queda oír las voces con los efectos en Safari físico y comprobar la sincronía en auriculares Bluetooth.
+La tienda respeta el silencio y deja terminar el saludo antes de comprar. El límite de la caché de voces pasa de 24 MiB a 16 MiB en primer plano y a 4 MiB al ocultar la página. Se probaron 216 selecciones, 144 jugadas con y sin caché y ocho saludos y despedidas de la tienda. Queda oír las voces con los efectos en Safari físico y comprobar la sincronía en auriculares Bluetooth.
 
 ## 2026-12-28 · [PR #874](https://github.com/bregmar/Kotodama/pull/874) · Fiesta · Miradas, rivalidades, celebraciones compartidas y voces
 

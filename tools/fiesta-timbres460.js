@@ -107,3 +107,88 @@ assert(C.ecos.size<=36);
 assert.equal(gestos,144);
 assert.equal(frases,216);
 console.log(frases+' selecciones de voz y '+gestos+' jugadas, con y sin caché. Pausas, reservas, silencio y límite de voces correctos.');
+
+// Una referencia sintética de un MiB por toma permite comprobar los
+// límites sin reservar decenas de MiB ni realizar peticiones externas.
+async function memoriaDeVoz(){
+  const K={sfx:{on:true},ac:()=>a},precargas=[];
+  let ocultar,contador=0;
+  const document={hidden:false,addEventListener(evento,fn){if(evento==='visibilitychange')ocultar=fn;}};
+  const fetch=async u=>{
+    precargas.push(u);
+    return {ok:true,arrayBuffer:()=>u};
+  };
+  const fuente2=fuente.replace('K.VOZ = {','K.estado={get,buf,cola,total:()=>total}; K.VOZ = {');
+  const crear=new Function('K','document','fetch','localStorage',fuente2);
+  a.decodeAudioData=(id,ok)=>ok({id,contador:contador++,length:262144,numberOfChannels:1});
+  crear(K,document,fetch,{});
+  const V=K.VOZ,{buf,total,get,cola}=K.estado;
+  const espera=()=>new Promise(ok=>setImmediate(ok));
+  const MiB=1024*1024;
+  for(const k of V.PJS.slice(0,4))V.pre(k);
+  for(let i=0;i<30;i++)await espera();
+  assert(total()>=13*MiB && total()<=16*MiB);
+  assert.equal(cola.size,0);
+  assert(precargas.length<=16);
+  for(let i=0;i<120;i++)await get('en/prueba/'+i);
+  assert.equal(total(),16*MiB);
+  const reciente=await get('en/prueba/104');
+  document.hidden=true;ocultar();
+  assert.equal(total(),4*MiB);
+  assert.equal(await get('en/prueba/104'),reciente);
+  const previas=precargas.length;
+  V.pre('tengu');
+  await espera();
+  assert.equal(precargas.length,previas);
+  document.hidden=false;
+  V.pre('neko');
+  document.hidden=true;ocultar();
+  await espera();
+  assert.equal(total(),4*MiB);
+  document.hidden=false;
+  V.setLang('es');
+  assert.equal(buf.size,0);assert.equal(total(),0);
+  assert.equal((await get('es/ejemplo/1')).id,'snd/voces2-es/ejemplo/1.mp3');
+  V.setLang('off');assert.equal(buf.size,0);
+  console.log('Caché PCM limitada a 16 MiB y 4 MiB en segundo plano. Pausa en plena descarga y cambio de idioma correctos.');
+}
+memoriaDeVoz().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function tienda(){
+  const comercio=fs.readFileSync(require.resolve('../fiesta-tienda.js'),'utf8');
+  let idioma='es',tiempo=0,fuentes=0,ganancias=0,pedidos=0;
+  const estado={},win={},doc={},disparos=[];
+  const reloj={currentTime:1,state:'running',decodeAudioData:(d,ok)=>ok({duration:d.includes('hola')?4.968:2.345}),
+    createBufferSource:()=>({connect:n=>n,playbackRate:{},disconnect:()=>fuentes++,
+      start(t,desde,dur){disparos.push({desde,dur,src:this});},stop(){this.paro=true;this.onended();}}),
+    createGain:()=>({gain:{...parametro(),setTargetAtTime:neutro},connect:neutro,disconnect:()=>ganancias++})
+  };
+  const K={sfx:{on:true},ac:()=>reloj,VOZ:{lang:()=>idioma,off:()=>estado.kVoces==='0'}};
+  const fetch=async url=>{pedidos++;return {ok:true,arrayBuffer:()=>url};};
+  new Function('K','window','document','localStorage','fetch','performance',comercio)(K,win,doc,estado,fetch,{now:()=>tiempo});
+  const T=K.games.FZ_TIENDA;
+  for(const [obj,clave,v] of [[estado,'kVoces','0'],[estado,'kFzTienda','0'],[doc,'hidden',true],[win,'kPause',{paused:true}],[K.sfx,'on',false]]){
+    const antes=obj[clave];obj[clave]=v;await T.say('hola');await T.thanks();obj[clave]=antes;
+  }
+  assert.equal(pedidos,0);
+  const tarde=T.say('hola');tiempo+=600;await tarde;
+  assert.equal(disparos.length,0);
+  for(let j=0;j<4;j++){
+    if(j===2)idioma='en';
+    await T.say('hola');
+    await T.thanks();
+  }
+  assert.equal(pedidos,2);
+  assert.equal(disparos.length,8);
+  assert(disparos[2].desde>0 && disparos[3].desde>0);
+  for(let j=0;j<disparos.length;j++){
+    const {desde,dur,src}=disparos[j];
+    if(j!==2 && j!==3)assert.equal(desde,0);
+    assert(desde+dur<=src.buffer.duration && dur/src.playbackRate.value<1.45);
+    if(j<7)assert(src.paro);
+  }
+  disparos.at(-1).src.onended();
+  assert.equal(fuentes,8);assert.equal(ganancias,8);
+  console.log('Tanuki, ocho saludos y despedidas sin solape. Silencio, pausa, demora y desconexión correctos.');
+}
+tienda().catch(e=>{console.error(e);process.exitCode=1;});

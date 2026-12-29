@@ -26,9 +26,19 @@
   // Una sesión con cambios de idioma y personaje no necesita conservar
   // el audio descomprimido de todo el reparto. Cada nodo activo retiene su toma.
   const buf = new Map(), load = new Map();
-  const maxBytes = 24 * 1024 * 1024, bytes = b => b.length * b.numberOfChannels * 4;
+  const MiB=1024*1024, bytes = b => b.length * b.numberOfChannels * 4;
+  const oculta=()=>typeof document!=='undefined' && document.hidden;
+  const capacidad=()=>(oculta()?4:16)*MiB;
   let total = 0;
-  const get = id => {
+  function limitar(){
+    const techo=capacidad();
+    while (total>techo && buf.size){
+      const anterior=buf.keys().next().value;
+      total-=bytes(buf.get(anterior));
+      buf.delete(anterior);
+    }
+  }
+  const get = (id, fondo=false) => {
     if (id === 'arena' ? !K.announcerOn() : off()) return Promise.resolve(null);
     if (buf.has(id)) {
       const b = buf.get(id); buf.delete(id); buf.set(id, b);
@@ -43,10 +53,13 @@
       if (!r.ok) throw new Error('Voz ausente');
       return r.arrayBuffer();
     }).then(data => new Promise((ok, no) => a.decodeAudioData(data, ok, no)?.catch(no))).then(b => {
-      total += bytes(b); buf.set(id, b);
-      while (total > maxBytes && buf.size) {
-        const oldest = buf.keys().next().value;
-        total -= bytes(buf.get(oldest)); buf.delete(oldest);
+      // Las tres descargas en vuelo pueden terminar al apagar el iPad.
+      // Una petición directa aún puede aprovechar la toma en su promesa.
+      if (id!=='arena' && (off() || id.slice(0,2)!==lang() || (fondo && oculta()))) return b;
+      if (bytes(b)<=capacidad()) {
+        total+=bytes(b);
+        buf.set(id,b);
+        limitar();
       }
       return b;
     }).catch(() => null).finally(() => load.delete(id));
@@ -981,8 +994,9 @@
   const silabas=new Map(), dichas=[];
   const vocales=[[785,1440,1],[559,2010,.83],[365,2300,.55],[506,975,.72],[381,894,.48]];
   function silabaTanuki(texto,n){
+    if(off() || viaje || window.kPause?.paused || document.hidden)return;
     const a=ac();
-    if(!a || a.state!=='running' || off() || viaje || window.kPause?.paused || document.hidden)return;
+    if(!a || a.state!=='running')return;
     const letra=texto.slice(0,3).normalize('NFD').toLowerCase().match(/[aeiou]/)?.[0];
     const v=letra ? 'aeiou'.indexOf(letra) : 4;
     const tonica=/[?!]/.test(texto.slice(0,5)) ? 2 : /[.,]/.test(texto.slice(0,5)) ? 3 : n%3===1 ? 1 : 0;
@@ -1301,19 +1315,27 @@
   const cola = new Map();
   let enCurso = 0;
   const precargar = () => {
-    if (off()) { cola.clear(); return; }
+    // Reservar los últimos 3 MiB para la siguiente frase real. Así la
+    // cola de fondo no expulsa lo que acabamos de preparar para el turno.
+    if (off() || oculta() || total>=13*MiB) { cola.clear(); return; }
     while (enCurso < 3 && cola.size) {
       let id, orden=Infinity;
       for (const [k,v] of cola) if (v<orden) { id=k; orden=v; }
       cola.delete(id);
       if (buf.has(id) || load.has(id)) continue;
       enCurso++;
-      get(id).finally(()=>{ enCurso--; precargar(); });
+      get(id,true).finally(()=>{ enCurso--; precargar(); });
     }
   };
   const preparar = (id,orden) => {
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
+  if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{
+    if(!oculta())return;
+    cola.clear();
+    limitar();
+    efectos.clear();ecos.clear();silabas.clear();
+  });
   K.VOZ = {
     inflexionFrase, silabaTanuki, bocaTanuki, jugada,
     preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
@@ -1352,6 +1374,9 @@
       callar();
       resetPending();
       cola.clear(); ecoPrevio.clear(); ultimaJugada=-Infinity;
+      for(const [id,b] of buf)if(id!=='arena' && (silencio || id.slice(0,2)!==next)){
+        total-=bytes(b);buf.delete(id);
+      }
       for (const key in last) delete last[key];
       live.forEach(fade); live = []; labios = [];
       K.MUS?.frase?.();
@@ -1362,7 +1387,7 @@
     // precarga: primero lo que suena enseguida (elegir, turno, ganar/perder), luego lo demás
     pre: (k) => {
       if (off() || !PJS.includes(k)) return;
-      salto[k].forEach(t => preparar(lang() + '/' + k + '/' + t,0));
+      for(const t of [...salto[k],...breves[k]]) preparar(lang()+'/'+k+'/'+t,0);
       const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
       ord.forEach((e,j)=>{ for(let v=1; v<=(NV[e]||3); v++) preparar(lang()+'/'+k+'/'+e+v,j+1); });
       precargar(); },

@@ -15,9 +15,14 @@ El tercer audio alterna aciertos y errores de Kitsune, Komaa, Komaun, Kappa, Ten
 - El marcador de minijuegos puede llamar a `K.VOZ.jugada(pj,acierto)`. Se usa una toma breve disponible en memoria o una de dos interjecciones originales sintetizadas por cada personaje. Se comprueba el silencio, la pausa y si hay alguien hablando. La reacción no pide archivos, no consume azar del juego y no genera una cola. El enlace con los marcadores va en la rama de reacciones.
 - Se reutiliza el banco de Fiesta en `snd/voces2` y `snd/voces2-es`. No se añadieron voces externas ni se modificaron los medios del juego. El ajuste de timbre se puede apagar con `localStorage.kFzTimbre='0'`. Las voces siguen teniendo su propio interruptor.
 
+### Tanuki y memoria
+
+- En `fiesta-tienda.js`, Tanuki respeta el silencio global y el de voces antes de pedir un audio y antes de reproducirlo. Se corrigió el solapamiento del saludo de cinco segundos con la compra. Las tomas de la tienda cambian en los silencios de las grabaciones propias. En español alternan «Irasshaimase» y «Pasa, pasa», luego «Arigatō» y «Gracias por tu compra». En inglés se conservan las frases japonesas. El audio se desvanece si se adelanta la escena.
+- La caché del banco de voces de `voces.js` admite hasta 16 MiB de audio descomprimido en primer plano y 4 MiB en segundo plano, antes 24 MiB en ambos casos. Las precargas se detienen al alcanzar 13 MiB para reservar espacio a las frases de la partida. Se liberan las voces del otro idioma al cambiarlo. Estos límites se refieren a la caché del banco, no a la memoria completa del iPad. No se borran los archivos sin conexión.
+
 ### Pruebas
 
-`node tools/fiesta-timbres460.js` comprueba 216 selecciones y 144 jugadas con y sin caché. Pasaron las pruebas de inflexión, dicción, encuentros y las veinte articulaciones de Tanuki.
+`node tools/fiesta-timbres460.js` comprueba 216 selecciones y 144 jugadas con y sin caché. También simula 120 cargas de un MiB por toma y una interrupción en plena precarga. Ocho llamadas de la tienda comprueban la liberación de cada fuente y sus fundidos. Pasaron las pruebas de inflexión, dicción, encuentros y las veinte articulaciones de Tanuki.
 
 `tools/fiesta-tomas460.html` permite oír cuatro muestras y comparar su amplitud, velocidad y nivel. Añadir `?todo&jugadas` procesa el banco en Chromium mediante Web Audio sin abrir el altavoz. La prueba usa un reloj de inicio controlado y un contexto mono de 24 kHz. Cada nivel es la raíz cuadrática media de las ventanas de 25 ms que superan el 5 % de la más intensa. Es una medida de amplitud, distinta de una valoración perceptiva.
 
