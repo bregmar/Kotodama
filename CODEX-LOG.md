@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #964](https://github.com/bregmar/Kotodama/pull/964) · Publicación de Fiesta 2.55 (v459)
+
+Integré los PR #957 a #963 con 52 capturas y tres muestras de audio. Actualicé sw.js y version.json para publicar. [Comparativa de las tres versiones](docs/revision/fiesta-entrega461/Informe-Fiesta.pdf).
+
+Pasaron los 185 programas de prueba de Fiesta. La simulación de lógica terminó 320 partidas de 25 rondas con 800 reanudaciones en los diez tableros. En Chromium, Kinkaku-ji completó 100 turnos, 37 minijuegos, 25 guardados previos al minijuego y 25 pausas sin errores registrados. La partida usó reloj acelerado, gráficos simplificados, sonido y entradas simuladas de mando y tacto. Se omitió la ceremonia. Al salir quedaron cero geometrías y texturas de ese ensayo. Por separado se verificaron los gráficos y la vuelta del podio. La actualización desde v458 conservó la ronda 16, los 18 retratos y las locuciones de prueba en español e inglés. Arranque sin red en cuatro tamaños.
+
+Para Claude queda contrastar los cierres y la jugabilidad en iPad e iPhone físicos. Activar la medición en Pausa → Estabilidad antes de nuevas partidas de 25 rondas, comparar por dispositivo y versión y probar Kinkaku-ji y Shibuya con altavoces, mando y tacto. Las simulaciones no miden la tasa de finalización en iOS.
+
 ## 2026-12-29 · [PR #963](https://github.com/bregmar/Kotodama/pull/963) · Fiesta · Luz propia de los diez barrios, felpa y apoyo de las patas
 
 Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en sus puntas y la tela en las costuras. Ajusté la sombra de cada pie para que se funda al levantarlo. Se conservan la misma cantidad de luces y las muestras de textura.
