@@ -101,7 +101,16 @@ const mikoshi = (teamCol, kj) => { const TH = T(), E = EQ(), g = new TH.Group(),
   for (let k = 0; k < 3; k++) { const tl = mesh(new TH.ConeGeometry(.04, .5, 6), gold, -.36, .26 + k * .04, (k - 1) * .07); tl.rotation.z = Math.PI / 2 + .5 - k * .12; ph.add(tl); }
   // banderín del equipo con su kanji colgado al frente
   const ban = cv(128, 256, (c, W, H) => { c.fillStyle = '#' + teamCol.toString(16).padStart(6, '0'); c.fillRect(0, 0, W, H); c.strokeStyle = '#f2d27a'; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = '#fff'; c.font = `900 96px ${JF}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kj, W / 2, H * .45); c.font = `900 40px ${JF}`; c.fillText('祭', W / 2, H * .82); });
-  [-1, 1].forEach(s => { const b = mesh(new TH.PlaneGeometry(.34, .68), E.M(0xffffff, { map: ban, side: TH.DoubleSide, roughness: .8 }), 0, 1.04, s * .9, false); b.rotation.y = s > 0 ? 0 : Math.PI; g.add(b); });
+  [-1, 1].forEach(s => { const b = mesh(new TH.PlaneGeometry(.34, .68), E.M(0xffffff, { map: ban, side: TH.DoubleSide, roughness: .8 }), 0, 1.39, s * .93, false); b.rotation.y = s > 0 ? 0 : Math.PI; g.add(b); });
+  // Patines a la misma altura que el extremo de los banderines.
+  const pies=G.FZ_MERGE?.();
+  if(pies){
+    for(const z of [-.58,.58]) {
+      pies.add('box',0,1.15,z,1.42,.18,.19,0x391e2b);
+      pies.add('box',0,1.07,z,1.5,.06,.22,0xdd993d);
+    }
+    g.add(pies.mesh({roughness:.58}));
+  }
   g.userData.ph = ph; return g; };
 
 // Dos planos a distinta distancia dan paralaje cuando la pareja avanza.
@@ -167,6 +176,89 @@ const barrio = (sc, L, tall) => {
   }
 };
 
+// La línea de llegada y el hueco entre los pilares se deducen de las mismas
+// calles. También hay que despejar la vista desde la grada, perpendicular
+// al recorrido. El pilar más próximo se retira como una pared de diorama.
+const metaFestival = (sc, L, calles, arces) => {
+  const TH = T(), E = EQ(), centro = (calles[0]+calles[1])/2;
+  const radio = Math.abs(calles[0]-centro)+3;
+  const rojo = 0xf44b2c, laca = 0x33273c, oro = 0xffce63;
+  const poste = lado => {
+    const b = G.FZ_MERGE?.();
+    let o;
+    if (b) {
+      b.add('cyl',0,3.22,0,.60,6.44,.60,rojo);
+      b.add('cyl',0,.13,0,.94,.25,.94,0x58465a);
+      b.add('cyl',0,.45,0,.72,.4,.72,laca);
+      for (const y of [.27,.66,5.07,5.49,6.25])
+        b.add('cyl',0,y,0,.73,.074,.73,oro);
+      b.add('box',0,6.34,0,.88,.16,.88,laca);
+      // Los faroles pertenecen al poste correspondiente. Si la cámara
+      // se coloca de lado, ni el farol cercano ni su borla tapan la calle.
+      const z=-lado*1.05;
+      b.add('cyl',0,4.55,z,.05,1.38,.05,laca);
+      b.add('sph',0,4.21,z,.68,.86,.68,arces?0xff7b2c:0xffce60);
+      for (const y of [3.82,4.6]) b.add('cyl',0,y,z,.45,.11,.45,laca);
+      b.add('cyl',0,3.63,z,.09,.29,.09,rojo);
+      o=b.mesh({roughness:.53});
+    } else {
+      o = E.mesh(new TH.CylinderGeometry(.30,.39,6.44,12),E.M(rojo));
+      o.position.y=3.22;
+    }
+    o.name='pilar-mikoshi';
+    o.position.x=L;
+    o.position.z=centro+lado*radio;
+    sc.add(o);
+    return o;
+  };
+  const cerca=poste(1);
+  poste(-1);
+  cerca.material.transparent=true;
+  const b = G.FZ_MERGE?.();
+  if (b) {
+    b.add('box',0,5.28,0,.28,.32,2*radio+1.36,rojo);
+    b.add('box',0,5.83,0,.3,.89,.93,oro);
+    b.add('box',0,5.83,0,.36,.79,.84,laca);
+    b.add('cyl',0,5.82,0,.52,.41,.52,oro,0,0,Math.PI/2);
+    // Kasagi, remates curvos, cuerda de paja y cintas de papel.
+    const a=radio+1.59, paso=a/8;
+    for(let i=-8;i<8;i++){
+      const z=(i+.5)*paso, y=6.53+.45*(z/a)**4;
+      const r=-Math.atan(1.8*z**3/a**4);
+      b.add('box',0,y,z,.82,.25,paso+.04,laca,0,r);
+      b.add('box',0,y-.16,z,.62,.075,paso+.04,oro,0,r);
+      b.add('box',0,y-.28,z,.51,.18,paso+.04,rojo,0,r);
+      const u=(i+.5)/8;
+      b.add('cyl',0,4.48+.56*u*u,u*radio,.086,radio/8+.036,.086,0xefbd70,0,Math.PI/2-1.12*u/radio);
+    }
+    for(let j=-3;j<=3;j++){
+      const z=1.24*j, y=4.47+.56*(z/radio)**2;
+      for(let k=0;k<3;k++)
+        b.add('box',0,y-.09-k*.125,z+(k%2)*.08,.034,.20,.13,0xfff3c9,0,k%2?.59:-.59);
+    }
+    const dintel=b.mesh({roughness:.67});
+    dintel.position.set(L,0,centro);
+    dintel.name='dintel-mikoshi';
+    sc.add(dintel);
+  } else sc.add(E.mesh(new TH.BoxGeometry(.82,.31,radio*2+3),E.M(laca),L,6.43,centro));
+  const damero=cv(64,512,c=>{
+    c.fillStyle='#ffcb57';c.fillRect(0,0,64,512);
+    for(let j=0;j<24;j++)for(let k=0;k<2;k++){
+      c.fillStyle=(j+k)%2?'#522337':'#fff4d8';
+      c.fillRect(10+22*k,j*512/24,22,22);
+    }
+    for(const x of [4,57]){c.fillStyle='#a03432';c.fillRect(x,0,3,512);}
+  });
+  const linea=E.mesh(new TH.PlaneGeometry(1.31,2*radio-.68),new TH.MeshBasicMaterial({map:damero}),L,.022,centro,false);
+  linea.rotation.x=-Math.PI/2;
+  sc.add(linea);
+  return (x,vertical)=>{
+    const u=vertical?0:Math.max(0,Math.min(1,(x-L+16)/9));
+    cerca.material.opacity=1-u*u*(3-2*u);
+    cerca.visible=u<1;
+  };
+};
+
 // ---------- la calle del festival ----------
 const street = (st, sc, L) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh = E.mesh;
   const pave = cv(512, 512, (c, W, H) => { c.fillStyle = '#7d7368'; c.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 64) for (let x = -(y / 64 % 2) * 48; x < W; x += 96) { const s = rnd(-10, 10); c.fillStyle = `hsl(28,${rnd(6, 12)}%,${50 + s}%)`; c.fillRect(x + 3, y + 3, 90, 58); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x + 6, y + 6, 84, 6); } });
@@ -177,11 +269,7 @@ const street = (st, sc, L) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh =
   // puestos del festival y farolitos a lo largo (atrás de la calle)
   if (FX2) { const cols = [0xe0392b, 0x2b8ad6, 0xf0a020, 0x3aa65a, 0xd94f9a, 0x8a5ad6]; for (let x = -12, k = 0; x < L + 26; x += 7.5, k++) { const s = FX2.stall(cols[k % cols.length]); s.scale.setScalar(1.55); s.position.set(x + rnd(-.6, .6), 0, -12.2); sc.add(s); }
     for (let x = -8, k = 0; x < L + 24; x += 9, k++) { const p = mesh(new TH.CylinderGeometry(.07, .09, 4.2, 8), E.M(0x4a3020, { roughness: .8 }), x, 2.1, -9.9); sc.add(p); const l = FX2.chochin(.34); l.position.set(x + .4, 3.6, -9.9); sc.add(l); const sw = rnd(0, 6); st.upd.push(t => { l.rotation.z = Math.sin(t * 1.8 + sw) * .08; }); } }
-  // gran torii de la meta (cruza toda la calle) y santuario detrás
-  const PT = G.FZ_PARTS; if (PT && PT.torii) { const t = PT.torii(3.2, 0xe23a2a); t.position.set(L + 1.2, 0, -2.5); t.rotation.y = Math.PI / 2; sc.add(t); }
-  if (FX2 && FX2.hall) { const h = FX2.hall({ w: 9, d: 6, post: 0xc8231c, roof: 0x34343c }); h.position.set(L + 16, 0, -2.5); h.rotation.y = -Math.PI / 2; h.scale.setScalar(1.3); sc.add(h); }
-  // línea de meta pintada y cuerda con shide sobre el torii
-  const fin = mesh(new TH.PlaneGeometry(.6, 13), E.M(0xffffff, { roughness: .6, emissive: 0xffe9a8, emissiveIntensity: .25 }), L, .02, -2.5, false); fin.rotation.x = -Math.PI / 2; sc.add(fin);
+  if (FX2 && FX2.hall) { const h = FX2.hall({ w: 9, d: 6, post: 0xc8231c, roof: 0x34343c }); h.position.set(L + 16, 0, -3); h.rotation.y = -Math.PI / 2; h.scale.setScalar(1.3); sc.add(h); }
   // marcas de distancia (piedras con número) cada 20 m
   for (let x = 20; x < L; x += 20) { const s = mesh(new TH.BoxGeometry(.35, .7, .35), E.M(0x8f8a80, { roughness: .95 }), x, .35, 4.2); sc.add(s); }
 };
@@ -204,7 +292,9 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
     const asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
     // cámara inicial (antes del paisaje, que la usa para saber dónde es «atrás»)
     st.camAt.set(4, 1.5, -2.5); st.camT.set(4, 9, 16); st.camP.copy(st.camT);
+    const arces = st.edicion==='e:mikoshi';
     street(st, sc, L);
+    const umbral=metaFestival(sc,L,LZ,arces);
     barrio(sc, L, tall);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'yuyake', { c: V3(L / 2, 0, -6), back: V3(0, 0, -1), follow: true, floorKind: 4, floorCol: '#7a7064', groundCol: 0x6f7a52, retex: false });
     // Cintas de la procesión. Cada tramo de 10 m termina en dos
@@ -234,16 +324,35 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
     const P = []; for (const tm of TM) for (let j = 0; j < tm.mem.length; j++) { const i = tm.mem[j], mon = await C.makeMon(S0.pl[i].c, 1.22); mon.userData.noFace = true; sc.add(mon); const c = G.FZ_CPU(S0.pl[i]);
       if (!c) G.FZ_EQ_INSIGNIA(mon, i, kt.col(tm.t));
       P[i] = { i, mon, tm, slot: j, cpu: c, wait: 0, rate: c ? [4.4, 5.4, 6.4][c - 1] * rnd(.94, 1.06) : 0 }; }
-    const place = (tm) => tm.mem.forEach((i, j) => {
+    // Una sombra compartida conserva el contacto con el adoquín al bajar
+    // el mikoshi, incluso cuando el ahorro ha desactivado las sombras del sol.
+    const sombra=cv(64,64,c=>{
+      const g=c.createRadialGradient(32,32,0,32,32,31);
+      g.addColorStop(0,'#291328aa'); g.addColorStop(.52,'#29132877'); g.addColorStop(1,'#29132800');
+      c.fillStyle=g; c.fillRect(0,0,64,64);
+    });
+    const plano=new TH.PlaneGeometry(1,1);
+    const tinta=new TH.MeshBasicMaterial({map:sombra,transparent:true,depthWrite:false});
+    const apoyo=(w,h)=>{
+      const m=E.mesh(plano,tinta,0,0,0,false);
+      m.rotation.x=-Math.PI/2; m.scale.set(w,h,1); sc.add(m);
+      return m;
+    };
+    for (const tm of TM) tm.sombra=apoyo(2.55,1.86);
+    for (const p of P) p.sombra=apoyo(1.14,.84);
+    const place = (tm, salida=0) => tm.mem.forEach((i, j) => {
       // El hombro interior queda bajo la vara. Dejar sitio a la cabeza.
       const p = P[i], dir = j === 0 ? 1 : -1;
-      p.mon.position.set(tm.x + dir * 1.48, 0, LZ[tm.t] + dir * .73);
+      p.mon.position.set(tm.x + dir * (1.48+.38*salida), 0, LZ[tm.t] + dir * (.73+.58*salida));
       p.mon.rotation.y = Math.PI / 2 - .14;
+      tm.sombra.position.set(tm.x,.025,LZ[tm.t]);
+      p.sombra.position.set(p.mon.position.x,.026,p.mon.position.z);
     });
-    TM.forEach(place);
+    TM.forEach(tm=>place(tm));
     // marcador: barra de avance con los dos mikoshi y el torii al final
-    const bar = document.createElement('div'); bar.className = 'fq-race'; bar.innerHTML = `<div class="fq-rtrack"><i class="fq-rgoal">鳥居</i>${[0, 1].map(t => `<b class="fq-rm t${t}" style="--c:${kt.col(t)}">${kt.kj(t)}</b>`).join('')}</div>`; document.getElementById('fzov').appendChild(bar); const mk = bar.querySelectorAll('.fq-rm');
-    // controles: un botón por persona; brilla el de quien le toca
+    const bar = document.createElement('div'); bar.className = 'fq-race'; bar.innerHTML = `<div class="fq-rtrack"><i class="fq-rgoal">Meta</i>${[0, 1].map(t => `<b class="fq-rm t${t}" style="--c:${kt.col(t)}">${kt.kj(t)}</b>`).join('')}</div>`; document.getElementById('fzov').appendChild(bar); const mk = bar.querySelectorAll('.fq-rm');
+    // Un marcador por pareja conserva las dos caras, incluso al relevarse
+    // muy rápido. El mismo orden se mantiene durante la animación de meta.
     // Mostrar en cada carril a quien le toca, incluso si juega con mando.
     const caras = TM.map(tm => tm.mem.map(i => {
       const cara = document.createElement('img'), pl = S0.pl[i];
@@ -252,14 +361,30 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       st.grada?.colocar(i,null,cara);
       return cara;
     }));
+    const medidores=TM.map(tm=>{
+      const pulso=document.createElement('i');
+      pulso.className=arces?'fq-cadena arces':'fq-cadena';
+      pulso.innerHTML='<i></i>'.repeat(4);
+      mk[tm.t].replaceChildren(...caras[tm.t],pulso);
+      return pulso;
+    });
     let reloj = 0;
     const pads = E.tapPads(S0.pl, (i) => tap(i), 'Espera');
-    const setTurn = () => TM.forEach(tm => tm.mem.forEach((i, j) => { if (tm.turn === j && mk[tm.t].firstChild !== caras[tm.t][j]) mk[tm.t].replaceChildren(caras[tm.t][j]);
-      const e = pads.el[i]; if (e) {
-      const ready = tm.turn === j && st._fzGo && !tm.done;
-      e.classList.toggle('fq-turn', ready);
-      e.querySelector('b').textContent = tm.done ? 'Meta' : ready ? (tm.racha % 4 === 3 ? '¡Impulso!' : '¡Ahora!') : 'Espera';
-    } }));
+    const setTurn = () => TM.forEach(tm => {
+      const pasos=tm.racha||0, medidor=medidores[tm.t];
+      if(medidor.dataset){
+        medidor.dataset.pasos=pasos ? String(1+(pasos-1)%4) : '0';
+        medidor.hidden=!st._fzGo;
+      }
+      tm.mem.forEach((i,j)=>{
+        const activo=tm.turn===j && st._fzGo && !tm.done;
+        caras[tm.t][j].classList?.toggle('turno',activo);
+        const e=pads.el[i];
+        if (!e) return;
+        e.classList.toggle('fq-turn',activo);
+        e.querySelector('b').textContent = tm.done ? 'Meta' : activo ? (pasos % 4 === 3 ? (arces?'¡Doble!':'¡Impulso!') : '¡Ahora!') : 'Espera';
+      });
+    });
     const tap = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (tm.done) return;
       // Rebote del mismo dedo, nunca se bloquea al compañero.
       if (tm.ultimo === i && reloj - tm.toque < .13) return;
@@ -267,14 +392,14 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       if (tm.mem.length < 2 || tm.turn === p.slot) { // ¡bien! empuja y le toca al compañero
         tm.racha = (tm.racha || 0) + 1;
         const impulso = tm.racha % 4 === 0;
-        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0) + (impulso ? ((st.edicion==='e:mikoshi') ? .64 : .32) : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
-        st.grada?.dar(tm.mem[tm.turn],impulso?'triunfo':'alegria');
+        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0) + (impulso ? (arces ? .64 : .32) : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
+        st.grada?.dar(i,impulso?'triunfo':'alegria');
         C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (impulso && reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           st.burst(V3(tm.x-1.9,.25,LZ[tm.t]), ['#fff1af','#ffb029',kt.col(tm.t)], 8, {spd:1.6,size:.22,life:380});
-          E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), '¡Wasshoi!', kt.col(tm.t));
+          E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), arces?'¡Doble impulso!':'¡Wasshoi!', kt.col(tm.t));
         } }
-      else { tm.racha = 0; st.grada?.dar(tm.mem[tm.turn],'pena'); tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
+      else { tm.racha = 0; st.grada?.dar(i,'pena'); tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff');
         } act(p.mon, 'hurt', .5); }
@@ -327,7 +452,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         const rest = p.wait - p.period;
         p.period = 0; p.wait = 0;
         if (tm.mem.length > 1 && Math.random() < [.06,.03,.012][p.cpu - 1]) {
-          tm.racha = 0; tm.v *= .6; tm.wob = 1;
+          tm.racha = 0; tm.v *= .6; tm.wob = 1; st.grada?.dar(p.i,'pena'); setTurn();
         } else tap(p.i);
         const next = P[tm.mem[tm.turn]];
         if (next && next.cpu) next.wait = rest;
@@ -335,6 +460,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       // cámara: de lado en horizontal (se ven las dos calles); en vertical, desde atrás siguiendo la carrera
       const asp = st.cam.aspect || 1.4, vertical = asp < .9;
       const lo = Math.min(TM[0].x,TM[1].x), hi = Math.max(TM[0].x,TM[1].x), mid = (lo+hi)/2;
+      umbral(hi,vertical);
       const objetivo = vertical ? lo : mid + 1.4;
       const giro = formato !== asp;
       formato = asp;
@@ -346,14 +472,14 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         tgt.set(camX.v-d*.04,1.2+d*.42,-3.1+d*.9);
       } else {
         // A ambos lados quedan las dos varas de los corredores rezagados.
-        const d = Math.max(10,5.3/(tf*asp)+2.8);
+        const d = Math.max(10,6.15/(tf*asp)+2.8);
         at.set(camX.v+3+Math.min(6,(hi-lo)*.42),1,-3);
         tgt.set(camX.v-d*.81,1.5+d*.58,-3);
       }
       st.camAt.lerp(at, giro ? 1 : Math.min(1,dt*4));
       st.camT.copy(tgt); st.camP.lerp(tgt, giro ? 1 : Math.min(1,dt*3.2));
       if (giro) st._la?.copy(st.camAt);
-      TM.forEach((tm, j) => { mk[j].style.left = (Math.min(1, tm.x / L) * 92) + '%'; });
+      TM.forEach((tm, j) => { mk[j].style.left = 'calc(' + Math.min(1,tm.x/L)*100 + '% - ' + Math.min(1,tm.x/L)*18 + 'px)'; });
       return endAt ? t >= endAt : t >= D; });
     if (window._mkD?.TM === TM) delete window._mkD;
     st._fzGo = false; setTurn(); pads.off(); ck.rm();
@@ -362,10 +488,42 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       winT = a === b ? -1 : a > b ? 0 : 1;
     }
     kt.marca = marcaFinal(TM, winT);
+    bar.remove();
+    const inicio=TM.map(tm=>({y:tm.m.position.y,rx:tm.m.rotation.x,rz:tm.m.rotation.z}));
+    let celebran=false;
+    // Un paso hacia fuera despeja las varas antes del festejo. No mover
+    // el centro de cada mikoshi, que ya ha determinado la marca oficial.
+    const posar=seg=>{
+      const u=Math.min(1,seg/.38),v=Math.max(0,Math.min(1,(seg-.16)/.45));
+      const k=u*u*(3-2*u);
+      TM.forEach(tm=>{
+        place(tm,k);
+        const origen=inicio[tm.t];
+        tm.m.position.y=origen.y-(origen.y+.748)*v*v*(3-2*v);
+        tm.m.rotation.x=origen.rx*(1-k);tm.m.rotation.z=origen.rz*(1-k);
+        for(const i of tm.mem){
+          const p=P[i],o=p.mon;
+          const objetivo=Math.atan2(st.camP.x-o.position.x,st.camP.z-o.position.z);
+          let giro=objetivo-o.rotation.y;
+          giro=Math.atan2(Math.sin(giro),Math.cos(giro));
+          o.rotation.y+=giro*v*v*(3-2*v);
+        }
+      });
+      if(!celebran && seg>=.24){
+        celebran=true;
+        for(const p of P){
+          const gana=p.tm.t===winT;
+          act(p.mon,winT<0?'wave':gana?'cheer':'fall',gana?3:1.2);
+        }
+      }
+    };
+    TM.forEach(tm => {
+      tm.ring.visible=false;
+      const fin=tm.t===winT?'triunfo':winT<0?'atento':'pena';
+      tm.mem.forEach(i=>st.grada?.dar(i,fin));
+    });
     if (winT < 0) {
-      P.forEach(p => act(p.mon, 'wave', 1));
-      await E.cierre(st, [], 1150); bar.remove(); return { win: -1 };
+      await E.cierre(st, [], 1150,posar); return { win: -1 };
     }
-    TM[winT].mem.forEach(i => act(P[i].mon, 'cheer', 3)); TM[1 - winT].mem.forEach(i => act(P[i].mon, 'fall', 1.2));
-    await E.cierre(st, TM[winT].mem.map(i => P[i].mon), 1150); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
+    await E.cierre(st, TM[winT].mem.map(i => P[i].mon), 1150,posar); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
 })();

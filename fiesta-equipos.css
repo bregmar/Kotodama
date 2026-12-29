@@ -85,13 +85,23 @@
 .fz-pad.tap.fq-turn{box-shadow:0 0 0 6px #fff,0 0 26px 8px var(--c)!important;animation:fqTurn .5s ease-in-out infinite alternate}
 @keyframes fqTurn{to{filter:brightness(1.25)}}
 /* barra de carrera (mikoshi): dos marcadores del color del equipo y el torii al final */
-.fq-race{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);width:min(56vw,520px);z-index:5;pointer-events:none}
+.fq-race{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 101px);transform:translateX(-50%);width:min(56vw,520px);z-index:5;pointer-events:none}
 .fq-rtrack{position:relative;height:14px;border-radius:99px;background:linear-gradient(#2a1a10,#4a3020);border:2px solid #ffd25a;box-shadow:0 3px 0 #0007,inset 0 2px 4px #0008}
-.fq-rgoal{position:absolute;right:-8px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(#ff5a4a,#b0161a);border:2px solid #ffe7a0;color:#fff;font:900 11px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-style:normal;box-shadow:0 2px 0 #0007}
-.fq-rm{position:absolute;top:50%;left:0;display:grid;place-items:center;width:28px;height:28px;margin-left:-6px;transform:translateY(-50%);border-radius:50%;background:var(--c);border:2px solid #fff;color:#fff;font:900 14px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;box-shadow:0 2px 0 #0007,0 0 10px var(--c);transition:left .12s linear}
-.fq-rm.t1{top:calc(50% + 16px)}.fq-rm.t0{top:calc(50% - 16px)}
+.fq-rgoal{position:absolute;right:-52px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:radial-gradient(#ff5a4a,#b0161a);border:2px solid #ffe7a0;color:#fff;font:900 12px/1 system-ui;font-style:normal;box-shadow:0 2px 0 #0007}
+.fq-rm{--d:clamp(27px,4vmin,38px);position:absolute;left:0;display:flex;justify-content:center;align-items:center;gap:3px;padding:2px 5px;height:calc(var(--d) + 8px);box-sizing:border-box;transform:translate(-50%,-50%);border-radius:99px;background:linear-gradient(#482842,#1d132d);border:2px solid var(--c);box-shadow:0 2px 0 #0006;transition:left .1s linear}
+.fq-rm.t1{top:calc(50% - var(--d)*.5 - 10px)}
+.fq-rm.t0{top:calc(50% + var(--d)*.5 + 10px)}
+#fzov .fq-rm img {width:var(--d);height:var(--d);object-fit:contain;min-height:0;transition:filter .14s ease}
+#fzov .fq-rm .turno {filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #ffbe26)}
+.fq-cadena{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px}
+.fq-cadena[hidden]{display:none}
+.fq-cadena i{height:7px;width:7px;transform:rotate(45deg);background:#927489;border-radius:2px}
+.fq-cadena.arces i{width:10px;height:10px;transform:none;clip-path:polygon(50% 0,64% 36%,89% 18%,81% 52%,100% 52%,80% 76%,55% 80%,55% 100%,45% 100%,45% 80%,20% 76%,0 52%,19% 52%,11% 18%,36% 36%)}
+.fq-cadena[data-pasos="1"] i:first-child,.fq-cadena[data-pasos="2"] i:nth-child(-n+2),.fq-cadena[data-pasos="3"] i:not(:last-child),.fq-cadena[data-pasos="4"] i{background:#ffda51}
+.fq-cadena[data-pasos="4"]{filter:drop-shadow(0 0 3px #ff9718)}
 @media (max-height:500px) and (min-aspect-ratio:3/2){.fq-score{left:auto;right:10px;transform:none}}
-@media (max-width:600px){.fq-race{width:74vw;top:calc(env(safe-area-inset-top) + 116px)}.fq-score{left:auto;right:10px;transform:none}}
+@media(max-height:500px) and (orientation:landscape){.fq-race{top:calc(env(safe-area-inset-top) + 77px);width:48vw}.fq-rm{--d:23px}}
+@media (max-width:600px){.fq-race{width:calc(100vw - 134px);top:calc(env(safe-area-inset-top) + 140px)}.fq-score{left:auto;right:10px;transform:none}}
 
 /* Kemari. Los pases y las rachas dejan libre el mando del borde superior. */
 #fzov .fq-score.fq-kemari{inset:calc(env(safe-area-inset-top) + 56px) calc(env(safe-area-inset-right) + 12px) auto auto;transform:none;display:grid;gap:6px}
@@ -133,7 +143,7 @@
   box-shadow:0 0 0 2px var(--borde),0 3px 0 3px #171632;
   text-shadow:0 1px 2px #151432; pointer-events:none;
 }
-#fzov .fq-rm img { width:100%; height:100%; min-height:0; object-fit:contain; border-radius:50% }
+
 #fzov .fz-pad[data-mari="tomado"] { filter:saturate(.75); outline:3px solid #abffe3 }
 @media (prefers-reduced-motion:no-preference) {
   #fzov .fz-spush:is([data-fase="ya"],[data-fase="peligro"]) small { animation:fqAviso .24s ease-out }
