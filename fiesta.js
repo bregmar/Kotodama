@@ -1616,6 +1616,7 @@ class Stage {
     return true;
   }
   margen(s, fase) {
+    if(!this.dead&&typeof G!=='undefined')G.FZ_MANDO?.anotar?.(s,fase==='tablero'?1:fase==='previa'?2:5);
     if (this.dead || !this.movil || !this.r?.info?.memory || s?.test || !s?.round) return;
     try {
       if (localStorage.kFzMargen==='0') return;
@@ -3824,8 +3825,9 @@ const soltarMini = st => {
 const minOn = (on, M, practica=false) => {
   const st = S?.st;
   if (!st || (on && st.dead)) return;
-  if (!on) soltarMini(st);
+  if (!on) { soltarMini(st); G.FZ_MANDO?.anotar?.(S,4); }
   else {
+    G.FZ_MANDO?.anotar?.(S,3);
     st._upd0 = new Set(st.upd);
     st.mandoPrevio = G._gpOwn;
     st.cierresMini = new Set();
@@ -5497,12 +5499,13 @@ const final = async () => {
     try { G.FZ_ALBUM?.puestos(S); G.FZ_ALBUM?.mostrar(S,o,cutImg); }
     catch(e) { console.warn('Álbum familiar',e); }
   }
+  G.FZ_MANDO?.anotar?.(S,6,1);
   await new Promise(r => $('#ok', o).onclick = r); o.remove(); G.FZ_FINAL && G.FZ_FINAL.end();
   const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else toMenu(); }; next();
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
 const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
-const leave = () => { if (!S) return; G.FZ_LEYENDAS?.limpiar?.(S); soltarMini(S.st); G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
+const leave = () => { if (!S) return; G.FZ_MANDO?.anotar?.(S,null,2); G.FZ_LEYENDAS?.limpiar?.(S); soltarMini(S.st); G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
@@ -5529,6 +5532,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null, rec = null
   let st; try { st = new Stage($('#fzst'), !!res?.ligero || (!!rec && !!K.partidas?.interrumpida?.(rec) && localStorage.kFzMargen !== '0')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
   S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; st.calm = () => S && S.st === st && st.s === S.board && !G.FZ_CURM && !st.render2; buildBoard(st, S); try { const c0 = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length || 1); st.look(c0, 34, 26); st.camP.copy(st.camT); st.camAt.copy(c0); } catch (e) { } /* mientras cargan los personajes, la cámara mira el mapa desde arriba (antes se iba al centro y atravesaba techos y personajes) */ try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); try { G.FZ_MARCAS && G.FZ_MARCAS(st, S); } catch (e) { console.warn('marcas', e); } G.FZ_MECA && G.FZ_MECA.setup(st, S); try { G.FZ_HOJU && G.FZ_HOJU.setup(st, S); } catch (e) { console.warn('hoju', e); } try { S.lobby = !test && G.FZ_SALIDA ? G.FZ_SALIDA.build(st, S, S.pl.map((p, i) => COLS[i])) : null; } catch (e) { console.warn('salida', e); S.lobby = null; } try { G.FZ_CESPED && G.FZ_CESPED(st, S); } catch (e) { console.warn('cesped', e); } if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt); if (res) fzRestore(res); S.pl.forEach(p => { p.out = S.lobby && (res ? p.out && p.pos === S.startAt : 1) ? 1 : 0; });
   K.partidas?.inicio?.('fz', S, rec);
+  G.FZ_MANDO?.comenzar?.(S,!!res||!!rec);
   for (const [i, p] of S.pl.entries()) {
     p.obj = await makeMon(p.c, 1.4);
     const ficha = p.obj.userData;
