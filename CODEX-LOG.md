@@ -144,6 +144,12 @@ Los compañeros y rivales se buscan con la mirada durante los diálogos. En los 
 
 14 pruebas de regresión, escenas en Chromium con WebGL y muestras de sonido de antes y después. Se revisaron diálogos, vestuario y seis celebraciones. Pendiente contrastar las reacciones vocales sintetizadas y los gestos en una partida en familia en iOS.
 
+## 2026-12-29 · [PR #924](https://github.com/bregmar/Kotodama/pull/924) · Fiesta · Primer gesto en los 82 formatos y marcas para los 43 de grupo
+
+La guía usa el dibujo de cada control y resume la primera acción. Las salidas comunes retiran la pista al dar la señal. Ahora se ve también el valor del blanco al bonificar una pareja de shuriken, el coste real de un corte anulado y los metros o centésimas al volar en carpa.
+
+Los cinco programas de prueba pasaron, incluidas 750 secuencias de corte y 120 partidas de shuriken. Chromium resolvió las 410 combinaciones de catálogo y entrada. Quedan comprobaciones familiares de comprensión y lectura en dispositivos físicos. Comparativas en docs/revision/fiesta-mando457.
+
 ## 2026-12-29 · [PR #915](https://github.com/bregmar/Kotodama/pull/915) · Fiesta · Shuriken de luna y shuriken por parejas
 
 Dos retos de puntería originales, en grupo o dos contra dos, con rachas, puntuación y una demostración propia.

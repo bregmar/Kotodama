@@ -4645,6 +4645,7 @@ const countdown = async (mode) => {
   </svg>`;
   drum.innerHTML = nube + nube + '<div class="fz-taiko"><b></b></div><span aria-hidden="true"><i></i><i></i><i></i></span>';
   const face = drum.querySelector('b'), lamps = drum.querySelectorAll('i');
+  if (!short && G.FZ_PRIMER_GESTO) drum.insertAdjacentHTML('beforeend', G.FZ_PRIMER_GESTO(G.FZ_CURM));
   ov.appendChild(drum);
   try {
     for (let n = short ? 1 : 3; n >= 0; n--) {

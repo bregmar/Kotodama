@@ -283,7 +283,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-taiko b{display:block;position:relative;transform:translateY(-.017em) rotate(-5deg);font:800 .84em/1 "Baloo 2",system-ui,sans-serif;color:#fffdf0;white-space:nowrap;-webkit-text-stroke:.07em #401530;paint-order:stroke fill;text-shadow:0 .045em #ffd583,0 .077em #401530}
 .fz-taiko b span{display:block;animation:fzLatido .35s both}
 .fz-salida>span{box-sizing:border-box;position:absolute;left:19%;bottom:-8%;width:62%;border-radius:1em;display:flex;justify-content:space-evenly;padding:.018em 0}
-.fz-salida i{border-radius:50%;width:.113em;height:.113em;background:#442044;border:.016em solid #251942}
+.fz-salida>span>i{border-radius:50%;width:.113em;height:.113em;background:#442044;border:.016em solid #251942}
 .fz-salida i.on{background:radial-gradient(circle at 33% 30%,#fff 14%,#fff582 20%,#ffb20d 75%);animation:fzLatido .28s both}
 .fz-salida.ya{top:max(18%,calc(env(safe-area-inset-top) + .43em));width:1.62em;height:.72em;color:#00ce94;animation:fzYa .6s both}
 .fz-salida.ya .fz-taiko{border-radius:.42em}
