@@ -12,6 +12,7 @@ Neko tantea dos veces con la pata. Kappa compensa el peso del plato y ayuda con 
 - `fiesta-feria.js`, `fiesta-nara.js` y `fiesta.js` distinguen las compras de las penalizaciones en el puesto de la feria, las galletas de Nara, la tienda y el goshuin. Se conservan precios y saldos.
 - `tools/fiesta-reparto460.js` comprueba los gestos y el paso de la expresión a la malla.
 - `tools/fiesta-sandalias460.js` mide la separación entre las suelas de Tengu y Samurái en sus propios modelos.
+- `tools/fiesta-nidos456.js` verifica que solo se celebre la compra que se ha realizado, incluso al aplicar el descuento del compañero.
 
 ## Comparación visual
 
