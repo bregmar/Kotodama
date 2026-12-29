@@ -2155,6 +2155,7 @@ class Stage {
   dispose() {
     if (this.dead) return;
     this.neo?.cerrar();
+    this.finZona?.();
     this.finCielo?.();
     this.finTravesia?.();
     this.finFeria?.();
@@ -3333,7 +3334,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
-    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 && !G.FZ_SORA?.activo(S,i) ? async () => {
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}` : '¡Golpea!', d === 0 && !G.FZ_SORA?.activo(S,i) && !G.FZ_ZONAS?.activo(S) ? async () => {
       const st = S.st;
       await mapPeek(i);
       if (S && S.st === st) plano = planoDado(i, nd, slow);
@@ -4654,6 +4655,10 @@ const jugarTurno = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S?.pl[i]===p && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   G.FZ_CUENTOS?.montar?.(S,i);
+  if(G.FZ_ZONAS?.activo(S)){
+    await G.FZ_ZONAS.turno({...soraA(),diceAway},i);
+    return;
+  }
   if(G.FZ_SORA?.activo(S,i)){
     await G.FZ_PASAJES?.turno(i,mecA());
     if(S?.pl[i]===p)await G.FZ_SORA.turno(soraA(),i);

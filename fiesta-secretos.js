@@ -158,7 +158,7 @@ async function ronda({S}){
   let escena;
   try{
     const f=iniciar(S);
-    if(!f||!vivo(S))return;
+    if(!f||!vivo(S)||G.FZ_ZONAS?.iniciar(S))return;
     const c=contexto(S,S.ord?.[0]??0,0);
     escena=teatro(c,f);
     await escena?.ver('entrada',{titulo:f.titulo,texto:f.entrada||f.pista},3200);
@@ -193,5 +193,5 @@ async function turno(A,i,n,antes=false){
   finally{escena?.cerrar();ocupados.delete(S);}
   return efecto;
 }
-G.FZ_SECRETOS={ronda,evento,recordar,turno,cerrar:S=>escenas.get(S)?.(),sustituye:S=>!!activo(S)?.sustituye,pista:S=>ficha(S)?.pista};
+G.FZ_SECRETOS={ronda,evento,recordar,turno,cerrar:S=>escenas.get(S)?.(),sustituye:S=>!!activo(S)?.sustituye||!!G.FZ_ZONAS?.activo(S),pista:S=>ficha(S)?.pista};
 })();
