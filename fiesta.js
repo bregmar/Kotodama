@@ -147,6 +147,11 @@ PJ.samurai = 'Samurái'; PJ_OWNER.samurai = 'daniel'; // el samurái de Daniel (
 const PJ_READY = G.FZ_PJ_READY || ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu', 'geisha'];
 const pjPrac = (Q) => { try { return AR().prac(Q) || 0; } catch (e) { return (Q.stats && Q.stats.prac) || 0; } };
 const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k]) => pjHas(Q, k)).map(x => x[0]));
+// Mario 2026-12-29: la voz robótica del aparato leyendo historias no es agradable. Se narra solo con una voz natural
+// (Azure con clave o la voz de claude.ai); sin ella, el texto se lee en pantalla.
+const narraBien = () => { try { return !!((K.cap && K.cap.tts && K.state.settings.voice !== 'device') || (K.azureReady && K.azureReady())); } catch (e) { return false; } };
+const narraLang = () => (document.documentElement.lang || '').startsWith('en') ? 'en-US' : 'es-MX';
+G.FZ_NARRA = narraBien;
 const PJ_STORY = {
   inoshishi: ['猪', 'El inoshishi es el jabalí, uno de los 12 animales del zodiaco japonés. Es valiente, fuerte y siempre corre derecho hacia su meta sin rendirse: en japonés, «choto-mōshin» (猪突猛進) significa lanzarse con todas tus fuerzas como un jabalí. Es el mensajero de Marishiten, la diosa que protegía a los samuráis. En Kioto, el santuario Goō-jinja tiene jabalíes guardianes en lugar de komainu, y la gente va ahí a pedir piernas fuertes y sanas. Este pequeño guardián lleva el haori blanco del santuario y un amuleto dorado.'],
   kitsune: ['狐', 'Los zorros kitsune son los mensajeros de Inari, el dios del arroz y de la buena cosecha. En los santuarios de Inari, como Fushimi Inari en Kioto, hay miles de estatuas de zorros bajo túneles de torii rojos. Se dice que cuanto más sabio es un kitsune, más colas le salen: ¡hasta nueve! Les encanta el tofu frito, por eso el sushi envuelto en tofu se llama inari-zushi.'],
@@ -170,7 +175,7 @@ const PJ_STORY = {
 const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!st) return res(true);
   const o = ovl(`<div class="modal fz-story"><img src="${pjImg(k)}" alt=""><h3>${esc(name || PJ[k])} <span class="jp">${st[0]}</span></h3><p>${esc(st[1])}</p><div class="row"><button class="btn ghost" id="no">↩️ Ver otro</button><button class="btn" id="si">¡Lo elijo! ✨</button></div></div>`);
   try { tone(660, 0, .12, 'sine', .1); tone(990, .1, .2, 'triangle', .08); } catch (e) {}
-  try { K.speak && K.speak(st[1], 'es'); } catch (e) {}
+  try { if (narraBien()) K.speak && K.speak(st[1], narraLang()); } catch (e) {}
   const end = (v) => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
 // Siluetas renderizadas contra transparencia real. El blanco del pelo
@@ -6277,7 +6282,7 @@ const csStage = (host) => {
   const root = new TH.Group(), pose = new TH.Group(); s.add(root); root.add(pose);
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = null, t0 = performance.now(), prev = t0, dead = false;
-  let start = 0, greetAt = 0, style = '', yaw = 0, tilt = 0, lift = 0, turn = 0;
+  let holaAt = 0, start = 0, greetAt = 0, style = '', yaw = 0, tilt = 0, lift = 0, turn = 0;
   const visits = new Map();
   let firma = null, entrada = 0, victoria = null, cancelar = null;
   const suave = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
@@ -6314,6 +6319,11 @@ const csStage = (host) => {
     greetAt = 0;
     if (!cur) return;
     const u = cur.userData;
+    // Mario 2026-12-29: al ir eligiendo, la voz «hablaba como loro». Al pasar por un personaje solo murmura algo corto
+    // (y como mucho una vez cada 1.8 s entre todos); «Good choice!» / «¡Buena elección!» solo al confirmarlo.
+    if (K.VOZ && u.pj) { const ahora = performance.now();
+      if (confirm) K.VOZ.say(u.pj, 'elige', { cut: true });
+      else if (ahora - holaAt > 1800) { holaAt = ahora; K.VOZ.say(u.pj, 'visita', { cut: true }); } }
     if (confirm && retrato && !reduce) victoria = performance.now();
     firma = PX?.firma ? performance.now() : null;
     if (firma != null && (u.pj === 'neko' || u.pj === 'inoshishi') && !confirm) {
@@ -6458,7 +6468,6 @@ const csStage = (host) => {
         m.position.set(0,.22,-.02);
         m.userData.snap(1 / 60);
       }
-      if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true });
       greetAt = performance.now() + 300; return m; },
     act: n => n === 'cheer' ? greet(n, true) : cur && act(cur, n, 3),
     // La cortinilla antes tapaba el gesto en su primer cuadro. Bloquear sólo
@@ -6535,8 +6544,7 @@ const fiestaMain = async (P, how, test = null) => {
   const slotLbl = (s, i) => s.kind === 'human' ? (s.dev ? SI('tel', '📱') + ' ' : '') + esc(K.state.profiles[s.pid].name) : s.kind === 'cpu' ? (G.FZ_SEL ? '' : '🤖 ') + 'Compu' : 'Nadie';
   const say = (k) => { const stt = PJ_STORY[k]; const b = $('.fz-cstory', ov); if (!b) return; if (!stt) { b.innerHTML = ''; b.hidden = true; return; } b.hidden = false; b.innerHTML = `<b>${SI('rollo', '📜')} ${esc(PJ[k])} <span class="jp">${stt[0]}</span></b><p>${esc(stt[1])}</p><button class="fz-say2" title="Escuchar">${SI('voz', '🔊')}</button>`;
     G.FZ_SEL?.lectura?.(b);
-    $('.fz-say2', b).onclick = () => { try { K.hush && K.hush(); K.speak && K.speak(stt[1], 'es'); } catch (e) {} };
-    try { K.hush && K.hush(); K.speak && K.speak(stt[1], 'es'); } catch (e) {} };
+    const bt = $('.fz-say2', b); if (!narraBien()) bt.remove(); else bt.onclick = () => { try { K.hush && K.hush(); K.speak && K.speak(stt[1], narraLang()); } catch (e) {} }; };
   const pickFx = (c) => { const sg = c.pj && SIG[c.pj]; burstFx($('.fz-cs3d', ov), sg ? sg[1] : '✨'); tone(520, 0, .1, 'sine', .08, 780); tone(780, .08, .18, 'triangle', .07, 1170); tone(1170, .18, .25, 'sine', .05); };
   const opens = (Q) => pjOpen(Q).concat(Object.keys(PJ_OWNER).filter(k => PJ[k] && !pjOpen(Q).includes(k) && (PJ_OWNER[k] === Q.id || !resv(k, Q.id))));
   const takenFor = (Q, u) => { const h = humans().find(([s]) => s.pid !== Q.id && chosen[s.pid] === u); return h ? COLS[h[1]] : null; };
