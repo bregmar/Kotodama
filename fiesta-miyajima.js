@@ -202,13 +202,161 @@ function paz(s){
 // Las coordenadas del torii son las mismas para el agua, el modelo y la salida.
 // Proyectar la silueta en el plano del mar evita una segunda pasada de reflejo.
 const puerta=[3.65,0,6.4];
+// Cinco piedras a ras de la arena. El bajío y el paso por el torii comparten
+// altura, de modo que los pies tocan cada roca incluso al volver de la pausa.
+function bajamar(s,ligero){
+  const H=T(),raiz=poner(s,grupo(),3.65,0,0);
+  raiz.name='Bajamar · Itsukushima';
+  const suelo=B(),pasos=[[0,.55,3.58],[-.18,.29,4.28],[-.44,.19,5.23],[-.49,.15,6.32],[-.31,.14,7.44]];
+  const piedra=[0x968881,0xc69479,0xf0cfa6,0xfbe5b2];
+  for(const [j,[x,y,z]] of pasos.entries()){
+    const giro=sin(j*3.71)*.27;
+    for(const [l,d] of [[0,1],[1,.96],[2,.91]]){
+      suelo.add('tcyl',x,y-.3+l*.104,z,1.68*d,.21,1.23*d,piedra[l],giro);
+    }
+    for(const a of [-1,1]){
+      suelo.add('box',x+.44*a,y+.017,z,.082,.018,.15,0xfff4cd,pi/4);
+      suelo.add('box',x+.44*a,y+.032,z,.035,.012,.075,0xbf7434,pi/4);
+    }
+  }
+  // Arena estriada, bordes de roca húmeda y conchas de abanico acanaladas.
+  const v=[],col=[],rgb=new H.Color();
+  function tri(a,b,c,tinta){
+    v.push(...a,...b,...c);rgb.set(tinta);
+    for(let j=0;j<3;j++)col.push(rgb.r,rgb.g,rgb.b);
+  }
+  for(let j=0;j<44;j++){
+    const zona=(j,u)=>{
+      const z=2.2+j*.162;
+      const x=sin(.9*z)*.11+u*(1.44+.25*sin(z*1.7)+.09*sin(z*6.7));
+      return [x,.061-.34*u*u+.014*cos(14*z+8*u),z];
+    };
+    for(let a=-8;a<8;a++){
+      const p=zona(j,a/8),q=zona(j+1,a/8),r=zona(j,(a+1)/8),w=zona(j+1,(a+1)/8);
+      const fila=Math.abs(a+.5);
+      const color=fila>6?0x8b897d:fila>4?0xc79a70:[0xf3cc8c,0xecc18b,0xeabe83,0xeec58c][j%4];
+      tri(p,q,r,color);tri(q,r,w,color);
+    }
+  }
+  for(let j=0;j<(ligero?8:22);j++){
+    const lado=j%2?1:-1,z=3.23+.219*j+.104*sin(8*j),x=lado*(.73+.3*sin(j*8)*sin(j*8));
+    const y=.089-.32*(x-.11*sin(.9*z))**2/(1.44+.25*sin(z*1.7)+.09*sin(z*6.7))**2;
+    const a=j*2.67;
+    if(j%3){
+      const c=[x,y,z];
+      function costilla(i){
+        const r=(i%2?.159:.141)*(1-.012*(i-6)**2);
+        return [x+r*cos(a+.143*i),y+(i%2?.052:.025),z+r*sin(a+.143*i)];
+      }
+      for(let i=0;i<12;i++)tri(c,costilla(i),costilla(i+1),i%2?0xffdcba:0xec8465);
+    }else{
+      for(let i=0;i<5;i++){
+        const r=a+1.2566*i;
+        tri([x,y+.035,z],[x+.21*cos(r),y,z+.21*sin(r)],[x+.077*cos(r+.59),y,z+.077*sin(r+.59)],0xff9368);
+        tri([x,y+.035,z],[x+.21*cos(r),y,z+.21*sin(r)],[x+.077*cos(r-.59),y,z+.077*sin(r-.59)],0xce4736);
+      }
+    }
+  }
+  const arena=new H.BufferGeometry();
+  arena.setAttribute('position',new H.Float32BufferAttribute(v,3));
+  arena.setAttribute('color',new H.Float32BufferAttribute(col,3));
+  arena.computeVertexNormals();
+  raiz.add(new H.Mesh(arena,new H.MeshBasicMaterial({vertexColors:true,side:H.DoubleSide})));
+  poner(raiz,malla(suelo),0,0,0);
+  // Cofre de laca azul noche con bisagra, listones de latón y cierre en flor.
+  const cofre=poner(raiz,grupo(),.77,.04,6.48),base=B(),tapa=B();
+  cofre.rotation.y=-.21;
+  const marino=0x173b52,bronce=0xb46a25;
+  base.add('box',0,.295,0,1.06,.54,.75,marino);
+  base.add('box',0,.58,0,1.14,.09,.83,oro);
+  base.add('box',0,.63,0,.92,.036,.63,0x813457);
+  base.add('box',0,.077,0,1.16,.105,.82,bronce);
+  for(const h of [-1,1]){
+    base.add('box',h*.397,.32,0,.077,.45,.78,oro);
+    for(const y of [.17,.47])base.add('box',h*.397,y,.403,.042,.042,.032,bronce,0,0,.785);
+  }
+  for(let j=0;j<6;j++){
+    const a=j*pi/3;
+    base.add(hoja(),.087*cos(a),.38+.087*sin(a),.392,.13,.138,.063,oro,0,pi/2,a);
+  }
+  base.add('box',0,.38,.408,.09,.09,.047,0xf45532,0,0,pi/4);
+  for(let j=-5;j<=5;j++){
+    const z=.39+.075*j,y=.054+.176*cos(j*.275);
+    tapa.add('box',0,y,z,1.067,.11,.101,j%2?0x227284:marino,0,j*.101);
+    for(const h of [-1,1])tapa.add('box',.397*h,y+.068,z,.076,.055,.109,oro,0,j*.101);
+  }
+  tapa.add('box',0,.055,.39,1.13,.112,.828,bronce);
+  poner(cofre,malla(base),0,0,0);
+  const bisagra=poner(cofre,malla(tapa),0,.61,-.392);
+  // La joya es un magatama hueco. Su silueta se obtiene de una espiral
+  // gruesa cuyo extremo afilado se estrecha sobre ocho caras pulidas.
+  const piedraJade=B();
+  // Anillos compartidos de sección variable para que las facetas conecten
+  // al girar, sin las tapas intermedias de una cadena de cilindros.
+  const jadePos=[],jadeColor=[],tono=new H.Color();
+  function veta(i,j){
+    const t=i/32,a=3.13-5.37*t,b=j*pi/4;
+    const r=.191*Math.min(1,sin(t*pi)*2.46)**.52*(1-.98*t*t);
+    return [(.222+r*cos(b))*cos(a),(.238+r*cos(b))*sin(a),r*sin(b)];
+  }
+  for(let i=0;i<32;i++)for(let j=0;j<8;j++){
+    const a=veta(i,j),b=veta(i,j+1),c=veta(i+1,j),d=veta(i+1,j+1);
+    tono.set([0x14bfa3,0x14daba,0x04aa9e,0x086679,0x006875,0x0d939f,0x218979,0x07998e][j]);
+    for(const v of [a,b,c,b,d,c]){
+      const k=1+.42*v[1]-.3*v[0];
+      jadePos.push(...v);jadeColor.push(tono.r*k,tono.g*k,tono.b*k);
+    }
+  }
+  const curvaJade=new H.BufferGeometry();
+  curvaJade.setAttribute('position',new H.Float32BufferAttribute(jadePos,3));
+  curvaJade.setAttribute('color',new H.Float32BufferAttribute(jadeColor,3));
+  piedraJade.addG(curvaJade);
+  piedraJade.add('tor',-.055,.229,.181,.136,.136,.136,oro);
+  piedraJade.add('cyl12',-.055,.229,.18,.116,.019,.116,0x0b565a,0,pi/2);
+  piedraJade.add('box',.164,.176,.171,.048,.106,.03,0xeafffc,0,0,.46);
+  const jade=poner(cofre,malla(piedraJade),0,.66,.09);
+  const brillo=B();
+  for(let i=0;i<10;i++){
+    const a=pi*i*.2;
+    brillo.add('box',.54*cos(a),.54*sin(a),0,i%2?.12:.21,.032,.029,i%2?0xffea74:0xfffadd,0,0,a);
+  }
+  const rayos=poner(cofre,malla(brillo),0,.68,0);
+  function descubrir(t){
+    raiz.visible=t>0;
+    raiz.position.y=-.88*(1-t);
+    cofre.visible=t>.63;
+    cofre.position.y=.04-.7*(1-t);
+  }
+  function abrir(t){
+    const u=Math.max(0,Math.min(1,(t-.28)/.6));
+    const k=u*u*(3-2*u);
+    bisagra.rotation.x=-1.94*Math.min(1,t*2.2);
+    jade.visible=rayos.visible=t>.28;
+    jade.scale.setScalar(.05+1.28*k);
+    jade.rotation.y=(1-k)*2*pi;
+    jade.position.y=rayos.position.y=.65+.88*k+.16*sin(u*pi);
+    rayos.rotation.z=.34*t;
+    rayos.scale.setScalar(k*(1+.28*sin(u*pi)));
+  }
+  descubrir(0);abrir(0);
+  return {pasos,descubrir,abrir};
+}
+function concederMarea(S,p){
+  if(p.tesoroMarea)return '';
+  p.tesoroMarea=true;
+  if(S.round>=S.rounds)return 'Magatama de Miyajima';
+  if(!p.abrigoRuta){p.abrigoRuta=true;return 'Magatama · Protege de la próxima roja';}
+  if(!p.impulsoRuta){p.impulsoRuta=true;return 'Magatama · +2 al próximo dado normal';}
+  return 'Magatama de Miyajima';
+}
+
 function mar(s){
-  const H=T(),atras={value:0},reloj={value:0},sitio={value:0};
+  const H=T(),atras={value:0},reloj={value:0},sitio={value:0},nivel={value:0};
   const agua=new H.ShaderMaterial({
-    uniforms:{atras,tiempo:reloj,vista:sitio,base:{value:punto(...puerta)}},
+    uniforms:{atras,nivel,tiempo:reloj,vista:sitio,base:{value:punto(...puerta)}},
     vertexShader:`varying vec3 mundo;
     void main(){mundo=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(mundo,1.);}`,
-    fragmentShader:`varying vec3 mundo;uniform float tiempo,vista,atras;uniform vec3 base;
+    fragmentShader:`varying vec3 mundo;uniform float tiempo,vista,atras,nivel;uniform vec3 base;
     void main(){
       vec2 p=mundo.xz; float t=tiempo;
       float a=sin(8.*p.y+sin(3.*p.x+t)+1.7*t)+.5*cos(17.*p.y+1.5*p.x-t*2.);
@@ -226,6 +374,14 @@ function mar(s){
       float olas=smoothstep(1.26,1.49,a)*smoothstep(-.1,.8,b);
       float sol=1.-smoothstep(0.,2.4,abs(p.x+7.+a));
       c+=vec3(.46,.42,.32)*(olas+sol*(.32+.24*a));
+      if(nivel>0.&&p.y>1.9&&p.y<9.7&&abs(p.x-base.x)<2.6){
+        float d=abs(p.x-base.x-.11*sin(.9*p.y));
+        float orilla=1.44+.25*sin(p.y*1.7)+.09*sin(p.y*6.7);
+        float cresta=d/orilla+.039*a;
+        float f=1.-smoothstep(.0,.16,abs(cresta-.76-.025*b));
+        float v=smoothstep(2.,3.,p.y)*(1.-smoothstep(8.35,9.38,p.y));
+        c=mix(c,vec3(.91,1.,.9),f*v*.88*smoothstep(.78,1.,nivel));
+      }
       gl_FragColor=vec4(c,1.);
     }`
   });
@@ -259,7 +415,7 @@ function mar(s){
   s.add(new H.Mesh(relieve,new H.MeshBasicMaterial({vertexColors:true,side:H.DoubleSide})));
   const sol=new H.Mesh(new H.SphereGeometry(3.2,20,16),new H.MeshBasicMaterial({color:0xffedb6}));
   poner(s,sol,-15,9,-24);
-  return {reloj,sitio,atras};
+  return {reloj,sitio,atras,bajar(t){nivel.value=t;m.position.y=-.15*t;}};
 }
 const muelle=[-3.7,.82,3.25], cruce=[-2.4,.82,1.05], arco=[-4.9,.82,-.45],
   galeria=[-7,.82,-1.63], pinar=[0,.82,-.95], escalinata=[1.88,.82,-2.54],
@@ -502,6 +658,7 @@ async function visitar(i,A){
     const posiciones=S.mec.isla||={};
     posiciones[i]={fase,rama,ronda:S.round};
   };
+  const conMarea=!!S.rounds&&!p.tesoroMarea&&localStorage.kFzMarea!=='0';
   const tarifa=G.FZ_PRECIO_SELLO(S,i),humano=A.human(i),quieto=calma();
   // Los guardados sin número de rondas pertenecen al recorrido antiguo
   // de una pasada. Ahí se conserva su precio y no se promete viaje extra.
@@ -732,34 +889,85 @@ async function visitar(i,A){
       rotulo('El altar de la grulla','Vuelve con '+precio+' fichas para pedir el sello');
       if(!await pase(1700,()=>{}))return true;
     }
-    rotulo('El torii de la marea','El portal se abre hacia Asakusa');
+    const bajio=conMarea?bajamar(mundo,st.ahorro||st.rescate):null;
+    rotulo('El torii de la marea',bajio?'La marea baja. ¡Hay algo bajo el arco!':'El portal se abre hacia Asakusa');
     if(!await pase(1300,t=>{
       mira(mix(-2.1,1.24,t),1.55,mix(-4,.88,t),8.3+t*10.7,4.6+t*7.4,0,9+t*7);
       crane.position.lerpVectors(guia,punto(soltar ? 2.45:4.58,2.52,6.4),t);
+      if(bajio)return;
       barco.position.x=mix(-3.7,3.65,t);barco.position.z=6.2+3*sin(t*pi)-1.45*t;
       barco.rotation.y=pi*(1-t);
     }))return true;
-    // Baja la cámara mientras el viajero llega al embarcadero. El dintel
-    // queda sobre su cara y el piloto se ve a través del arco, incluso en vertical.
-    giro(0);hablar('portal');
-    if(!await caminar(tramos[4].slice(0,2)))return true;
-    if(!await pase(840,t=>{
-      mira(mix(1.24,2.1,t),mix(1.55,1.86,t),mix(.88,3.28,t),19-6*t,12-9.95*t,0,16-3*t);
-    }))return true;
-    if(!await caminar(tramos[4].slice(2)))return true;
-    const embarque=obj.position.clone();
-    if(!await pase(540,t=>{
-      obj.position.lerpVectors(embarque,punto(3.65,.51,5.19),t);
-      obj.position.y+=1.06*sin(t*pi);
-    }))return true;
-    obj.position.set(0,.44,.44);barco.add(obj);obj.rotation.y=soltar ? .46:0;
-    animar=t=>{navegar(t,1);giro(t);};
-    campana();
-    if(!await pase(1900,t=>{
-      mira(mix(2.1,3.65,t),1.86,mix(3.28,7.1,t),13-t*5.6,2.05-.7*t,0,13-5*t);
-      barco.position.z=4.75+t*4.1;
-      panel.style.setProperty('--bruma',Math.max(0,3*t-2));
-    }))return true;
+    if(bajio){
+      if(!await caminar(tramos[4]))return true;
+      // La marea se aleja y deja a la vista la senda. El barco se queda
+      // en mar abierto, sin cruzar ni el puente ni los postes del torii.
+      const curva=t=>t*t*(3-2*t);
+      const vuelo=crane.position.clone();
+      if(!await pase(1543,t=>{
+        const k=curva(t);
+        mira(mix(1.24,3.65,k),mix(1.55,1.61,k),mix(.88,5.3,k),19-9.15*k,12-5.6*k,2.13*k,16-5*k);
+        agua.bajar(k);bajio.descubrir(k);
+        barco.position.y=.06-.15*k;
+        crane.position.lerpVectors(vuelo,punto(1.68,3.15,3.71),k);
+        crane.position.y+=.64*sin(k*pi);
+      }))return true;
+      const bajando=animar;
+      animar=t=>{bajando(t);barco.position.y-=.15;};
+      campana(698);
+      rotulo('La senda de nácar','Sigue las piedras hasta el cofre');
+      for(let j=0;j<4;j++){
+        const [x,y,z]=bajio.pasos[j],inicio=obj.position.clone(),fin=punto(3.65+x,y,z);
+        A.act(obj,'jump',.4);
+        if(!await pase(365,t=>{
+          const k=(j+curva(t))/4;
+          obj.position.lerpVectors(inicio,fin,t);obj.position.y+=.24*sin(t*pi);
+          mira(3.65,1.61-.58*k,5.3+k,9.85-5.74*k,6.4-4.48*k,2.13-2.13*k,11-6.44*k);
+        }))return true;
+        campana([523,622,784,932][j]);
+      }
+      const premio=concederMarea(S,p);
+      A.hud();A.act(obj,'cheer',1.35);
+      rotulo('Tesoro de la bajamar',premio);
+      if(!await pase(1427,t=>{
+        bajio.abrir(t);
+        const k=curva(t);
+        mira(3.65,1.03+.03*k,6.3,4.11-.52*k,1.92-.59*k,-.24*k,4.56-.68*k);
+      }))return true;
+      hablar('portal');campana(1046);
+      rotulo('Portal de Itsukushima','La grulla te acompaña de vuelta');
+      const origen=obj.position.clone();
+      A.act(obj,'run',1.54);
+      if(!await pase(1650,t=>{
+        const k=curva(t);
+        mira(3.65,1.06+.71*k,6.3+1.02*k,3.59+6.62*k,1.33+1.12*k,-.24+.24*k,3.88+6.1*k);
+        obj.position.set(mix(origen.x,3.65,k),mix(origen.y,.14,k),origen.z+1.46*k);
+        if(t>.46)giro(t);
+        panel.style.setProperty('--bruma',Math.max(0,4*t-3));
+      }))return true;
+    }else{
+      // Baja la cámara mientras el viajero llega al embarcadero. El dintel
+      // queda sobre su cara y el piloto se ve a través del arco, incluso en vertical.
+      giro(0);hablar('portal');
+      if(!await caminar(tramos[4].slice(0,2)))return true;
+      if(!await pase(840,t=>{
+        mira(mix(1.24,2.1,t),mix(1.55,1.86,t),mix(.88,3.28,t),19-6*t,12-9.95*t,0,16-3*t);
+      }))return true;
+      if(!await caminar(tramos[4].slice(2)))return true;
+      const embarque=obj.position.clone();
+      if(!await pase(540,t=>{
+        obj.position.lerpVectors(embarque,punto(3.65,.51,5.19),t);
+        obj.position.y+=1.06*sin(t*pi);
+      }))return true;
+      obj.position.set(0,.44,.44);barco.add(obj);obj.rotation.y=soltar ? .46:0;
+      animar=t=>{navegar(t,1);giro(t);};
+      campana();
+      if(!await pase(1900,t=>{
+        mira(mix(2.1,3.65,t),1.86,mix(3.28,7.1,t),13-t*5.6,2.05-.7*t,0,13-5*t);
+        barco.position.z=4.75+t*4.1;
+        panel.style.setProperty('--bruma',Math.max(0,3*t-2));
+      }))return true;
+    }
     if(viaje)delete S.mec.isla[i];
     restaurar();A.placeAll();A.focus(i);
     // Regresa por la misma casilla sin borrar el historial de la bifurcación.
@@ -779,5 +987,5 @@ async function visitar(i,A){
     return true;
   } finally{restaurar();}
 }
-G.FZ_MIYAJIMA={cruzar,activo,barca,canjear,aBordo};
+G.FZ_MIYAJIMA={cruzar,activo,barca,canjear,aBordo,marea:concederMarea};
 })();

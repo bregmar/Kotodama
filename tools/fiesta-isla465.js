@@ -5,7 +5,7 @@ const leer=f=>fs.readFileSync(require.resolve('../'+f+'.js'),'utf8');
 const T=new Function('window',leer('vendor/three')+';return window.THREE;')({});
 const G={FZ_PRECIO_SELLO:()=>20},K={games:G},store={};
 const win={THREE:T,matchMedia:()=>({matches:false})};
-let paneles=0,visitas=0,retirados=0;
+let paneles=0,visitas=0,retirados=0,bajamares=0;
 const doc={createElement:()=>({
   remove(){if(this.montado){this.montado=false;paneles--;}},
   classList:{add(){},remove(){}},style:{setProperty(){}},
@@ -21,6 +21,18 @@ function juego(turnos,saldo=20,rama=0,compra=1,cpu=false){
     st.render2?.({render(mundo,cam){
       assert.ok(cam.position.toArray().every(Number.isFinite));
       mundo.updateMatrixWorld();
+      const paso=mundo.getObjectByName('Bajamar · Itsukushima');
+      if(paso?.visible){
+        bajamares++;
+        let piezas=0;
+        paso.traverse(m=>{
+          if(m.geometry){
+            piezas++;
+            assert(m.geometry.attributes.position.count>0);
+          }
+        });
+        assert(piezas<=6);
+      }
       mundo.traverse(o=>{
         assert(o.matrixWorld.elements.every(Number.isFinite));
         for(const pieza of [o.geometry,o.material]){
@@ -102,6 +114,34 @@ function juego(turnos,saldo=20,rama=0,compra=1,cpu=false){
     assert.equal(S.mec.isla[0].fase,1);assert.equal(S.pl[0].f,20);
     store.kFzIsla='0';S.st.dead=false;
     assert.equal(await ruta.cruzar(0,A),false);assert(!ruta.activo(S,0));
+  }
+  delete store.kFzIsla;delete store.kFzCam;
+  assert(bajamares>0);
+  {
+    const {S,paso}=juego(10,20,1);
+    const p=S.pl[0];
+    for(const r of [1,2,3]){S.round=r;await paso();}
+    assert(p.tesoroMarea&&p.abrigoRuta);
+    assert.equal(p.f,5);
+    const guardado=JSON.parse(JSON.stringify({...p,obj:null}));
+    delete guardado.abrigoRuta;
+    assert.equal(ruta.marea(S,guardado),'');
+    assert(!guardado.abrigoRuta&&!guardado.impulsoRuta);
+    for(const final of [true,false])for(const abrigoRuta of [true,false]){
+      const q={abrigoRuta,lan:2,f:20};
+      S.round=final?S.rounds:3;
+      assert(ruta.marea(S,q));
+      assert.equal(q.f,20);assert.equal(q.lan,2);
+      assert.equal(!!q.impulsoRuta,!final&&abrigoRuta);
+      assert.equal(q.abrigoRuta,abrigoRuta||!final);
+    }
+  }
+  {
+    const {S,paso}=juego(1,20,1);
+    store.kFzMarea='0';const antes=bajamares;
+    await paso();delete store.kFzMarea;
+    assert.equal(antes,bajamares);
+    assert(!S.pl[0].tesoroMarea);
   }
   console.log('Miyajima OK · '+visitas+' entradas y reanudaciones · '+retirados+' recursos retirados · 1–3 turnos, dos viajeros, compras, CPU, cierre y ahorro');
 })().catch(e=>{console.error(e);process.exitCode=1;});
