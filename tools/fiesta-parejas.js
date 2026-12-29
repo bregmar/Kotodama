@@ -51,13 +51,21 @@ T.WebGLRenderer=class{
   render(scene,cam){
     scene.updateMatrixWorld(true);
     cam.updateMatrixWorld(true);
-    if(scene.children.length===5){
+    if(scene.children.length>=5){
       assert.equal(cam.aspect,920/500);
-      const [a,b]=scene.children.slice(-2);
-      assert(!a.matrixWorldAutoUpdate&&!b.matrixWorldAutoUpdate);
-      const x=a.getObjectByName('LeftHand').getWorldPosition(new T.Vector3());
-      const y=b.getObjectByName('RightHand').getWorldPosition(new T.Vector3());
-      compartidas.push(x.distanceTo(y));
+      const [a,b,c]=scene.children.slice(3);
+      assert(scene.children.slice(3).every(o=>!o.matrixWorldAutoUpdate));
+      const extremo=(obj,lado)=>{
+        const p=new T.Vector3();
+        if(obj.userData.flyer){
+          obj.userData.saludoDragon(p,new T.Vector3());
+          return p.applyMatrix4(obj.matrixWorld);
+        }
+        return obj.getObjectByName(lado+'Hand').getWorldPosition(p);
+      };
+      const x=extremo(a,'Left'),y=extremo(b,'Right');
+      if(c)compartidas.push(x.distanceTo(extremo(c,'Right')),y.distanceTo(extremo(c,'Left')));
+      else compartidas.push(x.distanceTo(y));
     }
     const obj=scene.children.at(-1);
     if (Math.abs(obj.getObjectByName('Head').quaternion.y)>.03)tomas++;
@@ -147,7 +155,7 @@ abrir(2);fallo=true;paso(633);assert(!panel.encuentro);salir();
 // vértice de contacto por mano para ejercitar la toma conjunta de los
 // esqueletos, bajo un ancestro girado y en una interrupción de render.
 fallo=false;
-for(const [j,lado] of [['0','Left'],['1','Right']]){
+for(const j of [0,1,2])for(const lado of ['Left','Right']){
   const o=p.pl[j].obj;
   const m=new T.Group(), palma=o.getObjectByName(lado+'Hand');
   m.isSkinnedMesh=true;
@@ -168,4 +176,27 @@ for(const interrupcion of [false,true]){
   fallo=false;salir();assert.equal(p.st.podio.cam.aspect,1);
 }
 assert.equal(compartidas.length,2);
+// El hocico y la segunda mano están a distintas profundidades. Unir
+// sólo sus coordenadas en pantalla no supera estas pruebas.
+const haku=p.pl[3].obj;
+const mesh=new T.Mesh(new T.BoxGeometry(.23,.31,1.2),new T.MeshBasicMaterial());
+haku.add(mesh);
+haku.userData.saludoDragon=(p,d)=>{
+  p.set(-.04,.28,.72);
+  d.set(.2,0,.79).normalize();
+};
+for(const [n,inicio] of [[3,0],[3,1],[2,2]]){
+  for(const interrupcion of [false,true]){
+    const antes=imagenes,puntos=compartidas.length;
+    abrir(n,inicio);fallo=interrupcion;
+    const tiempos=fallo?[623]:[605,710,881,1032];
+    for(const t of tiempos)paso(t);
+    assert.equal(imagenes,antes+(fallo?0:tiempos.length));
+    assert.equal(compartidas.length-puntos,(n-1)*tiempos.length);
+    for(const d of compartidas.slice(puntos))assert(d<=.009,'Se perdió el contacto en 3D '+d);
+    assert(p.pl.every(j=>j.obj.matrixWorldAutoUpdate));
+    fallo=false;salir();assert.equal(p.st.podio.cam.aspect,1);
+  }
+}
+assert.equal(cache,1);
 console.log('Celebraciones en pareja, trío y dos dragones, saludo, empate, salto, movimiento reducido y restauración de la escena correctos.');

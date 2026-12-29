@@ -96,6 +96,32 @@ for(const id of ids) for(const hz of [30,60,120]) {
   assert(!mira(dt,true).recibe);
 }
 assert.equal(gestos.size,ids.length);
+// Quien escucha reconoce el gesto de quien habla. Medir el desnivel de
+// los ojos reales, no el tamaño nominal de ambos modelos en la casilla.
+const dialogar=(recuerdo,dy)=>{
+  const {a,b,S,mira,eco}=escenario('neko');
+  G._fz=()=>S;
+  S.round=6;S.mec={caracter:[recuerdo,{}]};
+  b.rotation.y=Math.PI;
+  b.userData.ojosMundo=out=>b.getWorldPosition(out).add(new T.Vector3(0,.95+dy,0));
+  voz={k:'neko',evento:'turno'};
+  mira(.016,true);eco(.016,true);ahora+=320;
+  const r=mira(.016,true).recibe,e=eco(.016,true).recibe;
+  assert(r&&!r.escucha&&e?.escucha);
+  assert.equal(e.memoria,r.memoria);
+  delete G._fz;
+  return r;
+};
+const cerca=dialogar({parejas:[0,2]},-.68);
+const arriba=dialogar({parejas:[0,2]},.68);
+assert.equal(cerca.memoria,'alianza');
+assert(arriba.vistaY>cerca.vistaY+.09);
+assert(arriba.alto>cerca.alto);
+const rival=dialogar({cruces:[0,5]},.19);
+assert.equal(rival.memoria,'desafio');assert(rival.desafio>.43);
+assert.equal(dialogar({saldo:1,resurge:6},0).memoria,'respiro');
+assert.equal(dialogar({saldo:1,resurge:2},0).memoria,undefined);
+voz=null;
 assert(!G.FZ_ENCUENTRO(new T.Group(),'tanuki'));
 const dragon=escenario('hakuryu');
 dragon.a.userData.hold=true;

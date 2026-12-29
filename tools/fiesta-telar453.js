@@ -35,6 +35,13 @@ for(const id of [1,2,3,4])for(const pj of ids){
   if(id<3){
     estampas.add(pin.material.map);
     assert.equal(pin.geometry.attributes.position.count,343);
+    const {normal}=pin.geometry.attributes;
+    assert(normal.array.every(Number.isFinite));
+    for(let j=0;j<normal.count;j+=49){
+      const n=new T.Vector3().fromBufferAttribute(normal,j);
+      assert(Math.abs(n.length()-1)<.0001);
+      assert(n.equals(new T.Vector3().fromBufferAttribute(normal,j+48)),'Luz partida en la costura');
+    }
     assert(pin.geometry.attributes.uv.array.every(n=>n>=0&&n<=1));
     const sh={uniforms:{},vertexShader:'#include <begin_vertex>'};
     pin.material.onBeforeCompile(sh);

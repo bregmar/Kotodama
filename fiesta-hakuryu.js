@@ -46,7 +46,17 @@
     // reparte un punto en reposo (x,y,z) en «cabeza rígida» o «columna» (lo mismo de arriba, para las patas que se mueven)
     const dec = (x, y, z, i, D) => { const u = uOf(z); if (u < U0) { D.S[i] = -1; D.A[i] = z - zN; D.OX[i] = x - nx0; D.OY[i] = y - ny0; } else { const c = cAt(u); D.S[i] = (u - U0) / (1 - U0); D.A[i] = 0; D.OX[i] = x - c[0]; D.OY[i] = y - c[1]; } };
     let legs = null; try { legs = legW(pos, g.index ? g.index.array : null, n, z1, Lm); } catch (e) { console.warn('hakuryu patas', e); }
-    return { n, nor, S, A, OX, OY, Lm, idx: g.index, uv: g.attributes.uv, mat, snA, snY, pos, dec, legs };
+    // Medir la punta una vez para todas las instancias de la malla.
+    const nariz=[];
+    let punta=-Infinity;
+    for(let i=0;i<n;i++){
+      if(Math.abs(pos[i*3])>.027||Math.abs(pos[i*3+1]-.085)>.029)continue;
+      punta=Math.max(punta,pos[i*3+2]);
+    }
+    for(let i=0;i<n;i++){
+      if(Math.abs(pos[i*3])<.027&&Math.abs(pos[i*3+1]-.085)<.029&&pos[i*3+2]>punta-.014)nariz.push(i);
+    }
+    return { n, nariz, nor, S, A, OX, OY, Lm, idx: g.index, uv: g.attributes.uv, mat, snA, snY, pos, dec, legs };
   })());
 
   // ---------- patas: pesos suaves sobre la malla (como «calor de hueso») ----------
@@ -269,6 +279,19 @@
       centro.copy(W[0]).addScaledVector(frente, R.snA * sc * .74 * ws.x);
       centro.y += (R.snY + .05 * R.Lm) * sc * ws.x;
     };
+    // En el tablado el dragón puede seguir volando con una orientación
+    // distinta a la de la casilla. El punto de contacto sale de los labios
+    // ya animados, en local, sin bigotes. No depende del origen del peón.
+    const {nariz}=R;
+    if(nariz.length){
+      const labio=new TH.Vector3();
+      g.userData.saludoDragon=(punto,frente)=>{
+        frente.subVectors(Lc[0],Lc[1]).normalize();
+        punto.set(0,0,0);
+        for(const i of nariz)punto.add(labio.fromBufferAttribute(mesh.geometry.attributes.position,i));
+        punto.divideScalar(nariz.length);
+      };
+    }
     const vel = new TH.Vector3(), head = new TH.Vector3(), tgt = new TH.Vector3(), tmp = new TH.Vector3(), inv = new TH.Matrix4(), wq = new TH.Quaternion(), ws = new TH.Vector3(), wp = new TH.Vector3();
     let init = false, t = 0, act = null, forced = null, frame = 0, lastP = null, spd = 0;
     const roll = new Float32Array(NB + 1);
@@ -311,8 +334,9 @@
       const dialogo=mirada?.recibe;
       if(dialogo?.dialoga && dialogo.atencion!=null && !act && t>=hasta) {
         const {atencion,cierre,risa,consuelo,escucha}=dialogo;
-        saludo+=(.11*atencion-.16*consuelo-.08*cierre+.07*risa-saludo)*(1-Math.exp(-dt*9));
-        arco+=(.20*atencion+.19*risa-.21*consuelo-arco)*(1-Math.exp(-dt*7));
+        const {desafio=0,oreja=0,tono=0}=dialogo;
+        saludo+=(.11*atencion-.16*consuelo-.08*cierre+.07*risa-.08*desafio+.056*tono-saludo)*(1-Math.exp(-dt*9));
+        arco+=(.20*atencion+.19*risa-.21*consuelo+.16*oreja-arco)*(1-Math.exp(-dt*7));
         apertura+=((escucha?.21*atencion:0)-apertura)*(1-Math.exp(-dt*13));
         return;
       }

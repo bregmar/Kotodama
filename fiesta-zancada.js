@@ -55,7 +55,19 @@ function anotar(s,ganan,pierden,tipo,plata=[]) {
     guardar(j,i,'cruces');
   }
 }
-G.FZ_CARACTER={leer,frecuencia,anotar};
+// Ambos interlocutores recuerdan el encuentro. Recuperar el mismo
+// matiz al hablar, al escuchar y al tocar la voz desde fiesta-oido.
+function matiz(s,i,j){
+  if(i===j || i<0 || j<0)return;
+  const a=leer(s,i),b=leer(s,j);
+  if(!a||!b)return;
+  if(a.resurge && s.round-a.resurge<=1 && a.saldo>0)return 'respiro';
+  if(b.saldo<=-2)return 'apoyo';
+  if(a.saldo<=-2)return 'firme';
+  if(a.parejas?.[j]>=2)return 'alianza';
+  if(a.cruces?.[j]>=4)return 'desafio';
+}
+G.FZ_CARACTER={leer,frecuencia,anotar,matiz};
 // Segundo tiempo de la remontada, después del vistazo. Apertura de cada
 // hombro y recogida de cada codo en grados, dentro del alcance del saludo.
 // Neko alza una pata, Zumian recoge los puños, las aves abren ambas alas.
@@ -254,7 +266,7 @@ G.FZ_ENCUENTRO = (g,id) => {
     ryu:[.087,-1,.74,.72,.76],  hakuryu:[.104,1,.62,.59,.37],
     raijin:[.056,-1,.65,.89,.89],tengu:[.074,1,.61,.83,.72]
   })[id];
-  let visita, voz, inicio, gesto, alterna=1;
+  let visita, voz, inicio, gesto, memoria, alterna=1;
   const actuar = (firma,t,rumbo,modo,pena=false) => {
     const pasa=modo==='pasa', espera=modo==='espera', escucha=modo==='escucha';
     const breve=pasa || espera, habla=modo==='habla', responde=modo==='responde';
@@ -324,6 +336,9 @@ G.FZ_ENCUENTRO = (g,id) => {
       voz=linea;
       inicio=ahora;
       gesto=saludo(id,g,otro);
+      const s=G._fz?.();
+      const i=s?.pl?.findIndex(p=>p.obj===g),j=s?.pl?.findIndex(p=>p.obj===otro);
+      memoria=habla?matiz(s,i,j):matiz(s,j,i);
       alterna=-alterna;
     }
     const t=((ahora-inicio)*.001-(habla ? 0 : .12))/duracion;
@@ -371,6 +386,35 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.alto=limitar(r.alto+venia*(.51*u-.63*v),.19);
     r.alto=limitar(r.alto+r.vistaY*.62,.19);
     r.lado=limitar(r.lado+ladeo*((pena?-.54:.42)*eco+.58*busca*alterna-.33*v),.15);
+    // La mirada apunta a la posición animada del rostro, también en
+    // desniveles. Al hablar a cámara se mantienen los movimientos propios.
+    const mirada=contacto(r);
+    if(mirada){
+      r.alto=limitar(r.alto+.61*mirada.inclinacion,.19);
+      r.vistaX=limitar(.75*r.vistaX+mirada.x,.16);
+      r.vistaY=limitar(.77*r.vistaY+mirada.y,.152);
+    }
+    // Tiempos distintos para quien lanza la frase y quien corresponde.
+    // El contacto visual se recupera antes de que los hombros se suelten.
+    const respuesta=pulso((t-(habla?.22:.35))/.63);
+    const timido=memoria==='firme' || pena, amigo=memoria==='alianza';
+    r.memoria=memoria;
+    r.desafio=memoria==='desafio'&&!pena?pulso((t-.095)/.47):0;
+    if(timido || memoria==='apoyo'){
+      r.vistaY=limitar(r.vistaY-.068*busca+.052*respuesta,.15);
+      r.consuelo=Math.max(r.consuelo,.54*busca);
+      r.pecho=limitar(r.pecho+.23*busca-.19*respuesta,1);
+      if(!pena || !habla)r.risa=Math.max(r.risa,.52*respuesta);
+    }else if(amigo || memoria==='respiro'){
+      r.lado=limitar(r.lado-.086*respuesta*r.sentido,.15);
+      r.cierre=Math.max(r.cierre,(amigo?.39:.71)*pulso((t-.24)/.26));
+      r.risa=Math.max(r.risa,.85*respuesta);
+      r.giraPalma=Math.min(1,r.giraPalma+.22*hombro*respuesta);
+    }else if(r.desafio>0){
+      r.alto=limitar(r.alto-.086*r.desafio,.19);
+      r.pecho=limitar(r.pecho+.18*r.desafio,1);
+      r.risa*=1-r.desafio;
+    }
     return r;
   };
   // Hay personajes con ojos pintados, otros con los ojos cerrados y un
@@ -482,6 +526,19 @@ G.FZ_ENCUENTRO = (g,id) => {
       (animo ? .68*segundo-.51*acento : 0)),.19);
     r.lado=limitar(r.lado*fuerza+ladeo*(sorpresa-.48*segundo),.16);
     if (testigo) r.giro*=.71;
+    // Un solo personaje emite la llamada. La réplica recoge los
+    // acentos que llegan al altavoz, sin disparar un audio adicional.
+    if (!cita.sola&&!cita.cruce&&!testigo) {
+      const linea=K.VOZ?.intervencion?.();
+      if(linea?.evento==='gesto' && (linea.k===id || linea.k===otro.userData.pj)){
+        const propio=linea.k===id;
+        const acento=K.VOZ.inflexionFrase?.(linea,propio?0:.051+latencia)||0;
+        r.asombro=Math.max(r.asombro,ojosVivos*acento*(propio?.65:.91));
+        r.giraPalma=Math.min(1,r.giraPalma+hombro*acento*(propio?.26:.12));
+        r.alto=limitar(r.alto+(propio?.034:-.046)*acento,.19);
+        r.acento+=preferido*acento*(propio?.14:.24);
+      }
+    }
     const historial=leer(s,indice);
     const saldo=historial?.saldo || 0;
     if(!testigo&&!cita.cruce&&historial?.resurge&&s.round-historial.resurge<=1){

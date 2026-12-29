@@ -173,9 +173,20 @@ function estampa(T,id){
   }
   fran(0,42,sombra);fran(3,34,zona?zona[4]:id===1?'#d7294a':'#182b5c');
   for(const y of [3,17,34,116,124])fran(y,4,oro);
-  fran(18,2,luz);fran(119,5,sombra);
-  for(let x=0;x<513;x+=32)aro(x,19,3,luz);
-  for(const [r,col] of [[19,sombra],[17,oro],[13,luz],[10,'#e44431']])aro(256,20,r,col);
+  // Cordón trenzado sobre el obi y pespunte en el dobladillo. Cada
+  // hebra lleva su propia sombra. Todo queda horneado en la textura.
+  fran(12,15,sombra);fran(14,10,oro);fran(119,5,sombra);
+  for(let x=0;x<=512;x+=8){
+    c.save();c.translate(x,19);c.rotate((x%16?.63:-.63));
+    rect(-3,-5,5,10,'#bc602d');rect(-2,-5,4,9,luz);c.restore();
+    rect(x,120,5,2,oro);
+  }
+  // Flor de ciruelo con cinco vueltas de seda, en la unión de las hebras.
+  c.save();c.translate(256,20);
+  for(const [d,col] of [[10,sombra],[8,oro],[6,luz],[4,'#db3455']])
+    for(let i=0;i<5;i++){c.rotate(Math.PI*.4);aro(0,-10,d,col);}
+  aro(0,0,7,sombra);aro(0,-1,6,oro);aro(-1,-3,3,luz);c.restore();
+  for(let i=0;i<5;i++)fran(42+4*i,4,'rgba(29,10,42,'+(.27-.054*i)+')');
   const m=new T.CanvasTexture(cv);m.colorSpace=T.SRGBColorSpace;
   return estampas[id]=m;
 }
@@ -185,8 +196,13 @@ function traje(g,T,id,corte){
   for(let i=0;i<=6;i++)for(let j=0;j<=n;j++){
     const v=i/6,u=j/n,a=(u-.5)*Math.PI*2,vuelo=Math.max(0,(v-.32)/.68);
     const ancho=corte===cortes.tanuki ? .015 : corte===cortes.zumian ? .047 : .10;
-    const r=1+vuelo*(ancho+.024*Math.cos(a*12))+(i===0?-.065:i===1?.023:0);
-    pos.push(ax*r*Math.sin(a),.039-.145*v+.006*vuelo*Math.cos(a*8),az*r*Math.cos(a));
+    // Cada motivo ocupa un tablón. Desde el obi se abren suavemente
+    // ocho pliegues. Las placas se solapan en recto y no se retuercen.
+    const fase=8*a+(arm?0:.49*vuelo*Math.sin(a*3));
+    const pliegue=arm?.029*Math.cos(fase):.043*Math.cos(fase)-.009*Math.cos(fase*2);
+    const r=1+vuelo*(ancho+.023+pliegue)+(i===0?-.065:i===1?.023:0);
+    const bajo=arm?-.003*Math.cos(fase):.004*Math.cos(fase)-.002*Math.cos(a*3);
+    pos.push(ax*r*Math.sin(a),.039-.145*v+vuelo*bajo,az*r*Math.cos(a));
     uv.push(u,1-v);
     const t=i*(n+1)+j;
     if(j<n&&i<6)idx.push(t,t+n+1,t+1,t+1,t+n+1,t+n+2);
@@ -194,7 +210,15 @@ function traje(g,T,id,corte){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
-  const mat=new T.MeshStandardMaterial({map:estampa(T,id),side:T.DoubleSide,roughness:arm?.53:.87});
+  // La costura de las UV tiene dos vértices coincidentes. Soldar sus
+  // normales evita la raya de luz en la espalda al girar la cámara.
+  const normal=geo.attributes.normal,uno=new T.Vector3(),otro=new T.Vector3();
+  for(let j=0;j<normal.count;j+=n+1){
+    uno.fromBufferAttribute(normal,j).add(otro.fromBufferAttribute(normal,j+n)).normalize();
+    normal.setXYZ(j,uno.x,uno.y,uno.z);normal.setXYZ(j+n,uno.x,uno.y,uno.z);
+  }
+  const mat=new T.MeshStandardMaterial({map:estampa(T,id),side:T.DoubleSide,
+    roughness:arm?.47:.88,metalness:arm?.12:0});
   mat.userData.rim=1;
   const pin=new T.Mesh(geo,mat);pin.name='tejido-taller';pin.frustumCulled=false;
   // Conservar fijos los dos aros del obi. Dos oscilaciones desfasadas,
@@ -206,7 +230,8 @@ function traje(g,T,id,corte){
       sh.vertexShader='uniform vec2 vueloObi;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         float pesoObi=1.-smoothstep(.0,.68,uv.y);
         transformed.y+=pesoObi*dot(position.xz,vueloObi);
-        transformed.xz+=.14*pesoObi*vueloObi;`);
+        transformed.xz+=.14*pesoObi*vueloObi;
+        transformed.xz+=vec2(-position.z,position.x)*vueloObi.y*pesoObi*pesoObi*.49;`);
     };
     let t=0,env=0;
     g.userData.ondularTela=(dt,marcha)=>{
@@ -369,8 +394,15 @@ function vestir(g,id){
           // En Kitsune y Ryūjin la cola llega a la misma altura que el obi,
           // detrás del plano de la espalda en coordenadas de reposo.
           ${(k==='kitsune'||k==='ryu')?'torso*=smoothstep(-.012,.015,q.z);':''}
+          // Las patas de Kitsune descansan por delante del obi. Algunos
+          // de sus vértices están ligados al pecho. Recortar en reposo
+          // para que la solapa nunca viaje por encima de los dedos.
+          ${k==='kitsune'?'torso*=1.-smoothstep(.223,.243,q.z+.25*abs(q.x));':''}
           torso*=1.-smoothstep(${(cuello-.016).toFixed(3)},${cuello.toFixed(3)},q.y);
-          float pliegue=abs(fract(q.x*17.+y*.52)-.5);
+          // La costura se ensancha con la perspectiva. Desde el tablero
+          // la trama se funde en la seda en vez de centellear con el giro.
+          float hilo=q.x*17.+y*.52;
+          float pliegue=mix(abs(fract(hilo)-.5),.25,smoothstep(.14,.54,fwidth(hilo)));
           vec3 oro=vec3(1.,.61,.13);
           ${local?`
           vec3 tela=mix(obiFondo,obiBase,smoothstep(-.18,.014,y));
@@ -395,6 +427,13 @@ function vestir(g,id){
           float disco=length(vec2(q.x,y+.024));
           tela=mix(tela,oro,1.-smoothstep(.038,.042,disco));
           tela=mix(tela,vec3(.72,.021,.01),1.-smoothstep(.022,.026,disco));`}
+          // Ribete superior del cuello y sombra de la solapa cruzada.
+          float costura=abs(q.x-.008)-(y+.082)*.82;
+          float ladoSuave=max(.004,.62*fwidth(costura));
+          float hiloDorado=1.-smoothstep(.001,.001+ladoSuave,abs(costura-.006));
+          float pliegueInterior=1.-smoothstep(.001,.015+ladoSuave,abs(costura+.005));
+          tela*=1.-.41*pliegueInterior;
+          tela=mix(tela,vec3(1.,.77,.32),hiloDorado*.84);
           diffuseColor.rgb=mix(diffuseColor.rgb,tela,torso);
         }`);
     };

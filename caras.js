@@ -1206,14 +1206,14 @@
             const golpe = sm(.50,.61,t) - sm(.635,.77,t);
             const responde = t - eco / 1000;
             alegria = sm(.52,.72,responde) - sm(.75,1.07,responde);
-            const complice = lado || (1 - 2 * sm(.23,.45,t));
+            const complice = lado || (2 * sm(.23,.45,t) - 1);
             adelanto = .156 * complice * mira;
             alturaVista = .054 * mira - .184 * junta;
             reflejo = Math.max(.93 * junta, .29 * alegria);
             baja = junta;
             if (!CL) {
               WT[0] = (.23 + .42*energia) * golpe;
-              WT[1] = (.38 + .55*energia) * alegria;
+              WT[1] = (.26 + .38*energia) * alegria;
               WT[3] = (.63 - .55*energia) * Math.max(0,mira - junta);
               WT[4] = (.52 + .33*energia) * junta;
             }
@@ -1229,7 +1229,12 @@
             adelanto+=.092*encuentro.lado*k;
             alturaVista-=.126*k;
             if(!CL){
-              WT[0]=Math.max(WT[0],.63*k);
+              // La cabeza sigue inclinada mientras los ojos se levantan.
+              const atraso=encuentro.lado>0?0:encuentro.lado<0?.104:.052;
+              const t=encuentro.t-atraso;
+              const guino=sm(.663,.736,t)-sm(.749,.851,t);
+              WT[0]=Math.max(WT[0],k*(.042+.91*guino));
+              WT[1]*=1-.58*k;
               WT[4]*=1-.7*k;
             }
             if(d.mouth){
@@ -1299,9 +1304,11 @@
             reflejo=Math.max(reflejo,saludo.atencion,saludo.tono||0);
             if(!CL){
               WT[0]=saludo.cierre;
-              WT[1]=.58*saludo.risa;
+              const tension=saludo.desafio||0;
+              WT[1]=.58*saludo.risa*(1-.48*saludo.cierre);
               WT[2]=.69*saludo.consuelo;
-              WT[4]=.84*saludo.atencion;
+              WT[3]=.65*tension;
+              WT[4]=.84*saludo.atencion*(1-.7*tension);
             }
             if(d.mouth){
               WT[5]=saludo.risa;
