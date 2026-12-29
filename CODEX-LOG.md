@@ -1,5 +1,15 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #989](https://github.com/bregmar/Kotodama/pull/989) · Cinco mundos secretos de doce casillas con turnos y paisajes 3D
+
+- `fiesta-zonas.js`, `fiesta-secretos.js`, `fiesta-secretos.css`, `fiesta.js` e `index.html` integran tres tiradas por persona, dos opciones por etapa, seguimiento de cámara, botón táctil y restauración del tablero.
+- `fiesta-bosque-nara.js`, `fiesta-bosque-yasaka.js`, `fiesta-bosque-katsuoji.js`, `fiesta-bosque-kasuga.js` y `fiesta-bosque-jizo.js` incorporan los ciervos, el teatro, la aldea, el puente y la carpa. Arte en código y modelo de ciervo del propio parque.
+- `tools/fiesta-zonas465.js` y `tools/fiesta-bosque-*.js` cubren recorridos y recursos.
+
+Se simularon 1.080 expediciones y 8.640 turnos con guardado. Se revisaron los cinco mundos en Chromium a 1180×820 y 390×844, y Nara a 820×1180 con la tirada interactiva. El juego conserva la visita breve si solo queda una ronda. [Comparativa visual](docs/revision/fiesta-zonas465/README.md).
+
+Para Claude. Integrar después de #988. Los viajes ilustrados que ya se habían iniciado aún se pueden terminar. Para aislar los nuevos paisajes, usar `localStorage.kFzZonas="0"`. Falta validar Safari en dispositivos físicos con sonido y mandos.
+
 ## 2026-12-29 · [PR #988](https://github.com/bregmar/Kotodama/pull/988) · El invierno de las mil bufandas en Zōjō-ji
 
 Al abrigar tres jizō distintos, la próxima ronda descubre el trineo. Elegid entre sumar pasos o entregar bufandas para obtener fichas y más impulso en la siguiente bajada. Las entregas de todos visten la carpa que sobrevuela la Torre de Tokio en la última bajada. Dura hasta tres rondas.
