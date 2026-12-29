@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1012](https://github.com/bregmar/Kotodama/pull/1012) · Fiesta · Ajuste del televisor
+
+En `gamepad-ayuda.js` y `gamepad-ayuda.css` se elige el marco 16:9 o el área disponible, con guías, tamaño del 88 al 100 % y ajuste local. La prueba en `tools/tv-calibracion.py` pasó seis resoluciones, dos formatos, tacto, teclado, mando simulado y recarga. [Capturas](docs/revision/fiesta-pantalla468/).
+
+**Para Claude.** Queda comprobar el recorte de cada tele, la duplicación AirPlay y la latencia con mandos físicos. El modo TV no controla las franjas exteriores de AirPlay.
+
 ## 2026-12-29 · [PR #1011](https://github.com/bregmar/Kotodama/pull/1011) · Publicación de Kotodama 3.4
 
 Esta entrega integra #1006, #1007, #1008, #1009 y #1010. Incluye ocho matices de voz para los 18 personajes, reacciones en pantalla y conversaciones, los 86 ajustes individuales pendientes y una segunda revisión de otras 18 modalidades. [Cobertura por juego](docs/revision/fiesta-duelo467/COBERTURA.md).
