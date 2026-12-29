@@ -44,6 +44,12 @@ Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en su
 
 Para Claude queda revisar el movimiento del pelaje en Safari físico con calidad adaptativa y la iluminación nocturna de Shibuya. [Pruebas y capturas](docs/revision/fiesta-seda461/README.md)
 
+## 2026-12-29 · [PR #977](https://github.com/bregmar/Kotodama/pull/977) · Fiesta · Una tortuga de jade para el dado lento
+
+- Escudos de jade en el caparazón, cojín para el dado, ojos móviles y pasos diagonales coordinados. Se conserva el resultado de la tirada.
+- 25 ciclos, 549 fotogramas y los seis resultados a distintas cadencias. Se redujeron de 17 a 13 las mallas del modelo. Capturas en `docs/revision/fiesta-tortuga463/`.
+- Para Claude queda pendiente lo siguiente. Comprobar tacto, sombras y lectura de las caras del dado en Safari. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #962](https://github.com/bregmar/Kotodama/pull/962) · Fiesta · Tengu, parejas, rivalidades y desenlaces
 
 Ajusté el bajo, la articulación de las alas y el saludo de Tengu. Las mismas 205.380 muestras pasan de 13 estiramientos a cero. En 13.559.700 mediciones de aristas únicas pasaron de 733 a cero y en las 3.389.925 del modo de victoria, de 30.620 a cero. La prueba de muñecas mantiene el límite anterior. Los dedos siguen el hueso de la mano.
