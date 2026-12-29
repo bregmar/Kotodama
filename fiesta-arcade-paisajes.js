@@ -92,10 +92,55 @@ R.paisaje=function(g,A){
       r(242+Math.sin(i*7)*d*.45-d/2,y+i,d+Math.cos(i)*d*.6,1,reflejo);
     }
   }
+  // Planos de fondo, horneados una sola vez al abrir el cartucho.
+  // Los reflejos y las nubes siempre tienen menos contraste que las metas.
+  function nubes(x,y,d,col){
+    for(let i=0;i<d;i++){
+      const h=2+Math.floor(Math.sin(Math.PI*i/d)*(3+2*Math.sin(i*.28)));
+      r(x+i,y-h,1,h,col);
+    }
+    r(x-5,y+2,d*.7,1,col);r(x+d*.7,y,12,1,col);
+  }
+  function puente(x,y,d,col,luz){
+    for(let i=-d;i<=d;i++){
+      const z=y+Math.round((i/d)**2*9);
+      r(x+i,z,1,4,col);r(x+i,z,1,1,luz);r(x+i,z-5,1,1,col);
+      if(i%9===0){r(x+i-1,z-8,2,10,col);r(x+i-1,z-8,2,2,luz);}
+      if(i%21===0)r(x+i-1,z,4,14,col);
+    }
+  }
+  function venado(x,y,col){
+    // Perfil tallado sobre el musgo, con las astas inclinadas.
+    for(const s of [-1,1]){
+      const z=x+s*5;
+      linea(z,y,x+s*9,y-9,col,2);linea(z+s*2,y-4,z+s*6,y-6,col);
+      linea(z+s*3,y-7,z+s,y-10,col);
+      linea(x,y+4,z+s*5,y+1,col,2);r(z,y+2,4,3,col);
+    }
+    for(let i=0;i<11;i++){
+      const d=6-Math.floor(i*.35);r(x-d,y+i,2*d+1,1,col);
+    }
+    r(x-4,y+3,2,2,'#203141');r(x+3,y+3,2,2,'#203141');r(x-1,y+8,3,2,'#203141');
+  }
+  function islote(x,y,d){
+    for(let i=-d;i<d;i++){
+      const h=Math.floor((1-Math.abs(i)/d)*(9+2*Math.sin(i*.56)));
+      r(x+i,y-h,1,h+1,'#412448');r(x+i,y-h,1,1,'#ea8967');
+      if(i%6===0)pino(x+i,y-h,5+i*i%9,'#532c4d','#a44e63');
+    }
+  }
   function calle(y,h){
     const b=y+h-3;
     if(id==='tunel'){
-      grad(y,h,'#160d2e','#382047','#78374d');
+      grad(y,h,'#150c33','#442957','#c06652');
+      for(let i=0;i<15;i++){
+        const x=(17+i*47)%W,d=h*(.14+.025*(i*19%10));
+        for(let j=0;j<12;j++){
+          const z=b-d*(1-Math.abs(6-j)/6);
+          r(x+j,z,1,b-z,'#653f63');r(x+j,z,1,2,j<6?'#fbab64':'#934866');
+        }
+        r(x+6,b-d+3,1,d-5,'#ffd7863d');
+      }
       for(let i=0;i<40;i++){
         const x=i*9,t=(i*7)%21;
         r(x,y,8,t,'#211631');r(x+1,y+t,4,t*.38,'#211631');
@@ -105,6 +150,7 @@ R.paisaje=function(g,A){
       for(let x=22;x<W;x+=72){
         r(x,y,4,h,'#472338');r(x+1,y,1,h,'#713541');linea(x+3,y+10,x+13,y,'#562841',3);
         farol(x+11,y+14,'#d35630');
+        if(h>60)puente(x+33,b-16,36,'#49294a','#b3605a');
       }
     }else if(id==='perlas'){
       grad(y,h,'#59dacf','#186aa4','#1a3166','#341942');
@@ -115,9 +161,20 @@ R.paisaje=function(g,A){
         disco(x,b,4+t*.28,'#222247');
         linea(x,b,x-1,b-t,col,2);linea(x-1,b-t*.4,x+4,b-t*.78,col,2);
       }
+      for(let i=0;i<9;i++){
+        const x=15+37*i,z=y+h*(.23+(i*i%6)*.08);
+        for(let j=-5;j<=5;j++)r(x+j,z-2+j*j*.08,1,Math.max(1,5-j*j*.19),'#144e838d');
+        linea(x-4,z,x-8,z-3,'#144e838d');linea(x-4,z,x-8,z+3,'#144e838d');
+      }
     }else if(id==='bici'){
       grad(y,h,'#35716e','#6c9563','#1b4352');
       for(let x=0;x<W;x+=9)bambu(x,y,h,'#246062');
+      for(let x=22;x<W;x+=75){
+        const z=y+h*.55;
+        for(let i=-16;i<=16;i++)r(x+i,z-11-i*.3,1,h*.4,'#c4ffa519');
+        r(x-1,y,2,h,'#133643');
+        for(let j=0;j<5;j++)r(x-8+4*j,y+1,4,4,j%2?'#a34d37':'#e8c96d');
+      }
     }else if(id==='merienda'){
       grad(y,h,'#643558','#ec8360','#e6b758');
       for(let x=0;x<W;x+=40){
@@ -125,6 +182,11 @@ R.paisaje=function(g,A){
         r(x,b-24,39,24,'#472041');r(x+3,b-18,34,14,'#a6513d');r(x+8,b-15,24,8,'#e79058');
         for(let i=0;i<5;i++)r(x+8*i,b-27,7,11,i%2?t:'#e7c478');
         farol(x+3,b-16,'#e84430');
+        r(x+1,b-29,37,3,'#41203e');r(x+1,b-29,37,1,'#ffbd65');
+        for(let j=0;j<4;j++){
+          r(x+8+j*7,b-11,6,4,'#391d36');
+          r(x+9+j*7,b-12,4,3,j%2?'#f58a5e':'#ffdf9c');
+        }
       }
       tarima(160,b,156);
     }else{
@@ -132,11 +194,23 @@ R.paisaje=function(g,A){
       const tonos=tren?['#4e71b3','#9ed7e6','#fff0b3']:agua?['#874b86','#fc8771','#ffdf85']:kite?['#5258a4','#c687b2','#fcad76']:['#783871','#df7574','#ffd989'];
       grad(y,h,...tonos);luna(242,y+h*.34,h*.19,'#fff3bb');
       for(let i=0;i<8;i++)r(i*41,y+9+i*i%14,11+i%4*6,2,'#fffdce38');
+      if(kite||agua){
+        nubes(46,y+h*.4,63,'#ffe8bf59');nubes(199,y+h*.43,71,'#ffd39769');
+      }
+      if(tren||kite){
+        for(let j=-58;j<=58;j++){
+          const f=Math.abs(j)/58,a=1-Math.max(0,f-.09)**.72;
+          const z=b-h*.7*a;
+          r(164+j,z,1,b-z,tren?'#7895c4':'#bd6b9a');
+          r(164+j,z,1,1+Math.max(0,12-33*f+2.5*Math.sin(j)),tren?'#eefcfa':'#ffe2b8');
+        }
+      }
       cresta(b,h*.5,1,tren?'#5778a2':agua?'#734879':'#853e68',tren?'#fcf5dc':'#ffb67f');
       if(tren){
         for(let i=0;i<26;i++)pino(12*i,b,9+i*3%11,'#234275','#b9e6e6');
         r(0,b-1,W,3,'#dee2eb');
       }else if(agua){
+        islote(57,b-8,25);islote(259,b-8,29);
         torii(122,b,10,19);mar(b-8,10,'#9e608c','#ffe68992');
       }else{
         for(let i=0;i<4;i++)torre(42+81*i,b-20+(i%2*8),3,'#43214e','#ac5574','#f5a765');
@@ -156,6 +230,19 @@ R.paisaje=function(g,A){
     grad(0,H,'#1c5557','#349077','#1d5e60');
     for(let i=0;i<10;i++)r(i*32,0,16,H,'#08495133');
     moteado(0,H,340,'#abffa333',3);
+    for(const lado of [-1,1]){
+      const x=160+lado*82;
+      for(let j=-52;j<53;j++){
+        const z=x+j;
+        r(z,21+Math.round(6*Math.cos(j*.04)),1,1,'#8fcab844');
+        r(z,166-Math.round(6*Math.cos(j*.04)),1,1,'#8fcab844');
+      }
+      for(let j=-2;j<=2;j++){
+        const y=19+Math.round(6*Math.cos(j*.92));
+        for(const altura of [y,H-y])for(let i=0;i<8;i++)
+          r(x+j*23-4+i,altura,1,2+Math.min(i,7-i),'#f2c27661');
+      }
+    }
     for(const x of [3,316]){
       bambu(x,0,65,'#428348');bambu(x,131,66,'#428348');
     }
@@ -179,7 +266,20 @@ R.paisaje=function(g,A){
     }
     if(a)for(let i=0;i<6;i++)disco(x+i*23%36-18,y+i*13%32-16,3+i%5,'#421b3b6e');
     else for(let i=0;i<60;i++)linea(x-53,y+27+i*.1,x+52,y-9+i*.1,'#f8cd9e08');
-    if(id==='eco')cresta(H,56,2,'#161441','#543d92');
+    if(id==='eco'){
+      cresta(H,56,2,'#161441','#543d92');
+      for(let j=0;j<11;j++)pino(16+j*30,174,9+j*j%17,'#0d1638','#7c4a94');
+    }else if(id==='astros'){
+      for(let j=0;j<26;j++){
+        const x=j*43%W,y=32+Math.floor(x*.26)+j%4*4;
+        r(x,y,j%3+1,2,'#fa978829');r(x+1,y+2,j%4+1,1,'#9e638c57');
+      }
+    }else{
+      for(let i=0;i<3;i++){
+        const x=23+i*48,y=122-i*31;
+        linea(x,y,x+16,y-6,'#b4faff42');r(x,y,2,1,'#a5dbe071');
+      }
+    }
     return;
   }
   if(id==='murales'){
@@ -221,7 +321,33 @@ R.paisaje=function(g,A){
         if(rojo&&i%2)farol(x,y<0?9:178,'#dd4937');
       }
     }
+    if(noche){
+      // Un santuario sumergido en el lago. Tanto el reflejo como la
+      // piedra permanecen por debajo del contraste del círculo jugable.
+      for(let i=0;i<18;i++)r(14+(i*67)%241,65+7*i,24+i%7,1,'#8ddaf52b');
+      for(const x of [69,231]){
+        torre(x,46,5,'#172d64','#3c559a','#ad8b77');
+        for(let j=0;j<13;j++){
+          const d=(j%4)*3+5;
+          r(x-d+2*Math.sin(j),96+j*2,2*d,1,'#27275161');
+        }
+      }
+      puente(151,89,70,'#233462','#a68282');
+    }else if(id==='paquetes'){
+      for(let i=0;i<4;i++){
+        const x=156+(i%2?1:-1)*37,y=i<2?53:133;
+        for(let j=0;j<5;j++)r(x-6+j,y-5+j,13-j*2,1,'#ffe6be31');
+        r(x-6,y,13,5,'#ffe6be31');
+      }
+    }else if(rojo){
+      for(const x of [52,268])for(const y of [58,134]){
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3;linea(x,y,x+Math.sin(a)*13,y+Math.cos(a)*13,'#ffd3a52e',2);
+        }
+      }
+    }
     if(id==='coronas'){
+      for(const x of [74,246])venado(x,94,'#cebb722f');
       // Emblema del ciervo grabado en el musgo.
       const col='#ffc85b28';
       for(const s of [-1,1]){
@@ -245,6 +371,20 @@ R.paisaje=function(g,A){
       for(let j=5;j<h;j+=5)r(x+2+(j%2)*4,110-h+j,4,2,j%3?'#cf615f':'#66cace');
     }
     mar(110,78,amanecer?'#bd597d':'#64439a','#ffad7288');
+    if(id==='parejas'){
+      for(let j=0;j<21;j++){
+        const d=j%5+1;
+        r(136-d,112+2*j,2*d,1,'#b638615e');r(192-d,112+2*j,2*d,1,'#b638615e');
+      }
+      nubes(184,69,56,'#ffe7c858');
+    }else if(id==='palas'){
+      puente(82,100,59,'#301e49','#b06786');islote(271,139,32);
+    }else if(id==='faros'){
+      puente(155,128,101,'#36164d','#ec765c');
+      for(let i=0;i<=n;i++)farol(i*W/n,123,'#d24736');
+    }else{
+      islote(73,148,34);islote(240,121,21);
+    }
     return;
   }
   // Puestos de feria, con distintas profundidades para no confundir las
@@ -268,10 +408,20 @@ R.paisaje=function(g,A){
     grad(0,H,...nieve?['#424885','#8cbdd1','#e7f4ed']:['#342162','#9d6997','#ffc477']);
     cresta(H,133,0,nieve?'#607dac':'#763b66',nieve?'#d9faff':'#f87667');
     for(let i=0;i<27;i++)pino(i*13,H,40+i*41%40,nieve?'#334d74':'#3f2f59',nieve?'#d2fcff':'#c76364');
-    if(nieve)moteado(0,H,340,'#e7fff487',2);
+    if(nieve){
+      for(let i=0;i<=n;i++){
+        torii(i*W/n,139,16,47);
+        r(i*W/n-21,89,42,2,'#b3dcef');
+      }
+      moteado(0,H,340,'#e7fff487',2);
+    }else puente(160,134,141,'#652848','#d27b69');
   }else{
     grad(0,H,...id==='bancos'?['#191f53','#66416e','#e9a760']:['#102d4c','#21766a','#88c070']);
-    if(id==='torre')for(let i=0;i<37;i++)pino(i*9,H,80+i*17%65,'#143f44','#58934f');
+    if(id==='torre'){
+      nubes(61,57,48,'#b7fff733');nubes(196,40,60,'#bbd9ff33');
+      for(let i=0;i<37;i++)pino(i*9,H,80+i*17%65,'#143f44','#58934f');
+      for(let i=0;i<=n;i++)torre(i*W/n,95,7,'#153149','#925557','#e19058');
+    }
     if(id==='bancos'){
       for(let i=0;i<12;i++)copa(i*30,29+i*i%18,2.4,'#594472','#473863','#302854');
       for(let i=0;i<65;i++)linea(i*5,H,i*5-6,151+i*i%26,'#b47941',3);

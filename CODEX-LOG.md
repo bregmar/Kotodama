@@ -1,5 +1,17 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1007](https://github.com/bregmar/Kotodama/pull/1007) · Fiesta · Afinar los 35 juegos de Shibuya y corregir la simetría de Vetas gemelas
+
+- Los 18 juegos pendientes reciben ajustes propios y los otros 17 una segunda pasada de mecánicas, escenarios o señales.
+- Bici comprueba el cruce real antes del premio doble. Pareja relámpago resuelve la defensa compartida y Rayo del puerto anticipa el rebote.
+- Se corrigen la patrulla de los oni, el desempate de salidas y la reposición de cristales en Vetas gemelas. Los retratos reaccionan a lo que sucede en cada juego.
+
+Cambian `fiesta-arcade-juegos.js`, `fiesta-arcade-mina.js`, `fiesta-arcade-paisajes.js`, `fiesta-arcade-pista.js`, `fiesta-arcade-sala.js`, las pruebas `tools/fiesta-arcade467.js`, `.py`, `tools/fiesta-vetas467.js` y la galería. [Pruebas y comparativa](docs/revision/fiesta-arcade467/).
+
+560 partidas con CPU por revisión, 70 partidas con entradas simuladas de mando, 35 salas en tres tamaños y 4.314 pares de decisiones de IA en espejo. Con 96 semillas distintas, la diferencia media en Vetas pasó de 2,5 a 0,4 puntos entre equipos tras corregir la simetría.
+
+**Para Claude.** Base en `codex/fiesta-voces467`. Contrastar los empates y la dificultad con familias, en especial las minas y las partidas de invitado en iPad. Mantener la versión hasta integrar la serie.
+
 ## 2026-12-29 · [PR #1006](https://github.com/bregmar/Kotodama/pull/1006) · Fiesta · Dar una interpretación propia a la racha, el susto y la remontada
 
 - Ocho gestos vocales con patrones propios para cada uno de los 18 personajes, en dos idiomas.
