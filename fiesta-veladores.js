@@ -47,7 +47,7 @@ function abrir(s,tipo) {
     const j=st.upd.indexOf(paso);if(j!==-1)st.upd.splice(j,1);
     liberar(sc);
   };
-  let actor,visitante,lluvia,escudo,ataque=0,inverso=1;
+  let actor,visitante,lluvia,escudo,chispa,tesoros,ataque=0,inverso=1;
   function paso(_,dt){
     if(!dt||fin)return;
     t+=Math.min(dt,.06);eco=Math.max(0,eco-dt*1.7);
@@ -82,6 +82,25 @@ function abrir(s,tipo) {
       const k=calma?.55:(u*(estrellas?.77:.23))%1;
       lluvia.position.set(2.3-4.6*k,1.7-3.4*k,.8);
     }
+    if(chispa){
+      if(tipo==='deseo'){
+        chispa.visible=!!estrellas;
+        const cinta=cintas[s.mec.feria.estrella];
+        if(estrellas&&cinta){
+          const v=calma?0:eco*eco;
+          chispa.position.set(cinta.position.x+v*3.8,cinta.position.y+.32+v*1.91,.77);
+          chispa.scale.setScalar(1+.08*arco);
+        }
+      }else{
+        chispa.rotation.z=inverso*(.36*u+golpe*.61);
+        chispa.scale.setScalar(.94+.061*arco+golpe*.16);
+        chispa.material.emissiveIntensity=.31+.25*golpe;
+      }
+    }
+    if(tesoros){
+      tesoros.position.y=.045*Math.sin(2.3*u);
+      tesoros.material.emissiveIntensity=.24+.16*arco;
+    }
     r.render(sc,cam);
   }
   try{
@@ -111,6 +130,14 @@ function abrir(s,tipo) {
         const a=i*Math.PI/12,x=Math.sin(a),y=Math.cos(a);
         corona.add('box',x*2.78,2.7+y*2.78,-1.5,.055,i%2?.22:.7,.07,oro,0,0,-a);
       }
+      // La corona interior se repliega al cubrir y rebota con el impacto.
+      const marcas=B();
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6,x=Math.sin(a),y=Math.cos(a);
+        marcas.add('ico',x*2.36,y*2.36,0,.23,.46,.164,j%2?marfil:oro,0,0,-a);
+        marcas.add('box',x*2.08,y*2.08,0,.69,.035,.056,oro,0,0,-a);
+      }
+      chispa=poner(marcas,0,2.7,-1.26,.3);
       escudo=poner(corona,0,2.7,0,.25);
       escudo.geometry.translate(0,-2.7,0);
       for(const d of [-1,1]){
@@ -139,7 +166,18 @@ function abrir(s,tipo) {
         puesto.add('sph',d*2.04,1.9,.9,1,.89,1,d<0?0x67dec2:0xbd6694)
           .add('cyl',d*2.04,2.3,.9,.71,.19,.74,oro);
       }
-      poner(puesto);actor=poner(zorro);
+      const tesoro=B();
+      for(const d of [-1,1]){
+        // Cierre trenzado y etiqueta de papel en cada vasija.
+        puesto.add('sph',d*2.04,2.1,.9,.925,.092,.943,oro)
+          .add('box',d*2.04,1.86,1.42,.32,.47,.054,marfil)
+          .add('box',d*2.04,1.86,1.46,.154,.154,.037,0xcd4538,0,0,.785);
+        zorro.add('sph',d*.43,3.11,.714,.29,.091,.15,marfil,0,0,d*.19)
+          .add('box',d*.205,1.78,.63,.11,.749,.128,oro,0,0,-d*.59);
+        for(let j=0;j<3;j++)tesoro.add('cyl12',d*(1.88+j*.16),2.52+.19*Math.sin(j),.92,.28,.085,.28,oro,0,.21,.36*d);
+        for(let j=0;j<7;j++)tesoro.add('ico',d*(2+.84*Math.sin(3*j)),2.87+.36*Math.cos(j),.87,.099,.21,.075,marfil);
+      }
+      tesoros=poner(tesoro,0,0,0,.27);poner(puesto);actor=poner(zorro);
     }else{
       const bambu=B(),rastros=B();
       for(let i=-2;i<=2;i++){
@@ -166,6 +204,14 @@ function abrir(s,tipo) {
         const x=i*3.7%14-7,y=1.7+i*5.63%5;
         rastros.add('sph',x,y,0,.12,.14,.13,marfil).add('cone',x+.18,y+.14,0,.078,.49,.076,oro,0,0,-.96);
       }
+      const cometa=B().add('ico',0,0,0,.51,.51,.32,marfil);
+      for(let j=0;j<5;j++){
+        const a=j*2*Math.PI/5;
+        cometa.add('cone',.252*Math.sin(a),.252*Math.cos(a),0,.28,.426,.16,oro,0,0,-a);
+      }
+      for(let j=1;j<=13;j++)cometa.add('ico',j*.125,.068*j+.086*Math.sin(j*.52),-.144,
+        .129-.006*j,.139-.006*j,.06,j%2?marfil:oro);
+      chispa=poner(cometa,0,0,0,.42);chispa.visible=false;
       lluvia=poner(rastros,0,0,0,.41);
     }
     st.orbOn=false;st.finFeria=cerrar;st.render2=pintar;

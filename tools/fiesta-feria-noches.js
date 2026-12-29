@@ -31,6 +31,20 @@ for(let n=2;n<=4;n++)for(let semilla=0;semilla<6;semilla++)for(let total=8;total
   assert(S.pl.every(p=>p.f>=8&&p.f<=17));
   fiestas++;
 }
+// Dos opciones visibles, con un rojo tras un peaje, una marea y un
+// semáforo que deberían quedar fuera del desfile.
+new Function('K',require('node:fs').readFileSync('fiesta-mapa.js','utf8'))({games:G});
+G.FZ_SEMAFORO={rojo:(s,i)=>i===4};
+const S={round:4,rounds:10,st:{},bi:7,mec:{feria:{agenda:{4:'desfile'}}},
+  pl:[{f:3,pos:0,lan:0},{f:8,pos:0,lan:1}],nodes:[
+    {nx:[1,2,3,4,5,6],k:'start'},{nx:[0],k:'blue'},{nx:[0],k:'red',cost:2},
+    {nx:[0],k:'red',tide:true},{nx:[0],k:'blue'},{nx:[0],k:'blue',cost:7},{nx:[3],k:'red',cost:3}]};
+G._fz=()=>S;
+await ronda({S,esc:x=>x,sfx:{},human:()=>true,banner(){},hud(){},ask:(q,op)=>{
+  assert.match(op[0],/Gratis/);assert.match(op[1],/Peaje 2/);return 1;
+}});
+assert.deepEqual(S.mec.feria.luces.slice().sort(),[1,2,6]);
+assert.equal(S.pl[0].f,3);
 const p={feria:{r:4,k:3}};
 assert.equal(usar({round:4},p,'dado',6).extra,1);
 assert(!usar({round:4},p,'dado',6));

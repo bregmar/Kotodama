@@ -198,3 +198,35 @@
  .fza-cameo{animation:fza-cameo .61s cubic-bezier(.18,.8,.24,1) both}
  @keyframes fza-cameo{from{opacity:0;transform:scale(.87) rotate(-5deg)}}
 }
+/* En pausa se abre la tira de capítulos, con una zona táctil por escena. */
+.fza-capitulos:not([hidden]){
+ position:absolute;top:calc(var(--alto) + clamp(40px,6.5vmin,64px));
+ left:var(--borde);right:var(--borde);overflow:auto;display:flex;gap:8px;
+ padding:7px;scroll-padding-inline:7px;overscroll-behavior:contain;
+ border-radius:17px;background:#1b112bd6;border:1px solid #fff1b75c;
+ touch-action:pan-x;pointer-events:auto;scrollbar-width:none;z-index:1
+}
+.fza-capitulos button{
+ flex:1 0 76px;min-width:76px;min-height:44px;border:1px solid #ffe3af78;
+ border-radius:13px;font:800 20px/1 serif;background:#412549;color:#fff7df
+}
+.fza-capitulos button span{display:none}
+.fza-capitulos button[aria-current=true] span,.fza-capitulos button:focus-visible span{
+ display:block;font:800 13px/1.1 system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.fza-capitulos button[aria-current=true],.fza-capitulos button:focus-visible{flex-basis:min(53vw,212px)}
+.fza-capitulos button[aria-current=true]{
+ background:linear-gradient(#fff0c0,var(--luz));color:#341329;box-shadow:0 0 11px var(--luz)
+}
+@media(max-height:420px){.fza-capitulos:not([hidden]){right:calc(var(--borde) + 160px)}}
+@media(prefers-reduced-motion:no-preference){
+ .fza-duo[data-triunfo=primero] img:first-child,.fza-duo[data-triunfo=segundo] img:nth-of-type(2),
+ .fza-duo[data-triunfo=pareja] img{animation:fza-festejo 1.8s both}
+ .fza-duo[data-triunfo=primero] img:nth-of-type(2),.fza-duo[data-triunfo=segundo] img:first-child{animation:fza-respeto 1.8s both}
+ .fza-duo[data-triunfo=pareja] img:nth-of-type(2){animation-delay:.15s}
+}
+@keyframes fza-festejo{
+ 30%{transform:translateY(3%)}50%{transform:translateY(-8%) rotate(-5deg)}
+ 66%{transform:translateY(1%)}85%{transform:translateY(-3%) rotate(3deg)}
+}
+@keyframes fza-respeto{45%{transform:translateY(5%) rotate(7deg)}}
