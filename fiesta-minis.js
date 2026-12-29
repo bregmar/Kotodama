@@ -36,6 +36,38 @@ const clock = secs => {
   document.getElementById('fzov').appendChild(el);
   return { set, rm: () => el.remove() };
 };
+// Seis fotos de los modelos de Fiesta en una sola tira transparente.
+// El ancho de cada cuadro es 1/6 del natural. Recortar sobre el <img>
+// existente conserva tanto el espacio del marcador como la zona de toque.
+const tiras=new Set('neko kitsune kappa ryu hakuryu komaa komaun tengu inoshishi zumian raijin geisha fenix grulla monje buda samurai kodama'.split(' '));
+const estadosCara={reposo:0,atento:1,alegria:2,pena:3,susto:4,triunfo:5};
+G.FZ_MEDALLON=(img,pj)=>{
+  if(!img||!tiras.has(pj)||window.localStorage?.kFzVida==='0')return;
+  const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const tira=new Image();
+  let actual='',lista=false;
+  const poner=gesto=>{
+    if(gesto===actual)return;
+    const anterior=actual;
+    actual=gesto;
+    if(!lista)return;
+    img.style.objectPosition=((estadosCara[gesto]||0)*20)+'% 50%';
+    if(!quieto&&anterior&&gesto!=='reposo'&&gesto!=='atento'){
+      const pena=gesto==='pena',lado=pj==='neko'||pj==='kappa'||pj==='tengu'?-1:1;
+      img.animate?.([{rotate:'0deg',scale:'1'},{rotate:(pena?-4:3)*lado+'deg',scale:pena?'.96':'1.07',offset:.38},
+        {rotate:'0deg',scale:'1'}],{duration:340,easing:'ease-out'});
+    }
+  };
+  tira.onload=()=>{
+    if(!tira.naturalHeight||tira.naturalWidth!==tira.naturalHeight*6)return;
+    img.style.objectFit='cover';img.style.borderRadius='50%';
+    img.style.objectPosition=((estadosCara[actual]||0)*20)+'% 50%';
+    img.src=tira.src;lista=true;
+  };
+  tira.src='img/fiesta/gestos458/'+pj+'.webp';
+  return poner;
+};
+
 // marcador por jugador (etiqueta HTML flotante sobre un objeto 3D)
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
@@ -47,6 +79,23 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   const acumula = ['pesca', 'taiko', 'memoria', 'linternas', 'sumo', 'gomi', 'somen', 'yukigassen', 'bola', 'kasa', 'omikuji', 'kane', 'nubes', 'shinkansen', 'sensu', 'incienso', 'cucharon', 'farolhumo', 'kendama', 'onsen', 'pachinko', 'taru'].includes(tipo)
     || ['mochi', 'mame', 'sushi', 'hata', 'karuta', 'hane', 'maneki', 'avion', 'kendo', 'kaze', 'otoshi'].includes(duelo);
   const anterior = [], puntos = [], avisos = [];
+  // El mismo retrato se recoloca cuando un mensaje sustituye los puntos.
+  const caras=[];
+  const cara=(i,p,estado)=>{
+    const e=els[i],pj=p?.c?.pj;
+    if(!e.firstChild||!pj||!G.FZ_MEDALLON)return;
+    let ficha=caras[i];
+    if(!ficha){
+      const foto=document.createElement('img');
+      foto.className='fz-mini-cara';foto.alt='';
+      foto.src=X().pjCut(pj);
+      const mostrar=G.FZ_MEDALLON(foto,pj);
+      ficha=caras[i]={foto,mostrar};
+    }
+    if(!ficha.mostrar)return;
+    if(ficha.foto.parentNode!==e)e.prepend(ficha.foto);
+    ficha.mostrar(estado);
+  };
   const set = (i, html) => {
     if (anterior[i] === html && html != null) return;
     anterior[i] = html;
@@ -193,7 +242,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     });
     if (box.style.visibility) box.style.visibility = '';
   };
-  return { set, place, fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
+  return { set, place, cara, foto:i=>els[i]?.querySelector('img'), fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
 };
 // controles de dos botones (izquierda / derecha) por jugador en su esquina
 const pads2 = (players, onInput, labels = ['◀', '▶']) => {

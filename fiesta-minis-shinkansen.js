@@ -465,6 +465,7 @@ const cabView = (P, players) => {
         '<strong>Total ' + p.pts + '</strong>';
       img.alt = players[i].name; img.src = p.photo;
       card.prepend(img); row.appendChild(card);
+      G.FZ_MEDALLON?.(img,players[i].c?.pj)?.(p.emer?'pena':scores(p.x)===5?'triunfo':scores(p.x)===3?'alegria':'susto');
     });
     box.appendChild(row);
   };
@@ -746,6 +747,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
         P.forEach((p, i) => {
           const photo = new Image(); photo.src = p.photo; photo.alt = '';
           tg.set(i, photo.outerHTML);
+          p.cara=G.FZ_MEDALLON?.(tg.foto?.(i),S0.pl[i].c?.pj);
         });
         hud.begin(R.label, R.x2, gold);
         braking = st._fzGo = true;
@@ -770,6 +772,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '駅',
             if (!brk) {
               const guide = point(p);
               p.needle = guide.t;
+              p.cara?.(guide.t>-.8?'atento':'reposo');
               if(hielo && p.buffer && guide.t>=OPEN){
                 // Guardar el primer toque en verde. Si no se confirma, se
                 // conserva su valor sin convertirlo en una frenada perfecta.
