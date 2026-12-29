@@ -230,7 +230,7 @@ Chromium con WebGL en cuatro tamaños y mando simulado para comprobar el foco. L
 
 ## 2026-12-29 · [PR #933](https://github.com/bregmar/Kotodama/pull/933) · Fiesta · Pintar el Daruma sin tapar el ojo con el dedo
 
-Cambié la pintura táctil del Daruma por arrastre relativo, conservé los otros controles y añadí una guía al costado. Verifiqué dos gestos simultáneos, la orientación superior y la interrupción del trazo en Chromium.
+Cambié la pintura táctil del Daruma por arrastre relativo, conservé los otros controles y añadí una guía al costado. Verifiqué dos gestos simultáneos, las cuatro vistas derechas, el cambio de orientación y la interrupción del trazo en Chromium.
 
 Pendiente comprobar la sensibilidad con dos personas en un iPad físico.
 

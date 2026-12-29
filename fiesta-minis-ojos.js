@@ -76,8 +76,12 @@ const fude = (TH, Mt) => { const b = new TH.Group(), h = new TH.Group(); b.add(h
 
 // El mismo desplazamiento físico mueve lo mismo a ambos lados de la mesa.
 // Al llegar al margen se consume el exceso para poder retroceder enseguida.
-function deslizar(punta,dx,dy,w,h,giro,c,r){
-  const escala=(giro?-1:1)*r/Math.max(30,.258*Math.min(w,h));
+function reparto(n,w,h){
+  const cols=n>=3||n===2&&w>=h?2:1;
+  return {cols,rows:Math.ceil(n/cols)};
+}
+function deslizar(punta,dx,dy,w,h,c,r){
+  const escala=r/Math.max(30,.258*Math.min(w,h));
   const limite=x=>Math.max(c-r*1.23,Math.min(c+r*1.23,x));
   return [limite(punta[0]+dx*escala),limite(punta[1]+dy*escala)];
 }
@@ -91,31 +95,44 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
     for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * SP, s = station(sc, x, i, TH, Mt, mesh); const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(x + 1.75, 0, 1.75); mon.rotation.y = -.35; sc.add(mon);
       const br = fude(TH, Mt); sc.add(br); const ink = document.createElement('canvas'); ink.width = ink.height = INK; const ig = ink.getContext('2d');
       P.push({ x, d: s.d, mon, br, ink, ig, cam: new TH.PerspectiveCamera(38, 1, .05, 200), cpu: G.FZ_CPU(S0.pl[i]), pts: 0, pen: [C0 + IR * 1.5, C0 + IR * 1.2], down: false, bp: null }); }
-    // pantalla dividida: cada humano ve su daruma en su lado del iPad; arriba girado hacia él (como ¡Gooong!)
-    const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n === 1 ? [[0,0]] : n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
-    S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
-    S0.pl.forEach((q, i) => { if (cell[i]) return; const k = n <= 1 ? 0 : CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cell[i] = n <= 1 ? [0, 0] : CELLS[k]; });
-    P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && !p.cpu; });
-    const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
+    // Una sola dirección de lectura. La cámara, el tacto y la vista
+    // remota comparten el mismo rectángulo incluso tras girar la tableta.
+    const VP = P.map(()=>[0,0,1,1]);
     // cámara de cerca: el ojo a pintar grande y la cara completa
     const nrm = new TH.Vector3(0, .3, 1).normalize(), ER = G.FZ_DARUMA3D.EYE_R * 1.15;
     const camOf = (p, asp) => { const d = p.d; d.updateMatrixWorld(true); const e = d.localToWorld(d.userData.eyeAt(1)), f = d.localToWorld(d.userData.face.clone()), pl = p.pull || 0, at = f.lerp(e, .55 * (1 - pl));
       const fov = asp < .8 ? 44 : 36, dist = ER / (.235 * Math.tan(fov * Math.PI / 360) * Math.min(1, asp)) * (1 + .5 * pl); p.cam.fov = fov; p.cam.aspect = asp; p.cam.updateProjectionMatrix();
-      p.cam.position.copy(at).addScaledVector(nrm, dist); p.cam.up.set(0, 1, 0); p.cam.lookAt(at); if (p.flip) p.cam.rotateZ(Math.PI); p.cam.updateMatrixWorld(true); };
+      p.cam.position.copy(at).addScaledVector(nrm, dist); p.cam.up.set(0, 1, 0); p.cam.lookAt(at); p.cam.updateMatrixWorld(true); };
     const size = new TH.Vector2();
+    let vwInicial=0,vhInicial=0;
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; };
-    st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); const au = r.shadowMap.autoUpdate; P.forEach((p, i) => { r.shadowMap.autoUpdate = !i; // la sombra se calcula una vez por cuadro, no en cada vista
+    st.render2 = (r) => { r.getSize(size); if(vwInicial!==size.x||vhInicial!==size.y){vwInicial=size.x;vhInicial=size.y;ajustar();} r.setScissorTest(true); const au = r.shadowMap.autoUpdate; P.forEach((p, i) => { r.shadowMap.autoUpdate = !i; // la sombra se calcula una vez por cuadro, no en cada vista
       const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); camOf(p, w / h); r.render(sc, p.cam); }); r.shadowMap.autoUpdate = au; r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     // capa de toque y rótulos sobre cada vista (mismo lugar que el canvas)
     const ov = document.getElementById('fzov');
-    const grid = document.createElement('div'); grid.className = 'fz-split fz-ojos3'; grid.style.cssText = `inset:auto;--cols:${cols};--rows:${rows};z-index:6`;
-    const ajustar = () => {
-      const cr=st.r.domElement.getBoundingClientRect(), orr=ov.getBoundingClientRect();
+    const grid = document.createElement('div'); grid.className='fz-split fz-ojos3';
+    grid.style.cssText='inset:auto;z-index:6';
+    grid.innerHTML=P.map((p,i)=>`<div style="--c:${C.COLS[i]};position:relative;min-width:0;min-height:0;overflow:hidden;pointer-events:${p.cpu?'none':'auto'};touch-action:none">
+      <span class="lb" style="position:absolute;left:7px;right:7px;top:7px;display:flex;gap:5px;align-items:center;font:900 clamp(12px,2vmin,17px) system-ui;color:white;text-shadow:0 2px 3px #170a2b;pointer-events:none">
+        <img src="${C.img(S0.pl[i].c)}" alt="" style="width:clamp(19px,4vmin,31px);aspect-ratio:1;object-fit:contain">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${C.esc(S0.pl[i].name)}${p.cpu?' · CPU':''}</span>
+        <b class="sc" style="margin-left:auto;text-align:right;border-radius:10px;background:#1b1339b8;padding:3px 6px;max-width:55%;line-height:1.15"></b>
+      </span></div>`).join('');
+    ov.appendChild(grid);
+    P.forEach((p,i)=>{p.el=grid.children[i];p.sc=p.el.querySelector('.sc');});
+    const ajustar=()=>{
+      const cr=st.r.domElement.getBoundingClientRect(),orr=ov.getBoundingClientRect();
+      const {cols,rows}=reparto(n,cr.width,cr.height);
       Object.assign(grid.style,{left:(cr.left-orr.left)+'px',top:(cr.top-orr.top)+'px',width:cr.width+'px',height:cr.height+'px'});
+      grid.style.setProperty('--cols',cols);grid.style.setProperty('--rows',rows);
+      P.forEach((p,i)=>{
+        const col=i%cols,row=Math.floor(i/cols);
+        p.el.style.gridRow=row+1;p.el.style.gridColumn=col+1;
+        VP[i]=[col/cols,1-(row+1)/rows,1/cols,1/rows];
+        p.soltar?.();
+      });
     };
-    ajustar();
-    grid.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1};position:relative;pointer-events:${p.cpu ? 'none' : 'auto'};touch-action:none"><span class="lb" style="position:absolute;left:10px;top:8px;right:10px;display:flex;gap:6px;align-items:center;font:900 16px system-ui;color:#fff;text-shadow:0 2px 4px #000a;${p.flip ? 'transform:rotate(180deg);transform-origin:50% 0;top:auto;bottom:-8px;flex-direction:row-reverse' : ''}"><img src="${C.img(S0.pl[i].c)}" style="width:30px;height:30px;object-fit:contain">${C.esc(S0.pl[i].name)}${p.cpu ? ' · CPU' : ''}<b class="sc" style="margin-left:auto;font-size:22px"></b></span></div>`).join('');
-    ov.appendChild(grid); P.forEach((p, i) => { p.el = grid.children[i]; p.sc = p.el.querySelector('.sc'); });
+    ajustar();st.r.getSize(size);vwInicial=size.x;vhInicial=size.y;
     // Proyección para ratón y lápiz. El dedo usa la mesa completa como
     // superficie relativa para poder pintar sin cubrir el ojo con la mano.
     // de pantalla a tinta: con el centro y los ejes del ojo proyectados en la vista
@@ -163,7 +180,6 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
       const pista=document.createElement('small');
       pista.textContent='Arrastra aquí';
       pista.style.cssText='position:absolute;right:5%;bottom:9%;border:2px dashed #ffe6a0;border-radius:2em;padding:.52em .8em;color:white;background:#211337b8;font:800 clamp(12px,1.8vmin,16px) system-ui;pointer-events:none';
-      if(p.flip)Object.assign(pista.style,{left:'5%',top:'9%',right:'auto',bottom:'auto',transform:'rotate(180deg)'});
       p.el.append(pista);
       p.el.addEventListener('pointerdown',e=>{
         e.preventDefault();
@@ -185,7 +201,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
         let q;
         if(ancla){
           const r=p.el.getBoundingClientRect();
-          q=deslizar(last,e.clientX-ancla.x,e.clientY-ancla.y,r.width,r.height,p.flip,C0,IR);
+          q=deslizar(last,e.clientX-ancla.x,e.clientY-ancla.y,r.width,r.height,C0,IR);
           ancla.x=e.clientX;ancla.y=e.clientY;
         }else q=toInk(p,e);
         if(q[0]===last[0]&&q[1]===last[1])return;
@@ -215,7 +231,6 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
     const padStep = (dt) => { if (!navigator.getGamepads || !G.GP) return; [...navigator.getGamepads()].filter(Boolean).forEach((gp, k) => { const i = G.GP.playerOf(k), p = i != null ? P[i] : null; if (!p || p.cpu || p.dedo != null) return;
       const A = gp.axes, B = gp.buttons; let ax = A[0] || 0, ay = A[1] || 0; if (prs(B[14])) ax = -1; if (prs(B[15])) ax = 1; if (prs(B[12])) ay = -1; if (prs(B[13])) ay = 1;
       const m = Math.hypot(ax, ay); if (m < .15) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
-      if (p.flip) { ax = -ax; ay = -ay; } // vista girada (jugador de arriba): derecha en la pantalla sigue siendo derecha
       if (!p.gp) { p.gp = true; p.ocultarPista?.(); if (!p.dirty && !p.toco) p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
       const paint = live && [0, 1, 2, 3, 4, 5, 6, 7].some(j => prs(B[j])), q0 = p.pen;
       // Ajuste de trazo en la banda del iris. Acompaña el contorno sin corregir la posición.
@@ -229,15 +244,10 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
     let pre = true; (async () => { let t0 = performance.now(); while (pre) { await sleep(33); const t1 = performance.now(), dt = Math.min(.1, (t1 - t0) / 1000); t0 = t1; padStep(dt); P.forEach(p => { if (p.gp) brushTo(p, dt); }); } })(); // el pincel ya se mueve durante la cuenta
     try { await C.countdown(); } finally { pre = false; }
     const round = async duration => {
-      let ancho=st.r.domElement.width,alto=st.r.domElement.height;
+      ajustar();
       P.forEach(p=>{ p.tinta=0; p.mostrado=-1; p.cubierto=new Uint8Array(celdas.length); });
       live = P.live = true; const ck = F.clock(duration);
       await F.runLoop(st, (t, dt) => { ck.set(t);
-        if(ancho!==st.r.domElement.width || alto!==st.r.domElement.height) {
-          ancho=st.r.domElement.width; alto=st.r.domElement.height;
-          ajustar();
-          P.forEach(p=>p.soltar?.());
-        }
         padStep(dt);
         P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
           if (!p.cpu) borde(p);
@@ -264,7 +274,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
     await C.banner('¡Pinceles abajo!', 1000);
     // puntos en la vista de cada quien: la cámara se aleja un poco para ver toda la cara
     P.forEach(p => { p.br.visible = false; st.tween(900, (k) => { p.pull = k; }); }); await sleep(700);
-    const note = (p, txt) => { let e = p.el.querySelector('.nt'); if (!e) { e = document.createElement('span'); e.className = 'nt'; e.style.cssText = `position:absolute;left:0;right:0;${p.flip ? 'top:10px;transform:rotate(180deg)' : 'bottom:12px'};text-align:center;font:900 19px system-ui;color:#fff;text-shadow:0 2px 5px #000c`; p.el.appendChild(e); } e.textContent = txt; };
+    const note = (p, txt) => { let e = p.el.querySelector('.nt'); if (!e) { e = document.createElement('span'); e.className = 'nt'; e.style.cssText = `position:absolute;left:0;right:0;bottom:12px;text-align:center;font:900 clamp(12px,2vmin,19px) system-ui;color:#fff;text-shadow:0 2px 5px #000c`; p.el.appendChild(e); } e.textContent = txt; };
     for (let i = 0; i < n; i++) { const p = P[i], r = scores[i]; p.pts = r.s; p.sc.textContent = `${r.s} pts`; note(p, !r.fill ? 'Sin tinta en el ojo' : `Relleno ${Math.round(r.fill * 100)}%${r.spill > .01 ? ` · se salió ${Math.round(r.spill * 100)}%` : ' · ¡limpio!'}`); if (!r.fill) continue; C.sfx.coin(1);
       st.tween(420, (k) => { p.d.rotation.z = Math.sin(k * Math.PI * 3) * .1 * (1 - k); }); st.burst(p.d.localToWorld(p.d.userData.eyeAt(1)), ['#ffffff', '#ffd45a'], 12, { spd: 1.5, size: .25 }); await sleep(420); }
     const order = F.rankBy(n, i => P[i].pts + (scores[i].fill ? .5 : 0)), win = order.filter(i => scores[i].fill && P[i].pts === P[order[0]].pts);
