@@ -13,3 +13,5 @@ Las capturas aíslan los adornos en el mismo encuadre de prueba WebGL con los mo
 | 2.54 | Con la ovación |
 |---|---|
 | ![Antes](./1280-antes.jpg) | ![Después](./1280-despues.jpg) |
+| ![iPhone antes](./390-antes.jpg) | ![iPhone después](./390-despues.jpg) |
+| ![iPad antes](./1180-antes.jpg) | ![iPad después](./1180-despues.jpg) |
