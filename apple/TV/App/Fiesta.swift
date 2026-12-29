@@ -31,6 +31,7 @@ final class Pantalla: UIViewController {
     private var toque = false, atras = false
     private var mandos = [GCController?](repeating: nil, count: 4)
     private var menuPrevio = false
+    private var remoto: GCMicroGamepad?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -65,6 +66,9 @@ final class Pantalla: UIViewController {
         juego = nil
     }
     @objc private func actualizarMandos() {
+        remoto = GCController.controllers().first { $0.extendedGamepad == nil && $0.microGamepad != nil }?.microGamepad
+        remoto?.allowsRotation = false
+        remoto?.reportsAbsoluteDpadValues = true
         let lista = GCController.controllers().filter { $0.extendedGamepad != nil }
         let anteriores = mandos.compactMap { $0 }
         let salio = anteriores.contains { viejo in !lista.contains { $0 === viejo } }
@@ -137,7 +141,12 @@ final class Pantalla: UIViewController {
         if menu && !menuPrevio { atras = true }
         menuPrevio = menu
         if datos.allSatisfy({ $0.isEmpty }) {
-            datos[0] = [dir(.rightArrow,.leftArrow),dir(.downArrow,.upArrow),toque || pulsadas.contains(.select) ? 1 : 0]
+            let x = dir(.rightArrow,.leftArrow)
+            let y = dir(.downArrow,.upArrow)
+            let dx = eje(remoto?.dpad.xAxis.value ?? 0, 0)
+            let dy = eje(remoto?.dpad.yAxis.value ?? 0, 0)
+            let accion = toque || pulsadas.contains(.select) || remoto?.buttonA.isPressed == true
+            datos[0] = [x == 0 ? dx : x, y == 0 ? -dy : y, accion ? 1 : 0]
         }
         return datos
     }

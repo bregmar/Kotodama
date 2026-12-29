@@ -16,12 +16,12 @@ var RutaTV = (() => {
   function valida(s,actores,catalogo){
     const num=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
     return !!s&&s.version===1&&num(s.semilla,4294967295)&&num(s.ronda,5)&&s.ronda>0&&
-      num(s.humanos,4)&&s.humanos>0&&num(s.turno,3)&&num(s.pasos,6)&&num(s.extra,3)&&
+      num(s.humanos,4)&&s.humanos>0&&num(s.turno,3)&&num(s.pasos,6)&&Number.isInteger(s.extra)&&s.extra>=-2&&s.extra<=3&&
       Array.isArray(s.historial)&&s.historial.length<=5&&s.historial.every(id=>catalogo.includes(id))&&
       Array.isArray(s.personajes)&&s.personajes.length===4&&new Set(s.personajes).size===4&&
       s.personajes.every(id=>actores.includes(id))&&Array.isArray(s.p)&&s.p.length===4&&
       s.p.every(q=>q&&num(q.pos,largo-1)&&num(q.monedas,200)&&num(q.sellos,16))&&
-      (['dado','templo','atajo'].includes(s.fase)||s.fase==='juego'&&catalogo.includes(s.juego));
+      (['dado','templo','atajo','paso','cobro'].includes(s.fase)||s.fase==='juego'&&catalogo.includes(s.juego));
   }
   function tirar(s){
     if(s.fase!=='dado')return;

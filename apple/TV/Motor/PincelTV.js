@@ -71,15 +71,20 @@ var PincelTV = (() => {
     9:[14,17,17,15,1,1,14], '+':[0,4,4,31,4,4,0], '-':[0,0,0,31,0,0,0],
     '¡':[4,0,4,4,4,14,14], '!':[14,14,4,4,4,0,4], '?':[14,17,1,2,4,0,4],
     '¿':[4,0,4,8,16,17,14], '…':[0,0,0,0,0,0,21], '.':[0,0,0,0,0,0,4],
-    ':':[0,4,4,0,4,4,0], '/':[1,1,2,4,8,16,16], ' ':[0,0,0,0,0,0,0]
+    ':':[0,4,4,0,4,4,0], '/':[1,1,2,4,8,16,16], ' ':[0,0,0,0,0,0,0],
+    '·':[0,0,4,14,4,0,0], '%':[25,25,2,4,8,19,19], ',':[0,0,0,0,0,4,8],
+    '’':[4,4,8,0,0,0,0], '(': [2,4,8,8,8,4,2], ')':[8,4,2,2,2,4,8],
+    '×':[0,0,10,4,10,0,0], '=':[0,0,31,0,31,0,0], '—':[0,0,0,31,0,0,0],
+    '<':[0,2,4,8,4,2,0], '>':[0,8,4,2,4,8,0], '&':[12,18,18,12,21,18,13],
+    '←':[0,4,8,31,8,4,0], '→':[0,4,2,31,2,4,0], '↑':[4,14,21,4,4,4,0], '↓':[0,4,4,4,21,14,4]
   };
   const acento = {Á:'A', É:'E', Í:'I', Ó:'O', Ú:'U', Ñ:'N', Ü:'U'};
   const mascaras = new Map();
   function rotulo(s, tam, max, borde) {
     const clave = s+'|'+tam+'|'+max+'|'+borde;
     if (mascaras.has(clave)) return mascaras.get(clave);
-    const escala = Math.max(1, Math.floor((tam + 2) / 8));
-    const paso = Math.max(2, Math.min(6 * escala, Math.floor((max + escala) / s.length)));
+    const escala = Math.max(1, Math.min(Math.floor((tam + 2) / 8), Math.floor(max/(s.length*5-1))));
+    const paso = Math.max(2 * escala, Math.min(6 * escala, Math.floor((max + escala) / s.length)));
     const w = paso * s.length - escala + borde * 2, h = 9 * escala + borde * 2;
     const datos = new Uint8Array(w * h);
     for (let i = 0; i < s.length; i++) {
@@ -91,7 +96,7 @@ var PincelTV = (() => {
           : ch === 'Ü' ? (j === -2 ? 10 : 0) : j === -2 ? 2 : 4;
         if (!fila) continue;
         for (let dx = 0; dx < ancho; dx++) {
-          if (!(fila & (16 >> Math.floor(dx * 5 / ancho)))) continue;
+          if (!(fila & (16 >> Math.round(dx * 4 / Math.max(1, ancho-1))))) continue;
           const x = i * paso + dx + borde, y = (j + 2) * escala + borde;
           for (let l = -borde; l < escala + borde; l++) {
             let p = (y + l) * w + x - borde;
@@ -242,6 +247,18 @@ var PincelTV = (() => {
       const x0 = Math.max(this.iz, Math.round(Math.min(a,u))), x1 = Math.min(this.der, Math.round(Math.max(a,u)));
       const y0 = Math.max(this.arriba, Math.round(Math.min(b,v))), y1 = Math.min(this.abajo, Math.round(Math.max(b,v)));
       const dst = canvas.pixels;
+      // La mesa de juego es completamente opaca y usa siempre el mismo
+      // telón de fondo. Para colocarla en el cuadro de TV, una copia por
+      // fila evita componer sesenta mil píxeles individuales en cada paso.
+      if (origen.opaco && sx === 1 && sy === 1 && this.globalAlpha === 1 &&
+          a === x0 && b === y0 && x1 === u && y1 === v) {
+        if (!origen.filas) {
+          origen.filas = [];
+          for (let k=0; k<height; k++) origen.filas.push(pixels.subarray(k*width,(k+1)*width));
+        }
+        for (let k=0, i=y0*canvas.width+x0; k<height; k++, i+=canvas.width) dst.set(origen.filas[k],i);
+        return;
+      }
       for (let j = y0; j < y1; j++) {
         const fila = Math.min(height-1, Math.max(0, Math.floor((j + .5 - b) / sy))) * width;
         for (let i = x0, p = j * canvas.width + x0; i < x1; i++, p++) {
@@ -277,6 +294,8 @@ var PincelTV = (() => {
     ajustar(w,h) {
       this._w = w;
       this._h = h;
+      this.telon = this.filas = null;
+      this.opaco = false;
       this.pixels = new Uint32Array(w*h);
       if (this.ctx) this.ctx.reiniciar();
     }
@@ -291,6 +310,10 @@ var PincelTV = (() => {
     if (!ctx.velos) {
       ctx.velos = new Map();
       ctx.restante = lienzo.pixels.length * 3;
+    }
+    if (lienzo.telon !== fondo.pixels) {
+      lienzo.opaco = fondo.pixels.every(pixel => (pixel >>> 24) === 255);
+      lienzo.telon = fondo.pixels;
     }
     lienzo.pixels.set(fondo.pixels);
   }
