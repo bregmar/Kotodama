@@ -2,7 +2,7 @@
 (function(G){
 'use strict';
 const R=G.FZ_ARCADE,{pincel,fondo,simular,resultado,limitar:L,W,H,blanco,oro,aqua,tinta}=R;
-const soloPalanca=new Set(['palas','parejas','cuatro','murales','foco','coronas','paquetes','bomba','bici','cesta','espejos','fuegos','sendas']);
+const soloPalanca=new Set(['pozo','veta','ambar','palas','parejas','cuatro','murales','foco','coronas','paquetes','bomba','bici','cesta','espejos','fuegos','sendas']);
 const dosManos=new Set(['cometa','astros','futbol','estanques','setas']);
 const eje=x=>Math.abs(x)<=.145?0:Math.sign(x)*Math.min(1,(Math.abs(x)-.145)/.8);
 const tecla=(g,i)=>!!g.buttons[i]?.pressed||g.buttons[i]?.value>.45;
@@ -134,6 +134,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     d.innerHTML='<small></small><strong></strong><b></b>';
     d.querySelector('small').textContent='J'+(q.i+1);
     d.querySelector('strong').textContent=q.nombreLado||q.nombre;
+    d.querySelector('b').textContent='0';
     const retrato=document.createElement('canvas');
     retrato.width=48;retrato.height=50;
     const dibujo=pincel(retrato.getContext('2d'));
@@ -297,6 +298,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     titulo.classList.toggle('fxa-consigna',aviso!==-1);
     segundos.classList.toggle('fxa-ultimos',cierre);
     ctx.drawImage(fondoFijo,0,0);
+    if(modo==='guia'&&A.leccion){A.leccion(g);return;}
     if(modo==='resultado'){
       g.r(0,0,W,H,'#17113268');
       const y=137;

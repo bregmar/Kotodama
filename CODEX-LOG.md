@@ -258,6 +258,12 @@ El guía de los cien espíritus ve la distancia al primer aro de las dos rutas. 
 
 Pasaron 324 agendas con restauración y 60 encuentros de guardianes, objetos, acertijos y deseos. Se revisaron los menús de los faroles y la procesión en cuatro tamaños de Chromium. Pendiente validar en familia que los niños relacionan cada pista con su dibujo y leen la distancia con facilidad.
 
+## 2026-12-29 · [PR #934](https://github.com/bregmar/Kotodama/pull/934) · Fiesta · Tres expediciones de minería en el arcade de Shibuya
+
+Dibujé y programé tres expediciones originales para el arcade de Shibuya. La moneda giratoria vale cuatro puntos, el cristal uno. La zona de caída y los oni se distinguen también por su forma. Comprobé recogida y puntuación en las tres modalidades.
+
+Pendiente ajustar la velocidad con niños y medir el rendimiento de Safari con cuatro personas.
+
 ## 2026-12-29 · [PR #918](https://github.com/bregmar/Kotodama/pull/918) · Fiesta · Shibuya a vista de pájaro, de la calle al cruce
 
 Eleva y estabiliza la cámara en Shibuya, abre el plano antes de decidir, marca el origen y conserva visibles las casillas de ambas rutas. Aparta las fachadas y el viaducto por donde pasa el trazo. Vuelve a mostrar los edificios al salir.
