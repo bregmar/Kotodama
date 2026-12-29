@@ -82,7 +82,8 @@ function montar(s,i=s.cur??s.mec.cuentos?.nido?.i){
   if(!montados.has(st))montados.set(st,cache);
   cache.actual=i;
   if(!B||!e||!s.board||!st.cam||!s.pl[e.i]?.obj||st.ahorro||st.rescate)return;
-  if(cache.get(i)?.fase===e.fase)return;
+  const lazo=e.fase===2&&(e.lazo||!!perfil(s,s.pl[i])?.fiesta?.lazos?.includes(e.tipo));
+  if(cache.get(i)?.fase===e.fase&&cache.get(i).lazo===lazo)return;
   cache.get(i)?.fin();
   const H=window.THREE, g=new H.Group(),b=B(),a=B(),o=B(),k=e.tipo,base=[0xff7351,0x49d9ca,0xf8b64d][k],marfil=0xffefc5;
   if(e.fase<2){
@@ -104,6 +105,10 @@ function montar(s,i=s.cur??s.mec.cuentos?.nido?.i){
     if(k===0)b.add('cone',.02,.66,.01,.42,.75,.32,0xffad34,0,0,-.25).add('ico',0,.4,.46,.117,.17,.1,0xfff572);
     if(k===1)b.add('sph',0,-.113,.65,.135,.083,.08,0x371534);
     if(k===2)b.add('cone',0,-.143,.65,.20,.11,.129,0xf8aa3c,0,1.8);
+    if(lazo)for(const d of [-1,1]){
+      b.add('ico',.15*d,-.392,.49,.28,.19,.18,0xffc43b,0,0,d*.38)
+       .add('box',d*.082,-.53,.465,.088,.21,.034,0xff8e26,0,0,d*.34);
+    }
     b.add('sph',0,-.429,.395,.24,.17,.18,0xa53643).add('sph',0,-.458,.466,.139,.146,.158,0xffc847);
   }
   for(const d of [-1,1]){
@@ -139,7 +144,7 @@ function montar(s,i=s.cur??s.mec.cuentos?.nido?.i){
     for(const o of g.children){o.geometry.dispose();o.material.dispose();}
     cache.delete(i);
   }
-  st.upd.push(paso);cache.set(i,{fase:e.fase,fin,salto(){salto=1;}});paso(0,0);
+  st.upd.push(paso);cache.set(i,{fase:e.fase,lazo,fin,salto(){salto=1;}});paso(0,0);
 }
 function especie(p,e){
   const v=p.sx||{},a=e.base;
@@ -680,5 +685,5 @@ async function ronda(A){
     if(vivo(s)){c.r=s.round;A.hud();}
   }finally{s.who=who;s.fastCpu=fastCpu;}
 }
-G.FZ_CUENTOS={ronda,pintar,resultado,restaurar,usar,montar,bono,pista,agenda,especie,atajo,compas,acertar,nota};
+G.FZ_CUENTOS={retrato,ronda,pintar,resultado,restaurar,usar,montar,bono,pista,agenda,especie,atajo,compas,acertar,nota};
 })();

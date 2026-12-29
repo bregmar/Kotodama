@@ -2312,6 +2312,7 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
     const u = atDistance(k);
     path(u, o.position);
     o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
+    if(salida?.altura)o.position.y+=salida.altura(u);
     S.bridge?.place(a, to, k, o.position, o.userData.ride ? LIFT : 0);
     path(Math.max(0, u - .02), tmp);
     path(Math.min(1, u + .02), tan);
@@ -3565,7 +3566,13 @@ const walk = async (i, n, num) => {
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k);
     num?.userData.point?.(p.pos,nx);
-    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, null, num); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
+    const pasoRelato=G.FZ_LEYENDAS?.trayecto(S,p.pos,nx);
+    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, pasoRelato, num); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
+    if(S?.mec?.relatos?.tipo===6){
+      const partida=S;
+      await G.FZ_LEYENDAS?.cruzar(mecA(),i,p.hist.at(-1),p.pos);
+      if(S!==partida)return;
+    }
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
@@ -4076,8 +4083,8 @@ const jugarTurno = async (i) => {
     await banner(trazo,1890,'gold nb');
     if(S?.pl[i]!==p)return;
   }
-  const luz=G.FZ_FERIA?.premio?.(S,p,t);
-  const defensa = (luz && t==='red' && {nombre:'El desfile te protege'}) || G.FZ_FERIA?.usar(S,p,t) || G.FZ_CUENTOS?.usar(p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
+  const luz=G.FZ_FERIA?.premio?.(S,p,t)||G.FZ_LEYENDAS?.premio?.(S,p,t);
+  const defensa = (luz && t==='red' && {nombre:typeof luz==='string'?luz:'El desfile te protege'}) || G.FZ_FERIA?.usar(S,p,t) || G.FZ_CUENTOS?.usar(p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
   if(t==='flip'&&S.giroActual===i)G.FZ_REVES.terminar(S,i);
   if (!defensa && t==='red') G.FZ_ALBUM?.instante?.(S,i,'¡Vaya caída!');
@@ -4410,6 +4417,11 @@ const play = async () => {
     if (!mid && G.FZ_CUENTOS) {
       const partida=S;
       await G.FZ_CUENTOS.ronda(mecA());
+      if(S!==partida)return;
+    }
+    if (G.FZ_LEYENDAS) {
+      const partida=S;
+      await G.FZ_LEYENDAS.ronda(mecA(),mid);
       if(S!==partida)return;
     }
     if (!mid && G.FZ_ALBUM?.leyenda) {
@@ -5318,7 +5330,7 @@ const final = async () => {
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
 const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
-const leave = () => { if (!S) return; soltarMini(S.st); G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
+const leave = () => { if (!S) return; G.FZ_LEYENDAS?.limpiar?.(S); soltarMini(S.st); G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };

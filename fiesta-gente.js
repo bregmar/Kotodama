@@ -61,7 +61,7 @@ const encuentro = g => {
   };
 };
 // monje que barre: monje 3D + escoba que sigue su mano derecha y barre de lado a lado
-const monk = (st, x, y, z, ry) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; st.s.add(g); const ph = rnd(0, 6.28);
+const monk = (st, x, y, z, ry) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.userData.vecino=true; st.s.add(g); const ph = rnd(0, 6.28);
   if (!G._fzPjMon) return g;
   G._fzPjMon('monje', 1.55).then(m => { if (!m) return; g.add(m); let hand = null; m.traverse(o => { if (!hand && o.isBone && o.name === 'RightHand') hand = o; });
     const br = broom(1.55); g.add(br); const v = new TH.Vector3(); let t = ph;
@@ -146,7 +146,7 @@ const wagasa = col => {
   return g;
 };
 // visitante: niña de yukata con sombrilla, o abuelito; pasean un poco alrededor de su lugar
-const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; st.s.add(g); const girl = Math.random() < .6;
+const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.userData.vecino=true; st.s.add(g); const girl = Math.random() < .6;
   load(girl ? 'yukata' : 'abuelo', girl ? 1.35 : 1.5).then(m => { if (!m) { st.s.remove(g); const o = G.FZ_FX.npc.old; o && o(st, 'v', x, y, z, ry, col); return; } g.add(m); let hand = null; m.traverse(o => { if (!hand && o.isBone && o.name === 'RightHand') hand = o; });
     let um = null; if (girl) { um = wagasa([0xd7261e, 0x2a5ab8, 0xf0a020, 0x8a3ab8][Math.floor(Math.random() * 4)]); g.add(um); }
     const v = new TH.Vector3();

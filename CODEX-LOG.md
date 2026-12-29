@@ -74,6 +74,12 @@ Integra #877 a #883 con 123 capturas y una muestra de voz. Hay nuevas rutas y fi
 
 Pasaron las 120 pruebas de Fiesta y la actualización local desde v451. Se conservaron los datos de prueba y la caché multimedia. Se comprobaron sin conexión 57 archivos de código y estilos y el arranque en tres tamaños. Las 74 ediciones terminaron en Chromium. Dos simulaciones de Kinkaku-ji de 25 rondas y una prueba WebGL independiente de 25 ciclos llegaron al final. Queda reproducir o descartar los cierres en iPhone y iPad físicos, sobre todo al regresar de los minijuegos de las rondas 6 y 13, y comprobar la dificultad y los premios con familias.
 
+## 2026-12-29 · [PR #936](https://github.com/bregmar/Kotodama/pull/936) · Fiesta · Cinco relatos de tablero y un sendero de memoria para las mascotas
+
+Incorporé cinco encuentros jugables. Redibujé el dragón y la isla y sustituí la pareja evidente por un sendero de cuatro o cinco tesoros. La mascota gana una cinta de recuerdo. Comprobé atajos tras repartir las casillas especiales, restauración y pruebas de memoria.
+
+Pendiente probar el tiempo de memorización con niños y los encuentros en Safari con mandos físicos.
+
 ## 2026-12-29 · [PR #909](https://github.com/bregmar/Kotodama/pull/909) · Fiesta · Manos, miradas y voces para aliados que vuelven a competir
 
 Las respuestas entre personajes reflejan su historial de alianzas y rivalidades. Se ajustan las muñecas y los pliegues por anatomía, las miradas al contacto y la celebración en cadena. La galería incluye muestras de audio originales.
