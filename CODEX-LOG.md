@@ -1,5 +1,15 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #992](https://github.com/bregmar/Kotodama/pull/992) · Casillas de colección en el lago, el jardín de plata y Shibuya Arcade
+
+- `fiesta-sendas-secretas.js`, `fiesta.js` e `index.html` añaden paradas de colección sobre los caminos del tablero. Visitar dos distintas en rondas diferentes da tres fichas por jugador y transformación. Se conserva el progreso al reanudar y se retiran las figuras al terminar.
+- `fiesta-color.js` y `fiesta-pixel-ciudad.js` integran la floración de los lirios y los billetes de neón. En Kinkaku-ji se despliegan abanicos dorados.
+- `tools/fiesta-sendas465.js` verifica la recompensa, la exclusión de sellos, la reanudación y la liberación de recursos. La guía de revisión recoge los pasos de integración para Claude.
+
+Pasaron 72 comprobaciones de las paradas y se revisaron los tres paisajes en Chromium a 1180 × 820 y 390 × 844. Se ejecutaron los 215 guiones de Fiesta durante esta ronda, incluidas 320 partidas simuladas de 25 rondas del tablero base. [Comparativa visual](docs/revision/fiesta-sendas465/README.md).
+
+Para Claude. Integrar después de #991. Las tres transformaciones conservan el mapa original y añaden sus propias paradas. Para comparar sin colecciones se puede usar `localStorage.kFzEstaciones='0'`. Queda verificar la memoria de Safari y 25 rondas con mando, tacto y sonido en iPhone y iPad físicos.
+
 ## 2026-12-29 · [PR #991](https://github.com/bregmar/Kotodama/pull/991) · El correo de las grullas en las catorce losas de Sora
 
 - `fiesta-cielo.js` y `fiesta-horizonte.js` dan continuidad al mar de nubes y añaden santuarios, cerezos, viento, pétalos y la grulla mensajera. Se separa a la ballena de la puerta.
