@@ -120,9 +120,12 @@ function gesto(c,A,q,modo,final){
     c.reaccion=golpe||delta<0?'perder':salvada?'alivio':'ganar';
     // Dejar leer cada tanto. Una parada se disipa antes de que el
     // rival devuelva la pelota y vuelva a necesitarse la señal de alerta.
-    c.hasta=A.t+(c.reaccion==='perder'?1.62:salvada?.6:1.42);
+    c.hasta=A.t+(c.reaccion==='perder'?1.62:salvada ? .52 : 1.42);
   }
-  if(A.t<c.hasta)return c.reaccion;
+  if(A.t<c.hasta){
+    if(c.reaccion==='alivio'&&enGuardia(A,q))return 'atento';
+    return c.reaccion;
+  }
   return enGuardia(A,q)?'atento':'idle';
 }
 function retratos(c,A,q,modo,final,reducido){
