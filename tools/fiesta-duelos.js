@@ -69,13 +69,22 @@ for (const hz of [30,60,120]) for (const z of [-.4,0,.4]) {
 
 // Un frijol no puede golpear al próximo ocupante ni sumar dos veces.
 async function masks() {
-  const window = {kind:'oni',open:1,face:new TH.Group()};
+  const visibleOni = fixture('-vs','const visibleOni =','const abrirShoji =','visibleOni',{});
+  const window = {kind:'oni',open:1,sesgo:0,g:new TH.Group(),face:new TH.Group()};
   const p = {wins:[window],mon:new TH.Group(),h:new TH.Group(),pts:0,stun:0,cool:0};
   const {hit,flights} = fixture('-vs','const flights = new Set();','const windows =','({hit,flights})',{
-    run:true,P:[p], G:{}, TH, mesh:(g,m)=>new TH.Mesh(g,m), Mt:()=>new TH.MeshBasicMaterial(),
+    visibleOni, run:true,P:[p], G:{}, TH, mesh:(g,m)=>new TH.Mesh(g,m), Mt:()=>new TH.MeshBasicMaterial(),
     sc:new TH.Scene(), st:{tween:async (ms,f)=>f(1),burst:noop}, rnd:()=>0, act:noop,
     tags:{set:noop,place:noop}, C:{tone:noop,sfx:{lose:noop}}
   });
+  for (const sesgo of [0,.58,-.86]) {
+    window.sesgo=sesgo;
+    window.open=sesgo?.64:0;
+    hit(0,0); window.open=1;
+    await Promise.all(flights);
+    assert.equal(p.pts,0);assert.equal(p.stun,0);assert.equal(window.kind,'oni');
+    p.cool=0;
+  }
   hit(0,0); p.cool=0; hit(0,0);
   await Promise.all(flights);
   assert.equal(p.pts,1); assert.equal(window.pending,false); assert.equal(flights.size,0);
