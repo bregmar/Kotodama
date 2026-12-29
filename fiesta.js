@@ -1474,6 +1474,7 @@ const pjMon = async (k, h) => {
     if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.6 * Math.max(1, Math.round(dur / 1.6)) / dur));
     until = performance.now() + 1000 * dur;
   };
+  g.userData.expresionMini = (n, secs) => CA?.set(n, secs);
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   // Es suficiente con observar el cuerpo. Las piezas de la cara ya tienen
   // su propio cálculo de visibilidad según la cámara en onBeforeRender.
@@ -1522,7 +1523,7 @@ const vestirFlexible = (g, pv) => {
   });
 };
 const makeMon = async (c, h) => {
-  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; if (!pm.userData.flyer) G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); if(c.traje) G.FZ_ROPERO?.vestir(pm,c.traje); return pm; } }
+  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; S?.st?.primerPlano?.modelo(pm); if (!pm.userData.flyer) G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); if(c.traje) G.FZ_ROPERO?.vestir(pm,c.traje); return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
   const glb = c && c.pj ? null : K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });

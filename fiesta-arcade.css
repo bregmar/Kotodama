@@ -157,12 +157,28 @@
   .fxa-cara{width:24px;border-width:1px}
 }
 @media(prefers-reduced-motion:no-preference){
-  .fxa-ficha[data-gesto="ganar"] .fxa-cara{animation:fxa-salto .36s ease-out}
-  .fxa-ficha[data-gesto="perder"] .fxa-cara{animation:fxa-no .52s ease-out}
-  .fxa-ficha[data-gesto="alivio"] .fxa-cara{animation:fxa-parada .33s ease-out}
+  .fxa-ficha[data-gesto="ganar"] .fxa-cara{animation:fxa-salto var(--ritmo) ease-out}
+  .fxa-ficha[data-gesto="perder"] .fxa-cara{animation:fxa-no var(--ritmo) ease-in-out}
+  .fxa-ficha[data-gesto="alivio"] .fxa-cara{animation:fxa-parada .48s ease-out}
 }
-@keyframes fxa-salto{40%{transform:translateY(-7%) rotate(4deg)}}
-@keyframes fxa-no{30%{transform:translateY(4%) rotate(-6deg)}66%{transform:translateY(4%) rotate(4deg)}}
+@keyframes fxa-salto{
+  15%{transform:translateY(4%)}
+  38%{transform:translateY(var(--salto)) rotate(var(--perfil)) scale(1.12)}
+  62%{transform:translateY(0) rotate(calc(-.5 * var(--perfil)))}
+  81%{transform:translateY(-3%)}
+}
+@keyframes fxa-no{
+  24%,72%{transform:translateY(5%) rotate(var(--perfil))}
+  49%{transform:translateY(4%) rotate(calc(-1 * var(--perfil)))}
+}
+.fxa-ficha:is([data-gesto=ganar],[data-gesto=alivio],[data-gesto=perder]) .fxa-cara::after{
+  content:"";position:absolute;right:-7%;top:2%;width:28%;height:28%;background:#fff89c;
+  clip-path:polygon(33% 0,66% 0,66% 33%,100% 33%,100% 66%,66% 66%,66% 100%,33% 100%,33% 66%,0 66%,0 33%,33% 33%);
+}
+.fxa-ficha[data-gesto=perder] .fxa-cara::after{
+  background:linear-gradient(to bottom,#f8fdff 20%,#79e7ff 55%,#4eabff 55%);
+  clip-path:polygon(33% 0,66% 0,66% 33%,83% 33%,83% 80%,66% 80%,66% 100%,25% 100%,25% 80%,10% 80%,10% 33%,33% 33%);
+}
 @keyframes fxa-parada{45%{transform:rotate(-5deg) scale(1.07)}}
 
 /* El cambio se reserva dentro de la ficha, lejos del campo y los controles. */
