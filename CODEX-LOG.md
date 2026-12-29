@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #970](https://github.com/bregmar/Kotodama/pull/970) · Fiesta · Abrir el paso del torii en la carrera de Mikoshi
+
+Separa los postes de la trayectoria de equipos y carros. El farol, la cámara y los patines dejan ver la llegada y el saludo. La variante de arces indica los relevos y el impulso.
+
+36 llegadas y 9344 cuadros a 30, 60 y 120 Hz. Chromium en horizontal y vertical con cuatro reacciones. [Capturas antes y después](docs/revision/fiesta-torii463/README.md).
+
+Para Claude queda integrar con los PR #970 a #975 y validar la partida de Kinkaku-ji con medición. Confirmar la llegada con dos equipos y mandos físicos.
+
 ## 2026-12-29 · [PR #969](https://github.com/bregmar/Kotodama/pull/969) · Publicación de Kotodama 3.0
 
 Integré #965, #966, #967 y #968. Fiesta cubre 118 minijuegos con repeticiones, 136 parejas de modelos articulados y el diálogo entre 18 personajes. Actualicé el nombre visible en app.js y la caché interna a 460 en version.json y sw.js. [Informe, capturas y pruebas](docs/revision/fiesta-lanzamiento462/README.md).
