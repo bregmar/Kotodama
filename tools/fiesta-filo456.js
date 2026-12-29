@@ -45,7 +45,7 @@ barrer(p,14,{u:.42,v:.45},a);assert.equal(p.puntos,12);
 barrer(p,15,{u:.72,v:.45},a);assert.equal(p.puntos,16);
 barrer(p,16,{u:.99,v:.45},a);assert.equal(p.puntos,7);
 barrer(p,25,{u:.1,v:.45},a);assert.equal(p.puntos,7);
-assert(!abrir(p,27,{u:0,v:.45}));assert.equal(p.dobles,0);
+assert(!abrir(p,27,{u:0,v:.45}));assert.equal(p.dobles,0);assert.equal(p.aciertos,0);assert.equal(p.tocados,0);
 iniciar();katana(p,80,a);assert.equal(p.puntos,4);
 assert(!abrir(p,155,{u:1,v:.4}));
 for(const n of [0,20,21,41,42,60]){

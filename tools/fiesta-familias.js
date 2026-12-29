@@ -76,11 +76,21 @@ function fichas() {
     consejos.add(pista.consejo);
   }
   assert.equal(consejos.size,74);
+  const formatos=Object.values(registros).flatMap(reg => Object.values(reg));
+  for(const clave of ['g:patio','g:pulso','g:impulso','g:shuriken','e:estrellas','g:filo','d:filo','s:filo','e:ecos']){
+    const [tipo,id]=clave.split(':');
+    formatos.push(registros[tipo][id]={});
+  }
+  assert.equal(formatos.length,83);
   assert.equal(G.FZ_PISTA({}),undefined);
   G.FZ_GPMAP = {'d:kaze':{a:true}, 'd:maneki':{b:['A']}};
   for (const fam of ['ns','ps','xb','gen','']) {
     G.FZ_GPFAM = () => fam;
-    for (const M of Object.values(registros).flatMap(reg => Object.values(reg))) {
+    for(const M of formatos){
+      const gesto=G.FZ_PRIMER_GESTO(M);
+      assert.match(gesto,/class="fz-gesto"/,G.FZ_COMO_KEY(M));
+      assert.doesNotMatch(gesto,/undefined|\{[A-Z]+\}/);
+      if(!G.FZ_COMO[G.FZ_COMO_KEY(M)])continue;
       assert.doesNotMatch(G.FZ_COMO_HTML(M), /undefined|\{[A-Z]+\}/);
     }
     for (const M of [G.FZ_DUEL.maneki,G.FZ_DUEL.kaze]) {

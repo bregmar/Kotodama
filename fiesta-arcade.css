@@ -107,3 +107,21 @@
   .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador button{pointer-events:auto}
   .fxa:is([data-m=juego],[data-m=cuenta])[data-n="1"] .fxa-jugador strong{display:none}
 }
+
+/* El marcador conserva su tamaño al cambiar el liderato o la consigna. */
+.fxa .fxa-consigna{color:#ffeb99}
+.fxa .fxa-ultimos{color:#ffb2a7}
+.fxa .fxa-ficha{position:relative}
+.fxa .fxa-lider{border-color:#ffda71;box-shadow:inset 0 -3px #ffcb56}
+.fxa .fxa-lider:before{
+  content:"";position:absolute;top:-4px;left:5px;width:13px;height:9px;
+  background:#ffda71;clip-path:polygon(0 10%,30% 52%,50% 0,70% 52%,100% 10%,83% 100%,17% 100%)
+}
+.fxa .fxa-brilla{background:#154b4f}
+.fxa .fxa-brilla.fxa-resta{background:#682341}
+.fxa .fxa-brilla b{color:#fff6cd}
+@media(max-width:500px){.fxa h2.fxa-consigna{font-size:clamp(14px,4.1vw,18px)}}
+@media(prefers-reduced-motion:no-preference){
+  .fxa .fxa-brilla b{animation:fxaPunto .2s ease-out}
+  @keyframes fxaPunto{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
+}

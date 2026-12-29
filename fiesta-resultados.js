@@ -1205,6 +1205,8 @@ const marcaGrupo = (id,orden,k) => {
   const v=orden.sc?.[k];
   if (!Number.isFinite(v)) return '';
   switch (id) {
+    case 'impulso': return orden.marcas?.[k] || '';
+    case 'pulso': case 'patio': case 'shuriken': case 'filo': return pts(v);
     case 'arbol': return 'Rama '+Math.ceil(v/10000);
     case 'buda': return v < -50 ? 'Sin cruzar' : reloj(-v);
     case 'caballitos': return v<=-60000?'Sin meta':reloj(-v/1000);

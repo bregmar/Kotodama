@@ -116,11 +116,9 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
       const ring = kSpr(kRing(false), col(i), false), tgt = kSpr(kRing(true), 0xffd23a, false), glow = kSpr(st.glow, 0xffc94a, true); [ring, tgt, glow].forEach(s => { s.position.copy(seatW); s.visible = false; sc.add(s); }); glow.material.opacity = 0;
       const cam = new TH.PerspectiveCamera(50, 1, .1, 400);
       P.push({ tw, U, mon, home, cam, cx, seatW, ring, tgt, glow, th: 0, s: 'wait', t0: rnd(.3, 1.1), k: 0, pts: 0, combo: 0, best: 0, perf: 0, tap: null, res: null, ring2: 0, shake: 0, punch: 0, flash: 0, f: 73 * (1 + i * .045), cpu: G.FZ_CPU(S0.pl[i]), cpuAt: null }); }
-    // pantalla dividida: cada humano ve su campana en su lado del iPad; arriba se ve girada hacia él
     const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n <= 1 ? [[0, 0]] : n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
     S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
     S0.pl.forEach((q, i) => { if (cell[i]) return; const k = n <= 1 ? 0 : CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cell[i] = n <= 1 ? [0, 0] : CELLS[k]; });
-    P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && S0.pl[i].kind === 'human'; });
     const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = (w / h < .8 ? 66 : 47) - p.punch * (w/h<.8 ? 2 : 5); p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
@@ -128,8 +126,8 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
       const pc = p.cam.aspect < .8;
       // Entre el tejado y el badajo queda la valoración del golpe.
       // Subir el marcador incluso cuando el rival mira desde el otro borde.
-      p.mon.userData.tagY = pc ? (p.flip ? 6 : 4.7) : 2.4;
-      const jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh; if (pc) { p.cam.position.set(p.cx - 1.22 + jx, 2.6 + jy, Math.max(7.6,2.78/Math.tan(p.cam.fov*Math.PI/360)/p.cam.aspect-.35)); p.cam.lookAt(p.cx - 1.1, 2.05, -1); } else { p.cam.position.set(p.cx + .15 + jx, 2.5 + jy, 6.3); p.cam.lookAt(p.cx - 1.15, 1.8, -1); } if (p.flip) p.cam.rotateZ(Math.PI); };
+      p.mon.userData.tagY = pc ? 4.7 : 2.4;
+      const jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh; if (pc) { p.cam.position.set(p.cx - 1.22 + jx, 2.6 + jy, Math.max(7.6,2.78/Math.tan(p.cam.fov*Math.PI/360)/p.cam.aspect-.35)); p.cam.lookAt(p.cx - 1.1, 2.05, -1); } else { p.cam.position.set(p.cx + .15 + jx, 2.5 + jy, 6.3); p.cam.lookAt(p.cx - 1.15, 1.8, -1); } };
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     // Seis cuentas de bronce. Muestran qué golpe se acaba de valorar,
     // distinguen los perfectos y dejan el número de puntos siempre visible.

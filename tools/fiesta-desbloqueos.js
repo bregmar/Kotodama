@@ -1,0 +1,20 @@
+// Las pistas usan el predicado del selector real de Fiesta.
+const fs=require('node:fs'),assert=require('node:assert/strict');
+global.K={games:{},tester:()=>false};
+const G=K.games,src=fs.readFileSync('fiesta.js','utf8');
+G.FZ_PJINFO=new Function('K','G',src.slice(src.indexOf('const PJ = {'),src.indexOf('const PJ_STORY'))+';return ()=>({pjOpen,PJ_SECRET})')(K,G);
+G.FZ_BOARDS=Array.from({length:10},(_,i)=>({n:'mapa'+i,secret:i===5,diff:i===6?6:1}));
+G.FZK={pjCut:k=>k};G.FZ_RANK=i=>i;G.FZ_VISTA_MAPA=i=>'vista'+i;
+G.FZ_RACHA=()=>5;
+require('../fiesta-desbloqueos.js');
+const album=G.FZ_DESBLOQUEOS.album;
+const P={fiesta:{portal:[0,1],r15:1,cleared:2}};
+const [pj,m]=album(P);
+assert.deepEqual(pj.map(x=>!!x.ok),[true,false,false,false,false,false]);
+assert.equal(pj[2].meta,10);assert.equal(pj[2].valor,2);assert.equal(pj[4].valor,5);
+for(const x of [pj[5],m[5],m[6]])assert.deepEqual(x,{oculto:true});
+assert.equal(m.filter(x=>x.ok).length,3);
+assert.deepEqual(P.fiesta,{portal:[0,1],r15:1,cleared:2});
+Object.assign(P.fiesta,{hakuryu:1,cleared:6});
+assert(album(P)[0][5].ok&&album(P)[1][6].ok);
+console.log('Progreso por perfil y tres fichas secretas sin pistas hasta descubrirlas.');

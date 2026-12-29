@@ -21,3 +21,11 @@ assert(!st.aligerar('pausa'));assert.equal(sol.shadow.map,null);
 assert.equal(sol.shadow.mapSize.x,1024);
 assert.deepEqual(orden,['post','clip','album','podio','sombra','ajuste']);
 console.log('Medición estable, pausa, regreso y liberación única de seis recursos.');
+const lento=Object.assign(new Stage(),{s:{}});
+function avanzar(n,dt){for(let j=0;j<n;j++)lento.cadencia(reloj+=dt);}
+avanzar(1,16);avanzar(3,245);avanzar(1,1300);
+avanzar(3,300);ventana.kPause={paused:true};avanzar(7,210);
+ventana.kPause.paused=false;avanzar(3,210);
+assert(!lento.rendimiento.pendiente);
+avanzar(1,240);assert(lento.rendimiento.pendiente);
+console.log('Cuatro tirones consecutivos activan la protección. Una pausa los separa.');

@@ -511,7 +511,13 @@ async function partida(ss){
       numero.textContent=(r+1)+' / 3';
       titulo.textContent=['Apunta al farol de oro','Viento de frente','Último tiro · Viento a favor'][r];
       Q.forEach((q,i)=>rotulo(fichas[i],q,dibujar(fichas[i].ctx,q,bg)));
-      if(!r)await C.countdown();
+      if(!r){
+        const quitarSitios=G.FZ_UBICAR?.(caja,pl,()=>fichas.map(({panel},i)=>({
+          x:100*(panel.offsetLeft+panel.offsetWidth*.2)/caja.clientWidth,
+          y:100*(panel.offsetTop+panel.offsetHeight*.55)/caja.clientHeight,color:tintas[i]
+        })));
+        try{await C.countdown();}finally{quitarSitios?.();}
+      }
       else{
         let pausa=0;
         await jugarHasta(dt=>(pausa+=dt)>.84);

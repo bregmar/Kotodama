@@ -541,16 +541,15 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     st.look(new TH.Vector3(0, 1, -2), 9, 3); st.camP.copy(st.camT);
     // paneles 2D por jugador
     const box = document.createElement('div'); box.className = 'fz-ojos'; const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2;
-    // cada humano pinta en su lado del iPad: abajo derecho, arriba girado 180° (igual que sus botones en fiesta-edges.js)
     const CELLS = n <= 2 ? [[2, 1], [1, 1]] : [[2, 1], [1, 2], [2, 2], [1, 1]], used = [], cellOf = []; const hs = S0.pl.map((q, i) => i).filter(i => S0.pl[i].kind === 'human');
     hs.forEach((i, k) => { cellOf[i] = CELLS[k]; used.push(k); }); S0.pl.forEach((q, i) => { if (cellOf[i] || n === 1) return; const k = CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cellOf[i] = CELLS[k]; }); if (n === 1) cellOf[0] = [1, 1];
     box.style.cssText = `position:absolute;inset:calc(env(safe-area-inset-top) + 120px) 8px calc(env(safe-area-inset-bottom) + 8px) 8px;display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:8px;z-index:6;pointer-events:none`;
     $ov().appendChild(box); const DPR = Math.min(2, devicePixelRatio || 1);
     const P = S0.pl.map((pl, i) => { const el = document.createElement('div'); el.style.cssText = `position:relative;border-radius:22px;border:4px solid ${C.COLS[i]};background:#fff8ef;box-shadow:0 6px 16px #0004;overflow:hidden;pointer-events:auto;touch-action:none`;
       el.innerHTML = `<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div style="position:absolute;left:8px;top:6px;display:flex;gap:6px;align-items:center;font:900 16px system-ui;color:#333"><img src="${C.img(pl.c)}" style="width:30px;height:30px;object-fit:contain">${C.esc(pl.name)}${pl.kind !== 'human' ? ' 🤖' : ''}</div><b class="sc" style="position:absolute;right:10px;top:6px;font:900 22px system-ui;color:#333"></b>`;
-      const [gr, gc] = cellOf[i]; el.style.gridRow = gr; el.style.gridColumn = gc; const flip = rows > 1 && gr === 1; if (flip) el.style.transform = 'rotate(180deg)';
-      box.appendChild(el); return { el, flip, cv: el.querySelector('canvas'), sc: el.querySelector('.sc'), cpu: G.FZ_CPU(pl), pts: 0 }; });
-    const loc = (p, e) => { const r = p.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return p.flip ? [r.width - x, r.height - y] : [x, y]; };
+      const [gr, gc] = cellOf[i]; el.style.gridRow = gr; el.style.gridColumn = gc;
+      box.appendChild(el); return { el, cv: el.querySelector('canvas'), sc: el.querySelector('.sc'), cpu: G.FZ_CPU(pl), pts: 0 }; });
+    const loc = (p, e) => { const r = p.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return [x, y]; };
     await sleep(50);
     P.forEach((p) => { const r = p.el.getBoundingClientRect(); p.w = Math.max(10, r.width); p.h = Math.max(10, r.height); p.cv.width = p.w * DPR; p.cv.height = p.h * DPR; p.g = p.cv.getContext('2d'); p.g.scale(DPR, DPR);
       p.R = Math.min(p.w / 7.6, p.h / 5.2); p.cx = p.w / 2 - p.R * 1.15; p.cy = p.h * .5; p.brush = p.R * .3; // radio del ojo y del pincel

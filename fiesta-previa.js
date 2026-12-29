@@ -256,12 +256,50 @@
       soltar
     };
   };
-  if (localStorage.kFzPrevia === '0') return;
+
   const BUSTO = 'buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tengu zumian'.split(' ');
   const face = (c, img) => c && c.pj ? (G.FZ_SEL && G.FZ_SEL.bust ? G.FZ_SEL.bust(c.pj) : BUSTO.includes(c.pj) ? 'img/fiesta/pj-busto/' + c.pj + '.webp' : img(c)) : img(c);
   // Solo los bustos del reparto salen por arriba del aro. Las criaturas
   // coleccionables conservan el encuadre de cuerpo entero.
   const busto = c => BUSTO.includes(c?.pj) ? c.pj : '';
+  // Los retratos se colocan en coordenadas de cada pista. Usan los
+  // mismos bustos de la previa y se retiran antes de liberar el control.
+  G.FZ_UBICAR = (host,pl,datos) => {
+    if(!host||pl.length<2||!datos)return;
+    const caja=document.createElement('div');
+    caja.className='fz-sitios';
+    const piezas=pl.map((p,i)=>{
+      const b=document.createElement('div'),aro=document.createElement('div');
+      const nombre=document.createElement('strong'),img=document.createElement('img');
+      const num=document.createElement('small');
+      b.className='fz-sitio';aro.className='fz-sitio-aro';
+      const nombrePlaza=p.name||p.c?.nick||'J'+(i+1);
+      nombre.textContent=nombrePlaza;num.textContent='J'+(i+1);
+      const src=p.c&&face(p.c,G.FZK.img);
+      img.alt='';img.draggable=false;
+      img.onerror=()=>img.remove();
+      if(src){img.src=src;aro.append(img);}
+      aro.dataset.busto=busto(p.c);
+      aro.append(num);b.append(aro,nombre);caja.append(b);
+      return b;
+    });
+    const colocar=()=>{
+      const medidas=datos();
+      if(!medidas)return;
+      piezas.forEach((b,i)=>{
+        const a=medidas[i];
+        b.style.left=a.x+'%';b.style.top=a.y+'%';
+        b.style.setProperty('--tono',a.color||G.FZK.COLS[i]);
+        b.dataset.dir=a.dir||'';
+      });
+    };
+    host.append(caja);
+    colocar();
+    const observer=window.ResizeObserver&&new ResizeObserver(colocar);
+    observer?.observe(host);
+    return ()=>{observer?.disconnect();caja.remove();};
+  };
+  if (localStorage.kFzPrevia === '0') return;
   const kind = (tag) => /EQUIPOS/i.test(tag) ? 'Equipos · ' + (tag.match(/\d CONTRA \d/i) || [''])[0].toLowerCase() : /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
   // Sincronizar por tiempo del medio. Con pausa, repetición y reproducción
   // lenta sigue visible la instrucción del fotograma que está en pantalla.
@@ -395,7 +433,7 @@
         </header>
         <div class="fz-bando-copy">${html}</div>
       </section>`;
-    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">${estacion ? esc(estacion.nombre) : 'Cómo se juega'}</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
+    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">${estacion ? esc(estacion.nombre) : 'Cómo se juega'}</b>${G.FZ_PRIMER_GESTO?.(M) || ''}${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
     const controls = () => bands && !G.FZ_GPFAM?.() ? '<b>Ejemplo de juego</b>' : G.FZ_COMO_CONTROLES ? G.FZ_COMO_CONTROLES(M) : '';
     const refresh = () => {
       const how = o.querySelector('.fz-mp-how'), top = how.scrollTop;

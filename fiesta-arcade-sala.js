@@ -2,7 +2,7 @@
 (function(G){
 'use strict';
 const R=G.FZ_ARCADE,{pincel,fondo,simular,resultado,limitar:L,W,H,blanco,oro,aqua,tinta}=R;
-const soloPalanca=new Set(['palas','parejas','cuatro','murales','foco','coronas','paquetes','bomba','bici','cesta','espejos','fuegos','sendas']);
+const soloPalanca=new Set(['pozo','veta','ambar','palas','parejas','cuatro','murales','foco','coronas','paquetes','bomba','bici','cesta','espejos','fuegos','sendas']);
 const dosManos=new Set(['cometa','astros','futbol','estanques','setas']);
 const eje=x=>Math.abs(x)<=.145?0:Math.sign(x)*Math.min(1,(Math.abs(x)-.145)/.8);
 const tecla=(g,i)=>!!g.buttons[i]?.pressed||g.buttons[i]?.value>.45;
@@ -41,6 +41,47 @@ function controlTactil(el,q,id,estado){
   for(const b of [boton,palanca])b.onpointerup=b.onpointercancel=b.onlostpointercapture=suelta;
   return ()=>{suelta();estado.toque=false;};
 }
+
+// Aviso durante el saque y recordatorio cuando quedan cinco segundos.
+// Cada pista describe la acción que decide esa prueba.
+const claves={
+  pozo:['Excava con la palanca','Recoge el oro +4'],
+  veta:['Busquen cristales','Caven bajo los sacos'],
+  ambar:['Excava y recoge +1','Esquiva a los oni'],
+  palas:['Cubre tu lado','Cada gol resta uno'],
+  parejas:['Cubre tu mitad','Defiendan juntos'],
+  cuatro:['Sigue tu borde','Apunta con la punta'],
+  cometa:['Dispara al más cercano','Impacto +2'],
+  astros:['Rompe la roca','Esquiva los trozos'],
+  murales:['Pisa para pintar','Recupera tu color'],
+  coronas:['Atrapa la gema','Consérvala para sumar'],
+  bomba:['Pasa el tambor','Al sonar pierdes 1'],
+  paquetes:['Busca una gema','Llévala a casa +3'],
+  foco:['Entra en la luz','Comparte el círculo'],
+  estanques:['Perla dentro del aro','Lanza la red'],
+  futbol:['Chuta al ver tu aro','Arriba o abajo para apuntar'],
+  tejas:['Salta los barriles','Mantén para subir más'],
+  tunel:['Salta el barril','Techo rojo por abajo'],
+  cometas:['Mantén para subir','Centro +3'],
+  perlas:['Mantén para bucear','Perla dorada +3'],
+  estacion:['Frena con la flecha','Centro +3'],
+  velas:['Mantén para correr','Suelta antes del rojo'],
+  bici:['Cambia de carril','Centro libre +2'],
+  merienda:['Salta las cruces','Arroz +2'],
+  cesta:['Recoge las gemas','En el centro +1 extra'],
+  torre:['Alinea y suelta','Mantén la base ancha'],
+  arco:['Dispara en dorado','Centro +3'],
+  setas:['Apunta al brote','Golpea al abrirse'],
+  faros:['Pulsa solo con gema','Espera con la cruz'],
+  campanas:['Mantén para cargar','Suelta en dorado'],
+  pulso:['Espera que cierre','Golpe exacto +3'],
+  fuegos:['Izq. I · Arriba II · Der. III','Centra al terminar'],
+  espejos:['Ve al lado contrario','Centra tras la flecha'],
+  bancos:['Guarda antes del rayo','3 juntas dan +2 extra'],
+  eco:['Toca solo en «¡Tú!»','Al empezar +3'],
+  sendas:['Memoriza la puerta','Espera «¡Elige!»']
+};
+for(const f of R.lista)f.claves=claves[f.id]||[f.d,f.d];
 
 let cerrarActiva;
 R.jugar=async function(S,id,indices,opciones={}) {
@@ -93,6 +134,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     d.innerHTML='<small></small><strong></strong><b></b>';
     d.querySelector('small').textContent='J'+(q.i+1);
     d.querySelector('strong').textContent=q.nombreLado||q.nombre;
+    d.querySelector('b').textContent='0';
     const retrato=document.createElement('canvas');
     retrato.width=48;retrato.height=50;
     const dibujo=pincel(retrato.getContext('2d'));
@@ -123,18 +165,41 @@ R.jugar=async function(S,id,indices,opciones={}) {
     return fam==='ps'?'Pulsa ×':fam==='gen'?'Pulsa 1':'Pulsa A';
   };
   const instruccion=()=>{
+    if(modo==='resultado'&&res)return;
     const acc=soloPalanca.has(id)?'Palanca o cruceta':dosManos.has(id)?'Palanca y '+botonTexto().toLowerCase():botonTexto();
     $('.fxa-texto b').textContent=acc+' · '+ficha.boton;
     $('.fxa-pista').textContent=modo==='juego'||modo==='cuenta'?ficha.d:ficha.modo==='equipos'?'Dos contra dos':ficha.modo==='duelo'?'Duelo':'Todos contra todos';
     continuar.textContent=modo==='pausa'?'Continuar':modo==='resultado'?'Volver al mapa':cuantos?'Jugar':'Ver partida';
   };
+  let red;
   const ocultar=()=>{
+    red?.limpiar();
     reinicios.forEach(f=>f());teclas.clear();retenido.clear();
     for(const e of manuales)Object.assign(e,{a:false,x:0,y:0,toque:false});
   };
+  // El saque es fijo. La demo puede haber terminado en otra esquina.
+  const sitios=()=>partida.p.map(q=>{
+    const color=q.color;
+    // En la mina cada salida está en una esquina. Desplazar el rótulo
+    // hacia dentro, manteniendo el extremo del túnel a la vista.
+    if(partida.veta)return {x:q.x<W/2?19:81,y:q.y<H/2?19:81,
+      dir:q.x<W/2?'izquierda':'derecha',color};
+    if(q.nombreLado){
+      const dir=['abajo','arriba','izquierda','derecha'][q.lado];
+      return q.vertical?{x:q.lado===2?17:83,y:50,dir,color}:
+        {x:q.pos/W*100,y:q.lado===0?76:24,dir,color};
+    }
+    if(q.suelo!=null)return {x:33,y:100*(q.i+.5)/partida.n,dir:'izquierda',color};
+    if(q.bloques)return {x:100*(q.i+.5)/partida.n,y:30,dir:'abajo',color};
+    return {x:q.x<W/2?24:76,y:q.y/H*100,dir:q.x<W/2?'izquierda':'derecha',color};
+  });
+  let quitarSitios;
   const cambiar=m=>{
     modo=m;trans=0;acum=0;root.dataset.m=m;cuenta.textContent='';
     ocultar();instruccion();
+    quitarSitios?.();quitarSitios=null;
+    if(m==='cuenta'&&partida.t===0&&claves[id])
+      quitarSitios=G.FZ_UBICAR?.($('.fxa-filo'),grupo,sitios);
     if(m==='pausa')cuenta.textContent='Pausa';
     if(m==='resultado'){
       res=resultado(partida,indices);continuar.disabled=true;
@@ -146,8 +211,10 @@ R.jugar=async function(S,id,indices,opciones={}) {
   };
   function salir(cancelado=false){
     if(fin)return;
+    quitarSitios?.();
     fin=true;cancelAnimationFrame(raf);observador.disconnect();
     if(G.GP_SEL===mando)G.GP_SEL=prev;
+    red?.cerrar();
     if(st.retoFiesta===root)st.retoFiesta=viejo;
     if(faltaba)destino.classList.remove('fz-mini-on');
     removeEventListener('keydown',keyboard,true);removeEventListener('keyup',keyboard,true);
@@ -211,13 +278,27 @@ R.jugar=async function(S,id,indices,opciones={}) {
         y:a.y||b.y||Number(teclas.has(ab))-Number(teclas.has(ar)),
         a:a.a||a.toque||b.a||b.toque||teclas.has(pulsa)||retenido.has(pulsa)
       };
+      red?.leer(i,input[i]);
       b.toque=a.toque=false;
     }
     retenido.clear();
     return input;
   }
+  const titulo=$('h2');
+  let notaFinal='';
   const dibujar=A=>{
+    let mayor=-Infinity,menor=Infinity;
+    for(const q of A.p){
+      mayor=Math.max(mayor,q.puntos);menor=Math.min(menor,q.puntos);
+    }
+    const jugando=modo==='juego',cierre=jugando&&ficha.segs-A.t<=5;
+    const aviso=cierre?1:modo==='cuenta'||jugando&&A.t<3.6?0:-1;
+    const nombre=aviso<0?ficha.n:ficha.claves?.[aviso]||ficha.d;
+    if(titulo.textContent!==nombre)titulo.textContent=nombre;
+    titulo.classList.toggle('fxa-consigna',aviso!==-1);
+    segundos.classList.toggle('fxa-ultimos',cierre);
     ctx.drawImage(fondoFijo,0,0);
+    if(modo==='guia'&&A.leccion){A.leccion(g);return;}
     if(modo==='resultado'){
       g.r(0,0,W,H,'#17113268');
       const y=137;
@@ -230,13 +311,24 @@ R.jugar=async function(S,id,indices,opciones={}) {
         g.texto(q.puntos+' pts',x,156,blanco,14);
         g.texto(q.nombre,x,176,blanco,9,70);
       }
-      g.texto(res.empate?'¡Empate!':'¡Ronda completa!',160,24,oro,17);
+      if(!notaFinal){
+        const segundo=A.p.reduce((v,q)=>q.puntos<mayor?Math.max(v,q.puntos):v,-Infinity);
+        const dif=mayor-segundo;
+        notaFinal=res.empate?'Empate con '+mayor+(Math.abs(mayor)===1?' punto':' puntos'):
+          dif===1?'¡Por un punto!':dif+' puntos de ventaja';
+      }
+      g.r(48,8,224,27,tinta);g.r(51,8,218,2,oro);g.r(51,33,218,2,oro);
+      g.texto(notaFinal,160,22,oro,14,214);
     }else A.dibujar(g);
     for(const q of A.p){
       const c=tarjetas[q.i];
       const puntos=String(q.puntos);
-      if(c.pts.textContent!==puntos)c.pts.textContent=puntos;
-      if((q.destello>.26)!==c.el.classList.contains('fxa-brilla'))c.el.classList.toggle('fxa-brilla',q.destello>.26);
+      if(c.pts.textContent!==puntos){
+        c.pts.textContent=puntos;
+        c.el.classList.toggle('fxa-resta',q.ultimoCambio<0);
+      }
+      c.el.classList.toggle('fxa-brilla',q.destello>.18);
+      c.el.classList.toggle('fxa-lider',jugando&&mayor!==menor&&q.puntos===mayor);
     }
   };
   function paso(ahora) {
@@ -281,6 +373,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   destino.append(root);st.retoFiesta=root;destino.classList.add('fz-mini-on');
   observador.observe(destino,{childList:true});
   if(destino!==document.body)observador.observe(document.body,{childList:true});
+  if(S.pl.some(p=>p.dev))red=G.FZ_NET?.arcade?.({grupo,indices,lienzo,id,modo:()=>modo,accion});
   continuar.onclick=accion;$('.fxa-pausa').onclick=pausa;
   root.oncontextmenu=e=>e.preventDefault();
   addEventListener('keydown',keyboard,true);addEventListener('keyup',keyboard,true);
@@ -292,4 +385,5 @@ R.jugar=async function(S,id,indices,opciones={}) {
 };
 R.cerrar=()=>cerrarActiva?.();
 R.entrada=entrada;
+R.controlTactil=controlTactil;
 })(K.games);

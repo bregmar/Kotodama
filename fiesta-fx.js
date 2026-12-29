@@ -1325,6 +1325,15 @@ function aguaClara(TH, U, espejo) {
         float rastro = 1. - smoothstep(.004, .027 + aa, abs(borde - .812 - .035 * fase));
         float encaje = smoothstep(-.71,.69,vetaLuz-.43*ondas.y);
         float espuma = uFoam * ((.38+.36*encaje+.15*marea.y)*ola + .53*rastro*fase*fase) * (.48 + .52 * cerca);
+        // Segunda lámina de agua bajo la espuma. La orilla devuelve el
+        // color del cielo entre dos olas y deja una sombra al retirarse.
+        // Reutiliza las pendientes y el antialias de las crestas.
+        float recodo = borde + .025*ondas.x*ondas.y;
+        float fondo = 1. - smoothstep(.016,.079+aa, abs(recodo-.746-.064*fase));
+        float remanso = fondo * uFoam * cerca * (1.-fresnel);
+        col = mix(col, cielo * vec3(.68,.97,1.), remanso*(.11+.18*encaje));
+        col *= 1.-vec3(.26,.19,.12)*rastro*remanso;
+        col += mix(uLuz,vec3(.46,.99,1.),.63) * remanso * (.32*lunar+.38*cresta);
         col = mix(col, mix(cielo, vec3(.79, .99, 1.), uDia), espuma);
         float alfa = mix(.83, 1., max(playa, fresnel)) * uOp + espuma * .22;
         gl_FragColor = vec4(col, min(1., alfa));

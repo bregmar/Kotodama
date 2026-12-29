@@ -605,12 +605,6 @@ const pads3 = (players, onPick) => { const C = X(), box = document.createElement
     el.style.boxShadow = ready ? '0 0 0 3px #fff,0 3px 16px #ffe179' : '';
   });
   activo(false);
-  // El contenedor superior gira media vuelta. Deja el botón de cada
-  // número al mismo lado de la pantalla que su sombrero. Los índices del
-  // mando y el orden del DOM se conservan.
-  queueMicrotask(() => {
-    for (const el of Object.values(els)) if (el.closest('.fz-e-t')) el.style.flexDirection = 'row-reverse';
-  });
   return { activo, mark: (i, j) => { const el = els[i]; if (!el) return; el.querySelectorAll('button').forEach((b, k) => { b.style.opacity = j == null || k === j ? 1 : .35; b.style.outline = k === j ? '4px solid #fff' : ''; }); }, off: () => { box.remove(); removeEventListener('keydown', kd); } }; };
 MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'Tanuki se esconde debajo de uno de los 3 sombreros de paja… ¡y los sombreros se revuelven! No le quites el ojo. Cuando paren, elige 1, 2 o 3 con tus botones. Se revuelven cada vez más rápido, ¡hasta volverse locos! 4 rondas: gana quien más veces encuentre a Tanuki.', how: () => '👆 Elige 1, 2 o 3',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd9a8', '#ffeed6', '#fff8ec'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;

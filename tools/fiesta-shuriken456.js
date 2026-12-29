@@ -31,6 +31,13 @@ for(const n of [2,3,4]){
   assert(simple.sc.every(x=>x===17));
   const sin=jugar(iniciar(humanos.slice(0,n)),()=>false);assert(sin.sc.every(x=>!x));
 }
+const cierre=iniciar(humanos,equipos);
+cierre.t=1.969;
+for(const p of cierre.pl){
+  p.lanzo=true;p.tiro={valor:3,central:true,t:0};
+}
+avanzar(cierre);
+assert(cierre.pl.every(p=>p.puntos===4&&p.rotulo==='+3 · Dúo +1'));
 const pareja=jugar(iniciar(humanos,equipos),(p,q)=>p.grupo===0&&centro(p,q));
 assert.deepEqual(pareja,{win:0,puntos:[146,0]});
 const alterna=jugar(iniciar(humanos,equipos),(p,q,s)=>p.i===equipos[1][s.ronda%2]&&borde(p,q));

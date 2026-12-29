@@ -79,6 +79,7 @@ function resultado(s){
   const puntos=s.pl.map(p=>p.fin?meta+1+Math.round((limite-p.fin)*100):Math.min(meta-1,Math.floor(p.x)));
   const orden=s.pl.map((_,i)=>i).sort((i,j)=>puntos[j]-puntos[i]);
   orden.sc=orden.map(i=>puntos[i]);
+  orden.marcas=orden.map(i=>s.pl[i].fin?s.pl[i].fin.toFixed(2).replace('.',',')+' s':puntos[i]+' m');
   return orden;
 }
 function pincel(g){
@@ -268,8 +269,9 @@ function escena(cv,demo=false,ligero=false){
     });
     if(cuenta>0){
       const un=Math.min(1,w/450,h/260),cx=w*.5,cy=h*.5;
-      caja(cx-112*un,cy-37*un,224*un,74*un,26*un,'#180e3beb');
-      texto(cuenta<.48?'¡Vuela!':Math.ceil(cuenta-.47),cx,cy,45*un,oro);
+      caja(cx-184*un,cy-46*un,368*un,92*un,26*un,'#180e3beb');
+      texto(Math.ceil(cuenta),cx,cy-15*un,42*un,oro);
+      texto('Mantén al bajar · Suelta en oro',cx,cy+21*un,21*un,crema,'center',328*un);
     }else if(!demo){
       const segundos=Math.ceil(s.primero?Math.min(limite-s.t,s.primero+4-s.t):limite-s.t);
       caja(w/2-24,0,48,21,9,violeta);
@@ -384,8 +386,9 @@ function carrera(S){
         const btn=mandosJuego.leer();
         if(cuenta>0){
           cuenta-=dt;
-          if(cuenta<=0)G.FZK.sfx?.go?.();
-        }else{
+          if(cuenta<=0){dt=-cuenta;G.FZK.sfx?.go?.();}
+        }
+        if(cuenta<=0){
           acum+=dt;
           while(acum>=paso&&!hecho){hecho=!!avanzar(s,btn,sonido);acum-=paso;}
         }

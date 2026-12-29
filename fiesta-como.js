@@ -26,7 +26,7 @@
     'g:farolhumo': ['Llena tu farol de humo justo hasta la línea dorada. Son 3 turnos.', 'Mantén {A} para llenar el farol.', 'Suelta {A} cuando el aro azul toque el oro y brille en verde.'],
     'g:cucharon': ['Haz más purificaciones que todos en 30 segundos.', 'El cucharón pasa sobre los letreros.', 'Pulsa {A} cuando esté sobre el letrero que brilla.', 'Los letreros cambian de lugar y el cucharón cambia de velocidad.'],
     'g:campana': ['Haz más ¡GONG! que nadie en 30 segundos.', 'Pulsa {A} justo cuando el círculo de tu color se cierre sobre el tronco.', 'Un acierto enciende un farol, un doble enciende dos. Con 4 suena el gong.', 'Si fallas por poco, conservas los faroles. Si te alejas más, se apaga uno.'],
-    'g:ojos': ['Pinta el ojo de tu daruma lo más completo y limpio posible.', 'Pinta con {DEDO} dentro del círculo blanco.', 'Con control: mueve el pincel con {P} y mantén {A} para pintar.', '¡No te salgas de la línea!'],
+    'g:ojos': ['Pinta el ojo de tu daruma lo más completo y limpio posible.', 'Apoya {DEDO} fuera del ojo y arrastra para pintar.', 'Con control: mueve el pincel con {P} y mantén {A} para pintar.', '¡No te salgas de la línea!'],
     'g:omikuji': ['Atrapa la buena suerte. Gana quien sume más puntos.', 'Gato con 大吉, pulsa {A}. Sumas 1 punto o 2 si estás entre los primeros.', 'Nube con 凶, espera. Si pulsas pierdes 2 puntos.'],
     'g:toriicielo': ['Pasa por dentro de más toriis que nadie.', 'Mantén {A} para subir.', 'Suelta {A} para bajar.', 'El dorado vale 3 puntos. Por el centro vale 4.'],
     'g:sensu': ['Dobla y termina más abanicos que nadie.', 'Sigue la flecha grande. La pequeña anuncia el siguiente doblez.', 'Pulsa {LR} del mismo lado que la flecha.', 'Con 6 dobleces bien, tu abanico se abre.'],
@@ -180,7 +180,7 @@
     'e:ninja': [3, 'Estrategia', 'Usa humo dentro del foco para escapar con un impulso.'],
     'g:toriicielo': [2, 'Movimiento', 'Suelta un poco antes de llegar al centro de la puerta.'],
     'g:nubes': [2, 'Movimiento', 'Deja libre un carril de escape junto a cada tormenta.'],
-    'g:ojos': [2, 'Precisión', 'Rellena primero el centro y deja el borde para el final.'],
+    'g:ojos': [2, 'Precisión', 'Al levantar el dedo, el pincel se queda en su sitio.'],
     's:omikuji': [2, 'Atención', 'Compara los trazos de arriba antes de mirar el resto.'],
     'd:oni': [2, 'Estrategia', 'Al escapar, rodea las linternas para cambiar de dirección.'],
     'g:pachinko': [1, 'Puntería', 'Suelta cerca del centro. Los rebotes pueden desviarte.'],
@@ -333,6 +333,110 @@
     const label = touchOnly ? 'Solo táctil' : pad && G.GP?.familyName ? G.GP.familyName[pad] : 'Pantalla';
     const keys = tokens.filter(t => t !== '{DEDO}' || touchOnly || !pad);
     return `<b>${esc(label)}</b>${keys.map(t => fill(t, M)).join('')}`;
+  };
+  // El primer gesto y su consecuencia deben caber durante los tres pulsos.
+  // Se usan las mismas posiciones físicas de la guía y de la demostración.
+  const gestos = {
+    'e:ecos': ['Toca una carta', 'Busca la pareja'],
+    'g:bola': ['Acércate con {P}', '{A} para empujar'],
+    'g:carritos': ['Pulsa {A} rápido', 'Acelera al bajar'],
+    'g:daruma': ['Pulsa {A} sin parar', 'Infla tu daruma'],
+    'g:arbol': ['Salta con {LR}', 'Busca el daruma'],
+    'g:matcha': ['Pulsa {A} 10 veces', 'Calienta a 80°'],
+    'g:buda': ['Avanza con {A}', 'Solo si cierra los ojos'],
+    'g:pesca': ['Espera «¡PICA!»', 'Pulsa {A} al verlo'],
+    'g:taiko': ['Pulsa {A} en el centro', 'Doble = dos toques'],
+    'g:caballitos': ['Alterna {LR}', 'Salta con {A}'],
+    'g:linternas': ['Sigue la sombra {P}', 'Dorada +3'],
+    'g:memoria': ['Mira las luces', 'Repite en orden'],
+    'g:sumo': ['Empuja con {A}', 'Cuida el centro'],
+    'g:nubes': ['Muévete con {LR}', 'Tres rayos dan escudo'],
+    'g:kane': ['Sigue tu aro', 'Pulsa {A} al cerrar'],
+    'g:temizu': ['Vierte con {A}', 'Repite en verde'],
+    'g:incienso': ['Sigue el humo {P}', 'Quédate dentro'],
+    'g:farolhumo': ['Mantén {A}', 'Suelta en la línea'],
+    'g:cucharon': ['Mira el cucharón', 'Pulsa {A} al pasar'],
+    'g:campana': ['Pulsa {A} al cerrar', '4 faroles dan un gong'],
+    'g:ojos': ['Arrastra {DEDO}', 'Desde un lado del ojo'],
+    'g:omikuji': ['Pulsa {A} con el gato', 'Con la nube espera'],
+    'g:toriicielo': ['Mantén {A} para subir', 'Arco dorado +3'],
+    'g:sensu': ['Sigue la flecha {LR}', '6 pliegues por abanico'],
+    'g:kendama': ['Pulsa {A} en verde', 'Punta +3'],
+    'g:hanabi': ['Cuenta tu símbolo', 'Ignora las aspas'],
+    'g:shinkansen': ['Espera tres verdes', 'Frena con {A} en oro'],
+    'g:yukidaruma': ['Rueda con {P}', 'Cristal azul +14'],
+    'g:tako': ['Sigue la flecha {LR}', 'Busca la corriente'],
+    'g:onsen': ['Cuenta tres avisos', 'Sal con {A}'],
+    'g:pachinko': ['Suelta con {A}', 'Centro +10'],
+    'g:kusudama': ['Espera «¡Recibe!»', 'Prepara el pase {A}'],
+    'g:taru': ['Salta con {A}', 'Supera el barril'],
+    'g:somen': ['Fideos a la izquierda', 'Picante a la derecha'],
+    'g:yukigassen': ['Apunta con {B}', 'Suelta para lanzar'],
+    'g:zen': ['Pinta con {P}', 'Cubre otros colores'],
+    'g:kasa': ['Sigue a Tanuki', 'Elige cuando paren'],
+    'g:gomi': ['{A} Se quema', '{B} Se recicla'],
+    'g:zabuton': ['Escucha la música', 'Al parar busca un aro {P}'],
+    'g:impulso': ['Mantén {A} al bajar', 'Suelta en dorado'],
+    'g:shuriken': ['Lanza con {A}', 'Centro +3'],
+    'g:patio': ['Pulsa {A} en dorado', 'Farol de oro +5'],
+    'g:pulso': ['Sube con {A}', 'Centro +3'],
+    'g:filo': ['Corta con {A}', 'Doble +6'],
+    'd:kendo': ['Espera «¡MEN!»', 'Golpea con {A}'],
+    'd:cuerda': ['Pulsa {A} rápido', 'Tira hacia tu lado'],
+    'd:mochi': ['Mazo con {A}', 'Para si ves manos'],
+    'd:hane': ['Espera el aro de oro', 'Devuelve con {A}'],
+    'd:karuta': ['Escucha la palabra', 'Busca su carta'],
+    'd:otoshi': ['Pulsa {A} en verde', 'Saca 5 piezas'],
+    'd:avion': ['Mantén {A}', 'Suelta en verde'],
+    'd:mame': ['Mira las ventanas', 'Golpea solo al oni'],
+    'd:tronco': ['Equilibra con {LR}', 'Resiste el viento'],
+    'd:sushi': ['Busca tu pieza', 'Pulsa {A} en dorado'],
+    'd:koma': ['Lanza con {LR}', 'Busca el verde'],
+    'd:hata': ['Roja {A}', 'Blanca {B}'],
+    'd:kaze': ['Desliza {DEDO}', 'Sigue la flecha'],
+    'd:zen': ['Cuenta los segundos', 'Pulsa {A} en tu número'],
+    'd:oni': ['Corre con {P}', 'Con máscara atrapa'],
+    'd:maneki': ['Toca al distinto {DEDO}', 'Gana con 3'],
+    'd:filo': ['Corta con {A}', 'Amuleto −3'],
+    's:shateki': ['Dispara con {A}', 'Apunta al centro'],
+    's:kingyo': ['Espera «¡Atrapa!»', 'Lanza la red {A}'],
+    's:takoyaki': ['Voltea con {A}', 'Solo las doradas'],
+    's:kakigori': ['Suelta con {A}', 'Alinea las capas'],
+    's:yabusame': ['Dispara con {A}', 'Verde en el centro'],
+    's:suzu': ['Pulsa {A} en verde', '3 aciertos por cascabel'],
+    's:temizu': ['Pulsa {A} en el agua', 'Llena el cucharón'],
+    's:mochimaki': ['Cambia de flor {LR}', 'Recoge los mochis'],
+    's:omikuji': ['Busca el signo', 'Toca su cajón {DEDO}'],
+    's:toro': ['Sigue las ondas {LR}', 'Pasa bajo el arco'],
+    's:grulla': ['Memoriza las flechas', 'Repite con {DP}'],
+    's:bonsai': ['Toca brotes verdes', 'Evita las flores'],
+    's:shodo': ['Traza con {DEDO}', 'Del rojo al verde'],
+    's:bandeja': ['Equilibra con {LR}', 'Burbuja en verde'],
+    's:filo': ['Corta con {A}', 'Dos frutas juntas +6'],
+    'e:mikoshi': ['Pulsa {A} en «¡Ahora!»', 'Alternen pasos'],
+    'e:kemari': ['Mira tu aro', 'Pulsa {A} al cerrar'],
+    'e:taue': ['Planta con {P}', 'Cubre al rival'],
+    'e:ninja': ['Foco {P} atrapa', 'Ninjas {P} al pergamino'],
+    'e:kanabo': ['Gigante {P} apunta', 'Equipo {P} esquiva'],
+    'e:mamoru': ['Equipo {A} lanza', 'Guardián {P} protege'],
+    'e:estrellas': ['Lancen con {A}', 'Dos aciertos dan +2']
+  };
+  const gestosMando = {
+    'e:ecos': ['Mueve la mano con {P}', 'Elige con {A}'],
+    'g:ojos': ['Mueve {P} y mantén {A}', 'Pinta el círculo'],
+    'd:kaze': ['Sigue la flecha {DP}', 'Suelta al acertar'],
+    'd:maneki': ['Busca al distinto {DP}', 'Elige con {A}'],
+    's:omikuji': ['Busca el signo {DP}', 'Abre con {A}'],
+    's:bonsai': ['Elige verde {DP}', 'Corta con {A}'],
+    's:shodo': ['Mantén {A} y traza {P}', 'Del rojo al verde']
+  };
+  G.FZ_PRIMER_GESTO = M => {
+    if (!M) return '';
+    const id = keyOf(M), mando = G.FZ_GPMAP?.[id];
+    const conMando = G.FZ_GPFAM?.() && (mando?.b?.length || mando?.nav || mando?.a);
+    const par = conMando && gestosMando[id] || gestos[id];
+    if (!par) return '';
+    return `<div class="fz-gesto"><strong>${fill(par[0], M)}</strong><span>${fill(par[1], M)}</span></div>`;
   };
   G.FZ_COMO_KEY = keyOf;
   const somen = M => {

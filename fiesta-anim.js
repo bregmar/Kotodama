@@ -1164,6 +1164,12 @@ A.porte = (m, id, actos) => {
       venia+=(agradece*pausa-venia)*(1-Math.exp(-dt*11));
       luz+=(festeja-luz)*(1-Math.exp(-dt*13));
     }
+    // El antebrazo recibe la sílaba tónica y la palma termina el gesto
+    // al soltar el aire. Respetar siempre el contacto de dos manos, el
+    // agarre de un accesorio y los clips con los brazos ocupados.
+    const habla=pausa && !firme && !recibe && !triunfo?.peso && !listo && !baja &&
+      !ficha?.post && !ficha?.ride && !ficha?.viajeActivo && !ficha?.frenteFiesta &&
+      m.userData.fraseFiesta;
     const activoCara=m.userData.expresionFiesta;
     const reaccion=activoCara && !mira && !ficha?.post && !ficha?.ride &&
       !ficha?.frenteFiesta && !ficha?.viajeActivo && !recibe && pausa;
@@ -1204,6 +1210,11 @@ A.porte = (m, id, actos) => {
         if (flexion) meta += lado > 0 ? gesto.cizq : gesto.cder;
         else meta -= lado > 0 ? gesto.izq : gesto.der;
       }
+      const frase=habla ? pausa*(lado===habla.mano ? 1 : .29) : 0;
+      if (frase && dado) {
+        const fuerza=flexion ? .24*habla.tono+.46*habla.acento : .16*habla.tono+.39*habla.acento;
+        meta+=frase*DEG*(flexion ? dado[1] : -dado[0])*fuerza;
+      }
       if(poseCara && dado && !firme) {
         const reacciona=flexion?activoCara.codo:activoCara.pata;
         const medial=lado===mano ? 1 : .32;
@@ -1239,7 +1250,8 @@ A.porte = (m, id, actos) => {
         const saludo=librePalma && pausa ? pausa*(gestoDado ? gestoDado.palmas*(lado===mano?1:.5)
           : recibe?.encuentro ? (recibe.giraPalma||0)*(lado===(recibe.mano||mano)?1:.38)
           : escucha ? .75*(lado>0 ? testigo.cizq : testigo.cder) : 0) : 0;
-        const palma = lado * (torsion*saludo + limite * paso * (.48 - .88 * lado * contrapeso)
+        const eco=frase ? frase*(.36*habla.eco+.52*habla.acento) : 0;
+        const palma = lado * (torsion*(saludo+eco) + limite * paso * (.48 - .88 * lado * contrapeso)
           + torsion * (guia > 0 ? guia : .44 * guia));
         pieza.palma += (palma - pieza.palma) * (1 - Math.exp(-dt * 13));
         b.quaternion.multiply(q.setFromAxisAngle(pieza.ejePalma, pieza.palma)).normalize();

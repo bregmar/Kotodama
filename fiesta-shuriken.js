@@ -49,7 +49,7 @@ function resolver(s,p,sonar){
       s.eco[p.grupo]=true;
       for(const i of ids){
         const aliado=s.pl[i];aliado.puntos++;aliado.nota=.84;
-        aliado.rotulo='Dúo +1';
+        aliado.rotulo+=' · Dúo +1';
       }
     }
   }
@@ -78,6 +78,9 @@ function avanzar(s,sonar){
   if(s.t<duracion(s.ronda))return;
   for(const p of s.pl){
     if(p.tiro&&!p.tiro.impacto)resolver(s,p,sonar);
+  }
+  // Mantener visibles los dos impactos hasta liquidar el último tiro.
+  for(const p of s.pl){
     if(!p.lanzo)p.racha=0;
     p.tiro=null;p.lanzo=false;
   }
@@ -276,9 +279,13 @@ function escena(cv,demo=false,ligero=false){
     g.beginPath();g.arc(320,y,42,0,tau);g.strokeStyle=tinta;g.lineWidth=6;g.stroke();
     g.strokeStyle=valido?color:crema;g.lineWidth=3;g.stroke();
     const equipos=s.equipos?resultado(s).puntos:null;
-    const decir=s.fin?'¡Fin!':cuenta>0?(cuenta<.48?'¡Ya!':Math.ceil(cuenta-.47)):
+    const decir=s.fin?'¡Fin!':cuenta>0?Math.ceil(cuenta):
       valido?q.valor===3?'¡Centro!':'¡Lanza!':q.u>q.centro?'Siguiente':'Espera';
     texto(decir,320,21,29,valido?color:crema);
+    if(cuenta>0){
+      caja(128,212,384,34,14,tinta);
+      texto('Lanza al ver el abanico en el aro',320,229,22,oro);
+    }
     texto(q.doble?'Oro ×2':'Abanico',88,20,24,oro);
     texto((s.ronda+1)+' / '+total,542,20,23);
     if(equipos){
@@ -313,7 +320,7 @@ function escena(cv,demo=false,ligero=false){
       }
       if(!demo){
         const t=p.nota>0?p.rotulo:'J'+(i+1);
-        texto(t,x,z+3,p.nota>0?27:19,p.nota>0?oro:col);
+        texto(t,x,z+3,p.nota>0?27:19,p.nota>0?oro:col,'center',504/n);
       }else if(p.nota>0)texto(p.rotulo,320,z,32,oro);
     });
     g.restore();
@@ -419,8 +426,11 @@ function juego(S,parejas){
         if(cerrado||!cv.isConnected||st.dead){cerrar();return;}
         if(window.kPause?.paused||document.hidden){return;}
 
-        if(cuenta>0){cuenta-=dt;if(cuenta<=0)G.FZK.sfx?.go?.();}
-        else{
+        if(cuenta>0){
+          cuenta-=dt;
+          if(cuenta<=0){dt=-cuenta;G.FZK.sfx?.go?.();}
+        }
+        if(cuenta<=0){
           acum+=dt;
           while(acum>=fijo&&!s.fin){avanzar(s,sonar);acum-=fijo;}
         }
@@ -448,7 +458,8 @@ for(const [m,id] of [[individual,'g:shuriken'],[equipo,'e:estrellas']]){
   if(G.FZ_COMO)G.FZ_COMO[id]=[
     m.d,'Pulsa {A} cuando la mira se ilumine. Hay 14 abanicos.',
     'Borde 1 punto, centro 3. Los dorados valen doble.',
-    m===equipo?'Cada persona tira una vez por pasada.':'Tres centros seguidos dan 2 puntos extra.'
+    'Tres centros seguidos dan 2 puntos extra.',
+    ...(m===equipo?['Si ambos aciertan en la misma pasada, cada uno gana 1 punto más.']:[])
   ];
   if(G.FZ_GPMAP)G.FZ_GPMAP[id]={b:['Lanza al cruzar la mira']};
 }
