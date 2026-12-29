@@ -86,11 +86,23 @@ Pasaron los 185 programas de prueba de Fiesta. La simulación de lógica termin�
 
 Para Claude queda contrastar los cierres y la jugabilidad en iPad e iPhone físicos. Activar la medición en Pausa → Estabilidad antes de nuevas partidas de 25 rondas, comparar por dispositivo y versión y probar Kinkaku-ji y Shibuya con altavoces, mando y tacto. Las simulaciones no miden la tasa de finalización en iOS.
 
+## 2026-12-29 · [PR #976](https://github.com/bregmar/Kotodama/pull/976) · Fiesta · El zorro deposita el botín al volver a su guarida
+
+- El furoshiki acompaña el viaje. La cámara sigue la última carrera, el zorro desata el botín y la joya responde al depósito. Se conserva el importe del robo.
+- 44 robos en diez tableros, 5.923 fotogramas, 144 repartos y ninguna actualización retenida. Capturas WebGL a dos tamaños. Capturas en `docs/revision/fiesta-zorro463/`.
+- Para Claude queda pendiente lo siguiente. Escuchar el depósito en iOS y revisar la guarida con la cámara reducida. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #963](https://github.com/bregmar/Kotodama/pull/963) · Fiesta · Luz propia de los diez barrios, felpa y apoyo de las patas
 
 Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en sus puntas y la tela en las costuras. Ajusté la sombra de cada pie para que se funda al levantarlo. Se conservan la misma cantidad de luces y las muestras de textura.
 
 Para Claude queda revisar el movimiento del pelaje en Safari físico con calidad adaptativa y la iluminación nocturna de Shibuya. [Pruebas y capturas](docs/revision/fiesta-seda461/README.md)
+
+## 2026-12-29 · [PR #977](https://github.com/bregmar/Kotodama/pull/977) · Fiesta · Una tortuga de jade para el dado lento
+
+- Escudos de jade en el caparazón, cojín para el dado, ojos móviles y pasos diagonales coordinados. Se conserva el resultado de la tirada.
+- 25 ciclos, 549 fotogramas y los seis resultados a distintas cadencias. Se redujeron de 17 a 13 las mallas del modelo. Capturas en `docs/revision/fiesta-tortuga463/`.
+- Para Claude queda pendiente lo siguiente. Comprobar tacto, sombras y lectura de las caras del dado en Safari. Sin cambiar versión ni caché.
 
 ## 2026-12-29 · [PR #962](https://github.com/bregmar/Kotodama/pull/962) · Fiesta · Tengu, parejas, rivalidades y desenlaces
 
@@ -100,11 +112,23 @@ En fiesta-resultados.js y caras.js las parejas se reconocen, levantan la mano li
 
 Para Claude queda validar las celebraciones, los accesorios y la duración percibida en iPhone y iPad físicos, también con el movimiento reducido y al interrumpir la toma con Seguir. No cambié la versión ni la caché.
 
+## 2026-12-29 · [PR #978](https://github.com/bregmar/Kotodama/pull/978) · Fiesta · El dragón del espejo cobra vida con el modelo de Ryū
+
+- El guardián del lago usa el modelo articulado de Ryū con su textura y sus ojos. Unas ondas acompañan el gesto. Se liberan los recursos temporales respetando los compartidos con el tablero. Las capturas del encuentro incluyen los pulsos de #973.
+- 25 ciclos y los diez escenarios del despertar. Capturas WebGL del encuentro y el saludo, con respaldo si falta el modelo. Capturas en `docs/revision/fiesta-espejo463/`.
+- Para Claude queda pendiente lo siguiente. Comprobar la entrada del modelo en frío y la ceremonia en iPad. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #961](https://github.com/bregmar/Kotodama/pull/961) · Fiesta · Ritmo familiar, marcadores y segunda cámara
 
 Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
 
 Comprobé el acceso y el restablecimiento en 83 juegos, dos pasadas por 87 distribuciones de Arcade, ocho encuadres 3D y muestras aceleradas en Chromium. Hay 14 capturas en docs/revision/fiesta-juegos461. Para Claude queda comparar con familias la comprensión y la dificultad, y verificar en Safari con iPhone e iPad, sonido, tacto y mandos. No se cambia la versión.
+
+## 2026-12-29 · [PR #979](https://github.com/bregmar/Kotodama/pull/979) · Fiesta · El lago del Pabellón Dorado y las tres carpas ocultas
+
+- Tres carpas compartidas entre casillas azules abren el reflejo de Kinkaku-ji. La cámara se invierte sobre el lago y el tablero se juega desde el otro lado. Hasta cinco rondas dobles de dados, azules y rojas, sin multiplicar los precios ni los objetos. El estado se guarda. Se apoya en #972.
+- 2.700 partidas simuladas a diez rondas. Se reunieron las tres carpas en 2.699 y hubo cinco rondas completas de espejo en 2.605. En WebGL, vuelta del encuadre a cero y retirada de la capa al salir. Capturas en `docs/revision/fiesta-lago463/`.
+- Para Claude queda pendiente lo siguiente. Probar la transición y los cruces en orientación invertida con el iPad físico. Integrar con #972. Sin cambiar versión ni caché.
 
 ## 2026-12-29 · [PR #960](https://github.com/bregmar/Kotodama/pull/960) · Fiesta · Risas, asombro, protestas y respuesta del público
 
