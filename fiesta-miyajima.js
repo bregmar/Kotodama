@@ -41,6 +41,28 @@ function aBordo(obj){
 }
 // Yakatabune con roda elevada, bandas de laca, tablazón, techo de teja,
 // faroles y una cubierta despejada para criaturas de distinta altura.
+// Hoja plegada con nervadura central. La misma plantilla sin índices se
+// hornea en los lotes del puerto, la estela y los discos de la isla.
+let nervio;
+function hoja(){
+  if(nervio)return nervio;
+  const H=T(),pos=[];
+  const a=[0,0,-.5],b=[.46,.09,-.08],c=[0,.5,.5],d=[-.46,.09,-.08],e=[0,.25,0];
+  for(const [p,q] of [[a,b],[b,c],[c,d],[d,a]])pos.push(...p,...e,...q,...q,...e,...p);
+  nervio=new H.BufferGeometry();nervio.setAttribute('position',new H.Float32BufferAttribute(pos,3));
+  return nervio;
+}
+function macizo(b,x,y,z,i){
+  for(let j=0;j<9;j++){
+    const a=j*2.4+i,h=.32+.26*cos(a+i);
+    b.add(hoja(),x+sin(a)*.18,y+h*.18,z+cos(a)*.19,.39,h,.58,
+      [0x225d4d,0x527737,0x70a644,0xa0bf43][(j+i)%4],a,-.36-(j%3)*.2);
+  }
+  if(i%2===0)for(let j=0;j<5;j++){
+    const a=1.257*j;
+    b.add(hoja(),x+.1+.074*sin(a),y+.34,z+.07+.074*cos(a),.126,.106,.16,i%4?0xffaa88:crema,a);
+  }
+}
 function barca(){
   const b=B(),g=grupo();
   for(let i=-10;i<=10;i++){
@@ -63,12 +85,13 @@ function barca(){
   }
 
   X().roof(b,0,1.91,-1.2,2.25,1.65,.51,{col:0x235477,lift:.15});
-  b.add('sph',0,1.02,2.14,.25,.27,.25,oro);
+  b.add('cyl12',0,1.02,2.14,.31,.06,.31,oro,0,pi/2);
+  b.add('box',0,1.02,2.18,.104,.104,.035,cedro,0,0,pi/4);
   poner(g,malla(b),0,0,0);
   const espuma=B();
   for(let i=0;i<42;i++){
     const h=i%2?1:-1,u=i/42;
-    espuma.add('ico1',h*(.75+u*1.24),.04,1.13-u*4.72,.14+u*.14,.045,.36+u*.39,i%3?0xdffff3:0x81efe9,h*-.34);
+    espuma.add(hoja(),h*(.75+u*1.24),.04,1.13-u*4.72,.14+u*.14,.045,.36+u*.39,i%3?0xdffff3:0x81efe9,h*-.34);
   }
   const e=poner(g,malla(espuma),0,0,0);
   g.userData.ola=(t,k)=>{e.visible=k>.04;e.scale.x=1+sin(5*t)*.035;e.position.z=sin(8*t)*.095;e.scale.z=.63+.36*k;};
@@ -156,9 +179,7 @@ function paz(s){
     const x=i*.476-10.5;
     if((x>3.8&&x<9)||Math.abs(x)<1.5)continue;
     const h=.3+.13*sin(i*4);
-    b.add('ico1',x,h*.42,2.14,.83,h+.18,.81,[0x427854,0x658838,0x416843][i%3]);
-    b.add('ico1',x-.08,h,2.18,.62,.21,.53,i%2?0x7cac55:0x86a960);
-    if(i%2===0)b.add('ico',x+.1,h+.05,2.37,.13,.11,.13,i%4?0xffab91:crema);
+    macizo(b,x,h*.3,2.14,i);
   }
   const m=poner(s,malla(b),-6,.32,20);
   const a=B();
@@ -166,7 +187,7 @@ function paz(s){
     a.seg([d*1.2,0,0],[0,2.4,0],.32,.18,0x417676);
     a.seg([0,2.95,0],[d*.44,3.47,0],.05,.05,0x254452);
   }
-  a.add('sph',0,3.18,0,.32,.32,.32,0x254452);
+  a.add('tcyl',0,3.18,0,.28,.31,.25,0x254452);
   a.add('tcyl',0,2.72,0,.46,.66,.46,0x254452);
   for(let i=0;i<10;i++)for(let j=0;j<12;j++){
     const c=[0xeb4441,oro,0x90cc68,0x40bfcf,0x855dc6][i%5],y=2.1-j*.15;
@@ -211,15 +232,31 @@ function mar(s){
   const m=poner(s,new H.Mesh(new H.PlaneGeometry(170,170),agua),0,0,0);
   m.rotation.x=-pi/2;
   const b=B();
-  for(let j=0;j<32;j++){
-    const x=cos(j*1.1)*37,z=-30+sin(j*5)*8;
-    b.add('ico1',x,-2,z,10+j%5,9+j%7,11,[0x6088aa,0x6196a9,0x48889c][j%3]);
+  // Franjas de bruma y cordilleras continuas del mar de Seto.
+  const v=[],co=[],color=new H.Color();
+  function franja(a,d,e,f,tono){
+    color.set(tono);
+    for(const p of [a,d,e,d,f,e]){
+      v.push(...p);co.push(color.r,color.g,color.b);
+    }
   }
-  for(let j=0;j<52;j++){
-    const x=sin(5*j)*36,z=-31+cos(4*j)*4;
-    b.add('ico1',x,6+sin(j*.28)*2,z,4+j%7,1+j%3,5,j%3?0xfff6df:0xffebcf);
+  for(let i=0;i<3;i++){
+    const z=-18-i*6.4;
+    const cima=k=>[k,1.7+i*1.17+.92*sin(k*.23+i*6)+.45*cos(k*.7+3*i)+.18*sin(2.1*k),z+sin(k*.43)];
+    for(let j=-64;j<64;j++){
+      const p=cima(j),q=cima(j+1);
+      franja([j,-2,z+4],[j+1,-2,z+4],p,q,[0x36877e,0x5999a1,0x91b1ba][i]);
+    }
+    for(let j=-5;j<6;j++){
+      const x=11*j+sin(j*4+i)*4,y=6.1+i*2+1.2*sin(j*3+i),w=3.9+cos(j)*2;
+      const borde=(k,h)=>[x+w*k,y+h*(1-k*k)*(.42+.13*sin(k*6+j)+.24*cos(k*4+i)),z-1.8];
+      for(let k=-10;k<10;k++)franja(borde(k*.1,-.37),borde((k+1)*.1,-.37),borde(k*.1,1),borde((k+1)*.1,1),i%2?0xffefdc:0xfff9e3);
+    }
   }
-  poner(s,malla(b),0,0,0);
+  const relieve=new H.BufferGeometry();
+  relieve.setAttribute('position',new H.Float32BufferAttribute(v,3));
+  relieve.setAttribute('color',new H.Float32BufferAttribute(co,3));
+  s.add(new H.Mesh(relieve,new H.MeshBasicMaterial({vertexColors:true,side:H.DoubleSide})));
   const sol=new H.Mesh(new H.SphereGeometry(3.2,20,16),new H.MeshBasicMaterial({color:0xffedb6}));
   poner(s,sol,-15,9,-24);
   return {reloj,sitio,atras};
@@ -230,41 +267,119 @@ const muelle=[-3.7,.82,3.25], cruce=[-2.4,.82,1.05], arco=[-4.9,.82,-.45],
 const tramos=[[muelle,cruce,arco,galeria], [cruce,pinar,escalinata],
   [galeria,[-4.7,.82,-3.45],jardin,sello], [escalinata,[.1,.82,-3.54],jardin,sello],
   [jardin,cruce,salida,proa]];
-function isla(s){
-  const b=B();
-  // Laderas de Misen y ribera de arces. Se agrupan las copas y las rocas.
-  for(let j=0;j<17;j++){
-    const x=(j-8)*1.7,y=sin(j*.6)*1.1;
-    b.add('ico1',x,-1.8,-11-sin(j)*2,7,10+y*2,7,0x287765);
-    for(let i=0;i<7;i++)b.add('ico1',x+.71*cos(i),2.1+y+.52*sin(i),-10+1.6*cos(i),2.2,2.3,2.1,[0x145763,0x48a659,0x297248,0x8cbd52][(i+j)%4]);
+// Crestas escalonadas, árboles de papel plegado y hierbas de ribera.
+// Los colores se hornean en una malla, sin texturas remotas ni texturas
+// por hoja. Con ahorro se omiten las capas más alejadas de la aldea.
+function jardinMisen(s,b,ligero){
+  const H=T(),pos=[],col=[],c=new H.Color();
+  function pieza(a,d,e,pigmento,k=1){
+    c.set(pigmento);
+    pos.push(...a,...d,...e);
+    for(let j=0;j<3;j++){
+      const f=k*(j===2?1.12:.87);
+      col.push(c.r*f,c.g*f,c.b*f);
+    }
   }
+  const paleta=[0xb02a22,0xe74822,0xff7928,0xffbc39,0x3f935e,0x156568];
+  for(let j=0;j<3;j++){
+    const z=-12-j*2.35;
+    for(let k=-34;k<34;k++){
+      const pico=u=>[u*.52,2.09+j*.89+1.07*cos(.28*u+j)+.27*sin(2*u+j),z-.94*sin(.41*u)];
+      const a=pico(k),d=pico(k+1),e=[a[0],-.2,a[2]+1.3],f=[d[0],-.2,d[2]+1.3];
+      pieza(e,f,a,[0x346347,0x36655d,0x407180][j]);
+      pieza(f,d,a,[0x316343,0x396951,0x496a79][j]);
+    }
+  }
+  // Faldones asimétricos de los arces. El envés es más oscuro y se pliega
+  // en pequeños abanicos, así se lee la silueta desde el mar y desde arriba.
+  const n=ligero?38:75;
+  for(let j=0;j<n;j++){
+    const x=-12+(j*13.77)%24,z=-7.54-(j*3.897)%4.69;
+    if(z>-8.2&&Math.abs(x+2)<1.7)continue;
+    const y=1.68+.84*cos(j*.72)-.47*(z+8.2),a=j*.81;
+    b.seg([x,.3,z],[x+.33,y+.36,z],.127,.064,0x713637);
+    const tono=paleta[(j*7+Math.floor(j/11))%paleta.length];
+    for(let m=0;m<5;m++){
+      const A=a+m*2.4,X=x+.34+cos(A)*.52,Y=y+m*.39,Z=z+sin(A)*.51,W=1.24-.09*m;
+      const centro=[X,Y+.74,Z];
+      for(let k=0;k<12;k++){
+        const borde=i=>{
+          const b=i*pi/6+A;
+          const r=W*(i%2?.82:1.09);
+          return [X+r*cos(b),Y+.153*sin(b*3.1),Z+r*sin(b)];
+        };
+        const U=borde(k),V=borde(k+1);
+        pieza(V,U,centro,tono,.55+m*.114+.13*(k%2));
+        pieza(U,V,[X,Y-.22,Z],tono,.48);
+      }
+    }
+  }
+  const max=ligero?120:345;
+  for(let i=0;i<max;i++){
+    const x=-10+20*((i*7.56)%23)/23,z=-.33-(i*.719)%6.82;
+    if(x<-4.1&&z>-.99||x>-5.5&&x<2.6&&z<-2.96&&z>-4.11)continue;
+    const y=.643;
+    for(let j=0;j<4;j++){
+      const a=i*91+j*pi/2,w=.045+.023*sin(i),R=.09+.035*cos(i);
+      pieza([x-w*cos(a),y,z-w*sin(a)],[x+w*cos(a),y,z+w*sin(a)],
+        [x-R*sin(a),y+.09+.083*Math.abs(sin(j+i)),z+R*cos(a)],j%2?0x5c9a3c:0xc4d759);
+    }
+    if(i%4===1)for(let k=0;k<5;k++){
+      const a=k*pi*.4,r=.087;
+      pieza([x,y+.139,z],[x+r*cos(a),y+.185,z+r*sin(a)],
+        [x+r*cos(a+.93),y+.177,z+r*sin(a+.93)],i%3?0xffbf54:0xffe9be);
+    }
+  }
+  const geo=new H.BufferGeometry();
+  geo.setAttribute('position',new H.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new H.Float32BufferAttribute(col,3));
+  geo.computeVertexNormals();
+  const mat=new H.MeshPhongMaterial({side:H.DoubleSide,vertexColors:true,shininess:6,specular:0x101029});
+  s.add(new H.Mesh(geo,mat));
+}
+function isla(s,ligero){
+  const b=B();
+  jardinMisen(s,b,ligero);
   b.add('box',0,-.45,-6.1,21,2,12,0xb39265);
   b.add('box',0,.51,-6.1,21,.21,12.1,0x8bc456);
   for(let j=0;j<67;j++){
     const x=(j-33)*.337, z=sin(j)*.3;
-    b.add('ico',x,.24,z,.97,.79,.96,j%2?0x606384:0xb89181);
-    if(x>5||x<-8||j%8===2)b.add('ico1',x,.5,z-.35,1.14,.57,1.14,j%2?0x5fa843:0xc0c644);
+    b.add('tcyl',x,.24,z,.97,.79,.96,j%2?0x606384:0xb89181,j*.61,.16*cos(j));
+    if(x>5||x<-8||j%8===2){
+      macizo(b,x,.57,z-.3,j);
+    }
   }
-  for(let j=0;j<32;j++){
-    const x=sin(71*j)*13,z=-8.1+cos(4*j)*1.1;
-    b.add('cyl',x,1.66,z,.27,2.4,.28,cedro);
-    for(let i=0;i<4;i++)b.add('ico1',x+sin(i)*.6,2.2+.45*i,z+cos(i)*.7,2.4,1.8,2.35,
-      [0xfa5824,0xf18422,0xffbd39,0x5f9f32,0x25583b,0xc73325][(i+j*3)%6]);
+  // Pasamanos y ménsulas de los corredores frente al mar.
+  for(const [x,y,z] of [[-9.27,1.13,.54],[5.74,1.08,-3.21]]){
+    const l=x>0?4.25:3.67;
+    b.add('box',x,y,z,l,.105,.088,rojo);
+    b.add('box',x,y+.065,z,l+.08,.028,.103,oro);
+    for(let j=-5;j<=5;j++)b.add('box',x+j*l/10,y-.19,z,.057,.49,.062,cedro);
   }
   // Galería de Itsukushima sobre pilotes y Daishō-in al pie de la montaña.
   for(let i=0;i<12;i++){
-    const x=-11+i*.53;
+    const x=-11+i*.317;
     for(const z of [-.95,.4]){
       b.add('cyl',x,1.04,z,.16,2.5,.16,rojo);
       b.add('cyl',x,.26,z,.22,.69,.22,0x583131);
     }
   }
-  b.add('box',-8.08,.7,-.28,6.23,.24,1.57,cedro);
-  X().roof(b,-8.1,2.31,-.27,6.94,2.2,.79,{col:0x294361});
-  for(const [x,z] of [[-7.26,-4.57],[4.84,-4.22]]){
+  b.add('box',-9.27,.7,-.28,3.89,.24,1.57,cedro);
+  X().roof(b,-9.27,2.31,-.27,4.28,2.2,.79,{col:0x294361});
+  for(const [x,z] of [[-7.85,-5.65],[5.74,-4.87]]){
     const derecha=x>0;
     poner(s,X().hall({w:4.7,d:2.65,h:1.55,ph:.52,mokoshi:derecha,open:true,roof:derecha?0x3b3848:0x315773,
       post:derecha?0x703120:rojo,door:crema}),x,.49,z,.91);
+  }
+  for(let j=0;j<13;j++){
+    const x=j*.288-10.94;
+    b.add('box',x,2.135,.485,.27,.136,.278,oro);
+    b.add('box',x,2.24,.451,.38,.112,.47,rojo);
+    if(j%2){
+      b.add('cyl12',x,1.851,.594,.249,.328,.243,0xff8d25);
+      b.add('cyl12',x,1.851,.594,.257,.224,.251,0xffda6e);
+      b.add('box',x,1.581,.594,.041,.224,.042,rojo);
+    }
   }
   poner(s,X().pagoda(5,{s:2,fh:.9}),8.2,.5,-6,.94);
   poner(s,torii(),...puerta);
@@ -292,14 +407,20 @@ function isla(s){
     for(const [h,d,c] of [[0,1.76,0x612e39],[.13,1.75,oro],[.2,1.55,0x194679],[.25,1.38,camino[i]===sello?rojo:0x29becd]]){
       m.add('cyl12',0,h,0,d,.12,d,c);
     }
-    for(let j=0;j<5;j++)m.add('sph',.26*cos(j*1.257),.322,.26*sin(j*1.257),.32,.04,.32,crema);
+    const hito=camino[i];
+    const gal=hito===galeria||hito===arco;
+    const mon=hito===pinar||hito===escalinata;
+    if(mon||gal){
+      m.add('cyl12',0,.31,0,1.25,.05,1.25,gal?0xe96828:0x7c3c9d);
+      for(let k=0;k<4;k++)m.add('box',.29*cos(k*pi/2),.361,.29*sin(k*pi/2),.26,.043,.408,gal?oro:crema,k*pi/2);
+    }else for(let j=0;j<5;j++)m.add(hoja(),.26*sin(j*1.257),.322,.26*cos(j*1.257),.34,.05,.42,crema,1.257*j);
     m.add('cyl',0,.315,0,.29,.06,.29,oro);
     const disco=poner(s,malla(m),x,.69,z);
     disco.visible=camino[i]!==sello;
     marcas.set(camino[i],disco);
     if(z>0)for(const h of [-1,1])b.add('cyl',x+h*.61,.36,z,.17,.74,.17,cedro);
   });
-  for(const [x,z] of [[-4.92,3.55],[-2.7,3.96],[2.33,2.81],[4.99,2.31],[.15,.04],[-3.5,-2.1]]){
+  for(const [x,z] of [[-4.92,3.55],[-2.7,3.96],[2.33,2.81],[4.99,2.31],[1.27,.19],[-3.5,-2.1]]){
     b.add('cyl',x,.92,z,.13,1.84,.13,tinta);
     b.add('box',x,1.8,z,.41,.62,.41,oro);
     b.add('box',x,1.43,z,.48,.1,.48,rojo);
@@ -326,7 +447,7 @@ function portal(s){
   const b=B();
   for(let i=0;i<45;i++){
     const a=i*2.4,r=1.52+.47*sin(i*72);
-    b.add('ico',cos(a)*r,sin(a)*r,cos(4*i)*.16,.083,.19,.072,i%2?oro:crema,0,0,a);
+    b.add(hoja(),cos(a)*r,sin(a)*r,cos(4*i)*.16,.083,.19,.072,i%2?oro:crema,0,0,a);
   }
   const chispas=poner(g,malla(b),0,1.8,.2);
   const velo=new H.Mesh(new H.CircleGeometry(1.65,44),new H.MeshBasicMaterial({
@@ -354,10 +475,37 @@ function preparar(s,st){
     s.add(l);
   }
 }
+// Solo se retienen datos serializables. La plaza del tablero es el ancla,
+// no una casilla adicional de la isla ni el origen de un teletransporte.
+const viajeros=new WeakSet();
+const activo=(S,i)=>!!S?.mec?.isla?.[i]&&!S.pl[i]?.selloMiyajima;
 async function cruzar(i,A){
+  const {S}=A;
+  if(viajeros.has(S))return true;
+  viajeros.add(S);
+  try{return await visitar(i,A);}
+  finally{viajeros.delete(S);}
+}
+async function visitar(i,A){
   const {S}=A,{st}=S,p=S.pl[i],obj=p.obj,H=T();
-  if(p.selloMiyajima||st.render2||localStorage.kFzIsla==='0'||!X())return false;
-  const precio=G.FZ_PRECIO_SELLO(S),humano=A.human(i),quieto=calma();
+  const viaje=S.mec?.isla?.[i];
+  if(p.selloMiyajima||localStorage.kFzIsla==='0'||!X()){
+    if(viaje)delete S.mec.isla[i];
+    return false;
+  }
+  if(st.render2)return false;
+  if(viaje&&viaje.ronda===S.round)return true;
+  const etapa=viaje?.fase||0;
+  const quedan=Math.max(0,(S.rounds||S.round)-S.round);
+  const apartar=(fase,rama)=>{
+    S.mec||={};
+    const posiciones=S.mec.isla||={};
+    posiciones[i]={fase,rama,ronda:S.round};
+  };
+  const tarifa=G.FZ_PRECIO_SELLO(S,i),humano=A.human(i),quieto=calma();
+  // Los guardados sin número de rondas pertenecen al recorrido antiguo
+  // de una pasada. Ahí se conserva su precio y no se promete viaje extra.
+  const descuento=S.rounds?Math.min(5,Math.max(0,tarifa-1)):0;
   const hablar=clave=>{if(humano)K.VOZ?.travesia?.(clave,st.host);};
   const elegir=(titulo,sub,a,b,auto)=>humano?
     A.ask('<h3>'+titulo+'</h3><p>'+sub+'</p>',[a,b],[],'fz-encuentro fz-isla-pregunta'):
@@ -412,15 +560,17 @@ async function cruzar(i,A){
     st.finTravesia=restaurar;
     const crane=poner(mundo,grulla(),1,2.2,26,1.35);
     crane.rotation.y=-.98;
-    const precioTxt=p.f>=precio?'Puedes pedir un sello por '+precio+' fichas.':
-      'El sello cuesta '+precio+' fichas. Puedes explorar gratis.';
-    hablar((S.round+i)%2?'guia':'grulla');
-    if(!await Promise.race([elegir('Una grulla en el Sumida',precioTxt,
-      'Ruta rápida · +3','Seguir a la grulla',p.f>=precio?1:0),cerrar])||!listo())return false;
+    if(!etapa){
+      const duracion=quedan>=2?'3 turnos':quedan?'2 turnos':'un turno';
+      const precioTxt='Explora la isla durante '+duracion+'. Elige 3 fichas o un descuento para el sello.';
+      hablar((S.round+i)%2?'guia':'grulla');
+      if(!await Promise.race([elegir('Una grulla en el Sumida',precioTxt,
+        'Atajo al templo · +3','Explorar Miyajima',p.f>=tarifa-descuento?1:0),cerrar])||!listo())return false;
+    }
 
     preparar(mundo,st);
     const agua=aguaViaje=mar(mundo);
-    const puerto=grupo();mundo.add(puerto);paz(puerto);
+    const puerto=grupo();if(!etapa){mundo.add(puerto);paz(puerto);}
     const barco=poner(mundo,barca(),-3,0,25.7);barco.rotation.y=1.12;
     marco.classList.add('fz-en-isla');marco.appendChild(panel);
     barco.add(obj);obj.position.set(0,.44,.42);obj.rotation.set(0,-.86,0);
@@ -435,35 +585,42 @@ async function cruzar(i,A){
       agua.reloj.value=t;
     };
     animar=t=>navegar(t,.11);
-    rotulo('Hiroshima','Cúpula de Genbaku · Grullas por la paz');
-    A.act(obj,'bow',1.4);
-    if(!await pase(2760,t=>{
-      mira(-3.5,2.24,22.6,13.3,4.05,2.9-t*1.5,13);
-      crane.position.set(.7-t*2.65,2.15+sin(pi*t),25+t*.85);
-    }))return true;
-    hablar((S.round+i)%3?'barco':'remos');
-    rotulo('Mar de Seto','La grulla conoce el camino');
-    animar=t=>navegar(t,1);
-    if(!await pase(1810,t=>{
-      barco.position.x=-3+11*t;barco.position.z=25.7+sin(t*pi)*1.75;
-      barco.rotation.y=1.12+.92*t;
-      crane.position.set(barco.position.x+1.7,2.18+.48*sin(pi*t),barco.position.z-.54);
-      mira(barco.position.x,1.12,barco.position.z,11.2-t*4,3.4,.8+2.5*t,8);
-      panel.style.setProperty('--bruma',Math.max(0,4*t-3));
-    }))return true;
-    quitar(puerto);
-    const {tesoro,marcas}=isla(mundo),giro=portal(mundo);
+    if(!etapa){
+      rotulo('Hiroshima','Cúpula de Genbaku · Grullas por la paz');
+      A.act(obj,'bow',1.4);
+      if(!await pase(2760,t=>{
+        mira(-3.5,2.24,22.6,13.3,4.05,2.9-t*1.5,13);
+        crane.position.set(.7-t*2.65,2.15+sin(pi*t),25+t*.85);
+      }))return true;
+      hablar((S.round+i)%3?'barco':'remos');
+      rotulo('Mar de Seto','La grulla conoce el camino');
+      animar=t=>navegar(t,1);
+      if(!await pase(1810,t=>{
+        barco.position.x=-3+11*t;barco.position.z=25.7+sin(t*pi)*1.75;
+        barco.rotation.y=1.12+.92*t;
+        crane.position.set(barco.position.x+1.7,2.18+.48*sin(pi*t),barco.position.z-.54);
+        mira(barco.position.x,1.12,barco.position.z,11.2-t*4,3.4,.8+2.5*t,8);
+        panel.style.setProperty('--bruma',Math.max(0,4*t-3));
+      }))return true;
+      quitar(puerto);
+    }
+    const {tesoro,marcas}=isla(mundo,st.ahorro||st.rescate),giro=portal(mundo);
     agua.sitio.value=1;
     rotulo('Miyajima','El gran torii de Itsukushima');
     barco.rotation.y=pi;obj.rotation.y=soltar ? .41:-pi;
-    let anuncio=false;
-    if(!await pase(3300,t=>{
-      if(!anuncio&&t>.3){anuncio=true;G.FZ_ALBUM?.descubrir?.(S,i,'miyajima');hablar((S.round+i)%2?'tierra':'isla');}
-      panel.style.setProperty('--bruma',Math.max(0,1-t*5));
-      barco.position.set(-3.7+.9*sin(t*pi),barco.position.y,21-14.8*t);
-      crane.position.set(barco.position.x-1.18,2.25+.52*sin(pi*t),barco.position.z-2.1);
-      mira(-2.8+2.8*t,1.24,16-14*t,9.3+t*10.7,3.2+9.8*t,2.6-2.6*t,9+11*t);
-    }))return true;
+    if(!etapa){
+      let anuncio=false;
+      if(!await pase(3300,t=>{
+        if(!anuncio&&t>.3){anuncio=true;G.FZ_ALBUM?.descubrir?.(S,i,'miyajima');hablar((S.round+i)%2?'tierra':'isla');}
+        panel.style.setProperty('--bruma',Math.max(0,1-t*5));
+        barco.position.set(-3.7+.9*sin(t*pi),barco.position.y,21-14.8*t);
+        crane.position.set(barco.position.x-1.18,2.25+.52*sin(pi*t),barco.position.z-2.1);
+        mira(-2.8+2.8*t,1.24,16-14*t,9.3+t*10.7,3.2+9.8*t,2.6-2.6*t,9+11*t);
+      }))return true;
+    }else{
+      barco.position.set(-3.7,.06,6.2);
+      mira(0,1.24,2,20,13,0,20);
+    }
     animar=t=>{navegar(t,0);};
     const caminar=async ruta=>{
       A.act(obj,'jump',.65);
@@ -479,29 +636,76 @@ async function cruzar(i,A){
       return true;
     };
     obj.position.set(-3.7,.5,5.8);mundo.add(obj);obj.rotation.y=soltar ? .55:0;
-    if(!await caminar([muelle,cruce]))return true;
-    // La ficha sigue de pie sobre el disco, las alas apuntan a la salida.
-    crane.position.set(-5.4,2.66,2.15);
-    rotulo('Dos caminos','Elige dónde buscar la primera pista');
-    hablar('sendero');
-    const derecha=await Promise.race([elegir('¿Por dónde empezamos?','Los dos caminos llevan al sello.',
-      'Itsukushima','Daishō-in',Number((S.round+i)%2)),cerrar]);
-    if(!listo())return true;
+    if(!etapa){
+      if(!await caminar([muelle,cruce]))return true;
+      if(quedan>=2){
+        apartar(1,-1);
+        rotulo('Miyajima · 1 de 3','Ya estás en la isla. Elige tu camino en el próximo turno.');
+        if(!await pase(1530,t=>{
+          mira(-2.4*t,1.24,2-t,20-7*t,13-6*t,0,20-6*t);
+          crane.position.lerpVectors(punto(-4.88,2.25,4.1),punto(-6.26,2.89,2.81),t);
+        }))return true;
+        return true;
+      }
+    }
+    const derechaAntes=viaje?.rama===1;
+    if(etapa){
+      const base=etapa===1?cruce:derechaAntes?escalinata:galeria;
+      obj.position.set(base[0],1.03,base[2]);
+      crane.position.set(base[0]+1,2.24,base[2]);
+      rotulo('Miyajima',etapa===1?'Vuelve al cruce de la grulla':'De camino al altar');
+      if(!await pase(950,t=>{
+        panel.style.setProperty('--bruma',Math.max(0,1-t*2.4));
+        if(etapa===2)mira((base[0]+(derechaAntes?1:-.2))*t,mix(1.24,1.55,t),mix(2,-2.82,t),20-11.7*t,13-8.4*t,(derechaAntes?-2:2)*t,20-11*t);
+      }))return true;
+    }
+    let derecha=derechaAntes;
+    if(etapa<2){
+      crane.position.set(-6.26,2.89,2.81);
+      rotulo('Cruce de la grulla','Naranja · 3 fichas    /    Violeta · Descuento de '+descuento);
+      if(!await pase(710,t=>{
+        // Al acercarnos, el torii queda al lado de la cámara. Así no
+        // esconde el camino violeta ni la escalera del segundo templo.
+        mira(-2*t,1.24,2-2.53*t,20-10.73*t,13-3.43*t,-.78*t,20-5.62*t);
+      }))return true;
+      hablar('sendero');
+      const oferta='Tienes '+p.f+' fichas. El sello cuesta '+tarifa+' o '+(tarifa-descuento)+' por la montaña.';
+      derecha=!!await Promise.race([elegir('Elige tu camino',oferta,
+        'Itsukushima · +3 fichas','Daishō-in · Sello −'+descuento,
+        p.f>=tarifa-descuento?1:0),cerrar]);
+      if(!listo())return true;
+    }
+    const precio=tarifa-(derecha?descuento:0);
     const sitio=derecha?'Daishō-in':'Itsukushima';
     rotulo(sitio,derecha?'El templo al pie del monte Misen':'El santuario sobre el mar');
     const destino=derecha?escalinata:galeria;
-    if(!await pase(1040,t=>{
-      mira((destino[0]+(derecha?1:-.2))*t,mix(1.24,1.55,t),mix(2,-2.82,t),20-11.7*t,13-8.4*t,(derecha?-2:2)*t,20-11*t);
-      crane.position.lerpVectors(punto(-5.4,2.66,2.15),punto(destino[0]+1,2,destino[2]),t);
-    }))return true;
-    if(!await caminar(tramos[derecha?1:0].slice(derecha?1:2)))return true;
+    if(etapa<2){
+      if(!await pase(1040,t=>{
+        mira(mix(-2,destino[0]+(derecha?1:-.2),t),mix(1.24,1.55,t),mix(-.53,-2.82,t),9.27-.97*t,9.57-4.97*t,mix(-.78,derecha?-2:2,t),14.38-5.38*t);
+        crane.position.lerpVectors(punto(-6.26,2.89,2.81),punto(destino[0]+1,2,destino[2]),t);
+      }))return true;
+      if(!await caminar(tramos[derecha?1:0].slice(derecha?1:2)))return true;
+      if(!derecha&&S.rounds){A.addF(i,3);A.hud();}
+      if(quedan>=1){
+        apartar(2,derecha?1:0);
+        rotulo(sitio,derecha?'Descuento de '+descuento+' fichas. Próxima parada, el altar.':'+3 fichas. Próxima parada, el altar.');
+        A.act(obj,'cheer',1.5);
+        await pase(1660,t=>{
+          mira(destino[0]+(derecha?1:-.2),1.55,-2.82,8.3,4.6,(derecha?-2:2)+.48*sin(t*pi),9);
+          crane.position.y=2+.74*sin(t*pi);
+        });
+        return true;
+      }
+    }
     A.act(obj,'bow',1);
     rotulo(sitio,'¡La grulla señala un altar escondido!');
     tesoro.visible=true;marcas.get(sello).visible=true;
+    // Frente a la copa del arce, sin competir con el personaje en el altar.
+    const guia=punto(-.52,2.26,-3.92);
     if(!await pase(1300,t=>{
       mira(mix(destino[0]+(derecha?1:-.2),-2.1,t),1.55,mix(-2.82,-4,t),8.3,4.6,mix(derecha?-2:2,0,t),9);
       tesoro.scale.setScalar(.12+.88*t);
-      crane.position.lerpVectors(punto(destino[0]+1,2,destino[2]),punto(-.76,2,-5.8),t);
+      crane.position.lerpVectors(punto(destino[0]+1,2,destino[2]),guia,t);
       crane.position.y+=1.5*sin(pi*t);
     }))return true;
     if(!await caminar(tramos[derecha?3:2].slice(1)))return true;
@@ -531,7 +735,7 @@ async function cruzar(i,A){
     rotulo('El torii de la marea','El portal se abre hacia Asakusa');
     if(!await pase(1300,t=>{
       mira(mix(-2.1,1.24,t),1.55,mix(-4,.88,t),8.3+t*10.7,4.6+t*7.4,0,9+t*7);
-      crane.position.lerpVectors(punto(-.76,2,-5.8),punto(soltar ? 2.45:4.58,2.52,6.4),t);
+      crane.position.lerpVectors(guia,punto(soltar ? 2.45:4.58,2.52,6.4),t);
       barco.position.x=mix(-3.7,3.65,t);barco.position.z=6.2+3*sin(t*pi)-1.45*t;
       barco.rotation.y=pi*(1-t);
     }))return true;
@@ -556,6 +760,7 @@ async function cruzar(i,A){
       barco.position.z=4.75+t*4.1;
       panel.style.setProperty('--bruma',Math.max(0,3*t-2));
     }))return true;
+    if(viaje)delete S.mec.isla[i];
     restaurar();A.placeAll();A.focus(i);
     // Regresa por la misma casilla sin borrar el historial de la bifurcación.
     const luz=new H.Mesh(new H.TorusGeometry(1.13,.09,6,42),new H.MeshBasicMaterial({color:0xffd370,transparent:true}));
@@ -574,5 +779,5 @@ async function cruzar(i,A){
     return true;
   } finally{restaurar();}
 }
-G.FZ_MIYAJIMA={cruzar,barca,canjear,aBordo};
+G.FZ_MIYAJIMA={cruzar,activo,barca,canjear,aBordo};
 })();
