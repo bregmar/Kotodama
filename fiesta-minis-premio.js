@@ -1880,6 +1880,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       recuperado=Math.max(0,recuperado-dt);
       if (gT<1.25 && !warn) {
         gDir=(st.edicion==='s:bandeja') ? -gDir : Math.random()<.5?-1:1; warn=1;
+        st.grada?.dar(0,'susto');
         brisa.hidden=false; brisa.firstChild.style.transform='scaleX('+gDir+')';
         B.gust(sc,gDir,new TH.Vector3(mon.position.x,1.4,z-.6));
         C.tone(520,0,.25,'sine',.025);
@@ -1908,7 +1909,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       guia.style.background=Math.abs(pronostico)>LIM?'#ff785b':'#ffdf87'; a = Math.max(-.75, Math.min(.75, a));
       if (peligro!==(Math.abs(a)>LIM)) {
         peligro=!peligro;
-        if (peligro) mon.userData.mood?.('wow',.48);
+        if (peligro) { st.grada?.dar(0,'pena'); mon.userData.mood?.('wow',.48); }
       }
       if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 24) B.spill(sc, a, 2); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
       if (recovery) {
@@ -1917,6 +1918,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
           recovery = false;
           const gain = Math.min(2, 100 - teaL);
           teaL += gain; saved += gain;
+          st.grada?.dar(0,gain?'triunfo':'alegria');
           if (gain>0) { C.sfx.coin(1); recuperado=.92; }
           mon.userData.mood?.('smile',.7);
         }

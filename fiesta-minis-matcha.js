@@ -242,7 +242,7 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
     p.box = box; p.text = box.querySelector('span'); layer.appendChild(box);
     p.plaza=i;
     st.grada?.colocar(i,box.firstElementChild);
-    if(box.querySelector('img')) box.classList.add('mt-con-cara');
+    if(st.grada && box.querySelector('img')) box.classList.add('mt-con-cara');
   });
   let pulso;
   const empezar = (k, desde, ancho) => {
