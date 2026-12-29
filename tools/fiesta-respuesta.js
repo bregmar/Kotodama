@@ -17,7 +17,8 @@ st.upd[0](0);
 const contar=(tipo,valor)=>{const n=encendidos;O.evento(tipo,valor);return encendidos-n};
 assert(contar('paisaje','sensoji')>=4);
 assert.equal(contar('paisaje','sensoji'),0);
-assert.equal(contar('remontada'),3);
+// Una inhalación, dos filas que animan y dos que aplauden.
+assert.equal(contar('remontada'),5);
 assert.equal(contar('remontada'),0);
 G.FZ_CURM={};
 const equipo=[{sc:1,mon:{userData:{pc:{}}}},{sc:4}];

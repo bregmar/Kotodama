@@ -143,14 +143,71 @@ function fila(a, derecha) {
   }
   return banco[j]=b;
 }
+// «¡Oh!» contenido y «¡Aaah!» de celebración. Cada fila reúne doce
+// voces sin palabras. El aire y los reflejos se mezclan una sola vez,
+// en mono, con semilla propia. Hasta 103 KiB por contexto de audio.
+const vocesGrada=new WeakMap();
+function aliento(a,abierto){
+  let banco=vocesGrada.get(a);
+  if(!banco)vocesGrada.set(a,banco=[]);
+  const j=abierto?1:0;
+  if(banco[j])return banco[j];
+  const fs=16000;
+  const b=a.createBuffer(1,Math.round(fs*(abierto?.98:.66)),fs),x=b.getChannelData(0);
+  let semilla=abierto?0x36a7:0xb957;
+  const azar=()=>(semilla=Math.imul(semilla,1664525)+1013904223>>>0)/4294967296;
+  // Una sola tabla de pulsos de glotis para las doce voces. Los dos
+  // formantes se separan al abrirse los labios, con un tono que sigue
+  // subiendo después del máximo de presión.
+  const onda=new Float32Array(256);
+  for(let i=0;i<184;i++)onda[i]=Math.sin(2*Math.PI*i/184);
+  for(let i=0;i<12;i++){
+    const base=Math.floor((.012+azar()*(abierto?.19:.12))*fs);
+    const larga=abierto?.49:.26;
+    const n=Math.round(fs*(larga+azar()*.24));
+    const tono=153+azar()*193;
+    const duracion=1/n, corte=azar()*.32;
+    const pico=abierto?.26+azar()*.38:.27+azar()*.19;
+    const fuerza=abierto?.25+azar()*.61:.17+azar()*.19;
+    const aire=.63+azar()*.96;
+    const brillo=azar()*361;
+    let y=0,z=0,l=0,r=0,fase=0,c=0,d=0,hz=0,impulso=0;
+    for(let k=0;k<n;k++){
+      if(!(k&31)){
+        const u=k*duracion,abre=Math.min(1,u*3.2);
+        const sube=u<pico ? u/pico : (1-u)/(1-pico);
+        c=1.94*Math.cos(2*Math.PI*(tono*1.09+abre*(abierto?464:231))/fs);
+        d=1.89*Math.cos(2*Math.PI*(tono+591+brillo+abre*(abierto?612:215))/fs);
+        hz=tono*(.96+fuerza*sube*(2-sube)-u*corte+.041*(azar()-.5))*256/fs;
+        impulso=Math.min(1,u*6)*(1-u)*(1+.16*azar());
+      }
+      fase+=hz;
+      if(fase>=256)fase-=256;
+      const voz=onda[fase|0]+(azar()-.5)*aire;
+      const cuerpo=.029*voz+c*y-.941*z;
+      const alto=.052*voz+d*l-.893*r;
+      z=y;y=cuerpo;r=l;l=alto;
+      x[k+base]+=impulso*(cuerpo+.64*alto);
+    }
+  }
+  let pico=.001;
+  for(let i=0;i<x.length;i++){
+    const y=x[i]+(x[i-576]||0)*.29+(x[i-1115]||0)*.19;
+    x[i]=Math.min(1,(x.length-1-i)/900)*y;
+    pico=Math.max(pico,Math.abs(x[i]));
+  }
+  for(let i=0;i<x.length;i++)x[i]*=.76/pico;
+  return banco[j]=b;
+}
 function mezcla(a) {
   const bus = a.createGain(), fuentes = new Set();
   bus.gain.value = 0;
   bus.connect(G.FZK.fxOut(a));
-  function emitir(src, salida, dt, dur, ataque, volumen, lado) {
+  function emitir(src, salida, dt, dur, ataque, volumen, lado, sostener=0, desde=0) {
     const t = a.currentTime + dt, g = a.createGain();
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(volumen, t + ataque);
+    if(sostener)g.gain.linearRampToValueAtTime(volumen*.76,t+dur*sostener);
     g.gain.exponentialRampToValueAtTime(.00001, t + dur);
     salida.connect(g);
     let pan;
@@ -176,7 +233,9 @@ function mezcla(a) {
       if (src !== salida) salida.disconnect?.();
       g.disconnect?.(); pan?.disconnect?.();
     };
-    src.start(t); src.stop(t + dur);
+    if(desde)src.start(t,desde);
+    else src.start(t);
+    src.stop(t + dur);
   }
   function silbo(f, fin, dt, dur, vol, lado, ataque=.012, timbre) {
     const o = a.createOscillator(), t = a.currentTime + dt;
@@ -192,11 +251,21 @@ function mezcla(a) {
     src.connect(filtro);
     emitir(src, filtro, dt, dur, ataque, vol, lado);
   }
-  function ovacion(dt,vol,lado,tasa) {
+  function ovacion(dt,vol,lado,tasa,sostener) {
     const src = a.createBufferSource();
     src.buffer=fila(a,lado>0);
     src.playbackRate.value=tasa;
-    emitir(src,src,dt,1.3/tasa,.11,vol,lado);
+    emitir(src,src,dt,1.3/tasa,.11,vol,lado,sostener);
+  }
+  function coro(dt,vol,lado,tasa,abierto,indice){
+    const src=a.createBufferSource();
+    const voz=indice===undefined?null:K.VOZ?.alientoGrada?.(abierto,indice);
+    src.buffer=voz?.b||aliento(a,abierto);
+    src.playbackRate.value=tasa;
+    if(voz){
+      const dur=voz.dur/tasa;
+      emitir(src,src,dt,dur,Math.min(.09,dur*.2),vol*voz.nivel,lado,.69,voz.desde);
+    }else emitir(src,src,dt,(abierto?1.1:.71)/tasa,abierto?.157:.123,vol,lado,.53);
   }
   function cerrar(salida=.018) {
     const t = a.currentTime;
@@ -205,7 +274,7 @@ function mezcla(a) {
     for (const src of fuentes) src.stop(t + 6*salida);
     fuentes.clear();
   }
-  return { a, bus, silbo, roce, ovacion, cerrar };
+  return { a, bus, silbo, roce, ovacion, coro, cerrar };
 }
 // La grada sigue al reloj real del juego, sin temporizadores propios.
 // Las palmadas se escalonan para que no compitan con la primera sílaba.
@@ -644,7 +713,7 @@ function paisaje(S, musica = {}) {
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   let publico, ultimo = -10, ultimoPremio = -10, queda = 0, fuerza = 0;
   const puedeSonar = () => !document.hidden && !window.kPause?.paused && K.sfx?.on && !st.dead;
-  let ultimaFiesta=-20, ultimoFallo=-10;
+  let ultimaFiesta=-20, ultimoFallo=-10, ultimaOvacion=-10;
   let tanteo, juego, ultimoCambio = -10, ultimaVoz = -10;
   function marcador(filas, campo = 'sc') {
     if (!puedeSonar() || !G.FZ_CURM) return;
@@ -653,6 +722,57 @@ function paisaje(S, musica = {}) {
       tanteo = carrera(st);
     }
     tanteo.marcar(filas, campo);
+  }
+  function abrirGrada(a){
+    if(publico?.a===a)return;
+    publico?.cerrar();
+    publico=mezcla(a);
+    ultimo=ultimoPremio=ultimoCambio=ultimaVoz=ultimaOvacion=-10;
+    fuerza=0;
+  }
+  // Un mismo hecho puede llegar desde la carrera y desde el álbum.
+  // Un único descanso también evita doblar un premio recién anunciado.
+  function ovacion(motivo,intensidad=1){
+    if(!puedeSonar() || S.test || localStorage.kFzAmbiente==='0' ||
+       !Number.isFinite(intensidad) || intensidad<=0 ||
+       !['remontada','record','especial'].includes(motivo))return false;
+    const a=G.FZK.ac();
+    if(a?.state!=='running')return false;
+    abrirGrada(a);
+    const premioPrevio=a.currentTime-ultimoPremio<1;
+    if(a.currentTime-ultimaOvacion<2 || (premioPrevio && K.VOZ?.off?.()) || (motivo!=='record' &&
+       (premioPrevio || a.currentTime-ultimoCambio<2)))return false;
+    ultimo=ultimoCambio=ultimaOvacion=a.currentTime;
+    const v=Math.min(1.15,intensidad);
+    const lado=(++toma%2?1:-1)*.54, pulso=1+(toma%5-2)*.025;
+    if(K.VOZ?.off?.()){
+      // Con las voces silenciadas se conservan los aplausos y el aire.
+      if(motivo==='especial')publico.roce(852,.11,.95,.063*v,-lado,.24);
+      else if(!premioPrevio){
+        publico.ovacion(.09,.199*v,lado,.94*pulso,.47);
+        publico.ovacion(motivo==='record'?.18:.36,.165*v,-lado,1.09/pulso,.35);
+      }
+    }else if(motivo==='especial'){
+      // Sorpresa contenida. Dos filas se pasan el suspiro y lo dejan
+      // caer. No tapar el sonido propio de la aparición.
+      publico.coro(0,.128*v,lado,pulso,false);
+      publico.coro(.12,.125*v,-lado,.94*pulso,false,toma);
+      publico.roce(852,.11,.95,.063*v,-lado,.24);
+    }else{
+      const record=motivo==='record', d=record?.07:.32;
+      // En una remontada hay un instante de duda antes de romper a
+      // aplaudir. Un récord desencadena la segunda fila enseguida.
+      if(!record)publico.coro(0,.114*v,-lado,pulso,false);
+      publico.coro(d,.164*v,lado,.98*pulso,true);
+      publico.coro(d+(record?.08:.15),.149*v,-lado,1.12*pulso,true,toma);
+      if(!premioPrevio){
+        publico.ovacion(d+.075,.207*v,lado,.94*pulso,.44);
+        publico.ovacion(d+(record?.15:.32),.182*v,-lado,1.08/pulso,.36);
+        if(record)publico.ovacion(.65,.14*v,lado,1.13*pulso);
+      }
+    }
+    ajustarGrada();
+    return true;
   }
   function acento(tipo, motivo) {
     if (!puedeSonar()) return;
@@ -664,17 +784,11 @@ function paisaje(S, musica = {}) {
       }
       return;
     }
-    const remonta=tipo==='remontada' && audible();
-    if (!premio && !G.FZ_CURM && !remonta) return;
+    if (tipo==='remontada')return audible() && ovacion(tipo);
+    if (!premio && !G.FZ_CURM) return;
     const a = G.FZK.ac();
     if (!a || a.state === 'closed') return;
-    if (!publico || publico.a !== a) {
-      publico?.cerrar();
-      publico = mezcla(a);
-      ultimo = ultimoPremio = -10;
-      fuerza = 0;
-      ultimoCambio = ultimaVoz = -10;
-    }
+    abrirGrada(a);
     if (tipo==='rechistan') {
       if (a.currentTime-ultimoFallo<3 || a.currentTime-ultimoCambio<1 || queda || K.VOZ?.hablando?.()) return;
       ultimoFallo=a.currentTime;
@@ -682,12 +796,6 @@ function paisaje(S, musica = {}) {
       publico.roce(790,0,.39,.043,x,.09);
       publico.silbo(303,174,.03,.43,.009,x,.084);
       publico.silbo(250,192,.11,.46,.005,-x,.078);
-    } else if (remonta) {
-      if (a.currentTime-ultimoCambio<2 || a.currentTime-ultimoPremio<1) return;
-      ultimoCambio=a.currentTime;
-      publico.roce(480,0,1.35,.044,-.34,.35);
-      publico.ovacion(.19,.049,-.61,1.12);
-      publico.ovacion(.38,.037,.61,.92);
     } else if (tipo === 'igualan' || tipo === 'adelantan') {
       if (a.currentTime - ultimoCambio < 1.7) return;
       ultimoCambio = ultimo = a.currentTime;
@@ -703,7 +811,8 @@ function paisaje(S, musica = {}) {
         if (!ritmico && !queda && a.state === 'running' && a.currentTime - ultimaVoz >= 7 &&
             K.VOZ?.say && !K.VOZ.off?.() && !K.VOZ.hablando?.()) {
           ultimaVoz = a.currentTime;
-          K.VOZ.say(pj, 'wow', {vol:.55});
+          if(K.VOZ.gesto)K.VOZ.gesto(pj,false,'sorpresa');
+          else K.VOZ.say(pj,'wow',{vol:.55});
         }
         ajustarGrada();
         return;
@@ -738,7 +847,7 @@ function paisaje(S, musica = {}) {
       // Un golpe justo sobre la bocina no debe anular el aplauso del
       // resultado. Sí se agrupan dos llamadas al mismo premio.
       if (premio) {
-        if (a.currentTime - ultimoPremio < .87) return;
+        if (a.currentTime - ultimoPremio < .87 || a.currentTime - ultimaOvacion < .87) return;
         ultimoPremio = a.currentTime;
       } else if (a.currentTime - ultimo < 2.4) return;
       ultimo = a.currentTime;
@@ -926,7 +1035,7 @@ function paisaje(S, musica = {}) {
       if (i >= 0) st.upd.splice(i, 1);
       apagar();
     },
-    acento, marcador,
+    acento, marcador, ovacion,
     fauna(stage,pos) {
       // Solo suena el aterrizaje cercano, con el eje de la cámara actual.
       if (!m || stage!==st || !audible() || nivel<1 || K.VOZ?.hablando?.() ||
@@ -969,5 +1078,6 @@ function paisaje(S, musica = {}) {
 }
 G.FZ_OIDO = { esperaDado, encuentro, gesto, paso, casilla, paisaje, salir, fauna: (st,pos) => sesion?.fauna(st,pos),
   evento: (tipo, motivo) => sesion?.acento(tipo, motivo),
+  ovacion: (motivo, intensidad) => sesion?.ovacion(motivo,intensidad) || false,
   marcador: (filas, campo) => sesion?.marcador(filas, campo), salto: (st, pos) => sesion?.salto(st, pos) };
 })();

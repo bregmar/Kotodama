@@ -337,6 +337,12 @@ Diez pruebas de Node, revisión WebGL y navegación con mando simulado en cuatro
 
 Personaliza los gestos y la respuesta de la boca, corrige el encuentro de palmas, hocicos y alas, y adapta la ropa y las insignias a los distintos cuerpos. Ensayos de silueta, vestuario, contactos y voces en Chromium y pruebas de regresión de los personajes. Pendiente de validación. Revisar telas en movimiento y sincronización de voz con altavoces y auriculares en iOS.
 
+## 2026-12-29 · [PR #960](https://github.com/bregmar/Kotodama/pull/960) · Fiesta · Risas, asombro, protestas y respuesta del público
+
+Los 18 personajes alternan tomas del guion en español e inglés con respuestas sintetizadas para cada voz. Tanuki distingue preguntas y exclamaciones. El zorro varía sus escapadas. La grada acompaña remontadas, récords y descubrimientos, comparte las palmas del premio y cede volumen al diálogo.
+
+Se probaron 216 combinaciones en Chromium, 288 jugadas y 25 series de ovaciones sin aumentar el número de muestras. Capturas y tres audios en docs/revision/fiesta-voces461. Queda probar la mezcla con música y auriculares Bluetooth en Safari físico durante 25 rondas.
+
 ## 2026-12-29 · [PR #950](https://github.com/bregmar/Kotodama/pull/950) · Fiesta · Voces del reparto, Tanuki y respuestas de jugada
 
 Ajusté el volumen y el fraseo de las voces en español e inglés. Los 18 personajes eligen frases de racha y remontada y responden a aciertos y errores. Tanuki enlaza las sílabas de diálogo. Hay audios y capturas comparativas en docs/revision/fiesta-timbres460.
