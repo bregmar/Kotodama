@@ -14,6 +14,14 @@ Integré #965, #966, #967 y #968. Fiesta cubre 118 minijuegos con repeticiones, 
 
 Pasaron 189 programas de prueba, 320 partidas de lógica, 800 reanudaciones y un recorrido acelerado de Kinkaku-ji con 25 guardados, audio y entradas simuladas. En otro recorrido se reprodujeron las nueve jugadas con el mando conectado. Para Claude queda la prueba de 25 rondas en Safari físico con mando, tacto y audio, revisar los pliegues del salto de Monje y de las mangas de Geisha y escuchar las voces por Bluetooth.
 
+## 2026-12-29 · [PR #971](https://github.com/bregmar/Kotodama/pull/971) · Fiesta · Eclosión y compañía de Kohi, Sui y Mugi en 3D
+
+Construye tres compañeros originales, los muestra al nacer y al lado del jugador activo, y da una pista para cada ayuda. Conserva el límite de usos de la partida y la compatibilidad con las partidas guardadas. En ahorro una ilustración acompaña la explicación de la ventaja.
+
+25 nidos, 630 combinaciones y 2880 verificaciones de ayudas guardadas. Capturas en Chromium en dos formatos. [Capturas antes y después](docs/revision/fiesta-mascota463/README.md).
+
+Para Claude queda integrar con los PR #970 a #975 y validar la partida de Kinkaku-ji con medición. Revisar el último ajuste de botones en vertical y el seguimiento durante una partida física.
+
 ## 2026-12-29 · [PR #968](https://github.com/bregmar/Kotodama/pull/968) · Fiesta · Repeticiones de los 83 minijuegos de mesa
 
 Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienzo, los finales propios, los empates y los encuadres de varios jugadores. La cámara respeta los límites de memoria y las llegadas con segunda cámara.
