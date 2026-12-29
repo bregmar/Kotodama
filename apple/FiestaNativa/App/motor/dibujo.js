@@ -61,7 +61,8 @@ const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=nul
   f.m=m;f.c=m.map&&m.map.image&&m.map.image._c?m.map:null; const L=LISTA.slice(l,l+PASO),v=f.L;f.L=L; let c=!v||f.ve!==ve;f.ve=ve; if(!c)for(let q=0;q<PASO;q++)if(L[q]!==v[q]&&(q<8||q>23)&&!(f.p&&q===24)){c=true;break} return c };
 // Lo que siempre se mira en cada cuadro: copias, huesos, trazos vivos, lienzos y uniformes que se mueven.
 const vivo=f=>f.o.isInstancedMesh||f.o.isSkinnedMesh||f.c||f.uv&&f.uv.length&&f.p||f.tv&&f.tv.length&&f.p||f.siempre||propio(f.o,'onBeforeRender');
-const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };
+const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[];NF=0;NUF=0;CAL=[];ALTAS=[];BAJAS=[];VISTAS=[];MOV=[];MATS=null;ESC=s; ponRama(s,true); for(const f of FILAS)if(f&&f.on){const e=f.o.matrixWorld.elements;LISTA.set(e,f.k*PASO+8)} };
+let MATS=null,MATN=0; const firma=m=>{const c=m.color,e=m.emissive,t=m.map;let v=m.opacity*1.13+(m.visible?0:91);if(c)v+=c.r*3.31+c.g*7.73+c.b*13.17;if(e)v+=(e.r*17.3+e.g*23.9+e.b*31.7)*(m.emissiveIntensity||0);if(t)v+=t.id*101+t.offset.x*41.3+t.offset.y*47.9+t.repeat.x*53.1;return v};
 const visto=o=>{while(o){if(!o._vi)return false;if(o===ESC)return true;o=o.parent}return false};
 const aplica=(f,b)=>{ const o=f.o; if(f.c)tex(f.c); if(o.isInstancedMesh){LISTA[b+7]=copiasDe(o);LISTA[b+37]=o.count} if(f.p){OBJ=o;const U=f.nu*4,V=f.uv,w=f.w;for(let i=0;i<V.length;i++){const x=w.uniforms[V[i].n];if(x)pon1(U+V[i].sl*4,x.value)}for(let i=0;i<f.tv.length;i++){const x=w.uniforms[f.p.tex[f.tv[i]]]?.value;if(x)TUS[f.nu+f.tv[i]]=tex(x)}if(o.isSkinnedMesh)LISTA[b+24]=huesos(o)} };
 const permanente=s=>{ if(ESC!==s){if(repone.mal===s)return;if(ESC===null&&repone.v===s){repone.mal=s;nDi('escena sin lugar en la lista fija: '+NF+' renglones, '+NUF+' uniformes');return}repone(s)}
@@ -69,7 +70,10 @@ const permanente=s=>{ if(ESC!==s){if(repone.mal===s)return;if(ESC===null&&repone
   if(MOV.length){const M=MOV;MOV=[];for(let i=0;i<M.length;i++){const o=M[i];if(o._fi!==null&&o._pe===ESC)for(const f of o._fi)LISTA.set(o.matrixWorld.elements,f.k*PASO+8)}}
   // renglones calientes: enteros
   if(CAL.length){const C=CAL;CAL=[];for(const f of C){if(f.k<0||!f.on)continue;rehace(f);if(f.cal>CUA)CAL.push(f)}}
-  const F=FILAS,n=NF; for(let k=0;k<n;k++){const f=F[k];if(f===null||f===undefined||!f.on)continue; if((k+CUA&7)===0||f.siempre||f.su!==SUCIO){if(f.cal<CUA)rehace(f)}else if(f.vv&&f.cal<CUA){if(f.obr)antes(f.o);aplica(f,k*PASO)}} };
+  // materiales: una firma corta por cuadro avisa si uno empezó a cambiar
+  if(CUA-MATN>30||MATS===null){MATN=CUA;const M=new Map();for(const f of FILAS)if(f&&f.on&&f.m){let q=M.get(f.m);if(!q)M.set(f.m,q=[]);q.push(f)}MATS=[...M];for(const x of MATS)if(x[0]._fm===undefined)x[0]._fm=firma(x[0])}
+  for(let i=0;i<MATS.length;i++){const m=MATS[i][0],v=firma(m);if(v!==m._fm){m._fm=v;for(const f of MATS[i][1])if(f.on)calienta(f,2)}}
+  const F=FILAS,n=NF; for(let k=0;k<n;k++){const f=F[k];if(f===null||f===undefined||!f.on)continue; if((f.p?(k+CUA&7):(k+CUA&31))===0||f.siempre||f.su!==SUCIO){if(f.cal<CUA)rehace(f)}else if(f.vv&&f.cal<CUA){if(f.obr)antes(f.o);aplica(f,k*PASO)}} };
 // ¿Cabe en la cámara? Como el navegador, solo se animan los personajes que se ven.
 const MP=new TH.Matrix4(),MI=new TH.Matrix4(),VF=new TH.Vector3(),PLA=new Float64Array(24); let FRC=-1;
 const cabe=o=>{ if(FRC!==CUA){FRC=CUA;const c=VISTA.cam;MI.copy(c.matrixWorld).invert();MP.multiplyMatrices(c.projectionMatrix,MI);const e=MP.elements;for(let q=0;q<6;q++){const r=q>>1,g=q&1?-1:1;let a=e[3]+g*e[r],b=e[7]+g*e[4+r],d=e[11]+g*e[8+r],w=e[15]+g*e[12+r];const l=Math.hypot(a,b,d)||1;PLA[q*4]=a/l;PLA[q*4+1]=b/l;PLA[q*4+2]=d/l;PLA[q*4+3]=w/l}}
