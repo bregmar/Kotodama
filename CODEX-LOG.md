@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #985](https://github.com/bregmar/Kotodama/pull/985) · El teatro dentro del león de Yasaka
+
+En la ronda del segundo rugido, las sombras recuerdan el último dado de cada jugador. Antes de tirar, elegid si mantener el decorado o girarlo para cambiar qué palanca concede pasos y cuál fichas. El siguiente jugador se encuentra el escenario que dejó el anterior. Dura hasta tres rondas.
+
+Se probaron los 19 perfiles de sombra, 144 combinaciones de premios y 1.140 cuadros. El dado anterior no incluye pasos de bonificación. [Comparativas y controles](docs/revision/fiesta-yasaka464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
 ## 2026-12-29 · [PR #984](https://github.com/bregmar/Kotodama/pull/984) · A la altura del rocío en Nara
 
 Entre todos entregad tres galletas. En la siguiente ronda el grupo se encoge y juega entre las raíces durante tres rondas o hasta el final. La posición del parque, las galletas que aún se llevan, la reversa pendiente y los objetos se conservan. El dado mueve al escarabajo o permite recoger rocío. Se muestra el premio del último salto antes de elegir.
