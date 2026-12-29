@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1002](https://github.com/bregmar/Kotodama/pull/1002) · La migración de Sora sobre el Fuji
+
+Dos ballenas cruzan el cielo al atardecer. Comparten geometría con Sora y mueven las aletas, la cola y los ojos a distinto ritmo.
+
+Cambios en `fiesta-cielo.js`, `fiesta-horizonte.js`, `tools/fiesta-migracion466.js`. [Antes y después](docs/revision/fiesta-migracion466/README.md). Ruta de 14 losas, regreso al tablero, modo ligero y recursos compartidos.
+
+Para Claude, revisar el cambio 9 de 11 sobre `codex/fiesta-manada466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #1001](https://github.com/bregmar/Kotodama/pull/1001) · Huellas y cruce de la manada de Nara
 
 En la segunda etapa del bosque, la senda se desvía hacia las huellas. Los ciervos cruzan junto al cervatillo al salir de la tirada.

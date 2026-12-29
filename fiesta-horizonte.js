@@ -193,6 +193,18 @@ function ballena(a,ruta=false){
     }
   }
   pintar(cola,f);
+  // Gemelos viajeros. El cuerpo, las aletas y los ojos ya están
+  // modelados. Separar su expresión de la de Sora sin duplicar geometría.
+  const banco=[];
+  if(ruta&&a.migracion){
+    for(let j=0;j<2;j++){
+      const viajero=r.clone();
+      viajero.name=j?'Cría de la corriente':'Guía de la corriente';
+      g.add(viajero);
+      const parte=o=>viajero.children[r.children.indexOf(o)];
+      banco.push({viajero,cola:parte(cola),ojos:ojos.map(parte),alas:aletas.map(parte)});
+    }
+  }
   // Manta cosida sobre el lomo y circuito de siete losas. Los nodos 1-3
   // y 4-6 forman dos arcos, las dos corrientes llegan al mismo embarcadero.
   const y=1.711;
@@ -219,7 +231,9 @@ function ballena(a,ruta=false){
     a.lote(faro,lote().add('ico',0,0,0,.153,.333,.151,seda).add('ico',0,0,0,.32,.14,.15,oro),true);
     faros.push(faro);
   }
-  a.lote(r,b);a.lote(r,luces,true);
+  a.lote(r,b);
+  const constelacion = a.lote(r,luces,true);
+  for(const b of banco)b.viajero.add(constelacion.clone());
   const sol=colocar(cielo,new a.T.Mesh(new a.T.CircleGeometry(3.74,42),new a.T.MeshBasicMaterial({color:0xffefb8,fog:false,depthWrite:false})),4,4,-31);
   const fuji=G.FZ_FX2.fuji(17,9);colocar(cielo,fuji,-2,-8.51,-25);
   const fulgor=luz(cielo,0,0,0,23,0xffae6a,.41);
@@ -287,9 +301,10 @@ function ballena(a,ruta=false){
   const chorro=a.grupo(r,-2.28,1.4,0);
   for(const d of [-1,1]){
     const rama=lote();
-    for(let j=0;j<=12;j++){
-      const h=j/12;
-      rama.add('sph',-.49*h,2.55*h-1.87*h*h,d*h*.54,.103,.138,.116,j%2?menta:seda);
+    const arco=h=>[-.49*h,2.55*h-1.87*h*h,d*h*.54];
+    for(let j=0;j<10;j++){
+      const h=j/10;
+      rama.seg(arco(h),arco(h+.1),.111-.097*h,.1013-.097*h,j<6?menta:seda,'cyl');
     }
     a.lote(chorro,rama,true);
   }
@@ -304,7 +319,29 @@ function ballena(a,ruta=false){
   if(ruta){
     g.visible=true;g.position.y=0;
     r.scale.setScalar(.82);fiesta.visible=false;
-    return {g,r,animar(t,v,fin){
+    return {g,r,migrar(t,v,control,vertical,ahorro){
+      // La posición base depende de las losas. El corte a otro turno no
+      // vuelve a arrancar la migración desde el borde de la pantalla.
+      for(let j=0;j<banco.length;j++){
+        const b=banco[j],o=b.viajero;
+        o.visible=!ahorro;
+        if(ahorro)continue;
+        const reloj=t*(j?1.72:1.26)-j*1.29+v*PI*2;
+        const x=vertical?2.1-5.8*v+3.3*j:2.9-11.2*v+5.64*j;
+        const alto=vertical?(j?3.89:4.99):(j?2.06:2.68);
+        o.position.set(control.x-g.position.x+x-1.2*sin(t*.26),
+          control.y-g.position.y+alto+.47*sin(reloj),
+          control.z-g.position.z-(j?10.3:13.7)-.64*cos(.42*t+j));
+        o.scale.setScalar((vertical?.85:1)*(j?.47:.77));
+        o.rotation.set(.11*sin(reloj),.12+.3*cos(.42*t+j),-.174*cos(reloj));
+        b.cola.rotation.z=.25+.38*sin(reloj*1.65);
+        const abrir=1-.91*paso(.955,1,cos(1.62*t-.97*j-.34));
+        for(let d=0;d<2;d++){
+          b.ojos[d].scale.y=abrir;
+          b.alas[d].rotation.x=(d?-1:1)*(.39+.33*sin(reloj*1.3+d*.39));
+        }
+      }
+    },animar(t,v,fin){
       r.rotation.y=.46+.085*cos(.68*t);
       r.rotation.z=.049*sin(1.74*t);
       cola.rotation.z=.35*sin(t*2.74)+.25;
