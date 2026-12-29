@@ -12,7 +12,7 @@ const V = THREE.Vector3;
 const S = {board:{},pl:[]}, cfg = {};
 let comun = 0;
 const {Stage,planoFicha} = vm.runInNewContext(`
-  class Stage { ${tramo('  look(at, dist =','  dispose() {')} }
+  class Stage { ${tramo('  rumboLago() {','  dispose() {')} }
   ${tramo('const angTo =','const faceTo =')}
   ${src.match(/^const miniEase = .+$/m)[0]}
   ${tramo('const enlaceCamara =','const separacionDado =')}
@@ -76,3 +76,12 @@ st.orb=null; cfg.reduce=true;planoFicha(0);assert.equal(comun,2);
 cfg.reduce=false;cfg.kFzCam='0';planoFicha(0);assert.equal(comun,3);
 st.free=true;planoFicha(0);assert.equal(comun,3);
 console.log(casos+' planos, ladera, órbita manual, mapa y movimiento reducido correctos');
+
+// Solo el tablero activo del lago da la vuelta, nunca las escenas prestadas.
+const lago=montar(1180,820,2),centro=new V(3,2,7);
+lago.espejoDe=lago.s;
+lago.look(centro,12,10,4);
+assert(lago.camT.distanceTo(new V(-1,12,-5))<1e-6);
+lago.s={};
+lago.look(centro,12,10,4);
+assert(lago.camT.distanceTo(new V(7,12,19))<1e-6);
