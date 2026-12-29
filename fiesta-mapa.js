@@ -189,6 +189,7 @@
     const color = k => !datos[k] ? bloqueo : datos[k].coste ? pago : libre;
     const nombre = k => {
       if (metas.includes(k)) return meta;
+      if (s.marks?.[k] && nodos[k].k==='fox')return s.marks[k].i===i?'Tu sello':'Casilla sellada';
       if (s.mec?.gold?.includes(k)) return 'Casilla dorada';
       if (nodos[k].k === 'mec') return G.FZ_MECA?.name?.(s,k) || 'Especial';
       if(nodos[k].k==='bev')return G.FZ_VIAJES?.pista(s,i)||'Especial';
@@ -254,7 +255,7 @@
       const estado = sel!==at && sel===luz?.rojo ? 'Semáforo rojo' : sel===luz?.verde && ruta ? 'Verde' : sel!==at && cerrado(s,sel) ? 'Marea alta' : faltan ? (faltan===1 ? 'Falta ' : 'Faltan ') + fichas(faltan) : !ruta ? 'Ruta cerrada'
         : importe ? (turno?.despues ? 'Total ' : 'Peaje ') + fichas(importe) : 'Sin peaje';
       const linea = sel === luz?.origen ? 'Verde al '+luz.rumbo : sel === at && cruce.length ? 'Explora antes de elegir' : final.length ? final.map(o => 'Ruta ' + o.letter).join(' / ') + ' · ' + final[0].title
-        : (sel === at ? 'Estás aquí' : marcado && s.nodes[sel].k==='fox' ? 'Casilla sellada' : nombre(sel));
+        : (sel === at ? 'Estás aquí' : nombre(sel));
       $('.fm-lectura b').textContent = linea;
       $('.fm-lectura small').textContent = comparar ? tarifas : [
         turno?.despues ? 'Dado · ' + nombre(turno.parada) :
