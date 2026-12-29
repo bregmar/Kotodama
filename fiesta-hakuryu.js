@@ -430,6 +430,10 @@
     // se calcula sobre la base del GLB, antes de doblar la cadena, nunca
     // sobre la punta del cuadro anterior. Una segunda onda viaja a la cola.
     let vibrisa=0,contrapunto=0,ecoCola=0,clase=0,demora=0,alternancia=1;
+    // Hakuryū carece de párpados articulados. Al escuchar recoge el
+    // hocico y extiende las vibrisas antes de devolver la mirada. Este
+    // pequeño asentimiento cede al dado y a la trayectoria de vuelo.
+    let replica=0,colaReplica=0,cabeceo=0;
     const resuena=(dt,mirada)=>{
       const r=mirada?.recibe,postura=t<hasta?emocion:act?ANIMO[REACCION[act.n]]:fija;
       const premio=r?.sorpresa!=null&&!r.encuentro;
@@ -448,7 +452,14 @@
       const fuerza=premio&&!r.propio?.28:1;
       const alegre=.142*alza-.065*baja+.124*eco,pena=.055*alza-.161*baja;
       // Los bigotes prolongan el énfasis de la sílaba después del cierre.
-      const vozActiva=.039*voz+.083*acentoVoz;
+      const escucha=mirada?.escucha&&!hablando&&!dado&&!act&&!premio
+        ? Math.max(0,Math.min(1,mirada.respuesta||0)):0;
+      const presion=escucha+.74*acentoVoz+.16*voz;
+      replica+=(presion-replica)*(1-Math.exp(-dt*13));
+      colaReplica+=(replica-colaReplica)*(1-Math.exp(-dt*5.6));
+      const recoge=Math.max(0,colaReplica-replica);
+      cabeceo=.067*recoge-.093*escucha-.047*colaReplica;
+      const vozActiva=.039*voz+.083*acentoVoz+.097*replica-.15*recoge;
       const gesto=tono===1?alegre:tono===-1?pena:tono===2?.06*(r.risa||0):0;
       vibrisa+=(fuerza*gesto+vozActiva-vibrisa)*(1-Math.exp(-dt*17));
       const lado=.24*(mirada?.vistaX||0)+.044*(r?.oreja||0)+.061*(mirada?.espera?.acento||0);
@@ -664,7 +675,7 @@
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + (viaje?.alto || 0) + .052 * voz + .082 * acentoVoz + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (Math.max(-.38, Math.min(.38, tilt * (1 - dado) + .25 * dado + saludo + (viaje?.alto || 0) + .052 * voz + .082 * acentoVoz + (viaje ? 0 : cabeceo) + .145 * curiosea + (mirada?.alto || 0))) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../">
+<link rel="icon" href="data:,">
+<title>Fiesta · Ensayo de voces y miradas</title>
+<link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="fiesta-cuadros.css">
+<style>
+  body{margin:0;background:#14132b;color:#fff8ea;font:16px/1.4 system-ui}
+  main{width:min(800px,93vw);margin:5vh auto}
+  h1{font-size:clamp(25px,5vw,38px);margin:7px 0}
+  small,output{color:#ffda85}
+  section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  label{display:grid;gap:4px;flex:1}
+  button,select{font:inherit;min-height:46px;color:inherit;border:1px solid #857ea4;
+    border-radius:12px;padding:9px 13px;background:#302a50;cursor:pointer}
+  button:hover,button:focus-visible{background:#573f69}
+  button:first-child{background:#ffce72;color:#32163b;font-weight:700}
+  #fzov{position:relative;height:182px;margin:24px 0;background:linear-gradient(120deg,#533769,#182750);
+    border-radius:28px;display:grid;align-content:center}
+  #fzov .fz-top{position:relative;padding:0;justify-content:center;display:flex}
+  #fzov .fz-plano{flex:0 1 380px}
+  #fzov .fz-top>.fz-plano:not(.con-cifras)>.fz-reaccion:is(.actua,:not(.actua)){flex:0 1 clamp(86px,26vw,110px)}
+  #fzov .fz-top>.fz-plano:not(.con-cifras){gap:clamp(24px,8vw,38px)}
+  #fzov .fz-top>.fz-plano.hablando:not(.con-cifras) .fz-globo{display:none}
+  #fzov .fz-plano:not(.con-cifras) .fz-reaccion:is(.actua,:not(.actua)) small{font-size:14px;left:0;bottom:0}
+  output{display:block;margin:14px 0;min-height:3em}
+  details{margin-top:14px}summary{cursor:pointer}
+  figure{margin:16px 0;padding:10px;background:#24213f;border-radius:14px}
+  img{max-width:100%}figure img{width:100%;display:block}
+</style>
+<main>
+<small>KOTODAMA / FIESTA</small>
+<h1>Voces y miradas</h1>
+<p>Elige dos personajes y prueba una jugada. El primero reacciona y el segundo lo mira. Repite el mismo gesto para escuchar otra interpretación.</p>
+<section><label>Juega<select></select></label><label>Observa<select></select></label>
+<label>Voz<select><option value="es">Español</option><option value="en">Inglés</option></select></label></section>
+<div id="fzov"><div class="fz-top"></div></div>
+<section id="acciones"><button>Remontada</button><button>Victoria</button><button>Susto</button><button>Tropiezo</button><button>Saludo</button></section>
+<output aria-live="polite">Las voces se activan al pulsar. El ensayo no altera tu partida.</output>
+<details><summary>Ver las seis tomas de los 18 personajes</summary>
+<p>Dos direcciones de mirada, sorpresa, alivio, esfuerzo y cierre. Hakuryū se expresa con el hocico y los bigotes.</p>
+</details>
+</main>
+<script>
+const K={games:{FZK:{COLS:['#d8496e','#5271c4']}},sfx:{on:true}};
+let canal;
+K.ac=()=>canal;
+</script>
+<script src="fiesta-minis.js"></script>
+<script>
+(async()=>{
+  const [juega,observa,idioma]=document.querySelectorAll('select'),salida=document.querySelector('output');
+  // Reloj de prueba. Se adelanta sólo el intervalo entre ejemplos, conservando
+  // la velocidad de la grabación, el reloj de altavoz y el de las animaciones.
+  const preferencias={kVozLang:'es'};
+  let salto=0;
+  const reloj={now:()=>performance.now()+salto};
+  const montar=new Function('K','localStorage','performance',await (await fetch('voces.js')).text());
+  montar(K,preferencias,reloj);
+  const G=K.games,V=K.VOZ;
+  const nombres={komaa:'Koma A',komaun:'Koma Un',samurai:'Samurái',fenix:'Fénix',hakuryu:'Hakuryū'};
+  const nombre=id=>nombres[id]||id.charAt(0).toUpperCase()+id.slice(1);
+  for(const id of V.PJS){
+    for(const sel of [juega,observa])sel.add(new Option(nombre(id),id));
+    const f=document.createElement('figure'),img=new Image();
+    img.src='img/fiesta/dialogo467/'+id+'.webp';img.loading='lazy';
+    f.append(nombre(id),img);document.querySelector('details').append(f);
+  }
+  juega.value='neko';observa.value='tengu';
+  let st,pl;
+  function preparar(){
+    if(st)for(const cerrar of st.cierresMini)cerrar();
+    st={s:{},upd:[],cierresMini:new Set()};
+    pl=[juega,observa].map(sel=>({c:{pj:sel.value},name:nombre(sel.value),kind:'cpu'}));
+    G._fz=()=>({st,pl});G.FZ_GRADERIA(st,G.FZ_MINI.daruma,pl);
+  }
+  function cerrarVoz(){V.abandonar();salto+=7200}
+  for(const sel of [juega,observa,idioma])sel.onchange=()=>{
+    cerrarVoz();preferencias.kVozLang=idioma.value;
+    if(juega.value===observa.value){
+      const otro=sel===juega?observa:juega;
+      otro.selectedIndex=(otro.selectedIndex+1)%V.PJS.length;
+    }
+    preparar();
+    salida.textContent=nombre(juega.value)+' y '+nombre(observa.value);
+  };
+  preparar();
+  let ultimo=performance.now();
+  function avanzar(t){
+    const dt=Math.min(.1,(t-ultimo)/1000);ultimo=t;
+    for(const paso of st.upd)paso(t*.001,dt);
+    requestAnimationFrame(avanzar);
+  }
+  requestAnimationFrame(avanzar);
+  const casos=[['alegria',true,-2],['triunfo',true,3],['susto',false,0],['pena',false,1]];
+  let accion=0;
+  document.querySelectorAll('button').forEach((b,i)=>b.onclick=async()=>{
+    canal??=new AudioContext();await canal.resume();
+    const k=juega.value,otro=observa.value;
+    cerrarVoz();preparar();const turno=++accion;
+    salida.textContent=nombre(k)+' · '+b.textContent;
+    if(i===4){
+      V.visita(k,otro,false,()=>turno===accion);
+      st.primerPlano.acento(0,'alegria');
+      const escena=st;
+      setTimeout(()=>{if(escena===st)st.primerPlano.acento(1,'alegria')},440);
+    }else{
+      const [gesto,gana,racha]=casos[i];
+      V.jugada(k,gana,racha,gesto);
+      st.primerPlano.acento(0,gesto);
+    }
+  });
+})().catch(e=>{document.querySelector('output').textContent=e.message;throw e});
+</script>
+</html>
