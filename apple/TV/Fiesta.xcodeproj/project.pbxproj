@@ -1,0 +1,56 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  A34000000000000000000001 = { isa = PBXProject; attributes = {LastUpgradeCheck = 1600; TargetAttributes = { A34000000000000000000002 = {CreatedOnToolsVersion = 16.0; }; }; }; buildConfigurationList = A34000000000000000000003; compatibilityVersion = "Xcode 14.0"; developmentRegion = es; hasScannedForEncodings = 0; knownRegions = (es,en,Base); mainGroup = A34000000000000000000004; productRefGroup = A34000000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (A34000000000000000000002, ); };
+  A34000000000000000000002 = { isa = PBXNativeTarget; buildConfigurationList = A34000000000000000000006; buildPhases = (A34000000000000000000007, A34000000000000000000008, A34000000000000000000009, ); buildRules = (); dependencies = (); name = Fiesta; productName = Fiesta; productReference = A3400000000000000000000A; productType = "com.apple.product-type.application"; };
+  A34000000000000000000003 = { isa = XCConfigurationList; buildConfigurations = (A3400000000000000000000B, A3400000000000000000000C, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  A34000000000000000000006 = { isa = XCConfigurationList; buildConfigurations = (A3400000000000000000000D, A3400000000000000000000E, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  A3400000000000000000000B = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; SDKROOT = appletvos; TVOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; ENABLE_USER_SCRIPT_SANDBOXING = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = dwarf; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; }; name = Debug; };
+  A3400000000000000000000C = { isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; SDKROOT = appletvos; TVOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; ENABLE_USER_SCRIPT_SANDBOXING = YES; SWIFT_OPTIMIZATION_LEVEL = "-O"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; name = Release; };
+  A3400000000000000000000D = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = jp.kotodama.fiestajapan; PRODUCT_NAME = Fiesta; SUPPORTED_PLATFORMS = "appletvos appletvsimulator"; TARGETED_DEVICE_FAMILY = 3; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; }; name = Debug; };
+  A3400000000000000000000E = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = jp.kotodama.fiestajapan; PRODUCT_NAME = Fiesta; SUPPORTED_PLATFORMS = "appletvos appletvsimulator"; TARGETED_DEVICE_FAMILY = 3; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; }; name = Release; };
+  A3400000000000000000000A = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Fiesta.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  A34000000000000000000005 = { isa = PBXGroup; children = (A3400000000000000000000A, ); name = Products; sourceTree = "<group>"; };
+  A34000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Fiesta.swift"; sourceTree = "<group>"; };
+  A34000000000000000000064 = { isa = PBXBuildFile; fileRef = A34000000000000000000014; };
+  A34000000000000000000015 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Audio.swift"; sourceTree = "<group>"; };
+  A34000000000000000000065 = { isa = PBXBuildFile; fileRef = A34000000000000000000015; };
+  A34000000000000000000016 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Partida.swift"; sourceTree = "<group>"; };
+  A34000000000000000000066 = { isa = PBXBuildFile; fileRef = A34000000000000000000016; };
+  A34000000000000000000017 = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "Motor/PincelTV.js"; sourceTree = "<group>"; };
+  A34000000000000000000067 = { isa = PBXBuildFile; fileRef = A34000000000000000000017; };
+  A34000000000000000000018 = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "Motor/Salon.js"; sourceTree = "<group>"; };
+  A34000000000000000000068 = { isa = PBXBuildFile; fileRef = A34000000000000000000018; };
+  A34000000000000000000019 = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "Motor/Idiomas.js"; sourceTree = "<group>"; };
+  A34000000000000000000069 = { isa = PBXBuildFile; fileRef = A34000000000000000000019; };
+  A3400000000000000000001A = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "Motor/Ruta.js"; sourceTree = "<group>"; };
+  A3400000000000000000006A = { isa = PBXBuildFile; fileRef = A3400000000000000000001A; };
+  A3400000000000000000001B = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../fiesta-pixel-reparto.js"; sourceTree = "<group>"; };
+  A3400000000000000000006B = { isa = PBXBuildFile; fileRef = A3400000000000000000001B; };
+  A3400000000000000000001C = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../fiesta-arcade.js"; sourceTree = "<group>"; };
+  A3400000000000000000006C = { isa = PBXBuildFile; fileRef = A3400000000000000000001C; };
+  A3400000000000000000001D = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../fiesta-arcade-juegos.js"; sourceTree = "<group>"; };
+  A3400000000000000000006D = { isa = PBXBuildFile; fileRef = A3400000000000000000001D; };
+  A3400000000000000000001E = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../fiesta-arcade-mina.js"; sourceTree = "<group>"; };
+  A3400000000000000000006E = { isa = PBXBuildFile; fileRef = A3400000000000000000001E; };
+  A3400000000000000000001F = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../fiesta-arcade-pista.js"; sourceTree = "<group>"; };
+  A3400000000000000000006F = { isa = PBXBuildFile; fileRef = A3400000000000000000001F; };
+  A34000000000000000000020 = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../fiesta-arcade-paisajes.js"; sourceTree = "<group>"; };
+  A34000000000000000000070 = { isa = PBXBuildFile; fileRef = A34000000000000000000020; };
+  A34000000000000000000021 = { isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+  A34000000000000000000071 = { isa = PBXBuildFile; fileRef = A34000000000000000000021; };
+  A34000000000000000000010 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+  A34000000000000000000011 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = "es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+  A34000000000000000000012 = { isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+  A34000000000000000000013 = { isa = PBXVariantGroup; children = (A34000000000000000000011, A34000000000000000000012, ); name = InfoPlist.strings; sourceTree = "<group>"; };
+  A34000000000000000000063 = { isa = PBXBuildFile; fileRef = A34000000000000000000013; };
+  A34000000000000000000004 = { isa = PBXGroup; children = (A34000000000000000000014, A34000000000000000000015, A34000000000000000000016, A34000000000000000000017, A34000000000000000000018, A34000000000000000000019, A3400000000000000000001A, A3400000000000000000001B, A3400000000000000000001C, A3400000000000000000001D, A3400000000000000000001E, A3400000000000000000001F, A34000000000000000000020, A34000000000000000000021, A34000000000000000000010, A34000000000000000000013, A34000000000000000000005, ); sourceTree = "<group>"; };
+  A34000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A34000000000000000000064, A34000000000000000000065, A34000000000000000000066, ); runOnlyForDeploymentPostprocessing = 0; };
+  A34000000000000000000008 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  A34000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A34000000000000000000063, A34000000000000000000067, A34000000000000000000068, A34000000000000000000069, A3400000000000000000006A, A3400000000000000000006B, A3400000000000000000006C, A3400000000000000000006D, A3400000000000000000006E, A3400000000000000000006F, A34000000000000000000070, A34000000000000000000071, ); runOnlyForDeploymentPostprocessing = 0; };
+ };
+ rootObject = A34000000000000000000001;
+}

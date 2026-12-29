@@ -1,0 +1,34 @@
+name: Comprobar Fiesta en tvOS
+on:
+  push:
+    branches: [codex/appletv468]
+    paths:
+      - 'apple/TV/**'
+      - '.github/workflows/fiesta-tvos.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tvos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compilar:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apple/TV
+      - name: Compilar para Apple TV sin firma
+        run: |
+          xcodebuild -version
+          xcodebuild -project apple/TV/Fiesta.xcodeproj -scheme Fiesta -sdk appletvos -destination 'generic/platform=tvOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Verificar el paquete para simulador sin credenciales de Apple
+        run: |
+          xcodebuild -project apple/TV/Fiesta.xcodeproj -scheme Fiesta -sdk appletvsimulator -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$RUNNER_TEMP/Fiesta" -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/Fiesta/Build/Products/Debug-appletvsimulator/Fiesta.app"
+          for f in Salon PincelTV Idiomas Ruta fiesta-pixel-reparto fiesta-arcade fiesta-arcade-juegos fiesta-arcade-mina fiesta-arcade-pista fiesta-arcade-paisajes; do
+            test -s "$app/$f.js"
+          done
