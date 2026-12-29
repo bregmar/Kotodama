@@ -168,6 +168,12 @@ Se probaron el menú y la activación en Chromium, en tres tamaños. El guardado
 
 Compara recursos al volver al tablero, libera referencias a figuras retiradas y activa el modo ligero ante presión sostenida. La pausa indica si está activo. Las doce últimas mediciones se conservan en el dispositivo sin información de jugadores. Pruebas de activación con presión simulada, descarte de picos aislados, 25 podios y conservación de los premios. La combinación con #877 a #883 superó 120 pruebas. Kinkaku-ji completó dos simulaciones de 25 rondas, 200 turnos y 73 minijuegos o duelos con sonido, mando y tacto simulados, sin dibujo continuo. En 25 visitas a la feria con WebGL, las texturas se mantuvieron en 72 y las geometrías pasaron de 526 a 527. Los dos contadores volvieron a cero al salir. Pendiente de validación. Repetir 25 rondas en Kinkaku-ji con iPhone e iPad reales, incluyendo la vuelta del minijuego en las rondas 6 y 13.
 
+## 2026-12-29 · [PR #947](https://github.com/bregmar/Kotodama/pull/947) · Fiesta · Aumentar poco a poco la dificultad de ¡Fuera, Oni!
+
+Gradué la apertura de los paneles del duelo de máscaras. Se mantienen los puntos, el premio y el amuleto. Revisé con la CPU una partida completa en Chromium.
+
+Pendiente comparar con la familia la dificultad de la última tanda en iPad y en iPhone.
+
 ## 2026-12-28 · [PR #870](https://github.com/bregmar/Kotodama/pull/870) · Fiesta · Liberar el minijuego al mostrar los resultados y recuperar el premio
 
 En móviles el podio permite soltar antes el escenario. Corregí el atributo de color de la sombra y añadí un punto de recuperación tras repartir el premio. 25 podios simulados y control de recursos en Chromium. Al cerrar la escena de prueba quedaron cero texturas y geometrías activas. Pendiente de validación. Reproducir las rondas 6 y 13 y terminar una partida en Safari físico. La causa de los cierres en iOS sigue sin confirmarse.
