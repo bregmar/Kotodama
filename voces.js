@@ -140,8 +140,10 @@
   // los dos idiomas. El primer saludo termina en el silencio tras «kon kon».
   const zorro = {
     entrada: ['elige3', 'turno3'],
-    botin: ['feliz2', 'gana3'],
-    vacio: ['festeja3', 'wow1'],
+    // El cartel anuncia que, si encuentra los bolsillos vacíos, vuelve
+    // riéndose al portal. Reservar la risa para esa escapada.
+    botin: ['feliz2', 'gana3', 'festeja1'],
+    vacio: ['festeja3', 'wow1', 'wow2'],
     premio: ['festeja1', 'objeto2']
   };
   // Al golpear un dado: llamada propia, esfuerzo y sorpresa. Evitar «auch»
@@ -269,10 +271,11 @@
     monje:     [ 360, 1.9, 1980,  -.9, .32],
     zorro:     [ 780, 1.6, 2120,  1.4, .10]
   };
-  const conTimbre = k => {
-    try { return !!timbres[k] && localStorage.kFzTimbre !== '0'; }
+  const timbresActivos = () => {
+    try { return localStorage.kFzTimbre !== '0'; }
     catch (_) { return false; }
   };
+  const conTimbre = k => !!timbres[k] && timbresActivos();
   // La cadencia se apoya en las vocales que de verdad se pronunciaron.
   // Lugar del acento, amplitud y remate (hacia arriba o hacia abajo).
   // Un personaje rápido puede alargar el arranque y recoger la última
@@ -291,9 +294,9 @@
   };
   function acentoDeToma(env,len,k,e){
     const [lugar,apoyo,final]=fraseo[k];
-    const bajo=e==='pierde'||e==='auch'||e==='vacio';
+    const bajo=e==='pierde'||e==='auch'||e==='enojo';
     const alto=e==='gana'||e==='goshuin'||e==='festeja'||e==='botin';
-    const duda=e==='wow'||e==='visita';
+    const duda=e==='wow'||e==='visita'||e==='vacio';
     const objetivo=bajo ? lugar*.58 : alto ? .22+.76*lugar : lugar;
     let ancla=objetivo,mejor=0;
     for(const j of env.acentos){
@@ -379,8 +382,8 @@
     const actor=elenco?.find(p=>p.c?.pj===k);
     const detras=actor&&elenco.some(p=>p.lan>actor.lan || (p.lan===actor.lan && p.f>actor.f));
     const racha=natural&&actor ? K.games.FZ_CARACTER?.leer(s,elenco.indexOf(actor))?.saldo || 0 : 0;
-    const energia=e==='gana'||e==='festeja'||e==='goshuin'?1:
-      e==='pierde'||e==='auch'?-1:e==='turno'&&detras?.73:0;
+    const energia=e==='gana'||e==='festeja'||e==='goshuin'||e==='botin'?1:
+      e==='pierde'||e==='auch'||e==='enojo'?-1:e==='turno'&&detras?.73:0;
     const impulso=natural&&energia?Math.min(1.18,Math.max(.72,690/timbres[k][0])):0;
     const centro=natural?1.22+timbres[k][4]*3.5:2;
     let suma = 0;
@@ -416,7 +419,18 @@
       const fraseado=frase ? (1-aire)*Math.min(1,len/.51)*(
         frase.fuerza*(Math.exp(-32*(u-frase.ancla)**2)-.45*Math.exp(-40*(u-frase.ancla+.20)**2))+
         frase.salida*Math.max(0,(u-.57)/.43)) : 0;
-      const curva=matiz+acentoEmotivo+gestoRacha+silaba+fraseado/arco;
+      // Una risita tiene varios ataques. Seguir los acentos reales de
+      // la toma y soltar cada sílaba antes de la siguiente, en vez de
+      // oscilar a un ritmo fijo sobre el aire del final.
+      let sonrisa=0;
+      if(frase && (e==='festeja'||e==='botin'||e==='vacio'||e==='feliz')){
+        for(const j of env.acentos){
+          const dt=(m-j)/env.hz;
+          if(Math.abs(dt)<.16)sonrisa+=(1-aire)*(env.tonica[j]/255)*
+            Math.sin(-dt*21)*Math.exp(-132*dt*dt);
+        }
+      }
+      const curva=matiz+acentoEmotivo+gestoRacha+silaba+fraseado/arco+.56*sonrisa;
       valores.push(curva);
       suma += i===0 || i===n ? curva*.5 : curva;
     }
@@ -549,9 +563,12 @@
                     [.45,1,.94,1.34,.05,.78,1.35,1,1.85]]],
     alivio: [1.88,[[0,.47,.83,1.23,.04,.68,.82,.62,1.75],
                   [.32,1,1.19,.79,.09,1.05,.96,1,2.6]]],
-    risa:   [1.91,[[0,.46,1.04,1.22,.09,.87,1.16,.82,1.9],
-                   [.37,.77,1.16,1.03,.15,1.06,1.02,1,1.4],
-                   [.67,1,1.02,.94,.09,.98,.91,.49,2.2]]],
+    // Reacciones sin palabras. Pequeña aspiración antes de abrir la
+    // vocal de asombro. Al frustrarse, recoger el aire entre dientes.
+    sorpresa:[1.56,[[0,.43,.84,1.16,.08,.46,.93,.54,3.78],
+                    [.29,1,1.23,1.01,.22,.92,.78,1.06,1.11]]],
+    frustracion:[1.77,[[0,.56,1.16,.86,-.08,.81,.81,.79,1.55],
+                       [.38,1,.84,.68,.09,.55,.96,.77,3.64]]],
     aliento:[1.60,[[0,.48,.90,1.01,.09,.52,.79,.55,2.2],
                    [.36,1,.95,1.21,.19,.88,1.13,1,.82]]],
     firme:  [1.44,[[0,.67,.97,.85,.035,.49,.69,.78,.73],
@@ -605,18 +622,59 @@
     kodama:   [.31,.34,.22, 463], buda:    [.69,.12,.05,-121],
     monje:    [.59,.18,.07, -30], hakuryu: [.22,.92,.13,-224]
   };
+  // Cada risa tiene su ritmo. Neko empieza con una nasal. Kappa
+  // corta la primera sílaba. El monje hace dos «jo»
+  // espaciados. Komaun sonríe sin apenas abrir la boca. La mayúscula
+  // marca el apoyo del aire y un espacio deja un pequeño respiro.
+  // La segunda y tercera columnas dirigen el asombro y el resoplido.
+  const ademan={
+    kitsune:  ['iIi','salta','sisea'],    komaa:   ['Aa','salta','gruñe'],
+    komaun:   ['mM','duda','nasal'],      kappa:   ['uAa','rebota','sisea'],
+    tengu:    ['E e','rebota','nasal'],    raijin:  ['uA a','salta','gruñe'],
+    neko:     ['mIa','salta','sisea'],    ryu:     ['aAo','tomaAire','gruñe'],
+    inoshishi:['A a','rebota','bufa'],    zumian:  ['oO e','tomaAire','bufa'],
+    samurai:  ['Ae','duda','sisea'],      geisha:  ['uUu','duda','nasal'],
+    grulla:   ['eEi','tomaAire','sisea'], fenix:   ['Aae','salta','bufa'],
+    kodama:   ['iIii','rebota','nasal'],  buda:    ['eMe','tomaAire','nasal'],
+    monje:    ['O o','duda','bufa'],      hakuryu: ['aM','tomaAire','gruñe']
+  };
+  const vocalRisa={
+    m:[.44,.67,.48], i:[.56,1.37,1.71], e:[.82,1.19,1.77],
+    a:[1.14,.96,1.98], o:[.77,.78,1.48], u:[.65,.74,2.12]
+  };
+  function carcajada(k,toma){
+    const frase=ademan[k][0], golpes=[], total=frase.replace(' ','').length;
+    let t=0;
+    for(const letra of frase){
+      if(letra===' '){t+=.29; continue;}
+      const [grave,clara,aire]=vocalRisa[letra.toLowerCase()];
+      const acento=letra!==letra.toLowerCase(), indice=golpes.length;
+      const final=indice===total-1;
+      const lapso=(acento?1.22:1)+(toma?(final?.13:0):indice===0?.17:0);
+      const inicio=1.21-.081*indice+(acento?.064:0);
+      golpes.push([t,t+lapso,inicio,inicio-(final?.19:.08),acento?.13:.065,grave,clara,
+        acento?1:final?.55:.75,aire]);
+      t+=lapso*.87;
+    }
+    const dur=golpes[golpes.length-1][1];
+    for(const sil of golpes){sil[0]/=dur;sil[1]/=dur;}
+    return [Math.min(2.02,1.12+.24*dur),golpes];
+  }
   const ultimaVoz=new Map();
   function murmullo(a,k,responde,matiz) {
     const forma=Object.prototype.hasOwnProperty.call(llamadas,matiz) && llamadas[matiz];
-    const verso=Object.prototype.hasOwnProperty.call(gestosDeRonda,matiz) && gestosDeRonda[matiz];
-    const castellano=!!verso && lang()==='es';
+    const risa=matiz==='risa';
+    const tipo=matiz==='sorpresa'?ademan[k][1]:matiz==='frustracion'?ademan[k][2]:null;
+    const texto=Object.prototype.hasOwnProperty.call(gestosDeRonda,matiz) && gestosDeRonda[matiz];
+    const castellano=!!(texto||risa) && lang()==='es';
     // La réplica de un mismo personaje cambia de ataque y de cadencia.
     // Sin azar compartido con la partida, ni agrandar la caché de muestras.
     const toma=ultimaVoz.get(k) ? 0 : 1;
     ultimaVoz.set(k,toma);
-    const id = k + (forma||verso?matiz:'') + (responde ? '!' : '?')+(castellano?'es':'')+toma;
+    const id = k + (forma||texto||risa?matiz:'') + (responde ? '!' : '?')+(castellano?'es':'')+toma;
     const [hum,siseo,caida,desvio]=ataques[k];
     if (ecos.has(id)) return ecos.get(id);
+    const verso=risa?carcajada(k,toma):texto;
     const [hz,f1,f2,ms,aire] = gargantas[k], fs = 16000, tau = 2*Math.PI;
     const [acento,apertura,aireExtra,vibrato,ritmo]=diccionGesto[k];
     const b = a.createBuffer(1,Math.round(ms*fs*(responde ? .00089 : .001)*(verso?verso[0]:1)),fs);
@@ -676,6 +734,13 @@
         tonica*=inv;
         tonica+=vibrato*arco*Math.sin(tau*i*ritmo/fs)+(responde?.09-.22*u:0);
         baja*=inv; alta*=inv; exhala*=inv*aireExtra;
+        if(tipo==='salta')tonica+=.18*Math.sin(4.1*u)*arco;
+        if(tipo==='rebota')tonica+=.13*Math.sin(11*u)*arco;
+        if(tipo==='duda'){tonica-=.18*Math.sin(tau*u);alta*=1+.23*u;}
+        if(tipo==='tomaAire'){exhala*=1+2.2*(1-u);baja*=.76+.44*u;}
+        if(tipo==='nasal'){baja*=.74;alta*=.81;exhala*=.52;}
+        if(tipo==='sisea'){exhala+=2.71*u;alta*=1+.33*u;}
+        if(tipo==='bufa'){exhala+=3.2*arco;baja*=1.16;}
         // Mantener la frecuencia de los formantes entre consonantes en
         // vez de saltar hasta cero. El timbre se abre con la última vocal.
         lengua+=.011*(baja-lengua);
@@ -722,6 +787,10 @@
         anteriorGlotis=flujo;
         caudal+=.39*(excitacion-caudal);
         voz=.46*pulso+(.53+.115*peso)*caudal+soplo*(1+.62*flujo);
+        // La risa deja oír el aire que inicia cada sílaba. En un
+        // gruñido el aire tiembla bajo una mandíbula casi cerrada.
+        if(risa)voz+=(ruido-soplido)*impulso*.84;
+        if(tipo==='gruñe')voz*=.83+.17*Math.sin(tau*i*31/fs);
       }
       const cuerpo=grave(i,280+((verso?f1*baja:f1)-280)*boca,voz);
       const destino=forma ? (forma[5]-1)*f2 : responde ? -160 : 190;
@@ -999,7 +1068,9 @@
     if(!a || a.state!=='running')return;
     const letra=texto.slice(0,3).normalize('NFD').toLowerCase().match(/[aeiou]/)?.[0];
     const v=letra ? 'aeiou'.indexOf(letra) : 4;
-    const tonica=/[?!]/.test(texto.slice(0,5)) ? 2 : /[.,]/.test(texto.slice(0,5)) ? 3 : n%3===1 ? 1 : 0;
+    const grupo=texto.slice(0,5);
+    const pregunta=/[¿?]/.test(grupo), alegre=/[¡!]/.test(grupo);
+    const tonica=pregunta || alegre ? 2 : /[.,…]/.test(grupo) ? 3 : n%3===1 ? 1 : 0;
     const clave=v*4+tonica;
     let b=silabas.get(clave);
     if(!b){
@@ -1010,9 +1081,13 @@
       // Pulso glotal con tres resonancias. La forma de la vocal
       // cambia durante la emisión, sin secuencias de notas.
       const filtro=(f,ancho)=>{
-        const r=Math.exp(-Math.PI*ancho/fs), c=2*r*Math.cos(tau*f/fs);
-        let y=0,z=0;
-        return p=>{const q=(1-r)*p+c*y-r*r*z;z=y;y=q;return y;};
+        const r=Math.exp(-Math.PI*ancho/fs);
+        let y=0,z=0,c=2*r*Math.cos(tau*f/fs);
+        return (p,i,apertura)=>{
+          if(apertura!==undefined && (i&15)===0)c=2*r*Math.cos(tau*f*apertura/fs);
+          const q=(1-r)*p+c*y-r*r*z;
+          z=y;y=q;return y;
+        };
       };
       const cuerpo=filtro(f1,132), boca=filtro(f2,209), nariz=filtro(374,133), aire=filtro(2700,680);
       let semilla=13+clave*136, soplo=0, anterior=0;
@@ -1032,7 +1107,10 @@
         const flujo=abierto*abierto*(3-2*abierto);
         const p=(flujo-anterior)*12+.034*soplo;
         anterior=flujo;
-        const vocal=cuerpo(p)+.58*boca(p);
+        // El hocico pasa de la nasal de entrada a la vocal, cerrando
+        // un poco las dos resonancias cuando Tanuki termina la frase.
+        const remate=(tonica===3?.15:.044)*u*u;
+        const vocal=cuerpo(p,i,.78+.26*abre-remate)+.58*boca(p,i,.85+.19*arco-.5*remate);
         const brisa=aire(ruido-soplo)*(.22*(1-abre)+.088*u*u);
         x[i]=arco*(1.18-.43*u)*(abre*vocal+(1-.85*abre)*nariz(p)+brisa);
         max=Math.max(max,Math.abs(x[i]));
@@ -1042,15 +1120,23 @@
     }
     const fuente=a.createBufferSource();
     fuente.buffer=b;
-    fuente.connect(a.destination);
-    fuente.onended=()=>fuente.disconnect();
+    // El balbuceo puede coincidir con el final de otra sílaba o el
+    // narrador de la tienda. Dar prioridad al texto hablado.
+    const mezcla=a.createGain?.();
+    if(mezcla){fuente.connect(mezcla);mezcla.connect(a.destination);}
+    else fuente.connect(a.destination);
+    fuente.onended=()=>{fuente.disconnect();mezcla?.disconnect();};
     const t=a.currentTime;
-    // Una pregunta se levanta al final. Una pausa suelta el aire.
     // Variar el enlace con la sílaba anterior sin crear más búferes.
     const ultima=dichas[dichas.length-1];
     const enlaza=n>0 && ultima?.a===a && t-ultima.t<.153;
-    const rate=fuente.playbackRate && enlaza ?
-      1 + (tonica===2 ? .063 : tonica===3 ? -.065 : 0) + .038*Math.sin(n*2.31+v) : 1;
+    // Al preguntar alza la última vocal, al exclamar arranca arriba.
+    // Compensar los ataques unidos cuando al texto le sobra velocidad.
+    const enlace=enlaza ? .038*Math.sin(n*2.31+v)+.026*(ultima.rate-1) : 0;
+    const gesto=pregunta?.088:alegre?-.037:tonica===3?-.084:0;
+    const solape=enlaza?Math.max(0,ultima.t+ultima.dur-t):0;
+    const rate=fuente.playbackRate ? 1+enlace+gesto+Math.min(.065,solape*1.28) : 1;
+    if(mezcla)mezcla.gain.value=hablando() ? .28 : Math.max(.64,1-4*solape);
     if(fuente.playbackRate)fuente.playbackRate.value=rate;
     fuente.start(t);
     if(dichas.length>=4)dichas.shift();
@@ -1159,23 +1245,88 @@
     kodama:   ['feliz3','auch1'],    buda:    ['feliz1','auch3'],
     monje:    ['feliz3','auch2'],    hakuryu: ['feliz2','wow1']
   };
+  // Tres réplicas por papel según el texto de las dos versiones del
+  // guion. Komaun ríe con la boca cerrada, Geisha hace «ufufu» y Neko
+  // maúlla en vez de anunciar una derrota por un punto perdido.
+  const reacciones={
+    kitsune:  ['festeja3','wow1','pierde3'], komaa:   ['festeja3','wow2','pierde1'],
+    komaun:   ['feliz1','auch1','pierde3'],  kappa:   ['festeja1','wow3','enojo3'],
+    tengu:    ['feliz1','wow1','enojo2'],    raijin:  ['festeja1','wow3','enojo3'],
+    neko:     ['festeja1','wow2','pierde3'], ryu:     ['festeja2','wow1','enojo2'],
+    inoshishi:['festeja3','wow2','pierde3'], zumian:  ['festeja3','wow3','pierde2'],
+    samurai:  ['festeja3','wow3','pierde3'], geisha:  ['feliz1','wow1','enojo2'],
+    grulla:   ['feliz3','wow2','enojo1'],    fenix:   ['festeja1','wow1','pierde3'],
+    kodama:   ['festeja1','wow3','enojo3'],  buda:    ['festeja1','wow1','pierde2'],
+    monje:    ['feliz1','wow2','enojo2'],    hakuryu: ['feliz2','wow1','enojo3']
+  };
+  // Sólo exclamaciones del guion ya decodificadas. Una segunda fila
+  // mezcla una voz real con el murmullo de la grada. La búsqueda no
+  // modifica la caché, el reparto de tomas ni los labios de las fichas.
+  const fondoGrada=[
+    ['neko/wow3','kappa/wow2','kitsune/wow2','zumian/wow3','grulla/wow2',
+     'kodama/wow1','buda/wow1','monje/wow2','hakuryu/wow1','raijin/wow2',
+     'tengu/wow2','inoshishi/wow1','ryu/wow2','komaa/wow2','fenix/wow1','samurai/wow1'],
+    ['kappa/festeja2','grulla/festeja1','kodama/festeja3','kitsune/festeja1',
+     'inoshishi/festeja1','komaa/festeja1','fenix/festeja2','zumian/festeja2','ryu/festeja3']
+  ];
+  function alientoGrada(abierto,indice=0){
+    if(off() || hablando() || !timbresActivos())return null;
+    const lista=fondoGrada[abierto?1:0], dir=lang()+'/';
+    for(let i=0;i<lista.length;i++){
+      const id=dir+lista[(i+indice)%lista.length],b=buf.get(id);
+      if(!b || b.duration>1.29)continue;
+      const env=envelope(b);
+      if(env.rms<.016)continue;
+      return {b,desde:env.inicio,dur:env.fin-env.inicio,nivel:Math.min(.84,.125/env.rms)};
+    }
+    return null;
+  }
+  const reaccionesDe=['risa','sorpresa','frustracion'];
+  const ecoPrevio=new Map(), siguienteGesto=new Map();
+  function replica(k,responde,matiz,t,indice,vol){
+    const toma=indice<0 ? null : reacciones[k][indice];
+    const id=toma ? lang()+'/'+k+'/'+toma : null;
+    const clip=buf.get(id);
+    const usar=clip && clip.duration<=1.26 && ecoPrevio.get(k)!==id &&
+      (last[k]?.id!==id || t-last[k].t>8);
+    const evento=indice>=0 ? ['festeja','wow','enojo'][indice] : null;
+    ecoPrevio.set(k,usar?id:matiz);
+    play(k,'gesto',{matiz,responde,toma:usar?clip:null,evento,vol:usar?vol*1.27:vol},selection,t).catch(()=>{});
+  }
+  function gestoBreve(k,responde,matiz){
+    const t=now();
+    // Un vistazo no se encola, no consume una toma ni retrasa una frase.
+    if (!PJS.includes(k) || off() || t<reservadoHasta || hablando() || oculta() ||
+        window.kPause?.paused || live.length || Object.keys(pend).length ||
+        ac()?.state!=='running') return false;
+    replica(k,responde,matiz,t,conTimbre(k)?reaccionesDe.indexOf(matiz):-1,matiz ? .38 : .45);
+    return true;
+  }
   // No pedir una toma por red durante el minijuego, no consumir turnos
   // del banco de diálogo ni poner una réplica en espera. Tras una misma
   // exclamación, alternar con la garganta sintetizada del personaje.
-  const ecoPrevio=new Map();
   let ultimaJugada=-Infinity;
   function jugada(k,acierto){
     const t=now();
     if(!PJS.includes(k) || off() || !conTimbre(k) || t-ultimaJugada<6 ||
         t<reservadoHasta || document.hidden || window.kPause?.paused ||
         hablando() || live.length || Object.keys(pend).length || ac()?.state!=='running')return false;
+    // Alternar la interjección con una reacción. La segunda vez
+    // cambia la articulación y en la tercera se permite su toma larga.
+    const clave=lang()+k+(acierto?'+':'-'), n=siguienteGesto.get(clave)||0;
+    siguienteGesto.set(clave,(n+1)%4);
+    ultimaJugada=t;
+    if(n===1 || n===2){
+      const indice=acierto?0:2;
+      replica(k,!acierto,reaccionesDe[indice],t,n===2?indice:-1,.46);
+      return true;
+    }
     const id=lang()+'/'+k+'/'+breves[k][acierto?0:1];
     const clip=buf.get(id);
-    const toma=clip && clip.duration<=.94 && ecoPrevio.get(k)!==id &&
+    const toma=n===0 && clip && clip.duration<=.94 && ecoPrevio.get(k)!==id &&
       (last[k]?.id!==id || t-last[k].t>8) ? clip : null;
     const matiz=acierto?'acierto':'fallo';
     ecoPrevio.set(k,toma?id:matiz);
-    ultimaJugada=t;
     play(k,'gesto',{matiz,toma,responde:!acierto,vol:toma ? .61 : .46},selection,t).catch(()=>{});
     return true;
   }
@@ -1221,7 +1372,7 @@
     const env = envelope(b), offset = env.inicio;
     const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
     if (len <= ATTACK + RELEASE) return;
-    const evento=o.toma ? (o.responde?'pierde':'feliz') : e==='visita'&&o.responde ? 'respuesta' : e;
+    const evento=o.toma ? o.evento || (o.responde?'pierde':'feliz') : e==='visita'&&o.responde ? 'respuesta' : e;
     const inflexion = eco && !o.toma ? {end:start+len, paso:len, valores:[1,1], puntos:[0,len]}
       : entonar(src, start, len, k, evento, o.rate, env, eco);
     const { end } = inflexion;
@@ -1240,7 +1391,9 @@
     // ni competir con el efecto que se oye al elegir o conseguir un sello.
     const meta=e==='pierde'||e==='auch'||e==='enojo' ? .111 :
       e==='gana'||e==='festeja'||e==='goshuin' ? .135 : .124;
-    const nivel=color && env.rms>.016 ? Math.min(1.16,meta/env.rms) : env.trim;
+    const nivel=eco && !o.toma && o.matiz && env.rms>.016 ?
+      Math.max(.8,Math.min(1.38,.132/env.rms)) :
+      color && env.rms>.016 ? Math.min(1.16,meta/env.rms) : env.trim;
     const margen=presentar || e==='goshuin' || e==='visita' ? .81 : .92;
     const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * nivel,
       color ? margen / (env.pico * 1.36) : Infinity);
@@ -1337,15 +1490,9 @@
     efectos.clear();ecos.clear();silabas.clear();
   });
   K.VOZ = {
-    inflexionFrase, silabaTanuki, bocaTanuki, jugada,
+    inflexionFrase, silabaTanuki, bocaTanuki, jugada, alientoGrada,
     preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
-    gesto: (k,responde,matiz) => {
-      // Un vistazo no se encola, no consume una toma ni retrasa una frase.
-      if (!PJS.includes(k) || off() || now()<reservadoHasta || hablando() ||
-          live.length || Object.keys(pend).length || !ac()) return false;
-      play(k,'gesto',{responde,matiz,vol:matiz ? .38 : .45},selection,now()).catch(()=>{});
-      return true;
-    },
+    gesto: gestoBreve,
     visita: (k, otro, responde, vigente) => {
       if (!visitas[k] || hablando() || !vigente()) return;
       say(k, 'visita', {otro,responde,vigente,vol:.61});
@@ -1359,6 +1506,11 @@
     reaccion: (k, accion) => {
       if (off() || now() < reservadoHasta) return true;
       if (!PJS.includes(k)) return false;
+      // Un dado corto es un contratiempo, no el final de la partida.
+      if ((accion==='aw'||accion==='oh') && conTimbre(k)){
+        gestoBreve(k,accion==='aw',accion==='aw'?'frustracion':'sorpresa');
+        return true;
+      }
       const e = ({ hup: 'hup', yay: 'festeja', aw: 'pierde', oh: 'wow', ok: 'feliz' })[accion];
       if (e) say(k, e, { vol: accion === 'hup' ? .52 : .8 });
       return true;
@@ -1373,7 +1525,7 @@
       finViaje();
       callar();
       resetPending();
-      cola.clear(); ecoPrevio.clear(); ultimaJugada=-Infinity;
+      cola.clear(); ecoPrevio.clear(); siguienteGesto.clear(); ultimaJugada=-Infinity;
       for(const [id,b] of buf)if(id!=='arena' && (silencio || id.slice(0,2)!==next)){
         total-=bytes(b);buf.delete(id);
       }
@@ -1387,7 +1539,7 @@
     // precarga: primero lo que suena enseguida (elegir, turno, ganar/perder), luego lo demás
     pre: (k) => {
       if (off() || !PJS.includes(k)) return;
-      for(const t of [...salto[k],...breves[k]]) preparar(lang()+'/'+k+'/'+t,0);
+      for(const t of [...salto[k],...breves[k],...reacciones[k]]) preparar(lang()+'/'+k+'/'+t,0);
       const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
       ord.forEach((e,j)=>{ for(let v=1; v<=(NV[e]||3); v++) preparar(lang()+'/'+k+'/'+e+v,j+1); });
       precargar(); },

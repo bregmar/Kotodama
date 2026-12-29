@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="data:,"><title>Fiesta · Elenco y público</title>
+<style>
+*{box-sizing:border-box}body{background:#11112c;color:#fff7eb;font:16px/1.4 system-ui;margin:0}
+main{width:min(93%,860px);margin:3vh auto}small{font:bold 13px system-ui;letter-spacing:2px;color:#82e8db}
+h1{font-size:clamp(24px,4vw,36px);margin:.2em 0}
+article{display:flex;align-items:center;gap:12px;padding:8px 12px;background:linear-gradient(110deg,#212e55,#22203e);border-radius:18px;margin:11px auto}
+figure{background:radial-gradient(#ecd3a0,#b86146);flex-shrink:0;margin:0;width:72px;height:72px;border-radius:50%;background-size:600% 100%,cover;border:2px solid #ffce72}div{flex:auto;min-width:0}
+canvas{width:100%;height:62px;display:block}b{color:#ffda91}span{float:right;font-variant-numeric:tabular-nums}p{color:#ccd6ee}
+button{font:inherit;font-weight:bold;padding:12px 24px;color:#19122f;background:#ffda77;border:0;border-radius:32px}
+@media(min-width:960px) and (max-height:840px){main{margin:1.5vh auto}article{margin:7px auto}p{margin:.8em 0}}
+@media(max-width:540px){body{font-size:14px}figure{width:54px;height:54px}canvas{height:59px}article{padding:10px;gap:8px}span{font-size:12px}}
+</style>
+<main><small>KOTODAMA &nbsp; / &nbsp; FIESTA</small>
+<h1>Reacciones de Fiesta</h1>
+<p>En turquesa se ve el sonido. La línea dorada sigue la apertura de la boca. En la grada se ven los canales izquierdo y derecho. Cada fila dura dos segundos.</p>
+<section></section><button disabled>Escuchar la secuencia</button>
+<p id="estado">Preparando las reacciones…</p></main>
+<script>
+// Servir el repositorio y abrir tools/fiesta-risas461.html. Añadir ?todo
+// para comparar ambos idiomas con y sin caché. Sin modificar preferencias.
+(async()=>{
+  const hz=24000, muestra=2, dur=muestra*hz, estado=document.querySelector('#estado');
+  const params=new URLSearchParams(location.search);
+  const texto=async ruta=>(await fetch(ruta)).text();
+  const voces=await texto('voces.js'), oido=await texto('fiesta-oido.js');
+  const fiesta=await texto('fiesta.js');
+  const salida=new Function(fiesta.slice(fiesta.indexOf('const fxOutputs ='),fiesta.indexOf('const fxNoise ='))+'return fxOut;')();
+  const motor=new Function('K','localStorage','performance','Math',voces.replace('K.VOZ = {',
+    'K.prueba={get,takes,play,reacciones:typeof reacciones==="undefined"?null:reacciones,'+
+    'labios:()=>labios[labios.length-1],fin:()=>live=[]}; K.VOZ = {')+'\n'+oido);
+  const banco=window.banco=[],lista=[];
+  const boton=document.querySelector('button');
+  const seccion=document.querySelector('section');
+  const azar=Object.create(Math);
+  azar.random=()=>.5;
+  function tarjeta(canales,boca,id,nom,pico){
+    const fila=document.createElement('article');
+    fila.innerHTML='<figure></figure><div><b>'+nom+'</b><span>'+pico.toFixed(1).replace('.',',')+' dBFS</span><canvas width="950" height="100"></canvas></div>';
+    if(id)fila.querySelector('figure').style.backgroundImage='url(img/fiesta/gestos458/'+id+'.webp),radial-gradient(#fae7b8,#cd805c)';
+    else fila.querySelector('figure').remove();
+    seccion.appendChild(fila);
+    const c=fila.querySelector('canvas').getContext('2d');
+    const n=boca?1:2;
+    for(let f=0;f<n;f++){
+      const x=canales[f], y=(f+.5)*100/n;
+      c.fillStyle='#525c81';c.fillRect(0,y,950,1);
+      c.fillStyle=f?'#ffd775':'#70d9dd';
+      for(let j=0;j<950;j++){
+        let h=0;
+        for(let i=Math.floor(j*dur/950);i<(j+1)*dur/950;i++)h=Math.max(h,Math.abs(x[i]));
+        h=46*Math.sqrt(h)/n;
+        c.fillRect(j,y-h,1,h*2);
+      }
+    }
+    if(boca){
+      c.strokeStyle='#ffd775';c.lineWidth=2;c.beginPath();
+      boca.forEach((v,i)=>c.lineTo(950*i/boca.length,95-v*78));c.stroke();
+    }
+    lista.push(canales);
+  }
+  function medir(nombre,canales,boca,id,rotulo){
+    let pico=0,fin=0;
+    for(const x of canales)for(let i=0;i<x.length;i++){
+      pico=Math.max(pico,Math.abs(x[i]));
+      if(Math.abs(x[i])>.0001)fin=i;
+    }
+    if(!(pico>0 && pico<.99 && fin<dur-120))throw Error(nombre+' · '+pico+' · '+fin);
+    const db=20*Math.log10(pico);
+    banco.push({nombre,pico,fin:fin/hz});
+    if(rotulo)tarjeta(canales,boca,id,rotulo,db);
+    if(!params.has('pcm')||!window.guardar)return;
+    const x=new Int16Array(dur*2);
+    for(let i=0;i<dur;i++)for(let c=0;c<2;c++)x[2*i+c]=Math.round(canales[c][i]*32767);
+    let s='';const b=new Uint8Array(x.buffer);
+    for(let j=0;j<b.length;j+=8192)s+=String.fromCharCode(...b.subarray(j,j+8192));
+    return window.guardar(nombre,btoa(s));
+  }
+  // Reloj virtual de inicio para agrupar varias tomas en un mismo contexto.
+  // La temporización, los filtros, los niveles y los labios son los del juego.
+  async function secuencia(escenas,idioma='es'){
+    let t=0;
+    const ctx=new OfflineAudioContext(2,dur*escenas.length,hz);
+    const a={state:'running',destination:ctx.destination,sampleRate:hz,get currentTime(){return t;}};
+    for(const m of ['createBuffer','createBufferSource','createGain','createBiquadFilter','createStereoPanner','createWaveShaper','decodeAudioData'])
+      a[m]=ctx[m].bind(ctx);
+    const G={FZK:{ac:()=>a,fxOut:salida},FZ_BOARDS:[{id:'kinkakuji'}]};
+    const K={games:G,sfx:{on:true},ac:()=>a};
+    motor(K,{kVozLang:idioma},{now:()=>10000+t*1000},azar);
+    const V=K.VOZ,P=K.prueba,O=G.FZ_OIDO;
+    conOvacion=!!O.ovacion;
+    const st={upd:[],s:{}};
+    O.paisaje({st,bi:0,board:st.s});
+    const nombres=['risa','sorpresa','frustracion'];
+    for(const [j,f] of escenas.entries()){
+      const [id,matiz,rotulo,seco]=f;
+      const inicio=t=j*muestra;
+      P.fin();
+      if(id==='publico'){
+        // Como en una partida con Kappa. Las voces de la grada sólo
+        // pueden utilizar búferes que ya estén en la caché.
+        await P.get(idioma+'/kappa/'+(matiz==='especial'?'wow2':'festeja2'));
+        if(O.ovacion)O.ovacion(matiz);
+        else O.evento(matiz);
+        continue;
+      }
+      if(id==='tanuki'){
+        ['Oh!','ven','a','qui','¿si?','ja!'].forEach((txt,i)=>{t=inicio+i*.097;V.silabaTanuki(txt,i);});
+      }else if(id==='zorro'){
+        P.takes.set(idioma+'/zorro/vacio',{left:[1],last:0});
+        await P.play('zorro','vacio',{cut:true,vol:.82},0,10+t);
+      }else{
+        const indice=nombres.indexOf(matiz);
+        if(!P.reacciones && indice!==0){
+          const evento=indice===1?'wow':'pierde';
+          P.takes.set(idioma+'/'+id+'/'+evento,{left:[indice===1?1:2],last:0});
+          await P.play(id,evento,{vol:indice===1?.55:.8},0,10+t);
+        }else{
+          if(!seco && P.reacciones){
+            const ruta=idioma+'/'+id+'/'+P.reacciones[id][indice];
+            if(!await P.get(ruta))throw Error(ruta);
+          }
+          if(!V.gesto(id,indice===2,matiz))throw Error(id+' '+matiz);
+        }
+      }
+      if(id!=='tanuki'&&P.labios()?.frase.k!==id)throw Error('Sin voz de '+id);
+      const boca=f[4]=[];
+      for(let i=0;i<120;i++){
+        t=inicio+i/60;
+        boca.push((id==='tanuki'?V.bocaTanuki():V.mouth(id))||0);
+      }
+      if(id!=='tanuki'&&Math.max(...boca)<.05)throw Error('Sin labios '+id);
+    }
+    const mezcla=await ctx.startRendering();
+    O.salir();
+    for(const [j,[id,matiz,rotulo,seco,boca]] of escenas.entries()){
+      const canales=[0,1].map(i=>mezcla.getChannelData(i).slice(j*dur,(j+1)*dur));
+      await medir([idioma,id,matiz,seco?'sintesis':'toma'].join('_'),canales,boca,id==='publico'?null:id,rotulo);
+    }
+  }
+  let conOvacion;
+  const casos=[['neko','risa','Neko · Risa'],['tengu','sorpresa','Tengu · Asombro'],
+    ['hakuryu','frustracion','Hakuryū · Protesta'],['kappa','risa','Kappa · Sin caché',true],
+    ['publico','remontada','Público · Remontada']];
+  await secuencia(casos);
+  await secuencia([['tanuki','saludo'],['zorro','vacio']]);
+  if(!casos[0][4])throw Error('Faltan los labios');
+  if(conOvacion){
+    await secuencia([['publico','record'],['publico','especial']]);
+  }
+  if(params.has('todo') && conOvacion){
+    const K={};motor(K,{},performance,azar);
+    for(const idioma of ['es','en'])for(const id of K.VOZ.PJS){
+      const filas=['risa','sorpresa','frustracion'].flatMap(e=>[[id,e,null,true],[id,e]]);
+      await secuencia(filas,idioma);
+      estado.textContent=id+' · '+banco.length;
+    }
+  }
+  estado.textContent='Pico digital por reacción · Estéreo a 24 kHz';
+  boton.disabled=false;
+  boton.onclick=async()=>{
+    boton.disabled=true;
+    const ctx=new AudioContext();await ctx.resume();
+    let t=ctx.currentTime+.05;
+    for(const canales of lista){
+      const b=ctx.createBuffer(2,dur,hz);
+      canales.forEach((x,j)=>b.getChannelData(j).set(x));
+      const fuente=ctx.createBufferSource();fuente.buffer=b;fuente.connect(ctx.destination);
+      fuente.start(t);t+=muestra;
+      if(canales===lista[lista.length-1])fuente.onended=()=>{ctx.close();boton.disabled=false;};
+    }
+  };
+  window.listo=true;
+})().catch(e=>{window.fallo=e.stack;console.error(e);});
+</script>
