@@ -193,7 +193,7 @@ function dibujo(pj,pose,f) {
   if(!hum&&!ave&&!es('kodama','kappa'))oval(x+1,y+5,8,4,crema);
   for(const d of [-1,1]){
     const u=x+1+d*5;
-    if(pj==='tanuki'||pj==='tengu')oval(u,y,5,4,pj==='tanuki'?carbon:nieve);
+    if(pj==='tanuki'||pj==='tengu')oval(u,y,5,4,pj==='tanuki'||cae?carbon:nieve);
     if(es('kitsune','ryu','inoshishi','komaun'))linea(u-2*d,y-4,u+2*d,y-6,pj==='kitsune'?rojo:tinta,2);
     if(pj==='kitsune')linea(u+4*d,y+1,u+6*d,y-1,rojo);
     if(atento){
@@ -206,8 +206,9 @@ function dibujo(pj,pose,f) {
     }else if(cae && es('raijin','inoshishi','samurai','komaun','ryu','hakuryu')){
       pol(tinta,[u-4*d,y-1],[u+4*d,y-5],[u+3*d,y+3],[u-3*d,y+3]);
       pol(nieve,[u-2*d,y],[u+2*d,y-3],[u+2*d,y+2],[u-2*d,y+2]);
-    }else if(cae&&pj==='tengu'&&d<0){
-      oval(u,y+1,2,3,tinta);r(u-1,y-1,2,2,nieve);linea(u-3,y-4,u+2,y-6,crema,2);
+    }else if(cae&&pj==='tengu'){
+      linea(u-3,y,u,y+2,crema,2);linea(u,y+2,u+3,y,crema,2);
+      linea(u-d*2,y-5,u+d*2,y-3,negro,2);
     }else if(alivio||gana||cae||f===7){r(u-2,y+1,5,1,tinta);if(f!==7)r(u-1,y+(gana||alivio?0:2),3,1,tinta);}
     else{
       oval(u,y+1,2,pj==='zumian'?1:3,tinta);r(u-1,y+2,3,1,es('neko','tengu','kodama')?'#336abb':'#873952');r(u-1,y-1,2,2,nieve);
