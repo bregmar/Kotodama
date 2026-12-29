@@ -186,13 +186,48 @@ if (G.FZ_PARTS && G.FZ_PARTS.fox && localStorage.kFzMec !== '0') { const oldFox 
   const top = new TH.Mesh(new TH.BoxGeometry(.9 * s, .08 * s, .9 * s), MS(0xa8a49a, { roughness: .9 })); top.position.y = .54 * s; g.add(top);
   const slot = new TH.Group(); slot.position.y = .58 * s; g.add(slot); stoneFox(slot, stone, 1.35 * s);
   g.userData.oldFox = oldFox; return g; }; }
+// Marquetería y remates de laca en una sola malla. No se añaden luces al tablero.
+const vestirTorii = g => {
+  const b=G.FZ_MERGE?.();
+  if(!b)return;
+  const oro=0xffca62, laca=0x43212b, madera=0x9b3121;
+  for (const lado of [-1,1]){
+    const x=.7*lado;
+    b.add('cyl',x,.095,.9,.245,.19,.245,laca);
+    for(const y of [.19,.24,1.365,1.535,1.676])
+      b.add('cyl',x,y,.9,.219,.035,.219,oro);
+    b.add('box',x,1.633,.9,.26,.105,.24,madera);
+    b.add('box',x,1.691,.9,.30,.025,.265,oro);
+    b.add('box',x,1.45,1.009,.072,.072,.024,oro,0,0,.785);
+    for(let i=0;i<4;i++){
+      const t=(i+.5)/4, h=1.855+.079*t*t;
+      b.add('box',lado*(.645+.42*t),h,.9,.119,.114,.245,laca,0,0,lado*.34*t);
+      b.add('box',lado*(.645+.42*t),h+.061,.9,.119,.024,.247,oro,0,0,lado*.34*t);
+    }
+    b.add('box',lado*.945,1.78,.9,.035,.14,.21,oro);
+  }
+  b.add('box',0,1.85,.9,1.31,.12,.246,laca);
+  b.add('box',0,1.919,.9,1.31,.021,.247,oro);
+  b.add('box',0,1.61,.9,1.23,.046,.09,madera);
+  b.add('box',0,1.57,1.015,.26,.32,.025,oro);
+  b.add('box',0,1.57,1.037,.215,.278,.021,laca);
+  b.add('cyl',0,1.54,1.063,.142,.024,.142,oro,0,Math.PI/2);
+  for(const l of [-1,1]) b.add('cone',l*.055,1.603,1.06,.086,.111,.031,oro,0,0,-l*.31);
+  for(let n=-2;n<=2;n++)b.add('box',0,.004,.46+n*.306,1.25,.015,.301,0xb58055);
+  g.add(b.mesh({roughness:.55}));
+};
 const den = () => { const TH = T(), g = new TH.Group(), red = MS(0xe0301e, { roughness: .4 }), blk = MS(0x22201e, { roughness: .6 }), wood = MS(0x7a5232, { roughness: .7 }), stone = MS(0xd8d2c4, { roughness: .9 });
   [-1, 1].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.08, .1, 1.7, 10), red); c.position.set(x * .7, .85, .9); g.add(c); }); const b1 = new TH.Mesh(new TH.BoxGeometry(1.9, .13, .2), blk); b1.position.set(0, 1.78, .9); g.add(b1); const b2 = new TH.Mesh(new TH.BoxGeometry(1.6, .1, .14), red); b2.position.set(0, 1.45, .9); g.add(b2);
   const base = new TH.Mesh(new TH.BoxGeometry(1, .3, .8), stone); base.position.set(0, .15, -.2); g.add(base); const box = new TH.Mesh(new TH.BoxGeometry(.8, .7, .6), wood); box.position.set(0, .65, -.2); g.add(box);
   const rf = new TH.Mesh(new TH.ConeGeometry(.75, .45, 4), MS(0x3a3a40, { roughness: .6 })); rf.rotation.y = Math.PI / 4; rf.position.set(0, 1.22, -.2); rf.scale.z = .85; g.add(rf);
   const doorM = new TH.Mesh(new TH.PlaneGeometry(.5, .5), MS(0xd7261e, { emissive: 0x6a0a00, emissiveIntensity: .4 })); doorM.position.set(0, .65, .11); g.add(doorM);
   [-1, 1].forEach(x => { const f = new TH.Group(); f.position.set(x * .85, .25, -.1); f.rotation.y = -x * .3; stoneFox(f, stone); const ped = new TH.Mesh(new TH.BoxGeometry(.45, .25, .5), MS(0x9a958a)); ped.position.set(x * .85, .12, -.1); g.add(ped); g.add(f); const bib = new TH.Mesh(new TH.ConeGeometry(.15, .16, 14, 1, true), MS(0xd7261e, { side: 2 })); bib.rotation.x = Math.PI; bib.scale.setScalar(.8); bib.position.set(x * .85 + x * -.015, .56, -.02); g.add(bib); });
-  const jw = new TH.Mesh(new TH.SphereGeometry(.3, 24, 18), MS(0xffe27a, { metalness: .4, roughness: .15, emissive: 0xffa21a, emissiveIntensity: .7 })); jw.scale.y = 1.15; const tip = new TH.Mesh(new TH.ConeGeometry(.2, .3, 20), jw.material); tip.position.y = .38; jw.add(tip); jw.position.set(0, 2.5, .4); g.add(jw); g.userData.jw = jw;
+  vestirTorii(g);
+  // Una gota continua como la joya de la casilla. El vientre recibe las fichas.
+  const perfil=[[0,-.29],[.13,-.265],[.235,-.196],[.288,-.084],[.29,.02],[.257,.113],[.137,.24],[.05,.35],[0,.46]];
+  const jw=new TH.Mesh(lathe(perfil.map(([x,y])=>({x,y})),24),
+    MS(0xffd754,{metalness:.36,roughness:.23,emissive:0xff9015,emissiveIntensity:.68}));
+  jw.position.set(0,2.5,.4);g.add(jw);g.userData.jw=jw;
   return shadow(g); };
 // La madriguera conserva su casilla de la joya. Apoyar el torii en una terraza
 // nivelada al lado, lejos de las orillas, sin tocar el trazado ni la partida guardada.
@@ -238,6 +273,114 @@ const bocaZorro = (S, pos) => {
   p.y += .357; // El icono del modo pulido se dibuja a .345 sobre la base.
   return p;
 };
+// El único cobro es flowF en la casilla. Aquí vuelan esas mismas fichas.
+// Las tres curvas van por delante del dintel, con un hueco sobre la cara.
+const entregarBotin=async(st,casa,guardia,actor,cantidad,suave,activo)=>{
+  const TH=T(),joya=casa.userData.jw,bolsa=actor.userData.bundle;
+  if(!joya)return;
+  const escala=joya.scale.clone(), tela=bolsa?.scale.clone();
+  const simple=suave||st.ahorro, monedas=G.FZ_JUICE?.coin;
+  const viaje=new TH.Group(), vuelos=[];
+  const salida=V3(-.23,.63,.85),punto=V3(),fin=V3(),pulso=V3();
+  const arco=st.cam?.aspect<.86 ? .86 : 1.03;
+  let geo,metal,brillo,cinta;
+  const curva=(p,u)=>{
+    const a=Math.sin(Math.PI*u);
+    p.lerpVectors(salida,fin,u);
+    p.x-=arco*a;
+    p.y+=.42*a;
+    p.z+=.93*a;
+    return p;
+  };
+  viaje.name='ofrenda-zorro';
+  casa.add(viaje);
+  try{
+    if(!monedas?.mesh){
+      geo=new TH.TorusGeometry(.24,.09,6,18);
+      metal=MS(0xf8b421,{emissive:0xc27610,emissiveIntensity:.6});
+    }
+    if(!simple){
+      cinta=new TH.IcosahedronGeometry(.037,0);
+      brillo=new TH.MeshBasicMaterial({color:0xffed93});
+    }
+    for(let j=0;j<cantidad;j++){
+      const m=geo?new TH.Mesh(geo,metal):monedas.mesh();
+      m.visible=false;
+      m.castShadow=false;
+      viaje.add(m);
+      const cola=[];
+      if(!simple)for(let a=0;a<4;a++){
+        const chispa=new TH.Mesh(cinta,brillo);
+        chispa.visible=false;
+        cola.push(chispa);viaje.add(chispa);
+      }
+      vuelos.push({m,cola,salio:false,llego:false});
+    }
+    const fraccion=u=>Math.min(1,Math.max(0,u));
+    let sonrio=false;
+    actor.userData.mood?.('focus',.55);
+    await st.tween(suave?760:1440,k=>{
+      if(!activo())return;
+      const salidaPeso=ease(fraccion(k/.23)),alza=ease(fraccion((k-.18)/.25)),vuelta=ease(fraccion((k-.44)/.46));
+      if(!suave){
+        // El bulto se ladea con el torso. Los pies siguen apoyados y
+        // el personaje endereza el cuerpo al soltar la carga.
+        guardia.rotation.set(.22*salidaPeso-.34*alza+.12*vuelta,
+          .48+.55*salidaPeso-1.03*vuelta,.09*(salidaPeso-vuelta),'YXZ');
+        if(bolsa)bolsa.scale.copy(tela).multiplyScalar(1+.18*salidaPeso-.31*alza+.13*vuelta);
+      }
+      if(!vuelos[0].salio && bolsa){
+        punto.set(0,.43,0);
+        casa.worldToLocal(bolsa.localToWorld(punto));
+        salida.copy(punto);
+      }
+      fin.copy(joya.position);
+      let golpe=0;
+      for(let j=0;j<vuelos.length;j++){
+        const f=vuelos[j],u=(k-.14-j*.12)/.41;
+        if(u<0)continue;
+        f.salio=true;
+        if(u>=1){
+          if(!f.llego){
+            f.llego=true;
+            if(monedas?.mallet)monedas.mallet(698+j*92,0,.038,.29);
+            else bell(698+j*92,0,.25,.027);
+            if(!simple)st.burst(casa.localToWorld(pulso.copy(fin)).clone(),['#fff2ad','#ffc633','#fff'],5,{spd:1.25,life:320,size:.16});
+          }
+          golpe=Math.max(golpe,Math.sin(Math.PI*fraccion((u-1)*2.65)));
+        }
+        f.m.visible=u<1;
+        if(f.m.visible){
+          curva(f.m.position,u);
+          const r=ease(fraccion(u*5))*ease(fraccion((1-u)*5));
+          f.m.scale.setScalar(.48*r);
+          f.m.rotation.set(-.09,suave?0:Math.sin(u*8)*.95,suave?0:.17*Math.sin(u*6));
+        }
+        f.cola.forEach((ch,a)=>{
+          const v=u-(a+1)*.041;
+          ch.visible=v>0 && v<.94;
+          if(ch.visible){
+            curva(ch.position,v);
+            ch.scale.setScalar((1-a*.19)*Math.sin(Math.PI*v));
+          }
+        });
+      }
+      joya.scale.copy(escala).multiplyScalar(1+golpe*(suave ? .036 : .16));
+      if(!sonrio&&k>.59){
+        sonrio=true;
+        actor.userData.saludo?.(true);
+        if(!suave)actor.userData.act?.('wave',1.2);
+      }
+    },k=>k);
+  } finally {
+    joya.scale.copy(escala);
+    if(bolsa)bolsa.scale.copy(tela);
+    viaje.parent?.remove(viaje);
+    // Las fichas de la Fiesta comparten geometría, material y textura.
+    geo?.dispose();metal?.dispose();cinta?.dispose();brillo?.dispose();
+  }
+};
+
 const FOX = MEC.fox0 = {
   setup(st, S) { const X = S.mecX, N = S.nodes, PUL = G.FZ_PUL; S.mec.zorro = S.mec.zorro == null ? POT0 : S.mec.zorro;
     const retile = (at, k, hex) => { N[at].k = k; const t = S.tiles && S.tiles[at]; if (!t) return; t.k = k; try { if (PUL && PUL.topGeo && t.top.material.vertexColors) t.top.geometry = PUL.topGeo(hex, 1); const icm = t.g.children.find(c => c !== t.top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm && PUL && PUL.icoTex) { icm.material.map = PUL.icoTex(k, hex); icm.material.needsUpdate = true; } } catch (e) { } };
@@ -259,13 +402,13 @@ const FOX = MEC.fox0 = {
       d.add(suelo);
     }
     const n = N[jt]; d.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); d.scale.setScalar(1.05); st.s.add(d); X.den = d;
-    const sign = new (T().Sprite)(new (T().SpriteMaterial)({ map: potSign(S.mec.zorro), transparent: true, depthWrite: false })); sign.scale.set(2.2, 2.2, 1); sign.position.set(p.x, p.y + 3.6, p.z); st.s.add(sign); X.fsign = sign;
+    const sign = new (T().Sprite)(new (T().SpriteMaterial)({ map: potSign(S.mec.zorro), transparent: true, depthWrite: false })); sign.scale.set(2.2, 2.2, 1); sign.position.set(p.x, p.y + 3.98, p.z); st.s.add(sign); X.fsign = sign;
     sign.renderOrder = 8; // Después del agua y sus reflejos, respetando la profundidad de la escena.
-    const keeper = new (T().Group)(); keeper.position.set(0, .02, .55); d.add(keeper); X.keeper = keeper;
+    const keeper = new (T().Group)(); keeper.position.set(0, .026, .81); d.add(keeper); X.keeper = keeper;
     K.VOZ?.preZorro?.();
-    kitsune3d(1.15).then(f => { if (S.mecX !== X) return; keeper.add(f); X.kf = f; }); // el guardián del santuario
+    kitsune3d(1.15).then(f => { if (S.mecX !== X) return; keeper.add(f); X.kf = f; if(X.thiefOut)f.visible=false; }); // el guardián del santuario
     kitsune3d(1.3).then(f => { if (S.mecX !== X) return; f.visible = false; X.thief = f; }); // el que sale a robar (listo de antemano)
-    st.upd.push((t, dt) => { const jw = d.userData.jw; jw.rotation.y = t * 1.2; jw.position.y = 2.5 + Math.sin(t * 2) * .12; jw.material.emissiveIntensity = .5 + Math.min(1.2, S.mec.zorro * .04) + Math.sin(t * 4) * .15; if (X.kf && !X.keeperBusy && X.kf.userData.tick) X.kf.userData.tick(t, dt, false); sign.position.y = p.y + 3.6 + Math.sin(t * 1.5) * .08; }); },
+    st.upd.push((t, dt) => { const jw = d.userData.jw; jw.rotation.y = t * 1.2; jw.position.y = 2.5 + Math.sin(t * 2) * .12; jw.material.emissiveIntensity = .5 + Math.min(1.2, S.mec.zorro * .04) + Math.sin(t * 4) * .15; if (X.kf && !X.keeperBusy && X.kf.userData.tick) X.kf.userData.tick(t, dt, false); sign.position.y = p.y + 3.98 + Math.sin(t * 1.5) * .08; }); },
   refresh(S) { if (S.mecX.fsign) S.mecX.fsign.material.map = potSign(S.mec.zorro); },
   tour(S, P) { const X = S.mecX, f = S.nodes.findIndex(n => n.k === 'fox'); const L = [];
     if (f >= 0) L.push({ t: `¡Cuidado con las casillas del <b>zorro travieso</b>! Si caes ahí, aparece y te quita <b>${FOX_TAKE} fichas</b>… pero no se las queda: las guarda en su <b>bote</b>.`, at: P(f), d: 8, h: 5 });
@@ -276,6 +419,28 @@ const FOX = MEC.fox0 = {
     // el zorro del santuario sale a robar: el guardián se esconde mientras tanto (es el mismo zorro)
     let fox = X.thief && !X.thiefOut ? X.thief : null, own = 0; if (!fox) { fox = await kitsune3d(1.3); own = 1; } X.thiefOut = 1; fox.visible = true; if (X.kf) X.kf.visible = false;
     if (X.keeper) X.keeper.visible = false;
+    const escena=st.s;
+    const activo=()=>!st.dead && st.s===escena && S.mecX===X;
+    let cargado=false,lucesActivas=true;
+    const mostrarBote=()=>{
+      if(!X.fsign||!cargado||!activo())return;
+      X.fsign.material.map=potSign(S.mec.zorro);
+      cargado=false;
+    };
+    const retirar=()=>{
+      mostrarBote();
+      fox.rotation.x=0;
+      if(lucesActivas)killF();
+      const j=st.upd.indexOf(tk);
+      if(j>=0)st.upd.splice(j,1);
+      fox.parent?.remove(fox);
+      fox.visible=false;
+      fox.scale.setScalar(1);
+      X.thiefOut=0;
+      if(X.keeper)X.keeper.visible=true;
+      if(X.kf)X.kf.visible=true;
+      if(own && fox!==X.thief)fox.traverse(o=>{if(o.isMesh)o.geometry?.dispose();});
+    };
     const destino = bocaZorro(S, p.pos);
     // Si todas las salidas están ocupadas, echar una piedra de apoyo en
     // mitad del camino, incluso cuando éste cruza un puente sobre el agua.
@@ -285,23 +450,28 @@ const FOX = MEC.fox0 = {
     const a0 = Math.atan2(dst.z - at.z, dst.x - at.x) - Math.PI * 2.2 - .28;
     fox.position.set(at.x + Math.cos(a0) * 2.4, at.y, at.z + Math.sin(a0) * 2.4); fox.rotation.set(0, 0, 0); fox.scale.setScalar(.01); st.s.add(fox); const killF = foxfire(st, fox, 6); let run = false; const tk = (t, dt) => fox.userData.tick && fox.userData.tick(t, dt, run); st.upd.push(tk);
     const mood = (n, s) => { try { fox.userData.mood && fox.userData.mood(n, s); } catch (e) { } };
+    try {
     st.look(at.clone().setY(at.y + .6), 9.5, 5.5, 2); await A.sleep(250);
+    if(!activo())return;
     // ¡puf! fuegos fatuos y aparece
     st.burst(fox.position.clone().setY(at.y + 1), ['#3a8cff', '#7ad8ff', '#ffffff'], 40, { spd: 3, size: .6, life: 900, g: -1 }); tone(300, 0, .5, 'sine', .06, 1200);
     await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon('entrada'); A.act(fox, 'wave', 1.4); mood('happy', 1.6); A.act(o, 'fall', 1.2);
-    await card(A, '狐', '¡El zorro travieso!', p.f > 0 ? `Se lleva ${Math.min(FOX_TAKE, p.f)} fichas de ${p.name} a su bote` : `${p.name} no tiene fichas… ¡el zorro se ríe y se va!`, '#ff7a1a', 1500, 'zorro');
+    await card(A, '狐', '¡El zorro travieso!', p.f > 0 ? `Se lleva ${Math.min(FOX_TAKE, p.f)} ${p.f===1?'ficha':'fichas'} de ${p.name} a su bote` : `${p.name} no tiene fichas… ¡el zorro se ríe y se va!`, '#ff7a1a', 1500, 'zorro');
+    if(!activo())return;
     // corre en círculo alrededor del jugador
     G.FZ_ALBUM?.zorro?.(S,i);
     run = true; const r = 1.5; await st.tween(1100, (k) => { const a = a0 + k * Math.PI * 2.2, radio = lerp(2.4, r, ease(Math.min(1, k * 3))); const nx = at.x + Math.cos(a) * radio, nz = at.z + Math.sin(a) * radio; fox.rotation.y = Math.atan2(nx - fox.position.x, nz - fox.position.z); fox.position.set(nx, at.y, nz); }, (t) => t);
-    const got = p.f > 0 ? await A.flowF(i, null, FOX_TAKE, { dst: fox, cam: false }) : 0; S.mec.zorro += got; run = false;
+    if(!activo())return;
+    const got = p.f > 0 ? await A.flowF(i, null, FOX_TAKE, { dst: fox, cam: false }) : 0; S.mec.zorro += got; cargado=got>0; run = false;
     if (fox.userData.head) fox.userData.head.rotation.x = -.3; kon(got ? 'botin' : 'vacio'); mood(got ? 'win' : 'happy', 1.8); A.act(fox, got && fox.userData.has && fox.userData.has('spin') ? 'spin' : 'jump', 1.1); await A.sleep(fox.userData.fox3d ? 900 : 350);
     // Regresa por una madriguera junto al camino. El santuario puede quedar
     // en el otro extremo del tablero, nunca se recorre esa distancia por el aire.
     run = true;
+    if(!activo())return;
     const inicio = fox.position.clone();
     const rumbo = dst.clone().sub(inicio).setY(0).normalize();
     const lado = V3(rumbo.z, 0, -rumbo.x);
-    const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const suave = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam === '0';
     const cueva = new TH.Group();
     cueva.position.copy(dst);
     st.s.add(cueva);
@@ -388,13 +558,18 @@ const FOX = MEC.fox0 = {
       await st.tween(310, k => cueva.scale.setScalar(.841 - .84 * k));
       // El círculo se cierra en el sendero. Reutilizar la misma malla al pie del
       // torii y mostrar primero la boca vacía, luego las orejas y por último las patas.
-      if (X.den && X.keeper) {
+      if (activo() && X.den && X.keeper) {
         const casa = X.den, guardia = X.keeper, y0 = guardia.position.y;
         const puerta = guardia.getWorldPosition(V3(0, 0, 0));
         puerta.y += .025;
         cueva.position.copy(puerta);
         if (apoyo) apoyo.visible = false;
-        const ver = casa.localToWorld(V3(0, 1.34, .6)), ojoFin = casa.localToWorld(V3(.12, 2.95, st.portrait ? 5.35 : 5.9));
+        // Se mantiene el eje del torii aun en las terrazas que miran al norte.
+        const vertical=st.cam?.aspect<.86 || st.portrait;
+        const ancho=1.31/((st.cam?.aspect||1)*Math.tan((st.cam?.fov||45)*Math.PI/360));
+        const fondo=Math.max(vertical?4.5:4.95,ancho+.86);
+        const ver=casa.localToWorld(V3(0,1.31,.79));
+        const ojoFin=casa.localToWorld(V3(-.58,2.16,fondo));
         const desde = st.camP.clone(), foco = st.camAt.clone();
         const radio = Math.min(11, 2 + foco.distanceTo(ver) * .32);
         // La cámara acaba frente a la puerta, incluso si el santuario da la espalda
@@ -407,7 +582,8 @@ const FOX = MEC.fox0 = {
         };
         if (X.fsign) X.fsign.visible = false;
         if (suave) acercar(1);
-        else await st.tween(960, acercar);
+        else await st.tween(870, acercar);
+        if(!activo())return;
         tone(390, 0, .25, 'sine', .038, 780);
         const emerger = k => {
           const abre = ease(Math.min(1, k / .26)), cierra = ease(Math.max(0, (k - .74) / .26));
@@ -415,55 +591,71 @@ const FOX = MEC.fox0 = {
           cueva.scale.setScalar(.001 + .51 * abre * (1 - cierra));
           if (!suave) hueco.rotation.z = 2.6 * (k - 1);
           guardia.visible = sube > 0;
-          guardia.position.y = y0 - 1.34 * (1 - sube) + (suave ? 0 : .105 * Math.sin(Math.PI * sube));
-          if (X.kf) X.kf.visible = true;
+          guardia.position.y=y0-1.34*(1-sube)+(suave?0:.11*Math.sin(Math.PI*sube));
+          guardia.rotation.y=suave?0:.48*sube;
+          if(!suave)guardia.rotation.x=.14*Math.sin(Math.PI*sube);
         };
+        // Si el modelo del guardián aún no está listo, usar el propio ladrón
+        // tras el cierre del portal. No aparece otro zorro al terminar la carga.
+        const sustituto=!X.kf;
+        if(sustituto){
+          guardia.add(fox);
+          fox.position.set(0,0,0);fox.rotation.set(0,0,0);
+          fox.scale.setScalar(.885);run=false;killF();lucesActivas=false;
+        }
+        const actor=sustituto?fox:X.kf;
+        const origen=guardia.position.clone(), rotacion=guardia.quaternion.clone();
         try {
-          await st.tween(suave ? 720 : 1070, emerger, t => t);
-        } finally {
-          guardia.visible = true;
-          guardia.position.y = y0;
-        }
-        if (X.kf) {
-          X.kf.userData.mood?.('happy', 1.5);
-          A.act(X.kf, 'wave', 1.15);
-        }
-        cueva.visible = false;
-        const plano = casa.localToWorld(V3(0, 1.86, .25)), lejos = casa.localToWorld(V3(.12, 4.08, st.portrait ? 7.5 : 7.9));
-        const revelar = k => {
-          st.camAt.lerpVectors(ver, plano, k);
-          st.camP.lerpVectors(ojoFin, lejos, k);
-          st.camT.copy(st.camP);
-          if (X.fsign) {
-            X.fsign.visible = k > .34;
-            X.fsign.scale.setScalar(2.2 * ease(Math.max(0, (k - .34) / .66)));
+          await st.tween(suave ? 580 : 880,k=>{
+            emerger(k);
+            actor.visible=guardia.visible;
+            if(sustituto && X.kf)X.kf.visible=false;
+          },t=>t);
+          if(!activo())return;
+          cueva.visible=false;
+          if(got){
+            await entregarBotin(st,casa,guardia,actor,got,suave,activo);
+          }else{
+            actor.userData.saludo?.(false);
+            A.act(actor,'wave',.85);
+            await st.tween(320,k=>{guardia.rotation.y=(suave?0:.48)*(1-k);});
           }
-        };
-        if (X.fsign) X.fsign.material.map = potSign(S.mec.zorro);
-        if (suave) revelar(1);
-        else await st.tween(520, revelar);
+          if(!activo())return;
+          const plano=casa.localToWorld(V3(0,1.91,.55));
+          const lejos=casa.localToWorld(V3(.03,3.53,Math.max(fondo,vertical?5.7:7.19)));
+          const revelar=k=>{
+            st.camAt.lerpVectors(ver,plano,k);
+            st.camP.lerpVectors(ojoFin,lejos,k);
+            st.camT.copy(st.camP);
+            if(X.fsign){
+              X.fsign.visible=k>.14;
+              X.fsign.scale.setScalar(2.2*ease(Math.max(0,(k-.14)/.86)));
+            }
+          };
+          mostrarBote();
+          if(suave)revelar(1);
+          else await st.tween(520,revelar);
+        } finally {
+          guardia.visible=true;
+          guardia.position.copy(origen);guardia.quaternion.copy(rotacion);
+        }
       }
     } finally {
-      if (X.keeper) X.keeper.visible = true;
-      if (X.kf) X.kf.visible = true;
-      if (X.fsign) { X.fsign.visible = true; X.fsign.scale.setScalar(2.2); }
-      st.s.remove(cueva);
+      if (X.fsign) {
+        X.fsign.visible=true;X.fsign.scale.setScalar(2.2);
+      }
+      cueva.parent?.remove(cueva);
       apoyo?.geometry.dispose();
       fondo.map.dispose();
       for (const recurso of [disco, piedra, borde.geometry, tierra, musgo, fondo, luz]) recurso.dispose();
-      fox.rotation.x = 0;
-      killF();
-      const j = st.upd.indexOf(tk);
-      if (j >= 0) st.upd.splice(j, 1);
-      st.s.remove(fox);
-      fox.visible = false;
-      fox.scale.setScalar(1);
-      X.thiefOut = 0;
-      if (own && fox !== X.thief) fox.traverse(o => { if (o.isMesh) o.geometry?.dispose(); });
     }
-    if (X.fsign) { st.burst(X.fsign.position.clone(), ['#ffd23a', '#fff'], 20, { spd: 3 }); bell(1175, 0, .4, .06); }
-    if (X.den) { await A.banner(`<b>Bote del zorro: ${S.mec.zorro} fichas</b><small>Quien caiga en la joya del zorro se lo lleva todo</small>`, 1600); }
-    A.focus(i); },
+    } finally { retirar(); }
+    if(!activo())return;
+    if (X.den) {
+      const total=S.mec.zorro;
+      await A.banner('<b>Bote del zorro · '+total+(total===1?' ficha':' fichas')+'</b><small>Caer en la joya te da todo el bote</small>',1300);
+    }
+    if(activo())A.focus(i); },
   // la joya: el zorro guardián le entrega el bote al jugador
   async jewel(i, A) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i]; if (!X.den) { A.addF(i, 3); return; } const pot = S.mec.zorro; X.keeperBusy = 1;
     st.look(X.den.position.clone().setY(X.den.position.y + 1.4), 9, 5, 1.5); await A.sleep(300); kon('premio'); const kf = X.kf || X.keeper; A.act(kf, 'jump', 1); try { kf.userData.mood && kf.userData.mood('happy', 3); } catch (e) { }
