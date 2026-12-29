@@ -1207,8 +1207,13 @@
             const responde = t - eco / 1000;
             alegria = sm(.52,.72,responde) - sm(.75,1.07,responde);
             const complice = lado || (2 * sm(.23,.45,t) - 1);
+            const alza=sm(.68,.832,t)-sm(.847,1.056,t);
+            const sigue=sm(.77,.92,responde)-sm(.97,1.21,responde);
             adelanto = .156 * complice * mira;
-            alturaVista = .054 * mira - .184 * junta;
+            alturaVista = .054 * mira - .184 * junta + (encuentro.venia?.10:.063)*alza;
+            // Los ojos siguen la mano al subir y acaban mirando a la pareja.
+            adelanto+=.10*complice*sigue;
+            alegria=Math.max(alegria,sigue*(.48+.34*energia));
             reflejo = Math.max(.93 * junta, .29 * alegria);
             baja = junta;
             if (!CL) {
@@ -1308,6 +1313,15 @@
               WT[1]=.58*saludo.risa*(1-.48*saludo.cierre);
               WT[2]=.69*saludo.consuelo;
               WT[3]=.65*tension;
+              if(saludo.pacto||saludo.revancha){
+                // Párpado relajado tras aceptar el gesto. En el desafío el
+                // brillo se estrecha antes de levantar la ceja. No forzar la
+                // boca mientras la voz ya la está articulando.
+                reflejo=Math.max(reflejo,.76*saludo.pacto);
+                WT[1]=Math.max(WT[1],.72*saludo.pacto);
+                WT[3]=Math.max(WT[3],.78*saludo.revancha);
+                WT[0]=Math.max(WT[0],.27*saludo.revancha);
+              }
               WT[4]=.84*saludo.atencion*(1-.7*tension);
             }
             if(d.mouth){

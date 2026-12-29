@@ -187,6 +187,23 @@ function estampa(T,id){
     for(let i=0;i<5;i++){c.rotate(Math.PI*.4);aro(0,-10,d,col);}
   aro(0,0,7,sombra);aro(0,-1,6,oro);aro(-1,-3,3,luz);c.restore();
   for(let i=0;i<5;i++)fran(42+4*i,4,'rgba(29,10,42,'+(.27-.054*i)+')');
+  // Brocado. Sombra bajo cada pliegue y dos broches de cordón a los lados.
+  // Son parte del tejido, no transparencias flotando delante de los brazos.
+  for(let x=0;x<=512;x+=64){
+    for(let j=0;j<6;j++){
+      rect(x+21+j*2,42,2,75,'rgba(19,6,32,'+(.035+j*.026)+')');
+      rect(x+33+j*2,42,2,75,'rgba(255,245,190,'+(.14-j*.021)+')');
+    }
+    for(let j=0;j<5;j++)rect(x+49+j*2,110-j*2,2,2,luz);
+  }
+  for(const x of [192,320]){
+    aro(x,20,17,sombra);aro(x,19,15,oro);aro(x,18,12,zona?.[4]||'#612d43');
+    for(let i=0;i<4;i++){
+      c.save();c.translate(x,18);c.rotate(Math.PI*.5*i);
+      rect(-2,-10,4,8,luz);c.restore();
+    }
+    aro(x,18,4,oro);aro(x-1,17,2,luz);
+  }
   const m=new T.CanvasTexture(cv);m.colorSpace=T.SRGBColorSpace;
   return estampas[id]=m;
 }
@@ -224,18 +241,43 @@ function traje(g,T,id,corte){
   // Conservar fijos los dos aros del obi. Dos oscilaciones desfasadas,
   // sin simulación de tela, ni modificar los vértices de piel.
   if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-    const onda={value:new T.Vector2(0,0)};
+    const onda={value:new T.Vector2(0,0)},arrastre={value:new T.Vector2(0,0)};
+    const paso=g.position.clone(),anterior=g.position.clone();
+    let angulo=g.rotation.y,velocidad=0,vuelta=0,caida=0,recoge=0;
     mat.onBeforeCompile=sh=>{
-      sh.uniforms.vueloObi=onda;
-      sh.vertexShader='uniform vec2 vueloObi;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      sh.uniforms.vueloObi=onda;sh.uniforms.arrastreObi=arrastre;
+      sh.vertexShader='uniform vec2 vueloObi,arrastreObi;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         float pesoObi=1.-smoothstep(.0,.68,uv.y);
         transformed.y+=pesoObi*dot(position.xz,vueloObi);
         transformed.xz+=.14*pesoObi*vueloObi;
+        vec2 arrastre=arrastreObi*pesoObi*pesoObi;
+        transformed.xz+=vec2(-position.z,position.x)*arrastre.x;
+        transformed.xz*=1.+arrastre.y*.44;
+        transformed.y+=arrastre.y*.052+arrastre.x*position.x*.19;
         transformed.xz+=vec2(-position.z,position.x)*vueloObi.y*pesoObi*pesoObi*.49;`);
     };
     let t=0,env=0;
     g.userData.ondularTela=(dt,marcha)=>{
-      env+=(Math.min(1,Math.abs(marcha)) -env)*(1-Math.exp(-dt*8));
+      // Un mismo giro inclina más la seda que las placas de la armadura.
+      // Integración amortiguada en pasos cortos para no oscilar al volver
+      // de una pausa. Los portales y saltos de cámara borran la inercia.
+      if(!Number.isFinite(dt)||dt<=0)return;
+      paso.subVectors(g.position,anterior);anterior.copy(g.position);
+      const da=g.rotation.y-angulo;angulo=g.rotation.y;
+      const rapido=dt>.14||paso.lengthSq()>.65;
+      const giro=rapido?0:Math.max(-1,Math.min(1,Math.atan2(Math.sin(da),Math.cos(da))/(dt*4)));
+      const salto=rapido?0:Math.max(-1,Math.min(1,paso.y/(dt*2)));
+      if(rapido)vuelta=velocidad=caida=recoge=0;
+      const rigidez=arm?118:76,friccion=arm?19:12;
+      const n=Math.ceil(Math.min(dt,.072)*90),h=Math.min(dt,.072)/n;
+      for(let i=0;i<n;i++){
+        velocidad+=h*((giro-vuelta)*rigidez-friccion*velocidad);
+        vuelta+=velocidad*h;
+        recoge+=h*((salto-caida)*rigidez-friccion*recoge);
+        caida+=recoge*h;
+      }
+      arrastre.value.set(-(arm?.031:.108)*vuelta,-(arm?.026:.077)*caida);
+      env+=(Math.min(1,Math.abs(marcha)||0) -env)*(1-Math.exp(-dt*8));
       t+=dt*(3.3+6*env);
       const fuerza=(arm?.42:1)*(.021+.046*env);
       onda.value.set(fuerza*Math.sin(t),fuerza*Math.cos(1.32*t));

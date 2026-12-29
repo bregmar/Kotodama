@@ -425,6 +425,14 @@
   // vocal, el acento y la cantidad de aire. Se articulan en la garganta
   // del personaje, antes de medir la apertura de su boca.
   const gestosDeRonda={
+    // Los rivales celebran volver a jugar juntos. La sonrisa abre la
+    // tercera sílaba. Al retarse de nuevo prima un ataque corto y seco.
+    reunion:[2.02,[[0,.39,.8,.97,.11,.5,.84,.53,.85],
+                   [.25,.7,.94,1.21,.22,.81,1.1,1,.51],
+                   [.6,1,1.26,.9,.12,1.04,1.29,.82,1.52]]],
+    revancha:[1.77,[[0,.43,1.04,.79,-.018,.48,.89,.69,.93],
+                    [.35,.79,.86,1.27,.21,1.07,.94,.96,.79],
+                    [.735,1,1.15,1.03,.05,.63,1.12,.45,2.61]]],
     // Saludo nasal que se abre en dos vocales, réplica ascendente y
     // pequeño suspiro de alivio al coincidir en una casilla.
     saludo: [1.84,[[0,.47,.84,1.03,.08,.42,.74,.47,.75],
@@ -502,6 +510,12 @@
     const ataque=.26-hz*.00035, final=responde ? .65 : .82;
     let deriva=0, soplido=0, caudal=0, abierto=.45, anteriorGlotis=0;
     let fase=0, semilla=hz, pico=.001;
+    // Variar la presión y la colocación por garganta. Se reutiliza el
+    // mismo búfer mono y un único reloj para sonido, redondeo y mandíbula.
+    const calor=matiz==='reunion'||matiz==='alianza'||matiz==='apoyo'||matiz==='respiro';
+    const firme=matiz==='revancha'||matiz==='desafio'||matiz==='firme';
+    const pulsoVocal=verso?formante(136):null;
+    let lengua=.64, brisa=0;
     for (let i=0;i<x.length;i++) {
       const u=i/(x.length-1), arco=Math.sin(Math.PI*u);
       const abre=Math.min(1,u/ataque), cierra=Math.max(0,(u-final)/(1-final));
@@ -528,6 +542,12 @@
         tonica*=inv;
         tonica+=vibrato*arco*Math.sin(tau*i*ritmo/fs)+(responde?.09-.22*u:0);
         baja*=inv; alta*=inv; exhala*=inv*aireExtra;
+        // Mantener la frecuencia de los formantes entre consonantes en
+        // vez de saltar hasta cero. El timbre se abre con la última vocal.
+        lengua+=.011*(baja-lengua);
+        baja=.66*baja+.34*lengua;
+        tonica*=1+(calor?.032:firme?-.03:.012)*Math.sin(tau*u+acento+aireExtra*.21);
+        alta*=1+(calor?.067:firme?-.038:.016)*arco;
         boca=Math.min(1,.18+1.14*Math.sqrt(peso));
         abierto+=.004*(baja-abierto);
         if(i%400===0)labiosVoz[i/400]=Math.round(255*Math.max(0,Math.min(1,(1.01-abierto)*1.97)));
@@ -565,7 +585,13 @@
       x[i]=gesto*((.34+.66*boca)*(cuerpo+.56*luz)+.35*(1-boca)*nariz+.06*voz);
       if(verso){
         const claridad=brilloOral(i,2220+1.42*hz+185*alta,voz);
-        x[i]+=.29*gesto*boca*claridad;
+        // El soplo cecea menos si las frecuencias altas siguen la
+        // presión. La resonancia baja remata una respuesta cerrada.
+        brisa+=.084*(voz-brisa);
+        const pecho=pulsoVocal(i,207+hz*.61+141*lengua,brisa);
+        const abre=calor?.17:firme?.27:.22;
+        x[i]+=gesto*(abre*boca*claridad+(.46+.25*(1-boca))*pecho);
+        x[i]*=1.+.18*acento*(2*u-1)+.085*arco*Math.sin(3*Math.PI*u+apertura);
       }
       pico=Math.max(pico,Math.abs(x[i]));
     }

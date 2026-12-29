@@ -8,7 +8,7 @@ const w={localStorage:{}, matchMedia:()=>({matches:false})};
 new Function('window',leer('vendor/three'))(w);
 const T=w.THREE, board=new T.Scene(), K={games:{FZK:{pjCut:id=>id+'.png'}}};
 let imagenes=0, cache=0, retiradas=0, choque=0, fallo=false, cola=[], tomas=0;
-const compartidas=[];
+const compartidas=[],palmas=[];
 const p={st:{}, pl:[]};
 K.games._fz=()=>p;
 K.games.FZK.tone=f=>{if(f===1070)choque++;};
@@ -63,6 +63,16 @@ T.WebGLRenderer=class{
         }
         return obj.getObjectByName(lado+'Hand').getWorldPosition(p);
       };
+      for(const obj of scene.children.slice(3)){
+        if(obj.userData.flyer)continue;
+        for(const lado of ['Left','Right']){
+          const mano=obj.getObjectByName(lado+'Hand');
+          const q=mano.quaternion;
+          assert(Math.abs(1-Math.hypot(q.x,q.y,q.z,q.w))<.00001);
+          assert(mano.scale.equals(new T.Vector3(1,1,1)));
+          if(Math.abs(q.x)+Math.abs(q.y)+Math.abs(q.z)>.001)palmas.push(2*Math.acos(Math.min(1,Math.abs(q.w))));
+        }
+      }
       const x=extremo(a,'Left'),y=extremo(b,'Right');
       if(c)compartidas.push(x.distanceTo(extremo(c,'Right')),y.distanceTo(extremo(c,'Left')));
       else compartidas.push(x.distanceTo(y));
@@ -189,7 +199,7 @@ for(const [n,inicio] of [[3,0],[3,1],[2,2]]){
   for(const interrupcion of [false,true]){
     const antes=imagenes,puntos=compartidas.length;
     abrir(n,inicio);fallo=interrupcion;
-    const tiempos=fallo?[623]:[605,710,881,1032];
+    const tiempos=fallo?[623]:[605,654,704,754,804,854,904,954,1004,1054];
     for(const t of tiempos)paso(t);
     assert.equal(imagenes,antes+(fallo?0:tiempos.length));
     assert.equal(compartidas.length-puntos,(n-1)*tiempos.length);
@@ -200,3 +210,6 @@ for(const [n,inicio] of [[3,0],[3,1],[2,2]]){
 }
 assert.equal(cache,1);
 console.log('Celebraciones en pareja, trío y dos dragones, saludo, empate, salto, movimiento reducido y restauración de la escena correctos.');
+
+assert(palmas.length>65&&Math.max(...palmas)<.23);
+console.log(palmas.length+' comprobaciones de giro de muñeca, ángulo máximo '+(Math.max(...palmas)*180/Math.PI).toFixed(2)+' grados.');
