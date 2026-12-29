@@ -157,6 +157,7 @@ function costuras(id,{g,mixer,acts,rest,relax,victorias,ranges}) {
   excesos+=total;
   console.log(id,muestras,total,fallos[1]+fallos[2],mayor.toFixed(5));
   if(id==='tengu')assert.equal(total,0);
+  if(!control && id==='geisha')assert(total<=400,'mangas y bajo de Geisha');
 }
 (async()=>{
  for(const k of completa||control ? ids : ids.slice(0,2)){
