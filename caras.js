@@ -415,8 +415,8 @@
               (1 - sm(ancho ? 1.34 : 1.09, ancho ? 2.01 : 1.77, Math.abs(b)))
             : 1 - sm(1.05, 1.95, e));
           const Fb = plano * (1 - sm(.9, 1.7, Math.abs(a))) * sm(.9, 1.4, b) * (1 - sm(2.6, 3.3, b)), kin = cl((a + 1) / 2, 0, 1), kout = 1 - kin;
-          // El cierre alcanza también el blanco exterior del ojo sin
-          // ampliar la zona que se mueve al reír ni arrastrar las mejillas.
+          // El cierre debe alcanzar también el blanco exterior del ojo,
+          // sin tocar ni la parte del hocico que sobresale ni las mejillas.
           const cierre = ancho ? margen * (1 - sm(.87, 1.3, Math.abs(z) / profundidad)) *
             (1 - sm(1.55, 1.96, Math.abs(a))) * (1 - sm(1.51, 2.06, Math.abs(b))) : F;
           if (ojo && plano > 0) {
@@ -433,13 +433,22 @@
             const y0 = (mk0 ? -.32 + .16 * Math.min(1, a*a) : -.38) * ry;
             put(0, i, 0, (y0 + (w - y0) * .03 - w) * cierre * low, f);
           }
-          if (F > 0) {
+          if (pupila && cierre>0) {
+            // Fiesta. Una sola curva para el arco de risa y la pestaña
+            // del guiño. No comprimir medio iris sobre el párpado inferior.
+            // El centro se eleva, los extremos conservan el apoyo en la sien.
+            const arco = (.06 - .25*Math.min(1,a*a)) * ry;
+            const borde = 1 - (pomulo ? (1-pomulo)*sm(1.07,1.68,-b) : 0);
+            put(1,i,0,(arco-w)*cierre*borde*.963,f);
+          } else if (!pupila && F>0) {
             // ojos felices ^ ^: el párpado de arriba baja hasta la línea y1 y el de abajo sube. En ojos altos marcados con «alto» en caras.json (el dragoncito) la línea va más abajo para que el de abajo no suba de más,
             // y bajo el borde del ojo la piel sube lo mismo que el borde, no más (si no, se arma un bulto que tapa medio ojo).
             const asp = cl(ry / rx, 1, 1.8), tl = d.alto && asp > 1.15 ? Math.min(1, (asp - 1.1) * 4) : 0, y1 = -.05 * ry - .45 * tl * ry + (.42 - .17 * tl) * ry * (1 - cl(a * a, 0, 1)), rim = -ry * Math.sqrt(Math.max(.15, 1 - a * a)), wl = tl && w < y1 ? Math.min(y1, Math.max(w, rim)) : w;
             let Fl = w < y1 && tl ? F * (1 - tl + tl * (1 - sm(1, 1.45, e))) : F;
             if (pomulo) Fl *= 1 - sm(-.07,1.14,-b) * (1 - pomulo + .22*sm(.57,1.29,Math.abs(a)));
             put(1, i, 0, (y1 + (wl - y1) * .05 - wl) * Fl * low + (b < -.6 ? .12 * ry * Fl * (1 - tl) : 0), f);
+          }
+          if (F>0) {
             if (b > -.25) { put(2, i, 0, -(w + .25 * ry) * .62 * (.25 + .75 * kout) * F, f); put(3, i, 0, -(w + .25 * ry) * .66 * (.25 + .75 * kin) * F, f); }
             const Fw = plano * (1 - sm(1.1, 2.1, e)); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
           if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb * (d.alto ? .5 : 1), f); } }
@@ -464,7 +473,10 @@
           const labio = mk0 ? (1 - sm(.7, 1.2, Math.abs(z) / r)) * (1 - sm(.24, 1.02, b)) : 1;
           const F = labio * (1 - sm(1.15, 2.3, Math.hypot(a * .85, b))) * (f.up ? 1 - sm(f.up * .4, f.up, b) : 1), aa = cl(a * a, 0, 1.3);
           if (F > 0) {
-            put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f);
+            // Comisuras suaves con extremos redondos. En un hocico corto
+            // se conserva el arco central y su contacto con el labio.
+            const curva = mk0 ? sm(.09,1.18,Math.abs(a)) : aa;
+            put(5,i,u*(mk0 ? .049 : .07)*F,((mk0 ? .41 : .34)*r*f.w0*curva - .04*r)*F,f);
             if (!cierreBoca) put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f);
           }
           if (cierreBoca) {
@@ -662,12 +674,16 @@
         for (const cheek of F.blush) {
           cheek.visible = blush > .01;
           const lado=cheek===F.blush[0]?1:-1;
-          cheek.material.opacity = blush*(1+lado*(matiz?.x||0));
+          // El pómulo se ilumina del lado del gesto, sin mover la
+          // rejilla ni proyectar rubor fuera de la cara.
+          const guino=matiz?.guino||0;
+          cheek.material.opacity = blush*(1+lado*((matiz?.x||0)+.18*guino));
           if(cheek.visible){
             // La misma rejilla bajo el ojo. No cambia el contorno de la
             // mejilla ni se añade ninguna lámina delante del hocico.
             const luz=matiz?.luz||0;
-            cheek.material.color.setRGB(1, (matiz?.calor ? .89 : 1)+.18*luz, 1-.36*luz);
+            const calor=sm(.01,.27,matiz?.calor||0);
+            cheek.material.color.setRGB(1, 1-.17*calor+.21*luz, 1-.30*luz);
           }
         }
       } else on(F.blush, has('blush'));
@@ -804,17 +820,16 @@
         .replace('#include <morphtarget_vertex>', `
           #include <morphtarget_vertex>
           #ifdef USE_MORPHTARGETS
-            // El guiño usa las dos curvas existentes del ojo, sólo en la
-            // mitad de la cara elegida. El otro párpado mantiene la mirada.
             float ladoFz = sign(fzIris.z);
             float gestoFz = ladoFz * uFzGuino.x;
+            // El guiño aprovecha el arco completo de la risa de un lado.
             if (gestoFz > .002) transformed += getMorph(gl_VertexID, 1, 0).xyz * gestoFz;
             if (ladoFz * uFzGuino.y > .002) transformed += getMorph(gl_VertexID, 4, 0).xyz * (ladoFz*uFzGuino.y);
           #endif
         `);
       sh.fragmentShader = 'uniform vec2 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
-          if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
+          if (abs(vFzIris.z) > .74) {
             vec2 q = vFzIris.xy;
             vec2 p = q - uFzOjo.xy;
             p.x-=sign(vFzIris.z)*uFzAnimo.y;
@@ -866,10 +881,10 @@
             // quedaba blanco o rojo bajo las pestañas. Usar la tinta de
             // la propia córnea hasta recuperar la apertura.
             float guinoFz = sign(vFzIris.z)*uFzGuino.x;
-            float cerradoFz = smoothstep(.35,.66,guinoFz);
-            float lineaFz = 1.-smoothstep(.98,1.26,length(q));
-            vec3 peloFz = vec3(.028,.014,.026)+.014*uFzTono;
-            outgoingLight = mix(outgoingLight,tinta,borde*uFzOjo.z*(1.-cerradoFz));
+            float cerradoFz = max(1.-uFzOjo.z,smoothstep(.33,.66,guinoFz));
+            float lineaFz = (1.-smoothstep(.98,1.30,length(q*vec2(.94,1.18))))*smoothstep(.74,.94,abs(vFzIris.z));
+            vec3 peloFz = vec3(.027,.013,.026)+.015*uFzTono;
+            outgoingLight = mix(outgoingLight,tinta,borde);
             outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
           }
           #include <opaque_fragment>`);
@@ -1054,13 +1069,13 @@
   };
   // Un estado por copia de la ficha. El azar local tampoco consume tiradas
   // del tablero y la secuencia solo cambia al comenzar otra reacción.
-  // Tiempo del guiño de complicidad y amplitud. En las caras más
+  // Tiempo del acento y predisposición al guiño. En las caras más
   // solemnes sólo se levanta la ceja del lado contrario.
   const complicidad={
-    neko:[.38,1], kitsune:[.50,1], kappa:[.41,.86], kodama:[.56,.72],
+    neko:[.38,1], kitsune:[.50,.92], kappa:[.41,.86], kodama:[.56,.72],
     inoshishi:[.32,.43], komaa:[.36,.55], komaun:[.55,.32], ryu:[.61,.33],
     geisha:[.57,.72], samurai:[.49,.13], zumian:[.44,.55], raijin:[.33,.49],
-    fenix:[.46,.52], grulla:[.62,.19], tengu:[.43,.46]
+    fenix:[.46,.83], grulla:[.62,.19], tengu:[.43,.75]
   };
   function matizar(id,semilla) {
     const perfil=miradaViva[id];
@@ -1070,8 +1085,9 @@
     const variar=()=>((sem=(Math.imul(sem,1664525)+1013904223)>>>0)/4294967296);
     const firma=complicidad[id];
     let anterior='',edad=0,lado=1,energia=1,pausa=2+variar()*3,gesto=0;
-    const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0};
-    return (dt,cur,r,cerca,libre,habla)=>{
+    let concede=false, descanso=0, desfase=0, estreno=true;
+    const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0,guino:0,ceja:0,sonrisa:0};
+    return (dt,cur,r,cerca,libre,habla,frase)=>{
       const gana=cur==='happy'||cur==='smile'||cur==='win'||cur==='ilusion';
       const pena=cur==='sad'||cur==='cry';
       const atento=cur==='focus'||cur==='angry'||cur==='effort';
@@ -1085,9 +1101,14 @@
         lado=variar()>.5?1:-1;
         energia=.8+.2*variar();
         pausa=2+3.6*variar();
+        // Un gesto por reacción. Si se repite enseguida contesta con la
+        // ceja. Los personajes serenos conservan los dos ojos atentos.
+        concede=firma && firma[1]>.60 && descanso<=0 &&
+          ((estreno && cur==='win') || variar()<firma[1]);
+        desfase=(variar()-.5)*.065;
       }
       gesto=entrega?r.fase||0:0;
-      edad+=dt;
+      edad+=dt;descanso-=dt;
       const t=entrega && Number.isFinite(r.fase) ? r.fase*(.9+.1*ritmo) : edad*ritmo;
       const acento=sm(.01,.13,t)-sm(.14,.34,t);
       const eco=sm(.14,.36,t)-sm(.41,.68,t);
@@ -1097,14 +1118,14 @@
       const penaCara=triste?(entrega?r.pena||0:r?.consuelo||eco+.53*suspiro):0;
       const gozo=triste ? 0 : entrega ? r.sonrisa||0 : r?.risa||((gana||cerca) ? .63*eco+.78*suspiro : 0);
       const ve=entrega?r.sorpresa:acento;
-      let x=0,y=0,parpado=0,calor=0,foco=0,luz=0;
+      let x=0,y=0,parpado=0,calor=0,foco=0,luz=0,sonrisa=0;
       if(evento){
         if(triste) {
           // La moneda cae. Primero la sigue, luego mira un instante hacia
           // un lado, toma aire y vuelve a buscar al otro jugador.
           x=lado*.093*eco;
           y=.07*ve-.112*penaCara+.073*suspiro;
-          parpado=.18*penaCara+.19*eco;
+          parpado=.08*penaCara+.10*eco;
           calor=.12*ve+.13*penaCara;
           foco=-.079*ve+.091*penaCara;
           luz=-penaCara;
@@ -1121,6 +1142,7 @@
           foco=.13*ve+.075*gozo-(objeto?.09:0)*eco;
           calor=gozo*(r?.sello ? .39 : .31)+.06*eco;
           parpado=(objeto?.145:.105)*suspiro;
+          sonrisa=.18*eco+.38*suspiro;
           luz=.67*ve+.74*gozo;
         }
       }else if(libre&&!habla){
@@ -1132,25 +1154,49 @@
           const busca=sm(0,.07,u)-sm(.30,.52,u);
           x=lado*.097*busca;
           y=.034*busca-.032*(sm(.16,.21,u)-sm(.25,.46,u));
-          foco=.056*busca;
+          foco=.086*busca;
+          // Tras encontrar algo con la vista tarda un poco en sonreír.
+          sonrisa=.38*(sm(.16,.36,u)-sm(.43,.72,u));
+          calor=.24*sonrisa;
+          parpado=.11*(sm(.29,.38,u)-sm(.39,.58,u));
           if(u>.72){pausa=2.1+4.2*variar();lado=variar()<.41?lado:-lado;}
         }
       }
       // Reservado para victorias, encuentros y alianzas. La pérdida,
       // el susto o un rival interrumpen el gesto con una salida corta.
-      const guino=firma && !triste && !testigo && !r?.desafio &&
+      const amable=firma && !triste && !testigo && !r?.desafio &&
         (evento==='sello'||evento==='saludo'||evento==='gana'||r?.pacto>.2);
-      const fase=guino ? t-firma[0] : -1;
-      const cierra=guino ? firma[1]*(sm(-.107,0,fase)-sm(.052,.218,fase)) : 0;
+      // Reloj local independiente del premio. Un cuadro sostenido durante
+      // una elección no puede dejar un párpado entrecerrado indefinidamente.
+      const fase=amable ? edad*ritmo-firma[0]-desfase : -1;
+      const ceja=amable ? sm(-.22,-.01,fase)-sm(.12,.36,fase) : 0;
+      // El esfuerzo llega a la ceja con la primera sílaba. El color de
+      // la mejilla y la mirada duran lo que tarda en expirar la frase.
+      const vocal=frase?.eco||0;
+      const silaba=frase?.acento||0;
+      if(habla)concede=false;
+      if(vocal>.001 || silaba>.001){
+        calor+=.22*vocal;
+        if(!triste && !atento && !entrega){
+          y+=.08*silaba-.03*vocal;
+          foco+=.07*silaba;
+          luz+=.33*vocal;
+          sonrisa+=.30*vocal;
+        }
+      }
+      const cierra=concede && amable ? sm(-.087,-.021,fase)-sm(.066,.184,fase) : 0;
       const k=1-Math.exp(-dt*ritmo*22);
-      m.guino=guino && fase>=-.107 ? lado*cierra : (m.guino||0)*(1-k);
-      m.ceja=guino ? -lado*.19*cierra : (m.ceja||0)*(1-k)-lado*k*.12*acento*(atento||sorpresa?1:0);
+      if(cierra>.5){descanso=1.6;estreno=false;}
+      m.guino=concede && amable && fase>=-.087 ? lado*cierra : m.guino*(1-k);
+      const levanta=.22*silaba+ceja*(concede?.17:.23)+.15*acento*(atento||sorpresa?1:0)+.12*sonrisa;
+      m.ceja+=(-lado*levanta-m.ceja)*k;
+      m.sonrisa+=(sonrisa*tono*fuerza-m.sonrisa)*(1-Math.exp(-dt*ritmo*11));
       m.x+=(x*fuerza*curiosidad-m.x)*k;m.y+=(y*fuerza*curiosidad-m.y)*k;
       m.foco+=(foco*fuerza-m.foco)*k;
       m.mirada+=((entrega&&r.objeto ? .031*gozo*fuerza : 0)-m.mirada)*k;
       m.luz+=(luz*fuerza-m.luz)*k;
       m.parpado+=(parpado*cierre*fuerza-m.parpado)*k;
-      m.calor+=(calor*tono*fuerza-m.calor)*(1-Math.exp(-dt*ritmo*(calor>m.calor?8:3.7)));
+      m.calor+=(Math.min(.44,calor*tono*fuerza)-m.calor)*(1-Math.exp(-dt*ritmo*(calor>m.calor?8:3.7)));
       return m;
     };
   }
@@ -1254,7 +1300,7 @@
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
         set: (n, secs) => { movimiento = null; if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
-        tick: (dt, auto, mirada) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
+        tick: (dt, auto, mirada) => { const now = performance.now(); dt = cl((now - last) / 1000, 0, .1); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           // El dado suspendido atrae la atención, sin la gota de sudor de
           // un susto. Abrir los ojos primero y luego sonreír. Si el jugador
           // tarda en saltar, recuperar el parpadeo en lugar de quedar fijo.
@@ -1763,18 +1809,26 @@
             WT[jaw] *= perfil[3];
           }
           const emocion=suave&&sentir&&sentir(dt,cur,recibo,encuentro||saludo,
-            !turno&&!reto&&!pausa&&!paso&&!ruta&&!mirada?.giro&&!dado&&cur==='idle',opening!=null);
+            !turno&&!reto&&!pausa&&!paso&&!ruta&&!mirada?.giro&&!dado&&cur==='idle',opening!=null,frase);
           if(emocion){
             if(!CL&&cur!=='sleep'&&cur!=='hurt'&&cur!=='cry'){
               WT[0]+=emocion.parpado*(1-WT[0])*(1-WT[1]);
               adelanto+=emocion.x; alturaVista+=emocion.y;
+            }
+            if(d.mouth && !reto && opening==null && neutral && !recibo?.pena && !saludo?.consuelo){
+              WT[5]=Math.max(WT[5],emocion.sonrisa);
             }
           }
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0;
           // Un golpe o una risa en pleno parpadeo no debe reabrir los ojos
           // un solo cuadro. El párpado termina el recorrido y cede al gesto.
-          const libre = WT[0] < .5 && WT[1] < .5 && (!suave || WT[4] < .21);
+          // La sonrisa y el asombro pueden durar la espera de otro jugador.
+          // Tras el acento inicial, el parpadeo recupera su ritmo. El guiño
+          // sólo toma un párpado cuando no se está cerrando el otro.
+          const largo = emocion && now > blinkAt + 630 && cur!=='cry' && cur!=='dizzy';
+          const libre = WT[0]<.5 && Math.abs(emocion?.guino||0)<=.01 &&
+            (largo || (WT[1]<.5 && (!suave || WT[4]<.21)));
           if (!CL && (libre || (suave && blinkT >= 0))) {
             if (blinkT < 0 && now > blinkAt) blinkT = now;
             if (blinkT >= 0) {
@@ -1857,12 +1911,15 @@
             const foco = suave ? cl(.089*W[4] + .056*W[1] - .078*W[3]+(emocion?.foco||0),-.144,.15) : 0;
             // Sumar hasta el cierre natural y liberar espacio al parpadear.
             const margen=room*Math.max(0,1-W[1]*recoger-.52*(W[2]+W[3]));
-            pupila.guino.value.set((emocion?.guino||0)*margen,(emocion?.ceja||0)*margen);
+            // Completar el cierre del guiño tras descontar la recogida
+            // de ambos párpados. El otro ojo permanece libre para mirar.
+            const guino=blinkT<0 ? emocion?.guino||0 : 0;
+            pupila.guino.value.set(guino*margen,(emocion?.ceja||0)*margen);
             pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);
             pupila.foco.value += (foco-pupila.foco.value) * k;
             o.x += (x-o.x) * reaccion;
             o.y += (y-o.y) * reaccion;
-            o.z = 1-sm(.47,.90,Math.max(lid, W[1]));
+            o.z = 1-sm(.44,.80,Math.max(parpado, W[1]*recoger));
             const mat=pupila.expresion.value;
             const risaOjo=matiz?Math.max(W[1],.64*W[5],marca.risa):0;
             const penaOjo=matiz?Math.max(W[2],marca.pena):0;
