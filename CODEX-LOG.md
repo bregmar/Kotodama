@@ -74,6 +74,12 @@ El suelo de madera y la cortina recuperan su textura en penumbra. Se corrigió l
 
 Comparación WebGL de los diez cierres en la misma posición de cámara. Pruebas del álbum familiar, los coros, recuerdos de pareja y montaje de las escenas. Pendiente revisar los encuadres con el televisor y probar la navegación con un mando físico.
 
+## 2026-12-29 · [PR #928](https://github.com/bregmar/Kotodama/pull/928) · Fiesta · Rostro, manos y acentos de voz
+
+Buda ya reacciona con la cara y Tengu, Grulla, Kappa, Fénix e Inoshishi articulan sus picos y hocicos. Quince miradas reciben guiños y cejas independientes. La mano libre acompaña las sílabas, los pies se relevan de forma progresiva y Hakuryū acusa el énfasis en la cabeza y los bigotes. Dos entonaciones de las interjecciones de 18 personajes, 20 sílabas propias de Tanuki y sincronía de su bienvenida con el sonido de salida. Sin cambiar las grabaciones ni añadir música.
+
+Se midieron seis mandíbulas sobre los modelos, 31.066 aristas de las manos, 102 articulaciones y los 40 eslabones de Hakuryū. Pasaron 936 gestos de voz, 19 pruebas de sincronización y 126 recorridos en pendiente. Hay muestras de audio y capturas en `docs/revision/fiesta-interpretes457`. Queda escuchar la mezcla y comprobar encuadres, tacto, mandos y rendimiento de sesiones largas en Safari y la app instalada en iPhone e iPad físicos.
+
 ## 2026-12-29 · [PR #913](https://github.com/bregmar/Kotodama/pull/913) · Fiesta · Carpas al viento, una carrera de colina en colina
 
 Añade una carrera de dos a cuatro participantes con cometas japonesas. Un botón controla el impulso de bajada y el despegue. Once colinas, cadenas de aterrizajes, demostración y marcador propio.

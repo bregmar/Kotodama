@@ -862,7 +862,7 @@
             tinta+=lunaFz*(vec3(.72,.36,.07)*albaFz+vec3(.11,.23,.64)*sombraFz);
             tinta*=1.-.35*uFzAnimo.z*smoothstep(.09,.66,q.y);
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
-            float abiertoFz = 1. - smoothstep(.29,.61,sign(vFzIris.z)*uFzGuino.x);
+            float abiertoFz = 1. - smoothstep(.52,.84,sign(vFzIris.z)*uFzGuino.x);
             outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z * abiertoFz);
           }
           #include <opaque_fragment>`);
@@ -1050,7 +1050,7 @@
   // Tiempo del guiño de complicidad y amplitud. En las caras más
   // solemnes sólo se levanta la ceja del lado contrario.
   const complicidad={
-    neko:[.38,.85], kitsune:[.50,.82], kappa:[.41,.74], kodama:[.56,.66],
+    neko:[.38,1], kitsune:[.50,1], kappa:[.41,.86], kodama:[.56,.72],
     inoshishi:[.32,.43], komaa:[.36,.55], komaun:[.55,.32], ryu:[.61,.33],
     geisha:[.57,.72], samurai:[.49,.13], zumian:[.44,.55], raijin:[.33,.49],
     fenix:[.46,.52], grulla:[.62,.19], tengu:[.43,.46]
