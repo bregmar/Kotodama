@@ -33,3 +33,20 @@ node tools/fiesta-arcade462.js
 ```
 
 Se pueden desactivar los primeros planos con `localStorage.kFzPlano='0'` antes de entrar al minijuego. El ajuste de movimiento reducido conserva el cambio de expresión sin los rebotes. Falta contrastar la legibilidad con la familia y comprobar el rendimiento en un dispositivo físico.
+
+## También en el tablero
+
+La tarjeta de cada jugador tenía una foto fija. Al recibir una o dos fichas o perder tres, la expresión del modelo dependía del reposo del peón y de una ventana de 1,07 segundos. En el Templo de Oro también se descubrió que la regla global de la animación del sello de la portada dejaba invisible el contador de sellos del marcador.
+
+- En `fiesta.js` ahora el dado normal y bajo mantienen sonrisa o decepción al comenzar a andar. Un personaje que siga en movimiento al recibir fichas puede completar la reacción facial sin esperar a detenerse. También se registran las transferencias, el turno, las compras, los sellos y el regreso del podio. Se respetan los gestos de Hakuryū.
+- En `fiesta-minis.js` y `games.css`, los primeros planos sustituyen las fotos fijas una vez descargadas las seis poses de cada jugador. Las recompensas y pérdidas duran entre 2,08 y 2,72 segundos de juego. El vecino responde con una breve demora. Se aprovechan el reloj y las cuatro esquinas existentes. Los sellos vuelven a verse y el puesto se dibuja por encima del retrato. El viaje de Shibuya sigue usando su dibujo de píxeles.
+- `tools/fiesta-rostros-mesa463.js` simula 25 rondas de señales por personaje a 30, 60 y 120 Hz, con y sin movimiento reducido. Son 108 comprobaciones de secuencias, prioridades y liberación. Se ejecuta con `node tools/fiesta-rostros-mesa463.js`.
+
+### Cuatro esquinas en Kinkaku-ji
+
+La comparación usa el tablero real de Chromium con la cámara fija de la herramienta de capturas. Las imágenes comprueban las cuatro tarjetas al ganar dos fichas Sora y perder tres Hana. El encuadre del tablero no permite juzgar el gesto del modelo en estas capturas.
+
+| Tamaño | Antes | Después |
+| --- | --- | --- |
+| 390 × 844 | ![Antes](premio-antes-390.jpg) | ![Después](premio-despues-390.jpg) |
+| 1180 × 820 | ![Antes](premio-antes-1180.jpg) | ![Después](premio-despues-1180.jpg) |
