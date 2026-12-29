@@ -12,7 +12,7 @@ def html():
     s = s.replace('manifest.json', 'fiesta-japon.webmanifest').replace('Cargando tu aventura…', 'Preparando la fiesta…')
     s = s.replace('</head>', '<link rel="stylesheet" href="fiesta-japon.css">\n</head>', 1)
     s = s.replace('<script src="guard.js">', '<script src="fiesta-japon-ini.js"></script>\n<script src="guard.js">', 1)
-    s = s.replace('</body>', '<script src="fiesta-japon-en.js"></script>\n<script src="fiesta-japon.js"></script>\n</body>')
+    s = s.replace('</body>', '<script src="fiesta-japon.js"></script>\n</body>')
     s = re.sub(r'\n(<!--.*?-->)?\s*\n+', '\n', s)
     return s.replace('<head>', '<head>\n<!-- Generado por tools/hacer-fiesta-japon.py. No editar a mano. -->', 1)
 if __name__ == '__main__':

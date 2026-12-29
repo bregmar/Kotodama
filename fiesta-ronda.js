@@ -16,7 +16,7 @@ const kan = (n) => n <= 0 ? '〇' : n < 10 ? KN[n] : (n >= 20 ? KN[Math.floor(n 
 // Soltar además la promesa resuelta para no retener una segunda referencia.
 const buf=new Map(), load=new Map();
 const get=k=>{
-  if(K.VOZ?.off?.() || document.hidden)return null;
+  if(window.KFJ?.en || K.VOZ?.off?.() || document.hidden)return null; // la grabación dice «¡Ronda N!» en español
   const a=ac();
   if(!a)return null;
   if(buf.has(k))return Promise.resolve(buf.get(k));

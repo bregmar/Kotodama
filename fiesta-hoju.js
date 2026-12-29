@@ -82,7 +82,7 @@
     try { st.burst(at.clone(), [J.c, J.c2, '#ffffff', '#ffd45a'], 40, { spd: 4, size: .5 }); } catch (e) { }
     const card = document.createElement('div'); card.className = 'hj-card'; card.style.setProperty('--hc', J.c); card.style.setProperty('--hc2', J.c2);
     card.innerHTML = `<div class="hj-k">${J.k}</div><div class="hj-tx"><small>宝珠 · Esfera misteriosa</small><h3>${esc(J.n)} <span>${esc(J.jp)}</span></h3><p class="hj-story">${esc(J.h)}</p><p class="hj-mean"><b>${J.k}</b> ${esc(J.d)}</p><p class="hj-sub">Termina la Fiesta para guardarla en tu vitrina.</p></div><button class="btn" id="hjok">Seguir</button>`;
-    (document.querySelector('#fzov') || document.body).appendChild(card); requestAnimationFrame(() => card.classList.add('on')); try { K.speak && K.speak(J.h, 'es'); } catch (e) { }
+    (document.querySelector('#fzov') || document.body).appendChild(card); requestAnimationFrame(() => card.classList.add('on')); try { if (K.games && K.games.FZ_NARRA && K.games.FZ_NARRA()) K.speak && K.speak(J.h, 'es'); } catch (e) { }
     await new Promise(res => { const b = card.querySelector('#hjok'); b.onclick = () => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) { } res(); }; });
     card.classList.remove('on'); setTimeout(() => card.remove(), 400);
     const from = m.position.clone(), to = p.obj.position.clone().add(new TH.Vector3(0, .8, 0)), t1 = performance.now();
@@ -184,7 +184,7 @@
   const say = (ov, text, lastOne) => new Promise(res => { let box = ov.querySelector('.hj-say'); if (!box) { box = document.createElement('div'); box.className = 'hj-say'; box.innerHTML = '<img src="img/fiesta/pj-busto/hakuryu.webp" alt=""><div class="hj-nm">白龍 <b>HAKURYŪ</b></div><p></p><button class="btn hj-next">Seguir</button>'; ov.appendChild(box); }
     const pE = box.querySelector('p'), b = box.querySelector('.hj-next'); b.textContent = lastOne ? '¡Gracias!' : 'Seguir'; pE.textContent = ''; let n = 0, done = false;
     const iv = setInterval(() => { if (window.kPause?.paused) return; n += 2; pE.textContent = text.slice(0, n); if (n % 6 === 0) tone(330 + Math.random() * 60, 0, .05, 'triangle', .02); if (n >= text.length) { clearInterval(iv); done = true; } }, 28);
-    try { K.speak && K.speak(text, 'es'); } catch (e) { }
+    try { if (K.games && K.games.FZ_NARRA && K.games.FZ_NARRA()) K.speak && K.speak(text, 'es'); } catch (e) { }
     b.onclick = () => { if (!done) { clearInterval(iv); pE.textContent = text; done = true; return; } try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) { } res(); }; });
   const fanfare = () => { [[523, 0], [659, .12], [784, .24], [1047, .4], [988, .62], [1047, .74], [1319, .9]].forEach(([f, t]) => { tone(f, t, .5, 'triangle', .07); tone(f / 2, t, .6, 'sine', .05); }); };
   const unlockCard = (ov, name) => new Promise(res => { const c = document.createElement('div'); c.className = 'hj-unl';
