@@ -1536,7 +1536,7 @@ class Stage {
     this.lk?.reposo?.();
     // A veces el juego ya devolvió el tablero, pero quedan escenas de
     // sus fases anteriores durante 32–400 ms. No solaparlas con el estudio.
-    if (this.retiros.size) {
+    if (this.retiros?.size) {
       for (const [sc,timer] of this.retiros) {
         clearTimeout(timer);
         this.retiros.delete(sc);
@@ -1544,7 +1544,7 @@ class Stage {
       }
       this.r.renderLists?.dispose();
     }
-    depurarTablero(this,tablero);
+    if (this.descartes?.size) depurarTablero(this,tablero);
     if(presion&&!this.ahorro&&localStorage.kFzMargen!=='0'){
       this.panelPodio=null;
       try{this.aligerar(this.recuperado?'imagen':'ritmo');}
