@@ -187,6 +187,10 @@ function abrir(A,c){
   const previo={pos:o.position.clone(),rot:o.quaternion.clone(),padre:o.parent,ver:o.visible,
     orb:st.orbOn,mons:st.mons,dof:st.dofOff,last:st._last,cam:st.camP.clone(),dest:st.camT.clone(),at:st.camAt.clone()};
   const pts=Array.from({length:13},(_,j)=>{const x=-11+22*j/12;return new T.Vector3(x,.15,1.6*Math.cos(x*.58));});
+  // Después del primer rocío los ciervos doblan la hierba hacia el
+  // estanque. Las doce posiciones lógicas no se renumeran. Mover las
+  // coordenadas antes de hornear las losas mantiene unido el camino.
+  if(id==='nara')G.FZ_BOSQUES.nara.sendero?.(pts,c);
   const marco=document.createElement('div');
   marco.className='ar-ov fzz';
   marco.innerHTML='<div class="fzz-titulo"><small></small><b></b><span></span></div><div class="fzz-pie"><strong></strong><div></div></div>';
@@ -214,7 +218,7 @@ function abrir(A,c){
   function reloj(_,dt){
     if(cerrado||st.s!==s)return;
     if(!quieto)t+=Math.min(.07,dt||0);
-    arte.animar(t,hasta/12,op,c);
+    arte.animar(t,hasta/12,op,c,!dado);
     if(!dado)vista(hasta);
   }
   function cerrar(){

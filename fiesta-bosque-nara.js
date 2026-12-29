@@ -100,11 +100,36 @@ function ciervo(T,datos,indice){
       #include <opaque_fragment>`);
   };
   const objeto=new T.Mesh(datos.geo,m);
+  objeto.name='Ciervo del trébol';
   const x=indice?6.65:-6.1, escala=indice?6.95:7.11;
   objeto.position.set(x,indice?-2.0:-2.16,indice?-8.45:-7.66);
   objeto.rotation.y=indice?-.09:.54;
   objeto.scale.setScalar(escala);
-  return {objeto,mirar(t,hacia){
+  return {objeto,mirar(t,hacia,manada){
+    if(manada){
+      // La hierba alta oculta los apoyos. El hombro asciende al impulsar
+      // la zancada y el cuello compensa, con retraso en las orejas.
+      const u=suave((t-.22*indice)/5.75);
+      const paso=sin(PI*u);
+      const fase=u*10*PI+indice*.8;
+      const centro=indice===2?-.6:indice?5.45:-6.1;
+      objeto.position.x=centro+6.5*(u-.5);
+      objeto.position.z=-7.4+.42*paso-(indice===2?1.25:0);
+      objeto.position.y=(indice===2?-1.47:-2.16)+paso*.16*cos(fase);
+      objeto.rotation.y=.36+.83*paso-.41*indice*(1-paso);
+      const tam=indice===2?5.15:escala;
+      objeto.scale.setScalar(tam);
+      giro.value[0]=.39*Math.sin(.82*t+indice)-.24*paso;
+      giro.value[1]=.18+.18*cos(1.17*t+indice)+paso*.08*sin(fase-.35);
+      giro.value[2]=.13*cos(fase*.5)+.05*sin(t);
+      giro.value[3]=suave((cos(t*1.67+indice*2.65)-.975)/.021);
+      orejas.value[0]=.16*sin(fase-.69)*paso+.06*sin(1.83*t);
+      orejas.value[1]=-.13*sin(fase-.94)*paso+.09*cos(t);
+      orejas.value[2]=.14*cos(fase-.52)*paso;
+      orejas.value[3]=.14*cos(fase-.93)*paso;
+      objeto.scale.y*=1+.008*sin(2.15*t);
+      return;
+    }
     const h=t+indice*2.71;
     const baja=suave((cos(h*1.12)-.24)/.74);
     const resopla=sin(h*12.2)*suave((cos(h*1.12)-.72)/.22);
@@ -172,9 +197,10 @@ function nara({s,T,pts,ligero,st,piso}){
   // Se prestan la textura y la geometría que ya viven en el tablero.
   // Cada mirada tiene material propio y nunca entra en la lista del parque.
   const lista=G.FZ_CIERVO?.list?.find(d=>d.m?.parent&&d.g?.parent);
+  const manada=!!pts?.huellas;
   function pareja(datos){
     if(!datos?.geo||!vivo||st?.dead||(st?.s&&st.s!==s))return;
-    for(let j=0;j<2;j++){
+    for(let j=0;j<(manada&&!ligero?3:2);j++){
       const actor=ciervo(T,datos,j);
       ciervos.push(actor);grupo.add(actor.objeto);
     }
@@ -518,6 +544,19 @@ function nara({s,T,pts,ligero,st,piso}){
     seta(x+.52*h,-2.54,.53*h);
     if(x<0)seta(x-.47*h,-2.41,.32*h);
   }
+  if(manada){
+    // Huellas hendidas con borde de arcilla. No se superponen a las losas.
+    for(let j=0;j<13;j++){
+      const x=-11+j*1.78,z=-2.16+.31*sin(x*.63);
+      for(const lado of [-1,1]){
+        rejilla(4,10,(u,w)=>{
+          const a=tau*w,ancho=.13*(.81-.31*cos(a));
+          const xx=.29*cos(a)*u,zz=ancho*sin(a)*u+lado*(.14-.21*xx);
+          v(x+xx,.018+.022*u*u,z+zz,0x4a3222,0xd8a055,u*u);
+        });
+      }
+    }
+  }
   unir('Setas del musgo',material('base'));
 
   // Ocultación suave bajo los tallos y a lo largo de todo el jardín.
@@ -592,11 +631,21 @@ function nara({s,T,pts,ligero,st,piso}){
     });
     unir('Polen',polen);
   }
-  return {animar(t,progreso,op,c){
+  let cruce=0;
+  return {animar(t,progreso,op,c,enRuta=true){
     if(!vivo)return;
     reloj.value=t;brisa.value=op===1?1:0;
-    for(const actor of ciervos)actor.mirar(t,mezclar(-11,11,progreso));
+    if(!enRuta)cruce=t;
+    for(const actor of ciervos)actor.mirar(manada?t-cruce:t,mezclar(-11,11,progreso),manada);
   },cerrar(){vivo=false;ciervos.length=0;}};
 }
+nara.sendero=(pts,c)=>{
+  if(c.r!==1||c.total<3||typeof localStorage!=='undefined'&&localStorage.kFzManada==='0')return;
+  // Ambos caminos nacen en 3–5 y coinciden en 7–9. El destino que se
+  // guarda siempre coincide al reanudar o entrar en la tercera etapa.
+  pts.huellas=true;
+  pts[6].z+=1.42;
+  pts[6].x+=.14;
+};
 (G.FZ_BOSQUES ||= {}).nara=nara;
 })();
