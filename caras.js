@@ -862,8 +862,15 @@
             tinta+=lunaFz*(vec3(.72,.36,.07)*albaFz+vec3(.11,.23,.64)*sombraFz);
             tinta*=1.-.35*uFzAnimo.z*smoothstep(.09,.66,q.y);
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
-            float abiertoFz = 1. - smoothstep(.52,.84,sign(vFzIris.z)*uFzGuino.x);
-            outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z * abiertoFz);
+            // Al plegar el párpado, el brillo pintado de algunos GLB
+            // quedaba blanco o rojo bajo las pestañas. Usar la tinta de
+            // la propia córnea hasta recuperar la apertura.
+            float guinoFz = sign(vFzIris.z)*uFzGuino.x;
+            float cerradoFz = smoothstep(.35,.66,guinoFz);
+            float lineaFz = 1.-smoothstep(.98,1.26,length(q));
+            vec3 peloFz = vec3(.028,.014,.026)+.014*uFzTono;
+            outgoingLight = mix(outgoingLight,tinta,borde*uFzOjo.z*(1.-cerradoFz));
+            outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
           }
           #include <opaque_fragment>`);
     };
