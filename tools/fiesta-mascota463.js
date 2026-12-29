@@ -102,6 +102,8 @@ async function ciclo(j){
   const accion=['dado','blue','tienda'][k];
   assert(c.bono(s,0,accion,2,true));
   assert.match(c.pista(s,0),/Descansa hasta la ronda 12/);
+  st.ahorro=true;assert.match(c.pista(s,0),/fc-retrato/);
+  st.ahorro=false;assert.doesNotMatch(c.pista(s,0),/fc-retrato/);
   assert(!c.bono(s,0,accion,2,true));
   s.round=12;assert(c.bono(s,0,accion,2,true));assert.equal(c.pista(s,0),'');
   st.ahorro=true;muestra(st,.02);
