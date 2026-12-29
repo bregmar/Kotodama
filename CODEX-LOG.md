@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #938](https://github.com/bregmar/Kotodama/pull/938) · Publicación de Fiesta 2.52 (v456)
+
+Integré los PR #924 a #937 y sincronicé la versión en sw.js y version.json. Se suman El jardín de los ecos, tres expediciones de minería, cinco encuentros de tablero, los controles de invitados en Arcade y el álbum. La orientación común permite jugar al Daruma sin invertir la vista ni el trazo. Las 103 capturas y dos muestras de voz están en docs/revision, con los cambios y pruebas por rama en este registro.
+
+Pasaron las 161 comprobaciones de Fiesta. Verifiqué en Chromium el cambio de v455 a v456 conservando un dato local de prueba y la caché multimedia. Sin red se leyeron los 58 archivos modificados de código y estilos, se decodificaron dos voces y se abrió la aplicación en cuatro tamaños con 83 modalidades regulares y 35 de Arcade. La prueba de flujo de Kinkaku-ji se detalla en #932.
+
+Queda probar en iPad y iPhone físicos las 25 rondas con renderizado 3D, sonido, tacto y mandos, la transmisión a invitados por la red familiar y la dificultad de los nuevos retos con niños. Se mantiene la portada actual del RPG.
+
 ## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
 
 Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.
