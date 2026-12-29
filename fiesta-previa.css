@@ -568,3 +568,23 @@
 }
 .fz-mp-h:has(.fz-mp-mas:not([hidden])) span{font-size:clamp(17px,4.8vw,34px)}
 @media(max-height:500px),(max-width:500px){.fz-mp-tt:has(.fz-mp-mas:not([hidden])){top:-9px}}
+
+/* La misma consigna antes de empezar y durante la cuenta, sin cubrir el juego tras la salida. */
+.fz-gesto{
+  box-sizing:border-box;display:flex;align-items:stretch;justify-content:center;
+  color:#fffdf1;background:#183159;border:2px solid #301b47;border-radius:1.1em;
+  font:800 clamp(13px,1.95vh,18px)/1.15 system-ui,sans-serif;
+  text-shadow:none;text-align:center;box-shadow:0 3px 0 #28134133;
+}
+.fz-gesto>strong,.fz-gesto>span{
+  display:flex;align-items:center;justify-content:center;gap:.26em;flex:1;
+  min-height:2.25em;padding:.18em .52em;font-weight:800;border-radius:1em;
+}
+.fz-gesto>strong{background:linear-gradient(#fff4a8,#ffc449);color:#362040;box-shadow:inset 0 2px #fffac2}
+.fz-gesto .fzm-t:not(.fzm-alterna){font-size:.9em;padding:.2em .38em;white-space:nowrap}
+.fz-gesto .fzm-g{flex:none;width:1.56em;height:1.56em}
+.fz-gesto>span>.fzm-t{background:#f2fffa;color:#173655}
+.fz-mp-how .fz-gesto{margin:0 0 9px}
+.fz-salida>.fz-gesto{position:absolute;left:50%;top:116%;transform:translateX(-50%);
+  font-size:clamp(13px,2.55vh,22px);width:min(92vw,29em);box-shadow:0 3px #301b47,0 5px 8px #15052b44}
+.fz-salida.ya>.fz-gesto{display:none}

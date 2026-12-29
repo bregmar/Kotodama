@@ -395,7 +395,7 @@
         </header>
         <div class="fz-bando-copy">${html}</div>
       </section>`;
-    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">${estacion ? esc(estacion.nombre) : 'Cómo se juega'}</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
+    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">${estacion ? esc(estacion.nombre) : 'Cómo se juega'}</b>${G.FZ_PRIMER_GESTO?.(M) || ''}${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
     const controls = () => bands && !G.FZ_GPFAM?.() ? '<b>Ejemplo de juego</b>' : G.FZ_COMO_CONTROLES ? G.FZ_COMO_CONTROLES(M) : '';
     const refresh = () => {
       const how = o.querySelector('.fz-mp-how'), top = how.scrollTop;

@@ -25,6 +25,10 @@ for(const n of [2,3,4]){
 }
 const mixto=jugar(4,(p,i)=>i===1?perfecto(p):i===2?true:i===3?fraccion(p.x)<.48:false);
 assert.equal(mixto.o[0],1);
+for(const [k,i] of mixto.o.entries()){
+  const p=mixto.s.pl[i];
+  assert.equal(mixto.o.marcas[k],p.fin?p.fin.toFixed(2).replace('.',',')+' s':Math.floor(p.x)+' m');
+}
 assert(mixto.o.sc.every((x,i,a)=>Number.isFinite(x)&&(!i||a[i-1]>=x)));
 const tiempos=[0,1,2].map(lvl=>{
   let v=0;

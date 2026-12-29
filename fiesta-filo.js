@@ -62,7 +62,7 @@
   const izq={u:.03,v:FILO},der={u:.97,v:FILO};
   const alcance=(p,a)=>p.cosas.filter(o=>!o.cortado&&toca(izq,der,o,a));
   function abrir(p,t,a) {
-    if(p.cortes>=2 || t-p.ultimo<52 || !p.cosas)return false;
+    if(p.cortes>=2 || t-p.ultimo<=52 || !p.cosas)return false;
     p.cortes++;p.ultimo=t;
     p.gesto={desde:a,n:0,mal:false,t};
     return true;
@@ -87,12 +87,17 @@
     // El talismán anula todo el corte, incluso si se alcanzó al final del
     // gesto. Aplicar el cambio desde su saldo inicial evita cobrar dos veces.
     const cambio=g.mal?-3:g.n===2?6:2;
+    // Una fruta tocada en un barrido anulado tampoco cuenta como acierto.
+    if(g.mal){
+      p.aciertos-=g.n;p.tocados-=g.n;g.n=0;
+    }
     if(cambio===g.cambio)return;
     if(g.cambio===6)p.dobles--;
     if(cambio===6)p.dobles++;
     g.base??=p.puntos;g.cambio=cambio;
     p.puntos=Math.max(0,g.base+cambio);
-    p.aviso=g.mal?'¡Cuidado! −3':g.n===2?'¡Doble! +6':'+2';
+    const coste=g.base-p.puntos;
+    p.aviso=g.mal?(coste?'¡Cuidado! −'+coste:'¡Cuidado!'):g.n===2?'¡Doble! +6':'+2';
     p.acento=t;
   }
   function katana(p,t,a) {
@@ -397,7 +402,7 @@
     const tam=acotar(h*.074,14,27);
     let titulo='',fondo=tinta,letraTono=seda;
     if(t-p.acento<53) {
-      titulo=p.aviso;fondo=titulo.includes('−')?'#93124d':'#153e54';
+      titulo=p.aviso;fondo=titulo.startsWith('¡Cuidado!')?'#93124d':'#153e54';
     }else if(doble){titulo='¡Doble!';fondo=oro;letraTono=tinta;}
     else if(riesgo&&disponible)titulo='Espera';
     else if(disponible&&listas)titulo='¡Corta!';
@@ -470,7 +475,7 @@
     const habilitado=i=>libre&&!window.kPause?.paused&&!document.hidden&&!ps[i].nivel&&t<fin;
     function efecto(p,anterior){
       if(p.acento===anterior)return;
-      const mal=p.aviso.includes('−');
+      const mal=p.aviso.startsWith('¡Cuidado!');
       if(mal)C.tone(302,0,.19,'triangle',.054,111);
       else {
         C.fxNoise(0,.088,.071,1930);
