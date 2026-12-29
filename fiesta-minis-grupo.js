@@ -517,6 +517,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         if (cell.own >= 0) P[cell.own].cnt--;
         const p = P[i];
         cell.own = i; p.cnt++; cell.tint = p.tint;
+        if(p.cnt===1||p.cnt%4===0) st.grada?.dar(i,p.cnt>=8?'triunfo':'alegria');
         cell.dir = Math.abs(p.vx) > Math.abs(p.vz) ? 0 : 1;
         BD.paint(cell);
         if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); }
@@ -696,7 +697,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       }, async cine => {
         await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
         st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
-        P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
+        P.forEach((p, i) => { st.grada?.dar(i,p.pick===pos?'alegria':'pena'); if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
         if (ultimo) {
           const aciertos = P.filter(p => p.pick === pos).length;
           st.toma?.destacar?.('¡Aquí estaba!', aciertos+' de '+n+' acertaron',tanu.position,6);

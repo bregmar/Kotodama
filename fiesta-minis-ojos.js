@@ -119,7 +119,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
         <b class="sc" style="margin-left:auto;text-align:right;border-radius:10px;background:#1b1339b8;padding:3px 6px;max-width:55%;line-height:1.15"></b>
       </span></div>`).join('');
     ov.appendChild(grid);
-    P.forEach((p,i)=>{p.el=grid.children[i];p.sc=p.el.querySelector('.sc');});
+    P.forEach((p,i)=>{p.el=grid.children[i]; p.plaza=i;st.grada?.colocar(i,null,p.el.querySelector('.lb img'));p.sc=p.el.querySelector('.sc');});
     const ajustar=()=>{
       const cr=st.r.domElement.getBoundingClientRect(),orr=ov.getBoundingClientRect();
       const {cols,rows}=reparto(n,cr.width,cr.height);
@@ -163,6 +163,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
       const tinta=Math.round(100*p.tinta/celdas.length);
       if (p.aviso===aviso && p.mostrado===tinta) return;
       p.mostrado=tinta;
+      st.grada?.fase(p.plaza,aviso&&margen<0?'susto':tinta>80?'triunfo':tinta>45?'alegria':'atento');
       p.aviso = aviso;
       p.el.style.boxShadow = aviso ? 'inset 0 0 0 4px ' +
         (margen < 0 ? '#ff755f' : margen < BW * .2 ? '#ffe776' : '#7af8cb') : '';
@@ -251,6 +252,10 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
         padStep(dt);
         P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
           if (!p.cpu) borde(p);
+          else if (p.prev) {
+            const radio=Math.hypot(p.prev[0]-C0,p.prev[1]-C0);
+            st.grada?.fase(p.plaza,radio+BW/2>IR+6?'susto':radio<IR*.28?'alegria':'atento');
+          }
           if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
         H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= duration; });
       live = P.live = false; P.forEach(p => { p.soltar?.(); p.ocultarPista?.(); p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
@@ -275,7 +280,9 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Apoya el de
     // puntos en la vista de cada quien: la cámara se aleja un poco para ver toda la cara
     P.forEach(p => { p.br.visible = false; st.tween(900, (k) => { p.pull = k; }); }); await sleep(700);
     const note = (p, txt) => { let e = p.el.querySelector('.nt'); if (!e) { e = document.createElement('span'); e.className = 'nt'; e.style.cssText = `position:absolute;left:0;right:0;bottom:12px;text-align:center;font:900 clamp(12px,2vmin,19px) system-ui;color:#fff;text-shadow:0 2px 5px #000c`; p.el.appendChild(e); } e.textContent = txt; };
-    for (let i = 0; i < n; i++) { const p = P[i], r = scores[i]; p.pts = r.s; p.sc.textContent = `${r.s} pts`; note(p, !r.fill ? 'Sin tinta en el ojo' : `Relleno ${Math.round(r.fill * 100)}%${r.spill > .01 ? ` · se salió ${Math.round(r.spill * 100)}%` : ' · ¡limpio!'}`); if (!r.fill) continue; C.sfx.coin(1);
+    for (let i = 0; i < n; i++) { const p = P[i], r = scores[i]; p.pts = r.s;
+      st.grada?.dar(i,!r.fill?'pena':r.s>=80?'triunfo':r.s>=50?'alegria':'susto');
+      p.sc.textContent = `${r.s} pts`; note(p, !r.fill ? 'Sin tinta en el ojo' : `Relleno ${Math.round(r.fill * 100)}%${r.spill > .01 ? ` · se salió ${Math.round(r.spill * 100)}%` : ' · ¡limpio!'}`); if (!r.fill) continue; C.sfx.coin(1);
       st.tween(420, (k) => { p.d.rotation.z = Math.sin(k * Math.PI * 3) * .1 * (1 - k); }); st.burst(p.d.localToWorld(p.d.userData.eyeAt(1)), ['#ffffff', '#ffd45a'], 12, { spd: 1.5, size: .25 }); await sleep(420); }
     const order = F.rankBy(n, i => P[i].pts + (scores[i].fill ? .5 : 0)), win = order.filter(i => scores[i].fill && P[i].pts === P[order[0]].pts);
     // ¡deseo cumplido!: al ganador se le pinta el segundo ojo

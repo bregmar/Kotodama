@@ -465,7 +465,7 @@ const cabView = (P, players) => {
         '<strong>Total ' + p.pts + '</strong>';
       img.alt = players[i].name; img.src = p.photo;
       card.prepend(img); row.appendChild(card);
-      G.FZ_MEDALLON?.(img,players[i].c?.pj)?.(p.emer?'pena':scores(p.x)===5?'triunfo':scores(p.x)===3?'alegria':'susto');
+      G.FZ_MEDALLON?.(img,players[i].c?.pj,players[i])?.(p.emer?'pena':scores(p.x)===5?'triunfo':scores(p.x)===3?'alegria':'susto');
     });
     box.appendChild(row);
   };

@@ -296,7 +296,7 @@ NA.stall = async (A, i, landed) => { const S = A.S, p = S.pl[i], hu = A.human(i)
   if (p.senbei) { if (landed && hu) await A.banner('<b>Ya llevas galletas para los venados</b><small>¡Vuelve a la plaza del Gran Buda para dárselas!</small>', 1700); return; }
   if (p.f < SENBEI) { if (hu) await A.banner(`<b>Puesto de shika senbei</b><small>Las galletas cuestan ${SENBEI} fichas y tienes ${p.f}. ¡Junta más y vuelve!</small>`, 1900); return; }
   if (hu) { const r = await A.ask(`<div class="fz-sbq"><img src="img/fiesta/items/senbei.webp" alt="" draggable="false"></div><h3>Puesto de shika senbei</h3><p>¿Compras galletas para los venados por <b>${SENBEI} fichas</b>?<br><small>Solo se venden aquí, en los puestos más lejanos del parque.</small></p>`, ['Ahora no', '¡Comprar galletas!']); if (r !== 1) return; }
-  A.addF(i, -SENBEI); p.sx.spent += SENBEI; p.senbei = 1; A.hud();
+  A.addF(i, -SENBEI, 'objeto'); p.sx.spent += SENBEI; p.senbei = 1; A.hud();
   // el paquete sale del puesto y vuela a las manos del jugador
   const st = S.st, TH = T(), sg = (S.nara.stalls.find(s0 => s0.i === p.pos) || S.nara.stalls.sort((a, b) => a.g.position.distanceTo(p.obj.position) - b.g.position.distanceTo(p.obj.position))[0] || {}).g;
   if (sg && p.obj) { const pk = new TH.Group(); for (let k = 0; k < 3; k++) { const c = senbei(.2); c.position.y = k * .04; pk.add(c); } const a = sg.position.clone().setY(sg.position.y + 1.1), b = p.obj.position.clone().setY(p.obj.position.y + (p.obj.userData.h || 1.4) * .8); st.s.add(pk); A.tone && A.tone(880, 0, .12, 'sine', .06);

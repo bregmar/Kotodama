@@ -212,6 +212,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
         p.y += (v0+p.vy)*.5*dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
       gates.forEach(gt => { gt.wob = Math.max(0, gt.wob - dt * 2.2); if (gt.done) return; const lx = gt.q.s - dist; if (lx > 0) return; gt.done = true; const p = P[gt.i], L = Lo.lanes[gt.i], dy = p.y + (p.y - p.prevY) * lx / Math.max(.0001, spd * dt) - gt.q.y, tol = gt.q.gold ? .45 : .58;
         const at = new TH.Vector3(L.px, L.y + gt.q.y + .7, L.z);
+        st.grada?.dar(gt.i,Math.abs(dy)>=tol?'pena':gt.q.gold?'triunfo':'alegria');
         if (Math.abs(dy) < tol) { const centered = Math.abs(dy) < tol / 3;
           const g = gt.q.gold ? (centered ? 4 : 3) : 1; p.pts += g; if (centered) p.centered++; p.combo++; p.best = Math.max(p.best, p.combo); if (gt.q.gold) p.gold++; gt.wob = .6;
           if (gt.q.gold) C.sfx.coin(3); else C.tone(988 + Math.min(6, p.combo) * 60, 0, .14, 'sine', .05); st.burst(at, gt.q.gold ? ['#ffd23a', '#fff4b8', '#fff'] : ['#ff9a8a', '#fff', '#ffe08a'], gt.q.gold ? 20 : 10, { spd: 2.6, size: .3 });

@@ -161,6 +161,7 @@ const guia = (pl, P) => {
       if (retrato) retrato.src = photo.src;
     };
     if (retrato) retrato.src = photo.src;
+    G.FZ_GESTOS?.colocar(i,null,photo);
     bar.appendChild(card);
     return {card, pad, texto:card.querySelector('strong'), flores:card.querySelectorAll('svg')};
   });
@@ -170,6 +171,7 @@ const guia = (pl, P) => {
     const {card,pad,texto,flores} = tarjetas[i];
     if (estado === card.dataset.hane) return;
     card.dataset.hane = estado;
+    G.FZ_GESTOS?.fase(i,({prepara:'atento',ya:'atento',listo:'alegria',punto:'triunfo',antes:'susto',tarde:'pena'})[estado]||'reposo');
     texto.textContent = frases[estado];
     flores.forEach((f,n) => f.classList.toggle('punto', n < P[i].pts));
     card.setAttribute('aria-label', pl[i].name + ', ' + P[i].pts + ' de 3. ' + frases[estado]);

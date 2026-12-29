@@ -239,6 +239,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '',
         pop(st, p.g.position.clone().add(new TH.Vector3(-.5,2.2,.6)), tarde ? 'Tarde' : 'Antes', '#ffe9ad');
         return;
       }
+      st.grada?.dar(i,d<p.win?(d<p.win*.38?'triunfo':'alegria'):'pena');
       if (d < p.win) { p.pushed = true; p.idle = 0; const perf = d < p.win * .38; p.pw = Math.min(4, p.pw + (perf ? 2 : 1)); lit(p);
         C.tone(perf ? 660 : 440, 0, .14, 'triangle', .06, perf ? 880 : 560); act(p.mon, 'jump', .7); p.pullTime = .28;
         const at = logAt(p, -p.A).add(p.g.position); st.burst(at, perf ? ['#ffd23a', '#fff'] : [C.COLS[i], '#fff'], perf ? 16 : 8, { spd: perf ? 2.4 : 1.5, size: .3 });

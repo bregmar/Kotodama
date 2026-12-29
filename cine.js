@@ -104,6 +104,12 @@
     w.innerHTML = `<div class="kc-base"></div>${[0, 1, 2, 3, 4].map(i => `<i class="kc-band" style="clip-path:${jag()}"></i>`).join('')}<div class="kc-rays"></div>
       ${e ? `<div class="kc-emb"><div class="kc-ring"></div>${emb(e)}${lab ? `<div class="kc-lab"><b>${lab[0]}</b><small>${lab[1]}</small></div>` : ''}</div>` : ''}
       ${Array.from({ length: 12 }, () => `<s style="--x:${rnd(0, 100).toFixed(0)}%;--d:${rnd(0, .45).toFixed(2)}s;--r:${rnd(0, 360).toFixed(0)}deg;--s:${rnd(.7, 1.3).toFixed(2)}">${petal()}</s>`).join('')}`;
+    if(k==='tablero'){
+      try {
+        const postal=K().games?.FZ_FX?.regreso?.();
+        if(postal)w.querySelector('.kc-emb').replaceWith(postal);
+      } catch (err) { console.warn('Paisaje del tablero',err); }
+    }
     document.body.appendChild(w); try { SND.whoosh(0); if (k === 'duelo') SND.shing(.25); else if (e) SND.taiko(.32, .3); } catch (er) {}
     setTimeout(() => { let out; try { out = fn && fn(); } catch (er) { console.error(er); } w.classList.add('out'); try { SND.back(0); } catch (er) {} setTimeout(() => w.remove(), 700);
       Promise.resolve(out).then(res, (er) => { console.error('cine', er && er.stack || er); res(undefined); }); }, 540); });

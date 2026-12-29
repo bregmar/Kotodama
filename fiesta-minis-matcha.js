@@ -240,6 +240,9 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
     box.className = 'mt-puntos'; box.style.setProperty('--jug', C.COLS[i]);
     box.innerHTML = `<div><b>${p.cpu ? 'CPU' : 'J' + (i + 1)}</b><span></span></div><i></i>`;
     p.box = box; p.text = box.querySelector('span'); layer.appendChild(box);
+    p.plaza=i;
+    st.grada?.colocar(i,box.firstElementChild);
+    if(st.grada && box.querySelector('img')) box.classList.add('mt-con-cara');
   });
   let pulso;
   const empezar = (k, desde, ancho) => {
@@ -262,6 +265,7 @@ const panel = (st, P, C, anchoPuesto, jugadores) => {
     });
   };
   const estado = (p, mensaje, valor, { luz = false, listo = false, lado = null, bien = listo } = {}) => {
+    st.grada?.fase(p.plaza,listo?(bien?'alegria':'pena'):luz?'atento':'reposo');
     v.copy(p.g.position); v.z += 1.29; v.y += .05; v.project(st.cam);
     const x = 50 + 50 * v.x, y = 50 - 50 * v.y;
     const ub = x.toFixed(2) + '% ' + y.toFixed(2) + '%';

@@ -221,6 +221,7 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
       // tramo del pliegue. Mantiene el gesto de la otra mano disponible.
       if (p.ultimo === s && p.rebote > 0) return;
       p.ultimo = s; p.rebote = .075;
+      st.grada?.dar(i,s===seq[p.k]?(p.fold===5?'triunfo':'alegria'):'pena');
       if (s === seq[p.k]) { p.k++; p.fold++; if (p.fold < 6) tg.set(i, prog(p)); C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold;
         foldTo(p, AMAX * f / 6); st.burst(p.paper.getWorldPosition(V3()).add(V3(0, .25, 0)), ['#fff6c8', hexS(p.pc)], 4, { spd: 1.2, size: .14 });
         if (f >= 6) { p.busy = true; p.ready = false; p.queued = null; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2);
@@ -611,6 +612,7 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sob
         const sx = pos.x - p.lx, sz = pos.z - p.lz, sl = Math.hypot(sx, sz), stp = .16 + p.r * .1; if (sl > stp) { dm.position.set((pos.x + p.lx) / 2, .02 + i * .002, (pos.z + p.lz) / 2); dm.rotation.set(0, Math.atan2(sx, sz), 0); dm.scale.set(p.r * 1.25, 1, sl * 1.25); dm.updateMatrix(); trk.setMatrixAt(tHead, dm.matrix); tAge[tHead] = 0; tHead = (tHead + 1) % NT; trk.instanceMatrix.needsUpdate = true; p.lx = pos.x; p.lz = pos.z; }
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
         const ganancia = !cerca && p.hurt <= 0 && t < p.copoHasta;
+        st.grada?.fase(i,p.hurt>0?'pena':ganancia?'alegria':cerca?'susto':'atento');
         const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : ganancia ? '+'+p.premio : '';
         p.ring.material.color.set(cerca ? 0xff763e : col(i));
         const tam=tamanoNieve(p.r);

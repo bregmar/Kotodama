@@ -258,9 +258,9 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
           o.pk=Math.max(o.pk || 0,alto(pico));
         }
         if (cruza && p.inv<=0 && Math.min(alto(desde),alto(hasta))<o.rr*1.55) { // ¡golpe! tropieza y sigue
-          o.hit = true; p.reserva = false; p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
+          o.hit = true; p.reserva = false; st.grada?.dar(o.i,'pena'); p.hits++; p.combo = 0; p.stun = .55; p.inv = .95; p.vy = 0; o.vy = 6.5; act(p.mon, 'fall', .8); C.sfx.bump(); C.tone(160, 0, .18, 'square', .05, 70);
           st.burst(p.mon.position.clone().setY(yL(o.i) + .9), ['#e4d29c', '#c49a52', '#fff'], 16, { spd: 3 }); p.stars.visible = true; tg.set(o.i, tagOf(p)); }
-        if (!o.hit && !o.scored && sale <= dt) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); p.pts += perf ? 2 : 1;
+        if (!o.hit && !o.scored && sale <= dt) { o.scored = true; if (p.inv <= 0 || p.y > .3) { const perf = o.pk >= Math.min(o.rr * 2 + .35, 1.22); st.grada?.dar(o.i,perf?'triunfo':'alegria'); p.pts += perf ? 2 : 1;
             if (o.center) { p.centers++; C.tone(1648, .14, .1, 'sine', .045); }
             p.combo++; p.best = Math.max(p.best, p.combo); C.tone(perf ? 880 : 660, 0, .08, 'sine', .04); if (perf) { C.tone(1320, .07, .1, 'sine', .04); st.burst(p.mon.position.clone().setY(yL(o.i) + p.y + 1.2), ['#ffd23a', '#fff'], 10, { spd: 2.2 }); } tg.set(o.i, tagOf(p)); } }
         if (o.x > XR + 1) { o.done = true; o.b.visible=false; libres.push(o.b); } });

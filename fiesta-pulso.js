@@ -368,8 +368,11 @@
     }
     c.fillStyle='#180f35de';c.fillRect(0,0,w,cab);
     const f=cab*.59;
-    oval(c,cab*.58,cab*.5,cab*.35,cab*.35,color);
-    texto(c,i+1,cab*.58,cab*.55,f*.84,cab*.54,crema);
+    const gesto=cuadro<96?(p.premio===3?'triunfo':p.premio?'alegria':'pena'):'atento';
+    if(demo||!G.FZ_GESTOS?.pintar(c,i,cab*.58,cab*.5,cab*.92,color,gesto)){
+      oval(c,cab*.58,cab*.5,cab*.35,cab*.35,color);
+      texto(c,i+1,cab*.58,cab*.55,f*.84,cab*.54,crema);
+    }
     texto(c,nombre,cab*1.13,cab*.54,f,w*.32,crema,'left');
     if(demo) {
       const tocar=t-p.pulso<28;

@@ -95,6 +95,13 @@
 #kmdpz .kmd-avance i{display:block;height:100%;background:linear-gradient(90deg,#ffa245,#fff0a1);border-radius:10px}
 #kmdpz .kmd-ahorro{display:flex;align-items:center;gap:6px;font:800 14px/1.15 system-ui;border:1px solid #8decbe;color:#b1ffdb;padding:6px 9px;border-radius:14px;background:#103744ee}
 #kmdpz .kmd-lugar{font-size:clamp(22px,3vw,27px);line-height:1.08;text-wrap:balance;text-shadow:0 3px 0 #0c173e,0 0 10px #10142e;overflow-wrap:anywhere}
+#kmdpz .kmd-prueba{font:600 15px/1.35 system-ui;color:#f1f5ff;margin:10px 0 16px}
+#kmdpz .kmd-prueba strong{font-size:1.6em;color:#87f3d4}
+#kmdpz .kmd-prueba ol{list-style:none;padding:0;margin:9px 0}
+#kmdpz .kmd-prueba li{padding:7px 11px;margin:4px 0;border-radius:10px;background:#101635ad}
+#kmdpz .kmd-prueba b{color:#ffe49c}
+#kmdpz .kmd-prueba p{margin:6px 0}
+#kmdpz .kmd-prueba small{display:block;font-size:14px;color:#d3e2ff}
 #kmdpz .kmd-panel{padding:24px 26px 26px;min-width:0}
 #kmdpz h2{margin:0;color:#fff2c4;font:inherit;font-size:1.9em;letter-spacing:-.015em;text-align:left;text-shadow:0 3px 0 #131531}
 #kmdpz .kmd-imagen{display:flex;gap:10px;align-items:center;margin-top:9px;font:750 15px/1.3 system-ui,sans-serif;color:#ffe19a}
@@ -135,6 +142,18 @@
   #kmdpz .kmd-lugar{font-size:22px}
   #kmdpz .kmd-panel{padding:10px 16px 14px}
   #kmdpz h2{font-size:1.5em}
+  #kmdpz .kmd-datos .kmd-acciones{grid-template-columns:1fr 1fr}
+  #kmdpz .kmd-datos .kmd-prueba{font-size:14px;line-height:1.22;margin:3px 0 9px}
+  #kmdpz .kmd-datos .kmd-prueba p{margin:2px 0}
+  #kmdpz .kmd-datos .kmd-prueba li{padding:3px 9px;margin:3px 0}
+  #kmdpz .kmd-datos .kmd-prueba ol{margin:4px 0}
+  #kmdpz .kmd-datos .kmd-prueba small{font-size:13px}
+  #kmdpz .kmd-datos .kmd-b{font-size:15px;gap:5px}
+  #kmdpz .kmd-datos .kmd-pads{display:none}
+  #kmdpz .kmd-datos .kmd-b svg{width:18px}
+  #kmdpz .kmd-panel:not(.kmd-datos) .kmd-acciones:has([data-k=ligero]){grid-template-columns:1fr 1fr}
+  #kmdpz .kmd-acciones:has([data-k=ligero]) .kmd-b{font-size:15px;gap:5px}
+  #kmdpz .kmd-acciones:has([data-k=ligero]) .kmd-b b{padding:2px 7px}
   #kmdpz .kmd-estado{padding:7px 12px;margin:5px 0 9px}
   #kmdpz .kmd-estado span{font-size:13px;margin:0}
   #kmdpz .kmd-acciones{gap:6px}
@@ -249,6 +268,8 @@
     if (!lienzo(e) || !partidaLocal()) return;
     e.preventDefault();
     if (!mode && PZ.paused) return;
+    anotar(S(),null,0,true);
+    informe=confirmarBorrado=false;
     imagen = 'esperando';
     pzSel = 0;
     pads().forEach(syncHeld);
@@ -381,9 +402,96 @@
     if (e(BTN_PAUSE)) return closeMap(true); };
 
   // ---------- pausa ----------
+  // Registro voluntario y acotado. Una interrupción no demuestra un cierre
+  // de iOS. La siguiente apertura sólo encuentra una partida sin desenlace.
+  const clavePrueba='kFzPruebas1';
+  const fases=['Inicio','Tablero','Antes del minijuego','Minijuego','Resultados','Regreso','Final'];
+  const resultados=['Sin final registrado','Completada','Salida voluntaria'];
+  const leerPrueba=()=>{
+    const texto=localStorage.getItem(clavePrueba);
+    if(!texto)return null;
+    const filas=texto.length<10000 && JSON.parse(texto);
+    return Array.isArray(filas)&&filas.length<=32&&filas.every(r=>
+      Array.isArray(r)&&r.length===11&&r.every(n=>Number.isSafeInteger(n)&&n>=0)&&
+      r[4]<=2&&r[5]<fases.length&&r[2]>=1&&r[2]<=50&&r[3]<=r[2])?filas:null;
+  };
+  let activa=null, errorPrueba=false;
+  // El número aleatorio sólo distingue dos intentos en pestañas abiertas.
+  // Nunca se usa el generador aleatorio del juego para medirlo.
+  const anotar=(s,fase,fin=0,perdida=false)=>{
+    const a=activa;
+    if(!a||a.st!==s?.st)return;
+    try{
+      const filas=leerPrueba(), r=filas?.find(f=>f[0]===a.id);
+      if(!r||r[4]){activa=null;return;}
+      r[3]=Math.min(r[2],Math.max(1,s.round|0));
+      if(fase!=null)r[5]=fase;
+      if(perdida)r[6]++;
+      if(s.st.ahorro)r[7]=1;
+      if(fin)r[4]=fin;
+      localStorage.setItem(clavePrueba,JSON.stringify(filas));
+    }catch(_){errorPrueba=true;}
+    if(fin)activa=null;
+  };
+  const comenzar=(s,continuada=false)=>{
+    activa=null;
+    if(!s||s.test||G._fzShot||!Number.isInteger(s.rounds)||s.rounds<1||s.rounds>50)return;
+    try{
+      const filas=leerPrueba();
+      if(!filas)return;
+      const id=crypto.getRandomValues(new Uint32Array(1))[0];
+      // Intento, mapa, rondas, última ronda, final, fase, pérdidas de imagen,
+      // modo ligero, versión, continuación y número de participantes.
+      filas.push([id,s.bi,s.rounds,Math.min(s.rounds,s.round||1),0,0,0,+!!s.st.ahorro,K.VER|0,+!!continuada,s.pl.length]);
+      localStorage.setItem(clavePrueba,JSON.stringify(filas.slice(-32)));
+      activa={id,st:s.st};errorPrueba=false;
+    }catch(_){errorPrueba=true;}
+  };
+  const resumenPrueba=(filas,v,total)=>{
+    let acabadas=0,salidas=0,incompletas=0;
+    for(const f of filas||[]){
+      if(f[8]!==v||f[2]!==total||f[9]||f[0]===activa?.id)continue;
+      if(f[4]===2)salidas++;
+      else if(f[4]===1)acabadas++;
+      else incompletas++;
+    }
+    const n=acabadas+incompletas;
+    return {acabadas,incompletas,salidas,n,porcentaje:n?Math.floor(100*acabadas/n):null};
+  };
+  const cambiarPrueba=()=>{
+    try{
+      if(leerPrueba())localStorage.removeItem(clavePrueba);
+      else localStorage.setItem(clavePrueba,'[]');
+      activa=null;errorPrueba=false;
+    }catch(_){errorPrueba=true;}
+  };
+  const informePrueba=s=>{
+    let filas;
+    try{filas=leerPrueba();}catch(_){errorPrueba=true;}
+    const v=K.VER|0, {acabadas,incompletas,salidas,n,porcentaje}=resumenPrueba(filas,v,s.rounds);
+    const porcentajeTexto=n?porcentaje+' %':'—';
+    const detalle=(filas||[]).filter(f=>f[0]!==activa?.id).slice(-3).reverse().map(f=>{
+      const mapa=G.FZ_BOARDS[f[1]]?.n||'Fiesta';
+      return '<li><b>'+esc(mapa)+' · '+f[3]+'/'+f[2]+'</b> · '+resultados[f[4]]+
+        '<small>'+fases[f[5]]+' · v'+f[8]+(f[9]?' · Reanudada':'')+
+        (f[6]?' · Pérdidas de imagen '+f[6]:'')+(f[7]?' · Modo ligero':'')+'</small></li>';
+    }).join('');
+    return '<div class="kmd-prueba">'+
+      (errorPrueba?'<p role="alert">No se pudo leer o guardar la medición en este dispositivo.</p>':'')+
+      (filas?'<strong>'+porcentajeTexto+'</strong> completas en una sesión'+
+        '<p>'+acabadas+' de '+n+' · '+s.rounds+' rondas · v'+v+
+        '<br>Sin final registrado '+incompletas+' · Salidas voluntarias '+salidas+'</p>'+
+        (detalle?'<ol>'+detalle+'</ol>':'<p>La medición empieza en la próxima partida.</p>')+
+        '<small>Solo cuentan partidas nuevas de esta duración y versión. Se excluyen las salidas voluntarias. Un registro incompleto también puede deberse a que cerraste la app.</small>':
+        '<p>¿Cuántas partidas llegan al final de una sola vez?</p><small>Desde la próxima partida, guarda aquí hasta 32 intentos con mapa, ronda, fase y pérdidas de imagen. Sin nombres ni envíos. Puedes apagarlo y borrar las mediciones.</small>')+
+      '</div>';
+  };
+
+  let informe=false,confirmarBorrado=false;
   let PB = null, pzSel = 0, askExit = false, punto, fallo = false;
   const estado = () => K.partidas?.estado?.('fz', S()) || { tipo: 'practica' };
   const pictos = {
+    medir: '<path d="M3 4v16h18M7 15l4-6 4 3 6-9"/>',
     go: '<path fill="currentColor" stroke="none" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/>',
     map: '<path d="M2 5l7-2 6 3 7-2v15l-7 2-6-3-7 2zM9 3v15m6 3V6"/>',
     mus: '<path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="15" rx="3" ry="2.5" fill="currentColor"/>',
@@ -417,6 +525,13 @@
   };
   const pzItems = () => {
     const out = [];
+    if(informe){
+      out.push({k:'volver',t:'Volver a pausa',icono:'retry'});
+      let activa=false;
+      try{activa=!!leerPrueba();}catch(_){return out;}
+      out.push({k:'cambiar',t:activa?(confirmarBorrado?'Confirmar borrado':'Desactivar y borrar'):'Activar medición',icono:'medir',bad:activa});
+      return out;
+    }
     if (imagen !== 'esperando') out.push({ k: 'go', t: 'Seguir jugando', g: fam() ? pzG() : '' });
     else if (askExit) out.push({ k: 'esperar', t: 'Seguir esperando', icono: 'retry' });
     if (punto.reintento) out.push({ k: 'retry', t: 'Reintentar guardado' });
@@ -427,6 +542,7 @@
       if(imagen!=='esperando' && board(S()) && S().st.aligerar && !S().st.ahorro && !S().st.panelPodio?.isConnected)
         out.push({k:'ligero',t:'Modo ligero hasta el final',icono:'ok'});
       if (K.MUS) out.push({ k: 'mus', t: 'Música', g: `<b>${K.MUS.on ? 'Sí' : 'No'}</b>` });
+      if(!S().test && !imagen)out.push({k:'medir',t:'Estabilidad'});
       out.push({ k: 'exit', t: 'Salir de la Fiesta' });
     }
     return out;
@@ -438,6 +554,16 @@
     const b = filas[pzSel];
     if (foco) b.focus({ preventScroll: true });
     b.scrollIntoView({ block: 'nearest' });
+  };
+  const moverPausa=(dx,dy)=>{
+    const actual=$('.kmd-b.on',PB);
+    if(!actual)return;
+    const dos=actual.offsetWidth*1.6<actual.parentElement.clientWidth;
+    if(dx&&!dos)return;
+    // Recorrido por columnas. Con dos botones se puede alternar también en vertical.
+    const n=actual.parentElement.children.length;
+    const salto=dos&&n>2&&n%2===0?2:1;
+    selectPause(pzSel+(dx||dy*salto),true);
   };
   const drawPause = () => {
     if (!PB) return;
@@ -456,14 +582,14 @@
         ${estadoGrafico?'<div class="kmd-ahorro">'+picto('ok')+estadoGrafico+'</div>':''}
         <div class="kmd-lugar">${esc(B.n).replace(/-/g, '&#8209;')}</div>
       </div>
-      <div class="kmd-panel">
-        <h2 id="kmdtitulo">${askExit ? '¿Salir de la Fiesta?' : 'Pausa'}</h2>
+      <div class="kmd-panel${informe?' kmd-datos':''}">
+        <h2 id="kmdtitulo">${informe ? 'Estabilidad' : askExit ? '¿Salir de la Fiesta?' : 'Pausa'}</h2>
         ${imagen ? `<div role="status" class="kmd-imagen ${imagen}">${imagen === 'esperando'
           ? picto('retry') + 'Recuperando la imagen…'
           : picto('ok') + 'Imagen recuperada. Ya puedes seguir.'}</div>` : ''}
-        <div class="kmd-estado ${icono}" id="kmdestado" role="status"><i>${picto(icono)}</i><div><strong>${esc(titulo)}</strong><span>${esc(detalle)}</span></div></div>
+        ${informe ? '<div id="kmdestado">'+informePrueba(s)+'</div>' : `<div class="kmd-estado ${icono}" id="kmdestado" role="status"><i>${picto(icono)}</i><div><strong>${esc(titulo)}</strong><span>${esc(detalle)}</span></div></div>`}
         <div class="kmd-acciones">${it.map(x => `<button class="kmd-b${x.bad ? ' bad' : ''}" data-k="${x.k}">${picto(x.bad ? 'exit' : x.icono || x.k)}<span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}</div>
-        ${f ? `<div class="kmd-help"><span>${okG()} Elegir</span>${imagen === 'esperando' ? '' : `<span>${bkG()} Seguir</span>`}</div><div class="kmd-pads">${padList()}</div>` : ''}
+        ${f ? `<div class="kmd-help"><span>${okG()} Elegir</span>${imagen === 'esperando' ? '' : `<span>${bkG()} ${informe?'Volver':'Seguir'}</span>`}</div><div class="kmd-pads">${padList()}</div>` : ''}
       </div></div>`;
     $$('.kmd-b', PB).forEach((b, j) => {
       b.onclick = e => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); };
@@ -485,12 +611,13 @@
   function prepararPausa(){
     listo=null;navK='';pads().forEach(syncHeld);
   }
-  const neutral=gp=>Math.abs(gp.axes[1]||0)<.42&&![12,13,OK(gp),BK(gp),BTN_PAUSE,...BTN_MAP].some(j=>pr(gp.buttons[j]));
+  const neutral=gp=>Math.abs(gp.axes[1]||0)<.42&&Math.abs(gp.axes[0]||0)<.55&&![12,13,14,15,OK(gp),BK(gp),BTN_PAUSE,...BTN_MAP].some(j=>pr(gp.buttons[j]));
   addEventListener('gamepaddisconnected',()=>{if(mode==='pause')prepararPausa();});
   document.addEventListener('visibilitychange',()=>{if(mode==='pause')prepararPausa();});
   const openPause = (salir = false) => {
     if (!inGame()) return false;
     if (!PZ.paused) snd('in');
+    informe=confirmarBorrado=false;
     PZ.on(); mode = 'pause'; askExit = salir; fallo = false; pzSel = 0;
     if (!PB) {
       PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB);
@@ -499,15 +626,21 @@
         e.stopPropagation();
         if (imagen && e.repeat && ['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); return; }
         if (e.key === 'Escape') { e.preventDefault(); return closePause(); }
-        if (['Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
           e.preventDefault();
-          selectPause(pzSel + (e.shiftKey || e.key === 'ArrowUp' ? -1 : 1), true);
+          moverPausa(Number(e.key==='ArrowRight')-Number(e.key==='ArrowLeft'),
+            Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'));
+        }else if (e.key==='Tab') {
+          e.preventDefault();
+          selectPause(pzSel + (e.shiftKey ? -1 : 1), true);
         }
       };
     }
     prepararPausa(); drawPause(); kick(); return true;
   };
   const closePause = (resume = true) => {
+    if(informe && resume){pick('volver');return;}
+    informe=confirmarBorrado=false;
     if (resume && imagen === 'esperando') {
       if (askExit) { askExit = false; pzSel = 0; drawPause(); }
       return;
@@ -518,6 +651,17 @@
     if (resume) { consumirCierre(); PZ.off(); snd('out'); }
   };
   const pick = (k) => {
+    if(k==='medir'||k==='volver'){
+      informe=k==='medir';confirmarBorrado=false;pzSel=0;
+      prepararPausa();drawPause();return;
+    }
+    if(k==='cambiar'){
+      let borrar=false;
+      try{borrar=!!leerPrueba();}catch(_){errorPrueba=true;drawPause();return;}
+      if(borrar&&!confirmarBorrado)confirmarBorrado=true;
+      else{cambiarPrueba();confirmarBorrado=false;}
+      pzSel=0;prepararPausa();drawPause();return;
+    }
     if (k === 'go' || k === 'esperar') return closePause();
     if (k === 'map') { closePause(false); if (!openMap(true)) PZ.off(); return; }
     if(k==='ligero'){
@@ -546,8 +690,19 @@
       return;
     }
     const A = gp.axes, B = gp.buttons; let ay = A[1] || 0; if (pr(B[12])) ay = -1; if (pr(B[13])) ay = 1; const now = PZ.rawNow();
-    const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; selectPause(pzSel + d, true); snd('nav'); } } else navK = '';
-    if (e(OK(gp)) && !d) { $('.kmd-b.on', PB)?.click(); return; }
+    const ax=pr(B[14])?-1:pr(B[15])?1:A[0]||0;
+    const dx=Math.abs(ax)>.55&&Math.abs(ax)>Math.abs(ay)?Math.sign(ax):0;
+    const dy=!dx&&Math.abs(ay)>.55?Math.sign(ay):0;
+    if(dx||dy){
+      const k=dx+','+dy;
+      if(navK!==k || now-navT>240){
+        navT=navK!==k?now+150:now;
+        navK=k;
+        moverPausa(dx,dy);
+        snd('nav');
+      }
+    }else navK='';
+    if(e(OK(gp))&&!dx&&!dy){$('.kmd-b.on',PB)?.click();return;}
     if (e(BK(gp)) || e(BTN_PAUSE)) return closePause();
     if (BTN_MAP.some(e) && imagen !== 'esperando' && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
 
@@ -567,6 +722,7 @@
   // También avisa qué botones ya estaban apretados, para que el mismo toque no cierre lo que acaba de abrir.
   const syncHeld = (gp, k) => { const h = held[k] || (held[k] = {}); for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); };
   G.FZ_MANDO = {
+    comenzar, anotar,
     busy: () => !!mode,
     sincronizar: () => mode==='pause'?prepararPausa():pads().forEach(syncHeld),
     pad(gp, k) { if (mode) return true; // bordes con su propia memoria (la de gamepad.js no sabe que aquí se cerró algo con ese mismo botón)

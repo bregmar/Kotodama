@@ -1099,7 +1099,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'El palit
       if (picked === cur) { review.delete(cur); got++; nums.btns[cur].className = 'ok'; C.sfx.coin(2); act(mon, 'jump', .7); const d = drawers[cur], z0 = d.position.z; st.burst(d.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); await st.tween(200, e => d.position.z = z0 + e * .4); await st.tween(200, e => d.position.z = z0 + .4 - e * .4); }
       else {
         review.delete(cur); review.add(cur);
-        wrong++;
+        wrong++; st.grada?.dar(0,'susto');
         if (picked != null) nums.btns[picked].className = 'bad';
         nums.btns[cur].className = 'ok';
         nums.btns[cur].querySelector('small').style.visibility = 'visible';
@@ -1354,6 +1354,7 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
           big.className = PA ? 'fzpa-show turn' : 'fzp-big'; big.textContent = 'Otra oportunidad'; big.style.display = '';
           k--; continue;
         }
+        if (inp !== seq[k]) st.grada?.dar(0,'pena');
         if (inp === seq[k]) { good++; premio(good / (TOT - 2), '¡Bien!', true); C.tone(DNOTE[inp], 0, .25, 'sine', .08); fold(k, n); } else {
           memory(k, true);
           const key = pad.btns[seq[k]];
@@ -1520,7 +1521,7 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'Corta los
       const fresco=!flower && cadena>=3;
       if(fresco) cadena=0;
       items.push({ o, flower, fresco, pad: pd, t: 0, life: (flower ? 2.6 : 2.5) - Math.min(.7, t * .03) + (fresco ? (st.edicion==='s:bonsai' ? 1.6 : .8) : 0) }); return true; };
-    const snip = (it) => { if(it.dead || done || window.kPause?.paused) return; it.dead = true; if (it.flower) { cadena=0; oops++; C.sfx.lose(); act(mon, 'fall', 1); st.burst(it.o.position.clone(), ['#ffb3c8', '#fff'], 14, { spd: 2 }); guardar(it.o,true); }
+    const snip = (it) => { if(it.dead || done || window.kPause?.paused) return; it.dead = true; if (it.flower) { cadena=0; oops++; st.grada?.dar(0,'pena'); C.sfx.lose(); act(mon, 'fall', 1); st.burst(it.o.position.clone(), ['#ffb3c8', '#fff'], 14, { spd: 2 }); guardar(it.o,true); }
       else { cadena++; cut++; C.tone(1400, 0, .05, 'square', .04); C.tone(900, .05, .06, 'square', .04); st.burst(it.o.position.clone(), ['#9be37a', '#fff'], 10, { spd: 2.5, size: .3 }); if (cut % 4 === 0) act(mon, 'cheer', .8); const o = it.o, p0 = o.position.clone(), sx = rnd(-1, 1);
         st.tween(600, e => { o.position.set(p0.x + sx * e, p0.y + Math.sin(e * Math.PI) * .4 - e * 1.2, p0.z + e * .5); o.rotation.z = e * 6; }).then(()=>guardar(o,false)); if (SC) { SC.g.visible = true; SC.g.position.copy(p0).add(new TH.Vector3(.12, -.05, .45)); SC.g.rotation.set(-.2, 0, .5); scT = .3; } } upd(); };
     // El aro salta al brote más cercano en la dirección elegida. Incluye las
@@ -1808,6 +1809,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
           if (!timeUp) res=pts;
           tip(null); }
         await F.runLoop(st, (t, dt) => { if (mando) pen(dt); return res || timeUp; }); if (!res) break; const q = notaShodo(guide,res);
+        st.grada?.dar(0,q<.4?'pena':q>.85?'triunfo':q>.7?'alegria':'atento');
         // Una pincelada incompleta por signo se puede rehacer conservando
         // las trazadas correctamente. El reloj sigue contando durante el aviso.
         if(repaso && q<.4 && !timeUp) {
@@ -1878,6 +1880,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       recuperado=Math.max(0,recuperado-dt);
       if (gT<1.25 && !warn) {
         gDir=(st.edicion==='s:bandeja') ? -gDir : Math.random()<.5?-1:1; warn=1;
+        st.grada?.dar(0,'susto');
         brisa.hidden=false; brisa.firstChild.style.transform='scaleX('+gDir+')';
         B.gust(sc,gDir,new TH.Vector3(mon.position.x,1.4,z-.6));
         C.tone(520,0,.25,'sine',.025);
@@ -1906,7 +1909,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
       guia.style.background=Math.abs(pronostico)>LIM?'#ff785b':'#ffdf87'; a = Math.max(-.75, Math.min(.75, a));
       if (peligro!==(Math.abs(a)>LIM)) {
         peligro=!peligro;
-        if (peligro) mon.userData.mood?.('wow',.48);
+        if (peligro) { st.grada?.dar(0,'pena'); mon.userData.mood?.('wow',.48); }
       }
       if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 24) B.spill(sc, a, 2); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
       if (recovery) {
@@ -1915,6 +1918,7 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el <
           recovery = false;
           const gain = Math.min(2, 100 - teaL);
           teaL += gain; saved += gain;
+          st.grada?.dar(0,gain?'triunfo':'alegria');
           if (gain>0) { C.sfx.coin(1); recuperado=.92; }
           mon.userData.mood?.('smile',.7);
         }
@@ -1977,6 +1981,7 @@ for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu
       if (!hud) {
         hud = div('fzp-track fzp-track-' + id, '<b></b><span><i></i></span><small></small>');
         label = hud.querySelector('b');
+        S0.st.grada?.colocar(0,hud);
         rail = hud.querySelector('i');
         tier = hud.querySelector('small');
         if (id === 'toro' || id === 'mochimaki') {
@@ -1997,6 +2002,7 @@ for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu
       }
       if (label.textContent !== text) label.textContent = text;
       if (active !== level) {
+        S0.st.grada?.fase(0,active?'atento':'reposo');
         hud.classList.toggle('fzp-now', active);
         if (key) key.classList.toggle('fzp-go', active);
         level = active;
@@ -2007,6 +2013,7 @@ for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu
       }
       const value = Math.floor(Math.max(0, Math.min(1, score)) * 100);
       if (value === last) return;
+      if (last!=null) S0.st.grada?.dar(0,value<last?'pena':value>=70?'triunfo':'alegria');
       last = value;
       rail.style.transform = 'scaleX(' + value / 100 + ')';
       hud.classList.toggle('menor', score >= .35);

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../"><link rel="icon" href="data:,"><title>Fiesta · Prueba de voz</title>
+<style>
+*{box-sizing:border-box}body{background:#11112c;color:#fff7eb;font:16px/1.4 system-ui;margin:0}
+main{width:min(93%,860px);margin:3vh auto}small{font:bold 13px system-ui;letter-spacing:2px;color:#82e8db}
+h1{font-size:clamp(24px,4vw,36px);margin:.2em 0}
+article{display:flex;align-items:center;gap:12px;padding:11px 15px;background:linear-gradient(110deg,#212e55,#22203e);border-radius:18px;margin:11px auto}
+figure{background:radial-gradient(#ecd3a0,#b86146);flex-shrink:0;margin:0;width:72px;height:72px;border-radius:50%;background-size:600% 100%,cover;border:2px solid #ffce72}div{flex:auto}
+canvas{width:100%;height:74px;display:block}b{color:#ffda91}span{float:right;font-variant-numeric:tabular-nums}p{color:#ccd6ee}
+button{font:inherit;font-weight:bold;padding:12px 24px;color:#19122f;background:#ffda77;border:0;border-radius:32px}
+@media(max-width:540px){body{font-size:14px}figure{width:54px;height:54px}canvas{height:52px}article{padding:10px;gap:8px}}
+</style>
+<main><small>KOTODAMA &nbsp; / &nbsp; FIESTA</small>
+<h1>Voces del reparto</h1>
+<p>La onda muestra la amplitud de cada voz. La línea dorada sigue la velocidad de lectura de la toma. El nivel medio excluye los silencios.</p>
+<section></section><button disabled>Escuchar las cuatro</button>
+<p id="estado">Preparando las tomas…</p></main>
+<script>
+// Servir el repositorio y abrir tools/fiesta-tomas460.html?todo para el banco
+// completo. El modo de cuatro retratos permite comparar capturas y escuchar.
+(async()=>{
+  const hz=24000, ancho=3.6, estado=document.querySelector('#estado');
+  const params=new URLSearchParams(location.search);
+  const code=await (await fetch('voces.js')).text();
+  // Compartir un contexto por personaje. Sólo avanza el reloj virtual de
+  // inicio, el camino de la voz, su mezcla y el instante final son los reales.
+  const cargar=new Function('K','localStorage','Math','performance',code.replace('K.VOZ = {',
+    'K.probar={buf,takes,play,labios:()=>labios,fin:()=>live=[]}; K.VOZ = {'));
+  const reloj={now:()=>10000},aleatorio=Object.create(Math);
+  aleatorio.random=()=>.5;
+  const muestra=[['neko','Neko','gana',1],['buda','Buda','auch',3],['tengu','Tengu','pierde',3],['hakuryu','Hakuryū','turno',3]];
+  const seccion=document.querySelector('section'),boton=document.querySelector('button');
+  const lista=[];
+  window.banco=[];
+  function representar(datos,inf,id,nom,nivel){
+    lista.push(datos);
+    const a=document.createElement('article');
+    a.innerHTML='<figure></figure><div><b>'+nom+'</b><span>'+nivel.toFixed(1).replace('.',',')+' dBFS</span><canvas width="820" height="96"></canvas></div>';
+    a.querySelector('figure').style.backgroundImage='url(img/fiesta/gestos458/'+id+'.webp),radial-gradient(#fae7b8,#cd805c)';
+    seccion.appendChild(a);
+    const c=a.querySelector('canvas').getContext('2d'),N=datos.length;
+    c.fillStyle='#70d9dd';
+    for(let j=0;j<820;j++){
+      let h=0;
+      for(let i=Math.floor(j*N/820);i<(j+1)*N/820;i++)h=Math.max(h,Math.abs(datos[i]));
+      c.fillRect(j,48-46*h,1,1+92*h);
+    }
+    c.strokeStyle='#ffd775';c.lineWidth=2;c.beginPath();
+    inf.valores.forEach((v,i)=>c.lineTo(820*i*inf.paso*hz/N,52-(v-1)*132));c.stroke();
+  }
+  function resumen(datos){
+    let pico=0,total=0,n=0,mas=0;
+    const niveles=[];
+    for(let i=0;i<datos.length;i+=600){
+      let energia=0;
+      for(let j=i;j<i+600&&j<datos.length;j++){
+        energia+=datos[j]**2;pico=Math.max(pico,Math.abs(datos[j]));
+      }
+      niveles.push(energia);
+      mas=Math.max(mas,energia);
+    }
+    for(const nivel of niveles)if(nivel>mas*.05*.05){total+=nivel;n+=600;}
+    if(!(n>0 && pico>0 && pico<1))throw Error('Pico fuera de rango '+pico);
+    return {pico,nivel:10*Math.log10(total/n)};
+  }
+  let a,mezcla;
+  // Exportación PCM para audición sin el navegador. No modificar el nivel.
+  // Selección de demostración. El resto se mide y se descarta por
+  // personaje para mantener acotada la memoria de la prueba completa.
+  const grabar=(nombre,x)=>{
+    if(!params.has('pcm') || !nombre.startsWith('es/'))return;
+    if(!/tanuki|jugada[01]$|gana1$|turno3$|auch3$|pierde3$/.test(nombre))return;
+    const pcm=new Int16Array(x.length);
+    for(let i=0;i<x.length;i++)pcm[i]=Math.round(x[i]*32767);
+    let s='';const b=new Uint8Array(pcm.buffer);
+    for(let j=0;j<b.length;j+=8192)s+=String.fromCharCode(...b.subarray(j,j+8192));
+    window.guardar?.(nombre,btoa(s));
+  };
+  const prueba=async(k,l,uno)=>{
+    const K={games:{},sfx:{on:true},ac:()=>mezcla};
+    let relojVoz=0;
+    cargar(K,{kVozLang:l},aleatorio,{now:()=>10000+relojVoz*1000});
+    const filas=uno?[uno]:K.VOZ.EV.flatMap(e=>Array.from({length:['objeto','goshuin'].includes(e)?2:3},(_,i)=>[k,k,e,i+1]));
+    const extra=params.has('jugadas') && K.VOZ.jugada;
+    a=new OfflineAudioContext(1,Math.ceil((filas.length+(extra?8:0))*ancho*hz),hz);
+    mezcla={state:'running',destination:a.destination,get currentTime(){return relojVoz}};
+    for(const metodo of ['createBuffer','createBufferSource','createGain','createBiquadFilter','createStereoPanner'])
+      mezcla[metodo]=a[metodo].bind(a);
+    const antes=K.probar;
+    const tomas=await Promise.all(filas.map(async([,,e,i])=>{
+      const ruta=k+'/'+e+i;
+      const r=await fetch('snd/voces2'+(l==='es'?'-es':'')+'/'+ruta+'.mp3');
+      if(!r.ok)throw Error(ruta);
+      antes.buf.set(l+'/'+ruta,await a.decodeAudioData(await r.arrayBuffer()));
+      return [l+'/'+k+'/'+e,i];
+    }));
+    const metadatos=[];
+    const marca=nombre=>{
+      const f=antes.labios().at(-1);
+      if(!f || f.start!==relojVoz || f.end-relojVoz>=ancho || f.frase.k!==k)throw Error(nombre);
+      metadatos.push([nombre,f]);
+    };
+    for(let j=0;j<tomas.length;j++){
+      const [key,i]=tomas[j],e=filas[j][2];
+      relojVoz=j*ancho;
+      antes.takes.set(key,{left:[i],last:0});
+      await antes.play(k,e,{},0,10+relojVoz);
+      marca(key+i);
+    }
+    if(extra){
+      for(let j=0;j<4;j++){
+        relojVoz=(tomas.length+2*j)*ancho;
+        for(const v of antes.labios())if(v.end>relojVoz)throw Error('solape');
+        antes.fin();
+        if(j===2)antes.buf.clear();
+        if(!K.VOZ.jugada(k,j%2===0))throw Error('Falta jugada '+k);
+        marca(l+'/'+k+'/jugada'+j);
+      }
+    }
+    const datos=(await a.startRendering()).getChannelData(0);
+    for(const [nombre,f] of metadatos){
+      const x=datos.slice(Math.round(f.start*hz),Math.ceil(f.end*hz));
+      const m=resumen(x);
+      banco.push({nombre,...m});
+      if(uno)representar(x,f,k,uno[1],m.nivel);
+      grabar(nombre,x);
+    }
+    estado.textContent=banco.length+' tomas verificadas';
+  };
+  const K={};cargar(K,{},aleatorio,reloj);
+  if(params.has('todo')){
+    for(const l of ['es','en'])for(const k of K.VOZ.PJS)await prueba(k,l);
+  }else{
+    for(const fila of muestra)await prueba(fila[0],'es',fila);
+    boton.disabled=false;
+    boton.onclick=async()=>{
+      const ctx=new AudioContext();await ctx.resume();
+      let t=ctx.currentTime+.05;
+      for(const x of lista){
+        const b=ctx.createBuffer(1,x.length,hz);b.getChannelData(0).set(x);
+        const fuente=ctx.createBufferSource();fuente.buffer=b;fuente.connect(ctx.destination);
+        fuente.start(t);t+=b.duration+.25;
+        if(x===lista.at(-1))fuente.onended=()=>ctx.close();
+      }
+    };
+  }
+  if(params.has('pcm')){
+    const ctx=new OfflineAudioContext(1,hz*2,hz),k={sfx:{on:true},ac:()=>mezcla};
+    mezcla={currentTime:0,state:'running',destination:ctx.destination,
+      createBuffer:ctx.createBuffer.bind(ctx),createBufferSource:ctx.createBufferSource.bind(ctx)};
+    cargar(k,{kVozLang:'es'},aleatorio,reloj);
+    ['Oh!','Via','jamos','mos','al','puerto?','to?','¡Sí!','Toma','uno','dos','tres.'].forEach((s,i)=>{
+      mezcla.currentTime=i*.103+(i>6?.21:0);
+      k.VOZ.silabaTanuki(s,i);
+    });
+    const x=(await ctx.startRendering()).getChannelData(0);
+    resumen(x);
+    grabar('es/tanuki',x);
+  }
+  window.listo=true;
+})().catch(e=>{window.fallo=e.stack;console.error(e);});
+</script></html>

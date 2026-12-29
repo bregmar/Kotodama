@@ -95,11 +95,13 @@ async function precios(){
   assert.equal(G.FZ_PRECIO_SELLO(s,1),coste);
   s.round=12;s.pl[1].f=50;
   const it=G.FZ_ITEMS={prueba:{cost:8,n:'prueba'}};
-  Object.assign(entorno,{human:()=>false,cpuLv:()=>2,Math:{random:()=>0},sfx:{coin(){}},banner(){}});
+  const reacciones=[];
+  Object.assign(entorno,{notarPremio:(i,tipo)=>reacciones.push([i,tipo]),human:()=>false,cpuLv:()=>2,Math:{random:()=>0},sfx:{coin(){}},banner(){}});
   G.FZ_HOJU=null;G.FZ_ICO=()=>'';G.FZ_ECONOMIA.disponible=()=>7;
   const tienda=ejecutar(fiesta.slice(fiesta.indexOf('const shopStop ='),fiesta.indexOf('// santuario:'))+'return shopStop');
   await tienda(1);assert.equal(s.pl[1].f,43);assert.equal(it.prueba.cost,8);assert.equal(s.pl[1].sx.spent,7);
   await tienda(1);assert.equal(s.pl[1].f,43);assert.deepEqual(s.pl[1].items,['prueba']);
+  assert.deepEqual(reacciones,[[1,'objeto']],'Solo se festeja la compra realizada');
 }
 async function mallas(){
   const A=partida([0,1]);

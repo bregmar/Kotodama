@@ -396,6 +396,7 @@ function evento(j,b,estado){
     for(const o of mesa.jugadores){
       const u=o.mon?.userData;
       if(!u)continue;
+      G.FZ_GESTOS?.dar(o.i,final&&j.win===-1?'atento':ok?final?'triunfo':'alegria':'pena');
       if(final&&j.win===-1)u.act?.('wave',1.65);
       else if(ok)u.act?.(final||o.n?'cheer':'jump',final?2:1.38);
       else {
@@ -519,6 +520,7 @@ function paneles(j,b){
       txt.style.left=o.n?'72.7%':'27.3%';
       txt.innerHTML='<strong>J'+(p.i+1)+'</strong><span></span>';
       txt.lastElementChild.textContent=p.nombre;
+      G.FZ_GESTOS?.colocar(o.i,txt);
       panel.append(txt);o.yo=txt;
     }
     ov.append(panel);
@@ -551,7 +553,7 @@ function paneles(j,b){
         const p=j.pl[o.i];
         o.yo.classList.toggle('eco-elegido',elegir&&p.k>=0);
         o.yo.classList.toggle('eco-turno',elegir&&activa===p);
-        o.yo.firstElementChild.textContent='J'+(p.i+1)+(elegir&&p.k>=0?' · '+(p.k+1):'');
+        o.yo.querySelector('strong').textContent='J'+(p.i+1)+(elegir&&p.k>=0?' · '+(p.k+1):'');
         if(p.entrada){
           p.entrada.firstChild.textContent=p.k>=0?'Carta '+(p.k+1):'J'+(p.i+1)+' · '+(m.t?'Azul':'Rojo');
           for(let k=0;k<8;k++)p.entrada.children[k+1].disabled=!elegir||p.k>=0||!libre(j,p,k);
