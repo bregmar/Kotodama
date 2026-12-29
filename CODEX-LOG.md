@@ -1,5 +1,15 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #991](https://github.com/bregmar/Kotodama/pull/991) · El correo de las grullas en las catorce losas de Sora
+
+- `fiesta-cielo.js` y `fiesta-horizonte.js` dan continuidad al mar de nubes y añaden santuarios, cerezos, viento, pétalos y la grulla mensajera. Se separa a la ballena de la puerta.
+- `fiesta-sora.js` permite escoger entre conservar un regalo y enviarlo a cambio de dos o tres fichas. Cada expedición admite hasta dos obsequios o envíos en total. Permanecen las catorce losas y la entrada de siete rondas.
+- `tools/fiesta-cielo465.js` comprueba los paisajes, las dos calidades y el correo.
+
+Pasaron los 504 circuitos de Sora y seis casos del correo, incluidos mochila llena, pausa del viaje, salida y CPU. Se revisaron el encuadre y el regreso al tablero en Chromium. [Comparativa visual](docs/revision/fiesta-nubes465/README.md).
+
+Para Claude. Integrar después de #990. Se puede aislar la escena con `localStorage.kFzRutaCielo='0'` sin perder la ruta. Queda validar los cambios de turno entre tierra y nubes con mando en iPad.
+
 ## 2026-12-29 · [PR #990](https://github.com/bregmar/Kotodama/pull/990) · Miyajima en tres turnos, dos caminos y un altar frente al mar
 
 - `fiesta-miyajima.js` divide el embarque, la exploración y la vuelta por el torii. Itsukushima concede tres fichas y Daishō-in rebaja cinco el sello. Se renuevan las crestas del mar de Seto, la espuma, arces, pasarelas y flores.
