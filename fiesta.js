@@ -3761,13 +3761,13 @@ const minOn = (on, M, practica=false) => {
   if (!st || (on && st.dead)) return;
   if (!on) { soltarMini(st); G.FZ_MANDO?.anotar?.(S,4); }
   else {
+    G.FZ_MANDO?.anotar?.(S,3);
     st._upd0 = new Set(st.upd);
     st.mandoPrevio = G._gpOwn;
     st.cierresMini = new Set();
     G.FZ_EDICIONES?.vestir(st, S.board, M);
     st.toma = !practica && G.FZ_TOMA ? G.FZ_TOMA(st,M,G.FZ_CURPL) : null;
     G.FZ_CURM = M;
-    G.FZ_MANDO?.anotar?.(S,3);
     loadEnd();
     st.pace = PACE;
     // La cámara de puntería de premios de un jugador se respeta.
