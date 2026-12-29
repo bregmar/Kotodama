@@ -6510,12 +6510,13 @@ G.fiestaMenu = (P) => {
   // «Volver» con «Cada quien en su aparato» abierto: primero cierra esas opciones (paso anterior), luego sale
   $('#fzsx', o).onclick = () => { const sub = $('#fzs2b', o); if (sub && !sub.hidden) { sub.hidden = true; $('#fzs2', o).classList.remove('on'); return; } o.remove(); G.menu && G.menu(P); };
 };
+G.fiestaJugar = (P) => fiestaMain(P); // entrada directa de la edición Fiesta Japón (fiesta-japon.js)
 const fiestaMain = async (P, how, test = null) => {
   const A = AR(), profs = K.order().map(id => K.state.profiles[id]).filter(Q => Q && Q.arena && Object.keys((Q.arena || {}).coll || {}).length);
   if (!profs.length) { if (G.FZ_NET) return G.FZ_NET.joinBox(P); K.toast('Primero consigue una criatura en la Arena'); return; }
   const pool = []; profs.forEach(Q => Object.values(Q.arena.coll).forEach(c => pool.push(c)));
   const LV0 = (() => { try { return JSON.parse(localStorage.kFzLv || '[]'); } catch (_) { return []; } })(), lvAt = (i) => LV0[i] ?? 1, saveLv = () => { try { localStorage.kFzLv = JSON.stringify(slots.map((s, i) => s.lvl ?? lvAt(i))); } catch (_) {} };
-  const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu', lvl: lvAt(1) }, { kind: 'cpu', lvl: lvAt(2) }, { kind: 'cpu', lvl: lvAt(3) }]; let rounds = 10; const chosen = {}, ready = {}; const F0 = K.fichas ? K.fichas(P) : {}; let bi = G.FZ_BYRANK ? G.FZ_BYRANK(Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1)) : Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1);
+  const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu', lvl: lvAt(1) }, { kind: 'cpu', lvl: lvAt(2) }, { kind: 'cpu', lvl: lvAt(3) }]; (G.FZ_PLAZAS?.(P) || []).forEach((pid, i) => { if (pid && K.state.profiles[pid]) slots[i] = { kind: 'human', pid }; }); let rounds = 10; const chosen = {}, ready = {}; const F0 = K.fichas ? K.fichas(P) : {}; let bi = G.FZ_BYRANK ? G.FZ_BYRANK(Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1)) : Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1);
   const F = K.fichas ? K.fichas(P) : { f: 0 };
   const defPj = (Q) => { const taken = slots.filter(s => s.kind === 'human' && s.pid !== Q.id).map(s => chosen[s.pid]); const own = Object.keys(PJ_OWNER).find(k => PJ_OWNER[k] === Q.id && PJ[k] && !taken.includes('pj:' + k)); const k = own || PJ_READY.find(k => !taken.includes('pj:' + k) && !resv(k, Q.id)) || 'kitsune'; return 'pj:' + k; };
   const resv = (k, pid) => { const o = PJ_OWNER[k]; return !!o && o !== pid && slots.some(s => s.kind === 'human' && s.pid === o) && !(ready[o] && chosen[o] !== 'pj:' + k); }; // apartado para su dueño

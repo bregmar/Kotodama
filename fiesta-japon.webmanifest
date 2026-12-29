@@ -1,0 +1,31 @@
+{
+ "name": "Kotodama Fiesta Japón",
+ "short_name": "Fiesta Japón",
+ "start_url": "./fiesta-japon.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#a9dcff",
+ "theme_color": "#e8453c",
+ "lang": "es",
+ "icons": [
+  {
+   "src": "icon-v2-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-v2-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ],
+ "id": "./fiesta-japon.html"
+}
