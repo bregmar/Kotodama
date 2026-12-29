@@ -223,6 +223,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
             else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = [d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Faltó' : 'De más', d < 0 ? 'Casi' : 'Sobró', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
             p.mon.userData.mood?.(pts===3?'smile':pts?'wow':'hurt',1);
             p.pts += pts;
+            st.grada?.dar(i,pts===3?'triunfo':pts?'alegria':'pena');
             pulso(i, '+' + pts, pts ? 'acierto' : 'aviso', pts / 3);
             tg.set(i, finalTag(p, txt, pts)); } });
         tg.place(); return P.every(p => p.done) || t >= 9; });
@@ -414,6 +415,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
     const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo ||
           Math.abs(p.st4[p.step].position.x-SP[p.slot[p.step]])>=.12) return;
       p.cool = .12; p.dip = 1; p.grace = 0;
+      st.grada?.dar(i,p.ready?(p.step===3?'triunfo':'alegria'):'pena');
       if (p.ready) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
         if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
         else if ((st.edicion==='g:cucharon') || p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
@@ -757,7 +759,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       p.readyAt = now + cooldown;
       if (!round || round.open < .6) {
         const loss = Math.min(1, p.pts);
-        p.pts -= loss; C.sfx.lose(); mark(i, loss ? 'Antes −1' : 'Antes');
+        st.grada?.dar(i,'susto'); p.pts -= loss; C.sfx.lose(); mark(i, loss ? 'Antes −1' : 'Antes');
         const until = p.readyAt;
         setTimeout(() => { if (st._fzGo && p.readyAt === until) mark(i); }, cooldown);
         return;
@@ -767,12 +769,12 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
         // Una sola ventana para todos evita que el orden de lectura del mando decida el +2.
         if (round.hit.length === 1) round.primero = now;
         const g = now - round.primero <= ((st.edicion==='g:omikuji') ? 250 : 70) ? 2 : 1;
-        p.pts += g; C.sfx.hit(); mark(i, '+' + g, true);
+        p.pts += g; C.sfx.hit(); st.grada?.dar(i,g>=3?'triunfo':'alegria'); mark(i, '+' + g, true);
         p.mon.userData.mood?.(g===2?'wow':'smile',.58);
         setTimeout(() => { if (st._fzGo) st.burst(new TH.Vector3(round.d.x, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280);
       } else {
         const loss = Math.min(2, p.pts);
-        p.pts -= loss; C.sfx.lose(); act(p.mon, 'fall', 1.2); mark(i, loss ? '−' + loss : 'Fallo');
+        st.grada?.dar(i,'pena'); p.pts -= loss; C.sfx.lose(); act(p.mon, 'fall', 1.2); mark(i, loss ? '−' + loss : 'Fallo');
       }
     };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const N = 12;

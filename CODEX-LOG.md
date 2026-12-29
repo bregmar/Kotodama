@@ -34,6 +34,12 @@ Revisé individualmente los 35 juegos del salón, con avisos, escenarios y efect
 
 Pendiente contrastar dificultad con familias y comprobar la fluidez en iPad con mandos e invitados.
 
+## 2026-12-29 · PR #952 · Fiesta · Reacciones durante los minijuegos
+
+Integré retratos que reaccionan a las jugadas en las 77 modalidades que faltaban. Las seis que tenían su propio marcador lo conservan. En los 35 Arcade amplié la duración de los gestos e incorporé un salto y una negación suave. Solo las jugadas humanas pueden solicitar la nueva voz breve. Las señales se retiran al salir del juego.
+
+Verifiqué los 83 registros convencionales con 229 plazas en el sistema nuevo, los 35 Arcade en 87 combinaciones y partidas de muestra en Chromium. Capturas y alcance en docs/revision/fiesta-graderia460. Para Claude quedan la matriz completa en navegador y la prueba en iPhone e iPad físicos con mando, tacto y sonido. No se cambia la versión.
+
 ## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
 
 Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.

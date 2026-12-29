@@ -274,7 +274,7 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       p.mats.forEach(([m, opacidad]) => m.opacity = opacidad * (activa ? .36 : 1));
     };
     const atrapar = p => {
-      p.out = true; p.hasta = elapsed + .38;
+      p.out = true; st.grada?.dar(p.i,'pena'); p.hasta = elapsed + .38;
       p.mon.userData.lean = 0; p.base.visible = p.meter.visible = false;
       luz(p, false); act(p.mon, 'fall', .38);
       if (guard.sigue === p) {

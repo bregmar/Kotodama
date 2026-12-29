@@ -237,6 +237,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         const corregir = !p.cpu && (!inside || Math.abs(desvio) > .72);
         const rumbo = corregir ? (desvio < 0 ? '→' : '←') : '';
         const lectura=rumbo+metros+'/'+tiempo+'/'+inside+'/'+(p.run>=3);
+        st.grada?.fase(i,inside?(p.run>=3?'triunfo':'alegria'):'susto');
         if (lectura===p.lectura) return;
         p.lectura=lectura;
         tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${p.run >= 3 ? 'Ráfaga ' : ''}${tiempo} s</span></span>`); });
@@ -483,6 +484,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       C.sfx.hop();
       salto(p, p.out);
       tg.set(i, total7('+' + p.got));
+      st.grada?.dar(i,p.got>=7?'triunfo':p.got?'alegria':'pena');
       compas(i, cerca?'¡Por poco!':'A salvo','acierto',1);
     };
     const off = C.pads(S0.pl, 'tap', leave), compas = G.FZ_COMPAS(S0.pl);
@@ -546,7 +548,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         if (!quiet) st.burst(V3(0, .5, 0), ['#fff'], 28, { spd: 3, g: -1, size: .8, life: 950 });
         P.forEach((p, i) => {
           if (!p.inW) return;
-          tg.set(i, total7('+0')); compas(i, 'Hirvió','aviso',0);
+          tg.set(i, total7('+0')); st.grada?.dar(i,'pena'); compas(i, 'Hirvió','aviso',0);
           salto(p, p.out);
         });
       }
@@ -766,6 +768,7 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
           if (p.by < .35 || t >= 66) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; p.premio = .82; p.slots[k].f = v === 10 ? 2.2 : 1.1; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); const at = p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)); H5().pop(st, at, '+' + v, v === 10 ? '#ffd23a' : '#fff');
             if (v === 10) { p.party = 2.2; st.burst(p.g.position.clone().add(V3(0, 1, .4)), ['#ffd23a', '#ff4f8a', '#fff'], 34, { spd: 3.5 }); st.confetti && st.confetti(p.g.position.clone().add(V3(0, BH + 1, .5)), 30); act(p.mon, 'cheer', 1.4); C.tone(880, 0, .14, 'sine', .055); C.tone(1320, .1, .24, 'sine', .05); }
             else if (v === 3) { st.burst(at, ['#6ab8ff', '#fff'], 14, { spd: 2.5 }); act(p.mon, 'jump', .6); }
+            st.grada?.dar(i,v===10?'triunfo':v?'alegria':'pena');
             tg.set(i, total7('<b>+' + v + '</b> · ' + p.pts + ' pts', v === 10)); break; } }
         if (p.fall) { if (Math.hypot(p.vx, p.vy) < .3) { p.slow = (p.slow || 0) + dt; if (p.slow > .6) { p.vx = rnd(-1.5, 1.5); p.vy = 1; p.slow = 0; } } else p.slow = 0; }
         p.halo.material.opacity = p.fall ? .85 : .32;
@@ -957,6 +960,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           const proximo = !moving && !turno && i === siguiente;
           compas(i, !st._fzGo ? 'Fin' : turno ? '¡Pasa!' : recibe ? (preparado ? '¡Listo!' : '¡Recibe!') : proximo ? 'Después' : 'Espera',
             turno ? 'aviso' : recibe ? (preparado ? 'acierto' : 'toca') : 'espera', 1-k);
+          st.grada?.fase(i,recibe?(preparado?'alegria':'susto'):turno?'atento':'reposo');
           tg.set(i, !st._fzGo ? '' : recibe ? (preparado ? '¡En cadena!' : '¡Recibe!') :
             turno ? '<b style="color:#af252f">¡Pásala!</b>' : proximo ? 'Después' : '');
         }

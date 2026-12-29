@@ -350,7 +350,7 @@
     }
     c.restore();
   }
-  function dibujar(c,arte,p,a,t,v,nombre,color,quieto,cierre,demo=false){
+  function dibujar(c,arte,p,a,t,v,nombre,color,quieto,cierre,demo=false,i=0){
     const {x,y,w,h,r,cab}=a;
     c.save();c.translate(x,y);
     c.beginPath();c.roundRect(0,0,w,h+cab,12);c.clip();
@@ -424,8 +424,13 @@
       }
     }
     c.restore();
-    panel(c,4,cab*.18,8,cab*.64,color,4);
-    letra(c,nombre,16,cab*.54,cab*.58,w*.31,seda,'left');
+    const gesto=cierre?(cierre.gana?'triunfo':'pena'):t-p.acento<102?
+      (p.aviso.startsWith('¡Cuidado!')?'pena':p.aviso.includes('Doble')?'triunfo':'alegria'):
+      riesgo?'susto':disponible&&listas?'atento':'reposo';
+    const foto=!demo&&G.FZ_GESTOS?.pintar(c,i,cab*.60,cab*.5,cab*.92,color,gesto);
+    if(!foto)panel(c,4,cab*.18,8,cab*.64,color,4);
+    const margen=foto?cab*1.18:16;
+    letra(c,nombre,margen,cab*.54,cab*.58,foto?w*.37-margen:w*.31,seda,'left');
     letra(c,p.vueltas+' / 10',w*.47,cab*.54,cab*.52,w*.18,'#ddcef9');
     for(let j=0;j<2;j++){
       const xx=w*.619+cab*.42*j, yy=cab*.71;
@@ -568,7 +573,7 @@
       ps.forEach((p,i)=>{
         const a=areas[i];
         const cierre=t>=fin?finDeJuego(modo,ps,i,t-fin):null;
-        dibujar(c,arte,p,a,t,lista[vuelta],pl[i].name,C.COLS[indices[i]],quieto,cierre);
+        dibujar(c,arte,p,a,t,lista[vuelta],pl[i].name,C.COLS[indices[i]],quieto,cierre,false,i);
       });
       if(tex)tex.needsUpdate=true;
     }

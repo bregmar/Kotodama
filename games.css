@@ -1470,3 +1470,36 @@ body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
   .fz-tags .fz-tag.fz-kdt{gap:4px;padding:2px 5px;font-size:14px}
   .fz-tag.fz-kdt img.fz-mini-cara{margin:0;width:1.3em;height:1.3em}
 }
+
+/* Fiesta. Retratos de reacción en el espacio de los contadores. */
+#fzov img.fz-mini-cara{pointer-events:none;vertical-align:middle}
+#fzov :not(.fz-tag) > img.fz-mini-cara{
+  width:clamp(22px,3.6vmin,34px);height:clamp(22px,3.6vmin,34px);flex:none;
+}
+#fzov .fq-score .fq-sc i.fq-caras{
+  display:flex;align-items:center;width:auto;height:auto;border:none;background:none
+}
+#fzov .fq-caras img+img{margin-left:-3px}
+#fzov .fzp-track .fz-mini-cara{position:absolute;top:8px;right:calc(100% + 3px)}
+#fzov .fzv-papel span>.fz-mini-cara{margin:-4px 5px -3px -5px}
+#fzov .fz-grada{
+  position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  pointer-events:none;z-index:5;display:flex;gap:clamp(4px,1.1vw,12px)
+}
+#fzov .fz-grada span{
+  display:flex;align-items:center;gap:4px;padding:2px 7px 2px 2px;background:#221c41ee;
+  border:2px solid var(--c);border-radius:99px;box-shadow:0 3px #140d30aa;color:#fff5d4;
+  font:900 clamp(12px,2.2vmin,19px)/1.1 system-ui;font-variant-numeric:tabular-nums
+}
+#fzov.fz-has-top .fz-grada{top:calc(48px + env(safe-area-inset-top))}
+@media(max-width:500px) {
+  #fzov .fz-grada span{gap:2px;padding-right:4px}
+  #fzov .fzv-papel span>.fz-mini-cara{width:18px;height:18px}
+}
+#fzov .mt-con-cara img.fz-mini-cara{width:1.38em;height:1.38em}
+#fzov .eco-yo img.fz-mini-cara{width:1.52em;height:1.52em}
+@media(max-width:620px),(max-height:450px){
+  #fzov .mt-con-cara>div{position:relative;padding-left:1.12em}
+  #fzov .mt-con-cara img.fz-mini-cara{position:absolute;right:calc(100% - .78em);top:-.15em}
+  #fzov .mt-con-cara b{font-size:.68em;padding:.18em .21em}
+}

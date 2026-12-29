@@ -156,3 +156,11 @@
 @media(max-height:480px) and (orientation:landscape){
   .fxa-cara{width:24px;border-width:1px}
 }
+@media(prefers-reduced-motion:no-preference){
+  .fxa-ficha[data-gesto="ganar"] .fxa-cara{animation:fxa-salto .36s ease-out}
+  .fxa-ficha[data-gesto="perder"] .fxa-cara{animation:fxa-no .52s ease-out}
+  .fxa-ficha[data-gesto="alivio"] .fxa-cara{animation:fxa-parada .33s ease-out}
+}
+@keyframes fxa-salto{40%{transform:translateY(-7%) rotate(4deg)}}
+@keyframes fxa-no{30%{transform:translateY(4%) rotate(-6deg)}66%{transform:translateY(4%) rotate(4deg)}}
+@keyframes fxa-parada{45%{transform:rotate(-5deg) scale(1.07)}}

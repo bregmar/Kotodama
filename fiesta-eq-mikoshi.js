@@ -249,6 +249,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
       const cara = document.createElement('img'), pl = S0.pl[i];
       cara.src = pl.c.pj && C.pjCut ? C.pjCut(pl.c.pj) : C.img(pl.c);
       cara.alt = pl.name;
+      st.grada?.colocar(i,null,cara);
       return cara;
     }));
     let reloj = 0;
@@ -267,12 +268,13 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         tm.racha = (tm.racha || 0) + 1;
         const impulso = tm.racha % 4 === 0;
         tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0) + (impulso ? ((st.edicion==='e:mikoshi') ? .64 : .32) : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
+        st.grada?.dar(tm.mem[tm.turn],impulso?'triunfo':'alegria');
         C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (impulso && reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           st.burst(V3(tm.x-1.9,.25,LZ[tm.t]), ['#fff1af','#ffb029',kt.col(tm.t)], 8, {spd:1.6,size:.22,life:380});
           E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), '¡Wasshoi!', kt.col(tm.t));
         } }
-      else { tm.racha = 0; tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
+      else { tm.racha = 0; st.grada?.dar(tm.mem[tm.turn],'pena'); tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); if (reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
           E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff');
         } act(p.mon, 'hurt', .5); }

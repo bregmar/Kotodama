@@ -317,6 +317,14 @@ MINI.bola = { n: 'Bola Loca', e: '', d: 'Empuja a los demás y quédate en pie. 
           const riesgo = p.alive && !p.cpu && radio + .24 * Math.max(0, salida) > seguro + .25 * p.sc - (p.riesgo ? 1.45 : 1.1);
           if (seconds || riesgo) { powered = true; p.g.userData.tagY = 2.12 * p.sc + .18; }
           const refugio = riesgo && !p.cd && Math.hypot(...p.in) < .15;
+          if(st.grada) {
+            const borde=p.alive && radio+.24*Math.max(0,salida)>seguro+.25*p.sc-1.1;
+            st.grada.fase(i,!p.alive?'pena':borde?'susto':seconds?'alegria':'atento');
+            if(p.alive!==p.ultimoEstado||p.seconds!==seconds){
+              p.ultimoEstado=p.alive;
+              st.grada.marca(i,!p.alive?'Fuera':seconds?seconds+'s':'J'+(i+1));
+            }
+          }
           if (seconds === p.seconds && p.lastPower === p.pw && riesgo === p.riesgo && refugio === p.refugio) return;
           p.refugio = refugio;
           p.riesgo = riesgo;

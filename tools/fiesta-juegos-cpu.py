@@ -2,6 +2,7 @@
 
 python3 tools/fiesta-juegos-cpu.py
 python3 tools/fiesta-juegos-cpu.py --movil g:temizu g:linternas d:zen e:mikoshi
+python3 tools/fiesta-juegos-cpu.py --movil --reacciones d:avion e:kanabo g:arbol s:shateki
 No dibuja cada cuadro ni estima rendimiento de un dispositivo físico.
 """
 import argparse
@@ -29,7 +30,7 @@ class Local(http.server.ThreadingHTTPServer):
 
 # El reloj de la partida se mueve en pasos de 40 ms. Dejamos turnos al
 # navegador para que pueda resolver la carga asíncrona de modelos y texturas.
-SIMULAR = """() => {
+SIMULAR = """(reacciones=false) => {
   K.sfx.on=false;
   const G=K.games;
   localStorage.kFzVolumen="0";
@@ -72,7 +73,28 @@ SIMULAR = """() => {
     G.FZK.countdown=async()=>{estado.inicio=true};
     G.FZK.banner=async()=>{};
     K.speak=()=>{};
+    const cambios=new Map(),vistos=new Set(),lector=G.FZ_MEDALLON;
+    const anotar=(pj,gesto)=>{
+      if(!cambios.has(pj))cambios.set(pj,new Set());
+      cambios.get(pj).add(gesto);
+    };
+    if(reacciones){
+      G.FZ_CURPL=ss.pl;
+      G.FZ_MEDALLON=(img,pj,jugador)=>{
+        const mostrar=lector(img,pj,jugador);
+        return mostrar&&(gesto=>{anotar(pj,gesto);mostrar(gesto);});
+      };
+    }
     visual.minOn(1,M);
+    if(reacciones&&st.grada){
+      const pintar=st.grada.pintar;
+      st.grada.pintar=(c,i,x,y,d,color,gesto)=>{
+        anotar(pl[i].c.pj,gesto);
+        const ok=pintar(c,i,x,y,d,color,gesto);
+        if(ok)vistos.add(pl[i].c.pj);
+        return ok;
+      };
+    }
     estado.ajuste=!!st.post;
     M.run(ronda).then(o=>{
       estado.resultado=o; estado.puntos=o?.sc; estado.fin=true;
@@ -86,6 +108,11 @@ SIMULAR = """() => {
         }
         await Promise.resolve();
         st.loop(reloj);
+        if(reacciones&&i%8===0){
+          for(const img of ov.querySelectorAll('img[src*="gestos458"]')){
+            if(img.offsetWidth&&img.naturalHeight)vistos.add(img.src.split('/').pop().split('.')[0]);
+          }
+        }
         if(!st.cam.position.toArray().every(Number.isFinite))throw Error(id+' cámara');
         if(estado.inicio && pasos++%6===0){
           for(const el of ov.querySelectorAll('.fz-tag,.fz-clock,.fzp-box')){
@@ -104,6 +131,14 @@ SIMULAR = """() => {
     estado.hud=ov.querySelectorAll('.fz-pads,.fz-pads2,.fz-tag,.fz-clock,.fzp-box').length;
     visual.minOn(0); st.render2=null; st.setScene(ss.board);
     ov.querySelectorAll(':scope > :not(#fzst)').forEach(el=>el.remove());
+    if(reacciones){
+      G.FZ_MEDALLON=lector;
+      estado.gestos=Object.fromEntries([...cambios].map(([pj,g])=>[pj,[...g]]));
+      estado.visibles=[...vistos];
+      estado.sinRetrato=ss.pl.map(p=>p.c.pj).filter(pj=>!vistos.has(pj));
+      estado.sinCambios=![...cambios.values()].some(g=>g.size>=2);
+      estado.retenido=!!G.FZ_GESTOS||!!st.grada;
+    }
     return estado;
   };
   window.apagar=()=>st.dispose();
@@ -115,7 +150,7 @@ def probar(chrome, base, args):
     ancho, alto = (390, 844) if args.movil else (1180, 820)
     pagina = chrome.new_page(viewport={"width": ancho, "height": alto}, has_touch=True,
                               service_workers="block")
-    pagina.set_default_timeout(120_000)
+    pagina.set_default_timeout(560_000 if args.reacciones else 120_000)
     errores, fallos = [], []
     pagina.on("pageerror", lambda exc: errores.append(str(exc)))
     pagina.on("console", lambda m: errores.append(m.text) if m.type == "error" or
@@ -140,7 +175,7 @@ def probar(chrome, base, args):
     pagina.add_init_script("window.AudioContext=window.webkitAudioContext=undefined")
     pagina.goto(base, wait_until="domcontentloaded")
     pagina.wait_for_selector(".kt-start")
-    ids = pagina.evaluate(SIMULAR)
+    ids = pagina.evaluate(SIMULAR, args.reacciones)
     assert ids and len(ids) == len(set(ids)) and set(args.ids) <= set(ids)
     assert not errores, errores
     try:
@@ -149,7 +184,9 @@ def probar(chrome, base, args):
             ficha = pagina.evaluate("id=>rondaCPU(id)", clave)
             ficha["errores"] = errores[:2]
             print(json.dumps(ficha, ensure_ascii=False), flush=True)
-            if errores or ficha["hud"] or ficha.get("fallo") or not ficha["fin"] or ficha["fuera"]:
+            fallo_cara = args.reacciones and (
+                ficha["sinRetrato"] or ficha["sinCambios"] or ficha["retenido"])
+            if fallo_cara or errores or ficha["hud"] or ficha.get("fallo") or not ficha["fin"] or ficha["fuera"]:
                 fallos.append(clave)
     finally:
         pagina.evaluate("apagar()")
@@ -160,6 +197,8 @@ def probar(chrome, base, args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--movil", action="store_true")
+    parser.add_argument("--reacciones", action="store_true",
+                        help="Comprobar carga, cambios y retirada de retratos del marcador")
     parser.add_argument("ids", nargs="*")
     opciones = parser.parse_args()
     with Local(("127.0.0.1", 0), Archivos) as servidor, sync_playwright() as pw:

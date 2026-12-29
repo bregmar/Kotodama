@@ -175,7 +175,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     // Todo el estanque usa el mismo reloj de juego, incluso los amagos
     // y la reacción de la CPU. Al pausar no se puede perder una captura.
     let relojPesca = 0;
-    const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null || window.kPause?.paused) return; if (state === 'wait') { p.mon.userData.mood?.('wow',.7); p.tangled = true; C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') {
+    const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null || window.kPause?.paused) return; if (state === 'wait') { p.mon.userData.mood?.('wow',.7); p.tangled = true; st.grada?.dar(i,'pena'); C.sfx.lose(); tg.set(i, signal('Enredado', '#96243c')); tg.place(); p.mon.userData.hitK = .6; } else if (state === 'bite') {
       // Resolver en milisegundos aunque dos entradas caigan en el mismo cuadro.
       // La CPU espera su turno en el bucle, y puntúa por su reacción programada.
       const desdeCuadro = Math.max(0, Math.min(50, performance.now() - st.last || 0)) * (st.pace || 1);
@@ -245,6 +245,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
       if (Number.isFinite(best)) {
         const won = [];
         P.forEach((p, i) => {
+          st.grada?.dar(i,p.hit==null?'pena':Math.round(p.hit)===best?'triunfo':'susto');
           if (p.hit == null || Math.round(p.hit) !== best) return;
           const from=p.fl.position.clone(), to=p.base.clone().lerp(from,.34).setY(1.24);
           let mejor=Infinity, s;
@@ -412,7 +413,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     { const a = (st.cam && st.cam.aspect) || 1.4, tf = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), half = (n - 1) * W / 2 + 2, D = Math.max(half / (tf * a), 6.6 / tf) * 1.1, el = 52 * Math.PI / 180, pz = st.portrait ? 1.3 : 1, ph = st.portrait ? 1.25 : 1;
       st.look(new TH.Vector3(0, 0, -.6), D * Math.cos(el) / pz, D * Math.sin(el) / ph); st.camP.copy(st.camT); }
     const tg = F.tags(st, P.map(p => p.mon), 'sm fz-tfoot'), jg = F.tags(st, P.map(p => p.ring), 'fz-tkj'); let now = 0;
-    const judge = (i, k, delta = 0) => { const p = P[i], [cls, txt] = TK_J[k]; p.cnt[k]++; const hint = !k ? '' : delta === 0 ? 'Sin tocar' : delta < 0 ? 'Antes' : 'Tarde';
+    const judge = (i, k, delta = 0) => { st.grada?.dar(i,!k?'triunfo':k===3?'pena':'alegria'); const p = P[i], [cls, txt] = TK_J[k]; p.cnt[k]++; const hint = !k ? '' : delta === 0 ? 'Sin tocar' : delta < 0 ? 'Antes' : 'Tarde';
       if (k !== 3) G.FZ_OIDO?.marcador?.(P);
       if (k<2 && Math.abs(now-chart[chart.length-1])<.21)
         st.toma?.destacar?.('Último golpe', k===0?'¡Ritmo perfecto!':'¡A tiempo!',p.ring.position,5);
@@ -917,6 +918,7 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
       const c = S0.pl[i].c;
       p.photo = c.pj && C.pjCut ? C.pjCut(c.pj) : C.img(c);
       card.firstElementChild.src = p.photo;
+      st.grada?.colocar(i,null,card.firstElementChild);
       ribbon.appendChild(card);
       return { rank:card.querySelector('b'), left:card.querySelector('small'), lamps:card.querySelectorAll('i') };
     });
@@ -977,20 +979,21 @@ MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de
           if (noche && !p.fences[k]) recoger(i,k);
           if (altura < .35) {
             if(noche&&!p.fences[k]){p.ultimoFallo=t;p.rescate=k;p.beat=-1;p.luna=0;}
-            p.fences[k] = 'no'; rows[i].lamps[k].className = 'no';
+            p.fences[k] = 'no'; st.grada?.dar(i,'pena'); rows[i].lamps[k].className = 'no';
             p.serie = p.faroles = 0; p.salto = null; p.last = -1; p.pasos=0; p.cadencia=0; p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
             C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
             p.mon.userData.hitK = 1;
             st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
           } else if (!p.fences[k]) {
             p.ultimoFallo=null;
-            p.fences[k] = 'ok'; rows[i].lamps[k].className = 'ok';
+            p.fences[k] = 'ok'; st.grada?.dar(i,'alegria'); rows[i].lamps[k].className = 'ok';
             p.serie = (p.serie || 0) + 1;
             const luz = noche && luzDeLuna(altura);
             p.faroles = luz ? (p.faroles || 0)+1 : 0;
             if (luz) {
               p.luna=t+impulsoLuna(p.faroles);
               rows[i].lamps[k].className='luz';
+              st.grada?.dar(i,'triunfo');
               if (!p.cpu) C.tone(1410,.14,.17,'triangle',.05);
             }
             p.praise = t + .66;
@@ -1290,6 +1293,7 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
         d.halo.visible=segundos<.82;
         if (d.halo.visible) d.halo.scale.setScalar(.64+Math.max(0,segundos)*.76);
         if (d.o.position.y < 1.6) { const who = nearest(P, d.o.position); if (who >= 0 || d.o.position.y < .3) { if (who >= 0) { const p = P[who];
+          st.grada?.dar(who,d.kind==='cloud'?'pena':d.kind==='gold'?'triunfo':'alegria');
           p.until = t + .65; p.bonus = d.kind === 'cloud' ? 'Lento' : d.kind === 'gold' ? '+3' : '+1';
           if (d.kind === 'cloud') { p.wet = 1.75; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { if (d.kind === 'gold') p.wet = 0; p.sc += d.kind === 'gold' ? 3 : 1; G.FZ_OIDO?.marcador?.(P); C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); guardar(d); drops.splice(k, 1); } } }
       P.forEach((p, i) => {
@@ -1417,6 +1421,7 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
       p.ultima=s; p.cuando=tiempo;
       m.userData.pulso = .2; destello(m, 1);
       C.tone(LAN[s].f, 0, .12, 'triangle', .06);
+      st.grada?.dar(i,seq[p.pos]===s?(p.pos+1===seq.length?'triunfo':'alegria'):'pena');
       if (seq[p.pos] === s) { p.pos++; p.wrong=null;
         if (p.pos%3===0) p.mon.userData.mood?.('smile',.38);
         if (p.pos < seq.length) tg.set(i, signal(p.pos + ' de ' + seq.length));
