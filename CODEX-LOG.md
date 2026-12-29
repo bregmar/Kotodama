@@ -44,6 +44,12 @@ En partidas de 15 rondas o más, perder por dos sellos en la penúltima ronda pe
 
 Pruebas del pase, inventario y reserva. En Chromium, se comprobó el menú en tres formatos y el dado gratuito conservó las 55 fichas y el objeto de prueba. Pendiente medir cuántas familias eligen el pase o ahorran. Las simulaciones de economía son orientativas.
 
+## 2026-12-29 · [PR #937](https://github.com/bregmar/Kotodama/pull/937) · Fiesta · El jardín de los ecos, memoria de dos contra dos
+
+Añadí El jardín de los ecos con ocho ilustraciones originales, mesas 3D, dos barajados, manos individuales y reacciones de acierto y fallo. Comprobé 2.250 partidas simuladas y una partida completa con entradas mixtas en Chromium.
+
+Queda probar con cuatro personas en iPad y verificar la dificultad y las pistas con niños.
+
 ## 2026-12-29 · [PR #916](https://github.com/bregmar/Kotodama/pull/916) · Fiesta · Derribos con parábolas en el Patio de los faroles
 
 Juego de puntería de tres lanzamientos por persona. Anticipa el viento con la trayectoria, derriba soportes y encadena caídas. Incluye demostración e instrucciones.

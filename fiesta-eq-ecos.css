@@ -1,0 +1,30 @@
+.eco-jardines{position:absolute;inset:0;pointer-events:none;z-index:4;color:#fff;--eco-u:40px;font:900 clamp(12px,calc(var(--eco-u)*.34),22px)/1.1 system-ui,sans-serif;text-align:center;text-shadow:0 2px 3px #361230}
+.eco-titulo{position:absolute;left:50%;top:max(3px,env(safe-area-inset-top));transform:translateX(-50%);font-size:clamp(13px,3.3vmin,26px);padding:.38em .9em;background:linear-gradient(#352652,#1f173b);border-radius:2em;box-shadow:0 0 0 2px #f9d483,0 5px 0 #2a103a;max-width:54vw;color:#fff2c8}
+.eco-equipo{position:absolute}
+.eco-marca{position:absolute;top:5%;left:50%;transform:translateX(-50%);width:25%;color:var(--eco-t);text-shadow:0 2px 3px #0c0d25}
+.eco-marca b{font-size:1.25em;font-weight:950;white-space:nowrap}
+.eco-marca small{display:block;color:white;margin-top:.22em;font-weight:850;font-size:.94em}
+.eco-yo{position:absolute;transform:translateX(-50%);top:18.6%;display:flex;gap:.18em;align-items:center;justify-content:center;background:#1e143e;padding:.14em .24em .14em .19em;max-width:24%;border-radius:1.5em;box-shadow:0 2px 4px #0d0c2d99;letter-spacing:-.01em;border:1px solid var(--eco-p)}
+.eco-yo strong{white-space:nowrap;background:var(--eco-p);color:#241333;font-weight:950;text-shadow:none;padding:.13em .23em;border-radius:1em}
+.eco-yo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eco-turno{box-shadow:0 0 0 2px #ffe797,0 0 8px 2px #ffbc43}
+.eco-elegido{background:#1d645d;border-color:#96ffe8}
+.eco-toques{position:absolute;left:4.5%;width:91%;top:28.6%;height:67.8%;display:grid;grid-template-columns:repeat(4,1fr);pointer-events:auto;touch-action:none}
+.eco-toques>div{cursor:pointer}
+.eco-telefono{display:grid;grid-template-columns:repeat(4,1fr);gap:.33em}
+.eco-telefono strong{grid-column:span 4;color:white}
+.eco-telefono button{min-height:56px;min-width:48px;border:2px solid white;border-radius:15px;background:#522462;color:white;font:900 20px system-ui}
+.eco-telefono button:disabled{opacity:.3}
+#fzov .eco-pads>.eco-telefono{position:absolute;width:32px;height:32px;overflow:hidden;opacity:0;pointer-events:none}
+.eco-petalos{position:absolute;inset:0;display:none}
+.eco-feliz .eco-petalos{display:block}
+.eco-petalos i{position:absolute;width:5%;height:8%;left:calc(47% + var(--x));top:60%;border-radius:80% 10%;background:linear-gradient(125deg,#fff7c4,#ff91ba);opacity:0;animation:eco-cae 1.3s ease-out forwards}
+@keyframes eco-cae{5%{opacity:1}65%{opacity:.9}100%{transform:translateY(-620%) rotate(var(--a));opacity:0}}
+@media(prefers-reduced-motion:reduce){.eco-petalos i{animation:none}}
+.eco-toques>div{position:relative}
+.eco-flor,.eco-numero{display:none;position:absolute;top:4%;right:5%;pointer-events:none}
+.eco-sello .eco-flor{display:block;width:34%;filter:drop-shadow(0 2px 2px #3f142b99);animation:eco-sello .65s ease-out}
+.eco-flor svg{width:100%;display:block}
+.eco-indice .eco-numero{display:block;top:9%;right:11%;background:#27153e;color:#fff7d4;border-radius:50%;border:1px solid #ffe497;font-size:1.08em;width:1.42em;line-height:1.36em}
+@keyframes eco-sello{0%{transform:scale(.05) rotate(-120deg)}65%{transform:scale(1.4)}}
+@media(prefers-reduced-motion:reduce){.eco-sello .eco-flor{animation:none}}
