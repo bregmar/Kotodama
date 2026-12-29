@@ -1732,6 +1732,8 @@ class Stage {
     }
     this.s.userData.horaFiesta = t;
     if (this.free) { this.free(); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); this._cp = null; } else this.camStep(dt); /* this.free: mapa libre con el control (fiesta-mando.js) */ if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
+    this.despejarCiudad?.();
+    this.proyectarCruce?.();
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
     try { mixStep(now); } catch (e) { loopErr(e); } // personajes animados justo antes de dibujar
@@ -1746,7 +1748,13 @@ class Stage {
   // Si alguien pone la cámara a mano (cinemáticas, minijuegos), se respeta tal cual, como antes.
   camStep(dt) { const TH = T(), P = this.camP, A = this.camAt; if (!this._la) { this._la = A.clone(); this._lift = 0; }
     const ext = this._cp && P.distanceToSquared(this._cp) > 1e-8, calm = !ext && this.calm && this.calm() && localStorage.kFzCam !== '0';
-    if (!calm) { P.lerp(this.camT, .06); this._la.copy(A); this._lift *= .8; }
+    if (calm && this._last?.urbana && !this.orb?.yaw && (!this.orb || (this.orb.zoom===1 && this.orb.tilt===1))) {
+      // Misma respuesta para el ojo y el centro óptico. La cámara se desliza
+      // sin girar al correr de derecha a izquierda o alejarse para elegir.
+      const k=1-Math.exp(-dt*(this.proyectarCruce?5.6:6.5));
+      P.lerp(this.camT,k); this._la.lerp(A,k); this._lift*=1-k;
+    }
+    else if (!calm) { P.lerp(this.camT, .06); this._la.copy(A); this._lift *= .8; }
     else { const rem = P.distanceTo(this.camT); P.lerp(this.camT, 1 - Math.exp(-dt * 3.7));
       const lt = rem > 4 ? Math.min((rem - 4) * .3, 8) : 0; this._lift += (lt - this._lift) * (1 - Math.exp(-dt * (lt > this._lift ? 3 : 1.6)));
       if (this._la.distanceToSquared(A) > 900) this._la.copy(A); else this._la.lerp(A, 1 - Math.exp(-dt * 6.5)); }
@@ -2007,7 +2015,7 @@ const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? 
 const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
-const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2, true] : [8.4, 6.2, 3.4, true];
+const walkCam = () => S.sby && rutaAutomatica(S.st) ? (S.st.portrait ? [4.3,8.5,0,true] : [5.5,10.7,0,true]) : S.st.portrait ? [6.6, 5.4, 2.2, true] : [8.4, 6.2, 3.4, true];
 // ---------- nubecita para viajar por el tablero (pedido de Mario: sin caminar) ----------
 // nube propia estilo kintoun: bolitas color crema con remolino dorado y carita; al llegar se esfuma y el personaje cae en su casilla
 const LIFT = 1.15;
@@ -2034,7 +2042,7 @@ const rutaAutomatica = st => {
   return st.orbOn && !st.free && st.calm?.() && localStorage.kFzCam !== '0'
     && !(orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1));
 };
-const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
+const planoRuta = (o, primero, ultimo, casilla, vecinos, indice) => {
   const st = S.st;
   if (!rutaAutomatica(st) || calmMini()) return null;
   const alto = o.userData.h || 1.3, destino = o.position.clone();
@@ -2053,8 +2061,16 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
     toma[1] = d; toma[2] = h; toma[3] = lado;
     st.look(destino, d, h, lado, true, toma);
   };
-  const dFin = (vertical ? 4.85 : 6.25) + (dragon ? (vertical ? 1.85 : 1.1) : 0);
-  const hFin = (vertical ? 3.15 : 3.6) + (dragon ? .55 : 0);
+  // En Shibuya no bajamos a los escaparates en la frenada. Al aproximarse
+  // a la bifurcación se abre progresivamente antes de dibujar las dos rutas.
+  const ciudad=!!S.sby, cruce=ciudad&&!ultimo&&indice!=null&&nexts(indice).length>1;
+  if(ciudad) {
+    toma.urbana=true;
+    toma.ficha=o.position;
+    toma.siguiente=casilla;
+  }
+  const dFin = ciudad ? (vertical?3.85:4.65)+(dragon ? .75:0) : (vertical ? 4.85 : 6.25) + (dragon ? (vertical ? 1.85 : 1.1) : 0);
+  const hFin = ciudad ? (vertical?6.2:7.6)+(dragon?1:0) : (vertical ? 3.15 : 3.6) + (dragon ? .55 : 0);
   const llega = o.userData.ride ? LIFT * .58 : 0;
   const centro = (elevacion, peso) => {
     destino.copy(o.position);
@@ -2066,6 +2082,14 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
       if (!rutaAutomatica(st) || st.portrait !== vertical) return false;
       const salida = primero ? acercar(Math.min(1,t*2)) : 1;
       const freno = ultimo ? acercar(t) : 0;
+      if(ciudad) {
+        centro(-llega*freno,freno);
+        destino.addScaledVector(tan,.48*salida*(1-freno));
+        const apertura=cruce?acercar(t):0;
+        mira(mezcla(vertical?4.3:5.5,dFin,freno),
+          mezcla((vertical?8.5:10.7)+1.9*apertura,hFin,freno),0);
+        return true;
+      }
       const adelanto = (vuela ? -.36 : vertical ? .48 : .68) * salida * (1 - freno);
       centro(-llega * freno, freno);
       destino.addScaledVector(tan, adelanto);
@@ -2080,7 +2104,7 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
       // El objetivo ya comenzó a bajar antes de que se deshiciera la nube.
       centro(0,1);
       destino.y = suelo + altura + (LIFT-llega)*(1-acercar(t));
-      mira(dFin,hFin,visita ? .28 : 1.8);
+      mira(dFin,hFin,ciudad ? 0 : visita ? .28 : 1.8);
     },
     saludo() {
       if (!visita || st._last !== toma || !rutaAutomatica(st)) return;
@@ -2095,6 +2119,10 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
         if (st._last !== toma || !rutaAutomatica(st) || st.portrait !== vertical) return;
         const k = acercar(Math.min(1,t/.61)), arco = acercar(t);
         centro(0,1);
+        if(ciudad) {
+          mira(mezcla(dFin,Math.max(dFin,fondo*.8),k),hFin-.9*k,lateral*.32*arco);
+          return;
+        }
         mira(mezcla(dFin,fondo,k),mezcla(hFin,grupo ? 5 : dragon ? 3.05 : 1.95,k),mezcla(.28,lateral,arco));
       });
     }
@@ -2230,7 +2258,7 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
   let prev = 0;
   const track = localStorage.kFzCam !== '0';
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
-  let plano = planoRuta(o, first, last, q, others);
+  let plano = planoRuta(o, first, last, q, others, to);
   const seconds = ms * RIT() / 1000;
   const viaje = o.userData.viaje;
   if (!last && others.length) {
@@ -2474,6 +2502,11 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
   }
   const origin = point(at);
   if (overview) pin(at, 'Tú', 'fz-stop', '#fff');
+  const urbano = !!S.sby && !overview && localStorage.kFzCam !== '0';
+  if (urbano) {
+    layer.classList.add('fz-ciudad');
+    pin(at,'Tú','fz-origen','#ffe28b');
+  }
   // Encuadrar el recorrido entero en el hueco sobre los botones. Proyectar el
   // relieve en los ejes de la cámara evita que una ladera o un puente recorten la meta.
   const frame = () => {
@@ -2486,7 +2519,8 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     const bottom = lado ? H - pad : Math.max(top + 90, H - panel.offsetHeight - pad - 16);
     const margen = lado ? parseFloat(getComputedStyle(panel.parentElement).paddingRight) || 0 : 0;
     const reserva = lado ? panel.offsetWidth + margen : 0;
-    const tilt = wide ? 1.18 : 1, yaw = st.orb?.yaw || 0;
+    const tilt = urbano ? 1.365 : wide ? 1.18 : 1;
+    const yaw = st.orbOn ? st.orb?.yaw || 0 : 0;
     const right = new TH.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const axis = new TH.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
     const up = new TH.Vector3().crossVectors(axis, right);
@@ -2511,6 +2545,10 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     // Se conserva la orientación manual. Se reajusta el zoom solo para esta vista.
     const z = st.orbOn && st.orb ? st.orb.zoom : 1, t = st.orbOn && st.orb ? st.orb.tilt : 1;
     st.look(target,dist*Math.cos(tilt)/(st.portrait ? 1.3 : 1)/z,dist*Math.sin(tilt)/(st.portrait ? 1.25 : 1)/z/t);
+    if (urbano) {
+      st._last.urbana=true;
+      st._last.trazado=Array.from(points.values(),q=>q.world);
+    }
   };
   const v = new TH.Vector3();
   let w, h, footer;
@@ -2555,8 +2593,14 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     }
     for (const {q,el} of pins) el.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`;
   };
-  draw(); st.upd.push(draw);
+  draw();
+  if (urbano) st.proyectarCruce=()=>{st.cam.updateMatrixWorld();draw();};
+  else st.upd.push(draw);
   return () => {
+    if(urbano) {
+      delete st.proyectarCruce;
+      if(st._last) delete st._last.trazado;
+    }
     const k = st.upd.indexOf(draw); if (k >= 0) st.upd.splice(k,1);
     layer.remove(); root.classList.remove('fz-routing');
   };
