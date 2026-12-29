@@ -1,5 +1,15 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #990](https://github.com/bregmar/Kotodama/pull/990) · Miyajima en tres turnos, dos caminos y un altar frente al mar
+
+- `fiesta-miyajima.js` divide el embarque, la exploración y la vuelta por el torii. Itsukushima concede tres fichas y Daishō-in rebaja cinco el sello. Se renuevan las crestas del mar de Seto, la espuma, arces, pasarelas y flores.
+- `fiesta.js` muestra la estancia en la isla, reanuda la fase y evita duelos o intercambios de posición con quien sigue de viaje.
+- `tools/fiesta-isla465.js` comprueba cierre, reanudación y compras.
+
+Pasaron 15 viajes de regresión y 36 casos de entrada y reanudación. Se comprobaron en Chromium el regreso y las dos decisiones. Las capturas preceden al último ajuste de la grulla, las hojas y el horizonte. [Comparativa visual](docs/revision/fiesta-isla465/README.md).
+
+Para Claude. Integrar tras #989. El viaje respeta las rondas restantes y conserva su ancla en Asakusa. Se mantiene `kFzIsla`. Queda comprobar en Safari físico el cambio entre dos visitantes.
+
 ## 2026-12-29 · [PR #989](https://github.com/bregmar/Kotodama/pull/989) · Cinco mundos secretos de doce casillas con turnos y paisajes 3D
 
 - `fiesta-zonas.js`, `fiesta-secretos.js`, `fiesta-secretos.css`, `fiesta.js` e `index.html` integran tres tiradas por persona, dos opciones por etapa, seguimiento de cámara, botón táctil y restauración del tablero.
