@@ -42,9 +42,10 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       if(A.reducido||ecos.length>=16)return;
       ecos.push({x,y,c,tipo,radio,inicio:A.t});
     },
-    sumar(q,v,x=q.x,y=q.y){
+    sumar(q,v,x=q.x,y=q.y,fx=x,fy=y){
       if(!v)return;
       q.puntos+=v;
+      A.jugada?.(q,v,fx,fy);
       q.ultimoCambio=v;
       q.destello=.38;
       if(rotulos.length<18)rotulos.push({x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?oro:coral,t:.68});
