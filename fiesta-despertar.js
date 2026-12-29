@@ -202,9 +202,79 @@ function altar(id,c) {
   return {raiz,animar(t){mover(movil,t);}};
 }
 
+// Ryū del espejo usa la misma piel, párpados y articulaciones que Ryūjin.
+// Se anima en su propio pivote. El oleaje y la inclinación del altar no
+// deben disparar el ciclo de carrera ni cambiar la escala de las manos.
+function espejo(st){
+  const TH=T(),raiz=new TH.Group(),cara=new TH.Group(),v={raiz,cara};
+  raiz.name='Ryū del espejo';raiz.add(cara);
+  const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||window.localStorage?.kCine==='0';
+  // Silueta del propio modelo mientras carga, también si no hay red. En
+  // rescate se conserva solo esta imagen sin descomprimir otro esqueleto.
+  let reserva,fin=false,ultimo=-10,salida=-10,pose='idle',reloj=0;
+  if(typeof document!=='undefined'&&document.createElementNS){
+    const foto=new TH.TextureLoader().load('img/fiesta/pj-cut/ryu-luz.webp');
+    foto.colorSpace='srgb';
+    reserva=new TH.Mesh(new TH.PlaneGeometry(2.24,2.94),
+      new TH.MeshBasicMaterial({map:foto,transparent:true,depthWrite:false,alphaTest:.025}));
+    cara.add(reserva);
+  }
+  function quitarFoto(){
+    if(!reserva)return;
+    reserva.removeFromParent();reserva.material.map.dispose();reserva.geometry.dispose();
+    reserva.material.dispose();reserva=null;
+  }
+  v.cerrar=()=>{
+    if(fin)return;
+    fin=true;quitarFoto();
+    if(v.modelo)G._fzRetirarActor?.(st,v.modelo);
+    v.modelo=null;
+  };
+  function interpretar(n){
+    const u=v.modelo?.userData;
+    if(!u || pose===n)return;
+    pose=n;
+    if(n==='idle'){u.force('idle');return;}
+    if(n==='fin')u.saludo(true);
+    else if(n==='hola')u.saludo(false);
+    if(calma)return;
+    const gesto=n==='fin'?'cheer':n==='pulso'?'hurt':'wave';
+    if(u.has(gesto))u.force(gesto,n==='pulso'?.91:.85);
+  }
+  v.pulso=(modo)=>{
+    if(modo===3){salida=reloj;interpretar('fin');}
+    // Una única respuesta aunque los cuatro acierten casi a la vez.
+    if(modo===2 && reloj-ultimo>.66){ultimo=reloj;interpretar('pulso');}
+  };
+  v.animar=(t,saludo)=>{
+    reloj=t;
+    const u=v.modelo?.userData;
+    if(!u)return;
+    if(pose==='pulso'&&t-ultimo>.52||pose==='fin'&&t-salida>1.67||pose==='hola'&&t>1.6)interpretar('idle');
+    u.gaze=calma?0:-Math.min(.94,saludo*1.25)+.1*Math.sin(1.93*t);
+    cara.rotation.x=calma?0:.31*saludo;
+    cara.rotation.z=calma?0:.025*Math.sin(1.24*t);
+  };
+  if(st&&!st.rescate&&!st.ahorro&&G._fzPjMon){
+    v.listo=G._fzPjMon('ryu',2.95).then(obj=>{
+      if(!obj)return;
+      if(fin||st.dead||!raiz.parent){G._fzRetirarActor?.(st,obj);return;}
+      obj.userData.aparta=true;
+      obj.userData.escaparate=true;
+      obj.position.y=-1.47;
+      G.FZ_LOOK?.dress(obj,false);
+      cara.add(obj);v.modelo=obj;quitarFoto();
+      if(salida>=0)interpretar('fin');
+      else if(reloj<1.35)interpretar('hola');
+    }).catch(e=>window.kLogErr?.(e,'espejo'));
+  }
+  return v;
+}
+
 // Los visitantes tienen cuerpo y cabeza separados para poder hacer la
 // reverencia sin deformar la silueta. Solo creamos el del tablero sorteado.
-function espiritu(id) {
+function espiritu(id,st) {
+  if(id==='kinkakuji')return espejo(st);
   const TH=T(), raiz=new TH.Group(), cabeza=figura(), cuerpo=figura();
   const [pelo,marca] = {
     sensoji:[0x41345d,0xff6653],chureito:[0xe24830,0x313768],
@@ -229,7 +299,7 @@ function espiritu(id) {
     cuerpo.add('box',0,-1.13,.1,.5,.14,.75,laca);
   } else {
     const ave=id==='zojoji', gato=id==='sensoji', bosque=id==='kasuga', conejo=id==='ginkakuji';
-    const zorro=id==='shibuya', rayo=id==='yasaka', dragon=id==='kinkakuji', ciervo=id==='nara', tengu=id==='chureito';
+    const zorro=id==='shibuya', rayo=id==='yasaka', ciervo=id==='nara', tengu=id==='chureito';
     cabeza.add('sph',0,.04,0,1.68,1.46,1.46,pelo);
     cuerpo.add('sph',0,-.71,0,1.25,1.45,1.21,pelo);
     cuerpo.add('sph',0,-.82,.32,.91,.99,.73,marfil);
@@ -246,7 +316,7 @@ function espiritu(id) {
       cabeza.add('sph',d*.57,-.114,.525,.27,.129,.12,0xff8e8c);
       cuerpo.add('sph',d*.36,-1.26,.32,.47,.39,.59,ciervo?tinta:marfil);
       cuerpo.add('sph',d*.61,-.69,.46,.41,.61,.53,pelo,0,0,d*.47);
-      if (gato||zorro||rayo||dragon) {
+      if (gato||zorro||rayo) {
         cabeza.add('cone',d*.574,.61,0,.79,.99,.65,pelo,0,0,-d*.39);
         cabeza.add('cone',d*.604,.691,.157,.415,.55,.36,marca,0,0,-d*.39);
         cabeza.add('box',d*.35,.326,.57,.21,.066,.074,marca,0,0,d*.36);
@@ -265,8 +335,8 @@ function espiritu(id) {
         cabeza.add('sph',x,y,0,.49,h,.38,pelo,0,0,-d*r);
         cabeza.add('sph',x,y,.078,.33,h*.86,.31,0xffacb8,0,0,-d*r);
       }
-      if(ciervo||dragon) {
-        const color=ciervo?marca:oro;
+      if(ciervo) {
+        const color=marca;
         cabeza.seg([d*.41,.5,-.07],[d*.58,1.31,-.12],.18,.121,color);
         cabeza.seg([d*.5,.86,-.12],[d*.89,1.17,-.13],.119,.085,color);
         cabeza.seg([d*.89,1.17,-.13],[d*.91,1.41,-.17],.085,.041,color);
@@ -278,10 +348,6 @@ function espiritu(id) {
           i%2?(ave?0xff9326:0x573b73):marca,0,0,-d*a);
       }
       if(rayo)for(let i=0;i<3;i++) cuerpo.add('cone4',d*(.78+i*.27),-.58+i*.32,-.22,.47,.95,.32,marca,0,0,-d*(i===1?1.89:.46));
-      if(dragon) {
-        cabeza.seg([d*.19,-.21,.83],[d*1.11,-.36,.9],.061,.041,oro);
-        cabeza.seg([d*1.11,-.36,.9],[d*1.32,-.09,.77],.041,.023,oro);
-      }
     }
     if(tengu) {
       cabeza.add('cyl6',0,.751,0,.59,.317,.57,tinta);
@@ -307,7 +373,6 @@ function espiritu(id) {
       cuerpo.add('cyl',-.71,-.72,.81,.13,1.19,.13,0xc17b4a,0,0,.22);
       cuerpo.add('cyl',-.84,-.26,.82,.29,.82,.29,0xdb9854,0,0,1.79);
     }
-    if(dragon) cuerpo.add('sph',0,-.89,.93,.61,.61,.61,0x94f5ff);
   }
   const cara=pieza(cabeza,.045);
   raiz.add(pieza(cuerpo,.045),cara);
@@ -535,7 +600,8 @@ function ofrendas(S,id,c) {
 
 // Gesto del encuentro y movimiento de reposo. Se mueve el conjunto,
 // salvo la reverencia articulada en el cuello. Nunca se estira el modelo.
-function saludar({raiz,cara},id,t,r,saludo) {
+function saludar(v,id,t,r,saludo) {
+  const {raiz,cara}=v;
   const ondeo=Math.sin(t*1.31), paso=Math.cos(t*2.07);
   let x=0, y=.39+.13*Math.sin(t*1.77), giro=.22*ondeo, apoyo=0, cabeza=.074*Math.sin(t*1.13);
   switch(id) {
@@ -553,6 +619,7 @@ function saludar({raiz,cara},id,t,r,saludo) {
   raiz.position.set(x,y-.65*(1-r),1.29);
   raiz.rotation.y=giro;
   raiz.rotation.z=apoyo;
+  if(v.animar){v.animar(t,saludo);return;}
   cara.rotation.x=.071*paso+saludo;
   cara.rotation.z=cabeza;
 }
@@ -593,7 +660,7 @@ function instalar(st,S) {
       luces.animar(t,k);
       if(r>0) {
         if(!x.espiritu) {
-          x.espiritu=espiritu(id);
+          x.espiritu=espiritu(id,st);
           raiz.add(x.espiritu.raiz);
         }
         const v=x.espiritu;
@@ -906,7 +973,7 @@ async function encuentro(A,i){
       m.visitas?.[i] || n.mec || n.hub || n.k!=='blue' || S.marks?.[p.pos] ||
       m.gold?.includes(p.pos) || !p.obj || !S.board || st.s!==S.board)return;
   const [nombre,frase,...opciones]=pacto;
-  const TH=T(), v=espiritu(id), grupo=new TH.Group(), libre=st.orbOn;
+  const TH=T(), v=espiritu(id,st), grupo=new TH.Group(), libre=st.orbOn;
   const calma=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || window.localStorage?.kFzCam==='0';
   const lugar=p.obj.position.clone();
   let lado=lugar.x>0?-1:1;
@@ -971,7 +1038,8 @@ async function encuentro(A,i){
     const j=st.upd.indexOf(dibujar);
     if(j>=0)st.upd.splice(j,1);
     grupo.removeFromParent();
-    v.raiz.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});
+    if(v.cerrar)v.cerrar();
+    else v.raiz.children.forEach(o=>{o.geometry.dispose();o.material.dispose();});
     st.orbOn=libre;
     if(!calma && vigente(S))A.focus(i);
   }

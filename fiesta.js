@@ -1546,6 +1546,18 @@ const resOf = (sc, out, retirada = false) => { if (sc.background && sc.backgroun
   sc.traverse(o => { if (o.isInstancedMesh) out.add(o); if (o.geometry && !(retirada && o.isSprite)) out.add(o.geometry);
     if (retirada && o.isSkinnedMesh && o.skeleton?.boneTexture) out.add(o.skeleton.boneTexture);
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
+// Un invitado puede compartir la textura de piel y las de los ojos con
+// una ficha en juego. No descargar esas texturas al cerrar otra escena.
+G._fzRetirarActor = (st,obj) => {
+  const propios=resOf(obj,new Set(),true);
+  obj.removeFromParent();
+  const vivos=new Set();
+  if(st && !st.dead) {
+    st.keep?.forEach(sc=>resOf(sc,vivos,true));
+    if(st.s && !st.keep?.has(st.s))resOf(st.s,vivos,true);
+  }
+  for(const r of propios)if(!vivos.has(r) && !r.isRenderTargetTexture)r.dispose?.();
+};
 // lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
 // Un único oyente por escena. Un recurso puede ser compartido entre escenas,
 // así que se retira de cada registro al recibir dispose, incluso si ya no es la actual.
