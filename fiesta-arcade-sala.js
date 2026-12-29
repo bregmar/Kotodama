@@ -128,7 +128,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
     $('.fxa-pista').textContent=modo==='juego'||modo==='cuenta'?ficha.d:ficha.modo==='equipos'?'Dos contra dos':ficha.modo==='duelo'?'Duelo':'Todos contra todos';
     continuar.textContent=modo==='pausa'?'Continuar':modo==='resultado'?'Volver al mapa':cuantos?'Jugar':'Ver partida';
   };
+  let red;
   const ocultar=()=>{
+    red?.limpiar();
     reinicios.forEach(f=>f());teclas.clear();retenido.clear();
     for(const e of manuales)Object.assign(e,{a:false,x:0,y:0,toque:false});
   };
@@ -146,6 +148,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   };
   function salir(cancelado=false){
     if(fin)return;
+    red?.cerrar();
     fin=true;cancelAnimationFrame(raf);observador.disconnect();
     if(G.GP_SEL===mando)G.GP_SEL=prev;
     if(st.retoFiesta===root)st.retoFiesta=viejo;
@@ -211,6 +214,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
         y:a.y||b.y||Number(teclas.has(ab))-Number(teclas.has(ar)),
         a:a.a||a.toque||b.a||b.toque||teclas.has(pulsa)||retenido.has(pulsa)
       };
+      red?.leer(i,input[i]);
       b.toque=a.toque=false;
     }
     retenido.clear();
@@ -281,6 +285,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
   destino.append(root);st.retoFiesta=root;destino.classList.add('fz-mini-on');
   observador.observe(destino,{childList:true});
   if(destino!==document.body)observador.observe(document.body,{childList:true});
+  if(S.pl.some(p=>p.dev))red=G.FZ_NET?.arcade?.({grupo,indices,lienzo,id,modo:()=>modo,accion});
   continuar.onclick=accion;$('.fxa-pausa').onclick=pausa;
   root.oncontextmenu=e=>e.preventDefault();
   addEventListener('keydown',keyboard,true);addEventListener('keyup',keyboard,true);
@@ -292,4 +297,5 @@ R.jugar=async function(S,id,indices,opciones={}) {
 };
 R.cerrar=()=>cerrarActiva?.();
 R.entrada=entrada;
+R.controlTactil=controlTactil;
 })(K.games);

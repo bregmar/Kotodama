@@ -26,3 +26,24 @@
 .fp-saldo{display:inline-flex;gap:.4em;margin-inline:.5em}
 @media(max-width:570px){.fp-cartucho{display:flex;flex-direction:column;text-align:center}.fp-cartucho em{display:none}}
 @media(prefers-reduced-motion:reduce){.fp-puerta{animation:none}}
+
+/* El vídeo y los dos pulgares comparten pantalla, incluso en horizontal. */
+#fzctl.fp-remoto :is(#fzchud,#fzcmsg,#fzcv,#fzcinfo,#fzcidle,#fzcmine),#fzctl .fp-control [hidden]{display:none!important}
+#fzctl.fp-remoto #fzctvw:not([hidden]){position:absolute;inset:54px 0 auto;width:100%;height:calc(100% - 260px);max-height:none;background:#0a0924}
+#fzctl.fp-remoto #fzctv{object-fit:contain;image-rendering:pixelated;height:100%;width:100%}
+.fp-control{position:absolute;inset:auto 0 0;display:grid;gap:12px;padding:12px max(18px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));background:linear-gradient(#282359,#11112e);color:white;border-top:2px solid #936eff;text-align:center;--px:#78fbe1;--borde:#3f4dba}
+.fp-control .fp-titulo{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:4px 12px}
+.fp-control strong{color:var(--px);letter-spacing:.06em}
+.fp-control b{font-size:19px;color:#ffdc77}
+.fp-control span{flex-basis:100%;font-size:14px;line-height:1.25}
+.fp-control .fxa-jugador{justify-content:space-around}
+#fzctl .fp-control .fxa-jugador button{height:clamp(86px,23vmin,116px);border-radius:32%;font-size:16px}
+.fp-control .fp-listo{background:#ffdc77;border-radius:14px;box-shadow:0 5px #af5a30;color:#292044;padding:12px 28px;font-size:18px;font-weight:900;justify-self:center}
+@media(max-height:540px) and (orientation:landscape){
+ #fzctl.fp-remoto #fzctvw:not([hidden]){inset:48px 18% auto;width:64%;height:calc(100% - 116px)}
+ .fp-control{padding:8px 13%;min-height:60px}
+ .fp-control .fxa-jugador{position:fixed;inset:auto max(12px,env(safe-area-inset-right)) 18% max(12px,env(safe-area-inset-left));justify-content:space-between;pointer-events:none}
+ .fp-control .fxa-jugador button{pointer-events:auto}
+ .fp-control .fxa-jugador button.fxa-a{margin-left:auto;max-width:15vw;overflow-wrap:anywhere}
+ .fp-control .fp-listo{position:fixed;right:10px;bottom:24%;max-width:17vw;padding:10px;font-size:16px}
+}
