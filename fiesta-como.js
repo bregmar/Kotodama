@@ -53,7 +53,7 @@
     'd:karuta': ['Junta 4 cartas antes que tu rival.', 'Escucha la palabra y mírala junto a tus cartas.', 'Fila de arriba, {A} y {B}. Fila de abajo, {X} y {Y}.'],
     'd:otoshi': ['Saca las 5 piezas del daruma primero.', 'Pulsa {A} en verde. El último golpe dice «¡Remata!».', 'Si fallas dos veces, pierdes una pieza.'],
     'd:avion': ['Acerca tu avión a la diana en tres lanzamientos.', 'Mantén {A} para cargar la fuerza.', 'Suelta {A} en la franja verde. Si te pasas, espera a que vuelva.'],
-    'd:mame': ['Saca más oni que tu rival en 20 segundos.', 'Pulsa el botón de la ventana donde sale el oni: {X} izquierda, {A} centro, {B} derecha.', 'Evita la blanca. Tres aciertos seguidos reducen el castigo.'],
+    'd:mame': ['Acierta al rojo o azul. Evita la máscara blanca.', 'Elige su ventana con {X} izquierda, {A} centro o {B} derecha.', 'A veces solo verás media cara. Tres aciertos seguidos te protegen.'],
     'd:tronco': ['No te caigas del tronco al estanque.', 'Equilíbrate con {LR} contra el viento.', 'La flecha anuncia el viento. Tu botón indica cómo corregir.'],
     'd:sushi': ['Sirve más tablas en 32 segundos. En empate cuentan las piezas en curso.', 'Busca la pieza resaltada en tu pedido.', 'Pulsa {A} cuando el aro se dore.', 'Un fallo te frena 2 s. Con dos piezas solo pierdes 1,4 s.'],
     'd:koma': ['Saca al otro trompo del plato.', 'Primero pulsa {LR} cuando la barra esté en lo verde para lanzar fuerte.', 'Choca con {LR}. En naranja, pulsa hacia el centro para frenar a cambio de giro.'],
