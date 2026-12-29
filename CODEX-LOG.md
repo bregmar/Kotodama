@@ -300,6 +300,12 @@ Tres carpas de las casillas azules abren el lago de Kinkaku-ji. En Shibuya se ab
 
 Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
+## 2026-12-29 · [PR #935](https://github.com/bregmar/Kotodama/pull/935) · Fiesta · Una orientación común para las cuatro plazas
+
+Retiré la rotación de los controles y de las vistas de arriba en los minijuegos. Eliminé los intercambios de dirección que compensaban esos giros. Probé ocho botones y cuatro resoluciones en Chromium.
+
+Pendiente validar la comodidad física de las cuatro plazas en iPad. Revisar junto con #933.
+
 ## 2026-12-29 · [PR #910](https://github.com/bregmar/Kotodama/pull/910) · Fiesta · Los diez escenarios despiden al campeón con sus propios amuletos
 
 Cada tablero tiene su propio motivo de victoria. Los focos se reparten entre la cara, las prendas y los adornos sin añadir luces durante la celebración. Si la partida pasó por el Arcade se recuerda al llegar a la ceremonia de Shibuya.

@@ -639,10 +639,8 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       const cam = new TH.PerspectiveCamera(50, 1, .1, 300); vps.push(cam);
       P.push({ g, br, mon, cam, lv: 0, side: 0, busy: 0, stun: 0, y: 0, t: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(2.8, 4)), acc: 0, best: 0, bestT: 0 }); }
     const size = new TH.Vector2(); const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2;
-    // cada humano ve su parte de la pantalla en su lado del iPad (como sus botones, fiesta-edges.js); la de arriba se ve girada hacia él
-    const CELLS = n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = []; S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
+    const CELLS = n === 1 ? [[0, 0]] : n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = []; S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
     S0.pl.forEach((q, i) => { if (cell[i]) return; const k = n <= 1 ? 0 : CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cell[i] = n <= 1 ? [0, 0] : CELLS[k]; });
-    P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && S0.pl[i].kind === 'human'; });
     const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
@@ -672,7 +670,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         p.limpios = 0; p.salvo = p.ancla; p.mon.userData.mood?.(p.salvo?'wow':'sad',.6); p.ancla = false;
         p.busy = .5; p.stun = p.salvo ? .52 : 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; if (!p.salvo) { p.lv = Math.max(0,p.lv-1); p.side = safe[p.lv]; } p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
     let activo = false;
-    const off = pads2(S0.pl, (i, s) => activo && hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */
+    const off = pads2(S0.pl, (i, s) => activo && hop(i, s));
     await C.countdown(); activo = true; const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt;
@@ -693,7 +691,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
           d.position.set(sd ? 1.5 : -1.5, k * H + .26 + .14 * siguiente, .05); d.rotation.y = sd ? -.35 : .35; }); }
         // Acompañar el salto de rama sin trasladar la cámara de golpe.
         p.desfase = (p.desfase || 0) + ((p.side ? .6 : -.6) - (p.desfase || 0)) * (1 - Math.exp(-dt * 9));
-        p.cam.position.set(p.g.position.x + p.desfase, p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); const marca = marcaRama(p);
+        p.cam.position.set(p.g.position.x + p.desfase, p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); const marca = marcaRama(p);
         if (marca !== p.ultimaMarca) { tg.set(i, marca); p.ultimaMarca = marca; } });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
     off(); ck.rm();

@@ -41,7 +41,7 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fzv-papel.l{left:4vw}.fzv-papel.r{right:4vw}
 .fzv-gliding .fzv-papel{visibility:hidden}
 .fz-has-top .fzv-papel.l{top:auto;bottom:calc(env(safe-area-inset-bottom) + 163px);left:50%;transform:translateX(-50%)}
-.fz-has-top .fzv-papel.r{top:calc(env(safe-area-inset-top) + 213px);left:50%;right:auto;transform:translateX(-50%) rotate(180deg)}
+.fz-has-top .fzv-papel.r{top:calc(env(safe-area-inset-top) + 213px);left:50%;right:auto;transform:translateX(-50%)}
 .fzv-bar.l{left:4vw}.fzv-bar.r{right:4vw}
 .fzv-bar:before{content:'';position:absolute;inset:0 0 72%;background:repeating-linear-gradient(90deg,#fff7 0 2px,transparent 2px 10%)}
 .fzv-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ffffff6b,transparent 50%),linear-gradient(90deg,#46d4ff,#ffcc52);width:0}
@@ -59,7 +59,7 @@ background:linear-gradient(90deg,#fffbd9 15.625%,#7ddff9 15.625% 28.125%,#4464c2
 .fzv-order.l{left:3vw}.fzv-order.r{right:3vw}.fzv-order span{opacity:1;transition:.3s}.fzv-order span.ok{opacity:.25;filter:grayscale(1)}.fzv-order span.nx{transform:scale(1.25)}
 @media (max-width:560px){.fzv-pad button{min-width:58px;height:74px;font-size:26px;border-radius:20px}.fzv-pad img{width:30px;height:30px}.fzv-pad.l.two{bottom:calc(env(safe-area-inset-bottom) + 108px)}.fzv-order{font-size:26px}.fzv-order.r{top:146px}}
 .fz-has-top .fzv-bar.l,.fz-has-top .fzv-order.l,.fz-has-top .fzs-seq.l{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 132px);left:50%;right:auto;transform:translateX(-50%)}
-.fz-has-top .fzv-bar.r,.fz-has-top .fzv-order.r,.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 182px)!important;bottom:auto;left:50%;right:auto;transform:translateX(-50%) rotate(180deg)}
+.fz-has-top .fzv-bar.r,.fz-has-top .fzv-order.r,.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 182px)!important;bottom:auto;left:50%;right:auto;transform:translateX(-50%)}
 /* Sentados enfrente en un teléfono apaisado, los dos visores no
    caben en la misma columna. Cada uno sigue a su botón por su derecha. */
 @media (max-height:470px) and (orientation:landscape){
@@ -68,7 +68,7 @@ background:linear-gradient(90deg,#fffbd9 15.625%,#7ddff9 15.625% 28.125%,#4464c2
 }
 .fz-has-top .fzv-wind,.fz-has-top .fzs-time{top:50%!important;transform:translate(-50%,-50%)}
 .fz-has-top .fz-meters{top:50%;transform:translateY(-50%)}
-.fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:rotate(180deg)}
+.fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:none}
 .fz-has-top .fzs-seq.l{bottom:calc(env(safe-area-inset-bottom) + 230px)}.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 282px)!important}
 .fz-tag.fzv-balance{background:#172247;border-color:var(--c);padding:5px 7px;box-shadow:0 3px 0 #090f26;color:#fff;font:800 13px/1.2 system-ui}
 #fzov .fz-tag.fzv-balance{border:2px solid var(--c);border-radius:17px;background:linear-gradient(#28324d,#121739);padding:5px 8px 8px;box-shadow:0 3px #12182f;color:#fffbe5}
@@ -95,8 +95,8 @@ const KEYS = [[' ', 'ArrowLeft', 'ArrowUp', 'ArrowRight'], ['Enter', 'a', 'w', '
 const vsPads = (S0, btns, onDown, onUp) => { const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = [0, 1].filter(i => !cpu(S0, i));
   hs.forEach((i, k) => { const el = document.createElement('div'); el.className = 'fzv-pad ' + (i ? 'r' : 'l') + (hs.length > 1 ? ' two' : ''); el.style.setProperty('--c', colOf(S0, i));
     const im = `<img src="${(C.img || C.AR().img)(S0.pl[i].c)}" alt="">`; el.innerHTML = (k ? '' : im) + btns.map((b, j) => `<button data-s="${j}" class="${b.cls || ''}">${b.t}</button>`).join('') + (k ? im : ''); box.appendChild(el);
-    el.querySelectorAll('button').forEach(b => { const n = btns.length; // s se lee al tocar: fiesta-edges.js puede cambiarlo para quien juega arriba (girado)
-      const sOf = () => { let v = +b.dataset.s; if (n >= 3 && b.closest('.fz-e-t')) v = n - 1 - v; return v; }; let s = 0;
+    el.querySelectorAll('button').forEach(b => { const n = btns.length;
+      const sOf = () => +b.dataset.s; let s = 0;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit', 'hold'); s = sOf(); onDown(i, s); });
       const up = (e) => { if (!b.classList.contains('hold')) return; b.classList.remove('hold'); onUp && onUp(i, s); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); }); });
   const kmap = (e) => { for (const [k, i] of [[0, hs[0]], [1, hs[1]]]) { if (i == null) continue; const j = KEYS[k].indexOf(e.key); if (j < 0) continue; const s = btns.length === 1 ? 0 : btns.length === 2 ? (j === 3 ? 1 : 0) : j === 1 ? 0 : j === 2 || j === 0 ? 1 : 2; return [i, s]; } return null; };
