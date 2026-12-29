@@ -2155,6 +2155,7 @@ class Stage {
   dispose() {
     if (this.dead) return;
     this.neo?.cerrar();
+    this.finEstaciones?.();
     this.finZona?.();
     this.finCielo?.();
     this.finTravesia?.();
@@ -2785,6 +2786,7 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
 const llegadaColor = async (accion,i,to,...args) => {
   const partida=S;
   const resultado=await accion(i,to,...args);
+  if(S===partida&&S?.pl[i]?.pos===to&&G.FZ_SENDAS_SECRETAS)G.FZ_SENDAS_SECRETAS.paso(mecA(),i,to);
   if(S===partida&&S?.mec?.color?.activo&&S.pl[i].pos===to)await G.FZ_COLOR?.paso(mecA(),i,to);
   return resultado;
 };
@@ -4675,7 +4677,7 @@ const jugarTurno = async (i) => {
   const saludo = saludoVecino(i);
   S.st.rostrosMesa?.marcar(i,'turno',saludo?S.pl.findIndex(q=>q.obj===saludo.vecino):-1);
   planoFicha(i, saludo?.vecino);
-  const pistaTurno = human(i) ? G.FZ_CUENTOS?.pista?.(S,i)||'' : '';
+  const pistaTurno = G.FZ_SENDAS_SECRETAS?.titulo(S)||(human(i) ? G.FZ_CUENTOS?.pista?.(S,i)||'' : '');
   try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${pistaTurno}`, pistaTurno ? 1950 : 1000, 'nb turno'); } finally { saludo?.termina(); }
   if (S?.pl[i]!==p) return;
   if (G.FZ_PASAJES) {
@@ -5139,6 +5141,7 @@ const play = async () => {
       await G.FZ_PIXEL.paso(mecA(),mid);
       if(S!==partida)return;
     }
+    G.FZ_SENDAS_SECRETAS?.actualizar(S);
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i);
     for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length; k++) {
       fzSave('t', k);
@@ -5161,6 +5164,7 @@ const play = async () => {
 };
 const ceremonia = async () => {
   S?.st?.neo?.cerrar();
+  S?.st?.finEstaciones?.();
   const partida = S;
   if (G.FZ_COLOR?.activo(S)) {
     await G.FZ_COLOR.final(mecA());
