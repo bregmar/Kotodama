@@ -140,8 +140,12 @@ function preparar(S,i){
         resultados:['Una defensa por persona','Dos fichas por persona'],auto:+(todos||p.f<G.FZ_PRECIO_SELLO(S))}};
   }
   if(id==='chureito'&&S.round>=Math.max(2,Math.floor(S.rounds*.25))){
+    const rutas=G.FZ_MAPA?.rutas?.(S,i,p.pos);
+    const accesos=extremos.map(par=>rutas?.[par[+!!S.rev]]);
+    const cerca=accesos.map((r,j)=>r&&{j,pasos:r.pasos,coste:r.coste}).filter(Boolean)
+      .sort((a,b)=>a.pasos-b.pasos||a.coste-b.coste)[0];
     return {
-      id:'floracion',crear:floracion,clave:(semilla>>>0)%6,disponibles:S.rounds-S.round+1,
+      id:'floracion',accesos,cercano:cerca?.j,crear:floracion,clave:(semilla>>>0)%6,disponibles:S.rounds-S.round+1,
       ficha:['桜','El Fuji está floreciendo','Una ráfaga de pétalos sube hasta la cima',null,'Puentes de sakura','Elige qué camino abrir primero'],
       plan:{texto:'Todos pueden cruzar gratis. El primer puente dura 2 rondas. Después se abre el otro.',
         opciones:['Cascada · al oeste','Pagoda · al este'],bloqueos:[],
@@ -153,7 +157,7 @@ function preparar(S,i){
     return {
       id:'nocturno',acierto,viento:S.pl.some(q=>!q.impulsoRuta),luz:S.pl.some(q=>!q.abrigoRuta),medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%3,bordado:(1+(semilla>>>4))%3,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
       ficha:['夜','El último tren de Shibuya',billete,null,'Andén de medianoche','Próxima parada desconocida'],
-      plan:{texto:(calma()?billete+'. ':'Busca el símbolo de tu billete. ')+'Si aciertas, todos ganan 2 fichas.',
+      plan:{texto:billete+' · '+destino+'. Viaja con tu billete para ganar 2 fichas por persona.',
         opciones:['Vagón de la luna','Vagón del sol'],bloqueos:[],
         resultados:[0,1].map(j=>destino+(acierto===j?' · +2':' · ¡Casi!')),auto:acierto}};
   }
