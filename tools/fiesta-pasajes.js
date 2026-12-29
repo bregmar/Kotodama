@@ -50,15 +50,15 @@ function caso(bi,op,modo,semilla=0){
     ask(h,botones,bloqueos){
       preguntas++;
       if(modo==='calma'&&bi===7&&preguntas===1)assert.match(h,/Billete de la luna/);
-      const ampliado=bi===1 || bi===3 || preguntas===2;
-      assert.equal(botones.length,ampliado?(preguntas===2&&bi!==3?4:3):2);
+      const ampliado=bi===1 || preguntas===2;
+      assert.equal(botones.length,ampliado?(preguntas===2?4:3):2);
       const indice=preguntas===1?op:0;
       assert.ok(!bloqueos[indice]);assert.ok(preguntas<=3);
       if(modo==='salir'){st.finTravesia();st.dead=true;return new Promise(()=>{});}
       return indice;
     }};
   return {S,a,libre(){assert.equal(retirados.size,propios.size);},verificar(){
-    assert.equal(preguntas,modo==='cpu'?0:modo==='salir'||bi===3?1:2);
+    assert.equal(preguntas,modo==='cpu'?0:modo==='salir'?1:2);
     if(modo!=='rescate')assert.ok(propios.size>8);
     assert.equal(retirados.size,propios.size);
     assert.equal(st.orbOn,true);assert.ok(!st.finTravesia&&!st.render2);
@@ -71,15 +71,14 @@ function caso(bi,op,modo,semilla=0){
     });
     if(modo==='salir'){assert.equal(S.mec.pasajes,undefined);assert.equal(pagos.length,0);return;}
     const {id,op:k}=S.mec.pasajes;
-    assert.ok(['espejo','floracion','nocturno'].includes(id));
+    assert.ok(['floracion','nocturno'].includes(id));
     assert.ok(G.FZ_ALBUM.lista(S).some(x=>x.k===id));
     if(modo!=='cpu')assert.equal(op,k);
-    if(id==='espejo'&&!k)assert.ok(pl.every(q=>q.abrigoRuta));
-    assert.equal(pagos.length,(id==='espejo'&&k||id==='nocturno')?4:0);
+    assert.equal(pagos.length,id==='nocturno'?4:0);
   }};
 }
 (async()=>{
-  for(const bi of [1,3,7])for(const modo of ['persona','calma','cpu','rescate','salir'])for(const op of [0,1]){
+  for(const bi of [1,7])for(const modo of ['persona','calma','cpu','rescate','salir'])for(const op of [0,1]){
     win.matchMedia=()=>({matches:modo==='calma'});
     const {S,a,verificar}=caso(bi,op,modo,bi===7?2:1);
     if(modo!=='cpu')await P.turno(1,a);
@@ -132,7 +131,7 @@ function caso(bi,op,modo,semilla=0){
   // Cambiar de sala sin confirmar, volver sin compra ni pena y comprar
   // una única vez antes de enlazar con otra estrella durante el mismo turno.
   for(const [bi,pasos,resultado] of [
-    [1,[0,1,0],1],[3,[0],0],[7,[1,1,0],0],
+    [1,[0,1,0],1],[7,[1,1,0],0],
     [4,[0,1,0],1],[8,[1,1,0],0],[4,[1,2],2],[4,[2],2]
   ]){
     win.matchMedia=()=>({matches:false});
@@ -228,23 +227,23 @@ function caso(bi,op,modo,semilla=0){
     pasajes++;
     return {S,a};
   }
-  for(const op of [0,1,2]){
-    const {S}=await excursion(3,1,[op]);
-    assert.ok(S.pl.every((p,i)=>!!p.impulsoRuta===(op===2)&&!!p.abrigoRuta===(op===0)&&p.f===18+i+(op===1?2:0)));
+  // La tercera carpa ya no abre el corredor de acertijos ni adjudica
+  // premios exclusivos. El giro compartido se ejercita en fiesta-lago463.
+  for(const modo of ['persona','calma','cpu','rescate','salir'])for(const acertijos of ['0','1']){
+    store.kFzAcertijos=acertijos;
+    const {S,a}=caso(3,0,modo);
+    a.ask=()=>assert.fail('No se debe abrir el acertijo');
+    a.banner=()=>{};
+    assert.equal(P.preparar(S,0),undefined);
+    await P.rondaLago(a);
+    assert.equal(P.espejo(S),5);
+    for(let i=0;i<4;i++)await P.turno(i,a);
+    assert.equal(S.mec.pasajes,undefined);
+    assert(S.pl.every((p,i)=>!p.abrigoRuta&&!p.impulsoRuta&&p.f===18+i));
+    assert(G.FZ_ALBUM.lista(S).some(x=>x.k==='espejo'));
+    S.round=11;await P.rondaLago(a);
+    assert.equal(P.espejo(S),0);
   }
-  await excursion(3,0,[-1]);
-  store.kFzAcertijos='1';
-  for(const [semilla,[ultimo,medio]] of [[2,1],[1,0],[0,2],[1,2],[0,1],[2,0]].entries()){
-    const {S}=await excursion(3,semilla,[0,2,3,1,2,(ultimo+1)%3,ultimo,medio,0]);
-    assert.ok(S.pl.every((p,i)=>p.impulsoRuta&&p.f===18+i&&!p.abrigoRuta));
-    assert.equal(S.mec.pasajes.op,2);
-    assert.deepEqual(S.mec.pasajes.itinerario.reflejo,{clave:semilla,intentos:3,acierto:true});
-    assert.equal(G.FZ_SENDAS.usar(S.pl[0],'dado').extra,2);
-    assert.equal(G.FZ_SENDAS.usar(S.pl[0],'dado'),undefined);
-  }
-  const rechazo=await excursion(3,0,[1,2,2,1,1,0]);
-  assert.ok(rechazo.S.pl.every((p,i)=>!p.impulsoRuta&&p.f===20+i));
-  await excursion(3,1,[0,2,-1]);
   delete store.kFzAcertijos;
   for(const op of [0,1])for(const clave of [0,1])for(const abandona of [false,true]){
     const {S}=await excursion(7,clave,[op,2,1-clave,abandona?2:clave]);
@@ -301,7 +300,7 @@ function caso(bi,op,modo,semilla=0){
     assert.equal(gratis.S.pl[0].f,0);
     assert.ok(!gratis.S.pl[0][atributo]);
   }
-  for(const [bi,pasos,op] of [[1,[2,0],2],[3,[2],2],[7,[1,2,0],1],[8,[3,0],3],[3,[-1],null]]){
+  for(const [bi,pasos,op] of [[1,[2,0],2],[7,[1,2,0],1],[8,[3,0],3]]){
     const {S}=await excursion(bi,0,pasos,s=>{
       s.st.ahorro=true;
       s.st.tween=()=>{throw Error('No se debe dibujar el pasaje con ahorro activo');};
@@ -375,14 +374,7 @@ function caso(bi,op,modo,semilla=0){
   await excursion(4,1,[3,3,1,-1]);
   const perdio=await excursion(8,1,[3,3,2,0]);assert.equal(perdio.S.pl[0].f,15);
   store.kFzAcertijos='1';
-  const mixta=await excursion(3,0,[0,2,2,1,2,0,0],s=>s.pl[0].lan=2);
-  assert(mixta.S.pl.every((p,i)=>i===0?p.abrigoRuta&&!p.impulsoRuta:p.impulsoRuta&&!p.abrigoRuta));
-  const desandar=await excursion(3,0,[0,2,2,1,2,3,0]);
-  assert.equal(desandar.S.mec.pasajes.op,0);
-  const simple=await excursion(3,0,[0,2,2,1,2,0,1]);
-  assert(simple.S.pl.every(p=>p.impulsoRuta&&!p.abrigoRuta));
-  await excursion(3,0,[0,2,2,1,2,0,-1]);
-  for(const [bi,pasos] of [[1,[0,3,0,1,0,1]],[7,[0,3,0,0,1,1,1]],[3,[0,2,2,1,2,0,0]],[4,[3,3,0,0]]]){
+  for(const [bi,pasos] of [[1,[0,3,0,1,0,1]],[7,[0,3,0,0,1,1,1]],[4,[3,3,0,0]]]){
     const {S}=await excursion(bi,0,pasos,s=>{
       s.st.ahorro=true;
       s.st.tween=()=>{throw Error('El modo ligero no usa mallas adicionales');};
@@ -390,7 +382,7 @@ function caso(bi,op,modo,semilla=0){
     assert(S.mec.pasajes.itinerario);
   }
   store.kFzHorizonte='0';
-  for(const [bi,pasos] of [[1,[0,0]],[7,[0,0]],[3,[0,2,2,1,0]],[8,[3,0]]])await excursion(bi,0,pasos);
+  for(const [bi,pasos] of [[1,[0,0]],[7,[0,0]],[8,[3,0]]])await excursion(bi,0,pasos);
   delete store.kFzHorizonte;
   console.log(pasajes,'viajes,',cuadros,'cuadros. Rutas reversibles, controles, CPU, premios, memoria, álbum, cancelación y guardado verificados.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
