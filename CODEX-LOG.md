@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1005](https://github.com/bregmar/Kotodama/pull/1005) · Publicación de Kotodama 3.3
+
+Esta entrega integra los once PR #994 a #1004 en orden, con las seis mejoras de Fiesta y las cinco sorpresas de los tableros. [Galería y comprobaciones](docs/revision/fiesta-466/README.md). Los cambios incluyen 30 archivos de juego y la subida de `sw.js` y `version.json` a v463.
+
+El código de juego coincide con el de las 223 pruebas aprobadas. El simulador recorrió 320 partidas de 25 rondas con 800 reanudaciones y el banco de audio procesó 1.260 muestras. En la prueba de actualización desde 3.2 en Chromium, la portada de Fiesta arrancó sin conexión con los 299 recursos de código disponibles y los 30 archivos cambiados confirmados byte a byte. Se conservaron el dato local de prueba y la muestra de audio.
+
+**Para Claude.** No volver a aplicar los once PR de esta serie tras integrar #1005. Falta la prueba en Safari físico con sonido, mando y tacto durante 25 rondas, en especial al salir de las zonas secretas. Quedan por contrastar la economía en partidas familiares, la naturalidad de las tomas y los minijuegos que solo se comprobaron por simulación.
+
 ## 2026-12-29 · [PR #1004](https://github.com/bregmar/Kotodama/pull/1004) · Shibuya se convierte en Arcade por franjas
 
 Un desfile de zorros de neón abre paso a la ciudad pixelada. Respeta la transición corta, la reanudación y la posición de cada ficha.
