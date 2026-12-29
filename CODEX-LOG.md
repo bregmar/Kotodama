@@ -34,7 +34,7 @@ Activé la selección y los controles de Arcade para invitados, el cambio de lie
 
 Queda probar WebRTC en la red familiar, reconexión física y Safari.
 
-## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Gestos del reparto y reacciones entre vecinos
+## 2026-12-29 · [PR #954](https://github.com/bregmar/Kotodama/pull/954) · Fiesta · Gestos del reparto y reacciones entre vecinos
 
 Añadí una respuesta individual para los 18 jugadores al cobrar, perder fichas, comprar y recibir sellos. La espera recuerda las parejas y los duelos. Tanuki anticipa el recorrido con la mirada y Hakuryū acompaña a otros con los bigotes. Corregí el apoyo de Tengu, probé el cierre bilateral a 30, 60 y 120 Hz y comparé dos parejas con la versión 2.53 en Chromium.
 
