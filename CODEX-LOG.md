@@ -6,6 +6,12 @@ Integra los PR #885 a #892. Estabilidad, expresiones de diálogo, voces, encuent
 
 Pasaron las 126 pruebas de Fiesta, 25 ciclos de escenas con WebGL y, en una prueba preliminar independiente, 100 turnos acelerados de Kinkaku-ji con audio y entradas simuladas. En Chromium se comprobó el cambio desde v452 con 32 archivos sin red, reproducción de audio en dos idiomas, datos locales de prueba, caché de medios y arranque en tres tamaños. Pendiente validar con familias en iPhone e iPad físicos con mando y tacto.
 
+## 2026-12-29 · [PR #896](https://github.com/bregmar/Kotodama/pull/896) · Fiesta · Explicar el saldo y dar una última oportunidad de remontada
+
+En partidas de 15 rondas o más, perder por dos sellos en la penúltima ronda permite recuperar una ocasión de comprar el pase si se ganó algún minijuego y aún no se usó el pase ni el enlace. Cuesta cuatro fichas, respeta la reserva y el dado gratuito sigue primero. El panel actualiza las protecciones activas.
+
+Pruebas del pase, inventario y reserva. En Chromium, se comprobó el menú en tres formatos y el dado gratuito conservó las 55 fichas y el objeto de prueba. Pendiente medir cuántas familias eligen el pase o ahorran. Las simulaciones de economía son orientativas.
+
 ## 2026-12-28 · [PR #889](https://github.com/bregmar/Kotodama/pull/889) · Fiesta · Hacer útiles las fichas sobrantes de Nara y Shibuya
 
 A tres rondas del final, una victoria previa permite comprar una tirada doble o triple sin recargo de entrega. El dado gratis sigue primero y la compra conserva la reserva del objetivo. La decisión muestra el rango de pasos y el saldo. Menú compacto para teléfonos en horizontal.

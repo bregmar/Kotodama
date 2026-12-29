@@ -176,10 +176,14 @@ G.FZ_ECONOMIA = {
     if(!s || !p || p.out || s.test || p.items.some(id=>['dado2','dado3','sello'].includes(id))) return [];
     const envio=this.reparto(s,p), guardar=precio(s);
     const fecha=s.round===Math.floor(s.rounds/2)+1 || s.round===s.rounds-2;
-    const vuelta=s.rounds>=10 && fecha && !p.paseUsado && p.sx?.mini1>0 &&
+    // Una victoria abre una oportunidad extra al final de las partidas
+    // largas, solo con dos sellos de diferencia. El pase sigue siendo único.
+    const ultima=s.rounds>=15 && s.round===s.rounds-1 &&
+      s.pl.some(q=>q.lan>=p.lan+2) && !p.enlaceUsado;
+    const vuelta=s.rounds>=10 && (fecha||ultima) && !p.paseUsado && p.sx?.mini1>0 &&
       s.pl.some(q=>q.lan>p.lan) && p.f>=guardar+4;
     const lista=[];
-    if(vuelta) lista.push({nd:2,coste:4,quedan:p.f-4,guardar,pase:true});
+    if(vuelta) lista.push({nd:2,coste:4,quedan:p.f-4,guardar,pase:true,ultima});
     else if(envio) lista.push({...envio,nd:2});
     // Ahorro para un portal o carrera hasta el templo. El triple paga
     // también la entrega y nunca deja sin fichas para el objetivo.
