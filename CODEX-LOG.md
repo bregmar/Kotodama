@@ -190,6 +190,12 @@ Encuentros de ronda con un guardián cooperativo de dos asaltos, una lluvia de e
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
 
+## 2026-12-29 · [PR #904](https://github.com/bregmar/Kotodama/pull/904) · Fiesta · Compañeros por perfil, ayudas limitadas y las tres fases de la tinta
+
+Cada plaza puede incubar, equipar un compañero descubierto o jugar sin él. Kohi, Sui y Mugi comparten límites para humanos y CPU. La colección se integra con el perfil y la fusión de guardados. La tormenta de tinta exige acertar la pista, lograr una parada concreta y ganar o empatar en primer lugar en el minijuego. Los colores que falten se rescatan con pistas nuevas. Se conserva el progreso anterior y se otorga una sola ayuda según los aciertos.
+
+Se probaron 630 combinaciones de calendario en diez tableros, 2.880 ayudas y recuperaciones, 90 cambios 3D y cuatro personas locales en Chromium. Queda contrastar el equilibrio con una familia y la sincronización efectiva en dos dispositivos físicos.
+
 ## 2026-12-29 · [PR #895](https://github.com/bregmar/Kotodama/pull/895) · Fiesta · Navegar el cielo del Fuji y seguir a Mikan al barrio de los gatos
 
 La ballena Sora transporta al grupo por siete losas sobre el Fuji con seis secuencias y decisiones de ruta. Mikan conduce a las tiendas de Mochi y Tama en Shibuya. El pabellón invertido recibe un tercer sello y el mercado flotante permite negociar amuletos en dos destinos.
