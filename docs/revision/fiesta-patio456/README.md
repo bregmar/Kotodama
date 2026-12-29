@@ -1,6 +1,13 @@
 # El patio de los faroles
 
-Nuevo minijuego de grupo de dos a cuatro plazas. No hay captura anterior de esta actividad. El juego, los dibujos y su animación se generan en fiesta-patio.js. index.html registra el módulo antes de fiesta-cuentos.js.
+Nuevo minijuego de grupo de dos a cuatro plazas. El juego, los dibujos y su animación se generan en fiesta-patio.js. index.html registra el módulo antes de fiesta-cuentos.js.
+
+## Catálogo
+
+| Vista | Antes | Después |
+| --- | --- | --- |
+| Móvil | ![Antes](antes-390.jpg) | ![Después](despues-390.jpg) |
+| Tableta | ![Antes](antes-1180.jpg) | ![Después](despues-1180.jpg) |
 
 ## Cómo se juega
 
