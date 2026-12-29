@@ -4,7 +4,7 @@
   const guion=k=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase()), camello=k=>k.startsWith('--')?k:k.replace(/-(\w)/g,(m,c)=>c.toUpperCase());
   let CAMBIO=0,NID=0,SUC=new Set(),SOLO=new Set(); window.kCambio=()=>CAMBIO; const T=n=>{CAMBIO++;SUC.add(n)},TS=n=>{CAMBIO++;SOLO.add(n)};
   const estilo=n=>{ const v={}; return new Proxy(v,{get:(o,k)=>k==='setProperty'?(a,b)=>{o[camello(a)]=String(b);TS(n)}:k==='removeProperty'?a=>{delete o[camello(a)];TS(n)}:k==='getPropertyValue'?a=>o[camello(a)]||'':k==='cssText'?Object.entries(o).map(([a,b])=>guion(a)+':'+b).join(';'):o[k]??'',set:(o,k,x)=>{if(k==='cssText'){for(const a in o)delete o[a];pon(o,x)}else o[k]=x==null?'':String(x);TS(n);return true}}) };
-  const pon=(o,x)=>{for(const p of (String(x).match(/(?:[^;"'()]|"[^"]*"|'[^']*'|\((?:[^)"']|"[^"]*"|'[^']*')*\))+/g)||[])){const i=p.indexOf(':');if(i>0)o[camello(p.slice(0,i).trim())]=p.slice(i+1).trim()}};
+  const pon=(o,x)=>{x=String(x);let n=0,q='',a=0;const mete=p=>{const i=p.indexOf(':');if(i>0)o[camello(p.slice(0,i).trim())]=p.slice(i+1).trim()};for(let k=0;k<x.length;k++){const c=x[k];if(q){if(c===q)q=''}else if(c==='"'||c==="'")q=c;else if(c==='(')n++;else if(c===')')n--;else if(c===';'&&n<=0){mete(x.slice(a,k));a=k+1;n=0}}mete(x.slice(a))};
   // Índice de los nodos que están en la página: por clase, id y etiqueta. Evita recorrerla entera en cada consulta.
   let VE=0,VO=-1; const CLA=new Map(),IDS=new Map(),ETI=new Map(), mas=(M,k,n)=>{let S=M.get(k);if(!S)M.set(k,S=new Set());S.add(n)},menos=(M,k,n)=>{const S=M.get(k);if(S){S.delete(n);if(!S.size)M.delete(k)}};
   const clases=n=>{const c=n._a.class||'';if(c!==n._cs){n._cs=c;n._cl=c?c.split(/\s+/).filter(Boolean):[]}return n._cl};

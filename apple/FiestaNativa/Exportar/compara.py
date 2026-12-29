@@ -8,12 +8,12 @@ class H(http.server.SimpleHTTPRequestHandler):
         if s.path.startswith('/foto'): open(os.path.join(sal, 'web-%s-%s.png' % (sys.argv[3], s.path.split('?')[1])), 'wb').write(b)
         elif s.path.startswith('/volcado'): open(os.path.join(sal, 'tablero.bin' if 'bin' in s.path else 'tablero.json'), 'wb').write(b); print(s.path, n, flush=True)
         else:
-            t = b.decode('utf8', 'replace'); print(t[:600], flush=True)
+            t = b.decode('utf8', 'replace'); print(t[:9000], flush=True)
             if t.startswith('FIN'): fin.set()
     def do_GET(s):
         if s.path.split('?')[0] == '/fiesta-japon.html':
             b = open(os.path.join(juego, 'fiesta-japon.html'), 'rb').read(); i = b.index(b'src="vendor/three.js'); j = b.index(b'</script>', i) + 9
-            b = b[:j] + b'<script>window.COMPARA=' + Q + b';' + open(os.path.join(aqui, 'encuadre.js'), 'rb').read() + open(os.path.join(aqui, 'compara.js'), 'rb').read() + b'</script>' + b[j:]
+            b = b[:j] + b'<script>window.COMPARA=' + Q + b';window.LUCES=' + json.dumps(open(os.environ['LUCES']).read() if os.environ.get('LUCES') else '').encode() + b'/*luces.js*/;' + open(os.path.join(aqui, 'encuadre.js'), 'rb').read() + open(os.path.join(aqui, 'compara.js'), 'rb').read() + b'</script>' + b[j:]
             s.send_response(200); s.send_header('Content-Type', 'text/html; charset=utf-8'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
         else: super().do_GET()
     def log_message(s, *a): pass
