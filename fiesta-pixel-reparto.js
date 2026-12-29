@@ -32,6 +32,7 @@ function dibujo(pj,pose,f) {
   const g=cv.getContext('2d'),[base,vestido]=reparto[pj],p=gamas[base],v=gamas[vestido];
   const es=(...xs)=>xs.includes(pj),dragon=es('ryu','hakuryu'),ave=es('tengu','grulla','fenix'),
     leon=es('komaa','komaun'),orejas=es('neko','kitsune','inoshishi','tanuki'),hum=base==='piel'||pj==='buda',
+    atento=pose==='atento',alivio=pose==='alivio',
     corre=pose==='correr',gana=pose==='ganar',cae=pose==='perder',salta=pose==='saltar',
     paso=corre?[0,2,3,0,-2,-3][f%6]:0,alza=gana||salta,
     alto=cae?3:corre?-(f%3?1:0):alza?-(f%3?2:1):[0,0,0,-1,-1,-1,0,0][f],
@@ -195,18 +196,27 @@ function dibujo(pj,pose,f) {
     if(pj==='tanuki'||pj==='tengu')oval(u,y,5,4,pj==='tanuki'?carbon:nieve);
     if(es('kitsune','ryu','inoshishi','komaun'))linea(u-2*d,y-4,u+2*d,y-6,pj==='kitsune'?rojo:tinta,2);
     if(pj==='kitsune')linea(u+4*d,y+1,u+6*d,y-1,rojo);
-    if(gana||cae||f===7){r(u-2,y+1,5,1,tinta);if(f!==7)r(u-1,y+(gana?0:2),3,1,tinta);}
+    if(atento){
+      oval(u,y+1,3,3,tinta);r(u-1,y+2,3,2,'#4878a1');
+      r(u-2,y-1,2,2,nieve);r(u+1,y+1,1,1,nieve);
+      linea(u-2*d,y-3,u+2*d,y-5,pj==='tengu'?crema:tinta,2);
+    }else if(cae&&pj==='tengu'&&d<0){
+      oval(u,y+1,2,3,tinta);r(u-1,y-1,2,2,nieve);linea(u-3,y-4,u+2,y-6,crema,2);
+    }else if(alivio||gana||cae||f===7){r(u-2,y+1,5,1,tinta);if(f!==7)r(u-1,y+(gana||alivio?0:2),3,1,tinta);}
     else{
       oval(u,y+1,2,pj==='zumian'?1:3,tinta);r(u-1,y+2,3,1,es('neko','tengu','kodama')?'#336abb':'#873952');r(u-1,y-1,2,2,nieve);
     }
     r(u+3*d-1,y+4,3,1,cae?cielo:fruta);
+    if(alivio||gana)r(u+3*d-1,y+5,3,1,fruta);
   }
   if(ave||pj==='kappa'){
     oval(x+1,y+5,4,2,tinta);oval(x+1,y+5,3,1,miel);r(x,y+4,3,1,oro);
   }else if(pj==='inoshishi'){
     oval(x,y+5,5,3,carbon);oval(x,y+5,4,2,fruta);
     for(const d of [-1,1]){r(x+2*d,y+4,1,2,tinta);r(x+d*6,y+4,2,3,nieve);}
-  }else if(gana||pj==='komaa'||pj==='kodama'){oval(x+1,y+5,2,2,negro);r(x,y+6,3,1,fruta);}
+  }else if(atento){oval(x+1,y+6,1,2,negro);}
+  else if(alivio){r(x-1,y+6,5,1,tinta);r(x-2,y+5,1,1,tinta);r(x+4,y+5,1,1,tinta);}
+  else if(gana||pj==='komaa'||pj==='kodama'){oval(x+1,y+5,2,2,negro);r(x,y+6,3,1,fruta);}
   else{if(!hum)r(x,y+3,3,2,tinta);r(x,y+6,3,1,carbon);r(x+3,y+(cae?7:5),1,1,carbon);}
   return cv;
 }
