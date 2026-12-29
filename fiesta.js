@@ -1948,10 +1948,11 @@ const hud = () => {
     // mismo dibujo mientras dure el premio, incluso al actualizar fichas.
     const feria=G.FZ_FERIA?.insignia(S,p)||'';
     const tinta=p.tintaEscudo?'Protección ante una roja':p.tintaPaso?'Pincel · +'+p.tintaPaso+' al dado normal':'';
-    const key = feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
+    const giro=p.giroUna||S.giroActual===i;
+    const key = giro+'/'+feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
-      bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
+      bag.innerHTML = (giro?'<s class="fz-don" title="Reversa de un turno">'+G.FZ_ICO('giroUno')+'</s>':'')+[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
         (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
         feria + (tinta?'<s class="fz-don" title="'+esc(tinta)+'"><svg viewBox="0 0 32 32"><path fill="#fff3bd" d="M8 19L23 3Q29 -1 30 5L15 23Z"/><path fill="#4ae9da" d="M7 19Q13 17 15 24Q13 32 1 30Q5 27 7 19"/></svg></s>':'') +
         (G.FZ_SENDAS?.ficha(p) || '') +
@@ -2985,7 +2986,7 @@ const shopStop = async (i) => {
     if (p.items.length >= 3) return;
     const L = cpuLv(i), presupuesto = G.FZ_ECONOMIA.disponible(S,p);
     // No llenar la bolsa con portales sorpresa que la CPU nunca usa.
-    const can = ks.filter(k => k !== 'azar' && IT[k].cost <= presupuesto)
+    const can = ks.filter(k => k !== 'azar' && IT[k].cost <= presupuesto && G.FZ_REVES?.utiles(S,i,k)!==false)
       .sort((a,b) => IT[b].cost - IT[a].cost);
     if (can.length && Math.random() < [.3, .7, .95][L]) {
       const k = L ? can[0] : can[ri(can.length)];
@@ -2997,6 +2998,8 @@ const shopStop = async (i) => {
     return;
   }
   focus(i, 6, 8);
+  // Tras la última tirada los abanicos ya no tendrían uso.
+  if(G.FZ_REVES)for(let j=ks.length-1;j>=0;j--)if(!G.FZ_REVES.enVenta(S,i,ks[j]))ks.splice(j,1);
   // Mario 2026-12-18: tienda como puesto de festival con noren y farolitos, sin emojis; se entra con cinemática (fiesta-tienda.js)
   const TN = G.FZ_TIENDA, LN = (ch) => TN ? TN.lantern(0, ch) : '';
   const shop = () => ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-hang l">${LN('福')}</div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div><div class="tn-hang r">${LN('店')}</div></div><div class="fz-cabin"><div class="tn-head"><img class="fz-keeper" src="img/fiesta/pj/tanuki-cut.webp" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>¡Bienvenido, ${esc(p.name)}! Puedes llevarte <b>un artículo</b> en esta visita. Toca uno y te cuento qué hace.</div></div>
@@ -3243,7 +3246,19 @@ const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
 const brushSnd = () => { fxNoise(0, .35, .12, 2500); };
 const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); fxNoise(0, .12, .4, 700); };
-const shrineStop = async (i) => {
+const shrineStop = async (i, aPie=false) => {
+  if(aPie&&G.FZ_REVES?.repetido(S,i)){
+    await banner('<b>Ya tienes este sello</b><small>Da la vuelta completa para conseguir otro.</small>',1730,'nb');
+    return;
+  }
+  const p=S.pl[i],sellos=p.sx.shrine,partida=S;
+  try{
+    await visitaTemplo(i);
+  }finally{
+    if(partida===S&&p.sx.shrine>sellos)G.FZ_REVES?.marcar(S,i);
+  }
+};
+const visitaTemplo = async (i) => {
   const p = S.pl[i]; focus(i, 6, 9);
   if (feedB()) { // Nara: el sello no se paga; se gana llevando galletas a los venados
     if (!p.senbei) { await G.FZ_NARA.noFood(naA(), i); return; }
@@ -3263,7 +3278,7 @@ const evApply = async (i, k, x = 1) => { const premio = G.FZ_ECONOMIA.ruleta, p 
   else if (k === 'remolino' && others.length) { const v = pick(); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
   else if (k === 'viento') { cheer(); await walk(i, 3 * x); }
   else if (k === 'fiesta') { S.pl.forEach((q, j) => { addF(j, premio.fiesta * x); act(q.obj, 'cheer', 1.4); }); await sleep(700); }
-  else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello'); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
+  else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello' && !G.FZ_ITEMS[q].soloTienda); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
   else if (k === 'postal') { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${premio.postal * x} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
     if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, premio.postal * x); }
   else if (k === 'bache') { addF(i, -4 * x); await sleep(700); }
@@ -3286,7 +3301,7 @@ const eventSpace = async (i) => {
   else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
   else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); await walk(i, 3); }
   else if (ev === 4) { await banner(`<b>¡Fiesta para todos!</b><small>Todos ganan ${premio.fiesta} fichas</small>`); S.pl.forEach((q, k) => addF(k, premio.fiesta)); }
-  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
+  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello' && !G.FZ_ITEMS[k].soloTienda), k = ks[ri(ks.length)]; await banner(`<b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
   else if (ev === 6) { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${premio.postal} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
     if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, premio.postal); }
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
@@ -3580,14 +3595,14 @@ const walk = async (i, n, num) => {
     p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, null, num); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS, partida = S;
   const ofertas = G.FZ_ECONOMIA?.dados?.(S,p) || [];
   if (!p.items.length && !ofertas.length) return 1;
-  let k, comprar;
+  let k, comprar, objetivo;
   const nombreDado = o => o.nd===3 ? 'tres dados' : 'dos dados';
   if (human(i)) {
     const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
@@ -3607,8 +3622,23 @@ const useItem = async (i) => {
       [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
     comprar = ofertas[r-1-p.items.length];
+    if(!comprar&&G.FZ_REVES?.es(p.items[r-1])){
+      const id=p.items[r-1];
+      objetivo=await G.FZ_REVES.elegir(S,i,id,{ask,banner,esc});
+      if(objetivo==null)return S===partida?useItem(i):1;
+    }
     if (!comprar) k = p.items.splice(r - 1, 1)[0];
-  } else if (ofertas.length && (cpuLv(i)>0 || Math.random()<.55)) {
+  } else if (G.FZ_REVES&&p.items.some(G.FZ_REVES.es)&&!p.items.includes('sello')){
+    for(const id of p.items.filter(G.FZ_REVES.es)){
+      const j=G.FZ_REVES.estrategia(S,i,id);
+      if(j!=null&&G.FZ_REVES.aplicar(S,i,id,j)){
+        k=id;objetivo=j;const indice=p.items.indexOf(k);
+        if(indice>=0)p.items.splice(indice,1);
+        break;
+      }
+    }
+  }
+  if(!human(i)&&!k&&ofertas.length&&(cpuLv(i)>0||Math.random()<.55)){
     const lejos = ofertas.length>1 && (S.rev || feedB() || distTo(p.pos,S.shrineAt)>8);
     comprar = ofertas[lejos ? 1 : 0];
   }
@@ -3624,10 +3654,16 @@ const useItem = async (i) => {
     if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.enlace||(comprar.pase?'Pase de remontada':'Reparto de Tanuki')} · −${comprar.coste} fichas</small>`, 1100, 'nb');
     return comprar.nd;
   }
-  if (!human(i)) {
+  if (!human(i)&&!k) {
     if (!p.items.length) return 1;
     const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
+  if(G.FZ_REVES?.es(k)){
+    const detalle=k==='giroTodos'?'Un turno por jugador':esc(S.pl[objetivo].name)+(objetivo===i?' gira ahora':' gira en su próximo turno');
+    sfx.event();
+    await banner(G.FZ_ICO(k,'sm')+'<b>'+IT[k].n+'</b><small>'+detalle+'</small>',1700,'nb gold');
+    return 1;
+  }
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
   if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
@@ -4016,6 +4052,20 @@ const saludoVecino = i => {
   return { termina, vecino };
 };
 const turnOf = async (i) => {
+  const partida=S;
+  const giro=G.FZ_REVES?.empezar(S,i);
+  try{
+    if(giro){
+      S.cur=S.who=i;hud();
+      await banner(G.FZ_ICO('giroUno','sm')+'<b>'+esc(S.pl[i].name)+' gira este turno</b><small>Luego vuelve al sentido del tablero.</small>',1700,'nb');
+      if(S!==partida)return;
+    }
+    return await jugarTurno(i);
+  }finally{
+    if(G.FZ_REVES?.terminar(partida,i)&&S===partida)hud();
+  }
+};
+const jugarTurno = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   const saludo = saludoVecino(i);
@@ -4047,6 +4097,7 @@ const turnOf = async (i) => {
   const luz=G.FZ_FERIA?.premio?.(S,p,t);
   const defensa = (luz && t==='red' && {nombre:'El desfile te protege'}) || G.FZ_FERIA?.usar(S,p,t) || G.FZ_CUENTOS?.usar(p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
+  if(t==='flip'&&S.giroActual===i)G.FZ_REVES.terminar(S,i);
   if (!defensa && t==='red') G.FZ_ALBUM?.instante?.(S,i,'¡Vaya caída!');
   if (defensa) {
     hud(); act(p.obj,'cheer',1.2);
@@ -4068,7 +4119,7 @@ const turnOf = async (i) => {
   } // casilla especial del tablero (algo pasa en el mapa)
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
   else if (t === 'senbei') { if (feedB()) await G.FZ_NARA.stall(naA(), i, true); else addF(i, 3); }
-  else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
+  else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello' && !G.FZ_ITEMS[k].soloTienda), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; await revBack(i); }
   else if (t === 'fox' && G.FZ_MECA && G.FZ_MECA.fox) { p.sx.bad++; G.FZ_ALBUM?.travesura(S,i,'zorro'); await G.FZ_MECA.fox(i, mecA()); }
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
@@ -5270,7 +5321,7 @@ const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: x?.siguiente ?? s
   ligero:s.st?.ahorro||undefined,
   album:s.album && JSON.parse(JSON.stringify(s.album)),
   premiosFin: x?.ph === 'podio' ? s.premiosFin : undefined,
-  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
+  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: s.giroActual==null?!!s.rev:!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
 const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5 ? { red: true, cheap: true } : null; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
   if (r.album) S.album=r.album;
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
