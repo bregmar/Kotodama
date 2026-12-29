@@ -15,6 +15,11 @@ Capturas de Chromium con WebGL por software y los modelos del juego, frente a `d
 | Kinkaku-ji, 844 × 390 | ![Samurái antes](kinkakuji-antes-844.jpg) | ![Samurái después](kinkakuji-despues-844.jpg) |
 | Kinkaku-ji, 940 × 620 | ![Samurái antes](kinkakuji-antes.jpg) | ![Samurái después](kinkakuji-despues.jpg) |
 | Shibuya, 940 × 620 | ![Neko antes](shibuya-antes.jpg) | ![Neko después](shibuya-despues.jpg) |
+| Zōjō-ji, 940 × 620 | ![Hakuryu antes](zojoji-antes.jpg) | ![Hakuryu después](zojoji-despues.jpg) |
+| Zōjō-ji, 390 × 844 | ![Hakuryu antes](zojoji-antes-390.jpg) | ![Hakuryu después](zojoji-despues-390.jpg) |
+| Zōjō-ji, 844 × 390 | ![Hakuryu antes](zojoji-antes-844.jpg) | ![Hakuryu después](zojoji-despues-844.jpg) |
+
+Hakuryu tiene un reloj de animación propio. Las posturas corresponden al mismo saludo, con distinta fase de vuelo. El encuadre nuevo permite orientarlo de tres cuartos y volar bajo sin tapar la cara con el rótulo.
 
 ## Comprobación
 
