@@ -35,26 +35,8 @@
 }
 #fzst.fz-crepusculo:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,#421b6605 13%,#2616596e 67%,#101138c7);animation:fz-cae-noche .55s ease-out}
 @keyframes fz-cae-noche{from{opacity:0}}
-.fz-feria .ff-ritmo{display:flex;justify-content:center;align-items:center;gap:7px;margin:.4em auto;color:#ffe194}
-.fz-feria .ff-nota{display:inline-flex;align-items:center;justify-content:center;background:#151436;color:#b2b8d5;position:relative;border-radius:50%;width:32px;height:32px;vertical-align:middle;margin:0 2px;font-style:normal}
-.fz-feria .ff-nota svg{width:66%;height:66%;fill:currentColor;stroke:currentColor;stroke-linejoin:round}
-.fz-feria .ff-nota b{position:absolute;bottom:-1px;right:-3px;background:#0e143f;font:800 11px system-ui;color:white;padding:0 3px;border-radius:7px}
-.fz-feria .ff-nota.hecha{background:#0f7259;color:#b7ffe6}
-.fz-feria .ff-nota.fallo{background:#90254b;color:#ffd0c2}
-.fz-feria .ff-nota.turno,.fz-feria .ff-nota.fz-listo{background:radial-gradient(circle at 30% 25%,#fff9b3,#ffbf40);box-shadow:0 0 0 2px #fff3c5,0 0 14px #ffbb458c;color:#683313}
-.ar-ov.fz-feria .btn .fz-regalo .ff-nota{display:flex;margin:0 auto 3px}
 .fz-don.ff-estrella{color:#ffdc60;filter:drop-shadow(0 1px 2px #8c4012)}
-@media(max-height:480px),(max-width:480px){.fz-feria .ff-nota{width:25px;height:25px}.fz-feria .ff-ritmo{margin:.2em auto}.ar-ov.fz-feria .btn .fz-regalo small{font-size:12px}}
-.ar-ov.fz-feria .fz-regalo .ff-nota svg{display:block;padding:0;border:0;border-radius:0;color:inherit;background:none;width:73%;height:73%}
-.ff-apagado{opacity:.33}
-.ff-premio{transform-box:fill-box;transform-origin:center;transform:scale(1.13)}
-.ff-farol{transform-box:fill-box;transform-origin:center top}
-@media(prefers-reduced-motion:no-preference){
- .ff-farol{animation:ff-colgar 3s ease-in-out infinite alternate;animation-delay:calc(-1s * var(--j))}
- .ff-premio{animation:ff-abrir .7s ease-out both}
-}
-@keyframes ff-colgar{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
-@keyframes ff-abrir{0%{transform:scale(.85)}55%{transform:scale(1.19)}}
+@media(max-height:480px),(max-width:480px){.ar-ov.fz-feria .btn .fz-regalo small{font-size:12px}}
 /* El dibujo del guardián queda visible por encima del arco. */
 #fzov .ff-pulso{position:absolute;inset:0;pointer-events:none;z-index:8;display:grid;place-items:center;font-family:"Baloo 2",system-ui,sans-serif}
 #fzov .ff-papel{background:radial-gradient(ellipse at 50% 38%,#33467c,#19112e 80%);grid-template-rows:54% 46%}

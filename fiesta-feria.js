@@ -174,7 +174,8 @@ async function encender(A,farol){
   const eleccion=s.pl.map(()=>[]),meta=Math.ceil(plan.length*n*.64);
   const turno=farol?'Faroles del río':show?.nombre||'El guardián';
   const ov=st.host?.closest('#fzov');
-  if(!humanos.some(Boolean)||!ov||!G.FZK.pads){
+  if(humanos.some(Boolean)&&typeof document!=='undefined'&&(!ov||!G.FZK?.pads))return;
+  if(!humanos.some(Boolean)||!ov||!G.FZK?.pads){
     // Partidas automáticas y reproducciones de reglas sin escenario.
     return {puntos:puntos.fill(plan.length),meta,perfecto:true,racha:n};
   }
@@ -200,10 +201,10 @@ async function encender(A,farol){
     const b=pad.querySelector('b');if(b)b.textContent=t;
   };
   let ultimo=-1000;
-  function tocar(i){
+  function tocar(i,instante){
     const p=plan[etapa];
     if(!p||!vivo(s)||cerrado||window.kPause?.paused||document.hidden||tiempo<inicio||tiempo>inicio+p.ms||eleccion[i][etapa]!=null)return;
-    const v=medir((tiempo-inicio)/p.ms,p.ancho);
+    const v=medir(humanos[i]?(tiempo-inicio)/p.ms:instante,p.ancho);
     eleccion[i][etapa]=v;
     // Un crítico anima el impacto, sin dar al solista dos votos en el equipo.
     puntos[i]+=farol?v:Math.min(v,1);
@@ -243,7 +244,7 @@ async function encender(A,farol){
       humanos.forEach((h,i)=>{
         if(eleccion[i][etapa]!=null)return;
         if(h){if(meta&&pads[i]?.dataset.luz!=='listo')aviso(i,'¡Toca!','listo');}
-        else if(u>=p.cpu[i])tocar(i);
+        else if(u>=p.cpu[i])tocar(i,p.cpu[i]);
       });
       if(u===1){
         let juntos=0;
@@ -261,7 +262,7 @@ async function encender(A,farol){
   }
   // El rendimiento y el número de cuadros nunca cambian la suerte de la CPU.
   for(const p of plan)p.cpu=s.pl.map((q,i)=>{
-    const nivel=Math.min(2,Math.max(0,q.lvl??1));
+    const nivel=Math.min(2,Math.max(0,Math.round(q.lvl??1)));
     const f=((s.round*17+s.bi*11+i*31+plan.indexOf(p)*43)%101)/101;
     return .5+(f-.5)*[.58,.44,.385][nivel];
   });
@@ -296,7 +297,8 @@ async function guardian(A,f){
     if(premios[j])A.addF(j,premios[j]);
     A.act(p.obj,premios[j]?'cheer':'bow',1.65);
   });
-  const protagonista=r.puntos.findIndex((v,j)=>A.human(j)&&v===Math.max(...r.puntos.filter((_,i)=>A.human(i))));
+  const maxHumano=Math.max(...r.puntos.filter((_,i)=>A.human(i)));
+  const protagonista=r.puntos.findIndex((v,j)=>A.human(j)&&v===maxHumano);
   if(protagonista>=0)K.VOZ?.jugada?.(s.pl[protagonista].c?.pj,f.victoria);
   const regalo=premios.map((v,i)=>A.esc(s.pl[i].name)+' +'+v).join(' · ');
   await revelar(A,demonio(0,0,r.meta),f.perfecto?'¡Todos a una!':f.victoria?'¡Guardián vencido!':'¡Casi!',
@@ -363,7 +365,7 @@ async function puesto(A,f) {
   // por una ficha menos. Nunca se regala ni se mantiene tras la ronda.
   const descuento=+(p.lan<Math.max(...s.pl.map(q=>q.lan||0)));
   const precio=2+(s.round+s.bi)%2-descuento;
-  if(local&&p.f>=precio)opciones.push(ficha(local,precio+' fichas · '+pieza(s)[0]+' · '+saldo(precio)));
+  if(local&&p.f>=precio)opciones.push(ficha(local,precio+(precio===1?' ficha · ':' fichas · ')+pieza(s)[0]+' · '+saldo(precio)));
   const k=await elegir(A,i,buhonero(),'El bazar de Kogane',
     'Tienes '+p.f+' fichas. Guarda '+reserva+' para tu meta. Solo esta ronda.'+(descuento&&opciones.length===4?' Reliquia rebajada una ficha.':''),
     opciones,p.f<2+reserva?0:
