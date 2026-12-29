@@ -1,0 +1,48 @@
+<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Los diez horizontes de Fiesta</title><link rel="stylesheet" href="../cine.css">
+<style>
+body{background:#110f29;color:#ffe4a8;font:800 15px system-ui;margin:0}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:2vmin}
+figure{margin:0;overflow:hidden}
+figure canvas{display:block;width:100%;margin-top:5px;border-radius:8px}
+@media(max-width:560px){main{grid-template-columns:1fr}}
+</style>
+<main></main>
+<script>window.K={games:{}}</script>
+<script src="../cine.js"></script>
+<script>
+(async()=>{
+  const src=await(await fetch('../fiesta-fx.js')).text();
+  // Solo aislar el pintor y la fuente de la textura. No requiere modelos ni partida.
+  const a=src.indexOf('const estaciones'),b=src.indexOf('// Alinear el foco');
+  const c=src.indexOf('FX.regreso ='),d=src.indexOf('// viñeta y tono');
+  const G=K.games,FX=G.FZ_FX={},cielosDeAgua=new WeakMap();
+  const {estaciones,paintSky}=Function('G','FX','cielosDeAgua',
+    src.slice(a,b)+(c>0?src.slice(c,d):'')+';return {estaciones,paintSky}')(G,FX,cielosDeAgua);
+  const nombres=['Templo Sensō-ji','Santuario Arakurayama Sengen','Templo Katsuō-ji','Templo Kinkaku-ji',
+    'Templo Ginkaku-ji','Santuario Namba Yasaka','Parque de Nara','Cruce de Shibuya','Kasuga Taisha de noche','Zōjō-ji · Jardín de los jizō'];
+  G.FZ_BOARDS=Object.keys(estaciones).map((id,i)=>({id,n:nombres[i]}));
+  let s;
+  G._fz=()=>s;
+  const cuadros=G.FZ_BOARDS.map(({id,n},i)=>{
+    const p=estaciones[id],cv=document.createElement('canvas');cv.width=1024;cv.height=512;
+    paintSky(cv.getContext('2d'),1024,512,p,i,id!=='kasuga',p);
+    const marco=document.createElement('figure'),franja=document.createElement('canvas');
+    franja.width=1024;franja.height=181;
+    franja.getContext('2d').drawImage(cv,0,111,1024,181,0,0,1024,181);
+    marco.append(n,franja);document.querySelector('main').append(marco);
+    const board={};cielosDeAgua.set(board,{mapa:{image:cv}});
+    return {board,bi:i,round:6,rounds:25,st:{}};
+  });
+  window.muestra=(i,r=6)=>{
+    s=cuadros[i];s.round=r;
+    return KCINE.wipe(()=>{},'tablero');
+  };
+  for(const q of cuadros) {
+    s=q;
+    if(FX.regreso&&!FX.regreso()?.querySelector('canvas'))throw Error('Falta el regreso de '+q.bi);
+  }
+  window.listo=true;
+})();
+</script></html>
