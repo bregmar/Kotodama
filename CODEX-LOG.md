@@ -36,6 +36,12 @@ El suelo de madera y la cortina recuperan su textura en penumbra. Se corrigió l
 
 Comparación WebGL de los diez cierres en la misma posición de cámara. Pruebas del álbum familiar, los coros, recuerdos de pareja y montaje de las escenas. Pendiente revisar los encuadres con el televisor y probar la navegación con un mando físico.
 
+## 2026-12-29 · [PR #913](https://github.com/bregmar/Kotodama/pull/913) · Fiesta · Carpas al viento, una carrera de colina en colina
+
+Añade una carrera de dos a cuatro participantes con cometas japonesas. Un botón controla el impulso de bajada y el despegue. Once colinas, cadenas de aterrizajes, demostración y marcador propio.
+
+120 carreras CPU, máximo de 34 s, comprobaciones en Chromium y 17 imágenes de revisión. Pendiente validar la respuesta con mandos físicos.
+
 ## 2026-12-28 · [PR #887](https://github.com/bregmar/Kotodama/pull/887) · Fiesta · Una despedida musical y una coreografía para cada tablero
 
 Diez motivos musicales originales con el sintetizador del juego, formaciones de ocho vecinos, órbitas y gestos según el tablero. El grupo responde al campeón durante la toma y se respeta el volumen desactivado. Ajustes de fibra, rebote de la luz sobre los pliegues y espuma de la orilla sin luces ni muestras de textura nuevas.
