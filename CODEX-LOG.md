@@ -14,6 +14,12 @@ Activé la selección y los controles de Arcade para invitados, el cambio de lie
 
 Queda probar WebRTC en la red familiar, reconexión física y Safari.
 
+## 2026-12-29 · [PR #941](https://github.com/bregmar/Kotodama/pull/941) · Fiesta · Guiños completos y expresiones que acompañan a la voz
+
+Revisé las expresiones de los 17 perfiles, el parpadeo y la reacción a la voz de Tanuki y Hakuryū. Probé tres frecuencias de actualización y el ajuste de movimiento reducido.
+
+Pendiente validar en Safari físico los primeros planos durante una partida y escuchar el diálogo con altavoz y auriculares.
+
 ## 2026-12-29 · [PR #923](https://github.com/bregmar/Kotodama/pull/923) · Publicación de Fiesta 2.51 (v455)
 
 Se integran #903 a #922 y se sincronizan sw.js y version.json. La revisión incluye 383 capturas, ocho muestras de audio y el vídeo del goshuin. Se conserva la portada actual del RPG. Los cambios y las comparativas de cada rama están en sus respectivas entradas y en docs/revision.
