@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #893](https://github.com/bregmar/Kotodama/pull/893) · Publicación de Fiesta 2.49 (v453)
+
+Integra los PR #885 a #892. Estabilidad, expresiones de diálogo, voces, encuentros y vestuario, finales, viajes, guardianes y saldos, 74 demostraciones y ajuste de seis variantes. Hay 179 capturas y muestras de antes y después. Se sincronizan sw.js y version.json.
+
+Pasaron las 126 pruebas de Fiesta, 25 ciclos de escenas con WebGL y, en una prueba preliminar independiente, 100 turnos acelerados de Kinkaku-ji con audio y entradas simuladas. En Chromium se comprobó el cambio desde v452 con 32 archivos sin red, reproducción de audio en dos idiomas, datos locales de prueba, caché de medios y arranque en tres tamaños. Pendiente validar con familias en iPhone e iPad físicos con mando y tacto.
+
 ## 2026-12-28 · [PR #889](https://github.com/bregmar/Kotodama/pull/889) · Fiesta · Hacer útiles las fichas sobrantes de Nara y Shibuya
 
 A tres rondas del final, una victoria previa permite comprar una tirada doble o triple sin recargo de entrega. El dado gratis sigue primero y la compra conserva la reserva del objetivo. La decisión muestra el rango de pasos y el saldo. Menú compacto para teléfonos en horizontal.
