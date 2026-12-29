@@ -1811,6 +1811,7 @@ class Stage {
     this.finTravesia?.();
     this.finFeria?.();
     this.finCuento?.();
+    this.finGoshuin?.();
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
@@ -3151,161 +3152,56 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
-// Accesorios de uso exclusivo de una ceremonia, fuera del ciclo de los
-// minijuegos. Nunca pasar aquí la ficha, las luces ni la estampa persistente.
-const retirarUtensilios = grupo => {
-  if (!grupo) return;
-  grupo.parent?.remove(grupo);
-  // Patas y tablero comparten madera. La tinta y las páginas tienen sus
-  // propios CanvasTexture. Reunirlos antes de liberar cada recurso una vez.
-  for (const obj of resOf(grupo, new Set())) obj.dispose?.();
-};
-const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
-  // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
-  // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
-  const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
-  // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
-  let skp = false, skR, gp = null, bk = null, booked = false, HD = null; const PN = G.FZ_PINCEL; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
-  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
-  const tw = (ms,fn,e) => gate(st.tween(ms,(k,t)=>{ if (!skp) fn(k,t); },e)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
-  const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
-  const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
-  const dStr = `令和${kn(now.getFullYear() - 2018)}年${kn(now.getMonth() + 1)}月${kn(now.getDate())}日`;
-  const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
-  const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2.3).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
-  const quieto = calmMini() || localStorage.kFzCam === '0';
-  // La cámara abre el plano hacia el monje antes de que llegue la ficha.
-  const mover = (pos, at, arco = 0) => {
-    const a0=(st._la || st.camAt).clone(), p0=st.camP.clone();
-    return k => {
-      const e = quieto ? 1 : k*k*(3-2*k);
-      st.camAt.lerpVectors(a0, at, e);
-      st.camP.lerpVectors(p0, pos, e);
-      st.camP.y += arco*4*e*(1-e);
-      st.camT.copy(st.camP);
-      st._la?.copy(st.camAt);
-    };
-  };
-  const glide = (pos, at, ms = 900) => tw(quieto?1:ms, mover(pos,at), t=>t);
-  const entrada = mover(mp.clone().addScaledVector(fwd, st.portrait ? 7.6:5.6)
-    .addScaledVector(side,-2.6).setY(mp.y+2.8), mp.clone().lerp(to,.37).setY(mp.y+1.18), .42);
+// La compra ya se ha cobrado. El libro se actualiza una vez, antes de
+// cualquier espera, incluso si se salta la escena o se pierde el contexto.
+const sealCine = async i => {
+  const partida=S,{st,bi}=S,p=S.pl[i],B=G.FZ_BOARDS[bi],ov=$('#fzov');
+  const libro=p.book ||= [], fecha=G.FZ_BOOK_DATE?.()||new Date().toLocaleDateString('ja-JP');
+  libro.push({kanji:B.kanji,date:fecha,slot:libro.length%2,bi});
+  const marca=G.FZ_IMPRONTA?.(B)||'';
+  const vigente=()=>S===partida&&!st.dead;
+  notarPremio(i,'sello');
+  K.VOZ?.pl?.(p,'goshuin');
+  G.FZ_NET?.msg?.(B.n+' · '+p.name);
+  ov.classList.add('cine');
+  const orb=st.orbOn;
+  let card;
+  st.orbOn=false;
   try {
-  await tw(760, k => {
-    entrada(Math.min(1,k*1.14));
-    const a = Math.max(0,(k-.09)/.91), e = a*a*(3-2*a);
-    o.position.lerpVectors(from,to,e);
-    if (!quieto) o.position.y += .72*4*a*(1-a);
-  }, t=>t);
-  PN.snd.bell(); await ban(`<b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
-  if (pj) { act(pj, 'bow', 2.6); await zz(500); }
-  await tw(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
-  // ---- mesita, libro abierto, tintero (suzuri) y sello (hanko) ----
-  const wood = new TH.MeshStandardMaterial({ color: 0x5a3418, roughness: .55 }), M2 = (c, r = .6) => new TH.MeshStandardMaterial({ color: c, roughness: r });
-  const TOP = mp.y + 1.0; gp = new TH.Group(); gp.position.copy(mp).addScaledVector(fwd, 1.0).setY(TOP); gp.rotation.y = monk.rotation.y + Math.PI; st.s.add(gp);
-  const tb = new TH.Mesh(new TH.BoxGeometry(2.3, .07, 1.45), wood); tb.position.y = -.035; tb.castShadow = tb.receiveShadow = true; gp.add(tb);
-  for (const [x, z] of [[-1.05, -.6], [1.05, -.6], [-1.05, .6], [1.05, .6]]) { const l = new TH.Mesh(new TH.BoxGeometry(.08, 1, .08), wood); l.position.set(x, -.5, z); gp.add(l); }
-  const pgG = new TH.Group(); pgG.position.y = .05; gp.add(pgG); const W = 1.5, s = W / 512, P2 = (u, v, y = 0) => new TH.Vector3((u - 256) * s, y, (v - 180) * s);
-  // libro de sellos 3D (fiesta-libro.js): sello 1 en la página derecha, el siguiente en la de al lado; si las dos ya tienen, se pasa la página
-  bk = G.FZ_BOOK ? G.FZ_BOOK({ W, col: COLS[i], name: p.name }) : null;
-  if (bk) { pgG.position.y = .11; pgG.add(bk.g); bk.show(slot ? [p.book[kk - 1]] : kk ? p.book.slice(kk - 2) : []); bk.closed(); }
-  const PY = pgG.position.y;
-  if (!bk) { const cover = new TH.Mesh(new TH.BoxGeometry(W + .08, .04, W * 360 / 512 + .08), M2(0x22325e, .5)); cover.position.y = -.03; pgG.add(cover);
-  const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(160,130,90,${Math.random() * .08})`; g.fillRect(Math.random() * 512, Math.random() * 360, 2, 2); }
-    g.strokeStyle = '#d8c9a5'; g.lineWidth = 3; g.strokeRect(6, 6, 500, 348); const sh = g.createLinearGradient(236, 0, 276, 0); sh.addColorStop(0, '#0000'); sh.addColorStop(.5, '#0002'); sh.addColorStop(1, '#0000'); g.fillStyle = sh; g.fillRect(236, 0, 40, 360);
-    if (p.lan > 1) { g.globalAlpha = .55; g.strokeStyle = '#c8102e'; g.lineWidth = 7; g.strokeRect(70, 120, 110, 110); g.fillStyle = '#c8102e'; g.font = 'bold 40px serif'; g.textAlign = 'center'; g.fillText('寺', 125, 190); g.globalAlpha = 1; g.fillStyle = '#222'; g.font = 'bold 46px serif'; g.fillText('御朱印', 125, 300); } });
-  const page = new TH.Mesh(new TH.PlaneGeometry(W, W * 360 / 512), new TH.MeshStandardMaterial({ map: pg, roughness: .95 })); page.rotation.x = -Math.PI / 2; page.receiveShadow = true; pgG.add(page); }
-  const ink = canvasTex(512, 360, () => {}); const inkM = new TH.Mesh(new TH.PlaneGeometry(W, W * 360 / 512), new TH.MeshBasicMaterial({ map: ink, transparent: true, depthWrite: false })); inkM.rotation.x = -Math.PI / 2; inkM.position.y = .002; pgG.add(inkM);
-  const ig = ink.image.getContext('2d');
-  const suz = new TH.Group(); suz.position.copy(P2(560, 300, 0)); gp.add(suz); const stone = new TH.Mesh(new TH.BoxGeometry(.3, .05, .42), M2(0x2a2a2e, .3)); stone.position.y = .025; suz.add(stone); const pool = new TH.Mesh(new TH.BoxGeometry(.22, .01, .12), M2(0x050505, .05)); pool.position.set(0, .052, -.12); suz.add(pool);
-  const han = new TH.Group(); han.position.copy(P2(-60, 60, 0)); gp.add(han); const hb = new TH.Mesh(new TH.BoxGeometry(.24, .08, .24), M2(0xc8102e, .4)); hb.position.y = .04; han.add(hb); const hh = new TH.Mesh(new TH.BoxGeometry(.2, .2, .2), M2(0x9b6a3a, .5)); hh.position.y = .18; han.add(hh); const hk = new TH.Mesh(new TH.SphereGeometry(.09, 12, 8), M2(0x9b6a3a, .5)); hk.position.y = .32; han.add(hk);
-  const pad = new TH.Mesh(new TH.CylinderGeometry(.16, .16, .05, 20), M2(0xa00c22, .9)); pad.position.copy(P2(-60, 260, .025)); gp.add(pad);
-  // ---- mano del monje (fiesta-pincel.js): manga koromo con juban, dedos con nudillos y uñas, pincel fude que se dobla al escribir (el origen es la punta) ----
-  HD = PN.hand(); const hand = HD.g; pgG.add(hand); hand.scale.setScalar(1.15);
-  const HOME = P2(560, 470, .55); hand.position.copy(HOME); hand.visible = false;
-  // ---- texto del goshuin: 奉拝 (arriba a la derecha), nombre del templo (al centro, grande) y fecha (a la izquierda) ----
-  const items = [], col = (txt, u, v0, v1, fs, w) => { const step = Math.min(fs * 1.05, (v1 - v0) / txt.length); [...txt].forEach((ch, k) => items.push({ ch, u, v: v0 + step * (k + .5), fs: Math.min(fs, step), w })); };
-  col('奉拝', 470 + U, 30, 110, 30, .2); col(B.kanji, 384 + U, 50, 320, Math.min(88, 250 / B.kanji.length), .62); col(dStr, 298 + U, 40, 330, 24, .14);
-  const glyph = (it) => { const c = document.createElement('canvas'), n = Math.ceil(it.fs * 1.3); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#141414'; g.shadowColor = '#0006'; g.shadowBlur = it.fs > 50 ? 3 : 1; g.font = `900 ${it.fs}px ${PN.FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.ch, n / 2, n / 2);
-    const d = g.getImageData(0, 0, n, n).data; it.rowInk = (y0, y1) => { for (let y = Math.max(0, y0 | 0); y < Math.min(n, y1); y += 2) for (let x = 0; x < n; x += 2) if (d[(y * n + x) * 4 + 3] > 40) return true; return false; }; it.c = c; it.n = n; return it; };
-  try { await Promise.race([document.fonts.load(`900 60px ${PN.FONT}`, items.map(x => x.ch).join('')), sleep(1500)]); } catch (e) {} // letra de pincel (Yuji Syuku)
-  items.forEach(glyph); items.forEach(it => { try { it.strokes = PN.strokes(it); } catch (e) { it.strokes = []; } });
-  // ---- primer plano sobre el hombro del monje ----
-  gp.updateMatrixWorld(true); const W2 = (u, v, y) => pgG.localToWorld(P2(u, v, y));
-  if (pj) pj.visible = false;
-  const camClose = () => glide(W2(150 + U * .7, 470, 1.05), W2(370 + U, 175, 0), 1100);
-  if (tObj && bk) tObj.visible = false; // el templo detallado no tapa la cámara sobre el hombro
-  await glide(W2(200, 760, 2.3), W2(330, 180, 0), 900);
-  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
-  hand.visible = true; await camClose();
-  // mojar el pincel
-  const go = (u, v, y, ms) => { const a = hand.position.clone(), b = P2(u, v, y); return tw(ms, (k) => hand.position.lerpVectors(a, b, k)); };
-  const dip = async () => { await go(560, 270, .12, 380); await go(560, 270, .02, 240); PN.snd.dip(); HD.wet(1); await zz(140); await go(548, 262, .06, 160); PN.snd.tap(); await go(560, 300, .16, 200); };
-  await dip();
-  // sello rojo al centro: la mano deja el pincel, toma el hanko, lo entinta y lo presiona
-  const brushHome = hand.position.clone(); await go(-60, 60, .45, 420); hand.visible = false; const h0 = han.position.clone();
-  await tw(380, (k) => { han.position.lerpVectors(h0, P2(-60, 260, .22), k); }); await tw(160, (k) => { han.position.y = .22 - k * .17; }); await tw(160, (k) => { han.position.y = .05 + k * .3; });
-  const sAt = P2(384 + U, 190, .55); const h1 = han.position.clone(); await tw(420, (k) => { han.position.lerpVectors(h1, sAt, k); han.rotation.y = -.08 * k; });
-  await tw(170, (k) => { han.position.y = .55 - k * k * (.55 - PY); }, (t) => t); PN.snd.stamp(); han.scale.set(1.06, .85, 1.06);
-  ig.save(); ig.translate(384 + U, 190); ig.rotate(-.08); ig.globalAlpha = .9; ig.strokeStyle = '#c8102e'; ig.lineWidth = 9; ig.strokeRect(-58, -58, 116, 116); ig.fillStyle = '#c8102e'; ig.font = `900 ${B.kanji.length > 2 ? 34 : 44}px serif`; ig.textAlign = 'center'; ig.textBaseline = 'middle';
-  const sk = B.kanji.slice(0, 4); if (sk.length <= 2) ig.fillText(sk, 0, 2); else { ig.fillText(sk.slice(0, 2), 0, -20); ig.fillText(sk.slice(2), 0, 24); }
-  ig.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 160; k++) { ig.fillStyle = `rgba(0,0,0,${Math.random() * .6})`; ig.fillRect(rnd(-62, 62), rnd(-62, 62), rnd(1, 3), rnd(1, 3)); } ig.restore(); ink.needsUpdate = true;
-  st.burst(W2(384 + U, 190, .05), ['#c8102e', '#ff6a6a'], 18, { spd: 1.6, size: .16, g: 2 }); await zz(260); han.scale.set(1, 1, 1);
-  await tw(380, (k) => { han.position.lerpVectors(P2(384 + U, 190, PY), h0.clone().setY(.5 * Math.sin(k * Math.PI)), k); han.rotation.y = -.08 * (1 - k); }); han.position.copy(h0);
-  hand.position.copy(brushHome); hand.visible = true;
-  // la punta recorre cada trazo de la letra (esqueleto) y la tinta aparece justo debajo; la cámara acompaña a la mano con suavidad
-  const cam0 = st.camAt.clone(), camP0 = st.camP.clone(), hw = new (TH.Vector3)();
-  const fk = st.portrait ? .3 : .5, ojo = new TH.Vector3();
-  let ultimoTrazo=performance.now();
-  const follow = (u,v) => {
-    if (quieto) return;
-    const t=performance.now(), dt=Math.min(.05,(t-ultimoTrazo)*.001);
-    ultimoTrazo=t;
-    hw.copy(W2(u,v,0)).sub(cam0).multiplyScalar(fk);
-    ojo.copy(camP0).addScaledVector(hw,.35);
-    st.camAt.lerp(hw.add(cam0),1-Math.exp(-2.8*dt));
-    st.camP.lerp(ojo,1-Math.exp(-1.85*dt));
-    st.camT.copy(st.camP);
-  };
-  PN.snd.brushOn(); let used = 0;
-  try { for (let k = 0; k < items.length; k++) { const it = items[k], big = it.fs > 50;
-    if (k && big !== (items[k - 1].fs > 50) && used > 2) { PN.snd.brushOff(); await dip(); used = 0; PN.snd.brushOn(); } // vuelve a mojar el pincel
-    await PN.write({ it, hand: HD, P2, tw: (ms, fn, e) => tw(ms, fn, e), ig, tex: ink, big, onMove: follow }); used++; HD.wet(Math.max(.72, 1 - used * .04)); } }
-  finally { PN.snd.brushOff(); }
-  p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi }); booked = true;
-  await go(560, 560, .6, 500); hand.visible = false;
-  // plano general: el monje vuelve a verse y levanta la mirada; brillo dorado sobre el libro
-  if (pj) pj.visible = true; if (tObj) tObj.visible = tVis; await glide(mp.clone().addScaledVector(fwd, 4.4).addScaledVector(side, -2.2).setY(mp.y + 2.7), W2(256, 180, .2), 900);
-  st.burst(W2(384 + U, 190, .3), ['#ffd45a', '#fff', '#c8102e'], 40, { spd: 3.5, size: .4 }); st.confetti(gp.position.clone().setY(mp.y + 2.6), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer'); sfx.fan();
-  // El último plano conserva el libro en primer término mientras el
-  // monje devuelve el saludo. Sustituye la espera estática.
-  await glide(mp.clone().addScaledVector(fwd,st.portrait ? 5.2 : 4.1)
-    .addScaledVector(side,-1.34).setY(mp.y+2.24),mp.clone().lerp(to,.36).setY(mp.y+1.29),900);
-  if (quieto) await zz(900);
-  } catch (e) { if (e !== SKIP) throw e; if (!S) return; if (pj) pj.visible = true; else monk.rotation.x = 0; if (tObj) tObj.visible = tVis; if (gp) gp.visible = false; o.userData.lean = 0; o.position.copy(to); sfx.fan(); }
-  finally {
-    skb.remove();
-    // Se termina de usar la mesa antes de la postal, también si se salta.
-    // El libro y el pincel son partes del mismo subárbol.
-    retirarUtensilios(gp);
+    const monje=S.monk?.userData.pj;
+    if(monje)act(monje,'bow',1.3);
+    if(p.obj)act(p.obj,'bow',1.15);
+    await G.FZ_GOSHUIN?.({ov,st,B,fecha,esc,marca,num:libro.length,cpu:!human(i),
+      quieto:calmMini()||localStorage.kFzCam==='0'});
+    if(!vigente())return;
+    sfx.fan();
+    if(p.obj)act(p.obj,'cheer',1.1);
+    // Una misma impronta pasa del libro a la estampa de viaje.
+    const oro = Array.from({length:8},(_,k) =>
+      `<i style="--giro:${k*45}deg;--demora:${.27+k%3*.045}s"></i>`).join('');
+    card = ovl(`<div class="modal center fz-seal fz-goshuin">
+      <div class="fz-photo"><img id="fzph" src="${G.FZ_ESTAMPA?.(B) || templeArt(B)}" alt="">
+        <div class="fz-tinta${marca?' fg-lacre':B.kanji.length>4?' fz-larga':''}" aria-hidden="true">${oro}${marca || '<span>'+esc(B.kanji)+'</span>'}</div>
+      </div>
+      <div class="fz-washi">
+        <small>GOSHUIN</small><h2>${esc(B.n)}</h2><p>${esc(B.city)}</p>
+        <div class="fz-libro-total">${hudIcon('seal')}<b>${esc(p.name)}</b><strong>${p.lan} ${p.lan===1?'sello':'sellos'}</strong></div>
+        <button class="btn wide" id="ok">¡Gracias, monje!</button>
+        ${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}
+      </div></div>`);
+    photoInto($('#fzph', card), B.photo);
+    K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
+    if(human(i)){
+      await new Promise(res=>{
+        st.finGoshuin=res;
+        $('#ok',card).onclick=res;
+      });
+    }else await sleep(1260);
+  }finally{
+    delete st.finGoshuin;
+    card?.remove();ov.classList.remove('cine');st.orbOn=orb;
+    if(vigente()){placeAll();focus(i);}
   }
-  if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
-  // Una misma impronta pasa del libro a la estampa de viaje.
-  const oro = Array.from({length:8},(_,k) =>
-    `<i style="--giro:${k*45}deg;--demora:${.27+k%3*.045}s"></i>`).join('');
-  const card = ovl(`<div class="modal center fz-seal fz-goshuin">
-    <div class="fz-photo"><img id="fzph" src="${G.FZ_ESTAMPA?.(B) || templeArt(B)}" alt="">
-      <div class="fz-tinta${B.kanji.length>4?' fz-larga':''}" aria-hidden="true">${oro}<span>${esc(B.kanji)}</span></div>
-    </div>
-    <div class="fz-washi">
-      <small>GOSHUIN</small><h2>${esc(B.n)}</h2><p>${esc(B.city)}</p>
-      <div class="fz-libro-total">${hudIcon('seal')}<b>${esc(p.name)}</b><strong>${p.lan} ${p.lan===1?'sello':'sellos'}</strong></div>
-      <button class="btn wide" id="ok">¡Gracias, monje!</button>
-      ${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}
-    </div></div>`);
-  photoInto($('#fzph', card), B.photo);
-  K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
-  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); ov.classList.remove('cine');
-  await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
 const brushSnd = () => { fxNoise(0, .35, .12, 2500); };
@@ -3598,9 +3494,13 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   await sleep(700);
   // se levanta y se ve la estampa
   await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  retirarUtensilios(hk); sealM.tag.visible = true;
+  // El hanko comprado tiene su propia geometría. La madera se comparte
+  // entre piezas del sello, nunca con la marca que queda en la casilla.
+  hk.parent?.remove(hk);
+  for (const obj of resOf(hk, new Set())) obj.dispose?.();
+  sealM.tag.visible = true;
   S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
-  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 🎉 a ${esc(p.name)}, hasta el final del juego</small>`, 2600, 'gold');
+  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 fichas a ${esc(p.name)} hasta el final de la partida</small>`, 2600, 'gold');
   st.orbOn = true; focus(i); await sleep(500); };
 // elegir dónde sellar: la casilla de antes, esta o la que sigue
 const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at] || [])[0], next = S.nodes[at].nx[0];

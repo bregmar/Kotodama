@@ -27,6 +27,8 @@ async function caso(ruta,compra,saldo,humano=true,cerrar=false){
   assert.equal(await G.FZ_MIYAJIMA.cruzar(0,A),humano||saldo>=20);
   const gana=saldo>=20&&(!humano||compra)&&!cerrar;
   assert.equal(p.f,saldo-(gana?20:0));assert.equal(p.lan,gana?2:1);assert.equal(p.sx.shrine,gana?1:0);
+  assert.equal(p.book?.length||0,gana?1:0);
+  if(gana)assert.equal(p.book[0].id,'miyajima');
   if(gana)assert.equal(await G.FZ_MIYAJIMA.cruzar(0,A),false);
   assert.equal(obj.userData.hold,false);
   assert(!('pedestal' in obj.userData)&&!('cap' in obj.userData));

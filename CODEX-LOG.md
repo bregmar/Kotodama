@@ -94,6 +94,12 @@ Se reemplazaron los escuchadores de tamaño retenidos por cada caja de controles
 
 Prueba de 100 ciclos de controles, tres tamaños de pausa en Chromium y comprobación de que el modo ligero se conserva al guardar. Al salir quedaron cero geometrías y texturas registradas por Three.js. Pendiente reproducir una partida larga en iPhone y iPad físicos con sonido, mando y tacto. Los contadores de WebGL no miden toda la memoria del proceso.
 
+## 2026-12-29 · [PR #920](https://github.com/bregmar/Kotodama/pull/920) · Fiesta · Goshuin en menos de tres segundos y once improntas de viaje
+
+La ceremonia abre el libro, un pincel de bambú traza un círculo de tinta y el sello de madera deja la impronta del destino. Se retiran la mano, el antebrazo y la larga secuencia anterior. Hay diez diseños propios y otro para Miyajima. Se puede saltar sin duplicar el premio.
+
+En Chromium se comprobaron cuatro tamaños de pantalla, 25 compras con cinco saltos y una compra adicional sin cinemáticas. La animación dura 2,68 s la primera vez, 2,12 s en las siguientes y 1,48 s para la CPU. Se verificaron también los 15 recorridos de Miyajima. Pendiente comprobar el gesto, el sonido y el mando en Safari físico.
+
 ## 2026-12-28 · [PR #885](https://github.com/bregmar/Kotodama/pull/885) · Fiesta · Aligerar la partida desde pausa y evitar un segundo contexto 3D
 
 En el tablero se puede activar el modo ligero para lo que resta de partida. Se recuerda al guardar. Tras tres lotes lentos de 48 cuadros se reduce la carga al volver al tablero. Se liberan el estudio de retratos, las repeticiones y el mapa de sombras grande. El podio ligero deja de recrear su renderizador. Las pausas y cambios de escena interrumpen el muestreo.
