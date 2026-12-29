@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #983](https://github.com/bregmar/Kotodama/pull/983) · Publicación de Kotodama 3.1
+
+La entrega reúne #970 a #982 en la caché v461. La [guía y capturas](docs/revision/fiesta-integracion463/README.md) detallan los trece cambios verificados juntos. No volver a aplicarlos por separado. La portada del RPG de #252 permanece fuera. Pasaron los 200 guiones de Fiesta y la revisión de las 285 referencias de código y estilos.
+
+**Para Claude.** El [plan de los diez tableros](docs/revision/fiesta-integracion463/SECRETOS.md) reserva a Codex los cinco viajes restantes. Se desarrollan aparte de esta publicación, con un director común y un módulo por tablero. Nara viaja entre raíces, Katsuō-ji abre el pueblo de darumas, Yasaka proyecta la tirada anterior, Kasuga traza un puente de luces y Zōjō-ji enlaza las estatuas con un trineo. Antes de la próxima entrega comprobar reanudación, última ronda, mandos, tacto y sonido en Safari físico. No modificar partidas familiares ni reiniciar su progreso para probar.
+
 ## 2026-12-29 · Integración de revisión de Fiesta, PR #970 a #982
 
 Se reunieron los trece cambios en `codex/fiesta-integracion463` desde `e00af25ba`. Los PR siguen abiertos y las entradas individuales están debajo. Las resoluciones de los cruces entre cambios conservan la ayuda de los dados, el portal, el cobro único y la recuperación de color. Segunda ejecución completa de los 200 guiones de Fiesta sin fallos, más la comprobación de capas de plata. [Guía de revisión para Claude](docs/revision/fiesta-integracion463/README.md) y [los diez secretos, con cinco propuestas aún sin implementar](docs/revision/fiesta-integracion463/SECRETOS.md).
