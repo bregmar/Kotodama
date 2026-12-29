@@ -24,6 +24,12 @@ Integra #877 a #883 con 123 capturas y una muestra de voz. Hay nuevas rutas y fi
 
 Pasaron las 120 pruebas de Fiesta y la actualización local desde v451. Se conservaron los datos de prueba y la caché multimedia. Se comprobaron sin conexión 57 archivos de código y estilos y el arranque en tres tamaños. Las 74 ediciones terminaron en Chromium. Dos simulaciones de Kinkaku-ji de 25 rondas y una prueba WebGL independiente de 25 ciclos llegaron al final. Queda reproducir o descartar los cierres en iPhone y iPad físicos, sobre todo al regresar de los minijuegos de las rondas 6 y 13, y comprobar la dificultad y los premios con familias.
 
+## 2026-12-29 · [PR #900](https://github.com/bregmar/Kotodama/pull/900) · Fiesta · Recuperar la tarima, animar diez finales y controlar la película
+
+El suelo de madera y la cortina recuperan su textura en penumbra. Se corrigió la altura del coro y cada uno de los diez barrios dibuja otra figura de luz con partículas instanciadas. La rivalidad descubre dos medallones al resolver el duelo. Se puede pausar la película, regresar a otra escena y repetir desde el inicio.
+
+Comparación WebGL de los diez cierres en la misma posición de cámara. Pruebas del álbum familiar, los coros, recuerdos de pareja y montaje de las escenas. Pendiente revisar los encuadres con el televisor y probar la navegación con un mando físico.
+
 ## 2026-12-28 · [PR #887](https://github.com/bregmar/Kotodama/pull/887) · Fiesta · Una despedida musical y una coreografía para cada tablero
 
 Diez motivos musicales originales con el sintetizador del juego, formaciones de ocho vecinos, órbitas y gestos según el tablero. El grupo responde al campeón durante la toma y se respeta el volumen desactivado. Ajustes de fibra, rebote de la luz sobre los pliegues y espuma de la orilla sin luces ni muestras de textura nuevas.
