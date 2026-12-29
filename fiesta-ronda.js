@@ -12,9 +12,29 @@ const KN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const kan = (n) => n <= 0 ? '〇' : n < 10 ? KN[n] : (n >= 20 ? KN[Math.floor(n / 10)] : '') + '十' + KN[n % 10];
 
 // ---------- voz: un mp3 corto por ronda, decodificado con WebAudio (en iOS suena sin clave de Azure) ----------
-const buf = {}, load = {};
-const get = (k) => { if (K.VOZ?.off?.()) return null; const a = ac(); if (!a) return null; if (buf[k] || load[k]) return load[k];
-  load[k] = fetch(`snd/ronda-anunciador/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)?.catch(no))).then(b => { buf[k] = b; }).catch(() => { load[k] = null; }); return load[k]; };
+// Sólo se necesita la ronda actual, la siguiente y el último aviso.
+// Soltar además la promesa resuelta para no retener una segunda referencia.
+const buf=new Map(), load=new Map();
+const get=k=>{
+  if(K.VOZ?.off?.() || document.hidden)return null;
+  const a=ac();
+  if(!a)return null;
+  if(buf.has(k))return Promise.resolve(buf.get(k));
+  if(load.has(k))return load.get(k);
+  const tarea=fetch(`snd/ronda-anunciador/${k}.mp3`).then(r=>{
+    if(!r.ok)throw Error('Anuncio de ronda no disponible');
+    return r.arrayBuffer();
+  }).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no)?.catch(no))).then(b=>{
+    if(document.hidden || K.VOZ?.off?.())return;
+    if(buf.size===3)buf.delete(buf.keys().next().value);
+    buf.set(k,b);
+  }).catch(()=>null).finally(()=>load.delete(k));
+  load.set(k,tarea);
+  return tarea;
+};
+if(typeof document!=='undefined')document.addEventListener?.('visibilitychange',()=>{
+  if(document.hidden){cerrarVoz();buf.clear();}
+});
 // Al saltarse el cartel, la locución no debe tapar el turno siguiente.
 let actual = null;
 const cerrarVoz = () => {
@@ -23,26 +43,30 @@ const cerrarVoz = () => {
   actual = null;
   g.gain.setTargetAtTime(0, t, .012);
   src.stop(t + .06);
-  K.VOZ?.reserva?.(0);
+  K.VOZ?.reserva?.(0,src);
 };
 const play = (k) => {
   try {
-    if (K.VOZ?.off?.()) return 0;
+    if (K.VOZ?.off?.() || document.hidden || window.kPause?.paused) return 0;
     const a = ac();
-    if (!a || !buf[k]) return 0;
+    const b=buf.get(k);
+    if (a?.state!=='running' || !b) return 0;
     cerrarVoz();
     const src = a.createBufferSource(), g = a.createGain();
-    g.gain.value = .78;
-    src.playbackRate.value = 1.075;
-    src.buffer = buf[k]; src.connect(g).connect(a.destination);
-    const dur = buf[k].duration / src.playbackRate.value;
+    const t=a.currentTime+.031, base=1.075;
+    const dur=b.duration/base;
+    g.gain.value=k==='ult'?.68:.61;
+    src.playbackRate.value=base;
+    src.buffer=b; src.connect(g).connect(a.destination);
+    K.VOZ?.narrar?.(src,k==='ult'?'ultima':'presentador',t,0,b.duration,base);
     src.onended = () => {
       src.disconnect(); g.disconnect();
-      if (actual?.src === src) actual = null;
+      if (actual?.src === src) {actual=null;K.VOZ?.reserva?.(0,src);}
     };
-    src.start(); actual = { src, g };
-    K.VOZ?.reserva?.(dur * 1000);
-    return dur;
+    actual = { src, g };
+    K.VOZ?.reserva?.((dur+.031)*1000,src,cerrarVoz);
+    src.start(t);
+    return dur+.031;
   } catch (e) { return 0; }
 };
 const key = (n) => n >= 1 && n <= 30 ? 'r' + n : null;
@@ -62,7 +86,7 @@ G.FZ_RONDA = async (S, n, tot, subs = []) => { font();
   const ov = document.getElementById('fzov'); if (!ov || !S) return;
   const last = n === tot && tot > 1, k = key(n);
   G.FZ_NET && G.FZ_NET.msg(`Ronda <b>${n}</b> de ${tot}${last ? '<small>¡Última ronda!</small>' : ''}`);
-  if (k) get(k); if (last) get('ult'); const nk = key(n + 1); if (nk && n + 1 <= tot) setTimeout(() => get(nk), 3000);
+  if (k) get(k); if (last) get('ult'); const nk = key(n + 1); if (nk && n + 1 <= tot) setTimeout(() => {if(G._fz?.()===S && !S.st?.dead)get(nk);}, 3000);
   const d = document.createElement('div'); d.className = 'fz-rd' + (last ? ' last' : '');
   const sparks = Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360 / 14 + Math.random() * 14).toFixed(0)}deg;--d:${(.55 + Math.random() * .5).toFixed(2)}"></i>`).join('');
   d.innerHTML = `<div class="rd-dim"></div><div class="rd-sun"><div class="rd-rays"></div></div>${INK}
@@ -75,7 +99,7 @@ G.FZ_RONDA = async (S, n, tot, subs = []) => { font();
   d.addEventListener('pointerdown', (e) => { e.stopPropagation(); skip = true; cerrarVoz(); wake && wake(); });
   taiko(0, .26); taiko(.16, .2);
   await nap(330); if (!skip) { taiko(0, .4); noise(0, .2, .06, 2600); }
-  if (k && load[k]) await Promise.race([load[k], sleep(250)]);
+  if (k && load.has(k)) await Promise.race([load.get(k), sleep(250)]);
   if (!skip) { await nap(160); if (!skip) { const dur = play(k || ''); chime(.05); if (last && dur) setTimeout(() => { if (!skip && d.isConnected) play('ult'); }, dur * 1000 + 150); } }
   if (!skip) await nap(last ? 2900 : 1800);
   d.classList.add('out'); await sleep(skip ? 260 : 420); d.remove();

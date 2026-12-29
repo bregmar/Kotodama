@@ -43,7 +43,7 @@ const silencio = o => {
   const v = llamada;
   if (!v || (o && v.panel !== o)) return;
   llamada = null;
-  K.VOZ?.reserva?.(0);
+  K.VOZ?.reserva?.(0,v);
   if (!v.src) return;
   const t = v.src.context.currentTime;
   v.gain.cancelScheduledValues(t);
@@ -53,16 +53,16 @@ const silencio = o => {
 const say = async (k, vol = 1, panel = null) => {
   silencio();
   const a = ac();
-  if (!a || !conVoz() || document.hidden) return;
+  if (!a || !conVoz() || document.hidden || window.kPause?.paused) return;
   const lang = idioma(), base = lang + '-' + k;
   const id = (k === 'premio' || k === 'mayor') && ultimas.get(base) === base ? base + '2' : base;
   const v = llamada = { panel, inicio: performance.now() };
   // Abrir un hueco antes de que el festejo de la ficha dispare su propia exclamación.
-  K.VOZ?.reserva?.(350);
+  K.VOZ?.reserva?.(350,v,silencio);
   try {
     const b = await getV(id, a);
     if (llamada !== v) return;
-    if (!b || !ac() || !conVoz() || idioma() !== lang || document.hidden ||
+    if (!b || !ac() || !conVoz() || idioma() !== lang || document.hidden || window.kPause?.paused ||
         (panel && !panel.isConnected) || performance.now() - v.inicio > 330) {
       silencio();
       return;
@@ -72,6 +72,7 @@ const say = async (k, vol = 1, panel = null) => {
     const t = a.currentTime + retardo, fin = t + b.duration;
     const src = v.src = a.createBufferSource(), g = a.createGain();
     src.buffer = b;
+    K.VOZ?.narrar?.(src,k,t,0,b.duration);
     v.gain = g.gain;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + .008);
@@ -80,10 +81,10 @@ const say = async (k, vol = 1, panel = null) => {
     src.connect(g).connect(a.destination);
     src.onended = () => {
       src.disconnect(); g.disconnect();
-      if (llamada === v) { llamada = null; K.VOZ?.reserva?.(0); }
+      if (llamada === v) { llamada = null; K.VOZ?.reserva?.(0,v); }
     };
     const ms = (retardo + b.duration) * 1000;
-    K.VOZ?.reserva?.(ms);
+    K.VOZ?.reserva?.(ms,v,silencio);
     K.MUS?.duck?.(ms, .48);
     src.start(t);
     ultimas.set(base, id);

@@ -694,7 +694,8 @@ function director(s,musica){
   return {tocar,cerrar};
 }
 function salir() {
-  K.VOZ?.callar?.();
+  if(sesion && K.VOZ?.abandonar)K.VOZ.abandonar();
+  else K.VOZ?.callar?.();
   if (!sesion) return;
   sesion.cerrar();
   sesion = null;

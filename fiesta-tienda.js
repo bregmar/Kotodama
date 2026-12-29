@@ -28,10 +28,12 @@ const tomas={hola:[[0,1.35],[1.465,1.28]],gracias:[[0,.80],[.88,1.46]]};
 const turnos={hola:0,gracias:0};
 let peticion=0, hablante;
 function callar(){
+  if(peticion && !hablante)K.VOZ?.reserva?.(0,peticion);
   peticion++;
   if(!hablante)return;
   const {a,g,n}=hablante;
   hablante=null;
+  K.VOZ?.reserva?.(0,n);
   g.gain.cancelScheduledValues(a.currentTime);
   g.gain.setTargetAtTime(0,a.currentTime,.008);
   n.stop(a.currentTime+.034);
@@ -39,9 +41,12 @@ function callar(){
 const say=async(k,vol=1)=>{
   if(!tomas[k] || !audible())return;
   callar();
-  const turno=peticion,desde=performance.now();
+  const turno=peticion,desde=performance.now(),idioma=K.VOZ?.lang?.();
+  K.VOZ?.reserva?.(450,turno,callar);
   const b=await getV(k);
-  if(!b || turno!==peticion || !audible() || performance.now()-desde>450)return;
+  if(turno!==peticion)return;
+  K.VOZ?.reserva?.(0,turno);
+  if(!b || !audible() || performance.now()-desde>450 || idioma!==K.VOZ?.lang?.())return;
   const a=ac();
   if(a?.state!=='running')return;
   const es=K.VOZ?.lang?.()!=='en';
@@ -50,9 +55,10 @@ const say=async(k,vol=1)=>{
   const n=a.createBufferSource(),g=a.createGain();
   const dur=Math.min(seg,b.duration-inicio);
   if(!(dur>.08))return;
-  const t=a.currentTime+.025,vel=k==='hola'?1.085:1.062,fin=t+dur/vel;
+  const t=a.currentTime+.038,vel=k==='hola'?1.085:1.062,fin=t+dur/vel;
   const nivel=vol*(k==='hola' ? .65 : 1);
   n.buffer=b;n.playbackRate.value=vel;
+  K.VOZ?.narrar?.(n,k==='hola'?'bienvenida':'gracias',t,inicio,dur,vel);
   g.gain.setValueAtTime(0,t);
   g.gain.linearRampToValueAtTime(nivel,t+.009);
   g.gain.setValueAtTime(nivel,fin-.04);
@@ -61,8 +67,9 @@ const say=async(k,vol=1)=>{
   hablante={a,g,n};
   n.onended=()=>{
     n.disconnect();g.disconnect();
-    if(hablante?.n===n)hablante=null;
+    if(hablante?.n===n){hablante=null;K.VOZ?.reserva?.(0,n);}
   };
+  K.VOZ?.reserva?.(1000*(fin-a.currentTime),n,callar);
   K.MUS?.duck?.(1000*(fin-a.currentTime),.58);
   n.start(t,inicio,dur);
 };
