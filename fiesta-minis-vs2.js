@@ -628,6 +628,9 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
           if (e >= limit) { Rn.surv[r] = limit; return true; }
           return false; });
         ck.rm(); marca.hidden=true;
+        if(r===1 && (limit===6 || Math.abs(Math.round(P[0].surv[1]*100)-Math.round(P[1].surv[0]*100))>=5)){
+          st.toma?.cerrar?.(340);
+        }
         st.grada?.dar(oi,caught?'triunfo':'pena'); st.grada?.dar(ri2,caught?'pena':'triunfo');
         if (caught) {
           const foco = O.mon.position.clone().lerp(Rn.mon.position,.5).setY(.94);

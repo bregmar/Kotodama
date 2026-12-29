@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #968](https://github.com/bregmar/Kotodama/pull/968) · Fiesta · Repeticiones de los 83 minijuegos de mesa
+
+Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienzo, los finales propios, los empates y los encuadres de varios jugadores. La cámara respeta los límites de memoria y las llegadas con segunda cámara.
+
+Para Claude queda comprobar la reproducción y el salto con un mando Bluetooth en Safari físico. [Pruebas y capturas](docs/revision/fiesta-repeticion462/README.md)
+
 ## 2026-12-29 · [PR #964](https://github.com/bregmar/Kotodama/pull/964) · Publicación de Fiesta 2.55 (v459)
 
 Integré los PR #957 a #963 con 52 capturas y tres muestras de audio. Actualicé sw.js y version.json para publicar. [Comparativa de las tres versiones](docs/revision/fiesta-entrega461/Informe-Fiesta.pdf).

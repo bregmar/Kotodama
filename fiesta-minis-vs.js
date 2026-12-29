@@ -1026,6 +1026,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       }
     } while (order && !order.length);
     wind.remove(); clock.rm(); off();
+    st.toma?.cerrar?.(590);
     if (!order) { tags.rm(); throw new Error('Duelo del estanque interrumpido'); }
     if (order.sc) {
       P.forEach((p, i) => {

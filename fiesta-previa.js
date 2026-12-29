@@ -80,12 +80,63 @@
     }
   }
   G.FZ_FICHA=ficha;
+  // Montaje por disciplina. El trazo vertical conserva la altura del salto,
+  // el barrido sigue el viaje y el plano abierto protege todos los carriles.
+  const planos={
+    g:{
+      filo:'A|Corte de verano',patio:'A|Vuelo de piedra',impulso:'A|A toda vela',pulso:'A|Entre flores',shuriken:'A|Estrellas de acero',
+      arbol:'A|Hasta las nubes',bola:'P|Sobre la pista',buda:'P|El último paso',caballitos:'H|Recta final',
+      campana:'V|El toque final',carritos:'H|A ras de pista',cucharon:'A|Gotas de luz',daruma:'V|Hasta el último soplo',
+      farolhumo:'V|Noche de faroles',gomi:'A|Todo en su sitio',hanabi:'V|El último destello',incienso:'H|Senda de humo',
+      kane:'P|El gran repique',kasa:'A|Tras el sombrero',kendama:'V|Al caer',kusudama:'P|De mano en mano',
+      linternas:'H|Río de luces',matcha:'A|La última taza',memoria:'A|Luces en orden',nubes:'V|La tormenta',
+      ojos:'A|Un deseo en tinta',omikuji:'V|Papel al viento',onsen:'P|Entre el vapor',pachinko:'C|La caída',
+      pesca:'P|Bajo el agua',sensu:'A|El último doblez',shinkansen:'H|En el andén',somen:'A|¡A toda corriente!',
+      sumo:'P|En el límite',taiko:'P|El último compás',tako:'V|De cara al viento',taru:'V|Salto decisivo',
+      temizu:'A|Agua de manantial',toriicielo:'H|Pasaje del cielo',yukidaruma:'P|Nieve en marcha',yukigassen:'A|Ráfaga de nieve',
+      zabuton:'P|Cuando calla la sala',zen:'A|Surcos en la arena'
+    },
+    e:{
+      estrellas:'A|Dos estrellas',ecos:'A|La última pareja',kanabo:'P|A un paso del mazo',kemari:'V|El balón en el aire',
+      mamoru:'P|La defensa',mikoshi:'H|Al mismo paso',ninja:'A|Bajo el foco',taue:'A|Brotes de arroz'
+    },
+    d:{
+      filo:'A|Duelo de filos',avion:'H|El planeo',cuerda:'P|Pulso final',hane:'V|Vuelo de pluma',
+      hata:'V|A la señal',karuta:'A|Cartas sobre la mesa',kaze:'H|A contraviento',kendo:'P|Cruce de bambú',
+      koma:'P|En la arena',mame:'A|Tras las ventanas',maneki:'P|La revelación',mochi:'P|Golpe y retirada',
+      oni:'H|La persecución',otoshi:'C|La torre se mueve',sushi:'A|El último plato',tronco:'P|Sobre el río',zen:'P|Un segundo más'
+    },
+    s:{
+      filo:'A|Lluvia de fruta',bandeja:'P|Equilibrio',bonsai:'P|El último corte',grulla:'V|Alas de papel',
+      kakigori:'V|Torre de hielo',kingyo:'A|Bajo la superficie',mochimaki:'C|Lluvia de mochi',omikuji:'A|Signos de suerte',
+      shateki:'A|En la mira',shodo:'A|La firma',suzu:'P|Ecos de bronce',takoyaki:'A|A fuego lento',
+      temizu:'C|Agua en el aire',toro:'V|Faroles a la deriva',yabusame:'H|Flecha al galope'
+    }
+  };
+  // Independiente de la preferencia de carteles. No se compara el nombre
+  // visible, que cambia con el idioma y las variantes de temporada.
+  function plano(M){
+    for(const [tipo,lista] of [['g',G.FZ_MINI],['e',G.FZ_TEAM],['d',G.FZ_DUEL],['s',G.FZ_SOLO]]){
+      if(!lista)continue;
+      const id=Object.keys(planos[tipo]).find(id=>lista[id]===M);
+      if(!id)continue;
+      const [camara,titulo]=planos[tipo][id].split('|');
+      return {id,tipo,camara,titulo};
+    }
+  }
+
   // Repetir la última jugada visible durante el cartel de fin. Un atlas
   // local de 16 recortes del juego, sin vídeo externo, capturas de pantalla
   // del sistema, lecturas de píxeles a JS ni otro contexto WebGL.
   G.FZ_TOMA=(st,M,pl)=>{
-    if (st.ahorro || st.rescate || !M || M.ownEnd || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' || localStorage.kFzRepeticion==='0' ||
+    if (st.ahorro || st.rescate || !M || localStorage.kFzCam==='0' || window.KCINE?.off?.() || !pl?.some(p=>p.kind==='human') || localStorage.kFzRepetir==='0' || localStorage.kFzRepeticion==='0' ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const guion=plano(M);
+    if(!guion && M.ownEnd)return;
+    // Solo omitir el comienzo si el reloj determina realmente el final.
+    // En los demás puede haber una caída, un pleno o una captura temprana.
+    const duracionFija=guion && (M===G.FZ_DUEL?.mochi || M===G.FZ_DUEL?.mame ||
+      M===G.FZ_MINI?.zen || M===G.FZ_MINI?.linternas || M===G.FZ_MINI?.ojos);
     const fuente=st.r.domElement;
     let consulta=0, ultimo=-1e4, escena, reloj, panel, tira, copia, pantalla, inicio;
     let w=0,h=0, ancho,alto, n=0, lenta=0, reproduciendo=false, fin=false;
@@ -95,37 +146,99 @@
     // lo rodean quedan protegidos durante las celebraciones de la escena.
     let hasta=-Infinity, anticipos=0, jugada, brillo, barra, centro, golpe;
     function soltar(){
+      if(fin)return;
       fin=true;
+      saltar();
+      window.removeEventListener?.('keydown',teclado);
+      capas=origen=null;
       panel?.remove();
       if(tira) tira.width=tira.height=0;
       if(pantalla) pantalla.width=pantalla.height=0;
       modelos.length=tomas.length=0;
       escena=panel=tira=copia=pantalla=reloj=destino=jugada=brillo=barra=null;
     }
-    function preparar() {
-      ancho=fuente.width;alto=fuente.height;
-      const factor=Math.min(1,510/Math.max(ancho,alto),Math.sqrt((st.movil?65536:94000)/(ancho*alto)));
-      w=Math.floor(ancho*factor);h=Math.floor(alto*factor);
-      if (Math.min(w,h)<88) return false;
-      // 16 cuadros de hasta 65 536 píxeles en móvil y 94 000 en escritorio.
-      tira=document.createElement('canvas');tira.width=w*4;tira.height=h*4;
-      copia=tira.getContext('2d',{alpha:false});
-      escena=st.s;
+    // Las pruebas de pincel, puntería y vuelo tienen su propio lienzo.
+    // No capturar el tablero inmóvil que el jugador no ve debajo de él.
+    let capas, origen, anchoBase, altoBase, compartido=false, arrancado=false;
+    let marca=-1, despues=-1e4, siguienteModelo=0, final=false, reposo=false;
+    let restan=0, omitir, soltado=false;
+    function saltar(){
+      if(!omitir)return;
+      const salir=omitir;
+      omitir=null;
+      salir();
+    }
+    function teclado(e){
+      if(!e.repeat && ['Enter','Space','Escape'].includes(e.code))saltar();
+    }
+    function mando(){
+      // Ignorar el botón que seguía pulsado al terminar la prueba.
+      const pulsado=Array.from(window.navigator?.getGamepads?.()||[]).some(p=>
+        p?.connected && (p.buttons[0]?.pressed || p.buttons[1]?.pressed));
+      if(!pulsado)soltado=true;
+      else if(soltado)saltar();
+    }
+    function lienzos(lista){
+      if(fin||tira||!lista.length)return;
+      const rects=lista.map(el=>el.getBoundingClientRect());
+      const x=Math.min(...rects.map(r=>r.left)), y=Math.min(...rects.map(r=>r.top));
+      anchoBase=Math.max(...rects.map(r=>r.right))-x;
+      altoBase=Math.max(...rects.map(r=>r.bottom))-y;
+      if(anchoBase<1||altoBase<1)return;
+      capas=rects.map((r,i)=>({el:lista[i],x:(r.left-x)/anchoBase,y:(r.top-y)/altoBase,
+        w:r.width/anchoBase,h:r.height/altoBase}));
+      compartido=true;
+    }
+    function buscar(){
+      if(compartido || !escena?.traverseVisible)return;
       escena.traverseVisible(o=>{
         if (!o.userData.pc) return;
         const i=pl.findIndex(p=>p.c===o.userData.pc && p.obj!==o);
         if (i>=0 && !modelos[i]) modelos[i]=o;
       });
-      return !!copia && modelos.length>0;
+    }
+    function preparar() {
+      if(st.retoFiesta?.isConnected && !capas){
+        origen=st.retoFiesta;
+        lienzos(origen.tagName==='CANVAS'?[origen]:[...origen.querySelectorAll('canvas')]);
+        if(!capas)return false;
+      }
+      compartido ||= !!st.render2;
+      ancho=fuente.width;alto=fuente.height;
+      const a=anchoBase||ancho, b=altoBase||alto;
+      const factor=Math.min(1,510/Math.max(a,b),Math.sqrt((st.movil?65536:94000)/(a*b)));
+      w=Math.floor(a*factor);h=Math.floor(b*factor);
+      if (Math.min(w,h)<64) return false;
+      // El mismo límite incluye todas las vistas de las pantallas divididas.
+      tira=document.createElement('canvas');tira.width=w*4;tira.height=h*4;
+      copia=tira.getContext('2d',{alpha:false});
+      escena=st.s;
+      buscar();
+      return !!copia && (!!guion || modelos.length>0);
     }
     function registrar(t) {
-      if(t<consulta || t-ultimo<59) return;
-      if(document.hidden || window.kPause?.paused || st.render2 || st.lk?.bajoPresion?.()) return soltar();
+      if(st.dead || st.ahorro || st.rescate)return soltar();
+      if(t<consulta || t-ultimo<(guion && t>hasta ? 76 : 59)) return;
+      if(document.hidden || window.kPause?.paused || (!guion && st.render2) || st.lk?.bajoPresion?.()) return soltar();
       if(tira && (st.s!==escena || fuente.width!==ancho || fuente.height!==alto)) return soltar();
       if(jugada && jugada.restan===0) return;
+      if(guion){
+        if(restan>2.6 && !jugada && !final && t>hasta){
+          if(duracionFija || t-ultimo<128)return;
+        }
+        if(!tira && !st.retoFiesta?.isConnected && !capas && st.s===G._fz?.()?.board)return;
+        if((capas && !capas[0].el.isConnected) || (origen && !origen.isConnected))return;
+        // Cuando acaba el control conservamos el gesto previo al festejo.
+        // Algunos juegos alternan varias tandas con el mismo escenario.
+        if(st.render2)compartido=true;
+        if(st._fzGo&&!final){arrancado=true;despues=t+310;}
+        if(!jugada && (arrancado||final) && t>despues && n>=10 && t>hasta){
+          reposo=true;return;
+        }
+      }
       // Una sucesión de amagos o peloteos en punto de partido no debe
       // copiar todo el encuentro. Queda disponible la cuenta atrás normal.
-      if(!jugada && (t>hasta || anticipos>=80)){
+      if(!guion && !jugada && (t>hasta || anticipos>=80)){
         if(!reloj?.isConnected) reloj=document.querySelector('#fzov .fz-clock.hurry');
         if(!reloj || !reloj.classList.contains('hurry') || Number(reloj.textContent.trim())>2) {
           consulta=t+174;
@@ -134,10 +247,15 @@
       }
       if(!jugada && t<=hasta) anticipos++;
       if (!tira && !preparar()) return soltar();
-      if (t-ultimo>185) {
-        if(jugada && jugada.cuadro!==null) return soltar();
-        n=0;
+      if (guion && !compartido && t>siguienteModelo && !modelos.length) {
+        siguienteModelo=t+900;
+        buscar();
       }
+      if (!reposo && t-ultimo>(guion?320:185)) {
+        if(jugada && jugada.cuadro!==null) return soltar();
+        n=0; marca=-1;
+      }
+      reposo=false;
       if(jugada) {
         if(jugada.cuadro===null) {
           jugada.cuadro=n;
@@ -162,7 +280,11 @@
         }
       });
       const antes=performance.now();
-      copia.drawImage(fuente,toma.x,toma.y,w,h);
+      if(capas){
+        copia.fillStyle='#1b1832';
+        copia.fillRect(toma.x,toma.y,w,h);
+        for(const r of capas)copia.drawImage(r.el,toma.x+w*r.x,toma.y+h*r.y,w*r.w,h*r.h);
+      }else copia.drawImage(fuente,toma.x,toma.y,w,h);
       // En algunos dispositivos la transferencia bloquea al controlador.
       // Abandonar la toma antes de afectar al siguiente intercambio.
       const coste=performance.now()-antes;
@@ -177,13 +299,33 @@
       let avance=duelo ? 1-(1-u)*(1-u) : u*.68+.32*u*u*(3-2*u);
       // Dos curvas de tiempo con velocidad cero en el instante exacto.
       // El segundo tramo recorre la salpicadura, la estela o el festejo.
-      if(jugada) {
+      if(jugada?.montaje){
+        // Acelerar la entrada y dejar respirar el remate sin detener la imagen.
+        const r=.64;
+        avance=u<r ? golpe*(1-(1-u/r)**1.4) : golpe+(1-golpe)*((u-r)/(1-r))**1.38;
+        barra.style.transform='scaleX('+avance+')';
+      }else if(jugada) {
         avance=u<.59 ? golpe*(1-(1-u/.59)**2) : golpe+(1-golpe)*((u-.59)/.41)**2;
         barra.style.transform='scaleX('+avance+')';
       }
       const k=(n-pasos+Math.round((pasos-1)*avance))%16, f=tomas[k];
       let z=.16*Math.sin(u*Math.PI*.84);
-      if(jugada) {
+      if(jugada?.montaje){
+        const modo=compartido?'A':guion.camara, pulso=Math.sin(u*Math.PI);
+        const blanco=(i)=>f.foco[i]??.5;
+        if(modo==='A'){ z=0; }
+        else if(modo==='P'){
+          const a=duelo?.[0]??indice, b=duelo?.[1]??a;
+          const margen=Math.max(Math.abs(blanco(a)-blanco(b)),Math.abs(blanco(a+1)-blanco(b+1)));
+          z=Math.min(.175*pulso,Math.max(0,.75-margen));
+          x+=((blanco(a)+blanco(b))*.5-x)*.26;
+          y+=((blanco(a+1)+blanco(b+1))*.5-y)*.26;
+        }else{
+          z=.075*pulso;
+          if(modo==='H')x=.29+.42*avance;
+          else y=modo==='V'?.72-.44*avance:.26+.48*avance;
+        }
+      }else if(jugada) {
         z=(centro?.length ? .24 : .065)*Math.sin(Math.PI*u*.85);
         [x,y]=centro || [.5,.5];
         if(brillo){
@@ -201,10 +343,15 @@
       destino.drawImage(tira,f.x+w*x*z,f.y+h*y*z,w*(1-z),h*(1-z),0,0,w,h);
     }
     function mostrar(ws,segundos) {
-      if (fin || n<9 || escena!==st.s || st.lk?.bajoPresion?.() ||
+      if(reproduciendo)return false;
+      if (fin || st.dead || st.ahorro || st.rescate || n<9 || escena!==st.s || st.lk?.bajoPresion?.() ||
           document.hidden || window.kPause?.paused || fuente.width!==ancho || fuente.height!==alto ||
-          (jugada ? jugada.cuadro===null || jugada.cuadro<n-15 || performance.now()-ultimo>9500 : performance.now()-ultimo>3800)) return soltar();
+          (jugada ? jugada.cuadro===null || jugada.cuadro<n-15 || performance.now()-ultimo>9500 : performance.now()-ultimo>(final?24000:guion?8600:3800))) return soltar();
       const info=ficha(M);
+      if(guion && !jugada){
+        const cuadro=marca>=n-12 && marca<=n-3 && marca>=3 ? marca : n-5;
+        jugada={titulo:guion.titulo,detalle:M.n,cuadro,montaje:true};
+      }
       panel=document.createElement('div');
       panel.className='fz-toma';
       panel.style.setProperty('--luz',info?.luz||'#ffda71');
@@ -215,6 +362,7 @@
         (info?.emblema||'')+'Última jugada</span></div>';
       else {
         panel.className+=' fz-instante';
+        if(guion)panel.className+=' fz-estreno';
         panel.innerHTML='<div><b></b><div class="fzt-plano"><canvas></canvas><i></i><em></em></div>'+
           '<span>'+(info?.emblema||'')+'<strong></strong></span><small>Repetición</small></div>';
         panel.querySelector('b').textContent=jugada.titulo;
@@ -229,7 +377,7 @@
       }
       pantalla=panel.querySelector('canvas');
       pantalla.width=w;pantalla.height=h;
-      pantalla.style.width='min(82vw,'+(55*w/h)+'dvh,'+Math.round(w*1.14)+'px)';
+      pantalla.style.width='min(82vw,'+(55*w/h)+'dvh,'+Math.round(w*(guion?1.65:1.14))+'px)';
       destino=pantalla.getContext('2d',{alpha:false});
       if (!destino) return soltar();
       indice=ws.length===1 ? ws[0]*2 : -2;
@@ -242,6 +390,27 @@
     }
     return {
       get activa(){return !fin;},
+      lienzos,
+      reloj(segundos){restan=segundos;},
+      cerrar(ms=260){
+        if(!guion||fin||reproduciendo||final)return;
+        final=true;
+        despues=performance.now()+ms;
+        marca=n-1;
+      },
+      esperar(){
+        if(fin||!reproduciendo)return Promise.resolve();
+        return new Promise(resolve=>{
+          const id=setTimeout(saltar,940);
+          omitir=()=>{clearTimeout(id);resolve();};
+          panel.onpointerdown=e=>{e.stopPropagation();saltar();};
+          window.addEventListener?.('keydown',teclado);
+        });
+      },
+      acento(gesto){
+        if(!guion||fin||reproduciendo||jugada||!n||gesto==='atento'||gesto==='reposo')return;
+        marca=n-1;
+      },
       // Llamar solo en la aproximación. Un reloj rojo sigue siendo el
       // respaldo de los títulos que no reconocen una acción concreta.
       preparar(ms=1250) {
@@ -256,7 +425,12 @@
       },
       cuadro(t){
         if(fin)return;
-        try { if(reproduciendo)proyectar(t); else registrar(t); }
+        try { if(reproduciendo){
+          if(st.dead||st.ahorro||st.rescate||document.hidden||window.kPause?.paused||
+             ancho!==fuente.width||alto!==fuente.height||st.lk?.bajoPresion?.())return soltar();
+          if(omitir)mando();
+          proyectar(t);
+        } else registrar(t); }
         catch (_) { soltar(); }
       },
       mostrar(ws,segundos){try{return mostrar(ws,segundos)}catch(_){soltar()}},

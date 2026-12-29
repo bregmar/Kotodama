@@ -240,6 +240,7 @@ const planoPremio = (st, id, mon, detalle) => {
 const cierrePremio = async (st, id, mon, score, msg, ms, {detalle, recoger} = {}) => {
   const s = Math.max(0, Math.min(1,score)), gana = s >= .35;
   if (st.dead) return s;
+  st.toma?.cerrar?.();
   const titulo = s >= .7 ? 'Premio mayor' : gana ? 'Premio menor' : 'Sigue practicando';
   const u = mon.userData, escena = st.s, post = st.post, libre = u.noFace;
   const suave = t => { t = Math.max(0, Math.min(1,t)); return t*t*t*(10 + t*(-15 + 6*t)); };
@@ -1680,6 +1681,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     // El lienzo conserva su resolución. El tamaño CSS sigue el área
     // disponible sin perder la tinta al girar o cambiar de ventana.
     cv.style.width=cv.style.height='min(82vw, 56vh, 460px, calc(100vw - 68px), max(120px, 100vh - 256px))';
+    st.toma?.lienzos?.([cv]);
     let bgC = null; if (PA) { bgC = document.createElement('canvas'); bgC.width = bgC.height = S; PA.washiCanvasBg(bgC.getContext('2d'), S); const bn = document.createElement('div'); bn.className = 'bunchin'; bn.innerHTML = '<i></i>'; wrap.appendChild(bn); }
     const brush = PA ? document.createElement('div') : null; if (brush) { brush.className = 'fzpa-brush'; brush.innerHTML = PA.brushSVG; wrap.appendChild(brush); }
     const tip = (p) => { if (!brush) return; if (!p) { brush.style.opacity = 0; return; } const off = felt.offsetLeft + cv.offsetLeft, offT = felt.offsetTop + cv.offsetTop; brush.style.opacity = 1; brush.style.left = (off + p[0] * cv.clientWidth - 8) + 'px'; brush.style.top = (offT + p[1] * cv.clientHeight - 104) + 'px'; };
