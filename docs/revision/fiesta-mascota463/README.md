@@ -21,10 +21,12 @@ Se mantienen las partidas guardadas y los precios. La primera ayuda está dispon
 | --- | --- | --- |
 | Elegir · 1180 × 820 | ![Nido anterior](./huevo-antes-1180.jpg) | ![Nido y ayudas](./huevo-despues-1180.jpg) |
 | Ronda 6 · 1180 × 820 | ![Nacimiento anterior](./nace-antes-1180.jpg) | ![Kohi sale del huevo](./nace-despues-1180.jpg) |
+| Turno · 1180 × 820 | ![Tablero anterior](./turno-antes-1180.jpg) | ![Turno con compañía](./turno-despues-1180.jpg) |
 | Elegir · 390 × 844 | ![Nido anterior en vertical](./huevo-antes-390.jpg) | ![Nido y ayudas en vertical](./huevo-despues-390.jpg) |
 | Ronda 6 · 390 × 844 | ![Nacimiento anterior en vertical](./nace-antes-390.jpg) | ![Kohi en vertical](./nace-despues-390.jpg) |
+| Turno · 390 × 844 | ![Tablero anterior en vertical](./turno-antes-390.jpg) | ![Turno con compañía en vertical](./turno-despues-390.jpg) |
 
-Capturas en Chromium con WebGL, partida de 25 rondas iniciada en modo de captura, semilla fija, audio desactivado y avance controlado hasta la eclosión. Las capturas del nacimiento se tomaron antes del ajuste final que retira los botones secundarios detrás del título y deja accesibles salida y pausa. Queda pendiente la validación de una partida completa con estos cambios en iPad.
+Capturas en Chromium con WebGL, partida de 25 rondas iniciada en modo de captura, semilla fija, audio desactivado y avance controlado hasta la eclosión. Las capturas de nacimiento preceden al último ajuste de posición de los botones de la barra superior. El avance de tiempo de la prueba puede exagerar el parpadeo de la rana de fondo en la captura anterior. Queda pendiente la validación de una partida completa con estos cambios en iPad.
 
 ## Detalle de la eclosión
 
