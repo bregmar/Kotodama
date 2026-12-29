@@ -168,6 +168,12 @@ Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales 
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
+## 2026-12-29 · [PR #926](https://github.com/bregmar/Kotodama/pull/926) · Fiesta · Retrato y nombre en la pista de cada jugador
+
+Señales de ubicación en las 32 pruebas originales de Arcade, Katana en la feria, Duelo de katanas, Jardín de luciérnagas y El patio de los faroles. Se incluyen las posiciones para las tres nuevas minas al añadirlas al catálogo. Cada jugador aparece con su nombre y su color en la zona asignada. Las señales se retiran al empezar y reutilizan los retratos del juego.
+
+Comprobaciones en Chromium con las cuatro orillas, las parejas y las pistas. Queda validar la legibilidad a distancia en televisión e iPad y las partidas con invitados físicos. Comparativas en docs/revision/fiesta-sitios457.
+
 ## 2026-12-29 · [PR #903](https://github.com/bregmar/Kotodama/pull/903) · Fiesta · Siluetas limpias en las fotos de los 19 personajes
 
 Las fotos de personaje y las composiciones de equipos usan una exportación WebGL con fondo transparente y encuadre individual. Se conservan las zonas de pelo blanco, las hojas de Kodama y los bigotes de Hakuryu. La ruta cambia para renovar la caché anterior.

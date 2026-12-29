@@ -45,6 +45,9 @@ function controlTactil(el,q,id,estado){
 // Aviso durante el saque y recordatorio cuando quedan cinco segundos.
 // Cada pista describe la acción que decide esa prueba.
 const claves={
+  pozo:['Excava con la palanca','Recoge el oro +4'],
+  veta:['Busquen cristales','Caven bajo los sacos'],
+  ambar:['Excava y recoge +1','Esquiva a los oni'],
   palas:['Cubre tu lado','Cada gol resta uno'],
   parejas:['Cubre tu mitad','Defiendan juntos'],
   cuatro:['Sigue tu borde','Apunta con la punta'],
@@ -174,6 +177,10 @@ R.jugar=async function(S,id,indices,opciones={}) {
   // El saque es fijo. La demo puede haber terminado en otra esquina.
   const sitios=()=>partida.p.map(q=>{
     const color=q.color;
+    // En la mina cada salida está en una esquina. Desplazar el rótulo
+    // hacia dentro, manteniendo el extremo del túnel a la vista.
+    if(partida.veta)return {x:q.x<W/2?19:81,y:q.y<H/2?19:81,
+      dir:q.x<W/2?'izquierda':'derecha',color};
     if(q.nombreLado){
       const dir=['abajo','arriba','izquierda','derecha'][q.lado];
       return q.vertical?{x:q.lado===2?17:83,y:50,dir,color}:
