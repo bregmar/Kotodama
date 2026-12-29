@@ -4,10 +4,11 @@ const src = fs.readFileSync('fiesta-paisaje.js','utf8');
 const TH = new Function('window',fs.readFileSync('vendor/three.js','utf8')+';return window.THREE;')({});
 const ids='sensoji chureito katsuoji kinkakuji ginkakuji yasaka nara shibuya kasuga zojoji'.split(' ');
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
-function prueba(id,n=1,small=false,off=false,reduce=false) {
+function prueba(id,n=1,small=false,off=false,reduce=false,rocio=true) {
   const G={FZ_TK:{rng:seed=>()=> (seed=seed*16807%2147483647)/2147483647}};
   const win={THREE:TH,matchMedia:()=>({matches:reduce})};
   const local=off?{kFzFloracion:'0'}:{};
+  if(!rocio)local.kFzRocio='0';
   new Function('K','window','navigator','screen','localStorage',src)({games:G},win,
     {userAgent:small?'iPhone':'iPad'},{width:1024,height:768},local);
   const s=new TH.Scene(), st={s,upd:[]};
@@ -25,7 +26,7 @@ function prueba(id,n=1,small=false,off=false,reduce=false) {
   const jardin=s.children.find(o=>o.name==='fz-borduras');
   const visita=s.children.find(o=>o.name==='fz-visitas');
   const {position:pos,color,normal,bend}=jardin.geometry.attributes;
-  const sh={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <normal_fragment_begin>',uniforms:{}};
+  const sh={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <normal_fragment_begin>\n#include <color_fragment>',uniforms:{}};
   jardin.material.onBeforeCompile(sh);
   const furin=s.getObjectByName('fz-furin');
   const campana={uniforms:{}, vertexShader:'#include <begin_vertex>'};
@@ -34,6 +35,11 @@ function prueba(id,n=1,small=false,off=false,reduce=false) {
 }
 for (const id of ids) {
   const full=prueba(id), movil=prueba(id,1,true), base=prueba(id,1,false,true), quieto=prueba(id,1,false,false,true);
+  const anterior=prueba(id,1,false,false,false,false);
+  check(anterior.pos.count===full.pos.count,id+' presupuesto de rocío');
+  check(full.color.array.some((x,i)=>x!==anterior.color.array[i]),id+' segunda variedad');
+  check(full.sh.fragmentShader.includes('vec2 gota')&&!anterior.sh.fragmentShader.includes('vec2 gota'),id+' lente');
+  check(!!full.st.s.userData.raices===(id!=='shibuya'),id+' sombra solo en tierra');
   for(const {pos,color,normal,bend} of [full,movil]){
     check(pos.count===color.count && normal.count===pos.count && bend.count===pos.count,id+' atributos');
     for(let j=0;j<pos.count;j++) {
@@ -82,4 +88,25 @@ for (const id of ids) {
   if(id==='shibuya') check(lleno.jardin.count===3 && lleno.pos.count===full.pos.count,id+' instancias');
   else check(lleno.pos.count===full.pos.count*54,id+' límite de 54 ubicaciones');
   console.log(id+' · triángulos por planta en las dos calidades '+full.pos.count/3+' / '+movil.pos.count/3);
+}
+
+// El relieve se forma con las filas originales del techo y sin abrir juntas.
+function techos(col,opciones={}) {
+  const G={};
+  new Function('K','window','localStorage',fs.readFileSync('fiesta-fx2.js','utf8'))(
+    {games:G},{THREE:TH},opciones);
+  return G.FZ_FX2.roofGeo(6.3,3.6,1.1,{col}).attributes;
+}
+for (const color of [0x315969,0xd48e14]) {
+  const base=techos(color,{kFzCeramica:'0'}),nuevo=techos(color),juntas=new Map();
+  check(base.position.count===nuevo.position.count,'presupuesto de tejas');
+  check(nuevo.position.array.some((n,k)=>n!==base.position.array[k]),'relieve visible');
+  for(let i=0;i<base.position.count;i++){
+    const punto=p=>[p.getX(i),p.getY(i),p.getZ(i)];
+    const a=punto(base.position),b=punto(nuevo.position);
+    check(b.every(Number.isFinite)&&Math.abs(a[1]-b[1])<.05,'límites del relieve');
+    const clave=a.join(',');
+    if(juntas.has(clave)) check(juntas.get(clave)===b.join(','),'tejas sin grietas');
+    juntas.set(clave,b.join(','));
+  }
 }

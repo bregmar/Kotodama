@@ -180,6 +180,12 @@ Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales 
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
 
+## 2026-12-29 · [PR #927](https://github.com/bregmar/Kotodama/pull/927) · Fiesta · Jardines, tejas y agua de orilla
+
+- Añadí una segunda floración específica a los diez jardines, filamentos, gotas de rocío, sombra al pie de los macizos, cerámica en relieve y una segunda lámina de reflejo bajo la espuma. Las mallas conservan el recuento de triángulos.
+- Pasaron floración, senderos, visitas, estaciones y planos de luz. Las comparativas WebGL y las claves de control están en [la revisión de materiales](docs/revision/fiesta-escenas457/README.md).
+- Queda probar el detalle a distancia y el rendimiento térmico en Safari con iPhone y iPad físicos. Sin tocar versión ni caché.
+
 ## 2026-12-29 · [PR #903](https://github.com/bregmar/Kotodama/pull/903) · Fiesta · Siluetas limpias en las fotos de los 19 personajes
 
 Las fotos de personaje y las composiciones de equipos usan una exportación WebGL con fondo transparente y encuadre individual. Se conservan las zonas de pelo blanco, las hojas de Kodama y los bigotes de Hakuryu. La ruta cambia para renovar la caché anterior.
