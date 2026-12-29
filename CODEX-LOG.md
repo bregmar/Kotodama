@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1003](https://github.com/bregmar/Kotodama/pull/1003) · El guardián del espejo de Kinkaku-ji
+
+El dragón emerge entre las carpas, cruza delante del pabellón y se sumerge antes de completar el giro. La partida sigue aunque el modelo no llegue a tiempo.
+
+Cambios en `fiesta-lago.js`, `tools/fiesta-guardian466.js`. [Antes y después](docs/revision/fiesta-guardian466/README.md). Pruebas del espejo, entrada tardía del modelo y liberación de geometría en WebGL.
+
+Para Claude, revisar el cambio 10 de 11 sobre `codex/fiesta-migracion466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #1002](https://github.com/bregmar/Kotodama/pull/1002) · La migración de Sora sobre el Fuji
 
 Dos ballenas cruzan el cielo al atardecer. Comparten geometría con Sora y mueven las aletas, la cola y los ojos a distinto ritmo.
