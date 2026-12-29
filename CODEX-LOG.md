@@ -1,6 +1,6 @@
 # Registro de Codex
 
-## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · Luz propia de los diez barrios, felpa y apoyo de las patas
+## 2026-12-29 · [PR #963](https://github.com/bregmar/Kotodama/pull/963) · Fiesta · Luz propia de los diez barrios, felpa y apoyo de las patas
 
 Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en sus puntas y la tela en las costuras. Ajusté la sombra de cada pie para que se funda al levantarlo. Se conservan la misma cantidad de luces y las muestras de textura.
 
