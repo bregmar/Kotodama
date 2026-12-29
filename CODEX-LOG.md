@@ -32,7 +32,7 @@ Para Claude quedan las pruebas físicas con Safari, invitados y mandos Bluetooth
 
 ## 2026-12-29 · [PR #975](https://github.com/bregmar/Kotodama/pull/975) · Fiesta · Primeros planos durante la acción en minijuegos y Arcade
 
-El marcador destaca la reacción de la persona que juega y la coordina con el modelo. Hay réplicas según personaje, racha y rivalidad. En Arcade, el gesto de alivio cede al aviso de la pelota que regresa.
+El marcador destaca la reacción de la persona que juega y la coordina con el modelo. Hay réplicas según personaje, racha y rivalidad. En Arcade, el gesto de alivio cede al aviso de la pelota que regresa. En tablero, gestos de turno, dado, premios, pérdidas y sellos duran de 2,08 a 2,72 s. Se recupera el contador de sellos oculto por el CSS de portada. Se verificaron 108 casos de señales y las capturas de Kinkaku-ji a dos tamaños.
 
 Señales de 83 minijuegos en 253 plazas simuladas. En Arcade, 35 juegos en 87 distribuciones. Capturas de Impulso y Shuriken en Chromium con ahorro. [Capturas antes y después](docs/revision/fiesta-gestos463/README.md).
 
