@@ -606,7 +606,23 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
     off(); barras.forEach(({barra,puntos}) => {barra.remove();puntos.remove();}); const w = P[0].pts === P[1].pts ? -1 : P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w, null, 'avion'); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
 
 // ===================== VS 2) Mamemaki: ¡fuera oni! (tres ventanas) =====================
-DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni rojos y azules se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la Otafuku, la máscara blanca de la buena suerte, no le tires! Cada vez salen más rápido: unos solo se asoman y se esconden, otros se mueven o se dan la vuelta. Tras tres tiros limpios, el amuleto reduce la siguiente pérdida a un punto. Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
+// El orden de las rendijas no depende de si aparece un oni o la buena suerte.
+// Primero ventanas completas, luego alternan hojas y por fin asoman media cara.
+const sesgoOni = (t, w, orden) => {
+  if (t < 6 || (t < 12 && orden % 2 === 0) || (t >= 12 && orden % 4 === 0)) return 0;
+  const signo = (orden + 3*w + Math.floor(t)) % 2 ? -1 : 1;
+  return signo * (t < 12 ? .58 : .86);
+};
+const visibleOni = W => !W.pending && (W.kind === 'oni' || W.kind === 'good') &&
+  W.open > (W.sesgo ? .68 : .5) && Math.abs((W.spin || 0) - .5) >= .15;
+const abrirShoji = W => {
+  const izq = 1 - .91*W.open*(1 - Math.max(0, W.sesgo)),
+        der = 1 - .91*W.open*(1 + Math.min(0, W.sesgo));
+  // La arista de fuera nunca rebasa el marco ni la ventana contigua.
+  W.sh.scale.x = izq; W.sh2.scale.x = der;
+  W.sh.position.x = -.56 + .28*izq; W.sh2.position.x = .56 - .28*der;
+};
+DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Lanza frijoles al oni rojo o azul. Evita la máscara blanca de Otafuku. Algunas ventanas solo dejan ver media cara. Si aparece el aro, espera al giro. Tras tres aciertos seguidos el amuleto reduce el castigo. Gana quien saque más oni en 20 segundos.', how: () => 'Rojo o azul, lanza. Blanca, espera.',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#ffb36b', '#ffe0c0', '#fff4e4'); st.setScene(sc); F.floor(sc, 0xc9a06a, 80); backdrop(sc, -9);
     const HX = [-2.6, 2.6], P = [], rand = seeded(ri(1e9));
     // Paneles shōji y friso de olas seigaiha compartidos por las dos casas.
@@ -638,27 +654,34 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
       h.add(mesh(new TH.BoxGeometry(4.68, .13, 1.7), tiles, 0, 2.34, 0));
       h.add(mesh(new TH.BoxGeometry(4.57, .042, 1.72), trim, 0, 2.27, 0));
       h.add(mesh(new TH.SphereGeometry(.115, 12, 8), trim, 0, 3.46, 0));
-      h.add(mesh(new TH.PlaneGeometry(4.18, .71), waves, 0, .36, .303));
+      h.add(mesh(new TH.PlaneGeometry(4.18, .71), waves, 0, .36, 1.015));
       for (const y of [.67, 1.89, 2.24]) {
-        h.add(mesh(new TH.BoxGeometry(4.36, .13, .16), beam, 0, y, .33));
-        h.add(mesh(new TH.BoxGeometry(4.38, .026, .17), trim, 0, y+.055, .33));
+        h.add(mesh(new TH.BoxGeometry(4.36, .13, .16), beam, 0, y, .95));
+        h.add(mesh(new TH.BoxGeometry(4.38, .026, .17), trim, 0, y+.055, .95));
       }
+      // Las jambas tapan los cantos laterales y la junta de cada shōji.
+      const poste = new TH.BoxGeometry(.20, 1.14, .78);
+      for (const x of [-1.95, -.65, .65, 1.95]) h.add(mesh(poste, beam, x, 1.28, .675));
       const wins = [-1.3, 0, 1.3].map(x => {
         const g = new TH.Group(); g.position.set(x, 1.25, .31); h.add(g);
         g.add(mesh(new TH.BoxGeometry(1.19, 1.14, .05), Mt(0x261731)));
-        const sh = mesh(new TH.BoxGeometry(.56, 1.09, .06), paper, -.28, 0, .065);
-        const sh2 = mesh(sh.geometry, paper, .28, 0, .065);
+        // El relieve de la máscara gira en una cavidad, siempre detrás del
+        // papel. El soporte compensa la perspectiva sin mover los paneles.
+        const soporte = new TH.Group(); soporte.position.z = .35; soporte.scale.z = .36;
+        g.add(soporte);
+        const sh = mesh(new TH.BoxGeometry(.56, 1.09, .06), paper, -.28, 0, .68);
+        const sh2 = mesh(sh.geometry, paper, .28, 0, .68);
         const flash = new TH.Mesh(hoop, new TH.MeshBasicMaterial({ color: 0xffec8b, transparent: true, depthWrite: false }));
-        flash.visible = false; flash.position.set(0, .04, .43); g.add(sh, sh2, flash);
+        flash.visible = false; flash.position.set(0, .04, .74); g.add(sh, sh2, flash);
         // máscaras 3D propias (fiesta-mascaras.js): oni rojo, oni azul y Otafuku; se muestra una a la vez
-        const face = new TH.Group(); face.visible = false; g.add(face); const mk = {}; ['aka', 'ao', 'okame'].forEach(k => { mk[k] = G.FZ_MASK(k); mk[k].visible = false; face.add(mk[k]); }); face.userData.mk = mk;
-        return { g, sh, sh2, flash, face, open: 0, kind: null }; });
+        const face = new TH.Group(); face.visible = false; soporte.add(face); const mk = {}; ['aka', 'ao', 'okame'].forEach(k => { mk[k] = G.FZ_MASK(k); mk[k].visible = false; face.add(mk[k]); }); face.userData.mk = mk;
+        return { g, sh, sh2, flash, face, soporte, sesgo: 0, open: 0, kind: null }; });
       h.add(lantern(-2.3, 2.2, .4, .7), lantern(2.3, 2.2, .4, .7));
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(HX[i], 0, 1.4); mon.rotation.y = Math.PI; mon.userData.tagY = st.portrait ? -.02 : .2; sc.add(mon); // marcador a los pies: arriba tapaba las ventanas (Mario)
       // Tres cierres de bronce bajo los shōji anticipan el amuleto protector.
       const sellos = [-1,0,1].map(a => {
         const sello = new TH.Mesh(new TH.CircleGeometry(.12,8),new TH.MeshBasicMaterial({color:0x44334f}));
-        sello.position.set(a*.42,2.07,.44); h.add(sello); return sello;
+        sello.position.set(a*.42,2.07,1.05); h.add(sello); return sello;
       });
       P.push({ h, wins, mon, pts: 0, stun: 0, cpu: cpu(S0, i), cool: 0, limpias:0, sellos }); }
     const tags = F.tags(st, P.map(p => p.mon), 'fz-tfoot'); P.forEach((p, i) => tags.set(i, 'Oni · 0'));
@@ -683,9 +706,9 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
       // Reserva al ocupante visible, nunca a quien entre durante el vuelo.
       // Si la máscara está de canto no se distingue la cara. Nadie
       // gana puntos ni recibe un bloqueo por tocar durante ese instante.
-      const target = W.open > .5 && Math.abs((W.spin || 0) - .5) >= .15 && !W.pending && (W.kind === 'oni' || W.kind === 'good') ? W.kind : null;
+      const target = visibleOni(W) ? W.kind : null;
       if (target) W.pending = true;
-      const to = p.h.position.clone().add(new TH.Vector3([-1.3, 0, 1.3][w], 1.25, .4));
+      const to = p.h.position.clone().add(new TH.Vector3(W.g.position.x + (target ? .2*W.sesgo : 0), 1.25, 1.06));
       for (let k = 0; k < 3; k++) {
         const b = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xd9b45a)); sc.add(b);
         const offset = new TH.Vector3(rnd(-.15, .15), rnd(-.1, .1), 0);
@@ -744,9 +767,10 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
        L.string(lx, new TH.Vector3(-6.2, 3.6, -1.2), new TH.Vector3(6.2, 3.6, -1.2), 13, { sag: .7, glow: 1, gs: 1.2 }); } }
     st.camP.copy(st.camT); const placer = () => { if (run) verVentanas(); tags.place(); }; st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const show = (W, k) => { const mk = W.face.userData.mk; for (const n in mk) mk[n].visible = n === k; };
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life, mode, col, swapAt] = seq[si++];
+      while (si < seq.length && seq[si][0] <= t) { const [inicio, w, kind, life, mode, col, swapAt] = seq[si++];
+        const sesgo = sesgoOni(inicio, w, si);
         if (si === 1 || seq[si - 2][0] !== seq[si - 1][0]) C.tone(330, 0, .075, 'triangle', .029, 495);
-        P.forEach(p => { const W = p.wins[w]; Object.assign(W, { kind, life, mode, col, swapAt, pending: false, react: Infinity, age: 0, sw: 0, spin: 0, hitT: 0, seen: 0, ph: w * 1.7 }); show(W, kind === 'good' ? 'okame' : col); W.face.visible = true; }); }
+        P.forEach(p => { const W = p.wins[w]; Object.assign(W, { kind, life, mode, col, swapAt, sesgo, pending: false, react: Infinity, age: 0, sw: 0, spin: 0, hitT: 0, seen: 0, ph: w * 1.7 }); show(W, kind === 'good' ? 'okame' : col); W.face.visible = true; }); }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt);
         p.wins.forEach((W, w) => { const fc = W.face; if (W.kind && !W.pending) { W.age += dt; const done = W.kind === 'hit' || W.kind === 'sad';
             // amago: se asoma a medias (no cuenta), se esconde y luego sale de verdad
@@ -761,9 +785,9 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
             const entry = Math.min(1, Math.max(0, W.age - (W.mode === 1 ? .5 : 0)) / .24);
             const rise = Math.sin(entry * Math.PI);
             fc.rotation.set(-.16 + (1-W.open)*.24, turn * Math.PI, tilt * (.14*rise + Math.sin(W.age*6 + W.ph)*.045));
-            fc.position.set(0, -.18*(1-W.open) + .065*rise, .12 + .09*W.open);
+            fc.position.set(.035*W.sesgo, -.18*(1-W.open) + .045*rise, 0);
             if (W.mode === 2 && !done) {
-              fc.position.x = Math.sin(W.age * 11 + W.ph) * .095;
+              fc.position.x += Math.sin(W.age * 11 + W.ph) * (W.sesgo ? .042 : .075);
               fc.position.y += Math.sin(W.age * 7.3 + W.ph) * .05;
             }
             // Aro de aviso antes del giro. Desaparece al cambiar de cara.
@@ -778,22 +802,26 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
               const k = Math.min(1, W.hitT / .28);
               if (W.kind === 'hit') {
                 fc.rotation.x -= k*.75; fc.rotation.z += tilt*k*.44;
-                fc.position.y += .23*Math.sin(k*Math.PI); fc.position.z += .16*Math.sin(k*Math.PI);
+                fc.position.y += .17*Math.sin(k*Math.PI); fc.position.z -= .06*Math.sin(k*Math.PI);
                 W.flash.visible = k < 1;
                 W.flash.scale.setScalar(.22 + .41*k*(2-k)); W.flash.material.opacity = (1-k)*.95;
               } else fc.rotation.z = Math.sin(k*10)*.17*(1-k);
             }
             if (W.age > W.life + .45 || (done && W.open < .05)) { W.flash.visible = false; W.kind = null; fc.visible = false; W.open = 0; } }
-          // Las hojas se recogen en su propio marco, sin atravesar la ventana contigua.
-          const width = 1 - .91*W.open;
-          W.sh.scale.x = W.sh2.scale.x = width;
-          W.sh.position.x = -.56 + .28*width; W.sh2.position.x = -W.sh.position.x;
-          fc.scale.setScalar(Math.max(.01, W.open*(1.1-.1*W.open)));
-          if (p.cpu && !W.pending && (W.kind === 'oni' || W.kind === 'good') && W.open > .6 && Math.abs(W.spin - .5) >= .15) {
+          abrirShoji(W);
+          if (fc.visible) {
+            const c = st.cam.position, m = .33 / Math.max(1, c.z + 1.41);
+            W.soporte.position.x = (HX[i] + W.g.position.x - c.x) * m;
+            W.soporte.position.y = (1.25 - c.y) * m;
+            fc.scale.setScalar(Math.max(.01, W.open*(1.1-.1*W.open)));
+          }
+          if (p.cpu && visibleOni(W)) {
             if (!W.seen) {
               W.seen = 1;
-              const prob = G.FZ_P(p.cpu, W.kind === 'oni' ? .78 : .1);
-              W.react = Math.random() < prob ? t + G.FZ_T(p.cpu,rnd(.26,.52)) : Infinity;
+              // El rival también tarda en reconocer una cara parcialmente tapada.
+              const duda = Math.abs(W.sesgo);
+              const prob = G.FZ_P(p.cpu, W.kind === 'oni' ? .78 - .09*duda : .1 + .045*duda);
+              W.react = Math.random() < prob ? t + G.FZ_T(p.cpu,rnd(.26,.52)) + .085*duda : Infinity;
             }
             if (t >= W.react) { W.react = Infinity; hit(i,w); }
           }
@@ -805,9 +833,9 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Es Setsubun: los oni
         }
         if (p.stun > 0) aviso(i,'Bloqueo','alto');
         else if (p.cool > 0) aviso(i,'Lanzando');
-        else if (p.wins.some(w=>w.kind==='oni' && w.open>.5 && !w.pending && Math.abs(w.spin-.5)>=.15))
+        else if (p.wins.some(w=>w.kind==='oni' && visibleOni(w)))
           aviso(i,'¡Oni!','ya');
-        else if (p.wins.some(w=>w.kind==='good' && w.open>.5)) aviso(i,'Espera','alto');
+        else if (p.wins.some(w=>w.kind==='good' && visibleOni(w))) aviso(i,'Espera','alto');
         else aviso(i,'Solo oni');
       });
       return t >= 20; });
