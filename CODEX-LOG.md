@@ -164,6 +164,12 @@ En el tablero se puede activar el modo ligero para lo que resta de partida. Se r
 
 Se probaron el menú y la activación en Chromium, en tres tamaños. El guardado de prueba incluye la preferencia y al cerrar la escena se liberaron las texturas y las geometrías. La pausa de las fotos corresponde a un escenario aislado sin autoguardado real. Las pruebas fiesta-cadencia y fiesta-respiro cubren los umbrales. Pendiente repetir 25 rondas con sonido, tacto y mandos físicos en Safari y en la PWA. El recuento de objetos del renderizador no mide la memoria libre del dispositivo.
 
+## 2026-12-29 · [PR #946](https://github.com/bregmar/Kotodama/pull/946) · Fiesta · Reacciones de 18 personajes en los marcadores de seis minijuegos
+
+Añadí retratos de 18 personajes con seis estados en los marcadores de seis juegos de Fiesta. Las poses proceden de los modelos propios. Se verificaron las seis partidas con controles simulados y el tamaño de las 18 tiras.
+
+Pendiente probar la legibilidad en Safari físico con la familia y evaluar qué otros juegos requieren un retrato adicional.
+
 ## 2026-12-28 · [PR #880](https://github.com/bregmar/Kotodama/pull/880) · Fiesta · Reducir la carga al detectar presión entre rondas
 
 Compara recursos al volver al tablero, libera referencias a figuras retiradas y activa el modo ligero ante presión sostenida. La pausa indica si está activo. Las doce últimas mediciones se conservan en el dispositivo sin información de jugadores. Pruebas de activación con presión simulada, descarte de picos aislados, 25 podios y conservación de los premios. La combinación con #877 a #883 superó 120 pruebas. Kinkaku-ji completó dos simulaciones de 25 rondas, 200 turnos y 73 minijuegos o duelos con sonido, mando y tacto simulados, sin dibujo continuo. En 25 visitas a la feria con WebGL, las texturas se mantuvieron en 72 y las geometrías pasaron de 526 a 527. Los dos contadores volvieron a cero al salir. Pendiente de validación. Repetir 25 rondas en Kinkaku-ji con iPhone e iPad reales, incluyendo la vuelta del minijuego en las rondas 6 y 13.
