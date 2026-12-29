@@ -1,6 +1,6 @@
 # Registro de Codex
 
-## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · El álbum de Tanuki y las rachas de la partida
+## 2026-12-29 · [PR #957](https://github.com/bregmar/Kotodama/pull/957) · Fiesta · El álbum de Tanuki y las rachas de la partida
 
 Tanuki destaca en el álbum la jugada ajustada, la remontada y la anécdota del grupo. La racha conserva el orden de las plazas al cambiar de pareja o reanudar. Revisé la navegación táctil en cuatro vistas y el tratamiento de empates, Arcade y partidas sin grabaciones.
 
