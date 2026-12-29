@@ -91,6 +91,8 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
       const pts = oro ? ((st.edicion==='e:kemari') ? 4 : 3) : perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
       if (final && perf) st.toma?.destacar?.(oro?'¡Pase de oro!':'¡Pase perfecto!', '+'+pts+' · Racha de '+tm.streak,tm.ball.position,6);
       act(p.mon, 'jump', .45); p.mon.userData.hitK = .7; C.tone(perf ? 880 : 640, 0, .09, 'sine', .07); C.tone(perf ? 1320 : 960, .05, .12, 'sine', .04); if (K.noise) K.noise(0, .03, .06, 2400);
+      st.grada?.dar(i,oro?'triunfo':perf?'alegria':'atento');
+      if(perf) K.games?.FZ_TRAZO?.(st,tm.ball.position,oro?'flor':'abanico',oro?0xffb92c:kt.col(tm.t),oro?1.15:.77,false,p.j?2.46:.68);
       st.burst(tm.ball.position.clone(), perf ? ['#ffe08a', '#fff'] : [kt.col(tm.t), '#fff'], perf ? 14 : 7, { spd: 2.2, size: .3 });
       E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), oro ? '¡Oro! +' + pts : perf ? '¡Ari! +2' : good ? '¡Ari! +1' : '+1', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
       // El cuarto pase dibuja un globo. Se alarga el vuelo, sin ensanchar el instante perfecto.
@@ -134,10 +136,13 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
         else if (tm.streak % 4 === 3) aviso(p, 'oro', 'Pase de oro');
         else aviso(p, 'prepara', 'Prepárate');
         const oro = activo && doble;
-        if (p.oro !== oro) { p.oro = oro; p.ring.material.color.setHex(oro ? 0xffb21d : kt.hex(tm.t)); }
+        if (p.oro !== oro || p.habiaReserva) { p.oro = oro; p.ring.material.color.setHex(oro ? 0xffb21d : kt.hex(tm.t)); }
+        // Una reserva cambia de color en el pie receptor y permanece ahí
+        // hasta el contacto. También lo ve quien juega sin botón en pantalla.
+        if(tm.reserva) p.ring.material.color.setHex(0x60ffdb);
         p.ring.material.opacity = activo ? 1 : .68;
         p.ring.scale.setScalar(.75 + Math.min(1, Math.abs(falta) / .75) * .95);
-        p.tgtR.scale.setScalar(1.98);
+        p.habiaReserva=!!tm.reserva; p.tgtR.scale.setScalar(1.98);
         p.tgtR.material.color.setHex(tm.streak % 4 === 3 ? 0xffba18 : 0xffffff);
         p.tgtR.material.opacity = activo ? .98 : .62;
       }

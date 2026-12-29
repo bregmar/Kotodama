@@ -355,9 +355,17 @@ function escena(S,j){
         const salto=!calmo&&p&&logro?Math.sin(PI*pulso(a/.84)):0;
         const z=.1+.18*Number(!!elegida)+.5*Math.sin(rota*PI)+.84*salto;
         c.base.position.z=z;
+        // Las dos cartas reveladas se inclinan una hacia la otra al
+        // formar pareja. Al fallar giran una vez en sentidos contrarios.
+        const lectura=!calmo&&ver&&p ? Math.sin(PI*pulso(a/1.32)) : 0;
+        const par=lectura?b.cartas[j.pl[b.jugadores[1-p.n].i].k]:null;
+        const lado=par?Math.sign(c.x-par.x)||Math.sign(c.y-par.y):0;
+        c.base.rotation.z=lectura*lado*(logro?.044:.061*Math.sin(a*7));
         c.base.scale.setScalar(1+.066*salto);
         c.brillo.visible=!!(lista||elegida||pista&&m.pista.includes(c.k));
-        if(c.brillo.visible)c.brillo.material.color.set(elegida?colores[p.i]:pista&&!lista?'#acfff8':'#ffe38a');
+        if(p&&ver) c.brillo.visible=true;
+        if(c.brillo.visible)c.brillo.material.color.set(p&&ver?(logro?'#ffdb64':colores[p.i]):
+          elegida?colores[p.i]:pista&&!lista?'#acfff8':'#ffe38a');
         c.suelo.position.y=c.y-.06-z*.10;
       }
       for(const o of b.jugadores){

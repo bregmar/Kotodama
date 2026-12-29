@@ -77,6 +77,7 @@ background:linear-gradient(90deg,#fffbd9 15.625%,#7ddff9 15.625% 28.125%,#4464c2
 .fzv-track+strong[data-fase="alto"]{color:#ffb8b1}
 .fzv-track+strong[data-fase="bien"]{color:#86f4c8}
 .fzv-track{position:relative;display:block;width:clamp(66px,10vw,104px);height:9px;border:1px solid #050c27;border-radius:8px;background:linear-gradient(90deg,#fc7669 15%,#ffd56c 28%,#69eabf 42% 58%,#ffd56c 72%,#fc7669 85%)}
+.fzv-track:after{content:'';position:absolute;left:var(--rumbo,50%);bottom:calc(100% + 2px);transform:translateX(-50%);border:4px solid transparent;border-top:6px solid #ffed9d}
 .fzv-track:before{content:'';position:absolute;left:49%;width:2%;height:100%;background:#0d354f}
 .fzv-track i{position:absolute;left:var(--tilt);top:50%;transform:translate(-50%,-50%);width:6px;height:14px;background:white;border-radius:4px;box-shadow:0 0 0 2px #15213c}
 .fzv-wind.fzv-gust{pointer-events:none;display:flex;align-items:center;gap:8px;top:calc(env(safe-area-inset-top) + 78px);font:900 clamp(14px,2.2vw,20px) system-ui;background:#172247ef;color:#fff3c4;border:2px solid #ffcf68;border-radius:24px;padding:5px 12px;white-space:nowrap}
@@ -596,6 +597,10 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
           p.extra=aire?ecoPapel(p.hit,s):0;
           p.hit = s; p.pts += s+p.extra; marcar(i,r);
           st.grada?.dar(i,s>=3?'triunfo':s?'alegria':'pena');
+          // Pequeño abanico a favor del ajuste si falta o sobra fuerza.
+          const marca=p.pl.position.clone().setY(.19);
+          G.FZ_TRAZO?.(st,marca,s>=3?'viento':'abanico',s===5?0xffb51a:s?0x74ecff:0xff8050,
+            s>=3?1.12:.8,true,p.error>0?Math.PI/2:-Math.PI/2);
           if (s >= 3) act(p.mon, 'cheer', 1.4); });
         if (aire) P.forEach(p=>{p.remolino.visible=false;});
         G.FZ_OIDO?.marcador?.(P, 'pts');
@@ -734,6 +739,10 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '', noDress: true, d: 'Lanza frijoles al on
             C.tone(note, .02, .15, 'sine', .075);
             C.tone(note * 1.5, .085, .18, 'sine', .045);
             st.burst(W.face.getWorldPosition(new TH.Vector3()), ['#ffd45a', W.col === 'ao' ? '#83efff' : '#ff8364', '#fff'], 12, { spd: 2.4, size: .2, life: 340 });
+            // Las dos primeras capturas preparan el amuleto. La tercera lo sella.
+            const punto=W.face.getWorldPosition(new TH.Vector3());
+            G.FZ_TRAZO?.(st,punto,p.limpias===3?'flor':'corte',p.limpias===3?0xffcf34:W.col==='ao'?0x60e2ff:0xff7258,
+              p.limpias===3?.91:.56,false,p.limpias*.3);
             if (p.limpias === 3) {
               C.tone(1174,.12,.17,'sine',.042);
               act(p.mon,'cheer',.55);
@@ -991,6 +1000,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
         if (Math.abs(p.a)>.6) p.riesgo = true;
         if (p.riesgo && Math.abs(p.a)<.14 && Math.abs(p.v)<.5) {
           p.riesgo=false; p.salvado=t+.65;
+          G.FZ_TRAZO?.(st,p.piv.position,'onda',0x86fcf4,1.05,true);
           st.burst(p.piv.position,['#94eff7','#fff6cf'],6,{spd:1.6,life:300});
         }
         const texto = p.correction ? (p.correction>0?'Derecha':'Izquierda') :
@@ -1003,6 +1013,9 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
         }
         p.piv.rotation.z = -p.a * .9; p.mon.userData.lean = p.a * .3;
         const tilt = Math.round(50 + Math.max(-1, Math.min(1, p.a)) * 50);
+        // Segundo índice, desplazado por la inercia antes de corregir.
+        const rumbo=Math.round(50 + 50*Math.max(-1,Math.min(1,p.a+p.v*.23)));
+        if(p.rumbo!==rumbo){p.rumbo=rumbo; p.track.style.setProperty('--rumbo',rumbo+'%');}
         if (p.tilt !== tilt) { p.tilt = tilt; p.track.style.setProperty('--tilt', tilt + '%'); }
       });
       tags.place(); order = pondOrder(P, t >= seconds, seconds === 3); return !!order;
@@ -1011,7 +1024,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       P.forEach((p, i) => {
         tags.set(i, `<span class="fzv-track" id="fzv-tilt-${i}" style="--tilt:50%"><i></i></span><strong></strong>`);
         p.track = document.getElementById('fzv-tilt-' + i);
-        p.label = p.track.nextElementSibling; p.ultimo = -1;
+        p.rumbo = null; p.label = p.track.nextElementSibling; p.ultimo = -1;
         p.riesgo = false; p.salvado = 0; tiempo = 0;
       });
       run = true; await F.runLoop(st, play); run = false; wind.style.opacity = 0; phase = '';
@@ -1177,6 +1190,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '鮨', noDress: true, d: 'Sirve el pedido e
       await st.tween(650, (k) => { b.g.position.lerpVectors(a, z, k); b.g.position.y += Math.sin(k * Math.PI) * 2.2; b.g.rotation.y = k * Math.PI * 2; });
       // Solo al completar la comanda. No alterar el reloj ni las señales de juego.
       tan.userData.rig?.act('barriga');
+      G.FZ_TRAZO?.(st,z,'flor',0xffbc56,.91,false,i?.3:-.3);
       tb = 1; act(p.mon, 'cheer', 1.2); C.sfx.coin(5); st.burst(z.clone().setY(1.6), ['#ffd45a', colOf(S0, i), '#fff'], 22, { spd: 3 }); sc.remove(b.g);
       const sp = mesh(new TH.CylinderGeometry(.3, .24, .07, 20), Mt(colOf(S0, i))); sp.position.set((i ? 1 : -1) * .64, 1.74 + p.stack.length * .08, -5.9); sc.add(sp); p.stack.push(sp);
       if (run) { p.oi++; newBoard(p); showOrd(); tags.set(i, `${ICO('geta')} ${p.done}`); tags.place(); } };
@@ -1255,6 +1269,9 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '鮨', noDress: true, d: 'Sirve el pedido e
         const plate = enAro(p), need = p.board?.o[p.got];
         const ready = p.stun <= 0 && p.cool <= 0 && need != null;
         const match = ready && plate && plate.userData.v === need;
+        // El aro se expande sobre el plato correcto al pasar por el centro.
+        const reserva=match?1+.16*Math.max(0,1-Math.abs(plate.position.z-ZR)/.53):1;
+        p.ring.scale.setScalar(p.ring.scale.x+(reserva-p.ring.scale.x)*(1-Math.exp(-24*dt)));
         if (p.coincide !== !!match) {
           p.coincide = !!match;
           ords[i].dataset.listo = match ? 'si' : 'no';
@@ -1431,14 +1448,18 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
         p.vx += p.inp * 3 * dt - p.x * ((st.edicion==='d:koma') ? .58 : .8) * dt; p.vz += -p.z * 1.1 * dt + Math.sin(t * 2.2 + i * 2) * .5 * dt; p.vx *= Math.pow((st.edicion==='d:koma') ? .76 : .6, dt); p.vz *= Math.pow(.6, dt);
         p.x += p.vx * dt; p.z += p.vz * dt; p.spin -= dt * (.022 + Math.hypot(p.vx, p.vz) * .004); });
       const a = P[0], b = P[1], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-      if (d < 1.0 && !a.out && !b.out) { const nx = d ? dx / d : 1, nz = d ? dz / d : 0, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; choqueTrompo(a,b,rel); if (rel>.35) { C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; } }
+      if (d < 1.0 && !a.out && !b.out) { const nx = d ? dx / d : 1, nz = d ? dz / d : 0, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; choqueTrompo(a,b,rel); if (rel>.35) {
+          const punto=new TH.Vector3((a.x+b.x)*.5,.94,(a.z+b.z)*.5);
+          G.FZ_TRAZO?.(st,punto,'corte',rel>1.8?0xffac36:0xfff5bf,Math.min(1.3,.48+.18*rel),true,Math.atan2(nz,nx));
+          C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; } }
         const push = (1.0 - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push; }
       P.forEach((p, i) => {
         topExit(p, R);
         const danger = riesgoTrompo(p,R);
         if (danger && !p.peligro && !p.cpu) C.tone(340,0,.09,'triangle',.04,190);
         p.peligro = danger;
-        p.dial.scale.setScalar(danger ? 1.17 : 1);
+        const radio=p.frenoHasta>t?1.07:danger?1.21:1;
+        p.dial.scale.setScalar(p.dial.scale.x+(radio-p.dial.scale.x)*(1-Math.exp(-21*dt)));
         p.dial.position.set(p.x,.56,p.z);
         p.dial.geometry.setDrawRange(0,6*Math.round(48*Math.max(0,p.spin)));
         p.dial.material.color.set(p.frenoHasta > t ? 0x6bffca : danger ? 0xffa235 : colOf(S0,i));

@@ -369,6 +369,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       G.FZ_OIDO?.marcador?.(P, 'pts');
       show(); };
     const impact = (p) => { const w = p.mo.getWorldPosition(V3()).setY(MT + .04); p.sq = 1; const good = p.hit === 'bien' || p.hit === 'perf'; thump(good);
+      if (good) G.FZ_TRAZO?.(st,w,p.hit==='perf'?'flor':'onda',p.extra?0x64ffc1:0xffbd47,p.extra?1.1:.82,true);
       st.burst(w, good ? [0xffffff, 0xfff4d0, p.hit === 'perf' ? 0xffd23a : 0xffffff] : [0xffffff], good ? 16 : 6, { spd: good ? 3 : 1.6, size: .22, life: 420 }); p.steamK = 1.6; };
     G._mcz = { P, tap, pose, st, sc, finale: () => finale(S0, st, sc, P, F.rankBy(2, i => P[i].pts), tg) }; // pruebas
     const off = C.pads(S0.pl, 'tap', tap), aviso = G.FZ_AVISO_DUELO(S0);
@@ -407,7 +408,10 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         if (previene && !p.previene) C.tone(355,0,.11,'triangle',.048,236);
         p.previene = previene;
         p.ring.visible = p.ph === 'ring' && !riesgo(p);
-        if (!p.extra) p.ring.material.color.setHex(previene ? 0xffa538 : 0xffffff);
+        if (!p.extra) {
+          const centro=inWin && Math.abs(p.rt-p.rd)<=p.win*.4;
+          p.ring.material.color.setHex(previene?0xffa538:centro?0x5effc1:inWin?0xffd044:0xffffff);
+        }
         if (p.extra) p.ring.material.color.setHex(p.cool > 0 ? 0x9ac9fd : inWin ? 0x64ffb2 : 0xffc730);
         p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
         p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.60 + Math.max(p.hv,p.hin) * .06); p.red.position.y = MT + .54;

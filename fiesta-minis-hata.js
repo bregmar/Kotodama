@@ -301,6 +301,9 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
       await to(TF[s],1,175-48*lv);
       open = true; cueId++; salida=reloj;
       cue(s);
+      // La señal de salida nace en la bandera que llegó arriba. Los amagos
+      // no dejan esta estela, ni siquiera si cambian de color al final.
+      G.FZ_TRAZO?.(st,new TH.Vector3(TS[s]*1.1,3.6,SZ+.3),'abanico',s?0xbceaff:0xff535a,1.33,false,Math.PI/2);
       P.forEach((p,i) => { if (!p.lock) aviso(i,s ? '¡Blanca!' : '¡Roja!','ya'); });
       act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd');
       rays.material.color.setHex(s ? 0xffffff : 0xff3040); st.tween(500, (k) => { rays.material.opacity = Math.sin(k * Math.PI) * .9; rays.material.rotation = k * .6; rays.scale.setScalar(4 + k * 2); });
@@ -321,6 +324,7 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '旗', noDress: true, d: 'Juego clásic
         await sleep(1600); break;
       }
       if (first===2) {
+        P.forEach((p,i)=>{st.grada?.dar(i,'alegria');flash(i,'Iguales');});
         say('¡A la vez!', 'mp'); await sleep(690);
         continue;
       }

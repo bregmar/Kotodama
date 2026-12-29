@@ -396,6 +396,7 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         st.grada?.dar(i,impulso?'triunfo':'alegria');
         C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (impulso && reloj >= (tm.voz || 0)) {
           tm.voz = reloj + 1;
+          G.FZ_TRAZO?.(st,V3(tm.x-1.9,.15,LZ[tm.t]),'abanico',arces?0xff9d35:0xffda4d,1.5,true,Math.PI);
           st.burst(V3(tm.x-1.9,.25,LZ[tm.t]), ['#fff1af','#ffb029',kt.col(tm.t)], 8, {spd:1.6,size:.22,life:380});
           E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), arces?'¡Doble impulso!':'¡Wasshoi!', kt.col(tm.t));
         } }
@@ -422,7 +423,11 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '祭', sz: ['2v2'], noFa
         tm.jt = (tm.jt ?? 1) + dt; tm.y = tm.jt < .26 ? Math.sin(tm.jt / .26 * Math.PI) * .125 : 0; tm.wob = Math.max(0, tm.wob - dt * 1.6);
         tm.m.position.set(tm.x, tm.y - .38, LZ[tm.t]); tm.m.rotation.x = Math.sin(t * 22) * .09 * tm.wob; tm.m.rotation.z = Math.sin(t * 9 + tm.t) * .02 * Math.min(1, tm.v / 4) - tm.y * .08;
         if (tm.m.userData.ph) tm.m.userData.ph.rotation.y = Math.sin(t * 2 + tm.t) * .15;
-        place(tm); const on = tm.mem[tm.turn]; if (on != null && P[on]) { tm.ring.visible = !!st._fzGo && !tm.done && tm.mem.length > 1; tm.ring.position.set(P[on].mon.position.x, .03, P[on].mon.position.z); tm.ring.scale.setScalar(1 + Math.sin(t * 10) * .08); }
+        place(tm); const on = tm.mem[tm.turn]; if (on != null && P[on]) { tm.ring.visible = !!st._fzGo && !tm.done && tm.mem.length > 1; tm.ring.position.set(P[on].mon.position.x, .03, P[on].mon.position.z); // El cuarto turno encaja el aro en el siguiente empujón.
+          const oro=tm.racha%4===3;
+          tm.ring.material.color.setHex(oro?0xffd044:kt.hex(tm.t));
+          tm.ring.scale.setScalar(1 + .31*Math.max(0,1-tm.jt/.23)**2);
+           }
       });
       if (!endAt && TM.some(tm=>tm.x>L-6)) st.toma?.preparar?.(400);
       if (!endAt && TM.some(tm => tm.done)) {

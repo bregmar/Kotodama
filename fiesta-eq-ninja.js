@@ -274,7 +274,9 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
       p.mats.forEach(([m, opacidad]) => m.opacity = opacidad * (activa ? .36 : 1));
     };
     const atrapar = p => {
-      p.out = true; st.grada?.dar(p.i,'pena'); p.hasta = elapsed + .38;
+      p.out = true; st.grada?.dar(p.i,'pena');
+      st.grada?.dar(gI,'alegria');
+      G.FZ_TRAZO?.(st,V3(p.x,.96,p.z),'diana',0xffbb44,1.09); p.hasta = elapsed + .38;
       p.mon.userData.lean = 0; p.base.visible = p.meter.visible = false;
       luz(p, false); act(p.mon, 'fall', .38);
       if (guard.sigue === p) {
@@ -353,7 +355,12 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace:
         luz(p, p.smoke > 0);
         p.base.position.set(p.x, .07, p.z);
         p.base.material.color.set(peligro && !guard.cd ? 0xff9648 : impulso ? 0x67ffec : kt.hex(0));
-        p.base.scale.setScalar(impulso ? 1.22 : 1);
+        // La sombra del corredor se estrecha antes de que lo atrapen.
+        // Si sale del haz a tiempo, el color vuelve a la base del equipo.
+        const alerta=Math.min(1,p.seen/EXPOSICION);
+        if(alerta>.5 && !p.smoke) p.base.material.color.setHex(0xff4956);
+        const ancho=p.smoke?1:alerta?1-.27*alerta:impulso?1.22:1;
+        p.base.scale.setScalar(p.base.scale.x+(ancho-p.base.scale.x)*(1-Math.exp(-16*dt)));
         p.meter.visible = p.seen > 0 || p.smoke > 0;
         if (p.meter.visible) {
           p.meter.position.set(p.x, .08, p.z);
