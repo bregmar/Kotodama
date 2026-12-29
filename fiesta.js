@@ -885,7 +885,15 @@ const observar = (g, k) => {
         lado=Math.max(-.15,Math.min(.15,lado*.34+r.lado));
       }
     }
-    const a = 1 - Math.exp(-dt * (saludo && objetivo ? 17 : objetivo ? 1.85 / espera : 10));
+    // El podio tiene su propia intención. Solo afecta al cuello y la
+    // mirada del retrato. El dragón canaliza el giro por su cadena habitual.
+    const animo=g.userData.consuelo;
+    if(animo){
+      giro=animo.giro;lado=animo.lado;
+      alto=g.userData.flyer ? .32*(g.userData.gaze||0) : 0;
+      estado.vistaX=animo.vistaX;
+    }
+    const a = 1 - Math.exp(-dt * (animo ? 21 : saludo && objetivo ? 17 : objetivo ? 1.85 / espera : 10));
     estado.giro += (giro - estado.giro) * a;
     estado.alto += (alto - estado.alto) * a;
     estado.lado += (lado - estado.lado) * a;
