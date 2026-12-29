@@ -122,18 +122,57 @@ async function mallas(){
   assert.equal(s.st.upd.length,0);assert.equal(s.board.children.length,0);
 }
 async function tinta(){
-  for(let respuesta=0;respuesta<3;respuesta++){
-    const A=partida([respuesta,3]);s.nodes=[{k:'blue',nx:[]}];
-    await ronda(A,1);s.mec.cuentos.dias={tinta:9};await ronda(A,9);
-    assert.equal(s.mec.cuentos.sumi.colores.length,1);
-    assert.match(c.pintar(s,0),/2 de 3/);assert.equal(c.pintar(s,1),undefined);
-    assert.equal(new Set(s.mec.cuentos.sumi.colores).size,2);
-    restaurar();A.ask=()=>respuesta===1?1:0;await ronda(A,10);
-    assert.deepEqual(s.mec.cuentos.sumi.colores,[0,1,2]);assert(s.mec.cuentos.sumi.fin);
-    const p=s.pl[0],acto=respuesta===1?'red':'dado',uso=c.usar(p,acto);
-    assert(uso);if(acto==='dado')assert.equal(uso.extra,respuesta===2?2:1);
-    assert(!c.usar(p,acto));
+  // Ocho combinaciones de los tres retos. Misma prueba con y sin rescatar
+  // los colores. Ningún color se obtiene sólo por dejar pasar la ronda.
+  for(const rescatar of [false,true])for(let mask=0;mask<8;mask++){
+    const A=partida([3,3]);s.nodes=[{k:'red',nx:[1]},{k:'blue',nx:[0]}];
+    await ronda(A,1);s.mec.cuentos.dias={tinta:9};
+    A.ask=()=>mask&1?2:0;await ronda(A,9);
+    let t=s.mec.cuentos.sumi;
+    assert.equal(t.azul,true);
+    assert.equal(t.colores.length,mask&1);
+    assert.match(c.pista(s,0),/azul/);
+    assert.equal(c.pintar(s,0),undefined);
+    if(mask&2){
+      s.pl[1].pos=1;
+      assert.match(c.pintar(s,1),/de 3/);
+      assert.equal(c.pintar(s,1),undefined);
+    }
+    restaurar();t=s.mec.cuentos.sumi;
+    c.resultado(s,[],'grupo');assert(!t.podio);
+    c.resultado(s,mask&4?[1,0]:[1],['grupo','equipo','pixel'][mask%3]);
+    c.resultado(s,[0],'grupo');
+    const n=Number(!!(mask&1))+Number(!!(mask&2))+Number(!!(mask&4));
+    assert.equal(t.colores.length,n);assert.equal(new Set(t.colores).size,n);
+    assert.equal(t.podio.primero,!!(mask&4));
+    restaurar();t=s.mec.cuentos.sumi;
+    const pendientes=t.metas.filter(k=>!t.colores.includes(k));
+    A.ask=(_,botones)=>{
+      if(botones.length===2)return mask%2;
+      const j=pendientes.shift();return rescatar?j:(j+1)%3;
+    };
+    await ronda(A,10);await ronda(A,10);
+    assert.equal(pendientes.length,0);
+    const total=rescatar?3:n;
+    assert.equal(t.colores.length,total);assert(t.fin);
+    assert.equal(album.filter(x=>x[1]==='tinta').length,Number(total===3));
+    const p=s.pl[0],accion=total>=2&&mask%2?'red':'dado';
+    const premio=c.usar(p,accion);
+    assert.equal(!!premio,total>0);
+    if(premio&&accion==='dado')assert.equal(premio.extra,total===3?2:1);
+    assert(!c.usar(p,'red'));assert(!c.usar(p,'dado'));
+    restaurar();await ronda(A,11);assert(!p.tintaEscudo&&!p.tintaPaso);
   }
+  // Guardado antiguo con primer pigmento equivocado y sin azul libre.
+  const A=partida([3,3]);s.nodes=[{k:'red',nx:[1]},{k:'blue',cost:5,nx:[]}];
+  await ronda(A,1);s.round=9;
+  s.mec.cuentos.sumi={inicio:9,i:0,reto:2,acierto:false,colores:[1]};
+  restaurar();assert.match(c.pista(s,1),/distintas/);
+  assert(!c.pintar(s,0));assert(!c.pintar(s,1));
+  s.pl[1].pos=1;assert.match(c.pintar(s,1),/2 de 3/);
+  restaurar();c.resultado(s,[0],'pixel');
+  A.ask=()=>1;await ronda(A,10);assert(s.pl[0].tintaEscudo);
+  assert.deepEqual(s.mec.cuentos.sumi.colores,[0,1,2]);
 }
 (async()=>{
   await perfiles();await equilibrio();await precios();await tinta();await mallas();

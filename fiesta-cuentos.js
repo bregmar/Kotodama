@@ -263,7 +263,7 @@ function bono(s,i,accion,importe,usar=false){
   }
   return {nombre:nombres[k],extra:1};
 }
-function pista(s,i){
+function pistaMascota(s,i){
   const e=companero(s,i);
   if(!e)return '';
   const t=e.fase===2?e.tipo:especie(s.pl[i],e),faltan=cupo(s)-(e.usos||0);
@@ -420,27 +420,88 @@ function colorTablero(s,t){
   if(activo)el.style.setProperty('--fc-papel',String([1,.68,.34][n]));
   else el.style.removeProperty('--fc-papel');
 }
-// La carta se pinta al cerrar una ronda de juego y se termina tras el
-// siguiente reto. El original, sus casillas y sus precios siguen intactos.
+// Un solo encargo de tablero para todo el grupo. La búsqueda se hace una
+// vez por tormenta. Si falta una azul libre, valen dos paradas distintas.
+function azulCerca(s){
+  let cola=s.pl.filter(p=>!p.out).map(p=>p.pos);
+  const vistos=new Set();
+  for(let paso=1;paso<=6&&cola.length;paso++){
+    const otra=[];
+    for(const k of cola){
+      const sig=s.rev?s.prv?.[k]:s.nodes?.[k]?.nx;
+      for(const j of sig||[]){
+        const m=s.nodes[j];
+        if(vistos.has(j)||!m||m.cost||m.hub)continue;
+        vistos.add(j);
+        if(G.FZ_MAPA?.cerrado?.(s,j)??(m.tide&&!s.tideLow))continue;
+        if(m.k==='blue'&&!m.mec&&j!==s.shrineAt&&j!==s.hojuAt)return true;
+        otra.push(j);
+      }
+    }
+    cola=otra;
+  }
+  return false;
+}
+function encargo(s,t){
+  // Las partidas antiguas conservan los colores que ya mostraba la lámina.
+  if(t.metas)return;
+  const libres=[0,1,2].filter(j=>!t.colores.includes(j));
+  t.metas=t.colores.length?[...t.colores,...libres]:[t.reto,(t.reto+1)%3,(t.reto+2)%3];
+  t.azul=azulCerca(s);
+  t.parada=t.colores.length>=2;
+}
+const tarea=t=>t.azul?'Caigan en una azul':t.origen==null?'Visiten dos casillas distintas':'Lleguen a otra casilla';
+function pista(s,i){
+  const t=s.mec?.cuentos?.sumi;
+  if(!t||t.fin||t.inicio!==s.round||!activo(s))return pistaMascota(s,i);
+  encargo(s,t);
+  const guia=t.parada?'Parada lograda':tarea(t);
+  return '<small class="fc-ayuda">Tinta '+t.colores.length+'/3 · '+guia+' · J'+(t.i+1)+' al primer puesto</small>';
+}
+const botonesTinta=()=>pigmentos.map((v,j)=>'<i class="fc-punto" style="background:'+tintas[j]+'"></i>'+ficha(v,['Rojo','Azul','Amarillo'][j]));
+function recuperar(s,t,k){
+  if(t.colores.includes(k))return;
+  t.colores.push(k);t.colores.sort();
+  colorTablero(s,t);sonido()?.ka?.();
+}
 async function sumi(A,c){
   const s=A.S,i=situar(s,A.human),t=c.sumi={i,colores:[],inicio:s.round};
   const reto=t.reto=(s.bi+s.round)%3;
   s.who=i;
+  encargo(s,t);
   colorTablero(s,t);
-  const k=A.human(i)?await A.ask(pincel(t)+'<h3>La tormenta de tinta</h3><p>'+A.esc(s.pl[i].name)+', pinta «'+claves[reto]+'». El segundo color vuelve al caer en una casilla y el último tras el minijuego.</p>',
-    pigmentos.map((v,j)=>'<i class="fc-punto" style="background:'+tintas[j]+'"></i>'+ficha(v,['Rojo','Azul','Amarillo'][j])),[],clase+' fc-pintar'):reto;
+  const nombre=A.esc(s.pl[i].name);
+  const objetivo=t.azul?'Cualquiera puede caer en una azul.':'Entre todos, visiten dos casillas distintas.';
+  const k=A.human(i)?await A.ask(pincel(t)+'<h3>La tormenta de tinta</h3><p>'+nombre+', pinta «'+claves[reto]+'».<br>'+objetivo+'<br>Gana el minijuego o empata en primer lugar.</p>',
+    botonesTinta(),[],clase+' fc-pintar'):reto;
   if(!vivo(s))return;
-  t.colores.push(k);t.acierto=k===reto;
-  colorTablero(s,t);
-  await A.banner(brocha(t)+'<b>1 de 3 · '+pigmentos[k]+'</b><small>'+(t.acierto?'¡Acertaste!':'La pista era '+pigmentos[reto]+'.')+' El próximo color vuelve al aterrizar.</small>',2120,'gold nb');
+  t.acierto=k===reto;
+  if(t.acierto)recuperar(s,t,reto);
+  await A.banner(brocha(t)+'<b>'+t.colores.length+' de 3 · '+(t.acierto?'¡'+pigmentos[reto]+'!':'Era '+pigmentos[reto])+ '</b><small>'+objetivo+' Así vuelve el '+pigmentos[t.metas[1]].toLowerCase()+'.</small>',2450,'gold nb');
 }
-function pintar(s,i){
+function pintar(s,i,casilla=s.nodes?.[s.pl[i].pos]?.k){
   const t=s.mec?.cuentos?.sumi;
-  if(!t||t.fin||t.colores.length!==1||!activo(s))return;
-  t.colores.push(t.acierto?(t.colores[0]+1+(s.pl[i].pos%2))%3:t.reto);
-  colorTablero(s,t);sonido()?.ka?.();
-  const tercero=pigmentos.find((_,j)=>!t.colores.includes(j));
-  return brocha(t)+'<b>2 de 3 · '+pigmentos[t.colores[1]]+'</b><small>La primera parada devuelve la tinta. Tras el minijuego volverá '+tercero+'.</small>';
+  if(!t||t.fin||t.inicio!==s.round||!activo(s))return;
+  encargo(s,t);
+  if(t.parada)return;
+  if(t.azul){
+    if(casilla!=='blue')return;
+  }else{
+    t.origen??=s.pl[i].pos;
+    if(t.origen===s.pl[i].pos)return;
+  }
+  t.parada=true;
+  recuperar(s,t,t.metas[1]);
+  return brocha(t)+'<b>'+t.colores.length+' de 3 · '+pigmentos[t.metas[1]]+'</b><small>¡Parada lograda! J'+(t.i+1)+' recupera el '+pigmentos[t.metas[2]].toLowerCase()+' si gana o empata en primer lugar.</small>';
+}
+// Se recibe el podio ya calculado, sin inferirlo de premios o de estadísticas.
+function resultado(s,ganan,tipo){
+  const t=s.mec?.cuentos?.sumi;
+  if(!t||t.fin||t.inicio!==s.round||t.podio||!activo(s))return;
+  if(!Array.isArray(ganan)||!ganan.length||!ganan.every(i=>Number.isInteger(i)&&s.pl[i]))return;
+  encargo(s,t);
+  t.podio={tipo,primero:ganan.includes(t.i)};
+  if(t.podio.primero)recuperar(s,t,t.metas[2]);
 }
 function atajo(s,p){
   // Ningún salto de peaje, evento, casilla de duelo o sello.
@@ -461,18 +522,45 @@ function atajo(s,p){
 }
 async function terminar(A,t){
   const s=A.S;
-  const faltan=pigmentos.filter((_,j)=>!t.colores.includes(j));
-  t.fin=true;t.colores=[0,1,2];colorTablero(s,t);
-  const p=s.pl[t.i],pasos=atajo(s,p);
-  grabar(s,t.i,'tinta');sonido()?.chime?.();
-  const nombre=A.esc(p.name);
-  let opcion=1;
-  const avance=t.acierto?2:1;
-  if(A.human(t.i)){
+  if(t.fin)return;
+  encargo(s,t);
+  const p=s.pl[t.i],nombre=A.esc(p.name);
+  const balance=[t.acierto?'Pista acertada':'Faltó la pista',t.parada?'parada lograda':'faltó la parada',
+    !t.podio?'sin resultado':t.podio.primero?'primer puesto':'sin primer puesto'].join(' · ')+'.';
+  // Cada misión fallida deja una pista nueva. Una elección por color, sin
+  // reloj. Responder nunca descuenta sellos, fichas ni los colores ganados.
+  const rescate=['Pinta las hojas rojas de un arce.','Pinta el azul del mar profundo.','Pinta la luz amarilla de un farol.'];
+  const humano=A.human(t.i);
+  if(humano){
     s.who=t.i;
+    for(const j of t.metas){
+      if(t.colores.includes(j)||t.intentos?.includes(j))continue;
+      const k=await A.ask(pincel({...t,reto:j})+'<h3>Otra oportunidad · '+t.colores.length+'/3</h3><p>'+balance+'<br>'+nombre+', '+rescate[j].toLowerCase()+'</p>',botonesTinta(),[],clase+' fc-pintar');
+      if(!vivo(s))return;
+      (t.intentos||=[]).push(j);
+      if(k===j)recuperar(s,t,j);
+      else await A.banner(brocha(t)+'<b>Era '+pigmentos[j]+'</b><small>Conservas tus colores.</small>',1120,'gold nb');
+      if(!vivo(s))return;
+    }
+  }
+  const total=t.colores.length;
+  // Al terminar se retira el filtro para jugar. La lámina guarda sólo los
+  // aciertos reales y el álbum exige los tres, también si hubo rescate.
+  t.fin=true;colorTablero(s,t);
+  if(total===3){grabar(s,t.i,'tinta');sonido()?.chime?.();}
+  if(total<2){
+    if(total)p.tintaPaso=1;
+    await A.banner(brocha(t)+'<b>'+total+' de 3 · '+(total?'Pincel de viaje':'Fin de la tormenta')+'</b><small>'+(total?nombre+' suma 1 al próximo dado normal.':'¡Podrán volver a intentarlo en otra partida!')+'</small>',2100,'gold nb');
+    return;
+  }
+  const pasos=total===3?atajo(s,p):[];
+  let opcion=1;
+  const avance=total-1;
+  if(humano){
     const promesa=pasos.length>=2?'Cruzar ahora':'Pincel de viaje';
-    opcion=await A.ask(pincel(t)+'<h3>3 de 3 · ¡Vuelve el color!</h3><p>El minijuego recuperó '+faltan.join(' y ')+'. '+nombre+', elige una ayuda de un solo uso.</p>',
-      [ficha(promesa,pasos.length>=2?'Avanza '+pasos.length+' azules ahora':'+'+avance+' al próximo dado normal'+(t.acierto?' por acertar':'')),ficha('Escudo de tinta','No pagas la próxima roja')],[],clase+' fc-pintar');
+    const final=total===3?'¡Vuelve el color!':'¡Dos colores!';
+    opcion=await A.ask(pincel(t)+'<h3>'+total+' de 3 · '+final+'</h3><p>'+balance+'<br>'+nombre+', elige una ayuda de un solo uso.</p>',
+      [ficha(promesa,pasos.length>=2?'Avanza '+pasos.length+' azules ahora':'+'+avance+' al próximo dado normal'),ficha('Escudo de tinta','No pagas la próxima roja')],[],clase+' fc-pintar');
   }
   if(!vivo(s))return;
   if(opcion===1)p.tintaEscudo=true;
@@ -518,5 +606,5 @@ async function ronda(A){
     if(vivo(s)){c.r=s.round;A.hud();}
   }finally{s.who=who;s.fastCpu=fastCpu;}
 }
-G.FZ_CUENTOS={ronda,pintar,restaurar,usar,montar,bono,pista,agenda,especie,atajo,compas,acertar,nota};
+G.FZ_CUENTOS={ronda,pintar,resultado,restaurar,usar,montar,bono,pista,agenda,especie,atajo,compas,acertar,nota};
 })();

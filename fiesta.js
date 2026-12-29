@@ -4060,7 +4060,7 @@ const turnOf = async (i) => {
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
   await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
-  const trazo=G.FZ_CUENTOS?.pintar(S,i);
+  const trazo=G.FZ_CUENTOS?.pintar(S,i,t);
   if(trazo){
     await banner(trazo,1890,'gold nb');
     if(S?.pl[i]!==p)return;
@@ -4518,7 +4518,11 @@ const miniRound = async () => {
   if (S !== partida) return;
   const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
   if (S !== partida) return;
-  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); order = await wipe(() => M.run(partida), '🎮'); if (S !== partida) return; order ||= S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); order = await wipe(() => M.run(partida), '🎮'); if (S !== partida) return;
+    const jugado=Array.isArray(order)&&order.length===S.pl.length;
+    order ||= S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk);
+    if(jugado)G.FZ_CUENTOS?.resultado?.(S,order.filter((i,j)=>rk[j]===0),'grupo');
+    try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
   if(!skip) {
     G.FZ_ALBUM?.reto(S,k,order);
@@ -4541,7 +4545,9 @@ const teamRound = async (tp) => { const partida = S, EQ = G.FZ_EQ, M = (G.FZ_TEA
   const mul = multiplicadorMini(), WIN = premioEquipo(true), TIE = premioEquipo(false); let win = -1;
   if (skip) { win = EQ.sim(S.pl, tp.teams); S.miInfo = null; }
   else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); const S0 = Object.create(S); S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; const r = await wipe(() => M.run(S0), '🎮'); if (S !== partida) return; win = r && (r.win === 0 || r.win === 1) ? r.win : -1;
-      const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i); try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
+      const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i);
+      if(r&&[0,1,-1].includes(r.win))G.FZ_CUENTOS?.resultado?.(S,ws,'equipo');
+      try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
   if (!S) return; const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i), ls = win >= 0 ? tp.teams[1 - win] : [];
   const fila = (i, rank, pts) => {
     const p = S.pl[i];

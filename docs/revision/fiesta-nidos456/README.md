@@ -20,13 +20,16 @@ El perfil conserva las especies en `K.fichas(perfil).nidos` mediante `K.save`. `
 
 Una ronda libre de la agenda se reserva para la tormenta cuando la duración lo permite. El filtro afecta al tablero, sin desaturar los controles ni el minijuego. Se omite en ahorro, rescate o viaje pixelado.
 
-1. El jugador humano con menos sellos y después menos fichas elige el primer pigmento. Bermellón corresponde al santuario, índigo al cielo y oro al sol. Si falla, el dibujo conserva su primer color.
-2. Al aterrizar por primera vez, el tablero recupera el pigmento pendiente de la pista o, si se acertó, uno de los otros dos según la casilla. Los tres símbolos señalan el progreso.
-3. Tras el minijuego, al abrir la siguiente ronda, regresa el color restante. El pintor puede evitar la próxima roja o avanzar ahora por dos o tres azules libres. Si no hay paso seguro, la alternativa añade uno al siguiente dado normal, o dos si acertó. El trazo nunca salta un peaje, una bifurcación, un cierre, otra ficha o un sello.
+1. Quien tenga menos sellos y después menos monedas puede pintar la escena. La pista pide uno de tres pigmentos. El primer tono sólo vuelve al acertarlo.
+2. Cualquiera puede recuperar el segundo cayendo en una azul. Se comprueba si hay alguna a seis pasos o menos sin peajes ni cierres, respetando el sentido de marcha. Si no, el encargo cambia a visitar entre todos dos casillas distintas. La pista se repite al empezar el turno y al elegir el dado.
+3. El tercer pigmento exige que el pintor gane el minijuego de ronda o empate en primer lugar. Cuenta también la victoria en equipo. Saltar un minijuego o abandonarlo no sustituye un resultado real.
+4. Al abrir la ronda siguiente aparece una nueva pista por cada pigmento que falte. No hay reloj. El filtro se retira para el juego normal, pero el dibujo y el álbum respetan los aciertos. Se conservan los colores de partidas guardadas por versiones anteriores.
+
+Una ayuda como máximo. Con un color se suma un paso al próximo dado normal. Con dos se puede elegir ese paso o un escudo para la próxima roja. Con los tres se completa el álbum de la tormenta y se elige entre el escudo o un trazo de dos o tres azules libres. Si el camino no es seguro, el trazo se sustituye por dos pasos extra en el siguiente dado normal. Fallar no resta fichas, sellos ni premios anteriores.
 
 ## Capturas
 
-Chromium táctil con la escena real de Kinkaku-ji, semilla fija, perfiles ficticios y sin red externa. Se adelantó la agenda para capturar escenas concretas. El juego se detuvo en cada escena y se redimensionó el visor para comparar. En los diálogos el fondo puede quedar oscurecido por la pausa del renderizador. Las referencias de mando se comprobaron con el registro de destinos del juego.
+Chromium táctil con la escena real de Kinkaku-ji, semilla fija, perfiles ficticios y sin red externa. Se adelantó la agenda para capturar escenas concretas. El juego se detuvo en cada escena y se redimensionó el visor para comparar. Para comprobar las fichas de tinta y sus botones, se usó además la misma partida con el renderizado 3D suspendido en segundo plano. La parada en azul y la clasificación de prueba se pasaron a las funciones de la misión. Las referencias de mando se comprobaron con el registro de destinos del juego.
 
 | Escena y tamaño | Antes | Después |
 | --- | --- | --- |
@@ -48,9 +51,11 @@ Chromium táctil con la escena real de Kinkaku-ji, semilla fija, perfiles fictic
 
 Eclosión conjunta de cuatro jugadores en [iPad](todos-despues-1180.jpg), [iPhone vertical](todos-despues-390.jpg) e [iPhone horizontal](todos-despues-844.jpg).
 
+Otra oportunidad tras no ganar el minijuego en [tableta](rescate-despues-1180.jpg), [móvil vertical](rescate-despues-390.jpg) y [horizontal](rescate-despues-844.jpg).
+
 ## Pruebas y alcance
 
-- `node tools/fiesta-nidos456.js` ejecuta 630 combinaciones de tablero, duración y compañero. El ensayo fuerza las oportunidades de ayuda y contabiliza 2.880 activaciones. Comprueba la restauración con el serializador real, separación y combinación de cuentas simuladas, permisos de invitados, confirmación de precios, rescate de memoria y una única mascota visible tras 90 cambios de turno.
+- `node tools/fiesta-nidos456.js` ejecuta 630 combinaciones de tablero, duración y compañero. El ensayo fuerza las oportunidades de ayuda y contabiliza 2.880 activaciones. Prueba además las ocho combinaciones de acierto y fallo de la misión con y sin rescate, el empate, los eventos duplicados y una partida antigua. Comprueba la restauración con el serializador real, separación y combinación de cuentas simuladas, permisos de invitados, confirmación de precios, rescate de memoria y una única mascota visible tras 90 cambios de turno.
 - `node tools/fiesta-cuentos455.js` y `node tools/fiesta-trazos455.js` comprueban la agenda, los colores y los caminos utilizables en ambos sentidos.
 - Se ejecutaron también las pruebas de dado y mapa, bolsa, guardado y economía. Las pruebas de límite no predicen la probabilidad de victoria en una familia real.
 - Quedan por medir Safari en hardware físico, mandos Bluetooth, dos dispositivos con cuentas reales y una partida completa con personas.
