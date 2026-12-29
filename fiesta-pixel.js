@@ -84,7 +84,15 @@ async function paso(A,mid=false){
     const corto=st.rescate||st.ahorro||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||localStorage.kCine==='0';
     const panel=document.createElement('div');
     panel.className='fp-puerta'+(sale?' vuelta':'');
-    if(corto)panel.style.animation='none';
+    const neo=st.neo;
+    const invade=!corto&&!sale&&neo?.escena?.cv?.style&&localStorage.kFzInvasion!=='0'&&
+      window.CSS?.supports?.('clip-path','polygon(0 0,100% 0,0 100%)');
+    if(invade){
+      neo.invasion=0;
+      neo.escena.cv.style.clipPath='inset(0 100% 0 0)';
+      panel.style.opacity='0';
+    }
+    if(corto||invade)panel.style.animation='none';
     if(st.neo)st.neo.vista=true;
     const cantidad=p.hasta-p.desde+1;
     const presentacion=sale?'¡De vuelta a Tokio!':'Shibuya Arcade';
@@ -96,8 +104,14 @@ async function paso(A,mid=false){
     G.FZ_FINAL?.snd?.chime?.();
     const n=s.pl.length;
     try{
-      await st.tween(corto?1250:3050,u=>{
+      await st.tween(corto?1250:invade?3920:3050,u=>{
         if(!vivo(s))return;
+        if(invade){
+          neo.invasion=Math.min(1,u/.46);
+          panel.style.opacity=String(Math.max(0,Math.min(1,(u-.397)/.09,(1-u)/.115)));
+          if(u<.397)return;
+          u=(u-.397)/.603;
+        }
         g.clearRect(0,0,242,56);
         s.pl.forEach((q,i)=>{
           const x=(i-(n-1)/2)*54+121;
@@ -106,7 +120,10 @@ async function paso(A,mid=false){
         });
         if(u>.28&&sale)quitar(s);
       },v=>v);
-    }finally{panel.remove();if(st.neo)st.neo.vista=false;}
+    }finally{
+      if(invade){delete neo.invasion;neo.escena.cv.style.clipPath='';}
+      panel.remove();if(st.neo)st.neo.vista=false;
+    }
     if(!vivo(s))return;
     if(sale){quitar(s);p.vuelta=true;}
     else p.anuncio=true;
