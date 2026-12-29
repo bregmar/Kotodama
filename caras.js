@@ -886,17 +886,20 @@
             vec3 peloFz = vec3(.027,.013,.026)+.015*uFzTono;
             outgoingLight = mix(outgoingLight,tinta,borde);
             outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
-            // Tengu duda. El párpado de plumas baja por delante de la
-            // córnea. El iris conserva el radio, la humedad y su relieve.
-            float dudaFz=uFzGuino.z;
-            if (dudaFz>.005 && vFzIris.z<0.) {
-              float curvaFz=2.13-2.02*dudaFz-.12*q.x-.038*q.x*q.x;
-              float bordeFz=q.y-curvaFz;
-              float radioFz=length((q-vec2(.39,.02))*vec2(.49,.62));
-              float suaveFz=(1.-smoothstep(.98,1.27,radioFz))*smoothstep(.74,.83,-vFzIris.z)*smoothstep(.01,.26,dudaFz);
-              vec3 plumaFz=mix(vec3(.013,.008,.021),vec3(.056,.061,.083),smoothstep(.045,.25,bordeFz));
-              outgoingLight=mix(outgoingLight,plumaFz,suaveFz*smoothstep(-.052,.041,bordeFz));
-            }
+          }
+          // Tengu duda. La esclerótica llega más lejos que la córnea. El
+          // párpado se extiende sobre ese borde claro, sin pintar encima
+          // de las plumas oscuras de la sien ni cortar en seco junto al pico.
+          if (uFzGuino.z>.005 && vFzIris.z<-.08) {
+            vec2 q=vFzIris.xy;
+            float alturaFz=q.y-2.13+2.02*uFzGuino.z+.12*q.x+.038*q.x*q.x;
+            float radioFz=length((q-vec2(.39,.02))*vec2(.49,.62));
+            float pliegueFz=(1.-smoothstep(.78,1.12,radioFz))*smoothstep(.65,.93,-vFzIris.z);
+            float blancoFz=smoothstep(.046,.094,min(diffuseColor.r,diffuseColor.g));
+            float cubreFz=max(pliegueFz,blancoFz*smoothstep(.08,.21,-vFzIris.z));
+            float filoFz=smoothstep(-.052,.041,alturaFz)*smoothstep(.01,.26,uFzGuino.z);
+            vec3 plumaFz=mix(vec3(.013,.008,.021),vec3(.056,.061,.083),smoothstep(.045,.25,alturaFz));
+            outgoingLight=mix(outgoingLight,plumaFz,cubreFz*filoFz);
           }
           #include <opaque_fragment>`);
     };

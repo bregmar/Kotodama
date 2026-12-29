@@ -4,7 +4,7 @@
 - `tanuki-host.js` distingue preguntas, afirmaciones y exclamaciones. `fiesta-hakuryu.js` anima la mirada del dragón al escuchar y hablar.
 - `tools/fiesta-expresiones458.js` comprueba los perfiles y el movimiento reducido.
 
-- En `caras.js` Tengu levanta una ceja y entorna el ojo contrario al perder. El párpado vuelve a abrirse incluso si la entrega de premios queda detenida. Fénix conserva ambos ojos simétricos.
+- En `caras.js` Tengu levanta una ceja y entorna el ojo contrario al perder. El párpado vuelve a abrirse incluso si la entrega de premios queda detenida. El párpado también tapa la línea blanca junto a la sien. Fénix conserva ambos ojos simétricos.
 
 ## Pruebas
 
@@ -35,5 +35,14 @@ Pendiente validar en Safari físico los primeros planos durante una partida y es
 ![Antes](./pena-antes.jpg)
 
 **Después · Tengu y Fénix**
+
+![Después](./pena-despues.jpg)
+
+
+**Detalle anterior de la sien de Tengu**
+
+![Antes de corregir la línea blanca](./borde-antes.jpg)
+
+**Detalle corregido**
 
 ![Después](./pena-despues.jpg)
