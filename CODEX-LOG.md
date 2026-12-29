@@ -22,6 +22,12 @@ Pasaron 150 pruebas de Fiesta en la integración. El cambio desde v454 en Chromi
 
 Queda probar una partida de 25 rondas en iPhone e iPad con Safari y la app instalada, incluyendo mandos, tacto, pausa y reanudación. Una prueba anterior perdió la vista al salir de Carritos. Se repitió la ronda 13 correctamente, pero la causa de los cierres en iOS sigue sin confirmar.
 
+## 2026-12-29 · [PR #942](https://github.com/bregmar/Kotodama/pull/942) · Fiesta · Volar con el Dragón de las tormentas y saltar entre las islas de las mascotas
+
+Implementé el vuelo del dragón y los saltos en la isla con la ficha de la partida y el mismo renderizador. Conservé la alternativa 2D y probé tres formatos, una secuencia de premio y la retirada de escenas.
+
+Pendiente jugar ambos relatos en Safari con iPhone, iPad y mando físicos.
+
 ## 2026-12-29 · [PR #902](https://github.com/bregmar/Kotodama/pull/902) · Publicación de Fiesta 2.50 (v454)
 
 Se integran #894 a #901 y se actualizan sw.js y version.json. El recorrido de los cambios y las pruebas consta en las entradas de cada PR, con 198 imágenes y dos audios. No se modifica la portada del RPG.
