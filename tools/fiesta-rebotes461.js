@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+global.window=global;
+global.localStorage={};
+global.matchMedia=()=>({matches:false});
+const G={};
+global.K={games:G};
+require('../vendor/three.js');
+require('../fiesta-look.js');
+const L=G.FZ_LOOK, st={s:new THREE.Scene(),cam:new THREE.PerspectiveCamera(),camAt:new THREE.Vector3()};
+const estado={board:st.s,bi:0};
+G._fz=()=>estado;
+L.attach(st);
+const sh={uniforms:{},fragmentShader:'#include <opaque_fragment>'};
+L.luzPersonaje(sh);
+const {uFzBarrio:tinta,uFzSol:sol}=sh.uniforms;
+const tintas=new Set();
+G.FZ_BOARDS='sensoji chureito katsuoji kinkakuji ginkakuji yasaka nara shibuya kasuga zojoji'.split(' ').map(id=>({id}));
+for(let i=0;i<10;i++){
+  estado.bi=i;st.lk.frame(.19,i);
+  assert(tinta.value.every(v=>v>0&&v<=1.25));
+  tintas.add(tinta.value.join());
+  L.retrato(()=>assert.equal(sol.value[3],0));
+  assert(sol.value[3]>0);
+  st.s=new THREE.Scene();st.lk.frame(.1,i);
+  assert.equal(tinta.value[3],0);
+  st.s=estado.board;
+}
+assert.equal(tintas.size,10);
+st.render2=true;st.lk.frame(.05,1);assert.equal(tinta.value[3],0);
+st.lk.dispose();
+console.log('OK · 10 rebotes del escenario, retrato neutro, minijuegos y pantalla compartida');

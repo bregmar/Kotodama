@@ -15,6 +15,21 @@ const night = { value: 0 };
 const retratoSol = { value: new Float32Array(4) };
 // La misma tinta del festival llega al perfil de la cara y a los pliegues.
 const eco = { value: new Float32Array(4) };
+// Luz devuelta por el entorno más próximo. Color lineal y peso máximo
+// de cada reflejo. Misma variante de sombreado para todos los tableros.
+const rebotes = {
+  sensoji:   [1.15,.31,.17,.76],  // laca bermellón
+  chureito:  [1.16,.52,.74,.82],  // pétalos
+  katsuoji:  [1.12,.43,.10,.83],  // arces
+  kinkakuji: [1.25,.83,.19,.91],  // pabellón sobre el agua
+  ginkakuji: [.67,.84,1.04,.72],  // grava plateada
+  yasaka:    [1.20,.48,.22,.95],  // hileras de faroles
+  nara:      [.57,.93,.33,.65],   // hierba
+  shibuya:   [.19,1.04,1.25,.9],  // neones
+  kasuga:    [.99,.77,.29,.79],   // bronce
+  zojoji:    [.52,.72,1.22,.85]   // nieve
+};
+const barrio = { value: new Float32Array(4) };
 const dirigirLuz = (st, activo) => {
   const datos = st.s.userData, luz = retratoSol.value;
   const sol = datos.solTerreno, foco = datos.sun;
@@ -27,6 +42,10 @@ const dirigirLuz = (st, activo) => {
   const largo = Math.hypot(x,y,z) || 1;
   luz[0] = x/largo; luz[1] = y/largo; luz[2] = z/largo;
   luz[3] = activo ? L.rim.value : 0;
+  const S = G._fz?.();
+  const local = activo && S?.board === st.s && rebotes[G.FZ_BOARDS?.[S.bi]?.id];
+  if (local) barrio.value.set(local);
+  else barrio.value[3] = 0;
   const f = datos.festival, c = eco.value;
   if (f?.luz) {
     c[0] = f.luz.r; c[1] = f.luz.g; c[2] = f.luz.b;
@@ -36,8 +55,9 @@ const dirigirLuz = (st, activo) => {
 L.luzPersonaje = sh => {
   sh.uniforms.uFzSol = retratoSol;
   sh.uniforms.uFzEco = eco;
+  sh.uniforms.uFzBarrio = barrio;
   sh.uniforms.uFzLuna = night;
-  sh.fragmentShader = 'uniform vec4 uFzSol, uFzEco; uniform float uFzLuna;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+  sh.fragmentShader = 'uniform vec4 uFzSol, uFzEco, uFzBarrio; uniform float uFzLuna;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
     {
       // La luz que recorta el contorno sigue al escenario. El rebote
       // frontal más suave garantiza que se lea la cara a contraluz.
@@ -65,6 +85,12 @@ L.luzPersonaje = sh => {
       float bordeFrio = smoothstep(.18,.75,perfil) * (1.-smoothstep(-.56,.38,lado));
       float suelo = 1.-smoothstep(-.88,-.06,cielo);
       vec3 ambiente = mix(vec3(.29,.58,1.12),uFzEco.rgb,uFzEco.w);
+      // Reservar el blanco del ojo y el centro de la cara. En los pases de
+      // desfile, ceder el ribete al color de las luces de la fiesta.
+      float local = uFzBarrio.w * (1.-uFzEco.w);
+      ambiente = mix(ambiente,uFzBarrio.rgb,local);
+      float vuelta = .23*suelo + .30*bordeFrio + .11*perfil;
+      reflejo += local * vuelta * sqrt(tinta) * uFzBarrio.rgb * (.37+.63*relleno);
       reflejo += sqrt(tinta) * ambiente * (.25*bordeFrio + .12*suelo) * (.65+uFzEco.w);
       outgoingLight += min(reflejo,max(vec3(0.),1.05-outgoingLight)) * peso;
     }
@@ -430,7 +456,12 @@ const contactos = st => {
           float talon = 1.-smoothstep(.04,.56,dot(vP-vec2(0.,.26),vP-vec2(0.,.26)));
           vec2 punta = (vP+vec2(0.,.28))*vec2(.88,1.25);
           float huella = max(talon,1.-smoothstep(.055,.57,dot(punta,punta)));
-          alfa = mix(alfa, .38*alfa+.62*huella, apoyo);
+          // El talón apoya con más fuerza y deja un claro junto al arco.
+          // Fundirlo con la penumbra al despegar, sin cambiar la silueta.
+          float planta = smoothstep(.35,.94,huella) * apoyo;
+          alfa = mix(alfa, .28*alfa+.72*huella, apoyo);
+          alfa += (1.-alfa)*planta*.39;
+          tinta *= mix(vec3(1.),vec3(.63,.57,.82),planta);
           // Sombra extendida de la figura y luz dispersa del cielo en el borde.
           float aire = (1.-vMarca.g)*(1.-d);
           // En el borde de la huella la luz difusa levanta la sombra.
@@ -1289,6 +1320,12 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           float felpa = fzTrama * (.44 + .56*sky) * smoothstep(.04,.74,edge);
           float raiz = 1.-smoothstep(-.16,.16,fzRelieve+surco);
           float halo = smoothstep(.57,.95,edge + .76*fzRelieve) * fzTrama;
+          // Dos franjas de luz difusa en el pelo corto. La inferior cae en
+          // la raíz cuando gira la cabeza. Se usa el relieve ya filtrado.
+          float pelo = smoothstep(-.06,.15,fzRelieve + .56*surco);
+          float mechon = (pelo-.47)*fzTrama * (.30+.70*ala) * uRim;
+          outgoingLight *= vec3(1.)+vec3(.12,.10,.075)*mechon;
+          outgoingLight += sqrt(base)*max(0.,mechon)*(.08+.12*sky)*luzFibra;
           float plumon = (.46+.54*reflejoFrio)*(.43+.57*ala);
           outgoingLight *= mix(vec3(1.),vec3(.88,.92,1.),uRim*raiz*fzTrama*shadow);
           outgoingLight += uRim*sqrt(base)*entorno*felpa*(.14+.16*plumon);
@@ -1299,6 +1336,10 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           outgoingLight += uRim*sqrt(base)*aterciopelado*(felpa*(.06+.20*(1.-raiz))+.26*halo);` : ''}
           ${kind === 1 || kind === 5 ? `// Los hilos del brocado se encienden
           // al girar la manga. Evitar la piel, los bordes de metal y la laca.
+          float canal = smoothstep(.02,.14,abs(fzRelieve-surco));
+          float orillo = smoothstep(.18,.85,abs(alturaCielo+surco));
+          outgoingLight *= 1.-canal*fzTrama*uRim*(1.-orillo)*vec3(.13,.11,.061);
+          outgoingLight += sqrt(base)*entorno*uRim*orillo*canal*fzTrama*.13;
           float seda = fzTrama * max(0.,fzBrocado) * (.46+1.26*reflejo);
           float brilloSeda = 1.-smoothstep(.04,.29,abs(dot(normal,vec3(-.68,.53,.51))-.66+surco));
           float pliegue=1.-smoothstep(.01,.22,abs(sesgoSol+.32*alturaCielo+surco));
@@ -1341,7 +1382,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
             (max(.01, pico) * (exceso + ${kind === 3 ? '.37' : '.34'}));` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra7-' + kind + (volumen ? 's' : '');
+    m.customProgramCacheKey = () => 'fzfibra8-' + kind + (volumen ? 's' : '');
     K.CARA?.iris?.(o);
     m.needsUpdate = true; });
   if (insignias[k] && localStorage.kFzBroche !== '0') {
