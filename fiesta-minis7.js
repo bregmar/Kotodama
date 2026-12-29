@@ -213,9 +213,11 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         p.centro=centro;
         // dentro del viento la cometa SIEMPRE sube (más rápido mientras más tiempo seguido); fuera baja. La altura visual se comprime para que siga subiendo sin salirse.
         if (inside) { p.away = 0; p.in += dt; p.run += dt; p.alt += dt * (3 + Math.min(4, p.run * .5)); } else { p.away = (p.away || 0) + dt; if (p.away > .12) p.run = Math.max(0, p.run - dt * 5); p.alt = Math.max(5, p.alt - dt * 4); }
+        // Cometas al completar tres segundos de vuelo en la corriente.
+        if (inside && p.run>=3 && p.run-dt<3) G.FZ_HUELLA?.(st,i,p.kite,'M0-15L12-5L0 8L-12-5ZM0 8L6 12L2 15Z','#f26534',4,2.22,.02,.43);
         p.h = 3 + 3.9 * (1 - Math.exp(-(p.alt - 5) / 40)); p.kite.scale.setScalar(1 - .22 * (p.h - 3) / 3.9);
         if (inside && !p.was) { st.burst(p.kite.getWorldPosition(V3()), ['#ffe27a', '#ffffff'], 6, { spd: 1.2, size: .3 }); } p.was = inside;
-        p.zone.material.opacity = inside ? .95 : .55; p.sparks.forEach((s, k) => { const u = ((t * .35 + s.userData.o) % 1); s.position.set(Math.sin(t * 2 + k) * .45 * VX, -4.5 + u * 9, .05); s.material.opacity = Math.sin(u * Math.PI) * (inside ? 1 : .5); });
+        p.sparks.forEach((s, k) => { const u = ((t * .35 + s.userData.o) % 1); s.position.set(Math.sin(t * 2 + k) * .45 * VX, -4.5 + u * 9, .05); s.material.opacity = Math.sin(u * Math.PI) * (inside ? 1 : .5); });
         const kx = p.x * VX, ky = p.h + Math.sin(t * 3 + i) * .15; p.kite.position.set(kx, ky, -2); p.kite.rotation.z += (Math.max(-.52, Math.min(.52, -p.v * .15)) + Math.sin(t * 4 + i) * .08 - p.kite.rotation.z) * (1 - Math.exp(-dt * 12)); p.kite.rotation.x = -.15 + Math.sin(t * 2.3 + i) * .06;
         p.tails.forEach(({ sx, segs }, j) => segs.forEach((b, k) => { if (k % 2 === 1) b.material.color.setHex(p.run >= k + 1 ? 0xffd137 : 0xffffff);
           b.position.set(sx * (1 - k * .05) + Math.sin(t * 6 - k * .7 + j) * .045 * (k + 1) + p.v * .03 * k, -.85 - k * .27, -.02 * k); b.rotation.z = Math.sin(t * 6 - k * .7 + j) * .3; }));
@@ -238,9 +240,12 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         const rumbo = corregir ? (desvio < 0 ? '→' : '←') : '';
         const lectura=rumbo+metros+'/'+tiempo+'/'+inside+'/'+(p.run>=3);
         st.grada?.fase(i,inside?(p.run>=3?'triunfo':'alegria'):'susto');
-        if (lectura===p.lectura) return;
-        p.lectura=lectura;
-        tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${p.run >= 3 ? 'Ráfaga ' : ''}${tiempo} s</span></span>`); });
+        if (lectura!==p.lectura) {
+          p.lectura=lectura;
+          tg.set(i, `<span style="display:block;text-align:center;color:#282349">${rumbo} ${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${p.run >= 3 ? 'Ráfaga ' : ''}${tiempo} s</span></span>`);
+        }
+        tg.guia?.(i,.5+desvio*.32,.5-.22*.32,.5+.22*.32,corregir);
+      });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm();
     P.forEach(p => {
@@ -480,6 +485,8 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
       p.got = Math.round(rt * 10) / 10;
       const cerca=boil-rt<=.45;
       p.mon.userData.mood?.(cerca?'wow':'smile',.86);
+      // Anillo de olas en el agua que se abre más en salidas al límite.
+      G.FZ_HUELLA?.(st,i,p.home.clone().setY(.45),'M-14 8Q-8 7-6-2Q-6-15 9-10L4-5Q14 4 9 9Z','#48e6fb',6,cerca ? 2.35 : 1.68,0,.14);
       if (cerca) st.burst(p.home.clone().setY(.45),['#ffdf86','#fffae8'],10,{spd:1.1,size:.25,g:1.8});
       C.sfx.hop();
       salto(p, p.out);
@@ -534,6 +541,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
             tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') +
             '<b style="color:' + riesgo + '">' + (pulse === 3 ? '¡Sal! +' : '+') + (Math.round(t * 10) / 10).toFixed(1) + '</b>'));
           }
+          tg.guia?.(i,pulse ? pulse===3 ? (boil-t)/intervalo : pulse/3 : null,0,1,pulse===3);
           if (p.cpu && t >= p.plan) leave(i);
         });
         tg.place();
@@ -755,6 +763,7 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
           Math.max(0,Math.min(SL.length-1,Math.floor((p.bx+BW/2)/sw))) : -1;
         p.aguja.visible = mira >= 0; p.aguja.position.x = nx;
         const oro = SL[mira]===10;
+        tg.guia?.(i,mira>=0 ? .5+nx/BW : null,mira>=0 ? mira/SL.length : 0,(mira+1)/SL.length);
         p.aguja.material.color.setHex(oro ? 0xffe569 : 0x69ffec);
         compas(i, mira < 0 ? (p.fall ? 'Rebote' : 'Fin') : oro ? (espejos ? '¡Oro!' : '¡Centro!') : 'Suelta',
           oro ? 'acierto' : mira >= 0 ? 'toca' : 'espera', 1-distancia(nx)/(BW/2));
@@ -770,6 +779,8 @@ MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de l
           if (p.by < .35 || t >= 66) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; p.premio = .82; p.slots[k].f = v === 10 ? 2.2 : 1.1; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); const at = p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)); H5().pop(st, at, '+' + v, v === 10 ? '#ffd23a' : '#fff');
             if (v === 10) { p.party = 2.2; st.burst(p.g.position.clone().add(V3(0, 1, .4)), ['#ffd23a', '#ff4f8a', '#fff'], 34, { spd: 3.5 }); st.confetti && st.confetti(p.g.position.clone().add(V3(0, BH + 1, .5)), 30); act(p.mon, 'cheer', 1.4); C.tone(880, 0, .14, 'sine', .055); C.tone(1320, .1, .24, 'sine', .05); }
             else if (v === 3) { st.burst(at, ['#6ab8ff', '#fff'], 14, { spd: 2.5 }); act(p.mon, 'jump', .6); }
+            // Monedas perforadas en el cajetín ganador.
+            if (v>=3) G.FZ_HUELLA?.(st,i,at,'M-12 6L-12-6L-6-12L6-12L12-6L12 6L6 12H-6ZM-4-4V4H4V-4Z','#ffa428',5,v===10 ? 1.8 : 1.18,.02,.63);
             st.grada?.dar(i,v===10?'triunfo':v?'alegria':'pena');
             tg.set(i, total7('<b>+' + v + '</b> · ' + p.pts + ' pts', v === 10)); break; } }
         if (p.fall) { if (Math.hypot(p.vx, p.vy) < .3) { p.slow = (p.slow || 0) + dt; if (p.slow > .6) { p.vx = rnd(-1.5, 1.5); p.vy = 1; p.slow = 0; } } else p.slow = 0; }
@@ -890,7 +901,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
       target = nextOf(i);
       moving = true;
       preparado = false;
-      const a = pos(i), b = pos(target);
+      const escena = st.s, a = pos(i), b = pos(target);
       C.sfx.jump();
       act(P[i].mon, 'jump', .44);
       st.tween(320, k => {
@@ -898,7 +909,10 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
         ball.position.y += Math.sin(k * Math.PI) * (quiet ? .15 : .95);
         ball.rotation.y = quiet ? 0 : k * Math.PI * 2;
       }).then(() => {
+        if (st.s!==escena) return;
         hold = target; moving = false; espera = 0;
+        // Cintas de papel donde llega un pase preparado.
+        if (preparado && !quiet) G.FZ_HUELLA?.(st,hold,pos(hold),'M-13-11L-2-8L0 3L4 12L-5 9L-3-1L-13 0Z','#fb3f6b',5,1.94,0,-.53);
         if (preparado && !quiet) st.burst(pos(hold), ['#ffdf69','#88fff4'], 7, { spd: 1.5, size: .16 });
         C.tone(560, 0, .09, 'sine', .035);
       });
@@ -965,6 +979,7 @@ MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusu
           st.grada?.fase(i,recibe?(preparado?'alegria':'susto'):turno?'atento':'reposo');
           tg.set(i, !st._fzGo ? '' : recibe ? (preparado ? '¡En cadena!' : '¡Recibe!') :
             turno ? '<b style="color:#af252f">¡Pásala!</b>' : proximo ? 'Después' : '');
+          tg.guia?.(i,turno || recibe ? 1-k : null,0,1,restante<=2);
         }
         tg.place();
         return t >= life && !moving;

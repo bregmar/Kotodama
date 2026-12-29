@@ -1,5 +1,17 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1009](https://github.com/bregmar/Kotodama/pull/1009) · Fiesta · Dar una señal propia a las 38 pruebas de grupo pendientes
+
+- Treinta y dos pruebas muestran una guía en su marcador. Las otras seis dan una indicación propia sobre el objeto, la puntuación o el escenario.
+- El tren anticipa la distancia de frenado, Daruma enseña el próximo pulso de válvula, Matcha muestra la carga de la cuchara y el Onsen avisa del último salto.
+- Se crean 38 motivos para esos momentos, reutilizando una sola textura por ronda y como máximo cuatro figuras en escena. El juego conserva sus señales aunque el navegador deniegue el lienzo auxiliar.
+
+Cambian `fiesta.js`, `fiesta-minis.js`, `fiesta-minis2.js`, `fiesta-minis4.js` a `fiesta-minis7.js` y 15 módulos temáticos de `fiesta-minis-*.js`. La galería enumera las 38 pruebas y su efecto. Pruebas en `tools/fiesta-grupo467.js`, `tools/fiesta-plaza451.js` y `tools/fiesta-teatro454.js`. [Pruebas y comparativa](docs/revision/fiesta-grupo467/).
+
+38 rondas simuladas con cuatro CPU en Chromium, incluidas las repeticiones de Nube y Sensu. Se usaron modelos simplificados en la simulación y los de Fiesta para las capturas de Taiko y Memoria. Controles adicionales del décimo pulso, anclaje de rama, tinta y recepción del balón.
+
+**Para Claude.** Base en `codex/fiesta-rostros467`. Probar la dificultad y lectura de las ayudas con familias y mandos físicos. Revisar Safari al volver repetidamente al tablero. Mantener la versión hasta integrar la serie.
+
 ## 2026-12-29 · [PR #1008](https://github.com/bregmar/Kotodama/pull/1008) · Fiesta · Mostrar las cuatro reacciones y animar la conversación de los 18 personajes
 
 - Se mantienen los retratos cuando hay un acierto en móvil. En 320 px se acomodan en dos filas y el tanteo conserva prioridad si falta sitio.

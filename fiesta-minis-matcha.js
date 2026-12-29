@@ -450,8 +450,10 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
           if (p.water === 1) p.stop = true;
         }
         const ya = verde(p), ideal = Math.abs(p.water-.7) < 1/30;
-        if (ya && !p.avisoAgua && !p.cpu) {
-          p.avisoAgua = true; C.tone(780,0,.1,'sine',.046,950);
+        if (ya && !p.avisoAgua) {
+          // La flor se abre al entrar en la franja de agua válida.
+          G.FZ_HUELLA?.(st,i,p.bowl,'M0 11Q-18 2-8-13L0-8L8-13Q18 2 0 11Z','#47d38e',5,1.68,.5);
+          p.avisoAgua = true; if (!p.cpu) C.tone(780,0,.1,'sine',.046,950);
         }
         p.ladle.rotation.z = p.stop || p.reanuda ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, tiempo * 2);
         p.ladle.visible = !p.stop || p.ladle.rotation.z < 0;
@@ -496,14 +498,17 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaci
         }
         if (p.cpu && ya && p.pulsar <= t) { p.pulsar = Infinity; input(i); }
         const carga = p.acierto && p.cool > 0, caida = carga ? 1 - p.cool / .56 : 0;
+        // El montículo se eleva justo encima del bol. El mango mantiene su trayectoria.
+        const centro=Math.max(0,1-Math.abs(p.spoon.position.x-p.bowl.position.x)/margen);
+        p.relieve=(p.relieve||0)+((carga ? 0 : centro)-(p.relieve||0))*(1-Math.exp(-dt*22));
         if (carga) {
           const destino = p.bowl.position.x + dx * Math.max(0, 3 * caida - 2);
           p.spoon.position.x += (destino - p.spoon.position.x) * Math.min(1, dt * 24);
         }
         p.pala.rotation.x = Math.sin(caida * PI) * 1.78;
         p.heap.visible = caida < .68;
-        p.heap.position.y = .09 - caida * caida * 1.6; p.heap.position.z = caida * .22;
-        const size = Math.max(.1, 1 - caida * caida * 1.45); p.heap.scale.set(size, .76 * size, .85 * size);
+        p.heap.position.y = .09 + .07*p.relieve - caida * caida * 1.6; p.heap.position.z = caida * .22;
+        const size = Math.max(.1, 1 - caida * caida * 1.45) + .36*p.relieve; p.heap.scale.set(size, .76 * size, .85 * size);
         p.spoon.visible = p.scoops < 2 || carga;
         p.tea.material.color.lerp(p.scoops ? jade : azul, Math.min(1, dt * 4));
         borde(p, ya || carga);

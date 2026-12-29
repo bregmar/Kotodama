@@ -227,7 +227,11 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
         if (f >= 6) { p.busy = true; p.ready = false; p.queued = null; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2);
           H5().pop(st, p.g.position.clone().add(V3(0, 2.7, 0)), '¡Abanico!', '#fff');
           const lv = p.live, from = V3(0, TOP + .2, .1), mid = V3(0, 1.75, .45), to = hangAt(p.pts - 1).add(p.line.position);
-          setTimeout(() => { p.paper.visible = false; lv.visible = true; lv.position.copy(from); lv.scale.setScalar(.6); lv.rotation.set(-1.2, 0, 0); lv.userData.open(0);
+          setTimeout(() => {
+            if (st.s!==sc) return;
+            p.paper.visible = false; lv.visible = true; lv.position.copy(from); lv.scale.setScalar(.6); lv.rotation.set(-1.2, 0, 0); lv.userData.open(0);
+            // Seis abanicos que siguen el sentido del último pliegue.
+            G.FZ_HUELLA?.(st,i,from.clone().add(p.g.position),'M0 12L-15-7Q0-19 15-7ZM0 12L-3-9ZM0 12L5-9Z','#fb5781',6,1.64,0,s ? .7 : -.7);
             st.burst(from.clone().add(p.g.position), ['#ffd45a', '#fff', hexS(p.pc)], 14, { spd: 2.4, size: .22 });
             st.tween(520, k => { const e = 1 - Math.pow(1 - k, 3); lv.position.lerpVectors(from, mid, e); lv.rotation.x = -1.2 * (1 - e); lv.scale.setScalar(.6 + .55 * e); lv.userData.open(Math.min(1, k * 1.25)); })
               .then(() => sleep(220)).then(() => st.tween(420, k => { p.ready = k >= 1 - 120 / 420; const e = k * k * (3 - 2 * k); lv.position.lerpVectors(mid, to, e); lv.position.y += Math.sin(k * Math.PI) * .25; lv.scale.setScalar(1.15 - .53 * e); lv.rotation.z = Math.sin(k * Math.PI) * .3; }))
@@ -241,6 +245,7 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.rebote = Math.max(0,(p.rebote || 0)-dt); if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
         if (p.recordatorio && p.stun<=0) { p.recordatorio=false; tg.set(i,prog(p)); }
+        tg.guia?.(i,p.stun>0 ? null : p.busy ? 1 : p.fold/6,0,p.busy ? 1 : p.fold/6);
         if (p.siguiente) p.siguiente.visible = !p.busy && p.stun <= 0 && p.fold < 5;
         if (p.busy) p.arrow.visible = p.ready && p.queued == null;
         else if (p.fold===5) { p.arrow.visible=true; p.arrow.material.color.setHex(0xffe58c); }
@@ -591,6 +596,8 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sob
         const dx = pos.x - x0, dz = pos.z - z0;
         p.ball.rotation.x += dz / p.r; p.ball.rotation.z -= dx / p.r; p.r += Math.hypot(dx, dz) * .012; // crece un poquito al rodar
         piles.forEach((m, k) => { if (m.visible && !m.userData.go && Math.hypot(m.position.x - pos.x, m.position.z - pos.z) < p.r + .4) { m.userData.go = 1; p.premio=m.userData.hielo ? 14 : 7;p.r += p.premio/100; p.copoHasta = t + .5; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
+        // Copo de seis ramas en la pila de hielo de doble crecimiento.
+        if (m.userData.hielo) G.FZ_HUELLA?.(st,i,m,'M-3 12V1L-11-5L-9-10L-3-6L0-15L3-6L9-10L11-5L3 1V12Z','#6fe7ff',6,1.75+p.r,.36);
             st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
             m.userData.vuelve=t+(m.userData.hielo?4.2:2.5);
           }
@@ -613,6 +620,7 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '雪', d: 'Rueda sob
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
         const ganancia = !cerca && p.hurt <= 0 && t < p.copoHasta;
         st.grada?.fase(i,p.hurt>0?'pena':ganancia?'alegria':cerca?'susto':'atento');
+        tg.guia?.(i,p.hurt>0 ? null : Math.hypot(p.vx,p.vz)/sp,0,1,cerca);
         const alerta = p.hurt > 0 && p.perdida ? '−' + p.perdida : cerca && !p.cpu ? 'Calor' : ganancia ? '+'+p.premio : '';
         p.ring.material.color.set(cerca ? 0xff763e : col(i));
         const tam=tamanoNieve(p.r);

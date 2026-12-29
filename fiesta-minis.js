@@ -700,7 +700,8 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   };
   // Algunos juegos rellenan la puntuación antes de la cuenta atrás.
   // Hasta que llegue la primera cámara todos tendrían la misma posición.
-  box.style.visibility = 'hidden';
+  // Mantenerlos fuera del flujo hasta que la primera cámara esté lista.
+  box.style.display = 'none';
   const pie = cls.includes('fz-tfoot'), medio = /fz-tmid|fz-tkj/.test(cls);
   // Prioridades si no cabe el marcador: respetar reloj y barra antes
   // de elegir la posición con menos área sobre las siluetas.
@@ -709,6 +710,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   // sin medir todos los botones en cada fotograma (también en una TV emparejada).
   let controles, anchoPads, altoPads, zonas = [];
   const place = (cam, vp) => {
+    if (box.style.display === 'none') box.style.display = '';
     // Medir primero, pintar al final. El reloj cambia con la orientación,
     // el área segura y algunas pruebas que lo colocan en el centro.
     const frame = K.tv?.frame() || null, rect = X().localRect;
@@ -814,9 +816,40 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
       if (e.style.left !== l) e.style.left = l;
       if (e.style.top !== t) e.style.top = t;
     });
-    if (box.style.visibility) box.style.visibility = '';
   };
-  return { set, place, cara, foto:i=>els[i]?.querySelector('img'), fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
+  // Ventana de acción anclada a la etiqueta. El pequeño testigo
+  // siempre se mueve dentro de la pista, incluso con zoom o pantalla partida.
+  // Reutilizar la pista cuando se reemplaza el HTML de puntos o de avisos.
+  const pistas=[];
+  const guia=(i,k,desde=0,hasta=1,alerta=false)=>{
+    const el=els[i];
+    let pista=pistas[i];
+    if (!el?.firstChild || !Number.isFinite(k) || !Number.isFinite(desde) || !Number.isFinite(hasta)){
+      if(pista?.parentNode)pista.remove();
+      return;
+    }
+    if (!pista){
+      pista=pistas[i]=document.createElement('i');
+      pista.setAttribute('aria-hidden','true');
+      pista.style.cssText='position:absolute;pointer-events:none;left:13%;right:13%;bottom:-4px;height:6px;border:1px solid #fffde7;box-shadow:0 1px 2px #1a12296b;border-radius:6px';
+      const aguja=document.createElement('i');
+      aguja.style.cssText='display:block;position:absolute;width:4px;top:-2px;bottom:-2px;transform:translateX(-50%);border-radius:2px;background:#fffbcb;box-shadow:0 0 0 1px #342046';
+      pista.appendChild(aguja);
+    }
+    if(pista.parentNode!==el)el.appendChild(pista);
+    const cua=n=>Math.round(40*Math.max(0,Math.min(1,n)))*2.5;
+    const x=cua(k),a=cua(desde),b=cua(hasta);
+    const tramo=a*202+b*2+Number(alerta);
+    if(pista.tramo!==tramo){
+      pista.tramo=tramo;
+      const tono=alerta?'#ff6775':'#07bb92';
+      pista.style.background='linear-gradient(to right,#29204b '+a+'%,'+tono+' '+a+'% '+b+'%,#29204b '+b+'%)';
+    }
+    if(pista.paso!==x){
+      pista.paso=x;pista.firstChild.style.left=x+'%';
+    }
+  };
+  return { set, place, cara, guia, foto:i=>els[i]?.querySelector('img'), fade: k => { box.style.opacity = 1 - k; }, rm: () => box.remove() };
 };
 // controles de dos botones (izquierda / derecha) por jugador en su esquina
 const pads2 = (players, onInput, labels = ['◀', '▶']) => {
@@ -1188,6 +1221,10 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       else { pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0)); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0)); }
       pump.add(rod);
       const manometro = new TH.Mesh(new TH.RingGeometry(1.31, 1.46, 90), laton);
+      // La aguja interior avanza por décimas hasta abrir la válvula.
+      const ciclo=new TH.Mesh(new TH.RingGeometry(1.12,1.24,60),new TH.MeshBasicMaterial({color:0x32dfd7,side:TH.DoubleSide}));
+      ciclo.geometry.setDrawRange(0,0);
+      manometro.add(ciclo);
       manometro.rotation.x = -Math.PI / 2;
       manometro.rotation.z = -Math.PI * .95;
       manometro.position.y = .045;
@@ -1207,10 +1244,15 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       // volumen entre ciclos, incluso cuando el último queda a medias.
       p.aire = Math.min(1, (p.aire || 0) + .48);
       p.manometro.geometry.setDrawRange(0, Math.round(Math.min(1,p.taps/100)*90)*6);
+      const aguja=p.manometro.children[0], paso=(p.pulsaciones-1)%10+1;
+      aguja.geometry.setDrawRange(0,paso*36);
+      aguja.material.color.setHex(paso===10 ? 0xfff4a2 : paso>=8 ? 0xff963e : 0x32dfd7);
       // Una descarga por cada cámara de aire. Los toques siguen contando uno a uno.
       if (p.pulsaciones % 10 === 0) {
         p.cargada = st.edicion==='g:daruma';
         p.valvula = .26;
+        // La válvula suelta aire al décimo toque y se abre más con el bono triple.
+        G.FZ_HUELLA?.(st,i,p.pump,'M-12 4Q-6-13 0-15Q6-13 12 4Q0 18-12 4Z','#35dede',6,p.cargada ? 1.6 : 1.18,.88);
         p.mon.userData.mood?.(p.taps>=50?'wow':'smile', .65);
         C.tone(480 + Math.min(460, p.taps * 5), 0, .12, 'sine', .04);
         st.burst(p.pump.getWorldPosition(new TH.Vector3()), ['#f9db73','#fff4cb'], 6, { spd: 1.3, size: .17 });
@@ -1383,6 +1425,8 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         st.grada?.dar(i,p.limpios===((st.edicion==='g:arbol')?2:3)?'triunfo':'alegria');
         if (p.limpios === ((st.edicion==='g:arbol') ? 2 : 3)) {
           p.ancla = true; p.mon.userData.mood?.('smile', .52);
+          // Las hojas brotan de la rama de destino al ganar el anclaje.
+          G.FZ_HUELLA?.(st,i,b,'M-13 8Q-12-10 8-13L12-14Q13 6-6 10L5-5Z','#85cd49',5,1.78,.25,s ? .4 : -.4);
           st.burst(p.mon.getWorldPosition(new TH.Vector3()), ['#fffadd','#ffbe45'],8,{spd:1.25,life:380,size:.18});
           if (!p.cpu) C.tone(960,0,.16,'sine',.045);
         }
@@ -1414,6 +1458,10 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         p.desfase = (p.desfase || 0) + ((p.side ? .6 : -.6) - (p.desfase || 0)) * (1 - Math.exp(-dt * 9));
         p.cam.position.set(p.g.position.x + p.desfase, p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); const marca = marcaRama(p);
         if (marca !== p.ultimaMarca) { tg.set(i, marca); p.ultimaMarca = marca; } });
+      P.forEach((p,i)=>{
+        const firmeza=p.ancla ? 1 : (p.limpios||0)/(st.edicion==='g:arbol' ? 2 : 3);
+        tg.guia?.(i,p.stun>0 ? 1-p.stun/(p.salvo ? .52 : 1) : firmeza,0,1,p.stun>0);
+      });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
     off(); ck.rm();
     P.forEach((p, i) => {
@@ -1858,9 +1906,13 @@ MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2;
       encuadre(dt);
       P.forEach((p, i) => {
         const peligro = state === 'warn' && p.v > .5;
+        // La flor de loto confirma el frenado antes de abrirse los ojos.
+        if (p.enPeligro && !peligro && state==='warn' && !p.stoned) G.FZ_HUELLA?.(st,i,p.mon,'M-15 6Q-10-1-12-9L-3-4L0-14L3-4L12-9Q10-1 15 6Q0 14-15 6Z','#39d1b8',4,2.18,.32,0);
+        p.enPeligro = peligro;
         const indicacion = p.done != null ? p.puesto + '.º' : p.stone > 0 ? '−' + p.perdida :
           peligro ? '¡Frena!' : state === 'warn' ? '¡A salvo!' :
           state === 'open' ? 'Quieto' : Math.ceil(GOAL+p.z) + ' m';
+        ids.guia?.(i,state==='warn' && p.done==null ? stT/warnD : null,0,1,peligro);
         if (p.indicacion === indicacion) return;
         p.indicacion = indicacion; ids.set(i, indicacion);
         st.grada?.fase(i,p.done!=null?'triunfo':p.stone>0?'pena':peligro?'susto':state==='warn'?'alegria':'atento');
@@ -1990,5 +2042,81 @@ const bancos = (st, sc, P, ancho, fondo, colocar) => {
   };
 };
 
+// Grabados de jugada en el propio escenario. Se dibuja una sola matriz
+// por prueba. La corona queda abierta para que se siga viendo el objeto
+// que la activó. No hay texto ni colores de equipo que memorizar.
+const grabado = (TH, trazo, esmalte, hojas) => {
+  const papel=document.createElement('canvas');
+  papel.width=papel.height=192;
+  const c=papel.getContext('2d');
+  if (!c) return null;
+  c.translate(96,96);
+  c.lineCap=c.lineJoin='round';
+  const sello=new Path2D(trazo);
+  const pincel=(ancho,color)=>{c.lineWidth=ancho;c.strokeStyle=color;c.stroke();};
+  const pan=c.createLinearGradient(0,-15,0,14);
+  pan.addColorStop(0,'#fffde3');pan.addColorStop(.44,'#ffdf8d');pan.addColorStop(.5,esmalte);pan.addColorStop(1,esmalte);
+  for(let j=0;j<hojas;j++){
+    const paso=2*Math.PI/hojas;
+    c.save();
+    c.rotate(j*paso);
+    // Dos surcos, uno de tinta y otro de oro, con un arco por motivo.
+    const a=-Math.PI/2;
+    c.beginPath();
+    c.arc(0,0,53,a-paso*.39,a+paso*.39);
+    pincel(6,'#391844be');pincel(3,'#fff3ac');
+    c.beginPath();c.arc(0,0,81,a+paso*.38,a+paso*.62);
+    pincel(3,'#fff9cf');
+    c.translate(0,-73);
+    c.fillStyle=pan;c.fill(sello);
+    c.lineWidth=5;c.strokeStyle='#381435';c.stroke(sello);
+    c.lineWidth=2;c.strokeStyle='#fff9d8';c.stroke(sello);
+    c.restore();
+  }
+  const tex=new TH.CanvasTexture(papel);
+  tex.colorSpace=TH.SRGBColorSpace||'srgb';
+  return tex;
+};
+// Una sola corona por plaza. Un evento nuevo reutiliza la suya. No se
+// añaden temporizadores y el mismo barrido de la escena retira el material.
+G.FZ_HUELLA = (st,i,obj,trazo,esmalte,hojas,tam,alto=0,giro=.24) => {
+  const TH=T(), escena=st.s;
+  if(st.dead || !escena?.isScene || st.keep?.has(escena) || !st.upd || typeof Path2D!=='function')return;
+  if(!Number.isInteger(i) || i<0 || i>3 || !(obj?.isObject3D || obj?.isVector3))return;
+  let matriz=escena.userData.huella;
+  if(!matriz){
+    const quieto=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const aros=[], mapa=grabado(TH,trazo,esmalte,hojas);
+    // Safari puede negar un lienzo por presión de memoria. El aviso de
+    // juego sigue intacto, sin reintentos de reserva en esta escena.
+    matriz=escena.userData.huella={aros,mapa};
+    if (!mapa) return;
+    st.upd.push((_,dt)=>{
+      for(const aro of aros){
+        if(!aro?.visible)continue;
+        const u=Math.min(1,aro.userData.t+=dt/(quieto ? .55 : .68));
+        if(u>=1){aro.visible=false;continue;}
+        const avance=1-(1-u)**3;
+        aro.material.opacity=.95*Math.min(1,u*10,(1-u)*2.25);
+        if(!quieto){
+          aro.material.rotation=avance*aro.userData.giro;
+          aro.scale.setScalar(aro.userData.tam*(.52+avance*.48));
+        }
+      }
+    });
+  }
+  if(!matriz.mapa) return;
+  let aro=matriz.aros[i];
+  if(!aro){
+    aro=new TH.Sprite(new TH.SpriteMaterial({map:matriz.mapa,transparent:true,depthWrite:false,fog:false}));
+    escena.add(aro);matriz.aros[i]=aro;
+  }
+  if(obj.isObject3D)obj.getWorldPosition(aro.position);
+  else aro.position.copy(obj);
+  aro.position.y+=alto;
+  aro.userData.t=0;aro.userData.tam=tam;aro.userData.giro=giro;
+  aro.scale.setScalar(tam);aro.visible=true;
+  aro.material.rotation=0;aro.material.opacity=0;
+};
 G.FZM = { contraplano, bancos, runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();

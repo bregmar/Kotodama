@@ -489,6 +489,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
     const showPts = () => {
       P.forEach((p,i)=>{
         tg.set(i,label(i));
+        tg.guia?.(i,p.alive && p.chg ? p.chg.t/carga : null,.9,1);
         if(p.alive)tg.cara?.(i,S0.pl[i],p.stum>0||p.gripMsg?'susto':p.noticeT>0?'alegria':
           p.aim!=null||p.chg||p.dash>0?'atento':'reposo');
       });
@@ -871,6 +872,8 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
             : ht.dash && ht.pw > 1.6 ? 'tsuppari' : ht.dash && t-ht.t < .7 ? 'tsukidashi'
             : (p.touch[by] || 0) > .5 ? 'yorikiri' : 'oshidashi';
           salidas.push({ i, by, kim });
+          // Abanicos en el punto donde el luchador atraviesa la cuerda.
+          G.FZ_HUELLA?.(st,i,pos,'M-14 12L-11-11L0-14L11-11L14 12L6 5L0 11L-6 5Z','#e34539',7,3.12,.32,-.32);
           outs.push(i);
           const ux = pos.x/d, uz = pos.z/d;
           // Recorrer la tarima hasta el suelo, incluso en las esquinas, sin cruzar al público.

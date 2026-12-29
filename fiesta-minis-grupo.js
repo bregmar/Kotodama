@@ -517,6 +517,11 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         if (cell.own >= 0) P[cell.own].cnt--;
         const p = P[i];
         cell.own = i; p.cnt++; cell.tint = p.tint;
+        // Surcos de rastrillo al batir cada marca de cuatro parcelas.
+        if (p.cnt>=(p.marcaZen||4)) {
+          G.FZ_HUELLA?.(st,i,p.mon,'M-14 10Q-9-9 12-11Q-3-4-4 8ZM1 9Q7 0 14 0L9 10Z','#87cd56',4,1.93,.22,.49);
+          p.marcaZen=p.cnt+4;
+        }
         if(p.cnt===1||p.cnt%4===0) st.grada?.dar(i,p.cnt>=8?'triunfo':'alegria');
         cell.dir = Math.abs(p.vx) > Math.abs(p.vz) ? 0 : 1;
         BD.paint(cell);
@@ -542,10 +547,15 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       }
       P.forEach((p, i) => {
         // Los cambios de dueño se ven en la grava y en una barra del mismo color.
-        if (p.shown === p.cnt && p.lider===(i===primero)) return;
+        // Mostrar cuántas zonas se necesitan para adelantar al líder.
+        const faltan=i===primero ? 0 : max-p.cnt+1;
+        if (p.shown === p.cnt && p.faltan===faltan && p.lider===(i===primero)) return;
+        p.faltan=faltan;
         p.lider=i===primero;
         p.shown = p.cnt;
-        tg.set(i, (p.lider?'<b style="color:#8a4b10">1.º </b>':'')+'<b>' + p.cnt + (p.cnt === 1 ? ' zona' : ' zonas') + '</b> · ' + pct(i) + '%' +
+        const zona=p.cnt===1 ? ' zona' : ' zonas';
+        const meta=faltan && max>0 ? ' · 1.º con +'+faltan : ' · '+pct(i)+'%';
+        tg.set(i, (p.lider?'<b style="color:#8a4b10">1.º </b>':'')+'<b>'+p.cnt+(st.portrait ? '' : zona)+'</b>'+meta+
           '<span style="display:block;height:4px;background:#1c1d39;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;background:var(--c);width:' + pct(i) + '%"></span></span>');
       }); tg.place(); return t >= 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
@@ -679,6 +689,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
         elapsed = t; ck.set(t);
         P.forEach((p, i) => {
           if (p.cpu && p.pick == null && t >= p.react) choose(i, p.track);
+          tg.guia?.(i,p.pick==null ? 1-t/5 : null,0,1,t>4);
         });
         return t >= 5 || P.every(p => p.pick != null);
       });
@@ -697,7 +708,10 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       }, async cine => {
         await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
         st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
-        P.forEach((p, i) => { st.grada?.dar(i,p.pick===pos?'alegria':'pena'); if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
+        P.forEach((p, i) => { st.grada?.dar(i,p.pick===pos?'alegria':'pena'); if (p.pick === pos) {
+          // La sombrilla se abre sobre cada acierto simultáneo.
+          G.FZ_HUELLA?.(st,i,p.mon,'M-14-2Q0-19 14-2L7 0L2-1V11H-2V-1L-7 0Z','#eb3972',4,1.68,.78);
+           p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
         if (ultimo) {
           const aciertos = P.filter(p => p.pick === pos).length;
           st.toma?.destacar?.('¡Aquí estaba!', aciertos+' de '+n+' acertaron',tanu.position,6);

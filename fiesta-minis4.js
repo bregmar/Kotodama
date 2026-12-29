@@ -160,6 +160,8 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
       if (g < 0) { if (e < 0) kTok(C); voice(i, 'aw'); act(p.mon, 'hurt', .9); p.ring2 = .15; }
       else { kGong(C, p.f, pw, g === 0); p.ring2 = pw; p.shake = 1.6 * pw; p.punch = g === 0 ? 1 : pw * .5; p.flash = pw; const bc = p.U.bell.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .9, .2));
         if (J) { J.shock(bc, g === 0 ? '#ffe08a' : '#ffffff', 2.4 + pw * 4, 500 + pw * 300); if (g <= 1) setTimeout(() => J.shock(bc, '#fff3c4', 2 + pw * 5, 650), 120); if (g === 0) { setTimeout(() => J.shock(bc, '#ffd23a', 9, 900), 240); J.ground && J.ground(p.tw.position.clone().setY(.08), '#ffe7a0', 5, 700); } }
+        // Campanillas en el centro de un impacto perfecto.
+        if (g===0) G.FZ_HUELLA?.(st,i,p.seatW,'M-15 5Q-6 4-7-8L0-12L7-8Q6 4 15 5L4 6Q0 15-4 6Z','#f6692c',5,1.52+Math.min(3,p.combo)*.18,.1,0);
         st.burst(p.seatW.clone(), g === 0 ? ['#ffd45a', '#ffffff', '#ffb02e', C.COLS[i]] : ['#ffffff', '#ffe7a0'], 10 + Math.round(pw * 30), { spd: 2 + pw * 5, size: .3 + pw * .25, life: 500 + pw * 500 });
         if (g === 0) st.burst(p.U.bp.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .4, 0)), ['#e5391f', '#f26b1d', '#f7b32b'], 22, { spd: 3.5, size: .35, life: 1400, g: 1.2 });
         act(p.mon, g === 0 ? 'cheer' : 'jump', g === 0 ? 1.6 : .8); if (g === 0) voice(i, 'yay'); }
@@ -195,6 +197,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
         else if (p.s === 'done') { p.th *= Math.pow(.2, dt); p.mon.position.x += (p.home.x - p.mon.position.x) * Math.min(1, dt * 3); }
         if (p.s === 'hold' || p.s === 'swing' || p.s === 'touch') {
           const distancia = Math.abs(p.tI - gt);
+          tg.guia?.(i,p.tap==null ? .72+gt-p.tI : null,.72-KJ[2][0],.72+KJ[2][0],gt-p.tI>KJ[2][0]);
           // Las lámparas del siguiente golpe laten dos veces antes de la
           // coincidencia. Mantener la referencia blanca incluso sin sonido.
           const lamp = U.lamps[p.k];
@@ -207,7 +210,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '鐘',
           else if (distancia <= KJ[0][0]) pulso(i, '¡Exacto!', 'acierto', 1);
           else if (distancia <= KJ[2][0]) pulso(i, '¡Golpea!', 'toca', 1 - distancia);
           else pulso(i, gt > p.tI ? 'Tarde' : 'Espera', 'espera', 1 - distancia);
-        } else pulso(i, p.s === 'done' ? 'Fin' : 'Espera', 'espera', 0);
+        } else { tg.guia?.(i,null); pulso(i, p.s === 'done' ? 'Fin' : 'Espera', 'espera', 0); }
         // tronco, cuerda y mano del personaje
         const hw = p.mon.position.clone().add(new TH.Vector3(Math.sin(p.mon.rotation.y) * .45, .78, Math.cos(p.mon.rotation.y) * .45)).sub(p.tw.position); U.hand.copy(hw); U.setSw(p.th);
         // Mismo reloj para la punta del tronco, la mira y el juicio. Tras el contacto
@@ -419,6 +422,8 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
     const score = (i) => { const p = P[i], s = STEPS[p.step]; let g = 0, msg; if (p.lvl > 1) { msg = '¡Derrame! +0'; C.sfx.lose(); } else if (p.lvl >= s[2] && p.lvl <= s[3]) { g = 3; msg = '¡Perfecto! +3'; C.sfx.coin(2); X().act && X().act(p.mon, 'cheer', 1.2); } else { const d = p.lvl < s[2] ? s[2] - p.lvl : p.lvl - s[3]; g = d < .1 ? 2 : d < .22 ? 1 : 0; msg = (p.lvl < s[2] ? 'Faltó +' : 'Sobró +') + g; if (g) C.sfx.coin(1); }
       pulso(i, '+' + g, g ? 'acierto' : 'aviso', g / 3);
       st.grada?.dar(i,g===3?'triunfo':g?'alegria':'pena');
+      // Una gota por punto en un vertido perfecto.
+      if (g===3) G.FZ_HUELLA?.(st,i,p.b,'M0-16C-1-11-9-3-9 3A9 9 0 0 0 9 3C9-3 1-11 0-16Z','#2eb6f7',3,1.51,.28);
       p.mon.userData.mood?.(g===3?'smile':g?'wow':'hurt',.66);
       p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, msg+' · '+p.pts); st.burst(p.mon.position.clone().setY(p.mon.position.y+1.45), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++;
       p.done = p.step === STEPS.length;
@@ -465,6 +470,7 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
           u.fill.position.y = .2 + u.fill.scale.y / 2;
           u.lad.rotation.z = Math.min(1.1, u.lad.rotation.z + dt * 4);
           const target = STEPS[p.step], inside = p.lvl >= target[2] && p.lvl <= target[3];
+          tg.guia?.(i,p.lvl,target[2],target[3],p.lvl>target[3]);
           pulso(i, inside ? '¡Para!' : p.lvl > target[3] ? '¡Corta!' : 'Espera',
             inside ? 'acierto' : p.lvl > target[3] ? 'aviso' : p.aviso ? 'toca' : 'espera', p.lvl / target[2]);
           if (inside !== p.inZone) {
@@ -675,7 +681,9 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
           p.luck += dt;
           if (!p.dentro) {
             p.mon.userData.mood?.('smile',.45);
-            p.entrada=.42;
+            // Humo al entrar en el brasero. El borde no parpadea al disputarlo.
+            if (!p.ultimoHumo || t-p.ultimoHumo>1.2) G.FZ_HUELLA?.(st,i,p.mon,'M-10 9Q-5 3-8-3Q-12-11 0-14Q-5-8 6-3Q17 8-10 9Z','#bc78fe',5,1.52,.16);
+            p.entrada=.42; p.ultimoHumo=t;
             if (!p.cpu) C.tone(670,0,.08,'sine',.028);
           }
         }
@@ -694,6 +702,7 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
           ' · '+(Math.abs(cpos.x-p.mon.position.x)>Math.abs(cpos.z-p.mon.position.z) ?
             (cpos.x>p.mon.position.x?'→':'←') : (cpos.z>p.mon.position.z?'↓':'↑')) : '')) + (p.stun > 0 ? ' · Golpe' : p.proteccion > 0 ? ' · Escudo' : '');
         if (aviso !== p.aviso) { p.aviso = aviso; tg.set(i, aviso); }
+        tg.guia?.(i,p.cd>0 && p.stun<=0 ? 1-p.cd/.9 : null,.88,1);
       });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }
       tg.place(); return t >= D; });

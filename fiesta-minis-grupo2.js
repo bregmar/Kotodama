@@ -278,6 +278,8 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
       if (!ok && !p.item.retry) p.review.push({it, due:p.k + 2});
       st.tween(260, k => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * .5; s.scale.setScalar(1.8 * (1 - k * .5)); s.rotation.y = giro + 1.85 * k; }).then(() => { recoger(s); });
       st.grada?.dar(i,ok?(p.combo%3===2?'triunfo':'alegria'):'pena');
+      // Tres cubos para una racha o un objeto corregido en el repaso.
+      if (ok && (p.item.retry || p.combo%3===2)) G.FZ_HUELLA?.(st,i,B,'M-9-13H9L12-6H-12ZM-9-3H9L6 12H-6Z','#3bd7ab',3,1.56,.43,side ? .55 : -.55);
       if (ok) { p.combo++; const premio = (st.edicion==='g:gomi') && p.combo%3===0 ? 2 : 1; p.pts += premio; C.tone(880 + Math.min(6, p.combo) * 60, 0, .07, 'sine', .05); st.burst(to.clone().setY(1.3), ['#3cc47c', '#fff'], 8, { spd: 2, size: .3 }); tags.set(i, `<b>+${premio}</b> · ${p.pts} pts${p.combo >= 3 ? ` · Racha ${p.combo}` : ''}`); }
       else { p.combo = 0; p.pts -= 1; C.sfx.lose(); act(p.mon, 'fall', .8); tags.set(i, `<b>−1 · ${it.r ? 'Azul' : 'Rojo'}</b><br>${p.pts} pts`); }
       tags.place(); p.mon.userData.lean = side ? -.2 : .2; p.k++; p.item = null; p.wait = ok ? .28 : .56; };
@@ -301,6 +303,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
         }
         return; }
         const q = p.item; if (q.go) return; const k = Math.min(1, (t - q.t0) / q.fall); q.s.position.y = TOP - (TOP - BOT) * k; q.s.rotation.y += dt * 1.6; q.s.rotation.z = Math.sin(t * 3 + i) * .25;
+        tags.guia?.(i,1-k,0,1,k>.75);
         if (k >= 1) {
           const bin = q.it.r ? p.br : p.bl, start = q.s.position.clone(), end = bin.position.clone().setY(.88);
           const yaw = q.s.rotation.y;
@@ -519,6 +522,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '座', noDress: true, d: 'Sillas musicale
               p.rumbo=rumbo;
               tags.set(i,'<svg viewBox="0 0 30 30" width="26" height="26" aria-label="Cojín libre" style="display:block;transform:rotate('+(rumbo*45)+'deg)"><path d="M3 10H15V3L28 15L15 27V20H3Z" fill="#13836b" stroke="#082d3c" stroke-width="2" stroke-linejoin="round"/></svg>');
             }
+            tags.guia?.(i,1-destino.d/4,1-.45/4,1);
           }
           const {x,z}=orientarCojin(p,destino),l=Math.hypot(x,z);
           if (l > .15) {
@@ -546,6 +550,8 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '座', noDress: true, d: 'Sillas musicale
             p.mon.position.y+=Math.sin(Math.PI*k)*.16;
           });
           zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'cheer', .6);
+          // El cojín responde al asiento adjudicado. Se destaca el primero.
+          G.FZ_HUELLA?.(st,i,hasta,'M-15 0L0-11L15 0L0 11ZM-6 0H6Z','#f75f89',4,seated===0 ? 2.35 : 1.8,.12,.26);
           emoSit(i, ++seated, m);
         }
         tags.place();

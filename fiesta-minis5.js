@@ -217,6 +217,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
             diff > overflow ? 'aviso' : perfect ? 'acierto' : 'espera', forecast / p.tgt);
           if (cue === '¡Suelta!' && p.cue !== cue) C.tone(660, 0, .09, 'sine', .045);
           if (p.cue !== cue) { p.cue = cue; tg.set(i,tagH('star',p.pts,cue ? ' · '+cue : '')); }
+          tg.guia?.(i,forecast,p.tgt-margin,p.tgt+margin,diff>margin);
           p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.cap.position.y = .381 + p.lvl * H; p.cap.visible = p.lvl > .005; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
           if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt;
             if (d > overflow) { pts = 0; txt = '¡Cof, cof!'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
@@ -224,6 +225,8 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
             p.mon.userData.mood?.(pts===3?'smile':pts?'wow':'hurt',1);
             p.pts += pts;
             st.grada?.dar(i,pts===3?'triunfo':pts?'alegria':'pena');
+            // Llamas donde se detuvo el humo tras el frenado perfecto.
+            if (pts===3) G.FZ_HUELLA?.(st,i,p.cap,'M-10 8Q-15-5-4-8L-2 0Q4-4 1-14Q17-3 9 8Q0 14-10 8Z','#f68435',5,1.4,.02);
             pulso(i, '+' + pts, pts ? 'acierto' : 'aviso', pts / 3);
             tg.set(i, finalTag(p, txt, pts)); } });
         tg.place(); return P.every(p => p.done) || t >= 9; });
@@ -417,7 +420,10 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
       p.cool = .12; p.dip = 1; p.grace = 0;
       st.grada?.dar(i,p.ready?(p.step===3?'triunfo':'alegria'):'pena');
       if (p.ready) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
-        if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
+        if (s === 3) {
+          // Cuatro cuencos al cerrar la última estación, incluso si cambió de sitio.
+          G.FZ_HUELLA?.(st,i,p.st4[s],'M-14-8Q0 9 14-8L10 5L5 5L5 9L-5 9L-5 5L-10 5Z','#32b2fe',4,1.8,.06);
+           p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
         else if ((st.edicion==='g:cucharon') || p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
       else {
         // Un toque al borde solo interrumpe el gesto. Cuando se está
@@ -456,6 +462,8 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
           p.cue = cue;
           tg.set(i,tagH('drop',p.pts,` · ${p.step+1}/4${cue ? ' · '+cue : ''}`));
         }
+        tg.guia?.(i,p.stun>0 ? 1-p.stun/p.castigo : p.ready ? 1 : 1-Math.abs(proximo)/1.9,
+          p.stun>0 ? 0 : 1-.3/1.9,1,p.stun>0 || !fijado || p.cool>0);
         { const d = p.lad.userData.drip, q = (t * 1.3 + i * .37) % 1; d.position.y = -.12 - q * q * 1.4; d.scale.setScalar(q < .9 ? 1 : 0); }
         p.fx(t);
         if (p.cpu) {
@@ -770,7 +778,9 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
         // Una sola ventana para todos evita que el orden de lectura del mando decida el +2.
         if (round.hit.length === 1) round.primero = now;
         const g = now - round.primero <= ((st.edicion==='g:omikuji') ? 250 : 70) ? 2 : 1;
-        p.pts += g; C.sfx.hit(); st.grada?.dar(i,g>=3?'triunfo':'alegria'); mark(i, '+' + g, true);
+        p.pts += g; C.sfx.hit(); st.grada?.dar(i,g===2?'triunfo':'alegria'); mark(i, '+' + g, true);
+        // Tiras de fortuna sobre quien acertó antes.
+        if (g===2) G.FZ_HUELLA?.(st,i,p.mon,'M-7-15L7-15L7 12L0 7L-7 12ZM-4-9H4M-4-2H2Z','#fb3e52',3,1.7,.48);
         p.mon.userData.mood?.(g===2?'wow':'smile',.58);
         setTimeout(() => { if (st._fzGo) st.burst(new TH.Vector3(round.d.x, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280);
       } else {
@@ -843,6 +853,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
           if (round.hit.includes(i)) pulso(i, oni ? '¡Bien!' : 'Fallo', oni ? 'acierto' : 'aviso', 1);
           else if (performance.now() < p.readyAt) pulso(i, 'Antes', 'aviso', 0);
           else pulso(i, oni ? '¡Pulsa!' : 'Alto', oni ? 'toca' : 'aviso', 1 - t / show);
+          tg.guia?.(i,round.hit.includes(i) ? null : 1-t/show,0,1,!oni || performance.now()<p.readyAt);
         });
         tg.place(); return t > show;
       });

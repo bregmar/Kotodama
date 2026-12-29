@@ -462,6 +462,8 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           if (p.racha === 4 && !p.escudo) {
             p.escudo = true;
             p.tag.firstElementChild.style.boxShadow = '0 0 0 3px #64ffe9, 0 0 14px #2cb8b9';
+            // Cuatro escudos indican la protección contra el próximo fallo.
+            G.FZ_HUELLA?.(st,P.indexOf(p),p.mon,'M-13-9L0-13L13-9L10 3L0 13L-10 3ZM-6-3L0 3L7-6Z','#19dbb3',4,2.05,.36,0);
             st.burst(p.mon.position.clone(), ['#54fef0', '#ffe692'], 10, { spd: 2, size: .21 });
           }
           act(p.mon, 'cheer', .55);
@@ -523,6 +525,15 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
         const desvio = .18 * Math.max(0, 2 * u - 1);
         P.forEach((p, i) => {
           if (p.cpu && elapsed >= p.react) choose(i, p.pick);
+          // En la primera mitad se puede rectificar una vez. La señal
+          // individual se retira exactamente al bloquear esa posibilidad.
+          const cambiar=p.side!==-1 && !cerrado && !p.corregido && !p.stun && !graded;
+          if(cambiar!==p.rectifica){
+            p.rectifica=cambiar;
+            p.result.style.borderColor=cambiar ? '#76ffde' : '';
+            if(!graded && !p.stun && p.side!==-1)
+              p.result.textContent=(p.side ? 'Picante →' : '← Fideos')+(cambiar && !p.cpu && innerWidth>=760 ? ' · Ajusta' : '');
+          }
           p.mon.userData.lean=(p.mon.userData.lean||0)*Math.exp(-dt*8);
           if (p.side===-1 && !p.stun && !graded && u>.68 && !p.cpu && !p.aviso) {
             p.aviso=true;
@@ -760,6 +771,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         const mensaje = p.stun > 0 ? 'Golpe' : p.flash > 0 ? (p.paradaJusta ? '¡Réplica!' : '¡Parada!') : p.queue > 0 ? 'Tiro listo' : p.duck > 0 ? 'Cubierto' :
           p.hum && p.warn > 0 && p.dcd <= 0 ? '¡Cúbrete!' : p.hum && p.hold && lk >= 0 ? '¡Suelta!' : '';
         tg.set(i, '<b>' + p.sc + '</b>' + (mensaje ? ' · ' + mensaje : ''));
+        tg.guia?.(i,p.warn>0 || p.dcd>0 ? 1-p.dcd/1.45 : null,.98,1,p.dcd>0);
         tg.cara?.(i,S0.pl[i],p.stun>0?'susto':p.flash>0?p.paradaJusta?'triunfo':'alegria':
           p.hold||p.warn>0?'atento':'reposo');
       });
@@ -774,6 +786,8 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
             q.paradaJusta = q.duck + b.t - b.crossing * b.dur >= .77;
             if (q.paradaJusta) {
               q.rel = 0; q.dcd = Math.max(0, q.dcd - .32);
+              // El cristal señala una parada justa que habilita la réplica.
+              G.FZ_HUELLA?.(st,b.tgt,hit,'M-11 8V-2L0-14L11-2V8L0 3Z','#7dbbfc',6,1.84,0,-.28);
               st.burst(hit, ['#f9cf68', '#fff4d3'], 7, { spd: 2.1, size: .25 });
             }
             q.flash = 1; q.shield.visible = true; q.shield.scale.y = 1; q.shield.material.opacity = 1;

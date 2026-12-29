@@ -295,6 +295,8 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         const at = pos.clone(); at.z = 2; drop(ob);
         // Acumular tres rayos descarga medio segundo del siguiente bloqueo.
         st.grada?.dar(ob.i,ob.bad?'pena':p.carga===2?'triunfo':'alegria');
+        // Los tres rayos anuncian el escudo al completar la carga.
+        if (!ob.bad && p.carga===2) G.FZ_HUELLA?.(st,ob.i,at,'M1-16L10-16L3-3L12-3L-5 16L-2 3L-13 3Z','#47dfce',3,1.36,.2);
         if (ob.bad) { p.escudo=false;p.proximo=0; p.stun = p.carga >= 3 ? .5 : 1; if (!(st.edicion==='g:nubes') || p.carga < 3) p.pts = Math.max(0, p.pts - 1); p.carga = 0; C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
         else { p.carga = Math.min(3, (p.carga || 0) + 1); p.pts++; p.glow = 1; if (p.carga === 3 && !p.escudo) st.burst(at, ['#51eaca','#faf7b2'], 7, { spd: 2, size: .18 }); p.escudo=p.carga===3; zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
       });
@@ -311,6 +313,8 @@ MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en
         p.riesgo = !p.cpu && objs.some(o => o.on && o.i === i && o.bad &&
           o.lane === p.lane && o.o.position.z < 1.5 && (1.5 - o.o.position.z) < (8 + t * .25) * .48);
         mark(p,i);
+        // El borde cambia al habilitar la cola de entrada, también con escudo.
+        tg.guia?.(i,p.stun>0 ? 1-p.stun : null,.82,1,p.stun>=.18);
       });
       if (t >= labelTime) { tg.place(); labelTime = t + 1/30; }
       return t >= 25;
