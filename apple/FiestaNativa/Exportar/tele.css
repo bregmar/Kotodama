@@ -12,3 +12,7 @@ body.remoto .fz-gph span>b::before{content:"⏯︎";font-size:13px}
 body.remoto #kmdpz .kmd-b .kmd-g{display:none}
 /* En la tele no se toca la pantalla. */
 .ktv-on .fz-cs3d::after{display:none}
+/* La tienda completa cabe en la tele, con el botón de salir a la vista. */
+.ktv-on .tn-shop .fz-it .fz-ico .fz-ii{width:46px;height:46px}
+.ktv-on .tn-shop .fz-cabin{padding-top:18px;padding-bottom:10px;gap:6px}
+.ktv-on .tn-shop .fz-keeper{width:78px}

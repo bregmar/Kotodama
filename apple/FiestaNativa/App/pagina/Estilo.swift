@@ -110,6 +110,8 @@ final class Est { var p: [String: String] = [:], v: [String: String] = [:], fs: 
     switch k {
     case "margin", "padding": for (a, b) in zip(Est.lados, cuatro(v)) { p[k + "-" + a] = b }
     case "inset": for (a, b) in zip(Est.lados, cuatro(v)) { p[a] = b }
+    case "margin-inline-start", "padding-inline-start": p[String(k.dropLast(13)) + "-left"] = v
+    case "margin-inline-end", "padding-inline-end": p[String(k.dropLast(11)) + "-right"] = v
     case "margin-inline", "padding-inline": let a = corta(v, 32), q = String(k.dropLast(7)); if a.isEmpty { return }; p[q + "-left"] = a[0]; p[q + "-right"] = a.last!
     case "margin-block", "padding-block": let a = corta(v, 32), q = String(k.dropLast(6)); if a.isEmpty { return }; p[q + "-top"] = a[0]; p[q + "-bottom"] = a.last!
     case "inset-inline": let a = corta(v, 32); if a.isEmpty { return }; p["left"] = a[0]; p["right"] = a.last!
