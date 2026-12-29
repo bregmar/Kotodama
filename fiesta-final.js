@@ -579,7 +579,7 @@ const orbit = (st, c, R, y, destino, ms, actor) => {
     st.camP.set(c.x + Math.sin(a) * r, altura + (c.y + y - altura) * k, c.z + Math.cos(a) * r);
     st.camT.copy(st.camP);
     st.camAt.lerpVectors(mira, c, k);
-    if (actor) actor.rotation.y = a * .4;
+    if (actor) actor.rotation.y = a * .4 + (actor.userData.flyer ? .63 : 0);
   }, k => k * k * (3 - 2 * k));
 };
 
@@ -597,11 +597,13 @@ function posarDragon(m){
   if(!m.userData.flyer)return;
   m.userData.hold=true;
   m.userData.pedestal=true;
+  m.userData.cap=1;
+  m.scale.setScalar(.83);
   m.userData.snap?.(1/60);
 }
 // personajes del escenario (copias nuevas; las del tablero se quedan como estaban)
 const cast = async (S, ctx) => { if (ctx.mons) return ctx.mons; const mk = FK().makeMon; ctx.mons = [];
-  for (const p of S.pl) { let m = null; try { m = mk ? await mk(p.c, 1.4) : null; } catch (e) { console.warn('final mon', e); } if (!m) { m = new (T().Group)(); m.userData.h = 1.4; } m.userData.noFace = true; posarDragon(m); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); S.st.s.add(m); S.st.lk && S.st.lk.track && S.st.lk.track(m); ctx.mons.push(m); }
+  for (const p of S.pl) { let m = null; try { m = mk ? await mk(p.c, 1.4) : null; } catch (e) { console.warn('final mon', e); } if (!m) { m = new (T().Group)(); m.userData.h = 1.4; } m.userData.noFace = true; m.traverse(o => { if (o.isMesh) o.castShadow = true; }); S.st.s.add(m); posarDragon(m); S.st.lk && S.st.lk.track && S.st.lk.track(m); ctx.mons.push(m); }
   return ctx.mons; };
 const lineX = (n, i) => (i - (n - 1) / 2) * Math.min(2.6, 9 / Math.max(1, n - 1 || 1));
 
@@ -1115,7 +1117,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
     await st.tween(U.skip ? 50 : 520, k => {
       wm.position.y = wp.y + 1.4 * (1 - k);
-      wm.rotation.y = Math.atan2(1.2, 6.6) * .4 * k;
+      wm.rotation.y = (Math.atan2(1.2, 6.6) * .4 + (wm.userData.flyer ? .63 : 0)) * k;
     }, ease);
     ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3)); wm.userData.mood && wm.userData.mood('win', 6); { const lj = order[order.length - 1]; if (order.length > 2 && mons[lj] && mons[lj].userData.mood) setTimeout(() => mons[lj].userData.mood('sad', 2.5), 3200); }
     // fuegos artificiales en grande

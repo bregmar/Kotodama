@@ -29,6 +29,18 @@ for(let tramo=0;tramo<64;tramo++){
 }
 const {planoEstrella,retratoFinal}=new Function(
   fragmento('fiesta-final.js','function planoEstrella','// Partir de la posición real')+'return {planoEstrella,retratoFinal}')();
+const posarDragon=new Function(
+  fragmento('fiesta-final.js','function posarDragon','// personajes del escenario')+'return posarDragon')();
+const invitado=new T.Group(),dragon=new T.Group();
+const escena=new T.Scene();escena.add(invitado,dragon);
+let pasos=0;
+dragon.userData={flyer:true,snap(dt){assert.equal(dt,1/60);pasos++;}};
+posarDragon(invitado);
+posarDragon(dragon);
+assert.equal(pasos,1);
+assert.ok(dragon.userData.cap&&dragon.userData.hold&&dragon.userData.pedestal);
+assert.ok(dragon.scale.x===dragon.scale.y&&dragon.scale.y===dragon.scale.z&&dragon.scale.x<1);
+assert.ok(invitado.scale.x===1&&!invitado.userData.hold);
 const pie=new T.Vector3(0,1.8,0),actor={userData:{h:1.47}};
 let casos=0;
 for(const pj of ['samurai','neko','fenix','grulla','hakuryu'])for(const [w,h] of [[844,390],[390,844],[820,1180],[1180,820]]){
