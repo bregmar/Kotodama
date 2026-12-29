@@ -3,6 +3,7 @@ import UIKit
 
 final class Lienzo {
   struct Estado { var relleno: Any = UIColor.black.cgColor, trazo: Any = UIColor.black.cgColor, fuente = UIFont.systemFont(ofSize: 10), alinea = "start", base = "alphabetic", ancho: CGFloat = 1, sc: CGColor?, sb: CGFloat = 0, sx: CGFloat = 0, sy: CGFloat = 0 }
+  static var archivos: [Int: URL] = [:]; static func de(_ i: Int) -> Lienzo? { if let l = todos[i] { return l }; guard let f = archivos[i], let q = Dibujos.abre(f) else { return nil }; let l = Lienzo(q.width, q.height); l.g.saveGState(); l.g.scaleBy(x: 1, y: -1); l.g.draw(q, in: CGRect(x: 0, y: -l.h, width: l.w, height: l.h)); l.g.restoreGState(); todos[i] = l; return l }
   static var todos: [Int: Lienzo] = [:]; let w: Int, h: Int, g: CGContext; var e = Estado(), pila: [Estado] = [], camino = CGMutablePath()
   init(_ w: Int, _ h: Int) { self.w = max(1, min(4096, w)); self.h = max(1, min(4096, h)); g = CGContext(data: nil, width: self.w, height: self.h, bitsPerComponent: 8, bytesPerRow: self.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; g.translateBy(x: 0, y: CGFloat(self.h)); g.scaleBy(x: 1, y: -1); base0 = g.ctm }
   let base0: CGAffineTransform
@@ -25,7 +26,7 @@ final class Lienzo {
     else if let l = q as? Lienzo, let im = l.g.makeImage() { g.translateBy(x: 0, y: CGFloat(l.h)); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(x: 0, y: 0, width: l.w, height: l.h), byTiling: true) }; g.restoreGState() }
   private func estilo(_ a: ArraySlice<Any>) -> Any { let f = a.first!; if let s = f as? String, s != "g" && s != "p" { return Self.color(s) }
     if (f as? String) == "g" { let v = (a[a.startIndex + 1] as? [Any] ?? []).map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) } + [CGFloat](repeating: 0, count: 7), s = (a[a.startIndex + 2] as? [Any] ?? []).compactMap { $0 as? [Any] }.filter { $0.count > 1 }; let c = s.map { Self.color($0[1] as? String ?? "#000") } as CFArray, l = s.map { CGFloat(($0[0] as? NSNumber)?.doubleValue ?? 0) }; if let d = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: c, locations: l) { return Deg(v, d) } }
-    if (f as? String) == "p", let l = Self.todos[(a[a.startIndex + 1] as? NSNumber)?.intValue ?? 0] { return l }; return UIColor.black.cgColor }
+    if (f as? String) == "p", let l = Self.de((a[a.startIndex + 1] as? NSNumber)?.intValue ?? 0) { return l }; return UIColor.black.cgColor }
   private func texto(_ t: String, _ x: CGFloat, _ y: CGFloat, _ trazo: Bool, _ tope: CGFloat?) { let q = trazo ? e.trazo : e.relleno, c: UIColor = CFGetTypeID(q as CFTypeRef) == CGColor.typeID ? UIColor(cgColor: q as! CGColor) : .white; var at: [NSAttributedString.Key: Any] = [.font: e.fuente, .foregroundColor: c]; if trazo { at[.strokeColor] = c; at[.strokeWidth] = e.ancho / e.fuente.pointSize * 100 }
     let s = NSAttributedString(string: t, attributes: at), z = s.size(); var k: CGFloat = 1; if let m = tope, z.width > m { k = m / z.width }; let dx = e.alinea == "center" ? z.width * k / 2 : e.alinea == "right" || e.alinea == "end" ? z.width * k : 0; let dy = e.base == "middle" ? z.height / 2 : e.base == "top" || e.base == "hanging" ? 0 : e.base == "bottom" ? z.height : e.fuente.ascender
     sombra(true); UIGraphicsPushContext(g); g.saveGState(); g.translateBy(x: x - dx, y: y - dy); g.scaleBy(x: k, y: 1); s.draw(at: .zero); g.restoreGState(); UIGraphicsPopContext(); sombra(false) }
@@ -61,7 +62,7 @@ final class Lienzo {
       case 23, 29: g.concatenate(T().inverted()); if k == 23 && n >= 6 { g.concatenate(CGAffineTransform(a: f(0), b: f(1), c: f(2), d: f(3), tx: f(4), ty: f(5))) }
       case 24, 25: texto(s(0), f(1), f(2), k == 25, a.count > 3 ? f(3) : nil)
       case 26: g.setLineDash(phase: 0, lengths: a.isEmpty ? [] : (0..<a.count).map { f($0) })
-      case 27: if let l = Self.todos[Int(f(0))], var im = l.g.makeImage() { var d = CGRect(x: f(1), y: f(2), width: a.count >= 5 ? f(3) : CGFloat(l.w), height: a.count >= 5 ? f(4) : CGFloat(l.h)); if a.count >= 9 { if let c = im.cropping(to: CGRect(x: f(1), y: f(2), width: f(3), height: f(4))) { im = c }; d = CGRect(x: f(5), y: f(6), width: f(7), height: f(8)) }; usa { g.translateBy(x: d.minX, y: d.maxY); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(origin: .zero, size: d.size)) } }
+      case 27: if let l = Self.de(Int(f(0))), var im = l.g.makeImage() { var d = CGRect(x: f(1), y: f(2), width: a.count >= 5 ? f(3) : CGFloat(l.w), height: a.count >= 5 ? f(4) : CGFloat(l.h)); if a.count >= 9 { if let c = im.cropping(to: CGRect(x: f(1), y: f(2), width: f(3), height: f(4))) { im = c }; d = CGRect(x: f(5), y: f(6), width: f(7), height: f(8)) }; usa { g.translateBy(x: d.minX, y: d.maxY); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(origin: .zero, size: d.size)) } }
       case 28: camino.addArc(tangent1End: p(0), tangent2End: p(2), radius: f(4), transform: T())
       case 40: e.relleno = estilo(a)
       case 41: e.trazo = estilo(a)

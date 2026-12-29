@@ -37,3 +37,15 @@ pasa() { f="$1"; t=$(mktemp -d); sips -s format png "$f" --out "$t/a.png" > /dev
 ls "$D"/modelos/*.webp 2>/dev/null | xargs -P 4 -I{} bash -c 'pasa {}'
 ls "$D" "$D/modelos" | wc -l
 [ "$D/modelos/cocido.bin" -nt fiesta-anim.js ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/cocina.js -- "$PWD/$D" "$PWD/$D/modelos/cocido.bin"
+
+# la interfaz: todas las hojas de estilo en su orden y las imágenes originales
+python3 - "$D" <<'P'
+import re,sys
+t=open('fiesta-japon.html').read(); r=[]
+for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http)([^":?]+)[^"]*">',t,re.S): r.append(m.group(1) or open(m.group(2)).read())
+open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
+P
+mkdir -p "$D/ui/img" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+# tvOS no siempre abre WebP: pasan a HEIC con transparencia
+heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
+find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {}; du -sh "$D/ui"; find "$D/ui" -name '*.webp' | wc -l
