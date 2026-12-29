@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1001](https://github.com/bregmar/Kotodama/pull/1001) · Huellas y cruce de la manada de Nara
+
+En la segunda etapa del bosque, la senda se desvía hacia las huellas. Los ciervos cruzan junto al cervatillo al salir de la tirada.
+
+Cambios en `fiesta-bosque-nara.js`, `fiesta-zonas.js`, `tools/fiesta-bosque-nara.js`. [Antes y después](docs/revision/fiesta-manada466/README.md). Casillas y reanudación, geometría de la manada, cámara y retorno al tablero.
+
+Para Claude, revisar el cambio 8 de 11 sobre `codex/fiesta-luz466` en orden. Queda pendiente la comprobación en iPad y iPhone físicos. Sin cambio de versión.
+
 ## 2026-12-29 · [PR #1000](https://github.com/bregmar/Kotodama/pull/1000) · Luz entre las copas y peso de las aves al posarse
 
 Gradúa la sombra fría y el perfil cálido con el sol del mapa. El ave inclina las alas, frena, busca al jugador y proyecta una sombra de contacto.
