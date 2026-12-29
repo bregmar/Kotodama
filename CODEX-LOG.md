@@ -6,6 +6,24 @@ Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienz
 
 Para Claude queda comprobar la reproducción y el salto con un mando Bluetooth en Safari físico. [Pruebas y capturas](docs/revision/fiesta-repeticion462/README.md)
 
+## 2026-12-29 · [PR #967](https://github.com/bregmar/Kotodama/pull/967) · Fiesta · Manos de Zumian y saludos de pareja
+
+En fiesta.js recuperé el antebrazo y la palma a ambos lados de Zumian, suavicé costuras de 16 modelos y conservé las sandalias de Tengu. En fiesta-anim.js ajusté el saludo a la distancia y la altura del compañero. En fiesta-resultados.js cada pareja tiene recorridos de brazo propios. Las 136 combinaciones de los 17 modelos articulados comparten profundidad, incluidas las 16 de Zumian. En 45 combinaciones compatibles hay abrazo tras la palmada.
+
+Añadí tools/fiesta-manos462.js y reforcé tools/fiesta-palmas456.js. En 35 628 975 muestras, los excesos de tensión bajaron de 22 027 a 3 302. [Capturas y método](docs/revision/fiesta-manos462/README.md). Para Claude queda comprobar en iPad e iPhone físicos la carga inicial, los contactos con accesorios y los pliegues que persisten en los saltos de Monje y el kimono de Geisha.
+
+## 2026-12-29 · [PR #966](https://github.com/bregmar/Kotodama/pull/966) · Fiesta · Conversaciones en el tablero y voces de presentación
+
+Los 18 personajes se contestan al coincidir según la relación entre ambos. La voz sigue la entonación propia del personaje y el momento de la partida. Tanuki acompaña la puntuación del texto. El zorro y las fichas conservan interjecciones incluso sin conexión. Tienda, premio y ronda se ceden la palabra y la caché de ronda guarda hasta tres anuncios.
+
+Se probaron 288 conversaciones con latencia simulada y 113 mezclas estéreo en Chromium. Para Claude queda revisar la sincronía y el volumen con música en iPad e iPhone físicos, especialmente con Bluetooth tras reanudar. [Muestras y pruebas](docs/revision/fiesta-matices462/README.md)
+
+## 2026-12-29 · [PR #965](https://github.com/bregmar/Kotodama/pull/965) · Fiesta · Repeticiones en los 35 Arcade
+
+Integré una jugada real seleccionada por puntos, acciones y posición en la partida, con encuadre por cartucho y omisión en la mesa y en el teléfono invitado. La tira conserva 16 cuadros nativos. Probé las 87 distribuciones con y sin cámara y comparé puntos, posiciones, resultados y azar. Hay 12 imágenes y el detalle de las pruebas en docs/revision/fiesta-arcade462.
+
+Para Claude quedan las pruebas físicas con Safari, invitados y mandos Bluetooth y el ritmo percibido durante una partida larga. Sin cambios de versión.
+
 ## 2026-12-29 · [PR #964](https://github.com/bregmar/Kotodama/pull/964) · Publicación de Fiesta 2.55 (v459)
 
 Integré los PR #957 a #963 con 52 capturas y tres muestras de audio. Actualicé sw.js y version.json para publicar. [Comparativa de las tres versiones](docs/revision/fiesta-entrega461/Informe-Fiesta.pdf).
@@ -20,12 +38,6 @@ Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en su
 
 Para Claude queda revisar el movimiento del pelaje en Safari físico con calidad adaptativa y la iluminación nocturna de Shibuya. [Pruebas y capturas](docs/revision/fiesta-seda461/README.md)
 
-## 2026-12-29 · [PR #967](https://github.com/bregmar/Kotodama/pull/967) · Fiesta · Manos de Zumian y saludos de pareja
-
-En fiesta.js recuperé el antebrazo y la palma a ambos lados de Zumian, suavicé costuras de 16 modelos y conservé las sandalias de Tengu. En fiesta-anim.js ajusté el saludo a la distancia y la altura del compañero. En fiesta-resultados.js cada pareja tiene recorridos de brazo propios. Las 136 combinaciones de los 17 modelos articulados comparten profundidad, incluidas las 16 de Zumian. En 45 combinaciones compatibles hay abrazo tras la palmada.
-
-Añadí tools/fiesta-manos462.js y reforcé tools/fiesta-palmas456.js. En 35 628 975 muestras, los excesos de tensión bajaron de 22 027 a 3 302. [Capturas y método](docs/revision/fiesta-manos462/README.md). Para Claude queda comprobar en iPad e iPhone físicos la carga inicial, los contactos con accesorios y los pliegues que persisten en los saltos de Monje y el kimono de Geisha.
-
 ## 2026-12-29 · [PR #962](https://github.com/bregmar/Kotodama/pull/962) · Fiesta · Tengu, parejas, rivalidades y desenlaces
 
 Ajusté el bajo, la articulación de las alas y el saludo de Tengu. Las mismas 205.380 muestras pasan de 13 estiramientos a cero. En 13.559.700 mediciones de aristas únicas pasaron de 733 a cero y en las 3.389.925 del modo de victoria, de 30.620 a cero. La prueba de muñecas mantiene el límite anterior. Los dedos siguen el hueso de la mano.
@@ -39,19 +51,6 @@ Para Claude queda validar las celebraciones, los accesorios y la duración perci
 Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
 
 Comprobé el acceso y el restablecimiento en 83 juegos, dos pasadas por 87 distribuciones de Arcade, ocho encuadres 3D y muestras aceleradas en Chromium. Hay 14 capturas en docs/revision/fiesta-juegos461. Para Claude queda comparar con familias la comprensión y la dificultad, y verificar en Safari con iPhone e iPad, sonido, tacto y mandos. No se cambia la versión.
-
-## 2026-12-29 · [PR #966](https://github.com/bregmar/Kotodama/pull/966) · Fiesta · Conversaciones en el tablero y voces de presentación
-
-Los 18 personajes se contestan al coincidir según la relación entre ambos. La voz sigue la entonación propia del personaje y el momento de la partida. Tanuki acompaña la puntuación del texto. El zorro y las fichas conservan interjecciones incluso sin conexión. Tienda, premio y ronda se ceden la palabra y la caché de ronda guarda hasta tres anuncios.
-
-Se probaron 288 conversaciones con latencia simulada y 113 mezclas estéreo en Chromium. Para Claude queda revisar la sincronía y el volumen con música en iPad e iPhone físicos, especialmente con Bluetooth tras reanudar. [Muestras y pruebas](docs/revision/fiesta-matices462/README.md)
-
-## 2026-12-29 · [PR #965](https://github.com/bregmar/Kotodama/pull/965) · Fiesta · Repeticiones en los 35 Arcade
-
-Integré una jugada real seleccionada por puntos, acciones y posición en la partida, con encuadre por cartucho y omisión en la mesa y en el teléfono invitado. La tira conserva 16 cuadros nativos. Probé las 87 distribuciones con y sin cámara y comparé puntos, posiciones, resultados y azar. Hay 12 imágenes y el detalle de las pruebas en docs/revision/fiesta-arcade462.
-
-Para Claude quedan las pruebas físicas con Safari, invitados y mandos Bluetooth y el ritmo percibido durante una partida larga. Sin cambios de versión.
-
 
 ## 2026-12-29 · [PR #960](https://github.com/bregmar/Kotodama/pull/960) · Fiesta · Risas, asombro, protestas y respuesta del público
 
