@@ -2069,6 +2069,7 @@ class Stage {
     this.fx.length = activos;
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
     // Mantener reloj, mezclador y transiciones, sin dibujar el fondo oculto.
+    if (!this.free && this.viajeActivo?.isConnected) { try { mixStep(now); } catch (e) { loopErr(e); } return; }
     if (this.panelPodio) {
       if (this.panelPodio.isConnected) {
         try { mixStep(now); } catch (e) { loopErr(e); }
@@ -3445,7 +3446,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   o0.rotation.x = base; o0.userData.gaze = 0;
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot} pasos</b>${origenDado ? '<small>'+esc(origenDado)+'</small>' : ''}`, nd === 3 ? 1850 : 1650, 'nb');
   // Los dados comprados, múltiples o lentos conservan su resultado exacto.
-  const don = nd0 === 1 && S?.st === st && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_CUENTOS?.usar(p,'dado') || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot) || G.FZ_CUENTOS?.bono?.(S,i,'dado',tot,true));
+  const don = nd0 === 1 && S?.st === st && !G.FZ_SECRETOS?.sustituye(S) && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_CUENTOS?.usar(p,'dado') || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot) || G.FZ_CUENTOS?.bono?.(S,i,'dado',tot,true));
   if (don) {
     num.userData.set(tot + don.extra);
     hud();
@@ -4637,7 +4638,7 @@ const turnOf = async (i) => {
   const partida=S;
   // El circuito no invierte su sentido. La reversa individual se conserva
   // hasta el siguiente turno en tierra.
-  const giro=!G.FZ_SORA?.activo(S,i)&&G.FZ_REVES?.empezar(S,i);
+  const giro=!G.FZ_SORA?.activo(S,i)&&!G.FZ_SECRETOS?.sustituye(S)&&G.FZ_REVES?.empezar(S,i);
   try{
     if(giro){
       S.cur=S.who=i;hud();
@@ -4673,10 +4674,28 @@ const jugarTurno = async (i) => {
     return;
   }
   if(S?.pl[i]!==p)return;
-  const nd = await useItem(i); if (S?.pl[i]!==p) return;
+  const viaje=G.FZ_SECRETOS;
+  const previo=await viaje?.turno(mecA(),i,0,true);
+  if(S?.pl[i]!==p)return;
+  const entreRaices=viaje?.sustituye(S);
+  const nd = entreRaices ? 1 : await useItem(i); if (S?.pl[i]!==p) return;
   const resultado = await rollDice(i, nd);
   const {num}=resultado;
   let n=resultado.n;
+  if(S?.pl[i]!==p||!num)return;
+  viaje?.recordar(S,i,resultado.tirada??n);
+  const efecto=previo||await viaje?.turno(mecA(),i,n);
+  if(S?.pl[i]!==p)return;
+  if(efecto?.sustituye){
+    // La ruta en miniatura conserva la casilla y los objetos del parque.
+    const restos=num.userData.dice;
+    num.userData.dice=null;
+    num.userData.off();
+    if(restos)await diceAway(restos);
+    if(S?.pl[i]===p){S.fastCpu=false;placeAll();}
+    return;
+  }
+  if(efecto?.pasos){n+=efecto.pasos;num.userData.set(n);}
   if (S?.pl[i]===p && num && G.FZ_PASAJES?.espejo?.(S)) {
     // Sólo se duplica lo que salió en los dados. Kohi, el pincel y los
     // demás efectos conservan sus pasos y condiciones de activación.
@@ -4986,7 +5005,7 @@ const host = async (lines, at) => {
 };
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
-  L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. ${G.FZ_VIAJES?.frase(S)||'Fíjate en las estrellas y en las pistas del camino.'}`, act: 'wave' });
+  L.push({ t: `¡Soy <b>Tanuki</b>! Cada mapa esconde sorpresas. ${G.FZ_SECRETOS?.pista(S)||G.FZ_VIAJES?.frase(S)||'Fíjate en las estrellas y en las pistas del camino.'}`, act: 'wave' });
   if(G.FZ_COLOR?.tablero(S)){
     L[0].t='¡Soy <b>Tanuki</b>! El primer sello deja el jardín gris. Pasa por zonas grises para devolverles el color. <b>Quien más pinte gana otro sello.</b>';
     L.push({t:'Cuando vuelva el color, la próxima compra empieza otro jardín. Si queda a medias, <b>tras el último minijuego</b> también premiamos al que más pintó. En empate, ¡un sello por persona!',act:'wave'});
@@ -5074,6 +5093,10 @@ const play = async () => {
     if (S.round === S.rounds - 2 && S.rounds >= 4) await host([`¡Quedan solo <b>3 turnos</b>! Desde ahora, si caes en la <b>misma casilla</b> que otro jugador… ¡hay <b>BATALLA</b>! El que gane se lleva 10 fichas.`], S.pts[S.shrineAt].clone()); }
     if (S!==actual) return;
     if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (S!==actual) return; hud(); } // lo que pasa en el mapa al empezar la ronda
+    if(!mid && G.FZ_SECRETOS){
+      await G.FZ_SECRETOS.ronda(mecA());
+      if(S!==actual)return;
+    }
     if (!mid && B.id==='kinkakuji') {
       await G.FZ_PASAJES?.rondaLago?.(mecA());
       if(S!==actual)return;
@@ -6024,7 +6047,7 @@ const final = async () => {
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
 const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
-const leave = () => { if (!S) return; G.FZ_MANDO?.anotar?.(S,null,2); G.FZ_LEYENDAS?.limpiar?.(S); soltarMini(S.st); G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
+const leave = () => { if (!S) return; G.FZ_MANDO?.anotar?.(S,null,2); G.FZ_LEYENDAS?.limpiar?.(S); G.FZ_SECRETOS?.cerrar(S); soltarMini(S.st); G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
