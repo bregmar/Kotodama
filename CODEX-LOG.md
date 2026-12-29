@@ -124,6 +124,12 @@ Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobr
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
 
+## 2026-12-29 · [PR #906](https://github.com/bregmar/Kotodama/pull/906) · Fiesta · Treinta minijuegos originales de píxeles para el salón de Shibuya
+
+Se crean 30 juegos y 32 fichas contando las tres modalidades de palas. Hay duelos de naves, rocas que se dividen y retos de precisión, movimiento y memoria. Incluye guías con demostración, paso fijo, pausa y resultados. Se activa con el PR del mapa de Shibuya.
+
+Se probaron 246 partidas en Node, 160 aperturas en cinco formatos y 32 partidas aceleradas en Chromium. Se documentan el catálogo y las reseñas consultadas. Falta jugar en familia para evaluar las curvas de dificultad. Es multijugador local.
+
 ## 2026-12-29 · [PR #897](https://github.com/bregmar/Kotodama/pull/897) · Fiesta · Dar vida al desfile y a las cinco fiestas nocturnas
 
 El guía de los cien espíritus ve la distancia al primer aro de las dos rutas. Hay seis siluetas y acertijos de faroles, una firma sobre las tiras de deseos y una celebración si el grupo encadena ambos asaltos del guardián. Kogane muestra cuánto queda tras comprar y avisa si se toca la reserva.
