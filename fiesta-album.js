@@ -6,10 +6,27 @@
     if (!s.album || !Array.isArray(s.album.origen)) s.album = {origen:[]};
     return s.album;
   }
+  // Una marca de la mesa, no del perfil. No contamos rondas omitidas,
+  // compañeros que se separan ni empates como triunfos consecutivos.
+  function marca(s,ganadores) {
+    if(!s?.st || s.test || !s.pl.every(p=>p.sx) || !ganadores.length || !ganadores.every(i=>s.pl[i]))return;
+    const a=datos(s);
+    if(!a||a.serie?.r===s.round)return;
+    const anterior=a.serie;
+    const n=s.pl.map((_,i)=>ganadores.includes(i)?
+      1+(anterior?.r===s.round-1?(anterior.n?.[i]||0):0):0);
+    a.serie={r:s.round,n};
+    const max=Math.max(...n);
+    if(max<2 || max<=(a.record?.n||1))return;
+    const [i,j,h]=ganadores.filter(i=>n[i]===max);
+    a.record={i,j,h,r:s.round,n:max};
+    G.FZ_REACT?.aplauso?.(s,'record',i);
+  }
   function puestos(s) {
     const a = datos(s);
     if (!a) return;
     const r = Math.min(s.round, s.rounds);
+    const previa=a.subida;
     s.pl.forEach((p,i)=>{
       const lugar=1+s.pl.filter(q=>q.lan>p.lan || (q.lan===p.lan && q.f>p.f)).length;
       const antes=a.origen[i];
@@ -17,6 +34,8 @@
       else if (antes.lugar-lugar>(a.subida?.valor||0))
         a.subida={i,r,desde:antes.r,antes:antes.lugar,lugar,valor:antes.lugar-lugar};
     });
+    if(a.subida!==previa && (a.subida.lugar===1 || a.subida.valor>=2))
+      G.FZ_REACT?.aplauso?.(s,'remontada',a.subida.i);
   }
   function reto(s, id, orden) {
     const a=datos(s), puntos=orden?.sc;
@@ -32,14 +51,17 @@
       seleccionar(s,id,orden[0],false);
       return;
     }
+    marca(s,[orden[0]]);
     // Se compara la diferencia relativa, sin confundir los milisegundos de una carrera con puntos.
-    const tiempo=(id==='carritos' && x>=55000 && y>=55000) ||
-      (id==='caballitos' && x<=0 && y<=0 && x>-60000 && y>-60000);
+    const tiempo=!s.st?.neo && ((id==='carritos' && x>=55000 && y>=55000) ||
+      (id==='caballitos' && x<=0 && y<=0 && x>-60000 && y>-60000));
     const diferencia=margen/(tiempo?Math.max(1,id==='carritos'?100000-y:-y):Math.max(1,Math.abs(x),Math.abs(y)));
     const mejor=!a.ajustada||diferencia<a.ajustada.diferencia;
     seleccionar(s,id,orden[0],mejor);
-    if(mejor)
+    if(mejor){
       a.ajustada={i:orden[0],j:orden[1],r:s.round,id,diferencia,ms:tiempo?margen:0};
+      if(s.st?.neo)a.ajustada.arcade=true;
+    }
   }
   const anecdotas={
     equipo:['¡Menudo equipo!',1], empate:['¡Como dos gotas de agua!',2],
@@ -47,6 +69,7 @@
   };
   function travesura(s,i,tipo,j,h,l) {
     const a=datos(s), nivel=anecdotas[tipo]?.[1];
+    if(tipo==='solo'||tipo==='equipo')marca(s,[i,j,h].filter(Number.isInteger));
     if(nivel&&tipo!=='zorro')instante(s,i,anecdotas[tipo][0],tipo==='vuelo'?980:510);
     if(a && nivel && nivel>(a.risa?.nivel||0)) a.risa={i,j,h,l,r:s.round,tipo,nivel};
   }
@@ -59,12 +82,15 @@
     }
     const u=a.subida, f=a.ajustada, b=a.risa;
     if(u) foto('salto',u,'La gran remontada', 'Del '+u.antes+'.º al '+u.lugar+'.º puesto');
-    if(f && G.FZ_MINI?.[f.id]) foto('meta',f,'La victoria más ajustada',
-      G.FZ_MINI[f.id].n+(f.ms?' · '+f.ms+' ms':''));
+    const arcade=f && G.FZ_ARCADE?.lista?.find(m=>m.id===f.id);
+    const juego=f && (f.arcade?arcade:G.FZ_MINI?.[f.id]||arcade);
+    if(juego) foto('meta',f,'La victoria más ajustada',
+      juego.n+(f.ms?' · '+f.ms+' ms':''));
     if(b && Object.prototype.hasOwnProperty.call(anecdotas,b.tipo))foto(b.tipo,b,anecdotas[b.tipo][0],{
       zorro:'La visita más traviesa',vuelo:'Un atajo entre destellos',solo:'Victoria en solitario',
       empate:'Compartieron el primer puesto',equipo:'Ganaron juntos'
     }[b.tipo]);
+    if(a.record)foto('racha',a.record,'Récord de la partida',a.record.n+' rondas seguidas ganando');
     // Un mismo lugar puede haberlo descubierto toda la familia en rondas distintas.
     for(const ev of Array.isArray(a.lugares)?a.lugares:[]) {
       if(ev?.bi===s.bi && Object.prototype.hasOwnProperty.call(lugares,ev.id))
@@ -78,14 +104,45 @@
     if(l)foto('campeon',l,'Rivalidad legendaria',l.ganador==null?'Insignia compartida':'Insignia de '+(s.pl[l.ganador]?.name||'la noche'));
     return recuerdos;
   }
+  // Tanuki elige momentos reales y conserva el orden del resto de las postales.
+  // Incluso sin grabación, al reanudar se puede hojear la partida completa.
+  function edicion(s,guion,postales){
+    const serie=[...guion,...postales], portada=[];
+    for(const tipos of [['meta','revancha','racha','solo','equipo'],['salto'],
+        ['zorro','empate','vuelo','instante'],['racha','amistad','campeon']]){
+      const foto=tipos.map(k=>serie.find(f=>f.k===k&&!portada.includes(f))).find(Boolean);
+      if(foto)portada.push(foto);
+    }
+    if(!portada.length && !serie.length){
+      const pasos=Math.max(...s.pl.map(p=>p.sx?.steps||0));
+      if(pasos>0)portada.push({k:'paseo',elenco:s.pl.map((_,i)=>i).filter(i=>s.pl[i].sx?.steps===pasos),
+        r:s.rounds,titulo:'La gran caminata',detalle:pasos+' casillas recorridas'});
+    }
+    return portada.concat(serie.filter(f=>!portada.includes(f)));
+  }
+  const comentarios={
+    salto:'¡Y eso que venía desde atrás!',meta:'¡Por un pelo! Casi se me cae el sombrero.',
+    empate:'¡Hasta yo tuve que contar dos veces!',racha:'¡Y otra más! He perdido la cuenta.',
+    equipo:'¡Así se hace, en equipo!',solo:'¡Ni todos juntos pudieron pararte!',
+    zorro:'¿Alguien ha visto mi monedero?',vuelo:'¡Desde ahí se veía mi casa!',
+    revancha:'Sabía que volverías a intentarlo.',amistad:'¡La próxima quiero ir con vosotros!',
+    campeon:'Creo que esto pide una revancha.',instante:'¡Menos mal que saqué la cámara!',
+    paseo:'¡Mañana me pongo las sandalias nuevas!'
+  };
   function mostrar(s,contenedor,retrato){
     if(!activo())return;
-    const guion=lista(s), serie=[...(postales.get(s.st)||[]),...guion], botonFin=contenedor.querySelector('#ok');
+    const guion=lista(s), serie=edicion(s,guion,postales.get(s.st)||[]), botonFin=contenedor.querySelector('#ok');
     if(!serie.length||!botonFin)return;
     const album=document.createElement('section');
-    album.className='fza-libro';album.setAttribute('aria-label','Álbum familiar');
+    album.className='fza-libro';album.setAttribute('aria-label','Álbum de Tanuki');
     album.innerHTML='<div class="fza-hoja"></div><div class="fza-pie"><span></span><button type="button">Siguiente recuerdo</button></div>';
     const hoja=album.firstElementChild, boton=album.querySelector('button');
+    const franja=document.createElement('header');
+    franja.className='fza-tanuki';
+    franja.innerHTML='<img src="img/fiesta/pj-cut/tanuki-luz.webp" alt=""><div><b>Álbum de Tanuki</b><span></span></div><i aria-hidden="true">旅</i>';
+    franja.firstChild.onerror=()=>{franja.firstChild.hidden=true;};
+    hoja.before(franja);
+    hoja.setAttribute('aria-live','polite');
     let pagina=0;
     function pintar(){
       medallas.forEach((b,j)=>b.setAttribute('aria-current',String(j===pagina)));
@@ -93,7 +150,9 @@
         const b=medallas[pagina];tira.scrollLeft=b.offsetLeft-(tira.clientWidth-b.offsetWidth)/2;
       }
       const f=serie[pagina], p=f.elenco.map(i=>s.pl[i]);
+      franja.querySelector('span').textContent=comentarios[f.k]||'¡Encontramos un rincón secreto!';
       hoja.dataset.tema=f.k;
+      hoja.style.setProperty('--fza-tinta',insignia(f.k)[1]);
       hoja.innerHTML='<div class="fza-figuras"></div><div class="fza-texto"><small></small><strong></strong><span></span><b></b></div>';
       const figuras=hoja.firstElementChild;
       if(f.src){
@@ -105,7 +164,12 @@
         figuras.append(img);
       }
       const nombres=p.map(j=>j.name);
-      const lineas=['Álbum familiar · Ronda '+f.r, f.titulo,f.detalle,f.k==='meta'?nombres.join(' frente a '):unir(nombres)];
+      if(f.k==='salto' && s.album?.subida){
+        const sello=document.createElement('em');
+        sello.textContent='+'+s.album.subida.valor;
+        sello.className='fza-subida';figuras.append(sello);
+      }
+      const lineas=[(G.FZ_BOARDS?.[s.bi]?.city||'Fiesta')+' · Ronda '+f.r, f.titulo,f.detalle,f.k==='meta'?nombres.join(' frente a '):unir(nombres)];
       Array.from(hoja.lastElementChild.children).forEach((e,i)=>e.textContent=lineas[i]);
       album.querySelector('.fza-pie span').textContent=(pagina+1)+' de '+serie.length;
       boton.textContent=serie.length===1?'Volver a ver':pagina===serie.length-1?'Inicio':'Siguiente';
@@ -134,8 +198,8 @@
       const tema=hoja.dataset.tema;
       K.VOZ?.dialogo?.(['salto','meta','zorro','equipo'].includes(tema)?tema:'otra',album,true)?.catch(()=>{});
     };
-    pintar();
     botonFin.before(album);
+    pintar();
     if(cine()&&guion.length){
       const ver=document.createElement('button');
       ver.type='button';ver.textContent='Ver película';ver.className='fza-ver';
@@ -175,6 +239,7 @@
     if(visitas.some(v=>v.i===i && v.id===id && v.bi===s.bi))return;
     const primera=!visitas.some(v=>v.id===id);
     visitas.push({i,id,r:s.round,bi:s.bi});
+    if(primera)G.FZ_REACT?.aplauso?.(s,'especial',i);
     if(primera){grabar(s,id,i);instante(s,i,lugares[id][0],620);}
   }
   // Tres tiras y, durante una llegada, una candidata en memoria. Cada una
@@ -370,6 +435,7 @@
     };
   }
   const emblemas={
+    racha:['連','#ffcb6b'], paseo:['歩','#83e6cc'],
     ballena:['鯨','#86d6ff'],gatos:['猫','#ffc787'],tinta:['墨','#efcb92'],tambor:['鼓','#ff9785'],
     kohi:['火','#ffb799'],sui:['水','#7cedde'],mugi:['麦','#f9d366'],
     espejo:['鏡','#62e7de'],floracion:['桜','#ffafd5'],mercado:['市','#66dbcf'],nocturno:['月','#bdb0ff'],

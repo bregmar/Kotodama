@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #PENDIENTE](https://github.com/bregmar/Kotodama/pull/PENDIENTE) · Fiesta · El álbum de Tanuki y las rachas de la partida
+
+Tanuki destaca en el álbum la jugada ajustada, la remontada y la anécdota del grupo. La racha conserva el orden de las plazas al cambiar de pareja o reanudar. Revisé la navegación táctil en cuatro vistas y el tratamiento de empates, Arcade y partidas sin grabaciones.
+
+Para Claude queda comprobar en iPad el mando y los casos sin conexión. [Pruebas y capturas](docs/revision/fiesta-recuerdos461/README.md)
+
 ## 2026-12-29 · [PR #956](https://github.com/bregmar/Kotodama/pull/956) · Publicación de Fiesta 2.54 (v458)
 
 Integré #950, #951, #952, #953, #954 y #955. Actualicé version.json y sw.js para publicar. Los retratos reaccionan en 83 minijuegos convencionales y 35 Arcade. Hay nuevas respuestas de voz, cambios en los diez paisajes y en la actuación de los personajes, menos recursos simultáneos en el podio móvil y medición local opcional en Pausa → Estabilidad. Hay 50 capturas y tres muestras de audio en docs/revision. La portada del RPG queda fuera.

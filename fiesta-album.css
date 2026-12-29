@@ -230,3 +230,27 @@
  66%{transform:translateY(1%)}85%{transform:translateY(-3%) rotate(3deg)}
 }
 @keyframes fza-respeto{45%{transform:translateY(5%) rotate(7deg)}}
+
+/* La viñeta de Tanuki encabeza el cuaderno, sin abrir otra pantalla. */
+.fza-tanuki{position:relative;display:flex;align-items:center;gap:10px;padding:9px 12px 9px 7px;color:#47253b;text-align:left;background:repeating-linear-gradient(92deg,#bd803412 0 1px,transparent 2px 7px),linear-gradient(100deg,#ffd77c,#fff5ce 70%,#ffdf91);border-bottom:3px double #a64d2b;min-height:52px}
+.fza-tanuki img{flex:none;width:64px;height:64px;object-fit:contain;margin:-6px 0;filter:drop-shadow(0 3px 2px #56241547)}
+.fza-tanuki div{flex:1;line-height:1.15;min-width:0}
+.fza-tanuki b{display:block;font:900 clamp(19px,2.5vw,24px)/1.1 'Baloo 2',system-ui,sans-serif;letter-spacing:-.02em}
+.fza-tanuki span{display:block;font:650 clamp(13px,1.75vw,15px)/1.25 system-ui;margin-top:3px}
+.fza-tanuki i{font:900 23px/1 serif;color:#b73929;border:2px solid;border-radius:7px;padding:5px;transform:rotate(9deg);box-shadow:0 0 0 2px #ffeab4,0 0 0 3px #c43d2a}
+.fza-libro .fza-figuras{position:relative;align-items:center}
+.fza-libro .fza-subida{position:absolute;right:-4px;bottom:2px;font:900 17px/1 system-ui;color:#431e44;background:#ffe099;border-radius:20px;box-shadow:0 2px 0 #a14729;padding:4px 9px}
+.fza-hoja[data-tema=racha]{background:linear-gradient(120deg,#ad4039,#6a2037 47%,#321e47)}
+.fza-libro .fza-texto{gap:4px;text-align:left}
+.fza-libro .fza-texto small{color:var(--fza-tinta);text-shadow:0 1px #260c26}
+.fza-libro .fza-pie{padding:7px 9px}
+.fza-libro .fza-pie button,.fza-libro .fza-indice button{min-height:44px}
+.fza-libro .fza-indice button[aria-current=true]{box-shadow:inset 0 -4px 0 var(--sello)}
+@media(max-width:480px){.fza-tanuki i{display:none}.fza-tanuki img{width:53px;height:57px}.fza-libro .fza-pie{display:grid;grid-template-columns:1fr 1fr}.fza-libro .fza-pie span{text-align:center}.fza-libro .fza-pie button{padding:3px;font-size:13px}.fza-libro .fza-pie button:only-of-type{grid-column:auto}}
+@media(prefers-reduced-motion:no-preference){.fza-tanuki img{animation:fza-saludo .82s both}.fza-libro .fza-subida{animation:fza-saludo .6s .2s both}}
+.fza-figuras:has(.fza-subida) img:first-child{width:100%;height:100%}
+@media(max-width:480px){
+ .fza-libro .fza-pie:not(:has(.fza-ver)){display:flex;justify-content:space-evenly;flex-wrap:nowrap}
+ .fza-libro .fza-pie:not(:has(.fza-ver)) span{padding:0 3px}
+ .fza-libro .fza-pie:not(:has(.fza-ver)) button{flex:1}
+}

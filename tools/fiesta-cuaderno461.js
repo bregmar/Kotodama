@@ -1,0 +1,30 @@
+// node tools/fiesta-cuaderno461.js
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const eventos=[], G={FZ_MINI:{uno:{n:'Prueba'}},FZ_ARCADE:{lista:[{id:'uno',n:'Faroles'}]},
+  FZ_REACT:{aplauso:(s,k,i)=>eventos.push([s.round,k,i])}};
+const src=fs.readFileSync('fiesta-album.js','utf8');
+new Function('K','localStorage',src.replace('G.FZ_ALBUM={','G.FZ_ALBUM={edicion,'))({games:G},{});
+const A=G.FZ_ALBUM, s={st:{},bi:1,rounds:25,pl:[1,2,3,4].map(f=>({f,lan:0,name:'Privado',sx:{steps:f}}))};
+s.round=1;
+const jugar=(r,t)=>{s.round=r;A.reto(s,'uno',Object.assign([0,1,2,3],{sc:[10,t,4,3]}));};
+assert.equal(A.edicion(s,[],[])[0].detalle,'4 casillas recorridas');
+A.puestos(s);jugar(1,6);jugar(1,6);assert(!s.album.record);
+jugar(2,5);assert.equal(s.album.record.n,2);
+s.pl[0].f=8;A.puestos(s);A.puestos(s);
+jugar(3,10);jugar(4,5);
+s.album=JSON.parse(JSON.stringify(s.album));
+s.st.neo={};jugar(5,9);
+assert.equal(s.album.record.n,2);
+assert.equal(A.lista(s).find(f=>f.k==='meta').detalle,'Faroles');
+A.travesura(s,2,'zorro');
+assert.deepEqual(A.edicion(s,A.lista(s),[]).map(f=>f.k),['meta','salto','zorro','racha']);
+assert.deepEqual(eventos,[[2,'record',0],[2,'remontada',0]]);
+s.round=7;A.travesura(s,0,'equipo',1);
+s.round=8;A.travesura(s,0,'equipo',1);
+s.round=9;A.travesura(s,0,'equipo',1);
+assert.deepEqual(A.lista(s).find(f=>f.k==='racha').elenco,[0,1]);
+assert.equal(s.album.record.n,3);
+for(let n=10;n<=25;n++)jugar(n,4);
+assert(!JSON.stringify(s.album).includes('Privado'));
+assert(JSON.stringify(s.album).length<600);
+console.log('Racha real, empates, equipos, remontada, reanudación, paseo y Arcade correctos.');
