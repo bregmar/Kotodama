@@ -6,6 +6,7 @@ final class Lienzo {
   static var todos: [Int: Lienzo] = [:]; let w: Int, h: Int, g: CGContext; var e = Estado(), pila: [Estado] = [], camino = CGMutablePath()
   init(_ w: Int, _ h: Int) { self.w = max(1, min(4096, w)); self.h = max(1, min(4096, h)); g = CGContext(data: nil, width: self.w, height: self.h, bitsPerComponent: 8, bytesPerRow: self.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; g.translateBy(x: 0, y: CGFloat(self.h)); g.scaleBy(x: 1, y: -1); base0 = g.ctm }
   let base0: CGAffineTransform
+  func imagen(_ i: CGImage) { g.saveGState(); g.concatenate(g.ctm.inverted()); g.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); g.restoreGState() }
   static var colores: [String: CGColor] = [:]; static let nombres: [String: String] = ["white": "#fff", "black": "#000", "red": "#f00", "gold": "#ffd700", "transparent": "#0000", "none": "#0000", "orange": "#ffa500", "yellow": "#ff0", "green": "#008000", "blue": "#00f", "gray": "#808080", "pink": "#ffc0cb"]
   static func color(_ s: String) -> CGColor { if let c = colores[s] { return c }; var t = s.trimmingCharacters(in: .whitespaces).lowercased(); t = nombres[t] ?? t; var r: CGFloat = 0, v: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
     if t.hasPrefix("#") { var x = String(t.dropFirst()); if x.count < 6 { x = x.map { "\($0)\($0)" }.joined() }; if x.count == 6 { x += "ff" }; let n = UInt64(x, radix: 16) ?? 255; r = CGFloat(n >> 24 & 255) / 255; v = CGFloat(n >> 16 & 255) / 255; b = CGFloat(n >> 8 & 255) / 255; a = CGFloat(n & 255) / 255 }
