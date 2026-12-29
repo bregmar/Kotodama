@@ -52,6 +52,12 @@ Activé la selección y los controles de Arcade para invitados, el cambio de lie
 
 Queda probar WebRTC en la red familiar, reconexión física y Safari.
 
+## 2026-12-29 · [PR #954](https://github.com/bregmar/Kotodama/pull/954) · Fiesta · Gestos del reparto y reacciones entre vecinos
+
+Añadí una respuesta individual para los 18 jugadores al cobrar, perder fichas, comprar y recibir sellos. La espera recuerda las parejas y los duelos. Tanuki anticipa el recorrido con la mirada y Hakuryū acompaña a otros con los bigotes. Corregí el apoyo de Tengu, probé el cierre bilateral a 30, 60 y 120 Hz y comparé dos parejas con la versión 2.53 en Chromium.
+
+Pendiente revisar en una partida larga con sonido en iPhone y iPad físicos. En Tengu quedan estiramientos localizados durante el puñetazo, el salto y la caída.
+
 ## 2026-12-29 · [PR #941](https://github.com/bregmar/Kotodama/pull/941) · Fiesta · Guiños completos y expresiones que acompañan a la voz
 
 Revisé las expresiones de los 17 perfiles, el parpadeo y la reacción a la voz de Tanuki y Hakuryū. Probé tres frecuencias de actualización y el ajuste de movimiento reducido. Tengu tiene una expresión asimétrica de consternación al perder y Fénix conserva su mirada simétrica. Ajusté la cobertura del párpado para que no asome el blanco del ojo junto a la sien.

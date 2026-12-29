@@ -1603,8 +1603,8 @@
               WT[4] = intensidad * recibo.sorpresa;
               WT[1] = .66 * recibo.risa;
               WT[2] = .78 * recibo.pena;
-              WT[3] = 0;
-              WT[0] = .11 * recibo.pena;
+              WT[3] = recibo.decision || 0;
+              WT[0] = Math.max(.11 * recibo.pena,recibo.parpado || 0);
             }
             if (d.mouth) {
               WT[5] = intensidad * recibo.sonrisa;
@@ -1617,8 +1617,9 @@
               WT[1] = recibo.risa;
               // Tras la sorpresa hay una breve contracción antes de
               // volver a mirar la ficha. Conserva el ritmo de parpadeo.
-              WT[0] = .45 * recibo.pena * recibo.sorpresa;
+              WT[0] = Math.max(.45 * recibo.pena * recibo.sorpresa,recibo.parpado || 0);
               WT[2] = .94 * recibo.pena;
+              WT[3] = recibo.decision || 0;
             }
             if (d.mouth) {
               WT[5] = .95 * recibo.sonrisa;
@@ -1980,6 +1981,9 @@
           // Unir ambos cierres sin sobrepasar la piel ni sumar deformaciones.
           const pausaPodio=dinamica && consuelo;
           if(pausaPodio && !CL)bl=Math.max(bl,consuelo.cerrar||0);
+          // Cerrar simultáneamente al soltar una ficha, incluso en Tengu.
+          // La ceja de duda sólo vuelve a leerse al abrir los ojos.
+          if(recibo?.propio && recibo.pierde && !CL)bl=Math.max(bl,recibo.parpado||0);
           const lid = suave ? W[0] + bl * (1 - W[0]) : Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
           const punta=suave && animar && animar(dt,cur,recibo,triunfo,alegria,mirada,
