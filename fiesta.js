@@ -1932,12 +1932,16 @@ const hud = () => {
     const medal = $('.fz-place', card);
     medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
     hudValue($('.seal u', card), p.lan); hudValue($('.coins u', card), p.f);
-    const key = p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
+    // También cambian los premios sin hueco de inventario. Reutilizar el
+    // mismo dibujo mientras dure el premio, incluso al actualizar fichas.
+    const feria=G.FZ_FERIA?.insignia(S,p)||'';
+    const tinta=p.tintaEscudo?'Protección ante una roja':p.tintaPaso?'Pincel · +'+p.tintaPaso+' al dado normal':'';
+    const key = feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
       bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
         (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
-        (G.FZ_FERIA?.insignia(S,p) || '') +
+        feria + (tinta?'<s class="fz-don" title="'+esc(tinta)+'"><svg viewBox="0 0 32 32"><path fill="#fff3bd" d="M8 19L23 3Q29 -1 30 5L15 23Z"/><path fill="#4ae9da" d="M7 19Q13 17 15 24Q13 32 1 30Q5 27 7 19"/></svg></s>':'') +
         (G.FZ_SENDAS?.ficha(p) || '') +
         (G.FZ_DESPERTAR?.ficha?.(S,i) || '') +
         (p.escudoFarol ? '<s class="fz-don" title="'+(p.escudoFarol==='shishi'?'Amparo contra un remolino':'Amparo contra una roja o el zorro')+'"><svg viewBox="0 0 32 32"><path fill="#ffd95e" d="M8 4h16v4H8zM8 24h16v4H8zM7 9h18q7 7 0 14H7Q0 16 7 9"/><path fill="#be3e39" d="M13 10h6v12h-6z"/></svg></s>' : '');
@@ -3581,9 +3585,9 @@ const useItem = async (i) => {
       const meta = feedB() ? 'Galletas' : 'Sello';
       detalle = `<div class="fz-reparto"><b><i class="fzq-coin"></i> ${p.f} fichas</b><span>${meta} · ${oferta.guardar}</span></div>`;
       if(oferta.enlace) detalle += '<small>Ganaste un minijuego. Hoy el envío es gratis.</small>';
-      if(oferta.pase) detalle += '<small>Ganaste un minijuego. Tienes un descuento de un solo uso.</small>';
+      if(oferta.pase) detalle += '<small>Ganaste un minijuego. '+(oferta.ultima?'Última ocasión para usar tu descuento.':'Tienes un descuento de un solo uso.')+'</small>';
       for(const o of ofertas) {
-        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>De ${o.nd} a ${6*o.nd} pasos · Te quedan ${o.quedan}</small>`);
+        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>De ${o.nd} a ${6*o.nd} pasos · Saldo ${o.quedan}</small><small class="fz-reserva"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16"><path fill="none" stroke="#8af1bd" stroke-width="3" stroke-linecap="round" d="M2 8l4 4 8-9"/></svg>${meta} + ${o.quedan-o.guardar} libres</small>`);
       }
     }
     const titulo = oferta?.enlace || (oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?');
@@ -3598,7 +3602,8 @@ const useItem = async (i) => {
   }
   if (comprar) {
     const vigente = S===partida && G.FZ_ECONOMIA.dados(S,p).find(o=>o.nd===comprar.nd);
-    if (!vigente || vigente.coste!==comprar.coste || vigente.quedan!==comprar.quedan) return 1;
+    if (!vigente || vigente.coste!==comprar.coste || vigente.quedan!==comprar.quedan ||
+       vigente.guardar!==comprar.guardar || !!vigente.pase!==!!comprar.pase || vigente.enlace!==comprar.enlace) return 1;
     p.f -= comprar.coste;
     p.sx.spent += comprar.coste;
     if(comprar.pase) p.paseUsado=true;
