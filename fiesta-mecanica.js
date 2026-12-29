@@ -1157,6 +1157,7 @@ MEC.defs.yasaka = {
     if (st.dead) return;
     if (!suave()) st.burst(boca, ['#ffffff','#e8f4ff','#c8e6ff'],32,{spd:8,size:.7,life:880,g:0});
     await card(A, '咆哮', '¡RUGIDO DEL LEÓN!', 'El viento empuja cuesta abajo a los de arriba', '#7f9488', 1500, 'viento');
+    G.FZ_SECRETOS?.evento(S,'yasaka',S.round);
     const hit = S.pl.map((p, i) => i).filter(i => { const n = S.nodes[S.pl[i].pos]; return (n.y || 0) >= X.half && S.pl[i].pos !== S.shrineAt && !/torii/.test(n.zone || '') && !n.cost; });
     if (!hit.length) { await A.banner(`<b>Nadie estaba arriba</b><small>¡Se salvaron todos!</small>`, 1300); return; }
     for (const i of hit) { const p = S.pl[i]; A.focus(i, 6, 8); A.act(p.obj, 'fall', 1.6); for (let k = 0; k < 2 && p.hist.length; k++) { p.pos = p.hist.pop(); await A.hopTo(i, p.pos, k === 1); } A.placeAll(); }
