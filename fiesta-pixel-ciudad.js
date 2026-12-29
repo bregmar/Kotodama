@@ -254,6 +254,18 @@ function capa(s){
         letra(x,y,s.marks?.[j]&&n.k==='fox'?'S':signos[n.k]||'?',n.k==='vs'?9:13,oro?noche:blanco,oro?limon:noche);
         r(x-6,y-8,5,1,blanco);r(x+5,y+6,3,1,aro);
       }
+      if(G.FZ_SENDAS_SECRETAS?.pixel(s,j)){
+        const a=x-k-2,b=y-k+(quieto?0:Math.round(1.6*Math.sin(2*t+j)));
+        if(mapa){r(a,b,6,4,noche);r(a+1,b+1,4,2,limon);}
+        else{
+          // Billete de último tren con perforaciones y banda iluminada.
+          r(a-8,b-6,17,12,noche);r(a-7,b-5,15,10,limon);r(a-6,b-4,13,8,coral);
+          r(a-5,b-3,10,2,blanco);r(a-5,b+1,6,2,uva);
+          for(let h=-4;h<=4;h+=2)r(a+3,b+h,1,1,noche);
+          r(a-7,b-1,2,2,noche);r(a+6,b-1,2,2,noche);
+          r(a+8,b-6,5,1,aqua);r(a+10,b-8,1,5,blanco);
+        }
+      }
       if(paga(j)&&!mapa){
         o(x+11,y-11,7,7,noche);o(x+11,y-11,6,6,dorado);letra(x+11,y-11,n.cost,8,noche,limon);
       }

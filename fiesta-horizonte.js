@@ -232,7 +232,8 @@ function ballena(a,ruta=false){
   const chispas=brillos(a,cielo,125,0xffefa1);
   // Tres capas de nubes de algodón, con luz rosada que nace bajo cada lóbulo.
   // Una única geometría de color, sin transparencias ni sombras de cada nube.
-  for(let j=0;j<38;j++){
+  const mar=ruta&&a.marNubes;
+  if(!mar)for(let j=0;j<38;j++){
     const x=sin(j*17.29)*23,z=-28+(j%13)*2.05,y=-5.5+1.76*cos(j*2.797);
     const luz=j%3?0xffe6ca:0xffd7df;
     nubes.add('sph',x,y-.61,z,8.7,2.59,4.52,j%3?0xfbb3be:0xd9b2dd);
@@ -243,7 +244,8 @@ function ballena(a,ruta=false){
     }
     if(j%3===1)tierra.add('ico1',x,-7+.3*sin(j),z,5.7,3.7,6.6,0xdd85a7);
   }
-  a.lote(cielo,tierra);const algodon=a.lote(cielo,nubes,true);
+  if(!mar)a.lote(cielo,tierra);
+  const algodon=mar?mar(cielo):a.lote(cielo,nubes,true);
   // El rocío de Sora se separa en cuatro arcos y se afina en la punta.
   // Los cuatro bordes nacen en el eje de la cola. Tiras continuas
   // sin solapes entre cajas ni parpadeo al ladear la cámara.

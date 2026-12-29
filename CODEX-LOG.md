@@ -1,5 +1,85 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #993](https://github.com/bregmar/Kotodama/pull/993) · Publicación de Kotodama 3.2
+
+La entrega reúne los PR #984 a #992 en una sola actualización de Fiesta. `version.json` y `sw.js` pasan a v462. Las cinco excursiones, Miyajima, Sora y las tres transformaciones están en la [guía de los diez secretos](docs/revision/fiesta-32/README.md) con sus condiciones de entrada y comparativas. No reaplicar esas ramas por separado. La portada #252 permanece fuera.
+
+Pasaron los 215 guiones de Fiesta en la rama de publicación, con 1.080 recorridos de las nuevas zonas, 504 circuitos de Sora y 320 simulaciones del tablero de 25 rondas con 800 reanudaciones. Prueba de actualización local en Chromium con los dos controladores reales de 3.1 y 3.2. Al cortar la conexión antes de la activación se seguía recibiendo el catálogo de 3.1. Tras activarse v462, se leyeron sin conexión los 299 archivos de código y estilos, la página de entrada con la versión nueva y las muestras de datos locales y caché multimedia.
+
+**Para Claude.** Pendiente medir en Safari físico con audio, mando y tacto. Priorizar dos visitantes simultáneos en Miyajima, cambios de turno en el Fuji y 25 rondas en Nara y Kinkaku-ji. La guía distingue la duración posible de los secretos de la frecuencia real con la que se descubren.
+
+## 2026-12-29 · [PR #992](https://github.com/bregmar/Kotodama/pull/992) · Casillas de colección en el lago, el jardín de plata y Shibuya Arcade
+
+- `fiesta-sendas-secretas.js`, `fiesta.js` e `index.html` añaden paradas de colección sobre los caminos del tablero. Visitar dos distintas en rondas diferentes da tres fichas por jugador y transformación. Se conserva el progreso al reanudar y se retiran las figuras al terminar.
+- `fiesta-color.js` y `fiesta-pixel-ciudad.js` integran la floración de los lirios y los billetes de neón. En Kinkaku-ji se despliegan abanicos dorados.
+- `tools/fiesta-sendas465.js` verifica la recompensa, la exclusión de sellos, la reanudación y la liberación de recursos. La guía de revisión recoge los pasos de integración para Claude.
+
+Pasaron 72 comprobaciones de las paradas y se revisaron los tres paisajes en Chromium a 1180 × 820 y 390 × 844. Se ejecutaron los 215 guiones de Fiesta durante esta ronda, incluidas 320 partidas simuladas de 25 rondas del tablero base. [Comparativa visual](docs/revision/fiesta-sendas465/README.md).
+
+Para Claude. Integrar después de #991. Las tres transformaciones conservan el mapa original y añaden sus propias paradas. Para comparar sin colecciones se puede usar `localStorage.kFzEstaciones='0'`. Queda verificar la memoria de Safari y 25 rondas con mando, tacto y sonido en iPhone y iPad físicos.
+
+## 2026-12-29 · [PR #991](https://github.com/bregmar/Kotodama/pull/991) · El correo de las grullas en las catorce losas de Sora
+
+- `fiesta-cielo.js` y `fiesta-horizonte.js` dan continuidad al mar de nubes y añaden santuarios, cerezos, viento, pétalos y la grulla mensajera. Se separa a la ballena de la puerta.
+- `fiesta-sora.js` permite escoger entre conservar un regalo y enviarlo a cambio de dos o tres fichas. Cada expedición admite hasta dos obsequios o envíos en total. Permanecen las catorce losas y la entrada de siete rondas.
+- `tools/fiesta-cielo465.js` comprueba los paisajes, las dos calidades y el correo.
+
+Pasaron los 504 circuitos de Sora y seis casos del correo, incluidos mochila llena, pausa del viaje, salida y CPU. Se revisaron el encuadre y el regreso al tablero en Chromium. [Comparativa visual](docs/revision/fiesta-nubes465/README.md).
+
+Para Claude. Integrar después de #990. Se puede aislar la escena con `localStorage.kFzRutaCielo='0'` sin perder la ruta. Queda validar los cambios de turno entre tierra y nubes con mando en iPad.
+
+## 2026-12-29 · [PR #990](https://github.com/bregmar/Kotodama/pull/990) · Miyajima en tres turnos, dos caminos y un altar frente al mar
+
+- `fiesta-miyajima.js` divide el embarque, la exploración y la vuelta por el torii. Itsukushima concede tres fichas y Daishō-in rebaja cinco el sello. Se renuevan las crestas del mar de Seto, la espuma, arces, pasarelas y flores.
+- `fiesta.js` muestra la estancia en la isla, reanuda la fase y evita duelos o intercambios de posición con quien sigue de viaje.
+- `tools/fiesta-isla465.js` comprueba cierre, reanudación y compras.
+
+Pasaron 15 viajes de regresión y 36 casos de entrada y reanudación. Se comprobaron en Chromium el regreso y las dos decisiones. Las capturas preceden al último ajuste de la grulla, las hojas y el horizonte. [Comparativa visual](docs/revision/fiesta-isla465/README.md).
+
+Para Claude. Integrar tras #989. El viaje respeta las rondas restantes y conserva su ancla en Asakusa. Se mantiene `kFzIsla`. Queda comprobar en Safari físico el cambio entre dos visitantes.
+
+## 2026-12-29 · [PR #989](https://github.com/bregmar/Kotodama/pull/989) · Cinco mundos secretos de doce casillas con turnos y paisajes 3D
+
+- `fiesta-zonas.js`, `fiesta-secretos.js`, `fiesta-secretos.css`, `fiesta.js` e `index.html` integran tres tiradas por persona, dos opciones por etapa, seguimiento de cámara, botón táctil y restauración del tablero.
+- `fiesta-bosque-nara.js`, `fiesta-bosque-yasaka.js`, `fiesta-bosque-katsuoji.js`, `fiesta-bosque-kasuga.js` y `fiesta-bosque-jizo.js` incorporan los ciervos, el teatro, la aldea, el puente y la carpa. Arte en código y modelo de ciervo del propio parque.
+- `tools/fiesta-zonas465.js` y `tools/fiesta-bosque-*.js` cubren recorridos y recursos.
+
+Se simularon 1.080 expediciones y 8.640 turnos con guardado. Se revisaron los cinco mundos en Chromium a 1180×820 y 390×844, y Nara a 820×1180 con la tirada interactiva. El juego conserva la visita breve si solo queda una ronda. [Comparativa visual](docs/revision/fiesta-zonas465/README.md).
+
+Para Claude. Integrar después de #988. Los viajes ilustrados que ya se habían iniciado aún se pueden terminar. Para aislar los nuevos paisajes, usar `localStorage.kFzZonas="0"`. Falta validar Safari en dispositivos físicos con sonido y mandos.
+
+## 2026-12-29 · [PR #988](https://github.com/bregmar/Kotodama/pull/988) · El invierno de las mil bufandas en Zōjō-ji
+
+Al abrigar tres jizō distintos, la próxima ronda descubre el trineo. Elegid entre sumar pasos o entregar bufandas para obtener fichas y más impulso en la siguiente bajada. Las entregas de todos visten la carpa que sobrevuela la Torre de Tokio en la última bajada. Dura hasta tres rondas.
+
+Se comprobaron las 4.096 secuencias de entregas con cuatro jugadores, 49.152 decisiones, 12 turnos con reanudación y 84 cuadros en dos calidades. [Comparativas y controles](docs/revision/fiesta-zojoji464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
+[Guía de integración conjunta para Claude](docs/revision/fiesta-viajes464/README.md). Pasaron los 206 guiones de Fiesta. Queda la validación física.
+
+## 2026-12-29 · [PR #987](https://github.com/bregmar/Kotodama/pull/987) · El río de las constelaciones en Kasuga
+
+Al encender tres linternas distintas se abre en la siguiente ronda un puente que dura hasta tres rondas. Se puede sumar dos o tres pasos a la tirada o encender el farol inferior para recibir un dado doble. La bolsa llena, las visitas repetidas y la última ronda dan fichas en su lugar. La luna señala el amanecer.
+
+Se comprobaron 18 tiradas, 24 turnos con recuperación, 84 cuadros, bolsa llena y liberación de la capa estática con y sin ahorro. [Comparativas y controles](docs/revision/fiesta-kasuga464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
+## 2026-12-29 · [PR #986](https://github.com/bregmar/Kotodama/pull/986) · Las siete caras del deseo en Katsuō-ji
+
+En la ronda posterior al primer derrumbe de la torre, abre la aldea de madera. Se puede elegir entre un cofre, un impulso hacia el templo y continuar sin pintar. Cada visita completa uno o varios ojos. Al completar siete, los darumas se inclinan y todos salen. El número de ojos se adapta a las rondas disponibles y al tamaño de la mesa.
+
+Se comprobaron 72 mesas de dos a cuatro jugadores, 207 cuadros, cierre, bolsa llena y premios de la última ronda. [Comparativas y controles](docs/revision/fiesta-katsuoji464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
+## 2026-12-29 · [PR #985](https://github.com/bregmar/Kotodama/pull/985) · El teatro dentro del león de Yasaka
+
+En la ronda del segundo rugido, las sombras recuerdan el último dado de cada jugador. Antes de tirar, elegid si mantener el decorado o girarlo para cambiar qué palanca concede pasos y cuál fichas. El siguiente jugador se encuentra el escenario que dejó el anterior. Dura hasta tres rondas.
+
+Se probaron los 19 perfiles de sombra, 144 combinaciones de premios y 1.140 cuadros. El dado anterior no incluye pasos de bonificación. [Comparativas y controles](docs/revision/fiesta-yasaka464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
+## 2026-12-29 · [PR #984](https://github.com/bregmar/Kotodama/pull/984) · A la altura del rocío en Nara
+
+Entre todos entregad tres galletas. En la siguiente ronda el grupo se encoge y juega entre las raíces durante tres rondas o hasta el final. La posición del parque, las galletas que aún se llevan, la reversa pendiente y los objetos se conservan. El dado mueve al escarabajo o permite recoger rocío. Se muestra el premio del último salto antes de elegir.
+
+Se probaron 5.652 recorridos y 441 cuadros. El director compartido conserva los datos en el guardado normal y libera el lienzo al salir. Con `localStorage.kFzSecretos="0"` se puede desactivar. [Comparativas y controles](docs/revision/fiesta-nara464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama contiene el director común y conserva v461.
+
 ## 2026-12-29 · [PR #983](https://github.com/bregmar/Kotodama/pull/983) · Publicación de Kotodama 3.1
 
 La entrega reúne #970 a #982 en la caché v461. La [guía y capturas](docs/revision/fiesta-integracion463/README.md) detallan los trece cambios verificados juntos. No volver a aplicarlos por separado. La portada del RPG de #252 permanece fuera. Pasaron los 200 guiones de Fiesta y la revisión de las 285 referencias de código y estilos.

@@ -12,13 +12,112 @@ const grupo=(p,...args)=>poner(p,new THREE.Group(),...args);
 const lote=(p,b,luz=false)=>poner(p,b.mesh({cast:false,mat:luz?new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}):null}));
 const suave=k=>k*k*(3-2*k);
 const estaciones=new WeakMap();
-function nube(b,x,y,z,k=1){
-  b.add('sph',x,y-.29*k,z,3.23*k,.84*k,1.66*k,0xc1bcf6);
-  for(let j=-2;j<=2;j++){
-    const h=(1.4-.32*Math.abs(j)+.17*sin(3.6*j+x))*k;
-    b.add('sph',x+j*.46*k,y,z+.081*k*cos(j),1.2*k,h,1.33*k,0xffe7da)
-     .add('sph',x+j*.46*k,y+.118*k,z+.13*k,1.12*k,h*.83,1.23*k,0xfff9e9);
+// La seda de cada nube es una superficie continua. Los mismos vértices
+// dibujan la sombra del borde, la cresta cálida y los rizos de la copa.
+function relieve(filas,columnas,muestra){
+  const xyz=[],rgb=[],ind=[],c=new THREE.Color();
+  for(let i=0;i<=filas;i++)for(let j=0;j<=columnas;j++){
+    xyz.push(...muestra(i,j,c));rgb.push(c.r,c.g,c.b);
+    if(!i||!j)continue;
+    const a=i*(columnas+1)+j,b=a-columnas-1;
+    ind.push(b-1,a-1,a,b-1,a,b);
   }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  g.setIndex(ind);
+  return g;
+}
+function nube(b,x,y,z,k=1){
+  const perfil=[[0,-.67,0x8d80c5],[.67,-.58,0xafa1df],[.91,-.34,0xd3b6ed],
+    [.997,-.1,0xffc0bd],[1,0,0xffe0be],[.943,.17,0xfff6d9],
+    [.76,.25,0xfff3df],[.54,.35,0xffdac6],[.39,.46,0xfff0d9],[0,.52,0xfff9ed]];
+  const g=relieve(perfil.length-1,38,(i,j,c)=>{
+    const [r,h,col]=perfil[i],a=j*PI/19;
+    const surco=sin(5*a+x)+.57*sin(8*a+z)+.34*sin(11*a);
+    const l=r*(1+surco*.047),p=i>3?.073:.044;
+    c.set(col).multiplyScalar(1+surco*.052-.095*cos(a));
+    return [l*cos(a)*1.87+.24*h,h+p*surco*r,l*sin(a)*1.28];
+  });
+  b.addG(g,x,y,z,0,null,k);
+}
+// Lejos del camino, un solo mar ondulado. Los colores están horneados
+// en la malla indexada y el movimiento es de toda la capa, sin filtros.
+function marNubes(cielo,ahorro){
+  const raiz=grupo(cielo),m=ahorro?48:74,n=ahorro?78:112;
+  const matices=[0x7765b8,0xb792d7,0xeeafcf,0xffd2b3,0xfff2ce,0xfffcf7].map(v=>new THREE.Color(v));
+  function altura(x,z){
+    const a=.7*sin(.43*x+.21*z)+.64*cos(.81*z-.21*x)+.31*sin(1.03*x+.48*z);
+    const b=.31*sin(1.9*x+.73*z)+.22*cos(2*z-.36*x);
+    return a+b+.071*sin(3.49*z+2.1*x);
+  }
+  const g=relieve(m,n,(i,j,c)=>{
+    const x=68*j/n-34,z=46*i/m-34,h=altura(x,z),pendiente=altura(x+.38,z-.33)-h;
+    const u=Math.min(4.999,Math.max(0,2.37+h*1.43+pendiente*.83)),l=Math.floor(u);
+    c.copy(matices[l]).lerp(matices[l+1],u-l);
+    return [x,-5.2+h-.07*Math.min(z,0),z];
+  });
+  const mar=poner(raiz,new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})));
+  mar.name='Mar de nubes';
+  return raiz;
+}
+// Cinco pétalos, con muesca en la punta. Se usan como emblema del puerto,
+// en los racimos y en la corriente que acompaña a Sora.
+function flor(){
+  const pos=[];
+  for(let k=0;k<5;k++){
+    const a=k*PI*.4;
+    const puntos=[[-.17,.26],[-.39,.64],[-.27,.98],[0,.87],[.27,.98],[.39,.64],[.17,.26]];
+    const girar=([x,y])=>[x*cos(a)-y*sin(a),y*cos(a)+x*sin(a),-.09*(y-.56)**2];
+    for(let j=0;j<puntos.length-1;j++)pos.push(0,0,-.064,...girar(puntos[j+1]),...girar(puntos[j]));
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  return g;
+}
+function cerezo(b,flor,x,y,z,k,semilla,ahorro){
+  const p=(a,h,l=0)=>[x+a*k,y+h*k,z+l*k];
+  const ramita=(a,b1,r)=>b.seg(a,b1,r*k,0,0x592e55);
+  ramita(p(0,-.41),p(-.24,.91),.154);
+  ramita(p(-.24,.91),p(.28,1.68),.107);
+  const paleta=[0xb73673,0xec4e7b,0xf47895,0xffb1ba,0xffd2cd,0xffeed6];
+  for(let j=0;j<6;j++){
+    const lado=j%2?-1:1,r=1.65-.35*(j>>1),
+      h=.92+(j>>1)*.51+.23*(j%2),l=.45*sin(semilla+j*9);
+    const n=p(lado*r,h+.39,l);
+    ramita(p(j>2?.19:-.21,j>2?1.5:.85),p(lado*r*.72,h,l),.07);
+    ramita(p(lado*r*.72,h,l),n,.045);
+    const racimo=relieve(5,17,(a,i,c)=>{
+      const t=i*PI*2/17,r=sin(PI*a/5)*(1+.16*cos(t*5+j)+.093*sin(t*8+semilla));
+      c.set(paleta[a]).multiplyScalar(.91+.13*cos(5*t+j));
+      return [r*cos(t)*.99,a*.19-.38+.09*r*sin(t*3),r*sin(t)*.81];
+    });
+    b.addG(racimo,...n,0,null,k);
+    for(let m=0;m<(ahorro?3:6);m++){
+      const a=m*2.4+j,brote=.13+.14*(1+sin(a*7))*.5;
+      b.add(flor,n[0]+.74*cos(a)*k,n[1]+(.15+.27*sin(a))*k,n[2]+.67*k,
+        brote*k,brote*k,brote*k,paleta[3+(m+j)%3],.24*sin(a),-.32,a);
+    }
+  }
+}
+function santuario(b,x,y,z,pisos){
+  b.add('box',x,y-.11,z,3.16,.31,2.9,tinta);
+  for(let j=0;j<pisos;j++){
+    const w=2.54-j*.32,h=y+j*1.19;
+    b.add('box',x,h+.54,z,w,.99,w*.9,0xffdc9d);
+    for(let m=-2;m<=2;m++){
+      for(const d of [-1,1])b.add('box',x+d*w*.5,h+.54,z+m*w*.224,.108,1,.092,0xb82c49);
+      b.add('box',x+m*w/4,h+.54,z+w*.46,.105,1,.14,0xc33049)
+       .add('box',x+m*w/4,h+.26,z+w*.565,.07,.52,.071,0xdf2540);
+    }
+    b.add('box',x,h+.23,z+w*.563,w+.25,.09,.1,0xe23353)
+     .add('box',x,h+.5,z+w*.563,w+.25,.065,.1,oro)
+     .add('box',x,h+.91,z,w+.25,.18,w,0xa71c43);
+    G.FZ_FX2.roof(b,x,h+.97,z,w+1.42,w+1.42,.61,
+      {col:0x2d4268,trim:0x50809a,soffit:0x8d2745,lift:.32,tile:.29,t1:j===pisos-1?1:.57});
+  }
+  const h=y+pisos*1.19+.39;
+  b.add('cone',x,h+.57,z,.151,1.23,.151,oro);
+  for(let i=0;i<6;i++)b.add('cyl12',x,h+.19+i*.12,z,.43-i*.052,.06,.43-i*.052,oro);
 }
 function portico(b,x,y,z,k){
   for(const d of [-1,1]){
@@ -96,7 +195,8 @@ function portal(S,datos){
   }
   st.upd.push(mover);estaciones.set(S,actualizar);actualizar(datos);
 }
-function camino(s,casillas,T){
+function camino(s,casillas,T,ahorro){
+  const sakura=flor();
   const ruta=[],b=B(),luz=B(),flores=B(),cielo=B();
   const n=casillas.length-1;
   for(let j=0;j<=n;j++){
@@ -111,7 +211,7 @@ function camino(s,casillas,T){
      .add('cyl12',x,y-.035,z,2.22,.06,2.22,co);
     luz.add('cyl12',x,y+.002,z,1.91,.024,1.91,marfil)
        .add('cyl12',x,y+.019,z,1.82,.027,1.82,co);
-    nube(cielo,x,y-.83,z,.73+.055*cos(j));
+    nube(cielo,x,y-.703,z,.81+.055*cos(j));
     if(t==='fichas'){
       b.add('cyl12',x,y+.071,z,1.25,.082,1.25,oro)
        .add('cyl12',x,y+.12,z,1.057,.045,1.057,0xf39924)
@@ -124,10 +224,7 @@ function camino(s,casillas,T){
        .add('box',x,y+.21,z,.16,.03,.88,oro);
       for(const d of [-1,1])b.add('tor',x+d*.19,y+.26,z,.47,.32,.36,marfil,0,0,d*.38);
     }else{
-      for(let m=0;m<5;m++){
-        const u=m*PI*.4;
-        luz.add('sph',x+.37*sin(u),y+.087,z+.37*cos(u),.48,.063,.63,0xfff2cb,u);
-      }
+      luz.add(sakura,x,y+.082,z,.78,.78,1,marfil,0,-PI/2);
       b.add('cyl',x,y+.14,z,.32,.082,.32,oro);
       // El muelle sostiene los dos pies del torii sin invadir la senda.
       b.add('cyl12',x,y-.58,z-1.09,3.74,.42,2.35,0x45457c)
@@ -143,16 +240,17 @@ function camino(s,casillas,T){
       }
     }
     if(j%3===0){
-      const r=-7.6-.8*cos(j),w=x-1.04;
-      nube(cielo,w,-2.11,r,1.73);
-      for(let k=0;k<4;k++){
-        const u=w+sin(k*2+j)*1.91,h=-.29+sin(j*7+k)*.528;
-        flores.add('cyl',u,-1.16,r,.13,1.98,.13,0x703a58);
-        for(let m=-1;m<=1;m++)flores.add('sph',u+m*.43,h-.32*Math.abs(m),r,1.42,1.33,1.58,m?0xff96b0:0xffc9ce);
+      const r=-8.3-.8*cos(j),w=x-1.32;
+      nube(cielo,w,-2.06,r,1.98);
+      const casa=j===6||j===12;
+      if(casa)santuario(b,w,-1.24,r,j===12?3:1);
+      for(const d of [-1,1]){
+        cerezo(flores,sakura,w+d*(casa?2.77:1.43),-1.32,r+(casa?-.28:1.14*sin(j+d)),
+          (casa?.56:.84)+d*.12,j+d,ahorro);
       }
     }
   }
-  lote(s,b);lote(s,luz,true);lote(s,cielo,true);lote(s,flores);
+  lote(s,b);lote(s,luz,true);lote(s,cielo,true);lote(s,flores,true);
   return ruta;
 }
 // Nunca hay dos tableros pintándose en paralelo. Bajo el banco de nubes
@@ -169,10 +267,66 @@ async function fundido(st,velo,quieto,cambio){
   poner(1,0);cambio();
   await st.tween(quieto?215:449,k=>poner(1-k,-17*k));
 }
+// Una misma malla ligera para los pliegues de cada ala. La grulla despega
+// con el regalo sólo si el viajero eligió enviarlo, sin detener su turno.
+function viento(s,ligero){
+  const T=THREE,v=grupo(s),alas=[],tronco=B(),postal=grupo(v);
+  const pliegues=(puntos,paleta)=>{
+    const g=new T.BufferGeometry(),rgb=[],c=new T.Color();
+    for(const col of paleta)for(let j=0;j<3;j++)rgb.push(...c.set(col).toArray());
+    g.setAttribute('position',new T.Float32BufferAttribute(puntos.flat(),3));
+    g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+    return g;
+  };
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const a=[-.54,0,0],b=[.5,0,0],pecho=[.28,-.24,0],pico=[.73,.63,0];
+  const cuerpo=pliegues([a,b,pecho,a,[-.88,.43,0],b,b,pecho,pico,pico,[.69,.51,0],[.93,.46,0]],
+    [0xff6162,0xffc245,0xfffaf4,0xd22e53]);
+  v.add(new T.Mesh(cuerpo,mat));
+  const ala=pliegues([a,b,[.22,.38,.69],a,[.22,.38,.69],[-.57,.65,1.12],a,[-.57,.65,1.12],[-.4,.15,.41]],
+    [0xfed68d,0xfff9ed,0xff829a]);
+  for(const d of [-1,1]){
+    const q=poner(v,new T.Mesh(ala,mat));
+    q.scale.z=d;alas.push(q);
+  }
+  tronco.add('box',0,-.35,0,.41,.29,.28,0xd52d56)
+    .add('box',0,-.34,0,.075,.34,.3,oro)
+    .add('box',0,-.3,0,.43,.07,.29,marfil);
+  lote(postal,tronco,true);
+  const petalos=B(),forma=flor();
+  for(let j=0;j<(ligero?27:68);j++){
+    const a=j*2.399,k=.041+.037*(j%4);
+    petalos.add(forma,sin(a)*8,2.78*sin(a*3.71),-3.5+2.94*cos(a),
+      k,k,k,[0xff8994,0xffefc0,0xffbebe][j%3],.4*sin(j),-.6,a);
+  }
+  const flores=lote(s,petalos,true);
+  flores.material.side=T.DoubleSide;
+  v.name='Correo de Sora';
+  let partida=null;
+  return {
+    enviar(t){partida=t;},
+    animar(t,p,k,calma){
+      const env=partida==null?0:Math.min(1,(t-partida)/1.53);
+      const arriba=partida!=null;
+      v.visible=arriba&&env<1;
+      if(v.visible){
+        const m=calma?.38:suave(env);
+        v.position.set(p.x+.83+2.87*m,p.y+1.05+2.39*m+.28*sin(m*PI),p.z-.42-m*3);
+        v.scale.setScalar(.76*(calma?1:1-suave(Math.max(0,env*4-3))));
+        v.rotation.set(.12,-.45+.57*m,.32);
+        alas[0].rotation.x=.56*sin(t*11);
+        alas[1].rotation.x=-alas[0].rotation.x;
+      }
+      flores.position.set(p.x+1.31*sin(.81*t),p.y+1.42+.38*sin(.73*t),p.z);
+      flores.rotation.z=.11*sin(.62*t);
+      flores.scale.setScalar(.58+.42*sin(PI*k)+.51*k);
+    }
+  };
+}
 async function abrir(A,i,datos){
   const {S}=A,{board,st}=S,T=window.THREE,o=S.pl[i].obj;
-  if(st.dead||st.s!==board||!o||!T||!G.FZ_HORIZONTE||!G.FZ_FX2)return;
-  const {desde,total,casillas}=datos,quieto=calma(),ov=st.host.closest('#fzov');
+  if(localStorage.kFzRutaCielo==='0'||st.dead||st.s!==board||!o||!T||!G.FZ_HORIZONTE||!G.FZ_FX2)return;
+  const {desde,total,casillas}=datos,quieto=calma(),ligero=!!(st.ahorro||st.rescate||quieto),ov=st.host.closest('#fzov');
   const guardado={
     p:st.camP.clone(),at:st.camAt.clone(),dest:st.camT.clone(),orb:st.orbOn,
     pos:o.position.clone(),rot:o.quaternion.clone(),padre:o.parent,visible:o.visible,
@@ -181,7 +335,7 @@ async function abrir(A,i,datos){
   const etiqueta=document.createElement('div'),velo=document.createElement('div');
   etiqueta.className='fs-ruta';etiqueta.hidden=true;velo.className='fs-aire';
   velo.setAttribute('aria-hidden','true');ov.append(velo,etiqueta);
-  let terminado=false,tiempo=0,rumbo=desde,escena,camino3d,sora;
+  let terminado=false,tiempo=0,rumbo=desde,escena,camino3d,sora,correo;
   const control=new T.Vector3(),meta=new T.Vector3();
   function reloj(_,dt){
     if(terminado||st.s!==escena||!sora)return;
@@ -190,9 +344,14 @@ async function abrir(A,i,datos){
     const ref=camino3d[Math.min(total,Math.floor(rumbo))],prox=camino3d[Math.min(total,Math.ceil(rumbo))];
     control.lerpVectors(ref,prox,rumbo%1);
     sora.animar(t,k,fin);
+    correo.animar(t,control,k,quieto);
     sora.g.position.set(control.x*.91,-.49,-1.73+control.z*.35);
-    sora.r.position.set(control.x-sora.g.position.x+(st.portrait?1.20:3.31)+.35*sin(k*PI)+.24*sin(t*.75),
-      control.y+.74+.08*sin(k*PI)+.13*sin(1.55*t)+.49,control.z-sora.g.position.z-4.25-.41*cos(t));
+    // Al llegar al muelle, Sora rodea el torii. En vertical, donde no
+    // cabe a un lado, se eleva sobre el dintel sin cubrir al viajero.
+    const muelle=suave(Math.max(0,1-Math.min(rumbo,total-rumbo)/1.76));
+    sora.r.scale.setScalar(st.portrait?.596:.756);
+    sora.r.position.set(control.x-sora.g.position.x+(st.portrait?.71:3.31+2.61*muelle)+.35*sin(k*PI)+.24*sin(t*.75),
+      control.y+(st.portrait?1.69+1.89*muelle:1.12)+.08*sin(k*PI)+.13*sin(1.55*t)+.49,control.z-sora.g.position.z-4.25-.41*cos(t));
   }
   function aviso(n){
     const palabra={fichas:'Fichas',objeto:'Regalo',salida:'Puerto del cielo',goshuin:'Goshuin de las nubes'};
@@ -291,15 +450,16 @@ async function abrir(A,i,datos){
       escena=st.newScene('#444da4','#ffafbd','#ffe593',false);
       st.orbOn=false;st.setScene(escena);st.dofOff=true;
       escena.fog=new T.Fog(0xffd8ce,18,58);
-      camino3d=camino(escena,casillas,T);
-      sora=G.FZ_HORIZONTE.ballena({grupo,lote,s:escena,T},true);
+      camino3d=camino(escena,casillas,T,ligero);
+      sora=G.FZ_HORIZONTE.ballena({grupo,lote,s:escena,T,marNubes:c=>marNubes(c,ligero)},true);
+      correo=viento(escena,ligero);
       escena.add(o);o.visible=true;o.rotation.set(0,0,0);posicion(camino3d[desde]);
       st.upd.push(reloj);reloj(0,0);
       encuadre(o.position);fijar(st.camT,st.camAt);
       aviso(desde);etiqueta.hidden=false;ov.classList.add('fz-sobre-fuji');
     });
     if(st.dead||terminado)return;
-    return {caminar,cerrar,premio};
+    return {caminar,cerrar,premio,enviar:()=>correo.enviar(tiempo)};
   }catch(e){fin();throw e;}
 }
 G.FZ_CIELO={abrir,portal};
