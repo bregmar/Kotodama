@@ -42,6 +42,12 @@ A tres rondas del final, una victoria previa permite comprar una tirada doble o 
 
 Pruebas de inventario, cancelación y reserva. En el modelo de herramientas, 500 partidas por mapa y duración, aceptando las ofertas y con las mismas semillas, el porcentaje de saldos finales de 40 o más en 25 rondas baja del 15,03 % al 13,30 % en el conjunto de los diez mapas. El simulador omite poderes y duelos. Se comparó el menú de Shibuya en tres tamaños. Queda medir en partidas humanas cuántos jugadores prefieren gastar, ahorrar o perseguir un sello.
 
+## 2026-12-29 · [PR #919](https://github.com/bregmar/Kotodama/pull/919) · Fiesta · Párpados, mejillas y pupilas según lo que ocurra en la partida
+
+El personaje sigue la pérdida de una moneda y recupera el contacto visual. Cambian la atención, el brillo y el rubor para sellos, sorpresas, espectadores y espera. Se sincronizan con la fase de las orejas y colas de #909. Tanuki y Hakuryū usan su propio modelo.
+
+Diecisiete perfiles, de los que quince articulan el iris y dos tienen los ojos cerrados, más los dos modelos especiales. Siete pruebas y seis pares de capturas en Chromium. Comprobada la mezcla con #909. Falta contrastar la respuesta de los nuevos gestos en iOS físico.
+
 ## 2026-12-28 · [PR #884](https://github.com/bregmar/Kotodama/pull/884) · Publicación de Kotodama 2.48 (v452) · Fiesta
 
 Integra #877 a #883 con 123 capturas y una muestra de voz. Hay nuevas rutas y fiestas regionales, conversaciones y celebraciones en pareja, vestuario, materiales y comparsas, 74 minijuegos con edición especial, rivalidades, álbum y un modo ligero que se activa cuando la carga se mantiene alta entre rondas.
