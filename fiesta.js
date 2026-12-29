@@ -1551,11 +1551,15 @@ class Stage {
     const z=this.rendimiento ||= {ultimo:0,suma:0,n:0,lentas:0,ms:0};
     const dt=now-z.ultimo;z.ultimo=now;
     // Una suspensión, el cambio de escena y las pausas invalidan el lote.
-    if(dt<=0||dt>200||z.escena!==this.s||this.render2||this.panelPodio?.isConnected||
+    if(dt<=0||dt>1000||z.escena!==this.s||this.render2||this.panelPodio?.isConnected||
        this.retoFiesta?.isConnected||document.hidden||window.kPause?.paused){
-      z.escena=this.s;z.suma=z.n=z.lentas=0;return;
+      z.escena=this.s;z.suma=z.n=z.lentas=z.atascos=0;return;
     }
-    z.suma+=dt;
+    // Los peores tirones se perdían por completo al descartar dt > 200.
+    // Exigir cuatro seguidos en una escena visible, nunca durante una pausa.
+    z.atascos=dt>=150?Math.min(4,(z.atascos||0)+1):0;
+    if(z.atascos===4)z.pendiente=true;
+    z.suma+=Math.min(dt,80);
     if(++z.n<48)return;
     z.ms=Math.round(z.suma/z.n);
     z.lentas=z.ms>=39?Math.min(3,z.lentas+1):0;
