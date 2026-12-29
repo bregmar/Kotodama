@@ -4,9 +4,12 @@ Comparativa de materiales en Chromium con WebGL por software, misma semilla y en
 
 | Material | Antes | Después |
 | --- | --- | --- |
+| Kinkaku-ji, casillas y macizo en el tablero | ![Antes del rocío](kinkakuji-antes-960.jpg) | ![Después del rocío](kinkakuji-despues-960.jpg) |
 | Diez jardines en una misma luz | ![Jardines antes](jardines-antes-1180.jpg) | ![Jardines después](jardines-despues-1180.jpg) |
 | Cerámica y agua, 1180 × 820 | ![Tejas antes](tejas-antes-1180.jpg) | ![Tejas después](tejas-despues-1180.jpg) |
 | Cerámica y agua, 390 × 844 | ![Tejas vertical antes](tejas-antes-390.jpg) | ![Tejas vertical después](tejas-despues-390.jpg) |
+
+La vista del tablero en 960 × 600 confronta la espiga central y el césped bajo las hojas con el mismo encuadre. En ambos casos el render de la escena con las sombras dinámicas apagadas registró 134 llamadas y 735 817 triángulos. Este recuento no mide la duración de cada fotograma.
 
 La primera fila de plantas reúne Sensō-ji, Chūreitō, Katsuo-ji, Kinkaku-ji y Ginkaku-ji. La segunda muestra Yasaka, Nara, Shibuya, Kasuga y Zōjō-ji.
 
