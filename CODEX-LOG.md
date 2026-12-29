@@ -2,7 +2,7 @@
 
 ## 2026-12-29 · [PR #939](https://github.com/bregmar/Kotodama/pull/939) · Fiesta · Retirar los recursos del tablero antes de abrir el podio
 
-Liberé objetos temporales del tablero, las escenas pendientes al abrir el podio y los destinos de imagen sin uso en pantalla dividida. En 25 transiciones de WebGL la prueba pasó de 25 texturas residuales a cero.
+Liberé objetos temporales del tablero, las escenas pendientes al abrir el podio y los destinos de imagen sin uso en pantalla dividida. En 25 transiciones de WebGL la prueba pasó de 25 texturas residuales a cero. Dos recorridos acelerados llegaron al final de Kinkaku-ji con 100 turnos cada uno. La repetición con la interfaz visible registró 1 527 entradas de mando y 1 642 táctiles simuladas, 15 pausas por desconexión y sonido en las 25 rondas. Esta prueba de lógica omite el dibujo 3D continuo.
 
 Pendiente comprobar 25 rondas de Kinkaku-ji con sonido, mando y tacto en iPhone y iPad reales. Este ensayo no mide memoria física ni confirma la causa del cierre comunicado.
 
