@@ -28,6 +28,12 @@ Se integran #894 a #901 y se actualizan sw.js y version.json. El recorrido de lo
 
 Chromium instaló v454 desde v453 con 31 archivos de programa utilizables sin red, conservó el guardado de prueba y reprodujo intervalos de sonido sin conexión en ambos idiomas. Arranque comprobado en tres tamaños. La prueba acelerada de 25 rondas en Kinkaku-ji terminó con 100 turnos, 35 juegos y duelos, audio, mando y tacto simulados. Pendiente confirmar estabilidad y sonido reales en iPhone y iPad.
 
+## 2026-12-29 · [PR #944](https://github.com/bregmar/Kotodama/pull/944) · Fiesta · Retratos que reaccionan a la jugada en los 35 juegos de Arcade
+
+Añadí los retratos del marcador de Arcade, su anticipación de la pelota y sus reacciones a puntos, pérdidas y paradas. Comparé 87 combinaciones de plazas con la simulación sin retratos y cuatro formatos de pantalla.
+
+Pendiente validar legibilidad con una familia en Safari físico. Los retratos pertenecen a la pantalla de juego común.
+
 ## 2026-12-29 · [PR #911](https://github.com/bregmar/Kotodama/pull/911) · Fiesta · Cuatro ambientes musicales para tinta, píxeles, cielo y agua
 
 Sonido de pincel y cuerda por colores, bajos y pulsos para Shibuya, flauta aérea y corrientes graves con burbujas en el pabellón. Las cuatro piezas son originales para el sintetizador del juego. Se atenúa la música anterior solo al activar el relevo y se devuelve al salir. Se respetan pausa, voces y silencio.
