@@ -145,6 +145,13 @@
     }
   }
   const lugares={
+    ballena:['La ballena del cielo','El circuito sobre las nubes del Fuji'],
+    gatos:['El barrio de los gatos','De compras con Mikan'],
+    tinta:['El mundo de tinta','Volvió el color al paisaje'],
+    tambor:['Festival de los tambores','Ocho golpes bajo los faroles'],
+    kohi:['Kohi','Una chispa de fuego salió del cascarón'],
+    sui:['Sui','Una nutria de río salió del cascarón'],
+    mugi:['Mugi','Un brote de trigo salió del cascarón'],
     mercado:['El mercado flotante','Las barcas del estanque'],
     espejo:['El pabellón invertido','Tres carpas bajo el oro'],
     nocturno:['El último tren','La estación oculta de Shibuya'],
@@ -335,6 +342,8 @@
     };
   }
   const emblemas={
+    ballena:['鯨','#86d6ff'],gatos:['猫','#ffc787'],tinta:['墨','#efcb92'],tambor:['鼓','#ff9785'],
+    kohi:['火','#ffb799'],sui:['水','#7cedde'],mugi:['麦','#f9d366'],
     espejo:['鏡','#62e7de'],floracion:['桜','#ffafd5'],mercado:['市','#66dbcf'],nocturno:['月','#bdb0ff'],
     campeon:['冠','#ffe47a'],amistad:['友','#9fe1e2'],revancha:['勇','#ff9076'],instante:['光','#ffde9c'],
     shishi:['獅','#ffab67'],daruma:['達','#ff866a'],hotaru:['蛍','#afeaa3'],yuki:['雪','#b5e8ff'],
@@ -545,7 +554,7 @@
   async function leyenda(A){
     const s=A.S;
     if(!activo()||!s?.mec||s.test||s.round<Math.max(3,Math.ceil(s.rounds*.58))||
-       s.mec.leyenda||s.mec.feria?.agenda?.[s.round]||!G.FZ_CARACTER)return;
+       s.mec.leyenda||Object.values(s.mec.cuentos?.dias||{}).includes(s.round)||s.mec.feria?.agenda?.[s.round]||!G.FZ_CARACTER)return;
     let mejores=1,duo;
     for(let i=0;i<s.pl.length;i++)for(let j=i+1;j<s.pl.length;j++){
       const n=G.FZ_CARACTER.frecuencia(s,i,j);

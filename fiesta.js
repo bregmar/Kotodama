@@ -1799,6 +1799,7 @@ class Stage {
     if (this.dead) return;
     this.finTravesia?.();
     this.finFeria?.();
+    this.finCuento?.();
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
@@ -1853,7 +1854,7 @@ G.FZ_PRECIO_SELLO = s => s === S ? sello() : null;
 // tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
 const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
 const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();
-const mecA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY, host, shrineStop, cloudOn, cloudOff, cpuLv, esc, itemFx, float, stepFx, jingle });
+const mecA = () => ({ S, banner, hopTo, teleport, walk, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY, host, shrineStop, cloudOn, cloudOff, cpuLv, esc, itemFx, float, stepFx, jingle });
 const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { fxNoise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
 const KC = { senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
 const KI = { senbei: '鹿', vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
@@ -2954,7 +2955,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   o0.rotation.x = base; o0.userData.gaze = 0;
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   // Los dados comprados, múltiples o lentos conservan su resultado exacto.
-  const don = nd0 === 1 && S?.st === st && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot));
+  const don = nd0 === 1 && S?.st === st && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_CUENTOS?.usar(p,'dado') || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot));
   if (don) {
     num.userData.set(tot + don.extra);
     hud();
@@ -4042,8 +4043,9 @@ const turnOf = async (i) => {
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
   await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
+  G.FZ_CUENTOS?.pintar(S,i);
   const luz=G.FZ_FERIA?.premio?.(S,p,t);
-  const defensa = (luz && t==='red' && {nombre:'El desfile te protege'}) || G.FZ_FERIA?.usar(S,p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
+  const defensa = (luz && t==='red' && {nombre:'El desfile te protege'}) || G.FZ_FERIA?.usar(S,p,t) || G.FZ_CUENTOS?.usar(p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
   if (!defensa && t==='red') G.FZ_ALBUM?.instante?.(S,i,'¡Vaya caída!');
   if (defensa) {
@@ -4359,6 +4361,11 @@ const play = async () => {
       const partida=S;
       await G.FZ_FERIA.ronda(mecA());
       if (S!==partida) return;
+    }
+    if (!mid && G.FZ_CUENTOS) {
+      const partida=S;
+      await G.FZ_CUENTOS.ronda(mecA());
+      if(S!==partida)return;
     }
     if (!mid && G.FZ_ALBUM?.leyenda) {
       const partida=S;
@@ -5292,6 +5299,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null, rec = null
     ring.rotation.x = -Math.PI / 2; ring.position.y = .04; p.obj.add(ring);
   }
   if (res) G.FZ_FERIA?.restaurar?.(S);
+  if (res) G.FZ_CUENTOS?.restaurar(S);
   if (res && S.marks0) { for (const [at, i] of Object.entries(S.marks0)) { try { if (S.tiles[at] && S.pl[i]) await putSeal(+i, +at); } catch (e) { console.warn('sello', e); } } S.marks0 = null; }
   $('#fzx').onclick = () => {
     if (G.FZ_MANDO?.salir?.()) return;
