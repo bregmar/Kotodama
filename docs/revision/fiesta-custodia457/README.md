@@ -6,7 +6,7 @@
 
 ## Pruebas
 
-Simulación de cadencia y prueba aislada en Chromium con un mando virtual inclinado al abrir la confirmación de salida. Ronda 13 de 25 como escenario de prueba.
+Simulación de cadencia y prueba aislada en Chromium con un mando virtual inclinado al abrir la confirmación de salida. Ronda 13 de 25 como escenario de prueba. En una integración de prueba completé 25 rondas aceleradas de Kinkaku-ji, 100 turnos, 35 minijuegos y la ceremonia final con audio activo, mando y tacto simulados. No hubo errores registrados. Esta prueba de flujo omitió el dibujo WebGL, así que no mide el consumo de memoria gráfica ni la fluidez del iPad.
 
 Pendiente reproducir el cierre de iOS en una partida completa con mando, tacto y audio. Esta protección no acredita que se haya eliminado su causa.
 

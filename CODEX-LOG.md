@@ -110,7 +110,7 @@ Prueba de 100 ciclos de controles, tres tamaños de pausa en Chromium y comproba
 
 ## 2026-12-29 · [PR #932](https://github.com/bregmar/Kotodama/pull/932) · Fiesta · Proteger la pausa y detectar tirones prolongados
 
-Protegí la confirmación de salida frente a entradas retenidas y añadí la detección de tirones prolongados. Probé la pausa en Chromium y la cadencia en Node.
+Protegí la confirmación de salida frente a entradas retenidas y añadí la detección de tirones prolongados. Probé la pausa en Chromium y la cadencia en Node. En una integración de prueba completé 25 rondas aceleradas de Kinkaku-ji, 100 turnos, 35 minijuegos y la ceremonia final con audio activo, mando y tacto simulados. No hubo errores registrados. Esta prueba de flujo omitió el dibujo WebGL, así que no mide el consumo de memoria gráfica ni la fluidez del iPad.
 
 Pendiente reproducir el cierre de iOS en una partida completa con mando, tacto y audio. Esta protección no acredita que se haya eliminado su causa.
 
