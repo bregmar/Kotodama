@@ -24,3 +24,9 @@ El premio corresponde a la losa de llegada. Las fichas y los objetos no se acumu
 En Chromium a 390 × 844 se abrió el Fuji con un jugador humano y un rival automático. Se preparó el estado de floración, se lanzó el turno real con un toque y se comprobó que el dado y el personaje pertenecían a la escena del cielo. El botón del mapa de tierra dejó de estar disponible durante el lanzamiento. Tras volver al Fuji, el rival entró por el portal y tiró su propio dado. Para comprobar la compra se restauró el estado serializado del viaje y se colocó al humano en la losa 13. Tras tocar el dado, el botón de compra mostró el precio y el saldo final. El pago añadió un sello y el turno volvió al tablero.
 
 Se usó un reloj controlado, sin audio, sombras ni posprocesado y con renderizado de fotogramas seleccionados. Falta contrastar la transición, la legibilidad y el mando Bluetooth en dispositivos físicos. Estas simulaciones no certifican la frecuencia de imagen ni el consumo de memoria de Safari.
+
+## Verificación de la limpieza de la escena
+
+En el primer pase, la lista de funciones que el motor ejecuta en cada fotograma creció de 56 a 57, 58 y 59 al cerrar las tres visitas. Se evitó iniciar la decoración automática de minijuegos al construir la escena de Sora, que ya tiene su propio paisaje.
+
+Al repetir la secuencia con la corrección, el conteo fue 56 al abrir el portal, 57 después del premio de una ficha, 56 tras la tirada del rival y 56 al comprar el sello. Al cabo de 1,8 segundos seguían quedando 56 funciones, ninguna escena pendiente de retirar y ningún efecto activo. El jugador gastó 21 de sus 36 fichas y obtuvo un único sello. No aparecieron errores de consola. El rival seguía en las nubes. Esta comprobación mide la lista de actualización del motor durante tres visitas, sin extrapolarla al consumo de memoria de una partida entera.

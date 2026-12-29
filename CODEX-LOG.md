@@ -136,6 +136,12 @@ Los 18 personajes alternan tomas del guion en español e inglés con respuestas 
 
 Se probaron 216 combinaciones en Chromium, 288 jugadas y 25 series de ovaciones sin aumentar el número de muestras. Capturas y tres audios en docs/revision/fiesta-voces461. Queda probar la mezcla con música y auriculares Bluetooth en Safari físico durante 25 rondas.
 
+## 2026-12-29 · [PR #980](https://github.com/bregmar/Kotodama/pull/980) · Fiesta · Una ruta de catorce pasos sobre el Fuji a lomos de Sora
+
+- El portal compartido ofrece subir al pasar. Cada jugador conserva sus avances de una ronda a otra. Al cerrarse la entrada, los pasajeros siguen su viaje hasta el altar. Hay objetos, fichas y una oferta de goshuin. Una cortina de nubes enlaza las vistas sin invertir el horizonte. Se apoya en #972.
+- 504 circuitos, 7.120 pasos y 126 pasajes. Prueba en Chromium con dado y compra táctil en las nubes, cambios de turno y retorno al tablero. Capturas en `docs/revision/fiesta-sora463/`.
+- Para Claude queda pendiente lo siguiente. Probar una partida compartida de principio a fin en iPad con los mandos. Integrar con #972. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #959](https://github.com/bregmar/Kotodama/pull/959) · Fiesta · El barrio celebra las hazañas de la mesa
 
 Los diez barrios responden con una figura propia y los vecinos se giran hacia el protagonista. Una remontada tiene prioridad sobre la marca de la mesa. Un descubrimiento o un sello puede provocar un saludo breve.
