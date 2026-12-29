@@ -1,0 +1,295 @@
+// Las minas de Tsuki. Campo simétrico en los dos ejes, movimiento por
+// túneles, faroles de ámbar y un guardián de barro que sigue el ruido.
+(function(R){
+'use strict';
+const {juego,tinta,oro,blanco}=R;
+const N=19,H=11,L=16,X=i=>16+(i%N)*L,Y=i=>14+Math.floor(i/N)*L;
+function vecinos(i){
+  const v=[];
+  if(i%N)v.push(i-1);if(i%N<N-1)v.push(i+1);
+  if(i>=N)v.push(i-N);if(i<N*(H-1))v.push(i+N);
+  return v;
+}
+const pasos=Array.from({length:N*H},(_,i)=>vecinos(i));
+function mina(A){
+  const {p,n,id,dado}=A,duo=id==='veta',celdas=new Uint8Array(N*H).fill(1),sacos=[],joyas=new Set();
+  const bases=n===2?[0,N*H-1]:[0,N*(H-1),N-1,N*H-1];
+  function colocar(q,i){q.pos=i;q.meta=i;q.t=0;q.x=X(i);q.y=Y(i);}
+  function hueco(i){celdas[i]=0;}
+  const duro=i=>celdas[i]===2;
+  for(let y=0;y<H;y++){
+    for(let x=0;x<N;x++){
+      const i=y*N+x,a=Math.min(x,N-1-x),b=Math.min(y,H-1-y);
+      if(!b||a===9||b===5||!a&&b<=2)hueco(i);
+      else if((a===4||a===7)&&b===2||a===1&&b===4)celdas[i]=2;
+      else if(a===2&&b===1||a===6&&b===3)sacos.push({i,y:Y(i),alerta:0});
+      else if(a===3&&b===3||a===5&&b===1||a===8&&b===4||a===0&&b===3)joyas.add(i);
+    }
+  }
+  const guardias=[{},{}];
+  guardias.forEach((q,i)=>colocar(q,5*N+6+i*6));
+  p.forEach((q,i)=>{colocar(q,bases[i]);q.escudo=2;});
+  // Una ola de distancias se comparte al buscar el destino más próximo.
+  function buscar(i,objetivo,camino){
+    const vistos=new Set([i]),cola=[i],primero=[];
+    for(let j=0;j<cola.length;j++){
+      const u=cola[j];
+      if(u!==i&&objetivo(u))return primero[u];
+      for(const v of pasos[u])if(!vistos.has(v)&&camino(v)){
+        vistos.add(v);primero[v]=u===i?v:primero[u];cola.push(v);
+      }
+    }
+    return i;
+  }
+  function mover(q,dt,v,dir){
+    if(q.meta===q.pos){
+      const destino=dir();
+      if(destino===undefined||destino===q.pos)return;
+      q.meta=destino;q.t=0;
+    }
+    q.t=Math.min(1,q.t+dt*v);
+    q.x=X(q.pos)+(X(q.meta)-X(q.pos))*q.t;
+    q.y=Y(q.pos)+(Y(q.meta)-Y(q.pos))*q.t;
+    if(q.t===1)q.pos=q.meta;
+  }
+  const bloqueado=i=>duro(i)||sacos.some(b=>b.i===i&&!b.abierto);
+  const peligro=i=>guardias.some(j=>!j.cd&&Math.abs(X(i)-j.x)+Math.abs(Y(i)-j.y)<20);
+  A.ai=q=>{
+    const a=q.meta,objetivos=new Set(),riesgo=q.escudo<=0;
+    for(const s of sacos){
+      if(s.abierto)objetivos.add(s.i);
+      else if(!s.alerta&&!s.caida)objetivos.add(s.i+N);
+    }
+    const v=buscar(a,i=>objetivos.has(i)||joyas.has(i),i=>!bloqueado(i)&&(!riesgo||!peligro(i)));
+    const u=(v===a||riesgo&&peligro(a))?pasos[a].find(i=>!bloqueado(i)&&!peligro(i)):v;
+    return u==null?{}:{x:Math.sign(X(u)-X(a)),y:Math.sign(Y(u)-Y(a))};
+  };
+  function puntos(q,v){
+    A.sumar(q,v);
+    if(duo)p[q.i^1].puntos=q.puntos;
+  }
+  function golpe(q){
+    if(q.escudo>0||q.cd)return;
+    A.chispas(q.x,q.y,'#ff8458');A.sonar(160);
+    q.cd=.86;q.escudo=2.35;
+  }
+  const cerca=(q,x,y)=>Math.abs(q.x-x)<10&&Math.abs(q.y-y)<10;
+  function cobrar(x,y,v){
+    const cercaDe=p.filter(q=>!q.cd&&cerca(q,x,y));
+    if(!cercaDe.length)return false;
+    // Un empate físico en el mismo paso da el mismo crédito a ambos.
+    const equipos=new Set();
+    for(const q of cercaDe){
+      if(duo&&equipos.has(q.i>>1))continue;
+      equipos.add(q.i>>1);puntos(q,v);
+    }
+    return true;
+  }
+  let recarga=7;
+  A.paso=dt=>{
+    for(const q of p){
+      q.escudo=Math.max(0,q.escudo-dt);
+      if(q.cd)continue;
+      mover(q,dt,5.4,()=>{
+        const dx=Math.abs(q.dx)>.3?Math.sign(q.dx):0,dy=Math.abs(q.dy)>.3?Math.sign(q.dy)*N:0;
+        const dirs=Math.abs(q.dx)>Math.abs(q.dy)?[dx,dy]:[dy,dx];
+        for(const d of dirs){
+          const u=q.pos+d;
+          if(d&&pasos[q.pos].includes(u)&&!bloqueado(u))return u;
+        }
+      });
+      if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);}
+    }
+    for(const i of joyas)if(!celdas[i]&&cobrar(X(i),Y(i),1))joyas.delete(i);
+    for(const q of guardias){
+      if(q.cd){q.cd=Math.max(0,q.cd-dt);continue;}
+      mover(q,dt,2.1+A.t*.023,()=>{
+        const op=i=>!celdas[i]&&!bloqueado(i);
+        const i=buscar(q.pos,v=>p.some(j=>j.pos===v&&j.escudo<=0),op);
+        if(i!==q.pos)return i;
+        const libres=pasos[q.pos].filter(op);return libres[dado(libres.length)];
+      });
+      for(const j of p)if(cerca(j,q.x,q.y))golpe(j);
+    }
+    for(let j=sacos.length-1;j>=0;j--){
+      const s=sacos[j],x=X(s.i);
+      if(s.abierto){if(cobrar(x,s.y,4))sacos.splice(j,1);continue;}
+      if(!s.caida){
+        if(celdas[s.i+N])continue;
+        s.alerta+=dt;
+        if(s.alerta<.68)continue;
+        hueco(s.i);s.caida=true;s.v=18;
+      }
+      s.v+=dt*320;s.y+=dt*s.v;
+      if(s.y>=Y(s.i+N)){
+        s.i+=N;
+        if(s.i>=N*(H-1)||celdas[s.i+N]||bloqueado(s.i+N)){
+          s.y=Y(s.i);s.abierto=true;A.chispas(x,s.y,oro);A.sonar(498);
+        }
+      }
+      for(const q of guardias)if(cerca(q,x,s.y))q.cd=3;
+      for(const q of p)if(cerca(q,x,s.y))golpe(q);
+    }
+    if((recarga-=dt)<=0){
+      recarga=7;
+      const opciones=[];
+      for(let i=0;i<celdas.length;i++)if(celdas[i]===1&&!bloqueado(i)&&!joyas.has(i))opciones.push(i);
+      for(let k=0;k<4&&opciones.length;k++)joyas.add(opciones.splice(dado(opciones.length),1)[0]);
+    }
+  };
+  // Soles con agujero cuadrado. Cada hilera deja el fondo visible en el
+  // centro incluso durante la rotación, sin limpiar píxeles del escenario.
+  function moneda(g,x,y,t){
+    const {r,disco}=g;
+    const c=A.reducido?1:Math.cos(t*4),w=Math.round(2+Math.abs(c)*5),o=c<0?-1:1;
+    disco(x,y,10,'#ffa81225');disco(x,y,8,'#ffc63646');
+    for(let b=-7;b<=7;b++){
+      const a=Math.round(w*Math.sqrt(1-b*b/55));
+      const hueco=Math.abs(b)<2?Math.round(w*.31):0;
+      for(const d of [-1,1]){
+        const u=d>0?x+hueco:x-a-1;
+        r(u,y+b,a+1-hueco,1,'#ad4718');
+        r(u+(d<0?1:0),y+b,a-hueco,1,b<0?'#ffdf40':'#ffab1e');
+      }
+      if(Math.abs(b)>1)r(x-o*a,y+b,1,1,b<=3?'#fffec4':'#ffdc38');
+    }
+    if(w>=5){
+      r(x-3,y-3,6,1,'#ad4a19');r(x-3,y+2,6,1,'#fffac1');
+      for(const d of [-1,1]){r(x+4*d,y-1,1,3,'#c4640d');r(x-1,y+4*d,2,1,'#d58813');}
+    }
+    if(!A.reducido&&Math.sin(t*7)>.25){r(x+3,y-9,1,5,blanco);r(x+1,y-7,5,1,blanco);}
+  }
+  function cristal(g,x,y){
+    const {r,linea}=g;
+    for(let i=-5;i<=6;i++){
+      const ancho=i<-2?8+i:i<0?6:6-i;
+      r(x-ancho-1,y+i,ancho*2+3,1,'#152538');
+      r(x-ancho,y+i,ancho*2+1,1,i<-1?'#aaffee':'#0db9ce');
+      r(x,y+i,ancho+1,1,i<-1?'#51ebfa':'#177fbb');
+    }
+    linea(x-5,y-1,x+4,y-1,'#57ffff');
+    linea(x+2,y-4,x,y+4,'#6efaff');r(x-4,y-4,3,3,blanco);
+  }
+  function saco(g,x,y){
+    const {r,disco,linea}=g;
+    disco(x,y+1,7,'#38182c');disco(x,y+1,6,'#b54d29');
+    disco(x-1,y,5,'#ffb44d');r(x-5,y-8,10,3,'#672638');
+    r(x-4,y-8,8,2,'#ffe298');r(x-2,y-8,1,2,'#ac4b31');r(x+1,y-8,1,2,'#ac4b31');
+    r(x-4,y-6,8,2,'#ef3d43');linea(x+2,y-5,x+6,y-2,'#ff5e55',2);
+    r(x-6,y+4,12,2,'#d56c2b');r(x-4,y-2,1,3,'#ffeca0');
+    disco(x+1,y,3,'#713429');disco(x+1,y,2,'#fff196');r(x,y-1,2,2,'#ac4a16');
+  }
+  function oni(g,x,y,t){
+    const {disco,r,linea}=g;
+    const pie=A.reducido?0:Math.round(Math.sin(10*t));
+    for(const d of [-1,1]){r(x+4*d-2,y+3+d*pie,5,4,'#70224b');r(x+4*d-2,y+4+d*pie,4,2,'#ff8066');}
+    disco(x,y,7,'#29102b');disco(x,y-1,6,'#cf264c');
+    r(x-5,y-5,11,4,'#ff5041');r(x-7,y-3,2,3,'#ff8466');r(x+6,y-3,2,3,'#ff8466');
+    r(x-5,y-2,11,5,'#461839');r(x-2,y+3,5,1,'#ff8066');
+    for(const d of [-1,1]){
+      r(x+3*d-1,y-1,3,3,'#fffbe3');r(x+2*d,y,1,2,'#301335');
+      linea(x+d,y-2,x+5*d,y-4,'#4d1532');
+      linea(x+4*d,y-5,x+5*d,y-9,oro,2);r(x+3*d,y+3,1,2,blanco);
+    }
+  }
+  // La demostración a tamaño grande es independiente de la simulación
+  // y reinicia su recorrido con el carrete cada siete segundos.
+  A.leccion=g=>{
+    const {r,c,texto,pj,linea}=g,t=A.reducido?4.9:A.t;
+    r(0,0,320,188,'#17122d');
+    for(let j=0;j<24;j++){
+      const x=j*37%324;
+      r(x,0,3,8+j%6*3,'#37264f');r(x+1,4+j%6*3,1,6,'#734165');
+    }
+    const paso=t<1.95?0:t<3.7?1:t<5.8?2:3;
+    texto(['Cava bajo el saco','¡Apártate!','Atrapa la moneda','Esquiva a los oni'][paso],160,24,blanco,16);
+    const grande=(fn,x,y)=>{c.save();c.translate(Math.round(x),Math.round(y));c.scale(2,2);fn(g,0,0,t);c.restore();};
+    for(let i=0;i<2;i++){
+      const x=17+280*i;r(x-2,40,6,83,'#77364a');r(x-2,40,2,83,'#e08152');
+      r(x-7,46,16,23,'#812941');r(x-6,49,14,16,'#ff7144');r(x-3,50,6,14,'#ffe078');
+    }
+    r(29,114,262,5,'#8e4443');r(29,114,262,2,'#f29a54');
+    for(let i=0;i<23;i++)r(31+i*11,117,5,5,'#532f45');
+    const x=t<1.95?62+t*48:t<2.75?156-(t-1.95)*84:t<4?89:t<5.45?89+Math.min(1,(t-4)*.91)*67:156-(t-5.45)*66;
+    if(paso===1){
+      r(140,73,33,41,'#b01b4899');r(140,112,33,3,'#ff5157');
+      for(let j=0;j<4;j++)linea(142+8*j,112,145+8*j,108,'#ffd478',2);
+    }
+    const q=p[0];pj(q,x,103,37,'idle',t);r(x-18,99,36,11,q.borde);r(x-18,99,36,5,q.color);
+    for(const d of [-1,1])g.disco(x+d*10,111,4,oro);
+    if(t<1.95){r(143,75,27,38,'#b2583a');r(143,75,27,5,'#ffc076');}
+    if(t<3.7)grande(saco,156+(paso===1?Math.sin(t*33)*2:0),56+42*Math.max(0,(t-3.1)/.6)**2);
+    else if(t<5)grande(moneda,156,91);
+    else texto('+4',156,72,oro,20);
+    if(paso===1){linea(143,91,115,91,oro,3);linea(115,91,122,84,oro,3);linea(115,91,122,98,oro,3);}
+    if(paso===3)grande(oni,244-(t-5.8)*55,96);
+    r(5,130,310,55,'#302049');r(5,130,310,1,'#92576b');
+    grande(cristal,44,148);grande(moneda,155,148);grande(oni,266,149);
+    texto('Cristal +1',44,174,'#8efff1',11);texto('Moneda +4',155,174,oro,11);texto('Te aturde',266,174,'#ff9a88',11);
+  };
+  A.pintar=g=>{
+    const {r,disco,aro,linea,texto}=g;
+    r(0,0,320,188,'#180f2b');
+    // Vetas, estratos y vigas de cedro. El dibujo de cada celda depende
+    // de sus vecinos, de modo que sólo aparece ribete al abrir un túnel.
+    for(let i=0;i<celdas.length;i++){
+      const x=X(i)-8,y=Y(i)-8,tono=i*31%7,estrato=Math.floor(i/N/4);
+      if(celdas[i]===1){
+        const suelo=['#aa523b','#904047','#653354'][estrato];
+        const veta=['#c26840','#ad5240','#82425a'][estrato];
+        r(x,y,L,L,suelo);
+        for(let a=0;a<3;a++){
+          const px=(a*5+tono*7)%11,py=a*5+tono%3;
+          r(x+px,y+py,4,2,veta);r(x+px+1,y+py+2,3,1,'#321a332e');
+        }
+        if(!celdas[i-N]){r(x,y,L,2,'#ef9b51');r(x+2,y+2,9,1,veta);}
+        if(!celdas[i+N]){r(x,y+13,L,3,'#51243e');r(x+3,y+12,6,1,'#743244');}
+        if(!celdas[i-1])r(x,y,1,L,'#eda058');
+        if(!celdas[i+1])r(x+14,y,2,L,'#552239');
+      }else if(duro(i)){
+        r(x,y,L,L,'#33264d');r(x+1,y+1,14,13,'#645688');r(x+2,y+1,11,3,'#b3add1');
+        r(x+3,y+4,9,7,'#8f84ac');linea(x+2,y+9,x+10,y+2,'#c0b7d6');r(x+11,y+11,3,2,'#493762');
+      }else{
+        r(x,y,L,L,'#281935');r(x,y+9,L,7,'#301e41');
+        if(!celdas[i-1]&&!celdas[i+1]&&i%5===2){
+          r(x+3,y,3,L,'#562c41');r(x,y,13,3,'#6c3844');
+          linea(x+5,y+5,x+9,y+1,'#723845',2);
+        }
+        if(!celdas[i-N]&&celdas[i+N])r(x,y+14,L,1,'#884844');
+      }
+    }
+    for(const i of joyas){
+      const x=X(i),y=Y(i);cristal(g,x,y);
+      if(!A.reducido&&Math.sin(A.t*4+i)>.8)r(x+4,y-5,2,2,blanco);
+    }
+    for(const s of sacos){
+      const x=X(s.i)+(s.alerta&&!s.caida&&!A.reducido?Math.sign(Math.sin(A.t*34)):0),y=s.y;
+      if(s.abierto)moneda(g,x,y,A.t+s.i);
+      else{
+        if(s.alerta&&!s.caida){
+          for(let j=s.i+N;j<celdas.length&&!celdas[j];j+=N)r(x-6,Y(j)-7,13,15,'#ff35386a');
+          texto('!',x,y-12,'#fff07b',14);
+        }
+        saco(g,x,y);
+      }
+    }
+    for(const q of guardias){
+      if(q.cd)continue;
+      oni(g,q.x,q.y+(A.reducido?0:Math.sin(A.t*8)),A.t);
+    }
+    for(const q of p){
+      const {x,y,color,borde}=q;
+      if(q.escudo>0)aro(x,y,10,'#ffe399');
+      g.pj(q,x,y+2,12,q.cd?'hurt':'idle',A.t);
+      r(x-8,y+1,17,6,tinta);r(x-7,y+1,15,4,borde);r(x-7,y+1,15,2,color);
+      for(const a of [-4,4]){disco(x+a,y+6,2,tinta);r(x+a-1,y+5,2,2,oro);}
+      r(x-1,y+3,3,2,oro);r(x-6,y+3,2,1,blanco);r(x+5,y+3,2,1,blanco);
+      if(q.cd)texto('...',x,y-8,oro,10);
+    }
+  };
+  A.veta={sacos,celdas,joyas,guardias};
+}
+for(const [id,n,modo] of [['pozo','Pozo de luna','duelo'],['veta','Vetas gemelas','equipos'],['ambar','Ámbar bajo tierra','todos']]){
+  juego(id,n,'Cava bajo un saco y sal de la zona roja. Recoge monedas (+4) y cristales (+1). Los oni te aturden.','Excavar','noche',32,mina,modo);
+}
+})(K.games.FZ_ARCADE);

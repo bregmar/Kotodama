@@ -4,14 +4,14 @@
 const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 const ctx={K:{games:{}}};
-for(const suf of ['','-juegos','-pista','-sala']){
+for(const suf of ['','-juegos','-pista','-mina','-sala']){
   const ruta=require.resolve('../fiesta-arcade'+suf+'.js');
   vm.runInNewContext(fs.readFileSync(ruta,'utf8'),ctx,{filename:ruta});
 }
 const R=ctx.K.games.FZ_ARCADE;
-assert.equal(R.lista.length,32);
-assert.equal(new Set(R.lista.map(m=>m.id)).size,32);
-assert.equal(R.lista.filter(m=>m.modo==='equipos').length,1);
+assert.equal(R.lista.length,35);
+assert.equal(new Set(R.lista.map(m=>m.id)).size,35);
+assert.equal(R.lista.filter(m=>m.modo==='equipos').length,2);
 function personas(n,nivel,cpu=true) {
   return Array.from({length:n},(_,i)=>({name:'J'+(i+1),kind:cpu?'cpu':'human',lvl:nivel}));
 }
