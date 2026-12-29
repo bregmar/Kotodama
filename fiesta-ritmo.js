@@ -26,6 +26,10 @@ const R = G.FZ_RITMO = {
   on: (pid) => { try { return !!JSON.parse(localStorage.kFzAyudaOn || '{}')[pid]; } catch (e) { return false; } },
   toggle(pid) { let d = {}; try { d = JSON.parse(localStorage.kFzAyudaOn || '{}'); } catch (e) { } d[pid] = d[pid] ? 0 : 1; localStorage.kFzAyudaOn = JSON.stringify(d); return !!d[pid]; },
   ayuda(p) { const l = R.can(p); return l && R.on(p.pid) ? l : 0; },
+  // Ritmo compartido, elegido por la mesa para esta prueba. Ningún dato
+  // se guarda en el perfil ni se aplica a la siguiente selección.
+  tranquilo(M) { return !!M && M===lento; },
+  elegirRitmo(M,on) { lento=on?M:null; },
   pl: null, // jugadores del minijuego que corre ahora
   // cuenta corta para la 2.ª y 3.ª ronda de un mismo minijuego (el 3-2-1 completo va solo la primera vez)
   go: () => G.FZK.countdown('corta'),
@@ -34,7 +38,7 @@ const R = G.FZ_RITMO = {
 
 // La ayuda se aplica al adversario automático. Nunca se inventa una
 // pulsación que pueda gastar un turno o adelantar el siguiente paso.
-let ronda;
+let ronda, lento;
 // La bonificación de estos retos amplifica las diferencias pequeñas de
 // cadencia. El índice 0 queda libre para las manos de quien juega.
 const pulsosEspeciales = {
@@ -79,7 +83,19 @@ const wrapCpu = () => {
 
 // cada minijuego guarda quién juega (para la ayuda) y cuánto duró (promedio de las últimas veces)
 const wrapRuns = () => { [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]].forEach(([t, REG]) => Object.keys(REG || {}).forEach(k => { const M = REG[k]; if (!M || typeof M.run !== 'function' || M.run._rt) return; const r0 = M.run;
-  const run = async function (S0) { const prev = R.pl, anterior = ronda; ronda = ayudas(S0, M); R.pl = S0 && S0.pl; const t0 = performance.now(); try { return await r0.apply(this, arguments); } finally { ronda = anterior; R.pl = prev;
+  const run = async function (S0) {
+    const prev = R.pl, anterior = ronda, st=S0?.st;
+    ronda = ayudas(S0, M); R.pl = S0?.pl;
+    const t0=performance.now(), base=st?.pace;
+    // Solo el paso de simulación. No modificar el reloj de la aplicación,
+    // las voces, los cronómetros de tiempo real ni los premios de la mesa.
+    const tranquilo=R.tranquilo(M)&&base>0&&R.pl?.some(p=>p.kind==='human');
+    const paso=base*.84;
+    if(tranquilo)st.pace=paso;
+    try { return await r0.apply(this, arguments); }
+    finally {
+      if(tranquilo && st.pace===paso)st.pace=base;
+      ronda = anterior; R.pl = prev;
       const s = (performance.now() - t0) / 1000; if (s > 3) { const d = R.dur(), key = t + ':' + k, o = d[key] || [0, 0]; d[key] = [Math.round((o[0] * Math.min(o[1], 4) + s) / (Math.min(o[1], 4) + 1)), o[1] + 1]; try { localStorage.kFzDur = JSON.stringify(d); } catch (e) { } } } };
   run._rt = 1; M.run = run; })); };
 

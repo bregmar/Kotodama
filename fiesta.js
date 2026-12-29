@@ -4625,6 +4625,7 @@ const ceremonia = async () => {
 const MINI = G.FZ_MINI = G.FZ_MINI || {};
 const miHead = (M) => { try { const k = Object.keys(MINI).find(q => MINI[q] === M) || Object.keys(G.FZ_TEAM || {}).find(q => G.FZ_TEAM[q] === M); if (k && G.FZ_ICONH && G.FZ_ICON_KEYS && G.FZ_ICON_KEYS().includes(k)) return G.FZ_ICONH(k, M, 'fz-i3d'); } catch (e) { } return M.e; };
 const miniIntro = async (M, pl, tag, tp = null) => { G.FZ_CURPL = pl; /* tutorial.js: quién juega este minijuego */ const allCpu = pl.every(p => p.kind !== 'human'), S0 = Object.create(S); S0.pl = pl; S0.st = S.st; if (tp) { S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; } const ready = pl.map(p => p.kind !== 'human');
+  G.FZ_RITMO?.elegirRitmo?.(M,false);
   G.FZ_ESTACION?.elegir(S, M);
   S.miInfo = { t: `${M.e} ${M.n}`, how: S.pl.map(p => { const k = pl.indexOf(p); return k >= 0 && p.kind === 'human' ? String(M.how(k, pl, S0) || '') : ''; }) };
   while (true) {

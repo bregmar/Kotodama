@@ -109,3 +109,13 @@ for(const caso of ['real','empate','pausa','otra escena','giro','antigua','inter
 }
 console.log('Contacto, repetición con empate, cámara y descarte de tomas antiguas correctos.');
 console.log('25 tomas ordenadas, límites de memoria, pausa visual, giro, presión y limpieza correctos.');
+st.movil=true;
+for(const [ancho,alto] of [[2360,1640],[1640,2360],[1170,2532],[2532,1170]]){
+  Object.assign(st.r.domElement,{width:ancho,height:alto});
+  lienzos.length=0;
+  const r=arrancar();reloj.textContent='1';tomar(r,14);
+  assert.equal(lienzos.length,1);
+  assert(lienzos[0].width*lienzos[0].height<=16*65536);
+  assert(r.mostrar([0]));r.soltar();limpio();
+}
+console.log('Límite de 65 536 píxeles por cuadro en cuatro vistas móviles.');
