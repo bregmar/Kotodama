@@ -312,6 +312,12 @@ Las parejas de personajes recuerdan hasta doce encuentros y alianzas en el mismo
 
 Pruebas de empates, CPU, invitados, antigüedad de las alianzas y límite local. Comparación de la partida y del álbum en Chromium con tres tamaños. Mando emulado y pantalla táctil. Falta comprobar en familia la legibilidad de las insignias y la variedad de los gestos tras varias partidas.
 
+## 2026-12-29 · [PR #931](https://github.com/bregmar/Kotodama/pull/931) · Fiesta · Álbum de desbloqueables desde el inicio
+
+Añadí el álbum con metas reales, avance de cada perfil y fichas de interrogación que tampoco cargan imágenes de los secretos. Verifiqué las tres resoluciones y los desbloqueos. En FIESTA-EDICION-INDEPENDIENTE.md queda el criterio de siete días distintos de juego para una edición separada. La regla actual de idiomas se conserva.
+
+Queda probar lectura y navegación con mando físico desde la portada en iOS.
+
 ## 2026-12-29 · [PR #922](https://github.com/bregmar/Kotodama/pull/922) · Fiesta · Dos abanicos de reversa por un turno y protección del goshuin
 
 El abanico individual permite elegir a cualquier jugador por 16 fichas. El colectivo cuesta 32 y dura un turno por jugador. Los giros pendientes se guardan, no se acumulan y no permiten repetir un goshuin desandando el camino.

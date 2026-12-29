@@ -46,6 +46,7 @@
 
   // ---------- personajes que se desbloquean (Fiesta) ----------
   // El Monje: se gana practicando 7 días seguidos. fiesta.js lo pregunta con G.FZ_PJ_HAS.
+  G.FZ_RACHA = bestStreak;
   G.FZ_PJ_HAS = (Q, k) => k === 'monje' ? !!Q && bestStreak(Q) >= 7 : false;
   const pjInfo = () => (G.FZ_PJINFO ? G.FZ_PJINFO() : null);
 
@@ -251,9 +252,10 @@
   const chars = (body, P) => {
     const I = pjInfo(); if (!I) { body.innerHTML = '<p class="vt-no3d">Abre la Fiesta una vez para ver los personajes</p>'; return; }
     const open_ = I.pjOpen(P), v = V(P); const own = Object.keys(I.PJ_OWNER || {}).filter(k => I.PJ[k]);
-    const list = [...I.PJ_READY.map(k => ({ k, ok: true })), ...own.map(k => ({ k, ok: true, own: I.PJ_OWNER[k] })), ...I.PJ_SECRET.filter(x => x[2] || open_.includes(x[0])).map(x => ({ k: x[0], ok: open_.includes(x[0]), why: x[2], sec: true }))]; // sin pistas: el dragón divino no aparece hasta ganarlo
+    const list = [...I.PJ_READY.map(k => ({ k, ok: true })), ...own.map(k => ({ k, ok: true, own: I.PJ_OWNER[k] })), ...I.PJ_SECRET.map(x => ({ k: x[0], ok: open_.includes(x[0]), why: x[2], sec: true }))];
     const nOk = list.filter(x => x.ok).length;
     body.innerHTML = `<div class="vt-pjhead"><b>${nOk} de ${list.length}</b> personajes para la Fiesta Kotodama<small>Los secretos se desbloquean jugando y practicando</small></div><div class="vt-pjgrid">${list.map((x, i) => { const nm = I.PJ[x.k] || x.k, nw = x.ok && x.sec && !v.pj.includes(x.k), on = x.own ? (K.state.profiles[x.own] || {}).name : '';
+      if(!x.ok&&!x.why)return '<button class="vt-pj lock sec" disabled><b>???</b></button>';
       return `<button class="vt-pj ${x.ok ? '' : 'lock'} ${x.sec ? 'sec' : ''}" data-i="${i}" style="--i:${i}"><span class="vt-pjimg"><img src="${G.FZK.pjCut(x.k)}" onerror="this.onerror=null;this.src='${I.pjImg(x.k)}'" alt="" loading="lazy" draggable="false"></span>${nw ? '<i class="vt-new">NUEVO</i>' : ''}${x.ok ? '' : `<span class="vt-lk">${ICO.lock}</span>`}
         <b>${x.ok ? esc(nm) : 'Secreto'}</b><small>${x.ok ? (on ? 'Personaje de ' + esc(on) : x.sec ? 'Desbloqueado' : 'Listo para jugar') : esc(x.why)}</small></button>`; }).join('')}</div>`;
     body.querySelectorAll('.vt-pj').forEach(b => b.onclick = () => { pressFx(b); const x = list[+b.dataset.i]; if (!x.ok) { S('back'); K.toast && K.toast(x.why); return; } S('select'); if (x.sec && !v.pj.includes(x.k)) { v.pj.push(x.k); const n = b.querySelector('.vt-new'); n && n.remove(); } pjView(x, I, P); });
