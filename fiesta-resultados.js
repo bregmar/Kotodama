@@ -256,7 +256,7 @@ const estudio = (st, TH, lado) => {
   return vista;
 };
 // Encuentro en el tablado. Las parejas con manos comparten plano y
-// profundidad. El dragón largo y los tríos conservan su encuadre particular.
+// profundidad. El trío reúne ambas manos y el dragón ofrece el hocico.
 // Permite volver al podio de retratos sin quitar los resultados 3D.
 const encuentrosActivos=()=>{
   try { return window.localStorage?.kFzParejas !== '0'; }
@@ -343,7 +343,14 @@ const encuentro = (panel, lista, vista, TH) => {
   };
   // Un dragón largo se sitúa a un costado. En el centro el tercer
   // compañero abre los brazos para llegar a los dos a la vez.
-  if(trio && grupo[2].u.flyer)[grupo[1],grupo[2]]=[grupo[2],grupo[1]];
+  if(trio){
+    // Reservar el centro a quien pueda abrir las dos manos. Dejar el
+    // abanico y la caña hacia fuera para que no atraviesen la reunión.
+    const libre=({u})=>u.flyer?0:/^(geisha|kappa|raijin|ryu)$/.test(u.pj)?1:
+      /^(samurai|tengu|monje|buda|grulla|fenix)$/.test(u.pj)?2:3;
+    grupo.sort((a,b)=>libre(a)-libre(b));
+    if(grupo[0].u.flyer||grupo[1].u.pj==='geisha') [grupo[0],grupo[1]]=[grupo[1],grupo[0]];
+  }
   const actores=grupo.map(({u,modelo},i)=>{
     const lado=i===0?1:i===1?-1:0;
     const cabeza=modelo.getObjectByName('Head');
@@ -384,7 +391,9 @@ const encuentro = (panel, lista, vista, TH) => {
     const p=cuenta(.23,1.04,t), salida=cuenta(1.12,1.42,t);
     if (!p || salida===1) return;
     const d=a.lado||1, largo=actores[1]?.u.flyer && !actores[0].u.flyer;
-    const x=solo?700:trio?460-146*d:largo?576:460,y=solo?190:trio?68:86,R=solo?95:trio?40:54;
+    // Con dos astas o cuernos grandes, la estela pasa por el hueco
+    // entre las cabezas, nunca por encima del penacho.
+    const x=solo?700:trio?460-102*d:largo?576:460,y=solo?190:trio?56:86,R=solo?95:trio?32:54;
     // Una llama corta, orientada hacia la figura, se apaga en brasas.
     if (solo && t>.28 && t<1.3) {
       const q=cuenta(.28,.58,t)-cuenta(1.02,1.3,t), x0=a.fuego.x, y0=a.fuego.y;
@@ -444,14 +453,17 @@ const encuentro = (panel, lista, vista, TH) => {
   const pacto=!junto&&!solo && actores.every(a=>a.rig||a.u.flyer);
   const venia=(t,d)=>pacto ? cuenta(.65,.87,t-(d<0?.065:0))-cuenta(.9,1.15,t-(d<0?.065:0)) : 0;
   const abrazo=t=>junto ? cuenta(.61,.945,t)-cuenta(1.125,1.415,t) : 0;
-  const escenarioDuo=actores.length===2 && actores.every(a=>a.manos[0]?.muestra.length);
+  const largo=actores.find(a=>a.cuerpo&&a.u.saludoDragon);
+  const conjunto=!solo && actores.every(a=>a.cuerpo&&a.u.saludoDragon?a.lado:
+    a.manos.length===(a.lado?1:2)&&a.manos.every(m=>m.muestra.length));
   const anchoDuo=648,altoDuo=352;
-  if(escenarioDuo){
+  if(conjunto){
     for(const a of actores){
       a.raiz=new TH.Matrix4();
       a.base=new TH.Matrix4();
       a.mundo=new TH.Matrix4();
       a.contacto=v();
+      a.segunda=v();
     }
     r.setSize(anchoDuo,altoDuo,false);
     cam.aspect=ancho/alto;cam.updateProjectionMatrix();
@@ -461,18 +473,11 @@ const encuentro = (panel, lista, vista, TH) => {
   // del tablero. La mano contraria puede pasar por detrás del compañero
   // durante el abrazo. La prueba de profundidad recorta ambos contornos.
   const trasladar=v(), escala=v(), qDuo=new TH.Quaternion(), ejeY=v().set(0,1,0);
-  const contactoDuo=(a,giro,acerca,t,unido,vuelo,apoyo)=>{
-    const {modelo,u,lado:d}=a;
-    const m=a.manos[0], h=u.h||1.4;
-    a.raiz.compose(trasladar.set(0,0,0),qDuo.setFromAxisAngle(ejeY,giro),escala.setScalar(1/h));
-    a.mundo.copy(modelo.matrixWorld);
-    a.base.copy(modelo.matrixWorld).invert();
-    a.raiz.multiply(a.base);
+  const medirPalma=(a,m,palma)=>{
+    const d=m.d;
     // Medir la palma tras aplicar la pose. Centrar el borde exterior
     // en los tres ejes evita que dos muñecas alineadas en pantalla se
     // saluden realmente a profundidades diferentes.
-    modelo.updateMatrixWorld(true);
-    const palma=a.contacto;
     m.palma.getWorldPosition(palma).applyMatrix4(a.raiz);
     palma.x+=d*.049;
     let extremo=-Infinity;
@@ -489,32 +494,99 @@ const encuentro = (panel, lista, vista, TH) => {
       }
       if(masa)palma.set(d*extremo,y/masa,z/masa);
     }
-    const paso=junto ? cuenta(.24,.595,t)*(1-cuenta(1.06,1.42,t)) : acerca;
-    const inicial=.62+.06*(1-cuenta(.03,.4,t));
-    const distancia=Math.max(.237,Math.min(.548,d*palma.x-.004));
-    const centro=mejillas[u.pj]||90;
-    const x=-d*((inicial+(distancia-inicial)*paso)*(1-unido)+(centro+.5)/368*unido);
-    const salto=.043+.113*vuelo-.034*apoyo;
-    const metaY=.588-.033*venia(t,1);
-    const ajuste=Math.max(.012,Math.min(.157,metaY-palma.y));
-    const y=(salto+(ajuste-salto)*paso)*(1-unido)+(.024+.011*d+.013*Math.sin((t-.89)*12))*unido;
-    const z=paso*((.148-palma.z)*(1-unido)+.042*d*unido);
-    trasladar.set(x,y,z);
-    palma.add(trasladar);
-    a.raiz.multiply(modelo.matrixWorld);
-    a.raiz.setPosition(trasladar);
-    a.pieX=x;
-    a.pieY=y;
   };
-  const rendirDuo=(t,toque)=>{
-    // Seguir el salto a medio recorrido. Reservar margen para penachos,
-    // orejas y adornos sin que los pies salgan por abajo al aterrizar.
-    const aire=Math.max(actores[0].pieY,actores[1].pieY);
-    const altoCam=.546+Math.max(0,aire-.054)*.65;
-    const margen=junto?0:.21;
-    cam.position.set(.125*Math.sin(3*t),altoCam+.087,3.27+margen-.086*toque);
-    cam.lookAt(0,altoCam,0);
+  // La tercera figura coloca las dos manos antes de acercar las de los
+  // compañeros. Cada contacto comparte las tres coordenadas durante el
+  // saludo. El salto se resuelve trasladando la figura, sin alargar dedos.
+  const nudos=[v(),v()];
+  const contactoGrupo=(a,giro,acerca,t,unido,vuelo,apoyo)=>{
+    const {modelo,u,lado:d}=a, h=u.h||1.4;
+    const palma=a.contacto;
+    const volador=!!u.flyer;
+    if(volador){
+      u.saludoDragon(palma,frente);
+      giro=d*(.73+.164*acerca)-Math.atan2(frente.x,frente.z);
+    }
+    const talla=volador?(trio?.75:.79):1;
+    a.raiz.compose(trasladar.set(0,0,0),qDuo.setFromAxisAngle(ejeY,giro),escala.setScalar(talla/h));
+    a.base.copy(modelo.matrixWorld).invert();
+    modelo.updateMatrixWorld(true);
+    if(volador)palma.applyMatrix4(a.raiz);
+    else {
+      a.raiz.multiply(a.base);
+      medirPalma(a,a.manos[0],palma);
+      if(!d)medirPalma(a,a.manos[1],a.segunda);
+      a.raiz.multiply(modelo.matrixWorld);
+    }
+    const paso=junto?cuenta(.24,.595,t)*(1-cuenta(1.06,1.42,t)):acerca;
+    const salto=.043+.113*vuelo-.034*apoyo;
+    if(!d){
+      // Los dos vecinos se encuentran a su altura. El centro empieza
+      // el salto un poco antes de recogerse, con una venia corta.
+      trasladar.set(0,.083+.113*vuelo-.04*apoyo,-.085);
+      nudos[0].copy(palma).add(trasladar);
+      nudos[1].copy(a.segunda).add(trasladar);
+    }else{
+      const lado=d>0?0:1;
+      const posicion=trio?nudos[lado]:meta.set(0,.572-.026*venia(t,1),.148);
+      const cerca=trio?.006:.004;
+      const sonrisa=mejillas[u.pj]||90;
+      const aire=.034*Math.sin(t*6);
+      // En vuelo usar siempre el hocico como pivote. El cuello puede
+      // tomar otra dirección sin perder el punto de encuentro.
+      if(volador)trasladar.set(-d*.29,.043+aire,-.075).multiplyScalar(1-paso).add(posicion).sub(palma);
+      else {
+        const inicial=(trio?.957:.62)+.06*(1-cuenta(.03,.4,t));
+        const x=-d*inicial*(1-paso)+(posicion.x-palma.x+d*cerca)*paso;
+        const y=salto*(1-paso)+(posicion.y-palma.y)*paso;
+        const z=(posicion.z-palma.z)*paso;
+        trasladar.set(x*(1-unido)-d*(sonrisa+.5)/368*unido,
+          y*(1-unido)+(.024+.011*d+.013*Math.sin((t-.89)*12))*unido,
+          z*(1-unido)+.042*d*unido);
+      }
+    }
+    palma.add(trasladar);
+    a.raiz.setPosition(trasladar);
+    a.pieX=volador?palma.x-d*.56:trasladar.x;
+    a.pieY=volador?.086:trasladar.y;
+  };
+  let centroX,altoCam,camZ,anterior=0;
+  const rendirGrupo=(t,toque)=>{
+    // Resolver también los márgenes de una cola que acaba de doblarse.
+    // Mirar los vértices ya animados evita recortes tras el cambio de
+    // casilla. El encuadre abre enseguida y recupera el zoom con calma.
+    let izq=0,der=0,arriba=0,abajo=0;
+    for(const a of actores){
+      if(!a.u.flyer){
+        const margen=a.u.pj==='ryu'?.595:.454;
+        izq=Math.min(izq,a.pieX-margen);der=Math.max(der,a.pieX+margen);
+        arriba=Math.max(arriba,a.pieY+1.063);abajo=Math.min(abajo,a.pieY);
+      }else{
+        const pos=a.cuerpo.geometry.attributes.position;
+        for(let i=0;i<pos.count;i+=24){
+          eje.fromBufferAttribute(pos,i).applyMatrix4(a.raiz);
+          izq=Math.min(izq,eje.x-.072);der=Math.max(der,eje.x+.072);
+          arriba=Math.max(arriba,eje.y+.062);abajo=Math.min(abajo,eje.y-.045);
+        }
+      }
+    }
+    const cx=(izq+der)*.5;
+    const cy=(arriba+abajo)*.5;
+    const seguir=1-Math.exp(-15*Math.max(0,t-anterior));
+    anterior=t;
+    centroX=centroX==null?cx:centroX+seguir*(cx-centroX);
+    altoCam=altoCam==null?cy:altoCam+seguir*(cy-altoCam);
+    const radioX=Math.max(der-centroX,centroX-izq);
+    const radioY=Math.max(arriba-altoCam,altoCam-abajo);
+    const dist=Math.max(trio?3.69:largo?3.53:junto?3.27:3.48,radioX*2.79+.08,radioY*5.06+.08)-.086*toque;
+    camZ=camZ==null?dist:Math.max(dist,camZ+seguir*(dist-camZ));
+    cam.position.set(centroX+.125*Math.sin(3*t),altoCam+.087,camZ);
+    cam.lookAt(centroX,altoCam,0);
     cam.updateMatrixWorld(true);
+    if(trio)for(let i=0;i<2;i++){
+      const p=juntas[i].copy(nudos[i]).project(cam);
+      p.set((1+p.x)*460,(1-p.y)*250,0);
+    }
     sol.position.set(-.75,1.12,.83);borde.position.set(.65,.86,-.84);
     const n=escena.children.length;
     try{
@@ -526,9 +598,12 @@ const encuentro = (panel, lista, vista, TH) => {
         escena.children.push(o);
         const punto=a.punto.copy(a.contacto).project(cam);
         punto.set((1+punto.x)*460,(1-punto.y)*250,0);
-        trasladar.set(a.pieX,0,0).project(cam);
+        // La sombra sigue el apoyo en el tablado incluso cuando cambia
+        // el encuadre. No debe viajar hasta la mano durante el salto.
+        trasladar.set(a.pieX,a.u.flyer?0:Math.min(.09,a.pieY),0).project(cam);
+        const suelo=Math.max(397,Math.min(450,(1-trasladar.y)*250));
         ctx.fillStyle='#2e122580';ctx.beginPath();
-        ctx.ellipse((1+trasladar.x)*460,junto?440:431,(121-32*toque),14,0,0,Math.PI*2);ctx.fill();
+        ctx.ellipse((1+trasladar.x)*460,suelo,(121-32*toque)*(trio?.74:1),13,0,0,Math.PI*2);ctx.fill();
       }
       if(G.FZ_LOOK?.retrato)G.FZ_LOOK.retrato(()=>r.render(escena,cam));
       else r.render(escena,cam);
@@ -561,8 +636,9 @@ const encuentro = (panel, lista, vista, TH) => {
     // o el hocico. Se abre después del destello, sin tapar las miradas.
     const k=cuenta(.62,.83,t)-cuenta(1.04,1.26,t);
     if(k<=0)return;
-    ctx.save();ctx.translate(x,y-28*(1-k));ctx.rotate(.38*(1-k));
-    ctx.scale(k,k);ctx.globalAlpha=k;ctx.lineWidth=2;ctx.strokeStyle='#ffe9a9';
+    const escala=k*(trio?.69:.91);
+    ctx.save();ctx.translate(x,y-37*cuenta(.66,1.25,t));ctx.rotate(.38*(1-k));
+    ctx.scale(escala,escala);ctx.globalAlpha=k;ctx.lineWidth=2;ctx.strokeStyle='#ffe9a9';
     for(let i=0;i<5;i++){
       ctx.rotate(Math.PI*2/5);
       ctx.fillStyle=i%2?'#db385e':'#f56b73';
@@ -583,6 +659,7 @@ const encuentro = (panel, lista, vista, TH) => {
     const vuelo=cuenta(.25,.58,t)-cuenta(.67,.97,t);
     const h=(u.h||1.4)*modelo.scale.y;
     modelo.getWorldPosition(centro);
+    if(conjunto)a.mundo.copy(modelo.matrixWorld);
     frente.set(0,0,1).transformDirection(modelo.matrixWorld);
     if (u.flyer && u.retrato) {
       u.retrato(centro,frente,boca);
@@ -616,30 +693,34 @@ const encuentro = (panel, lista, vista, TH) => {
           // Primero avanza el codo. La mano llega algo después y se
           // recoge antes de que termine de bajar el hombro.
           const flex=cuenta(.27,.58,t)-(pacto?cuenta(1.035,1.34,t):cuenta(.70,1.10,t));
-          const hondo=atras?.25:.58;
-          const alto=(atras?.05:manga?.20:.29)-.13*inclina;
+          const hondo=atras?.37:.58;
+          const alto=(atras?.24:manga?.20:.29)-.13*inclina;
           // Abrir primero el codo hacia la palma. Tras el choque rodear
           // al aliado por detrás con el brazo, sin modificar la longitud.
           girar(m.codo,m.brazo,m.d*.93,alto-.19*unido,hondo-.87*unido,Math.max(alzar,unido)*(manga?.82:1));
           girar(m.palma,m.codo,m.d*.83,atras?.31:.69-.82*unido,hondo-1.23*unido,Math.max(flex,unido));
         }
       }
-      if(a.cabeza?.isBone && d){
+      if(a.cabeza?.isBone && a.rig){
+        // El del centro responde primero a la izquierda, después a la
+        // derecha. La mirada arranca antes que la cabeza en caras.js.
+        const mira=d || .61*(2*cuenta(.31,.58,t)-1)*(1-cuenta(.71,.96,t));
         a.cabeza.parent.getWorldQuaternion(inversa).invert();
         eje.set(0,1,0).applyQuaternion(inversa);
-        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*.24*cabeza));
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*.24*cabeza));
         eje.set(0,0,1).applyQuaternion(mundo).applyQuaternion(inversa);
         const ladea=.062*cuenta(.08,.42,t)-.109*cuenta(.46,.71,t)+.047*cuenta(.78,1.07,t);
-        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,d*(ladea-.154*unido-.086*inclina)));
+        a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,mira*(ladea-.154*unido-.086*inclina)));
         if(inclina){
           eje.set(1,0,0).applyQuaternion(mundo).applyQuaternion(inversa);
           a.cabeza.quaternion.premultiply(rot.setFromAxisAngle(eje,inclina*.145));
         }
       }
-      if(escenarioDuo){
-        contactoDuo(a,giro,acerca,t,unido,vuelo,apoyo);
+      if(conjunto){
+        contactoGrupo(a,giro,acerca,t,unido,vuelo,apoyo);
         if(dragon(u)){
-          a.fuego.copy(boca).applyMatrix4(a.base).applyMatrix4(a.raiz);
+          if(u.flyer)a.fuego.copy(a.contacto);
+          else a.fuego.copy(boca).applyMatrix4(a.base).applyMatrix4(a.raiz);
         }
         return;
       }
@@ -707,7 +788,7 @@ const encuentro = (panel, lista, vista, TH) => {
       ctx.drawImage(r.domElement,x-tam/2,y-tam/2,tam,tam);
     } finally {
       if(a.cuerpo){cam.zoom=1;cam.updateProjectionMatrix();}
-      if(!escenarioDuo)restaurar(a);
+      if(!conjunto)restaurar(a);
     }
   };
   const restaurar=a=>{
@@ -716,7 +797,7 @@ const encuentro = (panel, lista, vista, TH) => {
     a.modelo.updateMatrixWorld(true);
   };
   const cerrar=()=>{
-    if(escenarioDuo){
+    if(conjunto){
       cam.aspect=1;cam.updateProjectionMatrix();
       if(!r.getContext().isContextLost())r.setSize(altoDuo,altoDuo,false);
     }
@@ -758,16 +839,16 @@ const encuentro = (panel, lista, vista, TH) => {
       a.u.gaze=.19*toque-.34*apoyo-.31*venia(t,a.lado);
       if(!solo)a.u.saludoEquipo?.(t,a.lado,abrazo(t),venia(t,a.lado));
     }
-    if(escenarioDuo){
+    if(conjunto){
       let iniciadas=0;
       try{
-        for(const a of actores){iniciadas++;toma(a,t,toque,apoyo);}
-        rendirDuo(t,toque);
+        for(let j=actores.length-1;j>=0;j--){iniciadas++;toma(actores[j],t,toque,apoyo);}
+        rendirGrupo(t,toque);
         for(const a of actores)if(dragon(a.u)){
           const f=a.fuego.project(cam);f.set((1+f.x)*460,(1-f.y)*250,0);
         }
       } finally {
-        for(let i=0;i<iniciadas;i++)restaurar(actores[i]);
+        for(let i=actores.length-iniciadas;i<actores.length;i++)restaurar(actores[i]);
       }
     }else for(let i=actores.length-1;i>=0;i--)toma(actores[i],t,toque,apoyo);
     if(!solo && t>.54 && t<1.12){
