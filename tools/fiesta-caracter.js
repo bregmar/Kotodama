@@ -68,3 +68,18 @@ for(const id of pj){
   }
 }
 console.log('18 personajes, respuestas positivas y negativas, 3 frecuencias de animación, 25 victorias compartidas, empates, cambios de racha y continuación.');
+// El último encuentro desempata dos recuerdos coexistentes. Debe sobrevivir
+// al autoguardado y no anunciar una revancha a quien necesita ánimos.
+const pareja={pl:s.pl,mec:{},round:3};
+const voz=(i,j)=>G.FZ_CARACTER.matiz(pareja,i,j);
+anotar(pareja,[0],[3],'duelo');
+anotar(pareja,[0,3],[1,2],'equipo');
+assert.equal(voz(0,3),'reunion');assert.equal(voz(3,0),'reunion');
+anotar(pareja,[3],[0],'duelo');
+pareja.mec=JSON.parse(JSON.stringify(pareja.mec));
+assert.equal(voz(0,3),'revancha');assert.equal(voz(3,0),'revancha');
+anotar(pareja,[3],[0],'duelo');
+assert.equal(voz(3,0),'apoyo');assert.equal(voz(0,3),'firme');
+anotar(pareja,[0,3],[1,2],'equipo');
+assert.equal(voz(0,3),'reunion');
+assert(!voz(0,0));assert(!voz(0,4));

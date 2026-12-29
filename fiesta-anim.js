@@ -460,6 +460,7 @@ A.recibir = id => {
     const fuerza = propio ? 1 : peso * .24;
     const signo = mano * fuerza;
     r.propio = propio;
+    r.fase = t;
     r.sorpresa = ve;
     r.sonrisa = pierde ? 0 : sube(t,.13,.36) - sube(t,.73,1);
     r.risa = pierde || objeto || inclina ? 0 : (sello ? .91 : .67) * recoge;
@@ -1299,7 +1300,7 @@ A.porte = (m, id, actos) => {
         const busca=mirada?.vistaX || gesto?.vistaX || 0;
         const oreja=.49*compas+.52*punta+.38*aire+.58*acentoPremio+2.6*busca;
         const impulso=Math.min(1,Math.max(0,lado*oreja+.4*freno));
-        w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .56 : .46);
+        w[d.i] = base + (1 - Math.abs(base)) * impulso * (id === 'neko' ? .56 : .46);
       } else {
         const impulso = d.nombre==='mangas' ? .68*punta+.19*compas+.35*freno :
           d.nombre==='cola' || d.nombre==='plumas' ? .85*punta+.21*acento :

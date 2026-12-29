@@ -161,10 +161,11 @@
     if (L) for (let j=0; j<L.idx.length; j++) uv[4*L.idx[j]+2] *= 1 - smooth(L.w[j]*2.8);
     return new (T().Float32BufferAttribute)(uv, 4);
   }
-  const nacar = (mat,capa) => {
+  const nacar = (mat,capa,iris) => {
     mat.userData.rim = 1;
     mat.customProgramCacheKey = () => capa ? 'hakuManto' : 'hakuNacar2';
     mat.onBeforeCompile = sh => {
+      sh.uniforms.uHakuAnimo=iris;
       if(capa){
         sh.uniforms.uTejido={value:capa.mapa};
         sh.uniforms.uSeco=capa.seco;
@@ -172,7 +173,7 @@
       }
       sh.vertexShader = 'attribute vec4 placa; varying vec4 vPlaca;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlaca = placa;');
-      sh.fragmentShader = 'varying vec4 vPlaca;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform vec3 uHakuAnimo; varying vec4 vPlaca;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 tinta = diffuseColor.rgb;
           float oro = smoothstep(.06,.26,tinta.r-tinta.b);
@@ -219,9 +220,16 @@
           float halo = 1.-saturate(dot(normal,geometryViewDir));
           outgoingLight += halo * halo * mix(vec3(.085,.16,.23),vec3(.25,.092,.012),oro);
           // Reflejo en el iris al volver la cabeza hacia la luz.
-          float destello = smoothstep(.93,.995,dot(normal,vec3(-.256,.421,.87)));
-          outgoingLight += vPlaca.w * (vec3(.29,.18,.05)*smoothstep(.22,.65,tinta.r)
-            + vec3(.87,.91,1.)*destello);
+          if (vPlaca.w > .001) {
+            vec3 luz = normalize(vec3(-.256+uHakuAnimo.x,.421+uHakuAnimo.y,.87));
+            float destello = smoothstep(.93,.995,dot(normal,luz));
+            float sombra = 1.-smoothstep(.20,.50,tinta.g);
+            vec3 anillo = vec3(.29,.18,.05)+sombra*(vec3(.27,.052,0.)*max(0.,uHakuAnimo.z)
+              + vec3(-.23,.07,.53)*max(0.,-uHakuAnimo.z));
+            float luna = smoothstep(.10,.38,tinta.b)*sombra*(.5+.5*uHakuAnimo.z);
+            outgoingLight += vPlaca.w * (anillo*smoothstep(.22,.65,tinta.r)
+              + vec3(.87,.91,1.)*destello*(1.+.43*uHakuAnimo.z)+vec3(.087,.26,.33)*luna);
+          }
           #include <opaque_fragment>`);
       G.FZ_LOOK?.luzPersonaje?.(sh);
     };
@@ -245,6 +253,15 @@
   const mon = async (h = 1.4) => {
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
+    // Cada ejemplar posee su mirada. Siguen compartidos el programa,
+    // las texturas y los atributos de la piel en reposo.
+    const iris={value:new TH.Vector3()};
+    let capa=null;
+    const vestir=mat=>{
+      if(mesh.material!==R.mat) mesh.material.dispose();
+      mesh.material=mat;
+      if(mesh.geometry.attributes.placa)nacar(mat,capa,iris);
+    };
     // La espalda se curva en CPU. Conservar el dibujo UV y suavizar solo el reflejo.
     if (localStorage.kFzPlush !== '0') {
       if (!R.satin) {
@@ -252,17 +269,12 @@
         R.satin.roughness = .86; R.satin.metalness = 0;
         R.satin.metalnessMap = null;
         R.placas = escamas(R);
-        nacar(R.satin);
       }
       mesh.geometry.setAttribute('placa', R.placas);
-      mesh.material = R.satin;
+      vestir(R.satin.clone());
       g.userData.manto = mapa => {
-        // El satén se comparte en las figuras sin ropa. El uniforme del
-        // baño y el del tejido pertenecen exclusivamente a esta figura.
-        const capa={mapa,seco:{value:1}};
-        const mat=R.satin.clone();
-        nacar(mat,capa);
-        mesh.material=mat;
+        capa={mapa,seco:{value:1}};
+        vestir(R.satin.clone());
         g.userData.seco=capa.seco;
       };
     }
@@ -322,6 +334,16 @@
       // La respiración del reto abre la mandíbula al soltar la brasa.
       // El sonido conserva la prioridad y el cuello sigue su resorte.
       const reto=g.userData.frenteFiesta;
+      // El brillo alcanza el borde del ojo antes de que gire el
+      // cuello. Usa la mirada del tablero, el premio o la pose de podio.
+      const ojo=iris.value, actual=mirada?.recibe;
+      const emocionOjo=emocion&&t<hasta ? emocion : (act&&ANIMO[REACCION[act.n]])||fija||ANIMO[mirada?.cara];
+      const animo=actual ? (actual.sonrisa||actual.risa||0)-(actual.pena||actual.consuelo||0) : reto?.risa||6*(emocionOjo?.[0]||0);
+      const velo=(actual?.sorpresa||0)+(reto?.atento||0);
+      const sigue=1-Math.exp(-dt*16);
+      ojo.x+=(.29*Math.tanh(3*(mirada?.giro||reto?.mira||0))-ojo.x)*sigue;
+      ojo.y+=(.17*velo+.098*animo+.36*(mirada?.alto||0)-ojo.y)*sigue;
+      ojo.z+=(Math.tanh(1.6*animo+.71*velo)-ojo.z)*sigue;
       sesgo*=Math.exp(-dt*9);
       if(reto){
         saludo+=(.13*reto.atento-.15*reto.pulso+.07*reto.risa-saludo)*(1-Math.exp(-dt*7));
@@ -393,9 +415,38 @@
       arco += (meta - arco) * (1 - Math.exp(-dt*5));
       apertura += ((r ? r.boca : pose[2]+soplo) - apertura) * (1 - Math.exp(-dt*11));
     };
+    // El hilo del lado al que atiende se adelanta a su pareja. El giro
+    // se calcula sobre la base del GLB, antes de doblar la cadena, nunca
+    // sobre la punta del cuadro anterior. Una segunda onda viaja a la cola.
+    let vibrisa=0,contrapunto=0,ecoCola=0,clase=0,demora=0,alternancia=1;
+    const resuena=(dt,mirada)=>{
+      const r=mirada?.recibe,postura=t<hasta?emocion:act?ANIMO[REACCION[act.n]]:fija;
+      const premio=r?.sorpresa!=null&&!r.encuentro;
+      const pierde=postura===ANIMO.sad||postura===ANIMO.cry||postura===ANIMO.hurt;
+      const gana=postura===ANIMO.win||postura===ANIMO.happy||postura===ANIMO.ilusion;
+      const tono=premio?(r.pierde?-1:1):pierde?-1:gana?1:r?.dialoga?2:0;
+      if(tono!==clase){
+        clase=tono;demora=0;
+        if(tono)alternancia=alternancia>0?-.87:1;
+      }
+      demora+=dt;
+      const u=demora*(alternancia>0?1:1.15);
+      const alza=smooth(u/.136)-smooth((u-.14)/.26);
+      const baja=smooth((u-.12)/.32)-smooth((u-.53)/.49);
+      const eco=smooth((u-.36)/.19)-smooth((u-.57)/.22);
+      const fuerza=premio&&!r.propio?.28:1;
+      const alegre=.142*alza-.065*baja+.124*eco,pena=.055*alza-.161*baja;
+      const vozActiva=hablando?.043*voz:0;
+      const gesto=tono===1?alegre:tono===-1?pena:tono===2?.06*(r.risa||0):0;
+      vibrisa+=(fuerza*gesto+vozActiva-vibrisa)*(1-Math.exp(-dt*17));
+      const lado=.24*(mirada?.vistaX||0)+.044*(r?.oreja||0);
+      contrapunto+=(lado+fuerza*(tono?.041:0)*alternancia*(alza-eco)-contrapunto)*(1-Math.exp(-dt*13));
+      ecoCola+=((tono===1?baja:tono===-1?-.77*baja:0)*fuerza-ecoCola)*(1-Math.exp(-dt*6));
+    };
     const ondula = (l, lado) => {
       if (!l.length) return;
-      const a = lado * (arco + (.058 + .028 * activity) * Math.sin(t * 3.8 + lado * .43));
+      const oscilacion=(.05+.028*activity)*Math.sin(t*3.8+lado*.43+.49*Math.sin(t*.78));
+      const a=lado*Math.max(-.40,Math.min(.40,arco+vibrisa+lado*contrapunto+oscilacion));
       const c = Math.cos(a) - 1, s = Math.sin(a);
       for (let j = 0; j < l.length; j += 2) {
         const i = l[j], w = l[j+1], ix = i*3;
@@ -572,7 +623,7 @@
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       if (turno > .001) aim.lerp(tmp.set(front.x - .59 * front.z, 0, front.z + .59 * front.x), turno * .88);
       // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
-      if (vuelo) expresar(dt, mirada, viaje);
+      if (vuelo) { expresar(dt, mirada, viaje); resuena(dt,mirada); }
       if (dado) aim.lerp(tmp.set(front.x + .28 * front.z, 0, front.z - .28 * front.x), dado);
       // Durante el saludo, la velocidad de la órbita en reposo podría
       // orientar el hocico en dirección opuesta al vecino. Dar prioridad
@@ -633,8 +684,11 @@
       rumbo.set(0, 0, -1);
       for (let j = 1; j <= NB; j++) {
         const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s);
-        const a = Math.sin(s * 9.5 - ph) * h * .064 * e;
-        const b = Math.cos(s * 9.5 - ph * 1.1) * h * .032 * e;
+        // El golpe se extingue antes de las patas traseras. El paso
+        // siguiente mantiene la longitud exacta de cada segmento.
+        const respuesta=ecoCola*smooth((s-.47)/.53);
+        const a = Math.sin(s * 9.5 - ph) * h * (.064+.033*respuesta) * e;
+        const b = (Math.cos(s * 9.5 - ph * 1.1)*.032+.041*Math.max(0,respuesta))*h*e;
         Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b);
         roll[j] = (Math.sin(s * 9.5 - ph - .8) * .18 + banqueo * (1 - .7 * s)) * e;
         // La onda añadida después de resolver la cadena cambiaba la
@@ -686,10 +740,10 @@
     let seen = 0, last = 0, run = false; const loop = (now) => { if (now - seen > 400 || !g.parent) { run = false; last = 0; return; } const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now; try { tick(dt); } catch (e) { console.warn('hakuryu', e); } requestAnimationFrame(loop); };
     mesh.onBeforeRender = () => { seen = performance.now(); if (!run) { run = true; requestAnimationFrame(loop); } };
     const startAct = (n, secs) => { if (n === 'idle' || n === 'walk' || n === 'run') { act = null; return; } act = { n, t0: t, d: secs || ACT[n] || 2 }; if (K.VOZ) try { K.VOZ.act('hakuryu', n, g); } catch (e) { } };
-    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); mesh.material = mesh.material.clone(); if (mesh.geometry.attributes.placa) nacar(mesh.material); mesh.material.transparent = true; mesh.material.depthWrite = true; };
+    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); vestir(mesh.material.clone()); mesh.material.transparent = true; mesh.material.depthWrite = true; };
     Object.assign(g.userData, {
       act: (n, secs) => startAct(n, secs), mood, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
-      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
+      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { if(mesh.material!==R.mat)mesh.material.dispose(); mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
       snap: (tt = 2) => { init = false; for (let k = 0; k < Math.round(tt * 60); k++) tick(1 / 60); } }); // arma la pose sin esperar (fotos, selección)
     // primera pose ya enroscada (la caja de medidas no queda como dragón recto)
     try { g.updateMatrixWorld(true); const keep = g.parent; const tmpP = new TH.Group(); tmpP.add(g); for (let k = 0; k < 90; k++) tick(1 / 60); tmpP.remove(g); if (keep) keep.add(g); } catch (e) { console.warn('hakuryu pose', e); }

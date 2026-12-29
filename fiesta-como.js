@@ -86,22 +86,22 @@
     'd:avion': {
       nombre:'Corrientes ascendentes', luz:'#73f5ed',
       meta:'Acércate a la diana en tres vuelos. El remolino alarga cada vuelo.',
-      pista:'La franja verde ya incluye el viento. Sigue la marca, aunque cambie de lugar.'
+      pista:'Sigue la franja verde. Dos vuelos seguidos de 3 o 5 puntos dan uno extra.'
     },
     'g:caballitos': {
       nombre:'Galope de luna', luz:'#ffe193',
       meta:'Llega primero. Salta alto sobre cada valla para atrapar su farol.',
-      pista:'Salta al ver «¡Salta!». Dos faroles seguidos alargan el impulso.'
+      pista:'Dos faroles alargan el impulso. ¿Tropezaste? Alterna cuatro pasos a ritmo para recuperar velocidad.'
     },
     'g:sumo': {
       nombre:'Festival de los arces', luz:'#ffbd73',
       meta:'Saca a tus rivales. Cuando el arce se ilumina, empuja desde el centro para ganar fuerza.',
-      pista:'Ve al centro cuando se cierre el aro. Empuja al brillar el arce.'
+      pista:'Al brillar el arce, empuja o suelta la palanca en el centro para resistir un golpe.'
     },
     'g:shinkansen': {
       nombre:'Expreso de nieve', luz:'#a7edff',
       meta:'Frena en dorado. Con hielo hay que frenar mucho antes.',
-      pista:'Pulsa al encenderse la tercera luz. En el segundo tren se enciende antes por el hielo.'
+      pista:'Pulsa con tres luces. En el hielo, si pulsas en el primer verde, vuelve a tocar en dorado.'
     }
   };
   Object.assign(estaciones, G.FZ_EDICIONES?.fichas);

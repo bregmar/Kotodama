@@ -173,13 +173,14 @@ const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!s
   try { K.speak && K.speak(st[1], 'es'); } catch (e) {}
   const end = (v) => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
-const pjImg = (k) => k === 'hakuryu' ? 'img/fiesta/pj-cut/hakuryu.webp' : 'img/fiesta/pj/' + k + '.png'; // Hakuryū: su foto tiene fondo blanco, se usa el recorte
+// Siluetas renderizadas contra transparencia real. El blanco del pelo
+// no interviene en el recorte. La ruta nueva evita la antigua caché de iOS.
+const SILUETAS = new Set('neko kitsune kappa ryu komaa komaun tengu inoshishi zumian raijin geisha buda fenix grulla monje tanuki samurai hakuryu kodama'.split(' '));
+const pjCut = k => 'img/fiesta/pj-cut/' + k + (SILUETAS.has(k) ? '-luz' : '') + '.webp';
+const pjImg = k => SILUETAS.has(k) ? pjCut(k) : 'img/fiesta/pj/' + k + '.png';
 G.FZ_PJINFO = () => ({ PJ, PJ_SECRET, PJ_READY, PJ_OWNER, pjOpen, pjImg }); // vitrina.js muestra los personajes
 G._fzPjMon = (k, h) => pjMon(k, h); // pruebas: arma un personaje suelto (tools/patas)
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
-// Render de Kodama con transparencia del modelo. La foto recortada confundía
-// el blanco de su frente con el fondo. La ruta nueva también renueva la caché.
-const pjCut = k => 'img/fiesta/pj-cut/' + (k === 'kodama' ? 'kodama-v2' : k) + '.webp';
 const cutImg = c => c && c.pj ? pjCut(c.pj) : img(c);
 // Solo el fichero comprimido. Los esqueletos, materiales y texturas vivos
 // tienen su propio ciclo de vida y no se liberan al expulsar estos bytes.
@@ -1732,12 +1733,15 @@ class Stage {
     }
     this.s.userData.horaFiesta = t;
     if (this.free) { this.free(); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); this._cp = null; } else this.camStep(dt); /* this.free: mapa libre con el control (fiesta-mando.js) */ if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
+    this.despejarCiudad?.();
+    this.proyectarCruce?.();
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
     try { mixStep(now); } catch (e) { loopErr(e); } // personajes animados justo antes de dibujar
     // Las dos mitades del reto ya cubren el tablero. La simulación y el
     // mezclador siguen activos para que los retratos usen la misma postura.
     if (!this.render2 && this.retoFiesta?.isConnected) return;
+    if (this.neo?.cuadro(now)) { this.filmando?.(now); this.postal?.(now); return; }
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam);
       this.toma?.cuadro(now); this.filmando?.(now); this.postal?.(now); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
@@ -1746,7 +1750,13 @@ class Stage {
   // Si alguien pone la cámara a mano (cinemáticas, minijuegos), se respeta tal cual, como antes.
   camStep(dt) { const TH = T(), P = this.camP, A = this.camAt; if (!this._la) { this._la = A.clone(); this._lift = 0; }
     const ext = this._cp && P.distanceToSquared(this._cp) > 1e-8, calm = !ext && this.calm && this.calm() && localStorage.kFzCam !== '0';
-    if (!calm) { P.lerp(this.camT, .06); this._la.copy(A); this._lift *= .8; }
+    if (calm && this._last?.urbana && !this.orb?.yaw && (!this.orb || (this.orb.zoom===1 && this.orb.tilt===1))) {
+      // Misma respuesta para el ojo y el centro óptico. La cámara se desliza
+      // sin girar al correr de derecha a izquierda o alejarse para elegir.
+      const k=1-Math.exp(-dt*(this.proyectarCruce?5.6:6.5));
+      P.lerp(this.camT,k); this._la.lerp(A,k); this._lift*=1-k;
+    }
+    else if (!calm) { P.lerp(this.camT, .06); this._la.copy(A); this._lift *= .8; }
     else { const rem = P.distanceTo(this.camT); P.lerp(this.camT, 1 - Math.exp(-dt * 3.7));
       const lt = rem > 4 ? Math.min((rem - 4) * .3, 8) : 0; this._lift += (lt - this._lift) * (1 - Math.exp(-dt * (lt > this._lift ? 3 : 1.6)));
       if (this._la.distanceToSquared(A) > 900) this._la.copy(A); else this._la.lerp(A, 1 - Math.exp(-dt * 6.5)); }
@@ -1797,9 +1807,11 @@ class Stage {
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
   dispose() {
     if (this.dead) return;
+    this.neo?.cerrar();
     this.finTravesia?.();
     this.finFeria?.();
     this.finCuento?.();
+    this.finGoshuin?.();
     this.dead = true;
     upTrack = null;
     removeEventListener('resize', this.resize);
@@ -1848,12 +1860,17 @@ class Stage {
 
 // ---------- tablero (grafo con cruces, atajos y templo) ----------
 const SELLO = 20; // fichas que cuesta el sello del templo
-const sello = () => S ? G.FZ_ECONOMIA.precio(S) : SELLO;
-// El plano pregunta al mismo cálculo que la compra, incluido el descuento final.
-G.FZ_PRECIO_SELLO = s => s === S ? sello() : null;
+const sello = i => {
+  if(!S)return SELLO;
+  const base=G.FZ_ECONOMIA.precio(S);
+  return base-((i!=null&&!feedB()&&G.FZ_CUENTOS?.bono?.(S,i,'sello',base))?1:0);
+};
+// El plano pregunta al mismo cálculo que el templo. Los sellos especiales
+// y las reservas generales mantienen su importe cuando no se indica plaza.
+G.FZ_PRECIO_SELLO = (s,i) => s === S ? sello(i) : null;
 // tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
 const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
-const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();
+const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello(i);
 const mecA = () => ({ S, banner, hopTo, teleport, walk, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY, host, shrineStop, cloudOn, cloudOff, cpuLv, esc, itemFx, float, stepFx, jingle });
 const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { fxNoise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
 const KC = { senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
@@ -1948,10 +1965,11 @@ const hud = () => {
     // mismo dibujo mientras dure el premio, incluso al actualizar fichas.
     const feria=G.FZ_FERIA?.insignia(S,p)||'';
     const tinta=p.tintaEscudo?'Protección ante una roja':p.tintaPaso?'Pincel · +'+p.tintaPaso+' al dado normal':'';
-    const key = feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
+    const giro=p.giroUna||S.giroActual===i;
+    const key = giro+'/'+feria+'/'+tinta+'/'+p.items.join(',') + '/' + !!p.abrigoRuta + '/' + !!p.impulsoRuta + (p.escudoFarol ? '/farol' : '') + '/' + !!p.senbei + '/' + (S.mec?.visitas?.[i] || '');
     if (bag.dataset.items !== key) {
       bag.dataset.items = key;
-      bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
+      bag.innerHTML = (giro?'<s class="fz-don" title="Reversa de un turno">'+G.FZ_ICO('giroUno')+'</s>':'')+[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
         (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '') +
         feria + (tinta?'<s class="fz-don" title="'+esc(tinta)+'"><svg viewBox="0 0 32 32"><path fill="#fff3bd" d="M8 19L23 3Q29 -1 30 5L15 23Z"/><path fill="#4ae9da" d="M7 19Q13 17 15 24Q13 32 1 30Q5 27 7 19"/></svg></s>':'') +
         (G.FZ_SENDAS?.ficha(p) || '') +
@@ -1962,6 +1980,7 @@ const hud = () => {
   const r = $('#fzround');
   if (r) r.innerHTML = S.test ? `Prueba · ${esc((testM(S.test) || {}).n || '')}` :
     `<span>${esc(G.FZ_BOARDS[S.bi].n)} · </span>${S.rev ? 'Reversa · ' : ''}Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
+  if (r && S.st.neo && G.FZ_PIXEL?.activo(S)) r.innerHTML = G.FZ_PIXEL.marca(S);
   G.FZ_NET && G.FZ_NET.hud(S);
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
@@ -2007,7 +2026,7 @@ const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? 
 const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
-const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2, true] : [8.4, 6.2, 3.4, true];
+const walkCam = () => S.sby && rutaAutomatica(S.st) ? (S.st.portrait ? [4.3,8.5,0,true] : [5.5,10.7,0,true]) : S.st.portrait ? [6.6, 5.4, 2.2, true] : [8.4, 6.2, 3.4, true];
 // ---------- nubecita para viajar por el tablero (pedido de Mario: sin caminar) ----------
 // nube propia estilo kintoun: bolitas color crema con remolino dorado y carita; al llegar se esfuma y el personaje cae en su casilla
 const LIFT = 1.15;
@@ -2034,7 +2053,7 @@ const rutaAutomatica = st => {
   return st.orbOn && !st.free && st.calm?.() && localStorage.kFzCam !== '0'
     && !(orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1));
 };
-const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
+const planoRuta = (o, primero, ultimo, casilla, vecinos, indice) => {
   const st = S.st;
   if (!rutaAutomatica(st) || calmMini()) return null;
   const alto = o.userData.h || 1.3, destino = o.position.clone();
@@ -2053,8 +2072,16 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
     toma[1] = d; toma[2] = h; toma[3] = lado;
     st.look(destino, d, h, lado, true, toma);
   };
-  const dFin = (vertical ? 4.85 : 6.25) + (dragon ? (vertical ? 1.85 : 1.1) : 0);
-  const hFin = (vertical ? 3.15 : 3.6) + (dragon ? .55 : 0);
+  // En Shibuya no bajamos a los escaparates en la frenada. Al aproximarse
+  // a la bifurcación se abre progresivamente antes de dibujar las dos rutas.
+  const ciudad=!!S.sby, cruce=ciudad&&!ultimo&&indice!=null&&nexts(indice).length>1;
+  if(ciudad) {
+    toma.urbana=true;
+    toma.ficha=o.position;
+    toma.siguiente=casilla;
+  }
+  const dFin = ciudad ? (vertical?3.85:4.65)+(dragon ? .75:0) : (vertical ? 4.85 : 6.25) + (dragon ? (vertical ? 1.85 : 1.1) : 0);
+  const hFin = ciudad ? (vertical?6.2:7.6)+(dragon?1:0) : (vertical ? 3.15 : 3.6) + (dragon ? .55 : 0);
   const llega = o.userData.ride ? LIFT * .58 : 0;
   const centro = (elevacion, peso) => {
     destino.copy(o.position);
@@ -2066,6 +2093,14 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
       if (!rutaAutomatica(st) || st.portrait !== vertical) return false;
       const salida = primero ? acercar(Math.min(1,t*2)) : 1;
       const freno = ultimo ? acercar(t) : 0;
+      if(ciudad) {
+        centro(-llega*freno,freno);
+        destino.addScaledVector(tan,.48*salida*(1-freno));
+        const apertura=cruce?acercar(t):0;
+        mira(mezcla(vertical?4.3:5.5,dFin,freno),
+          mezcla((vertical?8.5:10.7)+1.9*apertura,hFin,freno),0);
+        return true;
+      }
       const adelanto = (vuela ? -.36 : vertical ? .48 : .68) * salida * (1 - freno);
       centro(-llega * freno, freno);
       destino.addScaledVector(tan, adelanto);
@@ -2080,7 +2115,7 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
       // El objetivo ya comenzó a bajar antes de que se deshiciera la nube.
       centro(0,1);
       destino.y = suelo + altura + (LIFT-llega)*(1-acercar(t));
-      mira(dFin,hFin,visita ? .28 : 1.8);
+      mira(dFin,hFin,ciudad ? 0 : visita ? .28 : 1.8);
     },
     saludo() {
       if (!visita || st._last !== toma || !rutaAutomatica(st)) return;
@@ -2095,6 +2130,10 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos) => {
         if (st._last !== toma || !rutaAutomatica(st) || st.portrait !== vertical) return;
         const k = acercar(Math.min(1,t/.61)), arco = acercar(t);
         centro(0,1);
+        if(ciudad) {
+          mira(mezcla(dFin,Math.max(dFin,fondo*.8),k),hFin-.9*k,lateral*.32*arco);
+          return;
+        }
         mira(mezcla(dFin,fondo,k),mezcla(hFin,grupo ? 5 : dragon ? 3.05 : 1.95,k),mezcla(.28,lateral,arco));
       });
     }
@@ -2230,7 +2269,7 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
   let prev = 0;
   const track = localStorage.kFzCam !== '0';
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
-  let plano = planoRuta(o, first, last, q, others);
+  let plano = planoRuta(o, first, last, q, others, to);
   const seconds = ms * RIT() / 1000;
   const viaje = o.userData.viaje;
   if (!last && others.length) {
@@ -2474,6 +2513,11 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
   }
   const origin = point(at);
   if (overview) pin(at, 'Tú', 'fz-stop', '#fff');
+  const urbano = !!S.sby && !overview && localStorage.kFzCam !== '0';
+  if (urbano) {
+    layer.classList.add('fz-ciudad');
+    pin(at,'Tú','fz-origen','#ffe28b');
+  }
   // Encuadrar el recorrido entero en el hueco sobre los botones. Proyectar el
   // relieve en los ejes de la cámara evita que una ladera o un puente recorten la meta.
   const frame = () => {
@@ -2486,7 +2530,8 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     const bottom = lado ? H - pad : Math.max(top + 90, H - panel.offsetHeight - pad - 16);
     const margen = lado ? parseFloat(getComputedStyle(panel.parentElement).paddingRight) || 0 : 0;
     const reserva = lado ? panel.offsetWidth + margen : 0;
-    const tilt = wide ? 1.18 : 1, yaw = st.orb?.yaw || 0;
+    const tilt = urbano ? 1.365 : wide ? 1.18 : 1;
+    const yaw = st.orbOn ? st.orb?.yaw || 0 : 0;
     const right = new TH.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const axis = new TH.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
     const up = new TH.Vector3().crossVectors(axis, right);
@@ -2511,6 +2556,10 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     // Se conserva la orientación manual. Se reajusta el zoom solo para esta vista.
     const z = st.orbOn && st.orb ? st.orb.zoom : 1, t = st.orbOn && st.orb ? st.orb.tilt : 1;
     st.look(target,dist*Math.cos(tilt)/(st.portrait ? 1.3 : 1)/z,dist*Math.sin(tilt)/(st.portrait ? 1.25 : 1)/z/t);
+    if (urbano) {
+      st._last.urbana=true;
+      st._last.trazado=Array.from(points.values(),q=>q.world);
+    }
   };
   const v = new TH.Vector3();
   let w, h, footer;
@@ -2555,8 +2604,14 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     }
     for (const {q,el} of pins) el.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`;
   };
-  draw(); st.upd.push(draw);
+  draw();
+  if (urbano) st.proyectarCruce=()=>{st.cam.updateMatrixWorld();draw();};
+  else st.upd.push(draw);
   return () => {
+    if(urbano) {
+      delete st.proyectarCruce;
+      if(st._last) delete st._last.trazado;
+    }
     const k = st.upd.indexOf(draw); if (k >= 0) st.upd.splice(k,1);
     layer.remove(); root.classList.remove('fz-routing');
   };
@@ -2645,6 +2700,7 @@ const stepBadge = (i, n, from) => {
     }
   };
   data.n = n;
+  if(st.neo)st.neo.pasos=data;
   data.point = (at,to) => {
     origin = pts[at]; destination = pts[to];
     pointer.visible = !!(origin && destination && !closing);
@@ -2659,6 +2715,7 @@ const stepBadge = (i, n, from) => {
   };
   data.off = async () => {
     if (closing) return;
+    if(st.neo?.pasos===data)delete st.neo.pasos;
     closing = true; pointer.visible = false;
     if (!reduced && sp.parent) await st.tween(220,k=>{ sp.material.opacity = 1-k; });
     const j = st.upd.indexOf(follow);
@@ -2775,7 +2832,8 @@ const alturaRegreso = k => {
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
   const u=S.pl[i].obj.userData;
-  try { return await rollDice0(i, nd0); } finally { delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
+  const neon=S.st.neo;
+  try { return await rollDice0(i, nd0); } finally { if(neon)delete neon.dado;delete u.compasDado; hid.forEach(o => { o.visible = true; }); } };
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
@@ -2848,6 +2906,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { if (window.kPause?.paused) return; face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    if(st.neo)st.neo.dado=()=>dice.map((die,j)=>vals[j]??(slow?face:frontFace(die)));
     const stopDrum = slow ? () => {} : J.drum();
     esperaJugador=true;flexion=0;
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
@@ -2932,6 +2991,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
   if (dbl) { let r = null; try { r = await DZ.dragon({ i, dice, vals, th: dth, bonus }); } catch (e) { console.warn('dragón', e); dice.forEach(die => J.shatter(die, dth.chip)); } if (!S) return { n: tot, num: null }; if (r) at0 = r; }
   else dice.forEach(die => { if (DZ) DZ.burst(dth, die.position.clone(), 12, .9); J.shatter(die, dth ? dth.chip : dcol); });
+  if(st.neo)delete st.neo.dado;
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
   const celebra = dbl || avg >= 4.5, bajo = !celebra && avg <= 2;
@@ -2955,7 +3015,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   o0.rotation.x = base; o0.userData.gaze = 0;
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   // Los dados comprados, múltiples o lentos conservan su resultado exacto.
-  const don = nd0 === 1 && S?.st === st && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_CUENTOS?.usar(p,'dado') || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot));
+  const don = nd0 === 1 && S?.st === st && (G.FZ_FERIA?.usar(S,p,'dado',tot) || G.FZ_CUENTOS?.usar(p,'dado') || G.FZ_SENDAS?.usar(p,'dado') || G.FZ_DESPERTAR?.usar?.(S,i,'dado',tot) || G.FZ_CUENTOS?.bono?.(S,i,'dado',tot,true));
   if (don) {
     num.userData.set(tot + don.extra);
     hud();
@@ -2978,18 +3038,27 @@ const saldoCompra = (p, coste) => {
   return `<strong class="tn-preve ${falta > 0 ? 'falta' : ''}"><span>Te queda${quedan === 1 ? '' : 'n'} ${quedan}</span>${texto}</strong>`;
 };
 const shopStop = async (i) => {
-  const p = S.pl[i], IT = G.FZ_ITEMS, ks = Object.keys(IT);
+  const p = S.pl[i], ks = Object.keys(G.FZ_ITEMS);
+  const oferta=G.FZ_CUENTOS?.bono?.(S,i,'tienda',2);
+  // Los precios del catálogo, los premios y el orbe especial no cambian.
+  const IT=oferta?Object.fromEntries(ks.map(k=>{
+    const item=G.FZ_ITEMS[k];
+    return [k,item.cost>=2?{...item,cost:item.cost-1}:item];
+  })):G.FZ_ITEMS;
+  const confirmar=k=>{
+    if(oferta&&IT[k].cost<G.FZ_ITEMS[k].cost)G.FZ_CUENTOS.bono(S,i,'tienda',G.FZ_ITEMS[k].cost,true);
+  };
   const HJ = G.FZ_HOJU && G.FZ_HOJU.canBuy(S, p) ? G.FZ_HOJU : null; // esfera misteriosa del mapa (fiesta-hoju.js): no ocupa lugar en la bolsa
   if (p.items.length >= 3 && !HJ) { if (human(i)) await banner(`${BAG} Tu bolsa está llena (3 artículos)`, 1000); return; }
   if (!human(i)) {
     if (p.items.length >= 3) return;
     const L = cpuLv(i), presupuesto = G.FZ_ECONOMIA.disponible(S,p);
     // No llenar la bolsa con portales sorpresa que la CPU nunca usa.
-    const can = ks.filter(k => k !== 'azar' && IT[k].cost <= presupuesto)
+    const can = ks.filter(k => k !== 'azar' && IT[k].cost <= presupuesto && G.FZ_REVES?.utiles(S,i,k)!==false)
       .sort((a,b) => IT[b].cost - IT[a].cost);
     if (can.length && Math.random() < [.3, .7, .95][L]) {
       const k = L ? can[0] : can[ri(can.length)];
-      p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k);
+      confirmar(k); p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k);
       sfx.coin(2);
       await banner(`${esc(p.name)} compró <b>${G.FZ_ICO(k, 'sm')} ${IT[k].n}</b>`, 1200);
       hud();
@@ -2997,9 +3066,11 @@ const shopStop = async (i) => {
     return;
   }
   focus(i, 6, 8);
+  // Tras la última tirada los abanicos ya no tendrían uso.
+  if(G.FZ_REVES)for(let j=ks.length-1;j>=0;j--)if(!G.FZ_REVES.enVenta(S,i,ks[j]))ks.splice(j,1);
   // Mario 2026-12-18: tienda como puesto de festival con noren y farolitos, sin emojis; se entra con cinemática (fiesta-tienda.js)
   const TN = G.FZ_TIENDA, LN = (ch) => TN ? TN.lantern(0, ch) : '';
-  const shop = () => ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-hang l">${LN('福')}</div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div><div class="tn-hang r">${LN('店')}</div></div><div class="fz-cabin"><div class="tn-head"><img class="fz-keeper" src="img/fiesta/pj/tanuki-cut.webp" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>¡Bienvenido, ${esc(p.name)}! Puedes llevarte <b>un artículo</b> en esta visita. Toca uno y te cuento qué hace.</div></div>
+  const shop = () => ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-hang l">${LN('福')}</div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div><div class="tn-hang r">${LN('店')}</div></div><div class="fz-cabin"><div class="tn-head"><img class="fz-keeper" src="${pjCut('tanuki')}" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>¡Bienvenido, ${esc(p.name)}! ${oferta?'Mugi ya descontó una ficha a cada artículo. La esfera no entra.':'Puedes llevarte <b>un artículo</b> en esta visita. Toca uno y te cuento qué hace.'}</div></div>
     <div class="fz-shelf">${HJ && G.FZ_HOJU.canBuy(S, p) ? G.FZ_HOJU.shelfBtn(S, p) : ''}${ks.map(k => `<button class="fz-it ${IT[k].cost > p.f ? 'no' : ''}" data-it="${k}"><span class="fz-ico">${G.FZ_ICO(k)}</span><b>${esc(IT[k].n)}</b><em><i class="fz-coin"></i>${IT[k].cost}</em></button>`).join('')}</div>
     <div class="fz-wallet"><span><i class="fz-coin"></i> <b>${p.f}</b></span><span>${BAG} <b>${p.items.length}/3</b></span></div><button class="btn ghost wide" id="out">Salir de la tienda</button></div></div>`, 'fz-shopov tn-shop');
   if (TN && TN.on()) await TN.intro(S, i); else await wipe(null, '店');
@@ -3009,7 +3080,7 @@ const shopStop = async (i) => {
     $$('.fz-it', o).forEach(b => b.classList.toggle('sel', b.dataset.it === r)); tone(990, 0, .06, 'sine', .05);
     const yes = await new Promise(res => { $('#yes', o).onclick = () => res(true); $('#no', o).onclick = () => res(false); $('#out', o).onclick = () => res(null); }); o.remove(); if (yes === null) return;
     if (yes && r === 'hoju') { addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; hud(); if (TN) TN.thanks(); await HJ.buy(S, i); return; }
-    if (yes) { if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); if (TN) { TN.thanks(); const t = document.createElement('div'); t.className = 'tn-thx'; t.textContent = '¡Gracias!'; document.body.appendChild(t); setTimeout(() => t.remove(), 1300); } await itemFx(i, r); return; } } // Mario 2026-12-18: un artículo por visita (si pasas por dos tiendas en el mismo turno, uno en cada una)
+    if (yes) { confirmar(r); if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); if (TN) { TN.thanks(); const t = document.createElement('div'); t.className = 'tn-thx'; t.textContent = '¡Gracias!'; document.body.appendChild(t); setTimeout(() => t.remove(), 1300); } await itemFx(i, r); return; } } // Mario 2026-12-18: un artículo por visita (si pasas por dos tiendas en el mismo turno, uno en cada una)
   await banner(`${BAG} Tu bolsa está llena`, 900);
 };
 // santuario: el monje sella tu libro (cinemática)
@@ -3084,175 +3155,84 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
-// Accesorios de uso exclusivo de una ceremonia, fuera del ciclo de los
-// minijuegos. Nunca pasar aquí la ficha, las luces ni la estampa persistente.
-const retirarUtensilios = grupo => {
-  if (!grupo) return;
-  grupo.parent?.remove(grupo);
-  // Patas y tablero comparten madera. La tinta y las páginas tienen sus
-  // propios CanvasTexture. Reunirlos antes de liberar cada recurso una vez.
-  for (const obj of resOf(grupo, new Set())) obj.dispose?.();
-};
-const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
-  // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
-  // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
-  const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
-  // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
-  let skp = false, skR, gp = null, bk = null, booked = false, HD = null; const PN = G.FZ_PINCEL; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
-  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
-  const tw = (ms,fn,e) => gate(st.tween(ms,(k,t)=>{ if (!skp) fn(k,t); },e)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
-  const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
-  const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
-  const dStr = `令和${kn(now.getFullYear() - 2018)}年${kn(now.getMonth() + 1)}月${kn(now.getDate())}日`;
-  const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
-  const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2.3).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
-  const quieto = calmMini() || localStorage.kFzCam === '0';
-  // La cámara abre el plano hacia el monje antes de que llegue la ficha.
-  const mover = (pos, at, arco = 0) => {
-    const a0=(st._la || st.camAt).clone(), p0=st.camP.clone();
-    return k => {
-      const e = quieto ? 1 : k*k*(3-2*k);
-      st.camAt.lerpVectors(a0, at, e);
-      st.camP.lerpVectors(p0, pos, e);
-      st.camP.y += arco*4*e*(1-e);
-      st.camT.copy(st.camP);
-      st._la?.copy(st.camAt);
-    };
-  };
-  const glide = (pos, at, ms = 900) => tw(quieto?1:ms, mover(pos,at), t=>t);
-  const entrada = mover(mp.clone().addScaledVector(fwd, st.portrait ? 7.6:5.6)
-    .addScaledVector(side,-2.6).setY(mp.y+2.8), mp.clone().lerp(to,.37).setY(mp.y+1.18), .42);
+// La compra ya se ha cobrado. El libro se actualiza una vez, antes de
+// cualquier espera, incluso si se salta la escena o se pierde el contexto.
+const sealCine = async i => {
+  const partida=S,{st,bi}=S,p=S.pl[i],B=G.FZ_BOARDS[bi],ov=$('#fzov');
+  const libro=p.book ||= [], fecha=G.FZ_BOOK_DATE?.()||new Date().toLocaleDateString('ja-JP');
+  libro.push({kanji:B.kanji,date:fecha,slot:libro.length%2,bi});
+  const marca=G.FZ_IMPRONTA?.(B)||'';
+  const vigente=()=>S===partida&&!st.dead;
+  notarPremio(i,'sello');
+  K.VOZ?.pl?.(p,'goshuin');
+  G.FZ_NET?.msg?.(B.n+' · '+p.name);
+  ov.classList.add('cine');
+  const orb=st.orbOn;
+  let card;
+  st.orbOn=false;
   try {
-  await tw(760, k => {
-    entrada(Math.min(1,k*1.14));
-    const a = Math.max(0,(k-.09)/.91), e = a*a*(3-2*a);
-    o.position.lerpVectors(from,to,e);
-    if (!quieto) o.position.y += .72*4*a*(1-a);
-  }, t=>t);
-  PN.snd.bell(); await ban(`<b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
-  if (pj) { act(pj, 'bow', 2.6); await zz(500); }
-  await tw(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
-  // ---- mesita, libro abierto, tintero (suzuri) y sello (hanko) ----
-  const wood = new TH.MeshStandardMaterial({ color: 0x5a3418, roughness: .55 }), M2 = (c, r = .6) => new TH.MeshStandardMaterial({ color: c, roughness: r });
-  const TOP = mp.y + 1.0; gp = new TH.Group(); gp.position.copy(mp).addScaledVector(fwd, 1.0).setY(TOP); gp.rotation.y = monk.rotation.y + Math.PI; st.s.add(gp);
-  const tb = new TH.Mesh(new TH.BoxGeometry(2.3, .07, 1.45), wood); tb.position.y = -.035; tb.castShadow = tb.receiveShadow = true; gp.add(tb);
-  for (const [x, z] of [[-1.05, -.6], [1.05, -.6], [-1.05, .6], [1.05, .6]]) { const l = new TH.Mesh(new TH.BoxGeometry(.08, 1, .08), wood); l.position.set(x, -.5, z); gp.add(l); }
-  const pgG = new TH.Group(); pgG.position.y = .05; gp.add(pgG); const W = 1.5, s = W / 512, P2 = (u, v, y = 0) => new TH.Vector3((u - 256) * s, y, (v - 180) * s);
-  // libro de sellos 3D (fiesta-libro.js): sello 1 en la página derecha, el siguiente en la de al lado; si las dos ya tienen, se pasa la página
-  bk = G.FZ_BOOK ? G.FZ_BOOK({ W, col: COLS[i], name: p.name }) : null;
-  if (bk) { pgG.position.y = .11; pgG.add(bk.g); bk.show(slot ? [p.book[kk - 1]] : kk ? p.book.slice(kk - 2) : []); bk.closed(); }
-  const PY = pgG.position.y;
-  if (!bk) { const cover = new TH.Mesh(new TH.BoxGeometry(W + .08, .04, W * 360 / 512 + .08), M2(0x22325e, .5)); cover.position.y = -.03; pgG.add(cover);
-  const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(160,130,90,${Math.random() * .08})`; g.fillRect(Math.random() * 512, Math.random() * 360, 2, 2); }
-    g.strokeStyle = '#d8c9a5'; g.lineWidth = 3; g.strokeRect(6, 6, 500, 348); const sh = g.createLinearGradient(236, 0, 276, 0); sh.addColorStop(0, '#0000'); sh.addColorStop(.5, '#0002'); sh.addColorStop(1, '#0000'); g.fillStyle = sh; g.fillRect(236, 0, 40, 360);
-    if (p.lan > 1) { g.globalAlpha = .55; g.strokeStyle = '#c8102e'; g.lineWidth = 7; g.strokeRect(70, 120, 110, 110); g.fillStyle = '#c8102e'; g.font = 'bold 40px serif'; g.textAlign = 'center'; g.fillText('寺', 125, 190); g.globalAlpha = 1; g.fillStyle = '#222'; g.font = 'bold 46px serif'; g.fillText('御朱印', 125, 300); } });
-  const page = new TH.Mesh(new TH.PlaneGeometry(W, W * 360 / 512), new TH.MeshStandardMaterial({ map: pg, roughness: .95 })); page.rotation.x = -Math.PI / 2; page.receiveShadow = true; pgG.add(page); }
-  const ink = canvasTex(512, 360, () => {}); const inkM = new TH.Mesh(new TH.PlaneGeometry(W, W * 360 / 512), new TH.MeshBasicMaterial({ map: ink, transparent: true, depthWrite: false })); inkM.rotation.x = -Math.PI / 2; inkM.position.y = .002; pgG.add(inkM);
-  const ig = ink.image.getContext('2d');
-  const suz = new TH.Group(); suz.position.copy(P2(560, 300, 0)); gp.add(suz); const stone = new TH.Mesh(new TH.BoxGeometry(.3, .05, .42), M2(0x2a2a2e, .3)); stone.position.y = .025; suz.add(stone); const pool = new TH.Mesh(new TH.BoxGeometry(.22, .01, .12), M2(0x050505, .05)); pool.position.set(0, .052, -.12); suz.add(pool);
-  const han = new TH.Group(); han.position.copy(P2(-60, 60, 0)); gp.add(han); const hb = new TH.Mesh(new TH.BoxGeometry(.24, .08, .24), M2(0xc8102e, .4)); hb.position.y = .04; han.add(hb); const hh = new TH.Mesh(new TH.BoxGeometry(.2, .2, .2), M2(0x9b6a3a, .5)); hh.position.y = .18; han.add(hh); const hk = new TH.Mesh(new TH.SphereGeometry(.09, 12, 8), M2(0x9b6a3a, .5)); hk.position.y = .32; han.add(hk);
-  const pad = new TH.Mesh(new TH.CylinderGeometry(.16, .16, .05, 20), M2(0xa00c22, .9)); pad.position.copy(P2(-60, 260, .025)); gp.add(pad);
-  // ---- mano del monje (fiesta-pincel.js): manga koromo con juban, dedos con nudillos y uñas, pincel fude que se dobla al escribir (el origen es la punta) ----
-  HD = PN.hand(); const hand = HD.g; pgG.add(hand); hand.scale.setScalar(1.15);
-  const HOME = P2(560, 470, .55); hand.position.copy(HOME); hand.visible = false;
-  // ---- texto del goshuin: 奉拝 (arriba a la derecha), nombre del templo (al centro, grande) y fecha (a la izquierda) ----
-  const items = [], col = (txt, u, v0, v1, fs, w) => { const step = Math.min(fs * 1.05, (v1 - v0) / txt.length); [...txt].forEach((ch, k) => items.push({ ch, u, v: v0 + step * (k + .5), fs: Math.min(fs, step), w })); };
-  col('奉拝', 470 + U, 30, 110, 30, .2); col(B.kanji, 384 + U, 50, 320, Math.min(88, 250 / B.kanji.length), .62); col(dStr, 298 + U, 40, 330, 24, .14);
-  const glyph = (it) => { const c = document.createElement('canvas'), n = Math.ceil(it.fs * 1.3); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#141414'; g.shadowColor = '#0006'; g.shadowBlur = it.fs > 50 ? 3 : 1; g.font = `900 ${it.fs}px ${PN.FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.ch, n / 2, n / 2);
-    const d = g.getImageData(0, 0, n, n).data; it.rowInk = (y0, y1) => { for (let y = Math.max(0, y0 | 0); y < Math.min(n, y1); y += 2) for (let x = 0; x < n; x += 2) if (d[(y * n + x) * 4 + 3] > 40) return true; return false; }; it.c = c; it.n = n; return it; };
-  try { await Promise.race([document.fonts.load(`900 60px ${PN.FONT}`, items.map(x => x.ch).join('')), sleep(1500)]); } catch (e) {} // letra de pincel (Yuji Syuku)
-  items.forEach(glyph); items.forEach(it => { try { it.strokes = PN.strokes(it); } catch (e) { it.strokes = []; } });
-  // ---- primer plano sobre el hombro del monje ----
-  gp.updateMatrixWorld(true); const W2 = (u, v, y) => pgG.localToWorld(P2(u, v, y));
-  if (pj) pj.visible = false;
-  const camClose = () => glide(W2(150 + U * .7, 470, 1.05), W2(370 + U, 175, 0), 1100);
-  if (tObj && bk) tObj.visible = false; // el templo detallado no tapa la cámara sobre el hombro
-  await glide(W2(200, 760, 2.3), W2(330, 180, 0), 900);
-  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
-  hand.visible = true; await camClose();
-  // mojar el pincel
-  const go = (u, v, y, ms) => { const a = hand.position.clone(), b = P2(u, v, y); return tw(ms, (k) => hand.position.lerpVectors(a, b, k)); };
-  const dip = async () => { await go(560, 270, .12, 380); await go(560, 270, .02, 240); PN.snd.dip(); HD.wet(1); await zz(140); await go(548, 262, .06, 160); PN.snd.tap(); await go(560, 300, .16, 200); };
-  await dip();
-  // sello rojo al centro: la mano deja el pincel, toma el hanko, lo entinta y lo presiona
-  const brushHome = hand.position.clone(); await go(-60, 60, .45, 420); hand.visible = false; const h0 = han.position.clone();
-  await tw(380, (k) => { han.position.lerpVectors(h0, P2(-60, 260, .22), k); }); await tw(160, (k) => { han.position.y = .22 - k * .17; }); await tw(160, (k) => { han.position.y = .05 + k * .3; });
-  const sAt = P2(384 + U, 190, .55); const h1 = han.position.clone(); await tw(420, (k) => { han.position.lerpVectors(h1, sAt, k); han.rotation.y = -.08 * k; });
-  await tw(170, (k) => { han.position.y = .55 - k * k * (.55 - PY); }, (t) => t); PN.snd.stamp(); han.scale.set(1.06, .85, 1.06);
-  ig.save(); ig.translate(384 + U, 190); ig.rotate(-.08); ig.globalAlpha = .9; ig.strokeStyle = '#c8102e'; ig.lineWidth = 9; ig.strokeRect(-58, -58, 116, 116); ig.fillStyle = '#c8102e'; ig.font = `900 ${B.kanji.length > 2 ? 34 : 44}px serif`; ig.textAlign = 'center'; ig.textBaseline = 'middle';
-  const sk = B.kanji.slice(0, 4); if (sk.length <= 2) ig.fillText(sk, 0, 2); else { ig.fillText(sk.slice(0, 2), 0, -20); ig.fillText(sk.slice(2), 0, 24); }
-  ig.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 160; k++) { ig.fillStyle = `rgba(0,0,0,${Math.random() * .6})`; ig.fillRect(rnd(-62, 62), rnd(-62, 62), rnd(1, 3), rnd(1, 3)); } ig.restore(); ink.needsUpdate = true;
-  st.burst(W2(384 + U, 190, .05), ['#c8102e', '#ff6a6a'], 18, { spd: 1.6, size: .16, g: 2 }); await zz(260); han.scale.set(1, 1, 1);
-  await tw(380, (k) => { han.position.lerpVectors(P2(384 + U, 190, PY), h0.clone().setY(.5 * Math.sin(k * Math.PI)), k); han.rotation.y = -.08 * (1 - k); }); han.position.copy(h0);
-  hand.position.copy(brushHome); hand.visible = true;
-  // la punta recorre cada trazo de la letra (esqueleto) y la tinta aparece justo debajo; la cámara acompaña a la mano con suavidad
-  const cam0 = st.camAt.clone(), camP0 = st.camP.clone(), hw = new (TH.Vector3)();
-  const fk = st.portrait ? .3 : .5, ojo = new TH.Vector3();
-  let ultimoTrazo=performance.now();
-  const follow = (u,v) => {
-    if (quieto) return;
-    const t=performance.now(), dt=Math.min(.05,(t-ultimoTrazo)*.001);
-    ultimoTrazo=t;
-    hw.copy(W2(u,v,0)).sub(cam0).multiplyScalar(fk);
-    ojo.copy(camP0).addScaledVector(hw,.35);
-    st.camAt.lerp(hw.add(cam0),1-Math.exp(-2.8*dt));
-    st.camP.lerp(ojo,1-Math.exp(-1.85*dt));
-    st.camT.copy(st.camP);
-  };
-  PN.snd.brushOn(); let used = 0;
-  try { for (let k = 0; k < items.length; k++) { const it = items[k], big = it.fs > 50;
-    if (k && big !== (items[k - 1].fs > 50) && used > 2) { PN.snd.brushOff(); await dip(); used = 0; PN.snd.brushOn(); } // vuelve a mojar el pincel
-    await PN.write({ it, hand: HD, P2, tw: (ms, fn, e) => tw(ms, fn, e), ig, tex: ink, big, onMove: follow }); used++; HD.wet(Math.max(.72, 1 - used * .04)); } }
-  finally { PN.snd.brushOff(); }
-  p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi }); booked = true;
-  await go(560, 560, .6, 500); hand.visible = false;
-  // plano general: el monje vuelve a verse y levanta la mirada; brillo dorado sobre el libro
-  if (pj) pj.visible = true; if (tObj) tObj.visible = tVis; await glide(mp.clone().addScaledVector(fwd, 4.4).addScaledVector(side, -2.2).setY(mp.y + 2.7), W2(256, 180, .2), 900);
-  st.burst(W2(384 + U, 190, .3), ['#ffd45a', '#fff', '#c8102e'], 40, { spd: 3.5, size: .4 }); st.confetti(gp.position.clone().setY(mp.y + 2.6), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer'); sfx.fan();
-  // El último plano conserva el libro en primer término mientras el
-  // monje devuelve el saludo. Sustituye la espera estática.
-  await glide(mp.clone().addScaledVector(fwd,st.portrait ? 5.2 : 4.1)
-    .addScaledVector(side,-1.34).setY(mp.y+2.24),mp.clone().lerp(to,.36).setY(mp.y+1.29),900);
-  if (quieto) await zz(900);
-  } catch (e) { if (e !== SKIP) throw e; if (!S) return; if (pj) pj.visible = true; else monk.rotation.x = 0; if (tObj) tObj.visible = tVis; if (gp) gp.visible = false; o.userData.lean = 0; o.position.copy(to); sfx.fan(); }
-  finally {
-    skb.remove();
-    // Se termina de usar la mesa antes de la postal, también si se salta.
-    // El libro y el pincel son partes del mismo subárbol.
-    retirarUtensilios(gp);
+    const monje=S.monk?.userData.pj;
+    if(monje)act(monje,'bow',1.3);
+    if(p.obj)act(p.obj,'bow',1.15);
+    await G.FZ_GOSHUIN?.({ov,st,B,fecha,esc,marca,num:libro.length,cpu:!human(i),
+      quieto:calmMini()||localStorage.kFzCam==='0'});
+    if(!vigente())return;
+    sfx.fan();
+    if(p.obj)act(p.obj,'cheer',1.1);
+    // Una misma impronta pasa del libro a la estampa de viaje.
+    const oro = Array.from({length:8},(_,k) =>
+      `<i style="--giro:${k*45}deg;--demora:${.27+k%3*.045}s"></i>`).join('');
+    card = ovl(`<div class="modal center fz-seal fz-goshuin">
+      <div class="fz-photo"><img id="fzph" src="${G.FZ_ESTAMPA?.(B) || templeArt(B)}" alt="">
+        <div class="fz-tinta${marca?' fg-lacre':B.kanji.length>4?' fz-larga':''}" aria-hidden="true">${oro}${marca || '<span>'+esc(B.kanji)+'</span>'}</div>
+      </div>
+      <div class="fz-washi">
+        <small>GOSHUIN</small><h2>${esc(B.n)}</h2><p>${esc(B.city)}</p>
+        <div class="fz-libro-total">${hudIcon('seal')}<b>${esc(p.name)}</b><strong>${p.lan} ${p.lan===1?'sello':'sellos'}</strong></div>
+        <button class="btn wide" id="ok">¡Gracias, monje!</button>
+        ${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}
+      </div></div>`);
+    photoInto($('#fzph', card), B.photo);
+    K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
+    if(human(i)){
+      await new Promise(res=>{
+        st.finGoshuin=res;
+        $('#ok',card).onclick=res;
+      });
+    }else await sleep(1260);
+  }finally{
+    delete st.finGoshuin;
+    card?.remove();ov.classList.remove('cine');st.orbOn=orb;
+    if(vigente()){placeAll();focus(i);}
   }
-  if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
-  // Una misma impronta pasa del libro a la estampa de viaje.
-  const oro = Array.from({length:8},(_,k) =>
-    `<i style="--giro:${k*45}deg;--demora:${.27+k%3*.045}s"></i>`).join('');
-  const card = ovl(`<div class="modal center fz-seal fz-goshuin">
-    <div class="fz-photo"><img id="fzph" src="${G.FZ_ESTAMPA?.(B) || templeArt(B)}" alt="">
-      <div class="fz-tinta${B.kanji.length>4?' fz-larga':''}" aria-hidden="true">${oro}<span>${esc(B.kanji)}</span></div>
-    </div>
-    <div class="fz-washi">
-      <small>GOSHUIN</small><h2>${esc(B.n)}</h2><p>${esc(B.city)}</p>
-      <div class="fz-libro-total">${hudIcon('seal')}<b>${esc(p.name)}</b><strong>${p.lan} ${p.lan===1?'sello':'sellos'}</strong></div>
-      <button class="btn wide" id="ok">¡Gracias, monje!</button>
-      ${human(i) && K.RECUERDO ? K.RECUERDO.btn(B.id) : ''}
-    </div></div>`);
-  photoInto($('#fzph', card), B.photo);
-  K.RECUERDO && K.RECUERDO.wire(card, { id: B.id, n: B.n, city: B.city, kanji: B.kanji, who: p.name, kind: 'sello' });
-  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); ov.classList.remove('cine');
-  await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
 const brushSnd = () => { fxNoise(0, .35, .12, 2500); };
 const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); fxNoise(0, .12, .4, 700); };
-const shrineStop = async (i) => {
+const shrineStop = async (i, aPie=false) => {
+  if(aPie&&G.FZ_REVES?.repetido(S,i)){
+    await banner('<b>Ya tienes este sello</b><small>Da la vuelta completa para conseguir otro.</small>',1730,'nb');
+    return;
+  }
+  const p=S.pl[i],sellos=p.sx.shrine,partida=S;
+  try{
+    await visitaTemplo(i);
+  }finally{
+    if(partida===S&&p.sx.shrine>sellos)G.FZ_REVES?.marcar(S,i);
+  }
+};
+const visitaTemplo = async (i) => {
   const p = S.pl[i]; focus(i, 6, 9);
   if (feedB()) { // Nara: el sello no se paga; se gana llevando galletas a los venados
     if (!p.senbei) { await G.FZ_NARA.noFood(naA(), i); return; }
     p.senbei = 0; p.sx.shrine++; p.lan++; hud(); await G.FZ_NARA.feed(naA(), i); if (!S) return; await sealCine(i); return; }
-  const SELLO = sello(); if (p.f < sello()) { // Mario 2026-12-17: sin fichas suficientes, el monje responde con amabilidad y una reverencia
+  const SELLO = sello(i); if (p.f < SELLO) { // Mario 2026-12-17: sin fichas suficientes, el monje responde con amabilidad y una reverencia
     const mk = S.monk, pj = mk && mk.userData.pj; if (pj) act(pj, 'bow', 2.2); tone(523, 0, .25, 'sine', .05); tone(659, .18, .35, 'sine', .05);
-    if (human(i)) await banner(`🙏 <b>Uy, todavía no tienes suficientes fichas para el sello.</b><small>Te faltan ${sello() - p.f}. El monje te espera con gusto: ¡vuelve pronto!</small>`, 2300, 'gold'); else await sleep(600); return; }
-  const yes = human(i) ? (await ask(`<div style="font-size:54px">⛩️</div><h3>${esc(G.FZ_BOARDS[S.bi].n)}</h3><p>¿Pides el sello del templo por <b>${sello()} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, por favor!'])) === 1 : true;
-  if (!yes) return; addF(i, -SELLO); p.sx.lost -= SELLO; p.sx.shrine++; p.lan++; hud(); await sealCine(i);
+    if (human(i)) await banner(`<b>Te faltan ${SELLO-p.f} fichas para el sello.</b><small>El monje te espera. ¡Vuelve pronto!</small>`, 2300, 'gold'); else await sleep(600); return; }
+  const yes = human(i) ? (await ask(`${G.FZ_GLYPHH?.('torii','fz-gl')||''}<h3>${esc(G.FZ_BOARDS[S.bi].n)}</h3><p>${SELLO<sello()?'Mugi te ahorra una ficha. ':''}¿Pides el sello del templo por <b>${SELLO} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, por favor!'])) === 1 : true;
+  if (!yes||S?.pl[i]!==p) return;
+  if (SELLO<sello()) G.FZ_CUENTOS.bono(S,i,'sello',sello(),true);
+  addF(i, -SELLO); p.sx.lost -= SELLO; p.sx.shrine++; p.lan++; hud(); await sealCine(i);
   if (S?.bridge) await S.bridge.turn();
 };
 // Mario (2026-12-18): la casilla «?» abre la Ruleta del Destino (fiesta-ruleta.js); el jugador la para y aquí se aplica lo que tocó.
@@ -3263,7 +3243,7 @@ const evApply = async (i, k, x = 1) => { const premio = G.FZ_ECONOMIA.ruleta, p 
   else if (k === 'remolino' && others.length) { const v = pick(); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
   else if (k === 'viento') { cheer(); await walk(i, 3 * x); }
   else if (k === 'fiesta') { S.pl.forEach((q, j) => { addF(j, premio.fiesta * x); act(q.obj, 'cheer', 1.4); }); await sleep(700); }
-  else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello'); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
+  else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello' && !G.FZ_ITEMS[q].soloTienda); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
   else if (k === 'postal') { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${premio.postal * x} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
     if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, premio.postal * x); }
   else if (k === 'bache') { addF(i, -4 * x); await sleep(700); }
@@ -3286,7 +3266,7 @@ const eventSpace = async (i) => {
   else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`); const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
   else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); await walk(i, 3); }
   else if (ev === 4) { await banner(`<b>¡Fiesta para todos!</b><small>Todos ganan ${premio.fiesta} fichas</small>`); S.pl.forEach((q, k) => addF(k, premio.fiesta)); }
-  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
+  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello' && !G.FZ_ITEMS[k].soloTienda), k = ks[ri(ks.length)]; await banner(`<b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
   else if (ev === 6) { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${premio.postal} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button>${human(i) && K.RECUERDO ? K.RECUERDO.btn(PO.id) : ''}</div>`); photoInto($('#fzpo', card), PO.photo); K.RECUERDO && K.RECUERDO.wire(card, { id: PO.id, n: PO.n, city: PO.city, kanji: PO.kanji, who: p.name, kind: 'postal' }); sfx.event();
     if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, premio.postal); }
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
@@ -3303,7 +3283,7 @@ const choose = async (i, at, rem = 1) => {
   }
   const ok = opts.filter(o => !o.blocked);
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
-  const lleva = nara && !!p.senbei, precio = sello();
+  const lleva = nara && !!p.senbei, precio = sello(i);
   const guia = G.FZ_MAPA?.consejo?.(S,i,at,goals,lleva ? 0 : precio);
   G.FZ_SENDAS?.comparar(S,i,at,opts,goals,rem);
   const recoger = o => {
@@ -3529,9 +3509,13 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   await sleep(700);
   // se levanta y se ve la estampa
   await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
-  retirarUtensilios(hk); sealM.tag.visible = true;
+  // El hanko comprado tiene su propia geometría. La madera se comparte
+  // entre piezas del sello, nunca con la marca que queda en la casilla.
+  hk.parent?.remove(hk);
+  for (const obj of resOf(hk, new Set())) obj.dispose?.();
+  sealM.tag.visible = true;
   S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
-  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 🎉 a ${esc(p.name)}, hasta el final del juego</small>`, 2600, 'gold');
+  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 fichas a ${esc(p.name)} hasta el final de la partida</small>`, 2600, 'gold');
   st.orbOn = true; focus(i); await sleep(500); };
 // elegir dónde sellar: la casilla de antes, esta o la que sigue
 const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at] || [])[0], next = S.nodes[at].nx[0];
@@ -3580,14 +3564,14 @@ const walk = async (i, n, num) => {
     p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1, null, num); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i,true); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS, partida = S;
   const ofertas = G.FZ_ECONOMIA?.dados?.(S,p) || [];
   if (!p.items.length && !ofertas.length) return 1;
-  let k, comprar;
+  let k, comprar, objetivo;
   const nombreDado = o => o.nd===3 ? 'tres dados' : 'dos dados';
   if (human(i)) {
     const opciones = p.items.map(id => `${G.FZ_ICO(id, 'sm')} Usar ${IT[id].n}<small>${IT[id].d}</small>`);
@@ -3603,12 +3587,27 @@ const useItem = async (i) => {
       }
     }
     const titulo = oferta?.enlace || (oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?');
-    const r = await ask(`<h3>${titulo}</h3>${detalle}`,
+    const r = await ask(`<h3>${titulo}</h3>${detalle}${G.FZ_CUENTOS?.pista?.(S,i)||''}`,
       [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
     comprar = ofertas[r-1-p.items.length];
+    if(!comprar&&G.FZ_REVES?.es(p.items[r-1])){
+      const id=p.items[r-1];
+      objetivo=await G.FZ_REVES.elegir(S,i,id,{ask,banner,esc});
+      if(objetivo==null)return S===partida?useItem(i):1;
+    }
     if (!comprar) k = p.items.splice(r - 1, 1)[0];
-  } else if (ofertas.length && (cpuLv(i)>0 || Math.random()<.55)) {
+  } else if (G.FZ_REVES&&p.items.some(G.FZ_REVES.es)&&!p.items.includes('sello')){
+    for(const id of p.items.filter(G.FZ_REVES.es)){
+      const j=G.FZ_REVES.estrategia(S,i,id);
+      if(j!=null&&G.FZ_REVES.aplicar(S,i,id,j)){
+        k=id;objetivo=j;const indice=p.items.indexOf(k);
+        if(indice>=0)p.items.splice(indice,1);
+        break;
+      }
+    }
+  }
+  if(!human(i)&&!k&&ofertas.length&&(cpuLv(i)>0||Math.random()<.55)){
     const lejos = ofertas.length>1 && (S.rev || feedB() || distTo(p.pos,S.shrineAt)>8);
     comprar = ofertas[lejos ? 1 : 0];
   }
@@ -3624,10 +3623,16 @@ const useItem = async (i) => {
     if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.enlace||(comprar.pase?'Pase de remontada':'Reparto de Tanuki')} · −${comprar.coste} fichas</small>`, 1100, 'nb');
     return comprar.nd;
   }
-  if (!human(i)) {
+  if (!human(i)&&!k) {
     if (!p.items.length) return 1;
     const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
+  if(G.FZ_REVES?.es(k)){
+    const detalle=k==='giroTodos'?'Un turno por jugador':esc(S.pl[objetivo].name)+(objetivo===i?' gira ahora':' gira en su próximo turno');
+    sfx.event();
+    await banner(G.FZ_ICO(k,'sm')+'<b>'+IT[k].n+'</b><small>'+detalle+'</small>',1700,'nb gold');
+    return 1;
+  }
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
   if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; { const ao = p.out; p.out = S.pl[v].out; S.pl[v].out = ao; } try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos, ao = p.out; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.out = S.pl[v].out; S.pl[v].out = ao; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
@@ -3892,6 +3897,10 @@ const cerrarSinGanador = async (ord, i, j, apuesta) => {
   if (S) hud();
 };
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
+  if(pl.length===2&&S.st.neo){
+    const orden=await minijuegoPixel(pl.map(p=>S.pl.indexOf(p)));
+    if(orden||S?.st!==S0.st)return orden||[];
+  }
   const salida = await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'));
   if (S?.st !== S0.st) return pl.length === 1 ? 0 : [];
   if (salida === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res;
@@ -4016,11 +4025,26 @@ const saludoVecino = i => {
   return { termina, vecino };
 };
 const turnOf = async (i) => {
+  const partida=S;
+  const giro=G.FZ_REVES?.empezar(S,i);
+  try{
+    if(giro){
+      S.cur=S.who=i;hud();
+      await banner(G.FZ_ICO('giroUno','sm')+'<b>'+esc(S.pl[i].name)+' gira este turno</b><small>Luego vuelve al sentido del tablero.</small>',1700,'nb');
+      if(S!==partida)return;
+    }
+    return await jugarTurno(i);
+  }finally{
+    if(G.FZ_REVES?.terminar(partida,i)&&S===partida)hud();
+  }
+};
+const jugarTurno = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
+  G.FZ_CUENTOS?.montar?.(S,i);
   const saludo = saludoVecino(i);
   planoFicha(i, saludo?.vecino);
-  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb turno'); } finally { saludo?.termina(); }
+  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>${human(i)?G.FZ_CUENTOS?.pista?.(S,i)||'':''}`, 1000, 'nb turno'); } finally { saludo?.termina(); }
   if (G.FZ_PASAJES) {
     await G.FZ_PASAJES.turno(i, mecA());
     if (S?.pl[i] !== p) return;
@@ -4043,17 +4067,34 @@ const turnOf = async (i) => {
   if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
   await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   if (S?.pl[i] !== p) return;
-  G.FZ_CUENTOS?.pintar(S,i);
+  const trazo=G.FZ_CUENTOS?.pintar(S,i,t);
+  if(trazo){
+    await banner(trazo,1890,'gold nb');
+    if(S?.pl[i]!==p)return;
+  }
   const luz=G.FZ_FERIA?.premio?.(S,p,t);
   const defensa = (luz && t==='red' && {nombre:'El desfile te protege'}) || G.FZ_FERIA?.usar(S,p,t) || G.FZ_CUENTOS?.usar(p,t) || G.FZ_VIAJES?.proteger(p,t) || ((t === 'red' || t === 'fox') && G.FZ_DESPERTAR?.usar?.(S,i,t));
   const F5 = S.fin5 || {};
+  if(t==='flip'&&S.giroActual===i)G.FZ_REVES.terminar(S,i);
   if (!defensa && t==='red') G.FZ_ALBUM?.instante?.(S,i,'¡Vaya caída!');
   if (defensa) {
     hud(); act(p.obj,'cheer',1.2);
     await banner('<b>'+defensa.nombre+'</b><small>'+(t === 'rev' ? 'Te quedas en tu casilla' : t === 'fox' ? 'El zorro pasó de largo' : 'No pierdes fichas')+'</small>',1420,'gold nb');
     if (S?.pl[i] !== p) return;
   }
-  else if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, luz ? 2 : 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
+  else if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') {
+    const sui=!luz&&G.FZ_CUENTOS?.bono?.(S,i,t,0,true);
+    if(t==='red'){
+      p.sx.bad++; addF(i, F5.red||sui ? -2 : -3);
+      p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500);
+    }else{
+      p.sx.blue++; addF(i, luz||sui ? 2 : 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6);
+    }
+    if(sui){
+      await banner('<b>Sui te ayuda</b><small>'+(t==='red'?'Pierdes 2 en vez de 3':'Ganas 2 en vez de 1')+'</small>',1250,'gold nb');
+      if(S?.pl[i]!==p)return;
+    }
+  }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);
@@ -4068,7 +4109,7 @@ const turnOf = async (i) => {
   } // casilla especial del tablero (algo pasa en el mapa)
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
   else if (t === 'senbei') { if (feedB()) await G.FZ_NARA.stall(naA(), i, true); else addF(i, 3); }
-  else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
+  else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello' && !G.FZ_ITEMS[k].soloTienda), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; await revBack(i); }
   else if (t === 'fox' && G.FZ_MECA && G.FZ_MECA.fox) { p.sx.bad++; G.FZ_ALBUM?.travesura(S,i,'zorro'); await G.FZ_MECA.fox(i, mecA()); }
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
@@ -4372,6 +4413,11 @@ const play = async () => {
       await G.FZ_ALBUM.leyenda(mecA());
       if(S!==partida)return;
     }
+    if (G.FZ_PIXEL && B.id === 'shibuya') {
+      const partida=S;
+      await G.FZ_PIXEL.paso(mecA(),mid);
+      if(S!==partida)return;
+    }
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
     if (!S) return;
     S.who = null; G.FZ_ALBUM?.puestos(S); fzSave('m');
@@ -4384,6 +4430,7 @@ const play = async () => {
   if (S) return ceremonia();
 };
 const ceremonia = async () => {
+  S?.st?.neo?.cerrar();
   const partida = S;
   try { await awards(); } catch (e) { console.error('awards', e); }
   if (S !== partida) return;
@@ -4475,8 +4522,11 @@ const bolsaGrupo = (ids, anterior, azar = Math.random) => {
   }
   return bolsa;
 };
+const minijuegoPixel = duelo => G.FZ_PIXEL.partida(mecA(),
+  {premiosGrupo,premioEquipo,multiplicadorMini,repartirEmpates,music,guardarPodio},duelo);
 const miniRound = async () => {
   const partida = S;
+  if(S.st.neo && (await minijuegoPixel() || S!==partida))return;
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
   if (S.bag?.length && !MINI[S.bag[S.bag.length - 1]]) S.bag = S.bag.filter(k => MINI[k]);
   if (!S.bag?.length) S.bag = bolsaGrupo(Object.keys(MINI), S.lastMini);
@@ -4485,7 +4535,11 @@ const miniRound = async () => {
   if (S !== partida) return;
   const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
   if (S !== partida) return;
-  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); order = await wipe(() => M.run(partida), '🎮'); if (S !== partida) return; order ||= S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); order = await wipe(() => M.run(partida), '🎮'); if (S !== partida) return;
+    const jugado=Array.isArray(order)&&order.length===S.pl.length;
+    order ||= S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk);
+    if(jugado)G.FZ_CUENTOS?.resultado?.(S,order.filter((i,j)=>rk[j]===0),'grupo');
+    try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1), sc); } catch (e) { console.error(e); } } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k !== 0 && k === rk[rk.length - 1]) S.pl[i].sx.miniL++; }); hud();
   if(!skip) {
     G.FZ_ALBUM?.reto(S,k,order);
@@ -4508,7 +4562,9 @@ const teamRound = async (tp) => { const partida = S, EQ = G.FZ_EQ, M = (G.FZ_TEA
   const mul = multiplicadorMini(), WIN = premioEquipo(true), TIE = premioEquipo(false); let win = -1;
   if (skip) { win = EQ.sim(S.pl, tp.teams); S.miInfo = null; }
   else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); const S0 = Object.create(S); S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; const r = await wipe(() => M.run(S0), '🎮'); if (S !== partida) return; win = r && (r.win === 0 || r.win === 1) ? r.win : -1;
-      const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i); try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
+      const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i);
+      if(r&&[0,1,-1].includes(r.win))G.FZ_CUENTOS?.resultado?.(S,ws,'equipo');
+      try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
   if (!S) return; const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i), ls = win >= 0 ? tp.teams[1 - win] : [];
   const fila = (i, rank, pts) => {
     const p = S.pl[i];
@@ -5270,7 +5326,7 @@ const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: x?.siguiente ?? s
   ligero:s.st?.ahorro||undefined,
   album:s.album && JSON.parse(JSON.stringify(s.album)),
   premiosFin: x?.ph === 'podio' ? s.premiosFin : undefined,
-  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
+  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: s.giroActual==null?!!s.rev:!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
 const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5 ? { red: true, cheap: true } : null; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
   if (r.album) S.album=r.album;
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };

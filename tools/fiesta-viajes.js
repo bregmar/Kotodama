@@ -68,7 +68,7 @@ const caso=(bi,op,modo,rev=false)=>{
           assert.deepEqual([p.pos,p.lan,p.f,p.excursion,p.senbei],[at,0,33,undefined,1]);
         }else if(modo!=='cpu'){
           if(bi===6)assert.deepEqual([p.pos,p.senbei,p.f,p.lan],[at,op,33,1-op]);
-          if(bi===1)assert.deepEqual([p.pos,p.lan,p.f],[op?12:at,1-op,op?33:8]);
+          if(bi===1)assert.deepEqual([p.pos,p.lan,p.f],[op?(rev?14:12):at,1-op,op?33:8]);
           if(bi===7){
             const w=G.FZ_S2.W.shibuya;
             assert.deepEqual([p.pos,p.lan,p.f],[op?at:rev?w.trainBack:w.trainTo,0,op?37:33]);

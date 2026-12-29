@@ -178,8 +178,9 @@ function mezcla(a) {
     };
     src.start(t); src.stop(t + dur);
   }
-  function silbo(f, fin, dt, dur, vol, lado, ataque=.012) {
+  function silbo(f, fin, dt, dur, vol, lado, ataque=.012, timbre) {
     const o = a.createOscillator(), t = a.currentTime + dt;
+    if(timbre)o.type=timbre;
     o.frequency.setValueAtTime(f, t);
     o.frequency.exponentialRampToValueAtTime(fin, t + dur * .67);
     emitir(o, o, dt, dur, ataque, vol, lado);
@@ -197,11 +198,11 @@ function mezcla(a) {
     src.playbackRate.value=tasa;
     emitir(src,src,dt,1.3/tasa,.11,vol,lado);
   }
-  function cerrar() {
+  function cerrar(salida=.018) {
     const t = a.currentTime;
     bus.gain.cancelScheduledValues(t);
-    bus.gain.setTargetAtTime(0, t, .018);
-    for (const src of fuentes) src.stop(t + .12);
+    bus.gain.setTargetAtTime(0, t, salida);
+    for (const src of fuentes) src.stop(t + 6*salida);
     fuentes.clear();
   }
   return { a, bus, silbo, roce, ovacion, cerrar };
@@ -501,6 +502,128 @@ function pasaje(m,id,l,voz,azar,u) {
   }
 }
 let sesion;
+// Partituras de ocho compases, originales de Kotodama. El reloj de Web
+// Audio marca las corcheas, independientemente de la velocidad de dibujo.
+// Ninguna secuencia carga otra pista ni mantiene un temporizador propio.
+const partituras={
+  tinta:{bpm:76,raiz:196,bajos:[0,5,3,2],motivo:[0,-1,-1,3,-1,2,-1,-1, 5,-1,4,-1,-1,2,3,-1]},
+  pixel:{bpm:138,raiz:220,bajos:[0,3,2,4],motivo:[5,2,3,-1,6,5,4,2, 1,-1,4,3,2,-1,0,2]},
+  cielo:{bpm:96,raiz:261.626,bajos:[0,4,3,2],motivo:[2,-1,5,6,-1,7,-1,5, 4,-1,3,-1,1,-1,-1,3]},
+  agua:{bpm:68,raiz:174.614,bajos:[0,2,4,1],motivo:[4,-1,-1,2,-1,-1,3,-1, 0,-1,1,-1,-1,4,-1,-1]}
+};
+function entorno(s){
+  const st=s.st;
+  if(s.test||st.dead||st.s!==s.board||st.panelPodio?.isConnected)return;
+  if(st.finTravesia && st.render2){
+    if(['floracion','fuji'].includes(st.paisajeViaje))return 'cielo';
+    if(st.paisajeViaje==='espejo')return 'agua';
+    return;
+  }
+  if(st.neo && !st.render2 && !G.FZ_CURM)return 'pixel';
+  const tinta=s.mec?.cuentos?.sumi;
+  if(tinta&&!tinta.fin&&!G.FZ_CURM&&!st.render2)return 'tinta';
+}
+function partitura(m,nombre,paso,inicio,color){
+  const c=partituras[nombre],sp=30/c.bpm;
+  const i=paso%8,b=(paso>>3)%8;
+  const hz=k=>c.raiz*2**(([0,2,5,7,9][(k%5+5)%5]+12*Math.floor(k/5))/12);
+  const r=c.bajos[b%4],n=c.motivo[paso%16];
+  const pan=i%3===0?-.29:.29;
+  const nota=(k,l,v,d=0,direccion=0,tipo='sine',at=.009,tono=1)=>{
+    const f=hz(k);
+    m.silbo(f,f*tono,inicio+d*sp,l*sp,v,direccion,at,tipo);
+  };
+  switch(nombre){
+    case 'tinta':
+      // Una gota de tinta, el punteo de una cuerda y la contestación
+      // aguda del segundo pigmento. El último devuelve el tema local.
+      if(!i||i===5)m.silbo(274,115,inicio,.28,.043,pan,.006);
+      if(color>=1&&n>=0)nota(n,2,.048,0,-pan,'triangle');
+      if(color>=2&&i%2===0)nota(r+5+(i===4?3:0),2.18,.021,.21,pan);
+      break;
+    case 'pixel':
+      if(i%2===0)nota(r-5+(i===6?3:0),1.65,.066,0,0,'triangle');
+      if(n>=0)nota(n+(b%4===3?2:0),.95,.018,0,pan,'square',.005);
+      if(i===0||i===4)m.silbo(141,58,inicio,.17,.063,0,.006);
+      if(b>=4&&i%2===1)nota(r+5,.65,.021,.14,-pan,'triangle');
+      break;
+    case 'cielo':
+      if(!i){nota(r-5,8,.071,0,0,'sine',.24);nota(r-2,6.8,.034,.21,-.33,'sine',.21);}
+      if(n>=0)nota(n+(b>=4?2:0),3.35,.047,0,pan,'sine',.087,1.008);
+      if(i===2||i===6)nota(r+5,2.13,.018,.24,-pan,'triangle',.025);
+      break;
+    case 'agua':
+      if(!i)nota(r-5,9,.094,0,-.26,'sine',.36,.984);
+      if(n>=0){
+        nota(n,3.16,.046,0,pan,'sine',.073,.987);
+        nota(n+5,2.65,.013,.63,-pan,'sine',.09,1.006);
+      }
+      break;
+  }
+}
+function atmosfera(m,id,l,u){
+  if(id==='agua'){
+    m.roce(224,0,3.12,.151,l,.53,.54);
+    for(let i=0;i<4;i++)m.silbo(338+i*76,581+i*113,.17*i,.146,.021-i*.003,l-.1*i,.026);
+  }else if(id==='cielo'){
+    m.roce(672,0,3.27,.102,l,.59,.76);
+    m.roce(1840,.22,2.73,.042,-l,.82);
+    if(u>.35)m.silbo(1392,1030,.4,.31,.008,-l,.068);
+  }else if(id==='tinta'){
+    m.roce(1650,0,.49,.047,l,.094);
+    m.roce(2310,.24,.37,.032,-l,.061);
+    m.silbo(620,252,.77,.17,.023,l,.011);
+  }else{
+    m.roce(660,0,.36,.031,l,.093);
+    m.silbo(812,406,.066,.065,.007,-l,.006,'square');
+    m.silbo(406,812,.19,.081,.006,l,.005,'square');
+  }
+}
+function director(s,musica){
+  const st=s.st;
+  let grupo,id,reloj=0,paso=0,detalle=0,canal=1,nivel=-1,tinta=-1;
+  function cerrar(){
+    if(st.partitura){delete st.partitura;K.MUS?.planoFiesta?.();}
+    grupo?.cerrar(document.hidden ? .018 : .068);
+    grupo=null;id=null;nivel=-1;tinta=-1;
+  }
+  function tocar(a,ambiente,nombre,voz,leer){
+    const t=a.currentTime,pausa=nombre==='pixel'&&document.querySelector('.fxa[data-m="pausa"]');
+    if(!nombre||!musica.on||K.MUS?.on===false||localStorage.kFzMezcla==='0'||localStorage.kFzPartitura==='0'){
+      if(grupo)cerrar();
+    }else if(id!==nombre||grupo?.a!==a){
+      cerrar();grupo=mezcla(a);id=nombre;st.partitura=nombre;
+      K.MUS?.planoFiesta?.();
+      reloj=t+.044;paso=0;detalle=0;
+    }
+    if(!nombre)return false;
+    const color=s.mec?.cuentos?.sumi?.colores?.length||0;
+    if(grupo){
+      const vol=(pausa ? 0 : voz ? .22 : leer ? .42 : .89)*(K.MUS?.nivelMundo?.()??1);
+      if(nivel!==vol){
+        grupo.bus.gain.setTargetAtTime(vol,t,nivel<0 ? .14 : vol<nivel ? .035 : .18);nivel=vol;
+      }
+      const intervalo=30/partituras[nombre].bpm;
+      if(pausa||reloj<t-.06)reloj=t+.024;
+      while(!pausa&&reloj<t+.19){
+        partitura(grupo,nombre,paso,Math.max(0,reloj-t),color);
+        reloj+=intervalo;paso=(paso+1)%64;
+      }
+    }
+    if(pausa)return true;
+    if(nombre==='tinta'&&color!==tinta){
+      if(color>0)ambiente.silbo(401+color*90,784+color*94,.02,.44,.026,.27);
+      tinta=color;detalle=0;
+    }
+    if(t>=detalle){
+      canal=-canal;
+      atmosfera(ambiente,nombre,canal*.54,st.instanteViaje??0);
+      detalle=t+(nombre==='pixel'?3.2:2.13);
+    }
+    return true;
+  }
+  return {tocar,cerrar};
+}
 function salir() {
   K.VOZ?.callar?.();
   if (!sesion) return;
@@ -512,6 +635,7 @@ function paisaje(S, musica = {}) {
   const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
   if (!perfil || localStorage.kFzAmbiente === '0') return;
   const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
+  const banda=director(S,musica);
   let ola=0, babor=1, viaje;
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
   let orillaAnterior=0, siguienteEco=0;
@@ -643,6 +767,7 @@ function paisaje(S, musica = {}) {
   }
   const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM;
   function silencio() {
+    banda.cerrar();
     if (m) m.cerrar();
     m = null; nivel = 0; aire = agua = detalle = 0; anterior = null;
   }
@@ -682,6 +807,7 @@ function paisaje(S, musica = {}) {
       m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
       nivel = objetivo;
     }
+    if(banda.tocar(a,m,entorno(S),voz,leer))return;
     if(st.finTravesia && st.render2){
       const ruta=st.paisajeViaje||rutaTablero[id]||'miyajima';
       if(t>=ola || viaje!==ruta){

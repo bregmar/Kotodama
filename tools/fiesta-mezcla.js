@@ -29,6 +29,12 @@ function ensayo(activa) {
   probar('paseo',1);
   st.camAt.x=3;
   if (!activa) { probar('paseo',1); voz=true; probar('frase',.58); return; }
+  for(const especial of ['agua','cielo','pixel','tinta']){
+    st.partitura=especial;probar(especial,0);
+    voz=true;probar('frase',0);voz=false;
+    assert.equal(K.MUS.nivelMundo(),1);
+    delete st.partitura;probar('templo',.78);
+  }
   probar('templo',.78);
   st.camAt.x=4.8; probar('templo',.78);
   st.camAt.x=6; probar('paseo',1);

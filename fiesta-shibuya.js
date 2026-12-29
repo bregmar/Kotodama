@@ -297,12 +297,55 @@ const buildingPlan = () => { const P = [];
 
 // arma cada edificio: fachadas + techo y detalles (malla de colores) + letreros
 let GMAT = null; const glowMat = () => GMAT || (GMAT = new (T().MeshBasicMaterial)({ vertexColors: true, toneMapped: false }));
-// esconde un edificio cercano si queda entre la cámara y lo que se mira (rayo contra su caja)
-const occlude = (st, OCC) => { const TH = T(), a = new TH.Vector3();
-  st.upd.push(() => { const c = st.cam.position; a.copy(st.camAt); a.y += 1; const dx = a.x - c.x, dy = a.y - c.y, dz = a.z - c.z;
-    OCC.forEach(o => { const [x0, x1, z0, z1, h, y0 = -1] = o.b; let t0 = 0, t1 = 1, hit = true;
-      [[c.x, dx, x0, x1], [c.y, dy, y0, h], [c.z, dz, z0, z1]].forEach(([p, d, lo, hi]) => { if (!hit) return; if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) hit = false; return; } let u = (lo - p) / d, v = (hi - p) / d; if (u > v) { const q = u; u = v; v = q; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) hit = false; });
-      const inside = a.x > x0 && a.x < x1 && a.z > z0 && a.z < z1; o.g.visible = !(hit && t1 < .985 && !inside) || !!st._noOcc; }); }); };
+// Intersección de un segmento con la fachada o el viaducto.
+// Se comprueba también la cara inferior de la vía aunque el jugador esté debajo.
+const tapa = (b,c,a,ancho=0) => {
+  let desde=0,hasta=.994;
+  for(let e=0;e<3;e++){
+    const p=e===0?c.x:e===1?c.z:c.y;
+    const d=(e===0?a.x:e===1?a.z:a.y)-p;
+    const lo=e===2?(b[5]??-1):b[2*e]-ancho, hi=e===2?b[4]:b[2*e+1]+ancho;
+    if(Math.abs(d)<1e-7){ if(p<lo||p>hi)return false;continue; }
+    const u=(lo-p)/d,v=(hi-p)/d;
+    desde=Math.max(desde,Math.min(u,v));hasta=Math.min(hasta,Math.max(u,v));
+    if(desde>hasta)return false;
+  }
+  return true;
+};
+const occlude = (st, OCC) => {
+  const a=new (T().Vector3)();
+  // Las posiciones se consultan después del resorte, antes de dibujar.
+  // No proyectamos el centro de los botones como si fuera el jugador.
+  st.despejarCiudad=()=>{
+    if(!st.calm?.()||st.free||st._noOcc){
+      for(const o of OCC){o.g.visible=true;o.hasta=0;}
+      return;
+    }
+    const c=st.cam.position,toma=st._last;
+    const ruta=toma?.trazado,viaje=toma?.urbana&&toma.ficha;
+    a.copy(viaje||st.camAt);
+    a.y+=viaje ? .18 : 1;
+    const ahora=performance.now();
+    let via=false;
+    for(const o of OCC){
+      const b=o.b;
+      let ocultar=false;
+      if(ruta){
+        for(const q of ruta)if(tapa(b,c,q,.34)){ocultar=true;break;}
+      }else if(viaje){
+        ocultar=tapa(b,c,a,.5)||tapa(b,c,toma.siguiente,.35);
+      }else{
+        const dentro=b[5]==null&&a.x>b[0]&&a.x<b[1]&&a.z>b[2]&&a.z<b[3];
+        ocultar=!dentro&&tapa(b,c,a);
+      }
+      if(ocultar)o.hasta=ahora+170;
+      o.g.visible=!ocultar&&!(ahora<o.hasta);
+      if(b[5]!=null&&!o.g.visible)via=true;
+    }
+    // El tren no debe flotar sin viaducto al abrir la calle de la estación.
+    if(via&&st.trenCiudad)st.trenCiudad.visible=false;
+  };
+};
 const buildCity = (st, S, plan) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, R = SBld(), Gw = FX2.B(); // R = piezas opacas; Gw = piezas que brillan
   const sideRy = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
   let RR = R; // azotea de juguete: borde redondeado, piso verde grisáceo, aire acondicionado con ventilador, tanque de agua con patas, caseta y macetas
@@ -770,6 +813,7 @@ const railway = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, Z0 = -24.
   [[-.4, 0xfff6d0], [.4, 0xfff6d0]].forEach(([x, c]) => { TB.add('box', x, .85, -CL / 2 - .02, .3, .16, .06, c); TB.add('box', x, .85, (NC - 1) * (CL + .25) + CL / 2 + .02, .3, .16, .06, 0xff3030); });
   const train = new TH.Group(); train.add(TB.mesh({ noise: .02 })); train.position.set(RX + 1.1, RY + .1, Z0); s.add(train);
   const TL = NC * (CL + .25);
+  st.trenCiudad=train;
   const SB = S.sby; SB.train = { g: train, z: Z0 - TL + 2.4, dir: 1, wait: 3, stop: 0, v: 0 };
   st.upd.push((t, dt) => { dt = Math.min(dt || .016, .05); const R = SB.train; if (R.wait > 0) { R.wait -= dt; train.visible = false; return; } train.visible = true;
     const mid = R.z + TL / 2 * R.dir - (R.dir > 0 ? 0 : TL), stz = (pz0 + pz1) / 2; // parada breve en la estación
@@ -1101,7 +1145,7 @@ const event = async (i, A, n) => { const S = A.S, p = S.pl[i], st = S.st, SB = S
     A.act(p.obj, 'cheer', 1.4); A.addF(i, 6); A.hud(); return; }
   if (n.ev === 'tren') {
     const w=X.W.shibuya;
-    await expreso(i,A,S.rev?w.trainBack:w.trainTo);
+    await expreso(i,A,G.FZ_TK.antesDelTemplo(S,i,w.trainTo,2));
   } else await corriente(i,A,true);
   if(activo(S)){A.addF(i,2);A.hud();}
 };

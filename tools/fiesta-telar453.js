@@ -51,6 +51,18 @@ for(const id of [1,2,3,4])for(const pj of ids){
       assert(onda.length()<.1);
     }
     assert(onda.length()>.001);
+    const pliegue=sh.uniforms.arrastreObi.value;
+    for(let j=0;j<40;j++){
+      o.rotation.y+=.128;o.position.y+=.021;
+      o.userData.ondularTela(1/60,0);
+    }
+    assert(pliegue.x<-.018&&pliegue.y<-.011);
+    assert(pliegue.length()<.14);
+    for(let j=0;j<180;j++)o.userData.ondularTela(1/60,0);
+    assert(pliegue.length()<.0001);
+    o.rotation.y+=1.92;o.position.y+=4;
+    o.userData.ondularTela(.46,2);
+    assert.equal(pliegue.length(),0);
   }
   assert.deepEqual(piel.geometry.attributes.position.array,inicial);
 }

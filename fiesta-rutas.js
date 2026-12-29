@@ -305,9 +305,25 @@ function galerias(a){
     colocar(g,pez,x,2.43,-2.41,.5);peces.push(pez);
   }
   a.lote(g,b);a.lote(g,l,true);
+  // Dos corrientes a distinta velocidad. Los brillos y caústicas quedan
+  // detrás de los peces y nunca tapan al jugador ni a los cofres.
+  const reflejos=B(),burbujas=[B(),B()];
+  for(let j=0;j<94;j++){
+    const x=sin(89*j)*14,y=(j*1.339)%5.4,r=.045+.088*cos(j*5)**2;
+    const q=burbujas[j%2];
+    q.add('tor',x,y,-3.12,r,r,.024,0x69ccdb)
+      .add('sph',x-r*.25,y+r*.32,-3.1,.025,.023,.023,nieve);
+    reflejos.add('box',x,4.62-.3*(j%8)+.11*sin(j),-4.55,.67+.65*cos(j*3.42)**2,.027,.049,
+      j%3?0x278dad:0x62b7bc,0,0,.12*cos(j));
+  }
+  const rayos=a.lote(g,reflejos,true),aire=burbujas.map(q=>a.lote(g,q,true));
   const sombra=a.sombra(g,0,.21,0,1.22);
   return {g,ver(cam,actor,t,u,abre){
     const x=u*3.8;
+    rayos.position.x=.45*sin(t*1.27);
+    for(let j=0;j<2;j++){
+      aire[j].position.set(.18*sin(t*1.32+j),((t*(.41+j*.12)+j*2.7)%5.4)-2.7,-.3*j);
+    }
     sombra.position.x=x-.61*u;
     actor.position.set(sombra.position.x,26+.202,0);
     actor.rotation.y=sin(u*PI)*1.46+.52*u;
@@ -671,7 +687,22 @@ function flotante(T,s,noche){
       transparent:true,opacity:.6,color:celeste,side:T.DoubleSide,depthWrite:false})));
     r.rotation.x=-PI/2;
   }
+  // Faroles flotantes, cada corriente se mueve junto con su reflejo.
+  const flotilla=[-1,1].map(d=>{
+    const f=B();
+    for(let j=0;j<13;j++){
+      const x=d*(1.72+j*.66),z=-6.85+2.39*sin(j*7.39+d);
+      const color=[0xff996d,0xffd582,0xff95a2][j%3];
+      f.add('box',x,.091,z,.42,.106,.42,teca)
+       .add('box',x,.318,z,.31,.407,.31,color)
+       .add('box',x,.526,z,.348,.04,.348,laca)
+       .add('sph',x,.314,z+.157,.125,.181,.022,nieve);
+      for(let k=1;k<5;k++)f.add('box',x+.052*sin(j+k),.029,z+.225*k,.31-.049*k,.009,.08,k===1?nieve:color);
+    }
+    return a.lote(canal,f,true);
+  });
   function ver(cam,actor,t,u,z=0,visita=0){
+    flotilla[0].position.x=.52*sin(t*.54);flotilla[1].position.x=.48*cos(t*.64);
     const x=4.1*u,v=sin(t*2.43),avanza=z-1.68*visita;
     talisman.position.set(.89*visita,1.85+.12*sin(t*1.8),-6.68+3.96*visita);
     talisman.rotation.y=.28*sin(t*1.42)+z*1.36;
@@ -919,7 +950,7 @@ function ampliar(p,base,T,s){
   // texto para jugar sin colores. No se puede pedir dos veces el regalo.
   async function callejon(e,op){
     e.rotulo('Huellas de oro','Sigue a Mikan por el callejón');
-    if(!await cortina(e,()=>desvio=G.FZ_HORIZONTE.barrio(a,farol,sello)))return -1;
+    if(!await cortina(e,()=>desvio=G.FZ_HORIZONTE.barrio(a,farol,sello,p.bordado)))return -1;
     const paso=viaje.gatos={tiendas:[],aciertos:0,premio:0};
     e.util?.tone?.(810,.12,.14,'sine',.03,1030);
     e.util?.tone?.(1030,.26,.28,'sine',.03,620);
@@ -942,9 +973,10 @@ function ampliar(p,base,T,s){
       if(!await e.mover(etapa?1900:1250,t=>{if(desvio)desvio.puesto=mezcla(actual,lado,ease(0,1,t));}))return -1;
       actual=lado;
       const opciones=sitio?sellos.map((_,j)=>ficha(j)):['Rosa','Blanco','Verde'];
-      const respuesta=sitio?1:p.clave;
-      const pregunta=sitio?'Para el kimono busco el dibujo de mi letrero. Tiene cinco pétalos.':
-        'De izquierda a derecha hay rosa, blanco y verde. ¿De qué color es '+(p.clave?'el del centro?':'el primero?');
+      const respuesta=sitio?p.bordado:p.clave;
+      const pista=['Es una media luna','Tiene cinco pétalos','Tiene ocho rayos'][p.bordado];
+      const pregunta=sitio?'Busca el dibujo de la medalla grande. '+pista+'.':
+        'Hay tres dulces de izquierda a derecha. ¿De qué color es '+['el primero?','el del centro?','el último?'][p.clave];
       const k=await menu(e,sitio?'Busca mi bordado':'Dango para tres',pregunta,opciones,respuesta);
       if(!e.listo()||k<0)return -1;
       if(k===respuesta){
@@ -953,7 +985,7 @@ function ampliar(p,base,T,s){
         e.util?.bell?.(842,.02,.54,.036);
         if(!await e.mover(980,t=>{if(desvio)desvio.fiesta=sin(t*PI);}))return -1;
       }else{
-        e.rotulo('Mikan te da una pista',sitio?'Cinco pétalos forman una flor':p.clave?'El del centro es blanco':'El primero es rosa');
+        e.rotulo('Mikan te da una pista',sitio?pista+' · '+sellos[p.bordado]:['El primero es rosa','El del centro es blanco','El último es verde'][p.clave]);
         if(!await e.mover(1570,()=>{}))return -1;
       }
     }

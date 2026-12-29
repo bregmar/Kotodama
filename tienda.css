@@ -157,3 +157,34 @@
  .tn-shop .fz-it b{font-size:11px}
  .tn-shop .fz-wallet{justify-self:center}
 }
+
+/* Dos abanicos de un turno. El icono se lee también en las bolsas del HUD. */
+.tn-shop [data-it^=giro] .fz-ico svg{display:block}
+.tn-shop [data-it=giroUno]{background:radial-gradient(ellipse at 50% 20%,#fff 8%,#c5f1ff)}
+.tn-shop [data-it=giroTodos]{background:radial-gradient(ellipse at 50% 20%,#fffeec 8%,#ffc679)}
+.tn-shop .fz-it b{overflow-wrap:anywhere}
+.ar-ov.fz-abanico .fz-ask .fz-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ar-ov.fz-abanico .fz-ask .fz-btns .btn{min-height:48px}
+.ar-ov.fz-abanico .fz-ask .fz-btns .btn:last-child:nth-child(odd){grid-column:1/-1}
+.ar-ov.fz-abanico .fz-ask .fz-regalo b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar-ov.fz-abanico .fz-ask .fz-regalo{grid-template-columns:minmax(0,1fr)}
+.ar-ov.fz-abanico .fz-ask p{display:block!important;font-size:clamp(14px,2.5vw,18px)}
+@media (min-width:560px){
+ .tn-shop .fz-cabin:has([data-it=giroTodos]) .fz-shelf{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .tn-shop .fz-shop:has([data-it=giroTodos]){width:min(96vw,760px)}
+ .tn-shop [data-it=giroTodos]:last-child:nth-child(9){grid-column:span 2}
+}
+@media(max-width:559px){
+ .tn-shop .fz-shop:has([data-it=giroTodos]) .fz-it b{font-size:12px}
+ .tn-shop .fz-shelf:has([data-it]:nth-child(10)) .fz-it:last-child{grid-column:1/-1;flex-direction:row;justify-content:center;gap:10px}
+}
+@media(max-height:520px){
+ .tn-shop .fz-shop:has([data-it=giroTodos]) .fz-it b{font-size:11px}
+ .tn-shop .fz-shop:has([data-it=giroTodos]) .fz-it .fz-ico .fz-ii{width:34px;height:34px}
+}
+.ar-ov.fz-abanico .fz-ask .fz-btns .btn:has(img){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:4px}
+.ar-ov.fz-abanico .fz-btns img{width:clamp(32px,5.6vw,56px);aspect-ratio:1;object-fit:contain;background:radial-gradient(ellipse at 50% 81%,#fffa,transparent),var(--equipo);border-radius:50%;border:2px solid #ffecaf;box-shadow:0 3px 0 #24143170;margin-left:3px}
+@media(max-width:500px){
+ .ar-ov.fz-abanico .fz-ask .fz-btns .btn .fz-regalo small{font-size:13px}
+ .ar-ov.fz-abanico .fz-ask .fz-btns .btn .fz-regalo b{font-size:15px}
+}

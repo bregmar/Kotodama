@@ -66,6 +66,142 @@
     const idle = cat ? pulse(t) : .70 * pulse(t) + .32 * pulse(t - 335);
     return Math.max(idle, .9 * pulse(heard - lag));
   };
+  // El canal de oreja existente pliega hacia FUERA con peso positivo.
+  // Para erguirla hay que recorrer el arco al revés, no añadir otro pliegue.
+  // Rapidez, lado que inicia el gesto, retardo del otro lado, eco, cola.
+  const ritmosPunta={
+    'fz:neko':[1.18,1,.085,.81,1], 'fz:kitsune':[.93,-1,.048,.61,-1],
+    'fz:inoshishi':[1.25,-1,.022,.46,0], 'fz:komaa':[1.1,1,.062,.55,1],
+    'fz:komaun':[.86,-1,.101,.31,-1], 'fz:ryu':[.78,1,0,.37,1],
+    'fz:grulla':[.89,1,0,.27,-1], 'fz:kodama':[1.12,1,0,.89,1],
+    'fz:kappa':[1.04,-1,0,.59,-1], 'fz:tengu':[.98,1,0,.43,1],
+    'fz:geisha':[.78,-1,0,.33,-1], 'fz:zumian':[1.13,1,0,.47,1]
+  };
+  // La cara, las orejas y las puntas comparten los pulsos de la actuación.
+  // Un reloj local por figura, independiente de la geometría del memo.
+  const animarPuntas = (key,semilla) => {
+    const [tempo,mano,retardo,eco,signo]=ritmosPunta[key];
+    const r={izq:0,der:0,impulso:0,quietud:0};
+    let episodio=0,seg=0,espera=1.3+semilla%173*.013;
+    let gira=mano,ecoActual=eco,f=tempo,ultima=0;
+    const azar=()=>((semilla=(Math.imul(semilla,1664525)+1013904223)>>>0)/4294967296);
+    const pulso=(u,a,b,c,d)=>sm(a,b,u)-sm(c,d,u);
+    return (dt,cur,recibo,triunfo,junta,mirada,mirar,heard,marca,gestos)=>{
+      // Testigo, no propietario. Una pérdida ajena da una leve respuesta
+      // de empatía. Ni una palma compartida ni el dado son una pérdida.
+      const propio=recibo?.propio, premio=recibo?.sorpresa!=null&&!recibo.encuentro;
+      const triste=cur==='sad'||cur==='cry'||cur==='hurt'||cur==='shock';
+      const gana=cur==='win'||cur==='happy';
+      const fiesta=triunfo?.peso>.01||junta>.03||gana||recibo?.pacto>.1;
+      const ve=cur==='ilusion'||cur==='wow'||recibo?.revancha>.1;
+      const cansado=cur==='sleep';
+      let nuevo=premio?(recibo.pierde?-2:2):triste?-1:fiesta?1:ve?3:
+        cansado?-3:cur==='smile'?4:cur==='effort'||cur==='focus'?5:0;
+      seg+=dt;
+      if(!nuevo&&episodio===6&&seg<.83)nuevo=6;
+      if(!nuevo&&!recibo&&cur==='idle'&&(espera-=dt)<=0)nuevo=6;
+      if(episodio!==nuevo){
+        episodio=nuevo;seg=0;
+        if(nuevo){
+          // Variar la oreja guía, la duración de la escucha y la réplica.
+          // No consumir el generador compartido de dados o premios.
+          const forma=(ultima+1+Math.floor(azar()*3))%4;
+          ultima=forma;gira=forma===1||forma===3?-mano:mano;
+          ecoActual=forma===3?0:eco*(.67+.43*azar());
+          f=tempo*(.9+.21*azar());espera=(2.6+azar()*5.15)/tempo;
+        }
+      }
+      // Se puede entrar en plano a media animación de monedas.
+      // En ese caso usar el mismo tiempo normalizado que manos y mirada.
+      const u=premio && Number.isFinite(recibo.fase) ?
+        recibo.fase*(1.28+.21*(f-1)) : seg*f;
+      const testigo=premio && !propio ? .42 : 1;
+      const perdido=episodio<0,alegre=episodio===1||episodio===2||episodio===4;
+      const verso=Math.max(junta,triunfo?.cae||0,recibo?.risa||0,marca?.risa||0);
+      const atencion=cl((mirada?.vistaX||0)*3.7+(recibo?.oreja||0)+.5*(marca?.oreja||0),-1,1);
+      const levedad=episodio===4?.4:recibo?.objeto?.68:1;
+      const pena=cl(Math.max(recibo?.pena||0,gestos[2],marca?.pena||0),0,1);
+      const sorpresa=Math.max(recibo?.sorpresa||0,gestos[4]);
+      for(let j=0;j<2;j++){
+        const lado=j?1:-1,lider=lado===gira;
+        const t=u-(lider?0:retardo),tension=lider?1:.85;
+        let y=0;
+        if(perdido){
+          const cae=pulso(t,.044,.34,.56,1.32);
+          const duda=lider?ecoActual*pulso(t,.59,.76,.78,1.04):0;
+          y=episodio===-3?.69:Math.max(.82*pena,cae)-.32*duda-.33*sorpresa*(1-cae);
+        }else if(alegre){
+          const mira=pulso(t,0,.14,.22,.49),soltar=pulso(t,.24,.35,.37,.56);
+          const segundo=ecoActual*pulso(t,.40,.57,.63,.96);
+          y=levedad*cl(-1.2*mira+.54*soltar-.96*segundo-.7*verso-.29*sorpresa,-1,.67);
+        }else if(episodio===3||episodio===5){
+          y=-.86*pulso(t,.01,.095,.22,.54)+.44*pulso(t,.26,.41,.47,.79)-.16*sorpresa;
+        }else if(episodio===6){
+          y=(lider?1:.32)*(-.76*pulso(t,.02,.12,.15,.33)+.57*pulso(t,.17,.29,.34,.51)
+            -.66*ecoActual*pulso(t,.35,.45,.51,.69));
+        }
+        const oye=heard*.001-(lider?0:retardo);
+        const escucha=lado*atencion+.55*pulso(oye,0,.12,.145,.43);
+        r[j?'der':'izq']=cl(testigo*tension*y-(perdido?.09:.32)*escucha-.12*mirar*lado,-.91,1);
+      }
+      // La cola se inmoviliza al ver caer las monedas. Al ganar describe
+      // dos barridos de fuerza decreciente. La hoja, las plumas y la manga
+      // reaccionan un poco después que las orejas.
+      const arranca=sm(.03,.18,u),cede=1-sm(.66,1.53,u);
+      const azote=arranca*cede*Math.sin(12.6*u-.81);
+      const ecoCola=alegre?(.8*azote+.35*verso)*levedad:
+        perdido?-.43*pulso(u,.06,.29,.49,1.36):
+        episodio===3?.63*pulso(u,.03,.19,.23,.53)-.28*pulso(u,.23,.41,.48,.83):
+        episodio===6?.29*azote:.22*atencion;
+      const meta=testigo*signo*(key==='fz:neko'&&perdido?ecoCola:ecoCola*(gira===mano?1:-1));
+      r.impulso+=(meta-r.impulso)*(1-Math.exp(-dt*22));
+      const calma=perdido?cl(.32+pena*.57,0,.92):alegre?.53*cede:0;
+      r.quietud+=(calma-r.quietud)*(1-Math.exp(-dt*9));
+      return r;
+    };
+  };
+  // Nekomata. Dos filamentos de luz cálida por mejilla, en una sola
+  // geometría. Nacen ligeramente dentro del hocico a la altura medida
+  // de la piel y viajan con el hueso, incluso al girar de perfil.
+  const vibrisasNeko = ancla => {
+    const TH=T(),g=new TH.BufferGeometry(),p=new TH.Vector3();
+    const indice=[],muestras=9;
+    const pos=new TH.Float32BufferAttribute(muestras*4*6,3);
+    for(let j=0;j<4;j++)for(let i=1;i<muestras;i++){
+      const a=2*(j*muestras+i);
+      indice.push(a-2,a-1,a,a-1,a+1,a);
+    }
+    g.setAttribute('position',pos);g.setIndex(indice);
+    const mat=new TH.MeshBasicMaterial({color:0xfff3d4,transparent:true,opacity:.84,depthWrite:false,side:TH.DoubleSide});
+    mat.forceSinglePass=true;
+    const m=new TH.Mesh(g,mat);
+    m.frustumCulled=false;m.renderOrder=6;m.userData.cara=1;
+    ancla.par.add(m);
+    let a=0,b=0;
+    const mover=(dt,izq,der,pena,sonrisa,habla)=>{
+      const k=1-Math.exp(-dt*15);
+      const alto=.014*sonrisa-.021*pena+.007*habla;
+      a+=(alto-.021*izq-a)*k;
+      b+=(alto-.021*der-b)*k;
+      for(let j=0;j<4;j++){
+        const inferior=j%2,lado=j<2?-1:1;
+        const eleva=(j<2?a:b)*(inferior?.71:1);
+        for(let i=0;i<muestras;i++){
+          const u=i/(muestras-1);
+          const x=.192+.066*Math.sin(u*2.29)-.061*u*u;
+          const y=.611-.019*inferior+(.038-.076*inferior)*u-.013*u*u+eleva*u*u;
+          const z=-.0129+lado*(.094+u*(inferior?.216:.239));
+          const ancho=.0038*(1-u*u)+.00043;
+          const ix=2*(j*muestras+i);
+          p.set(x,y-ancho,z).applyMatrix4(ancla.inv);pos.setXYZ(ix,p.x,p.y,p.z);
+          p.set(x,y+ancho,z).applyMatrix4(ancla.inv);pos.setXYZ(ix+1,p.x,p.y,p.z);
+        }
+      }
+      pos.needsUpdate=true;
+    };
+    mover(0,0,0,0,0,0);
+    return {mover,fin(){ancla.par.remove(m);g.dispose();mat.dispose();}};
+  };
   // Un solo canal extra por modelo. El peso cae hasta cero antes de la
   // costura. Neko y Kitsune miran hacia +X y Geisha hacia +Z.
   let conInercia = !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -153,7 +289,7 @@
     const cola=colas[key];
     let velocidad=0, marcha=0;
     const alfa=cola && cola[0]*cola[1], beta=cola && Math.sqrt(cola[0]**2-alfa**2);
-    return (dt,t) => {
+    return (dt,t,gesto) => {
       // Tomar desplazamientos del portador, sin modificar su posición ni sus huesos.
       const actor = root.parent?.parent;
       if (!actor || dt <= 0) return balance;
@@ -178,7 +314,9 @@
         marcha+=(Math.min(1,Math.abs(avance)*.5+Math.abs(lateral)*.29)-marcha)*(1-Math.exp(-dt*9));
         const reposo=cola[5]*(Math.sin(cola[4]*t)+.19*Math.sin(cola[4]*t*1.71));
         const empuje=cola[3]*Math.tanh(.63*avance)-cola[2]*(giro/dt+.54*lateral)-(gato ? .28 : .06)*vertical;
-        const meta=cl(empuje+reposo*(1-.75*marcha),-.89,.89);
+        const fuerza=gesto ? 1-gesto.quietud : 1;
+        const acento=gesto?.impulso || 0;
+        const meta=cl(empuje+(reposo*fuerza+acento)*(1-.75*marcha),-.89,.89);
         const c=Math.cos(beta*dt), z=Math.sin(beta*dt)/beta, amort=Math.exp(-alfa*dt);
         const x=balance-meta;
         balance=meta+amort*(x*c+(velocidad+alfa*x)*z);
@@ -189,7 +327,8 @@
         arriba ? .14*giro/dt-.23*delta.y/(dt*talla) : -.24*giro/dt;
       const reposo = tela ? .14*Math.sin(2.1*t) :
         arriba ? .23*Math.sin(2.52*t)+.11*Math.sin(5.17*t+.3) : .53*Math.sin(2.2*t+.65);
-      arrastre += (cl(empuje+reposo,-1,1)-arrastre) * (1-Math.exp(-dt*15));
+      const eco=gesto?.impulso || 0;
+      arrastre += (cl(empuje+reposo+(tela?.32:.79)*eco,-1,1)-arrastre) * (1-Math.exp(-dt*15));
       balance += (arrastre-balance) * (1-Math.exp(-dt*(tela ? 13 : 9)));
       return balance;
     };
@@ -486,7 +625,7 @@
     // Un único valor por grupo, con los mismos materiales y texturas.
     let gota = 0, mareo = 0, chispa = 0, edadGota = 0;
     const mezclar = (v, activo, paso) => cl(v + (activo ? paso : -paso), 0, 1);
-    return { tick: (dt, list, fiesta, suave) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
+    return { tick: (dt, list, fiesta, suave, matiz) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
       on(F.vein, has('vein')); if (has('vein')) { const k = 1 + .22 * Math.abs(Math.sin(t * 9)); F.vein.scale.setScalar(F.vein.userData.s * k); }
       const paso = suave ? dt * 9 : 1;
       if (!gota) edadGota = 0;
@@ -500,11 +639,19 @@
       }
       on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
       if (fiesta) {
-        const target = has('blush') ? (fiesta === 'neko' || fiesta === 'zumian' ? .14 : .24) : 0;
+        const base = has('blush') ? (fiesta === 'neko' || fiesta === 'zumian' ? .14 : .24) : 0;
+        const target = Math.min(.42,base+(matiz?.calor||0));
         blush += (target - blush) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 9));
         for (const cheek of F.blush) {
           cheek.visible = blush > .01;
-          cheek.material.opacity = blush;
+          const lado=cheek===F.blush[0]?1:-1;
+          cheek.material.opacity = blush*(1+lado*(matiz?.x||0));
+          if(cheek.visible){
+            // La misma rejilla bajo el ojo. No cambia el contorno de la
+            // mejilla ni se añade ninguna lámina delante del hocico.
+            const luz=matiz?.luz||0;
+            cheek.material.color.setRGB(1, (matiz?.calor ? .89 : 1)+.18*luz, 1-.36*luz);
+          }
         }
       } else on(F.blush, has('blush'));
       mareo = mezclar(mareo, has('stars'), paso);
@@ -633,13 +780,15 @@
       sh.uniforms.uFzPremio = luz.premio;
       sh.uniforms.uFzTono = luz.tono;
       sh.uniforms.uFzActitud = luz.expresion;
+      sh.uniforms.uFzAnimo = luz.animo;
       sh.vertexShader = 'attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;');
-      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74 && uFzOjo.z > .01) {
             vec2 q = vFzIris.xy;
             vec2 p = q - uFzOjo.xy;
+            p.x-=sign(vFzIris.z)*uFzAnimo.y;
             float d = length(p);
             float aro = smoothstep(.43,.61,d-uFzFoco) * (1. - smoothstep(.75,.94,d));
             float luz = smoothstep(-.03, .83, -p.y);
@@ -676,6 +825,13 @@
             tinta*=1.-.31*retoFz*superior;
             float brilloFz=1.-smoothstep(.018,.076,abs(h.y-.37+.52*h.x));
             tinta+=brilloFz*vec3(.47,.36,.14)*risaFz*(1.-smoothstep(.04,.36,ventana));
+            // Una media luna cálida al recibir un objeto. Con el párpado
+            // entornado, la sombra avanza por la córnea sin pisar la piel.
+            float albaFz=max(0.,uFzAnimo.x);
+            float sombraFz=max(0.,-uFzAnimo.x);
+            float lunaFz=aro*smoothstep(.1,.65,-p.y);
+            tinta+=lunaFz*(vec3(.72,.36,.07)*albaFz+vec3(.11,.23,.64)*sombraFz);
+            tinta*=1.-.35*uFzAnimo.z*smoothstep(.09,.66,q.y);
             float borde = (1. - smoothstep(.81,1.01,length(q))) * smoothstep(.74,.996,abs(vFzIris.z));
             outgoingLight = mix(outgoingLight,tinta,borde * uFzOjo.z);
           }
@@ -845,6 +1001,104 @@
       return r;
     };
   };
+  // Tiempo de reacción, calor de la cara, amplitud de la mirada y recogida
+  // del párpado. El monje conserva los ojos cerrados de su pintura.
+  const miradaViva = {
+    neko:     [1.19,.64,1.15,.93], kitsune:   [1.13,.96,1.08,.76],
+    kodama:   [ .89,.80, .92,.72], kappa:     [1.07,.91, .84,.87],
+    ryu:      [ .97,.86, .94,.76], inoshishi: [1.02,.95, .82,.85],
+    komaa:    [1.12,.87, .99,.94], komaun:    [ .92,.81, .72,.67],
+    raijin:   [1.15,.78, .99,.77], geisha:    [ .90,.71, .84,.86],
+    tengu:    [ .97,.56, .64,.77], samurai:   [1.05,.74, .72,.78],
+    zumian:   [ .81,.61, .76,.66], monje:     [ .80,.71, .60,0],
+    fenix:    [1.08,.79, .88,.86], grulla:    [ .94,.68, .83,.71],
+    buda:     [ .83,.51, .62,0]
+  };
+  // Un estado por copia de la ficha. El azar local tampoco consume tiradas
+  // del tablero y la secuencia solo cambia al comenzar otra reacción.
+  function matizar(id,semilla) {
+    const perfil=miradaViva[id];
+    if(!perfil)return null;
+    const [ritmo,tono,curiosidad,cierre]=perfil;
+    let sem=(semilla*997 + id.charCodeAt(0)*149 + id.length*181)>>>0;
+    const variar=()=>((sem=(Math.imul(sem,1664525)+1013904223)>>>0)/4294967296);
+    let anterior='',edad=0,lado=1,energia=1,pausa=2+variar()*3,gesto=0;
+    const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0};
+    return (dt,cur,r,cerca,libre,habla)=>{
+      const gana=cur==='happy'||cur==='smile'||cur==='win'||cur==='ilusion';
+      const pena=cur==='sad'||cur==='cry';
+      const atento=cur==='focus'||cur==='angry'||cur==='effort';
+      const sorpresa=cur==='shock'||cur==='wow';
+      const entrega=r?.sorpresa!=null && !r.encuentro;
+      const triste=entrega?r.pierde||r.pena>0:pena||r?.consuelo>.14;
+      const evento=entrega?(triste?'pierde':r.sello?'sello':r.objeto?'objeto':'moneda'):
+        r?.dialoga?'charla':cerca?'saludo':triste?'pena':gana?'gana':sorpresa?'asombro':atento?'reto':'';
+      if(evento!==anterior || (entrega&&r.fase!=null&&r.fase<gesto-.05)){
+        anterior=evento;edad=0;
+        lado=variar()>.5?1:-1;
+        energia=.8+.2*variar();
+        pausa=2+3.6*variar();
+      }
+      gesto=entrega?r.fase||0:0;
+      edad+=dt;
+      const t=entrega && Number.isFinite(r.fase) ? r.fase*(.9+.1*ritmo) : edad*ritmo;
+      const acento=sm(.01,.13,t)-sm(.14,.34,t);
+      const eco=sm(.14,.36,t)-sm(.41,.68,t);
+      const suspiro=sm(.4,.67,t)-sm(.74,1.08,t);
+      const testigo=entrega&&!r.propio;
+      const fuerza=energia*(testigo?.48:1);
+      const penaCara=triste?(entrega?r.pena||0:r?.consuelo||eco+.53*suspiro):0;
+      const gozo=triste ? 0 : entrega ? r.sonrisa||0 : r?.risa||((gana||cerca) ? .63*eco+.78*suspiro : 0);
+      const ve=entrega?r.sorpresa:acento;
+      let x=0,y=0,parpado=0,calor=0,foco=0,luz=0;
+      if(evento){
+        if(triste) {
+          // La moneda cae. Primero la sigue, luego mira un instante hacia
+          // un lado, toma aire y vuelve a buscar al otro jugador.
+          x=lado*.093*eco;
+          y=.07*ve-.112*penaCara+.073*suspiro;
+          parpado=.18*penaCara+.19*eco;
+          calor=.12*ve+.13*penaCara;
+          foco=-.079*ve+.091*penaCara;
+          luz=-penaCara;
+        } else if(atento&&!entrega&&!cerca){
+          foco=-.109*eco-.052*suspiro;
+          parpado=.13*eco;
+          y=-.05*eco+.024*suspiro;
+        } else {
+          // El destello tira del ojo un instante antes que la sonrisa.
+          // Al sostener el objeto los dos ojos convergen ligeramente.
+          const objeto=entrega&&r.objeto;
+          y=.083*ve+(objeto?-.084:.055)*eco-.045*suspiro;
+          x=lado*(objeto?.079:.043)*suspiro;
+          foco=.13*ve+.075*gozo-(objeto?.09:0)*eco;
+          calor=gozo*(r?.sello ? .39 : .31)+.06*eco;
+          parpado=(objeto?.145:.105)*suspiro;
+          luz=.67*ve+.74*gozo;
+        }
+      }else if(libre&&!habla){
+        // Mirada de reojo ocasional, con una corrección breve en lugar
+        // de un recorrido sinusoidal perpetuo. Cede al llegar un objetivo.
+        pausa-=dt*ritmo;
+        if(pausa<=0){
+          const u=-pausa;
+          const busca=sm(0,.07,u)-sm(.30,.52,u);
+          x=lado*.097*busca;
+          y=.034*busca-.032*(sm(.16,.21,u)-sm(.25,.46,u));
+          foco=.056*busca;
+          if(u>.72){pausa=2.1+4.2*variar();lado=variar()<.41?lado:-lado;}
+        }
+      }
+      const k=1-Math.exp(-dt*ritmo*22);
+      m.x+=(x*fuerza*curiosidad-m.x)*k;m.y+=(y*fuerza*curiosidad-m.y)*k;
+      m.foco+=(foco*fuerza-m.foco)*k;
+      m.mirada+=((entrega&&r.objeto ? .031*gozo*fuerza : 0)-m.mirada)*k;
+      m.luz+=(luz*fuerza-m.luz)*k;
+      m.parpado+=(parpado*cierre*fuerza-m.parpado)*k;
+      m.calor+=(calor*tono*fuerza-m.calor)*(1-Math.exp(-dt*ritmo*(calor>m.calor?8:3.7)));
+      return m;
+    };
+  }
   const rasgos = {
     neko: [.54, .82, .66, .75], kitsune: [.61, .73, .61, .80],
     tengu: [.34, .69, .52, 0], ryu: [.32, .74, .51, .65],
@@ -902,7 +1156,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            premio:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
+            premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -921,8 +1175,12 @@
       const interpretar=dinamica && localStorage.kFzFirmas!=='0' && actuar(voice);
       const mover = conInercia && flexion[opt.key] ? inercia(root, opt.key) : null;
       const ear = ears[opt.key], born = performance.now();
+      const animar=dinamica && conInercia && localStorage.kFzFirmas!=='0' &&
+        ritmosPunta[opt.key] && animarPuntas(opt.key,root.id||1);
+      let vibrisas=null;
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
+      const sentir=dinamica && localStorage.kFzFirmas!=='0' && matizar(voice,born + root.id);
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
         saludoEquipo(t,lado,abrazo=0,venia=0) {
@@ -1207,8 +1465,13 @@
             const responde = t - eco / 1000;
             alegria = sm(.52,.72,responde) - sm(.75,1.07,responde);
             const complice = lado || (2 * sm(.23,.45,t) - 1);
+            const alza=sm(.68,.832,t)-sm(.847,1.056,t);
+            const sigue=sm(.77,.92,responde)-sm(.97,1.21,responde);
             adelanto = .156 * complice * mira;
-            alturaVista = .054 * mira - .184 * junta;
+            alturaVista = .054 * mira - .184 * junta + (encuentro.venia?.10:.063)*alza;
+            // Los ojos siguen la mano al subir y acaban mirando a la pareja.
+            adelanto+=.10*complice*sigue;
+            alegria=Math.max(alegria,sigue*(.48+.34*energia));
             reflejo = Math.max(.93 * junta, .29 * alegria);
             baja = junta;
             if (!CL) {
@@ -1308,6 +1571,15 @@
               WT[1]=.58*saludo.risa*(1-.48*saludo.cierre);
               WT[2]=.69*saludo.consuelo;
               WT[3]=.65*tension;
+              if(saludo.pacto||saludo.revancha){
+                // Párpado relajado tras aceptar el gesto. En el desafío el
+                // brillo se estrecha antes de levantar la ceja. No forzar la
+                // boca mientras la voz ya la está articulando.
+                reflejo=Math.max(reflejo,.76*saludo.pacto);
+                WT[1]=Math.max(WT[1],.72*saludo.pacto);
+                WT[3]=Math.max(WT[3],.78*saludo.revancha);
+                WT[0]=Math.max(WT[0],.27*saludo.revancha);
+              }
               WT[4]=.84*saludo.atencion*(1-.7*tension);
             }
             if(d.mouth){
@@ -1422,6 +1694,14 @@
             WT[4] *= perfil[2];
             WT[jaw] *= perfil[3];
           }
+          const emocion=suave&&sentir&&sentir(dt,cur,recibo,encuentro||saludo,
+            !turno&&!reto&&!pausa&&!paso&&!ruta&&!mirada?.giro&&!dado&&cur==='idle',opening!=null);
+          if(emocion){
+            if(!CL&&cur!=='sleep'&&cur!=='hurt'&&cur!=='cry'){
+              WT[0]+=emocion.parpado*(1-WT[0])*(1-WT[1]);
+              adelanto+=emocion.x; alturaVista+=emocion.y;
+            }
+          }
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0;
           // Un golpe o una risa en pleno parpadeo no debe reabrir los ojos
@@ -1459,7 +1739,13 @@
           // Unir ambos cierres sin sobrepasar la piel ni sumar deformaciones.
           const lid = suave ? W[0] + bl * (1 - W[0]) : Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
-          const balance = mover && MW ? mover(dt,(now-born)/1000) : 0;
+          const punta=suave && animar && animar(dt,cur,recibo,triunfo,alegria,mirada,
+            adelanto,now-listenAt,marca,W);
+          if(punta && voice==='neko'){
+            if(!vibrisas)vibrisas=vibrisasNeko(ancla);
+            vibrisas.mover(dt,punta.izq,punta.der,W[2],W[1],W[jaw]);
+          }
+          const balance = mover && MW ? mover(dt,(now-born)/1000,punta) : 0;
           // Ceder espacio al habla y soltar las comisuras antes de sonreír.
           // Los pesos originales siguen intactos para la siguiente transición.
           const pena = ajustarBoca ? sm(0, .86, W[6]) * (1 - .54 * W[jaw]) * (1 - W[5]) : W[6];
@@ -1483,13 +1769,14 @@
                 const impulsoPropio=matiz ? Math.max(0,(side?1:-1)*marca.oreja) : 0;
                 const escucha=conversacion ? Math.max(0,(side?1:-1)*(saludo.oreja||0)) : 0;
                 const oreja = Math.max(impulsoPropio,escucha,(side === 0 ? .84 : .54)*alegria);
-                const target = Math.max(oreja, impulso, earGain(ear, side, cur, now - born, now - listenAt));
+                const target = punta ? cl((side?punta.der:punta.izq)+.42*impulso,-.91,1) :
+                  Math.max(oreja, impulso, earGain(ear, side, cur, now - born, now - listenAt));
                 inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
               }
             }
           }
           if (!fiesta) show(MW ? f.o : f.o0 != null ? f.o0 : f.o);
-          FX.tick(dt, f.fx, voice, suave);
+          FX.tick(dt, f.fx, voice, suave, emocion);
           if (pupila) {
             const o = pupila.ojo.value;
             // Antes de acompañar una sonrisa o un suspiro, la vista se
@@ -1499,7 +1786,8 @@
               .104*reflejo - .153*baja + alturaVista +
               (dado ? .16 : .075*W[4] - .155*W[2] - .048*W[3]), -.17,.17) : 0;
             // Sorpresa, carcajada y concentración no comparten apertura.
-            const foco = suave ? .089*W[4] + .056*W[1] - .078*W[3] : 0;
+            const foco = suave ? cl(.089*W[4] + .056*W[1] - .078*W[3]+(emocion?.foco||0),-.144,.15) : 0;
+            pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);
             pupila.foco.value += (foco-pupila.foco.value) * k;
             o.x += (x-o.x) * reaccion;
             o.y += (y-o.y) * reaccion;
@@ -1522,7 +1810,7 @@
             for (const q of SP) q.set(op, k);
           } },
         mood: () => mood,
-        dispose: () => { FX.dispose(); SP.forEach(q => q.dispose()); meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }); } };
+        dispose: () => { vibrisas?.fin(); FX.dispose(); SP.forEach(q => q.dispose()); meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }); } };
       show(0); return ctl; } catch (e) { console.warn('caras', e); return null; } };
   // Fiesta: personaje k con su hueso de la cabeza
   C.fiesta = async (k, root) => { if (!C.on) return null; const D = await C.load('fiesta'); const d = D && D.pj && D.pj[k]; if (!d) return null;

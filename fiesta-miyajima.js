@@ -513,9 +513,15 @@ async function cruzar(i,A){
       if(paga&&canjear(p,precio)){
         A.hud();A.act(obj,'cheer',1.7);A.sfx.event?.();hablar('sello');
         rotulo('Goshuin de Miyajima','Un sello más para tu libro');
+        const libro=p.book ||= [];
+        libro.push({id:'miyajima',kanji:'宮島',date:G.FZ_BOOK_DATE?.()||'',slot:libro.length%2,bi:S.bi});
+        const isla=G.FZ_IMPRONTA?.('miyajima');
+        if(isla)panel.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="fg-isla">'+isla+'</div>');
+        if(isla)panel.classList.add('fg-propio');
         panel.classList.add('sellado');
         if(!await pase(1750,t=>tesoro.rotation.y=2*pi*t))return true;
-        panel.classList.remove('sellado');
+        panel.classList.remove('sellado','fg-propio');
+        if(isla)panel.querySelector('.fg-isla')?.remove();
       }
     }else{
       hablar('adios');

@@ -1,5 +1,21 @@
 .ar-ov.fc-cuento{align-items:center!important;background:radial-gradient(ellipse at center,#31245461,#100b27d6)!important}
 .fc-ilustra{width:100%;height:auto;max-height:min(29dvh,240px);display:block;margin:0 auto .65rem}
+/* Tambor compartido. Los números unen las baquetas con cada lado del iPad. */
+.fc-matsuri{background:radial-gradient(ellipse at 50% 54%,#693254ed,#251435fa 53%,#0d1131 91%)}
+.fc-grupo{position:absolute;bottom:calc(50% + min(19vw,23dvh,181px));font:900 clamp(14px,2.05vw,22px)/1.2 system-ui;letter-spacing:.015em;color:#fff1bc;text-shadow:0 2px #411836}
+.fc-bachi,.fc-flor{transform-box:fill-box;transform-origin:88% 92%}
+.fc-flor{transform-origin:center;opacity:.14}
+.fc-eco .fc-sello{fill:#422745;stroke:var(--tinte)}
+.fc-eco.fc-suena .fc-sello{fill:var(--tinte);stroke:#ffffca;stroke-width:6}
+.fc-notas i.fc-siguiente{border-color:white;box-shadow:0 0 0 2px #ffa240,0 0 13px #ffe481;transform:scale(1.06)}
+.fc-notas i[data-fin=pleno]{background:radial-gradient(#fff8e9 23%,#ffe08b 29%,#de6300 91%)}
+#fzov .fc-palillos .fz-pad.tap[data-compas=ya]{border-color:#fff6d1;box-shadow:0 0 0 3px #5affba,0 0 17px #62ff9cd9}
+#fzov .fc-palillos .fz-pad.tap[data-compas=bien] b{background:#15403b;color:#89ffd4}
+#fzov .fc-palillos .fz-pad.tap[data-compas=antes] b{background:#39214a;color:#ffe2cf}
+#fzov .fc-palillos .fz-pad.tap b:before{content:attr(data-n)}
+@media(max-width:500px){.fc-grupo{bottom:calc(50% + 33vw)}}
+@media(max-height:510px) and (orientation:landscape){.fc-grupo{bottom:calc(50% + 25dvh)}}
+
 .fc-nido,.fc-don{transform-box:fill-box;transform-origin:center}
 .fc-nido{animation:fc-mecer 2.5s ease-in-out infinite alternate}
 @keyframes fc-mecer{from{transform:translateY(3px) rotate(-4deg)}to{transform:translateY(-5px) rotate(4deg)}}
@@ -42,3 +58,66 @@
 @media(max-width:500px) and (orientation:portrait){
   #fzov .fc-palillos [data-edge=l],#fzov .fc-palillos [data-edge=r]{translate:0 17dvh}
 }
+
+/* Cartas de compañero. Mismo orden para mando, lector y pantalla táctil. */
+.fc-retrato{display:block;width:100%;height:auto;margin:auto;overflow:visible}
+.fc-ojos,.fc-hojas{transform-box:fill-box;transform-origin:center}
+.fc-ojos{animation:fc-mirar 4.1s ease-in-out infinite}
+.fc-hojas{transform-origin:bottom center;animation:fc-brotar 1.8s ease-in-out infinite alternate}
+@keyframes fc-mirar{0%,62%,68%,100%{transform:scaleY(1)}65%{transform:scaleY(.08)}}
+@keyframes fc-brotar{to{transform:rotate(8deg)}}
+.ar-ov.fc-elegir .fz-ask{width:min(95vw,710px)!important;max-width:95vw!important;padding:16px!important}
+.ar-ov.fc-cuento .fz-ask p{display:block!important;margin:6px auto!important;line-height:1.25!important}
+.fc-regla{color:#9efce3;font-size:clamp(14px,1.9vw,18px);font-weight:800;line-height:1.16;margin:3px 0 12px}
+.ar-ov.fc-elegir .fz-ask .fz-btns{gap:9px!important;margin:0!important}
+.ar-ov.fc-elegir .fz-ask .fz-btns button:has(.fc-insignia){
+ padding:0!important;height:auto!important;min-width:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible;
+}
+.ar-ov.fc-elegir .fz-ask .fz-btns button:last-child{grid-column:1/-1;min-height:42px;padding:6px!important}
+.fc-insignia{display:grid;width:100%;min-height:100%;box-sizing:border-box;align-content:start;justify-items:center;grid-template-rows:auto auto auto 1fr;
+ padding:6px 7px 10px;border:2px solid var(--tono);border-radius:20px;text-align:center;
+ background:radial-gradient(ellipse at 50% 20%,#624685 0%,#30234c 58%,#171932 96%);box-shadow:inset 0 0 0 3px #ffffff12,0 4px 0 #150b29;
+ color:#ffefce;line-height:1.14;white-space:normal}
+.fc-insignia .fc-retrato{max-height:min(21dvh,144px)}
+.fc-insignia b{color:var(--tono);font-size:clamp(18px,2.5vw,26px);letter-spacing:.02em}
+.fc-insignia strong{font-size:clamp(13px,1.68vw,17px);line-height:1.17;color:#fff4ce;margin:3px 0 5px}
+.ar-ov.fc-elegir .fz-ask button .fc-insignia small,.fc-camada small{display:block!important;white-space:normal!important;font-size:clamp(13px,1.62vw,16px)!important;font-weight:700!important;opacity:1!important;color:#fff!important;line-height:1.16!important}
+.fc-camada{display:flex;justify-content:center;align-items:flex-start;gap:9px;flex-wrap:wrap}
+.fc-camada div{flex:1 0 39%;max-width:min(87vw,340px)}
+.fc-camada .fc-retrato{max-height:min(25dvh,217px)}
+.fc-camada b{display:block;color:#ffd979;font-size:clamp(16px,2.2vw,22px)}
+.fc-ayuda{color:#fff2ac;display:block;line-height:1.2;font-size:.83em}
+@media(max-width:520px){
+ .ar-ov.fc-elegir .fz-ask{padding:12px!important}
+ .ar-ov.fc-elegir .fz-ask .fz-btns:has(button:nth-child(3)){grid-template-columns:1fr!important;gap:8px!important}
+ .fc-insignia{grid-template-columns:27% 1fr;grid-template-rows:repeat(3,auto);align-items:center;text-align:left;padding:3px 7px 6px;column-gap:8px;justify-items:start}
+ .fc-insignia .fc-retrato{grid-row:1/4;max-height:86px}
+ .fc-insignia strong{margin:1px 0 2px}
+ .fc-insignia small{font-size:14px!important}
+ .fc-camada>div:not(:only-child) .fc-retrato{max-height:15dvh}
+}
+@media(max-height:530px){
+ .ar-ov.fc-elegir .modal.fz-ask{padding:7px 12px!important}
+ .ar-ov.fc-cuento .fz-ask h3{font-size:20px!important;margin:0!important}
+ .ar-ov.fc-cuento .fz-ask p{font-size:14px!important;margin:3px auto!important}
+ .ar-ov.fc-elegir .fz-ask .fz-btns button:last-child{min-height:38px!important}
+ .fc-regla{font-size:14px;margin-bottom:6px}
+ .fc-insignia{padding:2px 5px 5px}
+ .fc-insignia .fc-retrato{max-height:min(20dvh,95px)}
+ .fc-insignia strong{margin:1px 0 2px}
+ .fc-camada div{flex-basis:20%}
+ .fc-camada .fc-retrato{max-height:37dvh}
+}
+@media(prefers-reduced-motion:reduce){.fc-ojos,.fc-hojas{animation:none}}
+.fc-trazo{display:flex;gap:6px;align-items:center;justify-content:center;margin-bottom:3px}
+.fc-trazo i,.fc-punto{display:inline-block;background:var(--tinta);border:2px solid #ffefc5;width:28px;height:28px;border-radius:50%;box-sizing:border-box}
+.fc-trazo svg{display:block;width:100%;height:100%}
+.fc-punto{width:19px;height:19px;flex-shrink:0}
+.ar-ov.fc-pintar .fz-ask .fz-btns .btn{display:flex;align-items:center;justify-content:center;gap:6px;white-space:normal}
+@media(max-width:500px){.ar-ov.fc-pintar .fz-ask .fz-btns .btn{flex-direction:column;font-size:15px!important;gap:3px}}
+@media(max-height:470px){.fc-pintar .fc-ilustra{max-height:30dvh}}
+@media(prefers-reduced-motion:reduce){#fzov:not(.fz-mini-on) .fz-cv.fc-tinta{transition:none}}
+.ar-ov.fc-cuento .fz-ask .fc-insignia svg.fc-retrato,.ar-ov.fc-cuento .fz-ask .fc-camada svg.fc-retrato{width:100%!important;height:auto!important;max-width:100%!important}
+.ar-ov.fc-cuento .fz-ask:has(.fc-camada){width:min(94vw,670px)!important;max-width:94vw!important}
+.ar-ov.fc-elegir .fz-ask button .fc-insignia svg.fc-retrato{height:min(21dvh,144px)!important}
+@media(max-width:520px){.ar-ov.fc-elegir .fz-ask button .fc-insignia svg.fc-retrato{height:76px!important}}

@@ -44,7 +44,7 @@ const intro = (S, i) => new Promise(done => {
   o.innerHTML = `<div class="tn-dim"></div><canvas class="tn-speed"></canvas><div class="tn-glow"></div>
     <div class="tn-lans tn-l">${lantern(0, '福')}${lantern(1, '狸')}${lantern(2, '店')}</div><div class="tn-lans tn-r">${lantern(3, '店')}${lantern(4, '狸')}${lantern(5, '福')}</div>
     ${noren()}
-    <div class="tn-cut"><div class="tn-band"><i></i></div><img class="tn-tanu" src="img/fiesta/pj/tanuki-cut.webp" alt="" draggable="false"><div class="tn-burst">${coins(14)}</div>
+    <div class="tn-cut"><div class="tn-band"><i></i></div><img class="tn-tanu" src="img/fiesta/pj-cut/tanuki-luz.webp" alt="" draggable="false"><div class="tn-burst">${coins(14)}</div>
       <div class="tn-title"><small>い ら っ し ゃ い ま せ</small><b>${'TIENDA'.split('').map((c, k) => `<span style="--k:${k}">${c}</span>`).join('')}</b><em>de Tanuki</em></div></div>
     <div class="tn-flash"></div><div class="tn-bars"><i></i><i></i></div>`;
   document.body.appendChild(o);

@@ -1394,8 +1394,8 @@ G.FZ_SCENE.kinkakuji = {
   },
   event: async (i, A, n) => { const S = A.S, p = S.pl[i];
     const w = W.kinkakuji; if (n.ev !== 'dragon') { // la carpa dorada te cruza el estanque hasta el pabellón
-      await A.banner('<b>¡La carpa dorada!</b><small>Salta del estanque y te lleva al Pabellón Dorado</small>', 1800, 'gold');
-      await flyTo(A, i, w.koiTo, 7, 'koi'); A.addF(i, 2); }
+      await A.banner('<b>¡La carpa dorada!</b><small>A un paso del Pabellón Dorado · +2 fichas</small>', 1800, 'gold');
+      await flyTo(A, i, G.FZ_TK.antesDelTemplo(S, i, w.koiTo), 7, 'koi'); A.addF(i, 2); }
     else { // la cascada del Dragón: subes como la carpa que se vuelve dragón
       await A.banner('🐉 <b>¡Cascada del Dragón!</b><small>Como la carpa que sube la cascada… ¡subes a la cima y ganas 6 fichas!</small>', 2000, 'gold');
       await flyTo(A, i, w.top, 6); A.addF(i, 6); }
@@ -1627,7 +1627,11 @@ G.FZ_SCENE.yasaka = {
     if (n.ev === 'roar') { await A.banner('🦁 <b>¡RUGIDO DEL GRAN LEÓN!</b><small>Su boca se traga la mala suerte… ¡y el viento empuja a todos los demás 3 casillas hacia atrás!</small>', 2400, 'gold');
       const tg = S.templeObj; if (tg) { const s0 = tg.scale.x; await S.st.tween(500, (k) => tg.scale.setScalar(s0 * (1 + Math.sin(k * Math.PI) * .12))); S.st.burst(tg.position.clone().add(new (T().Vector3)(0, 2, 2)), ['#ffd45a', '#ffffff', '#ff8a3a'], 50, { spd: 7 }); }
       for (const [j, q] of S.pl.entries()) { if (j === i) continue; const back = Math.min(3, q.hist.length); for (let k = 0; k < back; k++) { q.pos = q.hist.pop(); await A.hopTo(j, q.pos); } } A.placeAll(); A.addF(i, 3); }
-    else { await A.banner('<b>¡Viento del tengu!</b><small>Un remolino de hojas te sube por la montaña hasta la cima</small>', 2200, 'gold'); const pre = S.nodes.findIndex(m => m.nx.includes(w.top) && !m.cost); await flyTo(A, i, pre >= 0 ? pre : w.top, 9, 'wind'); }
+    else {
+      await A.banner('<b>¡Viento del tengu!</b><small>El remolino te deja a un paso del templo</small>', 2200, 'gold');
+      const pre = S.nodes.findIndex(m => m.nx.includes(w.top) && !m.cost);
+      await flyTo(A, i, G.FZ_TK.antesDelTemplo(S, i, pre >= 0 ? pre : w.top), 9, 'wind');
+    }
     A.hud(); }
 };
 Object.assign(G.FZ_BOARDS.find(b => b.id === 'yasaka') || {}, {

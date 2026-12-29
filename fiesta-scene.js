@@ -831,6 +831,20 @@ const ride = async (A, i, pts, veh, to, ms, seat = .3, tipo) => { const S = A.S,
 };
 const nodeOf = (S, pred) => S.nodes.findIndex(pred);
 const loopAt = (S, k) => { let a = S.startAt; for (let j = 0; j < k; j++) a = S.nodes[a].nx[0]; return a; };
+// La estrella termina el movimiento. Importa el sentido del próximo dado
+// de este viajero, incluso si el efecto de reversa vence al acabar su turno.
+// En reversa seguimos la vía principal desde el templo, nunca los índices
+// de las casillas (en Shibuya el recorrido cruza el inicio).
+TK.antesDelTemplo = (S, i, normal, pasos = 1) => {
+  if (!(G.FZ_REVES?.proxima?.(S, i) ?? S.rev)) return normal;
+  const templo = S.shrineAt ?? S.shrine;
+  let k = templo;
+  for (let j = 0; j < pasos; j++) {
+    k = S.nodes[k]?.nx?.[0];
+    if (!S.nodes[k] || k === templo) return normal;
+  }
+  return k;
+};
 const EV = {};
 // omikuji: la varita de la suerte (Sensō-ji) o el darumita con papelito (Katsuō-ji)
 EV.omikuji = async (i, A, n) => { const S = A.S, p = S.pl[i], dar = n.ico === '🎎'; A.focus(i, 6, 8);
@@ -840,19 +854,27 @@ EV.omikuji = async (i, A, n) => { const S = A.S, p = S.pl[i], dar = n.ico === '�
   S.st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), f[2] > 0 ? ['#ffd45a', '#fff', '#ff6a8a'] : ['#7a7a9a', '#bbb'], 36, { spd: 4 });
   await A.banner(`<b style="font-size:1.7em">${f[0]}</b><small>${f[1]} · ${f[2] > 0 ? '+' : ''}${f[2]} 🎉</small>`, 1900, f[2] < 0 ? 'bad' : ''); A.addF(i, f[2]); A.act(p.obj, f[2] > 0 ? 'cheer' : 'fall', 1.6); await A.sleep(400); };
 // barca por el río Sumida y por el mar, rodeando el templo (Sensō-ji)
-EV.boat = async (i, A) => { const S = A.S, TH = T(), wl = S.scn.def.wl; const to = loopAt(S, 10);
+EV.boat = async (i, A) => {
+  const S = A.S, wl = S.scn.def.wl, normal = loopAt(S, 10);
   if(G.FZ_MIYAJIMA && !S.test){
     try{if(await G.FZ_MIYAJIMA.cruzar(i,A))return;}
     catch(err){console.warn('Travesía',err);if(S.pl[i].selloMiyajima)return;}
     if(S.st.dead || G._fz()!==S)return;
   }
-  await A.banner('<b>Barca del río Sumida</b><small>Viaja cerca del templo y recibe 3 fichas</small>',1550,'gold nb');
+  const to = TK.antesDelTemplo(S, i, normal, 2);
+  await A.banner('<b>Barca del río Sumida</b><small>A dos pasos del templo · +3 fichas</small>',1550,'gold nb');
   if(S.st.dead)return;
   const b=G.FZ_MIYAJIMA?.barca() || P.chochin(0xd7261e);
-  const pts = [[23, 2], [23, -8], [22, -20], [10, -24.5], [-4, -24.5], [-14, -21]].map(([x, z]) => V3(x, wl, z)); await ride(A, i, pts, b, to, 5350, .45, "farol"); if(!S.st.dead)A.addF(i, 3); };
+  // Atracar frente a la orilla de destino para no saltar por encima del templo.
+  const llegada = to === normal ? [[10, -24.5], [-4, -24.5], [-14, -21]]
+    : [[17, -23.5], [11, -24.5], [S.nodes[to].x, -21]];
+  const pts = [[23, 2], [23, -8], [22, -20], ...llegada].map(([x, z]) => V3(x, wl, z));
+  await ride(A, i, pts, b, to, 5350, .45, "farol");
+  if (!S.st.dead) A.addF(i, 3);
+};
 // teleférico Kachi Kachi: de la orilla del lago a la cima (Chureito)
-EV.ropeway = async (i, A) => { const S = A.S, TH = T(), R0 = S.scn.rope; if (!R0) return; const to = R0.to;
-  await A.banner(`🚡 <b>¡Teleférico Kachi Kachi!</b><small>La cabina te sube volando hasta la cima de la montaña</small>`, 1900);
+EV.ropeway = async (i, A) => { const S = A.S, TH = T(), R0 = S.scn.rope; if (!R0) return; const to = TK.antesDelTemplo(S, i, R0.to);
+  await A.banner(`<b>¡Teleférico Kachi Kachi!</b><small>Subes a la cima, a un paso del templo</small>`, 1900);
   const cab = new TH.Group(); const bx = new TH.Mesh(new TH.BoxGeometry(1.4, 1.2, 1.4), M(0xffb21a, { roughness: .4 })); bx.position.y = -1.4; cab.add(bx); const win = new TH.Mesh(new TH.BoxGeometry(1.42, .5, 1.2), M(0x9fe0ff, { roughness: .1, metalness: .3 })); win.position.y = -1.2; cab.add(win); const rf = new TH.Mesh(new TH.BoxGeometry(1.5, .15, 1.5), M(0x7a4a26)); rf.position.y = -.75; cab.add(rf); const arm = new TH.Mesh(new TH.CylinderGeometry(.05, .05, .75, 6), M(0x333333)); arm.position.y = -.37; cab.add(arm);
   await ride(A, i, R0.pts.map(v => v.clone()), cab, to, 6000, -1.95, "grulla"); };
 // tina de madera por el río (Chureito): la corriente te regresa, pero encuentras fichas
