@@ -486,7 +486,14 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       return id + ' · ' + p.wins;
     };
     const avisar = (p, texto, dur = .5) => { p.notice = texto; p.noticeT = dur; };
-    const showPts = () => { P.forEach((p, i) => tg.set(i, label(i))); tg.place(); };
+    const showPts = () => {
+      P.forEach((p,i)=>{
+        tg.set(i,label(i));
+        if(p.alive)tg.cara?.(i,S0.pl[i],p.stum>0||p.gripMsg?'susto':p.noticeT>0?'alegria':
+          p.aim!=null||p.chg||p.dash>0?'atento':'reposo');
+      });
+      tg.place();
+    };
     const camAt = new TH.Vector3(0, TOP + .62, 0), centro = new TH.Vector3();
     let live = false, boost = 1, golpe = 0;
     const tactil=P.some(p=>!p.cpu);
