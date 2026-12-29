@@ -157,6 +157,38 @@
     kodama:['wow1','feliz3','wow3'], buda:['wow1','feliz1','feliz3'],
     monje:['feliz3','wow2','feliz1'], hakuryu:['wow1','feliz2','wow3']
   };
+  // El guion comparte números de toma en español e inglés. Por ejemplo,
+  // Tengu dice «mira bien» al ir por delante y se asombra si pierde.
+  // Neko ronronea tras una buena racha y Samurái se anima al remontar.
+  // En orden: turno en cabeza, turno en persecución, victoria en racha,
+  // remontada, primera derrota y segundo tropiezo. Si la toma ya se oyó,
+  // se respeta la rotación normal. Los empates no cuentan como ventaja.
+  const reparto={
+    kitsune:  [3,2,3,2,1,3], komaa:   [1,3,1,2,2,3],
+    komaun:   [1,2,3,2,1,2], kappa:   [1,3,1,2,2,3],
+    tengu:    [2,1,1,3,3,1], raijin:  [1,2,3,1,1,3],
+    neko:     [3,1,2,1,1,3], ryu:     [3,2,1,2,3,2],
+    inoshishi:[2,1,3,2,1,3], zumian:  [1,3,1,2,3,2],
+    samurai:  [3,2,1,2,3,2], geisha:  [2,3,2,1,2,3],
+    grulla:   [3,2,3,2,1,2], fenix:   [1,2,1,2,2,1],
+    kodama:   [2,3,2,1,1,2], buda:    [2,3,3,1,3,1],
+    monje:    [3,2,3,1,1,3], hakuryu: [2,3,1,2,2,3]
+  };
+  function papel(k,e) {
+    if(!reparto[k] || !conTimbre(k) || !['turno','gana','pierde'].includes(e))return;
+    const s=K.games?._fz?.(),pl=s?.pl;
+    const i=pl?.findIndex(p=>p.c?.pj===k)??-1;
+    if(i<0 || pl.length<2)return;
+    const recuerdo=K.games.FZ_CARACTER?.leer(s,i),saldo=recuerdo?.saldo||0;
+    const ventaja=p=>p.lan-pl[i].lan || p.f-pl[i].f;
+    const detras=pl.some(p=>ventaja(p)>0);
+    const delante=pl.every((p,j)=>j===i || ventaja(p)<0);
+    const indice=e==='turno' ? (detras ? 1 : delante ? 0 : -1) :
+      e==='pierde' ? (saldo<=-2 ? 5 : 4) :
+      recuerdo?.resurge && recuerdo.resurge===s.round ? 3 : saldo>=2 ? 2 : -1;
+    return reparto[k][indice];
+  }
+
   // Repartir todas las tomas por personaje, momento e idioma. Una frase que
   // se descarta por prioridad o falta de red no consume su turno.
   const takes = new Map();
@@ -184,7 +216,9 @@
     const libres = candidatas.filter(i => i !== bag.last);
     const distintas = libres.filter(i => ruta(i) !== last[k]?.id);
     const choices = distintas.length ? distintas : libres;
-    const take = choices.length ? choices[Math.floor(Math.random() * choices.length)] : candidatas[0];
+    const sugerida=papel(k,e);
+    const sorteo = choices.length ? choices[Math.floor(Math.random() * choices.length)] : candidatas[0];
+    const take = choices.includes(sugerida) ? sugerida : sorteo;
     return { id: ruta(take), bag, take };
   };
   // [velocidad base, amplitud melódica]. Las voces graves conservan su
@@ -226,6 +260,38 @@
     try { return !!timbres[k] && localStorage.kFzTimbre !== '0'; }
     catch (_) { return false; }
   };
+  // La cadencia se apoya en las vocales que de verdad se pronunciaron.
+  // Lugar del acento, amplitud y remate (hacia arriba o hacia abajo).
+  // Un personaje rápido puede alargar el arranque y recoger la última
+  // sílaba. Los más serenos ceden el aire poco a poco.
+  const fraseo={
+    kitsune:  [.64,.056, .030], komaa:   [.28,.048,-.018],
+    komaun:   [.69,.024,-.030], kappa:   [.39,.055, .037],
+    tengu:    [.20,.039,-.043], raijin:  [.16,.052,-.026],
+    neko:     [.57,.064, .021], ryu:     [.72,.043,-.032],
+    inoshishi:[.23,.049,-.034], zumian:  [.55,.044,-.047],
+    samurai:  [.34,.038,-.051], geisha:  [.68,.031, .008],
+    grulla:   [.78,.038, .028], fenix:   [.62,.057, .043],
+    kodama:   [.44,.066, .038], buda:    [.59,.027,-.024],
+    monje:    [.39,.023,-.014], hakuryu: [.76,.031,-.044],
+    zorro:    [.31,.063, .041]
+  };
+  function acentoDeToma(env,len,k,e){
+    const [lugar,apoyo,final]=fraseo[k];
+    const bajo=e==='pierde'||e==='auch'||e==='vacio';
+    const alto=e==='gana'||e==='goshuin'||e==='festeja'||e==='botin';
+    const duda=e==='wow'||e==='visita';
+    const objetivo=bajo ? lugar*.58 : alto ? .22+.76*lugar : lugar;
+    let ancla=objetivo,mejor=0;
+    for(const j of env.acentos){
+      const t=(j/env.hz-env.inicio)/len;
+      if(t<0 || t>1)continue;
+      const valor=env.tonica[j]*(1-.86*Math.abs(t-objetivo));
+      if(valor>mejor){ancla=t;mejor=valor;}
+    }
+    return {ancla, fuerza:apoyo*(bajo ? .52 : alto ? 1.14 : 1),
+      salida:bajo?-.041-Math.abs(final)*.4:duda ? .024+Math.abs(final)*.57 : final, bajo};
+  }
   // Dos bandas anchas: la segunda acompaña la vocal y suaviza las eses.
   // El barrido sigue el tiempo de la grabación (no el del juego). Un
   // silencio deja ambos filtros en reposo. Las firmas sonoras no pasan por aquí.
@@ -249,8 +315,18 @@
       const metodo = i ? 'linearRampToValueAtTime' : 'setValueAtTime';
       const apoyo=(env.tonica[j]||0)/255;
       const cierre=(env.redondeo[j]||0)/255;
-      pecho.gain[metodo](peso*vocal*(.75+.25*apoyo)+.48*cierre*vocal,t);
-      voz.gain[metodo](brillo*vocal*(.73+.27*apoyo) - 2.5*aire*fuerza-.52*cierre,t);
+      // El contacto de una consonante se conserva. Abrir la resonancia
+      // al acentuar y recogerla al final de un suspiro.
+      const frase=inf.acentoVocal;
+      const fase=i/(puntos.length-1);
+      const vocalFuerte=frase?vocal*Math.exp(-22*(fase-frase.ancla)**2):0;
+      const calor=frase?.bajo ? .55*fase : 0;
+      if(frase && pecho.frequency[metodo] && voz.frequency[metodo]){
+        pecho.frequency[metodo](grave*(1+.082*vocalFuerte-.084*calor),t);
+        voz.frequency[metodo](agudo*(1+.073*vocalFuerte-.13*cierre-.12*calor),t);
+      }
+      pecho.gain[metodo](peso*vocal*(.75+.25*apoyo)+.48*cierre*vocal+.26*vocalFuerte,t);
+      voz.gain[metodo](brillo*vocal*(.73+.27*apoyo)+.42*vocalFuerte - 3.85*aire*fuerza-.52*cierre-calor,t);
     }
     pecho.connect(voz);
     src.connect(pecho);
@@ -271,12 +347,14 @@
   };
   // Programar las inflexiones en el mismo reloj de audio que las muestras.
   // La mandíbula lee la integral de la rampa y llega a cada sílaba a tiempo.
-  const entonar = (src, start, len, k, e, rate, env) => {
+  const entonar = (src, start, len, k, e, rate, env, jugada=false) => {
     const [base, arco] = perfil[k], [acento, tonos] = gesto[e];
-    const media = rate || base + acento + (Math.random() - .5) * .026;
+    // Una reacción del marcador no consume azar de la partida.
+    const media = rate || base + acento + (jugada ? 0 : (Math.random() - .5) * .026);
     // Los cuatro gestos principales se adaptan a los núcleos de las
     // sílabas de esta toma. No acentuar una ese, una pausa o una respiración.
     const natural = !rate && conTimbre(k);
+    const frase=natural?acentoDeToma(env,len,k,e):null;
     const castellano=lang()==='es';
     const n = rate ? 4 : Math.min(20, Math.max(4, Math.round(len / .076)));
     const paso = len / media / n, valores = [];
@@ -286,7 +364,7 @@
     // la respuesta según el turno, la ventaja y el encuentro con un rival.
     const s=K.games?._fz?.(), elenco=s?.pl;
     const actor=elenco?.find(p=>p.c?.pj===k);
-    const detras=actor&&elenco.some(p=>p.lan>actor.lan);
+    const detras=actor&&elenco.some(p=>p.lan>actor.lan || (p.lan===actor.lan && p.f>actor.f));
     const racha=natural&&actor ? K.games.FZ_CARACTER?.leer(s,elenco.indexOf(actor))?.saldo || 0 : 0;
     const energia=e==='gana'||e==='festeja'||e==='goshuin'?1:
       e==='pierde'||e==='auch'?-1:e==='turno'&&detras?.73:0;
@@ -319,9 +397,25 @@
       const apoyo=((env.tonica[m]||0)+.46*(env.tonica[m+1]||0))/372;
       const silaba=natural?(1-aire)*(castellano?.24*apoyo+.18*acentoLocal:
         .55*apoyo-.12*acentoLocal):0;
-      const curva=matiz+acentoEmotivo+gestoRacha+silaba;
+      // Entrada, núcleo y cola forman un arco ligado al texto. Limitar
+      // el desvío en las tomas cortas evita convertir un «¡ah!» en un trino.
+      const u=i/n;
+      const fraseado=frase ? (1-aire)*Math.min(1,len/.51)*(
+        frase.fuerza*(Math.exp(-32*(u-frase.ancla)**2)-.45*Math.exp(-40*(u-frase.ancla+.20)**2))+
+        frase.salida*Math.max(0,(u-.57)/.43)) : 0;
+      const curva=matiz+acentoEmotivo+gestoRacha+silaba+fraseado/arco;
       valores.push(curva);
       suma += i===0 || i===n ? curva*.5 : curva;
+    }
+    if(frase){
+      // Evitar escalones al pasar de una consonante a la vocal tónica.
+      // Suavizar antes de calcular el área mantiene sincronizados los labios.
+      const maximo=.102/(media*arco);
+      suma=0;
+      for(let i=0;i<=n;i++){
+        if(i)valores[i]=valores[i-1]+Math.max(-maximo,Math.min(maximo,valores[i]-valores[i-1]));
+        suma+=(i===0 || i===n ? .5 : 1)*valores[i];
+      }
     }
     // El área del contorno determina la duración. Restar su media conserva
     // el final de la frase incluso al encadenar dos reacciones.
@@ -332,7 +426,7 @@
       src.playbackRate.linearRampToValueAtTime(valores[i], start + paso * i);
       puntos.push(puntos[i - 1] + paso * (valores[i - 1] + valores[i]) / 2);
     }
-    return { end: start + paso * n, paso, valores, puntos };
+    return { end: start + paso * n, paso, valores, puntos, acentoVocal:frase };
   };
   const avance = (v, t) => {
     const i = Math.min(v.valores.length - 2, Math.floor(t / v.paso)), f = t / v.paso - i;
@@ -464,7 +558,12 @@
                    [.27,.77,1.02,1.17,.19,1.09,1.13,1,1.49],
                    [.63,1,1.06,.77,-.04,.71,.84,.57,2.19]]],
     apoyo:  [1.99,[[0,.56,1.04,.89,.066,.52,.79,.69,.92],
-                   [.43,1,.92,1.03,.08,.73,1.19,.90,1.46]]]
+                   [.43,1,.92,1.03,.08,.73,1.19,.90,1.46]]],
+    // Dos interjecciones breves para una jugada sin toma ya decodificada.
+    acierto:[1.34,[[0,.47,.84,1.09,.045,.52,.82,.55,1.11],
+                   [.32,1,1.01,1.19,.18,1.06,1.16,1,1.06]]],
+    fallo:  [1.45,[[0,.39,1.08,1.18,.06,.75,.92,.65,1.48],
+                   [.24,1,1.06,.72,.04,.61,.81,.94,2.35]]]
   };
   // El gesto usa el fraseo de cada figura. Desplazamiento de la sílaba
   // tónica, apertura de glotis, paso de aire, vibración y frecuencia del trino.
@@ -807,8 +906,8 @@
       const power = Math.max(0, (levels[j] / peak - .05) / .95);
       levels[j] = .86 * Math.sqrt(power);
     }
-    // Ajuste fijo por frase. Se excluyen pausas y se atenúan hasta 2,5 dB las
-    // tomas fuertes sin amplificar el ruido ni comprimir el fraseo.
+    // Nivel medio de la toma antes de normalizar la boca. Se excluyen
+    // los silencios y se conserva la dinámica entre sílabas.
     const rms = active ? Math.sqrt(energy / active) : 0;
     const trim = rms > .145 ? Math.max(.75, .145 / rms) : 1;
     // Localizar máximos con apoyo vocal de más de 50 ms. Retener
@@ -826,7 +925,7 @@
     }
     acentos.sort((a,b)=>tonica[b]-tonica[a]);
     acentos.length=Math.min(4,acentos.length);
-    const env = { levels, aire, hz, trim, inicio, fin, pico, redondeo, tonica, acentos };
+    const env = { levels, aire, hz, trim, inicio, fin, pico, rms, redondeo, tonica, acentos };
     envelopes.set(b, env);
     return env;
   };
@@ -901,16 +1000,27 @@
         let y=0,z=0;
         return p=>{const q=(1-r)*p+c*y-r*r*z;z=y;y=q;return y;};
       };
-      const cuerpo=filtro(f1,132), boca=filtro(f2,209), nariz=filtro(374,133);
+      const cuerpo=filtro(f1,132), boca=filtro(f2,209), nariz=filtro(374,133), aire=filtro(2700,680);
+      let semilla=13+clave*136, soplo=0, anterior=0;
       let fase=0,max=.001;
       const dir=[-.066,.108,.316,-.24][tonica];
       for(let i=0;i<x.length;i++){
         const u=i/(x.length-1), arco=Math.sin(Math.PI*u),abre=Math.min(1,4*u);
-        const hz=234*(.96+.17*arco+dir*u+.016*v);
+        const hz=215*(.93+.205*arco+dir*u+.016*v+.019*Math.sin(8.9*u+.8*v));
         fase=(fase+hz/fs)%1;
-        const p=fase<.65?Math.sin(tau*fase/.65):0;
-        const vocal=cuerpo(p)+.62*boca(p);
-        x[i]=arco*(1.18-.43*u)*(abre*vocal+(1-.85*abre)*nariz(p));
+        // El hocico de Tanuki anticipa la vocal con una nasal y deja
+        // salir el aire suavemente al final de la frase.
+        semilla=(Math.imul(semilla,1664525)+1013904223)>>>0;
+        const ruido=semilla/2147483648-1;
+        soplo+=.28*(ruido-soplo);
+        const glotis=fase/(.62+.13*(1-arco));
+        const abierto=glotis<.6 ? glotis/.6 : Math.max(0,(1-glotis)/.4);
+        const flujo=abierto*abierto*(3-2*abierto);
+        const p=(flujo-anterior)*12+.034*soplo;
+        anterior=flujo;
+        const vocal=cuerpo(p)+.58*boca(p);
+        const brisa=aire(ruido-soplo)*(.22*(1-abre)+.088*u*u);
+        x[i]=arco*(1.18-.43*u)*(abre*vocal+(1-.85*abre)*nariz(p)+brisa);
         max=Math.max(max,Math.abs(x[i]));
       }
       for(let i=0;i<x.length;i++)x[i]*=.29/max;
@@ -921,9 +1031,16 @@
     fuente.connect(a.destination);
     fuente.onended=()=>fuente.disconnect();
     const t=a.currentTime;
+    // Una pregunta se levanta al final. Una pausa suelta el aire.
+    // Variar el enlace con la sílaba anterior sin crear más búferes.
+    const ultima=dichas[dichas.length-1];
+    const enlaza=n>0 && ultima?.a===a && t-ultima.t<.153;
+    const rate=fuente.playbackRate && enlaza ?
+      1 + (tonica===2 ? .063 : tonica===3 ? -.065 : 0) + .038*Math.sin(n*2.31+v) : 1;
+    if(fuente.playbackRate)fuente.playbackRate.value=rate;
     fuente.start(t);
     if(dichas.length>=4)dichas.shift();
-    dichas.push({a,t,env:envelope(b),dur:b.duration,abre:vocales[v][2]});
+    dichas.push({a,t,env:envelope(b),dur:b.duration/rate,rate,abre:vocales[v][2]});
   }
   function bocaTanuki(){
     if(off())return null;
@@ -944,7 +1061,7 @@
     let salida=0;
     for(const s of dichas){
       const edad=t-s.t;
-      if(s.a===fin.a && edad>=0 && edad<s.dur)salida=Math.max(salida,s.abre*nivel(s.env,edad));
+      if(s.a===fin.a && edad>=0 && edad<s.dur)salida=Math.max(salida,s.abre*nivel(s.env,edad*s.rate));
     }
     return salida;
   }
@@ -1015,6 +1132,39 @@
     paneo.pan.value = .32*v.x;
     return paneo;
   };
+  // Interjecciones propias del guion, cortas en ambos idiomas. Ninguna
+  // dice que ya se ganó o que se perdió al fallar un solo intento.
+  const breves={
+    kitsune:  ['festeja3','enojo1'], komaa:   ['feliz3','auch2'],
+    komaun:   ['feliz1','enojo3'],   kappa:   ['feliz1','auch3'],
+    tengu:    ['feliz3','auch2'],    raijin:  ['feliz1','auch3'],
+    neko:     ['feliz1','wow1'],     ryu:     ['feliz2','auch3'],
+    inoshishi:['feliz3','auch3'],    zumian:  ['feliz1','auch1'],
+    samurai:  ['feliz2','auch3'],    geisha:  ['feliz1','auch1'],
+    grulla:   ['feliz3','enojo1'],   fenix:   ['feliz1','auch1'],
+    kodama:   ['feliz3','auch1'],    buda:    ['feliz1','auch3'],
+    monje:    ['feliz3','auch2'],    hakuryu: ['feliz2','wow1']
+  };
+  // No pedir una toma por red durante el minijuego, no consumir turnos
+  // del banco de diálogo ni poner una réplica en espera. Tras una misma
+  // exclamación, alternar con la garganta sintetizada del personaje.
+  const ecoPrevio=new Map();
+  let ultimaJugada=-Infinity;
+  function jugada(k,acierto){
+    const t=now();
+    if(!PJS.includes(k) || off() || !conTimbre(k) || t-ultimaJugada<6 ||
+        t<reservadoHasta || document.hidden || window.kPause?.paused ||
+        hablando() || live.length || Object.keys(pend).length || ac()?.state!=='running')return false;
+    const id=lang()+'/'+k+'/'+breves[k][acierto?0:1];
+    const clip=buf.get(id);
+    const toma=clip && clip.duration<=.94 && ecoPrevio.get(k)!==id &&
+      (last[k]?.id!==id || t-last[k].t>8) ? clip : null;
+    const matiz=acierto?'acierto':'fallo';
+    ecoPrevio.set(k,toma?id:matiz);
+    ultimaJugada=t;
+    play(k,'gesto',{matiz,toma,responde:!acierto,vol:toma ? .61 : .46},selection,t).catch(()=>{});
+    return true;
+  }
   const play = async (k, e, o, token, solicitud) => {
     if (token !== selection || (o.vigente && !o.vigente())) return;
     const eco = e === 'gesto';
@@ -1030,7 +1180,7 @@
       toma = choose(k,e,fallos);
     }
     const a=ac();
-    if (eco && a) b = murmullo(a,k,o.responde,o.matiz);
+    if (eco && a) b = o.toma || murmullo(a,k,o.responde,o.matiz);
     if (!a || !b) return;
     const { id, bag, take } = toma || {};
     const t = now(), clock = a.currentTime;
@@ -1057,21 +1207,29 @@
     const env = envelope(b), offset = env.inicio;
     const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
     if (len <= ATTACK + RELEASE) return;
-    const inflexion = eco ? {end:start+len, paso:len, valores:[1,1], puntos:[0,len]}
-      : entonar(src, start, len, k, e === 'visita' && o.responde ? 'respuesta' : e, o.rate, env);
+    const evento=o.toma ? (o.responde?'pierde':'feliz') : e==='visita'&&o.responde ? 'respuesta' : e;
+    const inflexion = eco && !o.toma ? {end:start+len, paso:len, valores:[1,1], puntos:[0,len]}
+      : entonar(src, start, len, k, evento, o.rate, env, eco);
     const { end } = inflexion;
     let paneo;
     try { paneo = situar(a,k,e); } catch (_) { /* Salida mono en WebKit antiguo. */ }
     let color;
-    try { if (!eco) color = resonancia(a,src,k,env,offset,inflexion,start); }
+    try { if (!eco || o.toma) color = resonancia(a,src,k,env,offset,inflexion,start); }
     catch (_) { /* WebKit sin automatización disponible. */ }
     (color?.salida || src).connect(g).connect(paneo || a.destination);
     if (paneo) paneo.connect(a.destination);
     // La voz mantiene su ataque y su reloj. El efecto comparte la salida y
     // el fundido para que al cambiar de ficha no quede una cola superpuesta.
     const presentar = e === 'elige' && !!firmas[k];
-    const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * env.trim,
-      color ? .94 / (env.pico * 1.36) : Infinity);
+    // Un solo ajuste por toma. Las interjecciones muy cortas venían
+    // mucho más altas que el habla. No subir el ruido de los silencios
+    // ni competir con el efecto que se oye al elegir o conseguir un sello.
+    const meta=e==='pierde'||e==='auch'||e==='enojo' ? .111 :
+      e==='gana'||e==='festeja'||e==='goshuin' ? .135 : .124;
+    const nivel=color && env.rms>.016 ? Math.min(1.16,meta/env.rms) : env.trim;
+    const margen=presentar || e==='goshuin' || e==='visita' ? .81 : .92;
+    const level = Math.min(presentar ? .94 : Infinity, (o.vol ?? .95) * nivel,
+      color ? margen / (env.pico * 1.36) : Infinity);
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => {
@@ -1157,7 +1315,7 @@
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
   K.VOZ = {
-    inflexionFrase, silabaTanuki, bocaTanuki,
+    inflexionFrase, silabaTanuki, bocaTanuki, jugada,
     preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
     gesto: (k,responde,matiz) => {
       // Un vistazo no se encola, no consume una toma ni retrasa una frase.
@@ -1193,7 +1351,7 @@
       finViaje();
       callar();
       resetPending();
-      cola.clear();
+      cola.clear(); ecoPrevio.clear(); ultimaJugada=-Infinity;
       for (const key in last) delete last[key];
       live.forEach(fade); live = []; labios = [];
       K.MUS?.frase?.();
