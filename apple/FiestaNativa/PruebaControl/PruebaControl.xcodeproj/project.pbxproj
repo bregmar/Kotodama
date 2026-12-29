@@ -1,0 +1,15 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+  F1E57C000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Control.swift; sourceTree = "<group>"; };
+  F1E57C000000000000000030 = {isa = PBXBuildFile; fileRef = F1E57C000000000000000010; };
+  F1E57C000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PruebaControl.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+  F1E57C000000000000000002 = {isa = PBXGroup; children = (F1E57C000000000000000010, F1E57C000000000000000003); sourceTree = "<group>"; };
+  F1E57C000000000000000003 = {isa = PBXGroup; children = (F1E57C000000000000000001); name = Products; sourceTree = "<group>"; };
+  F1E57C000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F1E57C000000000000000030); runOnlyForDeploymentPostprocessing = 0; };
+  F1E57C000000000000000007 = {isa = PBXNativeTarget; buildConfigurationList = F1E57C000000000000000009; buildPhases = (F1E57C000000000000000004); buildRules = (); dependencies = (); name = PruebaControl; productName = PruebaControl; productReference = F1E57C000000000000000001; productType = "com.apple.product-type.bundle.ui-testing"; };
+  F1E57C000000000000000008 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1540; }; buildConfigurationList = F1E57C000000000000000050; compatibilityVersion = "Xcode 14.0"; developmentRegion = es; hasScannedForEncodings = 0; knownRegions = (es, Base); mainGroup = F1E57C000000000000000002; productRefGroup = F1E57C000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (F1E57C000000000000000007); };
+  F1E57C000000000000000051 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = appletvos; TVOS_DEPLOYMENT_TARGET = 16.0; }; name = Debug; };
+  F1E57C000000000000000053 = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = jp.kotodama.pruebacontrol; PRODUCT_NAME = PruebaControl; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 3; }; name = Debug; };
+  F1E57C000000000000000050 = {isa = XCConfigurationList; buildConfigurations = (F1E57C000000000000000051); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+  F1E57C000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (F1E57C000000000000000053); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+ }; rootObject = F1E57C000000000000000008; }
