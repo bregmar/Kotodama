@@ -136,6 +136,12 @@ Las guías se pueden detener, ampliar y recorrer por pasos. Hay una ayuda de lec
 
 74 partidas de CPU aceleradas y 74 guías con 296 cambios de paso en Chromium. Pasaron las pruebas de movimiento reducido, mando simulado, cierre y física de las cuatro ediciones. Falta jugar en familia para contrastar el nivel de dificultad, la comprensión y el ritmo.
 
+## 2026-12-29 · [PR #912](https://github.com/bregmar/Kotodama/pull/912) · Fiesta · Cuatro variantes de temporada y un concierto en familia
+
+Adapta el viento del avión, el galope nocturno, la nieve del tren y el sumo otoñal, con pistas específicas para cada reto. Afina el taiko de cuatro jugadores.
+
+16 capturas comparadas. En taiko se registraron 32 aciertos y 8 plenos con cuatro jugadores. Cuatro finales sin errores y 16 suites correctas. Falta contrastar la dificultad en familia en iPad.
+
 ## 2026-12-28 · [PR #892](https://github.com/bregmar/Kotodama/pull/892) · Fiesta · Demostraciones de las 74 ediciones y equilibrio de seis minijuegos
 
 Cada edición especial muestra su mecánica en tres pasos animados, con pausa, velocidad reducida y vídeo a petición. Ajustes individuales en Daruma, Hanabi, Karuta, Cuerda, Carritos y Sōmen.

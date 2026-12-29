@@ -1,5 +1,21 @@
 .ar-ov.fc-cuento{align-items:center!important;background:radial-gradient(ellipse at center,#31245461,#100b27d6)!important}
 .fc-ilustra{width:100%;height:auto;max-height:min(29dvh,240px);display:block;margin:0 auto .65rem}
+/* Tambor compartido. Los números unen las baquetas con cada lado del iPad. */
+.fc-matsuri{background:radial-gradient(ellipse at 50% 54%,#693254ed,#251435fa 53%,#0d1131 91%)}
+.fc-grupo{position:absolute;bottom:calc(50% + min(19vw,23dvh,181px));font:900 clamp(14px,2.05vw,22px)/1.2 system-ui;letter-spacing:.015em;color:#fff1bc;text-shadow:0 2px #411836}
+.fc-bachi,.fc-flor{transform-box:fill-box;transform-origin:88% 92%}
+.fc-flor{transform-origin:center;opacity:.14}
+.fc-eco .fc-sello{fill:#422745;stroke:var(--tinte)}
+.fc-eco.fc-suena .fc-sello{fill:var(--tinte);stroke:#ffffca;stroke-width:6}
+.fc-notas i.fc-siguiente{border-color:white;box-shadow:0 0 0 2px #ffa240,0 0 13px #ffe481;transform:scale(1.06)}
+.fc-notas i[data-fin=pleno]{background:radial-gradient(#fff8e9 23%,#ffe08b 29%,#de6300 91%)}
+#fzov .fc-palillos .fz-pad.tap[data-compas=ya]{border-color:#fff6d1;box-shadow:0 0 0 3px #5affba,0 0 17px #62ff9cd9}
+#fzov .fc-palillos .fz-pad.tap[data-compas=bien] b{background:#15403b;color:#89ffd4}
+#fzov .fc-palillos .fz-pad.tap[data-compas=antes] b{background:#39214a;color:#ffe2cf}
+#fzov .fc-palillos .fz-pad.tap b:before{content:attr(data-n)}
+@media(max-width:500px){.fc-grupo{bottom:calc(50% + 33vw)}}
+@media(max-height:510px) and (orientation:landscape){.fc-grupo{bottom:calc(50% + 25dvh)}}
+
 .fc-nido,.fc-don{transform-box:fill-box;transform-origin:center}
 .fc-nido{animation:fc-mecer 2.5s ease-in-out infinite alternate}
 @keyframes fc-mecer{from{transform:translateY(3px) rotate(-4deg)}to{transform:translateY(-5px) rotate(4deg)}}

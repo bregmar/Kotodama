@@ -278,10 +278,32 @@ function tambor(){
     const a=n*Math.PI/14;
     tachuelas+='<circle fill="#632945" r="3.5" cx="'+(280+65*Math.cos(a))+'" cy="'+(112+65*Math.sin(a))+'"/>';
   }
-  return paisaje('don','<path d="M217 208L334 99M226 99L343 208" stroke="#903740" stroke-width="13" stroke-linecap="round"/>'+
+  const n=arguments[0]||0;
+  return paisaje('don',(n?floresDeLuz():'')+'<path d="M217 208L334 99M226 99L343 208" stroke="#903740" stroke-width="13" stroke-linecap="round"/>'+
     '<circle cx="280" cy="112" r="90" stroke="#381430" stroke-width="6" fill="#e55849"/><circle cx="280" cy="112" r="77" fill="url(#fc-crema)" stroke="#531737" stroke-width="4"/>'+tachuelas+
     [0,120,240].map(a=>'<path transform="translate(280 112) rotate('+a+')" fill="#79223e" d="M4 -49Q47 -50 48 -4Q32 -33 15 -17C-21 8 -34 -50 4 -49"/>').join('')+
-    '<circle cx="280" cy="112" r="10" fill="#ed6842"/>'+[-1,1].map(d=>'<g transform="translate(280 112) scale('+d+' 1)"><path d="M80 -34L132 57" stroke="#68273b" stroke-width="19" stroke-linecap="round"/><path d="M80 -34L132 57" stroke="#ffdb8a" stroke-width="12" stroke-linecap="round"/></g>').join(''));
+    '<circle cx="280" cy="112" r="10" fill="#ed6842"/>'+[-1,1].map(d=>'<g transform="translate(280 112) scale('+d+' 1)"><g class="fc-bachi"><path d="M80 -34L132 57" stroke="#68273b" stroke-width="19" stroke-linecap="round"/><path d="M80 -34L132 57" stroke="#ffdb8a" stroke-width="12" stroke-linecap="round"/><path d="M117 31L132 57" stroke="#b73740" stroke-width="11" stroke-linecap="round"/></g></g>').join('')+ruedas(n));
+}
+// Una rueda por plaza. Los trazos cortos conservan el orden de los jugadores
+// aunque dos toques lleguen en el mismo cuadro o la vista quede en vertical.
+function ruedas(n) {
+  return Array.from({length:n},(_,i)=>{
+    const lado=n===2 ? (i?-1:1) : [1,-1,-1,1][i];
+    const x=280+lado*148,y=n===2 ? 127 : i<2?181:36;
+    return '<g class="fc-eco" style="--tinte:'+G.FZK.COLS[i]+'">'+
+      '<circle cx="'+x+'" cy="'+y+'" r="19" stroke="#331235" stroke-width="4" fill="#4f2955"/>'+
+      '<circle class="fc-sello" cx="'+x+'" cy="'+y+'" r="16" fill="var(--tinte)" stroke="#fff0ac" stroke-width="3"/>'+
+      '<text x="'+x+'" y="'+(y+7)+'" text-anchor="middle" fill="#fffde2" font-family="system-ui" stroke-width="4" stroke="#46163f" paint-order="stroke" font-size="21" font-weight="900">'+(i+1)+'</text></g>';
+  }).join('');
+}
+function floresDeLuz(){
+  // Pétalos de dos longitudes en una sola capa por músico.
+  let rayos='';
+  for(let k=0;k<20;k++){
+    const base=k%2?11:19,alto=base+(k%2?9:14);
+    rayos+='<path transform="rotate('+k*18+')" d="M0 '+base+'q3 4 0 '+(alto-base)+'q-3 -5 0 -'+(alto-base)+'" />';
+  }
+  return [70,490,121,439].map((x,i)=>'<g transform="translate('+x+' '+(i<2?41:134)+')"><g class="fc-flor" fill="'+['#ffdb77','#7fffea','#ffc1e0','#a7ccff'][i]+'">'+rayos+'</g></g>').join('');
 }
 function acertar(marca,tiempo,plaza){
   if(Math.abs(tiempo-marca.t)>210||marca.tocados.includes(plaza))return false;
@@ -297,48 +319,98 @@ async function taiko(A,c){
   const s=A.S,guia=situar(s,A.human),lista=compas(s.bi);
   s.who=guia;
   if(A.human(guia)){
-    const k=await A.ask(tambor()+'<h3>El festival de los tambores</h3><p>Cuando el aro dorado llegue al tambor, tocad vuestro botón a la vez. Ocho golpes. El premio es para todos.</p>',
+    const k=await A.ask(tambor()+'<h3>El festival de los tambores</h3><p>Toca tu botón al ver «¡Ahora!». Tu número se enciende. Si todos acertáis, el cielo florece. Ocho golpes y un premio común.</p>',
       [ficha('¡A tocar!','Un toque por aro'),ficha('Pasar','Volver al tablero')],[],clase);
     if(k||!vivo(s)){c.paso=true;return;}
   }
   s.who=null;
   const st=s.st,ov=st.host.closest('#fzov'),fondo=document.createElement('div');
-  fondo.className='fc-matsuri';fondo.innerHTML='<div class="fc-musica">'+tambor()+'<div class="fc-diana"><i></i></div></div><strong>Prepara el tambor</strong><div class="fc-notas">'+lista.map(()=>'<i></i>').join('')+'</div>';
-  const nodos=[...fondo.querySelectorAll('.fc-notas i')],indicador=fondo.querySelector('strong'),aro=fondo.querySelector('.fc-diana i');
   const n=s.pl.length,total=n*lista.length;
+  fondo.className='fc-matsuri';fondo.innerHTML='<div class="fc-musica">'+tambor(n)+'<div class="fc-diana"><i></i></div></div><strong>Prepara el tambor</strong><div class="fc-notas">'+lista.map(()=>'<i></i>').join('')+'</div>';
+  const nodos=[...fondo.querySelectorAll('.fc-notas i')],indicador=fondo.querySelector('strong'),aro=fondo.querySelector('.fc-diana i');
+  const ruedasEco=fondo.querySelectorAll('.fc-eco'),flores=fondo.querySelectorAll('.fc-flor');
+  const baquetas=fondo.querySelectorAll('.fc-bachi'), pads=[],titulos=[];
+  const cuenta=document.createElement('div');
+  cuenta.className='fc-grupo';fondo.prepend(cuenta);
+  let plenos=0;
+  const marcador=()=>{cuenta.textContent='Equipo  '+aciertos+' / '+total+'  ·  '+plenos+' '+(plenos===1?'pleno':'plenos');};
   let fase=-1,anterior=-1,aciertos=0,cancelar,raf,cerrar;
   const ultimo=s.pl.map(()=>-999);
   const cpu=s.pl.flatMap((p,i)=>A.human(i)?[]:[i]);
-  const inicio=performance.now(),quieto=leve(s);
+  let inicio;
+  // Si iOS tarda en presentar un cuadro, la siguiente señal debe seguir
+  // siendo visible. Todos los músicos leen el mismo reloj y el mismo límite.
+  let ultimaMarca=0;
+  function pulso(){
+    const ahora=performance.now();
+    const diferencia=ahora-inicio-ultimaMarca;
+    return ultimaMarca+Math.min(85,diferencia);
+  }
+  const quieto=leve(s);
+  marcador();
+  const aviso=(i,texto,estado)=>{
+    if(!titulos[i])return;
+    if(titulos[i].textContent!==texto)titulos[i].textContent=texto;
+    if(pads[i].dataset.compas!==estado)pads[i].dataset.compas=estado;
+  };
   function tocar(i){
     const m=lista[fase];
-    if(!m||!vivo(s)||window.kPause?.paused)return;
-    const ahora=performance.now()-inicio;
-    if(ahora-ultimo[i]<290)return;
-    ultimo[i]=ahora;
-    if(acertar(m,ahora,i)){
-      aciertos++;nodos[fase].style.setProperty('--porcentaje',100*m.tocados.length/n+'%');
-      if(!quieto)fondo.querySelector('.fc-don').animate?.([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:175});
-      if(A.human(i))sonido()?.ka?.();
+    if(!m||inicio==null||!vivo(s)||window.kPause?.paused||m.tocados.includes(i))return;
+    const ahora=pulso();
+    if(ahora-ultimo[i]<260)return;
+    // Limitar repeticiones sin comerse la ventana central tras un intento temprano.
+    if(!acertar(m,ahora,i)){
+      ultimo[i]=ahora-130;
+      if(ahora<m.t-210)aviso(i,'Espera','antes');
+      return;
     }
+    ultimo[i]=ahora;
+    ruedasEco[i].classList.add('fc-suena');
+    aviso(i,'¡Bien!','bien');
+    if(m.tocados.length===n){
+      plenos++;
+      nodos[fase].dataset.fin='pleno';
+      if(!quieto)for(const flor of flores)flor.animate?.([{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1.1)',offset:.45},{opacity:0,transform:'scale(1.42)'}],{duration:560});
+    }
+    aciertos++; marcador();
+    if(m.tocados.length===1&&!quieto){
+      for(const palo of baquetas)palo.animate?.([{transform:'rotate(0deg)'},{transform:'rotate(-19deg)',offset:.29},{transform:'rotate(0deg)'}],{duration:215});
+    }
+    nodos[fase].style.setProperty('--porcentaje',100*m.tocados.length/n+'%');
+    if(A.human(i))sonido()?.ka?.();
   }
   const antes=ov.classList.contains('fz-has-top');
   try{
     ov.append(fondo);
     cerrar=G.FZK.pads(s.pl,'tap',tocar);
     const caja=ov.querySelector('.fz-pads:last-child');
-    if(caja)caja.classList.add('fc-palillos');
+    if(caja){
+      caja.classList.add('fc-palillos');
+      const botones=[...caja.querySelectorAll('.fz-pad')];
+      let j=0;
+      for(let i=0;i<n;i++)if(A.human(i)){
+        const boton=botones[j++];
+        if(!boton)continue;
+        pads[i]=boton;titulos[i]=boton.querySelector('b');
+        if(titulos[i])titulos[i].dataset.n=(i+1)+' · ';
+      }
+    }
+    inicio=performance.now();
     await new Promise(res=>{
       cancelar=st.finCuento=res;
       function tick(){
         if(!vivo(s)||!fondo.isConnected)return res();
-        const t=performance.now()-inicio;
+        const t=pulso();
+        ultimaMarca=t;inicio=performance.now()-t;
         if(fase===-1||t>lista[fase].t+260){
           if(fase>=0){
             const toques=lista[fase].tocados.length;
+            nodos[fase].classList.remove('fc-siguiente');
             nodos[fase].dataset.fin=toques===n?'pleno':toques?'eco':'fallo';
           }
           if(++fase===lista.length)return res();
+          for(const sello of ruedasEco)sello.classList.remove('fc-suena');
+          nodos[fase].classList.add('fc-siguiente');
         }
         const marca=lista[fase],dif=marca.t-t;
         if(dif<=0&&anterior!==fase){
@@ -349,7 +421,9 @@ async function taiko(A,c){
         aro.style.transform='scale('+(quieto?1:1+u*.52)+')';aro.style.opacity=dif>580?0:1;
         const listo=Math.abs(dif)<=210;
         fondo.classList.toggle('fc-a-tiempo',listo);
-        const texto=(listo?'¡Ahora!':dif>210?'Espera':'Eco')+' · '+(fase+1)+' / 8';
+        for(let i=0;i<n;i++)if(!marca.tocados.includes(i))
+          aviso(i,listo?'¡Toca!':'Espera',listo?'ya':'antes');
+        const texto=(marca.tocados.length===n?'¡Todos juntos!':listo?'¡Ahora!':dif>210?'Espera':'Eco')+' · '+(fase+1)+' / 8';
         if(texto!==indicador.textContent)indicador.textContent=texto;
         raf=requestAnimationFrame(tick);
       }
@@ -362,7 +436,7 @@ async function taiko(A,c){
   }
   if(!vivo(s))return;
   const puntos=nota(aciertos,total);
-  c.festival={aciertos,total,puntos};
+  c.festival={aciertos,total,puntos,plenos};
   if(puntos)sonido()?.gong?.(0,.46);
   const pos=s.pl[guia].obj.position;
   A.focus(guia,7,9);

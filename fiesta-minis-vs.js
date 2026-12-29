@@ -251,6 +251,9 @@ const cargaPapel = (p, dt, meta, aire=false) => {
 // El aire eleva el papel después de cruzar el remolino. Potencia cero
 // nunca vuela gratis. Visor, CPU y aterrizaje consultan la misma predicción.
 const corrientePapel = (r, t) => 1 + [.14,.28,.21][r] + .062*Math.max(-1,Math.min(1,1.18*Math.sin(t*1.52+r)));
+// Una estrella en la franja central suma un punto de destreza. Se calcula
+// al soltar y exige dos tiros consecutivos en el azul interior o el centro.
+const ecoPapel = (antes,puntos) => antes>=3 && puntos>=3 ? 1 : 0;
 const remolinoPapel = (st,sc,x) => {
   const TH = T(), v=[], rgb=[], a=new TH.Color(0x007284), b=new TH.Color(0x65edff);
   // Tres cintas con puntas ahusadas en una sola malla por pista.
@@ -270,6 +273,21 @@ const remolinoPapel = (st,sc,x) => {
   g.setAttribute('color',new TH.Float32BufferAttribute(rgb,3));
   const m = new TH.Mesh(g,new TH.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.62,depthWrite:false,side:2}));
   m.position.set(x,.08,-4); sc.add(m);
+  // Finos pétalos de papel comparten la trayectoria de la espiral.
+  const mariposas=new TH.InstancedMesh(new TH.PlaneGeometry(.18,.28),
+    new TH.MeshBasicMaterial({map:X().canvasTex(48,64,c=>{
+      c.fillStyle='#ffe5e3';c.strokeStyle='#f28380';c.lineWidth=3;
+      c.beginPath();c.moveTo(24,63);c.bezierCurveTo(-4,41,-2,2,17,1);c.lineTo(24,9);c.lineTo(31,1);
+      c.bezierCurveTo(50,2,52,41,24,63);c.fill();c.stroke();
+    }),side:2,alphaTest:.5}),18);
+  const pose=new TH.Object3D();
+  for(let j=0;j<18;j++){
+    const a=j*2.398,h=((j*7)%18)/18,r=.79+h*.58;
+    pose.position.set(r*Math.cos(a),.15+1.33*h,r*Math.sin(a));
+    pose.rotation.set(a*.26,a+1.4,h*6);
+    pose.updateMatrix();mariposas.setMatrixAt(j,pose.matrix);
+  }
+  mariposas.frustumCulled=false;m.add(mariposas);sc.userData.kUp?.add(mariposas);
   if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
     st.upd.push((t,dt)=>{m.rotation.y-=dt*1.9*m.scale.y;});
   return m;
@@ -279,10 +297,10 @@ const paperScore = (P, shot) => {
   P.forEach(p => {
     const d = Math.abs(p.error), cm = Math.max(1, Math.round(100 * d));
     const medida = cm < 110 ? cm + ' cm' : (cm / 100).toFixed(1).replace('.', ',') + ' m';
-    const texto = p.hit === 5 ? '¡En el centro!' : (p.error > 0 ? 'Sobran ' : 'Faltan ') + medida;
+    const texto = p.extra ? '¡Racha! +1' : p.hit === 5 ? '¡En el centro!' : (p.error > 0 ? 'Sobran ' : 'Faltan ') + medida;
     const item = document.createElement('div');
     item.style.setProperty('--c', p.color);
-    item.innerHTML = '<b>+' + p.hit + '</b><span>' + texto + '<small>Total · ' + p.pts + ' ' + (p.pts === 1 ? 'punto' : 'puntos') + '</small></span>';
+    item.innerHTML = '<b>+' + (p.hit+(p.extra||0)) + '</b><span>' + texto + '<small>Total · ' + p.pts + ' ' + (p.pts === 1 ? 'punto' : 'puntos') + '</small></span>';
     box.appendChild(item);
   });
   box.setAttribute('aria-label', 'Resultado del tiro ' + shot);
@@ -441,7 +459,25 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
       const guia = new TH.Mesh(new TH.BoxGeometry(2.8, .035, .13), new TH.MeshBasicMaterial({color:0x2d335e}));
       guia.visible = false; sc.add(guia);
       P.push({ mon, tg, pl, trail, guia, color: colOf(S0, i), pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
-    if (aire) P.forEach((p,i)=>{p.remolino=remolinoPapel(st,sc,LX[i]);});
+    if (aire) {
+      const paleta=C.canvasTex(128,512,g=>{
+        // Distancia real al blanco traducida a las cuatro bandas de puntos.
+        for(const [r,c] of [[1.6,'#ffeab9'],[1.1,'#1764a5'],[.7,'#04a58b'],[.3,'#ffbb1c']]){
+          g.fillStyle=c;g.fillRect(0,256-r*160,128,320*r);
+        }
+        g.textAlign='center';g.textBaseline='middle';g.font='900 47px system-ui';
+        for(const [x,v] of [[0,5],[.5,3],[.9,2],[1.35,1]])for(const d of x?[-1,1]:[1]){
+          g.fillStyle=v===5||v===1?'#322048':'#fff9da';g.fillText(v,64,256+x*d*160);
+        }
+      });
+      const panel=new TH.PlaneGeometry(.48,3.2),mt=new TH.MeshBasicMaterial({map:paleta});
+      P.forEach((p,i)=>{
+        p.remolino=remolinoPapel(st,sc,LX[i]);
+        p.escala=new TH.Mesh(panel,mt);
+        p.escala.rotation.x=-Math.PI/2;
+        sc.add(p.escala);
+      });
+    }
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
     // El tanteo permanece junto a cada medidor. No depende de la proyección
     // de la cámara mientras vuelve del aterrizaje, ni cruza por la diana.
@@ -489,8 +525,9 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
     await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = rumboPapel(r, Math.random()); const tz = z0 - tgt * FAR;
       P.forEach((p, i) => {
-        p.factor = 1; p.lift = 0;
+        p.factor = 1; p.lift = 0; p.brisa=null;
         if (aire) {
+          p.escala.position.set(LX[i]+(i?1:-1)*1.99,.09,tz);
           p.remolino.visible=true;
           p.remolino.position.z=z0-tgt*FAR*.46;
         }
@@ -502,11 +539,12 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
         P.forEach((p, i) => {
           if (aire && !p.done) {
             p.factor = corrientePapel(r,t);
-            p.remolino.scale.y = .72+(p.factor-1)*1.8;
+            p.remolino.scale.y = .64+(p.factor-1)*1.6;
+            p.remolino.scale.x=p.remolino.scale.z=.86;
             const brisa = Math.round((p.factor-1)*100);
             if (brisa!==p.brisa) {
               p.brisa=brisa;
-              barras[i].viento.textContent='Viento +'+brisa+' %';
+              barras[i].viento.textContent=(p.hit>=3?'Racha +1 · ':'Viento +')+brisa+' %';
             }
             barras[i].situar(tgt,p.factor);
           }
@@ -547,15 +585,18 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '', noDress: true, d: 'Mantén presi
       });
       P.forEach((p, i) => { p.error = tz - lz[i]; });
       await glidePaper(st, P, LX, lz, () => {
-        P.forEach((p, i) => { const d = Math.abs(p.error); const s = valorPapel(d); p.hit = s; p.pts += s; marcar(i,r);
+        P.forEach((p, i) => { const d = Math.abs(p.error); const s = valorPapel(d);
+          p.extra=aire?ecoPapel(p.hit,s):0;
+          p.hit = s; p.pts += s+p.extra; marcar(i,r);
           if (s >= 3) act(p.mon, 'cheer', 1.4); });
         if (aire) P.forEach(p=>{p.remolino.visible=false;});
         G.FZ_OIDO?.marcador?.(P, 'pts');
         const best = Math.max(...P.map(p => p.hit));
         if (r===2 && best) {
           const a = P[0].pl.position, b = P[1].pl.position;
-          const hit = P[0].hit===P[1].hit ? null : P[0].hit===best ? a : b;
-          st.toma?.destacar?.('Tercer vuelo', P[0].hit+' a '+P[1].hit+' en el tiro', hit,5);
+          const [s1,s2]=P.map(p=>p.hit+p.extra);
+          const hit = s1===s2 ? null : s1>s2 ? a : b;
+          st.toma?.destacar?.('Tercer vuelo', s1+' a '+s2+' en el tiro', hit,5);
         }
         if (best) C.sfx.coin(best);
         return paperScore(P, r + 1);
