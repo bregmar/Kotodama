@@ -154,6 +154,12 @@ Encuentros de ronda con un guardián cooperativo de dos asaltos, una lluvia de e
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
 
+## 2026-12-29 · [PR #895](https://github.com/bregmar/Kotodama/pull/895) · Fiesta · Navegar el cielo del Fuji y seguir a Mikan al barrio de los gatos
+
+La ballena Sora transporta al grupo por siete losas sobre el Fuji con seis secuencias y decisiones de ruta. Mikan conduce a las tiendas de Mochi y Tama en Shibuya. El pabellón invertido recibe un tercer sello y el mercado flotante permite negociar amuletos en dos destinos.
+
+120 viajes y 9.044 cuadros simulados. Se verificaron los destinos en Chromium con WebGL, tacto simulado, foco y cuatro tamaños. Las 54 capturas se incluyen en la galería. Pendiente comprobar los viajes en Safari con mando real y escuchar el resultado en el dispositivo.
+
 ## 2026-12-28 · [PR #891](https://github.com/bregmar/Kotodama/pull/891) · Fiesta · El espejo de Kinkaku-ji, el último tren, los puentes del Fuji y los amuletos
 
 Kinkaku-ji abre una tercera sala con seis secuencias y pistas. El último tren de Shibuya lleva a dos islas nuevas y suma pasajeros y cuatro encargos. La floración del Fuji revela una ruta de jade sobre el lago con tres puentes alternos. El mercado flotante ofrece amuletos regionales con cupo individual en Ginkaku-ji y Kasuga.

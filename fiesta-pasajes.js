@@ -14,8 +14,8 @@ const pistas={
   ginkakuji:'En el mercado flotante, busca el amuleto de viento entre las barcas.',
   kasuga:'En el mercado flotante, las luciérnagas guardan un amuleto contra las casillas rojas.',
   kinkakuji:'Con tres casillas azules entre todos reunís tres carpas de oro. ¡Mirad el lago!',
-  chureito:'Cuando el Fuji florezca, busca en los cruces las pasarelas de pétalos.',
-  shibuya:'Recuerda el dibujo del billete. El último tren lleva cartas para dos islas secretas.'
+  chureito:'Elige un puente de pétalos en el Fuji. ¡Una ballena vuela sobre las nubes!',
+  shibuya:'Recuerda el dibujo del billete. Si ves un gato en el tren, síguelo hasta su barrio.'
 };
 const activo=()=>localStorage.kFzPasajes!=='0' && localStorage.kFzViajes!=='0' && localStorage.kFzMec!=='0';
 const valido=S=>!S.st.dead && G._fz()===S;
@@ -141,7 +141,7 @@ function preparar(S,i){
   }
   if(id==='chureito'&&S.round>=Math.max(2,Math.floor(S.rounds*.25))){
     return {
-      id:'floracion',crear:floracion,disponibles:S.rounds-S.round+1,
+      id:'floracion',crear:floracion,clave:(semilla>>>0)%6,disponibles:S.rounds-S.round+1,
       ficha:['桜','El Fuji está floreciendo','Una ráfaga de pétalos sube hasta la cima',null,'Puentes de sakura','Elige qué camino abrir primero'],
       plan:{texto:'Todos pueden cruzar gratis. El primer puente dura 2 rondas. Después se abre el otro.',
         opciones:['Cascada · al oeste','Pagoda · al este'],bloqueos:[],
@@ -151,7 +151,7 @@ function preparar(S,i){
     const acierto=semilla%2,billete=acierto?'Billete del sol':'Billete de la luna';
     const destino=semilla%4<2?'Bahía de las medusas':'Puerto de los faroles';
     return {
-      id:'nocturno',acierto,medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%2,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
+      id:'nocturno',acierto,viento:S.pl.some(q=>!q.impulsoRuta),luz:S.pl.some(q=>!q.abrigoRuta),medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%2,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
       ficha:['夜','El último tren de Shibuya',billete,null,'Andén de medianoche','Próxima parada desconocida'],
       plan:{texto:(calma()?billete+'. ':'Busca el símbolo de tu billete. ')+'Si aciertas, todos ganan 2 fichas.',
         opciones:['Vagón de la luna','Vagón del sol'],bloqueos:[],
@@ -209,6 +209,18 @@ async function turno(i,A){
       return true;
     };
     pasaje.volver=(a,op)=>{
+      const diario=pasaje.bitacora;
+      // Un solo premio por persona. Los gatos cambian las fichas del
+      // billete por un don del barrio, que nunca se acumula con otro igual.
+      if(diario?.ballena?.aciertos===3)S.pl.forEach(p=>p.impulsoRuta=true);
+      if(diario?.gatos?.premio){
+        S.pl.forEach(p=>p[diario.gatos.premio===1?'impulsoRuta':'abrigoRuta']=true);
+        a.hud();a.focus(i);return;
+      }
+      if(pasaje.id==='espejo'&&op===3){
+        const maximo=Math.max(...S.pl.map(p=>p.lan));
+        S.pl.forEach(p=>p[p.lan<maximo?'impulsoRuta':'abrigoRuta']=true);
+      }
       if(pasaje.id==='espejo'&&!op)S.pl.forEach(p=>p.abrigoRuta=true);
       if(pasaje.id==='espejo'&&op===2)S.pl.forEach(p=>p.impulsoRuta=true);
       if((pasaje.id==='espejo'&&op===1)||(pasaje.id==='nocturno'&&op===pasaje.acierto))
@@ -227,6 +239,8 @@ async function turno(i,A){
         plan.opciones,plan.bloqueos,'fz-encuentro fz-viaje-elige'):plan.auto;
       if(!pasaje.elegir(op))return;
       G.FZ_ALBUM?.descubrir?.(S,i,pasaje.id);
+      const diario=pasaje.bitacora;
+      if(diario?.ballena||diario?.gatos)G.FZ_ALBUM?.descubrir?.(S,i,diario.ballena?'ballena':'gatos');
       pasaje.volver(A,op);
       await A.banner('<b>'+plan.resultados[op]+'</b>',1350,'gold nb');
       return;
@@ -236,7 +250,13 @@ async function turno(i,A){
 }
 G.FZ_PASAJES={turno,restaurar,esPuente,preparar,
   carpas:S=>activo()&&mapa(S)==='kinkakuji',
-  pista:S=>activo()&&pistas[mapa(S)]};
+  pista:S=>{
+    if(!activo())return;
+    const id=mapa(S);
+    if((id==='shibuya'||id==='chureito')&&(!G.FZ_HORIZONTE||localStorage.kFzHorizonte==='0'||localStorage.kFzRutas==='0'))
+      return id==='shibuya'?'Recuerda el billete del último tren.':'Busca los puentes de pétalos cuando florezca el Fuji.';
+    return pistas[id];
+  }};
 
 // Dirección de los tres viajes. El motor de estrellas mantiene la duración,
 // el giro del aparato, los gestos del muñeco y el reloj de pausa.

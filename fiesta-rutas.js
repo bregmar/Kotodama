@@ -141,6 +141,11 @@ function camaraEco(a,clave){
     pez.rotation.y=-.62+sin(t*1.53)*.19;pez.children[1].rotation.y=.37*sin(6*t);
 
     resplandor.position.y=.12*sin(t*2)+acierto*.53;
+    if(this.corona){
+      resplandor.rotation.z=this.corona*.78;
+      resplandor.material.color.set(0xffdd99);
+      pez.rotation.y+=2*PI*this.corona;
+    }
     placas.forEach((m,j)=>{
       const marcado=2-j<this.paso;
       m.position.y=.039*sin(2*t+j)+acierto*.3+(marcado?.16:0);
@@ -501,7 +506,8 @@ function nubes(a){
 function mercado(S,i,id){
   if(localStorage.kFzRutas==='0')return;
   const p=S.pl[i],noche=id==='kasuga';
-  const costes=[7,14,0,noche?3:4],articulos=['dado2','lento'];
+  const descuento=S.mec?.pasajes?.itinerario?.canje?1:0;
+  const costes=[7,14,0,(noche?3:4)-descuento],articulos=['dado2','lento'];
   const atributo=noche?'abrigoRuta':'impulsoRuta';
   const talisman=noche?'Amuleto de luz':'Amuleto de viento';
   const efecto=noche?'Te salva de la próxima casilla roja.':'Tu próximo dado normal avanza dos pasos más.';
@@ -519,7 +525,11 @@ function mercado(S,i,id){
     auto:lento?1:puedeDoble?0:posibleTalisman()&&p.f>=reserva+costes[3]?3:2,
     resultados:['Dado doble en la bolsa','Dado lento en la bolsa','Paseo entre faroles',talisman+' · '+(noche?'evita una roja':'+2 al dado normal')]
   };
-  return {id:'mercado',plan,noche,talisman,efecto,yaTiene:!!p[atributo],saldo:p.f,lleno:p.items.length>=3,costes,crear:(_,T,s)=>flotante(T,s,noche),
+  return {id:'mercado',plan,noche,talisman,efecto,
+    clave:((S.mec.rito?.semilla??0)>>>0)%3, rebajar(){
+      costes[3]--;plan.bloqueos[3]=!posibleTalisman();
+      plan.opciones[3]=(noche?'Luz · ':'Viento · ')+costes[3];
+    },yaTiene:!!p[atributo],saldo:p.f,lleno:p.items.length>=3,costes,crear:(_,T,s)=>flotante(T,s,noche),
     ficha:['舟',noche?'Lago de las luciérnagas':'Estanque de los arces','Sigue las barcas del mercado',null,'Mercado flotante','Dos barcas y un amuleto'],
     comprar(k){
       if(k===2)return true;
@@ -647,7 +657,7 @@ function flotante(T,s,noche){
   }
   if(noche)adorno.add('sph',0,-.123,.22,.27,.456,.19,0xffec88)
     .add('sph',0,.14,.214,.243,.247,.154,tinta);
-  a.lote(talisman,nudo);a.lote(talisman,adorno,true);
+  a.lote(talisman,nudo);const adornoVivo=a.lote(talisman,adorno,true);
   const barco=a.grupo();casco(barco,.81,0xf33c44);
   a.sombra(barco,0,.52,0,1.46);
   const aguaViva=B(),luzViva=a.grupo();
@@ -683,7 +693,10 @@ function flotante(T,s,noche){
     });
     a.camara(cam,x*.69,3.24,7.94+avanza+2.36*(1-Math.abs(u))-3.18*visita,x*.76,1.43,-.67+avanza,42);
   }
-  return {ver,frame(t,op,cam,actor){ver(cam,actor,t*8,op===0?-1:op===1?1:0,7*(1-ease(0,.5,t)));}};
+  return {ver,celebrar(t){
+    talisman.scale.setScalar(1+.32*sin(t*PI));
+    adornoVivo.rotation.y=2*PI*ease(0,1,t);
+  },frame(t,op,cam,actor){ver(cam,actor,t*8,op===0?-1:op===1?1:0,7*(1-ease(0,.5,t)));}};
 }
 // Control de la travesía. La pausa, el mando y la franja de botones son los
 // del juego. Cambiar de puerta no confirma la recompensa ni gasta fichas.
@@ -692,7 +705,8 @@ function ampliar(p,base,T,s){
   const a=s?utiles(T,s):null,id=p.id,plan=p.plan,viaje=p.bitacora={visitas:[]};
   const previos=s?.children.filter(o=>!o.isLight);
   let sala,actual=0,salto=0,fin=0,velo=0,reloj=0,cam,actor;
-  let vagon=0,acompanan,visita=0,cristal,eco,flor=0;
+  let vagon=0,acompanan,visita=0,cristal,eco,flor=0,desvio,gatito;
+  const nuevo=G.FZ_HORIZONTE&&localStorage.kFzHorizonte!=='0';
   // Conservar únicamente las últimas paradas. Visitar cien veces la sala
   // no aumenta el tamaño de la partida ni vuelve a repartir el premio.
   const guardar=op=>{
@@ -707,6 +721,7 @@ function ampliar(p,base,T,s){
     if(acompanan)acompanan.g.visible=false;
   }
   function dibujar(t){
+    if(desvio){desvio.ver(cam,actor,t,fin);return;}
     if(id==='mercado'){
       base.ver(cam,actor,t,actual,fin*4.61,visita);return;
     }
@@ -727,6 +742,10 @@ function ampliar(p,base,T,s){
       if(Math.abs(vagon)>.83)actor.rotation.y=(vagon<0?-1:1)*.52;
       acompanan.guias.forEach((f,j)=>f(t+j,j?-.62:.62));
       acompanan.aves.forEach((f,j)=>f(t+j));
+      if(gatito){
+        gatito.raiz.visible=Math.abs(vagon)>.48;
+        gatito.mover((vagon<0?-1:1)*5.91,.07,-1.78,(vagon<0?1:-1)*.46,t);
+      }
     }
   }
   const cortina=async(e,crear)=>{
@@ -778,10 +797,38 @@ function ampliar(p,base,T,s){
     }
     viaje.reflejo={clave:p.clave,intentos,acierto};
     if(acierto){
+      const extra=nuevo?['Tercer sello']:[];
       const q=await menu(e,'La carpa del viento','Cada jugador suma 2 a su próximo dado normal. El efecto no se acumula.',
-        ['Aceptar el viento','Volver a la sala'],0);
+        ['Aceptar el viento','Volver a la sala',...extra],0);
       if(!e.listo()||q<0)return -1;
       if(!q){guardar(2);return 2;}
+      if(q===2){
+        const ultimo=clave[0];
+        const k=await menu(e,'El sello que falta',serie+'. ¿Cuál queda sin tocar? Abre una bendición según tus sellos.',
+          [...opciones,'Volver'],ultimo);
+        if(!e.listo()||k<0)return -1;
+        if(k===3){
+          if(!await cortina(e,()=>{cristal=null;return anterior;}))return -1;
+          return op;
+        }
+        if(k===ultimo){
+          if(sala)sala.paso=3;
+          e.rotulo('Tres sellos de oro','Las carpas vuelven al lago');
+          e.util?.bell?.(1020,.08,.77,.041);
+          if(!await e.mover(840,t=>{if(sala)sala.corona=ease(0,1,t);}))return -1;
+          const otorgar=await menu(e,'La bendición del lago','Si tienes menos sellos que el líder, sumas 2 al dado normal. Si lideras, evitas una roja.',
+            ['Aceptar','Viento para todos'],0);
+          if(!e.listo()||otorgar<0)return -1;
+          if(!otorgar){
+            plan.opciones.push('La bendición del lago');plan.resultados.push('Protección para los líderes y viento para los demás');
+            viaje.corona=true;guardar(3);return 3;
+          }
+        }else{
+          e.rotulo('Era '+sellos[ultimo].toLowerCase(),'Aún tienes el viento de las carpas');
+          if(!await e.mover(1350,()=>{}))return -1;
+        }
+        guardar(2);return 2;
+      }
     }
     if(!await cortina(e,()=>{cristal=null;return anterior;}))return -1;
     return op;
@@ -816,6 +863,114 @@ function ampliar(p,base,T,s){
       e.rotulo(puertas[op],'Dentro del pabellón');
     }
   }
+  // El tablero comparte el orden de tres puentes. Sobre la ballena cada
+  // cruce de corriente mueve dos o tres losas del circuito y da una pista.
+  // Sólo se confirman los efectos al desembarcar con el último botón.
+  async function circuito(e,orden,nombres){
+    e.rotulo('Sora, la ballena del cielo','Una vuelta por las siete estrellas');
+    if(!await cortina(e,()=>desvio=G.FZ_HORIZONTE.ballena(a)))return -1;
+    const recorrido=viaje.ballena={rumbos:[],aciertos:0};
+    e.util?.tone?.(146,0,.89,'sine',.055,329);
+    e.util?.noise?.(.04,1.44,.049,920);
+    if(!await e.mover(1840,t=>{if(desvio)desvio.entrada=ease(0,1,t);}))return -1;
+    const paradas=[0,2,5,7],inicio=orden[0];
+    const opciones=['Por la izquierda','Por la derecha','Aterrizar'];
+    const ordenViento=[[0,1,0],[1,0,1],[1,1,0],[0,0,1],[0,1,1],[1,0,0]][p.clave];
+    for(let j=0;j<3;j++){
+      const direccion=ordenViento[j],lado=direccion?'derecha':'izquierda';
+      const texto=['Una brisa viene de la ','La corriente gira a la ','El sol te guía a la '][j];
+      if(desvio)desvio.guia=direccion?1:-1;
+      e.rotulo('Sobre el Fuji',paradas[j]+' de 7 losas · '+recorrido.aciertos+' aciertos');
+      const r=await menu(e,'Corriente '+(j+1)+' de 3',texto+lado+'. Sigue las tres para ganar viento para todos.',opciones,direccion);
+      if(!e.listo()||r<0)return -1;
+      if(r===2)break;
+      recorrido.rumbos.push(r);
+      if(desvio){
+        if(j===0)desvio.lado=r?-1:1;
+        desvio.inclina=r?1:-1;desvio.guia=0;
+      }
+      if(r===direccion)recorrido.aciertos++;
+      e.rotulo(r===direccion?'¡Corriente a favor!':'¡Sora endereza el rumbo!',paradas[j+1]+' de 7 losas');
+      e.util?.noise?.(.04,.87,.045,1620);
+      if(r===direccion)e.util?.bell?.(730+140*j,.1,.57,.038);
+      if(!await e.mover(j===1?1750:1370,t=>{
+        if(!desvio)return;
+        desvio.vuelo=mezcla(paradas[j],paradas[j+1],ease(0,1,t))/7;
+        desvio.curva=sin(PI*t)*desvio.inclina;
+      }))return -1;
+    }
+    if(desvio)desvio.guia=0;
+    if(recorrido.aciertos===3){
+      e.rotulo('¡Las siete estrellas!','+2 al próximo dado normal de cada jugador');
+      e.util?.bell?.(1150,0,.75,.043);
+      if(desvio)desvio.aciertos=3;
+    }
+    let siguiente=0;
+    if(p.disponibles>2){
+      siguiente=await menu(e,'Primero, '+nombres[inicio],'¿Qué puente quieres abrir dos rondas después?',
+        [nombres[orden[1]],nombres[orden[2]]],0);
+      if(!e.listo()||siguiente<0)return -1;
+    }
+    viaje.puentes=siguiente?[inicio,orden[2],orden[1]]:orden;
+    plan.resultados[inicio]=nombres[inicio]+(recorrido.aciertos===3?' · +2 al dado normal para todos':' · Puente abierto');
+    return inicio;
+  }
+  // Hay dos oficios en el barrio. El trío de dango se lee también en
+  // texto para jugar sin colores. No se puede pedir dos veces el regalo.
+  async function callejon(e,op){
+    e.rotulo('Huellas de oro','Sigue a Mikan por el callejón');
+    if(!await cortina(e,()=>desvio=G.FZ_HORIZONTE.barrio(a,farol,sello)))return -1;
+    const paso=viaje.gatos={tiendas:[],aciertos:0,premio:0};
+    e.util?.tone?.(810,.12,.14,'sine',.03,1030);
+    e.util?.tone?.(1030,.26,.28,'sine',.03,620);
+    if(!await e.mover(1830,t=>{if(desvio)desvio.entrada=ease(0,1,t);}))return -1;
+    const puestos=['Dulces de Mochi','Telas de Tama','Ir al tren'];
+    let actual=0;
+    for(let etapa=0;etapa<2;etapa++){
+      e.rotulo('El barrio de los gatos',etapa?'Ya visitaste '+puestos[paso.tiendas[0]]:'Dos puestos, dos encargos');
+      const otraPista=paso.aciertos?'Resuelve el segundo encargo para elegir un amuleto en vez de fichas.':
+        op===p.acierto?'Puedes ayudar en el otro puesto. Conservas las 2 fichas del tren.':
+        'Aún puedes ganar 1 ficha para todos si aciertas en el otro puesto.';
+      const sitio=await menu(e,'¿A quién ayudas?',etapa?otraPista:
+        '¡Los gatos preparan una fiesta! Dos aciertos permiten cambiar el premio del tren por un amuleto para todos.',
+        puestos,etapa?1-paso.tiendas[0]:0,[paso.tiendas.includes(0),paso.tiendas.includes(1),false]);
+      if(!e.listo()||sitio<0)return -1;
+      if(sitio===2)break;
+      const lado=sitio?1:-1;
+      paso.tiendas.push(sitio);
+      e.rotulo(puestos[sitio],sitio?'El telar de los deseos':'Tres bolitas de arroz');
+      if(!await e.mover(etapa?1900:1250,t=>{if(desvio)desvio.puesto=mezcla(actual,lado,ease(0,1,t));}))return -1;
+      actual=lado;
+      const opciones=sitio?sellos.map((_,j)=>ficha(j)):['Rosa','Blanco','Verde'];
+      const respuesta=sitio?1:p.clave;
+      const pregunta=sitio?'Para el kimono busco el dibujo de mi letrero. Tiene cinco pétalos.':
+        'De izquierda a derecha hay rosa, blanco y verde. ¿De qué color es '+(p.clave?'el del centro?':'el primero?');
+      const k=await menu(e,sitio?'Busca mi bordado':'Dango para tres',pregunta,opciones,respuesta);
+      if(!e.listo()||k<0)return -1;
+      if(k===respuesta){
+        paso.aciertos++;
+        e.rotulo('¡Arigatō!','Gracias por ayudar');
+        e.util?.bell?.(842,.02,.54,.036);
+        if(!await e.mover(980,t=>{if(desvio)desvio.fiesta=sin(t*PI);}))return -1;
+      }else{
+        e.rotulo('Mikan te da una pista',sitio?'Cinco pétalos forman una flor':p.clave?'El del centro es blanco':'El primero es rosa');
+        if(!await e.mover(1570,()=>{}))return -1;
+      }
+    }
+    if(!await e.mover(1250,t=>{if(desvio)desvio.puesto=actual*(1-ease(0,1,t));}))return -1;
+    viaje.muelle='gatos';viaje.auxilio=paso.aciertos>0;
+    const premio=op===p.acierto?2:viaje.auxilio?1:0;
+    if(paso.aciertos===2){
+      e.rotulo('La fiesta de los gatos','Un regalo para todos');
+      const q=await menu(e,'Regalo de Mikan','Elige viento (+2 al próximo dado normal), luz (evita una roja) o las fichas del tren. Los poderes no se acumulan.',
+        ['Viento','Luz',premio+(premio===1?' ficha':' fichas')],2,[!p.viento,!p.luz,false]);
+      if(!e.listo()||q<0)return -1;
+      paso.premio=[1,2,0][q];
+    }
+    plan.resultados[op]=paso.premio?['','Viento para todos · +2 al dado','Luz para todos · evita una roja'][paso.premio]:
+      premio?'Premio del tren · +'+premio+' para todos':'Hasta pronto, Mikan';
+    return op;
+  }
   async function correo(e,op){
     const buho=!op,nombre=buho?'Yoru, el búho':'Umi, la golondrina';
     const sitio=buho?'Isla de las flores':'Isla de los faros';
@@ -847,6 +1002,7 @@ function ampliar(p,base,T,s){
     const nombres=['Mio, la liebre','Don, el mapache'];
     if(a){
       const g=a.grupo();
+      if(nuevo){gatito=G.FZ_HORIZONTE.vecino(a,g,0);gatito.raiz.scale.setScalar(.57);}
       acompanan={g,guias:[guia(a,g,-6.43,.057,-2.65,true,.91),guia(a,g,6.43,.057,-2.65,false,1)],
         aves:[mensajero(a,g,-4.26,.061,-2.47,true,.94),mensajero(a,g,4.26,.061,-2.47,false,.94)]};
     }else plan.texto=p.ficha[2]+'. Si aciertas, todos ganan 2 fichas.';
@@ -859,10 +1015,12 @@ function ampliar(p,base,T,s){
       const acierta=op===p.acierto;
       e.rotulo(nombres[op],acierta?'Tu billete coincide':'Tu billete es del otro vagón');
       const pasajero=op?'Umi lleva mapas a la isla de los faros.':'Yoru lleva cartas a la isla de las flores.';
+      const gato=nuevo?['Seguir al gato']:[];
       const decide=await menu(e,'¿Dónde te bajas?',acierta?'Todos ganan 2 fichas. '+pasajero:
         'Cambia de vagón o ayuda en el puerto o la isla para ganar 1 ficha por persona.',
-        ['Bajar al muelle',op?'Ir a la luna':'Ir al sol',op?'Isla de Umi':'Isla de Yoru'],0);
+        ['Bajar al muelle',op?'Ir a la luna':'Ir al sol',op?'Isla de Umi':'Isla de Yoru',...gato],0);
       if(!e.listo()||decide<0)return -1;
+      if(decide===3)return callejon(e,op);
       if(decide===2)return correo(e,op);
       if(decide===0)break;
       op=1-op;
@@ -901,8 +1059,9 @@ function ampliar(p,base,T,s){
       e.rotulo(flores[k],'Paso '+destino[k]+' gratis para todos');
       const etapas=orden.slice(0,Math.ceil(p.disponibles/2)).map(j=>nombres[j]);
       const cambiar=await menu(e,'¿Abrimos el paso?',etapas.join(' · ')+'. Cada puente dura hasta 2 rondas.',
-        ['Abrir el paso','Ir '+destino[alternar[0]],'Ir '+destino[alternar[1]]],0);
+        ['Abrir el paso','Ir '+destino[alternar[0]],'Ir '+destino[alternar[1]],...(nuevo?['Subir a la ballena']:[])],0);
       if(!e.listo()||cambiar<0)return -1;
+      if(cambiar===3)return circuito(e,orden,nombres);
       if(!cambiar){
         viaje.puentes=orden;
         e.util?.noise?.(0,1.67,.064,1770);
@@ -931,11 +1090,30 @@ function ampliar(p,base,T,s){
       e.util?.noise?.(0,.82,.049,1470);
       if(!await e.mover(1570,t=>visita=ease(0,1,t)))return -1;
       const aviso=p.yaTiene?'Ya tienes este poder.':plan.bloqueos[3]?'Te faltan fichas.':'Te quedan '+(p.saldo-p.costes[3])+' fichas si compras.';
+      const reto=nuevo&&!viaje.canje&&!p.yaTiene;
       const q=await menu(e,p.talisman,p.efecto+' '+aviso,
-        ['Comprar · '+p.costes[3],'Ver barcas','Salir gratis'],0,[plan.bloqueos[3],false,false]);
+        ['Comprar · '+p.costes[3],'Ver barcas','Salir gratis',...(reto?['Ganar descuento']:[])],0,[plan.bloqueos[3],false,false]);
       if(!e.listo()||q<0)return -1;
-      if(q===0){guardar(3);return 3;}
-      if(q===2)return 2;
+      let confirma=q;
+      if(q===3){
+        const clave=p.clave;
+        const pista=['Es de noche. Solo se ve media cara.','Tengo pétalos y atraigo abejas.','Doy luz durante el día.'][clave];
+        const j=await menu(e,'Adivina y ahorra una ficha',pista+' El descuento vale para todos.',[...sellos.map((_,k)=>ficha(k)),'Volver'],clave);
+        if(!e.listo()||j<0)return -1;
+        if(j===clave){
+          p.rebajar();viaje.canje=true;
+          e.util?.bell?.(765,.02,.55,.04);
+          e.rotulo('El mercado celebra','Una ficha menos en cada amuleto');
+          if(!await e.mover(730,t=>{if(base?.celebrar)base.celebrar(t);}))return -1;
+        }
+        const precio=p.costes[3],saldo=p.saldo-precio;
+        const mensaje=j===clave?'¡Una ficha menos por amuleto! ':j===3?'':'Era '+sellos[clave].toLowerCase()+'. ';
+        confirma=await menu(e,p.talisman,mensaje+(saldo<0?'Faltan fichas.':'Tras la compra te quedan '+saldo+' fichas.'),
+          ['Comprar · '+precio,'Ver barcas','Salir gratis'],0,[plan.bloqueos[3],false,false]);
+        if(!e.listo()||confirma<0)return -1;
+      }
+      if(confirma===0){guardar(3);return 3;}
+      if(confirma===2)return 2;
       e.rotulo('Mercado flotante','Barcas de Don y Mio');
       if(!await e.mover(1260,t=>visita=1-ease(0,1,t)))return -1;
     }
@@ -980,9 +1158,13 @@ function ampliar(p,base,T,s){
       cam=c;actor=f;
       if(!explorando)return base.frame(t,op,c,f);
       if(t>.6){
-        fin=id==='nocturno'&&!viaje.auxilio?0:ease(.6,.924,t);
+        fin=id==='nocturno'&&!viaje.auxilio&&!desvio?0:ease(.6,.924,t);
       }
       avanzar();
+      if(desvio){
+        const paso=desvio.entrada!==0&&desvio.entrada!==1;
+        return {walk:id==='nocturno'&&(paso||Math.abs(sin(PI*desvio.puesto))>.006),gaze:id==='nocturno'?.51:.15,velo};
+      }
       return {walk:(id==='nocturno'&&!sala&&Math.abs(vagon)<.97)||
         (id==='espejo'&&sala&&Math.abs(actual)<.97),gaze:actual*.43,velo};
     },

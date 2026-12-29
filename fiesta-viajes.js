@@ -323,12 +323,16 @@ async function visitar(i,A,pasaje){
     if(!listo())return true;
     if(pasaje){
       if(!pasaje.elegir(op))return false;
+      // La cámara aún mira el lomo de Sora o el callejón. Al restaurar
+      // la ficha el mismo disparo capturaría ya el tablero original.
+      const diario=pasaje.bitacora;
+      if(diario?.ballena||diario?.gatos)G.FZ_ALBUM?.descubrir?.(S,i,diario.ballena?'ballena':'gatos');
     }else if(!aplicar(p,id,plan,op,S,i))return false;
     aceptado=true;
     const sello=!op&&(id==='nara'||monte);
     rotulo(plan.resultados[op],sello?'Un sello más para tu libro':'De vuelta al tablero');
     if(sello)panel.classList.add('fz-sellado');
-    if((id==='nocturno'&&pasaje?.acierto!==op&&!pasaje?.bitacora?.auxilio)||(id==='mercado'&&op===2)){u.saludo?.(true);util?.bell?.(420,0,.6,.04);}
+    if((id==='nocturno'&&pasaje?.acierto!==op&&!pasaje?.bitacora?.auxilio&&!pasaje?.bitacora?.gatos?.premio)||(id==='mercado'&&op===2)){u.saludo?.(true);util?.bell?.(420,0,.6,.04);}
     else if(sello||ciudad||estacion||pasaje){A.act(obj,'cheer',1.6);A.sfx.event?.();}
     else {u.saludo?.(true);util?.bell?.(700,0,.54,.044);}
     if(!await recorrer(.6,1))return true;
