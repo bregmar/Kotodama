@@ -1031,7 +1031,7 @@ const observar = (g, k) => {
       if (ver) {
         estado.vistaX = ver.x;
         estado.vistaY = ver.y;
-        if (saludo.complice) alto = Math.max(-.21,Math.min(.21,alto+ver.inclinacion));
+        if (saludo.complice || saludo.visita) alto = Math.max(-.21,Math.min(.21,alto+ver.inclinacion));
       }
     } else if (objetivo) {
       const dx = objetivo.position.x - g.position.x, dz = objetivo.position.z - g.position.z;
@@ -2430,7 +2430,63 @@ const flowF = async (from, to, n, o = {}) => { if (!S) return 0; const A = from 
     onEach: (k) => { if (!B) return; B.f += ch[k]; gave += ch[k]; bumpPc(to, 'bump'); if (k === 0) { notarPremio(to,'gana'); act(B.obj, 'cheer', 1.8); } hud(); } });
   if (A && took < pay) { A.f = Math.max(0, A.f - (pay - took)); A.sx.lost += pay - took; } if (B && gave < pay) B.f += pay - gave;
   if (A) float(from, '-' + pay + ' 🎉', 'bad'); if (B) float(to, '+' + pay + ' 🎉', 'good'); hud(); await sleep(350); return pay; };
-const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at && !p.out).length, idx = S.pl.filter((p, k) => p.pos === at && !p.out && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
+const spot = (i, at, reserva) => {
+  // El centro de la casilla sigue siendo el destino lógico. Repartir a
+  // los ocupantes por el borde, dejando al menos un ancho de rostro.
+  const grupo=S.pl.filter(p=>p.pos===at && !p.out), n=grupo.length;
+  if(n<=1)return [0,0];
+  const ficha=S.pl[i], asiento=sitios.get(ficha);
+  const k=reserva ?? (asiento?.at===at && asiento.grupo.length===n &&
+    grupo.every((p,j)=>p===asiento.grupo[j] && sitios.get(p)?.grupo===asiento.grupo) ? asiento.k : grupo.indexOf(ficha));
+  const a=k/n*Math.PI*2+(n===2 ? .15 : n===3 ? .18 : .36);
+  const radio=n===2 ? .60 : n===3 ? .68 : .78;
+  return [Math.cos(a)*radio,Math.sin(a)*radio];
+};
+// El orden de los asientos es sólo visual. No guardar objetos de THREE
+// ni cambiar los índices usados en las cartas, los premios o los mandos.
+const sitios = new WeakMap();
+const recibirEnCasilla = (i,to,q,desde,b,vecinos) => {
+  const grupo=S.pl.filter(p=>p.pos===to && !p.out);
+  if(grupo.length>4||!grupo.includes(S.pl[i])||grupo.length!==vecinos.length+1)return;
+  const plazas=grupo.map((_,k)=>{
+    const [x,z]=spot(i,to,k);
+    return {x:q.x+x,z:q.z+z,k};
+  });
+  const distancia=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
+  // El que llega ocupa el hueco más cercano al camino. Entre las seis
+  // formas de repartir los otros tres lugares, evitar cruzar trayectorias.
+  plazas.sort((a,b)=>distancia(desde,a)-distancia(desde,b));
+  const hueco=plazas.shift();
+  b.x=hueco.x;b.z=hueco.z;
+  sitios.set(S.pl[i],{at:to,grupo,k:hueco.k});
+  const orden=[],n=plazas.length;
+  let minimo=Infinity,elegido;
+  function repartir(coste) {
+    const j=orden.length;
+    if(j===n){minimo=coste;elegido=orden.slice();return;}
+    const p=vecinos[j].obj.position;
+    for(const plaza of plazas){
+      if(orden.includes(plaza))continue;
+      let suma=coste+distancia(p,plaza);
+      for(let l=0;l<j;l++){
+        const r=vecinos[l].obj.position,fin=orden[l];
+        const x=p.x-r.x,z=p.z-r.z,v=plaza.x-fin.x-x,w=plaza.z-fin.z-z;
+        const t=Math.max(0,Math.min(1,-(x*v+z*w)/(v*v+w*w||1)));
+        suma+=9*Math.max(0,1-(x+t*v)**2-(z+t*w)**2);
+      }
+      if(suma>=minimo)continue;
+      orden.push(plaza);repartir(suma);orden.pop();
+    }
+  }
+  repartir(0);
+  return vecinos.map((p,j)=>{
+    const fin=elegido[j], o=p.obj, a=o.position.clone();
+    sitios.set(p,{at:to,grupo,k:fin.k});
+    const salto=o.userData.viajeCalmo||o.userData.flyer||o.userData.post ? 0 :
+      Math.min(.115,.15*Math.sqrt(distancia(a,fin)));
+    return {o,a,fin,salto};
+  });
+};
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 // plataforma de salida (fiesta-salida.js): quien no ha tirado su primer dado espera en su círculo, fuera del tablero
 const placeAll = () => S.pl.forEach((p, i) => { if (p.out && (!S.lobby || p.pos !== S.startAt || !S.lobby.slots[i])) p.out = 0; if (p.out) { p.obj.position.copy(S.lobby.slots[i]); return; } const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
@@ -2534,9 +2590,9 @@ const planoRuta = (o, primero, ultimo, casilla, vecinos, indice) => {
       // Mirar en diagonal a la fila de dos para separar los perfiles.
       // Para tres o cuatro ocupantes conservar algo más de vista superior.
       const grupo = vecinos.length > 1;
-      const lateral = grupo ? (vecinos.length === 2 ? -.5 : -1.25) : -2.55;
+      const lateral = grupo ? (vecinos.length === 2 ? -.5 : -1.25) : -.95;
       const minimo = (grupo ? 1.9 : 1.6) / (Math.tan(st.cam.fov*Math.PI/360) * st.cam.aspect);
-      const cerca = vertical ? (dragon ? 7.65 : 5.1) : (dragon ? 6.37 : 6.15);
+      const cerca = vertical ? (dragon ? 7.65 : 5.1) : (dragon ? 6.37 : grupo ? 6.15 : 5.26);
       const fondo = Math.max(cerca, minimo) / (vertical ? 1.3 : 1);
       st.tween(1380, (_, t) => {
         if (st._last !== toma || !rutaAutomatica(st) || st.portrait !== vertical) return;
@@ -2637,7 +2693,9 @@ const walkStart = t => {
 };
 const walkStop = t => 1 - walkStart(1 - t);
 const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
-  const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj && !r.out), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
+  const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj && !r.out);
+  const acomodo=last && others.length && recibirEnCasilla(i,to,q,a,b,others);
+  const dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
   // camino suave: curva por las casillas (antes, ahora, la que sigue), paso tranquilo y cámara lateral fija que lo sigue
   const swerve = !last && others.length ? .95 : 0, first = !!S._w0; S._w0 = 0;
   const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? (S._wNx != null ? S._wNx : nexts(to)[0]) : null, nq = nn != null ? S.pts[nn] : null;
@@ -2715,8 +2773,18 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
     }
   }
   // A pie ya hay contrapeso en las caderas y los brazos del clip.
+  // Hacer sitio ANTES del último apoyo, en el mismo reloj del paso.
+  // No arrastrar al vecino desde debajo del recién llegado al aterrizar.
+  const inicioHueco=Math.max(0,.74-495/ms);
   const respuesta = o.userData.ride || o.userData.flyer ? 1 : .46;
   await S.st.tween(ms, (k, t) => {
+    if(acomodo && t>=inicioHueco){
+      const f=Math.min(1,(t-inicioHueco)/(.74-inicioHueco));
+      const arco=f*f*(3-2*f);
+      for(const {o,a,fin,salto} of acomodo){
+        o.position.set(a.x+(fin.x-a.x)*arco,a.y+4*arco*(1-arco)*salto,a.z+(fin.z-a.z)*arco);
+      }
+    }
     const u = atDistance(k);
     path(u, o.position);
     o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
@@ -2769,8 +2837,22 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
     if (!aterriza) sfx.land();
     S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
     plano?.saludo();
-    if (others.length) { others.forEach(r => { const ri2 = S.pl.indexOf(r), [ex, ez] = spot(ri2, to), r0 = r.obj.position.clone(), r1 = new TH.Vector3(q.x + ex, r0.y, q.z + ez); S.st.tween(450, (k) => r.obj.position.lerpVectors(r0, r1, eOut(k))); });
-      await sleep(300); const r = others[0].obj; faceTo(o, r.position.x, r.position.z); others.forEach(r2 => faceTo(r2.obj, b.x, b.z)); await sleep(300);
+    if (others.length) {
+      const r=others[0].obj;
+      // Reservar tres cuartos para las caras sin dar la espalda a la
+      // cámara. Quien contesta dirige la vista al primero que llegó.
+      const frente=S.st.rumboLago?.()||0;
+      const orientar=(a,b)=>{
+        const x=b.position.x-a.position.x,z=b.position.z-a.position.z;
+        const lateral=x*Math.cos(frente)-z*Math.sin(frente);
+        const peso=others.length===1 ? .63:.48;
+        const angulo=Math.atan2(x,z);
+        const giro=angulo+(angTo(angulo,frente)-angulo)*peso*Math.min(1,Math.abs(lateral));
+        faceTo(a,a.position.x+Math.sin(giro),a.position.z+Math.cos(giro),420);
+      };
+      orientar(o,r);
+      for(const p of others)orientar(p.obj,o);
+      await sleep(600);
       // Compartir una casilla no es un ataque. El visitante saluda y
       // los vecinos responden dentro de la pausa que ya tenía el plano.
       const saludo=(quien,otro,modo) => {
