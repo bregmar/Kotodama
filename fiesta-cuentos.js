@@ -148,6 +148,18 @@ async function nacer(A,c){
     await A.banner('<b>¡Se mueve el huevo!</b><small>Ya casi sale del cascarón.</small>',1450,'gold nb');
   }
 }
+function tambor(){
+  let tachuelas='';
+  for(let n=0;n<28;n++){
+    const a=n*Math.PI/14;
+    tachuelas+='<circle fill="#632945" r="3.5" cx="'+(280+65*Math.cos(a))+'" cy="'+(112+65*Math.sin(a))+'"/>';
+  }
+  const n=arguments[0]||0;
+  return paisaje('don',(n?floresDeLuz():'')+'<path d="M217 208L334 99M226 99L343 208" stroke="#903740" stroke-width="13" stroke-linecap="round"/>'+
+    '<circle cx="280" cy="112" r="90" stroke="#381430" stroke-width="6" fill="#e55849"/><circle cx="280" cy="112" r="77" fill="url(#fc-crema)" stroke="#531737" stroke-width="4"/>'+tachuelas+
+    [0,120,240].map(a=>'<path transform="translate(280 112) rotate('+a+')" fill="#79223e" d="M4 -49Q47 -50 48 -4Q32 -33 15 -17C-21 8 -34 -50 4 -49"/>').join('')+
+    '<circle cx="280" cy="112" r="10" fill="#ed6842"/>'+[-1,1].map(d=>'<g transform="translate(280 112) scale('+d+' 1)"><g class="fc-bachi"><path d="M80 -34L132 57" stroke="#68273b" stroke-width="19" stroke-linecap="round"/><path d="M80 -34L132 57" stroke="#ffdb8a" stroke-width="12" stroke-linecap="round"/><path d="M117 31L132 57" stroke="#b73740" stroke-width="11" stroke-linecap="round"/></g></g>').join('')+ruedas(n));
+}
 // Una rueda por plaza. Los trazos cortos conservan el orden de los jugadores
 // aunque dos toques lleguen en el mismo cuadro o la vista quede en vertical.
 function ruedas(n) {
@@ -168,17 +180,6 @@ function floresDeLuz(){
     rayos+='<path transform="rotate('+k*18+')" d="M0 '+base+'q3 4 0 '+(alto-base)+'q-3 -5 0 -'+(alto-base)+'" />';
   }
   return [70,490,121,439].map((x,i)=>'<g transform="translate('+x+' '+(i<2?41:134)+')"><g class="fc-flor" fill="'+['#ffdb77','#7fffea','#ffc1e0','#a7ccff'][i]+'">'+rayos+'</g></g>').join('');
-}
-function tambor(n=0){
-  let tachuelas='';
-  for(let n=0;n<28;n++){
-    const a=n*Math.PI/14;
-    tachuelas+='<circle fill="#632945" r="3.5" cx="'+(280+65*Math.cos(a))+'" cy="'+(112+65*Math.sin(a))+'"/>';
-  }
-  return paisaje('don',(n?floresDeLuz():'')+'<path d="M217 208L334 99M226 99L343 208" stroke="#903740" stroke-width="13" stroke-linecap="round"/>'+
-    '<circle cx="280" cy="112" r="90" stroke="#381430" stroke-width="6" fill="#e55849"/><circle cx="280" cy="112" r="77" fill="url(#fc-crema)" stroke="#531737" stroke-width="4"/>'+tachuelas+
-    [0,120,240].map(a=>'<path transform="translate(280 112) rotate('+a+')" fill="#79223e" d="M4 -49Q47 -50 48 -4Q32 -33 15 -17C-21 8 -34 -50 4 -49"/>').join('')+
-    '<circle cx="280" cy="112" r="10" fill="#ed6842"/>'+[-1,1].map(d=>'<g transform="translate(280 112) scale('+d+' 1)"><g class="fc-bachi"><path d="M80 -34L132 57" stroke="#68273b" stroke-width="19" stroke-linecap="round"/><path d="M80 -34L132 57" stroke="#ffdb8a" stroke-width="12" stroke-linecap="round"/><path d="M117 31L132 57" stroke="#b73740" stroke-width="11" stroke-linecap="round"/></g></g>').join('')+ruedas(n));
 }
 function acertar(marca,tiempo,plaza){
   if(Math.abs(tiempo-marca.t)>210||marca.tocados.includes(plaza))return false;
