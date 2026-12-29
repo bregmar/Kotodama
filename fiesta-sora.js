@@ -91,19 +91,36 @@ async function llegada(A,i,v){
   const faltan=coste+3-p.f;
   return faltan>0?(faltan===1?'Faltaba 1':'Faltaban '+faltan)+' para el sello · +3 fichas':'Regalo de Sora · +3 fichas';
 }
-function regalo(A,i,v){
+async function regalo(A,i,v,losa){
   const p=A.S.pl[i];
   // Ni una mochila llena ni la última ronda convierten un premio en un
   // botón inútil. Dos objetos como máximo incluso con catorce unos.
-  if(casillas[v.losa]==='objeto'&&A.S.rounds-A.S.round>1&&p.items.length<3&&(!v.objetos||v.objetos<2)){
-    const k=v.losa%2?'dado2':'lento';
+  const favores=(v.objetos||0)+(v.envios||0);
+  if(casillas[losa]==='objeto'&&A.S.rounds-A.S.round>1&&p.items.length<3&&favores<2){
+    const k=losa%2?'dado2':'lento';
     if(G.FZ_ITEMS?.[k]){
+      // Las tres primeras postas tienen correo de grullas. Cada envío
+      // sustituye un objeto, nunca se suma a él. La última ya es el puerto.
+      if(losa<12){
+        const pago=v.envios?3:2,coste=precio(A.S);
+        const enviar=A.human(i)?await A.ask(
+          '<h3>Correo de las grullas</h3><p>Tienes '+p.f+' fichas. El sello del cielo cuesta '+coste+'.</p>',
+          [A.esc(G.FZ_ITEMS[k].n)+'<small>Llévalo al Fuji</small>',
+            'Enviar el regalo<small>+'+pago+' fichas ahora · Quedas con '+(p.f+pago)+'</small>'],
+          [],'fz-encuentro fz-viaje-elige')===1:p.f<coste&&p.f+pago+3>=coste;
+        if(!vivo(A.S))return;
+        if(enviar){
+          v.envios=(v.envios||0)+1;
+          A.addF(i,pago);
+          return 'Correo de las grullas · +'+pago+' fichas';
+        }
+      }
       p.items.push(k);v.objetos=(v.objetos||0)+1;
       A.hud();
       return G.FZ_ITEMS[k].n+' para el Fuji';
     }
   }
-  const cantidad=v.losa%3===1||casillas[v.losa]==='objeto'?2:1;
+  const cantidad=losa%3===1||casillas[losa]==='objeto'?2:1;
   A.addF(i,cantidad);
   return cantidad===1?'+1 ficha':'+'+cantidad+' fichas';
 }
@@ -167,8 +184,14 @@ async function turno(A,i,heredados){
     fin=hasta===total;
     if(fin)premio=await llegada(A,i,v);
     else {
-      v.losa=hasta;
-      if(hasta>desde)premio=regalo(A,i,v);
+      if(hasta>desde){
+        const envios=v.envios||0;
+        // Dejar el amarre intacto si se abandona durante la decisión.
+        premio=await regalo(A,i,v,hasta);
+        if(!vivo(S))return;
+        v.losa=hasta;
+        if(v.envios>envios)escena?.enviar?.();
+      }
     }
     if(!vivo(S))return;
     v.ultima=S.round;
