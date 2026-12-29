@@ -155,7 +155,7 @@ function montura(T,b){
       .add('ico',-1.03,.872,1.65*d,.04,.041,.02,noche);
   }
 }
-function ballena(a){
+function ballena(a,ruta=false){
   const g=a.grupo(a.s,0,26,0),cielo=a.grupo(g),r=a.grupo(g),cola=a.grupo(r,3.22,.52,0);
   const {piezas,pintar}=suaves(a),luz=halo(a);
   const aletas=[],ojos=[],b=piezas(),f=piezas(),luces=lote(),nubes=lote(),tierra=lote();
@@ -204,14 +204,14 @@ function ballena(a){
     b.add('box',-1.03+1.29*cos(t),1.697,1.29*sin(t),.08,.025,.033,seda,-t);
   }
   const camino=[],faros=[],senales=[];
-  for(const d of [-1,1]){
+  if(!ruta)for(const d of [-1,1]){
     const punta=lote();
     for(let i=0;i<2;i++)for(const l of [-1,1])
       punta.add('box',i*.34*d,l*.124,0,.365,.161,.105,0xffeb85,0,0,-d*l*.825);
     const flecha=a.grupo(g,d*3.23,2.31,0);
     a.lote(flecha,punta,true);luz(flecha,0,0,-.1,2.18,0xffac33,.6);senales.push(flecha);
   }
-  for(let j=0;j<7;j++){
+  if(!ruta)for(let j=0;j<7;j++){
     const t=PI*(.5+j/3.5),x=-1.03+.91*cos(t),z=.91*sin(t);
     camino.push([x,z]);
     b.add('cyl12',x,y,z,.542,.082,.542,oro).add('cyl12',x,y+.041,z,.458,.042,.458,j===0?seda:j<=3?0x3a6cb0:0x118571);
@@ -297,6 +297,32 @@ function ballena(a){
     lluvia.add('ico',r*cos(ang),.7+1.52*sin(ang),i%7*.25-1,.144,.317,.116,[0xffed8b,0xfbc7d4,menta][i%3]);
   }
   const fiesta=a.lote(g,lluvia,true);
+  // El circuito de varias tiradas coloca a cada viajero en su propia
+  // losa. El lomo queda libre para que la ballena nade detrás del camino.
+  if(ruta){
+    g.visible=true;g.position.y=0;
+    r.scale.setScalar(.82);fiesta.visible=false;
+    return {g,r,animar(t,v,fin){
+      r.rotation.y=.46+.085*cos(.68*t);
+      r.rotation.z=.049*sin(1.74*t);
+      cola.rotation.z=.35*sin(t*2.74)+.25;
+      aletas.forEach((f,j)=>f.rotation.x=(j?-1:1)*(.34+.31*sin(t*1.91+j*.55)));
+      const parpado=1-.94*paso(.95,1,cos(1.58*t+.41*sin(1.18*t)));
+      ojos.forEach(o=>o.scale.y=parpado);
+      const ola=.18+.71*sin(1.42*t)**4;
+      chorro.scale.set(ola,ola*(1+fin),ola);
+      estela.rotation.z=.23*cola.rotation.z;
+      chispas.position.x=.87*sin(t*.47);
+      algodon.position.x=1.77*sin(t*.24);
+      for(const {o,alas,j} of grullas){
+        o.position.set(7.5+Math.abs(j)*1.65+1.5*sin(.42*t)-14*v,3.7+.27*j+.18*sin(1.87*t+j),-12-1.5*j);
+        const ala=.32+.62*sin(t*4.4+j*.74);
+        alas[0].rotation.x=ala;alas[1].rotation.x=-ala;
+      }
+      sol.position.set(7.4,2.41,-30);fulgor.position.copy(sol.position);fulgor.position.z+=.14;
+      fuji.position.set(-8.39+2*v,-9.18,-25);fuji.scale.setScalar(1.03);
+    }};
+  }
   const sombra=a.sombra(r,0,y+.067,0,.87);
   return {g,entrada:0,vuelo:0,lado:1,aciertos:0,ver(cam,actor,t,fin){
     const u=this.entrada,v=this.vuelo,pasoFinal=paso(0,.2,v)*paso(.83,.96,v),giro=sin(PI*v);

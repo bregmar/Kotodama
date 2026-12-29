@@ -7,7 +7,7 @@ const grad=()=>({addColorStop(){}});
 const dibujo=new Proxy({createRadialGradient:grad,createLinearGradient:grad},{get:(o,k)=>o[k]||(()=>{})});
 const panel={remove(){},classList:{add(){},remove(){}},style:{setProperty(){}},appendChild(){}};
 const doc={createElement:()=>({...panel,getContext:()=>dibujo}),addEventListener(){}};
-for(const nombre of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','noche','jizo','miyajima','despertar','viajes','pasajes','horizonte','rutas','alturas','procesion','estaciones','album']){
+for(const nombre of ['mapa','boards','scene','fx2','scene2','nara','shibuya','mecanica','noche','jizo','miyajima','despertar','viajes','pasajes','horizonte','sora','rutas','alturas','procesion','estaciones','album']){
   new Function('window','K','localStorage','document',leer('fiesta-'+nombre+'.js'))(win,K,store,doc);
 }
 const P=G.FZ_PASAJES;
@@ -199,7 +199,9 @@ function caso(bi,op,modo,semilla=0){
   // preguntas sin saltar la restauración del renderer al salir o cancelar.
   async function excursion(bi,semilla,acciones,configurar=()=>{}){
     const {S,a,libre}=caso(bi,0,'persona',semilla);
-    const cola=acciones.slice();
+    // Los guiones de prueba previos incluían tres corrientes y un
+    // puente adicional. Ahora el embarque cede el control al dado.
+    const cola=bi===1&&acciones[1]===3?acciones.slice(0,2):acciones.slice();
     let fallo;
     configurar(S);
     a.ask=(h,botones,bloqueos)=>{
@@ -315,19 +317,15 @@ function caso(bi,op,modo,semilla=0){
     anterior.round=2+edad;P.restaurar(anterior);
     for(const [j,[u,v]] of [[2,6],[14,18],[19,23]].entries())assert.equal(P.esPuente(anterior,u,v),j===puente);
   }
-  // El viento se entrega al cerrar, una sola vez, sin duplicar aristas.
-  const rumbos=[[0,1,0],[1,0,1],[1,1,0],[0,0,1],[0,1,1],[1,0,0]];
-  for(const [k,rumbo] of rumbos.entries()){
-    const inicio=k%3,otros=[0,1,2].filter(n=>n!==inicio);
-    if(k%2)otros.reverse();
-    const {S}=await excursion(1,k,[inicio,3,...rumbo,k%2]);
+  // Embarcar activa la ruta sin acertijos ni dados gratuitos. Se mantiene
+  // el orden de los tres puentes, incluso al recuperar una sesión.
+  for(const inicio of [0,1,2])for(const ahorro of [false,true]){
+    const {S}=await excursion(1,inicio,[inicio,3],s=>s.st.ahorro=ahorro);
     const d=S.mec.pasajes.itinerario;
-    assert.deepEqual(d.puentes,[inicio,...otros]);assert.deepEqual(d.ballena,{rumbos:rumbo,aciertos:3});
-    assert(S.pl.every((p,i)=>p.impulsoRuta&&p.f===18+i));
-    for(const p of S.pl){
-      assert.equal(G.FZ_SENDAS.usar(p,'dado').extra,2);
-      assert(!G.FZ_SENDAS.usar(p,'dado'));
-    }
+    assert.deepEqual(d.puentes,[inicio,...[0,1,2].filter(j=>j!==inicio)]);
+    assert.deepEqual(d.ballena,{embarque:true});
+    assert(S.pl.every((p,i)=>!p.impulsoRuta&&p.f===18+i));
+    assert.equal(G.FZ_SORA.posicion(S,0),0);
     for(let n=0;n<6;n++){
       S.round=6+n;P.restaurar(S);P.restaurar(S);
       for(const [j,[u,v]] of [[2,6],[14,18],[19,23]].entries()){
@@ -335,12 +333,6 @@ function caso(bi,op,modo,semilla=0){
       }
     }
   }
-  for(const [pasos,n] of [[[1,3,2,1],0],[[2,3,0,2,1],1],[[0,3,0,1,1,0],2]]){
-    const {S}=await excursion(1,0,pasos);
-    assert.equal(S.mec.pasajes.itinerario.ballena.aciertos,n);
-    assert(S.pl.every(p=>!p.impulsoRuta));
-  }
-  for(const pasos of [[0,3,-1],[1,3,0,1,0,-1]])await excursion(1,0,pasos);
   // Salir con o sin un acierto y elegir entre tres recompensas mutuamente
   // excluyentes. Los pedidos se pueden servir en ambos órdenes.
   for(const k of [0,1])for(const premio of [0,1,2]){
