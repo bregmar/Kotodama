@@ -262,6 +262,12 @@ Las parejas de personajes recuerdan hasta doce encuentros y alianzas en el mismo
 
 Pruebas de empates, CPU, invitados, antigüedad de las alianzas y límite local. Comparación de la partida y del álbum en Chromium con tres tamaños. Mando emulado y pantalla táctil. Falta comprobar en familia la legibilidad de las insignias y la variedad de los gestos tras varias partidas.
 
+## 2026-12-29 · [PR #922](https://github.com/bregmar/Kotodama/pull/922) · Fiesta · Dos abanicos de reversa por un turno y protección del goshuin
+
+El abanico individual permite elegir a cualquier jugador por 16 fichas. El colectivo cuesta 32 y dura un turno por jugador. Los giros pendientes se guardan, no se acumulan y no permiten repetir un goshuin desandando el camino.
+
+Pasaron 45 escenarios en los diez tableros y las pruebas de compra y selección en Chromium táctil. Falta contrastar precios y facilidad de uso en una partida familiar con mandos físicos.
+
 ## 2026-12-28 · [PR #882](https://github.com/bregmar/Kotodama/pull/882) · Fiesta · Amistades, rivalidad legendaria y postales de la partida
 
 Los personajes recuerdan alianzas y rivalidades en este dispositivo. Dos rivales pueden disputar una insignia mediante signos secretos. El álbum guarda hasta cinco fotos del lienzo 3D en memoria, fuera del autoguardado. Nueve combinaciones del duelo, recuperación por personaje tras cambiar de asiento, exclusión de invitados y revisión de las postales al final. Pendiente de validación. Comprobar las decisiones secretas jugando en familia y el coste de capturar un cuadro en Safari.
