@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #969](https://github.com/bregmar/Kotodama/pull/969) · Publicación de Kotodama 3.0
+
+Integré #965, #966, #967 y #968. Fiesta cubre 118 minijuegos con repeticiones, 136 parejas de modelos articulados y el diálogo entre 18 personajes. Actualicé el nombre visible en app.js y la caché interna a 460 en version.json y sw.js. [Informe, capturas y pruebas](docs/revision/fiesta-lanzamiento462/README.md).
+
+Pasaron 189 programas de prueba, 320 partidas de lógica, 800 reanudaciones y un recorrido acelerado de Kinkaku-ji con 25 guardados, audio y entradas simuladas. En otro recorrido se reprodujeron las nueve jugadas con el mando conectado. Para Claude queda la prueba de 25 rondas en Safari físico con mando, tacto y audio, revisar los pliegues del salto de Monje y de las mangas de Geisha y escuchar las voces por Bluetooth.
+
 ## 2026-12-29 · [PR #968](https://github.com/bregmar/Kotodama/pull/968) · Fiesta · Repeticiones de los 83 minijuegos de mesa
 
 Amplié las repeticiones a las cuatro modalidades. Incorporé los retos de lienzo, los finales propios, los empates y los encuadres de varios jugadores. La cámara respeta los límites de memoria y las llegadas con segunda cámara.
