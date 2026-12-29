@@ -142,6 +142,7 @@
   #kmdpz .kmd-help{display:none}
   #kmdpz .kmd-pads{margin-top:8px;font-size:11px}
 }
+#kmdpz[data-soltar] #kmdtitulo::after{content:"Suelta la palanca y los botones";display:block;color:#ffdb88;font-size:14px;letter-spacing:0;line-height:1.4}
 @media(prefers-reduced-motion:reduce){#kmdpz,#kmdpz .kmd-box{animation:none}#kmdpz .kmd-b{transition:none}}
 .fz-top .kmd-pzb{display:inline-flex;align-items:center;justify-content:center}
 .fz-top .kmd-pzb i{display:block;width:1em;height:1em;background:linear-gradient(90deg,currentColor 0 32%,transparent 32% 68%,currentColor 68%)}
@@ -253,7 +254,7 @@
     pads().forEach(syncHeld);
     // Detener también la cámara de tiempo real si se estaba explorando el mapa.
     if (mode === 'map') closeMap(true);
-    else if (mode === 'pause') drawPause();
+    else if (mode === 'pause') {prepararPausa();drawPause();}
     else interrumpir();
     if (mode === 'pause') PB.classList.add('kmd-vuelta');
     else imagen = '';
@@ -472,12 +473,21 @@
   };
   addEventListener('kotodama-pad', () => {
     navK = '';
-    if (mode === 'pause') drawPause();
+    if (mode === 'pause') {prepararPausa();drawPause();}
     if (mode === 'map' && MP.box) {
       $('.kmd-leg', MP.box).innerHTML = legend();
       $('.kmd-top small', MP.box).textContent = fam() ? 'El juego está en pausa' : 'El juego está en pausa · toca Volver al terminar';
     }
   });
+  // El gesto que provocó la pausa no debe elegir una opción del diálogo.
+  // Se comprueba la identidad del mando activo, no su posición en pads().
+  let listo=null;
+  function prepararPausa(){
+    listo=null;navK='';pads().forEach(syncHeld);
+  }
+  const neutral=gp=>Math.abs(gp.axes[1]||0)<.42&&![12,13,OK(gp),BK(gp),BTN_PAUSE,...BTN_MAP].some(j=>pr(gp.buttons[j]));
+  addEventListener('gamepaddisconnected',()=>{if(mode==='pause')prepararPausa();});
+  document.addEventListener('visibilitychange',()=>{if(mode==='pause')prepararPausa();});
   const openPause = (salir = false) => {
     if (!inGame()) return false;
     if (!PZ.paused) snd('in');
@@ -495,7 +505,7 @@
         }
       };
     }
-    drawPause(); kick(); return true;
+    prepararPausa(); drawPause(); kick(); return true;
   };
   const closePause = (resume = true) => {
     if (resume && imagen === 'esperando') {
@@ -521,7 +531,7 @@
       if (!fallo) pzSel = 0;
       drawPause(); return;
     }
-    if (k === 'exit') { askExit = true; pzSel = 0; drawPause(); return; }
+    if (k === 'exit') { askExit = true; pzSel = 0; prepararPausa(); drawPause(); return; }
     if (k === 'yes') {
       const actual = estado();
       if (actual.tipo !== punto.tipo || actual.auto?.t !== punto.auto?.t) { pzSel = 0; drawPause(); return; }
@@ -529,9 +539,15 @@
       closePause(); G.FZ_SALIR();
     }
   };
-  const pausePad = (gp, e) => { const A = gp.axes, B = gp.buttons; let ay = A[1] || 0; if (pr(B[12])) ay = -1; if (pr(B[13])) ay = 1; const now = PZ.rawNow();
+  const pausePad = (gp, e) => {
+    if(listo!==gp.index){
+      if(neutral(gp)){listo=gp.index;PB?.removeAttribute('data-soltar');}
+      else PB?.setAttribute('data-soltar','');
+      return;
+    }
+    const A = gp.axes, B = gp.buttons; let ay = A[1] || 0; if (pr(B[12])) ay = -1; if (pr(B[13])) ay = 1; const now = PZ.rawNow();
     const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; selectPause(pzSel + d, true); snd('nav'); } } else navK = '';
-    if (e(OK(gp))) { $('.kmd-b.on', PB)?.click(); return; }
+    if (e(OK(gp)) && !d) { $('.kmd-b.on', PB)?.click(); return; }
     if (e(BK(gp)) || e(BTN_PAUSE)) return closePause();
     if (BTN_MAP.some(e) && imagen !== 'esperando' && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
 
@@ -552,7 +568,7 @@
   const syncHeld = (gp, k) => { const h = held[k] || (held[k] = {}); for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); };
   G.FZ_MANDO = {
     busy: () => !!mode,
-    sincronizar: () => pads().forEach(syncHeld),
+    sincronizar: () => mode==='pause'?prepararPausa():pads().forEach(syncHeld),
     pad(gp, k) { if (mode) return true; // bordes con su propia memoria (la de gamepad.js no sabe que aquí se cerró algo con ese mismo botón)
       const h = held[k] || (held[k] = {}), e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
       const previos = soltando.get(gp.index);
