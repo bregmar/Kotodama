@@ -6,6 +6,12 @@ Se integran #894 a #901 y se actualizan sw.js y version.json. El recorrido de lo
 
 Chromium instaló v454 desde v453 con 31 archivos de programa utilizables sin red, conservó el guardado de prueba y reprodujo intervalos de sonido sin conexión en ambos idiomas. Arranque comprobado en tres tamaños. La prueba acelerada de 25 rondas en Kinkaku-ji terminó con 100 turnos, 35 juegos y duelos, audio, mando y tacto simulados. Pendiente confirmar estabilidad y sonido reales en iPhone y iPad.
 
+## 2026-12-29 · [PR #911](https://github.com/bregmar/Kotodama/pull/911) · Fiesta · Cuatro ambientes musicales para tinta, píxeles, cielo y agua
+
+Sonido de pincel y cuerda por colores, bajos y pulsos para Shibuya, flauta aérea y corrientes graves con burbujas en el pabellón. Las cuatro piezas son originales para el sintetizador del juego. Se atenúa la música anterior solo al activar el relevo y se devuelve al salir. Se respetan pausa, voces y silencio.
+
+25 ciclos de cuatro ambientes, regreso al tema normal y pruebas de la mezcla. Se renderizaron seis muestras con Web Audio sin saturación en los fragmentos medidos. Falta valorar la mezcla durante una conversación en el altavoz del iPhone. Las muestras son aisladas.
+
 ## 2026-12-29 · [PR #893](https://github.com/bregmar/Kotodama/pull/893) · Publicación de Fiesta 2.49 (v453)
 
 Integra los PR #885 a #892. Estabilidad, expresiones de diálogo, voces, encuentros y vestuario, finales, viajes, guardianes y saldos, 74 demostraciones y ajuste de seis variantes. Hay 179 capturas y muestras de antes y después. Se sincronizan sw.js y version.json.
