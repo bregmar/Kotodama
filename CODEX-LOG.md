@@ -278,6 +278,12 @@ Diez pruebas de Node, revisión WebGL y navegación con mando simulado en cuatro
 
 Personaliza los gestos y la respuesta de la boca, corrige el encuentro de palmas, hocicos y alas, y adapta la ropa y las insignias a los distintos cuerpos. Ensayos de silueta, vestuario, contactos y voces en Chromium y pruebas de regresión de los personajes. Pendiente de validación. Revisar telas en movimiento y sincronización de voz con altavoces y auriculares en iOS.
 
+## 2026-12-29 · [PR #950](https://github.com/bregmar/Kotodama/pull/950) · Fiesta · Voces del reparto, Tanuki y respuestas de jugada
+
+Ajusté el volumen y el fraseo de las voces en español e inglés. Los 18 personajes eligen frases de racha y remontada y responden a aciertos y errores. Tanuki enlaza las sílabas de diálogo. Hay audios y capturas comparativas en docs/revision/fiesta-timbres460.
+
+La tienda respeta el silencio y deja terminar el saludo antes de comprar. El límite de la caché de voces pasa de 24 MiB a 16 MiB en primer plano y a 4 MiB al ocultar la página. Se probaron 216 selecciones, 144 jugadas con y sin caché y ocho saludos y despedidas de la tienda. Queda oír las voces con los efectos en Safari físico y comprobar la sincronía en auriculares Bluetooth.
+
 ## 2026-12-28 · [PR #874](https://github.com/bregmar/Kotodama/pull/874) · Fiesta · Miradas, rivalidades, celebraciones compartidas y voces
 
 Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales intercambian miradas. Hay choques de manos y abrazo lateral entre diez modelos compatibles, con saludo a distancia cuando hace falta espacio. Añadí interjecciones originales sintetizadas. Se probaron diez parejas y 144 variantes vocales. La guía incluye un audio de muestra de 12 segundos. Pendiente de validación. Probar otras parejas con accesorios y escuchar las voces en los altavoces de iPhone e iPad.

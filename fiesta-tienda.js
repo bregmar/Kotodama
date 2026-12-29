@@ -2,7 +2,7 @@
 // G.FZ_TIENDA.intro(S, i) → promesa: la cámara se acerca a tu personaje, líneas de velocidad estilo anime, farolitos que se encienden
 // uno a uno, cae el noren de «たぬき屋», corte de anime con Tanuki y el título, y el noren se abre para mostrar la tienda.
 // La promesa termina justo cuando el noren empieza a abrirse: la tienda se pinta debajo y la capa se va sola.
-// G.FZ_TIENDA.thanks() = voz «¡Arigatō! ¡Gracias por tu compra!». localStorage.kFzTienda = '0' la apaga (vuelve la cortina simple).
+// G.FZ_TIENDA.thanks() = voz «¡Arigatō!» o «¡Gracias por tu compra!». localStorage.kFzTienda = '0' la apaga (vuelve la cortina simple).
 (() => {
 const G = K.games = K.games || {};
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
@@ -14,9 +14,58 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
 
 // ---------- voz de Tanuki (mp3 corto con WebAudio, igual que el anuncio de rondas) ----------
 const buf = {}, load = {};
-const getV = (k) => { const a = K.ac && K.ac(); if (!a) return null; if (buf[k]) return Promise.resolve(buf[k]); if (load[k]) return load[k];
+const audible=()=>{
+  if(document.hidden || window.kPause?.paused || K.VOZ?.off?.())return false;
+  try{return localStorage.kVoces!=='0' && localStorage.kFzTienda!=='0';}
+  catch(_){return true;}
+};
+const getV = (k) => { const a = audible() && ac(); if (!a) return null; if (buf[k]) return Promise.resolve(buf[k]); if (load[k]) return load[k];
   load[k] = fetch(`snd/tienda-tanuki/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no)?.catch(no))).then(b => (buf[k] = b)).catch(() => { load[k] = null; return null; }); return load[k]; };
-const say = async (k, vol = 1) => { if (!ac()) return; const b = await getV(k); const a = ac(); if (!b || !a) return; const s = a.createBufferSource(), g = a.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g).connect(a.destination); s.start(); };
+// Cortes medidos en los silencios del saludo y la despedida. «Irasshaimase»
+// termina antes de abrir el menú. En español alternar con «Pasa, pasa».
+// En inglés mantener las dos interjecciones japonesas de la tienda.
+const tomas={hola:[[0,1.35],[1.465,1.28]],gracias:[[0,.80],[.88,1.46]]};
+const turnos={hola:0,gracias:0};
+let peticion=0, hablante;
+function callar(){
+  peticion++;
+  if(!hablante)return;
+  const {a,g,n}=hablante;
+  hablante=null;
+  g.gain.cancelScheduledValues(a.currentTime);
+  g.gain.setTargetAtTime(0,a.currentTime,.008);
+  n.stop(a.currentTime+.034);
+}
+const say=async(k,vol=1)=>{
+  if(!tomas[k] || !audible())return;
+  callar();
+  const turno=peticion,desde=performance.now();
+  const b=await getV(k);
+  if(!b || turno!==peticion || !audible() || performance.now()-desde>450)return;
+  const a=ac();
+  if(a?.state!=='running')return;
+  const es=K.VOZ?.lang?.()!=='en';
+  const [inicio,seg]=tomas[k][es?turnos[k]:0];
+  if(es)turnos[k]=1-turnos[k];
+  const n=a.createBufferSource(),g=a.createGain();
+  const dur=Math.min(seg,b.duration-inicio);
+  if(!(dur>.08))return;
+  const t=a.currentTime+.025,vel=k==='hola'?1.085:1.062,fin=t+dur/vel;
+  const nivel=vol*(k==='hola' ? .65 : 1);
+  n.buffer=b;n.playbackRate.value=vel;
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(nivel,t+.009);
+  g.gain.setValueAtTime(nivel,fin-.04);
+  g.gain.linearRampToValueAtTime(0,fin);
+  n.connect(g).connect(a.destination);
+  hablante={a,g,n};
+  n.onended=()=>{
+    n.disconnect();g.disconnect();
+    if(hablante?.n===n)hablante=null;
+  };
+  K.MUS?.duck?.(1000*(fin-a.currentTime),.58);
+  n.start(t,inicio,dur);
+};
 
 // ---------- piezas dibujadas (sin emojis) ----------
 const lantern = (k, ch) => `<div class="tn-lan" style="--k:${k}"><i class="tn-cord"></i><div class="tn-cho"><b>${ch}</b></div><i class="tn-tas"></i></div>`;
@@ -50,7 +99,7 @@ const intro = (S, i) => new Promise(done => {
   document.body.appendChild(o);
   const stop = speed(o.querySelector('.tn-speed'));
   const T = [], SL = G.FZ_TIENDA.slow || 1, at = (ms, f) => T.push(setTimeout(() => { try { f(); } catch (e) { console.warn('tienda', e); } }, ms * SL)); // slow: solo para grabar pruebas
-  let fin = false; const end = (fast) => { if (fin) return; fin = true; T.forEach(clearTimeout); o.classList.add('open'); if (fast) o.classList.add('fast'); try { tone(520, 0, .5, 'sine', .05, 1400); noise(0, .35, .05, 3000); } catch (e) {} done();
+  let fin = false; const end = (fast) => { if (fin) return; fin = true; callar(); T.forEach(clearTimeout); o.classList.add('open'); if (fast) o.classList.add('fast'); try { tone(520, 0, .5, 'sine', .05, 1400); noise(0, .35, .05, 3000); } catch (e) {} done();
     setTimeout(() => { stop(); o.remove(); }, (fast ? 380 : 900) * SL); };
   // tocar la pantalla adelanta (después de que se vea el noren)
   let canSkip = false; o.addEventListener('pointerdown', () => { if (canSkip) end(true); });
