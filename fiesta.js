@@ -912,6 +912,8 @@ const pjMon = async (k, h) => {
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' || NPC3D.includes(k) ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
   if (CA?.ojosMundo) g.userData.ojosMundo = CA.ojosMundo;
+  if (CA?.sienes) g.userData.sienes=CA.sienes;
+  if (CA?.vigneta) g.userData.vigneta=CA.vigneta;
   if (CA?.saludoEquipo) g.userData.saludoEquipo = CA.saludoEquipo;
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco

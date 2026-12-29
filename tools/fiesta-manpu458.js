@@ -2,28 +2,53 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const src=fs.readFileSync('fiesta-resultados.js','utf8');
-const manpu=new Function('Math',src.slice(src.indexOf('const manpu ='),src.indexOf('const retratos ='))+'return manpu;')({sin:Math.sin,max:Math.max,min:Math.min,PI:Math.PI});
+const {emocionPodio,anclarSigno,manpu,caraPodio}=new Function(src.slice(src.indexOf('// Cada participante alterna'),src.indexOf('const retratos ='))+'return {emocionPodio,anclarSigno,manpu,caraPodio};')();
+for(const pj of ['kappa','neko','tengu','samurai','hakuryu','fenix']){
+  const p={c:{pj}},tipos=new Set();
+  for(let i=0;i<8;i++)tipos.add(emocionPodio(p,false,false,{estilo:0}));
+  assert.deepEqual(tipos,new Set([0,2,3,4,5,6]));
+  assert.equal(emocionPodio(p,false,false,null),0);
+}
+assert.notEqual(caraPodio(5,'pierde'),'shock','no duplicar la gota');
+const cara={sienes(a,b){Object.assign(a,{x:.28,y:0});Object.assign(b,{x:-.22,y:.12});}};
+const ojo=()=>({project(){return this;}});
+const marca={};
+anclarSigno(marca,cara,null,ojo(),ojo());
+assert.equal(marca.x,164.8);assert.equal(marca.y,150.4);
+assert(marca.escala>1 && marca.angulo>0);
+anclarSigno(marca,{},null,{},{});assert.equal(marca.escala,0);
+manpu({},320,marca,.35,2);
+// La gota ocupa la región superior o la inferior, incluso durante el
+// rebote. Una zona libre de 14 unidades a cada lado del eje de ojos.
+for(const tipo of [0,2])for(let i=0;i<60;i++){
+  let paso=0,y=0;
+  const g=new Proxy({globalAlpha:1,translate(x,b){if(++paso===2)y=b;},
+    createLinearGradient(){return {addColorStop(){}};},
+    scale(k){if(paso===2)assert((tipo===2?-y:y)-26*k>14);}
+  },{get:(o,k)=>o[k]??(()=>{})});
+  manpu(g,320,{estilo:0,signo:-1,demora:0,x:160,y:160,escala:1},i/60,tipo);
+}
 let pinceladas=0,cuadros=0;
-for (const lado of [192,300,352]) for(const signo of [-1,1]) for(let estilo=0;estilo<4;estilo++){
+for (const lado of [192,300,352]) for(const signo of [-1,1]) for(let tipo of [0,2,3,4,5,6])for(let estilo=0;estilo<4;estilo++){
   let pila=0,pos=0;
   const ctx=new Proxy({
     globalAlpha:1,
     save(){pila++;},
     restore(){assert(pila-->0);},
-    translate(x,y){assert(x>.125*lado&&x<lado*.875&&y>.2*lado&&y<.6*lado);pos= Math.sign(x-lado*.5);},
-    fill(){pinceladas++;},
+    translate(x,y){assert(Number.isFinite(x)&&Number.isFinite(y));},scale(x,y){if(x!==y)pos=Math.sign(x);else if(!pos)pos=1;},
+    stroke(){pinceladas++;},fill(){pinceladas++;},
     createLinearGradient(){return {addColorStop(){}};}
   },{get:(o,k)=>o[k]??((...a)=>a.forEach(v=>assert(Number.isFinite(v))))});
   const antes=pinceladas;
   for(let j=-5;j<103;j++){
     const t=j/60,a=pinceladas;
     ctx.globalAlpha=1;
-    manpu(ctx,lado,{estilo,signo,demora:.078},t);
+    manpu(ctx,lado,{estilo,signo,demora:.078,x:164,y:153,escala:1.05,angulo:.1},t,tipo);
     assert.equal(pila,0);
-    if(t<.235||t>1.075)assert.equal(a,pinceladas);
+    if(t<.218||t>1.075)assert.equal(a,pinceladas);
     if(a!==pinceladas)assert.equal(pos,-signo);
     cuadros++;
   }
   assert(pinceladas>antes);
 }
-console.log(cuadros+' cuadros de cuatro signos, tres tamaños, dos lados, sin estado residual.');
+console.log(cuadros+' cuadros de seis variantes, tres tamaños, dos lados, sin estado residual.');
