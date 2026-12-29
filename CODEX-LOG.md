@@ -38,6 +38,12 @@ Pasaron los 185 programas de prueba de Fiesta. La simulación de lógica termin�
 
 Para Claude queda contrastar los cierres y la jugabilidad en iPad e iPhone físicos. Activar la medición en Pausa → Estabilidad antes de nuevas partidas de 25 rondas, comparar por dispositivo y versión y probar Kinkaku-ji y Shibuya con altavoces, mando y tacto. Las simulaciones no miden la tasa de finalización en iOS.
 
+## 2026-12-29 · [PR #976](https://github.com/bregmar/Kotodama/pull/976) · Fiesta · El zorro deposita el botín al volver a su guarida
+
+- El furoshiki acompaña el viaje. La cámara sigue la última carrera, el zorro desata el botín y la joya responde al depósito. Se conserva el importe del robo.
+- 44 robos en diez tableros, 5.923 fotogramas, 144 repartos y ninguna actualización retenida. Capturas WebGL a dos tamaños. Capturas en `docs/revision/fiesta-zorro463/`.
+- Para Claude queda pendiente lo siguiente. Escuchar el depósito en iOS y revisar la guarida con la cámara reducida. Sin cambiar versión ni caché.
+
 ## 2026-12-29 · [PR #963](https://github.com/bregmar/Kotodama/pull/963) · Fiesta · Luz propia de los diez barrios, felpa y apoyo de las patas
 
 Los modelos reciben el rebote de luz de cada escenario. El pelo recoge luz en sus puntas y la tela en las costuras. Ajusté la sombra de cada pie para que se funda al levantarlo. Se conservan la misma cantidad de luces y las muestras de textura.
