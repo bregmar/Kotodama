@@ -132,6 +132,12 @@ En móviles el podio permite soltar antes el escenario. Corregí el atributo de 
 
 Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
 
+## 2026-12-29 · [PR #925](https://github.com/bregmar/Kotodama/pull/925) · Fiesta · Choques justos y avisos de salida y cierre en las 32 pruebas Arcade
+
+La dirección del primer bote se anticipa. Los tiros simultáneos de balón, naves y rocas dejan de depender del orden del jugador. Se han ajustado salto, frenada, campana, eco y memoria. Cada prueba presenta dos consignas, líderes y diferencia final.
+
+Pasaron las 246 simulaciones de CPU de tools/fiesta-arcade456.js y las colisiones, pulsaciones y señales de tools/fiesta-colisiones457.js. Quedan mediciones de dificultad por edades y contraste en iPad físico. Comparativas en docs/revision/fiesta-ocho457.
+
 ## 2026-12-29 · [PR #908](https://github.com/bregmar/Kotodama/pull/908) · Fiesta · Capítulos de la película, guardianes, procesión y faroles
 
 La película se puede explorar por capítulos en pausa y distingue el lienzo de Shibuya. La galería libera capturas en segundo plano. El duelo diferencia el empate, la victoria y la reverencia. Se animan la corona del guardián, la estrella de Tanabata, los talismanes del bazar y la solución de los faroles. La procesión consulta peajes, mareas y semáforos reales.
