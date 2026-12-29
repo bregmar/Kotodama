@@ -815,7 +815,7 @@
       sh.uniforms.uFzActitud = luz.expresion;
       sh.uniforms.uFzAnimo = luz.animo;
       sh.uniforms.uFzGuino = luz.guino;
-      sh.vertexShader = 'uniform vec2 uFzGuino; attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
+      sh.vertexShader = 'uniform vec3 uFzGuino; attribute vec3 fzIris; varying vec3 vFzIris;\n' + sh.vertexShader
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFzIris = fzIris;')
         .replace('#include <morphtarget_vertex>', `
           #include <morphtarget_vertex>
@@ -827,7 +827,7 @@
             if (ladoFz * uFzGuino.y > .002) transformed += getMorph(gl_VertexID, 4, 0).xyz * (ladoFz*uFzGuino.y);
           #endif
         `);
-      sh.fragmentShader = 'uniform vec2 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
+      sh.fragmentShader = 'uniform vec3 uFzGuino; varying vec3 vFzIris; uniform vec3 uFzOjo, uFzTono, uFzPremio, uFzActitud, uFzAnimo; uniform float uFzFoco;\n' + sh.fragmentShader
         .replace('#include <opaque_fragment>', `
           if (abs(vFzIris.z) > .74) {
             vec2 q = vFzIris.xy;
@@ -886,6 +886,17 @@
             vec3 peloFz = vec3(.027,.013,.026)+.015*uFzTono;
             outgoingLight = mix(outgoingLight,tinta,borde);
             outgoingLight = mix(outgoingLight,peloFz,lineaFz*cerradoFz);
+            // Tengu duda. El párpado de plumas baja por delante de la
+            // córnea. El iris conserva el radio, la humedad y su relieve.
+            float dudaFz=uFzGuino.z;
+            if (dudaFz>.005 && vFzIris.z<0.) {
+              float curvaFz=2.13-2.02*dudaFz-.12*q.x-.038*q.x*q.x;
+              float bordeFz=q.y-curvaFz;
+              float radioFz=length((q-vec2(.39,.02))*vec2(.49,.62));
+              float suaveFz=(1.-smoothstep(.98,1.27,radioFz))*smoothstep(.74,.83,-vFzIris.z)*smoothstep(.01,.26,dudaFz);
+              vec3 plumaFz=mix(vec3(.013,.008,.021),vec3(.056,.061,.083),smoothstep(.045,.25,bordeFz));
+              outgoingLight=mix(outgoingLight,plumaFz,suaveFz*smoothstep(-.052,.041,bordeFz));
+            }
           }
           #include <opaque_fragment>`);
     };
@@ -1086,7 +1097,7 @@
     const firma=complicidad[id];
     let anterior='',edad=0,lado=1,energia=1,pausa=2+variar()*3,gesto=0;
     let concede=false, descanso=0, desfase=0, estreno=true;
-    const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0,guino:0,ceja:0,sonrisa:0};
+    const m={x:0,y:0,calor:0,foco:0,mirada:0,luz:0,parpado:0,guino:0,ceja:0,sonrisa:0,duda:0};
     return (dt,cur,r,cerca,libre,habla,frase)=>{
       const gana=cur==='happy'||cur==='smile'||cur==='win'||cur==='ilusion';
       const pena=cur==='sad'||cur==='cry';
@@ -1118,13 +1129,19 @@
       const penaCara=triste?(entrega?r.pena||0:r?.consuelo||eco+.53*suspiro):0;
       const gozo=triste ? 0 : entrega ? r.sonrisa||0 : r?.risa||((gana||cerca) ? .63*eco+.78*suspiro : 0);
       const ve=entrega?r.sorpresa:acento;
+      // Al perder, Tengu mira de reojo, levanta una sola ceja y comprueba
+      // incrédulo dónde cayó la moneda. La duda usa su reloj local incluso
+      // si se deja un premio en pausa. Fénix conserva la mirada simétrica.
+      const duda=id==='tengu' && !testigo && (evento==='pierde'||(evento==='pena'&&cur==='sad'));
+      const acoge=duda ? sm(.12,.32,edad)-sm(.50,.83,edad) : 0;
+      const reojo=duda ? sm(.04,.14,edad)-sm(.33,.61,edad) : 0;
       let x=0,y=0,parpado=0,calor=0,foco=0,luz=0,sonrisa=0;
       if(evento){
         if(triste) {
           // La moneda cae. Primero la sigue, luego mira un instante hacia
           // un lado, toma aire y vuelve a buscar al otro jugador.
-          x=lado*.093*eco;
-          y=.07*ve-.112*penaCara+.073*suspiro;
+          x=duda ? -.31*reojo : lado*.093*eco;
+          y=duda ? .16*reojo-.085*acoge : .07*ve-.112*penaCara+.073*suspiro;
           parpado=.08*penaCara+.10*eco;
           calor=.12*ve+.13*penaCara;
           foco=-.079*ve+.091*penaCara;
@@ -1189,7 +1206,8 @@
       if(cierra>.5){descanso=1.6;estreno=false;}
       m.guino=concede && amable && fase>=-.087 ? lado*cierra : m.guino*(1-k);
       const levanta=.22*silaba+ceja*(concede?.17:.23)+.15*acento*(atento||sorpresa?1:0)+.12*sonrisa;
-      m.ceja+=(-lado*levanta-m.ceja)*k;
+      m.duda+=(acoge-m.duda)*k;
+      m.ceja+=((duda ? .36*acoge : -lado*levanta)-m.ceja)*k;
       m.sonrisa+=(sonrisa*tono*fuerza-m.sonrisa)*(1-Math.exp(-dt*ritmo*11));
       m.x+=(x*fuerza*curiosidad-m.x)*k;m.y+=(y*fuerza*curiosidad-m.y)*k;
       m.foco+=(foco*fuerza-m.foco)*k;
@@ -1258,7 +1276,7 @@
       const voice = fiesta ? opt.key.slice(3) : null;
       const pupila = fiesta && !CL && tonosIris[voice] && localStorage.kFzBrillo !== '0' && localStorage.kFzIris !== '0'
         ? { ojo:{value:new TH.Vector3(0,0,1)}, tono:{value:new TH.Color(tonosIris[voice])}, foco:{value:0},
-            guino:{value:new TH.Vector2()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
+            guino:{value:new TH.Vector3()}, premio:{value:new TH.Vector3()},animo:{value:new TH.Vector3()},expresion:{value:new TH.Vector3()} } : null;
       const SP = CL || pupila || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
@@ -1813,6 +1831,9 @@
           if(emocion){
             if(!CL&&cur!=='sleep'&&cur!=='hurt'&&cur!=='cry'){
               WT[0]+=emocion.parpado*(1-WT[0])*(1-WT[1]);
+              // Dejar la abertura al párpado en lugar de aplastar el ojo.
+              WT[0]*=1-.85*emocion.duda;
+              WT[2]*=1-.72*emocion.duda;
               adelanto+=emocion.x; alturaVista+=emocion.y;
             }
             if(d.mouth && !reto && opening==null && neutral && !recibo?.pena && !saludo?.consuelo){
@@ -1914,7 +1935,8 @@
             // Completar el cierre del guiño tras descontar la recogida
             // de ambos párpados. El otro ojo permanece libre para mirar.
             const guino=blinkT<0 ? emocion?.guino||0 : 0;
-            pupila.guino.value.set(guino*margen,(emocion?.ceja||0)*margen);
+            const duda=(emocion?.duda||0)*(1-sm(.03,.5,parpado))*(1-Math.abs(guino));
+            pupila.guino.value.set(guino*margen,(emocion?.ceja||0)*margen,duda);
             pupila.animo.value.set(emocion?.luz||0,emocion?.mirada||0,emocion?.parpado||0);
             pupila.foco.value += (foco-pupila.foco.value) * k;
             o.x += (x-o.x) * reaccion;
