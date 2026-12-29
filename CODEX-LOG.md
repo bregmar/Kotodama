@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #923](https://github.com/bregmar/Kotodama/pull/923) · Publicación de Fiesta 2.51 (v455)
+
+Se integran #903 a #922 y se sincronizan sw.js y version.json. La revisión incluye 383 capturas, ocho muestras de audio y el vídeo del goshuin. Se conserva la portada actual del RPG. Los cambios y las comparativas de cada rama están en sus respectivas entradas y en docs/revision.
+
+Pasaron 150 pruebas de Fiesta en la integración. El cambio desde v454 en Chromium conservó un dato local de prueba y la caché de medios. Se leyeron sin red los 60 ficheros de código y estilos modificados, se decodificaron dos audios y se comprobó el arranque en cuatro tamaños con 82 modalidades regulares y 32 de Arcade. En Kinkaku-ji terminaron 25 rondas aceleradas con 100 turnos y 32 minijuegos, con sonido y controles simulados. Esa simulación omite el dibujo de fotogramas.
+
+Queda probar una partida de 25 rondas en iPhone e iPad con Safari y la app instalada, incluyendo mandos, tacto, pausa y reanudación. Una prueba anterior perdió la vista al salir de Carritos. Se repitió la ronda 13 correctamente, pero la causa de los cierres en iOS sigue sin confirmar.
+
 ## 2026-12-29 · [PR #902](https://github.com/bregmar/Kotodama/pull/902) · Publicación de Fiesta 2.50 (v454)
 
 Se integran #894 a #901 y se actualizan sw.js y version.json. El recorrido de los cambios y las pruebas consta en las entradas de cada PR, con 198 imágenes y dos audios. No se modifica la portada del RPG.
