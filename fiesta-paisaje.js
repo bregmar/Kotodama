@@ -456,8 +456,22 @@ const botanica = {
   kasuga:    ['iris',    5, .87, .62, 0x4745b4, 0x133359, 0x6ee6be, 0xffdf77],
   zojoji:    ['sakura',  6, .89, .38, 0xad1b45, 0x244058, 0xa4dbf6, 0xfbb52c]
 };
-const macizo = (point, paleta, perfil, rnd, compacto) => {
-  const [flor, borde, hoja] = paleta;
+// Color de la segunda flor, caída del labio y color del brote joven.
+// La segunda corola sigue presente en la geometría compacta de iPhone.
+const variedades = {
+  sensoji:   [0xff9149, .10, 0xffcf69], // camelias junto a los faroles
+  chureito:  [0xfff8e9, .12, 0xff92b8],
+  katsuoji:  [0xffc320,-.11, 0xff9238],
+  kinkakuji: [0xffcd45, .18, 0xfff5b8],
+  ginkakuji: [0x81cfff,-.24, 0x7cf6ca],
+  yasaka:    [0xffb83c, .21, 0xff6849],
+  nara:      [0xf49a55, .14, 0xe7f36f],
+  shibuya:   [0x65fbff,-.10, 0xf995ff],
+  kasuga:    [0xc983ef,-.22, 0x99efba],
+  zojoji:    [0xffb58b, .06, 0xb5e5ff]
+};
+const macizo = (point, paleta, perfil, rnd, compacto, variedad) => {
+  const [petalo, borde, hoja] = paleta;
   const [tipo, n, ancho, copa, interior, sombra, luz, polen] = perfil;
   const espiga = tipo === 'espiga' || tipo === 'pluma';
   const giro = rnd() * 6.283;
@@ -480,7 +494,12 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
   for (let j=0; j<tallos; j++) {
     const a = giro + j*6.283/tallos, dx = Math.cos(a), dz = Math.sin(a);
     const d = .22 + rnd()*.055, u = dx*d, v = dz*d;
-    const h = .58 - (j%3)*.073 + rnd()*.045, r = .204 - j*.014;
+    // Cada tallo sale del mismo punto. Variar la inclinación y la
+    // apertura sin variar la secuencia de siembra de los demás macizos.
+    const flor = variedad && j===1 ? variedad[0] : petalo;
+    const joven = variedad && j===1, curva = joven ? variedad[1] : 0;
+    const h = .58 - (j%3)*.073 + rnd()*.045 + (joven ? .042 : 0);
+    const r = .204 - j*.014 + (joven ? .028 : 0);
     const eje = (f,w,c) => [u*f - dz*w, v*f + dx*w, h*f, c];
     const pie = eje(0,0,sombra), l = eje(.71,-.021,hoja), m = eje(.71,.019,luz);
     const ojo = eje(1,0,interior);
@@ -495,7 +514,7 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
       // Perfil continuo desde el tallo hasta la punta. El raquis queda
       // en relieve entre las dos hileras de granos incluso visto de lado.
       const pl = (f, s, c) => [u+.092*f*f+w*s,v+.08*f*dz+dx*w*s*.55-.023*Math.abs(s),
-        h-.055+f*.285,c,.092*f*f,.08*f*dz,s,f];
+        h-.055+f*.285,joven&&c===borde?variedad[2]:c,.092*f*f,.08*f*dz,s,f];
       const capas = compacto ? 3 : 4;
       for (let k=0;k<capas;k++) {
         const f = k/capas, alto = (k+1.14)/capas, ancho = 1.19 - f*.74;
@@ -513,15 +532,18 @@ const macizo = (point, paleta, perfil, rnd, compacto) => {
     const bordeClaro = j===1 && tipo==='sakura' ? 0xfff8ee : borde;
     for (let k=0;k<n;k++) {
       const t = a+k*6.283/n, half = ancho*Math.PI/n;
-      const alto = copa + .064*Math.sin(k*4+a), largo = tipo==='iris' && k%2 ? .82 : 1;
+      const lobulo = variedad && tipo==='iris' && k%2;
+      const alto = copa + curva + (variedad ? .09 : .064)*Math.sin(k*4+a) + (lobulo ? .25 : 0);
+      const largo = tipo==='iris' && k%2 ? (lobulo ? .79 : .82) : 1;
       const pt = (w,f,y,c) => {
         const x = Math.cos(t+w)*f*r, z = Math.sin(t+w)*f*r;
         return [u+x,v+z,h+y*r-z*.38+x*dx*.1,c,x,z,w/half,f];
       };
-      const left = pt(-half,.72*largo,alto*.78,flor), right = pt(half,.72*largo,alto*.82,flor);
+      const left = pt(-half,.72*largo,alto*.78,flor);
+      const right = pt(half,.72*largo,alto*.82,flor);
       const mid = pt(0,.58*largo,alto*.42,j===1 ? flor : interior);
       const base = [u,v,h,interior];
-      const punta = pt(0,largo,alto,bordeClaro);
+      const punta = pt(0,largo,variedad && tipo==='iris' && !lobulo ? -.17 : alto,bordeClaro);
       tri(base,left,mid); tri(base,mid,right);
       if (tipo==='sakura' || tipo==='copa') {
         const p = pt(-half*.55,largo,alto,bordeClaro), q = pt(half*.55,largo,alto,bordeClaro);
@@ -705,13 +727,16 @@ const borders = (st, S, id) => {
   let perfil = botanica[id];
   try { if (localStorage.kFzFloracion === '0') perfil = null; } catch (e) {}
   const compacto = perfil && LOW();
+  let variedad = perfil && variedades[id];
+  try { if (localStorage.kFzRocio === '0') variedad = null; } catch (_) {}
+  if (variedad && !urban) st.s.userData.raices = centers;
   for (const [x, y, z] of urban ? [[0, 0, 0]] : centers) {
     const point = (u, v, h, tint, dx=0, dz=0, ancho=0, largo=0) => {
       P.push(x + u, y + h, z + v); color.set(tint); C.push(color.r, color.g, color.b);
       bend.push(Math.max(0, h));
       if (perfil) lamina.push(dx,dz,ancho,largo);
     };
-    if (perfil) { macizo(point, palette, perfil, rnd, compacto); continue; }
+    if (perfil) { macizo(point, palette, perfil, rnd, compacto, variedad); continue; }
     for (let j = 0; j < 12; j++) {
       const a = j * 2.4, dx = Math.cos(a), dz = Math.sin(a), r = .24 + rnd() * .22;
       const h = .24 + rnd() * .19;
@@ -783,7 +808,23 @@ const borders = (st, S, id) => {
        } else {
          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.92,.76),
            labio*.33 + marca*(.24*nervio + .12*smoothstep(.66,1.,ancho)));
-       }`);
+       }
+       ${variedad ? `
+       // Gota en una de las dos mitades del pliegue. El bisel, la
+       // sombra y el reflejo desaparecen juntos al alejar la cámara.
+       vec2 gota = (vLamina - vec2(.24,-.55)) * vec2(3.85,14.);
+       float d2 = dot(gota,gota);
+       float curva = 1. - smoothstep(.20,1.,d2);
+       vec2 punto = gota - vec2(-.33,.35);
+       float reflex = 1. - smoothstep(.02,.24,dot(punto,punto));
+       float foco = 1. - smoothstep(.045,.34,fwidth(vLamina.x));
+       float lente = clamp(.58-.29*gota.y,0.,1.)*curva*foco;
+       diffuseColor.rgb *= 1.-.72*lente;
+       diffuseColor.rgb += (vec3(.11,.46,.53)*lente + vec3(.85,1.,1.)*reflex*foco);
+       // Garganta del pétalo con filamentos cálidos y borde estriado.
+       float rayas = abs(fract(ancho*1.8 - largo*.38)-.5);
+       float oro = (1.-smoothstep(.05,.24,rayas))*(1.-smoothstep(.37,.69,largo));
+       diffuseColor.rgb += vec3(.46,.27,.05)*oro*marca*step(0.,vLamina.y);` : ''}`);
   };
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const clock = { value: 0 }, visita = { value: new TH.Vector3() }, light = mat.onBeforeCompile;
@@ -829,7 +870,7 @@ const borders = (st, S, id) => {
     });
   }
   const compile = mat.customProgramCacheKey?.();
-  mat.customProgramCacheKey = () => (perfil ? 'floracion:' : 'borde:') + compile;
+  mat.customProgramCacheKey = () => (variedad ? 'floracion:rocio:' : perfil ? 'floracion:' : 'borde:') + compile;
   const group = urban ? new TH.InstancedMesh(geo, mat, centers.length) : new TH.Mesh(geo, mat);
   if (urban) {
     const matrix = new TH.Matrix4();

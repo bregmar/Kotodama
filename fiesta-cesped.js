@@ -513,6 +513,20 @@ const flowers = (st, S, M, grounds, B, n, enCamino) => { const TH = T(); const F
   shade.addColorStop(0, '#0000ff'); shade.addColorStop(.5, '#0000ff85'); shade.addColorStop(1, '#0000ff00');
   brush.fillStyle = shade; brush.fillRect(0, 0, 32, 32);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // El mismo sello de las flores pequeñas proporciona la sombra al
+  // macizo alto. Una penumbra ancha bajo las hojas y el núcleo concentrado
+  // bajo los tallos. No dibujar si hay un desnivel entre la raíz y el suelo.
+  for (const [x, y, z] of st.s.userData.raices || []) {
+    const i = M.at(x, z);
+    if (i < 0 || Math.abs(M.gy[i] - y) > .16) continue;
+    const a = (x - B.x) * N / B.z, b = N - (z - B.y) * N / B.w;
+    const rx = .67 * N / B.z, rz = .67 * N / B.w;
+    ctx.globalAlpha = .68;
+    ctx.drawImage(stamp, a - rx, b - rz, rx * 2, rz * 2);
+    ctx.globalAlpha = .58;
+    ctx.drawImage(stamp, a - .47*rx, b - .47*rz, rx*.94, rz*.94);
+  }
+  ctx.globalAlpha = 1;
   const meshes = [];
   const petalos = jardin && PETALOS[G.FZ_BOARDS?.[S.bi]?.id];
   KINDS.forEach((kind, k) => { const L = per[k]; if (!L.length) return;

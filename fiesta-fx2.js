@@ -42,6 +42,8 @@ FX2.shade = shade;
 
 // ---------- techo japonés: faldones cóncavos, puntas levantadas, tejas en franjas y alero de madera por debajo ----------
 // w×d = base con alero; h = alto; o.t1 < 1 corta el techo (faldón de pagoda o mokoshi); o.lift = cuánto suben las puntas
+let ceramica = true;
+try { ceramica = localStorage.kFzCeramica !== '0'; } catch (_) {}
 FX2.roofGeo = (w, d, h, o = {}) => { const TH = T(), col = new TH.Color(o.col || 0x3b4450), col2 = new TH.Color(shade(o.col || 0x3b4450, -.07)), sof = new TH.Color(o.soffit || 0x6b4a2e), trim = new TH.Color(o.trim || shade(o.col || 0x3b4450, .1));
   const rw = Math.max(0, w - d) * (o.ridge == null ? 1 : o.ridge), t1 = o.t1 || 1, lift = o.lift == null ? .28 : o.lift, nT = 7, step = o.tile || .22, hw = w / 2, hd = d / 2;
   // contorno: 4 lados con puntos uniformes
@@ -51,11 +53,27 @@ FX2.roofGeo = (w, d, h, o = {}) => { const TH = T(), col = new TH.Color(o.col ||
   const ridgeOf = (x, z) => Math.abs(z) >= hd - 1e-4 && Math.abs(x) < hw - 1e-4 ? [x / hw * rw / 2, 0] : [Math.sign(x || 1) * rw / 2, 0];
   const P = (x, z, t) => { const [qx, qz] = ridgeOf(x, z); const tt = t * t1, k = cornerK(x, z); return [x + (qx - x) * tt, h * Math.pow(tt, o.pw || 1.55) + lift * k * Math.pow(1 - tt, 2.2), z + (qz - z) * tt]; };
   const pos = [], cl = [], push = (p, c) => { pos.push(p[0], p[1], p[2]); cl.push(c.r, c.g, c.b); };
-  const tc = new TH.Color();
+  const tc = new TH.Color(), brillo = new TH.Color(), sombra = new TH.Color();
+  // Alternar los canales y lomos de las tejas sin romper los vértices
+  // comunes. Nunca desplazar las esquinas, las juntas ni la cumbrera.
+  const curva = (p,i,t) => {
+    if (!ceramica || i%2 || !t || t===1) return;
+    const [x,z]=per[i];
+    p[1] += Math.min(.049, step*.19, h*.075) * (1-t*t*t) * (1-cornerK(x,z));
+  };
   for (let i = 0; i < per.length - 1; i++) { const a = per[i], b = per[i + 1]; for (let j = 0; j < nT; j++) { const t0 = j / nT, t1_ = (j + 1) / nT;
       const p00 = P(a[0], a[1], t0), p10 = P(b[0], b[1], t0), p01 = P(a[0], a[1], t1_), p11 = P(b[0], b[1], t1_);
       tc.copy(i % 2 ? col : col2); if (j === 0) tc.copy(trim); // franjas de tejas y borde
-      push(p00, tc); push(p10, tc); push(p11, tc); push(p00, tc); push(p11, tc); push(p01, tc);
+      curva(p00,i,t0); curva(p10,i+1,t0); curva(p01,i,t1_); curva(p11,i+1,t1_);
+      // Luz atrapada en el labio y sombra de la hilera de arriba.
+      // Trabajar en RGB lineal conserva el tinte de cada edificio.
+      brillo.copy(tc); sombra.copy(tc);
+      if(ceramica) {
+        brillo.multiplyScalar(j ? 1.19 : 1.32);
+        sombra.multiplyScalar(j ? .66 : .78);
+      }
+      push(p00, brillo); push(p10, brillo); push(p11, sombra);
+      push(p00, brillo); push(p11, sombra); push(p01, sombra);
       // por debajo: alero de madera (solo la primera franja, un poco más abajo)
       if (j < 2) { const dn = (p) => [p[0], p[1] - .07, p[2]]; push(dn(p00), sof); push(dn(p11), sof); push(dn(p10), sof); push(dn(p00), sof); push(dn(p01), sof); push(dn(p11), sof); } } }
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); return g; };
