@@ -127,6 +127,10 @@
   // Dificultad de la primera partida según las acciones que hay que coordinar.
   // Independiente del nivel de CPU y de la ayuda de cada jugador.
   const pistas = {
+    'g:pulso': [2, 'Vuelo', 'Un toque corto antes del hueco evita subir de más.'],
+    'g:filo': [2, 'Reflejos', 'Espera a ver dos frutas junto a la línea de corte.'],
+    'd:filo': [2, 'Reflejos', 'Si ves el amuleto, no cortes hasta que se aparte.'],
+    's:filo': [2, 'Precisión', 'En la misma pasada puedes cortar varias frutas.'],
     'g:gomi': [1, 'Clasificar', 'En el repaso se abre la tapa del cubo correcto.'],
     'g:zabuton': [2, 'Reflejos', 'Busca dos cojines por si te quitan el primero.'],
     'd:hata': [2, 'Atención', 'Espera a que suba la bandera entera. Tanuki finge.'],

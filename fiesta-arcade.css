@@ -164,3 +164,20 @@
 @keyframes fxa-salto{40%{transform:translateY(-7%) rotate(4deg)}}
 @keyframes fxa-no{30%{transform:translateY(4%) rotate(-6deg)}66%{transform:translateY(4%) rotate(4deg)}}
 @keyframes fxa-parada{45%{transform:rotate(-5deg) scale(1.07)}}
+
+/* El cambio se reserva dentro de la ficha, lejos del campo y los controles. */
+.fxa .fxa-ficha em{position:absolute;inset:auto 0 -7px auto;color:#1d153b;background:#78f4cc;
+  box-shadow:0 0 0 2px #1b113a;border-radius:.75em;font:900 clamp(11px,1.5vmin,15px)/1.13 system-ui;padding:0 .4em}
+.fxa .fxa-ficha em.baja{background:#ffcfb7;color:#712737}
+.fxa button.fxa-ritmo{color:#d8d2ff;font-size:.85em;min-height:44px;max-width:8.5em;padding:.35em .7em;
+  border-radius:16px;border:2px solid #998cbf;background:#201938}
+.fxa button.fxa-ritmo[aria-pressed=true]{color:#fefce5;background:#086552;border-color:#68efd3}
+@media(max-width:580px) {
+  .fxa[data-m=guia] .fxa-pie{display:grid;grid-template-columns:1fr 1fr;padding:.55em;gap:.65em}
+  .fxa[data-m=guia] .fxa-texto{grid-area:1 / 1 / auto / 3}
+  .fxa .fxa-ficha em{bottom:-6px;font-size:11px}
+}
+@media(max-height:460px) and (orientation:landscape) {
+  .fxa .fxa-ficha em{bottom:0;right:1.9em}
+  .fxa .fxa-pie .fxa-ritmo{min-height:38px;max-width:none}
+}

@@ -81,6 +81,12 @@ Integré retratos que reaccionan a las jugadas en las 77 modalidades que faltaba
 
 Verifiqué los 83 registros convencionales con 229 plazas en el sistema nuevo, los 35 Arcade en 87 combinaciones y partidas de muestra en Chromium. Capturas y alcance en docs/revision/fiesta-graderia460. Para Claude quedan la matriz completa en navegador y la prueba en iPhone e iPad físicos con mando, tacto y sonido. No se cambia la versión.
 
+## 2026-12-29 · [PR #961](https://github.com/bregmar/Kotodama/pull/961) · Fiesta · Ritmo familiar, marcadores y segunda cámara
+
+Añadí el ritmo suave opcional al acceso a los 83 juegos de Fiesta y al salón de 35 Arcade. Completé las fichas, mostré los niveles rivales y la variación de puntos en Arcade. La ayuda de perfil cuida la CPU aliada. Tres duelos muy ajustados pueden mostrar un contraplano con las trayectorias reales. En móvil la tira de vídeo queda limitada a 65 536 píxeles por cuadro.
+
+Comprobé el acceso y el restablecimiento en 83 juegos, dos pasadas por 87 distribuciones de Arcade, ocho encuadres 3D y muestras aceleradas en Chromium. Hay 14 capturas en docs/revision/fiesta-juegos461. Para Claude queda comparar con familias la comprensión y la dificultad, y verificar en Safari con iPhone e iPad, sonido, tacto y mandos. No se cambia la versión.
+
 ## 2026-12-29 · [PR #930](https://github.com/bregmar/Kotodama/pull/930) · Fiesta · Jugar en Shibuya Arcade desde el teléfono invitado
 
 Activé la selección y los controles de Arcade para invitados, el cambio de lienzo del vídeo y la liberación automática al perder la señal. Verifiqué los 32 cartuchos y dos páginas enlazadas localmente.

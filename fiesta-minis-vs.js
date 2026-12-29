@@ -368,6 +368,7 @@ const glidePaper = async (st, P, lanes, lz, onLand, ultimo) => {
     st.camAt.lerpVectors(at, center, u); st.camP.lerpVectors(from, pos, u); st.camT.copy(st.camP);
   };
   const sound = flightSound(C);
+  const segunda=ultimo ? Z().contraplano?.(st,P.map(p=>p.pl)) : null;
   const pose = P.map(({pl}) => ({y:pl.position.y,x:pl.rotation.x,z:pl.rotation.z}));
   let score;
   root.classList.add('fzv-gliding');
@@ -421,6 +422,7 @@ const glidePaper = async (st, P, lanes, lz, onLand, ultimo) => {
           eye.set(sx * cos * d, sin * d, cx * cos * d).add(focus);
           track(focus, eye, zoom);
         }
+        segunda?.tomar(k*2.52);
         if (ultimo && k>.58 && k<.62) st.toma?.preparar?.(1450);
         if (k < 1) sound(k);
       }, x => x);
@@ -428,6 +430,10 @@ const glidePaper = async (st, P, lanes, lz, onLand, ultimo) => {
     score = onLand();
     if (!still) P.forEach(p => paperHalo(st,p));
     await sleep(still ? 1320 : 920);
+    if(segunda && Math.abs(P[0].pts-P[1].pts)<=1 && P.some(p=>p.hit)){
+      score?.remove();
+      await segunda.ver('Vuelo final',{giro:-.88,elevacion:.36,margen:1.22});
+    }
     if (!still) {
       await st.tween(790, k => track(focus, eye, 1 - k));
     }
@@ -1403,6 +1409,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
     phase = 'ready';
     bars.forEach(b => b.remove()); P.forEach(p => act(p.mon, 'cheer', 1)); await C.banner('<b class="big">¡Go-shoot!</b>', 700, 'cd'); C.sfx.go && C.sfx.go(); phase = 'go'; const ck = F.clock(30);
     P.forEach((p, i) => { p.vx = (i ? -1 : 1) * .8; p.vz = rnd(-.4, .4); });
+    const segunda=F.contraplano?.(st,P.map(p=>p.g));
     let loser = -1; await F.runLoop(st, (t, dt) => { verPlato(); ck.set(t);
       P.forEach((p, i) => { p.x0 = p.x; p.z0 = p.z; p.spin0 = p.spin; const q = P[1 - i];
         if (p.cpu) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0) { p.cd = rnd(.25, .5); const dx = q.x - p.x; p.inp = riesgoTrompo(p,R) ? -Math.sign(p.x) : (Math.random() < G.FZ_P(p.cpu, .8) ? Math.sign(dx) : 0); } }
@@ -1445,6 +1452,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
         p.g.userData.fx && p.g.userData.fx(p.spin, t);
       });
       tags.place();
+      segunda?.tomar(t);
       const crossing = Number.isFinite(Math.min(a.exit, b.exit));
       if (!crossing && t < 30) return false;
       const simultaneous = !crossing || Math.abs(a.exit - b.exit) < 1e-7;
@@ -1478,6 +1486,10 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
       elevacion:fuera ? .45 : .71, giro:centro.x < 0 ? .12 : -.12,
       distancia:.75, ancho:1.48, alto:1.2, tags
     }, () => sleep(600));
+    if(segunda && (Math.abs(P[0].spin-P[1].spin)<.12 || (fuera&&P[1-loser].peligro))){
+      for(const p of P)p.dial.visible=false;
+      await segunda.ver('El último giro',{giro:centro.x<0?.78:-.78,margen:1.04,tags});
+    }
     await winFx(st, P, loser < 0 ? -1 : 1 - loser, tags, 'koma'); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================

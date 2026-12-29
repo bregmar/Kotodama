@@ -529,6 +529,96 @@ const remate = async (st, P, order, ms, { tags, recoger, destinos, espacio = 0, 
   }
   return order;
 };
+// Una segunda cámara del escenario real. Hasta 30 poses por pieza sin
+// copiar lienzos ni ejecutar controles, aciertos, sonidos o premios.
+const contraplano=(st,piezas)=>{
+  const cam=st.cam, escena=st.s;
+  const disponible=()=>!st.dead && !st.ahorro && !st.rescate && !st.free && !st.render2 &&
+    st.s===escena && st.cam===cam && !st.lk?.bajoPresion?.() && !document.hidden &&
+    !window.kPause?.paused && !window.KCINE?.off?.() && localStorage.kFzRepetir!=='0' &&
+    localStorage.kFzRepeticion!=='0' && localStorage.kFzCam!=='0' &&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if(!cam||!st.toma||!disponible())return;
+  const TH=T(), n=30, salto=1+10*piezas.length, memoria=new Float32Array(n*salto);
+  const guardar=(datos,k)=>{
+    for(const o of piezas){
+      o.position.toArray(datos,k);o.quaternion.toArray(datos,k+3);o.scale.toArray(datos,k+7);
+      k+=10;
+    }
+  };
+  let total=0, ultimo=-Infinity;
+  function tomar(t){
+    if(t-ultimo<.027)return;
+    ultimo=t;
+    const k=total++%n*salto;
+    memoria[k]=t;guardar(memoria,k+1);
+  }
+  async function ver(titulo,{giro=.68,elevacion=.52,margen=1.2,ms=1120,tags}={}){
+    if(total<7||st.toma?.activa===false||!disponible())return false;
+    const final=new Float32Array(salto),original=cam.position.clone(),rotacion=cam.quaternion.clone();
+    const centro=new TH.Vector3(),direccion=new TH.Vector3(),aux=new TH.Vector3(),q=new TH.Quaternion();
+    const primero=Math.max(0,total-n), hora=i=>memoria[i%n*salto],inicio=hora(primero);
+    const duracion=hora(total-1)-inicio;
+    if(duracion<.19||duracion>1.8)return false;
+    guardar(final,0);
+    let paso=primero, fase=0, parar=false;
+    const panel=document.createElement('div'), aviso=document.createElement('b');
+    panel.className='fz-otra-toma';panel.textContent='Repetición';aviso.textContent=titulo;
+    panel.appendChild(aviso);
+    const anterior=st.post;
+    const colocar=()=>{
+      if(parar||st.s!==escena||st.cam!==cam)return;
+      const ang=giro*(1.1-.22*fase),cos=Math.cos(elevacion);
+      direccion.set(Math.sin(ang)*cos,Math.sin(elevacion),Math.cos(ang)*cos);
+      centro.set(0,0,0);
+      for(const p of piezas)centro.add(p.position);
+      centro.divideScalar(piezas.length);
+      // La esfera que contiene ambas piezas cabe también al girar el móvil.
+      let radio=margen;
+      for(const p of piezas)radio=Math.max(radio,p.position.distanceTo(centro)+margen);
+      const angulo=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.min(1,cam.aspect)*.83);
+      cam.position.copy(centro).addScaledVector(direccion,radio*(1.1-.1*fase)/Math.sin(angulo));
+      cam.lookAt(centro);cam.updateMatrixWorld();
+    };
+    try {
+      document.getElementById('fzov').appendChild(panel);
+      tags?.fade?.(1);st.post=colocar;
+      // Basta un ángulo del lance. Dejar libre el atlas de la vista normal.
+      st.toma?.soltar?.();
+      await st.tween(ms,k=>{
+        if(parar||!disponible()){parar=true;return;}
+        fase=k;
+        const t=inicio+duracion*(1-(1-k)**1.62);
+        while(paso<total-2&&hora(paso+1)<t)paso++;
+        const a=(t-hora(paso))/(hora(paso+1)-hora(paso));
+        let x=paso%n*salto+1,y=(paso+1)%n*salto+1;
+        for(const o of piezas){
+          o.position.fromArray(memoria,x).lerp(aux.fromArray(memoria,y),a);
+          o.quaternion.fromArray(memoria,x+3).slerp(q.fromArray(memoria,y+3),a);
+          o.scale.fromArray(memoria,x+7).lerp(aux.fromArray(memoria,y+7),a);
+          x+=10;y+=10;
+        }
+      },k=>k);
+    }finally{
+      panel.remove();
+      for(let i=0;i<piezas.length;i++){
+        const p=piezas[i],k=i*10;
+        p.position.fromArray(final,k);p.quaternion.fromArray(final,k+3);p.scale.fromArray(final,k+7);
+      }
+      if(st.post===colocar){
+        const misma=st.s===escena&&st.cam===cam&&!st.dead;
+        st.post=misma?anterior:null;
+        if(misma){
+          cam.position.copy(original);cam.quaternion.copy(rotacion);cam.updateMatrixWorld();
+          tags?.fade?.(0);
+        }
+      }
+    }
+    return true;
+  }
+  return {tomar,ver};
+};
+
 // Un plano de acción solo durante una jugada cerrada. No crea su propio
 // reloj de juego. La promesa sigue siendo la del golpe, la caída o la
 // revelación. El ajuste del escenario se evalúa primero en cada cuadro.
@@ -1451,5 +1541,5 @@ const bancos = (st, sc, P, ancho, fondo, colocar) => {
   };
 };
 
-G.FZM = { bancos, runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
+G.FZM = { contraplano, bancos, runLoop, clock, tags, pads2, rankBy, primeros, celebrar, remate, instante, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();
