@@ -142,7 +142,7 @@ async function turnos(){
       bono(){if(sui&&!S.fin5){consumos++;return {extra:1};}}},
       FZ_FERIA:{premio:()=>efecto==='escudo'||efecto==='luz',usar:tranquilo}};
     const mundo={S,G:local,K,planoFicha:tranquilo,hud:tranquilo,placeAll:tranquilo,saludoVecino:tranquilo,esc:String,
-      COLS:['red'],human:()=>true,banner:A.banner,mecA:()=>A,useItem:()=>1,sealToll:tranquilo,sleep:tranquilo,
+      COLS:['red'],human:()=>true,banner:A.banner,mecA:()=>A,useItem:()=>1,sealToll:tranquilo,resolverSello:tranquilo,sleep:tranquilo,
       rollDice:()=>({tirada:ayuda?base:undefined,n:base+ayuda,num:{userData:{set(v){numero=v;}}}}),
       walk(i,n){pasos=n;},addF(i,n){const antes=p.f;p.f=Math.max(0,p.f+n);return p.f-antes;},
       interpretaFicha:()=>true,act:tranquilo};
