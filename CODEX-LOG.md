@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #987](https://github.com/bregmar/Kotodama/pull/987) · El río de las constelaciones en Kasuga
+
+Al encender tres linternas distintas se abre en la siguiente ronda un puente que dura hasta tres rondas. Se puede sumar dos o tres pasos a la tirada o encender el farol inferior para recibir un dado doble. La bolsa llena, las visitas repetidas y la última ronda dan fichas en su lugar. La luna señala el amanecer.
+
+Se comprobaron 18 tiradas, 24 turnos con recuperación, 84 cuadros, bolsa llena y liberación de la capa estática con y sin ahorro. [Comparativas y controles](docs/revision/fiesta-kasuga464/README.md). Para Claude queda revisar Safari físico con sonido, mando y tacto. Esta rama se apoya en la anterior de la serie y conserva v461.
+
 ## 2026-12-29 · [PR #986](https://github.com/bregmar/Kotodama/pull/986) · Las siete caras del deseo en Katsuō-ji
 
 En la ronda posterior al primer derrumbe de la torre, abre la aldea de madera. Se puede elegir entre un cofre, un impulso hacia el templo y continuar sin pintar. Cada visita completa uno o varios ojos. Al completar siete, los darumas se inclinan y todos salen. El número de ojos se adapta a las rondas disponibles y al tamaño de la mesa.
