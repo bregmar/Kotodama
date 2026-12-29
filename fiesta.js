@@ -2778,7 +2778,9 @@ const pjStep = async (i, to, last, salida, contador) => { const TH = T(), p = S.
       };
       saludo(o,r,'llega');
       for (const {obj} of others) saludo(obj,o,'responde');
-      G.FZ_OIDO?.encuentro?.(S,i,S.pl.indexOf(others[0]));
+      const vecino=S.pl.indexOf(others[0]);
+      S.st.rostrosMesa?.conversar?.(i,vecino,'llegada');
+      G.FZ_OIDO?.encuentro?.(S,i,vecino);
       await sleep(900); } }
   if (last && !plano) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
 // Pasos normales, reversa y trayectos especiales usan la misma llegada.

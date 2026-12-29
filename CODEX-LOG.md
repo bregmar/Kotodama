@@ -1,5 +1,17 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #1008](https://github.com/bregmar/Kotodama/pull/1008) · Fiesta · Mostrar las cuatro reacciones y animar la conversación de los 18 personajes
+
+- Se mantienen los retratos cuando hay un acierto en móvil. En 320 px se acomodan en dos filas y el tanteo conserva prioridad si falta sitio.
+- Seis tomas nuevas por personaje para dirigir la mirada, reaccionar al compañero, acusar un revés y tomar la palabra. Se aprovecha la pausa de saludo al compartir casilla.
+- La voz guía el gesto facial. Hakuryū articula el hocico y las vibrisas con su propio controlador. Se añade un ensayo interactivo para comparar parejas y estados.
+
+Cambian `caras.js`, `fiesta-hakuryu.js`, `fiesta-minis.js`, `fiesta.js`, `games.css`, `img/fiesta/dialogo467/`, `tools/fiesta-dialogo467.js`, `tools/fiesta-dialogo467.html` y la galería. [Pruebas y comparativa](docs/revision/fiesta-rostros467/).
+
+2.700 conversaciones y 108 llegadas simuladas a 30/60/120 Hz. Pruebas de las 253 plazas en 83 modalidades de mesa. Capturas en Chromium de Kinkaku-ji y Matcha. El panel de prueba reprodujo sus cinco ejemplos y ambas voces en el saludo, sin errores de consola.
+
+**Para Claude.** Base en `codex/fiesta-sala467`. Verificar la lectura del marcador y la sincronización en Safari físico, con altavoz y mando Bluetooth. Revisar las poses con todos los tamaños de texto del sistema. Mantener la versión hasta integrar la serie.
+
 ## 2026-12-29 · [PR #1007](https://github.com/bregmar/Kotodama/pull/1007) · Fiesta · Afinar los 35 juegos de Shibuya y corregir la simetría de Vetas gemelas
 
 - Los 18 juegos pendientes reciben ajustes propios y los otros 17 una segunda pasada de mecánicas, escenarios o señales.

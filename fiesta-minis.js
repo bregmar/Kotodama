@@ -46,6 +46,34 @@ const rachaMini=p=>{
   const s=G._fz?.(),i=s?.pl?.indexOf(p)??-1;
   return i>=0?G.FZ_CARACTER?.leer?.(s,i)?.saldo||0:0;
 };
+// La segunda tira utiliza las mismas mallas desde seis ángulos/gestos.
+// Se decodifica una vez por actor de la mesa. Al faltar la tira o salir,
+// siempre queda el retrato clásico. No hay un segundo renderizador 3D.
+const tomasCortas=new Map();
+function prepararToma(aro,pj,quieto){
+  if(quieto||!tiras.has(pj)||window.localStorage?.kFzTomas==='0'||
+     typeof Image==='undefined'||typeof Image.prototype.decode!=='function')return;
+  let tira=tomasCortas.get(pj);
+  if(!tira){
+    const img=new Image();
+    img.src='img/fiesta/dialogo467/'+pj+'.webp';
+    tira={img,lista:false};
+    tomasCortas.set(pj,tira);
+    img.decode().then(()=>{tira.lista=img.naturalHeight>0&&img.naturalWidth===6*img.naturalHeight;},
+      ()=>{if(tomasCortas.get(pj)===tira)tomasCortas.delete(pj);});
+    if(tomasCortas.size>4)tomasCortas.delete(tomasCortas.keys().next().value);
+  }
+  aro.style.setProperty('--hoja','url("img/fiesta/dialogo467/'+pj+'.webp")');
+  return tira;
+}
+function tomaCorta(f,n){
+  if(!f?.tiraCorta?.lista)return;
+  const a=f.aro||f.ficha;
+  if(f.corte===n)return;
+  f.corte=n;
+  if(n==null)delete a.dataset.corte;
+  else a.dataset.corte=n;
+}
 G.FZ_MEDALLON=(img,pj,jugador)=>{
   if(!img||!tiras.has(pj)||window.localStorage?.kFzVida==='0')return;
   const quieto=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -56,8 +84,8 @@ G.FZ_MEDALLON=(img,pj,jugador)=>{
     const anterior=actual;
     actual=gesto;
     if(jugador)G._fz?.()?.st?.primerPlano?.propio(jugador,gesto);
-    if (jugador?.kind==='human' && (gesto==='pena'||gesto==='alegria'||gesto==='triunfo'))
-      K.VOZ?.jugada?.(pj,gesto!=='pena',rachaMini(jugador));
+    if (jugador?.kind==='human' && (gesto==='pena'||gesto==='alegria'||gesto==='triunfo'||gesto==='susto'))
+      K.VOZ?.jugada?.(pj,gesto!=='pena'&&gesto!=='susto',rachaMini(jugador),gesto);
     if(!lista)return;
     img.style.objectPosition=((estadosCara[gesto]||0)*20)+'% 50%';
     if(!quieto&&anterior&&gesto!=='reposo'&&gesto!=='atento'){
@@ -130,12 +158,48 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     foto.src='img/fiesta/gestos458/'+pj+'.webp';
     aro.append(foto);
     carta.append(aro);
-    const f={carta,aro,foto,pj,ritmo,resto:0,pendiente:0,proximo:1.85+i*.43+ritmo,pose:''};
+    const f={carta,aro,foto,pj,ritmo,tiraCorta:prepararToma(aro,pj,quieto),resto:0,pendiente:0,proximo:1.85+i*.43+ritmo,pose:''};
     pose(f,'reposo');
     return f;
   });
   if(!elenco.some(Boolean))return;
   let reloj=0;
+  // Los interlocutores se miran, después toman la palabra por turnos.
+  // El altavoz manda si hay voz. En silencio conservan la misma conversación.
+  let dialogo;
+  function soltarDialogo(){
+    if(!dialogo)return;
+    for(const f of [dialogo.a,dialogo.b]){
+      tomaCorta(f,null);
+      delete f.aro.dataset.habla;
+    }
+    dialogo=null;
+  }
+  function dialogar(dt){
+    const d=dialogo;
+    d.t+=dt;
+    if(d.t>1.68||window.kPause?.paused||st.free)return soltarDialogo();
+    const linea=K.VOZ?.intervencion?.();
+    const voz=(linea?.evento==='gesto'||linea?.evento==='visita') && (linea.k===d.a.pj||linea.k===d.b.pj);
+    const replica=voz?linea.k===d.b.pj:d.t>=d.relevo;
+    const activo=replica?d.b:d.a,oyente=replica?d.a:d.b;
+    const impulso=voz?K.VOZ.inflexionFrase?.(linea)||0:0;
+    const inicio=replica?d.relevo:.055;
+    const abre=voz?impulso>.23:d.t>=inicio&&d.t<inicio+.34;
+    if(abre)d.hasta=d.t+.10;
+    const toma=d.t<d.hasta||abre;
+    if(d.actual!==activo||d.pulso!==toma){
+      d.actual=activo;d.pulso=toma;
+      delete oyente.aro.dataset.habla;
+      if(toma)activo.aro.dataset.habla='si';
+      else delete activo.aro.dataset.habla;
+    }
+    // En la réplica el primero acusa recibo y ambos vuelven a su pose.
+    const cierre=d.t>1.22&&!voz;
+    tomaCorta(oyente,cierre?null:replica&&d.t>.91?'alivio':oyente===d.a?d.miraA:d.miraB);
+    tomaCorta(activo,cierre?null:toma?(d.reto?'esfuerzo':replica?'alivio':'asombro'):
+      activo===d.a?d.miraA:d.miraB);
+  }
   function pose(f,n){
     if(f.pose===n)return;
     f.pose=n;
@@ -161,7 +225,12 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     if(quieto||G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead||s.fastCpu||
         st.free||window.kPause?.paused||i===j)return;
     const a=elenco[i],b=elenco[j];
-    if(!a||!b||a.resto||b.resto||a.pendiente||b.pendiente)return;
+    if(!a||!b)return;
+    // Una llegada puede coincidir con los últimos décimos del anuncio
+    // de avance. No debe borrar un premio ni la reacción a un revés.
+    const llegada=tipo==='llegada';
+    if(a.resto&&!(llegada&&a.tipo==='avanza')||b.resto||a.pendiente||b.pendiente)return;
+    if(llegada&&a.tipo==='avanza')a.tipo=null;
     const reto=tipo==='desafio'||tipo==='revancha',apoyo=tipo==='apoyo'||tipo==='firme';
     // Una llamada y una respuesta, jamás una derrota o un premio ficticios.
     a.resto=1.76;a.cambio=1.38;a.segunda='atento';a.principal=reto?'atento':'alegria';
@@ -172,6 +241,10 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     b.eco=apoyo||reto?'atento':'alegria';
     b.respuesta=apoyo||reto?'alegria':'atento';
     mirar(i,j);mirar(j,i);
+    soltarDialogo();
+    const derecha=(i%2===(j%2))?i<j:i%2===0;
+    dialogo={a,b,t:0,hasta:0,relevo:llegada?.43:.59,reto,miraA:derecha?'derecha':'izquierda',miraB:derecha?'izquierda':'derecha'};
+    dialogar(0);
   }
   function marcar(i,tipo,vecino=-1){
     const f=elenco[i];
@@ -185,6 +258,8 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     const principal=mala?'pena':atento?'atento':grande?'triunfo':'alegria';
     const duracion=listo?1.24:turno?1.66:grande?2.72:mala?2.36:2.08;
     if(f.tipo===tipo&&f.resto>duracion-.65)return;
+    if(dialogo&&(f===dialogo.a||f===dialogo.b))soltarDialogo();
+    tomaCorta(f,null);
     f.tipo=tipo;f.resto=duracion;f.pendiente=0;f.vistazo=0;
     f.respuesta=null;soltarMirada(f);
     if(!quieto&&(grande||mala||tipo==='gana'||tipo==='objeto'))f.aro.dataset.primer='si';
@@ -214,12 +289,19 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
     otro.eco=mala?'susto':grande?'alegria':'atento';
   }
   function retratoTick(t,dt){
-    if(G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead)return;
+    if(G.FZ_CURM||st.s!==s.board||st.neo||st.panelPodio||st.dead)return soltarDialogo();
     reloj+=dt;
+    if(dialogo)dialogar(dt);
     for(const f of elenco){
       if(!f)continue;
       if(f.resto>0){
         f.resto=Math.max(0,f.resto-dt);
+        if(f.tipo&&!quieto){
+          const baja=f.tipo==='corto'||f.tipo==='pierde';
+          const sube=f.tipo==='pleno'||f.tipo==='sello'||f.tipo==='victoria';
+          tomaCorta(f,baja&&f.resto<=1.58&&f.resto>1.12?'cierra':
+            sube&&f.resto<=.89&&f.resto>.36?'alivio':f.tipo==='prepara'&&f.resto>.80?'esfuerzo':null);
+        }
         if(!f.resto){
           pose(f,'reposo');f.tipo=null;soltarMirada(f);
           delete f.aro.dataset.primer;
@@ -241,6 +323,7 @@ G.FZ_ROSTROS_MESA=(s,caja)=>{
   }
   function soltar(){
     if(st.rostrosMesa!==api)return;
+    soltarDialogo();
     const k=st.upd.indexOf(retratoTick);
     if(k>=0)st.upd.splice(k,1);
     for(const f of elenco)if(f){
@@ -284,7 +367,7 @@ const primerPlano=(st,pl)=>{
     ficha.style.setProperty('--ritmo',Math.round(790*ritmo)+'ms');
     ficha.className='fz-reaccion';
     const inicial=desafia||saldo<=-2?'atento':saldo>=2||matiz==='alianza'?'alegria':'reposo';
-    const f={p,pj,img,ficha,plaza,desafia,humano:p.kind==='human',base:'reposo',tiempo:0,espera:0,saldo,
+    const f={p,pj,img,ficha,plaza,tiraCorta:prepararToma(ficha,pj,quieto),desafia,humano:p.kind==='human',base:'reposo',tiempo:0,espera:0,saldo,
       fase:'',inicial,proximo:1.4+ritmo+i*.37,ritmo};
     if(tiras.has(pj)){
       img.alt='';
@@ -326,9 +409,10 @@ const primerPlano=(st,pl)=>{
   function acento(i,n,puntual=false){
     const f=fichas[i];
     if(!f||!Object.hasOwn(estadosCara,n))return;
+    if(f.secundario&&n!=='reposo'){f.secundario=0;tomaCorta(f,null);}
     if(n==='atento'||n==='reposo'){
       if(puntual){
-        if(!f.tiempo&&n==='atento'){f.vistazo=0;posar(f,n);f.tiempo=.68;}
+        if(!f.tiempo&&n==='atento'){f.vistazo=0;posar(f,n);f.tiempo=.68;f.pasado=0;}
         return;
       }
       f.base=n;
@@ -338,7 +422,18 @@ const primerPlano=(st,pl)=>{
     // No encadenar una sacudida por cada fotograma de una barra creciente.
     if(f.espera>0 && (f.ultimo===n || f.espera>.54&&n!=='triunfo'))return;
     f.ultimo=n;f.espera=.83;
-    f.tiempo=n==='triunfo'?1.96:n==='susto'?1.10:1.55;
+    f.secundario=0;f.pasado=0;
+    tomaCorta(f,null);
+    if(!quieto){
+      // El compañero más cercano mira la acción. El rival no celebra
+      // un punto ajeno. Ninguna reacción interrumpe la de su propia jugada.
+      const otro=fichas[i%2===0?i+1:i-1];
+      if(otro&&!otro.tiempo&&otro.base==='reposo'){
+        otro.secundario=.86;
+        otro.ladoMirada=i%2===0?'izquierda':'derecha';
+      }
+    }
+    f.tiempo=n==='triunfo'?2.04:n==='susto'?1.40:1.89;
     const gesto=n==='alegria'&&f.saldo<=-2?'triunfo':n;
     const u=f.actor?.userData;
     if(u){
@@ -359,6 +454,16 @@ const primerPlano=(st,pl)=>{
     for(const f of fichas){
       if(f.espera>0)f.espera=Math.max(0,f.espera-dt);
       if(f.tiempo>0){
+        if(!quieto){
+          f.pasado+=dt;
+          const t=f.pasado;
+          let corte=null;
+          if(f.fase==='pena'&&t>.45&&t<1.03)corte='cierra';
+          if(f.fase==='susto'&&t>.48&&t<1.12)corte='asombro';
+          if(f.fase==='alegria'&&t>.65&&t<1.27)corte='alivio';
+          if(f.fase==='triunfo'&&t<.20)corte='asombro';
+          tomaCorta(f,corte);
+        }
         const antes=f.tiempo;
         f.tiempo=Math.max(0,f.tiempo-dt);
         if(!quieto&&antes>.47&&f.tiempo<=.47){
@@ -366,9 +471,13 @@ const primerPlano=(st,pl)=>{
           if(f.fase==='pena'&&f.saldo<=-2)posar(f,'atento');
         }
         if(!f.tiempo){
+          tomaCorta(f,null);
           if(foco===f)fila.classList.remove('hablando');
           posar(f,f.base);
         }
+      }else if(f.secundario){
+        f.secundario=Math.max(0,f.secundario-dt);
+        tomaCorta(f,f.secundario&&f.secundario<.70&&f.base==='reposo'?f.ladoMirada:null);
       }else if(reloj>.85){
         // Un vistazo breve, a distinto ritmo, si el juego está en calma.
         if(!quieto && reloj>=f.proximo){
@@ -432,8 +541,8 @@ G.FZ_GRADERIA=(st,juego,pl)=>{
     f.gesto=gesto;
     if(!quieto && gesto!=='reposo' && gesto!=='atento') f.pulso=.36;
     f.cambiar?.(gesto);
-    if (f.humano && (gesto==='triunfo'||gesto==='alegria'||gesto==='pena'))
-      K.VOZ?.jugada?.(f.pj,gesto!=='pena',rachaMini(f.jugador));
+    if (f.humano && (gesto==='triunfo'||gesto==='alegria'||gesto==='pena'||gesto==='susto'))
+      K.VOZ?.jugada?.(f.pj,gesto!=='pena'&&gesto!=='susto',rachaMini(f.jugador),gesto);
   }
   // Separar el estado sostenido (p. ej. esperar el golpe) de un acierto
   // puntual. Al terminar el acento vuelve al estado más reciente.

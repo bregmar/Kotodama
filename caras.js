@@ -1177,6 +1177,29 @@
     geisha:[.57,.72], samurai:[.49,.13], zumian:[.44,.55], raijin:[.33,.49],
     fenix:[.46,.83], grulla:[.62,.19], tengu:[.43,.75]
   };
+  // Articular una frase con la mirada y las mejillas. Cada modelo tiene
+  // un acento propio que se sostiene después de la consonante. El desfase
+  // es temporal, no depende del número de fotogramas de la pantalla.
+  function hablarConOjos(id){
+    const firma=miradaViva[id];
+    if(!firma)return null;
+    const [velocidad,tono,detalle,cierre]=firma;
+    const gesto={asombro:0,sonrisa:0,ceja:0,alto:0,luz:0};
+    let presion=0,cola=0,atencion=0;
+    return (dt,vocal,aire,acento,labio,escucha)=>{
+      const fuente=Math.min(1,vocal*(1-.45*aire)+acento*.62);
+      presion+=(fuente-presion)*(1-Math.exp(-dt*velocidad*(fuente>presion?21:6)));
+      cola+=(presion-cola)*(1-Math.exp(-dt*6.8*velocidad));
+      atencion+=(escucha-atencion)*(1-Math.exp(-dt*(escucha>atencion?11:5)));
+      const inicio=Math.max(0,presion-cola), cede=Math.max(0,cola-presion);
+      gesto.asombro=detalle*(.38*inicio+.18*presion+.26*atencion);
+      gesto.sonrisa=tono*(.21*cola+.29*cede+.15*atencion)*(1-.69*labio);
+      gesto.ceja=cierre*(.38*cede+.28*atencion)*(1-inicio);
+      gesto.alto=.058*detalle*inicio-.054*tono*cede+.028*atencion;
+      gesto.luz=.53*presion+.36*atencion;
+      return gesto;
+    };
+  }
   function matizar(id,semilla) {
     const perfil=miradaViva[id];
     if(!perfil)return null;
@@ -1394,6 +1417,7 @@
       let vibrisas=null;
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
+      const dialogar=dinamica && localStorage.kFzFirmas!=='0' && hablarConOjos(voice);
       const sentir=dinamica && localStorage.kFzFirmas!=='0' && matizar(voice,born + root.id);
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       // Puntos locales medidos, no posiciones fijas en pantalla. La gota
@@ -1987,6 +2011,24 @@
             frase.tono+=(energia-frase.tono)*(1-Math.exp(-dt*(energia>frase.tono?16:5)));
             frase.acento+=(acento-frase.acento)*(1-Math.exp(-dt*(acento>frase.acento?24:7)));
             frase.eco+=(frase.tono-frase.eco)*(1-Math.exp(-dt*10));
+          }
+          if(suave&&dialogar){
+            // El oyente responde una vez a la frase. Un premio, un golpe o
+            // un gesto de derrota explícito tienen prioridad sobre el eco.
+            const habla=opening!=null, oye=mirada?.escucha&&mirada.respuesta||0;
+            const eco=dialogar(dt,opening||0,habla?diccion.aire:0,habla?diccion.acento:0,
+              habla?diccion.redondeo:0,habla?0:oye);
+            if(!reto&&!pausa&&!dado&&!recibo?.pena&&!saludo?.consuelo&&
+              (neutral||cur==='happy'||cur==='win'||cur==='ilusion')){
+              const pena=mirada?.escucha==='pierde'||mirada?.escucha==='auch'||mirada?.escucha==='enojo';
+              reflejo=Math.max(reflejo,eco.luz);
+              alturaVista+=eco.alto;
+              if(!CL){
+                if(!pena)WT[4]=Math.max(WT[4],eco.asombro);
+                WT[0]=Math.max(WT[0],eco.ceja*(1-Math.min(1,WT[4])));
+              }
+              if(d.mouth&&!pena)WT[5]=Math.max(WT[5],eco.sonrisa);
+            }
           }
           const release = now - lastSound;
           if (opening == null && release < 350 && d.mouth) WT[jaw] *= sm(100, 350, release);

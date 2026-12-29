@@ -1711,3 +1711,82 @@ body:has(#kmdmap.fm-activo) > .gp-h-b{display:none}
 @media(min-width:960px){
   .ktv-on #fzov:not(.fp-viaje) #fzhud .fz-pc.fz-con-rostro{width:clamp(232px,calc(35 * var(--tv-u)),430px);--photo:clamp(46px,calc(6.8 * var(--tv-u)),80px)}
 }
+
+/* Primeros planos de Fiesta. El encuadre alternativo ocupa la misma
+   caja que la foto. No modifica la recogida de puntos ni el tacto. */
+#fzov :is(.fz-busto,.fz-reaccion)[data-corte]::before{
+  content:"";position:absolute;left:-8%;bottom:0;width:116%;height:116%;
+  border-radius:17% 17% 50% 50% / 14% 14% 44% 44%;
+  background-image:var(--hoja);background-size:600% 100%;
+  background-position:var(--toma,0%) center;background-repeat:no-repeat;
+  transform-origin:50% 79%;pointer-events:none;
+}
+#fzov #fzhud .fz-busto[data-corte] img,
+#fzov .fz-reaccion[data-corte] img{visibility:hidden}
+#fzov #fzhud .fz-busto[data-corte]::after,
+#fzov .fz-reaccion[data-corte]::after{display:none}
+#fzov [data-corte=derecha]{--toma:0%}
+#fzov [data-corte=izquierda]{--toma:20%}
+#fzov [data-corte=asombro]{--toma:40%}
+#fzov [data-corte=alivio]{--toma:60%}
+#fzov [data-corte=esfuerzo]{--toma:80%}
+#fzov [data-corte=cierra]{--toma:100%}
+#fzov #fzhud .fz-con-rostro .fz-busto[data-habla]{
+  --cerca:1.11;box-shadow:0 0 0 2px #fff9d1,0 0 0 4px #eaa430,0 2px 2px 5px #462640;
+}
+#fzov #fzhud .fz-con-rostro .fz-busto[data-habla]::after{
+  content:"";display:block;position:absolute;right:-10%;top:-7%;width:29%;height:34%;
+  background:#fff7c6;filter:drop-shadow(0 1px 0 #6c391f);
+  clip-path:polygon(0 60%,14% 0,31% 5%,11% 63%,72% 10%,88% 30%,24% 78%,98% 62%,100% 84%,21% 90%);
+}
+@media(prefers-reduced-motion:no-preference){
+  #fzov :is(.fz-busto,.fz-reaccion)[data-corte]::before{animation:fzRespiraCorto .32s ease-out}
+  #fzov :is(.fz-busto,.fz-reaccion)[data-corte=cierra]::before{animation:fzAsienteCorto .47s ease-in-out}
+  #fzov .fz-plano .fz-reaccion{transition:scale .18s ease-out}
+  #fzov .fz-plano.hablando:not(.con-cifras) .fz-reaccion.actua{scale:1.14;z-index:1;transform-origin:50% 10%}
+}
+@keyframes fzRespiraCorto{0%{transform:translateY(2%)}46%{transform:translateY(-3%) rotate(var(--vuelta))}}
+@keyframes fzAsienteCorto{38%{transform:translateY(4%) rotate(var(--lado))}78%{transform:translateY(2%) rotate(var(--vuelta))}}
+@media(min-width:840px){
+  #fzov .fz-top>.fz-plano{gap:clamp(14px,1.8vw,24px);height:46px;padding-top:2px}
+  #fzov .fz-plano.hablando:not(.con-cifras) .fz-reaccion.actua{scale:1.07}
+  #fzov .fz-plano .fz-reaccion small{bottom:2px}
+  #fzov .fz-plano .fz-reaccion{flex-basis:46px}
+}
+@media(max-width:630px){
+  /* Las cuatro caras conservan su plaza también cuando una reacciona.
+     Si falta ancho, se quita el bocadillo, nunca el tanteo. */
+  #fzov .fz-top>.fz-plano:not(.con-cifras){gap:clamp(5px,2vw,10px);padding-inline:5px}
+  #fzov .fz-plano:not(.con-cifras) .fz-reaccion:not(.actua){display:block;flex:0 1 36px}
+  #fzov .fz-plano.hablando:not(.con-cifras) .fz-reaccion:not(.actua){display:block}
+  #fzov .fz-plano:not(.con-cifras) .fz-reaccion.actua{flex:0 1 43px}
+}
+@media(max-width:475px){
+  #fzov .fz-plano.hablando:not(.con-cifras) .fz-globo{display:none}
+  #fzov .fz-plano:not(.con-cifras) .fz-reaccion:not(.actua) small{display:block;font-size:9px;left:-2px;bottom:-4px}
+}
+@media(max-width:381px){
+  #fzov .fz-plano.con-cifras .fz-reaccion[data-corte]::before{left:0;width:18px;height:18px}
+}
+@media(max-width:359px){
+  #fzov .fz-plano.con-cifras .fz-reaccion[data-corte]::before{display:none}
+}
+@media(max-width:430px){
+  /* En la app hay hasta cuatro controles a la derecha. Conservan 44 px. */
+  #fzov .fz-top:has(>.fz-plano){padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));gap:4px}
+  #fzov .fz-top:has(>.fz-plano) .fz-tr{gap:2px}
+  #fzov .fz-top>.fz-plano:not(.con-cifras){gap:5px;padding-inline:6px}
+}
+@media(max-width:365px){
+  /* En 320 px se aprovechan los 44 px de altura en dos filas. */
+  #fzov .fz-top>.fz-plano:not(.con-cifras):has(.fz-reaccion:nth-child(3)){
+    display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:20px 20px;
+    gap:5px 1px;padding-inline:2px;
+  }
+  #fzov .fz-plano:not(.con-cifras):has(.fz-reaccion:nth-child(3)) .fz-reaccion{
+    width:19px;justify-self:start;
+  }
+  #fzov .fz-plano:not(.con-cifras):has(.fz-reaccion:nth-child(3)) .fz-reaccion small{
+    padding:0 1px;font-size:9px;bottom:2px;left:19px
+  }
+}
