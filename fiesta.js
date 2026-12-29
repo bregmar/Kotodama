@@ -1409,6 +1409,7 @@ class Stage {
   constructor(host, rescate = false) {
     this.movil = movilFiesta();
     this.rescate = rescate;
+    this.ahorro = rescate;
     this.agrupar = !!T().ShaderMaterial;
     try { if (localStorage.kFzLotes === '0') this.agrupar = false; } catch (_) {}
     const TH = T(); this.host = host; this.dead = false; this.tw = []; this.fx = []; this.upd = [];
@@ -1434,7 +1435,7 @@ class Stage {
     this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.s.userData.kUp = null; upTrack = null; this.resize(); requestAnimationFrame(this.loop);
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
-    s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.rescate ? 1024 : this.movil ? 1536 : 2048);
+    s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.setScalar(this.rescate || this.ahorro ? 1024 : this.movil ? 1536 : 2048);
     // FX.mood puede tomar el control de s.userData.sun. Guardar la referencia
     // sin prolongar la vida de las escenas ni añadir luces durante la partida.
     (this.soles || (this.soles = new WeakMap())).set(s, sun);
@@ -1484,16 +1485,45 @@ class Stage {
   }
   // Comparar sólo vueltas al mismo tablero, nunca un minijuego con otro.
   // Los contadores de Three indican objetos, no bytes libres en iOS.
+  // Sólo en una frontera segura. No se destruye la escena ni se cambia
+  // la resolución mientras el jugador está controlando un minijuego.
+  aligerar(motivo) {
+    if(this.dead||this.ahorro||this.render2||this.panelPodio?.isConnected)return false;
+    this.ahorro=true;
+    this.motivo=motivo;
+    this.lk?.reposo?.();
+    this.r.renderLists?.dispose();
+    this.postal=null;
+    this.toma?.soltar?.();this.toma=null;
+    if(typeof G!=='undefined')G.FZ_ALBUM?.soltar?.(this);
+    this.cerrarRetratos();
+    // La sombra se reutiliza al pasar al minijuego. Ajustar los dos
+    // destinos a la vez impide volver a reservar 2048² cada ronda.
+    const sol=this.soles?.get(this.s);
+    if(sol?.shadow?.mapSize?.x>1024){
+      sol.shadow.mapSize.setScalar(1024);
+      sol.shadow.map?.dispose();sol.shadow.map=null;
+      sol.shadow.needsUpdate=true;
+    }
+    this.resize();
+    return true;
+  }
   margen(s, fase) {
     if (this.dead || !this.movil || !this.r?.info?.memory || s?.test || !s?.round) return;
     try {
       if (localStorage.kFzMargen==='0') return;
       const {geometries:g=0,textures:t=0}=this.r.info.memory;
-      const actual={r:s.round,fase,g,t,px:this.r.domElement.width*this.r.domElement.height};
+      const actual={r:s.round,fase,g,t,ms:this.rendimiento?.ms||0,px:this.r.domElement.width*this.r.domElement.height};
       const historia=this.muestras ||= [];
       if (historia.at(-1)?.fase===fase && historia.at(-1).r===actual.r) return;
       historia.push(actual);
       if(historia.length>12)historia.shift();
+      if(this.s===s.board && !this.retiros.size && !this.render2) {
+        // Tras volver de una prueba no esperar hasta otra ronda para
+        // responder a una pérdida de contexto o a una caída sostenida.
+        if(this.recuperado||this.rendimiento?.lentas>=3)
+          this.aligerar(this.recuperado?'imagen':'ritmo');
+      }
       if (fase==='tablero' && this.s===s.board && !this.retiros.size && !this.render2) {
         const base=this.baseTablero ||= actual;
         // Una sola visita con flores o adornos de temporada no es una fuga.
@@ -1501,17 +1531,26 @@ class Stage {
         this.subidas=crece?(this.subidas||0)+1:0;
         this.lentas=this.lk?.bajoPresion?.()?(this.lentas||0)+1:0;
         if(!this.ahorro && (this.subidas>=2 || this.lentas>=3 || this.rescate || this.recuperado)){
-          this.ahorro=true;
-          this.lk?.reposo?.();
-          this.r.renderLists?.dispose();
-          this.postal=null;
-          this.cerrarRetratos();
-          this.resize();
+          this.aligerar(this.subidas>=2?'recursos':'ritmo');
         }
       }
       // Una entrada local de tamaño fijo, sin texto, identificadores ni perfiles.
       localStorage.kFzMargenUltimo=JSON.stringify({bi:s.bi,ahorro:!!this.ahorro,historia});
     } catch (_) { /* Incluso sin espacio para el diagnóstico se puede jugar. */ }
+  }
+  cadencia(now) {
+    const z=this.rendimiento ||= {ultimo:0,suma:0,n:0,lentas:0,ms:0};
+    const dt=now-z.ultimo;z.ultimo=now;
+    // Una suspensión, el cambio de escena y las pausas invalidan el lote.
+    if(dt<=0||dt>200||z.escena!==this.s||this.render2||this.panelPodio?.isConnected||
+       this.retoFiesta?.isConnected||document.hidden||window.kPause?.paused){
+      z.escena=this.s;z.suma=z.n=z.lentas=0;return;
+    }
+    z.suma+=dt;
+    if(++z.n<48)return;
+    z.ms=Math.round(z.suma/z.n);
+    z.lentas=z.ms>=39?Math.min(3,z.lentas+1):0;
+    z.suma=z.n=0;
   }
   cerrarRetratos() {
     const r = this.podio?.r;
@@ -1641,7 +1680,7 @@ class Stage {
       return true;
     } });
   }
-  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
+  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); if(this.movil&&!this.ahorro)this.cadencia(now); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
     // Las animaciones creadas dentro de un gesto se estrenan en el siguiente
     // cuadro. Reemplazar la cola con filter perdía tanto el gesto como su promesa.
     const hasta = this.tw.length;
@@ -3541,12 +3580,13 @@ const useItem = async (i) => {
     if (oferta) {
       const meta = feedB() ? 'Galletas' : 'Sello';
       detalle = `<div class="fz-reparto"><b><i class="fzq-coin"></i> ${p.f} fichas</b><span>${meta} · ${oferta.guardar}</span></div>`;
+      if(oferta.enlace) detalle += '<small>Ganaste un minijuego. Hoy el envío es gratis.</small>';
       if(oferta.pase) detalle += '<small>Ganaste un minijuego. Tienes un descuento de un solo uso.</small>';
       for(const o of ofertas) {
-        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>Te quedan ${o.quedan} fichas</small>`);
+        opciones.push(`<span class="fz-doble">${G.FZ_ICO('dado'+o.nd,'sm')} Tirar ${nombreDado(o)} · ${o.coste} fichas</span><small>De ${o.nd} a ${6*o.nd} pasos · Te quedan ${o.quedan}</small>`);
       }
     }
-    const titulo = oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?';
+    const titulo = oferta?.enlace || (oferta?.pase ? 'Pase de remontada' : oferta ? 'Reparto de Tanuki' : '¿Cómo quieres jugar?');
     const r = await ask(`<h3>${titulo}</h3>${detalle}`,
       [oferta?'Tirar un dado · Gratis':'Tirar un dado<small>Guarda tus artículos para después</small>', ...opciones], [], 'fz-bolsa');
     if (!r || S !== partida) return 1;
@@ -3562,8 +3602,9 @@ const useItem = async (i) => {
     p.f -= comprar.coste;
     p.sx.spent += comprar.coste;
     if(comprar.pase) p.paseUsado=true;
+    if(comprar.enlace) p.enlaceUsado=true;
     hud(); sfx.coin(2);
-    if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.pase?'Pase de remontada':'Reparto de Tanuki'} · −${comprar.coste} fichas</small>`, 1100, 'nb');
+    if (!human(i)) await banner(`<b>${esc(p.name)} tira ${nombreDado(comprar)}</b><small>${comprar.enlace||(comprar.pase?'Pase de remontada':'Reparto de Tanuki')} · −${comprar.coste} fichas</small>`, 1100, 'nb');
     return comprar.nd;
   }
   if (!human(i)) {
@@ -4278,7 +4319,7 @@ const play = async () => {
     S.premiosFin = R.premiosFin;
     return ceremonia();
   }
-  if (R) { S.pl.forEach(p => act(p.obj, 'wave', 3)); await banner(`<b>¡Seguimos la fiesta!</b><small>Ronda ${R.round} de ${S.rounds} · ${S.st.rescate ? 'Modo ligero tras la interrupción' : 'continúa donde se quedó'}</small>`, 2200); }
+  if (R) { S.pl.forEach(p => act(p.obj, 'wave', 3)); await banner(`<b>¡Seguimos la fiesta!</b><small>Ronda ${R.round} de ${S.rounds} · ${S.st.rescate ? 'Modo ligero' : 'continúa donde se quedó'}</small>`, 2200); }
   else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone()); RT && RT.tourMark(S);
     if (S && G.FZ_ECONOMIA.expreso(S)) {
       hud();
@@ -5203,6 +5244,7 @@ G.FZ_VISTA_MAPA = (bi) => G.FZ_BOARDS[bi]?.map || `img/fiesta/maps/${bi}.webp`;
 // partida guardada (guardado.js): solo datos simples de cada jugador; los sellos de casilla se vuelven a poner después
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
 const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: x?.siguiente ?? s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
+  ligero:s.st?.ahorro||undefined,
   album:s.album && JSON.parse(JSON.stringify(s.album)),
   premiosFin: x?.ph === 'podio' ? s.premiosFin : undefined,
   bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
@@ -5216,7 +5258,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null, rec = null
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx" aria-label="Salir">×</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">${hudIcon('spark')}</button> <button class="pz-x" id="fzm" aria-label="Música">${hudIcon('music')}</button></span></div><button class="fz-rc" id="fzrc" hidden>Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
-  let st; try { st = new Stage($('#fzst'), !!rec && !!K.partidas?.interrumpida?.(rec) && localStorage.kFzMargen !== '0'); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
+  let st; try { st = new Stage($('#fzst'), !!res?.ligero || (!!rec && !!K.partidas?.interrumpida?.(rec) && localStorage.kFzMargen !== '0')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
   S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; st.calm = () => S && S.st === st && st.s === S.board && !G.FZ_CURM && !st.render2; buildBoard(st, S); try { const c0 = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length || 1); st.look(c0, 34, 26); st.camP.copy(st.camT); st.camAt.copy(c0); } catch (e) { } /* mientras cargan los personajes, la cámara mira el mapa desde arriba (antes se iba al centro y atravesaba techos y personajes) */ try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); try { G.FZ_MARCAS && G.FZ_MARCAS(st, S); } catch (e) { console.warn('marcas', e); } G.FZ_MECA && G.FZ_MECA.setup(st, S); try { G.FZ_HOJU && G.FZ_HOJU.setup(st, S); } catch (e) { console.warn('hoju', e); } try { S.lobby = !test && G.FZ_SALIDA ? G.FZ_SALIDA.build(st, S, S.pl.map((p, i) => COLS[i])) : null; } catch (e) { console.warn('salida', e); S.lobby = null; } try { G.FZ_CESPED && G.FZ_CESPED(st, S); } catch (e) { console.warn('cesped', e); } if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt); if (res) fzRestore(res); S.pl.forEach(p => { p.out = S.lobby && (res ? p.out && p.pos === S.startAt : 1) ? 1 : 0; });
   K.partidas?.inicio?.('fz', S, rec);
   for (const [i, p] of S.pl.entries()) {

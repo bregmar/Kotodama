@@ -143,6 +143,8 @@
     // La sala es desplazable. Las tarjetas fuera del recorte siguen siendo elegibles.
     const sala = document.querySelector('.fz-testov .fz-test');
     if (!sheet && sala && topLayer() === sala) return $$('button:not(:disabled):not(#fztx)', sala).filter(visible);
+    const taller = document.querySelector('.k-vestir .modal');
+    if (!sheet && taller && topLayer() === taller) return $$('button:not(:disabled)', taller).filter(visible);
     return $$(SEL).filter(el => {
       if (sheet && !sheet.contains(el)) return false;
       if (el.closest('[inert]') || el.matches('.kh-art, [aria-disabled="true"]')) return false;
@@ -219,6 +221,21 @@
     }
     const panel = focus.closest('.fz-el');
     if (panel && !pool) return setupMove(panel, dx, dy, all);
+    // El botón Volver está fijo, aunque por debajo aún haya trajes.
+    // Saltar las filas bloqueadas y conservar columna tras el desplazamiento.
+    if (!pool && focus.closest('.k-vestir')) {
+      const prendas = all.filter(el => el.hasAttribute('data-prenda'));
+      const i = prendas.indexOf(focus);
+      if (i < 0) return dy < 0 && setFocus(prendas[prendas.length - 1]);
+      if (dx) return setFocus(prendas[i + dx] || focus);
+      if (!dy) return;
+      const cols = getComputedStyle(focus.parentElement).gridTemplateColumns.split(' ').length;
+      const row = b => Math.floor(+b.dataset.prenda / cols);
+      const next = (dy > 0 ? prendas : prendas.slice().reverse()).find(b => dy * (row(b) - row(focus)) > 0);
+      if (!next) return dy > 0 && setFocus(all.find(el => el.id === 'bk'));
+      const same = prendas.find(b => row(b) === row(next) && b.dataset.prenda % cols === focus.dataset.prenda % cols);
+      return setFocus(same || next);
+    }
     if (focus.closest('.fz-test')) {
       const tabs = all.filter(el => el.hasAttribute('data-ft'));
       const cards = all.filter(el => el.hasAttribute('data-tk'));

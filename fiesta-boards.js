@@ -160,6 +160,15 @@ G.FZ_ECONOMIA = {
     if (p.f < Math.max(40, guardar+coste)) return null;
     return {coste, guardar, quedan:p.f-coste};
   },
+  // Tramos largos. El último tren y la senda del ciervo aceptan una
+  // entrega opcional adicional tras ganar. Se conserva el dinero del
+  // próximo objetivo incluso si ya se llevan galletas. Nada se cobra solo.
+  enlace(s,p){
+    const id=G.FZ_BOARDS[s.bi]?.id;
+    if(!['nara','shibuya'].includes(id)||!p.sx?.mini1||p.enlaceUsado||
+       s.round!==s.rounds-3||p.f<Math.max(37,precio(s)+G.FZ_ITEMS.dado2.cost))return;
+    return id==='nara'?'Senda del ciervo':'Tren de enlace';
+  },
   // El pase de remontada cuesta cuatro fichas. Solo se ofrece en dos
   // turnos y se consume una vez, al confirmar. Haber ganado un minijuego
   // y seguir por detrás en sellos importa más que ser último por una ficha.
@@ -176,6 +185,12 @@ G.FZ_ECONOMIA = {
     // también la entrega y nunca deja sin fichas para el objetivo.
     const coste=G.FZ_ITEMS.dado3.cost+2;
     if(envio && p.f>=Math.max(50,guardar+coste)) lista.push({nd:3,coste,quedan:p.f-coste,guardar});
+    const nombre=!lista.length&&this.enlace(s,p);
+    if(nombre){
+      const doble=G.FZ_ITEMS.dado2.cost,triple=G.FZ_ITEMS.dado3.cost;
+      lista.push({nd:2,coste:doble,quedan:p.f-doble,guardar,enlace:nombre});
+      if(p.f>=guardar+triple)lista.push({nd:3,coste:triple,quedan:p.f-triple,guardar,enlace:nombre});
+    }
     return lista;
   },
   // Una ayuda nunca paga más de lo que falta para la próxima compra.

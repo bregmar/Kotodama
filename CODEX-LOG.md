@@ -1,10 +1,28 @@
 # Registro de Codex
 
+## 2026-12-29 · [PR #893](https://github.com/bregmar/Kotodama/pull/893) · Publicación de Fiesta 2.49 (v453)
+
+Integra los PR #885 a #892. Estabilidad, expresiones de diálogo, voces, encuentros y vestuario, finales, viajes, guardianes y saldos, 74 demostraciones y ajuste de seis variantes. Hay 179 capturas y muestras de antes y después. Se sincronizan sw.js y version.json.
+
+Pasaron las 126 pruebas de Fiesta, 25 ciclos de escenas con WebGL y, en una prueba preliminar independiente, 100 turnos acelerados de Kinkaku-ji con audio y entradas simuladas. En Chromium se comprobó el cambio desde v452 con 32 archivos sin red, reproducción de audio en dos idiomas, datos locales de prueba, caché de medios y arranque en tres tamaños. Pendiente validar con familias en iPhone e iPad físicos con mando y tacto.
+
+## 2026-12-28 · [PR #889](https://github.com/bregmar/Kotodama/pull/889) · Fiesta · Hacer útiles las fichas sobrantes de Nara y Shibuya
+
+A tres rondas del final, una victoria previa permite comprar una tirada doble o triple sin recargo de entrega. El dado gratis sigue primero y la compra conserva la reserva del objetivo. La decisión muestra el rango de pasos y el saldo. Menú compacto para teléfonos en horizontal.
+
+Pruebas de inventario, cancelación y reserva. En el modelo de herramientas, 500 partidas por mapa y duración, aceptando las ofertas y con las mismas semillas, el porcentaje de saldos finales de 40 o más en 25 rondas baja del 15,03 % al 13,30 % en el conjunto de los diez mapas. El simulador omite poderes y duelos. Se comparó el menú de Shibuya en tres tamaños. Queda medir en partidas humanas cuántos jugadores prefieren gastar, ahorrar o perseguir un sello.
+
 ## 2026-12-28 · [PR #884](https://github.com/bregmar/Kotodama/pull/884) · Publicación de Kotodama 2.48 (v452) · Fiesta
 
 Integra #877 a #883 con 123 capturas y una muestra de voz. Hay nuevas rutas y fiestas regionales, conversaciones y celebraciones en pareja, vestuario, materiales y comparsas, 74 minijuegos con edición especial, rivalidades, álbum y un modo ligero que se activa cuando la carga se mantiene alta entre rondas.
 
 Pasaron las 120 pruebas de Fiesta y la actualización local desde v451. Se conservaron los datos de prueba y la caché multimedia. Se comprobaron sin conexión 57 archivos de código y estilos y el arranque en tres tamaños. Las 74 ediciones terminaron en Chromium. Dos simulaciones de Kinkaku-ji de 25 rondas y una prueba WebGL independiente de 25 ciclos llegaron al final. Queda reproducir o descartar los cierres en iPhone y iPad físicos, sobre todo al regresar de los minijuegos de las rondas 6 y 13, y comprobar la dificultad y los premios con familias.
+
+## 2026-12-28 · [PR #887](https://github.com/bregmar/Kotodama/pull/887) · Fiesta · Una despedida musical y una coreografía para cada tablero
+
+Diez motivos musicales originales con el sintetizador del juego, formaciones de ocho vecinos, órbitas y gestos según el tablero. El grupo responde al campeón durante la toma y se respeta el volumen desactivado. Ajustes de fibra, rebote de la luz sobre los pliegues y espuma de la orilla sin luces ni muestras de textura nuevas.
+
+La prueba fiesta-coros comprueba diez melodías y formaciones, límites y silencio. Se compararon en Chromium WebGL las diez llegadas con la misma cámara y los focos atenuados para ver a los habitantes. Los retratos de cuatro modelos usan la misma cámara y luz en dos tamaños. No se cambió el paquete de Three. Falta contrastar el color de la orilla y el ritmo de cámara con la familia en Safari físico. kFzGala en 0 conserva el recorrido y sonido general. La comparsa se puede desactivar por separado.
 
 ## 2026-12-28 · [PR #879](https://github.com/bregmar/Kotodama/pull/879) · Fiesta · Comparsas de los diez tableros y luz de los materiales
 
@@ -15,6 +33,12 @@ Ocho habitantes y doce adornos en dos lotes acompañan al anfitrión local en ca
 Integra #869 a #875 con 118 capturas y una muestra de voz. Incluye los tres viajes secretos, los encuentros de Goro, Tanabata y Kogane, la indumentaria, las reacciones de los personajes, cuatro variantes de minijuegos, las opciones de remontada, la luz y los finales de los diez tableros. Se liberan recursos antes del podio en móviles y se guarda el progreso después de los premios. La portada del RPG queda fuera de esta entrega.
 
 Pasaron las 115 pruebas de Fiesta y la actualización local desde v450 con los 31 archivos de código y estilos sin conexión, una entrada de prueba en la caché multimedia, datos locales y arranque en tres tamaños. Kinkaku-ji completó 25 rondas, 100 turnos y 43 minijuegos con sonido y entradas simuladas en Chromium con reloj acelerado y sin dibujo continuo. Pendiente reproducir los cierres tras un minijuego de las rondas 6 y 13 en iOS físico, medir memoria y fluidez, contrastar el balance con familias y probar las combinaciones de prendas y celebraciones en Safari.
+
+## 2026-12-28 · [PR #885](https://github.com/bregmar/Kotodama/pull/885) · Fiesta · Aligerar la partida desde pausa y evitar un segundo contexto 3D
+
+En el tablero se puede activar el modo ligero para lo que resta de partida. Se recuerda al guardar. Tras tres lotes lentos de 48 cuadros se reduce la carga al volver al tablero. Se liberan el estudio de retratos, las repeticiones y el mapa de sombras grande. El podio ligero deja de recrear su renderizador. Las pausas y cambios de escena interrumpen el muestreo.
+
+Se probaron el menú y la activación en Chromium, en tres tamaños. El guardado de prueba incluye la preferencia y al cerrar la escena se liberaron las texturas y las geometrías. La pausa de las fotos corresponde a un escenario aislado sin autoguardado real. Las pruebas fiesta-cadencia y fiesta-respiro cubren los umbrales. Pendiente repetir 25 rondas con sonido, tacto y mandos físicos en Safari y en la PWA. El recuento de objetos del renderizador no mide la memoria libre del dispositivo.
 
 ## 2026-12-28 · [PR #880](https://github.com/bregmar/Kotodama/pull/880) · Fiesta · Reducir la carga al detectar presión entre rondas
 
@@ -28,6 +52,12 @@ En móviles el podio permite soltar antes el escenario. Corregí el atributo de 
 
 Integra #864, #865, #866 y #867 con 118 capturas y un vídeo de 22 segundos. Gestos individuales de los 18 personajes y Tanuki, 31 juegos de grupo, 10 duelos y 11 juegos de premio. Se comprobaron las 109 pruebas de Fiesta, la actualización desde v449, datos de prueba en almacenamiento local, caché multimedia, audio en español e inglés y disponibilidad de los 33 scripts de juego modificados sin conexión. Arranque en tres tamaños en Chromium. Pendiente repetir 25 rondas con audio, tacto y mando en dispositivos físicos, investigar cualquier nuevo cierre en Kinkaku-ji y contrastar dificultad y comprensión en familia.
 
+## 2026-12-28 · [PR #890](https://github.com/bregmar/Kotodama/pull/890) · Fiesta · Miradas, voces, contacto en pareja y trajes regionales
+
+El ritmo de los diálogos dirige la expresión y la postura. Las parejas con manos se acercan en un escenario compartido del podio. Hay diez estampas de viaje desbloqueables y un manto que sigue el cuerpo de Hakuryū. El selector de prendas admite mando. Los tríos y Hakuryū conservan el saludo proyectado.
+
+Diez pruebas de Node, revisión WebGL y navegación con mando simulado en cuatro tamaños. 504 variantes vocales con intenciones en español e inglés y acentos analizados en 108 tomas existentes. Se incluyen 14 comparativas, tres instantes de contacto y dos muestras sonoras. Pendiente la escucha en iOS con altavoces y auriculares y la comprobación visual de todas las parejas y ángulos.
+
 ## 2026-12-28 · [PR #878](https://github.com/bregmar/Kotodama/pull/878) · Fiesta · Gestos de conversación, saludos, trajes y voz por personaje
 
 Personaliza los gestos y la respuesta de la boca, corrige el encuentro de palmas, hocicos y alas, y adapta la ropa y las insignias a los distintos cuerpos. Ensayos de silueta, vestuario, contactos y voces en Chromium y pruebas de regresión de los personajes. Pendiente de validación. Revisar telas en movimiento y sincronización de voz con altavoces y auriculares en iOS.
@@ -39,6 +69,12 @@ Los 18 personajes enlazan gestos con la conversación y las rachas. Los rivales 
 ## 2026-12-28 · [PR #864](https://github.com/bregmar/Kotodama/pull/864) · Fiesta · Gestos propios para los 18 personajes mientras esperan y para Tanuki
 
 Añade a los 18 personajes una reacción propia durante el turno de otra persona y un gesto de farol a Tanuki. Ajusta el abanico de Geisha, la postura del Monje y la respiración de Hakuryū. Comprueba interrupciones, miradas y límites de movimiento. Incluye 14 capturas y un vídeo de los gestos. Pendiente contrastar el ritmo en una partida familiar y el rendimiento de Safari en iPad.
+
+## 2026-12-28 · [PR #892](https://github.com/bregmar/Kotodama/pull/892) · Fiesta · Demostraciones de las 74 ediciones y equilibrio de seis minijuegos
+
+Cada edición especial muestra su mecánica en tres pasos animados, con pausa, velocidad reducida y vídeo a petición. Ajustes individuales en Daruma, Hanabi, Karuta, Cuerda, Carritos y Sōmen.
+
+Nueve pruebas de Node, 13.320 cuadros de los 74 guiones, 15.000 conteos de Hanabi y 18 partidas aceleradas en tres dificultades sin GPU ni audio. Capturas y controles en Chromium en cuatro tamaños. Queda contrastar dificultad, claridad y diversión en familia, en iPhone y iPad físicos y con mando Bluetooth.
 
 ## 2026-12-28 · [PR #881](https://github.com/bregmar/Kotodama/pull/881) · Fiesta · Reglas especiales en los 70 minijuegos que faltaban
 
@@ -52,6 +88,12 @@ Nuevas corrientes en avioncitos, faroles con impulso en caballitos, frenado sobr
 
 Integra #857, #858, #859, #860, #861 y #862 con 129 capturas. Reacciones de los personajes, ajustes individuales de 17 retos y marcas del podio para 38 modos de grupo. Se comprobó la transición de v448 a v449, la conservación del almacenamiento local, el audio sin conexión y el arranque en tres tamaños. Se probaron las tres dificultades y partidas largas simuladas. Pendiente probar el Templo de Oro en el dispositivo de los cierres y contrastar las mejoras en familia, con mandos reales y controles táctiles.
 
+## 2026-12-28 · [PR #886](https://github.com/bregmar/Kotodama/pull/886) · Fiesta · Guardianes regionales, feria, desfile y acertijo de los faroles
+
+Diez secuencias de dos asaltos combinan golpe, escudo y la herramienta de cada lugar. Cada señal tiene forma y texto. El bazar ofrece diez reliquias con efectos distintos sobre el dado normal. El público puede salvar al equipo por un punto después de que jueguen todos. Tanabata ofrece cuatro deseos con tres firmas cada uno. El viento se guarda hasta sumar dos pasos al dado normal sin gastar otro premio de la feria en la misma tirada. Quien va detrás elige si la procesión favorece los premios o la protección. El tesoro de los faroles se deduce por una pista y el dibujo.
+
+Chromium con WebGL en cuatro tamaños y mando simulado para comprobar el foco. Las pruebas fiesta-tanabata, fiesta-feria-noches y fiesta-campanas cubren 414 calendarios, 324 partidas simuladas y 60 encuentros. Se conserva la opción kFzFeria y el modo ligero. Queda observar en familia si las pistas son claras y si los tiempos resultan cómodos. Las fotos fuerzan una visita a cada evento en Kinkaku-ji.
+
 ## 2026-12-28 · [PR #883](https://github.com/bregmar/Kotodama/pull/883) · Fiesta · Guardianes regionales, Kogane, Tanabata y dos festivales en el tablero
 
 Los diez guardianes y el puesto comparten el renderizador. Tanabata permite firmar el deseo con tres dibujos. El desfile transforma casillas durante dos rondas y los faroles iluminan un tesoro. La victoria colectiva da una ficha extra a quien va detrás en sellos. 324 agendas entre ocho y 25 rondas con dos a cuatro plazas, 414 agendas de regresión y revisión del escenario en cuatro tamaños de pantalla. Pendiente de validación. Medir la frecuencia de los premios con familias y el coste de los efectos en Safari.
@@ -64,6 +106,12 @@ Tres carpas de las casillas azules abren el lago de Kinkaku-ji. En Shibuya se ab
 
 Revisa los once puestos restantes, Kendo y Karuta con señales de precisión, recompensas visuales y correcciones en mando y tacto. 39 partidas automáticas completadas en tres dificultades y 26 imágenes comparativas. Pendiente ajustar la dificultad con familias y medir la respuesta en un iPad físico.
 
+## 2026-12-28 · [PR #888](https://github.com/bregmar/Kotodama/pull/888) · Fiesta · Memoria de alianzas, rivalidad y navegación del álbum
+
+Las parejas de personajes recuerdan hasta doce encuentros y alianzas en el mismo dispositivo. Reacciones de reencuentro y de remontada. El reto de signos muestra la historia de la pareja. Se puede saltar a cualquier recuerdo y retroceder. La película vuelve a reproducir los viajes y rivalidades que carecían de emblema. Las postales permanecen en memoria solo hasta salir.
+
+Pruebas de empates, CPU, invitados, antigüedad de las alianzas y límite local. Comparación de la partida y del álbum en Chromium con tres tamaños. Mando emulado y pantalla táctil. Falta comprobar en familia la legibilidad de las insignias y la variedad de los gestos tras varias partidas.
+
 ## 2026-12-28 · [PR #882](https://github.com/bregmar/Kotodama/pull/882) · Fiesta · Amistades, rivalidad legendaria y postales de la partida
 
 Los personajes recuerdan alianzas y rivalidades en este dispositivo. Dos rivales pueden disputar una insignia mediante signos secretos. El álbum guarda hasta cinco fotos del lienzo 3D en memoria, fuera del autoguardado. Nueve combinaciones del duelo, recuperación por personaje tras cambiar de asiento, exclusión de invitados y revisión de las postales al final. Pendiente de validación. Comprobar las decisiones secretas jugando en familia y el coste de capturar un cuadro en Safari.
@@ -75,6 +123,12 @@ Encuentros de ronda con un guardián cooperativo de dos asaltos, una lluvia de e
 ## 2026-12-28 · [PR #862](https://github.com/bregmar/Kotodama/pull/862) · Fiesta · El podio muestra la marca de cada uno de los 38 minijuegos de grupo
 
 Marcas de los 38 juegos de grupo en el podio, sin cambiar el cálculo del puesto ni las monedas. Ocho capturas del podio de Galope Loco y pruebas de las 38 modalidades. Pendiente revisión de legibilidad y comprensión con la familia.
+
+## 2026-12-28 · [PR #891](https://github.com/bregmar/Kotodama/pull/891) · Fiesta · El espejo de Kinkaku-ji, el último tren, los puentes del Fuji y los amuletos
+
+Kinkaku-ji abre una tercera sala con seis secuencias y pistas. El último tren de Shibuya lleva a dos islas nuevas y suma pasajeros y cuatro encargos. La floración del Fuji revela una ruta de jade sobre el lago con tres puentes alternos. El mercado flotante ofrece amuletos regionales con cupo individual en Ginkaku-ji y Kasuga.
+
+76 viajes simulados y 4.386 cuadros en fiesta-pasajes. Cinco visitas en Chromium con WebGL y tacto simulado en tres tamaños, control del guardado y 44 capturas. Queda verificar Safari, mandos físicos, sonido y comprensión de las pistas en familia.
 
 ## 2026-12-28 · [PR #877](https://github.com/bregmar/Kotodama/pull/877) · Fiesta · Galerías del espejo, último tren, plataformas del Fuji y mercado en barca
 

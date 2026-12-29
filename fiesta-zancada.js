@@ -31,10 +31,20 @@ function anotar(s,ganan,pierden,tipo,plata=[]) {
   };
   for (const i of participantes) {
     const p=leer(s,i), d=ganan.includes(i) ? 1 : -1;
+    if(d>0&&p.saldo<=-2&&s.album&&s.round&&!s.test){
+      if(!s.album.revancha||s.album.revancha.n<-p.saldo)
+        s.album.revancha={i,n:-p.saldo,r:s.round};
+      p.resurge=s.round;
+    }
     p.saldo=d*Math.min(4,1+Math.max(0,p.saldo*d));
   }
   if (tipo==='equipo') {
-    for (const i of ganan) for(const j of ganan) if(i!==j)guardar(i,j,'parejas');
+    for (const i of ganan) for(const j of ganan) if(i!==j){
+      guardar(i,j,'parejas');
+      const p=leer(s,i),n=p.parejas[j]-(p.amistad?.[j]||0);
+      if(i<j&&n>=2&&s.album&&s.round&&!s.test&&n>(s.album.alianza?.n||0))
+        s.album.alianza={i,j,n,r:s.round};
+    }
     return;
   }
   // Un segundo compartido o un primer puesto compartido nunca crean
@@ -230,7 +240,21 @@ G.FZ_ENCUENTRO = (g,id) => {
   const [duracion,venia,ladeo,amplitud]=perfil;
   const pulso = t => t>0 && t<1 ? Math.sin(Math.PI*t)**2 : 0;
   const limitar = (a,m) => Math.max(-m,Math.min(m,a));
-  let visita, voz, inicio, gesto;
+  // Anticipación ocular, lado favorito, fracción de sonrisa, respuesta
+  // palpebral y contrapunto del hombro. Los ojos se adelantan al resto
+  // del gesto. No se lanza una animación nueva por cada sílaba.
+  const [latencia,preferido,sonrisa,ojosVivos,hombro]=({
+    neko:[.04,-1,.84,.72,.59],  kitsune:[.064,1,.95,.56,.32],
+    komaa:[.05,1,.76,.82,.78],  komaun:[.1,-1,.64,.48,.61],
+    kappa:[.081,1,.61,.94,.64], kodama:[.092,-1,.59,.98,.52],
+    zumian:[.095,1,.7,.51,.93], inoshishi:[.077,-1,.48,.63,.85],
+    samurai:[.059,1,.52,.43,.74],geisha:[.078,-1,.93,.38,.56],
+    monje:[.138,1,.62,.44,.59], buda:[.12,-1,.78,.33,.49],
+    grulla:[.107,-1,.81,.68,.32],fenix:[.058,1,.7,.84,.65],
+    ryu:[.087,-1,.74,.72,.76],  hakuryu:[.104,1,.62,.59,.37],
+    raijin:[.056,-1,.65,.89,.89],tengu:[.074,1,.61,.83,.72]
+  })[id];
+  let visita, voz, inicio, gesto, alterna=1;
   const actuar = (firma,t,rumbo,modo,pena=false) => {
     const pasa=modo==='pasa', espera=modo==='espera', escucha=modo==='escucha';
     const breve=pasa || espera, habla=modo==='habla', responde=modo==='responde';
@@ -300,6 +324,7 @@ G.FZ_ENCUENTRO = (g,id) => {
       voz=linea;
       inicio=ahora;
       gesto=saludo(id,g,otro);
+      alterna=-alterna;
     }
     const t=((ahora-inicio)*.001-(habla ? 0 : .12))/duracion;
     if (!gesto || t<0 || t>=1) return;
@@ -327,8 +352,25 @@ G.FZ_ENCUENTRO = (g,id) => {
     r.risa=Math.min(1,r.risa+(pena?.03:.16)*vuelve*amplitud);
     r.pecho=limitar(r.pecho+(habla?-.13:.18)*duda-.14*vuelve,1);
     r.giro=limitar(r.giro+.047*r.sentido*pulso((t-.52)/.45),.34);
+    // La reacción más marcada solo llega en acentos reales. Al responder
+    // con auriculares se usa el tiempo audible, no el del mezclador.
+    const reaccion=K.VOZ?.inflexionFrase;
+    const u=reaccion?.(linea,habla?0:latencia)||0;
+    const v=reaccion?.(linea,(habla?0:latencia)+.082)||0;
+    const ecoVoz=pulso((t-.36-latencia)/.49);
+    const busca=pulso((t-.055-latencia)/.34);
+    r.tono=u*ojosVivos;
+    r.oreja=(.46*u+.28*busca-.63*v)*preferido;
+    r.vistaX=limitar(r.vistaX+preferido*(.054*busca+.039*u-.06*v)*alterna,.16);
+    r.vistaY=limitar(r.vistaY+(pena?-.043:.038)*u-.027*v,.152);
+    r.atencion=Math.min(1,r.atencion*(.72+.3*ojosVivos)+.32*r.tono);
+    r.cierre=Math.min(.88,r.cierre*(1-.33*u)+.15*ecoVoz*v);
+    r.risa=Math.min(1,r.risa*(.61+.43*sonrisa)+sonrisa*(pena?.08:.22)*v);
+    r.pecho=limitar(r.pecho+hombro*(.26*v-.16*u),1);
+    r.giraPalma=Math.min(1,r.giraPalma+.17*hombro*v*(pena?.12:habla?1:.34));
+    r.alto=limitar(r.alto+venia*(.51*u-.63*v),.19);
     r.alto=limitar(r.alto+r.vistaY*.62,.19);
-    r.lado=limitar(r.lado+ladeo*(pena?-.54:.42)*eco,.15);
+    r.lado=limitar(r.lado+ladeo*((pena?-.54:.42)*eco+.58*busca*alterna-.33*v),.15);
     return r;
   };
   // Hay personajes con ojos pintados, otros con los ojos cerrados y un
@@ -442,6 +484,18 @@ G.FZ_ENCUENTRO = (g,id) => {
     if (testigo) r.giro*=.71;
     const historial=leer(s,indice);
     const saldo=historial?.saldo || 0;
+    if(!testigo&&!cita.cruce&&historial?.resurge&&s.round-historial.resurge<=1){
+      // La mirada regresa primero. El alivio abre los párpados después.
+      r.alegria=Math.max(r.alegria,.93*segundo);
+      r.parpado=Math.max(r.parpado,.74*acento);
+      r.alto=limitar(r.alto-.043*acento+.054*segundo,.19);
+    }
+    if(!cita.sola&&!testigo&&historial?.cruces?.[vecino]>=4){
+      const veterano=historial.cruces[vecino]>=8;
+      r.decision=Math.max(r.decision,(veterano?.85:.62)*acento);
+      r.alegria=Math.max(r.alegria,(veterano?.97:.7)*segundo);
+      r.pecho=limitar(r.pecho+.21*acento-.12*segundo,1);
+    }
     if (!cita.cruce && !testigo && !cita.sola && historial?.parejas?.[vecino]>=2) {
       // Una pareja que ha ganado dos veces repite la inclinación del
       // abrazo desde su casilla. La segunda cabeza responde a la primera.

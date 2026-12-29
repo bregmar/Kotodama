@@ -50,14 +50,15 @@ function caso(bi,op,modo,semilla=0){
     ask(h,botones,bloqueos){
       preguntas++;
       if(modo==='calma'&&bi===7&&preguntas===1)assert.match(h,/Billete de la luna/);
-      assert.equal(botones.length,2);
+      const ampliado=bi===1 || preguntas===2;
+      assert.equal(botones.length,ampliado?3:2);
       const indice=preguntas===1?op:bi===7&&preguntas===3?1:0;
       assert.ok(!bloqueos[indice]);assert.ok(preguntas<=3);
       if(modo==='salir'){st.finTravesia();st.dead=true;return new Promise(()=>{});}
       return indice;
     }};
-  return {S,a,verificar(){
-    assert.equal(preguntas,modo==='cpu'?0:['salir','rescate'].includes(modo)?1:bi===7?3:2);
+  return {S,a,libre(){assert.equal(retirados.size,propios.size);},verificar(){
+    assert.equal(preguntas,modo==='cpu'?0:modo==='salir'?1:bi===7?3:2);
     if(modo!=='rescate')assert.ok(propios.size>8);
     assert.equal(retirados.size,propios.size);
     assert.equal(st.orbOn,true);assert.ok(!st.finTravesia&&!st.render2);
@@ -95,12 +96,12 @@ function caso(bi,op,modo,semilla=0){
     P.restaurar(vuelta);P.restaurar(vuelta);
     assert.equal(JSON.stringify(vuelta.nodes),JSON.stringify(S.nodes));
     if(bi!==1)continue;
-    for(let j=0;j<5;j++){
+    for(let j=0;j<7;j++){
       vuelta.round=6+j;
       P.restaurar(vuelta);P.restaurar(vuelta);
-      for(const [n,[u,v]] of [[2,6],[14,18]].entries()){
-        const abre=j<=3&&(j<2?S.mec.pasajes.op:1-S.mec.pasajes.op)===n;
-        assert.equal(!!vuelta.scn.arboleda[n].pasaje,abre);
+      for(const [n,[u,v]] of [[2,6],[14,18],[19,23]].entries()){
+        const abre=j<=3?(j<2?S.mec.pasajes.op:1-S.mec.pasajes.op)===n:j<6&&n===2;
+        if(n!==2)assert.equal(!!vuelta.scn.arboleda[n].pasaje,abre);
         assert.equal(vuelta.nodes[u].nx.filter(t=>t===v).length,+abre);
         assert.equal(vuelta.prv[v].filter(t=>t===u).length,+abre);
         for(const [a,b] of [[u,v],[v,u]]){
@@ -157,7 +158,7 @@ function caso(bi,op,modo,semilla=0){
       await P.turno(0,a);assert.equal(S.pl[0].f,18-coste);
       const otro=S.pl[1];otro.sx.spent=0;otro.f=39;
       a.human=j=>j<2;let veces=0;
-      a.ask=(_,opciones)=>{assert.equal(opciones.length,3);veces++;return 1;};
+      a.ask=(_,opciones)=>{assert.equal(opciones.length,4);veces++;return 1;};
       for(let n=0;n<3;n++)await P.turno(1,a);
       assert.equal(veces,1);assert.equal(otro.f,25);
       assert.deepEqual(otro.items,['lento']);assert.equal(otro.sx.spent,14);
@@ -181,7 +182,7 @@ function caso(bi,op,modo,semilla=0){
     if(tipo==='apagado')store.kFzRutas='0';
     let n=0;
     a.ask=(_,opciones,bloqueos)=>{
-      assert.equal(opciones.length,3);n++;
+      assert.equal(opciones.length,4);n++;
       if(tipo==='salida'&&n===2){S.st.finTravesia();return new Promise(()=>{});}
       if(tipo==='simple')return 2;
       if(n===1)return 0;
@@ -193,6 +194,119 @@ function caso(bi,op,modo,semilla=0){
     if(tipo==='apagado'||tipo==='salida')assert.equal(S.mec.pasajes,undefined);
     else assert.equal(S.mec.pasajes.op,2);
     pasajes++;
+  }
+  // Rutas nuevas. Ejercitar las transacciones con la misma interfaz de
+  // preguntas sin saltar la restauración del renderer al salir o cancelar.
+  async function excursion(bi,semilla,acciones,configurar=()=>{}){
+    const {S,a,libre}=caso(bi,0,'persona',semilla);
+    const cola=acciones.slice();
+    let fallo;
+    configurar(S);
+    a.ask=(h,botones,bloqueos)=>{
+      const k=cola.shift();
+      if(k===-1){S.st.finTravesia();return new Promise(()=>{});}
+      try{
+        assert.ok(botones[k]&&!bloqueos[k],h+' '+k);
+      }catch(e){fallo=e;S.st.finTravesia();return new Promise(()=>{});}
+      return k;
+    };
+    await P.turno(0,a);
+    if(fallo)throw fallo;
+    libre();
+    assert.ok(!S.st.finTravesia&&!S.st.render2);
+    assert.ok(S.pl.every(p=>p.obj.parent===S.board));
+    assert.equal(cola.length,0);
+    if(acciones.includes(-1)){
+      assert.equal(S.mec.pasajes,undefined);
+      assert.ok(S.pl.every((p,i)=>p.f===18+i&&!p.abrigoRuta&&!p.impulsoRuta));
+    }else{
+      assert.ok(S.mec.pasajes);
+      const antes=JSON.stringify(S.mec.pasajes);
+      await P.turno(0,a);
+      assert.equal(JSON.stringify(G.FZ_MECA.snap(S).pasajes),antes);
+    }
+    pasajes++;
+    return {S,a};
+  }
+  for(const [semilla,[ultimo,medio]] of [[2,1],[1,0],[0,2],[1,2],[0,1],[2,0]].entries()){
+    const {S}=await excursion(3,semilla,[0,2,3,1,2,(ultimo+1)%3,ultimo,medio,0]);
+    assert.ok(S.pl.every((p,i)=>p.impulsoRuta&&p.f===18+i&&!p.abrigoRuta));
+    assert.equal(S.mec.pasajes.op,2);
+    assert.deepEqual(S.mec.pasajes.itinerario.reflejo,{clave:semilla,intentos:3,acierto:true});
+    assert.equal(G.FZ_SENDAS.usar(S.pl[0],'dado').extra,2);
+    assert.equal(G.FZ_SENDAS.usar(S.pl[0],'dado'),undefined);
+  }
+  const rechazo=await excursion(3,0,[1,2,2,1,1,0]);
+  assert.ok(rechazo.S.pl.every((p,i)=>!p.impulsoRuta&&p.f===20+i));
+  await excursion(3,1,[0,2,-1]);
+  for(const op of [0,1])for(const clave of [0,1])for(const abandona of [false,true]){
+    const {S}=await excursion(7,clave,[op,2,1-clave,abandona?2:clave]);
+    assert.equal(S.mec.pasajes.itinerario.muelle,op?'faros':'flores');
+    assert.equal(S.mec.pasajes.itinerario.auxilio,!abandona);
+    const premio=op===clave?2:abandona?0:1;
+    assert.ok(S.pl.every((p,i)=>p.f===18+i+premio));
+  }
+  await excursion(7,1,[0,2,-1]);
+  for(const pasos of [[2,0],[1,2,0],[0,2,1,0],[1,2,2,0]]){
+    const {S}=await excursion(1,1,pasos);
+    const d=S.mec.pasajes;
+    assert.equal(d.op,pasos.length<4?2:pasos[2]===1?0:1);
+    assert.deepEqual(d.itinerario.puentes,[d.op,...[0,1,2].filter(k=>k!==d.op)]);
+    const vuelta=caso(1,0,'persona').S;
+    vuelta.mec=G.FZ_MECA.snap(S);
+    for(let j=0;j<7;j++){
+      vuelta.round=d.ronda+j;
+      P.restaurar(vuelta);P.restaurar(vuelta);
+      const k=d.itinerario.puentes[Math.floor(j/2)];
+      for(const [n,[u,v]] of [[2,6],[14,18],[19,23]].entries()){
+        assert.equal(vuelta.nodes[u].nx.filter(b=>b===v).length,+(k===n));
+        assert.equal(vuelta.prv[v].filter(b=>b===u).length,+(k===n));
+        if(n!==k)continue;
+        for(const [i,m] of [[u,v],[v,u]]){
+          vuelta.rev=i===v;
+          assert.equal(G.FZ_MAPA.rutas(vuelta,0,i)[m].pasos,1);
+          assert.equal(P.esPuente(vuelta,i,m),true);
+        }
+      }
+    }
+  }
+  await excursion(1,0,[2,-1]);
+  for(const bi of [4,8]){
+    const noche=bi===8,precio=noche?3:4,atributo=noche?'abrigoRuta':'impulsoRuta';
+    const {S,a}=await excursion(bi,0,[3,1,0,3,0],S=>S.pl[0].items=['lento','lento','dado2']);
+    const p=S.pl[0];
+    assert.equal(p.f,18-precio);
+    assert.equal(p.sx.spent,precio);
+    assert.equal(p.items.length,3);
+    assert.equal(p[atributo],true);
+    assert.equal(G.FZ_RUTAS.mercado(S,0,G.FZ_BOARDS[bi].id).comprar(3),false);
+    assert.ok(G.FZ_SENDAS.usar(p,noche?'red':'dado'));
+    assert.equal(p[atributo],undefined);
+    a.human=()=>true;
+    let veces=0;
+    a.ask=()=>{veces++;return 3;};
+    await P.turno(1,a);await P.turno(1,a);
+    assert.equal(veces,1);
+    assert.equal(S.pl[1][atributo],true);
+    assert.equal(S.pl[1].f,19-precio);
+    await excursion(bi,0,[3,-1]);
+    const gratis=await excursion(bi,0,[3,2],s=>s.pl[0].f=0);
+    assert.equal(gratis.S.pl[0].f,0);
+    assert.ok(!gratis.S.pl[0][atributo]);
+  }
+  for(const [bi,pasos,op] of [[1,[2,0],2],[3,[0,2,2,1,0],2],[7,[1,2,0],1],[8,[3,0],3],[3,[0,2,-1],null]]){
+    const {S}=await excursion(bi,0,pasos,s=>{
+      s.st.ahorro=true;
+      s.st.tween=()=>{throw Error('No se debe dibujar el pasaje con ahorro activo');};
+    });
+    assert.equal(S.mec.pasajes?.op??null,op);
+  }
+  // Una partida v452 ya iniciada conserva sus dos puentes y su caducidad.
+  const anterior=caso(1,0,'persona').S;
+  anterior.mec.pasajes={id:'floracion',ronda:2,op:1,itinerario:{visitas:[0,1]}};
+  for(const [edad,puente] of [1,1,0,0,-1,-1].entries()){
+    anterior.round=2+edad;P.restaurar(anterior);
+    for(const [j,[u,v]] of [[2,6],[14,18],[19,23]].entries())assert.equal(P.esPuente(anterior,u,v),j===puente);
   }
   console.log(pasajes,'viajes,',cuadros,'cuadros. Rutas reversibles, controles, CPU, premios, memoria, álbum, cancelación y guardado verificados.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

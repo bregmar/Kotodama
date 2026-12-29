@@ -247,8 +247,10 @@
       const vocal = fuerza*(1-aire);
       const t = start + paso*i;
       const metodo = i ? 'linearRampToValueAtTime' : 'setValueAtTime';
-      pecho.gain[metodo](peso*vocal,t);
-      voz.gain[metodo](brillo*vocal - 2.5*aire*fuerza,t);
+      const apoyo=(env.tonica[j]||0)/255;
+      const cierre=(env.redondeo[j]||0)/255;
+      pecho.gain[metodo](peso*vocal*(.75+.25*apoyo)+.48*cierre*vocal,t);
+      voz.gain[metodo](brillo*vocal*(.73+.27*apoyo) - 2.5*aire*fuerza-.52*cierre,t);
     }
     pecho.connect(voz);
     src.connect(pecho);
@@ -275,6 +277,7 @@
     // Los cuatro gestos principales se adaptan a los núcleos de las
     // sílabas de esta toma. No acentuar una ese, una pausa o una respiración.
     const natural = !rate && conTimbre(k);
+    const castellano=lang()==='es';
     const n = rate ? 4 : Math.min(20, Math.max(4, Math.round(len / .076)));
     const paso = len / media / n, valores = [];
     const vocal = j => (env.levels[j] || 0) * (1 - (env.aire[j] || 0) / 255);
@@ -311,7 +314,12 @@
       // o sostener la primera al volver a intentarlo tras dos derrotas.
       const gestoRacha=(e==='turno'||e==='visita'||e==='respuesta') && Math.abs(racha)>=2 ?
         acentoLocal*(racha>0 ? .93*Math.exp(-2*(x-2.9)**2) : .81*Math.exp(-4*(x-.94)**2)-.28*cierre) : 0;
-      const curva=matiz+acentoEmotivo+gestoRacha;
+      // Mantener la cadencia de cada toma. En inglés apoyar el núcleo
+      // dominante. En español recoger también las vocales intermedias.
+      const apoyo=((env.tonica[m]||0)+.46*(env.tonica[m+1]||0))/372;
+      const silaba=natural?(1-aire)*(castellano?.24*apoyo+.18*acentoLocal:
+        .55*apoyo-.12*acentoLocal):0;
+      const curva=matiz+acentoEmotivo+gestoRacha+silaba;
       valores.push(curva);
       suma += i===0 || i===n ? curva*.5 : curva;
     }
@@ -452,7 +460,8 @@
   function murmullo(a,k,responde,matiz) {
     const forma=Object.prototype.hasOwnProperty.call(llamadas,matiz) && llamadas[matiz];
     const verso=Object.prototype.hasOwnProperty.call(gestosDeRonda,matiz) && gestosDeRonda[matiz];
-    const id = k + (forma||verso?matiz:'') + (responde ? '!' : '?');
+    const castellano=!!verso && lang()==='es';
+    const id = k + (forma||verso?matiz:'') + (responde ? '!' : '?')+(castellano?'es':'');
     if (ecos.has(id)) return ecos.get(id);
     const [hz,f1,f2,ms,aire] = gargantas[k], fs = 16000, tau = 2*Math.PI;
     const [acento,apertura,aireExtra,vibrato,ritmo]=diccionGesto[k];
@@ -485,7 +494,8 @@
       let boca=abre*abre*(3-2*abre)*(1-cierra*cierra*(3-2*cierra))*(.74+.26*arco);
       let peso=0, tonica=0, baja=0, alta=0, exhala=0;
       if(verso) {
-        const frase=u+(acento+(responde?-.09:0))*u*(1-u);
+        const frase=u+(acento+(responde?-.09:0))*u*(1-u)
+          +(castellano?.023*Math.sin(tau*u):0);
         for(const sil of verso[1]){
           if(frase<sil[0]||frase>sil[1])continue;
           const t=(frase-sil[0])/(sil[1]-sil[0]), seno=Math.sin(Math.PI*t);
@@ -493,9 +503,12 @@
           // desplaza hacia la próxima vocal antes de cerrar la glotis.
           const w=seno*seno*(1.35-.70*t)*sil[7];
           peso+=w;
-          tonica+=w*(sil[2]+(sil[3]-sil[2])*t+sil[4]*seno);
-          baja+=w*sil[5]*(.9+.21*t); alta+=w*sil[6]*(1.11-.18*t);
-          exhala+=w*sil[8]*(1.59-.95*t);
+          tonica+=w*(sil[2]+(sil[3]-sil[2])*t+sil[4]*seno+(castellano?.058*Math.sin(4.21*t):0));
+          // Diptongo más marcado en las respuestas inglesas. Vocal
+          // sostenida y ataque más limpio en las réplicas en español.
+          baja+=w*sil[5]*(castellano?1.01+.07*t:.88+.24*t);
+          alta+=w*sil[6]*(castellano?1.04-.06*t:1.14-.22*t);
+          exhala+=w*sil[8]*(1.59-.95*t)*(castellano?.77:1.08);
         }
         const inv=1/Math.max(.00001,peso);
         tonica*=inv;
@@ -660,18 +673,27 @@
     // consonante de una vocal sostenida, aunque lleguen al mismo volumen.
     // Un byte por intervalo. No se conservan muestras ni nodos de audio.
     const aire = new Uint8Array(levels.length);
+    const redondeo = new Uint8Array(levels.length);
+    const tonica = new Uint8Array(levels.length);
+    // Comparar energía en la banda grave y la banda de claridad. La
+    // aproximación distingue vocales redondeadas de consonantes. Se
+    // analiza al decodificar cada toma sin retener su espectro.
+    const polo=1-Math.exp(-2*Math.PI*720*4/b.sampleRate);
     let peak = .01, pico = .01;
     for (let c = 0; c < b.numberOfChannels; c++) {
       const data = b.getChannelData(c);
       for (let i = 0, j = 0; i < data.length; i += step, j++) {
         const end = Math.min(i + step, data.length);
-        let sum = 0, cambio = 0;
+        let sum = 0, cambio = 0, bajo=0, brillo=0, filtro=0;
         for (let n = i; n < end; n += 4) {
           const x = data[n], delta = n+1 < end ? data[n+1] - x : 0;
           pico = Math.max(pico,Math.abs(x),Math.abs(data[n+1] || 0),
             Math.abs(data[n+2] || 0),Math.abs(data[n+3] || 0));
           sum += x*x;
           cambio += delta*delta;
+          filtro+=polo*(x-filtro);
+          bajo+=filtro*filtro;
+          brillo+=(x-filtro)*(x-filtro);
         }
         const rms = Math.sqrt(sum / Math.ceil((end - i) / 4));
         if (rms > levels[j]) {
@@ -680,6 +702,8 @@
           // Usar el canal que también fijó la envolvente, sin sumar el estéreo.
           const agudo = Math.sqrt(cambio / sum) * (b.sampleRate / 48000);
           aire[j] = Math.round(255 * Math.max(0, Math.min(1, (agudo - .14) / .31)));
+          const grave=bajo/(bajo+brillo+1e-8);
+          redondeo[j]=Math.round(85*Math.max(0,Math.min(1,(grave-.54)/.42))*(1-aire[j]/255));
         }
         peak = Math.max(peak, levels[j]);
       }
@@ -702,7 +726,22 @@
     // tomas fuertes sin amplificar el ruido ni comprimir el fraseo.
     const rms = active ? Math.sqrt(energy / active) : 0;
     const trim = rms > .145 ? Math.max(.75, .145 / rms) : 1;
-    const env = { levels, aire, hz, trim, inicio, fin, pico };
+    // Localizar máximos con apoyo vocal de más de 50 ms. Retener
+    // hasta cuatro acentos separados. Sirven también a quien escucha.
+    const acentos=[];
+    const sonoro=j=>(levels[j]||0)*(1-(aire[j]||0)/255);
+    for(let j=lo;j<=hi;j++){
+      const centro=.25*sonoro(j-1)+.5*sonoro(j)+.25*sonoro(j+1);
+      const realce=Math.max(0,centro-.5*(sonoro(j-3)+sonoro(j+3)));
+      tonica[j]=Math.round(Math.min(1,centro*.66+realce*.72)*255);
+      if(centro<.22 || realce<.055)continue;
+      const n=acentos.length-1;
+      if(n<0 || (j-acentos[n])/hz>.19)acentos.push(j);
+      else if(tonica[j]>tonica[acentos[n]])acentos[n]=j;
+    }
+    acentos.sort((a,b)=>tonica[b]-tonica[a]);
+    acentos.length=Math.min(4,acentos.length);
+    const env = { levels, aire, hz, trim, inicio, fin, pico, redondeo, tonica, acentos };
     envelopes.set(b, env);
     return env;
   };
@@ -733,6 +772,24 @@
     const ahora = audible(a);
     for (const v of labios) if (ahora >= v.start && ahora < v.end) return v.frase;
     return null;
+  };
+  // El rostro del compañero reacciona al sonido que ha llegado al
+  // altavoz, incluso cuando el perfil Bluetooth añade latencia.
+  const inflexionFrase = (frase,espera=0) => {
+    for(const v of labios)if(v.frase===frase&&v.a.state==='running'){
+      const dt=audible(v.a)-v.start-espera;
+      if(dt<0 || dt>v.end-v.start)return 0;
+      const {tonica,acentos,hz}=v.env;
+      const t=(v.offset+avance(v,dt))*hz;
+      let fuerza=0;
+      for(const j of acentos){
+        const radio=t<j?.088:.153;
+        const u=Math.min(1,Math.abs(t-j)/(hz*radio));
+        fuerza=Math.max(fuerza,tonica[j]/255*(1-u*u*(3-2*u)));
+      }
+      return fuerza;
+    }
+    return 0;
   };
   // null deja el gesto original. Cero devuelve la mandíbula a su posición de reposo.
   // El segundo argumento es opcional y se reutiliza por cara. La apertura
@@ -943,6 +1000,7 @@
     if (!buf.has(id) && !load.has(id) && (!cola.has(id) || cola.get(id)>orden)) cola.set(id,orden);
   };
   K.VOZ = {
+    inflexionFrase,
     preViaje: () => get(lang()+'/travesia-v1'), travesia, finViaje, PJS, EV, say, lang, dialogo, callar, mouth, hablando, intervencion, reserva, off, arena, preArena: () => get('arena'),
     gesto: (k,responde,matiz) => {
       // Un vistazo no se encola, no consume una toma ni retrasa una frase.

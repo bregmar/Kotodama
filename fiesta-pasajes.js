@@ -11,24 +11,28 @@ const oro=0xffbf49, crema=0xffecb0, vino=0x742343, noche=0x162243, jade=0x147676
 const caminos=new WeakMap();
 const mapa=S=>G.FZ_BOARDS[S.bi]?.id;
 const pistas={
-  ginkakuji:'Una vez por partida dos barcas llegan al estanque con dados de oferta.',
-  kasuga:'Busca el mercado de luciérnagas entre los faroles del lago.',
+  ginkakuji:'En el mercado flotante, busca el amuleto de viento entre las barcas.',
+  kasuga:'En el mercado flotante, las luciérnagas guardan un amuleto contra las casillas rojas.',
   kinkakuji:'Con tres casillas azules entre todos reunís tres carpas de oro. ¡Mirad el lago!',
   chureito:'Cuando el Fuji florezca, busca en los cruces las pasarelas de pétalos.',
-  shibuya:'De noche aparece el andén secreto. Recuerda el dibujo de tu billete.'
+  shibuya:'Recuerda el dibujo del billete. El último tren lleva cartas para dos islas secretas.'
 };
 const activo=()=>localStorage.kFzPasajes!=='0' && localStorage.kFzViajes!=='0' && localStorage.kFzMec!=='0';
 const valido=S=>!S.st.dead && G._fz()===S;
 const calma=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||localStorage.kFzCam==='0'||localStorage.kCine==='0';
-const nombrePuente=['Cascada','Pagoda'];
-// Ambos atajos salvan tres movimientos. Los extremos son casillas del
+const nombrePuente=['Cascada','Pagoda','Lago'];
+// Los tres atajos salvan tres movimientos. Los extremos son casillas del
 // circuito exterior de Chūreitō, nunca se añade un vértice invisible.
-const extremos=[[2,6],[14,18]];
+const extremos=[[2,6],[14,18],[19,23]];
 function abrir(S,n){
   const datos=S.mec?.pasajes;
-  if(datos?.id!=='floracion'||!Number.isInteger(datos.ronda)||![0,1].includes(datos.op))return -1;
+  if(datos?.id!=='floracion'||!Number.isInteger(datos.ronda)||![0,1,2].includes(datos.op))return -1;
   const edad=n-datos.ronda;
-  return edad<0||edad>=4?-1:edad<2?datos.op:1-datos.op;
+  // Las partidas anteriores conservan sus cuatro rondas y orden de apertura.
+  if(edad<0)return -1;
+  const paso=Math.floor(edad/2);
+  if(!datos.itinerario?.puentes)return paso>1?-1:paso?1-datos.op:datos.op;
+  return paso>2?-1:datos.itinerario.puentes[paso];
 }
 function puente(S,origen,meta){
   const a=S.pts[origen],b=S.pts[meta],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
@@ -40,12 +44,13 @@ function puente(S,origen,meta){
   let balance=0;
   const altura=u=>lerp(a.y,b.y,u)+.3+4.85*sin(PI*u)**1.28+balance;
   const borde=.93/L;
+  const paleta=origen===19?[0x33acb1,0x8ff4d7]:origen===2?[0x5789df,0x96e6ff]:[0xf4904d,0xffcb75];
   for(let i=0;i<28;i++){
     const u=lerp(borde,1-borde,i/28),v=lerp(borde,1-borde,(i+1)/28);
     const z=(u+v)*L/2,h=(altura(u)+altura(v))/2;
     const largo=Math.hypot((v-u)*L,altura(v)-altura(u)),pendiente=-Math.atan2(altura(v)-altura(u),(v-u)*L);
     suelo.add('box',0,h-.167,z,1.91,.24,largo+.04,vino,0,pendiente)
-      .add('box',0,h-.048,z,1.88,.105,largo-.007,i%2?0xff939e:0xffb7b4,0,pendiente);
+      .add('box',0,h-.048,z,1.88,.105,largo-.007,paleta[i%2],0,pendiente);
     for(const d of [-1,1]){
       suelo.seg([d*.9,altura(u)+.045,u*L],[d*.9,altura(v)+.045,v*L],.066,.06,oro);
       if(i%4===1){
@@ -128,7 +133,7 @@ function preparar(S,i){
   if(id==='kinkakuji'&&S.mec.azules>=3){
     const todos=S.pl.every(q=>q.abrigoRuta);
     return {
-      id:'espejo',crear:espejo,
+      id:'espejo',crear:espejo,clave:(semilla>>>0)%6,impulso:S.pl.some(q=>!q.impulsoRuta),
       ficha:['鏡','El lago de las tres carpas','El agua se vuelve un espejo',null,'El pabellón invertido','Un regalo para todos'],
       plan:{texto:'La perla protege a cada jugador de una roja. El cofre reparte 2 fichas por persona.',
         opciones:['Perla · protección','Cofre · 2 fichas'],bloqueos:[todos,false],
@@ -136,7 +141,7 @@ function preparar(S,i){
   }
   if(id==='chureito'&&S.round>=Math.max(2,Math.floor(S.rounds*.25))){
     return {
-      id:'floracion',crear:floracion,
+      id:'floracion',crear:floracion,disponibles:S.rounds-S.round+1,
       ficha:['桜','El Fuji está floreciendo','Una ráfaga de pétalos sube hasta la cima',null,'Puentes de sakura','Elige qué camino abrir primero'],
       plan:{texto:'Todos pueden cruzar gratis. El primer puente dura 2 rondas. Después se abre el otro.',
         opciones:['Cascada · al oeste','Pagoda · al este'],bloqueos:[],
@@ -146,7 +151,7 @@ function preparar(S,i){
     const acierto=semilla%2,billete=acierto?'Billete del sol':'Billete de la luna';
     const destino=semilla%4<2?'Bahía de las medusas':'Puerto de los faroles';
     return {
-      id:'nocturno',acierto,medusas:semilla%4<2,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
+      id:'nocturno',acierto,medusas:semilla%4<2,clave:((semilla>>>0)+S.round+i)%2,crear:(_,T,s)=>tren(T,s,acierto,semilla%4),
       ficha:['夜','El último tren de Shibuya',billete,null,'Andén de medianoche','Próxima parada desconocida'],
       plan:{texto:(calma()?billete+'. ':'Busca el símbolo de tu billete. ')+'Si aciertas, todos ganan 2 fichas.',
         opciones:['Vagón de la luna','Vagón del sol'],bloqueos:[],
@@ -205,7 +210,8 @@ async function turno(i,A){
     };
     pasaje.volver=(a,op)=>{
       if(pasaje.id==='espejo'&&!op)S.pl.forEach(p=>p.abrigoRuta=true);
-      if((pasaje.id==='espejo'&&op)||(pasaje.id==='nocturno'&&op===pasaje.acierto))
+      if(pasaje.id==='espejo'&&op===2)S.pl.forEach(p=>p.impulsoRuta=true);
+      if((pasaje.id==='espejo'&&op===1)||(pasaje.id==='nocturno'&&op===pasaje.acierto))
         S.pl.forEach((_,j)=>a.addF(j,2));
       if(pasaje.id==='nocturno'&&pasaje.bitacora?.auxilio&&op!==pasaje.acierto)
         S.pl.forEach((_,j)=>a.addF(j,1));
@@ -213,10 +219,11 @@ async function turno(i,A){
     };
     // Una sesión que ya perdió un contexto conserva todas las decisiones
     // sin crear otro paisaje. La ruta sobre el tablero sigue siendo jugable.
-    if(S.st.rescate||localStorage.kFzCinePasajes==='0'){
+    if(S.st.rescate||S.st.ahorro||localStorage.kFzCinePasajes==='0'){
       const plan=pasaje.plan;
       const pista=pasaje.id==='nocturno'&&calma()?'':pasaje.ficha[2]+'. ';
-      const op=A.human(i)?await A.ask('<h3>'+pasaje.ficha[1]+'</h3><p>'+pista+plan.texto+'</p>',
+      const op=G.FZ_RUTAS?.ligero&&localStorage.kFzRutas!=='0'?await G.FZ_RUTAS.ligero(pasaje,S,i,A):
+        A.human(i)?await A.ask('<h3>'+pasaje.ficha[1]+'</h3><p>'+pista+plan.texto+'</p>',
         plan.opciones,plan.bloqueos,'fz-encuentro fz-viaje-elige'):plan.auto;
       if(!pasaje.elegir(op))return;
       G.FZ_ALBUM?.descubrir?.(S,i,pasaje.id);

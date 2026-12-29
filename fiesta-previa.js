@@ -372,6 +372,10 @@
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
     const tema=ficha(M), estacion=G.FZ_ESTACION?.actual(M);
     const pista = G.FZ_PISTA?.(M);
+    // Si el vídeo no está en la caché, el ejemplo de la regla especial
+    // sigue disponible. No abrir el decodificador hasta pedir el clip.
+    const ilustrar = estacion && clip && G.FZ_EDICIONES?.teatro && localStorage.kFzTeatro!=='0';
+
     // El consejo acompaña al ejemplo, sin cubrir ni el juego ni los botones.
     // Mientras carga o si no se puede reproducir, ocupa el lugar del vídeo.
     const nivel = pista ? ['','Fácil','Medio','Avanzado'][pista.nivel] : '';
@@ -421,6 +425,7 @@
           <div class="fz-mp-tools">
             <div class="fz-mp-keys">${controls()}</div>
             ${clip ? `<div class="fz-mp-player" role="group" aria-label="Ver el ejemplo" hidden>
+              ${ilustrar ? '<button type="button" data-film="modo" hidden>Ver clásico</button>' : ''}
               <button type="button" data-film="inicio" aria-label="Ver desde el principio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 8M4 4v6h6"/></svg></button>
               <button type="button" data-film="pausa" aria-label="Pausar ejemplo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/><path d="M7 5l11 7-11 7z"/></svg></button>
               <button type="button" data-film="lento" aria-label="Cámara lenta" aria-pressed="false">1×</button>
@@ -485,8 +490,67 @@
         pause.classList.toggle('reanudar', paused);
         pause.setAttribute('aria-label', paused ? 'Continuar ejemplo' : 'Pausar ejemplo');
       };
+      const modo = player.querySelector('[data-film="modo"]');
+      const lienzo = modo && document.createElement('canvas');
+      let ilustrado = false, reloj = 0, velocidad = 1, anterior, cuadro, ultima = -1;
+      let escena;
+      if (lienzo) {
+        lienzo.width=640; lienzo.height=360;
+        lienzo.className='fz-mp-regla';
+        lienzo.setAttribute('role','img');
+        lienzo.setAttribute('aria-label', estacion.nombre + '. ' + (estacion.regla || estacion.meta));
+        try {
+          escena=G.FZ_EDICIONES.teatro(G.FZ_COMO_KEY(M),lienzo);
+          escena?.(0);
+        } catch (_) { escena=null; }
+      }
+      const parar = () => {
+        if (cuadro!=null) cancelAnimationFrame(cuadro);
+        anterior=cuadro=null;
+      };
+      const animar = ahora => {
+        if (!ilustrado || disposed || !o.isConnected) return;
+        if (anterior!=null) reloj=(reloj+Math.min(.1,Math.max(0,(ahora-anterior)/1000))*velocidad)%6;
+        anterior=ahora;
+        // 30 muestras por segundo aun con pantallas de 120 Hz.
+        const muestra=Math.floor(reloj*30);
+        if (ultima!==muestra) {
+          ultima=muestra;
+          escena(reloj);
+          bar.style.transform='scaleX('+(reloj/6)+')';
+        }
+        if (!stopped && !document.hidden) cuadro=requestAnimationFrame(animar);
+      };
+      const teatro = (on, pausa=false) => {
+        parar();
+        ilustrado=on;
+        ++attempt; clearTimeout(timer);
+        cl.classList.toggle('ilustrada',on);
+        modo.textContent=on?'Ver clásico':'Ver regla';
+        modo.setAttribute('aria-label',on?'Ver el vídeo del juego base':'Ver la regla de esta edición');
+        lienzo.hidden=!on;
+        state(pausa);
+        if (!on) { play(); return; }
+        v.pause();
+        if (v.hasAttribute('src')) { v.removeAttribute('src'); v.load(); }
+        guia?.ocultar();
+        cl.classList.remove('wait');
+        player.hidden=false;retry.hidden=true;
+        animar(performance.now());
+      };
+      if (escena) {
+        v.after(lienzo);
+        modo.hidden=false;
+        modo.onclick=()=>teatro(!ilustrado);
+        lienzo.onclick=()=>ampliar.click();
+      }
       const fallback = () => {
-        if (disposed) return;
+        if (disposed || ilustrado) return;
+        if (escena) {
+          teatro(true,matchMedia('(prefers-reduced-motion: reduce)').matches);
+          modo.textContent='Reintentar';
+          return;
+        }
         if (attempt > 1) {
           retry.textContent = 'Reintentar';
           if (!pista) cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
@@ -496,6 +560,7 @@
       };
       const play = () => {
         if (disposed || document.hidden) return;
+        if (ilustrado) { parar(); animar(performance.now()); return; }
         const n = ++attempt;
         clearTimeout(timer); retry.hidden = true;
         timer = setTimeout(fallback, 5000);
@@ -508,33 +573,34 @@
         } catch (e) { fallback(); }
       };
       v.addEventListener('playing', () => {
-        if (disposed || stopped || document.hidden) { v.pause(); return; }
+        if (disposed || ilustrado || stopped || document.hidden) { v.pause(); return; }
         clearTimeout(timer); cl.classList.remove('wait'); retry.hidden = true; player.hidden = false;
       });
       v.addEventListener('timeupdate', () => {
-        if (v.duration > 0) bar.style.transform = `scaleX(${v.currentTime / v.duration})`;
+        if (!ilustrado && v.duration > 0) bar.style.transform = `scaleX(${v.currentTime / v.duration})`;
       });
       v.addEventListener('error', fallback);
       // La velocidad solo afecta a este vídeo, nunca al tiempo de la partida.
       pause.onclick = () => {
         state(!stopped);
-        if (stopped) { ++attempt; clearTimeout(timer); v.pause(); }
+        if (stopped) { parar(); ++attempt; clearTimeout(timer); v.pause(); }
         else play();
       };
       player.querySelector('[data-film="inicio"]').onclick = () => {
+        if (ilustrado) { reloj=0; state(false); play(); return; }
         v.currentTime = 0;
         if (v.paused) { state(false); play(); }
       };
       slow.onclick = () => {
-        const rate = v.playbackRate === 1 ? .5 : 1;
-        v.playbackRate = rate;
-        slow.textContent = rate === 1 ? '1×' : '½×';
-        slow.setAttribute('aria-pressed', String(rate !== 1));
+        velocidad = velocidad === 1 ? .5 : 1;
+        v.defaultPlaybackRate = v.playbackRate = velocidad;
+        slow.textContent = velocidad === 1 ? '1×' : '½×';
+        slow.setAttribute('aria-pressed', String(velocidad !== 1));
       };
       // tacto.js trata play() como audio, aunque la película esté silenciada.
       retry.onclick = () => { K.tacto?.play('game'); state(false); play(); };
       const visibility = () => {
-        if (document.hidden) { ++attempt; clearTimeout(timer); v.pause(); }
+        if (document.hidden) { parar(); ++attempt; clearTimeout(timer); v.pause(); }
         else {
           // Espera al reloj del juego. Safari puede haber parado el vídeo antes
           // del evento y la pausa manual del ejemplo se debe respetar.
@@ -545,13 +611,17 @@
       // Al cerrar se libera el decodificador y se evita que una promesa tardía lo reactive.
       new MutationObserver((_, ob) => {
         if (o.isConnected) return;
+        parar();
+        if (lienzo) lienzo.width=lienzo.height=0;
         disposed = true; guia?.fin(); ob.disconnect(); clearTimeout(timer);
         document.removeEventListener('visibilitychange', visibility);
         document.removeEventListener('keydown', escape);
         removeEventListener('kotodama-pad', refresh);
         v.pause(); v.removeAttribute('src'); v.load();
       }).observe(document.body, { childList: true });
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) fallback();
+      const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (escena) teatro(true,quieto);
+      else if (quieto) fallback();
       else play();
     } else {
       new MutationObserver((_, ob) => {

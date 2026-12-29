@@ -96,6 +96,28 @@ for(const k of v.PJS)for(const matiz of ['risa','aliento','duelo','firme','salud
   assert.equal(v.mouth(k),null);
 }
 assert.equal(expresiones.size,v.PJS.length*14);
+conf.kVozLang='es';
+for(const k of v.PJS)for(const matiz of ['risa','aliento','duelo','firme','saludo','pregunta','alivio'])for(const r of [false,true]){
+  assert(v.gesto(k,r,matiz));
+  const src=fuentes.at(-1), b=src.buffer, x=b.getChannelData(0);
+  assert(x.every(Number.isFinite));
+  assert(Math.abs(Math.max(...x.map(Math.abs))-.43)<.001);
+  assert(Math.abs(x[0])+Math.abs(x[x.length-1])<.0001);
+  expresiones.add(x.slice(725,815).toString());
+  let mejor=0;
+  const frase=v.intervencion(), inicio=a.currentTime;
+  for(let i=0;i<40;i++){
+    a.currentTime=inicio+b.duration*i/40;
+    const f=v.inflexionFrase(frase);
+    assert(f>=0&&f<=1);
+    mejor=Math.max(mejor,f);
+  }
+  assert(mejor>.18,k+' '+matiz);
+  a.currentTime+=1;src.onended();
+  assert.equal(v.inflexionFrase(frase),0);
+}
+assert.equal(expresiones.size,v.PJS.length*28);
+delete conf.kVozLang;
 console.log(expresiones.size+' gestos de voz distintos, sin clips ni frase residual.');
 
 const previa=v.gesto;

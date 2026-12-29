@@ -483,15 +483,18 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       P.push({ g, dar, cloth, rod, pump, manometro, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return;
-      const rafaga = (st.edicion==='g:daruma') && p.valvula>0 && p.taps%10===0;
-      p.taps += rafaga ? 3 : 1;
-      if (rafaga) p.valvula = 0;
+      // La carga no expira. Contar el bono como dos pulsaciones más
+      // provocaba que la siguiente válvula llegara antes para la CPU.
+      p.pulsaciones = (p.pulsaciones || 0) + 1;
+      p.taps += p.cargada ? 3 : 1;
+      if (p.cargada) { p.cargada = false; p.valvula = 0; }
       // Una bocanada por pulsación. La aguja y la lona conservan el
       // volumen entre ciclos, incluso cuando el último queda a medias.
       p.aire = Math.min(1, (p.aire || 0) + .48);
       p.manometro.geometry.setDrawRange(0, Math.round(Math.min(1,p.taps/100)*90)*6);
       // Una descarga por cada cámara de aire. Los toques siguen contando uno a uno.
-      if (p.taps % 10 === 0) {
+      if (p.pulsaciones % 10 === 0) {
+        p.cargada = st.edicion==='g:daruma';
         p.valvula = .26;
         p.mon.userData.mood?.(p.taps>=50?'wow':'smile', .65);
         C.tone(480 + Math.min(460, p.taps * 5), 0, .12, 'sine', .04);
@@ -504,9 +507,9 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
     await C.countdown(); activo = true; const D = 10, ck = clock(D); // ritmo: antes 8
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } }
         // Cada diez bombeos se cierra un ciclo. No se revela el tamaño de los demás.
-        const ciclo = p.taps ? (p.taps - 1) % 10 + 1 : 0;
+        const ciclo = p.pulsaciones ? (p.pulsaciones - 1) % 10 + 1 : 0;
         p.valvula = Math.max(0, (p.valvula || 0) - dt);
-        pulso(i, p.valvula ? (st.edicion==='g:daruma' ? '¡Aire! ×3 · ' : '¡Aire! ') + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.valvula ? 'acierto' : 'toca', ciclo / 10);
+        pulso(i, p.cargada ? '¡Aire! ×3 · ' + p.taps : p.valvula ? '¡Aire! ' + p.taps : p.taps ? 'Toca · ' + p.taps : '¡Infla!', p.cargada || p.valvula ? 'acierto' : 'toca', ciclo / 10);
         p.rod.position.y += (1.1 - p.rod.position.y) * (1 - Math.exp(-dt * 16));
         p.manometro.scale.setScalar(1 + p.valvula * .18);
         p.aire = (p.aire || 0)*Math.exp(-8*dt);
@@ -517,10 +520,11 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
         p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => { p.lock = true; p.manometro.visible = false; }); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
+    if (st.edicion==='g:daruma') order.valvula = true;
     // La talla se limita para que el daruma quepa en cámara. La puntuación no.
     const resultado = (toques, pct) =>
       `<span style="display:grid;text-align:center;line-height:1.12;font-variant-numeric:tabular-nums;color:#291d41">` +
-      `<b style="font-size:.86em">${toques}</b><span style="font-size:.55em">${toques === 1 ? 'toque' : 'toques'}</span>` +
+      `<b style="font-size:.86em">${toques}</b><span style="font-size:.55em">${st.edicion==='g:daruma' ? (toques===1?'punto':'puntos') : (toques===1?'toque':'toques')}</span>` +
       `<span style="margin-top:3px;border-radius:1em;background:#30234b;color:#ffe6a6;font-size:.55em;padding:2px 5px">${pct}%</span></span>`;
     const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // La mirada viaja con la cámara, también al pasar de un extremo al otro.
@@ -573,7 +577,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       C.sfx.hit();
       const centro = p.g.position.clone().setY(.5 + final);
       if (i===order[0] && p.taps>P[order[1]]?.taps)
-        st.toma?.destacar?.('¡Daruma!',p.taps+' toques · '+pct+' %', centro,6);
+        st.toma?.destacar?.('¡Daruma!',p.taps+(st.edicion==='g:daruma'?' puntos · ':' toques · ')+pct+' %', centro,6);
       st.burst(centro, [C.COLS[i], '#fff', '#ffd45a'], suave ? 6 : 24, { spd: 4 });
       p.mon.userData.hitK = 1;
       if (pct >= 100) {

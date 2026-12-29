@@ -228,10 +228,17 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     P.forEach((p, i) => tg.set(i, emblem(i)));
     const placeMotifs = () => tg.place();
     st.upd.push(placeMotifs);
+    // Las salvas gemelas se cuentan al aparecer. Si la compu se distrae
+    // pierde su figura o confunde otra, igual que al mirar la pantalla.
+    const reconocer = [0, .81, .89, .955], confundir = [0, .038, .022, .01];
     const sellos=[];
     const mark = (point, color) => {
       if (st.s !== sc) return;
       const screen = point.clone().project(st.cam), id = VIVID.slice(0, n).indexOf(color);
+      if (st.edicion==='g:hanabi') P.forEach((p,i) => {
+        if (p.cpu && Math.random() < (i===id ? reconocer : confundir)[p.cpu])
+          p.vistos = (p.vistos || 0) + 1;
+      });
       const badge = document.createElement('div');
       badge.innerHTML = emblem(id);
       badge.style.cssText = `position:absolute;pointer-events:none;left:${(1 + screen.x) * 50}%;top:${(1 - screen.y) * 50}%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid ${color};line-height:0;box-shadow:0 0 0 2px #141436`;
@@ -278,7 +285,15 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     // ---------- elegir el número ----------
     P.forEach((p, i) => { // Partir de una estimación fija para que nadie pierda por tardar
       // en pulsar quince veces. No depende del color ni del resultado.
-      p.guess = 10; pads.set(i, p.guess); if (p.cpu) { const lv = Math.max(1, Math.min(3, p.cpu)), E = [[-3, -2, -1, -1, 0, 0, 1, 1, 2, 3], [-2, -1, -1, 0, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 0, 1]][lv - 1]; p.guess = Math.max(0, total[i] + E[ri(E.length)]); p.cpuAt = rnd(1.5, 5.5); } });
+      p.guess = 10; pads.set(i, p.guess);
+      if (!p.cpu) return;
+      if (st.edicion==='g:hanabi') p.guess = Math.min(40, p.vistos || 0);
+      else {
+        const lv = Math.max(1, Math.min(3, p.cpu)), E = [[-3, -2, -1, -1, 0, 0, 1, 1, 2, 3], [-2, -1, -1, 0, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 0, 1]][lv - 1];
+        p.guess = Math.max(0, total[i] + E[ri(E.length)]);
+      }
+      p.cpuAt = rnd(1.5, 5.5);
+    });
     // al elegir, la cámara baja un poco: los personajes suben y el control ya no los tapa
     let camY = 2.6; const camF = (t, dt) => { st.camAt.y += (camY - st.camAt.y) * (1 - Math.exp(-dt * 4)); }; st.upd.push(camF);
     pads.open(); st._hnPick = true; await C.banner('¿Cuántos de tu símbolo viste?', 1100); const ck = F.clock(12); { const ce = [...document.querySelectorAll('#fzov .fz-clock')].pop(); if (ce) ce.classList.add('hn-ck'); } // el reloj en el cielo: arriba puede estar el control de otro jugador

@@ -513,3 +513,26 @@
 .fz-instante span{top:102%;font-variant-numeric:tabular-nums;box-shadow:0 4px #281737,inset 0 2px #fff5}
 .fz-instante strong{font-weight:800}
 @media(max-height:420px){.fz-instante canvas{max-height:46vh;max-width:68vw}.fz-instante b{font-size:20px}}
+
+/* El teatrillo tiene el mismo encuadre que el clip. El conmutador de
+   ejemplo entra en el recorrido de la cruceta, también con zoom. */
+.fz-mp-player [data-film=modo]{
+  width:auto;padding:0 12px;background:#ffda77;color:#482543;
+  font-size:14px;line-height:1.05;white-space:nowrap
+}
+.fz-mp-player button[hidden],.fz-mp-clip.ilustrada :is(video,.fz-mp-jinete,.fz-mp-pista){display:none!important}
+.fz-mp-regla{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:pointer;touch-action:manipulation}
+@media(max-width:370px),(orientation:landscape) and (max-height:410px){
+  .fz-mp-player [data-film=modo]{width:70px;white-space:normal;font-size:12px;padding-inline:3px}
+  .fz-mp-player button{width:39px}
+}
+.fz-mp:has(.som-guide) .fz-mp-player [data-film=modo]{width:auto;min-width:65px}
+@media(orientation:portrait) and (min-width:601px){
+  .ar-ov .modal.fz-mp:not(.fz-mp-cine):has(.som-guide) .fz-mp-demo{width:min(100%,48vh)}
+  .fz-mp:has(.som-guide) .som-card>div{height:74px}
+}
+@media(orientation:landscape) and (max-height:410px){
+  .fz-bando-copy{font-size:12.5px;line-height:1.16;gap:2px;padding:3px 8px}
+  .fz-bando header{padding-block:3px}
+  .fz-bando-btn{padding:3px 5px}
+}
