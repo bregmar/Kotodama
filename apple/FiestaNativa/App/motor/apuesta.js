@@ -1,0 +1,51 @@
+// Apuesta del duelo (casilla VS) en la tele: los dos apuestan a la vez y cada botón de colores del mando vale una cantidad. Pedido de Mario, 2026-12-30.
+// Todos miran la misma pantalla: al pulsar solo se ve «¡Apuesta lista!», nunca cuánto. Las cantidades se descubren después, en el aviso del duelo.
+// El lugar del botón manda (izquierda 5, arriba 10, derecha 15, abajo 20), así vale igual en Nintendo, PlayStation y Xbox. Con el control remoto, los lados del aro.
+// fiesta.js lo llama en vsSpace (enganche en Exportar/apuesta.py) y espera las dos cantidades.
+(() => {
+const G = K.games = K.games || {}, L = (a, b) => window.KFJ && KFJ.en ? b : a;
+const VALE = { L: 5, U: 10, R: 15, D: 20 }, LADOS = ['L', 'U', 'R', 'D'];
+const LETRA = { 0: 'R', 1: 'D', 2: 'U', 3: 'L' }, LUGAR = { 0: 'D', 1: 'R', 2: 'L', 3: 'U' }, CRUZ = { 12: 'U', 13: 'D', 14: 'L', 15: 'R' }; // Nintendo llega por letra; los demás, por lugar
+const apretado = b => !!b && (b.pressed || b.value > .5), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const flecha = p => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#27304a"/><path d="M30 15l14 20H16z" fill="#fff" transform="rotate(' + { U: 0, R: 90, D: 180, L: 270 }[p] + ' 30 30)"/></svg>';
+const dibujo = (p, f) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(f === 'sr' ? flecha(p) : G.FZ_GPSVG.pos(p, f));
+const PALOMA = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let P = null;
+const mandos = () => [...navigator.getGamepads()].filter(Boolean);
+// De quién es cada mando. Si alguien del duelo no tiene mando propio, sus pulsaciones llegan desde el del otro, por turnos.
+const dueno = k => {
+  const M = mandos(), con = M.map((g, n) => G.GP.playerOf(n)), i = con[k], falta = P.duo.filter(j => P.humano(j) && P.val[j] == null); if (P.duo.includes(i) && falta.includes(i)) return i;
+  const sin = falta.filter(j => !con.includes(j)); if (!sin.length) return null; return P.duo.includes(i) || !P.duo.some(j => con.includes(j)) ? sin[0] : null;
+};
+const familia = j => { const M = mandos(), n = M.findIndex((g, k) => G.GP.playerOf(k) === j), g = M[n] || M.find((g, k) => P.duo.includes(G.GP.playerOf(k))) || M[0]; return g ? G.GP.famOf(g) : 'xb'; };
+const pintaMandos = () => P.duo.forEach(j => { const f = familia(j), c = P.caja[j]; if (c._f === f) return; c._f = f; LADOS.forEach(p => { c.querySelector('.ap-' + p + ' .ap-b').src = dibujo(p, f); }); });
+const estado = () => { const f = P.duo.filter(j => P.humano(j) && P.val[j] == null), M = mandos(), con = M.map((g, n) => G.GP.playerOf(n)), primero = f.find(j => !con.includes(j));
+  P.duo.forEach(j => { const c = P.caja[j], ya = P.val[j] != null; c.classList.toggle('ya', ya); const x = ya ? P.val[j] ? L('¡Apuesta lista!', 'Bet placed!') : L('Sin fichas para apostar', 'No coins to bet') : !P.humano(j) ? L('Pensando…', 'Thinking…') : !con.includes(j) && j !== primero ? L('Espera su turno', 'Up next') : L('Pulsa un botón', 'Press a button'), e = c.querySelector('.ap-e'); if (e.textContent !== x) e.textContent = x; });
+};
+const pone = (j, v) => { if (!P || P.val[j] != null) return; const p = P; p.val[j] = v; try { v && K.sfx.select(); } catch (e) {} estado();
+  if (p.duo.every(q => p.val[q] != null)) setTimeout(() => { if (P === p) P = null; p.o.remove(); p.fin(p.duo.map(q => p.val[q])); }, 900); };
+const elige = (j, lado) => { const v = VALE[lado]; if (P.fichas(j) < v) { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} return; } pone(j, v); };
+
+const manda = (gp, k) => {
+  if (!P.o.isConnected) { P = null; return false; }
+  const f = G.GP.famOf(gp), B = gp.buttons, c = P.st[gp.index] || (P.st[gp.index] = Array.from(B, apretado)), nuevo = []; for (let b = 0; b < B.length; b++) { const p = apretado(B[b]); if (p && !c[b]) nuevo.push(b); c[b] = p; }
+  // Pausa y mapa siguen funcionando.
+  if ((G.FZ_MANDO && G.FZ_MANDO.busy()) || apretado(B[8]) || apretado(B[9])) return false;
+  if (P.nm !== mandos().length) { P.nm = mandos().length; pintaMandos(); estado(); }
+  if (performance.now() - P.t0 < 450) return true;
+  const T = f === 'sr' ? CRUZ : f === 'ns' ? LETRA : LUGAR, b = nuevo.find(n => T[n]); if (b == null) return true; const j = dueno(k); if (j != null) elige(j, T[b]); return true;
+};
+const antes = G.GP_SEL; G.GP_SEL = (gp, k, now) => P ? manda(gp, k) : antes ? antes(gp, k, now) : false;
+
+G.FZ_APUESTA = x => new Promise(fin => {
+  const o = document.createElement('div'); o.className = 'ap-ov'; o.setAttribute('role', 'dialog');
+  o.innerHTML = '<h2>' + L('¡Duelo! Apuesten en secreto', 'Duel! Place your secret bets') + '</h2>' + x.duo.map((j, n) => '<section class="ap-c c' + n + '" style="--c:' + x.col(j) + '"><img class="ap-f" src="' + esc(x.cara(j)) + '" alt=""><strong>' + esc(x.nombre(j)) + '</strong><small>' + L('Tiene ', 'Has ') + x.fichas(j) + L(' fichas', ' coins') + '</small><div class="ap-r">'
+    + LADOS.map(p => '<button tabindex="-1" class="ap-v ap-' + p + (x.fichas(j) < VALE[p] ? ' no' : '') + '" data-p="' + p + '"><img class="ap-b" alt=""><b>' + VALE[p] + '</b></button>').join('') + '</div><div class="ap-ok">' + PALOMA + '</div><span class="ap-e"></span></section>').join('') + '<p>' + L('Se juega por la apuesta más pequeña de los dos', 'You play for the smaller of the two bets') + '</p>';
+  document.querySelector('#fzov').appendChild(o); P = { ...x, o, fin, st: {}, val: {}, caja: {}, t0: performance.now(), nm: mandos().length };
+  x.duo.forEach((j, n) => { const c = P.caja[j] = o.querySelector('.c' + n); c.querySelectorAll('.ap-v').forEach(b => { b.onclick = () => { if (P && P.humano(j) && P.val[j] == null) elige(j, b.dataset.p); }; }); });
+  pintaMandos(); estado(); try { K.sfx.tap(); } catch (e) {}
+  const p = P; x.duo.forEach(j => { if (x.fichas(j) < 5) setTimeout(() => P === p && pone(j, 0), 700); else if (!x.humano(j)) setTimeout(async () => { const v = await x.compu(j); if (P === p) pone(j, Math.min(20, v)); }, 900 + Math.random() * 900); });
+});
+// Para las pruebas automáticas.
+G.FZ_APUESTA.prueba = () => { if (!P) return false; P.duo.forEach(j => P && P.val[j] == null && pone(j, P.fichas(j) < 5 ? 0 : 5)); return true; };
+})();

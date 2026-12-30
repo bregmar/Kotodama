@@ -1,0 +1,23 @@
+
+/* ===== Apuesta secreta del duelo (App/motor/apuesta.js) ===== */
+.ap-ov{position:absolute;inset:0;z-index:60;background:rgba(20,26,48,.72);color:#27304a;font-family:'Baloo 2',system-ui,sans-serif}
+.ap-ov h2{position:absolute;left:0;right:0;top:26px;margin:0;text-align:center;font-size:48px;line-height:1.1;font-weight:800;color:#fff;text-shadow:none}
+.ap-ov p{position:absolute;left:0;right:0;bottom:30px;margin:0;text-align:center;font-size:27px;line-height:1.2;font-weight:700;color:#fff}
+.ap-c{position:absolute;top:104px;width:548px;height:524px;border-radius:40px;background:#fff;border:8px solid var(--c)}
+.ap-c.c0{left:74px}.ap-c.c1{right:74px}
+.ap-f{position:absolute;left:18px;top:10px;width:112px;height:112px;object-fit:contain}
+.ap-c strong{position:absolute;left:144px;right:16px;top:20px;font-size:38px;line-height:44px;font-weight:800;white-space:nowrap;overflow:hidden}
+.ap-c small{position:absolute;left:144px;top:66px;font-size:25px;line-height:32px;font-weight:700;color:#5b6785}
+.ap-r{position:absolute;left:0;top:128px;width:532px;height:318px;transition:opacity .15s linear}
+.ap-v{position:absolute;padding:0;background:none;border:0}
+.ap-v b{position:absolute;width:88px;height:88px;border-radius:44px;background:#ffc93c;border:6px solid #e29a12;color:#27304a;font-size:42px;line-height:78px;font-weight:800;text-align:center}
+.ap-v .ap-b{position:absolute;width:74px;height:74px}
+.ap-U{left:222px;top:0;width:88px;height:160px}.ap-U b{left:0;top:0}.ap-U .ap-b{left:7px;top:88px}
+.ap-D{left:222px;top:160px;width:88px;height:160px}.ap-D .ap-b{left:7px;top:-4px}.ap-D b{left:0;top:72px}
+.ap-L{left:94px;top:115px;width:176px;height:88px}.ap-L b{left:0;top:0}.ap-L .ap-b{left:94px;top:6px}
+.ap-R{left:262px;top:115px;width:176px;height:88px}.ap-R .ap-b{left:8px;top:6px}.ap-R b{left:88px;top:0}
+.ap-v.no{opacity:.22}
+.ap-e{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:29px;line-height:36px;font-weight:800}
+.ap-ok{position:absolute;left:186px;top:206px;width:160px;height:160px;border-radius:80px;background:#1f9d57;opacity:0;transform:scale(.6);transition:transform .18s ease-out,opacity .12s linear}
+.ap-ok svg{position:absolute;left:32px;top:32px;width:96px;height:96px}
+.ap-c.ya .ap-r{opacity:0}.ap-c.ya .ap-ok{opacity:1;transform:scale(1)}
