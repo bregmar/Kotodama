@@ -69,6 +69,8 @@ const mock0 = (g) => `"""))
 
 # Inglés: trozos cortos de «Cómo se juega» que salían a medias.
 EN = {
+ "§ a unos §": "§ in about §",
+ "Templo a unos §": "Temple in about §",
  "Avanza con": "Go with",
  "rápido": "fast",
  "3 contra 1": "3 vs 1",
@@ -107,3 +109,9 @@ EN = {
 import json
 v('fiesta-japon-en.js', ("const DIC = {", "const DIC = {" + json.dumps(EN, ensure_ascii=False)[1:-1] + ","))
 v('fiesta-como.js', ("<i>Meta</i>", "<i>${window.KFJ && KFJ.en ? 'Goal' : 'Meta'}</i>"))
+
+# Los aplausos y el aliento de la grada se fabrican una sola vez: durante la carga, no en el primer resultado.
+v('fiesta-oido.js', ("G.FZ_OIDO = { ", "G.FZ_OIDO_LISTO = [(a) => soplo(a), (a) => fila(a, false), (a) => fila(a, true), (a) => { aliento(a, 0); aliento(a, 1); }].map(f => () => { try { f(G.FZK.ac()); } catch (e) {} });\nG.FZ_OIDO = { "))
+
+# Las rutas del cruce se llaman 一, 二, 三: con A y B se confundían con los botones del mando.
+v('fiesta.js', ("o.letter = String.fromCharCode(65 + k)", "o.letter = '一二三四五'[k] || String(k + 1)"))

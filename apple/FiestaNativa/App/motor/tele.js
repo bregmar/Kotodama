@@ -34,6 +34,17 @@ const mandosEnJuego=()=>{ const G=K.games,GP=G.GP,V=G.FZ_GPSVG; if(!grupos){grup
   L.forEach((x,n)=>{ const g=grupos.children[n]; if(!g)return; x.b.forEach(([c,el])=>{ if(c.length>1||c==='s')return; const e=g.querySelector('[data-z="'+c+'"]'), on=el.classList.contains('gp-hit'); if(e&&e._on!==on){e._on=on;e.classList.toggle('baja',on)} if(e&&e._no!==!!el.disabled){e._no=!!el.disabled;e.classList.toggle('apaga',e._no)} }) }) };
 let vm=0; window.mandoTele=()=>{const t=performance.now(); if(t-vm<60)return; vm=t; if(K.games&&K.games.FZ_GPSVG)mandosEnJuego()};
 
+// Decisiones del tablero (tienda, rutas, sellos, avisos): al abrirse ya hay un botón resaltado, con el símbolo que lo acepta.
+let dlg=null,dsi='',dt=0,dya=true,vd=0,sig=null,sz='';
+window.decideTele=()=>{ const t=performance.now(); if(t-vd<90)return; vd=t; const G=K.games,GP=G.GP; if(!GP||!G.FZ_GPSVG||!G.FZ_ARO)return; const f=G.FZ_GPSVG.actFam(); 
+  const fz=document.getElementById('fzov'); if(!fz||![...navigator.getGamepads()].some(Boolean)){dlg=null;if(sig)sig.hidden=true;sz='';return}
+  const L=document.querySelectorAll('.ar-ov'); let o=L[L.length-1]; if(o&&(o.matches('.fz-mi,.fzr,.fz-cs,.tvcon')||o.querySelector('.fzr-plaza')))o=null; const s=o&&o.querySelector('#yes')?'si':''; if(o!==dlg||s!==dsi){dlg=o;dsi=s;dt=t;dya=!o}
+  /* símbolo de aceptar sobre la opción resaltada */ if(!sig){sig=document.createElement('div');sig.id='tvA';sig.hidden=true;sig.setAttribute('aria-hidden','true');document.body.appendChild(sig)}
+  const e=o&&GP.focus(), ve=e&&o.contains(e)&&e.isConnected, r=ve?e.getBoundingClientRect():null, z=ve?f+Math.round(r.right)+','+Math.round(r.top):''; if(z!==sz){sz=z;sig.hidden=!ve;if(ve)sig.style.cssText='left:'+(Math.min(1226,r.right-34))+'px;top:'+Math.max(4,r.top-24)+'px;background-image:'+dib((LUGAR[f]||STD)[0],f)}
+  if(dya||t-dt<320)return; const a=GP.focus(); if(a&&o.contains(a)&&a.isConnected&&!s){dya=true;return}
+  const R=GP.reachable().filter(e=>o.contains(e)&&!e.disabled); if(!R.length){if(t-dt>4000)dya=true;return}
+  const b=R.find(e=>e.id==='yes')||(o.matches('.fz-fork,.fz-encuentro')?R[0]:null)||R.find(e=>e.matches('.fz-it:not(.no)'))||R.find(e=>e.matches('.btn:not(.ghost),#ok'))||R[0]; GP.setFocus(b); dya=true };
+
 // Pantalla de carga: la animan las capas del sistema, así que se sigue moviendo aunque el juego esté armando el tablero.
 let caja=null; window.CARGANDO=false;
 window.cargaTele=(bi,test,pl)=>{ if(caja)caja.remove(); const G=K.games,B=G.FZ_BOARDS[bi]||{},n=esc(B.n||'Kotodama'); caja=document.createElement('div'); caja.id='tvcarga'; caja.setAttribute('role','status');

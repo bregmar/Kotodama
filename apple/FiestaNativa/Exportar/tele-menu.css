@@ -187,3 +187,30 @@
 .kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-foot{position:absolute;left:26px;bottom:30px;width:540px}
 .kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-how{position:absolute;right:26px;top:90px;width:630px;bottom:8px;text-align:left;gap:6px;overflow:hidden}
 .kfj-tv .fz-mp-bandos .fz-mp-how.junto :is(p,li,div){line-height:1.08}
+
+/* decisiones del tablero: grandes, con foco evidente y el símbolo de aceptar dentro del botón resaltado */
+.kfj-tv .ar-ov .modal.fz-ask.fzq{width:860px;max-width:860px!important;padding:34px 40px 30px}
+.kfj-tv .ar-ov .fzq h3{font-size:44px}
+.kfj-tv .ar-ov .fzq p{font-size:28px}
+.kfj-tv .ar-ov .fzq p.small{font-size:24px}
+.kfj-tv .ar-ov .fzq .fz-btns .btn.fzq-b{min-height:88px;font-size:32px}
+.kfj-tv .ar-ov .fzq .fz-btns .btn.fzq-b small{font-size:22px}
+.kfj-tv .ar-ov.fz-encuentro .modal.fz-ask{width:1060px;max-width:1060px!important}
+.kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns .btn{padding:10px 14px!important}
+.kfj-tv .ar-ov .modal.fz-ask:has(.fz-letter){width:1060px;max-width:1060px!important}
+.kfj-tv .ar-ov .fz-route{font-size:28px}
+.kfj-tv .ar-ov .fz-route .fz-landing small{font-size:21px}
+.kfj-tv .ar-ov .fz-dest{font-size:28px}
+.kfj-tv .ar-ov.tn-shop .fz-shop{width:1010px;max-width:1010px}
+.kfj-tv .ar-ov.tn-shop .tn-top{height:76px;margin-bottom:-18px}
+.kfj-tv .ar-ov.tn-shop .fz-shelf{grid-template-columns:repeat(5,1fr);gap:9px}
+.kfj-tv .ar-ov.tn-shop .fz-it b{font-size:21px}
+.kfj-tv .ar-ov.tn-shop .fz-it em{font-size:22px}
+.kfj-tv .ar-ov.tn-shop .fz-it .fz-ico{font-size:46px}
+.kfj-tv .ar-ov.tn-shop .fz-say{font-size:23px;line-height:1.2}
+.kfj-tv .ar-ov.tn-shop .fz-say .btn{font-size:26px;min-height:58px}
+.kfj-tv.ktv-on .ar-ov:not(.fz-mi,.tvcon) :is(.btn,.fz-it).gp-focus{outline:6px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 13px #ff9d1f!important;transform:scale(1.03);z-index:5;position:relative}
+.kfj-tv.ktv-on .ar-ov .fzq .fz-btns .btn.fzq-b.gp-focus::before{display:none}
+#tvA{position:fixed;width:52px;height:52px;z-index:2147483000;pointer-events:none;background:center/contain no-repeat}#tvA[hidden]{display:none}
+.kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns .btn:has(svg){border-radius:22px!important}
+.kfj-tv .ar-ov.tn-shop .fz-it{padding:5px 4px}
