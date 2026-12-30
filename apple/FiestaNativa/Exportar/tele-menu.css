@@ -336,3 +336,7 @@
 .tn-letrero b{display:block;font-size:30px;line-height:34px;opacity:.85}.tn-letrero span{display:block;font-size:54px;line-height:56px;font-weight:900}
 .kfj-tv .ar-ov.tn-cerrada .fz-say{font-size:29px;line-height:1.28}.kfj-tv .ar-ov.tn-cerrada .fz-keeper{width:150px}
 .kfj-tv .ar-ov.tn-cerrada #out{font-size:32px;min-height:74px}
+/* La palanca táctil de los minijuegos por equipos no se usa en la tele y tapaba el marcador: sigue ahí para el mando, sin dibujarse. */
+.kfj-tv #fzov .fz-pads .fz-pad.stick{opacity:0}
+/* «Listos 0 de 2» cabe entero. */
+.kfj-tv .ar-ov .fz-mp #go:disabled{font-size:20px!important;padding-left:8px;padding-right:8px;text-overflow:clip}

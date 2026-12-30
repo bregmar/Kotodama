@@ -15,3 +15,5 @@ v('musica.js', "vol = VOL[k] || .46;", "vol = VOL[k] || .72;")
 v('musica.js', "templo: [-.8,.78,.28]", "templo: [-.8,.9,.28]")
 # Pantallas gigantes de Shibuya: fuera de cámara seguían dibujándose y dos veces por segundo se pagaba todo junto (35-39 ms). Si nadie ha visto el dibujo anterior, no se hace otro.
 v('fiesta-shibuya.js', "if (acc < 1 / fps) return; acc = 0; draw(g, cw, ch, t);", "if (acc < 1 / fps || g.o?.length) return; acc = 0; draw(g, cw, ch, t);")
+# Protege al Daruma en inglés: el consejo nuevo quedaba en español, pegado a una frase ya traducida.
+v('fiesta-ediciones.js', '"Los sacos viajan más rápido.", "Lanza cuando el abanico esté en otro lado."', '...(window.KFJ && KFJ.en ? ["The sacks fly faster.", "Throw when the fan is on another side."] : ["Los sacos viajan más rápido.", "Lanza cuando el abanico esté en otro lado."])')
