@@ -1,6 +1,7 @@
 """Habla con App Store Connect: registra el identificador de la app, da el equipo y dice si la ficha ya existe.
 Lee ASC_KEY_ID, ASC_ISSUER_ID y ASC_KEY_PATH del entorno y nunca los escribe en pantalla.
-Uso: tienda.py preparar jp.kotodama.fiestanativa  ->  escribe equipo=… en $GITHUB_OUTPUT"""
+Uso: tienda.py preparar jp.kotodama.fiestanativa  ->  escribe equipo=… en $GITHUB_OUTPUT
+     tienda.py grupo jp.kotodama.fiestanativa     ->  grupo interno de TestFlight con el dueño de la cuenta; dice el estado de las versiones"""
 import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 import jwt
 
@@ -29,6 +30,30 @@ def exacto(lista, campo, valor):
     return next((x for x in lista if x['attributes'].get(campo) == valor), None)
 
 
+def grupo(ident):
+    app = exacto(pide('apps?limit=200&filter[bundleId]=' + urllib.parse.quote(ident))['data'], 'bundleId', ident)
+    if not app:
+        sys.exit('::error::No existe la ficha de la app')
+    a = app['id']
+    g = next((x for x in pide(f'apps/{a}/betaGroups?limit=50')['data'] if x['attributes'].get('isInternalGroup')), None)
+    if not g:
+        g = pide('betaGroups', {'data': {'type': 'betaGroups',
+                 'attributes': {'name': 'Casa', 'isInternalGroup': True, 'hasAccessToAllBuilds': True},
+                 'relationships': {'app': {'data': {'type': 'apps', 'id': a}}}}})['data']
+        print('Grupo interno creado.')
+    dueno = next(x for x in pide('users?limit=200')['data'] if 'ACCOUNT_HOLDER' in x['attributes']['roles'])['attributes']
+    correo = dueno['username']
+    print('::add-mask::' + correo)
+    ya = [x['attributes'].get('email') or '' for x in pide(f"betaGroups/{g['id']}/betaTesters?limit=200")['data']]
+    if correo.lower() not in [x.lower() for x in ya]:
+        pide('betaTesters', {'data': {'type': 'betaTesters',
+             'attributes': {'email': correo, 'firstName': dueno['firstName'], 'lastName': dueno['lastName']},
+             'relationships': {'betaGroups': {'data': [{'type': 'betaGroups', 'id': g['id']}]}}}})
+        print('Dueño de la cuenta agregado como probador.')
+    for b in pide(f'builds?filter[app]={a}&sort=-uploadedDate&limit=5&include=buildBetaDetail')['data']:
+        print('Versión', b['attributes']['version'], b['attributes']['processingState'])
+
+
 def preparar(ident):
     q = urllib.parse.quote(ident)
     b = exacto(pide(f'bundleIds?filter[identifier]={q}&limit=200')['data'], 'identifier', ident)
@@ -46,7 +71,8 @@ def preparar(ident):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['preparar'] and len(sys.argv) == 3:
-        preparar(sys.argv[2])
+    orden = {'preparar': preparar, 'grupo': grupo}.get(sys.argv[1] if len(sys.argv) == 3 else '')
+    if orden:
+        orden(sys.argv[2])
     else:
         sys.exit(__doc__)
