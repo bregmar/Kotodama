@@ -17,3 +17,16 @@ v('musica.js', "templo: [-.8,.78,.28]", "templo: [-.8,.9,.28]")
 v('fiesta-shibuya.js', "if (acc < 1 / fps) return; acc = 0; draw(g, cw, ch, t);", "if (acc < 1 / fps || g.o?.length) return; acc = 0; draw(g, cw, ch, t);")
 # Protege al Daruma en inglés: el consejo nuevo quedaba en español, pegado a una frase ya traducida.
 v('fiesta-ediciones.js', '"Los sacos viajan más rápido.", "Lanza cuando el abanico esté en otro lado."', '...(window.KFJ && KFJ.en ? ["The sacks fly faster.", "Throw when the fan is on another side."] : ["Los sacos viajan más rápido.", "Lanza cuando el abanico esté en otro lado."])')
+# Mikoshi veloz: la calle, los puestos y las casas se dibujaban en un solo cuadro largo (0.8 s) al entrar. Ahora van uno por cuadro, detrás de la cortina.
+for a, b in (("    street(st, sc, L);\n", "    const respira = () => new Promise(r => kPause.raf(r)); G.FZ_ARMANDO = (G.FZ_ARMANDO || 0) + 1; await respira(); street(st, sc, L); await respira();\n"),
+             ("    barrio(sc, L, tall);\n", "    await respira(); barrio(sc, L, tall); await respira();\n"),
+             ("    // Cintas de la procesión. Cada tramo", "    await respira();\n    // Cintas de la procesión. Cada tramo"),
+             ("    const P = []; for (const tm of TM) for (let j = 0;", "    await respira(); const P = []; for (const tm of TM) for (let j = 0;"),
+             ("    // Una sombra compartida conserva el contacto", "    G.FZ_ARMANDO--;\n    // Una sombra compartida conserva el contacto")):
+    v('fiesta-eq-mikoshi.js', a, b)
+# La cortina de los minijuegos se abría a los 0.54 s aunque la escena siguiera armándose: se veían tirones y personajes que aparecían de uno en uno.
+# Ahora espera a que no falte ningún personaje y haya cuatro cuadros seguidos sin trabajo pesado (3 s como mucho).
+v('cine.js', "w.classList.add('out'); try { SND.back(0); } catch (er) {} setTimeout(() => w.remove(), 700);",
+  "const abre = () => { w.classList.add('out'); try { SND.back(0); } catch (er) {} setTimeout(() => w.remove(), 700); }; let quieto = 0, ya = 0, antes = nReloj(); const t0 = antes; Promise.resolve(out).then(() => { ya = 1; }, () => { ya = 1; }); "
+  "const mira = () => { const n = nReloj(); quieto = !(K().games?.FZ_ARMANDO > 0) && n - antes < 90 ? quieto + 1 : 0; antes = n; if (ya || quieto > 3 || n - t0 > 3000) abre(); else requestAnimationFrame(mira); }; if (k === 'grupo' || k === 'duelo') requestAnimationFrame(mira); else abre();")
+v('fiesta.js', "const makeMon = async (c, h) => {", "const makeMon = async (c, h) => { G.FZ_ARMANDO = (G.FZ_ARMANDO || 0) + 1; try { return await armaMon(c, h); } finally { G.FZ_ARMANDO--; } };\nconst armaMon = async (c, h) => {")

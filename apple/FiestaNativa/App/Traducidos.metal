@@ -787,6 +787,89 @@ fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ 
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
 #undef STANDARD
+namespace s18xd2f43uhrcw {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; float4 v3; float4 v4; float4 v5; float4 v6; };
+#undef STANDARD
+#define STANDARD
+struct PV_ { int gl_InstanceID, gl_VertexID; float4 instanceColor; float4 uOla; float uT; float4 uPl[4]; float4 mapT_; float3 diffuse; float3 emissive; float roughness; float metalness; float opacity; float brillo_; float alphaTest; float recibe_; float3 vViewPosition; float3 vNormal; float2 vMapUv; float2 vCruda_; float4 vColor; float3 vMundo_; float vFogDepth;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_() {
+vMapUv = uv * mapT_.xy + mapT_.zw; vCruda_ = uv;
+vColor = float4(1.);
+vColor = color;
+vColor.rgb *= instanceColor.rgb;
+float3 objectNormal = normal;
+float3 transformedNormal = objectNormal;
+float3x3 im_ = m3_(instanceMatrix);
+transformedNormal /= float3(dot(im_[0], im_[0]), dot(im_[1], im_[1]), dot(im_[2], im_[2]));
+transformedNormal = im_ * transformedNormal;
+transformedNormal = normalMatrix * transformedNormal;
+vNormal = normalize(transformedNormal);
+float3 transformed = position;
+float4 wpW = modelMatrix * float4(position, 1.0);
+wpW = modelMatrix * instanceMatrix * float4(position, 1.0);
+float hW = max(0.0, position.y) * 0.300;
+float desfase = 0.;
+float2 viento = float2(
+sin(uT * 1.74 + dot(wpW.xz, float2(.42, .31)) - desfase),
+.65 * cos(uT * 1.31 + dot(wpW.xz, float2(.27, -.35)) - desfase)
+) * (.64 + .36 * sin(uT * .66 + dot(wpW.xz, float2(.13, .09)))) * hW;
+float distanciaOla = abs(dot(wpW.xz,uOla.xy)-uOla.z);
+float soplo = (1.-smoothstep(0.,10.,distanciaOla))*uOla.w;
+viento += uOla.xy*soplo*hW*.78;
+vColor.rgb *= 1. + float3(.16,.10,.018)*soplo;
+float3x3 mP = m3_(modelMatrix * instanceMatrix);
+float3 pW = float3(0.0);
+pW.xz = viento * length(mP[1]);
+for (int i = 0; i < 4; i++) { float4 P = uPl[i]; float2 dv = wpW.xz - P.xz; float d = length(dv); float f = (1.0 - smoothstep(.2, 1.35, d)) * P.w * (1.0 - smoothstep(.5, 1.5, wpW.y - P.y)) * step(-0.5, wpW.y - P.y);
+float hh = clamp((mP * float3(0.0, max(0.0, position.y), 0.0)).y, 0.0, .9); pW.xz += dv / max(d, .05) * f * hh * .55; pW.y -= f * hh * .45; }
+transformed += inverse(mP) * pW;
+float4 mvPosition = float4(transformed, 1.);
+mvPosition = instanceMatrix * mvPosition;
+float4 worldPosition = modelMatrix * mvPosition;
+mvPosition = viewMatrix * worldPosition;
+gl_Position = projectionMatrix * mvPosition;
+vViewPosition = - mvPosition.xyz;
+vMundo_ = worldPosition.xyz;
+vFogDepth = -mvPosition.z;
+}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], device const packed_float4 *I_ [[buffer(6)]], device const packed_float4 *IC_ [[buffer(7)]], constant float4 *u_ [[buffer(8)]]) { PV_ p; p.uOla = u_[0].xyzw; p.uT = u_[1].x; p.uPl[0] = u_[2].xyzw; p.uPl[1] = u_[3].xyzw; p.uPl[2] = u_[4].xyzw; p.uPl[3] = u_[5].xyzw; p.mapT_ = u_[6].xyzw; p.diffuse = u_[7].xyz; p.emissive = u_[8].xyz; p.roughness = u_[9].x; p.metalness = u_[10].x; p.opacity = u_[11].x; p.brillo_ = u_[12].x; p.alphaTest = u_[13].x; p.recibe_ = u_[14].x;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(float4(I_[q * 4]), float4(I_[q * 4 + 1]), float4(I_[q * 4 + 2]), float4(I_[q * 4 + 3])); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(IC_[q]); p.vViewPosition = float3(0); p.vNormal = float3(0); p.vMapUv = float2(0); p.vCruda_ = float2(0); p.vColor = float4(0); p.vMundo_ = float3(0); p.vFogDepth = float(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.vViewPosition, 0); o.v1 = float4(p.vNormal, 0); o.v2 = float4(p.vMapUv, 0, 0); o.v3 = float4(p.vCruda_, 0, 0); o.v4 = float4(p.vColor); o.v5 = float4(p.vMundo_, 0); o.v6 = float4(p.vFogDepth, 0, 0, 0); return o; }
+#undef STANDARD
+#undef STANDARD
+#define STANDARD
+struct PF_ { constant Cuadro_ *Q_; depth2d<float> D_; float4 solDir_, solCol_, cielo_, suelo_, foco_, focoCol_; float ggx_(float nh, float nv, float nl, float r) { float a = r * r, a2 = a * a, d = nh * nh * (a2 - 1) + 1, D = a2 / (M_PI_F * d * d), v = nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2); return D * .5 / max(v, 1e-4); } float sombra_(float3 w, float3 n) { constexpr sampler z(filter::linear, compare_func::less, address::clamp_to_edge); float4 s = Q_->sombra * float4(w + n * .04, 1); float2 t = float2(s.x * .5 + .5, .5 - s.y * .5); if (any(t < 0) || any(t > 1) || s.z > 1) return 1; float d = .9 / D_.get_width(), r = 0; for (int i = 0; i < 4; i++) r += D_.sample_compare(z, t + d * float2(i & 1 ? 1 : -1, i & 2 ? 1 : -1), s.z - .0012); return r * .25; } float4 uOla; float uT; float4 uPl[4]; float4 mapT_; float3 diffuse; float3 emissive; float roughness; float metalness; float opacity; float brillo_; float alphaTest; float recibe_; float3 vViewPosition; float3 vNormal; float2 vMapUv; float2 vCruda_; float4 vColor; float3 vMundo_; float vFogDepth; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_() {
+float4 diffuseColor = float4( diffuse, opacity );
+float3 reflectedLight_dd = float3(0.), reflectedLight_ds = float3(0.), reflectedLight_id = float3(0.), reflectedLight_is = float3(0.);
+float3 totalEmissiveRadiance = emissive;
+diffuseColor *= vColor;
+float roughnessFactor = roughness;
+float metalnessFactor = metalness;
+float faceDirection = gl_FrontFacing ? 1. : - 1.;
+float3 normal = normalize(vNormal);
+normal *= faceDirection;
+float3 nonPerturbedNormal = normal;
+normal = normalize(vNormal);
+float3 difusa_ = diffuseColor.rgb * (1. - metalnessFactor), f0_ = mix(float3(.04 * brillo_), diffuseColor.rgb, metalnessFactor); float f90_ = mix(brillo_, 1., metalnessFactor); float3 dxy_ = max(abs(dfdx(nonPerturbedNormal)), abs(dfdy_(nonPerturbedNormal))); float rug_ = min(max(roughnessFactor, .0525) + max(max(dxy_.x, dxy_.y), dxy_.z), 1.);
+float3 geometryPosition = - vViewPosition; float3 geometryNormal = normal; float3 geometryViewDir = normalize(vViewPosition);
+{ float nv = saturate(dot(normal, geometryViewDir)); float3 l = normalize(float4(viewMatrix * float4(solDir_.xyz, 0.)).xyz); float nl = saturate(dot(normal, l)); if (nl > 0.) { float3 h = normalize(l + geometryViewDir); float3 irr = nl * solCol_.rgb * (recibe_ > .5 ? sombra_(vMundo_, float4(float4(normal, 0.) * viewMatrix).xyz) : 1.); float vh = saturate(dot(geometryViewDir, h)); float fr = exp2((-5.55473 * vh - 6.98316) * vh); float3 F = f0_ * (1. - fr) + f90_ * fr; reflectedLight_dd += irr * difusa_ * .3183098862; reflectedLight_ds += irr * F * ggx_(saturate(dot(normal, h)), nv, nl, rug_); }
+if (foco_.w > 0.) { float3 d = foco_.xyz - vMundo_; float q = length(d); float3 lp = normalize(float4(viewMatrix * float4(d, 0.)).xyz); float at = pow(saturate(1. - pow(q / foco_.w, 4.)), 2.) / max(q * q, .01); reflectedLight_dd += focoCol_.rgb * saturate(dot(normal, lp)) * at * difusa_ * .3183098862; }
+reflectedLight_id += mix(suelo_.rgb, cielo_.rgb, .5 * dot(normal, float4(viewMatrix * float4(0., 1., 0., 0.)).xyz) + .5) * difusa_ * .3183098862; }
+float3 totalDiffuse = reflectedLight_dd + reflectedLight_id;
+float3 totalSpecular = reflectedLight_ds + reflectedLight_is;
+float3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
+diffuseColor.a = 1.;
+gl_FragColor = float4( outgoingLight, diffuseColor.a );
+gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor_, smoothstep(fogNear_, fogFar_, vFogDepth));
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant Cuadro_ &Q_ [[buffer(7)]], constant float4 *F_ [[buffer(3)]], depth2d<float> D_ [[texture(15)]], constant float4 *u_ [[buffer(8)]]) { PF_ p; p.Q_ = &Q_; p.D_ = D_; p.solDir_ = Q_.sol; p.solCol_ = Q_.solC; p.cielo_ = Q_.cielo; p.suelo_ = Q_.suelo; p.foco_ = float4(F_[0].xyz, F_[1].w > 0 ? F_[0].w : 0); p.focoCol_ = F_[1];  p.uOla = u_[0].xyzw; p.uT = u_[1].x; p.uPl[0] = u_[2].xyzw; p.uPl[1] = u_[3].xyzw; p.uPl[2] = u_[4].xyzw; p.uPl[3] = u_[5].xyzw; p.mapT_ = u_[6].xyzw; p.diffuse = u_[7].xyz; p.emissive = u_[8].xyz; p.roughness = u_[9].x; p.metalness = u_[10].x; p.opacity = u_[11].x; p.brillo_ = u_[12].x; p.alphaTest = u_[13].x; p.recibe_ = u_[14].x;  p.vViewPosition = i.v0.xyz; p.vNormal = i.v1.xyz; p.vMapUv = i.v2.xy; p.vCruda_ = i.v3.xy; p.vColor = i.v4; p.vMundo_ = i.v5.xyz; p.vFogDepth = i.v6.x;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
+#undef STANDARD
 namespace s1c24ql97ebr09 {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; };
 #undef PABELLON
@@ -2707,6 +2790,31 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor_, smoothstep(fogNear_, fogFar_
 fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]], texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]]) { PF_ p;  p.vuelo = u_[0].xyz; p.brillo = t0; p.brillo_s = s0; p.brillo_v = u_[1].x; p.coord = i.v0.xy; p.tinta = i.v1; p.vFogDepth = i.v2.x;
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
+namespace s244aoxd3fflqf {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; };
+struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float tiempo; float anillo; float vuelo; float2 p;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_(){p=position.xy;
+gl_Position=projectionMatrix*modelViewMatrix*float4(position,1.);}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], constant float4 *u_ [[buffer(8)]]) { PV_ p; p.tiempo = u_[0].x; p.anillo = u_[1].x; p.vuelo = u_[2].x;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1).xyz; p.p = float2(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.p, 0, 0); return o; }
+struct PF_ { float tiempo; float anillo; float vuelo; float2 p; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_(){
+float r=length(p+float2(0.,4.35)),b=sin(1.78*p.x+.88*tiempo);
+float ola=sin(p.y*22.+b*1.2+tiempo*1.76)+.45*sin(p.y*40.-p.x*5.+tiempo*3.);
+float luz=smoothstep(.92,1.42,ola)*(.59+.4*b);
+float pulso=exp(-abs(2.8*(r-anillo)))*(.3+.7*cos(r*14.-tiempo*3.));
+float eco=r-2.35-.45*sin(tiempo*2.4);
+pulso+=vuelo*exp(-abs(eco)*1.55)*smoothstep(.57,.99,cos(eco*19.-tiempo*7.+b));
+float3 c=float3(.017,.26,.42)+float3(.92,.62,.12)*luz+float3(.44,1.,.88)*pulso;
+gl_FragColor=float4(c,clamp(.29+.51*luz+.66*pulso,.16,.90));
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;  p.tiempo = u_[0].x; p.anillo = u_[1].x; p.vuelo = u_[2].x;  p.p = i.v0.xy;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
 namespace s249st8m64mbjj {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; float4 v3; float4 v4; float4 v5; float4 v6; };
 #undef STANDARD
@@ -2766,6 +2874,37 @@ fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ 
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
 #undef STANDARD
+namespace s24xuttk4cetdn {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; };
+struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float t; float latido; float2 punto;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_(){
+punto=position.xy;
+gl_Position=projectionMatrix*modelViewMatrix*float4(position,1.);
+}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], constant float4 *u_ [[buffer(8)]]) { PV_ p; p.t = u_[0].x; p.latido = u_[1].x;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1).xyz; p.punto = float2(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.punto, 0, 0); return o; }
+struct PF_ { float t; float latido; float2 punto; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_(){
+float2 p=punto;
+float r=length(p);
+float a=sin(p.y*31.+t*2.2+p.x*3.5)+.62*sin(p.x*8.-p.y*19.-t*1.55);
+float veta=sin(r*11.-t*3.+a*.18);
+float seno=cos(p.x*3.21+1.7*a+p.y*1.6);
+float reflejo=smoothstep(.7,1.,seno)*smoothstep(.04,1.,abs(p.x)*.7);
+float3 col=mix(float3(.012,.069,.156),float3(.025,.47,.52),.49+.19*veta+.083*a);
+col+=float3(1.,.58,.13)*reflejo*.7;
+col+=float3(.29,.79,.65)*smoothstep(.82,1.,veta)*(.37+latido);
+col*=.34+.66*smoothstep(.25,1.33,r);
+col=mix(col,float3(1.,.64,.17),smoothstep(3.22,3.27,r));
+gl_FragColor=float4(col,1.);
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;  p.t = u_[0].x; p.latido = u_[1].x;  p.punto = i.v0.xy;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
 namespace s2893taru9x9oz {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; };
 struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float uT; float2 vU;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
@@ -3692,6 +3831,29 @@ p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.
 }
 #undef STANDARD
 #undef uPK
+namespace s2iwkvpmv6t7pf {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; };
+struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor;  float2 p;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_(){p=position.xy;
+gl_Position=projectionMatrix*modelViewMatrix*float4(position,1.);}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], constant float4 *u_ [[buffer(8)]]) { PV_ p;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1).xyz; p.p = float2(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.p, 0, 0); return o; }
+struct PF_ {  float2 p; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_(){
+float3 c=mix(float3(.12,.40,.62),float3(.004,.023,.112),smoothstep(0.,24.,abs(p.y)));
+float sol=distance(p,float2(4.2,8.6));
+c+=float3(1.,.58,.19)*(.72*exp(-sol*.19)+.98*(1.-smoothstep(3.19,3.23,sol)));
+float niebla=sin(.84*p.y+.57*sin(p.x*.39))*.18+.18;
+c=mix(c,float3(.39,.80,.80),niebla*exp(-abs(p.y)*.08));
+gl_FragColor=float4(c,1.);
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;    p.p = i.v0.xy;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
 namespace s2k8acwmf9oiol {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; };
 struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float uT; float uSunS; float uHalo; float uDisc; float uClA; float uClK; float uStar; float uMoon; float3 uTop; float3 uMid; float3 uHor; float3 uLow; float3 uSun; float3 uSunC; float3 uCl; float3 uClS; float3 vD;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
@@ -3742,6 +3904,31 @@ float3 col = vC * mix(.85 + .3 * q.y, 1.6, uAdd); gl_FragColor = float4(col * (u
 };
 fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], float2 pc [[point_coord]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]], texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]]) { PF_ p;  p.uBox = u_[0].xyz; p.uC = u_[1].xyz; p.uT = u_[2].x; p.uFall = u_[3].x; p.uSway = u_[4].x; p.uSz = u_[5].x; p.uAdd = u_[6].x; p.uMap = t0; p.uMap_s = s0; p.uMap_v = u_[7].x; p.vC = i.v0.xyz; p.vA = i.v1.x; p.vR = i.v2.x;
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr; p.gl_PointCoord = float2(pc.x, 1 - pc.y); p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
+namespace s2mc5ceagbap27 {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; };
+struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float3 uBack; float3 uSide; float3 uBelly; float3 uGlow; float uT; float uPulse; float uRows; float3 vN; float3 vW; float2 vUv;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_(){ vUv = uv; float4 w = modelMatrix * float4(position, 1.0); vW = w.xyz; vN = normalize(m3_(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], constant float4 *u_ [[buffer(8)]]) { PV_ p; p.uBack = u_[0].xyz; p.uSide = u_[1].xyz; p.uBelly = u_[2].xyz; p.uGlow = u_[3].xyz; p.uT = u_[4].x; p.uPulse = u_[5].x; p.uRows = u_[6].x;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1).xyz; p.vN = float3(0); p.vW = float3(0); p.vUv = float2(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.vN, 0); o.v1 = float4(p.vW, 0); o.v2 = float4(p.vUv, 0, 0); return o; }
+struct PF_ { float3 uBack; float3 uSide; float3 uBelly; float3 uGlow; float uT; float uPulse; float uRows; float3 vN; float3 vW; float2 vUv; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_(){ float d = abs(fract(vUv.x + .5) - .5) * 2.0; float bel = smoothstep(.6, .72, d);
+float2 p = float2(vUv.x * 18.0, vUv.y * uRows); float row = floor(p.y); p.x += mod_(row, 2.0) * .5; float2 c = fract(p) - float2(.5, 0.0); float dd = length(c * float2(1.0, 1.15));
+float edge = smoothstep(.42, .56, dd), hl = 1.0 - smoothstep(0.0, .5, dd);
+float3 col = mix(uBack, uSide, smoothstep(.12, .62, d)); col *= mix(1.12, .55, edge); col += uSide * hl * .18;
+float pl = fract(vUv.y * uRows * .42); float ridge = smoothstep(0.0, .16, pl) * smoothstep(1.0, .78, pl); col = mix(col, uBelly * (.62 + .38 * ridge), bel);
+float3 N = normalize(vN), L = normalize(float3(.35, 1.0, .45)), V = normalize(cameraPosition - vW), H = normalize(L + V);
+float df = max(dot(N, L), 0.0) * .7 + .38, sp = pow(max(dot(N, H), 0.0), 36.0) * (.55 - bel * .3), fr = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+float3 o = col * df + float3(1.0, .95, .8) * sp + uGlow * fr * .5;
+float pu = pow(max(0.0, sin(vUv.y * 26.0 - uT * 7.0)), 10.0) * uPulse; o += uGlow * pu * .55 * (1.0 - bel);
+gl_FragColor = float4(o, 1.0);
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;  p.uBack = u_[0].xyz; p.uSide = u_[1].xyz; p.uBelly = u_[2].xyz; p.uGlow = u_[3].xyz; p.uT = u_[4].x; p.uPulse = u_[5].x; p.uRows = u_[6].x;  p.vN = i.v0.xyz; p.vW = i.v1.xyz; p.vUv = i.v2.xy;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
 namespace s2o578qs581j8c {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; };
@@ -5099,6 +5286,59 @@ fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ 
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
 #undef STANDARD
+namespace s32hs72ytvq1sc {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; };
+struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float uMarcha; float uGala; float uPlano; float uHora; float uPulso; float3 uLuz; float3 vTinta; float vFondo; float4 tinta; float rama; float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_(){
+float3 p=position;
+float fase=uHora*4.2+instanceMatrix[3].y;
+if(rama==1.) {
+float cola=1.-smoothstep(-1.49,.9,p.x);
+p.y+=sin(fase+p.x*2.3)*cola*.13;
+p.z+=cos(fase+p.x*2.3)*cola*.28;
+} else if(rama==2. || rama==5.) {
+float libre=max(0.,(rama==5. ? -.82 : -.56)-p.y);
+p.x+=sin(fase+p.y*2.4)*libre*.20;
+p.z+=cos(fase+p.y*2.4)*libre*.13;
+} else if(rama==3.) {
+float a=.69*sin(fase);
+float2 bisagra=float2(.06*sign(p.x),.08);
+float2 ala=p.xz-bisagra;
+float c=cos(a),s=sin(a)*sign(p.x);
+p.xz=bisagra+float2(ala.x*c-ala.y*s,ala.y*c+ala.x*s);
+} else if(rama==4.) {
+p.x-=.3+.25*cos(fase);
+p.y+=.28*sin(fase+p.x*1.6);
+p*=uGala;
+} else if(rama>5.) {
+float2 raiz=rama==6. ? float2(.30,-.07) : rama==7. ? float2(.20,-.07) :
+rama==8. ? float2(-.23,-.13) : float2(-.40,.02);
+float2 pata=p.xy-raiz;
+float angulo=.26*sin(uHora*4.92+instanceMatrix[3].z*2.88+3.14*rama);
+float c=cos(angulo),s=sin(angulo);
+p.xy=raiz+float2(c*pata.x-s*pata.y,s*pata.x+c*pata.y);
+}
+float3 pigmento=tinta.rgb;
+vTinta=pigmento*(.91+.09*p.y)+uLuz*(.04+.11*uPulso)*max(0.,p.y);
+float z=-(modelViewMatrix*instanceMatrix[3]).z;
+vFondo=smoothstep(uPlano+.55,uPlano+2.4,z);
+p.x*=uMarcha;
+gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*float4(p,1.);
+}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], device const packed_float4 *I_ [[buffer(6)]], device const packed_float4 *IC_ [[buffer(7)]], constant float4 *u_ [[buffer(8)]], device const float *a0 [[buffer(9)]], device const float *a1 [[buffer(10)]]) { PV_ p; p.uMarcha = u_[0].x; p.uGala = u_[1].x; p.uPlano = u_[2].x; p.uHora = u_[3].x; p.uPulso = u_[4].x; p.uLuz = u_[5].xyz;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(float4(I_[q * 4]), float4(I_[q * 4 + 1]), float4(I_[q * 4 + 2]), float4(I_[q * 4 + 3])); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(IC_[q]).xyz; p.vTinta = float3(0); p.vFondo = float(0);
+p.tinta = float4(a0[i * 4 + 0], a0[i * 4 + 1], a0[i * 4 + 2], a0[i * 4 + 3]); p.rama = a1[i]; p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.vTinta, 0); o.v1 = float4(p.vFondo, 0, 0, 0); return o; }
+struct PF_ { float uMarcha; float uGala; float uPlano; float uHora; float uPulso; float3 uLuz; float3 vTinta; float vFondo; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_(){
+if(vFondo<.001) discard_fragment();
+gl_FragColor=float4(vTinta,uPulso*vFondo);
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;  p.uMarcha = u_[0].x; p.uGala = u_[1].x; p.uPlano = u_[2].x; p.uHora = u_[3].x; p.uPulso = u_[4].x; p.uLuz = u_[5].xyz;  p.vTinta = i.v0.xyz; p.vFondo = i.v1.x;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
 namespace s336grb0scvc3 {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; float4 v3; float4 v4; float4 v5; float4 v6; };
 #undef STANDARD
@@ -5580,6 +5820,76 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor_, smoothstep(fogNear_, fogFar_
 fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant Cuadro_ &Q_ [[buffer(7)]], constant float4 *F_ [[buffer(3)]], depth2d<float> D_ [[texture(15)]], constant float4 *u_ [[buffer(8)]]) { PF_ p; p.Q_ = &Q_; p.D_ = D_; p.solDir_ = Q_.sol; p.solCol_ = Q_.solC; p.cielo_ = Q_.cielo; p.suelo_ = Q_.suelo; p.foco_ = float4(F_[0].xyz, F_[1].w > 0 ? F_[0].w : 0); p.focoCol_ = F_[1];  p.mapT_ = u_[0].xyzw; p.uLacaSol = u_[1].xyzw; p.uLacaCielo = u_[2].xyz; p.uLacaLuz = u_[3].xyz; p.diffuse = u_[4].xyz; p.emissive = u_[5].xyz; p.roughness = u_[6].x; p.metalness = u_[7].x; p.opacity = u_[8].x; p.brillo_ = u_[9].x; p.alphaTest = u_[10].x; p.recibe_ = u_[11].x;  p.vViewPosition = i.v0.xyz; p.vNormal = i.v1.xyz; p.vMapUv = i.v2.xy; p.vCruda_ = i.v3.xy; p.vColor = i.v4; p.vMundo_ = i.v5.xyz; p.vFogDepth = i.v6.x;
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
+#undef STANDARD
+namespace s379xa5h8kks0q {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; float4 v3; float4 v4; float4 v5; float4 v6; };
+#undef MORPHTARGETS_COUNT
+#define MORPHTARGETS_COUNT 8
+#undef STANDARD
+#define STANDARD
+struct PV_ { int gl_InstanceID, gl_VertexID; float4 instanceColor; float4 skinIndex, skinWeight; device const float4x4 *B_; float4x4 hueso_(float4 i, float4 w) { int4 k = int4(i + .5); return B_[k.x] * w.x + B_[k.y] * w.y + B_[k.z] * w.z + B_[k.w] * w.w; } device const packed_float3 *MP_; device const uint *MM_; bool toca_(int v) { return MM_[v] != 0; } float3 morfo_(int v, int m) { uint k = MM_[v]; return k == 0 ? float3(0) : float3(MP_[(k - 1) * 8 + m]); } float4 mapT_; float4x4 bindMatrix; float4x4 bindMatrixInverse; float morphTargetInfluences[8]; float3 diffuse; float3 emissive; float roughness; float metalness; float opacity; float brillo_; float alphaTest; float recibe_; float3 vViewPosition; float3 vNormal; float2 vMapUv; float2 vCruda_; float4 vColor; float3 vMundo_; float vFogDepth;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize; texture2d<float> map; sampler map_s; float map_v;
+float4 getMorph(int v, int m, int o) { return float4(morfo_(v, m), 0.); }
+void main_() {
+vMapUv = uv * mapT_.xy + mapT_.zw; vCruda_ = uv;
+vColor = float4(1.);
+float3 objectNormal = normal;
+float4x4 boneMat = hueso_(skinIndex, skinWeight);
+float4x4 skinMat = bindMatrixInverse * boneMat * bindMatrix;
+objectNormal = float4(skinMat * float4(objectNormal, 0.)).xyz;
+float3 transformedNormal = objectNormal;
+transformedNormal = normalMatrix * transformedNormal;
+vNormal = normalize(transformedNormal);
+float3 transformed = position;
+if (toca_(gl_VertexID)) { for (int i = 0; i < 8; i++) { if (morphTargetInfluences[i] != 0.) transformed += getMorph(gl_VertexID, i, 0).xyz * morphTargetInfluences[i]; } }
+transformed = float4(skinMat * float4(transformed, 1.)).xyz;
+float4 mvPosition = float4(transformed, 1.);
+float4 worldPosition = modelMatrix * mvPosition;
+mvPosition = viewMatrix * worldPosition;
+gl_Position = projectionMatrix * mvPosition;
+vViewPosition = - mvPosition.xyz;
+vMundo_ = worldPosition.xyz;
+vFogDepth = -mvPosition.z;
+}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], device const float4x4 *B_ [[buffer(20)]], device const packed_float4 *SI_ [[buffer(23)]], device const packed_float4 *SW_ [[buffer(24)]], device const packed_float3 *MP_ [[buffer(21)]], device const uint *MM_ [[buffer(22)]], constant float4 *u_ [[buffer(8)]], texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]]) { PV_ p; p.mapT_ = u_[0].xyzw; p.bindMatrix = float4x4(u_[1].xyzw, u_[2].xyzw, u_[3].xyzw, u_[4].xyzw); p.bindMatrixInverse = float4x4(u_[5].xyzw, u_[6].xyzw, u_[7].xyzw, u_[8].xyzw); p.morphTargetInfluences[0] = u_[9].x; p.morphTargetInfluences[1] = u_[10].x; p.morphTargetInfluences[2] = u_[11].x; p.morphTargetInfluences[3] = u_[12].x; p.morphTargetInfluences[4] = u_[13].x; p.morphTargetInfluences[5] = u_[14].x; p.morphTargetInfluences[6] = u_[15].x; p.morphTargetInfluences[7] = u_[16].x; p.diffuse = u_[17].xyz; p.emissive = u_[18].xyz; p.roughness = u_[19].x; p.metalness = u_[20].x; p.opacity = u_[21].x; p.brillo_ = u_[22].x; p.alphaTest = u_[23].x; p.recibe_ = u_[24].x; p.map = t0; p.map_s = s0; p.map_v = u_[25].x;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1); p.skinIndex = SI_[i]; p.skinWeight = SW_[i]; p.B_ = B_; p.MP_ = MP_; p.MM_ = MM_; p.vViewPosition = float3(0); p.vNormal = float3(0); p.vMapUv = float2(0); p.vCruda_ = float2(0); p.vColor = float4(0); p.vMundo_ = float3(0); p.vFogDepth = float(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.vViewPosition, 0); o.v1 = float4(p.vNormal, 0); o.v2 = float4(p.vMapUv, 0, 0); o.v3 = float4(p.vCruda_, 0, 0); o.v4 = float4(p.vColor); o.v5 = float4(p.vMundo_, 0); o.v6 = float4(p.vFogDepth, 0, 0, 0); return o; }
+#undef MORPHTARGETS_COUNT
+#undef STANDARD
+#undef MORPHTARGETS_COUNT
+#define MORPHTARGETS_COUNT 8
+#undef STANDARD
+#define STANDARD
+struct PF_ { constant Cuadro_ *Q_; depth2d<float> D_; float4 solDir_, solCol_, cielo_, suelo_, foco_, focoCol_; float ggx_(float nh, float nv, float nl, float r) { float a = r * r, a2 = a * a, d = nh * nh * (a2 - 1) + 1, D = a2 / (M_PI_F * d * d), v = nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2); return D * .5 / max(v, 1e-4); } float sombra_(float3 w, float3 n) { constexpr sampler z(filter::linear, compare_func::less, address::clamp_to_edge); float4 s = Q_->sombra * float4(w + n * .04, 1); float2 t = float2(s.x * .5 + .5, .5 - s.y * .5); if (any(t < 0) || any(t > 1) || s.z > 1) return 1; float d = .9 / D_.get_width(), r = 0; for (int i = 0; i < 4; i++) r += D_.sample_compare(z, t + d * float2(i & 1 ? 1 : -1, i & 2 ? 1 : -1), s.z - .0012); return r * .25; } float4 mapT_; float4x4 bindMatrix; float4x4 bindMatrixInverse; float morphTargetInfluences[8]; float3 diffuse; float3 emissive; float roughness; float metalness; float opacity; float brillo_; float alphaTest; float recibe_; float3 vViewPosition; float3 vNormal; float2 vMapUv; float2 vCruda_; float4 vColor; float3 vMundo_; float vFogDepth; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing; texture2d<float> map; sampler map_s; float map_v;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_() {
+float4 diffuseColor = float4( diffuse, opacity );
+float3 reflectedLight_dd = float3(0.), reflectedLight_ds = float3(0.), reflectedLight_id = float3(0.), reflectedLight_is = float3(0.);
+float3 totalEmissiveRadiance = emissive;
+diffuseColor *= tex_(map, map_s, map_v, vMapUv);
+diffuseColor *= vColor;
+float roughnessFactor = roughness;
+float metalnessFactor = metalness;
+float faceDirection = gl_FrontFacing ? 1. : - 1.;
+float3 normal = normalize(vNormal);
+normal *= faceDirection;
+float3 nonPerturbedNormal = normal;
+float3 difusa_ = diffuseColor.rgb * (1. - metalnessFactor), f0_ = mix(float3(.04 * brillo_), diffuseColor.rgb, metalnessFactor); float f90_ = mix(brillo_, 1., metalnessFactor); float3 dxy_ = max(abs(dfdx(nonPerturbedNormal)), abs(dfdy_(nonPerturbedNormal))); float rug_ = min(max(roughnessFactor, .0525) + max(max(dxy_.x, dxy_.y), dxy_.z), 1.);
+float3 geometryPosition = - vViewPosition; float3 geometryNormal = normal; float3 geometryViewDir = normalize(vViewPosition);
+{ float nv = saturate(dot(normal, geometryViewDir)); float3 l = normalize(float4(viewMatrix * float4(solDir_.xyz, 0.)).xyz); float nl = saturate(dot(normal, l)); if (nl > 0.) { float3 h = normalize(l + geometryViewDir); float3 irr = nl * solCol_.rgb * (recibe_ > .5 ? sombra_(vMundo_, float4(float4(normal, 0.) * viewMatrix).xyz) : 1.); float vh = saturate(dot(geometryViewDir, h)); float fr = exp2((-5.55473 * vh - 6.98316) * vh); float3 F = f0_ * (1. - fr) + f90_ * fr; reflectedLight_dd += irr * difusa_ * .3183098862; reflectedLight_ds += irr * F * ggx_(saturate(dot(normal, h)), nv, nl, rug_); }
+if (foco_.w > 0.) { float3 d = foco_.xyz - vMundo_; float q = length(d); float3 lp = normalize(float4(viewMatrix * float4(d, 0.)).xyz); float at = pow(saturate(1. - pow(q / foco_.w, 4.)), 2.) / max(q * q, .01); reflectedLight_dd += focoCol_.rgb * saturate(dot(normal, lp)) * at * difusa_ * .3183098862; }
+reflectedLight_id += mix(suelo_.rgb, cielo_.rgb, .5 * dot(normal, float4(viewMatrix * float4(0., 1., 0., 0.)).xyz) + .5) * difusa_ * .3183098862; }
+float3 totalDiffuse = reflectedLight_dd + reflectedLight_id;
+float3 totalSpecular = reflectedLight_ds + reflectedLight_is;
+float3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
+gl_FragColor = float4( outgoingLight, diffuseColor.a );
+gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor_, smoothstep(fogNear_, fogFar_, vFogDepth));
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant Cuadro_ &Q_ [[buffer(7)]], constant float4 *F_ [[buffer(3)]], depth2d<float> D_ [[texture(15)]], constant float4 *u_ [[buffer(8)]], texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]]) { PF_ p; p.Q_ = &Q_; p.D_ = D_; p.solDir_ = Q_.sol; p.solCol_ = Q_.solC; p.cielo_ = Q_.cielo; p.suelo_ = Q_.suelo; p.foco_ = float4(F_[0].xyz, F_[1].w > 0 ? F_[0].w : 0); p.focoCol_ = F_[1];  p.mapT_ = u_[0].xyzw; p.bindMatrix = float4x4(u_[1].xyzw, u_[2].xyzw, u_[3].xyzw, u_[4].xyzw); p.bindMatrixInverse = float4x4(u_[5].xyzw, u_[6].xyzw, u_[7].xyzw, u_[8].xyzw); p.morphTargetInfluences[0] = u_[9].x; p.morphTargetInfluences[1] = u_[10].x; p.morphTargetInfluences[2] = u_[11].x; p.morphTargetInfluences[3] = u_[12].x; p.morphTargetInfluences[4] = u_[13].x; p.morphTargetInfluences[5] = u_[14].x; p.morphTargetInfluences[6] = u_[15].x; p.morphTargetInfluences[7] = u_[16].x; p.diffuse = u_[17].xyz; p.emissive = u_[18].xyz; p.roughness = u_[19].x; p.metalness = u_[20].x; p.opacity = u_[21].x; p.brillo_ = u_[22].x; p.alphaTest = u_[23].x; p.recibe_ = u_[24].x; p.map = t0; p.map_s = s0; p.map_v = u_[25].x; p.vViewPosition = i.v0.xyz; p.vNormal = i.v1.xyz; p.vMapUv = i.v2.xy; p.vCruda_ = i.v3.xy; p.vColor = i.v4; p.vMundo_ = i.v5.xyz; p.vFogDepth = i.v6.x;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
+#undef MORPHTARGETS_COUNT
 #undef STANDARD
 namespace s37tpfirycnwj3 {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; float4 v3; float4 v4; float4 v5; float4 v6; };
@@ -6744,6 +7054,28 @@ float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) 
 void main_(){ float d = abs(vS); float core = exp(-d * d * 42.), glow = exp(-d * d * 4.) * (1. - d); gl_FragColor = float4((uCore * core * 2.4 + uGlow * glow * 1.1) * vB * uI, 1.); }
 };
 fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;  p.uW = u_[0].x; p.uCore = u_[1].xyz; p.uGlow = u_[2].xyz; p.uI = u_[3].x;  p.vS = i.v0.x; p.vB = i.v1.x;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
+namespace s3tm79m5c01ihx {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; };
+struct PV_ { int gl_InstanceID, gl_VertexID; float3 instanceColor; float uK; float uT; float uFlash; float uAsp; float3 uTint; float2 vUv;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize;
+void main_(){ vUv = position.xy * .5 + .5; gl_Position = float4(position.xy, 0.0, 1.0); }
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], constant float4 *u_ [[buffer(8)]]) { PV_ p; p.uK = u_[0].x; p.uT = u_[1].x; p.uFlash = u_[2].x; p.uAsp = u_[3].x; p.uTint = u_[4].xyz;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1).xyz; p.vUv = float2(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.vUv, 0, 0); return o; }
+struct PF_ { float uK; float uT; float uFlash; float uAsp; float3 uTint; float2 vUv; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+float h(float2 p){ return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float n(float2 p){ float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + float2(1, 0)), f.x), mix(h(i + float2(0, 1)), h(i + float2(1, 1)), f.x), f.y); }
+float fbm(float2 p){ float s = 0.0, a = .5; for (int i = 0; i < 4; i++){ s += a * n(p); p *= 2.03; a *= .5; } return s; }
+void main_(){ float2 p = vUv - float2(.5, 1.08); p.x *= uAsp; float r = length(p), a = atan_(p.y, p.x);
+float c = fbm(float2(a * 2.2 + uT * .3 + r * 2.6, r * 3.6 - uT * .22) * 1.6); float top = smoothstep(.1, 1.0, vUv.y);
+float vig = length((vUv - .5) * float2(1.0, 1.2)); float dark = uK * (.6 + .3 * smoothstep(.15, .75, vig) + .1 * top);
+float3 col = mix(float3(.012, .016, .05), float3(.09, .08, .16), c * top); float edge = smoothstep(.58, .74, c) * top; col += uTint * edge * .12 * (.65 + .35 * sin(uT * 2.3));
+col = mix(col, float3(.85, .9, 1.0), uFlash); gl_FragColor = float4(col, clamp(dark + c * top * uK * .2 + uFlash * .55, 0.0, .95)); }
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant float4 *u_ [[buffer(8)]]) { PF_ p;  p.uK = u_[0].x; p.uT = u_[1].x; p.uFlash = u_[2].x; p.uAsp = u_[3].x; p.uTint = u_[4].xyz;  p.vUv = i.v0.xy;
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
 namespace s3tp8d4b7vs3gl {
@@ -8243,6 +8575,76 @@ fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ 
 p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
 }
 #undef OCT
+#undef STANDARD
+namespace sdn7cdjlrxc86 {
+struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; float4 v3; float4 v4; float4 v5; float4 v6; };
+#undef MORPHTARGETS_COUNT
+#define MORPHTARGETS_COUNT 9
+#undef STANDARD
+#define STANDARD
+struct PV_ { int gl_InstanceID, gl_VertexID; float4 instanceColor; float4 skinIndex, skinWeight; device const float4x4 *B_; float4x4 hueso_(float4 i, float4 w) { int4 k = int4(i + .5); return B_[k.x] * w.x + B_[k.y] * w.y + B_[k.z] * w.z + B_[k.w] * w.w; } device const packed_float3 *MP_; device const uint *MM_; bool toca_(int v) { return MM_[v] != 0; } float3 morfo_(int v, int m) { uint k = MM_[v]; return k == 0 ? float3(0) : float3(MP_[(k - 1) * 9 + m]); } float4 mapT_; float4x4 bindMatrix; float4x4 bindMatrixInverse; float morphTargetInfluences[9]; float3 diffuse; float3 emissive; float roughness; float metalness; float opacity; float brillo_; float alphaTest; float recibe_; float3 vViewPosition; float3 vNormal; float2 vMapUv; float2 vCruda_; float4 vColor; float3 vMundo_; float vFogDepth;  float3 position, normal, cameraPosition; float2 uv; float4 color; float4x4 modelMatrix, viewMatrix, projectionMatrix, modelViewMatrix, instanceMatrix; float3x3 normalMatrix; float4 gl_Position; float gl_PointSize; texture2d<float> map; sampler map_s; float map_v;
+float4 getMorph(int v, int m, int o) { return float4(morfo_(v, m), 0.); }
+void main_() {
+vMapUv = uv * mapT_.xy + mapT_.zw; vCruda_ = uv;
+vColor = float4(1.);
+float3 objectNormal = normal;
+float4x4 boneMat = hueso_(skinIndex, skinWeight);
+float4x4 skinMat = bindMatrixInverse * boneMat * bindMatrix;
+objectNormal = float4(skinMat * float4(objectNormal, 0.)).xyz;
+float3 transformedNormal = objectNormal;
+transformedNormal = normalMatrix * transformedNormal;
+vNormal = normalize(transformedNormal);
+float3 transformed = position;
+if (toca_(gl_VertexID)) { for (int i = 0; i < 9; i++) { if (morphTargetInfluences[i] != 0.) transformed += getMorph(gl_VertexID, i, 0).xyz * morphTargetInfluences[i]; } }
+transformed = float4(skinMat * float4(transformed, 1.)).xyz;
+float4 mvPosition = float4(transformed, 1.);
+float4 worldPosition = modelMatrix * mvPosition;
+mvPosition = viewMatrix * worldPosition;
+gl_Position = projectionMatrix * mvPosition;
+vViewPosition = - mvPosition.xyz;
+vMundo_ = worldPosition.xyz;
+vFogDepth = -mvPosition.z;
+}
+};
+vertex Sal_ v_(uint i [[vertex_id]], uint q [[instance_id]], device const packed_float3 *P [[buffer(0)]], constant Esc_ &E [[buffer(1)]], constant float4x4 &M [[buffer(2)]], device const packed_float3 *N_ [[buffer(3)]], device const packed_float2 *U_ [[buffer(4)]], device const packed_float4 *C_ [[buffer(5)]], device const float4x4 *B_ [[buffer(20)]], device const packed_float4 *SI_ [[buffer(23)]], device const packed_float4 *SW_ [[buffer(24)]], device const packed_float3 *MP_ [[buffer(21)]], device const uint *MM_ [[buffer(22)]], constant float4 *u_ [[buffer(8)]], texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]]) { PV_ p; p.mapT_ = u_[0].xyzw; p.bindMatrix = float4x4(u_[1].xyzw, u_[2].xyzw, u_[3].xyzw, u_[4].xyzw); p.bindMatrixInverse = float4x4(u_[5].xyzw, u_[6].xyzw, u_[7].xyzw, u_[8].xyzw); p.morphTargetInfluences[0] = u_[9].x; p.morphTargetInfluences[1] = u_[10].x; p.morphTargetInfluences[2] = u_[11].x; p.morphTargetInfluences[3] = u_[12].x; p.morphTargetInfluences[4] = u_[13].x; p.morphTargetInfluences[5] = u_[14].x; p.morphTargetInfluences[6] = u_[15].x; p.morphTargetInfluences[7] = u_[16].x; p.morphTargetInfluences[8] = u_[17].x; p.diffuse = u_[18].xyz; p.emissive = u_[19].xyz; p.roughness = u_[20].x; p.metalness = u_[21].x; p.opacity = u_[22].x; p.brillo_ = u_[23].x; p.alphaTest = u_[24].x; p.recibe_ = u_[25].x; p.map = t0; p.map_s = s0; p.map_v = u_[26].x;
+p.position = P[i]; p.normal = N_[i]; p.uv = U_[i]; p.color = C_[i]; p.cameraPosition = E.ojo.xyz; p.modelMatrix = M; p.viewMatrix = E.v; p.projectionMatrix = E.p; p.modelViewMatrix = E.v * M; p.normalMatrix = float3x3(p.modelViewMatrix[0].xyz, p.modelViewMatrix[1].xyz, p.modelViewMatrix[2].xyz); p.instanceMatrix = float4x4(1); p.gl_PointSize = 1; p.gl_VertexID = i; p.gl_InstanceID = q; p.instanceColor = float4(1); p.skinIndex = SI_[i]; p.skinWeight = SW_[i]; p.B_ = B_; p.MP_ = MP_; p.MM_ = MM_; p.vViewPosition = float3(0); p.vNormal = float3(0); p.vMapUv = float2(0); p.vCruda_ = float2(0); p.vColor = float4(0); p.vMundo_ = float3(0); p.vFogDepth = float(0);
+p.main_(); Sal_ o; o.pos = p.gl_Position; o.pos.z = (o.pos.z + o.pos.w) * .5; o.tam = p.gl_PointSize; o.v0 = float4(p.vViewPosition, 0); o.v1 = float4(p.vNormal, 0); o.v2 = float4(p.vMapUv, 0, 0); o.v3 = float4(p.vCruda_, 0, 0); o.v4 = float4(p.vColor); o.v5 = float4(p.vMundo_, 0); o.v6 = float4(p.vFogDepth, 0, 0, 0); return o; }
+#undef MORPHTARGETS_COUNT
+#undef STANDARD
+#undef MORPHTARGETS_COUNT
+#define MORPHTARGETS_COUNT 9
+#undef STANDARD
+#define STANDARD
+struct PF_ { constant Cuadro_ *Q_; depth2d<float> D_; float4 solDir_, solCol_, cielo_, suelo_, foco_, focoCol_; float ggx_(float nh, float nv, float nl, float r) { float a = r * r, a2 = a * a, d = nh * nh * (a2 - 1) + 1, D = a2 / (M_PI_F * d * d), v = nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2); return D * .5 / max(v, 1e-4); } float sombra_(float3 w, float3 n) { constexpr sampler z(filter::linear, compare_func::less, address::clamp_to_edge); float4 s = Q_->sombra * float4(w + n * .04, 1); float2 t = float2(s.x * .5 + .5, .5 - s.y * .5); if (any(t < 0) || any(t > 1) || s.z > 1) return 1; float d = .9 / D_.get_width(), r = 0; for (int i = 0; i < 4; i++) r += D_.sample_compare(z, t + d * float2(i & 1 ? 1 : -1, i & 2 ? 1 : -1), s.z - .0012); return r * .25; } float4 mapT_; float4x4 bindMatrix; float4x4 bindMatrixInverse; float morphTargetInfluences[9]; float3 diffuse; float3 emissive; float roughness; float metalness; float opacity; float brillo_; float alphaTest; float recibe_; float3 vViewPosition; float3 vNormal; float2 vMapUv; float2 vCruda_; float4 vColor; float3 vMundo_; float vFogDepth; float3 cameraPosition, fogColor_; float fogNear_, fogFar_; float4x4 viewMatrix; float4 gl_FragColor, gl_FragCoord; float2 gl_PointCoord; bool gl_FrontFacing; texture2d<float> map; sampler map_s; float map_v;
+float3 toneMapping(float3 c) { return c; } float4 linearToOutputTexel(float4 c) { return c; } float4 sRGBTransferOETF(float4 c) { return float4(cod_(c.rgb), c.a); }
+void main_() {
+float4 diffuseColor = float4( diffuse, opacity );
+float3 reflectedLight_dd = float3(0.), reflectedLight_ds = float3(0.), reflectedLight_id = float3(0.), reflectedLight_is = float3(0.);
+float3 totalEmissiveRadiance = emissive;
+diffuseColor *= tex_(map, map_s, map_v, vMapUv);
+diffuseColor *= vColor;
+float roughnessFactor = roughness;
+float metalnessFactor = metalness;
+float faceDirection = gl_FrontFacing ? 1. : - 1.;
+float3 normal = normalize(vNormal);
+normal *= faceDirection;
+float3 nonPerturbedNormal = normal;
+float3 difusa_ = diffuseColor.rgb * (1. - metalnessFactor), f0_ = mix(float3(.04 * brillo_), diffuseColor.rgb, metalnessFactor); float f90_ = mix(brillo_, 1., metalnessFactor); float3 dxy_ = max(abs(dfdx(nonPerturbedNormal)), abs(dfdy_(nonPerturbedNormal))); float rug_ = min(max(roughnessFactor, .0525) + max(max(dxy_.x, dxy_.y), dxy_.z), 1.);
+float3 geometryPosition = - vViewPosition; float3 geometryNormal = normal; float3 geometryViewDir = normalize(vViewPosition);
+{ float nv = saturate(dot(normal, geometryViewDir)); float3 l = normalize(float4(viewMatrix * float4(solDir_.xyz, 0.)).xyz); float nl = saturate(dot(normal, l)); if (nl > 0.) { float3 h = normalize(l + geometryViewDir); float3 irr = nl * solCol_.rgb * (recibe_ > .5 ? sombra_(vMundo_, float4(float4(normal, 0.) * viewMatrix).xyz) : 1.); float vh = saturate(dot(geometryViewDir, h)); float fr = exp2((-5.55473 * vh - 6.98316) * vh); float3 F = f0_ * (1. - fr) + f90_ * fr; reflectedLight_dd += irr * difusa_ * .3183098862; reflectedLight_ds += irr * F * ggx_(saturate(dot(normal, h)), nv, nl, rug_); }
+if (foco_.w > 0.) { float3 d = foco_.xyz - vMundo_; float q = length(d); float3 lp = normalize(float4(viewMatrix * float4(d, 0.)).xyz); float at = pow(saturate(1. - pow(q / foco_.w, 4.)), 2.) / max(q * q, .01); reflectedLight_dd += focoCol_.rgb * saturate(dot(normal, lp)) * at * difusa_ * .3183098862; }
+reflectedLight_id += mix(suelo_.rgb, cielo_.rgb, .5 * dot(normal, float4(viewMatrix * float4(0., 1., 0., 0.)).xyz) + .5) * difusa_ * .3183098862; }
+float3 totalDiffuse = reflectedLight_dd + reflectedLight_id;
+float3 totalSpecular = reflectedLight_ds + reflectedLight_is;
+float3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;
+gl_FragColor = float4( outgoingLight, diffuseColor.a );
+gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor_, smoothstep(fogNear_, fogFar_, vFogDepth));
+}
+};
+fragment float4 f_(Sal_ i [[stage_in]], bool fr [[front_facing]], constant Esc_ &E [[buffer(1)]], constant Cuadro_ &Q_ [[buffer(7)]], constant float4 *F_ [[buffer(3)]], depth2d<float> D_ [[texture(15)]], constant float4 *u_ [[buffer(8)]], texture2d<float> t0 [[texture(0)]], sampler s0 [[sampler(0)]]) { PF_ p; p.Q_ = &Q_; p.D_ = D_; p.solDir_ = Q_.sol; p.solCol_ = Q_.solC; p.cielo_ = Q_.cielo; p.suelo_ = Q_.suelo; p.foco_ = float4(F_[0].xyz, F_[1].w > 0 ? F_[0].w : 0); p.focoCol_ = F_[1];  p.mapT_ = u_[0].xyzw; p.bindMatrix = float4x4(u_[1].xyzw, u_[2].xyzw, u_[3].xyzw, u_[4].xyzw); p.bindMatrixInverse = float4x4(u_[5].xyzw, u_[6].xyzw, u_[7].xyzw, u_[8].xyzw); p.morphTargetInfluences[0] = u_[9].x; p.morphTargetInfluences[1] = u_[10].x; p.morphTargetInfluences[2] = u_[11].x; p.morphTargetInfluences[3] = u_[12].x; p.morphTargetInfluences[4] = u_[13].x; p.morphTargetInfluences[5] = u_[14].x; p.morphTargetInfluences[6] = u_[15].x; p.morphTargetInfluences[7] = u_[16].x; p.morphTargetInfluences[8] = u_[17].x; p.diffuse = u_[18].xyz; p.emissive = u_[19].xyz; p.roughness = u_[20].x; p.metalness = u_[21].x; p.opacity = u_[22].x; p.brillo_ = u_[23].x; p.alphaTest = u_[24].x; p.recibe_ = u_[25].x; p.map = t0; p.map_s = s0; p.map_v = u_[26].x; p.vViewPosition = i.v0.xyz; p.vNormal = i.v1.xyz; p.vMapUv = i.v2.xy; p.vCruda_ = i.v3.xy; p.vColor = i.v4; p.vMundo_ = i.v5.xyz; p.vFogDepth = i.v6.x;
+p.cameraPosition = E.ojo.xyz; p.viewMatrix = E.v; p.fogColor_ = E.niebla.rgb; p.fogNear_ = E.aj.x; p.fogFar_ = E.aj.y; p.gl_FragCoord = float4(i.pos.x, E.aj.w - i.pos.y, i.pos.z, i.pos.w); p.gl_FrontFacing = fr;  p.gl_FragColor = float4(0); p.main_(); return p.gl_FragColor; }
+}
+#undef MORPHTARGETS_COUNT
 #undef STANDARD
 namespace sdnec1qjfgtpo {
 struct Sal_ { float4 pos [[position]]; float tam [[point_size]]; float4 v0; float4 v1; float4 v2; };
