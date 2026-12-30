@@ -16,7 +16,7 @@ const pantalla=()=>{ const q=s=>document.querySelector(s), f=K.games.FZ_GPSVG.ac
 window.barraTele=()=>{ const t=performance.now(); if(t-vista<160||!K.games.FZ_GPSVG)return; vista=t; ui(); const f=K.games.FZ_GPSVG.actFam(), p=pantalla(), kG=[...navigator.getGamepads()].filter(Boolean).map(g=>(g.kG||'')+'').join('|'), s=p?f+en()+kG+JSON.stringify(p):'';
   if(s!==firma){ firma=s; barra.hidden=!p; if(p)barra.innerHTML=p.map(([J,x])=>'<span>'+J.map(j=>boton(j,f)).join('')+x+'</span>').join('') }
   /* explicaciones largas: letra un poco menor para que entren sin deslizar */ const h=document.querySelector('.fz-mp-how'); if(h&&!h.classList.contains('junto')&&h.scrollHeight-h.clientHeight>4)h.classList.add('junto'); const mo=document.querySelector('.modal.fz-mp:not(.fz-mp-cine)'); if(mo&&!mo.classList.contains('bajo')&&mo.scrollHeight-mo.clientHeight>12)mo.classList.add('bajo');
-  const c=document.querySelector('.fz-testov .fz-test-c.gp-focus small'),d=c?c.textContent.replace(/<[^>]*>/g,'').split(/(?<=[.!?])\s/).reduce((a,x)=>(a+' '+x).length<120||!a?a+' '+x:a,'').trim():''; det.hidden=!d; if(det._d!==d){det._d=d;det.textContent=d} };
+  const c=document.querySelector('.fz-testov .fz-test-c.gp-focus small'),d=c?(en()&&KFJ.tr?KFJ.tr(c.textContent):c.textContent).replace(/<[^>]*>/g,'').split(/(?<=[.!?])\s/).reduce((a,x)=>(a+' '+x).length<120||!a?a+' '+x:a,'').trim():''; det.hidden=!d; if(det._d!==d){det._d=d;det.textContent=d} };
 
 // En el minijuego: los botones de cada jugador con los símbolos de su mando, cada uno en su lugar físico; el que se pulsa se hunde.
 const CAJA={U:[50,0],L:[0,46],R:[100,46],D:[50,92],'*':[50,46],B:[118,46]}; let grupos=null, gf='';
@@ -36,7 +36,13 @@ let vm=0; window.mandoTele=()=>{const t=performance.now(); if(t-vm<60)return; vm
 
 // Decisiones del tablero (tienda, rutas, sellos, avisos): al abrirse ya hay un botón resaltado, con el símbolo que lo acepta.
 let dlg=null,dsi='',dt=0,dya=true,vd=0,sig=null,sz='';
-window.decideTele=()=>{ const t=performance.now(); if(t-vd<90)return; vd=t; const G=K.games,GP=G.GP; if(!GP||!G.FZ_GPSVG||!G.FZ_ARO)return; const f=G.FZ_GPSVG.actFam(); 
+// Memoria: el motor deja crecer lo que ya nadie usa. Se recoge al volver al menú y, si hay mucho, al acabar un minijuego.
+// Un minijuego abandonado a medias deja sus teclas y toques puestos en la ventana, y con ellos la partida entera: al salir se quitan.
+const PUESTAS=[],DE_JUEGO=/^(key|pointer|touch|mouse|blur$|error$|unhandledrejection$)/;
+{const pon=window.addEventListener;window.addEventListener=(t,f,o)=>{if(f&&DE_JUEGO.test(t)&&document.getElementById('fzov'))PUESTAS.push([t,f]);return pon(t,f,o)}}
+const suelta=G=>{for(const [t,f] of PUESTAS.splice(0))window.removeEventListener(t,f);if(G.FZ_TK)G.FZ_TK._st=null;if(G.FZ_CAMFX)G.FZ_CAMFX.st=null;G.FZ_RITMO?.limpia?.();G.FZ_CURPL=null;VISTA.r=VISTA.s=VISTA.cam=null;repone(new TH.Scene())};
+let habia=false,jugaba=false;const recoge=G=>{const f=!!document.getElementById('fzov'),j=!!G.FZ_CURM;if(habia&&!f){suelta(G);setTimeout(()=>nBasura(0),500)}else if(jugaba&&!j&&f)setTimeout(()=>nBasura(700),350);habia=f;jugaba=j};
+window.decideTele=()=>{ const t=performance.now(); if(t-vd<90)return; vd=t; const G=K.games,GP=G.GP; recoge(G); if(!GP||!G.FZ_GPSVG||!G.FZ_ARO)return; const f=G.FZ_GPSVG.actFam(); 
   const fz=document.getElementById('fzov'); if(!fz||![...navigator.getGamepads()].some(Boolean)){dlg=null;if(sig)sig.hidden=true;sz='';return}
   const L=document.querySelectorAll('.ar-ov'); let o=L[L.length-1]; if(o&&(o.matches('.fz-mi,.fzr,.fz-cs,.tvcon')||o.querySelector('.fzr-plaza')))o=null; const s=o&&o.querySelector('#yes')?'si':''; if(o!==dlg||s!==dsi){dlg=o;dsi=s;dt=t;dya=!o}
   /* símbolo de aceptar sobre la opción resaltada */ if(!sig){sig=document.createElement('div');sig.id='tvA';sig.hidden=true;sig.setAttribute('aria-hidden','true');document.body.appendChild(sig)}

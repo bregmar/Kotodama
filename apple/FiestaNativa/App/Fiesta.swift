@@ -76,6 +76,7 @@ final class Pantalla: UIViewController {
     for (i, x) in a.enumerated() where x == "--js" && i + 2 < a.count { let c = a[i + 2]; DispatchQueue.main.asyncAfter(deadline: .now() + (Double(a[i + 1]) ?? 5)) { let r = z.js.evaluateScript(c); Bitacora.di("js: \(r?.toString().prefix(3000) ?? "")") } }
     #endif
     if a.contains("--hornea") { z.js.evaluateScript("HORNO.graba=true") }
+    if a.contains("--pausa") { z.js.evaluateScript("pruebaPausa()") }
     let donde = a.firstIndex(of: "--tablero").flatMap { $0 + 1 < a.count ? Int(a[$0 + 1]) : nil } ?? 0
     // El tablero automático se arma después de abrir: tvOS cierra una app que tarda en su arranque.
     let auto = a.contains("--auto"), va = { [weak z] in _ = z?.js.evaluateScript("abre({tablero:\(auto),auto:\(auto),donde:\(donde)})") }; if auto { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { va() } } else { va() }; if pintor.reloj == nil { pintor.corre() } }
@@ -109,7 +110,10 @@ final class Mandos { var teclas = 0, ultimo = [Double](), orden: [ObjectIdentifi
     if r.isEmpty { r = [0, 1, Double(remoto(teclas)), 0, 0, 0, 0, 228] }; if r == ultimo { return nil }; ultimo = r; return r } }
 
 @main final class App: UIResponder, UIApplicationDelegate { var window: UIWindow?
-  func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { _ = arranque; a.isIdleTimerDisabled = true; let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Pantalla(); w.makeKeyAndVisible(); window = w; return true }
+  func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    // Sin JIT, el motor de JavaScript tira el código que lleva segundos sin usarse y lo vuelve a generar; una función en pausa puede volver con las variables cambiadas. Se mantiene vivo. Va antes de crear el motor.
+    if ProcessInfo.processInfo.arguments.contains("--codigo-viejo") == false { setenv("JSC_forceCodeBlockLiveness", "1", 1) }
+    _ = arranque; a.isIdleTimerDisabled = true; let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Pantalla(); w.makeKeyAndVisible(); window = w; return true }
   func applicationDidEnterBackground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.pausa(true); (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(true) }
   func applicationWillEnterForeground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.pausa(false); (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(false) }
 }

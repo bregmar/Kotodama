@@ -3,6 +3,10 @@
 try{localStorage.kFzEstudio='0'}catch(e){}
 var PRUEBA=null;
 function abre(o){ if(o&&o.tablero){const t=document.querySelector('.kt');if(t)t.remove();const pj=['zumian','inoshishi','samurai','kitsune'];G._fzOpen(pj.map((k,i)=>({name:G.PJ?.[k]||k,c:{pj:k,nick:k},kind:o.humanos>i?'human':'cpu',lvl:1})),o.rondas||10,o.donde||0)} if(o&&o.auto)PRUEBA=setInterval(()=>{const b=document.querySelector('.fz-hskip')||document.querySelector('.fz-host button')||[...document.querySelectorAll('.ar-ov button')].filter(x=>!x.disabled).slice(-1)[0];b&&b.click()},900) }
+// Comprobación (--pausa): abre un duelo, piensa la apuesta 20 s y mira si el rival sigue siendo quien era. Ver «Funciones en pausa» en LEEME.md.
+function pruebaPausa(){ const ds=ms=>new Promise(r=>{const t=nReloj(),f=()=>nReloj()-t>=ms?r():requestAnimationFrame(f);f()}); (async()=>{ abre({tablero:true,humanos:1}); while(!G._fz())await ds(200); await ds(1000); while(window.CARGANDO)await ds(200); await ds(2500); G._fz().pl.forEach(p=>p.f=30);
+  const P=G.FZ_PREVIA; let dicho=false; G.FZ_PREVIA=Object.assign(function(M,pl,...r){dicho=true;nDi('PAUSA '+(pl.every(p=>p&&p.c)?'BIEN':'MAL: el rival se perdió'));return P.call(this,M,pl,...r)},P); G._vs(3).catch(e=>nDi('PAUSA MAL '+e));
+  for(let i=0,ya=false;i<200&&!dicho;i++){const o=[...document.querySelectorAll('.fzq-bets button')].filter(b=>!b.disabled);if(o.length&&!ya){ya=true;for(let k=0;k<40;k++){nBasura(0);await ds(500)}}if(o.length)o[0].click();else [...document.querySelectorAll('button')].filter(b=>/^(Next|Seguir)/.test(b.textContent.trim())).forEach(b=>b.click());await ds(300)} if(!dicho)nDi('PAUSA sin respuesta') })() }
 // En la tele se juega siempre «en este aparato»: esa pregunta se contesta sola.
 // Una vez por cuadro: lienzos 2D que cambiaron, cuál es el 3D visible y lo demás de la página.
 var LVIVOS=[],LCAM=-1,GLVE='-';

@@ -69,10 +69,12 @@ const mock0 = (g) => `"""))
 
 # Inglés: trozos cortos de «Cómo se juega» que salían a medias.
 EN = {
+ "apuesta": "betting",
+ "apostó": "bet",
+ "§ min hoy": "§ min today",
  "§ a unos §": "§ in about §",
  "Templo a unos §": "Temple in about §",
  "Avanza con": "Go with",
- "rápido": "fast",
  "3 contra 1": "3 vs 1",
  "2 contra 1": "2 vs 1",
  "Desliza sobre la fruta o pulsa": "Swipe over the fruit or press",
@@ -92,7 +94,6 @@ EN = {
  "Lancen con": "Throw with",
  "Primero pulsa": "First press",
  "Sigue la flecha de tu zona con": "Follow the arrow in your zone with",
- "o": "or",
  "en tu número": "on your number",
  "Busca al distinto": "Find the odd one",
  "Dispara con": "Fire with",
@@ -115,3 +116,20 @@ v('fiesta-oido.js', ("G.FZ_OIDO = { ", "G.FZ_OIDO_LISTO = [(a) => soplo(a), (a) 
 
 # Las rutas del cruce se llaman 一, 二, 三: con A y B se confundían con los botones del mando.
 v('fiesta.js', ("o.letter = String.fromCharCode(65 + k)", "o.letter = '一二三四五'[k] || String(k + 1)"))
+
+# Palabras sueltas entre símbolos: van aquí y no en el diccionario (una «o» suelta en el diccionario cambiaba las letras del logo).
+v('fiesta-como.js', ("const fill = (s, M) => esc(s).replace(", "const fill = (s, M) => esc(window.KFJ && KFJ.en ? s.replace(/\\} o \\{/g, '} or {').replace('{A} rápido', '{A} fast') : s).replace("))
+v('fiesta-mando.js', ("${informe?'Volver':'Seguir'}</span>`", "Volver</span>`"))
+
+# Memoria: al salir a medio minijuego quedaban puestas dos escuchas de errores que retenían la partida entera.
+v('fiesta.js', ("addEventListener('error', onErr); addEventListener('unhandledrejection', onErr);\n", "addEventListener('error', onErr); addEventListener('unhandledrejection', onErr); G._fzQuita = () => { removeEventListener('error', onErr); removeEventListener('unhandledrejection', onErr); G._fzQuita = null; };\n"))
+v('fiesta.js', ("const leave = () => { if (!S) return;", "const leave = () => { if (!S) return; G._fzQuita && G._fzQuita();"))
+
+# La envoltura del conteo se creaba dentro de la primera escena y la retenía toda la sesión: se arma fuera.
+v('fiesta-escena.js', ("let pendingDress = null;\n", "let pendingDress = null;\nconst envuelveConteo = C => { const cd = C.countdown; C.countdown = function () { if (pendingDress) pendingDress(); return cd.apply(this, arguments); }; C._dz = 1; };\n"))
+v('fiesta-escena.js', ("""      const cd = C.countdown;
+      C.countdown = function () { if (pendingDress) pendingDress(); return cd.apply(this, arguments); };
+      C._dz = 1;
+""", "      envuelveConteo(C);\n"))
+v('fiesta-ritmo.js', ("const init = () => { wrapCpu(); wrapRuns(); };", "const init = () => { wrapCpu(); wrapRuns(); };\nR.limpia = () => { ronda = undefined; R.pl = null; };"))
+v('fiesta.js', ("G._fzClash = (i) => clashSpace(i);", "G._fzClash = (i) => clashSpace(i); G._vs = (i) => vsSpace(i);"))

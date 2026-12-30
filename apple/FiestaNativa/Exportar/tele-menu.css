@@ -214,3 +214,5 @@
 #tvA{position:fixed;width:52px;height:52px;z-index:2147483000;pointer-events:none;background:center/contain no-repeat}#tvA[hidden]{display:none}
 .kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns .btn:has(svg){border-radius:22px!important}
 .kfj-tv .ar-ov.tn-shop .fz-it{padding:5px 4px}
+/* Nido: la línea de ayuda deja sitio al símbolo del mando sobre el primer huevo */
+.kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns:has(svg){margin-top:26px!important}

@@ -67,3 +67,19 @@ Los guiones del juego web no se tocan: `Exportar/juego.sh` copia y ajusta solo l
 La app anota velocidad y errores en `Library/Caches/medidas.txt`, dentro de sus datos. Si no sostiene 60 cuadros por segundo, baja sola la calidad (sombras, resolución de la escena y desenfoque) y la recupera cuando puede.
 
 Para buscar qué pesa en un aparato sin volver a firmar, `Exportar/ajusta.sh <aparato|simulador> '<json>'` cambia estos ajustes con la app abierta: `nivel` (0 a 3), `escala`, `muestras` (al abrir), `sombras`, `escena`, `efectos`, `interfaz`, `medir` (tiempo de gráfica por pasada) y `capas` (inventario de los menús). Con `{}` vuelve a lo normal.
+
+## Fondos ya pintados
+
+`Exportar/fondos.sh` recorre menús, explicaciones y partidas en el simulador y guarda en `Datos/juego/fondos` los fondos que tardan en pintarse (unos 60 MB). Después hay que compilar otra vez. Si cambia el CSS o el pintor, el fondo guardado deja de coincidir y se pinta en el momento: la app sigue igual, solo más lenta la primera vez.
+
+## Decisiones del tablero
+
+`App/motor/tele.js` (`decideTele`) deja un botón resaltado al abrirse la tienda, las rutas, el sello o un aviso, y pone encima el símbolo que lo acepta. Las rutas se llaman 一, 二 y 三 para no confundirlas con los botones A y B.
+
+## Funciones en pausa
+
+Sin JIT (así corre en el Apple TV), JavaScriptCore tira el código de una función que lleva unos segundos sin usarse, aunque esté esperando en un `await`, y al volver lo genera otra vez. En `vsSpace` el rival volvía convertido en el número de la apuesta: bastaba pensar 9 segundos para que el duelo muriera. La app pone `JSC_forceCodeBlockLiveness=1` antes de crear el motor. `--pausa` lo comprueba (escribe `PAUSA BIEN` o `PAUSA MAL` en el registro) y `--codigo-viejo` quita el arreglo para comparar.
+
+## Memoria
+
+Una partida abandonada en un minijuego quedaba viva entera (unos 100 MB). La sostenían las teclas puestas en la ventana, el conteo, la cámara, `FZ_RITMO` y la última vista del motor. `suelta()` en `tele.js` las quita al salir y `nBasura` recoge. Tras 12 minijuegos seguidos: de 1,848 a 344 MB en el simulador.
