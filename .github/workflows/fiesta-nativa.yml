@@ -1,0 +1,34 @@
+name: Fiesta nativa compila para Apple TV
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apple/FiestaNativa/**', '.github/workflows/fiesta-nativa.yml']
+permissions: { contents: read }
+concurrency: { group: 'fiesta-nativa-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  compilar:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Herramientas
+        run: |
+          xcodebuild -version
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          xcrun --find TextureConverter
+      - name: Preparar los recursos del juego
+        run: |
+          set -o pipefail
+          bash apple/FiestaNativa/Exportar/juego.sh 2>&1 | grep -v "Couldn't load texture" | tail -40
+          D=apple/FiestaNativa/Datos/juego
+          du -sh "$D"
+          for f in guiones.txt fiesta.js pagina.css modelos/cocido.bin; do test -s "$D/$f" || { echo "::error::Falta $f"; exit 1; }; done
+          test -z "$(find "$D/ui" -name '*.webp' -print -quit)" || { echo "::error::Quedaron imágenes WebP sin convertir"; exit 1; }
+      - name: Compilar sin firma
+        run: |
+          set -o pipefail
+          xcodebuild -project apple/FiestaNativa/FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/x.txt" | grep -E 'error:|warning:|BUILD' | sort -u | tail -60
+          du -sh "$RUNNER_TEMP"/dd/Build/Products/Release-appletvos/*.app
