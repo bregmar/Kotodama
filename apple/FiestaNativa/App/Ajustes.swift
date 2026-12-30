@@ -5,7 +5,14 @@ import QuartzCore
 struct Ajustes: Codable { var nivel: Int?, escala: Double?, muestras: Int?, sombras: Bool?, escena: Bool?, efectos: Bool?, interfaz: Bool?, medir: Bool?, capas: Bool?, sellos: Bool?, tapado: Bool?
   static var ya = Ajustes(), visto = 0.0, fecha: Date?, crudo = Data(); static let url = Bitacora.url.deletingLastPathComponent().appendingPathComponent("ajustes.json")
   /// Devuelve true si el archivo cambió.
-  static func lee() -> Bool { let t = CACurrentMediaTime(); if t - visto < 1 { return false }; visto = t; guard let d = try? Data(contentsOf: url) else { if crudo.isEmpty { return false }; crudo = Data(); ya = Ajustes(); Bitacora.di("ajustes: ninguno"); return true }
+  static func lee() -> Bool {
+    #if TIENDA
+    return false
+    #else
+    return relee()
+    #endif
+  }
+  private static func relee() -> Bool { let t = CACurrentMediaTime(); if t - visto < 1 { return false }; visto = t; guard let d = try? Data(contentsOf: url) else { if crudo.isEmpty { return false }; crudo = Data(); ya = Ajustes(); Bitacora.di("ajustes: ninguno"); return true }
     if d == crudo { return false }; crudo = d; guard let a = try? JSONDecoder().decode(Ajustes.self, from: d) else { Bitacora.di("ajustes: no se entienden"); return false }; ya = a; Bitacora.di("ajustes: " + (String(data: d, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)); return true }
 }
 

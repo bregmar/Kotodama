@@ -13,10 +13,10 @@ App nativa de tvOS, en español e inglés. Ejecuta el código original de `fiest
 Las imágenes, voces, música, modelos y guiones no están repetidos en esta carpeta: se toman del propio repositorio. Desde la raíz del repositorio:
 
 ```bash
-bash apple/FiestaNativa/Exportar/juego.sh
+bash apple/FiestaNativa/Exportar/todo.sh
 ```
 
-Crea `apple/FiestaNativa/Datos/juego` (unos 214 MB, fuera de git). Tarda alrededor de medio minuto. Hay que repetirlo cada vez que cambien el juego web, las imágenes o los audios. Los avisos «Couldn't load texture» son normales: en ese paso solo se calculan formas y animaciones.
+Crea `apple/FiestaNativa/Datos/juego` (unos 240 MB, fuera de git) desde cero y comprueba que no falte nada. Tarda alrededor de medio minuto y no usa el simulador. Hay que repetirlo cada vez que cambien el juego web, las imágenes o los audios. Los avisos «Couldn't load texture» son normales: en ese paso solo se calculan formas y animaciones.
 
 Las voces salen de las dos carpetas que nombra `DIRS` en `voces.js` (una por idioma), con la forma `<personaje>/<momento><n>.mp3`. Las historias están en `snd/relatos-pj-v1/<es|en>/<personaje>.mp3` y solo suenan con el botón «Escuchar» o en la tarjeta de historia. Para cambiarlas basta con reemplazar esos archivos y repetir este paso.
 
@@ -35,6 +35,16 @@ apple/FiestaNativa/Exportar/hornea.sh
 ```
 
 Abre una vez cada personaje y cada tablero en el simulador y guarda lo que el juego calcula al abrirlos (unos 19 MB en `Datos/juego/horno`). Después hay que compilar otra vez. Sin ese paso la app funciona igual, pero tarda más en cargar. Si cambian los guiones 3D, la versión guardada deja de valer sola y conviene repetirlo.
+
+### Compilar para TestFlight (sirve en una Mac limpia)
+
+```bash
+bash apple/FiestaNativa/Exportar/todo.sh
+cd apple/FiestaNativa
+xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release -destination 'generic/platform=tvOS' MARKETING_VERSION=0.1.0 CURRENT_PROJECT_VERSION=<número> SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA -archivePath FiestaNativa.xcarchive archive
+```
+
+`TIENDA` quita los argumentos y ajustes de prueba. El equipo y la firma se pasan desde fuera; no se escriben en el proyecto. Si existe `Exportar/grabado.tar.xz` (4.5 MB, lo que graba `hornea.sh`), `todo.sh` lo repone solo. El proyecto se queda en Swift 5: el modo Swift 6 convertiría en errores los avisos de concurrencia.
 
 ## 3. Instalar en un Apple TV
 

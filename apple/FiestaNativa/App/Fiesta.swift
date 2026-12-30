@@ -6,13 +6,23 @@ import GameController
 import JavaScriptCore
 
 struct Cuadro { var vp = simd_float4x4(1), sombra = simd_float4x4(1), domo = simd_float4x4(1); var ojo = SIMD4<Float>(), sol = SIMD4<Float>(), solC = SIMD4<Float>(), lado = SIMD4<Float>(), ladoC = SIMD4<Float>(), cielo = SIMD4<Float>(), suelo = SIMD4<Float>(), niebla = SIMD4<Float>(), aj = SIMD4<Float>() }
+/// La versión para TestFlight y App Store (condición TIENDA) no atiende argumentos ni ajustes de prueba.
+#if TIENDA
+let argumentos0: [String] = []
+#else
+let argumentos0 = ProcessInfo.processInfo.arguments
+#endif
 func memoriaMB() -> Double { var i = task_vm_info_data_t(), c = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); let k = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(c)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &c) } }; return k == 0 ? Double(i.phys_footprint) / 1e6 : 0 }
 
 func mirar(_ o: SIMD3<Float>, _ a: SIMD3<Float>) -> simd_float4x4 { let z = normalize(o - a), x = normalize(cross(SIMD3(0, 1, 0), z)), y = cross(z, x); return simd_float4x4(SIMD4(x.x, y.x, z.x, 0), SIMD4(x.y, y.y, z.y, 0), SIMD4(x.z, y.z, z.z, 0), SIMD4(-dot(x, o), -dot(y, o), -dot(z, o), 1)) }
 
 final class Bitacora { // se lee desde la Mac con devicectl
   static let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("medidas.txt"); static var t = ""; static let q = DispatchQueue(label: "bitacora")
-  static func di(_ s: String) { NSLog("KTV %@", s); q.async { t += s + "\n"; if t.utf8.count > 200_000 { t = String(t.suffix(100_000)) }; try? t.write(to: url, atomically: true, encoding: .utf8) } }
+  static func di(_ s: String) {
+    #if !TIENDA
+    NSLog("KTV %@", s)
+    #endif
+    q.async { t += s + "\n"; if t.utf8.count > 200_000 { t = String(t.suffix(100_000)) }; try? t.write(to: url, atomically: true, encoding: .utf8) } }
 }
 
 /// Calidad automática. Solo baja si de verdad se pierden cuadros y la gráfica (o el juego) es la causa; los menús no cambian.
@@ -64,7 +74,7 @@ let arranque = CACurrentMediaTime()
 final class Pantalla: UIViewController {
   let pintor = Pintor(), mandos = Mandos()
   override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .black; abre() }
-  func abre() { let a = ProcessInfo.processInfo.arguments; view.layer.sublayers?.forEach { $0.removeFromSuperlayer() }; let z = Motor(pintor); pintor.motor = z; z.mandos = mandos; z.recarga = { [weak self] in DispatchQueue.main.async { self?.pintor.motor = nil; self?.abre() } }
+  func abre() { let a = argumentos0; view.layer.sublayers?.forEach { $0.removeFromSuperlayer() }; let z = Motor(pintor); pintor.motor = z; z.mandos = mandos; z.recarga = { [weak self] in DispatchQueue.main.async { self?.pintor.motor = nil; self?.abre() } }
     let e = view.bounds.width / Vista.w, q = z.pagina, r = view.traitCollection.displayScale; let k4 = a.contains("--4k") ? 2.25 : 1.5; Pincelada.K = min(k4, e * max(1, r)); // los menús, a 1080p: es lo que da esta tele y la mitad de memoria
     q.escala3D = min(1.5, e * max(1, r)); q.crea3D = { [unowned pintor] in pintor.capa($0) }; pintor.sups = [:]; q.lienzo.anchorPoint = .zero; q.lienzo.bounds = CGRect(x: 0, y: 0, width: Vista.w, height: Vista.h); q.lienzo.position = .zero; q.lienzo.transform = CATransform3DMakeScale(e, e, 1); view.layer.addSublayer(q.lienzo)
     #if targetEnvironment(simulator)
@@ -112,7 +122,7 @@ final class Mandos { var teclas = 0, ultimo = [Double](), orden: [ObjectIdentifi
 @main final class App: UIResponder, UIApplicationDelegate { var window: UIWindow?
   func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
     // Sin JIT, el motor de JavaScript tira el código que lleva segundos sin usarse y lo vuelve a generar; una función en pausa puede volver con las variables cambiadas. Se mantiene vivo. Va antes de crear el motor.
-    if ProcessInfo.processInfo.arguments.contains("--codigo-viejo") == false { setenv("JSC_forceCodeBlockLiveness", "1", 1) }
+    if argumentos0.contains("--codigo-viejo") == false { setenv("JSC_forceCodeBlockLiveness", "1", 1) }
     _ = arranque; a.isIdleTimerDisabled = true; let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Pantalla(); w.makeKeyAndVisible(); window = w; return true }
   func applicationDidEnterBackground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.pausa(true); (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(true) }
   func applicationWillEnterForeground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.pausa(false); (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(false) }
