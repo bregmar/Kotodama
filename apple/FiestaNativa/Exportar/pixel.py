@@ -133,3 +133,13 @@ v('fiesta-arcade-sala.js',
   ("'foco','coronas','paquetes'", "'foco','paquetes'"),
   ("new Set(['cometa',", "new Set(['coronas','cometa',"),
   ("  coronas:['Atrapa la gema','Consérvala para sumar'],", "  coronas:window.KFJ&&KFJ.en?['Get the gem in the center','Dash to knock it loose']:['Toma la gema del centro','Embiste para tirarla'],"))
+# Gran tambor del río (tambor.js): canción propia y círculos que llegan al compás.
+TAMBOR = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tambor.js')).read()
+v('fiesta-arcade-pista.js',
+  ("juego('pulso','Gran tambor del río','Cuando el aro dorado coincida con el tambor, toca una vez. El golpe exacto vale tres.','Toca','noche',23,feria);",
+   TAMBOR + "juego('pulso','Gran tambor del río',window.KFJ&&KFJ.en?'Follow the song: hit when each circle reaches your drum. Gold counts double. On the long bar, drum as fast as you can!':'Sigue la canción: golpea cuando cada círculo llegue a tu tambor. El dorado vale doble. En la barra larga, ¡golpea muy rápido!',window.KFJ&&KFJ.en?'Hit':'Golpea','noche',35,tamborRio);"))
+v('fiesta-arcade-sala.js',
+  ("  pulso:['Espera que cierre','Golpe exacto +3'],", "  pulso:window.KFJ&&KFJ.en?['Hit when the circle arrives','Follow the music']:['Golpea al llegar el círculo','Sigue la música'],"),
+  ("  function paso(ahora) {\n    if(fin)return;\n", "  const festival=R.festival?.(id);festival?.prepara();\n  function paso(ahora) {\n    if(fin)return;\n    const musica=festival?.sigue(modo==='juego'&&!window.kPause?.paused&&!document.hidden&&!partida.fin,partida.t,suave?.84:1);\n"),
+  ("        acum+=dt*(suave?.84:1);\n", "        acum+=dt*(suave?.84:1);\n        if(musica!=null)acum=L(musica-partida.t,0,.25);\n"),
+  ("    fin=true;cancelAnimationFrame(raf);observador.disconnect();", "    fin=true;festival?.para();cancelAnimationFrame(raf);observador.disconnect();"))
