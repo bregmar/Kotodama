@@ -1,6 +1,8 @@
 // Videos de demostración: cada <video> de la página es una capa de AVPlayer dentro de su caja.
 import AVFoundation
+#if !HERMES
 import JavaScriptCore
+#endif
 
 final class Cinta { static var todas: [Int: Cinta] = [:]
   let p = AVPlayer(), capa = AVPlayerLayer(); var ritmo: Float = 1, bucle = true, anda = false, fin: NSObjectProtocol?

@@ -1,6 +1,8 @@
 // Puente entre el Web Audio del juego y el mezclador en C++.
 import AVFoundation
+#if !HERMES
 import JavaScriptCore
+#endif
 
 final class Audio {
   static let rate = 48000.0; let motor = AVAudioEngine(), cola = DispatchQueue(label: "sonidos", qos: .userInitiated), base: URL; var nodo: AVAudioSourceNode?; unowned let js: JSContext; var fFines: JSValue?, tmp = [Int32](repeating: 0, count: 256), aviso: NSObjectProtocol?

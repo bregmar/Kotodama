@@ -3,7 +3,9 @@ import UIKit
 import Metal
 import simd
 import GameController
+#if !HERMES
 import JavaScriptCore
+#endif
 
 struct Cuadro { var vp = simd_float4x4(1), sombra = simd_float4x4(1), domo = simd_float4x4(1); var ojo = SIMD4<Float>(), sol = SIMD4<Float>(), solC = SIMD4<Float>(), lado = SIMD4<Float>(), ladoC = SIMD4<Float>(), cielo = SIMD4<Float>(), suelo = SIMD4<Float>(), niebla = SIMD4<Float>(), aj = SIMD4<Float>() }
 /// La versión para TestFlight y App Store (condición TIENDA) no atiende argumentos ni ajustes de prueba.

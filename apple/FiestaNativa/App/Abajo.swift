@@ -1,5 +1,7 @@
 import Foundation
+#if !HERMES
 import JavaScriptCore
+#endif
 import simd
 
 // Mapa del tablero visto desde abajo: la web lo dibuja en una textura y la lee; aquí se rellena directo en memoria.

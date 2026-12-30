@@ -1,6 +1,8 @@
 // Une la página con el juego: el árbol llega de JavaScript y las medidas regresan.
 import UIKit
+#if !HERMES
 import JavaScriptCore
+#endif
 import ImageIO
 
 enum Dibujos { // imágenes originales de la interfaz

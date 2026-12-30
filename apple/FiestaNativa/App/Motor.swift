@@ -2,10 +2,17 @@
 import UIKit
 import Metal
 import simd
+#if !HERMES
 import JavaScriptCore
+#endif
 import AVFoundation
 
 struct Trozo { var m = simd_float4x4(1); var c = SIMD4<Float>(), e = SIMD4<Float>(), uv = SIMD4<Float>(), k = SIMD4<Float>(); var f: UInt32 = 0, a: UInt32 = 0, b: UInt32 = 0, d: UInt32 = 0 }
+#if HERMES
+let conHermes = true
+#else
+let conHermes = false
+#endif
 struct Foco { var p = SIMD4<Float>(), c = SIMD4<Float>() }
 
 
@@ -23,7 +30,12 @@ final class Motor {
     puentes(); js.exceptionHandler = { c, e in Bitacora.di("JS \(e?.toString() ?? "") \((e?.objectForKeyedSubscript("stack")?.toString() ?? "").prefix(300))") }
     let L = ((try? String(contentsOf: Bundle.main.url(forResource: "guiones", withExtension: "txt", subdirectory: "juego")!, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init), es = Bundle.main.preferredLocalizations.first?.hasPrefix("es") ?? true
     func corre(_ f: String) { guard let u = Bundle.main.url(forResource: f, withExtension: "js", subdirectory: "juego"), var c = try? String(contentsOf: u, encoding: .utf8) else { Bitacora.di("sin guion \(f)"); return }; if ["nav", "dibujo"].contains(f) { c = c.replacingOccurrences(of: #"(?m)^(const|let) "#, with: "var ", options: .regularExpression) }; if f == "core" { js.evaluateScript("document.body.innerHTML='<main id=app></main>'") }; js.evaluateScript(c, withSourceURL: URL(string: "app://\(f).js")) }
-    for f in L { corre(f); if f == "dom" { js.evaluateScript("window.KFJ_TV=1;navigator.language='\(es ? "es-MX" : "en-US")';repon(\(Guardado.todo()))") } else if f == "fiesta-japon-ini", js.evaluateScript("!!(window.KFJ&&KFJ.en)")!.toBool() { corre("fiesta-japon-en") } }
+    #if HERMES
+    // Todo el juego va en un solo archivo ya compilado (Exportar/une.py).
+    let ni: @convention(block) (Int) -> String = { $0 == 0 ? (es ? "es-MX" : "en-US") : Guardado.todo() }; pon("nInicio", ni)
+    if !js.correArchivo(Bundle.main.url(forResource: "todo", withExtension: "hbc", subdirectory: "juego")!) { Bitacora.di("el juego no arrancó") }
+    #endif
+    for f in L where !conHermes { corre(f); if f == "dom" { js.evaluateScript("window.KFJ_TV=1;navigator.language='\(es ? "es-MX" : "en-US")';repon(\(Guardado.todo()))") } else if f == "fiesta-japon-ini", js.evaluateScript("!!(window.KFJ&&KFJ.en)")!.toBool() { corre("fiesta-japon-en") } }
     fMandos = js.objectForKeyedSubscript("mandosEntra"); fRefresca = js.objectForKeyedSubscript("refresca"); fFin = js.objectForKeyedSubscript("finAnim")
     fCuadro = js.objectForKeyedSubscript("cuadro"); lista = puntero("LISTA"); luz = puntero("LUZ"); airV = puntero("AIRE"); med = puntero("MED"); tomas = puntero("TOMAS"); hul = puntero("HUL"); uni = puntero("UNI"); tus = puntero("TUS"); hue = puntero("HUE"); Bitacora.di(String(format: "motor listo en %.2f s", CACurrentMediaTime() - a)) }
   func puntero(_ n: String) -> UnsafeMutablePointer<Float> { let v = js.objectForKeyedSubscript(n)!; return JSObjectGetTypedArrayBytesPtr(js.jsGlobalContextRef, v.jsValueRef, nil)!.assumingMemoryBound(to: Float.self) }
