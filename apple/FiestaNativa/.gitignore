@@ -4,5 +4,4 @@ DerivedData/
 *.mobileprovision
 *.p12
 *.cer
-Exportar/grabado.tar.xz
 *.xcarchive

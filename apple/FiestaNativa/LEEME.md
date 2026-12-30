@@ -44,7 +44,7 @@ cd apple/FiestaNativa
 xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release -destination 'generic/platform=tvOS' MARKETING_VERSION=0.1.0 CURRENT_PROJECT_VERSION=<número> SWIFT_ACTIVE_COMPILATION_CONDITIONS=TIENDA -archivePath FiestaNativa.xcarchive archive
 ```
 
-`TIENDA` quita los argumentos y ajustes de prueba. El equipo y la firma se pasan desde fuera; no se escriben en el proyecto. Si existe `Exportar/grabado.tar.xz` (4.5 MB, lo que graba `hornea.sh`), `todo.sh` lo repone solo. El proyecto se queda en Swift 5: el modo Swift 6 convertiría en errores los avisos de concurrencia.
+`TIENDA` quita los argumentos y ajustes de prueba. El equipo y la firma se pasan desde fuera; no se escriben en el proyecto. `Exportar/grabado.tar.xz` (4.5 MB) trae lo que graba `hornea.sh` y `todo.sh` lo repone solo; para renovarlo, repetir `hornea.sh` y volver a empacar `Datos/juego/horno`. El proyecto se queda en Swift 5: el modo Swift 6 convertiría en errores los avisos de concurrencia.
 
 ## 3. Instalar en un Apple TV
 
