@@ -22,8 +22,8 @@ v('gamepad-ayuda.js',
   const sr = P => { const on = '#ffd451', off = 'url(#d)'; const marco = x => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${x}</svg>`;
     if (P === '-' || P == null) return marco('');
     if (P === 'B' || P === 'P') return marco(darkB(25, 23, 21, P === 'B' ? `<path d="M29 13l-10 10 10 10" fill="none" stroke="${on}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : `<path d="M13 15l12 8-12 8z" fill="${on}"/><path d="M30 15v16M37 15v16" stroke="${on}" stroke-width="4.4" stroke-linecap="round"/>`));
-    const lado = { R: 0, D: 90, L: 180, U: 270 }[P], a = d => { const r = (lado + d) * Math.PI / 180; return [25 + 21 * Math.cos(r), 23 + 21 * Math.sin(r)].map(n => n.toFixed(2)).join(' '); };
-    return marco(darkB(25, 23, 21, (lado == null ? '' : `<path d="M25 23L${a(-42)}A21 21 0 0 1 ${a(42)}Z" fill="${on}"/>`) + `<circle cx="25" cy="23" r="11.5" fill="${lado == null ? on : off}" stroke="${lado == null ? '#fff3bd' : 'url(#s)'}" stroke-width="2"/>`)); };
+    const Q = P === '*' ? [] : [...P].map(x => ({ R: 0, D: 90, L: 180, U: 270 })[x]).filter(x => x != null), lado = Q.length ? 1 : null, a = (lado, d) => { const r = (lado + d) * Math.PI / 180; return [25 + 21 * Math.cos(r), 23 + 21 * Math.sin(r)].map(n => n.toFixed(2)).join(' '); };
+    return marco(darkB(25, 23, 21, (lado == null ? '' : Q.map(l => `<path d="M25 23L${a(l, -42)}A21 21 0 0 1 ${a(l, 42)}Z" fill="${on}"/>`).join('')) + `<circle cx="25" cy="23" r="11.5" fill="${lado == null ? on : off}" stroke="${lado == null ? '#fff3bd' : 'url(#s)'}" stroke-width="2"/>`)); };
   const mandoDe = fam => { const L = pads().filter(p => famOf(p) === fam), a = active(); return L.includes(a) ? a : L[0]; };
   // El dibujo es la letra que el sistema da a ese botón, aunque la persona lo haya cambiado de lugar.
   const one = (j, fam) => { if (fam === 'sr') return sr(['*', 'B', '-', '-'][j]); const g = mandoDe(fam)?.kG; return dib(g ? g[j] : j, fam); };
@@ -41,3 +41,22 @@ v('gamepad-ayuda.js',
 v('fiesta-sel-pad.js',
   ("gen: ['5','6','7','8','10']", "gen: ['5','6','7','8','10'], sr: []"),
   ("  const [l,r,zl,zr,start] = labels[f];", "  if (f === 'sr') { d.innerHTML = [['*', 'Elegir'], ['B', 'Volver'], ['P', 'Siguiente']].map(([P, t]) => '<span><img alt=\"\" src=\"data:image/svg+xml,' + encodeURIComponent(G.FZ_GPSVG.pos(P, 'sr')) + '\">' + t + '</span>').join(''); return; }\n  const [l,r,zl,zr,start] = labels[f];"))
+
+v('gamepad-ayuda.js',
+  ("keep.add(tag(T.arw[d], 'a' + d, img('dp' + d, () => dpadSvg(d)), 'gph-a'))", "{ const z = f === 'sr' ? 's' : ''; keep.add(tag(T.arw[d], 'a' + z + d, img('dp' + z + d, () => z ? sr(d) : dpadSvg(d)), 'gph-a')); }"),
+  ("if (T.stick) keep.add(tag(T.stick, 'st', img('st', stickSvg), 'gph-s'));", "if (T.stick) keep.add(f === 'sr' ? tag(T.stick, 'sts', img('sts', () => sr('UDLR')), 'gph-s') : tag(T.stick, 'st', img('st', stickSvg), 'gph-s'));"),
+  ("G.FZ_GPFAM = actFam;", "G.FZ_GPFAM = actFam; G.FZ_ARO = L => sr(L);"))
+v('fiesta-como.js',
+  ("return S ? ico('fzm-s', 'st', S.stickSvg, 'palanca')", "return S ? f === 'sr' ? ico('fzm-s', 'sts', () => G.FZ_ARO('UDLR'), 'aro') : ico('fzm-s', 'st', S.stickSvg, 'palanca')"),
+  ("ico('fzm-s', 'lr', () => S.dpadSvg('LR')", "f === 'sr' ? ico('fzm-s', 'lrs', () => G.FZ_ARO('LR'), 'lados del aro') : ico('fzm-s', 'lr', () => S.dpadSvg('LR')"),
+  ("ico('fzm-s', 'dp', () => S.dpadSvg('UDLR')", "f === 'sr' ? ico('fzm-s', 'dps', () => G.FZ_ARO('UDLR'), 'aro') : ico('fzm-s', 'dp', () => S.dpadSvg('UDLR')"))
+# El mapa y la pausa: el control remoto pausa con «reproducir» y abre el mapa desde la pausa. «Estabilidad» es una herramienta de pruebas: fuera de la tele.
+v('fiesta-mando.js',
+  ("const stickG = () => SVf() ?", "const stickG = () => SVf() && f3() === 'sr' ? svgI(() => G.FZ_ARO('UDLR'), 'sts') : SVf() ?"),
+  ("const mapG = () => f3() === 'ps'", "const mapG = () => f3() === 'sr' ? '' : f3() === 'ps'"),
+  ("const pzG = () => g('pz-' + f3());", "const pzG = () => f3() === 'sr' ? svgI(() => SVf().pos('P', 'sr'), 'osrP') : g('pz-' + f3());"),
+  ("    return [it(stickG(), 'Moverte'),", "    if (f3() === 'sr') return [it(stickG(), 'Moverte'), it(okG(), 'Siguiente jugador'), it(bkG(), 'Volver')].join('');\n    return [it(stickG(), 'Moverte'),"),
+  ("h2.innerHTML = `<span>${mapG()} Mapa</span>", "h2.innerHTML = `${f === 'sr' ? '' : `<span>${mapG()} Mapa</span>`}"),
+  ("if(!S().test && !imagen)out.push({k:'medir',t:'Estabilidad'});", ""))
+v('fiesta-mapa.js', ("fam==='xb' ? ['LB','RB'] : ['L','R']", "fam==='xb' ? ['LB','RB'] : fam==='sr' ? ['',''] : ['L','R']"))
+v('fiesta-arcade-sala.js', ("fam==='gen'?'Pulsa 1':'Pulsa A'", "fam==='gen'?'Pulsa 1':fam==='sr'?'Pulsa el centro':'Pulsa A'"))

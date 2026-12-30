@@ -15,5 +15,31 @@ const pantalla=()=>{ const q=s=>document.querySelector(s), f=K.games.FZ_GPSVG.ac
   return q('.kfj-menu')?[A]:null };
 window.barraTele=()=>{ const t=performance.now(); if(t-vista<160||!K.games.FZ_GPSVG)return; vista=t; ui(); const f=K.games.FZ_GPSVG.actFam(), p=pantalla(), kG=[...navigator.getGamepads()].filter(Boolean).map(g=>(g.kG||'')+'').join('|'), s=p?f+en()+kG+JSON.stringify(p):'';
   if(s!==firma){ firma=s; barra.hidden=!p; if(p)barra.innerHTML=p.map(([J,x])=>'<span>'+J.map(j=>boton(j,f)).join('')+x+'</span>').join('') }
+  /* explicaciones largas: letra un poco menor para que entren sin deslizar */ const h=document.querySelector('.fz-mp-how'); if(h&&!h.classList.contains('junto')&&h.scrollHeight-h.clientHeight>4)h.classList.add('junto');
   const c=document.querySelector('.fz-testov .fz-test-c.gp-focus small'),d=c?c.textContent.replace(/<[^>]*>/g,'').split(/(?<=[.!?])\s/).reduce((a,x)=>(a+' '+x).length<120||!a?a+' '+x:a,'').trim():''; det.hidden=!d; if(det._d!==d){det._d=d;det.textContent=d} };
+
+// En el minijuego: los botones de cada jugador con los símbolos de su mando, cada uno en su lugar físico; el que se pulsa se hunde.
+const CAJA={U:[50,0],L:[0,46],R:[100,46],D:[50,92],'*':[50,46],B:[118,46]}; let grupos=null, gf='';
+const mandosEnJuego=()=>{ const G=K.games,GP=G.GP,V=G.FZ_GPSVG; if(!grupos){grupos=document.createElement('div');grupos.id='tvmando';grupos.setAttribute('aria-hidden','true');document.body.appendChild(grupos)}
+  if(!GP||!G.FZ_CURM||document.querySelector('.fz-mi,#kmdpz,.fzr')){ if(gf){gf='';grupos.hidden=true} return }
+  const P=[...navigator.getGamepads()].filter(Boolean), S=G._fz&&G._fz(), L=[];
+  P.forEach((gp,k)=>{ let i=null,T=null; try{i=GP.playerOf(k);T=i!=null?GP.targetsOf(i):null}catch(e){} if(!T||!T.controls.length||!T.controls.some(c=>c.classList.contains('ktv-physical')))return;
+    const f=GP.famOf(gp), lug=T.pos&&f==='sr'?GP.srCod(T.pos,!!T.stick):T.pos, b=[]; if(T.stick)b.push(['s',T.stick]); if(T.btns.length<=4)T.btns.forEach((x,q)=>{const c=lug?lug[q]:null;if(c)b.push([c,x])}); for(const d in T.arw)if(!b.some(z=>z[1]===T.arw[d]))b.push(['a'+d,T.arw[d]]);
+    if(b.length)L.push({f,i,b,c:S&&S.pl&&S.pl[i]&&S.pl[i].col}) });
+  const s=L.map(x=>x.f+x.i+x.b.map(z=>z[0]).join('')).join('|'); if(s!==gf){ gf=s; grupos.hidden=!L.length; grupos.innerHTML=L.map(x=>{ const ar=x.b.filter(z=>z[0].length===2).map(z=>z[0][1]).join(''), R=x.b.filter(z=>z[0].length===1&&z[0]!=='s'), pal=x.b.some(z=>z[0]==='s');
+      const im=(c,k,z)=>"<i class='"+c+"' data-z='"+k+"' style='"+z+"'></i>", bg=svg=>'background-image:url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg).replace(/'/g,'%27')+'")';
+      const izq=pal?im('tvp','s',bg(x.f==='sr'?G.FZ_ARO('UDLR'):V.stickSvg())):ar?im('tvp','a',bg(x.f==='sr'?G.FZ_ARO(ar):V.dpadSvg(ar))):'';
+      const solo=R.length===1, der=R.length?'<b class="tvr'+(solo?' tvu':'')+'">'+R.map(z=>{const [l,t]=solo?[0,0]:CAJA[z[0]];return im('tvb',z[0],bg(V.pos(z[0],x.f))+';left:'+l*.52+'px;top:'+t*.52+'px')}).join('')+'</b>':'';
+      return '<span>'+(L.length>1?'<em>'+(x.i+1)+'</em>':'')+izq+der+'</span>' }).join('') }
+  L.forEach((x,n)=>{ const g=grupos.children[n]; if(!g)return; x.b.forEach(([c,el])=>{ if(c.length>1||c==='s')return; const e=g.querySelector('[data-z="'+c+'"]'), on=el.classList.contains('gp-hit'); if(e&&e._on!==on){e._on=on;e.classList.toggle('baja',on)} if(e&&e._no!==!!el.disabled){e._no=!!el.disabled;e.classList.toggle('apaga',e._no)} }) }) };
+let vm=0; window.mandoTele=()=>{const t=performance.now(); if(t-vm<60)return; vm=t; if(K.games&&K.games.FZ_GPSVG)mandosEnJuego()};
+
+// Pantalla de carga: la animan las capas del sistema, así que se sigue moviendo aunque el juego esté armando el tablero.
+let caja=null; window.CARGANDO=false;
+window.cargaTele=(bi,test,pl)=>{ if(caja)caja.remove(); const G=K.games,B=G.FZ_BOARDS[bi]||{},n=esc(B.n||'Kotodama'); caja=document.createElement('div'); caja.id='tvcarga'; caja.setAttribute('role','status');
+  const C=pl.slice(0,4).map((p,i)=>{let s='';try{s=p.c&&p.c.pj&&G.FZ_SEL?G.FZ_SEL.bust(p.c.pj):''}catch(e){} return s?"<img src='"+s+"' alt='' style='--d:"+(i*.16)+"s'>":''}).join('');
+  caja.innerHTML="<div class='tvf' style='background-image:url("+G.FZ_VISTA_MAPA(bi)+")'></div><div class='tvc'><small>"+L(test?'Preparando el minijuego':'Preparando el tablero',test?'Getting the minigame ready':'Getting the board ready')+"</small><h2>"+n+"</h2><div class='tvs'>"+C+"</div><div class='tvb'><i></i></div></div>"; document.body.appendChild(caja); window.CARGANDO=true; try{nMuestra()}catch(e){} };
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+window.cargaVa=v=>{const i=caja&&caja.querySelector('i');if(i)i.style.width=(v*100).toFixed(0)+'%'};
+window.cargaFin=()=>{ if(!caja)return; cargaVa(1); window.CARGANDO=false; const c=caja; caja=null; let n=0; const f=()=>{ if(++n<4)return requestAnimationFrame(f); c.classList.add('fuera'); setTimeout(()=>c.remove(),380) }; requestAnimationFrame(f) };
 })();

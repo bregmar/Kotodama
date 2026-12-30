@@ -54,6 +54,7 @@ final class Motor {
       func f(_ i: Int) -> UnsafeMutablePointer<Float> { UnsafeMutableRawPointer(mutating: v[i]!.0).assumingMemoryBound(to: Float.self) }; func u(_ i: Int) -> UnsafeMutablePointer<UInt8> { UnsafeMutableRawPointer(mutating: v[i]!.0).assumingMemoryBound(to: UInt8.self) }; func d(_ i: Int) -> Double { JSValueToNumber(c, a[i], nil) }
       cesped_lee(u(0), u(1), Int32(N * N), d(3), d(4), f(5), f(6), f(7)); memset(f(8), 0, nn); if let e = v[9] { cesped_senderos(e.0.assumingMemoryBound(to: Double.self), Int32(e.1 / 48), Int32(N), d(10), d(11), d(12), f(7), f(8), f(6)) }
       cesped_borra(f(6), Int32(N), Int32(d(13))); cesped_pinta(f(5), f(8), f(6), Int32(N), u(14)); return JSValueMakeBoolean(c, true) }
+    directo("nMuestra") { c, _, _, _, _, _ in let m = Motor.actual!; m.refresca(m.pagina); CATransaction.flush(); return JSValueMakeUndefined(c) }
     directo("nReloj") { c, _, _, _, _, _ in JSValueMakeNumber(c, CACurrentMediaTime() * 1000) }
   }
   func cuentas() -> String { let L = Lienzo.todos.values, m = Double(1 << 20); return String(format: "memoria: gráfica %.0f MB, %d mallas, %d copias, %d texturas de %.0f MB, %d lienzos de %.0f MB, %d nodos, %d dibujos", Double(dev.currentAllocatedSize) / m, mallas.count, copias.count, tex.count, tex.values.reduce(0.0) { $0 + Double($1.allocatedSize) } / m, L.count, L.reduce(0.0) { $0 + Double($1.w * $1.h * 4) } / m, pagina.nodos.count, Dibujos.memo.count) }

@@ -35,6 +35,7 @@ P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
 python3 apple/FiestaNativa/Exportar/horno.py "$D"
 python3 apple/FiestaNativa/Exportar/mandos.py "$D"
+python3 apple/FiestaNativa/Exportar/carga.py "$D"
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
 import sys
