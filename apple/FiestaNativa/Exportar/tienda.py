@@ -52,6 +52,14 @@ def grupo(ident):
         print('Dueño de la cuenta agregado como probador.')
     for b in pide(f'builds?filter[app]={a}&sort=-uploadedDate&limit=5&include=buildBetaDetail')['data']:
         print('Versión', b['attributes']['version'], b['attributes']['processingState'])
+    # Las subidas que Apple rechaza no salen como versión: aquí se ve el motivo.
+    for s in pide(f'apps/{a}/buildUploads?limit=5')['data']:
+        at = s['attributes']
+        e = at.get('state') or {}
+        print('Subida', at.get('cfBundleShortVersionString'), at.get('cfBundleVersion'), e.get('state'))
+        for clase in ('errors', 'warnings', 'infos'):
+            for m in e.get(clase) or []:
+                print('  ', clase, m.get('code'), m.get('description'))
 
 
 def preparar(ident):
