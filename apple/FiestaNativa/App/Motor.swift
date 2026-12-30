@@ -56,7 +56,7 @@ final class Motor {
       cesped_borra(f(6), Int32(N), Int32(d(13))); cesped_pinta(f(5), f(8), f(6), Int32(N), u(14)); return JSValueMakeBoolean(c, true) }
     directo("nMuestra") { c, _, _, _, _, _ in let m = Motor.actual!; m.refresca(m.pagina); CATransaction.flush(); return JSValueMakeUndefined(c) }
     /// Pide al motor que recoja lo que ya nadie usa, si la app pasa de tantos MB.
-    directo("nBasura") { c, _, _, n, a, _ in let k = n > 0 ? JSValueToNumber(c, a![0], nil) : 0, m = memoriaMB(); if m > k { let t = CACurrentMediaTime(); JSGarbageCollect(c); Bitacora.di(String(format: "recoge: tenía %.0f MB, %.0f ms", m, (CACurrentMediaTime() - t) * 1000)) }; return JSValueMakeUndefined(c) }
+    directo("nBasura") { c, _, _, n, a, _ in let k = n > 0 ? JSValueToNumber(c, a![0], nil) : 0, m = memoriaMB(); if m > k { let t = CACurrentMediaTime(); Lienzo.aligera(); JSGarbageCollect(c); Bitacora.di(String(format: "recoge: tenía %.0f MB, %.0f ms", m, (CACurrentMediaTime() - t) * 1000)) }; return JSValueMakeUndefined(c) }
     directo("nReloj") { c, _, _, _, _, _ in JSValueMakeNumber(c, CACurrentMediaTime() * 1000) }
   }
   func cuentas() -> String { let L = Lienzo.todos.values, m = Double(1 << 20); return String(format: "memoria: gráfica %.0f MB, %d mallas, %d copias, %d texturas de %.0f MB, %d lienzos de %.0f MB, %d nodos, %d dibujos", Double(dev.currentAllocatedSize) / m, mallas.count, copias.count, tex.count, tex.values.reduce(0.0) { $0 + Double($1.allocatedSize) } / m, L.count, L.reduce(0.0) { $0 + Double($1.w * $1.h * 4) } / m, pagina.nodos.count, Dibujos.memo.count) }

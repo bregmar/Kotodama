@@ -39,7 +39,9 @@ let dlg=null,dsi='',dt=0,dya=true,vd=0,sig=null,sz='';
 // Memoria: el motor deja crecer lo que ya nadie usa. Se recoge al volver al menú y, si hay mucho, al acabar un minijuego.
 // Un minijuego abandonado a medias deja sus teclas y toques puestos en la ventana, y con ellos la partida entera: al salir se quitan.
 const PUESTAS=[],DE_JUEGO=/^(key|pointer|touch|mouse|blur$|error$|unhandledrejection$)/;
-{const pon=window.addEventListener;window.addEventListener=(t,f,o)=>{if(f&&DE_JUEGO.test(t)&&document.getElementById('fzov'))PUESTAS.push([t,f]);return pon(t,f,o)}}
+{const pon=window.addEventListener;window.addEventListener=(t,f,o)=>{if(f&&DE_JUEGO.test(t)&&document.getElementById('fzov'))PUESTAS.push([t,f]);return pon(t,f,o)};
+ // La que el juego quita también sale de la lista: si no, cada minijuego jugado se queda entero en memoria.
+ const quita=window.removeEventListener;window.removeEventListener=(t,f,o)=>{for(let i=PUESTAS.length;i--;)if(PUESTAS[i][1]===f&&PUESTAS[i][0]===t)PUESTAS.splice(i,1);return quita(t,f,o)}}
 const suelta=G=>{for(const [t,f] of PUESTAS.splice(0))window.removeEventListener(t,f);if(G.FZ_TK)G.FZ_TK._st=null;if(G.FZ_CAMFX)G.FZ_CAMFX.st=null;G.FZ_RITMO?.limpia?.();G.FZ_CURPL=null;VISTA.r=VISTA.s=VISTA.cam=null;repone(new TH.Scene())};
 let habia=false,jugaba=false;const recoge=G=>{const f=!!document.getElementById('fzov'),j=!!G.FZ_CURM;if(habia&&!f){suelta(G);setTimeout(()=>nBasura(0),500)}else if(jugaba&&!j&&f)setTimeout(()=>nBasura(700),350);habia=f;jugaba=j};
 window.decideTele=()=>{ const t=performance.now(); if(t-vd<90)return; vd=t; const G=K.games,GP=G.GP; recoge(G); if(!GP||!G.FZ_GPSVG||!G.FZ_ARO)return; const f=G.FZ_GPSVG.actFam(); 
