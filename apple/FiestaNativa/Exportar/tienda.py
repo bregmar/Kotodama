@@ -58,6 +58,10 @@ def grupo(ident):
     # Estado de la invitación, sin escribir nombres ni correos (el registro es público).
     for x in pide(f"betaGroups/{g['id']}/betaTesters?limit=200")['data']:
         print('Probador', x['attributes'].get('state'), x['attributes'].get('inviteType'))
+        if x['attributes'].get('state') in ('INVITED', 'NOT_INVITED'):
+            pide('betaTesterInvitations', {'data': {'type': 'betaTesterInvitations', 'relationships': {
+                'app': {'data': {'type': 'apps', 'id': a}}, 'betaTester': {'data': {'type': 'betaTesters', 'id': x['id']}}}}})
+            print('Invitación enviada otra vez.')
     print('Versiones del grupo', [x['attributes']['version'] for x in pide(f"betaGroups/{g['id']}/builds?limit=10")['data']],
           'todas:', g['attributes'].get('hasAccessToAllBuilds'))
     # Las subidas que Apple rechaza no salen como versión: aquí se ve el motivo.
