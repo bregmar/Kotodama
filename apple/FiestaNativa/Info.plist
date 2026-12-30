@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleDevelopmentRegion</key><string>es</string>
 <key>CFBundleLocalizations</key><array><string>es</string><string>en</string></array>
-<key>CFBundleDisplayName</key><string>Fiesta Nativa</string>
+<key>CFBundleDisplayName</key><string>Kotodama Fiesta</string>
 <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -13,5 +13,7 @@
 <key>CFBundleVersion</key><string>2</string>
 <key>GCSupportsControllerUserInteraction</key><true/>
 <key>GCSupportedGameControllers</key><array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict><dict><key>ProfileName</key><string>MicroGamepad</string></dict></array>
+<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><string>Marca</string></dict>
+<key>TVTopShelfImage</key><dict><key>TVTopShelfPrimaryImage</key><string>Franja</string><key>TVTopShelfPrimaryImageWide</key><string>Ancha</string></dict>
 <key>UILaunchScreen</key><dict/>
 </dict></plist>

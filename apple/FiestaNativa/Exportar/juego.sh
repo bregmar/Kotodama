@@ -62,3 +62,5 @@ mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/
 # voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
 rsync -a --delete --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
 cat apple/FiestaNativa/Exportar/tele.css >> "$D/pagina.css"
+# ícono por capas y franja superior de tvOS
+swift apple/FiestaNativa/Exportar/icono.swift . apple/FiestaNativa/Datos/Marca.xcassets
