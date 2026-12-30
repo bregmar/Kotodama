@@ -19,3 +19,7 @@ body.remoto #kmdpz .kmd-b .kmd-g{display:none}
 .fc-grupo{bottom:calc(50% + 205px)}
 #fzov .fz-sumo-ronda{top:66px}
 .fz-tag.fz-tmid.fz-fair:not(.fz-total) b{color:#ffdc7b!important}
+
+/* Salón de arcade: las medidas relativas a la caja (cqw, cqh), ya resueltas para la tele. */
+.fxa-filo{width:auto!important;height:calc(100% - 12px);max-width:calc(100% - 12px)}
+.fz-sitio{font-size:22px!important}.fz-sitio-aro{width:81px!important;height:81px}.fz-sitio strong{max-width:200px!important}

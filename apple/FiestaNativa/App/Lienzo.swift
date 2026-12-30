@@ -23,6 +23,7 @@ final class Lienzo {
     let c = CGColor(srgbRed: r, green: v, blue: b, alpha: a); if colores.count < 4000 { colores[s] = c }; return c }
   static func fuente(_ s: String) -> UIFont { let p = s.components(separatedBy: "px"), t = CGFloat(Double(p[0].split(separator: " ").last ?? "10") ?? 10), n = p[0].split(separator: " ").compactMap { Int($0) }.first { $0 >= 100 } ?? (s.contains("bold") ? 700 : 400), fam = p.count > 1 ? p[1].lowercased() : ""
     if fam.contains("mincho") || fam.contains("serif") && !fam.contains("sans") { return UIFont(name: n >= 600 ? "HiraMinProN-W6" : "HiraMinProN-W3", size: t) ?? .systemFont(ofSize: t, weight: .bold) }; return .systemFont(ofSize: t, weight: n >= 800 ? .black : n >= 600 ? .bold : .regular) }
+  static func negra(_ f: UIFont) -> Bool { let r = f.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any]; return ((r?[.weight] as? NSNumber)?.doubleValue ?? 0) > 0.5 && !f.fontName.contains("Hira") }
   static func mide(_ f: String, _ t: String) -> Double { Double((t.enLetra as NSString).size(withAttributes: [.font: fuente(f)]).width) }
   final class Deg { let g: [CGFloat], c: CGGradient; init(_ g: [CGFloat], _ c: CGGradient) { self.g = g; self.c = c } }
   private func sombra(_ si: Bool) { if si, e.sb > 0 || e.sx != 0 || e.sy != 0, let c = e.sc, c.alpha > 0 { g.setShadow(offset: CGSize(width: e.sx, height: -e.sy), blur: e.sb, color: c) } else { g.setShadow(offset: .zero, blur: 0, color: nil) } }
@@ -36,23 +37,31 @@ final class Lienzo {
     if (f as? String) == "g" { let v = (a[a.startIndex + 1] as? [Any] ?? []).map { CGFloat(($0 as? NSNumber)?.doubleValue ?? 0) } + [CGFloat](repeating: 0, count: 7), s = (a[a.startIndex + 2] as? [Any] ?? []).compactMap { $0 as? [Any] }.filter { $0.count > 1 }; let c = s.map { Self.color($0[1] as? String ?? "#000") } as CFArray, l = s.map { CGFloat(($0[0] as? NSNumber)?.doubleValue ?? 0) }; if let d = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: c, locations: l) { return Deg(v, d) } }
     if (f as? String) == "p", let l = Self.de((a[a.startIndex + 1] as? NSNumber)?.intValue ?? 0) { return l }; return UIColor.black.cgColor }
   private func texto(_ t: String, _ x: CGFloat, _ y: CGFloat, _ trazo: Bool, _ tope: CGFloat?) { let q = trazo ? e.trazo : e.relleno, c: UIColor = CFGetTypeID(q as CFTypeRef) == CGColor.typeID ? UIColor(cgColor: q as! CGColor) : .white; var at: [NSAttributedString.Key: Any] = [.font: e.fuente, .foregroundColor: c]; if trazo { at[.strokeColor] = c; at[.strokeWidth] = e.ancho / e.fuente.pointSize * 100 }
-    let s = NSAttributedString(string: t.enLetra, attributes: at), z = s.size(); var k: CGFloat = 1; if let m = tope, z.width > m { k = m / z.width }; let dx = e.alinea == "center" ? z.width * k / 2 : e.alinea == "right" || e.alinea == "end" ? z.width * k : 0; let dy = e.base == "middle" ? z.height / 2 : e.base == "top" || e.base == "hanging" ? 0 : e.base == "bottom" ? z.height : e.fuente.ascender
+    let s = NSMutableAttributedString(string: t.enLetra, attributes: at), z = s.size()
+    // Las letras japonesas más gruesas de la web (900) no existen en tvOS: se engordan con un borde del mismo color.
+    if !trazo, Self.negra(e.fuente) { var i = 0; for u in s.string.utf16 { if u >= 0x3040 && u <= 0x9FFF { s.addAttributes([.strokeColor: c, .strokeWidth: -5], range: NSRange(location: i, length: 1)) }; i += 1 } }
+    var k: CGFloat = 1; if let m = tope, z.width > m { k = m / z.width }; let dx = e.alinea == "center" ? z.width * k / 2 : e.alinea == "right" || e.alinea == "end" ? z.width * k : 0; let dy = e.base == "middle" ? z.height / 2 : e.base == "top" || e.base == "hanging" ? 0 : e.base == "bottom" ? z.height : e.fuente.ascender
     sombra(true); UIGraphicsPushContext(g); g.saveGState(); g.translateBy(x: x - dx, y: y - dy); g.scaleBy(x: k, y: 1); s.draw(at: .zero); g.restoreGState(); UIGraphicsPopContext(); sombra(false) }
-  func pinta(_ o: [Any]) { var i = 0
-    while i + 1 < o.count { guard let k = (o[i] as? NSNumber)?.intValue, let n = (o[i + 1] as? NSNumber)?.intValue else { return }; let a = o[(i + 2)..<min(o.count, i + 2 + n)]; i += 2 + n; func f(_ j: Int) -> CGFloat { j < a.count ? CGFloat((a[a.startIndex + j] as? NSNumber)?.doubleValue ?? 0) : 0 }; func s(_ j: Int) -> String { j < a.count ? "\(a[a.startIndex + j])" : "" }; func p(_ j: Int) -> CGPoint { CGPoint(x: f(j), y: f(j + 1)) }
+  static var textos: [String] = [], tintas: [Int: CGColor] = [:]
+  func pinta(_ P: UnsafePointer<Double>, _ total: Int, _ X: [Any]) { var i = 0
+    while i + 1 < total { let k = Int(P[i]), n = Int(P[i + 1]), b = i + 2, m = max(0, min(n, total - b)); i += 2 + n
+      func f(_ j: Int) -> CGFloat { j < m && P[b + j] < 1e14 ? CGFloat(P[b + j]) : 0 }
+      func cosa(_ j: Int) -> Any { let v = P[b + j]; if v >= 2e15 { let q = Int(v - 2e15); return q < X.count ? X[q] : 0 }; if v >= 1e15 { let q = Int(v - 1e15); return q < Self.textos.count ? Self.textos[q] : "" }; return NSNumber(value: v) }
+      func s(_ j: Int) -> String { j < m ? "\(cosa(j))" : "" }; func p(_ j: Int) -> CGPoint { CGPoint(x: f(j), y: f(j + 1)) }
+      func tinta() -> Any { if m == 1, P[b] >= 1e15, P[b] < 2e15 { let q = Int(P[b] - 1e15); if let c = Self.tintas[q] { return c }; let c = Self.color(s(0)); Self.tintas[q] = c; return c }; return m > 0 ? estilo((0..<m).map(cosa)[...]) : UIColor.black.cgColor }
       func T() -> CGAffineTransform { g.ctm.concatenating(base0.inverted()) } // el camino se guarda en coordenadas del lienzo, como en la web
       func arco(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ ro: CGFloat, _ i0: CGFloat, _ f0: CGFloat, _ anti: Bool) { var m = T(); m = CGAffineTransform(scaleX: 1, y: ry / max(rx, 1e-6)).concatenating(CGAffineTransform(rotationAngle: ro)).concatenating(CGAffineTransform(translationX: x, y: y)).concatenating(m); let t = f0 - i0; if abs(t) >= 2 * .pi { camino.addRelativeArc(center: .zero, radius: max(0, rx), startAngle: i0, delta: 2 * .pi, transform: m) } else { camino.addArc(center: .zero, radius: max(0, rx), startAngle: i0, endAngle: f0, clockwise: anti, transform: m) } }
       func usa(_ b: () -> Void) { g.saveGState(); b(); g.restoreGState() }
       func local() -> CGPath { var m = T().inverted(); return camino.copy(using: &m) ?? camino }
       switch k {
-      case 1: llena(e.relleno, CGPath(rect: CGRect(x: f(0), y: f(1), width: f(2), height: f(3)), transform: nil), false, trazo: false)
+      case 1: if e.borra == 0, CFGetTypeID(e.relleno as CFTypeRef) == CGColor.typeID { sombra(true); g.setFillColor(e.relleno as! CGColor); g.fill(CGRect(x: f(0), y: f(1), width: f(2), height: f(3))); sombra(false) } else { llena(e.relleno, CGPath(rect: CGRect(x: f(0), y: f(1), width: f(2), height: f(3)), transform: nil), false, trazo: false) }
       case 2: llena(e.trazo, CGPath(rect: CGRect(x: f(0), y: f(1), width: f(2), height: f(3)), transform: nil), false, trazo: true)
       case 3: g.clear(CGRect(x: f(0), y: f(1), width: f(2), height: f(3)))
       case 4: camino = CGMutablePath()
       case 5: camino.move(to: p(0), transform: T())
       case 6: if camino.isEmpty { camino.move(to: p(0), transform: T()) } else { camino.addLine(to: p(0), transform: T()) }
-      case 7: arco(f(0), f(1), f(2), f(2), 0, f(3), f(4), a.count > 5 && f(5) != 0)
-      case 8: arco(f(0), f(1), f(2), f(3), f(4), f(5), f(6), a.count > 7 && f(7) != 0)
+      case 7: arco(f(0), f(1), f(2), f(2), 0, f(3), f(4), m > 5 && f(5) != 0)
+      case 8: arco(f(0), f(1), f(2), f(3), f(4), f(5), f(6), m > 7 && f(7) != 0)
       case 9: if camino.isEmpty { camino.move(to: p(0), transform: T()) }; camino.addQuadCurve(to: p(2), control: p(0), transform: T())
       case 10: if camino.isEmpty { camino.move(to: p(0), transform: T()) }; camino.addCurve(to: p(4), control1: p(0), control2: p(2), transform: T())
       case 11: if !camino.isEmpty { camino.closeSubpath() }
@@ -68,12 +77,12 @@ final class Lienzo {
       case 21: g.scaleBy(x: f(0), y: f(1))
       case 22: g.concatenate(CGAffineTransform(a: f(0), b: f(1), c: f(2), d: f(3), tx: f(4), ty: f(5)))
       case 23, 29: g.concatenate(T().inverted()); if k == 23 && n >= 6 { g.concatenate(CGAffineTransform(a: f(0), b: f(1), c: f(2), d: f(3), tx: f(4), ty: f(5))) }
-      case 24, 25: texto(s(0), f(1), f(2), k == 25, a.count > 3 ? f(3) : nil)
-      case 26: g.setLineDash(phase: 0, lengths: a.isEmpty ? [] : (0..<a.count).map { f($0) })
-      case 27: if let l = Self.de(Int(f(0))), var im = l.g.makeImage() { var d = CGRect(x: f(1), y: f(2), width: a.count >= 5 ? f(3) : CGFloat(l.w), height: a.count >= 5 ? f(4) : CGFloat(l.h)); if a.count >= 9 { if let c = im.cropping(to: CGRect(x: f(1), y: f(2), width: f(3), height: f(4))) { im = c }; d = CGRect(x: f(5), y: f(6), width: f(7), height: f(8)) }; usa { g.translateBy(x: d.minX, y: d.maxY); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(origin: .zero, size: d.size)) } }
+      case 24, 25: texto(s(0), f(1), f(2), k == 25, m > 3 ? f(3) : nil)
+      case 26: g.setLineDash(phase: 0, lengths: m == 0 ? [] : (0..<m).map { f($0) })
+      case 27: if let l = Self.de(Int(f(0))), var im = l.g.makeImage() { var d = CGRect(x: f(1), y: f(2), width: m >= 5 ? f(3) : CGFloat(l.w), height: m >= 5 ? f(4) : CGFloat(l.h)); if m >= 9 { if let c = im.cropping(to: CGRect(x: f(1), y: f(2), width: f(3), height: f(4))) { im = c }; d = CGRect(x: f(5), y: f(6), width: f(7), height: f(8)) }; usa { g.translateBy(x: d.minX, y: d.maxY); g.scaleBy(x: 1, y: -1); g.draw(im, in: CGRect(origin: .zero, size: d.size)) } }
       case 28: camino.addArc(tangent1End: p(0), tangent2End: p(2), radius: f(4), transform: T())
-      case 40: e.relleno = estilo(a)
-      case 41: e.trazo = estilo(a)
+      case 40: e.relleno = tinta()
+      case 41: e.trazo = tinta()
       case 42: e.ancho = f(0); g.setLineWidth(f(0))
       case 43: g.setAlpha(f(0))
       case 44: e.fuente = Self.fuente(s(0))
@@ -87,6 +96,7 @@ final class Lienzo {
       case 52: e.sx = f(0)
       case 53: e.sy = f(0)
       case 54: g.setMiterLimit(f(0))
+      case 56: g.interpolationQuality = f(0) != 0 ? .default : .none
       case 55: let q = s(0); e.borra = q.hasPrefix("blur(") ? CGFloat(Double(q.dropFirst(5).prefix { "0123456789.".contains($0) }) ?? 0) : 0
       default: break }
     } }
