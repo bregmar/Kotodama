@@ -38,7 +38,6 @@ import sys
 def v(f,a,b):
     p=sys.argv[1]+'/'+f; t=open(p).read(); assert t.count(a)==1,(f,a); open(p,'w').write(t.replace(a,b))
 v('voces.js','if (NAT() && eco && !o.toma && !o.eco) return;','if (NAT() && eco && !o.toma) return;')
-v('voces.js','function silabaTanuki(texto,n){','function silabaTanuki(texto,n){ if(NAT())return;')
 v('fiesta-oido.js','    if(voz){\n','    if(voz){ src.playbackRate.value=tasa=1;\n')
 P
 mkdir -p "$D/modelos"; [ -f "$D/modelos/ciervo.glb" ] || /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc apple/FiestaNativa/Exportar/modelos.js -- "$PWD" "$PWD/$D/modelos" "$PWD/$D/nav.js"
