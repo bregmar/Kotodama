@@ -22,7 +22,7 @@ jobs:
       - name: Preparar los recursos del juego
         run: |
           set -o pipefail
-          bash apple/FiestaNativa/Exportar/juego.sh 2>&1 | grep -v "Couldn't load texture" | tail -40
+          bash apple/FiestaNativa/Exportar/todo.sh 2>&1 | grep -v "Couldn't load texture" | tail -40
           D=apple/FiestaNativa/Datos/juego
           du -sh "$D"
           for f in guiones.txt fiesta.js pagina.css modelos/cocido.bin; do test -s "$D/$f" || { echo "::error::Falta $f"; exit 1; }; done
