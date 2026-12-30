@@ -133,7 +133,9 @@ EN = {
  "Elige verde": "Choose green",
  "en «¡Ahora!»": "on “Now!”",
  "Corta la fruta o pulsa": "Slice the fruit or press",
- "Pulsa sin parar": "Keep pressing"
+ "Pulsa sin parar": "Keep pressing",
+ # «Te queda§ §» partía el plural y dejaba «You have left:n 2 steps».
+ "Te quedan §": "You have left: §"
 }
 # «Awesome!» no cabía en los letreros pequeños.
 v('fiesta-japon-en.js', ('"¡Genial!":"Awesome!"', '"¡Genial!":"Great!"'))
