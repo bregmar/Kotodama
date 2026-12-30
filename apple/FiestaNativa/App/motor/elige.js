@@ -1,0 +1,121 @@
+// «Elige tu personaje» en la tele: todos eligen a la vez, cada mando con su aro de color. Pedido de Mario, 2026-12-30.
+// La cruceta o la palanca solo mueven el aro entre personajes. Aceptar elige; aceptar otra vez lo confirma. Con todos confirmados se enciende «¡Listo!» y cualquiera lo pulsa.
+// Volver deshace el último paso propio o, si no hay ninguno, sale.
+// Si hay menos mandos que personas, el mismo mando elige por la siguiente al terminar la anterior. Un mando de más entra con aceptar.
+// fiesta.js lo llama al abrir la pantalla (enganche en Exportar/elige.py); devuelve true si la dibujó.
+(() => {
+const G = K.games = K.games || {}, L = (a, b) => window.KFJ && KFJ.en ? b : a;
+const apretado = b => !!b && (b.pressed || b.value > .5), COLUMNAS = 10, PASO = 117;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const suena = k => { try { K.sfx && K.sfx[k] && K.sfx[k](); } catch (e) {} };
+const NIVEL = () => [L('Fácil', 'Easy'), 'Normal', L('Difícil', 'Hard')];
+const TITULO = n => n > 1 ? L('Elijan su personaje', 'Choose your characters') : L('Elige tu personaje', 'Choose your character');
+const DADO = '<svg viewBox="0 0 60 60"><rect x="8" y="8" width="44" height="44" rx="11" fill="#27304a"/><g fill="#fff"><circle cx="20" cy="20" r="4.5"/><circle cx="40" cy="20" r="4.5"/><circle cx="30" cy="30" r="4.5"/><circle cx="20" cy="40" r="4.5"/><circle cx="40" cy="40" r="4.5"/></g></svg>';
+const PALOMA = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CPU = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 14v14" stroke="#7d88a3" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="12" r="7" fill="#ffb21f"/><rect x="16" y="28" width="68" height="54" rx="18" fill="#7d88a3"/><rect x="25" y="38" width="50" height="30" rx="12" fill="#27304a"/><circle cx="40" cy="53" r="6" fill="#8fe3ff"/><circle cx="60" cy="53" r="6" fill="#8fe3ff"/></svg>');
+let P = null; // pantalla abierta
+
+const remoto = gp => { const f = G.GP && G.GP.famOf; return !!f && f(gp) === 'sr'; };
+// Primero los mandos y al final el control remoto: así el jugador 1 es quien tiene un mando en la mano.
+const lista = () => { const g = [...navigator.getGamepads()].filter(Boolean); return g.filter(p => !remoto(p)).concat(g.filter(remoto)); };
+const personas = () => P.x.slots.map((s, i) => s.kind === 'human' ? i : -1).filter(i => i >= 0);
+// Las personas que maneja el mando número n: la suya y, si faltan mandos, las que le toquen después.
+const suyas = n => { const H = personas(), m = Math.max(1, Math.min(P.mandos.length, H.length)); return n >= 0 && n < m ? H.filter((_, q) => q % m === n) : []; };
+const activa = n => { const S = suyas(n); return S.find(i => P.paso[i] !== 2) ?? S[S.length - 1] ?? null; };
+const id = i => P.x.slots[i].pid;
+// Un personaje deja de estar libre cuando otro ya lo eligió, aunque todavía no lo confirme.
+const libre = (i, u) => u === 'az' || !personas().some(j => j !== i && P.paso[j] && P.sobre[j] === u);
+
+const pon = (e, x) => { if (e.textContent !== x) e.textContent = x; }, ve = (e, v) => { if (e.hidden === v) e.hidden = !v; }, clase = (e, c) => { if (e.className !== c) e.className = c; };
+// Las piezas se crean una vez y aquí solo cambia lo distinto: rehacerlas en cada paso cuesta en la tele.
+const placa = i => {
+  const s = P.x.slots[i], h = s.kind === 'human', p = h ? P.paso[i] || 0 : 0, u = P.sobre[i], k = h && u !== 'az' ? u.slice(3) : null, el = P.placas[i], z = el._p;
+  clase(el, 'el-pl' + (h ? '' : ' cpu') + (p === 2 ? ' ya' : p ? ' casi' : '') + (h && !P.turno[i] && !p ? ' espera' : ''));
+  const src = k ? G.FZ_SEL.bust(k) : h ? '' : CPU; ve(z.foto, !!src); ve(z.dado, !src);
+  if (src && z.foto._s !== src) { z.foto._s = src; z.foto.src = src; z.foto.className = h ? '' : 'el-cpu'; }
+  pon(z.num, h ? i + 1 + 'P' : 'CPU'); ve(z.ok, p === 2);
+  pon(z.nom, h ? k ? P.x.PJ[k] : L('Al azar', 'Random') : s.kind === 'cpu' ? NIVEL()[s.lvl ?? 1] : L('Nadie', 'Nobody'));
+  clase(z.nom, z.nom.textContent.length > 14 ? 'largo' : '');
+  pon(z.est, !h ? s.kind === 'cpu' ? L('Juega sola', 'Plays by itself') : '' : p === 2 ? L('Confirmado', 'Confirmed') : p ? L('Pulsa otra vez para confirmar', 'Press again to confirm') : P.turno[i] ? L('Eligiendo…', 'Choosing…') : L('Espera su turno', 'Up next'));
+};
+const pinta = () => {
+  const H = personas(); P.turno = {}; P.mandos.forEach((_, n) => { const a = activa(n); if (a != null) P.turno[a] = true; });
+  if (!P.mandos.length && H.length) P.turno[H.find(i => P.paso[i] !== 2) ?? H[0]] = true;
+  const enc = {};
+  for (let i = 0; i < 4; i++) {
+    placa(i); const a = P.aros[i], v = H.includes(i) && !!(P.turno[i] || P.paso[i]); ve(a, v); if (!v) continue;
+    // Varios aros en la misma tarjeta: cada uno un poco más adentro, todos a la vista.
+    const q = P.cosas.indexOf(P.sobre[i]), m = enc[q] = (enc[q] ?? -1) + 1, t = 'translate(' + (q % COLUMNAS) * PASO + 'px,' + Math.floor(q / COLUMNAS) * PASO + 'px) scale(' + (1 - m * .13) + ')';
+    if (a._t !== t) { a._t = t; a.style.transform = t; } clase(a, 'el-aro a' + i + (P.paso[i] ? ' ya' : ''));
+  }
+  P.cosas.forEach((u, q) => { const t = u !== 'az' && H.some(j => P.paso[j] && P.sobre[j] === u), e = P.fichas[q]; if (e._u !== t) { e._u = t; e.classList.toggle('usada', t); } });
+  const todos = H.length > 0 && H.every(i => P.paso[i] === 2);
+  if (todos && !P.todos) P.desde = performance.now();
+  if (todos !== P.todos) { P.todos = todos; P.listo.classList.toggle('si', todos); }
+  pon(P.titulo, todos ? L('¡Todos listos!', 'Everyone is ready!') : TITULO(H.length));
+};
+
+const guarda = i => { P.x.chosen[id(i)] = P.sobre[i]; P.x.rz[id(i)] = false; };
+const niega = i => { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} const b = P.aros[i].firstChild; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); };
+const acepta = i => {
+  if (P.paso[i] === 2) return;
+  if (P.paso[i] === 1) { P.paso[i] = 2; P.x.ready[id(i)] = true; guarda(i); suena('select'); try { K.VOZ && K.VOZ.say(P.sobre[i].slice(3), 'elige', { cut: true }); } catch (e) {} pinta(); return; }
+  if (P.sobre[i] === 'az') { const S = P.cosas.filter(c => c !== 'az' && libre(i, c)); if (!S.length) return niega(i); P.sobre[i] = S[Math.floor(Math.random() * S.length)]; }
+  if (!libre(i, P.sobre[i])) return niega(i);
+  P.paso[i] = 1; suena('tap'); pinta();
+};
+const deshace = i => { P.paso[i] = 0; P.x.ready[id(i)] = false; suena('back'); pinta(); };
+const mueve = (i, dx, dy) => {
+  if (P.paso[i] === 2) return; const n = P.cosas.length, q = P.cosas.indexOf(P.sobre[i]), f = Math.floor(q / COLUMNAS), F = Math.ceil(n / COLUMNAS); let r = q;
+  if (dx) { const a = f * COLUMNAS, w = Math.min(COLUMNAS, n - a); r = a + (q - a + dx + w) % w; } else { const g = (f + dy + F) % F; r = Math.min(n - 1, g * COLUMNAS + q % COLUMNAS); }
+  if (r === q) return; P.paso[i] = 0; P.sobre[i] = P.cosas[r]; suena('move'); pinta();
+};
+// Un mando de más: entra como persona en el primer lugar que tenía la compu.
+const entra = () => { const s = P.x.slots, i = s.findIndex(z => z.kind !== 'human'); if (i < 0) return; const usados = s.filter(z => z.kind === 'human').map(z => z.pid), pid = K.order().find(p => !usados.includes(p) && K.state.profiles[p]); if (!pid) return; s[i] = { kind: 'human', pid }; P.x.ready[pid] = false; P.paso[i] = 0; P.sobre[i] = P.cosas.find((u, q) => q && libre(i, u)) || 'az'; suena('select'); pinta(); };
+const nivel = () => { const C = P.x.slots.filter(s => s.kind === 'cpu'); if (!C.length) return; const v = ((C[0].lvl ?? 1) + 1) % 3; P.x.slots.forEach((s, i) => { if (s.kind === 'cpu') { s.lvl = v; P.x.LV0[i] = v; } }); P.x.saveLv(); suena('move'); pinta(); };
+const cierra = () => { P.x.ov.classList.remove('el-on'); P = null; };
+const sale = () => { const x = P.x; cierra(); suena('back'); x.salir(); };
+const sigue = () => { const x = P.x, A = {}; lista().forEach((g, n) => { A[g.index] = n; }); G.FZ_ASIENTO = A; suena('start'); cierra(); x.seguir(); };
+
+const manda = (gp, k, now) => {
+  const yo = P; if (!yo.x.ov.isConnected) { P = null; return false; }
+  const M = lista(); if (M.length !== yo.mandos.length || M.some((g, n) => g.index !== yo.mandos[n])) { yo.mandos = M.map(g => g.index); pinta(); }
+  // Lo que ya venía apretado al abrir la pantalla no cuenta.
+  const B = gp.buttons, A = gp.axes, c = yo.st[gp.index] || (yo.st[gp.index] = { h: Array.from(B, apretado), nav: '*', t: 0 });
+  const toca = j => { const p = apretado(B[j]), a = c.h[j]; c.h[j] = p; return p && !a; };
+  let x = A[0] || 0, y = A[1] || 0; if (apretado(B[14])) x = -1; if (apretado(B[15])) x = 1; if (apretado(B[12])) y = -1; if (apretado(B[13])) y = 1;
+  const d = Math.max(Math.abs(x), Math.abs(y)) > .55 ? Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)] : null, eA = toca(0), eB = toca(1), eX = toca(2), eY = toca(3), eM = toca(9);
+  const n = yo.mandos.indexOf(gp.index), i = activa(n);
+  if (i == null) { if (yo.todos && eM) sigue(); else if (eA) entra(); else if (eB) sale(); return true; }
+  if (!d) c.nav = null; else if (c.nav !== '*') { const w = d.join(), nuevo = c.nav !== w; if (nuevo || now - c.t > 130) { c.t = nuevo ? now + 210 : now; c.nav = w; mueve(i, d[0], d[1]); } }
+  // «¡Listo!» espera un instante: el toque que confirmó al último no debe pasar de largo.
+  if (eA || eM) { if (!yo.todos) acepta(i); else if (performance.now() - yo.desde > 400) sigue(); return true; }
+  if (eB) { const S = suyas(n).filter(j => yo.paso[j]); if (S.length) deshace(S[S.length - 1]); else sale(); return true; }
+  if (eX || eY) nivel(); return true;
+};
+const antes = G.GP_SEL; G.GP_SEL = (gp, k, now) => P ? manda(gp, k, now) : antes ? antes(gp, k, now) : false;
+
+G.FZ_ELIGE = x => {
+  if (!G.FZ_SEL || !G.FZ_SEL.bust || x.slots.some(s => s.dev)) return false;
+  P = { x, st: {}, paso: {}, sobre: {}, turno: {}, todos: false, desde: 0, mandos: lista().map(g => g.index) }; const H = personas();
+  P.cosas = ['az', ...x.opens(K.state.profiles[id(H[0])]).filter(k => x.PJ[k]).map(k => 'pj:' + k)];
+  H.forEach((i, n) => { const p = id(i), u = x.chosen[p]; x.ready[p] = false; P.sobre[i] = u && x.rz[p] === false && P.cosas.includes(u) ? u : P.cosas[Math.min(n + 1, P.cosas.length - 1)]; });
+  x.ov.classList.add('el-on');
+  x.ov.innerHTML = '<h2 class="el-t"></h2><div class="el-rej">' + P.cosas.map((u, q) => '<button class="el-f" style="left:' + (q % COLUMNAS) * PASO + 'px;top:' + Math.floor(q / COLUMNAS) * PASO + 'px">' + (u === 'az' ? DADO : '<img src="' + G.FZ_SEL.bust(u.slice(3)) + '" alt="' + esc(x.PJ[u.slice(3)]) + '">') + '</button>').join('')
+    + [0, 1, 2, 3].map(i => '<div class="el-aro a' + i + '" style="--c:' + x.COLS[i] + '" hidden><b>' + (i + 1) + 'P</b></div>').join('') + '</div><div class="el-pls">'
+    + [0, 1, 2, 3].map(i => '<div class="el-pl" style="--c:' + x.COLS[i] + '"><div class="el-foto"><img alt="" hidden><div class="el-dado">' + DADO + '</div></div><b class="el-num"></b><strong></strong><span><i hidden>' + PALOMA + '</i><u></u></span></div>').join('')
+    + '</div><button id="ok" class="el-listo" tabindex="-1">' + L('¡Listo!', 'Ready!') + '</button>';
+  const $$ = s => [...x.ov.querySelectorAll(s)]; P.titulo = $$('.el-t')[0]; P.listo = $$('#ok')[0]; P.fichas = $$('.el-f'); P.aros = $$('.el-aro'); P.placas = $$('.el-pl');
+  P.placas.forEach(e => { const z = s => e.querySelector(s); e._p = { foto: z('.el-foto img'), dado: z('.el-dado'), num: z('.el-num'), nom: z('strong'), est: z('u'), ok: z('i') }; });
+  // Con el dedo o el ratón (iPad): elige la primera persona que falte.
+  P.fichas.forEach((f, q) => { f.onclick = () => { const i = P ? personas().find(j => P.paso[j] !== 2) : null; if (i == null) return; if (P.sobre[i] !== P.cosas[q]) { P.sobre[i] = P.cosas[q]; P.paso[i] = 0; } acepta(i); }; });
+  P.placas.forEach((e, i) => { e.onclick = () => { if (!P) return; if (P.x.slots[i].kind !== 'human') nivel(); else if (P.paso[i] === 1) acepta(i); else if (P.paso[i]) deshace(i); }; });
+  P.listo.onclick = () => { if (P && P.todos) sigue(); };
+  pinta(); return true;
+};
+// Ayuda de abajo: qué hace cada botón ahora mismo.
+G.FZ_ELIGE.barra = () => { if (!P) return null; const H = personas(), a = P.todos ? L('¡Listo!', 'Ready!') : H.some(i => P.paso[i] === 1) ? L('Confirmar', 'Confirm') : L('Elegir', 'Choose');
+  return [[[0], a], [[1], H.some(i => P.paso[i]) ? L('Cambiar', 'Change') : L('Volver', 'Back')], ...(P.x.slots.some(s => s.kind === 'cpu') ? [[[3], L('Nivel de la compu', 'CPU level')]] : [])]; };
+// Para las pruebas automáticas: elige y confirma por todos, y sigue.
+G.FZ_ELIGE.prueba = () => { if (!P) return false; personas().forEach(i => { while (P.paso[i] !== 2) { if (!libre(i, P.sobre[i])) P.sobre[i] = 'az'; acepta(i); } }); sigue(); return true; };
+})();

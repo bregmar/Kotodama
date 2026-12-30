@@ -148,17 +148,28 @@
 #tvmando .baja{transform:translateY(5px) scale(.84);filter:brightness(1.5)}#tvmando .apaga{opacity:.35}
 
 /* pantalla de carga */
-#tvcarga{position:fixed;inset:0;z-index:2147482500;background:#1d1040;color:#fff;font-family:'Baloo 2',system-ui,sans-serif}
-#tvcarga .tvf{position:absolute;inset:0;background:center/cover no-repeat;opacity:.38}
-#tvcarga .tvc{position:absolute;left:53px;right:53px;top:120px;bottom:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
-#tvcarga small{font-size:26px;font-weight:800;color:#ffd77a}
-#tvcarga h2{margin:0;font-size:64px;line-height:1.05;font-weight:900;text-shadow:0 5px 0 #12082a}
-#tvcarga .tvs{display:flex;gap:26px;height:170px;align-items:flex-end;margin:12px 0}
-#tvcarga img{width:150px;height:150px;object-fit:contain;animation:tvSalta .9s ease-in-out infinite;animation-delay:var(--d)}
-@keyframes tvSalta{0%,100%{transform:translateY(0) scale(1.05,.95)}45%{transform:translateY(-26px) scale(.97,1.04)}}
-#tvcarga .tvb{width:620px;height:22px;border-radius:14px;background:#0d0626;border:3px solid #ffd77a;overflow:hidden}
-#tvcarga .tvb i{display:block;height:100%;width:4%;border-radius:10px;background:linear-gradient(90deg,#ff9d1f,#ffe27a)}
-#tvcarga.fuera{opacity:0;transition:opacity .34s linear}
+#tvcarga{position:fixed;inset:0;z-index:2147482500;overflow:hidden;background:linear-gradient(#9fd9f6,#e6f6fb 62%);color:#27304a;font-family:'Baloo 2',system-ui,sans-serif}
+#tvcarga .tvsol{position:absolute;left:1090px;top:64px;width:130px;height:130px;border-radius:65px;background:#fff3c9}
+#tvcarga .tvfuji{position:absolute;left:640px;top:241px;width:520px;height:240px}
+#tvcarga .tvz{position:absolute;left:0;width:2560px;height:300px;background-size:1280px 300px;background-repeat:repeat-x;animation:tvTrenPasa 24s linear infinite}
+#tvcarga .lejos{top:290px}#tvcarga .cerca{top:325px;animation-duration:9s}
+@keyframes tvTrenPasa{from{transform:translateX(0)}to{transform:translateX(-1280px)}}
+#tvcarga .tvpiso{position:absolute;left:0;right:0;top:622px;bottom:0;background:#5aa67c}
+#tvcarga .tvvia{position:absolute;left:0;right:0;top:602px;height:22px;background:#6b5b57;border-top:7px solid #cfd6de}
+#tvcarga .tvtren{position:absolute;left:60px;top:276px;width:860px;height:331px;transition:transform .9s ease-out}
+#tvcarga .tvbote{position:absolute;left:0;top:0;width:860px;height:331px;animation:tvTrenBote .5s ease-in-out infinite}
+@keyframes tvTrenBote{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+#tvcarga .tvt{position:absolute;left:0;top:0;width:860px;height:331px}
+#tvcarga .tvv{position:absolute;top:74px;width:102px;height:102px;border-radius:51px;overflow:hidden;background:#8fd3ee}
+#tvcarga .v0{left:508px}#tvcarga .v1{left:358px}#tvcarga .v2{left:207px}#tvcarga .v3{left:57px}
+#tvcarga .tvv img{position:absolute;left:0;top:5px;width:102px;height:102px;object-fit:contain;animation:tvTrenAsoma 1.5s ease-in-out infinite}
+@keyframes tvTrenAsoma{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-2px) rotate(3deg)}}
+#tvcarga .tvest0{position:absolute;left:53px;top:44px;height:150px;display:flex;align-items:center;gap:28px;padding:0 44px 0 14px;border-radius:30px;background:#fff;border-bottom:12px solid #e2402f}
+#tvcarga .tvest0 img{width:196px;height:122px;border-radius:20px;object-fit:cover}
+#tvcarga small{display:block;font-size:27px;line-height:1.1;font-weight:700;color:#5b6785}
+#tvcarga h2{margin:0;font-size:54px;line-height:1.05;font-weight:800;color:#27304a;text-shadow:none;white-space:nowrap}
+#tvcarga.fuera{opacity:0;transition:opacity .32s linear .4s}
+#tvcarga.fuera .tvtren{transform:translateX(1300px)!important;transition:transform .7s ease-in}
 .kfj-tv .fz-mp .fz-mp-how.junto .fzm-steps li{font-size:19px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-meta{font-size:19px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-g{width:30px;height:30px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-steps{gap:4px}
 
 /* conecta tu mando */

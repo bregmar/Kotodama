@@ -30,12 +30,13 @@ for f in L:
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)
 i=N.index('three')+1; N[i:i]=['geo','horno-version','horno','sueno','pantalla']
 shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
-open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','tele','mandos']))
+open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
 python3 apple/FiestaNativa/Exportar/horno.py "$D"
 python3 apple/FiestaNativa/Exportar/mandos.py "$D"
 python3 apple/FiestaNativa/Exportar/carga.py "$D"
+python3 apple/FiestaNativa/Exportar/elige.py "$D"
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
 import sys
@@ -58,7 +59,7 @@ t=open('fiesta-japon.html').read(); r=[]
 for m in re.finditer(r'<style>(.*?)</style>|<link rel="stylesheet" href="(?!http)([^":?]+)[^"]*">',t,re.S): r.append(m.group(1) or open(m.group(2)).read())
 open(sys.argv[1]+'/pagina.css','w').write('\n'.join(r))
 P
-mkdir -p "$D/ui/img" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
+mkdir -p "$D/ui/img/tele" && cp apple/FiestaNativa/Exportar/arte/tren.png "$D/ui/img/tele/" && find "$D/ui" -name '*.heic' -delete; rsync -a --include='*/' --include='*.webp' --include='*.png' --include='*.svg' --include='*.jpg' --include='*.mp4' --exclude='*' --exclude='pj3d' img/fiesta img/inicio img/titulo img/lugares "$D/ui/img/" && rm -rf "$D/ui/img/fiesta/pj3d" && cp img/*.png img/*.webp "$D/ui/img/" 2>/dev/null; du -sh "$D/ui"
 # tvOS no siempre abre WebP: pasan a HEIC con transparencia
 heic() { sips -s format heic -s formatOptions 85 "$1" --out "${1%.webp}.heic" > /dev/null 2>&1 && rm "$1"; }; export -f heic
 swift apple/FiestaNativa/Exportar/fotos.swift img/fiesta/clips "$D/ui/img/fiesta/fotos" && cp apple/FiestaNativa/Exportar/fotos/*.jpg "$D/ui/img/fiesta/fotos/" # fotos de la lista: de los videos y, los juegos sin video, de la pantalla
@@ -66,6 +67,6 @@ find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {
 mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/"
 # voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
 rsync -a --delete --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
-cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css >> "$D/pagina.css"
+cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css >> "$D/pagina.css"
 # ícono por capas y franja superior de tvOS
 swift apple/FiestaNativa/Exportar/icono.swift . apple/FiestaNativa/Datos/Marca.xcassets
