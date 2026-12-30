@@ -162,6 +162,7 @@ v('fiesta-album.js', ("      for(let u=0;u<2;u++){\n        const asiento=duo[u]
       for(let u=0;u<2&&!juntos;u++){
         const asiento=duo[u];
         if(!A.human(asiento))continue;"""))
+v('fiesta-album.js', ("signos[a]+' contra '+signos[b]", "signos[a]+(window.KFJ&&KFJ.en?' vs ':' contra ')+signos[b]"))
 # Protege al Daruma: el guardián solo elige izquierda, abajo o derecha y el abanico tapa ese tercio entero.
 # Cada atacante se queda en su propio tercio del arco (con dos atacantes, en su propia mitad).
 v('fiesta-eq-daruma.js',
