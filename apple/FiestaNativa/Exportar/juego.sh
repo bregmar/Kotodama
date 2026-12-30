@@ -28,7 +28,7 @@ D=sys.argv[1]; L=[f for f in re.findall(r'<script[^>]*src="([^"?]*)',open('fiest
 for f in L:
     n=f.split('/')[-1]; N.append(n[:-3])
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)
-i=N.index('three')+1; N[i:i]=['sueno','pantalla']
+i=N.index('three')+1; N[i:i]=['geo','sueno','pantalla']
 shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','mandos']))
 P
