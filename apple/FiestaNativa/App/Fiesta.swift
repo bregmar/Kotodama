@@ -18,18 +18,18 @@ final class Bitacora { // se lee desde la Mac con devicectl
 /// Calidad automática. Solo baja si de verdad se pierden cuadros y la gráfica (o el juego) es la causa; los menús no cambian.
 /// 0 completa · 1 sombras cada dos cuadros · 2 además la escena al 85 % · 3 escena al 70 %, sombras cada tres y sin desenfoque de fondo.
 final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, tarde = 0, sg = 0.0, ng = 0, sj = 0.0, mal = 0, bien = 0, subio = -1e9; var extra = 0.0
-  var escala: Double { [1, 1, 0.85, 0.7][nivel] }; var sombras: Int { [1, 2, 2, 3][nivel] }; var fondo: Bool { nivel < 3 }
+  var escala: Double { Ajustes.ya.escala.map { min(1, max(0.3, $0)) } ?? [1, 1, 0.85, 0.7][nivel] }; var sombras: Int { [1, 2, 2, 3][nivel] }; var fondo: Bool { nivel < 3 && Ajustes.ya.efectos != false }
   func grafica(_ s: Double) { sg += s + extra; ng += 1 }
   /// Un cuadro: lo que tardó en llegar y lo que gastó el juego. Decide una vez por segundo; si al recuperar calidad vuelve a fallar, ya no insiste.
   func cuadro(_ dt: Double, _ js: Double, _ ya: Double) { if dt > 0.25 { n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; return }; n += 1; sj += js; if dt > 0.02 || extra > 0 { tarde += 1 }; if n < 60 { return }
-    let g = ng > 0 ? sg / Double(ng) : 0, j = sj / 60, pierde = tarde > 6; n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; if fija { return }
+    let g = ng > 0 ? sg / Double(ng) : 0, j = sj / 60, pierde = tarde > 6; n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; if let k = Ajustes.ya.nivel { nivel = min(3, max(0, k)); return }; if fija { return }
     let falta = pierde && g > 0.010 ? 3 : pierde && j > 0.012 ? 1 : 0; if nivel < falta { mal += 1; bien = 0 } else { mal = 0; bien = !pierde && g < 0.007 && j < 0.010 ? bien + 1 : 0 }
     if mal >= 3 { nivel += 1; if ya - subio < 60 { piso = nivel }; mal = 0; bien = 0; di(g, j) } else if bien >= 30, nivel > piso { nivel -= 1; bien = 0; subio = ya; di(g, j) } }
   private func di(_ g: Double, _ j: Double) { Bitacora.di(String(format: "calidad %d (gráfica %.1f ms, juego %.1f ms)", nivel, g * 1000, j * 1000)) } }
 
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
-  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras = 4, aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
+  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int = { _ = Ajustes.lee(); let k = Ajustes.ya.muestras ?? 4; return [1, 2, 4].contains(k) ? k : 4 }(), aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
   let calidad = Calidad(); var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
   override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
@@ -39,15 +39,21 @@ final class Pintor: NSObject {
   func capa(_ i: Int) -> CAMetalLayer { let s = Sup(self); sups[i] = s; return s.capa }
   func sombra(_ k: Int) -> MTLTexture { if k == 0 { return sViva }; while sombras.count < k { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 1024, height: 1024, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sombras.append(dev.makeTexture(descriptor: q)!) }; return sombras[k - 1] }
   func corre() { reloj = CADisplayLink(target: self, selector: #selector(cuadro)); reloj!.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60); reloj!.add(to: .main, forMode: .common) }
+  /// Sin la interfaz queda solo la escena 3D, para saber cuánto le cuesta a la gráfica juntar las capas de la página.
+  var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
+  func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
+    if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
+  func pausa(_ si: Bool) { Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; antes = 0; peor = 0; n = 0 }
   @objc func cuadro() { autoreleasepool { guard let m = motor else { return }; let ya = CACurrentMediaTime(), dt = antes > 0 ? min(ya - antes, 3) : 1 / 60.0; if antes > 0 { peor = max(peor, ya - antes) } else { desde = ya }; antes = ya; n += 1
-    if ya - desde > 5 { Bitacora.di(String(format: "fluidez %.1f cps, peor %.0f ms, gráfica %.1f ms, %.0f MB, %.0fx%.0f, calor %d", Double(n) / (ya - desde), peor * 1000, gpu * 1000, memoriaMB(), sups.values.map { $0.capa.drawableSize.width }.max() ?? 0, sups.values.map { $0.capa.drawableSize.height }.max() ?? 0, ProcessInfo.processInfo.thermalState.rawValue)); if let m = motor { Bitacora.di(m.cuentas()) }; n = 0; peor = 0; desde = ya; gpu = 0 }
+    if ya - desde > 5 { Bitacora.di(String(format: "fluidez %.1f cps, peor %.0f ms, gráfica %.1f ms, %.0f MB, %.0fx%.0f, calor %d", Double(n) / (ya - desde), peor * 1000, gpu * 1000, memoriaMB(), sups.values.map { $0.capa.drawableSize.width }.max() ?? 0, sups.values.map { $0.capa.drawableSize.height }.max() ?? 0, ProcessInfo.processInfo.thermalState.rawValue)); if let m = motor { Bitacora.di(m.cuentas()) }; if let r = Medidor.uno.resumen() { Bitacora.di(r) }; n = 0; peor = 0; desde = ya; gpu = 0 }
     
     #if targetEnvironment(simulator)
     if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
     #endif
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 }; if P.isEmpty { return }; sem.wait(); guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
-    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; guard let d = s.capa.nextDrawable() else { continue }; let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
-    b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
+    if Ajustes.lee() { interfaz(m) }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 }; if P.isEmpty { return }; let e0 = CACurrentMediaTime(); sem.wait(); if Ajustes.ya.medir == true { Medidor.uno.suma("espera turno", CACurrentMediaTime() - e0) }; guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
+    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; let e1 = CACurrentMediaTime(); guard let d = s.capa.nextDrawable() else { continue }; if Ajustes.ya.medir == true { Medidor.uno.suma("espera pantalla", CACurrentMediaTime() - e1) }; let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
+    b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
   /// Texturas ASTC en archivos KTX.
   func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? { d.withUnsafeBytes { p in func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }; let w = u(36), h = u(40), n = max(1, u(56)), g = u(28), k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
     let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1); q.mipmapLevelCount = n; guard let t = dev.makeTexture(descriptor: q) else { return nil }; var o = 64 + u(60)
@@ -70,7 +76,8 @@ final class Pantalla: UIViewController {
     #endif
     if a.contains("--hornea") { z.js.evaluateScript("HORNO.graba=true") }
     let donde = a.firstIndex(of: "--tablero").flatMap { $0 + 1 < a.count ? Int(a[$0 + 1]) : nil } ?? 0
-    z.js.evaluateScript("abre({tablero:\(a.contains("--auto")),auto:\(a.contains("--auto")),donde:\(donde)})"); if pintor.reloj == nil { pintor.corre() } }
+    // El tablero automático se arma después de abrir: tvOS cierra una app que tarda en su arranque.
+    let auto = a.contains("--auto"), va = { [weak z] in _ = z?.js.evaluateScript("abre({tablero:\(auto),auto:\(auto),donde:\(donde)})") }; if auto { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { va() } } else { va() }; if pintor.reloj == nil { pintor.corre() } }
   func boton(_ p: Set<UIPress>, _ on: Bool) -> Bool { var mio = false; for x in p { let k: Int; switch x.type { case .upArrow: k = 12; case .downArrow: k = 13; case .leftArrow: k = 14; case .rightArrow: k = 15; case .select: k = 0; case .playPause: k = 9; case .menu: if pintor.motor?.enInicio == true { return false }; k = 1; default: continue }; mio = true; mandos.tecla(k, on) }; return mio }
   override func pressesBegan(_ p: Set<UIPress>, with e: UIPressesEvent?) { if !boton(p, true) { super.pressesBegan(p, with: e) } }
   override func pressesEnded(_ p: Set<UIPress>, with e: UIPressesEvent?) { if !boton(p, false) { super.pressesEnded(p, with: e) } }
@@ -93,6 +100,6 @@ final class Mandos { var teclas = 0, ultimo = [Double](), orden: [ObjectIdentifi
 
 @main final class App: UIResponder, UIApplicationDelegate { var window: UIWindow?
   func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { _ = arranque; a.isIdleTimerDisabled = true; let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Pantalla(); w.makeKeyAndVisible(); window = w; return true }
-  func applicationDidEnterBackground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.reloj?.isPaused = true; (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(true) }
-  func applicationWillEnterForeground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.reloj?.isPaused = false; (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(false) }
+  func applicationDidEnterBackground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.pausa(true); (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(true) }
+  func applicationWillEnterForeground(_ a: UIApplication) { (window?.rootViewController as? Pantalla)?.pintor.pausa(false); (window?.rootViewController as? Pantalla)?.pintor.motor?.oculta(false) }
 }

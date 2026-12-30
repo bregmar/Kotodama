@@ -55,9 +55,8 @@ final class Pagina { let hojas = Hojas(), lienzo = CALayer(); var nodos: [Int: N
           if key.length > 0, let g = Pincelada.guardado.object(forKey: key) { c.fondo.contents = g } else { let w = n.w + 2 * m, h = n.h + 2 * m; let t0 = CACurrentMediaTime(); defer { Pagina.anota(n, "fondo", CACurrentMediaTime() - t0) }; let im = Pincelada.lienzo(w, h, kk) { x in let r = CGRect(x: m, y: m, width: n.w, height: n.h); if Pincelada.visible(n) { Pincelada.decora(x, e, r, n.bor, kk) }; if Acomodo().reemplazo(n) { self.figura(x, n, CGRect(x: m + n.bor[3] + n.rel[3], y: m + n.bor[0] + n.rel[0], width: n.w - n.bor[1] - n.bor[3] - n.rel[1] - n.rel[3], height: n.h - n.bor[0] - n.bor[2] - n.rel[0] - n.rel[2])) } }; c.fondo.contents = im; if key.length > 0, let i = im { Pincelada.guardado.setObject(i, forKey: key, cost: i.width * i.height * 4) } } } }; c.fondo.isHidden = false } else { c.fondo.isHidden = true; c.kFondo = "" } }
   /// Qué se pinta y cuánto cuesta (solo para medir en el simulador).
   static var costo: [String: (Int, Double)] = [:]
-  static func anota(_ n: Nodo, _ q: String, _ t: Double) { #if targetEnvironment(simulator)
+  static func anota(_ n: Nodo, _ q: String, _ t: Double) { if Ajustes.ya.medir != true { return }
     let k = q + " " + n.tag + "." + n.clases.sorted().joined(separator: ".") + "<" + (n.padre?.clases.sorted().joined(separator: ".") ?? "") + " \(Int(n.w))x\(Int(n.h))"; let v = costo[k] ?? (0, 0); costo[k] = (v.0 + 1, v.1 + t)
-    #endif
   }
   func capa(_ n: Nodo, _ p: Nodo) -> CALayer { let cubo = n.e["transform-style"] == "preserve-3d"; if let v = n.capa, v.cubo != cubo { v.raiz.removeFromSuperlayer(); n.capa = nil }; let c = n.capa ?? Capa(cubo); n.capa = c; let e = n.e, L = c.raiz, K = Pincelada.K; let or = e["transform-origin"], (ox, oy) = or.isEmpty ? (n.w / 2, n.h / 2) : Pincelada.punto(or, n.w, n.h, e.fs); let an = CGPoint(x: n.w > 0 ? ox / n.w : 0.5, y: n.h > 0 ? oy / n.h : 0.5); L.anchorPoint = an; L.bounds = CGRect(x: 0, y: 0, width: n.w, height: n.h); L.position = CGPoint(x: n.x + an.x * n.w, y: n.y + pegado(n) + an.y * n.h)
     let t = transforma(e.transf, n.w, n.h, e.fs), o = Float(e.n("opacity", 1))
