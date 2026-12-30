@@ -23,4 +23,6 @@ body.remoto #kmdpz .kmd-b .kmd-g{display:none}
 /* Salón de arcade: las medidas relativas a la caja (cqw, cqh), ya resueltas para la tele. */
 .fxa-filo{width:auto!important;height:calc(100% - 12px);max-width:calc(100% - 12px)}
 .fxa-filo canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+/* en la tele no se toca la pantalla */
+.fxa-controles{display:none!important}
 .fz-sitio{font-size:22px!important}.fz-sitio-aro{width:81px!important;height:81px}.fz-sitio strong{max-width:200px!important}

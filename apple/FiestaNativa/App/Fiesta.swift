@@ -63,6 +63,7 @@ final class Pantalla: UIViewController {
     #if targetEnvironment(simulator)
     if let i = a.firstIndex(of: "--volcado"), i + 1 < a.count { for (k, t) in a[i + 1].split(separator: ",").enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(t) ?? 5)) { z.vuelcaPagina(k + 1) } } }
     if let i = a.firstIndex(of: "--calidad"), i + 1 < a.count { pintor.calidad.nivel = min(3, max(0, Int(a[i + 1]) ?? 0)); pintor.calidad.fija = true }; if let i = a.firstIndex(of: "--lenta"), i + 1 < a.count { pintor.calidad.extra = (Double(a[i + 1]) ?? 0) / 1000 }
+    if let i = a.firstIndex(of: "--alivio"), i + 1 < a.count { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(a[i + 1]) ?? 0)) { [weak self] in self?.pintor.calidad.extra = 0; Bitacora.di("alivio") } }
     if let i = a.firstIndex(of: "--rapido"), i + 1 < a.count { pintor.rapido = Int(a[i + 1]) ?? 1 }
     for (i, x) in a.enumerated() where x == "--js" && i + 2 < a.count { let c = a[i + 2]; DispatchQueue.main.asyncAfter(deadline: .now() + (Double(a[i + 1]) ?? 5)) { let r = z.js.evaluateScript(c); Bitacora.di("js: \(r?.toString().prefix(3000) ?? "")") } }
     #endif
