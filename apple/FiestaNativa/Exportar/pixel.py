@@ -123,3 +123,13 @@ v('fiesta-dado.js', ("  box.innerHTML = `<button class=\"fz-roll fz-hit\">", "  
 # Si su control se desconecta, o nunca lo eligió ni lo usó, los demás pueden seguir para no trabar la partida.
 v('gamepad.js', ("return w < 0 || w >= n || w === k || !(st[w] && performance.now() - (st[w].used || -1e9) < 90000); };",
   "return w < 0 || w >= n || w === k || locals(s).length < 2 || !(st[w]?.used || G.FZ_ASIENTO?.[plazas.get(s)?.indices[w]] === seat); };"))
+# El tesoro del ciervo, rehecho (ciervo.js): gema en el centro, embestida para tirarla y final que vale doble.
+import os
+CIERVO = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ciervo.js')).read()
+v('fiesta-arcade-juegos.js',
+  ("juego('coronas','El tesoro del ciervo','Toca al portador para quitarle la gema. Cada medio segundo que la conserves ganas un punto.','Persigue','bosque',22,patio);",
+   CIERVO + "juego('coronas','El tesoro del ciervo',window.KFJ&&KFJ.en?'Grab the gem in the center: you score while you hold it. If a rival has it, dash into them and it returns to the center.':'Toma la gema del centro: sumas mientras la llevas. Si la tiene un rival, embístelo y la gema vuelve al centro.',window.KFJ&&KFJ.en?'Dash':'Embiste','bosque',30,ciervo);"))
+v('fiesta-arcade-sala.js',
+  ("'foco','coronas','paquetes'", "'foco','paquetes'"),
+  ("new Set(['cometa',", "new Set(['coronas','cometa',"),
+  ("  coronas:['Atrapa la gema','Consérvala para sumar'],", "  coronas:window.KFJ&&KFJ.en?['Get the gem in the center','Dash to knock it loose']:['Toma la gema del centro','Embiste para tirarla'],"))
