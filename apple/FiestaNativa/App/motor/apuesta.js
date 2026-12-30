@@ -18,13 +18,15 @@ const dueno = k => {
   const sin = falta.filter(j => !con.includes(j)); if (!sin.length) return null; return P.duo.includes(i) || !P.duo.some(j => con.includes(j)) ? sin[0] : null;
 };
 const familia = j => { const M = mandos(), n = M.findIndex((g, k) => G.GP.playerOf(k) === j), g = M[n] || M.find((g, k) => P.duo.includes(G.GP.playerOf(k))) || M[0]; return g ? G.GP.famOf(g) : 'xb'; };
-const pintaMandos = () => P.duo.forEach(j => { const f = familia(j), c = P.caja[j]; if (c._f === f) return; c._f = f; LADOS.forEach(p => { c.querySelector('.ap-' + p + ' .ap-b').src = dibujo(p, f); }); });
+const pintaMandos = () => P.duo.forEach(j => { const f = familia(j), c = P.caja[j]; if (c._f === f) return; c._f = f; LADOS.forEach(p => { const b = c.querySelector('.ap-' + p + ' .ap-b'); if (b) b.src = dibujo(p, f); }); });
 const estado = () => { const f = P.duo.filter(j => P.humano(j) && P.val[j] == null), M = mandos(), con = M.map((g, n) => G.GP.playerOf(n)), primero = f.find(j => !con.includes(j));
-  P.duo.forEach(j => { const c = P.caja[j], ya = P.val[j] != null; c.classList.toggle('ya', ya); const x = ya ? P.val[j] ? L('¡Apuesta lista!', 'Bet placed!') : L('Sin fichas para apostar', 'No coins to bet') : !P.humano(j) ? L('Pensando…', 'Thinking…') : !con.includes(j) && j !== primero ? L('Espera su turno', 'Up next') : L('Pulsa un botón', 'Press a button'), e = c.querySelector('.ap-e'); if (e.textContent !== x) e.textContent = x; });
+  P.duo.forEach(j => { const c = P.caja[j], ya = P.val[j] != null; c.classList.toggle('ya', ya); const x = ya ? P.signos ? L('¡Ya eligió!', 'Locked in!') : P.val[j] ? L('¡Apuesta lista!', 'Bet placed!') : L('Sin fichas para apostar', 'No coins to bet') : !P.humano(j) ? L('Pensando…', 'Thinking…') : !con.includes(j) && j !== primero ? L('Espera su turno', 'Up next') : L('Pulsa un botón', 'Press a button'), e = c.querySelector('.ap-e'); if (e.textContent !== x) e.textContent = x; });
 };
 const pone = (j, v) => { if (!P || P.val[j] != null) return; const p = P; p.val[j] = v; try { v && K.sfx.select(); } catch (e) {} estado();
   if (p.duo.every(q => p.val[q] != null)) setTimeout(() => { if (P === p) P = null; p.o.remove(); p.fin(p.duo.map(q => p.val[q])); }, 900); };
-const elige = (j, lado) => { const v = VALE[lado]; if (P.fichas(j) < v) { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} return; } pone(j, v); };
+// Con x.signos (Rivalidad legendaria) no se apuesta: izquierda, arriba y derecha son los tres signos y el valor es 1, 2 o 3.
+const SIGNO = { L: 1, U: 2, R: 3 };
+const elige = (j, lado) => { const v = P.signos ? SIGNO[lado] : VALE[lado]; if (!v) return; if (!P.signos && P.fichas(j) < v) { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} return; } pone(j, v); };
 
 const manda = (gp, k) => {
   if (!P.o.isConnected) { P = null; return false; }
@@ -38,14 +40,14 @@ const manda = (gp, k) => {
 const antes = G.GP_SEL; G.GP_SEL = (gp, k, now) => P ? manda(gp, k) : antes ? antes(gp, k, now) : false;
 
 G.FZ_APUESTA = x => new Promise(fin => {
-  const o = document.createElement('div'); o.className = 'ap-ov'; o.setAttribute('role', 'dialog');
-  o.innerHTML = '<h2>' + L('¡Duelo! Apuesten en secreto', 'Duel! Place your secret bets') + '</h2>' + x.duo.map((j, n) => '<section class="ap-c c' + n + '" style="--c:' + x.col(j) + '"><img class="ap-f" src="' + esc(x.cara(j)) + '" alt=""><strong>' + esc(x.nombre(j)) + '</strong><small>' + L('Tiene ', 'Has ') + x.fichas(j) + L(' fichas', ' coins') + '</small><div class="ap-r">'
-    + LADOS.map(p => '<button tabindex="-1" class="ap-v ap-' + p + (x.fichas(j) < VALE[p] ? ' no' : '') + '" data-p="' + p + '"><img class="ap-b" alt=""><b>' + VALE[p] + '</b></button>').join('') + '</div><div class="ap-ok">' + PALOMA + '</div><span class="ap-e"></span></section>').join('') + '<p>' + L('Se juega por la apuesta más pequeña de los dos', 'You play for the smaller of the two bets') + '</p>';
+  const o = document.createElement('div'); o.className = 'ap-ov' + (x.signos ? ' ap-signos' : ''); o.setAttribute('role', 'dialog');
+  o.innerHTML = '<h2>' + (x.signos ? L('Rivalidad legendaria: elijan en secreto', 'Legendary rivalry: choose in secret') : L('¡Duelo! Apuesten en secreto', 'Duel! Place your secret bets')) + '</h2>' + x.duo.map((j, n) => '<section class="ap-c c' + n + '" style="--c:' + x.col(j) + '"><img class="ap-f" src="' + esc(x.cara(j)) + '" alt=""><strong>' + esc(x.nombre(j)) + '</strong><small>' + (x.signos ? L('Pulsa solo un botón de tu control', 'Press one button on your controller') : L('Tiene ', 'Has ') + x.fichas(j) + L(' fichas', ' coins')) + '</small><div class="ap-r">'
+    + LADOS.filter(p => !x.signos || SIGNO[p]).map(p => '<button tabindex="-1" class="ap-v ap-' + p + (!x.signos && x.fichas(j) < VALE[p] ? ' no' : '') + '" data-p="' + p + '"><img class="ap-b" alt="">' + (x.signos ? '<b class="ap-s' + SIGNO[p] + '">' + x.signos[SIGNO[p] - 1].svg + '</b><u>' + esc(x.signos[SIGNO[p] - 1].n) + '</u>' : '<b>' + VALE[p] + '</b>') + '</button>').join('') + '</div><div class="ap-ok">' + PALOMA + '</div><span class="ap-e"></span></section>').join('') + (x.signos ? '<p class="ap-reglas">' + [0, 1, 2].map(k => '<span><b class="ap-s' + (k + 1) + '">' + x.signos[k].svg + '</b>' + esc(x.signos[k].n) + L(' vence a ', ' beats ') + esc(x.signos[(k + 1) % 3].n) + '</span>').join('') + '</p>' : '<p>' + L('Se juega por la apuesta más pequeña de los dos', 'You play for the smaller of the two bets') + '</p>');
   document.querySelector('#fzov').appendChild(o); P = { ...x, o, fin, st: {}, val: {}, caja: {}, t0: performance.now(), nm: mandos().length };
   x.duo.forEach((j, n) => { const c = P.caja[j] = o.querySelector('.c' + n); c.querySelectorAll('.ap-v').forEach(b => { b.onclick = () => { if (P && P.humano(j) && P.val[j] == null) elige(j, b.dataset.p); }; }); });
   pintaMandos(); estado(); try { K.sfx.tap(); } catch (e) {}
-  const p = P; x.duo.forEach(j => { if (x.fichas(j) < 5) setTimeout(() => P === p && pone(j, 0), 700); else if (!x.humano(j)) setTimeout(async () => { const v = await x.compu(j); if (P === p) pone(j, Math.min(20, v)); }, 900 + Math.random() * 900); });
+  const p = P; x.duo.forEach(j => { if (!x.signos && x.fichas(j) < 5) setTimeout(() => P === p && pone(j, 0), 700); else if (!x.humano(j)) setTimeout(async () => { const v = await x.compu(j); if (P === p) pone(j, Math.min(20, v)); }, 900 + Math.random() * 900); });
 });
 // Para las pruebas automáticas.
-G.FZ_APUESTA.prueba = () => { if (!P) return false; P.duo.forEach(j => P && P.val[j] == null && pone(j, P.fichas(j) < 5 ? 0 : 5)); return true; };
+G.FZ_APUESTA.prueba = () => { if (!P) return false; P.duo.forEach(j => P && P.val[j] == null && pone(j, P.signos ? 1 : P.fichas(j) < 5 ? 0 : 5)); return true; };
 })();

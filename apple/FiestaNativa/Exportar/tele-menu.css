@@ -310,3 +310,28 @@
 .kfj-tv .modal.fz-ask>.fz-quien{position:absolute;left:26px;top:-64px;margin:0}
 .kfj-tv .fz-hitbox{align-items:center}
 .kfj-tv .fz-hitbox .fz-quien{margin-right:12px}
+/* Celebración del sello del templo. */
+.fz-logro{position:absolute;inset:0;z-index:60;pointer-events:none;text-align:center;color:#fff;font-family:'Baloo 2',system-ui,sans-serif}
+.fz-logro::before{content:'';position:absolute;inset:0;opacity:var(--sombra,0);background:radial-gradient(ellipse at 50% 48%,#0000 32%,#140a30b8 82%)}
+.fz-logro h1,.fz-logro p,.fz-logro ul,.fz-logro small{position:absolute;left:0;right:0;margin:0;opacity:0}
+.fz-logro h1{top:26px;font:800 86px/1 'Baloo 2',system-ui,sans-serif;color:#ffe06a;text-shadow:0 4px 0 #a5161f,0 8px 0 #5d0d1a,0 14px 24px #000a}
+.fz-logro p{bottom:166px;font-size:36px;font-weight:700;text-shadow:0 3px 6px #000c}.fz-logro p b{color:#ffe06a}
+.fz-logro ul{bottom:76px;display:flex;justify-content:center;gap:20px;padding:0;list-style:none}
+.fz-logro li{display:flex;align-items:center;gap:8px;padding:5px 20px 5px 6px;border-radius:44px;background:#1c1645e6;border:3px solid #ffffff3d}
+.fz-logro li img{width:62px;height:62px;border-radius:50%;object-fit:cover;background:#fffaf0}
+.fz-logro li b{font-size:40px;line-height:1}
+.fz-logro li.yo{background:#b71c2b;border-color:#ffe06a}
+.fz-logro small{bottom:28px;font-size:25px;font-weight:700;color:#ffedb8;text-shadow:0 2px 5px #000}
+.fz-logro.golpe h1{opacity:1;animation:fzLogroCae .45s cubic-bezier(.2,1.5,.4,1) both}
+.fz-logro.golpe p{opacity:1;animation:fzLogroSube .4s .35s ease-out both}
+.fz-logro.golpe ul{opacity:1;animation:fzLogroSube .4s .55s ease-out both}
+.fz-logro.golpe small{opacity:1;animation:fzLogroSube .4s .9s ease-out both}
+.fz-logro .fz-cskip{pointer-events:auto}
+@keyframes fzLogroCae{from{opacity:0;transform:scale(2.4)}to{opacity:1;transform:none}}
+@keyframes fzLogroSube{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+/* Tienda cerrada en el último turno. */
+.kfj-tv .tn-cerrada .fz-shop{width:860px;max-width:860px}
+.tn-letrero{align-self:center;margin:26px auto 14px;padding:10px 46px 14px;border-radius:18px;background:linear-gradient(#b9783f,#96592b);border:5px solid #6b3c1b;box-shadow:inset 0 3px 0 rgba(255,255,255,.28),0 8px 16px rgba(60,30,10,.35);color:#fff4d8;text-align:center;transform:rotate(-3deg)}
+.tn-letrero b{display:block;font-size:30px;line-height:34px;opacity:.85}.tn-letrero span{display:block;font-size:54px;line-height:56px;font-weight:900}
+.kfj-tv .ar-ov.tn-cerrada .fz-say{font-size:29px;line-height:1.28}.kfj-tv .ar-ov.tn-cerrada .fz-keeper{width:150px}
+.kfj-tv .ar-ov.tn-cerrada #out{font-size:32px;min-height:74px}

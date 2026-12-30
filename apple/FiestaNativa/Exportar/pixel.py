@@ -143,3 +143,84 @@ v('fiesta-arcade-sala.js',
   ("  function paso(ahora) {\n    if(fin)return;\n", "  const festival=R.festival?.(id);festival?.prepara();\n  function paso(ahora) {\n    if(fin)return;\n    const musica=festival?.sigue(modo==='juego'&&!window.kPause?.paused&&!document.hidden&&!partida.fin,partida.t,suave?.84:1);\n"),
   ("        acum+=dt*(suave?.84:1);\n", "        acum+=dt*(suave?.84:1);\n        if(musica!=null)acum=L(musica-partida.t,0,.25);\n"),
   ("    fin=true;cancelAnimationFrame(raf);observador.disconnect();", "    fin=true;festival?.para();cancelAnimationFrame(raf);observador.disconnect();"))
+# El sello del monje es la meta: gran celebración del jugador (logro.js) antes de la estampa.
+LOGRO = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logro.js')).read()
+v('fiesta.js',
+  ("const sealCine = async i => {\n", LOGRO + "const sealCine = async i => {\n"),
+  ("    if(!vigente())return;\n    sfx.fan();\n    if(p.obj)act(p.obj,'cheer',1.1);\n    // Una misma impronta",
+   "    if(!vigente())return;\n    try{await G.FZ_LOGRO(i,{act,focus,hud,cpu:!human(i),quieto:localStorage.kFzCam==='0'});}catch(e){console.warn('sello',e);}\n    if(!vigente())return;\n    sfx.fan();\n    if(p.obj)act(p.obj,'cheer',1.1);\n    // Una misma impronta"))
+
+# Rivalidad legendaria: los dos eligen a la vez y en secreto, cada uno con su control, con las reglas a la vista (App/motor/apuesta.js).
+v('fiesta-album.js', ("      for(let u=0;u<2;u++){\n        const asiento=duo[u];\n        if(!A.human(asiento))continue;", """      const juntos=G.FZ_APUESTA&&!p.dev&&!q.dev;
+      if(juntos){
+        s.who=null;G.FZ_FINAL?.snd?.taiko?.(0,.42);
+        const EN=window.KFJ&&KFJ.en,v=await G.FZ_APUESTA({duo,signos:signos.map((n,k)=>({n:EN?['Tide','Ember','Leaf'][k]:n,svg:'<svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#fff" d="'+simbolos[k]+'"/></svg>'})),
+          humano:j=>A.human(j),fichas:()=>99,nombre:j=>s.pl[j].name,cara:j=>G.FZK.pjCut(s.pl[j].c.pj),col:j=>G.FZK.COLS[j],compu:async j=>opciones[duo.indexOf(j)]+1});
+        if(!enJuego())return;
+        v.forEach((x,k)=>{opciones[k]=x-1;});
+      }
+      for(let u=0;u<2&&!juntos;u++){
+        const asiento=duo[u];
+        if(!A.human(asiento))continue;"""))
+# Protege al Daruma: el guardián solo elige izquierda, abajo o derecha y el abanico tapa ese tercio entero.
+# Cada atacante se queda en su propio tercio del arco (con dos atacantes, en su propia mitad).
+v('fiesta-eq-daruma.js',
+  ("NEED = att.length >= 3 ? 15 : 10;", "NEED = att.length >= 3 ? 9 : 6, TERCIO = .967, tercio = a => a < -TERCIO/2 ? -TERCIO : a > TERCIO/2 ? TERCIO : 0;"),
+  ("((st.edicion==='e:mamoru') ? 8.55 : 7.4) * (RA", "((st.edicion==='e:mamoru') ? 5.7 : 4.9) * (RA"),
+  ("centro.position.y = .073;\n", "centro.position.y = .073; centro.visible = false;\n"),
+  ("abanico(cerca,lejos,.42,0xffedb7)", "abanico(cerca,lejos,TERCIO/2,0xffedb7)"),
+  ("abanico(lejos+.05,RA-.4,1,0x53e5ff)", "abanico(lejos+.05,RA-.4,TERCIO/2,0x53e5ff)"),
+  ("att.length >= 3 ? [-1.0, 0, 1.0] : [-.6, .6]; const A = [];", """att.length >= 3 ? [-TERCIO, 0, TERCIO] : [-.725, .725]; const A = [], margen = att.length >= 3 ? .4 : .66;
+    // Cada atacante ve en el suelo hasta dónde puede moverse.
+    base.forEach((a, k) => { const w = att.length >= 3 ? TERCIO/2 : .725, z = new TH.Mesh(new TH.RingGeometry(RA-.42, RA+.42, 24, 1, -Math.PI/2+a-w+.02, 2*w-.04), new TH.MeshBasicMaterial({ color: new TH.Color(C.COLS[att[k]]), transparent: true, opacity: .6, depthWrite: false })); z.rotation.x = -Math.PI/2; z.position.y = .05; z.renderOrder = 2; sc.add(z); });
+    [-TERCIO/2, TERCIO/2].forEach(a => { const l = new TH.Mesh(new TH.PlaneGeometry(.1, RA-RS), new TH.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: .8, depthWrite: false })); l.rotation.x = -Math.PI/2; l.rotation.z = a; l.position.set(Math.sin(a)*(RA+RS)/2, .07, Math.cos(a)*(RA+RS)/2); l.renderOrder = 3; sc.add(l); });"""),
+  ("const turnRate = Gd.cpu ? [4.95, 5.4, 5.75][Gd.cpu - 1] : 6.2;", "const turnRate = 15, cubre = a => tercio(a) === tercio(Gd.a) && Math.abs(angD(tercio(a), Gd.a)) < .3;"),
+  ("      p.cd = 1.05; b.visible", "      p.cd = 1.7; b.visible"),
+  ("    const gust = () => {\n", "    const gust = () => {\n      return; // Sin ráfaga: proteger es solo moverse.\n"),
+  ("    const guardar = (dt) => {\n", """    const guardar = (dt) => {
+      const vienen = bags.filter(q => q.st === 'in' && q.r > cerca && (RA - .4 - q.r) / SPD >= q.react + [.2, .1, .03][Gd.cpu - 1]).sort((a, b) => a.r - b.r);
+      const q = vienen[0]; if (!q) return;
+      if (q.falla == null) q.falla = Math.random() < [.26, .17, .09][Gd.cpu - 1];
+      if (!q.falla) Gd.ta = tercio(q.a);
+      return;
+"""),
+  ("else if (Math.hypot(Gd.ix, Gd.iz) > .3) Gd.ta = Math.atan2(Gd.ix, Gd.iz);", "else if (Math.abs(Gd.ix) > .45 && Math.abs(Gd.ix) >= Math.abs(Gd.iz)) Gd.ta = Math.sign(Gd.ix) * TERCIO; else if (Gd.iz > .45) Gd.ta = 0;"),
+  ("Math.max(p.a0 - .42, Math.min(p.a0 + .42,", "Math.max(p.a0 - margen, Math.min(p.a0 + margen,"),
+  ("q.r > cerca && Math.abs(angD(q.a, Gd.a)) < .42) {", "q.r > cerca && cubre(q.a)) {"),
+  ("if (Math.abs(angD(p.a, Gd.a)) < .45 && s.t", "if (cubre(p.a) && s.t"),
+  ("(i) => i === gI ? 'RÁFAGA' : 'LANZAR')", "(i) => i === gI ? '' : 'LANZAR')"),
+  ("1 - p.cd / 1.05", "1 - p.cd / 1.7"),
+  ("const tapado = Math.abs(angD(p.a, Gd.a)) < .42;", "const tapado = cubre(p.a);"),
+  ("bolsa.r>cerca && Math.abs(angD(angulo,Gd.a))<.42:tapado", "bolsa.r>cerca && cubre(angulo):tapado"),
+  ("Gd.gust > 0 ? .52 * Gd.gust / .45 : alcance ? .34 : .13", ".42"),
+  ("d: 'Uno cuida su gran daruma con un abanico gigante que gira con la palanca; la RÁFAGA regresa las bolsitas de su lado. Los demás lanzan bolsitas otedama desde el borde. Si el equipo pega suficientes veces antes de 30 segundos, gana; si no, gana el guardián.'",
+   "d: window.KFJ && KFJ.en ? 'One player guards the daruma: left, down or right moves the fan. The others each throw from their own zone.' : 'Uno protege al daruma: izquierda, abajo o derecha mueve el abanico. Los demás lanzan, cada uno desde su zona.'"),
+  ("'Gira el abanico con la palanca · Ráfaga'", "(window.KFJ && KFJ.en ? 'Left, down or right moves the fan' : 'Izquierda, abajo o derecha mueve el abanico')"))
+v('fiesta-como.js',
+  ("""        card(1, 'Guardián', 'Protege al daruma durante 30 s.',
+          'Gira el abanico. Con el centro dorado recargas.', 'RÁFAGA', 'Devuelve las bolsas del sector verde.'),
+        card(0, 'Lanzadores', `Entre todos, acierten ${n === 3 ? 15 : 10} veces en 30 s.`,
+          'Avanza a la izquierda o a la derecha.', 'LANZAR', 'Tira por el lado sin abanico.')""",
+   """        window.KFJ && KFJ.en ? card(1, 'Guardian', 'Protect the daruma for 30 s.',
+          'Left, down or right: the fan covers that side.', 'STICK ONLY', 'No button needed. Watch who throws.') : card(1, 'Guardián', 'Protege al daruma durante 30 s.',
+          'Izquierda, abajo o derecha: el abanico tapa ese lado.', 'SOLO MOVER', 'Sin botones. Mira quién lanza.'),
+        window.KFJ && KFJ.en ? card(0, 'Throwers', `Hit it ${n === 3 ? 9 : 6} times in 30 s, all together.`,
+          'Move inside your own colored zone.', 'THROW', 'Throw when the fan is on another side.') : card(0, 'Lanzadores', `Entre todos, acierten ${n === 3 ? 9 : 6} veces en 30 s.`,
+          'Muévete dentro de tu zona de color.', 'LANZAR', 'Lanza cuando el abanico esté en otro lado.')"""),
+  ("'La ráfaga devuelve las bolsas de la zona verde.'", "window.KFJ && KFJ.en ? 'The fan covers one whole side.' : 'El abanico tapa un lado entero.'"))
+v('fiesta-equipos.js',
+  ("'Guardián: gira el abanico con {P} hacia las bolsas. El centro dorado recarga la ráfaga.', 'Guardián: pulsa {A} para la ráfaga, que regresa las bolsitas de ese lado.'] });", "window.KFJ && KFJ.en ? 'Guardian: left, down or right with {P}. The fan covers that side.' : 'Guardián: izquierda, abajo o derecha con {P}. El abanico tapa ese lado.'] });"))
+v('fiesta-ediciones.js',
+  ('"Los sacos viajan más rápido y el abanico se recarga antes.", "Ataca por los lados. Si defiendes, devuelve varias bolsas a la vez."', '"Los sacos viajan más rápido.", "Lanza cuando el abanico esté en otro lado."'),
+  ("'¡Ráfaga para devolver!'", "'Tapa el lado que lanza'"))
+# Último turno: un artículo comprado ya no se podría usar. Tanuki sale, avisa que cerró y no se vende nada.
+v('fiesta.js', ("const shopStop = async (i) => {\n", """const shopStop = async (i) => {
+  if (S.round >= S.rounds) {
+    if (!human(i)) return;
+    const q = S.pl[i], EN = window.KFJ && KFJ.en; focus(i, 6, 8);
+    const o = ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div></div><div class="fz-cabin"><div class="tn-letrero"><b>閉店</b><span>${EN ? 'CLOSED' : 'CERRADO'}</span></div><div class="tn-head"><img class="fz-keeper" src="${pjCut('tanuki')}" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>${EN ? `Sorry, ${esc(q.name)}! This is the <b>last turn</b>, so you could not use anything you buy. Keep your coins!` : `¡Lo siento, ${esc(q.name)}! Es el <b>último turno</b> y ya no podrías usar lo que compres. ¡Guarda tus fichas!`}</div></div><button class="btn gold wide" id="out">${EN ? 'Continue' : 'Seguir'}</button></div></div>`, 'fz-shopov tn-shop tn-cerrada');
+    tone(520, 0, .12, 'sine', .06); tone(390, .13, .2, 'sine', .06);
+    await new Promise(r => { $('#out', o).onclick = r; }); o.remove();
+    return;
+  }
+"""))

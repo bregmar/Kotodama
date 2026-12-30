@@ -21,3 +21,16 @@
 .ap-ok{position:absolute;left:186px;top:206px;width:160px;height:160px;border-radius:80px;background:#1f9d57;opacity:0;transform:scale(.6);transition:transform .18s ease-out,opacity .12s linear}
 .ap-ok svg{position:absolute;left:32px;top:32px;width:96px;height:96px}
 .ap-c.ya .ap-r{opacity:0}.ap-c.ya .ap-ok{opacity:1;transform:scale(1)}
+/* Rivalidad legendaria: tres signos en vez de cantidades y las reglas siempre a la vista. */
+.ap-signos .ap-c{height:470px}.ap-signos .ap-r{height:276px}
+.ap-signos .ap-v b,.ap-reglas b{color:#fff;border-color:#fff}
+.ap-signos .ap-v{height:auto;width:150px}.ap-signos .ap-v b{left:19px;top:78px;width:112px;height:112px;border-radius:56px}
+.ap-signos .ap-v .ap-b{left:40px;top:0;width:70px;height:70px}
+.ap-signos .ap-v u{position:absolute;left:0;right:0;top:194px;text-align:center;text-decoration:none;font:800 31px/36px 'Baloo 2',system-ui,sans-serif;color:#27304a}
+.ap-signos .ap-L{left:16px;top:22px}.ap-signos .ap-U{left:191px;top:22px}.ap-signos .ap-R{left:366px;top:22px}
+.ap-signos .ap-v svg{position:absolute;left:18px;top:18px;width:64px;height:64px}
+.ap-ov .ap-s1{background:#2f7bff}.ap-ov .ap-s2{background:#f4512c}.ap-ov .ap-s3{background:#249a55}
+.ap-signos .ap-ok{top:180px}
+.ap-ov p.ap-reglas{bottom:26px;display:flex;justify-content:center;gap:26px;font-size:29px}
+.ap-reglas span{display:flex;align-items:center;gap:12px;padding:8px 26px 8px 10px;border-radius:40px;background:#27304a}
+.ap-reglas b{position:relative;width:52px;height:52px;border-radius:26px}.ap-reglas svg{position:absolute;left:9px;top:9px;width:34px;height:34px}
