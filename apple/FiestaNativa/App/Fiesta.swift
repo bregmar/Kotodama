@@ -73,8 +73,12 @@ final class Pintor: NSObject {
 let arranque = CACurrentMediaTime()
 final class Pantalla: UIViewController {
   let pintor = Pintor(), mandos = Mandos()
-  override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .black; abre() }
-  func abre() { let a = argumentos0; view.layer.sublayers?.forEach { $0.removeFromSuperlayer() }; let z = Motor(pintor); pintor.motor = z; z.mandos = mandos; z.recarga = { [weak self] in DispatchQueue.main.async { self?.pintor.motor = nil; self?.abre() } }
+  override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .black; levanta() }
+  /// La imagen de la portada sale en el primer cuadro; los guiones se leen después, con ella ya a la vista.
+  let cortina = CALayer()
+  func levanta() { cortina.frame = CGRect(origin: .zero, size: UIScreen.main.bounds.size); cortina.contentsGravity = .resizeAspectFill; cortina.contents = UIImage(named: "Arranque")?.cgImage; cortina.removeFromSuperlayer(); view.layer.addSublayer(cortina); CATransaction.flush(); Bitacora.di(String(format: "portada a la vista a los %.2f s de abrir", CACurrentMediaTime() - arranque)); DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in self?.abre() } }
+  func baja() { cortina.removeFromSuperlayer(); cortina.contents = nil }
+  func abre() { let a = argumentos0; view.layer.sublayers?.forEach { if $0 !== cortina { $0.removeFromSuperlayer() } }; let z = Motor(pintor); z.alVer = { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.baja() } }; pintor.motor = z; z.mandos = mandos; z.recarga = { [weak self] in DispatchQueue.main.async { self?.pintor.motor = nil; self?.levanta() } }
     let e = view.bounds.width / Vista.w, q = z.pagina, r = view.traitCollection.displayScale; let k4 = a.contains("--4k") ? 2.25 : 1.5; Pincelada.K = min(k4, e * max(1, r)); // los menús, a 1080p: es lo que da esta tele y la mitad de memoria
     q.escala3D = min(1.5, e * max(1, r)); q.crea3D = { [unowned pintor] in pintor.capa($0) }; pintor.sups = [:]; q.lienzo.anchorPoint = .zero; q.lienzo.bounds = CGRect(x: 0, y: 0, width: Vista.w, height: Vista.h); q.lienzo.position = .zero; q.lienzo.transform = CATransform3DMakeScale(e, e, 1); view.layer.addSublayer(q.lienzo)
     #if targetEnvironment(simulator)

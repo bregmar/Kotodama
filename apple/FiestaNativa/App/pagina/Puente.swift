@@ -26,7 +26,7 @@ extension Motor {
   var enInicio: Bool { js.evaluateScript("enInicio()")?.toBool() ?? true }
   func oculta(_ si: Bool) { js.evaluateScript("aFondo(\(si))"); audio.calla(si); if si { Guardado.escribe() } }
   /// Una vez por cuadro: trae los cambios del árbol y actualiza las capas.
-  func refresca(_ p: Pagina) { fRefresca.call(withArguments: []); if !p.medido || p.sinPintar { let a = CACurrentMediaTime(); p.pinta(); peorPag = max(peorPag, CACurrentMediaTime() - a); nPag += 1 }
+  func refresca(_ p: Pagina) { fRefresca.call(withArguments: []); if !p.medido || p.sinPintar { let a = CACurrentMediaTime(); p.pinta(); peorPag = max(peorPag, CACurrentMediaTime() - a); nPag += 1; if let f = alVer { alVer = nil; f(); CATransaction.flush(); Bitacora.di(String(format: "primera página a los %.2f s de abrir", CACurrentMediaTime() - arranque)) } }
     for (i, n, s, es) in p.avisos { DispatchQueue.main.asyncAfter(deadline: .now() + max(0, s)) { [weak self] in _ = self?.fFin.call(withArguments: [i, n, es]) } }; p.avisos = []
     if nJS == 299 { let C = Pagina.costo.sorted { $0.value.1 > $1.value.1 }.prefix(7).filter { $0.value.1 > 0.02 }; Pagina.costo = [:]; if !C.isEmpty { Bitacora.di("pintar: " + C.map { String(format: "%.0f ms en %d · %@", $0.value.1 * 1000, $0.value.0, String($0.key.prefix(90))) }.joined(separator: " | ")) }; Bitacora.di(String(format: "página: %d cambios (%d completos), peor %.1f ms; estilo %.0f, cajas %.0f, pintura %.0f ms; %d nodos", nPag, p.nTodo, peorPag * 1000, p.tEst * 1000, p.tCaj * 1000, p.tPin * 1000, p.nodos.count)); nPag = 0; p.nTodo = 0; peorPag = 0; p.tEst = 0; p.tCaj = 0; p.tPin = 0 } }
   /// Vuelca la página con la medida de cada caja, para compararla con Chrome en la Mac.

@@ -30,6 +30,7 @@ for f in L:
     if n not in ('three.js','fiesta.js','fiesta-look.js'): shutil.copyfile(f,D+'/'+n)
 i=N.index('three')+1; N[i:i]=['geo','horno-version','horno','sueno','pantalla']
 shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
+N.insert(N.index('fiesta-japon'),'entrada')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -74,3 +75,5 @@ rsync -a --delete --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include
 cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css >> "$D/pagina.css"
 # ícono por capas y franja superior de tvOS
 swift apple/FiestaNativa/Exportar/icono.swift . apple/FiestaNativa/Datos/Marca.xcassets
+# página inicial de la tele
+python3 apple/FiestaNativa/Exportar/portada.py "$D"

@@ -135,7 +135,7 @@ EN = {
  "Corta la fruta o pulsa": "Slice the fruit or press",
  "Pulsa sin parar": "Keep pressing",
  # «Te queda§ §» partía el plural y dejaba «You have left:n 2 steps».
- "Te quedan §": "You have left: §"
+ "Te quedan §": "You have left: §", "¿Qué quieren hacer ahora?": "What do you want to do now?"
 }
 # «Awesome!» no cabía en los letreros pequeños.
 v('fiesta-japon-en.js', ('"¡Genial!":"Awesome!"', '"¡Genial!":"Great!"'))

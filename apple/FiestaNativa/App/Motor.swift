@@ -11,7 +11,7 @@ struct Foco { var p = SIMD4<Float>(), c = SIMD4<Float>() }
 
 struct Esc { var vp, v, p: simd_float4x4; var ojo, niebla, aj: SIMD4<Float> }
 final class Motor {
-  let pagina = Pagina(); weak var mandos: Mandos?; var recarga: (() -> Void)?, peorPag = 0.0, nPag = 0, fMandos: JSValue!, fRefresca: JSValue!, fFin: JSValue!, audio: Audio!
+  let pagina = Pagina(); weak var mandos: Mandos?; var recarga: (() -> Void)?, alVer: (() -> Void)?, peorPag = 0.0, nPag = 0, fMandos: JSValue!, fRefresca: JSValue!, fFin: JSValue!, audio: Audio!
   struct Prog { let v, f: MTLFunction; let nt, na: Int }; var progs: [Int: Prog] = [:], atr: [String: MTLBuffer] = [:], atrDe: [Int: Set<String>] = [:], uni: UnsafeMutablePointer<Float>!, tus: UnsafeMutablePointer<Float>!, hue: UnsafeMutablePointer<Float>!, uBuf: [MTLBuffer] = [], hBuf: [MTLBuffer] = [], pieles: [Int: [MTLBuffer]] = [:], fotos: [Int: Data] = [:], vez = 0, tProg: [Int: MTLRenderPipelineState] = [:]
   final class Malla { var p, n, u, c: MTLBuffer, i: MTLBuffer?; init(_ p: MTLBuffer, _ n: MTLBuffer, _ u: MTLBuffer, _ c: MTLBuffer, _ i: MTLBuffer?) { self.p = p; self.n = n; self.u = u; self.c = c; self.i = i } }
   let dev: MTLDevice, lib: MTLLibrary, cola: MTLCommandQueue, js = JSContext()!; unowned let pintor: Pintor; var mallas: [Int: Malla] = [:], copias: [Int: (MTLBuffer, MTLBuffer)] = [:], tex: [Int: MTLTexture] = [:], tubos: [Int: MTLRenderPipelineState] = [:], somb: [MTLRenderPipelineState] = [], tFondo: MTLRenderPipelineState!, sam: [MTLSamplerState] = []

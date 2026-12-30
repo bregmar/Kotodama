@@ -11,19 +11,47 @@
 #tvbar i{display:block;width:44px;height:44px;background:center/contain no-repeat}
 #tvbar em{font:900 20px/32px 'Baloo 2',system-ui,sans-serif;padding:0 12px;border-radius:12px;background:#262a33;border:2px solid #f4f6fa;color:#fff}
 
-/* inicio */
+/* página inicial: una imagen quieta, el logo y pocos botones; solo se mueve al entrar */
+.kin{position:fixed;inset:0;overflow:hidden;background:#cfe6ee}
+.kin-f{position:absolute;left:0;top:0;width:1280px;height:720px;animation:kinF 1.4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes kinF{from{transform:scale(1)}to{transform:scale(1.025)}}
+@keyframes kinL{0%{transform:translateY(-26px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes kinB{from{transform:translateX(-34px);opacity:0}to{transform:none;opacity:1}}
 .kfj-tv .kfj-menu{position:absolute;inset:0;min-height:0;display:block;padding:0}
-.kfj-tv .kfj-menu>:first-child{position:absolute;left:50%;top:26px;margin:0;transform:translateX(-50%)}
-.kfj-tv .kfj-sub{position:absolute;left:0;right:0;top:246px;text-align:center;font-size:34px}
-.kfj-tv .kfj-bs{position:absolute;left:53px;right:53px;top:306px;height:308px;width:auto;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:20px}
-.kfj-tv .kfj-b{min-height:0;border-width:5px;border-radius:32px;gap:8px;padding:10px 16px}
-.kfj-tv .kfj-b b{font-size:36px}
-.kfj-tv .kfj-b small{font-size:20px;line-height:1.15;opacity:1;text-align:center}
-.kfj-tv .kfj-b.pri{grid-column:1;grid-row:1/3}
-.kfj-tv .kfj-b.pri b{font-size:76px}.kfj-tv .kfj-b.pri small{font-size:24px}
-.kfj-tv #fjM{background:linear-gradient(#1f9fb0,#0f5f86);box-shadow:inset 0 2px 0 #ffffff40,0 7px 0 #0a3350}
-.kfj-tv #fjC{background:linear-gradient(#e8902a,#b3560f);box-shadow:inset 0 2px 0 #ffffff40,0 7px 0 #5e2a06}
-.kfj-tv .kfj-pie{position:absolute;right:53px;bottom:36px;font-size:20px}
+.kfj-tv .kin-l{position:absolute;left:53px;top:52px;margin:0;font:800 84px/.86 'Baloo 2',system-ui,sans-serif;letter-spacing:-.01em;color:#27304a;white-space:nowrap;animation:kinL .5s .3s cubic-bezier(.2,.8,.3,1) both}
+.kfj-tv .kin-l :is(b,i,small){display:block;font-style:normal;font-weight:800}
+.kfj-tv .kin-l i{font-size:92px;color:#e2402f}.kfj-tv .kin-l small{font-size:26px;letter-spacing:0;margin-top:18px;color:#4d5a78}
+.kfj-tv .kfj-bs{position:absolute;left:53px;top:290px;width:427px;display:flex;flex-direction:column;gap:16px}
+.kfj-tv .kfj-b{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:0;height:66px;border:0;border-radius:33px;padding:0 28px;background:#fff;color:#27304a;box-shadow:0 5px 0 #0f285022;text-shadow:none;animation:kinB .4s cubic-bezier(.2,.8,.3,1) both}
+.kfj-tv .kfj-b b{font:700 27px/1 'Baloo 2',system-ui,sans-serif}
+#tvbar.dia{color:#27304a}#tvbar.dia span{text-shadow:none}
+.kfj-tv .kfj-b.pri{height:112px;border-radius:56px;margin-bottom:12px;justify-content:center;background:#e2402f;color:#fff;box-shadow:0 5px 0 #0f285022;animation-delay:.82s}
+.kfj-tv .kfj-b.pri b{font-size:58px;font-weight:800}
+.kfj-tv #fjC{animation-delay:.92s}.kfj-tv #fjI{animation-delay:1s}
+.kfj-tv .kfj-menu .kfj-bs .kfj-b.gp-focus{outline:6px solid #fff!important;outline-offset:4px;box-shadow:0 0 0 14px #ffb21f!important;transform:scale(1.03)}
+.kfj-tv .kfj-pie{position:absolute;right:53px;bottom:34px;font-size:20px;text-shadow:none;animation:kinB .4s 1s cubic-bezier(.2,.8,.3,1) both}
+.kfj-tv .kfj-menu .tv-op{background:none;color:#27304a;font-size:20px;min-height:40px;padding:4px 14px;border:0;box-shadow:none;text-shadow:none}
+.kfj-tv .kfj-menu .kfj-pie .tv-op.gp-focus{outline:5px solid #ffb21f!important;outline-offset:2px;background:#fff!important;box-shadow:none!important}
+.kin.ya .kin-f{animation:none;transform:scale(1.025)}
+.kfj-tv .kfj-menu.ya :is(.kin-l,.kfj-sub,.kfj-b,.kfj-pie){animation:none}
+
+/* «¿Qué quieren jugar?» */
+.modos{position:fixed;inset:0;z-index:900;background:linear-gradient(#cfeaf5,#fdf6ec 70%);color:#27304a;font-family:'Baloo 2',system-ui,sans-serif}
+.modos h1{position:absolute;left:0;right:0;top:34px;margin:0;text-align:center;font:800 50px/1 'Baloo 2',system-ui,sans-serif}
+.modos button{font-family:'Baloo 2',system-ui,sans-serif;border:0;background:none;padding:0;color:#27304a}
+.modos .mo{position:absolute;top:112px;width:320px;height:350px}
+.modos .mo0{left:116px}.modos .mo1{left:480px}.modos .mo2{left:844px}
+.modos .mo img{position:absolute;left:20px;top:8px;width:280px;height:280px;border-radius:50%;border:13px solid #fff;box-shadow:0 8px 22px #1a3a5a2e;transform:scale(.75);transform-origin:50% 100%;transition:transform .16s ease-out}
+.modos .mo b{position:absolute;left:-20px;right:-20px;top:304px;text-align:center;font-size:40px;font-weight:800;line-height:1;transform:scale(.775);transition:transform .16s ease-out}
+.modos .mo.on img,.modos .mo.on b{transform:none}.modos .mo.on b{color:#e2402f}
+.modos .mo.foco img{box-shadow:0 0 0 9px #ffb21f,0 14px 30px #1a3a5a3a}
+.modos h2{position:absolute;left:0;right:0;top:488px;margin:0;text-align:center;font:800 29px/1.1 'Baloo 2',system-ui,sans-serif}
+.modos .mjs{position:absolute;left:255px;top:532px;display:flex;gap:22px}
+.modos .mn{width:176px;height:92px;border-radius:46px;background:#fff;display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 5px 0 #0f285022;transition:transform .12s ease-out}
+.modos .mn b{font-size:46px;font-weight:800;line-height:1}.modos .mn svg{width:60px;height:40px}
+.modos .mc{fill:#e2402f}.modos .ml{stroke:#fff}.modos .md{fill:#fff}
+.modos .mn.on{background:#27304a;color:#fff}.modos .mn.on .mc{fill:#fff}.modos .mn.on .ml{stroke:#27304a}.modos .mn.on .md{fill:#27304a}
+.modos .mn.foco{box-shadow:0 0 0 4px #fff,0 0 0 12px #ffb21f;transform:scale(1.05)}
 
 /* minijuegos: tarjetas con nombre grande; el detalle, abajo y solo del elegido */
 .kfj-tv .fz-testov{background:linear-gradient(160deg,#1c5f8f,#2a1c66 70%)!important;padding:0!important}
@@ -39,6 +67,7 @@
 .kfj-tv .fz-test-c{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-height:0;padding:7px;border-radius:24px;border-bottom-width:5px}
 .kfj-tv .fz-test-c>b{flex:none;width:100%;height:131px;padding:0;border-radius:18px;overflow:hidden;background:#241a4d}
 .kfj-tv .fz-test-c>b img{display:block;width:100%;height:100%;object-fit:cover}
+.kfj-tv .fz-test-c>b canvas{display:block;width:100%;height:100%;object-fit:cover}.kfj-tv .solo-arcade .fz-test-tabs{display:none}.kfj-tv .fz-test-c.ta em{background:#6a3bd1}
 .kfj-tv .fz-test-c>span{display:flex;align-items:center;justify-content:center;height:56px;padding:0 6px;text-align:center}
 .kfj-tv .fz-test-c strong{font-size:24px;line-height:1.05}
 .kfj-tv .fz-test-c em{position:absolute;left:15px;top:15px;padding:3px 13px 4px;border-radius:14px;background:#1d9a63;color:#fff;font-size:18px;line-height:1.2;letter-spacing:.02em;text-transform:none}

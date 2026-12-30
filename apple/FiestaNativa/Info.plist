@@ -18,5 +18,5 @@
 <key>GCSupportedGameControllers</key><array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict><dict><key>ProfileName</key><string>MicroGamepad</string></dict></array>
 <key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><string>Marca</string></dict>
 <key>TVTopShelfImage</key><dict><key>TVTopShelfPrimaryImage</key><string>Franja</string><key>TVTopShelfPrimaryImageWide</key><string>Ancha</string></dict>
-<key>UILaunchScreen</key><dict/>
+<key>UILaunchScreen</key><dict><key>UIImageName</key><string>Arranque</string></dict>
 </dict></plist>

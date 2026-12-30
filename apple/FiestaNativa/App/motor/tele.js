@@ -12,10 +12,11 @@ const pantalla=()=>{ const q=s=>document.querySelector(s), f=K.games.FZ_GPSVG.ac
   if(q('.fz-cs')){ const h=document.querySelectorAll('.fz-cs .human[data-sl]').length>1; return [A,B,...(f==='sr'||!h?[]:[[[6,7],L('Jugador','Player')]]),[[f==='sr'?9:9],L('Siguiente','Next')]] }
   if(q('.fz-testov')) return [[[0],L('Jugar','Play')],B];
   if(q('#fzov')) return null;
+  if(q('.modos')&&!q('.tvcon,.gs-ov')) return [A,B];
   if(q('.tvcon')) return [B]; if(q('.ar-ov,.gs-ov,[role=dialog]')) return [A,B];
   return q('.kfj-menu')?[A]:null };
-window.barraTele=()=>{ const t=performance.now(); if(t-vista<160||!K.games.FZ_GPSVG)return; vista=t; ui(); const f=K.games.FZ_GPSVG.actFam(), p=pantalla(), kG=[...navigator.getGamepads()].filter(Boolean).map(g=>(g.kG||'')+'').join('|'), s=p?f+en()+kG+JSON.stringify(p):'';
-  if(s!==firma){ firma=s; barra.hidden=!p; if(p)barra.innerHTML=p.map(([J,x])=>'<span>'+J.map(j=>boton(j,f)).join('')+x+'</span>').join('') }
+window.barraTele=()=>{ const t=performance.now(); if(t-vista<160||!K.games.FZ_GPSVG)return; vista=t; frenteTele(); ui(); const f=K.games.FZ_GPSVG.actFam(), p=pantalla(), dia=!!p&&!!document.querySelector('.kin')&&!document.querySelector('.fz-el,.fz-cs,.fz-testov,.ar-ov,.gs-ov,[role=dialog]:not(.modos)'), kG=[...navigator.getGamepads()].filter(Boolean).map(g=>(g.kG||'')+'').join('|'), s=p?f+en()+kG+dia+JSON.stringify(p):'';
+  if(s!==firma){ firma=s; barra.hidden=!p; barra.classList.toggle('dia',dia); if(p)barra.innerHTML=p.map(([J,x])=>'<span>'+J.map(j=>boton(j,f)).join('')+x+'</span>').join('') }
   /* explicaciones largas: letra un poco menor para que entren sin deslizar */ const h=document.querySelector('.fz-mp-how'); if(h&&!h.classList.contains('junto')&&h.scrollHeight-h.clientHeight>4)h.classList.add('junto'); const mo=document.querySelector('.modal.fz-mp:not(.fz-mp-cine)'); if(mo&&!mo.classList.contains('bajo')&&mo.scrollHeight-mo.clientHeight>12)mo.classList.add('bajo');
   const c=document.querySelector('.fz-testov .fz-test-c.gp-focus small'),d=c?(en()&&KFJ.tr?KFJ.tr(c.textContent):c.textContent).replace(/<[^>]*>/g,'').split(/(?<=[.!?])\s/).reduce((a,x)=>(a+' '+x).length<120||!a?a+' '+x:a,'').trim():''; det.hidden=!d; if(det._d!==d){det._d=d;det.textContent=d} };
 
