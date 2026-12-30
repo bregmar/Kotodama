@@ -152,6 +152,16 @@ const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k]) => pjHas(Q, k)).map
 const narraBien = () => { try { return !!((K.cap && K.cap.tts && K.state.settings.voice !== 'device') || (K.azureReady && K.azureReady())); } catch (e) { return false; } };
 const narraLang = () => (document.documentElement.lang || '').startsWith('en') ? 'en-US' : 'es-MX';
 G.FZ_NARRA = narraBien;
+// Historias narradas y grabadas (narrador cálido, español e inglés): snd/relatos-pj-v1/<es|en>/<pj>.mp3 (tools/relatos-pj).
+// Se oyen solo al tocar «Escuchar» (y en la tarjeta de historia); se callan al cambiar de personaje o salir.
+const RELATO_DIR = 'snd/relatos-pj-v1/';
+let relatoAud = null;
+const callarRelato = () => { if (relatoAud) { try { relatoAud.pause(); } catch (e) {} relatoAud = null; } };
+const contarRelato = (k) => { callarRelato(); if (K.sfx && K.sfx.on === false) return null;
+  const a = new Audio(RELATO_DIR + ((document.documentElement.lang || '').startsWith('en') ? 'en' : 'es') + '/' + k + '.mp3');
+  a.volume = .95; relatoAud = a; a.onended = () => { if (relatoAud === a) relatoAud = null; a.dispatchEvent(new Event('fin')); };
+  a.play().catch(() => { if (relatoAud === a) relatoAud = null; }); return a; };
+G.FZ_RELATO = { contar: contarRelato, callar: callarRelato };
 const PJ_STORY = {
   inoshishi: ['猪', 'El inoshishi es el jabalí, uno de los 12 animales del zodiaco japonés. Es valiente, fuerte y siempre corre derecho hacia su meta sin rendirse: en japonés, «choto-mōshin» (猪突猛進) significa lanzarse con todas tus fuerzas como un jabalí. Es el mensajero de Marishiten, la diosa que protegía a los samuráis. En Kioto, el santuario Goō-jinja tiene jabalíes guardianes en lugar de komainu, y la gente va ahí a pedir piernas fuertes y sanas. Este pequeño guardián lleva el haori blanco del santuario y un amuleto dorado.'],
   kitsune: ['狐', 'Los zorros kitsune son los mensajeros de Inari, el dios del arroz y de la buena cosecha. En los santuarios de Inari, como Fushimi Inari en Kioto, hay miles de estatuas de zorros bajo túneles de torii rojos. Se dice que cuanto más sabio es un kitsune, más colas le salen: ¡hasta nueve! Les encanta el tofu frito, por eso el sushi envuelto en tofu se llama inari-zushi.'],
@@ -175,8 +185,8 @@ const PJ_STORY = {
 const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!st) return res(true);
   const o = ovl(`<div class="modal fz-story"><img src="${pjImg(k)}" alt=""><h3>${esc(name || PJ[k])} <span class="jp">${st[0]}</span></h3><p>${esc(st[1])}</p><div class="row"><button class="btn ghost" id="no">↩️ Ver otro</button><button class="btn" id="si">¡Lo elijo! ✨</button></div></div>`);
   try { tone(660, 0, .12, 'sine', .1); tone(990, .1, .2, 'triangle', .08); } catch (e) {}
-  try { if (narraBien()) K.speak && K.speak(st[1], narraLang()); } catch (e) {}
-  const end = (v) => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
+  try { K.VOZ && K.VOZ.callar && K.VOZ.callar(); } catch (e) {} contarRelato(k);
+  const end = (v) => { callarRelato(); try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
 // Siluetas renderizadas contra transparencia real. El blanco del pelo
 // no interviene en el recorte. La ruta nueva evita la antigua caché de iOS.
@@ -6537,14 +6547,14 @@ const fiestaMain = async (P, how, test = null) => {
   if (nw.length) { const k = nw[0]; seen.push(k); K.save && K.save(P.id); sfx.fan(); const o = ovl(`<div class="modal center fz-reveal"><small>¡PERSONAJE SECRETO!</small><div class="fz-rv"><img src="${pjImg(k)}" alt=""></div><h2>${esc(PJ[k])}</h2><p>${esc(P.name)} lo logró: «${esc((PJ_SECRET.find(x => x[0] === k) || [])[2] || '')}». ¡Ya puedes jugar con este personaje!</p><button class="btn wide" id="ok">¡Genial!</button></div>`); await new Promise(r => $('#ok', o).onclick = r); o.remove(); chosen[P.id] = 'pj:' + k; }
   let act0 = 0, tab = 'pj', st3 = null; if (nw.length) rz[P.id] = false;
   const ov = document.createElement('div'); ov.className = 'fz-cs'; document.body.appendChild(ov); document.body.classList.add('pz-on');
-  const close = () => { try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); csCiclo++; CS_PEND.clear(); CS_MEM.clear(); limpiarMapas(); ov.remove(); document.body.classList.remove('pz-on'); }; // al salir se sueltan los personajes guardados (memoria del iPad)
+  const close = () => { callarRelato(); try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); csCiclo++; CS_PEND.clear(); CS_MEM.clear(); limpiarMapas(); ov.remove(); document.body.classList.remove('pz-on'); }; // al salir se sueltan los personajes guardados (memoria del iPad)
   const humans = () => slots.map((s, i) => [s, i]).filter(([s]) => s.kind === 'human');
   const SI = (n, e) => G.FZ_SEL ? G.FZ_SEL.ico(n) : e;
   const SB = (c) => c && c.pj && G.FZ_SEL && G.FZ_SEL.bust ? G.FZ_SEL.bust(c.pj) : img(c); // busto 3D de cabeza y pecho // íconos dibujados (fiesta-sel.js), sin emojis
   const slotLbl = (s, i) => s.kind === 'human' ? (s.dev ? SI('tel', '📱') + ' ' : '') + esc(K.state.profiles[s.pid].name) : s.kind === 'cpu' ? (G.FZ_SEL ? '' : '🤖 ') + 'Compu' : 'Nadie';
   const say = (k) => { const stt = PJ_STORY[k]; const b = $('.fz-cstory', ov); if (!b) return; if (!stt) { b.innerHTML = ''; b.hidden = true; return; } b.hidden = false; b.innerHTML = `<b>${SI('rollo', '📜')} ${esc(PJ[k])} <span class="jp">${stt[0]}</span></b><p>${esc(stt[1])}</p><button class="fz-say2" title="Escuchar">${SI('voz', '🔊')}</button>`;
     G.FZ_SEL?.lectura?.(b);
-    const bt = $('.fz-say2', b); if (!narraBien()) bt.remove(); else bt.onclick = () => { try { K.hush && K.hush(); K.speak && K.speak(stt[1], narraLang()); } catch (e) {} }; };
+    callarRelato(); const bt = $('.fz-say2', b); bt.onclick = () => { if (relatoAud) { callarRelato(); bt.classList.remove('on'); return; } const a = contarRelato(k); if (a) { bt.classList.add('on'); a.addEventListener('fin', () => bt.classList.remove('on')); } }; };
   const pickFx = (c) => { const sg = c.pj && SIG[c.pj]; burstFx($('.fz-cs3d', ov), sg ? sg[1] : '✨'); tone(520, 0, .1, 'sine', .08, 780); tone(780, .08, .18, 'triangle', .07, 1170); tone(1170, .18, .25, 'sine', .05); };
   const opens = (Q) => pjOpen(Q).concat(Object.keys(PJ_OWNER).filter(k => PJ[k] && !pjOpen(Q).includes(k) && (PJ_OWNER[k] === Q.id || !resv(k, Q.id))));
   const takenFor = (Q, u) => { const h = humans().find(([s]) => s.pid !== Q.id && chosen[s.pid] === u); return h ? COLS[h[1]] : null; };

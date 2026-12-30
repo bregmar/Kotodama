@@ -2,8 +2,8 @@
 // Mario 2026-12-20: «más estilo Mario Party, murmurar en su voz algo que simule "yes!", "yeah!", "come on", "oh no!", "mhm"…
 // expresiones compatibles con lo que está pasando, incluido cuando son escogidos ("here we go!", "good choice!")».
 // Cada personaje tiene su propia voz (diseñada con minimax voice-design en fal) y varias tomas por momento, que se
-// eligen al azar sin repetir la anterior. Guion y receta: tools/voces2/ (personajes.py, generar.py).
-// Archivos: snd/voces2/<personaje>/<momento><n>.mp3 (inglés) y snd/voces2-es/… (español). Si se rehacen, cambiar el nombre de la carpeta (voces3…):
+// eligen al azar sin repetir la anterior. Guion: tools/voces2/ (personajes.py); grabación actual: tools/voces3/generar.py.
+// Archivos: snd/voces3/<personaje>/<momento><n>.mp3 (inglés) y snd/voces3-es/… (español). Si se rehacen, cambiar el nombre de la carpeta (voces4…):
 // la caché de media no se borra.
 // Momentos: elige, turno, gana, feliz, pierde, enojo, auch, wow, objeto, goshuin, festeja.
 // Ganchos (fiesta.js): gesto de la cara (userData.mood), festejos (userData.act), turno (turnOf), itemFx,
@@ -11,7 +11,11 @@
 (function () {
   // idioma de las voces: 'en' (como pidió Mario) o 'es' (Mario 2026-12-20: «también en español para quien hable español»).
   // Se elige en la pantalla de rondas de la Fiesta y se guarda en el aparato (localStorage.kVozLang).
-  const DIRS = { en: 'snd/voces2/', es: 'snd/voces2-es/' };
+  // Mario 2026-12-30: «voces originales para cada personaje, con identidad, personalidad y entonación». voces3 = mismas frases
+  // regrabadas con tono, ritmo y emoción propios de cada uno (tools/voces3). En modo natural (por defecto) se oyen tal cual:
+  // sin acelerar, sin curvas de entonación ni filtros de resonancia, y sin murmullos sintetizados. localStorage.kVozNatural='0' vuelve al modo anterior.
+  const DIRS = { en: 'snd/voces3/', es: 'snd/voces3-es/' };
+  const NAT = () => { try { return localStorage.kVozNatural !== '0'; } catch (_) { return true; } };
   const lang = () => { try { return localStorage.kVozLang === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } };
   const PJS = ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu', 'inoshishi', 'zumian', 'samurai', 'geisha', 'grulla', 'fenix', 'kodama', 'buda', 'monje', 'hakuryu'];
   const EV = ['elige', 'turno', 'gana', 'feliz', 'pierde', 'enojo', 'auch', 'wow', 'objeto', 'goshuin', 'festeja'];
@@ -1662,8 +1666,9 @@
   const play = async (k, e, o, token, solicitud) => {
     if (token !== selection || off() || detenido() || (o.vigente && !o.vigente())) return;
     const eco = e === 'gesto';
+    if (NAT() && eco && !o.toma && !o.eco) return; // sin murmullo sintetizado: solo voces grabadas
     let toma = eco ? null : choose(k,e), b, fallos;
-    const local=conTimbre(k) && typeof ac()?.createBuffer==='function';
+    const local=!NAT() && conTimbre(k) && typeof ac()?.createBuffer==='function';
     // Al saltar, en un saludo y al aparecer el zorro, una conexión
     // lenta no puede decidir el instante de la exclamación.
     const breve=e==='hup' || e==='visita' || k==='zorro';
@@ -1714,18 +1719,18 @@
     }
     const src = a.createBufferSource(), g = a.createGain();
     src.buffer = b;
-    const saludo = k === 'zorro' && e === 'entrada' && take === 1;
+    const saludo = !NAT() && k === 'zorro' && e === 'entrada' && take === 1;
     const env = envelope(b), offset = env.inicio;
     const len = (saludo ? Math.min(.68, b.duration) : env.fin) - offset;
     if (len <= ATTACK + RELEASE) return;
     const evento=o.toma ? o.evento || (o.responde?'pierde':'feliz') : e==='visita'&&o.responde ? 'respuesta' : e;
-    const inflexion = suplente || (eco && !o.toma) ? {end:start+len, paso:len, valores:[1,1], puntos:[0,len]}
+    const inflexion = NAT() || suplente || (eco && !o.toma) ? {end:start+len, paso:len, valores:[1,1], puntos:[0,len]}
       : entonar(src, start, len, k, evento, o.rate, env);
     const { end } = inflexion;
     let paneo;
     try { paneo = situar(a,k,e); } catch (_) { /* Salida mono en WebKit antiguo. */ }
     let color;
-    try { if (!suplente && (!eco || o.toma)) color = resonancia(a,src,k,env,offset,inflexion,start); }
+    try { if (!NAT() && !suplente && (!eco || o.toma)) color = resonancia(a,src,k,env,offset,inflexion,start); }
     catch (_) { /* WebKit sin automatización disponible. */ }
     (color?.salida || src).connect(g).connect(paneo || a.destination);
     if (paneo) paneo.connect(a.destination);

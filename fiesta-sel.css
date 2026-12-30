@@ -377,3 +377,6 @@ body:has(.fz-cs-sl[data-gp]) .fz-cs .fz-cs3d::after{content:"↻ Gira con el ded
   .fz-cs.fz-faroles:has(.fz-gph[data-pad="ns"]) .fz-leer::after{content:"Stick R"}
   .fz-cs.fz-faroles:has(.fz-gph[data-pad="gen"]) .fz-leer::after{content:"12"}
 }
+/* «Escuchar» mientras suena la historia grabada */
+.fz-cs .fz-say2.on{background:linear-gradient(180deg,#ffe9a8,#f0a21a);box-shadow:0 0 0 3px #fff8,0 3px 0 #a8650c;animation:fzSayOn 1s ease-in-out infinite}
+@keyframes fzSayOn{50%{transform:scale(1.08)}}
