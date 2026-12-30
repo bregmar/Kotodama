@@ -15,10 +15,22 @@ final class Bitacora { // se lee desde la Mac con devicectl
   static func di(_ s: String) { NSLog("KTV %@", s); q.async { t += s + "\n"; if t.utf8.count > 200_000 { t = String(t.suffix(100_000)) }; try? t.write(to: url, atomically: true, encoding: .utf8) } }
 }
 
+/// Calidad automática. Solo baja si de verdad se pierden cuadros y la gráfica (o el juego) es la causa; los menús no cambian.
+/// 0 completa · 1 sombras cada dos cuadros · 2 además la escena al 85 % · 3 escena al 70 %, sombras cada tres y sin desenfoque de fondo.
+final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, tarde = 0, sg = 0.0, ng = 0, sj = 0.0, mal = 0, bien = 0, subio = -1e9; var extra = 0.0
+  var escala: Double { [1, 1, 0.85, 0.7][nivel] }; var sombras: Int { [1, 2, 2, 3][nivel] }; var fondo: Bool { nivel < 3 }
+  func grafica(_ s: Double) { sg += s + extra; ng += 1 }
+  /// Un cuadro: lo que tardó en llegar y lo que gastó el juego. Decide una vez por segundo; si al recuperar calidad vuelve a fallar, ya no insiste.
+  func cuadro(_ dt: Double, _ js: Double, _ ya: Double) { if dt > 0.25 { n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; return }; n += 1; sj += js; if dt > 0.02 || extra > 0 { tarde += 1 }; if n < 60 { return }
+    let g = ng > 0 ? sg / Double(ng) : 0, j = sj / 60, pierde = tarde > 6; n = 0; tarde = 0; sg = 0; ng = 0; sj = 0; if fija { return }
+    let falta = pierde && g > 0.010 ? 3 : pierde && j > 0.012 ? 1 : 0; if nivel < falta { mal += 1; bien = 0 } else { mal = 0; bien = !pierde && g < 0.007 && j < 0.010 ? bien + 1 : 0 }
+    if mal >= 3 { nivel += 1; if ya - subio < 60 { piso = nivel }; mal = 0; bien = 0; di(g, j) } else if bien >= 30, nivel > piso { nivel -= 1; bien = 0; subio = ya; di(g, j) } }
+  private func di(_ g: Double, _ j: Double) { Bitacora.di(String(format: "calidad %d (gráfica %.1f ms, juego %.1f ms)", nivel, g * 1000, j * 1000)) } }
+
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
   let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras = 4, aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
-  var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
+  let calidad = Calidad(); var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
   override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
   /// Una superficie por lienzo 3D: su capa y su imagen en alta gama.
@@ -33,9 +45,9 @@ final class Pintor: NSObject {
     #if targetEnvironment(simulator)
     if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
     #endif
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 }; if P.isEmpty { return }; sem.wait(); guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
-    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; guard let d = s.capa.nextDrawable() else { continue }; s.aca.talla(d.texture.width, d.texture.height, muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
-    b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 }; if P.isEmpty { return }; sem.wait(); guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
+    for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0; guard let d = s.capa.nextDrawable() else { continue }; let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
+    b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
   /// Texturas ASTC en archivos KTX.
   func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? { d.withUnsafeBytes { p in func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }; let w = u(36), h = u(40), n = max(1, u(56)), g = u(28), k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
     let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1); q.mipmapLevelCount = n; guard let t = dev.makeTexture(descriptor: q) else { return nil }; var o = 64 + u(60)
@@ -50,6 +62,7 @@ final class Pantalla: UIViewController {
     let e = view.bounds.width / Vista.w, q = z.pagina, r = view.traitCollection.displayScale; Pincelada.K = min(2.25, e * max(1, r)); q.escala3D = min(1.5, e * max(1, r)); q.crea3D = { [unowned pintor] in pintor.capa($0) }; pintor.sups = [:]; q.lienzo.anchorPoint = .zero; q.lienzo.bounds = CGRect(x: 0, y: 0, width: Vista.w, height: Vista.h); q.lienzo.position = .zero; q.lienzo.transform = CATransform3DMakeScale(e, e, 1); view.layer.addSublayer(q.lienzo)
     #if targetEnvironment(simulator)
     if let i = a.firstIndex(of: "--volcado"), i + 1 < a.count { for (k, t) in a[i + 1].split(separator: ",").enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + (Double(t) ?? 5)) { z.vuelcaPagina(k + 1) } } }
+    if let i = a.firstIndex(of: "--calidad"), i + 1 < a.count { pintor.calidad.nivel = min(3, max(0, Int(a[i + 1]) ?? 0)); pintor.calidad.fija = true }; if let i = a.firstIndex(of: "--lenta"), i + 1 < a.count { pintor.calidad.extra = (Double(a[i + 1]) ?? 0) / 1000 }
     if let i = a.firstIndex(of: "--rapido"), i + 1 < a.count { pintor.rapido = Int(a[i + 1]) ?? 1 }
     for (i, x) in a.enumerated() where x == "--js" && i + 2 < a.count { let c = a[i + 2]; DispatchQueue.main.asyncAfter(deadline: .now() + (Double(a[i + 1]) ?? 5)) { let r = z.js.evaluateScript(c); Bitacora.di("js: \(r?.toString().prefix(3000) ?? "")") } }
     #endif

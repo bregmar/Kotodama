@@ -1,6 +1,6 @@
 """Corre un minijuego en la web y guarda fotos. Uso: compara.py carpeta_del_juego carpeta_de_salida juego jugadores segundos,segundos"""
 import http.server, json, os, subprocess, sys, tempfile, threading, time
-juego, sal = map(os.path.abspath, sys.argv[1:3]); Q = json.dumps({'juego': sys.argv[3], 'n': int(sys.argv[4]), 't': [float(x) for x in sys.argv[5].split(',')]}).encode(); os.makedirs(sal, exist_ok=True); aqui = os.path.dirname(os.path.abspath(__file__)); fin = threading.Event()
+juego, sal = map(os.path.abspath, sys.argv[1:3]); Q = json.dumps({'juego': sys.argv[3], 'n': int(sys.argv[4]), 'bi': int(os.environ.get('BI', 0)), 't': [float(x) for x in sys.argv[5].split(',')]}).encode(); os.makedirs(sal, exist_ok=True); aqui = os.path.dirname(os.path.abspath(__file__)); fin = threading.Event()
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=juego, **k)
     def do_POST(s):
