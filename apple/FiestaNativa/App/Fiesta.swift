@@ -67,7 +67,8 @@ final class Pantalla: UIViewController {
     if let i = a.firstIndex(of: "--rapido"), i + 1 < a.count { pintor.rapido = Int(a[i + 1]) ?? 1 }
     for (i, x) in a.enumerated() where x == "--js" && i + 2 < a.count { let c = a[i + 2]; DispatchQueue.main.asyncAfter(deadline: .now() + (Double(a[i + 1]) ?? 5)) { let r = z.js.evaluateScript(c); Bitacora.di("js: \(r?.toString().prefix(3000) ?? "")") } }
     #endif
-    z.js.evaluateScript("abre({tablero:\(a.contains("--auto")),auto:\(a.contains("--auto"))})"); if pintor.reloj == nil { pintor.corre() } }
+    let donde = a.firstIndex(of: "--tablero").flatMap { $0 + 1 < a.count ? Int(a[$0 + 1]) : nil } ?? 0
+    z.js.evaluateScript("abre({tablero:\(a.contains("--auto")),auto:\(a.contains("--auto")),donde:\(donde)})"); if pintor.reloj == nil { pintor.corre() } }
   func boton(_ p: Set<UIPress>, _ on: Bool) -> Bool { var mio = false; for x in p { let k: Int; switch x.type { case .upArrow: k = 12; case .downArrow: k = 13; case .leftArrow: k = 14; case .rightArrow: k = 15; case .select: k = 0; case .playPause: k = 9; case .menu: if pintor.motor?.enInicio == true { return false }; k = 1; default: continue }; mio = true; mandos.tecla(k, on) }; return mio }
   override func pressesBegan(_ p: Set<UIPress>, with e: UIPressesEvent?) { if !boton(p, true) { super.pressesBegan(p, with: e) } }
   override func pressesEnded(_ p: Set<UIPress>, with e: UIPressesEvent?) { if !boton(p, false) { super.pressesEnded(p, with: e) } }
