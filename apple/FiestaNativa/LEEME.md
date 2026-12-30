@@ -89,3 +89,5 @@ Sin JIT (así corre en el Apple TV), JavaScriptCore tira el código de una funci
 ## Memoria
 
 Una partida abandonada en un minijuego quedaba viva entera (unos 100 MB). La sostenían las teclas puestas en la ventana, el conteo, la cámara, `FZ_RITMO` y la última vista del motor. `suelta()` en `tele.js` las quita al salir y `nBasura` recoge. Tras 12 minijuegos seguidos: de 1,848 a 344 MB en el simulador.
+
+Durante la partida, `PUESTAS` solo guarda las teclas que siguen puestas: si conservara las que el juego ya quitó, cada minijuego jugado se quedaría entero (unos 30 MB). `Lienzo.aligera` suelta la copia descomprimida de las fotos grandes, que se vuelven a leer del archivo si hacen falta.
