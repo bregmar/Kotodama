@@ -6332,8 +6332,8 @@ const csStage = (host) => {
     // Mario 2026-12-29: al ir eligiendo, la voz «hablaba como loro». Al pasar por un personaje solo murmura algo corto
     // (y como mucho una vez cada 1.8 s entre todos); «Good choice!» / «¡Buena elección!» solo al confirmarlo.
     if (K.VOZ && u.pj) { const ahora = performance.now();
-      if (confirm) K.VOZ.say(u.pj, 'elige', { cut: true });
-      else if (ahora - holaAt > 1800) { holaAt = ahora; K.VOZ.say(u.pj, 'visita', { cut: true }); } }
+      if (confirm) { callarRelato(); K.VOZ.say(u.pj, 'elige', { cut: true }); }
+      else if (ahora - holaAt > 1800) { holaAt = ahora; const m = cur; K.VOZ.say(u.pj, 'visita', { cut: true, vigente: () => cur === m }); } }
     if (confirm && retrato && !reduce) victoria = performance.now();
     firma = PX?.firma ? performance.now() : null;
     if (firma != null && (u.pj === 'neko' || u.pj === 'inoshishi') && !confirm) {
@@ -6478,6 +6478,7 @@ const csStage = (host) => {
         m.position.set(0,.22,-.02);
         m.userData.snap(1 / 60);
       }
+      if (K.VOZ && c && c.pj) K.VOZ.pre(c.pj); // tomas listas para que el saludo suene a tiempo
       greetAt = performance.now() + 300; return m; },
     act: n => n === 'cheer' ? greet(n, true) : cur && act(cur, n, 3),
     // La cortinilla antes tapaba el gesto en su primer cuadro. Bloquear sólo
