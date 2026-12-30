@@ -50,8 +50,11 @@ def grupo(ident):
              'attributes': {'email': correo, 'firstName': dueno['firstName'], 'lastName': dueno['lastName']},
              'relationships': {'betaGroups': {'data': [{'type': 'betaGroups', 'id': g['id']}]}}}})
         print('Dueño de la cuenta agregado como probador.')
-    for b in pide(f'builds?filter[app]={a}&sort=-uploadedDate&limit=5&include=buildBetaDetail')['data']:
-        print('Versión', b['attributes']['version'], b['attributes']['processingState'])
+    r = pide(f'builds?filter[app]={a}&sort=-uploadedDate&limit=5&include=buildBetaDetail')
+    detalle = {x['id']: x['attributes'].get('internalBuildState') for x in r.get('included') or []}
+    for b in r['data']:
+        d = (b['relationships']['buildBetaDetail'].get('data') or {}).get('id')
+        print('Versión', b['attributes']['version'], b['attributes']['processingState'], detalle.get(d))
     # Las subidas que Apple rechaza no salen como versión: aquí se ve el motivo.
     for s in pide(f'apps/{a}/buildUploads?limit=5')['data']:
         at = s['attributes']
