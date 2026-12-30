@@ -2,10 +2,10 @@
 import Foundation
 import QuartzCore
 
-final class Tapado { var ocultas: [ObjectIdentifier: (CALayer, Bool)] = [:], vistas: [ObjectIdentifier: (ObjectIdentifier, Bool)] = [:], visto = 0.0
+final class Tapado { var ocultas: [ObjectIdentifier: (CALayer, Bool)] = [:], vistas: [ObjectIdentifier: (ObjectIdentifier, Bool, Int)] = [:], visto = 0.0
   /// Una imagen es opaca si ningún punto de su reducción a 24x24 deja ver lo de atrás.
-  func opaca(_ l: CALayer) -> Bool { if let b = l.backgroundColor, b.alpha > 0.999, l.cornerRadius < 1 { return true }; guard let q = l.contents, CFGetTypeID(q as CFTypeRef) == CGImage.typeID else { return false }; let i = q as! CGImage, a = ObjectIdentifier(l), b = ObjectIdentifier(i); if let v = vistas[a], v.0 == b { return v.1 }; if vistas.count > 80 { vistas = [:] }
-    var r = [UInt8](repeating: 0, count: 24 * 24 * 4); r.withUnsafeMutableBytes { p in let c = CGContext(data: p.baseAddress, width: 24, height: 24, bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; c.interpolationQuality = .medium; c.draw(i, in: CGRect(x: 0, y: 0, width: 24, height: 24)) }; let v = !stride(from: 3, to: r.count, by: 4).contains { r[$0] < 254 }; vistas[a] = (b, v); return v }
+  func opaca(_ l: CALayer) -> Bool { if let b = l.backgroundColor, b.alpha > 0.999, l.cornerRadius < 1 { return true }; guard let q = l.contents, CFGetTypeID(q as CFTypeRef) == CGImage.typeID else { return false }; let i = q as! CGImage, a = ObjectIdentifier(l), b = ObjectIdentifier(i); if let v = vistas[a], v.0 == b, v.2 == i.width << 16 | i.height { return v.1 }; if vistas.count > 80 { vistas = [:] }
+    var r = [UInt8](repeating: 0, count: 24 * 24 * 4); r.withUnsafeMutableBytes { p in let c = CGContext(data: p.baseAddress, width: 24, height: 24, bitsPerComponent: 8, bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; c.interpolationQuality = .medium; c.draw(i, in: CGRect(x: 0, y: 0, width: 24, height: 24)) }; let v = !stride(from: 3, to: r.count, by: 4).contains { r[$0] < 254 }; vistas[a] = (b, v, i.width << 16 | i.height); return v }
   func plana(_ m: CATransform3D) -> Bool { let a: CGFloat = abs(m.m12) + abs(m.m21), b: CGFloat = abs(m.m13) + abs(m.m23), c: CGFloat = abs(m.m34); return a + b + c < 1e-6 }
   func quieta(_ l: CALayer) -> Bool { let p = l.presentation() ?? l; if min(p.opacity, l.opacity) < 0.999 || l.mask != nil || l.compositingFilter != nil { return false }; return plana(l.transform) && plana(p.transform) }
   static func oculta(_ l: CALayer) -> Bool { var p: CALayer? = l; while let q = p { if q.isHidden { return true }; p = q.superlayer }; return false }

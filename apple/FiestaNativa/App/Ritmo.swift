@@ -1,0 +1,16 @@
+// Ritmo: lo que gastó cada cuadro del último minuto, por pantalla. Se ve en la pausa; no sale del aparato.
+import QuartzCore
+
+final class Ritmo { static let uno = Ritmo(); static let partes = ["entre cuadros", "todo", "reglas", "matrices", "lista", "resto js", "huesos", "envío", "estilo", "cajas", "pintura", "metal", "espera"]
+  static let nombres = ["Menú", "Tablero", "Caminando", "Ruleta", "Ruleta del Destino", "Minijuego", "Ventana"]
+  let N = 3700, P = Ritmo.partes.count; private var v: [Float], n = 0; var ya = [Double](repeating: 0, count: Ritmo.partes.count), pant = 0, saltos = 0
+  init() { v = [Float](repeating: 0, count: N * (P + 2)) }
+  /// Guarda el cuadro que acaba de terminar.
+  func cierra(_ t: Double, _ dt: Double) { if dt > 60 { return }; let b = (n % N) * (P + 2); ya[0] = dt; for k in 0..<P { v[b + k] = Float(ya[k] * 1000) }; v[b + P] = Float(pant); v[b + P + 1] = Float(t - arranque); n += 1 }
+  private func filas(_ seg: Double) -> [Int] { let d = Float(CACurrentMediaTime() - arranque - seg); return (max(0, n - N)..<n).map { ($0 % N) * (P + 2) }.filter { v[$0 + P + 1] >= d } }
+  private func corte(_ x: [Float], _ q: Double) -> Float { x.isEmpty ? 0 : x[min(x.count - 1, Int(Double(x.count) * q))] }
+  /// Para la pausa: cuadros por segundo y peor cuadro de cada pantalla en el último minuto.
+  func linea(_ en: Bool) -> String { let F = filas(60); return [([1, 2], en ? "Board" : "Tablero"), ([3, 4], en ? "Wheel" : "Ruleta"), ([5], en ? "Minigame" : "Minijuego")].compactMap { (c, t) in let x = F.filter { c.contains(Int(v[$0 + P])) }.map { v[$0] }; return x.count < 20 ? nil : (x.max() ?? 0) < 1000 ? String(format: "%@ %.0f fps · %.0f ms", t, 1000 * Float(x.count) / max(1, x.reduce(0, +)), x.max() ?? 0) : String(format: "%@ %.0f fps · %.1f s", t, 1000 * Float(x.count) / max(1, x.reduce(0, +)), (x.max() ?? 0) / 1000) }.joined(separator: "   |   ") }
+  /// Para medir: mediana, 95 % y peor de cada parte.
+  func tabla(_ seg: Double) -> [String] { let F = filas(seg); return Ritmo.nombres.indices.flatMap { p -> [String] in let G = F.filter { Int(v[$0 + P]) == p }; if G.count < 10 { return [] }; return ["ritmo \(Ritmo.nombres[p]) (\(G.count) cuadros, \(G.filter { v[$0] > 20 }.count) tarde) " + (0..<P).map { k in let x = G.map { v[$0 + k] }.sorted(); return String(format: "%@ %.1f/%.1f/%.0f", Ritmo.partes[k], corte(x, 0.5), corte(x, 0.95), x.last!) }.joined(separator: " · ")] } }
+}

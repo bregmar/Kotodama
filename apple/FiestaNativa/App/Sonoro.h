@@ -6,6 +6,7 @@ extern "C" {
 enum { SN_SALIDA, SN_GANANCIA, SN_FUENTE, SN_OSC, SN_FILTRO, SN_PANEO, SN_PANEO3D, SN_ECO, SN_CURVA, SN_COMPRESOR };
 void sn_inicia(double rate);
 double sn_tiempo(void);
+float sn_nivel(void); // volumen medio de la salida en el último segundo
 int sn_nodo(int tipo);
 void sn_suelta(int nodo);
 void sn_une(int a, int b, int param);      // param < 0: entrada de audio

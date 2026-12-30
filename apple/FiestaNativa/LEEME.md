@@ -101,3 +101,11 @@ Sin JIT (así corre en el Apple TV), JavaScriptCore tira el código de una funci
 Una partida abandonada en un minijuego quedaba viva entera (unos 100 MB). La sostenían las teclas puestas en la ventana, el conteo, la cámara, `FZ_RITMO` y la última vista del motor. `suelta()` en `tele.js` las quita al salir y `nBasura` recoge. Tras 12 minijuegos seguidos: de 1,848 a 344 MB en el simulador.
 
 Durante la partida, `PUESTAS` solo guarda las teclas que siguen puestas: si conservara las que el juego ya quitó, cada minijuego jugado se quedaría entero (unos 30 MB). `Lienzo.aligera` suelta la copia descomprimida de las fotos grandes, que se vuelven a leer del archivo si hacen falta.
+
+## Fluidez
+
+- **Sombreadores ya compilados.** `App/Traducidos.metal` y `App/Traducidos.swift` los escribe `Exportar/sombras.sh`: son los sombreadores del juego ya traducidos y la lista de tubos que usa. `App/Sombras.swift` los arma en otro hilo al abrir la app. Antes se traducían y compilaban en plena partida, y cada uno detenía la imagen entre 70 y 150 ms. Para renovarlos: jugar en el simulador (guarda en `Caches/sombras` solo los que falten) y correr `Exportar/sombras.sh carpeta` con esos archivos y los anteriores. Si falta uno, el juego funciona igual: lo compila en el momento.
+- **Ruletas.** Cuando solo cambia dónde va una pieza o cuánto se ve, `Pagina.soloCorre` mueve su capa sin rehacer estilo ni acomodo. `ensaya` (tele.js) dibuja las dos ruletas una vez detrás del tren de carga.
+- **Paso parejo.** Si una pantalla no llega a 60 cuadros por segundo, `Cadencia` baja a 30 constantes y vuelve a 60 cuando hay margen.
+- **Medir.** `App/Ritmo.swift` guarda lo que gastó cada cuadro del último minuto. En la pausa sale una línea con los cuadros por segundo y el cuadro más largo de cada pantalla. No sale del aparato.
+- **Cambios al juego.** `Exportar/fluidez.py`; la página publicada no cambia.

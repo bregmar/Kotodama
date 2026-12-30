@@ -163,6 +163,7 @@
 .kfj-tv #kmdpz .kmd-acciones{gap:12px}
 .kfj-tv #kmdpz .kmd-b{font-size:27px;min-height:66px;border-radius:20px}
 .kfj-tv #kmdpz .kmd-ronda{font-size:24px}.kfj-tv #kmdpz .kmd-ahorro{font-size:20px}.kfj-tv #kmdpz .kmd-lugar{font-size:34px}
+.kfj-tv #kmdpz .kmd-ritmo{font-size:15px;font-weight:600;opacity:.62;letter-spacing:.2px}
 .kfj-tv #kmdpz .kmd-b.on{outline:6px solid #fff;outline-offset:2px;box-shadow:0 0 0 10px #ff9d1f}
 .kfj-tv #kmdpz .kmd-help{font-size:22px;margin:14px 0 0}.kfj-tv #kmdpz .kmd-pads{display:none}
 .kfj-tv .fz-mp:not(.fz-mp-cine) :is(.fz-mp-player,.fz-mp-consejo){display:none!important}

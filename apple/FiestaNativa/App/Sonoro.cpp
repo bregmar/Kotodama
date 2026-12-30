@@ -28,7 +28,7 @@ struct Nodo { int id, tipo; Par par[5]; int np = 0; std::vector<Tramo> sal; std:
   int onda = 0; bool rep = false; double vIni = 0, vFin = 0, ref = 1, cae = 1; bool norma = true; PBufer buf; double t0 = INF, t1 = INF, pos = 0, resta = INF; bool sono = false, fin = false; double fase = 0; double z[4] = {0, 0, 0, 0}; std::vector<float> curva; std::unique_ptr<Eco> eco; float env = 0; };
 struct Orden { int op, a, b, c; double x, y, z; std::shared_ptr<void> p; };
 Nodo *tabla[MAXN]; std::vector<int> libres; int tope = 1; std::mutex cerrojo; std::vector<Orden> cartas, leidas; std::vector<PBufer> bufs(1); std::vector<int> bufLibres; std::vector<Nodo *> fuentes, activos, basura;
-int anillo[8192]; std::atomic<unsigned> rIn{0}, rOut{0}; std::atomic<int> nAct{0};
+int anillo[8192]; std::atomic<unsigned> rIn{0}, rOut{0}; std::atomic<int> nAct{0}; std::atomic<float> nivel{0}; double suma = 0; int cuantos = 0;
 void manda(Orden o) { std::lock_guard<std::mutex> g(cerrojo); cartas.push_back(std::move(o)); }
 void quita(std::vector<Nodo *> &v, Nodo *n) { auto i = std::find(v.begin(), v.end(), n); if (i != v.end()) v.erase(i); }
 void activa(Nodo *n) { if (n->act) return; n->act = true; n->callado = 0; activos.push_back(n); for (auto &t : n->sal) { if (t.p >= 0) t.n->par[t.p].mod.push_back(n); else { t.n->ent.push_back(n); activa(t.n); } } }
@@ -77,7 +77,7 @@ void cumple(Orden &o) { Nodo *n = o.a > 0 && o.a < MAXN ? tabla[o.a] : nullptr; 
     case 7: n->buf = std::static_pointer_cast<Bufer>(o.p); if (n->tipo == SN_ECO) prepara(n); break;
     case 8: n->curva = *std::static_pointer_cast<std::vector<float>>(o.p); break;
     case 9: n->suelto = true; basura.push_back(n); break; } }
-void bloque(float *l, float *d) { if (cerrojo.try_lock()) { leidas.swap(cartas); cerrojo.unlock(); for (auto &o : leidas) cumple(o); leidas.clear(); } long long s = cuadros.load(); Nodo *m = tabla[1]; rinde(m, s); memcpy(l, m->L, B * 4); memcpy(d, m->D, B * 4);
+void bloque(float *l, float *d) { if (cerrojo.try_lock()) { leidas.swap(cartas); cerrojo.unlock(); for (auto &o : leidas) cumple(o); leidas.clear(); } long long s = cuadros.load(); Nodo *m = tabla[1]; rinde(m, s); memcpy(l, m->L, B * 4); memcpy(d, m->D, B * 4); { float q = 0; vDSP_svesq(l, 1, &q, B); suma += q; if (++cuantos >= 375) { nivel.store((float)std::sqrt(suma / (cuantos * (double)B))); suma = 0; cuantos = 0; } }
   for (size_t i = fuentes.size(); i-- > 0;) { Nodo *n = fuentes[i]; if (n->sello != s && n->t0 <= s / R && (n->t1 <= s / R || (n->tipo == SN_FUENTE && !n->rep && n->buf && (s / R - n->t0) > n->buf->n / n->buf->rate * 4 + 1))) acaba(n); if (n->fin) { fuentes.erase(fuentes.begin() + i); duerme(n); n->buf = nullptr; } }
   for (size_t i = activos.size(); i-- > 0;) { if (i >= activos.size()) continue; Nodo *n = activos[i]; if (n->tipo <= SN_SALIDA || n->tipo == SN_FUENTE || n->tipo == SN_OSC) continue; if (!n->ent.empty()) { n->callado = 0; continue; } n->callado += B / R; double cola = n->tipo == SN_ECO && n->buf ? n->buf->n / n->buf->rate + .05 : n->tipo == SN_FILTRO ? .15 : n->tipo == SN_COMPRESOR ? .3 : 0; if (n->callado > cola) duerme(n); }
   if ((s / B) % 40 == 0 && !basura.empty() && cerrojo.try_lock()) { for (int k = 1; k < tope; k++) if (Nodo *q = tabla[k]) for (auto &t : q->sal) t.n->usado = true; size_t m = 0; for (Nodo *n : basura) { if (n->act || (n->t0 < INF && !n->fin) || n->usado) { n->usado = false; basura[m++] = n; } else { tabla[n->id] = nullptr; libres.push_back(n->id); delete n; } } basura.resize(m); for (int k = 1; k < tope; k++) if (tabla[k]) tabla[k]->usado = false; cerrojo.unlock(); }
@@ -85,6 +85,7 @@ void bloque(float *l, float *d) { if (cerrojo.try_lock()) { leidas.swap(cartas);
 }
 extern "C" {
 void sn_inicia(double r) { std::lock_guard<std::mutex> g(cerrojo); R = r; if (!tabla[1]) { auto *n = new Nodo; n->id = 1; n->tipo = SN_SALIDA; n->act = true; tabla[1] = n; tope = 2; } }
+float sn_nivel(void) { return nivel.load(); }
 double sn_tiempo(void) { return cuadros.load() / R; }
 int sn_nodo(int k) { auto *n = new Nodo; n->tipo = k; static const float D[10][5] = {{0}, {1}, {1, 0}, {440, 0}, {350, 1, 0, 0}, {0}, {0, 0, 0}, {0}, {0}, {-24, 30, 12, .003f, .25f}}; for (int i = 0; i < 5; i++) { n->par[i].v0 = D[k][i]; n->par[i].ya = D[k][i]; } if (k == SN_GANANCIA || k == SN_PANEO) n->np = 1; std::lock_guard<std::mutex> g(cerrojo); int i; if (!libres.empty()) { i = libres.back(); libres.pop_back(); } else if (tope < MAXN) i = tope++; else { delete n; return 0; } n->id = i; tabla[i] = n; return i; }
 void sn_suelta(int n) { manda({9, n, 0, 0, 0, 0, 0, nullptr}); }
