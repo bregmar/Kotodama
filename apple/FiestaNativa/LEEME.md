@@ -68,6 +68,12 @@ La app anota velocidad y errores en `Library/Caches/medidas.txt`, dentro de sus 
 
 Para buscar qué pesa en un aparato sin volver a firmar, `Exportar/ajusta.sh <aparato|simulador> '<json>'` cambia estos ajustes con la app abierta: `nivel` (0 a 3), `escala`, `muestras` (al abrir), `sombras`, `escena`, `efectos`, `interfaz`, `medir` (tiempo de gráfica por pasada) y `capas` (inventario de los menús). Con `{}` vuelve a lo normal.
 
+La página dibuja como mucho 8 ms de imágenes nuevas por cuadro (`Pagina.tope`) y deja el resto para el siguiente. Todo cuadro de más de 50 ms queda en el registro como `tirón`, con lo que gastó cada parte.
+
+## Fotos de la lista de minijuegos
+
+`Exportar/fotos.swift` saca una foto del final de cada video de `img/fiesta/clips`. Los juegos sin video usan las de `Exportar/fotos/`.
+
 ## Fondos ya pintados
 
 `Exportar/fondos.sh` recorre menús, explicaciones y partidas en el simulador y guarda en `Datos/juego/fondos` los fondos que tardan en pintarse (unos 60 MB). Después hay que compilar otra vez. Si cambia el CSS o el pintor, el fondo guardado deja de coincidir y se pinta en el momento: la app sigue igual, solo más lenta la primera vez.
