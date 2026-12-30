@@ -35,10 +35,14 @@
 .kfj-tv #fztx,.kfj-tv .fz-el .fz-el-bk,.kfj-tv .fz-cs .fz-cs-x{position:absolute!important;left:-400px!important;top:0;width:60px!important;height:40px}
 .kfj-tv .fz-test-tabs{flex:none;gap:14px}
 .kfj-tv .fz-test-tabs button{flex:1;min-height:56px;font-size:24px;border-radius:20px}.kfj-tv .fz-test-tabs button i{font-size:20px}
-.kfj-tv .fz-test-l{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:12px;align-content:start}
-.kfj-tv .fz-test-c{align-items:center;min-height:106px;border-radius:24px;padding:10px 14px;gap:14px}
-.kfj-tv .fz-test-c>b{flex:0 0 64px;width:64px;height:64px;font-size:52px}
-.kfj-tv .fz-test-c strong{font-size:25px;line-height:1.05}.kfj-tv .fz-test-c em{font-size:18px}
+.kfj-tv .fz-test-l{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 20px;padding:16px 18px 30px;margin:0 -18px;align-content:start}
+.kfj-tv .fz-test-c{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-height:0;padding:7px;border-radius:24px;border-bottom-width:5px}
+.kfj-tv .fz-test-c>b{flex:none;width:100%;height:131px;padding:0;border-radius:18px;overflow:hidden;background:#241a4d}
+.kfj-tv .fz-test-c>b img{display:block;width:100%;height:100%;object-fit:cover}
+.kfj-tv .fz-test-c>span{display:flex;align-items:center;justify-content:center;height:56px;padding:0 6px;text-align:center}
+.kfj-tv .fz-test-c strong{font-size:24px;line-height:1.05}
+.kfj-tv .fz-test-c em{position:absolute;left:15px;top:15px;padding:3px 13px 4px;border-radius:14px;background:#1d9a63;color:#fff;font-size:18px;line-height:1.2;letter-spacing:.02em;text-transform:none}
+.kfj-tv .fz-test-c.te em{background:#2b63d9}.kfj-tv .fz-test-c.td em{background:#d92d54}.kfj-tv .fz-test-c.ts em{background:#b36a00}
 .kfj-tv .fz-test-c small{display:none}
 #tvdet{position:fixed;right:53px;bottom:24px;width:760px;height:62px;z-index:2147482000;display:flex;align-items:center;justify-content:flex-end;text-align:right;color:#fff;font:700 20px/1.2 'Baloo 2',system-ui,sans-serif;pointer-events:none;text-shadow:0 2px 0 #150a2c}
 #tvdet[hidden]{display:none}
@@ -216,3 +220,15 @@
 .kfj-tv .ar-ov.tn-shop .fz-it{padding:5px 4px}
 /* Nido: la línea de ayuda deja sitio al símbolo del mando sobre el primer huevo */
 .kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns:has(svg){margin-top:26px!important}
+
+/* Minijuegos: el aviso del juego no queda debajo de los retratos de la mesa. */
+.kfj-tv .eco-titulo{top:auto;bottom:12px;font-size:26px}
+.kfj-tv .eco-yo{max-width:44%}
+.kfj-tv .fpt-titulo{top:74px;font-size:26px}
+/* Salón de arcade: letras de tele y la guía a todo lo ancho. */
+.kfj-tv .fxa{font-size:21px;padding:16px 40px 20px}
+.kfj-tv .fxa-cuerpo{width:100%;max-width:1200px;gap:10px}
+.kfj-tv .fxa h2{font-size:38px}
+.kfj-tv .fxa-texto{gap:2px;line-height:1.2}.kfj-tv .fxa-texto b{font-size:25px}.kfj-tv .fxa-texto span{font-size:22px}
+.kfj-tv .fxa button.fxa-entrar{font-size:26px;min-height:62px;padding:8px 40px}
+.kfj-tv .fxa button.fxa-ritmo{font-size:20px}

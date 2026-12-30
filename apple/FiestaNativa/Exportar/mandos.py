@@ -72,6 +72,34 @@ EN = {
  "apuesta": "betting",
  "apostó": "bet",
  "§ min hoy": "§ min today",
+ "min hoy": "min today",
+ "Fiesta Japan": "Fiesta Japan",
+ "¡Oh!": "Oh!",
+ "Palanca y pulsa": "Stick and press",
+ "lados del aro": "sides of the ring",
+ "¡Roa!": "Roar!",
+ "¡Gong!": "Gong!",
+ "¡GONG!": "GONG!",
+ "¡Ari!": "Ari!",
+ "¡Wasshoi!": "Wasshoi!",
+ "¡Extra!": "Extra!",
+ "¡Men!": "Men!",
+ "¡Oni!": "Oni!",
+ "¡Go-shoot!": "Go-shoot!",
+ "¡Mrr!": "Mrr!",
+ "¡Grr!": "Grr!",
+ "¡Craa!": "Craa!",
+ "¡Eep!": "Eep!",
+ "¡Daruma!": "Daruma!",
+ "¡Ding!": "Ding!",
+ "¡Don, don!": "Don, don!",
+ "¡Arigatō!": "Arigatō!",
+ "¡Splash!": "Splash!",
+ "¡Jop!": "Hup!",
+ "¡Uff!": "Phew!",
+ "¡Dosu!": "Dosu!",
+ "¡Olé!": "Olé!",
+ "Pulsa el centro": "Press the center",
  "§ a unos §": "§ in about §",
  "Templo a unos §": "Temple in about §",
  "Avanza con": "Go with",
@@ -107,6 +135,8 @@ EN = {
  "Corta la fruta o pulsa": "Slice the fruit or press",
  "Pulsa sin parar": "Keep pressing"
 }
+# «Awesome!» no cabía en los letreros pequeños.
+v('fiesta-japon-en.js', ('"¡Genial!":"Awesome!"', '"¡Genial!":"Great!"'))
 import json
 v('fiesta-japon-en.js', ("const DIC = {", "const DIC = {" + json.dumps(EN, ensure_ascii=False)[1:-1] + ","))
 v('fiesta-como.js', ("<i>Meta</i>", "<i>${window.KFJ && KFJ.en ? 'Goal' : 'Meta'}</i>"))
@@ -133,3 +163,8 @@ v('fiesta-escena.js', ("""      const cd = C.countdown;
 """, "      envuelveConteo(C);\n"))
 v('fiesta-ritmo.js', ("const init = () => { wrapCpu(); wrapRuns(); };", "const init = () => { wrapCpu(); wrapRuns(); };\nR.limpia = () => { ronda = undefined; R.pl = null; };"))
 v('fiesta.js', ("G._fzClash = (i) => clashSpace(i);", "G._fzClash = (i) => clashSpace(i); G._vs = (i) => vsSpace(i);"))
+
+# Lista de minijuegos: una foto de cada juego en lugar del mando genérico (las saca Exportar/fotos.swift).
+v('fiesta.js', ("const art = glyph && G.FZ_GLYPHH && G.FZ_GLYPHH(glyph);", "const vid = G.FZ_CLIP && G.FZ_CLIP(x.M), art = `<img src=\"img/fiesta/fotos/${vid ? vid.split('/').pop().replace('.mp4', '') : x.t + '-' + x.k}.jpg\" alt=\"\">`;"))
+# En la lista de minijuegos todos los botones están a la vista: medir los 83 en cada paso del foco costaba 60 ms.
+v('gamepad.js', ("return $$('button:not(:disabled):not(#fztx)', sala).filter(visible);", "return $$('button:not(:disabled):not(#fztx)', sala);"))

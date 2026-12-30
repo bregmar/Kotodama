@@ -10,7 +10,7 @@ v("fullOn();\n", "fullOn(); window.cargaTele && cargaTele(bi, test, players);\n"
 v("document.body.classList.remove('pz-on'); K.toast('Este aparato", "document.body.classList.remove('pz-on'); window.cargaFin && cargaFin(); K.toast('Este aparato")
 v("buildBoard(st, S); try {", "buildBoard(st, S); await pasoCarga(.45); try {")
 v("monkUp(); G.FZ_PULIDO &&", "monkUp(); await pasoCarga(.5); G.FZ_PULIDO &&")
-v("G.FZ_REACT && G.FZ_REACT(", "await pasoCarga(.52); for (const f of G.FZ_OIDO_LISTO || []) { f(); await pasoCarga(.53); } await pasoCarga(.55); G.FZ_REACT && G.FZ_REACT(")
+v("G.FZ_REACT && G.FZ_REACT(", "await pasoCarga(.52); for (const f of G.FZ_OIDO_LISTO || []) { f(); await pasoCarga(.53); } if (!test && window.cargaTele && G.FZ_ICON3D) { let n = 0; for (const k of [...Object.keys(G._fzMini), ...Object.keys(G.FZ_TEAM || {})]) { G.FZ_ICON3D(k); if (++n % 6 === 0) await pasoCarga(.54); } } await pasoCarga(.55); G.FZ_REACT && G.FZ_REACT(")
 v("try { G.FZ_MARCAS &&", "await pasoCarga(.6); try { G.FZ_MARCAS &&")
 v("G.FZ_MECA && G.FZ_MECA.setup(st, S);", "await pasoCarga(.65); G.FZ_MECA && G.FZ_MECA.setup(st, S); await pasoCarga(.7);")
 v("try { S.lobby = !test", "await pasoCarga(.73); try { S.lobby = !test")
