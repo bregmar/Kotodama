@@ -170,3 +170,6 @@ v('fiesta.js', ("G._fzClash = (i) => clashSpace(i);", "G._fzClash = (i) => clash
 v('fiesta.js', ("const art = glyph && G.FZ_GLYPHH && G.FZ_GLYPHH(glyph);", "const vid = G.FZ_CLIP && G.FZ_CLIP(x.M), art = `<img src=\"img/fiesta/fotos/${vid ? vid.split('/').pop().replace('.mp4', '') : x.t + '-' + x.k}.jpg\" alt=\"\">`;"))
 # En la lista de minijuegos todos los botones están a la vista: medir los 83 en cada paso del foco costaba 60 ms.
 v('gamepad.js', ("return $$('button:not(:disabled):not(#fztx)', sala).filter(visible);", "return $$('button:not(:disabled):not(#fztx)', sala);"))
+
+# En el remate en pareja el lanzamiento ya no existe y la gema enlazada cortaba el dibujo.
+v('fiesta-shuriken.js', ("limitar((f.t-.185)*4)", "limitar(((f?f.t:9)-.185)*4)"))
