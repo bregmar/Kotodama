@@ -18,7 +18,7 @@ bash apple/FiestaNativa/Exportar/juego.sh
 
 Crea `apple/FiestaNativa/Datos/juego` (unos 214 MB, fuera de git). Tarda alrededor de medio minuto. Hay que repetirlo cada vez que cambien el juego web, las imágenes o los audios. Los avisos «Couldn't load texture» son normales: en ese paso solo se calculan formas y animaciones.
 
-Las voces salen de `snd/voces2-es` (español) y `snd/voces2` (inglés), con la forma `<personaje>/<momento><n>.mp3`. Para cambiarlas basta con reemplazar esos archivos y repetir este paso.
+Las voces salen de `snd/voces3-es` (español) y `snd/voces3` (inglés), con la forma `<personaje>/<momento><n>.mp3`. Las historias están en `snd/relatos-pj-v1/<es|en>/<personaje>.mp3` y solo suenan con el botón «Escuchar» o en la tarjeta de historia. Para cambiarlas basta con reemplazar esos archivos y repetir este paso.
 
 ## 2. Probar en el simulador (sin firma)
 
