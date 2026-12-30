@@ -8,7 +8,7 @@ G=""; command -v ninja > /dev/null && G="-G Ninja"; N=$(sysctl -n hw.ncpu)
 cmake $G -S . -B host -DCMAKE_BUILD_TYPE=Release > /dev/null; cmake --build host --target hermesc hermes -j $N | tail -1; cp host/bin/hermesc host/bin/hermes LICENSE "$S/"
 [ -f host/ImportHostCompilers.cmake ]
 for P in "$@"; do
-  cmake $G -S . -B $P -DHERMES_APPLE_TARGET_PLATFORM=$P -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DHERMES_ENABLE_DEBUGGER=OFF -DHERMES_ENABLE_INTL=ON -DHERMES_ENABLE_TEST_SUITE=OFF -DHERMES_ENABLE_TOOLS=OFF -DHERMES_BUILD_APPLE_FRAMEWORK=OFF -DHERMES_BUILD_SHARED_JSI=OFF -DIMPORT_HOST_COMPILERS="$PWD/host/ImportHostCompilers.cmake" -DCMAKE_BUILD_TYPE=Release > /dev/null
+  cmake $G -S . -B $P -DHERMES_APPLE_TARGET_PLATFORM=$P -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DHERMES_ENABLE_DEBUGGER=OFF -DHERMES_ENABLE_INTL=ON -DHERMES_ENABLE_TEST_SUITE=OFF -DHERMES_BUILD_APPLE_FRAMEWORK=OFF -DHERMES_BUILD_SHARED_JSI=OFF -DIMPORT_HOST_COMPILERS="$PWD/host/ImportHostCompilers.cmake" -DCMAKE_BUILD_TYPE=Release > /dev/null
   cmake --build $P --target hermesvm_a jsi -j $N | tail -1; mkdir -p "$S/$P"
   find $P -name '*.a' ! -name '*compiler*' ! -name '*shermes*' ! -name '*Napi*' -print0 | xargs -0 libtool -static -no_warning_for_no_symbols -o "$S/$P/libhjs.a" 2>/dev/null; ls -la "$S/$P"
 done
