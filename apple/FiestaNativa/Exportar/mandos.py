@@ -60,3 +60,50 @@ v('fiesta-mando.js',
   ("if(!S().test && !imagen)out.push({k:'medir',t:'Estabilidad'});", ""))
 v('fiesta-mapa.js', ("fam==='xb' ? ['LB','RB'] : ['L','R']", "fam==='xb' ? ['LB','RB'] : fam==='sr' ? ['',''] : ['L','R']"))
 v('fiesta-arcade-sala.js', ("fam==='gen'?'Pulsa 1':'Pulsa A'", "fam==='gen'?'Pulsa 1':fam==='sr'?'Pulsa el centro':'Pulsa A'"))
+
+# La ayuda de Tanuki enseña el botón del mando, no un dedo tocando la pantalla.
+v('tutorial.js', ("const mock = (g) => `", """const mock = (g) => { const GG = K.games, V = GG && GG.FZ_GPSVG; if (!V || !document.documentElement.classList.contains('kfj-tv')) return mock0(g); const f = V.actFam(), aro = f === 'sr', R = GG.GP && GG.FZ_CURM ? (() => { try { const T = GG.GP.targetsOf(GG.GP.playerOf(0)), L = aro ? GG.GP.srCod(T.pos, !!T.stick) : T.pos; return L || []; } catch (e) { return []; } })() : [];
+  const S = g === 'stick' ? [aro ? GG.FZ_ARO('UDLR') : V.stickSvg()] : g === 'arrows' ? [aro ? GG.FZ_ARO('LR') : V.dpadSvg('LR')] : g === 'draw' || g === 'swipe' ? [aro ? GG.FZ_ARO('UDLR') : V.stickSvg(), V.one(0, f)] : [V.pos(R.length === 1 ? R[0] : '*', f)];
+  return `<span class="tv-mk ${g === 'tap' || g === 'hold' ? 'late' : ''}">${S.map(s => `<i style='background-image:url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(s).replace(/'/g, '%27')}")'></i>`).join('')}</span>`; };
+const mock0 = (g) => `"""))
+
+# Inglés: trozos cortos de «Cómo se juega» que salían a medias.
+EN = {
+ "Avanza con": "Go with",
+ "rápido": "fast",
+ "3 contra 1": "3 vs 1",
+ "2 contra 1": "2 vs 1",
+ "Desliza sobre la fruta o pulsa": "Swipe over the fruit or press",
+ "para empujar": "to push",
+ "Ve con": "Go with",
+ "en el centro": "in the center",
+ "Sigue la sombra": "Follow the shadow",
+ "con el gato": "with the cat",
+ "para subir": "to rise",
+ "en verde": "on green",
+ "en oro": "on gold",
+ "o toca una flecha antes de que caiga la comida.": "or tap an arrow before the food falls.",
+ "Al parar busca un aro": "When it stops, find a ring",
+ "en dorado": "on gold",
+ "Sube con": "Rise with",
+ "Lanza con": "Throw with",
+ "Lancen con": "Throw with",
+ "Primero pulsa": "First press",
+ "Sigue la flecha de tu zona con": "Follow the arrow in your zone with",
+ "o": "or",
+ "en tu número": "on your number",
+ "Busca al distinto": "Find the odd one",
+ "Dispara con": "Fire with",
+ "Voltea con": "Flip with",
+ "en el agua": "in the water",
+ "Cambia de flor": "Change flower",
+ ". Si lees «Derecha ×2», pulsa dos veces.": ". If you read “Right ×2”, press twice.",
+ "Sigue las ondas": "Follow the waves",
+ "Elige verde": "Choose green",
+ "en «¡Ahora!»": "on “Now!”",
+ "Corta la fruta o pulsa": "Slice the fruit or press",
+ "Pulsa sin parar": "Keep pressing"
+}
+import json
+v('fiesta-japon-en.js', ("const DIC = {", "const DIC = {" + json.dumps(EN, ensure_ascii=False)[1:-1] + ","))
+v('fiesta-como.js', ("<i>Meta</i>", "<i>${window.KFJ && KFJ.en ? 'Goal' : 'Meta'}</i>"))

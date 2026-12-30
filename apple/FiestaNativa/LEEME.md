@@ -28,6 +28,14 @@ cd apple/FiestaNativa && ./Prueba.sh ~/pruebas-fiesta "10 10"
 
 Compila, abre la app en el simulador y guarda una captura tras cada espera indicada, en segundos.
 
+### Formas ya calculadas (recomendado antes de firmar)
+
+```bash
+apple/FiestaNativa/Exportar/hornea.sh
+```
+
+Abre una vez cada personaje y cada tablero en el simulador y guarda lo que el juego calcula al abrirlos (unos 19 MB en `Datos/juego/horno`). Después hay que compilar otra vez. Sin ese paso la app funciona igual, pero tarda más en cargar. Si cambian los guiones 3D, la versión guardada deja de valer sola y conviene repetirlo.
+
 ## 3. Instalar en un Apple TV
 
 1. Con la Mac y el Apple TV en la misma red, en el Apple TV abrir Ajustes › Controles y dispositivos › App Remota y dispositivos.
@@ -39,6 +47,15 @@ Con una cuenta gratuita de Apple la app deja de abrir a los 7 días; se vuelve a
 
 **Antes de guardar cambios en git:** al elegir equipo, Xcode escribe su identificador (`DEVELOPMENT_TEAM`) en `project.pbxproj`. Este repositorio es público, así que no hay que subir esa línea.
 
+## Menús y mandos de la tele
+
+Los guiones del juego web no se tocan: `Exportar/juego.sh` copia y ajusta solo la copia de la app.
+
+- `Exportar/tele.css` y `tele-menu.css`: tamaños y diseño para verse de lejos. La página mide 1280x720 y se ve 1.5 veces más grande.
+- `App/motor/tele.js`: barra de acciones, botones de cada jugador en el minijuego, pantalla de carga y «Conecta tu mando».
+- `Exportar/mandos.py`: símbolos según el mando conectado (Nintendo, PlayStation, Xbox o control remoto). Los mandos de Nintendo llegan por letra y los demás por posición; 0 siempre es aceptar y 1 volver.
+- `Exportar/carga.py`: abre los tableros por pasos, con la pantalla de carga encima.
+
 ## Carpetas
 
 - `App/`: la app. `motor/` es el navegador mínimo y el dibujo 3D (JavaScript); `pagina/` son los menús (Swift).
@@ -48,3 +65,5 @@ Con una cuenta gratuita de Apple la app deja de abrir a los 7 días; se vuelve a
 ## Medidas y calidad
 
 La app anota velocidad y errores en `Library/Caches/medidas.txt`, dentro de sus datos. Si no sostiene 60 cuadros por segundo, baja sola la calidad (sombras, resolución de la escena y desenfoque) y la recupera cuando puede.
+
+Para buscar qué pesa en un aparato sin volver a firmar, `Exportar/ajusta.sh <aparato|simulador> '<json>'` cambia estos ajustes con la app abierta: `nivel` (0 a 3), `escala`, `muestras` (al abrir), `sombras`, `escena`, `efectos`, `interfaz`, `medir` (tiempo de gráfica por pasada) y `capas` (inventario de los menús). Con `{}` vuelve a lo normal.

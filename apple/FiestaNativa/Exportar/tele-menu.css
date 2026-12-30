@@ -156,3 +156,34 @@
 #tvcarga .tvb i{display:block;height:100%;width:4%;border-radius:10px;background:linear-gradient(90deg,#ff9d1f,#ffe27a)}
 #tvcarga.fuera{opacity:0;transition:opacity .34s linear}
 .kfj-tv .fz-mp .fz-mp-how.junto .fzm-steps li{font-size:19px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-meta{font-size:19px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-g{width:30px;height:30px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-steps{gap:4px}
+
+/* conecta tu mando */
+.tv-op{border:4px solid #ffd77a;border-radius:24px;background:#2a1650;color:#fff;font:800 24px/1.1 'Baloo 2',system-ui,sans-serif;min-height:54px;padding:6px 30px}
+.kfj-tv .kfj-pie{bottom:26px}
+.ar-ov.tvcon{position:fixed;inset:0;display:block;padding:0;background:#1d1040;color:#fff;font-family:'Baloo 2',system-ui,sans-serif;z-index:400}
+.tvcon h2{position:absolute;left:53px;top:30px;margin:0;font-size:46px;line-height:1}
+.tvcon .tvcs{position:absolute;left:53px;right:53px;top:104px;height:356px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.tvcon section{border-radius:30px;border:4px solid #ffffff2e;background:#33205f;padding:18px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.tvcon h3{margin:4px 0 0;font-size:32px;line-height:1}.tvcon p{margin:0;font:700 21px/1.22 system-ui,sans-serif}.tvcon .tvm{color:#ffd77a}
+.tvrombo{position:relative;display:block;width:104px;height:100px}.tvrombo i{position:absolute;display:block;width:44px;height:44px;background:center/contain no-repeat}
+.tvcon .tvpaso{position:absolute;left:53px;right:53px;top:484px;text-align:center;font-size:25px}
+.tvcon .tvnota{position:absolute;left:53px;right:53px;top:552px;text-align:center;color:#cfc3f2}
+.tvcon .tvfin{position:absolute;right:53px;bottom:26px;display:flex;align-items:center;gap:26px;font-size:24px;font-weight:800}
+.tvcon .tv-op{min-height:64px;font-size:30px;padding:4px 46px;background:#ffc24a;color:#3a1c05}
+
+/* ayuda de Tanuki con el botón del mando */
+.tv-mk{display:flex;align-items:center;justify-content:center;gap:10px;height:100%;min-width:96px;min-height:84px}
+.tv-mk i{display:block;width:76px;height:76px;background:center/contain no-repeat}
+.tv-mk.late i{animation:tvLate .8s ease-in-out infinite}
+@keyframes tvLate{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(6px) scale(.84)}}
+.kfj-tv .fz-mp:not(.fz-mp-cine) .fz-mp-clip{max-height:292px}
+.kfj-tv .modal.fz-mp.bajo:not(.fz-mp-cine) .fz-mp-clip{aspect-ratio:auto!important;height:262px}
+/* uno contra varios: video y botones a la izquierda, los dos bandos a la derecha */
+.kfj-tv .ar-ov .modal.fz-mp.fz-mp-bandos:not(.fz-mp-cine){display:block;position:relative;height:676px;text-align:center}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-tag{display:inline-block}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-h{margin:6px 0 0}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-demo{position:absolute;left:26px;top:112px;width:540px;max-width:540px}
+.kfj-tv .modal.fz-mp.fz-mp-bandos:not(.fz-mp-cine) .fz-mp-clip{width:512px;height:288px;margin:0 auto}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-foot{position:absolute;left:26px;bottom:30px;width:540px}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-how{position:absolute;right:26px;top:90px;width:630px;bottom:8px;text-align:left;gap:6px;overflow:hidden}
+.kfj-tv .fz-mp-bandos .fz-mp-how.junto :is(p,li,div){line-height:1.08}

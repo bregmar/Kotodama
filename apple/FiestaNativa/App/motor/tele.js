@@ -11,11 +11,11 @@ const pantalla=()=>{ const q=s=>document.querySelector(s), f=K.games.FZ_GPSVG.ac
   if(q('.fz-cs')){ const h=document.querySelectorAll('.fz-cs .human[data-sl]').length>1; return [A,B,...(f==='sr'||!h?[]:[[[6,7],L('Jugador','Player')]]),[[f==='sr'?9:9],L('Siguiente','Next')]] }
   if(q('.fz-testov')) return [[[0],L('Jugar','Play')],B];
   if(q('#fzov')) return null;
-  if(q('.ar-ov,.gs-ov,[role=dialog]')) return [A,B];
+  if(q('.tvcon')) return [B]; if(q('.ar-ov,.gs-ov,[role=dialog]')) return [A,B];
   return q('.kfj-menu')?[A]:null };
 window.barraTele=()=>{ const t=performance.now(); if(t-vista<160||!K.games.FZ_GPSVG)return; vista=t; ui(); const f=K.games.FZ_GPSVG.actFam(), p=pantalla(), kG=[...navigator.getGamepads()].filter(Boolean).map(g=>(g.kG||'')+'').join('|'), s=p?f+en()+kG+JSON.stringify(p):'';
   if(s!==firma){ firma=s; barra.hidden=!p; if(p)barra.innerHTML=p.map(([J,x])=>'<span>'+J.map(j=>boton(j,f)).join('')+x+'</span>').join('') }
-  /* explicaciones largas: letra un poco menor para que entren sin deslizar */ const h=document.querySelector('.fz-mp-how'); if(h&&!h.classList.contains('junto')&&h.scrollHeight-h.clientHeight>4)h.classList.add('junto');
+  /* explicaciones largas: letra un poco menor para que entren sin deslizar */ const h=document.querySelector('.fz-mp-how'); if(h&&!h.classList.contains('junto')&&h.scrollHeight-h.clientHeight>4)h.classList.add('junto'); const mo=document.querySelector('.modal.fz-mp:not(.fz-mp-cine)'); if(mo&&!mo.classList.contains('bajo')&&mo.scrollHeight-mo.clientHeight>12)mo.classList.add('bajo');
   const c=document.querySelector('.fz-testov .fz-test-c.gp-focus small'),d=c?c.textContent.replace(/<[^>]*>/g,'').split(/(?<=[.!?])\s/).reduce((a,x)=>(a+' '+x).length<120||!a?a+' '+x:a,'').trim():''; det.hidden=!d; if(det._d!==d){det._d=d;det.textContent=d} };
 
 // En el minijuego: los botones de cada jugador con los símbolos de su mando, cada uno en su lugar físico; el que se pulsa se hunde.
@@ -42,4 +42,14 @@ window.cargaTele=(bi,test,pl)=>{ if(caja)caja.remove(); const G=K.games,B=G.FZ_B
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 window.cargaVa=v=>{const i=caja&&caja.querySelector('i');if(i)i.style.width=(v*100).toFixed(0)+'%'};
 window.cargaFin=()=>{ if(!caja)return; cargaVa(1); window.CARGANDO=false; const c=caja; caja=null; let n=0; const f=()=>{ if(++n<4)return requestAnimationFrame(f); c.classList.add('fuera'); setTimeout(()=>c.remove(),380) }; requestAnimationFrame(f) };
+
+// «Conecta tu mando»: cuáles sirven y cómo se enlazan. Los dibujos son los mismos botones que usa el juego.
+const NOMBRE={sr:['Control remoto','Remote'],ps:['PlayStation','PlayStation'],xb:['Xbox','Xbox'],ns:['Nintendo Switch','Nintendo Switch'],gen:['Mando','Controller']};
+const conectados=()=>{ const f=[...navigator.getGamepads()].filter(Boolean).map(g=>K.games.FZ_GPSVG.famOf(g)).filter(x=>x!=='sr'); return f.length?L('Conectado: ','Connected: ')+f.map(x=>NOMBRE[x][en()?1:0]).join(' · '):L('Ahora juegas con el control remoto','You are playing with the remote') };
+const rombo=f=>'<b class="tvrombo">'+['U','L','R','D'].map(P=>"<i style='left:"+CAJA[P][0]*.6+"px;top:"+CAJA[P][1]*.6+"px;background-image:"+dib(P,f)+"'></i>").join('')+'</b>';
+const pantallaMando=()=>{ const o=document.createElement('div'); o.className='ar-ov tvcon'; o.setAttribute('role','dialog'); const T=[['ps','PlayStation','DualSense · DualShock 4',L('Mantén CREATE (o SHARE) y PS hasta que la luz parpadee','Hold CREATE (or SHARE) and PS until the light flashes')],['xb','Xbox',L('Mando inalámbrico con Bluetooth','Wireless Controller with Bluetooth'),L('Mantén el botón de enlace, junto al cable, hasta que parpadee rápido','Hold the pair button, by the cable, until it flashes fast')],['ns','Nintendo Switch','Pro Controller · Joy-Con',L('Mantén el botón redondo de sincronizar hasta que corran las luces','Hold the round sync button until the lights run')]];
+  o.innerHTML='<h2>'+L('Conecta tu mando','Connect your controller')+'</h2><div class="tvcs">'+T.map(([f,n,m,h])=>'<section>'+rombo(f)+'<h3>'+n+'</h3><p class="tvm">'+m+'</p><p>'+h+'</p></section>').join('')+'</div><p class="tvpaso">'+L('Después, en el Apple TV: Ajustes → Controles y dispositivos → Bluetooth, y elige tu mando.','Then, on Apple TV: Settings → Remotes and Devices → Bluetooth, and pick your controller.')+'</p><p class="tvnota">'+L('El Pro Controller de Switch 2 todavía no funciona con el Apple TV.','The Switch 2 Pro Controller does not work with Apple TV yet.')+'</p><div class="tvfin"><span class="tvest"></span><button class="tv-op" id="tvok">'+L('Listo','Done')+'</button></div>';
+  document.body.appendChild(o); const v=()=>{const e=o.querySelector('.tvest');if(e)e.textContent=conectados()}; v(); addEventListener('kotodama-pad',v); addEventListener('gamepadconnected',v); o.querySelector('#tvok').onclick=()=>{K.sfx&&K.sfx.back&&K.sfx.back();o.remove();removeEventListener('kotodama-pad',v);removeEventListener('gamepadconnected',v)}; K.games.GP.setFocus(o.querySelector('#tvok')) };
+const ponPie=()=>{ const p=document.querySelector('.kfj-pie'); if(!p||p.querySelector('#tvcon'))return; p.innerHTML='<button class="tv-op" id="tvcon">'+L('Conectar un mando','Connect a controller')+'</button>'; p.firstChild.onclick=()=>{K.sfx.select();pantallaMando()} };
+document.addEventListener('kfj-menu',ponPie); ponPie();
 })();

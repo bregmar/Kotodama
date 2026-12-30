@@ -59,7 +59,7 @@ final class Motor {
   }
   func cuentas() -> String { let L = Lienzo.todos.values, m = Double(1 << 20); return String(format: "memoria: gráfica %.0f MB, %d mallas, %d copias, %d texturas de %.0f MB, %d lienzos de %.0f MB, %d nodos, %d dibujos", Double(dev.currentAllocatedSize) / m, mallas.count, copias.count, tex.count, tex.values.reduce(0.0) { $0 + Double($1.allocatedSize) } / m, L.count, L.reduce(0.0) { $0 + Double($1.w * $1.h * 4) } / m, pagina.nodos.count, Dibujos.memo.count) }
   func puentes() {
-    let di: @convention(block) (String) -> Void = { Bitacora.di("juego: \($0.prefix(400))") }; pon("nDi", di); puenteAbajo()
+    let di: @convention(block) (String) -> Void = { Bitacora.di("juego: \($0.prefix(1200))") }; pon("nDi", di); puenteAbajo()
     let li: @convention(block) (Int, Int, Int) -> Void = { Lienzo.todos[$0] = Lienzo($1, $2) }; pon("nLienzo", li)
     let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; case 2: tex[i] = nil; default: tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
     let iv: @convention(block) (Int, JSValue) -> Void = { [unowned self] i, v in if let (q, n) = bytes(v) { let m = q.assumingMemoryBound(to: simd_float4x4.self); inversas[i] = Array(UnsafeBufferPointer(start: m, count: n / 64)) } }; pon("nInversas", iv)
