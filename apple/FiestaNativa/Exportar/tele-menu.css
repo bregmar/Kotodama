@@ -250,12 +250,18 @@
 .kfj-tv .ar-ov.fz-bolsa .modal.fz-ask,.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask.fzq{width:1200px!important;max-width:1200px!important;margin:0;padding:10px 20px 18px!important}
 .kfj-tv .ar-ov.fz-bolsa .modal.fz-ask h3{font-size:29px;line-height:1.1;margin:0 auto}
 .kfj-tv .ar-ov.fz-bolsa .modal.fz-ask h3::after,.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask h3::before{display:none!important}
-.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns{display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;margin:8px auto 0!important}
-.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b{flex:1 1 200px;width:auto;height:128px;min-height:128px;border-radius:24px!important;font-size:23px!important;line-height:1.05;padding:6px 10px!important}
-.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b:has(.fz-mapb){flex:0 1 178px}
-.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn small{font-size:17px!important;line-height:1.1;margin:2px 0 0}
-.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn .fz-ico{width:34px;height:34px;margin:0 auto}
-.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-mapb{display:flex;flex-direction:column;align-items:center;gap:2px}
+.kfj-tv .fz-bolsa .fz-reparto{margin:2px auto;font-size:20px}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns{position:relative;display:flex;flex-direction:row;flex-wrap:nowrap;gap:12px;margin:8px 0 0!important;height:132px;align-items:center}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b{position:static!important;overflow:visible;flex:0 0 104px;width:104px;min-width:0;height:104px;min-height:104px;margin:0;padding:0!important;border-radius:28px!important;background:#fffaf0!important;border:4px solid #c9b48a!important;box-shadow:none!important;transform:none!important;animation:none!important;transition:none!important}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b::before,.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b::after{display:none!important}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b.gp-focus{background:#ffd451!important;border-color:#fff!important;outline:5px solid #e8453c!important;outline-offset:0}
+.kfj-tv .fz-bolsa .bo-i{position:relative;display:flex;align-items:center;justify-content:center;width:96px;height:96px;margin:0}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .bo-i img,.kfj-tv .fz-bolsa .bo-i svg{display:block;width:78px;height:78px;margin:0;object-fit:contain}
+.kfj-tv .fz-bolsa .bo-i em{position:absolute;right:-8px;bottom:-10px;display:flex;align-items:center;gap:4px;padding:2px 10px;border-radius:20px;background:#1c2358;color:#ffe08a;font:800 20px/1.2 'Baloo 2',system-ui,sans-serif}
+.kfj-tv .fz-bolsa .bo-t{display:none;position:absolute;right:0;top:0;height:132px;flex-direction:column;justify-content:center;align-items:flex-start;padding:8px 28px;border-radius:26px;background:#fffaf0;color:#2b2140;text-align:left;box-sizing:border-box}
+.kfj-tv .fz-bolsa .gp-focus .bo-t{display:flex}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .bo-t b{text-shadow:none!important;font:800 33px/1.05 'Baloo 2',system-ui,sans-serif;color:#b8202e}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .bo-t small{text-shadow:none!important;display:block;margin:4px 0 0;font:700 23px/1.18 'Baloo 2',system-ui,sans-serif;color:#2b2140;text-align:left}
 /* ruleta: sin colores ni sombras que cambien en cada cuadro; solo gira la rueda */
 .kfj-tv .ru-b,.kfj-tv .ru-ov .ru-b{animation:none!important;filter:none!important}
 .kfj-tv .ru-wsvg,.kfj-tv .ru-pin{filter:none}
