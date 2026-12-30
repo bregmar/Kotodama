@@ -7,6 +7,8 @@ final class Lienzo {
   static var todos: [Int: Lienzo] = [:]; let w: Int, h: Int, g: CGContext; var e = Estado(), pila: [Estado] = [], camino = CGMutablePath()
   init(_ w: Int, _ h: Int) { self.w = max(1, min(4096, w)); self.h = max(1, min(4096, h)); g = CGContext(data: nil, width: self.w, height: self.h, bitsPerComponent: 8, bytesPerRow: self.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; g.translateBy(x: 0, y: CGFloat(self.h)); g.scaleBy(x: 1, y: -1); base0 = g.ctm }
   let base0: CGAffineTransform
+  /// Las fotos grandes ya están en la gráfica: suelta su copia descomprimida. Si hacen falta otra vez, `de` las lee del archivo.
+  static func aligera() { for i in archivos.keys { if let l = todos[i], l.w * l.h > 250_000 { todos[i] = nil } } }
   func imagen(_ i: CGImage) { g.saveGState(); g.concatenate(g.ctm.inverted()); g.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h)); g.restoreGState() }
   /// Para la tarjeta gráfica el color va multiplicado por su transparencia en luz lineal; CoreGraphics lo multiplica en sRGB y los tonos translúcidos salían oscuros.
   static let aLineal: [UInt8] = { var t = [UInt8](repeating: 0, count: 65536)

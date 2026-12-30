@@ -4,3 +4,4 @@ DerivedData/
 *.mobileprovision
 *.p12
 *.cer
+*.xcarchive

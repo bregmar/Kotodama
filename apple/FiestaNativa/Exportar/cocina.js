@@ -1,7 +1,7 @@
 // Arma cada personaje con el código original y guarda lo caro en cocido.bin. Con un tercer dato, solo compara y mide.
 var D=arguments[0]+'/',SAL=arguments[1],USA=arguments[2],OK=true;
 var nArchivo=u=>{const q=u.split('?')[0].split('/').pop();for(const d of (q.endsWith('.json')?['']:['modelos/','']))try{const b=read(D+d+q,'binary');return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}catch(e){}return null},nImg=()=>[1024,1024],nLienzo=()=>{},nPinta=()=>{},nMide=(f,t)=>t.length*10,nLee=(i,x,y,w,h)=>new Uint8Array(4*w*h),nPon=()=>{},nDi=m=>print('DI '+m),nTono=()=>{};
-for(const f of ['nav','three','caras','fiesta-rig','fiesta','fiesta-anim','fiesta-zancada','fiesta-look','cocido'])loadString(read(D+f+'.js'));
+for(const f of ['nav','three','horno','caras','fiesta-rig','fiesta','fiesta-anim','fiesta-zancada','fiesta-look','cocido'])loadString(read(D+f+'.js'));
 const TH=window.THREE,CL={clip:TH.AnimationClip,quaternion:TH.QuaternionKeyframeTrack,vector:TH.VectorKeyframeTrack,number:TH.NumberKeyframeTrack};
 if(USA){const t=preciseTime();COCIDO.mete(read(SAL,'binary').buffer,CL);print('reponer '+((preciseTime()-t)*1000|0)+' ms')}
 const huella=g=>{let h=0,n=0;const v=a=>{for(let i=0;i<a.length;i++){h=(h*31+Math.round(a[i]*1e4))|0;n++}};g.traverse(o=>{if(o.geometry){for(const k in o.geometry.attributes){const a=o.geometry.attributes[k];if(a.array)v(a.array)}for(const m of o.geometry.morphAttributes.position||[])v(m.array)}});return h+'/'+n};

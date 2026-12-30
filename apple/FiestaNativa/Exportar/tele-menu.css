@@ -1,0 +1,234 @@
+
+/* ===== Menús para verse de lejos (solo tele). La página mide 1280x720 y se ve 1.5 veces más grande: 24px aquí son 36 en la tele. Margen seguro: 53 a los lados, 40 arriba y abajo. ===== */
+.kfj-tv .gp-bkh,.kfj-tv .fz-gph,.kfj-tv .ktv-open{display:none!important}
+/* foco: crece, borde grueso y un rebote; nunca solo color */
+@keyframes tvFoco{0%{transform:scale(.97)}55%{transform:scale(1.075)}100%{transform:scale(1.05)}}
+.kfj-tv.ktv-on :is(.kfj-b,.fz-test-c,.fz-el-rc,.fz-el-th,.fz-el-go,.fz-cs-bot .btn,.fz-test-tabs button,.tv-op).gp-focus{outline:6px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 10px #ff9d1f,0 14px 0 -2px #0006!important;transform:scale(1.05);animation:tvFoco .22s ease-out;z-index:5}
+/* barra de acciones, fija y con los símbolos del mando */
+#tvbar{position:fixed;left:53px;bottom:30px;height:50px;z-index:2147482000;display:flex;align-items:center;gap:26px;pointer-events:none;font:800 24px/1 'Baloo 2',system-ui,sans-serif;color:#fff}
+#tvbar[hidden]{display:none}
+#tvbar span{display:flex;align-items:center;gap:9px;text-shadow:0 2px 0 #150a2c,0 0 8px #150a2c}
+#tvbar i{display:block;width:44px;height:44px;background:center/contain no-repeat}
+#tvbar em{font:900 20px/32px 'Baloo 2',system-ui,sans-serif;padding:0 12px;border-radius:12px;background:#262a33;border:2px solid #f4f6fa;color:#fff}
+
+/* inicio */
+.kfj-tv .kfj-menu{position:absolute;inset:0;min-height:0;display:block;padding:0}
+.kfj-tv .kfj-menu>:first-child{position:absolute;left:50%;top:26px;margin:0;transform:translateX(-50%)}
+.kfj-tv .kfj-sub{position:absolute;left:0;right:0;top:246px;text-align:center;font-size:34px}
+.kfj-tv .kfj-bs{position:absolute;left:53px;right:53px;top:306px;height:308px;width:auto;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:20px}
+.kfj-tv .kfj-b{min-height:0;border-width:5px;border-radius:32px;gap:8px;padding:10px 16px}
+.kfj-tv .kfj-b b{font-size:36px}
+.kfj-tv .kfj-b small{font-size:20px;line-height:1.15;opacity:1;text-align:center}
+.kfj-tv .kfj-b.pri{grid-column:1;grid-row:1/3}
+.kfj-tv .kfj-b.pri b{font-size:76px}.kfj-tv .kfj-b.pri small{font-size:24px}
+.kfj-tv #fjM{background:linear-gradient(#1f9fb0,#0f5f86);box-shadow:inset 0 2px 0 #ffffff40,0 7px 0 #0a3350}
+.kfj-tv #fjC{background:linear-gradient(#e8902a,#b3560f);box-shadow:inset 0 2px 0 #ffffff40,0 7px 0 #5e2a06}
+.kfj-tv .kfj-pie{position:absolute;right:53px;bottom:36px;font-size:20px}
+
+/* minijuegos: tarjetas con nombre grande; el detalle, abajo y solo del elegido */
+.kfj-tv .fz-testov{background:linear-gradient(160deg,#1c5f8f,#2a1c66 70%)!important;padding:0!important}
+.kfj-tv .fz-testov .modal.fz-test{position:absolute;inset:0;width:auto;height:auto;max-width:none;max-height:none;border:0;border-radius:0;background:none;box-shadow:none;padding:36px 53px 96px;gap:14px}
+.kfj-tv .fz-test-h h2{font-size:46px}
+.kfj-tv .fz-test-h button{font-size:24px;min-height:52px;padding:4px 26px}
+.kfj-tv .fz-test-f{display:none!important}
+/* «Volver» se hace con el mando: el botón sigue vivo, fuera de la vista */
+.kfj-tv #fztx,.kfj-tv .fz-el .fz-el-bk,.kfj-tv .fz-cs .fz-cs-x{position:absolute!important;left:-400px!important;top:0;width:60px!important;height:40px}
+.kfj-tv .fz-test-tabs{flex:none;gap:14px}
+.kfj-tv .fz-test-tabs button{flex:1;min-height:56px;font-size:24px;border-radius:20px}.kfj-tv .fz-test-tabs button i{font-size:20px}
+.kfj-tv .fz-test-l{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 20px;padding:16px 18px 30px;margin:0 -18px;align-content:start}
+.kfj-tv .fz-test-c{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-height:0;padding:7px;border-radius:24px;border-bottom-width:5px}
+.kfj-tv .fz-test-c>b{flex:none;width:100%;height:131px;padding:0;border-radius:18px;overflow:hidden;background:#241a4d}
+.kfj-tv .fz-test-c>b img{display:block;width:100%;height:100%;object-fit:cover}
+.kfj-tv .fz-test-c>span{display:flex;align-items:center;justify-content:center;height:56px;padding:0 6px;text-align:center}
+.kfj-tv .fz-test-c strong{font-size:24px;line-height:1.05}
+.kfj-tv .fz-test-c em{position:absolute;left:15px;top:15px;padding:3px 13px 4px;border-radius:14px;background:#1d9a63;color:#fff;font-size:18px;line-height:1.2;letter-spacing:.02em;text-transform:none}
+.kfj-tv .fz-test-c.te em{background:#2b63d9}.kfj-tv .fz-test-c.td em{background:#d92d54}.kfj-tv .fz-test-c.ts em{background:#b36a00}
+.kfj-tv .fz-test-c small{display:none}
+#tvdet{position:fixed;right:53px;bottom:24px;width:760px;height:62px;z-index:2147482000;display:flex;align-items:center;justify-content:flex-end;text-align:right;color:#fff;font:700 20px/1.2 'Baloo 2',system-ui,sans-serif;pointer-events:none;text-shadow:0 2px 0 #150a2c}
+#tvdet[hidden]{display:none}
+
+/* personajes: el elegido enorme y todos los demás a la vista */
+.kfj-tv .fz-cs{padding:0}
+.kfj-tv .fz-cs .fz-cs-top{position:absolute;left:53px;right:53px;top:30px;height:52px;padding:0}
+.kfj-tv .fz-cs .fz-cs-top h2{font-size:44px;line-height:1}
+.kfj-tv .fz-cs #xch,.kfj-tv .fz-cs .fz-ropero,.kfj-tv .fz-cs .fz-cstory{display:none!important}
+.kfj-tv .fz-cs .fz-cs-pl{position:absolute;left:53px;right:53px;top:88px;height:112px;padding:18px 0 0;gap:18px}
+.kfj-tv .fz-cs .fz-cs-sl{min-height:0;height:88px}
+.kfj-tv .fz-cs .fz-cs-who{font-size:25px}.kfj-tv .fz-cs .fz-cs-lv{font-size:19px}
+.kfj-tv .fz-cs .fz-cs-p{font-size:24px;line-height:32px}
+.kfj-tv .fz-cs .fz-cs-main{position:absolute;left:53px;right:53px;top:214px;bottom:104px;padding:0;gap:22px;flex-direction:row}
+.kfj-tv .fz-cs .fz-cs-left{flex:0 0 616px}
+.kfj-tv .fz-cs .fz-cards{overflow:visible;display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:98px;gap:3px 6px;padding:0}
+.kfj-tv .fz-cs .fz-cards .fz-card{min-height:0;height:98px;padding:0}
+.kfj-tv .fz-cs .fz-cards .fz-card::before{width:94px;top:50%}
+.kfj-tv .fz-cs .fz-cards .fz-card small{display:none}
+.kfj-tv .fz-cs .fz-card.pjb img{inset:2px 2px 4px;width:calc(100% - 4px);height:calc(100% - 6px)}
+.kfj-tv .fz-cs .fz-cs-right{flex:1;height:auto;min-height:0}
+.kfj-tv .fz-cs .fz-name{height:auto;padding:0;margin-top:-34px;background:none;border:0;box-shadow:none;display:flex;flex-direction:column;align-items:center}
+.kfj-tv .fz-cs .fz-name::before,.kfj-tv .fz-cs .fz-name::after{display:none}
+.kfj-tv .fz-cs .fz-name span{position:static;transform:none;font-size:21px;line-height:30px;padding:0 18px;margin-bottom:-6px;z-index:2}
+.kfj-tv .fz-cs .fz-name b{font-size:42px;line-height:1.1;padding:4px 34px;border-radius:22px;border:4px solid #ffd77a;background:#2a1650!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#fff!important;-webkit-text-fill-color:#fff;text-shadow:0 3px 0 #12082a}
+.kfj-tv .fz-cs .fz-cs-bot{position:absolute;right:53px;bottom:26px;padding:0}
+.kfj-tv .fz-cs .fz-cs-bot .btn{font-size:32px;min-height:64px;padding:4px 40px;animation:none}
+.kfj-tv.ktv-on .fz-cs .fz-card.gp-focus{outline:5px solid #fff;outline-offset:-1px;border-radius:50%;transform:scale(1.12);z-index:6}
+.kfj-tv .fz-cs .fz-cs3d::after{font-size:22px}
+
+/* pasos: 1 jugadores, 2 tablero, 3 rondas */
+.kfj-tv .fz-st3{display:flex!important;gap:10px}.kfj-tv .fz-st3 :is(span,b,i,small){font-size:20px;line-height:1.2}
+
+/* tablero */
+.kfj-tv .fz-el{padding:0}
+.kfj-tv .fz-el .fz-el-top{position:absolute;left:53px;right:53px;top:30px;height:56px;padding:0}
+.kfj-tv .fz-el .fz-el-h small{display:none}.kfj-tv .fz-el .fz-el-h h2{font-size:44px}
+.kfj-tv .fz-el .fz-el-map{position:absolute;left:53px;right:53px;top:100px;bottom:104px;padding:0;gap:26px}
+.kfj-tv .fz-el .fz-el-hero{display:block}
+.kfj-tv .fz-el .fz-el-pic{position:absolute;inset:0;border-width:5px;border-radius:30px}
+.kfj-tv .fz-el .fz-el-plq{left:auto;right:26px;top:-8px;width:72px}.kfj-tv .fz-el .fz-el-plq b{font-size:36px}
+.kfj-tv .fz-el .fz-el-card{position:absolute;left:18px;right:18px;bottom:18px;max-height:none;overflow:hidden;padding:12px 22px 12px 30px;gap:4px;border-radius:24px;background:#fff8ea}
+.kfj-tv .fz-el .fz-el-nm h3{font-size:42px}.kfj-tv .fz-el .fz-el-nm small{font-size:20px}
+.kfj-tv .fz-el .fz-el-dato{background:none;border:0;padding:0;box-shadow:none}.kfj-tv .fz-el .fz-el-dato small{display:none}
+.kfj-tv .fz-el .fz-el-dato p{font-size:23px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.kfj-tv .fz-el .fz-el-list{flex:0 0 372px;padding:8px 14px;gap:16px}
+.kfj-tv .fz-el .fz-el-th{aspect-ratio:auto;height:112px;border-width:4px;border-radius:22px}
+.kfj-tv .fz-el .fz-el-th b{font-size:25px;line-height:1.05}
+.kfj-tv .fz-el .fz-el-th small{font-size:20px}
+.kfj-tv .fz-el .fz-el-bot{position:absolute;left:auto;right:53px;bottom:26px;padding:0}
+.kfj-tv .fz-el .fz-el-go{min-height:64px;padding:4px 18px 4px 38px}
+.kfj-tv .fz-el .fz-el-go span{display:none}.kfj-tv .fz-el .fz-el-go b{font-size:32px}.kfj-tv .fz-el .fz-el-go svg{width:42px;height:42px}
+
+/* rondas */
+.kfj-tv .fz-el-r .fz-el-rs{position:absolute;left:53px;right:53px;top:104px;height:304px;padding:0;gap:22px;align-content:stretch}
+.kfj-tv .fz-el-r .fz-el-rc{border-width:4px;border-radius:32px;background:#24163fe8;padding:14px 12px;justify-content:center}
+.kfj-tv .fz-el-r .fz-el-rc.on{background:#5a2f9a;border-color:#ffd45a}
+.kfj-tv .fz-el-r .fz-el-rn{width:148px}.kfj-tv .fz-el-r .fz-el-rn b{font-size:66px}.kfj-tv .fz-el-r .fz-el-rn small{font-size:19px}
+.kfj-tv .fz-el-r .fz-el-rc h3{font-size:34px;margin:4px 0 0}.kfj-tv .fz-el-r .fz-el-rc p{font-size:21px;line-height:1.15}
+.kfj-tv .fz-el-r .fz-el-sum{position:absolute;left:53px;right:53px;top:428px;height:176px;padding:0;justify-content:space-between}
+.kfj-tv .fz-el-r .fz-el-sm{width:200px;height:124px}.kfj-tv .fz-el-r .fz-el-sb b{font-size:27px}.kfj-tv .fz-el-r .fz-el-sb small{font-size:19px}
+.kfj-tv .fz-el-r .fz-el-pp b{font-size:23px}.kfj-tv .fz-el-r .fz-el-pp small{font-size:19px}
+.kfj-tv .fz-el-r .fz-el-note,.kfj-tv .fz-el-r .fz-el-vl{display:none!important}
+
+/* portada */
+.kfj-tv .kt :is(.kt-tap,.kt-hint,.kt-copy){display:none}
+
+/* cómo se juega: el video y pocas letras, grandes; todo cabe sin deslizar */
+.kfj-tv .ar-ov.fz-mi.fz-mp{padding:0!important}
+.kfj-tv .ar-ov .modal.fz-mp:not(.fz-mp-cine){width:1240px;max-width:1240px!important;max-height:692px;padding:12px 26px;gap:10px;overflow:hidden}
+.kfj-tv .fz-mp .fz-mp-h{font-size:40px;line-height:1}
+.kfj-tv .fz-mp .fz-mp-tag{font-size:20px;line-height:1.25}
+.kfj-tv .fz-mp:not(.fz-mp-bandos,.fz-mp-cine) .fz-mp-body{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:auto}
+.kfj-tv .fz-mp:not(.fz-mp-bandos,.fz-mp-cine) .fz-mp-how{max-height:430px;padding:12px 18px}
+.kfj-tv .fz-mp .fz-mp-tt{font-size:22px;margin-bottom:4px}
+.kfj-tv .fz-mp .fzm-meta{font-size:22px;line-height:1.18;padding:6px 12px;margin-bottom:8px}.kfj-tv .fz-mp .fzm-meta i{font-size:16px}
+.kfj-tv .fz-mp .fzm-steps li{font-size:22px;line-height:1.16}.kfj-tv .fz-mp .fzm-steps{gap:7px}
+.kfj-tv .fz-mp .fzm-g{width:36px;height:36px;vertical-align:middle}
+.kfj-tv .fz-mp .fz-mp-keys{font-size:20px;margin-top:6px}.kfj-tv .fz-mp .fz-mp-keys .fzm-g{width:44px;height:44px}
+.kfj-tv .fz-mp .fz-mp-btns .btn{font-size:25px!important;min-height:60px}
+
+/* pausa */
+.kfj-tv #kmdpz .kmd-box{width:1080px;max-height:640px;grid-template-columns:38% minmax(0,1fr);overflow:hidden}
+.kfj-tv #kmdpz .kmd-panel{padding:16px 26px 20px}
+.kfj-tv #kmdpz h2{font-size:43px;line-height:1.05}
+.kfj-tv #kmdpz .kmd-estado{margin:8px 0 14px;padding:8px 14px}.kfj-tv #kmdpz .kmd-estado strong{font-size:22px}.kfj-tv #kmdpz .kmd-estado span{font-size:18px;margin-top:0}
+.kfj-tv #kmdpz .kmd-acciones{gap:12px}
+.kfj-tv #kmdpz .kmd-b{font-size:27px;min-height:66px;border-radius:20px}
+.kfj-tv #kmdpz .kmd-ronda{font-size:24px}.kfj-tv #kmdpz .kmd-ahorro{font-size:20px}.kfj-tv #kmdpz .kmd-lugar{font-size:34px}
+.kfj-tv #kmdpz .kmd-b.on{outline:6px solid #fff;outline-offset:2px;box-shadow:0 0 0 10px #ff9d1f}
+.kfj-tv #kmdpz .kmd-help{font-size:22px;margin:14px 0 0}.kfj-tv #kmdpz .kmd-pads{display:none}
+.kfj-tv .fz-mp:not(.fz-mp-cine) :is(.fz-mp-player,.fz-mp-consejo){display:none!important}
+.kfj-tv #kmdpz .kmd-b[data-k=medir]{display:none}
+
+/* botones de cada jugador durante el minijuego */
+#tvmando{position:fixed;left:53px;right:53px;bottom:34px;height:98px;z-index:2147481000;display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+#tvmando[hidden]{display:none}
+#tvmando span{display:flex;align-items:center;gap:12px;padding:6px 14px;border-radius:28px;background:#150a2cb8}
+#tvmando em{font:900 24px/1 'Baloo 2',system-ui,sans-serif;color:#ffd77a}
+#tvmando .tvp{display:block;width:62px;height:62px;background:center/contain no-repeat}
+#tvmando .tvr{position:relative;display:block;width:94px;height:88px}#tvmando .tvu{width:62px;height:62px}
+#tvmando .tvb{position:absolute;display:block;width:42px;height:42px;background:center/contain no-repeat}#tvmando .tvu .tvb{width:62px;height:62px}
+#tvmando .baja{transform:translateY(5px) scale(.84);filter:brightness(1.5)}#tvmando .apaga{opacity:.35}
+
+/* pantalla de carga */
+#tvcarga{position:fixed;inset:0;z-index:2147482500;background:#1d1040;color:#fff;font-family:'Baloo 2',system-ui,sans-serif}
+#tvcarga .tvf{position:absolute;inset:0;background:center/cover no-repeat;opacity:.38}
+#tvcarga .tvc{position:absolute;left:53px;right:53px;top:120px;bottom:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+#tvcarga small{font-size:26px;font-weight:800;color:#ffd77a}
+#tvcarga h2{margin:0;font-size:64px;line-height:1.05;font-weight:900;text-shadow:0 5px 0 #12082a}
+#tvcarga .tvs{display:flex;gap:26px;height:170px;align-items:flex-end;margin:12px 0}
+#tvcarga img{width:150px;height:150px;object-fit:contain;animation:tvSalta .9s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes tvSalta{0%,100%{transform:translateY(0) scale(1.05,.95)}45%{transform:translateY(-26px) scale(.97,1.04)}}
+#tvcarga .tvb{width:620px;height:22px;border-radius:14px;background:#0d0626;border:3px solid #ffd77a;overflow:hidden}
+#tvcarga .tvb i{display:block;height:100%;width:4%;border-radius:10px;background:linear-gradient(90deg,#ff9d1f,#ffe27a)}
+#tvcarga.fuera{opacity:0;transition:opacity .34s linear}
+.kfj-tv .fz-mp .fz-mp-how.junto .fzm-steps li{font-size:19px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-meta{font-size:19px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-g{width:30px;height:30px}.kfj-tv .fz-mp .fz-mp-how.junto .fzm-steps{gap:4px}
+
+/* conecta tu mando */
+.tv-op{border:4px solid #ffd77a;border-radius:24px;background:#2a1650;color:#fff;font:800 24px/1.1 'Baloo 2',system-ui,sans-serif;min-height:54px;padding:6px 30px}
+.kfj-tv .kfj-pie{bottom:26px}
+.ar-ov.tvcon{position:fixed;inset:0;display:block;padding:0;background:#1d1040;color:#fff;font-family:'Baloo 2',system-ui,sans-serif;z-index:400}
+.tvcon h2{position:absolute;left:53px;top:30px;margin:0;font-size:46px;line-height:1}
+.tvcon .tvcs{position:absolute;left:53px;right:53px;top:104px;height:356px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.tvcon section{border-radius:30px;border:4px solid #ffffff2e;background:#33205f;padding:18px 20px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.tvcon h3{margin:4px 0 0;font-size:32px;line-height:1}.tvcon p{margin:0;font:700 21px/1.22 system-ui,sans-serif}.tvcon .tvm{color:#ffd77a}
+.tvrombo{position:relative;display:block;width:104px;height:100px}.tvrombo i{position:absolute;display:block;width:44px;height:44px;background:center/contain no-repeat}
+.tvcon .tvpaso{position:absolute;left:53px;right:53px;top:484px;text-align:center;font-size:25px}
+.tvcon .tvnota{position:absolute;left:53px;right:53px;top:552px;text-align:center;color:#cfc3f2}
+.tvcon .tvfin{position:absolute;right:53px;bottom:26px;display:flex;align-items:center;gap:26px;font-size:24px;font-weight:800}
+.tvcon .tv-op{min-height:64px;font-size:30px;padding:4px 46px;background:#ffc24a;color:#3a1c05}
+
+/* ayuda de Tanuki con el botón del mando */
+.tv-mk{display:flex;align-items:center;justify-content:center;gap:10px;height:100%;min-width:96px;min-height:84px}
+.tv-mk i{display:block;width:76px;height:76px;background:center/contain no-repeat}
+.tv-mk.late i{animation:tvLate .8s ease-in-out infinite}
+@keyframes tvLate{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(6px) scale(.84)}}
+.kfj-tv .fz-mp:not(.fz-mp-cine) .fz-mp-clip{max-height:292px}
+.kfj-tv .modal.fz-mp.bajo:not(.fz-mp-cine) .fz-mp-clip{aspect-ratio:auto!important;height:262px}
+/* uno contra varios: video y botones a la izquierda, los dos bandos a la derecha */
+.kfj-tv .ar-ov .modal.fz-mp.fz-mp-bandos:not(.fz-mp-cine){display:block;position:relative;height:676px;text-align:center}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-tag{display:inline-block}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-h{margin:6px 0 0}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-demo{position:absolute;left:26px;top:112px;width:540px;max-width:540px}
+.kfj-tv .modal.fz-mp.fz-mp-bandos:not(.fz-mp-cine) .fz-mp-clip{width:512px;height:288px;margin:0 auto}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-foot{position:absolute;left:26px;bottom:30px;width:540px}
+.kfj-tv .fz-mp-bandos:not(.fz-mp-cine) .fz-mp-how{position:absolute;right:26px;top:90px;width:630px;bottom:8px;text-align:left;gap:6px;overflow:hidden}
+.kfj-tv .fz-mp-bandos .fz-mp-how.junto :is(p,li,div){line-height:1.08}
+
+/* decisiones del tablero: grandes, con foco evidente y el símbolo de aceptar dentro del botón resaltado */
+.kfj-tv .ar-ov .modal.fz-ask.fzq{width:860px;max-width:860px!important;padding:34px 40px 30px}
+.kfj-tv .ar-ov .fzq h3{font-size:44px}
+.kfj-tv .ar-ov .fzq p{font-size:28px}
+.kfj-tv .ar-ov .fzq p.small{font-size:24px}
+.kfj-tv .ar-ov .fzq .fz-btns .btn.fzq-b{min-height:88px;font-size:32px}
+.kfj-tv .ar-ov .fzq .fz-btns .btn.fzq-b small{font-size:22px}
+.kfj-tv .ar-ov.fz-encuentro .modal.fz-ask{width:1060px;max-width:1060px!important}
+.kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns .btn{padding:10px 14px!important}
+.kfj-tv .ar-ov .modal.fz-ask:has(.fz-letter){width:1060px;max-width:1060px!important}
+.kfj-tv .ar-ov .fz-route{font-size:28px}
+.kfj-tv .ar-ov .fz-route .fz-landing small{font-size:21px}
+.kfj-tv .ar-ov .fz-dest{font-size:28px}
+.kfj-tv .ar-ov.tn-shop .fz-shop{width:1010px;max-width:1010px}
+.kfj-tv .ar-ov.tn-shop .tn-top{height:76px;margin-bottom:-18px}
+.kfj-tv .ar-ov.tn-shop .fz-shelf{grid-template-columns:repeat(5,1fr);gap:9px}
+.kfj-tv .ar-ov.tn-shop .fz-it b{font-size:21px}
+.kfj-tv .ar-ov.tn-shop .fz-it em{font-size:22px}
+.kfj-tv .ar-ov.tn-shop .fz-it .fz-ico{font-size:46px}
+.kfj-tv .ar-ov.tn-shop .fz-say{font-size:23px;line-height:1.2}
+.kfj-tv .ar-ov.tn-shop .fz-say .btn{font-size:26px;min-height:58px}
+.kfj-tv.ktv-on .ar-ov:not(.fz-mi,.tvcon) :is(.btn,.fz-it).gp-focus{outline:6px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 13px #ff9d1f!important;transform:scale(1.03);z-index:5;position:relative}
+.kfj-tv.ktv-on .ar-ov .fzq .fz-btns .btn.fzq-b.gp-focus::before{display:none}
+#tvA{position:fixed;width:52px;height:52px;z-index:2147483000;pointer-events:none;background:center/contain no-repeat}#tvA[hidden]{display:none}
+.kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns .btn:has(svg){border-radius:22px!important}
+.kfj-tv .ar-ov.tn-shop .fz-it{padding:5px 4px}
+/* Nido: la línea de ayuda deja sitio al símbolo del mando sobre el primer huevo */
+.kfj-tv .ar-ov.fz-encuentro .fz-ask .fz-btns:has(svg){margin-top:26px!important}
+
+/* Minijuegos: el aviso del juego no queda debajo de los retratos de la mesa. */
+.kfj-tv .eco-titulo{top:auto;bottom:12px;font-size:26px}
+.kfj-tv .eco-yo{max-width:44%}
+.kfj-tv .fpt-titulo{top:74px;font-size:26px}
+/* Salón de arcade: letras de tele y la guía a todo lo ancho. */
+.kfj-tv .fxa{font-size:21px;padding:16px 40px 20px}
+.kfj-tv .fxa-cuerpo{width:100%;max-width:1200px;gap:10px}
+.kfj-tv .fxa h2{font-size:38px}
+.kfj-tv .fxa-texto{gap:2px;line-height:1.2}.kfj-tv .fxa-texto b{font-size:25px}.kfj-tv .fxa-texto span{font-size:22px}
+.kfj-tv .fxa button.fxa-entrar{font-size:26px;min-height:62px;padding:8px 40px}
+.kfj-tv .fxa button.fxa-ritmo{font-size:20px}

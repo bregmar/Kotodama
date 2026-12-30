@@ -2,8 +2,8 @@
 // Mario 2026-12-20: «más estilo Mario Party, murmurar en su voz algo que simule "yes!", "yeah!", "come on", "oh no!", "mhm"…
 // expresiones compatibles con lo que está pasando, incluido cuando son escogidos ("here we go!", "good choice!")».
 // Cada personaje tiene su propia voz (diseñada con minimax voice-design en fal) y varias tomas por momento, que se
-// eligen al azar sin repetir la anterior. Guion: tools/voces2/ (personajes.py); grabación actual: tools/voces3/generar.py.
-// Archivos: snd/voces3/<personaje>/<momento><n>.mp3 (inglés) y snd/voces3-es/… (español). Si se rehacen, cambiar el nombre de la carpeta (voces4…):
+// eligen al azar sin repetir la anterior. Personalidad, frases y voz de cada uno: tools/voces4/personajes.py (generar.py graba).
+// Archivos: snd/voces4/<personaje>/<momento><n>.mp3 (inglés) y snd/voces4-es/… (español). Si se rehacen, cambiar el nombre de la carpeta (voces5…):
 // la caché de media no se borra.
 // Momentos: elige, turno, gana, feliz, pierde, enojo, auch, wow, objeto, goshuin, festeja.
 // Ganchos (fiesta.js): gesto de la cara (userData.mood), festejos (userData.act), turno (turnOf), itemFx,
@@ -14,7 +14,8 @@
   // Mario 2026-12-30: «voces originales para cada personaje, con identidad, personalidad y entonación». voces3 = mismas frases
   // regrabadas con tono, ritmo y emoción propios de cada uno (tools/voces3). En modo natural (por defecto) se oyen tal cual:
   // sin acelerar, sin curvas de entonación ni filtros de resonancia, y sin murmullos sintetizados. localStorage.kVozNatural='0' vuelve al modo anterior.
-  const DIRS = { en: 'snd/voces3/', es: 'snd/voces3-es/' };
+  // Mario 2026-12-30 (2): personalidad propia por personaje, con frases, muletillas y humor nuevos (tools/voces4/personajes.py).
+  const DIRS = { en: 'snd/voces4/', es: 'snd/voces4-es/' };
   const NAT = () => { try { return localStorage.kVozNatural !== '0'; } catch (_) { return true; } };
   const lang = () => { try { return localStorage.kVozLang === 'es' ? 'es' : 'en'; } catch (e) { return 'en'; } };
   const PJS = ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu', 'inoshishi', 'zumian', 'samurai', 'geisha', 'grulla', 'fenix', 'kodama', 'buda', 'monje', 'hakuryu'];
@@ -289,7 +290,8 @@
     zorro:     [ 780, 1.6, 2120,  1.4, .10]
   };
   const timbresActivos = () => {
-    try { return localStorage.kFzTimbre !== '0'; }
+    // En modo natural no se acelera ni se filtra ninguna toma (tampoco los gritos de la grada ni las jugadas).
+    try { return !NAT() && localStorage.kFzTimbre !== '0'; }
     catch (_) { return false; }
   };
   const conTimbre = k => !!timbres[k] && timbresActivos();
@@ -1233,6 +1235,7 @@
   const silabas=new Map(), dichas=[];
   const vocales=[[785,1440,1],[559,2010,.83],[365,2300,.55],[506,975,.72],[381,894,.48]];
   function silabaTanuki(texto,n){
+    if (NAT()) return; // Mario 2026-12-30: nada de balbuceo sintetizado; Tanuki habla con sus grabaciones
     if(off() || hablando() || now()<reservadoHasta || detenido())return;
     const a=ac();
     if(!a || a.state!=='running')return;
