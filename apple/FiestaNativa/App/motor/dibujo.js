@@ -42,7 +42,7 @@ const meteTodo=(o,m,e,ini,n,tipo,g)=>{ let prog=0; g.p=null;g.x=null; let vacio_
   if(o.isInstancedMesh){L[b+7]=copiasDe(o);L[b+37]=o.count} };
 const junta=o=>{ if(!o.visible)return; if(o.isMesh&&!o.userData.noDibujar){if(propio(o,'onBeforeRender'))antes(o);const g=o.geometry;if(g&&g.attributes.position){const e=geo(g),dr=g.drawRange,m=o.material;if(Array.isArray(m)){for(const q of g.groups)mete(o,m[q.materialIndex],e,q.start,q.count,0)}else mete(o,m,e,dr.start,Math.min(e.n-dr.start,dr.count),0)}}
   else if(o.isSprite){const n0=NL;mete(o,o.material,null,0,6,1);if(NL===n0){for(const x of o.children)junta(x);return}const b=(NL-1)*PASO;LISTA[b+38]=o.material.rotation||0;if(!o.material.isShaderMaterial)LISTA[b+6]=o.center.x,LISTA[b+31]=o.center.y}
-  else if(o.isPoints){const e=geo(o.geometry);mete(o,o.material,e,0,o.geometry.attributes.position.count,2)}
+  else if(o.isPoints){const e=geo(o.geometry);mete(o,o.material,e,0,o.geometry.attributes.position.count,2)}else if(o.isLine&&o.geometry.attributes.position){const e=geo(o.geometry),d=o.geometry.drawRange;mete(o,o.material,e,d.start,Math.min(e.n-d.start,d.count),o.isLineSegments?5:4)}
   const h=o.children;for(let i=0;i<h.length;i++)junta(h[i]) };
 // ---------- lista permanente de la escena que se ve ----------
 // Cada malla de la escena principal tiene su renglón fijo. Por cuadro solo se tocan: lo que se movió, lo que cambia de color o de trazo, y una octava parte de repaso.
@@ -50,13 +50,13 @@ var FILAS=[],LIBRES=[],NF=0,NUF=0,CAL=[]; const TF=2400,TU=14000;
 const suelta=f=>{if(!f||f.k<0)return;LISTA[f.k*PASO+37]=0;FILAS[f.k]=null;LIBRES.push(f.k);f.k=-1};
 const quitaRama=o=>{o._pe=null;if(o._fi!==null){for(const f of o._fi)suelta(f);o._fi=null}const h=o.children;for(let i=0;i<h.length;i++)if(h[i]._pe!==null)quitaRama(h[i])};
 const sitio=()=>LIBRES.length?LIBRES.pop():NF<TF?NF++:-1;
-const ponRama=(o,ve)=>{ o._pe=ESC; ve=ve&&o._vi; o._ve=ve; if(o._fi===null&&(o.isMesh&&!o.userData.noDibujar||o.isSprite||o.isPoints))o._fi=[]; if(o._fi!==null)enlista(o); const h=o.children;for(let i=0;i<h.length;i++)ponRama(h[i],ve) };
-const enlista=o=>{ const m=o.material,g=o.geometry; if(!o._ve||!m||o.isMesh&&!(g&&g.attributes.position)){for(const f of o._fi)LISTA[f.k*PASO+37]=0,f.on=false;return}
+const ponRama=(o,ve)=>{ o._pe=ESC; ve=ve&&o._vi; o._ve=ve; if(o._fi===null&&(o.isMesh&&!o.userData.noDibujar||o.isSprite||o.isPoints||o.isLine))o._fi=[]; if(o._fi!==null)enlista(o); const h=o.children;for(let i=0;i<h.length;i++)ponRama(h[i],ve) };
+const enlista=o=>{ const m=o.material,g=o.geometry; if(!o._ve||!m||(o.isMesh||o.isLine)&&!(g&&g.attributes.position)){for(const f of o._fi)LISTA[f.k*PASO+37]=0,f.on=false;return}
   const n=Array.isArray(m)?g.groups.length:1; while(o._fi.length>n)suelta(o._fi.pop()); while(o._fi.length<n){const k=sitio();if(k<0){ESC=null;return}const f={k,o,on:false,nu:-1,nt:0,cal:0,rep:0};FILAS[k]=f;o._fi.push(f)}
   for(const f of o._fi){f.on=true;f.rep=0;calienta(f,3)} };
 const calienta=(f,n)=>{if(f.cal<CUA)CAL.push(f);if(f.cal<CUA+n)f.cal=CUA+n};
 // Llena un renglón entero y dice si algo cambió desde la vez pasada.
-const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=null,ini=0,n=0,tipo=0; if(Array.isArray(m)){const q=g.groups[i];if(!q){LISTA[l+37]=0;return false}m=m[q.materialIndex];e=geo(g);ini=q.start;n=q.count}else if(o.isSprite){n=6;tipo=1}else{e=geo(g);if(o.isPoints){tipo=2;n=g.attributes.position.count}else{const d=g.drawRange;ini=d.start;n=Math.min(e.n-ini,d.count)}}
+const llena=(f,i)=>{ const o=f.o,g=o.geometry,l=f.k*PASO; let m=o.material,e=null,ini=0,n=0,tipo=0; if(Array.isArray(m)){const q=g.groups[i];if(!q){LISTA[l+37]=0;return false}m=m[q.materialIndex];e=geo(g);ini=q.start;n=q.count}else if(o.isSprite){n=6;tipo=1}else{e=geo(g);if(o.isPoints){tipo=2;n=g.attributes.position.count}else{if(o.isLine)tipo=o.isLineSegments?5:4;const d=g.drawRange;ini=d.start;n=Math.min(e.n-ini,d.count)}}
   if(!m||m.visible===false||!(n>0)){LISTA[l+37]=0;f.L=null;return true}
   const nl=NL,nu=NU,ve=e?e.v:0; NL=f.k; NU=f.nu>=0?f.nu:NUF; f.uf=0; const u0=NU; meteTodo(o,m,e,ini,n,tipo,f); const us=NU-u0; NL=nl;
   if(us>0){if(f.nu<0){f.nu=u0;f.nt=us;NUF=u0+us}else if(us>f.nt){NU=nu;f.nu=-1;f.nt=0;if(NUF+us>TU-600){ESC=null;return true}return llena(f,i)}} NU=nu; if(NUF>TU-600)ESC=null;

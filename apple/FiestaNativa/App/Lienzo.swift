@@ -2,7 +2,7 @@
 import UIKit
 
 final class Lienzo {
-  struct Estado { var relleno: Any = UIColor.black.cgColor, trazo: Any = UIColor.black.cgColor, fuente = UIFont.systemFont(ofSize: 10), alinea = "start", base = "alphabetic", ancho: CGFloat = 1, sc: CGColor?, sb: CGFloat = 0, sx: CGFloat = 0, sy: CGFloat = 0 }
+  struct Estado { var relleno: Any = UIColor.black.cgColor, trazo: Any = UIColor.black.cgColor, fuente = UIFont.systemFont(ofSize: 10), alinea = "start", base = "alphabetic", ancho: CGFloat = 1, sc: CGColor?, sb: CGFloat = 0, sx: CGFloat = 0, sy: CGFloat = 0, borra: CGFloat = 0 }
   static var archivos: [Int: URL] = [:]; static func de(_ i: Int) -> Lienzo? { if let l = todos[i] { return l }; guard let f = archivos[i], let q = Dibujos.abre(f) else { return nil }; let l = Lienzo(q.width, q.height); l.g.saveGState(); l.g.scaleBy(x: 1, y: -1); l.g.draw(q, in: CGRect(x: 0, y: -l.h, width: l.w, height: l.h)); l.g.restoreGState(); todos[i] = l; return l }
   static var todos: [Int: Lienzo] = [:]; let w: Int, h: Int, g: CGContext; var e = Estado(), pila: [Estado] = [], camino = CGMutablePath()
   init(_ w: Int, _ h: Int) { self.w = max(1, min(4096, w)); self.h = max(1, min(4096, h)); g = CGContext(data: nil, width: self.w, height: self.h, bitsPerComponent: 8, bytesPerRow: self.w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; g.translateBy(x: 0, y: CGFloat(self.h)); g.scaleBy(x: 1, y: -1); base0 = g.ctm }
@@ -27,6 +27,7 @@ final class Lienzo {
   final class Deg { let g: [CGFloat], c: CGGradient; init(_ g: [CGFloat], _ c: CGGradient) { self.g = g; self.c = c } }
   private func sombra(_ si: Bool) { if si, e.sb > 0 || e.sx != 0 || e.sy != 0, let c = e.sc, c.alpha > 0 { g.setShadow(offset: CGSize(width: e.sx, height: -e.sy), blur: e.sb, color: c) } else { g.setShadow(offset: .zero, blur: 0, color: nil) } }
   private func llena(_ q: Any, _ camino: CGPath, _ par: Bool, trazo: Bool) { sombra(true); defer { sombra(false) }
+    if e.borra > 0, !trazo, CFGetTypeID(q as CFTypeRef) == CGColor.typeID { let L = CGFloat(w) * 4 + 1000, m = g.ctm.inverted(), v = CGSize(width: -L, height: 0).applying(CGAffineTransform(a: m.a, b: m.b, c: m.c, d: m.d, tx: 0, ty: 0)); g.saveGState(); g.setShadow(offset: CGSize(width: L, height: 0), blur: e.borra * 2, color: (q as! CGColor)); g.translateBy(x: v.width, y: v.height); g.addPath(camino); g.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)); g.fillPath(using: par ? .evenOdd : .winding); g.restoreGState(); return }
     if CFGetTypeID(q as CFTypeRef) == CGColor.typeID { let c = q as! CGColor; g.addPath(camino); if trazo { g.setStrokeColor(c); g.strokePath() } else { g.setFillColor(c); g.fillPath(using: par ? .evenOdd : .winding) }; return }
     g.saveGState(); g.addPath(camino); if trazo { g.replacePathWithStrokedPath() }; g.clip(using: par ? .evenOdd : .winding); let o: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
     if let d = q as? Deg { let p = d.g; if p[0] == 0 { g.drawLinearGradient(d.c, start: CGPoint(x: p[1], y: p[2]), end: CGPoint(x: p[3], y: p[4]), options: o) } else if p[0] == 1 { g.drawRadialGradient(d.c, startCenter: CGPoint(x: p[1], y: p[2]), startRadius: p[3], endCenter: CGPoint(x: p[4], y: p[5]), endRadius: p[6], options: o) } }
@@ -86,6 +87,7 @@ final class Lienzo {
       case 52: e.sx = f(0)
       case 53: e.sy = f(0)
       case 54: g.setMiterLimit(f(0))
+      case 55: let q = s(0); e.borra = q.hasPrefix("blur(") ? CGFloat(Double(q.dropFirst(5).prefix { "0123456789.".contains($0) }) ?? 0) : 0
       default: break }
     } }
 }
