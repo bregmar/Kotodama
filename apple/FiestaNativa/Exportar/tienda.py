@@ -55,6 +55,11 @@ def grupo(ident):
     for b in r['data']:
         d = (b['relationships']['buildBetaDetail'].get('data') or {}).get('id')
         print('Versión', b['attributes']['version'], b['attributes']['processingState'], detalle.get(d))
+    # Estado de la invitación, sin escribir nombres ni correos (el registro es público).
+    for x in pide(f"betaGroups/{g['id']}/betaTesters?limit=200")['data']:
+        print('Probador', x['attributes'].get('state'), x['attributes'].get('inviteType'))
+    print('Versiones del grupo', [x['attributes']['version'] for x in pide(f"betaGroups/{g['id']}/builds?limit=10")['data']],
+          'todas:', g['attributes'].get('hasAccessToAllBuilds'))
     # Las subidas que Apple rechaza no salen como versión: aquí se ve el motivo.
     for s in pide(f'apps/{a}/buildUploads?limit=5')['data']:
         at = s['attributes']
