@@ -289,7 +289,8 @@
     zorro:     [ 780, 1.6, 2120,  1.4, .10]
   };
   const timbresActivos = () => {
-    try { return localStorage.kFzTimbre !== '0'; }
+    // En modo natural no se acelera ni se filtra ninguna toma (tampoco los gritos de la grada ni las jugadas).
+    try { return !NAT() && localStorage.kFzTimbre !== '0'; }
     catch (_) { return false; }
   };
   const conTimbre = k => !!timbres[k] && timbresActivos();
@@ -1233,6 +1234,7 @@
   const silabas=new Map(), dichas=[];
   const vocales=[[785,1440,1],[559,2010,.83],[365,2300,.55],[506,975,.72],[381,894,.48]];
   function silabaTanuki(texto,n){
+    if (NAT()) return; // Mario 2026-12-30: nada de balbuceo sintetizado; Tanuki habla con sus grabaciones
     if(off() || hablando() || now()<reservadoHasta || detenido())return;
     const a=ac();
     if(!a || a.state!=='running')return;
