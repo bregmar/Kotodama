@@ -52,7 +52,7 @@ window.decideTele=()=>{ const t=performance.now(); if(t-vd<90)return; vd=t; cons
   const e=o&&GP.focus(), ve=e&&o.contains(e)&&e.isConnected, r=ve?e.getBoundingClientRect():null, z=ve?f+Math.round(r.right)+','+Math.round(r.top):''; if(z!==sz){sz=z;sig.hidden=!ve;if(ve)sig.style.cssText='left:'+(Math.min(1226,r.right-34))+'px;top:'+Math.max(4,r.top-24)+'px;background-image:'+dib((LUGAR[f]||STD)[0],f)}
   if(dya||t-dt<320)return; const a=GP.focus(); if(a&&o.contains(a)&&a.isConnected&&!s){dya=true;return}
   const R=GP.reachable().filter(e=>o.contains(e)&&!e.disabled); if(!R.length){if(t-dt>4000)dya=true;return}
-  const b=R.find(e=>e.id==='yes')||(o.matches('.fz-fork,.fz-encuentro')?R[0]:null)||R.find(e=>e.matches('.fz-it:not(.no)'))||R.find(e=>e.matches('.btn:not(.ghost),#ok'))||R[0]; GP.setFocus(b); dya=true };
+  const b=R.find(e=>e.id==='yes')||(o.matches('.fz-fork,.fz-encuentro,.fz-bolsa')?R[0]:null)||R.find(e=>e.matches('.fz-it:not(.no)'))||R.find(e=>e.matches('.btn:not(.ghost),#ok'))||R[0]; GP.setFocus(b); dya=true };
 
 // Pantalla de carga: un tren de juguete lleva a los que juegan y avanza con lo que se va cargando. La animan las capas del sistema, así que se sigue moviendo aunque el juego esté armando el tablero.
 let caja=null; window.CARGANDO=false;

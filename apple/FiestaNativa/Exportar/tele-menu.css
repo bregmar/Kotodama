@@ -123,6 +123,8 @@
 .kfj-tv .fz-mp .fzm-g{width:36px;height:36px;vertical-align:middle}
 .kfj-tv .fz-mp .fz-mp-keys{font-size:20px;margin-top:6px}.kfj-tv .fz-mp .fz-mp-keys .fzm-g{width:44px;height:44px}
 .kfj-tv .fz-mp .fz-mp-btns .btn{font-size:25px!important;min-height:60px}
+/* antes del minijuego: quién elige Practicar o Empezar */
+.fz-mp .fz-mp-jefe{align-self:center;flex:0 0 auto;padding:8px 18px;border-radius:99px;background:var(--c);color:#fff;font:800 21px/1.1 'Baloo 2',system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 2px #0008}
 
 /* pausa */
 .kfj-tv #kmdpz .kmd-box{width:1080px;max-height:640px;grid-template-columns:38% minmax(0,1fr);overflow:hidden}
@@ -243,3 +245,17 @@
 .kfj-tv .fxa-texto{gap:2px;line-height:1.2}.kfj-tv .fxa-texto b{font-size:25px}.kfj-tv .fxa-texto span{font-size:22px}
 .kfj-tv .fxa button.fxa-entrar{font-size:26px;min-height:62px;padding:8px 40px}
 .kfj-tv .fxa button.fxa-ritmo{font-size:20px}
+/* artículos: bandeja abajo, con el tablero a la vista */
+.kfj-tv .ar-ov.fz-bolsa{background:none;align-items:flex-end;justify-content:center;padding:0 40px 26px}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask,.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask.fzq{width:1200px!important;max-width:1200px!important;margin:0;padding:10px 20px 18px!important}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask h3{font-size:29px;line-height:1.1;margin:0 auto}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask h3::after,.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask h3::before{display:none!important}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns{display:flex;flex-direction:row;flex-wrap:wrap;gap:12px;margin:8px auto 0!important}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b{flex:1 1 200px;width:auto;height:128px;min-height:128px;border-radius:24px!important;font-size:23px!important;line-height:1.05;padding:6px 10px!important}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn.fzq-b:has(.fz-mapb){flex:0 1 178px}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn small{font-size:17px!important;line-height:1.1;margin:2px 0 0}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-btns .btn .fz-ico{width:34px;height:34px;margin:0 auto}
+.kfj-tv .ar-ov.fz-bolsa .modal.fz-ask .fz-mapb{display:flex;flex-direction:column;align-items:center;gap:2px}
+/* ruleta: sin colores ni sombras que cambien en cada cuadro; solo gira la rueda */
+.kfj-tv .ru-b,.kfj-tv .ru-ov .ru-b{animation:none!important;filter:none!important}
+.kfj-tv .ru-wsvg,.kfj-tv .ru-pin{filter:none}

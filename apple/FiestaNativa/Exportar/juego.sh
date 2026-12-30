@@ -39,6 +39,8 @@ python3 apple/FiestaNativa/Exportar/carga.py "$D"
 python3 apple/FiestaNativa/Exportar/elige.py "$D"
 python3 apple/FiestaNativa/Exportar/apuesta.py "$D"
 python3 apple/FiestaNativa/Exportar/azar.py "$D"
+python3 apple/FiestaNativa/Exportar/tablero.py "$D"
+python3 apple/FiestaNativa/Exportar/previa.py "$D"
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
 import sys

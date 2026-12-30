@@ -87,7 +87,8 @@ const rehace=f=>{ const i=f.o._fi?f.o._fi.indexOf(f):-1;if(i<0)return;f.obr=prop
 const visible_=o=>{while(o){if(o===ESC)return true;o=o.parent}return false};
 const mueve=o=>{if(o._fi!==null)MOV.push(o);const h=o.children;for(let i=0;i<h.length;i++)mueve(h[i])};
 // Un cuadro: relojes, animaciones y la escena que el juego mandó a su pantalla.
-var MOVIDO=0; function pulso(dt){ const n=AHORA+Math.min(dt,3)*1000; for(let q=0;q<3;q++){const v=TMO.filter(x=>x.t<=n);if(!v.length)break;v.sort((a,b)=>a.t-b.t);const s=new Set(v);TMO=TMO.filter(x=>!s.has(x));for(const x of v){AHORA=Math.max(AHORA,x.t);try{x.f(...x.a)}catch(e){console.error(e)}}}
+var MOVIDO=0; /* Tras un tirón el juego sigue donde estaba: un cuadro nunca adelanta más de 0,1 s, así un giro o una animación no se salta (ruleta, 2026-12-30). Cargando sí corre el tiempo real. */
+function pulso(dt){ const n=AHORA+Math.min(dt,window.CARGANDO?3:.1)*1000; for(let q=0;q<3;q++){const v=TMO.filter(x=>x.t<=n);if(!v.length)break;v.sort((a,b)=>a.t-b.t);const s=new Set(v);TMO=TMO.filter(x=>!s.has(x));for(const x of v){AHORA=Math.max(AHORA,x.t);try{x.f(...x.a)}catch(e){console.error(e)}}}
   AHORA=n;const r=RAF;RAF=[];for(const f of r)try{f(AHORA)}catch(e){console.error(e)} }
 // Una toma: una escena vista por una cámara en un lienzo (entero o un recorte). Se anota al momento, porque el juego cambia la escena entre una y otra.
 function tomaDe(r,s,cam,vp,limpia,per){ if(limpia&&!vp){for(let k=0;k<NT;k++)if(TOMAS[k*PT+66]===r.domElement._i)TOMAS[k*PT+65]=0} if(NT>=32)return; const k=NT*PT; let ini=NL,cuantos=0; VISTA.r=r;VISTA.s=s;VISTA.cam=cam; s.updateMatrixWorld();if(!cam.parent)cam.updateMatrixWorld(); if(per)permanente(s); if(per&&ESC===s){ini=0;cuantos=NF}else{junta(s);cuantos=NL-ini}
