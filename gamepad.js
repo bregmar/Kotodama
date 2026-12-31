@@ -496,6 +496,15 @@
       if (focus) setFocus(null);
       return;
     }
+    // Al volver de la práctica, la palanca o la cruceta que aún se empuja no mueve el cuadro de «¿Listo?»: cuenta otra vez al soltarla.
+    const ficha = document.querySelector('.fz-mi.fz-mp');
+    if (ficha !== c.ficha) {
+      c.ficha = ficha;
+      if (ficha) {
+        c.ejePausa = Math.abs(A[0] || 0) > .5 || Math.abs(A[1] || 0) > .5;
+        for (let j = 12; j < 16; j++) if (pressed(B[j])) c.ignorar |= 1 << j;
+      }
+    }
     // Retener sólo el botón o el eje que cerró el panel hasta soltarlo.
     // El resto de los controles responde desde el primer cuadro.
     if (c.ignorar) {
