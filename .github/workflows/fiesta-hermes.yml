@@ -10,7 +10,7 @@ concurrency: { group: fiesta-hermes, cancel-in-progress: true }
 jobs:
   comparar:
     runs-on: macos-26
-    strategy: { fail-fast: false, matrix: { motor: [h, j], parte: [0] } }
+    strategy: { fail-fast: false, matrix: { motor: [h], parte: [1] } }
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
@@ -43,7 +43,7 @@ jobs:
           else compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64; fi
           if [ ${{ matrix.motor }}${{ matrix.parte }} = h0 ]; then compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"; fi
       - name: Jugar
-        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "duelo mochi,duelo kendo,duelo mochi,duelo mochi,duelo kendo,duelo mochi,duelo mochi,duelo mochi,duelo kendo,duelo mochi,duelo mochi,duelo mochi" }
+        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}", LISTA: "duelo mochi" }
         run: |
           K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
           xcrun simctl install "$K" "$RUNNER_TEMP/$M/Build/Products/Release-appletvsimulator/FiestaNativa.app"

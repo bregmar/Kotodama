@@ -9,7 +9,8 @@ const geo=g=>{const A=g.attributes,p=A.position,vv=ver(p)+(A.normal?ver(A.normal
 // Bruma, rayos entre las copas y fondo suave: los valores que el juego puso en su paso final de este cuadro.
 var AIRE=new Float32Array(32);
 const aire=()=>{ AIRE[0]=0; const U=PANTALLA.comp; if(!U||PANTALLA.cn!==CUA)return; const v=k=>U[k]?U[k].value:0; AIRE[1]=1; AIRE[2]=PANTALLA.halo||0; AIRE[3]=v('tDosel')?tex(v('tDosel')):0; AIRE[0]=1; const f=v('uFoc'),s=v('uSol'),b=v('uBruma'),c=v('uClaro'),r=PANTALLA.rango; AIRE[4]=v('uDof');AIRE[5]=f.x;AIRE[6]=f.y;AIRE[7]=f.z;AIRE[8]=v('uCerca');AIRE[9]=v('uEspejo');AIRE[10]=v('uFase');AIRE[11]=v('uSombra');for(let i=0;i<4;i++){AIRE[12+i]=b[i];AIRE[16+i]=c[i]}AIRE[20]=s.x;AIRE[21]=s.y;AIRE[22]=v('uLadera');AIRE[23]=v('uRasante');AIRE[24]=r?r.x:0;AIRE[25]=r?r.y:1;AIRE[26]=v('uBloom');AIRE[27]=v('uSat');AIRE[28]=v('uVig') };
-const tex=t=>{const im=t&&t.image;if(!im||!im._id||!im._pinta)return 0;im._pinta();const c=TEX.get(im);if(c!==im._ver){TEX.set(im,im._ver);nTex(im._id,t.colorSpace==='srgb'?1:0)}if(!TDES.has(t)){TDES.add(t);t.addEventListener('dispose',()=>{if(!TEX.has(im))return;TEX.delete(im);SUCIO++;LIBERA.ya(2,im._id)})}return im._id};
+const tex=t=>{const im=t&&t.image;if(!im||!im._id||!im._pinta)return 0;im._pinta();const c=TEX.get(im);if(c!==im._ver){TEX.set(im,im._ver);nTex(im._id,t.colorSpace==='srgb'?1:0)}if(!TDES.has(t)){TDES.add(t);t.addEventListener('dispose',()=>{if(!TEX.has(im))return;TEX.delete(im);SUCIO++;IDOS.add(im._id);LIBERA.ya(2,im._id)})}return im._id};
+const IDOS=new Set(); // imágenes desechadas desde el último cuadro de la escena
 const PROG=new Map(),UNI=new Float32Array(4*65536),TUS=new Float32Array(131072),HUE=new Float32Array(16*4096),ATR=new WeakMap(),TDES=new WeakSet(),VIR=new WeakMap(),PIEL=new WeakMap();let NU=0,NH=0,OBJ=null;
 const propio=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const parchado=(m,o)=>m.isMeshStandardMaterial&&!m.envMap&&(propio(m,'onBeforeCompile')||o.isSkinnedMesh||m.normalMap||m.bumpMap||m.roughnessMap||m.emissiveMap||m.alphaMap);
@@ -70,6 +71,7 @@ const repone=s=>{ if(repone.v)quitaRama(repone.v);repone.v=s; FILAS=[];LIBRES=[]
 let MATS=null,MATN=0,VIV=[],PSU=-1; const firma=m=>{const c=m.color,e=m.emissive,t=m.map;let v=m.opacity*1.13+(m.visible?0:91);if(c)v+=c.r*3.31+c.g*7.73+c.b*13.17;if(e)v+=(e.r*17.3+e.g*23.9+e.b*31.7)*(m.emissiveIntensity||0);if(t)v+=t.id*101+t.offset.x*41.3+t.offset.y*47.9+t.repeat.x*53.1;return v};
 const visto=o=>{while(o){if(!o._vi)return false;if(o===ESC)return true;o=o.parent}return false};
 const aplica=(f,b)=>{ const o=f.o; if(f.c)tex(f.c); if(o.isInstancedMesh){LISTA[b+7]=copiasDe(o);LISTA[b+37]=o.count} if(f.p){OBJ=o;const U=f.nu*4,V=f.uv,w=f.w;for(let i=0;i<V.length;i++){const x=w.uniforms[V[i].n];if(x&&x.value!=null){if(V[i].a)ponLista(U+V[i].sl*4,V[i],x.value);else pon1(U+V[i].sl*4,x.value)}}for(let i=0;i<f.tv.length;i++){const x=w.uniforms[f.p.tex[f.tv[i]]]?.value;if(x)TUS[f.nu+f.tv[i]]=tex(x)}if(o.isSkinnedMesh)LISTA[b+24]=huesos(o)} };
+const usaIdos=f=>{if(IDOS.has(LISTA[f.k*PASO+4])||f.x&&(IDOS.has(f.x[0])||IDOS.has(f.x[1])))return true;if(f.p&&f.nu>=0)for(let k=0;k<f.p.tex.length;k++)if(IDOS.has(TUS[f.nu+k]))return true;return false};
 const permanente=s=>{ if(ESC!==s){if(repone.mal===s)return;if(ESC===null&&repone.v===s){repone.mal=s;nDi('escena sin lugar en la lista fija: '+NF+' renglones, '+NUF+' uniformes');return}repone(s)}
   if(BAJAS.length){const B=BAJAS;BAJAS=[];for(const o of B)if(o._pe!==null&&!visible_(o))quitaRama(o)} if(ALTAS.length){const A=ALTAS;ALTAS=[];for(const o of A)if(o.parent&&visible_(o))ponRama(o,o.parent===null?true:visto(o.parent)),mueve(o)} if(VISTAS.length){const V=VISTAS;VISTAS=[];for(const o of V)if(o._pe===ESC&&visible_(o))ponRama(o,o.parent===null||visto(o.parent)),mueve(o)}
   if(MOV.length){const M=MOV;MOV=[];for(let i=0;i<M.length;i++){const o=M[i];if(o._fi!==null&&o._pe===ESC)for(const f of o._fi)LISTA.set(o.matrixWorld.elements,f.k*PASO+8)}}
@@ -80,7 +82,8 @@ const permanente=s=>{ if(ESC!==s){if(repone.mal===s)return;if(ESC===null&&repone
   for(let i=CUA&1;i<MATS.length;i+=2){const m=MATS[i][0],v=firma(m);if(v!==m._fm){m._fm=v;for(const f of MATS[i][1])if(f.on)calienta(f,2)}}
   // las que siempre se miran van en su propia lista; de las demás, un turno de repaso
   const F=FILAS,n=NF,toca=f=>(f.p?(f.k+CUA&15):(f.k+CUA&63))===0;
-  if(PSU!==SUCIO){PSU=SUCIO;for(let k=0;k<n;k++){const f=F[k];if(f&&f.on&&f.su!==SUCIO&&f.cal<CUA)rehace(f)}}
+  // imagen desechada: solo se rehacen ya los renglones que la usan (rehacerlos todos paraba 0,1-0,2 s al salir una ventana); los demás, en su turno
+  if(PSU!==SUCIO){const todas=PSU<0;PSU=SUCIO;for(let k=0;k<n;k++){const f=F[k];if(f&&f.on&&f.su!==SUCIO&&f.cal<CUA&&(todas||usaIdos(f)))rehace(f)}IDOS.clear()}
   {const V=VIV;let j=0;for(let i=0;i<V.length;i++){const f=V[i];if(f.k<0||F[f.k]!==f||!f.vv&&!f.siempre){f.env=false;continue}V[j++]=f;if(!f.on||f.cal>=CUA)continue;if(f.siempre)rehace(f);else if(!toca(f)){if(f.obr)antes(f.o);aplica(f,f.k*PASO)}}V.length=j}
   for(let k=(8-(CUA&7))&7;k<n;k+=8){const f=F[k];if(f&&f.on&&f.cal<CUA&&!f.siempre&&toca(f))rehace(f)} };
 // ¿Cabe en la cámara? Como el navegador, solo se animan los personajes que se ven.
