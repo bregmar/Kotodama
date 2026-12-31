@@ -12,6 +12,21 @@ void geo_normales(const float *p, float *q, int n, const void *idx, int k, int a
     const float *a = p + v[0] * 3, *b = p + v[1] * 3, *c = p + v[2] * 3; const double ax = (double)c[0] - b[0], ay = (double)c[1] - b[1], az = (double)c[2] - b[2], bx = (double)a[0] - b[0], by = (double)a[1] - b[1], bz = (double)a[2] - b[2];
     const double f[3] = { ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx }; if (idx) { double t[3][3]; for (int j = 0; j < 3; j++) for (int h = 0; h < 3; h++) t[j][h] = q[v[j] * 3 + h] + f[h]; for (int j = 0; j < 3; j++) for (int h = 0; h < 3; h++) q[v[j] * 3 + h] = (float)t[j][h]; } else for (int j = 0; j < 3; j++) for (int h = 0; h < 3; h++) q[v[j] * 3 + h] = (float)f[h]; }
   for (int i = 0; i < n; i++, q += 3) { double x = q[0], y = q[1], z = q[2]; unitario(x, y, z); q[0] = (float)x; q[1] = (float)y; q[2] = (float)z; } }
+static inline void por(const double *e, const double *v, double *o) { const double w = 1 / (e[3] * v[0] + e[7] * v[1] + e[11] * v[2] + e[15]); for (int k = 0; k < 3; k++) o[k] = (e[k] * v[0] + e[4 + k] * v[1] + e[8 + k] * v[2] + e[12 + k]) * w; }
+void geo_caja_piel(const float *p, int n, const float *si, const float *sw, const double *b, int nb, const double *m, const double *mi, double *s) { s[0] = s[1] = s[2] = INFINITY; s[3] = s[4] = s[5] = -INFINITY;
+  for (int i = 0; i < n; i++, p += 3, si += 4, sw += 4) { double v[4], a[3] = { 0, 0, 0 }, r[3]; const double x = p[0], y = p[1], z = p[2]; for (int k = 0; k < 4; k++) v[k] = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k];
+    for (int j = 0; j < 4; j++) { const double w = sw[j]; const int h = (int)si[j]; if (w == 0 || h < 0 || h >= nb) continue; const double *e = b + h * 16; for (int k = 0; k < 3; k++) a[k] += (e[k] * v[0] + e[4 + k] * v[1] + e[8 + k] * v[2] + e[12 + k] * v[3]) * w; }
+    por(mi, a, r); for (int k = 0; k < 3; k++) { if (r[k] < s[k]) s[k] = r[k]; if (r[k] > s[k + 3]) s[k + 3] = r[k]; } } }
+int geo_ancho(int t) { return t < 2 ? 1 : t < 4 ? 2 : 4; }
+template <class T> static void pasa(const T *a, int paso, int k, int n, double d, float *o) { for (int i = 0; i < n; i++, a += paso) for (int j = 0; j < k; j++) { const double v = a[j]; *o++ = (float)(d ? std::fmax(v / d, -1.) : v); } }
+template <class T> static void suma1(T *a, int paso, int n, double d) { for (int i = 0; i < n; i++, a += paso) { double v[4], s = 0; for (int j = 0; j < 4; j++) { v[j] = a[j] / d; s += v[j]; } const double r = 1. / s;
+  for (int j = 0; j < 4; j++) a[j] = (T)(s > 0 ? std::floor(v[j] * r * d + .5) : j ? 0 : d); } }
+void geo_pesos(void *a, int t, int paso, int de, int n) { if (t == 1) suma1((uint8_t *)a + de, paso, n, 255.); else if (t == 3) suma1((uint16_t *)a + de, paso, n, 65535.); }
+template <class T> static void vuelve(T *a, int paso, int n, double d, const float *in) { for (int i = 0; i < n; i++, a += paso, in += 3) for (int j = 0; j < 3; j++) a[j] = (T)(int64_t)(d ? std::floor((double)in[j] * d + .5) : (double)in[j]); }
+void geo_guarda(void *s, int t, int paso, int de, int n, int norm, const float *in) { switch (t) { case 0: vuelve((int8_t *)s + de, paso, n, norm ? 127. : 0, in); break; case 1: vuelve((uint8_t *)s + de, paso, n, norm ? 255. : 0, in); break; case 2: vuelve((int16_t *)s + de, paso, n, norm ? 32767. : 0, in); break;
+  case 3: vuelve((uint16_t *)s + de, paso, n, norm ? 65535. : 0, in); break; case 6: { float *a = (float *)s + de; for (int i = 0; i < n; i++, a += paso, in += 3) { a[0] = in[0]; a[1] = in[1]; a[2] = in[2]; } } } }
+void geo_flotantes(const void *s, int t, int paso, int de, int k, int n, int norm, float *o) { switch (t) { case 0: pasa((const int8_t *)s + de, paso, k, n, norm ? 127. : 0, o); break; case 1: pasa((const uint8_t *)s + de, paso, k, n, norm ? 255. : 0, o); break; case 2: pasa((const int16_t *)s + de, paso, k, n, norm ? 32767. : 0, o); break;
+  case 3: pasa((const uint16_t *)s + de, paso, k, n, norm ? 65535. : 0, o); break; case 4: pasa((const int32_t *)s + de, paso, k, n, norm ? 2147483647. : 0, o); break; case 5: pasa((const uint32_t *)s + de, paso, k, n, norm ? 4294967295. : 0, o); break; default: pasa((const float *)s + de, paso, k, n, 0, o); } }
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
