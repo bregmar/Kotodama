@@ -120,6 +120,10 @@ Publicar la web no actualiza el Apple TV: ese envío va aparte.
 
 La Fiesta también es una app nativa de Apple TV que usa estos mismos archivos. Antes de tocar `fiesta*.js`, `cine.js`, `gamepad.js` o `apple/`, lee [apple/FiestaNativa/COORDINACION.md](apple/FiestaNativa/COORDINACION.md): estado, reparto, decisiones de Mario y pendientes. Antes de abrir el PR corre `bash apple/FiestaNativa/Exportar/revisa.sh` (10 segundos, sin Mac) y pon el resultado.
 
+## Técnica pixel desde 3D
+
+Antes de tocar el arte de los juegos pixelados de Shibuya (`fiesta-arcade*.js`, `fiesta-pixel*.js`), lee [docs/tecnica-pixel-3d.md](docs/tecnica-pixel-3d.md): sprites sacados de nuestros modelos 3D, con luz en vivo y pocas poses. La herramienta está en `tools/cabina-pixel/`.
+
 ## Privacidad
 
 El repo es público. No escribas nombres completos, datos de los niños, claves, tokens ni correos en código, commits o PRs.
