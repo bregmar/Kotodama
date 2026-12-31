@@ -17,7 +17,7 @@ const temas={
   cielo:['mar',0x24419d,0x468ce4,0xffeb9a,'ala','avion tako nubes toriicielo kaze hane impulso cometas faros'],
   carrera:['pista',0x123457,0x207985,0xffdb49,'rayo','shinkansen carritos caballitos bici paquetes estacion sendas'],
   daruma:['happi',0x691339,0xe73735,0xffe69e,'sol','daruma arbol ojos otoshi kasa maneki pachinko janken patio tejas torre eco'],
-  deporte:['pista',0x173858,0x368755,0xe4ffaf,'cruz','cuerda koma kendama hata kemari taru palas parejas cuatro futbol cometaGol'],
+  deporte:['pista',0x173858,0x368755,0xe4ffaf,'cruz','cuerda koma kendama hata kemari taru palas parejas cuatro futbol cometaGol muroFuji'],
   mina:['lamelas',0x4d2850,0xb35c27,0xffda6a,'rayo','pozo veta ambar']
 };
 const porId=Object.create(null),registro=new WeakMap();
@@ -189,7 +189,7 @@ function tejido(T,t,talla,i){
 }
 function vestir(g,k,m,i){
   let t=tema(m);const T=window.THREE,u=g?.userData;
-  if(t?.id==='cometaGol')t=m.delantero===i?{...t,seda:0xdf3534,borde:0xffdc81}:{...t,seda:0x1366c9,borde:0xb9fff7};
+  if(t?.id==='cometaGol'||t?.id==='muroFuji')t=m.delantero===i?{...t,seda:0xdf3534,borde:0xffdc81}:{...t,seda:0x1366c9,borde:0xb9fff7};
   if(!t||!u||u.traje||u.uniforme||!T||window.localStorage?.kFzUniformes==='0')return false;
   if(k==='zumian'&&t.id==='sumo')return true;
   if(u.flyer){

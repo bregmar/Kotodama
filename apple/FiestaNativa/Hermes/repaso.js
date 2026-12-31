@@ -132,7 +132,7 @@
   try{
     const L=[];
     for(const [tipo,registro,n,cantidad] of [
-      ['grupo',G._fzMini,4,43],['duelo',G.FZ_DUEL,2,18],['premio',G.FZ_SOLO,1,15],['equipo',G.FZ_TEAM,4,13]
+      ['grupo',G._fzMini,4,43],['duelo',G.FZ_DUEL,2,18],['premio',G.FZ_SOLO,1,15],['equipo',G.FZ_TEAM,4,14]
     ]){
       const juegos=Object.keys(registro).filter(k=>typeof registro[k]?.run==='function');
       exigir(juegos.length===cantidad,tipo+' '+juegos.length+' de '+cantidad);
