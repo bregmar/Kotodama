@@ -10,6 +10,7 @@ concurrency: { group: fiesta-hermes, cancel-in-progress: true }
 jobs:
   comparar:
     runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { motor: [h, j], parte: [0, 1] } }
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
@@ -38,22 +39,25 @@ jobs:
           set -o pipefail; H="$PWD/hermes-listo"; cd apple/FiestaNativa
           compila() { xcodebuild -project FiestaNativa.xcodeproj -scheme FiestaNativa -configuration Release CODE_SIGNING_ALLOWED=NO "$@" build 2>&1 | tee "$RUNNER_TEMP/x.txt" | grep -E 'error:|undefined|Undefined|"_|BUILD' | sort -u | tail -60; }
           C=(SWIFT_ACTIVE_COMPILATION_CONDITIONS=HERMES 'OTHER_SWIFT_FLAGS=-Xcc -DKTV_HERMES=1' 'GCC_PREPROCESSOR_DEFINITIONS=KTV_HERMES=1' "HEADER_SEARCH_PATHS=$H/include" CLANG_CXX_LANGUAGE_STANDARD=gnu++20)
-          compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
-          compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64
-          compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"
-      - name: Jugar con las dos
+          if [ ${{ matrix.motor }} = h ]; then compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/h" ARCHS=arm64 "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvsimulator/libhjs.a"
+          else compila -sdk appletvsimulator -derivedDataPath "$RUNNER_TEMP/j" ARCHS=arm64; fi
+          if [ ${{ matrix.motor }}${{ matrix.parte }} = h0 ]; then compila -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath "$RUNNER_TEMP/a" "${C[@]}" "OTHER_LDFLAGS=-framework Accelerate $H/appletvos/libhjs.a"; fi
+      - name: Jugar
+        env: { M: "${{ matrix.motor }}", PARTE: "${{ matrix.parte }}" }
         run: |
           K=$(xcrun simctl list devices available | grep 'Apple TV 4K' | grep -v 1080p | grep -oE '[0-9A-F-]{36}' | head -1); echo "$K"; xcrun simctl boot "$K"; xcrun simctl bootstatus "$K" -b > /dev/null; mkdir -p salida
-          juega() { # nombre, carpeta, tablero
-            xcrun simctl install "$K" "$RUNNER_TEMP/$2/Build/Products/Release-appletvsimulator/FiestaNativa.app"
-            SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa --auto --tablero $3 --js 100 "nTabla(70)" > "salida/$1.txt" 2>&1 & P=$!
-            for t in 1 2 3; do sleep 40; xcrun simctl io "$K" screenshot "salida/$1-$t.png" > /dev/null 2>&1; done
-            kill $P 2>/dev/null; xcrun simctl terminate "$K" jp.kotodama.fiestanativa || true
-            echo "===== $1"; grep KTV "salida/$1.txt" | cut -d' ' -f4- | cut -c1-900 | grep -vE 'KTV (sonido|estilo lento|tirón)' | head -120
-            echo "--- tirones: $(grep -c 'KTV tirón' "salida/$1.txt")"; grep 'KTV tirón' "salida/$1.txt" | sed -E 's/.*tirón ([0-9]+) ms.*juego ([0-9]+).*/\1 \2/' | awk '{n++;t+=$1;j+=$2;if($1>m)m=$1;if($1>100)c++}END{print "suma",t,"juego",j,"peor",m,"de más de 100 ms:",c}'
-            for t in 1 3; do sips -Z 640 -s format jpeg -s formatOptions 45 "salida/$1-$t.png" --out x.jpg > /dev/null; echo "FOTO $1-$t $(base64 -i x.jpg | tr -d '\n')"; done; }
-          juega jsc-0 j 0; juega hermes-0 h 0; juega jsc-7 j 7; juega hermes-7 h 7
-          find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -newer apple -exec cp {} salida/ \; 2>/dev/null || true
+          xcrun simctl install "$K" "$RUNNER_TEMP/$M/Build/Products/Release-appletvsimulator/FiestaNativa.app"
+          abre() { SIMCTL_CHILD_JSC_useJIT=0 xcrun simctl launch --console-pty --terminate-running-process "$K" jp.kotodama.fiestanativa "$@" 2>&1; }
+          foto() { xcrun simctl io "$K" screenshot x.png > /dev/null 2>&1; sips -Z 480 -s format jpeg -s formatOptions 40 x.png --out x.jpg > /dev/null; echo "FOTO $1 $(base64 -i x.jpg | tr -d '\n')"; }
+          # Memoria y velocidad: cinco minutos de partida sola.
+          Q='window.nMonton?nMonton():"-"'; abre --auto --tablero $((PARTE*7)) --js 40 "$Q" --js 90 "$Q" --js 150 "$Q" --js 210 "$Q" --js 270 "$Q" --js 280 "nBasura(0)" --js 288 "$Q" > salida/partida.txt & P=$!; sleep 300; foto partida; kill $P || true
+          echo "===== partida $M $PARTE"; grep KTV salida/partida.txt | cut -d' ' -f4- | cut -c1-400 | grep -E 'fluidez|por cuadro|js:|recoge|JS |cadencia|scena'
+          # Todos los minijuegos seguidos.
+          J=$(sed "s/DONDE/0/; s/PARTES/2/; s/=PARTE )/=$PARTE)/; s/^\/\/.*//" apple/FiestaNativa/Hermes/repaso.js)
+          abre --rapido 3 --js 2 "$J" > salida/repaso.txt & P=$!
+          for i in $(seq 1 130); do sleep 20; [ $((i % 6)) = 0 ] && foto "repaso-$i"; grep -qE 'REPASO (FIN|ROTO)' salida/repaso.txt && break; kill -0 $P 2>/dev/null || break; done; kill $P 2>/dev/null || true
+          echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
+          find ~/Library/Logs/DiagnosticReports -name 'FiestaNativa*' -exec sh -c 'echo "===== cierre $1"; head -c 6000 "$1"' _ {} \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: salida, path: salida, if-no-files-found: ignore }
+        with: { name: "salida-${{ matrix.motor }}${{ matrix.parte }}", path: salida, if-no-files-found: ignore }
