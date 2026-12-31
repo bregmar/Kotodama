@@ -102,7 +102,7 @@ function mina(A){
   }
   function golpe(q){
     if(q.escudo>0||q.cd)return;
-    A.chispas(q.x,q.y,'#ff8458');A.efecto(q.x,q.y,'#ff5362','corte',20);A.sonar(160);
+    A.chispas(q.x,q.y,'#ff8458');A.efecto(q.x,q.y,'#ff5362','corte',20);A.son('golpe',q);A.tiembla(3.5);q.racha=0;
     q.cd=.86;q.escudo=2.35;
   }
   const cerca=(q,x,y)=>Math.abs(q.x-x)<10&&Math.abs(q.y-y)<10;
@@ -178,7 +178,7 @@ function mina(A){
         const siguiente=d??q.giro;q.giro=undefined;
         if(siguiente!==undefined&&!bloqueado(siguiente))return siguiente;
       });
-      if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);}
+      if(celdas[q.pos]===1){hueco(q.pos);A.chispas(q.x,q.y,'#d78951',3);A.son('cava',q,.9+q.pos%5*.05,.4);}
     }
     for(const i of joyas)if(!celdas[i]&&cobrar(X(i),Y(i),1))joyas.delete(i);
     // Patrulla gemela cuando no hay rastro. Un único sorteo por paso
@@ -212,7 +212,7 @@ function mina(A){
       if(s.y>=Y(s.i+N)){
         s.i+=N;
         if(s.i>=N*(H-1)||celdas[s.i+N]||bloqueado(s.i+N)){
-          s.y=Y(s.i);s.abierto=true;A.chispas(x,s.y,oro);A.efecto(x,s.y,oro,'onda',20);A.sonar(498);
+          s.y=Y(s.i);s.abierto=true;A.chispas(x,s.y,oro);A.efecto(x,s.y,oro,'onda',20);A.tiembla(2.5);A.son('saco');
         }
       }
       for(const q of guardias)if(cerca(q,x,s.y))q.cd=3;
@@ -225,8 +225,10 @@ function mina(A){
   // Soles con agujero cuadrado. Cada hilera deja el fondo visible en el
   // centro incluso durante la rotación, sin limpiar píxeles del escenario.
   function moneda(g,x,y,t){
-    const {r,disco}=g;
+    const {r}=g;
     const c=A.reducido?1:Math.cos(t*4),w=Math.round(2+Math.abs(c)*5),o=c<0?-1:1;
+    R.sello(g,'sol'+w*o,x,y,24,24,(g,x,y)=>{
+    const {r,disco}=g;
     disco(x,y,10,'#ffa81225');disco(x,y,8,'#ffc63646');
     for(let b=-7;b<=7;b++){
       const a=Math.round(w*Math.sqrt(1-b*b/55));
@@ -242,9 +244,10 @@ function mina(A){
       r(x-3,y-3,6,1,'#ad4a19');r(x-3,y+2,6,1,'#fffac1');
       for(const d of [-1,1]){r(x+4*d,y-1,1,3,'#c4640d');r(x-1,y+4*d,2,1,'#d58813');}
     }
+    });
     if(!A.reducido&&Math.sin(t*7)>.25){r(x+3,y-9,1,5,blanco);r(x+1,y-7,5,1,blanco);}
   }
-  function cristal(g,x,y){
+  function cristal(g,x,y){R.sello(g,'cristal',x,y,20,20,(g,x,y)=>{
     const {r,linea}=g;
     for(let i=-5;i<=6;i++){
       const ancho=i<-2?8+i:i<0?6:6-i;
@@ -254,8 +257,8 @@ function mina(A){
     }
     linea(x-5,y-1,x+4,y-1,'#57ffff');
     linea(x+2,y-4,x,y+4,'#6efaff');r(x-4,y-4,3,3,blanco);
-  }
-  function saco(g,x,y){
+  });}
+  function saco(g,x,y){R.sello(g,'saco',x,y,22,22,(g,x,y)=>{
     const {r,disco,linea}=g;
     disco(x,y+1,7,'#38182c');disco(x,y+1,6,'#b54d29');
     disco(x-1,y,5,'#ffb44d');r(x-5,y-8,10,3,'#672638');
@@ -263,10 +266,11 @@ function mina(A){
     r(x-4,y-6,8,2,'#ef3d43');linea(x+2,y-5,x+6,y-2,'#ff5e55',2);
     r(x-6,y+4,12,2,'#d56c2b');r(x-4,y-2,1,3,'#ffeca0');
     disco(x+1,y,3,'#713429');disco(x+1,y,2,'#fff196');r(x,y-1,2,2,'#ac4a16');
-  }
+  });}
   function oni(g,x,y,t){
-    const {disco,r,linea}=g;
     const pie=A.reducido?0:Math.round(Math.sin(10*t));
+    R.sello(g,'oni'+pie,x,y,24,24,(g,x,y)=>{
+    const {disco,r,linea}=g;
     for(const d of [-1,1]){r(x+4*d-2,y+3+d*pie,5,4,'#70224b');r(x+4*d-2,y+4+d*pie,4,2,'#ff8066');}
     disco(x,y,7,'#29102b');disco(x,y-1,6,'#cf264c');
     r(x-5,y-5,11,4,'#ff5041');r(x-7,y-3,2,3,'#ff8466');r(x+6,y-3,2,3,'#ff8466');
@@ -276,6 +280,7 @@ function mina(A){
       linea(x+d,y-2,x+5*d,y-4,'#4d1532');
       linea(x+4*d,y-5,x+5*d,y-9,oro,2);r(x+3*d,y+3,1,2,blanco);
     }
+    });
   }
   // La demostración a tamaño grande es independiente de la simulación
   // y reinicia su recorrido con el carrete cada siete segundos.
@@ -314,10 +319,30 @@ function mina(A){
   };
   A.pintar=g=>{
     const {r,disco,aro,linea,texto}=g;
-    r(0,0,320,188,'#180f2b');
+    // La tierra vive en una capa guardada: solo se repinta la celda que cambió
+    // y sus cuatro vecinas. En pantalla es una única copia por cuadro.
+    const tierra=R.capa('mina',A);
+    if(tierra){
+      if(tierra.nueva){tierra.nueva=false;visto.fill(9);tierra.g.r(0,0,320,188,'#180f2b');}
+      terreno(tierra.g);
+      g.c.drawImage(tierra.cv,0,0);
+    }else{visto.fill(9);r(0,0,320,188,'#180f2b');terreno(g);}
+    vivo(g);
+  };
+  const visto=new Uint8Array(N*H).fill(9),sucio=new Uint8Array(N*H);
+  function terreno(g){
+    const {r,disco,linea}=g;
+    let hay=false;
+    for(let i=0;i<celdas.length;i++)if(visto[i]!==celdas[i]){
+      visto[i]=celdas[i];sucio[i]=1;hay=true;
+      for(const v of pasos[i])sucio[v]=1;
+    }
+    if(!hay)return;
     // Vetas, estratos y vigas de cedro. El dibujo de cada celda depende
     // de sus vecinos, de modo que sólo aparece ribete al abrir un túnel.
     for(let i=0;i<celdas.length;i++){
+      if(!sucio[i])continue;
+      sucio[i]=0;
       const x=X(i)-8,y=Y(i)-8,tono=i*31%7,estrato=Math.floor(i/N/4);
       if(celdas[i]===1){
         const suelo=galeria.capas[estrato],veta=galeria.franja[estrato];
@@ -355,11 +380,14 @@ function mina(A){
         if(!celdas[i-N]&&celdas[i+N])r(x,y+14,L,1,galeria.lateral);
         if(i%7===2&&celdas[i+N]||i%9===3&&i<N){
           const col=luna?'#86deff':ambar?'#ffc34e':coloresEquipo[i%N<9?0:1];
-          disco(x+8,y+6,7,col+'1e');disco(x+8,y+6,5,col+'35');
+          disco(x+8,y+7,7,col+'1e');disco(x+8,y+6,5,col+'35');
           r(x+8,y,1,4,'#915571');r(x+5,y+3,7,7,tinta);r(x+6,y+4,5,5,col);r(x+7,y+4,2,4,blanco);
         }
       }
     }
+  }
+  function vivo(g){
+    const {r,disco,aro,linea,texto}=g;
     // Anticipación del pico y de la próxima recarga. No se revelan las
     // ubicaciones de cristales futuros antes de que se genere la nueva veta.
     for(const q of p)if(q.meta!==q.pos&&celdas[q.meta]===1&&q.t>.15){
@@ -433,7 +461,7 @@ function mina(A){
           }
         }
       }
-      g.pj(q,x,y+2,12,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
+      g.pj(q,x,y+3,22,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
       r(x-8,y+1,17,6,tinta);r(x-7,y+1,15,4,borde);r(x-7,y+1,15,2,color);
       for(const a of [-4,4]){disco(x+a,y+6,2,tinta);r(x+a-1,y+5,2,2,oro);}
       r(x-1,y+3,3,2,oro);r(x-6,y+3,2,1,blanco);r(x+5,y+3,2,1,blanco);

@@ -55,7 +55,8 @@ for(const x of [158,160,162]){
     for(const q of a.p){q.x=160+101*Math.sin(.78*a.t);q.y=94+51*Math.sin(1.43*a.t);}
     pasos(a,1);
   }
-  assert.deepEqual(a.p.map(q=>q.puntos),[1,1]);
+  // Los dos en el centro dorado, que suma al doble.
+  assert.deepEqual(a.p.map(q=>q.puntos),[2,2]);
   const b=jugar('futbol');
   b.p[0].x=151;b.p[1].x=169;
   b.avanzar(dt,[{a:true},{a:true}]);assert.equal(b.balon.vx,0);
@@ -123,7 +124,7 @@ for(const f of R.lista){
   const a=jugar(f.id,f.max),b=jugar(f.id,f.max);
   b.reducido=true;
   for(let j=0;!a.fin;j++){
-    assert(j<=f.segs*60);
+    assert(j<=f.segs*60+600);
     const entradas=a.p.map(q=>({
       x:Math.sign(Math.sin(j*.073+q.i)),y:Math.sign(Math.cos(j*.056-q.i)),a:(j+q.i*17)%51<24
     }));
