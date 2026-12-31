@@ -69,6 +69,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1058 sobre #1057. La explicación de la moneda anticipada queda junto al título, con espacio propio para la barra inferior, en ambos idiomas. En la tele física queda por comprobar el recorte de cada pantalla. Volver a lanzar fiesta-hermes sobre la última rama cuando termine el intento anterior.
 - Apple TV, PR #1057 sobre #1056. Los 18 personajes disponen de una ficha por cada bloque de cinco rondas, anticipada según el viaje y garantizada al tercer turno. Huellas de agua y descargas reutilizables solo en la tele. Quedan el simulador completo, los tiempos de la tele y el efecto en la primera compra. Ver DESPLAZAMIENTOS.md.
 - Apple TV, PR #1056 sobre #1055. El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo. Quedan la validación de Metal y la fluidez física.
 - Apple TV, PR #1055 sobre #1054. Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades. Queda probar latencia y botones con cuatro mandos en la tele.
