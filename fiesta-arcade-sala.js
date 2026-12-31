@@ -52,13 +52,13 @@ const claves={
   parejas:['Cubre tu mitad','Defiendan juntos'],
   cuatro:['Sigue tu borde','Apunta con la punta'],
   cometa:['Dispara al más cercano','Impacto +2'],
-  astros:['Rompe la roca','Esquiva los trozos'],
-  murales:['Pisa para pintar','Recupera tu color'],
+  astros:['Rompe las rocas','Cometa dorado +5'],
+  murales:['Pisa para pintar','Busca el bote de pintura'],
   coronas:['Atrapa la gema','Consérvala para sumar'],
   bomba:['Pasa el tambor','Al sonar pierdes 1'],
-  paquetes:['Busca una gema','Llévala a casa +3'],
-  foco:['Entra en la luz','Comparte el círculo'],
-  estanques:['Perla dentro del aro','Lanza la red'],
+  paquetes:['Junta hasta tres gemas','Llévalas a tu casa'],
+  foco:['Entra en la luz','En el centro sumas doble'],
+  estanques:['Lanza la red en dorado','Carpa dorada +3'],
   futbol:['Chuta al ver tu aro','Arriba o abajo para apuntar'],
   tejas:['Salta los barriles','Mantén para subir más'],
   tunel:['Salta el barril','Techo rojo por abajo'],
@@ -224,7 +224,9 @@ function motivo(A,v){
   if(A.id==='bici'&&v===2)return 'Por el centro';
   if(A.id==='cesta'&&v===4)return 'Oro al centro';
   if(A.id==='velas'&&v===3)return '¡A toda vela!';
-  if(A.id==='torre'&&v===2)return 'Apoyo firme';
+  if(A.id==='torre'&&v>=2)return v===3?'Viga perfecta':'Apoyo firme';
+  if(A.id==='astros'&&v===5)return 'Cometa dorado';
+  if(A.id==='estanques'&&v===3)return 'Carpa dorada';
   if(A.id==='perlas'&&v===3)return 'Perla de oro';
   if(A.id==='arco'&&v===3)return '¡Diana!';
   if(A.id==='estacion'&&v===3)return 'Al andén';
@@ -243,14 +245,14 @@ function permitido(st,movimiento){
     window.KCINE?.off?.()||movimiento?.matches||
     localStorage.kFzCam==='0'||localStorage.kFzRepetir==='0'||localStorage.kFzRepeticion==='0');
 }
-// 16 celdas de 320×188. Hasta diez quedan protegidas para la mejor jugada
+// 16 celdas de 640×376. Hasta diez quedan protegidas para la mejor jugada
 // y seis guardan la aproximación a la siguiente. Sin leer píxeles a JS,
 // volver a simular, redibujar una escena ni reservar un segundo atlas.
 R.repeticion=(A,fuente)=>{
   const [titulo,zoom,estilo]=planos[A.id]||[A.ficha.n,1.5,'luna'];
   let atlas,copia,ultimo=-1,lenta=0,mejor,pendiente,fin=false;
   const libres=[],cola=[],elegida=[];
-  for(let j=0;j<16;j++)libres.push({x:j%4*W,y:(j>>2)*H,puntos:new Float64Array(A.n)});
+  for(let j=0;j<16;j++)libres.push({x:j%4*W*2,y:(j>>2)*H*2,puntos:new Float64Array(A.n)});
   function soltar(){
     if(fin)return;
     fin=true;
@@ -299,7 +301,7 @@ R.repeticion=(A,fuente)=>{
     if(fin||(!pendiente&&!A.fin&&A.t-ultimo<.0832))return;
     try {
       if(!atlas){
-        atlas=document.createElement('canvas');atlas.width=W*4;atlas.height=H*4;
+        atlas=document.createElement('canvas');atlas.width=W*8;atlas.height=H*8;
         copia=atlas.getContext('2d',{alpha:false});
         if(!copia)return soltar();
       }
@@ -369,7 +371,7 @@ R.repeticion=(A,fuente)=>{
     const seguir=f.bx!=null&&u<centro ? .56*(1-suave(u/centro)) : 0;
     const px=seguir?x+(f.bx-x)*seguir:x,py=seguir?y+(f.by-y)*seguir:y;
     const a=L(Math.round(px-ancho/2),0,W-ancho),b=L(Math.round(py-alto/2),0,H-alto);
-    g.c.drawImage(atlas,f.x+a,f.y+b,ancho,alto,0,0,W,H);
+    g.c.drawImage(atlas,f.x+a*2,f.y+b*2,ancho*2,alto*2,0,0,W,H);
     // En las pruebas por calles resaltar la pista completa del participante.
     // No ampliar la mitad de un personaje de la calle contigua como protagonista.
     const p=A.p[i];
@@ -455,12 +457,10 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const grupo=indices.map(i=>S.pl[i]);
   if(new Set(indices).size!==indices.length || grupo.some(q=>!q))throw Error('Plazas repetidas o ausentes');
   const seed=opciones.semilla??Math.floor(Math.random()*4294967295);
-  let modo='guia',trans=0,ultimoSonido=-1,suave=false;
-  const sonido=f=>{
-    if(modo!=='juego'||K.sfx?.on===false||performance.now()-ultimoSonido<60)return;
-    ultimoSonido=performance.now();
-    G.FZK?.tone?.(f,0,.09,'triangle',.042,f*1.24);
-  };
+  let modo='guia',trans=0,suave=false,tictac=0,ultimaCuenta=0;
+  R.son?.prepara();
+  const suena=(k,vol,tono)=>R.son?.toca(k,vol,tono);
+  const sonido=(k,vol,tono)=>{if(modo==='juego')suena(k,vol,tono);};
   const partida=simular(id,R.rivales(ficha,grupo),seed,sonido);
   let vista=simular(id,grupo,seed+1);
   cerrarActiva?.();
@@ -477,7 +477,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     '<button class="fxa-pausa" type="button" aria-label="Pausar"><svg viewBox="0 0 20 20"><path d="M6 3v14M14 3v14"/></svg></button></header>'+
     '<div class="fxa-marcador"></div>'+
     '<div class="fxa-galeria" aria-hidden="true"></div>'+
-    '<div class="fxa-zona"><div class="fxa-filo"><canvas width="320" height="188"></canvas>'+
+    '<div class="fxa-zona"><div class="fxa-filo"><canvas width="640" height="376"></canvas>'+
     '<div class="fxa-cuenta" aria-live="polite"></div></div></div>'+
     '<div class="fxa-pista"></div>'+
     '<div class="fxa-pie"><button type="button" class="fxa-ritmo" aria-pressed="false" hidden></button><div class="fxa-texto"><b></b><span></span></div><button class="fxa-entrar" type="button"></button></div>'+
@@ -488,7 +488,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
   const decorado=pincel(fondoFijo.getContext('2d',{alpha:false}));
   fondo(decorado,ficha.clima);
   R.paisaje?.(decorado,partida);
-  const g=pincel(ctx);
+  // Dos puntos de pantalla por píxel del juego. Las reglas no cambian.
+  ctx.scale(2,2);
+  const g=pincel(ctx,2);
   const sello=String(R.lista.indexOf(ficha)+1).padStart(2,'0');
   $('.fxa-sello b').textContent=sello; $('h2').textContent=ficha.n;
   lienzo.setAttribute('aria-label',ficha.d);lienzo.setAttribute('role','img');
@@ -609,6 +611,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     if(m==='cuenta'&&partida.t===0&&claves[id])
       quitarSitios=G.FZ_UBICAR?.($('.fxa-filo'),grupo,sitios);
     if(m==='juego')abrir();
+    if(m==='cuenta'){ultimaCuenta=0;suena('listo');}
     if(m==='pausa')cuenta.textContent='Pausa';
     if(m==='repeticion'){
       root.style.setProperty('--destello',lance.color);
@@ -633,6 +636,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
       root.style.removeProperty('--destello');
       for(const c of tarjetas)c.el.classList.remove('fxa-enfocado');
       res=resultado(partida,indices);continuar.disabled=true;
+      suena(res.empate?'empate':'victoria',.9);
       const titulo=res.empate?'¡Empate!':ficha.modo==='equipos'?'¡Victoria en pareja!':'¡Victoria!';
       $('.fxa-texto b').textContent=titulo;
       $('.fxa-texto span').textContent=res.ganadores.map(i=>S.pl[i].name).join(' · ');
@@ -652,7 +656,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     removeEventListener('gamepaddisconnected',desconectado);
     document.removeEventListener('visibilitychange',visibilidad);
     root.querySelectorAll('canvas').forEach(c=>{c.width=c.height=0;});
-    root.remove();fondoFijo.width=0;
+    root.remove();if(fondoFijo.tira)fondoFijo.tira.width=0;fondoFijo.width=0;
     cerrarActiva=null;
     resolver(cancelado?{orden:[],ganadores:[],puntos:[],empate:false,cancelado:true}:res);
   }
@@ -733,6 +737,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
     if(titulo.textContent!==nombre)titulo.textContent=nombre;
     titulo.classList.toggle('fxa-consigna',aviso!==-1);
     segundos.classList.toggle('fxa-ultimos',cierre);
+    A.telon=fondoFijo;
     ctx.drawImage(fondoFijo,0,0);
     if(modo==='guia'&&A.leccion){A.leccion(g);return;}
     if(modo==='resultado'){
@@ -826,6 +831,7 @@ R.jugar=async function(S,id,indices,opciones={}) {
         const num=Math.ceil(2.12-trans);
         const dato=num>0?String(num):'¡Ya!';
         if(cuenta.textContent!==dato)cuenta.textContent=dato;
+        if(num!==ultimaCuenta){ultimaCuenta=num;suena(num>0?'cuenta':'ya');}
         if(trans>=2.39)cambiar('juego');
       }else if(modo==='juego'){
         // Se conservan las 60 muestras de física por segundo de juego.
@@ -833,6 +839,9 @@ R.jugar=async function(S,id,indices,opciones={}) {
         while(acum>=1/60&&!partida.fin){
           partida.avanzar(1/60,leer());acum-=1/60;
         }
+        const quedan=Math.ceil(ficha.segs-partida.t);
+        if(quedan!==tictac){tictac=quedan;if(quedan>0&&quedan<=5)suena('tic',.8,quedan===1?1.35:1);}
+        if(partida.fin)suena('fin',.8);
         if(cinta?.activa&&!permitido(st,movimiento))liberar();
         if(partida.fin){
           if(cinta?.activa){
