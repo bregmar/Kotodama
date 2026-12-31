@@ -11,6 +11,17 @@ const flecha = p => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"
 const dibujo = (p, f) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(f === 'sr' ? flecha(p) : G.FZ_GPSVG.pos(p, f));
 const PALOMA = '<svg viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let P = null;
+// Una sola salida para respuesta, sustitución o cierre de la partida.
+// null cancela el encuentro, mientras que [0,0] sí juega un duelo sin coste.
+function termina(p, confirmar=false) {
+  if (!p || p !== P) return;
+  P = null;
+  clearTimeout(p.timer);
+  for(const id of p.pendientes)clearTimeout(id);
+  const valido=confirmar && p.o.isConnected;
+  p.o.remove();
+  p.fin(valido ? p.duo.map(j=>p.val[j]) : null);
+}
 const mandos = () => [...navigator.getGamepads()].filter(Boolean);
 // De quién es cada mando. Si alguien del duelo no tiene mando propio, sus pulsaciones llegan desde el del otro, por turnos.
 const dueno = k => {
@@ -23,7 +34,10 @@ const estado = () => { const f = P.duo.filter(j => P.humano(j) && P.val[j] == nu
   P.duo.forEach(j => { const c = P.caja[j], ya = P.val[j] != null; c.classList.toggle('ya', ya); const x = ya ? P.signos ? L('¡Ya eligió!', 'Locked in!') : L('¡Listo!', 'Ready!') : !P.humano(j) ? L('Pensando…', 'Thinking…') : !con.includes(j) && j !== primero ? L('Espera su turno', 'Up next') : L('Pulsa un botón', 'Press a button'), e = c.querySelector('.ap-e'); if (e.textContent !== x) e.textContent = x; });
 };
 const pone = (j, v) => { if (!P || P.val[j] != null) return; const p = P; p.val[j] = v; try { v && K.sfx.select(); } catch (e) {} estado();
-  if (p.duo.every(q => p.val[q] != null)) { clearTimeout(p.timer); p.reloj.hidden = true; setTimeout(() => { if (P === p) P = null; p.o.remove(); p.fin(p.duo.map(q => p.val[q])); }, 900); } };
+  if (p.duo.every(q => p.val[q] != null)) { clearTimeout(p.timer); p.reloj.hidden = true;
+    p.timer=setTimeout(()=>termina(p,true),900);
+  }
+};
 // Con x.signos (Rivalidad legendaria) no se apuesta: izquierda, arriba y derecha son los tres signos y el valor es 1, 2 o 3.
 const SIGNO = { L: 1, U: 2, R: 3 };
 const elige = (j, lado) => { const v = P.signos ? SIGNO[lado] : VALE[lado]; if (!v) return; if (!P.signos && P.fichas(j) < v) { try { G.FZK.tone(220, 0, .12, 'triangle', .05, 180); } catch (e) {} return; } pone(j, v); };
@@ -32,7 +46,8 @@ const elige = (j, lado) => { const v = P.signos ? SIGNO[lado] : VALE[lado]; if (
 function cuenta(p) {
   const ahora = performance.now(), dt = Math.min(250, ahora - p.ultima);
   p.ultima = ahora;
-  if (P !== p || !p.o.isConnected || p.duo.every(j => p.val[j] != null)) return;
+  if (P !== p || p.duo.every(j => p.val[j] != null)) return;
+  if (!p.o.isConnected) return termina(p);
   if (!document.hidden && !window.kPause?.paused && !G.FZ_MANDO?.busy?.()) p.ms -= dt;
   const seg = Math.max(0, Math.ceil(p.ms / 1000));
   if (seg !== p.seg) {
@@ -44,7 +59,7 @@ function cuenta(p) {
   else for (const j of p.duo) if (p.val[j] == null) pone(j,p.signos ? 1 + Math.floor(Math.random()*3) : 0);
 }
 const manda = (gp, k) => {
-  if (!P.o.isConnected) { P = null; return false; }
+  if (!P.o.isConnected) { termina(P); return false; }
   const f = G.GP.famOf(gp), B = gp.buttons, c = P.st[gp.index] || (P.st[gp.index] = Array.from(B, apretado)), nuevo = []; for (let b = 0; b < B.length; b++) { const p = apretado(B[b]); if (p && !c[b]) nuevo.push(b); c[b] = p; }
   // Pausa y mapa siguen funcionando.
   if ((G.FZ_MANDO && G.FZ_MANDO.busy()) || apretado(B[8]) || apretado(B[9])) return false;
@@ -55,18 +70,33 @@ const manda = (gp, k) => {
 const antes = G.GP_SEL; G.GP_SEL = (gp, k, now) => P ? manda(gp, k) : antes ? antes(gp, k, now) : false;
 
 G.FZ_APUESTA = x => new Promise(fin => {
+  termina(P);
+  const raiz = document.querySelector('#fzov');
+  if (!raiz) { fin(null); return; }
   const o = document.createElement('div'); o.className = 'ap-ov' + (x.signos ? ' ap-signos' : ''); o.setAttribute('role', 'dialog');
   o.innerHTML = '<h2>' + (x.signos ? L('Rivalidad legendaria: elijan en secreto', 'Legendary rivalry: choose in secret') : L('¡Duelo! Apuesten en secreto', 'Duel! Place your secret bets')) + '</h2>' + x.duo.map((j, n) => '<section class="ap-c c' + n + '" style="--c:' + x.col(j) + '"><img class="ap-f" src="' + esc(x.cara(j)) + '" alt=""><strong>' + esc(x.nombre(j)) + '</strong><small>' + (x.signos ? L('Pulsa solo un botón de tu control', 'Press one button on your controller') : L('Tiene ', 'Has ') + x.fichas(j) + L(' fichas', ' coins')) + '</small><div class="ap-r">'
     + LADOS.filter(p => !x.signos || SIGNO[p]).map(p => '<button tabindex="-1" class="ap-v ap-' + p + (!x.signos && x.fichas(j) < VALE[p] ? ' no' : '') + '" data-p="' + p + '"><img class="ap-b" alt="">' + (x.signos ? '<b class="ap-s' + SIGNO[p] + '">' + x.signos[SIGNO[p] - 1].svg + '</b><u>' + esc(x.signos[SIGNO[p] - 1].n) + '</u>' : '<b>' + VALE[p] + '</b>') + '</button>').join('') + '</div><div class="ap-ok">' + PALOMA + '</div><span class="ap-e"></span></section>').join('') + (x.signos ? '<p class="ap-reglas">' + [0, 1, 2].map(k => '<span><b class="ap-s' + (k + 1) + '">' + x.signos[k].svg + '</b>' + esc(x.signos[k].n) + L(' vence a ', ' beats ') + esc(x.signos[(k + 1) % 3].n) + '</span>').join('') + '</p>' : '<p>' + L('Se juega por la apuesta más pequeña de los dos', 'You play for the smaller of the two bets') + '</p>');
-  document.querySelector('#fzov').appendChild(o); P = { ...x, o, fin, st: {}, val: {}, caja: {}, t0: performance.now(), nm: mandos().length };
-  x.duo.forEach((j, n) => { const c = P.caja[j] = o.querySelector('.c' + n); c.querySelectorAll('.ap-v').forEach(b => { b.onclick = () => { if (P && P.humano(j) && P.val[j] == null) elige(j, b.dataset.p); }; }); });
+  raiz.appendChild(o); const p = P = { ...x, o, fin, pendientes: [], st: {}, val: {}, caja: {}, t0: performance.now(), nm: mandos().length };
+  x.duo.forEach((j, n) => { const c = P.caja[j] = o.querySelector('.c' + n); c.querySelectorAll('.ap-v').forEach(b => { b.onclick = () => { if (P === p && o.isConnected && P.humano(j) && P.val[j] == null) elige(j, b.dataset.p); }; }); });
   P.reloj = document.createElement('div');
   P.reloj.className = 'ap-tiempo'; P.reloj.setAttribute('role','timer'); o.appendChild(P.reloj);
   P.ultima = P.t0;
   P.ms = mandos().length < x.duo.filter(x.humano).length ? 18000 : 12000;
   cuenta(P);
   pintaMandos(); estado(); try { K.sfx.tap(); } catch (e) {}
-  const p = P; x.duo.forEach(j => { if (!x.signos && x.fichas(j) < 5) setTimeout(() => P === p && pone(j, 0), 700); else if (!x.humano(j)) setTimeout(async () => { const v = await x.compu(j); if (P === p) pone(j, Math.min(20, v)); }, 900 + Math.random() * 900); });
+  x.duo.forEach(j => {
+    const sinFichas=!x.signos && x.fichas(j)<5;
+    if (!sinFichas && x.humano(j)) return;
+    p.pendientes.push(setTimeout(async ()=>{
+      if (P !== p || p.val[j] != null) return;
+      if (!o.isConnected) return termina(p);
+      if (sinFichas) return pone(j,0);
+      const v=await x.compu(j);
+      if (P !== p) return;
+      if (!o.isConnected) return termina(p);
+      pone(j,Math.min(20,v));
+    },sinFichas?700:900+Math.random()*900));
+  });
 });
 // Para las pruebas automáticas.
 G.FZ_APUESTA.prueba = () => { if (!P) return false; P.duo.forEach(j => P && P.val[j] == null && pone(j, P.signos ? 1 : P.fichas(j) < 5 ? 0 : 5)); return true; };
