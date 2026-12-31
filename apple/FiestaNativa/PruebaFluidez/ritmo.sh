@@ -15,6 +15,32 @@ cat Ritmo.swift
 sed -n '/^final class Calidad /,/^\/\/\/ El dibujante:/p' Fiesta.swift
 cat <<'SWIFT'
 let calidad = Calidad(), paso = Cadencia(), reloj = Ritmo()
+let turnos = TurnosMetal()
+for _ in 0..<3 { precondition(turnos.pide(0)) }
+for i in 0..<600 { precondition(!turnos.pide(Double(i) / 60)) }
+precondition(turnos.repetidas == 600)
+turnos.suelta()
+precondition(turnos.pide(10))
+precondition(turnos.corta(10) == 10)
+precondition(turnos.repetidas == 0)
+for i in 0..<12000 {
+  precondition(!turnos.pide(Double(i)))
+  turnos.suelta()
+  precondition(turnos.pide(Double(i)))
+  precondition(turnos.corta(Double(i)+0.5) == 0.5)
+}
+for _ in 0..<3 { turnos.suelta() }
+let ocupado = Ritmo()
+ocupado.pant = 4
+for i in 0..<60 {
+  if i%2 == 0 { ocupado.repetida = true }
+  ocupado.cierra(arranque + Double(i)/60, 1/60, media:false)
+}
+precondition(ocupado.cortes() == "4,60,30,30,0,17")
+precondition(ocupado.tabla(60)[0].contains("30 tarde"))
+precondition(ocupado.tabla(60)[0].contains("repetidas 30"))
+precondition(ocupado.linea(false).contains("30 fps · 33 ms"))
+print("Tres envíos simultáneos, 600 intentos sin hueco y 12.000 recuperaciones correctas.")
 var t = 0.0
 for _ in 0..<600 {
   t += 1.0 / 30
@@ -76,7 +102,7 @@ let tamanos = [4096, 8, 128, 16, 3000, 256, 80, 3200, 4096, 4096, 4096, 4096]
 for i in 0..<12000 {
   let n = tamanos[i % tamanos.count]
   let dato = UInt8(i % 251)
-  let b = [UInt8](repeating: dato, count: n).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, n) }!
+  let b = [UInt8](repeating: dato, count: n).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, n, envio: UInt64(i)) }!
   precondition(b.length >= max(16, n))
   precondition(b.contents().load(fromByteOffset: n - 1, as: UInt8.self) == dato)
   precondition(!ultimos.contains { $0 === b })
@@ -84,7 +110,16 @@ for i in 0..<12000 {
   if ultimos.count > 3 { ultimos.removeFirst() }
 }
 precondition(dev.pedidos == 9)
-let noCabe = [UInt8](repeating: 0, count: 5000).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, 5000) }
+let huellas = ultimos.map { $0.contents().load(as: UInt8.self) }
+for i in 0..<600 {
+  let b = [UInt8](repeating: UInt8(i%251), count: 64).withUnsafeBytes {
+    anillo.pon(dev, $0.baseAddress!, 64, envio: 12000)
+  }!
+  precondition(!ultimos.contains { $0 === b })
+  precondition(huellas == ultimos.map { $0.contents().load(as: UInt8.self) })
+}
+precondition(dev.pedidos == 9)
+let noCabe = [UInt8](repeating: 0, count: 5000).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, 5000, envio: 12001) }
 precondition(noCabe == nil)
 let libre: UInt64 = 512 * 1024 * 1024
 let casos: [(Double, Double, UInt64, Bool)] = [(800.0,700.0,libre,true),(810,700,libre,false),(821,700,libre,false),
