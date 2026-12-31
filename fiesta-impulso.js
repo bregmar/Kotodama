@@ -251,8 +251,10 @@ function escena(cv,demo=false,ligero=false){
   const g=cv.getContext('2d',{alpha:false}),fondo=paisaje();
   const calma=ligero||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const {texto,caja}=pincel(g);
+  // Preguntar el tamaño rehace la página: basta uno de cada ocho cuadros.
+  let turno=0,w=0,h=0;
   function ver(s,cuenta=0){
-    const w=cv.clientWidth,h=cv.clientHeight;
+    if(!w||!h||!(++turno%8)){w=cv.clientWidth;h=cv.clientHeight;}
     if(!w||!h)return;
     const k=Math.min(devicePixelRatio||1,ligero?1:1.6,1550/w,1550/h);
     if(cv.width!==Math.round(w*k)||cv.height!==Math.round(h*k)){

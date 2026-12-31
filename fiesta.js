@@ -1166,6 +1166,7 @@ const pjMon = async (k, h) => {
     if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
       pjCloseMotion(clip, clip.name === 'push' ? .34 : .52, TH);
   }
+  G.FZ_ANIM?.cuidaSalto?.(gl.animations, k);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
   if (k === 'monje') rest.salto = acts.jump;

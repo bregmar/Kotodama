@@ -73,7 +73,7 @@ const festejos = {
   kitsune:  ['saludo',    -1, .082,  9, .12],
   komaa:    ['guardia',    1, .070,  8, .06],
   komaun:   ['guardia',   -1, .053,  4, .15],
-  kappa:    ['patita',    -1, .092,  5, .16],
+  kappa:    ['patita',     1, .092,  5, .16],
   inoshishi:['fuerza',     1, .064,  7, .09],
   ryu:      ['vuelo',     -1, .105,  6, .16],
   grulla:   ['vuelo',      1, .084,  8, .08],
@@ -118,8 +118,8 @@ const estirar = {
 // Cabezas anchas, cascos, mangas y alas: abrir o bajar el arco para que las
 // manos queden a la vista y la malla no se doble. [hombro, antebrazo, frente]
 const alcance = {
-  tengu: [-22, -20, 0],
-  grulla: [-26, -24, 0], fenix: [-10, -6, 0], kitsune: [-18, -10, 22], inoshishi: [-12, -16, 26],
+  tengu: [-22, -20, 0], ryu: [-22, -26, 0], komaa: [-20, -24, 0],
+  grulla: [-26, -24, 0], fenix: [-10, -6, 0], kitsune: [-26, -24, 22], inoshishi: [-12, -16, 26],
   zumian: [-14, -22, 6], samurai: [-20, -26, 16], shafu: [-18, -26, 0], yukata: [-24, -18, 0],
   abuelo: [-8, -4, 0], mono: [-22, -12, 0], geisha: [-20, -12, 0], kappa: [-8, -8, 0], komaun: [-8, -6, 20], raijin: [-8, -10, 10]
 };
@@ -206,7 +206,7 @@ const listo = [A.LISTO, (t, q, piernas, id) => {
   const guardia = curva(.05, .36) - curva(2.0, 2.31), abre = pulso(0, .1, .26);
   const golpe = [pulso(.24, .4, .72), pulso(.77, .91, 1.3), pulso(1.54, 1.68, 2.05)];
   const rebote = golpe[0] + golpe[1] + golpe[2], cambia = guia * (golpe[0] - golpe[1] + golpe[2]);
-  const flex = calma * (.25 * guardia + .26 * rebote), pose = {
+  const flex = calma * (.35 + .65 * cuida(id).baja) * (.25 * guardia + .26 * rebote), pose = {
     hip: 0,
     Hips: q('y', .07 * calma * cambia).multiply(q('x', .05 * calma * guardia)),
     Head: q('x', .05 * guardia + .05 * rebote).multiply(q('z', -.045 * cambia))
@@ -235,7 +235,7 @@ const golpe = [A.GOLPE.fin, (t, q, piernas, id) => {
   const mano = tipo === 'abanico' ? 1 : guia, dos = tipo === 'vuelo';
   const carga = curva(0, .26) - curva(.3, .44), sube = curva(.32, .545), baja = curva(.6, .92);
   const alto = sube - baja, cede = curva(.555, .65) - curva(.68, .84), aire = curva(.33, .5) - curva(.74, .9);
-  const caida = curva(.86, .95) - curva(.98, 1.2), flex = .62 * carga + .5 * caida + .07 * curva(0, .1) * (1 - curva(1.05, 1.2));
+  const caida = curva(.86, .95) - curva(.98, 1.2), blando = cuida(id).baja, flex = blando * (.62 * carga + .5 * caida) + .07 * curva(0, .1) * (1 - curva(1.05, 1.2));
   const pose = {
     hip: 0,
     Hips: q('y', mano * (-.2 * carga + .24 * alto) * (dos ? 0 : 1)).multiply(q('z', mano * .06 * alto)),
@@ -253,13 +253,43 @@ const golpe = [A.GOLPE.fin, (t, q, piernas, id) => {
     pose[prefijo + 'Arm'] = q('y', signo * (-12 + 24 * carga - (pega ? 16 : 0) * alto) * DEG).multiply(q('z', signo * elev * DEG));
     pose[prefijo + 'ForeArm'] = q('y', -signo * frente * DEG).multiply(q('z', signo * flexion * DEG));
     const pierna = piernas[prefijo]; if (!pierna) continue;
-    const f = flex + aire * (pega ? .12 : .55);
+    const f = flex + blando * aire * (pega ? .12 : .55);
     const tibia = Math.asin(Math.min(.8, Math.sin(f) * pierna.muslo / pierna.tibia));
-    pose[prefijo + 'UpLeg'] = q('x', -f); pose[prefijo + 'Leg'] = q('x', tibia); pose[prefijo + 'Foot'] = q('x', .3 * aire);
+    pose[prefijo + 'UpLeg'] = q('x', -f); pose[prefijo + 'Leg'] = q('x', tibia); pose[prefijo + 'Foot'] = q('x', .3 * blando * aire);
     pose.hip -= .5 * (1 - aire) * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
   }
   return pose;
 }];
+// Mario 2026-12-31: que los dedos no se deformen al saltar. Medido por
+// personaje. codo: cuánto acompaña el antebrazo al brazo [izquierdo, derecho]
+// (1 = de una pieza). calma: cuánto se queda cada brazo en su postura inicial
+// (molde: en la postura en que se modeló, sin doblez). baja: cuánto se agacha antes de saltar. salto: cuánto
+// del gesto original conservan las piernas en el clip «jump».
+const cuidaBase = { baja: .6, salto: .6 };
+A.CUIDA = {
+  kappa: { codo: [.3, .3], calma: [0, .92], molde: true, baja: .45, salto: .5 }, // el pepino está unido al cuerpo: ese brazo casi no se mueve
+  grulla: { calma: [.4, .4], baja: .6, salto: .6 }, ryu: { calma: [.3, .3], baja: .6, salto: .6 },
+  raijin: { codo: [.6, .6], baja: .4, salto: .5 },
+  neko: { codo: [.3, .3], baja: .55, salto: .55 },
+  kitsune: { calma: [.15, .3], baja: .45, salto: .5 }, komaun: { baja: .3, salto: .4 },
+  geisha: { codo: [.3, .3], baja: .35, salto: .4 }, fenix: { baja: .5, salto: .35 },
+  zumian: { baja: .5, salto: .45 }, samurai: { baja: .55, salto: .55 },
+  buda: { codo: [.35, .35], baja: .35, salto: .6 }, monje: { codo: [.4, .4], baja: .4, salto: .6 }
+};
+const cuida = id => A.CUIDA[id] || cuidaBase;
+A.cuidaSalto = (clips, id) => {
+  const f = cuida(id).salto, clip = clips.find(c => c.name === 'jump'), idle = clips.find(c => c.name === 'idle');
+  if (f === undefined || !clip || !idle || clip.cuidado) return;
+  clip.cuidado = true;
+  const TH = T(), a = new TH.Quaternion(), b = new TH.Quaternion(), c = new TH.Quaternion();
+  for (const tr of clip.tracks) {
+    if (!/(UpLeg|Leg|Foot|ToeBase)\.quaternion$/.test(tr.name)) continue;
+    const base = idle.tracks.find(x => x.name === tr.name); if (!base) continue;
+    a.fromArray(base.values);
+    tr.values = tr.values.slice();
+    for (let i = 0; i < tr.values.length; i += 4) b.copy(a).slerp(c.fromArray(tr.values, i), f).toArray(tr.values, i);
+  }
+};
 const PROC = {
   listo, golpe,
   triunfoL: victoria(1), triunfoR: victoria(-1), orgullo: victoria(0),
@@ -295,10 +325,14 @@ const procs = (tgt, K3, fps = 30, soloVictoria = false, id) => { const TH = T(),
     if (soloVictoria && name !== 'listo' && name !== 'golpe' && (name === "spin" || !A.CHEERS.includes(name))) continue;
     // Los huesos que el gesto no mueve quedan fijos: bastan dos claves. Solo se
     // calculan los que se mueven y sus padres (carga y memoria a la mitad).
+    const { codo, calma, molde } = cuida(id), P0 = calma && fn(0, q, piernas, id);
+    if (molde) for (const k in fix) if (P0[k]) P0[k] = fix[k].clone().invert();
     const n = Math.round(dur * fps), times = [], Q = {}, H = [], mueve = new Set(), usa = new Set();
     for (const k in fn(dur * .3, q, piernas, id)) if (tB[k]) { mueve.add(k); for (let b = tB[k]; b && b.isBone; b = b.parent) usa.add(b); }
     mueve.forEach(k => Q[k] = []);
-    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas, id), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
+    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas, id), W = new Map();
+      if (calma) ['Left', 'Right'].forEach((s, j) => { for (const h of ['Arm', 'ForeArm']) if (P[s + h] && P0[s + h]) P[s + h] = P[s + h].clone().slerp(P0[s + h], calma[j]); });
+      if (codo) ['Left', 'Right'].forEach((s, j) => { const a = P[s + 'Arm'], b = P[s + 'ForeArm']; if (a && b) P[s + 'ForeArm'] = b.clone().slerp(a, codo[j]); }); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
       for (const b of order) { if (!usa.has(b)) continue; const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
         if (d) g = F.clone().multiply(d).multiply(Fi).multiply(Rt[b.name]); else g = pw.clone().multiply(b.quaternion);
         W.set(b, g); if (!mueve.has(b.name)) continue; const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
