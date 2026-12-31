@@ -37,8 +37,10 @@ const goldParts = (g, gold, opt) => { // todo lo dorado (se dibuja también en l
   // franja dorada abajo
   g.lineWidth = 10; g.beginPath(); g.moveTo(0, 880); g.lineTo(TW, 880); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(0, 905); g.lineTo(TW, 905); g.stroke(); };
 const texCache = {};
-const textures = (col, kanji, back) => { const key = col + kanji + back; if (texCache[key]) return texCache[key]; const TH = T();
-  const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH2; const g = cv.getContext('2d'); const c = '#' + col.toString(16).padStart(6, '0');
+// px: los de adorno se ven pequeños y pueden ser ocho colores a la vez; a media
+// medida se pintan y suben a la gráfica con la cuarta parte de la memoria.
+const textures = (col, kanji, back, px = 1) => { const key = col + kanji + back + px; if (texCache[key]) return texCache[key]; const TH = T();
+  const cv = document.createElement('canvas'); cv.width = TW * px; cv.height = TH2 * px; const g = cv.getContext('2d'); g.scale(px, px); const c = '#' + col.toString(16).padStart(6, '0');
   // laca: degradado vertical (más oscuro arriba y abajo) + vetas suaves
   const gr = g.createLinearGradient(0, 0, 0, TH2); gr.addColorStop(0, shade(c, -.25)); gr.addColorStop(.35, c); gr.addColorStop(.75, c); gr.addColorStop(1, shade(c, -.35)); g.fillStyle = gr; g.fillRect(0, 0, TW, TH2);
   for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .05})`; g.fillRect(Math.random() * TW, Math.random() * TH2, 3, 3); }
@@ -57,7 +59,7 @@ const textures = (col, kanji, back) => { const key = col + kanji + back; if (tex
   g.strokeStyle = '#2a2a2a'; for (const s of [-1, 1]) for (let k = 0; k < 7; k++) { const y = 360 + k * 28; brushLine(g, [[U0 + s * (210 + (k % 2) * 6), y], [U0 + s * 238, y + 14]], 6, 2); }
   const lum = (((col >> 16) & 255) * .3 + ((col >> 8) & 255) * .59 + (col & 255) * .11) / 255, gold = lum > .55 ? '#a8681a' : '#e7bd45'; goldParts(g, gold, { kanji, back });
   g.save(); g.globalCompositeOperation = 'source-atop'; const sh = g.createLinearGradient(0, 600, 0, 900); sh.addColorStop(0, '#fff0'); sh.addColorStop(1, '#0002'); g.restore();
-  const mcv = document.createElement('canvas'); mcv.width = TW / 2; mcv.height = TH2 / 2; const mg = mcv.getContext('2d'); mg.fillStyle = '#000'; mg.fillRect(0, 0, mcv.width, mcv.height); mg.scale(.5, .5); goldParts(mg, '#fff', { kanji, back });
+  const mcv = document.createElement('canvas'); mcv.width = TW / 2 * px; mcv.height = TH2 / 2 * px; const mg = mcv.getContext('2d'); mg.fillStyle = '#000'; mg.fillRect(0, 0, mcv.width, mcv.height); mg.scale(.5 * px, .5 * px); goldParts(mg, '#fff', { kanji, back });
   const map = new TH.CanvasTexture(cv), metal = new TH.CanvasTexture(mcv); map.colorSpace = 'srgb'; map.anisotropy = 8;
   return texCache[key] = { map, metal }; };
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
@@ -93,8 +95,8 @@ let ENV = null; const envTex = () => { if (ENV) return ENV; const TH = T(), c = 
   ENV = new TH.CanvasTexture(c); ENV.mapping = TH.EquirectangularReflectionMapping || 303; ENV.colorSpace = 'srgb'; return ENV; };
 const geoCache = {}, matCache = {};
 G.FZ_DARUMA3D = (o = {}) => { const TH = T(), s = o.s || 1, R = 1, col = o.col == null ? 0xc8161d : o.col, g = new TH.Group(), inner = new TH.Group(); g.add(inner); inner.scale.setScalar(s);
-  const geo = o.lite ? (geoCache.l || (geoCache.l = deform(new TH.SphereGeometry(R, 56, 36), R))) : (geoCache.b || (geoCache.b = deform(new TH.SphereGeometry(R, 128, 80), R))); const { map, metal } = textures(col, o.kanji || '福', o.back || '開運');
-  const bm = () => new TH.MeshStandardMaterial({ map, metalnessMap: metal, metalness: 1, roughness: .2, envMap: envTex(), envMapIntensity: 1 }), mk = col + (o.kanji || '') + (o.back || '');
+  const geo = o.lite ? (geoCache.l || (geoCache.l = deform(new TH.SphereGeometry(R, 56, 36), R))) : (geoCache.b || (geoCache.b = deform(new TH.SphereGeometry(R, 128, 80), R))); const px = o.lite && s <= .6 ? .5 : 1, { map, metal } = textures(col, o.kanji || '福', o.back || '開運', px);
+  const bm = () => new TH.MeshStandardMaterial({ map, metalnessMap: metal, metalness: 1, roughness: .2, envMap: envTex(), envMapIntensity: 1 }), mk = col + (o.kanji || '') + (o.back || '') + px;
   const body = new TH.Mesh(geo, o.lite ? (matCache[mk] || (matCache[mk] = bm())) : bm()); // los de adorno comparten material
   body.position.y = .84; body.castShadow = true; body.receiveShadow = !o.lite; inner.add(body);
   // los ojos

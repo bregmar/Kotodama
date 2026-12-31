@@ -595,3 +595,11 @@
 .ar-ov.fz-bolsa .fz-btns .btn .fz-reserva{display:flex;align-items:center;justify-content:center;gap:6px;color:#d0ffeb;font:800 14px/1.2 system-ui;margin:4px auto 0;padding:3px 10px;border-radius:20px;background:#103543b5;width:fit-content}
 .fz-bolsa .fz-reserva svg{flex:none;width:15px;height:15px;filter:none}
 @media(max-height:510px){.ar-ov.fz-bolsa .fz-btns .btn .fz-reserva{font-size:13px;margin:1px auto 0;padding:1px 7px}}
+
+/* Lo que casi no deja ver el fondo no necesita desenfocarlo: sobre un lienzo
+   que cambia sin parar, el aparato repetía ese filtro en cada cuadro. */
+#fzov :is(.fz-pc,.fz-top .pz-x,.fz-top .fzx,.fz-rc),.ar-ov.fz-mpov{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* El menú y la portada siguen detrás del juego: quietos y sin dibujarse. */
+body:has(> #fzov)>:is(#app,.kt){visibility:hidden}
+body:has(> #fzov)>:is(#app,.kt),body:has(> #fzov)>:is(#app,.kt) *,
+body:has(> #fzov)>:is(#app,.kt) ::before,body:has(> #fzov)>:is(#app,.kt) ::after{animation-play-state:paused!important}

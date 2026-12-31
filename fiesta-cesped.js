@@ -626,7 +626,7 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
   st.upd.push((t) => { U.t.value = t; });
   // si el aparato va lento, menos capas (nunca se agregan ni quitan luces)
   let fr = 0, acc = 0, last = performance.now(), cut = 0;
-  st.upd.push(() => { const now = performance.now(), dt = now - last; last = now; if (G.FZ_CURM || dt > 250) return; fr++; acc += dt; if (fr < 90) return; const fps = 1000 / (acc / fr); fr = 0; acc = 0;
+  st.upd.push(() => { const now = performance.now(), dt = now - last; last = now; if (G.FZ_CURM || dt > 250 || st.tapado) return; fr++; acc += dt; if (fr < 90) return; const fps = 1000 / (acc / fr); fr = 0; acc = 0;
     if (fps < 36 && cut < 2) { cut++; const nl = Math.min(M.L.value, Math.max(4, Math.round(M.L.value * .65))); sh.forEach(im => { im.count = nl; }); M.L.value = nl; } });
   // Los dos mapas de CPU solo se necesitan para plantar. Desde aquí se
   // dibuja con la máscara de GPU. Soltar 2 × 1024² flotantes (8 MiB).
