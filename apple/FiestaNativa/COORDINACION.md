@@ -14,6 +14,10 @@ En fiesta-pixel-3d.js se iluminan 21 personajes de la cabina sobre el tablero de
 
 Fútbol del Cometa da el gol solo en una zona sin defensa. El muro del Fuji conserva la eliminación. Aviso de juego limpio en ambos idiomas. Probé las cuatro posiciones del delantero, mandos mezclados, tiempos de espera y 400 000 partidas de lógica. La exportación pasó con 222 guiones. Falta observarlo en una tele con cuatro mandos.
 
+### PR #1063 · Apple TV · Final de práctica de Fiesta y Shibuya
+
+El cartel de fin de práctica se mantiene 1,55 segundos y devuelve el control sin premio. En Shibuya deja Jugar seleccionado y limpia el tanteo del ensayo. Probé el botón en 35 arcades exportados, reloj agotado, volver y cierre interrumpido. Exportación correcta con 223 guiones. Queda probar los mandos físicos.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
