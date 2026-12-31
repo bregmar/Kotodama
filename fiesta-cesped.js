@@ -126,21 +126,29 @@ const buildMask = (st, S, grounds, B, Y) => { const TH = T(), r = st.r, s = st.s
   // tapa = algo a ras del suelo (camino, casilla, piedra, base de casa): ahí no sale pasto ni flor
   // ao = algo cerca y bajito (tronco, muro, borde del camino): sombra de contacto
   const cov = new Float32Array(N * N), ao = new Float32Array(N * N), gy = new Float32Array(N * N);
-  for (let i = 0; i < N * N; i++) { const a = dec(bG, i * 4, Y), b = dec(bO, i * 4, Y); gy[i] = a == null ? -1e4 : a; if (a == null || b == null) continue; const d = b - a; if (d < .32) cov[i] = 1; if (d < 1.4) ao[i] = 1; }
+  for (let i = 0; i < N * N; i++) { const a = dec(bG, i * 4, Y); if (a == null) { gy[i] = -1e4; continue; } gy[i] = a; const b = dec(bO, i * 4, Y); if (b == null) continue; const d = b - a; if (d < .32) cov[i] = 1; if (d < 1.4) ao[i] = 1; }
   // Reutilizar el búfer de lectura ya decodificado. Mantener cov intacto
   // para que el sorteo de flores siga dando las mismas posiciones.
   const via = new Float32Array(bO.buffer);
   via.fill(0);
   if (prado) cubrirSenderos(S, B, gy, via, ao);
   // desenfoque en caja (dos pasadas por eje) para la sombra de contacto, radio ~0.8 unidades
-  const blur = (A, R) => { const tmp = new Float32Array(N * N); for (let pass = 0; pass < 2; pass++) {
-    for (let y = 0; y < N; y++) { let acc = 0; const row = y * N; for (let x = -R; x < N + R; x++) { if (x + R < N) acc += A[row + Math.min(N - 1, x + R)]; if (x - R - 1 >= 0) acc -= A[row + x - R - 1]; if (x >= 0 && x < N) tmp[row + x] = acc / (2 * R + 1); } }
-    for (let x = 0; x < N; x++) { let acc = 0; for (let y = -R; y < N + R; y++) { if (y + R < N) acc += tmp[Math.min(N - 1, y + R) * N + x]; if (y - R - 1 >= 0) acc -= tmp[(y - R - 1) * N + x]; if (y >= 0 && y < N) A[y * N + x] = acc / (2 * R + 1); } } } };
+  // mismas sumas de siempre, recorridas por filas también en vertical y solo donde hay algo que desenfocar
+  const blur = (A, R) => { const tmp = new Float32Array(N * N), W = 2 * R + 1, acc = new Float64Array(N); let y0 = 0, y1 = N - 1; while (y0 < N && A.indexOf(1, y0 * N) >= (y0 + 1) * N) y0++; if (A.indexOf(1) < 0) return; y1 = Math.floor(A.lastIndexOf(1) / N);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = y0; y <= y1; y++) { const row = y * N; let s = 0; for (let x = row; x < row + R; x++) s += A[x]; const fin = row + N, a = row + R + 1, b = fin - R;
+        for (let x = row; x < a; x++) { s += A[x + R]; tmp[x] = s / W; } for (let x = a; x < b; x++) { s += A[x + R]; s -= A[x - R - 1]; tmp[x] = s / W; } for (let x = b; x < fin; x++) { s -= A[x - R - 1]; tmp[x] = s / W; } }
+      const v0 = Math.max(0, y0 - R), v1 = Math.min(N - 1, y1 + R); acc.fill(0); for (let y = y0; y < v0 + R; y++) { const q = y * N; for (let x = 0; x < N; x++) acc[x] += tmp[q + x]; }
+      for (let y = v0; y <= v1; y++) { const q = y * N, m = y + R <= y1 ? (y + R) * N : -1, k = y - R - 1 >= y0 ? (y - R - 1) * N : -1;
+        if (m >= 0 && k >= 0) for (let x = 0; x < N; x++) { let s = acc[x] + tmp[m + x]; s -= tmp[k + x]; acc[x] = s; A[q + x] = s / W; }
+        else if (m >= 0) for (let x = 0; x < N; x++) A[q + x] = (acc[x] += tmp[m + x]) / W; else if (k >= 0) for (let x = 0; x < N; x++) A[q + x] = (acc[x] -= tmp[k + x]) / W; else for (let x = 0; x < N; x++) A[q + x] = acc[x] / W; }
+      y0 = v0; y1 = v1; } };
   const R = Math.max(2, Math.round(.55 / (B.z / N)));
   blur(ao, R);
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), im = cx.createImageData(N, N);
   // el lienzo va de arriba hacia abajo; la textura con flipY lo pone igual que el mapa (fila 0 = z mínima)
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = ((N - 1 - y) * N + x) * 4; im.data[j] = Math.max(cov[i], via[i]) * 255; im.data[j + 1] = Math.min(255, ao[i] * 255 * 1.25); im.data[j + 2] = 0; im.data[j + 3] = 255; }
+  const px = im.data; new Uint32Array(px.buffer).fill(0xff000000); // negro opaco; solo se escribe donde hay camino o sombra
+  for (let y = 0; y < N; y++) for (let i = y * N, j = (N - 1 - y) * N * 4, fin = i + N; i < fin; i++, j += 4) { const a = ao[i], c = cov[i], v = via[i]; if (c !== 0 || v !== 0) px[j] = (c > v ? c : v) * 255; if (a !== 0) px[j + 1] = Math.min(255, a * 255 * 1.25); }
   cx.putImageData(im, 0, 0);
   const tx = new TH.CanvasTexture(cv); tx.generateMipmaps = false; tx.minFilter = tx.magFilter = 1006; tx.wrapS = tx.wrapT = 1001; tx.needsUpdate = true;
   return { tx, cov, gy, at: (x, z) => { const u = Math.floor((x - B.x) / B.z * N), v = Math.floor((z - B.y) / B.w * N); if (u < 0 || v < 0 || u >= N || v >= N) return -1; return v * N + u; } };

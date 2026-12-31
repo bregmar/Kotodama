@@ -11,6 +11,14 @@ const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, eOut =
 const COLS = ['#ff4d6d', '#3d8bff', '#ffc21a', '#3cc47c'], CNAME = ['Rojo', 'Azul', 'Amarillo', 'Verde'];
 const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov fz-anim ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
 
+// Primer cuadro de una escena: pedir todos sus sombreadores de una vez para que la tarjeta gráfica los prepare
+// a la vez. Sin esto cada material espera a que termine el anterior y la entrada se queda parada más tiempo.
+const estrenadas = new WeakMap();
+G.FZ_ESTRENO = (r, s, cam) => {
+  if (estrenadas.get(s) === r) return; estrenadas.set(s, r);
+  try { if (localStorage.kFzEstreno === '0') return; } catch (e) {}
+  try { r.compile(s, cam); } catch (e) { console.warn('estreno', e); }
+};
 // ---------- sonido ----------
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
 // Una única salida de efectos por contexto. Conserva el centro de las notas y
@@ -2143,9 +2151,9 @@ class Stage {
     // mezclador siguen activos para que los retratos usen la misma postura.
     if (!this.render2 && this.retoFiesta?.isConnected) { this.toma?.cuadro(now); return; }
     if (this.neo?.cuadro(now)) { this.filmando?.(now); this.postal?.(now); return; }
-    try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam);
+    try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) { G.FZ_ESTRENO(this.r, this.s, this.cam); this.r.render(this.s, this.cam); }
       this.toma?.cuadro(now); this.filmando?.(now); this.postal?.(now); }
-    catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
+    catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) { this.render2 = null; this.r.shadowMap.autoUpdate = true; this.r.setScissorTest(false); } } } // una vista dividida que falla no deja el tablero recortado ni sin sombras
   // Cámara del tablero (Mario 2026-12-20: «movimientos de cámara fluidos»): sigue con resorte suave que no depende de los cuadros por segundo,
   // la mirada también se desliza (antes saltaba de golpe) y en los viajes largos sube en arco para no atravesar techos ni personajes.
   // Si alguien pone la cámara a mano (cinemáticas, minijuegos), se respeta tal cual, como antes.
@@ -3712,7 +3720,9 @@ const monkSpot = (S) => { if (localStorage.kFzMonkSpot === '0') return; const TH
   const addMesh = (o, mw, tpl) => { const g = o.geometry, P = g && g.attributes && g.attributes.position; if (!P) return; if (!g.boundingBox) g.computeBoundingBox(); bb.copy(g.boundingBox).applyMatrix4(mw);
     if (bb.max.x < minX - 2 || bb.max.z < minZ - 2 || bb.min.x > minX + 2 * R0 + 2 || bb.min.z > minZ + 2 * R0 + 2) return; // (+2: el templo puede recorrerse)
     if (!tpl && (bb.max.y - bb.min.y < .45 || bb.max.x - bb.min.x > 24 || bb.max.z - bb.min.z > 24)) return; // pasto, flores y piedritas no estorban; el terreno lo da ground()
-    const cells = tpl ? cT : cO, I = g.index, n = I ? I.count : P.count; for (let k = 0; k + 2 < n; k += 3) { const ia = I ? I.getX(k) : k, ib = I ? I.getX(k + 1) : k + 1, ic = I ? I.getX(k + 2) : k + 2;
+    const cells = tpl ? cT : cO, I = g.index, n = I ? I.count : P.count, e = mw.elements, X1 = minX + 2 * R0, Z1 = minZ + 2 * R0, fuera = (q) => { const x = P.getX(q), y = P.getY(q), z = P.getZ(q); const X = e[0] * x + e[4] * y + e[8] * z + e[12], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; return (X < minX - .01 ? 1 : X > X1 + .01 ? 2 : 0) | (Z < minZ - .01 ? 4 : Z > Z1 + .01 ? 8 : 0); };
+    const lejos = bb.max.x > X1 || bb.min.x < minX || bb.max.z > Z1 || bb.min.z < minZ ? new Int8Array(P.count) : null; if (lejos) for (let q = 0; q < lejos.length; q++) lejos[q] = fuera(q); // de qué lado del cuadro cae cada vértice
+    for (let k = 0; k + 2 < n; k += 3) { const ia = I ? I.getX(k) : k, ib = I ? I.getX(k + 1) : k + 1, ic = I ? I.getX(k + 2) : k + 2; if (lejos && lejos[ia] & lejos[ib] & lejos[ic]) continue;
       A.fromBufferAttribute(P, ia).applyMatrix4(mw); B.fromBufferAttribute(P, ib).applyMatrix4(mw); C.fromBufferAttribute(P, ic).applyMatrix4(mw); addTri(cells, A, B, C); } };
   S.st.s.traverse(o => { if (!o.isMesh || skipped(o) || !shown(o)) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && (mt.transparent && mt.opacity < .5 || mt.depthWrite === false)) return; const tpl = inTemple(o);
     if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, MW); MW.premultiply(o.matrixWorld); addMesh(o, MW, tpl); } } else addMesh(o, o.matrixWorld, tpl); });
