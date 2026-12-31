@@ -17,10 +17,11 @@ for(const [,file] of leer('index.html').matchAll(/<script src="(fiesta-(?:minis[
   require(path.join(base,file+'.js'));
 for(const k of ['','-juegos','-pista','-mina'])require(path.join(base,'fiesta-arcade'+k+'.js'));
 require(path.join(base,process.argv[2]?'vestuario.js':'apple/FiestaNativa/App/motor/vestuario.js'));
+require(path.join(base,process.argv[2]?'cometa.js':'apple/FiestaNativa/App/motor/cometa.js'));
 const V=G.FZ_VESTUARIO,A=G.FZ_ARCADE;
 const lista=registros.flatMap(id=>Object.entries(G[id]).filter(([,m])=>m.run));
 for(const [id,m] of lista)assert.equal(V.tema(m)?.id,id,id);
-assert.equal(lista.length,88);
+assert.equal(lista.length,89);
 assert.equal(V.tema({}),undefined);
 const pl=Array.from({length:4},()=>({c:{pj:'neko'},kind:'human'}));
 for(const f of A.lista){
@@ -69,7 +70,7 @@ for(const pj of cuerpos){
     a.remove(pin);pin.geometry.dispose();pin.material.dispose();n++;
   }
 }
-assert.equal(n,18*88-1);
+assert.equal(n,18*89-1);
 localStorage.kFzUniformes='0';
 assert(!V.vestir(new T.Group(),'neko',G.FZ_MINI.sumo,0));assert(!V.arcade('palas'));
 console.log(lista.length,'pruebas y',A.lista.length,'arcades.',n,'montajes sintéticos y una excepción para Zumian. Máximo',pico,'triángulos por prenda.');

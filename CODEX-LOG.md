@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1055](https://github.com/bregmar/Kotodama/pull/1055) · Apple TV · Fútbol del Cometa
+
+- Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades.
+- 300 000 simulaciones, pruebas del vestuario y capturas WebGL. El repaso de Hermes espera lotes de 45 y 44.
+- Queda probar latencia y botones con cuatro mandos en la tele.
+
 ## 2026-12-31 · [PR #1054](https://github.com/bregmar/Kotodama/pull/1054) · Apple TV · Suavidad de gestos y precarga de modelos
 
 - Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms.

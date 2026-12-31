@@ -33,6 +33,7 @@ shutil.copyfile('fiesta-japon-en.js',D+'/fiesta-japon-en.js')
 N.insert(N.index('fiesta-japon'),'entrada')
 N.insert(N.index('fiesta-japon'),'coleccion')
 N.insert(N.index('fiesta-japon'),'vestuario')
+N.insert(N.index('fiesta-japon'),'cometa')
 open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras','audio']+N+['cocido','glsl','estandar','dibujo','elige','apuesta','tele','mandos']))
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
@@ -84,7 +85,7 @@ find "$D/ui" -name '*.webp' -print0 | xargs -0 -P 4 -I{} bash -c 'heic "$1"' _ {
 mkdir -p "$D/fonts" && cp fonts/baloo2.woff2 fonts/potta-digits.woff2 "$D/fonts/"
 # voces, música y efectos originales, con su misma carpeta (sin la música de la aventura)
 rsync -a --delete --include='*/' --exclude='rpg-*' --exclude='j-rpg-*' --include='*.mp3' --exclude='*' --prune-empty-dirs snd/ "$D/snd/"; du -sh "$D/snd"
-cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css >> "$D/pagina.css"
+cat apple/FiestaNativa/Exportar/tele.css apple/FiestaNativa/Exportar/tele-menu.css apple/FiestaNativa/Exportar/elige.css apple/FiestaNativa/Exportar/apuesta.css apple/FiestaNativa/Exportar/cometa.css >> "$D/pagina.css"
 # ícono por capas y franja superior de tvOS
 swift apple/FiestaNativa/Exportar/icono.swift . apple/FiestaNativa/Datos/Marca.xcassets
 # página inicial de la tele

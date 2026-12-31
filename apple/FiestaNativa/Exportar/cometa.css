@@ -1,0 +1,19 @@
+#fzov .fc-marca,#fzov .fc-pads {
+  position:absolute;inset:3.5% 0 auto;display:flex;align-items:center;justify-content:center;
+  pointer-events:none;z-index:16;gap:1.2vw;font:900 1.65vw/1.15 system-ui,sans-serif;color:#fff5df;
+}
+.fc-marca b,.fc-marca strong,.fc-marca em{padding:.46em 1.1em;border-radius:2em;background:#142249f5;border:.16vw solid #ffda8a;box-shadow:0 .23vw #14224177}
+.fc-marca em{color:#ffe194;font-style:normal}
+#fzov .fc-pads{inset:auto 2.8% 3%;gap:.7vw;padding:0;transform:none}
+#fzov .fc-fila{display:flex;align-items:center;gap:.4vw;box-sizing:border-box;width:22.7vw;background:#0f2042f5;border-radius:1.3vw;border:.17vw solid var(--c);padding:.42vw;box-shadow:0 .25vw #10294788}
+#fzov .fc-fila img{border-radius:50%;height:3.5vw;width:3.5vw;background:var(--c);object-fit:contain}
+.fc-fila>div{width:6.55vw;text-align:left}
+.fc-fila b,.fc-fila span{font-size:1.18vw;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.fc-fila span{color:#a7eef1}
+.fc-fila:first-child span{color:#ffca8b}
+#fzov .fc-fila section{display:flex;gap:.35vw}
+#fzov .fc-fila button,#fzov .fc-fila button:active{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:3.2vw;height:3.7vw;background:#243d61;border:0;border-radius:.8vw;pointer-events:auto;color:white;padding:.13vw;flex-direction:column;outline:none;box-shadow:none;transform:none;font:900 1.45vw/1 system-ui}
+.fc-fila i{font-style:normal;background-size:contain;background-position:center;background-repeat:no-repeat;width:2vw;height:2vw;display:grid;place-items:center}
+.fc-fila small{color:#ffdf95;font-size:1.16vw}
+#fzov .fc-fila.listo{background:#13434a}
+#fzov .fc-fila.fuera section{visibility:hidden}
