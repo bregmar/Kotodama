@@ -5,6 +5,7 @@ global.window=global;
 global.localStorage={};
 global.matchMedia=()=>({matches:false});
 require('../vendor/three.js');
+Math.random=()=>0; // el huevo se reparte al azar: aquí siempre toca el mismo
 let s,activa=0,texturas=0;
 const H=THREE,G={_fz:()=>s,FZK:{
   ovl(html,clase){
@@ -29,8 +30,8 @@ function prueba(n,k){
     obj.position.set(i?-1.06*i:0,0,0);
     return {obj,sx:{},name:'P'+i,f:10,lan:0};
   });
-  s={rounds:25,round:1,st,board,pl,who:0,mec:{},bi:3};
-  return {S:s,focus(){},act(){},hud(){},banner(){},sleep(){},human:()=>true,esc:v=>v,ask:()=>(s.who+k)%3};
+  s={rounds:25,round:1,st,board,pl,who:0,mec:{},bi:3+k};
+  return {S:s,focus(){},act(){},hud(){},banner(){},sleep(){},human:()=>true,esc:v=>v,ask(){assert.fail('El nido ya no pregunta');}};
 }
 function muestra(st,dt){
   for(const f of [...st.upd])f(0,dt);

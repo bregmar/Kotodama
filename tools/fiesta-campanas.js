@@ -34,35 +34,14 @@ for(let bi=0;bi<10;bi++){
   const f=S.mec.feria;
   G._fz=()=>S;
   const A={S,esc:v=>v,sfx:{},sleep(){},human:()=>true,act(){},hud(){},banner(){},
-   addF(i,v){S.pl[i].f+=v;},ask(txt,botones){
-    if(S.round===5)return 3;
-    assert.equal(S.round,6,'Ni el guardián ni los faroles requieren contestar preguntas');
-    assert.equal(botones.length,4);
-    return lado?3:1;
-   }};
+   addF(i,v){S.pl[i].f+=v;},ask(){assert.fail('La feria ya no hace preguntas');}};
   await F.ronda(A);assert(f.victoria&&f.perfecto&&f.cadena===n);
-  S.round++;await F.ronda(A);const p=S.pl.find(q=>q.feria);
-  assert(p);assert.equal(F.usar(S,p,'dado',2)?.extra||0,pasos[1]);assert(!F.usar(S,p,'dado',2));
-  S.round++;await F.ronda(A);assert(F.insignia(S,S.pl[f.estrella]).includes('ff-estrella'));
-  if(lado){
-    const q=JSON.parse(JSON.stringify(S.pl[f.estrella]));
-    assert.equal(q.vientoFeria,true);
-    assert.equal(F.usar(S,q,'red'),undefined);
-    q.feria={r:S.round,k:1};
-    assert.equal(F.usar(S,q,'dado',2).nombre,'Sandalias de Kogane');
-    assert.equal(F.usar(S,q,'dado',6).nombre,'Viento de Tanabata');
-    assert(!F.usar(S,q,'dado',1));
-  }
+  S.round++;await F.ronda(A);assert(S.pl.every(q=>!q.feria),'El bazar guardado se salta');
+  const p=S.pl[0];p.feria={r:S.round,k:3};assert.equal(F.usar(S,p,'dado',2)?.extra||0,pasos[1]);assert(!F.usar(S,p,'dado',2));
+  S.round++;await F.ronda(A);assert.equal(f.estrella,undefined,'El deseo guardado se salta');
   S.round++;await F.ronda(A);assert(f.faroles.every(x=>x===f.tesoro));
-  S.round++;
-  const premiado=S.pl[f.estrella];
-  if(lado){
-    assert(F.insignia(S,premiado).includes('Viento de Tanabata'));
-    assert.equal(F.usar(S,premiado,'dado',5).extra,2);
-  }
-  assert(!F.insignia(S,premiado).includes('ff-estrella'));
  }
 }
 assert.equal(planes.size,10);assert.equal(piezas.size,10);
-console.log('60 encuentros. Diez partituras, diez objetos, deseos y pulsos de los faroles.');
+console.log('60 encuentros. Diez partituras, diez objetos y pulsos de los faroles.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
