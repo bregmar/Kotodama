@@ -46,6 +46,10 @@ Agregué el juego de memoria 3 contra 1. Un farol cambia al apagarse las luces, 
 
 Cada persona recibe un aviso de cuatro segundos con su nombre y cara. El papel solo se ve al mantener su botón. Al soltar se cierra el sobre y se avisa cuándo mirar de nuevo. Al último detective le quedan 1,75 segundos para acusar. Redibujé flechas y faroles y aclaré ambas reglas. Verifiqué 15 combinaciones, límite de lectura y acusación final. Exportación correcta de 225 guiones. Falta validar los tiempos con niños.
 
+### PR #1071 · Apple TV · Mayoría de todos contra todos y equilibrio 3 contra 1
+
+Reparto por grupos de tres con restauración y dos libres. Ajustes de la CPU y menos consultas de geometría nativa en controles por color. En 12 600 simulaciones de los siete clásicos el jugador solitario obtuvo entre 46,0 % y 53,7 % según juego y nivel. Probé 10 000 calendarios y revisa.sh terminó con 225 guiones. Falta comparar con familias.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
