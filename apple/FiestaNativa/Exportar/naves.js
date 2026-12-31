@@ -221,6 +221,12 @@ function pintaNaves(g,A,estrella){
   }
   for(const b of A.tiros){
     const {x,y,vx,vy,dueno:q}=b;
+    // El pulso se deshace al agotar su alcance en la cantera.
+    if(mina&&b.vida<.1){
+      const h=1-b.vida*10;
+      for(const s of [-1,1])r(x-1+s*vy*.014*h,y-1-s*vx*.014*h,2,2,q.color);
+      r(x-.5,y-.5,1,1,blanco);continue;
+    }
     linea(x-1,y-1,x-vx*.052,y-vy*.052,q.color+'66',2);
     linea(x-1,y-1,x-1-vx*.026,y-1-vy*.026,q.color,2);
     r(x-1.5,y-1.5,3,3,q.color);r(x-1,y-1,2,2,blanco);

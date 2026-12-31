@@ -20,13 +20,17 @@ j = j[:j.index('  A.ai=q=>')] + fuente('pilotaje') + j[j.index('  A.paso=dt=>'):
 j = j[:j.index('      // La nave patina')] + '      pilotar(q,dt);\n' + j[j.index('      q.escudo-=dt;'):]
 j = cambia(j,'''      q.enMira=!!o;
       if(o)q.ang=Math.atan2(o.y-q.y,o.x-q.x);''','      const direccion=apuntar(q,o);')
-j = cambia(j,'if(o&&q.pulsado&&!q.cd)', 'if((q.clasico||o)&&q.pulsado&&!q.cd)')
+j = cambia(j,'if(o&&q.pulsado&&!q.cd)', 'if(q.pulsado&&!q.cd)')
 j = cambia(j,'const a=(q.ang||0)+k*.2;', 'const a=direccion+k*.2;')
+# En la cantera, impedir que una ráfaga fija barra de lado a lado la
+# fila de asteroides. Esto también rige para las naves de la CPU.
+j = cambia(j,'tiros.push({dueno:q,', 'tiros.push({vida:rocas ? .62 : 2,dueno:q,')
+j = cambia(j,'if(b.x<0||b.y<0||b.x>W||b.y>H)', 'if((b.vida-=dt)<=0||b.x<0||b.y<0||b.x>W||b.y>H)')
 s = s[:a] + j + s[b:]
 s = cambia(s,"'Mantén para disparar. Tu nave apunta sola. Cada impacto vale dos puntos. La estrella te da disparo triple.'",
     "window.KFJ?.en?'Hit +2. A star gives triple shots for six seconds.':'Impacto +2. La estrella da tiro triple durante seis segundos.'")
 s = cambia(s,"'Mantén para disparar. Cada roca vale uno y el cometa dorado cinco. Si una roca te toca, pierdes un punto.'",
-    "window.KFJ?.en?'Rock +1, gold comet +5. Crash −1.':'Roca +1, cometa dorado +5. Si chocas, pierdes un punto.'")
+    "window.KFJ?.en?'Move closer. Rock +1, gold comet +5. Crash −1.':'Acércate. Roca +1, cometa dorado +5, choque −1.'")
 p.write_text(s)
 
 p = D/'fiesta-arcade-sala.js'
@@ -42,7 +46,7 @@ s = cambia(s,"    $('.fxa-texto b').textContent=acc+' · '+ficha.boton;", """   
       etiquetasVuelo();
       const facil=tarjetas.every((c,i)=>!c.vuelo||c.vuelo.hidden||sencillo.has(i))||
         [...navigator.getGamepads()].filter(Boolean).every(g=>G.GP.famOf(g)==='sr');
-      $('.fxa-texto b').textContent=facil?(en()?'Move and hold fire. Auto aim.':'Muévete y mantén tiro. Puntería automática.'):
+      $('.fxa-texto b').textContent=facil?(en()?'Steer toward the target and hold fire.':'Señala el objetivo y mantén tiro.'):
         (en()?'Steer left or right. Hold gas to fly.':'Gira con la palanca. Mantén motor para avanzar.');
     }else $('.fxa-texto b').textContent=acc+' · '+ficha.boton;""")
 s = cambia(s,'{a:false,x:0,y:0,toque:false}', '{a:false,x:0,y:0,toque:false,motor:false,clasico:false}')

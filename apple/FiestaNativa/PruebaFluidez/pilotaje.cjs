@@ -28,6 +28,13 @@ for(const id of ['cometa','astros']){
   const d=nueva();d.p[0].ang=Math.PI;
   avanzar(d,65,{a:true});assert.equal(d.p[0].ang,Math.PI);
   assert(!d.p[0].enMira);assert(d.tiros.every(t=>t.vx<0));
+  const e=nueva();e.p[0].ang=Math.PI;
+  avanzar(e,64,{clasico:false,a:true});
+  assert.equal(e.p[0].ang,Math.PI);assert(!e.p[0].enMira);
+  avanzar(e,1,{clasico:false,x:1});assert(Math.abs(e.p[0].ang-Math.PI)<.068);
+  const f=nueva();f.p[0].y=91;f.piedras.splice(0);
+  avanzar(f,1,{a:true});avanzar(f,40);
+  assert.equal(f.tiros.length,id==='astros'?0:1);
   for(const n of [2,3,4])for(let semilla=0;semilla<12;semilla++){
     const a=R.simular(id,Array.from({length:n},(_,i)=>({kind:'cpu',lvl:i%3})),semilla);
     const activos=new Set();

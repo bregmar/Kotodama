@@ -228,6 +228,14 @@ Cada marcador muestra los botones según el mando. Antes de empezar, el botón s
 
 Exportar/revisa.sh terminó en BIEN con 228 guiones, 17 640 cuadros de prueba de naves y 72 partidas de pilotaje. Otras 320 simulaciones de CPU con dos y cuatro jugadores terminaron con puntuación positiva para al menos una nave. Capturas del salón exportado en Chromium con mandos simulados. Falta comprobar la sensación del giro, las etiquetas remapeadas y la respuesta en el Apple TV físico.
 
+### PR #1104 · Apple TV · Equilibrar la ayuda de puntería y el alcance en la cantera
+
+Prueba de equilibrio tras #1103. En fácil la palanca indica hacia dónde volar y da motor. Al soltarla, la nave conserva el último rumbo. Los dos modos giran a la misma velocidad y solo reciben ayuda frente a un objetivo cercano a la línea de tiro. En Cantera de estrellas los pulsos se disipan a los 0,62 segundos, también para la CPU.
+
+En cien simulaciones por juego con tres rivales de nivel normal, quedarse quieto y mantener el tiro pasó de ganar o empatar 96 a 1 veces en Escuadrón luciérnaga y de 100 a 18 en Cantera. Son pruebas contra la CPU, no una medición de la diversión en familia. La guía y sus capturas reflejan la corrección.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones. En Chromium se jugaron las dos pruebas con entradas simuladas, cambiando solo un mando a fácil, pasando por práctica, vuelta a instrucciones, partida, pausa, resultado y salida. Pendiente confirmar en el dispositivo físico.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

@@ -27,19 +27,19 @@ Mueve la pala por tu borde. Si entra la bola, pierdes un punto y lo gana quien l
 
 ### 4. Escuadrón luciérnaga
 
-![Escuadrón luciérnaga](../vueloTV/despues.png)
+![Escuadrón luciérnaga](../punteriaTV/escuadron.png)
 
 Gira a izquierda o derecha. Mantén Motor para acelerar y Tiro para disparar, juntos o por separado. Impacto +2. La estrella da seis segundos de tiro triple.
 
-*Pulsa R, RB o R1 en la guía para cambiar solo tu nave al modo fácil. Mueve con la palanca y la nave apunta sola.*
+*Pulsa R, RB o R1 en la guía para cambiar solo tu nave al modo fácil. Señala al rival con la palanca y mantén Tiro.*
 
 ### 5. Cantera de estrellas
 
-![Cantera de estrellas](../vueloTV/astros.png)
+![Cantera de estrellas](../punteriaTV/despues.png)
 
 Gira con la palanca, mantén Motor para avanzar y Tiro para disparar. Cada roca da un punto y el cometa dorado da cinco. Si chocas, pierdes uno.
 
-*Suelta el motor antes de girar entre fragmentos. En modo fácil, mueve con la palanca y deja que la nave apunte sola.*
+*Acércate a las rocas y apunta antes de disparar. En fácil, la palanca indica el rumbo y acelera a la vez.*
 
 ## Patio y tesoros
 
