@@ -11,6 +11,14 @@ const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, eOut =
 const COLS = ['#ff4d6d', '#3d8bff', '#ffc21a', '#3cc47c'], CNAME = ['Rojo', 'Azul', 'Amarillo', 'Verde'];
 const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov fz-anim ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
 
+// Primer cuadro de una escena: pedir todos sus sombreadores de una vez para que la tarjeta gráfica los prepare
+// a la vez. Sin esto cada material espera a que termine el anterior y la entrada se queda parada más tiempo.
+const estrenadas = new WeakMap();
+G.FZ_ESTRENO = (r, s, cam) => {
+  if (estrenadas.get(s) === r) return; estrenadas.set(s, r);
+  try { if (localStorage.kFzEstreno === '0') return; } catch (e) {}
+  try { r.compile(s, cam); } catch (e) { console.warn('estreno', e); }
+};
 // ---------- sonido ----------
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
 // Una única salida de efectos por contexto. Conserva el centro de las notas y
@@ -1750,14 +1758,6 @@ const geoRafaga = (TH, cupo) => {
   geo.setAttribute('tono', new TH.Float32BufferAttribute(new Float32Array(cupo * 16), 4));
   geo.userData.cupo = cupo;
   return geo;
-};
-// Primer cuadro de una escena: pedir todos sus sombreadores de una vez para que la tarjeta gráfica los prepare
-// a la vez. Sin esto cada material espera a que termine el anterior y la entrada se queda parada más tiempo.
-const estrenadas = new WeakMap();
-G.FZ_ESTRENO = (r, s, cam) => {
-  if (estrenadas.get(s) === r) return; estrenadas.set(s, r);
-  try { if (localStorage.kFzEstreno === '0') return; } catch (e) {}
-  try { r.compile(s, cam); } catch (e) { console.warn('estreno', e); }
 };
 class Stage {
   constructor(host, rescate = false) {
