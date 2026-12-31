@@ -233,7 +233,7 @@ function avanzar(s,dt=paso){
     for(const p of s.ps)if(!p.aturdido)p.x=limitar(p.x+p.dx*dt*(p.i===s.oni?1.05:.58),.055,.945);
     for(let j=s.bolas.length-1;j>=0;j--){
       const b=s.bolas[j];b.x+=b.vx*dt;b.y+=b.vy*dt;b.giro+=dt*8;
-      if(b.x<.02||b.x>.98){b.x=limitar(b.x,.02,.98);b.vx*=-1;}
+      if(b.x<.02||b.x>.98){b.x=limitar(b.x,.02,.98);b.vx*=-1;b.rebote=.22;}else if(b.rebote)b.rebote=Math.max(0,b.rebote-dt);
       for(const p of vecinos(s)){
         if(p.aturdido||p.aire>.04&&p.aire<.49||Math.hypot(p.x-b.x,p.y-b.y)>.08)continue;
         p.aturdido=.86;s.puntos++;efecto(s,p,false);efecto(s,s.ps[s.oni],true);b.y=2;break;
