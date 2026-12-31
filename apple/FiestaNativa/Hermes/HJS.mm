@@ -95,7 +95,6 @@ struct Archivo : jsi::Buffer { NSData *d; Archivo(NSData *x) : d(x) {} size_t si
 - (HJSValue *)callWithArguments:(NSArray *)a { return [self llama:a nuevo:NO]; }
 - (HJSValue *)constructWithArguments:(NSArray *)a { return [self llama:a nuevo:YES]; }
 - (HJSValue *)valueAtIndex:(NSInteger)i { return caja(_context, corre(_context, [&](Runtime &rt) { Object o = v.asObject(rt); return o.isArray(rt) ? (i < (NSInteger)o.getArray(rt).size(rt) ? o.getArray(rt).getValueAtIndex(rt, i) : Value()) : o.getProperty(rt, std::to_string(i).c_str()); })); }
-- (HJSValue *)objectAtIndexedSubscript:(NSInteger)i { return [self valueAtIndex:i]; }
 - (HJSValue *)objectForKeyedSubscript:(id)k { return caja(_context, corre(_context, [&](Runtime &rt) { return v.isObject() ? v.getObject(rt).getProperty(rt, [k description].UTF8String) : Value(); })); }
 - (void)setObject:(id)o forKeyedSubscript:(NSObject<NSCopying> *)k { corre(_context, [&](Runtime &rt) { v.asObject(rt).setProperty(rt, k.description.UTF8String, aJS(*h, o)); return Value(); }); }
 @end

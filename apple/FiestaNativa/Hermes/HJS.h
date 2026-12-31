@@ -73,7 +73,6 @@ NS_SWIFT_NAME(JSValue)
 - (HJSValue *)callWithArguments:(NSArray *)a NS_SWIFT_NAME(call(withArguments:));
 - (HJSValue *)constructWithArguments:(NSArray *)a NS_SWIFT_NAME(construct(withArguments:));
 - (HJSValue *)valueAtIndex:(NSInteger)i NS_SWIFT_NAME(atIndex(_:));
-- (HJSValue *)objectAtIndexedSubscript:(NSInteger)i;
 - (HJSValue *)objectForKeyedSubscript:(id)k;
 - (void)setObject:(id)o forKeyedSubscript:(NSObject<NSCopying> *)k;
 @end
