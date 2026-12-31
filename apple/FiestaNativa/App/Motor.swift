@@ -41,7 +41,15 @@ final class Motor {
     fCuadro = js.objectForKeyedSubscript("cuadro"); lista = puntero("LISTA"); luz = puntero("LUZ"); airV = puntero("AIRE"); med = puntero("MED"); tomas = puntero("TOMAS"); hul = puntero("HUL"); uni = puntero("UNI"); tus = puntero("TUS"); hue = puntero("HUE"); Bitacora.di(String(format: "motor listo en %.2f s", CACurrentMediaTime() - a)) }
   func puntero(_ n: String) -> UnsafeMutablePointer<Float> { let v = js.objectForKeyedSubscript(n)!; return JSObjectGetTypedArrayBytesPtr(js.jsGlobalContextRef, v.jsValueRef, nil)!.assumingMemoryBound(to: Float.self) }
   func bytes(_ v: JSValue) -> (UnsafeMutableRawPointer, Int)? { guard v.isObject, let o = v.jsValueRef else { return nil }; let c = js.jsGlobalContextRef; let n = JSObjectGetTypedArrayByteLength(c, o, nil); guard n > 0, let p = Motor.sitio(c, o) else { return nil }; return (p, n) }
-  func buf(_ v: JSValue, _ n: Int, _ relleno: Float) -> MTLBuffer { if let (p, l) = bytes(v), l >= n { return dev.makeBuffer(bytes: p, length: l)! }; let b = dev.makeBuffer(length: max(16, n))!; if relleno != 0 { let f = b.contents().assumingMemoryBound(to: Float.self); for i in 0..<n / 4 { f[i] = relleno } }; return b }
+  // El relleno nunca se modifica. Los cambios de una malla sustituyen su
+  // referencia completa por una ranura privada en nTrozo. El límite evita
+  // retener un modelo excepcionalmente grande al cambiar de tablero.
+  private let rellenos = Rellenos()
+  private var tintas: [Int: Turnos] = [:]
+  func buf(_ v: JSValue, _ n: Int, _ relleno: Float) -> MTLBuffer {
+    if let (p, l) = bytes(v), l >= n { return dev.makeBuffer(bytes: p, length: l)! }
+    return rellenos.dame(dev, n, blanco: relleno != 0)
+  }
   // Los dos tipos de puente comparten un único espacio de nombres en JS.
   private func verificaPuente(_ n: String) {
     let c = js.jsGlobalContextRef, s = JSStringCreateWithUTF8CString(n)!
@@ -57,7 +65,7 @@ final class Motor {
   final class Turnos {
     private var b: [MTLBuffer?] = [nil, nil, nil, nil]
     private var i = 0, preparado: UInt64?
-    func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int, envio: UInt64) -> MTLBuffer? {
+    private func reserva(_ d: MTLDevice, _ n: Int, envio: UInt64) -> MTLBuffer? {
       // Sin envío, el siguiente intento puede actualizar sólo la ranura
       // en preparación. Las otras tres pueden seguir en uso, incluso si
       // el mismo atributo cambió muchas veces antes de presentar el cuadro.
@@ -65,9 +73,42 @@ final class Motor {
       if (b[i]?.length ?? 0) < max(16, n) {
         b[i] = d.makeBuffer(length: max(16, n), options: .storageModeShared)
       }
-      guard let x = b[i] else { return nil }
+      return b[i]
+    }
+    func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int, envio: UInt64) -> MTLBuffer? {
+      guard let x = reserva(d, n, envio: envio) else { return nil }
       memcpy(x.contents(), p, n)
       return x
+    }
+    static func pinta(_ b: MTLBuffer, _ p: UnsafeRawPointer, bytes: Int, cantidad: Int) {
+      let f = p.assumingMemoryBound(to: Float.self)
+      let o = b.contents().assumingMemoryBound(to: SIMD4<Float>.self)
+      let n = min(bytes / 12, cantidad)
+      for j in 0..<n { o[j] = SIMD4(f[j * 3], f[j * 3 + 1], f[j * 3 + 2], 1) }
+      for j in n..<cantidad { o[j] = SIMD4(repeating: 1) }
+    }
+    func rgb(_ d: MTLDevice, _ p: UnsafeRawPointer, bytes: Int, cantidad: Int, envio: UInt64) -> MTLBuffer? {
+      guard let b = reserva(d, cantidad * 16, envio: envio) else { return nil }
+      Turnos.pinta(b, p, bytes: bytes, cantidad: cantidad)
+      return b
+    }
+  }
+  final class Rellenos {
+    private var blanco: MTLBuffer?, negro: MTLBuffer?
+    func dame(_ d: MTLDevice, _ n: Int, blanco claro: Bool) -> MTLBuffer {
+      let cantidad = max(16, n)
+      if let b = (claro ? blanco : negro), b.length >= cantidad { return b }
+      let limite = 1024 * 1024
+      var bytes = 256
+      while bytes < cantidad && bytes < limite { bytes *= 2 }
+      bytes = max(bytes, cantidad)
+      let b = d.makeBuffer(length: bytes, options: .storageModeShared)!
+      let f = b.contents().assumingMemoryBound(to: Float.self)
+      for j in 0..<(bytes / 4) { f[j] = claro ? 1 : 0 }
+      if bytes <= limite {
+        if claro { blanco = b } else { negro = b }
+      }
+      return b
     }
   }
   /// Entre minijuegos no repetir una recolección completa si la anterior
@@ -112,20 +153,13 @@ final class Motor {
         return JSValueMakeUndefined(c)
       }
       let color = Motor.dato(c, a[3])
-      if color != nil || (cb?.length ?? 0) < max(16, k * 16) || (n > 4 && JSValueToNumber(c, a[4], nil) != 0) {
-        guard let b = m.dev.makeBuffer(length: max(16, k * 16)) else {
-          m.copias[id] = nil
-          return JSValueMakeUndefined(c)
-        }
-        let o = b.contents().assumingMemoryBound(to: SIMD4<Float>.self)
-        var nc = 0
-        if let (q, cl) = color {
-          let f = q.assumingMemoryBound(to: Float.self)
-          nc = min(k, cl / 12)
-          for i in 0..<nc { o[i] = SIMD4(f[i * 3], f[i * 3 + 1], f[i * 3 + 2], 1) }
-        }
-        for i in nc..<k { o[i] = SIMD4(repeating: 1) }
-        cb = b
+      if let (q, bytes) = color {
+        let t = m.tintas[id] ?? { let t = Turnos(); m.tintas[id] = t; return t }()
+        cb = t.rgb(m.dev, q, bytes: bytes, cantidad: k, envio: m.envio)
+        if cb == nil { m.copias[id] = nil; return JSValueMakeUndefined(c) }
+      } else if (cb?.length ?? 0) < max(16, k * 16) || (n > 4 && JSValueToNumber(c, a[4], nil) != 0) {
+        cb = m.rellenos.dame(m.dev, k * 16, blanco: true)
+        m.tintas[id] = nil
       }
       if let colores = cb { m.copias[id] = (matrices, colores) }
       return JSValueMakeUndefined(c)
@@ -133,11 +167,8 @@ final class Motor {
     // Una parte de una malla: 0 posición, 1 normal, 2 dibujo, 3 color.
     directo("nTrozo") { c, _, _, n, a, _ in guard let m = Motor.actual, n > 3, let a = a else { return JSValueMakeUndefined(c) }; let id = Int(JSValueToNumber(c, a[0], nil)), w = Int(JSValueToNumber(c, a[1], nil)), s = Int(JSValueToNumber(c, a[3], nil)); guard let g = m.mallas[id], let (p, l) = Motor.dato(c, a[2]) else { return JSValueMakeUndefined(c) }; let t = m.turnos[-(id * 4 + w) - 1] ?? { let t = Turnos(); m.turnos[-(id * 4 + w) - 1] = t; return t }()
       if w == 3 && s != 4 {
-        let f = p.assumingMemoryBound(to: Float.self), k = l / 12
-        guard k > 0 else { return JSValueMakeUndefined(c) }
-        var o = [SIMD4<Float>](repeating: SIMD4(repeating: 1), count: k)
-        for i in 0..<k { o[i] = SIMD4(f[i * 3], f[i * 3 + 1], f[i * 3 + 2], 1) }
-        if let x = o.withUnsafeBytes({ t.pon(m.dev, $0.baseAddress!, $0.count, envio: m.envio) }) { g.c = x }
+        guard l >= 12 else { return JSValueMakeUndefined(c) }
+        if let x = t.rgb(m.dev, p, bytes: l, cantidad: l / 12, envio: m.envio) { g.c = x }
       } else if let x = t.pon(m.dev, p, l, envio: m.envio) {
         switch w { case 0: g.p = x; case 1: g.n = x; case 2: g.u = x; default: g.c = x }
       }
@@ -189,13 +220,28 @@ final class Motor {
   func puentes() {
     let di: @convention(block) (String) -> Void = { Bitacora.di("juego: \($0.prefix(1200))") }; pon("nDi", di); let ri: @convention(block) (Bool) -> String = { Ritmo.uno.linea($0) }; pon("nRitmo", ri); let rt: @convention(block) (Double) -> Void = { s in Ritmo.uno.tabla(s).forEach { Bitacora.di($0) } }; pon("nTabla", rt); puenteAbajo()
     let li: @convention(block) (Int, Int, Int) -> Void = { Lienzo.todos[$0] = Lienzo($1, $2) }; pon("nLienzo", li)
-    let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; case 2: tex[i] = nil; case 4: inversas[i] = nil; default: tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
+    let su: @convention(block) ([Int]) -> Void = { [unowned self] L in for q in stride(from: 0, to: L.count - 1, by: 2) { let i = L[q + 1]; switch L[q] { case 0: mallas[i] = nil; for w in 0..<4 { turnos[-(i * 4 + w) - 1] = nil }; pieles[i] = nil; if let k = atrDe.removeValue(forKey: i) { for x in k { atr[x] = nil } }; case 1: copias[i] = nil; turnos[i] = nil; tintas[i] = nil; case 2: tex[i] = nil; case 4: inversas[i] = nil; default: tex[i] = nil; fotos[i] = nil; Lienzo.todos[i] = nil; Lienzo.archivos[i] = nil } } }; pon("nSuelta", su)
     let iv: @convention(block) (Int, JSValue) -> Void = { [unowned self] i, v in if let (q, n) = bytes(v) { let m = q.assumingMemoryBound(to: simd_float4x4.self); inversas[i] = Array(UnsafeBufferPointer(start: m, count: n / 64)) } }; pon("nInversas", iv)
     let pi: @convention(block) (Int, JSValue, Int, JSValue) -> Void = { i, o, n, x in guard let l = Lienzo.de(i), let (p, b) = Motor.dato(o.context.jsGlobalContextRef, o.jsValueRef), b >= n * 8 else { return }; l.pinta(p.assumingMemoryBound(to: Double.self), n, x.isUndefined ? [] : x.toArray() ?? []) }; pon("nPinta", pi); let tx: @convention(block) (Int, String) -> Void = { k, s in if k < 0 { Lienzo.textos = []; Lienzo.tintas = [:] } else { Lienzo.textos.append(s) } }; pon("nTexto", tx)
     let mi: @convention(block) (String, String) -> Double = { Lienzo.mide($0, $1) }; pon("nMide", mi)
     let le: @convention(block) (Int, Int, Int, Int, Int) -> [Int] = { i, x, y, w, h in guard let l = Lienzo.de(i), let d = l.g.data, w > 0, h > 0 else { return [] }; let p = d.assumingMemoryBound(to: UInt8.self); var o = [Int](repeating: 0, count: w * h * 4); for r in 0..<h where r + y >= 0 && r + y < l.h { for c in 0..<w where c + x >= 0 && c + x < l.w { let s = ((r + y) * l.w + c + x) * 4, t = (r * w + c) * 4, a = Int(p[s + 3]); for k in 0..<3 { o[t + k] = a > 0 ? min(255, Int(p[s + k]) * 255 / a) : 0 }; o[t + 3] = a } }; return o }; pon("nLee", le)
     let po: @convention(block) (Int, JSValue, Int, Int, Int, Int) -> Void = { [unowned self] i, v, x, y, w, h in guard let l = Lienzo.de(i), let d = l.g.data, let (s, n) = bytes(v), n >= w * h * 4 else { return }; let a = s.assumingMemoryBound(to: UInt8.self), p = d.assumingMemoryBound(to: UInt8.self); for r in 0..<h where r + y >= 0 && r + y < l.h { for c in 0..<w where c + x >= 0 && c + x < l.w { let q = (r * w + c) * 4, t = ((r + y) * l.w + c + x) * 4, al = Int(a[q + 3]); for k in 0..<3 { p[t + k] = UInt8(Int(a[q + k]) * al / 255) }; p[t + 3] = UInt8(al) } } }; pon("nPon", po)
-    let ge: @convention(block) (Int, Int, JSValue, JSValue, JSValue, JSValue, Int, JSValue) -> Void = { [unowned self] id, n, p, no, u, c, cs, i in var cc = buf(cs == 4 ? c : JSValue(undefinedIn: js), n * 16, 1); if cs == 3, let (s, _) = bytes(c) { cc = dev.makeBuffer(length: n * 16)!; let a = s.assumingMemoryBound(to: Float.self), o = cc.contents().assumingMemoryBound(to: Float.self); for k in 0..<n { o[k * 4] = a[k * 3]; o[k * 4 + 1] = a[k * 3 + 1]; o[k * 4 + 2] = a[k * 3 + 2]; o[k * 4 + 3] = 1 } }; var ib: MTLBuffer?; if let (s, l) = bytes(i) { ib = dev.makeBuffer(bytes: s, length: l) }; mallas[id] = Malla(buf(p, n * 12, 0), buf(no, n * 12, 0), buf(u, n * 8, 0), cc, ib) }; pon("nGeo", ge)
+    let ge: @convention(block) (Int, Int, JSValue, JSValue, JSValue, JSValue, Int, JSValue) -> Void = { [unowned self] id, n, p, no, u, c, cs, i in
+      let cc: MTLBuffer
+      if cs == 3, let (src, bytes) = self.bytes(c), n > 0 {
+        guard let b = dev.makeBuffer(length: n * 16, options: .storageModeShared) else { return }
+        Turnos.pinta(b, src, bytes: bytes, cantidad: n)
+        cc = b
+      } else if cs == 4 {
+        cc = buf(c, n * 16, 1)
+      } else {
+        cc = rellenos.dame(dev, n * 16, blanco: true)
+      }
+      var ib: MTLBuffer?
+      if let (s, l) = bytes(i) { ib = dev.makeBuffer(bytes: s, length: l) }
+      mallas[id] = Malla(buf(p, n * 12, 0), buf(no, n * 12, 0), buf(u, n * 8, 0), cc, ib)
+    }
+    pon("nGeo", ge)
     directos()
     let te: @convention(block) (Int, Int) -> Void = { [unowned self] id, srgb in if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb == 1); return }; guard let l = Lienzo.de(id), let d = l.g.data else { return }; let f: MTLPixelFormat = srgb == 1 ? .rgba8Unorm_srgb : .rgba8Unorm; var t = tex[id]; if t == nil || t!.width != l.w || t!.height != l.h { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: l.w, height: l.h, mipmapped: true); t = dev.makeTexture(descriptor: q); tex[id] = t }
       let dl = srgb == 1 ? Lienzo.enLineal(d, l.w, l.h, l.g.bytesPerRow) : nil; if let q = dl { q.withUnsafeBytes { t!.replace(region: MTLRegionMake2D(0, 0, l.w, l.h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: l.g.bytesPerRow) } } else { t!.replace(region: MTLRegionMake2D(0, 0, l.w, l.h), mipmapLevel: 0, withBytes: d, bytesPerRow: l.g.bytesPerRow) }; if t!.mipmapLevelCount > 1, let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() { e.generateMipmaps(for: t!); e.endEncoding(); b.commit() }; if Lienzo.archivos[id] != nil { Lienzo.todos[id] = nil } }; pon("nTex", te)

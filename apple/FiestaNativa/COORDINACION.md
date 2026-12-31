@@ -128,6 +128,10 @@ En la primera visita a Sensō-ji, el simulador registró cuadros de 433 y 299 ms
 
 Para la misma entrega que #1086. El motor de tvOS reaprovecha las copias de posición, luces y texturas de cada objeto. Conserva la comparación de materiales, los datos móviles y el reemplazo al cambiar de tamaño. Prueba con 64 objetos durante 480 cuadros en las listas fija y temporal. Después de la primera reserva, los bloques de datos de las copias pasaron de 11 375 000 a 42 336 bytes acumulados. Coincidió la huella de todos los datos comparados antes y después. Las capturas muestran los contadores locales. Falta medir en el aparato. Exportación BIEN con 228 guiones, horno 64cfaa9e50.
 
+### PR #1088 · Apple TV · Evitar reservas de color repetidas al mover la escena
+
+Sobre #1087, para el mismo envío de Apple TV. Se escriben los colores RGB directamente en el búfer de la malla, con cuatro ranuras para colores que cambian. Los objetos sin un atributo comparten el relleno inmutable correspondiente. Se evita crear primero un búfer blanco para después descartarlo. El test de Swift comprueba el color, la separación entre cuadros y los tamaños. Exportación BIEN con 228 guiones y horno 64cfaa9e50. Capturas de las rutas de código. Pendientes el test en macOS, la simulación y la comprobación física.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

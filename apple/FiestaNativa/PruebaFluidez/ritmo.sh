@@ -121,6 +121,36 @@ for i in 0..<600 {
 precondition(dev.pedidos == 9)
 let noCabe = [UInt8](repeating: 0, count: 5000).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, 5000, envio: 12001) }
 precondition(noCabe == nil)
+let gpu = MTLDevice(), rgb = Turnos(), fondos = Rellenos()
+let blancoBase = fondos.dame(gpu, 100, blanco: true)
+let negroBase = fondos.dame(gpu, 100, blanco: false)
+for i in 0..<12000 {
+  let claro = i % 2 == 0
+  let fondo = fondos.dame(gpu, 4 + (i % 64) * 4, blanco: claro)
+  precondition(fondo === (claro ? blancoBase : negroBase))
+  let f = fondo.contents().assumingMemoryBound(to: Float.self)
+  precondition(f[i % 64] == (claro ? 1 : 0))
+}
+precondition(gpu.pedidos == 2)
+var pendientes: [MTLBuffer] = []
+for i in 0..<12000 {
+  let r = Float(i)
+  let valores: [Float] = [r, 0.125, 0.5, 0, 1, r]
+  let b = valores.withUnsafeBytes { rgb.rgb(gpu, $0.baseAddress!, bytes: $0.count, cantidad: 3, envio: UInt64(i)) }!
+  let q = b.contents().assumingMemoryBound(to: SIMD4<Float>.self)
+  precondition(q[0] == SIMD4(r, 0.125, 0.5, 1))
+  precondition(q[1] == SIMD4(0, 1, r, 1) && q[2] == SIMD4(repeating: 1))
+  for (j, anterior) in pendientes.reversed().enumerated() {
+    precondition(b !== anterior && anterior.contents().load(as: Float.self) == Float(i-j-1))
+  }
+  pendientes.append(b)
+  if pendientes.count > 3 { pendientes.removeFirst() }
+}
+precondition(gpu.pedidos == 6)
+let ancho = fondos.dame(gpu, 2048, blanco: true)
+precondition(blancoBase !== ancho && ancho.length == 2048 && negroBase === fondos.dame(gpu, 128, blanco: false))
+precondition(blancoBase.contents().load(as: Float.self) == 1)
+print("12.000 actualizaciones RGB en cuatro reservas, tres imágenes anteriores intactas y 12.000 usos de dos rellenos.")
 let libre: UInt64 = 512 * 1024 * 1024
 let casos: [(Double, Double, UInt64, Bool)] = [(800.0,700.0,libre,true),(810,700,libre,false),(821,700,libre,false),
                                (821,700,libre,true),(869,700,libre,true),(869,700,1,true),(680,700,libre,false),
