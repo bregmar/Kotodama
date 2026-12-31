@@ -28,7 +28,7 @@ const prueba=Function('paso','nueva',`
   return play().then(()=>{if(!salida||JSON.stringify(siguiente)!==estado)throw Error('Salida no aislada en '+paso);});
 `);
 (async()=>{
-  for(const paso of ['espera400','intro','entrada','orden','ronda','turno','cruce','salto','templo','espera420','minijuego','recta'])
+  for(const paso of ['espera400','intro','entrada','orden','ronda','turno','cruce','salto','templo','espera150','minijuego','recta'])
     for(const nueva of [true,false])await prueba(paso,nueva);
   console.log('24 salidas seguras durante la partida y al cambiar de sesión.');
 })().catch(e=>{console.error(e);process.exitCode=1});
