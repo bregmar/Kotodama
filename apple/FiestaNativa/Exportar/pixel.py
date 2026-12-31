@@ -179,7 +179,7 @@ v('fiesta-album.js', ("      for(let u=0;u<2;u++){\n        const asiento=duo[u]
         s.who=null;G.FZ_FINAL?.snd?.taiko?.(0,.42);
         const EN=window.KFJ&&KFJ.en,v=await G.FZ_APUESTA({duo,signos:signos.map((n,k)=>({n:EN?['Tide','Ember','Leaf'][k]:n,svg:'<svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#fff" d="'+simbolos[k]+'"/></svg>'})),
           humano:j=>A.human(j),fichas:()=>99,nombre:j=>s.pl[j].name,cara:j=>G.FZK.pjCut(s.pl[j].c.pj),col:j=>G.FZK.COLS[j],compu:async j=>opciones[duo.indexOf(j)]+1});
-        if(!enJuego())return;
+        if(!v||!enJuego())return;
         v.forEach((x,k)=>{opciones[k]=x-1;});
       }
       for(let u=0;u<2&&!juntos;u++){

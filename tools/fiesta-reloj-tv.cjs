@@ -38,5 +38,29 @@ avanza(40);assert.equal(ov.children.length,0);
   avanza(190);assert.equal(ov.children.length,0);`);
   const [a,b]=await ctx.promesa;
   assert.equal(a,3);assert([1,2,3].includes(b));
+  // La navegación puede quitar el diálogo antes de votar o durante los 900 ms de cierre.
+  async function cancelada(p) {
+    const r=await Promise.race([p,new Promise(r=>setImmediate(()=>r('pendiente')))]);
+    assert.equal(r,null,'la apuesta interrumpida debe devolver el control');
+  }
+  usar(`var permanentes=TMO.length`); // El sondeo de mandos sigue activo.
+  for(let i=0;i<25;i++){
+    usar(`partida();avanza(7);document.querySelector('.ap-ov').remove();avanza(1)`);
+    await cancelada(ctx.promesa);
+    usar(`partida();avanza(6);G.FZ_APUESTA.prueba();ov.innerHTML='';avanza(12)`);
+    await cancelada(ctx.promesa);
+    usar(`partida();var vieja=promesa, botonViejo=document.querySelector('.c0 .ap-L');partida();
+      botonViejo.onclick();avanza(195)`);
+    await cancelada(ctx.vieja);
+    assert.equal((await ctx.promesa).join(','),'0,0');
+    usar(`assert.equal(ov.children.length,0);assert.equal(TMO.length,permanentes)`);
+  }
+  usar(`var intentos=0;
+    promesa=G.FZ_APUESTA({duo:[0,1],humano:()=>false,compu:async()=>{intentos++;return 5},
+      col:()=>"#e64",fichas:()=>20,cara:()=>'',nombre:()=>''});
+    ov.remove();avanza(24);assert.equal(intentos,0);`);
+  await cancelada(ctx.promesa);
+  usar(`partida()`);await cancelada(ctx.promesa);
+  console.log('BIEN · 75 interrupciones, una CPU cancelada y cierre de partida sin dejar respuestas pendientes.');
   console.log('BIEN · Pausa, dos mandos, mando compartido, voto y apuesta sin gasto al agotarse.');
 })().catch(e=>{console.error(e);process.exitCode=1});
