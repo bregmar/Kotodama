@@ -49,14 +49,19 @@ final class Motor {
     precondition(!JSObjectHasProperty(c, JSContextGetGlobalObject(c), s), "función nativa repetida: \(n)")
   }
   func pon<T>(_ n: String, _ b: T) { verificaPuente(n); js.setObject(b, forKeyedSubscript: n as NSString) }
+  // Cambia sólo al enviar una imagen, nunca al omitirla ni en los pasos
+  // intermedios del simulador. Las fotos usan su propia memoria y son síncronas.
+  var envio: UInt64 = 0
   /// Tres cuadros en vuelo y el que se prepara antes de pedir turno a Metal.
   /// Las cuatro ranuras crecen por separado cuando varía el número de instancias.
   final class Turnos {
     private var b: [MTLBuffer?] = [nil, nil, nil, nil]
-    private var siguiente = 0
-    func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int) -> MTLBuffer? {
-      let i = siguiente
-      siguiente = (i + 1) % b.count
+    private var i = 0, preparado: UInt64?
+    func pon(_ d: MTLDevice, _ p: UnsafeRawPointer, _ n: Int, envio: UInt64) -> MTLBuffer? {
+      // Sin envío, el siguiente intento puede actualizar sólo la ranura
+      // en preparación. Las otras tres pueden seguir en uso, incluso si
+      // el mismo atributo cambió muchas veces antes de presentar el cuadro.
+      if preparado != envio { i = (i + 1) % b.count; preparado = envio }
       if (b[i]?.length ?? 0) < max(16, n) {
         b[i] = d.makeBuffer(length: max(16, n), options: .storageModeShared)
       }
@@ -100,7 +105,7 @@ final class Motor {
       var mb = anterior?.0, cb = anterior?.1
       if let (p, l) = Motor.dato(c, a[2]) {
         let t = m.turnos[id] ?? { let t = Turnos(); m.turnos[id] = t; return t }()
-        mb = l >= k * 64 ? t.pon(m.dev, p, min(l, max(1, k) * 64)) : nil
+        mb = l >= k * 64 ? t.pon(m.dev, p, min(l, max(1, k) * 64), envio: m.envio) : nil
       }
       guard let matrices = mb, matrices.length >= k * 64 else {
         m.copias[id] = nil
@@ -132,8 +137,8 @@ final class Motor {
         guard k > 0 else { return JSValueMakeUndefined(c) }
         var o = [SIMD4<Float>](repeating: SIMD4(repeating: 1), count: k)
         for i in 0..<k { o[i] = SIMD4(f[i * 3], f[i * 3 + 1], f[i * 3 + 2], 1) }
-        if let x = o.withUnsafeBytes({ t.pon(m.dev, $0.baseAddress!, $0.count) }) { g.c = x }
-      } else if let x = t.pon(m.dev, p, l) {
+        if let x = o.withUnsafeBytes({ t.pon(m.dev, $0.baseAddress!, $0.count, envio: m.envio) }) { g.c = x }
+      } else if let x = t.pon(m.dev, p, l, envio: m.envio) {
         switch w { case 0: g.p = x; case 1: g.n = x; case 2: g.u = x; default: g.c = x }
       }
       return JSValueMakeUndefined(c)

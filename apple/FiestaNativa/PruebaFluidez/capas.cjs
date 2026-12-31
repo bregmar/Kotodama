@@ -34,6 +34,19 @@ for(const cls of ['fz-mtov','fz-mpov','kc-vs','fq-ov','ru-ov']){
   capa.remove(); frame();assert.equal(h.pedidos,a+6);
   console.log(cls,'0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos');
 }
+// Un fondo omitido por Metal se vuelve a pedir aunque aparezca una ruleta.
+// Mientras tanto, los botones y las reglas siguen recibiendo pulsos.
+{
+  const o=h.document.createElement('div');
+  o.className='ru-ov';h.document.body.appendChild(o);
+  S.tapado=o; S.r._tvFondo=true;frame();h.AHORA+=450;frame();
+  const a=h.pedidos,inicio=h.AHORA;
+  for(let i=0;i<60;i++){h.MED[4]=1;frame();assert.equal(h.MED[4],0)}
+  assert.equal(h.pedidos,a+60);
+  assert(Math.abs(h.AHORA-inicio-1000)<1e-5);
+  frame();assert.equal(h.pedidos,a+60);
+  o.remove();frame();
+}
 S.tapado=null; // El dueño de la Ruleta del Destino libera su referencia al salir.
 for(let i=0;i<100;i++){
   const o=h.document.createElement('div');

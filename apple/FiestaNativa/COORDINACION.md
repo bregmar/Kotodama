@@ -82,6 +82,8 @@ La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cance
 
 ### PR #1078 · Apple TV · Aligerar la entrada de la Ruleta del Destino y medir la espera de Metal
 
+El simulador atribuyó a la espera por un turno de Metal 539 y 577 ms de los peores cuadros de la Ruleta del Destino. Con tres envíos pendientes se conserva la última imagen sin bloquear la lectura del mando. Las ranuras de mallas sólo avanzan si se envía el cuadro, el motor reintenta el fondo y los intervalos repetidos descuentan de la fluidez. Pasó la exportación de 226 guiones y el ensayo local de reintentos. Se agregan comprobaciones Swift de saturación, protección de las tres imágenes anteriores y recuperación. Pendientes las mediciones posteriores y la prueba en el dispositivo.
+
 Después del envío 11.1, el simulador midió una espera gráfica máxima de 293 y 534 ms. La ruleta ya puede usar la imagen existente del tablero mientras entra. Se conserva el primer dibujo, la salida, las fotos y el redimensionado. El registro distingue una espera por el turno de GPU de una espera por la superficie de pantalla. En el ensayo a 60 Hz, las solicitudes de fondo en tres tramos de 60 cuadros pasaron de 60/24/60 a 0/0/60. Pasaron la exportación de 226 guiones y 39 bloques de 23 personajes. Las capturas corresponden a los contadores del motor. Pendientes la comparación en simulador y el aparato físico. Esta revisión es posterior a TestFlight 11.1.
 
 ## Lo que hay que saber primero

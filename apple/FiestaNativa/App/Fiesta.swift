@@ -31,6 +31,8 @@ final class Bitacora { // se lee desde la Mac con devicectl
 /// 0 completa · 1 sombras cada dos cuadros · 2 además la escena al 85 % · 3 escena al 70 %, sombras cada tres y sin desenfoque de fondo.
 final class Calidad { var nivel = 0, fija = false, piso = 0; private var n = 0, tarde = 0, sg = 0.0, ng = 0, sj = 0.0, mal = 0, bien = 0, subio = -1e9; var extra = 0.0
   var escala: Double { Ajustes.ya.escala.map { min(1, max(0.3, $0)) } ?? [1, 1, 0.85, 0.7][nivel] }; var sombras: Int { [1, 2, 2, 3][nivel] }; var fondo: Bool { nivel < 3 && Ajustes.ya.efectos != false }
+  // Un cuadro repetido tampoco cuenta como margen para subir resolución.
+  func repetida() { bien = 0; tarde += 1 }
   func grafica(_ s: Double) { sg += s + extra; ng += 1 }
   private var objetivoReducido = false
   /// Cambiar el objetivo invalida la ventana anterior. Una carga no es juego lento.
@@ -81,9 +83,32 @@ final class Cadencia {
   }
 }
 
+/// El juego y Core Animation no tienen que esperar a que Metal acabe las tres
+/// imágenes pendientes. Un turno corresponde a un único envío de la cola.
+/// La señal llega de Metal. Las medidas sólo las modifica el hilo principal.
+final class TurnosMetal {
+  private let huecos = DispatchSemaphore(value: 3)
+  private(set) var repetidas = 0
+  private var inicio = 0.0
+  func pide(_ ahora: Double) -> Bool {
+    guard huecos.wait(timeout: .now()) == .success else {
+      if repetidas == 0 { inicio = ahora }
+      repetidas += 1
+      return false
+    }
+    return true
+  }
+  func suelta() { huecos.signal() }
+  func corta(_ ahora: Double) -> Double {
+    guard repetidas > 0 else { return 0 }
+    repetidas = 0
+    return max(0, ahora - inicio)
+  }
+}
+
 /// El dibujante: una capa Metal que la página coloca donde va su lienzo 3D.
 final class Pintor: NSObject {
-  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int = { _ = Ajustes.lee(); let k = Ajustes.ya.muestras ?? 4; return [1, 2, 4].contains(k) ? k : 4 }(), aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, sem = DispatchSemaphore(value: 3)
+  let dev = MTLCreateSystemDefaultDevice()!, cola: MTLCommandQueue, lib: MTLLibrary, muestras: Int = { _ = Ajustes.lee(); let k = Ajustes.ya.muestras ?? 4; return [1, 2, 4].contains(k) ? k : 4 }(), aca: Acabado, sViva: MTLTexture, prof, profNo, profNada: MTLDepthStencilState, turnos = TurnosMetal()
   let calidad = Calidad(); var motor: Motor?, reloj: CADisplayLink?, antes = 0.0, n = 0, peor = 0.0, desde = 0.0, gpu = 0.0, primero = true, rapido = 1
   override init() { cola = dev.makeCommandQueue()!; lib = dev.makeDefaultLibrary()!; aca = try! Acabado(dev, lib); let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2048, height: 2048, mipmapped: false); q.usage = [.renderTarget, .shaderRead]; q.storageMode = .private; sViva = dev.makeTexture(descriptor: q)!
     let z = MTLDepthStencilDescriptor(); z.depthCompareFunction = .lessEqual; z.isDepthWriteEnabled = true; prof = dev.makeDepthStencilState(descriptor: z)!; z.isDepthWriteEnabled = false; profNo = dev.makeDepthStencilState(descriptor: z)!; z.depthCompareFunction = .always; profNada = dev.makeDepthStencilState(descriptor: z)!; super.init() }
@@ -97,11 +122,11 @@ final class Pintor: NSObject {
   var sacadas: [(CALayer, CALayer, Int, CGPoint)] = []
   func interfaz(_ m: Motor) { let L = m.pagina.lienzo, ver = Ajustes.ya.interfaz != false; if ver == !L.isHidden { return }
     if ver { for (c, p, i, q) in sacadas { c.removeFromSuperlayer(); c.position = q; p.insertSublayer(c, at: UInt32(i)) }; sacadas = [] } else if let v = L.superlayer { for s in sups.values { let c = s.capa; guard let p = c.superlayer else { continue }; sacadas.append((c, p, p.sublayers?.firstIndex(of: c) ?? 0, c.position)); let o = p.convert(c.position, to: v); c.removeFromSuperlayer(); c.position = o; v.addSublayer(c) } }; L.isHidden = !ver }
-  func pausa(_ si: Bool) { Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
+  func pausa(_ si: Bool) { _ = turnos.corta(CACurrentMediaTime()); Bitacora.di(si ? "a segundo plano" : "de vuelta"); reloj?.isPaused = si; motor?.mandos?.renueva(); costoGPU = 0; antes = 0; peor = 0; n = 0 }
   /// Hora fija a la que la tele enseña cada cuadro: el juego avanza con ella aunque el trabajo tarde unas veces más y otras menos.
   private var costoGPU = 0.0
   var meta = 0.0, metaAntes = 0.0, periodo = 1 / 60.0; let cadencia = Cadencia()
-  @objc func cuadro() { if let l = reloj { periodo = max(1 / 120, l.targetTimestamp - l.timestamp); meta = l.targetTimestamp }; guard motor != nil else { return }; let ini = CACurrentMediaTime(), previo = antes, media = cadencia.media; pasoDe(); let R = Ritmo.uno, fin = CACurrentMediaTime(); if rapido <= 1, cadencia.mira(max(fin - ini, costoGPU), ini - previo, pantalla: R.pant) { reloj?.preferredFrameRateRange = cadencia.media ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) : CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) }; if previo > 0 { R.ya[11] = max(0, fin - ini - R.ya[1] - R.ya[12]); R.cierra(fin, ini - previo, media: media) } }
+  @objc func cuadro() { if let l = reloj { periodo = max(1 / 120, l.targetTimestamp - l.timestamp); meta = l.targetTimestamp }; guard motor != nil else { return }; let ini = CACurrentMediaTime(), previo = antes, media = cadencia.media; pasoDe(); let R = Ritmo.uno, fin = CACurrentMediaTime(); defer { R.repetida = false }; if rapido <= 1, cadencia.mira(max(fin - ini, costoGPU), ini - previo, pantalla: R.pant) { reloj?.preferredFrameRateRange = cadencia.media ? CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30) : CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60) }; if previo > 0 { R.ya[11] = max(0, fin - ini - R.ya[1] - R.ya[12]); R.cierra(fin, ini - previo, media: media) } }
   func pasoDe() { autoreleasepool { guard let m = motor else { return }; let ya = CACurrentMediaTime(), dt = antes > 0 && meta > metaAntes ? min(meta - metaAntes, 3) : 1 / 60.0; metaAntes = meta; if antes > 0 { peor = max(peor, ya - antes) } else { desde = ya }; antes = ya; n += 1
     if ya - desde > 5 {
       if rapido <= 1 { Bitacora.di("intervalos " + Ritmo.uno.cortes()) }
@@ -111,19 +136,36 @@ final class Pintor: NSObject {
     if rapido > 1 { for _ in 1..<rapido { m.adelanta(1 / 30.0) } }
     #endif
     if Ajustes.lee() { interfaz(m) }
-    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }; if P.isEmpty { costoGPU = 0; return }
-    let e0 = CACurrentMediaTime()
-    sem.wait()
-    registraEspera("turno", desde: e0)
-    guard let b = cola.makeCommandBuffer() else { sem.signal(); return }; let (ub, hb) = m.memoria(T)
+    let T = m.avanza(rapido > 1 ? 1 / 30.0 : dt); if rapido <= 1 { calidad.cuadro(dt, m.ultimo, ya, media: cadencia.media, carga: Ritmo.uno.pant == 7) }; if m.pagina.pinto || ya - m.pagina.tapado.visto > 0.25 { m.pagina.pinto = false; m.pagina.tapado.mira(m.pagina.lienzo, CGRect(x: 0, y: 0, width: 1280, height: 720)) }; for i in sups.keys where m.pagina.capas3D[i] == nil { sups[i] = nil }; let P = Dictionary(grouping: T, by: { $0.nodo }).filter { sups[$0.key]?.capa.superlayer != nil && sups[$0.key]!.capa.drawableSize.width > 8 && !Tapado.oculta(sups[$0.key]!.capa) }; if P.isEmpty { costoGPU = 0; finRepeticion(ya); return }
+    // avanza ya atendió los mandos, audio, reloj y controles 2D. Si la GPU
+    // está llena, no tocar la terna de uniformes, huesos ni superficies.
+    guard turnos.pide(ya) else {
+      m.med[4] = 1
+      Ritmo.uno.repetida = true
+      costoGPU = max(costoGPU, periodo * 2)
+      calidad.repetida()
+      return
+    }
+    finRepeticion(ya)
+    guard let b = cola.makeCommandBuffer() else { turnos.suelta(); m.med[4] = 1; Ritmo.uno.repetida = true; return }
+    let (ub, hb) = m.memoria(T)
     for (i, L) in P { let s = sups[i]!, z = L[0].z; s.capa.isOpaque = z[59] > 0.99 || z[17] > 0
       let e1 = CACurrentMediaTime()
       let drawable = s.capa.nextDrawable()
       registraEspera("pantalla", desde: e1)
-      guard let d = drawable else { continue }
+      guard let d = drawable else { m.med[4] = 1; Ritmo.uno.repetida = true; continue }
       let q = d.texture.width > 1000 ? calidad.escala : 1; s.aca.talla(Int(Double(d.texture.width) * q), Int(Double(d.texture.height) * q), muestras); m.dibuja(b, s.aca, L, d.texture, ub, hb); b.present(d) }
-    b.addCompletedHandler { [weak self] c in self?.sem.signal(); let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.costoGPU = g; self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
-  /// Distinguir la espera de la GPU de la del compositor de tvOS, incluso
+    m.envio &+= 1
+    b.addCompletedHandler { [weak self, turnos = self.turnos] c in turnos.suelta(); let g = c.gpuEndTime - c.gpuStartTime; if Ajustes.ya.medir == true { Medidor.uno.suma("efectos", g) }; DispatchQueue.main.async { self?.gpu = max(self?.gpu ?? 0, g); self?.costoGPU = g; self?.calidad.grafica(g) } }; b.commit(); if primero { primero = false; Bitacora.di(String(format: "primera escena a los %.1f s de abrir; %@", CACurrentMediaTime() - arranque, dev.name)) } } }
+  private func finRepeticion(_ ahora: Double) {
+    let n = turnos.repetidas
+    guard n > 0 else { return }
+    let dt = turnos.corta(ahora)
+    if dt >= 0.050 {
+      Bitacora.di("tirón imagen conservada ms=\(Int(dt * 1000)) repetidas=\(n) pantalla=\(Ritmo.uno.pant)")
+    }
+  }
+  /// Medir por separado la espera del compositor de tvOS, incluso
   /// cuando no llega una superficie. Evitar un mensaje por cuadro normal.
   private func registraEspera(_ motivo: String, desde inicio: Double) {
     let dt = CACurrentMediaTime() - inicio
