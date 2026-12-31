@@ -23,6 +23,7 @@ node apple/FiestaNativa/PruebaFluidez/metal-viajes.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/metal-escenas.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/filas.cjs
 node apple/FiestaNativa/PruebaFluidez/naves.cjs "$T/juego"
+node apple/FiestaNativa/PruebaFluidez/pilotaje.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/arcade35.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/eco-bronce.cjs "$T/juego"
 node apple/FiestaNativa/PruebaFluidez/actores-arcade.cjs "$T/juego"

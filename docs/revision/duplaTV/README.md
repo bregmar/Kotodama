@@ -3,7 +3,7 @@
 
 [Ver la guía con las 36 fotos en PDF](Arcade36.pdf)
 
-Para moverte, usa la palanca o la cruceta. Usa el botón de acción que muestra el juego para tu mando. Estas capturas proceden de partidas simuladas con la exportación de Apple TV en Chromium. Los consejos son sugerencias de juego.
+Abre Minijuegos para repetir los que hayas descubierto en la ruleta. Tras terminar Shibuya, puedes activar Arcade al elegir las rondas de otros tableros. Usa el botón de acción que muestra el juego para tu mando. Estas capturas proceden de partidas simuladas con la exportación de Apple TV en Chromium. Los consejos son sugerencias de juego.
 
 ## Palas y naves
 
@@ -27,15 +27,19 @@ Mueve la pala por tu borde. Si entra la bola, pierdes un punto y lo gana quien l
 
 ### 4. Escuadrón luciérnaga
 
-Pilota con la palanca y mantén pulsado para disparar. La nave apunta sola. Cada acierto da dos puntos. La estrella concede seis segundos de disparo triple.
+![Escuadrón luciérnaga](../vueloTV/despues.png)
 
-*Permite concentrarse en esquivar aunque sea tu primera partida.*
+Gira a izquierda o derecha. Mantén Motor para acelerar y Tiro para disparar, juntos o por separado. Impacto +2. La estrella da seis segundos de tiro triple.
+
+*Pulsa R, RB o R1 en la guía para cambiar solo tu nave al modo fácil. Mueve con la palanca y la nave apunta sola.*
 
 ### 5. Cantera de estrellas
 
-Muévete y mantén pulsado para romper rocas. Cada una da un punto y el cometa dorado da cinco. Si una roca te toca, pierdes uno.
+![Cantera de estrellas](../vueloTV/astros.png)
 
-*Los fragmentos cambian la ruta y el cometa tienta a correr riesgos.*
+Gira con la palanca, mantén Motor para avanzar y Tiro para disparar. Cada roca da un punto y el cometa dorado da cinco. Si chocas, pierdes uno.
+
+*Suelta el motor antes de girar entre fragmentos. En modo fácil, mueve con la palanca y deja que la nave apunte sola.*
 
 ## Patio y tesoros
 

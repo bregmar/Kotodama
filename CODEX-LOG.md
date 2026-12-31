@@ -1,5 +1,13 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1103](https://github.com/bregmar/Kotodama/pull/1103) · Apple TV · Girar, acelerar y disparar con las naves de Shibuya
+
+Escuadrón luciérnaga y Cantera de estrellas comparten el pilotaje clásico. La palanca o la cruceta giran a izquierda y derecha. Mantener Motor da empuje con inercia y Tiro permite disparar incluso sin blanco. Se pueden mantener ambos. La puntería solo ayuda en un ángulo frontal menor a ocho grados. La CPU pilota con las mismas condiciones de movimiento.
+
+Cada marcador muestra los botones según el mando. Antes de empezar, el botón superior derecho permite a ese jugador alternar entre clásico y fácil, también antes de practicar. El mando Siri conserva el pilotaje sencillo. La guía ilustrada de los 36 juegos está actualizada.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones, 17 640 cuadros de prueba de naves y 72 partidas de pilotaje. Otras 320 simulaciones de CPU con dos y cuatro jugadores terminaron con puntuación positiva para al menos una nave. Capturas del salón exportado en Chromium con mandos simulados. Falta comprobar la sensación del giro, las etiquetas remapeadas y la respuesta en el Apple TV físico.
+
 ## 2026-12-31 · [PR #1102](https://github.com/bregmar/Kotodama/pull/1102) · Apple TV · Reunir los minijuegos y descubrir el ganador de la ruleta
 
 Entrada única a Minijuegos para 92 pruebas y 36 de Arcade. La colección empieza vacía y se comparte en el Apple TV, sin reconstruir partidas antiguas ni borrar las estampas de la familia. Al completar Shibuya se puede incluir Arcade en otros tableros desde la selección de rondas.

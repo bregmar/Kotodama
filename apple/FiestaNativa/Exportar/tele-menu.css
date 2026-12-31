@@ -414,3 +414,7 @@
 #kmdmap .kt-pines{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #kmdmap .kt-pines canvas{position:absolute;inset:0;width:100%;height:100%}
 #kmdmap .kt-retrato{position:absolute;object-fit:cover;object-position:50% 28%;border-radius:50%}
+/* Los avisos de pilotaje quedan en su marcador, fuera del campo. */
+.kfj-tv .fxa-ficha:has(.kt-piloto:not([hidden])){flex-wrap:wrap;row-gap:3px}
+.kfj-tv .kt-piloto{flex-basis:100%;font-size:18px;color:#ffe29c;font-weight:800;line-height:1.2;text-align:center;white-space:pre}
+.kfj-tv .kt-piloto[hidden]{display:none}

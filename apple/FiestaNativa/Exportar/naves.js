@@ -238,7 +238,7 @@ function pintaNaves(g,A,estrella){
     }
     c.save();c.translate(Math.round(x*2)/2,Math.round(y*2)/2);
     c.rotate(Math.PI/2+(q.ang||0));
-    const largo=quieto?4:Math.round(3+Math.sin(t*31+q.i)+Math.min(1,Math.hypot(q.dx,q.dy))*4);
+    const largo=quieto?4:Math.round(3+Math.sin(t*31+q.i)+(q.motor?6:0));
     for(const s of [-1,1]){
       const d=s*(mina?5:3.5);
       r(d-1.5,6,3,largo,color+'83');r(d-1,6,2,largo-1,color);r(d-.5,6,1,largo*.65,blanco);

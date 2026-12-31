@@ -220,6 +220,14 @@ Se eligen hasta cinco tarjetas distintas entre las compatibles. Si hay suficient
 
 Exportar/revisa.sh terminó en BIEN con 228 guiones. En 50 000 giros las cinco posiciones ganaron entre 9843 y 10 102 veces. Probados apertura del álbum, interruptor, mezcla de equipos y cobro único. Capturas en Chromium de las pantallas exportadas con datos de prueba. Pendiente verificar en el aparato que la familia encuentra los juegos tras reiniciar.
 
+### PR #1103 · Apple TV · Girar, acelerar y disparar con las naves de Shibuya
+
+Escuadrón luciérnaga y Cantera de estrellas comparten el pilotaje clásico. La palanca o la cruceta giran a izquierda y derecha. Mantener Motor da empuje con inercia y Tiro permite disparar incluso sin blanco. Se pueden mantener ambos. La puntería solo ayuda en un ángulo frontal menor a ocho grados. La CPU pilota con las mismas condiciones de movimiento.
+
+Cada marcador muestra los botones según el mando. Antes de empezar, el botón superior derecho permite a ese jugador alternar entre clásico y fácil, también antes de practicar. El mando Siri conserva el pilotaje sencillo. La guía ilustrada de los 36 juegos está actualizada.
+
+Exportar/revisa.sh terminó en BIEN con 228 guiones, 17 640 cuadros de prueba de naves y 72 partidas de pilotaje. Otras 320 simulaciones de CPU con dos y cuatro jugadores terminaron con puntuación positiva para al menos una nave. Capturas del salón exportado en Chromium con mandos simulados. Falta comprobar la sensación del giro, las etiquetas remapeadas y la respuesta en el Apple TV físico.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
