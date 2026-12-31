@@ -2,7 +2,7 @@
 
 Actualizado el 2026-12-31 (integración web v490, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
 
-## Integración #1059
+## Integración #1060
 
 Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #1058 y las novedades de la web hasta v489. No iniciar un segundo envío de esta tanda. Comprobar el último estado en los flujos de Hermes, TestFlight y Grupo antes de publicar de nuevo. El número de la app lo asigna el flujo de envío, no la versión web. Se mantiene Hermes.
 

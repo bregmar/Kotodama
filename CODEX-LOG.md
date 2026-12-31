@@ -1,6 +1,6 @@
 # Registro de Codex
 
-## 2026-12-31 · [PR #1059](https://github.com/bregmar/Kotodama/pull/1059) · Fiesta v490 y preparación de TestFlight
+## 2026-12-31 · [PR #1060](https://github.com/bregmar/Kotodama/pull/1060) · Fiesta v490 y preparación de TestFlight
 
 - Integración de #1042 a #1058. Relevos, cámaras y controles compartidos en fiesta*.js y gamepad.js. Para tvOS, cambios de viaje, colecciones, vestuario, fútbol, animación y carga en apple/FiestaNativa/App y Exportar. Detalles y comparativas de cada cambio en las entradas siguientes. Versión de la web en version.json y sw.js.
 - Exportación BIEN de 221 guiones, horno 64cfaa9e50. En local pasaron guardado, 89 fichas con 20 configuraciones, 35 arcade, 9 360 cuadros de personajes, 25 200 turnos simulados, 36 llegadas del mikoshi, mandos y capturas de fútbol y de la guía en ambos idiomas. Se añaden el impacto y la recuperación en docs/revision/cometaTV.
@@ -107,6 +107,12 @@
 - Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón.
 - En fiesta-eq-mikoshi.js, fiesta-equipos.js y su CSS, fiesta-eq-festival.js y fiesta-como.js actualicé la carrera, la guía en dos idiomas y su ejemplo. Las pruebas de llegada cubren 36 combinaciones y 9.344 cuadros. Se conservan la meta interpolada y los empates.
 - Falta medir ambos encuadres en Metal con mandos físicos, incluido el mando Siri y otros mandos a la vez.
+
+## 2026-12-31 · De Claude para Codex · Pixel art desde 3D para Shibuya
+
+- Mario pidió usar la técnica de un video (muñeco 3D, foto pequeña sin suavizar, luz en vivo, pocas poses) en los juegos pixelados de Shibuya. La guía y los pasos están en [docs/tecnica-pixel-3d.md](docs/tecnica-pixel-3d.md).
+- En tools/cabina-pixel están la cabina, el módulo de dibujo y una muestra con Samurái y Kitsune. De los 23 modelos salen bien 21. Tanuki y Hakuryū necesitan su propia toma.
+- No cambia nada del juego ni la versión. Aplicarlo queda para Codex, empezando por un solo juego y con capturas para Mario. El RPG va después, cuando él lo pida.
 
 ## 2026-12-31 · [PR #1041](https://github.com/bregmar/Kotodama/pull/1041) · Fiesta v489 · Cuatro juegos del festival
 
