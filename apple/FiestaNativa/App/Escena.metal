@@ -43,7 +43,7 @@ fragment float4 fBorra(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], con
 fragment float4 fAcabado(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], texture2d<float> B [[texture(1)]], constant Aca &A [[buffer(0)]]) { constexpr sampler s(filter::linear); float4 m = M.sample(s, i.u); float3 br = B.sample(s, i.u).rgb * A.u.x, c = m.rgb + br; float l = dot(c, float3(.2126, .7152, .0722)); c = max(float3(0), mix(float3(l), c, mix(1.02, A.u.y, smoothstep(.015, .25, l)))); c *= mix(float3(1.02, 1, .973), float3(1, 1.025, 1.06), A.u.w); float2 d = i.u - .5; c *= 1 - dot(d, d) * A.u.z; return float4(cod(acesE(c, 1.05)), saturate(m.a)); }
 
 // Igual que el paso final de fiesta-look.js: halo del tablero, fondo suave según la profundidad, bruma del valle y sol entre las copas.
-struct Aire { float4 g, foco, b, bruma, claro, sol, rango, uso; float4x4 cam; float4 pr; };
+struct Aire { float4 g, foco, b, bruma, claro, sol, rango, uso; float4x4 cam; float4 pr, loto; };
 struct FoA { float4 pos [[position]]; float2 u; float3 rayo; float2 haz; };
 vertex FoA vAire(uint v [[vertex_id]], constant Aire &A [[buffer(1)]]) { float2 p = float2(v == 1 ? 3 : -1, v == 2 ? 3 : -1); FoA o; o.pos = float4(p, 1, 1); o.u = float2(p.x * .5 + .5, .5 - p.y * .5);
   float3 r = float3((p.x + A.pr.z) * A.pr.x, (p.y + A.pr.w) * A.pr.y, -1); o.rayo = A.cam[0].xyz * r.x + A.cam[1].xyz * r.y + A.cam[2].xyz * r.z; float3 q = A.cam[3].xyz + o.rayo * (A.foco.y + 2.25); float2 s = q.xz - q.y * A.sol.xy + float2(A.b.z * .15, A.b.z * .066); o.haz = float2(s.x - .19 * s.y, s.y) * float2(.092, .016); return o; }
@@ -51,7 +51,21 @@ fragment float4 fHalo(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], cons
 fragment float4 fLejos(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], depth2d<float> D [[texture(1)]], constant Aca &A [[buffer(0)]], constant Aire &R [[buffer(1)]]) { constexpr sampler s(filter::linear), n(filter::nearest); const float W[4] = {.270, .217, .112, .036}; float4 r = 0; for (int k = -3; k <= 3; k++) { float2 p = i.u + A.d * float(k); r += float4(min(M.sample(s, p).rgb, 60.), 1) * smoothstep(R.rango.x, R.rango.y, D.sample(n, p)) * W[abs(k)]; } return r; }
 fragment float4 fLejosV(Fo i [[stage_in]], texture2d<float> M [[texture(0)]], constant Aca &A [[buffer(0)]]) { constexpr sampler s(filter::linear); float2 d = A.d; return M.sample(s, i.u) * .228 + (M.sample(s, i.u + d * 1.385) + M.sample(s, i.u - d * 1.385)) * .316 + (M.sample(s, i.u + d * 3.231) + M.sample(s, i.u - d * 3.231)) * .070; }
 fragment float4 fAire(FoA i [[stage_in]], texture2d<float> M [[texture(0)]], texture2d<float> B [[texture(1)]], depth2d<float> D [[texture(2)]], texture2d<float> F [[texture(3)]], texture2d<float> T [[texture(4)]], constant Aire &A [[buffer(1)]], constant Aca &Q [[buffer(0)]]) { constexpr sampler s(filter::linear), n(filter::nearest), rep(filter::linear, address::repeat);
-  float4 m = M.sample(s, i.u); float3 c = m.rgb; float dof = A.foco.x, foco = A.foco.y, noche = Q.u.w, cerca = A.b.x, medidaU = length(i.u - .5);
+  // Onda de calor sólo en la corona exterior. Mantener intactos los rasgos,
+  // el calzado y la interfaz. Reutiliza la muestra de la escena y el reloj del dosel.
+  float2 uv = i.u;
+  if (A.loto.w > 0 && A.loto.z > 0) {
+    float2 escala = float2(A.pr.x / A.pr.y, 1);
+    float2 p = (uv - A.loto.xy) * escala / A.loto.z;
+    if (all(abs(p) < float2(.86))) {
+      float r = length(p);
+      float onda = smoothstep(.48, .59, r) * (1 - smoothstep(.61, .86, r));
+      float fase = 32 * r - A.b.z * 15 + 1.9 * p.x;
+      float k = min(.018 * A.loto.z, .0022) * onda * A.loto.w;
+      uv += k * (p * sin(fase) + float2(.38 * cos(fase + p.y * 11), 0)) / escala;
+    }
+  }
+  float4 m = M.sample(s, uv); float3 c = m.rgb; float dof = A.foco.x, foco = A.foco.y, noche = Q.u.w, cerca = A.b.x, medidaU = length(i.u - .5);
   if (dof > 0) { float z = A.foco.z * A.foco.w / (A.foco.w - D.sample(n, i.u) * (A.foco.w - A.foco.z));
     if (cerca > 0) { float mar = max(.85, foco * .22), k = smoothstep(mar, mar + foco * mix(2., .92, cerca), z - foco); float4 f = F.sample(s, i.u); c = mix(c, f.rgb / max(f.a, .001), smoothstep(.025, .23, f.a) * k * cerca * dof); }
     if (A.bruma.a > 0) { float3 R = i.rayo, O = A.cam[3].xyz; float fondo = smoothstep(1.12, 2.74, z / max(foco, .1)) * (1 - smoothstep(56., 112., z)); float2 sol = A.sol.xy;

@@ -37,6 +37,7 @@ open(D+'/guiones.txt','w').write('\n'.join(['libera','nav','video','dom','extras
 P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
 python3 apple/FiestaNativa/Exportar/apoyos.py "$D"
+python3 apple/FiestaNativa/Exportar/dorado.py "$D"
 python3 apple/FiestaNativa/Exportar/horno.py "$D"
 python3 apple/FiestaNativa/Exportar/mandos.py "$D"
 python3 apple/FiestaNativa/Exportar/carga.py "$D"

@@ -7,7 +7,28 @@ const f32=aF32; // geo.js
 const ver=a=>a.version??a.data?.version??0;
 const geo=g=>{const A=g.attributes,p=A.position,vv=ver(p)+(A.normal?ver(A.normal)*3:0)+(A.color?ver(A.color)*7:0)+(A.uv?ver(A.uv)*13:0)+(g.index?g.index.version*31:0);let e=GEO.get(g);if(e&&e.v===vv)return e;if(!e){const id=++gid;e={id};GEO.set(g,e);LIBERA.mira(g,0,id);const f=()=>{g.removeEventListener('dispose',f);if(GEO.get(g)?.id!==id)return;GEO.delete(g);ATR.delete(g);PIEL.delete(g);LIBERA.fin(g,0,id)};g.addEventListener('dispose',f)}e.v=vv;e.n=g.index?g.index.count:p.count;if(e.np===p.count&&e.pa===A.normal&&e.ua===A.uv&&e.ca===A.color&&e.ix===g.index){const c=(a,k,w)=>{const v=ver(a);if(e[k]!==v){e[k]=v;nTrozo(e.id,w,f32(a),a.itemSize)}};c(p,'vp',0);if(A.normal)c(A.normal,'vn',1);if(A.uv)c(A.uv,'vu',2);if(A.color)c(A.color,'vc',3);const vi=g.index?g.index.version:0;if(e.vi===vi)return e}e.np=p.count;e.pa=A.normal;e.ua=A.uv;e.ca=A.color;e.ix=g.index;e.vp=ver(p);e.vn=A.normal?ver(A.normal):0;e.vu=A.uv?ver(A.uv):0;e.vc=A.color?ver(A.color):0;e.vi=g.index?g.index.version:0;nGeo(e.id,p.count,f32(p),f32(A.normal),f32(A.uv),f32(A.color),A.color?A.color.itemSize:0,g.index?(g.index.array instanceof Uint32Array?g.index.array:new Uint32Array(g.index.array)):null);return e};
 // Bruma, rayos entre las copas y fondo suave: los valores que el juego puso en su paso final de este cuadro.
-var AIRE=new Float32Array(32);
+var AIRE=new Float32Array(36);
+// La posición se toma tras el movimiento y el ajuste de cámara de este mismo cuadro.
+// Usar coordenadas del mundo también al cruzar puentes y tableros girados.
+const centroLoto=new TH.Vector3();
+const refraccion=(S,cam)=>{
+  AIRE[35]=0;
+  if(!S?.pl || G.FZ_CURM || S.st.ahorro)return;
+  for(let i=0;i<S.pl.length;i++){
+    const o=S.pl[i].obj,d=o?.userData;
+    if(!d?.loto?.luz || d.ride || !o.visible || !o.parent || S.pl[i].out)continue;
+    const m=o.matrixWorld.elements;
+    const h=d.h*Math.hypot(m[4],m[5],m[6]);
+    centroLoto.set(m[12],m[13]+h*.47,m[14]).applyMatrix4(cam.matrixWorldInverse);
+    if(!(centroLoto.z < -cam.near))continue;
+    const radio=Math.min(.28,-.5*h*cam.projectionMatrix.elements[5]/centroLoto.z);
+    if(!(radio>.015))continue;
+    centroLoto.applyMatrix4(cam.projectionMatrix);
+    AIRE[32]=.5+.5*centroLoto.x;AIRE[33]=.5-.5*centroLoto.y;
+    AIRE[34]=radio;AIRE[35]=d.loto.luz;
+    return;
+  }
+};
 const aire=()=>{ AIRE[0]=0; const U=PANTALLA.comp; if(!U||PANTALLA.cn!==CUA)return; const v=k=>U[k]?U[k].value:0; AIRE[1]=1; AIRE[2]=PANTALLA.halo||0; AIRE[3]=v('tDosel')?tex(v('tDosel')):0; AIRE[0]=1; const f=v('uFoc'),s=v('uSol'),b=v('uBruma'),c=v('uClaro'),r=PANTALLA.rango; AIRE[4]=v('uDof');AIRE[5]=f.x;AIRE[6]=f.y;AIRE[7]=f.z;AIRE[8]=v('uCerca');AIRE[9]=v('uEspejo');AIRE[10]=v('uFase');AIRE[11]=v('uSombra');for(let i=0;i<4;i++){AIRE[12+i]=b[i];AIRE[16+i]=c[i]}AIRE[20]=s.x;AIRE[21]=s.y;AIRE[22]=v('uLadera');AIRE[23]=v('uRasante');AIRE[24]=r?r.x:0;AIRE[25]=r?r.y:1;AIRE[26]=v('uBloom');AIRE[27]=v('uSat');AIRE[28]=v('uVig') };
 const tex=t=>{const im=t&&t.image;if(!im||!im._id||!im._pinta)return 0;im._pinta();const c=TEX.get(im);if(c!==im._ver){TEX.set(im,im._ver);nTex(im._id,t.colorSpace==='srgb'?1:0)}if(!TDES.has(t)){TDES.add(t);t.addEventListener('dispose',()=>{if(!TEX.has(im))return;TEX.delete(im);SUCIO++;IDOS.add(im._id);LIBERA.ya(2,im._id)})}return im._id};
 const IDOS=new Set(); // imágenes desechadas desde el último cuadro de la escena
@@ -155,6 +176,6 @@ function vigila(S){ const n=nReloj(); if(!S||!S.st||S.st.dead){if(VIG.viva)vigGu
   if(n-VIG.d>Math.max(5000,VIG.b?VIG.b.ms:0)){if(!VIG.viva){VIG.b=vigDato(S,n-VIG.d);VIG.viva=true;vigNota('espera',S,VIG.b);vigGuarda()}else VIG.b.ms=Math.round(n-VIG.d)} }
 window.pausaLarga=en=>{ let v=[VIG.a,VIG.b],antes=false; if(!v[0]&&!v[1]){try{v=JSON.parse(localStorage.kFzPausas||'[]');antes=true}catch(e){v=[]}} const q=en?1:0,f=(x,t)=>x?t+' '+(x.ms<1000?x.ms+' ms':(x.ms/1000).toFixed(1)+' s')+' · '+(x.j||VIGN[x.p][q])+' · '+(en?'round ':'ronda ')+x.r:'';
   const l=[f(v[0],en?'Longest freeze':'Pausa más larga'),f(v[1],en?'Longest wait':'Espera más larga')].filter(Boolean).join('   |   '); return l&&antes?(en?'Last game · ':'Partida anterior · ')+l:l };
-function cuadro(dt){ MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null; NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&!(st.cubierto&&st.cubierto(AHORA)))){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(NT>k)TOMAS[k*PT+71]=AIRE[0]} return NT }
+function cuadro(dt){ MED[0]=MED[1]=MED[2]=0; if(window.CARGANDO){MED[3]=7;MEDN=0;VIG.t=0;VIG.d=nReloj();const r=CARGA;CARGA=null;if(r){QUIETO=0;r();return 0} if(++QUIETO<90){const g=RAF;RAF=[];pulso(dt);RAF=g.concat(RAF);return 0}} LIBERA.cuadro(); if(ENTIBIA&&CUA-ENTIBIA>2)ENTIBIA=0; const S0=G._fz&&G._fz();PANTALLA.st=S0&&S0.st||null; NL=TF;NU=TU;NH=0;NT=0;NHL=0;HUL[0]=0;CUA++; if(MOV.length>4000)MOV=[]; for(const r of PANTALLA.vivas){r._dio=false;r._k=-1} {const p0=nReloj();pulso(dt);MED[0]=nReloj()-p0-MED[1]-MED[2]} const S=G._fz&&G._fz(),st=S&&S.st; if(--MEDN<=0){MEDN=6;MED[3]=pantallaDe(S)} vigila(S); PANTALLA.st=st||null; /* el salón de arcade tapa toda la pantalla: detrás no hace falta dibujar */ if(st&&!st.dead&&!(st.retoFiesta&&st.retoFiesta.className==='fxa')&&!st.render2&&st.s&&st.cam&&st.r&&(st.r._dio||st.r._k<0&&st.r.domElement.isConnected&&!window.kPausaGL&&!(st.cubierto&&st.cubierto(AHORA)))){const k=NT;tomaDe(st.r,st.s,st.cam,null,true,true);aire();if(AIRE[0])refraccion(S,st.cam);if(NT>k)TOMAS[k*PT+71]=AIRE[0]} return NT }
 // Foto de un lienzo 3D que el juego copia a uno 2D.
 function fotoDe(r){ const c=r.domElement; if(r._k===undefined||r._k<0||r._foto||!window.nFoto)return; if(!c._id)return; r._foto=true; adelanta(c._viejo||c); nFoto(r._k,c._id,c.width,c.height); c._ver++; const k=r._k*PT; if(r._k===NT-1&&!c.isConnected){NT--;NL=TOMAS[k+64];r._k=-1} }

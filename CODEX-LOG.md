@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1052](https://github.com/bregmar/Kotodama/pull/1052) · Apple TV · Pasos de Buda y espejismo de loto
+
+- Buda camina por las casillas con un loto y hebras de oro. Metal refracta el entorno al pasar, con salida gradual. Monje conserva su nube.
+- Probé los 18 perfiles en el paquete de TV con 100 viajes, marcha, proyección y reposo. Exportación de 219 guiones correcta.
+- Pendiente validar el efecto Metal, el contacto con el terreno y la cadencia en el televisor.
+
 ## 2026-12-31 · [PR #1051](https://github.com/bregmar/Kotodama/pull/1051) · Apple TV · Ajuste de Fénix y Kitsune
 
 - Recalibré patas, alas y apoyo en gestos y caídas, ajusté la ropa al cuerpo y regeneré el selector para Fénix y Kitsune.
