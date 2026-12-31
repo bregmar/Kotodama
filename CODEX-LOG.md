@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1098](https://github.com/bregmar/Kotodama/pull/1098) · Apple TV · Distinguir los escenarios y objetivos de los 33 arcade restantes
+
+- Arte de los 33 arcade restantes de Shibuya. Los diez juegos de patio y palas tienen señales y decorados propios. Las tres minas reciben vetas, paredes y vigas diferentes. Las ocho carreras tienen elementos específicos y límites para que las cabezas se vean dentro del carril. Los doce puestos y pruebas de ritmo tienen nuevos objetivos, luces, instrumentos y señales.
+- Los fondos se dibujan una vez y se reutilizan las gemas, notas y cintas. La prueba local abarca las 87 configuraciones de los 35 juegos. Se compararon posiciones y puntuaciones con y sin pintura, 10 768 cuadros muestreados, 85 lienzos y ningún desajuste.
+- Las doce láminas se tomaron en Chromium con los mismos cuadros del lienzo exportado. Pendientes la valoración familiar, dos rediseños jugables en una revisión siguiente y la prueba de tele física de #1086. La web queda intacta.
+
 ## 2026-12-31 · [PR #1097](https://github.com/bregmar/Kotodama/pull/1097) · Apple TV · Dar identidad a las dos pruebas de naves de Shibuya
 
 - Escuadrón luciérnaga estrena cazas sobre la bahía y Cantera de estrellas estrena mineras de doble motor, cristales y un planeta anillado. Las miras, los escudos, la recarga y los premios siguen la simulación original.

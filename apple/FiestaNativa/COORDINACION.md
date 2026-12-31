@@ -187,6 +187,12 @@ Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de fo
 - Pasaron 228 guiones y el repaso local de los dos lotes. En 12 partidas con dos a cuatro jugadores y ambos modos de movimiento se verificaron 17 640 cuadros y 12 dibujos reutilizados. Las capturas son del campo de juego exportado renderizado en Chromium, con la misma semilla y el mismo cuadro antes y después.
 - Falta la comprobación con el resto de la entrega #1086 y en Apple TV físico. No duplicar el envío.
 
+### PR #1098 · Apple TV · Distinguir los escenarios y objetivos de los 33 arcade restantes
+
+- Arte de los 33 arcade restantes de Shibuya. Los diez juegos de patio y palas tienen señales y decorados propios. Las tres minas reciben vetas, paredes y vigas diferentes. Las ocho carreras tienen elementos específicos y límites para que las cabezas se vean dentro del carril. Los doce puestos y pruebas de ritmo tienen nuevos objetivos, luces, instrumentos y señales.
+- Los fondos se dibujan una vez y se reutilizan las gemas, notas y cintas. La prueba local abarca las 87 configuraciones de los 35 juegos. Se compararon posiciones y puntuaciones con y sin pintura, 10 768 cuadros muestreados, 85 lienzos y ningún desajuste.
+- Las doce láminas se tomaron en Chromium con los mismos cuadros del lienzo exportado. Pendientes la valoración familiar, dos rediseños jugables en una revisión siguiente y la prueba de tele física de #1086. La web queda intacta.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
