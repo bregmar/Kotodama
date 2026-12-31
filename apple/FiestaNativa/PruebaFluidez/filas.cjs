@@ -19,6 +19,11 @@ const crear=(i,programa)=>{
     geometry:{attributes:{position:{count:3,array:new Float32Array(9)}},drawRange:{start:0,count:3},addEventListener(){}}};
   return {k:i,o,on:true,nu:-1,nt:0};
 };
+let vistas=0;
+for(const datos of [UNI,TUS,LISTA]){
+  const parte=datos.subarray;
+  datos.subarray=function(...a){vistas++;return parte.apply(this,a)};
+}
 const grupo=Array.from({length:64},(_,i)=>crear(i,i%3!==0));
 const inicial={filas:0,datos:0,bytes:0}, posterior={...inicial};
 const cuentas=(q,prev,z)=>{
@@ -60,15 +65,16 @@ for(CUA=1;CUA<=480;CUA++){
   }
   for(const [buf,inicio,n] of [[LISTA,0,grupo.length*PASO],[LISTA,TF*PASO,grupo.length*PASO],
      [UNI,0,NUF*4],[UNI,TU*4,(NU-TU)*4],[TUS,0,NUF],[TUS,65536,NUF],
-     [TUS,TU,NU-TU],[TUS,65536+TU,NU-TU]])salida.update(buf.subarray(inicio,inicio+n));
+     [TUS,TU,NU-TU],[TUS,65536+TU,NU-TU]])salida.update(Float32Array.prototype.subarray.call(buf,inicio,inicio+n));
 }
-return {inicial,posterior,huella:salida.digest('hex')};
+return {inicial,posterior,vistas,huella:salida.digest('hex')};
 `);
 const datos=prueba(assert,()=>require('node:crypto').createHash('sha256'));
 console.log(JSON.stringify(datos));
 // Testigo calculado antes de reutilizar memoria, en la rama de entrega.
 assert.equal(datos.huella,'f44679d54907494f0270a826a8bd5882ee2a329cf826a987bc36cffdf6fb0719');
 if(!process.argv[2]){
+  assert.equal(datos.vistas,0);
   assert.equal(datos.posterior.filas,0);
   assert.equal(datos.posterior.datos,42*2*2*3);
 }

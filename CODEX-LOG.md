@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1094](https://github.com/bregmar/Kotodama/pull/1094) · Apple TV · Copiar las listas de dibujo sin vistas temporales
+
+Los lotes 0 de 53032730124 y 53037191097 se interrumpieron durante Farolitos Gemelos. El segundo terminó el proceso de simulación con estado 0 y sin informe de cierre. Mantengo el juego en el mismo puesto y las condiciones de aprobación completas. El ensayo indica cada diez segundos dónde sigue, y si el proceso se detiene intenta identificar la señal de tvOS sin publicar el registro del sistema.
+
+En el motor de Apple TV evité crear una vista temporal de la lista global para cada copia de material, textura y objeto. La prueba en 480 cuadros de 64 objetos pasó de 105 191 vistas a cero. Las listas de dibujo coincidieron byte a byte. La exportación pasó con 228 guiones y la comprobación local de las 92 fichas pasó. No atribuyo el cierre a estas vistas sin una traza. Pendientes el repaso del simulador y la prueba física. Para el mismo envío de #1086.
+
 ## 2026-12-31 · [PR #1093](https://github.com/bregmar/Kotodama/pull/1093) · Apple TV · Reservar una superficie para la imagen visible
 
 En la salida de la Ruleta del Destino, el simulador 53032730124 registró una espera de 596 ms al pedir una superficie de pantalla. Cuando Core Animation retiene una imagen, Metal tiene otras dos disponibles. Limitamos a dos los envíos pendientes antes de pedir otra imagen. Los mandos, la interfaz y el audio siguen avanzando. Las reservas de datos del motor no cambian.

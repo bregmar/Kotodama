@@ -48,7 +48,9 @@ const pon1=(q,v)=>{const U=UNI;if(v==null)return;if(typeof v==='number')U[q]=v;e
 // trabajo, que se rellena de nuevo en cada toma y también en las fotos.
 const copiaTV=(previa,origen,inicio,n)=>{
   if(!previa||previa.length!==n)return origen.slice(inicio,inicio+n);
-  previa.set(origen.subarray(inicio,inicio+n));
+  // Estas listas son Float32 y las copias nunca comparten el origen.
+  // No crear una vista de la lista global por objeto y por material.
+  for(let j=0;j<n;j++)previa[j]=origen[inicio+j];
   return previa;
 };
 const uniformes=(p,m,z)=>{ if(!z)return uniformesTodo(p,m); const largo=Math.max(p.n,p.tex.length)+1; if(z.u&&z.up===p&&z.um===m&&CUA<z.uf&&z.us===SUCIO&&NU+largo+2<=65536){ const b=NU;UNI.set(z.u,b*4);TUS.set(z.t,b);TUS.set(z.t2,b+65536);const V=z.uv;for(let i=0;i<V.length;i++){const u=V[i],x=m.uniforms[u.n];if(x){if(u.a)ponLista(b*4+u.sl*4,u,x.value);else pon1(b*4+u.sl*4,x.value)}}for(let k=0;k<z.tv.length;k++){const x=m.uniforms[p.tex[z.tv[k]]]?.value;if(x)TUS[b+z.tv[k]]=tex(x)}NU+=largo;return b}

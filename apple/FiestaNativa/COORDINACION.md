@@ -162,6 +162,12 @@ En la salida de la Ruleta del Destino, el simulador 53032730124 registró una es
 
 El lote de juegos 0 se interrumpió en Memoria sin traza. La prueba compartida de diagnóstico ahora da el estado de salida y los símbolos del fallo si existen, sin volcar informes privados. La validación sigue exigiendo ambos lotes completos. Pasaron la exportación de 228 guiones, el reloj de 60 fases, las pruebas de rutas y la lectura de dos diagnósticos sintéticos. Las capturas ilustran la cola con una imagen visible. Faltan la nueva medición del simulador y la comprobación en la tele. Integrar en el envío único de #1086.
 
+### PR #1094 · Apple TV · Copiar las listas de dibujo sin vistas temporales
+
+Los lotes 0 de 53032730124 y 53037191097 se interrumpieron durante Farolitos Gemelos. El segundo terminó el proceso de simulación con estado 0 y sin informe de cierre. Mantengo el juego en el mismo puesto y las condiciones de aprobación completas. El ensayo indica cada diez segundos dónde sigue, y si el proceso se detiene intenta identificar la señal de tvOS sin publicar el registro del sistema.
+
+En el motor de Apple TV evité crear una vista temporal de la lista global para cada copia de material, textura y objeto. La prueba en 480 cuadros de 64 objetos pasó de 105 191 vistas a cero. Las listas de dibujo coincidieron byte a byte. La exportación pasó con 228 guiones y la comprobación local de las 92 fichas pasó. No atribuyo el cierre a estas vistas sin una traza. Pendientes el repaso del simulador y la prueba física. Para el mismo envío de #1086.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

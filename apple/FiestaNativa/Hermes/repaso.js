@@ -104,7 +104,13 @@
     }
     nDi('REPASO empieza '+actual);
     const inicio=performance.now();
-    let timer,res;
+    let timer,res,latido;
+    // Si el proceso termina entre dos títulos, conservar el punto alcanzado
+    // sin depender del informe .ips ni hacer una recogida extraordinaria.
+    function estado(){
+      nDi('REPASO reloj '+actual+' '+Math.round((performance.now()-inicio)/1000)+' s');
+      latido=setTimeout(estado,10000);
+    }
     try{
       G.FZ_CURPL=P.pl;
       G._fzMinOn(1,M);
@@ -112,9 +118,11 @@
       const limite=new Promise((_,fallo)=>{
         timer=setTimeout(()=>fallo(Error('TIEMPO 150 s')),150000);
       });
+      if(typeof window.nMonton==='function')latido=setTimeout(estado,10000);
       const r=await Promise.race([M.run(P),limite]);
       res=resultado(t,k,r,n);
     } finally {
+      if(latido!==undefined)clearTimeout(latido);
       clearTimeout(timer);
       G._fzMinOn(0);
       // Mismo regreso que en la práctica. De lo contrario, al montar el

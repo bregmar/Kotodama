@@ -143,7 +143,7 @@ jobs:
               echo "REPASO terminó el simulador, estado=$codigo"
             fi
             sleep 5
-            python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" REPASO
+            python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" REPASO "$K"
           fi
           kill "$P" 2>/dev/null || true
           echo "===== repaso $M $PARTE"; grep KTV salida/repaso.txt | cut -d' ' -f4- | cut -c1-500 | grep -E 'REPASO|JS |error|recoge' | head -400; tail -3 salida/repaso.txt | cut -c1-300
