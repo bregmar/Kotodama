@@ -18,6 +18,10 @@ Fútbol del Cometa da el gol solo en una zona sin defensa. El muro del Fuji cons
 
 El cartel de fin de práctica se mantiene 1,55 segundos y devuelve el control sin premio. En Shibuya deja Jugar seleccionado y limpia el tanteo del ensayo. Probé el botón en 35 arcades exportados, reloj agotado, volver y cierre interrumpido. Exportación correcta con 223 guiones. Queda probar los mandos físicos.
 
+### PR #1064 · Apple TV · Remate y arco del cometa
+
+Espiral, estallido y cono curvo con núcleo luminoso y cuatro bandas helicoidales siguiendo el disparo. El modo de movimiento reducido conserva la cámara anterior. Grabación local WebGL de una parada y un gol con comprobación de limpieza al cerrar. Exportación con 223 guiones. Falta verificar el ritmo en el dispositivo.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

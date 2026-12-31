@@ -312,6 +312,126 @@ function remate(g,pj){
   }
   return r;
 }
+// Sello de viento. El giro se carga a ras del césped. Dos pinceladas en
+// perspectiva se abren con el pie y el cono recorre la curva real del balón.
+function trazo(sc,C,T,r,pj,mural){
+  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+    window.localStorage?.kFzRemate==='0')return null;
+  const agua=['kappa','ryu','hakuryu','kodama'].includes(pj);
+  const flor=['geisha','grulla','kitsune','komaun'].includes(pj);
+  const tinta=agua?'#007dd8':flor?'#cc226a':mural?'#c52e1d':'#ec4311';
+  const luz=agua?'#64fff8':flor?'#ffafe9':'#ffcc37';
+  const panel=(map,an,al,orden)=>{
+    const o=new T.Mesh(new T.PlaneGeometry(an,al),new T.MeshBasicMaterial({
+      map,transparent:true,side:T.DoubleSide,depthWrite:false
+    }));
+    o.renderOrder=orden;o.visible=false;sc.add(o);return o;
+  };
+  const espiral=C.canvasTex(256,256,c=>{
+    c.translate(128,128);
+    for(let i=0;i<3;i++){
+      c.rotate(2*Math.PI/3);
+      for(let j=0;j<3;j++){
+        c.fillStyle=[tinta,luz,'#fffde7'][j];c.beginPath();
+        c.moveTo(-111,30);c.bezierCurveTo(-74,-108,63,-127,96,-48+j*5);
+        c.bezierCurveTo(63,-78-j*6,-55,-77,-111,30);c.fill();
+      }
+      c.fillStyle='#fff7bd';c.beginPath();c.moveTo(-18,-115);c.lineTo(18,-107);
+      c.lineTo(-9,-103);c.lineTo(-34,-107);c.fill();
+    }
+  });
+  const destello=C.canvasTex(256,256,c=>{
+    const g=c.createRadialGradient(128,128,3,128,128,106);
+    for(const [t,color] of [[0,'#fffde9'],[.28,luz+'c4'],[.65,tinta+'60'],[1,tinta+'00']])g.addColorStop(t,color);
+    c.fillStyle=g;c.fillRect(0,0,256,256);c.translate(128,128);
+    for(let i=0;i<14;i++){
+      c.rotate(Math.PI/7);const largo=125-(i*41)%69;
+      for(let k=0;k<3;k++){
+        const w=(3-k)*(i%2===0?4:2);
+        c.fillStyle=[tinta,luz,'#fffde8'][k];c.beginPath();
+        c.moveTo(9,0);c.lineTo(42,-w);c.lineTo(largo-3*k,-5);c.lineTo(34,w);c.fill();
+      }
+    }
+    c.fillStyle='#fffbe9';c.beginPath();c.arc(0,0,27,0,Math.PI*2);c.fill();
+  });
+  const piso=panel(espiral,3,3,2),giro=panel(espiral,2.55,1.68,4),chispa=panel(destello,2.5,2.2,5);
+  piso.rotation.x=-Math.PI/2;giro.rotation.x=-.69;chispa.rotation.x=-.38;
+  // Dos tubos cónicos alrededor de una espina curva. El centro claro queda
+  // dentro de la corona en todos los ángulos. El hilo de la corona da una
+  // vuelta, con la misma costura a ambos lados del mapa UV.
+  const n=13,lados=12;
+  function llama(centro){
+    const mapa=C.canvasTex(256,128,c=>{
+      const g=c.createLinearGradient(0,0,256,0);
+      g.addColorStop(0,tinta+'00');g.addColorStop(.22,centro?luz+'cc':tinta+'4d');
+      g.addColorStop(.67,centro?'#fffbdc':luz+'62');g.addColorStop(.94,centro?'#fffef0':tinta+'80');
+      g.addColorStop(1,centro?luz+'cf':tinta+'00');c.fillStyle=g;c.fillRect(0,0,256,128);
+      if(centro)return;
+      for(let k=0;k<4;k++){
+        c.save();c.translate(0,16+32*k);
+        for(let j=0;j<3;j++){
+          c.fillStyle=[tinta+'99',luz+'ef','#fffdda'][j];
+          const w=[13,8,3][j],inicio=10+(k*37)%74+j*19;
+          c.beginPath();c.moveTo(inicio,3);c.quadraticCurveTo(178,2-w,250,-w*.64);
+          c.lineTo(239,w);c.quadraticCurveTo(175,w,inicio,3);c.fill();
+        }
+        c.restore();
+      }
+    });
+    const geo=new T.PlaneGeometry(1,1,n,lados),obj=new T.Mesh(geo,
+      new T.MeshBasicMaterial({map:mapa,transparent:true,side:T.DoubleSide,depthWrite:false}));
+    obj.frustumCulled=false;obj.visible=false;obj.renderOrder=centro?2:3;
+    sc.add(obj);return obj;
+  }
+  const nucleo=llama(true),corona=llama(false);
+  const eje=new T.Vector3(),tangente=new T.Vector3(),normal=new T.Vector3();
+  const frente=new T.Vector3(0,1,0);
+  return (fase,t,v,x,altura,profundidad,fondo)=>{
+    const carga=fase==='carrera'?suave((t-.20)/.55):0;
+    const vuela=fase==='vuelo',llega=fase==='parada',sale=vuela?suave(t/.32):1;
+    const energia=vuela?1-sale:carga;
+    piso.visible=giro.visible=energia>0;
+    if(piso.visible){
+      piso.position.set(0,.03,2);piso.rotation.z=r.lado*(carga*2.1+(vuela?2.1+sale:0));
+      piso.scale.setScalar(.95+.29*Math.sin(carga*Math.PI)+.38*(vuela?sale:0));
+      piso.material.opacity=energia*.87;
+      giro.position.set(-r.lado*.1,.49,2.15);
+      giro.rotation.z=r.lado*(vuela?2.72+sale*1.73:2.72*carga);
+      giro.scale.setScalar(.61+.45*(vuela?1+sale:carga));giro.material.opacity=energia;
+    }
+    const impacto=llega?t-(fondo?.19:0):vuela?t:1;
+    chispa.visible=impacto>=0&&impacto<.28;
+    if(chispa.visible){
+      const u=impacto/.28;
+      chispa.position.set(llega?x:0,llega?altura:.5,llega?(fondo?-2.27-profundidad+.42:-1.83):2.26);
+      chispa.rotation.z=r.lado*u*.48;chispa.scale.setScalar(.58+suave(u)*.75);
+      chispa.material.opacity=1-suave(u);
+    }
+    nucleo.visible=corona.visible=vuela&&v>.04;
+    if(!nucleo.visible)return;
+    const cola=Math.max(0,v-.58),punta=v-.038;
+    const a=nucleo.geometry.attributes.position,b=corona.geometry.attributes.position;
+    const pulso=suave((v-.04)/.12)*(1-suave((v-.86)/.14));
+    for(let i=0;i<=n;i++){
+      const f=i/n,u=cola+(punta-cola)*f,s=Math.sin(u*Math.PI),c=Math.PI*Math.cos(u*Math.PI);
+      const px=x*u+r.efecto*s,py=.36+(altura-.36)*u+s*(mural?.9:.66),pz=1.84-4.11*u;
+      // z nunca se anula, ni siquiera en el tiro central. La base local
+      // se mantiene ortogonal y no se invierte en la cima del vuelo.
+      eje.set(x+r.efecto*c,altura-.36+c*(mural?.9:.66),-4.11).normalize();
+      tangente.crossVectors(eje,frente).normalize();normal.crossVectors(eje,tangente);
+      const giro=r.lado*(4.8*f-9*v),radio=.394*Math.pow(f,.82)*(.62+.38*pulso);
+      const r1=radio*.57,r2=radio*(1+.11*Math.sin(8*f-15*v));
+      for(let k=0;k<=lados;k++){
+        const t=giro+k*2*Math.PI/lados,h=Math.cos(t),l=Math.sin(t),j=k*(n+1)+i;
+        const dx=tangente.x*h+normal.x*l,dy=tangente.y*h+normal.y*l,dz=tangente.z*h+normal.z*l;
+        a.setXYZ(j,px+r1*dx,py+r1*dy,pz+r1*dz);
+        b.setXYZ(j,px+r2*dx,py+r2*dy,pz+r2*dz);
+      }
+    }
+    a.needsUpdate=b.needsUpdate=true;
+    nucleo.material.opacity=pulso;corona.material.opacity=.87*pulso;
+  };
+}
 async function partido(S,M,mural){
   const T=THREE,C=G.FZK,st=S.st,pl=S.pl,j=iniciar(S.teams,i=>G.FZ_CPU(pl[i]),Math.random,mural);
   const sc=st.newScene('#485fab','#ffd091','#fff6ea');st.setScene(sc);
@@ -339,6 +459,7 @@ async function partido(S,M,mural){
       P[i]={g,sombra:apoyo(1.85),pj,insignia,accion:'',origen:3.5*(j.tres.indexOf(i)-1)};
     }
     const ficha=P[j.uno],r=remate(ficha.g,ficha.pj);
+    const luz=trazo(sc,C,T,r,ficha.pj,mural);
     function poner(i,x,y,z,dir,accion){
       const p=P[i],o=p.g;
       if(accion!==p.accion){o.userData.act?.(accion,1);p.accion=accion}
@@ -379,8 +500,9 @@ async function partido(S,M,mural){
       pelota.visible=f!=='volver'&&!fin;
       pelota.rotation.x=-v*12-t*(gol?3:0);pelota.rotation.z=v*8*r.efecto;
       pie.position.set(pelota.position.x,.02,pelota.position.z);pie.visible=pelota.visible;
-      cola.visible=vuela;aro.visible=(gol&&t<.45)||(vuela&&t<.28);
-      if(vuela){
+      luz?.(f,t,v,x,altura,profundidad,fondo);
+      cola.visible=vuela&&!luz;aro.visible=(gol&&t<.45)||(vuela&&t<.28);
+      if(cola.visible){
         dest.set(x+Math.PI*r.efecto*Math.cos(Math.PI*v),.46+2.92*Math.cos(Math.PI*v),-4.51).normalize();
         const largo=1.9*Math.sin(v*Math.PI);
         cola.position.copy(pelota.position).addScaledVector(dest,-largo*.5);
@@ -412,7 +534,9 @@ async function partido(S,M,mural){
         p.g.rotation.z=nuevo?.21*Math.sin(14*t)*Math.exp(-2*t):0;
         p.g.visible=!remueve;p.sombra.visible=!remueve;if(p.insignia)p.insignia.visible=w===0;
       }
-      st.camAt.set(x*b*.12,1.10,-.24-b*.42);st.camT.set(0,4.92,9.74-b*.46);
+      const carga=luz?(corre?suave(t/.72):vuela?1-suave(t/.49):0):0;
+      st.camAt.set(x*b*.12,1.10-.18*carga,-.24-b*.42+.66*carga);
+      st.camT.set(r.lado*1.65*carga,4.92-.54*carga,9.74-b*.46-.92*carga);
     }
     dibujar();st.camP.copy(st.camT);st._la?.copy(st.camAt);
     await C.countdown();st._fzGo=true;ui=controles(S,j);
