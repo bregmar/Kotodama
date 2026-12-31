@@ -33,15 +33,19 @@ const DUR = { tap: 2000, hold: 2400, stick: 2600, tap2: 2600, swipe: 2000 };
 const Hand = (steps, o = {}) => {
   const L = layer(), w = document.createElement('div'); w.className = 'ktu-w' + (o.big ? ' big' : ''); w.innerHTML = `<i class="ktu-rip"></i><i class="ktu-ring"></i><i class="ktu-ghost"></i><i class="ktu-pt"></i><div class="ktu-f"><div class="ktu-h">${handSVG()}</div></div>`; L.appendChild(w);
   let k = -1, t0 = 0, raf = 0, dead = false, cur = null, fr = 0, cov = false, vis = 0, lt = 0; const pt = w.querySelector('.ktu-pt');
-  const pos = (s) => { if (s.pt) { const p = s.pt(); return p ? { x: p[0], y: p[1], w: 60, h: 60, to: p[2] ? { x: p[2][0], y: p[2][1] } : null } : null; } const r = rectOf(s.el); if (!r) return null; return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; };
+  // Medir obliga a rehacer la página: solo cada 6 cuadros, y en todos mientras el botón cambie de sitio (latir en el mismo lugar no cuenta).
+  let med = null, medDe = null, movido = 0;
+  const pos = (s) => { if (!s.pt && s === medDe && fr % 6 && fr > movido) return med; const p = pos0(s); if (medDe !== s || !p !== !med || (p && Math.abs(p.x - med.x) + Math.abs(p.y - med.y) > 1.5)) movido = fr + 6; medDe = s; med = p; return p; };
+  const puesto = {}, pon = (k, v) => { if (puesto[k] === v) return; puesto[k] = v; if (k === 'transform') w.style.transform = v; else w.style.setProperty(k, v); };
+  const pos0 = (s) => { if (s.pt) { const p = s.pt(); return p ? { x: p[0], y: p[1], w: 60, h: 60, to: p[2] ? { x: p[2][0], y: p[2][1] } : null } : null; } const r = rectOf(s.el); if (!r) return null; return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; };
   const next = () => { k = (k + 1) % steps.length; cur = steps[k]; t0 = performance.now(); w.className = 'ktu-w g-' + cur.g + (o.big ? ' big' : '') + (w.classList.contains('dn') ? ' dn' : ''); void w.offsetWidth; w.classList.add('run'); };
   const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); if (!cur || performance.now() - t0 > (DUR[cur.g] || 2000) * (cur.rep || 1)) next();
     const p = pos(cur); fr++; if (cur.el && fr % 6 === 0) { const r = rectOf(cur.el); cov = !r || !onTop(cur.el, r); }
     if (!p || cov || !inView(p.w ? { left: p.x - 1, top: p.y - 1, right: p.x + 1, bottom: p.y + 1 } : null)) { w.style.opacity = 0; lt = 0; return; } w.style.opacity = '';
     { const n = performance.now(); if (lt) vis += n - lt; lt = n; if (o.maxVis && vis > o.maxVis) { api.stop(); return; } }
-    const s = Math.max(30, Math.min(110, Math.min(p.w, p.h) * .62)); w.style.setProperty('--rs', s + 'px'); w.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; w.classList.toggle('dn', p.y > innerHeight - (o.big ? 110 : 96) && !(cur.g === 'tap2'));
-    if (cur.g === 'stick') w.style.setProperty('--sr', Math.max(14, Math.min(40, p.w * .22)) + 'px'); if (cur.g === 'swipe') w.style.setProperty('--sr', Math.max(30, Math.min(150, p.w * .34)) + 'px');
-    if (cur.g === 'tap2' && p.to) { pt.style.setProperty('--dx', (p.to.x - p.x).toFixed(1) + 'px'); pt.style.setProperty('--dy', (p.to.y - p.y).toFixed(1) + 'px'); w.style.setProperty('--dx', (p.to.x - p.x).toFixed(1) + 'px'); w.style.setProperty('--dy', (p.to.y - p.y).toFixed(1) + 'px'); } };
+    const s = Math.max(30, Math.min(110, Math.min(p.w, p.h) * .62)); pon('--rs', s + 'px'); pon('transform', `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`); w.classList.toggle('dn', p.y > innerHeight - (o.big ? 110 : 96) && !(cur.g === 'tap2'));
+    if (cur.g === 'stick') pon('--sr', Math.max(14, Math.min(40, p.w * .22)) + 'px'); if (cur.g === 'swipe') pon('--sr', Math.max(30, Math.min(150, p.w * .34)) + 'px');
+    if (cur.g === 'tap2' && p.to) { pt.style.setProperty('--dx', (p.to.x - p.x).toFixed(1) + 'px'); pt.style.setProperty('--dy', (p.to.y - p.y).toFixed(1) + 'px'); pon('--dx', (p.to.x - p.x).toFixed(1) + 'px'); pon('--dy', (p.to.y - p.y).toFixed(1) + 'px'); } };
   const api = { stop: () => { if (dead) return; dead = true; cancelAnimationFrame(raf); w.classList.add('bye'); setTimeout(() => w.remove(), 350); }, get el() { return w; }, get dead() { return dead; } };
   next(); loop(); return api;
 };

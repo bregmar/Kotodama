@@ -70,10 +70,14 @@
 @keyframes ruWin{from{opacity:.05}to{opacity:.38}}
 .ru-seg.ru-gran .ru-hi{opacity:.08;animation:ruShim 1.6s ease-in-out infinite}
 @keyframes ruShim{50%{opacity:.3}}
+/* al girar, un brillo dentro del dibujo obligaba a repintar la rueda entera en cada cuadro */
+.ru-ov.spin .ru-seg.ru-gran .ru-hi{animation:none;opacity:.2}
 /* focos de feria en el marco (quietos): persiguen al girar, parpadean al ganar, todos de oro en el Gran Premio */
 .ru-b{fill:#5a3a10;stroke:#2a1404;stroke-width:.8;transition:fill .15s}
 .ru-ov.lit .ru-b{fill:#fff1b8;filter:drop-shadow(0 0 3px #ffd45a)}
 .ru-ov.spin .ru-b{animation:ruChase .5s steps(1) infinite;animation-delay:calc(var(--k) * -.0625s)}
+/* sin halo por foco mientras corren: 24 filtros se rehacían unas 48 veces por segundo */
+.ru-ov.spin .ru-b{filter:none;stroke:#ffd45a70;stroke-width:2.2}
 @keyframes ruChase{0%{fill:#fff7d6}25%{fill:#ff8a3d}50%{fill:#6a3c12}75%{fill:#ffd45a}}
 .ru-ov.tense .ru-b{animation-duration:1.2s}
 .ru-ov.win .ru-b{animation:ruAlt .32s steps(1) infinite;animation-delay:calc(var(--k) * .16s)}

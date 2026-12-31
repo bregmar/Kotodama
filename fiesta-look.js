@@ -783,7 +783,18 @@ const post = (r, movil = false) => { const TH = T(); if (!TH.WebGLRenderTarget |
     const fw = Math.max(1, Math.round(sz.x / 3)), fh = Math.max(1, Math.round(sz.y / 3));
     P.fa.setSize(fw, fh); P.fb.setSize(fw, fh);
   };
+  // Paso ligero: mismo destino y un solo pase final. Pintar directo en el
+  // lienzo cambia el tono y la salida de color, y obliga a recompilar los
+  // sombreadores de toda la escena (1,5 s parado justo cuando ya va lento).
+  const ligero = (s, cam, tm) => {
+    const U = P.comp.uniforms, brillo = U.uBloom.value;
+    U.uDof.value = U.uBruma.value[3] = U.uEspejo.value = U.uBloom.value = 0;
+    U.tC.value = P.main.texture; U.tB.value = P.a.texture;
+    r.toneMapping = tm;
+    try { pass(P.comp, null, cam); } finally { U.uBloom.value = brillo; }
+  };
   P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
+    if (P.ligero) { ligero(s, cam, tm); return; }
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
     const filtro = s.userData.look ? P.halo : P.blur;
     filtrar(cam, filtro, P.a, P.b, 1, 0);
@@ -1464,6 +1475,7 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   // Una bajada sostenida en un juego no debe quitar el color y el relieve
   // a todos los siguientes. Distinguir sobrecarga de fallos reales de WebGL.
   const adaptativo = localStorage.kFzRitmoGPU !== '0';
+  const LIGERO = localStorage.kFzLigero !== '0';
   // Al repetir una prueba sólo se recuerda el coste del renderizado. Jamás
   // guardar la escena, sus objetos ni un fallo de contexto en el catálogo.
   const ajustes = new WeakMap(), coste = new WeakMap();
@@ -1548,9 +1560,9 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       if (!A.failed) ajustar(on && !st.noLk);
       // La pantalla dividida usa render2 y nunca consume el pase HDR.
       // En móviles soltar sus destinos antes de pintar las dos mitades.
-      if (P && ((st.movil && st.render2) || st.ahorro || st.rescate || A.failed || perfil?.directo || st.noLk || !L.on)) soltarPost();
+      if (P && ((st.movil && st.render2) || st.ahorro || st.rescate || A.failed || (perfil?.directo && !LIGERO) || st.noLk || !L.on)) soltarPost();
     },
-    render: (r, s, cam) => { if (st.ahorro || st.rescate || !A.active() || A.failed || perfil?.directo) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r, st.movil); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
+    render: (r, s, cam) => { if (st.ahorro || st.rescate || !A.active() || A.failed || (perfil?.directo && !LIGERO)) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = profundidad; if (!P) { P = post(r, st.movil); if (P && perfil) P.escala=perfil.escala; } if (!P) { A.failed = true; return false; } P.ligero = !!perfil?.directo; P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
     track: (o) => { L.dress(o); if (!A.objs) A.objs=[]; if (!A.objs.includes(o)) A.objs.push(o); },
     dispose: () => { soltarPost(); escena=perfil=null; A.objs=null; if (L.dofK===profundidad) L.dofK=null; try { sombra.dispose(); } catch (e) { } } };
   return A; };
