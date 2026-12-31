@@ -11,15 +11,8 @@ v('fiesta.js', "'Tirar un dado<small>Guarda tus artículos para después</small>
 v('fiesta-ruleta.js', "SND.tick(sp); wheel.classList.remove('pk'); void wheel.offsetWidth; wheel.classList.add('pk'); }", "SND.tick(sp); }")
 # La rueda ya está dibujada antes de que empiece la entrada.
 v('fiesta-ruleta.js', "    SND.intro(); await sleep(30); root.classList.add('in');", "    for (let k = 0; k < 4; k++) await frame(); SND.intro(); await sleep(30); root.classList.add('in');")
-# Dados dobles y triples: carrusel paralelo al piso. El que toca queda justo encima, el salto siempre es recto y el golpeado se va hacia atrás mientras entra el siguiente.
-v('fiesta.js', "  let spin = true, giro = 0, esperaJugador = false, flexion = 0;\n", "  let spin = true, giro = 0, esperaJugador = false, flexion = 0, turnoDado = 0, enFila = 0, rueda = null;\n  const lugarDado = d => { const a = (d - turnoDado) * (nd === 2 ? 125 : 120) * Math.PI / 180, r = 1.55, x = Math.sin(a) * r, z = (Math.cos(a) - 1) * r; return nd < 2 ? [0, 0] : [x + ((d - (nd - 1) / 2) * espacio - x) * enFila, z * (1 - enFila)]; };\n")
-v('fiesta.js', "const px = bx + (d - (nd - 1) / 2) * espacio + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl", "const [rx, rz] = lugarDado(d), px = bx + rx + (die.userData.gx || 0), py = by + 3.6, pz = bz + rz, hl")
-v('fiesta.js', "      const lado = vals.length - (nd - 1) / 2;\n      const movimiento", "      const lado = 0;\n      const movimiento")
-v('fiesta.js', "      const lado = spin && vals.length < nd ? vals.length - (nd - 1) / 2 : 0;\n", "      const lado = 0;\n")
-v('fiesta.js', "    const dx = bx + (d - (nd - 1) / 2) * espacio - x0;\n", "    const dx = bx - x0;\n")
-v('fiesta.js', "    // Redistribuye 50 ms de la pausa del impacto al aterrizaje sin alargar la tirada.\n", "    if (d < nd - 1) rueda = st.tween(460, k => { turnoDado = d + k; }, miniEase);\n    // Redistribuye 50 ms de la pausa del impacto al aterrizaje sin alargar la tirada.\n")
-v('fiesta.js', "    o.userData.hitK = .35;\n    o.userData.gaze = 1;\n", "    o.userData.hitK = .35;\n    o.userData.gaze = 1;\n    if (rueda) { await rueda; rueda = null; }\n")
-v('fiesta.js', "  if (nd > 1 && DZ && !dbl) { await S.st.tween(260,", "  if (nd > 1) await S.st.tween(340, k => { enFila = k; }, miniEase);\n  if (nd > 1 && DZ && !dbl) { await S.st.tween(260,")
+# El carrusel se comparte con iOS. La cara se congela antes de avanzar el turno.
+assert 'carruselDado(nd,d,paso,fila,relativo)' in open(D + '/fiesta.js').read()
 # Cada quien ve los botones de SU mando: en el tablero, los de quien tiene el turno; en las instrucciones, los de todos los que juegan.
 # Antes salían los del primero de la lista o los del último que pulsó, y a quien jugaba con PlayStation le aparecía el de Nintendo.
 v('gamepad-ayuda.js', "  const active = () => G.GP ? G.GP.activePad(pads()) : pads()[0];", """  const turno = () => { const s = G._fz && G._fz(); if (!G.GP || !s || s.who == null || G.FZ_CURM || s.pl[s.who]?.kind !== 'human') return null; return pads().find((g, k) => G.GP.playerOf(k) === s.who) || null; };

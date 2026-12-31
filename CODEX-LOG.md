@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1044](https://github.com/bregmar/Kotodama/pull/1044) · Apple TV · Dados al centro
+
+- El carrusel de la tele pasa al código compartido. Los dados rotan durante el aterrizaje, se separan en profundidad y se leen en el orden espacial sin intercambiarse al final.
+- fiesta.js y Exportar/tablero.py. 36 secuencias de tools/fiesta-carrusel-tv.js con el código exportado, azar y gestos correctos.
+- Comprobar en la tele los bordes de árboles en giros manuales y reanudar después de abrir mapa.
+
 ## 2026-12-31 · [PR #1043](https://github.com/bregmar/Kotodama/pull/1043) · Apple TV · Preparación por etapas y memoria
 
 - La estación del Shinkansen, los pasajeros y los trenes se preparan por etapas antes de activar el freno. El puente con Metal retira las matrices de reposo y procesa las bajas por lotes.
