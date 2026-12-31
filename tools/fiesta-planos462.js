@@ -70,7 +70,7 @@ async function test(){
       termina(r);st.render2=null;
     }
   }
-  assert.equal(titulos.size,83);
+  assert.equal(titulos.size,84);
   const m=G.FZ_MINI.patio, inicio=copias;
   const cuatro=Array.from({length:4},(_,i)=>({isConnected:true,externo:true,
     getBoundingClientRect(){const left=(i%2)*320,top=(i>>1)*160;return {left,top,right:left+320,bottom:top+160,width:320,height:160}}}));

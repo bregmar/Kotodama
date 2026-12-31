@@ -75,13 +75,13 @@ function fichas() {
     assert.ok(!consejos.has(pista.consejo), k);
     consejos.add(pista.consejo);
   }
-  assert.equal(consejos.size,74);
+  assert.equal(consejos.size,75);
   const formatos=Object.values(registros).flatMap(reg => Object.values(reg));
   for(const clave of ['g:patio','g:pulso','g:impulso','g:shuriken','e:estrellas','g:filo','d:filo','s:filo','e:ecos']){
     const [tipo,id]=clave.split(':');
     formatos.push(registros[tipo][id]={});
   }
-  assert.equal(formatos.length,83);
+  assert.equal(formatos.length,84);
   assert.equal(G.FZ_PISTA({}),undefined);
   G.FZ_GPMAP = {'d:kaze':{a:true}, 'd:maneki':{b:['A']}};
   for (const fam of ['ns','ps','xb','gen','']) {
@@ -147,4 +147,4 @@ async function sinMalla() {
 }
 
 mandos(); fichas();
-Promise.all([ayuda(),sinMalla()]).then(() => console.log('OK · Plazas de ambos mandos, 74 pistas, 5 modalidades de entrada y ayuda opcional'));
+Promise.all([ayuda(),sinMalla()]).then(() => console.log('OK · Plazas de ambos mandos, 75 pistas, 5 modalidades de entrada y ayuda opcional'));
