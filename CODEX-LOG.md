@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1066](https://github.com/bregmar/Kotodama/pull/1066) · Apple TV · Red abierta, parada y elecciones secretas
+
+La portería se teje con huecos y se hunde al marcar. El defensor recibe el rebote y en el muro del Fuji se ven las estrellas al quedar eliminado. En la fase secreta cada zona lleva los mandos presentes. El código de gamepad omite el estado de pulsación individual y el reloj cambia de color al final. Comprobé los cuatro extremos del tiro y que la red en reposo no sube geometría. Falta tele física.
+
 ## 2026-12-31 · [PR #1065](https://github.com/bregmar/Kotodama/pull/1065) · Apple TV · Diamante del atardecer
 
 Un bateador contra tres jardineros, un botón y un aro de tiempo. Un golpe temprano va a la izquierda y uno tardío a la derecha. En 100 000 partidas automatizadas el bateador ganó 50 030 veces. Reparto y vestuario de 91 minijuegos comprobados. Exportación de 224 guiones correcta. Falta comprobar la dificultad en familia.
