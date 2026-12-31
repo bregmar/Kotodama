@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1050](https://github.com/bregmar/Kotodama/pull/1050) · Apple TV · Vestuario por minijuego
+
+- Catorce familias de ropa compartidas por las 88 pruebas y 35 arcades. Gran Sumo conserva a Zumian, la ropa del tablero vuelve sin tocar el perfil. Sólo tvOS.
+- Revisa.sh BIEN, 219 guiones. Comparativa en Chromium con modelos reales y poses, 1.583 montajes sintéticos y una excepción. Cuatro llamadas adicionales en sumo y Bola Loca. Ocho partidas con la CPU terminaron sin errores.
+- Integrar en orden #1042 a #1050, medir en Metal y comparar con kFzUniformes a 0 antes de TestFlight.
+
 ## 2026-12-31 · [PR #1049](https://github.com/bregmar/Kotodama/pull/1049) · Apple TV · La mirada del dragón en movimiento
 
 - Hakuryū guiña al celebrar y cierra ambos ojos al perder en los modelos vivos de tablero y pruebas. Respeta las cejas y los accesorios.
