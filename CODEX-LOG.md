@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1048](https://github.com/bregmar/Kotodama/pull/1048) · Apple TV · Arcade, control y lectura de las 35 pruebas
+
+- Puntuación junto al jugador, mando con pulsaciones breves y señales de apuntado, precisión y giro por familia de juegos.
+- 87 combinaciones con tres pasadas y 70 capturas de navegador. tools/fiesta-arcade-tv.js comprueba el paquete de tele.
+- Pendiente comprobar latencia y tamaño en Metal con mandos reales.
+
 ## 2026-12-31 · [PR #1047](https://github.com/bregmar/Kotodama/pull/1047) · Apple TV · Encuadres de Gran Sumo y Bola Loca
 
 - Dos cámaras adaptativas que se abren al salir despedido un rival y al romperse las placas de hielo.

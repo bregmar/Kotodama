@@ -104,7 +104,8 @@ function paletas(A){
   }
   A.paso=dt=>{
     for(const q of p){
-      q.mov=q.vertical&&Math.abs(q.dy)>Math.abs(q.dx)?q.dy:q.dx;
+      // En una diagonal de cruceta cuenta el eje de la propia orilla.
+      q.mov=q.vertical&&Math.abs(q.dy)>=Math.abs(q.dx)?q.dy:q.dx;
       q.largo=Math.max(0,(q.largo||0)-dt);
       const largo=largoDe(q);
       q.pos=L(q.pos+q.mov*187*dt,q.min+largo*.5,q.max-largo*.5);q.golpe=(q.golpe||0)-dt;
@@ -228,6 +229,9 @@ function paletas(A){
       const a=q.vertical?6:largo,h=q.vertical?largo:6;
       g.r(x-2,y-2,a+4,h+4,tinta);g.r(x,y,a,h,q.golpe>0?blanco:q.color);
       g.r(x,y,q.vertical?2:a,q.vertical?h:2,blanco);
+      // Punto dulce en el centro. Las dos puntas son para tiros cruzados.
+      if(q.vertical)r(x+2,q.pos-4,3,9,oro);
+      else r(q.pos-4,y+2,9,3,oro);
       for(const u of [2,largo-5]){
         const tx=x+(q.vertical?1:u),ty=y+(q.vertical?u:1);
         g.r(tx,ty,3,4,q.borde);g.r(tx,ty,2,1,blanco);
@@ -325,7 +329,8 @@ function naves(A){
       const a=p[i],b=p[j],d=dist(a,b);
       if(d>=17||d<1e-6)continue;
       const x=(b.x-a.x)/d,y=(b.y-a.y)/d,m=(17-d)/2;
-      a.x-=x*m;a.y-=y*m;b.x+=x*m;b.y+=y*m;
+      a.x=L(a.x-x*m,9,W-9);a.y=L(a.y-y*m,9,H-9);
+      b.x=L(b.x+x*m,9,W-9);b.y=L(b.y+y*m,9,H-9);
       a.vx-=x*40;a.vy-=y*40;b.vx+=x*40;b.vy+=y*40;
     }
     estrella.t-=dt;
@@ -458,6 +463,7 @@ function naves(A){
         g.linea(q.x+s*u,q.y-4,q.x+s*u,q.y+4,coral,2);
       }
       if(q.enMira){
+        if(!q.cd){parte(20,0,2,oro);parte(24,0,1,blanco);}
         for(const d of [-1,1]){
           parte(14,d*3,2,q.color);parte(16,d*2,2,q.color);parte(18,d,1,blanco);
         }
@@ -919,7 +925,12 @@ function patio(A){
       const reacciona=q.destello>0&&id!=='foco'&&id!=='coronas';
       const pose=A.t-q.gol<.9?'ganar':reacciona?q.ultimoCambio>0?'ganar':'perder':q.dx||q.dy?'correr':'idle';
       const paso=A.reducido?0:Math.sin(L((A.t-(q.tiro??-1))/.17,0,1)*Math.PI);
-      g.pj(q,q.x+(q.i?-3:3)*paso,q.y+9,22,pose,t);
+      // El anillo marca la huella física aunque el personaje salte.
+      const activo=q.atento||q.carga||q.tiempo>.15;
+      r(q.x-9,q.y+6,19,4,tinta);
+      r(q.x-8,q.y+7,17,2,activo?oro:q.color);
+      if(activo)for(const d of [-1,1])r(q.x+d*10,q.y+4,2,4,blanco);
+      g.pj(q,q.x+(q.i?-3:3)*paso,q.y+9,25,pose,t);
       // Las gemas se apilan sobre la cabeza y se bambolean al andar.
       for(let k=0;k<q.carga;k++)g.gema(q.x+(A.reducido?0:Math.sin(A.t*9+k)*k),q.y-21-k*9,oro,4);
       if(q.i!==guia)continue;

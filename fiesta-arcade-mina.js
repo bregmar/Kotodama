@@ -183,6 +183,9 @@ function mina(A){
       // Una pulsación entre dos casillas se recuerda hasta llegar al
       // cruce, pero nunca inicia un segundo desplazamiento por sí sola.
       const d=destino(q);
+      // Una contraorden cancela el giro pendiente, incluso si se suelta
+      // antes de alcanzar la próxima celda.
+      if(d===q.pos&&q.meta!==q.pos)q.giro=undefined;
       if(q.meta!==q.pos&&d!==undefined&&d!==q.pos&&
          Math.abs(d-q.meta)!==Math.abs(q.meta-q.pos))q.giro=d;
       mover(q,dt,q.magia>0?6.7:5.4,()=>{
@@ -500,7 +503,11 @@ function mina(A){
         disco(x,y-6,17,q.magia<1.4&&Math.sin(A.t*20)>0?'#ffffff30':'#ffd24f55');
         g.arco(x,y-6,17,q.magia/5.5,oro);
       }
-      g.pj(q,x,y+3,22,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
+      if(q.giro!=null&&!q.cd){
+        const dx=Math.sign(X(q.giro)-X(q.meta)),dy=Math.sign(Y(q.giro)-Y(q.meta));
+        g.flecha(X(q.meta)+dx*6,Y(q.meta)+dy*6,dx,dy,blanco);
+      }
+      g.pj(q,x,y+3,24,q.cd?'perder':q.destello>0?'ganar':'idle',A.t);
       r(x-8,y+1,17,6,tinta);r(x-7,y+1,15,4,borde);r(x-7,y+1,15,2,color);
       for(const a of [-4,4]){disco(x+a,y+6,2,tinta);r(x+a-1,y+5,2,2,oro);}
       r(x-1,y+3,3,2,oro);r(x-6,y+3,2,1,blanco);r(x+5,y+3,2,1,blanco);
