@@ -33,7 +33,7 @@ diagnostico() {
     echo "RUTA SALIDA $bi sin final al agotar el tiempo"
   fi
   sleep 4
-  python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" RUTA
+  python3 apple/FiestaNativa/PruebaFluidez/diagnostico.py "$inicio" RUTA "$sim" "$f"
 }
 fallos=0
 for ((bi=lote; bi<10; bi+=2)); do
