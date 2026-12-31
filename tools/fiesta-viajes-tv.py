@@ -8,10 +8,11 @@ import http.server,threading,base64,sys,subprocess,tempfile,shutil
 # Las miniaturas deben salir con los mismos apoyos que los modelos nativos.
 def poses_tv():
  with tempfile.TemporaryDirectory() as carpeta:
-  guiones = ('fiesta.js', 'fiesta-rig.js', 'fiesta-anim.js', 'fiesta-zancada.js')
+  guiones = ('fiesta.js', 'fiesta-hakuryu.js', 'fiesta-procesion.js', 'fiesta-minis-nubes.js', 'fiesta-rig.js', 'fiesta-anim.js', 'fiesta-zancada.js')
   for nombre in guiones: shutil.copyfile(nombre, Path(carpeta)/nombre)
   subprocess.run([sys.executable, 'apple/FiestaNativa/Exportar/apoyos.py', carpeta], check=True)
   subprocess.run([sys.executable, 'apple/FiestaNativa/Exportar/dorado.py', carpeta], check=True)
+  subprocess.run([sys.executable, 'apple/FiestaNativa/Exportar/estelas.py', carpeta], check=True)
   return {nombre:(Path(carpeta)/nombre).read_text() for nombre in guiones}
 poses=poses_tv()
 class H(http.server.SimpleHTTPRequestHandler):
@@ -60,6 +61,8 @@ with sync_playwright() as pw:
      const V=G.FZ_DESPLAZA,pie=V.pie(k),cl=V.soporte(k,1.55*.82,false);
      if(cl)sc.add(cl);
      const oro=k==='buda'?V.loto(m,1.55,false):null;
+     const rastro=V.rastro(m,k,k==='hakuryu'?.86:1.55,false);m.userData.rastro=rastro;
+     if(rastro){m.traverse(o=>{if(o.isMesh)o.onBeforeRender=()=>{}});if(k==='hakuryu')m.userData.pedestal=true;}
      if(oro){oro.luz=1;m.traverse(o=>{if(o.isSkinnedMesh)o.onBeforeRender=()=>{}})}
      const dir=k==='hakuryu'?-1.35:k==='ryu'?-.84:-.52;
      const n=14,w=192,tira=document.createElement('canvas');
@@ -73,9 +76,11 @@ with sync_playwright() as pw:
        const t=j/n,a=t*Math.PI*2;
        m.position.y=cl?.23+.065*Math.sin(a):V.salto(k,t);
        m.rotation.y=dir+.155*Math.sin(a);
-       m.userData.pose?.(oro?'walk':pie?'run':'idle',t);
+       m.userData.pose?.(oro||k==='geisha'?'walk':pie?'run':'idle',t);
        if(oro){oro.avance=.1;oro.pulso(1/(1.05*n),2,false)}
-       if(k==='hakuryu')m.userData.snap?.(.1);
+       if(rastro){rastro.avance=.11;if(k==='geisha'){
+         m.position.z=.245*j;rastro.pulso(.076,null,false);m.position.z=0;
+       }else m.userData.snap?.(.08)}
        if(cl){
          cl.position.y=m.position.y;cl.rotation.set(0,m.rotation.y,0);
          cl.userData.animar?.(t*1.7);
@@ -102,7 +107,7 @@ with sync_playwright() as pw:
   o=p.evaluate("k=>tira(k)",k)
   print(k,o['caja'],len(o['data']),flush=True)
   assert min(o['caja'][:2])>0 and max(o['caja'][2:])<239,k
-  (folder/(k+('-v2' if k in ('kitsune','fenix','buda') else '')+'.webp')).write_bytes(base64.b64decode(o['data'].split(',')[1]))
+  (folder/(k+('-v3' if k in 'raijin ryu kappa tengu grulla fenix geisha kodama monje kitsune hakuryu'.split() else '-v2' if k=='buda' else '')+'.webp')).write_bytes(base64.b64decode(o['data'].split(',')[1]))
  assert not errors,errors
  b.close()
 server.shutdown()

@@ -44,7 +44,7 @@ const muestra = (z, k) => {
     if (!viva()) return;
     const marco = document.createElement('div'), tira = document.createElement('img');
     marco.className = 'el-viaje'; tira.alt = '';
-    tira.src = 'img/fiesta/viajes-tv/' + k + (k==='fenix'||k==='kitsune'||k==='buda'?'-v2':'') + '.webp';
+    tira.src = 'img/fiesta/viajes-tv/' + k + ('raijin ryu kappa tengu grulla fenix geisha kodama monje kitsune hakuryu'.split(' ').includes(k)?'-v3':k==='buda'?'-v2':'') + '.webp';
     marco.appendChild(tira); z.foto.parentNode.appendChild(marco);
     z.tira = marco; z.foto.hidden = true;
     const t = performance.now();

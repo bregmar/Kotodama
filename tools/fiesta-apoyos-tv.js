@@ -27,7 +27,8 @@ const construir=new Function('G','pjParse',`
   ${src.slice(src.indexOf('const pjCrudo ='),src.indexOf('const act = (o, n, secs)')).replace('g.userData.pose =','g.userData.avanza=A.tick;g.userData.pose =')}
   return pjMon;
 `)(G,abrir);
-(async()=>{
+module.exports={construir,G,T};
+if(require.main===module)(async()=>{
  if(G.FZ_DESPLAZA.loto){
    const g=await construir('buda',1.4),u=g.userData;
    const cam=new T.PerspectiveCamera(36,16/9,.1,100),scene=new T.Scene();
