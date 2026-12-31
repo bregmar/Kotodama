@@ -180,6 +180,13 @@ El simulador del lote 53040121420 terminó los diez recorridos tras repetir la m
 
 Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de foco, posición y turno. Las capturas muestran el recuento de consultas, no FPS. Pendientes repetir los recorridos, los minijuegos y la medición en el Apple TV real. Forma parte de #1086.
 
+### PR #1097 · Apple TV · Dar identidad a las dos pruebas de naves de Shibuya
+
+- Escuadrón luciérnaga estrena cazas sobre la bahía y Cantera de estrellas estrena mineras de doble motor, cristales y un planeta anillado. Las miras, los escudos, la recarga y los premios siguen la simulación original.
+- Cada casco se reutiliza en todas sus orientaciones. El decorado se dibuja una vez. Los cambios solo se aplican al exportar para Apple TV.
+- Pasaron 228 guiones y el repaso local de los dos lotes. En 12 partidas con dos a cuatro jugadores y ambos modos de movimiento se verificaron 17 640 cuadros y 12 dibujos reutilizados. Las capturas son del campo de juego exportado renderizado en Chromium, con la misma semilla y el mismo cuadro antes y después.
+- Falta la comprobación con el resto de la entrega #1086 y en Apple TV físico. No duplicar el envío.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

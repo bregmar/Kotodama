@@ -16,7 +16,7 @@ function trazar(...v){
 global.document={hidden:false,getElementById(){return null;},querySelector(){return null;},
   head:{appendChild(){},append(){}},createElement(t){
     if(t!=='canvas')return {};
-    const c={fillRect:trazar,save(){},restore(){},beginPath(){},translate:trazar,rect:trazar,clip(){},
+    const c={fillRect:trazar,save(){},restore(){},beginPath(){},translate:trazar,scale:trazar,rotate:trazar,rect:trazar,clip(){},
       strokeText(){},fillText(){},drawImage(img,...v){trazar(...v);},clearRect(){},
       createLinearGradient(){return {addColorStop(){}};}};
     return {getContext:()=>c,_pinta(){assert(trazos>0);trazos=0;pintados++;}};

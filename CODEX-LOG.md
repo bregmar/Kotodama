@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1097](https://github.com/bregmar/Kotodama/pull/1097) · Apple TV · Dar identidad a las dos pruebas de naves de Shibuya
+
+- Escuadrón luciérnaga estrena cazas sobre la bahía y Cantera de estrellas estrena mineras de doble motor, cristales y un planeta anillado. Las miras, los escudos, la recarga y los premios siguen la simulación original.
+- Cada casco se reutiliza en todas sus orientaciones. El decorado se dibuja una vez. Los cambios solo se aplican al exportar para Apple TV.
+- Pasaron 228 guiones y el repaso local de los dos lotes. En 12 partidas con dos a cuatro jugadores y ambos modos de movimiento se verificaron 17 640 cuadros y 12 dibujos reutilizados. Las capturas son del campo de juego exportado renderizado en Chromium, con la misma semilla y el mismo cuadro antes y después.
+- Falta la comprobación con el resto de la entrega #1086 y en Apple TV físico. No duplicar el envío.
+
 ## 2026-12-31 · [PR #1096](https://github.com/bregmar/Kotodama/pull/1096) · Apple TV · Resolver los estilos de cada marcador en una pasada
 
 El simulador del lote 53040121420 terminó los diez recorridos tras repetir la mitad de Kasuga. En Sensō-ji mostró una pausa de 3057 ms, de los que 3020 se midieron al actualizar estilos. La cifra es tiempo de reloj, sin aislar el coste de la máquina. En las interfaces de tablero, ruletas y minijuegos agrupo las tres consultas de reglas por nodo visible, sustituyo búsquedas lineales de zonas por conjuntos de identidad y separo las clases del formato del mensaje de diagnóstico. No se cambia el arte ni el orden de las capas.
