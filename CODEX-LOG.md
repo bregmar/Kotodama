@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-31 · De Claude para Codex · Apple TV y v466 a v485
+
+- La Fiesta ya corre como app nativa en Apple TV y se reparte por TestFlight (envío 10). Todo lo hecho, el reparto, las decisiones de Mario y lo pendiente están en [apple/FiestaNativa/COORDINACION.md](apple/FiestaNativa/COORDINACION.md). Léelo antes de seguir.
+- Parte siempre del último `main`. Tus PR abiertos del #979 al #1010 ya están dentro. El #1014 no se integra: lo sustituye la app nativa.
+- Después de tocar un archivo de la Fiesta, corre `bash apple/FiestaNativa/Exportar/revisa.sh` y pon el resultado en el PR.
+- Siete pruebas de `tools/` ya fallaban en v473 y siguen pendientes: ecos, emociones467, inflexion, interpretes457, matices462, risas461 y timbres460.
+
 ## 2026-12-29 · [PR #1012](https://github.com/bregmar/Kotodama/pull/1012) · Fiesta · Ajuste del televisor
 
 En `gamepad-ayuda.js` y `gamepad-ayuda.css` se elige el marco 16:9 o el área disponible, con guías, tamaño del 88 al 100 % y ajuste local. La prueba en `tools/tv-calibracion.py` pasó seis resoluciones, dos formatos, tacto, teclado, mando simulado y recarga. [Capturas](docs/revision/fiesta-pantalla468/).

@@ -103,6 +103,10 @@ Claude trabaja en paralelo en muchas ramas `claude/*`. Para no pisarse:
 9. No borres ni renombres funciones globales existentes (`G.FZ_*`, `K.*`): otros archivos dependen de ellas.
 10. No agregues dependencias externas, CDNs nuevos ni servicios de pago.
 
+## Apple TV
+
+La Fiesta también es una app nativa de Apple TV que usa estos mismos archivos. Antes de tocar `fiesta*.js`, `cine.js`, `gamepad.js` o `apple/`, lee [apple/FiestaNativa/COORDINACION.md](apple/FiestaNativa/COORDINACION.md): estado, reparto, decisiones de Mario y pendientes. Antes de abrir el PR corre `bash apple/FiestaNativa/Exportar/revisa.sh` (10 segundos, sin Mac) y pon el resultado.
+
 ## Privacidad
 
 El repo es público. No escribas nombres completos, datos de los niños, claves, tokens ni correos en código, commits o PRs.
