@@ -144,6 +144,12 @@ Corregí el recorrido inyectado del simulador. Al desactivar la aceleración de 
 
 El ensayo de 60 fases usa la placa de fiesta-cuadros.js y comprueba el aviso del gorrito, el turno humano, el minijuego y la restauración al finalizar o fallar. Pasaron las 60 fases y el diagnóstico de cierre inducido. Repetir los recorridos del simulador tras #1089. Mantener un solo envío a TestFlight.
 
+### PR #1091 · Apple TV · Escribir solo la nueva línea de diagnóstico
+
+Fiesta.swift escribe solo la nueva línea de medidas.txt en la cola de diagnóstico. Conserva el límite de 200 kB, reconstruye el registro si se borra o se corta y respeta los caracteres japoneses al rotar. Es independiente del guardado.
+
+Al reproducir las 5434 líneas capturadas en los dos lotes de Hermes 53025403297, el volumen de datos solicitado al archivo pasa de 415,12 MB a 0,54 MB. Es un cálculo sobre el registro del simulador. No mide FPS ni escrituras físicas. Prueba en ritmo.sh para 4000 líneas, rotación y archivo truncado. Pendientes Xcode y comprobación en tele. Integrar después de #1090, un único envío para Mario.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

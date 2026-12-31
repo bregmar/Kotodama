@@ -18,13 +18,56 @@ func memoriaMB() -> Double { var i = task_vm_info_data_t(), c = mach_msg_type_nu
 
 func mirar(_ o: SIMD3<Float>, _ a: SIMD3<Float>) -> simd_float4x4 { let z = normalize(o - a), x = normalize(cross(SIMD3(0, 1, 0), z)), y = cross(z, x); return simd_float4x4(SIMD4(x.x, y.x, z.x, 0), SIMD4(x.y, y.y, z.y, 0), SIMD4(x.z, y.z, z.z, 0), SIMD4(-dot(x, o), -dot(y, o), -dot(z, o), 1)) }
 
+/// Solo para medidas.txt. La partida usa su propia cola y persistencia.
+final class RegistroTV {
+  private let destino: URL
+  private var historial = Data()
+  private var persistidos = 0
+  init(_ url: URL) { destino = url }
+
+  /// En la cola de diagnóstico. Un cambio de sesión o una rotación sustituye
+  /// el fichero. En el resto de líneas solo se escriben los bytes nuevos.
+  func agrega(_ linea: String) {
+    var entrada = Data(linea.utf8)
+    entrada.append(10)
+    historial.append(entrada)
+    if historial.count > 200_000 {
+      let fin = historial.suffix(100_000)
+      // Empezar en el límite de una línea para conservar UTF-8 y los contadores.
+      if let corte = fin.dropLast().firstIndex(of: 10) {
+        historial = Data(fin[fin.index(after: corte)...])
+      } else {
+        historial = Data(fin.drop(while: { ($0 & 0xc0) == 0x80 }))
+      }
+      persistidos = 0
+    }
+    if persistidos > 0, let archivo = try? FileHandle(forWritingTo: destino) {
+      defer { try? archivo.close() }
+      do {
+        if try archivo.seekToEnd() == UInt64(persistidos) {
+          try archivo.write(contentsOf: entrada)
+          persistidos = historial.count
+          return
+        }
+      } catch {} // Si faltó parte del registro, reconstruirlo abajo.
+    }
+    do {
+      try historial.write(to: destino, options: .atomic)
+      persistidos = historial.count
+    } catch { persistidos = 0 }
+  }
+}
+
 final class Bitacora { // se lee desde la Mac con devicectl
-  static let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("medidas.txt"); static var t = ""; static let q = DispatchQueue(label: "bitacora")
+  static let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("medidas.txt")
+  static let q = DispatchQueue(label: "bitacora", qos: .utility)
+  private static let registro = RegistroTV(url)
   static func di(_ s: String) {
     #if !TIENDA
     NSLog("KTV %@", s)
     #endif
-    q.async { t += s + "\n"; if t.utf8.count > 200_000 { t = String(t.suffix(100_000)) }; try? t.write(to: url, atomically: true, encoding: .utf8) } }
+    q.async { registro.agrega(s) }
+  }
 }
 
 /// Calidad automática. Solo baja si de verdad se pierden cuadros y la gráfica (o el juego) es la causa; los menús no cambian.

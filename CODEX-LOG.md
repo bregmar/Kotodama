@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1091](https://github.com/bregmar/Kotodama/pull/1091) · Apple TV · Escribir solo la nueva línea de diagnóstico
+
+Fiesta.swift escribe solo la nueva línea de medidas.txt en la cola de diagnóstico. Conserva el límite de 200 kB, reconstruye el registro si se borra o se corta y respeta los caracteres japoneses al rotar. Es independiente del guardado.
+
+Al reproducir las 5434 líneas capturadas en los dos lotes de Hermes 53025403297, el volumen de datos solicitado al archivo pasa de 415,12 MB a 0,54 MB. Es un cálculo sobre el registro del simulador. No mide FPS ni escrituras físicas. Prueba en ritmo.sh para 4000 líneas, rotación y archivo truncado. Pendientes Xcode y comprobación en tele. Integrar después de #1090, un único envío para Mario.
+
 ## 2026-12-31 · [PR #1090](https://github.com/bregmar/Kotodama/pull/1090) · Apple TV · Continuar los avisos de CPU al medir los tableros
 
 Corregí el recorrido inyectado del simulador. Al desactivar la aceleración de CPU también se desactivaba el plazo de Seguir, que puede dejar el ensayo a la espera de mando. Se mantiene la lectura de 1,9 s para avisos de CPU durante la medición, sin contestar compras ni elegir rutas. El juego instalado permanece intacto.

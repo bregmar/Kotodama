@@ -245,3 +245,38 @@ print("15 lienzos idénticos, ASTC de 4, 5 y 6, tamaños impares y niveles trunc
 SWIFT
 } > "$d/texturas.swift"
 swift "$d/texturas.swift"
+
+# Archivo temporal independiente del registro de la aplicación.
+{
+echo 'import Foundation'
+sed -n '/^final class RegistroTV {/,/^}/p' Fiesta.swift
+cat <<'SWIFT'
+let path = URL(fileURLWithPath: CommandLine.arguments[1])
+let registro = RegistroTV(path)
+func lee() throws -> String { try String(contentsOf: path, encoding: .utf8) }
+try "otra sesión".write(to: path, atomically: true, encoding: .utf8)
+registro.agrega("principio")
+let lector = try FileHandle(forReadingFrom: path)
+registro.agrega("日本語")
+let esperado = "principio\n日本語\n"
+let enDisco = try lector.readToEnd()
+try lector.close()
+precondition(enDisco == Data(esperado.utf8))
+try FileManager.default.removeItem(at: path)
+registro.agrega("sigue")
+let repuesto = try lee()
+precondition(repuesto == esperado+"sigue\n")
+try "cortado".write(to: path, atomically: true, encoding: .utf8)
+registro.agrega("fin")
+let trasCorte = try lee()
+precondition(trasCorte == repuesto+"fin\n")
+for i in 0..<4000 { registro.agrega("intervalos 1,300,299,300,0,32 · 状態 "+String(i)+String(repeating:"x",count:52)) }
+let final = try lee()
+precondition(final.utf8.count <= 200_000 && final.hasPrefix("intervalos ") && final.contains("3999x"))
+registro.agrega(String(repeating: "語", count: 100_000))
+let grande = try lee()
+precondition(grande.utf8.count <= 100_000 && grande.hasSuffix("語\n"))
+print("Registro de 4000 líneas, borrado, truncado y rotación UTF-8 correctos.")
+SWIFT
+} > "$d/registro.swift"
+swift "$d/registro.swift" "$d/medidas.txt"
