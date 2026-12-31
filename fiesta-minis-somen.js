@@ -703,7 +703,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     let enJuego=false;
     const retirar = b => { b.visible=false; reserva.push(b); };
     const fire = (i) => { if (!enJuego) return; const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = reserva.pop() || makeBall(); ball.visible=true;
-      ball.position.copy(s.from); if (!ball.parent) sc.add(ball); G.FZ_JUGO?.bola(ball, { estela: 0, polvo: false }); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
+      ball.position.copy(s.from); if (!ball.parent) sc.add(ball); G.FZ_JUGO?.bola(ball, { estela: 0, polvo: false }); act(p.mon, 'throw', .6); C.tone(520, 0, .1, 'sine', .06);
       // Proyección horizontal sobre la normal del muro. La altura se obtiene de
       // la misma curva que dibuja la guía, sin adelantar el impacto en diagonal.
       let crossing = 1;
