@@ -648,7 +648,7 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   const duelo = juego && Object.keys(G.FZ_DUEL || {}).find(k => G.FZ_DUEL[k] === juego);
   const acumula = ['pesca', 'taiko', 'memoria', 'linternas', 'sumo', 'gomi', 'somen', 'yukigassen', 'bola', 'kasa', 'omikuji', 'kane', 'nubes', 'shinkansen', 'sensu', 'incienso', 'cucharon', 'farolhumo', 'kendama', 'onsen', 'pachinko', 'taru'].includes(tipo)
     || ['mochi', 'mame', 'sushi', 'hata', 'karuta', 'hane', 'maneki', 'avion', 'kendo', 'kaze', 'otoshi'].includes(duelo);
-  const anterior = [], puntos = [], avisos = [];
+  const anterior = [], puntos = [], avisos = [], tallas = [], largos = [];
   // El mismo retrato se recoloca cuando un mensaje sustituye los puntos.
   const caras=[];
   const cara=(i,p,estado)=>{
@@ -669,6 +669,9 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   const set = (i, html) => {
     if (anterior[i] === html && html != null) return;
     anterior[i] = html;
+    // Un número que cambia con las mismas cifras ocupa lo mismo.
+    const letras = String(html ?? '').replace(/<[^>]*>/g, '').length;
+    if (letras !== largos[i]) { largos[i] = letras; tallas[i] = null; }
     const el = els[i];
     el.innerHTML = html;
     if (html!=='' && html!=null && st.grada?.etiqueta && !el.classList.contains('fz-tkj')) st.grada.colocar(i,el);
@@ -709,15 +712,23 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   // El botón táctil se dibuja por encima de los puntos. Reservar su rectángulo
   // sin medir todos los botones en cada fotograma (también en una TV emparejada).
   let controles, anchoPads, altoPads, zonas = [];
+  // Preguntar medidas obliga a rehacer la página, y las etiquetas la cambian en
+  // cada cuadro: eran de 3 a 10 ms por cuadro en casi todos los minijuegos.
+  // Se vuelve a medir cada 12 cuadros, y al momento si cambia la ventana o el texto.
+  let medidas = null, edad = 0;
   const place = (cam, vp) => {
-    if (box.style.display === 'none') box.style.display = '';
-    // Medir primero, pintar al final. El reloj cambia con la orientación,
-    // el área segura y algunas pruebas que lo colocan en el centro.
-    const frame = K.tv?.frame() || null, rect = X().localRect;
-    const r = rect(st.r.domElement, frame);
-    const dial = rect(box.parentElement?.querySelector('.fz-clock'), frame);
-    const reloj = dial?.width ? dial : null;
-    const cabecera = reloj && rect(box.parentElement.querySelector('.fz-top'), frame);
+    if (box.style.display === 'none') { box.style.display = ''; medidas = null; }
+    const rect = X().localRect;
+    if (!medidas || ++edad >= 12 || Date.now() - medidas.t > 250 || medidas.w !== innerWidth || medidas.h !== innerHeight) {
+      // Medir primero, pintar al final. El reloj cambia con la orientación,
+      // el área segura y algunas pruebas que lo colocan en el centro.
+      const frame = K.tv?.frame() || null;
+      const dial = rect(box.parentElement?.querySelector('.fz-clock'), frame);
+      medidas = { t: Date.now(), w: innerWidth, h: innerHeight, frame, r: rect(st.r.domElement, frame), reloj: dial?.width ? dial : null };
+      medidas.cabecera = medidas.reloj && rect(box.parentElement.querySelector('.fz-top'), frame);
+      edad = 0; tallas.length = 0;
+    }
+    const { frame, r, reloj, cabecera } = medidas;
     const ancho = frame?.width || innerWidth, alto = frame?.height || innerHeight, activos = [];
     const pads = box.parentElement?.querySelector('.fz-pads');
     if (pads !== controles || anchoPads !== ancho || altoPads !== alto) {
@@ -727,7 +738,8 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
     }
     objs.forEach((o, i) => {
       const e = els[i];
-      if (!o || !e.firstChild) return;
+      if (!o || !e.firstChild) { tallas[i] = null; return; }
+      const talla = tallas[i] || (tallas[i] = [e.offsetWidth || 1, e.offsetHeight || 22]);
       const c = Array.isArray(cam) ? cam[i] : (cam || st.cam);
       const [u, v0, w, h] = vp ? vp[i] : [0, 0, 1, 1];
       const x0 = r.left + u * r.width, y0 = r.top + (1 - v0 - h) * r.height;
@@ -740,9 +752,9 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
       const izq = vp ? Math.max(0, x0 + 3) : 0, der = vp ? Math.min(ancho, x0 + dx - 3) : ancho;
       const arriba = vp ? Math.max(0, y0 + 5) : 0, abajo = vp ? Math.min(alto, y0 + dy - 6) : alto;
       // En cuadrantes estrechos, un combo largo debe caber en su propia vista.
-      const natural = e.offsetWidth || 1;
+      const natural = talla[0];
       const escala = vp ? Math.min(1, Math.max(1, der - izq - 6) / natural) : 1;
-      const hw = natural * escala / 2 + 3, altura = (e.offsetHeight || 22) * escala;
+      const hw = natural * escala / 2 + 3, altura = talla[1] * escala;
       const ajuste = pie ? altura + 8 : medio ? altura / 2 : 0;
       let cuerpo = null;
       if (!pie && !medio && (o.userData.tagY == null || o.userData.tagY > .5)) {

@@ -319,8 +319,10 @@ function escena(S,j){
     return {raiz,cartas,jugadores};
   });
   // El marco sigue la ventana al abrir o cerrar la tableta.
-  let W,H;
+  let W,H,turno=0;
   function ajustar(ov){
+    // Preguntar el tamaño rehace la página: basta uno de cada ocho cuadros.
+    if(W&&++turno%8)return;
     const w=st.host.clientWidth,h=st.host.clientHeight;
     if(!w||!h||w===W&&h===H)return;
     if(!W||Math.abs(w/h-W/H)>.12)noche(fondo,w/h);
