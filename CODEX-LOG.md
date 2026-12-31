@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1069](https://github.com/bregmar/Kotodama/pull/1069) · Apple TV · El farol impostor
+
+Agregué el juego de memoria 3 contra 1. Un farol cambia al apagarse las luces, dos votos acertados suman para el trío. Corregí el dibujo del botón sobre cada zona también para fútbol y muro. Verifiqué los cuatro puestos, vencimiento, 50 123 victorias del oni en 100 000 simulaciones y mandos mixtos. Exportación correcta de 225 guiones. El repaso de TV pasa a 92 juegos en dos lotes de 46 y 35 arcades. Falta jugar en familia.
+
 ## 2026-12-31 · [PR #1068](https://github.com/bregmar/Kotodama/pull/1068) · Apple TV · Dar tiempo para elegir sin revelar la respuesta
 
 Añadí cuenta atrás a Jan-ken-pon, Rivalidad legendaria y apuestas. Reubiqué los segundos del guiño y Cuatro faroles. Los retos rápidos de Sendas, Espejos y Fuegos muestran décimas. Los mandos ocultan la dirección mientras se vota. Probé la pausa, el vencimiento sin gasto, la elección compartida y el retiro de controles. Exportación de 224 guiones correcta. Falta comprobar en el aparato.

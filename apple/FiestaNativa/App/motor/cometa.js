@@ -40,10 +40,13 @@ function iniciar(equipos,cpu,rng=Math.random,mural=false){
   };
   abrir();return j;
 }
-G.FZ_COMETA={iniciar,porteria,gradas:(sc,C,T)=>campo(sc,C,T,'gradas')};
+G.FZ_COMETA={iniciar,porteria,controles,gradas:(sc,C,T)=>campo(sc,C,T,'gradas')};
 const lados=[L('Izquierda','Left'),L('Centro','Middle'),L('Derecha','Right')];
 const cuatro=[lados[0],L('Centro izquierda','Center left'),L('Centro derecha','Center right'),lados[2]];
+// Compartido por las canchas y el juego de memoria. Los cuatro paneles
+// mantienen sus lugares también cuando a un equipo solo le toca observar.
 function controles(S,j){
+  const eligiendo=()=>j.fase==='elegir'||j.fase==='votar';
   const doc=document,ov=doc.getElementById('fzov'),C=G.FZK;
   const barra=doc.createElement('div'),pads=doc.createElement('div');
   barra.className='fc-marca';barra.innerHTML='<b></b><strong></strong><em></em>';
@@ -65,25 +68,26 @@ function controles(S,j){
   }
   ov.append(barra,pads,zonas);
   let fase,previo;
+  if(j.farol)zonas.classList.add('faroles');
   if(!j.mural)pads.classList.add('cuatro');
   function mandos(){
     const mapa=[];
     Array.from(navigator.getGamepads?.()||[]).filter(Boolean).forEach((gp,k)=>{
       const i=G.GP?.playerOf(k);if(i!=null)mapa[i]=gp;
     });
-    const dibujos=marcas.map(()=>new Map());
+    const dibujos=marcas.map(()=>new Set());
     for(const i of j.orden)teclas[i]?.forEach((e,k)=>{
       const cod=(j.mural?'LDR':'LDUR')[k];
       const svg=G.FZ_TEAM.mikoshi?.teclaDe(mapa[i],cod);
       e.style.backgroundImage=svg?'url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'")':'none';
       e.textContent=svg?'':(['L','D','R'].includes(cod)?{L:'‹',D:'●',R:'›'}[cod]:'▲');
-      if(svg&&!G.FZ_CPU(S.pl[i]))dibujos[k].set(svg,i);
+      if(svg&&!G.FZ_CPU(S.pl[i]))dibujos[k].add(svg);
     });
     for(let k=0;k<marcas.length;k++){
       const m=marcas[k];m.innerHTML='<b>'+(k+1)+'</b>';
-      for(const [svg,i] of dibujos[k]){
+      for(const svg of dibujos[k]){
         const e=doc.createElement('i');
-        e.style.backgroundImage='url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+')';
+        e.style.backgroundImage='url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'")';
         m.appendChild(e);
       }
       m.hidden=!dibujos[k].size;
@@ -93,7 +97,7 @@ function controles(S,j){
 
     for(const i of j.orden){
       const caja=filas[i].lastElementChild;caja.innerHTML='';
-      const elige=j.fase==='elegir';
+      const elige=eligiendo();
       teclas[i]=[];
       if(j.fuera.has(i)||!elige)continue;
       teclas[i]=(j.mural?lados:cuatro).map((lado,k)=>{
@@ -113,12 +117,24 @@ function controles(S,j){
   }
   S.st.cierresMini?.add(quitar);
   function pintar(){
-    const elige=j.fase==='elegir',seg=Math.max(0,Math.ceil(5-j.t)),tabla=j.eleccion;
+    const elige=eligiendo(),seg=Math.max(0,Math.ceil((j.limite||5)-j.t)),tabla=j.eleccion;
     let listos=0;for(const i of j.orden)if(tabla[i]!=null)listos|=1<<i;
-    const clave=(j.tiro*16+listos)*8+(elige?seg:0);
+    const clave=(j.tiro*16+listos)*16+(elige?seg:0);
     if(previo===clave&&fase===j.fase)return;
     if(fase!==j.fase&&elige)opciones();
     fase=j.fase;previo=clave;zonas.hidden=!elige;
+    if(j.farol){
+      tiro.textContent=L('Oni ','Oni ')+j.trucos+' / 3   ·   '+L('Trío ','Trio ')+j.aciertos+' / 3';
+      frase.textContent=j.texto();
+      reloj.classList.toggle('fc-prisa',elige&&seg<=2);
+      reloj.textContent=elige?seg+' s':L('Noche ','Night ')+j.tiro+' / 5';
+      for(const i of j.orden){
+        const turno=elige&&j.participa(i),listo=turno&&tabla[i]!=null;
+        avisos[i].textContent=listo?L('Listo','Ready'):turno?L('Elige','Choose'):i===j.uno?'Oni':L('Observa','Watch');
+        filas[i].classList.toggle('listo',listo);
+      }
+      return;
+    }
     const toca=j.tocados.length;
     tiro.textContent=L('TIRO ','SHOT ')+j.tiro+' / '+j.max+(j.mural?'':L('   ·   Goles ','   ·   Goals ')+j.goles+' / 3');
     frase.textContent=elige?L('Elige tu zona','Choose your zone'):
