@@ -70,7 +70,7 @@ struct Archivo : jsi::Buffer { NSData *d; Archivo(NSData *x) : d(x) {} size_t si
 - (JSGlobalContextRef)JSGlobalContextRef { return reinterpret_cast<JSGlobalContextRef>(h.get()); }
 - (HJSValue *)evaluateScript:(NSString *)s { return [self evaluateScript:s withSourceURL:nil]; }
 - (HJSValue *)evaluateScript:(NSString *)s withSourceURL:(NSURL *)u { std::string t = s.UTF8String ?: "", n = u.absoluteString.UTF8String ?: "app"; return caja(self, corre(self, [&](Runtime &rt) { return rt.evaluateJavaScript(std::make_shared<jsi::StringBuffer>(t), n); })); }
-- (BOOL)correArchivo:(NSURL *)u { NSData *d = [NSData dataWithContentsOfURL:u options:NSDataReadingMappedIfSafe error:nil]; if (!d) return NO; __block BOOL bien = NO; corre(self, [&](Runtime &rt) { rt.evaluateJavaScript(std::make_shared<Archivo>(d), "juego"); bien = YES; return Value(); }); return bien; }
+- (BOOL)correArchivo:(NSURL *)u { NSData *d = [NSData dataWithContentsOfURL:u options:NSDataReadingMappedIfSafe error:nil]; if (!d) return NO; BOOL bien = NO; corre(self, [&](Runtime &rt) { rt.evaluateJavaScript(std::make_shared<Archivo>(d), "juego"); bien = YES; return Value(); }); return bien; }
 - (HJSValue *)objectForKeyedSubscript:(id)k { return caja(self, corre(self, [&](Runtime &rt) { return h->global->getProperty(rt, [k description].UTF8String); })); }
 - (void)setObject:(id)o forKeyedSubscript:(NSObject<NSCopying> *)k { corre(self, [&](Runtime &rt) { h->global->setProperty(rt, k.description.UTF8String, aJS(*h, o)); return Value(); }); }
 @end
@@ -86,9 +86,9 @@ struct Archivo : jsi::Buffer { NSData *d; Archivo(NSData *x) : d(x) {} size_t si
 - (BOOL)isObject { return v.isObject(); }
 - (BOOL)isUndefined { return v.isUndefined(); }
 - (BOOL)isNull { return v.isNull(); }
-- (NSArray *)toArray { __block id r = nil; corre(_context, [&](Runtime &rt) { r = deJS(rt, v); return Value(); }); return [r isKindOfClass:NSArray.class] ? r : nil; }
-- (NSString *)toString { __block NSString *r = @""; corre(_context, [&](Runtime &rt) { r = cadena(v.toString(rt).utf8(rt)); return Value(); }); return r; }
-- (double)toDouble { __block double r = NAN; if (v.isNumber()) return v.getNumber(); corre(_context, [&](Runtime &rt) { r = numero(rt, v); return Value(); }); return r; }
+- (NSArray *)toArray { id r = nil; corre(_context, [&](Runtime &rt) { r = deJS(rt, v); return Value(); }); return [r isKindOfClass:NSArray.class] ? r : nil; }
+- (NSString *)toString { NSString *r = @""; corre(_context, [&](Runtime &rt) { r = cadena(v.toString(rt).utf8(rt)); return Value(); }); return r; }
+- (double)toDouble { double r = NAN; if (v.isNumber()) return v.getNumber(); corre(_context, [&](Runtime &rt) { r = numero(rt, v); return Value(); }); return r; }
 - (int32_t)toInt32 { return (int32_t)entero(self.toDouble); }
 - (BOOL)toBool { return cierto(*h->rt, v); }
 - (HJSValue *)llama:(NSArray *)a nuevo:(BOOL)n { return caja(_context, corre(_context, [&](Runtime &rt) { std::vector<Value> z; z.reserve(a.count); for (id x in a) z.push_back(aJS(*h, x)); Function f = v.asObject(rt).asFunction(rt); return n ? f.callAsConstructor(rt, (const Value *)z.data(), z.size()) : f.call(rt, (const Value *)z.data(), z.size()); })); }
