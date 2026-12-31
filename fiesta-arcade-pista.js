@@ -385,7 +385,7 @@ function calle(A) {
         const agacha=tunel&&b&&b.nivel===0&&distancia(q,b)<22&&q.alt>=base;
         const pies=buceo||pistas?L(v+6,z+14,z+h-5):v+(saltos||agacha?0:3);
         const pose=q.rebote>0&&q.ultimoCambio<0?'perder':buceo?'idle':pistas||q.alt>=base?'correr':'saltar';
-        g.pj(q,u,pies,agacha?alto1*.6:pistas?22:alto1,pose,t);
+        g.pj(q,u,pies,agacha?alto1*.6:pistas?24:alto1+2,pose,t);
         if(pistas){
           const cy=pies-1;
           for(const j of [-1,1]){
@@ -403,7 +403,18 @@ function calle(A) {
         }
       }
       if(q.rebote>0&&!A.reducido)aro(u,v,10,q.ultimoCambio<0?coral:q.color);
-      g.texto('J'+(q.i+1),14,z+10,q.color);
+      // Estela de aciertos y siguiente zona de contacto por carril.
+      r(5,z+3,19,19,tinta);r(5,z+3,2,19,q.color);
+      g.texto('J'+(q.i+1),15,z+10,q.color);
+      for(let j=0;j<3;j++)r(9+j*5,z+17,4,2,j<(q.racha||0)?oro:q.borde);
+      if(b&&!tren&&!velas&&distancia(q,b)>9&&distancia(q,b)<85){
+        const dx=distancia(q,b);
+        const c=pistas||comida&&b.malo||tunel&&b.nivel!==0||saltos?coral:oro;
+        const marca=alto||buceo?z+y(b):pistas?z+via(b.nivel):suelo;
+        const x=u+dx;
+        r(x-6,marca+5,13,2,tinta);r(x-5,marca+5,11,1,c);
+        if(alto||buceo||pistas)r(u+11,marca,4,1,c);
+      }
       g.c.restore();
     }
   };
@@ -511,7 +522,12 @@ function feria(A){
         guia?f<.32:f<.38||!!q.direccion);
       // El reloj común marca las tandas. La animación de una elección
       // tardía no debe tapar la siguiente señal ni bloquear el primer toque.
-      if(q.cd>0&&(torre||arco))continue;
+      if(torre||arco){
+        // Un toque hasta 83 ms antes de recuperar el arco o la viga
+        // cuenta al quedar libre. Mantener no dispara una segunda vez.
+        if(q.cd>0){if(q.pulso&&q.cd<=.084)q.preparado=true;continue;}
+        if(q.preparado){q.pulso=true;q.preparado=false;}
+      }
       if(torre){
         if(!q.pulso)continue;
         const x=onda(),ancho=apoyo(q,x),izq=Math.max(x-17,q.base-q.ancho/2);
@@ -933,6 +949,12 @@ function feria(A){
       r(izq+2,4,w-4,H-7,'#17103456');r(izq+3,H-7,w-6,3,q.color);
       r(x-14,5,28,16,tinta);r(x-12,6,24,1,q.color);
       texto('J'+(q.i+1),x,14,q.color,10);
+      // La insignia cuenta los cinco aciertos del bono, sin ocupar la diana.
+      for(let j=0;j<5;j++)r(x-12+5*j,22,4,2,j<((q.racha||0)-1)%5+1?oro:q.borde);
+      if((arco||torre)&&q.cd>0){
+        const listo=L(1-q.cd/(q.ultimoCambio>0?.27:.53),0,1);
+        r(x-13,25,26,2,tinta);r(x-13,25,26*listo,2,q.preparado?oro:aqua);
+      }
       if(A.dorada){
         const c=A.reducido||Math.sin(A.t*10)>0?oro:'#ffae35';
         r(izq+2,4,w-4,2,c);r(izq+2,4,2,H-8,c);r(izq+w-4,4,2,H-8,c);
@@ -951,7 +973,7 @@ function feria(A){
         else if(guia)puertas(g,q,x,b,t);
         else senal(g,q,x,t);
         const reaccion=t<.52?(bien?'ganar':'perder'):'idle';
-        g.pj(q,x,179,44,reaccion,A.t);
+        g.pj(q,x,180,49,reaccion,A.t);
         if(!arco&&!seta){
           const d=w*.72,z=x-d/2;
           r(z-1,118,d+2,6,tinta);r(z,119,d*fase(),4,q.color);

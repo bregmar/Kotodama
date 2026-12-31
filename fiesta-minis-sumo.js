@@ -496,7 +496,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       tg.place();
     };
     const camAt = new TH.Vector3(0, TOP + .62, 0), centro = new TH.Vector3();
-    let live = false, boost = 1, golpe = 0;
+    let live = false, boost = 1, golpe = 0, radioCam=0;
     const tactil=P.some(p=>!p.cpu);
     const camF = dt => {
       centro.set(0,0,0); let total = 0;
@@ -515,8 +515,13 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '相撲', d: 'Gana m�
       // Acompañar el choque sobre el eje de la cámara sin vibración al azar.
       golpe = Math.max(0,golpe-dt);
       const pulso = reducir ? 0 : .48*Math.sin(Math.PI*golpe/.35);
-      G.FZ_FIT(st, camAt, 6.1 + spread*.78 - pulso, 4.8 + spread*.66,
-        Math.max(1.92,ancho+1.03), camAt.z+.38);
+      // Abrir enseguida cuando salen despedidos. Acercarse con calma al
+      // trabar los brazos para no perseguir cada paso del forcejeo.
+      radioCam=!dt||reducir?spread:radioCam+(spread-radioCam)*(1-Math.exp(-dt*(spread>radioCam?14:3.2)));
+      const radio=Math.max(spread-.17,radioCam);
+      const borde=Math.max(0,radio-2.65);
+      G.FZ_FIT(st,camAt,4.68+radio*.835+borde*.34-pulso*.56,3.92+radio*.69+borde*.24,
+        Math.max(1.82,ancho+1.02),camAt.z+.37);
     };
     const stomp = async (p) => { if (has(p, 'shiko')) C.act(p.mon, 'shiko', 2.2); else C.act(p.mon, 'jump', 1.2); await sleep(610); if (st.s !== sc || st.dead) return; if (!reducir) dust(st, p.mon.position, 7); C.tone(70, 0, .35, 'sine', .35, 40); K.noise && C.ac() && K.noise(0, .12, .18, 300); };
     // ---------- intro cinematográfica ----------

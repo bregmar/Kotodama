@@ -1,6 +1,10 @@
 # Apple TV: estado y reparto entre Claude y Codex
 
-Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+Actualizado el 2026-12-31 (integración web v490, último envío confirmado 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+
+## Integración #1060
+
+Mario pidió a Codex integrar y enviar esta tanda de Apple TV. Incluye #1042 a #1058 y las novedades de la web hasta v489. No iniciar un segundo envío de esta tanda. Comprobar el último estado en los flujos de Hermes, TestFlight y Grupo antes de publicar de nuevo. El número de la app lo asigna el flujo de envío, no la versión web. Se mantiene Hermes.
 
 ## Lo que hay que saber primero
 
@@ -15,6 +19,13 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 
 | Guion | Para qué |
 |---|---|
+| `huellas.py` y `App/motor/huellas.js` | reserva, activación por personaje y marcas de viaje |
+| `apoyos.py` | calibración del esqueleto y de la huella de Fénix y Kitsune antes del horno |
+| `dorado.py` y `loto.js` | marcha exclusiva de Buda, con refracción en el pase de ambiente de Metal |
+| `estelas.py` y `estelas.js` | viajes del tablero, huellas del ciervo de Nara y rayo compartido con Nube Veloz |
+| `continuidad.py` | límite de giro de las articulaciones al cambiar de gesto |
+| `vestuario.py` y `App/motor/vestuario.js` | ropa temporal de prueba, pañuelos de retratos y sprites de arcade |
+| `App/motor/cometa.js` y `cometa.css` | Fútbol del Cometa, solo Apple TV |
 | `horno.py` | cuentas largas de tableros y personajes que se leen ya hechas |
 | `fluidez.py`, `esperas.py`, `carga.py` | tirones, cortinas, pantalla de carga, modelos preparados mientras se leen las instrucciones |
 | `mandos.py`, `elige.py`, `apuesta.py` | botones según el control, selección con varios controles a la vez, apuesta en la casilla VS |
@@ -27,7 +38,7 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 84 minijuegos en dos lotes y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `b4ffc1c6cd`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 89 minijuegos en dos lotes de 45 y 44 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `64cfaa9e50`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
@@ -62,6 +73,23 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1058 sobre #1057. La explicación de la moneda anticipada queda junto al título, con espacio propio para la barra inferior, en ambos idiomas. En la tele física queda por comprobar el recorte de cada pantalla. Volver a lanzar fiesta-hermes sobre la última rama cuando termine el intento anterior.
+- Apple TV, PR #1057 sobre #1056. Los 18 personajes disponen de una ficha por cada bloque de cinco rondas, anticipada según el viaje y garantizada al tercer turno. Huellas de agua y descargas reutilizables solo en la tele. Quedan el simulador completo, los tiempos de la tele y el efecto en la primera compra. Ver DESPLAZAMIENTOS.md.
+- Apple TV, PR #1056 sobre #1055. El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo. Quedan la validación de Metal y la fluidez física.
+- Apple TV, PR #1055 sobre #1054. Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades. Queda probar latencia y botones con cuatro mandos en la tele.
+- Apple TV, PR #1054 sobre #1053. Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms. Pendiente comprobar tiempos de entrada y percentiles de cuadro con Metal y Hermes.
+- Apple TV, PR #1053 sobre #1052. En tvOS, Raijin utiliza el trazo de Nube Veloz. La ola de Ryūjin se curva con la espuma. Geisha deja pétalos y la luz de Hakuryū sigue su cola. Nara estrena huellas del ciervo. Pendiente suavizar algunos cambios de gesto y validar el coste en Metal.
+- Apple TV, PR #1052 sobre #1051. Buda camina por las casillas con un loto y hebras de oro. Metal refracta el entorno al pasar, con salida gradual. Monje conserva su nube. Pendiente validar el efecto Metal, el contacto con el terreno y la cadencia en el televisor.
+- Apple TV, PR #1051 sobre #1050. Recalibré patas, alas y apoyo en gestos y caídas, ajusté la ropa al cuerpo y regeneré el selector para Fénix y Kitsune. Pendiente revisar el movimiento en Metal con las prendas de prueba. Sólo tvOS.
+- Apple TV, PR #1050 sobre #1049. Catorce familias de ropa compartidas por las 88 pruebas y 35 arcades. Gran Sumo conserva a Zumian, la ropa del tablero vuelve sin tocar el perfil. Sólo tvOS. Integrar en orden #1042 a #1050, medir en Metal y comparar con kFzUniformes a 0 antes de TestFlight.
+- Apple TV, PR #1049 sobre #1048. Hakuryū guiña al celebrar y cierra ambos ojos al perder en los modelos vivos de tablero y pruebas. Respeta las cejas y los accesorios. Pendiente comprobar detalle de los párpados en Metal.
+- Apple TV, PR #1048 sobre #1047. Puntuación junto al jugador, mando con pulsaciones breves y señales de apuntado, precisión y giro por familia de juegos. Pendiente comprobar latencia y tamaño en Metal con mandos reales.
+- Apple TV, PR #1047 sobre #1046. Dos cámaras adaptativas que se abren al salir despedido un rival y al romperse las placas de hielo. Falta evaluar la lectura del borde en TV con jugadores humanos.
+- Apple TV, PR #1046 sobre #1045. Portada de tele con álbum de personajes y mapas. Siete iniciales, diez por tablero y Hakuryū por las esferas. Se guardan en común y se pueden consultar las historias tras el estreno. Probar el foco del mando y la máscara de revelación en Metal. Sin envío.
+- Apple TV, PR #1045 sobre #1044. Movimientos de 18 personajes, 11 soportes en mallas y previsualización de 14 cuadros en el selector. Sin alterar el azar ni las recompensas. Pendiente comparar coste en Metal. Ventajas solo propuestas en DESPLAZAMIENTOS.md.
+- Apple TV, PR #1044 sobre #1043. El carrusel de la tele pasa al código compartido. Los dados rotan durante el aterrizaje, se separan en profundidad y se leen en el orden espacial sin intercambiarse al final. Comprobar en la tele los bordes de árboles en giros manuales y reanudar después de abrir mapa.
+- Apple TV, PR #1043 sobre #1042. La estación del Shinkansen, los pasajeros y los trenes se preparan por etapas antes de activar el freno. El puente con Metal retira las matrices de reposo y procesa las bajas por lotes. Probar memoria antes y después de Shinkansen en Hermes y repetir la carrera con mandos físicos. Sin cambios de versión.
+- Apple TV, PR #1042, preparado en código compartido sin publicar la web. Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón. Falta medir ambos encuadres en Metal con mandos físicos, incluido el mando Siri y otros mandos a la vez.
 - v489, PR #1041. Hay 88 fichas, con cuatro juegos de equipo añadidos en 3 contra 1 y 2 contra 1. Repaso Hermes reparte 44 por lote. En El guiño secreto, probar que al soltar se tape la carta y que la previa no revele equipos. Usar el main actualizado al preparar el próximo envío. Los JPG nuevos están en Exportar/fotos.
 
 - La geometría usa nGuardaMalla. Al abrir con datos antiguos solo se retiran las 39 combinaciones de clave y valor de geometría conocidas. La partida se escribe en serie con revisión, copia comprimida en ajustes y vaciado al suspender. Probar con una partida del envío 10, salir a Inicio y volver. No desinstalar para esa prueba.

@@ -31,6 +31,22 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     tecla:{},mente:{},pulso:false,pulsado:false,proximo:0,mirar:1
   }));
   const confeti=[],rotulos=[],ecos=[];
+  const porCalles=()=>p[0].suelo!=null;
+  const porColumnas=()=>!!p[0].bloques;
+  // Un tanteo por persona, encima de su propia calle. Los positivos
+  // seguidos se acumulan. Una penalización empieza siempre otro rótulo.
+  function flotar(q,v,x,y,color,k){
+    let a=q.rotulo;
+    const junto=a&&a.t>0&&Math.sign(a.v)===Math.sign(v)&&(A.agrupa||a.t>.44);
+    if(!junto){
+      if(!a||a.t<=0){a=q.rotulo={};rotulos.push(a);}
+      a.v=0;
+    }
+    const izq=porColumnas()?q.i*W/n:0,alto=porCalles()?H/n:H,arr=porCalles()?q.i*alto:0;
+    a.v+=v;a.s=(a.v>0?'+':'')+a.v;a.t=.74;a.c=color;a.k=k;
+    a.x=limitar(x,izq+17,izq+(porColumnas()?W/n:W)-17);
+    a.y=limitar(y,arr+14,arr+alto-9);a.tope=arr+10;
+  }
   let temblor=0,quieto=0;
   const A={id,n,p,ficha,azar,rango,dado,t:0,sonar,fin:false,
     ai:()=>({}),paso:()=>{},pintar:()=>{},
@@ -64,12 +80,7 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       q.destello=.38;
       q.racha=v>0?(q.racha||0)+1:0;
       const gordo=base>=3;
-      const previo=A.agrupa&&q.rotulo?.t>0?q.rotulo:null;
-      if(previo){
-        // Puntos en goteo: un solo rótulo por jugador que va sumando.
-        previo.v+=v;previo.s=(previo.v>0?'+':'')+previo.v;previo.t=.6;
-        previo.x=limitar(x,16,W-16);previo.y=limitar(y-24,26,H-9);
-      }else if(rotulos.length<18)rotulos.push(q.rotulo={v,x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?gordo?blanco:oro:coral,t:.72,k:gordo?13:10});
+      flotar(q,v,x,A.agrupa?y-24:y,v>0?gordo?blanco:oro:coral,gordo?13:10);
       A.chispas(x,y,v>0?q.color:coral,gordo?14:8);
       if(gordo)A.chispas(x,y,oro,8);
       const voz=R.voces?.[id]||comunes,k=voz[v<0?2:gordo?1:0];
@@ -83,8 +94,10 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       const k=q.racha;
       if(k<5||k%5)return;
       A.sumar(q,2,x,y-13);q.racha=k;
-      const r=rotulos[rotulos.length-1];
-      if(r){r.s='¡Racha! '+r.s;r.k=11;r.c=aqua;r.t=.95;r.x=limitar(x,40,W-40);r.y=Math.max(r.y,56);}
+      const r=q.rotulo;
+      if(r){r.s='¡Racha! '+r.s;r.k=11;r.c=aqua;r.t=.95;const iz=porColumnas()?q.i*W/n:0;
+        r.x=limitar(x,iz+37,iz+(porColumnas()?W/n:W)-37);
+        if(!porCalles())r.y=Math.max(r.y,56);}
       A.son('racha',q);A.chispas(x,y,aqua,14);
     }
   };
@@ -94,7 +107,14 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     if(quieto>0){
       // El reloj también espera. Un toque dado aquí se cumple al soltar.
       quieto-=dt;temblor=Math.max(0,temblor-dt*14);
-      for(const q of p)if(entradas[q.i]?.a&&!q.pulsado)q.guardado=true;
+      for(const q of p)if(!q.cpu){
+        const e=entradas[q.i];
+        if(!e?.a)q.pulsado=false;
+        else if(!q.pulsado)q.guardado=true;
+        // Memorizar un giro corto durante un impacto sin prolongar el
+        // movimiento ni repetir órdenes cuando sólo se mantiene pulsado.
+        if(e?.x||e?.y){q.pendX=e.x;q.pendY=e.y;}
+      }
       return;
     }
     A.t+=dt;temblor=Math.max(0,temblor-dt*14);
@@ -115,7 +135,9 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       } else q.tecla=entradas[q.i]||{};
       const {x=0,y=0}=q.tecla,a=q.tecla.a||q.guardado&&!q.cpu;
       q.guardado=false;
-      q.dx=limitar(x,-1,1);q.dy=limitar(y,-1,1);
+      const pendiente=!x&&!y&&!demostracion;
+      q.dx=limitar(pendiente?q.pendX||0:x,-1,1);q.dy=limitar(pendiente?q.pendY||0:y,-1,1);
+      q.pendX=q.pendY=0;
       if(Math.abs(q.dx)>.1)q.mirar=Math.sign(q.dx);
       q.pulso=a&&!q.pulsado;q.pulsado=!!a;
       q.cd=Math.max(0,q.cd-dt);
@@ -130,7 +152,8 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       if(k.t<=0)confeti.splice(i,1);
     }
     for(let i=rotulos.length-1;i>=0;i--){
-      const k=rotulos[i];k.t-=dt;k.y-=(k.t>.5?52:9)*dt;
+      const k=rotulos[i];k.t-=dt;
+      k.y=Math.max(k.tope,k.y-(k.t>.5?42:10)*dt);
       if(k.t<=0)rotulos.splice(i,1);
     }
     if(A.t+1e-7>=ficha.segs)A.fin=true;
@@ -171,7 +194,12 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     }
     // Cada chispa nace blanca, toma el color del jugador y se apaga pequeña.
     if(!A.reducido)for(const k of confeti){const m=k.t>.26?3:k.t>.12?2:1;g.r(k.x,k.y,m,m,k.t>.33?blanco:k.c);}
-    for(const k of rotulos)g.texto(k.s,k.x,k.y,k.c,k.t>.63&&!A.reducido?k.k+5:k.k);
+    for(const k of rotulos){
+      const tam=k.t>.63&&!A.reducido?k.k+3:k.k,ancho=Math.min(36,Math.ceil(tam*.33*k.s.length)+3);
+      g.r(k.x-ancho,k.y-tam*.5-2,2*ancho,tam+4,'#160e30dd');
+      g.r(k.x-ancho+2,k.y+tam*.5+1,2*ancho-4,1,k.c);
+      g.texto(k.s,k.x,k.y,k.c,tam,ancho*2-4);
+    }
     if(mueve)g.c.restore();
     if(A.doble&&!A.fin){
       const c=A.reducido||Math.sin(A.t*12)>0?oro:'#ff9a3d';

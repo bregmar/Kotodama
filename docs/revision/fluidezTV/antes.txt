@@ -1,0 +1,19 @@
+Efectos 3240 cuadros sin reemplazar geometrías, 7 programas traducidos para Metal
+raijin 360 f 72 grados LeftArm 343
+ryu 360 f 33 grados LeftLeg 77
+kappa 360 f 34 grados LeftLeg 143
+tengu 360 f 30 grados RightLeg 66
+grulla 360 f 34 grados LeftLeg 57
+fenix 360 f 33 grados RightLeg 153
+buda 360 f 11 grados RightArm 217
+geisha 360 f 10 grados RightArm 217
+kodama 360 f 34 grados RightLeg 109
+monje 360 f 23 grados RightLeg 66
+kitsune 360 f 70 grados RightArm 342
+neko 360 f 33 grados RightLeg 88
+samurai 360 f 47 grados RightLeg 89
+zumian 360 f 38 grados RightLeg 109
+inoshishi 360 f 70 grados LeftArm 342
+komaa 360 f 34 grados RightLeg 132
+komaun 360 f 70 grados RightForeArm 319
+Total de cuadros 9360

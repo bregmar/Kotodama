@@ -1,0 +1,153 @@
+// Álbum familiar de Apple TV. Sólo una fiesta de tablero terminada deja una estampa.
+// Las claves de guardado son los identificadores estables, no el orden del menú.
+(()=>{
+const G=K.games,L=(es,en)=>window.KFJ?.en?en:es,tr=x=>window.KFJ?.tr?.(x)||x;
+const iniciales=['kitsune','kappa','tengu','ryu','inoshishi','zumian','samurai'];
+const rutas={
+  sensoji:['raijin','El tambor de la Puerta del Trueno','The drum at Thunder Gate'],
+  chureito:['grulla','Un vuelo sobre el Fuji','A flight over Mount Fuji'],
+  katsuoji:['monje','El guardián de los daruma','Keeper of the daruma'],
+  kinkakuji:['fenix','El ave que corona el Pabellón Dorado','The bird atop the Golden Pavilion'],
+  ginkakuji:['geisha','Las artes de Kioto','The arts of Kyoto'],
+  yasaka:['komaa','La gran boca del león','The open mouth of the great lion'],
+  nara:['buda','La sonrisa del Gran Buda','The smile of the Great Buddha'],
+  kasuga:['kodama','Una voz entre los cedros','A voice among the cedars'],
+  zojoji:['komaun','La guardia silenciosa de los jizō','The silent watch of the Jizō'],
+  shibuya:['neko','Las dos colas del cruce de neón','Two tails at the neon crossing']
+};
+// Textos propios de la edición de salón. Cada entrada cabe en la tarjeta de
+// la tele sin desplazamiento, incluso al elegir inglés o el tamaño de letra grande.
+const historias={
+  kitsune:['Al amanecer, Kitsune lleva cartas al santuario de Inari. Una vez encontró un sobre sin nombre. Desde entonces viaja en busca de quien dibujó un zorro en lugar de firmar.','At dawn Kitsune carries letters to Inari’s shrine. One envelope had no name. Ever since, Kitsune has been looking for the person who signed it with a little fox.'],
+  kappa:['Kappa guarda agua en el plato de su cabeza. Cuando ve una flor marchita se inclina para saludarla. De tanto hacer reverencias, ha plantado un jardín entero.','Kappa carries water in the dish on his head. To water a thirsty flower, he bows. After so many greetings, a whole garden has grown.'],
+  tengu:['En el monte Kurama, el pequeño tengu aprendió a dirigir el viento con su abanico. Aún practica el soplo más difícil de todos. Dar la vuelta a una sola página.','On Mount Kurama, little Tengu learned to steer the wind with his fan. He still practises the hardest trick of all. Turning a single page.'],
+  ryu:['Ryūjin, señor del mar, guarda en una concha la risa de su primera ola. Cuando el camino se queda sin agua, la abre un poquito y sigue adelante.','Ryūjin, lord of the sea, keeps the laughter of his first wave in a shell. When the water runs out, he opens it just a little and rides on.'],
+  samurai:['Antes de su primera guardia, el samurái prometió que nadie cruzaría el puente a solas. Aquella noche acompañó a una anciana, tres viajeros y una luciérnaga.','Before his first watch, the samurai promised that nobody would cross the bridge alone. That night he escorted an old woman, three travellers and a firefly.'],
+  inoshishi:['El jabalí del zodiaco corría siempre en línea recta. Aprendió a doblar las esquinas el día que un cachorro de ciervo decidió seguir sus huellas hasta casa.','The boar of the zodiac used to run straight ahead. He learned to turn corners the day a little deer decided to follow his tracks home.'],
+  zumian:['Zumian era el luchador de sumo más pequeño del barrio. Descubrió su fuerza al levantar la rueda de una carreta para dejar pasar una fila de hormigas.','Zumian was the smallest sumo wrestler in town. He discovered his strength when he lifted a cartwheel to let a line of ants pass.'],
+  raijin:['Raijin ensayaba sus truenos junto a la puerta de Sensō-ji. Un niño asustado le pidió que tocara más bajito. Así nació el primer redoble de lluvia.','Raijin practised his thunder beside the gate at Sensō-ji. A frightened child asked him to play a little softer. That was the first drumroll of rain.'],
+  grulla:['Alguien dobló esta grulla con un mapa del Fuji. Al abrir las alas vio un sendero que nadie conocía. Ahora lo recorre cada primavera.','Someone folded this crane from a map of Mount Fuji. She spread her wings and found a trail nobody knew. Now she flies it every spring.'],
+  monje:['El monje de Katsuō-ji pintó un ojo en su daruma y pidió un deseo. Hoy, al verte llegar a la meta, ha pintado el otro. Deseaba encontrar compañía para el viaje.','The monk of Katsuō-ji painted one eye on a daruma and made a wish. As you crossed the finish line he painted the other. He had wished for a travelling companion.'],
+  fenix:['Desde lo alto del Pabellón Dorado, el pequeño fénix saludaba a su reflejo en el lago. Una mañana el reflejo agitó las alas primero. El fénix bajó a investigar.','From the roof of the Golden Pavilion, little Phoenix greeted his reflection in the lake. One morning, the reflection flapped first. He flew down to investigate.'],
+  geisha:['Esta aprendiz de Kioto ensaya su danza al caer la tarde. Aprendió el último paso observando cómo la luna cruzaba la arena blanca del Pabellón Plateado.','This apprentice from Kyoto rehearses her dance at dusk. She learned the last step by watching the moon cross the pale sand at the Silver Pavilion.'],
+  komaa:['A abre la boca para decir el primer sonido. Frente al gran león de Namba Yasaka gritó tan fuerte que su eco todavía le responde desde Osaka.','A opens his mouth to make the first sound. He called so loudly to the great lion at Namba Yasaka that his echo still answers him from Osaka.'],
+  buda:['En Nara, un ciervo se durmió sobre las sandalias del pequeño Buda. Para no despertarlo, el niño hizo florecer un loto y salió de paseo sobre sus pétalos.','In Nara a deer fell asleep on little Buddha’s sandals. Rather than wake it, he made a lotus bloom and went for a ride on its petals.'],
+  kodama:['Entre los cedros de Kasuga, Kodama devuelve cada saludo con un eco. Cuando encienden las linternas, guarda el último para quien regresa tarde a casa.','Among the cedars of Kasuga, Kodama echoes every greeting. When the lanterns are lit, one last hello is saved for whoever comes home late.'],
+  komaun:['Un cierra la boca para guardar el último sonido. Mientras vigila el jardín de los jizō, oye hasta los pasos de A al otro lado de Japón.','Un closes his mouth to keep the last sound safe. On watch in the Jizō garden he can hear A’s footsteps all the way across Japan.'],
+  neko:['En Shibuya, Neko quería ir por dos calles a la vez. Le creció una segunda cola, pero las dos siguen apuntando hacia la misma tienda de pescado.','In Shibuya, Neko wanted to follow two streets at once. A second tail grew, but both tails still point towards the same fish shop.'],
+  hakuryu:['Hakuryū borda los ríos del cielo con un hilo de niebla. Cuando las esferas se reunieron, reconoció en ellas el camino de vuelta a casa.','Hakuryū stitches rivers across the sky with a thread of mist. When the orbs came together, he recognised the way home.']
+};
+const lugares={
+  sensoji:'Sensō-ji',chureito:'Chūreitō · Fuji',katsuoji:'Katsuō-ji',
+  kinkakuji:'Kinkaku-ji',ginkakuji:'Ginkaku-ji',yasaka:'Namba Yasaka',
+  nara:'Nara',kasuga:'Kasuga Taisha',zojoji:'Zōjō-ji',shibuya:'Shibuya'
+};
+const clave='kFjEstampas1',carpeta='img/fiesta/coleccion-tv/';
+const perfiles=()=>Object.values(K.state?.profiles||{});
+const sellos=()=>{
+  const ids=new Set();
+  try{const s=JSON.parse(localStorage.getItem(clave)||'[]');if(Array.isArray(s))for(const k of s)if(rutas[k])ids.add(k);}catch(_){}
+  // En las primeras pruebas la única constancia individual de un tablero
+  // completo era el sello de campeón o el registro de los dos primeros.
+  for(const p of perfiles()){
+    for(const s of p.stamps||[])if(s?.kind==='fiesta'&&rutas[s.temple])ids.add(s.temple);
+    for(const i of p.fiesta?.top2||[]){const k=G.FZ_BOARDS[i]?.id;if(rutas[k])ids.add(k);}
+  }
+  return ids;
+};
+const lista=()=>{
+  const disponibles=new Set(iniciales);
+  for(const id of sellos())disponibles.add(rutas[id][0]);
+  for(const p of perfiles()){
+    const f=p.fiesta||{};
+    if(f.hakuryu)disponibles.add('hakuryu');
+    if(f.r15)disponibles.add('grulla');
+    if(f.r30)disponibles.add('fenix');
+    if(G.FZ_BOARDS.length&&f.portal?.length>=G.FZ_BOARDS.length)disponibles.add('kodama');
+    for(const k of f.pjSeen||[])if(G.FZ_PJINFO().PJ[k])disponibles.add(k);
+  }
+  return Array.from(disponibles);
+};
+// Se llama ANTES de entregar medallas. Así top2 de esta misma partida no
+// oculta el estreno. No hace falta ganar ni jugar como primera persona.
+function terminar(S){
+  if(!S||S.test||!S.pl.some(p=>p.kind==='human'&&K.state.profiles[p.pid]))return null;
+  const id=G.FZ_BOARDS[S.bi]?.id,datos=rutas[id],paginas=sellos();
+  if(!datos||paginas.has(id))return null;
+  const nuevo=!lista().includes(datos[0]);
+  paginas.add(id);localStorage.setItem(clave,JSON.stringify([...paginas]));
+  return nuevo?id:null;
+}
+const foco=el=>G.GP?.setFocus(el);
+const foto=k=>'img/fiesta/pj-cut/'+k+'-luz.webp';
+const nombre=k=>tr(G.FZ_PJINFO().PJ[k]);
+const tinta=k=>carpeta+k+'-tinta.webp';
+const vinculo=r=>L(r[1],r[2]);
+function sala(mapas){
+  if(document.querySelector('.estampas'))return;
+  const ficha=G.FZ_PJINFO(),todas=G.FZ_BOARDS,hechas=sellos(),libres=new Set(lista());
+  const piezas=mapas?todas.map(b=>b.id):[...iniciales,...Object.values(rutas).map(x=>x[0]),'hakuryu'];
+  const marca=mapas?hechas.size:libres.size;
+  const panel=document.createElement('div');panel.className='estampas';panel.setAttribute('role','dialog');
+  const cabecera=mapas?L('Mapas','Maps'):L('Personajes','Characters');
+  const fotos=piezas.map((n,i)=>{
+    const abierta=mapas?hechas.has(n):libres.has(n);
+    const url=mapas?G.FZ_VISTA_MAPA(i):abierta?G.FZ_SEL.bust(n):n==='hakuryu'?'':tinta(n);
+    const cols=mapas?2:6;
+    return '<button class="estFicha'+(abierta?' propia':'')+'" style="left:'+((i%cols)*(mapas?326:109))+'px;top:'+Math.floor(i/cols)*(mapas?90:142)+'px">'+
+      (url?'<img alt="" src="'+url+'">':'<strong>?</strong>')+'<b></b></button>';
+  });
+  panel.innerHTML='<h1>'+cabecera+'</h1><strong class="estCuenta">'+marca+' / '+piezas.length+'</strong>'+
+    '<div class="estRej'+(mapas?' sitios':'')+'">'+fotos.join('')+'</div>'+
+    '<div class="estHoja"><img alt=""><small></small><h2></h2><p></p></div>'+
+    '<button id="bk">'+L('Volver','Back')+'</button>';
+  document.body.appendChild(panel);
+  const tarjetas=Array.from(panel.querySelectorAll('.estFicha')),hoja=panel.querySelector('.estHoja');
+  const ver=i=>{
+    const n=piezas[i],b=mapas?todas[i]:todas.find(m=>rutas[m.id]?.[0]===n);
+    const abierta=mapas?hechas.has(n):libres.has(n),ultra=!abierta&&n==='hakuryu';
+    const im=hoja.querySelector('img');
+    im.hidden=ultra;
+    if(!ultra)im.src=mapas?G.FZ_VISTA_MAPA(i):abierta?foto(n):tinta(n);
+    hoja.querySelector('small').textContent=mapas?tr(b.city):ultra?'???':abierta?ficha.PJ_STORY[n]?.[0]||'':L('Por descubrir','To discover');
+    hoja.querySelector('h2').textContent=mapas?lugares[b.id]:abierta?nombre(n):'???';
+    const r=b&&rutas[b.id];
+    hoja.querySelector('p').textContent=mapas?[vinculo(r),abierta?L('· Completado · ','· Completed · ')+nombre(r[0]):L('· Termina una partida para descubrir al personaje.','· Finish a game to discover the character.')].filter(Boolean).join('  '):
+      abierta?L(...historias[n]):ultra?'???':L('Termina una partida en ','Finish a game at ')+lugares[b.id]+'. '+vinculo(r)+'.';
+  };
+  tarjetas.forEach((e,i)=>{
+    const n=piezas[i];
+    e.querySelector('b').textContent=mapas?lugares[n]:libres.has(n)?nombre(n):'???';
+    e._verEstampa=()=>ver(i);e.onclick=()=>{foco(e);ver(i);};
+  });
+  const cerrar=()=>{panel.remove();window.sonInicio?.('volver');foco(document.getElementById(mapas?'fjM':'fjH'));};
+  panel.querySelector('#bk').onclick=cerrar;
+  ver(0);foco(tarjetas[0]);
+}
+const revelar=id=>new Promise(res=>{
+  const k=rutas[id][0],p=document.createElement('div');
+  p.setAttribute('role','dialog');p.className='estampas estPremio';
+  p.innerHTML='<div class="estSol"><img src="'+tinta(k)+'" alt=""><div class="estLuz"><img src="'+carpeta+k+'.webp" alt=""></div></div>'+
+    '<h1>'+L('¡Has desbloqueado un nuevo personaje!','You unlocked a new character!')+'</h1><h2></h2><p></p><button id="ok">'+L('Continuar','Continue')+'</button>';
+  document.body.appendChild(p);
+  const luz=p.querySelector('.estLuz'),tira=luz.querySelector('img'),ok=p.querySelector('#ok');
+  const quieto=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0=performance.now();let sonado=false,espera;
+  function cuadro(){
+    if(!p.isConnected)return res();
+    const ms=quieto?2250:performance.now()-t0;
+    const u=Math.max(0,Math.min(1,(ms-280)/680)),y=Math.round(320*(1-u*u*(3-2*u)));
+    luz.style.top=y+'px';tira.style.top=-y+'px';
+    const f=Math.min(15,Math.max(0,Math.floor((ms-960)/82)));
+    tira.style.left=(-320*f)+'px';
+    if(u===1&&!sonado){
+      sonado=true;p.querySelector('h2').textContent=nombre(k);p.querySelector('p').textContent=vinculo(rutas[id]);
+      K.sfx?.fan?.();
+    }
+    if(f<15)espera=setTimeout(cuadro,u<1?34:80);
+  }
+  ok.onclick=()=>{clearTimeout(espera);p.remove();res();};
+  cuadro();foco(ok);
+});
+G.FZ_ESTAMPAS={lista,sellos,sala,terminar,revelar};
+})();

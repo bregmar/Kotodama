@@ -107,3 +107,19 @@ v('fiesta-dado.js', 'J.waitHit = (txt, peek) => new Promise(res => { const s = S
         ' horno='+HORNO.usados+' sinCache='+HORNO.faltan.length);
   }
   const """)
+
+# Shinkansen: preparar cada tramo en una pulsación de la cortina. Nada
+# de esto utiliza el reloj de frenado ni el de la cuenta atrás.
+v('fiesta-minis-shinkansen.js',
+  '    paisShk(st, sc, n, W2, ZP, nieve); tracks(sc, zs, W2); catenary(sc, zs, W2); station(st, sc, ZP, W2);',
+  """    const tramo = () => new Promise(r => kPause.raf(r));
+    G.FZ_ARMANDO = (G.FZ_ARMANDO || 0) + 1;
+    try {
+      await tramo(); paisShk(st, sc, n, W2, ZP, nieve);
+      await tramo(); tracks(sc, zs, W2);
+      await tramo(); catenary(sc, zs, W2);
+      await tramo(); station(st, sc, ZP, W2);
+      await tramo();
+    } finally { G.FZ_ARMANDO = Math.max(0, G.FZ_ARMANDO - 1); }""")
+v('fiesta-minis-shinkansen.js','    const fans = []; if (G.FZ_DARUMA3D)', '    await tramo(); const fans = []; if (G.FZ_DARUMA3D)')
+v('fiesta-minis-shinkansen.js','      const zn = zone(z), tr = train(col(i), st);','      await tramo(); const zn = zone(z), tr = train(col(i), st);')

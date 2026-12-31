@@ -34,3 +34,10 @@
 .fz-cs.el-on .el-listo{position:absolute;right:53px;bottom:20px;width:330px;height:66px;border-radius:33px;background:#27304a;color:#fff;font-size:34px;line-height:66px;font-weight:800;text-align:center;opacity:.18}
 .fz-cs.el-on .el-listo.si{background:#e2402f;opacity:1;box-shadow:0 0 0 5px #fff,0 0 0 11px #ffb21f}
 .el-pl strong.largo{font-size:26px}
+
+.el-foto .el-viaje{position:absolute;left:46px;top:0;width:174px;height:174px;overflow:hidden}
+.el-foto .el-viaje img{position:absolute;left:0;top:0;width:2436px;max-width:none;height:174px}
+
+.el-pl u.el-don{font-size:18px;line-height:22px}
+.fz-cs.el-on.con-viaje .el-t{top:21px;left:55px;right:auto;width:480px;text-align:left;font-size:39px;line-height:50px;white-space:nowrap}
+.fz-cs.el-on .el-regla{position:absolute;top:21px;right:54px;width:681px;height:50px;display:flex;align-items:center;justify-content:center;border-radius:25px;background:#fffbec;color:#263653;font-size:21px;line-height:1.1;font-weight:750;text-align:center}

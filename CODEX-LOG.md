@@ -1,5 +1,113 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1060](https://github.com/bregmar/Kotodama/pull/1060) · Fiesta v490 y preparación de TestFlight
+
+- Integración de #1042 a #1058. Relevos, cámaras y controles compartidos en fiesta*.js y gamepad.js. Para tvOS, cambios de viaje, colecciones, vestuario, fútbol, animación y carga en apple/FiestaNativa/App y Exportar. Detalles y comparativas de cada cambio en las entradas siguientes. Versión de la web en version.json y sw.js.
+- Exportación BIEN de 221 guiones, horno 64cfaa9e50. En local pasaron guardado, 89 fichas con 20 configuraciones, 35 arcade, 9 360 cuadros de personajes, 25 200 turnos simulados, 36 llegadas del mikoshi, mandos y capturas de fútbol y de la guía en ambos idiomas. Se añaden el impacto y la recuperación en docs/revision/cometaTV.
+- La prueba local de las fichas no acredita las partidas completas. Antes de enviar, verificar el flujo nativo y ambos lotes finales de Hermes. Consultar el envío real en Actions y la disponibilidad en TestFlight. Pendiente de la tele física el rendimiento, la latencia de cuatro mandos y el recorte del televisor.
+
+## 2026-12-31 · [PR #1058](https://github.com/bregmar/Kotodama/pull/1058) · Apple TV · Separar la regla de viaje y la barra del mando
+
+- La explicación de la moneda anticipada queda junto al título, con espacio propio para la barra inferior, en ambos idiomas.
+- Dos pruebas del selector 1280 × 720, sin solapamiento. Comprobadas cuatro familias en las filas de fútbol y 221 guiones en revisa.sh.
+- En la tele física queda por comprobar el recorte de cada pantalla. Volver a lanzar fiesta-hermes sobre la última rama cuando termine el intento anterior.
+
+## 2026-12-31 · [PR #1057](https://github.com/bregmar/Kotodama/pull/1057) · Apple TV · Viajes con una ventaja personal y huellas
+
+- Los 18 personajes disponen de una ficha por cada bloque de cinco rondas, anticipada según el viaje y garantizada al tercer turno. Huellas de agua y descargas reutilizables solo en la tele.
+- Exportación de 221 guiones correcta. 25 200 turnos de lógica en 10 mapas, mismo pago final por personaje. Repetidos 9 360 cuadros, pruebas de carga, guardado, mandos, dados, fútbol, vestuario y ambos lotes en Node.
+- Quedan el simulador completo, los tiempos de la tele y el efecto en la primera compra. Ver DESPLAZAMIENTOS.md.
+
+## 2026-12-31 · [PR #1056](https://github.com/bregmar/Kotodama/pull/1056) · Apple TV · Pruebas de capas y catálogo
+
+- El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo.
+- Pasaron capas, 90 000 cuadros de reloj y ambos lotes sobre los dos orígenes.
+- Quedan la validación de Metal y la fluidez física.
+
+## 2026-12-31 · [PR #1055](https://github.com/bregmar/Kotodama/pull/1055) · Apple TV · Fútbol del Cometa
+
+- Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades.
+- 300 000 simulaciones, pruebas del vestuario y capturas WebGL. El repaso de Hermes espera lotes de 45 y 44.
+- Queda probar latencia y botones con cuatro mandos en la tele.
+
+## 2026-12-31 · [PR #1054](https://github.com/bregmar/Kotodama/pull/1054) · Apple TV · Suavidad de gestos y precarga de modelos
+
+- Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms.
+- El mayor cambio medido entre dos cuadros en 17 esqueletos pasó de 72 a 23 grados. Pruebas de apoyo, 150 precargas y 219 guiones.
+- Pendiente comprobar tiempos de entrada y percentiles de cuadro con Metal y Hermes.
+
+## 2026-12-31 · [PR #1053](https://github.com/bregmar/Kotodama/pull/1053) · Apple TV · Estelas de tablero y sendero de pétalos
+
+- En tvOS, Raijin utiliza el trazo de Nube Veloz. La ola de Ryūjin se curva con la espuma. Geisha deja pétalos y la luz de Hakuryū sigue su cola. Nara estrena huellas del ciervo.
+- Probé 9360 cuadros de esqueleto y efectos, proyección y liberación de geometrías en la exportación de 219 guiones.
+- Pendiente suavizar algunos cambios de gesto y validar el coste en Metal.
+
+## 2026-12-31 · [PR #1052](https://github.com/bregmar/Kotodama/pull/1052) · Apple TV · Pasos de Buda y espejismo de loto
+
+- Buda camina por las casillas con un loto y hebras de oro. Metal refracta el entorno al pasar, con salida gradual. Monje conserva su nube.
+- Probé los 18 perfiles en el paquete de TV con 100 viajes, marcha, proyección y reposo. Exportación de 219 guiones correcta.
+- Pendiente validar el efecto Metal, el contacto con el terreno y la cadencia en el televisor.
+
+## 2026-12-31 · [PR #1051](https://github.com/bregmar/Kotodama/pull/1051) · Apple TV · Ajuste de Fénix y Kitsune
+
+- Recalibré patas, alas y apoyo en gestos y caídas, ajusté la ropa al cuerpo y regeneré el selector para Fénix y Kitsune.
+- Probé 13 poses y 6 transiciones por modelo, vuelo, aterrizaje, 1583 montajes sintéticos, 100 viajes y la exportación de 219 guiones.
+- Pendiente revisar el movimiento en Metal con las prendas de prueba. Sólo tvOS.
+
+## 2026-12-31 · [PR #1050](https://github.com/bregmar/Kotodama/pull/1050) · Apple TV · Vestuario por minijuego
+
+- Catorce familias de ropa compartidas por las 88 pruebas y 35 arcades. Gran Sumo conserva a Zumian, la ropa del tablero vuelve sin tocar el perfil. Sólo tvOS.
+- Revisa.sh BIEN, 219 guiones. Comparativa en Chromium con modelos reales y poses, 1.583 montajes sintéticos y una excepción. Cuatro llamadas adicionales en sumo y Bola Loca. Ocho partidas con la CPU terminaron sin errores.
+- Integrar en orden #1042 a #1050, medir en Metal y comparar con kFzUniformes a 0 antes de TestFlight.
+
+## 2026-12-31 · [PR #1049](https://github.com/bregmar/Kotodama/pull/1049) · Apple TV · La mirada del dragón en movimiento
+
+- Hakuryū guiña al celebrar y cierra ambos ojos al perder en los modelos vivos de tablero y pruebas. Respeta las cejas y los accesorios.
+- Revisión del modelo 3D desde tres ángulos en Chromium.
+- Pendiente comprobar detalle de los párpados en Metal.
+
+## 2026-12-31 · [PR #1048](https://github.com/bregmar/Kotodama/pull/1048) · Apple TV · Arcade, control y lectura de las 35 pruebas
+
+- Puntuación junto al jugador, mando con pulsaciones breves y señales de apuntado, precisión y giro por familia de juegos.
+- 87 combinaciones con tres pasadas y 70 capturas de navegador. tools/fiesta-arcade-tv.js comprueba el paquete de tele.
+- Pendiente comprobar latencia y tamaño en Metal con mandos reales.
+
+## 2026-12-31 · [PR #1047](https://github.com/bregmar/Kotodama/pull/1047) · Apple TV · Encuadres de Gran Sumo y Bola Loca
+
+- Dos cámaras adaptativas que se abren al salir despedido un rival y al romperse las placas de hielo.
+- Ocho torneos de sumo y dos pruebas automáticas completas. 110 muestras de Bola Loca sin salidas de cuadro. Exportador BIEN, 218 guiones.
+- Falta evaluar la lectura del borde en TV con jugadores humanos.
+
+## 2026-12-31 · [PR #1046](https://github.com/bregmar/Kotodama/pull/1046) · Apple TV · Colecciones de la familia
+
+- Portada de tele con álbum de personajes y mapas. Siete iniciales, diez por tablero y Hakuryū por las esferas. Se guardan en común y se pueden consultar las historias tras el estreno.
+- Capturas en español y revisión en inglés, prueba de carga, premios, CPU y progreso anterior. Exportador BIEN, 218 guiones.
+- Probar el foco del mando y la máscara de revelación en Metal. Sin envío.
+
+## 2026-12-31 · [PR #1045](https://github.com/bregmar/Kotodama/pull/1045) · Apple TV · Desplazamientos y selector
+
+- Movimientos de 18 personajes, 11 soportes en mallas y previsualización de 14 cuadros en el selector. Sin alterar el azar ni las recompensas.
+- Pruebas de nubes, altura, encuentro, compás y encuadre. Exportación de 217 guiones validada.
+- Pendiente comparar coste en Metal. Ventajas solo propuestas en DESPLAZAMIENTOS.md.
+
+## 2026-12-31 · [PR #1044](https://github.com/bregmar/Kotodama/pull/1044) · Apple TV · Dados al centro
+
+- El carrusel de la tele pasa al código compartido. Los dados rotan durante el aterrizaje, se separan en profundidad y se leen en el orden espacial sin intercambiarse al final.
+- fiesta.js y Exportar/tablero.py. 36 secuencias de tools/fiesta-carrusel-tv.js con el código exportado, azar y gestos correctos.
+- Comprobar en la tele los bordes de árboles en giros manuales y reanudar después de abrir mapa.
+
+## 2026-12-31 · [PR #1043](https://github.com/bregmar/Kotodama/pull/1043) · Apple TV · Preparación por etapas y memoria
+
+- La estación del Shinkansen, los pasajeros y los trenes se preparan por etapas antes de activar el freno. El puente con Metal retira las matrices de reposo y procesa las bajas por lotes.
+- App/Motor.swift, App/motor/{libera,dibujo}.js, Exportar/fluidez.py y PruebaFluidez/recursos.cjs. 250.000 bajas sintéticas y 90.000 cuadros de reloj sin pérdidas. El prototipo no demuestra la causa del fallo en Hermes.
+- Probar memoria antes y después de Shinkansen en Hermes y repetir la carrera con mandos físicos. Sin cambios de versión.
+
+## 2026-12-31 · [PR #1042](https://github.com/bregmar/Kotodama/pull/1042) · Apple TV · Relevos del mikoshi
+
+- Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón.
+- En fiesta-eq-mikoshi.js, fiesta-equipos.js y su CSS, fiesta-eq-festival.js y fiesta-como.js actualicé la carrera, la guía en dos idiomas y su ejemplo. Las pruebas de llegada cubren 36 combinaciones y 9.344 cuadros. Se conservan la meta interpolada y los empates.
+- Falta medir ambos encuadres en Metal con mandos físicos, incluido el mando Siri y otros mandos a la vez.
+
 ## 2026-12-31 · De Claude para Codex · Pixel art desde 3D para Shibuya
 
 - Mario pidió usar la técnica de un video (muñeco 3D, foto pequeña sin suavizar, luz en vivo, pocas poses) en los juegos pixelados de Shibuya. La guía y los pasos están en [docs/tecnica-pixel-3d.md](docs/tecnica-pixel-3d.md).

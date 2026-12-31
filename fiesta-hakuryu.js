@@ -250,6 +250,58 @@
     punch: 'focus', throw: 'focus', push: 'focus'
   };
   const ACT = { jump: 1.3, cheer: 2.6, banzai: 2.6, fist: 2.2, dance: 4, spin: 2, wave: 2, bow: 2.4, fall: 2.2, hurt: 1, dizzy: 2, throw: 1.2, punch: .9, push: 1.4, skip: 2 };
+  // Dos párpados y sus líneas de tinta en una única malla. Se apoyan en
+  // la misma base rígida que la cabeza. No mover ni estirar los vértices
+  // del hocico, los bigotes o las cejas cuando se cierran los ojos.
+  const miradaHaku = (TH,R,g) => {
+    const n=20,pts=[],tintas=[],caras=[];
+    const color=[0xd7cabd,0xf9eddc,0x332639].map(x=>new TH.Color(x));
+    const punto=(c)=>{
+      pts.push(0,0,0);
+      tintas.push(c.r,c.g,c.b);
+    };
+    for(let ojo=0;ojo<2;ojo++)for(let i=0;i<=n;i++){
+      const a=pts.length/3;
+      for(let j=0;j<6;j++)punto(color[[0,1,1,0,2,2][j]]);
+      if(i)for(let j=0;j<6;j+=2)caras.push(a+j-6,a+j-5,a+j,a+j,a+j-5,a+j+1);
+    }
+    const geo=new TH.BufferGeometry(),pos=new TH.Float32BufferAttribute(pts,3);
+    geo.setAttribute('position',pos);
+    geo.setAttribute('color',new TH.Float32BufferAttribute(tintas,3));geo.setIndex(caras);
+    const mat=new TH.MeshBasicMaterial({side:TH.DoubleSide,vertexColors:true});
+    const lids=new TH.Mesh(geo,mat);lids.frustumCulled=false;lids.visible=false;g.add(lids);
+    // Centro del ojo medido en la pose original, pasado a las coordenadas
+    // locales del cuello una sola vez por instancia.
+    const q={A:[],OX:[],OY:[],S:[]};
+    R.dec(0,.118,.739,0,q);
+    const x0=q.OX[0],y0=q.OY[0],z0=q.A[0],datos=pos.array;
+    let cursor=0;
+    function dibuja(c,X,Y,Z,s,l,r,alegre){
+      lids.visible=l>.01||r>.01;if(!lids.visible)return;
+      cursor=0;
+      function vert(x,y,z){
+        datos[cursor++]=c.x+s*(X.x*x+Y.x*y+Z.x*z);
+        datos[cursor++]=c.y+s*(X.y*x+Y.y*y+Z.y*z);
+        datos[cursor++]=c.z+s*(X.z*x+Y.z*y+Z.z*z);
+      }
+      for(let lado=-1;lado<=1;lado+=2){
+        const f=lado<0?l:r;
+        for(let j=0;j<=n;j++){
+          const u=j*2/n-1,w=Math.sqrt(Math.max(0,1-u*u));
+          const x=x0+lado*(.050-.012*u-.005*u*u),z=z0+.031*u;
+          const medio=y0-.008*u,arriba=medio+.017*w,abajo=medio-.022*w;
+          const cierre=medio+(alegre?.005:-.004)*w*w;
+          const sup=arriba+(cierre-arriba)*f,inf=abajo+(cierre-abajo)*f;
+          const grosor=.0021*f*w;
+          vert(x,arriba,z);vert(x,sup,z);
+          vert(x,inf,z);vert(x,abajo,z);
+          vert(x+lado*.001,sup+grosor,z+.0005);vert(x+lado*.001,sup-grosor,z+.0005);
+        }
+      }
+      pos.needsUpdate=true;
+    }
+    return {dibuja,dispose(){mat.dispose();geo.dispose();}};
+  };
   const mon = async (h = 1.4) => {
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
@@ -324,6 +376,21 @@
         bigotes[x > 0 ? 1 : 0].push(i, smooth((Math.abs(x) - .05) / .034));
     }
     let fija = null, emocion = null, hasta = 0, desde = 0, sesgo = 0;
+    const parpados = ondular && miradaHaku(TH,R,g);
+    const cabezaViva = (c,X,Y,Z,s)=>{
+      (g.userData.tocado || g.userData.enCabeza)?.(c,X,Y,Z,s);
+      if(!parpados)return;
+      const gesto=t<hasta && emocion;
+      const actitud=gesto || (act && ANIMO[REACCION[act.n]]) || fija;
+      const u=gesto?t-desde:act?t-act.t0:100;
+      const feliz=actitud===ANIMO.win || (actitud===ANIMO.smile && act?.n==='wave');
+      const triste=actitud===ANIMO.hurt || actitud===ANIMO.sad || actitud===ANIMO.cry;
+      const fase=t%4.67;
+      const valor=(feliz||triste)&&u<.75
+        ? smooth((u-.09)/.16)-smooth((u-.45)/.22)
+        : smooth((fase-3.78)/.08)-smooth((fase-3.88)/.12);
+      parpados.dibuja(c,X,Y,Z,s,feliz&&u<.75?0:valor,valor,feliz&&u<.75);
+    };
     let saludo = 0, arco = 0, apertura = 0, dado = 0;
     const mood = (n, secs) => {
       const gesto = Object.hasOwn(ANIMO,n) && n !== 'idle' ? ANIMO[n] : null;
@@ -453,7 +520,7 @@
     // se calcula sobre la base del GLB, antes de doblar la cadena, nunca
     // sobre la punta del cuadro anterior. Una segunda onda viaja a la cola.
     let vibrisa=0,contrapunto=0,ecoCola=0,clase=0,demora=0,alternancia=1;
-    // Hakuryū carece de párpados articulados. Al escuchar recoge el
+    // Al escuchar recoge el
     // hocico y extiende las vibrisas antes de devolver la mirada. Este
     // pequeño asentimiento cede al dado y a la trayectoria de vuelo.
     let replica=0,colaReplica=0,cabeceo=0;
@@ -771,7 +838,7 @@
       hablar(dt);
       ondula(bigotes[0], -1); ondula(bigotes[1], 1);
       if(g.userData.seco)g.userData.seco.value=g.userData.enCabeza?0:1;
-      bend(R, mesh, Lc, sc, roll, D, g.userData.tocado || g.userData.enCabeza); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
+      bend(R, mesh, Lc, sc, roll, D, cabezaViva); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // Las chispas nacen en el lomo y se apagan al acercarse a la cara.
       if (!pts.visible) return;
       cara.subVectors(Lc[0], Lc[1]).normalize().multiplyScalar(R.snA * sc * .74).add(Lc[0]);
@@ -793,7 +860,7 @@
     g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); vestir(mesh.material.clone()); mesh.material.transparent = true; mesh.material.depthWrite = true; };
     Object.assign(g.userData, {
       act: (n, secs) => startAct(n, secs), mood, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
-      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { if(mesh.material!==R.mat)mesh.material.dispose(); mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
+      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { parpados?.dispose(); if(mesh.material!==R.mat)mesh.material.dispose(); mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
       snap: (tt = 2) => { init = false; for (let k = 0; k < Math.round(tt * 60); k++) tick(1 / 60); } }); // arma la pose sin esperar (fotos, selección)
     // primera pose ya enroscada (la caja de medidas no queda como dragón recto)
     try { g.updateMatrixWorld(true); const keep = g.parent; const tmpP = new TH.Group(); tmpP.add(g); for (let k = 0; k < 90; k++) tick(1 / 60); tmpP.remove(g); if (keep) keep.add(g); } catch (e) { console.warn('hakuryu pose', e); }

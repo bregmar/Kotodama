@@ -75,8 +75,21 @@ async function correr(ancho,alto,hz,ventaja,arces){
     assert.deepEqual(pilares.map(p=>p.poste.position.z),[3,-9]);
     umbral=new T.Box3().setFromObject(st.s.getObjectByName('dintel-mikoshi'));
     const tap=global._mkD.tap;
-    tap(0);tap(1);tap(0);const prev=TM[0].v;tap(1);
+    const turno=TM[0],otra=TM[1];
+    assert.equal(turno.clave,otra.clave);
+    const pulso=(n,i)=>{paso(n*.2,.2);bolsa.add(turno.clave);tap(i,turno.clave);};
+    tap(1,turno.clave);
+    assert.equal(turno.steps,0);
+    tap(0,'L'===turno.clave?'U':'L');
+    assert.equal(turno.steps,0);
+    const bolsa=new Set();
+    paso(.2,.2);for(let j=0;j<3;j++)pulso(2+j,j%2);
+    paso(1,.2);turno.v=2.2;const prev=turno.v;
+    bolsa.add(turno.clave);tap(1,turno.clave);
+    assert.equal(bolsa.size,4);
+    assert.equal(turno.steps,4);
     impulso=TM[0].v-prev;
+    assert(impulso>0);
     TM[0].x=134;TM[1].x=134+ventaja;
     for (const tm of TM)tm.v=6;
     const dt=1/hz;
@@ -89,7 +102,7 @@ async function correr(ancho,alto,hz,ventaja,arces){
   }};
   const r=await juego.run({pl,st,teams:[[0,1],[2,3]]});
   assert.equal(r.win,ventaja===0?-1:ventaja>0?1:0);
-  assert(Math.abs(impulso-(arces?1.42:1.10))<.0001);
+  assert(Math.abs(impulso-(arces?3.68:3.22))<.0001);
   for(const p of P){
     const o=p.mon;
     const giro=Math.atan2(st.camP.x-o.position.x,st.camP.z-o.position.z);
