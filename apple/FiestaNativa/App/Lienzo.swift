@@ -15,8 +15,53 @@ final class Lienzo {
     func abre(_ s: Double) -> Double { if s <= 0.04045 { return s / 12.92 }; return pow((s + 0.055) / 1.055, 2.4) }
     func cierra(_ l: Double) -> Double { if l <= 0.0031308 { return l * 12.92 }; return 1.055 * pow(l, 1 / 2.4) - 0.055 }
     for a in 1..<256 { let k = Double(a) / 255; for c in 0..<256 { let s: Double = min(1, Double(c) / Double(a)); let v: Double = cierra(abre(s) * k) * 255 + 0.5; t[a * 256 + c] = UInt8(min(255, v)) } }; return t }()
-  static func enLineal(_ d: UnsafeMutableRawPointer, _ w: Int, _ h: Int, _ fila: Int) -> [UInt8]? { let p = d.assumingMemoryBound(to: UInt8.self); var hay = false; busca: for y in 0..<h { let r = p + y * fila; for x in 0..<w { let a = r[x * 4 + 3]; if a != 255 && a != 0 { hay = true; break busca } } }; if !hay { return nil }
-    var o = [UInt8](UnsafeBufferPointer(start: p, count: fila * h)); aLineal.withUnsafeBufferPointer { L in o.withUnsafeMutableBufferPointer { q in for y in 0..<h { let b = y * fila; for x in 0..<w { let i = b + x * 4, a = Int(q[i + 3]); if a != 255 && a != 0 { q[i] = L[a * 256 + Int(q[i])]; q[i + 1] = L[a * 256 + Int(q[i + 1])]; q[i + 2] = L[a * 256 + Int(q[i + 2])] } } } } }; return o }
+  /// La conversión sólo modifica la franja temporal, nunca el lienzo original.
+  /// Dejar las texturas totalmente opacas o recortadas en el camino directo.
+  final class Franjas {
+    private var copia = [UInt8]()
+    func entrega(_ d: UnsafeRawPointer, _ w: Int, _ h: Int, _ fila: Int,
+                 _ usa: (Int, Int, UnsafeRawPointer) -> Void) {
+      let p = d.assumingMemoryBound(to: UInt8.self)
+      var primera = 0
+      busca: while primera < h {
+        let r = p + primera * fila
+        for x in 0..<w {
+          let a = r[x * 4 + 3]
+          if a != 255 && a != 0 { break busca }
+        }
+        primera += 1
+      }
+      if primera == h { usa(0, h, d); return }
+      // Como máximo 256 KiB por motor, incluso con un lienzo de 4096 × 4096.
+      let alto = min(h, max(1, 262144 / fila))
+      if copia.count < alto * fila { copia = [UInt8](repeating: 0, count: alto * fila) }
+      Lienzo.aLineal.withUnsafeBufferPointer { tabla in
+        copia.withUnsafeMutableBufferPointer { q in
+          guard let dest = q.baseAddress else { return }
+          var y = 0
+          while y < h {
+            let n = min(alto, h - y), inicio = y * fila
+            if y + n <= primera {
+              usa(y, n, d.advanced(by: inicio))
+            } else {
+              memcpy(dest, p + inicio, n * fila)
+              for j in max(0, primera - y)..<n {
+                for x in 0..<w {
+                  let i = j * fila + x * 4, a = Int(q[i + 3])
+                  if a == 255 || a == 0 { continue }
+                  q[i] = tabla[a * 256 + Int(q[i])]
+                  q[i + 1] = tabla[a * 256 + Int(q[i + 1])]
+                  q[i + 2] = tabla[a * 256 + Int(q[i + 2])]
+                }
+              }
+              usa(y, n, UnsafeRawPointer(dest))
+            }
+            y += n
+          }
+        }
+      }
+    }
+  }
   static var colores: [String: CGColor] = [:]; static let nombres: [String: String] = ["white": "#fff", "black": "#000", "red": "#f00", "gold": "#ffd700", "transparent": "#0000", "none": "#0000", "orange": "#ffa500", "yellow": "#ff0", "green": "#008000", "blue": "#00f", "gray": "#808080", "pink": "#ffc0cb"]
   static func color(_ s: String) -> CGColor { if let c = colores[s] { return c }; var t = s.trimmingCharacters(in: .whitespaces).lowercased(); t = nombres[t] ?? t; var r: CGFloat = 0, v: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
     if t.hasPrefix("#") { var x = String(t.dropFirst()); if x.count < 6 { x = x.map { "\($0)\($0)" }.joined() }; if x.count == 6 { x += "ff" }; let n = UInt64(x, radix: 16) ?? 255; r = CGFloat(n >> 24 & 255) / 255; v = CGFloat(n >> 16 & 255) / 255; b = CGFloat(n >> 8 & 255) / 255; a = CGFloat(n & 255) / 255 }

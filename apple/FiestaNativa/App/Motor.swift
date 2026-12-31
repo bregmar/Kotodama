@@ -45,6 +45,7 @@ final class Motor {
   // referencia completa por una ranura privada en nTrozo. El límite evita
   // retener un modelo excepcionalmente grande al cambiar de tablero.
   private let rellenos = Rellenos()
+  private let franjas = Lienzo.Franjas()
   private var tintas: [Int: Turnos] = [:]
   func buf(_ v: JSValue, _ n: Int, _ relleno: Float) -> MTLBuffer {
     if let (p, l) = bytes(v), l >= n { return dev.makeBuffer(bytes: p, length: l)! }
@@ -243,8 +244,28 @@ final class Motor {
     }
     pon("nGeo", ge)
     directos()
-    let te: @convention(block) (Int, Int) -> Void = { [unowned self] id, srgb in if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb == 1); return }; guard let l = Lienzo.de(id), let d = l.g.data else { return }; let f: MTLPixelFormat = srgb == 1 ? .rgba8Unorm_srgb : .rgba8Unorm; var t = tex[id]; if t == nil || t!.width != l.w || t!.height != l.h { let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: l.w, height: l.h, mipmapped: true); t = dev.makeTexture(descriptor: q); tex[id] = t }
-      let dl = srgb == 1 ? Lienzo.enLineal(d, l.w, l.h, l.g.bytesPerRow) : nil; if let q = dl { q.withUnsafeBytes { t!.replace(region: MTLRegionMake2D(0, 0, l.w, l.h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: l.g.bytesPerRow) } } else { t!.replace(region: MTLRegionMake2D(0, 0, l.w, l.h), mipmapLevel: 0, withBytes: d, bytesPerRow: l.g.bytesPerRow) }; if t!.mipmapLevelCount > 1, let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() { e.generateMipmaps(for: t!); e.endEncoding(); b.commit() }; if Lienzo.archivos[id] != nil { Lienzo.todos[id] = nil } }; pon("nTex", te)
+    let te: @convention(block) (Int, Int) -> Void = { [unowned self] id, srgb in
+      if let d = fotos[id] { tex[id] = pintor.ktx(d, srgb == 1); return }
+      guard let l = Lienzo.de(id), let d = l.g.data else { return }
+      let f: MTLPixelFormat = srgb == 1 ? .rgba8Unorm_srgb : .rgba8Unorm
+      if tex[id]?.width != l.w || tex[id]?.height != l.h || tex[id]?.pixelFormat != f {
+        let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: l.w, height: l.h, mipmapped: true)
+        tex[id] = dev.makeTexture(descriptor: q)
+      }
+      guard let t = tex[id] else { return }
+      let fila = l.g.bytesPerRow
+      func sube(_ y: Int, _ alto: Int, _ datos: UnsafeRawPointer) {
+        t.replace(region: MTLRegionMake2D(0, y, l.w, alto), mipmapLevel: 0, withBytes: datos, bytesPerRow: fila)
+      }
+      if srgb == 1 { franjas.entrega(d, l.w, l.h, fila, sube) } else { sube(0, l.h, d) }
+      if t.mipmapLevelCount > 1, let b = cola.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() {
+        e.generateMipmaps(for: t)
+        e.endEncoding()
+        b.commit()
+      }
+      if Lienzo.archivos[id] != nil { Lienzo.todos[id] = nil }
+    }
+    pon("nTex", te)
     let pr: @convention(block) (Int, String, Int, Int) -> Bool = { [unowned self] id, s, nt, na in let h = Sombras.firma(s); firmas[id] = h; if let v = lib.makeFunction(name: "s\(h)::v_"), let f = lib.makeFunction(name: "s\(h)::f_") { progs[id] = Prog(v: v, f: f, nt: nt, na: na); return true }; Sombras.guarda(h, s); do { let l = try dev.makeLibrary(source: s, options: nil); progs[id] = Prog(v: l.makeFunction(name: "v_")!, f: l.makeFunction(name: "f_")!, nt: nt, na: na); return true } catch { Bitacora.di("sombreador \(id): \("\(error)".prefix(600))"); return false } }; pon("nProg", pr)
     let at: @convention(block) (Int, Int, Int, JSValue) -> Void = { [unowned self] g, p, k, v in if let (s, n) = bytes(v) { let y = "\(g)-\(p)-\(k)"; atrDe[g, default: []].insert(y); atr[y] = dev.makeBuffer(bytes: s, length: n) } }; pon("nAtr", at)
     let pe: @convention(block) (Int, Int, JSValue, JSValue, JSValue) -> Void = { [unowned self] id, n, si, sw, mo in let N = Int(mo.objectForKeyedSubscript("length")?.toInt32() ?? 0); var mk = [UInt32](repeating: 0, count: n), mp: [Float] = []; let ms = (0..<N).compactMap { bytes(mo.atIndex($0))?.0.assumingMemoryBound(to: Float.self) }

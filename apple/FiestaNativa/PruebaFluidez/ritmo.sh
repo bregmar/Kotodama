@@ -163,3 +163,85 @@ print("12.000 cambios de tamaño, asignación fallida y recolección con distint
 SWIFT
 } > "$d/anillo.swift"
 swift "$d/anillo.swift"
+
+# Probar los mismos bytes que recibe la GPU sin requerir el televisor.
+{
+cat <<'SWIFT'
+import Foundation
+enum Lienzo {
+SWIFT
+sed -n '/^  static let aLineal:/,/^  static var colores:/{ /^  static var colores:/!p; }' Lienzo.swift
+sed -n '/^  static func nivelesASTC(/,/^  \/\/ Fin de los niveles ASTC/p' Fiesta.swift
+cat <<'SWIFT'
+}
+let paso = Lienzo.Franjas()
+for (w,h) in [(1,1),(27,53),(1024,512),(1279,239),(12,5)] {
+  let fila = w * 4 + 8
+  for modo in 0..<3 {
+    var datos = [UInt8](repeating: 0x35, count: fila * h)
+    for y in 0..<h {
+      for x in 0..<w {
+        let i = y * fila + x * 4
+        if modo == 0 { datos[i+3] = x % 2 == 0 ? 0 : 255 }
+        else if modo == 1 { datos[i+3] = UInt8((i+y) % 256) }
+        else { datos[i+3] = y == h-1 && x == w-1 ? 47 : 255 }
+      }
+    }
+    var esperado = datos
+    for y in 0..<h {
+      for x in 0..<w {
+        let i = y * fila + x * 4, a = Int(datos[i+3])
+        if a > 0 && a < 255 {
+          for k in 0..<3 { esperado[i+k] = Lienzo.aLineal[a*256+Int(datos[i+k])] }
+        }
+      }
+    }
+    var resultado = [UInt8](repeating: 0, count: fila*h)
+    var filas = 0
+    datos.withUnsafeBytes { src in
+      paso.entrega(src.baseAddress!, w, h, fila) { y, n, ptr in
+        precondition(y == filas && n > 0 && n+y <= h)
+        if modo == 0 { precondition(ptr == src.baseAddress! && n == h) }
+        else { precondition(n * fila <= 262144) }
+        resultado.withUnsafeMutableBytes { dst in
+          dst.baseAddress!.advanced(by:y*fila).copyMemory(from:ptr, byteCount:n*fila)
+        }
+        filas += n
+      }
+    }
+    precondition(filas == h && resultado == esperado)
+  }
+}
+for lado in [4,5,6] {
+  var fichero = [UInt8](repeating: 0, count: 68)
+  for i in 0..<6 {
+    let bloques = ((37 >> i) + lado - 1) / lado
+    let alto = (max(1, 15 >> i) + lado - 1) / lado
+    let tam = bloques * alto * 16
+    fichero += [UInt8(tam % 256),UInt8(tam / 256),0,0]
+    fichero += [UInt8](repeating: UInt8(i+1), count: tam)
+  }
+  func leer(_ f: [UInt8]) -> Bool {
+    f.withUnsafeBytes { p in
+      var proximo = 0
+      let ok = Lienzo.nivelesASTC(p,37,15,6,lado,68) { m,a,b,fila,inicio in
+        let tam = fila * ((b+lado-1) / lado)
+        precondition(m == proximo && a == max(1,37 >> m))
+        precondition(inicio >= p.baseAddress! && inicio.advanced(by:tam) <= p.baseAddress!.advanced(by:p.count))
+        precondition(inicio.load(as:UInt8.self) == UInt8(m+1))
+        precondition(inicio.load(fromByteOffset:tam-1,as:UInt8.self) == UInt8(m+1))
+        proximo += 1
+      }
+      return ok && proximo == 6
+    }
+  }
+  precondition(leer(fichero))
+  precondition(!leer(Array(fichero.dropLast())))
+  precondition(!leer(Array(fichero.prefix(71))))
+  fichero[68]=0; fichero[69]=0
+  precondition(!leer(fichero))
+}
+print("15 lienzos idénticos, ASTC de 4, 5 y 6, tamaños impares y niveles truncados correctos.")
+SWIFT
+} > "$d/texturas.swift"
+swift "$d/texturas.swift"

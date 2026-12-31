@@ -175,10 +175,41 @@ final class Pintor: NSObject {
       Bitacora.di("tirón espera " + motivo + " ms=" + String(Int(dt * 1000)) + " pantalla=" + String(Ritmo.uno.pant))
     }
   }
-  /// Texturas ASTC en archivos KTX.
-  func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? { d.withUnsafeBytes { p in func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }; let w = u(36), h = u(40), n = max(1, u(56)), g = u(28), k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
-    let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1); q.mipmapLevelCount = n; guard let t = dev.makeTexture(descriptor: q) else { return nil }; var o = 64 + u(60)
-    for m in 0..<n { let l = u(o), a = max(1, w >> m), b = max(1, h >> m), fila = (a + k - 1) / k * 16, tot = fila * ((b + k - 1) / k); o += 4; guard o + min(l, tot) <= p.count else { break }; var z = [UInt8](repeating: 0, count: tot); z.withUnsafeMutableBytes { $0.baseAddress!.copyMemory(from: p.baseAddress! + o, byteCount: min(l, tot)) }; t.replace(region: MTLRegionMake2D(0, 0, a, b), mipmapLevel: m, withBytes: z, bytesPerRow: fila); o += (l + 3) & ~3 }; return t } }
+  /// Texturas ASTC. Metal copia durante replace, dentro de withUnsafeBytes.
+  /// No hace falta otra copia de cada nivel comprimido en la CPU.
+  func ktx(_ d: Data, _ srgb: Bool) -> MTLTexture? {
+    d.withUnsafeBytes { (p: UnsafeRawBufferPointer) -> MTLTexture? in
+      guard p.count >= 64 else { return nil }
+      func u(_ o: Int) -> Int { Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self)) }
+      let w = u(36), h = u(40), n = max(1, u(56)), g = u(28)
+      guard w > 0, h > 0, w <= 16384, h <= 16384, n <= Int.bitWidth - max(w, h).leadingZeroBitCount else { return nil }
+      let k = g == 0x93B4 || g == 0x93D4 ? 6 : g == 0x93B2 || g == 0x93D2 ? 5 : 4
+      let q = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: k == 6 ? (srgb ? .astc_6x6_srgb : .astc_6x6_ldr) : k == 5 ? (srgb ? .astc_5x5_srgb : .astc_5x5_ldr) : (srgb ? .astc_4x4_srgb : .astc_4x4_ldr), width: w, height: h, mipmapped: n > 1)
+      q.mipmapLevelCount = n
+      guard let t = dev.makeTexture(descriptor: q) else { return nil }
+      let ok = Self.nivelesASTC(p, w, h, n, k, 64 + u(60)) { m, a, b, fila, src in
+        t.replace(region: MTLRegionMake2D(0, 0, a, b), mipmapLevel: m, withBytes: src, bytesPerRow: fila)
+      }
+      return ok ? t : nil
+    }
+  }
+  static func nivelesASTC(_ p: UnsafeRawBufferPointer, _ w: Int, _ h: Int, _ niveles: Int, _ lado: Int, _ inicio: Int,
+                          _ usa: (Int, Int, Int, Int, UnsafeRawPointer) -> Void) -> Bool {
+    guard let base = p.baseAddress, inicio >= 64 else { return false }
+    var o = inicio
+    for m in 0..<niveles {
+      guard o <= p.count - 4 else { return false }
+      let l = Int(p.loadUnaligned(fromByteOffset: o, as: UInt32.self))
+      let a = max(1, w >> m), b = max(1, h >> m)
+      let fila = (a + lado - 1) / lado * 16, total = fila * ((b + lado - 1) / lado)
+      o += 4
+      guard l >= total, l <= p.count - o else { return false }
+      usa(m, a, b, fila, base.advanced(by: o))
+      o += (l + 3) & ~3
+    }
+    return true
+  }
+  // Fin de los niveles ASTC.
 }
 
 let arranque = CACurrentMediaTime()
