@@ -9,7 +9,14 @@
   let VE=0,VO=-1; const CLA=new Map(),IDS=new Map(),ETI=new Map(), mas=(M,k,n)=>{let S=M.get(k);if(!S)M.set(k,S=new Set());S.add(n)},menos=(M,k,n)=>{const S=M.get(k);if(S){S.delete(n);if(!S.size)M.delete(k)}};
   // No retener la foto de una consulta: las previas se montan después del tablero.
   const primera=c=>{const nodos=CLA.get(c);if(nodos)for(const nodo of nodos)return nodo};
-  window.kCapaFiesta=()=>primera('fz-mpov')||primera('kc-vs')||primera('fq-ov');
+  // La tira de tarjetas sigue animándose sobre la última imagen de Metal.
+  // El ensayo transparente durante la carga no debe bloquear el fondo.
+  window.kCapaFiesta=()=>{
+    const panel=primera('fz-mpov')||primera('kc-vs')||primera('fq-ov');
+    if(panel)return panel;
+    const tira=primera('fz-mtov');
+    return tira&&!tira.classList.contains('ensayo')?tira:null;
+  };
   const clases=n=>{const c=n._a.class||'';if(c!==n._cs){n._cs=c;n._cl=c?c.split(/\s+/).filter(Boolean):[]}return n._cl};
   const marca=n=>{n._ic=clases(n);for(const c of n._ic)mas(CLA,c,n);n._ii=n._a.id;if(n._ii)mas(IDS,n._ii,n)},borra=n=>{for(const c of n._ic)menos(CLA,c,n);if(n._ii)menos(IDS,n._ii,n)};
   const entra=n=>{if(n.nodeType!==1||n._ix)return;n._ix=true;mas(ETI,n.localName,n);marca(n);const H=n.childNodes;for(let i=0;i<H.length;i++)entra(H[i])},sale=n=>{if(!n._ix)return;n._ix=false;menos(ETI,n.localName,n);borra(n);const H=n.childNodes;for(let i=0;i<H.length;i++)sale(H[i])};

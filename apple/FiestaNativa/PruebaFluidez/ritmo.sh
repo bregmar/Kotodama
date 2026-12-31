@@ -47,3 +47,54 @@ print("Calidad y cadencia correctas. Recuperación en 4, 8 y 12 s con margen sos
 SWIFT
 } > "$d/main.swift"
 swift "$d/main.swift"
+
+# Ejercitar el anillo real sin exigir una GPU en el Mac de compilación.
+{
+cat <<'SWIFT'
+import Foundation
+enum Opciones { case storageModeShared }
+final class MTLBuffer {
+  let length: Int
+  let ptr: UnsafeMutableRawPointer
+  init(_ n: Int) { length = n; ptr = .allocate(byteCount: n, alignment: 16) }
+  deinit { ptr.deallocate() }
+  func contents() -> UnsafeMutableRawPointer { ptr }
+}
+final class MTLDevice {
+  var pedidos = 0
+  func makeBuffer(length: Int, options: Opciones) -> MTLBuffer? {
+    pedidos += 1
+    return length <= 4096 ? MTLBuffer(length) : nil
+  }
+}
+SWIFT
+sed -n '/^  final class Turnos {/,/^  var recogidas = /p' Motor.swift
+cat <<'SWIFT'
+let dev = MTLDevice(), anillo = Turnos()
+var ultimos: [MTLBuffer] = []
+let tamanos = [4096, 8, 128, 16, 3000, 256, 80, 3200, 4096, 4096, 4096, 4096]
+for i in 0..<12000 {
+  let n = tamanos[i % tamanos.count]
+  let dato = UInt8(i % 251)
+  let b = [UInt8](repeating: dato, count: n).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, n) }!
+  precondition(b.length >= max(16, n))
+  precondition(b.contents().load(fromByteOffset: n - 1, as: UInt8.self) == dato)
+  precondition(!ultimos.contains { $0 === b })
+  ultimos.append(b)
+  if ultimos.count > 3 { ultimos.removeFirst() }
+}
+precondition(dev.pedidos == 9)
+let noCabe = [UInt8](repeating: 0, count: 5000).withUnsafeBytes { anillo.pon(dev, $0.baseAddress!, 5000) }
+precondition(noCabe == nil)
+let libre: UInt64 = 512 * 1024 * 1024
+let casos: [(Double, Double, UInt64, Bool)] = [(800.0,700.0,libre,true),(810,700,libre,false),(821,700,libre,false),
+                               (821,700,libre,true),(869,700,libre,true),(869,700,1,true),(680,700,libre,false),
+                               (900,700,libre,true),(900,0,libre,true),(901,700,libre,true)]
+for (m, k, espacio, toca) in casos {
+  precondition(recogidas.toca(m, umbral: k, libre: espacio) == toca)
+  if toca && k > 0 { recogidas.base = m }
+}
+print("12.000 cambios de tamaño, asignación fallida y recolección con distintos márgenes correctos.")
+SWIFT
+} > "$d/anillo.swift"
+swift "$d/anillo.swift"

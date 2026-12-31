@@ -15,7 +15,7 @@ usa(dib.slice(dib.indexOf('var AIRE='),dib.indexOf(';',dib.indexOf('var AIRE='))
 assert.equal(h.AIRE.length,36);
 usa(dib.slice(dib.indexOf('function cuadro(dt)'),dib.indexOf('// Foto de un lienzo')));
 const S=h.etapa, frame=()=>h.cuadro(1/60);
-for(const cls of ['fz-mpov','kc-vs','fq-ov','ru-ov']){
+for(const cls of ['fz-mtov','fz-mpov','kc-vs','fq-ov','ru-ov']){
   S.tapado=null; assert.equal(S.cubierto(h.AHORA),false);
   const capa=h.document.createElement('div');
   capa.className=cls; h.document.body.appendChild(capa);
@@ -33,6 +33,19 @@ for(const cls of ['fz-mpov','kc-vs','fq-ov','ru-ov']){
   capa.remove(); frame();assert.equal(h.pedidos,a+6);
   console.log(cls,'0/60 solicitudes de fondo, entrada, tamaño, toma explícita, foto y regreso correctos');
 }
+S.tapado=null; // El dueño de la Ruleta del Destino libera su referencia al salir.
+for(let i=0;i<100;i++){
+  const o=h.document.createElement('div');
+  o.className='ar-ov fz-mtov ensayo';h.document.body.appendChild(o);
+  const a=h.pedidos;
+  frame();h.AHORA+=480;frame();assert.equal(h.pedidos,a+2);
+  o.classList.remove('ensayo');frame();h.AHORA+=410;frame();
+  assert.equal(h.pedidos,a+3);
+  if(i%2){o.hidden=true;frame();assert.equal(h.pedidos,a+4)}
+  o.remove();frame();assert.equal(h.pedidos,a+4+i%2);
+  assert.equal(S.tapa,null);
+}
+console.log('100 aperturas, ensayo y salida directa de la ruleta sin perder el primer cuadro.');
 const tele=leer('tele');
 usa('var cobros=[],suelta=()=>{},nBasura=n=>cobros.push(n);'+tele.slice(tele.indexOf('let habia=false'),tele.indexOf('\n};',tele.indexOf('let habia=false'))+3)+'; globalThis.rec=recoge');
 const tab=h.document.createElement('div');tab.id='fzov';h.document.body.appendChild(tab);
@@ -80,3 +93,27 @@ evalua([
 'assert.equal(vistos.filter(x=>x===4).length,45000);assert(vistos.includes(-1));',
 ].join('\n'));
 console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin temporizadores huérfanos.');
+
+// Los atributos de una malla pueden cambiar sin que cambie el otro canal.
+{
+  const envios=[], eventos=new Map();
+  const entorno=vm.createContext({nIns:(...args)=>envios.push(args),LIBERA:{mira(){},fin(){}}});
+  const envia=vm.runInContext('const INS=new WeakMap();let iid=0;'+
+    dib.slice(dib.indexOf('const copiasDe='),dib.indexOf('// Camino corto'))+'copiasDe',entorno);
+  const atributo=n=>({array:new Float32Array(n),version:0});
+  const o={count:2,instanceMatrix:atributo(32),instanceColor:atributo(6),
+    addEventListener:(t,f)=>eventos.set(t,f),removeEventListener:t=>eventos.delete(t)};
+  const id=envia(o);
+  for(let i=0;i<600;i++)envia(o);
+  assert.equal(envios.length,1);
+  o.instanceColor.version++;envia(o);
+  assert.equal(envios.at(-1)[2],null);
+  o.instanceMatrix.version++;envia(o);
+  assert.equal(envios.at(-1)[3],null);
+  o.instanceMatrix={...atributo(32),version:1};envia(o);
+  assert.equal(envios.at(-1)[2],o.instanceMatrix.array);
+  o.instanceColor=null;envia(o);assert.equal(envios.at(-1)[4],1);
+  o.count=1;envia(o);assert.equal(envios.at(-1)[2],o.instanceMatrix.array);
+  eventos.get('dispose')();assert.equal(eventos.size,0);assert.notEqual(envia(o),id);
+  console.log('Mallas estables, solo color, solo movimiento, sustitución, tamaño y baja correctos.');
+}
