@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1068](https://github.com/bregmar/Kotodama/pull/1068) · Apple TV · Dar tiempo para elegir sin revelar la respuesta
+
+Añadí cuenta atrás a Jan-ken-pon, Rivalidad legendaria y apuestas. Reubiqué los segundos del guiño y Cuatro faroles. Los retos rápidos de Sendas, Espejos y Fuegos muestran décimas. Los mandos ocultan la dirección mientras se vota. Probé la pausa, el vencimiento sin gasto, la elección compartida y el retiro de controles. Exportación de 224 guiones correcta. Falta comprobar en el aparato.
+
 ## 2026-12-31 · [PR #1067](https://github.com/bregmar/Kotodama/pull/1067) · Apple TV · Ampliar los jardines y correr para atrapar la pelota
 
 Diamante amplía el campo y deja 1,67 a 1,99 s para correr. Hakuryū tiene el mismo alcance que los demás. Verifiqué 36 combinaciones a 30, 60 y 120 Hz, cuatro mandos simulados y una captura de Hakuryū. El bateador ganó 50 202 de 100 000 simulaciones. Exportación correcta de 224 guiones. Falta probar el ritmo en familia.
