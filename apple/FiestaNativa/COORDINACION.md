@@ -193,6 +193,12 @@ Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de fo
 - Los fondos se dibujan una vez y se reutilizan las gemas, notas y cintas. La prueba local abarca las 87 configuraciones de los 35 juegos. Se compararon posiciones y puntuaciones con y sin pintura, 10 768 cuadros muestreados, 85 lienzos y ningún desajuste.
 - Las doce láminas se tomaron en Chromium con los mismos cuadros del lienzo exportado. Pendientes la valoración familiar, dos rediseños jugables en una revisión siguiente y la prueba de tele física de #1086. La web queda intacta.
 
+### PR #1099 · Apple TV · Dar ritmo a Dos ecos y una segunda oportunidad a Fuerza de bronce
+
+- Dos ecos anuncia uno o dos conejos y cambia la separación de las llamadas. Hay que soltar entre toques. Una pareja completa concede un punto extra. Fuerza de bronce permite guardar el golpe o buscar una segunda señal para sumar dos. Fallar el extra solo descuenta uno de la reserva de esa tanda.
+- Los dos conservan los mandos, la duración y el número de jugadores. El ensayo, las instrucciones y las reacciones comparten las reglas del juego en español e inglés.
+- Pasaron 228 guiones, las 87 configuraciones del salón y los casos de pulsación mantenida, señal temprana, doble toque, guardar, arriesgar y empate por entradas idénticas. Se ejecutaron 480 partidas de CPU en tres dificultades para calibrar la respuesta. Mismo cuadro y semilla en las dos capturas de Chromium con el código exportado. Falta comprobar el ritmo en tele física y completar el envío #1086.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

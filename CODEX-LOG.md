@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1099](https://github.com/bregmar/Kotodama/pull/1099) · Apple TV · Dar ritmo a Dos ecos y una segunda oportunidad a Fuerza de bronce
+
+- Dos ecos anuncia uno o dos conejos y cambia la separación de las llamadas. Hay que soltar entre toques. Una pareja completa concede un punto extra. Fuerza de bronce permite guardar el golpe o buscar una segunda señal para sumar dos. Fallar el extra solo descuenta uno de la reserva de esa tanda.
+- Los dos conservan los mandos, la duración y el número de jugadores. El ensayo, las instrucciones y las reacciones comparten las reglas del juego en español e inglés.
+- Pasaron 228 guiones, las 87 configuraciones del salón y los casos de pulsación mantenida, señal temprana, doble toque, guardar, arriesgar y empate por entradas idénticas. Se ejecutaron 480 partidas de CPU en tres dificultades para calibrar la respuesta. Mismo cuadro y semilla en las dos capturas de Chromium con el código exportado. Falta comprobar el ritmo en tele física y completar el envío #1086.
+
 ## 2026-12-31 · [PR #1098](https://github.com/bregmar/Kotodama/pull/1098) · Apple TV · Distinguir los escenarios y objetivos de los 33 arcade restantes
 
 - Arte de los 33 arcade restantes de Shibuya. Los diez juegos de patio y palas tienen señales y decorados propios. Las tres minas reciben vetas, paredes y vigas diferentes. Las ocho carreras tienen elementos específicos y límites para que las cabezas se vean dentro del carril. Los doce puestos y pruebas de ritmo tienen nuevos objetivos, luces, instrumentos y señales.

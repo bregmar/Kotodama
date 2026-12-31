@@ -72,6 +72,7 @@ python3 apple/FiestaNativa/Exportar/continuidad.py "$D"
 python3 apple/FiestaNativa/Exportar/pasos.py "$D"
 python3 apple/FiestaNativa/Exportar/naves.py "$D" || exit 1
 python3 apple/FiestaNativa/Exportar/arcade35.py "$D" || exit 1
+python3 apple/FiestaNativa/Exportar/eco-bronce.py "$D" || exit 1
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
 import sys
