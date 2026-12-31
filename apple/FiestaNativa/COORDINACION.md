@@ -150,6 +150,12 @@ Fiesta.swift escribe solo la nueva línea de medidas.txt en la cola de diagnóst
 
 Al reproducir las 5434 líneas capturadas en los dos lotes de Hermes 53025403297, el volumen de datos solicitado al archivo pasa de 415,12 MB a 0,54 MB. Es un cálculo sobre el registro del simulador. No mide FPS ni escrituras físicas. Prueba en ritmo.sh para 4000 líneas, rotación y archivo truncado. Pendientes Xcode y comprobación en tele. Integrar después de #1090, un único envío para Mario.
 
+### PR #1092 · Apple TV · Preparar los primeros planos, el acantilado y el sushi
+
+Preparé otros diez programas en la biblioteca de Metal. Ocho cubren el cuerpo y los ojos de Raijin, Kodama, Fénix, Grulla, Buda, Abuelo, Shafu, Mono y Yukata. Los otros dos son el acantilado y el arroz translúcido de Kaiten Sushi. Al entrar en ese duelo, el registro 53025403297 había señalado una pausa de 2050 ms junto a la compilación. En cada tablero de la muestra aparecía la firma del material de Raijin.
+
+Exportar/revisa.sh pasó con 228 guiones. La prueba de sushi usa el modelo del pedido y su traductor. La prueba de reparto carga los GLB en seis grupos y simula el puente nativo, sin medir FPS. Se conservan los 117 programas y las 159 combinaciones anteriores. Ahora hay 127 y 169. Capturas del recuento de la biblioteca. Pendientes Xcode, el repaso completo y la tele física. Para Claude, va con #1086 a #1091 en un único envío interno.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
