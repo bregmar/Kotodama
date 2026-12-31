@@ -66,7 +66,9 @@ const placa = i => {
   pon(z.num, h ? i + 1 + 'P' : 'CPU'); ve(z.ok, p === 2);
   pon(z.nom, h ? k ? P.x.PJ[k] : L('Al azar', 'Random') : s.kind === 'cpu' ? NIVEL()[s.lvl ?? 1] : L('Nadie', 'Nobody'));
   clase(z.nom, z.nom.textContent.length > 14 ? 'largo' : '');
-  pon(z.est, !h ? s.kind === 'cpu' ? L('Juega sola', 'Plays by itself') : '' : p === 2 ? L('Confirmado', 'Confirmed') : p ? L('Pulsa otra vez para confirmar', 'Press again to confirm') : P.turno[i] ? L('Eligiendo…', 'Choosing…') : L('Espera su turno', 'Up next'));
+  const viaje=h&&k&&G.FZ_HUELLAS?.texto(k);
+  clase(z.est,viaje&&p!==1?'el-don':'');
+  pon(z.est, !h ? s.kind === 'cpu' ? L('Juega sola', 'Plays by itself') : '' : p === 2 ? viaje || L('Confirmado', 'Confirmed') : p ? L('Pulsa otra vez para confirmar', 'Press again to confirm') : P.turno[i] ? viaje || L('Eligiendo…', 'Choosing…') : L('Espera su turno', 'Up next'));
 };
 const pinta = () => {
   const H = personas(); P.turno = {}; P.mandos.forEach((_, n) => { const a = activa(n); if (a != null) P.turno[a] = true; });
@@ -134,7 +136,10 @@ G.FZ_ELIGE = x => {
   x.ov.innerHTML = '<h2 class="el-t"></h2><div class="el-rej">' + P.cosas.map((u, q) => '<button class="el-f" style="left:' + (q % COLUMNAS) * PASO + 'px;top:' + Math.floor(q / COLUMNAS) * PASO + 'px">' + (u === 'az' ? DADO : '<img src="' + G.FZ_SEL.bust(u.slice(3)) + '" alt="' + esc(x.PJ[u.slice(3)]) + '">') + '</button>').join('')
     + [0, 1, 2, 3].map(i => '<div class="el-aro a' + i + '" style="--c:' + x.COLS[i] + '" hidden><b>' + (i + 1) + 'P</b></div>').join('') + '</div><div class="el-pls">'
     + [0, 1, 2, 3].map(i => '<div class="el-pl" style="--c:' + x.COLS[i] + '"><div class="el-foto"><img alt="" hidden><div class="el-dado">' + DADO + '</div></div><b class="el-num"></b><strong></strong><span><i hidden>' + PALOMA + '</i><u></u></span></div>').join('')
-    + '</div><button id="ok" class="el-listo" tabindex="-1">' + L('¡Listo!', 'Ready!') + '</button>';
+    + '</div>' + (G.FZ_HUELLAS?.texto('neko') ? '<div class="el-regla">'+L(
+        'Una ficha cada 5 rondas. Tu habilidad te permite cobrarla antes.',
+        'One coin every 5 rounds. Use your skill to get it early.')+'</div>' : '')
+    + '<button id="ok" class="el-listo" tabindex="-1">' + L('¡Listo!', 'Ready!') + '</button>';
   const $$ = s => [...x.ov.querySelectorAll(s)]; P.titulo = $$('.el-t')[0]; P.listo = $$('#ok')[0]; P.fichas = $$('.el-f'); P.aros = $$('.el-aro'); P.placas = $$('.el-pl');
   P.placas.forEach(e => { const z = s => e.querySelector(s); e._p = { foto: z('.el-foto img'), dado: z('.el-dado'), num: z('.el-num'), nom: z('strong'), est: z('u'), ok: z('i') }; });
   // Con el dedo o el ratón (iPad): elige la primera persona que falte.

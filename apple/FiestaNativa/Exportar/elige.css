@@ -37,3 +37,6 @@
 
 .el-foto .el-viaje{position:absolute;left:46px;top:0;width:174px;height:174px;overflow:hidden}
 .el-foto .el-viaje img{position:absolute;left:0;top:0;width:2436px;max-width:none;height:174px}
+
+.el-pl u.el-don{font-size:18px;line-height:22px}
+.fz-cs.el-on .el-regla{position:absolute;bottom:26px;left:100px;width:760px;height:52px;display:flex;align-items:center;justify-content:center;padding:0 10px;border-radius:26px;background:#ffffffc9;color:#263653;font-size:22px;line-height:1.08;font-weight:750;text-align:center}

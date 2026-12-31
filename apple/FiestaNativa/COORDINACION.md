@@ -15,6 +15,7 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 
 | Guion | Para qué |
 |---|---|
+| `huellas.py` y `App/motor/huellas.js` | reserva, activación por personaje y marcas de viaje |
 | `apoyos.py` | calibración del esqueleto y de la huella de Fénix y Kitsune antes del horno |
 | `dorado.py` y `loto.js` | marcha exclusiva de Buda, con refracción en el pase de ambiente de Metal |
 | `estelas.py` y `estelas.js` | viajes del tablero, huellas del ciervo de Nara y rayo compartido con Nube Veloz |
@@ -33,7 +34,7 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
    Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
 2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
-3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 84 minijuegos en dos lotes y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `b4ffc1c6cd`. Sin horno la app funciona, pero abre más despacio.
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 89 minijuegos en dos lotes de 45 y 44 y la lógica de 35 arcade. Guarda y restaura el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `b4ffc1c6cd`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
 Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
@@ -68,6 +69,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1057 sobre #1056. Los 18 personajes disponen de una ficha por cada bloque de cinco rondas, anticipada según el viaje y garantizada al tercer turno. Huellas de agua y descargas reutilizables solo en la tele. Quedan el simulador completo, los tiempos de la tele y el efecto en la primera compra. Ver DESPLAZAMIENTOS.md.
 - Apple TV, PR #1056 sobre #1055. El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo. Quedan la validación de Metal y la fluidez física.
 - Apple TV, PR #1055 sobre #1054. Juego nuevo de tres contra uno con cuatro tiros, camisetas, jugadas simultáneas y símbolos por mando. El catálogo de tvOS pasa a 89 pruebas y conserva 35 arcades. Queda probar latencia y botones con cuatro mandos en la tele.
 - Apple TV, PR #1054 sobre #1053. Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms. Pendiente comprobar tiempos de entrada y percentiles de cuadro con Metal y Hermes.

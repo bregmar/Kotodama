@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1057](https://github.com/bregmar/Kotodama/pull/1057) · Apple TV · Viajes con una ventaja personal y huellas
+
+- Los 18 personajes disponen de una ficha por cada bloque de cinco rondas, anticipada según el viaje y garantizada al tercer turno. Huellas de agua y descargas reutilizables solo en la tele.
+- Exportación de 221 guiones correcta. 25 200 turnos de lógica en 10 mapas, mismo pago final por personaje. Repetidos 9 360 cuadros, pruebas de carga, guardado, mandos, dados, fútbol, vestuario y ambos lotes en Node.
+- Quedan el simulador completo, los tiempos de la tele y el efecto en la primera compra. Ver DESPLAZAMIENTOS.md.
+
 ## 2026-12-31 · [PR #1056](https://github.com/bregmar/Kotodama/pull/1056) · Apple TV · Pruebas de capas y catálogo
 
 - El doble del motor toma AIRE del código real. El ensayo en Node incluye Fútbol del Cometa, 89 pruebas y 20 configuraciones de equipo.
