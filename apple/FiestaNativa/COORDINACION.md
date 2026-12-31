@@ -84,6 +84,10 @@ La apuesta y los signos terminan si desaparece el panel o se sustituye. Se cance
 
 En las partidas nuevas, las seis paradas físicas 2, 7, 11, 16, 21 y 25 aceptan cualquier orden y no cuestan fichas. Se retiran el goshuin, su portal y el tope de rondas. La tinta aparece al contacto con el sello. El sexto guarda el podio y gana de inmediato, sin premios capaces de cambiar al ganador. Las partidas anteriores conservan las reglas anteriores. Probados 84 recorridos dirigidos sin saldo, guardado de tinta, duplicados, ronda 101 y 226 guiones. Capturas de la postal con el código exportado en Chromium. Faltan una carrera física y la prueba de mandos.
 
+### PR #1082 · Apple TV · Torneos de precisión en los mundos secretos
+
+Sobre #1081. Nara, Yasaka, Katsuō-ji, Kasuga y Zōjō-ji puntúan cada etapa. En la aldea, acertar despierta ojos del paisaje y el séptimo ya no cancela los intentos de los demás. El espejo del lago tiene una manga al entrar. Miyajima, Sora y el taller de la estrella ofrecen un reto opcional de marca personal por dos fichas. Siguen los torneos arcade de Shibuya y el jardín de color. Ensayados 81 torneos simulados, empates, reanudación, salida y pausa. Pasaron 227 guiones. La captura anterior muestra la vista de la aldea compacta y las nuevas muestran las capas de puntería y puntuación aisladas en Chromium. Falta probar el mando y el ritmo en la tele.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
