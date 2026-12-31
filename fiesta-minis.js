@@ -716,16 +716,15 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
   // cada cuadro: eran de 3 a 10 ms por cuadro en casi todos los minijuegos.
   // Se vuelve a medir cada 12 cuadros, y al momento si cambia la ventana o el texto.
   let medidas = null, edad = 0;
-  const cadaCuanto = localStorage.kFzMedir === '0' ? 1 : 12;
   const place = (cam, vp) => {
     if (box.style.display === 'none') { box.style.display = ''; medidas = null; }
     const rect = X().localRect;
-    if (!medidas || ++edad >= cadaCuanto || medidas.w !== innerWidth || medidas.h !== innerHeight) {
+    if (!medidas || ++edad >= 12 || performance.now() - medidas.t > 250 || medidas.w !== innerWidth || medidas.h !== innerHeight) {
       // Medir primero, pintar al final. El reloj cambia con la orientación,
       // el área segura y algunas pruebas que lo colocan en el centro.
       const frame = K.tv?.frame() || null;
       const dial = rect(box.parentElement?.querySelector('.fz-clock'), frame);
-      medidas = { w: innerWidth, h: innerHeight, frame, r: rect(st.r.domElement, frame), reloj: dial?.width ? dial : null };
+      medidas = { t: performance.now(), w: innerWidth, h: innerHeight, frame, r: rect(st.r.domElement, frame), reloj: dial?.width ? dial : null };
       medidas.cabecera = medidas.reloj && rect(box.parentElement.querySelector('.fz-top'), frame);
       edad = 0; tallas.length = 0;
     }
