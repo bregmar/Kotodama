@@ -62,6 +62,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1042, preparado en código compartido sin publicar la web. Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón. Falta medir ambos encuadres en Metal con mandos físicos, incluido el mando Siri y otros mandos a la vez.
 - v489, PR #1041. Hay 88 fichas, con cuatro juegos de equipo añadidos en 3 contra 1 y 2 contra 1. Repaso Hermes reparte 44 por lote. En El guiño secreto, probar que al soltar se tape la carta y que la previa no revele equipos. Usar el main actualizado al preparar el próximo envío. Los JPG nuevos están en Exportar/fotos.
 
 - La geometría usa nGuardaMalla. Al abrir con datos antiguos solo se retiran las 39 combinaciones de clave y valor de geometría conocidas. La partida se escribe en serie con revisión, copia comprimida en ajustes y vaciado al suspender. Probar con una partida del envío 10, salir a Inicio y volver. No desinstalar para esa prueba.

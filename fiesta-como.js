@@ -431,7 +431,7 @@
     's:shodo': ['Traza con {DEDO}', 'Del rojo al verde'],
     's:bandeja': ['Equilibra con {LR}', 'Burbuja en verde'],
     's:filo': ['Corta con {A}', 'Dos frutas juntas +6'],
-    'e:mikoshi': ['Pulsa {A} en «¡Ahora!»', 'Alternen pasos'],
+    'e:mikoshi': ['Pulsa el botón indicado', 'Alternen pasos'],
     'e:kemari': ['Mira tu aro', 'Pulsa {A} al cerrar'],
     'e:taue': ['Planta con {P}', 'Cubre al rival'],
     'e:ninja': ['Foco {P} atrapa', 'Ninjas {P} al pergamino'],

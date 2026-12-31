@@ -154,11 +154,49 @@ for(const [m,k] of modos.entries()){
   if(G.FZ_COMO)G.FZ_COMO[id]=textos[m];
   if(G.FZ_GPMAP)G.FZ_GPMAP[id]={s:m===0?'':'Elige con la palanca',b:[roles[m]]};
 }
+// En el vídeo antiguo las parejas solo pulsaban un botón. Mostrar
+// ahora dos relevos completos, con los mismos glifos de la partida.
+function muestraRelevo(o,pl){
+  const zona=o.querySelector('.fz-mp-clip');
+  if(!zona)return;
+  const orden=G._fz?.()?.teams?.flat()||[0,1,2,3];
+  const fila=['neko','kitsune','kodama','kappa'].map((k,i)=>pl?.[orden[i]]?.c?.pj||k);
+  const boton=['Y','X','B','A'];
+  const escena=document.createElement('div');escena.className='fq-muestra';
+  for(const [i,k] of fila.entries()){
+    const a=document.createElement('div'),img=document.createElement('img');
+    img.src=G.FZK.pjCut(k);a.appendChild(img);a.appendChild(document.createElement('b'));
+    escena.appendChild(a);
+  }
+  zona.replaceChildren(escena);zona.classList.remove('wait');
+  let previo=-1;
+  function turno(t){
+    if(!escena.isConnected)return;
+    const j=Math.floor(t/940);
+    if(j!==previo){
+      previo=j;
+      const mandos=[];
+      Array.from(navigator.getGamepads?.()||[]).filter(Boolean).forEach((gp,n)=>{
+        const i=G.GP?.playerOf(n);if(i!=null)mandos[i]=gp;
+      });
+      Array.from(escena.children).forEach((a,i)=>{
+        const k=j+(i>=2?1:0);
+        a.classList.toggle('activo',i%2===k%2);
+        const b=a.querySelector('b'),svg=G.FZ_TEAM.mikoshi.teclaDe(mandos[orden[i]],'ULRD'[k%4]);
+        if(svg)b.innerHTML=svg;else b.textContent=boton[k%4];
+      });
+    }
+    if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(turno);
+  }
+  requestAnimationFrame(turno);
+}
+if(G.FZ_GPMAP)G.FZ_GPMAP['e:mikoshi']={b:['Izquierda','Arriba','Derecha','Abajo']};
 const nuestro=M=>M&&modos[M.festival]&&G.FZ_TEAM[modos[M.festival]]===M;
-G.FZ_CLIP=M=>nuestro(M)?'':clip?.(M);
+G.FZ_CLIP=M=>nuestro(M)||M===G.FZ_TEAM.mikoshi?'':clip?.(M);
 G.FZ_PISTA=M=>nuestro(M)?{nivel:2,habilidad:['Reflejos','Estrategia','Esquiva','Atención'][M.festival],consejo:pistas[M.festival]}:pista?.(M);
 if(previa)G.FZ_PREVIA=Object.assign(function(M,pl,tag,x){
   const o=previa(M,pl,tag,M.secreto?{...x,tp:null}:x);
+  if(M===G.FZ_TEAM.mikoshi)muestraRelevo(o,pl);
   if(nuestro(M))ejemplo(o,modos[M.festival]);
   return o;
 },previa);

@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1042](https://github.com/bregmar/Kotodama/pull/1042) · Apple TV · Relevos del mikoshi
+
+- Dos cámaras en el mismo lienzo, una pareja por mitad, con el botón del relevo junto al nombre. Los avisos guardan la misma distancia del pecho de ambos corredores. La previa y el relevo usan el mando de esa plaza. El orden es común, los ritmos son independientes y fallar deja el mismo botón.
+- En fiesta-eq-mikoshi.js, fiesta-equipos.js y su CSS, fiesta-eq-festival.js y fiesta-como.js actualicé la carrera, la guía en dos idiomas y su ejemplo. Las pruebas de llegada cubren 36 combinaciones y 9.344 cuadros. Se conservan la meta interpolada y los empates.
+- Falta medir ambos encuadres en Metal con mandos físicos, incluido el mando Siri y otros mandos a la vez.
+
 ## 2026-12-31 · [PR #1041](https://github.com/bregmar/Kotodama/pull/1041) · Fiesta v489 · Cuatro juegos del festival
 
 - En fiesta-eq-oni.js, fiesta-eq-mascaras.js y fiesta-eq-festival.js añadí La mirada del oni, Cuatro faroles, Temari del trueno y El guiño secreto. En fiesta.js y fiesta-previa.js oculté el reparto secreto hasta el final. Cada persona mira su papel por turno mientras los demás apartan la vista.

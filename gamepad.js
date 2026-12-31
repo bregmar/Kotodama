@@ -117,7 +117,8 @@
       const lr = !!arw.L && !!arw.R && row.includes(arw.L) && row.includes(arw.R) && row[1].matches('.fz-jmp, .fz-jump');
       if (row.length === 3 && !lr && Math.max(...tops) - Math.min(...tops) < 12) { Object.keys(arw).forEach(d => { if (row.includes(arw[d])) delete arw[d]; }); btns.length = 0; btns.push(...row); } }
     // cada botón en pantalla va con el botón del control que está en el mismo lugar (izquierda = Y, abajo/centro = B, derecha = A, arriba = X en Switch)
-    const pos = els.length ? slots(btns) : null;
+    const pos = els.length===1 && els[0].classList.contains('fq-rueda') && btns.length===4
+      ? ['L','U','R','D'] : els.length ? slots(btns) : null;
     // «¿Listo?» antes de cada minijuego
     if (!els.length && G._fzImg) { const src = G._fzImg(p.c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
     return { stick, btns, arw, pos, controls: els }; };

@@ -52,6 +52,31 @@ async function probar(dir) {
   const siri=pad(1,'Siri Remote'), xbox=pad(5,'Xbox'), ps=pad(2,'DualSense');
   const alterno=pad(8,'Xbox',[1,0,2,3]), ns=pad(6,'Pro Controller'), gen=pad(3,'gamepad');
   const ejemplos=[siri,xbox,ps,alterno,ns,gen];
+  vm.runInContext(leer('fiesta-eq-mikoshi'),ctx);
+  const carrera=G.FZ_TEAM.mikoshi;
+  const T={pos:['L','U','R','D'],btns:['L','U','R','D']};
+  // Una misma tanda. Índices de hardware discontinuos, CPU intercalada y cambio de control.
+  mesa.pl[1].kind='human';
+  for(const tanda of [[ns,ps,xbox,siri],[alterno,siri,gen,ps]]){
+    pads=tanda;
+    for(let k=0;k<4;k++){
+      const gp=pads[k], fam=G.GP.famOf(gp);
+      assert.equal(G.GP.playerOf(k),k);
+      for(const P of T.pos){
+        const pos=fam==='sr'&&P==='D'?'*':P;
+        assert.equal(carrera.teclaDe(gp,P),G.FZ_GPSVG.pos(pos,fam,gp));
+        if(fam==='sr'&&P!=='D')assert.equal(G.GP.srCod(T.pos,false)[T.pos.indexOf(P)],P);
+        else {
+          const j=[0,1,2,3].find(q=>G.GP.posOf(gp,q)===pos);
+          assert.equal(G.GP.btnFor(T,gp,j),P);
+        }
+      }
+    }
+  }
+  mesa.pl[1].kind='cpu';
+  pads=[ps,xbox,siri];
+  assert.deepEqual(pads.map((_,k)=>G.GP.playerOf(k)),[0,2,3]);
+  console.log('Mikoshi tvOS: 32 avisos en dos combinaciones, control reasignado y CPU.');
   assert.deepEqual(ejemplos.map(G.FZ_GPSVG.principal),['centro','A','×','B','A','botón inferior']);
   assert.notEqual(G.FZ_GPSVG.pos('*','xb',xbox),G.FZ_GPSVG.pos('*','xb',alterno));
   pads=[xbox,siri];
