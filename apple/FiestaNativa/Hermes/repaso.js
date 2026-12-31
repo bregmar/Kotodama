@@ -16,7 +16,7 @@
   // Se prueban la entrada del mando, la simulación y el dibujo, sin abrir el menú del salón.
   async function arcade() {
     const R=G.FZ_ARCADE;
-    exigir(R.lista.length===35&&new Set(R.lista.map(f=>f.id)).size===35,'catálogo arcade incompleto');
+    exigir(R.lista.length===36&&new Set(R.lista.map(f=>f.id)).size===36,'catálogo arcade incompleto');
     const cv=document.createElement('canvas');
     cv.width=R.W;cv.height=R.H;
     const g=R.pincel(cv.getContext('2d'));
@@ -71,8 +71,8 @@
         await esperar(1);
       }
     }
-    exigir(total===87,'tamaños de arcade: '+total);
-    nDi('REPASO ARCADE '+R.lista.length+' de 35, '+total+' simulaciones');
+    exigir(total===88,'tamaños de arcade: '+total);
+    nDi('REPASO ARCADE '+R.lista.length+' de 36, '+total+' simulaciones');
   }
 
   function resultado(tipo,k,r,n){

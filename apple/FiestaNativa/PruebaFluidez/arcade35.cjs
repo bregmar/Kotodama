@@ -10,7 +10,7 @@ const ctx={save(){abiertos++},restore(){assert(abiertos>0);abiertos--},beginPath
 global.document={createElement(tipo){assert.equal(tipo,'canvas');lienzos++;return {getContext(){return ctx}}}};
 for(const f of ['arcade','arcade-juegos','arcade-pista','arcade-mina','arcade-paisajes'])require(path.resolve(process.argv[2],'fiesta-'+f+'.js'));
 const R=K.games.FZ_ARCADE;
-assert.equal(new Set(R.lista.map(f=>f.id)).size,35);
+assert.equal(new Set(R.lista.map(f=>f.id)).size,36);
 const g=R.pincel(ctx,2),d=R.pincel(ctx);
 for(const f of R.lista)for(let n=f.min;n<=f.max;n++){
   const jugadores=Array.from({length:n},()=>({kind:'cpu'}));

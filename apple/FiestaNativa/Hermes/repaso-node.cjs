@@ -30,8 +30,11 @@ const orden=process.argv[2]?leer('guiones.txt').trim().split(/\s+/):
   Array.from(leer('index.html').matchAll(/<script src="(fiesta-[^"]+)\.js"/g),m=>m[1]);
 for(const f of orden){
   if(/^fiesta-(minis.*|eq-.*|equipos|solo-yabusame|patio|shuriken|filo|pulso|impulso|arcade(?:-(?:juegos|mina|pista|paisajes|sala))?)$/.test(f))
-    require(path.join(raiz,f+'.js'));
+    if(!process.argv[2]&&f==='fiesta-arcade-juegos')
+      new Function(leer(f+'.js').replace(/^juego\('futbol',.*$/m,''))();
+    else require(path.join(raiz,f+'.js'));
 }
+if(!process.argv[2])require(path.join(__dirname,'../Exportar/dupla.js'));
 // El juego exclusivo de tvOS no figura en el índice de la web.
 if(process.argv[2])assert(orden.includes('cometa'));
 require(path.join(raiz,process.argv[2]?'cometa.js':'apple/FiestaNativa/App/motor/cometa.js'));
@@ -113,8 +116,8 @@ async function lote(parte,lista='',error=''){
     const r=await lote(i);
     const n=46;
     assert.match(r,new RegExp('REPASO FIN '+n+' de '+n));
-    assert.match(r,/REPASO ARCADE 35 de 35/);
-    assert.equal(pintados,70);
+    assert.match(r,/REPASO ARCADE 36 de 36/);
+    assert.equal(pintados,72);
     console.log('Lote',i,lotes.find(x=>x.includes('ARCADE')));
   }
   assert.equal(probados.size,92);

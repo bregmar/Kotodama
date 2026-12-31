@@ -205,6 +205,13 @@ Incluí una comparación Swift de los estilos en 2400 tarjetas con cambios de fo
 - Cada escenario tiene una composición distinta. Hay un santuario de nieve para el arco, puestos sobre pilotes para las cestas, un escenario de glicinas para los espejos, una bahía con barcos para las parejas y una mina de cobre oxidado para el cooperativo.
 - Probados los 23 personajes y 1029 dibujos iluminados, liberación al salir, límite de 120 fotogramas y capturas locales en Chromium con cuatro atlas cargados. Falta comprobarlo en el aparato y completar la integración #1086.
 
+### PR #1101 · Apple TV · Unificar el fútbol arcade y estrenar el dos contra dos
+
+- Balón de bambú (duelo) y Copa de faroles (parejas) comparten campo, cuerpos sólidos, saques y un minuto de juego. El marcador indica la dirección de ataque. Un gol siempre vale uno. Al empujar la pelota sale despedida, las bandas la devuelven y un grupo en un rincón la suelta hacia el hueco libre.
+- Con la pelota se toca para adelantar o pasar y se mantiene para tirar. Sin ella el botón intenta el robo. No hay que elegir altura ni cambiar de mando. Los dos equipos comparten tiempos y alcance. El marcador de la pareja se actualiza con un solo sonido y una sola repetición por gol.
+- En 360 duelos simulados hubo 156 y 159 victorias y 45 empates. En 360 partidos por parejas hubo 152 victorias por lado y 56 empates. Máximo de 25 cuadros consecutivos en las esquinas a 60 Hz. Pasaron 228 guiones y las 88 configuraciones de los 36 juegos. Las capturas son del terreno exportado en Chromium.
+- Incluye la guía de las 36 pruebas ilustrada en PDF y la versión de lectura desde el móvil. Pendiente verificar en Apple TV con mandos físicos. Va con #1086, sin hacer envíos paralelos.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1101](https://github.com/bregmar/Kotodama/pull/1101) · Apple TV · Unificar el fútbol arcade y estrenar el dos contra dos
+
+- Balón de bambú (duelo) y Copa de faroles (parejas) comparten campo, cuerpos sólidos, saques y un minuto de juego. El marcador indica la dirección de ataque. Un gol siempre vale uno. Al empujar la pelota sale despedida, las bandas la devuelven y un grupo en un rincón la suelta hacia el hueco libre.
+- Con la pelota se toca para adelantar o pasar y se mantiene para tirar. Sin ella el botón intenta el robo. No hay que elegir altura ni cambiar de mando. Los dos equipos comparten tiempos y alcance. El marcador de la pareja se actualiza con un solo sonido y una sola repetición por gol.
+- En 360 duelos simulados hubo 156 y 159 victorias y 45 empates. En 360 partidos por parejas hubo 152 victorias por lado y 56 empates. Máximo de 25 cuadros consecutivos en las esquinas a 60 Hz. Pasaron 228 guiones y las 88 configuraciones de los 36 juegos. Las capturas son del terreno exportado en Chromium.
+- Incluye la guía de las 36 pruebas ilustrada en PDF y la versión de lectura desde el móvil. Pendiente verificar en Apple TV con mandos físicos. Va con #1086, sin hacer envíos paralelos.
+
 ## 2026-12-31 · [PR #1100](https://github.com/bregmar/Kotodama/pull/1100) · Apple TV · Extender la técnica de luz y darle un paisaje propio a cada juego
 
 - Amplié el método de docs/tecnica-pixel-3d.md. El salón solicita solo los atlas de quienes juegan y comparte su uso con el tablero. Veintiún personajes tienen luz de sol, agua, fuego o noche y ocho orientaciones al desplazarse libremente. Tanuki y Hakuryū, sin atlas s1, conservan sus dibujos. El vestuario dibujado a mano sigue en las fichas de respaldo. Las naves y vehículos mantienen su silueta propia.
