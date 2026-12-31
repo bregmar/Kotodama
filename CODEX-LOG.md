@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1089](https://github.com/bregmar/Kotodama/pull/1089) · Apple TV · Limitar las copias de texturas y transparencias
+
+Pintor envía los niveles comprimidos directamente desde el archivo y descarta niveles incompletos. Lienzo y Motor comparten una franja de hasta 256 KiB al pasar transparencias a Metal. Se conserva el original y se renueva la textura si cambia su formato. Las capturas comparan el espacio temporal calculado para dos tamaños.
+
+Exportación correcta de 228 guiones, horno 64cfaa9e50 y pruebas locales de guardado. Prueba de Swift en ritmo.sh con 15 lienzos, tres formatos ASTC, niveles impares y truncados. Pendiente validar en el Mac de integración y comparar en la tele física. Para Claude, va con #1086 a #1088 en el mismo envío. La versión web se conserva.
+
 ## 2026-12-31 · [PR #1088](https://github.com/bregmar/Kotodama/pull/1088) · Apple TV · Evitar reservas de color repetidas al mover la escena
 
 Sobre #1087, para el mismo envío de Apple TV. Se escriben los colores RGB directamente en el búfer de la malla, con cuatro ranuras para colores que cambian. Los objetos sin un atributo comparten el relleno inmutable correspondiente. Se evita crear primero un búfer blanco para después descartarlo. El test de Swift comprueba el color, la separación entre cuadros y los tamaños. Exportación BIEN con 228 guiones y horno 64cfaa9e50. Capturas de las rutas de código. Pendientes el test en macOS, la simulación y la comprobación física.
