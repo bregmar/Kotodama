@@ -1,6 +1,8 @@
 # Fiesta Japón para Apple TV
 
-App nativa de tvOS, en español e inglés. Ejecuta el código original de `fiesta-japon.html` con JavaScriptCore, dibuja el 3D con Metal y pinta los menús con un motor propio en Swift. No usa una página web por dentro.
+App nativa de tvOS, en español e inglés. Ejecuta el código original de `fiesta-japon.html` con Hermes (se elige en `MOTOR.txt`; con otro valor usa JavaScriptCore), dibuja el 3D con Metal y pinta los menús con un motor propio en Swift. No usa una página web por dentro.
+
+Estado, reparto con Codex y cómo se envía a TestFlight: [COORDINACION.md](COORDINACION.md).
 
 ## Qué hace falta
 

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Comprueba, sin Mac, que los cambios de la tele siguen encajando en los guiones de la web. No compila ni toca Datos/juego.
+# Uso: bash apple/FiestaNativa/Exportar/revisa.sh   (hacen falta python3 y node; termina en «BIEN» o en el texto que ya no se encuentra)
+set -e
+cd "$(dirname "$0")/../../.."
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+# Son los pasos de juego.sh hasta donde empiezan los que necesitan una Mac.
+python3 - "$T" <<'P'
+import sys
+T=sys.argv[1]; s=open('apple/FiestaNativa/Exportar/juego.sh',encoding='utf8').read()
+a='cd "$(dirname "$0")/../../.." && D=apple/FiestaNativa/Datos/juego'; assert s.count(a)==1,'cambió el comienzo de juego.sh'
+f='\nmkdir -p "$D/modelos";'; assert s.count(f)==1,'cambió el corte de juego.sh'
+open(T+'/pasos.sh','w',encoding='utf8').write(s[:s.index(f)].replace(a,'D="'+T+'/juego"')+'\n')
+P
+bash -e "$T/pasos.sh"
+touch "$T/juego/pagina.css"; python3 -B apple/FiestaNativa/Exportar/portada.py "$T/juego"
+for f in "$T"/juego/*.js; do node --check "$f"; done
+echo "BIEN: $(ls "$T"/juego/*.js | wc -l) guiones; horno $(sed "s/.*'\(.*\)'.*/\1/" "$T/juego/horno-version.js")"

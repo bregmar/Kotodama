@@ -1,0 +1,72 @@
+# Apple TV: estado y reparto entre Claude y Codex
+
+Actualizado el 2026-12-31 (web v485, envío 10 de TestFlight). Quien cambie algo de la tele pone al día este archivo en el mismo PR. Cómo funciona la app por dentro: [LEEME.md](LEEME.md). Reglas generales: [AGENTS.md](../../AGENTS.md).
+
+## Lo que hay que saber primero
+
+- La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.
+- **El juego se cambia en los archivos de la web** (`fiesta*.js`, `cine.js`, `gamepad.js`…) y llega a la tele en el siguiente envío. No hay una copia aparte que mantener.
+- **Lo que es solo de la tele** está en `App/` y en `Exportar/*.py`. Esos guiones buscan un texto exacto en los archivos de la web y lo sustituyen en la copia de la app. Si cambias esa línea en la web, el envío falla.
+- Por eso, después de tocar cualquier archivo de la Fiesta: `bash apple/FiestaNativa/Exportar/revisa.sh`. Tarda unos 10 segundos, no necesita Mac y termina en «BIEN» o en el texto que ya no se encuentra. En ese caso se actualiza el texto buscado en el `.py`, sin quitar el arreglo.
+- Un script nuevo de la Fiesta va en `index.html` y después se corre `python3 tools/hacer-fiesta-japon.py`. Un texto nuevo lleva su línea en `fiesta-japon-en.tsv` y después `python3 tools/textos-en.py`.
+- El repositorio es público: nada de identificadores de equipo, llaves, certificados ni nombres de aparatos.
+
+## Qué guion de `Exportar/` cambia qué
+
+| Guion | Para qué |
+|---|---|
+| `horno.py` | cuentas largas de tableros y personajes que se leen ya hechas |
+| `fluidez.py`, `esperas.py`, `carga.py` | tirones, cortinas, pantalla de carga, modelos preparados mientras se leen las instrucciones |
+| `mandos.py`, `elige.py`, `apuesta.py` | botones según el control, selección con varios controles a la vez, apuesta en la casilla VS |
+| `tablero.py`, `previa.py`, `azar.py`, `preguntas.py` | reglas del tablero y de la previa, quién empieza, sin preguntas sueltas |
+| `pixel.py`, `ciervo.js`, `tambor.js` | Shibuya Arcade |
+| `portada.py`, `tele.css`, `tele-menu.css` | portada y menús grandes |
+
+## Cómo llega un cambio al Apple TV
+
+1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
+2. Claude lo revisa, sube la versión web, lo une a `main` y lo pasa a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
+3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 76 minijuegos y guarda el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `1423249901`. Sin horno la app funciona, pero abre más despacio.
+4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
+
+Codex no cambia `ENVIO.txt`, `GRUPO.txt`, `MOTOR.txt`, `version.json` ni la versión de `sw.js`, y no sube nada a la rama de Claude, salvo que Mario se lo pida expresamente. Así no salen dos envíos a la vez.
+
+## Reparto
+
+- **Claude:** `apple/FiestaNativa/`, los tres flujos `fiesta-*.yml`, velocidad, transiciones, envíos y publicación.
+- **Codex, si Mario le da una tanda:** mejoras en la web, que luego heredan los dos: animación y gestos, efectos, sonido propio, arte y jugabilidad de minijuegos y del arcade.
+- Archivos que tocan los dos con frecuencia: `fiesta.js`, `gamepad.js`, `cine.js`, `fiesta-ruleta.js`, `fiesta-previa.js`. Ahí, cambios pequeños y avisados en el PR.
+- Antes de empezar: partir del último `main`. Los PR abiertos de Codex del #979 al #1010 ya están dentro de `main`, no hay que rehacerlos.
+
+## Decisiones de Mario que no se deshacen
+
+- Nada de preguntas al azar durante la partida. Quedan las decisiones propias de una casilla: cruce, peaje, sello, tienda y VS.
+- En su turno solo responde el control de ese jugador. Antes del minijuego, el jugador 1 elige practicar o jugar.
+- Cada jugador ve los símbolos de su propio control.
+- Quién empieza sale al azar y los minijuegos se barajan sin repetir. Los dados arrancan desde una cara al azar.
+- En la última ronda no se compra nada que ya no se pueda usar.
+- Piedra, papel o tijera es un duelo de 1 contra 1: gana quien llega a 5 y los empates no cuentan.
+- Voces: solo grabaciones, sin sílabas ni murmullos fabricados.
+- Esperas cortas. No volver a alargar cortinas, letreros, ruletas ni turnos de las compus.
+- Si una escena no se entiende de un vistazo, se simplifica a una sola acción.
+
+## Velocidad: lo que ya se aprendió
+
+- tvOS no acelera JavaScript: una prueba en un navegador de escritorio no sirve para medir la tele.
+- No medir la página en cada cuadro (`clientWidth`, `offsetWidth`, `getBoundingClientRect`): costaba de 3 a 10 ms.
+- El tablero no se dibuja mientras lo tapa una pantalla opaca (`Stage.cubierto` en `fiesta.js`). Una pantalla opaca nueva se añade ahí; si cambian las clases `fz-mpov`, `kc-vs` o `fq-ov`, se revisa.
+- No crear objetos, recorrer listas grandes ni cambiar estilos en cada cuadro.
+- No dejar escenas, teclas ni temporizadores vivos al salir de un minijuego.
+- Un cartel entre compus no puede esperar un botón: usar `wait: false` en `KCINE.card`.
+
+## Estado y pendientes
+
+Hecho en los envíos 8, 9 y 10: motor Hermes, tableros que abren antes, esperas y ruletas más cortas, gestos nuevos, minijuegos con más peso, 35 juegos del arcade revisados y 76 de 76 minijuegos terminados en el simulador.
+
+Pendiente:
+
+1. **Medir el envío 10 en el Apple TV real.** Todo lo anterior se comprobó en el simulador.
+2. Shibuya se quedó unos 20 segundos congelado una vez en la ronda 2. No se ha podido repetir y no se sabe la causa.
+3. En el simulador se tarda unos 8 segundos por turno de una compu; conviene bajarlo más.
+4. Animación: algunos golpes casi no se notan de lejos (la kitsune, de frente).
+5. Más adelante: la estatua de Hachikō como casilla de Shibuya, con personaje desbloqueable; y visionOS.
