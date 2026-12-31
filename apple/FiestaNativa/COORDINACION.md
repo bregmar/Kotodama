@@ -30,6 +30,10 @@ Un bateador contra tres jardineros, un botón y un aro de tiempo. Un golpe tempr
 
 La portería se teje con huecos y se hunde al marcar. El defensor recibe el rebote y en el muro del Fuji se ven las estrellas al quedar eliminado. En la fase secreta cada zona lleva los mandos presentes. El código de gamepad omite el estado de pulsación individual y el reloj cambia de color al final. Comprobé los cuatro extremos del tiro y que la red en reposo no sube geometría. Falta tele física.
 
+### PR #1067 · Apple TV · Ampliar los jardines y correr para atrapar la pelota
+
+Diamante amplía el campo y deja 1,67 a 1,99 s para correr. Hakuryū tiene el mismo alcance que los demás. Verifiqué 36 combinaciones a 30, 60 y 120 Hz, cuatro mandos simulados y una captura de Hakuryū. El bateador ganó 50 202 de 100 000 simulaciones. Exportación correcta de 224 guiones. Falta probar el ritmo en familia.
+
 ## Lo que hay que saber primero
 
 - La app «Kotodama Fiesta» es nativa y ya está en TestFlight. Ejecuta el mismo JavaScript de la web con el motor **Hermes** y dibuja con Metal. `apple/FiestaTV` (visor web) y el PR #1014 fueron pruebas anteriores: no seguir por ahí. En el Apple TV la web iba a unos 5 cuadros por segundo.

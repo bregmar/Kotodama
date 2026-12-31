@@ -12,9 +12,9 @@ for(let i=0;i<4;i++){
       assert(!a.pulsa(t[0][0]));a.tick(a.llega+(k-1)*.22);
       assert(a.pulsa(i));assert(!a.pulsa(i));a.tick(.01);
       assert.equal(a.zona,k);assert.equal(a.fase,'volar');
-      a.tick(a.vuelo);assert(a.pulsa(t[0][(k+1)%3]));
+      a.mueve(t[0][k],Math.sign(a.meta));a.tick(a.vuelo);assert(!a.pulsa(t[0][(k+1)%3]));
       if(captura){assert(a.pulsa(t[0][k]));assert(!a.pulsa(t[0][k]))}
-      a.tick(.2);assert.equal(a.captura,captura);a.tick(1.16);
+      a.tick(.26);assert.equal(a.captura,captura);a.tick(1.16);
     }
     assert.equal(a.win,Number(!captura));assert.equal(a.ronda,4);
   }
@@ -30,3 +30,20 @@ for(let k=0;k<100000;k++){
 }
 assert(Math.abs(victorias-50000)<1100);
 console.log('Diamante,',victorias,'victorias del bateador de 100 000. Tres calles y cuatro bateadores.');
+
+
+// Las tres calles admiten la misma recepción en ambos sentidos. La sombra
+// y el vuelo de un personaje no deben ampliar ni reducir su zona de captura.
+for(const hz of [30,60,120])for(const sentido of [-1,1])for(const zona of [0,1,2]){
+  for(const corre of [false,true]){
+    const a=motor.iniciar([[1,2,3],[0]],()=>false,()=>.5);
+    a.tick(a.llega+(zona-1)*.21);a.pulsa(0);a.tick(1/hz);
+    a.meta=sentido*1.46;
+    while(a.fase==='volar'){
+      if(corre&&a.t>=.7)a.mueve(zona+1,sentido);
+      if(a.t>=a.vuelo-.05)a.pulsa(zona+1);
+      a.tick(1/hz);
+    }
+    assert.equal(a.captura,corre);
+  }
+}
