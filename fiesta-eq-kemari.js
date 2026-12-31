@@ -58,7 +58,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '蹴', sz: ['2v2'], noFace: true, noFi
       if (!c) G.FZ_EQ_INSIGNIA?.(mon,i,kt.col(tm.t),1.88);
       P[i] = { i, mon, tm, j, x, ring, tgtR, cpu: c, lock: 0, sig: c ? G.FZ_K(c, 'b', .085) : 0, slip: c ? G.FZ_K(c, 'b', .07) : 0 }; }
     // pelotas: una por pareja, con sombra en la arena y estela
-    TM.forEach(tm => { tm.ball = mari(kt.hex(tm.t)); tm.ball.scale.setScalar(1.16); sc.add(tm.ball); const sh = new TH.Mesh(new TH.CircleGeometry(.26, 24), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sc.add(sh); tm.sh = sh;
+    TM.forEach(tm => { tm.ball = mari(kt.hex(tm.t)); tm.ball.scale.setScalar(1.16); sc.add(tm.ball); G.FZ_JUGO?.bola(tm.ball, { r: .28, estela: 0 }); const sh = new TH.Mesh(new TH.CircleGeometry(.26, 24), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sc.add(sh); tm.sh = sh;
       // Costura de la cancha. Las puntas indican quién recibe y el
       // tinte dorado anuncia el cuarto pase desde el inicio del vuelo.
       const direccion = cvT(384,80,c => {

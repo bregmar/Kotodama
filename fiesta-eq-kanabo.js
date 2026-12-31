@@ -303,6 +303,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '槌', sz: ['3v1', '2v1'], noFac
       if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; pulso.scale.setScalar(1.5 - .88 * Math.min(1,O.k)); vuelo(O.k, false);
         if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
           st.burst(V3(O.ax, .3, O.az), ['#ffa339', '#f6d991', '#fff8de'], 22, { spd: 3.5, up: 1, size: .39 });
+          { const p = V3(O.ax, .06, O.az); G.FZ_JUGO?.piso(p, 1.4, 0xf0d9a6, .9); G.FZ_JUGO?.golpe(p, 1.2, 0xffa339); G.FZ_JUGO?.freno(80); }
           wave.position.set(O.ax,.085,O.az); marca.position.set(O.ax,.067,O.az);
           edad = 0;
           alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; st.grada?.dar(p.i,'pena'); if (p.insignia) p.insignia.visible = false; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }

@@ -1451,6 +1451,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '', noDress: true, d: 'Primero lanza 
       if (d < 1.0 && !a.out && !b.out) { const nx = d ? dx / d : 1, nz = d ? dz / d : 0, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; choqueTrompo(a,b,rel); if (rel>.35) {
           const punto=new TH.Vector3((a.x+b.x)*.5,.94,(a.z+b.z)*.5);
           G.FZ_TRAZO?.(st,punto,'corte',rel>1.8?0xffac36:0xfff5bf,Math.min(1.3,.48+.18*rel),true,Math.atan2(nz,nx));
+          G.FZ_JUGO?.golpe(punto, Math.min(1.3, .4 + .3 * rel), 0xffb336); if (rel > 1.2) G.FZ_JUGO?.freno(60);
           C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; } }
         const push = (1.0 - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push; }
       P.forEach((p, i) => {

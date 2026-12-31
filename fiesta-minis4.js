@@ -625,8 +625,11 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       // Los cuatro recuperan el control antes de que otro jugador pueda encadenar un golpe.
       q.proteccion = stun + .5;
       const d = Math.hypot(fx, fz) || 1; q.kb.set(fx / d * pow, 0, fz / d * pow); q.stun = Math.max(q.stun, stun); q.vy = Math.max(q.vy, 3); const AN = G.FZ_ANIM; if (AN && AN.dizzy && q.mon.userData.has && q.mon.userData.has('hurt')) { act(q.mon, stun > 1 ? 'fall' : 'hurt', .5); clearTimeout(q.dzT); q.dzT = setTimeout(() => go && AN.dizzy(q.mon, Math.max(.6, q.stun)), stun > 1 ? 900 : 380); } else act(q.mon, 'fall', stun + .4); };
-    const jump = (i) => { const p = P[i]; if (!go || p.stun > 0) return; if (p.y <= .001) { p.vy = 7.5; act(p.mon, 'jump', .9); C.tone(420, 0, .12, 'sine', .05, 700); pads.air(i, true); }
-      else if (!p.slam && p.y > .25) { p.slam = true; p.vy = -16; C.tone(700, 0, .15, 'sawtooth', .04, 200); } };
+    const jump = (i) => { const p = P[i]; if (!go || p.stun > 0) return;
+      // Un toque justo antes de pisar se guarda y sale al tocar el suelo.
+      if (p.y > .001 && p.vy < 0 && !p.slam && p.y < .25) { p.reserva = true; return; }
+      if (p.y <= .001) { p.reserva = false; p.vy = 7.5; act(p.mon, 'jump', .9); C.tone(420, 0, .12, 'sine', .05, 700); pads.air(i, true); }
+      else if (!p.slam && p.y > .25) { p.slam = true; p.vy = 0; p.carga = .11; C.tone(700, 0, .15, 'sawtooth', .04, 200); } };
     const hit = (i) => { const p = P[i]; if (!go || p.stun > 0 || p.cd > 0) return; p.cd = .9; let best = null, bd = 1.5; P.forEach((q, j) => { if (j === i || q.y > 1 || q.proteccion > 0) return; const d = flat(p, q); if (d < bd) { bd = d; best = q; } });
       const fx = best ? best.mon.position.x - p.mon.position.x : Math.sin(p.mon.rotation.y), fz = best ? best.mon.position.z - p.mon.position.z : Math.cos(p.mon.rotation.y); p.mon.rotation.y = Math.atan2(fx, fz); p.v.x += fx * 3; p.v.z += fz * 3;
       act(p.mon, p.mon.userData.has && p.mon.userData.has('punch') ? 'punch' : 'cheer', .6); C.tone(260, 0, .1, 'square', .05, 120);
@@ -661,10 +664,15 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
         const ctl = p.stun > 0 ? 0 : 1; p.v.x += (p.in[0] * 5.5 * ctl - p.v.x) * Math.min(1, dt * 7); p.v.z += (p.in[1] * 5.5 * ctl - p.v.z) * Math.min(1, dt * 7);
         p.mon.position.x += (p.v.x + p.kb.x) * dt; p.mon.position.z += (p.v.z + p.kb.z) * dt; p.kb.multiplyScalar(Math.pow(.02, dt));
         // salto y caída
-        if (p.y > 0 || p.vy > 0) { p.vy -= GR * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; pads.air(i, false); const was = p.slam; p.slam = false; p.vy = 0;
-            if (was) { C.tone(90, 0, .35, 'triangle', .14, 50); st.burst(p.mon.position.clone().setY(Y0 + .2), ['#e6cd98', '#fff3d6', '#c9a46a'], 26, { spd: 5, size: .5, g: 4 }); const sw = mesh(new TH.RingGeometry(.3, .5, 32), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: 2 })); sw.rotation.x = -Math.PI / 2; sw.position.copy(p.mon.position).setY(Y0 + .05); sc.add(sw); const t0 = performance.now(); st.fx.push({ obj: sw, upd: (now) => { const k = (now - t0) / 450; sw.scale.setScalar(1 + k * 4); sw.material.opacity = 1 - k; return k < 1; } });
-              P.forEach((q, j) => { if (j === i || q.y > .6 || q.proteccion > 0) return; const d = flat(p, q); if (d < 1.8) { knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } }); }
-            else C.tone(200, 0, .06, 'sine', .03); } }
+        // Antes de aplastar se queda un instante en el aire y gira: se ve venir y se siente el peso.
+        if (p.carga > 0) { p.carga -= dt; p.mon.userData.lean = -.2; if (p.carga <= 0) { p.vy = -17; p.mon.userData.lean = 0; } }
+        else if (p.y > 0 || p.vy > 0) { p.vy -= GR * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; pads.air(i, false); const was = p.slam; let encima = false; p.slam = false; p.vy = 0;
+            if (was) { C.tone(90, 0, .35, 'triangle', .14, 50); st.burst(p.mon.position.clone().setY(Y0 + .2), ['#e6cd98', '#fff3d6', '#c9a46a'], 26, { spd: 5, size: .5, g: 4 }); { const J = G.FZ_JUGO; J?.piso(p.mon.position, 1.3, 0xf3dfb4, .7); G.FZ_CAMFX?.kick?.(1); }
+              P.forEach((q, j) => { if (j === i || q.y > .6 || q.proteccion > 0) return; const d = flat(p, q); if (d < 1.8) { if (d < 1) encima = true; knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } });
+              // Caer justo encima de alguien rebota: otro toque en el aire aplasta de nuevo.
+              if (encima) { p.vy = 6.4; pads.air(i, true); G.FZ_JUGO?.freno(75); act(p.mon, 'jump', .7); C.tone(420, .03, .16, 'sine', .06, 860); } }
+            else C.tone(200, 0, .06, 'sine', .03);
+            if (p.reserva) { p.reserva = false; if (!encima) jump(i); } } }
         p.mon.position.y = Y0 + p.y;
         P.forEach((q, j) => { if (j === i || Math.abs(p.y - q.y) > .8) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (r < 1.3) {
