@@ -25,16 +25,17 @@ Actualizado el 2026-12-31 (web v485, envío 10 de TestFlight). Quien cambie algo
 ## Cómo llega un cambio al Apple TV
 
 1. Codex trabaja en `codex/<tema>` desde `main` y abre el PR sin unirlo, con el resultado de `revisa.sh`.
-2. Claude lo revisa, sube la versión web, lo une a `main` y lo pasa a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
+   Si Mario le pide a Codex que publique, Codex mismo sube la versión y une el PR, con los pasos de «Publicar la web» de `AGENTS.md`.
+2. Si no lo publicó Codex, Claude lo revisa, sube la versión web y lo une a `main`. Después Claude pasa `main` a la rama `claude/project-thread-gmsuw6`. **Los envíos salen solo de esa rama.**
 3. Pruebas en el simulador: flujo `fiesta-hermes.yml` (unos 25 minutos). Recorre los 76 minijuegos y guarda el horno, las cuentas ya hechas, con la clave `horno-<versión>`. Hay que correrlo antes de enviar si cambió esa versión: la escribe `revisa.sh` al final, y la de ahora es `1423249901`. Sin horno la app funciona, pero abre más despacio.
 4. Envío: sumar uno a `ENVIO.txt` y subirlo a esa rama (`fiesta-testflight.yml`). Para ver el estado: sumar uno a `GRUPO.txt` (`fiesta-grupo.yml`). Los siguientes son `ENVIO.txt` = 11 y `GRUPO.txt` = 19.
 
-Codex no cambia `ENVIO.txt`, `GRUPO.txt`, `MOTOR.txt`, `version.json` ni la versión de `sw.js`, y no sube nada a la rama de Claude, salvo que Mario se lo pida expresamente. Así no salen dos envíos a la vez.
+Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los hace Claude: Codex no cambia `ENVIO.txt`, `GRUPO.txt` ni `MOTOR.txt`, y no sube nada a la rama de Claude. Así no salen dos envíos a la vez.
 
 ## Reparto
 
-- **Claude:** `apple/FiestaNativa/`, los tres flujos `fiesta-*.yml`, velocidad, transiciones, envíos y publicación.
-- **Codex, si Mario le da una tanda:** mejoras en la web, que luego heredan los dos: animación y gestos, efectos, sonido propio, arte y jugabilidad de minijuegos y del arcade.
+- **Claude:** `apple/FiestaNativa/`, los tres flujos `fiesta-*.yml`, velocidad, transiciones y envíos al Apple TV.
+- **Codex, si Mario le da una tanda:** mejoras en la web, que luego heredan los dos: animación y gestos, efectos, sonido propio, arte y jugabilidad de minijuegos y del arcade. Las publica si Mario se lo pide.
 - Archivos que tocan los dos con frecuencia: `fiesta.js`, `gamepad.js`, `cine.js`, `fiesta-ruleta.js`, `fiesta-previa.js`. Ahí, cambios pequeños y avisados en el PR.
 - Antes de empezar: partir del último `main`. Los PR abiertos de Codex del #979 al #1010 ya están dentro de `main`, no hay que rehacerlos.
 
