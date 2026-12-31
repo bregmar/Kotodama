@@ -39,6 +39,18 @@ G.FZ_CARACTER={matiz:()=>matiz,leer:()=>({})};
 G._fz=()=>s;
 const segunda=.068;
 a.outputLatency=.112;
+// En natural, la lectura del texto de Tanuki no sintetiza sílabas y
+// los narradores reproducen su toma sin cambiar el reloj del archivo.
+const sinEfectos=nodo();
+sinEfectos.buffer=a.createBuffer(1,24000,24000);
+const creadas=muestras;
+for(const papel of Object.keys(P.oficios))
+  assert.equal(V.narrar(sinEfectos,papel,t,0,.74,1),undefined);
+V.silabaTanuki('Ha!',0);
+assert.equal(V.bocaTanuki(),null);
+assert.equal(muestras,creadas);
+assert.equal(fuentes.length,0);
+conf.kVozNatural='0'; // validar también las inflexiones opcionales
 for(const idioma of ['es','en']){
   conf.kVozLang=idioma;
   for(const [i,k] of V.PJS.entries()){

@@ -1,5 +1,12 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1039](https://github.com/bregmar/Kotodama/pull/1039) · Fiesta v487 · Voces, mandos y fluidez
+
+- En voces.js y Exportar/juego.sh recuperé las respuestas breves de los 18 personajes con las grabaciones de voces4 en español e inglés. En fiesta-anim.js mejoré la lectura frontal del golpe de Kitsune. Comparativas en docs/revision/fiesta-tv487.
+- En apple/FiestaNativa, App/motor, Exportar/mandos.py y fluidez.py corregí indicaciones de control y la cancelación de animaciones, evité trabajo por cuadro y ajusté esperas de los turnos automáticos. Fiesta.swift, Ritmo.swift y PruebaFluidez permiten separar la carga de la cadencia normal y analizar el registro local. Actualicé COORDINACION.md, version.json y sw.js.
+- Las pruebas en tools cubrieron los mandos, los dos idiomas, las mallas y 25 ciclos de estabilidad. Pasaron los 13 controles de la ronda y Exportar/revisa.sh con 214 guiones. La portada abrió en ambos idiomas sin errores de consola.
+- Queda regenerar el horno b4ffc1c6cd para la entrega, confirmar los dos lotes de Hermes y probar el guardado antiguo y 25 rondas en el equipo físico. La versión de TestFlight sigue en el envío 10.
+
 ## 2026-12-31 · [PR #1038](https://github.com/bregmar/Kotodama/pull/1038) · Fiesta v486 · Estabilidad y guardado de Apple TV
 
 - En fiesta.js y apple/FiestaNativa/App corregí el guardado de vértices como partida, el respaldo al suspender, las solicitudes de dibujo tras capas opacas y la cadencia adaptativa. También cambié la lectura de mandos, las reservas de modelos y el registro local de esperas. Coordinación en COORDINACION.md.

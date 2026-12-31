@@ -77,7 +77,17 @@
   const RES=new Set();let resT=0;const mideRes=()=>{for(const o of RES){const L=[];for(const [n,v] of o._s){if(!n.isConnected)continue;const w=n.clientWidth,h=n.clientHeight;if(v[0]!==w||v[1]!==h){v[0]=w;v[1]=h;L.push({target:n,contentRect:{x:0,y:0,left:0,top:0,width:w,height:h,right:w,bottom:h},contentBoxSize:[{inlineSize:w,blockSize:h}],borderBoxSize:[{inlineSize:w,blockSize:h}]})}}if(L.length)try{o._f(L,o)}catch(e){console.error(e)}}};
   window.ResizeObserver=class{constructor(f){this._f=f;this._s=new Map()}observe(n){this._s.set(n,[-1,-1]);RES.add(this);setTimeout(mideRes,0);if(!resT)resT=setInterval(mideRes,400)}unobserve(n){this._s.delete(n)}disconnect(){this._s.clear();RES.delete(this)}};
   let ti=0;const INT=new Map();setInterval=(f,ms=0,...a)=>{const id='i'+(++ti);const g=()=>{if(!INT.has(id))return;f(...a);if(INT.has(id))INT.set(id,setTimeout(g,Math.max(4,ms)))};INT.set(id,setTimeout(g,Math.max(4,ms)));return id};clearInterval=i=>{if(INT.has(i)){clearTimeout(INT.get(i));INT.delete(i)}};const ct=clearTimeout;clearTimeout=i=>INT.has(i)?clearInterval(i):ct(i);
-  let nr=0;const RI=new Set();requestAnimationFrame=f=>{const id=++nr;RAF.push(t=>{if(RI.has(id)){RI.delete(id);return}f(t)});return id};cancelAnimationFrame=i=>{if(i)RI.add(i)};window.requestIdleCallback=f=>setTimeout(()=>f({timeRemaining:()=>8,didTimeout:false}),1);window.cancelIdleCallback=i=>clearTimeout(i);
+  // Una cancelación que llega tras dibujar no deja un número huérfano.
+  // Cancelar también libera la escena si la cola está retenida durante la carga.
+  let nr=0;const RI=new Map();
+  requestAnimationFrame=f=>{
+    const id=++nr;
+    RI.set(id,f);
+    RAF.push(t=>{const fn=RI.get(id);if(!fn)return;RI.delete(id);fn(t)});
+    return id;
+  };
+  cancelAnimationFrame=id=>{RI.delete(id)};
+  window.requestIdleCallback=f=>setTimeout(()=>f({timeRemaining:()=>8,didTimeout:false}),1);window.cancelIdleCallback=i=>clearTimeout(i);
   window.confirm=()=>true;window.alert=()=>{};window.scrollTo=()=>{};window.getSelection=()=>null;window.open=()=>null;window.top=window.parent=window;window.isSecureContext=true;window.history={pushState(){},replaceState(){},back(){},state:null};
   window.caches={open:()=>Promise.resolve({match:()=>Promise.resolve(),put:()=>Promise.resolve(),keys:()=>Promise.resolve([])}),match:()=>Promise.resolve(),keys:()=>Promise.resolve([]),has:()=>Promise.resolve(false)};
   const al={};window.repon=o=>Object.assign(al,o);localStorage=new Proxy(al,{get:(o,k)=>k==='getItem'?q=>o[q]??null:k==='setItem'?(q,v)=>{o[q]=String(v);window.nGuarda&&nGuarda(q,String(v))}:k==='removeItem'?q=>{delete o[q];window.nOlvida&&nOlvida(q)}:k==='length'?Object.keys(o).length:k==='key'?i=>Object.keys(o)[i]??null:k==='clear'?()=>{for(const q in o){delete o[q];window.nOlvida&&nOlvida(q)}}:o[k],set:(o,k,v)=>{o[k]=String(v);window.nGuarda&&nGuarda(k,String(v));return true},deleteProperty:(o,k)=>{delete o[k];window.nOlvida&&nOlvida(k);return true}});window.sessionStorage=new Proxy({},{get:(o,k)=>k==='getItem'?q=>o[q]??null:k==='setItem'?(q,v)=>{o[q]=v}:k==='removeItem'?q=>{delete o[q]}:o[k]});

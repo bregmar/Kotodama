@@ -99,6 +99,16 @@ function tanuki(){
   new Function('K','localStorage','performance','window','document',leer('voces'))(
     k,conf,{now:()=>reloj.currentTime*1000},win,doc);
   const v=k.VOZ;
+  // Modo normal: el texto se presenta en silencio hasta la grabación.
+  for(const [i,c] of [...'aeiou!?'].entries()){
+    v.silabaTanuki(c,i);
+    assert.equal(v.bocaTanuki(),null);
+    reloj.currentTime+=.2;
+  }
+  assert.equal(fuentes.length,0);
+  assert.equal(cantidad,0);
+  console.log('Tanuki natural sin balbuceo, búferes de vocales ni labios residuales.');
+  conf.kVozNatural='0'; // la vía anterior aún ofrece sincronización opcional
   v.silabaTanuki('a',0);
   assert.equal(v.bocaTanuki(),0);
   reloj.currentTime+=.137;

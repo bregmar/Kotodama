@@ -24,6 +24,11 @@ for _ in 0..<600 {
   precondition(!paso.mira(0.08, 0.08, pantalla: 7))
 }
 precondition(calidad.nivel == 0 && reloj.tabla(60)[0].contains("600 cuadros, 0 tarde"))
+precondition(reloj.cortes() == "0,600,600,0,0,33")
+precondition(reloj.cortes().isEmpty)
+reloj.pant = 5
+for dt in [0.016, 0.031, 0.260] { reloj.cierra(t + arranque, dt, media: false) }
+precondition(reloj.cortes() == "5,3,1,1,1,260")
 for _ in 0..<240 {
   t += 1.0 / 30
   calidad.grafica(0.014)

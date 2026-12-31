@@ -343,6 +343,20 @@ const acciones = {
         : [16 * carga + 6 * pega, 48 * carga + 40 * pega, 16 * carga - 18 * pega, 40 * carga + 22 * pega];
       c['p' + p] = signo === mano ? [.1 * carga - .12 * pega, .4 * carga + .1 * pega] : [.26 * carga + .42 * pega, .4 * carga + .62 * pega];
     }
+    if (id === 'kitsune') {
+      // El giro común escondía la pata corta sobre el pecho. Cargar a un lado,
+      // despejar la silueta con el hombro y recoger el brazo antes que el peso.
+      const sale = tramoT(t, .14, .24) - tramoT(t, .32, .56);
+      c.giro = -.48 * carga + .22 * pega;
+      c.lado = .065 * carga + .045 * pega;
+      c.pecho = -.12 * carga + .14 * pega;
+      c.cabeza = .14 * carga - .16 * pega;
+      c.ladeo = -.04 * carga + .08 * pega;
+      c.Right = [48 * carga + 126 * sale, 89 * carga + 132 * sale, -65 * carga - 20 * sale, -12 * carga + 2 * sale];
+      c.Left = [22 * carga + 30 * pega, 47 * carga + 32 * pega, 24 * carga - 58 * pega, 32 * carga - 28 * pega];
+      c.pRight = [.28 * carga - .08 * pega, .55 * carga + .055 * pega];
+      c.pLeft = [.32 * carga + .38 * pega, .61 * carga + .6 * pega];
+    }
     return postura(q, piernas, id, c);
   }],
   // Lleva la mano atrás y arriba, gira la cadera y suelta por encima

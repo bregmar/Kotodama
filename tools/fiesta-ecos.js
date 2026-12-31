@@ -22,6 +22,16 @@ const K={ac:()=>a,sfx:{on:true},games:{_fz:()=>s}}, win={}, doc={};
 for(const js of ['voces','fiesta-oido'])
   new Function('K','localStorage','performance','window','document',leer(js))(K,conf,reloj,win,doc);
 const v=K.VOZ, lista=new Set();
+// No mover la boca ni crear búferes en gestos sin voz grabada.
+for(const k of v.PJS)for(const r of [false,true]){
+  v.gesto(k,r,'saludo');
+  assert.equal(v.mouth(k),null);
+  assert.equal(v.intervencion(),null);
+}
+assert.equal(fuentes.length,0);
+assert.equal(bytes,0);
+console.log('36 gestos naturales sin voz improvisada ni movimiento de boca fantasma.');
+conf.kVozNatural='0'; // cobertura del modo de compatibilidad
 for(const k of v.PJS)for(const r of [false,true]){
   assert(v.gesto(k,r));
   assert(!v.gesto(k,!r));

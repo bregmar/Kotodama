@@ -52,3 +52,28 @@ const borradas=[]; h.nOlvida=k=>borradas.push(k);
 usa("localStorage.uno='1';localStorage.dos='2';localStorage.clear()");
 assert.equal(borradas.join(','),'uno,dos');
 console.log('Mando por palanca, cambio en la misma plaza, desconexión y borrado correctos.');
+
+// Ejecutar el reloj de producción en un entorno aparte con el mismo DOM.
+const ctx=vm.createContext({TextDecoder,TextEncoder,URL,URLSearchParams,assert,nDi(){},console});
+const evalua=t=>vm.runInContext(t,ctx);
+for(const f of ['libera','nav','dom'])evalua(leer(f));
+evalua(dib.slice(dib.indexOf('function pulso(dt)'),dib.indexOf('// Con la cortina')));
+evalua([
+'const vistos=[];let segundo=0;',
+'setTimeout(()=>{vistos.push(2);clearTimeout(segundo);setTimeout(()=>vistos.push(3),0)},20);',
+'segundo=setTimeout(()=>vistos.push(99),20);setTimeout(()=>vistos.push(1),10);',
+'const f=requestAnimationFrame(()=>vistos.push(98));cancelAnimationFrame(f);',
+'pulso(.005);assert.equal(vistos.length,0);pulso(.027);assert.equal(vistos.join(","),"1,2,3");',
+'let vuelta=0;const ciclo=()=>{if(++vuelta<9)setTimeout(ciclo,0)};setTimeout(ciclo,0);',
+'pulso(.05);assert.equal(vuelta,3);pulso(.05);pulso(.05);assert.equal(vuelta,9);',
+'for(let r=0;r<25;r++){',
+'  const c=setInterval(()=>vistos.push(-1),50);',
+'  for(let t=0;t<3600;t++){',
+'    const i=requestAnimationFrame(()=>vistos.push(4));',
+'    if(t%2)cancelAnimationFrame(i);pulso(1/60);cancelAnimationFrame(i);',
+'  }',
+'  clearInterval(c);assert.equal(TMO.length+RAF.length+LISTOS_TV.length,0);',
+'}',
+'assert.equal(vistos.filter(x=>x===4).length,45000);assert(vistos.includes(-1));',
+].join('\n'));
+console.log('Reloj de TV. 90.000 cuadros simulados, 45.000 callbacks, sin temporizadores huérfanos.');

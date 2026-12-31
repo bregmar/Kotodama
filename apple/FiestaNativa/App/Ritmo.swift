@@ -5,8 +5,32 @@ final class Ritmo { static let uno = Ritmo(); static let partes = ["entre cuadro
   static let nombres = ["Menú", "Tablero", "Caminando", "Ruleta", "Ruleta del Destino", "Minijuego", "Ventana", "Carga"]
   let N = 3700, P = Ritmo.partes.count; private var v: [Float], n = 0; var ya = [Double](repeating: 0, count: Ritmo.partes.count), pant = 0, saltos = 0
   init() { v = [Float](repeating: 0, count: N * (P + 3)) }
+  // Intervalos reales por pantalla. Un objetivo de 30 puede ser estable,
+  // pero no suma cuadros de 60. Reiniciar cada vez que se vuelca la muestra.
+  private struct Ventana {
+    var total = 0, puntuales = 0, a60 = 0, graves = 0
+    var peor = 0.0
+  }
+  private var ventanas = Array(repeating: Ventana(), count: Ritmo.nombres.count)
+  func cortes() -> String {
+    var lineas = [String]()
+    for i in ventanas.indices where ventanas[i].total > 0 {
+      let f = ventanas[i]
+      lineas.append("\(i),\(f.total),\(f.puntuales),\(f.a60),\(f.graves),\(Int((f.peor * 1000).rounded()))")
+      ventanas[i] = Ventana()
+    }
+    return lineas.joined(separator: " ")
+  }
   /// Guarda el cuadro que acaba de terminar.
-  func cierra(_ t: Double, _ dt: Double, media: Bool) { if dt > 60 { return }; let b = (n % N) * (P + 3); ya[0] = dt; for k in 0..<P { v[b + k] = Float(ya[k] * 1000) }; v[b + P] = Float(pant); v[b + P + 1] = Float(t - arranque); v[b + P + 2] = media ? 40 : 20; n += 1 }
+  func cierra(_ t: Double, _ dt: Double, media: Bool) { if !dt.isFinite || dt > 60 || dt <= 0 { return }
+    if ventanas.indices.contains(pant) {
+      ventanas[pant].total += 1
+      if dt <= (media ? 0.040 : 0.020) { ventanas[pant].puntuales += 1 }
+      if !media && dt <= 0.020 { ventanas[pant].a60 += 1 }
+      if dt > 0.250 { ventanas[pant].graves += 1 }
+      ventanas[pant].peor = max(ventanas[pant].peor, dt)
+    }
+    let b = (n % N) * (P + 3); ya[0] = dt; for k in 0..<P { v[b + k] = Float(ya[k] * 1000) }; v[b + P] = Float(pant); v[b + P + 1] = Float(t - arranque); v[b + P + 2] = media ? 40 : 20; n += 1 }
   private func filas(_ seg: Double) -> [Int] { let d = Float(CACurrentMediaTime() - arranque - seg); return (max(0, n - N)..<n).map { ($0 % N) * (P + 3) }.filter { v[$0 + P + 1] >= d } }
   private func corte(_ x: [Float], _ q: Double) -> Float { x.isEmpty ? 0 : x[min(x.count - 1, Int(Double(x.count) * q))] }
   /// Para la pausa: cuadros por segundo y peor cuadro de cada pantalla en el último minuto.

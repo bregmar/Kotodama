@@ -54,10 +54,17 @@ function comprobarVoz(k){
   t+=5;
   return x;
 }
-function archivo(idioma,nombre){
-  const dir=idioma==='es'?'snd/voces2-es':'snd/voces2';
-  assert(fs.existsSync(dir+'/'+nombre+'.mp3'),nombre);
+const archivo=require('./prueba-voces4.cjs');
+// Sin tomas disponibles, ni la grada ni las reacciones deben fabricar voz.
+for(const k of V.PJS)for(const m of ['risa','sorpresa','frustracion']){
+  V.gesto(k,m==='frustracion',m);
+  assert.equal(V.intervencion(),null);
 }
+assert.equal(V.alientoGrada(true),null);
+assert.equal(fuentes.length,0);
+assert.equal(muestras,0);
+assert.equal(peticiones,0);
+conf.kVozNatural='0'; // comprobar también las variantes de compatibilidad
 const firmas=new Set();
 for(const idioma of ['es','en']){
   conf.kVozLang=idioma;

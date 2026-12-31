@@ -51,6 +51,7 @@ python3 - "$D" <<'P'
 import sys
 def v(f,a,b):
     p=sys.argv[1]+'/'+f; t=open(p).read(); assert t.count(a)==1,(f,a); open(p,'w').write(t.replace(a,b))
+v('voces.js',"const NAT = () => { try { return localStorage.kVozNatural !== '0'; } catch (_) { return true; } };","const NAT = () => true;")
 v('voces.js','if (NAT() && eco && !o.toma && !o.eco) return;','if (NAT() && eco && !o.toma) return;')
 v('fiesta-oido.js','    if(voz){\n','    if(voz){ src.playbackRate.value=tasa=1;\n')
 P
