@@ -77,11 +77,11 @@ function fichas() {
   }
   assert.equal(consejos.size,75);
   const formatos=Object.values(registros).flatMap(reg => Object.values(reg));
-  for(const clave of ['g:patio','g:pulso','g:impulso','g:shuriken','e:estrellas','g:filo','d:filo','s:filo','e:ecos']){
+  for(const clave of ['g:patio','g:pulso','g:impulso','g:shuriken','e:estrellas','g:filo','d:filo','s:filo','e:ecos','e:estatuas','e:esquinas','e:temari','e:guino']){
     const [tipo,id]=clave.split(':');
     formatos.push(registros[tipo][id]={});
   }
-  assert.equal(formatos.length,84);
+  assert.equal(formatos.length,88);
   assert.equal(G.FZ_PISTA({}),undefined);
   G.FZ_GPMAP = {'d:kaze':{a:true}, 'd:maneki':{b:['A']}};
   for (const fam of ['ns','ps','xb','gen','']) {

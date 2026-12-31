@@ -5433,6 +5433,10 @@ const miniIntro = async (M, pl, tag, tp = null) => { G.FZ_CURPL = pl; /* tutoria
     const tagEl = document.createElement('div'); tagEl.className = 'fz-practice'; tagEl.textContent = window.KCINE ? 'PRÁCTICA' : '🎯 PRÁCTICA'; $('#fzov').appendChild(tagEl); S.st.orbOn = false; $('#fzrc').hidden = true;
     try {
       minOn(1, M, true);
+      if (M.secreto) {
+        const solo=ri(pl.length);
+        S0.teams=[pl.map((_,i)=>i).filter(i=>i!==solo),[solo]];
+      }
       await M.run(S0);
     } catch (e) { console.error(e); }
     finally {
@@ -5532,22 +5536,28 @@ const miniRound = async () => {
 };
 // minijuego por equipos (2 contra 2, 3 contra 1, 2 contra 1): fiesta-equipos.js decide equipos; aquí se juega y se reparten fichas
 const teamRound = async (tp) => { const partida = S, EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k]; S.lastTeam = tp.k; if (!M) return;
-  if (!S.test) { try { await EQ.announce(S, tp, { img, cutImg, COLS }); } catch (e) { console.error(e); } if (S !== partida) return; await miniTime(tp.k, M, G.FZ_TEAM); }
+  if (!S.test) { try { if (!M.secreto) await EQ.announce(S, tp, { img, cutImg, COLS }); } catch (e) { console.error(e); } if (S !== partida) return; await miniTime(tp.k, M, G.FZ_TEAM); }
   if (S !== partida) return;
+  // Reparto independiente de los colores del tablero. Una práctica nunca revela la ronda real.
+  const sortear = () => {
+    const solo = ri(S.pl.length);
+    tp.teams = [S.pl.map((_,i)=>i).filter(i=>i!==solo),[solo]];
+  };
   const skip = await miniIntro(M, S.pl, (S.test ? '🧪 PRUEBA · ' : '') + 'EQUIPOS · ' + EQ.label(tp.mode), tp) === 'skip'; if (S !== partida) return;
+  if (M.secreto) sortear();
   const mul = multiplicadorMini(), WIN = premioEquipo(true), TIE = premioEquipo(false); let win = -1;
   if (skip) { win = EQ.sim(S.pl, tp.teams); S.miInfo = null; }
   else { S.st.orbOn = false; $('#fzrc').hidden = true; try { minOn(1, M); const S0 = Object.create(S); S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; const r = await wipe(() => M.run(S0), '🎮'); if (S !== partida) return; win = r && (r.win === 0 || r.win === 1) ? r.win : -1;
       const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i);
       if(r&&[0,1,-1].includes(r.win))G.FZ_CUENTOS?.resultado?.(S,ws,'equipo');
-      try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
+      try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : M.secreto && !win ? '¡Ganan los detectives!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { if (S === partida) minOn(0); } if (S !== partida) return; S.st.orbOn = true; S.miInfo = null; }
   if (!S) return; const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i), ls = win >= 0 ? tp.teams[1 - win] : [];
   const fila = (i, rank, pts) => {
     const p = S.pl[i];
     return { name: p.name, c: p.c, color: COLS[i], rank, pts, total: p.f + pts };
   };
   const rows = ws.map(i => fila(i, 0, win >= 0 ? WIN : TIE)).concat(ls.map(i => fila(i, 1, 0)));
-  const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
+  const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: M.secreto && !win ? '¡Ganan los detectives!' : tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
   ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
   if(!skip && win>=0) {
     G.FZ_ALBUM?.travesura(S,ws[0],ws.length===1?'solo':'equipo',ws[1],ws[2]);

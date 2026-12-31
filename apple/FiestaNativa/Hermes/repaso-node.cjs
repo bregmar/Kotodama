@@ -106,18 +106,18 @@ async function lote(parte,lista='',error=''){
   for(let i=0;i<2;i++){
     pintados=0;
     const r=await lote(i);
-    assert.match(r,/REPASO FIN 42 de 42/);
+    assert.match(r,/REPASO FIN 44 de 44/);
     assert.match(r,/REPASO ARCADE 35 de 35/);
     assert.equal(pintados,70);
     console.log('Lote',i,lotes.find(x=>x.includes('ARCADE')));
   }
-  assert.equal(probados.size,84);
-  assert.deepEqual(modos,{'2v2':5,'3v1':3,'2v1':3});
+  assert.equal(probados.size,88);
+  assert.deepEqual(modos,{'2v2':5,'3v1':7,'2v1':7});
   for(const fallo of ['vacío','duplicado','consola','reloj','premio','equipo','salida','desconocido']){
     const lista={equipo:'equipo ninja',premio:'premio filo',desconocido:'grupo inexistente'}[fallo]||'grupo carritos';
     const r=await lote(0,lista,fallo);
     assert.match(r,/REPASO ROTO/);
     assert.doesNotMatch(r,/REPASO FIN/);
   }
-  console.log('BIEN: 84 fichas, 11 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.');
+  console.log('BIEN: 88 fichas, 19 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

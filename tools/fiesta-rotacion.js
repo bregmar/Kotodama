@@ -7,11 +7,11 @@ const juego = leer(''), G = {FZ_MINI:{}, FZ_COMO:{}, FZ_GPMAP:{}}, almacenamient
 const azar = Object.create(Math);
 let semilla = 487;
 azar.random = () => ((semilla = Math.imul(semilla,1664525)+1013904223>>>0)/4294967296);
-for (const nombre of ['equipos','eq-ninja','eq-kanabo','eq-daruma','eq-taue','eq-mikoshi','eq-kemari','eq-ecos','shuriken']) {
+for (const nombre of ['equipos','eq-ninja','eq-kanabo','eq-daruma','eq-taue','eq-mikoshi','eq-kemari','eq-ecos','shuriken','eq-oni','eq-mascaras','eq-festival']) {
   new Function('window','K','document','localStorage','Math',leer('-'+nombre))({}, {games:G}, {}, almacenamiento, azar);
 }
 const EQ = G.FZ_EQ;
-assert.deepEqual(['2v2','3v1','2v1'].map(m => EQ.keysFor(m).length), [5,3,3]);
+assert.deepEqual(['2v2','3v1','2v1'].map(m => EQ.keysFor(m).length), [5,7,7]);
 const extraer = (a,b) => juego.slice(juego.indexOf(a),juego.indexOf(b,juego.indexOf(a)));
 const barajar = new Function(extraer('const bolsaGrupo =','const minijuegoPixel =')+'return bolsaGrupo;')();
 const persistir = new Function('G','s','S',extraer('const fzPlain =','G.FZ_RESUME =')+

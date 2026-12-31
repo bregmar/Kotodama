@@ -258,6 +258,13 @@
         <div>${glyph('P', M)}<span>${move}</span></div>
         <div>${key}<span>${action}</span></div>` };
     };
+    const reglas=G.FZ_MASCARAS?.instrucciones[M?.festival];
+    if(reglas)return [1,0].map(side=>{
+      const [rol,meta,mover,boton,accion]=reglas[side];
+      const t=card(side,rol,meta,mover,boton,accion);
+      if(!M.festival)t.html=t.html.replace(glyph('P', M),'');
+      return t;
+    });
     switch (keyOf(M)) {
       case 'e:kanabo': return [
         card(1, 'Gigante', 'Saca a todos de la plaza en 30 s.',
@@ -343,6 +350,10 @@
   // El primer gesto y su consecuencia deben caber durante los tres pulsos.
   // Se usan las mismas posiciones físicas de la guía y de la demostración.
   const gestos = {
+    'e:estatuas': ['Suelta en dorado','Frena en rojo'],
+    'e:esquinas': ['Elige un farol','Confirma en secreto'],
+    'e:temari': ['Apunta o esquiva','Salta a tiempo'],
+    'e:guino': ['Elige con {P}','Confirma en secreto'],
     'e:ecos': ['Toca una carta', 'Busca la pareja'],
     'g:bola': ['Acércate con {P}', '{A} para empujar'],
     'g:carritos': ['Pulsa {A} rápido', 'Acelera al bajar'],
