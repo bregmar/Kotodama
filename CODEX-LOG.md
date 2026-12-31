@@ -2,6 +2,8 @@
 
 ## 2026-12-31 · [PR #1083](https://github.com/bregmar/Kotodama/pull/1083) · Apple TV · Retratos, señales 3D y paradas en los diez planos
 
+Comparé en WebGL las seis balizas con idéntico encuadre. El color y la máscara de metal comparten una laca de 1024 × 512 y 512 × 256. Suman 75 % menos píxeles que antes de ajustar la señal. Se mantienen la escala y las pupilas de 320 px. La prueba comprueba dimensiones, material compartido y 240 posiciones de la cámara. Esta diferencia no mide los FPS ni la memoria total.
+
 Sobre #1082. El plano marca puestos, tiendas, estrellas, regalos, peajes y jugadores con punteros. Distingue las estaciones que faltan de las ya pintadas. Sobre el recorrido aparecen darumas o un emblema giratorio del templo, apartados de las casillas. Desde la bolsa sigue funcionando Ver mapa. Veinte pruebas de plano en Chromium con mando simulado, repartidos o juntos, y verificación local de 228 guiones. Las capturas son del plano aislado y de los modelos en dos paisajes WebGL con casillas de prueba. Falta comprobar las vistas de cámara en Metal con los personajes en movimiento.
 
 ## 2026-12-31 · [PR #1082](https://github.com/bregmar/Kotodama/pull/1082) · Apple TV · Torneos de precisión en los mundos secretos

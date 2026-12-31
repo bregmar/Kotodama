@@ -53,8 +53,11 @@ function montar(s){
   const componer=({k,n})=>{
     const base=new T.Group(),cara=new T.Group(),p=s.pts[k];
     // El daruma de la prueba de pintura ya trae la textura y las dos pupilas.
-    const m=n>=0?G.FZ_DARUMA3D({s:.64,lite:true,eyes:2}):templo(T);
+    // La señal ocupa una fracción de pantalla. Compartir la textura de
+    // adorno de 1024 px sin reducir la silueta ni las pupilas de 320 px.
+    const m=n>=0?G.FZ_DARUMA3D({s:.60,lite:true,eyes:2}):templo(T);
     if(n>=0){
+      m.scale.setScalar(.64/.60);
       const interior=m.children[0],sombra=interior.children[interior.children.length-1];
       if(sombra?.geometry?.type==='CircleGeometry'){
         interior.remove(sombra);sombra.geometry.dispose();sombra.material.dispose();
@@ -128,11 +131,12 @@ function montar(s){
       punta.material=ya?verde:sol;
       const f=quieto?0:t;
       // Reservar aire para la parte superior del emblema en tomas cercanas.
-      const techo=(.62-punto.y)*cam.position.distanceTo(p)*Math.tan(cam.fov*Math.PI/360);
+      const distancia=cam.position.distanceTo(p);
+      const techo=(.62-punto.y)*distancia*Math.tan(cam.fov*Math.PI/360);
       const alto=Math.min(Math.max(.73,techo+1.05),libre+1.28+.095*Math.sin(f*2.6+k))+altura;
       a.y=a.y==null?alto:a.y+(alto-a.y)*(alto>a.y ? .34 : .09);
       base.position.y=a.y;
-      const escala=Math.max(.62,Math.min(1.35,cam.position.distanceTo(p)*.092));
+      const escala=Math.max(.62,Math.min(1.35,distancia*.092));
       base.scale.setScalar(escala*(ya ? .78 : 1));
       // Si se ve el emblema pero el borde del camino está detrás de un
       // árbol, la punta sigue mirando la casilla y no la vertical del mundo.
