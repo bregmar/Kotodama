@@ -17,6 +17,8 @@ const limitar=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const circulo=Math.PI*2;
 const comunes=['punto','perfecto','mal'],notas=[1,1.122,1.26,1.498,1.682,2];
+// En estos el tanteo se quita o se conserva: doblarlo al final no tendría sentido.
+const sinDoble=new Set(['palas','parejas','cuatro','murales','bomba','coronas','pulso']);
 function simular(id,jugadores,semilla=777,sonar=()=>{}) {
   const {ficha,crear}=retos[id];
   const n=jugadores.length;
@@ -53,13 +55,21 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     },
     sumar(q,v,x=q.x,y=q.y,fx=x,fy=y){
       if(!v)return;
+      const base=v;
+      if(v>0&&(A.doble||A.dorada))v*=2;
       q.puntos+=v;
-      A.jugada?.(q,v,fx,fy);
-      q.ultimoCambio=v;
+      // El nombre del lance depende del acierto, no de si valía doble.
+      A.veces=v/base;A.jugada?.(q,v,fx,fy);A.veces=1;
+      q.ultimoCambio=base;
       q.destello=.38;
       q.racha=v>0?(q.racha||0)+1:0;
-      const gordo=v>=3;
-      if(rotulos.length<18)rotulos.push({x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?gordo?blanco:oro:coral,t:.72,k:gordo?13:10});
+      const gordo=base>=3;
+      const previo=A.agrupa&&q.rotulo?.t>0?q.rotulo:null;
+      if(previo){
+        // Puntos en goteo: un solo rótulo por jugador que va sumando.
+        previo.v+=v;previo.s=(previo.v>0?'+':'')+previo.v;previo.t=.6;
+        previo.x=limitar(x,16,W-16);previo.y=limitar(y-24,26,H-9);
+      }else if(rotulos.length<18)rotulos.push(q.rotulo={v,x:limitar(x,16,W-16),y:limitar(y,26,H-9),s:(v>0?'+':'')+v,c:v>0?gordo?blanco:oro:coral,t:.72,k:gordo?13:10});
       A.chispas(x,y,v>0?q.color:coral,gordo?14:8);
       if(gordo)A.chispas(x,y,oro,8);
       const voz=R.voces?.[id]||comunes,k=voz[v<0?2:gordo?1:0];
@@ -74,7 +84,7 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       if(k<5||k%5)return;
       A.sumar(q,2,x,y-13);q.racha=k;
       const r=rotulos[rotulos.length-1];
-      if(r){r.s='¡Racha! +2';r.k=11;r.c=aqua;r.t=.95;r.x=limitar(x,40,W-40);}
+      if(r){r.s='¡Racha! '+r.s;r.k=11;r.c=aqua;r.t=.95;r.x=limitar(x,40,W-40);r.y=Math.max(r.y,56);}
       A.son('racha',q);A.chispas(x,y,aqua,14);
     }
   };
@@ -111,6 +121,8 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
       q.cd=Math.max(0,q.cd-dt);
       q.destello=Math.max(0,(q.destello||0)-dt);
     }
+    // Recta final: seis segundos en los que todavía se puede remontar.
+    if(!A.doble&&ficha.segs-A.t<=6&&!sinDoble.has(id)){A.doble=true;A.son('campana',null,1.3,.8);}
     A.paso(dt);
     for(let i=ecos.length-1;i>=0;i--)if(A.t-ecos[i].inicio>=.38)ecos.splice(i,1);
     for(let i=confeti.length-1;i>=0;i--){
@@ -161,6 +173,10 @@ function simular(id,jugadores,semilla=777,sonar=()=>{}) {
     if(!A.reducido)for(const k of confeti){const m=k.t>.26?3:k.t>.12?2:1;g.r(k.x,k.y,m,m,k.t>.33?blanco:k.c);}
     for(const k of rotulos)g.texto(k.s,k.x,k.y,k.c,k.t>.63&&!A.reducido?k.k+5:k.k);
     if(mueve)g.c.restore();
+    if(A.doble&&!A.fin){
+      const c=A.reducido||Math.sin(A.t*12)>0?oro:'#ff9a3d';
+      g.r(0,0,W,2,c);g.r(0,H-2,W,2,c);g.r(0,0,2,H,c);g.r(W-2,0,2,H,c);
+    }
   };
   return A;
 }
@@ -266,6 +282,13 @@ function pincel(c,z=1) {
     x=Math.round(x*z)/z;y=Math.round(y*z)/z;
     const s=Math.max(7,Math.round(h*.34));
     if(q.suelo==null){r(x-s,y+1,2*s+1,2,tinta);r(x-s+1,y+1,2*s-1,1,q.color);}
+    if(q.racha>=5&&!pj.quieto){
+      // Cinco seguidos: llamas de racha hasta el primer fallo.
+      for(let i=0;i<6;i++){
+        const u=(t*2.6+i*.37)%1,m=u<.5?3:2;
+        r(x-s-1+i*(2*s/5)+Math.sin(t*9+i)*1.5,y-2-u*h*.75,m,m+1,u<.35?blanco:u<.65?oro:'#ff7a3d');
+      }
+    }
     // Al sumar da un brinco. Al perder, tiembla. Es dibujo, no física.
     if(!pj.quieto&&q.destello>0&&q.suelo==null){
       if(q.ultimoCambio>0)y-=Math.round(Math.sin(Math.min(1,(.38-q.destello)/.3)*Math.PI)*h*.18);

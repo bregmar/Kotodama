@@ -497,7 +497,12 @@ function feria(A){
     }
     return {};
   };
+  // Una de cada seis tandas es dorada: ese acierto vale el doble.
+  const esDorada=()=>!torre&&!arco&&paso()%6===5;
   A.paso=dt=>{
+    const antes=A.dorada;
+    A.dorada=esDorada();
+    if(A.dorada&&!antes)A.son('racha',null,.84,.6);
     for(const q of p){
       const f=fase();
       q.atento=torre?apoyo(q,onda())>=24:arco?Math.abs(giro()-meta(q))<13:
@@ -928,6 +933,11 @@ function feria(A){
       r(izq+2,4,w-4,H-7,'#17103456');r(izq+3,H-7,w-6,3,q.color);
       r(x-14,5,28,16,tinta);r(x-12,6,24,1,q.color);
       texto('J'+(q.i+1),x,14,q.color,10);
+      if(A.dorada){
+        const c=A.reducido||Math.sin(A.t*10)>0?oro:'#ffae35';
+        r(izq+2,4,w-4,2,c);r(izq+2,4,2,H-8,c);r(izq+w-4,4,2,H-8,c);
+        r(x+15,5,22,16,tinta);texto('×2',x+26,13,oro,12);
+      }
       if(torre)torreDibujo(g,q,x);
       else if(caida)cestaDibujo(g,q,x,b);
       else{
