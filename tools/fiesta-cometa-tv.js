@@ -66,3 +66,25 @@ for(const mural of [true,false]){
   k.tick(.1);assert.deepEqual(k.eleccion,[centra,0,k.zonas-1,centra]);
   assert(!k.elegir(2,0));assert.equal(turnos.length,0);
 }
+// Los nudos exteriores siguen sujetos al marco. No hay actualizaciones de
+// posición o color mientras se esperan los remates o se ataja la pelota.
+require('../vendor/three.js');
+const escena=new THREE.Scene();
+const mover=K.games.FZ_COMETA.porteria(escena,THREE);
+const pos=escena.children[0].geometry.attributes.position,base=pos.array.slice();
+for(const x of [-3.9375,-1.3125,1.3125,3.9375]){
+  const version=pos.version;
+  for(let i=0;i<300;i++)mover(x,0);
+  assert.equal(pos.version,version);
+  assert(mover(x,.144)>.7);
+  let pico=0,distancia=0;
+  for(let k=0;k<pos.count;k++){
+    const d=base[3*k+2]-pos.getZ(k);
+    assert(Number.isFinite(d));
+    if(Math.abs(pos.getX(k))>=5.69||pos.getY(k)<.02||pos.getY(k)>3.34)assert.equal(d,0);
+    if(d>pico){pico=d;distancia=Math.abs(pos.getX(k)-x)}
+  }
+  assert(pico>.74&&distancia<.26);
+  mover(x,1);assert.deepEqual(pos.array,base);
+}
+console.log('Cuatro zonas con red elástica. Marco fijo y reposo sin actualizar la malla.');

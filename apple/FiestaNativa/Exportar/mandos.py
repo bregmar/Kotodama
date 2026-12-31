@@ -328,3 +328,6 @@ v('gamepad.js', ("return $$('button:not(:disabled):not(#fztx)', sala).filter(vis
 
 # En el remate en pareja el lanzamiento ya no existe y la gema enlazada cortaba el dibujo.
 v('fiesta-shuriken.js', ("limitar((f.t-.185)*4)", "limitar(((f?f.t:9)-.185)*4)"))
+# Solo el estado «Listo» puede delatar una elección simultánea. No
+# encender durante un cuadro la tecla que se acaba de pulsar.
+v('gamepad.js', ("b.classList.add('gp-hit');", "if(!b.dataset.secreto)b.classList.add('gp-hit');"))
