@@ -35,6 +35,7 @@ for(const f of orden){
 // El juego exclusivo de tvOS no figura en el índice de la web.
 if(process.argv[2])assert(orden.includes('cometa'));
 require(path.join(raiz,process.argv[2]?'cometa.js':'apple/FiestaNativa/App/motor/cometa.js'));
+require(path.join(raiz,process.argv[2]?'diamante.js':'apple/FiestaNativa/App/motor/diamante.js'));
 const fuente=fs.readFileSync(path.join(__dirname,'repaso.js'),'utf8');
 let S,falla,activos=0,probados=new Set(),lotes=[],modos={};
 G._fzOpen=async pl=>{
@@ -109,19 +110,19 @@ async function lote(parte,lista='',error=''){
   for(let i=0;i<2;i++){
     pintados=0;
     const r=await lote(i);
-    const n=45;
+    const n=i===0?46:45;
     assert.match(r,new RegExp('REPASO FIN '+n+' de '+n));
     assert.match(r,/REPASO ARCADE 35 de 35/);
     assert.equal(pintados,70);
     console.log('Lote',i,lotes.find(x=>x.includes('ARCADE')));
   }
-  assert.equal(probados.size,90);
-  assert.deepEqual(modos,{'2v2':5,'3v1':9,'2v1':7});
+  assert.equal(probados.size,91);
+  assert.deepEqual(modos,{'2v2':5,'3v1':10,'2v1':7});
   for(const fallo of ['vacío','duplicado','consola','reloj','premio','equipo','salida','desconocido']){
     const lista={equipo:'equipo ninja',premio:'premio filo',desconocido:'grupo inexistente'}[fallo]||'grupo carritos';
     const r=await lote(0,lista,fallo);
     assert.match(r,/REPASO ROTO/);
     assert.doesNotMatch(r,/REPASO FIN/);
   }
-  console.log('BIEN: 90 fichas, 21 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.');
+  console.log('BIEN: 91 fichas, 22 configuraciones de equipo y 8 fallos detectados. Partidas 3D pendientes del simulador.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
