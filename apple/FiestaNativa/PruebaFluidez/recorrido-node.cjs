@@ -6,7 +6,9 @@ async function prueba(bi, fallo='') {
   const log=[], llamadas=[], tabla=[], raf=new Map();
   let t=0, k=0, S, abierto=false;
   const pedir=f=>{raf.set(++k,f);return k};
+  const original = () => 0;
   const G = {
+    FZ_RITMO:{autoMs:original},
     FZ_BOARDS: Array.from({length:10}, (_,i)=>({id:'mapa'+i})),
     _fzOpen(pl,r,b) {
       assert.equal(r,25); assert.equal(b,bi); assert(G._fzShot);
@@ -24,6 +26,14 @@ async function prueba(bi, fallo='') {
     },
     _fzWalk(i,n,num) {
       assert(num);llamadas.push(n);
+      assert.equal(aviso(),1900);
+      assert.equal(S.fastCpu,false);
+      S.pl[i].kind='human';
+      assert.equal(aviso(),0);
+      S.pl[i].kind='cpu';
+      G.FZ_CURM={};
+      assert.equal(aviso(),0);
+      G.FZ_CURM=null;
       return new Promise(res=>pedir(function paso(){
         if(t-inicio<600){pedir(paso);return}
         S.pl[i].sx.steps+=n-(fallo==='pasos'?1:0);
@@ -37,6 +47,18 @@ async function prueba(bi, fallo='') {
     const f=G[nombre];
     G[nombre]=(...a)=>{inicio=t;return f(...a)};
   }
+  // Ejercitar el mismo aviso que el jizō, sin elegir las respuestas del jugador.
+  let demora=0;
+  const entorno={K:{games:G},localStorage:{getItem:()=>null},document:{createElement:()=>({})},
+    setInterval:()=>1,clearInterval(){},setTimeout:(f,ms)=>{demora=ms;f()}};
+  vm.runInNewContext(fs.readFileSync(__dirname+'/../../../fiesta-cuadros.js','utf8'),entorno);
+  const aviso=()=>{
+    demora=0;
+    const b={classList:{add(){}},style:{setProperty(){}},appendChild(){}};
+    G.FZ_CUADRO.ban(b,'<b>¡Samurái le regaló un gorrito!</b>');
+    return demora;
+  };
+  assert.equal(aviso(),0);
   const ctx={K:{games:G},TABLERO:bi,document:{querySelector(){},querySelectorAll(){return []}},
     window:{CARGANDO:true,cargaFin(){abierto=true}},
     requestAnimationFrame:pedir,cancelAnimationFrame:i=>raf.delete(i),
@@ -50,7 +72,7 @@ async function prueba(bi, fallo='') {
     t+=f===8?260:16;
     const turno=[...raf];for(const [id,cb] of turno)if(raf.delete(id))cb(t);
   }
-  assert(fin);await run;assert(abierto);assert.equal(raf.size,0);assert(!G._fzShot);
+  assert(fin);await run;assert.equal(G.FZ_RITMO.autoMs,original);assert(abierto);assert.equal(raf.size,0);assert(!G._fzShot);
   if(fallo){assert(log.at(-1).includes('RUTA ROTA'));return}
   assert.equal(log.at(-1),'RUTA FIN '+bi+' mapa'+bi);
   assert.deepEqual(llamadas,[1,3,2,6,3,9]);

@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1090](https://github.com/bregmar/Kotodama/pull/1090) · Apple TV · Continuar los avisos de CPU al medir los tableros
+
+Corregí el recorrido inyectado del simulador. Al desactivar la aceleración de CPU también se desactivaba el plazo de Seguir, que puede dejar el ensayo a la espera de mando. Se mantiene la lectura de 1,9 s para avisos de CPU durante la medición, sin contestar compras ni elegir rutas. El juego instalado permanece intacto.
+
+El ensayo de 60 fases usa la placa de fiesta-cuadros.js y comprueba el aviso del gorrito, el turno humano, el minijuego y la restauración al finalizar o fallar. Pasaron las 60 fases y el diagnóstico de cierre inducido. Repetir los recorridos del simulador tras #1089. Mantener un solo envío a TestFlight.
+
 ## 2026-12-31 · [PR #1089](https://github.com/bregmar/Kotodama/pull/1089) · Apple TV · Limitar las copias de texturas y transparencias
 
 Pintor envía los niveles comprimidos directamente desde el archivo y descarta niveles incompletos. Lienzo y Motor comparten una franja de hasta 256 KiB al pasar transparencias a Metal. Se conserva el original y se renueva la textura si cambia su formato. Las capturas comparan el espacio temporal calculado para dos tamaños.
