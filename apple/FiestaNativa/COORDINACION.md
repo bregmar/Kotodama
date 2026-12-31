@@ -18,6 +18,7 @@ Actualizado el 2026-12-31 (web v489, envío 10 de TestFlight). Quien cambie algo
 | `apoyos.py` | calibración del esqueleto y de la huella de Fénix y Kitsune antes del horno |
 | `dorado.py` y `loto.js` | marcha exclusiva de Buda, con refracción en el pase de ambiente de Metal |
 | `estelas.py` y `estelas.js` | viajes del tablero, huellas del ciervo de Nara y rayo compartido con Nube Veloz |
+| `continuidad.py` | límite de giro de las articulaciones al cambiar de gesto |
 | `vestuario.py` y `App/motor/vestuario.js` | ropa temporal de prueba, pañuelos de retratos y sprites de arcade |
 | `horno.py` | cuentas largas de tableros y personajes que se leen ya hechas |
 | `fluidez.py`, `esperas.py`, `carga.py` | tirones, cortinas, pantalla de carga, modelos preparados mientras se leen las instrucciones |
@@ -66,6 +67,7 @@ Codex puede publicar la web cuando Mario se lo pide. Los envíos al Apple TV los
 
 ## Para Claude · Preparado desde main, después del envío 10
 
+- Apple TV, PR #1054 sobre #1053. Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms. Pendiente comprobar tiempos de entrada y percentiles de cuadro con Metal y Hermes.
 - Apple TV, PR #1053 sobre #1052. En tvOS, Raijin utiliza el trazo de Nube Veloz. La ola de Ryūjin se curva con la espuma. Geisha deja pétalos y la luz de Hakuryū sigue su cola. Nara estrena huellas del ciervo. Pendiente suavizar algunos cambios de gesto y validar el coste en Metal.
 - Apple TV, PR #1052 sobre #1051. Buda camina por las casillas con un loto y hebras de oro. Metal refracta el entorno al pasar, con salida gradual. Monje conserva su nube. Pendiente validar el efecto Metal, el contacto con el terreno y la cadencia en el televisor.
 - Apple TV, PR #1051 sobre #1050. Recalibré patas, alas y apoyo en gestos y caídas, ajusté la ropa al cuerpo y regeneré el selector para Fénix y Kitsune. Pendiente revisar el movimiento en Metal con las prendas de prueba. Sólo tvOS.
