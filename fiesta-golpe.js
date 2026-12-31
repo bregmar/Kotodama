@@ -18,6 +18,7 @@ function matrizDado() {
   const a = this.userData.apl; if (!a) return;
   const e = this.matrix.elements, y = 1 - .35 * a, x = 1 + .2 * a;
   e[0] *= x; e[4] *= x; e[8] *= x; e[1] *= y; e[5] *= y; e[9] *= y; e[2] *= x; e[6] *= x; e[10] *= x;
+  this.matrixWorldNeedsUpdate = true; // la matriz se tocó a mano: que el mundo se rehaga aunque la posición no cambie
 }
 // a = 1 aplastado, a < 0 estirado
 P.deforma = (die, a) => {
