@@ -18,6 +18,8 @@ const MAPA={punto:[0.1518,0.26], perfecto:[0.4818,0.6], racha:[1.1518,0.77], mal
 let bufer=null,pide=null,inicio=0;
 const ultimo=Object.create(null);
 let vivos=0;
+// Los momentos grandes suenan siempre, aunque el salón esté lleno de ruido.
+const mayores=new Set(['fin','victoria','empate','premio','gol','ya','cuenta','campana','explota']);
 const ac=()=>window.K?.ac?.();
 function prepara(){
   const a=ac();
@@ -40,7 +42,7 @@ function toca(k,vol=1,tono=1){
   if(!m||!bufer||!a||a.state!=='running'||K.sfx?.on===false)return false;
   const t=a.currentTime;
   // El mismo sonido no se apila en el mismo instante aunque acierten los cuatro.
-  if(t-(ultimo[k]??-9)<.045||vivos>=12)return false;
+  if(t-(ultimo[k]??-9)<.045||vivos>=(mayores.has(k)?20:12))return false;
   ultimo[k]=t;
   const s=a.createBufferSource(),g=a.createGain();
   s.buffer=bufer;s.playbackRate.value=tono;g.gain.value=.55*vol;
@@ -54,6 +56,7 @@ R.son={prepara,toca,mapa:MAPA};
 R.voces={
   pozo:['recoge','moneda','mal'],veta:['recoge','moneda','mal'],ambar:['recoge','moneda','mal'],
   cometa:['explota','explota','mal'],astros:['rompe','explota','golpe'],
+  foco:['pasa','perfecto','mal'],
   bomba:['punto','perfecto','explota'],paquetes:['moneda','premio','mal'],
   estanques:['agua','premio','mal'],futbol:['gol','gol','mal'],
   tejas:['punto','perfecto','golpe'],tunel:['punto','perfecto','golpe'],merienda:['recoge','perfecto','golpe'],

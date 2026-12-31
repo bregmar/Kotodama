@@ -321,6 +321,50 @@ R.paisaje=function(g,A){
         if(rojo&&i%2)farol(x,y<0?9:178,'#dd4937');
       }
     }
+    const flor=(x,y,c)=>{r(x-2,y,5,1,c);r(x,y-2,1,5,c);r(x-1,y-1,3,3,c);r(x,y,1,1,'#fff4c0');};
+    if(rojo){
+      // Plaza de la feria: anillos de adoquín con un gran tambor pintado.
+      for(const [d,m,a] of [[82,46,'#b0525a'],[64,36,'#9c4457'],[46,26,'#b0525a']])for(let k=0;k<m;k++){
+        const g=k*2*Math.PI/m,x=160+Math.cos(g)*d*1.35,y=94+Math.sin(g)*d*.8;
+        r(x-5,y-3,10,7,'#5a2140');r(x-4,y-3,8,5,k%3?a:'#a34d62');r(x-4,y-3,8,1,'#e0857a66');
+      }
+      disco(160,94,27,'#5a2140');disco(160,94,25,'#a8434f');disco(160,94,20,'#c9705f');disco(160,94,19,'#b25757');
+      for(let k=0;k<3;k++){
+        const g=k*2*Math.PI/3;
+        disco(160+Math.cos(g)*8,94+Math.sin(g)*8,6,'#7b2944');
+        linea(160+Math.cos(g+.5)*13,94+Math.sin(g+.5)*13,160+Math.cos(g+1.3)*14,94+Math.sin(g+1.3)*14,'#7b2944',3);
+      }
+      // Guirnaldas de banderines sobre los puestos.
+      for(const y of [20,163])for(let x=6;x<W;x+=9){
+        const z=y+Math.sin(x*.06)*3;
+        r(x,z,9,1,'#3a1836');for(let j=0;j<4;j++)r(x+1+j,z+1+j,7-2*j,1,['#d98a4a','#8a4a86','#c85a5a'][x%3]);
+      }
+    }
+    if(id==='paquetes'){
+      // Senderos de tierra desde cada casa hasta el claro, con piedras y flores.
+      const cruce=[];
+      for(const x of [40,280])for(const y of [48,142])for(let k=0;k<=30;k++){
+        const u=k/30;cruce.push([x+(160-x)*u,y+(94-y)*u+Math.sin(u*Math.PI*2)*7*(y<94?1:-1),7+k%3]);
+      }
+      for(const [x,y,d] of cruce)disco(x,y,d+2,'#2a5f4c');
+      disco(160,94,29,'#2a5f4c');
+      for(const [x,y,d] of cruce)disco(x,y,d,'#8a6f52');
+      disco(160,94,27,'#8a6f52');disco(160,94,22,'#987c5b');
+      for(const [i,[x,y]] of cruce.entries())if(i%3===0){r(x-3+i%5,y-2+i%4,4,2,'#b3977099');r(x-3+i%5,y+i%4,4,1,'#5e4a3f99');}
+      for(let i=0;i<46;i++){
+        const x=(i*71+13)%W,y=16+(i*i*17+i*31)%156;
+        if(cruce.some(c=>Math.hypot(c[0]-x,c[1]-y)<c[2]+6)||Math.hypot(x-160,y-94)<34)continue;
+        if(i%3)for(const s of [-2,0,2])r(x+s,y-(s?2:4),1,s?3:5,'#6fb68a88');
+        else flor(x,y,['#c97f9e','#c9b27a','#8fa8cf'][i%9/3|0]);
+      }
+    }
+    if(noche)for(let i=0;i<13;i++){
+      // Nenúfares y ondas del lago.
+      const x=18+(i*89)%288,y=112+(i*37)%62,d=5+i%4;
+      r(x-d-4,y+3,2*d+9,1,'#8ddaf53a');
+      for(let j=-3;j<=3;j++){const w=Math.round(d*Math.sqrt(1-j*j/12));r(x-w,y+j,w*2+1,1,j<0?'#2f6a72':'#235061');}
+      r(x,y-3,2,3,'#254788');if(i%3===0)flor(x+2,y-1,'#b47fae');
+    }
     if(noche){
       // Un santuario sumergido en el lago. Tanto el reflejo como la
       // piedra permanecen por debajo del contraste del círculo jugable.
