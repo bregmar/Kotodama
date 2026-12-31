@@ -539,6 +539,9 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     // para soltar el botón); el primero que tira en «¡AHORA!» gana cuatro de golpe.
     const pausas = [rnd(2.6,3.6), rnd(6,6.9)].map(t => ({ t, ya:t+rnd(1.15,1.55), fin:0 }));
     const MARGEN = .4, JALON = 4; let pausa = null;
+    // Si los dos tiran casi a la vez (60 ms), el jalón vale para ambos: nadie gana por ir primero en la lista.
+    const PAREJO = .06; let primero = null;
+    const llega = i => primero && primero.i !== i && elapsed - primero.t <= PAREJO;
     const senal = (ventaja,t) => {
       const texto = pausa ? (t<pausa.ya ? '¡Aguanta!' : '¡AHORA!') : (st.edicion==='d:cuerda') && t>=9 ? '¡Tirón doble!' : Math.abs(ventaja)>=18 ? '¡Casi en la meta!' : t >= 9 ? '¡Último esfuerzo!' : !ventaja ? 'Tirones iguales' :
         ventaja>0 ? 'Ventaja +' + ventaja + '   ›' : '‹   Ventaja +' + (-ventaja);
@@ -567,9 +570,10 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
         G.FZ_JUGO?.piso(new TH.Vector3(p.mon.position.x,.05,.3),.7,0xe0b377,.4);
         return;
       }
-      const jalon = pausa && elapsed >= pausa.ya;
+      const parejo = !pausa && llega(i), jalon = parejo || pausa && elapsed >= pausa.ya;
       if (jalon) {
-        tiron = JALON; pausa.fin = 1; pausa = null; aviso(1-i,'¡Tira!');
+        tiron = JALON;
+        if (parejo) primero = null; else { primero = { i, t:elapsed }; pausa.fin = 1; pausa = null; aviso(1-i,'¡Tira!'); }
         const lado = i ? 1 : -1, q = P[1-i];
         st.grada?.dar(i,'triunfo');
         G.FZ_JUGO?.golpe(rib.position,1.2,C.COLS[i]); G.FZ_JUGO?.freno(60); G.FZ_CAMFX?.kick?.(.9,260);
@@ -603,6 +607,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
       }
       if (pausa && elapsed>=pausa.ya && !pausa.suena) { pausa.suena = 1; P.forEach((p,i) => aviso(i,'¡AHORA!','ya')); C.tone(784,0,.2,'triangle',.09,1046); }
       P.forEach((p, i) => { if (pausa) { if (p.cpu && (p.falla ? elapsed>=pausa.t+.55 && p.resbala!==pausa || elapsed>=p.reaccion : elapsed>=p.reaccion)) tap(i); return; }
+        if (p.cpu && llega(i) && elapsed>=p.reaccion) { tap(i); return; }
         if (p.cpu && (p.acc += p.rate*paso*ritmoSoga(elapsed-paso*.5)) >= 1) { p.acc--; tap(i); } });
       senal(pulls,elapsed);
       x += (Math.max(-1,Math.min(1,pulls*.045)) - x) * (1 - Math.exp(-24*dt));
