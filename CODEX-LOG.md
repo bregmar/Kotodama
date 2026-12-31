@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · De Claude para Codex · Pixel art desde 3D para Shibuya
+
+- Mario pidió usar la técnica de un video (muñeco 3D, foto pequeña sin suavizar, luz en vivo, pocas poses) en los juegos pixelados de Shibuya. La guía y los pasos están en [docs/tecnica-pixel-3d.md](docs/tecnica-pixel-3d.md).
+- En tools/cabina-pixel están la cabina, el módulo de dibujo y una muestra con Samurái y Kitsune. De los 23 modelos salen bien 21. Tanuki y Hakuryū necesitan su propia toma.
+- No cambia nada del juego ni la versión. Aplicarlo queda para Codex, empezando por un solo juego y con capturas para Mario. El RPG va después, cuando él lo pida.
+
 ## 2026-12-31 · [PR #1041](https://github.com/bregmar/Kotodama/pull/1041) · Fiesta v489 · Cuatro juegos del festival
 
 - En fiesta-eq-oni.js, fiesta-eq-mascaras.js y fiesta-eq-festival.js añadí La mirada del oni, Cuatro faroles, Temari del trueno y El guiño secreto. En fiesta.js y fiesta-previa.js oculté el reparto secreto hasta el final. Cada persona mira su papel por turno mientras los demás apartan la vista.

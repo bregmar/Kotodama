@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../../"><link rel="icon" href="data:,">
+<title>Muestra · Pixel art desde 3D con luz en vivo</title>
+<style>body{margin:0;background:#0b0820;display:grid;place-items:center;min-height:100vh}canvas{width:min(100vw,170vh);image-rendering:pixelated;touch-action:none}</style>
+<canvas width="640" height="376"></canvas>
+<script>window.K={games:{}};</script>
+<script src="fiesta-arcade.js"></script><script src="fiesta-pixel-reparto.js"></script>
+<script src="tools/cabina-pixel/pixel3d.js"></script>
+<script>
+'use strict';
+// Arrastra para mover el farol. ?quieto deja que otro programa pinte cuadro a cuadro con demo(t).
+const R=K.games.FZ_ARCADE,V=K.games.FZ_PIXEL,cv=document.querySelector('canvas'),c=cv.getContext('2d');
+c.setTransform(2,0,0,2,0,0);
+const g=R.pincel(c,2),base='tools/cabina-pixel/muestra/';let mano=null;
+const fondo=document.createElement('canvas');fondo.width=640;fondo.height=376;
+{const f=fondo.getContext('2d');f.scale(2,2);R.fondo(R.pincel(f,2),'noche');}
+cv.onpointermove=e=>{const b=cv.getBoundingClientRect();mano=[(e.clientX-b.left)/b.width*320,(e.clientY-b.top)/b.height*188];};
+const suelo=152,amb=[128,118,178];
+window.demo=t=>{
+  const [fx,fy]=mano||[160+138*Math.sin(t*.9),78+16*Math.sin(t*1.7)];
+  c.drawImage(fondo,0,0,320,188);
+  g.r(0,suelo,320,36,'#2b1d4b');for(let i=0;i<20;i++)g.r(i*17-(i%2)*4,suelo+4+i%3*9,13,1,'#46306f');
+  // Charco de luz en escalones, bajo el farol.
+  for(const [k,col] of [[62,'#ffb45a18'],[42,'#ffb45a22'],[22,'#ffd88a2c']])g.disco(fx,fy,k,col);
+  g.r(0,suelo,320,1,'#6d4a92');
+  const luz=x=>{const dx=fx-x,dy=suelo-22-fy,l=Math.hypot(dx,dy)||1;return {x:dx/l,y:dy/l,z:.55,color:[255,205,130],fuerza:Math.max(0,1.25-l/170),ambiente:amb};};
+  const uno=(pj,x,pose,tt,d=1)=>{g.r(x-11,suelo-1,22,2,'#1a1338');return PIXEL3D.pintar(c,pj,x,suelo,44,pose,tt,d,luz(x));};
+  g.r(8,10,132,16,'#19122ecc');g.texto('Ahora, dibujado en código',74,18,'#fff8de',9);
+  g.r(150,10,162,16,'#19122ecc');g.texto('Con la técnica del video',231,18,'#ffd864',9);
+  V.pintar(c,'samurai',40,suelo,44,'correr',t,1);V.pintar(c,'kitsune',100,suelo,44,'idle',t,1);
+  g.r(145,8,1,suelo-8,'#fff8de55');
+  uno('samurai',180,'correr',t);
+  const u=t%1.6,q=uno('kitsune',235,'golpe',u);
+  if(q&&q.pega>=0)PIXEL3D.destello(c,248,suelo-22,30,q.pega);
+  uno('samurai',290,'idle',t,-1);
+  g.r(fx-4,fy-6,9,12,'#1a1338');g.r(fx-3,fy-5,7,10,'#ff9a3d');g.r(fx-1,fy-3,3,6,'#fff6c8');
+};
+window.lista=Promise.all(['samurai','kitsune'].map(p=>PIXEL3D.cargar(p,base))).then(()=>{
+  if(!location.search.includes('quieto'))(function paso(){demo(performance.now()/1000);requestAnimationFrame(paso);})();
+});
+</script></html>
