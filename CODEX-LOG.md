@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1053](https://github.com/bregmar/Kotodama/pull/1053) · Apple TV · Estelas de tablero y sendero de pétalos
+
+- En tvOS, Raijin utiliza el trazo de Nube Veloz. La ola de Ryūjin se curva con la espuma. Geisha deja pétalos y la luz de Hakuryū sigue su cola. Nara estrena huellas del ciervo.
+- Probé 9360 cuadros de esqueleto y efectos, proyección y liberación de geometrías en la exportación de 219 guiones.
+- Pendiente suavizar algunos cambios de gesto y validar el coste en Metal.
+
 ## 2026-12-31 · [PR #1052](https://github.com/bregmar/Kotodama/pull/1052) · Apple TV · Pasos de Buda y espejismo de loto
 
 - Buda camina por las casillas con un loto y hebras de oro. Metal refracta el entorno al pasar, con salida gradual. Monje conserva su nube.

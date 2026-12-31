@@ -38,6 +38,7 @@ P
 # cuentas largas que se leen ya hechas (se graban con Exportar/hornea.sh)
 python3 apple/FiestaNativa/Exportar/apoyos.py "$D"
 python3 apple/FiestaNativa/Exportar/dorado.py "$D"
+python3 apple/FiestaNativa/Exportar/estelas.py "$D"
 python3 apple/FiestaNativa/Exportar/horno.py "$D"
 python3 apple/FiestaNativa/Exportar/mandos.py "$D"
 python3 apple/FiestaNativa/Exportar/carga.py "$D"

@@ -8,14 +8,14 @@ Por ahora las diferencias son visuales. Para probar ventajas sin condicionar la 
 
 | Personaje | Movimiento | Dónde recibiría antes su moneda |
 |---|---|---|
-| Raijin | Nube morada con rayos dobles | Al sacar seis |
+| Raijin | Nube morada con descargas de Nube Veloz | Al sacar seis |
 | Ryū | Ola con espuma | Al cruzar un puente |
 | Kappa | Lluvia y ondas | Al caer en azul |
 | Tengu | Remolinos oscuros | Al elegir en un cruce |
 | Grulla | Plumas plegadas | Al terminar en una casilla libre |
 | Fénix | Estela encendida | Tras perder monedas |
 | Buda | Caminata con ondas de luz y loto dorado | Al llegar a un templo |
-| Geisha | Flor de cerezo | Al comprar un objeto |
+| Geisha | Pétalos sueltos que quedan sobre el camino | Al comprar un objeto |
 | Kodama | Hojas tiernas | Al tomar un desvío |
 | Monje | Nube dorada | Al sacar uno |
 | Kitsune | Llamas turquesa | Al usar un portal |
@@ -25,6 +25,6 @@ Por ahora las diferencias son visuales. Para probar ventajas sin condicionar la 
 | Inoshishi | Trote inclinado | Al recorrer al menos cinco casillas |
 | Komainu A | Galope | Al adelantar a otro jugador |
 | Komainu Un | Marcha de guardia | Al caer en rojo |
-| Hakuryū | Vuelo libre | Al pasar por una estrella |
+| Hakuryū | Vuelo con hebras de luz tras la cola | Al pasar por una estrella |
 
 Antes de activar las ventajas conviene comparar por tablero y posición de salida la frecuencia de cobro anticipado y el acceso a la primera compra. Si una familia prefiere el equilibrio actual, la opción debería permanecer desactivada.

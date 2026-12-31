@@ -9,6 +9,7 @@ global.localStorage={}; global.K={games:{}};
 const base=path.resolve(process.argv[2]||'.');
 require(path.join(base,'fiesta-zancada.js'));
 const G=K.games;
+if(process.argv[2])require(path.join(base,'fiesta-minis-nubes.js'));
 const texto = fs.readFileSync(path.join(base,'fiesta.js'), 'utf8');
 const inicio = texto.indexOf('const LIFT =');
 const fin = texto.indexOf('// Integral de una aceleración', inicio);
