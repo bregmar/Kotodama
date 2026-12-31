@@ -73,6 +73,7 @@ console.log('Efectos',cuadros,'cuadros sin reemplazar geometrías,',programas,'p
       }
       cuadros++;
     }
+    assert(max<.43,id+' cambio brusco '+mayor+' en '+f);
     console.log(id,'360 f',Math.round(max*180/Math.PI),'grados',mayor,f);
   }
   console.log('Total de cuadros',cuadros);

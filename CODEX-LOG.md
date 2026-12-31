@@ -1,5 +1,11 @@
 # Registro de Codex
 
+## 2026-12-31 · [PR #1054](https://github.com/bregmar/Kotodama/pull/1054) · Apple TV · Suavidad de gestos y precarga de modelos
+
+- Suavicé los cambios de dirección de las articulaciones largas al interrumpir una acción. Empezar mientras se prepara un modelo reutiliza la petición pendiente. Durante la cortina se agrupan tareas cortas hasta ceder tras 4 ms.
+- El mayor cambio medido entre dos cuadros en 17 esqueletos pasó de 72 a 23 grados. Pruebas de apoyo, 150 precargas y 219 guiones.
+- Pendiente comprobar tiempos de entrada y percentiles de cuadro con Metal y Hermes.
+
 ## 2026-12-31 · [PR #1053](https://github.com/bregmar/Kotodama/pull/1053) · Apple TV · Estelas de tablero y sendero de pétalos
 
 - En tvOS, Raijin utiliza el trazo de Nube Veloz. La ola de Ryūjin se curva con la espuma. Geisha deja pétalos y la luz de Hakuryū sigue su cola. Nara estrena huellas del ciervo.

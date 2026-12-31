@@ -52,6 +52,7 @@ python3 apple/FiestaNativa/Exportar/preguntas.py "$D"
 python3 apple/FiestaNativa/Exportar/fluidez.py "$D"
 python3 apple/FiestaNativa/Exportar/vestuario.py "$D"
 python3 apple/FiestaNativa/Exportar/esperas.py "$D"
+python3 apple/FiestaNativa/Exportar/continuidad.py "$D"
 # voces: solo grabaciones y a su velocidad; sin sílabas ni murmullos fabricados
 python3 - "$D" <<'P'
 import sys
