@@ -37,16 +37,57 @@ const split = (S, mode) => { const n = S.pl.length, sd = S.pl.map(p => tileSide(
   const reds = S.pl.map((p, i) => i).filter(i => sd[i] === 0), blues = S.pl.map((p, i) => i).filter(i => sd[i] === 1);
   let solo, sc; if (reds.length === 1) { solo = reds[0]; sc = 0; } else if (blues.length === 1 && reds.length !== 1) { solo = blues[0]; sc = 1; } else { solo = Math.floor(Math.random() * n); sc = sd[solo] ?? (Math.random() < .5 ? 0 : 1); }
   return { teams: [S.pl.map((p, i) => i).filter(i => i !== solo), [solo]], cols: [1 - sc, sc] }; };
-const pickKey = (S, mode) => { const ks = keysFor(mode); if (!ks.length) return null; S.tbag = S.tbag || {}; let bag = S.tbag[mode];
-  if (!bag || !bag.length) bag = S.tbag[mode] = shuffle(ks.filter(k => k !== S.lastTeam).concat(ks.length === 1 ? ks : [])); return bag.pop(); };
+// Guardar solo datos del sorteo. Las versiones anteriores no tenían este campo.
+const rotacion = s => {
+  const tbag = {}, tcuando = {};
+  for (const mode of modeFor(s.pl.length)) {
+    const ks = keysFor(mode), bolsa = s.tbag?.[mode];
+    if (Array.isArray(bolsa)) tbag[mode] = [...new Set(bolsa.filter(k => ks.includes(k)))];
+    for (const k of ks) {
+      const ronda = s.tcuando?.[k];
+      if (Number.isInteger(ronda) && ronda > 0 && ronda <= s.round) tcuando[k] = ronda;
+    }
+  }
+  return { tbag, tcuando, lastTeam:s.lastTeam, lastMode:s.lastMode };
+};
+// Dar una vuelta completa a cada modalidad. Un juego de equipo descansa
+// diez rondas entre apariciones, incluso si se cierra y se reanuda la app.
+const pickKey = (S, mode) => {
+  const ks = keysFor(mode);
+  if (!ks.length) return null;
+  const bolsas = S.tbag ||= {}, cuando = S.tcuando ||= {};
+  if (!bolsas[mode]?.length) bolsas[mode] = shuffle(ks);
+  const bolsa = bolsas[mode];
+  for (let i = bolsa.length - 1; i >= 0; --i) {
+    const k = bolsa[i];
+    if (cuando[k] && S.round - cuando[k] < 10) continue;
+    if (k === S.lastTeam && bolsa.length > 1) continue;
+    bolsa.splice(i,1);
+    cuando[k] = S.round;
+    return k;
+  }
+  return null;
+};
 const modeFor = (n) => n === 4 ? ['2v2', '3v1'] : n === 3 ? ['2v1'] : [];
 const EQ = G.FZ_EQ = {
+  rotacion,
   on: () => localStorage.kFzEq !== '0', label, SIDE, keysFor,
   // ¿qué toca esta ronda? Con 4: mitad todos contra todos, un cuarto 2 contra 2 y un cuarto 3 contra 1. Con 3: un tercio 2 contra 1.
   plan: (S) => { if (!EQ.on() || !S || !S.pl) return null; const n = S.pl.length, ms = modeFor(n); if (!ms.length) return null;
     const r = Math.random(); let mode = null; if (n === 4) mode = r < .25 ? '2v2' : r < .5 ? '3v1' : null; else mode = r < .34 ? '2v1' : null;
     if (S.lastMode && S.lastMode === mode && Math.random() < .5) mode = null; // que no se repita tanto el mismo tipo
-    S.lastMode = mode; if (!mode) return null; const k = pickKey(S, mode); if (!k) return null; return Object.assign({ mode, k }, split(S, mode)); },
+    // Si en el formato elegido ya jugaron todos, aprovechar el otro
+    // antes de volver al sorteo de todos contra todos.
+    if (mode) for (const m of [mode, ...ms.filter(x => x !== mode)]) {
+      const k = pickKey(S,m);
+      if (k) {
+        S.lastMode = m;
+        return Object.assign({ mode:m, k }, split(S,m));
+      }
+    }
+    S.lastMode = null;
+    return null;
+  },
   // prueba: forzar un minijuego de equipos con los jugadores que haya
   force: (S, k) => { const M = TEAM[k]; if (!M || !S) return null; const n = S.pl.length; let mode = (M.sz || [])[0]; if (n === 3 && (M.sz || []).includes('2v1')) mode = '2v1';
     if (n < 3 || (mode === '2v2' && n !== 4) || (mode === '3v1' && n !== 4)) { /* con menos jugadores se arma lo que se pueda */ const t = n >= 2 ? [S.pl.map((p, i) => i).slice(0, Math.ceil(n / 2)), S.pl.map((p, i) => i).slice(Math.ceil(n / 2))] : [[0], []]; return { mode, k, teams: t, cols: [0, 1] }; }

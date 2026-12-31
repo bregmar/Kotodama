@@ -6329,8 +6329,11 @@ const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: x?.siguiente ?? s
   ligero:s.st?.ahorro||undefined,
   album:s.album && JSON.parse(JSON.stringify(s.album)),
   premiosFin: x?.ph === 'podio' ? s.premiosFin : undefined,
+  equipos: s.tbag && G.FZ_EQ?.rotacion?.(s),
   bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: s.giroActual==null?!!s.rev:!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
 const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5 ? { red: true, cheap: true } : null; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
+  if (r.equipos && G.FZ_EQ?.rotacion)
+    Object.assign(S, G.FZ_EQ.rotacion({...r.equipos, pl:S.pl, round:r.round}));
   if (r.album) S.album=r.album;
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
 G.FZ_RESUME = (r, rec) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r, rec); };
